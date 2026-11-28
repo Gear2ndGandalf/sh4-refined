@@ -83,6 +83,7 @@ enum {
     // Sound (v3.52's Sound page)
     OLS_WIDTH, OLS_REVERB, OLS_NIGHT,
     OLS_SNDBG,  // v3.56 SD356: Sound > Background
+    OLS_SNDDEV,  // v3.60 SD360: Sound > Audio Device (sndfollow.inc SdvIn)
     // Effects (the Screen Effects page, the Shadows page)
     OLS_FILTER, OLS_CUT, OLS_BLOOM, OLS_GRADE, OLS_LENS, OLS_DOF, OLS_BLUR, OLS_NSTR, OLS_NTYPE, OLS_NCOL, OLS_SHEDGE, OLS_SHDARK,
     OLS_FSTR, OLS_PREVIEW,  // v3.58 PV358: Effects > Filter Strength, Preview (preview.inc PvFsIn / PvModeIn)
@@ -210,6 +211,7 @@ static const OlRowDef kOlSound[] = {
     OLR_M(OLK_VALUE, OLS_SE, 0, OLW_SOUND_EFFECTS_VOLUME_L, 0, "sound", "Effects Volume"),  // by its input (0x525672, volbar_sim.h)
     OLV(OLS_WIDTH, "sound", "Stereo Width"), OLV(OLS_REVERB, "sound", "Room Reverb"), OLV(OLS_NIGHT, "sound", "Night Mode"),
     OLV(OLS_SNDBG, "sound", "Background"),  // v3.56 SD356: Mute / Play (sound.inc SndBgIn)
+    OLV(OLS_SNDDEV, "sound", "Audio Device"),  // v3.60 SD360: Default / the output devices (sndfollow.inc SdvIn)
     OLV_S(OLS_RENDERER, "display", "Renderer"),  // v3.58 PV358: interim (StockMoves=0): PLAN section 4's Display fallback (the sound
                                                  // rows stay: 12 -> 11); Effects holds 11 of its own now, so Renderer comes here (was Effects)
     OL_EXIT, OL_END };

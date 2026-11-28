@@ -264,10 +264,12 @@
 #define TP_SIDE            10.0f   // left / right of the walking line
 #define TP_W               24.0f   // print size (world units)
 #define TP_L               42.0f
-#define TP_LIFE_S          6.0f
+#define TP_LIFE_S          12.0f   // v3.60 TS360 (QA 5: "allow the heat trails to last twice as long"): 6 -> 12 s
 #define TP_K               1.00f   // brightness of a fresh print (white = hot under the palette)
-#define TP_MAX             64
+#define TP_MAX             256     // v3.60 TS360: the ring of prints, 64 -> 256 (twice the life, paws / hands per limb; 48 B a print: 12 KB)
 #define TP_ENEMIES         12      // v3.17.1: walking enemies with footprints (Gum Head, Twin Victim, Sniffer Dog, Walter)
+#define TP_BLK_TESTS       24      // v3.60 TS360: collision tests (TpBlocked) a frame at most; the other prints keep their last answer
+#define TP_BLK_FRAMES      12      // v3.60 TS360: a print's collision answer is asked again after this many frames
 #define THERM_LIVING_BONES 30      // v3.17.1: a non-enemy model with at least this many bones is alive (hot)
 // --- Vignette
 #define VIG_ONLY           0.92f   // user 2026-11-15: "a bit more visible"
@@ -343,7 +345,10 @@ static int g_pvColl;                                   // GvNote: the preview's 
 static int PvBackPick(void *dev, void **tex, UINT *pw, UINT *ph, int *pause);  // FxBackdropC: by Preview (was PvBackPick(dev))
 static int PvPreviewOff(void);                         // Preview Off: no backdrop on the Effects pages (shadows.inc ShMode too)
 static void PvOffNote(int lp);                         // FxBackdropC: the page opened with Preview Off (logged once an opening)
-static int PvIsStockPath(const char *path);            // FxPrevWrite: F7 / the auto-capture never write the stock picture
+static int PvWriteRefused(const char *path, int f7);   // FxPrevWrite: never the preview's own files (v3.60 PV360: was PvIsStockPath)
+static const char *PvF7Path(void);                     // v3.60 PV360: FxPreviewKeyFrame: F7's working picture ("" = F7 off)
+static void PvF7Pressed(void);                         // v3.60 PV360: the press (the 2 s hold starts)
+static void PvF7Shot(int ok, int due, UINT ow, UINT oh);  // v3.60 PV360: its layers, then it waits for the key to be let go
 // v3.59 PV359: F7 keeps the look layers with its picture (preview.inc)
 static DWORD PvPicStampNext(void);                     // FxPrevWrite: the picture's stamp (its layers carry it)
 static int PvF7Arm(void);                              // FxPreviewKeyFrame: a press arms the next frame (1) or is taken now (0)
@@ -657,6 +662,16 @@ static float GtSoulOp(void);                   // v3.58 GT358: teleport.inc: her
 static int GtShadowC(const BYTE *task);        // v3.58 GT358: teleport.inc: 0 = her shadow not drawn (below half opacity)
 static DWORD g_thPs;                           // the heat shader handle for the override
 static float g_thC[6][4];                      // its constants c0..c5 (c1 / c5 per body)
+// v3.60 TS360 (Issue 4): the part being drawn (0x4287F0 RenderModelDrawPart keeps it in ebx at both hooked draw calls; the
+// stubs hkGvDip / hkGvDipUp note it), the Conjoined Bodies' cold parts (metal / rope) and their constants
+static const BYTE *volatile g_thPart;
+static volatile LONG g_thColdOn;               // the body being redrawn is the Bodies, with cold parts known
+static const BYTE *g_thColdPart[32];           // TH_COLD_MAX (thermal_sim.h): the cold parts' addresses in its model file
+static int g_thColdN;
+static float g_thCMetal[6][4];                 // c0..c5 of a cold part (faintly warm, blended)
+static volatile LONG g_thColdDraws;            // draw calls drawn cold (ThColdNote: the live proof, logged once)
+static int g_thMetalKey = 1;                   // [ScreenEffects] ThermalBossMetal (hidden; 0 = v3.59: the whole Bodies hot)
+static int g_thPoseKey = 1;                    // [ScreenEffects] ThermalPoseKeep (hidden; 0 = v3.59: a second skeleton build)
 static int g_thermHeatOn = 1;                  // [ScreenEffects] ThermalHeat (0 = the v3.21 look)
 static BYTE g_svNoSoul[0x13];                  // v3.22.0: enemy types without a soul fire ([ScreenEffects] SoulNone)
 static int ThHeatOk(void)                      // the heat redraw can run (else the v3.21 ambient look)
@@ -1453,6 +1468,38 @@ static int FxGameplay(void)  // the running game: engine mode 6, sub-mode [0x123
 {
     return *(volatile int *)0x1236D4C == 6 && *(volatile int *)0x1236D50 == 2;
 }
+// v3.60 FQ360 (USER_FEEDBACK_v359 issue 2: "Prevent filters from living in the Game Over screen"): the end of a session
+// (fq_sim.h FqEndScreen). The game state machine 0x4EFB80 (table 0x62BC64) keeps its step in [0x1236D54]: 1 is the game
+// frame 0x4EF980 (play, cut-scenes, the pause and every in-game menu: the live log's 6 / 2 / 1), 2 is 0x4EFA30, set by
+// 0x4EF9EC (`cmp [0FD5BB4h],edi; je; push 2; call 555C50`) once the world's end state 0x4FA6F0 raised gGame.unk_154 after
+// a world exit (a death -> WorldExitRequest; an ending). There the world is not drawn: the black clear colour, the Game
+// Over picture 0x50DB10 (5 / 10 s), or the ending's results 0x5278C0 and its save 0x4CD060, then the session ends (the
+// title menu). No Filter value draws there (the scene pass, the capture fallback, the paused-scene backdrop); play and
+// the title menu are as before. The death fade before it (ScreenFadeStep 0x565CD0, called at 0x4EFC07, after the scene
+// pass 0x4EFBFD) already takes the filtered picture to black. Hidden [ScreenEffects] GameOverFilter=1: v3.59 (filtered).
+#include "fq_sim.h"
+static int g_fxEndFilter;            // v3.60 FQ360: [ScreenEffects] GameOverFilter (hidden; 0 = no filter at the end, the default)
+static int FxEndScreen(void)         // v3.60 FQ360: 1 = no filter now (the end of a session)
+{
+    return !g_fxEndFilter && FqEndScreen(*(volatile int *)0x1236D4C, *(volatile int *)0x1236D50, *(volatile int *)0x1236D54);
+}
+static void FxEndNote(void)  // v3.60 FQ360: FxSceneFrame, every frame with a filter: one line as an end screen starts / ends
+{
+    static int s_kind = FQE_PLAY;
+    static volatile LONG s_q;
+    const int kind = FqEndKind(*(volatile int *)0x1236D4C, *(volatile int *)0x1236D50, *(volatile int *)0x1236D54,
+                               *(volatile int *)0x1236D58);
+    const int f = (unsigned)g_fx[FX_FILTER] < FX_FILTERS ? (int)g_fx[FX_FILTER] : 0;
+    if (kind == s_kind) return;
+    if (LogQuota(&s_q, 40)) {
+        if (kind != FQE_PLAY)
+            Log("screen effects: %s (game state 6 / 2 / 2, step %d): %s", kFqEndName[kind], *(volatile int *)0x1236D58,
+                g_fxEndFilter ? "the Filter still draws ([ScreenEffects] GameOverFilter=1)" : "no Filter until play or the title menu");
+        else if (s_kind != FQE_PLAY)
+            LogV("screen effects: the end of a session is over: the Filter (%s) draws again in play", kFxName[FX_FILTER][f]);
+    }
+    s_kind = kind;
+}
 // E6 at 0x4EFBFD: gameplay and real-time cutscenes (not the frame that takes the overlay picture: its copy must stay
 // clean, 0x55AC29 filters that frame), and the examine / message overlay (overlay 1, callback 0x50A5A0). Off: pause,
 // map, items, Options, chests, saves, prompts (their menus are drawn in the tick, before this), game over, FMV, loading.
@@ -1470,6 +1517,7 @@ static int FxSceneGate(void)
 {
     const int phase = *(volatile int *)0xFD5C20;
     if (!FxGameplay()) return 0;
+    if (FxEndScreen()) return 0;  // v3.60 FQ360: no filter at the end of a session (Game Over, the results, the end save)
     if (phase == 1 && FxCutOff()) return 0;  // v3.22.0 G5: Cut-scenes Off
     if (phase == 0 || phase == 1) return 1;  // v3.22.0: the capture frame too (G3)
     if (phase != 2) return 0;
@@ -1487,8 +1535,8 @@ static LONG g_fxCapScene = -1;  // v3.22.0 G3: the frame whose capture-frame sce
 static int FxCaptureGate(void)  // 0x55AC29: the frame whose copy becomes the overlay picture (taken at 0x55AC0C)
 {                               // v3.22.0: only a fallback, when the scene pass did not run in that frame
     const int phase = *(volatile int *)0xFD5C20;
-    return FxGameplay() && (phase == 0 || (phase == 1 && !FxCutOff())) && *(volatile int *)0x12E3E2C == 1 &&
-           g_fxCapScene != g_fxFrame;
+    return FxGameplay() && !FxEndScreen() && (phase == 0 || (phase == 1 && !FxCutOff())) && *(volatile int *)0x12E3E2C == 1 &&
+           g_fxCapScene != g_fxFrame;  // v3.60 FQ360: + !FxEndScreen
 }
 
 static const char *const kFxWhere[4] = { "the page preview (under the page text, 00526A53)", "the scene (004EFBFD)",
@@ -1743,6 +1791,7 @@ static void FxSceneFrame(void)
         PpScene(capture);  // v3.43 PP343
         return;
     }
+    FxEndNote();  // v3.60 FQ360: the end of a session's line (no filter there)
     if (s_logs < 60 && *(volatile int *)0x1236D4C == 6) {
         const int now[5] = { *(volatile int *)0x1236D50, *(volatile int *)0xFD5C20, *(volatile int *)0x107BF54,
                              (int)*(volatile DWORD *)0x107BF5C, *(volatile int *)0x12E3E2C };
@@ -1929,6 +1978,7 @@ static void __cdecl FxBackdropFrame(void)
     g_fxBackFrame = g_fxFrame;
     g_fxBackLook = g_fxCopyLook;
     if (!g_fxOn || !FxGameplay() || (g_fxCopyLook == FxCurLook() && !PpCopyStale()) || *(volatile int *)0x107BF54 == 6) return;  // v3.43 PP343: + PpCopyStale
+    if (FxEndScreen()) return;  // v3.60 FQ360: no filter at the end of a session
     if (!dev || !FxOnBackBuffer(dev) || (tex = FxPauseTex(dev)) == NULL) return;
     __try {
         FxDrawPic(dev, tex, g_fxPauseTexW, g_fxPauseTexH);
@@ -2201,7 +2251,8 @@ static DWORD *FxPrevShrink(const BYTE *bits, int pitch, UINT w, UINT h, UINT *po
     return out;
 }
 // ... written as an uncompressed DDS to a temp file, then renamed over the picture
-static int FxPrevWrite(const DWORD *out, UINT ow, UINT oh, UINT w, UINT h)
+// v3.60 PV360: to path (PreviewImage for the first-pause capture; F7's own SH4Refined_preview_mine_new.dds: f7 1)
+static int FxPrevWrite(const char *path, const DWORD *out, UINT ow, UINT oh, UINT w, UINT h, int f7)
 {
     DWORD hdr[32], done = 0;
     char tmp[MAX_PATH];
@@ -2222,22 +2273,22 @@ static int FxPrevWrite(const DWORD *out, UINT ow, UINT oh, UINT w, UINT h)
     hdr[25] = 0x000000FFu;
     hdr[27] = 0x1000;                // TEXTURE
     PvlPicTag((unsigned char *)hdr, PvPicStampNext());  // v3.59 PV359: "PV59" + a stamp in dwReserved1[0..1] (its layer files carry it)
-    if (PvIsStockPath(g_fxPrevPath)) {  // v3.58 PV358: PreviewImage names the stock picture: F7 / the auto-capture never replace it
-        static int s_logged;
-        if (!s_logged++) Log("screen effects: preview picture %s is the stock picture: F7 and the first-pause capture do not overwrite it "
-                             "(set [ScreenEffects] PreviewImage to another file for your own)", g_fxPrevPath);
+    if (PvWriteRefused(path, f7)) {  // v3.58 PV358: PreviewImage names the stock picture: F7 / the auto-capture never replace it
+        static int s_logged;      // v3.60 PV360: nor the user's F7 set or its backup (PvWriteRefused)
+        if (!s_logged++) Log("screen effects: preview picture %s is one of the preview's own files (the shipped stock picture or your F7 "
+                             "set): the first-pause capture does not overwrite it (set [ScreenEffects] PreviewImage to another file)", path);
         return 0;
     }
-    sprintf_s(tmp, sizeof tmp, "%s.tmp", g_fxPrevPath);
+    if (_snprintf_s(tmp, sizeof tmp, _TRUNCATE, "%s.tmp", path) < 0) return 0;  // v3.60 PV360: path (was g_fxPrevPath; a long path: not written)
     fh = CreateFileA(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     ok = fh != INVALID_HANDLE_VALUE;
     if (ok) {
         ok = WriteFile(fh, hdr, 128, &done, NULL) && done == 128 && WriteFile(fh, out, ow * oh * 4, &done, NULL) && done == ow * oh * 4;
         CloseHandle(fh);
-        ok = ok && MoveFileExA(tmp, g_fxPrevPath, MOVEFILE_REPLACE_EXISTING);  // v3.22.0: PreviewKey replaces the picture
+        ok = ok && MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING);  // v3.22.0: PreviewKey replaces the picture  // v3.60 PV360: path
         if (!ok) DeleteFileA(tmp);
     }
-    if (ok) Log("screen effects: preview picture saved: %s (%ux%u from the %ux%u frame)", g_fxPrevPath, ow, oh, w, h);
+    if (ok) Log("screen effects: preview picture saved: %s (%ux%u from the %ux%u frame)", path, ow, oh, w, h);  // v3.60 PV360: path
     return ok;
 }
 // v3.22.0: the clean frame as a downscaled BGRX buffer. The back buffer is copied into the game's frame texture
@@ -2344,7 +2395,7 @@ static void FxCaptureClean(void)
     if (!(needAuto && !FxPrevExists()) && !needPause && !needKey) return;
     if ((pic = FxGrabClean(&ow, &oh, &w, &h)) == NULL) return;
     if (needKey || (needAuto && !FxPrevExists())) {
-        if (FxPrevWrite(pic, ow, oh, w, h)) FxPrevSaved();
+        if (FxPrevWrite(g_fxPrevPath, pic, ow, oh, w, h, 0)) FxPrevSaved();  // v3.60 PV360: PreviewImage only (F7: FxPreviewKeyFrame)
         g_fxKeyArmed = 0;
     }
     if (needPause) {
@@ -2376,12 +2427,16 @@ static const char *FxFilterDesc(void)
     return "";
 }
 // any other gameplay frame (0x4EFBFD, before the filter): PreviewKey pressed -> this clean frame is saved
+// v3.60 PV360 (USER_FEEDBACK_v359 QA 2): F7 makes the user's own stock picture: the shot goes to F7's own working name
+// (preview.inc PvF7Path, was PreviewImage) and is put in place as SH4Refined_preview_mine.dds when the key is let go
+// (PvF7Hold); held 2 s it goes back to the shipped picture
 static void FxPreviewKeyFrame(void)
 {
     UINT ow = 0, oh = 0, w = 0, h = 0;
     DWORD *pic;
-    int down, due;
-    if (!g_fxKeyVk || !g_fxPrevPath[0] || !FxGameplay() || *(volatile int *)0xFD5C20 != 0) return;
+    int down, due, ok;
+    const char *const to = PvF7Path();  // v3.60 PV360
+    if (!g_fxKeyVk || !to[0] || !FxGameplay() || *(volatile int *)0xFD5C20 != 0) return;  // v3.60 PV360: to (was g_fxPrevPath)
     due = PvF7Due();  // v3.59 PV359: 1 = last frame's press: this frame's bodies were collected for the layers: taken now
     if (!due) {
         down = (GetAsyncKeyState(g_fxKeyVk) & 0x8000) != 0 && GetForegroundWindow() == g_hwnd;
@@ -2390,15 +2445,14 @@ static void FxPreviewKeyFrame(void)
             return;
         }
         g_fxKeyDown = 1;
+        PvF7Pressed();  // v3.60 PV360: the hold starts (2 s: the shipped picture)
         if (PvF7Arm()) return;  // v3.59 PV359: armed: the next frame collects its bodies and takes the picture with its layers
     }
-    if ((pic = FxGrabClean(&ow, &oh, &w, &h)) == NULL) return;
-    if (FxPrevWrite(pic, ow, oh, w, h)) {
-        FxPrevSaved();
-        PvF7Layers(due, ow, oh);  // v3.59 PV359: <picture>.heat / .spirit beside it (or the older ones removed)
-        QsSound(1);  // v3.39 PR339: the stock save sound says the picture was taken (a sound: nothing lands in the next grab)
-    }
-    free(pic);
+    pic = FxGrabClean(&ow, &oh, &w, &h);
+    ok = pic && FxPrevWrite(to, pic, ow, oh, w, h, 1);  // v3.60 PV360: F7's working picture (PreviewImage is not touched)
+    PvF7Shot(ok, due, ow, oh);  // v3.60 PV360: its layers beside it (v3.59 PV359's PvF7Layers), then the key's release puts it in place
+    if (ok) QsSound(1);  // v3.39 PR339: the stock save sound says the picture was taken (a sound: nothing lands in the next grab)
+    if (pic) free(pic);
 }
 
 // v3.18.0 N3: the grain previews on the Screen Effects page like the filter (before it, so the filter tints it): level
@@ -3130,8 +3184,23 @@ static void __cdecl GvOverride(void)
             ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 25 /*ALPHAFUNC*/, 5 /*GREATER*/);
             ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 24 /*ALPHAREF*/, 127 /*teleport_sim.h GT_PRE_REF*/);
         }
-        ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_thPs);
-        ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, g_thC, 6);
+        {   // v3.60 TS360 (Issue 4): a rope / hook / ring of the Conjoined Bodies: faintly warm, blended over the cold world
+            float(*c)[4] = g_thC;
+            if (g_thColdOn && g_thGtPass == 0) {
+                const BYTE *const part = g_thPart;
+                int k;
+                for (k = 0; k < g_thColdN; ++k)
+                    if (g_thColdPart[k] == part) {
+                        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 27 /*ALPHABLENDENABLE*/, 1);  // SRCALPHA / INVSRCALPHA (kHeatRs)
+                        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 14 /*ZWRITEENABLE*/, 0);
+                        c = g_thCMetal;
+                        InterlockedIncrement(&g_thColdDraws);
+                        break;
+                    }
+            }
+            ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_thPs);
+            ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, c, 6);
+        }
         return;
     }
     if (!g_gvGlowPs) return;
@@ -3156,6 +3225,7 @@ static __declspec(naked) void hkGvDipUp(void)
         cmp dword ptr [g_fxDipOvr], 0  // v3.30 ECHO: the Echo double's redraw
         je go
     ovr:
+        mov dword ptr [g_thPart], ebx  // v3.60 TS360: 0x4287F0's part (ebx from 0x42880D to its end; both sites are inside it)
         pushad
         pushfd
         call GvOverride
@@ -3175,6 +3245,7 @@ static __declspec(naked) void hkGvDip(void)
         cmp dword ptr [g_fxDipOvr], 0  // v3.30 ECHO: the Echo double's redraw
         je go
     ovr:
+        mov dword ptr [g_thPart], ebx  // v3.60 TS360: 0x4287F0's part (ebx from 0x42880D to its end; both sites are inside it)
         pushad
         pushfd
         call GvOverride
@@ -4583,8 +4654,20 @@ static int SvChest(BYTE *model, int type, float p[3])
 // v3.59 TV359: each print keeps its side (+1 / -1: the right and left prints mirror) and its shape (thermal_sim.h: Henry's
 // boots, Eileen's heels, the old oval for the monsters), chosen when it is made (a model switch leaves the old prints)
 #include "thermal_sim.h"  // v3.59 TV359
-typedef struct { float p[3], dx, dz, t0, sc; int side, shape; } TpPrint;  // v3.59 TV359: + side, shape
-typedef struct { float last[3], prevY, pos[3], step, side_d, sc; int side, have, shape; const BYTE *task; LONG seen; } TpWalker;  // v3.59 TV359: + shape
+typedef struct { float p[3], dx, dz, t0, sc; int side, shape, blk; LONG blkAt; } TpPrint;  // v3.59 TV359: + side, shape  // v3.60 TS360: + blk / blkAt (the collision answer kept)
+// v3.60 TS360: + the walker's gait (thermal_sim.h kTpGait), its model, its limbs' contact states, its walk direction, the
+// travel since its last bone print, mode (0 not decided, 1 bones, 2 the stride rule) and the frame clock
+typedef struct {
+    float last[3], prevY, pos[3], step, side_d, sc;
+    int side, have, shape;
+    const BYTE *task;
+    LONG seen;
+    const TpGait *gait;      // v3.60 TS360
+    const BYTE *model;       // v3.60 TS360: as drawn at 0x52AEB5 this frame
+    int type, mode, both;    // v3.60 TS360
+    float wx, wz, prev[3], trav, tPrev;  // v3.60 TS360
+    TpLimbSt limb[4];        // v3.60 TS360
+} TpWalker;
 static TpPrint g_tp[TP_MAX];
 static int g_tpNext, g_tpLogged;
 static TpWalker g_tpW[3 + TP_ENEMIES];  // 0 player, 1 Eileen, 2 Cynthia (companions), then enemies by task
@@ -4650,11 +4733,15 @@ static int TpPlayerShape(void)  // the shape of the player's next print
     return g_tpBody;
 }
 // 0x52AEB5 (Thermal): an enemy drawn this frame; walking types get a walker (the model root = its feet)
+// v3.60 TS360: every type of the gait table (thermal_sim.h kTpGait: Wheelchair, Gum Head, Twin Victim, Tremer, Sniffer
+// Dog, Walter, the Patient); never the hanging Conjoined Bodies (type 10 too: gWalterBodies)
 static void TpEnemySeen(const BYTE *task, const BYTE *model, int type)
 {
     float p[3];
     int i, freeI = -1;
-    if (type != 0x07 && type != 0x08 && type != 0x0A && type != 0x10) return;
+    const TpGait *g = TpGaitOf(type);  // v3.60 TS360 (was: 07, 08, 0A, 10 only)
+    if (!g) return;
+    if (task && task == *(const BYTE *const volatile *)(ULONG_PTR)TH_BODIES_VA) return;  // v3.60 TS360: it hangs: no prints
     __try {
         memcpy(p, model + 0x10, 12);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -4674,11 +4761,15 @@ static void TpEnemySeen(const BYTE *task, const BYTE *model, int type)
     }
     memcpy(g_tpW[i].pos, p, 12);
     g_tpW[i].seen = g_fxFrame;
-    g_tpW[i].step = type == 0x0A ? 28.0f : TP_STEP;  // the Sniffer Dog: shorter, smaller paws
-    g_tpW[i].side_d = type == 0x0A ? 7.0f : TP_SIDE;
-    g_tpW[i].sc = type == 0x0A ? 0.65f : 1.0f;
-    g_tpW[i].shape = type == 0x10 ? TPS_BOOT : TPS_OVAL;  // v3.59 TV359: Walter walks in shoes (Henry's boot shape); monsters: the oval
-    if (type == 0x10) g_tpW[i].side_d = TpShapeSide(TPS_BOOT);  // v3.59 TV359
+    // v3.60 TS360: the step, side, scale and shape of the type's gait (v3.59: the dog 28 / 7 / 0.65, Walter boots, the oval)
+    g_tpW[i].gait = g;
+    g_tpW[i].model = model;
+    g_tpW[i].type = type;
+    g_tpW[i].step = g->step;
+    g_tpW[i].side_d = TpShapeSide(g->shape);
+    g_tpW[i].sc = g->sc;
+    g_tpW[i].shape = g->shape;
+    g_tpW[i].both = g->both;
 }
 static int TpPos(int k, float p[3])
 {
@@ -4698,16 +4789,79 @@ static int TpPos(int k, float p[3])
         return 0;
     }
 }
+// v3.60 TS360: one print into the ring (the oldest goes first: bounded, TP_MAX)
+static void TpAddPrint(float x, float y, float z, float fx, float fz, int side, int shape, float sc, float now)
+{
+    TpPrint *f = &g_tp[g_tpNext];
+    g_tpNext = (g_tpNext + 1) % TP_MAX;
+    f->p[0] = x, f->p[1] = y, f->p[2] = z;
+    f->dx = fx, f->dz = fz;
+    f->t0 = now;
+    f->sc = sc;
+    f->side = side;
+    f->shape = shape;
+    f->blk = 0, f->blkAt = g_fxFrame - 1000;  // asked at its first draw
+}
+// v3.60 TS360: one line per type and rule (bones / the stride rule and why), a few a session
+static void TpGaitNote(const TpWalker *w, int mode, const char *why)
+{
+    static BYTE s_seen[0x13][3];
+    static volatile LONG s_q;
+    const TpGait *g = w->gait;
+    if (!g || w->type < 1 || w->type > 0x12 || mode < 1 || mode > 2 || s_seen[w->type][mode]) return;
+    s_seen[w->type][mode] = 1;
+    if (!LogQuota(&s_q, 24)) return;
+    if (mode == 1)
+        Log("screen effects: Thermal Vision: type %02X's footprints are %s from its bones (%d limb(s) that touch the floor; a print "
+            "when one comes down)", w->type, kTpsName[g->shape], g->nlimb);
+    else
+        Log("screen effects: Thermal Vision: type %02X's footprints are %s by the stride rule (a print every %.0f u: %s)", w->type,
+            kTpsName[g->shape], g->step, why);
+}
+// v3.60 TS360: a walker's limbs this frame (bone mode): a print where one comes down (thermal_sim.h TpLimbStep / TpLimbPlace)
+static int TpBonePrints(TpWalker *w, const float p[3], float now, float dt)
+{
+    const TpGait *g = w->gait;
+    float tip[4][3], base[4][3];
+    int j, ok = 1, made = 0, nb = 0;
+    if (w->seen != g_fxFrame || !g || !w->model) return -1;  // only a model drawn this very frame is read
+    __try {
+        const BYTE *sk = *(const BYTE *const *)(w->model + 0xE0);
+        const float *mats = *(const float *const *)(w->model + 0xC0);
+        if (!sk || !mats) ok = 0;
+        else nb = *(const int *)(sk + 0x14);
+        if (ok && !TpGaitBones(g, nb)) ok = 0;
+        for (j = 0; ok && j < g->nlimb; ++j) {
+            memcpy(tip[j], mats + 16 * g->limb[j].tip + 12, 12);
+            if (g->limb[j].base >= 0) memcpy(base[j], mats + 16 * g->limb[j].base + 12, 12);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        ok = 0;
+    }
+    if (!ok) return -2;
+    for (j = 0; j < g->nlimb; ++j) {
+        float cx, cz, fx, fz;
+        int side;
+        if (fabsf(tip[j][0] - p[0]) > 600.0f || fabsf(tip[j][2] - p[2]) > 600.0f) continue;  // a bone not with its body
+        if (!TpLimbStep(&w->limb[j], p[1] - tip[j][1], tip[j][0], tip[j][2], dt, g->minGap)) continue;
+        if (!TpLimbPlace(tip[j], g->limb[j].base >= 0 ? base[j] : NULL, p, w->wx, w->wz, g->limb[j].aTip, g->sc, &cx, &cz, &fx, &fz, &side))
+            continue;
+        TpAddPrint(cx, p[1], cz, fx, fz, side, g->shape, g->sc, now);
+        ++made;
+    }
+    return made;
+}
 static void TpStep(float now)
 {
     int k;
     for (k = 0; k < 3 + TP_ENEMIES; ++k) {
         TpWalker *w = &g_tpW[k];
-        float p[3], dx, dz, d, gy;
+        float p[3], dx, dz, d, gy, dt;
         if (k < 3) {
             w->step = TP_STEP;
             w->side_d = TP_SIDE;
             w->sc = 1.0f;
+            w->both = 0;
             if (k) w->shape = TPS_HEEL, w->side_d = TpShapeSide(TPS_HEEL);  // v3.59 TV359: Eileen / Cynthia: heeled shoes
         }
         // review SV171-001: TpStep runs at the frame's first character draw, before this frame's TpEnemySeen calls:
@@ -4719,34 +4873,70 @@ static void TpStep(float now)
         if (k >= 3) memcpy(p, w->pos, 12);
         if (!w->have) {
             memcpy(w->last, p, 12);
+            memcpy(w->prev, p, 12);  // v3.60 TS360
             w->prevY = p[1];
             w->have = 1;
             w->side = 1;
+            w->trav = 0.0f, w->tPrev = now, w->mode = 0;  // v3.60 TS360: the rule is decided again (a new body / room)
+            memset(w->limb, 0, sizeof w->limb);
             continue;
         }
+        dt = now - w->tPrev;  // v3.60 TS360
+        w->tPrev = now;
         gy = fabsf(p[1] - w->prevY);
         w->prevY = p[1];
+        {   // v3.60 TS360: the walk's direction and the travel (for the bone prints' side and the fallback)
+            const float mx = p[0] - w->prev[0], mz = p[2] - w->prev[2], m = sqrtf(mx * mx + mz * mz);
+            if (m < 400.0f) {
+                w->trav += m;
+                if (m > 0.5f) w->wx = mx / m, w->wz = mz / m;
+            }
+            memcpy(w->prev, p, 12);
+        }
         dx = p[0] - w->last[0];
         dz = p[2] - w->last[2];
         d = sqrtf(dx * dx + dz * dz);
         if (d > 400.0f || gy >= 4.0f) {  // a jump / teleport / fall: start again here
             memcpy(w->last, p, 12);
+            memset(w->limb, 0, sizeof w->limb);  // v3.60 TS360
             continue;
         }
+        if (k >= 3 && w->gait && w->mode != 2 && ThHeatOk()) {  // v3.60 TS360: the limbs that touch the floor (the heat redraw's
+                                                                  // look only: the fallback look steps before this frame's bodies)
+            const int r = TpBonePrints(w, p, now, dt);
+            if (r == -2) {  // not this model's bones: the stride rule for this walker
+                w->mode = 2;
+                TpGaitNote(w, 2, w->gait->nlimb ? "the model's bones are not the table's" : "it has no feet: it crawls / rolls");
+            } else if (r >= 0) {
+                if (!w->mode) w->mode = 1, TpGaitNote(w, 1, "");
+                if (r > 0) w->trav = 0.0f;
+                else if (w->trav >= TP_FALLBACK_STEPS * w->step) {
+                    w->mode = 2;
+                    TpGaitNote(w, 2, "it walked with no limb coming down");
+                }
+                memcpy(w->last, p, 12);
+                continue;
+            } else if (w->mode == 1) {
+                memcpy(w->last, p, 12);  // (not drawn this frame: wait for the next)
+                continue;
+            }
+            if (w->mode != 2) {  // not decided yet (not drawn this very frame): nothing, until it is
+                memcpy(w->last, p, 12);
+                continue;
+            }
+        }
         if (d >= w->step) {
-            TpPrint *f = &g_tp[g_tpNext];
             const float ux = dx / d, uz = dz / d;
             if (k == 0) w->shape = TpPlayerShape(), w->side_d = TpShapeSide(w->shape);  // v3.59 TV359: who walks (Henry / Eileen)
-            g_tpNext = (g_tpNext + 1) % TP_MAX;
-            f->p[0] = p[0] - uz * w->side_d * (float)w->side;
-            f->p[1] = p[1];
-            f->p[2] = p[2] + ux * w->side_d * (float)w->side;
-            f->dx = ux;
-            f->dz = uz;
-            f->t0 = now;
-            f->sc = w->sc;
-            f->side = w->side;    // v3.59 TV359: the print mirrors by its side of the line
-            f->shape = w->shape;  // v3.59 TV359
+            {   // v3.60 TS360: a smear / a wheel track covers the step it was made over (its middle); both: the two wheels
+                const int mid = w->shape == TPS_SMEAR || w->shape == TPS_WHEEL;
+                const float bx = mid ? 0.5f * (p[0] + w->last[0]) : p[0], bz = mid ? 0.5f * (p[2] + w->last[2]) : p[2];
+                int n = w->both ? 2 : 1, q;
+                for (q = 0; q < n; ++q) {
+                    const int side = q ? -w->side : w->side;
+                    TpAddPrint(bx - uz * w->side_d * (float)side, p[1], bz + ux * w->side_d * (float)side, ux, uz, side, w->shape, w->sc, now);
+                }
+            }
             w->side = -w->side;
             memcpy(w->last, p, 12);
         }
@@ -4774,17 +4964,44 @@ static int TpBlocked(const float *p)
 static int TpDraw(void *dev, const Viewport8 *vp, float now, const float kWhite[3])  // v3.22.0: the print colour
 {   // v3.59 TV359: each print's shape (thermal_sim.h TpShapeTris: pads fanned from a warm centre to a cooler rim; v3.17.1's
     // oval is TPS_OVAL: a centre at k and 12 rim points at 0.35 k, as before), mirrored by its side of the walking line
-    TpPt t[3 * TP_TRI_MAX];
-    int i, j, n, drawn = 0;
+    // v3.60 TS360: the shapes' triangles made once (were made per print per frame); a print off the screen is skipped; the
+    // collision test (TpBlocked) asked again for at most TP_BLK_TESTS prints a frame, each answer kept TP_BLK_FRAMES frames
+    static TpPt s_t[TPS_N][3 * TP_TRI_MAX];
+    static int s_n[TPS_N], s_made;
+    int i, j, n, drawn = 0, tests = 0;
+    if (!s_made) {
+        for (i = 0; i < TPS_N; ++i) s_n[i] = TpShapeTris(i, s_t[i], TP_TRI_MAX);
+        s_made = 1;
+    }
     for (i = 0; i < TP_MAX; ++i) {
-        const TpPrint *f = &g_tp[i];
+        TpPrint *f = &g_tp[i];
         const float age = now - f->t0;
+        const TpPt *t;
         float k, y;
         if (f->t0 <= 0.0f || age < 0.0f || age > TP_LIFE_S) continue;
-        if (TpBlocked(f->p)) continue;
+        {   // v3.60 TS360: off the screen (its centre's reach, 70 u x its scale): not drawn, not tested
+            float h[4], sx, sy, h2[4], sx2, sy2, rp;
+            const float q[3] = { f->p[0] + 70.0f * f->sc, f->p[1], f->p[2] };
+            GvXform(f->p, h);
+            GvXform(q, h2);
+            if (GvScreen(h, vp, &sx, &sy) && GvScreen(h2, vp, &sx2, &sy2)) {
+                rp = fabsf(sx2 - sx) + fabsf(sy2 - sy) + 8.0f;
+                if (sx + rp < (float)vp->x || sx - rp > (float)(vp->x + vp->w) || sy + rp < (float)vp->y || sy - rp > (float)(vp->y + vp->h))
+                    continue;
+            } else if (h[3] < -200.0f) {
+                continue;  // well behind the camera
+            }
+        }
+        if (g_fxFrame - f->blkAt >= TP_BLK_FRAMES && tests < TP_BLK_TESTS) {  // v3.60 TS360 (was: every print, every frame)
+            ++tests;
+            f->blk = TpBlocked(f->p);
+            f->blkAt = g_fxFrame;
+        }
+        if (f->blk) continue;
         k = TP_K * powf(1.0f - age / TP_LIFE_S, 1.5f);
         y = f->p[1] - 2.0f;
-        n = TpShapeTris(f->shape, t, TP_TRI_MAX);
+        n = s_n[f->shape >= 0 && f->shape < TPS_N ? f->shape : TPS_OVAL];
+        t = s_t[f->shape >= 0 && f->shape < TPS_N ? f->shape : TPS_OVAL];
         for (j = 0; j < n; ++j) {
             GvHv v[3];
             int q;
@@ -4853,16 +5070,125 @@ static void ThermPrintsEarly(void)
 // ---- v3.22.0 Thermal v2 (staging/feedback_v322/PLAN.md section 2): after the world palette (FxPass(1), Thermal), the
 // footprints in heat colours, then every hot body collected this frame redrawn through 0x55C650 with the override in
 // heat mode (kPsHeat; per body c1 / c5 = its heat). The ghost glow's redraw (GvRedraw) is the model for this.
-static void ThConsts(float h)
+static void ThConstsTo(float (*c)[4], float h, float alpha)  // v3.60 TS360: into any table (the metal's too)
 {
     float lr = 0.299f * TH_DETAIL, lg = 0.587f * TH_DETAIL, lb = 0.114f * TH_DETAIL;
-    memset(g_thC, 0, sizeof g_thC);
-    g_thC[0][0] = lr, g_thC[0][1] = lg, g_thC[0][2] = lb;
-    g_thC[1][0] = g_thC[1][1] = g_thC[1][2] = TH_BODY * h;
-    g_thC[2][0] = TH_R0, g_thC[2][1] = TH_G0, g_thC[2][2] = TH_B0;
-    g_thC[3][0] = TH_RS * 0.25f, g_thC[3][1] = TH_GS * 0.25f, g_thC[3][2] = TH_BS * 0.25f;
-    g_thC[4][0] = g_thC[4][1] = g_thC[4][2] = 1.0f;
-    g_thC[5][3] = h * TH_ALPHA_K < 1.0f ? h * TH_ALPHA_K : 1.0f;  // a cooling body reddens first, then fades
+    memset(c, 0, sizeof g_thC);
+    c[0][0] = lr, c[0][1] = lg, c[0][2] = lb;
+    c[1][0] = c[1][1] = c[1][2] = TH_BODY * h;
+    c[2][0] = TH_R0, c[2][1] = TH_G0, c[2][2] = TH_B0;
+    c[3][0] = TH_RS * 0.25f, c[3][1] = TH_GS * 0.25f, c[3][2] = TH_BS * 0.25f;
+    c[4][0] = c[4][1] = c[4][2] = 1.0f;
+    c[5][3] = alpha;
+}
+static void ThConsts(float h)
+{
+    ThConstsTo(g_thC, h, h * TH_ALPHA_K < 1.0f ? h * TH_ALPHA_K : 1.0f);  // a cooling body reddens first, then fades
+}
+// v3.60 TS360 (QA 5 *: "thermal heat tends to shimmy around the body and some parts turn blue while paused and selecting a
+// prompt"): the heat redraw drew each body through 0x55C650 WITH its skeleton, so 0x55C794 built the bone matrices a second
+// time: Playable Eileen's wrapper there stepped her springs (breasts) and hair again (her own note: Refined's other
+// redraws NULL the skeleton for that reason), and every morph part (the blink) locked its vertex buffer again. The heat
+// body was then not the body drawn: hair and breasts off by a step (heat beside the body, the body's own cold pixels
+// showing through: blue), worst in a pause's capture frame, which draws the heat twice (the Effects page's heat layer,
+// then the copy's own) and keeps it on screen. Now, as depthfix.inc / echo.inc / teleport.inc: [model + 0xE0] NULL for the
+// call (the matrices of the frame's own draw are drawn again) and the morph counts 0 (this frame's blink kept).
+typedef struct { int *at; int v; } ThMorphSv;
+#define TH_MORPH_N 64
+static int ThMorphHold(BYTE *m, ThMorphSv *sv, int max)  // as echo.inc EchoMorphHold (the parts' morph counts and the file's
+{                                                         // point count saved and zeroed); returns the entries, 0 none
+    BYTE *const file = *(BYTE *const *)(m + 0xB4);
+    int n = 0, list, k;
+    if (!file || *(const DWORD *)file != 0xFFFF0003u || *(const int *)(file + 0x44) <= 0) return 0;
+    for (list = 0; list < 2; ++list) {
+        const int cnt = *(const int *)(file + (list ? 0x28 : 0x20)), off = *(const int *)(file + (list ? 0x2C : 0x24));
+        BYTE *part = file + off;
+        if (cnt <= 0 || cnt > 1024 || off <= 0) continue;
+        for (k = 0; k < cnt; ++k) {
+            const int size = *(const int *)part, mc = *(const int *)(part + 0x14);
+            if (mc > 0 && mc < 4096) {
+                if (n >= max) return 0;  // (more than kept: nothing held, the morph rebuilt as v3.59)
+                sv[n].at = (int *)(part + 0x14), sv[n].v = mc, ++n;
+            }
+            if (size <= 0 || size > 0x400000) break;
+            part += size;
+        }
+    }
+    if (!n) return 0;
+    sv[n].at = (int *)(file + 0x44), sv[n].v = *(const int *)(file + 0x44), ++n;
+    for (k = 0; k < n; ++k) *sv[k].at = 0;
+    return n;
+}
+static int ThPoseHold(BYTE *m, void **sk0, ThMorphSv *sv)  // the drawn pose kept for the redraw; returns the morph entries
+{
+    int n = 0;
+    *sk0 = NULL;
+    if (!g_thPoseKey || !m) return 0;
+    __try {
+        *sk0 = *(void **)(m + 0xE0);
+        *(void **)(m + 0xE0) = NULL;
+        n = ThMorphHold(m, sv, TH_MORPH_N);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        n = 0;
+    }
+    return n;
+}
+static void ThPoseBack(BYTE *m, void *sk0, ThMorphSv *sv, int n)
+{
+    if (!g_thPoseKey || !m) return;
+    __try {
+        while (n > 0) --n, *sv[n].at = sv[n].v;
+        if (sk0) *(void **)(m + 0xE0) = sk0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+// v3.60 TS360 (Issue 4): the live proof, once: the first frame whose redraw of the Bodies drew a cold part (the part
+// pointer the stubs note matched the file's), or, after 120 such frames with none, that it never matched (the metal hot)
+static void ThColdNote(void)
+{
+    static LONG s_frames, s_last;
+    static int s_done;
+    if (s_done) return;
+    ++s_frames;
+    if (g_thColdDraws != s_last) {
+        s_done = 1;
+        Log("screen effects: Thermal Vision: the Conjoined Bodies' metal drawn faintly warm (%ld cold draw call(s) in the first "
+            "frame, %ld frame(s) in)", (long)(g_thColdDraws - s_last), (long)s_frames);
+    } else if (s_frames >= 120) {
+        s_done = 1;
+        Log("screen effects: Thermal Vision: the Conjoined Bodies' metal NOT matched in 120 frames (no draw call's part was a cold "
+            "one): it stays as hot as the flesh");
+    }
+    s_last = g_thColdDraws;
+}
+// v3.60 TS360 (Issue 4): the Conjoined Bodies' cold parts, found once per model file (thermal_sim.h ThColdScan)
+static int ThColdArm(const ThEnt *e)
+{
+    static const BYTE *s_file;
+    static int s_parts, s_logged;
+    const BYTE *file = NULL;
+    if (!g_thMetalKey || !e->task || e->task != *(const BYTE *const volatile *)(ULONG_PTR)TH_BODIES_VA) return 0;
+    __try {
+        file = *(const BYTE *const *)(e->model + 0xB4);
+        if (file != s_file) {
+            unsigned long off[TH_COLD_MAX];
+            int k;
+            s_file = file;
+            g_thColdN = file ? ThColdScan(file, 0, off, TH_COLD_MAX, &s_parts) : 0;
+            for (k = 0; k < g_thColdN; ++k) g_thColdPart[k] = file + off[k];
+            if (s_logged < 4) {
+                ++s_logged;
+                Log("screen effects: Thermal Vision: the Conjoined Bodies (model %p, file %p): %d of %d parts are its ropes, hooks and "
+                    "rings (texture slot %d, every v below %.2f): drawn faintly warm (heat x %.2f at %.0f %%), the flesh hot",
+                    (void *)e->model, (const void *)file, g_thColdN, s_parts, TH_COLD_SLOT, TH_COLD_VMAX, TH_METAL_HEAT,
+                    100.0f * TH_METAL_ALPHA);
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        s_file = NULL;
+        g_thColdN = 0;
+    }
+    return g_thColdN > 0;
 }
 static int ThRedraw(void *dev, FxSaved *sv, int *drawn)
 {
@@ -4872,8 +5198,10 @@ static int ThRedraw(void *dev, FxSaved *sv, int *drawn)
     DWORD rs[4], tss[4];
     void *ib = NULL;
     UINT base = 0;
-    int i, k, bad = 0;
+    int i, k, bad = 0, nsv = 0, coldBodies = 0;  // v3.60 TS360: + nsv, coldBodies
     float c9Save[4], c12Save[4];
+    void *sk0 = NULL;              // v3.60 TS360
+    ThMorphSv msv[TH_MORPH_N + 1];  // v3.60 TS360
     *drawn = 0;
     if (!ThHeatOk() || !FxShader(dev, FXT_HEAT)) return 0;
     for (i = 0; i < 4; ++i)
@@ -4911,12 +5239,17 @@ static int ThRedraw(void *dev, FxSaved *sv, int *drawn)
         if (!(gtOp > 0.0f)) continue;  // v3.58 GT358: the warp's middle: she is gone, so is her heat
         ThConsts(g_th[i].heat);
         g_thOpaque = g_th[i].heat * TH_ALPHA_K >= 1.0f && gtOp >= 1.0f;  // v3.23.0: alive (or early in the cool-down): solid
+        InterlockedExchange(&g_thColdOn, ThColdArm(&g_th[i]));  // v3.60 TS360 (Issue 4): the Bodies' ropes, hooks, rings
+        if (g_thColdOn) ThConstsTo(g_thCMetal, g_th[i].heat * TH_METAL_HEAT, TH_METAL_ALPHA), ++coldBodies;
+        nsv = ThPoseHold(g_th[i].model, &sk0, msv);  // v3.60 TS360 (QA 5 *): the pose of the frame's own draw, no second build
         InterlockedExchange(&g_thMode, 1);
         __try {
             if (gtOp < 1.0f) GtHeatFade(g_th[i].model, gtOp);  // v3.58 GT358: a depth pre-pass, then the heat x her opacity
             else ((void(__cdecl *)(void *))(ULONG_PTR)g_fnModel)(g_th[i].model);
             ++*drawn;
         } __except (GvFaultNote(GetExceptionInformation()), EXCEPTION_EXECUTE_HANDLER) {
+            ThPoseBack(g_th[i].model, sk0, msv, nsv), nsv = 0, sk0 = NULL;  // v3.60 TS360
+            InterlockedExchange(&g_thColdOn, 0);  // v3.60 TS360
             InterlockedExchange(&g_thGtPass, 0);  // v3.58 GT358
             InterlockedExchange(&g_thMode, 0);
             ++g_thFaults;
@@ -4925,8 +5258,11 @@ static int ThRedraw(void *dev, FxSaved *sv, int *drawn)
             break;
         }
         InterlockedExchange(&g_thMode, 0);
+        InterlockedExchange(&g_thColdOn, 0);  // v3.60 TS360
+        ThPoseBack(g_th[i].model, sk0, msv, nsv);  // v3.60 TS360
     }
     SmoothRestore();
+    if (coldBodies) ThColdNote();  // v3.60 TS360
     if (g_thBiasOn) {
         ((FxPsc_t)VT(dev, FXV_SETVSC))(dev, 9, c9Save, 1);    // v3.24.0: the game's z row back
         ((FxPsc_t)VT(dev, FXV_SETVSC))(dev, 12, c12Save, 1);  // v3.29.1: and c12
@@ -4984,6 +5320,13 @@ static void ThGridInstall(void)  // ScreenFxInstall, after the Thermal group (g_
     static const Site kGridCall = { 0x4EFBD3, { 0xA1, 0x2C, 0x5C, 0xFD, 0x00, 0x85, 0xC0, 0x75, 0x05, 0xE8, 0x1F, 0x43, 0xF4, 0xFF,
                                                 0xA1, 0x34, 0x5C, 0xFD, 0x00 }, 19 };
     g_thDepthKey = GetPrivateProfileIntA("ScreenEffects", "ThermalTrueDepth", 1, g_iniPath) != 0;
+    g_thPoseKey = GetPrivateProfileIntA("ScreenEffects", "ThermalPoseKeep", 1, g_iniPath) != 0;   // v3.60 TS360 (hidden)
+    g_thMetalKey = GetPrivateProfileIntA("ScreenEffects", "ThermalBossMetal", 1, g_iniPath) != 0;  // v3.60 TS360 (hidden)
+    Log("screen effects: Thermal Vision: the heat redraw %s; the Conjoined Bodies' ropes, hooks and rings %s; footprints last %.0f s "
+        "(a ring of %d), each monster's of what it walks on (v3.60)", g_thPoseKey ? "keeps each body's drawn pose (no second "
+        "skeleton build: Playable Eileen's springs and hair step once, the blink kept)" : "builds the skeleton again ([ScreenEffects] "
+        "ThermalPoseKeep=0: v3.59)", g_thMetalKey ? "faintly warm" : "as hot as its flesh ([ScreenEffects] ThermalBossMetal=0: v3.59)",
+        TP_LIFE_S, TP_MAX);
     if (!g_thDepthKey) {
         Log("screen effects: Thermal Vision: [ScreenEffects] ThermalTrueDepth=0: the light grid keeps overwriting the depth "
             "(heat seen through walls in rooms with lights, as v3.58)");
@@ -5117,6 +5460,39 @@ static void ThHeatPass(void *dev)
             bodies == 1 ? "y" : "ies", g_thStamp == g_fxFrame ? g_thN : 0, ok || !g_thN ? "" : "; redraw not possible",
             prints);
     }
+}
+
+// v3.60 TS360: Spirit Vision's count line, per room visit: 1 = this change may be written (SV_COUNT_ROOM a visit); at a new
+// room the last one's summary (its frames, the most of each count, the lines held back), at most 120 a session
+#define SV_COUNT_ROOM 6
+static int SvCountRoom(int ghosts, int rings, int portals, int candles, int flames, int changed)
+{
+    static DWORD s_room = 0xFFFFFFFFu;
+    static LONG s_frames, s_lines, s_held;
+    static int s_mx[5];
+    static volatile LONG s_q;
+    const DWORD room = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
+    const int now[5] = { ghosts, rings, portals, candles, flames };
+    int i;
+    if (room != s_room) {
+        if (s_frames && LogQuota(&s_q, 120))
+            Log("screen effects: Spirit Vision: stage %lu room %lX left: %ld frame(s); at most %d ghost(s) glowing, %d haunting aura(s), "
+                "%d portal(s), %d candle(s), %d soul flame(s); %ld count line(s) written, %ld held back", s_room >> 16, s_room & 0xFFFF,
+                s_frames, s_mx[0], s_mx[1], s_mx[2], s_mx[3], s_mx[4], s_lines, s_held);
+        s_room = room;
+        s_frames = s_lines = s_held = 0;
+        memset(s_mx, 0, sizeof s_mx);
+    }
+    ++s_frames;
+    for (i = 0; i < 5; ++i)
+        if (now[i] > s_mx[i]) s_mx[i] = now[i];
+    if (!changed) return 0;
+    if (s_lines >= SV_COUNT_ROOM) {
+        ++s_held;
+        return 0;
+    }
+    ++s_lines;
+    return 1;
 }
 
 // The Ghost Vision filter (FxPass, every place: page preview, scene, overlay-picture frame). Edges always; the ghosts
@@ -5298,12 +5674,19 @@ static int GvPass(void *dev, int where)  // v3.22.0: 1 = the edge world was draw
         }
         {
             const int extra = portals | candles << 8 | flames << 16 | g_svFitSeen << 24 | g_svGold << 25;
-            if (s_logs < 120 && (ghosts != s_lastGhosts || rings != s_lastRings || mode != s_lastMode || extra != s_lastExtra)) {
-                ++s_logs;
+            // v3.60 TS360 (LOGCHECK_v359 7: the count line led the log's growth, "many a second in the crash room"): at most
+            // SV_COUNT_ROOM count lines a room visit (changes beyond them are counted), and one line when the room is left
+            // with the most of each and the lines held back (SvCountRoom); the session's 120 stay
+            const int changed = ghosts != s_lastGhosts || rings != s_lastRings || mode != s_lastMode || extra != s_lastExtra;
+            const int roomOk = SvCountRoom(ghosts, rings, portals, candles, flames, changed);
+            if (changed) {
                 s_lastGhosts = ghosts;
                 s_lastRings = rings;
                 s_lastMode = mode;
                 s_lastExtra = extra;
+            }
+            if (s_logs < 120 && changed && roomOk) {
+                ++s_logs;
                 Log("screen effects: Spirit Vision: %d ghost(s) glowing (%s; %d collected), %d haunting aura(s) (snapshot %d, "
                     "%d tracked), %d portal(s), %d candle(s), %d soul flame(s)%s%s",
                     ghosts, mode == 1 ? "model glow" : mode == 2 ? "sprites" : "none", g_gvStamp == g_fxFrame ? g_gvN : 0,
@@ -5467,6 +5850,10 @@ static void ScreenFxInstall(void)
     g_dpProbe = GetPrivateProfileIntA("ScreenEffects", "DeathPresenceProbe", 0, g_iniPath);  // v3.27.2: hidden, not in the ini
     // v3.27.3: hidden: 1 = the fog's depth exact (re_depth.md, default), 0 = v3.27.2's x 1/128 (for comparison)
     g_dpZExact = GetPrivateProfileIntA("ScreenEffects", "DeathPresenceDepth", 1, g_iniPath) != 0;
+    // v3.60 FQ360: hidden: 1 = the Filter draws at the end of a session too (v3.59); 0 = none there (the default)
+    g_fxEndFilter = GetPrivateProfileIntA("ScreenEffects", "GameOverFilter", 0, g_iniPath) != 0;
+    Log("screen effects: the end of a session (the Game Over screen, the ending's results and its save; game state 6 / 2 / 2): %s",
+        g_fxEndFilter ? "the Filter draws there ([ScreenEffects] GameOverFilter=1, v3.59)" : "no Filter (it returns with play or the title menu)");
     if (g_svTest == 2) g_svZProbe = 0.001f;
     if (g_svTest == 3) g_svZProbe = 1.0f;  // a sweep: halved every 2 s (SvNearFar), logged  // v3.17.0: hidden, not in the ini comments
     if (g_svTest) Log("screen effects: SpiritTest=1: Spirit Vision draws a test column around the player");

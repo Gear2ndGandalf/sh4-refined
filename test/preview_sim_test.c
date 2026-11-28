@@ -9,6 +9,8 @@
 // v3.59 PV359: F7 frames (the capture rule with f7), the picture's layers on the page, the Shadows page by Preview, the layer
 // files (pvlayer_sim.h: lossless, the bound, every refusal, the stamp, the paths); writes out\pv359_sample.* for
 // tools\pvlayer_check.py.
+// v3.60 PV360: the user's own set (pvmine_sim.h): the picture's header check, which picture the stock one is (valid / stale /
+// missing / partial / failed), the migration once, F7's let-go / 2 s hold, the F7 sentence; the user's v3.59 set (play copies).
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
@@ -101,10 +103,12 @@ static void TestPage(void)
     // the F7 sentence only where F7 changes what the page shows
     CHECK(PvF7Shows(PVM_LIVE, PVB_PICTURE) && PvF7Shows(PVM_LIVE, PVB_SCENE) && PvF7Shows(PVM_LIVE, PVB_STOCK),
           "Live outside a pause without the stock picture: F7's picture is (or becomes) the backdrop");
-    CHECK(!PvF7Shows(PVM_LIVE, PVB_STOCKPIC) && !PvF7Shows(PVM_LIVE, PVB_PAUSE) && !PvF7Shows(PVM_LIVE, -1),
-          "Live over the stock picture / a pause / no page: no sentence");
-    CHECK(!PvF7Shows(PVM_STOCK, PVB_SCENE) && !PvF7Shows(PVM_STOCK, PVB_STOCKPIC) && !PvF7Shows(PVM_OFF, PVB_OFF),
-          "Stock and Off never show F7's picture: no sentence");
+    CHECK(!PvF7Shows(PVM_LIVE, PVB_PAUSE) && !PvF7Shows(PVM_LIVE, -1) && !PvF7Shows(PVM_LIVE, PVB_OFF),
+          "Live over a pause / no page: no sentence");  // v3.60 PV360: the stock picture is F7's now (below)
+    CHECK(PvF7Shows(PVM_LIVE, PVB_STOCKPIC) && PvF7Shows(PVM_STOCK, PVB_STOCKPIC) && PvF7Shows(PVM_STOCK, PVB_SCENE),
+          "v3.60: F7 makes the stock picture: the sentence over it under Live and Stock, and over the scene it replaces");
+    CHECK(!PvF7Shows(PVM_OFF, PVB_OFF) && !PvF7Shows(PVM_OFF, PVB_STOCKPIC) && !PvF7Shows(PVM_STOCK, PVB_PAUSE),
+          "v3.60: Off never; a pause's own scene never");
     // the stock file is never F7's
     CHECK(PvSamePath("G:\\Games\\SH4\\SH4Refined_preview_stock.dds", "g:/games/sh4/sh4refined_PREVIEW_stock.DDS"), "the same path, case / slash blind");
     CHECK(!PvSamePath("G:\\Games\\SH4\\preview.dds", "G:\\Games\\SH4\\SH4Refined_preview_stock.dds") && !PvSamePath("", "") &&
@@ -607,6 +611,192 @@ static void WriteSample359(const char *dir)
         CHECK(n > 0, "v3.59: the sample %s layer written", kPvlKind[k]);
     }
 }
+// ---------------------------------------------------------------- v3.60 PV360: the user's own set (pvmine_sim.h)
+static void MineHdr(unsigned char *hdr, PvlU32 w, PvlU32 h, PvlU32 stamp)  // F7's header (FxPrevWrite), stamp 0 = none
+{
+    PvlU32 d[32];
+    memset(d, 0, sizeof d);
+    d[0] = 0x20534444u, d[1] = 124, d[2] = 0x100F, d[3] = h, d[4] = w, d[5] = w * 4, d[19] = 32, d[20] = 0x40, d[22] = 32;
+    d[23] = 0x00FF0000u, d[24] = 0x0000FF00u, d[25] = 0x000000FFu, d[27] = 0x1000;
+    memcpy(hdr, d, 128);
+    if (stamp) PvlPicTag(hdr, stamp);
+}
+static void TestPicCheck360(void)
+{
+    unsigned char hdr[128], bad[128];
+    PvlU32 w, h, st;
+    const unsigned long long full = 128ull + 1280ull * 720ull * 4ull;
+    MineHdr(hdr, 1280, 720, 0xFA26AE47u);
+    CHECK(PvmPicCheck(hdr, 128, full, &w, &h, &st) == PVMH_OK && w == 1280 && h == 720 && st == 0xFA26AE47u, "v3.60: F7's picture: usable, its size and stamp");
+    CHECK(PvmPicCheck(hdr, 128, full - 4, &w, &h, &st) == PVMH_TRUNC && !w && !st, "v3.60: F7's picture cut short (a crash while it was written): refused");
+    CHECK(PvmPicCheck(hdr, 128, full + 4, NULL, NULL, NULL) == PVMH_TRUNC, "v3.60: a stamped picture of another size than its header: refused");
+    CHECK(PvmPicCheck(hdr, 100, full, NULL, NULL, NULL) == PVMH_SHORT && PvmPicCheck(hdr, 128, 100, NULL, NULL, NULL) == PVMH_SHORT &&
+          PvmPicCheck(NULL, 128, full, NULL, NULL, NULL) == PVMH_SHORT, "v3.60: shorter than a header: refused");
+    memcpy(bad, hdr, 128), bad[0] = 'X';
+    CHECK(PvmPicCheck(bad, 128, full, NULL, NULL, NULL) == PVMH_HEADER, "v3.60: not \"DDS \": refused");
+    memcpy(bad, hdr, 128), bad[4] = 100;
+    CHECK(PvmPicCheck(bad, 128, full, NULL, NULL, NULL) == PVMH_HEADER, "v3.60: a header size not 124: refused");
+    MineHdr(bad, 8, 720, 0x1u);
+    CHECK(PvmPicCheck(bad, 128, 128ull + 8ull * 720ull * 4ull, NULL, NULL, NULL) == PVMH_HEADER, "v3.60: a side under 16: refused");
+    MineHdr(bad, 9000, 16, 0x1u);
+    CHECK(PvmPicCheck(bad, 128, 128ull + 9000ull * 16ull * 4ull, NULL, NULL, NULL) == PVMH_HEADER, "v3.60: a side over 8192: refused");
+    MineHdr(bad, 1280, 720, 0);  // (a DDS the user placed: no stamp; any format at least DXT1's size)
+    CHECK(PvmPicCheck(bad, 128, 128ull + 1280ull * 720ull / 2ull, &w, &h, &st) == PVMH_OK && !st && w == 1280,
+          "v3.60: a picture without a stamp (placed by hand, DXT1's size): usable, no stamp (its layers cannot match)");
+    CHECK(PvmPicCheck(bad, 128, 128ull + 1000ull, NULL, NULL, NULL) == PVMH_TRUNC, "v3.60: a picture without a stamp, too small for its size: refused");
+    for (w = 0; w < PVMH_N; ++w) CHECK(kPvmWhy[w] && kPvmWhy[w][0], "v3.60: a reason text %u", w);
+}
+static void TestPick360(void)
+{
+    PvStockIn in;
+    int m;
+    in.mine = PVMH_OK, in.mineBad = 0, in.shipped = 1;
+    CHECK(PvStockPick(&in) == PVK_MINE, "v3.60: your set usable: yours (over the shipped one)");
+    in.shipped = 0;
+    CHECK(PvStockPick(&in) == PVK_MINE, "v3.60: your set without a shipped picture: yours");
+    in.shipped = 1, in.mineBad = 1;
+    CHECK(PvStockPick(&in) == PVK_SHIPPED, "v3.60: your picture failed to load this session: the shipped one");
+    in.mineBad = 0, in.mine = PVMH_MISSING;
+    CHECK(PvStockPick(&in) == PVK_SHIPPED, "v3.60: no set (or its layers alone, partial): the shipped one");
+    in.shipped = 0;
+    CHECK(PvStockPick(&in) == PVK_NONE, "v3.60: neither: none (SH4 Refined's scene)");
+    for (m = PVMH_SHORT; m < PVMH_N; ++m) {
+        in.mine = m, in.shipped = 1;
+        CHECK(PvStockPick(&in) == PVK_SHIPPED, "v3.60: your picture %s: the shipped one", kPvmWhy[m]);
+    }
+    for (m = 0; m < PVK_N; ++m) CHECK(kPvkName[m] && kPvkName[m][0], "v3.60: a kind name %d", m);
+    // a stale set: the picture is yours, a layer of another shot is refused by the layer check (the picture still shows)
+    {
+        static PvlU32 px[64 * 32];
+        static unsigned char f[32 + 64 * 32 * 4 + 16];
+        size_t n;
+        memset(px, 0, sizeof px), px[100] = 0xFFFF8040u;
+        n = PvlEncode(px, 64, 32, PVLK_HEAT, 0x1111u, f, sizeof f, NULL);
+        CHECK(n && PvlCheck(f, n, PVLK_HEAT, 64, 32, 0x2222u) == PVLR_STAMP && PvlCheck(f, n, PVLK_HEAT, 64, 32, 0x1111u) == PVLR_OK,
+              "v3.60: another shot's layer beside your picture: refused (stale), its own fits");
+    }
+}
+static void TestMigrate360(void)
+{
+    PvMigIn in;
+    int r;
+    memset(&in, 0, sizeof in);
+    in.iniOk = 1, in.prevPic = PVMH_OK, in.stamp = 0xFA26AE47u, in.heatOk = in.spiritOk = 1;
+    CHECK(PvMigrate(&in) == PVMG_COPY && PvMigMarks(PVMG_COPY), "v3.60: v3.59's F7 set (stamped, both layers): copied, then marked");
+    in.spiritOk = 0;
+    CHECK(PvMigrate(&in) == PVMG_COPY, "v3.60: one fitting layer is enough");
+    in.heatOk = 0;
+    CHECK(PvMigrate(&in) == PVMG_NONE && PvMigMarks(PVMG_NONE), "v3.60: no fitting layer (the first-pause capture's picture): nothing, marked");
+    in.heatOk = 1, in.stamp = 0;
+    CHECK(PvMigrate(&in) == PVMG_NONE, "v3.60: no stamp (v3.58's picture): nothing");
+    in.stamp = 7, in.prevPic = PVMH_MISSING;
+    CHECK(PvMigrate(&in) == PVMG_NONE, "v3.60: no PreviewImage: nothing");
+    in.prevPic = PVMH_TRUNC;
+    CHECK(PvMigrate(&in) == PVMG_NONE, "v3.60: a damaged PreviewImage: nothing");
+    in.prevPic = PVMH_OK, in.reserved = 1;
+    CHECK(PvMigrate(&in) == PVMG_NONE, "v3.60: PreviewImage is one of the preview's own files: nothing");
+    in.reserved = 0, in.mineAny = 1;
+    CHECK(PvMigrate(&in) == PVMG_HAVE && PvMigMarks(PVMG_HAVE), "v3.60: a set of yours already (even a part of one): never overwritten, marked");
+    in.mineAny = 0, in.iniOk = 0;
+    CHECK(PvMigrate(&in) == PVMG_WAIT && !PvMigMarks(PVMG_WAIT), "v3.60: the ini cannot be written: nothing now, again at the next start");
+    in.iniOk = 1, in.marked = 1;
+    CHECK(PvMigrate(&in) == PVMG_DONE && !PvMigMarks(PVMG_DONE), "v3.60: marked: never again (a hold's removal is not undone)");
+    in.iniOk = 0;
+    CHECK(PvMigrate(&in) == PVMG_DONE, "v3.60: marked wins over everything");
+    // once: the sequence of starts (copy -> marked -> done; the user then removes the set by a hold: still done)
+    memset(&in, 0, sizeof in);
+    in.iniOk = 1, in.prevPic = PVMH_OK, in.stamp = 0x5u, in.heatOk = 1;
+    r = PvMigrate(&in);
+    in.marked = PvMigMarks(r), in.mineAny = r == PVMG_COPY;
+    CHECK(r == PVMG_COPY && PvMigrate(&in) == PVMG_DONE, "v3.60: the second start: done");
+    in.mineAny = 0;
+    CHECK(PvMigrate(&in) == PVMG_DONE, "v3.60: after a hold removed the set: still done (no copy again)");
+    for (r = 0; r < PVMG_N; ++r) CHECK(kPvmgWhy[r] && kPvmgWhy[r][0], "v3.60: a migration text %d", r);
+}
+static void TestHold360(void)
+{
+    PvKeySt s;
+    memset(&s, 0, sizeof s);
+    CHECK(PvKeyStep(&s, 0, 0, 100) == PVKA_NONE, "v3.60: nothing held, nothing waits");
+    // a tap: press, the shot the frame after, let go
+    PvKeyPress(&s, 1000);
+    CHECK(PvKeyStep(&s, 1, 0, 1008) == PVKA_NONE, "v3.60: held, no shot yet");
+    CHECK(PvKeyStep(&s, 1, 1, 1016) == PVKA_NONE, "v3.60: the shot waits while held");
+    CHECK(PvKeyStep(&s, 0, 1, 1150) == PVKA_COMMIT && !s.held, "v3.60: let go: in place");
+    CHECK(PvKeyStep(&s, 0, 0, 1160) == PVKA_NONE, "v3.60: then nothing");
+    // a tap faster than the shot (let go before the armed frame): the shot is put in place when it comes
+    PvKeyPress(&s, 2000);
+    CHECK(PvKeyStep(&s, 0, 0, 2005) == PVKA_NONE && !s.held, "v3.60: let go before the shot: nothing yet");
+    CHECK(PvKeyStep(&s, 0, 1, 2012) == PVKA_COMMIT, "v3.60: the shot after a quick release: in place at once");
+    // held 2 s: the set goes aside, the shot is dropped, letting go does nothing more
+    PvKeyPress(&s, 5000);
+    CHECK(PvKeyStep(&s, 1, 1, 5000 + PV_HOLD_MS - 1) == PVKA_NONE, "v3.60: 1 ms short of the hold: nothing");
+    CHECK(PvKeyStep(&s, 1, 1, 5000 + PV_HOLD_MS) == PVKA_CLEAR && s.done, "v3.60: held 2 s: back to the shipped picture (the caller drops the shot)");
+    CHECK(PvKeyStep(&s, 1, 0, 9000) == PVKA_NONE, "v3.60: still held after the hold: once only");
+    CHECK(PvKeyStep(&s, 1, 1, 9010) == PVKA_DISCARD, "v3.60: a shot that lands after the hold: dropped");
+    CHECK(PvKeyStep(&s, 0, 0, 9100) == PVKA_NONE && !s.held && !s.done, "v3.60: let go after the hold: nothing saved");
+    PvKeyPress(&s, 9200);
+    CHECK(PvKeyStep(&s, 1, 1, 9210) == PVKA_NONE && PvKeyStep(&s, 1, 1, 9200 + PV_HOLD_MS) == PVKA_CLEAR &&
+          PvKeyStep(&s, 0, 1, 9200 + PV_HOLD_MS + 5) == PVKA_DISCARD, "v3.60: a shot still waiting when let go after the hold: dropped");
+    // the tick count wraps (49.7 days of uptime)
+    PvKeyPress(&s, 0xFFFFFF00u);
+    CHECK(PvKeyStep(&s, 1, 0, 0x00000010u) == PVKA_NONE, "v3.60: across the wrap, 0.27 s: nothing");
+    CHECK(PvKeyStep(&s, 1, 0, 0xFFFFFF00u + PV_HOLD_MS) == PVKA_CLEAR, "v3.60: across the wrap, 2 s: the hold");
+    // the window loses the front while held: counts as let go (the caller passes down 0)
+    PvKeyPress(&s, 20000);
+    CHECK(PvKeyStep(&s, 1, 1, 20010) == PVKA_NONE && PvKeyStep(&s, 0, 1, 20400) == PVKA_COMMIT, "v3.60: focus lost while held: saved");
+}
+// v3.60 PV360: the user's own v3.59 F7 set (the play copies) passes the migration's checks
+static unsigned char *ReadAll(const char *p, long *n)
+{
+    FILE *f = fopen(p, "rb");
+    unsigned char *b = NULL;
+    *n = 0;
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END), *n = ftell(f), fseek(f, 0, SEEK_SET);
+    if (*n > 0 && (b = (unsigned char *)malloc((size_t)*n)) != NULL && fread(b, 1, (size_t)*n, f) != (size_t)*n) free(b), b = NULL;
+    fclose(f);
+    return b;
+}
+static void TestUserSet360(void)
+{
+    static const char *const kAt[] = { "../../../play/", "../../play/", "../staging/v360_feedback/play/" };  // (sandbox, merge, real tree)
+    char p[300];
+    unsigned char *pic = NULL, *lay;
+    long n = 0, ln;
+    int i, k;
+    PvlU32 w, h, st;
+    PvMigIn in;
+    for (i = 0; i < (int)(sizeof kAt / sizeof kAt[0]) && !pic; ++i) {
+        sprintf(p, "%spreview.dds", kAt[i]);
+        pic = ReadAll(p, &n);
+    }
+    if (!pic) {
+        printf("(the user's v3.59 F7 set is not beside this tree: its migration is not checked)\n");
+        return;
+    }
+    --i;
+    memset(&in, 0, sizeof in);
+    in.iniOk = 1;
+    in.prevPic = PvmPicCheck(pic, (size_t)n, (unsigned long long)n, &w, &h, &st);
+    in.stamp = st;
+    CHECK(in.prevPic == PVMH_OK && w == 1280 && h == 720 && st == 0xFA26AE47u, "v3.60: the user's preview.dds of 10:04: usable, stamp FA26AE47 (%08X)", st);
+    for (k = PVLK_HEAT; k <= PVLK_SPIRIT; ++k) {
+        sprintf(p, "%spreview.%s", kAt[i], kPvlKind[k]);
+        lay = ReadAll(p, &ln);
+        CHECK(lay && PvlCheck(lay, (size_t)ln, (PvlU32)k, w, h, st) == PVLR_OK, "v3.60: the user's preview.%s fits its picture", kPvlKind[k]);
+        if (k == PVLK_HEAT) in.heatOk = lay && PvlCheck(lay, (size_t)ln, (PvlU32)k, w, h, st) == PVLR_OK;
+        else in.spiritOk = lay && PvlCheck(lay, (size_t)ln, (PvlU32)k, w, h, st) == PVLR_OK;
+        if (lay) free(lay);
+    }
+    CHECK(PvMigrate(&in) == PVMG_COPY, "v3.60: the user's set is copied once to " PV_MINE_FILE);
+    sprintf(p, "%sSH4Refined_preview_stock.dds", kAt[i]);
+    free(pic);
+    if ((pic = ReadAll(p, &n)) != NULL) {
+        CHECK(PvmPicCheck(pic, (size_t)n, (unsigned long long)n, &w, &h, &st) == PVMH_OK && !st, "v3.60: the shipped picture: usable, no stamp");
+        free(pic);
+    }
+}
 int main(int argc, char **argv)
 {
     TestCapture();
@@ -621,6 +811,11 @@ int main(int argc, char **argv)
     TestF7Capture359();  // v3.59 PV359
     TestPage359();
     TestLayerFile359();
+    TestPicCheck360();  // v3.60 PV360
+    TestPick360();
+    TestMigrate360();
+    TestHold360();
+    TestUserSet360();
     WriteSample359("out");  // (tools\pvlayer_check.py reads it: build_pv_test.cmd)
     if (argc > 2 && !strcmp(argv[1], "--dump")) Dump(argv[2]);
     printf("preview_sim_test: %d checks, %d failed\n", g_n, g_fail);

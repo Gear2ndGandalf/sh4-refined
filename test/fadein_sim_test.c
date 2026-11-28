@@ -13,12 +13,19 @@
 // v3.59 FI359: the portal on the floor (the fit between the floor and a ceiling: the user's Subway restroom 2:3 and room
 // 2:4 arrivals), the drips / blots kept off it, the victim's own height and lift, the wall-exit wait, the palettes, the
 // arrive line; in the stock exe: the floor ray 0x459490 (kFiTarFns group 3) and the victim's GhostHeightReset(size x -180).
+// v3.60 FI360: Spirit Vision's gate (bounded triangles, inside its frame, strengths and colours in range, the hidden pass and
+// a thinned budget lighter, no ember born before it opened, it moves, the void only darkens), the spirit threads' palette, the
+// arriving legs (the chains moved with the lift, their motion cleared); in the stock exe: the ArmState layout (0x469F00,
+// 0x469F40, 0x46A020), GhostArmCreate's +0x5C / +0x60 / def + 0x1C (0x4824B0), the victims' def 0x616EB0 and its use.
 // Usage: out\fadein_sim_test.exe [path of the stock sh4.exe]
+//        out\fadein_sim_test.exe --svdump now age amt hx hy detail hidden seed   (v3.60 FI360: one gate's triangles for
+//        tools\portal_spirit_preview.py: "T kind" then three "u v off k r g b" points; kind 1 void, 2 light)
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <float.h>  // v3.60 FI360: _finite
 #include "../src/fadein_sim.h"
 
 static int g_fail, g_n;
@@ -917,10 +924,221 @@ static void TestFloorExe(void)
     }
     CHECK(found, "0x4AD9C0 (the victim's state 0) uses -180.0 for its height (FI_VICTIM_REST)");
 }
+// ---------------------------------------------------------------- v3.60 FI360: Spirit Vision's gate, the arriving legs
+typedef struct { int n, kind, bad, bigK; float umax, vmax, vmin, offMin, offMax, kMax, sumK, cx; double hash; } GateStat;
+static GateStat g_gs;
+static void GateCount(void *ctx, const FiSvV *a, const FiSvV *b, const FiSvV *c)
+{
+    const FiSvV *v[3] = { a, b, c };
+    int i, j;
+    (void)ctx;
+    ++g_gs.n;
+    for (i = 0; i < 3; ++i) {
+        const FiSvV *p = v[i];
+        if (!_finite(p->u + p->v + p->off + p->k)) ++g_gs.bad;
+        for (j = 0; j < 3; ++j)
+            if (!(p->rgb[j] >= 0.0f && p->rgb[j] <= 1.0f)) ++g_gs.bad;
+        if (!(p->k >= 0.0f)) ++g_gs.bad;
+        if (p->k > 1.0f) ++g_gs.bigK;
+        if (fabsf(p->u) > g_gs.umax) g_gs.umax = fabsf(p->u);
+        if (p->v > g_gs.vmax) g_gs.vmax = p->v;
+        if (p->v < g_gs.vmin) g_gs.vmin = p->v;
+        if (p->off < g_gs.offMin) g_gs.offMin = p->off;
+        if (p->off > g_gs.offMax) g_gs.offMax = p->off;
+        if (p->k > g_gs.kMax) g_gs.kMax = p->k;
+        g_gs.sumK += p->k;
+        g_gs.cx += p->u;
+        g_gs.hash = g_gs.hash * 1.000001 + p->u * 0.37 + p->v * 0.61 + p->k * 13.0 + p->off;
+    }
+}
+static GateStat GateRun(const FiSvIn *in, int what)
+{
+    memset(&g_gs, 0, sizeof g_gs);
+    g_gs.vmin = 1e30f, g_gs.offMin = 1e30f;
+    g_gs.n = 0;
+    {
+        const int n = FiSvGate(in, what, GateCount, NULL);
+        CHECK(n == g_gs.n, "FiSvGate returns what it emitted (%d / %d)", n, g_gs.n);
+    }
+    return g_gs;
+}
+static void TestGate(void)
+{
+    FiSvIn in;
+    GateStat a, b, v, l, h, lo, z, e0, e1;
+    float hx, hy;
+    int i;
+    memset(&in, 0, sizeof in);
+    in.hx = 180.0f, in.hy = 171.0f, in.amt = 1.0f, in.now = 12.3f, in.age = 3.0f, in.detail = 1.0f, in.seed = 0xC0FFEEu;
+    a = GateRun(&in, FI_SV_VOID | FI_SV_LIGHT);
+    v = GateRun(&in, FI_SV_VOID);
+    l = GateRun(&in, FI_SV_LIGHT);
+    CHECK(a.n > 1000 && a.n <= FI_SV_TRI_MAX && a.n == v.n + l.n, "a full gate: %d triangles (void %d + light %d), at most %d", a.n,
+          v.n, l.n, FI_SV_TRI_MAX);
+    CHECK(!a.bad && !a.bigK && a.kMax > 0.3f, "every point finite, colours 0 .. 1, strengths 0 .. 1 (max %.2f)", a.kMax);
+    CHECK(a.umax <= 1.30f * in.hx && a.vmax <= 1.30f * in.hy && a.vmin >= -1.75f * in.hy,
+          "inside its frame: |u| %.0f of %.0f, v %.0f .. %.0f of %.0f (embers rise a little above)", a.umax, in.hx, a.vmin, a.vmax, in.hy);
+    CHECK(a.offMin >= 0.0f && a.offMax <= 45.0f, "in front of its plane only (off %.1f .. %.1f u): never behind a wall", a.offMin, a.offMax);
+    CHECK(v.kMax <= 0.95f && v.n > 0, "the void darkens at most 95 %% (%.2f)", v.kMax);
+    CHECK(fabsf(a.cx) / (3.0f * (float)a.n) < 0.12f * in.hx, "centred (mean u %.1f)", a.cx / (3.0f * (float)a.n));
+    b = GateRun(&in, FI_SV_VOID | FI_SV_LIGHT);
+    CHECK(b.n == a.n && b.hash == a.hash, "the same input draws the same gate");
+    in.now = 12.8f;
+    b = GateRun(&in, FI_SV_LIGHT);
+    CHECK(b.hash != l.hash, "it moves (0.5 s later another picture)");
+    in.now = 12.3f;
+    in.hidden = 1;
+    h = GateRun(&in, FI_SV_VOID | FI_SV_LIGHT);
+    CHECK(h.n > 0 && h.n < l.n / 2 && GateRun(&in, FI_SV_VOID).n == 0, "the hidden pass: lip and swirl only, no void (%d)", h.n);
+    in.hidden = 0, in.detail = 0.35f;
+    lo = GateRun(&in, FI_SV_VOID | FI_SV_LIGHT);
+    CHECK(lo.n < 0.8f * a.n && lo.n > 300, "a thinned budget draws less (%d of %d)", lo.n, a.n);
+    in.detail = 1.0f, in.amt = 0.0f;
+    z = GateRun(&in, FI_SV_VOID | FI_SV_LIGHT);
+    CHECK(z.n == 0, "closed: nothing (%d)", z.n);
+    in.amt = 1.0f, in.age = 0.0f;
+    e0 = GateRun(&in, FI_SV_LIGHT);
+    in.age = 30.0f;
+    e1 = GateRun(&in, FI_SV_LIGHT);
+    CHECK(e1.n > e0.n && e1.offMax > e0.offMax, "no ember born before it opened (%d at its first frame, %d later)", e0.n, e1.n);
+    in.amt = 0.5f;
+    b = GateRun(&in, FI_SV_LIGHT);
+    CHECK(b.kMax < e1.kMax, "a half-open gate is dimmer (%.2f < %.2f)", b.kMax, e1.kMax);
+    in.amt = 1.0f, in.hx = NAN;
+    CHECK(GateRun(&in, FI_SV_VOID | FI_SV_LIGHT).n == 0, "a bad size: nothing");
+    in.hx = 0.5f, in.hy = 100.0f;
+    CHECK(GateRun(&in, FI_SV_VOID | FI_SV_LIGHT).n == 0, "a gate under 1 u: nothing");
+    in.hx = 180.0f, in.hy = 171.0f;
+    for (i = 0; i < 50; ++i) {  // long play: the clock wraps every hour, nothing breaks
+        in.now = 3590.0f + 0.4f * (float)i, in.seed = FiHash((unsigned)i);
+        b = GateRun(&in, FI_SV_VOID | FI_SV_LIGHT);
+        if (b.bad || b.bigK || b.n > FI_SV_TRI_MAX || b.n < 800) break;
+    }
+    CHECK(i == 50, "50 gates over the clock's wrap, any seed: in range (stopped at %d)", i);
+    for (i = 0; i < 360; ++i) {
+        const float e = FiSvEdge(6.2831853f * (float)i / 360.0f, 77.0f, 5u);
+        if (!(e >= 0.80f && e <= 1.0f)) break;
+    }
+    CHECK(i == 360, "the lip stays 0.80 .. 1.00 of the frame");
+    CHECK(FiNoise2(NAN, 1.0f, 3u) == 0.5f && FiNoise2(1e9f, -1e9f, 3u) >= 0.0f && FiNoise2(1e9f, -1e9f, 3u) <= 1.0f, "noise on bad input");
+    FiSvFit(180.0f, 171.0f, 1.0f, 1.0f, &hx, &hy);
+    CHECK(hx == 180.0f && hy == 171.0f, "open: the gate is the whole portal (%.0f x %.0f)", hx, hy);
+    FiSvFit(180.0f, 171.0f, 0.0f, 0.0f, &hx, &hy);
+    CHECK(fabsf(hx - 180.0f * 0.35f * 0.6f) < 0.01f, "opening / closed: it starts small (%.1f)", hx);
+    // the spirit threads' palette: thin, a running light, soft blobs, no runs; the tar's as v3.59
+    CHECK(kFiPalTar.wStr == 1.0f && kFiPalTar.pulse == 0.0f && kFiPalTar.blobRim == 0.35f && kFiPalTar.run == 1.0f,
+          "the tar's strands as v3.59");
+    CHECK(kFiPalSpirit.wStr < 0.6f && kFiPalSpirit.pulse > 0.2f && kFiPalSpirit.blobRim == 0.0f && kFiPalSpirit.run == 0.0f &&
+          kFiPalSpirit.str[0] > 0.4f && kFiPalSpirit.str[2] >= 0.9f, "the spirit threads: pale, thin, a light along them, no runs");
+}
+static void TestLegs(void)
+{
+    static __declspec(align(16)) unsigned char arm[FI_ARM_SIZE], def[0x40];
+    float *f;
+    int j, k;
+    memset(arm, 0, sizeof arm);
+    *(unsigned char **)(arm + FI_ARM_PARAM) = def + 0x1C;
+    *(int *)(arm + FI_ARM_MODE) = 0;
+    CHECK(FiLegsOk(arm, def), "a ghost's leg chains: param = def + 0x1C, mode 0");
+    CHECK(!FiLegsOk(arm, def + 4) && !FiLegsOk(arm, NULL), "another def: not its chains");
+    *(int *)(arm + FI_ARM_MODE) = 7;
+    CHECK(!FiLegsOk(arm, def), "an unknown mode: not touched");
+    *(int *)(arm + FI_ARM_MODE) = 0;
+    for (k = 0; k < FI_ARM_SIZE / 4; ++k) ((float *)arm)[k] = (k * 4 >= FI_ARM_PARAM) ? ((float *)arm)[k] : (float)k;
+    for (j = 0; j < 2; ++j) {  // the points: y = -100 (the legs hang 100 u below a body at y -200, y down)
+        ((float *)(arm + FI_ARM_LAST + 16 * j))[1] = -100.0f;
+        ((float *)(arm + FI_ARM_BASE + 16 * j))[1] = -150.0f;
+        ((float *)(arm + FI_ARM_TIP + 16 * j))[1] = -110.0f;
+        ((float *)(arm + FI_ARM_PREV + 16 * j))[1] = -190.0f;
+        ((float *)(arm + FI_ARM_GOAL + 16 * j))[1] = -50.0f;
+        f = (float *)(arm + FI_ARM_VEL + 16 * j);
+        f[0] = 300.0f, f[1] = -900.0f, f[2] = 40.0f;
+    }
+    *(float *)(arm + FI_ARM_SPRV) = 12.0f;
+    CHECK(FiLegsMove(arm, -66.0f) == 8 + 6 + 1, "the lift (66 u up): 8 point heights, 2 velocities, the spring");
+    for (j = 0, k = 1; j < 2; ++j) {
+        k &= ((float *)(arm + FI_ARM_LAST + 16 * j))[1] == -166.0f && ((float *)(arm + FI_ARM_BASE + 16 * j))[1] == -216.0f &&
+             ((float *)(arm + FI_ARM_TIP + 16 * j))[1] == -176.0f && ((float *)(arm + FI_ARM_PREV + 16 * j))[1] == -256.0f &&
+             ((float *)(arm + FI_ARM_GOAL + 16 * j))[1] == -50.0f;
+        f = (float *)(arm + FI_ARM_VEL + 16 * j);
+        k &= f[0] == 0.0f && f[1] == 0.0f && f[2] == 0.0f;
+        k &= ((float *)(arm + FI_ARM_LAST + 16 * j))[0] == (float)((FI_ARM_LAST + 16 * j) / 4);  // x untouched
+    }
+    CHECK(k && *(float *)(arm + FI_ARM_SPRV) == 0.0f, "every chain point went up with the body, mode 4's goal not (mode 0), at rest");
+    *(int *)(arm + FI_ARM_MODE) = 4;
+    FiLegsMove(arm, 10.0f);
+    CHECK(((float *)(arm + FI_ARM_GOAL))[1] == -40.0f, "mode 4: its goal moves too");
+    CHECK(FiLegsMove(arm, NAN) == 0 && FiLegsMove(arm, 5000.0f) == 0, "a bad move: nothing written");
+    f = (float *)(arm + FI_ARM_VEL);
+    f[1] = 600.0f;
+    CHECK(FiLegsCalm(arm) == 1 && f[1] == 0.0f, "a kick (600 u/s) cleared");
+    f[0] = 0.4f;
+    CHECK(FiLegsCalm(arm) == 0 && f[0] == 0.0f, "still: nothing to say (cleared all the same)");
+    CHECK(FI_LEGS_CALM_S >= 0.3f && FI_LEGS_CALM_S < FI_HOLD_END_S, "the settling ends inside the hold (%.1f s)", FI_LEGS_CALM_S);
+}
+// the stock exe: the ArmState layout and the victims' legs (GhostArmCreate, its def)
+static int Has(const unsigned char *p, int len, const char *pat, int n)  // pat in the first len bytes of p
+{
+    int i;
+    for (i = 0; p && i + n <= len; ++i)
+        if (!memcmp(p + i, pat, (size_t)n)) return 1;
+    return 0;
+}
+static void TestLegsExe(void)
+{
+    static const unsigned char kDef[32] = { 0x23, 0, 0, 0, 0x24, 0, 0, 0, 7, 0, 0, 0, 4, 0, 0, 0, 0x16, 0, 0, 0, 0x0F, 0, 0, 0,
+                                            8, 0, 0, 0, 0, 0, 0x20, 0x43 };
+    const unsigned char *p = Img(0x469F00u), *q;
+    int i, found;
+    CHECK(p && !memcmp(p + 12, "\x89\x88\xF8\x00\x00\x00", 6), "0x469F00 stores the param at ArmState +0xF8");
+    CHECK(p && !memcmp(p + 38, "\xC7\x80\xFC\x00\x00\x00\x06\x00\x00\x00", 10), "... and mode 6 at +0xFC");
+    p = Img(0x4824B0u);
+    CHECK(Has(p, 104, "\x8D\x4D\x1C\x51\x50\x89\x43\x5C", 8) && Has(p, 104, "\x89\x6B\x60", 3),
+          "GhostArmCreate 0x4824B0: the def + 0x1C to 0x469F00, the block at GhostWork +0x5C, the def at +0x60");
+    p = Img(0x616EB0u);
+    CHECK(p && !memcmp(p, kDef, sizeof kDef), "the victims' def 0x616EB0: {35, 36}, {7, 4}, {22, 15}, 8, 160.0");
+    p = Img(0x4AFA90u);
+    for (i = 0, found = 0; p && i < 0x370 - 11; ++i)
+        if (p[i] == 0x68 && !memcmp(p + i + 1, "\xB0\x6E\x61\x00", 4) && p[i + 6] == 0xE8) {
+            int rel;
+            memcpy(&rel, p + i + 7, 4);
+            found = 0x4AFA90u + (unsigned)i + 11u + (unsigned)rel == 0x4824B0u;
+        }
+    CHECK(found, "EnemyVictimGhostCreate 0x4AFA90 gives 0x616EB0 to GhostArmCreate");
+    p = Img(0x469F40u);
+    CHECK(Has(p, 110, "\x89\x4E\x40", 3) && Has(p, 110, "\x8D\x86\xC0\x00\x00\x00", 6) &&
+          Has(p, 110, "\xC7\x86\x04\x01\x00\x00\x01\x00\x00\x00", 10),
+          "0x469F40: the base points at +0x40, the rotations at +0xC0, reset = 1 at +0x104");
+    q = Img(0x46A020u);
+    CHECK(Has(q, 0xF0, "\x89\x98\x08\x01\x00\x00\x89\x98\x0C\x01\x00\x00", 12),
+          "0x46A020 (the reset) clears the side spring +0x108 / +0x10C");
+}
+static int g_dumpKind;
+static void SvDumpTri(void *ctx, const FiSvV *a, const FiSvV *b, const FiSvV *c)
+{
+    const FiSvV *v[3] = { a, b, c };
+    int i;
+    (void)ctx;
+    printf("T %d\n", g_dumpKind);
+    for (i = 0; i < 3; ++i)
+        printf("%.3f %.3f %.3f %.4f %.4f %.4f %.4f\n", v[i]->u, v[i]->v, v[i]->off, v[i]->k, v[i]->rgb[0], v[i]->rgb[1], v[i]->rgb[2]);
+}
+static int SvDump(int argc, char **argv)  // v3.60 FI360: tools\portal_spirit_preview.py
+{
+    FiSvIn in;
+    if (argc < 10) return 2;
+    memset(&in, 0, sizeof in);
+    in.now = (float)atof(argv[2]), in.age = (float)atof(argv[3]), in.amt = (float)atof(argv[4]);
+    in.hx = (float)atof(argv[5]), in.hy = (float)atof(argv[6]), in.detail = (float)atof(argv[7]);
+    in.hidden = atoi(argv[8]), in.seed = (unsigned)strtoul(argv[9], NULL, 0);
+    for (g_dumpKind = FI_SV_VOID; g_dumpKind <= FI_SV_LIGHT; ++g_dumpKind) FiSvGate(&in, g_dumpKind, SvDumpTri, NULL);
+    return 0;
+}
 int main(int argc, char **argv)
 {
     const char *exe = argc > 1 ? argv[1] : "C:\\ClaudeCode\\CModding\\SH4Decomp\\orig\\sh4.exe";
     if (argc > 1 && !strcmp(argv[1], "--dump")) return Dump();  // v3.58 FI358
+    if (argc > 1 && !strcmp(argv[1], "--svdump")) return SvDump(argc, argv);  // v3.60 FI360
     TestTexts();
     TestWho();
     TestRules();
@@ -935,6 +1153,9 @@ int main(int argc, char **argv)
     TestBig();      // v3.58 FI358
     TestFloor();    // v3.59 FI359
     TestFloorExe(); // v3.59 FI359 (the image is loaded)
+    TestGate();     // v3.60 FI360
+    TestLegs();     // v3.60 FI360
+    TestLegsExe();  // v3.60 FI360 (the image is loaded)
     printf("%s: %d checks, %d failed\n", g_fail ? "FAIL" : "ok", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

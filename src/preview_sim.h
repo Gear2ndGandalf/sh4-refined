@@ -22,6 +22,7 @@
 #include "post_sim.h"        // PS_* tokens, PsTok, PsLint (the key shader uses proven ps.1.1 forms only)
 #include "spiritfire_sim.h"  // the soul fire of the title scene's figure (the same fire as play's)
 #include "pvlayer_sim.h"     // v3.59 PV359: the F7 picture's layer files (encode / check / decode, the picture's stamp)
+#include "pvmine_sim.h"      // v3.60 PV360: the user's own set (F7), which picture is the stock one, the migration, the hold
 
 typedef unsigned int PvU32;
 typedef struct { float x, y; PvU32 c; } PvV;            // a vertex on screen (pixels), ARGB
@@ -98,6 +99,8 @@ static int PvCaptureMask(const PvCapIn *in, int gpuPic, int haveHeat, int haveSp
 //   Live   a pause: the paused scene with its heat / spirit layers (v3.56); else the stock picture, else PreviewImage
 //          (preview.dds: F7's), else the scene.
 // PVB_STOCK keeps its v3.56 meaning (the game's hallway: the last fallback); PVB_STOCKPIC is the stock picture file.
+// v3.60 PV360: "the stock picture" is the user's own F7 set SH4Refined_preview_mine.dds while it is usable, else the
+// shipped SH4Refined_preview_stock.dds (pvmine_sim.h PvStockPick); PVB_STOCKPIC stands for either.
 enum { PVB_PAUSE, PVB_SCENE, PVB_PICTURE, PVB_STOCK, PVB_STOCKPIC, PVB_OFF, PVB_N };  // v3.58 PV358: + STOCKPIC, OFF
 static const char *const kPvBack[PVB_N] = { "the paused scene", "SH4 Refined's preview scene", "the preview picture (PreviewImage)",
                                             "the stock hallway", "the stock picture (SH4Refined_preview_stock.dds)",
@@ -127,9 +130,12 @@ static int PvBackNeedsStock(int mode, int pausePic) { return mode != PVM_OFF && 
 static int PvBackNeedsPicture(int mode, int pausePic, int stockOk) { return mode == PVM_LIVE && !pausePic && !stockOk; }
 // v3.58 PV358: the Filter row's F7 sentence ("Press F7 in play for a new preview.") only where F7 changes what the page
 // shows: Live outside a pause with no stock picture (PreviewImage, or the scene / hallway that an F7 picture replaces)
+// v3.60 PV360: F7 now makes the user's own stock picture, so it changes every picture / scene backdrop of Stock and Live
+// (the stock picture itself too); not a pause's own scene (Live), not Off
 static int PvF7Shows(int mode, int back)
 {
-    return mode == PVM_LIVE && (back == PVB_PICTURE || back == PVB_SCENE || back == PVB_STOCK);
+    return (mode == PVM_LIVE || mode == PVM_STOCK) &&
+           (back == PVB_PICTURE || back == PVB_SCENE || back == PVB_STOCK || back == PVB_STOCKPIC);  // v3.60 PV360: + Stock, + STOCKPIC
 }
 // v3.59 PV359 (USER_FEEDBACK_v358 QA 3): F7 keeps the layers with its picture. A frame's bodies are collected while its
 // models draw (0x52AEB5), before the frame's scene slot (0x4EFBFD) reads the key, so a press arms the NEXT frame: its

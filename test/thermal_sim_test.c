@@ -4,8 +4,14 @@
 // 2. The footprints: who is played (TpBodyShape: the hip bones' spacing, the dead band, the fallbacks), the three shapes
 //    (TpShapeTris: sizes, Eileen's sole and heel apart, Henry's one sole, the old oval exactly as v3.17.1 drew it, the warm
 //    centre and cool rim), and the mirror between the right and left prints (TpShapeToWorld).
+// v3.60 TS360 (staging/v360_feedback/w3_thermal/PLAN.md): 3. each monster's prints (the five new shapes: no part over
+//    another, one turning; the gait table: who leaves what, who leaves none; the limb rule: a print when a limb comes down,
+//    none while it stands or shuffles; the print's place, turn and side); 4. the final boss: the Conjoined Bodies' cold parts
+//    (ThColdScan over a model laid out as the game's file; --bodies <enemy_killer_last.bin> checks the real one) and its
+//    soul fire's anchor (ThBodiesAnchor).
 // Build and run: test\build_thermal_test.cmd (cl /O2 x86, as build.cmd).
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <float.h>
 #include "../src/thermal_sim.h"
@@ -60,6 +66,7 @@ static void TestBody(void)
         Check(TpBodyShape(x, 1, 1, -1) == TPS_HEEL, "a NaN reading is no reading");
     }
     Check(TpShapeSide(TPS_BOOT) > TpShapeSide(TPS_HEEL) && TpShapeSide(TPS_OVAL) == 10.0f, "Henry's feet farther apart; the oval as v3.17.1 (TP_SIDE 10)");
+    Check(TpShapeSide(TPS_SMEAR) == 0.0f && TpShapeSide(TPS_WHEEL) > 40.0f && TpShapeSide(TPS_HAND) > 30.0f, "v3.60: the belly on the line, wheels and hands wide");
     printf("body: Henry / Eileen by the hip bones checked\n");
 }
 
@@ -191,6 +198,252 @@ static void TestMirror(void)
     printf("mirror: right / left prints checked\n");
 }
 
+// v3.60 TS360: no two triangles of a print cover the same point (the draw adds them: an overlap is a bright seam); samples
+// on a fine grid that avoids the shapes' own coordinates (no sample on a shared edge)
+static int MaxCover(const TpPt *t, int n, float *area)
+{
+    float a0 = 1e9f, a1 = -1e9f, b0 = 1e9f, b1 = -1e9f, x, y;
+    int i, worst = 0, cov = 0;
+    for (i = 0; i < 3 * n; ++i) {
+        if (t[i].a < a0) a0 = t[i].a;
+        if (t[i].a > a1) a1 = t[i].a;
+        if (t[i].b < b0) b0 = t[i].b;
+        if (t[i].b > b1) b1 = t[i].b;
+    }
+    for (x = a0 + 0.0137f; x < a1; x += 0.1931f)
+        for (y = b0 + 0.0071f; y < b1; y += 0.1877f) {
+            int c = 0;
+            for (i = 0; i < n; ++i) {
+                const TpPt *p = &t[3 * i];
+                const float d1 = (x - p[1].a) * (p[0].b - p[1].b) - (p[0].a - p[1].a) * (y - p[1].b);
+                const float d2 = (x - p[2].a) * (p[1].b - p[2].b) - (p[1].a - p[2].a) * (y - p[2].b);
+                const float d3 = (x - p[0].a) * (p[2].b - p[0].b) - (p[2].a - p[0].a) * (y - p[0].b);
+                const int neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
+                if (!(neg && pos)) ++c;
+            }
+            if (c) ++cov;
+            if (c > worst) worst = c;
+        }
+    *area = (float)cov * 0.1931f * 0.1877f;
+    return worst;
+}
+static void TestNewShapes(void)
+{
+    TpPt t[3 * TP_TRI_MAX];
+    Box b;
+    int sh;
+    float area;
+    for (sh = 0; sh < TPS_N; ++sh) {
+        char what[160];
+        b = ShapeBox(sh, t);
+        sprintf_s(what, sizeof what, "shape %d (%s): within TP_TRI_MAX, one turning, no triangle over another", sh, kTpsName[sh]);
+        Check(b.n > 0 && b.n <= TP_TRI_MAX && TpShapeTris(sh, t, TP_TRI_MAX) == b.n && Orient(t, b.n) && MaxCover(t, b.n, &area) == 1, what);
+        sprintf_s(what, sizeof what, "shape %d: heat in (0, 1], parts <= TP_PARTS_MAX", sh);
+        Check(b.kmin > 0.0f && b.kmax <= 1.0f && kTpShape[sh].n >= 1 && kTpShape[sh].n <= TP_PARTS_MAX, what);
+    }
+    {   // the overlap test itself finds an overlap (two copies of the oval) and none in one copy
+        TpPt two[2 * 3 * 12];
+        const int k = TpShapeTris(TPS_OVAL, two, 12);
+        memcpy(two + 3 * k, two, sizeof(TpPt) * 3 * (size_t)k);
+        Check(MaxCover(two, 2 * k, &area) == 2 && MaxCover(two, k, &area) == 1 && area > 700.0f && area < 800.0f,
+              "the overlap test: two ovals on one another found, one oval alone 42 x 24 x pi / 4 ~ 790 u2");
+    }
+    b = ShapeBox(TPS_BARE, t);
+    Check(b.n == 68 && b.a1 - b.a0 > 40.0f && b.a1 - b.a0 < 48.0f && b.b1 - b.b0 > 18.0f && b.b1 - b.b0 < 26.0f,
+          "a bare foot: 68 triangles, 40 .. 48 x 18 .. 26 u (Gum Head: ankle to toe 24 u in its bones)");
+    Check(kTpShape[TPS_BARE].n == 6 && AnyIn(t, b.n, 19.0f, 23.0f) && kTpShape[TPS_BARE].part[0].st[9].a < kTpShape[TPS_BARE].part[1].fan.ca -
+          kTpShape[TPS_BARE].part[1].fan.la, "a bare foot: five toes ahead of the ball (the big toe wholly ahead of the sole)");
+    {   // the big toe on the inner side (b < 0): the largest toe pad has the smallest b
+        const TpPad *big = &kTpShape[TPS_BARE].part[1].fan, *little = &kTpShape[TPS_BARE].part[5].fan;
+        Check(big->cb < 0.0f && big->la > little->la && little->cb > 0.0f, "a bare foot: the big toe inside, the little toe outside");
+    }
+    b = ShapeBox(TPS_HAND, t);
+    Check(b.n == 54 && b.a1 - b.a0 > 50.0f && b.a1 - b.a0 < 60.0f, "a hand: 54 triangles, wrist to fingertip 50 .. 60 u (x 1.3 for the Twins: ~73 u)");
+    Check(kTpShape[TPS_HAND].part[5].fan.cb < -15.0f, "a hand: the thumb on the inner side, beside the palm");
+    b = ShapeBox(TPS_PAW, t);
+    Check(b.n == 34 && b.a1 - b.a0 > 16.0f && b.a1 - b.a0 < 22.0f && b.b1 - b.b0 > 15.0f && b.b1 - b.b0 < 21.0f, "a paw: 34 triangles, ~19 x 18 u");
+    b = ShapeBox(TPS_SMEAR, t);
+    Check(b.n == 12 && b.a1 - b.a0 > 50.0f && b.kmax < 0.8f, "the belly smear: long and cooler than a foot");
+    b = ShapeBox(TPS_WHEEL, t);
+    Check(b.n == 4 && b.a1 - b.a0 < 30.0f && b.a1 - b.a0 > 28.0f && b.b1 - b.b0 < 5.0f, "a wheel track: a strip shorter than its 30 u step (no overlap)");
+    printf("shapes v3.60: bare foot, hand, paw, smear, wheel: no overlap, one turning\n");
+}
+static void TestGaits(void)
+{
+    static const int kNone[] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x12 };
+    const TpGait *g;
+    int i, j, ok = 1;
+    for (i = 0; i < (int)(sizeof kNone / sizeof kNone[0]); ++i) ok &= TpGaitOf(kNone[i]) == NULL;
+    Check(ok, "flying, floating, hanging and in-the-wall types leave no prints (Hummer, ghosts, the hanging figure, Wall Men)");
+    g = TpGaitOf(0x07);
+    Check(g && g->shape == TPS_BARE && g->nlimb == 2 && g->bones == 37 && g->limb[0].tip == 24 && g->limb[1].tip == 20, "Gum Head: bare feet, toes 24 / 20");
+    g = TpGaitOf(0x08);
+    Check(g && g->shape == TPS_HAND && g->nlimb == 2 && g->limb[0].base == 16 && g->limb[1].base == 21 && g->sc > 1.0f, "Twin Victim: its hands");
+    g = TpGaitOf(0x0A);
+    Check(g && g->shape == TPS_PAW && g->nlimb == 4 && g->limb[0].base < 0, "Sniffer Dog: four paws, turned along the walk");
+    g = TpGaitOf(0x10);
+    Check(g && g->shape == TPS_BOOT && g->bones == 55, "Walter: shoes (stalker and final: the same 55 bones)");
+    Check(TpGaitOf(0x09) && TpGaitOf(0x09)->shape == TPS_SMEAR && !TpGaitOf(0x09)->nlimb, "Tremer: a belly smear by the stride rule");
+    Check(TpGaitOf(0x06) && TpGaitOf(0x06)->shape == TPS_WHEEL && TpGaitOf(0x06)->both, "Wheelchair: both wheels' tracks");
+    Check(TpGaitBones(TpGaitOf(0x07), 37) && !TpGaitBones(TpGaitOf(0x07), 36) && !TpGaitBones(TpGaitOf(0x09), 4) && !TpGaitBones(NULL, 37),
+          "the bone rule only for the table's bone count");
+    for (i = 0; i < TP_GAITS; ++i)
+        for (j = 0; j < kTpGait[i].nlimb; ++j)
+            ok &= kTpGait[i].limb[j].tip >= 0 && kTpGait[i].limb[j].tip < kTpGait[i].bones && kTpGait[i].limb[j].base < kTpGait[i].bones;
+    Check(ok, "every limb's bones inside its model");
+    printf("gaits: %d types\n", TP_GAITS);
+}
+// a walk: the limb's tip height follows a step cycle (down half the time), the body moves on; prints counted
+static int WalkPrints(float lift, float speed, float period, float secs, float minGap, float fps)
+{
+    TpLimbSt st;
+    float t, x = 0.0f;
+    int n = 0;
+    memset(&st, 0, sizeof st);
+    for (t = 0.0f; t < secs; t += 1.0f / fps) {
+        const float ph = fmodf(t / period, 1.0f);
+        const float h = ph < 0.5f ? 9.0f : 9.0f + lift * sinf((ph - 0.5f) * 6.2831853f);  // ankle 9 u up when planted
+        if (ph >= 0.5f) x += speed * 2.0f / fps;  // the foot travels while it is in the air
+        n += TpLimbStep(&st, h, x, 0.0f, 1.0f / fps, minGap);
+    }
+    return n;
+}
+static void TestLimb(void)
+{
+    const int n30 = WalkPrints(20.0f, 120.0f, 0.8f, 8.0f, 22.0f, 30.0f), n144 = WalkPrints(20.0f, 120.0f, 0.8f, 8.0f, 22.0f, 144.0f);
+    Check(n30 >= 9 && n30 <= 10, "a walk of 8 s, a step each 0.8 s: one print a step (30 fps)");
+    Check(n144 == n30, "the same prints at 144 fps");
+    Check(WalkPrints(4.0f, 120.0f, 0.8f, 8.0f, 22.0f, 60.0f) == 0, "a shuffle (lifted 4 u, under TP_LIFT_H): no prints");
+    Check(WalkPrints(20.0f, 0.0f, 0.8f, 8.0f, 22.0f, 60.0f) == 1, "stamping on the spot: one print, not one a step");
+    {
+        TpLimbSt st;
+        memset(&st, 0, sizeof st);
+        Check(!TpLimbStep(&st, 9.0f, 0, 0, 0.016f, 10.0f), "first sight: no print");
+        Check(!TpLimbStep(&st, 60.0f, 0, 0, 0.016f, 10.0f) && st.lifted, "lifted");
+        Check(!TpLimbStep(&st, 50.0f, 100.0f, 0, 0.016f, 10.0f), "still in the air");
+        Check(TpLimbStep(&st, 10.0f, 100.0f, 0, 0.016f, 10.0f), "down again: a print");
+        Check(!TpLimbStep(&st, 9.0f, 101.0f, 0, 0.016f, 10.0f), "planted: no second print");
+        {
+            volatile float z = 0.0f;
+            Check(!TpLimbStep(&st, z / z, 0, 0, 0.016f, 10.0f), "a NaN height: nothing");
+        }
+    }
+    {   // a print climbing: the lowest height follows a floor that rises (stairs: TP_LO_RISE)
+        TpLimbSt st;
+        int k, n = 0;
+        memset(&st, 0, sizeof st);
+        for (k = 0; k < 600; ++k) {
+            const float floorUp = 0.05f * (float)k;  // 30 u over 10 s
+            const float ph = fmodf((float)k / 60.0f, 1.0f);
+            const float h = 9.0f - floorUp + (ph < 0.5f ? 0.0f : 18.0f * sinf((ph - 0.5f) * 6.2831853f));
+            n += TpLimbStep(&st, h, (float)k * 2.0f, 0, 1.0f / 60.0f, 20.0f);
+        }
+        Check(n >= 8, "a slowly changing floor height: prints go on");
+    }
+    {   // the place: turned base -> tip, centre aTip behind the tip, the side by the walk's line
+        const float tip[3] = { 10.0f, 0.0f, 30.0f }, base[3] = { 10.0f, -20.0f, 10.0f }, root[3] = { 0.0f, 0.0f, 0.0f };
+        float cx, cz, fx, fz;
+        int side;
+        Check(TpLimbPlace(tip, base, root, 0.0f, 1.0f, 11.0f, 1.0f, &cx, &cz, &fx, &fz, &side) && fabsf(fx) < 1e-5f && fabsf(fz - 1.0f) < 1e-5f &&
+              fabsf(cx - 10.0f) < 1e-4f && fabsf(cz - 19.0f) < 1e-4f, "a foot: turned heel to toe, its centre 11 u behind the toe");
+        Check(side == -1, "walking +z, the limb at +x: side -1 (out = side x (-fz, fx) points to +x)");
+        {   // b's side: TpShapeToWorld with that side puts b > 0 away from the line (+x)
+            const TpPt c = { 0.0f, 5.0f, 1.0f };
+            float x, z;
+            TpShapeToWorld(&c, cx, cz, fx, fz, side, 1.0f, &x, &z);
+            Check(x > cx, "the outer edge (b > 0) of a limb at +x lies at +x");
+        }
+        Check(TpLimbPlace(tip, NULL, root, 0.0f, 2.0f, 0.0f, 0.85f, &cx, &cz, &fx, &fz, &side) && fabsf(fz - 1.0f) < 1e-5f && cx == 10.0f,
+              "a paw: turned along the walk, centred on the paw");
+        Check(!TpLimbPlace(tip, NULL, root, 0.0f, 0.0f, 0.0f, 1.0f, &cx, &cz, &fx, &fz, &side), "no base, no walk: no print");
+    }
+    printf("limbs: %d prints in 8 s (30 fps), %d (144 fps)\n", n30, n144);
+}
+// a model file laid out as the game's (thermal_sim.h ThColdScan): parts with a slot and their vertices' v
+static unsigned char *FakeModel(int nparts, const int *slot, const float *maxv, unsigned long *size)
+{
+    const unsigned long partSize = 0x200, base = 0x80;
+    unsigned char *f = (unsigned char *)calloc(1, base + partSize * (unsigned long)nparts);
+    int k, v;
+    *(unsigned int *)f = 0xFFFF0003u;
+    *(int *)(f + 0x20) = nparts;
+    *(unsigned int *)(f + 0x24) = (unsigned int)base;
+    for (k = 0; k < nparts; ++k) {
+        unsigned char *p = f + base + partSize * (unsigned long)k;
+        const unsigned long mat = 0x48, desc = mat + 0x5C, vtx = 0x40;  // vertices at (desc - 0x40) + 0x40 + 0x20
+        *(unsigned int *)p = (unsigned int)partSize;
+        *(unsigned int *)(p + 0x38) = 0x44;
+        *(unsigned short *)(p + 0x44) = (unsigned short)slot[k];
+        *(unsigned int *)(p + 0x3C) = (unsigned int)mat;
+        *(int *)(p + mat + 0x10) = 1;
+        *(int *)(p + desc + 4) = 2;
+        *(int *)(p + desc + 8) = 64;
+        *(unsigned int *)(p + desc + 0x14) = (unsigned int)vtx;
+        for (v = 0; v < 2; ++v) *(float *)(p + desc - 0x40 + vtx + 0x20 + 64 * v + 0x1C) = v ? maxv[k] : 0.01f;
+    }
+    *size = base + partSize * (unsigned long)nparts;
+    return f;
+}
+static void TestBoss(void)
+{
+    static const int slot[5] = { 0, 0, 1, 0, 2 };
+    static const float maxv[5] = { 0.37f, 0.19f, 0.2f, 1.0f, 0.3f };
+    unsigned long size, off[8];
+    int parts, n;
+    unsigned char *f = FakeModel(5, slot, maxv, &size);
+    n = ThColdScan(f, size, off, 8, &parts);
+    Check(parts == 5 && n == 2 && off[0] == 0x80 && off[1] == 0x280, "the cold parts: slot 0 with every v under 0.40 (ropes, hooks), not the straps, not the flesh");
+    Check(ThColdScan(f, 0x100, off, 8, &parts) == 0, "a file shorter than its parts: nothing past its end");
+    *(unsigned int *)f = 0;
+    Check(ThColdScan(f, size, off, 8, &parts) == 0, "not a model file: none");
+    free(f);
+    Check(ThPartColdRule(0, 0.374f, 111) && !ThPartColdRule(0, 1.0f, 99) && !ThPartColdRule(1, 0.3f, 50) && !ThPartColdRule(0, 0.3f, 0),
+          "the rule: slot 0, v < 0.40, some vertices");
+    {   // the fire's anchor: bone 10 wherever the body hangs; bone 9 next; the bones' mean last
+        float mats[57 * 16], p[3];
+        const float node[3] = { 0.0f, 0.0f, -2000.0f };
+        int i, which;
+        memset(mats, 0, sizeof mats);
+        for (i = 0; i < 57; ++i) mats[16 * i + 12] = 1500.0f, mats[16 * i + 13] = -800.0f, mats[16 * i + 14] = -900.0f;
+        mats[16 * 10 + 13] = -900.0f;
+        Check(ThBodiesAnchor(mats, 57, node, p, &which) && which == 10 && p[0] == 1500.0f && p[1] == -900.0f,
+              "the Bodies' fire on bone 10, 1100+ u from its node (v3.28's 600 u window put it at the node)");
+        mats[16 * 10 + 12] = 1e9f;
+        Check(ThBodiesAnchor(mats, 57, node, p, &which) && which == 9, "bone 10 unusable: bone 9");
+        mats[16 * 9 + 12] = 1e9f;
+        Check(ThBodiesAnchor(mats, 57, node, p, &which) && which == -1 && fabsf(p[0] - 1500.0f) < 1.0f, "then the mean of its bones");
+        Check(!ThBodiesAnchor(NULL, 57, node, p, &which) && !ThBodiesAnchor(mats, 8, node, p, &which), "no bones: no anchor");
+    }
+    Check(TH_BODIES_VA == 0x0FD0FD0u && TH_COLD_SLOT == 0 && TH_METAL_HEAT < 0.5f && TH_METAL_ALPHA < 0.5f, "the Bodies' global, the metal faintly warm");
+    printf("boss: cold parts and the soul fire's anchor checked\n");
+}
+// --bodies <enemy_killer_last.bin>: the real Bodies model (container entry 6): its cold parts must be parts 0 .. 10
+static int Bodies(const char *path)
+{
+    FILE *fp = fopen(path, "rb");
+    unsigned char *d;
+    long len;
+    unsigned int cnt, o6, o7;
+    unsigned long off[TH_COLD_MAX];
+    int n, parts, i;
+    if (!fp) { printf("no file %s\n", path); return 2; }
+    fseek(fp, 0, SEEK_END);
+    len = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+    d = (unsigned char *)malloc((size_t)len);
+    if (!d || fread(d, 1, (size_t)len, fp) != (size_t)len) { fclose(fp); return 2; }
+    fclose(fp);
+    cnt = *(unsigned int *)d;
+    if (cnt < 8) return 2;
+    o6 = *(unsigned int *)(d + 4 + 4 * 6), o7 = *(unsigned int *)(d + 4 + 4 * 7);
+    n = ThColdScan(d + o6, o7 - o6, off, TH_COLD_MAX, &parts);
+    printf("Bodies (entry 6, %u bytes, %u bones): %d of %d parts cold:", o7 - o6, *(unsigned int *)(d + o6 + 0x0C), n, parts);
+    for (i = 0; i < n; ++i) printf(" +%lX", off[i]);
+    printf("\n");
+    free(d);
+    return n == 11 && parts == 103 ? 0 : 1;
+}
+
 // --dump <file>: every shape's triangles (shape a b k per point, three lines a triangle) for tools\footprint_preview.py
 static int Dump(const char *path)
 {
@@ -202,8 +455,12 @@ static int Dump(const char *path)
         n = TpShapeTris(sh, t, TP_TRI_MAX);
         for (i = 0; i < 3 * n; ++i) fprintf(f, "%d %.4f %.4f %.4f\n", sh, t[i].a, t[i].b, t[i].k);
     }
-    fprintf(f, "side %d %.2f %d %.2f %d %.2f\n", TPS_OVAL, TpShapeSide(TPS_OVAL), TPS_BOOT, TpShapeSide(TPS_BOOT), TPS_HEEL,
-            TpShapeSide(TPS_HEEL));
+    fprintf(f, "side");  // v3.60 TS360: every shape's side; then each gait (type shape scale step limbs both)
+    for (sh = 0; sh < TPS_N; ++sh) fprintf(f, " %d %.2f", sh, TpShapeSide(sh));
+    fprintf(f, "\n");
+    for (i = 0; i < TP_GAITS; ++i)
+        fprintf(f, "gait %d %d %.3f %.1f %d %d\n", kTpGait[i].type, kTpGait[i].shape, kTpGait[i].sc, kTpGait[i].step, kTpGait[i].nlimb,
+                kTpGait[i].both);
     fclose(f);
     printf("dumped the shapes to %s\n", path);
     return 0;
@@ -212,10 +469,15 @@ static int Dump(const char *path)
 int main(int argc, char **argv)
 {
     if (argc == 3 && !strcmp(argv[1], "--dump")) return Dump(argv[2]);
+    if (argc == 3 && !strcmp(argv[1], "--bodies")) return Bodies(argv[2]);  // v3.60 TS360
     TestDepth();
     TestBody();
     TestShapes();
     TestMirror();
+    TestNewShapes();  // v3.60 TS360
+    TestGaits();
+    TestLimb();
+    TestBoss();
     printf("%s: %d checks, %d failed\n", g_fail ? "FAILED" : "all passed", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

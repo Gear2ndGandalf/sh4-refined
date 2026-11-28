@@ -1322,6 +1322,49 @@ static int EnmPinStays(int stockYes, int denied, int recState, int recType, int 
     if (denied) return 0;
     return recState == 0x0B && EnmGhostType(recType) && recStage == stage && recRoom == room && room == curRoom && pinHeld;
 }
+// ---------------------------------------------------------------- v3.60 EN360: the pinned ghost's files (the 10:40 crash)
+// The user's v3.59 QA 9: "Pinning ghosts or ghost copies with a sword, leaving the room and walking back in crashed the
+// game." The dump (10:40:31): 0x45C4D4 read NULL+0x5E, GhostUpdate 0x484430 -> GhostArmUpdate 0x4829F0 (arm mode 6 = pinned,
+// the call at 0x482A38) -> 0x462BF0 -> 0x45C4D0 on the hold's IK end bone. The pinned ghost FFFF0009 (0D v1) had been let in
+// by EN359's gate (EnmPinStays) in room 5:5, a room whose file list lacks its type: EnemyLoadModel 0x45E110 found no model
+// (FileLookupResident NULL), the skeleton had 0 bones, GhostArmCreate got no IK handle, and the pinned restore set arm mode
+// 6. The stock rule only says yes in rooms of the ghost's own zone (its files in the list); EN359's yes reaches exactly the
+// rooms where they are not (a victim that followed you, a Randomizer victim): Enemies Follow had loaded them for the follow
+// and the next room load parked them.
+// v3.60: (1) at the room load, before the script and the followers' files, every pinned ghost record of this room whose
+// pin lies here and whose type is not resident gets its files (EnmPinNeedFiles); (2) the gate lets a pinned record in only
+// when its files are resident (EnmPinLetIn: ENM_PIN_NOFILES = the stock no: the game's own path lays the record aside
+// this visit, it is NOT deleted: the constructor's gate-1 branch sets state 0x10 and destroys the task, and the writer
+// (Jasper's 0x47DFD0) writes nothing for 0x10 nor while the record exists); (3) a backstop at 0x482A38 skips a hold whose IK is NULL (enemies.inc EnmArmHold).
+enum { ENM_PIN_STOCK, ENM_PIN_IN, ENM_PIN_NOFILES };
+static int EnmPinLetIn(int stockYes, int denied, int recState, int recType, int recStage, int recRoom, int stage, int room,
+                       int curRoom, int pinHeld, int filesOk)
+{
+    if (!EnmPinStays(stockYes, denied, recState, recType, recStage, recRoom, stage, room, curRoom, pinHeld)) return ENM_PIN_STOCK;
+    if (stockYes) return ENM_PIN_STOCK;  // (the stock yes: its files are the room's own)
+    return filesOk ? ENM_PIN_IN : ENM_PIN_NOFILES;
+}
+// the room load's pass: 1 = this record is a pinned ghost the gate will let in here, and its type is not resident yet
+static int EnmPinNeedFiles(int gateOn, int recState, int recType, int recStage, int recRoom, int stage, int room, int pinHeld,
+                           int loaded)
+{
+    return gateOn && recState == 0x0B && EnmGhostType(recType) && recStage == stage && recRoom == room && pinHeld && !loaded;
+}
+// A ghost copy that followed you (the copies' ledger) and lies pinned in a room the game's rule keeps ghosts out of:
+// v3.41's EnmGhostCopyMake says LATER (not made while its Sword stays). With EN359's gate on, its pin here and its files
+// loaded (EnmReplayCopyWanderers loads them), it is made pinned from its record (gate 4) as a stock ghost is: RECORD.
+static int EnmPinCopyMake(int gcm, int state, int gateOn, int pinHeld)
+{
+    if (gcm == ENM_GCM_LATER && state == 0x0B && gateOn && pinHeld) return ENM_GCM_RECORD;
+    return gcm;
+}
+// Extra Enemies' copy k of a randomized placement (rzmon.inc RmCopyPlan): a copy whose kept state (the store) lies pinned
+// here with its Sword keeps the type it was pinned as (else Reroll By Room draws a new type, the store's record no longer
+// fits it, a fresh copy stands up and its Sword is left alone). 1 = keep (snapType, snapVariant)
+static int EnmPinKeepsType(int snapState, int snapType, int snapStage, int snapRoom, int stage, int room, int pinHeld)
+{
+    return snapState == 0x0B && EnmGhostType(snapType) && snapStage == stage && snapRoom == room && pinHeld;
+}
 // A body record Enemies Return may take away (state 0x0B of this stage): never a ghost's, whose 0x0B is the Sword's pin
 // (a victim the Randomizer drew on a revivable monster placement: v3.58 took its "body" away, By Room, and it stood again
 // beside its Sword)

@@ -49,13 +49,30 @@
 //   ghosts, monsters, the player and the companions still hide it. [Items] ShineThroughDowned=0 (hidden) = v3.31.
 // * v3.35 GH335 (the user, 2026-11-20): every enemy lying down or dead (classes 9 / 0x0A / 0x0B, any type) lets the shine
 //   through, not only the ghosts (Supply Drops lie where monsters die); standing enemies still hide it.
+// * v3.60 FQ360 (USER_FEEDBACK_v359 issue 6: "item shine disappears when camera is behind objects like the subway escalator
+//   model that seems to have a transparency layer"). Why: the wall test is collision, not sight. 0x561CD0 returns the
+//   nearest FRONT-facing polygon of the room's BSP (0x41DC50) and of the stage's polygon tables (0x562230 -> 0x420C70)
+//   between the eye and the item; a collision hull stands where no drawn surface is (the escalator's: its blocker over the
+//   handrail; railings, counters), and glass is drawn in the translucent list without depth (0x422660). The user's log
+//   (2026-11-28 11:10 - 11:29, subway stage 2 room 1, the camera's wall zoom holding the eye at 779 of 800) shows it: every
+//   flashing item "behind walls", "0 drawn", while the items project on screen in plain view (x 907 - 1071 of 2560).
+//   Fix (for every such model): an item whose ray is blocked gets a second test from what the camera sees. At 0x4EFBCA
+//   (dof.inc's hook, every frame; before the light grid 0x433F00 writes depth 0.000596 over the screen in lit rooms) a
+//   square at the item's own depth (z = P22 + P32 / w, 0x12E3ED0; the point 40 units toward the eye, as before) marks
+//   the stencil bit SP_STENCIL_BIT where the scene's depth lies behind it (GREATEREQUAL); at the HUD call such an item is
+//   drawn with the stencil test (SparkleDrawList stencil 1), then the bit is cleared. A drawn opaque wall, door, pillar or
+//   body in front hides it pixel by pixel (never through solid walls); a hull or glass alone does not. No mark (no DoF
+//   hook, a failed draw, another viewport, faults): the item stays hidden, as v3.59. Hidden [Items] ShineSeeThrough=0 =
+//   v3.59. The characters' capsules still apply. Pure rules: fq_sim.h (FqMarkWanted, FqDepthZ, FqMarkHalf, FqMarkSame).
 #include <float.h>  // _finite
 #include "items_draw.inc"
+#include "fq_sim.h"  // v3.60 FQ360: the see-through marks' rules (include-guarded; screenfx.inc includes it too)
 #include "hudbars_sim.h"  // v3.32 DHS332: HbGhostLying (include-guarded; hudbars.inc includes it again later)
 
 static DWORD g_spHudFn = 0x4F4A20;
 static int g_spInstalled;
 static int g_spDowned = 1;  // v3.32 DHS332: [Items] ShineThroughDowned (hidden, default 1; 0 = v3.31: lying ghosts hide the shine)
+static int g_spSee = 1;     // v3.60 FQ360: [Items] ShineSeeThrough (hidden, default 1; 0 = v3.59: the collision ray alone)
 static int g_spDownedN;     // v3.32 DHS332: lying ghosts skipped as occluders (the log)
 static DWORD g_spLastLog, g_spLastCount = 0xFFFFFFFF;
 static __declspec(align(16)) float g_spM[16], g_spO[4], g_spSeg[8], g_spPlane[4], g_spPos[4];
@@ -236,6 +253,7 @@ static void SpReadIni(void)
     g_spDepth = GetPrivateProfileIntA("Items", "ShineDepthTest", 0, g_iniPath) ? 1 : 0;
     g_spBodies = GetPrivateProfileIntA("Items", "ShineBodies", 1, g_iniPath) ? 1 : 0;
     g_spDowned = GetPrivateProfileIntA("Items", "ShineThroughDowned", 1, g_iniPath) ? 1 : 0;  // v3.32 DHS332
+    g_spSee = GetPrivateProfileIntA("Items", "ShineSeeThrough", 1, g_iniPath) ? 1 : 0;  // v3.60 FQ360
     GetPrivateProfileStringA("Items", "ShineEvery", "7", b, sizeof b, g_iniPath);
     g_spEvery = (float)atof(b);
     GetPrivateProfileStringA("Items", "ShineFor", "2", b, sizeof b, g_iniPath);
@@ -270,8 +288,9 @@ static void SpIniPoll(void)
         static char s_last[160];
         char now[160];
         // v3.45 QS345-01: %g, so a fractional change (2.01 -> 2.04) is a new line and shows in it
-        sprintf_s(now, sizeof now, "shine %d, memos %d, range %d, through walls %d, bodies %d, depth test %d, a %g s flash every %g s",
-                  (int)g_sparkleOn, g_spMemos, g_spRange, g_spWalls, g_spBodies, g_spDepth, g_spFor, g_spEvery);
+        sprintf_s(now, sizeof now, "shine %d, memos %d, range %d, through walls %d, bodies %d, depth test %d, a %g s flash every %g s, "
+                  "see-through %d", (int)g_sparkleOn, g_spMemos, g_spRange, g_spWalls, g_spBodies, g_spDepth, g_spFor, g_spEvery,
+                  g_spSee);  // v3.60 FQ360: + see-through
         if (!s_logged || strcmp(now, s_last)) {
             Log("items: settings read again (%s)", now);
             strcpy_s(s_last, sizeof s_last, now);
@@ -340,7 +359,33 @@ typedef struct {
     int nocc;
     SpPt pts[SP_MAX * 2];
     int np, nWall, nBody, nOff, nDrawn, nBack;
+    SpPt ptsS[SP_MAX * 2];  // v3.60 FQ360: items drawn through the see-through marks (the stencil test)
+    int npS, nSee;          // v3.60 FQ360: their points; items a blocked ray hid but the scene's depth shows
 } SpFrame;
+
+// ---------------------------------------------------------------- v3.60 FQ360: see-through marks (see the header)
+static int FxOnBackBuffer(void *dev);  // screenfx.inc
+static SpPt g_spMkPt[SP_MAX];          // the marks drawn this frame (centre, side, depth)
+static float g_spMkP[SP_MAX][3];       // their items' points (the HUD call matches by point)
+static int g_spMkN;
+static LONG g_spMkFrame = -1;          // the frame (g_fxFrame) whose marks are in the stencil
+static unsigned g_spMkVp[4];
+static Viewport8 g_spMkVp8;
+static int g_spMkOn;                   // our bit may be set in the stencil (cleared at the HUD call: SpMarkEnd)
+static int g_spMkFaults;               // faults / failed draws (3: the marks off for the session)
+static DWORD g_spSeeN, g_spMkFramesN;  // items seen through, frames with marks (the log)
+static volatile LONG g_spMkQ;
+static int SpSeenThrough(const SpFrame *f, const float *p)
+{
+    unsigned vp[4];
+    int k;
+    if (!g_spMkOn || g_spMkFrame != g_fxFrame || !g_spMkN) return 0;
+    vp[0] = f->vp.x, vp[1] = f->vp.y, vp[2] = f->vp.w, vp[3] = f->vp.h;
+    if (!FqSameVp(vp, g_spMkVp)) return 0;
+    for (k = 0; k < g_spMkN; ++k)
+        if (FqMarkSame(g_spMkP[k], p)) return 1;
+    return 0;
+}
 
 // Projects, tests and adds one flashing item (u in 0..1, its envelope sin(pi u)); returns 'O' off screen, 'B' behind
 // the camera, 'W' behind a wall, 'C' behind a character, 0 drawn
@@ -349,7 +394,9 @@ static char SpEmit(SpFrame *f, const float *p, float dist, float ph, float u)
     const float dx = p[0] - f->eye[0], dy = p[1] - f->eye[1], dz = p[2] - f->eye[2];
     float x, y, z, x2, y2, size, fade;
     const float env = sinf(u * 3.14159265f);
-    if (f->np + 2 > SP_MAX * 2) return 'O';
+    int see = 0;  // v3.60 FQ360
+    SpPt *out;    // v3.60 FQ360: the list it goes to
+    if (f->np + 2 > SP_MAX * 2 || f->npS + 2 > SP_MAX * 2) return 'O';  // v3.60 FQ360: + npS
     fade = (f->range - dist) / (f->range * 0.25f);
     if (fade > 1.0f) fade = 1.0f;
     if (!(fade > 0.0f)) return 'O';
@@ -368,8 +415,11 @@ static char SpEmit(SpFrame *f, const float *p, float dist, float ph, float u)
         return 'O';
     }
     if (SpBlocked(f->eye, p)) {
-        ++f->nWall;
-        return 'W';
+        if (!SpSeenThrough(f, p)) {  // v3.60 FQ360: no mark (or the scene's depth hides it too): a wall
+            ++f->nWall;
+            return 'W';
+        }
+        see = 1;  // v3.60 FQ360: collision alone hid it: drawn through the stencil (drawn surfaces in front still hide it)
     }
     if (g_spBodies) {
         if (f->nocc < 0) f->nocc = SpGatherOccluders(f->eye, &f->vp, f->occ);
@@ -379,26 +429,27 @@ static char SpEmit(SpFrame *f, const float *p, float dist, float ph, float u)
         }
     }
     ++f->nDrawn;
+    if (see) ++f->nSee;  // v3.60 FQ360
     {   // size: about 30 world units across, held between 14 and 70 pixels at 720 lines
         const float up[3] = { p[0], p[1] - 30.0f, p[2] }, k = (float)f->vp.h / 720.0f;
         size = SpProject(up, &f->vp, &x2, &y2, NULL) ? sqrtf((x2 - x) * (x2 - x) + (y2 - y) * (y2 - y)) * 2.0f : 30.0f * k;
         if (size < 14.0f * k) size = 14.0f * k;
         if (size > 70.0f * k) size = 70.0f * k;
     }
-    f->pts[f->np].x = x;  // soft glow
-    f->pts[f->np].y = y;
-    f->pts[f->np].z = z;
-    f->pts[f->np].size = size * (1.1f + 0.5f * env);
-    f->pts[f->np].alpha = 0.4f * env * fade;
-    f->pts[f->np].spin = 0.785398f;
-    ++f->np;
-    f->pts[f->np].x = x;  // the star: grows, brightens and turns a quarter while it flashes
-    f->pts[f->np].y = y;
-    f->pts[f->np].z = z;
-    f->pts[f->np].size = size * (0.55f + 0.6f * env);
-    f->pts[f->np].alpha = (0.35f + 0.9f * env) * env * fade;
-    f->pts[f->np].spin = ph + u * 1.5707963f;
-    ++f->np;
+    out = see ? &f->ptsS[f->npS] : &f->pts[f->np];  // v3.60 FQ360: the see-through list or the usual one
+    if (see) f->npS += 2; else f->np += 2;
+    out[0].x = x;  // soft glow
+    out[0].y = y;
+    out[0].z = z;
+    out[0].size = size * (1.1f + 0.5f * env);
+    out[0].alpha = 0.4f * env * fade;
+    out[0].spin = 0.785398f;
+    out[1].x = x;  // the star: grows, brightens and turns a quarter while it flashes
+    out[1].y = y;
+    out[1].z = z;
+    out[1].size = size * (0.55f + 0.6f * env);
+    out[1].alpha = (0.35f + 0.9f * env) * env * fade;
+    out[1].spin = ph + u * 1.5707963f;
     return 0;
 }
 
@@ -440,6 +491,7 @@ static void SparkleFrameC(void)
     fr.nocc = -1;
     g_spDownedN = 0;  // v3.32 DHS332: counted by this frame's occluder gather
     fr.np = fr.nWall = fr.nBody = fr.nOff = fr.nDrawn = fr.nBack = 0;
+    fr.npS = fr.nSee = 0;  // v3.60 FQ360
     for (i = 0; i < g_spTrN; ++i) g_spTr[i].seen = 0;
     for (i = 0; i < n; ++i) {
         const BYTE *d = base + i * 0xB0, *o = *(BYTE *const *)(d + 0x10), *ev;
@@ -530,8 +582,10 @@ static void SparkleFrameC(void)
         g_spLastLog = GetTickCount();
         Log("items: %d item(s) or memo(s) here for the player (stage %lu room %lu); this frame: %d flashing and drawn, "
             "%d behind walls, %d behind characters (%d characters, %d lying enemies let it through), %d off screen, %d "
-            "finishing after pickup (%lu so far); HUD gate %d", found, stage, room, fr.nDrawn, fr.nWall, fr.nBody,  // v3.32 DHS332
-            fr.nocc < 0 ? 0 : fr.nocc, fr.nocc < 0 ? 0 : g_spDownedN, fr.nOff, nLinger, g_spLinger, (int)*(volatile BYTE *)0x1079C30);
+            "finishing after pickup (%lu so far); HUD gate %d; %d seen through a see-through model (%lu so far)", found, stage,  // v3.60 FQ360
+            room, fr.nDrawn, fr.nWall, fr.nBody,  // v3.32 DHS332
+            fr.nocc < 0 ? 0 : fr.nocc, fr.nocc < 0 ? 0 : g_spDownedN, fr.nOff, nLinger, g_spLinger, (int)*(volatile BYTE *)0x1079C30,
+            fr.nSee, g_spSeeN);  // v3.60 FQ360
         {   // v3.3.4: the self-check. Eileen's chest should land on the screen in third person; if it does not, the
             // projection (0x55BF50 at the HUD call) is not the camera the world was drawn with.
             const float *pp = (const float *)0x10A0F60;
@@ -550,7 +604,128 @@ static void SparkleFrameC(void)
             Log("%s", b);
         }
     }
-    if (fr.np) SparkleDrawList(fr.pts, fr.np, 0xFFF0C8, g_spDepth);
+    if (fr.np) SparkleDrawList(fr.pts, fr.np, 0xFFF0C8, g_spDepth, 0);
+    if (fr.npS) SparkleDrawList(fr.ptsS, fr.npS, 0xFFF0C8, 0, 1);  // v3.60 FQ360: through the marks (the stencil test)
+    if (fr.nSee) {  // v3.60 FQ360
+        static DWORD s_room = 0xFFFFFFFFu;
+        g_spSeeN += (DWORD)fr.nSee;
+        if (g_spTrRoom != s_room && LogQuota(&g_spMkQ, 60)) {  // the first of a room
+            s_room = g_spTrRoom;
+            Log("items: stage %lu room %lu: %d item(s) whose collision ray is blocked show through a see-through model (no drawn "
+                "surface in front of them; [Items] ShineSeeThrough=0 hides them as v3.59)", stage, room, fr.nSee);
+        }
+    }
+}
+
+// v3.60 FQ360: one item's point (25 above its model's origin), or 0: SparkleFrameC's own tests, for SpMarkFrame
+static int SpItemPoint(int i, float p[3], short *id)
+{
+    const BYTE *d = (const BYTE *)0x1093AF0 + i * 0xB0, *o = *(BYTE *const *)(d + 0x10), *ev;
+    const WORD type = *(const WORD *)(d + 6);
+    if (!o || (type != 4 && !(type == 8 && g_spMemos))) return 0;
+    if (!TaskSlotOk(o)) return 0;
+    if (*(BYTE *const *)(o + 0x41C) != d || !*(const DWORD *)(o + 0x404)) return 0;
+    if (!(*(const DWORD *)(d + 0xC) & 1)) return 0;
+    ev = *(BYTE *const *)(o + 0x408);
+    if (!ev || !*(void *const *)(ev + 0x40) || !*(const short *)(ev + 0x22)) return 0;
+    p[0] = ((const float *)(ev + 0x10))[0];
+    p[1] = ((const float *)(ev + 0x10))[1] - 25.0f;
+    p[2] = ((const float *)(ev + 0x10))[2];
+    *id = *(const short *)(ev + 0x22);
+    return _finite(p[0] + p[1] + p[2]);
+}
+// v3.60 FQ360: 0x4EFBCA (dof.inc DofFrameC, every frame, before the light grid): the items that may flash this frame and
+// whose collision ray is blocked get a square at their depth in the stencil (SparkleStencilPass mode 1, our bit cleared
+// first). Their places are computed as the HUD call will (the same camera, matrix, clock and tests).
+static void SpMarkFrame(void *dev)
+{
+    static Viewport8 vp;
+    const float *eye = (const float *)(0xFD5AC0 + 48);
+    float p22 = 0.0f, p32 = 0.0f;
+    int i, n;
+    DWORD stage, room;
+    g_spMkN = 0;
+    if (!g_spSee || !g_sparkleOn || !g_spInstalled || g_spWalls || g_spMkFaults >= 3 || !dev) return;
+    if (*(volatile int *)0x1236D4C != 6 || *(volatile DWORD *)0xFD5C20 != 0) return;  // as the shine: play only
+    stage = *(volatile DWORD *)0xFD5A90;
+    room = *(volatile DWORD *)0xFD5A94;
+    if (stage == 1 || stage == 0x0A) return;  // Room 302: no shine
+    if ((stage << 16 | (room & 0xFFFF)) != g_spTrRoom || g_spRoomFrames <= 3) return;  // a new room: the HUD call waits too
+    n = *(volatile int *)0x10A0930;
+    if (n > 300) n = 300;
+    if (n <= 0 || !*(volatile DWORD *)0x12F6D74) return;  // no items, or no collision (nothing is blocked)
+    if (FAILED(((Viewport_t)VT(dev, VT_GETVP))(dev, &vp)) || vp.w < 16 || vp.h < 16 || !FxOnBackBuffer(dev)) return;
+    p22 = *(volatile float *)(0x12E3ED0 + 4 * 10), p32 = *(volatile float *)(0x12E3ED0 + 4 * 14);  // KB 147
+    ((void(__cdecl *)(float *))0x55BF50)(g_spM);
+    for (i = 0; i < n && g_spMkN < SP_MAX; ++i) {
+        float p[3], pb[3], x, y, z, zb, x2, y2, size, half, d30, dx, dy, dz, dist, kk;
+        double u, k;
+        short id = 0;
+        if (!SpItemPoint(i, p, &id)) continue;
+        dx = p[0] - eye[0], dy = p[1] - eye[1], dz = p[2] - eye[2];
+        dist = sqrtf(dx * dx + dy * dy + dz * dz);
+        if (!(dist < (float)g_spRange)) continue;
+        u = SpCycle((float)i * 1.7f + (float)id * 0.61f, &k);  // SparkleFrameC's phase
+        if (!FqMarkWanted(u, g_spEvery, g_spFor, 0.25f)) continue;
+        if (!SpProject(p, &vp, &x, &y, NULL)) continue;
+        if (x < vp.x - 64.0f || y < vp.y - 64.0f || x > vp.x + vp.w + 64.0f || y > vp.y + vp.h + 64.0f) continue;
+        if (!SpBlocked(eye, p)) continue;  // a clear ray: drawn as always, no mark needed
+        kk = dist > 41.0f ? 40.0f / dist : 0.0f;  // SpEmit's depth point: 40 units toward the eye
+        pb[0] = p[0] - dx * kk, pb[1] = p[1] - dy * kk, pb[2] = p[2] - dz * kk;
+        if (!SpProject(pb, &vp, &x2, &y2, NULL) || (z = FqDepthZ(g_spO[3], p22, p32)) <= 0.0f) continue;
+        {   // SpEmit's size: about 30 world units across, held between 14 and 70 pixels at 720 lines
+            const float up[3] = { p[0], p[1] - 30.0f, p[2] }, ks = (float)vp.h / 720.0f;
+            d30 = SpProject(up, &vp, &x2, &y2, NULL) ? sqrtf((x2 - x) * (x2 - x) + (y2 - y) * (y2 - y)) : 0.0f;
+            size = d30 > 0.0f ? d30 * 2.0f : 30.0f * ks;
+            if (size < 14.0f * ks) size = 14.0f * ks;
+            if (size > 70.0f * ks) size = 70.0f * ks;
+        }
+        half = FqMarkHalf(size);
+        zb = z;
+        if (d30 > 0.5f) {  // the bottom edge: where the eye's ray to the glow's bottom meets the item's surface (fq_sim.h FqFloorT)
+            const float b[3] = { p[0], p[1] + half * 30.0f / d30, p[2] };  // (y down: half's height in world units, below)
+            const float t = FqFloorT(eye[1], b[1], p[1] + 25.0f), kb = dist > 41.0f ? 40.0f / dist : 0.0f;
+            const float fpt[3] = { eye[0] + (b[0] - eye[0]) * t - dx * kb, eye[1] + (b[1] - eye[1]) * t - dy * kb,
+                                   eye[2] + (b[2] - eye[2]) * t - dz * kb };  // (40 units nearer, as the centre)
+            float zf;
+            if (t < 1.0f && SpProject(fpt, &vp, &x2, &y2, NULL) && (zf = FqDepthZ(g_spO[3], p22, p32)) > zb) zb = zf;
+        }
+        memcpy(g_spMkP[g_spMkN], p, sizeof p);
+        g_spMkPt[g_spMkN].x = x, g_spMkPt[g_spMkN].y = y, g_spMkPt[g_spMkN].z = z;
+        g_spMkPt[g_spMkN].size = 2.0f * half, g_spMkPt[g_spMkN].alpha = zb, g_spMkPt[g_spMkN].spin = 0.0f;  // (alpha: the bottom edge's depth)
+        ++g_spMkN;
+    }
+    if (!g_spMkN) return;
+    g_spMkVp8 = vp;
+    g_spMkVp[0] = vp.x, g_spMkVp[1] = vp.y, g_spMkVp[2] = vp.w, g_spMkVp[3] = vp.h;
+    g_spMkOn = 1;  // (from the first stencil write on: SpMarkEnd clears the bit whatever happens next)
+    if (!SparkleStencilPass(NULL, 0, &vp, 0) || !SparkleStencilPass(g_spMkPt, g_spMkN, &vp, 1)) {
+        g_spMkN = 0;
+        if (++g_spMkFaults >= 3 || LogQuota(&g_spMkQ, 60))
+            Log("items: the see-through marks could not be drawn (%d of 3%s)", g_spMkFaults, g_spMkFaults >= 3 ?
+                "; off for this session: items behind collision stay hidden, as v3.59" : "");
+        return;
+    }
+    g_spMkFrame = g_fxFrame;
+    if (!g_spMkFramesN++)
+        Log("items: first see-through marks (stage %lu room %lu): %d item(s) whose collision ray is blocked are tested against "
+            "the scene's own depth before the light grid (0x4EFBCA)", stage, room, g_spMkN);
+}
+// v3.60 FQ360: the HUD call (SparkleFrame, after the shine): our stencil bit cleared again over the marks' viewport
+static void SpMarkEnd(void)
+{
+    void *dev = DEV;
+    Viewport8 cur;
+    int ok;
+    if (!g_spMkOn || !dev) return;
+    g_spMkOn = 0;  // (first: a fault inside does not run it again)
+    g_spMkN = 0;
+    if (FAILED(((Viewport_t)VT(dev, VT_GETVP))(dev, &cur))) cur = g_spMkVp8;
+    ((Viewport_t)VT(dev, 40 /*SetViewport*/))(dev, &g_spMkVp8);
+    ok = SparkleStencilPass(NULL, 0, &g_spMkVp8, 0);
+    ((Viewport_t)VT(dev, 40 /*SetViewport*/))(dev, &cur);
+    if (!ok && (++g_spMkFaults >= 3 || LogQuota(&g_spMkQ, 60)))
+        Log("items: the see-through marks could not be cleared (%d of 3): our stencil bit may stay this frame", g_spMkFaults);
 }
 
 static DWORD g_spFaultCode;
@@ -587,6 +762,11 @@ static void __cdecl SparkleFrame(void)
         }
         BgPop();  // v3.35 FX335
     }
+    __try {  // v3.60 FQ360: the see-through marks' stencil bit cleared, whatever the shine pass did
+        SpMarkEnd();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_spMkFaults = 3, g_spMkOn = 0;
+    }
     BG_RUN(BGC_FX, FxSceneFrame()); // v3.16.0: the Screen Effects scene filter, before the HUD (screenfx.inc, RE_order 2); v3.22.0: after Item Shine
     BG_RUN(BGC_HUD, HbFrame());      // HUD BARS: enemy health bars and the curse meter, after the filter (unfiltered), before the HUD
     BG_RUN(BGC_SUBS, SubExitFrame()); // v3.20.0: the subtitle clock and exits (subtitles.inc), before the message window and text flush
@@ -616,9 +796,13 @@ static void SparkleInstall(void)
     }
     PokeBranch(0x4EFBFD, 0xE8, hkHudSparkle, 5);
     g_spDowned = GetPrivateProfileIntA("Items", "ShineThroughDowned", 1, g_iniPath) ? 1 : 0;  // v3.32 DHS332
+    g_spSee = GetPrivateProfileIntA("Items", "ShineSeeThrough", 1, g_iniPath) ? 1 : 0;  // v3.60 FQ360
     g_spInstalled = 1;
     Log("items: item shine %s (memos %d, range %d, through walls %d, bodies %d incl. companions, depth test %d, a %.1f s "
         "flash every %.1f s; kept through pickups, frozen while paused); HUD call 004EFBFD hooked (also the Room 302 "
         "view guard)", g_sparkleOn ? "on" : "off", g_spMemos, g_spRange, g_spWalls, g_spBodies, g_spDepth, g_spFor,
         g_spEvery);
+    Log("items: see-through models %s", g_spSee ? "let the shine through (an item behind collision alone, no drawn surface in "
+        "front: tested against the scene's depth before the light grid, through Depth of Field's frame hook 0x4EFBCA)" :
+        "hide it as walls ([Items] ShineSeeThrough=0, v3.59)");  // v3.60 FQ360
 }

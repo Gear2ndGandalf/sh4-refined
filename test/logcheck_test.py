@@ -1123,6 +1123,27 @@ V359SD = V333_END + "10:00:00.010 " + SND_IN_OK + """
 10:06:00.000 sound: the device is gone: 3 sound(s) made silent (2D 0, 3D 0, music 3, streams 0; 3 stand-in(s) held now, 0 shared; the minute)
 10:07:30.000 sound: the device is gone: 41 sound(s) made silent (2D 0, 3D 0, music 3, streams 38; 4 stand-in(s) held now, 0 shared; the window closes)
 """
+# v3.60 SD360: the Audio Device and the follow (sndfollow.inc), in the formats the dll writes: the start site, the start on a
+# chosen device that is not connected, the list, the headset going away and the follow to Windows' default, a failed attempt,
+# the headset back, a pick in the row, the marker's entry of a device Windows no longer has, the close
+V360SD = V333_END + "10:00:00.010 " + SND_IN_OK + """
+10:00:00.011 sound: audio device: the start's DirectSoundCreate8 0040C10C in: your Audio Device "Headphones (G522 Gaming Headset)" {11D27230-D516-4B66-9773-A70806795737}; following the device live on ([Sound] FollowDevice=1)
+10:00:00.900 sound: audio device: your Audio Device "Headphones (G522 Gaming Headset)" ({11D27230-D516-4B66-9773-A70806795737}) could not be opened (hr 88780078; not connected?): Windows' default instead; the choice is kept: the sound moves to it when it is connected
+10:00:01.090 sound: audio device: 2 output device(s): "S6520" = Headphones (S6520) (Windows' default); "1 XZ320QU S3" = 1 - XZ320QU S3 (AMD High Definition Audio Device)
+10:00:01.100 sound: device: the game plays on "Headphones (S6520)" (Windows' default when its sound started); a change of Windows' default device is logged (the game's sound follows the device: Sound > Audio Device)
+10:00:01.120 sound: background: SH4Refined.muted named a sound session of the game on {0.0.0.00000000}.{12345678-9abc-4def-8123-456789abcdef}, an output device Windows no longer has (hr 80070490): dropped (it can never be found again)
+10:05:00.000 sound: device: the game's sound device "Headphones (S6520)" is not present: the game's sound moves to the next device in a moment (the follow: your Audio Device, else Windows' default); until then the lost-device guard keeps the game running silent
+10:05:00.010 sound: device: the default sound device changed to "1 - XZ320QU S3 (AMD High Definition Audio Device)" (the game plays on "Headphones (S6520)"): the game's sound follows it only while your Audio Device is not connected
+10:05:02.100 sound: follow: DirectSound could not be made on "1 - XZ320QU S3 (AMD High Definition Audio Device)" (SetCooperativeLevel, hr 88780096; the device was gone; Windows' default): the game's sound stays where it was; again in 3 s (attempt 1 of 5)
+10:05:06.200 sound: follow: the game's sound is on "1 - XZ320QU S3 (AMD High Definition Audio Device)" now (Windows' default; the device was gone; Windows' default) after 41 ms: 0 buffer(s) copied, 9 filled again from their place, 1 silent stand-in(s), 31 idle slot(s) cleared, 8 playing again, 2 reverb(s); the listener, the keep-awake tone; the old device released
+10:05:06.200 ANOMALY: sound: follow: 1 buffer(s) of the game could not be made on "1 - XZ320QU S3 (AMD High Definition Audio Device)": silent stand-ins (they end as the game's own would)
+10:05:06.201 [v] sound: keep-awake: on again on the new sound device
+10:09:00.000 sound: audio device: 3 output device(s): "S6520" = Headphones (S6520); "1 XZ320QU S3" = 1 - XZ320QU S3 (AMD High Definition Audio Device) (Windows' default); "G522 Headset" = Headphones (G522 Gaming Headset)
+10:09:02.050 sound: follow: the game's sound is on "Headphones (G522 Gaming Headset)" now (your Audio Device; your Audio Device) after 63 ms: 0 buffer(s) copied, 12 filled again from their place, 0 silent stand-in(s), 2 idle slot(s) cleared, 12 playing again, 0 reverb(s); the listener, the keep-awake tone; the old device released
+10:20:00.000 sound: audio device: "Headphones (G522 Gaming Headset)" -> "Default" (Options): the sound moves there in a moment
+10:20:01.000 sound: follow: the game's sound is on "1 - XZ320QU S3 (AMD High Definition Audio Device)" now (Windows' default; Windows' default changed) after 22 ms: 12 buffer(s) copied, 0 filled again from their place, 0 silent stand-in(s), 0 idle slot(s) cleared, 10 playing again, 0 reverb(s); the listener, the keep-awake tone; the old device released
+10:30:00.000 sound: follow: 3 device change(s) followed this session, 1 attempt(s) failed
+"""
 V359FW = V333_END + """10:00:01.000 session: fault watch in: each fault's code, address and module (3 Direct3D / driver image(s) known); two Direct3D faults within a second stop Refined's own Direct3D work for the session
 10:00:05.000 fault watch: C0000005 access violation (read of 00000000) at d3d9.dll+0002F0A1 (1012F0A1), the game thread, 3 ms ago: inside Direct3D or the graphics driver; Refined's warm-up guard caught it
 10:00:05.000 warm-up: faulted (code C0000005, C0000005 at d3d9.dll+0002F0A1)
@@ -1275,6 +1296,23 @@ V359FI = V333_END + """10:00:00.300 """ + FI_INSTALL359 % FI_TAR_OK + """
 10:00:13.100 fade in: Spirit Vision: the game's own wall portal drawn as spirit-blue tar in its pass (FadeInSpiritLook 1)
 """
 
+# v3.60 FI360: the start line's v3.60 part, two legs lines (the user's restroom victim lifted 66 u; a copy not lifted), the
+# game's portal textures gone at a Quick Load, Spirit Vision's gate
+FI_INSTALL360 = FI_INSTALL359.replace("FadeInSpiritLook 1 (Spirit Vision: spirit-blue tar)", "FadeInSpiritLook 1 (Spirit Vision: a "
+                                      "spirit gate)") + ("; v3.60: Spirit Vision a gate into the spirit world (a void, a swirl, "
+                                                         "falling rings, a lip, wisps, embers, spirit threads); the arriving legs "
+                                                         "settle 0.6 s (moved with the lift); the game's portal textures checked "
+                                                         "each frame")
+V360FI = V333_END + """10:00:00.300 """ + FI_INSTALL360 % FI_TAR_OK + """
+10:00:09.000 [v] fade in: follower 02020001 (type 0B) fades in over 0.80 s from a tar portal (the game's own draw, in the air 70 u behind; held 2.50 s, 40 % for 1.50 s) at -156 -132 -451 (room 2:3, 2.6 s into the visit)
+10:00:09.020 [v] fade in: 02020001 (type 0B) arrives: its tar portal on the floor (foot 6 u above it, raised 35 u, full size: 100 %); it came out 132 u above the floor (its own height 198 u): lifted 66 u; AI state 1 step 2, animation 3
+10:00:09.620 [v] fade in: 02020001 (type 0B): its legs settled over 0.6 s (motion cleared in 5 of 36 tick(s); moved 66 u with the lift)
+10:00:10.620 [v] fade in: 1E001C09 (type 0B): its legs settled over 0.6 s (motion cleared in 2 of 36 tick(s); moved 0 u with the lift)
+10:00:11.000 fade in: Spirit Vision: Reveal Method's tar portal (a gate over the whole portal, its strands as spirit threads) drawn as a spirit gate in its pass (FadeInSpiritLook 1)
+10:00:12.010 [v] fade in: the game's portal textures (F001F020 / F000F020) are not resident this frame (a load or a room change): its tar portal is not drawn this frame (1 frame(s) so far)
+10:00:12.030 [v] fade in: the game's portal textures (F001F020 / F000F020) are not resident this frame (a load or a room change): its tar portal is not drawn this frame (2 frame(s) so far)
+"""
+
 
 # v3.56 MN356: the value lines, the folder click and the Extra Menu's text
 V356MN = ("10:00:00.020 extra menu: text drawn once, with its glyphs' own shadow (no second dark copy under bright parts of the "
@@ -1327,6 +1365,43 @@ V359TV = """10:00:00.040 screen effects: Thermal Vision: walls hide heat (the li
 10:03:00.000 screen effects: Thermal Vision: stage 3 room 1 left: 900 heat frame(s); the light grid drew in 900, keeping the depth in 0 (HEAT SEEN THROUGH WALLS); footprints depth-tested in 0
 """
 V359TV_OFF = "10:00:00.040 screen effects: Thermal Vision: the light grid's call 004EFBDC is not stock (another mod?): heat may show through walls in rooms with lights\n"
+# v3.60 TS360 (screenfx.inc ThGridInstall / TpGaitNote / ThColdArm / SvCountRoom, spiritfire.inc SvBodiesAnchor): the start,
+# three types' print rules (bones, the stride rule, a fallback), the Bodies' cold parts and fire, two Spirit Vision rooms
+V360TS = """10:00:00.040 screen effects: Thermal Vision: the heat redraw keeps each body's drawn pose (no second skeleton build: Playable Eileen's springs and hair step once, the blink kept); the Conjoined Bodies' ropes, hooks and rings faintly warm; footprints last 12 s (a ring of 256), each monster's of what it walks on (v3.60)
+10:01:00.000 screen effects: Thermal Vision: type 07's footprints are bare feet from its bones (2 limb(s) that touch the floor; a print when one comes down)
+10:01:30.000 screen effects: Thermal Vision: type 09's footprints are a belly smear by the stride rule (a print every 30 u: it has no feet: it crawls / rolls)
+10:02:00.000 screen effects: Thermal Vision: type 0A's footprints are paws from its bones (4 limb(s) that touch the floor; a print when one comes down)
+10:02:09.000 screen effects: Thermal Vision: type 0A's footprints are paws by the stride rule (a print every 28 u: it walked with no limb coming down)
+10:05:00.000 screen effects: Thermal Vision: the Conjoined Bodies (model 0A1B2C3D, file 0B000000): 11 of 103 parts are its ropes, hooks and rings (texture slot 0, every v below 0.40): drawn faintly warm (heat x 0.30 at 35 %), the flesh hot
+10:05:00.100 screen effects: Thermal Vision: the Conjoined Bodies' metal drawn faintly warm (11 cold draw call(s) in the first frame, 1 frame(s) in)
+10:06:00.000 screen effects: Spirit Vision: the hanging Conjoined Bodies' soul fire on bone 10 (1342 u from its node, where v3.28 put it; 57 bones)
+10:07:00.000 screen effects: Spirit Vision: stage 5 room 5 left: 4200 frame(s); at most 3 ghost(s) glowing, 12 haunting aura(s), 1 portal(s), 0 candle(s), 4 soul flame(s); 6 count line(s) written, 37 held back
+10:08:00.000 screen effects: Spirit Vision: stage 9 room 2 left: 900 frame(s); at most 0 ghost(s) glowing, 0 haunting aura(s), 0 portal(s), 0 candle(s), 3 soul flame(s); 2 count line(s) written, 0 held back
+"""
+V360TS_OFF = ("10:00:00.040 screen effects: Thermal Vision: the heat redraw builds the skeleton again ([ScreenEffects] ThermalPoseKeep=0: v3.59); "
+              "the Conjoined Bodies' ropes, hooks and rings as hot as its flesh ([ScreenEffects] ThermalBossMetal=0: v3.59); footprints last 12 s "
+              "(a ring of 256), each monster's of what it walks on (v3.60)\n"
+              "10:05:00.000 screen effects: Thermal Vision: the Conjoined Bodies (model 0A1B2C3D, file 0B000000): 0 of 103 parts are its ropes, "
+              "hooks and rings (texture slot 0, every v below 0.40): drawn faintly warm (heat x 0.30 at 35 %), the flesh hot\n"
+              "10:05:04.000 screen effects: Thermal Vision: the Conjoined Bodies' metal NOT matched in 120 frames (no draw call's part was a "
+              "cold one): it stays as hot as the flesh\n")
+# v3.60 FQ360: the filter rules and Item Shine's see-through marks (screenfx.inc, preview.inc, items.inc): the start lines, a
+# Game Over and the ending's results, the first marks, two rooms seen through, a failed draw
+V360FQ = """10:00:00.040 screen effects: the end of a session (the Game Over screen, the ending's results and its save; game state 6 / 2 / 2): no Filter (it returns with play or the title menu)
+10:00:00.041 screen effects: the special filters' floor on: Night Vision, Night Mono, Thermal Vision and Spirit Vision use High; the other filters keep the value (Filter Strength Low)
+10:00:00.042 items: see-through models let the shine through (an item behind collision alone, no drawn surface in front: tested against the scene's depth before the light grid, through Depth of Field's frame hook 0x4EFBCA)
+10:01:00.000 items: first see-through marks (stage 2 room 1): 3 item(s) whose collision ray is blocked are tested against the scene's own depth before the light grid (0x4EFBCA)
+10:01:00.010 items: stage 2 room 1: 2 item(s) whose collision ray is blocked show through a see-through model (no drawn surface in front of them; [Items] ShineSeeThrough=0 hides them as v3.59)
+10:02:00.000 items: stage 2 room 3: 1 item(s) whose collision ray is blocked show through a see-through model (no drawn surface in front of them; [Items] ShineSeeThrough=0 hides them as v3.59)
+10:03:00.000 items: the see-through marks could not be drawn (1 of 3)
+10:04:00.000 screen effects: the Game Over screen (game state 6 / 2 / 2, step 1): no Filter until play or the title menu
+10:05:00.000 screen effects: the ending's results (game state 6 / 2 / 2, step 2): no Filter until play or the title menu
+"""
+V360FQ_OFF = """10:00:00.040 screen effects: the end of a session (the Game Over screen, the ending's results and its save; game state 6 / 2 / 2): the Filter draws there ([ScreenEffects] GameOverFilter=1, v3.59)
+10:00:00.041 screen effects: the special filters' floor off: Low / Medium for every filter ([ScreenEffects] FilterStrengthFloor=0, v3.59) (Filter Strength Medium)
+10:00:00.042 items: see-through models hide it as walls ([Items] ShineSeeThrough=0, v3.59)
+10:04:00.000 screen effects: the Game Over screen (game state 6 / 2 / 2, step 1): the Filter still draws ([ScreenEffects] GameOverFilter=1)
+"""
 
 
 def sess(t0, ver, rend, chain, rooms, end=True, started=None, anomalies=0, perf=None, title=None):
@@ -1595,6 +1670,19 @@ V359GT = V333_END + """10:00:00.200 ghost teleport: in (no exe patch but the cle
 10:01:08.000 [v] ghost teleport: room 5:3 left: 1 warp(s) (0 through walls, 0 behind the enemy she faces, 1 ahead), 0 refused; 1 Action / Check press(es) taken back in fade-outs; 0 enemy(ies) in the cone skipped behind collision in 0 try(ies); 0 time(s) freed from a wall; 0 up a level, 0 down a level; floor map 1400 cell(s), finished, 2.0 ms over 1 run(s)
 """
 
+# v3.60 GT360: Ghost Teleport onto the stairs (a warp onto a step up and one down, a room where the walk met steps but none
+# was proven, the room lines' count, and a through-wall warp onto a step)
+V360GT = V333_END + """10:00:00.200 ghost teleport: in (no exe patch but the clean fade's call 004EF905; 35 game functions checked), [Gameplay] GhostTeleport On; Run + Action together (within 80 ms): behind the standing enemy she faces (+-35 degrees) within 5000 u in the open (none past collision), else up to 800 u ahead the way she faces, through walls on (onto floor a route of the room reaches), facing up / down the stairs: up / down a level within 1700 u (onto floor walkable from where she stands); onto the stairs on (a step or a ramp along her way, walked by her own rules, or past a wall within 400 u of her floor; room to stand 20 u on a step), cooldown 0.0 s; every landing proven (her body free, on the room's floor map); inside a wall after a warp: moved to the nearest proven floor; held: the next warp once she has faded in; never across or into a walk-in event zone; Richard's transition: his warp sound 0xEC86 on, his see-through fade (0.5 s out, 0.5 s in) on her model in
+10:01:00.000 [v] ghost teleport: room 5:6: the floor map begins (a grid of 22 x 43 cells of 60 u on the room's box; 4 of 4 door(s) seeded, 0 without a floor there, 0 inside collision)
+10:01:00.004 [v] ghost teleport: Run + Action (Action last: its own use taken back; a later call-off keeps it): Richard's fade out (0.5 s), then 780 u ahead the way she faces, onto the stairs (320 u up)
+10:01:00.500 [v] ghost teleport: onto the stairs: 780 u the way she faces (straight ahead), 320 u up (height (y) from 0 to -320); walked by her own rules up to 800 u (the floor rises 320 u at most), 26 step(s) off her level, 1 tested (0 refused first); proven: her body free, on the room's floor map, room to stand on the step (20 u): from (123, 822) to (123, 42) (the fade began at (123, 822)); cooldown 0.0 s (warp 1; same room: 4 door line(s), box in)
+10:01:02.500 [v] ghost teleport: onto the stairs: 600 u the way she faces (-10 degrees off), 240 u down (height (y) from -320 to -80); walked by her own rules up to 640 u (the floor falls 280 u at most), 18 step(s) off her level, 3 tested (2 refused first); proven: her body free, on the room's floor map: from (123, 42) to (20, 632) (the fade began at (123, 42)); cooldown 0.0 s (warp 2; same room: 4 door line(s), box in)
+10:01:04.000 [v] ghost teleport: through 320 u the way she faces (+20 degrees off; the obstacle from 120 u, 3 spot(s) past it refused first; her body free, on the room's floor map, floor -240 u of hers, onto a step): from (20, 632) to (300, 700) (the fade began at (20, 632)); cooldown 0.0 s (warp 3; same room: 4 door line(s), box in)
+10:01:05.000 [v] ghost teleport: room 5:6 left: 1 warp(s) (1 through walls, 0 behind the enemy she faces, 0 ahead), 0 refused; 3 Action / Check press(es) taken back in fade-outs; 0 enemy(ies) in the cone skipped behind collision in 0 try(ies); 0 time(s) freed from a wall; 0 up a level, 0 down a level; 2 onto the stairs; floor map 780 cell(s), finished, 3.4 ms over 1 run(s)
+10:01:06.000 [v] ghost teleport: room 5:5: no landing on the stairs is proven here (onto the stairs: 12 step(s) off her level walked within 400 u (the floor rises 160 u at most), tested 12: an event's trigger zone on the way 12): the warps through walls / ahead
+10:01:08.000 [v] ghost teleport: room 5:5 left: 0 warp(s) (0 through walls, 0 behind the enemy she faces, 0 ahead), 1 refused (ahead 1); 1 Action / Check press(es) taken back in fade-outs; 0 enemy(ies) in the cone skipped behind collision in 0 try(ies); 0 time(s) freed from a wall; 0 up a level, 0 down a level; 0 onto the stairs; floor map 579 cell(s), finished, 0.9 ms over 1 run(s)
+"""
+
 
 def run(text, name='SH4Refined.log'):
     d = tempfile.mkdtemp(prefix='logcheck_')
@@ -1726,6 +1814,47 @@ def test_ct359():  # v3.59 CT359
     check(not s.lt_eps and 'latch / lock-on walk' not in r, 'v3.59 CT359: a v3.49 log reads as before')
 
 
+# v3.60 CT360: Lock-On Walk while attacking (omnilatch.inc L3), the formats the dll writes
+LA_INSTALL = ("omni: lock-on walk: attacks: %s (00534C2A: the attack's standstill); [Gameplay] LockOnWalkAttacks %s (walk while "
+              "swinging / shooting with Lock-On Walk On; charged swings, stomps, dodges and two-clip swings keep their own motion)")
+V360CT = V359CT + "10:02:00.000 " + LA_INSTALL % ('in', '1') + """
+10:02:10.000 omni: lock-on walk: the first step in an attack this session (weapon 0x12, locked on, clip state 35, legs forward, playback 1.00, 180 Hz, Playable Eileen's gates, step x1.00)
+10:02:40.000 [v] omni: lock-on walk: stage 2 room 4: 300 attack frame(s) walked (250 locked on), 6 legs change(s), 1 attack(s) kept their own motion, 40 frame(s) pushed in attacks that stand (clip states 36); weapons 0x12, 0x10
+10:03:40.000 [v] omni: lock-on walk: stage 2 room 5: 20 attack frame(s) walked (0 locked on), 2 legs change(s), 0 attack(s) kept their own motion, 5 frame(s) pushed in attacks that stand (clip states 36, 116); weapons 0x81
+10:04:00.000 omni: [Gameplay] LockOnWalkAttacks read again: 0 (was 1)
+10:04:10.000 omni: [Gameplay] LockOnWalkAttacks=2 is not 0 or 1: 1 (with the attacks)
+"""
+V360CTN = V359CTN + """10:00:00.104 omni: lock-on walk: attacks: 00534C2A (want = pos) is not the stock code (another mod?): the game's standstill in attacks
+10:00:00.105 """ + LA_INSTALL % ('OFF', '1') + """
+10:00:09.000 omni: lock-on walk: attacks: faulted (code C0000005): the game's standstill in attacks for this session
+"""
+
+
+def test_ct360():  # v3.60 CT360
+    s, r = run(V360CT)
+    print(r)
+    check(s.la == ('in', '1') and s.lw == ('in', 'On'), 'v3.60 CT360: the install lines (%r %r)' % (s.la, s.lw))
+    check(s.la_first == ('10:02:10', '12', 'locked on', 35, 'forward', 1.0), 'v3.60 CT360: the first walk (%r)' % (s.la_first,))
+    check(s.la_rooms == [(300, 250, 6, 1, 40, '36', '0x12, 0x10'), (20, 0, 2, 0, 5, '36, 116', '0x81')],
+          'v3.60 CT360: the room lines (%r)' % s.la_rooms)
+    check(s.lw_rooms == [(120, 100, '0x81, 0x10')], 'v3.60 CT360: the v3.59 room line still reads apart (%r)' % s.lw_rooms)
+    check(s.la_sets == [('10:04:00', '0')] and '2' in s.lt_bad, 'v3.60 CT360: the re-read and the unknown text')
+    check('; attacks in (LockOnWalkAttacks 1), LockOnWalkAttacks read again 0 [10:04:00], first step in an attack [10:02:10] '
+          '(weapon 0x12, locked on, clip state 35, legs forward, playback 1.00), 320 attack frame(s) walked in 2 room(s) (250 locked '
+          'on), 8 legs change(s), 1 attack(s) kept their own motion, 45 pushed frame(s) in attacks that stand (clip states 116, 36)'
+          in r, 'v3.60 CT360: the summary part')
+    check('UNKNOWN value(s) maybe, 2' in r, 'v3.60 CT360: the unknown values listed with the v3.59 ones')
+    s, r = run(V360CTN)
+    check(s.la == ('OFF', '1') and s.la_not and s.la_fault == '10:00:09', 'v3.60 CT360: not installed / faulted (%r %r %r)'
+          % (s.la, s.la_not, s.la_fault))
+    check('; attacks OFF (LockOnWalkAttacks 1), NOT INSTALLED (00534C2A), FAULTED [10:00:09]' in r,
+          'v3.60 CT360: the failures in the summary')
+    s, r = run(V359CT)
+    check(s.la is None and not s.la_rooms and '; attacks' not in r, 'v3.60 CT360: a v3.59 log reads as before')
+    s, r = run(V349L)
+    check('latch / lock-on walk' not in r, 'v3.60 CT360: a v3.49 log reads as before')
+
+
 V359EN = V333_END + """10:00:00.500 enemies: pinned ghosts stay (00465123): a ghost pinned by the Sword in a room the game's ghost rule refuses is made pinned there again at the room load ([Gameplay] PinnedGhostsStay=1)
 10:00:00.600 hud bars: Walter downed keeps his bar (boss rules) with a revive bar from the game's own down timer: the stalker's (004A4A12) read, the final Walter's (004A8760) read
 10:00:00.601 hud bars: Walter's long down (v3.59): a hit at HP 0 lays him down until he heals to full (class 0B): his bars stay, the revive bar counts the heal (004A1CD0 / 00468EE0 read)
@@ -1740,6 +1869,36 @@ V359EN = V333_END + """10:00:00.500 enemies: pinned ghosts stay (00465123): a gh
 10:00:22.000 enemies: follow restore: room 2:1 after a load: 5 pursuer(s) back (5 here with you, 0 away), 0 on their way here, 1 ghost(s) let in, 0 cop(ies) in the ledger; left out: 0 without their record (the save filter, or gone), 0 of a kind Enemies Follow Monsters + Victims takes no longer
 10:00:22.001 enemies: follow restore: followers restored 5 of 5 (5 of 5 record(s) of randomized followers put back from the side file)
 """
+
+
+V360EN = V333_END + """10:00:00.500 enemies: pinned ghosts stay (00465123): a ghost pinned by the Sword in a room the game's ghost rule refuses is made pinned there again at the room load ([Gameplay] PinnedGhostsStay=1)
+10:00:00.501 enemies: pinned ghosts: their files are loaded at the room load when the room's list lacks their type, and the gate lets one in only with its files resident (v3.60: the 10:40 crash of 2026-11-28)
+10:00:00.502 enemies: the pinned ghosts' arm guard is in (00482A38): a hold without an IK handle is let go, never read ([Gameplay] GhostArmGuard=1)
+10:00:00.503 textures: lock guard in (0042AB31 / 0042AC84 / 0042AD51 and their unlocks): a bank texture that cannot be locked (a lost display device) is filled into a scratch block, not through a garbage pointer ([Graphics] TextureLockGuard=1)
+10:40:31.651 enemies: ghost FFFF0009 (type 0D v1) lies pinned by its Sword in room 5:5: its files were loaded for it (1788 KB; this room's list lacks its type)
+10:40:31.651 enemies: ghost FFFF0002 (type 0C v0) lies pinned by its Sword in room 5:5: its files could not be loaded (16 extra files in this room already): it is not made this visit (its record and its Sword stay for a later visit)
+10:40:31.652 enemies: copy 1E001009 (type 0C, of room 4) is back in room 5 (it followed you here before)
+10:40:31.652 enemies: ghost copy 1E001009 (type 0C v0) lies pinned by its Sword in room 5:5: it is made pinned there again with its Sword (its files are loaded here)
+10:40:31.653 enemies: ghost FFFF0009 (type 0D v1) lies pinned by its Sword in room 5:5: it is made pinned there again (the game's ghost room rule says no to its record in this room: a victim the Randomizer drew or one that followed you here)
+10:40:31.653 enemies: ghost FFFF0002 (type 0C v0) lies pinned by its Sword in room 5:5, but its files are not in this room: it is not made now (the game lays its record aside this visit; the record and its Sword stay)
+10:41:00.000 randomizer: monsters: copies: room 5:3: 2 pinned copies kept the type they were pinned as (its Sword stays with it)
+10:41:01.000 ANOMALY: enemies: a pinned ghost's arm hold 011C2E20 was skipped (its IK handle is NULL (a model without bones)): stage 5 room 5 (GhostArmUpdate 004829F0 would have crashed here, as at 10:40 on 2026-11-28)
+10:41:02.000 ANOMALY: textures: a bank texture could not be locked (hr 88760868, level 0, 1048576 bytes): the display device may be lost (a monitor unplugged?); its level is copied into a scratch block (the picture stays empty)
+"""
+
+
+def test_en360():  # v3.60 EN360
+    s, r = run(V360EN)
+    g = s.en360
+    check(g['files_in'] == 1 and g['files_bad'] == 1 and g['nofiles'] == 1 and g['copies'] == 1 and g['rz_keep'] == 2
+          and g['arm_skip'] == 1 and g['tl_fail'] == 1, 'v3.60 EN360: the counts (%r)' % dict(g))
+    check(s.en360_arm == 'in' and s.en360_tl == 'in' and s.en359['pins'] == 1, 'v3.60 EN360: the sites (%r %r %r)' % (
+        s.en360_arm, s.en360_tl, dict(s.en359)))
+    check("pinned ghosts' files (v3.60): 1 loaded at the room load, 1 could not be, 1 kept out by the gate for files; 1 ledger "
+          "cop(ies) made pinned, 2 Randomizer cop(ies) kept their pinned type; arm guard in (1 hold(s) skipped); texture lock guard "
+          "in (1 failed lock(s))" in r, 'v3.60 EN360: the summary')
+    s, r = run(V359EN)
+    check(not s.en360 and s.en360_arm is None and "pinned ghosts' files" not in r, 'v3.60 EN360: a v3.59 log reads as before')
 
 
 def test_en359():  # v3.59 EN359
@@ -1764,6 +1923,42 @@ def test_en359():  # v3.59 EN359
     check(not s.en359 and 'followers restored' not in r and 'anchors over the heads' not in r, 'v3.59 EN359: a v3.58 log reads as before')
 
 
+# v3.60 EF360: the door chase by distance and the followers kept at their places through a load
+V360EC = V333_END + """10:00:00.500 enemies: door chase by distance: sense range 2500 (Relentless 4000, Forgetful 1800; ghosts 3750), height counts x2.0, another floor = beyond the type's vertical rule (400, a Hummer 1100; not ghosts); a follower comes 1.50 s later per 1000 units, at most 9.0 s more (a pursuer away: the edge of its range); a sighting beyond the range or from another floor counts for nothing
+10:01:00.000 enemies: through door 36 from room 2 to 3: 3 follow (2 monster(s), 1 of them copies, 1 ghost(s); 3 from that room, 0 pursuing from other rooms or on their way): 02020002 monster 07, 1E00080A copy 0A, FFFF0007 ghost 0B; 0 wait for a later door (0 FollowMax 32 full, 0 files, 0 story rule, 0 down in their room), 0 already here, 1 stopped, 0 in that room had not spotted you
+10:01:00.001 enemies: through door 36 from room 2 to 3: door chase: 2 beyond the sense range (2500, ghosts 3750) and 1 on another floor did not follow, 1 pursuer(s) lost track by distance; 3 follower(s) come 0.4..5.6 s later for their distance (Enemy Pursuit Normal)
+10:01:00.010 [v] enemies: ghost FFFF0007 waits 5.6 s outside room 3 before it comes in (its distance when you left)
+10:02:00.000 enemies: follow save: kept for this save (stage 2 room 3, game time 47661, key 691E03EF): 2 pursuer(s) (2 here, 0 away), 0 on their way here, 1 ghost(s) let into this room, 2 cop(ies) that followed you; side file 4 entr(ies)
+10:02:00.001 [v] enemies: follow save: 2 cop(ies) that followed you kept at their places now (1 ghost cop(ies); 2 with their facing)
+10:02:10.000 randomizer: spawn site: room 2:3 (#0): 1 of 1 monster(s) at a new site, 0 record(s) moved with them; floor map 1200 cell(s) (2.0 ms)
+10:02:10.001 randomizer: spawn site: room 2:3 after a load: 1 standing record(s) stay where the save had them (not moved to their sites)
+10:02:10.100 enemies: follow restore: room 2:3 after a load: 2 pursuer(s) back (2 here with you, 0 away), 0 on their way here, 1 ghost(s) let in, 2 cop(ies) in the ledger; left out: 0 without their record (the save filter, or gone), 0 of a kind Enemies Follow Monsters + Victims takes no longer
+10:02:10.101 enemies: follow restore: followers restored 2 of 2 (0 of 0 record(s) of randomized followers put back from the side file)
+10:02:10.200 enemies: follow restore: room 2:3 after a load: 3 of the 5 being(s) put back were made at their record's spot (where the save had them; the others by the game's own restore or arrival at that spot)
+"""
+
+
+def test_ec360():  # v3.60 EF360
+    s, r = run(V360EC)
+    print(r)
+    c = s.ec360
+    check(s.ec360_in == (2500, 4000, 1800, 3750), 'v3.60 EF360: the install line (%r)' % (s.ec360_in,))
+    check(c['doors'] == 1 and c['far'] == 2 and c['floor'] == 1 and c['lost'] == 1 and c['delayed'] == 3 and s.ec360_max == 5.6
+          and c['holds'] == 1, 'v3.60 EF360: the door chase (%r %r)' % (dict(c), s.ec360_max))
+    check(c['cap_saves'] == 1 and c['cap_places'] == 2 and c['cap_ghosts'] == 1 and c['cap_facing'] == 2 and c['rest_loads'] == 1
+          and c['rest_kept'] == 3 and c['rest_all'] == 5 and c['ss_kept'] == 1 and c['ss_loads'] == 1,
+          'v3.60 EF360: kept places (%r)' % dict(c))
+    check(s.fol['doors'] == 1 and s.ef['saves'] == 1 and s.ef['restores'] == 1 and s.en359['loads'] == 1 and s.ss_rooms,
+          'v3.60 EF360: the older lines still read (%r %r %r)' % (dict(s.fol), dict(s.ef), dict(s.en359)))
+    check('door chase by distance: sense range 2500 (Relentless 4000, Forgetful 1800; ghosts 3750); 1 door(s): 2 beyond the range '
+          'and 1 on another floor did not follow, 1 pursuer(s) lost track by distance, 3 follower(s) delayed (at most 5.6 s), 1 ghost '
+          'hold(s); kept places: 1 save(s) kept 2 cop(ies) at their places (1 ghost, 2 with facing), 1 load(s) made 3 of 5 restored '
+          'being(s) at their record\'s spot, Spawn Site left 1 record(s) where 1 load(s) had them' in r, 'v3.60 EF360: the summary')
+    check(not [v for v in s.warnings.values() if 'door chase' in v[3] or 'their places' in v[3]], 'v3.60 EF360: no warnings')
+    s, r = run(V359EN)
+    check(not s.ec360 and s.ec360_in is None and 'door chase by distance' not in r, 'v3.60 EF360: a v3.59 log reads as before')
+
+
 # v3.59 FT359: the enemy bars' looks under the special filters, the victims' bars Thermal Vision hides
 V359FT = V333_END + """10:00:00.300 hud bars: filter themes on ([ScreenEffects] FilterThemes=1, hidden): the enemy bars take the looks of Thermal Vision (heat scale; no bar for the victims), Spirit Vision (pale flame), Night Vision and Night Mono (phosphor, scan lines, grain), by Filter Strength; Ghost Teleport's soul fire turns spirit blue in its fade
 10:01:00.000 hud bars: the enemy bars wear the Thermal Vision look (Filter Strength High: colours 100 %, overlays 100 %; no bar for the victims)
@@ -1775,6 +1970,28 @@ V359FT = V333_END + """10:00:00.300 hud bars: filter themes on ([ScreenEffects] 
 10:04:00.000 [v] hud bars: room 2:4: Thermal Vision drew no bar for 1 victim(s) (ghosts give no heat; 3 this session)
 10:04:10.000 [v] hud bars: room 2:5: no bar for 1 enemy(ies) not in the room yet (hidden, arriving or a placeholder), 0 not at a place in the room; this session 1 / 0
 """
+
+
+# v3.60 HB360: the v3.60 bar look ([ScreenEffects] BarLook) and its look lines
+V360HB = V333_END + """10:00:00.300 hud bars: filter themes on ([ScreenEffects] FilterThemes=1, hidden): the enemy bars take the looks of Thermal Vision (heat scale; no bar for the victims), Spirit Vision (pale flame), Night Vision and Night Mono (phosphor, scan lines, grain), by Filter Strength; Ghost Teleport's soul fire turns spirit blue in its fade
+10:00:00.301 hud bars: bar look v3.60 ([ScreenEffects] BarLook=1, hidden): taller (x 1.6) and creepier: flesh in a rusted casing, sutures, a heartbeat; Thermal Vision an instrument, Spirit Vision soul fire with glyphs and smoke, the Night Visions an amplifier display; every bar a bit higher (+ 18 units, Walter + 30)
+10:01:00.000 hud bars: the enemy bars wear the Spirit Vision look (Filter Strength Low: colours 100 %, overlays 100 %; v3.60)
+10:01:30.000 hud bars: the enemy bars wear the Night Mono look (Filter Strength Ultra: colours 100 %, overlays 135 %; v3.60)
+10:02:00.000 hud bars: the enemy bars wear the Thermal Vision look (Filter Strength High: colours 100 %, overlays 100 %; no bar for the victims; v3.60)
+10:02:01.000 [v] hud bars: bar anchor for type 08 v0: its top bone (#12 of 30) + 88 units (the model's head rises 64 above it, + 24; v3.58: + 40), 412 above its feet
+"""
+
+
+def test_hb360():  # v3.60 HB360
+    s, r = run(V360HB)
+    print(r)
+    check(s.hb_look360 == ('10:00:00', 'v3.60'), 'v3.60 HB360: the BarLook line (%r)' % (s.hb_look360,))
+    check(s.ft_look['Spirit Vision'] == 1 and s.ft_look['Night Mono'] == 1 and s.ft_look['Thermal Vision'] == 1,
+          'v3.60 HB360: the v3.60 look lines still count (%r)' % dict(s.ft_look))
+    check('enemy bars under the special filters: FilterThemes on; bar look v3.60; looks worn: Thermal Vision 1, Spirit Vision 1, '
+          'Night Mono 1' in r, 'v3.60 HB360: the summary line')
+    s, r = run(V333_END + '10:00:00.301 hud bars: bar look v3.59 ([ScreenEffects] BarLook=0, hidden): v3.59\'s bars (shape, place and filter looks)\n')
+    check(s.hb_look360 == ('10:00:00', 'v3.59') and 'bar look v3.59' in r, 'v3.60 HB360: BarLook=0 (%r)' % (s.hb_look360,))
 
 
 def test_ft359():  # v3.59 FT359
@@ -1905,11 +2122,59 @@ V359PV = """10:00:00.050 screen effects: the Effects page's preview: Preview=Liv
 """
 
 
+# v3.60 PV360: F7 makes the user's own set: the start line with yours, the migration, a page over yours, F7 let go, the
+# 2 s hold, the choice changes, a damaged picture, leftovers, a failure, the Shadows page over yours
+V360PV = """10:00:00.040 screen effects: your F7 picture preview.dds (stamp FA26AE47, with its heat and spirit layer files) is now your own preview set SH4Refined_preview_mine.dds (copied once, v3.60; preview.dds stays PreviewImage)
+10:00:00.050 screen effects: the Effects page's preview: Preview=Stock (the stock picture on the title menu and in a pause); the stock picture C:\\Program Files (x86)\\GOG Galaxy\\Games\\Silent Hill 4\\SH4Refined_preview_mine.dds (yours, from F7): present (with its heat and spirit layer files); a pause keeps Thermal's heat and Spirit Vision's ghosts and soul fires for it: on (PreviewLayers=1); Filter Strength High
+10:00:05.000 screen effects: the picture's heat layer C:\\Program Files (x86)\\GOG Galaxy\\Games\\Silent Hill 4\\SH4Refined_preview_mine.heat: used (1280x720, 167 KB)
+10:00:05.001 screen effects: the Effects page's preview: Thermal over your picture (SH4Refined_preview_mine.dds) with the picture's heat layer (SH4Refined_preview_mine.heat)
+10:00:06.000 screen effects: the Shadows page's preview: Preview Stock: the still picture alone: your picture (SH4Refined_preview_mine.dds) (the split shadows only over a paused game, Live)
+10:01:00.000 screen effects: F7's look layers for SH4Refined_preview_mine.dds: heat saved SH4Refined_preview_mine.heat (2 bodies, 0 footprint(s); 4.5 % of the picture, 167 KB); spirit saved SH4Refined_preview_mine.spirit (0 ghost(s), 2 soul fire(s), 0 aura sprite(s); 1.3 % of the picture, 50 KB); 136.6 ms
+10:01:00.200 screen effects: F7: your preview picture is in place: SH4Refined_preview_mine.dds (1280x720, with its heat and spirit layer files); Preview Stock and Live's title menu show it
+10:02:00.000 screen effects: F7 held 2 s: your preview picture set moved aside to SH4Refined_preview_mine_old.dds (3 of 3 file(s); the shot just taken dropped): the shipped picture shows
+10:02:00.001 screen effects: the stock picture is now the shipped one: SH4Refined_preview_stock.dds (F7 held)
+10:02:10.000 screen effects: F7 held 2 s: you have no preview picture of your own (the shot just taken dropped): the shipped picture shows
+10:02:20.000 screen effects: the Effects page's preview: Spirit Vision over the stock picture (SH4Refined_preview_stock.dds)
+10:03:00.000 screen effects: F7: your preview picture is in place: SH4Refined_preview_mine.dds (1280x720, with its heat layer file); Preview Stock and Live's title menu show it
+10:03:00.001 screen effects: the stock picture is now yours: SH4Refined_preview_mine.dds (F7)
+10:04:00.000 screen effects: your preview picture SH4Refined_preview_mine.dds is not used: cut short (not the size its header says): the shipped picture instead
+10:04:00.001 screen effects: the stock picture is now the shipped one: SH4Refined_preview_stock.dds (a page opened)
+10:05:00.000 screen effects: F7: 2 file(s) of an unfinished shot or copy removed (SH4Refined_preview_mine_new.dds, temp files): the game closed before it was in place
+10:06:00.000 screen effects: F7: the shot could not be put in place as SH4Refined_preview_mine.dds (error 5): your set stays as it was
+"""
+
+
+def test_pv360():  # v3.60 PV360
+    s, r = run(V333_END + V360PV)
+    pv = [x for x in r.splitlines() if x.startswith('  effects preview: ')]
+    check(s.pv_mine['start'] == 1 and s.pv_mine['copied'] == 1 and s.pv_minemig == ('preview.dds', 'FA26AE47', 'with its heat and spirit layer files') and
+          s.pv_mine['saved'] == 2 and s.pv_mine['held'] == 1 and s.pv_mine['heldnone'] == 1 and s.pv_mine['left'] == 2 and
+          s.pv_mine['savefail'] == 1 and s.pv_minebad['cut short (not the size its header says)'] == 1 and
+          s.pv_minenow == {'the shipped one': 2, 'yours': 1},
+          'v3.60 PV360: the user\'s set lines read (%r %r %r %r)' % (s.pv_mine, s.pv_minemig, s.pv_minebad, s.pv_minenow))
+    check(s.pv_page[('Thermal', 'your picture + its heat file')] == 1 and s.pv_page[('Spirit Vision', 'the stock picture')] == 1 and
+          s.pv_shstock['Stock: your picture (SH4Refined_preview_mine.dds)'] == 1 and s.pv_f7['both'] == 1 and
+          s.pv_lay[('heat', 'used')] == 1,
+          'v3.60 PV360: the page over your picture, the Shadows page, F7\'s layers (%r %r %r)' % (s.pv_page, s.pv_shstock, s.pv_f7))
+    check(len(pv) == 1 and '(heat and spirit layer files) (yours, from F7)' in pv[0] and
+          'your picture: copied once from preview.dds x1, saved by F7 x2, F7 failed x1, moved aside by a hold x1, a hold with no set x1, '
+          'unfinished file(s) removed x2 [not used: cut short (not the size its header says) x1] (the stock picture became the shipped one x2, '
+          'yours x1)' in pv[0] and 'Thermal over your picture + its heat file x1' in pv[0], 'v3.60 PV360: the summary line (%r)' % pv)
+    check(not [v for v in s.warnings.values() if v[3].startswith(('screen effects: your F7 picture', 'screen effects: F7: your preview',
+                                                                   'screen effects: F7 held', 'screen effects: the stock picture is now'))],
+          'v3.60 PV360: no ordinary line of the user\'s set lands in the warnings')
+
+
 def main():
+    test_ec360()  # v3.60 EF360
+    test_pv360()  # v3.60 PV360
     test_ct359()  # v3.59 CT359
+    test_ct360()  # v3.60 CT360
     test_ft359()  # v3.59 FT359
+    test_hb360()  # v3.60 HB360
     test_en358()  # v3.58 EN358
     test_en359()  # v3.59 EN359
+    test_en360()  # v3.60 EN360
     test_er356()  # v3.56 ER356
     s, r = run(V333)
     print(r)
@@ -3016,6 +3281,37 @@ def main():
           'v3.59: the SD359 summary')
     check(not [v for v in s.warnings.values() if v[3].startswith('sound: ')] and
           not [v for v in s.faults.values() if v[3].startswith('sound: ')], 'v3.59: no SD359 line lands in the warnings or faults')
+    s, r = run(V360SD)  # v3.60 SD360: the Audio Device and the follow
+    print(r)
+    check(s.sdv_site == ('your Audio Device "Headphones (G522 Gaming Headset)" {11D27230-D516-4B66-9773-A70806795737}', 'on') and
+          s.sdv_start == ('10:00:00', 'NOT OPENED hr 88780078', 'Headphones (G522 Gaming Headset)') and len(s.sdv_list) == 2 and
+          s.sdv_list[-1][1] == 3 and len(s.sdf_done) == 3 and s.sdf_done[0][1:5] == ('1 - XZ320QU S3 (AMD High Definition Audio Device)',
+          "Windows' default", "the device was gone; Windows' default", 41) and s.sdf_done[0][5:] == (0, 9, 1, 31, 8, 2) and
+          s.sdf_done[1][2] == 'your Audio Device' and len(s.sdf_fail) == 1 and s.sdf_fail[0][2:] == ('SetCooperativeLevel', '88780096', 'again') and
+          s.sdf_standin == 1 and s.sdf_exit == (3, 1) and s.sdf_mark_absent == 1 and s.sdf_keep_again == 1 and
+          s.sdv_picks == [('10:20:00', 'Headphones (G522 Gaming Headset)', 'Default', 'Options')] and
+          [x[1] for x in s.sd_dev_ev] == ['not present', 'new'] and s.snd_anom == 1,
+          'v3.60: the SD360 lines read (%r %r %r %r %r)' % (s.sdv_site, s.sdv_start, s.sdf_done, s.sdf_fail, s.sd_dev_ev))
+    check('Audio Device your Audio Device "Headphones (G522 Gaming Headset)" {11D27230-D516-4B66-9773-A70806795737}, follow on' in r and
+          'the start on "Headphones (G522 Gaming Headset)": NOT OPENED hr 88780078 [10:00:00]' in r and
+          '2 device list(s) (the last: 3 device(s) [10:09:00])' in r and
+          'FOLLOWED 3 device change(s): "1 - XZ320QU S3 (AMD High Definition Audio Device)" (default) [10:05:06], "Headphones (G522 '
+          'Gaming Headset)" (yours) [10:09:02], "1 - XZ320QU S3 (AMD High Definition Audio Device)" (default) [10:20:01]; longest 63 ms; '
+          '1 stand-in(s)' in r and '1 failed re-make(s) (the last "1 - XZ320QU S3 (AMD High Definition Audio Device)": SetCooperativeLevel '
+          'hr 88780096 [10:05:02])' in r and '1 buffer(s) made silent by a re-make (ANOMALY)' in r and 'at the close 3 followed, 1 failed' in r and
+          "1 SH4Refined.muted entry of a device Windows no longer has dropped" in r and 'a restart takes it' not in r and
+          '1 Audio Device change(s) (the last "Headphones (G522 Gaming Headset)" -> "Default" [10:20:00])' in r,
+          'v3.60: the SD360 summary')
+    check(not [v for v in s.warnings.values() if v[3].startswith('sound: ')] and
+          not [v for v in s.faults.values() if v[3].startswith('sound: ')], 'v3.60: no SD360 line lands in the warnings or faults')
+    s, r = run(V359SD)
+    check(s.sdv_site is None and not s.sdf_done and 'Audio Device' not in r and 'FOLLOWED' not in r, 'v3.60: a v3.59 log has no SD360 part')
+    s, r = run(V333_END + "10:00:00.011 sound: audio device: off ([Sound] AudioDevice=0): the game's own Windows' default at the start; "
+               "no Audio Device row values\n10:00:02.000 sound: follow: DirectSound could not be made on \"Speakers (Realtek(R) Audio)\" "
+               "(DirectSoundCreate8, hr 88780078; Windows' default changed): the game's sound stays where it was; given up after 5 "
+               "attempts until the next device change\n")
+    check(s.sdv_site == ('off ([Sound] AudioDevice=0)', 'off') and 'Audio Device off ([Sound] AudioDevice=0), follow off' in r and
+          s.sdf_fail and s.sdf_fail[0][4] == 'given up' and ', GIVEN UP' in r, 'v3.60: AudioDevice=0, a give-up')
     s, r = run(V333_END + "10:00:00.011 sound: lost-device guard: off ([Sound] LostDeviceGuard=0): a sound device that goes away "
                "crashes the game, as the stock game does\n")
     check(s.sd_guard == 'off' and 'lost-device guard off (LostDeviceGuard=0)' in r, 'v3.59: the guard off')
@@ -3093,6 +3389,18 @@ def main():
           "lifted (up to 61 u); as seen: AI 1 step 0 anim 3 x1, AI 1 step 2 anim 3 x1, AI 2 step 1 anim 3 x1; 1 kept unseen while out "
           "of a wall by itself (1.25 .. 1.25 s); 1 at the wait's cap; Spirit Vision drew: tar portal, wall portal" in r and
           'UNDER THE FLOOR' not in r, 'v3.59: the floor summary')
+    s, r = run(V359FI)  # v3.60 FI360: a v3.59 log reads as before (no v3.60 part)
+    check(s.fi60 is None and not s.fi_legs and s.fi_texgone == 0 and 'v3.60' not in r and 'legs settled' not in r,
+          'v3.60: a v3.59 log reads as before')
+    s, r = run(V360FI)  # v3.60 FI360: the gate, the legs, the textures gone
+    print(r)
+    check(s.fi59 == ('on the floor', '1') and s.fi60 == ('gate', 0.6) and
+          s.fi_legs == [('02020001', '0B', 5, 36, 66), ('1E001C09', '0B', 2, 36, 0)] and s.fi_texgone == 2 and
+          s.fi_spirit == {'tar portal'} and len(s.fi_arrive) == 1, 'v3.60: the legs lines read (%r %r %r)' % (s.fi60, s.fi_legs,
+                                                                                                         s.fi_texgone))
+    check("; v3.60: Spirit Vision gate, legs settle 0.6 s; 2 arrival(s)' legs settled (motion cleared in 7 of 72 tick(s), 1 moved "
+          "with the lift, up to 66 u); the game's portal textures gone for 2 frame(s) (a load): not drawn there" in r,
+          'v3.60: the legs summary')
     s, r = run(V352FX)  # v3.52 FX352
     print(r)
     dof = [x for x in r.splitlines() if x.startswith('  depth of field: ')]
@@ -3331,6 +3639,21 @@ def main():
           'room(s) 5:3 (up) (the flat warp)' in gt[0] and '; 1 up a level, 1 down a level (room lines)' in gt[0] and
           'down a level x1' in gt[0] and 'up a level x1' in gt[0], 'v3.59 GT359: the summary part (%r)' % gt)
     check(not [v for v in s.warnings.values() if 'ghost teleport' in v[3]], 'v3.59 GT359: no level line lands in the warnings')
+    # v3.60 GT360: onto the stairs
+    s, r = run(V360GT)
+    gt = [x for x in r.splitlines() if x.startswith('  ghost teleport: ')]
+    check(s.gt == ('in', 'On') and s.gt_warps['onto the stairs'] == 2 and s.gt_warps['through'] == 1 and
+          s.gt_st == [('up', 320, 780), ('down', 240, 600)] and s.gt_st_flat == {'5:5': 12} and s.gt_room_st == 2 and
+          s.gt_rooms == [('5:6', 1, 1, 0, 0, 0, 3), ('5:5', 0, 0, 0, 0, 1, 1)] and s.gt_map_open == 0 and s.gt_room_lv == [0, 0] and
+          s.gt_chord['taken back'] == 1, 'v3.60 GT360: the stairs lines read (%r %r %r %r)' % (s.gt_st, s.gt_st_flat, s.gt_room_st,
+                                                                                               s.gt_rooms))
+    check(len(gt) == 1 and '; onto the stairs: 1 up (at most 320 u), 1 down (at most 240 u); no step proven in room(s) 5:5 (12 '
+          'walked)' in gt[0] and '; 2 onto the stairs (room lines)' in gt[0] and 'onto the stairs x2' in gt[0],
+          'v3.60 GT360: the summary part (%r)' % gt)
+    check(not [v for v in s.warnings.values() if 'ghost teleport' in v[3]], 'v3.60 GT360: no stairs line lands in the warnings')
+    s, r = run(V359GT)
+    check(s.gt_st == [] and s.gt_room_st == 0 and not s.gt_st_flat and 'onto the stairs' not in r and s.gt_room_lv == [1, 1],
+          'v3.60 GT360: a v3.59 log reads as before (no stairs part)')
     # v3.58 MN358: the value box and the by-design randomizer stage line
     s0, r0 = run(V333_END)
     s, r = run(V333_END + V358MN)
@@ -3376,6 +3699,45 @@ def main():
     check(s.tv == ('OFF', '004EFBDC not stock') and tv == ['  Thermal Vision (v3.59): walls hide heat OFF (004EFBDC not stock)'] and
           [v for v in s.warnings.values() if '004EFBDC is not stock' in v[3]], 'v3.59 TV359: the site not stock: OFF, and a warning (%r)' % tv)
     check(s0.tv is None and not s0.tv_rooms and 'Thermal Vision (v3.59)' not in r0, 'v3.59 TV359: none of its lines, no line')
+    # v3.60 TS360: the drawn pose, each type's prints, the Conjoined Bodies, Spirit Vision's per-room count summary
+    s, r = run(V333_END + V360TS)
+    ts = [x for x in r.splitlines() if x.startswith('  Thermal / Spirit Vision (v3.60): ')]
+    check(s.ts == (True, True, 12, 256) and s.ts_gaits == {'07': ('bare feet', 'bones', '2 limb(s) that touch the floor; a print when one comes down'),
+          '09': ('a belly smear', 'stride', 'a print every 30 u: it has no feet: it crawls / rolls'),
+          '0A': ('paws', 'stride', 'a print every 28 u: it walked with no limb coming down')} and s.ts_cold == (11, 103) and
+          s.ts_fire == ('bone 10', 1342) and s.sv_rooms == [('5:5', 4200, 6, 37), ('9:2', 900, 2, 0)],
+          'v3.60 TS360: the lines read (%r %r %r %r %r)' % (s.ts, s.ts_gaits, s.ts_cold, s.ts_fire, s.sv_rooms))
+    check(len(ts) == 1 and ts[0] == "  Thermal / Spirit Vision (v3.60): heat redraw on the drawn pose; the Bodies' metal faintly warm; prints 12 s, "
+          "ring 256; prints by type: 07 bare feet (bones), 09 a belly smear (stride), 0A paws (stride); the Conjoined Bodies: 11 of 103 parts "
+          "metal / rope; its metal drawn faintly warm; its soul fire on bone 10 (1342 u from the node); Spirit Vision count lines: 2 room visit(s), 8 written, 37 held back",
+          'v3.60 TS360: the summary line (%r)' % ts)
+    check(not [v for v in s.warnings.values() if 'Spirit Vision' in v[3] or 'Thermal Vision' in v[3]], 'v3.60 TS360: no warning from its lines')
+    s, r = run(V333_END + V360TS_OFF)
+    ts = [x for x in r.splitlines() if x.startswith('  Thermal / Spirit Vision (v3.60): ')]
+    check(s.ts == (False, False, 12, 256) and len(ts) == 1 and 'pose built again (ThermalPoseKeep=0)' in ts[0] and 'hot (ThermalBossMetal=0)' in ts[0]
+          and '0 of 103 parts metal / rope (NONE FOUND' in ts[0] and 'its metal NOT MATCHED (hot)' in ts[0] and
+          [v for v in s.warnings.values() if 'NOT matched' in v[3]], 'v3.60 TS360: the keys off, no cold part found, not matched: a warning (%r)' % ts)
+    check(s0.ts is None and not s0.ts_gaits and not s0.sv_rooms and 'Thermal / Spirit Vision (v3.60)' not in r0, 'v3.60 TS360: none of its lines, no line')
+    # v3.60 FQ360: the filter rules and Item Shine's see-through marks
+    s, r = run(V333_END + V360FQ)
+    fq = [x for x in r.splitlines() if x.startswith('  filter rules (v3.60): ')]
+    check(s.fq_end_set == 'no Filter' and s.fq_ends == {'the Game Over screen': 1, "the ending's results": 1} and not s.fq_end_drew and
+          s.fq_floor == ('on', 'Low') and s.fq_see == 'on' and s.fq_see_first == ('10:01:00', '2:1', 3) and
+          s.fq_see_rooms == [('2:1', 2), ('2:3', 1)] and s.fq_see_fail == {'could not be drawn': 1},
+          'v3.60 FQ360: the lines read (%r %r %r %r %r %r %r)' % (s.fq_end_set, s.fq_ends, s.fq_floor, s.fq_see, s.fq_see_first,
+                                                                  s.fq_see_rooms, s.fq_see_fail))
+    check(len(fq) == 1 and fq[0].startswith('  filter rules (v3.60): end of a session no Filter (met: ') and
+          "special filters' floor on (Filter Strength Low)" in fq[0] and 'Item Shine see-through on, first marks 10:01:00 in 2:1 (3 item(s))'
+          in fq[0] and 'seen through in 2 room(s) (2:1 x2, 2:3 x1)' in fq[0] and 'MARKS FAILED: could not be drawn x1' in fq[0],
+          'v3.60 FQ360: the summary line (%r)' % fq)
+    check(not [v for v in s.warnings.values() if 'see-through' in v[3] or 'Game Over' in v[3] or "special filters' floor" in v[3]],
+          'v3.60 FQ360: no line of a working start is a warning')
+    s, r = run(V333_END + V360FQ_OFF)
+    fq = [x for x in r.splitlines() if x.startswith('  filter rules (v3.60): ')]
+    check(s.fq_end_set == 'the Filter draws there' and s.fq_end_drew == 1 and s.fq_floor == ('off', 'Medium') and s.fq_see == 'off' and
+          len(fq) == 1 and 'FILTERED (GameOverFilter=1)' in fq[0] and 'a filter drew in 1' in fq[0] and 'Item Shine see-through off' in fq[0],
+          'v3.60 FQ360: the hidden keys (%r)' % fq)
+    check(s0.fq_end_set is None and not s0.fq_ends and 'filter rules (v3.60)' not in r0, 'v3.60 FQ360: none of its lines, no line')
     test_compare()  # v3.40 LG340
     print('%d failure(s)' % len(FAILS))
     return 1 if FAILS else 0

@@ -240,12 +240,35 @@ static int EfStoreWrite(void)  // 1 = the whole store is in the file
 
 // ---------------------------------------------------------------- the snapshot (0x4FC1A4)
 static int EfCaptureHere(unsigned id) { return ENM_FIND(id) != NULL; }
+// v3.60 EF360 (the user's v3.59 QA 10: "The enemies where still in the room, but they failed to maintain their position"):
+// the copies that followed you and stand in the room keep their place AND their facing at a save (the ghost copies too:
+// v3.50 - v3.59 kept only the monster copies' place, a ghost copy came back at the spot it came in by after a load). Their
+// facing is the model's rotation (0x45CE10 EnemyGetRotationPtr, the vector a record's +0x10 holds; called, checked stock).
+static int g_ecRotFn;                                    // 0x45CE10 is the stock function (EfInstall)
+static int g_ecCapPlaces, g_ecCapGhosts, g_ecCapFacing;  // this snapshot: copies kept at their places now
+static int EcRotOf(const BYTE *t, float *rot)  // 1 = rot holds the enemy's rotation vector (4 finite floats)
+{
+    const float *r = NULL;
+    if (!g_ecRotFn) return 0;
+    __try {
+        r = ((const float *(__cdecl *)(const BYTE *))0x45CE10)(t);
+        if ((ULONG_PTR)r < 0x10000 || !_finite(r[0]) || !_finite(r[1]) || !_finite(r[2]) || !_finite(r[3])) return 0;
+        memcpy(rot, r, 16);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+    return 1;
+}
+// a ghost copy that may be put back at its place: up or lying in the room, not pinned (0x0B: its Sword's own rule) and
+// not on its way out (0x10 and above), as EnmTakePursuers reads a ghost's class
+static int EcGhostPlaceOk(int cls) { return cls >= 0 && cls != 0x0B && cls < 0x10; }
 // Refined's follower state now, for the snapshot being built (inside SaveSnapshotBuild, the game thread)
 static void EfCapture(EfState *s)
 {
     const int stage = ENM_STAGE, room = ENM_ROOM, half = ENM_HALF() ? 1 : 0;
     int i;
     memset(s, 0, sizeof *s);
+    g_ecCapPlaces = g_ecCapGhosts = g_ecCapFacing = 0;  // v3.60 EF360
     if (!EnmFollowLive() || stage < 2 || stage > 8) return;
     for (i = 0; i < ENM_PURSUERS_N && s->nPur < EF_PUR_N; ++i) {
         const EnmPursuer *e = &g_enmPursue.e[i];
@@ -281,15 +304,21 @@ static void EfCapture(EfState *s)
         o->key = e->key, o->cid = e->cid, o->room = (signed char)e->room, o->type = (unsigned char)e->type;
         o->variant = (unsigned char)e->variant, o->age = g_enmClock - e->clock;
         memcpy(o->rec, e->rec, EF_REC);
-        if (e->room == room && !EnmGhostType(e->type)) {  // a monster copy standing here: its place and HP now
+        if (e->room == room) {  // a copy here: its place and HP now (v3.60 EF360: + the ghost copies' place, + every copy's facing)
+            const int ghost = EnmGhostType(e->type) != 0;  // v3.60 EF360
             const BYTE *t = ENM_FIND(e->cid), *w = t ? EnmWork(t) : NULL;
-            if (w && EnmStanding(*(const int *)(w + 0x3C)) && !ENM_DEAD(t) && EnmFinite3((const float *)w)) {
-                __declspec(align(16)) float in[4], st[4];
-                const float hp = ENM_HPSAFE(t, -1.0f);
+            if (w && (ghost ? EcGhostPlaceOk(*(const int *)(w + 0x3C)) : EnmStanding(*(const int *)(w + 0x3C)) && !ENM_DEAD(t)) &&
+                EnmFinite3((const float *)w)) {
+                __declspec(align(16)) float in[4], st[4], rot[4];
+                const float hp = ghost ? -1.0f : ENM_HPSAFE(t, -1.0f);  // (a ghost copy's HP and countdown stay its record's)
                 in[0] = ((const float *)w)[0], in[1] = ((const float *)w)[1], in[2] = ((const float *)w)[2];
                 in[3] = ((const float *)o->rec)[3];
                 ENM_TO_REC(st, in);
-                if (EnmFinite3(st)) memcpy(o->rec, st, 16);
+                if (EnmFinite3(st)) {
+                    memcpy(o->rec, st, 16);
+                    ++g_ecCapPlaces, g_ecCapGhosts += ghost;                                // v3.60 EF360
+                    if (EcRotOf(t, rot)) memcpy(o->rec + 0x10, rot, 16), ++g_ecCapFacing;  // v3.60 EF360: its facing
+                }
                 if (hp > 0.0f && hp < 1.0e9f) memcpy(o->rec + 0x28, &hp, 4);
             }
         }
@@ -333,6 +362,9 @@ static void EfOnSnapshot(const BYTE *blk)
             k.stage, k.room, k.time, k.crc, g_efCap.nPur, here, g_efCap.nPur - here, g_efCap.nQ, g_efCap.nTag, g_efCap.nCw,
             EfStoreCount(), wrote ? "" : " (not written: kept for this session)",
             g_efCap.nKr ? "; the records of randomized followers the save leaves out are kept with them" : "");  // v3.59 EN359
+        if (g_ecCapPlaces && LogQuota(&g_efQuotaSave, 300))  // v3.60 EF360
+            LogV("enemies: follow save: %d cop(ies) that followed you kept at their places now (%d ghost cop(ies); %d with their "
+                 "facing)", g_ecCapPlaces, g_ecCapGhosts, g_ecCapFacing);
         if (g_efCap.nKr && LogQuota(&g_efQuotaSave, 300))
             LogV("enemies: follow save: %d record(s) of followers the Randomizer made as another type kept in the side file (the "
                  "save holds none of them)", g_efCap.nKr);
@@ -458,6 +490,7 @@ static void EfRestoreAtLoad(int room)
         }
         EnmCwPut(&g_enmCw, c->key, c->cid, c->room, c->type, c->variant, c->rec);
         if ((e = EnmCwFind(&g_enmCw, c->key)) != NULL) e->clock = g_enmClock - (_finite(c->age) && c->age > 0.0f ? c->age : 0.0f);
+        if (c->room == room) EcRestoredNote(c->cid);  // v3.60 EF360: here when you saved: made at its record's spot
         ++nCw;
     }
     for (i = 0; i < s->nPur; ++i) {  // the pursuits
@@ -486,6 +519,7 @@ static void EfRestoreAtLoad(int room)
             if (!isHere) e->seen = 0;  // (not in this room visit)
         }
         ++nPur, here += isHere;
+        if (isHere) EcRestoredNote(p->id);  // v3.60 EF360: with you when you saved: at its record's spot
         if (ghost && !copy && isHere && g_enmGhostTagN < ENM_FOLLOW_MAX) {  // with you when you saved: let in again
             int j, dup = 0;
             for (j = 0; j < g_enmGhostTagN; ++j) dup |= g_enmGhostTag[j] == p->id;
@@ -523,7 +557,13 @@ static void EfRestoreAtLoad(int room)
         for (i = 0; i < s->nTag && g_enmGhostTagN < ENM_FOLLOW_MAX; ++i) {  // the ghosts let in when you saved, not in yet
             const BYTE *r = ENM_RECFIND(s->tag[i]);
             int j, dup = 0;
-            if (!r || *(const signed char *)(r + 0x36) != stage || !EnmPursueFind(&g_enmPursue, s->tag[i])) continue;
+            // v3.60 EF360 (LOGCHECK_v359 5): a tag whose pursuit ended before the save (Enemy Pursuit) but whose ghost was in
+            // this room comes back too (v3.50 - v3.59 dropped it: the room rule then kept that ghost out)
+            if (!r || *(const signed char *)(r + 0x36) != stage ||
+                (!EnmPursueFind(&g_enmPursue, s->tag[i]) &&
+                 (*(const signed char *)(r + 0x37) != room || *(const short *)(r + 0x26) == 0x0B)))  // (a pinned one: its Sword's rule)
+                continue;
+            if (*(const signed char *)(r + 0x37) == room) EcRestoredNote(s->tag[i]);  // v3.60 EF360
             for (j = 0; j < g_enmGhostTagN; ++j) dup |= g_enmGhostTag[j] == s->tag[i];
             if (!dup) g_enmGhostTag[g_enmGhostTagN++] = s->tag[i], ++nTag;
         }
@@ -561,8 +601,15 @@ static void EfInstall(void)
         { 0x465410, { 0x55, 0x8B, 0xEC, 0x81, 0xEC, 0x00, 0x01, 0x00, 0x00 }, 9 },
         { 0x464740, { 0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08 }, 6 },
     };
+    // v3.60 EF360: EnemyGetRotationPtr (called by EfCapture, never patched): mov eax,[esp+4]; movsx ecx,word [eax+414h]; ...
+    static const Site kRot = { 0x45CE10, { 0x8B, 0x44, 0x24, 0x04, 0x0F, 0xBF, 0x88, 0x14, 0x04, 0x00, 0x00, 0x85, 0xC9, 0x7E, 0x17,
+                                           0x83, 0xF9, 0x13, 0x7D, 0x12 }, 20 };
     GpPatch set[2];
     const char *why = NULL;
+    g_ecRotFn = SiteOk(&kRot);  // v3.60 EF360
+    if (!g_ecRotFn)
+        Log("enemies: 0045CE10 is not the game's code (another mod?): the copies that followed you keep their place at a save, "
+            "not their facing");
     sprintf_s(g_efPath, sizeof g_efPath, "%ssave\\SH4Refined_follow.dat", g_dir);
     sprintf_s(g_efTmp, sizeof g_efTmp, "%ssave\\SH4Refined_follow.tmp", g_dir);
     if (!g_iniFallback) g_efIniOn = GetPrivateProfileIntA("Gameplay", "FollowSaveFile", 1, g_iniPath) != 0;
@@ -579,4 +626,5 @@ static void EfInstall(void)
         why ? why : "in (snapshot 004FC1A4, load 004FC6ED; side file ", why ? "" : g_efPath, why ? "" : ")",
         EfPursuitNameOf((int)g_enmPursuit), EfMemorySec((int)g_enmPursuit) < 0.0f ? 0.0f : EfMemorySec((int)g_enmPursuit),
         EfMaxMisses((int)g_enmPursuit, g_enmKeepDoors));
+    EcInstallSay();  // v3.60 EF360: the door chase by distance
 }

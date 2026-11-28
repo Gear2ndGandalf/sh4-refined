@@ -1234,6 +1234,14 @@ static void __cdecl DofFrameC(void)
         DofFail("a fault inside the frame", E_FAIL);
     }
     BgPop();
+    BgPush(BGC_ITEMS);  // v3.60 FQ360: Item Shine's see-through marks, here before the light grid (items.inc SpMarkFrame)
+    __try {
+        SpMarkFrame(dev);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_spMkN = 0, g_spMkFaults = 3;  // off for the session; g_spMkOn stays: the HUD call still clears our bit
+        Log("items: the see-through marks faulted: off for this session (items behind collision stay hidden, as v3.59)");
+    }
+    BgPop();
     InterlockedExchange(&g_dofIn, 0);
 }
 static __declspec(naked) void hkDofGrid(void)  // 4EFBCA: was `call 55DD80` (no arguments; the caller tests its eax)

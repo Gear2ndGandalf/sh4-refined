@@ -12,6 +12,7 @@
 #define SF_NEAR0  20.0f  // near-camera fade: none at (eye distance - flame height) <= NEAR0 (only a camera inside the fire)
 #define SF_NEAR1  80.0f
 
+#include "thermal_sim.h"  // v3.60 TS360: ThBodiesAnchor, TH_BODIES_VA (included again by screenfx.inc's prints: one guard)
 static SfWorld g_sf;
 static SfSpr g_sfSpr[SF_SPR_MAX];
 typedef struct { float x, y, z, rhw, rx, ry, sh, cs, sn, k; int ok; } SfScr;  // a sprite on screen (built once a frame)
@@ -38,6 +39,36 @@ static void SfKind(int type, int *kind, float *size)
     if (type == 0x10) *kind = SFK_WALTER, *size = SV_FLAME_WALTER;
     else if (type == SV_SOUL_PLAYER || type == SV_SOUL_NPC) *kind = SFK_PERSON, *size = SV_FLAME_PLAYER;
     else *kind = SFK_MONSTER, *size = 1.0f;
+}
+// v3.60 TS360 (Issue 5: "the blood pool contraption with a spirit fire, but not the hanging final boss"): the Conjoined
+// Bodies' fire stood at v3.28's anchor (bone 9 within 600 u of its node, else 252 u above the node): the node is at the
+// contraption, the body hangs far from it, so the fire burned on the contraption. Its fire is now on bone 10, the bone the
+// spears are hung on (thermal_sim.h ThBodiesAnchor); every other being as before. 1 = moved
+static int SvBodiesAnchor(const SvSoul *s, float o[3])
+{
+    static int s_logged;
+    float p[3], node[3];
+    int nb = 0, which = 0, ok = 0;
+    if (!s->task || s->task != *(const BYTE *const volatile *)(ULONG_PTR)TH_BODIES_VA || s->type != 0x10) return 0;
+    __try {
+        const float *mats = *(const float *const *)(s->model + 0xC0);
+        const BYTE *sk = *(const BYTE *const *)(s->model + 0xE0);
+        memcpy(node, s->model + 0x10, 12);
+        if (sk) nb = *(const int *)(sk + 0x14);
+        ok = _finite(node[0] + node[1] + node[2]) && ThBodiesAnchor(mats, nb, node, p, &which);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        ok = 0;
+    }
+    if (!ok) return 0;
+    if (s_logged < 2) {
+        const float dx = p[0] - node[0], dy = p[1] - node[1], dz = p[2] - node[2];
+        ++s_logged;
+        Log("screen effects: Spirit Vision: the hanging Conjoined Bodies' soul fire on %s%d (%.0f u from its node, where v3.28 put it; "
+            "%d bones%s)", which >= 0 ? "bone " : "the mean of its bones ", which >= 0 ? which : nb, sqrtf(dx * dx + dy * dy + dz * dz), nb,
+            nb == TH_BODIES_BONES ? "" : ", not the stock model's 57");
+    }
+    memcpy(o, p, 12);
+    return 1;
 }
 // the being's health (in->hp, 0..1), what it lost since the last frame (in->drop, a fraction of max HP) and a new hit
 // record (in->hit); the last sample lives in the fire (gHp / gDmg / gSer)
@@ -110,6 +141,7 @@ static void SfBuild(const Viewport8 *vp, float now)
         SfIn *in = &ins[n];
         memset(in, 0, sizeof *in);
         if (!SvChest(s->model, s->type, in->o)) continue;
+        SvBodiesAnchor(s, in->o);  // v3.60 TS360 (Issue 5): the hanging Bodies' fire on its body, not on the contraption
         in->key = SfKeyOf(s);
         if (s->type == SV_SOUL_PLAYER) herKey = in->key;  // v3.58 GT358
         SfKind(s->type, &in->kind, &in->size);

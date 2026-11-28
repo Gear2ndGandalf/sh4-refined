@@ -176,4 +176,145 @@ static int LwParse(const char *s, int *known)
     return LW_ON;
 }
 
+// ---------------------------------------------------------------- v3.60 CT360: Lock-On Walk while attacking
+// (staging/v360_feedback/w8_controls/PLAN.md; the user: "go ahead and make walking while attacking possible in this
+// setting"). The player update 0x534AE0 moves the player only in modes 0 and 2; an attack (mode 3) takes the copy
+// want = pos at 0x534C2A. With Lock-On Walk On, a light swing or a shot walks: the ready-stance step 0x534620 moves the
+// body, and the game's own upper / lower mix (0x52E470: a lower variant 7..10 = the step's legs-only clip, slots 20..23,
+// as layer 1 under the state's clip, the clip time carried) walks the legs under the attack. Charged swings, stomps,
+// dodges and any frame the attack moves the body itself (flags+0x20) keep their own motion.
+
+// [Gameplay] LockOnWalkAttacks (hidden): "0" / "Off" = v3.59's Lock-On Walk only, "1" / "On" = with the attacks (default);
+// empty = 1; anything else = 1 with *known = 0.
+static int LwaParse(const char *s, int *known)
+{
+    char w[8];
+    const int n = LtWord(s, w, (int)sizeof w);
+    if (known) *known = 1;
+    if (n == 0) return 1;
+    if (n > 0 && (!strcmp(w, "0") || !strcmp(w, "off"))) return 0;
+    if (n > 0 && (!strcmp(w, "1") || !strcmp(w, "on"))) return 1;
+    if (known) *known = 0;
+    return 1;
+}
+
+#define LWA_REL_S 0.1f        // the stick let go this long: the attack's own legs again
+#define LWA_HOLD_S 0.12f      // at most one legs change in this time (each is the state's crossfade, 0.1 - 0.15 s)
+#define LWA_OWN_S 0.1f        // the attack moved the body this long: its own motion for the rest of it
+#define LWA_PUSH_EPS 0.01f    // a push vector longer than this (units per frame) is the attack's own motion
+#define LWA_PLAY_MAX 1.5f     // the walk follows the clip's playback rate up to this
+#define LWA_PLAY_MIN 0.05f    // below this (a hit stop's freeze) no walk this frame
+
+// The game's lower variants (0x52E470 IS_LOWER): 7 forward, 8 back, 9 left, 10 right.
+static int LwaIsLower(int v) { return v == 7 || v == 8 || v == 9 || v == 10; }
+// The clip of the attack: 1 = one clip the legs can go under (a light swing 0x23 / 0x24, a shot 0x23 / 0x24 / 0x71) with
+// no second clip or our legs; 2 = the ready-stance step still on (state 0x20 with legs: the attack's first frame, its clip
+// comes from the handler later in this frame): walk, legs untouched; 0 = anything else (a two-clip pitch blend
+// PlayerStateSetBlend has a state as its variant; a [Moves] or unknown state): today's behaviour.
+static int LwaClip(int animState, int animVar)
+{
+    if ((animState == 0x23 || animState == 0x24 || animState == 0x71) && (animVar == 0 || LwaIsLower(animVar))) return 1;
+    if (animState == 0x20 && LwaIsLower(animVar)) return 2;
+    return 0;
+}
+// The legs for the stick's yaw against the facing, as the game's chooser 0x53C9E0: forward within the cone (0.471 rad
+// locked on, 0.785 without), back beyond pi - cone, else right (10) for a positive difference, left (9).
+static int LwaLegs(float stickYaw, float facing, int locked)
+{
+    const float lim = locked ? 0.47123894f : 0.7853982f;
+    const float d = LtWrapAngle(stickYaw - facing), a = d < 0.0f ? -d : d;
+    if (a < lim) return 7;
+    if (a > LT_PI - lim) return 8;
+    return d > 0.0f ? 10 : 9;
+}
+// The clip's playback rate as a walk scale: anime speed / the anime system's speed at 1.0 ([0xED57DC], 7680 / rate),
+// clamped to 0 .. LWA_PLAY_MAX; 1 when unknown.
+static float LwaPlayback(int animSpeed, int sysSpeed)
+{
+    float s;
+    if (sysSpeed <= 0) return 1.0f;
+    s = (float)animSpeed / (float)sysSpeed;
+    if (!(s == s)) return 1.0f;
+    return s < 0.0f ? 0.0f : s > LWA_PLAY_MAX ? LWA_PLAY_MAX : s;
+}
+
+// One frame's inputs (the player update at 0x534C2A: every mode but the ready stance's step)
+typedef struct {
+    int on;            // Lock-On Walk On, the attack part on, the hook in, no fault
+    int mode;          // P+0x214
+    int still;         // P+0x220 or P+0x228 set, or not third person (0xFD5BA4 = 0): the game holds the player
+    int animState, animVar;
+    int animTime;      // the clip time (24.8 frames): a smaller one in the same clip = a restart
+    int pushed;        // the raw stick is pushed (and the builder's locks are clear)
+    float stickYaw;    // flags+0x70
+    float facing;      // P+0xA4
+    int locked;        // P+0x23C != 0
+    float pushLen;     // |flags+0x20| (x, z): this frame's push
+    float play;        // LwaPlayback
+    float dt;          // 1 / rate
+} LwaIn;
+// What to do: walk this frame (scale = the step's length scale from the clip's playback), and the legs: -1 = no change,
+// 0 = back to the attack's own legs (the clip time carried by the caller), 7..10 = this lower variant.
+typedef struct { int walk; float scale; int legs; int ownNow; } LwaOut;
+// The memory of one attack (reset when the mode or the clip leaves the attack)
+typedef struct {
+    int active;        // in an attack clip last frame
+    int own;           // the attack moved the body: its own motion to its end
+    float pushT;       // seconds with a push in this attack
+    float relT;        // seconds since the stick was let go (legs on)
+    float holdT;       // seconds since the last legs change
+    int lastTime;      // the clip time last frame
+    int lastState;     // the clip state last frame
+} LwaMem;
+
+static void LwaReset(LwaMem *m)
+{
+    memset(m, 0, sizeof *m);
+    m->holdT = 1.0f;  // the first change may come at once
+}
+static LwaOut LwaTick(LwaMem *m, const LwaIn *in)
+{
+    LwaOut o;
+    const int clip = LwaClip(in->animState, in->animVar);
+    const int ours = clip == 1 && LwaIsLower(in->animVar);  // our legs are under the attack's clip
+    o.walk = 0, o.scale = 1.0f, o.legs = -1, o.ownNow = 0;
+    if (in->mode != 3 || !clip) {  // not in an attack the walk can join: forget it (the game sets its own clips)
+        LwaReset(m);
+        return o;
+    }
+    if (m->active && clip == 1 && m->lastState == in->animState && in->animTime < m->lastTime) {  // the clip restarted
+        LwaReset(m);
+    }
+    if (!m->active) {
+        LwaReset(m);
+        m->active = 1;
+    }
+    m->lastTime = in->animTime, m->lastState = in->animState;
+    m->holdT += in->dt;
+    if (!in->on || in->still) {  // switched off (or held by the game) mid-attack: the attack's own legs again
+        if (ours) o.legs = 0, m->holdT = 0.0f;
+        return o;
+    }
+    if (in->pushLen > LWA_PUSH_EPS) {  // the attack (or the game) moves the body this frame: no walk on top
+        m->pushT += in->dt;
+        if (!m->own && m->pushT >= LWA_OWN_S) m->own = 1, o.ownNow = 1;
+    }
+    if (m->own) {
+        if (ours) o.legs = 0, m->holdT = 0.0f;
+        return o;
+    }
+    if (in->pushed) {
+        m->relT = 0.0f;
+        if (!(in->pushLen > LWA_PUSH_EPS) && in->play >= LWA_PLAY_MIN) o.walk = 1, o.scale = in->play;
+        if (clip == 1) {
+            const int want = LwaLegs(in->stickYaw, in->facing, in->locked);
+            if (want != in->animVar && m->holdT >= LWA_HOLD_S) o.legs = want, m->holdT = 0.0f;
+        }
+    } else if (ours) {
+        m->relT += in->dt;
+        if (m->relT >= LWA_REL_S && m->holdT >= LWA_HOLD_S) o.legs = 0, m->holdT = 0.0f;
+    }
+    return o;
+}
+
 #endif

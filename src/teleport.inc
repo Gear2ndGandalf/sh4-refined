@@ -140,6 +140,24 @@
 //     of sight (a ghost's warp passes the floor between, as TP350's warp through walls). None proven: the flat warp, and
 //     once a room visit a line saying why. One LogV line a warp: the heights, the candidates;
 // (c) no exe patch, no new game function (every query is v3.50's byte-checked kWorld / kFn); her fade is v3.58's (GT358).
+//
+// v3.60 GT360 (the user's v3.59 QA 12: "some stairs are very narrow, and this prevents easy teleportation. Allow
+// teleporting to stairs too!"; staging/v360_feedback/w7_teleport/PLAN.md): a step (or a ramp) is a landing. Hidden
+// [Gameplay] GhostTeleportStairs (default 1; 0 = v3.59 exactly):
+// (a) after the level warp (GT359) and before the warp through walls: the walk onto the stairs (GtStairFind, teleport_sim.h
+//     GtStairCands): along her facing and the fan, 20 u at a time by her own walk rules up to GhostTeleportForward; the
+//     farthest walked point whose floor is off her level (> 40 u) is proven by the level landing's rules at its height
+//     (GtLvLandEx: clear of the enemies there, the room's box with its height, the door lines of both levels, the walk-in
+//     zones, not inside geometry, the game's floor ray within 40 u of the step, room to stand, her body, on the floor map;
+//     the walk is the route: no sub-area test), her feet on the step; kind 5, "onto the stairs";
+// (b) room to stand on a step: the game's 0x458F00 with a step of 10 (60 on flat floor and wherever the floor map shows no
+//     step: GtStandOk, every landing kind): the five rays on the step's own tread (10 u from its edges; the step is also
+//     the rays' depth), which a tread of 40 u or more gives one walked candidate; and her footing: floor within a riser
+//     40 u round her feet (no drop beside her);
+// (c) through walls / a railing onto a step: a sample past the obstacle with no floor at her level takes the floor map's
+//     steps there within 400 u of her floor (GtThruLandCb), walkable from where she stands (one part of the map; one floor
+//     a cell: her sub-area);
+// (d) no exe patch, no new game function (0x458F00 is v3.43's byte-checked kFn); flat floors are v3.59's warps exactly.
 
 #include "teleport_sim.h"
 
@@ -211,6 +229,12 @@ static GtMapLv g_gtMapLv;
 static int g_gtRoomLv[2];
 static DWORD g_gtLvSaid = 0xFFFFFFFFu;
 static volatile LONG g_gtQLv;
+// v3.60 GT360: onto the stairs (hidden [Gameplay] GhostTeleportStairs; 0 = v3.59), this room visit's warps onto the stairs,
+// the last room-to-stand test's answer (1 = a step's smaller test), the room key the "no step proven here" line was said for
+static volatile LONG g_gtStairs = 1;
+static int g_gtRoomSt, g_gtStandStep;
+static DWORD g_gtStSaid = 0xFFFFFFFFu;
+static volatile LONG g_gtQSt;
 
 typedef struct { const BYTE *t, *w; float pos[3], rad, floorY; int type; } GtFoe;
 enum { GTS_OK, GTS_ENEMY, GTS_SIGHT, GTS_WALL, GTS_RAY, GTS_FLOOR, GTS_LEDGE, GTS_ROOM, GTS_AREA,
@@ -240,7 +264,10 @@ typedef struct {
     float skipD, skipAng;                           //   GTV_* reason, type, distance, angle off her facing in degrees)
     int lvAim, lvFound, lvTried;                    // v3.59 GT359: kind 4 = up / down a level: +1 up, -1 down; the floor
     float lvRise, lvRiseD, lvDy;                    //   cells in reach, tested; the floor ahead's rise over its distance; the
-} GtPlan;                                           //   landing's height over hers (+ up)
+                                                    //   landing's height over hers (+ up)
+    int stFound, stTried, stStand, stRay;           // v3.60 GT360: kind 5 = onto the stairs: the walked candidates, tested;
+    float stFar, stRise;                            //   room to stand by a step's test; its ray; the walk's reach and largest
+} GtPlan;                                           //   height change
 
 // ---------------------------------------------------------------- the game's queries
 static int GtHeld(int action) { return ((int(__cdecl *)(int, int))0x4F8440)(0, action) != 0; }
@@ -268,6 +295,7 @@ static int GtArea(const float p[3])  // 0x46F5A0: the sub-area (stages 2 and 5),
 // v3.49 GT349: does the warp from her feet (g_gtHerAt) to p skip or land in a walk-in event zone?
 static int GtZoneBlocks(const float p[3]) { return GtZonesHit(g_gtZone, g_gtZoneN, g_gtHerAt, p) >= 0; }
 static int GtProveSpot(const float hp[3]);  // v3.52 TP352 (after the world's queries below)
+static int GtStandOk(float *hp, float *hn);  // v3.60 GT360: room to stand (0x458F00; on a step its smaller test)
 // Spot candidate c (xz; y = the anchor's floor) seen from the anchor `from` (x, its floor y, z: the enemy, or v3.44
 // GT344 her own place for the warp ahead; areaFrom = its sub-area): GTS_OK (out = the floor point) or why not
 // v3.52 TP352: + the landing proof (GTS_PENDING: the floor map is not finished; out holds the floor point then too)
@@ -290,7 +318,7 @@ static int GtSpotTest(const float from[3], int areaFrom, const float c[3], const
     if ((r = GtFloorHit(p, hp, hn)) < 0) return GTS_RAY;
     if (!r) return GTS_FLOOR;
     if (fabsf(hp[1] - from[1]) > GT_FLOOR_TOL) return GTS_LEDGE;
-    if (((int(__cdecl *)(float *, float *, float, float))0x458F00)(hp, hn, 60.0f, 1.0f) != 2) return GTS_ROOM;
+    if (!GtStandOk(hp, hn)) return GTS_ROOM;  // v3.60 GT360: (was 0x458F00(hp, hn, 60, 1) == 2; a step's own test on a step)
     if (GtArea(hp) != areaFrom || GtArea(hp) != g_gtAreaHer) return GTS_AREA;  // GT343-001: + hers (stages 2 / 5)
     if (g_gtBoxOk && !GtInBox(g_gtBoxLo, g_gtBoxHi, hp)) return GTS_BOX;  // (the floor point itself, again)
     r = GtExitTest(g_gtExit, g_gtExitN, from, hp);
@@ -895,9 +923,11 @@ static void GtMapEnsure(const float pp[3], float herFloor, int cells)
 {
     const DWORD key = GtRoomKeyNow();
     const int multi = g_gtHeight > 0.0f;  // v3.59 GT359: several floors a cell (GhostTeleportHeight on)
+    const int fine = g_gtStairs != 0;     // v3.60 GT360: the flood climbs two risers in a cell's step (a steep flight)
     int k;
-    if (key != g_gtMapKey || (g_gtMap.lv != NULL) != multi) {  // (v3.59 GT359: the key turned on / off: built again)
-        g_gtMap.lv = multi ? &g_gtMapLv : NULL;
+    if (key != g_gtMapKey || (g_gtMap.lv != NULL) != multi || g_gtMap.fine != fine) {  // (v3.59 GT359: the key turned on /
+        g_gtMap.lv = multi ? &g_gtMapLv : NULL;                                        //  off: built again; v3.60 GT360: + Stairs)
+        g_gtMap.fine = fine;
         GtMapBegin(&g_gtMap, g_gtBoxLo, g_gtBoxHi, g_gtExit, g_gtExitN);
         for (k = 0; k < g_gtExitN; ++k)  // every door's point on the room's side
             GtMapSeed(&g_gtMap, &g_gtWorld, g_gtExit[k].px, g_gtExit[k].y, g_gtExit[k].pz, GT_MAP_SEED_DY);
@@ -955,6 +985,21 @@ static int GtProveSpot(const float hp[3])
     r = GtLandProof(&g_gtMap, &g_gtWorld, hp);
     return r >= 0 && r < GTP_N ? kWhy[r] : GTS_PROOF;
 }
+// v3.60 GT360: room to stand at the game's floor point hp (normal hn; both 16-byte aligned, as 0x458F00 takes them): its
+// five rays 60 u apart on one plane (v3.43 .. v3.59, flat floor); on a step of this room's floor map (teleport_sim.h
+// GtMapIsStep: a riser or a slope next to it) with GhostTeleportStairs on, the same test with a step of GT_STAIR_STAND_R
+// (a tread of 40 u or more), and her footing round her feet (teleport_sim.h GtStepFooting: no drop beside her on the tree2
+// floor: the small test alone no longer keeps her 60 u from an edge). g_gtStandStep = 1 when the step's test passed.
+static int GtStandOk(float *hp, float *hn)
+{
+    g_gtStandStep = 0;
+    if (((int(__cdecl *)(float *, float *, float, float))0x458F00)(hp, hn, 60.0f, 1.0f) == 2) return 1;
+    if (!g_gtStairs || !g_gtProofOk || g_gtMapKey != GtRoomKeyNow() || !GtMapIsStep(&g_gtMap, hp)) return 0;
+    if (!g_gtWorldOk || !NwHasTree2() || !GtStepFooting(&g_gtWorld, hp)) return 0;
+    if (((int(__cdecl *)(float *, float *, float, float))0x458F00)(hp, hn, GT_STAIR_STAND_R, 1.0f) != 2) return 0;
+    g_gtStandStep = 1;
+    return 1;
+}
 static int GtThruOpenCb(void *c, const float p[3])  // could she walk straight to p?
 {
     (void)c;
@@ -962,12 +1007,12 @@ static int GtThruOpenCb(void *c, const float p[3])  // could she walk straight t
 }
 // A sample past an obstacle: GTS_OK (out = the floor point) or why not. v3.49's spot rules from her own place without the
 // line of sight (her feet g_gtThruFrom, on her floor), her body, the room's floor map
-static int GtThruLandCb(void *c, const float p[3], float out[3])
+// v3.60 GT360: v3.59's GtThruLandCb (her level); GtThruLandCb below adds the steps at the sample's place
+static int GtThruLandFlat(const float p[3], float out[3])
 {
     __declspec(align(16)) float q[4], hp[4], hn[4];
     const float *from = g_gtThruFrom;
     int r;
-    (void)c;
     if (!GtClearOf(p, g_gtOthersP, g_gtNOthers)) return GTS_ENEMY;
     if (!g_gtBoxOk || !GtInBox(g_gtBoxLo, g_gtBoxHi, p)) return GTS_BOX;
     r = GtExitTest(g_gtExit, g_gtExitN, from, p);
@@ -978,7 +1023,7 @@ static int GtThruLandCb(void *c, const float p[3], float out[3])
     if ((r = GtFloorHit(q, hp, hn)) < 0) return GTS_RAY;
     if (!r) return GTS_FLOOR;
     if (fabsf(hp[1] - from[1]) > GT_FLOOR_TOL) return GTS_LEDGE;
-    if (((int(__cdecl *)(float *, float *, float, float))0x458F00)(hp, hn, 60.0f, 1.0f) != 2) return GTS_ROOM;
+    if (!GtStandOk(hp, hn)) return GTS_ROOM;  // v3.60 GT360: (was 0x458F00(hp, hn, 60, 1) == 2)
     if (GtArea(hp) != g_gtAreaHer) return GTS_AREA;
     if (!GtInBox(g_gtBoxLo, g_gtBoxHi, hp) || !(hp[1] >= g_gtBoxLo[1] && hp[1] <= g_gtBoxHi[1])) return GTS_BOX;
     r = GtExitTest(g_gtExit, g_gtExitN, from, hp);
@@ -986,6 +1031,30 @@ static int GtThruLandCb(void *c, const float p[3], float out[3])
     if (GtZoneBlocks(hp)) return GTS_EVENT;
     out[0] = hp[0], out[1] = hp[1], out[2] = hp[2];
     return GtProveSpot(hp);  // v3.52 TP352: the one landing proof (was: GtBodyFree, then GtMapHas here)
+}
+// v3.60 GT360: the level landing's rules (GtLvLandEx, below); link: GT_LK_LEVEL = walkable from her place required (GT359),
+// GT_LK_WALK = the walk onto the stairs is the route (no link, no sub-area), GT_LK_STEP = through walls onto a step
+// (walkable from her place on a map with several floors a cell, else her sub-area)
+enum { GT_LK_LEVEL = 0, GT_LK_WALK = 1, GT_LK_STEP = 2 };
+static int GtLvLandEx(const float c[3], float out[3], int link);
+// v3.60 GT360: a sample past an obstacle: at her level as v3.59; when her level has no floor there (in a wall: the sample is
+// under a step; no floor; another level), the floor map's steps at that place within GT_STAIR_THRU_DY of her floor,
+// nearest in height first (teleport_sim.h GtStairFloorsAt), each proven by the level landing's rules (GT_LK_STEP)
+static int GtThruLandCb(void *c, const float p[3], float out[3])
+{
+    float fy[4];
+    int r, n, k, rs;
+    (void)c;
+    r = GtThruLandFlat(p, out);
+    if ((r != GTS_WALL && r != GTS_FLOOR && r != GTS_LEDGE) || !g_gtStairs || !g_gtProofOk || g_gtMapKey != GtRoomKeyNow())
+        return r;
+    n = GtStairFloorsAt(&g_gtMap, p[0], p[2], g_gtThruFrom[1], fy, 4);
+    for (k = 0; k < n; ++k) {
+        const float s[3] = { p[0], fy[k], p[2] };
+        if ((rs = GtLvLandEx(s, out, GT_LK_STEP)) == GTS_OK || rs == GTS_PENDING) return rs;
+        r = rs;  // (the step's own reason: the log says why the stairs there were refused)
+    }
+    return r;
 }
 // 1 = *pl holds a spot past an obstacle (kind 2), 2 = one the map does not hold yet (at the press only), 0 = none (tw why)
 static int GtThruFind(const float pp[3], float herFloor, float yaw, GtPlan *pl, int atWarp, char *tw, size_t ntw)
@@ -1023,7 +1092,9 @@ static int GtThruFind(const float pp[3], float herFloor, float yaw, GtPlan *pl, 
 // and her own on the way (GtExitTestLv), the walk-in zones on the straight path from her feet, not inside geometry, the
 // game's floor ray at that level and room to stand, the landing proof (her body, on the floor map), and walkable from
 // where she stands (GtMapLinked; it stands in for the sub-area test: a part of the room she walks to is this room)
-static int GtLvLand(const float c[3], float out[3])
+// v3.60 GT360: GtLvLandEx: + link (GT_LK_*: the stairs' landings use the same rules), room to stand by GtStandOk (on a
+// step its smaller test)
+static int GtLvLandEx(const float c[3], float out[3], int link)
 {
     __declspec(align(16)) float q[4], hp[4], hn[4];
     const float *from = g_gtThruFrom;
@@ -1038,16 +1109,20 @@ static int GtLvLand(const float c[3], float out[3])
     if ((r = GtFloorHit(q, hp, hn)) < 0) return GTS_RAY;
     if (!r) return GTS_FLOOR;
     if (fabsf(hp[1] - c[1]) > GT_FLOOR_TOL) return GTS_LEDGE;
-    if (((int(__cdecl *)(float *, float *, float, float))0x458F00)(hp, hn, 60.0f, 1.0f) != 2) return GTS_ROOM;
+    if (!GtStandOk(hp, hn)) return GTS_ROOM;  // v3.60 GT360: (was 0x458F00(hp, hn, 60, 1) == 2)
     if (!GtInBox(g_gtBoxLo, g_gtBoxHi, hp) || !(hp[1] >= g_gtBoxLo[1] && hp[1] <= g_gtBoxHi[1])) return GTS_BOX;
     r = GtExitTestLv(g_gtExit, g_gtExitN, from, hp);
     if (r != GTX_OK) return r == GTX_NEAR ? GTS_DOOR_NEAR : r == GTX_BEYOND ? GTS_DOOR_BEYOND : GTS_DOOR_CROSS;
     if (GtZoneBlocks(hp)) return GTS_EVENT;
     out[0] = hp[0], out[1] = hp[1], out[2] = hp[2];
     if ((r = GtProveSpot(hp)) != GTS_OK) return r;
+    if (link == GT_LK_WALK) return GTS_OK;  // v3.60 GT360: walked there by her own rules (GtStairCands): the route itself
+    if (link == GT_LK_STEP && !g_gtMap.lv)  // v3.60 GT360: one floor a cell (GhostTeleportHeight 0): v3.59's sub-area rule
+        return GtArea(hp) == g_gtAreaHer ? GTS_OK : GTS_AREA;
     r = GtMapLinked(&g_gtMap, &g_gtWorld, from, hp);
     return r == GTL_LINKED ? GTS_OK : r == GTL_PENDING ? GTS_PENDING : r == GTL_APART ? GTS_APART : GTS_PROOF;
 }
+static int GtLvLand(const float c[3], float out[3]) { return GtLvLandEx(c, out, GT_LK_LEVEL); }  // v3.59 GT359's
 // The landing on another level along her aim. 1 = *pl holds it (kind 4), 2 = the best one is not known yet (at the press
 // only: the fade starts, the warp decides; nothing worse is taken before it), 0 = none: lw says why when she faces up /
 // down the stairs ("" when the floor ahead is flat or the height is off: the flat warp as v3.58)
@@ -1065,7 +1140,7 @@ static int GtLevelFind(const float pp[3], float herFloor, float yaw, GtPlan *pl,
     pl->lvRise = rise, pl->lvRiseD = dist;
     if (!aim) return 0;  // flat ahead: v3.58's warp
     pl->lvAim = aim;
-    n = GtLevelCands(&g_gtMap, from, yaw, aim, g_gtHeight, g_gtFwd, cand, GT_LV_KEEP, &found);
+    n = GtLevelCandsEx(&g_gtMap, from, yaw, aim, g_gtHeight, g_gtFwd, cand, GT_LV_KEEP, &found, g_gtStairs != 0);  // v3.60 GT360
     pl->lvFound = found;
     memcpy(g_gtThruFrom, from, sizeof g_gtThruFrom);
     memset(cnt, 0, sizeof cnt);
@@ -1079,6 +1154,7 @@ static int GtLevelFind(const float pp[3], float herFloor, float yaw, GtPlan *pl,
         }
         if (r == GTS_OK || (r == GTS_PENDING && !atWarp)) {
             pl->kind = 4, pl->yaw = yaw, pl->pending = r == GTS_PENDING, pl->lvTried = tests, pl->refusedBefore = tests - 1;
+            pl->stStand = g_gtStandStep;  // v3.60 GT360: (its room to stand by a step's test)
             memcpy(pl->at, out, sizeof pl->at);
             pl->d = sqrtf((out[0] - pp[0]) * (out[0] - pp[0]) + (out[2] - pp[2]) * (out[2] - pp[2]));
             pl->lvDy = herFloor - out[1];
@@ -1105,6 +1181,64 @@ static void GtLvSay(const char *lw)
              (int)(key & 0xFFFF), lw);
     } else {
         LogT("ghost teleport: no landing on another level (%s): the flat warp", lw);
+    }
+}
+// ---------------------------------------------------------------- v3.60 GT360: onto the stairs (teleport_sim.h)
+// The walk onto the stairs along her aim. 1 = *pl holds it (kind 5), 2 = the best one is not known yet (at the press only:
+// the fade starts, the warp decides; nothing worse is taken before it), 0 = none: sw says why when the walk met floor off
+// her level ("" when it stayed on her level, or the key is off: the flat warps as v3.59)
+static int GtStairFind(const float pp[3], float herFloor, float yaw, GtPlan *pl, int atWarp, char *sw, size_t nsw)
+{
+    static GtStCand cand[GT_ST_KEEP];  // (game thread only)
+    const float from[3] = { pp[0], herFloor, pp[2] };
+    int cnt[GTS_N], n, found, k, tests = 0, r;
+    float reach, rise;
+    char list[200];
+    sw[0] = 0;
+    if (!g_gtStairs || !g_gtMap.on || !g_gtProofOk || g_gtMapKey != GtRoomKeyNow() || !(g_gtFwd > 0.0f)) return 0;
+    n = GtStairCands(&g_gtWorld, from, yaw, g_gtFwd, g_gtExit, g_gtExitN, cand, GT_ST_KEEP, &found, &reach, &rise);
+    pl->stFound = found, pl->stFar = reach, pl->stRise = rise;
+    if (!found) return 0;  // (the walk stayed on her level, or met a wall first: the warps through walls / ahead)
+    memcpy(g_gtThruFrom, from, sizeof g_gtThruFrom);
+    memset(cnt, 0, sizeof cnt);
+    for (k = 0; k < n && tests < GT_ST_TESTS; ++k) {
+        float out[3];
+        // (the pure rules first, not counted as a test: an enemy there, a walk-in zone on the way; GtLvLandEx repeats them)
+        if (!GtClearOfAt(cand[k].at, g_gtOthersP, g_gtNOthers)) {
+            ++cnt[GTS_ENEMY];
+            continue;
+        }
+        if (GtZoneBlocks(cand[k].at)) {
+            ++cnt[GTS_EVENT];
+            continue;
+        }
+        ++tests;
+        r = !GtRayFree() ? GTS_RAY : GtLvLandEx(cand[k].at, out, GT_LK_WALK);  // (no free mover ray: not now)
+        if (r == GTS_OK || (r == GTS_PENDING && !atWarp)) {
+            pl->kind = 5, pl->yaw = yaw, pl->pending = r == GTS_PENDING, pl->stTried = tests, pl->refusedBefore = tests - 1;
+            pl->stStand = g_gtStandStep, pl->stRay = cand[k].ray;
+            memcpy(pl->at, out, sizeof pl->at);
+            pl->d = sqrtf((out[0] - pp[0]) * (out[0] - pp[0]) + (out[2] - pp[2]) * (out[2] - pp[2]));
+            return r == GTS_OK ? 1 : 2;
+        }
+        if (r > 0 && r < GTS_N) ++cnt[r];
+    }
+    pl->stTried = tests;
+    _snprintf_s(sw, nsw, _TRUNCATE, "onto the stairs: %d step(s) off her level walked within %.0f u (the floor %s %.0f u at most), "
+                "tested %d: %s", found, reach, rise >= 0.0f ? "rises" : "falls", fabsf(rise), tests, GtWhyList(cnt, list, sizeof list));
+    return 0;
+}
+// No step was proven though the walk met some: the warps through walls / ahead. Said once a room visit (LogV), then LogT
+static void GtStSay(const char *sw)
+{
+    const DWORD key = GtRoomKeyNow();
+    if (!sw[0]) return;
+    if (key != g_gtStSaid && LogQuota(&g_gtQSt, 100)) {
+        g_gtStSaid = key;
+        LogV("ghost teleport: room %d:%d: no landing on the stairs is proven here (%s): the warps through walls / ahead",
+             (int)(key >> 16), (int)(key & 0xFFFF), sw);
+    } else {
+        LogT("ghost teleport: no landing on the stairs (%s)", sw);
     }
 }
 // ---------------------------------------------------------------- v3.51 TP351: the faced enemy must be in the open
@@ -1249,7 +1383,7 @@ static int GtFindLanding(const float pp[3], float herFloor, GtPlan *pl, char *wh
     if (faced < 0) {  // v3.44 GT344 (c): no standing enemy she faces: the way she faces (v3.50 TP350: through walls first)
         const float from[3] = { pp[0], herFloor, pp[2] };
         const int n = GtFwdTries(g_gtFwd);
-        char tw[400], sk[224], lw[320];  // v3.59 GT359: + lw (up / down a level)
+        char tw[400], sk[224], lw[320], sw[320];  // v3.59 GT359: + lw (up / down a level)  // v3.60 GT360: + sw (the stairs)
         int r;
         GtSkipSay(pl, sk, sizeof sk);  // v3.51 TP351
         if (!_finite(yaw))
@@ -1263,6 +1397,9 @@ static int GtFindLanding(const float pp[3], float herFloor, GtPlan *pl, char *wh
         // v3.59 GT359: facing up / down the stairs: a landing on another level first; none proven: the flat warp below
         if (GtLevelFind(pp, herFloor, yaw, pl, atWarp, lw, sizeof lw) != 0) return 1;  // (pl->pending = r == 2)
         GtLvSay(lw);
+        // v3.60 GT360: the walk onto the stairs (steps / a ramp off her level along her aim); none proven: the warps below
+        if (GtStairFind(pp, herFloor, yaw, pl, atWarp, sw, sizeof sw) != 0) return 1;  // (pl->pending = r == 2)
+        GtStSay(sw);
         if ((r = GtThruFind(pp, herFloor, yaw, pl, atWarp, tw, sizeof tw)) != 0) return 1;  // (pl->pending = r == 2)
         for (k = 0; k < n; ++k) {
             float c[3];
@@ -1280,8 +1417,8 @@ static int GtFindLanding(const float pp[3], float herFloor, GtPlan *pl, char *wh
         }
         *kind = GTN_AHEAD;
         return _snprintf_s(why, nw, _TRUNCATE, "no free floor ahead of her in this room (no standing enemy she faces within %.0f u%s; %d "
-                           "tries from %.0f down to %.0f u, %d door line(s): %s; %s%s%s)", g_gtRange, sk, n, g_gtFwd, GtFwdDist(g_gtFwd, n - 1),
-                           g_gtExitN, GtWhyList(cnt, list, sizeof list), tw, lw[0] ? "; " : "", lw), 0;  // v3.51 TP351: + sk  // v3.59 GT359: + lw
+                           "tries from %.0f down to %.0f u, %d door line(s): %s; %s%s%s%s%s)", g_gtRange, sk, n, g_gtFwd, GtFwdDist(g_gtFwd, n - 1),
+                           g_gtExitN, GtWhyList(cnt, list, sizeof list), tw, lw[0] ? "; " : "", lw, sw[0] ? "; " : "", sw), 0;  // v3.51 TP351: + sk  // v3.59 GT359: + lw  // v3.60 GT360: + sw
     }
     {   // v3.50 TP350 A2: behind the faced enemy only (v3.43's spot rings; its floor read above)
         GtFoe *f = &foe[faced];
@@ -1332,7 +1469,7 @@ static int GtFreeOkCb(void *c, const float p[3])
     if (GtExitTest(g_gtExit, g_gtExitN, g_gtHerAt, p) != GTX_OK || GtZoneBlocks(p)) return 0;
     q[0] = p[0], q[1] = p[1] - GT_REACH_LOW, q[2] = p[2], q[3] = 1.0f;
     if (GtFloorHit(q, hp, hn) <= 0 || !(fabsf(hp[1] - p[1]) <= GT_FLOOR_TOL)) return 0;
-    if (((int(__cdecl *)(float *, float *, float, float))0x458F00)(hp, hn, 60.0f, 1.0f) != 2) return 0;
+    if (!GtStandOk(hp, hn)) return 0;  // v3.60 GT360: (was 0x458F00(hp, hn, 60, 1) == 2; a step's own test on a step)
     return GtArea(hp) == g_gtAreaHer;
 }
 // The nearest proven floor cell from her feet (x, herFloor, z) into *pl (kind 3: she keeps her facing). 1 = found, 2 = none
@@ -1382,13 +1519,14 @@ static void GtMove(const float pp[3], const GtPlan *pl)  // the warp itself (the
     ++g_gtWarps;
     if (pl->kind == 3) ++g_gtRoomFreed;                        // v3.52 TP352: (not a warp of the three kinds)
     else if (pl->kind == 4) ++g_gtRoomLv[pl->lvDy > 0.0f ? 0 : 1];  // v3.59 GT359: up / down a level
+    else if (pl->kind == 5) ++g_gtRoomSt;                          // v3.60 GT360: onto the stairs
     else ++g_gtRoomW[pl->kind >= 0 && pl->kind < 3 ? pl->kind : 1];  // v3.50 TP350: the room's counts
     GtFreeWatchStart(&g_gtFreeW);                              // v3.52 TP352 (c): her body is watched now
     g_gtFreeWarp = g_gtWarps, g_gtFreeKind = pl->kind, g_gtFreeSaid = 0;
     g_gtCool = g_gtCoolS;
     if (g_gtHold.on && ++g_gtHold.warps > GT_HOLD_LOGN) {  // v3.49 GT349: a long hold: per tick only (its summary counts)
         LogT("ghost teleport: held, warp %d in a row: to (%.0f, %.0f)%s", g_gtHold.warps, pl->at[0], pl->at[2],
-             pl->kind == 4 ? (pl->lvDy > 0.0f ? ", up a level" : ", down a level") : "");  // v3.59 GT359
+             pl->kind == 4 ? (pl->lvDy > 0.0f ? ", up a level" : ", down a level") : pl->kind == 5 ? ", onto the stairs" : "");  // v3.59 GT359  // v3.60 GT360
         return;
     }
     if (!LogQuota(&g_gtQGo, 300)) return;
@@ -1405,12 +1543,27 @@ static void GtMove(const float pp[3], const GtPlan *pl)  // the warp itself (the
         if (pl->kind == 4) {  // v3.59 GT359: up / down a level (one LogV line a warp: the heights, the candidates)
             LogV("ghost teleport: %s a level: height (y) from %.0f to %.0f (%.0f u %s), %.0f u off her place; candidates: %d floor "
                  "cell(s) %.0f .. %.0f u %s hers within %.0f u, %d tested (%d refused first); the floor the way she faces %s %.0f u "
-                 "in %.0f u; proven: her body free, on the room's floor map, walkable from where she stood: from (%.0f, %.0f) to "
+                 "in %.0f u; proven: her body free, on the room's floor map, walkable from where she stood%s: from (%.0f, %.0f) to "
                  "(%.0f, %.0f) (the fade began at (%.0f, %.0f)); cooldown %.1f s (warp %d; same room: %d door line(s), box %s)",
                  pl->lvDy > 0.0f ? "up" : "down", pp[1], pl->at[1], fabsf(pl->lvDy), pl->lvDy > 0.0f ? "up" : "down", pl->d,
                  pl->lvFound, GT_LV_MIN, g_gtHeight, pl->lvAim > 0 ? "above" : "below", g_gtFwd, pl->lvTried, pl->refusedBefore,
-                 pl->lvAim > 0 ? "rises" : "falls", fabsf(pl->lvRise), pl->lvRiseD, pp[0], pp[2], pl->at[0], pl->at[2],
-                 g_gtFrom[0], g_gtFrom[2], g_gtCoolS, g_gtWarps, g_gtExitN, g_gtBoxOk ? "in" : "unknown");
+                 pl->lvAim > 0 ? "rises" : "falls", fabsf(pl->lvRise), pl->lvRiseD, pl->stStand ? ", on a step (room to stand 10 u)" : "",
+                 pp[0], pp[2], pl->at[0], pl->at[2],
+                 g_gtFrom[0], g_gtFrom[2], g_gtCoolS, g_gtWarps, g_gtExitN, g_gtBoxOk ? "in" : "unknown");  // v3.60 GT360: + on a step
+            return;
+        }
+        if (pl->kind == 5) {  // v3.60 GT360: onto the stairs (one LogV line a warp: the walk, the candidates, the step)
+            char ray[24];
+            if (pl->stRay) sprintf_s(ray, sizeof ray, "%+.0f degrees off", GtFanYaw(0.0f, pl->stRay) / GT_DEG);
+            else sprintf_s(ray, sizeof ray, "straight ahead");
+            LogV("ghost teleport: onto the stairs: %.0f u the way she faces (%s), %.0f u %s (height (y) from %.0f to %.0f); walked by "
+                 "her own rules up to %.0f u (the floor %s %.0f u at most), %d step(s) off her level, %d tested (%d refused first); "
+                 "proven: her body free, on the room's floor map%s: from (%.0f, %.0f) to (%.0f, %.0f) (the fade began at (%.0f, "
+                 "%.0f)); cooldown %.1f s (warp %d; same room: %d door line(s), box %s%s)", pl->d, ray, fabsf(pp[1] - pl->at[1]),
+                 pl->at[1] < pp[1] ? "up" : "down", pp[1], pl->at[1], pl->stFar, pl->stRise >= 0.0f ? "rises" : "falls",
+                 fabsf(pl->stRise), pl->stFound, pl->stTried, pl->refusedBefore,
+                 pl->stStand ? ", room to stand on the step (10 u)" : "", pp[0], pp[2], pl->at[0], pl->at[2], g_gtFrom[0],
+                 g_gtFrom[2], g_gtCoolS, g_gtWarps, g_gtExitN, g_gtBoxOk ? "in" : "unknown", sk);
             return;
         }
         if (pl->kind == 2) {  // v3.50 TP350 A1
@@ -1418,9 +1571,10 @@ static void GtMove(const float pp[3], const GtPlan *pl)  // the warp itself (the
             if (pl->ray) sprintf_s(ray, sizeof ray, "%+.0f degrees off", GtFanYaw(0.0f, pl->ray) / GT_DEG);
             else sprintf_s(ray, sizeof ray, "straight ahead");
             LogV("ghost teleport: through %.0f u the way she faces (%s; the obstacle from %.0f u, %d spot(s) past it refused first; "
-                 "her body free, on the room's floor map, floor %+.0f u of hers): from (%.0f, %.0f) to (%.0f, %.0f) (the fade began at (%.0f, %.0f)); "
+                 "her body free, on the room's floor map, floor %+.0f u of hers%s): from (%.0f, %.0f) to (%.0f, %.0f) (the fade began at (%.0f, %.0f)); "
                  "cooldown %.1f s (warp %d; same room: %d door line(s), box %s%s)", pl->d, ray, pl->dObst, pl->refusedBefore,
-                 pl->at[1] - pp[1], pp[0], pp[2], pl->at[0], pl->at[2], g_gtFrom[0], g_gtFrom[2], g_gtCoolS, g_gtWarps, g_gtExitN,
+                 pl->at[1] - pp[1], fabsf(pl->at[1] - pp[1]) > GT_FLOOR_TOL + 1.0f ? ", onto a step" : "",  // v3.60 GT360
+                 pp[0], pp[2], pl->at[0], pl->at[2], g_gtFrom[0], g_gtFrom[2], g_gtCoolS, g_gtWarps, g_gtExitN,
                  g_gtBoxOk ? "in" : "unknown", sk);
             return;
         }
@@ -1477,9 +1631,9 @@ static void GtRoomSay(DWORD key)
         if (g_gtRoomNo[k] && o < (int)sizeof list - 40)
             o += sprintf_s(list + o, sizeof list - (size_t)o, "%s%s %d", o ? ", " : "", kGtNoKind[k], g_gtRoomNo[k]);
     }
-    if ((g_gtRoomW[0] + g_gtRoomW[1] + g_gtRoomW[2] + nNo + g_gtRoomBack + g_gtRoomFreed + g_gtRoomLv[0] + g_gtRoomLv[1]) &&
-        LogQuota(&g_gtQRoom, 300)) {  // v3.52 TP352: + freed  // v3.59 GT359: + up / down a level
-        char map[160], lv[64];
+    if ((g_gtRoomW[0] + g_gtRoomW[1] + g_gtRoomW[2] + nNo + g_gtRoomBack + g_gtRoomFreed + g_gtRoomLv[0] + g_gtRoomLv[1] +
+         g_gtRoomSt) && LogQuota(&g_gtQRoom, 300)) {  // v3.52 TP352: + freed  // v3.59 GT359: + up / down a level  // v3.60 GT360: + stairs
+        char map[160], lv[96];
         if (g_gtMapKey == key && g_gtMap.on)
             sprintf_s(map, sizeof map, "%d cell(s)%s, %.1f ms over %d run(s)", g_gtMap.cells, GtMapFinished(&g_gtMap) ? ", finished" :
                       g_gtMap.overflow ? ", OVERFLOW" : ", not finished", g_gtMapMs, g_gtMap.runs);
@@ -1488,6 +1642,8 @@ static void GtRoomSay(DWORD key)
         lv[0] = 0;  // v3.59 GT359 (only with GhostTeleportHeight on, or a level warp made)
         if (g_gtHeight > 0.0f || g_gtRoomLv[0] + g_gtRoomLv[1])
             sprintf_s(lv, sizeof lv, "; %d up a level, %d down a level", g_gtRoomLv[0], g_gtRoomLv[1]);
+        if (g_gtStairs || g_gtRoomSt)  // v3.60 GT360 (after the levels' part: logcheck GT_ROOM's optional group)
+            sprintf_s(lv + strlen(lv), sizeof lv - strlen(lv), "; %d onto the stairs", g_gtRoomSt);
         LogV("ghost teleport: room %d:%d left: %d warp(s) (%d through walls, %d behind the enemy she faces, %d ahead), %d refused%s%s%s; "
              "%d Action / Check press(es) taken back in fade-outs; %d enemy(ies) in the cone skipped behind collision in %d try(ies); "
              "%d time(s) freed from a wall%s; floor map %s", (int)(key >> 16), (int)(key & 0xFFFF),
@@ -1496,6 +1652,7 @@ static void GtRoomSay(DWORD key)
     }
     memset(g_gtRoomW, 0, sizeof g_gtRoomW), memset(g_gtRoomNo, 0, sizeof g_gtRoomNo), g_gtRoomBack = 0;
     memset(g_gtRoomLv, 0, sizeof g_gtRoomLv);  // v3.59 GT359
+    g_gtRoomSt = 0;                            // v3.60 GT360
     g_gtRoomSkip = g_gtRoomSkipTries = 0;  // v3.51 TP351
     g_gtRoomFreed = 0;                     // v3.52 TP352
 }
@@ -1574,6 +1731,10 @@ static void GtOnChord(int c, const float pp[3])
             LogV("ghost teleport: Run + Action (%s; a later call-off keeps it): Richard's fade out (0.5 s), then %s a level: %.0f u "
                  "%s, %.0f u off her place%s", GtChordWhat(c, back), pl.lvDy > 0.0f ? "up" : "down", fabsf(pl.lvDy),
                  pl.lvDy > 0.0f ? "up" : "down", pl.d, pl.pending ? kPend : "");
+        else if (pl.kind == 5)  // v3.60 GT360
+            LogV("ghost teleport: Run + Action (%s; a later call-off keeps it): Richard's fade out (0.5 s), then %.0f u ahead the way "
+                 "she faces, onto the stairs (%.0f u %s)%s", GtChordWhat(c, back), pl.d, fabsf(pp[1] - pl.at[1]),
+                 pl.at[1] < pp[1] ? "up" : "down", pl.pending ? kPend : "");
         else if (pl.kind == 3)  // v3.52 TP352 (d)
             LogV("ghost teleport: Run + Action (%s; a later call-off keeps it): Richard's fade out (0.5 s), then out of the wall she "
                  "stands in: the nearest proven floor cell %.0f u away%s", GtChordWhat(c, back), pl.d, pl.pending ? kPend : "");
@@ -1610,8 +1771,8 @@ static void GtHoldSay(const char *how)
 // cell within GT_FREE_R. 1 = done (moved, or no cell: said), 0 = wait (a gate, no free mover ray, the map being built)
 static int GtFreeNow(const float p[3])
 {
-    static const char *const kKind[5] = { "behind the enemy she faces", "ahead", "through a wall", "out of a wall",
-                                          "up or down a level" };  // v3.59 GT359: + kind 4
+    static const char *const kKind[6] = { "behind the enemy she faces", "ahead", "through a wall", "out of a wall",
+                                          "up or down a level", "onto the stairs" };  // v3.59 GT359: + kind 4  // v3.60 GT360: + 5
     const BYTE *t = NULL;
     char why[640];
     float fl, at[3], from[3];
@@ -1659,7 +1820,7 @@ static int GtFreeNow(const float p[3])
         if (LogQuota(&g_gtQFree, 60))
             Log("ghost teleport: freed from a wall: after warp %d (%s) her body stood inside collision at (%.0f, %.0f) for %.2f s: "
                 "moved %.0f u to the nearest proven floor cell (%.0f, %.0f), floor %+.0f u of hers (%d cell(s) tried)", g_gtFreeWarp,
-                kKind[g_gtFreeKind >= 0 && g_gtFreeKind < 5 ? g_gtFreeKind : 1], p[0], p[2], g_gtFreeW.stuck, d, at[0], at[2],
+                kKind[g_gtFreeKind >= 0 && g_gtFreeKind < 6 ? g_gtFreeKind : 1], p[0], p[2], g_gtFreeW.stuck, d, at[0], at[2],
                 at[1] - fl, tried);
     }
     return 1;
@@ -1923,6 +2084,21 @@ static int GtReadKeys(void)
             g_gtHeight = h;
         }
     }
+    {   // v3.60 GT360: hidden GhostTeleportStairs: 1 (default; missing or a word = 1) a step or a ramp is a landing; 0 = v3.59
+        // exactly (said when it changes after the start)
+        char *end = NULL;
+        long v;
+        LONG st;
+        GetPrivateProfileStringA("Gameplay", "GhostTeleportStairs", "", buf, sizeof buf, g_iniPath);
+        v = buf[0] ? strtol(buf, &end, 10) : 1;
+        st = GtStairsKey(buf[0] && end && !*end, (int)v);
+        if (st != g_gtStairs) {
+            InterlockedExchange(&g_gtStairs, st);
+            if (g_gtReady)
+                Log("gameplay: [Gameplay] GhostTeleportStairs %d: %s", (int)st, st ? "a step or a ramp is a landing" :
+                    "off (the landings of v3.59: no step off her level)");
+        }
+    }
     ch = range != g_gtRange || cool != g_gtCoolS || snd != g_gtSound || fwd != g_gtFwd || cone != g_gtCone || thru != g_gtThruOn ||
          behind != g_gtBehindColl;
     g_gtRange = range, g_gtCoolS = cool, g_gtSound = snd, g_gtFwd = fwd, g_gtCone = cone, g_gtThruOn = thru, g_gtBehindColl = behind;
@@ -2004,7 +2180,7 @@ static void GtInstall(void)  // GameplayInstall (after the ini read): no exe pat
         { 0x561CB0, { 0xA1, 0x78, 0x6D, 0x2F, 0x01, 0x85, 0xC0, 0x75, 0x01, 0xC3, 0x8B, 0x4C }, 12 },  // inside solid
         { 0x561CA0, { 0x8B, 0x0D, 0x78, 0x6D, 0x2F, 0x01, 0x33, 0xC0, 0x85, 0xC9, 0x0F, 0x95 }, 12 } };  // tree2 present
     int i, ok = 1, fade = 1, world = 1;
-    char hgt[160];  // v3.59 GT359
+    char hgt[320];  // v3.59 GT359  // v3.60 GT360: 320 (+ the stairs)
     for (i = 0; i < (int)(sizeof kWorld / sizeof kWorld[0]); ++i)
         if (!SiteOk(&kWorld[i])) {
             Log("ghost teleport: %08lX is not the game's code (another mod?): no warp through walls", kWorld[i].va);
@@ -2054,6 +2230,10 @@ static void GtInstall(void)  // GameplayInstall (after the ini read): no exe pat
     else
         sprintf_s(hgt, sizeof hgt, "facing up / down the stairs: up / down a level within %.0f u %s", g_gtHeight,
                   world ? "(onto floor walkable from where she stands)" : "OFF (the tree2 queries are not stock)");
+    // v3.60 GT360: onto the stairs (hidden GhostTeleportStairs)
+    sprintf_s(hgt + strlen(hgt), sizeof hgt - strlen(hgt), "; onto the stairs %s", !g_gtStairs ? "off ([Gameplay] "
+              "GhostTeleportStairs 0: no step off her level, as v3.59)" : world ? "on (a step or a ramp along her way, walked by her "
+              "own rules, or past a wall within 400 u of her floor; room to stand 10 u on a step)" : "OFF (the tree2 queries are not stock)");
     Log("ghost teleport: %s (%s; %d game functions checked), [Gameplay] GhostTeleport %s; Run + Action together "
         "(within %.0f ms): behind the standing enemy she faces (+-%.0f degrees) within %.0f u%s, else up to %.0f u ahead the way she "
         "faces, through walls %s (onto floor a route of the room reaches), %s, cooldown %.1f s; "  // v3.50 TP350  // v3.59 GT359: + heights

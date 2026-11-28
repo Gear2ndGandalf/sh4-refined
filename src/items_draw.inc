@@ -85,8 +85,17 @@ typedef struct { float x, y, z, rhw; DWORD c; float u, v; } SpVtx;
 // tint: 0xRRGGBB of the sparkle (alpha comes from each point).
 // v3.3.2: depth = 1 tests each point against the game's depth buffer (ZENABLE on, LESSEQUAL, no writes), so Eileen,
 // enemies and props in front hide it pixel by pixel.
-static void SparkleDrawList(const SpPt *pts, int n, DWORD tint, int depth)
+// v3.60 FQ360: stencil = 1 draws only where SparkleStencilPass marked the stencil bit SP_STENCIL_BIT this frame (the
+// items whose collision ray was blocked but whose point the scene's own depth shows: items.inc SpMarkFrame).
+#define SP_STENCIL_BIT 0x80u  // v3.60 FQ360: one of DoF's top four bits (dof.inc DOF_STENCIL_MASK): DoF clears them before ours
+static const DWORD kSpStRs[] = { 52 /*STENCILENABLE*/, 53 /*STENCILFAIL*/, 54 /*STENCILZFAIL*/, 55 /*STENCILPASS*/,
+                                 56 /*STENCILFUNC*/, 57 /*STENCILREF*/, 58 /*STENCILMASK*/, 59 /*STENCILWRITEMASK*/ };  // v3.60 FQ360
+#define SP_ST_N ((int)(sizeof kSpStRs / sizeof kSpStRs[0]))
+static void SparkleDrawList(const SpPt *pts, int n, DWORD tint, int depth, int stencil)  // v3.60 FQ360: + stencil
 {
+    // v3.60 FQ360: the stencil test (EQUAL on our bit, no writes); read first and put back (after the list's own states)
+    const DWORD kStSet[SP_ST_N] = { 1, 1 /*KEEP*/, 1, 1, 3 /*EQUAL*/, SP_STENCIL_BIT, SP_STENCIL_BIT, 0 };
+    DWORD st[SP_ST_N];
     static const DWORD kRs[] = { 7 /*ZENABLE*/, 14 /*ZWRITEENABLE*/, 15 /*ALPHATESTENABLE*/, 19 /*SRCBLEND*/,
                                  20 /*DESTBLEND*/, 22 /*CULLMODE*/, 27 /*ALPHABLENDENABLE*/, 28 /*FOGENABLE*/,
                                  52 /*STENCILENABLE*/, 137 /*LIGHTING*/, 168 /*COLORWRITEENABLE*/, 171 /*BLENDOP*/,
@@ -120,7 +129,11 @@ static void SparkleDrawList(const SpPt *pts, int n, DWORD tint, int depth)
     ((SpGetTex_t)VT(dev, SPV_GETTEX))(dev, 0, &oldTex);  // AddRef'd
     if (FAILED(((SpGetStream_t)VT(dev, SPV_GETSTREAM))(dev, 0, &oldVb, &oldStride))) oldVb = NULL;  // AddRef'd
 
+    if (stencil)  // v3.60 FQ360
+        for (i = 0; i < SP_ST_N; ++i) ((SpGetRS_t)VT(dev, SPV_GETRS))(dev, kSpStRs[i], &st[i]);
     for (i = 0; i < (int)(sizeof kRs / sizeof kRs[0]); ++i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kRs[i], kRsSet[i]);
+    if (stencil)  // v3.60 FQ360 (after kRs: its STENCILENABLE 0 is overridden)
+        for (i = 0; i < SP_ST_N; ++i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kSpStRs[i], kStSet[i]);
     for (i = 0; i < (int)(sizeof kTssSet / sizeof kTssSet[0]); ++i)
         ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, kTss[i][0], kTss[i][1], kTssSet[i]);
     ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
@@ -170,5 +183,83 @@ static void SparkleDrawList(const SpPt *pts, int n, DWORD tint, int depth)
     ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, ps);
     for (i = 0; i < (int)(sizeof kTssSet / sizeof kTssSet[0]); ++i)
         ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, kTss[i][0], kTss[i][1], tss[i]);
+    if (stencil)  // v3.60 FQ360: before kRs (whose STENCILENABLE then goes back last)
+        for (i = SP_ST_N - 1; i >= 0; --i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kSpStRs[i], st[i]);
     for (i = 0; i < (int)(sizeof kRs / sizeof kRs[0]); ++i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kRs[i], rs[i]);
+}
+
+// v3.60 FQ360: Item Shine's see-through marks (items.inc SpMarkFrame at 0x4EFBCA, SpMarkEnd at the HUD call). mode 1: each
+// square (centre x / y, side size, its top edge's depth z, its bottom edge's depth in alpha: SpPt) is drawn with no colour and no depth write, depth test GREATEREQUAL
+// against the scene (the 3D pass stores z = P22 + P32 / w, near 1: KB 147), setting SP_STENCIL_BIT where it passes; mode 0:
+// that bit cleared over the viewport vp (no depth test). Every state touched is read first and put back. 1 = all drawn.
+static int SparkleStencilPass(const SpPt *pts, int n, const Viewport8 *vp, int mode)
+{
+    static const DWORD kRs[] = { 7 /*ZENABLE*/, 14 /*ZWRITEENABLE*/, 15 /*ALPHATESTENABLE*/, 22 /*CULLMODE*/, 23 /*ZFUNC*/,
+                                 27 /*ALPHABLENDENABLE*/, 28 /*FOGENABLE*/, 137 /*LIGHTING*/, 168 /*COLORWRITEENABLE*/,
+                                 52, 53, 54, 55, 56, 57, 58, 59 /*the stencil: kSpStRs*/ };
+    const DWORD kSet[] = { mode ? 1u : 0u, 0, 0, 1 /*NONE*/, 7 /*GREATEREQUAL*/, 0, 0, 0, 0,
+                           1, 1 /*KEEP*/, 1 /*KEEP*/, mode ? 3u /*REPLACE*/ : 2u /*ZERO*/, 8 /*ALWAYS*/, SP_STENCIL_BIT, 0xFF,
+                           SP_STENCIL_BIT };
+    static const DWORD kTss[][2] = { { 0, 1 }, { 0, 2 }, { 0, 4 }, { 0, 5 }, { 1, 1 }, { 1, 4 } };
+    static const DWORD kTssSet[] = { 2 /*SELECTARG1*/, 0 /*DIFFUSE*/, 2, 0, 1 /*DISABLE*/, 1 };
+    DWORD rs[sizeof kRs / sizeof kRs[0]], tss[sizeof kTssSet / sizeof kTssSet[0]], vs = 0, ps = 0;
+    void *dev = DEV, *oldTex = NULL, *oldVb = NULL;
+    UINT oldStride = 0;
+    SpVtx v[6 * 16];
+    int i, k, m, ok = 1;
+    const int total = mode ? n : 1;
+    if (!dev || !vp || (mode && n <= 0)) return mode ? 0 : 1;
+    for (i = 0; i < (int)(sizeof kRs / sizeof kRs[0]); ++i)
+        if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, kRs[i], &rs[i]))) return 0;  // (nothing set yet)
+    for (i = 0; i < (int)(sizeof kTssSet / sizeof kTssSet[0]); ++i)
+        ((SpGetTSS_t)VT(dev, SPV_GETTSS))(dev, kTss[i][0], kTss[i][1], &tss[i]);
+    ((SpGetDW_t)VT(dev, SPV_GETVS))(dev, &vs);
+    ((SpGetDW_t)VT(dev, SPV_GETPS))(dev, &ps);
+    ((SpGetTex_t)VT(dev, SPV_GETTEX))(dev, 0, &oldTex);  // AddRef'd
+    if (FAILED(((SpGetStream_t)VT(dev, SPV_GETSTREAM))(dev, 0, &oldVb, &oldStride))) oldVb = NULL;  // AddRef'd
+    for (i = 0; i < (int)(sizeof kRs / sizeof kRs[0]); ++i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kRs[i], kSet[i]);
+    for (i = 0; i < (int)(sizeof kTssSet / sizeof kTssSet[0]); ++i)
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, kTss[i][0], kTss[i][1], kTssSet[i]);
+    ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);  // FVF XYZRHW | DIFFUSE | TEX1 (no texture: the diffuse, not written)
+    ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, NULL);
+    for (i = 0; i < total; i += 16) {
+        const int cnt = total - i < 16 ? total - i : 16;
+        for (k = 0; k < cnt; ++k) {
+            float x0, y0, x1, y1, z, zb;
+            SpVtx q[4];
+            if (mode) {
+                const SpPt *p = &pts[i + k];
+                const float h = p->size * 0.5f;
+                x0 = p->x - h - 0.5f, y0 = p->y - h - 0.5f, x1 = p->x + h - 0.5f, y1 = p->y + h - 0.5f, z = p->z;
+                zb = p->alpha > p->z && p->alpha < 1.0f ? p->alpha : p->z;  // the bottom edge's depth (the floor under the glow)
+            } else {
+                x0 = (float)vp->x - 0.5f, y0 = (float)vp->y - 0.5f, x1 = (float)(vp->x + vp->w) - 0.5f, y1 = (float)(vp->y + vp->h) - 0.5f;
+                z = zb = 0.0f;
+            }
+            for (m = 0; m < 4; ++m) {
+                q[m].x = m == 1 || m == 2 ? x1 : x0;
+                q[m].y = m >= 2 ? y1 : y0;
+                q[m].z = m >= 2 ? zb : z;  // (the top edge at the item's depth, the bottom edge at the floor's under it)
+                q[m].rhw = 1.0f;
+                q[m].c = 0;
+                q[m].u = q[m].v = 0.0f;
+            }
+            v[k * 6 + 0] = q[0], v[k * 6 + 1] = q[1], v[k * 6 + 2] = q[2];
+            v[k * 6 + 3] = q[0], v[k * 6 + 4] = q[2], v[k * 6 + 5] = q[3];
+        }
+        if (FAILED(((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(cnt * 2), v, sizeof(SpVtx)))) ok = 0;
+    }
+    ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, oldTex);
+    if (oldVb) {
+        ((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 0, oldVb, oldStride);
+        ((Release_t)VT(oldVb, VT_RELEASE))(oldVb);
+    }
+    if (oldTex) ((Release_t)VT(oldTex, VT_RELEASE))(oldTex);
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, vs);
+    ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, ps);
+    for (i = 0; i < (int)(sizeof kTssSet / sizeof kTssSet[0]); ++i)
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, kTss[i][0], kTss[i][1], tss[i]);
+    for (i = (int)(sizeof kRs / sizeof kRs[0]) - 1; i >= 0; --i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kRs[i], rs[i]);
+    return ok;
 }

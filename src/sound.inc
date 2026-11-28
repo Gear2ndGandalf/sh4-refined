@@ -79,9 +79,23 @@
 //   rolled back, listed in SH4WM_Patches. The first stand-in is logged, then a count each minute while it grows and at the close.
 // - Following the new default device at run time ([Sound] FollowDevice) is still not built (PLAN.md section 2: what it needs);
 //   the device watch's lines say a restart is needed, and that the game runs on silent meanwhile.
+// v3.60 SD360 (staging/v360_feedback/w9_sound/PLAN.md; the user's v3.59 QA 1 "whether or not the sound will return to my
+// headphones or another Bluetooth device ... Silent Hill 4 is no longer showing up in the Windows 11 volume mixer" and
+// improvement 1 "a sound option for audio device"; LOGCHECK_v359.md section 3): sndfollow.inc.
+// - Following the device is built (hidden [Sound] FollowDevice=1): when the device the game plays on goes away, or the target
+//   (the Audio Device when it is connected, else Windows' default) changes, DirectSound is made again on the target at a safe
+//   frame end after a settle time (hidden FollowSettle 2000 ms), all or nothing for the device, every buffer of the game made
+//   again (2D, 3D, music, streams, the listener, reverb, the keep-awake tone; stand-ins where one cannot be), so the game's
+//   sound comes back and the game is in the volume mixer again. The lost-device guard stays underneath.
+// - Sound > Audio Device: Default and every output device by a short name; [Sound] Device ({GUID} or Default) + DeviceName;
+//   the start's DirectSoundCreate8 0x40C10C opens it (hidden [Sound] AudioDevice=1). SH4Refined.muted drops entries of a
+//   device Windows no longer knows.
 #include "sound_sim.h"
 #include "snddummy_sim.h"  // v3.59 SD359: the lost-device guard's silent stand-in buffers
 static int QlSoundHeld(void);  // v3.52 MERGE: extramenu.inc (QL352): 1 while Quick Load from the pause holds the sound
+static void SdvReadIni(void);      // v3.60 SD360: sndfollow.inc (included after the device watch's helpers)
+static void SdvSiteInstall(void);  // v3.60 SD360
+static void SdvTexts(void);        // v3.60 SD360
 
 #define SND_BYTE (CFG[0x0C])                                  // the live Options block's Sound (0 / 1 / 2)
 #define SND_CACHE (*(volatile int *)0x13D6658)               // 0x56C420's last mode (what the engine was told)
@@ -111,7 +125,7 @@ static int g_sndTickOff;               // the frame-end work faulted: off for th
 static DWORD g_sndMinuteAt;
 static LONG g_snapSndMode = -1, g_snapSndWidth, g_snapSndReverb, g_snapSndNight;
 static int g_sndRowOn, g_sndMenu, g_sndPageBuilt;
-static DWORD g_rowsSnd[5 * 7 + 1];     // the Sound page: Stereo Width, Room Reverb, Night Mode, Background, Back  // v3.56 SD356: + Background
+static DWORD g_rowsSnd[6 * 7 + 1];     // the Sound page: Stereo Width, Room Reverb, Night Mode, Background, Audio Device, Back  // v3.56 SD356: + Background  // v3.60 SD360: + Audio Device
 static DWORD g_rowsSnd1[8 * 7];        // Option 1's own copy when the Menu Font row did not make one (7 rows + the end mark)
 static DWORD g_sndModeIds[SND_MODE_N], g_sndWidthIds[11], g_sndRevIds[2], g_sndNightIds[SND_NIGHT_N];
 // counters (the hooks may run on any thread the game's sound code runs on: interlocked)
@@ -153,6 +167,12 @@ static int g_sndKeepHeld;                   // the keep-awake tone is stopped (M
 static int g_sndStaleShown;                 // the fallback's "made with the global focus" count was logged for this time behind
 static int g_sndBgSyncOff;                  // the buffer sites could not follow the session's state: they keep the mode's byte
 static DWORD g_sndExitAt;                   // WM_CLOSE: no new mute for 3 s (the game is closing)
+// v3.60 SD360: the device watch's callbacks and the follow (sndfollow.inc)
+static volatile LONG g_sdvDirty;            // a device came, went or changed state: the watch thread lists them again
+static volatile LONG g_sdfEvt;              // a device event for the follow (the game thread takes it)
+static volatile LONG g_sdfMoved;            // the game thread made DirectSound on another device (the watch thread resets its notes)
+static volatile LONG g_sdfDead;             // the device DirectSound plays on went away (or its buffers are lost) since it was made
+static int g_sdCsOk;                        // g_sdCs is initialised (SdStart)
 
 // ---------------------------------------------------------------- texts (MSG_V52 + 0 .. 23: SND352's ids)
 enum { SNDM_T, SNDM_L_WIDTH, SNDM_L_REV, SNDM_L_NIGHT, SNDM_L_BACK, SNDM_D_MODE, SNDM_D_WIDTH, SNDM_D_REV, SNDM_D_NIGHT,
@@ -228,6 +248,7 @@ static void SndTexts(void)
     Encode(g_txtSd[SDM_V_MUTE], sizeof g_txtSd[0], OLW_SOUND_BACKGROUND_V_MUTE);
     Encode(g_txtSd[SDM_V_PLAY], sizeof g_txtSd[0], OLW_SOUND_BACKGROUND_V_PLAY);
     g_sndBgIds[SND_BG_MUTE] = SDM_BASE + SDM_V_MUTE, g_sndBgIds[SND_BG_PLAY] = SDM_BASE + SDM_V_PLAY;
+    SdvTexts();  // v3.60 SD360: Audio Device (its values follow the device list)
     SndTextsDynamic();
 }
 
@@ -756,6 +777,7 @@ static void SndReadIni(void)
     g_sndZeroOn = GetPrivateProfileIntA("Sound", "ZeroSilent", 1, g_iniPath) != 0;     // v3.58 SD358: hidden
     g_sndSessOn = GetPrivateProfileIntA("Sound", "SessionMute", 1, g_iniPath) != 0;    // v3.58 SD358: hidden
     g_sndGuardOn = GetPrivateProfileIntA("Sound", "LostDeviceGuard", 1, g_iniPath) != 0;  // v3.59 SD359: hidden
+    SdvReadIni();  // v3.60 SD360: [Sound] Device / DeviceName; hidden AudioDevice, FollowDevice, FollowSettle
 }
 
 // ---------------------------------------------------------------- v3.59 SD359: the lost-device guard (snddummy_sim.h)
@@ -960,6 +982,7 @@ static void SndInstall(void)
     }
     if (g_sndGuardOn) SndGuardInstall(0);  // v3.59 SD359: the lost-device guard (needs nothing else of this file)
     else Log("sound: lost-device guard: off ([Sound] LostDeviceGuard=0): a sound device that goes away crashes the game, as the stock game does");
+    SdvSiteInstall();  // v3.60 SD360: the start's DirectSoundCreate8 0x40C10C opens the Audio Device
     for (i = 0; i < (int)(sizeof kCallee / sizeof kCallee[0]); ++i)
         if (!SiteOk(&kCallee[i])) {
             Log("sound: %08lX is not the GOG v7 code (another mod?)%s", kCallee[i].va,
@@ -1165,6 +1188,13 @@ static void SndKeepStart(void *ds)  // the first frame (the game thread): one lo
     }
     g_sndKeepBuf = b;
     g_sndKeepAt = GetTickCount();
+    {   // v3.60 SD360: made again after each device change (sndfollow.inc): the long line once
+        static int s_said;
+        if (s_said++) {
+            LogV("sound: keep-awake: on again on the new sound device");
+            return;
+        }
+    }
     Log("sound: keep-awake: on: a 45 Hz tone at %d.%d dBFS (level %d of 32767, far below hearing) loops under the game's sound, also "
         "while another window is in front (DirectSound's global focus): the sound device never carries a silent stream, so a "
         "wireless headset stays awake", db10 / 10, (db10 < 0 ? -db10 : db10) % 10, g_sndKeepLevel);
@@ -1180,6 +1210,7 @@ static void SndKeepCheck(void)  // every 2 s (the frame end): played again when 
     h = ((SndStatus_t)SND_VTC(b, 9))(b, &st);
     if (FAILED(h)) {
         if (LogQuota(&s_q, 10)) Log("sound: keep-awake: GetStatus hr %08lX (the device may be gone)", (unsigned long)h);
+        InterlockedExchange(&g_sdfDead, 1);  // v3.60 SD360: the follow makes DirectSound again (sndfollow.inc)
         return;
     }
     if ((st & 1) && !(st & 2)) return;  // DSBSTATUS_PLAYING, not BUFFERLOST
@@ -1188,6 +1219,7 @@ static void SndKeepCheck(void)  // every 2 s (the frame end): played again when 
         if (SUCCEEDED(hr)) hf = SndKeepFill(b);
     }
     if (SUCCEEDED(hr) && SUCCEEDED(hf)) hp = ((SndPlay_t)SND_VTC(b, 12))(b, 0, 0, 1);
+    if (FAILED(hr) || FAILED(hf) || FAILED(hp)) InterlockedExchange(&g_sdfDead, 1);  // v3.60 SD360: lost for good: the device is gone
     if (LogQuota(&s_q, 10))
         Log("sound: keep-awake: it had stopped (status %08lX%s): restore hr %08lX, fill hr %08lX, play hr %08lX", (unsigned long)st,
             st & 2 ? ", the buffer was lost" : "", (unsigned long)hr, (unsigned long)hf, (unsigned long)hp);
@@ -1306,17 +1338,40 @@ static HRESULT __stdcall SdnQi(SdNotify *s, const GUID *iid, void **out)
 }
 static ULONG __stdcall SdnAddRef(SdNotify *s) { (void)s; return 2; }
 static ULONG __stdcall SdnRelease(SdNotify *s) { (void)s; return 1; }
+static int SdnIsGame(const WCHAR *id)  // v3.60 SD360: under g_sdCs (the game thread moves the game's device)
+{
+    int r;
+    EnterCriticalSection(&g_sdCs);
+    r = id && g_sdGameId[0] && !_wcsicmp(id, g_sdGameId);
+    LeaveCriticalSection(&g_sdCs);
+    return r;
+}
 static HRESULT __stdcall SdnState(SdNotify *s, const WCHAR *id, DWORD st)
 {
     (void)s;
-    if (id && g_sdGameId[0] && !wcscmp(id, g_sdGameId)) {
+    if (SdnIsGame(id)) {
         InterlockedExchange(&g_sdGameState, (LONG)st);
-        SetEvent(g_sdEvt);
+        if (st != 1) InterlockedExchange(&g_sdfDead, 1);  // v3.60 SD360: not active: DirectSound on it is dead from now on
     }
+    InterlockedExchange(&g_sdvDirty, 1);  // v3.60 SD360: any device: the list again
+    SetEvent(g_sdEvt);
     return S_OK;
 }
-static HRESULT __stdcall SdnAdded(SdNotify *s, const WCHAR *id) { (void)s, (void)id; return S_OK; }
-static HRESULT __stdcall SdnRemoved(SdNotify *s, const WCHAR *id) { (void)s, (void)id; return S_OK; }
+static HRESULT __stdcall SdnAdded(SdNotify *s, const WCHAR *id)  // v3.60 SD360: the list again
+{
+    (void)s, (void)id;
+    InterlockedExchange(&g_sdvDirty, 1);
+    SetEvent(g_sdEvt);
+    return S_OK;
+}
+static HRESULT __stdcall SdnRemoved(SdNotify *s, const WCHAR *id)  // v3.60 SD360: the list again (the game's: dead)
+{
+    (void)s;
+    if (SdnIsGame(id)) InterlockedExchange(&g_sdfDead, 1);
+    InterlockedExchange(&g_sdvDirty, 1);
+    SetEvent(g_sdEvt);
+    return S_OK;
+}
 static HRESULT __stdcall SdnDefault(SdNotify *s, int flow, int role, const WCHAR *id)
 {
     (void)s;
@@ -1326,6 +1381,7 @@ static HRESULT __stdcall SdnDefault(SdNotify *s, int flow, int role, const WCHAR
     else g_sdNewId[0] = 0;
     LeaveCriticalSection(&g_sdCs);
     InterlockedExchange(&g_sdNewDefault, 1);
+    InterlockedExchange(&g_sdvDirty, 1);  // v3.60 SD360: the list's default
     SetEvent(g_sdEvt);
     return S_OK;
 }
@@ -1371,6 +1427,7 @@ typedef HRESULT(__stdcall *SdGetState_t)(void *, int *);
 typedef HRESULT(__stdcall *SdGetPid_t)(void *, DWORD *);
 typedef HRESULT(__stdcall *SdSetMute_t)(void *, BOOL, const GUID *);
 typedef HRESULT(__stdcall *SdGetMute_t)(void *, BOOL *);
+#include "sndfollow.inc"  // v3.60 SD360: the sound follows the device; Sound > Audio Device (after the watch's helpers, before its thread)
 #define SD_MUTED_MAX 16
 #define SD_ID_MAX 640  // a session identifier: "{endpoint id}|\Device\...\SILENT HILL 4.exe%b{GUID}" (UTF-16)
 // v3.58 SD358-001 (Codex): Refined's mutes are told apart by the session's identity (sound_sim.h). IAudioSessionControl
@@ -1726,7 +1783,7 @@ static void SdSessStart(void *en, int haveDs, const char *game)
 {
     static SdMark marks[SD_MUTED_MAX * 2];
     SdSweep w;
-    int devs = 0, n, k, dropped = 0, kept = 0, had, pend = 0;  // v3.58 SD358-003: + pend
+    int devs = 0, n, k, dropped = 0, kept = 0, had, pend = 0, absent = 0;  // v3.58 SD358-003: + pend  // v3.60 SD360: + absent
     memset(&w, 0, sizeof w);
     w.nmarks = SdMarkerRead(marks, SD_MUTED_MAX * 2, &dropped);
     w.marks = marks;
@@ -1755,9 +1812,27 @@ static void SdSessStart(void *en, int haveDs, const char *game)
     n = haveDs ? SdSweepAll(en, &w, SD_SW_START, &devs) : 0;  // (the default session again: SdSessOne counts each identity once)
     g_sdKeepN = 0;
     for (k = 0; k < w.nmarks; ++k)
-        if (SndMarkKeepAtStart(marks[k].used, marks[k].st) && g_sdKeepN < SD_MUTED_MAX) g_sdKeep[g_sdKeepN++] = marks[k], ++kept;
-        else if (!SndMarkMayUnmute(marks[k].st)) ++pend;  // v3.58 SD358-003: a pending entry is dropped (found or not)
-    if (had) SdMarkerWrite();  // only what is still to do stays named
+        if (SndMarkKeepAtStart(marks[k].used, marks[k].st) && g_sdKeepN < SD_MUTED_MAX) {
+            WCHAR ep[SDV_ID];  // v3.60 SD360: an entry of an output device Windows no longer has is dropped (it can never match)
+            void *dv = NULL;
+            HRESULT hg = S_OK;
+            const int parsed = SdfMarkEndpoint(marks[k].id, ep, SDV_ID);
+            if (parsed) {
+                hg = ((SdGetDev_t)SND_VTC(en, 5))(en, ep, &dv);
+                if (dv) ((SndRel_t)SND_VTC(dv, 2))(dv);
+            }
+            if (SdfMarkAbsent(parsed, hg) == SDF_MARK_DROP) {
+                char e[SDV_NAME];
+                SndDevNameAscii((const unsigned short *)ep, e, sizeof e);
+                Log("sound: background: SH4Refined.muted named a sound session of the game on %s, an output device Windows no longer has "
+                    "(hr %08lX): dropped (it can never be found again)", e, (unsigned long)hg);
+                ++absent;
+                continue;
+            }
+            g_sdKeep[g_sdKeepN++] = marks[k], ++kept;
+        } else if (!SndMarkMayUnmute(marks[k].st)) ++pend;  // v3.58 SD358-003: a pending entry is dropped (found or not)
+    if (had) SdMarkerWrite();  // only what is still to do stays named (v3.60 SD360: not the absent devices' entries)
+    (void)absent;
     if (pend)  // v3.58 SD358-003: the remaining window (README, known limits): a SetMute that worked whose confirm never reached the file
         Log("sound: background: SH4Refined.muted named %d sound session(s) of the game as pending (a mute not confirmed when the game "
             "ended): left as they are, %d of them muted now (if the game stays silent, unmute it in the Windows Volume Mixer); the "
@@ -1891,16 +1966,29 @@ static DWORD WINAPI SdThread(LPVOID haveDs)
                 }
                 ((SndRel_t)SND_VTC(dev, 2))(dev);
             }
+            if (g_sdvOn) {  // v3.60 SD360: the output devices for the row and the follow; the game's own is the Audio Device it opened
+                int i;
+                SdvRefresh(en);
+                EnterCriticalSection(&g_sdCs);
+                if (haveDs && g_sdvStartChosen == 1)
+                    for (i = 0; i < g_sdvN; ++i)
+                        if (g_sdvList[i].hasGuid && !memcmp(&g_sdvList[i].guid, &g_sdvGuid, sizeof(GUID)))
+                            wcscpy_s(g_sdGameId, sizeof g_sdGameId / sizeof g_sdGameId[0], g_sdvList[i].id);
+                LeaveCriticalSection(&g_sdCs);
+                InterlockedIncrement(&g_sdvSeq);
+            }
             SdName(en, g_sdGameId, game, sizeof game);
-            if (g_sndDevWatch) {  // v3.58 SD358: the watch and the session mute share this thread; each has its own switch
+            if (g_sndDevWatch || g_sdvOn) {  // v3.58 SD358: the watch and the session mute share this thread; each has its own switch  // v3.60 SD360: + the device list
                 h = ((SdRegister_t)SND_VTC(en, 6))(en, &g_sdNotify);
                 if (FAILED(h))
-                    Log("sound: device: the game plays on \"%s\"; the device watch could not register (hr %08lX): changes are not logged",
-                        game, (unsigned long)h);
+                    Log("sound: device: the game plays on \"%s\"; the device watch could not register (hr %08lX): changes are not logged%s",
+                        game, (unsigned long)h, g_sdvOn ? " and the game's sound does not follow them; the Audio Device list is the start's" : "");
                 else
-                    Log("sound: device: the game plays on \"%s\" (%s); a change of Windows' default device is logged (DirectSound stays on "
-                        "the device it started with: restart the game to use another one)", game,
-                        haveDs ? "Windows' default when its sound started" : "no sound device when the game started");
+                    Log("sound: device: the game plays on \"%s\" (%s); a change of Windows' default device is logged (%s)", game,
+                        !haveDs ? "no sound device when the game started" : g_sdvStartChosen == 1 ? "your Audio Device"
+                                                                          : "Windows' default when its sound started",
+                        g_sdfOn && g_sdvOn ? "the game's sound follows the device: Sound > Audio Device"
+                                           : "DirectSound stays on the device it started with: restart the game to use another one");  // v3.60 SD360
             }
             if (g_sndSessOn) SdSessStart(en, haveDs != NULL, game);  // v3.58 SD358
         }
@@ -1915,6 +2003,19 @@ static DWORD WINAPI SdThread(LPVOID haveDs)
         LONG st;
         const DWORD wr = WaitForSingleObject(g_sdEvt, wantMute ? 2000 : INFINITE);
         __try {
+            if (InterlockedExchange(&g_sdfMoved, 0)) {  // v3.60 SD360: the game's sound is on another device now
+                WCHAR gid[256];
+                EnterCriticalSection(&g_sdCs);
+                wcscpy_s(gid, sizeof gid / sizeof gid[0], g_sdGameId);
+                LeaveCriticalSection(&g_sdCs);
+                SdName(en, gid, game, sizeof game);
+                gone = 0, pending = 0;
+                InterlockedExchange(&g_sdGameState, -1);
+            }
+            if (InterlockedExchange(&g_sdvDirty, 0) && g_sdvOn) {  // v3.60 SD360: a device came, went or changed: the list again
+                SdvRefresh(en);
+                InterlockedExchange(&g_sdfEvt, 1);
+            }
             if (InterlockedExchange(&g_sdNewDefault, 0)) {
                 WCHAR id[256];
                 int isGame, k;
@@ -1922,32 +2023,45 @@ static DWORD WINAPI SdThread(LPVOID haveDs)
                 EnterCriticalSection(&g_sdCs);
                 wcscpy_s(id, sizeof id / sizeof id[0], g_sdNewId);
                 LeaveCriticalSection(&g_sdCs);
-                isGame = id[0] && g_sdGameId[0] && !wcscmp(id, g_sdGameId);
+                isGame = id[0] && SdnIsGame(id);  // v3.60 SD360: under g_sdCs
                 k = SndDevStep(isGame, &pending);
                 SdName(en, id, now, sizeof now);
                 if (k != SND_DEV_SAME && LogQuota(&s_q, 20)) {
                     if (k == SND_DEV_BACK)
                         Log("sound: device: the default sound device is the game's \"%s\" again: nothing to do", now);
+                    else if (g_sdfOn && g_sdvOn)  // v3.60 SD360
+                        Log("sound: device: the default sound device changed to \"%s\" (the game plays on \"%s\"): %s", now, game,
+                            g_sdvHave ? "the game's sound follows it only while your Audio Device is not connected"
+                                      : "the game's sound follows it (Audio Device Default)");
                     else
                         Log("sound: device: the default sound device changed to \"%s\"; restart the game to use it (the game keeps "
-                            "playing on \"%s\": DirectSound stays on the device it started with; following it live is not built)",
-                            now, game);
+                            "playing on \"%s\": DirectSound stays on the device it started with%s)",
+                            now, game, g_sdfOn ? "" : "; [Sound] FollowDevice=0");
                 }
             }
             st = InterlockedExchange(&g_sdGameState, -1);
             if (st != -1) {
                 static LONG s_q;
                 const int nowGone = st != 1;
-                if (nowGone != gone && LogQuota(&s_q, 10))
+                if (nowGone != gone && LogQuota(&s_q, 10)) {
+                    if (g_sdfOn && g_sdvOn)  // v3.60 SD360: the follow makes the sound again
+                        Log(nowGone ? "sound: device: the game's sound device \"%s\" is %s: the game's sound moves to the next device in a "
+                                      "moment (the follow: your Audio Device, else Windows' default)%s"
+                                    : "sound: device: the game's sound device \"%s\" is %s again: the game's sound is made again on it%s",
+                            game, SndDevStateName((unsigned long)st),
+                            g_sndGuardIn[SDB_SITE_MUSIC] || g_sndGuardIn[SDB_SITE_STREAM]
+                                ? "; until then the lost-device guard keeps the game running silent" : "");
+                    else
                     Log(nowGone ? "sound: device: the game's sound device \"%s\" is %s: no game sound until it is back (restart the game "
                                   "to use another device)%s"  // v3.59 SD359: + the guard
                                 : "sound: device: the game's sound device \"%s\" is %s again (if the game stays silent, restart it)",
                         game, SndDevStateName((unsigned long)st),
                         g_sndGuardIn[SDB_SITE_MUSIC] || g_sndGuardIn[SDB_SITE_STREAM]
                             ? "; the lost-device guard keeps the game running: its new sounds are silent until a restart" : "");
+                }
                 gone = nowGone;
             }
-            InterlockedExchange(&g_sndDevNote, pending || gone);
+            InterlockedExchange(&g_sndDevNote, (pending || gone) && !(g_sdfOn && g_sdvOn));  // v3.60 SD360: no "restart" line while it follows
             if (g_sndSessOn) {  // v3.58 SD358: the game thread's mute / unmute requests (SndBgTick, SndBgExit)
                 const LONG q = InterlockedExchange(&g_sndMuteReq, -1);
                 SdTouchSeen();  // v3.58 SD358-001: a held session changed in the Volume Mixer
@@ -1973,8 +2087,9 @@ static DWORD WINAPI SdThread(LPVOID haveDs)
 static void SdStart(void *ds)  // the first frame (the game's DirectSound exists by then)
 {
     HANDLE t;
-    if (!g_sndDevWatch && !g_sndSessOn) return;  // v3.58 SD358: the thread also mutes the game's sessions (SessionMute)
+    if (!g_sndDevWatch && !g_sndSessOn && !g_sdvOn) return;  // v3.58 SD358: the thread also mutes the game's sessions (SessionMute)  // v3.60 SD360: + the device list
     InitializeCriticalSection(&g_sdCs);
+    g_sdCsOk = 1;  // v3.60 SD360
     g_sdEvt = CreateEventA(NULL, FALSE, FALSE, NULL);
     g_sdDone = CreateEventA(NULL, FALSE, FALSE, NULL);  // v3.58 SD358
     t = g_sdEvt && g_sdDone ? CreateThread(NULL, 0, SdThread, ds, 0, NULL) : NULL;
@@ -2019,6 +2134,7 @@ static void SndBgExit(void)
     if (!g_sndOn) return;
     g_sndExitAt = GetTickCount() | 1;
     SndGoneLine("the window closes");  // v3.59 SD359
+    SdfExitLine();  // v3.60 SD360
     if (!g_sndMuteWant || !g_sdAlive || !g_sdDone) return;
     g_sndMuteWant = 0;
     ResetEvent(g_sdDone);
@@ -2152,6 +2268,7 @@ static void SndFrameTick(void)
         SndFocusTick();  // v3.56 SD356
         SndBgTick();     // v3.58 SD358: Mute by the sound session, the buffer sites, the keep-awake tone behind other windows
         SndKeepCheck();
+        SdfTick();  // v3.60 SD360: the device list for the row; the follow
         if (g_sndDevNote != g_sndDevNoteShown) {  // the device watch's thread set it: the Sound Mode line follows here
             g_sndDevNoteShown = g_sndDevNote;
             SndTextsDynamic();
@@ -2252,13 +2369,14 @@ static void SndBuildPage(const DWORD *stockRows)
     FillRow(g_rowsSnd + 7, SndRevIn, SndRevGet, g_sndRevIds, 2, MSG_V52 + SNDM_L_REV, SndRevDesc);
     FillRow(g_rowsSnd + 14, SndNightIn, SndNightGet, g_sndNightIds, SND_NIGHT_N, MSG_V52 + SNDM_L_NIGHT, SndNightDesc);
     FillRow(g_rowsSnd + 21, SndBgIn, SndBgGet, g_sndBgIds, SND_BG_N, SDM_BASE + SDM_L_BG, SndBgDesc);  // v3.56 SD356: row 3
-    memcpy(g_rowsSnd + 28, stockRows + 6 * 7, 7 * 4);  // v3.56 SD356: Back is row 4 (was 3)
-    g_rowsSnd[28 + 0] = (DWORD)(ULONG_PTR)SndBackIn;
-    g_rowsSnd[28 + 5] = MSG_V52 + SNDM_L_BACK;
-    g_rowsSnd[28 + 6] = (DWORD)(ULONG_PTR)SndBackDesc;
-    g_rowsSnd[35] = 0;
+    FillRow(g_rowsSnd + 28, SdvIn, SdvGet, g_sdvIds, SDV_MAX, SDVM_BASE + SDVM_L, SdvDesc);  // v3.60 SD360: row 4 Audio Device
+    memcpy(g_rowsSnd + 35, stockRows + 6 * 7, 7 * 4);  // v3.56 SD356: Back is row 4 (was 3)  // v3.60 SD360: row 5
+    g_rowsSnd[35 + 0] = (DWORD)(ULONG_PTR)SndBackIn;
+    g_rowsSnd[35 + 5] = MSG_V52 + SNDM_L_BACK;
+    g_rowsSnd[35 + 6] = (DWORD)(ULONG_PTR)SndBackDesc;
+    g_rowsSnd[42] = 0;
     g_opTable[OP_SND] = g_rowsSnd;
-    g_opCount[OP_SND] = 5;
+    g_opCount[OP_SND] = 6;  // v3.60 SD360: 5 -> 6
     g_opTitle[OP_SND] = MSG_V52 + SNDM_T;
     g_sndPageBuilt = 1;
 }
@@ -2303,11 +2421,12 @@ static void SndSnapshot(void)
 {
     g_snapSndMode = SndModeGet(), g_snapSndWidth = g_sndWidth, g_snapSndReverb = g_sndReverb, g_snapSndNight = g_sndNight;
     g_snapSndBg = g_sndBg;  // v3.56 SD356
+    SdvSnapshot();  // v3.60 SD360
 }
 static int SndChanged(void)
 {
     return g_snapOn && g_sndRowOn && (SndModeGet() != g_snapSndMode || g_sndWidth != g_snapSndWidth || g_sndReverb != g_snapSndReverb ||
-                                      g_sndNight != g_snapSndNight || g_sndBg != g_snapSndBg);  // v3.56 SD356: + Background
+                                      g_sndNight != g_snapSndNight || g_sndBg != g_snapSndBg || SdvChanged());  // v3.56 SD356: + Background  // v3.60 SD360: + Audio Device
 }
 static int SndRowChanged(int row)  // Option 1's row 5; -1 = not ours
 {
@@ -2318,7 +2437,7 @@ static int SndPageRowChanged(int row)
 {
     if (!g_snapOn) return 0;
     return row == 0 ? g_sndWidth != g_snapSndWidth : row == 1 ? g_sndReverb != g_snapSndReverb : row == 2 ? g_sndNight != g_snapSndNight
-         : row == 3 ? g_sndBg != g_snapSndBg : 0;  // v3.56 SD356: row 3 Background
+         : row == 3 ? g_sndBg != g_snapSndBg : row == 4 ? SdvChanged() : 0;  // v3.56 SD356: row 3 Background  // v3.60 SD360: row 4 Audio Device
 }
 // DiscardOwn ("No" at "Do you want to change the options?", after the game copied its backup back and ran 0x524320, which
 // does not apply Sound): the rows back to how Options opened, and the engine to the Sound byte the backup holds
@@ -2330,6 +2449,7 @@ static void SndDiscard(void)
     if (g_sndReverb != g_snapSndReverb) SndSetReverb((int)g_snapSndReverb, "Options discarded");
     if (g_sndNight != g_snapSndNight) SndSetNight((int)g_snapSndNight, "Options discarded");
     if (g_sndBg != g_snapSndBg) SndSetBg((int)g_snapSndBg, "Options discarded");  // v3.56 SD356
+    SdvDiscard();  // v3.60 SD360: Audio Device back (the sound moves back too)
     if (SND_BYTE <= 2 && SND_CACHE != SND_BYTE) {
         Log("sound: Options discarded: the engine back to Sound %d (it kept %d, the last value passed over)", SND_BYTE, SND_CACHE);
         SND_APPLY(SND_BYTE);

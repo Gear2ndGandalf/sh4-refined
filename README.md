@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.59.0 (new, not yet tested in game; v3.58.0 was play-tested 2026-11-27 and passed; see Versions below)**
+**Current version: v3.60.0 (new, not yet tested in game; v3.59.0 was play-tested 2026-11-28: most items passed, one crash fixed in v3.60.0; see Versions below)**
 
 SH4 Refined is a fan-made enhancement mod for the PC version of **Silent Hill 4: The Room** sold by GOG. It is a
 single `winmm.dll` that the game loads from its own folder: no loader, no installer and no changes to the game's exe
@@ -127,7 +127,14 @@ Python tools need Python 3 (some previews use NumPy, Pillow and SciPy). Build no
 ## Versions
 
 The current version is named at the top of this page. Every release, newest changes included, is described in the
-history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.59.0 answers the v3.58 play test: the game no
+history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.60.0 answers the v3.59 play test: the game's sound
+follows a new sound device (a headset switched off or on) and a Sound > Audio Device row, F7 makes your own Effects
+preview picture (hold F7 2 s for the shipped one), no filter on the Game Over screen, the special filters never below
+High, Item Shine behind see-through models, longer heat trails with each monster's own prints, steady heat while
+paused, the final boss's cold ropes and its soul fire, taller and creepier enemy bars with a look per special filter,
+a remade Spirit Vision portal, Ghost Teleport onto stairs, walking while attacking with Lock-On Walk, followers that
+keep their places through a Quick Load and a door chase by distance; fixes for a crash with Sword-pinned ghosts and
+for a crash when a monitor is unplugged on the Load screen; not yet play-tested. v3.59.0 answers the v3.58 play test: the game no
 longer crashes when its sound device goes away (a stock bug), F7 also saves the Thermal and Spirit Vision layers for
 the Effects pages, Depth of Field Ultra (Medium and High weaker; never over Spirit Vision), Thermal Vision with no heat
 through walls and footprints by character, health and revive bars themed for every special filter, bars above tall

@@ -54,6 +54,21 @@
 // 3. The Shadows page shows a still picture alone whenever its backdrop is one (PvShStillBack: Stock anywhere; Live at the
 //    title menu or in a pause whose frame drew no shadow; as the Effects page picks it): the user's screenshot showed the
 //    figure's split shadow drawn over the stock picture's Eileen. The split only over a live paused game's own shadow (Live).
+//
+// v3.60 PV360 (staging/v360_feedback/w1_preview/PLAN.md; USER_FEEDBACK_v359 QA 2: "The F7 option is broken and does not
+// seem to replace our stock image": F7 wrote preview.dds, Preview Stock shows only the shipped file). F7 = "make this my
+// picture" (pure rules: pvmine_sim.h, test\preview_sim_test.c):
+// 1. F7's shot (v3.59's: the picture + its stamped layers) goes to SH4Refined_preview_mine_new.dds / .heat / .spirit; when
+//    the key is let go it is put in place as the user's set SH4Refined_preview_mine.* (picture first, then the layers; a
+//    stamp they do not share is refused, so a half set never shows another shot's layer); held 2 s the user's set goes
+//    aside to SH4Refined_preview_mine_old.* and the shot is dropped (back to the shipped picture). Notices: QsSay.
+// 2. "The stock picture" (g_pvStockPath: Preview Stock, Live's title menu, the Shadows page) is the user's set while it is
+//    usable (PvStockPick, checked at the start, every page opening, F7), else the shipped SH4Refined_preview_stock.dds,
+//    which the game never writes. Its layers as PV359's (PvLayGet over g_pvStockPath).
+// 3. Once (the marker [ScreenEffects] PreviewMineV=360): v3.59's F7 set in PreviewImage (a stamped picture with a fitting
+//    layer file) is copied to the user's set (PvMineMigrate). The first-pause capture still writes PreviewImage only,
+//    never one of the preview's own files (PvWriteRefused).
+// 4. Effects > Preview's line says which picture Stock shows (yours / the shipped one / none; Live: yours).
 #include "preview_sim.h"
 
 static int g_pvOn = 1;              // [ScreenEffects] PreviewLayers
@@ -73,6 +88,17 @@ static ShRt g_pvFsRt;               // v3.58 PV358: Filter Strength's plain copy
 static LONG g_pvFsArmed = -1;       // v3.58 PV358: the frame whose plain copy PvFsMix may lay back (once)
 static int g_pvFsFails;             // v3.58 PV358: faults / failed copies (3: Low / Medium draw as High for the session)
 static volatile LONG g_pvFsQ;
+static int g_pvFsFloorOn = 1;       // v3.60 FQ360: [ScreenEffects] FilterStrengthFloor (hidden; 0 = v3.59: Low / Medium everywhere)
+typedef char PvFqOrder[PVS_LOW == FQS_LOW && PVS_MEDIUM == FQS_MEDIUM && PVS_HIGH == FQS_HIGH && PVS_ULTRA == FQS_ULTRA &&
+                       PVS_N == FQS_N ? 1 : -1];  // v3.60 FQ360: fq_sim.h's strengths are preview_sim.h's
+// v3.60 FQ360 (USER_FEEDBACK_v359 issue 3: "Prevent Night Vision, Night Vision Mono, Thermal Vision, and Spirit Vision from
+// using Low/Medium parameters. They should always be High or Ultra."): the strength in use under filter f (fq_sim.h
+// FqFsFloor): never below High under the four special filters; the stored value stays as set (the other filters use it).
+// Every draw reads it (the filter pass, its plain copy and mix, Ultra's look and constants, the bars' looks), so the
+// game, the Effects page's preview and the pause capture share the floor.
+static int PvFsSpecial(int f) { return f == FXF_NV || f == FXF_NVMONO || f == FXF_THERMAL || f == FXF_GHOST; }
+static int PvFsFor(int f) { return FqFsFloor((int)g_pvFs, PvFsSpecial(f), g_pvFsFloorOn); }
+static int PvFsNow(void) { return PvFsFor((int)g_fx[FX_FILTER]); }
 static int g_pvOffNoted = -1;       // v3.58 PV358: the page whose Preview Off line was written this opening
 static int g_pvFails;               // capture faults / failed restores (PV_FAILS_OFF: the layers off for the session)
 static volatile LONG g_pvCapDraws;  // v3.56 MERGE: captures that drew this session (PvCapNew: the budget / rate guard skip them)
@@ -118,6 +144,23 @@ static int g_pvLayLast[2][3];       // the last result logged (PVLR_* + 1) per p
 static int g_pvLayOff;              // a picture layer's draw faulted: off for the session
 static LONG g_pvShDrew = -1, g_pvShSeen = -10;  // the Shadows page: the frame it drew the still picture alone; its last frame
 static int g_pvShWhat = -1;
+// v3.60 PV360: the user's own set (F7) and which picture "the stock picture" is (g_pvStockPath names it)
+static char g_pvShipPath[MAX_PATH];     // <game folder>\SH4Refined_preview_stock.dds (the shipped one; never written)
+static char g_pvMinePath[MAX_PATH];     // <game folder>\SH4Refined_preview_mine.dds (the user's set)
+static char g_pvMineNewPath[MAX_PATH];  // <game folder>\SH4Refined_preview_mine_new.dds (F7's shot until the key is let go)
+static char g_pvMineOldPath[MAX_PATH];  // <game folder>\SH4Refined_preview_mine_old.dds (the set a hold moved aside)
+static int g_pvStockKind = -1;          // PVK_* g_pvStockPath is (-1 not chosen yet)
+static int g_pvMineBad;                 // the user's picture could not be made a texture this session (the shipped one)
+static int g_pvMineLast = -1;           // PVMH_* of the user's picture last seen (a change: one line)
+static PvKeySt g_pvKey;                 // F7 held: let go = the shot in place, 2 s = the shipped picture
+static int g_pvPend;                    // F7's shot waits in SH4Refined_preview_mine_new.*
+static UINT g_pvPendW, g_pvPendH;
+static volatile LONG g_pvQMine;
+static int g_pvModeKey = -1;            // the PreviewKey number the Preview row's lines hold (-1 not made)
+static void PvStockChoose(int force, const char *why);
+static int PvWriteRefused(const char *path, int f7);
+static void PvMineMigrate(void);
+static void PvMineLeftovers(void);
 
 // ---------------------------------------------------------------- settings (ScreenFxInstall)
 // v3.58 PV358: a key as it is in the file (1 = there; "" and 0 when missing or the ini cannot be written: g_iniFallback)
@@ -136,11 +179,7 @@ static int PvIniWrite(const char *key, const char *value)  // 1 = written (NULL 
 {
     return !g_iniFallback && WritePrivateProfileStringA("ScreenEffects", key, value, g_iniPath) != 0;
 }
-static int PvStockCheck(void)  // v3.58 PV358: is the stock picture file there (cached until the next page opening)
-{
-    g_pvStockHave = g_pvStockPath[0] && GetFileAttributesA(g_pvStockPath) != INVALID_FILE_ATTRIBUTES;
-    return g_pvStockHave;
-}
+// (v3.60 PV360: v3.58's PvStockCheck is PvStockChoose: which picture the stock one is, and whether it is there)
 // v3.58 PV358: [ScreenEffects] Preview (v3.56's PreviewScene migrated once) and FilterStrength (v3.15's value: High once)
 static void PvInstallModes(void)
 {
@@ -182,6 +221,11 @@ static void PvInstallModes(void)
     g_pvFsMarked = PvIniRaw("FilterStrengthV", m, sizeof m) && !strcmp(m, PV_FS_MARK);
     how = PvFsIni(v[0] ? v : NULL, g_pvFsMarked ? m : NULL, &fs);
     InterlockedExchange(&g_pvFs, fs);
+    g_pvFsFloorOn = GetPrivateProfileIntA("ScreenEffects", "FilterStrengthFloor", 1, g_iniPath) != 0;  // v3.60 FQ360 (hidden)
+    Log("screen effects: the special filters' floor %s (Filter Strength %s)", !g_pvFsFloorOn ?
+        "off: Low / Medium for every filter ([ScreenEffects] FilterStrengthFloor=0, v3.59)" : fs < PVS_HIGH ?
+        "on: Night Vision, Night Mono, Thermal Vision and Spirit Vision use High; the other filters keep the value" :
+        "on: Night Vision, Night Mono, Thermal Vision and Spirit Vision never go below High", kPvFsName[fs]);  // v3.60 FQ360
     if (how == PVF_MISSING || how == PVF_LEGACY || how == PVF_BAD) {  // High, then the marker (never the marker over a v3.15 value)
         const int wv = PvIniWrite("FilterStrength", kPvFsName[fs]);
         const int wm = wv && (g_pvFsMarked || PvIniWrite("FilterStrengthV", PV_FS_MARK));
@@ -207,19 +251,33 @@ static const char *PvLayFiles(const char *pic)
     return h && s ? " (with its heat and spirit layer files)" : h ? " (with its heat layer file)" : s ? " (with its spirit layer file)" :
            " (no layer files)";
 }
+// v3.60 PV360: <game folder>\file ("" when it does not fit)
+static void PvGamePath(char *out, size_t n, const char *file)
+{
+    if (_snprintf_s(out, n, _TRUNCATE, "%s%s%s", g_dir, g_dir[0] && g_dir[strlen(g_dir) - 1] == '\\' ? "" : "\\", file) < 0) out[0] = 0;
+}
 static void PvInstall(void)
 {
-    char d[MAX_PATH];
     g_pvOn = IniInt("ScreenEffects", "PreviewLayers") != 0;
-    if (_snprintf_s(d, sizeof d, _TRUNCATE, "%s%s%s", g_dir, g_dir[0] && g_dir[strlen(g_dir) - 1] == '\\' ? "" : "\\", PV_STOCK_FILE) < 0) d[0] = 0;
-    strcpy_s(g_pvStockPath, sizeof g_pvStockPath, d);  // v3.58 PV358
+    PvGamePath(g_pvShipPath, sizeof g_pvShipPath, PV_STOCK_FILE);  // v3.58 PV358  // v3.60 PV360: the shipped one (g_pvStockPath: PvStockChoose)
+    PvGamePath(g_pvMinePath, sizeof g_pvMinePath, PV_MINE_FILE);  // v3.60 PV360: the user's set and F7's two working names
+    PvGamePath(g_pvMineNewPath, sizeof g_pvMineNewPath, PV_MINE_NEW_FILE);
+    PvGamePath(g_pvMineOldPath, sizeof g_pvMineOldPath, PV_MINE_OLD_FILE);
+    if (!g_pvMinePath[0] || !g_pvMineNewPath[0] || !g_pvMineOldPath[0] || strlen(g_pvMineNewPath) + 16 >= MAX_PATH) {  // (+ ".spirit.tmp")
+        g_pvMinePath[0] = g_pvMineNewPath[0] = g_pvMineOldPath[0] = 0;  // (F7 off: FxPreviewKeyFrame needs PvF7Path)
+        Log("screen effects: the game folder's path is too long for %s: F7 saves no picture, Preview Stock shows the shipped one",
+            PV_MINE_NEW_FILE);
+    }
     PvInstallModes();  // v3.58 PV358
-    PvStockCheck();
-    Log("screen effects: the Effects page's preview: Preview=%s (%s); the stock picture %s: %s%s; a pause keeps Thermal's heat and "
+    PvMineLeftovers();  // v3.60 PV360: an unfinished F7 shot of the last session
+    PvMineMigrate();  // v3.60 PV360: v3.59's F7 set in PreviewImage becomes the user's set (once)
+    PvStockChoose(0, NULL);  // v3.60 PV360: yours, else the shipped one (was PvStockCheck)
+    Log("screen effects: the Effects page's preview: Preview=%s (%s); the stock picture %s%s: %s%s; a pause keeps Thermal's heat and "
         "Spirit Vision's ghosts and soul fires for it: %s; Filter Strength %s", kPvModeName[g_pvMode],
         g_pvMode == PVM_OFF ? "no backdrop: the game's own menu background" : g_pvMode == PVM_STOCK ?
         "the stock picture on the title menu and in a pause" : "the title menu: the stock picture, else PreviewImage; a pause: its scene",
-        g_pvStockPath[0] ? g_pvStockPath : "(path too long)", g_pvStockHave ? "present" : "missing",
+        g_pvStockPath[0] ? g_pvStockPath : "(path too long)", g_pvStockKind == PVK_MINE ? " (yours, from F7)" : "",  // v3.60 PV360
+        g_pvStockHave ? "present" : "missing",
         g_pvStockHave ? PvLayFiles(g_pvStockPath) : "",  // v3.59 PV359
         g_pvOn ? "on (PreviewLayers=1)" : "off (PreviewLayers=0)", kPvFsName[(unsigned)g_pvFs < PVS_N ? (int)g_pvFs : PVS_DEFAULT]);
 }
@@ -227,7 +285,14 @@ static void PvInstall(void)
 // v3.58 PV358: never baked into the texts any more; PvFilterDesc adds it where F7 changes what the page shows
 static int PvF7Hidden(void) { return 1; }
 static int PvPreviewOff(void) { return g_pvMode == PVM_OFF; }  // v3.58 PV358
-static int PvIsStockPath(const char *path) { return PvSamePath(path, g_pvStockPath); }  // v3.58 PV358
+// v3.58 PV358: F7 / the first-pause capture never write the stock picture
+// v3.60 PV360 (was PvIsStockPath): the preview's own files (the shipped one, the user's set, its backup) are never written
+// by FxPrevWrite; F7's working name only by F7
+static int PvWriteRefused(const char *path, int f7)
+{
+    return PvSamePath(path, g_pvShipPath) || PvSamePath(path, g_pvMinePath) || PvSamePath(path, g_pvMineOldPath) ||
+           (!f7 && PvSamePath(path, g_pvMineNewPath));
+}
 
 // ---------------------------------------------------------------- render targets (DEFAULT pool, released before a reset)
 static void PvRtFree(ShRt *r)
@@ -759,7 +824,7 @@ static int PvLayWrite(const char *path, const DWORD *px, UINT w, UINT h, int kin
 static void PvF7Layers(int due, UINT ow, UINT oh)
 {
     void *dev = DEV;
-    char path[2][MAX_PATH], note[2][176];
+    char path[2][MAX_PATH], note[2][176], shown[2][MAX_PATH];  // v3.60 PV360: + the names they get when the key is let go
     PvCapIn in;
     PvRun o;
     LARGE_INTEGER t0, t1, qf;
@@ -767,7 +832,9 @@ static void PvF7Layers(int due, UINT ow, UINT oh)
     const DWORD stamp = g_pvStamp;
     memset(&o, 0, sizeof o);
     InterlockedExchange(&g_pvF7Frame, -10);  // (this frame's collection is used now)
-    if (!PvlPath(g_fxPrevPath, PVLK_HEAT, path[0], MAX_PATH) || !PvlPath(g_fxPrevPath, PVLK_SPIRIT, path[1], MAX_PATH)) return;
+    // v3.60 PV360: beside F7's working picture SH4Refined_preview_mine_new.dds (was PreviewImage's); logged as the user's set
+    if (!PvlPath(g_pvMineNewPath, PVLK_HEAT, path[0], MAX_PATH) || !PvlPath(g_pvMineNewPath, PVLK_SPIRIT, path[1], MAX_PATH) ||
+        !PvlPath(g_pvMinePath, PVLK_HEAT, shown[0], MAX_PATH) || !PvlPath(g_pvMinePath, PVLK_SPIRIT, shown[1], MAX_PATH)) return;
     QueryPerformanceFrequency(&qf);
     QueryPerformanceCounter(&t0);
     g_pvBodies = g_pvPrints = g_pvGhosts = g_pvFires = g_pvAuras = 0;
@@ -795,9 +862,9 @@ static void PvF7Layers(int due, UINT ow, UINT oh)
                 sprintf_s(note[k], sizeof note[k], "none (%s could not be written, error %lu)", PvBaseName(path[k]), GetLastError());
             else if (k)
                 sprintf_s(note[k], sizeof note[k], "saved %s (%d ghost(s), %d soul fire(s), %d aura sprite(s); %.1f %% of the picture, %u KB)",
-                          PvBaseName(path[k]), g_pvGhosts, g_pvFires, g_pvAuras, pct, kb);
+                          PvBaseName(shown[k]), g_pvGhosts, g_pvFires, g_pvAuras, pct, kb);  // v3.60 PV360: shown[k]
             else
-                sprintf_s(note[k], sizeof note[k], "saved %s (%d bod%s, %d footprint(s); %.1f %% of the picture, %u KB)", PvBaseName(path[k]),
+                sprintf_s(note[k], sizeof note[k], "saved %s (%d bod%s, %d footprint(s); %.1f %% of the picture, %u KB)", PvBaseName(shown[k]),  // v3.60 PV360
                           g_pvBodies, g_pvBodies == 1 ? "y" : "ies", g_pvPrints, pct, kb);
             if (px) free(px);
         } else {
@@ -815,7 +882,7 @@ static void PvF7Layers(int due, UINT ow, UINT oh)
     }
     QueryPerformanceCounter(&t1);
     if (LogQuota(&g_pvQF7, 40))
-        Log("screen effects: F7's look layers for %s: heat %s; spirit %s%s; %.1f ms", PvBaseName(g_fxPrevPath), note[0], note[1],
+        Log("screen effects: F7's look layers for %s: heat %s; spirit %s%s; %.1f ms", PV_MINE_FILE, note[0], note[1],  // v3.60 PV360: the user's set
             removed ? "; the older layer file(s) of that name removed" : "",
             qf.QuadPart ? (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)qf.QuadPart : 0.0);
 }
@@ -945,6 +1012,13 @@ static void *PvStockLoad(void *dev)
     if (g_pvStockTex || g_pvStockFailed || !g_pvStockPath[0]) return g_pvStockTex;
     g_pvStockFailed = 1;
     tex = FxDdsLoad(dev, g_pvStockPath, &w, &h, &missing);
+    if (!tex && g_pvStockKind == PVK_MINE) {  // v3.60 PV360: your picture failed: the shipped one instead (this session if unusable)
+        if (!missing) g_pvMineBad = 1;
+        PvStockChoose(0, missing ? "your picture is gone" : "your picture could not be made a texture");
+        g_pvStockFailed = 1;
+        missing = 1;
+        if (g_pvStockKind == PVK_SHIPPED && g_pvStockPath[0]) missing = 0, tex = FxDdsLoad(dev, g_pvStockPath, &w, &h, &missing);
+    }
     if (!tex) {
         if (missing) g_pvStockHave = 0;
         if (g_pvStockLogged != (missing ? 1 : 2)) {
@@ -1047,6 +1121,316 @@ static void *PvLayGet(void *dev, int pic, int kind)
     }
     return g_pvLay.tex;
 }
+
+// ---------------------------------------------------------------- v3.60 PV360: the user's own set (F7)
+// a file of a set: k 0 the picture itself, PVLK_HEAT / PVLK_SPIRIT its layers (PvlPath). 1 = fits
+static int PvSetPath(const char *pic, int k, char *out, size_t n)
+{
+    if (!pic[0]) return 0;
+    if (!k) return strcpy_s(out, n, pic) == 0;
+    return PvlPath(pic, k, out, n);
+}
+static int PvExists(const char *p) { return p[0] && GetFileAttributesA(p) != INVALID_FILE_ATTRIBUTES; }
+// a picture file by its header and size (pvmine_sim.h PvmPicCheck); PVMH_*
+static int PvPicFileState(const char *path, PvlU32 *w, PvlU32 *h, PvlU32 *stamp)
+{
+    unsigned char hdr[128];
+    DWORD got = 0, hi = 0, lo, e;
+    HANDLE f;
+    if (w) *w = 0;
+    if (h) *h = 0;
+    if (stamp) *stamp = 0;
+    if (!path[0]) return PVMH_MISSING;
+    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) {
+        e = GetLastError();
+        return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? PVMH_MISSING : PVMH_READ;
+    }
+    lo = GetFileSize(f, &hi);
+    if (lo == INVALID_FILE_SIZE && GetLastError() != NO_ERROR) {
+        CloseHandle(f);
+        return PVMH_READ;
+    }
+    if (!ReadFile(f, hdr, sizeof hdr, &got, NULL)) got = 0;
+    CloseHandle(f);
+    return PvmPicCheck(hdr, got, (unsigned long long)hi << 32 | lo, w, h, stamp);
+}
+// the layer file of kind beside pic fits that picture (w x h, its stamp): PvlCheck's whole check
+static int PvLayFits(const char *pic, int kind, PvlU32 w, PvlU32 h, PvlU32 stamp)
+{
+    char p[MAX_PATH];
+    unsigned char *buf = NULL;
+    HANDLE f;
+    DWORD sz, got = 0;
+    int r = PVLR_MISSING;
+    if (!PvlPath(pic, kind, p, sizeof p)) return 0;
+    f = CreateFileA(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    sz = GetFileSize(f, NULL);
+    if (sz != INVALID_FILE_SIZE && sz >= PVL_HDR && (size_t)sz <= PvlMaxBytes(PVL_MAX_PIX, 1)) buf = (unsigned char *)malloc(sz);
+    if (buf) {
+        if (ReadFile(f, buf, sz, &got, NULL) && got == sz) r = PvlCheck(buf, sz, (PvlU32)kind, w, h, stamp);
+        free(buf);
+    }
+    CloseHandle(f);
+    return r == PVLR_OK;
+}
+// src copied to dst (a temp file renamed over it); 1 = done
+static int PvCopyTo(const char *src, const char *dst)
+{
+    char tmp[MAX_PATH];
+    if (_snprintf_s(tmp, sizeof tmp, _TRUNCATE, "%s.tmp", dst) < 0) return 0;
+    if (CopyFileA(src, tmp, FALSE) && MoveFileExA(tmp, dst, MOVEFILE_REPLACE_EXISTING)) return 1;
+    DeleteFileA(tmp);
+    return 0;
+}
+static const char *PvLayWord(int bits)  // the layer files of a set (bit 1 << PVLK_*)
+{
+    const int h = (bits >> PVLK_HEAT) & 1, s = (bits >> PVLK_SPIRIT) & 1;
+    return h && s ? "with its heat and spirit layer files" : h ? "with its heat layer file" : s ? "with its spirit layer file" : "no layer files";
+}
+// the stock texture and its layer let go (the picture changed: made again when the page asks)
+static void PvStockRelease(void)
+{
+    if (g_pvStockTex && g_pvStockDev == DEV) {
+        __try {
+            ((Release_t)VT(g_pvStockTex, VT_RELEASE))(g_pvStockTex);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+    }
+    g_pvStockTex = NULL, g_pvStockW = g_pvStockH = 0, g_pvStockFailed = 0, g_pvStockLogged = 0;
+    if (!g_pvLay.pic) PvLayFree();  // (the stock picture's layer: read again for the new picture)
+    memset(g_pvLayLast[0], 0, sizeof g_pvLayLast[0]);
+}
+// which picture "the stock picture" is: yours while usable, else the shipped one (PvStockPick). force: the file changed
+// (F7): its texture is made again even under the same name. why: the line when the choice changes (NULL: the start)
+static void PvStockChoose(int force, const char *why)
+{
+    PvStockIn in;
+    const char *path;
+    int kind, changed;
+    in.mine = PvPicFileState(g_pvMinePath, NULL, NULL, NULL);
+    in.mineBad = g_pvMineBad;
+    in.shipped = PvExists(g_pvShipPath);
+    kind = PvStockPick(&in);
+    path = kind == PVK_MINE ? g_pvMinePath : g_pvShipPath;
+    changed = kind != g_pvStockKind || !PvSamePath(path, g_pvStockPath);
+    if (changed || force) {
+        PvStockRelease();
+        strcpy_s(g_pvStockPath, sizeof g_pvStockPath, path);
+    }
+    if (why && changed && g_pvStockKind >= 0 && LogQuota(&g_pvQMine, 60))
+        Log("screen effects: the stock picture is now %s: %s (%s)", kPvkName[kind], kind == PVK_NONE ? "no file: SH4 Refined's own scene" :
+            PvBaseName(path), why);
+    g_pvStockKind = kind;
+    g_pvStockHave = kind != PVK_NONE;
+    if (in.mine != g_pvMineLast) {  // (a change of the user's picture: one line; no set at all says nothing)
+        char p[MAX_PATH];
+        int orphan = 0;
+        if (in.mine == PVMH_MISSING)
+            orphan = (PvlPath(g_pvMinePath, PVLK_HEAT, p, sizeof p) && PvExists(p) ? 1 << PVLK_HEAT : 0) |
+                     (PvlPath(g_pvMinePath, PVLK_SPIRIT, p, sizeof p) && PvExists(p) ? 1 << PVLK_SPIRIT : 0);
+        if ((in.mine != PVMH_OK && in.mine != PVMH_MISSING) || orphan) {
+            if (LogQuota(&g_pvQMine, 60))
+                Log("screen effects: your preview picture %s is not used: %s%s: %s", PvBaseName(g_pvMinePath), kPvmWhy[in.mine],
+                    orphan ? (orphan == 6 ? " (its heat and spirit layer files lie there alone)" : orphan & 2 ? " (its heat layer file lies there alone)" :
+                              " (its spirit layer file lies there alone)") : "",
+                    in.shipped ? "the shipped picture instead" : "SH4 Refined's own scene instead (no shipped picture either)");
+        }
+        g_pvMineLast = in.mine;
+    }
+}
+// PvInstall: F7's shot of the last session that was never let go (the game closed while F7 was held, or a crash) and
+// temp files of the set: removed
+static void PvMineLeftovers(void)
+{
+    const char *const pics[3] = { g_pvMineNewPath, g_pvMinePath, g_pvMineOldPath };
+    char p[MAX_PATH], t[MAX_PATH];
+    int i, k, n = 0;
+    for (i = 0; i < 3; ++i)
+        for (k = 0; k < 3; ++k) {
+            if (!PvSetPath(pics[i], k, p, sizeof p)) continue;
+            if (!i && DeleteFileA(p)) ++n;
+            if (_snprintf_s(t, sizeof t, _TRUNCATE, "%s.tmp", p) >= 0 && DeleteFileA(t)) ++n;
+        }
+    if (n) Log("screen effects: F7: %d file(s) of an unfinished shot or copy removed (%s, temp files): the game closed before it was in place",
+               n, PV_MINE_NEW_FILE);
+}
+// PvInstall (once: the marker [ScreenEffects] PreviewMineV=360): v3.59's F7 set in PreviewImage becomes the user's set
+static void PvMineMigrate(void)
+{
+    char m[16], src[MAX_PATH], dst[3][MAX_PATH];
+    PvMigIn in;
+    PvlU32 w = 0, h = 0;
+    int r, k, ok = 1, copied = 0, w2;
+    memset(&in, 0, sizeof in);
+    if (!g_pvMinePath[0]) return;
+    in.marked = PvIniRaw("PreviewMineV", m, sizeof m) && !strcmp(m, PV_MINE_MARK);
+    in.iniOk = !g_iniFallback;
+    for (k = 0; k < 3; ++k)
+        if (PvSetPath(g_pvMinePath, k, dst[k], MAX_PATH) && PvExists(dst[k])) in.mineAny = 1;
+    in.reserved = PvWriteRefused(g_fxPrevPath, 0);
+    in.prevPic = PvPicFileState(g_fxPrevPath, &w, &h, &in.stamp);
+    if (in.prevPic == PVMH_OK && in.stamp && !in.reserved) {
+        in.heatOk = PvLayFits(g_fxPrevPath, PVLK_HEAT, w, h, in.stamp);
+        in.spiritOk = PvLayFits(g_fxPrevPath, PVLK_SPIRIT, w, h, in.stamp);
+    }
+    r = PvMigrate(&in);
+    if (r == PVMG_DONE) return;
+    if (r == PVMG_WAIT) {
+        Log("screen effects: your own preview set: not looked for in PreviewImage: %s", kPvmgWhy[r]);
+        return;
+    }
+    if (r == PVMG_COPY) {  // the picture first, then its fitting layers (one stamp: a half copy never pairs wrong files)
+        for (k = 0; k < 3 && ok; ++k) {
+            if (k && !(k == PVLK_HEAT ? in.heatOk : in.spiritOk)) continue;
+            ok = PvSetPath(g_fxPrevPath, k, src, sizeof src) && PvSetPath(g_pvMinePath, k, dst[k], MAX_PATH) && PvCopyTo(src, dst[k]);
+            if (ok) copied |= 1 << k;
+        }
+        if (!ok) {
+            const DWORD e = GetLastError();
+            for (k = 0; k < 3; ++k)
+                if (copied & 1 << k) DeleteFileA(dst[k]);
+            Log("screen effects: your F7 picture %s could not be copied to %s (error %lu): nothing kept; tried again at the next start",
+                PvBaseName(g_fxPrevPath), PV_MINE_FILE, e);
+            return;
+        }
+    }
+    w2 = PvIniWrite("PreviewMineV", PV_MINE_MARK);
+    if (r == PVMG_COPY)
+        Log("screen effects: your F7 picture %s (stamp %08lX, %s) is now your own preview set %s (copied once, v3.60; %s stays "
+            "PreviewImage)%s", PvBaseName(g_fxPrevPath), (unsigned long)in.stamp, PvLayWord(copied), PV_MINE_FILE, PvBaseName(g_fxPrevPath),
+            w2 ? "" : "; the marker PreviewMineV=" PV_MINE_MARK " could not be written (not copied again: the set is there)");
+    else
+        LogV("screen effects: your own preview set: nothing copied from %s: %s (the marker PreviewMineV=%s %s)",
+             g_fxPrevPath[0] ? PvBaseName(g_fxPrevPath) : "PreviewImage", in.prevPic != PVMH_OK && r == PVMG_NONE ? kPvmWhy[in.prevPic] :
+             kPvmgWhy[r], PV_MINE_MARK, w2 ? "written" : "NOT written");
+}
+// F7's shot let go: SH4Refined_preview_mine_new.* in place as the user's set (the picture first, then each layer; a layer
+// the shot has not: the old one of that name removed)
+static void PvMineCommit(void)
+{
+    char np[3][MAX_PATH], mp[3][MAX_PATH];
+    int k, ok, lay = 0;
+    DWORD e = 0;
+    g_pvPend = 0;
+    for (k = 0; k < 3; ++k)
+        if (!PvSetPath(g_pvMineNewPath, k, np[k], MAX_PATH) || !PvSetPath(g_pvMinePath, k, mp[k], MAX_PATH)) return;
+    ok = MoveFileExA(np[0], mp[0], MOVEFILE_REPLACE_EXISTING) != 0;
+    if (!ok) e = GetLastError();
+    for (k = 1; k < 3; ++k) {
+        if (!ok) {
+            DeleteFileA(np[k]);
+        } else if (PvExists(np[k])) {
+            if (MoveFileExA(np[k], mp[k], MOVEFILE_REPLACE_EXISTING)) lay |= 1 << k;
+            else DeleteFileA(np[k]), DeleteFileA(mp[k]);  // (the old one does not fit the new picture's stamp anyway)
+        } else {
+            DeleteFileA(mp[k]);  // (the old shot's layer)
+        }
+    }
+    if (!ok) {
+        DeleteFileA(np[0]);
+        QsSay("Preview picture not saved", 0);
+        if (LogQuota(&g_pvQMine, 60))
+            Log("screen effects: F7: the shot could not be put in place as %s (error %lu): your set stays as it was", PV_MINE_FILE, e);
+        return;
+    }
+    g_pvMineBad = 0;  // (a new file: tried again)
+    g_pvMineLast = -1;
+    PvStockChoose(1, "F7");
+    QsSay("Preview picture saved", 1);
+    if (LogQuota(&g_pvQMine, 60))
+        Log("screen effects: F7: your preview picture is in place: %s (%ux%u, %s); Preview Stock and Live's title menu show it", PV_MINE_FILE,
+            g_pvPendW, g_pvPendH, PvLayWord(lay));
+}
+static void PvMineDiscard(void)  // F7's waiting shot dropped (held 2 s)
+{
+    char p[MAX_PATH];
+    int k;
+    g_pvPend = 0;
+    for (k = 0; k < 3; ++k)
+        if (PvSetPath(g_pvMineNewPath, k, p, sizeof p)) DeleteFileA(p);
+}
+// F7 held 2 s: the user's set moved aside to SH4Refined_preview_mine_old.* (one backup, one set), the shipped picture shows
+static void PvMineClear(int dropped)
+{
+    char mp[3][MAX_PATH], op[3][MAX_PATH];
+    int k, had = 0, moved = 0, failed = 0;
+    for (k = 0; k < 3; ++k) {
+        if (!PvSetPath(g_pvMinePath, k, mp[k], MAX_PATH) || !PvSetPath(g_pvMineOldPath, k, op[k], MAX_PATH)) return;
+        if (PvExists(mp[k])) had |= 1 << k;
+    }
+    if (!(had & 1)) {  // (no picture of yours: an older backup stays as it is; layer files alone are of no use: removed)
+        for (k = 1; k < 3; ++k)
+            if (had & 1 << k) DeleteFileA(mp[k]);
+        QsSay("No picture of yours to remove", 1);
+        if (LogQuota(&g_pvQMine, 60))
+            Log("screen effects: F7 held %u s: you have no preview picture of your own%s: the %s shows", PV_HOLD_MS / 1000u,
+                dropped ? " (the shot just taken dropped)" : "", g_pvStockKind == PVK_SHIPPED ? "shipped picture" : "SH4 Refined's own scene");
+        return;
+    }
+    for (k = 0; k < 3; ++k) {
+        if (!(had & 1 << k)) {
+            DeleteFileA(op[k]);  // (an older backup's file of this kind: not this set's)
+        } else if (MoveFileExA(mp[k], op[k], MOVEFILE_REPLACE_EXISTING)) {
+            moved |= 1 << k;
+        } else {  // v3.60 V360-004: never delete a file whose move failed (it would be in neither set); the picture's failure stops the clear
+            failed |= 1 << k;
+            if (k == 0) break;  // (its layers stay beside it: the set stays whole)
+        }
+    }
+    if (failed & 1) g_pvMineBad = 1;  // (the picture is still there: not shown this session)
+    PvStockChoose(1, "F7 held");
+    QsSay(g_pvStockKind == PVK_SHIPPED ? "Shipped preview picture back" : "Your preview picture removed", 1);
+    if (LogQuota(&g_pvQMine, 60))
+        Log("screen effects: F7 held %u s: your preview picture set moved aside to %s (%d of %d file(s)%s%s): the %s shows", PV_HOLD_MS / 1000u,
+            PV_MINE_OLD_FILE, (moved & 1) + (moved >> 1 & 1) + (moved >> 2 & 1), (had & 1) + (had >> 1 & 1) + (had >> 2 & 1),
+            failed ? "; some could not be moved or removed" : "", dropped ? "; the shot just taken dropped" : "",
+            g_pvStockKind == PVK_SHIPPED ? "shipped picture" : g_pvStockKind == PVK_MINE ? "old picture (it could not be moved)" :
+            "SH4 Refined's own scene (no shipped picture)");
+}
+// screenfx.inc FxPreviewKeyFrame: F7's working picture ("" = F7 saves nothing)
+static const char *PvF7Path(void) { return g_pvMineNewPath; }
+static void PvF7Pressed(void) { PvKeyPress(&g_pvKey, GetTickCount()); }  // the press (play): the hold starts
+// FxPreviewKeyFrame, after the shot: ok = its picture written (SH4Refined_preview_mine_new.dds): its layers beside it, then
+// it waits for the key to be let go (PvF7Hold)
+static void PvF7Shot(int ok, int due, UINT ow, UINT oh)
+{
+    if (!ok) {
+        InterlockedExchange(&g_pvF7Frame, -10);
+        QsSay("Preview picture not saved", 0);
+        if (LogQuota(&g_pvQF7, 40))
+            Log("screen effects: F7: no picture saved (the frame could not be read back, or %s could not be written: see above)", PV_MINE_NEW_FILE);
+        return;
+    }
+    PvF7Layers(due, ow, oh);
+    g_pvPend = 1, g_pvPendW = ow, g_pvPendH = oh;
+}
+// PvFrameEnd, every frame while F7 is held or a shot waits
+static void PvF7Hold(void)
+{
+    int down, act;
+    if (!g_pvKey.held && !g_pvPend) return;
+    down = g_pvKey.held && g_fxKeyVk && (GetAsyncKeyState(g_fxKeyVk) & 0x8000) != 0 && GetForegroundWindow() == g_hwnd;
+    act = PvKeyStep(&g_pvKey, down, g_pvPend, GetTickCount());
+    if (act == PVKA_CLEAR) {
+        const int dropped = g_pvPend;
+        g_pvF7Armed = 0;  // (a press still armed for its frame: dropped too)
+        InterlockedExchange(&g_pvF7Frame, -10);
+        if (g_pvPend) PvMineDiscard();
+        PvMineClear(dropped);
+    } else if (act == PVKA_DISCARD) {
+        PvMineDiscard();
+    } else if (act == PVKA_COMMIT) {
+        PvMineCommit();
+    }
+}
+// the backdrop's name in the page's lines (the stock picture says whose it is)
+static const char *PvBackName(int back)
+{
+    if (back == PVB_STOCKPIC && g_pvStockKind == PVK_MINE) return "your picture (" PV_MINE_FILE ")";
+    return back >= 0 && back < PVB_N ? kPvBack[back] : "?";
+}
 // FxBackdropC: what the page shows (PVB_*) and its picture (the pause's, the stock one or PreviewImage); each file is
 // loaded only when it decides (preview_sim.h PvBackNeeds*). v3.58 PV358: by Preview (v3.56: PreviewScene, no pause)
 static int PvBackPick(void *dev, void **tex, UINT *pw, UINT *ph, int *pause)
@@ -1099,7 +1483,7 @@ static int PvShStillBack(void *dev)
     if ((g_fxFrame - g_pvShSeen > 2 || g_fxFrame < g_pvShSeen || back != g_pvShWhat) && LogQuota(&g_pvQSh, 40))  // (once an opening)
         Log("screen effects: the Shadows page's preview: Preview %s: the still picture alone: %s (the split shadows only over a paused "
             "game, Live)", kPvModeName[(unsigned)g_pvMode < PVM_N ? g_pvMode : PVM_DEFAULT],
-            back >= 0 && back < PVB_N ? kPvBack[back] : "?");
+            PvBackName(back));  // v3.60 PV360: yours / the shipped one
     g_pvShWhat = back, g_pvShSeen = g_fxFrame;
     g_pvShDrew = drawn ? g_fxFrame : -1;
     return drawn;
@@ -1159,7 +1543,8 @@ static int PvSceneLayer(void *dev, int heat)  // the title scene's own heat / sp
 }
 static void PvPageNote(int lay, int f, int how)
 {
-    const int key = (int)g_pvFs << 20 | lay << 16 | f << 8 | (g_pvBackFrame == g_fxFrame ? g_pvBack + 1 : 0) << 4 | how;  // v3.58 PV358: + the strength
+    const int fsNow = PvFsNow();  // v3.60 FQ360: the strength in use (the floor)
+    const int key = fsNow << 20 | lay << 16 | f << 8 | (g_pvBackFrame == g_fxFrame ? g_pvBack + 1 : 0) << 4 | how;  // v3.58 PV358: + the strength
     char what[160];
     if (key == g_pvNoteKey || !LogQuota(&g_pvQPage, 60)) return;
     g_pvNoteKey = key;
@@ -1178,10 +1563,10 @@ static void PvPageNote(int lay, int f, int how)
     } else
         what[0] = 0;
     Log("screen effects: the Effects page's preview: %s over %s%s%s%s", kFxName[FX_FILTER][f >= 0 && f < FX_FILTERS ? f : 0],
-        g_pvBackFrame == g_fxFrame && g_pvBack >= 0 && g_pvBack < PVB_N ? kPvBack[g_pvBack] : "the paused scene (the pause menu)", what,
+        g_pvBackFrame == g_fxFrame && g_pvBack >= 0 && g_pvBack < PVB_N ? PvBackName(g_pvBack) : "the paused scene (the pause menu)", what,  // v3.60 PV360: PvBackName
         how == 0 && lay != PVP_NONE ? " (the layer could not be drawn)" : "",
-        f > 0 && g_pvFs != PVS_HIGH ? (g_pvFs == PVS_LOW ? " (Filter Strength Low)" : g_pvFs == PVS_MEDIUM ? " (Filter Strength Medium)" :
-                                       " (Filter Strength Ultra)") : "");  // v3.58 PV358
+        f > 0 && fsNow != PVS_HIGH ? (fsNow == PVS_LOW ? " (Filter Strength Low)" : fsNow == PVS_MEDIUM ? " (Filter Strength Medium)" :
+                                      " (Filter Strength Ultra)") : "");  // v3.58 PV358  // v3.60 FQ360: the strength in use
 }
 // where 0: the Effects page (FxBackdropFilter, after FxPass(0)); 1: a pause frame over the frozen copy whose filter was
 // changed in Options (FxBackdropFrame, after FxPass(3); the clean pause picture is its backdrop)
@@ -1237,17 +1622,18 @@ static void PvFrameEnd(void)
         g_pvPageWas = shown;
         if (!shown) g_pvNoteKey = -1, g_pvFireFrame = -10;  // the next opening logs its preview again, a fresh fire
         if (!shown) PvLayFree();  // v3.59 PV359: the picture's layer goes with the page (read again at the next opening)
-        if (shown && !g_pvStockTex && g_pvStockHave <= 0) {  // v3.58 PV358: a file placed since: tried again (an unreadable one is not)
-            g_pvStockFailed = 0;
-            PvStockCheck();
+        if (shown) {
+            if (!g_pvStockTex && g_pvStockHave <= 0) g_pvStockFailed = 0;  // v3.58 PV358: a file placed since: tried again (an unreadable one is not)
+            PvStockChoose(0, "a page opened");  // v3.60 PV360: yours (made, removed or damaged since), else the shipped one (was PvStockCheck)
         }
     }
+    PvF7Hold();  // v3.60 PV360: F7 let go: its shot in place; held 2 s: the shipped picture
     if (g_pvOffNoted >= 0 && g_lpage != g_pvOffNoted && g_pending != g_pvOffNoted) g_pvOffNoted = -1;  // v3.58 PV358: a page left: its Off line again next time
-    if (g_pvFsRt.tex && !PvFsNeedsCopy((int)g_pvFs, g_fx[FX_FILTER] > 0)) {  // v3.58 PV358: Filter Strength back to High / Ultra (or Filter None): the copy goes
+    if (g_pvFsRt.tex && !PvFsNeedsCopy(PvFsNow(), g_fx[FX_FILTER] > 0)) {  // v3.60 FQ360: the strength in use  // v3.58 PV358: Filter Strength back to High / Ultra (or Filter None): the copy goes
         __try {
             PvRtFree(&g_pvFsRt);
             g_pvFsArmed = -1;
-            LogV("screen effects: Filter Strength %s: its plain copy released (the preview's now %.1f MB)", kPvFsName[(int)g_pvFs % PVS_N], ShMb(g_pvVram));
+            LogV("screen effects: Filter Strength %s: its plain copy released (the preview's now %.1f MB)", kPvFsName[PvFsNow()], ShMb(g_pvVram));  // v3.60 FQ360
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             memset(&g_pvFsRt, 0, sizeof g_pvFsRt);
         }
@@ -1286,7 +1672,7 @@ static int PvFsFam(int f)
 static int PvFsLookApply(FxLook *L, int f)
 {
     PvFsLookV v;
-    if (f <= 0 || f >= FX_FILTERS || g_pvFs != PVS_ULTRA) return 0;
+    if (f <= 0 || f >= FX_FILTERS || PvFsFor(f) != PVS_ULTRA) return 0;  // v3.60 FQ360: the strength in use
     v.fam = PvFsFam(f);
     v.mix = L->mix, v.con = L->con, v.bri = L->bri, v.px = L->px, v.vig = L->vig, v.scan = L->scan, v.mask = L->mask;
     v.grain = L->grain, v.flicker = L->flicker;
@@ -1297,7 +1683,7 @@ static int PvFsLookApply(FxLook *L, int f)
 }
 static void PvFsConstsApply(int f, float c[][4])
 {
-    const int fam = f > 0 && f < FX_FILTERS ? PvFsFam(f) : PVT_OTHER, v = (int)g_pvFs;
+    const int fam = f > 0 && f < FX_FILTERS ? PvFsFam(f) : PVT_OTHER, v = PvFsFor(f);  // v3.60 FQ360: the strength in use
     int r, k;
     if (v != PVS_ULTRA) return;
     for (r = 0; r < FX_NPSC; ++r)
@@ -1310,7 +1696,7 @@ static void PvFsGrab(void *dev, int f)
     void *rt = NULL;
     FxSurfDesc8 d;
     int made = 0, ok = 0;
-    if (!PvFsNeedsCopy((int)g_pvFs, f > 0) || g_pvFsFails >= 3 || !dev) return;
+    if (!PvFsNeedsCopy(PvFsFor(f), f > 0) || g_pvFsFails >= 3 || !dev) return;  // v3.60 FQ360: the strength in use
     if (!g_shOn) return;  // (no device-reset hook: a DEFAULT-pool target of ours would fail the game's Reset; the filter shows at High)
     __try {
         PvDevCheck(dev);
@@ -1327,14 +1713,14 @@ static void PvFsGrab(void *dev, int f)
     g_pvFsArmed = ok ? g_fxFrame : -1;
     if (!ok && ++g_pvFsFails && LogQuota(&g_pvFsQ, 4))
         Log("screen effects: Filter Strength %s: the plain picture could not be copied (%d of 3%s): this frame shows the filter at High",
-            kPvFsName[(int)g_pvFs % PVS_N], g_pvFsFails, g_pvFsFails >= 3 ? "; High for the rest of the session" : "");
+            kPvFsName[PvFsFor(f)], g_pvFsFails, g_pvFsFails >= 3 ? "; High for the rest of the session" : "");  // v3.60 FQ360
 }
 // FxPass after its overlays / GvPass after its edge world (before the hot bodies, the ghosts and the fires): the plain
 // picture of this frame back over the filter at 1 - k
 static void PvFsMix(void *dev)
 {
     FxSaved sv;
-    const float a = PvFsMixAlpha((int)g_pvFs);
+    const float a = PvFsMixAlpha(PvFsNow());  // v3.60 FQ360: the strength in use (a special filter: High, no mix)
     if (g_pvFsArmed != g_fxFrame || !dev) return;
     g_pvFsArmed = -1;  // (once: a second pass in this frame takes its own copy)
     if (!(a > 0.0f) || !g_pvFsRt.tex || !FxSave(dev, &sv, 0)) return;
@@ -1361,7 +1747,7 @@ static void PvFsMix(void *dev)
 // OLS_PREVIEW, by their inputs). Texts MSG_V58 + 16 .. 31 (PV358's ids); the value lines come from the plan (vlines.inc
 // answers them while the getter answers the row's line); Filter Strength is grey with Filter None (look.inc LKR_FILTER).
 enum { PVX_FS_L, PVX_FS_D, PVX_FS_V0, PVX_PV_L = PVX_FS_V0 + PVS_N, PVX_PV_D, PVX_PV_V0, PVX_PV_NOFILE = PVX_PV_V0 + PVM_N,
-       PVX_FILTER, PVX_N };
+       PVX_FILTER, PVX_PV_MINE, PVX_PV_SHIP, PVX_PV_LIVEMINE, PVX_N };  // v3.60 PV360: + Stock yours / shipped, Live yours (V58 + 29 .. 31)
 typedef char PvTextsFit[PVX_N <= 16 ? 1 : -1];  // PV358's V58 + 16 .. 31
 static BYTE g_pvTxt[PVX_N][128];
 static DWORD g_pvFsIds[PVS_N], g_pvModeIds[PVM_N];
@@ -1372,8 +1758,19 @@ static const BYTE *PvText(int id)
     static const BYTE kEmpty[4] = { 0x00, 0x80, 0xFF, 0xFF };
     return i >= 0 && i < PVX_N && g_pvTxt[i][1] == 0x80 ? g_pvTxt[i] : kEmpty;
 }
+// v3.60 FQ360: the floor's line, MSG_V60 + 16 .. 31 (FQ360's ids; sh4windowmod.c MsgText asks FqText)
+enum { FQX_FS_FLOOR, FQX_N };
+typedef char FqTextsFit[FQX_N <= 16 ? 1 : -1];
+static BYTE g_fqTxt[FQX_N][128];
+static const BYTE *FqText(int id)
+{
+    const int i = id - (MSG_V60 + 16);
+    static const BYTE kEmpty[4] = { 0x00, 0x80, 0xFF, 0xFF };
+    return i >= 0 && i < FQX_N && g_fqTxt[i][1] == 0x80 ? g_fqTxt[i] : kEmpty;
+}
 static void PvTexts(void)
 {
+    Encode(g_fqTxt[FQX_FS_FLOOR], 128, OLW_FS_FLOOR_HIGH);  // v3.60 FQ360
     static const char *const kFs[PVS_N] = { OLW_EFFECTS_FILTER_STRENGTH_V_LOW, OLW_EFFECTS_FILTER_STRENGTH_V_MEDIUM,
                                             OLW_EFFECTS_FILTER_STRENGTH_V_HIGH, OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA };
     static const char *const kMode[PVM_N] = { OLW_EFFECTS_PREVIEW_V_OFF, OLW_EFFECTS_PREVIEW_V_STOCK, OLW_EFFECTS_PREVIEW_V_LIVE };
@@ -1387,6 +1784,22 @@ static void PvTexts(void)
     for (v = 0; v < PVS_N; ++v) Encode(g_pvTxt[PVX_FS_V0 + v], 128, kFs[v]), g_pvFsIds[v] = MSG_V58 + 16 + PVX_FS_V0 + v;
     for (v = 0; v < PVM_N; ++v) Encode(g_pvTxt[PVX_PV_V0 + v], 128, kMode[v]), g_pvModeIds[v] = MSG_V58 + 16 + PVX_PV_V0 + v;
     g_pvFilterF = -1;
+    g_pvModeKey = -1;  // v3.60 PV360: the Preview row's own lines made again (PvModeLines)
+}
+// v3.60 PV360: the Preview row's lines that name the stock picture (yours / the shipped one), with the PreviewKey's number
+static void PvModeLines(void)
+{
+    char s[128];
+    const int key = g_fxKeyVk >= VK_F1 && g_fxKeyVk <= VK_F12 ? g_fxKeyVk - VK_F1 + 1 : 0;
+    if (key == g_pvModeKey) return;
+    g_pvModeKey = key;
+    if (key) sprintf_s(s, sizeof s, OLW_PV_STOCK_MINE, key);
+    else strcpy_s(s, sizeof s, OLW_PV_STOCK_MINE_NOKEY);
+    Encode(g_pvTxt[PVX_PV_MINE], 128, s);
+    if (key) sprintf_s(s, sizeof s, OLW_PV_STOCK_SHIPPED, key);
+    else strcpy_s(s, sizeof s, OLW_PV_STOCK_SHIPPED_NOKEY);
+    Encode(g_pvTxt[PVX_PV_SHIP], 128, s);
+    Encode(g_pvTxt[PVX_PV_LIVEMINE], 128, OLW_PV_LIVE_MINE);
 }
 static void PvFsSet(int v, int save)
 {
@@ -1402,7 +1815,8 @@ static void PvFsSet(int v, int save)
             Log("screen effects: [ScreenEffects] FilterStrength=%s: %s could not be written to SH4Refined.ini (error %lu): this session only",
                 kPvFsName[v], fail, GetLastError());
     }
-    LogV("screen effects: Filter Strength %s (Filter %s)", kPvFsName[v], kFxName[FX_FILTER][(unsigned)g_fx[FX_FILTER] < FX_FILTERS ? (int)g_fx[FX_FILTER] : 0]);
+    LogV("screen effects: Filter Strength %s (Filter %s%s)", kPvFsName[v], kFxName[FX_FILTER][(unsigned)g_fx[FX_FILTER] < FX_FILTERS ? (int)g_fx[FX_FILTER] : 0],
+         PvFsNow() != v ? ": in use High, the special filters' floor" : "");  // v3.60 FQ360
 }
 static void PvModeSet(int v, int save)
 {
@@ -1415,13 +1829,16 @@ static void PvModeSet(int v, int save)
                 GetLastError());
     }
     g_pvNoteKey = -1, g_pvOffNoted = -1;  // the page logs what it shows now
-    LogV("screen effects: Preview %s (the stock picture %s)", kPvModeName[v], g_pvStockHave > 0 ? "present" : "missing");
+    LogV("screen effects: Preview %s (the stock picture %s)", kPvModeName[v], g_pvStockHave > 0 ? (g_pvStockKind == PVK_MINE ? "present: yours" :
+         "present: the shipped one") : "missing");  // v3.60 PV360: whose
 }
-static int __cdecl PvFsGet(void) { return (unsigned)g_pvFs < PVS_N ? (int)g_pvFs : PVS_DEFAULT; }
+static int __cdecl PvFsGet(void) { return PvFsNow(); }  // v3.60 FQ360: the value in use (a special filter: High or Ultra)
 static int __cdecl PvModeGet(void) { return (unsigned)g_pvMode < PVM_N ? g_pvMode : PVM_DEFAULT; }
 static int __cdecl PvFsIn(BYTE *cfg, int count)
 {
-    const int v = StepValue(PvFsGet(), count);
+    const int shown = PvFsGet();
+    // v3.60 FQ360: under a special filter the arrows pick High / Ultra only (fq_sim.h FqFsPick); the pick is stored
+    const int v = FqFsPick(shown, StepValue(shown, count), PvFsSpecial((int)g_fx[FX_FILTER]), g_pvFsFloorOn);
     (void)cfg;
     if (v >= 0) PvFsSet(v, 1);
     return 0;
@@ -1433,10 +1850,20 @@ static int __cdecl PvModeIn(BYTE *cfg, int count)
     if (v >= 0) PvModeSet(v, 1);
     return 0;
 }
-static int __cdecl PvFsDesc(void) { return MSG_V58 + 16 + PVX_FS_D; }  // the row's line (vlines.inc: each value's own)
+static int __cdecl PvFsDesc(void)  // the row's line (vlines.inc: each value's own)
+{   // v3.60 FQ360: High under a special filter says why it is the floor (the plan's EXTRA line; Ultra keeps its own)
+    if (g_pvFsFloorOn && PvFsSpecial((int)g_fx[FX_FILTER]) && PvFsNow() == PVS_HIGH) return MSG_V60 + 16 + FQX_FS_FLOOR;
+    return MSG_V58 + 16 + PVX_FS_D;
+}
+// v3.60 PV360: Stock says which picture it shows (yours / the shipped one), Live says yours (its title menu)
 static int __cdecl PvModeDesc(void)  // Stock without the file says so; else the row's line (vlines.inc: each value's own)
 {
-    return MSG_V58 + 16 + (g_pvMode == PVM_STOCK && g_pvStockHave == 0 ? PVX_PV_NOFILE : PVX_PV_D);
+    if (g_pvMode == PVM_STOCK && g_pvStockHave == 0) return MSG_V58 + 16 + PVX_PV_NOFILE;
+    if (g_pvMode == PVM_STOCK || (g_pvMode == PVM_LIVE && g_pvStockKind == PVK_MINE && g_pvStockHave > 0)) {  // v3.60 PV360
+        PvModeLines();
+        return MSG_V58 + 16 + (g_pvMode == PVM_LIVE ? PVX_PV_LIVEMINE : g_pvStockKind == PVK_MINE ? PVX_PV_MINE : PVX_PV_SHIP);
+    }
+    return MSG_V58 + 16 + PVX_PV_D;
 }
 static int PvBuildRows(DWORD *rows, int row0)
 {

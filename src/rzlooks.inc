@@ -291,6 +291,9 @@ static int RzlGhostRec(unsigned id, int stage, int room, const float *spot, int 
         int rule;
         if (!st || *(const unsigned *)(r + 0x20) != id) continue;
         rule = RzgRecRule(st, *(const float *)(r + 0x3C), (signed char)r[0x36], (signed char)r[0x37], stage, room);
+        // v3.60 EF360: not at the room load right after a save was applied (WV_LOAD): the save's record stays where the
+        // victim was (the game puts it back there half the time, 0x482590, as in the stock game); the log says "none"
+        if (rule == RZG_REC_MOVE && move && spot && WvKind() == WV_LOAD) rule = RZG_REC_NONE;
         if (rule == RZG_REC_MOVE && move && spot) {
             __declspec(align(16)) float in[4], out[4];
             in[0] = spot[0], in[1] = spot[1], in[2] = spot[2], in[3] = *(const float *)(r + 0x0C);
@@ -307,6 +310,27 @@ static int RzlGhostRec(unsigned id, int stage, int room, const float *spot, int 
         how = RzgRecWorse(how, rule);
     }
     return how;
+}
+// v3.60 EF360 (QA 10, LOGCHECK_v359 5): at the room load right after a save was applied, a victim's standing record here
+// (the save wrote it where the victim was) is where its placement goes too: the game's 50 % roll (0x482590) then puts it
+// there either way (from its record, or fresh at its placement). 1 = at holds that spot (world)
+static int g_ecVicAtSave;  // this session: victims put at the save's spot
+static int EcVictimRecAt(unsigned id, int stage, int room, float *at)
+{
+    BYTE *r = ENM_RECORDS;
+    int i;
+    for (i = 0; i < 64; ++i, r += 0x50) {
+        __declspec(align(16)) float in[4], out[4];
+        const int st = *(const short *)(r + 0x26);
+        if (!st || *(const unsigned *)(r + 0x20) != id) continue;
+        if (RzgRecRule(st, *(const float *)(r + 0x3C), (signed char)r[0x36], (signed char)r[0x37], stage, room) != RZG_REC_MOVE) return 0;
+        memcpy(in, r, 16);
+        ENM_FROM_REC(out, in);
+        if (!RzgFinite3(out)) return 0;
+        memcpy(at, out, 12);
+        return 1;
+    }
+    return 0;
 }
 static void RzlGhostsBeforeC(int room, int d)
 {
@@ -356,6 +380,7 @@ static void RzlGhostsBeforeC(int room, int d)
         const RzgMover *m = &R.m[i];
         RzgPickIn in;
         int nv = 0, nt = 0, n0, near1 = 0, rec, boxed = 0;  // v3.56 RE356: + boxed
+        int atSave = 0;                                        // v3.60 EF360
         for (k = 0; k < 3; ++k) base[k] = RzgF(m->pos[k]);
         if (o < (int)sizeof list - 160)
             o += sprintf_s(list + o, sizeof list - o, "%s%08X %02X v%u %.0f %.0f %.0f", i ? "; " : "", m->id, m->type,
@@ -374,7 +399,13 @@ static void RzlGhostsBeforeC(int room, int d)
         in.stock = (const float(*)[3])R.spot, in.nStock = R.nspot;
         in.player = pp, in.taken = (const float(*)[3])taken, in.nTaken = nTaken;
         in.ghosts = (const float(*)[3])ghosts, in.nGhosts = nGhosts;  // v3.50 RL350
-        {  // v3.56 RE356: Spawn Site: anywhere in the room's box in x / y / z (spawnsite.inc SsGhostSite); else v3.50's rings
+        if (WvKind() == WV_LOAD && recHow[i] == RZG_REC_MOVE && EcVictimRecAt(m->id, stage, room, out)) {  // v3.60 EF360
+            boxed = 1, nv = 1, nt = 1, atSave = 1;
+            SsTake(out);
+            ++g_ecVicAtSave;
+            if (o < (int)sizeof list - 60) o += sprintf_s(list + o, sizeof list - o, " at the save's spot (after a load)");
+        }
+        if (!atSave) {  // v3.56 RE356: Spawn Site: anywhere in the room's box in x / y / z (spawnsite.inc SsGhostSite); else v3.50's rings
             int sw[SSW_N], j;
             memset(sw, 0, sizeof sw);
             boxed = SsGhostSite(stage, half, room, m->n, 1, base, floor0 - base[1], (const float(*)[3])ghosts, nGhosts, out, sw);

@@ -69,6 +69,12 @@ EXTRA = [
     ('OLW_SND_WIDTH_STOCK', 'D', "No width with the game's own pan."),  # v3.57 OLP1
     ('OLW_SND_REV_NOPROBE', 'D', 'No reverb on this sound device. See SH4Refined.log.'),  # v3.57 OLP1
     ('OLW_SND_DEVICE_NEW', 'D', 'New sound device: restart the game to use it.'),  # v3.56 SD356 (Sound Mode's line)
+    # v3.60 SD360: Sound > Audio Device's run-time lines (%s = a device's short name, 13 characters at most)
+    ('OLW_SNDDEV_NOW', 'D', "Default: Windows' default, now %s."),  # v3.60 SD360
+    ('OLW_SNDDEV_START', 'D', "Default: Windows' default when the game starts."),  # v3.60 SD360 (FollowDevice=0)
+    ('OLW_SNDDEV_NEXT', 'D', '%s: used from the next start.'),  # v3.60 SD360 (FollowDevice=0)
+    ('OLW_SNDDEV_ABSENT', 'D', "%s: not connected; sound on Windows' default."),  # v3.60 SD360
+    ('OLW_SNDDEV_FAILED', 'D', '%s: could not be opened. See SH4Refined.log.'),  # v3.60 SD360
     ('OLW_FONT_MISSING', 'D', 'Font not loaded: stock shown. See SH4Refined.log.'),  # v3.57 OLP1
     ('OLW_FONT_FAILED', 'D', 'HD font failed: next start. See SH4Refined.log.'),  # v3.57 OLP1
     ('OLW_REND_16BIT', 'D', '16-bit Direct3D 11: more lag, AMD only. Next start.'),
@@ -115,6 +121,13 @@ EXTRA34 = [
     ('OLW_T_DOF', 'T', 'Depth of Field'),
     ('OLW_L_BLUR_STRENGTH', 'L', 'Blur Strength'),  # v3.58 PV358: the record's own label (the layout calls it Strength in its folder)  # v3.58 PV358: Effects > Depth of Field (the folder's page title, the leaf)
     ('OLW_PV_STOCK_NOFILE', 'D', "Stock: no picture file; Refined's own scene."),  # v3.58 PV358: Preview Stock without the file
+    ('OLW_FS_FLOOR_HIGH', 'D', 'High: special filters use High or Ultra.'),  # v3.60 FQ360: Filter Strength's High under a special filter
+    # v3.60 PV360: Preview's lines that say which picture Stock shows (preview.inc PvModeLines; %d = the PreviewKey's number)
+    ('OLW_PV_STOCK_MINE', 'D', 'Stock: your picture; hold F%d for the shipped one.'),  # v3.60 PV360
+    ('OLW_PV_STOCK_MINE_NOKEY', 'D', 'Stock: your own picture, also in a pause.'),  # v3.60 PV360: PreviewKey=None
+    ('OLW_PV_STOCK_SHIPPED', 'D', 'Stock: the shipped picture; press F%d for yours.'),  # v3.60 PV360
+    ('OLW_PV_STOCK_SHIPPED_NOKEY', 'D', 'Stock: the shipped picture, also in a pause.'),  # v3.60 PV360: PreviewKey=None
+    ('OLW_PV_LIVE_MINE', 'D', 'Live: your picture; a pause shows its scene.'),  # v3.60 PV360: Live with your picture
 ]
 EXTRA += EXTRA34
 KIND_CHAR = {'value': 'v', 'bar': 'b', 'folder': 'f', 'combo': 'c', 'screen': 's', 'action': 'a', 'info': 'i'}

@@ -1368,8 +1368,53 @@ static void TestPin359(void)
     Check(EnmBodyRecord(0x0B, 0x11, st, st), "the Patient's 0x0B is its death: a body (as v3.58; never revived by type)");
 }
 
+// v3.60 EN360: the 10:40 crash: a pinned ghost let in by the gate in a room without its files (boneless model, NULL IK)
+static void TestPin360(void)
+{
+    const int st = 5;
+    // the user's case: FFFF0009 (0D v1) followed into 5:5 (type 0D not in 5:5's list), pinned there, out to 5:4 and back
+    Check(EnmPinNeedFiles(1, 0x0B, 0x0D, st, 5, st, 5, 1, 0), "room load: pinned 0D in 5:5, its pin here, not resident: load its files");
+    Check(!EnmPinNeedFiles(1, 0x0B, 0x0D, st, 5, st, 5, 1, 1), "already resident (its zone's room, or loaded): nothing to load");
+    Check(!EnmPinNeedFiles(0, 0x0B, 0x0D, st, 5, st, 5, 1, 0), "PinnedGhostsStay=0 (no gate): nothing to load (v3.58)");
+    Check(!EnmPinNeedFiles(1, 0x0B, 0x0D, st, 5, st, 5, 0, 0), "its Sword pulled out: not let in, nothing to load");
+    Check(!EnmPinNeedFiles(1, 0x0A, 0x0C, st, 5, st, 5, 1, 0), "down, not pinned: the game's own rule, nothing to load");
+    Check(!EnmPinNeedFiles(1, 0x0B, 0x0A, st, 5, st, 5, 1, 0), "a monster's body (0x0B of a dog): no ghost, nothing to load");
+    Check(!EnmPinNeedFiles(1, 0x0B, 0x0D, st, 4, st, 5, 1, 0) && !EnmPinNeedFiles(1, 0x0B, 0x0D, 4, 5, st, 5, 1, 0),
+          "a record of another room or stage: nothing to load here");
+    // the gate: let in only with the files resident (the crash: let in without them)
+    Check(EnmPinLetIn(0, 0, 0x0B, 0x0D, st, 5, st, 5, 5, 1, 1) == ENM_PIN_IN, "pinned with its Sword and its files: made pinned");
+    Check(EnmPinLetIn(0, 0, 0x0B, 0x0D, st, 5, st, 5, 5, 1, 0) == ENM_PIN_NOFILES, "pinned, no files: the stock no (never a boneless ghost)");
+    Check(EnmPinLetIn(0, 0, 0x0B, 0x0C, st, 5, st, 5, 5, 1, 0) == ENM_PIN_NOFILES, "FFFF0002 (0C v0), the second one: same");
+    Check(EnmPinLetIn(1, 0, 0x0B, 0x0D, st, 26, st, 26, 26, 1, 0) == ENM_PIN_STOCK, "the stock yes: untouched (its room's own files)");
+    Check(EnmPinLetIn(0, 1, 0x0B, 0x0D, st, 5, st, 5, 5, 1, 1) == ENM_PIN_STOCK, "a story refusal: the stock no");
+    Check(EnmPinLetIn(0, 0, 0x0B, 0x0D, st, 5, st, 5, 5, 0, 1) == ENM_PIN_STOCK, "its Sword gone: the stock no");
+    Check(EnmPinLetIn(0, 0, 0x0B, 0x0D, st, 5, st, 5, 4, 1, 1) == ENM_PIN_STOCK, "its record in another room: the stock no (gate 5)");
+    {   // two pinned in one room, of two foreign types: each loaded by the pass, each let in
+        int need = EnmPinNeedFiles(1, 0x0B, 0x0D, st, 5, st, 5, 1, 0) + EnmPinNeedFiles(1, 0x0B, 0x0C, st, 5, st, 5, 1, 0);
+        Check(need == 2, "two pinned ghosts of foreign types: both loaded at the room load");
+        Check(EnmPinLetIn(0, 0, 0x0B, 0x0D, st, 5, st, 5, 5, 1, 1) == ENM_PIN_IN && EnmPinLetIn(0, 0, 0x0B, 0x0C, st, 5, st, 5, 5, 1, 1) == ENM_PIN_IN,
+              "both let in pinned");
+    }
+    // the copies' ledger: a ghost copy that followed you and lies pinned there
+    Check(EnmPinCopyMake(ENM_GCM_LATER, 0x0B, 1, 1) == ENM_GCM_RECORD, "a pinned ledger copy with its pin: made pinned from its record");
+    Check(EnmPinCopyMake(ENM_GCM_LATER, 0x0B, 0, 1) == ENM_GCM_LATER, "gate off: v3.59 (not made while its Sword stays)");
+    Check(EnmPinCopyMake(ENM_GCM_LATER, 0x0A, 1, 1) == ENM_GCM_LATER, "a down copy: as v3.59 (comes once it is up)");
+    Check(EnmPinCopyMake(ENM_GCM_LATER, 0x0B, 1, 0) == ENM_GCM_LATER, "its pin gone: never made pinned (the caller sends it home)");
+    Check(EnmPinCopyMake(ENM_GCM_FRESH, 0, 1, 1) == ENM_GCM_FRESH && EnmPinCopyMake(ENM_GCM_DENIED, 0x0B, 1, 1) == ENM_GCM_DENIED &&
+          EnmPinCopyMake(ENM_GCM_RECORD, 0x0B, 1, 1) == ENM_GCM_RECORD, "every other answer unchanged");
+    Check(EnmPinCopyMake(EnmGhostCopyMake(0, 0, 0x0B, 0.0f), 0x0B, 1, 1) == ENM_GCM_RECORD, "v3.41's LATER for a pin becomes RECORD");
+    // Extra Enemies' copies under Reroll By Room: a pinned copy keeps the type it was pinned as
+    Check(EnmPinKeepsType(0x0B, 0x0C, st, 5, st, 5, 1), "pinned copy, its Sword here: keeps its type");
+    Check(!EnmPinKeepsType(0x0B, 0x0C, st, 5, st, 5, 0), "its Sword pulled out: drawn again");
+    Check(!EnmPinKeepsType(0x0A, 0x0C, st, 5, st, 5, 1) && !EnmPinKeepsType(0, 0x0C, st, 5, st, 5, 1), "down / standing: drawn again");
+    Check(!EnmPinKeepsType(0x0B, 0x03, st, 5, st, 5, 1), "not a ghost (a Hummer copy's body): drawn again");
+    Check(!EnmPinKeepsType(0x0B, 0x0C, 4, 5, st, 5, 1) && !EnmPinKeepsType(0x0B, 0x0C, st, 4, st, 5, 1),
+          "another world or room: drawn again");
+}
+
 int main(void)
 {
+    TestPin360();  // v3.60 EN360
     TestPin359();  // v3.59 EN359
     TestFollowValues349();  // v3.49 EF349
     TestGhostCopy341();  // v3.41 EN341

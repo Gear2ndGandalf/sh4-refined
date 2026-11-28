@@ -334,7 +334,7 @@ static const Interim54 kV354[] = {
     { LP_SUBT, { "subtitles/Size", "subtitles/Colour", "subtitles/Edge", "subtitles/Box", "subtitles/Appear", "subtitles/Vanish", "+" } },
     { LP_MENUS, { "pause/Storage Chest", "pause/Save Game", "pause/Load Game", "pause/Quick Save", "pause/Quick Load", "pause/Eileen",
                   "pause/Save Banks", "interface/Menu Font", "interface/Start-Up", "+" } },  // v3.56 MN356: "pause/Eileen" (was Eileen Outfit)
-    { LP_SOUND, { "sound/Stereo Width", "sound/Room Reverb", "sound/Night Mode", "sound/Background", "display/Renderer", "+" } },  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
+    { LP_SOUND, { "sound/Stereo Width", "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "+" } },  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
     { LP_EFFECTS, { "effects/Film Grain", "effects/Filter", "effects/Filter Strength", "effects/Cut-scene Filter", "effects/Bloom",
                     "effects/Colour Grade", "effects/Otherworld Lens", "effects/Depth of Field", "effects/Shadows", "effects/Preview", "+" } },  // v3.58 PV358
     { LP_DOF, { "dof/Depth of Field", "dof/Strength", "+" } },  // v3.58 PV358
@@ -395,8 +395,8 @@ int main(void)
         // v3.56 RI356: the Randomizer (page 19) 10 -> 8 rows (no Seed / New Seed rows) in both layouts; v3.56 SD356: Sound 7 -> 8 / 4 -> 5
         // v3.58 PV358: Effects 10 -> 11 (+ Filter Strength, Preview; Depth of Field > holds Depth of Field / Strength), page 14
         // Depth of Field 3; StockMoves=0: Effects stays 11 (Renderer to Sound: 5 -> 6)
-        static const int kPlanN[LP_MAX] = { 9, 7, 10, 8, 11, 8, 8, 8, 5, 4, 6, 9, 9, 7, 3, 6, 5, 0, 6, 8, 0, 7 };  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)
-        static const int kV354N[LP_MAX] = { 11, 10, 11, 6, 11, 7, 7, 10, 4, 3, 6, 9, 6, 7, 3, 6, 5, 0, 6, 8, 0, 7 };  // v3.59 CT359: Combat 6 -> 7
+        static const int kPlanN[LP_MAX] = { 9, 7, 10, 9, 11, 8, 8, 8, 5, 4, 6, 9, 9, 7, 3, 6, 5, 0, 6, 8, 0, 7 };  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)
+        static const int kV354N[LP_MAX] = { 11, 10, 11, 7, 11, 7, 7, 10, 4, 3, 6, 9, 6, 7, 3, 6, 5, 0, 6, 8, 0, 7 };  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7
         for (lp = 0; lp < LP_MAX; ++lp) {
             CHECK(OlRowCount(kOlPage[lp].rows, 1) == kPlanN[lp], "StockMoves=1: page %d has %d rows (PLAN section 5: %d)", lp,
                   OlRowCount(kOlPage[lp].rows, 1), kPlanN[lp]);

@@ -7,7 +7,7 @@ GOG Galaxy installs it to `C:\Program Files (x86)\GOG Galaxy\Games\Silent Hill 4
 
 | File | What it is | Needed? |
 |---|---|---|
-| `winmm.dll` | SH4 Refined v3.59.0 (md5 `D2CEAEEA49E9448E2C4A6E1E75ED5786`; not yet play-tested) | yes |
+| `winmm.dll` | SH4 Refined v3.60.0 (md5 `EAB60E0305D29C34D23D642FCB599647`; not yet play-tested) | yes |
 | `fonts\` | the HD menu font sheets (EB Garamond, Cormorant Garamond, Crimson Text) and their OFL licences | for the Menu Font row |
 | `SH4Refined_preview_stock.dds` | the picture behind the Effects pages (Effects > Preview Stock, and on the title menu): the author's own in-game screenshot of Eileen | for the Effects preview |
 | `d3d9.dll` | dgVoodoo2 2.87.6 by Dege, its `MS\x86\D3D9.dll`, unchanged (md5 `CAA75C55D9B3121D17433BD3B38C7BB2`) | optional renderer |
@@ -41,7 +41,10 @@ Notes:
 ## Files SH4 Refined writes
 
 - `SH4Refined.ini`, `SH4Refined.log`, `SH4Refined.prev.log` next to the game.
-- `preview.dds`: the picture behind the Screen Effects page (saved at the first pause in gameplay, or with F7).
+- `preview.dds`: the paused scene for the Effects pages (saved at the first pause in gameplay).
+- `SH4Refined_preview_mine.dds` / `.heat` / `.spirit`: your own preview picture, saved with F7 (Preview Stock shows it;
+  hold F7 2 s to go back to the shipped picture, which keeps your set as `SH4Refined_preview_mine_old.*`). The game never
+  writes `SH4Refined_preview_stock.dds`, so an update never replaces your picture.
 - Quick saves in `save\quick\` (`qs1.bin` .. `qs3.bin`); Save Banks 2 to 99 as `sh4_bankN.sav` (bank 1 is
   the game's own `sh4.sav`).
 - The Renderer row copies one file of `dgVoodoo_variants\` over `dgVoodoo.conf` (written as `dgVoodoo.conf.new` first
@@ -52,7 +55,7 @@ Notes:
 1. Close the game.
 2. Delete `winmm.dll`, the `fonts` folder and `SH4Refined_preview_stock.dds`. If you installed the renderer, also delete `d3d9.dll`, `dgVoodoo.conf`
    and the `dgVoodoo_variants` folder.
-3. If you like, delete `SH4Refined.ini`, `SH4Refined.log`, `SH4Refined.prev.log`, `preview.dds` and (if present) `SH4Refined.muted`.
+3. If you like, delete `SH4Refined.ini`, `SH4Refined.log`, `SH4Refined.prev.log`, `preview.dds`, `SH4Refined_preview_mine*` and (if present) `SH4Refined.muted`.
 
 Your saves stay and load in the stock game. Two things to know: a Blood Colour other than Red / Green / Purple shows
 a wrong colour in the stock game until you set Blood Colour there again; saves in Save Banks 2 and up and the quick

@@ -44,6 +44,7 @@ static int g_ssRooms, g_ssMoved, g_ssKept, g_ssRecMoved, g_ssMaps, g_ssMapCells,
 static double g_ssMapMsAll;
 static volatile LONG g_ssQuotaRoom, g_ssQuotaAnom;
 static int g_ssNoMapSaid;
+static int g_ecSsLoadKept;  // v3.60 EF360: this room load's records left where the save had them (SsMonRoomSay)
 
 static int SsOn(void)  // rzlooks.inc's Spawn Site value (g_rzgMode), not faulted
 {
@@ -71,6 +72,7 @@ static void SsLoadBegin(void)  // rzmon.inc RmBeforeScript: a room-script run be
     if (!g_ssFnState) SsFnsOk();  // (once, at the first room load: game thread)
     g_ssBegun = 0, g_ssTakenN = 0, g_ssMapState = 0, g_ssGhostsOk = 0;
     g_ssRmN = g_ssRmMoved = g_ssRmKept = g_ssRmRec = 0;
+    g_ecSsLoadKept = 0;  // v3.60 EF360
     memset(g_ssRmWhy, 0, sizeof g_ssRmWhy), memset(g_ssRmKeep, 0, sizeof g_ssRmKeep);
 }
 // the room's box, its doors and the arrival point (teleport.inc GtRoomRead's reads, into our own copies)
@@ -256,14 +258,22 @@ static int SsCopySite(int stage, int half, int room, const RmSlot *s, int k, int
 }
 // a standing record of this placement in this room, of the type it is made as: moved to the site (world -> record,
 // 0x46FE30; its w kept). 1 = moved
+// v3.60 EF360 (the user's v3.59 QA 10): never at the room load right after a save was applied (worldvisit.inc WvKind
+// WV_LOAD: a Load, a Continue, Quick Load): the save's record is where that monster stood when you saved, and it stays
+// there (the placement's words still take the site: a monster with no record, or one made fresh, starts at its site)
 static int SsMonRecMove(unsigned id, int stage, int room, int type, int variant, const float *site)
 {
     BYTE *r = ENM_RECORDS;
     int i, n = 0;
+    const int atLoad = WvKind() == WV_LOAD;  // v3.60 EF360
     for (i = 0; i < 64; ++i, r += 0x50) {
         __declspec(align(16)) float in[4], out[4];
         if (RmRecState(r) == 0 || RmRecId(r) != id || RmRecStage(r) != stage || RmRecRoom(r) != room) continue;
         if (RmRecType(r) != type || RmRecVariant(r) != variant || !SsRecStanding(RmRecState(r))) continue;
+        if (atLoad) {  // v3.60 EF360: where the save had it
+            ++g_ecSsLoadKept;
+            continue;
+        }
         in[0] = site[0], in[1] = site[1], in[2] = site[2], in[3] = *(const float *)(r + 0x0C);
         ENM_TO_REC(out, in);
         if (SsFinite3(out)) memcpy(r, out, 12), ++n;
@@ -291,6 +301,9 @@ static void SsMonRoomSay(int stage, int room)  // after rzmon.inc's words of thi
         Log("randomizer: spawn site: room %d:%d (#%u): %d of %d monster(s) at a new site, %d record(s) moved with them; floor map %d "
             "cell(s) (%.1f ms)%s%s%s", stage, room, RzVisitSalt(stage, room) /* v3.56 MERGE */, g_ssRmMoved, g_ssRmN, g_ssRmRec,
             g_ssMapState > 0 ? g_ssNCells : 0, g_ssMapState > 0 ? g_ssMapMs : 0.0, o ? " (kept or refused: " : "", why, o ? ")" : "");
+    if (g_ecSsLoadKept && LogQuota(&g_ssQuotaRoom, 4000))  // v3.60 EF360
+        Log("randomizer: spawn site: room %d:%d after a load: %d standing record(s) stay where the save had them (not moved to their "
+            "sites)", stage, room, g_ecSsLoadKept);
 }
 static void SsFault(DWORD code)
 {

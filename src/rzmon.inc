@@ -82,6 +82,7 @@ static unsigned char g_rmCopySited[RM_ROOM_MAX][RM_COPY_K];
 static int g_rmCopyPer;                                              // copies per original planned (1..3; 0 = none)
 static int g_rmCpDrawn, g_rmCpFiles, g_rmCpSited, g_rmCpMade, g_rmCpNot, g_rmCpByType[0x13];  // this room load
 static int g_rmCpRooms, g_rmCpDrawnAll, g_rmCpMadeAll, g_rmCpFilesAll, g_rmCpSitedAll, g_rmCpRetyped;  // the session
+static int g_rmCpPinKept, g_rmCpPinKeptAll;  // v3.60 EN360: pinned copies that kept the type they were pinned as (this room load / session)
 static volatile LONG g_rmQuotaCopy;
 
 // ---------------------------------------------------------------- texts (MSG_RZ0 + 28 .. + 29, MSG_RZ1 + 0 .. 15)
@@ -390,8 +391,25 @@ static void RmCopyPlan(int stage, int half, int room, int vis, const int *idx, i
         memset(e, 0, sizeof g_rmCopyT[0][0]);
         if (per <= 0 || !RmCopiesDrawn(pick[k].type, pick[k].why)) continue;
         for (c = 1; c <= per && c <= RM_COPY_K; ++c) {
-            const int t = RmCopyDraw(in, s, c);
+            int t = RmCopyDraw(in, s, c);  // v3.60 EN360: (was const: a pinned copy keeps its type below)
             RmCopyE *x = &e[c - 1];
+            {   // v3.60 EN360: a copy whose kept state lies pinned here with its Sword keeps the type it was pinned as (Reroll By
+                // Room would draw another: the store's record would no longer fit it, a fresh copy would stand by a lone Sword)
+                int pt, pv, i;
+                if (EnmPinnedCopyType(stage, half, room, s->n, c, &pt, &pv)) {
+                    if (pt == pick[k].type && pv == pick[k].variant) {
+                        ++g_rmCpPinKept;
+                        continue;  // (its original's type: no draw; RmCopyPick makes it as its original)
+                    }
+                    for (i = 0; i < RM_TARGET_N && !(kRmTargets[i].type == pt && kRmTargets[i].variant == pv); ++i) {}
+                    if (i < RM_TARGET_N) {
+                        t = i, ++g_rmCpPinKept;
+                    } else if (LogQuota(&g_rmQuotaCopy, 200)) {
+                        Log("randomizer: monsters: copies: room %d:%d: copy %d of placement %d lies pinned as type %02X v%d, which is "
+                            "no copy target now: it is made as drawn (its Sword stays)", stage, room, c, s->n, pt, pv);
+                    }
+                }
+            }
             if (t < 0) continue;
             x->type = kRmTargets[t].type, x->variant = kRmTargets[t].variant, x->drawn = 1;
             if ((x->type != pick[k].type || x->variant != pick[k].variant) && !(ok >> t & 1u)) {
@@ -479,6 +497,12 @@ static void RmCopiesSay(int stage, int room)
 {
     char by[300];
     int t, b = 0;
+    if (g_rmCpPinKept && g_rmCopyRoom == room && g_rmCopyStage == stage) {  // v3.60 EN360
+        g_rmCpPinKeptAll += g_rmCpPinKept;
+        Log("randomizer: monsters: copies: room %d:%d: %d pinned cop%s kept the type %s pinned as (its Sword stays with it)",
+            stage, room, g_rmCpPinKept, g_rmCpPinKept == 1 ? "y" : "ies", g_rmCpPinKept == 1 ? "it was" : "they were");
+        g_rmCpPinKept = 0;
+    }
     if (g_rmCopyRoom != room || g_rmCopyStage != stage || g_rmCopyPer <= 0 || g_rmCpDrawn + g_rmCpFiles + g_rmCpMade + g_rmCpNot == 0)
         return;
     by[0] = 0;
@@ -514,6 +538,7 @@ static void RmBeforeScriptC(int room, int d)
     memset(hid, 0, sizeof hid);      // v3.58 RZ358
     g_rmCopyRoom = -1, g_rmCopyPer = 0, g_rmCopyM = 0;  // v3.58 RZ358: no copy plan until this room's below
     g_rmCpDrawn = g_rmCpFiles = g_rmCpSited = g_rmCpMade = g_rmCpNot = 0, memset(g_rmCpByType, 0, sizeof g_rmCpByType);
+    g_rmCpPinKept = 0;  // v3.60 EN360
     if (stage < 2 || stage > 8 || room <= 0 || room >= RZ_ROOMS) return;  // (only the monster worlds)
     if (stage != g_rmScanStage) RmScanStage(stage);
     start = ((const DWORD *)0x10A0A78)[room];

@@ -3,6 +3,8 @@
 // jump, the rig's look rate), the camera yaw, the ini texts of [Input] OmniLatch / [Gameplay] LockOnWalk, and Lock-On
 // Walk's step gate (the move amount raised to a full push's; the step scale) against a model of the game's latch and of
 // its ready-stance gates (0x53462E / 0x53CA17, stock 0.9 or Playable Eileen's 0.9 x 30 / rate).
+// v3.60 CT360: Lock-On Walk while attacking: [Gameplay] LockOnWalkAttacks, the clips the walk joins, the legs chooser, the
+// clip's playback scale, and the per-attack rules (LwaTick: legs changes, release, own motion, restarts, other modes).
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
@@ -236,6 +238,238 @@ static void TestLockOnWalk(void)
     }
 }
 
+// ---------------------------------------------------------------- v3.60 CT360: Lock-On Walk while attacking
+static LwaIn AtkIn(void)  // a light swing (mode 3, clip 35, no second clip), pushed forward, 180 Hz, playback 1
+{
+    LwaIn x;
+    memset(&x, 0, sizeof x);
+    x.on = 1, x.mode = 3, x.animState = 0x23, x.animVar = 0, x.animTime = 256, x.pushed = 1;
+    x.stickYaw = 0.0f, x.facing = 0.0f, x.locked = 1, x.pushLen = 0.0f, x.play = 1.0f, x.dt = 1.0f / 180.0f;
+    return x;
+}
+static void TestAttackParse(void)
+{
+    static const struct { const char *s; int v, known; } k[] = {
+        { "", 1, 1 }, { "1", 1, 1 }, { "On", 1, 1 }, { " on ", 1, 1 }, { "0", 0, 1 }, { "OFF", 0, 1 }, { "0\r\n", 0, 1 },
+        { "2", 1, 0 }, { "yes", 1, 0 }, { "a very long text that does not fit", 1, 0 } };
+    int i, known;
+    for (i = 0; i < (int)(sizeof k / sizeof k[0]); ++i) {
+        const int v = LwaParse(k[i].s, &known);
+        CHECK(v == k[i].v && known == k[i].known, "LockOnWalkAttacks \"%s\": %d (%d)", k[i].s, v, known);
+    }
+    CHECK(LwaParse(NULL, NULL) == 1, "NULL: 1");
+}
+static void TestAttackClip(void)
+{
+    int v;
+    for (v = 0; v <= 12; ++v) CHECK(LwaIsLower(v) == (v >= 7 && v <= 10), "lower variant %d", v);
+    CHECK(LwaClip(0x23, 0) == 1 && LwaClip(0x24, 0) == 1 && LwaClip(0x71, 0) == 1, "a light swing / a shot: one clip");
+    CHECK(LwaClip(0x23, 7) == 1 && LwaClip(0x24, 10) == 1 && LwaClip(0x71, 8) == 1, "with our legs");
+    CHECK(LwaClip(0x24, 0x23) == 0, "the knife / wine bottle: the two-clip pitch blend (variant = a state): stands");
+    CHECK(LwaClip(0x74, 0x73) == 0 && LwaClip(0x74, 0) == 0, "the broken bottle / the stun gun's bottle route: stands");
+    CHECK(LwaClip(0x25, 0) == 0, "a charged swing's clip: never");
+    CHECK(LwaClip(0x20, 7) == 2 && LwaClip(0x20, 9) == 2, "the stance step still on (the attack's first frame)");
+    CHECK(LwaClip(0x20, 11) == 0 && LwaClip(0x20, 0) == 0 && LwaClip(0x20, 27) == 0, "the back dodge, no legs, the turn: no");
+    CHECK(LwaClip(0x1E, 0) == 0 && LwaClip(0x63, 0) == 0 && LwaClip(0, 0) == 0, "the ready pose, a fidget, a restart: no");
+    CHECK(LwaClip(0x23, 5) == 0 && LwaClip(0x23, 11) == 0, "another second clip: no");
+}
+static void TestAttackLegs(void)
+{
+    float d;
+    // locked on: forward within 27 degrees, back within 27 of behind
+    CHECK(LwaLegs(0.0f, 0.0f, 1) == 7, "ahead: forward");
+    CHECK(LwaLegs(0.40f, 0.0f, 1) == 7 && LwaLegs(-0.40f, 0.0f, 1) == 7, "23 degrees: forward (locked on)");
+    CHECK(LwaLegs(0.60f, 0.0f, 1) == 10 && LwaLegs(-0.60f, 0.0f, 1) == 9, "34 degrees: right / left (locked on)");
+    CHECK(LwaLegs(0.60f, 0.0f, 0) == 7, "34 degrees without a target: forward (45-degree cone)");
+    CHECK(LwaLegs(3.1f, 0.0f, 1) == 8 && LwaLegs(-3.1f, 0.0f, 1) == 8, "behind: back");
+    CHECK(LwaLegs(1.57f, 0.0f, 1) == 10 && LwaLegs(-1.57f, 0.0f, 1) == 9, "the sides");
+    CHECK(LwaLegs(0.1f + 6.2831853f, 0.0f, 1) == 7 && LwaLegs(3.0f, -3.0f, 1) == 7, "wrapped angles");  // 3 - (-3) = 6 ~ -0.28
+    for (d = -3.1f; d <= 3.1f; d += 0.05f) {
+        const int a = LwaLegs(d, 0.0f, 1), b = LwaLegs(d + 1.0f, 1.0f, 1);
+        CHECK(a == b && LwaIsLower(a), "%.2f: the facing only shifts the angle", d);
+    }
+    CHECK(LwaIsLower(LwaLegs(Nan(), 0.0f, 1)), "NaN yaw: still a lower variant (the game's wrap gives 0)");
+    CHECK(LwaPlayback(256, 256) == 1.0f && LwaPlayback(43, 42) > 1.0f, "playback 1 at 30 Hz; the 180 Hz step (7680 / 180)");
+    CHECK(fabsf(LwaPlayback(102, 256) - 0.4f) < 0.01f, "the revolver's 0.4 shot");
+    CHECK(LwaPlayback(256, 0) == 1.0f && LwaPlayback(-5, 256) == 0.0f && LwaPlayback(100000, 256) == LWA_PLAY_MAX, "clamps");
+}
+static void TestAttackTick(void)
+{
+    LwaMem m;
+    LwaIn x;
+    LwaOut o;
+    int i, changes;
+    // a swing pushed forward: walk at once, the forward legs at once (the first change is free)
+    LwaReset(&m);
+    x = AtkIn();
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 1 && o.scale == 1.0f && o.legs == 7, "the first frame: walk, legs forward (%d %d)", o.walk, o.legs);
+    x.animVar = 7;
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 1 && o.legs == -1, "then: walk, the legs kept");
+    // Off: never walks; with our legs on, the attack's own legs at once
+    x.on = 0;
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 0 && o.legs == 0, "switched off mid-swing: no walk, the legs back (%d)", o.legs);
+    x.animVar = 0;
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 0 && o.legs == -1, "Off: nothing");
+    {   // Off from the start, a whole swing: nothing at all (today's behaviour)
+        LwaReset(&m);
+        x = AtkIn();
+        x.on = 0;
+        for (i = 0; i < 300; ++i) {
+            o = LwaTick(&m, &x);
+            CHECK(!o.walk && o.legs == -1, "Off frame %d: the game's standstill", i);
+            x.animTime += 43;
+        }
+    }
+    // the side legs, then a direction change: at most one change per 0.12 s
+    LwaReset(&m);
+    x = AtkIn();
+    o = LwaTick(&m, &x);
+    x.animVar = o.legs;
+    x.stickYaw = 1.57f;  // right
+    changes = 0;
+    for (i = 0; i < 180; ++i) {  // one second, the stick flicking left / right every frame
+        x.stickYaw = (i & 1) ? 1.57f : -1.57f;
+        x.animTime += 43;
+        o = LwaTick(&m, &x);
+        CHECK(o.walk == 1, "flicking: walks every frame");
+        if (o.legs >= 0) ++changes, x.animVar = o.legs;
+    }
+    CHECK(changes >= 7 && changes <= 9, "flicking for 1 s: %d legs changes (one per 0.12 s)", changes);
+    // let go: no walk at once, the attack's own legs after 0.1 s
+    LwaReset(&m);
+    x = AtkIn();
+    o = LwaTick(&m, &x);
+    x.animVar = o.legs;
+    for (i = 0; i < 30; ++i) {  // hold 1/6 s (past the hold time)
+        x.animTime += 43;
+        LwaTick(&m, &x);
+    }
+    x.pushed = 0;
+    for (i = 0; i < 30; ++i) {
+        x.animTime += 43;
+        o = LwaTick(&m, &x);
+        CHECK(o.walk == 0, "let go: no walk (frame %d)", i);
+        if (o.legs == 0) break;
+        CHECK(o.legs == -1, "let go: legs kept for a moment");
+    }
+    CHECK(o.legs == 0 && i >= 16 && i <= 19, "let go: the attack's own legs after 0.1 s (frame %d)", i);
+    x.animVar = 0;
+    o = LwaTick(&m, &x);
+    CHECK(o.legs == -1 && o.walk == 0, "then nothing");
+    x.pushed = 1;  // pushed again at once: walks at once, the legs again once the 0.12 s since the last change are over
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 1 && o.legs == -1, "pushed again at once: walks, the legs wait for the hold time");
+    for (i = 0; i < 30 && o.legs < 0; ++i) {
+        x.animTime += 43;
+        o = LwaTick(&m, &x);
+        CHECK(o.walk == 1, "pushed again: walks");
+    }
+    CHECK(o.legs == 7 && i >= 19 && i <= 22, "pushed again: the legs after 0.12 s (frame %d)", i);
+    // a short tap (8-way keyboard): the legs stay through a gap shorter than 0.1 s
+    LwaReset(&m);
+    x = AtkIn();
+    o = LwaTick(&m, &x);
+    x.animVar = o.legs;
+    x.pushed = 0;
+    for (i = 0; i < 10; ++i) { o = LwaTick(&m, &x); CHECK(o.legs == -1 && !o.walk, "a gap of 10 frames: legs kept"); }
+    x.pushed = 1;
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 1 && o.legs == -1, "pushed again: walks with the same legs");
+    // the attack's own motion: a push frame adds no walk; 0.1 s of pushes ends the walk for the rest of the attack
+    LwaReset(&m);
+    x = AtkIn();
+    o = LwaTick(&m, &x);
+    x.animVar = o.legs;
+    x.pushLen = 2.0f;
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 0 && o.legs == -1 && !o.ownNow, "one push frame: no walk on top, legs kept");
+    x.pushLen = 0.0f;
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 1, "the push gone: walks");
+    x.pushLen = 2.0f;
+    for (i = 0; i < 30; ++i) {
+        x.animTime += 43;
+        o = LwaTick(&m, &x);
+        CHECK(o.walk == 0, "pushes: no walk");
+        if (o.ownNow) break;
+    }
+    CHECK(o.ownNow && o.legs == 0 && i >= 15 && i <= 18, "0.1 s of pushes: its own motion, the legs back (frame %d)", i);
+    x.animVar = 0, x.pushLen = 0.0f;
+    for (i = 0; i < 60; ++i) {
+        x.animTime += 43;
+        o = LwaTick(&m, &x);
+        CHECK(!o.walk && o.legs == -1 && !o.ownNow, "own motion: no walk to the attack's end");
+    }
+    // a combo: the handler restarts the clip (anim_state 0 for a frame, then the clip at time 0): a new attack walks again
+    x.animState = 0;
+    o = LwaTick(&m, &x);
+    CHECK(!o.walk && o.legs == -1, "the restart frame: nothing");
+    x.animState = 0x23, x.animTime = 0;
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 1 && o.legs == 7, "the next swing of the combo: walks again");
+    // a restart without the anim_state 0 frame (the time goes back in the same clip): a new attack too
+    LwaReset(&m);
+    x = AtkIn();
+    x.pushLen = 2.0f;
+    for (i = 0; i < 20; ++i) { x.animTime += 43; LwaTick(&m, &x); }
+    x.pushLen = 0.0f, x.animTime = 10;
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 1, "the clip restarted (its time went back): the new attack walks");
+    // other modes: never (charged 4, stomp 5, dodges, the ready stance, hurt), and the memory resets
+    {
+        static const int kMode[] = { 0, 2, 4, 5, 0x14, 0x15, 0x63, 100 };
+        for (i = 0; i < (int)(sizeof kMode / sizeof kMode[0]); ++i) {
+            LwaReset(&m);
+            x = AtkIn();
+            x.mode = kMode[i];
+            o = LwaTick(&m, &x);
+            CHECK(!o.walk && o.legs == -1 && !m.active, "mode %d: nothing", kMode[i]);
+        }
+    }
+    // the clips that stand: the two-clip blends, the charged clip in mode 3, unknown states
+    {
+        static const int kSt[][2] = { { 0x24, 0x23 }, { 0x74, 0x73 }, { 0x25, 0 }, { 0x1E, 0 }, { 0x60, 7 } };
+        for (i = 0; i < 5; ++i) {
+            LwaReset(&m);
+            x = AtkIn();
+            x.animState = kSt[i][0], x.animVar = kSt[i][1];
+            o = LwaTick(&m, &x);
+            CHECK(!o.walk && o.legs == -1, "clip %d / %d: today's standstill", kSt[i][0], kSt[i][1]);
+        }
+    }
+    // the attack's first frame (the stance step still on): walk, no legs change
+    LwaReset(&m);
+    x = AtkIn();
+    x.animState = 0x20, x.animVar = 9;
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 1 && o.legs == -1, "first frame on the stance step: walk, legs untouched");
+    // held by the game (P+0x220 / 0x228, first person): no walk, our legs back
+    LwaReset(&m);
+    x = AtkIn();
+    o = LwaTick(&m, &x);
+    x.animVar = o.legs, x.still = 1;
+    o = LwaTick(&m, &x);
+    CHECK(!o.walk && o.legs == 0, "held: no walk, the legs back");
+    // the playback: a slow clip walks slower, a hit stop's freeze not at all
+    LwaReset(&m);
+    x = AtkIn();
+    x.play = 0.75f;
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 1 && o.scale == 0.75f, "a 0.75 combo swing walks at 0.75");
+    x.play = 0.02f;
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 0, "a hit stop's freeze: no walk this frame");
+    // no push, no legs: nothing at all
+    LwaReset(&m);
+    x = AtkIn();
+    x.pushed = 0;
+    for (i = 0; i < 100; ++i) { o = LwaTick(&m, &x); CHECK(!o.walk && o.legs == -1, "not pushed: nothing"); }
+}
+
 int main(void)
 {
     TestParse();
@@ -245,6 +479,10 @@ int main(void)
     TestRateAndTrigger();
     TestCamYaw();
     TestLockOnWalk();
+    TestAttackParse();  // v3.60 CT360
+    TestAttackClip();
+    TestAttackLegs();
+    TestAttackTick();
     printf("omnilatch_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

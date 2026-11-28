@@ -1688,6 +1688,208 @@ def perf_layout_sheet(pe=True):
     return out, report
 
 
+# ====================================================================== v3.60 HB360: the v3.60 look, every filter
+# The bars here are src/hbdraw_sim.h's own triangles: test/out/hbdraw_dump.exe (built by test/build_hbd_test.cmd) draws
+# each bar with the dll's code and writes the triangles; this rasterises them (Raster.tri, as every sheet above) over the
+# corridor backdrop passed through ft359_preview's rough model of each filter. Run:
+#   py -3.10 tools/hudbars_mockup.py --v360 [outdir]   (default ../../renders)
+V360_LOOKS = [(0, 'stock', 'No special filter (any other Filter, or None): flesh in a rusted casing'),
+              (1, 'Thermal Vision', 'Thermal Vision: a heat-camera instrument (victims: no bar)'),
+              (2, 'Spirit Vision', 'Spirit Vision: a bar of the spirit world'),
+              (3, 'Night Vision', 'Night Vision: an amplifier display'),
+              (4, 'Night Mono', 'Night Mono: the amplifier in white phosphor')]
+V360_DUMP = os.path.normpath(os.path.join(HERE, '..', 'test', 'out', 'hbdraw_dump.exe'))
+V360_BUILD = os.path.normpath(os.path.join(HERE, '..', 'test', 'build_hbd_test.cmd'))
+
+
+def v360_spec(look, H, now, x, y, shown, trail=None, heat=0.0, guard=-1.0, rise=-1.0, rev_a=0.0, rev=0.0, seal=0.0, flash=0.0,
+              ghost=0, locked=0, boss=0, ident=0x02020001, a=1.0, fsk=1.0):
+    """one line of hbdraw_dump's input (HbdIn + the look, the Filter Strength, the buffer height, the moment)"""
+    trail = shown if trail is None else trail
+    return '%d %g %g %g %g %g %g %g %g %g %g %g %g %g %g %g %d %d %d %d' % (
+        look, fsk, H, now, x, y, a, shown, trail, heat, guard, rise, rev_a, rev, seal, flash, ghost, locked, boss, ident)
+
+
+def v360_run(specs):
+    """the triangles of each spec line: [[(x, y, (r, g, b, a)) * 3] ...] per bar"""
+    import subprocess
+    import tempfile
+    if not os.path.isfile(V360_DUMP):
+        subprocess.run(['cmd', '/c', V360_BUILD], check=True)
+    with tempfile.TemporaryDirectory() as td:
+        fi, fo = os.path.join(td, 'spec.txt'), os.path.join(td, 'tris.txt')
+        with open(fi, 'w') as f:
+            f.write('\n'.join(specs) + '\n')
+        subprocess.run([V360_DUMP, fi, fo], check=True, stdout=subprocess.DEVNULL)
+        lines = open(fo).read().split('\n')
+    bars, cur, vs = [], None, []
+    for ln in lines:
+        if not ln:
+            continue
+        if ln.startswith('B '):
+            cur = []
+            bars.append(cur)
+            continue
+        x, y, c = ln.split()
+        c = int(c, 16)
+        vs.append((float(x) + 0.5, float(y) + 0.5, ((c >> 16) & 255) / 255.0, ((c >> 8) & 255) / 255.0, (c & 255) / 255.0,
+                   (c >> 24) / 255.0))
+        if len(vs) == 3:
+            cur.append(vs)
+            vs = []
+    assert len(bars) == len(specs), (len(bars), len(specs))
+    return bars
+
+
+def v360_paint(r, tris):
+    for t in tris:
+        r.tri([(v[0], v[1]) for v in t], [(v[2], v[3], v[4], v[5]) for v in t])
+
+
+def v360_font(sz):
+    try:
+        return ImageFont.truetype(FONT, sz)
+    except OSError:
+        return ImageFont.load_default()
+
+
+def v360_backdrop(look_name, w, h, figs):
+    import ft359_preview as fp
+    plain = backdrop(w, h).astype(np.float32)
+    return fp.filtered(plain, look_name, 1.0, figs, w, h)
+
+
+def v360_cell(li, look_name, title, now=0.8, H=1080.0, zoom=2):
+    """one look: rows monster / victim (ghost, revive bar) / Walter (boss, revive bar); columns full / half / near empty,
+    and the v3.59 bar (half) at the right for comparison. Drawn at a 1080-line buffer's size, shown 2x."""
+    cw, x0c, top, rowh = 200, 210, 64, 78
+    w, h = x0c + 4 * cw + 20, top + 3 * rowh + 18
+    figs = [('human', 36, h - 6, h * 0.62)]
+    img = v360_backdrop(look_name, w, h, figs)
+    r = Raster(img)
+    specs, where = [], []
+    levels = [(1.0, 'full'), (0.5, 'half'), (0.12, 'near empty')]
+    for j, (sh, _) in enumerate(levels):
+        cx = x0c + cw * j + cw * 0.5
+        y = top + 26
+        specs.append(v360_spec(li, H, now, cx, y, sh, trail=min(1.0, sh + 0.18) if j == 1 else sh, heat=0.35, locked=1 if j == 1 else 0,
+                               ident=0x1E00080F))
+        where.append(('m', j))
+        if li != 1:  # Thermal Vision: no bar for the victims
+            y = top + rowh + 20
+            specs.append(v360_spec(li, H, now, cx, y, sh, guard=(0.8, 0.45, 0.1)[j], rise=0.55 if j == 2 else -1.0, rev_a=1.0 if j else 0.0,
+                                   rev=(1.0, 0.6, 0.15)[j] if j < 2 else 0.0, seal=1.0 if j == 2 else 0.0, flash=0.0, ghost=1,
+                                   ident=0x02020001))
+            where.append(('g', j))
+        y = top + 2 * rowh + 18
+        specs.append(v360_spec(li, H, now, cx, y, sh, rev_a=1.0 if j else 0.0, rev=(0.0, 0.7, 0.2)[j], boss=1, locked=1 if j == 0 else 0,
+                               ident=0x89020001))
+        where.append(('b', j))
+    bars = v360_run(specs)
+    for tris in bars:
+        v360_paint(r, tris)
+    # v3.59's bar (half), drawn by ft359_preview's model of v3.59's HbBarQuads + theme, for comparison
+    import ft359_preview as fp
+    dw = Draw(r)
+    t = fp.theme(look_name, 1.0)
+    cx = x0c + cw * 3 + cw * 0.5
+    fp.draw_bar(dw, fp.B(cx, top + 26, 0.5, 0.68, kind=0, locked=True, heat_=0.35), H, t, now)
+    if li != 1:
+        fp.draw_bar(dw, fp.B(cx, top + rowh + 20, 0.5, kind=1, guard=0.45, rev=0.6, rev_a=1.0), H, t, now)
+    fp.draw_bar(dw, fp.B(cx, top + 2 * rowh + 18, 0.5, kind=2, boss=True, rev=0.7, rev_a=1.0), H, t, now)
+    im = r.img().resize((w * zoom, h * zoom), Image.NEAREST)
+    d = ImageDraw.Draw(im)
+    f, fs = v360_font(22), v360_font(17)
+    d.text((10, 8), title, fill=(255, 255, 255), font=f)
+    for j, (_, nm) in enumerate(levels + [(0, 'v3.59 (half)')]):
+        d.text(((x0c + cw * j + 8) * zoom, (top - 22) * zoom), nm, fill=(225, 225, 225), font=fs)
+    for k, nm in enumerate(['monster (locked at half,\nthe lost part pale)', 'victim\'s ghost: stagger line,\nrevive bar; sealed by the Sword',
+                            'Walter (boss): tenths,\nrevive bar']):
+        d.text((150 * zoom - 140, (top + rowh * k + 4) * zoom), nm, fill=(230, 220, 200), font=fs)
+    if li == 1:
+        d.text(((x0c + 30) * zoom, (top + rowh + 10) * zoom), '(victims: no bar under Thermal Vision, as v3.59)', fill=(200, 200, 255), font=fs)
+    return im
+
+
+def v360_sheet(outdir):
+    cells = [v360_cell(li, nm, title) for li, nm, title in V360_LOOKS]
+    W = max(c.size[0] for c in cells)
+    sheet = Image.new('RGB', (W, sum(c.size[1] for c in cells) + 4 * (len(cells) - 1)), (40, 40, 40))
+    y = 0
+    for c in cells:
+        sheet.paste(c, (0, y))
+        y += c.size[1] + 4
+    p = os.path.join(outdir, 'hb360_bars_mockup_sheet.png')
+    sheet.save(p)
+    return p
+
+
+def v360_sizes(outdir):
+    """a half bar of every look at 720 / 1080 / 1440 lines, shown 1:1 (what the screen shows), v3.59's above each"""
+    import ft359_preview as fp
+    sizes = [720.0, 1080.0, 1440.0]
+    cw, rowh = 260, 120
+    w, h = 170 + cw * 3, 40 + rowh * 5
+    img = np.zeros((h, w, 3), np.float32) + 0.07
+    r = Raster(img)
+    specs = []
+    for li, nm, _ in V360_LOOKS:
+        for j, H in enumerate(sizes):
+            specs.append(v360_spec(li, H, 0.8, 170 + cw * j + cw * 0.5, 40 + rowh * li + 90, 0.5, trail=0.62, heat=0.3, locked=1))
+    for tris in v360_run(specs):
+        v360_paint(r, tris)
+    dw = Draw(r)
+    for li, nm, _ in V360_LOOKS:
+        for j, H in enumerate(sizes):
+            fp.draw_bar(dw, fp.B(170 + cw * j + cw * 0.5, 40 + rowh * li + 40, 0.5, 0.62, kind=0, locked=True, heat_=0.3), H, fp.theme(nm, 1.0), 0.8)
+    im = r.img()
+    d = ImageDraw.Draw(im)
+    f = v360_font(14)
+    for j, H in enumerate(sizes):
+        d.text((170 + cw * j + 10, 8), '%d lines (1:1)' % H, fill=(255, 255, 255), font=f)
+    for li, nm, _ in V360_LOOKS:
+        d.text((8, 40 + rowh * li + 28), ('base' if li == 0 else nm) + '\nv3.59 above,\nv3.60 below', fill=(220, 220, 220), font=f)
+    p = os.path.join(outdir, 'hb360_bars_sizes_1to1.png')
+    im.save(p)
+    return p
+
+
+def v360_motion(outdir):
+    """the moving parts at four moments 0.25 s apart (base: the heartbeat and the drops; Spirit Vision: the tongues, wisps and
+    the glyphs' breath; Night Vision: the refresh roll and the grain), 3x"""
+    moments = [0.0, 0.25, 0.5, 0.75]
+    cw, rowh = 150, 70
+    w, h = 130 + cw * 4, 30 + rowh * 3
+    img = np.zeros((h, w, 3), np.float32) + 0.05
+    r = Raster(img)
+    specs = []
+    for k, li in enumerate((0, 2, 3)):
+        for j, t in enumerate(moments):
+            specs.append(v360_spec(li, 1080.0, 1.0 + t, 130 + cw * j + cw * 0.5, 30 + rowh * k + 50, 0.45, locked=1, ident=0x1E00080F))
+    for tris in v360_run(specs):
+        v360_paint(r, tris)
+    im = r.img().resize((w * 3, h * 3), Image.NEAREST)
+    d = ImageDraw.Draw(im)
+    f = v360_font(26)
+    for j, t in enumerate(moments):
+        d.text(((130 + cw * j + 10) * 3, 6), 't + %.2f s' % t, fill=(255, 255, 255), font=f)
+    for k, nm in enumerate(('base', 'Spirit Vision', 'Night Vision')):
+        d.text((10, (30 + rowh * k + 30) * 3), nm, fill=(220, 220, 220), font=f)
+    p = os.path.join(outdir, 'hb360_bars_motion_3x.png')
+    im.save(p)
+    return p
+
+
+if __name__ == "__main__" and "--v360" in sys.argv:  # v3.60 HB360
+    i360 = sys.argv.index("--v360")
+    OUT360 = os.path.normpath(sys.argv[i360 + 1]) if len(sys.argv) > i360 + 1 else os.path.normpath(os.path.join(HERE, "..", "..", "renders"))
+    os.makedirs(OUT360, exist_ok=True)
+    sys.path.insert(0, HERE)
+    for pth in (v360_sheet(OUT360), v360_sizes(OUT360), v360_motion(OUT360)):
+        print("wrote", pth)
+    sys.exit(0)
+
+
 if __name__ == "__main__" and "--v338" in sys.argv:  # v3.38 HB338
     OUT338 = os.path.normpath(sys.argv[sys.argv.index("--v338") + 1]) if len(sys.argv) > sys.argv.index("--v338") + 1 \
         else os.path.normpath(os.path.join(HERE, "..", "..", "renders"))

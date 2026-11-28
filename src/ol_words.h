@@ -450,6 +450,12 @@
 #define OLW_SOUND_BACKGROUND_VD_MUTE                 "Mute: silent while another window is in front."  /* Sound / Background / Mute */
 #define OLW_SOUND_BACKGROUND_V_PLAY                  "Play"  /* Sound / Background */
 #define OLW_SOUND_BACKGROUND_VD_PLAY                 "Play: you still hear the game behind other windows."  /* Sound / Background / Play */
+#define OLW_SOUND_AUDIO_DEVICE_L                     "Audio Device"  /* Sound / Audio Device */
+#define OLW_SOUND_AUDIO_DEVICE_D                     "The sound device the game plays on."  /* Sound / Audio Device */
+#define OLW_SOUND_AUDIO_DEVICE_V_DEFAULT             "Default"  /* Sound / Audio Device */
+#define OLW_SOUND_AUDIO_DEVICE_VD_DEFAULT            "Default: Windows' default device, followed live."  /* Sound / Audio Device / Default */
+#define OLW_SOUND_AUDIO_DEVICE_V_S6520               "S6520"  /* Sound / Audio Device */
+#define OLW_SOUND_AUDIO_DEVICE_VD_S6520              "S6520: Headphones (S6520)."  /* Sound / Audio Device / S6520 */
 #define OLW_EFFECTS_FILM_GRAIN_L                     "Film Grain"  /* Effects / Film Grain */
 #define OLW_EFFECTS_FILM_GRAIN_D                     "Grain over the picture."  /* Effects / Film Grain */
 #define OLW_EFFECTS_FILTER_L                         "Filter"  /* Effects / Filter */
@@ -477,9 +483,9 @@
 #define OLW_EFFECTS_FILTER_STRENGTH_L                "Filter Strength"  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_D                "How far the filter takes the picture."  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_LOW            "Low"  /* Effects / Filter Strength */
-#define OLW_EFFECTS_FILTER_STRENGTH_VD_LOW           "Low: a light touch; heat and ghosts stay clear."  /* Effects / Filter Strength / Low */
+#define OLW_EFFECTS_FILTER_STRENGTH_VD_LOW           "Low: a light touch. Special filters use High."  /* Effects / Filter Strength / Low */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_MEDIUM         "Medium"  /* Effects / Filter Strength */
-#define OLW_EFFECTS_FILTER_STRENGTH_VD_MEDIUM        "Medium: about two thirds of the filter."  /* Effects / Filter Strength / Medium */
+#define OLW_EFFECTS_FILTER_STRENGTH_VD_MEDIUM        "Medium: two thirds. Special filters use High."  /* Effects / Filter Strength / Medium */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_HIGH           "High"  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH          "High: the filter's full look."  /* Effects / Filter Strength / High */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA          "Ultra"  /* Effects / Filter Strength */
@@ -529,7 +535,7 @@
 #define OLW_EFFECTS_PREVIEW_V_OFF                    "Off"  /* Effects / Preview */
 #define OLW_EFFECTS_PREVIEW_VD_OFF                   "Off: no preview; the game's own menu background."  /* Effects / Preview / Off */
 #define OLW_EFFECTS_PREVIEW_V_STOCK                  "Stock"  /* Effects / Preview */
-#define OLW_EFFECTS_PREVIEW_VD_STOCK                 "Stock: the stock picture, also in a pause."  /* Effects / Preview / Stock */
+#define OLW_EFFECTS_PREVIEW_VD_STOCK                 "Stock: your F7 picture, else the shipped one."  /* Effects / Preview / Stock */
 #define OLW_EFFECTS_PREVIEW_V_LIVE                   "Live"  /* Effects / Preview */
 #define OLW_EFFECTS_PREVIEW_VD_LIVE                  "Live: the stock picture; a pause shows its scene."  /* Effects / Preview / Live */
 #define OLW_DOF_DEPTH_OF_FIELD_L                     "Depth of Field"  /* Effects > Depth of Field / Depth of Field */
@@ -741,11 +747,11 @@
 #define OLW_COMBAT_AMMO_SAVER_V_ENDLESS              "Endless"  /* Gameplay > Combat / Ammo Saver */
 #define OLW_COMBAT_AMMO_SAVER_VD_ENDLESS             "Endless: the ammo never runs out."  /* Gameplay > Combat / Ammo Saver / Endless */
 #define OLW_COMBAT_LOCK_ON_WALK_L                    "Lock-On Walk"  /* Gameplay > Combat / Lock-On Walk */
-#define OLW_COMBAT_LOCK_ON_WALK_D                    "Walk with your weapon raised at a monster."  /* Gameplay > Combat / Lock-On Walk */
+#define OLW_COMBAT_LOCK_ON_WALK_D                    "Walk with your weapon raised, even while attacking."  /* Gameplay > Combat / Lock-On Walk */
 #define OLW_COMBAT_LOCK_ON_WALK_V_OFF                "Off"  /* Gameplay > Combat / Lock-On Walk */
 #define OLW_COMBAT_LOCK_ON_WALK_VD_OFF               "Off: a step needs a full push, as in the game."  /* Gameplay > Combat / Lock-On Walk / Off */
 #define OLW_COMBAT_LOCK_ON_WALK_V_ON                 "On"  /* Gameplay > Combat / Lock-On Walk */
-#define OLW_COMBAT_LOCK_ON_WALK_VD_ON                "On: any push walks, with every weapon."  /* Gameplay > Combat / Lock-On Walk / On */
+#define OLW_COMBAT_LOCK_ON_WALK_VD_ON                "On: any push walks, also while you swing or shoot."  /* Gameplay > Combat / Lock-On Walk / On */
 #define OLW_ITEMS_ITEM_SHINE_L                       "Item Shine"  /* Gameplay > Items / Item Shine */
 #define OLW_ITEMS_ITEM_SHINE_D                       "A shine shows where items lie."  /* Gameplay > Items / Item Shine */
 #define OLW_ITEMS_ITEM_SHINE_V_OFF                   "Off"  /* Gameplay > Items / Item Shine */
@@ -946,6 +952,11 @@
 #define OLW_SND_WIDTH_STOCK                          "No width with the game's own pan."  /* R1 */
 #define OLW_SND_REV_NOPROBE                          "No reverb on this sound device. See SH4Refined.log."  /* R1 */
 #define OLW_SND_DEVICE_NEW                           "New sound device: restart the game to use it."  /* R1 */
+#define OLW_SNDDEV_NOW                               "Default: Windows' default, now %s."  /* R1 */
+#define OLW_SNDDEV_START                             "Default: Windows' default when the game starts."  /* R1 */
+#define OLW_SNDDEV_NEXT                              "%s: used from the next start."  /* R1 */
+#define OLW_SNDDEV_ABSENT                            "%s: not connected; sound on Windows' default."  /* R1 */
+#define OLW_SNDDEV_FAILED                            "%s: could not be opened. See SH4Refined.log."  /* R1 */
 #define OLW_FONT_MISSING                             "Font not loaded: stock shown. See SH4Refined.log."  /* R1 */
 #define OLW_FONT_FAILED                              "HD font failed: next start. See SH4Refined.log."  /* R1 */
 #define OLW_REND_16BIT                               "16-bit Direct3D 11: more lag, AMD only. Next start."  /* R1 */
@@ -989,6 +1000,12 @@
 #define OLW_T_DOF                                    "Depth of Field"  /* R4 */
 #define OLW_L_BLUR_STRENGTH                          "Blur Strength"  /* R4 */
 #define OLW_PV_STOCK_NOFILE                          "Stock: no picture file; Refined's own scene."  /* R4 */
+#define OLW_FS_FLOOR_HIGH                            "High: special filters use High or Ultra."  /* R4 */
+#define OLW_PV_STOCK_MINE                            "Stock: your picture; hold F%d for the shipped one."  /* R4 */
+#define OLW_PV_STOCK_MINE_NOKEY                      "Stock: your own picture, also in a pause."  /* R4 */
+#define OLW_PV_STOCK_SHIPPED                         "Stock: the shipped picture; press F%d for yours."  /* R4 */
+#define OLW_PV_STOCK_SHIPPED_NOKEY                   "Stock: the shipped picture, also in a pause."  /* R4 */
+#define OLW_PV_LIVE_MINE                             "Live: your picture; a pause shows its scene."  /* R4 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -1437,6 +1454,12 @@
     X('D', OLW_SOUND_BACKGROUND_VD_MUTE, "OLW_SOUND_BACKGROUND_VD_MUTE") \
     X('V', OLW_SOUND_BACKGROUND_V_PLAY, "OLW_SOUND_BACKGROUND_V_PLAY") \
     X('D', OLW_SOUND_BACKGROUND_VD_PLAY, "OLW_SOUND_BACKGROUND_VD_PLAY") \
+    X('L', OLW_SOUND_AUDIO_DEVICE_L, "OLW_SOUND_AUDIO_DEVICE_L") \
+    X('D', OLW_SOUND_AUDIO_DEVICE_D, "OLW_SOUND_AUDIO_DEVICE_D") \
+    X('V', OLW_SOUND_AUDIO_DEVICE_V_DEFAULT, "OLW_SOUND_AUDIO_DEVICE_V_DEFAULT") \
+    X('D', OLW_SOUND_AUDIO_DEVICE_VD_DEFAULT, "OLW_SOUND_AUDIO_DEVICE_VD_DEFAULT") \
+    X('V', OLW_SOUND_AUDIO_DEVICE_V_S6520, "OLW_SOUND_AUDIO_DEVICE_V_S6520") \
+    X('D', OLW_SOUND_AUDIO_DEVICE_VD_S6520, "OLW_SOUND_AUDIO_DEVICE_VD_S6520") \
     X('L', OLW_EFFECTS_FILM_GRAIN_L, "OLW_EFFECTS_FILM_GRAIN_L") \
     X('D', OLW_EFFECTS_FILM_GRAIN_D, "OLW_EFFECTS_FILM_GRAIN_D") \
     X('L', OLW_EFFECTS_FILTER_L, "OLW_EFFECTS_FILTER_L") \
@@ -1933,6 +1956,11 @@
     X('D', OLW_SND_WIDTH_STOCK, "OLW_SND_WIDTH_STOCK") \
     X('D', OLW_SND_REV_NOPROBE, "OLW_SND_REV_NOPROBE") \
     X('D', OLW_SND_DEVICE_NEW, "OLW_SND_DEVICE_NEW") \
+    X('D', OLW_SNDDEV_NOW, "OLW_SNDDEV_NOW") \
+    X('D', OLW_SNDDEV_START, "OLW_SNDDEV_START") \
+    X('D', OLW_SNDDEV_NEXT, "OLW_SNDDEV_NEXT") \
+    X('D', OLW_SNDDEV_ABSENT, "OLW_SNDDEV_ABSENT") \
+    X('D', OLW_SNDDEV_FAILED, "OLW_SNDDEV_FAILED") \
     X('D', OLW_FONT_MISSING, "OLW_FONT_MISSING") \
     X('D', OLW_FONT_FAILED, "OLW_FONT_FAILED") \
     X('D', OLW_REND_16BIT, "OLW_REND_16BIT") \
@@ -1976,6 +2004,12 @@
     X('T', OLW_T_DOF, "OLW_T_DOF") \
     X('L', OLW_L_BLUR_STRENGTH, "OLW_L_BLUR_STRENGTH") \
     X('D', OLW_PV_STOCK_NOFILE, "OLW_PV_STOCK_NOFILE") \
+    X('D', OLW_FS_FLOOR_HIGH, "OLW_FS_FLOOR_HIGH") \
+    X('D', OLW_PV_STOCK_MINE, "OLW_PV_STOCK_MINE") \
+    X('D', OLW_PV_STOCK_MINE_NOKEY, "OLW_PV_STOCK_MINE_NOKEY") \
+    X('D', OLW_PV_STOCK_SHIPPED, "OLW_PV_STOCK_SHIPPED") \
+    X('D', OLW_PV_STOCK_SHIPPED_NOKEY, "OLW_PV_STOCK_SHIPPED_NOKEY") \
+    X('D', OLW_PV_LIVE_MINE, "OLW_PV_LIVE_MINE") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
@@ -2109,6 +2143,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sound", "Room Reverb", 'v', "") \
     X("sound", "Night Mode", 'v', "") \
     X("sound", "Background", 'v', "") \
+    X("sound", "Audio Device", 'v', "") \
     X("effects", "Film Grain", 'f', "grain") \
     X("effects", "Filter", 'v', "") \
     X("effects", "Filter Strength", 'v', "") \
@@ -2299,6 +2334,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sound", "Night Mode", OLW_SOUND_NIGHT_MODE_D, OLW_SOUND_NIGHT_MODE_V_HIGH, OLW_SOUND_NIGHT_MODE_VD_HIGH) \
     X("sound", "Background", OLW_SOUND_BACKGROUND_D, OLW_SOUND_BACKGROUND_V_MUTE, OLW_SOUND_BACKGROUND_VD_MUTE) \
     X("sound", "Background", OLW_SOUND_BACKGROUND_D, OLW_SOUND_BACKGROUND_V_PLAY, OLW_SOUND_BACKGROUND_VD_PLAY) \
+    X("sound", "Audio Device", OLW_SOUND_AUDIO_DEVICE_D, OLW_SOUND_AUDIO_DEVICE_V_DEFAULT, OLW_SOUND_AUDIO_DEVICE_VD_DEFAULT) \
+    X("sound", "Audio Device", OLW_SOUND_AUDIO_DEVICE_D, OLW_SOUND_AUDIO_DEVICE_V_S6520, OLW_SOUND_AUDIO_DEVICE_VD_S6520) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_NONE, OLW_EFFECTS_FILTER_VD_NONE) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_CRT, OLW_EFFECTS_FILTER_VD_CRT) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_VIVID, OLW_EFFECTS_FILTER_VD_VIVID) \

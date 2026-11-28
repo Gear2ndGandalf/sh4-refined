@@ -758,6 +758,7 @@ typedef struct {
     int nExit;
     GtMapLv *lv;                                      // v3.59 GT359: several floors a cell (NULL: one, as v3.58)
     int lvCells;                                      //   the floors held over another floor's cell (the log)
+    int fine;                                         // v3.60 GT360: two risers in one cell's step (GtWalkStepEx; 0 = v3.59)
 } GtMap;
 // a new map over the room's box (lo / hi) with its door lines (cells beyond them are not the room's)
 static void GtMapBegin(GtMap *m, const float lo[3], const float hi[3], const GtExit *x, int nx)
@@ -867,24 +868,53 @@ static int GtCellFree(const GtWorld *w, float x, float fy, float z, int *unknown
     return 1;
 }
 // may she walk from a (x, its floor y, z) onto (x, z)? 1 (*fy its floor), 0 no (*unknown counts queries that could not answer)
-static int GtWalkStep(const GtWorld *w, const float a[3], float x, float z, float *fy, int *unknown)
+// v3.60 GT360: GtWalkStepEx; fine: a step of GT_REACH_STEP .. 2 GT_REACH_STEP (two risers within one cell of 60 u: treads
+// under 60 u, a steep flight) passes when the floor halfway is at most GT_REACH_STEP from both ends (each half one riser)
+// and her lines are clear on both halves (the same rules at half the distance); fine 0 = v3.59 exactly
+static int GtWalkLines(const GtWorld *w, const float a[3], const float b[3], int *unknown)  // her three lines a -> b: 1 clear
 {
     static const float kDy[3] = { GT_REACH_LOW, GT_REACH_LOW2, GT_REACH_BODY };
-    float y, la[3], lb[3];
+    float la[3], lb[3];
     int r, k;
+    la[0] = a[0], la[2] = a[2], lb[0] = b[0], lb[2] = b[2];
+    for (k = 0; k < 3; ++k) {
+        la[1] = a[1] - kDy[k], lb[1] = b[1] - kDy[k];
+        if ((r = w->line(w->ctx, la, lb)) != 0) return *unknown += r < 0, 0;
+    }
+    return 1;
+}
+static int GtWalkStepEx(const GtWorld *w, const float a[3], float x, float z, float *fy, int *unknown, int fine)
+{
+    float y, b[3];
+    int r;
     if ((r = w->floorAt(w->ctx, x, a[1] - GT_REACH_UP, a[1] + GT_REACH_UP, z, &y)) <= 0 || !_finite(y)) {
         *unknown += r < 0;
         return 0;
     }
-    if (!(fabsf(y - a[1]) <= GT_REACH_STEP)) return 0;
-    if (!GtCellFree(w, x, y, z, unknown)) return 0;  // v3.52 TP352: (the same two queries as before, in GtCellFree)
-    la[0] = a[0], la[2] = a[2], lb[0] = x, lb[2] = z;
-    for (k = 0; k < 3; ++k) {
-        la[1] = a[1] - kDy[k], lb[1] = y - kDy[k];
-        if ((r = w->line(w->ctx, la, lb)) != 0) return *unknown += r < 0, 0;
+    b[0] = x, b[1] = y, b[2] = z;
+    if (!(fabsf(y - a[1]) <= GT_REACH_STEP)) {  // v3.60 GT360: two risers in this step? (fine only)
+        float m[3], ym;
+        if (!fine || !(fabsf(y - a[1]) <= 2.0f * GT_REACH_STEP)) return 0;
+        m[0] = 0.5f * (a[0] + x), m[2] = 0.5f * (a[2] + z);
+        if ((r = w->floorAt(w->ctx, m[0], a[1] - GT_REACH_UP, a[1] + GT_REACH_UP, m[2], &ym)) <= 0 || !_finite(ym)) {
+            *unknown += r < 0;
+            return 0;
+        }
+        if (!(fabsf(ym - a[1]) <= GT_REACH_STEP) || !(fabsf(y - ym) <= GT_REACH_STEP)) return 0;
+        m[1] = ym;
+        if (!GtCellFree(w, m[0], ym, m[2], unknown) || !GtCellFree(w, x, y, z, unknown)) return 0;
+        if (!GtWalkLines(w, a, m, unknown) || !GtWalkLines(w, m, b, unknown)) return 0;
+        *fy = y;
+        return 1;
     }
+    if (!GtCellFree(w, x, y, z, unknown)) return 0;  // v3.52 TP352: (the same two queries as before, in GtCellFree)
+    if (!GtWalkLines(w, a, b, unknown)) return 0;
     *fy = y;
     return 1;
+}
+static int GtWalkStep(const GtWorld *w, const float a[3], float x, float z, float *fy, int *unknown)
+{
+    return GtWalkStepEx(w, a, x, z, fy, unknown, 0);
 }
 // mark a cell's floor reached and queue it; 1 = taken, 0 = the queue is full (overflow)
 // v3.59 GT359: + its part; a cell that holds a floor already takes a further one (m->lv only; -1 = the pool is full: the
@@ -979,7 +1009,7 @@ static int GtMapRun(GtMap *m, const GtWorld *w, int maxCells)
             }
             GtMapXZ(m, nc, &b[0], &b[2]);
             if (!(b[0] >= m->lo[0] && b[0] <= m->hi[0] && b[2] >= m->lo[2] && b[2] <= m->hi[2])) continue;
-            if (!GtWalkStep(w, a, b[0], b[2], &fy, &m->unknown)) continue;
+            if (!GtWalkStepEx(w, a, b[0], b[2], &fy, &m->unknown, m->fine)) continue;  // v3.60 GT360: + fine
             b[1] = fy;
             if (GtExitBeyond(m->x, m->nExit, b)) continue;
             if (m->lv && (e = GtMapLevelAt(m, nc, fy, GT_REACH_HIT_DY)) >= 0) {  // v3.59 GT359: held: the parts join
@@ -1013,7 +1043,8 @@ static int GtMapHasAt(const GtMap *m, const GtWorld *w, const float spot[3], int
                 const float nf = GtMapIdFy(m, id);
                 if (!(fabsf(nf - spot[1]) <= GT_REACH_HIT_DY)) continue;
                 GtMapXZ(m, nc, &b[0], &b[2]);
-                if (GtWalkStep(w, spot, b[0], b[2], &fy, &unk) && fabsf(fy - nf) <= 2.0f) return *idOut = id, GTM_HAS;
+                if (GtWalkStepEx(w, spot, b[0], b[2], &fy, &unk, m->fine) && fabsf(fy - nf) <= 2.0f)  // v3.60 GT360: + fine
+                    return *idOut = id, GTM_HAS;
             }
         }
     return GtMapFinished(m) ? GTM_NOT : GTM_UNKNOWN;
@@ -1262,17 +1293,22 @@ static int GtAimLevel(const GtWorld *w, const float her[3], float yaw, float *ri
     }
     return *rise >= GT_AIM_RISE ? 1 : *rise <= -GT_AIM_RISE ? -1 : 0;
 }
-typedef struct { int id; float at[3], dy, d, ang; } GtLvCand;  // a floor node, its cell's centre on it, height over hers, xz, angle
+typedef struct { int id; float at[3], dy, d, ang; int step; } GtLvCand;  // a floor node, its cell's centre on it, height over hers,
+                                                                         // xz, angle; v3.60 GT360: + a step (GtMapIsStep)
+static int GtMapIsStep(const GtMap *m, const float spot[3]);  // (v3.60 GT360, below)
 static int GtLvBetter(const GtLvCand *a, const GtLvCand *b)  // a before b
 {
     const int ba = (int)floorf(fabsf(a->dy) / GT_LV_BAND), bb = (int)floorf(fabsf(b->dy) / GT_LV_BAND);
     if (ba != bb) return ba > bb;
+    if (a->step != b->step) return a->step < b->step;  // v3.60 GT360: in one band a flat landing before a step (0 = v3.59)
     if (a->d != b->d) return a->d < b->d;
     return a->id < b->id;
 }
 // The candidates (best first, at most max in out); *found: all that qualify. dir: +1 up, -1 down
-static int GtLevelCands(const GtMap *m, const float her[3], float yaw, int dir, float reach, float radius, GtLvCand *out,
-                        int max, int *found)
+// v3.60 GT360: GtLevelCandsEx: stepLast = in one height band the flat landings before the steps (GhostTeleportStairs on: a
+// step may be a landing now); 0 = v3.59's order exactly
+static int GtLevelCandsEx(const GtMap *m, const float her[3], float yaw, int dir, float reach, float radius, GtLvCand *out,
+                          int max, int *found, int stepLast)
 {
     int ci, cj, r, i, j, n = 0;
     *found = 0;
@@ -1302,6 +1338,7 @@ static int GtLevelCands(const GtMap *m, const float her[3], float yaw, int dir, 
                 if (!((float)dir * dy >= GT_LV_MIN) || !(fabsf(dy) <= reach)) continue;
                 ++*found;
                 k.id = id, k.at[0] = c3[0], k.at[1] = fy, k.at[2] = c3[2], k.dy = dy, k.d = d, k.ang = ang;
+                k.step = stepLast ? GtMapIsStep(m, k.at) : 0;  // v3.60 GT360
                 if (n == max && !GtLvBetter(&k, &out[max - 1])) continue;
                 p = n < max ? n++ : max - 1;
                 while (p > 0 && GtLvBetter(&k, &out[p - 1])) out[p] = out[p - 1], --p;
@@ -1309,6 +1346,11 @@ static int GtLevelCands(const GtMap *m, const float her[3], float yaw, int dir, 
             }
         }
     return n;
+}
+static int GtLevelCands(const GtMap *m, const float her[3], float yaw, int dir, float reach, float radius, GtLvCand *out,
+                        int max, int *found)
+{
+    return GtLevelCandsEx(m, her, yaw, dir, reach, radius, out, max, found, 0);
 }
 // Is the floor point `to` walkable from `from` (her feet on her floor) on the room's floor map? GTL_LINKED: one part;
 // GTL_APART: two parts and the map is finished; GTL_PENDING: not known yet (the map is not finished); GTL_UNKNOWN: the map
@@ -1345,5 +1387,141 @@ static int GtClearOfAt(const float spot[3], const float (*others)[3], int n)
         if (fabsf(others[i][1] - spot[1]) <= GT_DY_MAX && dx * dx + dz * dz < GT_ENEMY_GAP * GT_ENEMY_GAP) return 0;
     }
     return 1;
+}
+
+// ================================================================ v3.60 GT360: onto the stairs
+// The user's v3.59 QA 12: "some stairs are very narrow, and this prevents easy teleportation. Allow teleporting to stairs
+// too!" (staging/v360_feedback/w7_teleport/PLAN.md). Why a step was never a landing (v3.44 .. v3.59):
+//  1. the flat warps (ahead, through walls) take only floor within GT_FLOOR_TOL (40) of hers: a step one riser further up
+//     or down is "another level"; the warp ahead's chest line at her height meets the flight itself;
+//  2. "room to stand" (the game's 0x458F00 with a step of 60: five rays 60 u apart must hit one plane) never fits on a
+//     tread: the ray on the uphill side starts inside the next step block and finds nothing;
+//  3. the warp up / down a level (GT359) takes floors GT_LV_MIN (150) .. away only, farthest first; a short flight (3 ..
+//     4 risers) is neither her level nor another level.
+// On a narrow flight (one body wide, walls both sides) every spot ahead of her is a step, so nothing was left.
+// Now (hidden [Gameplay] GhostTeleportStairs, default 1; 0 = v3.59 exactly):
+//  a. the walk onto the stairs (GtStairCands): along her facing and the fan (+-10 / +-20 degrees) in steps of
+//     GT_ST_STEP by her own walk rules (GtWalkStep: the flood's; every riser at most GT_REACH_STEP, nothing on her lines,
+//     her upper body free), up to GhostTeleportForward; every walked point whose floor is more than GT_FLOOR_TOL off hers,
+//     GT_FWD_SHORT or more along, is a candidate (the walk ends at a wall, a drop and the room's door lines); the farthest
+//     first (then straight ahead first). The caller proves each
+//     (the level warp's rules at its height; the walk itself is the route, so no line of sight and no sub-area test);
+//  b. a step is a step (GtMapIsStep): the floor map holds the spot's floor and a neighbour cell a floor GT_STAIR_DY_MIN
+//     .. GT_REACH_STEP above or below it (a riser, a ramp's slope); only there room to stand may be the smaller
+//     GT_STAIR_STAND_R (the game's same 0x458F00 with a step of 10; its step is both the four rays' offset and their depth
+//     (step + 1 below the floor), so all five must hit the step's own tread: a point 10 u or more from both its edges;
+//     with the walk's 20 u steps one candidate on every tread of 40 or more fits), and her footing (GtStepFooting: floor
+//     within a riser GT_STAIR_FOOT_R round her feet, so never at a drop's edge); flat floor keeps the 60;
+//  c. the warp through walls / a railing onto a step: a sample past the obstacle whose floor at her level is missing or
+//     another level takes the floor map's steps at that place within GT_STAIR_THRU_DY of her floor (nearest in height
+//     first), proven like a level landing and walkable from where she stands.
+#define GT_ST_STEP       20.0f   // the walk's step (every riser met; one candidate on every tread of 40 or more)
+#define GT_ST_SAMPLES    100     // (GT_FWD_MAX / GT_ST_STEP)
+#define GT_ST_KEEP       48      // candidates kept (best first)
+#define GT_ST_TESTS      24      // of them proven at most a search
+#define GT_STAIR_STAND_R 10.0f   // room to stand on a step (0x458F00's step: the rays' offset and depth; 60 on flat floor)
+#define GT_STAIR_DY_MIN  12.0f   // a neighbour cell's floor this much (.. GT_REACH_STEP) above / below: a step or a slope
+#define GT_STAIR_THRU_DY 400.0f  // through walls onto a step at most this far above / below her floor (10 risers)
+#define GT_STAIR_FOOT_R  40.0f   // her footing on a step: floor within a riser this far round her feet (no drop beside her)
+static int GtStairsKey(int has, int v) { return has ? v != 0 : 1; }
+// Her footing on a step (with the smaller room-to-stand test, which no longer keeps her 60 u from an edge): at the four
+// points GT_STAIR_FOOT_R from her feet (x and z) the first surface from GT_REACH_UP above her floor is at most GT_REACH_STEP
+// above or below it (the next riser up, the last one down, the tread itself); a drop, a hole, a point inside solid or a
+// query that cannot answer: no footing. 1 = footing.
+static int GtStepFooting(const GtWorld *w, const float spot[3])
+{
+    static const float k[4][2] = { { 1.0f, 0.0f }, { 0.0f, 1.0f }, { -1.0f, 0.0f }, { 0.0f, -1.0f } };
+    int i;
+    if (!_finite(spot[0]) || !_finite(spot[1]) || !_finite(spot[2])) return 0;
+    for (i = 0; i < 4; ++i) {
+        float fy;
+        if (w->floorAt(w->ctx, spot[0] + k[i][0] * GT_STAIR_FOOT_R, spot[1] - GT_REACH_UP, spot[1] + GT_REACH_UP,
+                       spot[2] + k[i][1] * GT_STAIR_FOOT_R, &fy) <= 0 || !_finite(fy) || !(fabsf(fy - spot[1]) <= GT_REACH_STEP))
+            return 0;
+    }
+    return 1;
+}
+// Is the floor point a step (or a slope)? The map holds a floor of its cell at its level (GT_REACH_HIT_DY) and one of the
+// 8 neighbour cells a floor GT_STAIR_DY_MIN .. GT_REACH_STEP above or below that floor. 0 on flat floor, off the map.
+static int GtMapIsStep(const GtMap *m, const float spot[3])
+{
+    int c, id, di, dj;
+    float fc;
+    if (!m || !m->on || !_finite(spot[0]) || !_finite(spot[1]) || !_finite(spot[2])) return 0;
+    if ((c = GtMapIdx(m, spot[0], spot[2])) < 0 || (id = GtMapLevelAt(m, c, spot[1], GT_REACH_HIT_DY)) < 0) return 0;
+    fc = GtMapIdFy(m, id);
+    for (dj = -1; dj <= 1; ++dj)
+        for (di = -1; di <= 1; ++di) {
+            const int ni = c % m->nx + di, nj = c / m->nx + dj;
+            int n;
+            if ((!di && !dj) || ni < 0 || ni >= m->nx || nj < 0 || nj >= m->ny) continue;
+            for (n = GtMapFirst(m, nj * m->nx + ni); n >= 0; n = GtMapNext(m, n)) {
+                const float d = fabsf(GtMapIdFy(m, n) - fc);
+                if (d >= GT_STAIR_DY_MIN && d <= GT_REACH_STEP) return 1;
+            }
+        }
+    return 0;
+}
+typedef struct { float at[3], dy, d; int ray, k; } GtStCand;  // a walked floor point, its height over hers (+ up), xz, ray, step
+static int GtStBetter(const GtStCand *a, const GtStCand *b)  // a before b: farther along, then the straighter ray
+{
+    if (a->k != b->k) return a->k > b->k;
+    return a->ray < b->ray;
+}
+// The walk onto the stairs from her feet (y = her floor) along yaw and the fan, dist at most: the candidates best first (at
+// most max in out); *found: all that qualify; *reach: the farthest walked (u, any ray); *rise: the largest height change
+// walked (+ up, - down; 0 = flat all the way). The walk also ends at the room's door lines (x, nx: a point near one, beyond
+// one or reached through one, at either level: GtExitTestLv): never a candidate in the next room.
+static int GtStairCands(const GtWorld *w, const float her[3], float yaw, float dist, const GtExit *x, int nx, GtStCand *out,
+                        int max, int *found, float *reach, float *rise)
+{
+    int r, k, n, m = 0, unk = 0;
+    *found = 0, *reach = 0.0f, *rise = 0.0f;
+    if (max <= 0 || !_finite(yaw) || !_finite(dist) || !_finite(her[0]) || !_finite(her[1]) || !_finite(her[2])) return 0;
+    n = (int)floorf(dist / GT_ST_STEP + 1e-3f);
+    if (n > GT_ST_SAMPLES) n = GT_ST_SAMPLES;
+    for (r = 0; r < GT_FAN_N; ++r) {
+        const float y = GtFanYaw(yaw, r), sy = sinf(y), cy = cosf(y);
+        float a[3], fy;
+        a[0] = her[0], a[1] = her[1], a[2] = her[2];
+        for (k = 1; k <= n; ++k) {
+            const float d = GT_ST_STEP * (float)k, px = her[0] + sy * d, pz = her[2] + cy * d;
+            GtStCand c;
+            int p;
+            if (!GtWalkStep(w, a, px, pz, &fy, &unk)) break;  // (a wall, a railing, a drop, a riser over GT_REACH_STEP: the walk ends)
+            a[0] = px, a[1] = fy, a[2] = pz;
+            if (GtExitTestLv(x, nx, her, a) != GTX_OK) break;  // (a door line: the next room)
+            if (d > *reach) *reach = d;
+            c.dy = her[1] - fy;  // (y grows down)
+            if (fabsf(c.dy) > fabsf(*rise)) *rise = c.dy;
+            if (!(fabsf(c.dy) > GT_FLOOR_TOL) || d < GT_FWD_SHORT) continue;  // (her own level: the flat warps' spot)
+            ++*found;
+            c.at[0] = px, c.at[1] = fy, c.at[2] = pz, c.d = d, c.ray = r, c.k = k;
+            if (m == max && !GtStBetter(&c, &out[max - 1])) continue;
+            p = m < max ? m++ : max - 1;
+            while (p > 0 && GtStBetter(&c, &out[p - 1])) out[p] = out[p - 1], --p;
+            out[p] = c;
+        }
+    }
+    return m;
+}
+// The floor map's steps at a place (x, z) within GT_STAIR_THRU_DY of her floor and more than GT_FLOOR_TOL off it, nearest
+// in height first: their floors in fy (at most max); the through-warp's candidates onto a step past an obstacle
+static int GtStairFloorsAt(const GtMap *m, float x, float z, float herY, float *fy, int max)
+{
+    int c, id, n = 0, p;
+    if (!m || !m->on || max <= 0 || !_finite(x) || !_finite(z) || !_finite(herY) || (c = GtMapIdx(m, x, z)) < 0) return 0;
+    for (id = GtMapFirst(m, c); id >= 0; id = GtMapNext(m, id)) {
+        const float f = GtMapIdFy(m, id), d = fabsf(f - herY);
+        float s[3];
+        if (!(d > GT_FLOOR_TOL) || !(d <= GT_STAIR_THRU_DY)) continue;
+        s[0] = x, s[1] = f, s[2] = z;
+        if (!GtMapIsStep(m, s)) continue;
+        if (n == max && !(d < fabsf(fy[max - 1] - herY))) continue;
+        p = n < max ? n++ : max - 1;
+        while (p > 0 && d < fabsf(fy[p - 1] - herY)) fy[p] = fy[p - 1], --p;
+        fy[p] = f;
+    }
+    return n;
 }
 #endif

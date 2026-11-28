@@ -250,6 +250,7 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_REVERB: *a = SndRevIn; break;
     case OLS_NIGHT: *a = SndNightIn; break;
     case OLS_SNDBG: *a = SndBgIn; break;  // v3.56 SD356
+    case OLS_SNDDEV: *a = SdvIn; break;  // v3.60 SD360: Sound > Audio Device (sndfollow.inc)
     case OLS_FILTER: *a = FxIn3; break;
     case OLS_CUT: *a = FxIn4; break;
     case OLS_BLOOM: *a = PpIn0; break;

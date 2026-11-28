@@ -155,6 +155,7 @@ FT_SET = re.compile(r'^hud bars: filter themes (on|off) \(\[ScreenEffects\] Filt
 FT_LOOK = re.compile(r'^hud bars: the enemy bars wear the (Thermal Vision|Spirit Vision|Night Vision|Night Mono|stock) look '
                      r'\((?:Filter Strength (\w+)|Filter ([^;)]+))')
 FT_HID1 = re.compile(r'^hud bars: Thermal Vision: no bar for the victims .*?the first: type ([0-9A-F]{2}) in room (\d+:[0-9A-F]+)')
+HB_LOOK360 = re.compile(r'^hud bars: bar look (v3\.60|v3\.59) \(\[ScreenEffects\] BarLook=(-?\d+), hidden\)')  # v3.60 HB360
 FT_HIDR = re.compile(r'^hud bars: room (\d+:[0-9A-F]+): Thermal Vision drew no bar for (\d+) victim\(s\) .*?; (\d+) this session\)')
 HB_PE_RING = re.compile(r"^hud bars: (?:Playable Eileen draws the player's curse ring \(SH4PE_DrawsPlayerCurse\)|"
                         r"SH4PE_DrawsPlayerCurse (is not exported|\(\) returned -?\d+))")
@@ -196,9 +197,34 @@ TV_FIRST = re.compile(r"^screen effects: Thermal Vision: first frame with the sc
                       r"room ([0-9A-F]+)\)")
 TV_SHAPE = re.compile(r"^screen effects: Thermal Vision: the player's footprints are (Henry's boots|Eileen's heels|the old oval) "
                       r"\((.+)\)$")
+# v3.60 TS360: the start (the drawn pose kept, the Bodies' metal, the prints' life), each type's footprint rule, the Conjoined
+# Bodies' cold parts, its soul fire's anchor, Spirit Vision's per-room count summary (the count line is bounded per room)
+TS_START = re.compile(r"^screen effects: Thermal Vision: the heat redraw (keeps each body's drawn pose|builds the skeleton again)"
+                      r".*?; the Conjoined Bodies' ropes, hooks and rings (faintly warm|as hot as its flesh).*?; footprints last "
+                      r"(\d+) s \(a ring of (\d+)\)")
+TS_GAIT = re.compile(r"^screen effects: Thermal Vision: type ([0-9A-F]{2})'s footprints are (.+?) (from its bones|by the stride rule) "
+                     r"\((.*)\)$")
+TS_COLD = re.compile(r"^screen effects: Thermal Vision: the Conjoined Bodies \(model [0-9A-Fa-fx]+, file [0-9A-Fa-fx]+\): (\d+) of "
+                     r"(\d+) parts are its ropes, hooks and rings")
+TS_FIRE = re.compile(r"^screen effects: Spirit Vision: the hanging Conjoined Bodies' soul fire on (bone \d+|the mean of its bones "
+                     r"\d+) \((\d+) u from its node")
+TS_DRAWN = re.compile(r"^screen effects: Thermal Vision: the Conjoined Bodies' metal (drawn faintly warm|NOT matched)")
+SV_ROOM = re.compile(r"^screen effects: Spirit Vision: stage (\d+) room ([0-9A-F]+) left: (\d+) frame\(s\); at most (\d+) ghost\(s\) "
+                     r"glowing, (\d+) haunting aura\(s\), (\d+) portal\(s\), (\d+) candle\(s\), (\d+) soul flame\(s\); (\d+) "
+                     r"count line\(s\) written, (\d+) held back$")
+# v3.60 FQ360: the filter rules (screenfx.inc FxEndNote / ScreenFxInstall, preview.inc PvInstallModes) and Item Shine's
+# see-through marks (items.inc SparkleInstall / SpMarkFrame / SparkleFrameC / SpMarkEnd, dof.inc DofFrameC)
+FQ_END_SET = re.compile(r"^screen effects: the end of a session \(the Game Over screen, .*?\): (no Filter|the Filter draws there)")
+FQ_END = re.compile(r"^screen effects: (the Game Over screen|the ending's results|the save after the ending|the end of a session"
+                    r"(?: \(its first frame\))?) \(game state 6 / 2 / 2, step (-?\d+)\): (no Filter|the Filter still draws)")
+FQ_FLOOR = re.compile(r"^screen effects: the special filters' floor (on|off)\b.*\(Filter Strength (Low|Medium|High|Ultra)\)$")
+FQ_SEE_SET = re.compile(r"^items: see-through models (let the shine through|hide it as walls)")
+FQ_SEE_FIRST = re.compile(r"^items: first see-through marks \(stage (\d+) room (\d+)\): (\d+) item")
+FQ_SEE_ROOM = re.compile(r"^items: stage (\d+) room (\d+): (\d+) item\(s\) whose collision ray is blocked show through")
+FQ_SEE_FAIL = re.compile(r"^items: the see-through marks (could not be drawn|could not be cleared|faulted)")
 PV_PAGE = re.compile(r"^screen effects: the Effects page's preview: (.+?) over (the paused scene \(the pause menu\)|the paused scene|"
                      r"SH4 Refined's preview scene|the preview picture \(PreviewImage\)|the stock hallway|"
-                     r"the stock picture \(SH4Refined_preview_stock\.dds\))(?: with (.+?))?"  # v3.58 PV358: + the stock picture
+                     r"the stock picture \(SH4Refined_preview_stock\.dds\)|your picture \(SH4Refined_preview_mine\.dds\))(?: with (.+?))?"  # v3.58 PV358: + the stock picture  # v3.60 PV360: + yours
                      r"( \(the layer could not be drawn\))?(?: \(Filter Strength (Low|Medium|Ultra)\))?$")  # v3.58 PV358: + the strength
 # v3.58 PV358: Preview Off / Stock / Live, Filter Strength (the install line, the migrations, the stock file, the copy)
 PV_SET358 = re.compile(r"^screen effects: the Effects page's preview: Preview=(Off|Stock|Live) \(.*?\); the stock picture (.*?): "
@@ -219,6 +245,16 @@ PV_SHSTOCK = re.compile(r"^screen effects: the Shadows page's preview: Preview (
                         r"\(the split shadows only over a paused game")
 PV_STOCKLAY = re.compile(r": present \((with its heat and spirit layer files|with its heat layer file|with its spirit layer file|"
                          r"no layer files)\);")
+# v3.60 PV360: F7 makes the user's own set (SH4Refined_preview_mine.*): the migration, the let-go, the 2 s hold, the choice
+PV_MINEMIG = re.compile(r"^screen effects: your F7 picture (.+?) \(stamp ([0-9A-F]{8}), (.+?)\) is now your own preview set (\S+) ")
+PV_MINEMIGFAIL = re.compile(r"^screen effects: your F7 picture (.+?) could not be copied to (\S+) \(error (\d+)\)")
+PV_MINEPUT = re.compile(r"^screen effects: F7: your preview picture is in place: (\S+) \((\d+)x(\d+), (.+?)\); ")
+PV_MINEFAIL = re.compile(r"^screen effects: F7: (the shot could not be put in place|no picture saved)")
+PV_MINEHOLD = re.compile(r"^screen effects: F7 held (\d+) s: (your preview picture set moved aside|you have no preview picture of your own)"
+                         r".*: the (shipped picture|SH4 Refined's own scene|old picture)")
+PV_MINEBAD = re.compile(r"^screen effects: your preview picture (\S+) is not used: (.+?): (the shipped picture instead|SH4 Refined's own scene instead)")
+PV_STOCKNOW = re.compile(r"^screen effects: the stock picture is now (yours|the shipped one|none): (.+?) \((.+)\)$")
+PV_MINELEFT = re.compile(r"^screen effects: F7: (\d+) file\(s\) of an unfinished shot or copy removed")
 MU_EVENTS = (('opened from the pause', 'from the pause'), ('opened from play', 'from play'),
              ('closed, back in the pause', 'back in the pause'), ('closed, back to play', 'back to play'),
              ('closed, a save loads', 'a save loads'))
@@ -252,9 +288,9 @@ SD_FOCUS_AWAY = re.compile(r'^sound: focus: another window is in front \(the gam
 SD_FOCUS_BACK = re.compile(r'^sound: focus: the game is in front again after (\d+\.\d) s behind other windows')
 SD_FOCUS_CAP = re.compile(r'^sound: focus: 40 changes logged this session')
 SD_DEV_GAME = re.compile(r'^sound: device: the game plays on "([^"]*)"(?: \((.*?)\); a change|; the device watch could not register \(hr ([0-9A-F]{8})\))')
-SD_DEV_NEW = re.compile(r'^sound: device: the default sound device changed to "([^"]*)"; restart the game to use it')
+SD_DEV_NEW = re.compile(r'^sound: device: the default sound device changed to "([^"]*)"(?:; restart the game to use it| \(the game plays on "[^"]*"\): )')  # v3.60 SD360: + the follow's form
 SD_DEV_BACK = re.compile(r'^sound: device: the default sound device is the game\'s "([^"]*)" again')
-SD_DEV_STATE = re.compile(r'^sound: device: the game\'s sound device "([^"]*)" is (.+?)(: no game sound| again \()')
+SD_DEV_STATE = re.compile(r'^sound: device: the game\'s sound device "([^"]*)" is (.+?)(: no game sound| again \(|: the game\'s sound moves| again: the game\'s sound is made)')  # v3.60 SD360: + the follow's forms
 SD_DEV_OFF = re.compile(r'^sound: device watch: (.+)$')
 SD_CFG = re.compile(r'^sound: \[Sound\] (Background|KeepAwakeLevel)=')
 # v3.58 SD358: Volume 0 = silent; Background Mute by the sound session (sound.inc)
@@ -292,6 +328,25 @@ SD_GUARD_OFF = re.compile(r'^sound: lost-device guard: off \(\[Sound\] LostDevic
 SD_GONE_FIRST = re.compile(r'^sound: the device is gone: CreateSoundBuffer (failed|faulted) in (.+?) \(hr ([0-9A-F]{8})')
 SD_GONE_N = re.compile(r'^sound: the device is gone: (\d+) sound\(s\) made silent \(2D (\d+), 3D (\d+), music (\d+), streams (\d+);')
 SD_RETRY = re.compile(r'^sound: CreateSoundBuffer failed in (.+?) \(hr ([0-9A-F]{8})\): the second try made it')
+# v3.60 SD360: the Audio Device (the start site 0x40C10C, the start's device, the list, a pick) and the follow (sndfollow.inc): each
+# re-make, a failed one (a plain line, the last one an ANOMALY), the stand-ins it had to use (ANOMALY), the session's count; a
+# SH4Refined.muted entry of a device Windows no longer has, dropped at the start; the keep-awake tone made again
+SDV_SITE = re.compile(r'^sound: audio device: the start\'s DirectSoundCreate8 0040C10C in: (.+?); following the device live (on|off)')
+SDV_OFF = re.compile(r'^sound: audio device: (off \(\[Sound\] AudioDevice=0\)|0040C10C is not the GOG v7 code)')
+SDV_START_OK = re.compile(r'^sound: audio device: DirectSound made on your Audio Device "([^"]*)"')
+SDV_START_FAIL = re.compile(r'^sound: audio device: your Audio Device "([^"]*)" \(\{[0-9A-F-]+\}\) could not be opened \(hr ([0-9A-F]{8})')
+SDV_LIST = re.compile(r'^sound: audio device: (\d+) output device\(s\)(?: \(more not listed\))?:(.*)$')
+SDV_PICK = re.compile(r'^sound: audio device: "([^"]*)" -> "([^"]*)"(?: \{[0-9A-F-]+\})? \((.+?)\): ')
+SDF_DONE = re.compile(r'^sound: follow: the game\'s sound is on "([^"]*)" now \((your Audio Device|Windows\' default); (.+?)\) after (\d+) ms: '
+                      r'(\d+) buffer\(s\) copied, (\d+) filled again from their place, (\d+) silent stand-in\(s\), (\d+) idle slot\(s\) '
+                      r'cleared, (\d+) playing again, (\d+) reverb\(s\)')
+SDF_FAIL = re.compile(r'^sound: follow: DirectSound could not be made on "([^"]*)" \((.+?), hr ([0-9A-F]{8}); .*?\): the game\'s sound stays '
+                      r'where it was; (again in \d+ s|given up)')
+SDF_STANDIN = re.compile(r'^sound: follow: (\d+) buffer\(s\) of the game could not be made on "([^"]*)"')
+SDF_EXIT = re.compile(r'^sound: follow: (\d+) device change\(s\) followed this session, (\d+) attempt\(s\) failed')
+SDF_MARK_ABSENT = re.compile(r'^sound: background: SH4Refined\.muted named a sound session of the game on (.+?), an output device '
+                             r'Windows no longer has')
+SDF_KEEP_AGAIN = re.compile(r'^sound: keep-awake: on again on the new sound device')
 # v3.59 SD359: the fault watch (loghealth.inc, faultwhere_sim.h): each fault's code, place and module; the Direct3D stop
 FW_LINE = re.compile(r'^fault watch: ([0-9A-F]{8}) (.+?)(?: \((?:read|write|execute|access) of [0-9A-F]{8}\))? at (\S+?)\+([0-9A-F]{8}) '
                      r'\([0-9A-Fa-fx]+\), (the game thread|thread \d+), \d+ ms ago: (inside [^;]+?)(?:; Refined\'s (.+) guard caught it)?$')
@@ -361,12 +416,17 @@ GT_FACED = 'the enemy she faces'  # in a GT_WARP line: behind the enemy she face
 GT_ROOM = re.compile(r'^ghost teleport: room (\d+):(\d+) left: (\d+) warp\(s\) \((\d+) through walls, (\d+) behind the enemy she '
                      r'faces, (\d+) ahead\), (\d+) refused(?: \((.*?)\))?; (\d+) Action / Check press\(es\) taken back in '
                      r'fade-outs(?:; (\d+) enemy\(ies\) in the cone skipped behind collision in (\d+) try\(ies\))?'
-                     r'(?:; (\d+) time\(s\) freed from a wall)?(?:; (\d+) up a level, (\d+) down a level)?; floor map (.*)$')
+                     r'(?:; (\d+) time\(s\) freed from a wall)?(?:; (\d+) up a level, (\d+) down a level)?'
+                     r'(?:; (\d+) onto the stairs)?; floor map (.*)$')
 # v3.59 GT359: + the warps up / down a level in the room visit (optional: a v3.58 room line has none)
+# v3.60 GT360: + the warps onto the stairs in the room visit (optional: a v3.59 room line has none; the floor map is group 15)
 # v3.59 GT359: a warp up / down a level (its heights, the candidates), a room where none was proven (the flat warp)
 GT_LEVEL = re.compile(r'^ghost teleport: (up|down) a level: height \(y\) from (-?\d+) to (-?\d+) \((\d+) u (?:up|down)\), '
                       r'(\d+) u off her place; candidates: (\d+) floor cell\(s\)')
 GT_LV_FLAT = re.compile(r'^ghost teleport: room (\d+):(\d+): no landing on another level is proven here \((up|down) a level')
+# v3.60 GT360: a warp onto the stairs (the step's height off hers), a room where the walk met steps but none was proven
+GT_STAIR = re.compile(r'^ghost teleport: onto the stairs: (\d+) u the way she faces \([^)]*\), (\d+) u (up|down) ')
+GT_ST_FLAT = re.compile(r'^ghost teleport: room (\d+):(\d+): no landing on the stairs is proven here \(onto the stairs: (\d+) step')
 # v3.51 TP351: + the enemies in the cone skipped behind collision (optional: a v3.50 room line has none)
 # v3.52 TP352: + the times she was freed from a wall in the room visit (optional: a v3.51 room line has none)
 # v3.52 TP352: freed from a wall (after a warp, or at a warp from inside one) / left inside collision (not moved)
@@ -436,6 +496,17 @@ LW_ROOM = re.compile(r'^omni: lock-on walk: stage (-?\d+) room (-?\d+): (\d+) fr
 LW_SET = re.compile(r'^omni: LockOnWalk (Off|On) \(was (Off|On); (.+?)\)')
 LW_REREAD = re.compile(r'^omni: \[Gameplay\] LockOnWalk read again: (Off|On)')
 LW_BAD = re.compile(r'^omni: \[Gameplay\] LockOnWalk=(.*?) is not Off or On')
+# v3.60 CT360: Lock-On Walk while attacking (omnilatch.inc L3): install, first walk, room lines, re-reads, failures
+LA_IN = re.compile(r'^omni: lock-on walk: attacks: (in|OFF) \(00534C2A: the attack.s standstill\); \[Gameplay\] LockOnWalkAttacks ([01])')
+LA_NOT = re.compile(r'^omni: lock-on walk: attacks: (\S+) \(want = pos\) is not the stock code')
+LA_FAULT = re.compile(r'^omni: lock-on walk: attacks: faulted')
+LA_FIRST = re.compile(r'^omni: lock-on walk: the first step in an attack this session \(weapon 0x([0-9A-F]{2}), (locked on|no target), '
+                      r'clip state (\d+), legs (.+?), playback ([\d.]+)')
+LA_ROOM = re.compile(r'^omni: lock-on walk: stage (-?\d+) room (-?\d+): (\d+) attack frame\(s\) walked \((\d+) locked on\), (\d+) legs '
+                     r'change\(s\), (\d+) attack\(s\) kept their own motion, (\d+) frame\(s\) pushed in attacks that stand \(clip states '
+                     r'(.+?)\); weapons (.+)$')
+LA_REREAD = re.compile(r'^omni: \[Gameplay\] LockOnWalkAttacks read again: ([01])')
+LA_BAD = re.compile(r'^omni: \[Gameplay\] LockOnWalkAttacks=(.*?) is not 0 or 1')
 # v3.47 RG347: Refined's own Regeneration (regen.inc): the install line, Playable Eileen's exports, who heals, the value
 # changes, the healing runs (start / stop), Life Steal's heal route, the first start's seed from Playable Eileen's ini
 RG_IN = re.compile(r'^regeneration: (in|OFF) \(no exe patch; .*?\); \[Gameplay\] Regen (Off|x1|x1\.25|x2) \(([\d.]+) % of max '
@@ -706,9 +777,35 @@ EF_REST_NO = re.compile(r'^enemies: follow restore: (?:the load went on to room|
 EF_RESTORED = re.compile(r'^enemies: follow restore: followers restored (\d+) of (\d+)(?: \((\d+) of (\d+) record\(s\) of randomized '
                          r'followers put back)?')
 EF_KEPTREC = re.compile(r'^enemies: follow save: (\d+) record\(s\) of followers the Randomizer made as another type kept')
+# v3.60 EF360: the door chase by distance (enemies.inc EcInstallSay / EcDoorSay / EnmGhostRoom's hold) and the followers kept
+# at their places through a load (enmfollow.inc EfCapture's copies, EcRestoredSay; spawnsite.inc SsMonRoomSay at a load)
+EC_IN = re.compile(r'^enemies: door chase by distance: sense range (\d+) \(Relentless (\d+), Forgetful (\d+); ghosts (\d+)')
+EC_DOOR = re.compile(r'^enemies: through door \d+ from room \d+ to \d+: door chase: (\d+) beyond the sense range \(\d+, ghosts \d+\) '
+                     r'and (\d+) on another floor did not follow, (\d+) pursuer\(s\) lost track by distance; (\d+) follower\(s\) come '
+                     r'([\d.]+)\.\.([\d.]+) s later')
+EC_HOLD = re.compile(r'^enemies: ghost [0-9A-F]{8} waits ([\d.]+) s outside room \d+ before it comes in')
+EC_CAP = re.compile(r'^enemies: follow save: (\d+) cop\(ies\) that followed you kept at their places now \((\d+) ghost cop\(ies\); '
+                    r'(\d+) with their facing\)')
+EC_REST = re.compile(r'^enemies: follow restore: room \d+:\d+ after a load: (\d+) of the (\d+) being\(s\) put back were made at '
+                     r'their record')
+EC_SSKEPT = re.compile(r'^randomizer: spawn site: room \d+:\d+ after a load: (\d+) standing record\(s\) stay where the save had them')
 EN_PINGATE = re.compile(r'^enemies: ghost ([0-9A-F]{8}) \(type ([0-9A-F]{2}) v\d+\) lies pinned by its Sword in room (\d+:\d+): it is '
                         r'made pinned there again')
 EN_PINGATE_IN = re.compile(r'^enemies: (?:pinned ghosts stay \(00465123\)|pinned ghosts: the gate site is off|0046511D differs)')
+# v3.60 EN360: the pinned ghosts' files (the 10:40 crash), a ledger copy made pinned, the arm guard 0x482A38, the
+# Randomizer's pinned copies that kept their type, the bank texture lock guard (the 09:35 crash) and their ANOMALY bodies
+EN360_FILES = re.compile(r'^enemies: ghost ([0-9A-F]{8}) \(type ([0-9A-F]{2}) v\d+\) lies pinned by its Sword in room (\d+:\d+): its files '
+                         r'(were loaded for it|could not be loaded)')
+EN360_NOFILES = re.compile(r'^enemies: ghost ([0-9A-F]{8}) \(type ([0-9A-F]{2}) v\d+\) lies pinned by its Sword in room (\d+:\d+), but its '
+                           r'files are not in this room')
+EN360_COPY = re.compile(r'^enemies: ghost copy ([0-9A-F]{8}) \(type ([0-9A-F]{2}) v\d+\) lies pinned by its Sword in room (\d+:\d+): it is '
+                        r'made pinned there again')
+EN360_ARM_IN = re.compile(r"^enemies: (?:the pinned ghosts' arm guard is (in|off)|00482A2D differs)")
+EN360_ARM_SKIP = re.compile(r"^enemies: a pinned ghost's arm hold [0-9A-Fa-fx]+ was skipped \(([^)]*)\)")
+EN360_RZKEEP = re.compile(r'^randomizer: monsters: copies: room (\d+:\d+): (\d+) pinned cop(?:y|ies) kept the type')
+TL360_IN = re.compile(r'^textures: (?:(lock guard in)|(the lock guard is off)|[0-9A-F]{8} or [0-9A-F]{8} differs from the GOG v7 exe '
+                      r'\(another mod\?\): no lock guard)')
+TL360_FAIL = re.compile(r'^textures: a bank texture (could not be locked|was not created) \(hr ([0-9A-F]{8})')
 HB_WLONG = re.compile(r'^hud bars: Walter\'s long down \(v3\.59\): .*?: (his bars stay|the heal\'s code differs)')
 HB_ANCHOR = re.compile(r'^hud bars: bar anchor for type ([0-9A-F]{2}) v(\d+): (its top bone|its bones are not this frame\'s)')
 HB_EDGE = re.compile(r'^hud bars: type ([0-9A-F]{2}) v(\d+): its head\'s top is above the 3D view')
@@ -963,6 +1060,13 @@ FI_ARRIVE = re.compile(r'^fade in: ([0-9A-F]{8}) \(type ([0-9A-F]{2})\) arrives:
 FI_WAITCAP = re.compile(r'^fade in: ([0-9A-F]{8}) \(type ([0-9A-F]{2})\) still comes out of a wall by itself after ([\d.]+) s')
 FI_SPIRIT = re.compile(r"^fade in: Spirit Vision: (the game's own wall portal|Reveal Method's tar portal)")
 FI_IN359 = re.compile(r'; v3\.59: (on the floor|NOT on the floor)[^;]*; .*?FadeInSpiritLook (\d)')
+# v3.60 FI360: the start line's v3.60 part, the legs line (an arrival's legs settled), the game's portal textures gone a frame
+FI_IN360 = re.compile(r"; v3\.60: Spirit Vision (a gate into the spirit world|v3\.58's vortex)[^;]*; the arriving legs settle "
+                      r"([\d.]+) s")
+FI_LEGS = re.compile(r'^fade in: ([0-9A-F]{8}) \(type ([0-9A-F]{2})\): its legs settled over ([\d.]+) s \(motion cleared in (\d+) '
+                     r'of (\d+) tick\(s\); moved (\d+) u with the lift\)')
+FI_TEXGONE = re.compile(r"^fade in: the game's portal textures \(F001F020 / F000F020\) are not resident this frame .*?\((\d+) "
+                        r"frame\(s\) so far\)")
 
 
 class Session:
@@ -1064,6 +1168,9 @@ class Session:
         self.gt_lv = []           # v3.59 GT359: warps up / down a level: (dir, height gained, candidates)
         self.gt_lv_flat = {}      # v3.59 GT359: 'stage:room' -> 'up' / 'down': no landing on another level proven there
         self.gt_room_lv = [0, 0]  # v3.59 GT359: up / down a level, from the room visits' lines
+        self.gt_st = []           # v3.60 GT360: warps onto the stairs: (up / down, the step's height off hers, xz distance)
+        self.gt_st_flat = {}      # v3.60 GT360: 'stage:room' -> steps walked there with none proven
+        self.gt_room_st = 0       # v3.60 GT360: onto the stairs, from the room visits' lines
         self.fi = None            # v3.50 FI350: Fade In: ('in', portal, mode, seconds) or ('OFF', why) from the install line
         self.fi_rooms = 0         # v3.50 FI350: room visits with a Fade In line
         self.fi_src = Counter()   # v3.50 FI350: fades by source
@@ -1090,6 +1197,9 @@ class Session:
         self.fi_waitcap = 0       # v3.59 FI359: victims still coming out of their wall at the wait's cap
         self.fi_spirit = set()    # v3.59 FI359: what Spirit Vision drew as spirit tar
         self.fi59 = None          # v3.59 FI359: (floor, FadeInSpiritLook) of the start line
+        self.fi60 = None          # v3.60 FI360: (Spirit Vision's look, the legs' settling s) of the start line
+        self.fi_legs = []         # v3.60 FI360: (id, type, ticks cleared, ticks, moved u) an arrival's legs settled
+        self.fi_texgone = 0       # v3.60 FI360: frames the game's portal draw was left out (its textures gone: a load)
         self.fi_tar_starts = Counter()  # v3.51 PT351: verbose starts by (draw, wall / air)
         self.fi_gfault = None     # v3.51 PT351: (ts, code) a fault in the game's own portal draw
         self.fi_notstock = []     # v3.51 PT351: game code the tar portal found changed
@@ -1133,6 +1243,12 @@ class Session:
         self.lw_first = None      # v3.59 CT359: (ts, weapon, locked on / no target)
         self.lw_rooms = []        # v3.59 CT359: (frames, locked, weapons)
         self.lw_sets = []         # v3.59 CT359: (ts, new, from)
+        self.la = None            # v3.60 CT360: (in / OFF, LockOnWalkAttacks) at the start
+        self.la_first = None      # v3.60 CT360: (ts, weapon, locked on / no target, clip state, legs, playback)
+        self.la_rooms = []        # v3.60 CT360: (walked, locked, legs changes, own motion, stand frames, clip states, weapons)
+        self.la_sets = []         # v3.60 CT360: (ts, LockOnWalkAttacks) read again
+        self.la_not = False       # v3.60 CT360: its site was not the stock code
+        self.la_fault = None      # v3.60 CT360: the time of its fault
         self.rz = None            # v3.48 RZ348: (Items, KeepSpecials, Room302, seed, found, scripts, stock, verdict) at the start
         self.rz_roll = None       # v3.48 RZ348: (was, seed, written?) the first start's roll
         self.rz_bad = []          # v3.48 RZ348: (key, text, default) unknown ini values
@@ -1271,8 +1387,22 @@ class Session:
         self.pv358 = None         # v3.58 PV358: (ts, Preview, the stock file present / missing, PreviewLayers, Filter Strength) from the install line
         self.tv = None            # v3.59 TV359: ('in', '') / ('OFF', why) from the start's walls-hide-heat line
         self.tv_rooms = []        # v3.59 TV359: (stage:room, heat frames, grid frames, kept, why, prints depth-tested)
+        self.fq_end_set = None    # v3.60 FQ360: 'no Filter' / 'the Filter draws there' (the end of a session, the start line)
+        self.fq_ends = Counter()  # v3.60 FQ360: the end screens met (their names), and whether a filter drew there
+        self.fq_end_drew = 0
+        self.fq_floor = None      # v3.60 FQ360: ('on' / 'off', the stored Filter Strength)
+        self.fq_see = None        # v3.60 FQ360: 'on' / 'off' (Item Shine through see-through models)
+        self.fq_see_first = None  # v3.60 FQ360: (ts, stage:room, items)
+        self.fq_see_rooms = []    # v3.60 FQ360: (stage:room, items) the first see-through frame of a room
+        self.fq_see_fail = Counter()  # v3.60 FQ360: the marks' failures by kind
         self.tv_first = None      # v3.59 TV359: (ts, stage:room) of the first frame whose depth the grid kept
         self.tv_shapes = []       # v3.59 TV359: (ts, shape, why) the player's footprint shape at each change
+        self.ts = None            # v3.60 TS360: (pose kept, the Bodies' metal, print life s, ring) from the start line
+        self.ts_gaits = {}        # v3.60 TS360: type -> (shape, rule, why) of its footprints (first line per type and rule)
+        self.ts_cold = None       # v3.60 TS360: (cold parts, parts) of the Conjoined Bodies
+        self.ts_fire = None       # v3.60 TS360: (anchor, distance from the node) of the Bodies' soul fire
+        self.ts_drawn = None      # v3.60 TS360: 'drawn' / 'NOT matched': the cold parts' live proof
+        self.sv_rooms = []        # v3.60 TS360: Spirit Vision's room summaries (stage:room, frames, lines written, held back)
         self.pv_mig = []          # v3.58 PV358: the migrations: 'PreviewScene=X -> Preview=Y', 'FilterStrength=X (v3.15) -> High'
         self.pv_off = 0           # v3.58 PV358: page openings with Preview Off
         self.pv_stockbad = Counter()  # v3.58 PV358: the stock picture missing / not usable lines
@@ -1282,6 +1412,10 @@ class Session:
         self.pv_lay = Counter()   # v3.59 PV359: (kind, verdict) of the picture layers the page loaded
         self.pv_shstock = Counter()  # v3.59 PV359: the Shadows page with Preview Stock: what it showed
         self.pv_stocklay = None   # v3.59 PV359: the stock picture's layer files at the start
+        self.pv_mine = Counter()  # v3.60 PV360: the user's own set: 'start' (yours at the start), 'copied', 'copyfail', 'saved', 'savefail', 'held', 'heldnone', 'left'
+        self.pv_minebad = Counter()  # v3.60 PV360: why the user's picture was not used
+        self.pv_minenow = Counter()  # v3.60 PV360: the stock picture's changes ('yours' / 'the shipped one' / 'none')
+        self.pv_minemig = None    # v3.60 PV360: (picture, stamp, layers) of the migration
         self.snd_in = None        # v3.52 SND352: (pan, volume, reverb, mono streams, mono music) from the install line, or 'off'
         self.snd_start = None     # v3.52 SND352: the first frame's start line (ts, groups)
         self.snd_first = None     # v3.52 SND352: (ts, mode, the save's byte) of the first start's migration, or a bad Mode
@@ -1314,6 +1448,16 @@ class Session:
         self.sd_gone = None       # v3.59 SD359: (ts, 'failed' / 'faulted', where, hr) the first stand-in buffer
         self.sd_gone_n = None     # v3.59 SD359: (ts, all, 2D, 3D, music, streams) the last count line
         self.sd_retry = 0         # v3.59 SD359: a failed create that the second try made
+        self.sdv_site = None      # v3.60 SD360: (the start's choice, follow on / off) from the 0x40C10C line, or the off / not-GOG reason
+        self.sdv_start = None     # v3.60 SD360: (ts, 'opened' / 'NOT OPENED hr ...', the device) the start on the Audio Device
+        self.sdv_list = []        # v3.60 SD360: (ts, n, names) each new device list
+        self.sdv_picks = []       # v3.60 SD360: (ts, from, to, why) Audio Device changes
+        self.sdf_done = []        # v3.60 SD360: (ts, device, whose, why, ms, copied, refilled, stand-ins, idle, playing, reverbs)
+        self.sdf_fail = []        # v3.60 SD360: (ts, device, step, hr, 'again' / 'given up')
+        self.sdf_standin = 0      # v3.60 SD360: buffers a re-make had to make silent
+        self.sdf_exit = None      # v3.60 SD360: (followed, failed) the session's count
+        self.sdf_mark_absent = 0  # v3.60 SD360: SH4Refined.muted entries of a device Windows no longer has, dropped
+        self.sdf_keep_again = 0   # v3.60 SD360: the keep-awake tone made again on a new device (verbose)
         self.fw_in = None         # v3.59 SD359: the fault watch: 'in' / 'NOT IN' / 'off'
         self.fw = []              # v3.59 SD359: (ts, code, name, module, offset, thread, kind, guard)
         self.fw_cap = False
@@ -1351,10 +1495,17 @@ class Session:
         self.en359 = Counter()     # v3.59 EN359: loads, back, saved, kr_back, kr_all, kr_saves, kr_kept, pins, anchors, anchors_fb, edges, w_heal
         self.en359_pin_last = None
         self.en359_pinsite = None
+        self.ec360 = Counter()     # v3.60 EF360: doors, far, floor, lost, delayed, holds, cap_*, rest_*, ss_kept
+        self.ec360_in = None       # v3.60 EF360: the install line's ranges (Normal, Relentless, Forgetful, ghosts)
+        self.ec360_max = 0.0       # v3.60 EF360: the longest delay for distance at a door (s)
+        self.en360 = Counter()     # v3.60 EN360: files_in, files_bad, nofiles, copies, rz_keep, arm_skip, tl_fail
+        self.en360_arm = None      # v3.60 EN360: 'in' / 'off' / 'NOT in'
+        self.en360_tl = None       # v3.60 EN360: the texture lock guard: 'in' / 'off' / 'NOT in'
         self.en359_wlong = None
         self.hb_boss = []         # v3.52 HB352: (ts, name, room, seconds or None, why or None)
         self.ft_set = None        # v3.59 FT359: (ts, 'on' / 'off') [ScreenEffects] FilterThemes
         self.ft_look = Counter()  # v3.59 FT359: the looks the enemy bars wore (a line per change)
+        self.hb_look360 = None    # v3.60 HB360: (ts, 'v3.60' / 'v3.59') [ScreenEffects] BarLook
         self.ft_hid = [0, 0, 0, None]  # v3.59 FT359: victims' bars hidden by room lines, room lines, the last session total, (ts, type, room) of the first
         self.perf_place = OrderedDict()  # v3.38 HB338: 'WxH' -> (where, of what, ts)
         self.fol = Counter()      # v3.38 EN338: doors, follow, most, wait, stopped, came, spotted, stops, story, wheelchairs
@@ -1483,6 +1634,18 @@ class Session:
             m59 = FI_IN359.search(msg)  # v3.59 FI359
             if m59:
                 self.fi59 = (m59.group(1), m59.group(2))
+            m60 = FI_IN360.search(msg)  # v3.60 FI360
+            if m60:
+                self.fi60 = ('gate' if m60.group(1).startswith('a gate') else 'vortex', float(m60.group(2)))
+            return True
+        m = FI_LEGS.match(msg)  # v3.60 FI360
+        if m:
+            g = m.groups()
+            self.fi_legs.append((g[0], g[1], int(g[3]), int(g[4]), int(g[5])))
+            return True
+        m = FI_TEXGONE.match(msg)
+        if m:
+            self.fi_texgone = max(self.fi_texgone, int(m.group(1)))
             return True
         m = FI_ARRIVE.match(msg)  # v3.59 FI359
         if m:
@@ -1576,6 +1739,38 @@ class Session:
             self.pv_set = (ts, 'preview ' + m.group(1).lower(), m.group(5))
             m2 = PV_STOCKLAY.search(msg)  # v3.59 PV359
             self.pv_stocklay = m2.group(1).replace('with its ', '') if m2 else None
+            if m.group(2).endswith(' (yours, from F7)'):  # v3.60 PV360
+                self.pv_mine['start'] += 1
+            return True
+        m = PV_MINEMIG.match(msg)  # v3.60 PV360
+        if m:
+            self.pv_mine['copied'] += 1
+            self.pv_minemig = (m.group(1), m.group(2), m.group(3))
+            return True
+        if PV_MINEMIGFAIL.match(msg):
+            self.pv_mine['copyfail'] += 1
+            return True
+        if PV_MINEPUT.match(msg):
+            self.pv_mine['saved'] += 1
+            return True
+        if PV_MINEFAIL.match(msg):
+            self.pv_mine['savefail'] += 1
+            return True
+        m = PV_MINEHOLD.match(msg)
+        if m:
+            self.pv_mine['held' if m.group(2).startswith('your') else 'heldnone'] += 1
+            return True
+        m = PV_MINEBAD.match(msg)
+        if m:
+            self.pv_minebad[m.group(2)] += 1
+            return True
+        m = PV_STOCKNOW.match(msg)
+        if m:
+            self.pv_minenow[m.group(1)] += 1
+            return True
+        m = PV_MINELEFT.match(msg)
+        if m:
+            self.pv_mine['left'] += int(m.group(1))
             return True
         m = PV_F7.match(msg)  # v3.59 PV359
         if m:
@@ -1647,6 +1842,7 @@ class Session:
             what = m.group(3) or ''
             kind = ('the scene' if back.startswith('SH4') else 'the picture' if back.startswith('the preview picture') else
                     'the stock picture' if back.startswith('the stock picture') else  # v3.58 PV358
+                    'your picture' if back.startswith('your picture') else  # v3.60 PV360
                     'the hallway' if back.startswith('the stock') else 'a pause')
             if what.startswith("the pause's heat layer"):
                 kind += " + its heat layer"
@@ -1668,6 +1864,63 @@ class Session:
             self.pv['laid'] += 1
             return True
         return False
+
+    def parse_ts(self, ts, msg):  # v3.60 TS360: True = one of its lines read
+        m = TS_START.match(msg)
+        if m:
+            self.ts = (m.group(1).startswith('keeps'), m.group(2) == 'faintly warm', int(m.group(3)), int(m.group(4)))
+            return True
+        m = TS_GAIT.match(msg)
+        if m:
+            self.ts_gaits.setdefault(m.group(1), (m.group(2), 'bones' if m.group(3) == 'from its bones' else 'stride', m.group(4)))
+            if m.group(3) != 'from its bones':
+                self.ts_gaits[m.group(1)] = (m.group(2), 'stride', m.group(4))  # (a fallback after the bones: the last word)
+            return True
+        m = TS_COLD.match(msg)
+        if m:
+            self.ts_cold = (int(m.group(1)), int(m.group(2)))
+            return True
+        m = TS_FIRE.match(msg)
+        if m:
+            self.ts_fire = (m.group(1), int(m.group(2)))
+            return True
+        m = TS_DRAWN.match(msg)
+        if m:
+            self.ts_drawn = 'drawn' if m.group(1).startswith('drawn') else 'NOT matched'
+            if self.ts_drawn != 'drawn':
+                self.add_group(self.warnings, norm(msg), ts, msg)
+            return True
+        m = SV_ROOM.match(msg)
+        if m:
+            g = m.groups()
+            self.sv_rooms.append(('%s:%s' % (g[0], g[1]), int(g[2]), int(g[8]), int(g[9])))
+            return True
+        return False
+
+    def ts_line(self):  # v3.60 TS360: None when the log has none of its lines
+        if not self.ts and not self.ts_gaits and not self.ts_cold and not self.ts_fire and not self.sv_rooms:
+            return None
+        if self.ts:
+            line = 'Thermal / Spirit Vision (v3.60): heat redraw on the %s; the Bodies\' metal %s; prints %d s, ring %d' % (
+                'drawn pose' if self.ts[0] else 'pose built again (ThermalPoseKeep=0)', 'faintly warm' if self.ts[1] else
+                'hot (ThermalBossMetal=0)', self.ts[2], self.ts[3])
+        else:
+            line = 'Thermal / Spirit Vision (v3.60): (no start line)'
+        if self.ts_gaits:
+            line += '; prints by type: ' + ', '.join('%s %s (%s)' % (t, v[0], v[1]) for t, v in sorted(self.ts_gaits.items()))
+        if self.ts_cold:
+            line += "; the Conjoined Bodies: %d of %d parts metal / rope" % self.ts_cold
+            if self.ts_cold[0] == 0:
+                line += ' (NONE FOUND: the boss stays hot all over)'
+        if self.ts_drawn:
+            line += '; its metal %s' % ('drawn faintly warm' if self.ts_drawn == 'drawn' else 'NOT MATCHED (hot)')
+        if self.ts_fire:
+            line += "; its soul fire on %s (%d u from the node)" % self.ts_fire
+        if self.sv_rooms:
+            held = sum(r[3] for r in self.sv_rooms)
+            line += '; Spirit Vision count lines: %d room visit(s), %d written, %d held back' % (
+                len(self.sv_rooms), sum(r[2] for r in self.sv_rooms), held)
+        return line
 
     def parse_tv(self, ts, msg):  # v3.59 TV359: True = a Thermal Vision line read
         if TV_IN.match(msg):
@@ -1693,6 +1946,60 @@ class Session:
             self.tv_shapes.append((ts, m.group(1), m.group(2)))
             return True
         return False
+
+    def parse_fq(self, ts, msg):  # v3.60 FQ360: True = a filter-rules / see-through line read
+        m = FQ_END_SET.match(msg)
+        if m:
+            self.fq_end_set = m.group(1)
+            return True
+        m = FQ_END.match(msg)
+        if m:
+            self.fq_ends[m.group(1)] += 1
+            if m.group(3) != 'no Filter':
+                self.fq_end_drew += 1
+            return True
+        m = FQ_FLOOR.match(msg)
+        if m:
+            self.fq_floor = (m.group(1), m.group(2))
+            return True
+        m = FQ_SEE_SET.match(msg)
+        if m:
+            self.fq_see = 'on' if m.group(1).startswith('let') else 'off'
+            return True
+        m = FQ_SEE_FIRST.match(msg)
+        if m:
+            self.fq_see_first = (ts, '%s:%s' % m.group(1, 2), int(m.group(3)))
+            return True
+        m = FQ_SEE_ROOM.match(msg)
+        if m:
+            self.fq_see_rooms.append(('%s:%s' % m.group(1, 2), int(m.group(3))))
+            return True
+        m = FQ_SEE_FAIL.match(msg)
+        if m:
+            self.fq_see_fail[m.group(1)] += 1
+            return True
+        return False
+
+    def fq_line(self):  # v3.60 FQ360: None when the log has none of its lines
+        if not (self.fq_end_set or self.fq_ends or self.fq_floor or self.fq_see or self.fq_see_first or self.fq_see_rooms or
+                self.fq_see_fail):
+            return None
+        line = 'filter rules (v3.60): end of a session %s' % (
+            'no Filter' if self.fq_end_set == 'no Filter' else 'FILTERED (GameOverFilter=1)' if self.fq_end_set else '(no start line)')
+        if self.fq_ends:
+            line += ' (met: %s%s)' % (', '.join('%s x%d' % kv for kv in self.fq_ends.most_common()),
+                                      '; a filter drew in %d' % self.fq_end_drew if self.fq_end_drew else '')
+        line += '; special filters\' floor %s' % (
+            '%s (Filter Strength %s)' % self.fq_floor if self.fq_floor else '(no start line)')
+        line += '; Item Shine see-through %s' % (self.fq_see or '(no start line)')
+        if self.fq_see_first:
+            line += ', first marks %s in %s (%d item(s))' % self.fq_see_first
+        if self.fq_see_rooms:
+            line += ', seen through in %d room(s) (%s)' % (len(self.fq_see_rooms), ', '.join(
+                '%s x%d' % r for r in self.fq_see_rooms[:6]))
+        if self.fq_see_fail:
+            line += '; MARKS FAILED: %s' % ', '.join('%s x%d' % kv for kv in self.fq_see_fail.most_common())
+        return line
 
     def tv_line(self):  # v3.59 TV359: None when the log has none of its lines
         if not self.tv and not self.tv_rooms and not self.tv_shapes and not self.tv_first:
@@ -1721,7 +2028,8 @@ class Session:
         return line
 
     def pv_line(self):  # v3.56 PV356: None when the log has none of its lines
-        if not self.pv_set and not self.pv and not self.pv_page and not self.pv_anom and not self.pv_f7 and not self.pv_shstock:  # v3.59 PV359
+        if (not self.pv_set and not self.pv and not self.pv_page and not self.pv_anom and not self.pv_f7 and not self.pv_shstock and  # v3.59 PV359
+                not self.pv_mine and not self.pv_minebad and not self.pv_minenow):  # v3.60 PV360
             return None
         if self.pv358:  # v3.58 PV358
             line = 'effects preview: Preview %s (the stock picture %s), Filter Strength %s; the pause layers %s at the start' % (
@@ -1734,6 +2042,8 @@ class Session:
                 line += '; %d plain cop(y/ies) failed' % self.pv_fsfail
             if self.pv_stocklay:  # v3.59 PV359
                 line += ' (%s)' % self.pv_stocklay
+            if self.pv_mine['start']:  # v3.60 PV360
+                line += ' (yours, from F7)'
         elif self.pv_set:
             line = 'effects preview: with no paused game %s; the pause layers %s at the start' % (
                 "SH4 Refined's scene" if self.pv_set[1] == 'scene' else 'PreviewImage first (Picture)',
@@ -1765,6 +2075,16 @@ class Session:
             line += '; picture layers: ' + ', '.join('%s %s x%d' % (k, v, n) for (k, v), n in self.pv_lay.most_common(4))
         if self.pv_shstock:
             line += '; Shadows page, a still picture alone: ' + ', '.join('%s x%d' % kv for kv in self.pv_shstock.most_common(4))
+        mine = [(k, self.pv_mine[k]) for k in ('copied', 'copyfail', 'saved', 'savefail', 'held', 'heldnone', 'left') if self.pv_mine[k]]
+        if mine or self.pv_minebad or self.pv_minenow:  # v3.60 PV360
+            words = {'copied': 'copied once from %s' % (self.pv_minemig[0] if self.pv_minemig else 'PreviewImage'),
+                     'copyfail': 'NOT copied', 'saved': 'saved by F7', 'savefail': 'F7 failed', 'held': 'moved aside by a hold',
+                     'heldnone': 'a hold with no set', 'left': 'unfinished file(s) removed'}
+            line += '; your picture: ' + ', '.join('%s x%d' % (words[k], n) for k, n in mine) if mine else '; your picture:'
+            if self.pv_minebad:
+                line += ' [not used: %s]' % ', '.join('%s x%d' % kv for kv in self.pv_minebad.most_common(3))
+            if self.pv_minenow:
+                line += ' (the stock picture became %s)' % ', '.join('%s x%d' % kv for kv in self.pv_minenow.most_common())
         if self.pv_anom:
             line += '; %d ANOMALY line(s)' % self.pv_anom
         return line
@@ -1789,6 +2109,10 @@ class Session:
         return True
 
     def parse_ft(self, ts, msg):  # v3.59 FT359: True = a filter-theme line of the enemy bars read
+        m = HB_LOOK360.match(msg)  # v3.60 HB360
+        if m:
+            self.hb_look360 = (ts, m.group(1))
+            return True
         m = FT_SET.match(msg)
         if m:
             self.ft_set = (ts, m.group(1))
@@ -1811,9 +2135,11 @@ class Session:
         return False
 
     def ft_line(self):  # v3.59 FT359: None when the log has none of its lines
-        if not self.ft_set and not self.ft_look and not self.ft_hid[1] and self.ft_hid[3] is None:
+        if not self.ft_set and not self.ft_look and not self.ft_hid[1] and self.ft_hid[3] is None and not self.hb_look360:
             return None
         line = 'enemy bars under the special filters: %s' % ('FilterThemes ' + self.ft_set[1] if self.ft_set else 'FilterThemes not in the log')
+        if self.hb_look360:  # v3.60 HB360
+            line += '; bar look %s' % self.hb_look360[1]
         if self.ft_look:
             order = ('Thermal Vision', 'Spirit Vision', 'Night Vision', 'Night Mono', 'stock')
             line += '; looks worn: ' + ', '.join('%s %d' % (k, self.ft_look[k]) for k in order if self.ft_look[k])
@@ -2114,6 +2440,56 @@ class Session:
             return True
         if SD_RETRY.match(msg):
             self.sd_retry += 1
+            return True
+        return self.parse_sd360(ts, msg)
+
+    def parse_sd360(self, ts, msg):  # v3.60 SD360: True = an Audio Device / follow line read
+        m = SDV_SITE.match(msg)
+        if m:
+            self.sdv_site = (m.group(1)[:120], m.group(2))
+            return True
+        m = SDV_OFF.match(msg)
+        if m:
+            self.sdv_site = (m.group(1)[:40], 'off')
+            return True
+        m = SDV_START_OK.match(msg)
+        if m:
+            self.sdv_start = (ts, 'opened', m.group(1))
+            return True
+        m = SDV_START_FAIL.match(msg)
+        if m:
+            self.sdv_start = (ts, 'NOT OPENED hr ' + m.group(2), m.group(1))
+            return True
+        m = SDV_LIST.match(msg)
+        if m:
+            self.sdv_list.append((ts, int(m.group(1)), m.group(2)[:200]))
+            return True
+        m = SDV_PICK.match(msg)
+        if m:
+            self.sdv_picks.append((ts, m.group(1), m.group(2), m.group(3)))
+            return True
+        m = SDF_DONE.match(msg)
+        if m:
+            g = m.groups()
+            self.sdf_done.append((ts, g[0], g[1], g[2]) + tuple(int(x) for x in g[3:]))
+            return True
+        m = SDF_FAIL.match(msg)
+        if m:
+            self.sdf_fail.append((ts, m.group(1), m.group(2), m.group(3), 'given up' if m.group(4) == 'given up' else 'again'))
+            return True
+        m = SDF_STANDIN.match(msg)
+        if m:
+            self.sdf_standin += int(m.group(1))
+            return True
+        m = SDF_EXIT.match(msg)
+        if m:
+            self.sdf_exit = (int(m.group(1)), int(m.group(2)))
+            return True
+        if SDF_MARK_ABSENT.match(msg):
+            self.sdf_mark_absent += 1
+            return True
+        if SDF_KEEP_AGAIN.match(msg):
+            self.sdf_keep_again += 1
             return True
         return False
 
@@ -2438,7 +2814,9 @@ class Session:
     def sd_line(self):  # v3.56 SD356: None when the log has no Background / keep-awake / focus / device line
         if not (self.sd_bg or self.sd_keep or self.sd_focus or self.sd_dev or self.sd_dev_ev or self.sd_dev_off or self.sd_cfg or
                 self.sd_keep_re or self.sd_sess or self.sd_mutes or self.sd_sites or self.sd_stale or self.sd_exit or self.sd_sess_lost or
-                self.sd_keep_hold or self.sd_guard or self.sd_gone or self.sd_gone_n or self.sd_retry):  # v3.58 SD358  # v3.59 SD359
+                self.sd_keep_hold or self.sd_guard or self.sd_gone or self.sd_gone_n or self.sd_retry or  # v3.58 SD358  # v3.59 SD359
+                self.sdv_site or self.sdv_start or self.sdv_list or self.sdv_picks or self.sdf_done or self.sdf_fail or self.sdf_exit or
+                self.sdf_mark_absent):  # v3.60 SD360
             return None
         parts = []
         if self.sd_bg:
@@ -2467,13 +2845,43 @@ class Session:
                 '%s "%s" [%s]' % ('a new default' if k == 'new' else 'the default back on' if k == 'back' else 'the game\'s device ' + k, n, t)
                 for t, k, n in self.sd_dev_ev[:6])))
             nb = [k for t, k, n in self.sd_dev_ev if k in ('new', 'back')]
-            if nb and nb[-1] == 'new':
+            if nb and nb[-1] == 'new' and not (self.sdv_site and self.sdv_site[1] == 'on'):  # v3.60 SD360: not while it follows
                 parts.append('at the end another default device: a restart takes it')
         if self.sd_cfg:
             parts.append('ini read as the default: %s' % ', '.join(sorted(self.sd_cfg)))
         parts += self.sd358_parts()  # v3.58 SD358
         parts += self.sd359_parts()  # v3.59 SD359
+        parts += self.sd360_parts()  # v3.60 SD360
         return 'sound background: ' + '; '.join(parts)
+
+    def sd360_parts(self):  # v3.60 SD360: the Audio Device and the follow (the sd_line's tail)
+        parts = []
+        if self.sdv_site:
+            parts.append('Audio Device %s, follow %s' % self.sdv_site)
+        if self.sdv_start:
+            parts.append('the start on "%s": %s [%s]' % (self.sdv_start[2], self.sdv_start[1], self.sdv_start[0]))
+        if self.sdv_list:
+            parts.append('%d device list(s) (the last: %d device(s) [%s])' % (len(self.sdv_list), self.sdv_list[-1][1], self.sdv_list[-1][0]))
+        if self.sdv_picks:
+            parts.append('%d Audio Device change(s) (the last "%s" -> "%s" [%s])' % (len(self.sdv_picks), self.sdv_picks[-1][1],
+                                                                                   self.sdv_picks[-1][2], self.sdv_picks[-1][0]))
+        if self.sdf_done:
+            d = self.sdf_done
+            parts.append('FOLLOWED %d device change(s): %s; longest %d ms; %d stand-in(s)' % (
+                len(d), ', '.join('"%s" (%s) [%s]' % (x[1], 'yours' if x[2].startswith('your') else 'default', x[0]) for x in d[:6]),
+                max(x[4] for x in d), sum(x[7] for x in d)))
+        if self.sdf_fail:
+            f = self.sdf_fail
+            parts.append('%d failed re-make(s)%s (the last "%s": %s hr %s [%s])' % (
+                len(f), ', GIVEN UP' if any(x[4] == 'given up' for x in f) else '', f[-1][1], f[-1][2], f[-1][3], f[-1][0]))
+        if self.sdf_standin:
+            parts.append('%d buffer(s) made silent by a re-make (ANOMALY)' % self.sdf_standin)
+        if self.sdf_exit:
+            parts.append('at the close %d followed, %d failed' % self.sdf_exit)
+        if self.sdf_mark_absent:
+            parts.append("%d SH4Refined.muted entr%s of a device Windows no longer has dropped" % (
+                self.sdf_mark_absent, 'y' if self.sdf_mark_absent == 1 else 'ies'))
+        return parts
 
     def sd359_parts(self):  # v3.59 SD359: the lost-device guard (the sd_line's tail)
         parts = []
@@ -2535,7 +2943,7 @@ class Session:
 
     def fadein_line(self):  # v3.50 FI350: None when the log has no Fade In line
         if not (self.fi or self.fi_rooms or self.fi_sets or self.fi_bad or self.fi_fault or self.fi_starts or self.fi_letgo or
-                self.fi_close or self.fi_arrive):  # v3.59 FI359: + the arrive lines
+                self.fi_close or self.fi_arrive or self.fi_legs):  # v3.59 FI359: + the arrive lines; v3.60 FI360: the legs
             return None
         if self.fi is None:
             line = 'fade in: (no start line)'
@@ -2623,6 +3031,21 @@ class Session:
             out += '; Spirit Vision drew: %s' % ', '.join(sorted(self.fi_spirit))
         return out
 
+    def fadein_legs_part(self):  # v3.60 FI360: Spirit Vision's gate, the arrivals' legs, the textures gone ('' when none)
+        out = ''
+        if self.fi60:
+            out += '; v3.60: Spirit Vision %s, legs settle %.1f s' % ('gate' if self.fi60[0] == 'gate' else "v3.58's vortex",
+                                                                  self.fi60[1])
+        lg = self.fi_legs
+        if lg:
+            moved = [x for x in lg if x[4] > 0]
+            out += "; %d arrival(s)' legs settled (motion cleared in %d of %d tick(s)" % (
+                len(lg), sum(x[2] for x in lg), sum(x[3] for x in lg))
+            out += ', %d moved with the lift, up to %d u)' % (len(moved), max(x[4] for x in moved)) if moved else ')'
+        if self.fi_texgone:
+            out += "; the game's portal textures gone for %d frame(s) (a load): not drawn there" % self.fi_texgone
+        return out
+
     def fadein_tar_part(self):  # v3.51 PT351: the tar portal and the hold ('' when the log has none of it)
         out = ''
         if self.fi_tar is not None:
@@ -2655,6 +3078,7 @@ class Session:
             out += '; tar starts: %s' % ', '.join('%s %d' % (k, self.fi_tar_starts[k]) for k in sorted(self.fi_tar_starts))
         out += self.fadein_big_part()  # v3.58 FI358
         out += self.fadein_floor_part()  # v3.59 FI359
+        out += self.fadein_legs_part()  # v3.60 FI360
         if self.fi_real:
             out += '; %d placeholder(s) turned real' % self.fi_real
         if self.fi_never:
@@ -2677,6 +3101,65 @@ class Session:
             line += ('; with no monsters following (Off / Victims): %d monster(s) sent home from other rooms, %d cop(ies) '
                      'made in their own rooms again' % tuple(self.fol_home))
         return line
+
+    def parse_ec360(self, msg):  # v3.60 EF360: 1 = the line is read
+        c = self.ec360
+        m = EC_IN.match(msg)
+        if m:
+            self.ec360_in = tuple(int(x) for x in m.groups())
+            return 1
+        m = EC_DOOR.match(msg)
+        if m:
+            g = m.groups()
+            c['doors'] += 1
+            c['far'] += int(g[0]); c['floor'] += int(g[1]); c['lost'] += int(g[2]); c['delayed'] += int(g[3])
+            self.ec360_max = max(self.ec360_max, float(g[5]))
+            return 1
+        m = EC_HOLD.match(msg)
+        if m:
+            c['holds'] += 1
+            return 1
+        m = EC_CAP.match(msg)
+        if m:
+            c['cap_saves'] += 1
+            c['cap_places'] += int(m.group(1)); c['cap_ghosts'] += int(m.group(2)); c['cap_facing'] += int(m.group(3))
+            return 1
+        m = EC_REST.match(msg)
+        if m:
+            c['rest_loads'] += 1
+            c['rest_kept'] += int(m.group(1)); c['rest_all'] += int(m.group(2))
+            return 1
+        m = EC_SSKEPT.match(msg)
+        if m:
+            c['ss_loads'] += 1
+            c['ss_kept'] += int(m.group(1))
+            return 1
+        return 0
+
+    def ec360_line(self):  # v3.60 EF360 (None when nothing of it is in the log)
+        c = self.ec360
+        if not c and self.ec360_in is None:
+            return None
+        line = 'door chase by distance: %s' % (
+            'sense range %d (Relentless %d, Forgetful %d; ghosts %d)' % self.ec360_in if self.ec360_in else 'not in the log')
+        line += ('; %d door(s): %d beyond the range and %d on another floor did not follow, %d pursuer(s) lost track by distance, '
+                 '%d follower(s) delayed (at most %.1f s), %d ghost hold(s)' % (c['doors'], c['far'], c['floor'], c['lost'],
+                                                                                c['delayed'], self.ec360_max, c['holds']))
+        if c['cap_saves'] or c['rest_loads'] or c['ss_loads']:
+            line += ('; kept places: %d save(s) kept %d cop(ies) at their places (%d ghost, %d with facing), %d load(s) made %d of %d '
+                     'restored being(s) at their record\'s spot, Spawn Site left %d record(s) where %d load(s) had them' % (
+                         c['cap_saves'], c['cap_places'], c['cap_ghosts'], c['cap_facing'], c['rest_loads'], c['rest_kept'],
+                         c['rest_all'], c['ss_kept'], c['ss_loads']))
+        return line
+    def en360_line(self):  # v3.60 EN360: the pinned ghosts' files, the arm guard, the texture lock guard (None when none of it)
+        g0 = self.en360
+        if not g0 and self.en360_arm is None and self.en360_tl is None:
+            return None
+        return ("pinned ghosts' files (v3.60): %d loaded at the room load, %d could not be, %d kept out by the gate for files; "
+                '%d ledger cop(ies) made pinned, %d Randomizer cop(ies) kept their pinned type; arm guard %s (%d hold(s) skipped); '
+                'texture lock guard %s (%d failed lock(s))' % (
+                    g0['files_in'], g0['files_bad'], g0['nofiles'], g0['copies'], g0['rz_keep'], self.en360_arm or 'not in the log',
+                    g0['arm_skip'], self.en360_tl or 'not in the log', g0['tl_fail']))
 
     def ef_line(self):  # v3.50 EF350: followers across saves, Enemy Pursuit (None when nothing of it is in the log)
         e = self.ef
@@ -2980,6 +3463,9 @@ class Session:
 
     def parse_latch(self, ts, msg):
         """v3.59 CT359: one line of the latch (omnilatch.inc L1) or Lock-On Walk (L2); True when it was one of ours."""
+        if msg.startswith(('omni: lock-on walk: attacks', 'omni: lock-on walk: the first step in an attack',
+                           'omni: [Gameplay] LockOnWalkAttacks')) or LA_ROOM.match(msg):  # v3.60 CT360
+            return self.parse_attack_walk(ts, msg)
         m = LT_IN.match(msg)
         if m:
             self.lt = m.groups()
@@ -3034,10 +3520,63 @@ class Session:
             return False  # (a fault: the warnings group keeps it too)
         return False
 
+    def parse_attack_walk(self, ts, msg):
+        """v3.60 CT360: one line of Lock-On Walk while attacking (omnilatch.inc L3); True when it was one of ours."""
+        m = LA_IN.match(msg)
+        if m:
+            self.la = m.groups()
+            return True
+        m = LA_ROOM.match(msg)
+        if m:
+            g = m.groups()
+            self.la_rooms.append((int(g[2]), int(g[3]), int(g[4]), int(g[5]), int(g[6]), g[7], g[8]))
+            return True
+        m = LA_FIRST.match(msg)
+        if m:
+            self.la_first = (ts, m.group(1), m.group(2), int(m.group(3)), m.group(4), float(m.group(5)))
+            return True
+        m = LA_REREAD.match(msg)
+        if m:
+            self.la_sets.append((ts, m.group(1)))
+            return True
+        m = LA_BAD.match(msg)
+        if m:
+            self.lt_bad.append(m.group(1))
+            return True
+        if LA_NOT.match(msg):
+            self.la_not = True
+            return False  # (the warnings group keeps it too)
+        if LA_FAULT.match(msg):
+            self.la_fault = ts
+            return False  # (a fault: the warnings group keeps it too)
+        return False
+
+    def attack_walk_part(self):
+        """v3.60 CT360: the attack walk's part of the latch / lock-on walk line ('' without any of its lines)."""
+        if not (self.la or self.la_rooms or self.la_first or self.la_sets or self.la_not or self.la_fault):
+            return ''
+        part = ('; attacks %s (LockOnWalkAttacks %s)' % self.la) if self.la else '; attacks (no install line)'
+        if self.la_sets:
+            part += ', LockOnWalkAttacks read again %s [%s]' % (self.la_sets[-1][1], self.la_sets[-1][0])
+        if self.la_first:
+            part += ', first step in an attack [%s] (weapon 0x%s, %s, clip state %d, legs %s, playback %.2f)' % self.la_first
+        if self.la_rooms:
+            r = self.la_rooms
+            sts = sorted({x.strip() for row in r for x in row[5].split(',') if x.strip() and x.strip() != 'none'})
+            part += ', %d attack frame(s) walked in %d room(s) (%d locked on), %d legs change(s), %d attack(s) kept their own ' \
+                    'motion, %d pushed frame(s) in attacks that stand%s' % (
+                        sum(x[0] for x in r), len(r), sum(x[1] for x in r), sum(x[2] for x in r), sum(x[3] for x in r),
+                        sum(x[4] for x in r), ' (clip states %s)' % ', '.join(sts) if sts else '')
+        if self.la_not:
+            part += ', NOT INSTALLED (00534C2A)'
+        if self.la_fault:
+            part += ', FAULTED [%s]' % self.la_fault
+        return part
+
     def latch_line(self):
         """v3.59 CT359: the control-direction latch and Lock-On Walk summary line (None without any of their lines)."""
         if not (self.lt or self.lw or self.lt_not or self.lt_eps or self.lt_rooms or self.lw_rooms or self.lw_sets or
-                self.lt_fault):
+                self.lt_fault or self.la or self.la_rooms or self.la_not or self.la_fault):  # v3.60 CT360: + the attack walk
             return None
         line = '  latch / lock-on walk: '
         line += ('latch %s (OmniLatch %s)' % self.lt) if self.lt else 'latch (no install line)'
@@ -3072,6 +3611,7 @@ class Session:
         if self.lw_rooms:
             line += ', %d frame(s) raised in %d room(s) (%d locked on)' % (sum(x[0] for x in self.lw_rooms), len(self.lw_rooms),
                                                                          sum(x[1] for x in self.lw_rooms))
+        line += self.attack_walk_part()  # v3.60 CT360
         if self.lt_bad:
             line += '; UNKNOWN value(s) %s' % ', '.join(self.lt_bad[-3:])
         if self.lt_not:
@@ -4106,6 +4646,10 @@ class Session:
                 self.r3_anom += 1
             if body.startswith('regeneration: '):  # v3.47 RG347
                 self.rg_anom += 1
+            if EN360_ARM_SKIP.match(body):  # v3.60 EN360
+                self.en360['arm_skip'] += 1
+            if TL360_FAIL.match(body):  # v3.60 EN360
+                self.en360['tl_fail'] += 1
             if body.startswith('direct3d: '):  # v3.59 SD359: the Direct3D stop
                 self.parse_fw(ts, body)
             if body.startswith('sound: '):  # v3.52 SND352
@@ -4115,6 +4659,8 @@ class Session:
                 m = SD_SESS_LOST.match(body)  # v3.58 SD358
                 if m:
                     self.sd_sess_lost.append((ts, m.group(1)[:60]))
+                if body.startswith('sound: follow: '):  # v3.60 SD360: the last failed re-make, the stand-ins
+                    self.parse_sd360(ts, body)
             if LKL_OVER.match(body):  # v3.53 OL2
                 self.ol_over += 1
             if LYL_VB_FAIL.match(body):  # v3.55 OL56
@@ -4160,6 +4706,10 @@ class Session:
             self.d3d_head = 'none'
         if msg.startswith(('session: fault watch', 'session: faults seen', 'fault watch: ', 'direct3d: ')):  # v3.59 SD359
             if self.parse_fw(ts, msg):
+                return
+        if msg.startswith(('enemies: door chase', 'enemies: through door', 'enemies: ghost ', 'enemies: follow save: ',
+                           'enemies: follow restore: ', 'randomizer: spawn site: room ')):  # v3.60 EF360
+            if self.parse_ec360(msg):
                 return
         if msg.startswith('session: end'):
             self.end = msg[len('session: '):]
@@ -4371,11 +4921,21 @@ class Session:
         if msg.startswith('screen effects: Thermal Vision: '):  # v3.59 TV359
             if self.parse_tv(ts, msg):
                 return
+        if msg.startswith(('screen effects: Thermal Vision: ', 'screen effects: Spirit Vision: ')):  # v3.60 TS360
+            if self.parse_ts(ts, msg):
+                return
+        if msg.startswith(('screen effects: the end of a session', 'screen effects: the Game Over screen',  # v3.60 FQ360
+                           "screen effects: the ending's results", 'screen effects: the save after the ending',
+                           "screen effects: the special filters' floor", 'items: see-through models', 'items: first see-through',
+                           'items: the see-through marks')) or (msg.startswith('items: stage ') and 'see-through model' in msg):
+            if self.parse_fq(ts, msg):
+                return
         if msg.startswith(("screen effects: the Effects page's preview", "screen effects: the pause's look layers",
                            'screen effects: the preview scene laid out',
                            'screen effects: [ScreenEffects] PreviewScene=', 'screen effects: [ScreenEffects] FilterStrength=',  # v3.58 PV358
                            'screen effects: the stock picture ', 'screen effects: Filter Strength ',  # v3.56 PV356  # v3.58 PV358
                            "screen effects: F7", "screen effects: the picture's ",  # v3.59 PV359
+                           "screen effects: your F7 picture ", "screen effects: your preview picture ",  # v3.60 PV360
                            "screen effects: the Shadows page's preview: Preview ")):
             if self.parse_pv(ts, msg):
                 return
@@ -4735,7 +5295,7 @@ class Session:
                 self.sh_vram = max(self.sh_vram, float(m.group(1)))
                 return
         if msg.startswith(('hud bars: filter themes', 'hud bars: the enemy bars wear', 'hud bars: Thermal Vision: ',  # v3.59 FT359
-                           'hud bars: room ')) and self.parse_ft(ts, msg):
+                           'hud bars: room ', 'hud bars: bar look ')) and self.parse_ft(ts, msg):  # v3.60 HB360: + the bar look
             return
         if HB_CM42.match(msg):  # v3.42 SM342
             self.hb_cm42 = ts
@@ -4899,6 +5459,31 @@ class Session:
             m = EF_IN.match(msg)
             if m:
                 self.ef_site, self.ef_mode = m.group(1), m.group(2)
+                return
+        if msg.startswith(('enemies: ', 'textures: ', 'randomizer: monsters: copies: ')):  # v3.60 EN360
+            m = EN360_FILES.match(msg)
+            if m:
+                self.en360['files_in' if m.group(4).startswith('were') else 'files_bad'] += 1
+                return
+            m = EN360_NOFILES.match(msg)
+            if m:
+                self.en360['nofiles'] += 1
+                return
+            m = EN360_COPY.match(msg)
+            if m:
+                self.en360['copies'] += 1
+                return
+            m = EN360_ARM_IN.match(msg)
+            if m:
+                self.en360_arm = m.group(1) or 'NOT in'
+                return
+            m = EN360_RZKEEP.match(msg)
+            if m:
+                self.en360['rz_keep'] += int(m.group(2))
+                return
+            m = TL360_IN.match(msg)
+            if m:
+                self.en360_tl = 'in' if m.group(1) else 'off' if m.group(2) else 'NOT in'
                 return
         if msg.startswith('enemies: ') and (' lies pinned by its Sword' in msg or 'pinned ghosts' in msg or '0046511D' in msg):  # v3.59 EN359
             m = EN_PINGATE.match(msg)
@@ -5069,7 +5654,8 @@ class Session:
             self.gt_room_freed += int(g[11] or 0)  # v3.52 TP352
             self.gt_room_lv[0] += int(g[12] or 0)  # v3.59 GT359
             self.gt_room_lv[1] += int(g[13] or 0)
-            self.gt_map_open += 'not finished' in g[14] or 'OVERFLOW' in g[14]
+            self.gt_room_st += int(g[14] or 0)  # v3.60 GT360
+            self.gt_map_open += 'not finished' in g[15] or 'OVERFLOW' in g[15]
             return
         m = GT_LEVEL.match(msg)  # v3.59 GT359
         if m:
@@ -5080,6 +5666,15 @@ class Session:
         m = GT_LV_FLAT.match(msg)
         if m:
             self.gt_lv_flat['%s:%s' % (m.group(1), m.group(2))] = m.group(3)
+            return
+        m = GT_STAIR.match(msg)  # v3.60 GT360
+        if m:
+            self.gt_warps['onto the stairs'] += 1
+            self.gt_st.append((m.group(3), int(m.group(2)), int(m.group(1))))
+            return
+        m = GT_ST_FLAT.match(msg)
+        if m:
+            self.gt_st_flat['%s:%s' % (m.group(1), m.group(2))] = int(m.group(3))
             return
         m = GT_FREE.match(msg)  # v3.52 TP352
         if m:
@@ -5488,6 +6083,12 @@ class Session:
         line = self.tv_line()  # v3.59 TV359: Thermal Vision (walls hide heat, the footprints)
         if line:
             say('  ' + line)
+        line = self.ts_line()  # v3.60 TS360: the drawn pose, each type's prints, the final boss, Spirit Vision's count lines
+        if line:
+            say('  ' + line)
+        line = self.fq_line()  # v3.60 FQ360: the filter rules (the end of a session, the floor) and Item Shine's see-through
+        if line:
+            say('  ' + line)
         line = self.snd_line()  # v3.52 SND352: Sound (the mode, pan law, reverb, Night Mode)
         if line:
             say('  ' + line)
@@ -5523,7 +6124,7 @@ class Session:
         # v3.43 GT343: Ghost Teleport
         if (self.gt or self.gt_warps or self.gt_no or self.gt_cool or self.gt_chord or self.gt_fades[0] or self.gt_off or
                 self.gt_holds or self.gt_zones or self.gt_rooms or self.gt_maps or self.gt_free or self.gt_free_no or
-                self.gt_lv or self.gt_lv_flat):  # v3.59 GT359: + levels  # v3.50 TP350: + rooms, maps  # v3.52 TP352: + frees
+                self.gt_lv or self.gt_lv_flat or self.gt_st or self.gt_st_flat):  # v3.59 GT359: + levels  # v3.60 GT360: + stairs  # v3.50 TP350: + rooms, maps  # v3.52 TP352: + frees
             line = '  ghost teleport: '
             if self.gt:
                 line += '%s at the start (%s); ' % (self.gt[0], self.gt[1])
@@ -5579,6 +6180,8 @@ class Session:
                     line += '; %d time(s) freed from a wall' % self.gt_room_freed
                 if self.gt_room_lv[0] or self.gt_room_lv[1]:  # v3.59 GT359
                     line += '; %d up a level, %d down a level (room lines)' % tuple(self.gt_room_lv)
+                if self.gt_room_st:  # v3.60 GT360
+                    line += '; %d onto the stairs (room lines)' % self.gt_room_st
             if self.gt_lv or self.gt_lv_flat:  # v3.59 GT359: across heights
                 up = [h for d, h, _ in self.gt_lv if d == 'up']
                 dn = [h for d, h, _ in self.gt_lv if d == 'down']
@@ -5586,6 +6189,13 @@ class Session:
                     len(up), 'at most %d u' % max(up) if up else 'none', len(dn), 'at most %d u' % max(dn) if dn else 'none',
                     '; no landing on another level proven in room(s) %s (the flat warp)' % ', '.join(
                         '%s (%s)' % kv for kv in sorted(self.gt_lv_flat.items())) if self.gt_lv_flat else '')
+            if self.gt_st or self.gt_st_flat:  # v3.60 GT360: onto the stairs
+                up = [h for d, h, _ in self.gt_st if d == 'up']
+                dn = [h for d, h, _ in self.gt_st if d == 'down']
+                line += '; onto the stairs: %d up (%s), %d down (%s)%s' % (
+                    len(up), 'at most %d u' % max(up) if up else 'none', len(dn), 'at most %d u' % max(dn) if dn else 'none',
+                    '; no step proven in room(s) %s' % ', '.join('%s (%d walked)' % kv for kv in sorted(self.gt_st_flat.items()))
+                    if self.gt_st_flat else '')
             if self.gt_free or self.gt_free_no:  # v3.52 TP352: the lines themselves
                 line += '; freed from a wall: %d after a warp, %d at a warp from inside one%s' % (
                     self.gt_free['after warp'], self.gt_free['at the warp'],
@@ -5659,6 +6269,12 @@ class Session:
         if line:
             say('  ' + line)
         line = self.ef_line()  # v3.50 EF350
+        if line:
+            say('  ' + line)
+        line = self.ec360_line()  # v3.60 EF360
+        if line:
+            say('  ' + line)
+        line = self.en360_line()  # v3.60 EN360 (v3.60 MERGE: after EF360's line)
         if line:
             say('  ' + line)
         line = self.er_line()  # v3.56 ER356

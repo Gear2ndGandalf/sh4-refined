@@ -752,7 +752,7 @@ static void TWall(TWorld *t, float x0, float x1, float z0, float z1, float h)  /
     b->x0 = x0, b->x1 = x1, b->z0 = z0, b->z1 = z1, b->y0 = -h, b->y1 = 0.0f;
 }
 // teleport.inc's land test on this world (its order; the game's own floor ray and room-to-stand are the floor query here)
-enum { TL_OK, TL_BOX, TL_DOOR, TL_ZONE, TL_WALL, TL_FLOOR, TL_LEDGE, TL_BODY, TL_ROUTE, TL_PENDING, TL_N };
+enum { TL_OK, TL_BOX, TL_DOOR, TL_ZONE, TL_WALL, TL_FLOOR, TL_LEDGE, TL_BODY, TL_ROUTE, TL_PENDING, TL_STAND, TL_N };  // v3.60 GT360: + stand
 typedef struct {
     GtWorld w;
     TWorld t;
@@ -794,6 +794,7 @@ static void TSceneInit(TScene *s, float half)  // her at the origin facing +z; t
     s->lo[0] = s->lo[2] = -half, s->hi[0] = s->hi[2] = half, s->lo[1] = -2000.0f, s->hi[1] = 2000.0f;
     s->m = &g_tMap, s->mapCells = 1 << 30;
     g_tMap.lv = NULL;  // v3.59 GT359: one floor a cell (v3.58's map) unless a test asks for more
+    g_tMap.fine = 0;   // v3.60 GT360: one riser a cell's step (v3.59) unless a test asks for two
 }
 static void TDoor(TScene *s, float x, float z)  // a door line across x - 100 .. x + 100 at z, its room side toward the origin
 {
@@ -1639,6 +1640,244 @@ static void Heights(void)
     s.m->lv = NULL;
 }
 
+// ================================================================ v3.60 GT360: onto the stairs
+// 0x458F00 on the box world (en_451090.c): the floor under the centre and 4 points r away (the x and z axes), each from 1 u
+// above the centre's floor down r + 1 (its step is the rays' offset and their depth), must be found (one plane: within
+// 60). A ray that starts inside a step block finds nothing (taken as the game's on the uphill side of a tread).
+static int TStand(const TWorld *t, float x, float fy, float z, float r)
+{
+    static const float k[5][2] = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 0.0f, 1.0f }, { -1.0f, 0.0f }, { 0.0f, -1.0f } };
+    float f;
+    int i;
+    for (i = 0; i < 5; ++i)
+        if (!TFloor((void *)t, x + k[i][0] * r, fy - 1.0f, fy + r, z + k[i][1] * r, &f)) return 0;
+    return 1;
+}
+// teleport.inc's GtLvLandEx on the box world (its order; link 0 = level: walkable from her, 1 = walked: none, 2 = a step
+// past an obstacle: walkable from her (several floors a cell) else accepted on the map); *step = room to stand by the step's test
+static int TStLand(TScene *s, const float c[3], float out[3], int link, int *step)
+{
+    float fy, hp[3];
+    int r;
+    *step = 0;
+    if (!GtInBox(s->lo, s->hi, c) || !(c[1] >= s->lo[1] && c[1] <= s->hi[1])) return TL_BOX;
+    if (GtExitTestLv(s->x, s->nx, s->her, c) != GTX_OK) return TL_DOOR;
+    if (GtZonesHit(s->z, s->nz, s->her, c) >= 0) return TL_ZONE;
+    if (TSolidAt(&s->t, c[0], c[1] - 60.0f, c[2])) return TL_WALL;
+    if (!TFloor(&s->t, c[0], c[1] - 60.0f, c[1] + 6000.0f, c[2], &fy)) return TL_FLOOR;
+    if (fabsf(fy - c[1]) > GT_FLOOR_TOL) return TL_LEDGE;
+    hp[0] = c[0], hp[1] = fy, hp[2] = c[2];
+    if (!TStand(&s->t, c[0], fy, c[2], 60.0f)) {
+        if (!GtMapIsStep(s->m, hp) || !GtStepFooting(&s->w, hp) || !TStand(&s->t, c[0], fy, c[2], GT_STAIR_STAND_R)) return TL_STAND;
+        *step = 1;
+    }
+    if (!GtBodyFree(&s->w, c[0], fy, c[2])) return TL_BODY;
+    memcpy(out, hp, sizeof hp);
+    r = GtMapHas(s->m, &s->w, hp);
+    if (r != GTM_HAS) return r == GTM_UNKNOWN ? TL_PENDING : TL_ROUTE;
+    if (link == 1 || (link == 2 && !s->m->lv)) return TL_OK;
+    r = GtMapLinked(s->m, &s->w, s->her, hp);
+    return r == GTL_LINKED ? TL_OK : r == GTL_PENDING ? TL_PENDING : TL_ROUTE;
+}
+// teleport.inc's GtStairFind: 1 = *out the landing (*c its candidate, *step its stand); 0 none (*found, *nRef refused by why)
+static int TStairs(TScene *s, float yaw, float dist, float out[3], GtStCand *pick, int *found, int *step, int *cnt)
+{
+    static GtStCand c[GT_ST_KEEP];
+    float reach, rise;
+    int n, k, r;
+    memset(cnt, 0, sizeof(int) * TL_N);
+    n = GtStairCands(&s->w, s->her, yaw, dist, s->x, s->nx, c, GT_ST_KEEP, found, &reach, &rise);
+    for (k = 0; k < n && k < GT_ST_TESTS; ++k) {
+        if ((r = TStLand(s, c[k].at, out, 1, step)) == TL_OK) {
+            *pick = c[k];
+            return 1;
+        }
+        ++cnt[r];
+    }
+    return 0;
+}
+// a straight flight from z0 up +z: n risers of 40 on treads `tread` deep (each a block from the ground, as tree2's stair
+// blocks), x within +-w / 2, a landing 400 deep at its top; walls 3000 high on both sides the room's whole length (walls =
+// 1: a closed stairwell); the map as teleport.inc's with GhostTeleportStairs on (two risers in a cell's step)
+static float TFlight(TScene *s, float w, float z0, float tread, int n, int walls)
+{
+    const float zTop = z0 + tread * (float)n, zEnd = zTop + 400.0f;
+    int k;
+    TSceneInit(s, 3000.0f);
+    for (k = 0; k < n; ++k) TWall(&s->t, -0.5f * w, 0.5f * w, z0 + tread * (float)k, zEnd, 40.0f * (float)(k + 1));
+    if (walls) {
+        TWall(&s->t, -0.5f * w - 40.0f, -0.5f * w, -3100.0f, 3100.0f, 3000.0f);
+        TWall(&s->t, 0.5f * w, 0.5f * w + 40.0f, -3100.0f, 3100.0f, 3000.0f);
+    }
+    s->m->fine = 1;
+    return zEnd;
+}
+// teleport.inc's GtThruLandCb with the steps (v3.60): her level first (TLand), then the map's steps at the sample's place
+static int TLandSt(void *c, const float p[3], float out[3])
+{
+    TScene *s = (TScene *)c;
+    float fy[4];
+    int r = TLand(c, p, out), n, k, rs, step;
+    if (r != TL_WALL && r != TL_FLOOR && r != TL_LEDGE) return r;
+    n = GtStairFloorsAt(s->m, p[0], p[2], s->her[1], fy, 4);
+    for (k = 0; k < n; ++k) {
+        const float q[3] = { p[0], fy[k], p[2] };
+        if ((rs = TStLand(s, q, out, 2, &step)) == TL_OK || rs == TL_PENDING) return rs;
+        r = rs;
+    }
+    return r;
+}
+static void Stairs(void)
+{
+    static TScene s;
+    static GtStCand tmp[GT_ST_KEEP];
+    GtStCand pick;
+    float out[3], reach, rise;
+    int found, step, cnt[TL_N], ok, k, all, n;
+    // 1. why a flight was never a landing: a tread of 80 never has room to stand at 60 (the uphill ray starts in the next
+    //    step), the flat warps take her level only (a riser further is "another level"); the step's own test fits
+    TFlight(&s, 400.0f, 210.0f, 80.0f, 12, 0);
+    TMap(&s);
+    for (k = 0, all = 1, n = 0; k < 11; ++k) {  // (the 12th tread is the top landing's edge: room there)
+        const float z = 210.0f + 80.0f * (float)k + 40.0f, fy = -40.0f * (float)(k + 1);
+        all &= !TStand(&s.t, 0.0f, fy, z, 60.0f);
+        n += TStand(&s.t, 0.0f, fy, z, GT_STAIR_STAND_R) && GtMapIsStep(s.m, (const float[3]){ 0.0f, fy, z });
+    }
+    Check(all && n == 11, "stairs: room to stand 60 never fits a tread of 80 at its middle; the step's 20 does (and it is a step)");
+    Check(TLand(&s, (const float[3]){ 0.0f, 0.0f, 700.0f }, out) != TL_OK, "stairs: v3.59's flat land refuses a step 280 up");
+    Check(!GtMapIsStep(s.m, (const float[3]){ 0.0f, 0.0f, -300.0f }) && !GtMapIsStep(s.m, (const float[3]){ 1500.0f, 0.0f, 900.0f }) &&
+          GtMapIsStep(s.m, (const float[3]){ 0.0f, -160.0f, 500.0f }), "stairs: GtMapIsStep: flat floor no, a tread yes");
+    // 2. a wide flight ahead (her at its foot facing up): the farthest walked step, her feet on it, by the step's stand
+    ok = TStairs(&s, 0.0f, 800.0f, out, &pick, &found, &step, cnt);
+    printf("  (wide flight: ok %d found %d at %.0f %.0f %.0f ray %d k %d step %d)\n", ok, found, out[0], out[1], out[2], pick.ray,
+           pick.k, step);
+    Check(ok && pick.ray == 0 && pick.k == 40 && Near(out[2], 800.0f, 0.5f) && Near(out[1], -320.0f, 0.5f) && step,
+          "stairs: a wide flight: 800 u ahead on its 8th step (320 up), straight ahead, room to stand by the step's test");
+    // ... facing down it from its top landing: the farthest step down
+    s.her[0] = 0.0f, s.her[1] = -480.0f, s.her[2] = 1345.0f;
+    ok = TStairs(&s, 3.14159265f, 800.0f, out, &pick, &found, &step, cnt);
+    Check(ok && pick.ray == 0 && Near(out[2], 545.0f, 0.5f) && Near(out[1], -200.0f, 0.5f),
+          "stairs: facing down from the top landing: 800 u down the flight (280 down)");
+    // ... flat floor all the way (across the foot of the flight): no candidate (the flat warps as v3.59)
+    s.her[0] = -1000.0f, s.her[1] = 0.0f, s.her[2] = 0.0f;
+    n = GtStairCands(&s.w, s.her, 3.14159265f, 800.0f, s.x, s.nx, tmp, GT_ST_KEEP, &found, &reach, &rise);
+    Check(n == 0 && found == 0 && Near(rise, 0.0f, 0.1f) && Near(reach, 800.0f, 0.1f), "stairs: flat floor ahead: no candidate");
+    // ... the flight 810 u ahead: beyond an 800 u walk none; a 900 u walk reaches its first steps
+    s.her[0] = 0.0f, s.her[1] = 0.0f, s.her[2] = -600.0f;
+    n = GtStairCands(&s.w, s.her, 0.0f, 800.0f, s.x, s.nx, tmp, GT_ST_KEEP, &found, &reach, &rise);
+    Check(n == 0 && found == 0, "stairs: the flight 810 u ahead, an 800 u walk: no candidate");
+    n = GtStairCands(&s.w, s.her, 0.0f, 900.0f, s.x, s.nx, tmp, GT_ST_KEEP, &found, &reach, &rise);
+    Check(n > 0 && found > 0 && rise > 40.0f && tmp[0].k == 45, "stairs: a 900 u walk: its first steps, the farthest first");
+    // 3. a door line across the flight (at her level): the walk ends at it (never a step in the next room); the landing short of it
+    TFlight(&s, 400.0f, 210.0f, 80.0f, 12, 0);
+    TDoor(&s, 0.0f, 600.0f);
+    TMap(&s);
+    ok = TStairs(&s, 0.0f, 800.0f, out, &pick, &found, &step, cnt);
+    printf("  (door: ok %d at %.0f %.0f %.0f ray %d k %d; door %d route %d stand %d)\n", ok, out[0], out[1], out[2], pick.ray, pick.k,
+           cnt[TL_DOOR], cnt[TL_ROUTE], cnt[TL_STAND]);
+    n = GtStairCands(&s.w, s.her, 0.0f, 800.0f, s.x, s.nx, tmp, GT_ST_KEEP, &found, &reach, &rise);
+    for (k = 0, all = 1; k < n; ++k) all &= GtExitTestLv(s.x, s.nx, s.her, tmp[k].at) == GTX_OK && tmp[k].at[2] < 600.0f;
+    Check(ok && out[2] < 600.0f && GtExitTestLv(s.x, s.nx, s.her, out) == GTX_OK && n > 0 && all, "stairs: a door line across the flight: the landing short of it");
+    // 4. a narrow flight (180 wide between walls: she is 90 from each, her body 70): straight up it; the fan meets the walls
+    TFlight(&s, 180.0f, 210.0f, 80.0f, 12, 1);
+    TMap(&s);
+    {
+        GtStCand c[GT_ST_KEEP];
+        int far0 = 0, farFan = 0;
+        n = GtStairCands(&s.w, s.her, 0.0f, 800.0f, s.x, s.nx, c, GT_ST_KEEP, &found, &reach, &rise);
+        for (k = 0; k < n; ++k)
+            if (c[k].ray == 0) far0 = c[k].k > far0 ? c[k].k : far0;
+            else farFan = c[k].k > farFan ? c[k].k : farFan;
+        Check(n > 0 && far0 == 40 && farFan < 20, "stairs: narrow: the straight walk reaches 800 u, the fan's end at the walls");
+    }
+    ok = TStairs(&s, 0.0f, 800.0f, out, &pick, &found, &step, cnt);
+    Check(ok && pick.ray == 0 && Near(out[2], 800.0f, 0.5f) && Near(out[1], -320.0f, 0.5f) && Near(out[0], 0.0f, 0.5f),
+          "stairs: a narrow flight (one body wide): 800 u up it, on its middle");
+    // ... v3.59 on it: the warp ahead's chest line meets the flight, the samples on it are another level or in a step
+    {
+        GtThru t;
+        int nObst;
+        Check(TThru(&s, 0.0f, 800.0f, &t, cnt, &nObst) == 0 && nObst >= 1 && cnt[TL_LEDGE] + cnt[TL_WALL] > 0,
+              "stairs: narrow: v3.59's warp through walls finds no spot (every one past the first riser is another level)");
+    }
+    // ... too narrow for her body (120 wide: her spheres of 70 touch the walls): never a landing on it
+    TFlight(&s, 120.0f, 210.0f, 80.0f, 12, 1);
+    TMap(&s);
+    ok = TStairs(&s, 0.0f, 800.0f, out, &pick, &found, &step, cnt);
+    Check(!ok && cnt[TL_BODY] > 0, "stairs: a flight too narrow for her body: no landing (never in a wall)");
+    // 5. a steep flight (treads 40, 45 degrees): the walk's 20 u steps give one candidate a tread that fits the step's stand
+    TFlight(&s, 400.0f, 210.0f, 40.0f, 20, 0);
+    TMap(&s);
+    ok = TStairs(&s, 0.0f, 800.0f, out, &pick, &found, &step, cnt);
+    printf("  (steep flight: ok %d at %.0f %.0f %.0f step %d, refused stand %d body %d)\n", ok, out[0], out[1], out[2], step,
+           cnt[TL_STAND], cnt[TL_BODY]);
+    Check(ok && step && -out[1] >= 400.0f && TStand(&s.t, out[0], out[1], out[2], GT_STAIR_STAND_R) &&
+          GtBodyFree(&s.w, out[0], out[1], out[2]), "stairs: a steep flight (treads 40): far up it, room to stand by the step's test");
+    // 6. the spiral staircase: from its foot facing the first flight: up the flight (never onto the coil over her)
+    TSpiral(&s);
+    s.her[0] = -600.0f, s.her[1] = 0.0f, s.her[2] = 600.0f;
+    s.m->fine = 1;
+    TMapLv(&s);
+    ok = TStairs(&s, 1.5707963f, 800.0f, out, &pick, &found, &step, cnt);
+    printf("  (spiral: ok %d found %d at %.0f %.0f %.0f ray %d step %d)\n", ok, found, out[0], out[1], out[2], pick.ray, step);
+    Check(ok && out[0] > 0.0f && out[2] >= 450.0f + GT_STAIR_FOOT_R && out[2] <= 750.0f - GT_STAIR_FOOT_R && -out[1] >= 200.0f &&
+          -out[1] <= 320.0f, "stairs: the spiral: up its first flight (200 .. 320 up), on the flight, her footing clear of its edge");
+    Check(!GtStepFooting(&s.w, (const float[3]){ 188.0f, -240.0f, 739.0f }) && GtStepFooting(&s.w, (const float[3]){ 170.0f, -240.0f, 600.0f }),
+          "stairs: her footing: 11 u from the flight's outer edge (a drop of 240) no, its middle yes");
+    // 7. through a railing onto a flight beside her (several floors a cell): the step past it, her feet on it
+    TFlight(&s, 400.0f, 210.0f, 80.0f, 12, 0);
+    TWall(&s.t, -240.0f, -200.0f, 210.0f, 1570.0f, 200.0f);  // the railing along the flight's -x side
+    s.her[0] = -500.0f, s.her[1] = 0.0f, s.her[2] = 700.0f;
+    TMapLv(&s);
+    n = GtStairCands(&s.w, s.her, 1.5707963f, 800.0f, s.x, s.nx, tmp, GT_ST_KEEP, &found, &reach, &rise);
+    Check(found == 0 && reach < 300.0f, "stairs: a railing between: the walk ends at it (no step walked)");
+    {
+        GtThruFns f;
+        GtThru t;
+        int nObst;
+        f.ctx = &s, f.open = TOpen, f.land = TLandSt, f.pending = TL_PENDING;
+        memset(cnt, 0, sizeof cnt);
+        ok = GtThruSearch(&f, s.her, 1.5707963f, 800.0f, &t, cnt, TL_N, &nObst);
+        printf("  (railing: ok %d at %.0f %.0f %.0f)\n", ok, t.at[0], t.at[1], t.at[2]);
+        Check(ok == 1 && t.at[0] > -200.0f && -t.at[1] > GT_FLOOR_TOL && -t.at[1] <= GT_STAIR_THRU_DY && GtMapIsStep(s.m, t.at) &&
+              GtMapLinked(s.m, &s.w, s.her, t.at) == GTL_LINKED, "stairs: through the railing onto a step past it, walkable from her");
+        f.land = TLand;  // v3.59
+        ok = GtThruSearch(&f, s.her, 1.5707963f, 800.0f, &t, cnt, TL_N, &nObst);
+        Check(!ok || fabsf(t.at[1] - s.her[1]) <= GT_FLOOR_TOL, "stairs: v3.59 there: her level only (the flight's first riser at most)");
+    }
+    // ... a floor 1000 below past a railing is no step: never taken (the level warp's, by aim only)
+    {
+        float fy[4];
+        TSceneInit(&s, 2000.0f);
+        s.t.np = 1, s.t.p[0].x0 = 300.0f, s.t.p[0].x1 = 1200.0f, s.t.p[0].z0 = -1200.0f, s.t.p[0].z1 = 1200.0f, s.t.p[0].top = 1000.0f;
+        TMapLv(&s);
+        Check(GtStairFloorsAt(s.m, 700.0f, 0.0f, 0.0f, fy, 4) == 0, "stairs: a floor 1000 below (a pit): no step there");
+    }
+    // 8. the level warp with steps allowed (GT359's search): in one height band the flat landings first; key off: v3.59's order
+    {
+        static GtLvCand lc[GT_LV_KEEP], l0[GT_LV_KEEP];
+        int n0, f0, steps = 0, same = 1;
+        TStairwell(&s);
+        s.m->fine = 1;
+        TMapLv(&s);
+        n = GtLevelCandsEx(s.m, s.her, 0.0f, 1, 1700.0f, 800.0f, lc, GT_LV_KEEP, &found, 1);
+        for (k = 1, ok = 1; k < n; ++k) {
+            ok &= !GtLvBetter(&lc[k], &lc[k - 1]);
+            if ((int)floorf(fabsf(lc[k].dy) / GT_LV_BAND) == (int)floorf(fabsf(lc[k - 1].dy) / GT_LV_BAND)) ok &= lc[k - 1].step <= lc[k].step;
+        }
+        for (k = 0; k < n; ++k) steps += lc[k].step;
+        n0 = GtLevelCands(s.m, s.her, 0.0f, 1, 1700.0f, 800.0f, l0, GT_LV_KEEP, &f0);
+        for (k = 0; k < n0; ++k) same &= !l0[k].step;
+        Check(ok && n > 0 && !lc[0].step && Near(lc[0].dy, 1000.0f, 1.0f) && f0 == found && same,
+              "stairs: the level warp's candidates: flat before steps in a band (key off: v3.59's order, no step marked)");
+        printf("  (level order: %d candidates, %d steps among them)\n", n, steps);
+    }
+    // 9. the key: missing = on, 0 = off, any other number = on
+    Check(GtStairsKey(0, 0) == 1 && GtStairsKey(1, 0) == 0 && GtStairsKey(1, 1) == 1 && GtStairsKey(1, 7) == 1,
+          "stairs: [Gameplay] GhostTeleportStairs");
+    s.m->lv = NULL;
+}
+
 int main(int argc, char **argv)
 {
     static const int kHz[4] = { 30, 60, 120, 144 };
@@ -1663,6 +1902,7 @@ int main(int argc, char **argv)
     Proof();  // v3.52 TP352
     FreeWatch();
     Heights();  // v3.59 GT359
+    Stairs();   // v3.60 GT360
     printf("%s: %d of %d checks passed\n", g_fail ? "FAILED" : "PASSED", g_n - g_fail, g_n);
     return g_fail ? 1 : 0;
 }

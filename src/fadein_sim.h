@@ -1032,11 +1032,18 @@ static int FiBlotClear(float y, float sc, float fy, int ok) { return !ok || y + 
 typedef struct {
     float core[3], edge[3], drip[3], str[3], blob[3], glow[3];  // disc centre / rim, drips, strands, the tar on the body, the core
     float kFirst, kAround, kStr;                                // strength of the first piece, of the pieces around, of the strands
+    // v3.60 FI360: the strands' look: width factor, a pulse of light running along them (0 = none), the blob's rim strength
+    // (a share of its centre: 0 = a soft glow, no edge) and the tar running down from it (1 = drawn)
+    float wStr, pulse, blobRim, run;
 } FiPal;
 static const FiPal kFiPalTar = { { 0.60f, 0.97f, 0.96f }, { 0.93f, 0.95f, 0.95f }, { 0.90f, 0.96f, 0.96f },
-                                 { 0.90f, 0.96f, 0.96f }, { 0.84f, 0.97f, 0.97f }, { 0.34f, 0.015f, 0.02f }, 1.0f, 1.0f, 1.0f };
+                                 { 0.90f, 0.96f, 0.96f }, { 0.84f, 0.97f, 0.97f }, { 0.34f, 0.015f, 0.02f }, 1.0f, 1.0f, 1.0f,
+                                 1.0f, 0.0f, 0.35f, 1.0f };  // v3.60 FI360: the tar's as v3.59 drew it
+// v3.60 FI360: the strands as pale spirit threads (thin, a light running along them, a soft glow where they hold, no runs);
+// the discs and drips of this palette are no longer drawn under Spirit Vision (the gate below: FiSvGate)
 static const FiPal kFiPalSpirit = { { 0.02f, 0.05f, 0.16f }, { 0.20f, 0.46f, 1.00f }, { 0.10f, 0.28f, 0.80f },
-                                    { 0.30f, 0.58f, 1.00f }, { 0.50f, 0.74f, 1.00f }, { 0.22f, 0.42f, 0.95f }, 0.80f, 0.45f, 0.85f };
+                                    { 0.52f, 0.78f, 1.00f }, { 0.50f, 0.74f, 1.00f }, { 0.22f, 0.42f, 0.95f }, 0.80f, 0.45f, 0.80f,
+                                    0.42f, 0.55f, 0.0f, 0.0f };
 
 // ---------------------------------------------------------------- the arrive line (tools\logcheck.py reads it)
 typedef struct {
@@ -1079,5 +1086,358 @@ static int FiArriveText(const FiArrive *a, char *out, size_t n)
         return (int)n - 1;
     }
     return w;
+}
+
+// ================================================================ v3.60 FI360: Spirit Vision's gate, the arriving legs
+// USER_FEEDBACK_v359 QA 11: "portals in the screenshot look low quality and rudimentary in Spirit Vision. It's okay to keep
+// them as they are in Thermal Vision as dark, devoid of life and grotesque" (v3.59 drew Refined's tar shapes in spirit blue:
+// up to ten additive discs = blue blobs, the drips = hard vertical streaks); "a building world ghost on randomizer in subway
+// bathrooms who's legs go crazy at first". Plan: staging/v360_feedback/w6_portal/PLAN.md.
+// The gate: ONE shape over the whole portal (the v3.58 layout's extent: 1.24 x the body), in its plane (u across, v down,
+// off = toward the camera), as triangles of two kinds: the void (the darkening blend: the edge world behind it goes dark, a
+// hole; darkest just inside the lip) and the light (additive): a pale core under two counter-turning spiral layers of
+// spectral blue, broken rings that keep falling inward (the depth), a ragged pale lip that crawls, standing a little in front
+// (parallax), slow wisps spiralling in, embers drifting out of it toward the camera. Vertex colours only (no game art).
+#define FI_SV_NS       40     // segments around
+#define FI_SV_NS_LOW   28     // ... at a thinned effect budget (detail < 0.8)
+#define FI_SV_WISPS    9      // wisps at full detail (at least 3)
+#define FI_SV_EMBERS   18     // embers at full detail (at least 4)
+#define FI_SV_RINGS    4      // the falling rings
+#define FI_SV_WISP_PTS 10     // points along a wisp
+#define FI_SV_TENDRILS 12     // tendrils curling off the lip at full detail (at least 6)
+#define FI_SV_TRI_MAX  2800   // the most triangles of one gate, both kinds (FiSvGate never emits more)
+#define FI_SV_PERIOD_S 6.25f  // a falling ring's way from the lip to the centre (s)
+enum { FI_SV_VOID = 1, FI_SV_LIGHT = 2 };
+typedef struct { float u, v, off, k, rgb[3]; } FiSvV;  // a point in the portal's plane, its strength and colour
+typedef void (*FiSvEmit)(void *ctx, const FiSvV *a, const FiSvV *b, const FiSvV *c);
+typedef struct {
+    float hx, hy;     // the gate's half sizes (plane units)
+    float amt;        // its strength 0 .. 1 (open / closing)
+    float now, age;   // the draw clock (s); seconds since it opened (no ember born before)
+    float detail;     // 0 .. 1 (the effect budget's share): segments, wisps, embers
+    unsigned seed;
+    int hidden;       // the hidden depth pass (behind geometry, dim): the lip and the swirl only, no void
+} FiSvIn;
+typedef struct { FiSvEmit emit; void *ctx; int n; } FiSvOut;
+static const float kFiSvDeep[3] = { 0.04f, 0.10f, 0.34f }, kFiSvMid[3] = { 0.14f, 0.40f, 0.95f };
+static const float kFiSvPale[3] = { 0.55f, 0.82f, 1.00f }, kFiSvCore[3] = { 0.84f, 0.95f, 1.00f };
+static const float kFiSvWhite[3] = { 1.0f, 1.0f, 1.0f };  // the void: frame x (1 - k)
+
+static float FiSat01(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
+static float FiSvFrac(float x) { return x - floorf(x); }
+static float FiSvArch(float x) { const float s = sinf(3.1415927f * x); return s > 0.0f ? s : 0.0f; }  // sin(pi x), never below 0
+// smooth 0 .. 1 value noise on a unit grid (the cells' corners hashed with the seed); inputs kept in range
+static float FiNoise2(float x, float y, unsigned seed)
+{
+    float fx, fy, tx, ty, a, b, c, d;
+    int ix, iy;
+    if (!(x == x) || !(y == y)) return 0.5f;
+    x = fmodf(x, 4096.0f), y = fmodf(y, 4096.0f);
+    fx = floorf(x), fy = floorf(y);
+    ix = (int)fx, iy = (int)fy;
+    tx = x - fx, ty = y - fy;
+    tx = tx * tx * (3.0f - 2.0f * tx), ty = ty * ty * (3.0f - 2.0f * ty);
+    a = FiRnd01(seed ^ ((unsigned)ix * 73856093u) ^ ((unsigned)iy * 19349663u));
+    b = FiRnd01(seed ^ ((unsigned)(ix + 1) * 73856093u) ^ ((unsigned)iy * 19349663u));
+    c = FiRnd01(seed ^ ((unsigned)ix * 73856093u) ^ ((unsigned)(iy + 1) * 19349663u));
+    d = FiRnd01(seed ^ ((unsigned)(ix + 1) * 73856093u) ^ ((unsigned)(iy + 1) * 19349663u));
+    return (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * ty;
+}
+// the lip's radius at angle th (a share of the half sizes, 0.80 .. 1.00), ragged and slowly crawling
+static float FiSvEdge(float th, float now, unsigned seed)
+{
+    return 0.80f + 0.20f * FiNoise2(1.8f * cosf(th) + 3.1f, 1.8f * sinf(th) + 0.07f * fmodf(now, 3600.0f), seed);
+}
+static void FiSvMix(float o[3], const float a[3], const float b[3], float t)
+{
+    int j;
+    t = FiSat01(t);
+    for (j = 0; j < 3; ++j) o[j] = a[j] + (b[j] - a[j]) * t;
+}
+static void FiSvPt(FiSvV *p, float u, float v, float off, float k, const float rgb[3])
+{
+    p->u = u, p->v = v, p->off = off, p->k = k;
+    p->rgb[0] = rgb[0], p->rgb[1] = rgb[1], p->rgb[2] = rgb[2];
+}
+static void FiSvTri(FiSvOut *o, const FiSvV *a, const FiSvV *b, const FiSvV *c)
+{
+    if (o->n >= FI_SV_TRI_MAX) return;
+    if (!(a->k > 0.002f) && !(b->k > 0.002f) && !(c->k > 0.002f)) return;  // nothing to draw (as GvTri)
+    ++o->n;
+    if (o->emit) o->emit(o->ctx, a, b, c);
+}
+static void FiSvBand(FiSvOut *o, const FiSvV *in, const FiSvV *out, int ns, int centre)  // two rows of ns + 1 points
+{
+    int s;
+    for (s = 0; s < ns; ++s) {
+        if (centre) {  // (the inner row is one point: one triangle a segment)
+            FiSvTri(o, &in[s], &out[s + 1], &out[s]);
+            continue;
+        }
+        FiSvTri(o, &in[s], &in[s + 1], &out[s + 1]);
+        FiSvTri(o, &in[s], &out[s + 1], &out[s]);
+    }
+}
+// the swirl's strength at radius share rn, angle th (two counter-turning spiral layers over a pale core)
+static float FiSvSwirlK(float rn, float th, float now, unsigned seed)
+{
+    const float ph1 = 6.2831853f * FiRnd01(seed ^ 0x11u), ph2 = 6.2831853f * FiRnd01(seed ^ 0x22u);
+    const float t = fmodf(now, 3600.0f);
+    const float s1 = 0.5f + 0.5f * sinf(3.0f * th + 6.0f * rn - 0.55f * t + ph1);
+    const float s2 = 0.5f + 0.5f * sinf(-2.0f * th + 4.5f * rn + 0.32f * t + ph2);
+    const float core = 0.55f * (1.0f - rn) * (1.0f - rn) * (1.0f - rn);
+    const float band = 0.50f * expf(-((rn - 0.55f) / 0.24f) * ((rn - 0.55f) / 0.24f)) * (0.25f + 0.75f * s1 * s1);
+    const float outer = 0.30f * expf(-((rn - 0.82f) / 0.10f) * ((rn - 0.82f) / 0.10f)) * (0.3f + 0.7f * s2);
+    const float edge = rn < 0.85f ? 1.0f : FiSat01((0.93f - rn) / 0.08f);
+    return (core + band + outer) * edge * (0.9f + 0.1f * sinf(1.7f * t));
+}
+// one gate's triangles of the kinds in `what` (FI_SV_VOID / FI_SV_LIGHT) to emit (NULL: counted only). Returns how many.
+static int FiSvGate(const FiSvIn *in, int what, FiSvEmit emit, void *ctx)
+{
+    enum { NSM = FI_SV_NS };
+    FiSvOut o;
+    FiSvV row[2][NSM + 1];
+    float e[NSM + 1], cs[NSM + 1], sn[NSM + 1];
+    const float amt = FiSat01(in->amt), det = FiSat01(in->detail), now = fmodf(in->now, 3600.0f);
+    const float hx = in->hx, hy = in->hy, hm = 0.5f * (in->hx + in->hy);
+    const int ns = det >= 0.8f ? FI_SV_NS : FI_SV_NS_LOW;
+    int r, s, j, cur;
+    o.emit = emit, o.ctx = ctx, o.n = 0;
+    if (!(amt > 0.002f) || !(hx > 1.0f) || !(hy > 1.0f) || !(hx < 5000.0f) || !(hy < 5000.0f)) return 0;
+    for (s = 0; s <= ns; ++s) {
+        const float th = 6.2831853f * (float)(s % ns) / (float)ns;
+        cs[s] = cosf(th), sn[s] = sinf(th);
+        e[s] = FiSvEdge(th, now, in->seed);
+    }
+    if ((what & FI_SV_VOID) && !in->hidden) {  // the void: a hole in the edge world, darkest just inside the lip
+        static const float kR[6] = { 0.0f, 0.35f, 0.60f, 0.78f, 0.90f, 1.0f }, kD[6] = { 0.72f, 0.76f, 0.82f, 0.90f, 0.94f, 0.0f };
+        cur = 0;
+        for (r = 0; r < 6; ++r) {
+            for (s = 0; s <= ns; ++s)
+                FiSvPt(&row[cur][s], kR[r] * e[s] * hx * cs[s], kR[r] * e[s] * hy * sn[s], 0.5f, kD[r] * amt, kFiSvWhite);
+            if (r) FiSvBand(&o, row[!cur], row[cur], ns, r == 1);
+            cur = !cur;
+        }
+    }
+    if (!(what & FI_SV_LIGHT)) return o.n;
+    {   // the swirl (both passes)
+        enum { NR = 7 };
+        cur = 0;
+        for (r = 0; r <= NR; ++r) {
+            const float rn = 0.93f * (float)r / NR;
+            for (s = 0; s <= ns; ++s) {
+                const float th = 6.2831853f * (float)(s % ns) / (float)ns;
+                float rgb[3];
+                if (rn < 0.25f) FiSvMix(rgb, kFiSvCore, kFiSvPale, rn / 0.25f);
+                else if (rn < 0.6f) FiSvMix(rgb, kFiSvPale, kFiSvMid, (rn - 0.25f) / 0.35f);
+                else FiSvMix(rgb, kFiSvMid, kFiSvDeep, (rn - 0.6f) / 0.33f);
+                FiSvPt(&row[cur][s], rn * e[s] * hx * cs[s], rn * e[s] * hy * sn[s], 1.5f, amt * FiSvSwirlK(rn, th, now, in->seed),
+                       rgb);
+            }
+            if (r) FiSvBand(&o, row[!cur], row[cur], ns, r == 1);
+            cur = !cur;
+        }
+    }
+    if (!in->hidden) {  // the falling rings: broken, ghostly, shrinking toward the centre (the depth)
+        const float phase = FiSvFrac(now / FI_SV_PERIOD_S + FiRnd01(in->seed ^ 0x33u));
+        int q;
+        for (q = 0; q < FI_SV_RINGS; ++q) {
+            const float x = (float)q + phase, rr = 0.92f * powf(0.6f, x), w = 0.06f * rr + 0.012f;
+            const float kk = amt * 0.60f * sqrtf(rr) * FiSat01(x / 0.7f);
+            static const float kRw[3] = { -1.0f, 0.0f, 1.0f };
+            float rgb[3];
+            FiSvMix(rgb, kFiSvPale, kFiSvDeep, x / (float)FI_SV_RINGS);
+            cur = 0;
+            for (r = 0; r < 3; ++r) {
+                for (s = 0; s <= ns; ++s) {
+                    const float br = 0.35f + 0.65f * FiNoise2(2.2f * cs[s] + 9.0f * (float)q, 2.2f * sn[s] + 0.25f * now, in->seed ^ (unsigned)q);
+                    const float rad = (rr + kRw[r] * w) * e[s];
+                    FiSvPt(&row[cur][s], rad * hx * cs[s], rad * hy * sn[s], 1.0f, r == 1 ? kk * br : 0.0f, rgb);
+                }
+                if (r) FiSvBand(&o, row[!cur], row[cur], ns, 0);
+                cur = !cur;
+            }
+        }
+    }
+    {   // the lip: a ragged pale rim, crawling, a little in front; a soft halo outside it (both passes)
+        static const float kL[4] = { 0.88f, 0.975f, 1.03f, 1.16f }, kK[4] = { 0.0f, 1.0f, 0.35f, 0.0f };
+        cur = 0;
+        for (r = 0; r < 4; ++r) {
+            for (s = 0; s <= ns; ++s) {
+                const float fl = 0.30f + 0.70f * FiNoise2(7.0f * cs[s] + 1.3f, 7.0f * sn[s] - 0.6f * now, in->seed ^ 0x51u);
+                float rgb[3];
+                FiSvMix(rgb, kFiSvPale, kFiSvMid, r >= 2 ? 1.0f : 0.0f);
+                FiSvPt(&row[cur][s], kL[r] * e[s] * hx * cs[s], kL[r] * e[s] * hy * sn[s], 5.0f, amt * 0.8f * fl * kK[r], rgb);
+            }
+            if (r) FiSvBand(&o, row[!cur], row[cur], ns, 0);
+            cur = !cur;
+        }
+    }
+    if (in->hidden) return o.n;
+    {   // the tendrils: short pale strands curling off the lip, outward, slowly waving (the lip's ragged detail)
+        const int nt = (int)(FI_SV_TENDRILS * det + 0.5f) < 6 ? 6 : (int)(FI_SV_TENDRILS * det + 0.5f);
+        int i, m;
+        for (i = 0; i < nt; ++i) {
+            const unsigned h = FiHash(in->seed ^ (0x7E4Du + 97u * (unsigned)i));
+            const float th0 = 6.2831853f * ((float)i + 0.8f * FiRnd01(h)) / (float)nt, e0 = FiSvEdge(th0, now, in->seed);
+            const float len = (0.18f + 0.17f * FiRnd01(h ^ 1u)) * (0.75f + 0.25f * sinf(0.9f * now + 6.0f * FiRnd01(h ^ 2u)));
+            const float curl = 0.9f * sinf(0.7f * now + 6.2831853f * FiRnd01(h ^ 3u));
+            const float k0 = amt * 0.75f * (0.55f + 0.45f * FiNoise2(3.0f * cosf(th0), 3.0f * sinf(th0) + 0.3f * now, in->seed ^ 0x71u));
+            const float wd = 0.022f * hm * (0.7f + 0.6f * FiRnd01(h ^ 4u));
+            FiSvV a0, b0, c0, a1, b1, c1;
+            float pu = 0.97f * e0 * hx * cosf(th0), pv = 0.97f * e0 * hy * sinf(th0), dir = th0;
+            if (!(k0 > 0.002f)) continue;
+            for (m = 0; m < 8; ++m) {
+                const float sm = (float)m / 7.0f, w = wd * (1.0f - sm), du = cosf(dir), dv = sinf(dir);
+                FiSvPt(&a1, pu - dv * w, pv + du * w, 5.0f, 0.0f, kFiSvPale);
+                FiSvPt(&b1, pu, pv, 5.0f, k0 * (1.0f - sm), kFiSvPale);
+                FiSvPt(&c1, pu + dv * w, pv - du * w, 5.0f, 0.0f, kFiSvPale);
+                if (m) {
+                    FiSvTri(&o, &a0, &a1, &b1);
+                    FiSvTri(&o, &a0, &b1, &b0);
+                    FiSvTri(&o, &b0, &b1, &c1);
+                    FiSvTri(&o, &b0, &c1, &c0);
+                }
+                a0 = a1, b0 = b1, c0 = c1;
+                pu += du * len * hm / 7.0f, pv += dv * len * hm / 7.0f;  // outward along its way, curling
+                dir += curl / 7.0f;
+            }
+        }
+    }
+    {   // the wisps: thin pale arcs spiralling in, each living a few seconds (they fade in and out, never pop)
+        const int nw = (int)(FI_SV_WISPS * det + 0.5f) < 3 ? 3 : (int)(FI_SV_WISPS * det + 0.5f);
+        int i;
+        for (i = 0; i < nw; ++i) {
+            const unsigned h = FiHash(in->seed + 77u * (unsigned)i);
+            const float per = 5.0f + 3.0f * FiRnd01(h), l = FiSvFrac((now + per * FiRnd01(h ^ 1u)) / per);
+            const float env = powf(FiSvArch(l), 1.5f) * amt * 0.7f;
+            const float th0 = 6.2831853f * FiRnd01(h ^ 2u) + now * (0.25f + 0.2f * FiRnd01(h ^ 3u));
+            const float r0 = (0.55f + 0.33f * FiRnd01(h ^ 4u)) * (1.0f - 0.35f * l), wd = 0.018f * hm * (0.6f + 0.8f * FiRnd01(h ^ 5u));
+            float P[FI_SV_WISP_PTS][2];
+            FiSvV a0, b0, c0, a1, b1, c1;
+            int m;
+            if (!(env > 0.002f)) continue;
+            for (m = 0; m < FI_SV_WISP_PTS; ++m) {
+                const float sm = (float)m / (FI_SV_WISP_PTS - 1), th = th0 + 1.9f * sm, rr = r0 * (1.0f - 0.55f * sm);
+                P[m][0] = rr * hx * cosf(th), P[m][1] = rr * hy * sinf(th);
+            }
+            for (m = 0; m < FI_SV_WISP_PTS; ++m) {
+                const int m0 = m ? m - 1 : 0, m1 = m < FI_SV_WISP_PTS - 1 ? m + 1 : m;
+                const float sm = (float)m / (FI_SV_WISP_PTS - 1), sw = FiSvArch(sm);
+                float tu = P[m1][0] - P[m0][0], tv = P[m1][1] - P[m0][1], tl = sqrtf(tu * tu + tv * tv), wu, wv, w;
+                if (!(tl > 1e-4f)) tl = 1.0f, tu = 1.0f, tv = 0.0f;
+                w = wd * powf(sw, 0.8f);
+                wu = -tv / tl * w, wv = tu / tl * w;
+                FiSvPt(&a1, P[m][0] + wu, P[m][1] + wv, 3.0f, 0.0f, kFiSvPale);
+                FiSvPt(&b1, P[m][0], P[m][1], 3.0f, env * sw, kFiSvPale);
+                FiSvPt(&c1, P[m][0] - wu, P[m][1] - wv, 3.0f, 0.0f, kFiSvPale);
+                if (m) {
+                    FiSvTri(&o, &a0, &a1, &b1);
+                    FiSvTri(&o, &a0, &b1, &b0);
+                    FiSvTri(&o, &b0, &b1, &c1);
+                    FiSvTri(&o, &b0, &c1, &c0);
+                }
+                a0 = a1, b0 = b1, c0 = c1;
+            }
+        }
+    }
+    {   // the embers: soft sparks born inside it, drifting out and up toward the camera, flickering, fading (none born before
+        // it opened)
+        const int ne = (int)(FI_SV_EMBERS * det + 0.5f) < 4 ? 4 : (int)(FI_SV_EMBERS * det + 0.5f);
+        int i;
+        for (i = 0; i < ne; ++i) {
+            const unsigned h = FiHash(in->seed ^ (0xE3B0u + 131u * (unsigned)i));
+            const float per = 2.2f + 1.6f * FiRnd01(h), tt = now + per * FiRnd01(h ^ 1u), l = FiSvFrac(tt / per);
+            const unsigned hc = FiHash(h ^ (unsigned)(int)floorf(tt / per));  // a new place each life
+            const float thb = 6.2831853f * FiRnd01(hc), rb = 0.25f + 0.6f * FiRnd01(hc ^ 7u);
+            const float k = amt * 0.85f * powf(FiSvArch(l), 1.2f) * (0.75f + 0.25f * sinf(17.0f * now + (float)i));
+            const float u0 = rb * (1.0f + 0.25f * l) * hx * cosf(thb) + 0.05f * hx * l * sinf(2.3f * now + (float)i);
+            const float v0 = rb * (1.0f + 0.25f * l) * hy * sinf(thb) - 0.35f * hy * l;
+            const float rad = (0.018f + 0.012f * FiRnd01(hc ^ 9u)) * hm * (1.0f - 0.4f * l), off = 4.0f + 40.0f * l;
+            FiSvV c, p0, p1;
+            if (l * per > in->age || !(k > 0.002f)) continue;
+            FiSvPt(&c, u0, v0, off, k, kFiSvCore);
+            for (j = 0; j < 8; ++j) {
+                const float a = 6.2831853f * (float)j / 8.0f, b = 6.2831853f * (float)(j + 1) / 8.0f;
+                FiSvPt(&p0, u0 + rad * cosf(a), v0 + rad * sinf(a), off, 0.0f, kFiSvPale);
+                FiSvPt(&p1, u0 + rad * cosf(b), v0 + rad * sinf(b), off, 0.0f, kFiSvPale);
+                FiSvTri(&o, &c, &p0, &p1);
+            }
+        }
+    }
+    return o.n;
+}
+// where the gate stands on the portal: the whole's centre (du, dv) and half sizes (tx, ty: the layout's extent, the first
+// piece alone before the body was measured), opening with the portal (grow) and drawing in as it closes (amt)
+static void FiSvFit(float tx, float ty, float grow, float amt, float *hx, float *hy)
+{
+    const float k = (0.35f + 0.65f * FiSat01(grow)) * (0.6f + 0.4f * FiSat01(amt));
+    *hx = tx * k, *hy = ty * k;
+}
+
+// ---------------------------------------------------------------- the arriving victim's legs
+// A ghost's two leg chains (the ghost framework's "arms": GhostWork +0x5C ArmState, its def +0x60 GhostArmDef; the victims'
+// def D_00616EB0 = {35, 36}, {7, 4}, {22, 15}: the chains end at bones 7 / 4, the ankles of SH4's humanoid skeleton - hips
+// 5 L / 2 R - and trail their hip's point under gravity, 1960 u/s^2: 0x46A2F0). Each update adds what its stretch and
+// collision limits corrected to the chain's velocity, so a body moved at once (v3.59's lift: 49 .. 66 u in the user's
+// restroom arrivals) or a chain started from stale bones flings the legs about until it is damped. v3.60: the lift moves
+// the chains with the body (no relative jump), and while the arrival settles (FI_LEGS_CALM_S after the ghost is held or
+// lifted) their velocities are cleared at every tick's start, so the legs hang and follow and never swing up.
+#define FI_LEGS_CALM_S  0.6f
+// the ArmState offsets (enemy_469ee0.h, 0x469F00 / 0x469F40 / 0x46A020 matched): the points (Vec4 x 2 each)
+#define FI_ARM_LAST   0x00   // the solved points
+#define FI_ARM_VEL    0x20   // the velocities
+#define FI_ARM_BASE   0x40   // the base points
+#define FI_ARM_TIP    0x60   // the tips
+#define FI_ARM_PREV   0x80   // last frame's target points
+#define FI_ARM_GOAL   0xA0   // mode 4's targets
+#define FI_ARM_PARAM  0xF8   // ArmParam * (= &GhostArmDef.unk_1C)
+#define FI_ARM_MODE   0xFC   // 0 .. 6 (5 and above: not updated)
+#define FI_ARM_SPRV   0x10C  // the side spring's speed
+#define FI_ARM_SIZE   0x120
+// a block that is a ghost's leg chains (its param the def's +0x1C, a known mode)
+static int FiLegsOk(const unsigned char *arm, const unsigned char *def)
+{
+    int mode;
+    if (!arm || !def) return 0;
+    mode = *(const int *)(arm + FI_ARM_MODE);
+    return *(const unsigned char *const *)(arm + FI_ARM_PARAM) == def + 0x1C && mode >= 0 && mode <= 6;
+}
+// the body moved dy (world y) at once: every point of both chains with it (mode 4's targets only in mode 4); velocities and
+// the side spring cleared. Returns the floats written.
+static int FiLegsMove(unsigned char *arm, float dy)
+{
+    static const int kPts[5] = { FI_ARM_LAST, FI_ARM_BASE, FI_ARM_TIP, FI_ARM_PREV, FI_ARM_GOAL };
+    const int mode = *(const int *)(arm + FI_ARM_MODE);
+    int i, j, n = 0;
+    if (!(dy == dy) || !(fabsf(dy) < 2000.0f)) return 0;
+    for (i = 0; i < 5; ++i) {
+        if (kPts[i] == FI_ARM_GOAL && mode != 4) continue;
+        for (j = 0; j < 2; ++j) {
+            float *y = (float *)(arm + kPts[i] + 16 * j + 4);
+            if (*y == *y && fabsf(*y) < 1e6f) *y += dy, ++n;
+        }
+    }
+    for (j = 0; j < 2; ++j) {
+        float *v = (float *)(arm + FI_ARM_VEL + 16 * j);
+        v[0] = v[1] = v[2] = 0.0f;
+        n += 3;
+    }
+    *(float *)(arm + FI_ARM_SPRV) = 0.0f;
+    return n + 1;
+}
+// the arrival settles: both chains' velocities and the side spring cleared (their points kept). Returns 1 = there was
+// motion to clear (more than 1 u/s).
+static int FiLegsCalm(unsigned char *arm)
+{
+    int j, any = 0;
+    for (j = 0; j < 2; ++j) {
+        float *v = (float *)(arm + FI_ARM_VEL + 16 * j);
+        if (fabsf(v[0]) + fabsf(v[1]) + fabsf(v[2]) > 1.0f) any = 1;
+        v[0] = v[1] = v[2] = 0.0f;
+    }
+    if (fabsf(*(const float *)(arm + FI_ARM_SPRV)) > 1.0f) any = 1;
+    *(float *)(arm + FI_ARM_SPRV) = 0.0f;
+    return any;
 }
 #endif

@@ -29,7 +29,11 @@
 //     and the clip chooser both pass; with the game's own 9.1 step operand (0x534678 / 0x534697, Playable Eileen's holds
 //     the rate) the step is scaled by 30 / rate after the call. Playable Eileen's ready-stance code (StrafeState,
 //     NoStanceStep, ReadyStraight, FlagGates) keeps working on the same state: it picks her clips; nothing of it is patched.
-// Both sites are byte-checked (with their surroundings), each its own all-or-nothing set (GpApplyAll), listed in
+// L3  v3.60 CT360 (staging/v360_feedback/w8_controls/PLAN.md): 0x534C2A, the copy want = pos of every mode but the ready
+//     stance's step -> jmp hkLwAtk: with Lock-On Walk On (and the hidden [Gameplay] LockOnWalkAttacks=1) a light swing or
+//     a shot walks: the ready-stance step moves the body, the game's lower variant 7..10 walks the legs under the attack's
+//     clip; charged swings, stomps, dodges, two-clip swings and the attack's own pushes keep their own motion.
+// The sites are byte-checked (with their surroundings), each its own all-or-nothing set (GpApplyAll), listed in
 // SH4WM_Patches by Poke, free of Playable Eileen's sites and of the cheat table's (ct_conflicts.py --span: none).
 #include "omnilatch_sim.h"
 
@@ -59,6 +63,8 @@ typedef struct {
     DWORD n, trig[LTT_N], why[LTR_N], game, timeout, recut, supp, unlogged;  // why[LTR_HOLD] unused
     DWORD lwFrames, lwLocked, lwFirstItem;   // Lock-On Walk: frames raised, of them with a lock-on target, the first item
     int lwItems[4], lwItemN;
+    DWORD laFrames, laLocked, laLegs, laOwn, laStand;  // v3.60 CT360: attack frames walked (locked on), legs changes,
+    int laItems[4], laItemN, laStandSt[4], laStandN;   // attacks that kept their own motion, pushed frames in attacks that stand
 } LtRoom;
 static LtRoom g_ltRoom;
 static int g_ltStage = -1000, g_ltRoomId = -1000;
@@ -67,6 +73,13 @@ static int g_ltSuppOn;                       // the last frame's call had the lo
 static DWORD g_ltTraceT;
 static int g_lwFirstSaid;
 static float g_lwScaleNow = 1.0f;            // L2: this call's step scale (game thread)
+// v3.60 CT360 L3: Lock-On Walk while attacking (0x534C2A)
+static volatile LONG g_laMode = 1;           // [Gameplay] LockOnWalkAttacks (hidden; 1 = with the attacks)
+static int g_laReady;                        // L3 in
+static volatile LONG g_laFault;              // the hook faulted: the game's standstill for this session
+static LwaMem g_laMem;                       // the current attack (game thread)
+static int g_laFirstSaid;
+static volatile LONG g_laQBad;               // LogQuota: unknown LockOnWalkAttacks texts
 static const char *const kLtTrigName[LTT_N] = { "a latch already running", "a room start or camera cut",
                                                 "a drawn-camera jump", "the stock rig's look rate" };
 static const char *const kLtWhyName[LTR_N] = { "", "the stick's angle (15 degrees)", "a push from centre", "the stick let go" };
@@ -98,7 +111,7 @@ static float LtDeg(float rad) { return rad * (180.0f / LT_PI); }
 static void LtRoomFlush(void)
 {
     LtRoom *const r = &g_ltRoom;
-    if ((r->n || r->supp || r->lwFrames) && LogQuota(&g_ltQSum, 300)) {
+    if ((r->n || r->supp || r->lwFrames || r->laFrames || r->laOwn || r->laStand) && LogQuota(&g_ltQSum, 300)) {  // v3.60 CT360: + L3
         if (r->n || r->supp)
             LogV("omni: latch: stage %d room %d: %lu episode(s) (%lu room starts / cuts, %lu camera jumps, %lu rig look rates, %lu "
                  "found running); let go by the stick's angle %lu, a push %lu, the stick let go %lu, the game's 0.7 %lu, its time %lu, "
@@ -116,6 +129,24 @@ static void LtRoomFlush(void)
             }
             LogV("omni: lock-on walk: stage %d room %d: %lu frame(s) stepped below a full push (%lu of them locked on), weapons %s",
                  g_ltStage, g_ltRoomId, r->lwFrames, r->lwLocked, items[0] ? items : "none");
+        }
+        if (r->laFrames || r->laOwn || r->laStand) {  // v3.60 CT360: the attack walk's room line
+            char items[48] = "", sts[48] = "";
+            int i;
+            for (i = 0; i < r->laItemN; ++i) {
+                char one[12];
+                sprintf_s(one, sizeof one, "%s0x%02X", i ? ", " : "", r->laItems[i] & 0xFF);
+                strcat_s(items, sizeof items, one);
+            }
+            for (i = 0; i < r->laStandN; ++i) {
+                char one[12];
+                sprintf_s(one, sizeof one, "%s%d", i ? ", " : "", r->laStandSt[i]);
+                strcat_s(sts, sizeof sts, one);
+            }
+            LogV("omni: lock-on walk: stage %d room %d: %lu attack frame(s) walked (%lu locked on), %lu legs change(s), %lu "
+                 "attack(s) kept their own motion, %lu frame(s) pushed in attacks that stand (clip states %s); weapons %s",
+                 g_ltStage, g_ltRoomId, r->laFrames, r->laLocked, r->laLegs, r->laOwn, r->laStand, sts[0] ? sts : "none",
+                 items[0] ? items : "none");
         }
     }
     memset(r, 0, sizeof *r);
@@ -341,6 +372,142 @@ static __declspec(naked) void hkLwStep(void)  // call from 0x534C23: esi = the i
     }
 }
 
+// ---------------------------------------------------------------- v3.60 CT360 L3: Lock-On Walk while attacking
+// Plan: staging/v360_feedback/w8_controls/PLAN.md (the user: "go ahead and make walking while attacking possible in this
+// setting"). Site 0x534C2A: the copy want = pos that every mode but the ready stance's step takes (PlayerRoomTaskUpdate:
+// `mov edx, [edi+40]; mov [esp+20], edx` ... 28 bytes to 0x534C46) -> jmp hkLwAtk. LwAtkFrame decides (omnilatch_sim.h
+// LwaTick): in a light swing or a shot (mode 3, clip 0x23 / 0x24 / 0x71 with no second clip) with Lock-On Walk On and the
+// stick pushed, the ready-stance step 0x534620 moves the body (the move amount raised to a full push's, the heading =
+// the stick's yaw flags+0x70 for the call; both put back), scaled as L2 and by the clip's playback rate, and the game's
+// lower variant 7..10 (0x52E770 -> 0x52E470 SubLower: the step's legs clip under the attack's clip, time carried) walks the
+// legs. The attack's own motion (flags+0x20) wins; charged swings, stomps, dodges and two-clip swings are never walked.
+typedef void(__cdecl *LwStateVarFn)(void *p, int state, int var);
+typedef float(__cdecl *LwStickFn)(int pad);
+static __declspec(naked) void __cdecl LwCallStep(float *in, float *want)  // 0x534620 with its register arguments
+{
+    __asm {
+        push esi
+        mov esi, [esp + 8]         // in
+        mov edx, [esp + 0x0C]      // want
+        mov eax, 0x534620
+        call eax
+        pop esi
+        ret
+    }
+}
+static void LaNote(int *list, int *n, int v)  // a short distinct list for the room line
+{
+    int i;
+    for (i = 0; i < *n && list[i] != v; ++i) {}
+    if (i == *n && *n < 4) list[(*n)++] = v;
+}
+// The legs: 7..10 = that lower variant (the game carries the clip time), 0 = the attack's own (the time carried here).
+static void LaSetLegs(BYTE *p, int st, int legs)
+{
+    if (legs == 0) {
+        const BYTE *a0 = *(const BYTE *volatile *)(p + 0x1B8);
+        const int t = a0 ? *(const int *)(a0 + 0x34) : 0;
+        BYTE *a1;
+        ((LwStateVarFn)(ULONG_PTR)0x52E770)(p, st, 0);
+        a1 = *(BYTE *volatile *)(p + 0x1B8);
+        if (a0 && a1 && a1 != a0) *(int *)(a1 + 0x34) = t;
+    } else {
+        ((LwStateVarFn)(ULONG_PTR)0x52E770)(p, st, legs);
+    }
+}
+static int __cdecl LwAtkFrame(BYTE *p, float *in, float *want)  // 1 = walked (want written), 0 = the game's copy
+{
+    static const char *const kLegs[11] = { "the attack's own", "", "", "", "", "", "", "forward", "back", "left", "right" };
+    int walked = 0;
+    if (!g_laReady || g_laFault || !p) return 0;
+    __try {
+        LwaIn x;
+        LwaOut o;
+        const int rate = *(volatile const int *)0x5D5248;
+        const BYTE *anime = *(const BYTE *volatile *)(p + 0x1B8);
+        x.on = g_lwReady && !g_lwFault && g_lwMode != LW_OFF && g_laMode != 0;
+        x.mode = *(const int *)(p + 0x214);
+        if (x.mode != 3 && !g_laMem.active) return 0;  // the common case: no attack, nothing of ours on
+        x.still = *(const int *)(p + 0x220) != 0 || *(const int *)(p + 0x228) != 0 || *(volatile const int *)0xFD5BA4 == 0;
+        x.animState = *(const int *)(p + 0x3B8);
+        x.animVar = *(const int *)(p + 0x3BC);
+        x.animTime = anime ? *(const int *)(anime + 0x34) : 0;
+        x.stickYaw = in[0x70 / 4];
+        x.facing = *(const float *)(p + 0xA4);
+        x.locked = *(const DWORD *)(p + 0x23C) != 0;
+        x.pushLen = sqrtf(in[0x20 / 4] * in[0x20 / 4] + in[0x28 / 4] * in[0x28 / 4]);
+        x.play = LwaPlayback(anime ? *(const int *)(anime + 0x38) : 0, *(volatile const int *)0xED57DC);
+        x.dt = 1.0f / (float)(rate >= 30 && rate <= 1000 ? rate : 30);
+        x.pushed = 0;
+        if (x.on && !x.still && x.mode == 3 && *(volatile const int *)0x10A1914 == 0 && *(volatile const int *)0x10A19D0 == 0 &&
+            *(volatile const int *)0x10A1A80 == 0 && *(volatile const int *)0xFD5BB0 == 0) {
+            const float sx = ((LwStickFn)(ULONG_PTR)0x4F8610)(0), sy = ((LwStickFn)(ULONG_PTR)0x4F8660)(0);
+            x.pushed = sx * sx + sy * sy > 0.0f;
+        }
+        o = LwaTick(&g_laMem, &x);
+        if (o.walk || o.legs >= 0 || o.ownNow || (x.pushed && x.mode == 3 && !LwaClip(x.animState, x.animVar))) LtRoomTick();
+        if (x.pushed && x.mode == 3 && !LwaClip(x.animState, x.animVar)) {  // an attack that stands (a two-clip swing, ...)
+            ++g_ltRoom.laStand;
+            LaNote(g_ltRoom.laStandSt, &g_ltRoom.laStandN, x.animState);
+        }
+        if (o.ownNow) ++g_ltRoom.laOwn;
+        if (o.walk) {
+            const int stockGate = *(volatile const DWORD *)0x534630 == 0x5B7520 || *(volatile const DWORD *)0x53CA19 == 0x5B7520;
+            const int stockStep = *(volatile const DWORD *)0x53467A == 0x5C5BF4;
+            const float f0 = in[0], h0 = in[2], s = LwStepScale(rate, stockStep) * o.scale;
+            const float px = *(const float *)(p + 0x40), pz = *(const float *)(p + 0x48);
+            in[0] = LwFull(rate, stockGate);
+            in[2] = x.stickYaw;
+            LwCallStep(in, want);
+            in[0] = f0, in[2] = h0;
+            want[0] = px + (want[0] - px) * s;
+            want[2] = pz + (want[2] - pz) * s;
+            walked = 1;
+            ++g_ltRoom.laFrames;
+            g_ltRoom.laLocked += x.locked;
+            LaNote(g_ltRoom.laItems, &g_ltRoom.laItemN, *(const int *)(p + 0x244));
+        }
+        if (o.legs >= 0) {
+            LaSetLegs(p, x.animState, o.legs);
+            ++g_ltRoom.laLegs;
+        }
+        if (walked && !g_laFirstSaid) {
+            g_laFirstSaid = 1;
+            Log("omni: lock-on walk: the first step in an attack this session (weapon 0x%02X, %s, clip state %d, legs %s, playback "
+                "%.2f, %d Hz, %s gates, step x%.2f)", *(const int *)(p + 0x244) & 0xFF, x.locked ? "locked on" : "no target",
+                x.animState, kLegs[o.legs >= 0 && o.legs <= 10 ? o.legs : LwaIsLower(x.animVar) ? x.animVar : 0], x.play, rate,
+                *(volatile const DWORD *)0x534630 == 0x5B7520 ? "the game's" : "Playable Eileen's",
+                LwStepScale(rate, *(volatile const DWORD *)0x53467A == 0x5C5BF4) * o.scale);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        InterlockedExchange(&g_laFault, 1);
+        Log("omni: lock-on walk: attacks: faulted (code %08lX): the game's standstill in attacks for this session", GetExceptionCode());
+        LogAnomaly("omni", "the attack walk hook faulted: the game's standstill in attacks for this session");
+        return 0;  // (want: the game's copy follows; a walk already written is replaced by it)
+    }
+    return walked;
+}
+static __declspec(naked) void hkLwAtk(void)  // jmp from 0x534C2A: edi = P, ebx = the flags block, [esp+0x20] = want
+{
+    __asm {
+        lea eax, [esp + 0x20]
+        push eax
+        push ebx
+        push edi
+        call LwAtkFrame
+        add esp, 0x0C
+        test eax, eax
+        jnz walked
+        mov edx, [edi + 0x40]      // the stock copy's first two instructions (the rest stays at 0x534C31)
+        mov [esp + 0x20], edx
+        mov eax, 0x534C31
+        jmp eax
+    walked:
+        mov eax, 0x534C46
+        jmp eax
+    }
+}
+
 // ---------------------------------------------------------------- the Lock-On Walk row (Gameplay > Combat) and the ini
 enum { LWM_L, LWM_D0, LWM_D1, LWM_NA, LWM_N };
 typedef char LwTextsFit[LWM_N <= 16 ? 1 : -1];  // MSG_V59 + 128 .. 143 (BRIEF_COMMON: w9's ids)
@@ -421,6 +588,15 @@ static int LwReadKey(const char *buf)
     strcpy_s(s_last, sizeof s_last, buf);
     return v;
 }
+static int LaReadKey(const char *buf)  // v3.60 CT360: [Gameplay] LockOnWalkAttacks (hidden)
+{
+    static char s_last[32] = "\x01";
+    int known;
+    const int v = LwaParse(buf, &known);
+    if (!known && strcmp(buf, s_last) && LogQuota(&g_laQBad, 8)) Log("omni: [Gameplay] LockOnWalkAttacks=%s is not 0 or 1: 1 (with the attacks)", buf);
+    strcpy_s(s_last, sizeof s_last, buf);
+    return v;
+}
 static void LtReadIni(void)  // OmReadIni
 {
     char buf[32];
@@ -429,6 +605,8 @@ static void LtReadIni(void)  // OmReadIni
     IniStr("Gameplay", "LockOnWalk", buf, sizeof buf);
     g_lwMode = LwReadKey(buf);
     g_lwSnap = g_lwMode;
+    GetPrivateProfileStringA("Gameplay", "LockOnWalkAttacks", "", buf, sizeof buf, g_iniPath);  // v3.60 CT360: hidden, not in kIniKeys
+    g_laMode = LaReadKey(buf);
 }
 static void LtIniReread(void)  // OmIniReread (under GpLock)
 {
@@ -440,6 +618,12 @@ static void LtIniReread(void)  // OmIniReread (under GpLock)
     if (v != (int)g_ltMode) {
         Log("omni: [Input] OmniLatch read again: %s (was %s)", kLtModeName[v], kLtModeName[g_ltMode == LT_STOCK ? 0 : 1]);
         InterlockedExchange(&g_ltMode, v);
+    }
+    GetPrivateProfileStringA("Gameplay", "LockOnWalkAttacks", "", buf, sizeof buf, g_iniPath);  // v3.60 CT360
+    v = LaReadKey(buf);
+    if (v != (g_laMode != 0)) {
+        Log("omni: [Gameplay] LockOnWalkAttacks read again: %d (was %d)", v, g_laMode != 0);
+        InterlockedExchange(&g_laMode, v);
     }
     if (g_lwUnsaved) return;  // the menu's value stands until it is saved or set again
     GetPrivateProfileStringA("Gameplay", "LockOnWalk", kLwName[g_lwMode == LW_OFF ? 0 : 1], buf, sizeof buf, g_iniPath);
@@ -478,4 +662,23 @@ static void LtInstall(void)  // OmInstall
         *(volatile const DWORD *)0x53467A == 0x5C5BF4 ? "the game's 9.1" : "another's");
     if (!g_lwReady && g_lwMode != LW_OFF)
         LogAnomaly("omni", "[Gameplay] LockOnWalk is On but its hook is not in: the game's ready-stance steps");
+    {   // v3.60 CT360 L3: the attack's standstill copy (its own set; v3.59's L2 stays whatever happens here)
+        static const Site kBranch = { 0x534C10, { 0x83, 0xF8, 0x02, 0x75, 0x15, 0x39, 0xB7, 0x20, 0x02, 0x00, 0x00, 0x75, 0x0D, 0x8D,
+                                                  0x54, 0x24, 0x20, 0x8B, 0xF3 }, 19 };  // cmp eax, 2; jne; cmp [edi+220], esi; jne; lea; mov esi, ebx
+        static const Site kCopy = { 0x534C28, { 0xEB, 0x1C, 0x8B, 0x57, 0x40, 0x89, 0x54, 0x24, 0x20, 0x8B, 0x47, 0x44, 0x89, 0x44,
+                                                0x24, 0x24, 0x8B, 0x4F, 0x48, 0x89, 0x4C, 0x24, 0x28, 0x8B, 0x57, 0x4C, 0x89, 0x54,
+                                                0x24, 0x2C }, 30 };  // jmp 534C46; want = pos (4 dwords)
+        LwaReset(&g_laMem);
+        if (!SiteOk(&kBranch) || !SiteOk(&kCopy)) {
+            Log("omni: lock-on walk: attacks: 00534C2A (want = pos) is not the stock code (another mod?): the game's standstill in attacks");
+        } else {
+            GpBranch(&one, 0x534C2A, 0xE9, hkLwAtk, 7);
+            g_laReady = GpApplyAll(&one, 1, "omni: lock-on walk: attacks");
+        }
+        Log("omni: lock-on walk: attacks: %s (00534C2A: the attack's standstill); [Gameplay] LockOnWalkAttacks %d (%s)",
+            g_laReady ? "in" : "OFF", g_laMode != 0, g_laMode ? "walk while swinging / shooting with Lock-On Walk On; charged "
+            "swings, stomps, dodges and two-clip swings keep their own motion" : "v3.59's Lock-On Walk only");
+        if (!g_laReady && g_lwMode != LW_OFF && g_laMode)
+            LogAnomaly("omni", "[Gameplay] LockOnWalkAttacks is 1 but its hook is not in: the game's standstill in attacks");
+    }
 }

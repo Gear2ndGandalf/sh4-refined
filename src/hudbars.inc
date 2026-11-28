@@ -119,6 +119,10 @@ static volatile LONG g_hb[HB_K_N];
 static LONG g_hbSnap[HB_K_N];
 static int g_hbUnsaved[HB_K_N];
 static int g_hbPlayerRow = -1, g_hbEnemyRow = -1;  // where the rows are on their pages (-1 = not there)
+// v3.60 HB360 (staging/v360_feedback/w4_bars/PLAN.md; the user's v3.59 QA 6 and 7): the enemy bars' v3.60 look, taller and
+// creepier (flesh in a rusted casing), a look of its own under each special filter (hbdraw_sim.h), and every bar a bit
+// higher (HbdLiftExtra, HBD_FOOT_K). [ScreenEffects] BarLook (hidden, default 1; 0 = v3.59's bars, their place and looks)
+static int g_hb360 = 1;  // v3.60 HB360
 #define HB_CURSE_PAGE 4  // v3.37 MN337: the Curse Meter row is on Option 5's top level (logical page 4; was OP_PLAYER)
 
 static const BYTE *HbText(int id) { return id >= MSG_HB0 && id < MSG_HB0 + HBM_N ? g_txtHb[id - MSG_HB0] : g_txtHb[0]; }
@@ -302,10 +306,16 @@ static void HbInit(void)  // gameplay.inc GameplayInstall (Init, before the Opti
         g_ftOn ? "the enemy bars take the looks of Thermal Vision (heat scale; no bar for the victims), Spirit Vision (pale flame), "
                  "Night Vision and Night Mono (phosphor, scan lines, grain), by Filter Strength; Ghost Teleport's soul fire turns spirit "
                  "blue in its fade" : "v3.58's looks: the stock bars under every filter, the victims' bars under Thermal Vision");
+    // v3.60 HB360: [ScreenEffects] BarLook (hidden, default 1; any other number than 0 is 1)
+    g_hb360 = g_iniFallback ? 1 : GetPrivateProfileIntA("ScreenEffects", "BarLook", 1, g_iniPath) != 0;
+    Log("hud bars: bar look %s ([ScreenEffects] BarLook=%d, hidden): %s", g_hb360 ? "v3.60" : "v3.59", g_hb360,
+        g_hb360 ? "taller (x 1.6) and creepier: flesh in a rusted casing, sutures, a heartbeat; Thermal Vision an instrument, Spirit "
+                  "Vision soul fire with glyphs and smoke, the Night Visions an amplifier display; every bar a bit higher (+ 18 units, "
+                  "Walter + 30)" : "v3.59's bars (shape, place and filter looks)");
 }
 
 // ---------------------------------------------------------------- drawing helpers (pixels of the whole back buffer)
-#define HB_VMAX 12288  // v3.30 HB330: was 1536 (the ring meter and the ghost revive bars); v3.32 DHS332: 6144 -> 8192 (Both: a second ring); v3.38 HB338: 8192 -> 12288 (plates, hairlines, claw shadows)
+#define HB_VMAX 16384  // v3.60 HB360: 12288 -> 16384 (the v3.60 bars: up to 280 triangles each, 8 bars); v3.30 HB330: was 1536 (the ring meter and the ghost revive bars); v3.32 DHS332: 6144 -> 8192 (Both: a second ring); v3.38 HB338: 8192 -> 12288 (plates, hairlines, claw shadows)
 static SpVtx g_hbV[HB_VMAX];
 static int g_hbVn;
 static float g_hbGreyK;  // v3.32 MERGE: > 0 while the locked small ring is drawn (HbArgb greys every colour by it)
@@ -425,6 +435,10 @@ static void HbFlush(void *dev)  // FxPanel's states: untextured, diffuse colour 
 // everywhere, the special filter's look only while the enemy bars are drawn (HbThemeFrame .. HbThemeEnd in HbFrameC). The
 // names below stay, so the drawing code reads as before; the curse rings always draw with the stock palette.
 #include "hbtheme_sim.h"  // v3.59 FT359
+#include "hbdraw_sim.h"   // v3.60 HB360: the v3.60 bars (base + the four special filters' looks), drawn into g_hbV
+typedef char HbdVtxIsSpVtx[sizeof(HbdVtx) == sizeof(SpVtx) && offsetof(HbdVtx, c) == offsetof(SpVtx, c) &&
+                           offsetof(HbdVtx, u) == offsetof(SpVtx, u) ? 1 : -1];  // v3.60 HB360
+static HbdLook g_hbdLook = { HBT_STOCK, 1.0f };  // v3.60 HB360: the look the v3.60 bars draw with this frame
 static HbTheme g_hbTStock = { HBT_STOCK_PAL };   // v3.59 FT359: the stock look (no overlays)
 static const HbTheme *g_hbT = &g_hbTStock;      // v3.59 FT359: the theme the bars draw with now
 #define HB_RIM     (g_hbT->c.rim)      // v3.59 FT359: was 0x000000u
@@ -633,11 +647,13 @@ static void HbAnchorNote(int type, int var, int okB, float top, float y)
     if (!LogQuota(&g_hbAncQ, 80)) return;
     if (okB)
         LogV("hud bars: bar anchor for type %02X v%d: its top bone (#%d of %d) + %.0f units (the model's head rises %.0f above it, + %.0f; "
-             "v3.58: + 40), %.0f above its feet", type, var, g_hbTopBone, g_hbTopN, HbAnchorLift(type, var), HbCrown(type, var),
-             HB_CROWN_MARGIN, y - top);
+             "v3.58: + 40), %.0f above its feet", type, var, g_hbTopBone, g_hbTopN,
+             HbAnchorLift(type, var) + (g_hb360 ? HbdLiftExtra(type) : 0.0f), HbCrown(type, var),  // v3.60 HB360: + the extra lift
+             HB_CROWN_MARGIN + (g_hb360 ? HbdLiftExtra(type) : 0.0f), y - top);
     else
         LogV("hud bars: bar anchor for type %02X v%d: its bones are not this frame's: %.0f above its position (the model's height + %.0f)",
-             type, var, HbFallbackHeight(type, var), HB_CROWN_MARGIN);
+             type, var, HbFallbackHeight(type, var) + (g_hb360 ? HbdLiftExtra(type) : 0.0f),  // v3.60 HB360
+             HB_CROWN_MARGIN + (g_hb360 ? HbdLiftExtra(type) : 0.0f));
 }
 static void HbEdgeNote(int type, int var)
 {
@@ -652,6 +668,7 @@ typedef struct {
     float rise;               // ghosts: rise preview share (-1 = none)
     float revA, revFrac, seal, flash;
     int ghost, locked, boss;
+    unsigned id;              // v3.60 HB360: its spawn id (the v3.60 look's heartbeat / flame phase)
 } HbDraw;
 static float HbPx(float H) { return H / 1080.0f > 1.0f ? H / 1080.0f : 1.0f; }
 static float HbBarW(float H, int boss) { return H * 0.075f * (boss ? 1.6f : 1.0f); }
@@ -732,13 +749,17 @@ static void HbThemeHidRoom(DWORD room)  // the room visit's count of hidden vict
 }
 static void HbThemeFrame(void)  // HbFrameC, before HbEnemies: the bars' look for this frame
 {
-    const int look = HbThemeLookNow(), fs = (unsigned)g_pvFs < PVS_N ? (int)g_pvFs : PVS_DEFAULT;
+    const int look = HbThemeLookNow(), fs = PvFsNow();  // v3.60 FQ360: the strength in use (the special filters' floor)
     HbThemeHidRoom(*(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF));
     if (look != g_hbTLook || fs != g_hbTFs) {
         HbtBuild(look, kPvFsK[fs], &g_hbTCur);
+        HbdLookSet(look, kPvFsK[fs], &g_hbdLook);  // v3.60 HB360
         if (LogQuota(&g_hbTQ, 40)) {
             const int f = (unsigned)g_fx[FX_FILTER] < FX_FILTERS ? (int)g_fx[FX_FILTER] : 0;
-            if (look != HBT_STOCK)
+            if (look != HBT_STOCK && g_hb360)  // v3.60 HB360: the look whole at every strength (Low / Medium act as High)
+                Log("hud bars: the enemy bars wear the %s look (Filter Strength %s: colours 100 %%, overlays %.0f %%%s; v3.60)", kHbtName[look],
+                    kPvFsName[fs], 100.0f * g_hbdLook.over, look == HBT_THERMAL ? "; no bar for the victims" : "");
+            else if (look != HBT_STOCK)
                 Log("hud bars: the enemy bars wear the %s look (Filter Strength %s: colours %.0f %%, overlays %.0f %%%s)", kHbtName[look],
                     kPvFsName[fs], 100.0f * g_hbTCur.k, 100.0f * g_hbTCur.over, look == HBT_THERMAL ? "; no bar for the victims" : "");
             else
@@ -839,6 +860,18 @@ static void HbThemeOver(const HbDraw *d, float x0, float y0, float x1, float y1,
         }
     }
 }
+// v3.60 HB360: one bar in the v3.60 look (hbdraw_sim.h HbdBar) into this frame's batch
+static void HbBar360(const HbDraw *d, float H)
+{
+    HbdSink s;
+    HbdIn in;
+    s.v = (HbdVtx *)g_hbV, s.n = g_hbVn, s.max = HB_VMAX;
+    in.x = d->x, in.y = d->y, in.a = d->a, in.shown = d->shown, in.trail = d->trail, in.heat = d->heat;
+    in.guard = d->guard, in.rise = d->rise, in.revA = d->revA, in.revFrac = d->revFrac, in.seal = d->seal, in.flash = d->flash;
+    in.ghost = d->ghost, in.locked = d->locked, in.boss = d->boss, in.id = d->id;
+    HbdBar(&s, &in, &g_hbdLook, H, g_hbNow);
+    g_hbVn = s.n;
+}
 static void HbBarQuads(const HbDraw *d, float H)
 {
     const float W = HbBarW(H, d->boss), hh = (H * 0.0065f > 4.0f ? H * 0.0065f : 4.0f) * (d->boss ? 1.25f : 1.0f);
@@ -848,6 +881,10 @@ static void HbBarQuads(const HbDraw *d, float H)
     const float gl = d->ghost ? (floorf(hh * 0.22f + 0.5f) > px ? floorf(hh * 0.22f + 0.5f) : px) : 0.0f;
     const float hy1 = y1 - (d->ghost ? gl + px : 0.0f), xe = x0 + W * d->shown;
     int i;
+    if (g_hb360) {  // v3.60 HB360: the v3.60 look (else v3.59's, below)
+        HbBar360(d, H);
+        return;
+    }
     // the frame: a soft shadow, the rim, a dark back
     HbRect(x0 - 2.0f * px, y0 - 2.0f * px, x1 + 2.0f * px, y1 + 2.0f * px, HbArgb(HB_RIM, 0.22f * a), HbArgb(HB_RIM, 0.22f * a));
     HbRect(x0 - px, y0 - px, x1 + px, y1 + px, HbArgb(HB_RIM, 0.85f * a), HbArgb(HB_RIM, 0.85f * a));
@@ -1004,8 +1041,8 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
         {
             const int var = (int)(EnmModeWord(t) >> 8 & 0xF);
             const int okB = HbTop(w, pos, &top, &hidden);
-            if (okB) top -= HbAnchorLift(type, var);
-            else top = pos[1] - HbFallbackHeight(type, var);
+            if (okB) top -= HbAnchorLift(type, var) + (g_hb360 ? HbdLiftExtra(type) : 0.0f);  // v3.60 HB360: + the extra lift
+            else top = pos[1] - HbFallbackHeight(type, var) - (g_hb360 ? HbdLiftExtra(type) : 0.0f);
             HbAnchorNote(type, var, okB, top, pos[1]);
         }
         if (!e->yOk) e->y = top, e->yOk = 1;
@@ -1038,7 +1075,7 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
                         hp, dist);
         if (onScreen && e->bar.alpha > 0.004f && n < HB_MAXE && !HbThemeHides(t, type)) {  // v3.59 FT359: + no victim's bar under Thermal Vision
             HbDraw *d = &dl[n++];
-            d->x = sx, d->y = sy - H * 0.012f, d->dist = dist;
+            d->x = sx, d->y = sy - H * (g_hb360 ? HBD_FOOT_K : 0.012f), d->dist = dist;  // v3.60 HB360: 0.012 -> 0.014
             d->a = HbWithBody(e->bar.alpha, FiBodyShown(t, w, e->id)), d->shown = e->bar.shown, d->trail = e->bar.trail, d->heat = HbChipHeat(&e->bar);  // v3.58 EN358: the bar appears with the body (Fade In's fade)
             d->ghost = ghost;
             d->guard = ghost && hp[4] > 0.0f ? HbClamp01(hp[3] / hp[4]) : -1.0f;
@@ -1046,6 +1083,7 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
             d->revA = ghost || walter ? e->rev.alpha : 0.0f, d->revFrac = e->rev.frac, d->seal = e->rev.seal, d->flash = e->rev.flash;  // v3.58 EN358: + Walter
             d->locked = t == lock && !gone;
             d->boss = boss;
+            d->id = e->id;  // v3.60 HB360
         }
     }
     for (i = 0; i < g_hbEN;)  // beings that left the list
@@ -1059,10 +1097,12 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
         dl[j + 1] = k;
     }
     for (i = n > HB_DRAW_MAX ? n - HB_DRAW_MAX : 0; i < n; ++i) {
-        const float W = HbBarW(H, dl[i].boss) + 2.0f * (dl[i].locked ? 10.0f * HbPx(H) + 0.004f * H : 0.0f);  // inside the 3D viewport
+        const float W = HbBarW(H, dl[i].boss) + 2.0f * (g_hb360 ? HbdReach(H, dl[i].boss) :  // v3.60 HB360: its marks' reach
+                        dl[i].locked ? 10.0f * HbPx(H) + 0.004f * H : 0.0f);  // inside the 3D viewport
+        const float yMin = (float)vp->y + (g_hb360 ? HBD_TOP_K : 0.02f) * H;  // v3.60 HB360: room for the scale / flames above
         if (dl[i].x - 0.5f * W < (float)vp->x + 4.0f) dl[i].x = (float)vp->x + 4.0f + 0.5f * W;
         if (dl[i].x + 0.5f * W > (float)(vp->x + vp->w) - 4.0f) dl[i].x = (float)(vp->x + vp->w) - 4.0f - 0.5f * W;
-        if (dl[i].y < (float)vp->y + 0.02f * H) dl[i].y = (float)vp->y + 0.02f * H;
+        if (dl[i].y < yMin) dl[i].y = yMin;
         HbBarQuads(&dl[i], H);
     }
 }
