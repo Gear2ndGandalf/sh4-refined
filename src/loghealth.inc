@@ -1215,3 +1215,27 @@ static void LhSessionEnd(const char *why)
     }
     if (g_logCsInit == 2) LeaveCriticalSection(&g_logCs);
 }
+// v3.62 DS362 (LOGCHECK_v361 section 1.1): the summary on the game thread when the window closes (WM_CLOSE) or Windows
+// ends the session (WM_ENDSESSION), once. Two of the 2026-11-28 sessions had no end line: the window was closed from
+// outside and the detach's LhSessionEnd found the log's lock busy (or never ran). Here every thread is alive, so the lock
+// is waited for, at most 500 ms (a holder that does not let go: no line, and the detach may still write it). The detach
+// call stays the backstop; a missing end line then means a crash or a killed process.
+static void LhSessionEndNow(const char *why)
+{
+    int i, got = 0;
+    if (!g_log || !g_lhHeaderDone || InterlockedCompareExchange(&g_lhEnded, 0, 0)) return;
+    if (g_logCsInit == 2) {
+        for (i = 0; i < 500 && !got; ++i) {
+            got = TryEnterCriticalSection(&g_logCs);
+            if (!got) Sleep(1);
+        }
+        if (!got) return;  // (g_lhEnded stays 0: the detach tries once more)
+    }
+    if (!InterlockedExchange(&g_lhEnded, 1)) {
+        __try {
+            LhSessionEndC(why);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+    }
+    if (g_logCsInit == 2) LeaveCriticalSection(&g_logCs);
+}

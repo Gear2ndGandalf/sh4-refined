@@ -196,6 +196,17 @@ Runs the game in a real window and keeps it running when you switch away:
   (Display 1, Display 2, ... as Windows numbers them). Windowed opens centred on that screen, Borderless covers it, and
   the game's graphics device is made on it. The choice is remembered in `SH4WindowMod.ini` across game and PC restarts,
   also when you drag the window to another screen. If that screen is not connected, the game uses the main screen.
+- **Monitor follows the monitors you plug in or out** (v3.62.0; the user's v3.61 QA, issue 5). SH4 Refined lists your
+  monitors again whenever Windows reports a display change (a monitor plugged in or out, a resolution change), and also
+  checks once a second. The Monitor row is always on the Display page now (next to Display Mode). With one monitor
+  connected it is grey ("Only one monitor is connected now."); plug in a second one and it can be changed at once, no
+  restart. The monitor you chose is remembered as before (its device path, its name, its Windows number): if it is
+  unplugged the game moves to your main monitor for the moment, and it goes back to the chosen one when you plug it in
+  again. The session's end line is now also written when the window is closed or Windows ends the session.
+- **The pause picture keeps its shape after an aspect change** (v3.62.0; issue 2). Changing Aspect Ratio from the pause
+  menu's Options used to show the frozen picture behind the pause menu stretched to the new shape (16:9 to 32:9: twice as
+  wide) until you played again. The picture is now shown in the shape it was taken in, centred and filling the screen.
+  Hidden `[Window] PauseShapeFix=0` gives the old behaviour.
 - **4:3 menus in wide shapes** (`[Window] Menus43`, v1.4): menus, text, the HUD and movies stay 4:3 in the middle
   while the 3D world fills the wide window (blood, lights, darkness and other world effects stay full width). Peep
   holes get black sides, cinema bars stay full width, the menu mouse follows the 4:3 menus. Based on ThirteenAG's
@@ -204,6 +215,17 @@ Runs the game in a real window and keeps it running when you switch away:
   of the menus stay 4:3. Since v1.8 full-screen pictures (the memo reader, the Scrap Book, the item box, the map,
   puzzle close-ups, game over) get black sides instead of the 3D room showing beside them (`MenuPillars`).
   `[Window] Menus43Log=1` writes each new full-width 2D draw into the log once (diagnostic).
+- **Wide menus** (v3.62.0; the user's v3.61 improvement 6; Display > Wide Sides). In a shape wider than 4:3 every
+  full-screen picture of the game stays undistorted in the middle and its sides are no longer plain black: they show an
+  ambient edge, the picture's own outer band mirrored at its edge, stretched over the side and darkened toward the screen
+  edge, so the picture seems to continue into the dark (no new content, no hard box edge). This covers memos and letters,
+  the Scrap Book, the map, the item box, puzzle close-ups, Game Over, the results, the opening pictures, the in-game save
+  screen and the title's Load Game screen. The title, Options and Button Config background, which was stretched to the
+  full width (2.4 times at 32:9), now stays 4:3 with the same sides (hidden `[Window] MenuBackdrop=Stretch` = v3.61's
+  stretch). Text, the HUD and the menus' cursors stay 4:3 as before. The pause menu, the item ring and the item examine
+  screen already show the game full width; peepholes and the door scope keep their black mask (the hole is the view).
+  Display > Wide Sides = Black (`[Window] MenuSides=Black`) brings back the black sides. No exe byte is patched: it runs
+  inside Menus43's sprite (0x565840) and flush (0x564210) hooks; needs MenuPillars=1.
 - **Widescreen cut-scenes: Vanilla Frame** (v3.61.0; Display > Cut-scene View; the user's QA of v3.60, issue 4). The game
   shows its real-time cut-scenes in the 4:3 frame with black bars at the top and bottom (51 + 68 of 448 rows: 73.4 % of the
   height shows, about 1.82:1). At a wider shape v3.60 showed them wider than 4:3, so characters waiting off-frame came into
@@ -224,6 +246,23 @@ Runs the game in a real window and keeps it running when you switch away:
   centred (no side-to-side pan; up and down as usual) with black beyond the frame. Exe sites 0x54BC13 (the yaw clamp) and
   0x54BB0B (the scripted look), byte-checked, all or nothing. Hidden `[Window] WindowViewWide=0` brings back v3.41's 4:3 view
   with black sides (`WindowView43`).
+- **Cut-scene View: No Bars / Black Bars** (v3.62.0; improvement 2). **No Bars** (default; was "Vanilla Frame") shows a
+  real-time cut-scene exactly as the game frames it between its black bars, as large as the screen allows, without the
+  bars. **Black Bars** (was "Wide + Bars") is the wider picture with the game's black bars (v3.60's look). The ini words
+  are unchanged (Vanilla / Wide).
+- **Wide Sides** (v3.62.0; Display > Wide Sides; QA 7 and improvement 6). One row for the sides beside every picture
+  narrower than the screen. **Ambient** (default): beside a cut-scene narrower than the screen (21:9 and 32:9; at 16:9 a
+  scene the game shows without bars) the sides show a soft, dark glow of the picture's own edges: the edge mirrored,
+  blurred and darkened toward the screen's edge, moving with the scene, never showing anything beyond the game's 4:3 frame;
+  beside the full-screen menu pictures the ambient edge above (Wide menus). **Black** gives plain black sides (v3.61's
+  look) for both. The row writes `[Window] CutsceneSides` and `[Window] MenuSides` (each is still read on its own); it is
+  grey only when neither the cut-scene hooks nor Menus43's hooks are in. With Cut-scene View = Black Bars its cut-scene
+  half rests (the bars, no sides).
+- **Room 302's window look-out pans the full range** (v3.62.0; QA 8). The look-out pans as far left and right as at 4:3 on
+  every screen shape again (v3.61 held the pan on wide screens). Beyond the window's frame picture its outer wooden post is
+  drawn on to the screen's edge, so the view stays full width; the view through the window is the 4:3 one. Hidden
+  `[Window] WindowViewPan=Frame` = v3.61's held pan. The start no longer logs Menus43's cinema-bar hook (004EFC56) as a
+  failed byte check.
 - **V-Sync, anti-aliasing, anisotropic filtering** (v3.12.0 rows; removed from Option 4 in v3.39.0): set them in GOG's
   own tool, GOG Galaxy > Manage > DirectX Settings (`dxcfg.exe`), which writes `dxcfg.ini`; Refined passes those keys
   through to GOG's wrapper. Old `[Graphics] VSync` / `AntiAliasing` / `Anisotropic` values are no longer used (a value
@@ -272,6 +311,18 @@ Runs the game in a real window and keeps it running when you switch away:
   show all of it by a third of its time on screen at the latest, and never slower than before (14 letters a second). The
   time on screen comes from the game (the cut-scene's subtitle table, the voice line's length); lines without one are timed
   by their length.
+- **Camera changes in cut-scenes** (v3.62.0, FrameMode 0; QA 9). At 60, 120 and 180 fps every camera change is clean:
+  Henry, Eileen and the other main characters no longer stop for 1/30 s just before a camera change (their tracks are
+  larger than the rest, up to 198 channels, and v3.59 - v3.61 skipped them); the picture no longer jerks once just before
+  a change (the game starts drawing a pair of frames 0.01 of a frame early; v3.61 handled the pair only from its first full
+  picture); a character the scene puts somewhere else a frame before the camera changes is shown in place up to the change
+  (it no longer slides across the screen, and is no longer carried on past its new place). Hidden
+  `[Window] CutsceneCutFirst` / `CutsceneCutRel`.
+- **Henry on stairs at 120 / 180** (v3.62.0, FrameMode 0; QA 10). At 120 and 180 fps the body now follows the steps as
+  fast as at 30 fps while running (the game's catch-up speed for the body's height was 30 / fps of its own while running:
+  0x534E78 k = run x forward, a per-tick forward). He no longer floats above the steps going down or sinks into them going
+  up, and no longer pops when the gap grows too large. This affects Eileen too. Exe site 0x534E78 (9 bytes, byte-checked,
+  rolled back on a failure); hidden `[Window] StairsRunRate`.
 - **Renderer** (v3.39.0, Options > Option 4, with SH4 Graphics Plus installed): Direct3D 11 / Direct3D 11 (16-bit) /
   Direct3D 12 / Stock, the dgVoodoo2 configs SH4 Graphics Plus put in `dgVoodoo_variants\` (the choices are the rows of
   its `manifest.csv`; their md5s are read from it). Leaving Options with "Yes" copies the chosen config over
@@ -314,6 +365,17 @@ Runs the game in a real window and keeps it running when you switch away:
   they drew her head and hair in front of the eye, so the option seemed to do nothing under Thermal Vision. Refined follows
   Playable Eileen's `FirstPersonBody` and `HideHead` in `SH4PlayableEileen.ini`; a change made in its pause menu shows
   within a second. No exe patch, no ini key.
+- **Henry's first-person body in Room 302** (v3.62.0; from the v3.62 queue). In Room 302 Henry has a body when you look
+  down: his chest, arms and hands, and his walk as you move. His head is hidden from the view. **With Playable Eileen 1.26
+  or later**, SH4 Refined draws Henry's body while Playable Eileen is Off (Playable Eileen keeps Eileen's body; its
+  `[Room302] HandOver` must be 1, its default). **Without Playable Eileen**, SH4 Refined draws it on its own (ten exe sites,
+  all or none, only then: 0x4F34A6 the stage list, 0x52E098 Room 302's tick, 0x52D530 its player destroy, 0x55C794 the
+  bone build, 0x4FFBB3 the camera push, 0x500A29 the eye height and the operands of 0x500A4D / 0x500A53 / 0x500A65 /
+  0x500A6B, the bob paths). **With an older Playable Eileen** the rows are grey ("Needs Playable Eileen 1.26 or later.").
+  It hides in cut-scenes, events, the peephole, the door viewers and other scene cameras. Under Thermal Vision his body is
+  hot and his head stays hidden; Spirit Vision, Night Vision and Night Mono show him as the game draws him. Options >
+  Controls > Room 302 > Henry's Body: First Person Body, Hide Head, Eye Height, Camera Ahead, Body Down, Near Clip
+  (`[Room302] Henry*`). Henry's own numbers were measured on the vanilla bank (head joint 317.1, eye height 332).
 - **Option 5 (Gameplay): Player and Enemies pages** (v3.25.0): Option 5 holds Item Shine, Player, Enemies and Exit;
   Enter on Player / Enemies fades to its page (like Button Config), Back / Cancel return. Player: **Movement Speed**
   (Normal, x1.25, x1.5, x2: her walk and run, the animation follows; Room 302's walk too; x2 may pass through thin
@@ -589,6 +651,13 @@ Runs the game in a real window and keeps it running when you switch away:
     and None, shows the new base look. The curse ring keeps its own look.
   - Hidden `[ScreenEffects] BarLook=0` = v3.59's bars in full (size, place and filter looks). Draw only, no exe patch.
     Mockups: `staging/v360_feedback/w4_bars/hb360_bars_*.png` (the dll's own triangles).
+- **Enemy bars behind bodies** (v3.62.0; the user's v3.61 QA, issue 6). An enemy's health bar is now hidden where you (or
+  companion Eileen, or Cynthia) stand in front of it, cut cleanly along your outline, under every filter (none, Thermal
+  Vision, Spirit Vision, Night Vision, Night Mono) and every bar look. A monster between you and the camera keeps its bar
+  over you, and a bar is never hidden behind its own monster. The curse rings are never hidden. How: the bodies are marked
+  in the stencil (bits 0x40 / 0x20 / 0x10; Item Shine keeps 0x80) from the scene's own depth before the light grid (Depth of
+  Field's frame hook 0x4EFBCA, which is in whenever Screen Effects is), and each bar is drawn with a stencil test; no new
+  exe patch. Hidden `[ScreenEffects] BarBodies=0` = v3.61.
 - **The Sword of Obedience keeps its victim** (v3.59.0). A victim pinned by the Sword of Obedience stays pinned with its
   Sword when you leave the room and come back. This also holds for the Randomizer's victims and for victims that followed
   you into a room the game keeps ghosts out of (exe site 0x465123, the game's own ghost gate's call, byte-checked; hidden
@@ -632,6 +701,30 @@ Runs the game in a real window and keeps it running when you switch away:
   that follows you into another room waited out that down unseen. Now it gets up to follow you after 20 seconds in your
   room (hidden `[Gameplay] FollowDownWait`; 0 = the game's own wait). In its own room a downed ghost still lies down as the
   game says. The log names every following ghost at each door: came in, lay down, on its way, or never in the room.
+- **Pinned copies stay pinned** (v3.62.0; the user's v3.61 QA 21; Gameplay > Enemies > Enemy Copies). A ghost copy you pin
+  with a Sword of Obedience stays pinned with its Sword: when you leave the room and come back, also when its original is
+  not in that room (a copy made beside a victim that followed you, a copy whose original went elsewhere), after leaving the
+  world and coming back, and after a Quick Save / Quick Load or a Load Game (Refined keeps the pinned copies of each save in
+  `save\SH4Refined_pins.dat`, next to the followers' file; the game's save is unchanged). Its home room does not make it
+  again while it lies pinned elsewhere. The game holds at most 18 Sword pins: a copy pinned beyond that gets no pin from
+  the game and is not kept (the log says so). Every pinned copy that is not kept gets one log line with the reason. Hidden
+  `[Gameplay] PinnedCopiesStay=0` = v3.61.
+- **The copies of ghosts draw their types too** (v3.62.0; issue 7; Randomizer > Enemies). With Enemies = Same World / All
+  Worlds, the copies Enemy Copies makes of a victim's ghost or a story ghost (Cynthia's ghost, Jasper, Andrew, Richard) draw
+  their own types like the monsters' copies (the same seed and Reroll); the ghost itself never changes. A drawn type whose
+  files cannot be loaded keeps the ghost's type; a pinned copy keeps the type it was pinned as; a copy made later beside a
+  victim in another room takes the same draw when its files are there. Hidden `[Randomizer] GhostCopies=0` = v3.61.
+- **Wandering monsters** (v3.62.0; the user's v3.61 improvement 1). The circling and the walking into walls are mostly the
+  game's own steering, the same at every frame rate: a wandering Gum Head always veers to the same side and turns at only
+  60 degrees a second, so a crawl of 400-550 units a second can circle a goal that lies off to its side; a Twin Victim whose
+  path through the room fails walks straight on; randomized types and moved spawn spots make this more common. What SH4
+  Refined changes: **followers face you** (a monster that follows you through a door is turned to face you as it comes in,
+  so its own eyes find you); **the wander watch** (every wandering Gum Head and Twin Victim is watched: no headway to its
+  goal for 2.5 s, or a failing path, is logged, one summary line per room visit, and a stuck Gum Head is sent on to a new
+  goal by its own next step); **five frame-rate fixes** (the Gum Head's idle fidget, two poses of the victims' ghosts'
+  approach, the Wheelchair's two rocking idles: five random checks made every tick now hold their 30 Hz chance at 60 / 120
+  / 180; exe sites 0x49AAC1 / 0x4B093F / 0x4B0A1F / 0x4CACF3 / 0x4CAD3A, the compare's constant pointer, all or none).
+  Hidden `[Gameplay] WanderWatch` / `WanderUnstick` / `WanderTrace` / `FollowFace`, `[Window] RateRolls`.
 - **Enemy Pursuit and followers across saves** (v3.50.0; Option 5 > Enemies, `[Gameplay] EnemyPursuit`; a new row under
   Enemies Follow): how long the enemies that follow you keep track of you. **Relentless**: as v3.38 - v3.49: once a
   monster spots you in a room it follows through your next door however far away it is, and every pursuer pursues you
@@ -1018,10 +1111,72 @@ Runs the game in a real window and keeps it running when you switch away:
   contact bone), not on a line beside the walker (hidden `ThermalPrintAnchor=0` = v3.60). **No flash at the unpause:**
   closing the pause no longer draws the filter a second time over the paused picture for one frame (under Thermal Vision
   the heat bodies turned pale for that frame; under the other filters the picture flashed doubly filtered).
+- **Thermal Vision's prints, v3.62.0.** **Footprints behind see-through models**: footprints now show behind fences,
+  railings and glass, as Item Shine does since v3.60. A print used to be hidden whenever the game's collision stood between
+  the camera and it, and a fence's or a railing's collision hull blocks the view test even where you can see through it.
+  Now the picture decides: whatever is drawn in front (a fence's wires, a wall, a door, furniture, a body) covers the print
+  pixel by pixel, and the gaps show it. Solid walls still hide prints. The pause picture and the Effects page's Thermal
+  preview show the same prints. **Footprints pause with the game**: the prints' 12 s fade now runs only in play and
+  real-time cut-scenes. It stops in the pause, the map, the item screens, memos, Options, the save screens and the examine
+  text, so after a pause every print is as fresh as when you paused. Loading a save (Load Game, Quick Load, Continue), the
+  end of a session and a new stage (Room 302 and a world) clear the old prints. Hidden
+  `[ScreenEffects] ThermalPrintSeeThrough` / `ThermalPrintPause`.
 - **Spirit Vision: the hearts filled** (v3.61.0; the user, 2026-11-28: "fill in the hole of the victims red/black aura").
   A haunting victim's heart, where its tendrils start, is filled with dark red matter veined in black, its middle glowing
   with each heartbeat; no black hole and no thin red ring (Blood and White alike). Hidden `[ScreenEffects]
   SpiritHeartFill=0` = v3.60's black disc and rim ring.
+- **The Saint Medallion and the Holy Candle under Spirit Vision, v3.62.0** (the user's v3.61 QA, improvements 3 and 4).
+  **The Saint Medallion** is a holy ward round you while you wear it:
+  - a seal of light on the floor at your feet: two rings with a band of runes turning slowly, an eight-pointed star turning
+    the other way, and a faint pool of light;
+  - two tilted sigil rings round your body (waist and shoulders), turning in opposite directions while their tilt drifts;
+  - soft gold-white rays that wax and wane round the medallion on your chest;
+  - motes of light drifting up past you in slow spirals.
+
+  All of it breathes with one slow pulse (4.8 s). When the medallion holds a haunting off, the ward flares: brighter,
+  turning faster, longer rays, and shock rings pushed out across the floor. In Room 302's first-person view only the floor
+  seal and the motes show (the camera is at your head).
+
+  **A Holy Candle** is a fixed holy flame in an ethereal mist:
+  - a warm pillar of light rising from it, with the light flowing upward;
+  - a glowing, flickering flame;
+  - sparks rising and cooling from white to orange to red;
+  - a soft floor mist spreading out in all directions to the candle's reach (400 units: where its protection ends), in
+    three drifting layers: amber to rose near the floor, rose to violet above it, violet to pale blue on top. Its pattern
+    flows outward, it breathes, puffs of it rise and drift away, and it parts round you as you walk through it. Its edge
+    is soft and wandering: there is no ring.
+
+  The pillar shortens as the candle burns down. **When a ghost comes into its reach**, the pillar dances and bends as if
+  disturbed and the flame lashes. Flames and embers fly wildly out of the mist, spiral up far higher than the sparks and
+  fade. The mist churns, rises and warms. Warm and saturated, with no lines or runes, it never looks like the medallion's
+  white-gold ward.
+
+  **Thermal Vision:** a placed candle's flame is hot (white and yellow at the flame, heat rising and wavering above it).
+  Like the footprints, walls hide it. The medallion adds no heat: your body is already hot. Under None, the colour filters
+  and the Night Visions, both stay as the game draws them.
+
+  Bounded: at most 4,000 triangles a frame for all holy light together. The ward takes about 1,100 (1,350 while it
+  flares) and a candle about 825. Every candle keeps at least its low detail: with many candles, or when the effect
+  budget is deep, the farther ones get fewer segments. The motes and sparks follow the budget's spark level.
+
+  Hidden `[ScreenEffects] HolyLook=0` gives v3.61's look back (a gold glow, halos, a thin ring and orbs);
+  `HolyHeat=0` turns the candles' heat off.
+
+- **The Spirit Vision key** (v3.62.0; the user's v3.61 QA, improvement 5). In play, **G** (or both strafe buttons
+  together: LB + RB on a pad, Q + E on the keyboard, as bound in Buttons) flash-fades the world into Spirit Vision: a
+  white-gold wash swells from the middle of the screen (0.14 s), Spirit Vision comes in at its peak, then the wash falls
+  away over 0.6 s while a shimmering ring of light runs out to the corners and the plain world drains out of the spirit
+  world. The same press runs it backwards into your own Filter. The flash takes the colour of the looks it joins (Night
+  Vision's green, Thermal's white-hot, Spirit Vision's pale blue). Gameplay > Powers: **Spirit Key** Off / On, **Spirit
+  Duration** (Off = until pressed again, 10 / 20 / 30 / 60 s: it fades back by itself), **Spirit Cooldown** (Off / 5 / 10 /
+  30 / 60 s; a press meanwhile shows "Spirit Vision rests: N s"). Only in play (never in a menu, a pause, a message, a
+  cut-scene, a movie or the Game Over screen); every clock counts play time only. A cut-scene, the end of a session, a load,
+  the title menu, Options opening or Spirit Key Off end it at once (no flash). Your Filter is never changed in the ini:
+  Options shows and keeps your own. With Filter = Spirit Vision the key says so and does nothing. No exe patch (three reads
+  byte-checked: 0x554230, 0x4F82C0, 0x407010). Hidden: `[Gameplay] SpiritKeyBind` (G; F1-F12, A-Z, 0-9 or None),
+  `SpiritKeyPad` (1; 0 = no strafe chord). A key that is Refined's or the cheat table's (F5, F6, F7, F9, F10, F11, F12) or
+  that you bind in Buttons is not used (logged); the strafe chord still works. The holy light (above) fades with Spirit
+  Vision when the key fades it.
 - **No Filter on the Game Over screen** (v3.60.0; Effects > Filter). The Filter (every value, the four special filters
   included) is not drawn on the Game Over screen, nor on the ending's results and its save screen (the game state machine's
   end state, [0x1236D54] = 2); it comes back with play or the title menu. The death fade before Game Over already ends on
@@ -1127,6 +1282,17 @@ Runs the game in a real window and keeps it running when you switch away:
   shadows, so they are in it whenever the game draws them; the user's 17:33 shot was taken with Effects > Shadows >
   Shadows Off, so the shipped picture has none. F7's notice now reads "Preview picture saved (Shadows Off)" in that case,
   and the log says whether the shot holds real-time shadows. For a picture with shadows: turn Shadows On and press F7 again.
+- **Shadows in the preview picture** (v3.62.0; the user's v3.61 QA 14 / issue 1). A still preview picture (the stock
+  picture, yours from F7, PreviewImage) now shows its people's shadows on the floor even when it was taken with Shadows
+  Off: they are cast from the picture's heat layer (each body's silhouette and feet), with the light above and behind the
+  camera, on every Effects page and on Effects > Shadows. They follow Effects > Shadows live: Shadows Off hides them, Edge
+  (Stock / Soft) and Darkness change them at once, drawn by the same composite as the game's shadows in play, before Depth
+  of Field and the filter (so they look right under Thermal, Spirit Vision, Night Vision and Night Mono). A picture F7 took
+  while the game drew its own shadows records that in its file ("PVSH" in the DDS header), and gets no second one. The
+  paused scene (Preview Live) shows the game's own shadows, as before.
+- **Depth of Field in the preview** (v3.62.0; QA 16). With Depth of Field = Cut-scenes the Effects and Film Grain pages
+  show no blur on the gameplay picture (play has none); the Depth of Field page still demonstrates it ("Cut-scenes: only in
+  cut-scenes; shown here as one.").
 - **The Shadows page shows a still picture alone** (v3.59.0): whenever its backdrop is a still picture (Preview Stock
   anywhere; Preview Live at the title menu, or in a pause whose frame drew no shadow) the page shows that picture alone,
   as the Effects page picks it (no split line, no drawn figure; v3.58 drew a figure's split shadow over the picture's
@@ -1455,9 +1621,10 @@ v3.51 - v3.53 (the plan's "Today" column, under its old name).
 | Resolution | 640x480, **1024x768**, 1280x960, 1600x1200, 2048x1536, 2880x2160 | cfg+0x20 (stock) | Option 1 > Resolution |
 | Aspect Ratio | **4:3**, 16:10, 16:9, 21:9, 32:9 | cfg+0x21 (shape + 1) | Option 4 > Aspect Ratio |
 | Display Mode | **Windowed**, Borderless | [Window] Borderless; cfg+0x22 | Option 4 > Display Mode |
-| Monitor | **Main**, Second, Third, Fourth, Display 5 | [Window] Monitor / MonitorName / MonitorPath; cfg+0x23 | Option 4 > Monitor |
+| Monitor | **Main**, Second, Third, Fourth, Display 5 | [Window] Monitor / MonitorName / MonitorPath; cfg+0x23 | Option 4 > Monitor (v3.62.0: always shown, grey with one monitor) |
 | Frame Rate | **30**, 60, 120, 180 | [Window] FrameRate | Option 4 > Frame Rate |
-| Cut-scene View | **Vanilla Frame**, Wide + Bars | [Window] CutsceneView (Vanilla / Wide) | (new in v3.61.0; with `[Options] StockMoves=0` on Sound, after Renderer) |
+| Cut-scene View | **No Bars** (ini `Vanilla`), Black Bars (ini `Wide`) | [Window] CutsceneView (Vanilla / Wide) | (new in v3.61.0 as Vanilla Frame / Wide + Bars; with `[Options] StockMoves=0` on Sound, after Renderer) |
+| Wide Sides | **Ambient**, Black | [Window] CutsceneSides and [Window] MenuSides (both written) | (new in v3.62.0; with `[Options] StockMoves=0` on Sound, after Cut-scene View) |
 | Renderer | **Direct3D 11**, Direct3D 12, Stock, Custom, Unavailable | dgVoodoo.conf (copied from dgVoodoo_variants at Exit Yes) | Option 4 > Renderer |
 | Brightness > | the game's screen | cfg+0x10 / +0x15 | Option 1 > Brightness |
 | Gamma > | the game's screen | cfg+0x1C | Option 1 > Gamma |
@@ -1513,8 +1680,22 @@ v3.51 - v3.53 (the plan's "Today" column, under its old name).
 | Head Bob | Off, Slight, **Full** (ini `On`) | cfg+0x08 | Option 2 > Head Motion |
 | Turn or Strafe | **Turn** (ini `Rotate`), Strafe (ini `Sideways`) | cfg+0x17 | Option 2 > First Person Movement |
 | Walk Speed | 0.5, **0.65**, Game, 1.2 | [Room302] WalkSpeed | Option 4 > Room 302 > Walk Speed |
+| Henry's Body > | the page below | | (new in v3.62.0) |
 | Back | | | "Back to Controls." |
 
+#### Controls > Room 302 > Henry's Body (v3.62.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| First Person Body | Off, **On** | [Room302] HenryBody (0 / 1) | (new) |
+| Hide Head | Off, **On** | [Room302] HenryHideHead (0 / 1) | (new) |
+| Eye Height | Game (300), 312, 322, **332**, 342, 352 | [Room302] HenryEyeHeight (0 = the game's) | (new) |
+| Camera Ahead | **0**, 5, 10, 15, 20, 30, 40 | [Room302] HenryBodyBack | (new) |
+| Body Down | -10, -5, **0**, 5, 10, 20 | [Room302] HenryBodyDown | (new) |
+| Near Clip | Game (50), 4, 8, **12**, 20, 30 | [Room302] HenryNearClip (0 = the game's) | (new) |
+| Back | | | "Back to Room 302." |
+
+With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1.26 or later.").
 #### Interface (top page 3)
 
 | Row | Values | ini / save | Was |
@@ -1679,6 +1860,9 @@ v3.51 - v3.53 (the plan's "Today" column, under its old name).
 | Echo Doubles | **Off**, Copy (ini `Shadow Copy`), Cast (ini `Shadow Cast`) | [Gameplay] Echo | Option 5 > Special > Echo Doubles |
 | Echo Count | **1**, 2, 3 | [Gameplay] EchoCount | Option 5 > Special > Echo Count |
 | Ghost Teleport | **Off**, On | [Gameplay] GhostTeleport | Option 5 > Special > Ghost Teleport |
+| Spirit Key | Off, **On** | [Gameplay] SpiritKey (Off / On) | (new in v3.62.0) |
+| Spirit Duration | Off, 10 s, 20 s, **30 s**, 60 s | [Gameplay] SpiritDuration (Off / 10 / 20 / 30 / 60) | (new in v3.62.0; grey with Spirit Key Off) |
+| Spirit Cooldown | Off, 5 s, **10 s**, 30 s, 60 s | [Gameplay] SpiritCooldown (Off / 5 / 10 / 30 / 60) | (new in v3.62.0; grey with Spirit Key Off) |
 | Back | | | "Back to Gameplay." |
 
 #### Gameplay > Randomizer
@@ -1865,6 +2049,22 @@ one thing).
 | Display > Frame Rate > 120 / 180 | "shown only with HighFrameRates=1." | "120: experimental; needs a fast PC." / "180: ..." | - |
 | state lines | "Not available ... (see SH4Refined.log)." | "Not available ... . See SH4Refined.log." (16 such lines, the Filter's F-key sentence " Press F7 in play for a new preview.") | - |
 
+### Old name -> new name (v3.62.0)
+
+The user's v3.61 QA (`staging/v362_feedback/USER_FEEDBACK_v361.md`). No ini key changes its words (Cut-scene View's ini
+words stay Vanilla / Wide; nothing migrates).
+
+| Where | v3.61.0 | v3.62.0 | ini |
+|---|---|---|---|
+| Display > Cut-scene View | Vanilla Frame | **No Bars** | `[Window] CutsceneView` Vanilla (unchanged) |
+| Display > Cut-scene View | Wide + Bars | **Black Bars** | `[Window] CutsceneView` Wide (unchanged) |
+| Display | (none) | **Wide Sides** (Ambient / Black), after Cut-scene View (Display: 10 -> 11 rows; with `[Options] StockMoves=0` on Sound after Cut-scene View) | `[Window] CutsceneSides` and `[Window] MenuSides` (new) |
+| Display > Monitor | shown only with two or more monitors | always shown; grey with one ("Only one monitor is connected now.") | unchanged |
+| Controls > Room 302 | (none) | **Henry's Body >** folder row (Room 302: 9 -> 10 rows) and its page (6 rows + Back) | `[Room302] Henry*` (new) |
+| Gameplay > Powers | (none) | **Spirit Key**, **Spirit Duration**, **Spirit Cooldown** (Powers: 6 -> 9 rows) | `[Gameplay] SpiritKey` / `SpiritDuration` / `SpiritCooldown` (new) |
+| Effects > Depth of Field > Cut-scenes | "Cut-scenes: only in cut-scenes." | "Cut-scenes: only in cut-scenes; shown here as one." | unchanged |
+
+The Options layout plan's copy of this change: `staging/v362_feedback/merge362_tools/LAYOUT_CHANGES.md`.
 ### Old name -> new name (v3.61.0)
 
 The user's v3.60 QA (`staging/v361_feedback/USER_FEEDBACK_v360.md`). No ini key changes its words; one row is new, no row or
@@ -1928,6 +2128,43 @@ With the hidden `[Options] StockMoves=0` (v3.54's interim layout) Renderer now s
 (Effects is full at 11). Every Options value arrow now stands in one value box per page (MN358, above). The Options
 layout plan's copy of these changes: `staging/v358_feedback/merge358_tools/LAYOUT_CHANGES.md`.
 
+### Known limits (v3.62.0)
+
+- Not yet installed or tested in game (every v3.62 part is built and tested offline only).
+- **Wide Sides (WS362 / MN362):** the ambient cut-scene sides need the game's frame copy (0x4036E0) three times per
+  cut-scene frame at 21:9 / 32:9 (any failure draws black sides for that frame); a bright object at the very edge of the
+  picture glows faintly into the side. The menus' sides are copies of the game's own sprites; during the Options page slide
+  a thin seam can show for a moment. Films (FMV), loading screens, logos, the credits and the ending's typewriter screens
+  keep their black sides; peepholes and the door scope keep their black mask by design.
+- **The window look-out (WS362):** the drawn-on post repeats the post's own grain (mirrored tiles); at 32:9 and a full pan
+  it spans about a third of the screen's width on one side.
+- **Camera changes (FR362):** the lead-in still extrapolates the old shot by up to one 30 Hz frame; a hitch at a camera
+  change is caught up by the stream clock at up to 3x for a moment (unchanged); Playable Eileen's own cut-scene body (its
+  foot lock and hand pose) is outside Refined. Why only Henry was reported on the stairs is not proven: the stairs fix
+  applies to whichever body the player wears.
+- **Thermal prints (TS362):** frames without the scene's depth keep the old collision rule; a see-through surface the game
+  draws with a depth write over its whole area still covers the prints; an FMV between scenes clears them.
+- **Bars behind bodies (HB362):** a monster pressed right against your back (within about 85 units) keeps its whole bar;
+  parts drawn without depth (some hair, glass) do not hide a bar; a bar held at the view's top edge is never hidden; needs
+  a depth-stencil with 8 stencil bits (D24S8), else the bars draw over everything (logged).
+- **Preview shadows (PV362):** the light is fixed (above, behind and a little right of the camera); only bodies in the
+  picture's heat layer cast; a picture taken before v3.62 with Shadows On would get a second, drawn shadow (take it again
+  with F7).
+- **The Spirit Vision key (SK362):** the flash's ring is centred on the screen; if Filter Strength's plain copy cannot be
+  made the switch is under the flash only; the cheat table's blink script also reads LB + RB (`SpiritKeyPad=0` if both are
+  used); no sound with the flash.
+- **Wandering monsters (AI362):** the circling and wall walking are the game's own AI (the Twin Victim is only logged, the
+  Gum Head still veers one way, 0x0B's circling around you is stock); facing you does not make a follower chase.
+- **Pinned copies (EN362):** no more than 18 copies and ghosts can lie pinned in all (the game's pins); a save made with
+  v3.61 or earlier holds no pinned copies; a pinned copy that does not fit in its room now waits for a later visit; a late
+  copy takes its drawn type only when that type's files are already in the room.
+- **Monitors (DS362):** the Direct3D adapter is chosen once at start; changing the monitor or the display set in
+  Borderless makes one device reset; the pause picture fix shows the old picture cropped (16:9 on 32:9: the middle half of
+  its height).
+- **Henry's body (HY362):** no walk start clip, no camera feel, no shadow, no arm reach; with Playable Eileen its own bank
+  load for Henry happens on every Room 302 visit as Henry while its HandOver is 1 (about 6 MB); the eye sits a little ahead
+  of his neck (Camera Ahead / Eye Height tune it).
+- **The holy light (HL362):** see its feature text; not seen in the game yet (the sizes come from the mock-ups).
 ### Known limits (v3.61.0)
 
 - Not yet installed or tested in game (every v3.61 part is built and tested offline only).
@@ -2312,12 +2549,13 @@ Close the game, then copy `winmm.dll` into the game folder (the folder with `SIL
 Close the game and delete `winmm.dll` from the game folder (and `SH4WindowMod.ini` / `SH4WindowMod.log` if you like).
 The game then keeps its stock window behaviour, the way GOG's DirectX wrapper sets it up (`dxcfg.ini`, `presentation=`):
 it can minimise or pause when it loses focus again. Nothing else was changed on disk.
-Files SH4 Refined itself writes in the game folder (v3.61.0; delete them too for a clean uninstall): `SH4Refined.ini` /
+Files SH4 Refined itself writes in the game folder (v3.62.0; delete them too for a clean uninstall): `SH4Refined.ini` /
 `SH4WindowMod.ini`, `SH4Refined.log` / `SH4Refined.prev.log`, `SH4Refined.muted`, `preview.dds` (+ `.heat` / `.spirit`:
 the first pause's capture, PreviewImage), **your own preview picture `SH4Refined_preview_mine.dds` / `.heat` / `.spirit` / `.cold`**
 (F7; `.cold` v3.61.0, with a ghost in view; `SH4Refined_preview_mine_new.*` while F7 is held, `SH4Refined_preview_mine_old.*`
 (`_mine_old.cold` too) after a 2 s hold), and
-`save\SH4Refined_follow.dat` (the followers' side file). The shipped `SH4Refined_preview_stock.dds` (+ `.heat` / `.spirit` /
+`save\SH4Refined_follow.dat` (the followers' side file), `save\SH4Refined_pins.dat` (v3.62.0: the Sword-pinned ghost copies
+of each save). The shipped `SH4Refined_preview_stock.dds` (+ `.heat` / `.spirit` /
 `.cold`, v3.61.0: the user's F7 set of 2026-11-28 17:33 with its layers)
 comes with the installer and is never written by the game. **Never ship, overwrite or delete `SH4Refined_preview_mine*`
 in an install** (the user's own picture); a release copies it into the repo as the new stock (`_mine.*` -> `_stock.*`, the
@@ -2368,6 +2606,16 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Gameplay] FollowDelayCap` | (absent) 9 | v3.60.0, hidden: 0 .. 30 s, the most a distance adds. |
 | `[Gameplay] FollowHeightWeight` | (absent) 2 | v3.60.0, hidden: 0 .. 10, how much a height difference counts in the distance. |
 | `[Gameplay] FollowDownWait` | (absent) 20 | v3.61.0, hidden: seconds a following ghost that lies down waits in your room before it gets up (at full HP); 0 = the game's own wait (10 - 20 min at 0 HP); at most 600; missing, below 0 or not a number = 20. |
+| `[Gameplay] SpiritKey` | On | Options: Gameplay > Powers > Spirit Key (v3.62.0). On = the Spirit Vision key (SpiritKeyBind, and both strafe buttons) flash-fades into Spirit Vision and back; Off = no key. |
+| `[Gameplay] SpiritDuration` | 30 | Options: Gameplay > Powers > Spirit Duration (v3.62.0): Off (until pressed again) / 10 / 20 / 30 / 60 seconds of play; another number reads as the nearest. |
+| `[Gameplay] SpiritCooldown` | 10 | Options: Gameplay > Powers > Spirit Cooldown (v3.62.0): Off / 5 / 10 / 30 / 60 seconds of play before the key works again. |
+| `[Gameplay] SpiritKeyBind` | (absent) G | v3.62.0, hidden: the Spirit Vision key: F1-F12, A-Z, 0-9 or None; a key Refined, the cheat table or your Buttons use is refused (logged). |
+| `[Gameplay] SpiritKeyPad` | (absent) 1 | v3.62.0, hidden: 1 = both strafe buttons together (within 150 ms) work as the key too; 0 = not (the cheat table's blink script also reads LB + RB). |
+| `[Gameplay] WanderWatch` | (absent) 1 | v3.62.0, hidden: the wander watch and its log lines (0: nothing read, nothing written). |
+| `[Gameplay] WanderUnstick` | (absent) 1 | v3.62.0, hidden: a stuck or circling wandering Gum Head picks a new goal (needs WanderWatch 1). |
+| `[Gameplay] WanderTrace` | (absent) 1 | v3.62.0, hidden: up to 2 wanderers a room traced every 0.5 s for 15 s (verbose log, 300 lines a session). |
+| `[Gameplay] FollowFace` | (absent) 1 | v3.62.0, hidden: a monster follower faces you as it comes through the door. |
+| `[Gameplay] PinnedCopiesStay` | (absent) 1 | v3.62.0, hidden: 1 = Sword-pinned ghost copies stay pinned (without their original in the room, across a world change, and a save's load through `save\SH4Refined_pins.dat`); 0 = v3.61 (no side file). |
 | `[Gameplay] PursuitInRoom` | (absent) 1 | v3.51.0, hidden: 1 = Enemy Pursuit Normal / Forgetful also acts inside the room (monsters give up after 10 / 4 s unsensed; victims' ghosts when far 2500 / 1200 u for 12 / 3 s or after a 25 / 8 s chase without touching you, Forgetful also 3 s out of their sight; rest 8 / 15 s, then calm until they sense you again within 2000 / 1200 u, v3.52); 0 = v3.50: the door rules only. |
 | `[Gameplay] EnemyHealthBars` | Off | Options: Interface > Enemy Health. v3.29.0 (was Option 5 > Enemies): Off, Locked Target (your target and monsters hurt in the last 4 s) or All Near (also every monster within 1500 units). |
 | `[Gameplay] SupplyDrops` | Off | Options: Gameplay > Items > Supply Drops. v3.29.0 (was Option 5 > Enemies): Off, Normal (about 1 kill in 8) or Generous (about 1 in 4): items left by killed monsters; rare items from the four named ghosts and the stalker Walter. The drop counter is kept in the save. Hidden `SupplyDropsSeed=Fixed` (v3.30.0): v3.29's fixed rolls per kill instead of a new seed each load. |
@@ -2414,6 +2662,7 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Randomizer] SpawnSite` | On | Options: Gameplay > Randomizer > Spawn Site. v3.56.0 (was `[Randomizer] Ghosts` Off / Spots, read once, written as SpawnSite, Spots = On, the old key removed): Off / On (or 0 / 1, Spots): every monster and victim ghost of a room starts at a random site of the room (monsters on floor you can walk to, 800 from where you come in, 400 from a door; ghosts anywhere in the room's box, 600 from you and from another ghost); their records in the room move with them, a downed or pinned one stays. |
 | `[Randomizer] Reroll` | By Room | Options: Gameplay > Randomizer > Reroll. v3.56.0 (was `PerVisit`: On -> By Room, Off -> By World, read once, written as Reroll, the old key removed, logged): By Room = Random draws new items (and Enemies new types, Spawn Site new sites) each time you enter a room; By World = one draw for each visit of a world (a new one when you enter that world again). Shuffle always swaps a world's items once a world visit. A Quick Load or a loaded save is never a visit: it never rerolls. |
 | `[Randomizer] Seed` | 0 | v3.48.0: the seed every choice comes from (1 .. 4294967295): the same seed gives the same items; 0 or missing: a new one is rolled at the next start and written. v3.56.0: shown in small type under the Randomizer page's description (no Seed / New Seed rows any more); set another one here. |
+| `[Randomizer] GhostCopies` | (absent) 1 | v3.62.0, hidden: 1 = the copies of victims' and story ghosts draw their own types under Randomizer Enemies (the ghost itself never changes); 0 = v3.61 (they keep the ghost's type). |
 | `[Items] ShineMemos` / `ShineRange` / `ShineThroughWalls` | 1 / 3000 / 0 | v3.3: memos shine too; how far (game units, 500-20000); 1 = also through walls. |
 | `[Items] ShineBodies` / `ShineDepthTest` / `ShineEvery` / `ShineFor` | 1 / 0 / 7 / 2 | v3.3.3: characters in front hide the shine (v3.3.5: companions too); v3.3.2's depth-buffer test (experimental, it hid everything); seconds between an item's flashes; how long a flash lasts. |
 | `[Textures] Pool` | 0 | v3.4.0: where `[Textures] Pack` replacements are kept. 0 = MANAGED, as before (Direct3D 9 keeps a system-memory copy of each one inside the game's 2 GB address space). 1 = DEFAULT: video memory only, uploaded through a temporary staging texture; after a device reset (resolution / display mode / aspect change, a lost device) each one is filled again from its .dds. Anything that fails falls back to MANAGED. Read at game start. |
@@ -2428,7 +2677,16 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Window] CutsceneRate` | (absent) 1 | v3.59.0, hidden, FrameMode 0: 1 = story cut-scenes at the gameplay rate (the game's blend of the 30 Hz stream, cuts snapped at 0x5609FB, the stream clock on real time at 0x560A6E); 0 = at 30, as v2.1 - v3.58. FrameMode 1 is unchanged (`SmoothCutscenes` decides). |
 | `[Window] ViewRate` | (absent) 1 | v3.59.0, hidden, FrameMode 0: 1 = Room 302's window, peephole, door-scope and hole views at the gameplay rate (the window view's 48 constants and 6 caves); 0 = at 30. |
 | `[Window] CutsceneCutSnap` / `CutsceneClock` | (absent) 1 / 1 | v3.59.0, hidden diagnostics: 0 turns the camera-cut snap / the real-time stream clock off, and the scenes that need it stay at 30. |
-| `[Window] CutsceneView` | Vanilla | Options: Display > Cut-scene View (v3.61.0). Vanilla (Vanilla Frame) = at a shape wider than 4:3 a real-time cut-scene shows the picture vanilla shows between its black bars (the 4:3 width, 329 of 448 rows), as large as the screen allows, no bars (black sides at 21:9 / 32:9); Wide (Wide + Bars) = v3.60 (wider than 4:3, the game's bars). Also 1 / 0; the screen words read too. |
+| `[Window] CutsceneView` | Vanilla | Options: Display > Cut-scene View (v3.61.0; v3.62.0 screen words No Bars / Black Bars). Vanilla (No Bars, was Vanilla Frame) = at a shape wider than 4:3 a real-time cut-scene shows the picture vanilla shows between its black bars (the 4:3 width, 329 of 448 rows), as large as the screen allows, no bars (the sides at 21:9 / 32:9 by Wide Sides); Wide (Black Bars, was Wide + Bars) = v3.60 (wider than 4:3, the game's bars). Also 1 / 0; the screen words (both sets) read too. |
+| `[Window] CutsceneSides` | Ambient | Options: Display > Wide Sides, the cut-scene half (v3.62.0). Ambient = beside a cut-scene narrower than the screen the picture's own edge, mirrored, blurred and darkened toward the screen edge (no content beyond the 4:3 frame); Black = v3.61's black sides. Also 1 / 0, On / Off. The row writes MenuSides too; each key is read on its own. |
+| `[Window] MenuSides` | Ambient | Options: Display > Wide Sides, the menu half (v3.62.0). Ambient = the sides beside full-screen pictures and the title / Options picture show the picture's edge, mirrored and darkened; Black = v3.61's black sides. Also 1 / 0. Needs MenuPillars=1. |
+| `[Window] MenuBackdrop` | (absent) Sides | v3.62.0, hidden: the title / Options / Button Config background: Sides = 4:3 with MenuSides' sides; Stretch = v3.61's full-width stretch. Also 1 / 0. |
+| `[Window] WindowViewPan` | (absent) Full | v3.62.0, hidden: Full = Room 302's window look-out pans the stock +-1 at every shape, the frame's post drawn on beyond its end; Frame = v3.61's pan held inside the frame (needs WindowViewWide). |
+| `[Window] PauseShapeFix` | (absent) 1 | v3.62.0, hidden: 1 = the frozen pause picture is redrawn in the shape it was taken in after a size change in the pause; 0 = the game's own stretch. |
+| `[Window] CutsceneCutFirst` | (absent) 1 | v3.62.0, hidden: 1 = a camera-change pair is handled from its first picture (the game draws it from t = -0.01); 0 = v3.61 (from t > 0). |
+| `[Window] CutsceneCutRel` | (absent) 1 | v3.62.0, hidden: 1 = a character put elsewhere is also found by its own motion (over 60 u and 6x its move the frame before) and held to the cut; 0 = v3.61 (over 250 u only). |
+| `[Window] StairsRunRate` | (absent) 1 | v3.62.0, hidden: 1 = the body's height follows the steps at the 30 Hz speed while running (0x534E78); 0 = v3.61. |
+| `[Window] RateRolls` | (absent) 1 | v3.62.0, hidden: 1 = five per-tick random checks the frame-rate tail missed hold their 30 Hz chance (FrameMode 0; 0x49AAC1 / 0x4B093F / 0x4B0A1F / 0x4CACF3 / 0x4CAD3A); 0 = stock. |
 | `[Window] CutsceneNoBars` | (absent) Pillars | v3.61.0, hidden: a cut-scene the game shows without bars under Vanilla Frame: Pillars = its whole 4:3 frame with black sides; Fill = the 4:3 width, cropped top and bottom. |
 | `[Window] CutsceneViewPatch` | (absent) 1 | v3.61.0, hidden: 0 = the cut-scene hooks are not installed (v3.60's look; the Cut-scene View row then buzzes). |
 | `[Window] CutsceneCutLead` | (absent) 1 | v3.61.0, hidden, FrameMode 0: 1 = the old shot moves on up to a camera cut (one 30 Hz step of its own motion); 0 = v3.59 - v3.60's hold. |
@@ -2490,6 +2748,12 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Room302] LookUpLimit` | 85 (first start: Playable Eileen's) | Options: Controls > Room 302 > Look Up. v3.50.0 (Look Up): 0 (the game's 25), 35, 45, 60, 70, 80, 85 degrees. |
 | `[Room302] LookFeel` | 1 (first start: Playable Eileen's Feel) | Options: Controls > Room 302 > Look Smoothing. v3.50.0 (Look Feel): 0 (Off, the game's own look), 0.5, 1, 1.5, 2: the turns and tilts ease in and out. |
 | `[Room302] WalkSpeed` | 0.65 (first start: Playable Eileen's) | Options: Controls > Room 302 > Walk Speed. v3.50.0 (Walk Speed): 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.9, 1 (the game's), 1.1, 1.2, times the game's (and Movement Speed). A value off the list is read as the nearest one (logged once). |
+| `[Room302] HenryBody` | 1 | Options: Controls > Room 302 > Henry's Body > First Person Body (v3.62.0): 1 = Henry's first-person body in Room 302 (drawn by Refined: through Playable Eileen 1.26's sites while it is Off, or on its own without Playable Eileen); 0 = none. Added once with its default. |
+| `[Room302] HenryHideHead` | 1 | Hide Head (v3.62.0): 1 = his head is folded out of the view. |
+| `[Room302] HenryEyeHeight` | 332 | Eye Height (v3.62.0): 0 (the game's 300), 312, 322, 332, 342, 352; another value reads as the nearest (logged once). |
+| `[Room302] HenryBodyBack` | 0 | Camera Ahead (v3.62.0): 0, 5, 10, 15, 20, 30, 40. |
+| `[Room302] HenryBodyDown` | 0 | Body Down (v3.62.0): -10, -5, 0, 5, 10, 20. |
+| `[Room302] HenryNearClip` | 12 | Near Clip (v3.62.0): 0 (the game's 50), 4, 8, 12, 20, 30. |
 | `[Subtitles] Size` | Normal | Options: Interface > Subtitles > Size. v3.13.0: subtitle size: Small, Normal (the game's), Large or Huge (long lines fitted). was Option 3 > Subtitles (Enter). |
 | `[Subtitles] Colour` | White | Options: Interface > Subtitles > Colour. v3.19.0: White (the game's), Yellow, Cyan, Green, Red, Pink, Orange, Amber or Ice Blue (an old Grey reads as Red). |
 | `[Subtitles] Effect` / `Exit` | None / None | Options: Interface > Subtitles > Appear / Vanish. Effect None, Typewriter (with a cursor), Fade In (the whole line; fades out too when Exit is None), Wave, Glitch (blocks with colour fringes), Blood Drip, Embers (v3.21.0: Tremble reads as None, Flicker as Blood Drip); Exit None, Fade Out, Burn Out, Paper Peel (was Option 3 > Subtitles). |
@@ -2527,6 +2791,11 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[ScreenEffects] ThermalBossMetal` | (absent) 1 | v3.60.0, hidden: 1 = the final boss's ropes, hooks and rings (the Conjoined Bodies' parts on texture slot 0's top quarter) are drawn faintly warm under Thermal Vision; 0 = v3.59 (as hot as its flesh). Read at the start, logged. |
 | `[ScreenEffects] ThermalPrintShapes` | (absent) 1 | v3.61.0, hidden: 1 = Thermal Vision's prints drawn as the body part that made them (a run-time atlas); 0 = v3.60's shapes. |
 | `[ScreenEffects] ThermalPrintAnchor` | (absent) 1 | v3.61.0, hidden: 1 = a stride print lies under the foot / hand that is down; 0 = v3.60's line beside the walker. |
+| `[ScreenEffects] ThermalPrintSeeThrough` | (absent) 1 | v3.62.0, hidden: 1 = prints behind collision alone are drawn and the scene's depth hides them; 0 = collision hides them, as v3.61. |
+| `[ScreenEffects] ThermalPrintPause` | (absent) 1 | v3.62.0, hidden: 1 = the prints' fade runs only in play (and real-time cut-scenes); 0 = on the real clock, the pause included, as v3.61 (the clear on loads stays). |
+| `[ScreenEffects] BarBodies` | (absent) 1 | v3.62.0, hidden: 1 = enemy bars are hidden behind the player and the companions (stencil bits 0x40 / 0x20 / 0x10 at 0x4EFBCA); 0 = v3.61 (bars over everything). |
+| `[ScreenEffects] HolyLook` | 1 / 0 | 1 | Hidden. v3.62.0: 1 = the Saint Medallion's ward and the Holy Candle's pillar, sparks and reach ring under Spirit Vision; 0 = v3.61's gold glow, halos, thin ring and orbs. Missing or not a number = 1. Read at start. |
+| `[ScreenEffects] HolyHeat` | 1 / 0 | 1 | Hidden. v3.62.0: 1 = a placed Holy Candle's flame is hot under Thermal Vision (depth-tested: walls hide it); 0 = no candle heat. Missing or not a number = 1. Read at start. |
 | `[ScreenEffects] FilterThemes` | (absent) 1 | v3.59.0, hidden: 1 = the enemy bars, revive bars and the Sword's seal take the look of the special filter the scene draws (Thermal Vision, Spirit Vision, Night Vision, Night Mono), mixed by Filter Strength; no victim bar under Thermal Vision; Ghost Teleport's soul fire spirit blue in its fade under Spirit Vision. 0 = v3.58's looks. Read at the start. |
 | `[ScreenEffects] BarLook` | (absent) 1 | v3.60.0, hidden: 1 = the v3.60 enemy bars (taller, creepier; their own look under each special filter at every Filter Strength); 0 = v3.59's bars in full (their size, place and filter looks; `FilterThemes` as before). `FilterThemes=0` with `BarLook=1` gives the new base look under every filter (the victims' bars come back under Thermal Vision). Read at the start. |
 | `[ScreenEffects] DeathPresenceDepth` | (absent) 1 | v3.27.3, hidden: 1 = Death Presence's depth is the one the game stores (z = P22 + P32 / w); 0 = v3.27.2's x 1/128 (for comparison). |
@@ -2561,6 +2830,9 @@ v3.50.0: `SH4R_Room302` (ordinal 200, DATA, by name): the Room 302 hand-over blo
 R3Export in `src/r302_sim.h`: which mod owns Room 302's look and walk, the values); Playable Eileen answers with its
 export `SH4PE_Room302Yield` (from PE v1.25.0). Contract: `staging/v350_feedback/w6_room302/R302_CONTRACT.md`.
 
+v3.62.0: `SH4R_Room302Body` (ordinal 201, DATA, by name): Henry's first-person body table Playable Eileen 1.26+ calls
+while it is Off ('R3HB', version 1, 52 bytes: six callbacks and three values; `src/hbody_sim.h` HyTable); `SH4R_Room302`'s
+offer is 7 (look + walk + bit 4, Henry's body). Contract: Playable Eileen's `staging/s66_hbody/HBODY_CONTRACT.md`.
 ## Build
 
 `build.cmd` (Visual Studio 2022, x86, static CRT) -> `out\winmm.dll`. `src\winmm.def` and `src\winmm_exports.inc` are
@@ -2677,6 +2949,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.59.0 (2026-11-28, main rig, SH4 Refined Session 22; ten sandbox workers (W10 SD359, W9 CT359, W8 FR359, W7 GT359, W6 FI359, W5 EN359, W4 FT359, W3 TV359, W2 DF359, W1 PV359) merged in that order by the merge agent, `staging/v359_feedback/merge359_tools/MERGE_NOTES.md`; md5 D2CEAEEA49E9448E2C4A6E1E75ED5786 (out_v359; the merge out_m was 3E41F4F6 before the Codex fixes); Codex: inspection 1 REVISE (TV359-001: the Thermal light-grid hook could leave the game's no-depth-write byte set after an exception; fixed with __try / __finally), inspection 2 REVISE (FR359-001: a cut-scene hitch over 0.25 s left the scene behind real time for good; fixed: the lost time is kept and caught up at most 3 steps a tick, reset only on a real break; not re-inspected, the budget spent), `staging/v359_feedback/PLAN-REVIEW-LOG.md`; **installed 2026-11-28 01:36 over v3.58.0 (rollback `Mod Backups/*before_v3.59.0`; lock 01:36, released 01:36), not yet tested in game**): the user's QA of v3.58 (`staging/v359_feedback/USER_FEEDBACK_v358.md`). **PV359** F7 saves the heat and spirit layers with its picture (stamped), the Effects pages lay a picture's own layers under Thermal Vision / Spirit Vision, the Shadows page shows a still picture alone; **DF359** Depth of Field Ultra (= v3.58's High), Medium / High a bit gentler, no blur in a frame Spirit Vision draws; **TV359** Thermal is named Thermal Vision (ini word Thermal), walls hide heat (the light grid 0x4EFBDC with the game's no-depth-write byte), Henry's boots / Eileen's heels as footprints; **FT359** the enemy bars wear each special filter's look, no victim bar under Thermal Vision, the soul fire spirit blue in Ghost Teleport's fade; **EN359** bars above each enemy type's head (the Twins), Walter's long down keeps his bars, the Sword's pinned victim stays (0x465123), randomized followers survive a Quick Load; **FI359** Reveal Method's portal on the floor, the victim out at its own height, spirit-blue tar portals under Spirit Vision, Thermal-hidden ghosts arrive once; **GT359** Ghost Teleport up and down stairs (1700 u); **FR359** cut-scenes and Room 302's views at the gameplay rate (cuts snapped at 0x5609FB, speech in sync, the window view converted); **CT359** Lock-On Walk (Gameplay > Combat, 0x534C23) and the analog control loss fixed (the latch 0x502794); **SD359** a lost sound device no longer crashes the game (0x40A1DE / 0x40A797; Play2D / Play3D unless Playable Eileen guards them), the fault watch and the Direct3D stop. The merge: one Thermal Vision hide rule for bodies, bars and portals; the effect budget's quick go-ahead only in gameplay; `[Input] OmniLatch` read directly and `[Gameplay] LockOnWalk` in the default ini; one MSG_V59 block; 199 exports.
 - v3.60.0 (2026-11-28, main rig, SH4 Refined Session 22; ten sandbox workers (W10 EF360, W9 SD360, W8 CT360, W7 GT360, W6 FI360, W5 EN360, W4 HB360, W3 TS360, W2 FQ360, W1 PV360) merged in that order by the merge agent, `staging/v360_feedback/merge360_tools/MERGE_NOTES.md`; out_v360 md5 EAB60E0305D29C34D23D642FCB599647; Codex inspections 1 / 2 REVISE: V360-001 (a Relentless pursuer never follows from another floor) and V360-004 (F7 held never deletes a file it could not move aside) fixed, V360-002 hardened (the stand-in swaps check SdbMake), V360-003 rejected (a false positive), the last fixes not re-inspected; **installed 2026-11-28 13:57 over v3.59.0 (rollback `Mod Backups/*before_v3.60.0`), not yet tested in game**): the user's QA of v3.59 (`staging/v360_feedback/USER_FEEDBACK_v359.md`) and the log check (`LOGCHECK_v359.md`). **PV360** F7 makes your own preview picture `SH4Refined_preview_mine.dds` / `.heat` / `.spirit` (put in place on release; Stock, Live's title menu and the Shadows page show it; held 2 s = the shipped picture back, the set kept as `_mine_old.*`; v3.59's F7 set copied once, marker `PreviewMineV=360`; the game never writes `SH4Refined_preview_stock.dds`). **FQ360** no Filter on the Game Over screen, the results and the end save (hidden GameOverFilter); the special filters never below High (hidden FilterStrengthFloor); Item Shine through see-through models (a stencil mark at 0x4EFBCA; hidden ShineSeeThrough). **TS360** footprints 12 s (ring 256), each monster's prints from its bones, the heat redraw on the drawn pose (hidden ThermalPoseKeep), the Conjoined Bodies' metal faintly warm (hidden ThermalBossMetal), its soul fire on bone 10, Spirit Vision's count line bounded per room. **HB360** taller, creepier enemy bars, a built look per special filter (hidden BarLook). **EN360** a pinned ghost's files loaded at the room load (the 10:40 crash), a pinned ghost copy made pinned again, Reroll By Room keeps a pinned copy's type, the arm guard 0x482A38 (hidden GhostArmGuard), the bank texture lock guard (0x42AB31 / 0x42AC84 / 0x42AD51 + unlocks; the 09:35 crash; hidden TextureLockGuard). **FI360** Spirit Vision's portal gate (also the game's wall portals), the arriving victim's legs settle, the game's portal textures checked each frame (0x42AAC8). **GT360** Ghost Teleport onto the stairs (hidden GhostTeleportStairs). **CT360** Lock-On Walk while attacking (0x534C2A; hidden LockOnWalkAttacks). **SD360** the sound follows the device, Sound > Audio Device (0x40C10C; hidden FollowDevice / FollowSettle / AudioDevice). **EF360** followers keep their places and facing through a load, Spawn Site leaves a save's records where they were, the door chase by distance (five hidden Follow* keys). One MSG_V60 block (FQ360 V60 + 16, SD360 V60 + 128 .. 139; PV360 MSG_V58 + 29 .. 31); 199 exports.
 - v3.61.0 (2026-11-28, main rig, SH4 Refined Session 22; ten sandbox workers (W10 SD361, W9 R3361, W7 FR361, W6 CT361, W5 EF361, W4 GX361, W3 TS361, W2 DF361, W1 PV361, W8 WS361) merged in that order by the merge agent, `staging/v361_feedback/merge361_tools/MERGE_NOTES.md`; merge out_m md5 7B6A95C6BF89476F0721C8966823820F; **not yet installed or tested in game**): the user's QA of v3.60 (`staging/v361_feedback/USER_FEEDBACK_v360.md`) and the log check (`LOGCHECK_v360.md`). **SD361** Background Mute follows the sound device (an unmute that missed a headset is done when it is back; in front again every session of the game is unmuted; hidden FrontUnmuteAll), the device follow in 0.5 s, the open off the game thread (hidden FollowOpenThread; FollowSettle 500). **R3361** Room 302: Refined's redraws of the first-person body (Thermal's heat body, the heat layers, the depth restore) fold the head as Playable Eileen's HideHead does. **FR361** cut-scenes lead the old shot into each camera cut (hidden CutsceneCutLead), the body-height smoother on stairs follows the rate (0x530CAA, hidden StairsHeightRate), the Typewriter paced by each line's time on screen. **CT361** controller hot-plug (`[Input] PadHotPlug`), Lock-On Walk judges each attack on its own. **EF361** the 18:03 crash fixed (a ghost let into a room needs its files: the restore loads them, every admission checks them), a following downed ghost gets up after 20 s (hidden FollowDownWait). **GX361** Ghost Teleport down over the edge she faces (hidden GhostTeleportEdge), Spirit Vision's portal a filled dark disc (FadeInSpiritLook 1; 2 = v3.60), the hauntings' hearts filled (hidden SpiritHeartFill). **TS361** Thermal prints drawn as the body part from a run-time atlas (hidden ThermalPrintShapes), under the limb that is down (hidden ThermalPrintAnchor), no doubly filtered frame at the unpause. **DF361** a still picture's depth from its heat layer, the depth probe's read-back test patches (a lying read back: drawn unprobed), the surfaces logged, 16-bit back buffers. **PV361** the shipped preview picture = the user's F7 set of 17:33 with `.heat` / `.spirit` / `.cold`, the cold layer hides the preview's ghosts under Thermal, F7 says "(Shadows Off)". **WS361** widescreen cut-scenes show the game's own bar-to-bar picture as large as the screen allows, without the bars and without anything beside the 4:3 frame (Display > Cut-scene View: Vanilla Frame / Wide + Bars; MSG_V61 + 112 .. 117; sites 0x4EF867 / 0x4EF7E7 / 0x41D111 / 0x4EFC65, 0x4EFC56 without Menus43), Room 302's window look-out fills the screen, its pan held inside the window frame (0x54BC13 / 0x54BB0B, hidden WindowViewWide). **MERGE** one MSG_V61 block; the depth probe's read-back test also before the shadows' and the grade's pixel checks (a lying read back: not run, one line, no ANOMALY). **Codex** (gpt-6-luna high, 2 inspections): V361-002 the DoF surface check forgotten at a device reset (DF361-001), V361-003 the cinema bars part of the cut-scene all-or-nothing set (WS361-001); PV361-001 rejected (the mask grows by PVC_EDGE; test line 827). Real build out_v361 md5 B1134AC885CA627521874D5A0BC39D9A (2,542,592 bytes); installed 2026-11-28 20:44 over v3.60.0 (install_v361.ps1, with the new shipped preview set; rollback `Mod Backups/winmm.dll.v3.60.0.before_v3.61.0`), not yet tested in game.
+- v3.62.0 (2026-11-28, main rig, SH4 Refined Session 22; twelve sandbox workers (W11 DS362, W3 FR362, W5 TS362, W6 HB362, W4 PV362, W10 SK362, W7 AI362, W8 EN362, W12 HY362, W2 MN362, W1 WS362, W9 HL362) merged in that order by the merge agent, `staging/v362_feedback/merge362_tools/MERGE_NOTES.md`; merge out_m md5 869CB35E1ED564985339301CD1DB858E; **not yet installed or tested in game**): the user's QA of v3.61 (`staging/v362_feedback/USER_FEEDBACK_v361.md`), the log check (`LOGCHECK_v361.md`) and the queued Henry body. **WS362** ultrawide cut-scenes no longer sit in a black box (ambient sides: the picture's own edge, mirrored, blurred, darkened), Cut-scene View's values No Bars / Black Bars, Room 302's window look-out pans the full 4:3 range at every shape (its post drawn on past the frame; hidden WindowViewPan), no false 004EFC56 start check. **MN362** wide menus: ambient sides beside every full-screen picture, the title / Options backdrop 4:3 with sides (hidden MenuBackdrop). **MERGE** one Display row Wide Sides (Ambient / Black) writes both CutsceneSides and MenuSides. **FR362** cut-scene camera changes clean at 60 / 120 / 180 (512 channels, the pair from its first picture, the relative hold; hidden CutsceneCutFirst / CutsceneCutRel), Henry on stairs at 120 / 180 (0x534E78, hidden StairsRunRate). **PV362** the preview picture's drawn shadows (from its heat layer; F7 records "PVSH"), Depth of Field Cut-scenes no blur on the Effects pages. **TS362** Thermal prints behind see-through models and paused with the game (hidden ThermalPrintSeeThrough / ThermalPrintPause). **HB362** enemy bars hidden behind the player and the companions (stencil 0x40 / 0x20 / 0x10; hidden BarBodies). **AI362** followers face you, the wander watch and unstick, five per-tick rolls follow the rate (hidden RateRolls and four Wander / Follow keys). **EN362** pinned copies stay pinned (`save\SH4Refined_pins.dat`; hidden PinnedCopiesStay), ghosts' copies draw their types (hidden GhostCopies). **HL362** the Saint Medallion's holy ward and the Holy Candle under Spirit Vision, the candle hot under Thermal (hidden HolyLook / HolyHeat). **SK362** the Spirit Vision key (G or both strafes; Gameplay > Powers: Spirit Key / Duration / Cooldown; MSG_V62 + 144 .. 159). **DS362** the Monitor row follows monitors plugged in or out (always shown, grey with one), the pause picture keeps its shape (hidden PauseShapeFix), the session end line at WM_CLOSE / WM_ENDSESSION. **HY362** Henry's first-person body in Room 302 (Controls > Room 302 > Henry's Body; export SH4R_Room302Body @201; ten sites only without Playable Eileen). One MSG_V62 block (WS362 V62 + 0 .. 6, SK362 V62 + 144 .. 159). **Codex** (gpt-6-luna high; a meticulous review in four inspections: three themed, then theme A again with the fixes): V362-001 / -005 a save without pinned copies replaces an older side-file entry with an empty one (EN362-001, D-001), V362-002 / -004 release(3) and a stage-list forget touch nothing of the game's, the near-plane claim forgotten (HY362-001, D-002), V362-003 the Spirit Key ends at a save load or a movie (SK362-001); A-001 rejected (a review-mirror artifact), PV362-001 a known limit (the drawn shadow's fixed light; the scene's light queued). Real build out_v362 md5 4AF447F95BE86488F34AED44B586DF63 (2,712,576 bytes); installed 2026-11-29 00:56 over v3.61.0 (install_v362.ps1; rollback `Mod Backups/winmm.dll.v3.61.0.before_v3.62.0`), not yet tested in game.
 - v3.52.0 (2026-11-26, main rig, SH4 Refined Session 22; seven sandbox workers (W4 SH352, W7 EP352, W2 HB352, W5 TP352, W6 QL352, W3 FX352, W1 SND352) merged in that order by the merge agent, `staging/v352_feedback/merge352_tools/MERGE_NOTES.md`; md5 9AC9B22AB768C125565D24FB5D985018 (out_v352; merge D270E181, then Codex fix SND352-001; Codex APPROVED on inspection 2); **installed 2026-11-26 12:20**; **user QA 2026-11-26: items 1-5, 8-10 pass** (6 the Otherworld Lens not noticed though the log shows it drawn at 70 %; 7 the turnstile floor shadows are baked into the textures, not a real-time shadow); rollback `G:/SH4 Mod Archive/2026-11-14/Mod Backups/*before_v3.52.0`): the user's v3.51 QA (`staging/v352_feedback/USER_FEEDBACK_v351.md`). **SH352 Shadows** (D5, D8): the Darkness row runs 25 -> 100 % (Left lighter), the ini unchanged; 4:1F and cut-scene 0x43 have no real-time shadow in the game (0x55F660 sets the darkness to 0); a reason logged for every composite that is not soft. **EP352 Enemy Pursuit** (QA 2): Forgetful's victims' ghosts give up at 1200 u for 3 s, after 8 s, or 3 s out of sight; after the rest a ghost stays calm until it senses you again (Normal 2000 u, Forgetful 1200 u); dives into a wall set back, ghosts never handed to the game by the quick guard. **HB352 Enemy Health Bars** (D1, D2): only for enemies the game draws in this room; a boss's bar at any distance, at the top edge for a tall body. **TP352 Ghost Teleport** (D4): every landing proven by her body and the floor map; freed from a wall after a warp. **QL352 Quick Load from the pause** (Q2): a fade to black inside the pause, the music paused until the loaded room runs (hidden `[ExtraMenu] QuickLoadInPause`). **FX352 Screen Effects** (D3, D6, D7): Depth of Field with a close third-person camera (only Room 302's first-person view and the views of another place skip it); Bloom Off / Low / Medium / High / Ultra, migrated once; the Otherworld Lens at 70 % (hidden `LensBase`). **SND352 Sound** (Q1): Option 1 > Sound Mono / Stereo / Headphones / Surround (`[Sound] Mode`), the Sound page (Stereo Width, Room Reverb, Night Mode), a smooth pan law, the Mono fold, the Options "No" discard fixed; eleven exe sites in four groups. **Merge rule:** the Sound mode keeper waits while Quick Load from the pause holds the sound, and the music comes back through the game's own path (Night Mode and Mono still apply). Text ids: the MSG_V52 block (V52 29907, MSG_END 29971; SND352 V52 + 0 .. 18, the rest unused); exports unchanged (199).
 - v3.51.0 (2026-11-25, main rig, SH4 Refined Session 22; five sandbox workers (W5 MU351, W4 SN351, W1 TP351, W2 EP351, W3 PT351) merged in that order by the merge agent, `staging/v351_feedback/merge351_tools/MERGE_NOTES.md`; md5 F4D0E4860A15A08170F34AE5F6233BB2 (out_v351; merge 850861C1, then Codex fixes TP351-001 / PT351-001 / PT351-002); **installed 2026-11-26 00:31**; **user QA 2026-11-26: items 1-5 pass** (Forgetful victims still hard to shake: v3.52); rollback `G:/SH4 Mod Archive/2026-11-14/Mod Backups/*before_v3.51.0`): the user's v3.50 QA (`staging/v351_feedback/USER_FEEDBACK_v350.md`). **W5 MU351, the level music in the load list** (QA item 11): the Extra Menu's Storage Chest / Save Game / Load Game no longer bring the level music back (v3.32 - v3.50 called the game's "resume sound" and then its "overlay" pause: full volume for a moment, then 20 %); the pause's own silence goes on (hidden `[ExtraMenu] PauseSound`; `test/pausesound_test.c` 132 checks). **W4 SN351, the first Sniffers** (QA item 4): Subway room 2:2's three event dogs (and their copies) were no source placement; they roll once story flag 130 is set (238 sources, was 235), else stay as placed; a roll of the placement's own type rolls once more (hidden `[Randomizer] MonsterRollAgain`); the native test replays the user's 23 logged rolls exactly (`test/rzmon_sim_test.c` 1 130). **W1 TP351, Ghost Teleport and collision** (QA item 2): never behind an enemy on the other side of collision (a wall, a prop, a turnstile, a ghost in its wall): the next enemy in the cone in the open, else the warp ahead (hidden `GhostTeleportBehindCollision`; `test/gt_sim_test.c` 226). **W2 EP351, Enemy Pursuit inside the room** (QA item 9 failed: v3.50 acted only at doors): chasing monsters give up after 10 / 4 s out of their senses and go back to their own routine by the game's own AI states; victims' ghosts give up when far (2500 / 1500 for 12 / 6 s) or after a 25 / 12 s chase without touching you, then rest 8 / 15 s; one that gave up does not follow through the next door (hidden `PursuitInRoom`; `test/pursuit_room_test.c`). **W3 PT351, the tar portal** (QA item 7): Fade + Portal's portal is the game's own wall portal look (its draws 0x4868B0 / 0x486E80 from Refined's blocks after the game's pass 2, phase 0's step list entry 0x62BC98) with the ghost's own strands; the arriving ghost is held 2.5 s (40 % speed, no grab; hidden `FadeInPortalDraw` / `FadeInHold`; `test/fadein_sim_test.c` 314). **Merge:** a ghost in the tar portal's hold is not judged by Enemy Pursuit (its timers start when the hold ends; it never sets the state of, withdraws the requests of or moves a held ghost; `test/pursuit_room_test.c` TestPortalHold). Text ids: MSG_V51 = MSG_V50 + 64, MSG_END = MSG_V51 + 32 (none used). New exe site: none in code; one data site 0x62BC98 (4 bytes, byte-checked, put back on a failed write; data, so not in SH4WM_Patches, as EntityGate's 0x62BC94 / 0x62BCB0). Exports unchanged (199). No save format change. Tests: 45 native tests, logcheck_test, fontlib_test, check_exports pass; run_tests.py: the known 17 FAIL lines only.
 - v3.50.0 (2026-11-25, main rig, SH4 Refined Session 22; six sandbox workers (W2 RM350, W3 RL350, W6 R302, W1 TP350, W5 EF350, W4 FI350) merged in that order by the merge agent, `staging/v350_feedback/merge350_tools/MERGE_NOTES.md`; md5 B3185A0C0E6BB5AB22C56FD2BC535400 (out_v350; merge E9AA41AB, then Codex fixes TP350-001 / FI350-001); **installed 2026-11-25 18:28; user QA 2026-11-25: items 1-8 and 10 pass, 9 Enemy Pursuit fails (acts only at doors; fixed in v3.51)**): the user's v3.49 QA (`staging/v350_feedback/USER_FEEDBACK_v349.md`). **W2 RM350, Randomizer Monsters** (QA items 4 / 5, "Monster randomizer does not work"; queue "monsters from all worlds"): a game played from saves holds the game's own enemy record of every room the save visited, and v3.49's RZ349-SAVE-001 rule kept every placement with a record SH4 Refined had not written as placed, also a record of the stock monster (the user's log: 7 room loads, 1 of 15 placements changed); now the game's own record of the stock monster in its room is adopted (rolled like a fresh placement, deleted when the roll gives another type, Refined's from then on), records of another type Refined did not write keep RZ349-SAVE-001's protection; new value **All Worlds**; the room line counts the adopted records and why each placement kept its stock type (`test/rzmon_sim_test.c` 1 100 checks). **W3 RL350, Randomizer looks** (QA item 6 "change per room, remove the unlock limiter", item 7): **Eileen Outfit** draws among every companion outfit (no Nurse unlock) and, with Change Each Visit On, again at every room load of her world (at most two rooms in a row alike; the final fight keeps its outfit), through the outfit engine's room-load path; **Ghosts Spots** now shows: v3.49 could swap two victims, moved most 400-600 units, and the game restored a victim from its own record half the time (EnemyGhostReconcile 0x482590); now 800 + away when the room allows, never at another ghost's place, and a standing record of the victim in the room moves with it (pinned / down ones stay) (`test/rzlooks_sim_test.c` 11 101). **W6 R302, Room 302 for Henry and Eileen** (QA item 9): Options > Option 4 > Room 302 (Look Down, Look Up, Look Feel, Walk Speed), taken over from Playable Eileen's Room 302 (its look limits, exact pitch clamp and look easing: sites 0x52DF74 / 0x52DCC6 / 0x52DD14; its walk speed through Movement Speed's own Room 302 operands); inert (rows grey) while Playable Eileen has no SH4PE_Room302Yield export (v1.24.4; PE v1.25.0 accepted `staging/v350_feedback/w6_room302/R302_CONTRACT.md`); new export SH4R_Room302 (@200); seeded from SH4PlayableEileen.ini [Room302] (`test/r302_sim_test.c` 137). **W1 TP350, Ghost Teleport through walls** (QA item 2, A1-A3): the warp ahead looks along her facing and +-10 / +-20 degrees, every 40 u, past the first thing she could not walk straight to, for the nearest standable spot whose floor a route of the room reaches (a flood of the room's floor by the player's own walking rules from its doors and her standing places, built once a room visit: Subway room 2:9's whole map is 2648 cells, 3.8 ms natively); behind the enemy she faces only (inside +-35 degrees), from twice as far (5000 u); the fade-out owns the Action button (v3.49's log: 7 warps called off by an examine); a quota per refusal kind, one line per room visit (`test/gt_sim_test.c` 202). **W5 EF350, Enemies** (C1, C4, C5): Enemies Follow "Victims Only" renamed Victims; Enemy Pursuit Relentless / Normal (default) / Forgetful (enemies lose track of you: out of their senses 10 / 4 s when you leave, downed when you leave, 2 / 1 doors without catching up); followers survive saves and loads (side file save\SH4Refined_follow.dat keyed by the save's enemy block; hooks 0x4FC1A4 / 0x4FC6ED, `[Gameplay] FollowSaveFile`); a load no longer reports a follower that came in after the save as "lost between the rooms" (`test/pursuit_sim_test.c` 88). **W4 FI350, Fade In** (C2, C3): a new Enemies row, `[Gameplay] FadeIn` Off / Fade / Fade + Portal (default): every enemy actor is remembered at its first visible draw of a room visit and one that may fade is drawn by the game's own see-through enemy draw 0x45C880 instead of ModelDraw over 0.8 s (the existing 0x52AEB5 / 0x52AF95 hooks, through a wrapper `ThermDrawFi`; the shadow joins at half in; the arriving victim's placeholder -> ghost take-over keeps the fade); Fade + Portal draws a procedural crimson vortex for each ghost that arrives after the room's first 1.5 s, in the scene pass with the exact depth; never bosses, Wall Men, mm, Wheelchairs, the Patient, Walter, event spawns, dead bodies, cut-scenes or a ghost from the game's own portal (`test/fadein_sim_test.c` 243). The Enemies page: Enemy Copies, Enemies Follow, Enemy Pursuit, Enemy Health Bars, Supply Drops, Revive Enemies, Fade In, Back (8 rows); Option 4 gets the Room 302 folder row (10 rows). Text ids: MSG_V50 = MSG_RZ1 + 32, MSG_END = MSG_V50 + 64 (FI350 V50 + 8 .. 15, EF350 V50 + 16 .. 23, R302 V50 + 32 .. 61; RM350 RZ1 + 5 / + 6). New exe sites: 0x4FC1A4, 0x4FC6ED (5 bytes each, byte-checked, in SH4WM_Patches, on no Playable Eileen hook or cheat table span); R302's three only when Playable Eileen yields. New export SH4R_Room302 (ordinal 200, DATA; 199 exports). No save format change. Tests: 43 native tests, logcheck_test, fontlib_test, check_exports pass; run_tests.py: the known 17 FAIL lines only.

@@ -108,7 +108,7 @@
 #include "ol_words.h"  // v3.53 OL1: the Options words (generated from the plan's layout_data.py; test\ol_words_test.c)
 
 #ifndef SH4WM_VERSION  // a test build may name itself (cl /DSH4WM_VERSION=...)
-#define SH4WM_VERSION "3.61.0"  // v3.61 MERGE: 3.61.0 (the v3.60 QA round, ten parts: SD361 Background Mute follows the device, the follow in 0.5 s, the device opened off the game thread (hidden FrontUnmuteAll / FollowOpenThread, FollowSettle 500); R3361 Refined's first-person redraws fold the head as Playable Eileen's HideHead; FR361 the cut lead through 0x5609FB (hidden CutsceneCutLead), the stairs gain 0x530CAA (hidden StairsHeightRate), the Typewriter paced by the line's time; CT361 controller hot-plug ([Input] PadHotPlug), Lock-On Walk judges each attack; EF361 a ghost let in needs its files (the 18:03 crash), a following downed ghost gets up (hidden FollowDownWait); GX361 Ghost Teleport down over an edge (hidden GhostTeleportEdge), Spirit Vision's filled portal (FadeInSpiritLook 1 / 2 / 0), the hauntings' hearts filled (hidden SpiritHeartFill); TS361 Thermal prints from a run-time atlas under the limb that is down (hidden ThermalPrintShapes / ThermalPrintAnchor), no doubly filtered unpause frame; DF361 a still picture's depth from its heat layer, the probe's read-back test patches; PV361 the shipped preview set with its .cold layer, Thermal hides the preview's ghosts, F7 says Shadows Off; WS361 Display > Cut-scene View (Vanilla Frame / Wide + Bars; 0x4EF867 / 0x4EF7E7 / 0x41D111 / 0x4EFC65, 0x4EFC56 without Menus43; MSG_V61 + 112 .. 117), Room 302's window look-out full width (0x54BC13 / 0x54BB0B, hidden WindowViewWide); MERGE one MSG_V61 block, the pixel checks' read-back test (post.inc RbTpCheck)); v3.60 MERGE: 3.60.0 (the v3.59 QA round, ten parts: PV360 F7 makes your own preview picture SH4Refined_preview_mine.dds / .heat / .spirit (put in place on release; held 2 s = the shipped picture back; v3.59's F7 set copied once, marker PreviewMineV=360; MSG_V58 + 29 .. 31); FQ360 no Filter on the Game Over / results / end-save screens (hidden GameOverFilter), the special filters never below High (hidden FilterStrengthFloor; V60 + 16), Item Shine through see-through models (stencil bit 0x80 at DoF's hook 0x4EFBCA, cleared at the HUD call; hidden ShineSeeThrough); TS360 footprints 12 s, ring 256, prints by type from the bones, the heat redraw on the drawn pose (hidden ThermalPoseKeep), the Conjoined Bodies' metal faintly warm (hidden ThermalBossMetal), its soul fire on bone 10, Spirit Vision's count line bounded per room; HB360 taller, creepier enemy bars with a look per special filter (hidden BarLook); EN360 a pinned ghost's files at the room load, the arm guard 0x482A38 (hidden GhostArmGuard), the bank texture lock guard 0x42AB31 / 0x42AC84 / 0x42AD51 + unlocks (texlock.inc, hidden TextureLockGuard); FI360 Spirit Vision's portal gate, the arriving victim's legs settle, the game's portal textures checked (0x42AAC8); GT360 Ghost Teleport onto the stairs (hidden GhostTeleportStairs); CT360 Lock-On Walk while attacking (0x534C2A, hidden LockOnWalkAttacks); SD360 the sound follows the device, Sound > Audio Device (0x40C10C DirectSoundCreate8; hidden FollowDevice / FollowSettle / AudioDevice; V60 + 128 .. 139); EF360 followers keep their places through a load, the door chase by distance (five hidden Follow* keys); MERGE one MSG_V60 block); v3.59 MERGE: 3.59.0 (the v3.58 QA round, ten parts: PV359 F7 saves the heat / spirit layers with its picture (stamped), the Effects pages lay a picture's layers under Thermal / Spirit Vision, the Shadows page shows a still picture alone; DF359 Depth of Field Ultra (= v3.58 High), Medium / High gentler, no blur in a frame Spirit Vision draws (hidden DofSpirit, marker DofStrengthV=359); TV359 Thermal Vision (ini word Thermal; a named 14-character value), walls hide heat (light grid 0x4EFBDC with the no-depth-write byte; hidden ThermalTrueDepth), boot / heel footprints; FT359 the enemy bars' looks per special filter, no victim bar under Thermal Vision, spirit-blue soul fire in Ghost Teleport's fade (hidden FilterThemes); EN359 bars above each type's head, Walter's long down keeps his bars, the Sword's pinned ghost stays (site 0x465123, hidden PinnedGhostsStay), randomized followers survive a Quick Load; FI359 Reveal Method's portal on the floor, the victim out at its height, spirit-blue tar portals (hidden FadeInSpiritLook); GT359 Ghost Teleport across heights (hidden GhostTeleportHeight 1700); FR359 cut-scenes and Room 302's views at the gameplay rate (cut snap 0x5609FB, the stream clock 0x560A6E, 48 window-view rows + 6 caves; hidden CutsceneRate / ViewRate); CT359 Lock-On Walk (0x534C23, Gameplay > Combat) and the latch release (0x502794, hidden OmniLatch); SD359 the lost-device guard (0x40A1DE / 0x40A797, 0x409691 / 0x409BC5 unless Playable Eileen guards them; hidden LostDeviceGuard), the fault watch (hidden [Log] FaultWhere) and the Direct3D stop (hidden D3DFaultStop); MERGE one Thermal Vision hide rule (ThermHidesCls / ThermHidesBody), the budget's quick go-ahead only in gameplay, OmniLatch read directly, kIniKeys + LockOnWalk; one MSG_V59 block, CT359 V59 + 128 .. 131); v3.58 MERGE: 3.58.0 (the v3.57 QA round, eight parts: SD358 Music / Effects Volume 0 silent (the game's -60 dB floor; the stream 0x2774 kept at its set level, site 0x40B2E7; hidden [Sound] ZeroSilent), Background Mute through the game's Windows sound sessions (hidden SessionMute, the marker file SH4Refined.muted, WM_CLOSE unmutes first); GX358 Shadows Off as the game's Off (the Shadows page preview and Echo's ground discs follow it), the effect budget's quick rules when two powers start at a high rate (hidden [Graphics] EffectBudgetQuick), the rate guard's 1 s window while the budget has nothing left to shed; GT358 Ghost Teleport's clean fade (her body after the actor models, a depth pre-pass and pixel shader 5, site 0x4EF905; Thermal / Spirit Vision fade with her; hidden GhostTeleportFadeDraw); FI358 Reveal Method's portal bigger from more pieces, sticky tar strands about 3 s (hidden FadeInStrandSeconds / FadeInPortalPieces / FadeInStrands); EN358 the randomizer's victims follow through doors, no bar before the game draws an enemy, bars fade with the body, Walter downed keeps his bar + a revive bar; RZ358 Reroll never brings the dead back (Enemies Return alone decides), Extra Enemies' copies drawn by the randomizer (hidden CopyRecordGuard); PV358 Effects > Preview Off / Stock / Live (the stock picture a file, SH4Refined_preview_stock.dds), Filter Strength Low / Medium / High / Ultra, the Depth of Field > folder (Effects 11 rows), the preview's heat bodies write depth; MN358 one value box per page (both arrows still for every value, the bar arrows 0x5256B6 / 0x5256E2, the pause Camera page's ">"; hidden [Options] ValueBox), Reveal Method, Ultra, the Extra Enemies and Item Stacks lines; MERGE GvOverride keeps PV358's depth write and GT358's pre-pass, FiInit keeps FI358's keys and MN358's label; one MSG_V58 block, PV358 V58 + 16 .. 28); v3.57 OLP1: 3.57.0 (the Options Layout session's pass 1: 48 rows re-worded, Turn or Strafe, Reroll, Quick Charge x1.5 / x2 / x3 (the ini words unchanged), 16 EXTRA texts, the Player folder row's own line)  // v3.56 MERGE: 3.56.0 (SD356 Sound: Background Mute / Play (the buffers' global focus, four one-byte sites), an inaudible keep-awake tone, a device watch that says when a restart is needed; FR356 the final room's contraption and spear spot follow the frame rate (three sites), the rate guard 180 -> 120 -> 60 when the play frames run late (hidden [Window] RateGuard); PW356 After Shock dims the copies over her in the Shoulder camera (hidden AfterImageOtsFade 30), the effect budget's high-rate fallback (two spark levels first: v3.55's levels 1 - 9 are 3 - 11; hidden EffectBudgetHighRate); PV356 the Effects page's preview: the pause keeps Thermal's heat and Spirit Vision's ghosts, Refined's own scene with no paused game ([ScreenEffects] PreviewScene, PreviewLayers); MN356 a click opens a folder row (hidden [Options] FolderClick), every value its own line (vlines.inc), the pause row Eileen, each pause row drawn once (hidden [ExtraMenu] StockShadow); RI356 the Randomizer: Specials (turned round), Room 302 Items Off / Shuffle / Random, Reroll Visits By Room / By World, no Seed / New Seed rows (the seed in small type), no "Next room."; ER356 Enemies Return Off / By Room / By World (the Tremer site 0x48ACE5, hidden ReturnTremers); RE356 Enemies Off / Same World / All Worlds (+ the victims' ghosts), Spawn Site Off / On; MERGE ONE world-visit rule (worldvisit_sim.h: the game's own load signal, gEnemyManager.stage -2 after a save's apply, ER356's kinds + RI356's visit serials, one WvOnRoomLoad in EnmWrap; Spawn Site on RzVisitSalt), the rate guard waits for the budget only while it can still shed (BgRateMayStepNow), a pause capture is no late frame for either (PvCapNew), the page strip shares the folder click's refusal (FcBusy); the MSG_V56 block, MN356 V56 + 0 .. 15, SD356 + 112 .. 115); v3.55 OL56: 3.55.0 (the Options layout, rounds R5 + R6: the stock rows on their plan pages (the sound three on Sound, Music / Effects Volume by name through the one exe patch 0x525672 (the bar test by the record's input), Invert Look / Head Bob / Left / Right in Controls > Room 302, the Subtitles / Film Grain / Shadows switches row 0 of their folders (pure folders), Blood Colour on Gameplay; Renderer back on Display, Menu Font / Start-Up on Interface, Interface > Pause Menu again; every page at the plan's count, 10 rows at most); hidden [Options] StockMoves=0 = v3.54's interim layout; the pause Extra Menu's Eileen Outfit and its Camera page in the Options names; one text block MSG_V55; no ini key or written value changes)  // v3.54 OL34: 3.54.0 (the Options layout, rounds R3 + R4: the six pages Display, Controls, Interface, Sound, Effects, Gameplay and their folders (PLAN section 6's ids, LP_MAX 22, a third level Controls > Camera > Steering); Option 5 = Gameplay with Player / Combat / Items / Enemies / Powers / Randomizer; Option 4's rows on Display / Controls > Camera / Room 302; Option 6 = Interface > Menus with Menu Font and Start-Up; Screen Effects = the top page Effects with Film Grain > and Shadows >; v3.52's Sound page = top page 3; the stock rows stay on their stock pages until R5 (PLAN section 4's fallbacks: 11 rows at most); every row keeps its record, ini key and words; one text block MSG_V54; no new exe site)  // // v3.53 MERGE: 3.53.0 (the Options layout, rounds R1 + R2: OL1 every Options label, value and description in the plan's words on the rows where they are (ol_words.h from layout_data.py; stock rows renamed through Refined's copies of their records, BGM / SE Volume keep their labels; page titles are plain names; no ini key or word changes); OL2 the look: a page strip under the title, a blue triangle on folder rows, "Parent > Page" titles on hidden pages, the dependent rows grey and inert while their switch is off with the reason first, the glyph lines (hidden [Options] Look); MERGE the grey line is one line of at most 52 characters (the reason, then the row's own line, else the reason alone), the reasons and crumbs read OL1's names, titles are taken whole, value-less rows are not measured; one MSG_V53 block, OL1 V53 + 0 .. 89 / 400 .. 409 / 420, OL2 + 512 .. 551; no new exe site); v3.52 MERGE: 3.52.0 (SH352 Shadows: the Darkness row 25 -> 100 % (Left lighter), a reason logged for every composite that is not soft (4:1F and cut-scene 0x43 have no real-time shadow in the game); EP352 Enemy Pursuit: Forgetful's victims' ghosts give up at 1200 u / 3 s, after 8 s or 3 s out of sight, both levels keep a ghost calm after its rest and set its dives back; HB352 Enemy Health Bars only for enemies the game draws in the room, a boss's bar at any distance; TP352 Ghost Teleport: every landing proven by her body and the floor map, freed from a wall after a warp; QL352 the Extra Menu's Quick Load inside the pause (hidden [ExtraMenu] QuickLoadInPause); FX352 Depth of Field with a close camera, Bloom Off / Low / Medium / High / Ultra (migrated once), the Otherworld Lens at 70 % (hidden LensBase); SND352 Sound: Mono / Stereo / Headphones / Surround, the Sound page (Stereo Width, Room Reverb, Night Mode), eleven exe sites; MERGE the sound keeper waits while Quick Load from the pause holds the sound (sound_sim.h SndKeepStep); the MSG_V52 block, SND352 V52 + 0 .. 18); v3.51 MERGE: 3.51.0 (MU351 the level music stays paused in the Extra Menu's Storage Chest / Save Game / Load Game (hidden [ExtraMenu] PauseSound); SN351 Randomizer Monsters: the Subway's first Sniffer Dogs (room 2:2's event dogs) roll once story flag 130 is set, a roll of the own type rolls once more (hidden [Randomizer] MonsterRollAgain); TP351 Ghost Teleport never behind an enemy on the other side of collision (hidden GhostTeleportBehindCollision); EP351 Enemy Pursuit inside the room: monsters give up after 10 / 4 s unsensed, victims' ghosts when far or after a long chase, then rest (hidden PursuitInRoom); PT351 Fade + Portal's tar portal: the game's own wall-portal draws and the ghost's own strands (data site 0x62BC98), the arriving ghost held 2.5 s (hidden FadeInPortalDraw / FadeInHold); MERGE a ghost in the tar portal's hold is not judged by Enemy Pursuit (its timers start when the hold ends); the MSG_V51 text block, none used); v3.50 MERGE: 3.50.0 (RM350 Randomizer Monsters: a save's own stock records are adopted and rolled (This World now works in a save-based game) + the All Worlds value; RL350 Eileen Outfit: every companion outfit, a draw per room load (at most two rooms alike, the final fight keeps its outfit), Ghosts Spots 800 + away, never at another ghost's place, their records moved with them; R302 Room 302's look / walk rows for Henry and Eileen (Option 4 > Room 302, export SH4R_Room302 @200; the hand-over with Playable Eileen: inert until PE v1.25.0 yields, its look sites 0x52DF74 / 0x52DCC6 / 0x52DD14 only then); TP350 Ghost Teleport behind the enemy she faces only, from 5000, and ahead through walls onto reachable floor; EF350 Enemies Follow "Victims" (was Victims Only), Enemy Pursuit Relentless / Normal / Forgetful, the followers kept across a save / load (side file; 0x4FC1A4 / 0x4FC6ED); FI350 Fade In: monsters and victims fade in over 0.8 s, arriving ghosts from a blood portal; the MSG_V50 text block); v3.49 MERGE: 3.49.0 (GT349 Ghost Teleport held = continuous warps after each fade-in, no cooldown, never across or into a walk-in event zone, no warp at a door / room change / fade / script; SH349 Shadow Darkness on the Tremers' wall shadows ([Shadows] TremerShadows, hook 0x45F4CA); SB349 the save / load list's highlight bar in the game's blue ([SaveBanks] ListBar, 11 bytes at 0x56FDCF) + the pointer kept on the Bank row; LK349 [Input] OmniLook: Room 302's analog right-stick look; EF349 Enemies Follow Victims Only (values 0 Off / 1 Monsters / 2 Victims Only / 3 Monsters + Victims); RZ349 Randomizer Monsters Off / This Room / This World + the save filter 0x465468; RZ349L Randomizer Eileen Outfit (companion) and Ghosts Spots; the MSG_RZ1 text block); v3.48 MERGE: 3.48.0 (OM348 Option 2's row is Omni-Directional Movement Off / On, On = v3.47's Analog, Direction removed and migrated to On; SB348 the save list's Bank row: Left / Right 1 bank, Q / E and the shoulders 10 banks (round 2: not the triggers), the mouse held on an arrow repeats, one log line per settled change; RZ348 the Randomizer folder on Option 5: Seed, New Seed, Items Off / Shuffle / Random, Keep Specials, Room 302; round 2: weapons in the pool, the pickup looks like its new item, Change Each Visit); v3.47 MERGE: 3.47.0 (PX347 the pixel checks read each cell at its centre + the source, DF347 the depth of field eases in, SB347 the save list's Bank row in the Menu Font + clickable arrows, CT347 Stick Movement on Option 2 (Control) + SH4R_StickAmount export 199 + the focus-loss line, RG347 Refined's own Regeneration); v3.46 OM346 (Stick Movement: 360-degree / analog left stick); v3.45 MERGE (QS345 the player texts + DoF Low / Medium / High + items log once, RB345 a read back that works under dgVoodoo2); v3.44 MERGE (CS344 shader forms + pixel check + Bloom Very High, DF344 DoF alignment + Screen Effects rows + lighter panels, GT344 Run+Action / Richard fade / forward warp, FN344 Menu Font row + 16-bit renderer removed); v3.43 MERGE: 3.43.0 (SH343 shadow c1 read-back + Darkness 40 / 25 %, GT343 Ghost Teleport, QC343 Quick Charge (replaces Tireless; export 198), DF343 Depth of Field, PP343 Bloom / Colour Grading / Otherworld Lens, FN343 HD menu font); v3.42 MERGE (EG342 2D pixel alignment + edge quads, SM342 Room 302 DP off / Curse Meter Off-On / shadow Darkness / peep gate); v3.41 MERGE: 3.41.0 (SH341 one Soft + pause picture on the GPU, EN341 ghost copies, VW341 window views / edges, DP341 Death Presence gate); v3.40 MERGE: 3.40.0 (SH340 shadows + LG340 logs); v3.39 PR339: 3.39.0; v3.39 PR339 (Presentation clean-up, Renderer, Opening, F7 preview); v3.38.1 HF3381: 3.38.1; v3.38.1 HF3381 (the curse meter fades under Hide Gauge: no wake on a drift); v3.38 MERGE: 3.38.0 (HB338 + EN338 + DR338; v3.37 MERGE: 3.37.0, MN337 + INV337 + CP337; v3.36.1 TL3361: 3.36.1; v3.36 MERGE: 3.36.0; v3.35.1 HF3351: 3.35.1; v3.35 W0: 3.35.0; v3.34 PEC334: 3.34.0; v3.33 LOG333: 3.33.0; v3.32 MERGE: 3.32.0; v3.31 MERGE: 3.31.0; v3.30 MERGE: 3.30.0; v3.29 merge: was still "3.27.2" in v3.28.0)
+#define SH4WM_VERSION "3.62.0"  // v3.62 MERGE: 3.62.0 (the v3.61 QA round, twelve parts: DS362 the monitor list follows monitors plugged in or out (WM_DISPLAYCHANGE / WM_DEVICECHANGE + a 1 s check; the Monitor row always there, grey with one), the pause picture keeps its shape (hidden PauseShapeFix), the session end line at WM_CLOSE / WM_ENDSESSION; FR362 cut-scene camera changes at 60 / 120 / 180 (512 channels, the pair from its first picture, the relative hold; hidden CutsceneCutFirst / CutsceneCutRel), Henry on stairs at 120 / 180 (0x534E78, hidden StairsRunRate); TS362 Thermal prints behind see-through models and paused with the game (hidden ThermalPrintSeeThrough / ThermalPrintPause); HB362 enemy bars behind the player and the companions (stencil 0x40 / 0x20 / 0x10 at 0x4EFBCA; hidden BarBodies); PV362 the preview picture's drawn shadows ("PVSH"), DoF Cut-scenes no blur on the Effects pages; SK362 the Spirit Vision key (Gameplay > Powers: Spirit Key / Duration / Cooldown; MSG_V62 + 144 .. 159); AI362 followers face you, the wander watch and unstick, five per-tick rolls follow the rate (0x49AAC1 / 0x4B093F / 0x4B0A1F / 0x4CACF3 / 0x4CAD3A; hidden RateRolls); EN362 pinned copies stay pinned (save\SH4Refined_pins.dat; hidden PinnedCopiesStay), ghosts' copies draw their types (hidden GhostCopies); HY362 Henry's first-person body in Room 302 (Controls > Room 302 > Henry's Body; export SH4R_Room302Body @201; ten sites only without Playable Eileen); MN362 wide menus (ambient sides, the title / Options backdrop 4:3; hidden MenuBackdrop); WS362 ambient cut-scene sides, Cut-scene View No Bars / Black Bars, the window look-out at the full pan (hidden WindowViewPan; MSG_V62 + 0 .. 6); HL362 the Saint Medallion's ward and the Holy Candle's mist under Spirit Vision, the candle hot under Thermal (hidden HolyLook / HolyHeat); MERGE one MSG_V62 block, one Display row Wide Sides for both sides (CutsceneSides + MenuSides), kIniKeys + CutsceneSides); v3.61 MERGE: 3.61.0 (the v3.60 QA round, ten parts: SD361 Background Mute follows the device, the follow in 0.5 s, the device opened off the game thread (hidden FrontUnmuteAll / FollowOpenThread, FollowSettle 500); R3361 Refined's first-person redraws fold the head as Playable Eileen's HideHead; FR361 the cut lead through 0x5609FB (hidden CutsceneCutLead), the stairs gain 0x530CAA (hidden StairsHeightRate), the Typewriter paced by the line's time; CT361 controller hot-plug ([Input] PadHotPlug), Lock-On Walk judges each attack; EF361 a ghost let in needs its files (the 18:03 crash), a following downed ghost gets up (hidden FollowDownWait); GX361 Ghost Teleport down over an edge (hidden GhostTeleportEdge), Spirit Vision's filled portal (FadeInSpiritLook 1 / 2 / 0), the hauntings' hearts filled (hidden SpiritHeartFill); TS361 Thermal prints from a run-time atlas under the limb that is down (hidden ThermalPrintShapes / ThermalPrintAnchor), no doubly filtered unpause frame; DF361 a still picture's depth from its heat layer, the probe's read-back test patches; PV361 the shipped preview set with its .cold layer, Thermal hides the preview's ghosts, F7 says Shadows Off; WS361 Display > Cut-scene View (Vanilla Frame / Wide + Bars; 0x4EF867 / 0x4EF7E7 / 0x41D111 / 0x4EFC65, 0x4EFC56 without Menus43; MSG_V61 + 112 .. 117), Room 302's window look-out full width (0x54BC13 / 0x54BB0B, hidden WindowViewWide); MERGE one MSG_V61 block, the pixel checks' read-back test (post.inc RbTpCheck)); v3.60 MERGE: 3.60.0 (the v3.59 QA round, ten parts: PV360 F7 makes your own preview picture SH4Refined_preview_mine.dds / .heat / .spirit (put in place on release; held 2 s = the shipped picture back; v3.59's F7 set copied once, marker PreviewMineV=360; MSG_V58 + 29 .. 31); FQ360 no Filter on the Game Over / results / end-save screens (hidden GameOverFilter), the special filters never below High (hidden FilterStrengthFloor; V60 + 16), Item Shine through see-through models (stencil bit 0x80 at DoF's hook 0x4EFBCA, cleared at the HUD call; hidden ShineSeeThrough); TS360 footprints 12 s, ring 256, prints by type from the bones, the heat redraw on the drawn pose (hidden ThermalPoseKeep), the Conjoined Bodies' metal faintly warm (hidden ThermalBossMetal), its soul fire on bone 10, Spirit Vision's count line bounded per room; HB360 taller, creepier enemy bars with a look per special filter (hidden BarLook); EN360 a pinned ghost's files at the room load, the arm guard 0x482A38 (hidden GhostArmGuard), the bank texture lock guard 0x42AB31 / 0x42AC84 / 0x42AD51 + unlocks (texlock.inc, hidden TextureLockGuard); FI360 Spirit Vision's portal gate, the arriving victim's legs settle, the game's portal textures checked (0x42AAC8); GT360 Ghost Teleport onto the stairs (hidden GhostTeleportStairs); CT360 Lock-On Walk while attacking (0x534C2A, hidden LockOnWalkAttacks); SD360 the sound follows the device, Sound > Audio Device (0x40C10C DirectSoundCreate8; hidden FollowDevice / FollowSettle / AudioDevice; V60 + 128 .. 139); EF360 followers keep their places through a load, the door chase by distance (five hidden Follow* keys); MERGE one MSG_V60 block); v3.59 MERGE: 3.59.0 (the v3.58 QA round, ten parts: PV359 F7 saves the heat / spirit layers with its picture (stamped), the Effects pages lay a picture's layers under Thermal / Spirit Vision, the Shadows page shows a still picture alone; DF359 Depth of Field Ultra (= v3.58 High), Medium / High gentler, no blur in a frame Spirit Vision draws (hidden DofSpirit, marker DofStrengthV=359); TV359 Thermal Vision (ini word Thermal; a named 14-character value), walls hide heat (light grid 0x4EFBDC with the no-depth-write byte; hidden ThermalTrueDepth), boot / heel footprints; FT359 the enemy bars' looks per special filter, no victim bar under Thermal Vision, spirit-blue soul fire in Ghost Teleport's fade (hidden FilterThemes); EN359 bars above each type's head, Walter's long down keeps his bars, the Sword's pinned ghost stays (site 0x465123, hidden PinnedGhostsStay), randomized followers survive a Quick Load; FI359 Reveal Method's portal on the floor, the victim out at its height, spirit-blue tar portals (hidden FadeInSpiritLook); GT359 Ghost Teleport across heights (hidden GhostTeleportHeight 1700); FR359 cut-scenes and Room 302's views at the gameplay rate (cut snap 0x5609FB, the stream clock 0x560A6E, 48 window-view rows + 6 caves; hidden CutsceneRate / ViewRate); CT359 Lock-On Walk (0x534C23, Gameplay > Combat) and the latch release (0x502794, hidden OmniLatch); SD359 the lost-device guard (0x40A1DE / 0x40A797, 0x409691 / 0x409BC5 unless Playable Eileen guards them; hidden LostDeviceGuard), the fault watch (hidden [Log] FaultWhere) and the Direct3D stop (hidden D3DFaultStop); MERGE one Thermal Vision hide rule (ThermHidesCls / ThermHidesBody), the budget's quick go-ahead only in gameplay, OmniLatch read directly, kIniKeys + LockOnWalk; one MSG_V59 block, CT359 V59 + 128 .. 131); v3.58 MERGE: 3.58.0 (the v3.57 QA round, eight parts: SD358 Music / Effects Volume 0 silent (the game's -60 dB floor; the stream 0x2774 kept at its set level, site 0x40B2E7; hidden [Sound] ZeroSilent), Background Mute through the game's Windows sound sessions (hidden SessionMute, the marker file SH4Refined.muted, WM_CLOSE unmutes first); GX358 Shadows Off as the game's Off (the Shadows page preview and Echo's ground discs follow it), the effect budget's quick rules when two powers start at a high rate (hidden [Graphics] EffectBudgetQuick), the rate guard's 1 s window while the budget has nothing left to shed; GT358 Ghost Teleport's clean fade (her body after the actor models, a depth pre-pass and pixel shader 5, site 0x4EF905; Thermal / Spirit Vision fade with her; hidden GhostTeleportFadeDraw); FI358 Reveal Method's portal bigger from more pieces, sticky tar strands about 3 s (hidden FadeInStrandSeconds / FadeInPortalPieces / FadeInStrands); EN358 the randomizer's victims follow through doors, no bar before the game draws an enemy, bars fade with the body, Walter downed keeps his bar + a revive bar; RZ358 Reroll never brings the dead back (Enemies Return alone decides), Extra Enemies' copies drawn by the randomizer (hidden CopyRecordGuard); PV358 Effects > Preview Off / Stock / Live (the stock picture a file, SH4Refined_preview_stock.dds), Filter Strength Low / Medium / High / Ultra, the Depth of Field > folder (Effects 11 rows), the preview's heat bodies write depth; MN358 one value box per page (both arrows still for every value, the bar arrows 0x5256B6 / 0x5256E2, the pause Camera page's ">"; hidden [Options] ValueBox), Reveal Method, Ultra, the Extra Enemies and Item Stacks lines; MERGE GvOverride keeps PV358's depth write and GT358's pre-pass, FiInit keeps FI358's keys and MN358's label; one MSG_V58 block, PV358 V58 + 16 .. 28); v3.57 OLP1: 3.57.0 (the Options Layout session's pass 1: 48 rows re-worded, Turn or Strafe, Reroll, Quick Charge x1.5 / x2 / x3 (the ini words unchanged), 16 EXTRA texts, the Player folder row's own line)  // v3.56 MERGE: 3.56.0 (SD356 Sound: Background Mute / Play (the buffers' global focus, four one-byte sites), an inaudible keep-awake tone, a device watch that says when a restart is needed; FR356 the final room's contraption and spear spot follow the frame rate (three sites), the rate guard 180 -> 120 -> 60 when the play frames run late (hidden [Window] RateGuard); PW356 After Shock dims the copies over her in the Shoulder camera (hidden AfterImageOtsFade 30), the effect budget's high-rate fallback (two spark levels first: v3.55's levels 1 - 9 are 3 - 11; hidden EffectBudgetHighRate); PV356 the Effects page's preview: the pause keeps Thermal's heat and Spirit Vision's ghosts, Refined's own scene with no paused game ([ScreenEffects] PreviewScene, PreviewLayers); MN356 a click opens a folder row (hidden [Options] FolderClick), every value its own line (vlines.inc), the pause row Eileen, each pause row drawn once (hidden [ExtraMenu] StockShadow); RI356 the Randomizer: Specials (turned round), Room 302 Items Off / Shuffle / Random, Reroll Visits By Room / By World, no Seed / New Seed rows (the seed in small type), no "Next room."; ER356 Enemies Return Off / By Room / By World (the Tremer site 0x48ACE5, hidden ReturnTremers); RE356 Enemies Off / Same World / All Worlds (+ the victims' ghosts), Spawn Site Off / On; MERGE ONE world-visit rule (worldvisit_sim.h: the game's own load signal, gEnemyManager.stage -2 after a save's apply, ER356's kinds + RI356's visit serials, one WvOnRoomLoad in EnmWrap; Spawn Site on RzVisitSalt), the rate guard waits for the budget only while it can still shed (BgRateMayStepNow), a pause capture is no late frame for either (PvCapNew), the page strip shares the folder click's refusal (FcBusy); the MSG_V56 block, MN356 V56 + 0 .. 15, SD356 + 112 .. 115); v3.55 OL56: 3.55.0 (the Options layout, rounds R5 + R6: the stock rows on their plan pages (the sound three on Sound, Music / Effects Volume by name through the one exe patch 0x525672 (the bar test by the record's input), Invert Look / Head Bob / Left / Right in Controls > Room 302, the Subtitles / Film Grain / Shadows switches row 0 of their folders (pure folders), Blood Colour on Gameplay; Renderer back on Display, Menu Font / Start-Up on Interface, Interface > Pause Menu again; every page at the plan's count, 10 rows at most); hidden [Options] StockMoves=0 = v3.54's interim layout; the pause Extra Menu's Eileen Outfit and its Camera page in the Options names; one text block MSG_V55; no ini key or written value changes)  // v3.54 OL34: 3.54.0 (the Options layout, rounds R3 + R4: the six pages Display, Controls, Interface, Sound, Effects, Gameplay and their folders (PLAN section 6's ids, LP_MAX 22, a third level Controls > Camera > Steering); Option 5 = Gameplay with Player / Combat / Items / Enemies / Powers / Randomizer; Option 4's rows on Display / Controls > Camera / Room 302; Option 6 = Interface > Menus with Menu Font and Start-Up; Screen Effects = the top page Effects with Film Grain > and Shadows >; v3.52's Sound page = top page 3; the stock rows stay on their stock pages until R5 (PLAN section 4's fallbacks: 11 rows at most); every row keeps its record, ini key and words; one text block MSG_V54; no new exe site)  // // v3.53 MERGE: 3.53.0 (the Options layout, rounds R1 + R2: OL1 every Options label, value and description in the plan's words on the rows where they are (ol_words.h from layout_data.py; stock rows renamed through Refined's copies of their records, BGM / SE Volume keep their labels; page titles are plain names; no ini key or word changes); OL2 the look: a page strip under the title, a blue triangle on folder rows, "Parent > Page" titles on hidden pages, the dependent rows grey and inert while their switch is off with the reason first, the glyph lines (hidden [Options] Look); MERGE the grey line is one line of at most 52 characters (the reason, then the row's own line, else the reason alone), the reasons and crumbs read OL1's names, titles are taken whole, value-less rows are not measured; one MSG_V53 block, OL1 V53 + 0 .. 89 / 400 .. 409 / 420, OL2 + 512 .. 551; no new exe site); v3.52 MERGE: 3.52.0 (SH352 Shadows: the Darkness row 25 -> 100 % (Left lighter), a reason logged for every composite that is not soft (4:1F and cut-scene 0x43 have no real-time shadow in the game); EP352 Enemy Pursuit: Forgetful's victims' ghosts give up at 1200 u / 3 s, after 8 s or 3 s out of sight, both levels keep a ghost calm after its rest and set its dives back; HB352 Enemy Health Bars only for enemies the game draws in the room, a boss's bar at any distance; TP352 Ghost Teleport: every landing proven by her body and the floor map, freed from a wall after a warp; QL352 the Extra Menu's Quick Load inside the pause (hidden [ExtraMenu] QuickLoadInPause); FX352 Depth of Field with a close camera, Bloom Off / Low / Medium / High / Ultra (migrated once), the Otherworld Lens at 70 % (hidden LensBase); SND352 Sound: Mono / Stereo / Headphones / Surround, the Sound page (Stereo Width, Room Reverb, Night Mode), eleven exe sites; MERGE the sound keeper waits while Quick Load from the pause holds the sound (sound_sim.h SndKeepStep); the MSG_V52 block, SND352 V52 + 0 .. 18); v3.51 MERGE: 3.51.0 (MU351 the level music stays paused in the Extra Menu's Storage Chest / Save Game / Load Game (hidden [ExtraMenu] PauseSound); SN351 Randomizer Monsters: the Subway's first Sniffer Dogs (room 2:2's event dogs) roll once story flag 130 is set, a roll of the own type rolls once more (hidden [Randomizer] MonsterRollAgain); TP351 Ghost Teleport never behind an enemy on the other side of collision (hidden GhostTeleportBehindCollision); EP351 Enemy Pursuit inside the room: monsters give up after 10 / 4 s unsensed, victims' ghosts when far or after a long chase, then rest (hidden PursuitInRoom); PT351 Fade + Portal's tar portal: the game's own wall-portal draws and the ghost's own strands (data site 0x62BC98), the arriving ghost held 2.5 s (hidden FadeInPortalDraw / FadeInHold); MERGE a ghost in the tar portal's hold is not judged by Enemy Pursuit (its timers start when the hold ends); the MSG_V51 text block, none used); v3.50 MERGE: 3.50.0 (RM350 Randomizer Monsters: a save's own stock records are adopted and rolled (This World now works in a save-based game) + the All Worlds value; RL350 Eileen Outfit: every companion outfit, a draw per room load (at most two rooms alike, the final fight keeps its outfit), Ghosts Spots 800 + away, never at another ghost's place, their records moved with them; R302 Room 302's look / walk rows for Henry and Eileen (Option 4 > Room 302, export SH4R_Room302 @200; the hand-over with Playable Eileen: inert until PE v1.25.0 yields, its look sites 0x52DF74 / 0x52DCC6 / 0x52DD14 only then); TP350 Ghost Teleport behind the enemy she faces only, from 5000, and ahead through walls onto reachable floor; EF350 Enemies Follow "Victims" (was Victims Only), Enemy Pursuit Relentless / Normal / Forgetful, the followers kept across a save / load (side file; 0x4FC1A4 / 0x4FC6ED); FI350 Fade In: monsters and victims fade in over 0.8 s, arriving ghosts from a blood portal; the MSG_V50 text block); v3.49 MERGE: 3.49.0 (GT349 Ghost Teleport held = continuous warps after each fade-in, no cooldown, never across or into a walk-in event zone, no warp at a door / room change / fade / script; SH349 Shadow Darkness on the Tremers' wall shadows ([Shadows] TremerShadows, hook 0x45F4CA); SB349 the save / load list's highlight bar in the game's blue ([SaveBanks] ListBar, 11 bytes at 0x56FDCF) + the pointer kept on the Bank row; LK349 [Input] OmniLook: Room 302's analog right-stick look; EF349 Enemies Follow Victims Only (values 0 Off / 1 Monsters / 2 Victims Only / 3 Monsters + Victims); RZ349 Randomizer Monsters Off / This Room / This World + the save filter 0x465468; RZ349L Randomizer Eileen Outfit (companion) and Ghosts Spots; the MSG_RZ1 text block); v3.48 MERGE: 3.48.0 (OM348 Option 2's row is Omni-Directional Movement Off / On, On = v3.47's Analog, Direction removed and migrated to On; SB348 the save list's Bank row: Left / Right 1 bank, Q / E and the shoulders 10 banks (round 2: not the triggers), the mouse held on an arrow repeats, one log line per settled change; RZ348 the Randomizer folder on Option 5: Seed, New Seed, Items Off / Shuffle / Random, Keep Specials, Room 302; round 2: weapons in the pool, the pickup looks like its new item, Change Each Visit); v3.47 MERGE: 3.47.0 (PX347 the pixel checks read each cell at its centre + the source, DF347 the depth of field eases in, SB347 the save list's Bank row in the Menu Font + clickable arrows, CT347 Stick Movement on Option 2 (Control) + SH4R_StickAmount export 199 + the focus-loss line, RG347 Refined's own Regeneration); v3.46 OM346 (Stick Movement: 360-degree / analog left stick); v3.45 MERGE (QS345 the player texts + DoF Low / Medium / High + items log once, RB345 a read back that works under dgVoodoo2); v3.44 MERGE (CS344 shader forms + pixel check + Bloom Very High, DF344 DoF alignment + Screen Effects rows + lighter panels, GT344 Run+Action / Richard fade / forward warp, FN344 Menu Font row + 16-bit renderer removed); v3.43 MERGE: 3.43.0 (SH343 shadow c1 read-back + Darkness 40 / 25 %, GT343 Ghost Teleport, QC343 Quick Charge (replaces Tireless; export 198), DF343 Depth of Field, PP343 Bloom / Colour Grading / Otherworld Lens, FN343 HD menu font); v3.42 MERGE (EG342 2D pixel alignment + edge quads, SM342 Room 302 DP off / Curse Meter Off-On / shadow Darkness / peep gate); v3.41 MERGE: 3.41.0 (SH341 one Soft + pause picture on the GPU, EN341 ghost copies, VW341 window views / edges, DP341 Death Presence gate); v3.40 MERGE: 3.40.0 (SH340 shadows + LG340 logs); v3.39 PR339: 3.39.0; v3.39 PR339 (Presentation clean-up, Renderer, Opening, F7 preview); v3.38.1 HF3381: 3.38.1; v3.38.1 HF3381 (the curse meter fades under Hide Gauge: no wake on a drift); v3.38 MERGE: 3.38.0 (HB338 + EN338 + DR338; v3.37 MERGE: 3.37.0, MN337 + INV337 + CP337; v3.36.1 TL3361: 3.36.1; v3.36 MERGE: 3.36.0; v3.35.1 HF3351: 3.35.1; v3.35 W0: 3.35.0; v3.34 PEC334: 3.34.0; v3.33 LOG333: 3.33.0; v3.32 MERGE: 3.32.0; v3.31 MERGE: 3.31.0; v3.30 MERGE: 3.30.0; v3.29 merge: was still "3.27.2" in v3.28.0)
 #endif
 
 static HMODULE g_self;
@@ -374,6 +374,8 @@ static const KeyInfo kIniKeys[] = {
     { "Window", "AspectMenu", "1", "Aspect Ratio (4:3, 16:10, 16:9, 21:9, 32:9) in Options, 3D view right at every size. 1 means on, 0 means off." },
     { "Window", "Menus43", "1", "Menus, text, HUD and movies stay 4:3 in the middle in wide shapes. 1 means on, 0 means off." },
     { "Window", "MenuPillars", "1", "Black sides beside full-screen pictures (memos, Scrap Book, map, save / load screens) in wide shapes. 1 means on, 0 means off." },
+    { "Window", "CutsceneSides", "Ambient", "Wide Sides (Options > Display > Wide Sides), the cut-scene half: Ambient = beside a real-time cut-scene narrower than the screen the picture's own edge, mirrored, blurred and darkened; Black = v3.61's black sides. 1 / 0 read too. The row writes MenuSides too." },  // v3.62 MERGE (WS362's key of the Wide Sides row)
+    { "Window", "MenuSides", "Ambient", "The sides beside those pictures and the title / Options picture in wide shapes: Ambient (the picture's own edge, mirrored and darkened) or Black. 1 / 0 read too." },  // v3.62 MN362
     { "Window", "Menus43Log", "0", "Diagnostic: the log names each new full-width 2D draw once. 1 means on, 0 means off." },
     // v3.39 PR339: [Graphics] VSync / AntiAliasing / Anisotropic (v3.12.0) and PerfOverlay (v3.37, now hidden) left this table
     { "Subtitles", "Size", "Normal", "Subtitle size: Small, Normal (the game's), Large or Huge. Long lines are fitted to the screen." },
@@ -426,6 +428,12 @@ static const KeyInfo kIniKeys[] = {
     { "Room302", "LookUpLimit", "85", "How far up Room 302's first-person view looks, in degrees (Look Up): 0 (the game's 25), 35, 45, 60, 70, 80 or 85. First start: Playable Eileen's own value." },  // v3.50 R302
     { "Room302", "LookFeel", "1", "Look Feel: Room 302's first-person turns and tilts ease in and out (0 = Off, the game's own; 0.5, 1, 1.5 or 2: longer). First start: Playable Eileen's Feel." },  // v3.50 R302
     { "Room302", "WalkSpeed", "0.65", "Room 302's walking speed, times the game's (and Movement Speed): 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.9, 1 (the game's), 1.1 or 1.2. First start: Playable Eileen's own value." },  // v3.50 R302
+    { "Room302", "HenryBody", "1", "Henry's first-person body in Room 302 (Options > Controls > Room 302 > Henry's Body): 1 = you see his body and his walk when you look down, 0 = none (the game's). Without Playable Eileen through SH4 Refined's own sites; with Playable Eileen 1.26 or later through its sites while it is Off (its [Room302] HandOver=1)." },  // v3.62 HY362
+    { "Room302", "HenryHideHead", "1", "Henry's Body > Hide Head: 1 folds his head away from the view (0 draws it)." },  // v3.62 HY362
+    { "Room302", "HenryEyeHeight", "332", "Henry's Body > Eye Height: the camera above the floor while his body is on: 0 (the game's 300), 312, 322, 332, 342 or 352." },  // v3.62 HY362
+    { "Room302", "HenryBodyBack", "0", "Henry's Body > Camera Ahead: how far the eye sits ahead of his neck: 0, 5, 10, 15, 20, 30 or 40." },  // v3.62 HY362
+    { "Room302", "HenryBodyDown", "0", "Henry's Body > Body Down: lowers his body under the eye: -10, -5, 0, 5, 10 or 20." },  // v3.62 HY362
+    { "Room302", "HenryNearClip", "12", "Henry's Body > Near Clip: the closest distance drawn while his body shows: 0 (the game's 50), 4, 8, 12, 20 or 30." },  // v3.62 HY362
     { "Window", "FOVFirstPerson", "0", "First-person view angle in degrees, Room 302 (Options > Option 4 Presentation > 1st Person FOV): 100 to 120 in steps of 5, 0 is the game's own (always used looking out of the window or through a peephole)." },
     { "Window", "FrameRate", "30", "Gameplay frames per second, 30 (the game's own) or 60 (see FrameMode). Menus stay 30. 120 and 180 are experimental: they need the hidden key HighFrameRates=1 in this section." },  // v3.31 FPS331 (tagged by the v3.31 MERGE)
     { "Window", "CutsceneView", "Vanilla", "Cut-scene View (Options > Display > Cut-scene View): Vanilla = at a shape wider than 4:3 a real-time cut-scene shows the picture vanilla shows between its black bars (the 4:3 width), as large as the screen allows, without the bars (black sides at 21:9 and 32:9); Wide = wider than 4:3 with the game's bars (v3.60). 1 / 0 read too. 4:3 is unchanged." },  // v3.61 MERGE (WS361's row)
@@ -505,6 +513,9 @@ static const KeyInfo kIniKeys[] = {
     { "Gameplay", "EchoCount", "1", "Echo Count (Option 5 > Special, under Echo Doubles): how many shadows, 1, 2 or 3, each in its own place beside or behind you (Shadow Cast: on other enemies, or round the same one)." },  // v3.30 ECHO330
     { "Gameplay", "NoClip", "Off", "No Clip (Option 5, the top row): On: you walk through walls, doors and props of any size; floors and stairs still carry you (you never fall: past the end of a floor you can walk on only a short way). Fly: you fly where the camera looks (look up and walk to rise, down to sink; you stay put without input), running at 2.5 x the run speed and walking at the run speed (hidden key NoClipFlySpeed=2.5 in this section: 1 to 4 times the run speed; Movement Speed does not change it); only while an over-the-shoulder camera is on, else it acts as On; leaving Fly sets you down on the floor below. Closed doors stay closed (they open only with the action button, with their locks); event walls keep their walls. Eileen and Cynthia catch up: one left behind a wall for 2 s after you went through one is placed beside you. Enemies keep their collision. Not in Room 302. Turned off while inside a wall it stays on until you step clear. Off, On or Fly (0, 1, 2)." },  // v3.32 NC332  // v3.33 NC333: + Fly  // v3.37 MN337: Option 5's top row, Fly's own speed
     { "Gameplay", "GhostTeleport", "Off", "Ghost Teleport (Option 5 > Special): hold Run while standing still (no movement input) for 0.4 s and you warp behind the nearest standing enemy within 2500 units, even through a wall, onto free floor behind its back in the same room, facing it, with ghost Richard's warp sound and Echo Doubles' teleport smoke; then a 3 s cooldown (one warp a press: let go of Run before the next). Not during events, cut-scenes, menus, hits, grabs or falls, not with your weapon raised, not in Room 302; no free floor behind the enemy = no warp. Henry and Playable Eileen alike. Off or On. Hidden keys: GhostTeleportRange (2500; 500 to 6000 units), GhostTeleportCooldown (3; 0.5 to 30 s), GhostTeleportSound (1; 0 = no warp sound)." },  // v3.43 GT343
+    { "Gameplay", "SpiritKey", "On", "Spirit Key (Gameplay > Powers, v3.62): On: the key G, or both strafe buttons together (MoveLeft + MoveRight: a pad's LB + RB, the keyboard's Q + E), flash-fades the world into Spirit Vision and back; your own Filter returns after. Only in play. Off or On. Hidden keys: SpiritKeyBind (G; F1-F12, A-Z, 0-9 or None), SpiritKeyPad (1; 0 = no strafe chord)." },  // v3.62 SK362
+    { "Gameplay", "SpiritDuration", "30", "Spirit Duration (Gameplay > Powers, v3.62): how long the key's Spirit Vision lasts before it fades back by itself: Off (until you press again), 10, 20, 30 or 60 seconds of play." },  // v3.62 SK362
+    { "Gameplay", "SpiritCooldown", "10", "Spirit Cooldown (Gameplay > Powers, v3.62): seconds of play after the key's Spirit Vision ends before the key works again: Off, 5, 10, 30 or 60." },  // v3.62 SK362
     { "Gameplay", "EnemyCopies", "Off", "Enemy Copies (Option 5 > Enemies): every monster and ghost of a room you enter gets 1 to 3 copies near it (x2, x3, x4), the story ghosts too; never bosses, Walter, Wall Men, Tremers or mm. Ghost copies never die: a downed or pinned one is there again when you come back. The bone pool limits them (it grows to 4096 records at the next room change): crowded rooms get fewer. Killed copies do not count for the ending's kill rank and stay dead until you leave the world (or, with Revive Enemies, the room). Off, x2, x3 or x4." },  // v3.31 ENEMIES  // v3.30 EN330: the pool grows at a room change  // v3.31 EN331: ghosts
     { "Gameplay", "EnemyFollow", "Off", "Enemies Follow (Option 5 > Enemies): up to 3 monsters within 800 units of you come after you through a door, the first after 3 s; left behind in another room they stay there. Monsters + Victims: the victim ghosts too. Victims: only the victim ghosts follow; monsters stay in their rooms. Never through lifts, holes or Room 302. Off, Monsters, Victims or Monsters + Victims (v3.49's Victims Only reads as Victims)." },  // v3.31 ENEMIES  // v3.49 EF349: + Victims Only  // v3.50 EF350: renamed Victims
     { "Gameplay", "EnemyPursuit", "Normal", "Enemy Pursuit (Option 5 > Enemies): how long enemies that follow you keep track of you. Relentless: once one spots you it follows through every door (v3.49). Normal: a monster follows through a door only if it sensed you (near you, saw you or was hit) in the last 10 s of play; one lying down when you leave stays; one that does not catch up for 2 doors stays where it is. Forgetful: 4 s, 1 door. Ones that lost track stay in their rooms and can spot you again. Hidden key FollowSaveFile (1; 0 = followers are not kept across saves: save\\SH4Refined_follow.dat)." },  // v3.50 EF350
@@ -675,6 +686,7 @@ volatile DWORD SH4R_Extra[4] = { 0x58524853 /* 'SHRX' */, 1, 0, 0 };
 static int g_noMinimize = 1, g_hidFix = 1, g_aspectMenu = 1, g_fitWrapper = 1, g_menus43Ini = 1, g_borderlessIni;
 static int g_menus43Log;  // v1.6: [Window] Menus43Log
 static int g_menuPillars = 1;  // v1.8: [Window] MenuPillars
+static void MwReadIni(void);  // v3.62 MN362: menuwide.inc ([Window] MenuSides / MenuBackdrop)
 static int g_view43 = 1;       // v3.41 VW341: hidden [Window] WindowView43 (Room 302's window views at 4:3)
 static int g_edgeLog = 1;      // v3.41 VW341: hidden [Window] EdgeCoverLog (Borderless: what covers the game's edges)
 static int g_pixAlign = 1;     // v3.42 EG342: hidden [Window] PixelAlign2D (2D canvases on pixel edges, pillars past the edges)
@@ -973,6 +985,7 @@ static void ReadIni(void)
     g_menus43Ini = IniInt("Window", "Menus43");
     g_menus43Log = IniInt("Window", "Menus43Log");
     g_menuPillars = IniInt("Window", "MenuPillars");
+    MwReadIni();  // v3.62 MN362
     g_view43 = GetPrivateProfileIntA("Window", "WindowView43", 1, g_iniPath) ? 1 : 0;  // v3.41 VW341 (hidden)
     g_edgeLog = GetPrivateProfileIntA("Window", "EdgeCoverLog", 1, g_iniPath) ? 1 : 0;  // v3.41 VW341 (hidden)
     g_pixAlign = GetPrivateProfileIntA("Window", "PixelAlign2D", 1, g_iniPath) ? 1 : 0;  // v3.42 EG342 (hidden)
@@ -1060,33 +1073,41 @@ static void ReadIni(void)
 // Coordinates come from GetMonitorInfo (the window's own DPI view); the GOG wrapper's desktop size from
 // EnumDisplaySettings (pixels, as the wrapper reads it itself).
 #define MON_MAX 16
-typedef struct {
-    char dev[CCHDEVICENAME];  // \\.\DISPLAYn
-    char name[128];           // EDID name (DisplayConfig), else the monitor's device string
-    char path[MAX_PATH];      // monitor device interface path
-    int num;                  // n of \\.\DISPLAYn (0 if none)
-    int primary;
-    RECT rc;                  // at start (the live rect is looked up by dev each time: MonGet)
-} MonEntry;
+#include "monwatch_sim.h"  // v3.62 DS362: the entry, the list's order, the remembered choice, the signature (test\monwatch_test.c)
+typedef char MonSimFits[MON_MAX == MW_MAX && MW_DEV == CCHDEVICENAME && MW_PATH == MAX_PATH ? 1 : -1];  // v3.62 DS362
+// v3.62 DS362: the entry is monwatch_sim.h's MwMon (the same fields as v1.7's MonEntry; rc = left, top, right, bottom):
+// dev \\.\DISPLAYn, name (EDID name, else the device string), path (monitor device interface path), num (n of
+// \\.\DISPLAYn), primary, rc (at the list's reading; the live rect is looked up by dev each time: MonGet)
+typedef MwMon MonEntry;
 static MonEntry g_mons[MON_MAX];
 static int g_monN;
 static volatile LONG g_monSel;          // index into g_mons of the chosen monitor
 static volatile LONG g_monPlaced = -1;  // the monitor the window was last placed on (Watch thread)
+// v3.62 DS362: the list is read again while the game runs (monwatch.inc MonRefresh, the game thread). g_mons / g_monN are
+// written only on the game thread (MonInit, MonRefresh) under this lock; the Watch thread's readers (MonGet, MonIndexOf,
+// MonModeSize) copy what they need under it. g_monSig is the signature of the list in force (the watch compares it).
+static CRITICAL_SECTION g_monCs;
+static volatile LONG g_monCsInit;
+static volatile LONG g_monSig;
+static void MonLock(void) { if (g_monCsInit) EnterCriticalSection(&g_monCs); }
+static void MonUnlock(void) { if (g_monCsInit) LeaveCriticalSection(&g_monCs); }
 
+typedef struct { MonEntry *list; int n; } MonEnumCtx;  // v3.62 DS362: the list being read (was g_mons / g_monN directly)
 static BOOL CALLBACK MonEnumProc(HMONITOR h, HDC dc, LPRECT r, LPARAM lp)
 {
+    MonEnumCtx *const c = (MonEnumCtx *)lp;
     MONITORINFOEXA mi;
     MonEntry *m;
-    (void)dc; (void)r; (void)lp;
-    if (g_monN >= MON_MAX) return FALSE;
+    (void)dc; (void)r;
+    if (c->n >= MON_MAX) return FALSE;
     mi.cbSize = sizeof mi;
     if (!GetMonitorInfoA(h, (MONITORINFO *)&mi)) return TRUE;
-    m = &g_mons[g_monN++];
+    m = &c->list[c->n++];
     memset(m, 0, sizeof *m);
     strcpy_s(m->dev, sizeof m->dev, mi.szDevice);
     m->primary = (mi.dwFlags & MONITORINFOF_PRIMARY) != 0;
-    m->rc = mi.rcMonitor;
-    if (!_strnicmp(mi.szDevice, "\\\\.\\DISPLAY", 11)) m->num = atoi(mi.szDevice + 11);
+    m->rc[0] = mi.rcMonitor.left, m->rc[1] = mi.rcMonitor.top, m->rc[2] = mi.rcMonitor.right, m->rc[3] = mi.rcMonitor.bottom;
+    m->num = MwDevNum(mi.szDevice);  // (v1.7: atoi after a case-insensitive "\\.\DISPLAY")
     return TRUE;
 }
 
@@ -1094,7 +1115,7 @@ static BOOL CALLBACK MonEnumProc(HMONITOR h, HDC dc, LPRECT r, LPARAM lp)
 typedef LONG(WINAPI *GetDCBufSizes_t)(UINT32, UINT32 *, UINT32 *);
 typedef LONG(WINAPI *QueryDC_t)(UINT32, UINT32 *, DISPLAYCONFIG_PATH_INFO *, UINT32 *, DISPLAYCONFIG_MODE_INFO *, DISPLAYCONFIG_TOPOLOGY_ID *);
 typedef LONG(WINAPI *DCGetInfo_t)(DISPLAYCONFIG_DEVICE_INFO_HEADER *);
-static void MonEdidNames(void)
+static void MonEdidNames(MonEntry *list, int n)  // v3.62 DS362: of the list being read (was g_mons)
 {
     HMODULE u = GetModuleHandleA("user32.dll");
     GetDCBufSizes_t sizes = u ? (GetDCBufSizes_t)GetProcAddress(u, "GetDisplayConfigBufferSizes") : NULL;
@@ -1125,31 +1146,46 @@ static void MonEdidNames(void)
             if (info(&src.header) != ERROR_SUCCESS || info(&tgt.header) != ERROR_SUCCESS || !tgt.monitorFriendlyDeviceName[0]) continue;
             WideCharToMultiByte(CP_ACP, 0, src.viewGdiDeviceName, -1, gdi, sizeof gdi, NULL, NULL);
             WideCharToMultiByte(CP_ACP, 0, tgt.monitorFriendlyDeviceName, -1, nm8, sizeof nm8, NULL, NULL);
-            for (k = 0; k < g_monN; ++k)
-                if (!_stricmp(g_mons[k].dev, gdi)) strcpy_s(g_mons[k].name, sizeof g_mons[k].name, nm8);
+            for (k = 0; k < n; ++k)
+                if (!_stricmp(list[k].dev, gdi)) strcpy_s(list[k].name, sizeof list[k].name, nm8);
         }
     }
     free(paths);
     free(modes);
 }
 
-static int MonCmp(const void *a, const void *b)
-{
-    // v3.2.2: by desktop position (left to right, then top to bottom), so "Display 1, 2" read like the desk; the GDI
-    // number (\\.\DISPLAYn) is often not 1..N (user, two screens: DISPLAY2 and DISPLAY3, shown as "Display 3")
-    // v3.19.0 (user item 5): the primary first, then the Windows GDI number (\.\DISPLAYn), named by rank (MonLabel)
-    const MonEntry *x = (const MonEntry *)a, *y = (const MonEntry *)b;
-    int nx = x->num ? x->num : 1000, ny = y->num ? y->num : 1000;
-    if (x->primary != y->primary) return x->primary ? -1 : 1;
-    return nx != ny ? nx - ny : _stricmp(x->dev, y->dev);
-}
+// v3.2.2: by desktop position (left to right, then top to bottom), so "Display 1, 2" read like the desk; the GDI number
+// (\\.\DISPLAYn) is often not 1..N (user, two screens: DISPLAY2 and DISPLAY3, shown as "Display 3").
+// v3.19.0 (user item 5): the primary first, then the Windows GDI number (\.\DISPLAYn), named by rank (MonLabel).
+// v3.62 DS362: the rule is monwatch_sim.h MwCmp (the same order).
 
-static int MonPrimary(void)
+// v3.62 DS362: the attached monitors now, read into list (MON_MAX entries): sorted, with their device paths and EDID
+// names; returns their count. Any thread (no shared state).
+static int MonList(MonEntry *list)
 {
+    MonEnumCtx c;
     int k;
-    for (k = 0; k < g_monN; ++k)
-        if (g_mons[k].primary) return k;
-    return 0;
+    c.list = list;
+    c.n = 0;
+    EnumDisplayMonitors(NULL, NULL, MonEnumProc, (LPARAM)&c);
+    if (c.n > 1) qsort(list, c.n, sizeof list[0], MwCmp);
+    for (k = 0; k < c.n; ++k) {
+        MonEntry *m = &list[k];
+        DISPLAY_DEVICEA dd;
+        DWORD i;
+        for (i = 0; i < 8; ++i) {  // the monitor(s) on this output: the first active one (else the first one)
+            memset(&dd, 0, sizeof dd);
+            dd.cb = sizeof dd;
+            if (!EnumDisplayDevicesA(m->dev, i, &dd, EDD_GET_DEVICE_INTERFACE_NAME)) break;
+            if (!m->path[0] || (dd.StateFlags & DISPLAY_DEVICE_ACTIVE)) {
+                strcpy_s(m->path, sizeof m->path, dd.DeviceID);
+                strcpy_s(m->name, sizeof m->name, dd.DeviceString);
+            }
+            if (dd.StateFlags & DISPLAY_DEVICE_ACTIVE) break;
+        }
+    }
+    MonEdidNames(list, c.n);  // the EDID name replaces the device string ("Generic PnP Monitor") where Windows has one
+    return c.n;
 }
 
 typedef struct { const char *dev; HMONITOR h; } MonFind;
@@ -1172,7 +1208,11 @@ static HMONITOR MonGet(int k, MONITORINFOEXA *out)
 {
     MonFind f;
     HMONITOR h = NULL;
-    f.dev = k >= 0 && k < g_monN ? g_mons[k].dev : "";
+    char dev[MW_DEV] = "";
+    MonLock();  // v3.62 DS362: the name copied under the lock (the list may be read again on the game thread)
+    if (k >= 0 && k < g_monN) strcpy_s(dev, sizeof dev, g_mons[k].dev);
+    MonUnlock();
+    f.dev = dev;
     f.h = NULL;
     if (f.dev[0]) {
         EnumDisplayMonitors(NULL, NULL, MonFindProc, (LPARAM)&f);
@@ -1197,21 +1237,27 @@ static HMONITOR MonGet(int k, MONITORINFOEXA *out)
 static int MonIndexOf(HMONITOR h)  // the list entry of a monitor handle, -1 if none
 {
     MONITORINFOEXA mi;
-    int k;
+    int k, r = -1;
     mi.cbSize = sizeof mi;
     if (!h || !GetMonitorInfoA(h, (MONITORINFO *)&mi)) return -1;
-    for (k = 0; k < g_monN; ++k)
-        if (!_stricmp(g_mons[k].dev, mi.szDevice)) return k;
-    return -1;
+    MonLock();  // v3.62 DS362
+    for (k = 0; k < g_monN && r < 0; ++k)
+        if (!_stricmp(g_mons[k].dev, mi.szDevice)) r = k;
+    MonUnlock();
+    return r;
 }
 
 // Monitor k's current mode in pixels (what the GOG wrapper reads as the desktop size); 0 when unknown
 static int MonModeSize(int k, DWORD *w, DWORD *h)
 {
     DEVMODEA dm;
+    char dev[MW_DEV] = "";
+    MonLock();  // v3.62 DS362
+    if (k >= 0 && k < g_monN) strcpy_s(dev, sizeof dev, g_mons[k].dev);
+    MonUnlock();
     memset(&dm, 0, sizeof dm);
     dm.dmSize = sizeof dm;
-    if (k < 0 || k >= g_monN || !EnumDisplaySettingsA(g_mons[k].dev, ENUM_CURRENT_SETTINGS, &dm) || !dm.dmPelsWidth || !dm.dmPelsHeight)
+    if (!dev[0] || !EnumDisplaySettingsA(dev, ENUM_CURRENT_SETTINGS, &dm) || !dm.dmPelsWidth || !dm.dmPelsHeight)
         return 0;
     *w = dm.dmPelsWidth;
     *h = dm.dmPelsHeight;
@@ -1223,9 +1269,9 @@ static const char *MonLabel(int k)  // v3.19.0: by rank: Main / Secondary / Tert
     static const char *const kRank[4] = { OLW_DISPLAY_MONITOR_V_MAIN, OLW_DISPLAY_MONITOR_V_SECOND, OLW_DISPLAY_MONITOR_V_THIRD,
                                           OLW_DISPLAY_MONITOR_V_FOURTH };  // v3.53 OL1: Main / Second / Third / Fourth (were "Main Display" ..., 18 characters)
     static char s[MON_MAX][32];
-    if (k < 0 || k >= g_monN) return "the primary monitor";
-    if (k < 4) return kRank[k];
-    sprintf_s(s[k], sizeof s[k], "Display %d", k + 1);
+    if (k < 0 || k >= MON_MAX) return "the primary monitor";  // v3.62 DS362: by index alone (was k >= g_monN: the label of an
+    if (k < 4) return kRank[k];                                // index never changes, so the row's texts are made for all 16)
+    if (!s[k][0]) sprintf_s(s[k], sizeof s[k], "Display %d", k + 1);
     return s[k];
 }
 
@@ -1233,66 +1279,47 @@ static const char *MonLabel(int k)  // v3.19.0: by rank: Main / Secondary / Tert
 // renumbers it.
 static void MonSave(int k)
 {
-    if (g_iniFallback || k < 0 || k >= g_monN) return;
+    if (k < 0 || k >= g_monN) return;
+    // v3.62 DS362: the copies in memory follow (MonRefresh finds the remembered monitor by them when the list changes)
+    strcpy_s(g_monIni, sizeof g_monIni, g_mons[k].dev);
+    strcpy_s(g_monNameIni, sizeof g_monNameIni, g_mons[k].name);
+    strcpy_s(g_monPathIni, sizeof g_monPathIni, g_mons[k].path);
+    if (g_iniFallback) return;
     WritePrivateProfileStringA("Window", "Monitor", g_mons[k].dev, g_iniPath);
     WritePrivateProfileStringA("Window", "MonitorName", g_mons[k].name, g_iniPath);
     WritePrivateProfileStringA("Window", "MonitorPath", g_mons[k].path, g_iniPath);
 }
 
+static void MonLogList(const MonEntry *m, int n)  // v3.62 DS362: one line per monitor (was in MonInit)
+{
+    int k;
+    for (k = 0; k < n; ++k)
+        Log("monitor %d: %s %s, %ldx%ld at %ld,%ld%s, \"%s\", %s", k + 1, MonLabel(k), m[k].dev, m[k].rc[2] - m[k].rc[0],
+            m[k].rc[3] - m[k].rc[1], m[k].rc[0], m[k].rc[1], m[k].primary ? " (primary)" : "", m[k].name,
+            m[k].path[0] ? m[k].path : "(no device path)");
+}
+
 // At start (Init, after ReadIni): the monitor list and the remembered choice.
 static void MonInit(void)
 {
+    static MonEntry s_list[MON_MAX];
     const char *how = "the primary monitor (Monitor=0)";
-    int k, sel = -1, digits = 1;
-    const char *c;
+    int n, sel;
     MONITORINFOEXA mi;
-    g_monN = 0;
-    EnumDisplayMonitors(NULL, NULL, MonEnumProc, 0);
-    if (g_monN > 1) qsort(g_mons, g_monN, sizeof g_mons[0], MonCmp);
-    for (k = 0; k < g_monN; ++k) {
-        MonEntry *m = &g_mons[k];
-        DISPLAY_DEVICEA dd;
-        DWORD i;
-        for (i = 0; i < 8; ++i) {  // the monitor(s) on this output: the first active one (else the first one)
-            memset(&dd, 0, sizeof dd);
-            dd.cb = sizeof dd;
-            if (!EnumDisplayDevicesA(m->dev, i, &dd, EDD_GET_DEVICE_INTERFACE_NAME)) break;
-            if (!m->path[0] || (dd.StateFlags & DISPLAY_DEVICE_ACTIVE)) {
-                strcpy_s(m->path, sizeof m->path, dd.DeviceID);
-                strcpy_s(m->name, sizeof m->name, dd.DeviceString);
-            }
-            if (dd.StateFlags & DISPLAY_DEVICE_ACTIVE) break;
-        }
+    if (!InterlockedCompareExchange(&g_monCsInit, 0, 0)) {  // v3.62 DS362
+        InitializeCriticalSection(&g_monCs);
+        InterlockedExchange(&g_monCsInit, 1);
     }
-    MonEdidNames();  // the EDID name replaces the device string ("Generic PnP Monitor") where Windows has one
-    // the remembered monitor
-    for (c = g_monIni; *c; ++c)
-        if (*c < '0' || *c > '9') digits = 0;
-    if (!g_monIni[0] || !strcmp(g_monIni, "0")) {
-        sel = -1;
-    } else if (digits) {
-        for (k = 0; k < g_monN && sel < 0; ++k)
-            if (g_mons[k].num == atoi(g_monIni)) sel = k, how = "by its number (Monitor=n)";
-        if (sel < 0) how = "the primary monitor: no \\\\.\\DISPLAYn with that number";
-    } else {
-        for (k = 0; k < g_monN && sel < 0 && g_monPathIni[0]; ++k)
-            if (!_stricmp(g_mons[k].path, g_monPathIni)) sel = k, how = "by its device path (MonitorPath)";
-        if (sel < 0 && g_monNameIni[0]) {
-            int n = 0, hit = -1;
-            for (k = 0; k < g_monN; ++k)
-                if (!_stricmp(g_mons[k].name, g_monNameIni)) ++n, hit = k;
-            if (n == 1) sel = hit, how = "by its name (MonitorName)";
-        }
-        for (k = 0; k < g_monN && sel < 0; ++k)
-            if (!_stricmp(g_mons[k].dev, g_monIni)) sel = k, how = "by its GDI name (Monitor)";
-        if (sel < 0) how = "the primary monitor: the remembered one is not attached";
-    }
-    if (sel < 0) sel = MonPrimary();
+    n = MonList(s_list);
+    MonLock();
+    memcpy(g_mons, s_list, sizeof g_mons[0] * n);
+    g_monN = n;
+    MonUnlock();
+    sel = MwMatchIni(g_mons, g_monN, g_monIni, g_monNameIni, g_monPathIni, &how);  // v3.62 DS362: the v1.7 rules, in the sim
+    if (sel < 0) sel = MwPrimary(g_mons, g_monN);
     g_monSel = sel;
-    for (k = 0; k < g_monN; ++k)
-        Log("monitor %d: %s %s, %ldx%ld at %ld,%ld%s, \"%s\", %s", k + 1, MonLabel(k), g_mons[k].dev,
-            g_mons[k].rc.right - g_mons[k].rc.left, g_mons[k].rc.bottom - g_mons[k].rc.top, g_mons[k].rc.left,
-            g_mons[k].rc.top, g_mons[k].primary ? " (primary)" : "", g_mons[k].name, g_mons[k].path[0] ? g_mons[k].path : "(no device path)");
+    InterlockedExchange(&g_monSig, (LONG)MwSigOf(g_mons, g_monN));  // v3.62 DS362
+    MonLogList(g_mons, g_monN);
     Log("monitor: %s chosen, %s", g_monN ? MonLabel(sel) : "(none listed)", how);
     if (g_autoSize && g_monN) {  // Width / Height 0: three quarters of the chosen monitor's height, 4:3
         MonGet(sel, &mi);
@@ -1389,7 +1416,7 @@ enum { MSG_ASPECT = MSG_BASE, MSG_ASPECT_DESC, MSG_ASP0, MSG_RES0 = MSG_ASP0 + A
        MSG_VIBV0, MSG_VIBD = MSG_VIBV0 + 4,  // v3.14.0
        MSG_FXT, MSG_FXL0, MSG_FXD0 = MSG_FXL0 + FX_N + 1, MSG_FXV0 = MSG_FXD0 + FX_N + 1,  // v3.15.0: + Back
        MSG_FXROWD = MSG_FXV0 + FX_N * FX_VMAX,
-       MSG_GP0, MSG_PC0 = MSG_GP0 + 128, MSG_HB0 = MSG_PC0 + 48, MSG_CAM0 = MSG_HB0 + 32, MSG_PERF0 = MSG_CAM0 + 256, MSG_INV0 = MSG_PERF0 + 8, MSG_SHD0 = MSG_INV0 + 16, MSG_DOF0 = MSG_SHD0 + 32, MSG_PP0 = MSG_DOF0 + 32, MSG_GT0 = MSG_PP0 + 48, MSG_FN0 = MSG_GT0 + 16, MSG_OM0 = MSG_FN0 + 16, MSG_RG0 = MSG_OM0 + 16, MSG_SB0 = MSG_RG0 + 16, MSG_RZ0 = MSG_SB0 + 16, MSG_RZ1 = MSG_RZ0 + 32, MSG_V50 = MSG_RZ1 + 32, MSG_V51 = MSG_V50 + 64, MSG_V52 = MSG_V51 + 32, MSG_V53 = MSG_V52 + 64, MSG_V54 = MSG_V53 + 576, MSG_V55 = MSG_V54 + 128, MSG_V56 = MSG_V55 + 64, MSG_V58 = MSG_V56 + 128, MSG_V59 = MSG_V58 + 128, MSG_V60 = MSG_V59 + 160, MSG_V61 = MSG_V60 + 160, MSG_END = MSG_V61 + 160 };  // v3.61 MERGE: one MSG_V61 block for all ten (written by w8 WS361, kept once): V61 + 112 .. 117 WS361 (widescreen.inc WsText); the other nine use none  // v3.61 WS361: + the MSG_V61 block (BRIEF_COMMON: w1 V61 + 0..15, w2 + 16..31, w3 + 32..47, w4 + 48..63, w5 + 64..79, w6 + 80..95, w7 + 96..111, w8 WS361 widescreen.inc WSM_* + 112..127 (6 used), w9 + 128..143, w10 + 144..159; the merge writes it once)  // v3.60 MERGE: one MSG_V60 block for all ten (w9 SD360 and w2 FQ360 wrote it; kept once): V60 + 16 FQ360, + 128 .. 139 SD360; PV360 uses MSG_V58 + 29 .. 31 (PV358's own block), the other eight none  // v3.60 SD360 / FQ360: + the MSG_V60 block (BRIEF_COMMON: w1 V60 + 0..15, w2 FQ360 preview.inc FQX_* + 16..31 (1 used: the Filter Strength floor's line), w3 + 32..47, w4 + 48..63, w5 + 64..79, w6 + 80..95, w7 + 96..111, w8 + 112..127, w9 SD360 sndfollow.inc SDVM_* + 128..143 (12 used), w10 + 144..159; the merge writes it once)  // v3.59 CT359: + the MSG_V59 block (BRIEF_COMMON: w1 V59 + 0..15, w2 + 16..31, w3 + 32..47, w4 + 48..63, w5 + 64..79, w6 + 80..95, w7 + 96..111, w8 + 112..127, w9 CT359 omnilatch.inc LWM_* + 128..143 (4 used), w10 + 144..159; the merge writes it once)  // v3.58 PV358: + the MSG_V58 block (BRIEF_COMMON: w1 V58 + 0..15, w2 PV358 preview.inc PVX_* + 16..31 (13 used), w3 + 32..47, w4 + 48..63, w5 + 64..79, w6 + 80..95, w7 + 96..111, w8 + 112..127; the merge writes it once)  // v3.56 MERGE: one MSG_V56 block for all eight (SD356, FR356, PW356, PV356, MN356, RI356 and ER356 wrote it; RE356 did not): V56 + 0 .. 15 MN356 vlines.inc (the value lines ring, 16 of 16), + 112 .. 115 SD356 sound.inc SDM_* (4 of its 16); RI356 + 16 .. 31, RE356 + 32 .. 47, ER356 + 48 .. 63, PW356 + 64 .. 79, PV356 + 80 .. 95, FR356 + 96 .. 111 and + 116 .. 127 unused (their words go through the layout pool / their own blocks; the unused ids reach ShText's catch-all); MSG_V56 30739, MSG_END 30867 = 0x7893 (probe356)  // v3.55 OL56: one block MSG_V55 (64; layout.inc hands out MSG_V54 + 0 .. 127 and MSG_V55 + 0 .. 63 as one pool of 192: the stock moves' labels, lines and titles); MSG_END 30739 = 0x7813  // v3.54 OL34: one block MSG_V54 (layout.inc: the new pages' titles, rows and lines)  // v3.53 MERGE: one MSG_V53 block for both (w2 OL1 and w3 OL2 wrote it): V53 + 0 .. 89 OL1 OLT_* (90 texts), + 400 .. 409 the Filter lines, + 420 the Renderer line (+ 90 .. 399, 410 .. 419, 421 .. 511 free); + 512 .. 535 OL2 crumb titles, + 536 .. 542 the reasons, + 544 .. 551 the grey lines (+ 543, 552 .. 575 free); MsgText answers both above every catch-all (probe353); MSG_V53 29971, MSG_END 30547 = 0x7753  // v3.53 OL1: + the MSG_V53 block (BRIEF_COMMON: w2 OL1 V53 + 0..511 (the Options words: OlText, OLT_*), w3 OL2 + 512..575; w1 none; the merge writes it once)  // v3.53 OL2: + the MSG_V53 block (BRIEF_COMMON: w2 OL1 V53 + 0..511, w3 OL2 look.inc LK_* V53 + 512..575 (40 used: titles 512..535, reasons 536..543, grey descriptions 544..551), w1 none; MSG_END 30547 = 0x7753, under any 16-bit id limit; the merge writes it once)  // v3.52 EP352: + the MSG_V52 block (BRIEF_COMMON: w1 V52 + 0..23, w2 + 24..27, w3 + 28..39, w4 + 40..43, w5 + 44..47, w6 + 48..51, w7 EP352 + 52..55 (none used: the Enemy Pursuit row keeps its V50 ids), + 56..63 unused; the merge writes it once)  // v3.52 HB352: + the MSG_V52 block (BRIEF_COMMON: w1 V52 + 0..23, w2 HB352 + 24..27 (none used), w3 + 28..39, w4 + 40..43, w5 + 44..47, w6 + 48..51, w7 + 52..55, + 56..63 unused; the merge writes it once)  // v3.52 TP352: + the MSG_V52 block (BRIEF_COMMON: w5 teleport V52 + 44..47, TP352 uses none; the merge writes it once)  // v3.52 QL352: + the MSG_V52 block (BRIEF_COMMON: w1 V52 + 0..23, w2 + 24..27, w3 + 28..39, w4 + 40..43, w5 + 44..47, w6 QL352 + 48..51 (none used), w7 + 52..55; the merge writes it once)  // v3.52 FX352: + the MSG_V52 block (BRIEF_COMMON: w1 V52 + 0..23, w2 + 24..27, w3 FX352 + 28..39 (none used: the Bloom, Otherworld Lens and Depth of Field rows keep their MSG_PP0 / MSG_DOF0 texts), w4 + 40..43, w5 + 44..47, w6 + 48..51, w7 + 52..55; the merge writes it once)  // v3.52 SND352: + the MSG_V52 block (BRIEF_COMMON: w1 SND352 sound.inc SNDM_* V52 + 0..23 (19 used), w2 + 24..27, w3 + 28..39, w4 + 40..43, w5 + 44..47, w6 + 48..51, w7 + 52..55, + 56..63 unused; the merge writes it once)  // v3.51 MERGE: one MSG_V51 block for all five (w5 MU351, w1 TP351, w2 EP351, w3 PT351 wrote it; w4 SN351 did not edit this file): V51 + 0 .. 3 TP351, + 4 .. 15 EP351, + 16 .. 23 PT351, + 24 .. 27 SN351, + 28 .. 31 MU351, none used (the Enemy Pursuit and Fade In rows keep their V50 ids); the unused ids reach ShText's catch-all range as the unused blocks before; MSG_END 29907 (probe351)  // v3.51 MU351: + the MSG_V51 block (BRIEF_COMMON: w1 V51 + 0..3, w2 + 4..15, w3 + 16..23, w4 + 24..27, w5 MU351 + 28..31 (none used); the merge writes it once)  // v3.51 TP351: + the MSG_V51 block (BRIEF_COMMON: w1 teleport V51 + 0..3 (TP351 uses none), w2 + 4..15, w3 + 16..23, w4 + 24..27, w5 + 28..31; the merge writes it once)  // v3.51 EP351: + the MSG_V51 block (BRIEF_COMMON: w1 V51 + 0..3, w2 EP351 + 4..15 (none used: the Enemy Pursuit row keeps its V50 ids), w3 + 16..23, w4 + 24..27, w5 + 28..31; the merge writes it once)  // v3.51 PT351: + the MSG_V51 block (BRIEF_COMMON: w1 V51 + 0..3, w2 + 4..15, w3 PT351 + 16..23 (none used: the Fade In row keeps its V50 texts), w4 + 24..27, w5 + 28..31; the merge writes it once)  // v3.50 MERGE: one MSG_V50 block for all six (every worker wrote it): V50 + 0 .. 7 TP350 (none used), + 8 .. 15 FI350 fadein.inc FIM_* (8 of 8), + 16 .. 31 EF350 enmfollow.inc EFM_* (8 of 16), + 32 .. 63 R302 room302.inc R3M_* (30 of 32); RM350 RMT_ALL / RMT_DALL = RZ1 + 5 / + 6 (its RZ1 + 0 .. 15), RL350 none (RZ0 + 30 .. 31 and RZ1 + 24 .. 31 still free); MSG_END 29875 (probe350)  // v3.50 RM350: the v3.50 block (BRIEF_COMMON; the merge writes it once; RM350 uses none of it: rzmon.inc RMT_ALL / RMT_DALL = RZ1 + 5 / + 6)  // v3.50 RL350: + the MSG_V50 block (BRIEF_COMMON: w1 + 0..7, w4 + 8..15, w5 + 16..31, w6 + 32..63; the merge writes it once; RL350 uses none of it)  // v3.50 R302: + the MSG_V50 block (BRIEF_COMMON: w1 V50 + 0..7, w4 + 8..15, w5 + 16..31, w6 R302 room302.inc R3M_* + 32..63)  // v3.50 TP350: + the MSG_V50 block (BRIEF_COMMON: w1 teleport V50 + 0..7 (TP350 uses none), w4 + 8..15, w5 + 16..31, w6 + 32..63)  // v3.50 EF350: + the MSG_V50 block (BRIEF_COMMON; EF350 enmfollow.inc EFM_*: V50 + 16 .. 23 of its V50 + 16 .. 31)  // v3.50 FI350: the v3.50 block (BRIEF_COMMON: w1 V50 + 0..7, w4 FI350 fadein.inc FIM_* V50 + 8..15, w5 V50 + 16..31, w6 V50 + 32..63)  // v3.49 MERGE: one MSG_RZ1 block for both (RZ349 rzmon.inc RMT_*: RZ0 + 28 .. 29 and RZ1 + 0 .. 4 of its RZ1 + 0 .. 15; RZ349L rzlooks.inc RZLM_*: RZ1 + 16 .. 23 of its RZ1 + 16 .. 31; RZ0 + 30 .. 31 unused)  // v3.49 RZ349: + the MSG_RZ1 block (w3 RZ349 rzmon.inc: RZ0 + 28 .. 29 and RZ1 + 0 .. 15; w4: RZ0 + 30 .. 31 and RZ1 + 16 .. 31)  // v3.49 RZ349L: + the MSG_RZ1 block (BRIEF_COMMON: w3 RZ1 + 0..15, w4 rzlooks.inc RZLM_* at RZ1 + 16.., 8 of 16)  // v3.48 RZ348: + the MSG_RZ0 block (randomizer.inc RZM_*, 25 of 32)  // v3.47 MERGE: the v3.47 text-id chain (BRIEF_COMMON): MSG_OM0 (w1 CT347 omni.inc OMM_*, 11 of 16), MSG_RG0 (w4 RG347 regen.inc RGT_*, 6 of 16), MSG_SB0 (w3 SB347: reserved, no text used)  // v3.46 OM346: + the MSG_OM0 block (omni.inc OMM_*, 11 of 16)  // v3.43 MERGE: the v3.43 text-id chain (BRIEF_COMMON; DOF = DF343 dof.inc DFM_*, PP = PP343 post.inc PPM_*, GT = GT343 teleport.inc, FN = FN343: reserved, font.inc has no row)  // v3.42 SM342: the SHD block 16 -> 32 (the Shadows page's Darkness row: SHM_N 11 -> 18)  // v3.40 SH340: MSG_SHD0.. = shadows.inc's texts (SHM_*; was MSG_END = MSG_INV0 + 16)  // v3.37 MERGE: MSG_INV0.. = inventory.inc's texts (INVM_*, W2 INV337)  // v3.37 CP337: MSG_PERF0.. = perfhud.inc's texts (PERFT_*; was MSG_END = MSG_CAM0 + 256)  // v3.33 CAM333: MSG_CAM0.. = camera.inc's texts (CAMT_*; was MSG_END = MSG_HB0 + 32)  // v3.29 merge: the gameplay block 64 -> 128 (v3.29 AFTERIMAGE / v3.30 ECHO / v3.31 ENEMIES each raised it to 96, SUPPLY DROPS to 80; GPM_N is 105 with all of them); PLAYER PACK: MSG_PC0.. = playercheats.inc's texts (PCM_*); HUD BARS: MSG_HB0.. = hudbars.inc's texts  // v3.25.0: MSG_GP0.. = gameplay.inc's texts (GPM_*)  // v3.10.0: MSG_PAD0..+44 = Button Config pad names (buttoncfg.inc)  // v3.30 MERGE: unchanged; GPM_N 121 of 128 (AS330 + 2, ECHO330 + 7, EN330 + 7)  // v3.31 MERGE: unchanged (no new text id in v3.31)  // v3.32 MERGE: GPM_N 124 of 128 (NC332 + 3), HBM_N 16 of 32 (DHS332 + 2)
+       MSG_GP0, MSG_PC0 = MSG_GP0 + 128, MSG_HB0 = MSG_PC0 + 48, MSG_CAM0 = MSG_HB0 + 32, MSG_PERF0 = MSG_CAM0 + 256, MSG_INV0 = MSG_PERF0 + 8, MSG_SHD0 = MSG_INV0 + 16, MSG_DOF0 = MSG_SHD0 + 32, MSG_PP0 = MSG_DOF0 + 32, MSG_GT0 = MSG_PP0 + 48, MSG_FN0 = MSG_GT0 + 16, MSG_OM0 = MSG_FN0 + 16, MSG_RG0 = MSG_OM0 + 16, MSG_SB0 = MSG_RG0 + 16, MSG_RZ0 = MSG_SB0 + 16, MSG_RZ1 = MSG_RZ0 + 32, MSG_V50 = MSG_RZ1 + 32, MSG_V51 = MSG_V50 + 64, MSG_V52 = MSG_V51 + 32, MSG_V53 = MSG_V52 + 64, MSG_V54 = MSG_V53 + 576, MSG_V55 = MSG_V54 + 128, MSG_V56 = MSG_V55 + 64, MSG_V58 = MSG_V56 + 128, MSG_V59 = MSG_V58 + 128, MSG_V60 = MSG_V59 + 160, MSG_V61 = MSG_V60 + 160, MSG_V62 = MSG_V61 + 160, MSG_END = MSG_V62 + 192 };  // v3.62 MERGE: one MSG_V62 block for all twelve (written by SK362 and WS362, identical, kept once): V62 + 0 .. 6 WS362 (widescreen.inc WsSidesText, Display > Wide Sides), V62 + 144 .. 159 SK362 (spiritkey.inc SkText); the other ten use none (BUILD_NOTES)  // v3.62 SK362: + the MSG_V62 block (BRIEF_COMMON: one block for all twelve; w10 SK362 V62 + 144 .. 159, spiritkey.inc SkText)  // v3.61 MERGE: one MSG_V61 block for all ten (written by w8 WS361, kept once): V61 + 112 .. 117 WS361 (widescreen.inc WsText); the other nine use none  // v3.61 WS361: + the MSG_V61 block (BRIEF_COMMON: w1 V61 + 0..15, w2 + 16..31, w3 + 32..47, w4 + 48..63, w5 + 64..79, w6 + 80..95, w7 + 96..111, w8 WS361 widescreen.inc WSM_* + 112..127 (6 used), w9 + 128..143, w10 + 144..159; the merge writes it once)  // v3.60 MERGE: one MSG_V60 block for all ten (w9 SD360 and w2 FQ360 wrote it; kept once): V60 + 16 FQ360, + 128 .. 139 SD360; PV360 uses MSG_V58 + 29 .. 31 (PV358's own block), the other eight none  // v3.60 SD360 / FQ360: + the MSG_V60 block (BRIEF_COMMON: w1 V60 + 0..15, w2 FQ360 preview.inc FQX_* + 16..31 (1 used: the Filter Strength floor's line), w3 + 32..47, w4 + 48..63, w5 + 64..79, w6 + 80..95, w7 + 96..111, w8 + 112..127, w9 SD360 sndfollow.inc SDVM_* + 128..143 (12 used), w10 + 144..159; the merge writes it once)  // v3.59 CT359: + the MSG_V59 block (BRIEF_COMMON: w1 V59 + 0..15, w2 + 16..31, w3 + 32..47, w4 + 48..63, w5 + 64..79, w6 + 80..95, w7 + 96..111, w8 + 112..127, w9 CT359 omnilatch.inc LWM_* + 128..143 (4 used), w10 + 144..159; the merge writes it once)  // v3.58 PV358: + the MSG_V58 block (BRIEF_COMMON: w1 V58 + 0..15, w2 PV358 preview.inc PVX_* + 16..31 (13 used), w3 + 32..47, w4 + 48..63, w5 + 64..79, w6 + 80..95, w7 + 96..111, w8 + 112..127; the merge writes it once)  // v3.56 MERGE: one MSG_V56 block for all eight (SD356, FR356, PW356, PV356, MN356, RI356 and ER356 wrote it; RE356 did not): V56 + 0 .. 15 MN356 vlines.inc (the value lines ring, 16 of 16), + 112 .. 115 SD356 sound.inc SDM_* (4 of its 16); RI356 + 16 .. 31, RE356 + 32 .. 47, ER356 + 48 .. 63, PW356 + 64 .. 79, PV356 + 80 .. 95, FR356 + 96 .. 111 and + 116 .. 127 unused (their words go through the layout pool / their own blocks; the unused ids reach ShText's catch-all); MSG_V56 30739, MSG_END 30867 = 0x7893 (probe356)  // v3.55 OL56: one block MSG_V55 (64; layout.inc hands out MSG_V54 + 0 .. 127 and MSG_V55 + 0 .. 63 as one pool of 192: the stock moves' labels, lines and titles); MSG_END 30739 = 0x7813  // v3.54 OL34: one block MSG_V54 (layout.inc: the new pages' titles, rows and lines)  // v3.53 MERGE: one MSG_V53 block for both (w2 OL1 and w3 OL2 wrote it): V53 + 0 .. 89 OL1 OLT_* (90 texts), + 400 .. 409 the Filter lines, + 420 the Renderer line (+ 90 .. 399, 410 .. 419, 421 .. 511 free); + 512 .. 535 OL2 crumb titles, + 536 .. 542 the reasons, + 544 .. 551 the grey lines (+ 543, 552 .. 575 free); MsgText answers both above every catch-all (probe353); MSG_V53 29971, MSG_END 30547 = 0x7753  // v3.53 OL1: + the MSG_V53 block (BRIEF_COMMON: w2 OL1 V53 + 0..511 (the Options words: OlText, OLT_*), w3 OL2 + 512..575; w1 none; the merge writes it once)  // v3.53 OL2: + the MSG_V53 block (BRIEF_COMMON: w2 OL1 V53 + 0..511, w3 OL2 look.inc LK_* V53 + 512..575 (40 used: titles 512..535, reasons 536..543, grey descriptions 544..551), w1 none; MSG_END 30547 = 0x7753, under any 16-bit id limit; the merge writes it once)  // v3.52 EP352: + the MSG_V52 block (BRIEF_COMMON: w1 V52 + 0..23, w2 + 24..27, w3 + 28..39, w4 + 40..43, w5 + 44..47, w6 + 48..51, w7 EP352 + 52..55 (none used: the Enemy Pursuit row keeps its V50 ids), + 56..63 unused; the merge writes it once)  // v3.52 HB352: + the MSG_V52 block (BRIEF_COMMON: w1 V52 + 0..23, w2 HB352 + 24..27 (none used), w3 + 28..39, w4 + 40..43, w5 + 44..47, w6 + 48..51, w7 + 52..55, + 56..63 unused; the merge writes it once)  // v3.52 TP352: + the MSG_V52 block (BRIEF_COMMON: w5 teleport V52 + 44..47, TP352 uses none; the merge writes it once)  // v3.52 QL352: + the MSG_V52 block (BRIEF_COMMON: w1 V52 + 0..23, w2 + 24..27, w3 + 28..39, w4 + 40..43, w5 + 44..47, w6 QL352 + 48..51 (none used), w7 + 52..55; the merge writes it once)  // v3.52 FX352: + the MSG_V52 block (BRIEF_COMMON: w1 V52 + 0..23, w2 + 24..27, w3 FX352 + 28..39 (none used: the Bloom, Otherworld Lens and Depth of Field rows keep their MSG_PP0 / MSG_DOF0 texts), w4 + 40..43, w5 + 44..47, w6 + 48..51, w7 + 52..55; the merge writes it once)  // v3.52 SND352: + the MSG_V52 block (BRIEF_COMMON: w1 SND352 sound.inc SNDM_* V52 + 0..23 (19 used), w2 + 24..27, w3 + 28..39, w4 + 40..43, w5 + 44..47, w6 + 48..51, w7 + 52..55, + 56..63 unused; the merge writes it once)  // v3.51 MERGE: one MSG_V51 block for all five (w5 MU351, w1 TP351, w2 EP351, w3 PT351 wrote it; w4 SN351 did not edit this file): V51 + 0 .. 3 TP351, + 4 .. 15 EP351, + 16 .. 23 PT351, + 24 .. 27 SN351, + 28 .. 31 MU351, none used (the Enemy Pursuit and Fade In rows keep their V50 ids); the unused ids reach ShText's catch-all range as the unused blocks before; MSG_END 29907 (probe351)  // v3.51 MU351: + the MSG_V51 block (BRIEF_COMMON: w1 V51 + 0..3, w2 + 4..15, w3 + 16..23, w4 + 24..27, w5 MU351 + 28..31 (none used); the merge writes it once)  // v3.51 TP351: + the MSG_V51 block (BRIEF_COMMON: w1 teleport V51 + 0..3 (TP351 uses none), w2 + 4..15, w3 + 16..23, w4 + 24..27, w5 + 28..31; the merge writes it once)  // v3.51 EP351: + the MSG_V51 block (BRIEF_COMMON: w1 V51 + 0..3, w2 EP351 + 4..15 (none used: the Enemy Pursuit row keeps its V50 ids), w3 + 16..23, w4 + 24..27, w5 + 28..31; the merge writes it once)  // v3.51 PT351: + the MSG_V51 block (BRIEF_COMMON: w1 V51 + 0..3, w2 + 4..15, w3 PT351 + 16..23 (none used: the Fade In row keeps its V50 texts), w4 + 24..27, w5 + 28..31; the merge writes it once)  // v3.50 MERGE: one MSG_V50 block for all six (every worker wrote it): V50 + 0 .. 7 TP350 (none used), + 8 .. 15 FI350 fadein.inc FIM_* (8 of 8), + 16 .. 31 EF350 enmfollow.inc EFM_* (8 of 16), + 32 .. 63 R302 room302.inc R3M_* (30 of 32); RM350 RMT_ALL / RMT_DALL = RZ1 + 5 / + 6 (its RZ1 + 0 .. 15), RL350 none (RZ0 + 30 .. 31 and RZ1 + 24 .. 31 still free); MSG_END 29875 (probe350)  // v3.50 RM350: the v3.50 block (BRIEF_COMMON; the merge writes it once; RM350 uses none of it: rzmon.inc RMT_ALL / RMT_DALL = RZ1 + 5 / + 6)  // v3.50 RL350: + the MSG_V50 block (BRIEF_COMMON: w1 + 0..7, w4 + 8..15, w5 + 16..31, w6 + 32..63; the merge writes it once; RL350 uses none of it)  // v3.50 R302: + the MSG_V50 block (BRIEF_COMMON: w1 V50 + 0..7, w4 + 8..15, w5 + 16..31, w6 R302 room302.inc R3M_* + 32..63)  // v3.50 TP350: + the MSG_V50 block (BRIEF_COMMON: w1 teleport V50 + 0..7 (TP350 uses none), w4 + 8..15, w5 + 16..31, w6 + 32..63)  // v3.50 EF350: + the MSG_V50 block (BRIEF_COMMON; EF350 enmfollow.inc EFM_*: V50 + 16 .. 23 of its V50 + 16 .. 31)  // v3.50 FI350: the v3.50 block (BRIEF_COMMON: w1 V50 + 0..7, w4 FI350 fadein.inc FIM_* V50 + 8..15, w5 V50 + 16..31, w6 V50 + 32..63)  // v3.49 MERGE: one MSG_RZ1 block for both (RZ349 rzmon.inc RMT_*: RZ0 + 28 .. 29 and RZ1 + 0 .. 4 of its RZ1 + 0 .. 15; RZ349L rzlooks.inc RZLM_*: RZ1 + 16 .. 23 of its RZ1 + 16 .. 31; RZ0 + 30 .. 31 unused)  // v3.49 RZ349: + the MSG_RZ1 block (w3 RZ349 rzmon.inc: RZ0 + 28 .. 29 and RZ1 + 0 .. 15; w4: RZ0 + 30 .. 31 and RZ1 + 16 .. 31)  // v3.49 RZ349L: + the MSG_RZ1 block (BRIEF_COMMON: w3 RZ1 + 0..15, w4 rzlooks.inc RZLM_* at RZ1 + 16.., 8 of 16)  // v3.48 RZ348: + the MSG_RZ0 block (randomizer.inc RZM_*, 25 of 32)  // v3.47 MERGE: the v3.47 text-id chain (BRIEF_COMMON): MSG_OM0 (w1 CT347 omni.inc OMM_*, 11 of 16), MSG_RG0 (w4 RG347 regen.inc RGT_*, 6 of 16), MSG_SB0 (w3 SB347: reserved, no text used)  // v3.46 OM346: + the MSG_OM0 block (omni.inc OMM_*, 11 of 16)  // v3.43 MERGE: the v3.43 text-id chain (BRIEF_COMMON; DOF = DF343 dof.inc DFM_*, PP = PP343 post.inc PPM_*, GT = GT343 teleport.inc, FN = FN343: reserved, font.inc has no row)  // v3.42 SM342: the SHD block 16 -> 32 (the Shadows page's Darkness row: SHM_N 11 -> 18)  // v3.40 SH340: MSG_SHD0.. = shadows.inc's texts (SHM_*; was MSG_END = MSG_INV0 + 16)  // v3.37 MERGE: MSG_INV0.. = inventory.inc's texts (INVM_*, W2 INV337)  // v3.37 CP337: MSG_PERF0.. = perfhud.inc's texts (PERFT_*; was MSG_END = MSG_CAM0 + 256)  // v3.33 CAM333: MSG_CAM0.. = camera.inc's texts (CAMT_*; was MSG_END = MSG_HB0 + 32)  // v3.29 merge: the gameplay block 64 -> 128 (v3.29 AFTERIMAGE / v3.30 ECHO / v3.31 ENEMIES each raised it to 96, SUPPLY DROPS to 80; GPM_N is 105 with all of them); PLAYER PACK: MSG_PC0.. = playercheats.inc's texts (PCM_*); HUD BARS: MSG_HB0.. = hudbars.inc's texts  // v3.25.0: MSG_GP0.. = gameplay.inc's texts (GPM_*)  // v3.10.0: MSG_PAD0..+44 = Button Config pad names (buttoncfg.inc)  // v3.30 MERGE: unchanged; GPM_N 121 of 128 (AS330 + 2, ECHO330 + 7, EN330 + 7)  // v3.31 MERGE: unchanged (no new text id in v3.31)  // v3.32 MERGE: GPM_N 124 of 128 (NC332 + 3), HBM_N 16 of 32 (DHS332 + 2)
 static BYTE g_txtAspect[32], g_txtAspectDesc[48], g_txtAsp[ASP_N][16], g_txtRes[ASP_N][6][16];
 static BYTE g_resLen[ASP_N][6];  // v1.6: characters of each Resolution label (the arrow rule)
 static BYTE g_txtDisp[32], g_txtDispDesc[64], g_txtDm[DM_N][16];  // v3.53 OL1: the description 48 -> 64 (47 characters)
@@ -1418,9 +1445,9 @@ static DWORD g_rowsSub[(SUB_N + 1) * 7 + 1], g_rowsOthers[8 * 7 + 1];  // v3.13.
 static DWORD g_rowsControl[7 * 7 + 1];  // v3.14.0
 static DWORD g_rowsFx[(FX_N + FX_PP_ROWS + FX_DOF_ROWS + FX_PV_ROWS + 1) * 7 + 1];  // v3.58 PV358: + FX_PV_ROWS  // v3.15.0; v3.43 PP343: + FX_PP_ROWS; v3.44 DF344: + FX_DOF_ROWS
 static DWORD g_rowsPlayer[11 * 7 + 1], g_rowsEnemy[8 * 7 + 1];  // v3.50 EF350: Enemies 7 -> 8 (+ Enemy Pursuit; w4 may add one more)  // v3.50 MERGE: full with FI350's Fade In (7 rows + Back; GpEnemyFits)  // v3.37 MN337: Player 10 -> 11 (One-Hit Kill joined, Curse Meter left: 10 with PE)  // v3.25.0 (gameplay.inc); PLAYER PACK: 9 (8 rows + Back; was 5); HUD BARS: + Curse Meter (v3.29 merge: 10, the page limit)  // v3.31 ENEMIES: 4 rows (was 2); HUD BARS: + Health Bars; SUPPLY DROPS: + Supply Drops (v3.29 merge: 6)  // v3.30 EN330: + Revive Enemies (7)
-static DWORD g_rowsSpecial[6 * 7 + 1];  // v3.27.0: the Special page (room for the later special-mod rows)
+static DWORD g_rowsSpecial[9 * 7 + 1];  // v3.62 SK362: 6 -> 9 rows (+ Spirit Key, Spirit Duration, Spirit Cooldown)  // v3.27.0: the Special page (room for the later special-mod rows)
 static DWORD g_rowsRando[11 * 7 + 1];  // v3.48 RZ348: the Randomizer page (6 rows today; room for Monsters, Mix, Ghosts, Looks)
-static DWORD g_rowsPres[12 * 7 + 1], g_rowsPlay[10 * 7 + 1], g_rowsExtra[(EM_N + 3) * 7 + 1];  // v3.37 MN337: Option 5 5 -> 9 rows  // v3.48 RZ348: 9 -> 10 rows (+ Randomizer)  // v3.61 WS361: Presentation 11 -> 12 rows (+ Cut-scene View)
+static DWORD g_rowsPres[13 * 7 + 1], g_rowsPlay[10 * 7 + 1], g_rowsExtra[(EM_N + 3) * 7 + 1];  // v3.37 MN337: Option 5 5 -> 9 rows  // v3.48 RZ348: 9 -> 10 rows (+ Randomizer)  // v3.61 WS361: Presentation 11 -> 12  // v3.62 WS362: 12 -> 13 (+ Cut-scene Sides: 12 used, one spare) rows (+ Cut-scene View)
 static int g_playShineRow;  // v3.37 MN337: Item Shine's row on Option 5 (gameplay.inc GpBuildPages; 0 without the folders)
 static DWORD g_rowShine[7];  // v3.37 MN337: Item Shine's row, laid out with the others by GpBuildPages
 static int g_presDisp = -1, g_presMon = -1;  // v3.5.0: Option 4 rows of Display Mode / Monitor (-1 = not there)
@@ -1533,7 +1560,7 @@ typedef char OlTextsFit[OLT_N <= 512 ? 1 : -1];  // OL1's ids: V53 + 0 .. 511
 // (MSG_V53 = 29971, MSG_END = 30547 = 0x7753 by v3.51's probe (MSG_END 29907 then): every id still fits a signed 16-bit
 // word; the game's text calls take an int, the row records a dword, so no id limit binds below 0x7FFF)
 typedef char OlEndFits[MSG_END <= 0x7FFF && MSG_V53 == MSG_BASE + 1299 && MSG_V54 == MSG_V53 + 576 && MSG_V55 == MSG_V54 + 128 &&
-                       MSG_V56 == MSG_V55 + 64 && MSG_V58 == MSG_V56 + 128 && MSG_V59 == MSG_V58 + 128 && MSG_V60 == MSG_V59 + 160 && MSG_V61 == MSG_V60 + 160 && MSG_END == MSG_V61 + 160 ? 1 : -1];  // v3.61 MERGE: + MSG_V61 (written by WS361, kept once)  // v3.61 WS361: + MSG_V61  // v3.60 MERGE: + MSG_V60 (written by SD360 and FQ360, kept once)  // v3.60 SD360: + MSG_V60  // v3.59 CT359: + MSG_V59  // v3.58 PV358: + MSG_V58  // v3.54 OL34  // v3.55 OL56: + MSG_V55  // v3.56 MERGE: + MSG_V56 (written by seven workers, kept once)
+                       MSG_V56 == MSG_V55 + 64 && MSG_V58 == MSG_V56 + 128 && MSG_V59 == MSG_V58 + 128 && MSG_V60 == MSG_V59 + 160 && MSG_V61 == MSG_V60 + 160 && MSG_V62 == MSG_V61 + 160 && MSG_END == MSG_V62 + 192 ? 1 : -1];  // v3.62 MERGE: + MSG_V62 (written by SK362 and WS362, kept once)  // v3.62 SK362: + MSG_V62  // v3.61 MERGE: + MSG_V61 (written by WS361, kept once)  // v3.61 WS361: + MSG_V61  // v3.60 MERGE: + MSG_V60 (written by SD360 and FQ360, kept once)  // v3.60 SD360: + MSG_V60  // v3.59 CT359: + MSG_V59  // v3.58 PV358: + MSG_V58  // v3.54 OL34  // v3.55 OL56: + MSG_V55  // v3.56 MERGE: + MSG_V56 (written by seven workers, kept once)
 #define OL_FILTERS 10  // the Filter row's values (FX_FILTERS, defined below)
 static BYTE g_txtOl[OLT_N][96];
 static BYTE g_txtOlFilter[OL_FILTERS][128];  // the Filter row's value lines (+ the PreviewKey sentence): V53 + 400 ..
@@ -1624,6 +1651,12 @@ static void PresApply(void);
 static void PresDiscard(void);
 static int PresRowGrey(int page, int row);  // v3.54 OL34: the origin page / row
 static int PresValueIdGreyed(int id);
+// v3.62 DS362: monwatch.inc (the monitor list read again while the game runs; the Monitor row grey with one monitor)
+static int MonRowGrey(int page, int row);
+static void MonRowWidths(void);
+static void MonWatchNote(const char *why);       // the window procedure: WM_DISPLAYCHANGE / WM_DEVICECHANGE
+static int MonWatchMsg(HWND hwnd, UINT msg);     // the window procedure: our registered message (1 = it was ours)
+static void MonWatchTick(void);                  // the Watch thread, every turn
 // v3.61 WS361: widescreen.inc (included after ratephase.inc): widescreen cut-scenes (Display > Cut-scene View) and Room 302's
 // window look-out at full width
 static int WsFillRow(DWORD *t, int n);   // ApplyAspectMenu: the row on the Presentation origin page; the next free row
@@ -1635,6 +1668,8 @@ static void WsInstall(void);             // ApplyAspectMenu, after Menus43
 static int WsBarsOff(void);              // CinemaBars: the cut-scene crop is on (no bars)
 static int WsLookWanted(void);           // ApplyWindowView43: [Window] WindowViewWide
 static int WsLookDraw(const BYTE *task); // LookOutDraw: 1 = the wide look-out handled it (no 4:3 black sides)
+static int WsRowGrey(int page, int row); // v3.62 WS362: OlGreyDrawn: Cut-scene Sides is grey (Cut-scene View = Black Bars)
+static int WsValueIdGreyed(int id);      // v3.62 WS362: RowValueC: its values grey with it
 static const char *FxFilterDesc(void);  // v3.39 PR339: screenfx.inc (the Filter row's description names PreviewKey)
 // v3.43 PP343: post.inc (at the end of screenfx.inc): the Screen Effects page's Bloom / Colour Grading / Otherworld Lens rows
 static const BYTE *PpText(int id);
@@ -1711,6 +1746,7 @@ static const BYTE *LwText(int id);               // v3.59 CT359: omni.inc's omni
 static const BYTE *SdvText(int id);              // v3.60 SD360: sound.inc's sndfollow.inc (Sound > Audio Device), MSG_V60 + 128 .. 143
 static const BYTE *FqText(int id);               // v3.60 FQ360: preview.inc (the Filter Strength floor's line), MSG_V60 + 16 .. 31
 static const BYTE *WsText(int id);               // v3.61 WS361: widescreen.inc (Display > Cut-scene View), MSG_V61 + 112 .. 127
+static const BYTE *WsSidesText(int id);          // v3.62 WS362: widescreen.inc (Display > Cut-scene Sides), MSG_V62 + 0 .. 15
 static int PvBuildRows(DWORD *rows, int row0);   // the two rows (2), their texts
 static int PvFxRowChanged(int row);              // -1 = not one of its rows
 static void PvSnapshot(void);
@@ -1746,8 +1782,11 @@ static int FcClickOk(void);          // GpOpen / GpBackIn: Enter, or a left clic
 static int FcComboOk(void);          // SubRowInput (the StockMoves=0 combo): Enter, or the hook's click on its label
 static int FcClickHit(void);         // HitRectI at 0x525E05: a click on a folder-kind row (-1 = the stock test)
 static void FcFrameNote(int slot);   // RowChangedDraw: a click while a page slides or fades is logged
+static const BYTE *SkText(int id);  // v3.62 SK362: spiritkey.inc (the Spirit Vision key's rows)
 static const BYTE *__cdecl MsgText(int id)
 {
+    if (id >= MSG_V62 + 144 && id < MSG_V62 + 160) return SkText(id);  // v3.62 SK362: spiritkey.inc (the newest block first)
+    if (id >= MSG_V62 && id < MSG_V62 + 16) return WsSidesText(id);  // v3.62 WS362: widescreen.inc (Cut-scene Sides; the newest block first)
     if (id >= MSG_V61 + 112 && id < MSG_V61 + 128) return WsText(id);  // v3.61 WS361: widescreen.inc (Cut-scene View; the newest block first)
     if (id >= MSG_V60 + 128 && id < MSG_V60 + 144) return SdvText(id);  // v3.60 SD360: sndfollow.inc (Audio Device; the newest block first)
     if (id >= MSG_V60 + 16 && id < MSG_V60 + 32) return FqText(id);  // v3.60 FQ360: preview.inc (the Filter Strength floor; the newest block first)
@@ -2054,7 +2093,12 @@ static int __cdecl AspectDesc(void) { return LiveAspect() == 0 ? OlLine(OLT_ASP_
 static int __cdecl DispGet(void) { return LiveDisp(); }
 static int __cdecl DispDesc(void) { return OlLine(LiveDisp() == DM_BORDERLESS ? OLT_DM_VD_BORDER : OLT_DM_VD_WIN); }  // v3.53 OL1: a line per value (the backend line is the Renderer's now)  // v3.37 CP337: + the backend line (perfhud.inc)
 static int __cdecl MonRowGet(void) { return LiveMon(); }
-static int __cdecl MonDesc(void) { return LiveMon() == 0 ? OlLine(OLT_MON_VD_MAIN) : MSG_MON_DESC; }  // v3.53 OL1
+static int MonOneDesc(void);  // v3.62 DS362: monwatch.inc (the grey row's line: one monitor connected)
+static int __cdecl MonDesc(void)
+{
+    if (MwRowGrey(g_monN)) return MonOneDesc();  // v3.62 DS362
+    return LiveMon() == 0 ? OlLine(OLT_MON_VD_MAIN) : MSG_MON_DESC;  // v3.53 OL1
+}
 
 // Row input, the same tests as the Sound row (524B60): confirm / arrow click / pad left (4) or right (8). Returns the
 // next value 0..count-1, or -1 when nothing was pressed.
@@ -2085,7 +2129,13 @@ static int __cdecl DispInput(BYTE *cfg, int count)
 
 static int __cdecl MonInput(BYTE *cfg, int count)  // v1.7
 {
-    const int v = StepValue(LiveMon(), count);
+    int v;
+    (void)count;  // v3.62 DS362: the monitors connected now (the record's count follows them: monwatch.inc MonRowsCount)
+    if (MwRowGrey(g_monN)) {  // v3.62 DS362: one monitor: inert, the buzzer on a press (as the other grey rows)
+        if (((Fn2)0x4F84A0)(0, 0x11) || (((Fn1)0x5542C0)(0) & 0x0C)) ((Fn1)0x56CC40)(0x9C44);
+        return 0;
+    }
+    v = StepValue(LiveMon(), MwRowCount(g_monN));
     if (v >= 0) cfg[0x23] = (BYTE)(v + 1);
     return 0;
 }
@@ -2644,12 +2694,14 @@ static int FindWrapperDesktop(void)
     return -1;
 }
 
-static void WrapperDesktop(void)  // game thread: before CreateDevice and before the reset a monitor change makes
-{
+static int WrapperDesktop(void)  // game thread: before CreateDevice and before the reset a monitor change makes
+{                                // v3.62 DS362: 1 = the desktop size was changed (was void)
     DWORD w, h;
-    if (!g_enable || !g_fitWrapper || g_monN < 2) return;
+    // v3.62 DS362: with one monitor only until the wrapper was found once (a second monitor plugged in and chosen, then
+    // unplugged: the primary monitor's size must come back), was `g_monN < 2` always
+    if (!g_enable || !g_fitWrapper || (g_monN < 2 && g_wdState <= 0)) return 0;
     if (!g_wdState) g_wdState = FindWrapperDesktop();
-    if (g_wdState <= 0) return;
+    if (g_wdState <= 0) return 0;
     if (!MonModeSize(g_monSel, &w, &h)) {
         w = g_wdOrigW;
         h = g_wdOrigH;
@@ -2658,7 +2710,9 @@ static void WrapperDesktop(void)  // game thread: before CreateDevice and before
         *g_wdW = w;
         *g_wdH = h;
         Log("monitor: the wrapper's desktop size (Borderless picture) is now %lux%lu, %s", w, h, MonLabel(g_monSel));
+        return 1;  // v3.62 DS362
     }
+    return 0;  // v3.62 DS362
 }
 
 // v1.7: a new monitor (Options, or the window dragged there): remembered in the ini; the Watch thread moves the window
@@ -3052,8 +3106,9 @@ static int OlGreyDrawn(int label)
     kind = OlRowAt(g_slotPage[g_drawSlot], g_drawRow, &op, &orow, &arg);
     if (kind == OLK_CAM) return OlCamGrey(arg);
     if (op < 0) return 0;
-    if (!label) return R3RowGrey(op, orow);
-    return CamRowGrey(op, orow) || PresRowGrey(op, orow) || RgRowGrey(op, orow) || R3RowGrey(op, orow);
+    if (!label) return R3RowGrey(op, orow) || MonRowGrey(op, orow);  // v3.62 DS362: + the Monitor row with one monitor
+    return CamRowGrey(op, orow) || PresRowGrey(op, orow) || RgRowGrey(op, orow) || R3RowGrey(op, orow) || MonRowGrey(op, orow) ||  // v3.62 DS362
+           WsRowGrey(op, orow);  // v3.62 WS362: Cut-scene Sides  // v3.62 MERGE: DS362's Monitor and WS362's Wide Sides both
 }
 static int __cdecl RowLabelC(int flash, int id, int y, int x, int idx)
 {
@@ -3068,7 +3123,7 @@ static int __cdecl RowLabelC(int flash, int id, int y, int x, int idx)
 // Clip's own value id) while no over-the-shoulder camera is on (NcValueGreyed, W3); every other value: stock.
 static int __cdecl RowValueC(int flash, int id, int y, int x, int idx)
 {
-    if (!NcValueIdGreyed(id) && !HbValueIdGreyed(id) && !PresValueIdGreyed(id) && !RgValueIdGreyed(id) &&
+    if (!NcValueIdGreyed(id) && !HbValueIdGreyed(id) && !PresValueIdGreyed(id) && !RgValueIdGreyed(id) && !WsValueIdGreyed(id) &&  // v3.62 WS362: + Cut-scene Sides
         !OlGreyDrawn(0) && !LkRowGrey(g_drawSlot, g_drawRow)) return 0;  // v3.54 OL34: Room 302 by its origin, the camera rows  // v3.53 OL2: + a dependent row whose switch is off  // v3.50 R302: + the Room 302 page's greyed rows (by row: its values share the FOV rows' ids)
      // v3.47 RG347: + Regeneration  // stock (v3.37 MN337: + Curse Meter's Player / Both; v3.39 PR339: + a greyed Renderer row's value)
     return OptTextRgb(flash, id, y, x, idx == 2 ? 0x303060u : 0x484848u);
@@ -3283,9 +3338,11 @@ static void LoadSlot(int slot, int lp)
 }
 
 // 523E4B (`call 523D70`, eax = menu object): every opening of Options starts on Option 1 with stock pages in all slots.
+static void SkOptionsOpen(void);  // v3.62 SK362: spiritkey.inc
 static void __cdecl ResetPages(void)
 {
     int p;
+    SkOptionsOpen();  // v3.62 SK362: the Spirit Vision key ends at once (the user's own Filter back before the snapshot)
     for (p = 0; p < 3; ++p) {
         *(DWORD *)(ULONG_PTR)(0x655058 + 4 * p) = (DWORD)(ULONG_PTR)g_lpTable[p];
         *(DWORD *)(ULONG_PTR)(0x655074 + 4 * p) = (DWORD)(ULONG_PTR)g_lpTable[p];
@@ -4098,12 +4155,17 @@ static void __cdecl SetConstants2D(void)
     else
         g_alignDx = g_alignDy = 0.0f;
     Apply2D(&g_iface);
-    if (logged++ < 8)
-        Log("menus 4:3: game size %dx%d, S %.3f, constants %s (c2.x %g, c94.x %g), back buffer %p", w, h, g_scale2d,
-            ok ? "read back" : "from the game's formulas", g_native.c2[0], g_native.c94[0], g_backBuffer);
+    {   // v3.62 DS362 (LOGCHECK_v361 2.2): a line at every size change (was the first 8 resets only), at most 200 a session
+        static int s_w, s_h;
+        static volatile LONG s_q;
+        if ((logged++ < 8 || w != s_w || h != s_h) && LogQuota(&s_q, 200))
+            Log("menus 4:3: game size %dx%d, S %.3f, constants %s (c2.x %g, c94.x %g), back buffer %p", w, h, g_scale2d,
+                ok ? "read back" : "from the game's formulas", g_native.c2[0], g_native.c94[0], g_backBuffer);
+        s_w = w, s_h = h;
+    }
     {  // v3.42 EG342: the edge decision, once per size
         static int s_lw, s_lh, s_lines;
-        if ((w != s_lw || h != s_lh) && s_lines < 8) {
+        if ((w != s_lw || h != s_lh) && s_lines < 200) {  // v3.62 DS362: 200 (was 8: blind after the 8th size)
             int left = 0, right = 0;
             const int pil = g_scale2d > 1.001f && VwPillars(w, h, &left, &right);
             s_lw = w;
@@ -4294,6 +4356,7 @@ static const void *HeaderTex(const BYTE *hdr)
 #define SPR_FILL 1    // draw with the native constants (full-width fill)
 #define SPR_PILLARS 2 // opaque full-screen picture: black sides first (v1.8)
 static void BlackSides(void);
+static void MwSpriteSides(const BYTE *o, DWORD site);  // v3.62 MN362: menuwide.inc
 
 // ---------------------------------------------------------------- v2.1 SAVE PILLARS (begin)
 // User (2026-11-04): "the in-game SAVE menu ... the live 3D world is visible in the side areas left and right. It needs
@@ -4374,9 +4437,11 @@ static int g_inDimDraw;  // DimDraw is calling 565890 (the log then names the ga
 
 static int __cdecl SpriteDraw40(void *o, int type)  // 565840 (inline hook; the return address is the game's call site)
 {
-    const int k = SpriteFill((const BYTE *)o, type, (DWORD)(ULONG_PTR)_ReturnAddress()), fill = k & SPR_FILL;
+    const DWORD site = (DWORD)(ULONG_PTR)_ReturnAddress();  // v3.62 MN362
+    const int k = SpriteFill((const BYTE *)o, type, site), fill = k & SPR_FILL;
     int r;
     if (k & SPR_PILLARS) BlackSides();  // v1.8
+    if (k & SPR_PILLARS) MwSpriteSides((const BYTE *)o, site);  // v3.62 MN362: the ambient edge over the black
     if (fill) Apply2D(&g_native);
     r = g_spr40Tramp(o, type);
     if (fill) Apply2D(&g_iface);
@@ -4514,12 +4579,15 @@ static void FlushDiag(DWORD site, BYTE space, const void *tex, const void *tex2,
             "textures %p / %p, colour %08lX -> %s", site, space, n, x0, x1, y0, y1, w, h, tex, tex2, col, why);
 }
 
+#include "menuwide.inc"  // v3.62 MN362: wide menus (ambient sides, the 4:3 title / Options backdrop)
+
 static void __cdecl Flush(int a0, int a1, int a2, int a3, int a4, int a5, int a6, void *tex, int a8, int a9, void *tex2,
                           int a11, int a12, int mode)
 {
     DWORD site = (DWORD)(ULONG_PTR)_ReturnAddress();
     BYTE space = (BYTE)mode;
     int world = 0, fill = 0, i;
+    const MwFlushArgs fa = { a0, a1, a2, a3, a4, a5, a6, tex, a8, a9, tex2, a11, a12, mode };  // v3.62 MN362
     if (g_haveConsts && g_scale2d > 1.001f && space != 3) {
         world = space == 2;
         for (i = 0; !world && i < (int)(sizeof kWorldSites / sizeof kWorldSites[0]); ++i) world = site == kWorldSites[i];
@@ -4531,10 +4599,14 @@ static void __cdecl Flush(int a0, int a1, int a2, int a3, int a4, int a5, int a6
         if (!world) world = DrawingOffscreen();
     }
     if (g_menus43Log) FlushDiag(site, space, tex, tex2, world, fill);
+    MwGridPick(site, &world, &fa);  // v3.62 MN362: the title / Options backdrop 4:3 with sides (its strips drawn here)
     if (world) Apply2D(&g_native);
     else if (g_haveConsts && !g_ifaceSet) Apply2D(&g_iface);
     if (site == LENS_SITE) FixLensUVs();
-    if (g_menuPillars && g_haveConsts && g_scale2d > 1.001f && PILLAR_FLUSH_SITE(site)) BlackSides();  // v2.1 SAVE PILLARS
+    if (g_menuPillars && g_haveConsts && g_scale2d > 1.001f && PILLAR_FLUSH_SITE(site)) {  // v2.1 SAVE PILLARS
+        BlackSides();
+        MwPillarFlushSides(site, &fa);  // v3.62 MN362: the ambient edge over the black (the Load Game screen)
+    }
     g_flushTramp(a0, a1, a2, a3, a4, a5, a6, tex, a8, a9, tex2, a11, a12, mode);
     if (world) Apply2D(&g_iface);
 }
@@ -4873,6 +4945,7 @@ static void ApplyMenus43(void)
     }
     Log("menus 4:3: menus, text, HUD and movies stay 4:3 in wide shapes (world effects full width)");
     ApplyFills();  // v1.6
+    MwInstallLine();  // v3.62 MN362
 }
 
 #include "descfit.inc"  // v3.32 DESC332: Options descriptions fit the 4:3 canvas (wrap, else tighter, else shortened)
@@ -5023,7 +5096,9 @@ static void ApplyAspectMenu(void)
         return;
     }
     g_dispRow = g_enable && g_fitWrapper;  // v1.5: borderless needs the window and the wrapper answers
-    g_monRow = g_dispRow && g_monN >= 2;   // v1.7: a Monitor row under Display Mode when there is a choice
+    // v1.7: a Monitor row under Display Mode when there is a choice. v3.62 DS362 (issue 5): always with Display Mode; grey
+    // and inert while one monitor is connected (monwatch.inc reads the list again when one is plugged in or out)
+    g_monRow = g_dispRow;
     {   // v1.9: the field-of-view setter must be the stock one (another mod may own it)
         static const Site kFovSite = { 0x4F70A0, { 0x55, 0x8B, 0xEC, 0x8B, 0x45, 0x08, 0xA3, 0x80, 0x5B, 0xFD, 0x00, 0x5D, 0xC3 }, 13 };
         g_fovRow = SiteOk(&kFovSite) ? 2 : 0;  // v3.3: FOV First Person, FOV Third Person
@@ -5043,13 +5118,11 @@ static void ApplyAspectMenu(void)
     Encode(g_txtMonDesc, sizeof g_txtMonDesc, OLW_DISPLAY_MONITOR_D);  // v3.53 OL1
     g_monShift = 0;
     g_monLongW = 0;
-    for (a = 0; a < g_monN; ++a) {
-        const char *s = MonLabel(a);
-        Encode(g_txtMons[a], sizeof g_txtMons[a], s);
+    for (a = 0; a < MON_MAX; ++a) {  // v3.62 DS362: every rank's text (was g_monN): a monitor plugged in later has its word
+        Encode(g_txtMons[a], sizeof g_txtMons[a], MonLabel(a));
         g_monIds[a] = MSG_MON0 + a;
-        if (ShiftFor((int)strlen(s)) > g_monShift) g_monShift = ShiftFor((int)strlen(s));
-        if (strlen(s) > LONGVAL_CHARS && TextW((int)strlen(s)) > g_monLongW) g_monLongW = TextW((int)strlen(s));  // C2b
     }
+    MonRowWidths();  // v3.62 DS362: the arrow shift / long width of the monitors connected now (monwatch.inc; again at a change)
     Encode(g_txtAspect, sizeof g_txtAspect, OLW_DISPLAY_ASPECT_RATIO_L);
     Encode(g_txtAspectDesc, sizeof g_txtAspectDesc, OLW_DISPLAY_ASPECT_RATIO_D);  // v3.53 OL1
     for (a = 0; a < ASP_N; ++a) {
@@ -5173,7 +5246,7 @@ static void ApplyAspectMenu(void)
         }
         if (g_monRow) {  // v1.7
             g_presMon = n;
-            FillRow(t + 7 * n++, MonInput, MonRowGet, g_monIds, g_monN, MSG_MON, MonDesc);
+            FillRow(t + 7 * n++, MonInput, MonRowGet, g_monIds, MwRowCount(g_monN), MSG_MON, MonDesc);  // v3.62 DS362: >= 1 (monwatch.inc keeps it)
         }
         g_presAsp = n;
         FillRow(t + 7 * n++, AspectInput, AspectGet, g_aspIds, ASP_N, MSG_ASPECT, AspectDesc);
@@ -5188,7 +5261,7 @@ static void ApplyAspectMenu(void)
             FillRow(t + 7 * n++, FpsInput, FpsGet, g_fpsIds, FPS_SHOWN, MSG_FPS, FpsDesc);  // v3.31 FPS331: 30 / 60 unless HighFrameRates=1
         }
         n = PresFillRows(t, n);  // v3.39 PR339: Renderer, Opening (were V-Sync, Anti-Aliasing, Anisotropic Filtering, Performance)
-        n = WsFillRow(t, n);  // v3.61 WS361: Cut-scene View (the layout puts it on Display after Frame Rate)
+        n = WsFillRow(t, n);  // v3.61 WS361: Cut-scene View (the layout puts it on Display after Frame Rate)  // v3.62 WS362: + Cut-scene Sides (the row after it)
         n = R3PresRow(t, n, stockRows);  // v3.50 R302: Room 302 (a folder row; the last above Exit) and its page
         memcpy(t + 7 * n++, stockRows + 6 * 7, 7 * 4);  // Exit (Option 1's record)
         t[7 * n] = 0;
@@ -5797,6 +5870,8 @@ static void CompanionRate(int ri)
     g_ck2 = 2.0f * (1.0f - powf(0.5f, g_cs));
 }
 
+static void AiRateWrite(int ri);  // v3.62 AI362 wander.inc (via enemies.inc): five per-tick rolls the tail missed
+static void AiRateInstall(void);  // v3.62 AI362
 // v2.1: the writes of TailApply without the log and the cache flush (x86 keeps code coherent with stores of the same
 // process); the ENTITY TICK GATE calls it around every 30 Hz entity update (ri -1 = the stock 30 Hz values).
 static void TailWrite(int ri)
@@ -5829,6 +5904,7 @@ static void TailWrite(int ri)
     CompanionRate(ri);  // v3.1
     T60FinalRate(ri);  // v3.56 FR356: the final room's sites (true60_final.inc)
     CrWvRate(ri);  // v3.59 FR359: the window view's sites (ratephase.inc)
+    AiRateWrite(ri);  // v3.62 AI362: the per-tick rolls (wander.inc)
 }
 
 static void TailApply(int rate)
@@ -5866,6 +5942,7 @@ static void TailApply(int rate)
     CompanionRate(ri);  // v3.1
     T60FinalRate(ri);  // v3.56 FR356: the final room's sites (true60_final.inc)
     CrWvRate(ri);  // v3.59 FR359: the window view's sites (ratephase.inc)
+    AiRateWrite(ri);  // v3.62 AI362: the per-tick rolls (wander.inc)
     FlushInstructionCache(GetCurrentProcess(), NULL, 0);
 }
 
@@ -6982,6 +7059,7 @@ static void TailInstall(void)
     RopeStreamInstall();  // v3.2
     T60FinalInstall();  // v3.56 FR356: the final room's sites (true60_final.inc)
     CrInstall();  // v3.59 FR359: cut-scenes and Room 302's views at the gameplay rate (ratephase.inc)
+    AiRateInstall();  // v3.62 AI362: five per-tick rolls the tail missed (wander.inc)
     Log("frame rate: %d per-tick constants of the game follow the rate (%d not stock, left), %d raw", ok, bad,
         g_tailRawOk[0] ? NTAILRAW : 0);
 }
@@ -7566,8 +7644,10 @@ static void ReshapeWindow(void)
     }
 }
 
+static void LhSessionEndNow(const char *why);  // v3.62 DS362: loghealth.inc (the session summary on the game thread)
 static LRESULT CALLBACK HookProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if (MonWatchMsg(hwnd, msg)) return 0;  // v3.62 DS362: monwatch.inc's posted message: the list read again (game thread)
     switch (msg) {
     case WM_SIZING:
         if (g_snap) {
@@ -7624,9 +7704,17 @@ static LRESULT CALLBACK HookProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         break;
     case WM_DEVICECHANGE:  // v3.61 CT361: a device came or went: padwatch.inc reads the Raw Input pad list at the next poll
         PwDeviceChange(wp);
+        if (wp == 7 || wp == 0x8000 || wp == 0x8004) MonWatchNote("WM_DEVICECHANGE");  // v3.62 DS362: a monitor too, maybe
+        break;
+    case WM_DISPLAYCHANGE:  // v3.62 DS362: the desktop changed (a monitor plugged in or out, a mode): the list is read again
+        MonWatchNote("WM_DISPLAYCHANGE");
         break;
     case WM_CLOSE:
         SndBgExit();  // v3.58 SD358: sound.inc: the sound sessions Refined muted behind other windows are unmuted first
+        LhSessionEndNow("the window closed");  // v3.62 DS362 (LOGCHECK_v361 1.1): the summary here, once (detach is the backstop)
+        break;
+    case WM_ENDSESSION:  // v3.62 DS362: Windows signs out or shuts down: the process may be ended without a detach
+        if (wp) LhSessionEndNow("Windows is ending the session");
         break;
     case WM_SYSCOMMAND:
         if ((wp & 0xFFF0) == SC_MINIMIZE && g_keepActive) return 0;
@@ -8253,6 +8341,7 @@ static DWORD WINAPI Watch(LPVOID unused)
             g_confined = 0;
         }
         EdgeCoverCheck();  // v3.41 VW341
+        MonWatchTick();  // v3.62 DS362: the monitors' signature every 1 s, the window messages' hint (monwatch.inc)
     }
 }
 
@@ -8377,7 +8466,9 @@ static void RfWarmFrame(void);   // v3.35 FX335: echo.inc (every effect made rea
 #include "screenfx.inc"   // v3.15.0 Screen Effects (noise strength, filters); v3.16.0 scene pass, Noise Type, Thermal
 #include "shadows.inc"  // v3.40 SH340: Shadow Edge (softer shadows) and the Shadows page's preview (after screenfx.inc: its helpers)
 #include "dof.inc"  // v3.43 DF343: Depth of Field (depth slices) and its page (after shadows.inc: chains its reset hook)
+#include "widescreen_draw.inc"  // v3.62 WS362: the ambient cut-scene sides and the window's drawn-on frame (after screenfx.inc: its device helpers; widescreen.inc calls it)
 #include "preview.inc"  // v3.56 PV356: the Effects page's preview: the pause's look layers, the title scene (after shadows.inc: its targets, reset hook)
+#include "pausepic.inc"  // v3.62 DS362: the pause picture's shape after a size change (after screenfx.inc: FxDrawPic, its frame hooks)
 #include "depthfix.inc"  // v3.31 DEPTH331: the player's depth restored before Death Presence / Echo draw
 #include "deathpresence.inc"  // v3.27.0 Death Presence (special-mod round 2)
 #include "deathpresence_draw.inc"  // v3.27.0 its fog
@@ -8386,7 +8477,9 @@ static void RfWarmFrame(void);   // v3.35 FX335: echo.inc (every effect made rea
 #include "enemies.inc"  // v3.31 ENEMIES Enemy Copies, Enemies Follow (special-mod round 5)
 #include "rzlooks.inc"  // v3.49 RZ349L: Randomizer > Eileen Outfit / Ghosts (after eileenoutfit.inc and enemies.inc: their engine and spot test)
 #include "teleport.inc"  // v3.43 GT343: Ghost Teleport (after deathpresence.inc / echo.inc / enemies.inc: their helpers)
+#include "spiritkey.inc"  // v3.62 SK362: the Spirit Vision key (after teleport.inc; before look.inc / layout.inc, which ask its rows)
 #include "spawnsite.inc"  // v3.56 RE356: Randomizer > Spawn Site (after teleport.inc: its floor map and queries; before rzmon.inc, which calls it)
+#include "bodymask.inc"  // v3.62 HB362: the bodies in front of the enemy bars (marks at 0x4EFBCA; before hudbars.inc, its consumer)
 #include "hudbars.inc"  // HUD BARS: Enemy Health Bars, Curse Meter (p2_hud candidate)
 #include "pickpool.inc"  // v3.35 PK335: the dynamic pickup pool, 128 records in this dll + the full-pool guard (before drops.inc)
 #include "pools.inc"  // v3.36 TP336: the task pool 300 -> 400 in place, the IK pool 160 -> 512, their per-room use
@@ -8405,6 +8498,7 @@ static void RfWarmFrame(void);   // v3.35 FX335: echo.inc (every effect made rea
 #include "look.inc"  // v3.53 OL2: the Options look (after every row's own input / description: it thunks them)
 #include "layout.inc"  // v3.54 OL34: the Options layout of rounds R3 + R4 (after look.inc: its folder test, reasons and camera greys)
 #include "menuclick.inc"  // v3.56 MN356: a mouse click opens a folder row (after layout.inc: the row kinds)
+#include "monwatch.inc"  // v3.62 DS362: the monitor list while the game runs (after layout.inc / valbox.inc: the row tables, VlSetCount, VbxForget)
 
 // ---------------------------------------------------------------- v3.14.0: vibration strength (install, test key)
 // Game thread (CreateDevice). GOG's wrapper writes ONE motor value to every pad it maps (RE 2.2), so the cap is the

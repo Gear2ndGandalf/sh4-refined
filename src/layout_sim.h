@@ -16,7 +16,8 @@
 // Logical page L lives in physical slot L mod 3. Pages 0-2 are the game's stock pages (its special cases read these ids);
 // 3-5 are Refined's top pages; the cycle is 0 .. LP_N - 1 (6: a cycle of 4 or 7 would put the wrap pair in one slot). A
 // hidden page's slot differs from its parent's. Ids 14, 17 and 20 stay free.  // v3.58 PV358: 14 is Effects > Depth of Field
-// (slot 2; Effects is slot 1); 17 and 20 stay free.
+// (slot 2; Effects is slot 1); 17 and 20 stay free.  // v3.62 HY362: 17 is Room 302 > Henry's Body (slot 2; Room 302 is
+// slot 0); 20 stays free.
 enum {
     LP_DISPLAY, LP_CONTROLS, LP_INTERFACE, LP_SOUND, LP_EFFECTS, LP_GAMEPLAY,
     LP_SUBT,     // Interface > Subtitles (was LP_SUB 6)
@@ -30,7 +31,7 @@ enum {
     LP_DOF,      // Effects > Depth of Field  // v3.58 PV358 (was LP_FREE14)
     LP_ENEMIES,  // Gameplay > Enemies
     LP_ITEMS,    // Gameplay > Items
-    LP_FREE17,
+    LP_HBODY,    // Room 302 > Henry's Body (the third level)  // v3.62 HY362 (was LP_FREE17)
     LP_POWERS,   // Gameplay > Powers
     LP_RANDO,    // Gameplay > Randomizer
     LP_FREE20,
@@ -94,6 +95,9 @@ enum {
     OLS_RZ_ITEMS, OLS_RZ_KEEP, OLS_RZ_R302, OLS_RZ_MON, OLS_RZ_GHOSTS, OLS_RZ_OUTFIT, OLS_RZ_PERVISIT,  // v3.56 RI356: KEEP = Specials, PERVISIT = Reroll Visits; - SEED, NEW (the rows are gone)
     OLS_LOCKWALK,  // v3.59 CT359: Gameplay > Combat > Lock-On Walk (omnilatch.inc LwIn, on the Player origin page)
     OLS_CUTVIEW,  // v3.61 WS361: Display > Cut-scene View (widescreen.inc WsIn, on the Presentation origin page)
+    OLS_CUTSIDES,  // v3.62 WS362: Display > Cut-scene Sides (widescreen.inc WsSidesIn, on the Presentation origin page)  // v3.62 MERGE: right after OLS_CUTVIEW (WS362's note), then SK362's and HY362's sources
+    OLS_SPKEY, OLS_SPDUR, OLS_SPCOOL,  // v3.62 SK362: Gameplay > Powers > Spirit Key / Duration / Cooldown (spiritkey.inc, the Special origin page)
+    OLS_HB_BODY, OLS_HB_HEAD, OLS_HB_EYE, OLS_HB_BACK, OLS_HB_DOWN, OLS_HB_NEAR,  // v3.62 HY362: Henry's Body (hbody.inc HyIn0 .. 5, on OP_R302)
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -131,6 +135,7 @@ static const OlRowDef kOlDisplay[] = {
     OLV(OLS_MONITOR, "display", "Monitor"),
     OLV(OLS_FPS, "display", "Frame Rate"),
     OLV_M(OLS_CUTVIEW, "display", "Cut-scene View"),  // v3.61 WS361 (StockMoves=0: on Sound, as Renderer)
+    OLV_M(OLS_CUTSIDES, "display", "Wide Sides"),  // v3.62 MERGE: the row is Wide Sides  // v3.62 WS362 (StockMoves=0: on Sound, after Cut-scene View)
     OLV_M(OLS_RENDERER, "display", "Renderer"),  // v3.55 OL56: back on Display (R5 moved the sound rows off it)
     OLR(OLK_SCREEN, OLS_BRIGHT, 0, 0, 0, "display", "Brightness"),
     OLR(OLK_SCREEN, OLS_GAMMA, 0, 0, 0, "display", "Gamma"),
@@ -178,7 +183,13 @@ static const OlRowDef kOlR302[] = {
     OLV_M(OLS_HEADBOB, "room302", "Head Bob"),        // the stock Head Motion record (cfg+0x08)
     OLV_M(OLS_LEFTRIGHT, "room302", "Turn or Strafe"),  // the stock First Person Movement record (cfg+0x17)  // v3.57 OLP1
     OLV(OLS_R3_WALK, "room302", "Walk Speed"),
+    OLF(LP_HBODY, OLW_ROOM302_HENRY_S_BODY_L, OLW_ROOM302_HENRY_S_BODY_D, "room302", "Henry's Body"),  // v3.62 HY362
     OL_BACK(OLW_BACK_CONTROLS), OL_END };
+static const OlRowDef kOlHBody[] = {  // v3.62 HY362: Room 302 > Henry's Body (hbody.inc's records on the Room 302 origin page)
+    OLV(OLS_HB_BODY, "henrybody", "First Person Body"), OLV(OLS_HB_HEAD, "henrybody", "Hide Head"),
+    OLV(OLS_HB_EYE, "henrybody", "Eye Height"), OLV(OLS_HB_BACK, "henrybody", "Camera Ahead"),
+    OLV(OLS_HB_DOWN, "henrybody", "Body Down"), OLV(OLS_HB_NEAR, "henrybody", "Near Clip"),
+    OL_BACK(OLW_BACK_ROOM_302), OL_END };
 static const OlRowDef kOlInterface[] = {
     OLV(OLS_LANG, "interface", "Language"),
     OLF_M(LP_SUBT, OLW_INTERFACE_SUBTITLES_L, OLW_INTERFACE_SUBTITLES_D, "interface", "Subtitles"),  // v3.55 OL56 (R5, Q2): a pure folder
@@ -217,6 +228,7 @@ static const OlRowDef kOlSound[] = {
     OLV_S(OLS_RENDERER, "display", "Renderer"),  // v3.58 PV358: interim (StockMoves=0): PLAN section 4's Display fallback (the sound
                                                  // rows stay: 12 -> 11); Effects holds 11 of its own now, so Renderer comes here (was Effects)
     OLV_S(OLS_CUTVIEW, "display", "Cut-scene View"),  // v3.61 WS361: interim (StockMoves=0): the Display fallback, as Renderer
+    OLV_S(OLS_CUTSIDES, "display", "Wide Sides"),  // v3.62 MERGE  // v3.62 WS362: interim (StockMoves=0): the Display fallback, after Cut-scene View
     OL_EXIT, OL_END };
 static const OlRowDef kOlEffects[] = {  // v3.58 PV358: + Filter Strength, Preview; Depth of Field / Blur Strength are the folder Depth of Field >
     OLF(LP_GRAIN, OLW_EFFECTS_FILM_GRAIN_L, OLW_EFFECTS_FILM_GRAIN_D, "effects", "Film Grain"),
@@ -261,7 +273,9 @@ static const OlRowDef kOlEnemies[] = {
     OLV(OLS_REVIVE, "enemies", "Enemies Return"), OLV(OLS_FADEIN, "enemies", "Reveal Method"), OL_BACK(OLW_BACK_GAMEPLAY), OL_END };  // v3.58 MN358: Reveal Method (was Fade In)
 static const OlRowDef kOlPowers[] = {
     OLV(OLS_DP, "powers", "Death Presence"), OLV(OLS_AI, "powers", "After Shock"), OLV(OLS_ECHO, "powers", "Echo Doubles"),
-    OLV(OLS_ECHON, "powers", "Echo Count"), OLV(OLS_GT, "powers", "Ghost Teleport"), OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
+    OLV(OLS_ECHON, "powers", "Echo Count"), OLV(OLS_GT, "powers", "Ghost Teleport"),
+    OLV(OLS_SPKEY, "powers", "Spirit Key"), OLV(OLS_SPDUR, "powers", "Spirit Duration"), OLV(OLS_SPCOOL, "powers", "Spirit Cooldown"),  // v3.62 SK362
+    OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 static const OlRowDef kOlRando[] = {  // v3.56 RI356: Specials (was Keep Specials); no Seed / New Seed rows (the seed is drawn under the line)  // v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
     OLV(OLS_RZ_ITEMS, "rando", "Items"), OLV(OLS_RZ_KEEP, "rando", "Specials"), OLV(OLS_RZ_R302, "rando", "Room 302 Items"),
     OLV(OLS_RZ_MON, "rando", "Enemies"), OLV(OLS_RZ_GHOSTS, "rando", "Spawn Site"), OLV(OLS_RZ_OUTFIT, "rando", "Eileen Outfit"),
@@ -290,15 +304,15 @@ static const OlPageDef kOlPage[LP_MAX] = {
     { LP_EFFECTS, OLW_T_DOF, "dof", kOlDof },  // v3.58 PV358 (was a free id)
     { LP_GAMEPLAY, OLW_T_ENEMIES, "enemies", kOlEnemies },
     { LP_GAMEPLAY, OLW_T_ITEMS, "items", kOlItems },
-    { -2, 0, 0, 0 },
+    { LP_R302, OLW_T_HENRYBODY, "henrybody", kOlHBody },  // v3.62 HY362 (was a free id)
     { LP_GAMEPLAY, OLW_T_POWERS, "powers", kOlPowers },
     { LP_GAMEPLAY, OLW_T_RANDO, "rando", kOlRando },
     { -2, 0, 0, 0 },
     { LP_CAMERA, OLW_T_STEERING, "steering", kOlSteer },
 };
 // the order layout.inc builds the pages in: children before their parents (a folder row needs its page built)
-#define OL_PAGES (LP_MAX - 2)  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free
-static const int kOlBuildOrder[OL_PAGES] = { LP_STEER, LP_CAMERA, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
+#define OL_PAGES (LP_MAX - 1)  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)
+static const int kOlBuildOrder[OL_PAGES] = { LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
                                                LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,
                                                LP_INTERFACE, LP_SOUND, LP_EFFECTS, LP_GAMEPLAY };
 
@@ -312,6 +326,7 @@ static const OlInterim kOlInterim[] = {
     { "sound", "Effects Volume", "display", "R5 (still SE Volume)" },
     { "display", "Renderer", "sound", "PLAN 4 fallback: the sound rows stay on Display and Effects is full, so Renderer goes to Sound" },  // v3.58 PV358: was Effects
     { "display", "Cut-scene View", "sound", "PLAN 4 fallback: the same as Renderer (Display keeps 11)" },  // v3.61 WS361
+    { "display", "Wide Sides", "sound",  /* v3.62 MERGE: the row is Wide Sides */ "PLAN 4 fallback: the same as Renderer (Display keeps 11)" },  // v3.62 WS362
     { "room302", "Head Bob", "controls", "R5 moves the first-person three; until then above Camera" },
     { "room302", "Turn or Strafe", "controls", "R5" },  // v3.57 OLP1
     { "room302", "Invert Look", "controls", "R5" },

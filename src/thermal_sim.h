@@ -728,4 +728,56 @@ static void TpDiagAdd(TpLimbDiag *d, float clear, int away)
     if (clear < d->lo) d->lo = clear;
     if (clear > d->hi) d->hi = clear;
 }
+
+// ---------------------------------------------------------------- 8. v3.62 TS362: see-through models, the play clock
+// Issue 3 ("Thermal prints has a similar issue to what Item Shine had were we cannot see them through transparent object
+// layers"; the fence, user_thermal_prints_fence_2026-11-28.webp): a print whose ray from the eye is blocked by collision
+// (TpBlocked, the game's segment test 0x561CD0: front faces of the room's BSP and the stage's polygon tables) was never
+// drawn. Collision is not sight: a fence's, a railing's or glass's hull blocks the ray while the camera sees through it
+// (v3.60 FQ360 found the same for Item Shine). Item Shine marks the stencil at 0x4EFBCA because the light grid overwrites
+// the depth before its draw; under Thermal Vision the grid keeps the depth (section 1), and the user's log shows the prints
+// depth-tested in every heat frame (stage 5 room 6: "footprints depth-tested in 9674" of 9674). So in such a frame the
+// scene's own depth decides, pixel by pixel (GREATEREQUAL, the exact depth pulled TP_PULL nearer): a drawn wall, door,
+// fence wire or body in front hides the print; a hull, glass (the translucent list draws without a depth write: 0x422660)
+// or a fence's gaps (models' alpha test GREATER 0: a texel of alpha 0 writes no depth) do not. A frame without the
+// scene's depth (no grid hook, [ScreenEffects] ThermalTrueDepth=0, no projection; the v3.21 fallback look) keeps the
+// collision rule. see: [ScreenEffects] ThermalPrintSeeThrough (hidden, 1; 0 = v3.61).
+static int TpPrintShown(int blocked, int depthUsed, int see)
+{
+    return !blocked || (depthUsed && see);
+}
+// Issue 4 ("Thermal prints do not pause when we are in the pause menu"): the prints aged on the real clock (SvSecs), so a
+// pause or a menu faded them. Now they age on their own clock, which runs only in play (Item Shine's g_spClock is the
+// model): in the running game (engine mode 6, sub-mode 2), not at the end of a session, in phase 0 (play) or 1 (a
+// real-time cut-scene: the world moves on); it stands in phase 2 (the pause, the map, items, memos, Options, saves, the
+// examine text: the world is frozen) and outside the game (the title, loading). A frame adds its real time, at most
+// TP_CLOCK_MAXDT (a hitch or a load is not a jump); a backwards or broken step adds nothing. The clock starts at
+// TP_CLOCK_START (a print's t0 of 0 means an empty slot).
+#define TP_CLOCK_START 1.0
+#define TP_CLOCK_MAXDT 0.1
+static int TpClockRuns(int gameplay, int endScreen, int phase)
+{
+    return gameplay && !endScreen && (phase == 0 || phase == 1);
+}
+static double TpClockStep(double clock, double dt, int run)
+{
+    if (!run || !(dt > 0.0)) return clock;  // (NaN fails the test too)
+    return clock + (dt < TP_CLOCK_MAXDT ? dt : TP_CLOCK_MAXDT);
+}
+// With the clock standing outside play, a print could outlive what it belongs to: the ring is forgotten when the session
+// leaves the running game (the title, a death's end screens: TPF_LEFT / TPF_END), when a save image is being applied
+// (gGame.startMode [0xFD5A74] != 0: a Load Game, a Quick Load, a Continue; SH4Decomp include/game.h +0x14, cleared in the
+// world start 0x4FA4B0's step 0, src/game/world_4fa3c0.c: TPF_LOAD) and when the stage changes (Room 302 <-> a world: TPF_STAGE; rooms of one stage keep their prints, as before).
+// prevStage < 0: none seen yet (nothing to compare). Returns TPF_* (0 = keep).
+enum { TPF_KEEP, TPF_LEFT, TPF_END, TPF_LOAD, TPF_STAGE, TPF_N };
+static const char *const kTpfName[TPF_N] = { "kept", "the session left play", "the end of a session", "a save is being loaded",
+                                             "another stage" };
+static int TpForgetWhy(int gameplay, int endScreen, int startMode, int stage, int prevStage)
+{
+    if (!gameplay) return TPF_LEFT;
+    if (endScreen) return TPF_END;
+    if (startMode != 0) return TPF_LOAD;
+    if (prevStage >= 0 && stage != prevStage) return TPF_STAGE;
+    return TPF_KEEP;
+}
 #endif

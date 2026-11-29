@@ -15,6 +15,7 @@
 // Like the table's RT_PTR rows: installed once with the tail (TailInstall, FrameMode 0, every site byte-checked, all or
 // none, a failed write puts the written ones back), the values set at every rate switch (TailApply) and around a gated
 // entity update (TailWrite(-1) = the stock values). Listed in SH4WM_Patches by Poke.
+#include "stairsrun_sim.h"  // v3.62 FR362: StrRunK / StrFollowTick (the cave hkStrRunK is StrRunK in x87; test\fr362_test.c)
 #include "t60final_sim.h"  // T60F_SCALE / T60F_APPROACH, T60fValue (test\fr356_test.c)
 static const struct { DWORD va; BYTE orig[6]; int dbl, kind; const char *what; } kT60Final[] = {
     { 0x4E4CCE, { 0xDC, 0x0D, 0xB8, 0xD3, 0x5B, 0x00 }, 1, T60F_SCALE, "the final room's contraption: its parts' swing step a tick (0.0785)" },
@@ -94,23 +95,36 @@ static void T60StairsInstall(void)
         "%.4f / %.4f / %.4f at 60 / 120 / 180 with the table's 0.9^s, the stock 30 Hz response; v3.61 FR361)", NT60S, NT60S,
         g_t60sF30[0], g_t60sV[0][0], g_t60sV[1][0], g_t60sV[2][0]);
 }
+static void T60StrRunFrame(void);  // v3.62 FR362 (below)
+static int g_strRunIn;
+static struct { float lag; unsigned snaps, over; float lastGap; } g_strRoom;  // v3.62 FR362: the room line's trailing figures
 // v3.61 FR361: the frame end (ratephase.inc CrFrameEnd): the deepest drawn-height offset in each room's play (the
 // game's offset 0x10A1B04, negative = down); a room line when it dipped over 4 u. Stock: at most 40 at every rate.
+// v3.62 FR362: + how far the drawn height trailed the collision height (and its snaps); a line also when it trailed over 24 u.
 static void T60StairsFrameEnd(void)
 {
     const DWORD key = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
     float off;
     if (*(volatile int *)0x1236D4C != 6) return;  // the game only
     if (key != g_t60sRoom.key) {
-        if (g_t60sRoom.key != 0xFFFFFFFFu && g_t60sRoom.most > 4.0f && LogQuota(&g_t60sLogQ, 200))
+        if (g_t60sRoom.key != 0xFFFFFFFFu && (g_t60sRoom.most > 4.0f || g_strRoom.lag > 24.0f || g_strRoom.snaps) &&
+            LogQuota(&g_t60sLogQ, 200))
             LogV("frame rate: stairs: stage %X room %02X: the player's drawn height dipped at most %.0f u (%u frame(s) over 8 u) at %d "
-                 "(the game's limit 40 at every rate; v3.61 FR361: the smoother's gain %s)", g_t60sRoom.key >> 16, g_t60sRoom.key & 0xFFFF,
-                 g_t60sRoom.most, g_t60sRoom.over, *(volatile int *)0x5D5248, g_t60sIn ? "follows the rate" : "NOT in");
+                 "(the game's limit 40 at every rate; v3.61 FR361: the smoother's gain %s); v3.62: it trailed the steps by at most "
+                 "%.0f u (%u frame(s) over 24 u), %u snap(s) (its follow while running %s)", g_t60sRoom.key >> 16, g_t60sRoom.key & 0xFFFF,
+                 g_t60sRoom.most, g_t60sRoom.over, *(volatile int *)0x5D5248, g_t60sIn ? "follows the rate" : "NOT in",
+                 g_strRoom.lag, g_strRoom.over, g_strRoom.snaps, g_strRunIn ? "follows the rate" : "NOT in");  // v3.62 FR362
         g_t60sRoom.key = key;
         g_t60sRoom.most = 0.0f;
         g_t60sRoom.over = 0;
+        memset(&g_strRoom, 0, sizeof g_strRoom);  // v3.62 FR362
+        return;  // v3.62 FR362: the room change's frame is not measured (the player is placed anew)
     }
-    if (*(volatile int *)0xFD5C20 != 0) return;  // play frames only (no cut-scene, no overlay)
+    if (*(volatile int *)0xFD5C20 != 0) {  // play frames only (no cut-scene, no overlay)
+        g_strRoom.lastGap = 0.0f;  // v3.62 FR362: no snap counted across a scene or an overlay
+        return;
+    }
+    T60StrRunFrame();  // v3.62 FR362
     off = fabsf(*(volatile float *)0x10A1B04);  // the size of the offset (the feet's drops are negative, y is down)
     if (!(off < 1e6f)) return;
     if (off > g_t60sRoom.most) g_t60sRoom.most = off;
@@ -118,6 +132,68 @@ static void T60StairsFrameEnd(void)
     if (off > 41.0f && g_t60sIn && LogQuota(&g_t60sAnomQ, 3))
         LogAnomaly("frame", "the player's drawn height offset is %.0f u at %d (stage %X room %X): past the game's own limit 40",
                    off, *(volatile int *)0x5D5248, key >> 16, key & 0xFFFF);
+}
+
+// ---------------------------------------------------------------- v3.62 FR362: the drawn height's follow speed while running
+// USER_FEEDBACK_v361 QA 10: "Henry jitters up when running down the stairs, and then jitters down to pop up through the
+// stairs on the way back up" at 120 / 180 (60 passes; 21:44 in the 2026-11-28 log, where the 0x530C60 offset never passed
+// 4 u: LOGCHECK_v361 2.4). The cause: PlayerRoomTaskUpdate 0x534AE0 moves the drawn height draw_pos.y (0x10A0F74) toward the
+// collision height pos.y (0x10A0F64) by step = dt x (k + 1) x 280 a tick (0x534E81..0x534E96, dt from 0x55AE60: rate-
+// correct), snapping when the gap is under one step or over 100 u, with k = run x forward (0x534E78 `fld [ebx+4Ch]; fmul
+// [ebx]`). But forward (+0x00 of the move input 0x10A1A00) is the stick amount x dt x 30 (both builders, 0x52FF52 /
+// 0x52F222: a per-TICK move), so k is 30 / N of the stock: the follow speed while running falls from 560 u/s (30) to 420 /
+// 350 / 327 u/s at 60 / 120 / 180. Running down or up a flight faster than that, the body trails the steps (floats above
+// them going down, sinks into them going up) until the gap passes 100 u and it snaps: the jitter and the pop. Here
+// k = run x forward x [0x5D5248] / 30 (the rate the builder used this tick; exactly the stock product at 30): the stock
+// 30 Hz follow speed at every rate (stairsrun_sim.h, test\fr362_test.c). The site: 9 bytes `D9 43 4C D8 0B D9 5C 24 14`
+// (checked against orig\sh4.exe) -> jmp to hkStrRunK + 4 nops, put back on a failed write, listed by Poke; installed with
+// the tail (FrameMode 0); hidden [Window] StairsRunRate (1; 0 = v3.61). Not a Playable Eileen hook nor a cheat-table site.
+static const Site kStrRunSite = { 0x534E78, { 0xD9, 0x43, 0x4C, 0xD8, 0x0B, 0xD9, 0x5C, 0x24, 0x14 }, 9 };
+static const float g_strRun30 = 30.0f;
+static const DWORD g_strRunBack = 0x534E81;
+static __declspec(naked) void hkStrRunK(void)  // 534E78: was `fld [ebx+4Ch]; fmul [ebx]; fstp [esp+14h]` (ebx = the input)
+{
+    __asm {
+        fld dword ptr [ebx + 4Ch]         // run
+        fmul dword ptr [ebx]              // x forward (per tick: the stick amount x 30 / rate)
+        fild dword ptr ds:[05D5248h]      // the rate in force (the builders' 0x55AE60 read it this tick)
+        fdiv dword ptr [g_strRun30]       // rate / 30: exactly 1 at 30
+        fmulp st(1), st                   // k = run x the stick amount (the stock 30 Hz product)
+        fstp dword ptr [esp + 14h]
+        jmp dword ptr [g_strRunBack]
+    }
+}
+static void T60StrRunInstall(void)
+{
+    if (!GetPrivateProfileIntA("Window", "StairsRunRate", 1, g_iniPath)) {  // hidden switch (1; 0 = v3.61)
+        Log("true 60: the running height follow site is off (hidden [Window] StairsRunRate=0): it follows at 30 / N of its "
+            "stock speed while running (327 u/s at 180, 560 at 30)");
+        return;
+    }
+    if (!SiteOk(&kStrRunSite)) {
+        Log("true 60: 00534E78 (the drawn height's follow speed while running) is not stock: left (327 u/s at 180, 560 at 30)");
+        return;
+    }
+    if (!PokeBranch(kStrRunSite.va, 0xE9, hkStrRunK, kStrRunSite.len)) {
+        Poke(kStrRunSite.va, kStrRunSite.stock, kStrRunSite.len);  // a failed write: the stock bytes again
+        Log("true 60: 00534E78 could not be written: put back (the drawn height follows at 30 / N while running)");
+        return;
+    }
+    g_strRunIn = 1;
+    Log("true 60: the drawn height follows the steps at its 30 Hz speed while running (0x534E78: k = run x forward x rate / 30; "
+        "up to 560 u/s at every rate, v3.61: 420 / 350 / 327 at 60 / 120 / 180; v3.62 FR362)");
+}
+// v3.62 FR362: per play frame, how far the drawn height trails the collision height and the snaps (a gap over 100 u
+// closed at once by the game, or one over 60 u gone in a frame); called from T60StairsFrameEnd
+static void T60StrRunFrame(void)
+{
+    const float y = *(volatile float *)0x10A0F64, dy = *(volatile float *)0x10A0F74;  // gPlayer[0].pos.y, .draw_pos.y
+    const float gap = fabsf(y - dy);
+    if (!(gap < 1e6f)) return;
+    if (gap > g_strRoom.lag) g_strRoom.lag = gap;
+    if (gap > 24.0f) ++g_strRoom.over;
+    if (g_strRoom.lastGap > 60.0f && gap < 1.0f) ++g_strRoom.snaps;
+    g_strRoom.lastGap = gap;
 }
 
 // ri = RateIndex (0 / 1 / 2 = 60 / 120 / 180; -1 = 30 or a rate not in the tables: the stock values). Plain stores: it also
@@ -137,6 +213,7 @@ static void T60FinalInstall(void)
 {
     int i, bad = 0;
     T60StairsInstall();  // v3.61 FR361: the stairs site (all or none on its own; the final-room sites below as before)
+    T60StrRunInstall();  // v3.62 FR362: the drawn height's follow speed while running (its own site, all or none)
     for (i = 0; i < NT60F; ++i)
         if (memcmp((const void *)(ULONG_PTR)kT60Final[i].va, kT60Final[i].orig, 6)) {
             ++bad;

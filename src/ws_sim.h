@@ -29,6 +29,24 @@
 //      x0 <= 256 - 256 S - m   and   x0 + 1024 >= 256 + 256 S + m      (m = margin, canvas units)
 //    so yaw is held to [-L, L], L = min(512.5 - 256 S - m, 511.5 - 256 S - m) / 256, 0 .. 1 (16:10 0.79, 16:9 0.66,
 //    21:9 0.22, 32:9 0: no horizontal pan, the picture is narrower than the screen and black covers beyond it).
+// v3.62 WS362 (USER_FEEDBACK_v361 QA 7, QA 8, improvement 2; staging/v362_feedback/w1_wide/PLAN.md):
+// 4. The sides of a cut-scene narrower than the screen (21:9, 32:9; a scene without bars at 16:9) are no longer a black
+//    box by default: Display > Cut-scene Sides = Ambient (default) / Black ([Window] CutsceneSides). Ambient fills each
+//    side with the picture's own edge, mirrored at the join (the first column next to the picture is the picture's edge
+//    column), stretched when the side is wider than the band it mirrors, blurred (a 48 x 64 px box at 1080 lines, made
+//    of four passes over the game's own frame copy, below) and darkened outward (WsAmbShade): no content beyond the 4:3
+//    frame is shown (every sample is proven to lie inside the picture or inside the side itself), no hard edge, and it
+//    moves with the scene. The passes, each over the frame copy 0x4036E0 made right before it:
+//      0  X: the band mirrored into the side, WS_AMB_NA taps WS_AMB_SA px apart, inward (never past the picture's far end)
+//      1  Y: the side blurred down / up, WS_AMB_NB taps WS_AMB_SB px apart (inside the side; rows clamped to the screen)
+//      2  Y: again, WS_AMB_NC taps WS_AMB_SC px apart (with pass 1: a 64 px box of taps 2 px apart, no comb)
+//      3  the shade: the side multiplied by WsAmbShade (no copy; untextured)
+//    Each tap of a pass is drawn over the one before with alpha 1 / (i + 1): the plain mean of the taps.
+// 5. The window look-out at full pan (QA 8): the pan is the stock +-1 at every shape again ([Window] WindowViewPan =
+//    Full, default; Frame = v3.61's held pan); where the frame picture does not reach the screen's edge (beyond its outer
+//    post) the post's outer band (WS_LOOK_BAND canvas units, the frame's own pixels on the screen) is drawn on past its
+//    end, mirrored tile by tile, slightly darker outward: the window's opening is untouched (the 2D frame and the
+//    street behind it are drawn as before), so the view through it is the 4:3 view at every yaw.
 #ifndef WS_SIM_H
 #define WS_SIM_H
 
@@ -56,9 +74,11 @@ static int WsCutParse(const char *s, int *known)
 {
     *known = 1;
     if (!s || !*s || WsSame(s, "Vanilla") || WsSame(s, "Vanilla Frame") || WsSame(s, "1") || WsSame(s, "On") ||
-        WsSame(s, "Fill") || WsSame(s, "Fill Screen"))
+        WsSame(s, "Fill") || WsSame(s, "Fill Screen") || WsSame(s, "No Bars"))  // v3.62 WS362: + the new screen word
         return WS_CUT_VANILLA;
-    if (WsSame(s, "Wide") || WsSame(s, "0") || WsSame(s, "Wide + Bars") || WsSame(s, "Off")) return WS_CUT_WIDE;
+    if (WsSame(s, "Wide") || WsSame(s, "0") || WsSame(s, "Wide + Bars") || WsSame(s, "Off") ||
+        WsSame(s, "Black Bars"))  // v3.62 WS362: + the new screen word
+        return WS_CUT_WIDE;
     *known = 0;
     return WS_CUT_VANILLA;
 }
@@ -205,6 +225,218 @@ static int WsLookSides(int w, float S, float yaw, int *left, int *right)
     if (*left < 0) *left = 0;
     if (*right < 0) *right = 0;
     return *left > 0 || *right > 0;
+}
+
+// ---------------------------------------------------------------- 4. v3.62 WS362: the cut-scene sides
+enum { WS_SIDES_AMBIENT = 0, WS_SIDES_BLACK = 1, WS_SIDES_N = 2 };       // the row's order (Ambient first, the default)
+static const char *const kWsSidesIni[WS_SIDES_N] = { "Ambient", "Black" };  // [Window] CutsceneSides
+// [Window] CutsceneSides: Ambient / Black (also 1 / 0, On / Off); empty = Ambient; *known = 0 for any other text (Ambient)
+static int WsSidesParse(const char *s, int *known)
+{
+    *known = 1;
+    if (!s || !*s || WsSame(s, "Ambient") || WsSame(s, "1") || WsSame(s, "On")) return WS_SIDES_AMBIENT;
+    if (WsSame(s, "Black") || WsSame(s, "0") || WsSame(s, "Off")) return WS_SIDES_BLACK;
+    *known = 0;
+    return WS_SIDES_AMBIENT;
+}
+enum { WS_PAN_FULL = 0, WS_PAN_FRAME = 1, WS_PAN_N = 2 };
+static const char *const kWsPanIni[WS_PAN_N] = { "Full", "Frame" };   // hidden [Window] WindowViewPan
+// hidden [Window] WindowViewPan: Full (default: the stock +-1, the frame drawn on past its end) / Frame (v3.61: the pan
+// held so the frame covers the screen); empty = Full; *known = 0 for any other text (Full)
+static int WsPanParse(const char *s, int *known)
+{
+    *known = 1;
+    if (!s || !*s || WsSame(s, "Full") || WsSame(s, "1")) return WS_PAN_FULL;
+    if (WsSame(s, "Frame") || WsSame(s, "0")) return WS_PAN_FRAME;
+    *known = 0;
+    return WS_PAN_FULL;
+}
+
+#define WS_AMB_REF_H 1080.0f    // the px sizes below are at 1080 lines (scaled by h / 1080)
+#define WS_AMB_BAND 0.30f       // a side mirrors the picture's outer band, at most this share of the picture's width
+#define WS_AMB_NA 16            // pass 0 (X): taps, px apart (inward): a 48 px box of the band
+#define WS_AMB_SA 3.0f
+#define WS_AMB_NB 8             // pass 1 (Y): taps, px apart: a 16 px box
+#define WS_AMB_SB 2.0f
+#define WS_AMB_NC 4             // pass 2 (Y): taps, px apart: with pass 1 a 64 px box (32 taps 2 px apart)
+#define WS_AMB_SC 16.0f
+#define WS_AMB_NEAR 0.78f       // the shade just beyond the feather (the picture's own brightness is 1)
+#define WS_AMB_FEATHER 0.10f    // ... reached over this share of the side from 1 at the join: no step at the join
+#define WS_AMB_FAR 0.22f        // ... at the screen's outer edge
+#define WS_AMB_VIG 0.25f        // ... times 1 - VIG * yn^2 (yn = -1 top .. 1 bottom): darker toward the corners
+#define WS_AMB_GX 8             // the shade grid: columns (non-linear in t) and rows of each side
+#define WS_AMB_GY 6
+#define WS_AMB_QMAX 64          // quads of one pass (both sides): pass 0 2 x 16, pass 1 2 x 8 x 3, pass 2 2 x 4 x 3
+#define WS_AMB_PASSES 3         // passes with a copy before them (then the shade)
+
+// One quad of a pass. dst: screen pixel edges; src: the frame copy's pixel coordinates (texel centres at .5) at the
+// dst edges, linear in between (sx0 > sx1: mirrored); a = the tap's alpha 1 / (i + 1); tap = its index in the pass.
+typedef struct { float dx0, dx1, dy0, dy1, sx0, sx1, sy0, sy1, a; int tap; } WsQuad;
+
+static float WsAmbScale(int h) { return h > 0 ? (float)h / WS_AMB_REF_H : 1.0f; }
+// the band a side mirrors (px of the picture): its width, never wider than the side (then a pure mirror) nor than
+// WS_AMB_BAND of the picture
+static float WsAmbBand(int side, int pic)
+{
+    float b = WS_AMB_BAND * (float)pic;
+    if (b > (float)side) b = (float)side;
+    return b < 1.0f ? 1.0f : b;
+}
+static int WsAmbPush(WsQuad *q, int *n, int qmax, float dx0, float dx1, float dy0, float dy1, float sx0, float sx1,
+                     float sy0, float sy1, int tap)
+{
+    WsQuad *e;
+    if (*n >= qmax) return 0;
+    e = &q[(*n)++];
+    e->dx0 = dx0, e->dx1 = dx1, e->dy0 = dy0, e->dy1 = dy1;
+    e->sx0 = sx0, e->sx1 = sx1, e->sy0 = sy0, e->sy1 = sy1;
+    e->a = 1.0f / (float)(tap + 1), e->tap = tap;
+    return 1;
+}
+// The quads of pass p (0 .. 2) on a w x h screen whose sides are left / right px wide (0 = none there), the picture
+// between them. Returns their number (both sides, tap by tap), 0 for a bad input or a full array.
+// Pass 0 samples only the picture's own columns (left + 0.5 .. w - right - 0.5), passes 1 / 2 only the side's own columns,
+// and every pass only rows 0.5 .. h - 0.5: a tap whose rows would leave the screen takes the edge row there.
+static int WsAmbPass(int w, int h, int left, int right, int p, WsQuad *q, int qmax)
+{
+    const float s = WsAmbScale(h), H = (float)h;
+    const int pic = w - left - right;
+    int side, i, n = 0;
+    if (w <= 0 || h < 8 || left < 0 || right < 0 || pic < 16 || p < 0 || p >= WS_AMB_PASSES || !q) return 0;
+    for (side = 0; side < 2; ++side) {
+        const int P = side ? right : left;
+        const float x0 = side ? (float)(w - right) : 0.0f, x1 = side ? (float)w : (float)left;
+        if (P <= 0) continue;
+        if (p == 0) {
+            const float B = WsAmbBand(P, pic);
+            for (i = 0; i < WS_AMB_NA; ++i) {
+                const float o = (float)i * WS_AMB_SA * s;  // inward, into the picture
+                float j = side ? (float)(w - right) - 0.5f - o : (float)left + 0.5f + o;  // the join's sample
+                const float fe = side ? j - B : j + B;                                    // the screen edge's sample
+                const float lo = (float)left + 0.5f, hi = (float)(w - right) - 0.5f;      // the picture's texel centres
+                float f = fe;
+                if (f < lo) f = lo;  // (a band and taps longer than the picture: never past its far end)
+                if (f > hi) f = hi;
+                if (j < lo) j = lo;
+                if (j > hi) j = hi;
+                if (!WsAmbPush(q, &n, qmax, x0, x1, 0.0f, H, side ? j : f, side ? f : j, 0.0f, H, i)) return 0;
+            }
+        } else {
+            const int N = p == 1 ? WS_AMB_NB : WS_AMB_NC;
+            const float sp = (p == 1 ? WS_AMB_SB : WS_AMB_SC) * s;
+            for (i = 0; i < N; ++i) {
+                const float o = ((float)i - 0.5f * (float)(N - 1)) * sp;  // symmetric about the row
+                float a = 0.5f - o, b = H - 0.5f - o;                    // dst rows whose source stays on the screen
+                if (a < 0.0f) a = 0.0f;
+                if (b > H) b = H;
+                if (b < a) b = a;
+                if (a > 0.0f && !WsAmbPush(q, &n, qmax, x0, x1, 0.0f, a, x0, x1, 0.5f, 0.5f, i)) return 0;  // top: row 0
+                if (b > a && !WsAmbPush(q, &n, qmax, x0, x1, a, b, x0, x1, a + o, b + o, i)) return 0;
+                if (b < H && !WsAmbPush(q, &n, qmax, x0, x1, b, H, x0, x1, H - 0.5f, H - 0.5f, i)) return 0;  // bottom
+            }
+        }
+    }
+    return n;
+}
+// The shade (pass 3: the side is multiplied by it): t = 0 at the join .. 1 at the screen's outer edge, yn = -1 (top) .. 1
+static float WsAmbShade(float t, float yn)
+{
+    float u, k;
+    if (!(t > 0.0f)) t = 0.0f;  // (NaN: the join's)
+    if (t > 1.0f) t = 1.0f;
+    if (!(yn > -1.0f)) yn = -1.0f;
+    if (yn > 1.0f) yn = 1.0f;
+    u = 1.0f - t;
+    k = WS_AMB_FAR + (WS_AMB_NEAR - WS_AMB_FAR) * u * (2.0f - u) * u;  // u^2 (2 - u): slow near the join, then down
+    k *= 1.0f - WS_AMB_VIG * yn * yn;
+    if (t < WS_AMB_FEATHER) k += (1.0f - k) * (1.0f - t / WS_AMB_FEATHER);  // the feather: 1 at the join, every row
+    return k;
+}
+// the shade grid's column c (0 .. WS_AMB_GX) as t: 0, the feather's end, then on to 1 by squares (denser near the join,
+// where the shade changes fastest); the Gouraud shading between the columns is linear
+static float WsAmbGridT(int c)
+{
+    float x;
+    if (c <= 0) return 0.0f;
+    if (c == 1) return WS_AMB_FEATHER;
+    if (c >= WS_AMB_GX) return 1.0f;
+    x = (float)(c - 1) / (float)(WS_AMB_GX - 1);
+    return WS_AMB_FEATHER + (1.0f - WS_AMB_FEATHER) * x * x;
+}
+// ---------------------------------------------------------------- 5. v3.62 WS362: the window look-out at full pan
+#define WS_LOOK_BAND 24.0f      // canvas units of the frame's outer post drawn on past its end (inside its opaque dark wood)
+#define WS_LOOK_FAR 0.70f       // the extension's shade WS_LOOK_FADE canvas units from the frame's edge (1 at the edge)
+#define WS_LOOK_FADE 256.0f
+#define WS_LOOK_TMAX 96         // tiles (both sides): 32:9 needs 2 x 18 at most
+
+// One tile beyond the frame picture, the full screen height: dst [dx0, dx1) px, its source columns sx0 / sx1 (at dx0 /
+// dx1, texel centres at .5, linear between) and its shade k0 / k1 there.
+typedef struct { float dx0, dx1, sx0, sx1, k0, k1; } WsTile;
+
+static float WsLookShade(float dpx, float k)  // the shade dpx screen px beyond the frame's edge (k = px per canvas unit)
+{
+    float d = k > 0.0f ? dpx / k : 0.0f;
+    if (!(d > 0.0f)) d = 0.0f;
+    if (d > WS_LOOK_FADE) d = WS_LOOK_FADE;
+    return 1.0f - (1.0f - WS_LOOK_FAR) * d / WS_LOOK_FADE;
+}
+static int WsLookTile(WsTile *t, int *n, int tmax, float dx0, float dx1, float sx0, float sx1, float k0, float k1)
+{
+    if (*n >= tmax) return 0;
+    t[*n].dx0 = dx0, t[*n].dx1 = dx1, t[*n].sx0 = sx0, t[*n].sx1 = sx1, t[*n].k0 = k0, t[*n].k1 = k1;
+    ++*n;
+    return 1;
+}
+// The tiles that cover the screen beyond the frame picture at this yaw (w px wide, squeeze S): the post's outer band
+// (WS_LOOK_BAND canvas units from the first column wholly inside the picture) mirrored at the edge, then alternately
+// straight and mirrored, out to the screen's edge. *covL / *covR = the px covered on each side (0: the picture reaches
+// that edge). Returns the number of tiles (0 also when nothing is needed or the input is bad).
+static int WsLookExtend(int w, float S, float yaw, WsTile *t, int tmax, int *covL, int *covR)
+{
+    float a, b, k, bw;
+    int n = 0, ia, ib, j;
+    *covL = *covR = 0;
+    if (w <= 0 || !(S > 1.001f) || !t || !(yaw == yaw)) return 0;
+    k = WsCanvasK(w, S);
+    bw = WS_LOOK_BAND * k;
+    if (!(bw >= 1.0f)) return 0;
+    WsLookPicture(w, S, yaw, &a, &b);
+    ia = a > 0.0f ? (int)a + ((float)(int)a < a ? 1 : 0) : 0;   // the first column wholly inside the picture
+    ib = b < (float)w ? (b > 0.0f ? (int)b : 0) : w;            // one past the last such column
+    if (ia > w) ia = w;
+    if (ib < 0) ib = 0;
+    if ((float)(ib - ia) < 2.0f * bw + 2.0f) return 0;           // (a picture this narrow: the caller draws black)
+    if (ia > 0) {  // left: from the edge column ia leftwards
+        const float e = (float)ia + 0.5f;
+        float xr = (float)ia;
+        for (j = 0; xr > 0.0f; ++j) {
+            const float xl = xr - bw > 0.0f ? xr - bw : 0.0f, run = xr - xl;
+            const float kr = WsLookShade((float)ia - xr, k), kl = WsLookShade((float)ia - xl, k);
+            if (j & 1) {  // straight: the band's inner end at the tile's right (continues the mirrored tile beside it)
+                if (!WsLookTile(t, &n, tmax, xl, xr, e + bw - run, e + bw, kl, kr)) return 0;
+            } else {      // mirrored: the edge column at the tile's right
+                if (!WsLookTile(t, &n, tmax, xl, xr, e + run, e, kl, kr)) return 0;
+            }
+            xr = xl;
+        }
+        *covL = ia;
+    }
+    if (ib < w) {  // right: from the edge column ib - 1 rightwards
+        const float e = (float)ib - 0.5f;
+        float xl = (float)ib;
+        for (j = 0; xl < (float)w; ++j) {
+            const float xr = xl + bw < (float)w ? xl + bw : (float)w, run = xr - xl;
+            const float kl = WsLookShade(xl - (float)ib, k), kr = WsLookShade(xr - (float)ib, k);
+            if (j & 1) {
+                if (!WsLookTile(t, &n, tmax, xl, xr, e - bw, e - bw + run, kl, kr)) return 0;
+            } else {
+                if (!WsLookTile(t, &n, tmax, xl, xr, e, e - run, kl, kr)) return 0;
+            }
+            xl = xr;
+        }
+        *covR = w - ib;
+    }
+    return n;
 }
 
 #endif

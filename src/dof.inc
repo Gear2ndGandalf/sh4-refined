@@ -1308,6 +1308,8 @@ static void DofFrame(void *dev)
         }
     }
 }
+static void BmMarkFrame(void *dev);  // v3.62 HB362: bodymask.inc (included later): the bodies' stencil marks for the enemy bars
+static int g_bmFaults;               // v3.62 HB362: bodymask.inc (the same)
 static void __cdecl DofFrameC(void)
 {
     void *dev = DEV;
@@ -1331,6 +1333,12 @@ static void __cdecl DofFrameC(void)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_spMkN = 0, g_spMkFaults = 3;  // off for the session; g_spMkOn stays: the HUD call still clears our bit
         Log("items: the see-through marks faulted: off for this session (items behind collision stay hidden, as v3.59)");
+    }
+    __try {  // v3.62 HB362: the bodies in front of the enemy bars (bodymask.inc; BGC_ITEMS timing, as Item Shine's marks)
+        BmMarkFrame(dev);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_bmFaults = 3;  // off for the session; its marked flag stays: the HUD call still clears the bits
+        Log("hud bars: the body marks faulted: off for this session (the enemy bars draw over the bodies, as v3.61)");
     }
     BgPop();
     InterlockedExchange(&g_dofIn, 0);
@@ -1358,6 +1366,7 @@ static __declspec(naked) void hkDofGrid(void)  // 4EFBCA: was `call 55DD80` (no 
 // own hallway (no picture of ours) keeps the floor card.
 #include "pvlayer_sim.h"  // the F7 set's layer files (check / decode; guarded: preview.inc includes it too)
 #include "dofpic_sim.h"
+#include "pvshadow_sim.h"  // v3.62 PV362: PvDofPrevOn (QA 16: Cut-scenes blurs no gameplay picture on the Effects pages)
 enum { DFPB_CARD, DFPB_PIC, DFPB_SCENE };  // what the backdrop is (preview.inc PvDofBack)
 static int PvDofBack(const char **picPath, UINT *pw, UINT *ph);   // preview.inc: this frame's backdrop (DFPB_*)
 static int PvDofFigure(float *xy, int maxV);                       // preview.inc: the title scene's figure triangles (screen pixels)
@@ -1537,7 +1546,22 @@ static void DofFxPreview(void)
     static int s_was = 0;
     void *dev = DEV;
     int why, mode, ok = 1, draws = 0;
-    const int on = g_dofRows && DofModeGet() != DOF_OFF;
+    // v3.62 PV362 (USER_FEEDBACK_v361 QA 16, the user's log 20:56:22: Cut-scenes drew the preview's blur): the preview
+    // follows the setting: Always on every Effects page; Cut-scenes only on the Depth of Field page (its own demonstration,
+    // its Cut-scenes line says so), none over the gameplay picture of Effects / Film Grain; Off none (was: != DOF_OFF)
+    const int dofPage = (g_pending >= 0 ? g_pending : g_lpage) == LP_DOF;
+    const int on = g_dofRows && PvDofPrevOn(DofModeGet(), dofPage);
+    {
+        static int s_cutWas = -1;
+        static volatile LONG s_q;
+        const int cutOff = g_dofRows && DofModeGet() == DOF_CUT && !dofPage;
+        if (cutOff != s_cutWas) {
+            if (cutOff && LogQuota(&s_q, 20))
+                LogV("depth of field: the Screen Effects preview: no blur here (Depth of Field Cut-scenes: none in play, so none over "
+                     "the gameplay picture; the Depth of Field page shows it)");
+            s_cutWas = cutOff;
+        }
+    }
     if (!on || !dev || !FxOnBackBuffer(dev)) {
         if (s_was) s_was = 0, g_dofModeWas = g_dofWhyWas = -1;
         return;

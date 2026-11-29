@@ -18,7 +18,7 @@ static const VlPlan kVlPlan[] = {
 #undef VL_P
 };
 #define VL_PLAN_N ((int)(sizeof kVlPlan / sizeof kVlPlan[0]))
-#define VL_ROWS 100  // rows with value lines: 90 in the plan of v3.56 (test\vlines_test.c checks the count fits)
+#define VL_ROWS 120  // rows with value lines: 90 in the plan of v3.56 (test\vlines_test.c checks the count fits)  // v3.62 HY362: 100 -> 120 (101 with Henry's Body; the thunks below + 100 .. 119)
 #define VL_VMAX 16   // plan values a row has at most (Colour 9, Field of View 14)
 typedef char VlIdsFit[MSG_V56 + VL_RING <= MSG_V56 + 16 ? 1 : -1];  // MN356 owns V56 + 0 .. 15
 
@@ -135,9 +135,10 @@ static int VlDesc(int k)
 #define VL_A10(a) VlD##a##0, VlD##a##1, VlD##a##2, VlD##a##3, VlD##a##4, VlD##a##5, VlD##a##6, VlD##a##7, VlD##a##8, VlD##a##9
 VL_T(0) VL_T(1) VL_T(2) VL_T(3) VL_T(4) VL_T(5) VL_T(6) VL_T(7) VL_T(8) VL_T(9)
 VL_T10(1) VL_T10(2) VL_T10(3) VL_T10(4) VL_T10(5) VL_T10(6) VL_T10(7) VL_T10(8) VL_T10(9)
+VL_T10(10) VL_T10(11)  // v3.62 HY362
 static int(__cdecl *const kVlThunk[VL_ROWS])(void) = { VlD0, VlD1, VlD2, VlD3, VlD4, VlD5, VlD6, VlD7, VlD8, VlD9, VL_A10(1),
                                                      VL_A10(2), VL_A10(3), VL_A10(4), VL_A10(5), VL_A10(6), VL_A10(7),
-                                                     VL_A10(8), VL_A10(9) };  // thunk n answers row n
+                                                     VL_A10(8), VL_A10(9), VL_A10(10), VL_A10(11) };  // thunk n answers row n  // v3.62 HY362: + 100 .. 119
 #undef VL_T
 #undef VL_T10
 #undef VL_A10
@@ -192,6 +193,15 @@ static void VlWrapRow(DWORD *r, int kind, const OlRowDef *d)
     w->order = -1;  // (checked at the first answer: the words may be written after the build)
     w->missed = 0;
     if (w->desc) r[6] = (DWORD)(ULONG_PTR)kVlThunk[k];
+}
+
+// v3.62 DS362: monwatch.inc: a row whose value count changes while the game runs (the Monitor row follows the monitors
+// connected): the wrapper's copy of the count follows, so the plan's line of a new value is found (VlDesc: v < count)
+static void VlSetCount(DWORD get, int count)
+{
+    int k;
+    for (k = 0; k < g_vlN; ++k)
+        if (g_vl[k].get == get && g_vl[k].count != count) g_vl[k].count = count, g_vl[k].order = -1;
 }
 
 // layout.inc OlLayoutBuild, after the pages: one line a build

@@ -105,6 +105,7 @@
 #include "enmreturn_sim.h"  // v3.56 ER356: Enemies Return Off / By Room / By World (the pure rules)
 #include "chase_sim.h"  // v3.60 EF360: the door chase by distance (the pure rules)
 #include "efsafe_sim.h"  // v3.61 EF361: a followed ghost's files (QA 17) and its down as the game's placeholder (Issue 10)
+#include "pincopy_sim.h"  // v3.62 EN362: Sword-pinned ghost copies stay pinned (QA 21; pincopy.inc)
 // v3.56 MERGE: worldvisit.inc (the one world-visit rule) is included by sh4windowmod.c before randomizer.inc
 
 #define ENM_LIST_MAX 40      // at most 40 enemies in the room list (Death Presence tracks 64)
@@ -157,6 +158,16 @@ static int g_enmReviveSkipLog[16];             // one log line per story room (s
 // v3.31 EN331
 static EnmSnapStore g_enmSnap;                  // the ghost copies' own records, between their visits
 static int g_enmSnapAny;                        // the store holds something (cleared when Copies goes Off)
+// v3.62 EN362 (pincopy_sim.h, pincopy.inc): pinned ghost copies stay pinned ([Gameplay] PinnedCopiesStay, hidden; 0 = v3.61)
+static int g_pcpOn = 1;
+static PcpTried g_pcpTried;               // the copies whose kept state this room load's own copies looked at (EnmMakeOneC)
+static void PcpRestoreAtLoad(int room);  // pincopy.inc: a load's pinned copies into the store (EnmWrap, before the script)
+static void PcpOrphansAtLoad(int room);  // pincopy.inc: this room's pinned copies nobody made (EnmWrap, after the copies)
+static int PcpWorldChangeKeep(void);     // pincopy.inc: a world change keeps the pinned kept states (1 = the store holds some)
+static void PcpDropSay(unsigned cid, int type, int variant, int stage, int room, const char *why);  // pincopy.inc
+static const char *PcpNoPinWhy(void);   // pincopy.inc
+static int g_pcpAway;                    // pincopy.inc: copies not made at home because they lie pinned elsewhere (session)
+static void PcpInstall(void);            // pincopy.inc (EnemiesInstall, after EfInstall)
 static float g_enmClock, g_enmClockPrev;        // seconds the enemy records aged (the room timer's steps)
 static int g_enmStoryOn = 1;                    // [Gameplay] CopyStoryGhosts (ini only): the story ghosts are copied
 static int g_enmSaveSite;                       // 0x465438 is in (the save skips the copies' records)
@@ -240,6 +251,9 @@ static void EfInstall(void);                             // enmfollow.inc (Enemi
 static int EpIgnores(unsigned id);                       // v3.51 EP351 pursuit_room.inc: it gave up the chase in this room
 static void EpRoomEnd(const char *why);                  // v3.51 EP351: the room line (a room load, a save load)
 static void EpTick(const float *pp);                     // v3.51 EP351 (EnmTickC)
+static void WaTick(const float *pp);                     // v3.62 AI362 wander.inc: the wander watch (EnmTickC)
+static void WaFaceYou(unsigned id, const float *pp);     // v3.62 AI362 wander.inc: a follower faces you (EnmFollowArrivals)
+static void WaInstall(void);                             // v3.62 AI362 wander.inc (EnemiesInstall)
 static void EpInstall(void);                             // v3.51 EP351 (EnemiesInstall)
 // v3.60 EF360 (staging/v360_feedback/w10_follow/PLAN.md; the user's v3.59 Issue 1): the door chase by distance (chase_sim.h).
 // The last normal-play tick's list keeps each candidate's chase distance and height difference (EnmTakePursuers: a sighting
@@ -1015,10 +1029,15 @@ static int EnmCopyFromStore(const EnmOrig *o, int room, unsigned cid, EnmSnap *e
     st = *(const short *)(rec + 0x26);
     if (e->room != room || *(const short *)(rec + 0x24) != o->type || *(const signed char *)(rec + 0x36) != stage ||
         *(const unsigned *)(rec + 0x20) != cid || st == 0) {
+        if (g_pcpOn && st == 0x0B)  // v3.62 EN362: one line for each pinned copy not kept, and why
+            PcpDropSay(cid, *(const short *)(rec + 0x24), *(const signed char *)(rec + 0x33), stage, e->room,
+                      e->room != room ? "it lay pinned in another room without its Sword's pin there"
+                                      : "its kept state is another type now (the Randomizer's draw for this visit)");
         e->used = 0;  // not this copy's record any more: dropped
         return 0;
     }
     if (st == 0x0B && !EnmPinHeld(cid, stage, room)) {
+        if (g_pcpOn) PcpDropSay(cid, o->type, *(const signed char *)(rec + 0x33), stage, room, PcpNoPinWhy());  // v3.62 EN362
         e->used = 0;  // its Sword is gone: a fresh copy
         return 0;
     }
@@ -1050,7 +1069,8 @@ static int EnmCopyFromStore(const EnmOrig *o, int room, unsigned cid, EnmSnap *e
 // v3.35 GH335: one copy k of original o (its placement in room `home`, made in `room`): EnmMakeCopies' loop body, shared
 // with the late copies (EnmLateCopies). ENM_ONE_* = what happened (the callers count it).
 enum { ENM_ONE_MADE, ENM_ONE_BACK, ENM_ONE_KEPT, ENM_ONE_BADID, ENM_ONE_DEAD, ENM_ONE_AWAY, ENM_ONE_EXISTS, ENM_ONE_LIMIT,
-       ENM_ONE_CUT, ENM_ONE_NOSPOT, ENM_ONE_FAILED, ENM_ONE_RECS };  // v3.58 RZ358: + RECS (the enemy records are full)
+       ENM_ONE_CUT, ENM_ONE_NOSPOT, ENM_ONE_FAILED, ENM_ONE_RECS,  // v3.58 RZ358: + RECS (the enemy records are full)
+       ENM_ONE_PINAWAY };  // v3.62 EN362: its kept state lies pinned in another room with its Sword's pin there
 // v3.58 RZ358: the enemy records at this room's exit (rzmon_sim.h RmCopyRecordsOk): may a copy be made without its record
 // write taking a real record of this world? The free slots, the other stages' monster records (the game's own first
 // choice), the real writes to come (the room's real enemies, the followers on their way). [Gameplay] CopyRecordGuard
@@ -1098,6 +1118,13 @@ static int EnmMakeOneC(const EnmOrig *o, int home, int room, int k, unsigned cle
     if (EnmRingHas(&g_enmDead, EnmCopyKey(stage, half, cid))) return ENM_ONE_DEAD;
     if (EnmCwFind(&g_enmCw, EnmCopyKey(stage, half, cid))) return ENM_ONE_AWAY;  // v3.34 EN334: it lives in another room
     if (ENM_FIND(cid)) return ENM_ONE_EXISTS;
+    if (g_pcpOn && (e = EnmSnapFind(&g_enmSnap, EnmCopyKey(stage, half, cid))) != NULL) {  // v3.62 EN362 (pincopy_sim.h)
+        const int pst = *(const short *)(e->rec + 0x26);
+        const int there = pst == 0x0B && *(const unsigned *)(e->rec + 0x20) == cid && *(const signed char *)(e->rec + 0x36) == stage &&
+                          EnmGhostType(*(const short *)(e->rec + 0x24)) && EnmPinHeld(cid, stage, e->room);
+        if (PcpStoreVerdict(1, pst, e->room, room, there) == PCP_STORE_AWAY) return ENM_ONE_PINAWAY;  // (it is made there)
+        if (e->room == room) PcpTriedAdd(&g_pcpTried, EnmCopyKey(stage, half, cid));  // (this room load looks at it: not the orphan pass's)
+    }
     if (!EnmRoomForOne()) return ENM_ONE_LIMIT;
     if (!EnmCopyRecOk()) return ENM_ONE_RECS;  // v3.58 RZ358: a copy never takes a real record of this world
     if (!EnmBudgetFits(o->type, o->bones, *head, NULL)) return ENM_ONE_CUT;
@@ -1154,7 +1181,7 @@ static int EnmMakeOne(const EnmOrig *o, int home, int room, int k, unsigned clea
         else use = &oc;
     }
     r = EnmMakeOneC(use, home, room, k, clearOver, released, head, pp, how, why, sited ? site : NULL);
-    if (planned && r != ENM_ONE_BADID && r != ENM_ONE_DEAD && r != ENM_ONE_AWAY && r != ENM_ONE_EXISTS)
+    if (planned && r != ENM_ONE_BADID && r != ENM_ONE_DEAD && r != ENM_ONE_AWAY && r != ENM_ONE_EXISTS && r != ENM_ONE_PINAWAY)  // v3.62 EN362: + PINAWAY
         RmCopyResult(use->type, r == ENM_ONE_MADE || r == ENM_ONE_BACK);
     return r;
 }
@@ -1170,6 +1197,7 @@ static void EnmMakeCopies(int room)
     int i, boss, head, made = 0, cut = 0, nospot = 0, dead = 0, failed = 0, limit = 0, present = 0, gone = 0, retyped = 0,
         down = 0, evmode = 0, beside = 0, back = 0, backDown = 0, backPin = 0, flyers = 0, away = 0;  // v3.31 EN331: + beside .. flyers; v3.34 EN334: + away
     int recs = 0;  // v3.58 RZ358
+    int pinAway = 0;  // v3.62 EN362
     const int released = g_enmReviveDogs && ENM_DOGS_AWAKE;  // v3.34 EN334: released event dogs' copies are made awake
     if (stage < 2 || stage > 8) return;
     if (!ENM_MGR_ON()) {
@@ -1271,6 +1299,7 @@ static void EnmMakeCopies(int room)
         case ENM_ONE_FAILED: ++failed, ++T->failed; break;
         case ENM_ONE_MADE: ++made, ++T->made; break;
         case ENM_ONE_RECS: ++recs, ++T->recs; break;  // v3.58 RZ358
+        case ENM_ONE_PINAWAY: ++pinAway, ++T->away; break;  // v3.62 EN362
         }
     }
     Log("enemies: room %d:%d copies x%d: %d placements (%d eligible, %d in the room%s), %d of %d copies made (%d back as they "
@@ -1286,6 +1315,11 @@ static void EnmMakeCopies(int room)
     RmCopiesSay(stage, room);  // v3.58 RZ358: the Randomizer's line: what the copies were drawn as and made
     if (flyers && !g_enmLogged[9]++)
         Log("enemies: %d flying original(s) here: their copies keep the height above the floor", flyers);
+    if (pinAway) {  // v3.62 EN362
+        g_pcpAway += pinAway;
+        Log("enemies: pinned copies: room %d:%d: %d cop%s lie%s pinned by %s Sword%s in other rooms: not made here (made pinned there)", stage,
+            room, pinAway, pinAway == 1 ? "y" : "ies", pinAway == 1 ? "s" : "", pinAway == 1 ? "its" : "their", pinAway == 1 ? "" : "s");
+    }
     if (away)  // v3.34 EN334
         LogV("enemies: copies: room %d:%d: %d cop%s followed you into other rooms and live%s there: not made here", stage, room,
              away, away == 1 ? "y" : "ies", away == 1 ? "s" : "");
@@ -2559,6 +2593,7 @@ static void EnmFollowArrivals(const float *pp)
                      "record, standing at full HP (the room rule keeps ghosts out of room %d, and the game does not create a ghost "
                      "whose record is there)", f->id, f->type, f->variant, room, room);
             EnmWatchAdd(f->id, f->type, room, f->copy ? 2 : 0, spot);  // v3.33 EN333: watched for 3 s
+            if (!f->ghost) WaFaceYou(f->id, pp);  // v3.62 AI362: a monster follower faces you as it comes in
         } else if (f->copy && story) {  // v3.41 EN341: its placement's story flags keep it out now: the game's rule, it goes home
             if (LogQuota(&g_enmQuotaPursue, 300))
                 LogV("enemies: copy %08X (type %02X) is not made in room %d: the story flags of its placement keep it out now (the "
@@ -3189,7 +3224,8 @@ static void EnmLateCopies(const BYTE *w, unsigned id, int type, int cls)
             break;
         }
         made += r == ENM_ONE_MADE || r == ENM_ONE_BACK, back += r == ENM_ONE_BACK, cut += r == ENM_ONE_CUT;
-        nospot += r == ENM_ONE_NOSPOT, failed += r == ENM_ONE_FAILED, away += r == ENM_ONE_AWAY, here += r == ENM_ONE_EXISTS;
+        nospot += r == ENM_ONE_NOSPOT, failed += r == ENM_ONE_FAILED, away += r == ENM_ONE_AWAY || r == ENM_ONE_PINAWAY, here += r == ENM_ONE_EXISTS;  // v3.62 EN362: + PINAWAY
+        g_pcpAway += r == ENM_ONE_PINAWAY;  // v3.62 EN362
     }
     EnmSpotWhyText(why, wt, sizeof wt);
     if (LogQuota(&g_enmQuotaLate, 200))
@@ -3617,11 +3653,12 @@ static void __cdecl EnmWrap(int room)
                 if (stage != g_enmLastStage) {  // left the world (or a new one): killed copies come back next time
                     EnmRingClear(&g_enmDead);
                     EnmCwClear(&g_enmCw), g_enmAwakeAwayN = 0;  // v3.34 EN334: and the copies that followed you go home
-                    if (g_enmSnapAny) EnmSnapClear(&g_enmSnap), g_enmSnapAny = 0;  // v3.31 EN331: and ghost copies start afresh
+                    if (g_enmSnapAny) g_enmSnapAny = PcpWorldChangeKeep();  // v3.31 EN331: and ghost copies start afresh  // v3.62 EN362: but the pinned ones (was EnmSnapClear)
                     EnmPursueDrop("you left the world");  // v3.35 GH335
                     g_enmHomeN = 0;                       // v3.35 GH335: the victims' placements of another world
                     g_enmLastStage = stage;
                 }
+                PcpRestoreAtLoad(room);  // v3.62 EN362: the tried set afresh; a load's pinned copies into the store (before any make)
                 if (!EnmFollowTakesMonsters(g_enmFollow)) EnmMonstersHomeAtLoad();  // v3.49 EF349: Off or Victims Only (was == 0, inline)
                 if (stage >= 2 && stage <= 8) EnmWheelchairHome();  // v3.38 EN338: v3.37's strays go home (any setting)
                 if (g_enmCopies > 0 || g_enmFollow > 0 || g_enmRevive > 0) EnmProbeTable();
@@ -3679,6 +3716,7 @@ static void __cdecl EnmWrap(int room)
         }
         EnmLateAtLoad(room);  // v3.35 GH335: the victim originals here now (their copies are made below, not again)
         if (EnmCopiesLive()) EnmMakeCopies(room);
+        if (EnmCopiesLive()) PcpOrphansAtLoad(room);  // v3.62 EN362: this room's pinned copies nobody made (QA 21)
     } __except (EnmFaultNote(GetExceptionInformation())) {
         EnmFailNow("the room load (after the script)");
     }
@@ -3859,6 +3897,7 @@ static void EnmTickC(void)
             *(volatile int *)0xFD5A74 == 0 && stage >= 2 && stage <= 8 && ENM_MGR_ON()) {
             EnmPlayerPos(pp, 0);
             if (EnmFinite3(pp)) EpTick(pp);
+            if (EnmFinite3(pp)) WaTick(pp);  // v3.62 AI362: the wander watch (after Enemy Pursuit's give-ups of this tick)
         }
     }
     EnmFollowSay();  // v3.49 EF349: each change of the value, once
@@ -4089,6 +4128,10 @@ static void EnemiesInstall(void)
         g_enmStoryFollow);  // v3.34 EN334; v3.35 GH335; v3.38 EN338
     EfInstall();  // v3.50 EF350: the followers' side file (0x4FC1A4 / 0x4FC6ED) and Enemy Pursuit's line
     EpInstall();  // v3.51 EP351: Enemy Pursuit inside the room (calls only; its line)
+    WaInstall();  // v3.62 AI362: the wander watch, followers facing you (calls only; its line)
+    PcpInstall();  // v3.62 EN362: pinned copies stay (after EfInstall: its save sites carry the side file)
 }
 #include "enmfollow.inc"  // v3.50 EF350: Enemy Pursuit's row, the followers' side file (save / load)
 #include "pursuit_room.inc"  // v3.51 EP351: Enemy Pursuit inside the room
+#include "wander.inc"  // v3.62 AI362: the wander watch, followers facing you, the per-tick rolls (after pursuit_room.inc: EpBlock, FiHolds)
+#include "pincopy.inc"  // v3.62 EN362: Sword-pinned ghost copies stay pinned (after enmfollow.inc: its save key and sites)  // v3.62 MERGE: after AI362's wander.inc (both after pursuit_room.inc)

@@ -50,12 +50,21 @@ static const char *const kCrKindName[3] = { "cut-scene", "Room 302 window view",
 // handed to the game as the pair's second block, and the counts for the stretch's end line. Hidden [Window]
 // CutsceneCutLead (1; 0 = v3.59's hold).
 static int g_crLeadIni = 1;
-static BYTE g_crKeep[2][CR_BLOCK_MAX];
-static short g_crKeepF[2];
-static const void *g_crKeepFile[2];
-static int g_crKeepHave[2], g_crKeepNew;
+// v3.62 FR362: three kept blocks (cur, the one before it and the one before that: the relative jump rule needs the move
+// into the block before cur), was two
+#define CR_KEEP_N 3
+static BYTE g_crKeep[CR_KEEP_N][CR_BLOCK_MAX];
+static short g_crKeepF[CR_KEEP_N];
+static const void *g_crKeepFile[CR_KEEP_N];
+static int g_crKeepHave[CR_KEEP_N], g_crKeepNew;
 static BYTE g_crLeadBuf[CR_BLOCK_MAX];
 static int g_crLeadReady, g_crLeadMoved, g_crLeads, g_crLeadHolds;
+// v3.62 FR362 (USER_FEEDBACK_v361 QA 9): hidden [Window] CutsceneCutFirst (1: a pair is judged at its first picture, t of
+// any sign; 0 = v3.61: from t > 0) and CutsceneCutRel (1: an actor put elsewhere by its own motion, cutrate_sim.h 3c;
+// 0 = v3.61: over 250 u only); the stretch's counts for its end line
+static int g_crFirstIni = 1, g_crRelIni = 1;
+static int g_crEarlyPics, g_crRelCuts, g_crSlotHolds;
+static double g_crWorstDt;  // the longest tick of the stretch, s (the stream clock's dt)
 
 // The Governor (and the phase setters): 1 = this phase-1 frame runs at the gameplay rate
 static int CrPhase1FastNow(void)
@@ -72,14 +81,14 @@ static int CrBlockSize(const BYTE *player)
     const int size = file ? *(const int *)(file + 0x10) : 0;
     return size >= 8 && size <= CR_BLOCK_MAX ? size : 0;
 }
-// v3.61 FR361: keeps a copy of each new current block (2 kept: cur and the one before it)
+// v3.61 FR361: keeps a copy of each new current block (v3.62 FR362: 3 kept, the oldest replaced)
 static void CrKeepBlock(const BYTE *player, const BYTE *cur, short cf)
 {
     const void *file = *(const void *const *)(player + 0xD8);
     const int size = CrBlockSize(player), o = g_crKeepNew;
     int w;
     if (!size || (g_crKeepHave[o] && g_crKeepF[o] == cf && g_crKeepFile[o] == file)) return;
-    w = 1 - o;
+    w = (o + 1) % CR_KEEP_N;
     memcpy(g_crKeep[w], cur, (size_t)size);
     g_crKeepF[w] = cf;
     g_crKeepFile[w] = file;
@@ -92,7 +101,7 @@ static const BYTE *CrKeptBefore(const BYTE *player, short cf, short *pf)
     const void *file = *(const void *const *)(player + 0xD8);
     const BYTE *best = NULL;
     int i;
-    for (i = 0; i < 2; ++i)
+    for (i = 0; i < CR_KEEP_N; ++i)
         if (g_crKeepHave[i] && g_crKeepFile[i] == file && g_crKeepF[i] < cf && g_crKeepF[i] >= cf - 4 && (!best || g_crKeepF[i] > *pf))
             best = g_crKeep[i], *pf = g_crKeepF[i];
     return best;
@@ -107,41 +116,66 @@ static void __cdecl CrSnapC(const BYTE *player, const BYTE *cur, const BYTE **pn
     if (!g_crSnapOk || *(volatile int *)0x5D5248 <= 30 || !cur || !next) return;
     __try {
         const short cf = *(const short *)(cur + 2), nf = *(const short *)(next + 2);
-        if (g_crLeadIni) CrKeepBlock(player, cur, cf);  // v3.61 FR361: also at t = 0 (the first tick of a new cur)
-        if (cur == next || !(*t > 0.0f)) return;
+        if (g_crLeadIni || g_crRelIni) CrKeepBlock(player, cur, cf);  // v3.61 FR361: also at t = 0 (the first tick of a new cur)
+        if (cur == next) return;
+        // v3.62 FR362: the pair (cur, next) is drawn from frame cf - 0.01 on (cutrate_sim.h 3d): judged at its first picture
+        // whatever the sign of t; v3.61 waited for t > 0 and blended a cut pair's t < 0 pictures 1 % away from the new shot
+        if (!g_crFirstIni && !(*t > 0.0f)) return;
         if (cur != g_crCur || next != g_crNext || cf != g_crCurF || nf != g_crNextF) {
             CrJudge j;
             const int version = *(const int *)0x12E7C70;  // DemoTrackState.version (0x12E7C50 + 0x20)
+            const int size = CrBlockSize(player);
+            short pf = 0;
+            const BYTE *prev = g_crLeadIni || g_crRelIni ? CrKeptBefore(player, cf, &pf) : NULL;
+            const float kPrev = prev ? CrLeadK(pf, cf, nf) : 0.0f;
             CrJudgeBlocks(player, cur, next, version, g_crPrevCam, &j);
+            // v3.62 FR362: an actor put elsewhere by its own motion (cutrate_sim.h 3c: over 60 u and 6 x its move before)
+            if (g_crRelIni && prev && size && !(j.mask & CR_CUT_OBJ) && CrJumpSlots(player, prev, cur, next, size, version, kPrev))
+                j.mask |= CR_CUT_OBJ_REL;
             g_crCur = cur, g_crNext = next, g_crCurF = cf, g_crNextF = nf;
             g_crMask = j.mask;
             g_crPrevCam = j.camMove;
             g_crLeadReady = 0;
             g_crLeadMoved = 0;
             if (j.mask) {
-                short pf = 0;
-                const BYTE *prev = g_crLeadIni ? CrKeptBefore(player, cf, &pf) : NULL;
-                CrLead st = { 0, 0 };
-                if (prev)  // v3.61 FR361: the old shot's lead block for the frames up to the cut
-                    g_crLeadReady = CrLeadBlock(player, prev, cur, g_crLeadBuf, CrBlockSize(player), version, CrLeadK(pf, cf, nf), &st) > 0;
+                CrLead st = { 0, 0, 0, 0.0f, 0.0f };
+                unsigned hold = 0;
+                if (prev && g_crRelIni && size) {  // v3.62 FR362: a slot whose bone jumped into cur is not carried on
+                    short ppf = 0;
+                    const BYTE *pp = CrKeptBefore(player, pf, &ppf);
+                    hold = CrJumpSlots(player, pp, prev, cur, size, version, pp ? CrLeadK(ppf, pf, cf) : 0.0f);
+                }
+                if (prev && g_crLeadIni)  // v3.61 FR361: the old shot's lead block for the frames up to the cut
+                    g_crLeadReady = CrLeadBlockEx(player, prev, cur, g_crLeadBuf, size, version, kPrev, hold, &st) > 0;
                 g_crLeadMoved = st.moved;
                 if (g_crLeadReady) ++g_crLeads;
                 else ++g_crLeadHolds;
+                g_crSlotHolds += st.slotsHeld;
+                if (j.mask & CR_CUT_OBJ_REL) ++g_crRelCuts;
                 ++g_crCuts;
                 if (j.mask & (CR_CUT_CAM_MOVE | CR_CUT_CAM_TURN | CR_CUT_CAM_FOV)) ++g_crCutsCam;
                 else ++g_crCutsObj;
                 InterlockedExchange(&g_crCutFrame, 1);
                 if (LogQuota(&g_crLogVQ, 120))
                     LogV("frame rate: %s frame %d -> %d: %s (the camera moved %.0f u, turned %.1f deg, its view angle %.0f %%; an actor "
-                         "moved %.0f u): no in-between pictures across it; v3.61: the old shot %s", kCrKindName[g_crKind], cf, nf,
-                         j.mask & 7 ? "a camera cut" : "an actor put elsewhere", j.camMove, j.camTurn, j.camFov * 100.0f, j.objMove,
+                         "moved %.0f u): no in-between pictures across it; v3.61: the old shot %s; v3.62: first drawn at t %+.3f, the lead "
+                         "carries the camera %.1f u / %.2f deg, %d actor(s) held where they are", kCrKindName[g_crKind], cf, nf,
+                         j.mask & 7 ? "a camera cut" : j.mask & CR_CUT_OBJ ? "an actor put elsewhere"
+                                                     : "an actor put elsewhere (by its own motion)",
+                         j.camMove, j.camTurn, j.camFov * 100.0f, j.objMove,
                          g_crLeadReady ? "moves on up to the cut" : !g_crLeadIni ? "holds (CutsceneCutLead=0)"
-                                       : prev ? "holds (nothing in it moved)" : "holds (no block before it kept)");
+                                       : prev ? "holds (nothing in it moved)" : "holds (no block before it kept)",
+                         *t, st.camLead, st.camLeadTurn, st.slotsHeld);
             }
         }
         if (g_crMask) {
-            if (g_crLeadReady) *pnext = g_crLeadBuf;  // v3.61 FR361: the old shot moves on (the game blends cur -> lead by t)
-            else *t = 0.0f;                           // v3.59: the hold
+            if (*t < 0.0f) ++g_crEarlyPics;  // v3.62 FR362: a picture v3.61 drew up to 1 % away from the new shot
+            if (g_crLeadReady) {             // v3.61 FR361: the old shot moves on (the game blends cur -> lead by t)
+                *pnext = g_crLeadBuf;
+                *t = CrCutPairT(*t, 1);      // v3.62 FR362: a t below 0 = the old shot's own motion back
+            } else {
+                *t = 0.0f;                   // v3.59: the hold
+            }
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_crMask = 0;
@@ -185,6 +219,7 @@ static float __cdecl CrStreamStepC(const BYTE *player)
     QueryPerformanceCounter(&now);
     dt = g_crLast.QuadPart ? (double)(now.QuadPart - g_crLast.QuadPart) / (double)g_crQf.QuadPart : 0.0;
     g_crLast = now;
+    if (g_crClock.valid && dt > g_crWorstDt && dt < CR_STALL_S) g_crWorstDt = dt;  // v3.62 FR362: the stretch's longest tick (not across a break)
     __try {
         frame = *(const float *)(player + 0xE0);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -329,6 +364,8 @@ static void CrInstall(void)
     g_crSnapIni = GetPrivateProfileIntA("Window", "CutsceneCutSnap", 1, g_iniPath) != 0;
     g_crClockIni = GetPrivateProfileIntA("Window", "CutsceneClock", 1, g_iniPath) != 0;
     g_crLeadIni = GetPrivateProfileIntA("Window", "CutsceneCutLead", 1, g_iniPath) != 0;  // v3.61 FR361 (hidden)
+    g_crFirstIni = GetPrivateProfileIntA("Window", "CutsceneCutFirst", 1, g_iniPath) != 0;  // v3.62 FR362 (hidden)
+    g_crRelIni = GetPrivateProfileIntA("Window", "CutsceneCutRel", 1, g_iniPath) != 0;      // v3.62 FR362 (hidden)
     QueryPerformanceFrequency(&g_crQf);
     if (!g_crCutIni && !g_crViewIni) {
         Log("frame rate: cut-scenes and Room 302's views at 30 (hidden [Window] CutsceneRate=0, ViewRate=0)");
@@ -344,13 +381,15 @@ static void CrInstall(void)
     g_crInstalled = 1;
     Log("frame rate: cut-scenes %s; Room 302's window view %s, its peephole / door-scope / hole views %s (hidden [Window] CutsceneRate / "
         "ViewRate; v3.59: the stream frame follows real time%s, camera cuts are shown at their stock moment%s; %d window view sites "
-        "and %d caves; v3.61: %s)",
+        "and %d caves; v3.61: %s; v3.62: a pair judged %s, actors put elsewhere %s)",
         CrPhase1Fast(CR_SCENE, g_crCutIni, g_crViewIni, g_crSnapOk, g_crClockOk, g_wvOk) ? "at the gameplay rate" : "at 30",
         CrPhase1Fast(CR_WINDOW, g_crCutIni, g_crViewIni, g_crSnapOk, g_crClockOk, g_wvOk) ? "at the gameplay rate" : "at 30",
         CrPhase1Fast(CR_PEEP, g_crCutIni, g_crViewIni, g_crSnapOk, g_crClockOk, g_wvOk) ? "at the gameplay rate" : "at 30",
         g_crClockOk ? "" : " (CutsceneClock=0: off)", g_crSnapOk ? "" : " (CutsceneCutSnap=0: off)", g_wvOk ? NWV359 : 0,
         g_wvOk ? NWV359CAVE : 0, g_crLeadIni ? "the old shot moves on up to each cut" : "the old shot holds before a cut as v3.59, "
-                                                                                        "hidden CutsceneCutLead=0");  // v3.61 FR361
+                                                                                        "hidden CutsceneCutLead=0",  // v3.61 FR361
+        g_crFirstIni ? "at its first picture" : "from t > 0 as v3.61 (hidden CutsceneCutFirst=0)",
+        g_crRelIni ? "also by their own motion" : "over 250 u only as v3.61 (hidden CutsceneCutRel=0)");  // v3.62 FR362
 }
 
 // FrameEndC, after the Governor: one line when a phase-1 stretch starts at the gameplay rate and one when it ends
@@ -378,9 +417,11 @@ static void CrFrameEnd(void)
         g_crCuts = g_crCutsCam = g_crCutsObj = 0;
         g_crPrevCam = 0.0f;
         g_crCur = g_crNext = NULL;
-        g_crKeepHave[0] = g_crKeepHave[1] = 0;  // v3.61 FR361: no block of an earlier stretch leads a cut of this one
+        memset(g_crKeepHave, 0, sizeof g_crKeepHave);  // v3.61 FR361: no block of an earlier stretch leads a cut of this one
         g_crLeadReady = 0;
         g_crLeads = g_crLeadHolds = 0;
+        g_crEarlyPics = g_crRelCuts = g_crSlotHolds = 0;  // v3.62 FR362
+        g_crWorstDt = 0.0;
         CrClockReset(&g_crClock);
         if (s_fast && LogQuota(&g_crLogQ, 80))
             Log("frame rate: %d in a %s (scene %X; v3.59 [Window] %s=1)", g_rateNow, kCrKindName[s_kind],
@@ -389,8 +430,11 @@ static void CrFrameEnd(void)
         s_in = 0;
         if (s_fast && LogQuota(&g_crLogQ, 80))
             Log("frame rate: the %s at %d ended after %.1f s: %d camera cut(s) and %d actor jump(s) shown at their stock moment; "
-                "the stream %+.0f ms against real time; v3.61: the old shot moved on up to %d of them, held before %d",
+                "the stream %+.0f ms against real time; v3.61: the old shot moved on up to %d of them, held before %d; v3.62: %d picture(s) "
+                "of a cut before its frame kept on the old shot, %d actor jump(s) by their own motion, %d actor(s) held in a lead; "
+                "the longest tick %.1f ms, the stream at most %.0f ms behind",
                 kCrKindName[s_kind], g_rateNow, (GetTickCount() - s_t0) / 1000.0f, g_crCutsCam, g_crCutsObj, CrClockDriftMs(&g_crClock),
-                g_crLeads, g_crLeadHolds);  // v3.61 FR361: + the lead-in counts
+                g_crLeads, g_crLeadHolds,  // v3.61 FR361: + the lead-in counts
+                g_crEarlyPics, g_crRelCuts, g_crSlotHolds, g_crWorstDt * 1000.0, g_crClock.maxDebt / 30.0 * 1000.0);  // v3.62 FR362
     }
 }

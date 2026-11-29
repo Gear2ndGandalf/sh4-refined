@@ -88,6 +88,13 @@
 // its bar at the top edge (HbBarPlace), a boss is also in view by its centre; a verbose line says when a boss's bar first
 // came up or why it has none 5 s after the boss became active. A new being in a reused task slot is told by its spawn id.
 // Still draw only: no exe byte is patched, no ini key, no text id (V52 + 24..27 unused).
+// v3.62 HB362 (staging/v362_feedback/w6_bars/PLAN.md; USER_FEEDBACK_v361 issue 6: "Enemy health bars appear through our
+// character in all filters and on no filter"): a bar is hidden pixel by pixel where the player, companion Eileen or Cynthia
+// stands in front of it (bodymask.inc marks them in three stencil bits at 0x4EFBCA, before the light grid; each bar asks
+// BmBarMask which bodies hide it and draws with the stencil test EQUAL 0 on those bits: HbFlush draws the batch in segments,
+// bodymask_sim.h BmSegAt); every look and filter alike (the test is on the pixels, not the colours); never behind the enemy's
+// own body; a bar held at the view's edge or pushed inside the viewport is never tested; the curse rings never. Hidden
+// [ScreenEffects] BarBodies=0 = v3.61. Still no exe byte patched (the marks run from Depth of Field's existing hook), no text id.
 #include "hudbars_sim.h"
 
 enum { HB_K_BARS, HB_K_CURSE, HB_K_N };
@@ -312,6 +319,7 @@ static void HbInit(void)  // gameplay.inc GameplayInstall (Init, before the Opti
         g_hb360 ? "taller (x 1.6) and creepier: flesh in a rusted casing, sutures, a heartbeat; Thermal Vision an instrument, Spirit "
                   "Vision soul fire with glyphs and smoke, the Night Visions an amplifier display; every bar a bit higher (+ 18 units, "
                   "Walter + 30)" : "v3.59's bars (shape, place and filter looks)");
+    BmInit();  // v3.62 HB362: [ScreenEffects] BarBodies (bodymask.inc)
 }
 
 // ---------------------------------------------------------------- drawing helpers (pixels of the whole back buffer)
@@ -410,6 +418,39 @@ static DWORD HbLerpRgb(DWORD a, DWORD b, float t)  // 0xRRGGBB
     }
     return r;
 }
+static BmSegs g_hbSegs;  // v3.62 HB362: this frame's batch in stencil segments (bodymask_sim.h; reset with g_hbVn)
+// v3.62 HB362: the batch drawn segment by segment, each with its stencil test: a mask = drawn only where none of its bits is
+// set (EQUAL 0 under that mask, nothing written), no mask = no test. The stencil states are read first and put back
+// (FxSave / FxRestore keep STENCILENABLE only). 0 = a state could not be read: nothing drawn (the caller draws it whole).
+static int HbFlushSegs(void *dev)
+{
+    static const DWORD kSt[] = { 52 /*STENCILENABLE*/, 53 /*STENCILFAIL*/, 54 /*STENCILZFAIL*/, 55 /*STENCILPASS*/,
+                                 56 /*STENCILFUNC*/, 57 /*STENCILREF*/, 58 /*STENCILMASK*/, 59 /*STENCILWRITEMASK*/ };
+    enum { NST = sizeof kSt / sizeof kSt[0] };
+    DWORD st[NST];
+    int i, a, b;
+    for (i = 0; i < NST; ++i)
+        if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, kSt[i], &st[i]))) return 0;
+    for (i = 0; i < g_hbSegs.n; ++i) {
+        const unsigned mask = g_hbSegs.s[i].mask & BM_BITS;
+        if (!BmSegRange(&g_hbSegs, i, g_hbVn, &a, &b)) continue;
+        if (mask) {
+            ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 52, 1);
+            ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 53, 1 /*KEEP*/);
+            ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 54, 1 /*KEEP*/);
+            ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 55, 1 /*KEEP*/);
+            ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 56, 3 /*EQUAL*/);
+            ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 57, 0);
+            ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 58, mask);
+            ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 59, 0);
+        } else {
+            ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 52, 0);
+        }
+        ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)((b - a) / 3), &g_hbV[a], sizeof(SpVtx));
+    }
+    for (i = NST - 1; i >= 0; --i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kSt[i], st[i]);
+    return 1;
+}
 static void HbFlush(void *dev)  // FxPanel's states: untextured, diffuse colour and alpha, alpha blending
 {
     if (!g_hbVn) return;
@@ -423,8 +464,10 @@ static void HbFlush(void *dev)  // FxPanel's states: untextured, diffuse colour 
     ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 27 /*ALPHABLENDENABLE*/, 1);
     ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
     ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
-    ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(g_hbVn / 3), g_hbV, sizeof(SpVtx));
+    if (!BmSegsMasked(&g_hbSegs) || !HbFlushSegs(dev))  // v3.62 HB362: no bar behind a body (or the states unreadable): one draw, as v3.61
+        ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(g_hbVn / 3), g_hbV, sizeof(SpVtx));
     g_hbVn = 0;
+    BmSegsReset(&g_hbSegs);  // v3.62 HB362
 }
 
 // The colours (0xRRGGBB): the game's HUD is sparse and dark; these are dried blood, ectoplasm, bone and bruise, never
@@ -669,6 +712,8 @@ typedef struct {
     float revA, revFrac, seal, flash;
     int ghost, locked, boss;
     unsigned id;              // v3.60 HB360: its spawn id (the v3.60 look's heartbeat / flame phase)
+    float wBar, wMid;         // v3.62 HB362: the view depth of its anchor and of its enemy's middle (bodymask_sim.h BmBarMask)
+    int placed, type;         // v3.62 HB362: 1 = at its own projected place (else never hidden behind a body); the enemy's type
 } HbDraw;
 static float HbPx(float H) { return H / 1080.0f > 1.0f ? H / 1080.0f : 1.0f; }
 static float HbBarW(float H, int boss) { return H * 0.075f * (boss ? 1.6f : 1.0f); }
@@ -941,6 +986,7 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
         float hm[4], tx = 0.0f, ty = 0.0f, mx = 0.0f, my = 0.0f;  // v3.52 HB352: the top's and the middle's projections
         int type, cls, ghost, gs = HB_GS_STAND, gone, boss = 0, hidden = 0, seen = 0, onScreen, why, okTop, okMid;
         int ud, walter = 0;  // v3.58 EN358: nothing draws it yet (HB_UD_*); a Walter whose downs keep his bars
+        int placed = 0;      // v3.62 HB362: the bar is at its anchor's own projection (not held at the view's top edge)
         HbEnt *e;
         if (!w) continue;
         type = *(const int *)(w + 0x20);
@@ -1056,6 +1102,7 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
             okMid = GvScreen(hm, vp, &mx, &my);
             // v3.52 HB352 (D1): a body whose top is above the 3D view while its middle is in it gets the bar at the top edge
             onScreen = HbBarPlace(okTop, tx, ty, okMid, mx, my, (float)vp->x, (float)vp->y, (float)vp->w, (float)vp->h, &sx, &sy);
+            placed = onScreen && okTop && okMid && sx == tx && sy == ty;  // v3.62 HB362
             if (onScreen && !(okTop && ty > (float)vp->y)) HbEdgeNote(type, (int)(EnmModeWord(t) >> 8 & 0xF));  // v3.59 EN359
             want = gone ? 0.0f : HbWantBoss(mode, boss, t == lock, e->bar.sinceHit, dist);  // v3.52 HB352 (D1): a boss's bar at any distance
             if (gs == HB_GS_DOWN && e->downShow && !gone) want = 1.0f;  // a ghost seen going down keeps its timer up
@@ -1084,6 +1131,7 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
             d->locked = t == lock && !gone;
             d->boss = boss;
             d->id = e->id;  // v3.60 HB360
+            d->wBar = h[3], d->wMid = hm[3], d->placed = placed, d->type = type;  // v3.62 HB362
         }
     }
     for (i = 0; i < g_hbEN;)  // beings that left the list
@@ -1096,14 +1144,31 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
         while (j >= 0 && dl[j].dist < k.dist) dl[j + 1] = dl[j], --j;
         dl[j + 1] = k;
     }
-    for (i = n > HB_DRAW_MAX ? n - HB_DRAW_MAX : 0; i < n; ++i) {
-        const float W = HbBarW(H, dl[i].boss) + 2.0f * (g_hb360 ? HbdReach(H, dl[i].boss) :  // v3.60 HB360: its marks' reach
-                        dl[i].locked ? 10.0f * HbPx(H) + 0.004f * H : 0.0f);  // inside the 3D viewport
-        const float yMin = (float)vp->y + (g_hb360 ? HBD_TOP_K : 0.02f) * H;  // v3.60 HB360: room for the scale / flames above
-        if (dl[i].x - 0.5f * W < (float)vp->x + 4.0f) dl[i].x = (float)vp->x + 4.0f + 0.5f * W;
-        if (dl[i].x + 0.5f * W > (float)(vp->x + vp->w) - 4.0f) dl[i].x = (float)(vp->x + vp->w) - 4.0f - 0.5f * W;
-        if (dl[i].y < yMin) dl[i].y = yMin;
-        HbBarQuads(&dl[i], H);
+    {   // v3.62 HB362: the bodies marked this frame (bodymask.inc), asked once a frame
+        const int ready = BmReady(vp);
+        const float k = BmWScale(g_gvM);  // (the same matrix the marks were made with: this frame's 0x55BF50)
+        unsigned hid = 0;
+        int hidType = 0;
+        float hidW = 0.0f;
+        for (i = n > HB_DRAW_MAX ? n - HB_DRAW_MAX : 0; i < n; ++i) {
+            const float W = HbBarW(H, dl[i].boss) + 2.0f * (g_hb360 ? HbdReach(H, dl[i].boss) :  // v3.60 HB360: its marks' reach
+                            dl[i].locked ? 10.0f * HbPx(H) + 0.004f * H : 0.0f);  // inside the 3D viewport
+            const float yMin = (float)vp->y + (g_hb360 ? HBD_TOP_K : 0.02f) * H;  // v3.60 HB360: room for the scale / flames above
+            const float x0 = dl[i].x, y0 = dl[i].y;  // v3.62 HB362
+            unsigned mask = 0;
+            if (dl[i].x - 0.5f * W < (float)vp->x + 4.0f) dl[i].x = (float)vp->x + 4.0f + 0.5f * W;
+            if (dl[i].x + 0.5f * W > (float)(vp->x + vp->w) - 4.0f) dl[i].x = (float)(vp->x + vp->w) - 4.0f - 0.5f * W;
+            if (dl[i].y < yMin) dl[i].y = yMin;
+            if (ready)  // v3.62 HB362: a bar pushed inside the viewport is not where its depth is: never tested
+                mask = BmBarMask(g_bmBody, g_bmBodyN, dl[i].wBar, dl[i].wMid, k, dl[i].boss,
+                                 dl[i].placed && fabsf(dl[i].x - x0) < 0.5f && fabsf(dl[i].y - y0) < 0.5f);
+            if (mask && !hid) hidType = dl[i].type, hidW = dl[i].wBar;
+            hid |= mask;
+            BmSegAt(&g_hbSegs, g_hbVn, mask);  // v3.62 HB362: its triangles draw with that stencil test
+            HbBarQuads(&dl[i], H);
+        }
+        BmSegAt(&g_hbSegs, g_hbVn, 0);  // v3.62 HB362: whatever follows (the curse rings) is never hidden
+        BmNoteHidden(hid, hidType, hidW);
     }
 }
 
@@ -1728,6 +1793,9 @@ static void HbFrameC(void)
     DWORD room;
     g_hbLabelA = 0.0f;
     if (!mode) g_hbEN = 0;  // off: forget every bar (none pops up from an old state later)
+    // v3.62 HB362: the next frame marks the bodies while the bars track a being (kept through a pause, so the first frame
+    // after it is marked too; a room change forgets them: its bars fade in from nothing)
+    InterlockedExchange(&g_bmWant, mode && g_hbEN > 0);
     if (!mode && g_hbRefRoom != 0xFFFFFFFFu) HbRefRoomEnd();  // v3.52 HB352: the visit's refusal line (bars off)
     if (!cm) memset(&g_hbMeter, 0, sizeof g_hbMeter), g_hbSrc = -1, g_hbStageLog = -1;
     if (!cm) memset(&g_hbMeter2, 0, sizeof g_hbMeter2), g_hbSrc2 = -1, g_hbStageLog2 = -1;  // v3.32 DHS332
@@ -1751,6 +1819,7 @@ static void HbFrameC(void)
     if (!FxOnBackBuffer(dev) || !FxSave(dev, &sv, 0)) return;
     g_hbNow += dt > HB_DT_MAX ? HB_DT_MAX : dt;
     g_hbVn = 0;
+    BmSegsReset(&g_hbSegs);  // v3.62 HB362
     __try {
         if (mode) HbThemeFrame(), HbEnemies(mode, &sv.vp, dt);  // (sv.vp: the viewport in force at the HUD call, as Item Shine's)  // v3.59 FT359: + the filter's look
         HbThemeEnd();  // v3.59 FT359: the curse rings draw with the stock colours
@@ -1761,6 +1830,7 @@ static void HbFrameC(void)
         }
     } __finally {
         g_hbVn = 0;
+        BmSegsReset(&g_hbSegs);  // v3.62 HB362
         HbThemeEnd();  // v3.59 FT359 (a fault in the bars)
         FxRestore(dev, &sv);
     }
@@ -1768,14 +1838,20 @@ static void HbFrameC(void)
 }
 static void HbFrame(void)
 {
-    if (g_hbFaults > 3) return;
-    __try {
-        HbFrameC();
-    } __except (HbFaultNote(GetExceptionInformation())) {
-        g_hbVn = 0;
-        g_hbEN = 0;
-        g_hbBossN = 0;  // v3.52 HB352
-        if (++g_hbFaults == 1) Log("hud bars: the draw faulted (code %08lX at %p); it stops after 3 more", g_hbFaultCode, g_hbFaultAt);
-        if (g_hbFaults > 3) Log("hud bars: off for this session (faults)");
+    if (g_hbFaults <= 3) {  // v3.62 HB362: was an early return (BmEnd below runs every frame)
+        __try {
+            HbFrameC();
+        } __except (HbFaultNote(GetExceptionInformation())) {
+            g_hbVn = 0;
+            BmSegsReset(&g_hbSegs);  // v3.62 HB362
+            g_hbEN = 0;
+            g_hbBossN = 0;  // v3.52 HB352
+            InterlockedExchange(&g_bmWant, 0);  // v3.62 HB362
+            if (++g_hbFaults == 1) Log("hud bars: the draw faulted (code %08lX at %p); it stops after 3 more", g_hbFaultCode, g_hbFaultAt);
+            if (g_hbFaults > 3) Log("hud bars: off for this session (faults)");
+        }
+    } else {
+        InterlockedExchange(&g_bmWant, 0);  // v3.62 HB362: off: no more marks
     }
+    BmEnd();  // v3.62 HB362: the body marks' stencil bits cleared, whatever the bars did (bodymask.inc)
 }

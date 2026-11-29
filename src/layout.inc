@@ -102,7 +102,7 @@ static int OlFxPage(int lp) { return g_olOn && (lp == LP_EFFECTS || lp == LP_GRA
 // ---------------------------------------------------------------- thunks: a folder's input, fixed lines, the camera rows
 #define OL_OPEN(n) static int __cdecl OlOpen##n(BYTE *c, int k) { (void)c; (void)k; return GpOpen(n); }
 OL_OPEN(6) OL_OPEN(7) OL_OPEN(8) OL_OPEN(9) OL_OPEN(10) OL_OPEN(11) OL_OPEN(12) OL_OPEN(13) OL_OPEN(14) OL_OPEN(15) OL_OPEN(16)  // v3.58 PV358: + 14
-OL_OPEN(18) OL_OPEN(19) OL_OPEN(21)
+OL_OPEN(17) OL_OPEN(18) OL_OPEN(19) OL_OPEN(21)  // v3.62 HY362: + 17 (Henry's Body)
 static const void *OlOpenFn(int lp)
 {
     switch (lp) {
@@ -117,6 +117,7 @@ static const void *OlOpenFn(int lp)
     case 14: return OlOpen14;  // v3.58 PV358: Effects > Depth of Field
     case 15: return OlOpen15;
     case 16: return OlOpen16;
+    case 17: return OlOpen17;  // v3.62 HY362: Room 302 > Henry's Body
     case 18: return OlOpen18;
     case 19: return OlOpen19;
     case 21: return OlOpen21;
@@ -297,7 +298,17 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_RZ_OUTFIT: *a = RzlInOutfit; break;
     case OLS_RZ_PERVISIT: *a = RzInPerVisit; break;  // v3.56 RI356: Reroll Visits (OLS_RZ_KEEP = Specials); Seed / New Seed gone
     case OLS_LOCKWALK: *a = LwIn; break;  // v3.59 CT359: Lock-On Walk (omnilatch.inc)
+    case OLS_SPKEY: *a = SkInKey; break;  // v3.62 SK362: Gameplay > Powers > Spirit Key (spiritkey.inc, the Special origin page)
+    case OLS_SPDUR: *a = SkInDur; break;  // v3.62 SK362
+    case OLS_SPCOOL: *a = SkInCool; break;  // v3.62 SK362
     case OLS_CUTVIEW: *a = WsIn; break;  // v3.61 WS361: Display > Cut-scene View (widescreen.inc, the Presentation origin page)
+    case OLS_HB_BODY: *a = HyIn0; break;  // v3.62 HY362: Room 302 > Henry's Body (hbody.inc, the Room 302 origin page)
+    case OLS_HB_HEAD: *a = HyIn1; break;
+    case OLS_HB_EYE: *a = HyIn2; break;
+    case OLS_HB_BACK: *a = HyIn3; break;
+    case OLS_HB_DOWN: *a = HyIn4; break;
+    case OLS_HB_NEAR: *a = HyIn5; break;
+    case OLS_CUTSIDES: *a = WsSidesIn; break;  // v3.62 WS362: Display > Cut-scene Sides (widescreen.inc, the Presentation origin page)
     }
 }
 static int OlFindSrc(int s, int *op, int *orow)  // the origin record of source s (first match over the origin pages)
@@ -496,7 +507,7 @@ static void OlLayoutBuild(void)
         if (own && g_lpParent[LP_SHADOWS] >= 0) g_shMenu = 1;
     }
     Log("options layout: R5 + R6 (OL56), stock moves %s%s: the cycle Display, Controls, Interface, Sound, Effects, Gameplay; %d pages "  // v3.55 OL56
-        "(folders: Subtitles, %s, Film Grain, Depth of Field, Shadows, Player, Camera, Room 302, Combat, Enemies, Items, Powers, Randomizer, Steering); "  // v3.58 PV358: + Depth of Field
+        "(folders: Subtitles, %s, Film Grain, Depth of Field, Shadows, Player, Camera, Room 302, Combat, Enemies, Items, Powers, Randomizer, Steering, Henry's Body); "  // v3.58 PV358: + Depth of Field  // v3.62 HY362: + Henry's Body
         "%d rows placed, %d folder rows, %d left out%s%s; %d of %d texts%s",
         g_olMoves ? "on" : "off", g_olMovesWhy, pages, OlTitle(LP_MENUS, g_olMoves), g_olPlaced, g_olFolders, g_olMissing,
         g_olMissing ? ": " : "", g_olMissed, g_ol4Used, OL4_N, over || g_ol4Full ? " (OVER A LIMIT)" : "");

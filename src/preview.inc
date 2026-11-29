@@ -87,7 +87,16 @@
 //    17:33:20, "Shadows On" at 17:34:54; no composite in that room). F7 now says so: a log line per shot and the notice
 //    "Preview picture saved (Shadows Off)" (pvcold_sim.h PvShotShadows).
 // 3. QA 4: the user's 17:33 set is the shipped picture (the package; no code).
+//
+// v3.62 PV362 (staging/v362_feedback/w4_preview/PLAN.md; USER_FEEDBACK_v361 QA 14 / Issue 1, QA 16):
+// 1. A still picture (the stock picture, yours, PreviewImage) gets its bodies' shadows drawn from its heat layer on the
+//    Effects pages and the Shadows page, before the filter, at Effects > Shadows' Edge and Darkness (PvShadowOver; the
+//    pure rules pvshadow_sim.h). None with the game's Shadows Off, and none over a picture that holds the game's own:
+//    F7 / the first-pause capture record that in the picture's DDS header ("PVSH", PvShadowTag).
+// 2. QA 16: Depth of Field = Cut-scenes blurs no gameplay picture on the Effects pages (dof.inc DofFxPreview,
+//    pvshadow_sim.h PvDofPrevOn); its own page still demonstrates it, its Cut-scenes line says so.
 #include "preview_sim.h"
+#include "pvshadow_sim.h"  // v3.62 PV362 (also included by dof.inc: guarded)
 
 static int g_pvOn = 1;              // [ScreenEffects] PreviewLayers
 // (v3.58 PV358: g_pvSceneOn is gone: [ScreenEffects] PreviewScene is migrated to Preview, PvInstallModes)
@@ -117,6 +126,10 @@ typedef char PvFqOrder[PVS_LOW == FQS_LOW && PVS_MEDIUM == FQS_MEDIUM && PVS_HIG
 static int PvFsSpecial(int f) { return f == FXF_NV || f == FXF_NVMONO || f == FXF_THERMAL || f == FXF_GHOST; }
 static int PvFsFor(int f) { return FqFsFloor((int)g_pvFs, PvFsSpecial(f), g_pvFsFloorOn); }
 static int PvFsNow(void) { return PvFsFor((int)g_fx[FX_FILTER]); }
+// v3.62 SK362: spiritkey.inc: the Spirit Vision key's drain lays this plain copy back over Spirit Vision after its switch
+static int SkWantsCopy(int f);     // PvFsGrab: the copy is wanted this frame
+static float SkMixAlpha(float a);  // PvFsMix: the larger of Filter Strength's mix and the drain's
+static int SkKeepCopy(void);       // PvFrameEnd: the copy is kept through the key's flash in
 static int g_pvOffNoted = -1;       // v3.58 PV358: the page whose Preview Off line was written this opening
 static int g_pvFails;               // capture faults / failed restores (PV_FAILS_OFF: the layers off for the session)
 static volatile LONG g_pvCapDraws;  // v3.56 MERGE: captures that drew this session (PvCapNew: the budget / rate guard skip them)
@@ -192,6 +205,10 @@ static void PvStockChoose(int force, const char *why);
 static int PvWriteRefused(const char *path, int f7);
 static void PvMineMigrate(void);
 static void PvMineLeftovers(void);
+static void PvShadowOver(int back);     // v3.62 PV362: a still picture's drawn shadows (PvShStillBack: the Shadows page)
+static ShRt g_pvSdMask;                 // v3.62 PV362: their mask target (DEFAULT pool: released with the preview's others)
+static int g_pvSdPageWas;               // v3.62 PV362: a page that shows them was open last frame
+static void PvSdFree(void);
 
 // ---------------------------------------------------------------- settings (ScreenFxInstall)
 // v3.58 PV358: a key as it is in the file (1 = there; "" and 0 when missing or the ini cannot be written: g_iniFallback)
@@ -364,12 +381,13 @@ static void PvFreeAll(const char *why)
 {
     const unsigned had = g_pvVram;
     const int n = (g_pvHeat.tex != NULL) + (g_pvSpirit.tex != NULL) + (g_pvFsRt.tex != NULL) + (g_pvF7Clean.tex != NULL) +  // v3.58 PV358: + the plain copy  // v3.59 PV359: + F7's clean copy
-                  (g_pvGhost.tex != NULL);  // v3.61 PV361: + the ghosts alone
+                  (g_pvGhost.tex != NULL) + (g_pvSdMask.tex != NULL);  // v3.61 PV361: + the ghosts alone  // v3.62 PV362: + the drawn shadows' mask
     PvRtFree(&g_pvHeat);
     PvRtFree(&g_pvSpirit);
     PvRtFree(&g_pvFsRt);  // v3.58 PV358
     PvRtFree(&g_pvF7Clean);  // v3.59 PV359
     PvRtFree(&g_pvGhost);  // v3.61 PV361
+    PvRtFree(&g_pvSdMask);  // v3.62 PV362
     PvColdRelease();  // v3.61 PV361: a pause's filled-in ghosts (MANAGED: it belongs to the layers it was made from)
     g_pvFsArmed = -1;
     g_pvSeq = -1, g_pvHave = 0, g_pvKeptLogged = 0;
@@ -387,6 +405,7 @@ static void PvBeforeReset(void)
         memset(&g_pvFsRt, 0, sizeof g_pvFsRt), g_pvFsArmed = -1;  // v3.58 PV358
         memset(&g_pvF7Clean, 0, sizeof g_pvF7Clean);  // v3.59 PV359
         memset(&g_pvGhost, 0, sizeof g_pvGhost), g_pvColdTex = NULL, g_pvColdSeq = -1;  // v3.61 PV361
+        memset(&g_pvSdMask, 0, sizeof g_pvSdMask);  // v3.62 PV362
     }
 }
 static void PvDevCheck(void *dev)
@@ -398,6 +417,7 @@ static void PvDevCheck(void *dev)
     memset(&g_pvFsRt, 0, sizeof g_pvFsRt), g_pvFsArmed = -1;  // v3.58 PV358
     memset(&g_pvF7Clean, 0, sizeof g_pvF7Clean);  // v3.59 PV359
     memset(&g_pvGhost, 0, sizeof g_pvGhost);  // v3.61 PV361 (the cold texture: PvColdRelease forgets an older device's)
+    memset(&g_pvSdMask, 0, sizeof g_pvSdMask);  // v3.62 PV362 (the drawn shadows' map: PvShadowOver forgets an older device's)
     g_pvPsKey = 0, g_pvPsKeyFailed = 0;
 }
 static int PvKeyShader(void *dev)
@@ -506,7 +526,7 @@ static int PvPrintsDraw(void *dev, FxSaved *sv)
 {
     static const float kPrint[3] = { TP_HEAT_R, TP_HEAT_G, TP_HEAT_B };
     const Viewport8 *vp = g_thVpOk && g_thStamp == g_fxFrame ? &g_thVp : &sv->vp;
-    int n;
+    int n, z;
     if (!SvEye(g_svEye)) return 0;
     ((Viewport_t)VT(dev, FXV_SETVP))(dev, (Viewport8 *)vp);
     sv->vpSet = 1;
@@ -514,12 +534,14 @@ static int PvPrintsDraw(void *dev, FxSaved *sv)
     ((void(__cdecl *)(float *))0x55BF50)(g_gvM);
     SvNearFar();
     SvUntextured(dev);
-    SvZ(dev, 0);
+    // v3.62 TS362 (Issue 3): the live heat pass's depth rule (screenfx.inc TpDepthBegin: the scene's depth when this frame
+    // kept it), so the layer shows the same prints as the pause picture: through a fence, not through a wall (was: no depth,
+    // collision alone); the play clock (TpNow, Issue 4; was SvSecs)
+    z = TpDepthBegin(dev);
     g_svMul = 1.0f;
-    g_svPull = 0.0f;
-    n = TpDraw(dev, vp, SvSecs(), kPrint);
+    n = TpDraw(dev, vp, TpNow(), kPrint, z, NULL);
     GvFlush(dev);
-    SvZOff(dev);
+    TpDepthEnd(dev);
     return n;
 }
 // the spirit layer: GvPass's gameplay parts (the ghost glow, the auras, portals, veins, the soul fires), without Echo /
@@ -1651,6 +1673,23 @@ static void PvMineClear(int dropped)
 // screenfx.inc FxPreviewKeyFrame: F7's working picture ("" = F7 saves nothing)
 static const char *PvF7Path(void) { return g_pvMineNewPath; }
 static void PvF7Pressed(void) { PvKeyPress(&g_pvKey, GetTickCount()); }  // the press (play): the hold starts
+// v3.62 PV362: the game's real-time shadows in this frame (PVSS_*): F7 / the first-pause capture, at the scene slot
+// 0x4EFBFD, after the 3D phase's shadow composite (v3.61 PV361's PvF7Shot block, now shared)
+static int PvShotShadowNow(void)
+{
+    int on = 1, kept = 0;
+    __try {
+        on = ShRealOn(), kept = ShStockShadowsHere();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return PvShotShadows(g_shOn, g_shFrameSeen == g_fxFrame, on, kept);
+}
+// v3.62 PV362: screenfx.inc FxPrevWrite (every picture written, at the scene slot): its record of the game's own shadows,
+// "PVSH" + the state in its DDS header (bytes 40..47); the page draws none over a picture that has them
+static void PvShadowTag(unsigned char *hdr)
+{
+    PvsdTagWrite(hdr, PvShotShadowNow());
+}
 // FxPreviewKeyFrame, after the shot: ok = its picture written (SH4Refined_preview_mine_new.dds): its layers beside it, then
 // it waits for the key to be let go (PvF7Hold)
 static void PvF7Shot(int ok, int due, UINT ow, UINT oh)
@@ -1666,12 +1705,7 @@ static void PvF7Shot(int ok, int due, UINT ow, UINT oh)
     g_pvPend = 1, g_pvPendW = ow, g_pvPendH = oh;
     {   // v3.61 PV361 (issue 7): the game's real-time shadows in this frame (the composite runs before this scene slot)
         static volatile LONG s_q;
-        int on = 1, kept = 0;
-        __try {
-            on = ShRealOn(), kept = ShStockShadowsHere();
-        } __except (EXCEPTION_EXECUTE_HANDLER) {
-        }
-        g_pvPendShadow = PvShotShadows(g_shOn, g_shFrameSeen == g_fxFrame, on, kept);
+        g_pvPendShadow = PvShotShadowNow();  // v3.62 PV362: one helper (FxPrevWrite's record too)
         if (LogQuota(&s_q, 40)) Log("screen effects: F7: real-time shadows in this picture: %s", kPvssWord[g_pvPendShadow]);
     }
 }
@@ -1748,6 +1782,7 @@ static int PvShStillBack(void *dev)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         drawn = 0;
     }
+    if (drawn) PvShadowOver(back);  // v3.62 PV362 (QA 14 / Issue 1): a still picture's bodies' shadows at Edge / Darkness (guarded inside)
     if (!drawn) back = PVB_STOCK;
     if ((g_fxFrame - g_pvShSeen > 2 || g_fxFrame < g_pvShSeen || back != g_pvShWhat) && LogQuota(&g_pvQSh, 40))  // (once an opening)
         Log("screen effects: the Shadows page's preview: Preview %s: the still picture alone: %s (the split shadows only over a paused "
@@ -1780,6 +1815,211 @@ static int PvDofFigure(float *xy, int maxV)
     n -= n % 3;
     for (i = 0; i < n; ++i) xy[2 * i] = g_pvScene.fig[i].x, xy[2 * i + 1] = g_pvScene.fig[i].y;
     return n;
+}
+
+// ================================================================ v3.62 PV362: the bodies' shadows drawn on a still picture
+// USER_FEEDBACK_v361 QA 14 / Issue 1 (staging/v362_feedback/w4_preview/PLAN.md; the pure rules: pvshadow_sim.h). A still
+// picture backdrop (the stock picture: yours or the shipped one; PreviewImage) gets its bodies' shadows from its heat
+// layer, drawn right after the picture and its cold layer, before depth of field, bloom, the noise and the filter (the
+// game's order: the shadow composite runs in the 3D phase, before every effect), on the Effects pages and the Shadows page:
+// - the map (PvsdBuild: each standing body's silhouette laid on the floor from its feet, the light above and behind the
+//   camera) is built on the CPU once a picture (DofPicHeatMask reads the heat layer as the page checks it) and kept as a
+//   MANAGED texture while a page that shows it is open;
+// - each frame it is laid into a mask target in the darkness colour (the game's mask: colour and alpha = TEXTUREFACTOR,
+//   the last one play drew; stage 1's before any) and composited as play's shadows are: Stock the two stock copies at the
+//   Darkness byte, Soft the blur chain and ShCompose at c1 (shadows.inc), so Edge and Darkness follow live;
+// - none when the game's Shadows are Off, when the picture recorded the game's own shadows (F7 / the first-pause capture
+//   write "PVSH" + the state in its DDS header: PvShadowTag), or when its heat layer holds no standing body.
+// The paused scene (Live) holds the game's own shadows (or the split on the Shadows page): never drawn over.
+typedef struct {
+    void *tex, *dev;            // the map: MANAGED A8R8G8B8, white, alpha 255 where the shadow lies; its device
+    int tried, layerOk, casters, rec;  // built for this picture; its heat layer fit; its casters; its record (PVSS_* / PVSD_NOREC)
+    UINT w, h;
+    DWORD stamp;
+    float ms;
+    char path[MAX_PATH];
+    PvsdInfo info;
+} PvSdT;
+static PvSdT g_pvSd;
+static int g_pvSdOff, g_pvSdFails;  // a fault, or 3 failed draws in a row: off for the session (g_pvSdMask: above)
+static int g_pvSdWhyWas = -1;      // the reason last logged (PVSDW_*; a change: one line)
+static LONG g_pvSdDrew = -1;       // the frame it drew in (the Effects page's line)
+static volatile LONG g_pvQSd;
+// the map released (no page shows it, another picture, an older device's: forgotten)
+static void PvSdFree(void)
+{
+    if (g_pvSd.tex && g_pvSd.dev == DEV) {
+        __try {
+            ((Release_t)VT(g_pvSd.tex, VT_RELEASE))(g_pvSd.tex);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+    }
+    memset(&g_pvSd, 0, sizeof g_pvSd);
+}
+// the coverage (w x h bytes) as a MANAGED A8R8G8B8 texture: white, its alpha the coverage; NULL: not made
+static void *PvSdTex(void *dev, const unsigned char *cov, UINT w, UINT h)
+{
+    void *t = NULL;
+    struct { int pitch; BYTE *bits; } lr;
+    UINT x, y;
+    if (FAILED(((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, w, h, 1, 0, 21 /*A8R8G8B8*/, 1 /*MANAGED*/, &t)) || !t) return NULL;
+    if (FAILED(((SpLock_t)VT(t, 16))(t, 0, &lr, NULL, 0))) {
+        ((Release_t)VT(t, VT_RELEASE))(t);
+        return NULL;
+    }
+    for (y = 0; y < h; ++y) {
+        DWORD *row = (DWORD *)(lr.bits + (size_t)y * (size_t)lr.pitch);
+        for (x = 0; x < w; ++x) row[x] = (DWORD)cov[(size_t)y * w + x] << 24 | 0xFFFFFFu;
+    }
+    ((SpUnlock_t)VT(t, 17))(t, 0);
+    return t;
+}
+// the map for the picture at path (pw x ph, as its texture was made): its record, its heat layer, the build; one line
+static void PvSdBuild(void *dev, const char *path, UINT pw, UINT ph)
+{
+    unsigned char hdr[128], *body = NULL, *cov = NULL;
+    int *work = NULL;
+    DWORD got = 0;
+    PvlU32 fw = 0, fh = 0, stamp = 0;
+    HANDLE f;
+    LARGE_INTEGER t0, t1, qf;
+    PvSdFree();
+    g_pvSd.dev = dev, g_pvSd.tried = 1, g_pvSd.w = pw, g_pvSd.h = ph, g_pvSd.rec = PVSD_NOREC;
+    strcpy_s(g_pvSd.path, sizeof g_pvSd.path, path);
+    QueryPerformanceFrequency(&qf);
+    QueryPerformanceCounter(&t0);
+    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (f != INVALID_HANDLE_VALUE) {
+        if (ReadFile(f, hdr, sizeof hdr, &got, NULL)) {
+            stamp = PvlPicStamp(hdr, got, &fw, &fh);
+            g_pvSd.rec = PvsdTagRead(hdr, got);
+        }
+        CloseHandle(f);
+    }
+    if (stamp && (fw != pw || fh != ph)) stamp = 0;  // (the file changed since its texture was made: no layer fits)
+    g_pvSd.stamp = stamp;
+    if (g_pvSd.rec != PVSS_DRAWN && stamp && pw >= 16 && ph >= 16 && (unsigned long long)pw * ph <= PVL_MAX_PIX) {
+        body = DofPicHeatMask(path, pw, ph, stamp);  // dof.inc: the heat layer checked as the page's own (PvlCheck), as a body mask
+        g_pvSd.layerOk = body != NULL;
+        if (body && (cov = (unsigned char *)malloc((size_t)pw * ph)) != NULL &&
+            (work = (int *)malloc(PvsdWorkInts((int)pw, (int)ph) * sizeof(int))) != NULL)
+            g_pvSd.casters = PvsdBuild(body, (int)pw, (int)ph, PVSD_LEN, PVSD_LEAN, work, cov, &g_pvSd.info);
+        if (g_pvSd.casters > 0 && g_pvSd.info.lit > 0) g_pvSd.tex = PvSdTex(dev, cov, pw, ph);
+    }
+    free(body), free(cov), free(work);
+    QueryPerformanceCounter(&t1);
+    g_pvSd.ms = qf.QuadPart ? (float)((double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)qf.QuadPart) : 0.0f;
+    if (LogQuota(&g_pvQSd, 40)) {
+        const PvsdInfo *i = &g_pvSd.info;
+        Log("screen effects: the preview's drawn shadows for %s (%ux%u): record %s; heat layer %s; %d bod%s, %d casting (the tallest "
+            "%d tall, feet at row %d); shadow %d texels at %d..%d x %d..%d%s; %.1f ms", PvBaseName(path), pw, ph,
+            g_pvSd.rec == PVSD_NOREC ? "none (taken before v3.62)" : kPvssWord[g_pvSd.rec], g_pvSd.rec == PVSS_DRAWN ? "not read" :
+            g_pvSd.layerOk ? "used" : "none usable", i->blobs, i->blobs == 1 ? "y" : "ies", g_pvSd.casters, i->bodyH, i->footY, i->lit,
+            i->x0, i->x1, i->y0, i->y1, g_pvSd.casters > 0 && i->lit > 0 && !g_pvSd.tex ? " (its texture could not be made)" : "",
+            g_pvSd.ms);
+    }
+}
+// the map into the mask target in the darkness colour tf, then composited over the back buffer at Edge / Darkness (as
+// shadows.inc ShPreviewDraw's right half, over the whole width). 1 = drawn
+static int PvSdDraw(void *dev, UINT pw, UINT ph, DWORD tf)
+{
+    void *rt = NULL, *ds = NULL;
+    FxSaved sv;
+    const int edge = g_shOn ? ShEdgeGet() : SH_STOCK, pct = g_shOn ? (int)g_shDark : 100;
+    const int w = (int)FxW(), h = (int)FxH();
+    const float a = (float)w / (float)h, b = (float)pw / (float)ph;
+    float u0 = 0, v0 = 0, u1 = 1, v1 = 1;
+    int ok = 0, made = 0;
+    if (w < 2 * SH_RT_MIN || h < 2 * SH_RT_MIN || !FxSave(dev, &sv, 3)) return 0;
+    if (b > a) u0 = 0.5f - 0.5f * a / b, u1 = 1.0f - u0;  // aspect-filled as FxBackdropC / FxDrawPic draw the picture
+    else v0 = 0.5f - 0.5f * b / a, v1 = 1.0f - v0;
+    if (FAILED(((GetSurf_t)VT(dev, VT_GETRT))(dev, &rt))) rt = NULL;
+    if (FAILED(((GetSurf_t)VT(dev, SHV_GETDS))(dev, &ds))) ds = NULL;
+    if (rt && PvRtMake(dev, &g_pvSdMask, w, h, 21 /*A8R8G8B8*/, "drawn shadows' mask", &made) && ShTarget(dev, &g_pvSdMask, ds)) {
+        ((Clear_t)VT(dev, VT_CLEAR))(dev, 0, NULL, 1 /*TARGET*/, 0, 1.0f, 0);
+        FxBase(dev);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 168 /*COLORWRITEENABLE*/, 0xF);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 27 /*ALPHABLENDENABLE*/, 0);
+        ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);
+        ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 0 /*DIFFUSE*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 4 /*MODULATE*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 2 /*TEXTURE*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 6 /*ALPHAARG2*/, 0 /*DIFFUSE*/);
+        FxSampler(dev, g_pvSd.tex, 0, 0);  // linear: the picture's texels eased over the screen's (as the picture itself)
+        FxRect(dev, tf, 0.0f, 0.0f, (float)w, (float)h, u0, v0, u1, v1);  // colour and alpha = the darkness, x the coverage
+        ok = ShTargetBack(dev, rt, ds, &sv.vp);
+        if (ok) {
+            void *const mask = g_pvSdMask.tex;
+            const ShPlan *pl = NULL;
+            if (edge != SH_STOCK && !g_shFailed && (pl = ShPlanFor(edge, w, h)) != NULL && ShShaders(dev) && ShChainReady(dev, pl)) {
+                int fail = SHF_NONE;
+                void *low = ShRunChain(dev, mask, pl, (float)ShTfAlpha(tf) / 255.0f, ds, &fail);
+                if (!ShTargetBack(dev, rt, ds, &sv.vp)) ok = 0;
+                else if (low) {  // at the Darkness (c1 read back at a new value, as the Shadows page's split)
+                    const int due = ShC1Key(ShTfAlpha(tf), pct) != g_shC1Key[0];
+                    float got = -1.0f;
+                    if (due) ShPxCheck(dev, 0, tf, pct);
+                    ok = ShCompose(dev, pl, low, tf, (float)w, (float)h, -1e9f, 1e9f, 7, pct, due ? &got : NULL);
+                    if (ok && due) ShC1Note(0, tf, pct, got);
+                } else ok = 0;
+            } else {  // Stock (or Soft off for the session): the game's two copies at the Darkness byte
+                ShComposeStock(dev, mask, (float)w, (float)h, -1e9f, 1e9f, ShStockDarkByte(ShTfAlpha(tf), ShDarkD(pct)));
+            }
+        }
+    } else if (rt) {
+        ShTargetBack(dev, rt, ds, &sv.vp);  // (ShTarget failed: the game's target and viewport stay set)
+    }
+    FxRestore(dev, &sv);
+    ((Viewport_t)VT(dev, FXV_SETVP))(dev, &sv.vp);
+    if (rt) ((Release_t)VT(rt, VT_RELEASE))(rt);
+    if (ds) ((Release_t)VT(ds, VT_RELEASE))(ds);
+    return ok;
+}
+// screenfx.inc FxBackdropC (the Effects pages, right after the picture and PvColdOver) and PvShStillBack (the Shadows page's
+// still picture): back = the backdrop drawn (PVB_*); only a still picture with a file gets the drawn shadows
+static void PvShadowOver(int back)
+{
+    void *dev = DEV;
+    const char *path = NULL;
+    UINT pw = 0, ph = 0;
+    int why;
+    if (!dev) return;
+    if (back == PVB_STOCKPIC) path = g_pvStockPath, pw = g_pvStockW, ph = g_pvStockH;
+    else if (back == PVB_PICTURE) path = g_fxPrevPath, pw = g_fxPrevW, ph = g_fxPrevH;
+    if (!path || !path[0] || !pw || !ph) return;  // (the paused scene holds the game's own; SH4 Refined's scene, the hallway: none)
+    BgPush(BGC_SHADOW);
+    __try {
+        int memOk, failed, casters;
+        ShDevCheck(dev);
+        PvDevCheck(dev);
+        if (!g_pvSd.tried || g_pvSd.dev != dev || g_pvSd.w != pw || g_pvSd.h != ph || strcmp(g_pvSd.path, path)) {
+            if (g_pvSd.dev != dev) memset(&g_pvSd, 0, sizeof g_pvSd);  // (an older device's texture went with it)
+            PvSdBuild(dev, path, pw, ph);
+        }
+        casters = g_pvSd.info.lit > 0 ? g_pvSd.casters : 0;
+        failed = g_pvSdOff || (casters > 0 && !g_pvSd.tex);
+        memOk = g_pvSdMask.tex != NULL || ShKeepTargets(ShVaMarginMb());
+        why = PvsdWhy(failed, ShRealOn(), g_pvSd.rec, g_pvSd.layerOk, casters, memOk);
+        if (why == PVSDW_DRAW) {
+            if (PvSdDraw(dev, pw, ph, PvsdTf(g_shLastTf))) {
+                g_pvSdDrew = g_fxFrame, g_pvSdFails = 0;
+            } else if (++g_pvSdFails >= 3) {
+                g_pvSdOff = 1;
+                Log("screen effects: the preview's drawn shadows could not be drawn 3 times in a row: off for this session");
+            }
+        }
+        if (why != g_pvSdWhyWas && LogQuota(&g_pvQSd, 40))
+            Log("screen effects: the preview's drawn shadows over %s: %s%s", PvBackName(back), kPvsdWhy[why], why != PVSDW_DRAW ? "" :
+                g_shOn ? " (Effects > Shadows: Edge and Darkness as in play, live; the light above and behind the camera)" :
+                " (the game's own edge, 100 %: SH4 Refined's shadow hooks are not in)");
+        g_pvSdWhyWas = why;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_pvSdOff = 1;
+        LogAnomaly("screen effects", "the preview's drawn shadows faulted: off for this session");
+    }
+    BgPop();
 }
 // the layer of the filter over the filtered picture (pw x ph, aspect-filled as FxDrawPic): Thermal keyed, Spirit added
 static int PvLayerDraw(void *dev, void *tex, UINT pw, UINT ph, int key)
@@ -1923,8 +2163,22 @@ static void PvFrameEnd(void)
         }
     }
     PvF7Hold();  // v3.60 PV360: F7 let go: its shot in place; held 2 s: the shipped picture
+    {   // v3.62 PV362: the drawn shadows' map and mask go when no page that shows them (Effects, Film Grain, Depth of Field,
+        // Shadows) is open; made again at the next opening (a new F7 set is read afresh)
+        const int sd = shown || (g_shMenu && ShPageShown());
+        if (!sd && g_pvSdPageWas) {
+            __try {
+                PvSdFree();
+                PvRtFree(&g_pvSdMask);
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                memset(&g_pvSdMask, 0, sizeof g_pvSdMask);
+            }
+            g_pvSdWhyWas = -1;
+        }
+        g_pvSdPageWas = sd;
+    }
     if (g_pvOffNoted >= 0 && g_lpage != g_pvOffNoted && g_pending != g_pvOffNoted) g_pvOffNoted = -1;  // v3.58 PV358: a page left: its Off line again next time
-    if (g_pvFsRt.tex && !PvFsNeedsCopy(PvFsNow(), g_fx[FX_FILTER] > 0)) {  // v3.60 FQ360: the strength in use  // v3.58 PV358: Filter Strength back to High / Ultra (or Filter None): the copy goes
+    if (g_pvFsRt.tex && !PvFsNeedsCopy(PvFsNow(), g_fx[FX_FILTER] > 0) && !SkKeepCopy()) {  // v3.62 SK362: + the key's flash in  // v3.60 FQ360: the strength in use  // v3.58 PV358: Filter Strength back to High / Ultra (or Filter None): the copy goes
         __try {
             PvRtFree(&g_pvFsRt);
             g_pvFsArmed = -1;
@@ -1992,7 +2246,7 @@ static void PvFsGrab(void *dev, int f)
     void *rt = NULL;
     FxSurfDesc8 d;
     int made = 0, ok = 0;
-    if (!PvFsNeedsCopy(PvFsFor(f), f > 0) || g_pvFsFails >= 3 || !dev) return;  // v3.60 FQ360: the strength in use
+    if (!(PvFsNeedsCopy(PvFsFor(f), f > 0) || SkWantsCopy(f)) || g_pvFsFails >= 3 || !dev) return;  // v3.62 SK362: + the key's drain  // v3.60 FQ360: the strength in use
     if (!g_shOn) return;  // (no device-reset hook: a DEFAULT-pool target of ours would fail the game's Reset; the filter shows at High)
     __try {
         PvDevCheck(dev);
@@ -2016,7 +2270,7 @@ static void PvFsGrab(void *dev, int f)
 static void PvFsMix(void *dev)
 {
     FxSaved sv;
-    const float a = PvFsMixAlpha(PvFsNow());  // v3.60 FQ360: the strength in use (a special filter: High, no mix)
+    const float a = SkMixAlpha(PvFsMixAlpha(PvFsNow()));  // v3.62 SK362: or the Spirit Vision key's drain (the larger)  // v3.60 FQ360: the strength in use (a special filter: High, no mix)
     if (g_pvFsArmed != g_fxFrame || !dev) return;
     g_pvFsArmed = -1;  // (once: a second pass in this frame takes its own copy)
     if (!(a > 0.0f) || !g_pvFsRt.tex || !FxSave(dev, &sv, 0)) return;

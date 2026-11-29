@@ -256,6 +256,7 @@ static int LkRowGrey(int slot, int row)
 {
     int k;
     if (!g_lkOn || (unsigned)slot >= 3) return 0;
+    if (SkLkGrey(g_slotPage[slot], row)) return 1;  // v3.62 SK362: Spirit Duration / Cooldown while Spirit Key is Off (spiritkey.inc)
     k = LkDepOfRow(g_slotPage[slot], row);
     return k >= 0 && !LkRuleOn(kLkRule[k]);
 }

@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.61.0 (new, not yet tested in game; v3.60.0 was play-tested 2026-11-28: most items passed, one crash fixed in v3.61.0; see Versions below)**
+**Current version: v3.62.0 (new, not yet tested in game; v3.61.0 was play-tested 2026-11-28: most items passed; see Versions below)**
 
 SH4 Refined is a fan-made enhancement mod for the PC version of **Silent Hill 4: The Room** sold by GOG. It is a
 single `winmm.dll` that the game loads from its own folder: no loader, no installer and no changes to the game's exe
@@ -127,7 +127,16 @@ Python tools need Python 3 (some previews use NumPy, Pillow and SciPy). Build no
 ## Versions
 
 The current version is named at the top of this page. Every release, newest changes included, is described in the
-history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.61.0 answers the v3.60 play test: a fix for a
+history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.62.0 answers the v3.61 play test: Henry's own
+first-person body in Room 302 (with Playable Eileen 1.26 or later, or without Playable Eileen); soft "ambient" sides
+instead of black for ultrawide cut-scenes and for every full-screen menu (Display > Wide Sides); Room 302's window
+with its full pan at every shape; the pause picture never stretched; the Monitor row following monitors plugged in
+or out; clean cut-scene camera cuts and steady stairs for Henry at 60 to 180 fps; drawn shadows in the Effects
+preview; heat prints through see-through models and paused in menus; enemy bars hidden behind your character; new
+Spirit Vision looks for the Saint Medallion and the Holy Candle; a Spirit Vision key (G, or both strafe buttons)
+with Duration and Cooldown; followers that face you at doors and an unstick for wandering enemies; pinned ghost
+copies kept across rooms, worlds and saves; random types for story ghosts' copies; not yet play-tested. v3.61.0
+answers the v3.60 play test: a fix for a
 crash on a Quick Load with followers; widescreen cut-scenes that show the game's own picture between its black bars
 as large as the screen allows, with no bars and nothing beside the 4:3 frame (Display > Cut-scene View); Room 302's
 window look-out at full width; a controller plugged in while the game runs works at once; the Background mute that

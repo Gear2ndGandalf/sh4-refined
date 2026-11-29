@@ -83,6 +83,8 @@ EXTRA = [
     ('OLW_FPS_60_FM1', 'D', '60: a smoother picture; the game stays at 30.'),
     ('OLW_R302_FOLDER_PE', 'D', 'Playable Eileen sets these for now.'),
     ('OLW_R302_NA', 'D', 'Not available. See SH4Refined.log.'),  # v3.57 OLP1
+    ('OLW_HB_NEEDS_PE', 'D', 'Needs Playable Eileen 1.26 or later.'),  # v3.62 HY362: an older Playable Eileen holds the sites
+    ('OLW_HB_HANDOVER', 'D', "Off in Playable Eileen's ini: [Room302] HandOver."),  # v3.62 HY362: v1.26+ with HandOver=0
     ('OLW_CAM_PE', 'D', "Playable Eileen's camera menu has it."),
     ('OLW_CAM_V_PE', 'V', 'Eileen'), ('OLW_CAM_V_NA', 'V', 'Unavailable'),
     ('OLW_REGEN_PE_LEGACY', 'D', 'Playable Eileen heals after %d seconds unhurt.'),  # v3.57 OLP1 (gameplay.inc GpSnapshot uses it now)
@@ -115,6 +117,7 @@ EXTRA34 = [
     ('OLW_T_ITEMS', 'T', 'Items'), ('OLW_T_GRAIN', 'T', 'Film Grain'), ('OLW_T_MENUS', 'T', 'Menus'),
     ('OLW_BACK_CONTROLS', 'D', 'Back to Controls.'), ('OLW_BACK_EFFECTS', 'D', 'Back to Effects.'),
     ('OLW_BACK_CAMERA', 'D', 'Back to Camera.'),
+    ('OLW_T_HENRYBODY', 'T', "Henry's Body"), ('OLW_BACK_ROOM_302', 'D', 'Back to Room 302.'),  # v3.62 HY362
     ('OLW_MENUS_L', 'L', 'Menus'), ('OLW_MENUS_D', 'D', 'The pause list, the menu font and the start-up.'),
     ('OLW_GRAIN_SWITCH_D', 'D', 'Grain on or off. Settings: Effects > Film Grain.'),
     ('OLW_SHADOWS_SWITCH_D', 'D', 'Real-time shadows. Settings: Effects > Shadows.'),
@@ -128,12 +131,23 @@ EXTRA34 = [
     ('OLW_PV_STOCK_SHIPPED', 'D', 'Stock: the shipped picture; press F%d for yours.'),  # v3.60 PV360
     ('OLW_PV_STOCK_SHIPPED_NOKEY', 'D', 'Stock: the shipped picture, also in a pause.'),  # v3.60 PV360: PreviewKey=None
     ('OLW_PV_LIVE_MINE', 'D', 'Live: your picture; a pause shows its scene.'),  # v3.60 PV360: Live with your picture
+    ('OLW_MON_ONE', 'D', 'Only one monitor is connected now.'),  # v3.62 DS362: Display > Monitor, grey (monwatch.inc)
+    # v3.62 SK362: the Spirit Key's On line by the key in use (spiritkey.inc SkTextOn; %s = SpiritKeyBind, 3 characters at
+    # most: fmt_len counts it as 2, the lines stay <= 50) and Duration / Cooldown's grey reason
+    ('OLW_SK_ON_KEYPAD', 'D', 'On: %s, or both strafe buttons together.'),  # v3.62 SK362
+    ('OLW_SK_ON_KEY', 'D', 'On: the %s key fades it in and out.'),  # v3.62 SK362: SpiritKeyPad=0
+    ('OLW_SK_ON_PAD', 'D', 'On: both strafe buttons together.'),  # v3.62 SK362: no key (None, or taken)
+    ('OLW_SK_ON_NONE', 'D', 'On: no key and no strafes (see SH4Refined.log).'),  # v3.62 SK362
+    ('OLW_SK_NEEDS_KEY', 'D', 'Needs Spirit Key On.'),  # v3.62 SK362
+    ('OLW_DISPLAY_WIDE_SIDES_GREY', 'D', 'Not available this start (see SH4Refined.log).'),  # v3.62 WS362  # v3.62 MERGE: Wide Sides when neither the cut-scene nor the menu hooks are in
 ]
 EXTRA += EXTRA34
 KIND_CHAR = {'value': 'v', 'bar': 'b', 'folder': 'f', 'combo': 'c', 'screen': 's', 'action': 'a', 'info': 'i'}
 
 
 def ident(s):
+    if re.match(r'^-[0-9]', s):  # v3.62 HY362: a negative number ('-5') is MINUS_5, apart from '5' (no existing name changes)
+        s = 'minus ' + s[1:]
     s = re.sub(r'[^A-Za-z0-9]+', '_', s).strip('_').upper()
     return s
 

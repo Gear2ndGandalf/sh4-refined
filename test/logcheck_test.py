@@ -7,6 +7,7 @@ complete one with its end line, and a v3.32 log (no header: the fallbacks). Exit
 """
 import os
 import re
+from collections import Counter  # v3.62 WS362
 import sys
 import tempfile
 
@@ -46,6 +47,19 @@ V333 = """23:58:00.001 SH4 Refined v3.33.0 loading (winmm.dll proxy, game base 0
 00:03:11.000 echo: Echo faulted (code C0000005 at 12345678): the feature is off for this session
 """
 
+HL362_LINES = (  # v3.62 HL362
+    "10:00:00.450 screen effects: Spirit Vision holy light: v3.62's (the Saint Medallion a ward of turning sigil rings, rays and "
+    "motes; the Holy Candle a pillar of warm light, rising sparks and a layered mist out to its reach, wild flames when a "
+    "ghost is near) ([ScreenEffects] HolyLook 1); Thermal "
+    "Vision: a Holy Candle's flame hot ([ScreenEffects] HolyHeat 1)\n"
+    "10:01:00.000 screen effects: Spirit Vision holy light (stage 2 room 4): the medallion's ward full (1106 triangle(s)), 2 "
+    "candle(s) (1520 triangle(s): 2 full, 0 low, 0 sprites only), 63 sprite(s); 2626 of 4000 triangles, 0 over\n"
+    "10:01:30.000 screen effects: Spirit Vision holy light (stage 1 room 0): the medallion's ward low (480 triangle(s), Room 302: "
+    "the floor seal only), 1 candle(s) (384 triangle(s): 0 full, 1 low, 0 sprites only), 30 sprite(s); 864 of 4000 triangles, 0 over\n"
+    "10:02:00.000 screen effects: Holy Candles under Thermal Vision: 1 flame(s) drawn hot (31 triangle(s); depth-tested with the "
+    "footprints: walls hide them)\n"
+    "10:02:10.000 [v] screen effects: Holy Candles under Thermal Vision: no scene depth for the footprints this frame: their heat "
+    "not drawn (walls could not hide it)\n")
 V333_END = V333 + """00:04:00.000 session: end (process exit) after 0:06:00: 3 room visit(s) (3 rooms); frames 7800: mean 16.8 ms, p99 23.0, worst 412.0 in 2:02 at +12.3 s, spikes 6, stalls 1; VA peak 920 of 2048 MB (margin 1128); 4 ANOMALY line(s); 1 feature(s) faulted; ini fine
 00:04:00.001 session: features: Echo acted in 2 of 2 room(s) on (7000 f); After Shock acted in 0 of 2 room(s) on (0 f)
 """
@@ -577,6 +591,15 @@ V351EP = V333_END + """10:00:00.201 enemies: followers across saves in (snapshot
 10:01:20.000 [v] enemies: monster 07000001 (Gum Head, type 07 v1) gave up the chase in room 4:6: it had not sensed you for 4 s (Enemy Pursuit Forgetful; AI state 11 -> 9, its own routine)
 10:01:30.000 enemies: room 4:6 (Enemy Pursuit Forgetful): 1 gave up the chase in the room (1 monster(s), 0 ghost(s); 0 of them again, 0 down when you walked off); 0 set back during their rest; 1 left to the game's own rules (a save load)
 """
+# v3.62 AI362: the wander watch, followers facing you, the per-tick rolls (wander.inc)
+V362AI = V333_END + '''10:00:00.300 enemies: wander watch on (Gum Heads' and Twin Victims' wanders: no headway to their goal for 2.5 s, a failing path for 1.0 s; hidden [Gameplay] WanderWatch), WanderUnstick 1 (a Gum Head sent to its own step 1 for a new goal), WanderTrace 1; followers face you as they come in on (FollowFace 1)
+10:00:00.400 frame rate: AI362: 5 per-tick rolls follow the rate (Gum Head 0049AAC1, victims' ghosts 004B093F / 004B0A1F, Wheelchair 004CACF3 / 004CAD3A: 1 - (1 - p)^(30 / N), the tail's rule; 30 Hz inside the entity gate's updates)
+10:00:05.000 [v] wander trace: Gum Head 02020002 in room 2:4 +0.0 s: AI state 09 step 2, at 323 -2429, goal 600 -2000 (510 u), heading (none) 0 deg, turned 0 deg in its window, contact 0, HP 300, you 529 u away
+10:00:08.000 [v] wander watch: Gum Head 02020002 (type 07 v0) in room 2:4: circling its goal for 2.5 s (AI state 09 step 2; 520 u from its goal; its path turned 150 deg, the world touched on 2 of 25 samples): sent on to a new goal (its own step 1)
+10:00:09.000 [v] wander watch: Twin Victim 1E001006 (a copy, type 08 v1) in room 2:4: its path fails (it walks on unsteered) for 1.0 s (AI state 01 step 1; 1200 u from its goal; its path turned 0 deg, the world touched on 0 of 0 samples): logged only
+10:00:10.000 [v] enemies: follower 02020002 (type 07) faces you as it comes in (-35 deg; you 412 u away): its own senses take it from there
+10:00:20.000 [v] wander watch: room 2:4 (a room change): 3 wanderer(s) watched (Gum Head / Twin Victim); episodes: circling 1, into the world 0, no headway 0, path fails 1 (Gum Head 1, Twin Victim 1); 1 Gum Head(s) sent on to a new goal (WanderUnstick 1)
+'''
 # v3.52 EP352: Forgetful's ghosts: out of their sight, the calm after the rest, dives set back (the room line's calm part)
 V352EP = V333_END + """10:00:00.201 enemies: followers across saves in (snapshot 004FC1A4, load 004FC6ED; side file G:\\Game\\save\\SH4Refined_follow.dat); Enemy Pursuit Forgetful (memory 4 s, doors away 1; Relentless = v3.49)
 10:00:00.202 enemies: Enemy Pursuit in the room in (Normal / Forgetful: monsters give up after 10 / 4 s unsensed, ghosts after 12 / 3 s far (2500 / 1200 u) or 25 / 8 s without touching you, Forgetful's also after 3 s out of their sight, then rest 8 / 15 s and stay calm until they sense you again (2000 / 1200 u, nothing between); Hummer, Gum Head, Sniffer Dog, Twin Victim, Wall Man, victims' ghosts; Relentless = stock)
@@ -1417,6 +1440,18 @@ V361TS = """10:00:00.041 screen effects: Thermal Vision: footprints drawn as the
 V361TS_OFF = ("10:00:00.041 screen effects: Thermal Vision: footprints as v3.60's shapes ([ScreenEffects] ThermalPrintShapes=0); stride prints on "
               "a line beside the walker ([ScreenEffects] ThermalPrintAnchor=0) (v3.61)\n"
               "10:00:05.000 screen effects: Thermal Vision: the footprint atlas could not be made (try 1 of 3): the v3.60 prints are drawn\n")
+# v3.62 TS362: prints behind see-through models (the start, two rooms), the play clock (two holds), the ring cleared twice
+V362TS = """10:00:00.042 screen effects: Thermal Vision: see-through models show the footprints behind them (a fence, a railing, glass: collision alone no longer hides a print; the scene's depth does, so solid walls still hide them); the footprints' fade runs only in play (it stands in the pause, the menus, the examine text and loads) (v3.62)
+10:01:00.000 screen effects: Thermal Vision: stage 5 room 6: 7 footprint(s) behind collision drawn through a see-through model (no drawn surface in front; solid walls still hide them; 7 print-frame(s) so far; v3.62)
+10:01:30.000 screen effects: Thermal Vision: the footprints' clock stood for 22.4 s (phase 2: the pause, a menu or the examine text): 31 footprint(s) fade on from where they were (v3.62)
+10:02:00.000 screen effects: Thermal Vision: stage 5 room E: 2 footprint(s) behind collision drawn through a see-through model (no drawn surface in front; solid walls still hide them; 1840 print-frame(s) so far; v3.62)
+10:02:30.000 screen effects: Thermal Vision: the footprints' clock stood for 3.0 s (phase 2: the pause, a menu or the examine text): 12 footprint(s) fade on from where they were (v3.62)
+10:03:00.000 screen effects: Thermal Vision: 12 fading footprint(s) cleared: a save is being loaded (v3.62)
+10:04:00.000 screen effects: Thermal Vision: 5 fading footprint(s) cleared: another stage (v3.62)
+"""
+V362TS_OFF = ("10:00:00.042 screen effects: Thermal Vision: see-through models hide the footprints as walls ([ScreenEffects] "
+              "ThermalPrintSeeThrough=0, v3.61); the footprints' fade runs on the real clock, the pause included ([ScreenEffects] "
+              "ThermalPrintPause=0, v3.61) (v3.62)\n")
 V360TS_OFF = ("10:00:00.040 screen effects: Thermal Vision: the heat redraw builds the skeleton again ([ScreenEffects] ThermalPoseKeep=0: v3.59); "
               "the Conjoined Bodies' ropes, hooks and rings as hot as its flesh ([ScreenEffects] ThermalBossMetal=0: v3.59); footprints last 12 s "
               "(a ring of 256), each monster's of what it walks on (v3.60)\n"
@@ -1441,6 +1476,22 @@ V360FQ_OFF = """10:00:00.040 screen effects: the end of a session (the Game Over
 10:00:00.042 items: see-through models hide it as walls ([Items] ShineSeeThrough=0, v3.59)
 10:04:00.000 screen effects: the Game Over screen (game state 6 / 2 / 2, step 1): the Filter still draws ([ScreenEffects] GameOverFilter=1)
 """
+# v3.62 SK362: the Spirit Vision key (spiritkey.inc)
+V362SK = """10:00:00.060 spirit key: ready; [Gameplay] SpiritKey On, Duration 30, Cooldown 10; the key G, both strafe buttons (MoveLeft + MoveRight, masks 00001000 / 00004000) within 150 ms on; the flash 0.74 s in, 0.74 s out, the drain from Filter Strength's plain copy
+10:01:00.000 spirit key: on (1 this session) from Thermal Vision: the flash in (0.74 s, Spirit Vision at its peak, 0.14 s); Duration 30, Cooldown 10
+10:01:20.000 spirit key: off (pressed again): the Filter is Thermal Vision again; the cooldown starts
+10:01:22.000 [v] spirit key: a press while cooling down (8.1 s left; 1 refused this session)
+10:01:31.000 [v] spirit key: the cooldown is over: ready
+10:02:00.000 spirit key: on (2 this session) from None: the flash in (0.74 s, Spirit Vision at its peak, 0.14 s); Duration 30, Cooldown 10
+10:02:31.000 spirit key: off (Duration ran out): the Filter is None again; the cooldown starts
+10:03:00.000 [v] spirit key: a press in a pause or a menu: nothing (only in play)
+10:04:00.000 spirit key: on (3 this session) from None: the flash in (0.74 s, Spirit Vision at its peak, 0.14 s); Duration 30, Cooldown 10
+10:04:05.000 spirit key: off (at once, no flash: a cut-scene): the Filter is None again; the cooldown starts
+10:05:00.000 spirit key: [Gameplay] SpiritDuration 60 (was 30; Options)
+"""
+V362SK_BAD = """10:00:00.040 spirit key: 00554230 is not the game's code (another mod?): the key does nothing
+10:00:00.060 spirit key: OFF (a read site is not the game's code); [Gameplay] SpiritKey On, Duration 30, Cooldown 10; the key G (taken: not used), both strafe buttons (MoveLeft + MoveRight, masks 00001000 / 00004000) within 150 ms off ([Gameplay] SpiritKeyPad=0); the flash 0.74 s in, 0.74 s out, the drain from Filter Strength's plain copy
+"""
 # v3.61 WS361: widescreen cut-scenes and Room 302's wide look-out (widescreen.inc)
 V361WS = """10:00:00.050 widescreen: cut-scenes: Vanilla Frame ([Window] CutsceneView=Vanilla): at a shape wider than 4:3 a story cut-scene shows the picture vanilla shows between its black bars (the 4:3 width, the bars' rows cropped), as large as the screen allows (black sides when wider), without the bars; a scene without bars: the whole 4:3 frame, black sides; play keeps its own width and FOV, films and Room 302's views are not changed (004EF867 / 004EF7E7 / 0041D111 / 004EFC65 hooked)
 10:00:00.051 widescreen: Room 302's window views: full width; the pan is held so the window frame always covers the screen (16:10 +-0.80, 16:9 +-0.66, 21:9 +-0.22, 32:9 0.00: black beyond the frame; stock +-1; 0054BC13 / 0054BB0B hooked)
@@ -1452,8 +1503,32 @@ V361WS = """10:00:00.050 widescreen: cut-scenes: Vanilla Frame ([Window] Cutscen
 10:02:31.000 widescreen: Room 302's window view at 2560x1440: full width, the pan held to +-0.66 (stock +-1); black beyond the frame 0 | 0 px
 10:03:00.000 widescreen: Cut-scene View Wide + Bars (was Vanilla Frame; Options)
 """
+# v3.62 MN362: wide menus (menuwide.inc)
+V362MW = """10:00:00.060 menus wide: sides beside full-screen pictures: Ambient (the picture's edge, mirrored and darkened) ([Window] MenuSides=Ambient); the title / Options backdrop: 4:3 with these sides ([Window] MenuBackdrop=Sides)
+10:01:00.000 menus wide: the title / Options backdrop (from 00553286) at 5120x1440: ambient sides (left and right), the edge band 41 of 512
+10:02:00.000 menus wide: a memo / letter (from 0050A2B7) at 5120x1440: ambient sides (left and right), the edge band 41 of 512
+10:02:30.000 menus wide: the map (from 0051B416) at 5120x1440: no ambient sides (mirrored or scaled to nothing): black sides stay
+10:03:00.000 menus wide: a memo / letter (from 0050A2B7) at 2560x1440: ambient sides (left and right), the edge band 41 of 512
+"""
+V362MW_OFF = """10:00:00.060 menus wide: [Window] MenuPillars=0: no sides beside full-screen pictures; the title / Options backdrop stays stretched
+10:00:00.061 menus wide: [Window] MenuSides=Blurry is not Ambient or Black: Ambient
+"""
 V361WS_BAD = """10:00:00.050 widescreen: unexpected bytes at 004EF867 (E8 00 11 22 ...): cut-scenes keep v3.60's look
 10:00:00.051 widescreen: [Window] WindowViewWide=0: Room 302's window views follow WindowView43 (v3.41: 4:3 with black sides)
+"""
+# v3.62 WS362: the ambient cut-scene sides, Cut-scene Sides, the window look-out at full pan (widescreen.inc)
+V362WS = """10:00:00.050 widescreen: cut-scenes: No Bars ([Window] CutsceneView=Vanilla): at a shape wider than 4:3 a story cut-scene shows the picture vanilla shows between its black bars (the 4:3 width, the bars' rows cropped), as large as the screen allows (sides when wider: ambient (the picture's edge, mirrored, blurred, darkened), [Window] CutsceneSides=Ambient), without the bars; a scene without bars: the whole 4:3 frame, sides beside it; play keeps its own width and FOV, films and Room 302's views are not changed (004EF867 / 004EF7E7 / 0041D111 / 004EFC65 hooked)
+10:00:00.051 widescreen: Room 302's window views: full width and the stock pan +-1 at every shape ([Window] WindowViewPan=Full); beyond the frame picture its outer post is drawn on (24 canvas units of it, mirrored tile by tile, down to 70 % light 256 units out; black if a draw fails); the yaw clamps 0054BC13 / 0054BB0B are left stock
+10:01:00.000 widescreen: cut-scene (stage 2 room 5): the vanilla picture (bars) at 3440x1440: zoom 0.757, shift +0.051, ambient sides 418 px; it shows rows 51 .. 380 of the 448 and 100 % of the 4:3 width, no bars
+10:01:20.000 widescreen: cut-scene sides: 600 frame(s) ambient (0.21 ms each, at most 0.90 ms), 0 black
+10:02:00.000 widescreen: cut-scene (stage 1 room 2): the vanilla picture (bars) at 3440x1440: zoom 0.757, shift +0.051, black sides 418 px; it shows rows 51 .. 380 of the 448 and 100 % of the 4:3 width, no bars
+10:02:05.000 widescreen: the ambient cut-scene sides were not drawn (not drawing to the back buffer): black sides
+10:02:20.000 widescreen: cut-scene sides: 400 frame(s) ambient (0.30 ms each, at most 1.10 ms), 2 black: the last because not drawing to the back buffer
+10:02:31.000 widescreen: Room 302's window view at 3440x1440: full width, the stock pan +-1; the frame's post drawn on 0 | 0 px beyond the frame
+10:02:33.000 widescreen: Room 302's window view reached the left end (yaw -1.000): 560 | 0 px drawn on
+10:02:35.000 widescreen: Room 302's window view reached the right end (yaw 1.000): 0 | 561 px drawn on
+10:03:00.000 widescreen: Cut-scene View Black Bars (was No Bars; Options)
+10:03:05.000 widescreen: Wide Sides Black (was Ambient; Options)
 """
 
 
@@ -1650,6 +1725,31 @@ V361R3 = V350RA + """10:10:00.000 room 302: Playable Eileen's [Room302] FirstPer
 10:12:30.000 room 302: Playable Eileen's [Room302] FirstPersonBody 1, HideHead 0: Refined's redraws of her first-person body (Thermal Vision's heat body, the depth restore) keep her head, as her own draw does
 """
 
+# v3.62 HY362: Henry's first-person body (hbody.inc): Playable Eileen 1.26 hosting it, one visit, a release and a destroy
+V362HY = V333_END + """10:00:00.200 henry's body: host waiting for Playable Eileen (at start): SH4R_Room302 offers 7 (bit 4 = Henry's body), SH4R_Room302Body 'R3HB' v1 size 52; Playable Eileen loaded (its answer: the next line); [Room302] HenryBody 1, HenryHideHead 1, HenryEyeHeight 332, HenryBodyBack 0, HenryBodyDown 0, HenryNearClip 12
+10:00:00.201 henry's body: Playable Eileen v1.26's SH4PE_Room302Yield v2: decided 0, yield 0 (bit 4 clear), henryBody 0 (not decided yet: asked again on the first game tick)
+10:00:01.000 henry's body: host Playable Eileen's sites (v1.26+ calls SH4 Refined) (first game tick): SH4R_Room302 offers 7 (bit 4 = Henry's body), SH4R_Room302Body 'R3HB' v1 size 52; Playable Eileen loaded (its answer: the next line); [Room302] HenryBody 1, HenryHideHead 1, HenryEyeHeight 332, HenryBodyBack 0, HenryBodyDown 0, HenryNearClip 12
+10:00:01.001 henry's body: Playable Eileen v1.26's SH4PE_Room302Yield v2: decided 1, yield 7 (bit 4 set: its Off Room 302 sites call SH4 Refined), henryBody 1
+10:01:00.000 henry's body: built (through Playable Eileen's sites; bank 12340000 serial 3, body 12350000, 30 bones, draw task 0A000000 entry 0B000000, channel 0C000000)
+10:01:00.040 henry's body: shown
+10:01:30.000 henry's body: hidden: a scene camera (peephole, door viewer, event shot)
+10:01:35.000 henry's body: shown
+10:02:00.000 henry's body: [Room302] HenryEyeHeight 332 -> 342 (Options)
+10:03:00.000 henry's body: Playable Eileen's release(1)
+10:03:00.001 henry's body: released (release(1): the switch On in Room 302): draw task freed, channel freed, body freed
+10:04:00.000 henry's body: built (through Playable Eileen's sites; bank 12340000 serial 5, body 12350000, 30 bones, draw task 0A000000 entry 0B000000, channel 0C000000)
+10:05:00.000 henry's body: released (Room 302's player destroy): draw task left (gone or not ours), channel freed, body freed
+10:05:00.001 henry's body: visit 240 s (left): built 2, shown 6000 tick(s), hidden 300, walking 2000, head folds 6100, drawn-camera shifts 12, eye moved ahead by up to 31.5
+10:05:01.000 ANOMALY: room 302: henry's body: camPush faulted: the body is off for the session
+"""
+# v3.62 HY362: no Playable Eileen: Refined's own sites, the stage list's request, a wait
+V362HN = V333_END + """10:00:00.200 henry's body: SH4 Refined's own sites in (at start; no Playable Eileen): 004F34A6 stage list, 0052E098 Room 302 tick, 0052D530 destroy, 0055C794 bone build, 004FFBB3 camera, 00500A29 eye + the bob / eye operands 00500A4D / 00500A53 / 00500A65 / 00500A6B
+10:00:00.201 henry's body: host SH4 Refined's own sites (no Playable Eileen) (at start): SH4R_Room302 offers 7 (bit 4 = Henry's body), SH4R_Room302Body 'R3HB' v1 size 52; Playable Eileen not loaded; [Room302] HenryBody 1, HenryHideHead 1, HenryEyeHeight 332, HenryBodyBack 0, HenryBodyDown 0, HenryNearClip 12
+10:01:00.000 henry's body: henry01 requested with Room 302's stage list (code 0, 6314 KB of 30000 KB free before)
+10:01:01.000 henry's body: not built yet this visit: the file queue is still reading
+10:01:01.100 henry's body: built (SH4 Refined's own sites; bank 12350000 serial 0, body 12350000, 30 bones, draw task 0A000000 entry 0B000000, channel 0C000000)
+"""
+
 # v3.52 HB352: the enemy bars refused (an arriving ghost in an elevator) and a boss's first bar (the lines hudbars.inc writes)
 V352HB = V333_END + """10:00:01.000 [v] hud bars: no bar for FFFF0007 (type 0B) in room 5:C: not in the room yet (the game does not draw it: hidden, arriving or a placeholder) (state D, at -1590 -160 1248, 12 from you)
 10:00:01.100 [v] hud bars: no bar for FFFF000A (type 0B) in room 5:C: not in the room yet (the game does not draw it: hidden, arriving or a placeholder) (state E, at -1580 -160 1250, 20 from you)
@@ -1796,6 +1896,48 @@ def test_fr361():
     s, r = run(V359FR)
     check(s.cr_lead is None and 'v3.61 lead-in' not in r and 'frame rate v3.61' not in r, 'v3.61 FR361: a v3.60 log reads as before')
 
+
+
+# v3.62 FR362: a cut pair judged at its first picture (the start line's states, a cut first drawn before its frame, an actor
+# put elsewhere by its own motion, the end line's counts and longest tick), the drawn height's follow while running and the
+# stairs line's trailing figures; a v3.61 log reads as before
+V362FR = V333_END + """10:00:01.000 frame rate: cut-scenes at the gameplay rate; Room 302's window view at the gameplay rate, its peephole / door-scope / hole views at the gameplay rate (hidden [Window] CutsceneRate / ViewRate; v3.59: the stream frame follows real time, camera cuts are shown at their stock moment; 48 window view sites and 6 caves; v3.61: the old shot moves on up to each cut; v3.62: a pair judged at its first picture, actors put elsewhere also by their own motion)
+10:00:01.001 true 60: 1/1 stairs site follows the rate (the player's drawn-height smoother 0x530C60: its gain 0.10 a tick at 30, 0.0513 / 0.0260 / 0.0174 at 60 / 120 / 180 with the table's 0.9^s, the stock 30 Hz response; v3.61 FR361)
+10:00:01.002 true 60: the drawn height follows the steps at its 30 Hz speed while running (0x534E78: k = run x forward x rate / 30; up to 560 u/s at every rate, v3.61: 420 / 350 / 327 at 60 / 120 / 180; v3.62 FR362)
+10:01:00.000 frame rate: 60 in a cut-scene (scene 45; v3.59 [Window] CutsceneRate=1)
+10:01:03.000 [v] frame rate: cut-scene frame 822 -> 823: an actor put elsewhere (by its own motion) (the camera moved 1 u, turned 0.0 deg, its view angle 0 %; an actor moved 212 u): no in-between pictures across it; v3.61: the old shot moves on up to the cut; v3.62: first drawn at t +0.312, the lead carries the camera 0.0 u / 0.00 deg, 0 actor(s) held where they are
+10:01:04.000 [v] frame rate: cut-scene frame 1723 -> 1724: a camera cut (the camera moved 5040 u, turned 150.0 deg, its view angle 34 %; an actor moved 37761 u): no in-between pictures across it; v3.61: the old shot moves on up to the cut; v3.62: first drawn at t -0.004, the lead carries the camera 2.3 u / 0.10 deg, 1 actor(s) held where they are
+10:02:19.000 frame rate: the cut-scene at 60 ended after 79.0 s: 1 camera cut(s) and 1 actor jump(s) shown at their stock moment; the stream +0 ms against real time; v3.61: the old shot moved on up to 2 of them, held before 0; v3.62: 3 picture(s) of a cut before its frame kept on the old shot, 1 actor jump(s) by their own motion, 1 actor(s) held in a lead; the longest tick 141.3 ms, the stream at most 22 ms behind
+10:03:00.000 [v] frame rate: stairs: stage 5 room 06: the player's drawn height dipped at most 3 u (0 frame(s) over 8 u) at 180 (the game's limit 40 at every rate; v3.61 FR361: the smoother's gain follows the rate); v3.62: it trailed the steps by at most 37 u (12 frame(s) over 24 u), 1 snap(s) (its follow while running follows the rate)
+"""
+V362FR_OFF = V333_END + """10:00:01.000 frame rate: cut-scenes at the gameplay rate; Room 302's window view at the gameplay rate, its peephole / door-scope / hole views at the gameplay rate (hidden [Window] CutsceneRate / ViewRate; v3.59: the stream frame follows real time, camera cuts are shown at their stock moment; 48 window view sites and 6 caves; v3.61: the old shot moves on up to each cut; v3.62: a pair judged from t > 0 as v3.61 (hidden CutsceneCutFirst=0), actors put elsewhere over 250 u only as v3.61 (hidden CutsceneCutRel=0))
+10:00:01.002 true 60: the running height follow site is off (hidden [Window] StairsRunRate=0): it follows at 30 / N of its stock speed while running (327 u/s at 180, 560 at 30)
+"""
+
+
+def test_fr362():
+    s, r = run(V362FR)
+    cr = [x for x in r.splitlines() if x.startswith('  cut-scene rate: ')]
+    fr = [x for x in r.splitlines() if x.startswith('  frame rate v3.62: ')]
+    check(s.cr_lead == 'on' and s.cr62 == ('first', 'own motion') and s.cr_leads == [2, 0] and s.cr_cuts == [1, 1] and
+          s.cr62_cuts == [1, 1] and abs(s.cr62_lead - 2.3) < 1e-6 and len(s.cr62_ends) == 1 and s.cr62_ends[0][1:] == (3, 1, 1, 141.3, 22),
+          'v3.62 FR362: the cut lines read (%r %r %r %r %r %r)' % (s.cr62, s.cr_leads, s.cr_cuts, s.cr62_cuts, s.cr62_lead, s.cr62_ends))
+    check(len(cr) == 1 and 'v3.62: pairs judged first, actors own motion, 3 early picture(s) kept on the old shot, 1 own-motion jump(s), '
+          '1 actor(s) held in leads, the longest tick 141.3 ms [10:02:19], the stream at most 22 ms behind' in cr[0] and
+          'CHECK: a tick over 100 ms in a scene' in cr[0] and '1 cut(s) first drawn before their frame, 1 own-motion line(s), the largest '
+          'camera lead 2.3 u' in cr[0], 'v3.62 FR362: the cut-scene summary (%r)' % cr)
+    check(s.strrun == 'in' and len(s.str_rooms) == 1 and s.str_rooms[0][1:] == ('5', '06', 37, 12, 1, 180) and len(fr) == 1 and
+          'running follow site in; stairs: the drawn height trailed at most 37 u in 5:06 at 180 [10:03:00], 1 snap(s) in 1 room line(s)' in fr[0],
+          'v3.62 FR362: the follow site and the stairs line (%r %r %r)' % (s.strrun, s.str_rooms, fr))
+    check(not [v for v in s.warnings.values() if 'stairs' in v[3] or 'old shot' in v[3] or 'drawn height' in v[3]],
+          'v3.62 FR362: none of the working lines a warning')
+    s, r = run(V362FR_OFF)
+    fr = [x for x in r.splitlines() if x.startswith('  frame rate v3.62: ')]
+    check(s.cr62 == ('v3.61', 'v3.61') and s.strrun == ('NOT', 'StairsRunRate=0') and len(fr) == 1 and 'running follow site NOT in' in fr[0],
+          'v3.62 FR362: both switched off (%r %r %r)' % (s.cr62, s.strrun, fr))
+    s, r = run(V361FR)
+    check(s.cr62 is None and s.strrun is None and not s.cr62_ends and 'v3.62' not in r and s.cr_leads == [1, 1],
+          'v3.62 FR362: a v3.61 log reads as before')
 
 def run(text, name='SH4Refined.log'):
     d = tempfile.mkdtemp(prefix='logcheck_')
@@ -2019,6 +2161,51 @@ def test_ct361():  # v3.61 CT361
           'v3.61 CT361: a v3.60 log reads as before')
 
 
+# v3.62 DS362: the monitor list while the game runs (monwatch.inc), the pause picture's shape (pausepic.inc), the session
+# summary at the window's close (loghealth.inc LhSessionEndNow)
+V362DS = V333 + """10:00:00.100 pause picture: shape kept ([Window] PauseShapeFix=1): after a size change in a pause the frozen picture is shown in the shape it was taken in, filling the screen (cropped, centred), not stretched
+10:00:00.200 monitor: Main chosen, by its name (MonitorName)
+10:05:00.000 [v] pause picture: taken at 2560x1440 (back buffer 2560x1440, the game's screen copy 2560x1440; the draw camera's aspect 0.5859, zoom 0.7500, the shape's 0.5859 / 0.7500); of the world
+10:05:04.000 pause picture: taken at 2560x1440, shown at 5120x1440: drawn in its own shape, filling the screen (the game would stretch it 2.00x sideways)
+10:05:05.000 [v] pause picture: taken at 5120x1440 (back buffer 5120x1440, the game's screen copy 5120x1440; the draw camera's aspect 0.2930, zoom 0.3750, the shape's 0.2930 / 0.3750); inside a pause (the frame began with the frozen picture)
+10:06:00.000 [v] pause picture: taken at 3840x1600 (back buffer 3840x1600, the game's screen copy 2560x1440; the draw camera's aspect 0.4069, zoom 0.5208, the shape's 0.4069 / 0.5208); of the world
+10:56:00.000 monitor: the list changed (WM_DISPLAYCHANGE): 1 -> 2 monitor(s) (read in 4.1 ms on the game thread)
+10:56:00.000 monitor 1: Main \\.\\DISPLAY13, 2560x1440 at 0,0 (primary), "XZ320QU S3", \\?\\DISPLAY#ACR0000#1&12345678&0&UID200#{e6f07b5f}
+10:56:00.000 monitor 2: Second \\.\\DISPLAY14, 2560x1440 at 2560,0, "LG", \\?\\DISPLAY#GSM#{e6f07b5f}
+10:56:00.000 monitor: Main (\\.\\DISPLAY13) stays chosen
+10:56:00.000 monitor: Options > Display > Monitor can be changed: two or more monitors are connected
+10:56:30.000 [v] monitor: the list read again (a check: the monitors' names or places changed): no change (2 monitor(s); read in 3.2 ms)
+10:58:00.000 monitor: the list changed (WM_DEVICECHANGE): 2 -> 1 monitor(s)
+10:58:00.000 monitor 1: Main \\.\\DISPLAY13, 2560x1440 at 0,0 (primary), "XZ320QU S3", \\?\\DISPLAY#ACR0000#1&12345678&0&UID200#{e6f07b5f}
+10:58:00.000 monitor: Main (\\.\\DISPLAY13) chosen now, the primary monitor: the remembered one is not attached (the one in force is gone; the ini keeps the remembered one)
+10:58:00.000 monitor: Options > Display > Monitor is grey: one monitor is connected
+11:00:00.000 session: end (the window closed) after 1:00:00: 3 room visit(s) (3 rooms); frames 7800: mean 16.8 ms, p99 23.0, worst 412.0 in 2:02 at +12.3 s, spikes 6, stalls 1; VA peak 920 of 2048 MB (margin 1128); 0 ANOMALY line(s); 0 feature(s) faulted; ini fine
+"""
+
+
+def test_ds362():  # v3.62 DS362
+    s, r = run(V362DS)
+    check(s.mw_changes == [('10:56:00', 'WM_DISPLAYCHANGE', 1, 2, 4.1), ('10:58:00', 'WM_DEVICECHANGE', 2, 1, 0.0)] and s.mw_same == 1 and
+          s.mw_row == ('grey', '10:58:00') and [c[3] for c in s.mw_chosen] == [True, False],
+          'v3.62 DS362: the monitor lines read (%r %r %r %r)' % (s.mw_changes, s.mw_row, s.mw_chosen, s.mw_same))
+    mw = [x for x in r.splitlines() if x.startswith('monitor watch: ')]
+    check(len(mw) == 1 and mw[0].startswith('monitor watch: 2 change(s) of the monitor list while the game ran: 1 -> 2 [10:56:00] '
+          '(WM_DISPLAYCHANGE), 2 -> 1 [10:58:00] (WM_DEVICECHANGE); chosen now: Main \\.\\DISPLAY13 [10:58:00]; the Monitor row grey '
+          'since 10:58:00; 1 read(s) without a change'), 'v3.62 DS362: the monitor summary (%r)' % mw)
+    check(s.ppic == ('shape kept', '1') and s.ppic_fix == [('10:05:04', 2560, 1440, 5120, 1440)] and len(s.ppic_cap) == 3 and
+          s.ppic_cap[1][7] and not s.ppic_cap[0][7], 'v3.62 DS362: the pause picture lines (%r %r %r)' % (s.ppic, s.ppic_fix, s.ppic_cap))
+    pp = [x for x in r.splitlines() if x.startswith('pause picture: ')]
+    check(len(pp) == 1 and '1 time(s) shown in its own shape: 2560x1440 at 5120x1440 [10:05:04]' in pp[0] and
+          '3 capture line(s), 1 inside a pause' in pp[0] and 'SIZES DIFFER at [10:06:00] 3840x1600' in pp[0],
+          'v3.62 DS362: the pause picture summary (%r)' % pp)
+    check(s.end and s.end.startswith('end (the window closed)') and 'end: end (the window closed)' in r,
+          'v3.62 DS362: the end line at the window close reads as an end')
+    check(not [v for v in s.warnings.values() if v[3].startswith(('monitor', 'pause picture'))], 'v3.62 DS362: none is a warning')
+    s, r = run(V333_END)
+    check(not s.mw_changes and s.ppic is None and 'monitor watch' not in r and 'pause picture' not in r,
+          'v3.62 DS362: an older log reads as before')
+
+
 V359EN = V333_END + """10:00:00.500 enemies: pinned ghosts stay (00465123): a ghost pinned by the Sword in a room the game's ghost rule refuses is made pinned there again at the room load ([Gameplay] PinnedGhostsStay=1)
 10:00:00.600 hud bars: Walter downed keeps his bar (boss rules) with a revive bar from the game's own down timer: the stalker's (004A4A12) read, the final Walter's (004A8760) read
 10:00:00.601 hud bars: Walter's long down (v3.59): a hit at HP 0 lays him down until he heals to full (class 0B): his bars stay, the revive bar counts the heal (004A1CD0 / 00468EE0 read)
@@ -2063,6 +2250,40 @@ def test_en360():  # v3.60 EN360
           "in (1 failed lock(s))" in r, 'v3.60 EN360: the summary')
     s, r = run(V359EN)
     check(not s.en360 and s.en360_arm is None and "pinned ghosts' files" not in r, 'v3.60 EN360: a v3.59 log reads as before')
+
+
+V362EN = V333_END + """10:00:00.500 enemies: pinned copies stay (v3.62): a Sword-pinned ghost copy comes back pinned in its room at every room load, also without its original, across a world change and a save's load (side file G:\\save\\SH4Refined_pins.dat; [Gameplay] PinnedCopiesStay=1)
+22:05:43.080 enemies: pinned copies: ghost copy 1E001005 (type 0D v1, of room 4) is made pinned again in room 5:5 from its kept state, with its Sword (its original does not make it here)
+22:05:43.081 enemies: pinned copies: ghost copy 1E001006 (type 0D v1, of room 4) is made pinned again in room 5:5 from its kept state, with its Sword (its original does not make it here); its files were loaded for it
+22:05:43.082 enemies: pinned copies: ghost copy 1E001007 (type 0D v1) in room 5:5 does not fit now (the bone budget): it is not made this visit (its kept state and its Sword stay for a later visit)
+22:05:43.083 enemies: pinned copies: ghost copy 1E001011 (type 0B v0) in room 5:5 is not kept pinned: its Sword's pin is gone (pulled out, or a load of a save without it); it comes back standing in its own room 4
+22:05:43.084 enemies: pinned copies: ghost copy 1E001012 (type 0B v0) in room 5:5 is not kept pinned: its Sword's pin is not in the game's table: all 18 pins are in use (the game placed no pin for it); it comes back standing in its own room 4
+22:08:39.858 enemies: pinned copies: room 5:4: 2 copies lie pinned by their Swords in other rooms: not made here (made pinned there)
+22:09:00.000 enemies: pinned copies: you left the world: 2 pinned ghost copies kept (their Swords stay), 5 other kept state(s) dropped (those copies start afresh)
+22:07:27.866 enemies: pinned copies: kept for this save (stage 5 room 5, game time 840766, key 767B08B9): 2 pinned ghost copies; side file 1 entr(ies)
+22:07:29.580 enemies: pinned copies: this save keeps 2 pinned ghost copies (stage 5 room 5, key 767B08B9): back at that stage's room load
+22:07:30.497 enemies: pinned copies: room 5:5 after a load: 2 pinned copies of this save put back (each comes pinned at its room's load while its Sword's pin is in the save)
+22:02:45.480 randomizer: monsters: ghost copies: room 5:4: 2 ghost original(s) (victims / story ghosts: they stay themselves), 4 copies drawn another type, 1 kept their original's type (files), 1 kept the type it was pinned as
+22:02:45.481 [v] randomizer: monsters: ghost copies: room 5:4: n2 copy 1 ghost 0C -> Gum Head; n2 copy 2 ghost 0C -> Victim 0B v2
+"""
+
+
+def test_en362():  # v3.62 EN362
+    s, r = run(V362EN)
+    g = s.en362
+    check(g['made'] == 2 and g['later'] == 1 and g['dropped'] == 2 and g['away'] == 2 and g['world'] == 2 and g['saves'] == 1
+          and g['s_recs'] == 2 and g['loads'] == 1 and g['l_recs'] == 2 and g['gc_rooms'] == 1 and g['gc_drawn'] == 4
+          and g['gc_files'] == 1 and g['gc_pin'] == 1 and g['gc_orig'] == 2, 'v3.62 EN362: the counts (%r)' % dict(g))
+    check(s.en362_in == 'in' and s.en362_why['pin gone'] == 1 and s.en362_why['all 18 pins in use'] == 1,
+          'v3.62 EN362: the site and the reasons (%r %r)' % (s.en362_in, dict(s.en362_why)))
+    check('pinned copies (v3.62) in: 2 made pinned again without their original, 1 kept for a later visit, 2 not kept (all 18 '
+          'pins in use 1, pin gone 1), 2 not made at home (pinned elsewhere); world changes kept 2; saves 1 (2 cop(ies) kept, 0 '
+          'could not be), loads 1 (2 put back); ghost originals\' copies: 1 room load(s), 2 original(s), 4 drawn another type, 1 '
+          'kept for files, 1 kept their pinned type' in r, 'v3.62 EN362: the summary')
+    check(s.en360['copies'] == 0 and s.en359['pins'] == 0, 'v3.62 EN362: its lines are not read as v3.60 / v3.59 pins (%r %r)' % (
+        dict(s.en360), dict(s.en359)))
+    s, r = run(V360EN)
+    check(not s.en362 and s.en362_in is None and 'pinned copies (v3.62)' not in r, 'v3.62 EN362: a v3.60 log reads as before')
 
 
 def test_en359():  # v3.59 EN359
@@ -2181,6 +2402,38 @@ V360HB = V333_END + """10:00:00.300 hud bars: filter themes on ([ScreenEffects] 
 10:02:00.000 hud bars: the enemy bars wear the Thermal Vision look (Filter Strength High: colours 100 %, overlays 100 %; no bar for the victims; v3.60)
 10:02:01.000 [v] hud bars: bar anchor for type 08 v0: its top bone (#12 of 30) + 88 units (the model's head rises 64 above it, + 24; v3.58: + 40), 412 above its feet
 """
+
+
+# v3.62 HB362: the enemy bars behind the bodies (bodymask.inc)
+V362BM = V333_END + r"""10:00:00.302 hud bars: bars behind bodies on ([ScreenEffects] BarBodies=1, hidden): an enemy's bar is hidden where the player, companion Eileen or Cynthia stands in front of it (marked in the stencil before the light grid, 0x4EFBCA), under every filter and bar look; never behind the enemy's own body
+10:01:00.000 hud bars: the depth-stencil is D24S8 (75): bars are hidden behind the bodies (stencil bits 0x40 / 0x20 / 0x10)
+10:01:00.010 hud bars: first body marks (stage 2 room 5): 2 body(ies) marked before the light grid (0x4EFBCA); a bar of an enemy behind them is hidden where they stand in front of it
+10:01:02.000 hud bars: first bar behind a body (type 08, its view depth 1830; the player's threshold 1212): hidden where the body is in front of it
+10:02:00.000 [v] hud bars: room 2:5: body marks in 3400 frame(s); a bar hidden behind the player in 220, companion Eileen in 15, Cynthia in 0; the whole view marked in 40 (the camera inside a body's box); 0 frame(s) drawn in another viewport (no test)
+10:02:00.001 [v] hud bars: room 2:5: no bar for 2 enemy(ies) not in the room yet (hidden, arriving or a placeholder), 0 not at a place in the room; this session 2 / 0
+10:03:00.000 hud bars: the body marks could not be drawn (1 of 3)
+"""
+
+
+def test_hb362():  # v3.62 HB362
+    s, r = run(V362BM)
+    bm = [x for x in r.splitlines() if x.startswith('  enemy bars behind bodies (v3.62): ')]
+    check(s.bm_set == 'on' and s.bm_ds == ('D24S8', 'ok') and s.bm_first == ('10:01:00', '2:5', 2) and
+          s.bm_hid1 == ('10:01:02', '08', 'the player') and s.bm_rooms == [('2:5', 3400, 220, 15, 0, 40, 0)] and
+          s.bm_fail == {'could not be drawn': 1}, 'v3.62 HB362: the lines read (%r %r %r %r %r %r)' % (
+              s.bm_set, s.bm_ds, s.bm_first, s.bm_hid1, s.bm_rooms, s.bm_fail))
+    check(len(bm) == 1 and bm[0] == '  enemy bars behind bodies (v3.62): on; depth-stencil D24S8 ok; first marks 10:01:00 in 2:5 '
+          '(2 body(ies)); first bar hidden 10:01:02 (type 08, behind the player); 1 room line(s): hidden behind the player in 220 '
+          'frame(s), Eileen 15, Cynthia 0; whole view 40; other viewport 0; MARKS FAILED: could not be drawn x1', 'v3.62 HB362: the '
+          'summary line (%r)' % bm)
+    check(s.hb_ref['rooms'] if isinstance(s.hb_ref, dict) else True, 'v3.62 HB362: the refusal room line still reads')
+    s, r = run(V333_END + '10:00:00.302 hud bars: bars behind bodies off ([ScreenEffects] BarBodies=0, hidden): v3.61: the enemy '
+               'bars draw over everything\n10:01:00.000 hud bars: the depth-stencil is D24X8 (77): fewer than 8 stencil bits: the bars '
+               'draw over the bodies (as v3.61)\n')
+    check(s.bm_set == 'off' and s.bm_ds == ('D24X8', 'NO STENCIL') and 'enemy bars behind bodies (v3.62): off; depth-stencil D24X8 '
+          'NO STENCIL' in r, 'v3.62 HB362: off, no stencil (%r %r)' % (s.bm_set, s.bm_ds))
+    s0, r0 = run(V333_END)
+    check(s0.bm_set is None and 'enemy bars behind bodies' not in r0, 'v3.62 HB362: none of its lines, no line')
 
 
 def test_hb360():  # v3.60 HB360
@@ -2449,7 +2702,30 @@ def test_rb361():
     check(s.rb_bad is None and 'NOT TRUSTED' not in r, 'v3.61 MERGE: a working read back: no such words')
 
 
+# v3.62 PV362: the shadows drawn on a still picture (built, drawn or why not, given up) and DoF Cut-scenes in the preview
+V362PV = """10:00:01.000 screen effects: the preview's drawn shadows for SH4Refined_preview_mine.dds (1280x720): record none (taken before v3.62); heat layer used; 1 body, 1 casting (the tallest 377 tall, feet at row 693); shadow 3075 texels at 491..672 x 637..694; 6.1 ms
+10:00:01.001 screen effects: the preview's drawn shadows over your picture (SH4Refined_preview_mine.dds): drawn from its heat layer (Effects > Shadows: Edge and Darkness as in play, live; the light above and behind the camera)
+10:00:02.000 screen effects: the preview's drawn shadows over your picture (SH4Refined_preview_mine.dds): none: the game's Shadows are Off (Effects > Shadows > Shadows), as in play
+10:00:03.000 screen effects: the preview's drawn shadows for preview.dds (1280x720): record yes (the game drew them in that frame); heat layer not read; 0 bodies, 0 casting (the tallest 0 tall, feet at row -1); shadow 0 texels at 0..0 x 0..0; 0.2 ms
+10:00:03.001 screen effects: the preview's drawn shadows over the preview picture (PreviewImage): none drawn: the picture has the game's own real-time shadows (taken with Shadows On)
+10:00:04.000 screen effects: the preview's drawn shadows could not be drawn 3 times in a row: off for this session
+10:00:05.000 [v] depth of field: the Screen Effects preview: no blur here (Depth of Field Cut-scenes: none in play, so none over the gameplay picture; the Depth of Field page shows it)
+"""
+
+
+def test_pv362():  # v3.62 PV362
+    s, r = run(V333_END + V362PV)
+    pv = [x for x in r.splitlines() if x.startswith('  effects preview: ')]
+    check(s.pv_sd == {'built': 1, 'built0': 1, 'drawn': 1, 'Shadows Off': 1, 'has its own': 1, 'gaveup': 1, 'dofcut': 1},
+          'v3.62 PV362: the drawn shadows lines read (%r)' % s.pv_sd)
+    check(len(pv) == 1 and '; drawn shadows: ' in pv[0] and 'GAVE UP (3 failed draws) x1' in pv[0] and
+          'DoF Cut-scenes: no blur on a gameplay picture x1' in pv[0], 'v3.62 PV362: the summary line (%r)' % pv)
+    check(not [v for v in s.warnings.values() if 'drawn shadows' in v[3] or 'no blur here' in v[3]],
+          'v3.62 PV362: no line of the drawn shadows lands in the warnings')
+
+
 def main():
+    test_pv362()  # v3.62 PV362
     test_ef361()  # v3.61 EF361
     test_df361()  # v3.61 DF361
     test_pv361()  # v3.61 PV361
@@ -2458,11 +2734,13 @@ def main():
     test_ct359()  # v3.59 CT359
     test_ct360()  # v3.60 CT360
     test_ct361()  # v3.61 CT361
+    test_ds362()  # v3.62 DS362
     test_ft359()  # v3.59 FT359
     test_hb360()  # v3.60 HB360
     test_en358()  # v3.58 EN358
     test_en359()  # v3.59 EN359
     test_en360()  # v3.60 EN360
+    test_en362()  # v3.62 EN362
     test_er356()  # v3.56 ER356
     s, r = run(V333)
     print(r)
@@ -3213,6 +3491,19 @@ def main():
     check('enemies follow setting: Victims at the start' in r and 'with no monsters following (Off / Victims): 1 monster(s)' in r,
           'v3.50: the setting line with Victims')
     check('inside rooms' not in r and not s.ep and s.ep_site is None, 'v3.50 log: no in-room part')  # v3.51 EP351
+    s, r = run(V362AI)  # v3.62 AI362: the wander watch
+    w = s.wa
+    check(s.wa_site == ('on', 1, 1, 'on', 1) and s.wa_rate == '5 follow the rate', 'v3.62: the install lines (%r %r)' % (s.wa_site, s.wa_rate))
+    check(w['rooms'] == 1 and w['watched'] == 3 and w['orbit'] == 1 and w['path'] == 1 and w['gum'] == 1 and w['twin'] == 1 and
+          w['unstuck'] == 1, 'v3.62: the room line (%r)' % dict(w))
+    check(w['v_ep'] == 2 and w['v_orbit'] == 1 and w['v_path'] == 1 and w['v_sent'] == 1 and w['v_trace'] == 1 and w['v_face'] == 1,
+          'v3.62: the verbose lines (%r)' % dict(w))
+    check('  wander watch: on (WanderUnstick 1, WanderTrace 1), followers face you on; per-tick rolls (AI362): 5 follow the rate; 1 '
+          'room visit(s), 3 wanderer(s) watched: 1 circling, 0 into the world, 0 no headway, 1 path fails (Gum Head 1, Twin Victim 1); '
+          '1 Gum Head(s) sent on [verbose: 2 episode line(s) (1 sent on), 1 trace line(s), 1 follower(s) turned to you]' in r,
+          'v3.62: the summary line')
+    s, r = run(V333_END)
+    check(s.wa_line() is None and 'wander watch' not in r, 'v3.62: an older log has no wander line')
     s, r = run(V351EP)  # v3.51 EP351: Enemy Pursuit inside the room
     print(r)
     p = s.ep
@@ -3406,6 +3697,21 @@ def main():
     s, r = run(V350RA)
     check(s.r3_pehead is None and not s.r3_fold and 'head folded' not in r and "FirstPersonBody" not in r,
           'v3.61 R3361: a v3.60 log has no head fold parts')
+    s, r = run(V362HY)  # v3.62 HY362
+    h = s.hy
+    check(h['host'][1] == "Playable Eileen's sites (v1.26+ calls SH4 Refined)" and h['host'][3] == 7 and h['pe'][1:] == (2, 1, 7, 'set') and
+          h['built'] == 2 and h['bones'] == 30 and h['rel'] == {'1': 1} and h['shown'] == 2 and len(h['hidden']) == 1 and
+          h['visits'] == 1 and h['vt'][1] == 2 and h['push'] == 31.5 and len(h['sets']) == 1 and h['anom'] == 1 and
+          h['ends'] == {'release(1): the switch On in Room 302': 1, "Room 302's player destroy": 1} and "henry's body: host Playable Eileen's sites (v1.26+ calls SH4 Refined) (first game tick) [10:00:01]; offer 7;"
+          in r and 'PE v1.26 yield v2 decided 1 yield 7 (bit 4 set)' in r and 'built 2 (through Playable Eileen' in r and
+          'PE releases: release(1) 1' in r and '1 ANOMALY line(s)' in r, 'v3.62 HY362: the PE-hosted lines read and summed (%r)' % (h,))
+    s, r = run(V362HN)
+    h = s.hy
+    check(h['native'] and h['host'][1] == "SH4 Refined's own sites (no Playable Eileen)" and h['stage'] == 1 and len(h['waits']) == 1 and
+          h['built'] == 1 and 'own sites in [10:00:00]' in r and 'stage-list lines 1 (arena full 0)' in r,
+          'v3.62 HY362: the native lines read (%r)' % (h,))
+    s, r = run(V350RA)
+    check(s.hy['host'] is None and "henry's body" not in r, 'v3.62 HY362: a v3.61 log has no Henry body line')
     s, r = run(V350FI)  # v3.50 FI350: Fade In
     print(r)
     check(s.fi == ('in', 'scene pass', 'Fade + Portal', '0.80') and s.fi_rooms == 2 and s.fi_portals == 1 and
@@ -3701,6 +4007,21 @@ def main():
     check(s.gx_heart == ("v3.60's", 0) and "black disc and rim ring (SpiritHeartFill 0)" in r, 'v3.61 GX361: SpiritHeartFill 0 read')
     s, r = run(V333_END)
     check(s.gx_heart is None and "hauntings' hearts" not in r, 'v3.61 GX361: an older log has no hearts line')
+    s, r = run(V333_END + HL362_LINES)  # v3.62 HL362: the holy light's start, room and heat lines
+    hl = [x for x in r.splitlines() if x.startswith('  holy light (v3.62): ')]
+    check(s.hl_start == ("v3.62's", 1, 1) and len(s.hl_rooms) == 2 and s.hl_rooms[0] == ('2:4', 'full', 1106, False, 2, 1520, 2, 0, 0,
+          63, 2626, 4000, 0) and s.hl_rooms[1][1] == 'low' and s.hl_rooms[1][3] and s.hl_heat == ('10:02:00', 1, 31) and
+          s.hl_nodepth == 1, 'v3.62 HL362: the holy lines read (%r %r %r %r)' % (s.hl_start, s.hl_rooms, s.hl_heat, s.hl_nodepth))
+    check(len(hl) == 1 and "HolyLook 1 (v3.62's), HolyHeat 1; Spirit Vision: 2 room visit(s) (the ward in 2, Room 302 floor seal "
+          "only in 1; candles at most 2, 1 of them below full detail); at most 2626 of 4000 triangles, 0 over the budget; Thermal "
+          "Vision: candles hot from 10:02:00 (1 flame(s), 31 triangle(s)); Thermal Vision: candle heat held back without the "
+          "scene's depth" in hl[0], 'v3.62 HL362: the holy summary (%r)' % (hl,))
+    s, r = run(V333_END + "10:00:00.500 screen effects: Spirit Vision holy light: v3.61's (a gold "
+               "glow, halos, a thin ring and orbs) ([ScreenEffects] HolyLook 0); Thermal Vision: no candle heat ([ScreenEffects] "
+               "HolyHeat 0)\n")
+    check(s.hl_start == ("v3.61's", 0, 0) and "HolyLook 0 (v3.61's), HolyHeat 0" in r, 'v3.62 HL362: HolyLook 0 / HolyHeat 0 read')
+    s, r = run(V333_END)
+    check(s.hl_start is None and not s.hl_rooms and 'holy light (v3.62)' not in r, 'v3.62 HL362: an older log has no holy line')
     s, r = run(V360FI)  # v3.60 FI360: the gate, the legs, the textures gone
     check(s.fi61 is None and '; v3.61: the gate' not in r, 'v3.61 GX361: a v3.60 log has no v3.61 gate part')
     print(r)
@@ -4053,6 +4374,23 @@ def main():
           and 'on a line (ThermalPrintAnchor=0)' in t3[0] and 'atlas FAILED (try 1 of 3' in t3[0] and
           [v for v in s.warnings.values() if 'footprint atlas could not be made' in v[3]], 'v3.61 TS361: the keys off, the atlas failed: a warning (%r)' % t3)
     check(s0.ts361 is None and not s0.ts361_facts and 'Thermal prints (v3.61)' not in r0, 'v3.61 TS361: none of its lines, no line')
+    # v3.62 TS362: prints behind see-through models, the play clock, the ring cleared
+    s, r = run(V333_END + V361TS + V362TS)
+    t4 = [x for x in r.splitlines() if x.startswith('  Thermal prints (v3.62): ')]
+    check(s.ts362 == (True, True) and s.ts362_see == [('5:6', 7, 7), ('5:E', 2, 1840)] and
+          s.ts362_hold == [(22.4, 2, 31), (3.0, 2, 12)] and dict(s.ts362_forget) == {'a save is being loaded': 12, 'another stage': 5},
+          'v3.62 TS362: the lines read (%r %r %r %r)' % (s.ts362, s.ts362_see, s.ts362_hold, s.ts362_forget))
+    check(t4 == ["  Thermal prints (v3.62): see-through models show them; fade in play only; seen through in 2 room(s) (5:6, 5:E), "
+                 "1840 print-frame(s); the clock stood 2 time(s) (longest 22.4 s, 31 print(s) kept); cleared: 12 (a save is being "
+                 "loaded), 5 (another stage)"], 'v3.62 TS362: the summary line (%r)' % t4)
+    check(s.ts361 == (True, True) and s.ts361_feet and not s.tv_rooms and not s.tv_shapes,
+          'v3.62 TS362: its lines leave v3.61 / v3.59 parsing as it was (%r %r)' % (s.ts361, s.tv_rooms))
+    check(not [v for v in s.warnings.values() if 'Thermal Vision' in v[3]], 'v3.62 TS362: no warning from its lines')
+    s, r = run(V333_END + V362TS_OFF)
+    t4 = [x for x in r.splitlines() if x.startswith('  Thermal prints (v3.62): ')]
+    check(s.ts362 == (False, False) and t4 == ["  Thermal prints (v3.62): see-through models hide them (ThermalPrintSeeThrough=0); "
+                                               "fade on the real clock (ThermalPrintPause=0)"], 'v3.62 TS362: the keys off (%r)' % t4)
+    check(s0.ts362 is None and not s0.ts362_see and 'Thermal prints (v3.62)' not in r0, 'v3.62 TS362: none of its lines, no line')
     # v3.60 FQ360: the filter rules and Item Shine's see-through marks
     s, r = run(V333_END + V360FQ)
     fq = [x for x in r.splitlines() if x.startswith('  filter rules (v3.60): ')]
@@ -4094,12 +4432,14 @@ def main():
     check(not [v for v in s.warnings.values() if v[3].startswith('sound: ')] and
           not [v for v in s.faults.values() if v[3].startswith('sound: ')], 'v3.61: no SD361 line lands in the warnings or faults')
     test_fr361()  # v3.61 FR361
+    test_fr362()  # v3.62 FR362
     # v3.61 WS361: widescreen cut-scenes and Room 302's wide look-out
     s, r = run(V333_END + V361WS)
     ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
     check(s.ws_cut == ('Vanilla Frame', 'Vanilla') and s.ws_look == 'in' and s.ws_crops == [
           ('10:01:00', '2:5', '2560x1440', 'bars', '1.000', 0), ('10:02:00', '1:2', '2560x1440', 'bars', '1.000', 0),
-          ('10:02:10', '1:2', '2560x1440', 'no bars', '0.750', 320)] and s.ws_views == [('10:02:31', '2560x1440', '0.66', '0 | 0')] and
+          ('10:02:10', '1:2', '2560x1440', 'no bars', '0.750', 320)] and s.ws_views == [('10:02:31', '2560x1440', '0.66', 'black 0 | 0')]  # v3.62 WS362: 'black L | R' (a full-pan view says 'post L | R')
+           and
           s.ws_sets == [('10:03:00', 'Wide + Bars', 'Vanilla Frame', 'Options')] and not s.ws_other,
           'v3.61 WS361: the lines read (%r %r %r %r %r %r)' % (s.ws_cut, s.ws_look, s.ws_crops, s.ws_views, s.ws_sets, s.ws_other))
     check(len(ws) == 1 and ws[0] == "  widescreen (v3.61): cut-scenes Vanilla Frame ([Window] CutsceneView=Vanilla); 3 cut-scene(s) in the "
@@ -4114,7 +4454,62 @@ def main():
           [v for v in s.warnings.values() if 'widescreen: unexpected bytes' in v[3]], 'v3.61 WS361: bad bytes and the switch off (%r)' % ws)
     s0, r0 = run(V333_END)
     check(s0.ws_cut is None and not s0.ws_crops and 'widescreen (v3.61)' not in r0, 'v3.61 WS361: none of its lines, no line')
+    # v3.62 SK362: the Spirit Vision key
+    s, r = run(V333_END + V362SK)
+    sk = [x for x in r.splitlines() if x.startswith('  spirit key (v3.62): ')]
+    check(s.sk_say == ('ready', 'On', '30', '10', 'G', False, 'on') and s.sk_ons == [('10:01:00', 'Thermal Vision'), ('10:02:00', 'None'),
+          ('10:04:00', 'None')] and s.sk_offs == [('10:01:20', 'pressed again', False, 'Thermal Vision', 'cooldown'),
+          ('10:02:31', 'Duration ran out', False, 'None', 'cooldown'), ('10:04:05', 'a cut-scene', True, 'None', 'cooldown')] and
+          dict(s.sk_refused) == {'cooling down': 1, 'not in play': 1} and
+          s.sk_sets == [('10:05:00', 'SpiritDuration', '60', '30', 'Options', True)] and not s.sk_other,
+          'v3.62 SK362: the lines read (%r %r %r %r %r %r)' % (s.sk_say, s.sk_ons, s.sk_offs, s.sk_refused, s.sk_sets, s.sk_other))
+    check(len(sk) == 1 and sk[0] == '  spirit key (v3.62): ready (SpiritKey On, Duration 30, Cooldown 10; key G, strafes on); 3 on, 3 off '
+          '(pressed again x1, Duration ran out x1, at once: a cut-scene x1); from None x2, Thermal Vision x1; refused presses: cooling '
+          'down x1, not in play x1; rows changed 1 time(s) (last 10:05:00: SpiritDuration 60, Options)', 'v3.62 SK362: the summary (%r)' % sk)
+    check(not [v for v in s.warnings.values() if 'spirit key' in v[3]], 'v3.62 SK362: no line of a working start is a warning')
+    s, r = run(V333_END + V362SK_BAD)
+    sk = [x for x in r.splitlines() if x.startswith('  spirit key (v3.62): ')]
+    check(s.sk_say and s.sk_say[0] == 'OFF (a read site is not the game\'s code)' and s.sk_say[5] and s.sk_say[6] == 'off' and len(sk) == 1 and
+          'key G TAKEN, strafes off' in sk[0] and len([v for v in s.warnings.values() if 'spirit key' in v[3]]) == 2,
+          'v3.62 SK362: a read site not stock, the key taken (%r)' % sk)
+    s0, r0 = run(V333_END)
+    check(s0.sk_say is None and not s0.sk_ons and 'spirit key (v3.62)' not in r0, 'v3.62 SK362: none of its lines, no line')
+    # v3.62 MN362: wide menus
+    s, r = run(V333_END + V362MW)
+    mw = [x for x in r.splitlines() if x.startswith('  menus wide (v3.62): ')]
+    check(s.mw_in == ('Ambient', 'Ambient', 'Sides') and len(s.mw_seen) == 3 and s.mw_seen[0] == (
+          '10:01:00', 'the title / Options backdrop', '5120x1440', 'ambient', 'left and right') and
+          s.mw_refused == [('10:02:30', 'the map', '5120x1440', 'mirrored or scaled to nothing')] and not s.mw_other,
+          'v3.62 MN362: the lines read (%r %r %r %r)' % (s.mw_in, s.mw_seen, s.mw_refused, s.mw_other))
+    check(len(mw) == 1 and mw[0] == "  menus wide (v3.62): sides Ambient ([Window] MenuSides=Ambient), the title / Options backdrop "
+          "4:3 with sides; 3 picture / size pair(s) with sides: a memo / letter (ambient) x2, the title / Options backdrop (ambient) x1; "
+          "at 2560x1440, 5120x1440; 1 refused (black stays): the map: mirrored or scaled to nothing", 'v3.62 MN362: the summary (%r)' % mw)
+    check(not [v for v in s.warnings.values() if 'menus wide' in v[3]], 'v3.62 MN362: no line of a working start is a warning')
+    s, r = run(V333_END + V362MW_OFF)
+    mw = [x for x in r.splitlines() if x.startswith('  menus wide (v3.62): ')]
+    check(s.mw_in == 'off (MenuPillars=0)' and len(mw) == 1 and 'menus wide (v3.62): off (MenuPillars=0)' in mw[0] and
+          'other: [Window] MenuSides=Blurry is not Ambient or Black: Ambient' in mw[0], 'v3.62 MN362: off and an unknown word (%r)' % mw)
+    s0, r0 = run(V333_END)
+    check(s0.mw_in is None and 'menus wide (v3.62)' not in r0, 'v3.62 MN362: none of its lines, no line')
+    # v3.62 WS362: the ambient sides, Cut-scene Sides, the window look-out at full pan
+    s, r = run(V333_END + V362WS)
+    ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
+    check(s.ws_cut == ('No Bars', 'Vanilla') and s.ws_look == 'in (full pan, the post drawn on)' and len(s.ws_crops) == 2 and
+          s.ws_crops[0][5] == 418 and s.ws_amb_crops == 1 and len(s.ws_amb) == 2 and s.ws_amb[1][4] == 2 and
+          s.ws_amb_fail == [('10:02:05', 'not drawing to the back buffer')] and
+          s.ws_views == [('10:02:31', '3440x1440', '1 (full)', 'post 0 | 0')] and s.ws_ends == Counter({'left': 1, 'right': 1}) and
+          s.ws_sets == [('10:03:00', 'Black Bars', 'No Bars', 'Options')] and
+          s.ws_side_sets == [('10:03:05', 'Black', 'Ambient', 'Options')] and not s.ws_other,
+          'v3.62 WS362: the lines read (%r %r %r %r %r %r %r %r)' % (s.ws_cut, s.ws_look, s.ws_crops, s.ws_amb, s.ws_amb_fail,
+                                                                     s.ws_views, s.ws_side_sets, s.ws_other))
+    check(len(ws) == 1 and 'ambient sides in 1 cut-scene line(s), 1000 frame(s) (0.25 ms each, at most 1.10 ms), 2 black' in ws[0] and
+          '(fell back to black: not drawing to the back buffer)' in ws[0] and
+          'Wide Sides changed 1 time(s) (last 10:03:05: Black, Options)' in ws[0] and  # v3.62 MERGE: the row is Wide Sides
+          "Room 302's window views in (full pan, the post drawn on) (1 view(s), ends left 1 / right 1: pan +-1 (full), post 0 | 0 at 3440x1440)" in ws[0],
+          'v3.62 WS362: the summary line (%r)' % ws)
+    check(not [v for v in s.warnings.values() if 'widescreen' in v[3]], 'v3.62 WS362: no line of a working start is a warning')
     test_rb361()  # v3.61 MERGE
+    test_hb362()  # v3.62 HB362
     test_compare()  # v3.40 LG340
     print('%d failure(s)' % len(FAILS))
     return 1 if FAILS else 0

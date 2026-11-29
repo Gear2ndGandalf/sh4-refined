@@ -7,7 +7,7 @@ GOG Galaxy installs it to `C:\Program Files (x86)\GOG Galaxy\Games\Silent Hill 4
 
 | File | What it is | Needed? |
 |---|---|---|
-| `winmm.dll` | SH4 Refined v3.61.0 (md5 `B1134AC885CA627521874D5A0BC39D9A`; not yet play-tested) | yes |
+| `winmm.dll` | SH4 Refined v3.62.0 (md5 `4AF447F95BE86488F34AED44B586DF63`; not yet play-tested) | yes |
 | `fonts\` | the HD menu font sheets (EB Garamond, Cormorant Garamond, Crimson Text) and their OFL licences | for the Menu Font row |
 | `SH4Refined_preview_stock.dds` / `.heat` / `.spirit` / `.cold` | the picture behind the Effects pages (Effects > Preview Stock, and on the title menu): the author's own in-game screenshot (F7) of Eileen with a victim behind her, and its three layers: Thermal Vision's heat, Spirit Vision's glow and fires, and the picture without its ghost for Thermal Vision (`.cold`) | for the Effects preview |
 | `d3d9.dll` | dgVoodoo2 2.87.6 by Dege, its `MS\x86\D3D9.dll`, unchanged (md5 `CAA75C55D9B3121D17433BD3B38C7BB2`) | optional renderer |
@@ -55,7 +55,7 @@ Notes:
 1. Close the game.
 2. Delete `winmm.dll`, the `fonts` folder and the `SH4Refined_preview_stock` files (`.dds`, `.heat`, `.spirit`, `.cold`). If you installed the renderer, also delete `d3d9.dll`, `dgVoodoo.conf`
    and the `dgVoodoo_variants` folder.
-3. If you like, delete `SH4Refined.ini`, `SH4Refined.log`, `SH4Refined.prev.log`, `preview.dds`, `SH4Refined_preview_mine*` and (if present) `SH4Refined.muted`.
+3. If you like, delete `SH4Refined.ini`, `SH4Refined.log`, `SH4Refined.prev.log`, `preview.dds`, `SH4Refined_preview_mine*`, `save\SH4Refined_pins.dat` and (if present) `SH4Refined.muted`.
 
 Your saves stay and load in the stock game. Two things to know: a Blood Colour other than Red / Green / Purple shows
 a wrong colour in the stock game until you set Blood Colour there again; saves in Save Banks 2 and up and the quick

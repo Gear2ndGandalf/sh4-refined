@@ -35,6 +35,8 @@
 // list path. One line a load: "followers restored N of M".
 static int RmStashGet(const void *dst, unsigned id, EfKrS *out);  // rzmon.inc (included after enemies.inc)
 static int RmKeptBack(const unsigned char *rec, int type, int variant, int stockType, int stockVariant, const char **why);
+static void PcpMgrSave(const void *dst);  // v3.62 EN362: pincopy.inc (included after this file)
+static void PcpMgrLoad(const void *src);  // v3.62 EN362
 static int g_efKrBack, g_efKrAll, g_efKrSaid;  // v3.59 EN359: this load's kept records put back / kept; said at the restore
 #define MSG_EF0 (MSG_V50 + 16)  // v3.50 EF350: this worker's ids (BRIEF_COMMON: V50 + 16 .. 31)
 enum { EFM_L, EFM_V0, EFM_D0 = EFM_V0 + EF_PURSUIT_N, EFM_NA = EFM_D0 + EF_PURSUIT_N, EFM_N };
@@ -373,6 +375,7 @@ static const DWORD g_efSaveFn = 0x465410, g_efLoadFn = 0x464740;  // EnemyManage
 static void __cdecl EfMgrSave(void *dst)
 {
     ((void(__cdecl *)(void *))g_efSaveFn)(dst);
+    PcpMgrSave(dst);  // v3.62 EN362: the pinned copies' side file (pincopy.inc: its own tests and fault flag)
     if (g_efFault || !g_enmInstalled || g_enmFail || dst != (void *)0x107D450) return;
     __try {
         EfOnSnapshot((const BYTE *)dst);
@@ -442,6 +445,7 @@ static void __cdecl EfMgrLoad(void *src)
         }
     }
     ((void(__cdecl *)(void *))g_efLoadFn)(src);
+    PcpMgrLoad(src);  // v3.62 EN362: the pinned copies' side file (pincopy.inc: its own tests and fault flag)
     if (!have) return;
     __try {
         EfOnApply(&k);

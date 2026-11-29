@@ -399,6 +399,7 @@ static void QsLoad(const char *via)
 
 // 0x4EF982: was `call 4F8BA0`; v3.7.0 the shared dispatcher: the Extra Menu engine, a pending quick save / load,
 // then the stock call (its eax is returned)
+static void SkFrame(void);  // v3.62 SK362: spiritkey.inc (the Spirit Vision key: the press, its state, the switch)
 static int __cdecl QsTick(void)
 {
     const int req = g_qsReq;
@@ -428,6 +429,7 @@ static int __cdecl QsTick(void)
     BG_RUN(BGC_T_ECHO, EchoTick());   // v3.30 ECHO: the Echo double (echo.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_ENM, EnmTick());     // v3.31 ENEMIES: Enemy Copies / Enemies Follow (enemies.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_OTHER, GtTick());    // v3.43 GT343: Ghost Teleport (teleport.inc; its own __try, fail-closed)
+    BG_RUN(BGC_T_OTHER, SkFrame());   // v3.62 SK362: the Spirit Vision key (spiritkey.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_DROP, DropTick());   // SUPPLY DROPS (drops.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_OTHER, RgTick());    // v3.47 RG347: Refined's own Regeneration (regen.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_OTHER, PkTick());     // v3.32 PM332: the downed-ghost pickup window (pickup.inc; its own __try, fail-closed)

@@ -89,12 +89,12 @@ static void TestTree(int moves)
         static const struct { int id; const char *plan; int parent; } kIds[] = {
             { 6, "subtitles", 2 }, { 7, "pause", 2 }, { 8, "grain", 4 }, { 9, "shadows", 4 }, { 10, "player", 5 }, { 11, "camera", 1 },
             { 12, "room302", 1 }, { 13, "combat", 5 }, { 14, "dof", 4 } /* v3.58 PV358 */, { 15, "enemies", 5 }, { 16, "items", 5 }, { 18, "powers", 5 }, { 19, "rando", 5 },
-            { 21, "steering", 11 } };
+            { 21, "steering", 11 }, { 17, "henrybody", 12 } /* v3.62 HY362 */ };
         for (i = 0; i < (int)(sizeof kIds / sizeof kIds[0]); ++i)
             CHECK(kOlPage[kIds[i].id].plan && !strcmp(kOlPage[kIds[i].id].plan, kIds[i].plan) && kOlPage[kIds[i].id].parent == kIds[i].parent,
                   "page %d is %s under %d (PLAN section 6)", kIds[i].id, kIds[i].plan, kIds[i].parent);
-        CHECK(kOlPage[17].parent == -2 && kOlPage[20].parent == -2 && !kOlPage[17].rows && !kOlPage[20].rows,
-              "ids 17, 20 stay free");  // v3.58 PV358: 14 is Effects > Depth of Field
+        CHECK(kOlPage[20].parent == -2 && !kOlPage[20].rows,
+              "id 20 stays free");  // v3.58 PV358: 14 is Effects > Depth of Field  // v3.62 HY362: 17 is Room 302 > Henry's Body
     }
     for (lp = LP_N; lp < LP_MAX; ++lp) {
         const int par = kOlPage[lp].parent;
@@ -138,8 +138,8 @@ static void TestRows(int moves)
         n = OlRowCount(kOlPage[lp].rows, moves);
         CHECK(n >= 2 && n <= OL_MAX_ROWS && n < OL_ROWS, "moves %d: page %d (%s): %d rows", moves, lp, kOlPage[lp].title, n);
         if (moves)  // v3.55 OL56: PLAN section 5's counts (10 rows at most: pitch 26)  // v3.58 PV358: Effects 11 (the session's decision)
-            CHECK(n <= 10 || (lp == LP_EFFECTS && n == OL_MAX_ROWS), "moves 1: page %d (%s): %d rows (the plan's ceiling is 10; Effects 11)", lp,
-                  kOlPage[lp].title, n);
+            CHECK(n <= 10 || ((lp == LP_EFFECTS || lp == LP_DISPLAY) && n == OL_MAX_ROWS),  // v3.62 WS362: + Display 11 (Cut-scene Sides; the pitch Effects' 11 already uses)
+                  "moves 1: page %d (%s): %d rows (the plan's ceiling is 10; Effects and Display 11)", lp, kOlPage[lp].title, n);
         else
             CHECK(n <= 10 || lp == LP_DISPLAY || lp == LP_INTERFACE || lp == LP_EFFECTS,
                   "moves 0: page %d: 11 rows only where PLAN section 4's fallbacks put them (Display, Interface, Effects)", lp);
@@ -328,13 +328,16 @@ static const Interim54 kV354[] = {
                    "camera/Fixed Angles", "camera/Steering", "+" } },
     { LP_STEER, { "steering/Turn Speed", "steering/Tilt Speed", "steering/Invert Turn", "steering/Invert Tilt", "steering/Wall Zoom",
                   "steering/Wall Margin", "+" } },
-    { LP_R302, { "room302/Field of View", "room302/Look Down", "room302/Look Up", "room302/Look Smoothing", "room302/Walk Speed", "+" } },
+    { LP_R302, { "room302/Field of View", "room302/Look Down", "room302/Look Up", "room302/Look Smoothing", "room302/Walk Speed",
+                 "room302/Henry's Body", "+" } },  // v3.62 HY362: + Henry's Body
+    { LP_HBODY, { "henrybody/First Person Body", "henrybody/Hide Head", "henrybody/Eye Height", "henrybody/Camera Ahead",
+                  "henrybody/Body Down", "henrybody/Near Clip", "+" } },  // v3.62 HY362
     { LP_INTERFACE, { "interface/Language", "interface/Subtitles", "interface/Health Gauge", "interface/Item Icons", "grain/Film Grain",
                       "shadows/Shadows", "gameplay/Blood Colour", "interface/Enemy Health", "interface/Curse Meter", "interface/Pause Menu", "+" } },
     { LP_SUBT, { "subtitles/Size", "subtitles/Colour", "subtitles/Edge", "subtitles/Box", "subtitles/Appear", "subtitles/Vanish", "+" } },
     { LP_MENUS, { "pause/Storage Chest", "pause/Save Game", "pause/Load Game", "pause/Quick Save", "pause/Quick Load", "pause/Eileen",
                   "pause/Save Banks", "interface/Menu Font", "interface/Start-Up", "+" } },  // v3.56 MN356: "pause/Eileen" (was Eileen Outfit)
-    { LP_SOUND, { "sound/Stereo Width", "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "display/Cut-scene View", "+" } },  // v3.61 WS361: + Cut-scene View (the Display fallback, as Renderer)  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
+    { LP_SOUND, { "sound/Stereo Width", "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "display/Cut-scene View", "display/Wide Sides", "+" }  /* v3.62 MERGE: Wide Sides */ },  // v3.62 WS362: + Cut-scene Sides  // v3.61 WS361: + Cut-scene View (the Display fallback, as Renderer)  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
     { LP_EFFECTS, { "effects/Film Grain", "effects/Filter", "effects/Filter Strength", "effects/Cut-scene Filter", "effects/Bloom",
                     "effects/Colour Grade", "effects/Otherworld Lens", "effects/Depth of Field", "effects/Shadows", "effects/Preview", "+" } },  // v3.58 PV358
     { LP_DOF, { "dof/Depth of Field", "dof/Strength", "+" } },  // v3.58 PV358
@@ -345,7 +348,8 @@ static const Interim54 kV354[] = {
     { LP_COMBAT, { "combat/One-Hit Kill", "combat/Dark Pact", "combat/Quick Charge", "combat/Life Steal", "combat/Ammo Saver", "combat/Lock-On Walk", "+" } },  // v3.59 CT359: + Lock-On Walk
     { LP_ITEMS, { "items/Item Shine", "items/Toolbelt", "items/Item Stacks", "items/Supply Drops", "+" } },
     { LP_ENEMIES, { "enemies/Extra Enemies", "enemies/Door Chase", "enemies/Pursuit", "enemies/Enemies Return", "enemies/Reveal Method", "+" } },  // v3.58 MN358: Reveal Method (was Fade In)
-    { LP_POWERS, { "powers/Death Presence", "powers/After Shock", "powers/Echo Doubles", "powers/Echo Count", "powers/Ghost Teleport", "+" } },
+    { LP_POWERS, { "powers/Death Presence", "powers/After Shock", "powers/Echo Doubles", "powers/Echo Count", "powers/Ghost Teleport",
+                   "powers/Spirit Key", "powers/Spirit Duration", "powers/Spirit Cooldown", "+" } },  // v3.62 SK362: + the Spirit Vision key's rows
     { LP_RANDO, { "rando/Items", "rando/Specials", "rando/Room 302 Items", "rando/Enemies", "rando/Spawn Site", "rando/Eileen Outfit",
                   "rando/Reroll", "+" } },  // v3.57 OLP1: Reroll (was Reroll Visits)  // v3.56 RI356: Specials (was Keep Specials); no Seed / New Seed rows; v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
 };
@@ -369,7 +373,7 @@ static void TestExactV354(void)
         }
     }
     for (lp = 0, i = 0; lp < LP_MAX; ++lp) i += kOlPage[lp].rows != 0;
-    CHECK(pages == i && pages == 20, "v3.54: all %d pages listed (%d)", i, pages);  // v3.58 PV358: 20 (+ Depth of Field)
+    CHECK(pages == i && pages == 21, "v3.54: all %d pages listed (%d)", i, pages);  // v3.58 PV358: 20 (+ Depth of Field)  // v3.62 HY362: 21 (+ Henry's Body)
     // the combo row and the fallback names
     CHECK(ROW(LP_INTERFACE, 1)->kind == OLK_COMBO && ROW(LP_INTERFACE, 1)->arg == LP_SUBT, "v3.54: Interface's Subtitles is the combo row");
     CHECK(!strcmp(OlTitle(LP_MENUS, 0), "Menus") && !strcmp(OlTitle(LP_MENUS, 1), "Pause Menu"), "the Pause Menu folder: Menus with StockMoves=0");
@@ -395,8 +399,8 @@ int main(void)
         // v3.56 RI356: the Randomizer (page 19) 10 -> 8 rows (no Seed / New Seed rows) in both layouts; v3.56 SD356: Sound 7 -> 8 / 4 -> 5
         // v3.58 PV358: Effects 10 -> 11 (+ Filter Strength, Preview; Depth of Field > holds Depth of Field / Strength), page 14
         // Depth of Field 3; StockMoves=0: Effects stays 11 (Renderer to Sound: 5 -> 6)
-        static const int kPlanN[LP_MAX] = { 10, 7, 10, 9, 11, 8, 8, 8, 5, 4, 6, 9, 9, 7, 3, 6, 5, 0, 6, 8, 0, 7 };  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
-        static const int kV354N[LP_MAX] = { 11, 10, 11, 8, 11, 7, 7, 10, 4, 3, 6, 9, 6, 7, 3, 6, 5, 0, 6, 8, 0, 7 };  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
+        static const int kPlanN[LP_MAX] = { 11, 7, 10, 9, 11, 8, 8, 8, 5, 4, 6, 9, 10, 7, 3, 6, 5, 7, 9, 8, 0, 7 };  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
+        static const int kV354N[LP_MAX] = { 11, 10, 11, 9, 11, 7, 7, 10, 4, 3, 6, 9, 7, 7, 3, 6, 5, 7, 9, 8, 0, 7 };  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
         for (lp = 0; lp < LP_MAX; ++lp) {
             CHECK(OlRowCount(kOlPage[lp].rows, 1) == kPlanN[lp], "StockMoves=1: page %d has %d rows (PLAN section 5: %d)", lp,
                   OlRowCount(kOlPage[lp].rows, 1), kPlanN[lp]);

@@ -213,6 +213,15 @@ TS_DRAWN = re.compile(r"^screen effects: Thermal Vision: the Conjoined Bodies' m
 # v3.61 GX361: the hauntings' hearts in Spirit Vision (filled, or v3.60's black disc and rim ring)
 GX_HEART = re.compile(r"^screen effects: Spirit Vision hauntings' hearts: (filled|v3\.60's)[^\[]*\[ScreenEffects\] "
                       r'SpiritHeartFill (\d)\)')
+# v3.62 HL362: the Saint Medallion's ward and the Holy Candle's flame (the start line, Spirit Vision's room line, the candles'
+# heat under Thermal Vision)
+HL_START = re.compile(r"^screen effects: Spirit Vision holy light: (v3\.62's|v3\.61's) .*\(\[ScreenEffects\] HolyLook (\d)\); "
+                      r"Thermal Vision: (a Holy Candle's flame hot|no candle heat) \(\[ScreenEffects\] HolyHeat (\d)\)")
+HL_ROOM = re.compile(r"^screen effects: Spirit Vision holy light \(stage ([0-9A-F]+) room ([0-9A-F]+)\): the medallion's ward "
+                     r"(not worn|full|low) \((\d+) triangle\(s\)(, Room 302: the floor seal only)?\), (\d+) candle\(s\) \((\d+) "
+                     r"triangle\(s\): (\d+) full, (\d+) low, (\d+) sprites only\), (\d+) sprite\(s\); (\d+) of (\d+) triangles, (\d+) over")
+HL_HEAT = re.compile(r"^screen effects: Holy Candles under Thermal Vision: (\d+) flame\(s\) drawn hot \((\d+) triangle\(s\)")
+HL_NODEPTH = 'screen effects: Holy Candles under Thermal Vision: no scene depth'
 # v3.61 TS361: the prints drawn as the body part (the start, the atlas), where stride prints lie, the limb rule's facts (in the
 # stride line), the pause's closing frame no longer filtered twice
 TS361_START = re.compile(r"^screen effects: Thermal Vision: footprints (drawn as the body part|as v3\.60's shapes).*?; "
@@ -224,6 +233,14 @@ TS361_FACTS = re.compile(r"^screen effects: Thermal Vision: type ([0-9A-F]{2})'s
                          r"(each under the limb that is down then|on a line beside it); its limbs: (\d+) frame\(s\) read, (\d+) far "
                          r"from the body, their tips ([-\d.]+) \.\. ([-\d.]+) u above its root, lifted (\d+) time\(s\)")
 TS361_CLOSE = re.compile(r"^screen effects: the pause closed in this frame .*?\((\d+) such frame\(s\) so far")
+# v3.62 TS362: prints behind see-through models (the start, a room's first), the play clock (the pause held, the ring cleared)
+TS362_START = re.compile(r"^screen effects: Thermal Vision: see-through models (show the footprints|hide the footprints as walls).*?; "
+                         r"the footprints' fade (runs only in play|runs on the real clock)")
+TS362_SEE = re.compile(r"^screen effects: Thermal Vision: stage (\d+) room ([0-9A-F]+): (\d+) footprint\(s\) behind collision drawn "
+                       r"through a see-through model .*?; (\d+) print-frame\(s\) so far")
+TS362_HOLD = re.compile(r"^screen effects: Thermal Vision: the footprints' clock stood for ([\d.]+) s \(phase (-?\d+): .*?\): (\d+) "
+                        r"footprint\(s\) fade on")
+TS362_FORGET = re.compile(r"^screen effects: Thermal Vision: (\d+) fading footprint\(s\) cleared: (.+?) \(v3\.62\)$")
 SV_ROOM = re.compile(r"^screen effects: Spirit Vision: stage (\d+) room ([0-9A-F]+) left: (\d+) frame\(s\); at most (\d+) ghost\(s\) "
                      r"glowing, (\d+) haunting aura\(s\), (\d+) portal\(s\), (\d+) candle\(s\), (\d+) soul flame\(s\); (\d+) "
                      r"count line\(s\) written, (\d+) held back$")
@@ -237,6 +254,17 @@ FQ_SEE_SET = re.compile(r"^items: see-through models (let the shine through|hide
 FQ_SEE_FIRST = re.compile(r"^items: first see-through marks \(stage (\d+) room (\d+)\): (\d+) item")
 FQ_SEE_ROOM = re.compile(r"^items: stage (\d+) room (\d+): (\d+) item\(s\) whose collision ray is blocked show through")
 FQ_SEE_FAIL = re.compile(r"^items: the see-through marks (could not be drawn|could not be cleared|faulted)")
+# v3.62 HB362: the enemy bars behind the bodies (bodymask.inc BmInit / BmStencilOk / BmMarkFrame / BmNoteHidden / BmRoomNote /
+# BmFail, dof.inc DofFrameC)
+BM_SET = re.compile(r"^hud bars: bars behind bodies (on|off) \(\[ScreenEffects\] BarBodies=(-?\d+), hidden\)")
+BM_DS = re.compile(r"^hud bars: the depth-stencil is (\S+) \((\d+)\): (bars are hidden|a stencil format not known|fewer than 8)")
+BM_FIRST = re.compile(r"^hud bars: first body marks \(stage (\d+) room (\d+)\): (\d+) body")
+BM_HID1 = re.compile(r"^hud bars: first bar behind a body \(type ([0-9A-F]{2}), its view depth (-?\d+); (the player|companion Eileen|"
+                     r"Cynthia)'s threshold")
+BM_ROOM = re.compile(r"^hud bars: room (\d+:[0-9A-F]+): body marks in (\d+) frame\(s\); a bar hidden behind the player in (\d+), "
+                     r"companion Eileen in (\d+), Cynthia in (\d+); the whole view marked in (\d+) .*?; (\d+) frame\(s\) drawn in "
+                     r"another viewport")
+BM_FAIL = re.compile(r"^hud bars: the body marks (could not be drawn|could not be cleared|faulted)")
 PV_PAGE = re.compile(r"^screen effects: the Effects page's preview: (.+?) over (the paused scene \(the pause menu\)|the paused scene|"
                      r"SH4 Refined's preview scene|the preview picture \(PreviewImage\)|the stock hallway|"
                      r"the stock picture \(SH4Refined_preview_stock\.dds\)|your picture \(SH4Refined_preview_mine\.dds\))(?: with (.+?))?"  # v3.58 PV358: + the stock picture  # v3.60 PV360: + yours
@@ -258,6 +286,12 @@ PV_F7 = re.compile(r"^screen effects: F7's look layers for (.+?): heat (saved|no
 PV_F7SH = re.compile(r"^screen effects: F7: real-time shadows in this picture: (yes|none|not known)(?:: the game's Shadows are (Off))?")
 PV_COLDPAUSE = re.compile(r"^screen effects: the pause's ghosts (filled in|not filled in) for Thermal's preview: (.+?)(?:, | \()([\d.]+) ms\)?$")
 PV_F7LATE = re.compile(r"^screen effects: F7: no picture taken: the game left play")
+# v3.62 PV362: the shadows drawn on a still picture (its map built; drawn or why not; given up); DoF Cut-scenes in the preview
+PV_SDBUILD = re.compile(r"^screen effects: the preview's drawn shadows for (.+?) \((\d+)x(\d+)\): record (.+?); heat layer (used|none usable|not read); "
+                        r"(\d+) bod(?:y|ies), (\d+) casting .*?; shadow (\d+) texels")
+PV_SDWHY = re.compile(r"^screen effects: the preview's drawn shadows over (.+?): (drawn from its heat layer|none(?: drawn)?: (.+?))(?: \(|$)")
+PV_SDOFF = re.compile(r"^screen effects: the preview's drawn shadows could not be drawn 3 times")
+DOF_PVCUT = re.compile(r"^depth of field: the Screen Effects preview: no blur here \(Depth of Field Cut-scenes")
 PV_F7FAIL = re.compile(r"^screen effects: F7's look layers (faulted|could not be copied)")
 PV_LAY = re.compile(r"^screen effects: the picture's (heat|spirit|cold) layer (.*?): (used|no file|not used: (.+?)) \((?:\d|Thermal|Spirit)")  # v3.61 PV361: + cold
 PV_SHSTOCK = re.compile(r"^screen effects: the Shadows page's preview: Preview (Stock|Live): the still picture alone: (.+?) "
@@ -561,6 +595,15 @@ PW_REREAD = re.compile(r'^pad watch: \[Input\] PadHotPlug read again: ([01])')
 PW_BAD = re.compile(r'^pad watch: \[Input\] PadHotPlug=(.*?) is not 0 or 1')
 PW_FAULT = re.compile(r'^pad watch: faulted')
 PW_RAW = re.compile(r'^pad watch: the Raw Input pad list changed \((\d+) -> (\d+) pad\(s\)')
+# v3.62 DS362: the monitor list while the game runs (monwatch.inc), the pause picture's shape (pausepic.inc)
+MW_CHANGE = re.compile(r'^monitor: the list changed \((.*?)\): (\d+) -> (\d+) monitor\(s\)(?: \(read in ([\d.]+) ms)?')
+MW_CHOSEN = re.compile(r'^monitor: (.+?) \((\S+)\) (stays chosen|chosen now, (.*))$')
+MW_ROW = re.compile(r'^monitor: Options > Display > Monitor (is grey|can be changed)')
+MW_SAME = re.compile(r'^monitor: the list read again \((.*?)\): no change')
+PPIC_IN = re.compile(r'^pause picture: (shape kept|OFF) \(\[Window\] PauseShapeFix=(\d)')
+PPIC_FIX = re.compile(r'^pause picture: taken at (\d+)x(\d+), shown at (\d+)x(\d+): drawn in its own shape')
+PPIC_CAP = re.compile(r'^pause picture: taken at (\d+)x(\d+) \(back buffer (\d+)x(\d+), the game.s screen copy (\d+)x(\d+);.*\); '
+                      r'(inside a pause|of the world)')
 # v3.47 RG347: Refined's own Regeneration (regen.inc): the install line, Playable Eileen's exports, who heals, the value
 # changes, the healing runs (start / stop), Life Steal's heal route, the first start's seed from Playable Eileen's ini
 RG_IN = re.compile(r'^regeneration: (in|OFF) \(no exe patch; .*?\); \[Gameplay\] Regen (Off|x1|x1\.25|x2) \(([\d.]+) % of max '
@@ -592,6 +635,20 @@ R3_REBUILT = re.compile(r'^room 302: look: the view was rolled or past a limit')
 # v3.61 R3361 (Issue 9): the first-person body's head in Refined's redraws (room302.inc R3HeadFold / R3PeHeadRead)
 R3_PEHEAD = re.compile(r"^room 302: Playable Eileen's \[Room302\] FirstPersonBody (\d), HideHead (\d): ")
 R3_FOLD = re.compile(r'^room 302: head fold: (.+?) of the first-person body \((\d+) bones\): head and hair folded \((\d+) bone')
+# v3.62 HY362: Henry's first-person body in Room 302 (hbody.inc)
+HY_HOST = re.compile(r"^henry's body: host (.+?) \(([^)]*)\): SH4R_Room302 offers (\d+) .*?; Playable Eileen (.+?); \[Room302\] HenryBody (\d)")
+HY_PE = re.compile(r"^henry's body: Playable Eileen v(\S+)'s SH4PE_Room302Yield v(\d+): decided (\d), yield (\d+) \(bit 4 (set|clear)")
+HY_NATIVE = re.compile(r"^henry's body: SH4 Refined's own sites in \(([^;)]*)")
+HY_BUILT = re.compile(r"^henry's body: built \((through Playable Eileen's sites|SH4 Refined's own sites); .*?(\d+) bones")
+HY_END = re.compile(r"^henry's body: released \((.+?)\): draw task")
+HY_REL = re.compile(r"^henry's body: Playable Eileen's release\((\d)\)")
+HY_SHOW = re.compile(r"^henry's body: (shown|hidden: (.*))$")
+HY_WAIT = re.compile(r"^henry's body: not built yet this visit: (.*)$")
+HY_STAGE = re.compile(r"^henry's body: henry01 (requested with Room 302's stage list \(code (\d+)|is already in the file cache|.*)")
+HY_ARENA = re.compile(r"^henry's body: the arena has ")
+HY_VISIT = re.compile(r"^henry's body: visit (\d+) s \(([^)]*)\): built (\d+), shown (\d+) tick\(s\), hidden (\d+), walking (\d+), "
+                      r"head folds (\d+), drawn-camera shifts (\d+), eye moved ahead by up to ([\d.]+)")
+HY_SET = re.compile(r"^henry's body: \[Room302\] (Henry\w+) (\S+) -> (\S+) \(([^)]*)\)$")
 
 # v3.56 FR356: the rate guard (rateguard.inc) and the final room's per-tick sites (true60_final.inc)
 FRG_ON = re.compile(r'^rate guard: (on|off|not used) \(')
@@ -622,8 +679,23 @@ CR_CUT = re.compile(r'^frame rate: (cut-scene|Room 302 window view|Room 302 peep
 CR_DRIFT_MS = 100  # a stretch whose stream ended further from real time than this is named in the summary
 # v3.61 FR361: the lead-in across a cut (the end line's tail, the [v] cut line's tail), the stairs site and its room line,
 # the Typewriter's pace a line
-CR_END_LEAD = re.compile(r'; v3\.61: the old shot moved on up to (\d+) of them, held before (\d+)$')
-CR_CUT_LEAD = re.compile(r'; v3\.61: the old shot (moves on up to the cut|holds \(([^)]*)\))$')
+CR_END_LEAD = re.compile(r'; v3\.61: the old shot moved on up to (\d+) of them, held before (\d+)(?:;|$)')  # v3.62 FR362: ; more
+CR_CUT_LEAD = re.compile(r'; v3\.61: the old shot (moves on up to the cut|holds \(([^)]*)\))(?:;|$)')
+# v3.62 FR362: a cut pair judged at its first picture, actors put elsewhere by their own motion, the drawn height's follow
+# while running (true60_final.inc 0x534E78) and the stairs line's trailing figures
+CR_IN62 = re.compile(r'; v3\.62: a pair judged (at its first picture|from t > 0)[^,]*, actors put elsewhere (also by their own motion|over '
+                     r'250 u only)')
+CR_END62 = re.compile(r'; v3\.62: (\d+) picture\(s\) of a cut before its frame kept on the old shot, (\d+) actor jump\(s\) by their own '
+                      r'motion, (\d+) actor\(s\) held in a lead; the longest tick ([\d.]+) ms, the stream at most (\d+) ms behind')
+CR_CUT62 = re.compile(r'; v3\.62: first drawn at t ([+-][\d.]+), the lead carries the camera ([\d.]+) u / ([\d.]+) deg, (\d+) actor\(s\) '
+                      r'held where they are')
+CR_CUT_REL = '(by its own motion)'
+CR_TICK_MS = 100  # a stretch whose longest tick passed this is named (a hitch the stream clock caught up)
+STR_IN = re.compile(r'^true 60: the drawn height follows the steps at its 30 Hz speed while running')
+STR_BAD = re.compile(r'^true 60: (?:the running height follow site is (off) \(hidden|00534E78 (?:\(the drawn height.s follow speed while '
+                     r'running\) is not stock|could not be written))')
+T60S_ROOM62 = re.compile(r'; v3\.62: it trailed the steps by at most (\d+) u \((\d+) frame\(s\) over 24 u\), (\d+) snap\(s\) \(its follow '
+                         r'while running (follows the rate|NOT in)\)')
 T60S_IN = re.compile(r'^true 60: (\d+)/(\d+) stairs site follows the rate')
 T60S_BAD = re.compile(r'^true 60: (?:([0-9A-F]{8}) .*the stairs site (?:is not used|is put back)|the stairs site waits for the table|'
                       r'the stairs site is (off) \(hidden)')
@@ -889,6 +961,22 @@ EN360_COPY = re.compile(r'^enemies: ghost copy ([0-9A-F]{8}) \(type ([0-9A-F]{2}
 EN360_ARM_IN = re.compile(r"^enemies: (?:the pinned ghosts' arm guard is (in|off)|00482A2D differs)")
 EN360_ARM_SKIP = re.compile(r"^enemies: a (?:pinned )?ghost's arm hold [0-9A-Fa-fx]+ was skipped \(([^)]*)\)")  # v3.61 EF361: + "a ghost's"
 EN360_RZKEEP = re.compile(r'^randomizer: monsters: copies: room (\d+:\d+): (\d+) pinned cop(?:y|ies) kept the type')
+# v3.62 EN362: pinned ghost copies stay pinned (QA 21): made again without their original, kept for later, not kept (why),
+# not made at home (pinned elsewhere), a world change, the side file at saves and loads; the copies of ghost originals draw
+EN362_MADE = re.compile(r'^enemies: pinned copies: ghost copy ([0-9A-F]{8}) \(type ([0-9A-F]{2}) v\d+, of room \d+\) is made pinned '
+                        r'again in room (\d+:\d+)')
+EN362_LATER = re.compile(r'^enemies: pinned copies: ghost copy ([0-9A-F]{8}) \(type [0-9A-F]{2} v\d+\) (?:in room \d+:\d+ does not '
+                         r'fit now|could not be made in room)')
+EN362_DROP = re.compile(r'^enemies: pinned copies: ghost copy ([0-9A-F]{8}) \(type [0-9A-F]{2} v\d+\) in room (\d+:\d+) is not kept '
+                        r'pinned: ([^;]+);')
+EN362_AWAY = re.compile(r'^enemies: pinned copies: room (\d+:\d+): (\d+) cop(?:y|ies) lie')
+EN362_WORLD = re.compile(r'^enemies: pinned copies: you left the world: (\d+) pinned ghost cop(?:y|ies) kept')
+EN362_SAVE = re.compile(r'^enemies: pinned copies: kept for this save \([^)]*\): (\d+) pinned ghost cop')
+EN362_SAVEMISS = re.compile(r'^enemies: pinned copies: a save: (\d+) pinned cop(?:y|ies) could not be kept')
+EN362_LOAD = re.compile(r'^enemies: pinned copies: room \d+:\d+ after a load: (\d+) pinned cop(?:y|ies) of this save put back')
+EN362_IN = re.compile(r'^enemies: pinned copies(?: stay \(v3\.62\)|: off \(\[Gameplay\] PinnedCopiesStay=0\))')
+EN362_GC = re.compile(r'^randomizer: monsters: ghost copies: room (\d+:\d+): (\d+) ghost original\(s\) [^,]*, (\d+) cop(?:y|ies) drawn '
+                      r'another type, (\d+) kept their original\'s type \(files\), (\d+) kept the type')
 TL360_IN = re.compile(r'^textures: (?:(lock guard in)|(the lock guard is off)|[0-9A-F]{8} or [0-9A-F]{8} differs from the GOG v7 exe '
                       r'\(another mod\?\): no lock guard)')
 TL360_FAIL = re.compile(r'^textures: a bank texture (could not be locked|was not created) \(hr ([0-9A-F]{8})')
@@ -930,6 +1018,20 @@ EP_WHY = {'it had not sensed you': 'unsensed', 'it was down when you walked off'
           'it chased you': 'untouched', 'you were out of its sight': 'sight'}  # v3.52 EP352: + sight
 # v3.52 EP352: the ghosts' calm (Normal, Forgetful): the room line's calm part (only when there is something to say)
 EP_ROOM_CALM = re.compile(r"; ghosts' calm: (\d+) ghost dive\(s\) into a wall stopped, (\d+) ghost\(s\) sensed you again$")
+# v3.62 AI362: the wander watch, followers facing you, the per-tick rolls (wander.inc)
+WA_IN = re.compile(r'^enemies: wander watch (on|off) \(.*?WanderUnstick (\d) .*?WanderTrace (\d); followers face you as they '
+                   r'come in (on|off) \(FollowFace (\d)\)')
+WA_ROOM = re.compile(r'^wander watch: room \d+:\d+ \(.*?\): (\d+) wanderer\(s\) watched \(Gum Head / Twin Victim\); episodes: '
+                     r'circling (\d+), into the world (\d+), no headway (\d+), path fails (\d+) \(Gum Head (\d+), Twin Victim '
+                     r'(\d+)\); (\d+) Gum Head\(s\) sent on to a new goal')
+WA_EP = re.compile(r'^wander watch: (Gum Head|Twin Victim) [0-9A-F]{8} \(.*?type [0-9A-F]{2} v\d\) in room \d+:\d+: '
+                   r'(circling its goal|pressing into the world|no headway|its path fails) .*?: (sent on to a new goal|left to the '
+                   r'game|logged only)')
+WA_TRACE = re.compile(r'^wander trace: (Gum Head|Twin Victim) [0-9A-F]{8} in room \d+:\d+ ')
+WA_FACE = re.compile(r'^enemies: follower [0-9A-F]{8} \(type [0-9A-F]{2}\) faces you as it comes in ')
+WA_RATE = re.compile(r'^frame rate: AI362(?::|\'s) (?:(\d+) per-tick rolls follow the rate|per-tick roll [0-9A-F]{8} .*?(not stock|could '
+                     r'not be written)|(\d+) per-tick rolls stay 30 Hz ones)')
+WA_KINDS = {'circling its goal': 'orbit', 'pressing into the world': 'wall', 'no headway': 'slow', 'its path fails': 'path'}
 # v3.41 EN341: a ghost copy made in another room without its record (the way the game's own ghosts arrive)
 FOL_FRESH = re.compile(r"^enemies: ghost copy [0-9A-F]{8} \(type [0-9A-F]{2} v\d+\) (?:came into|is back in) room \d+ as the "
                        r"game's own ghosts arrive")
@@ -1070,13 +1172,34 @@ SH_RT = re.compile(r'^shadows: render target made: .*?ours now ([\d.]+) MB')
 # v3.41 VW341: Room 302's window views at 4:3 and the Borderless edge-cover check (sh4windowmod.c)
 VW_VIEW = re.compile(r"^window views: Room 302's window view: black sides (\d+) \| (\d+) px beside the 4:3 view \((\d+)x(\d+)\)")
 # v3.61 WS361: widescreen cut-scenes (Display > Cut-scene View) and Room 302's wide look-out (widescreen.inc)
-WS_CUT_IN = re.compile(r'^widescreen: cut-scenes: (Vanilla Frame|Wide \+ Bars) \(\[Window\] CutsceneView=(\w+)\)')
+WS_CUT_IN = re.compile(r'^widescreen: cut-scenes: (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars) \(\[Window\] CutsceneView=(\w+)\)')  # v3.62 WS362: + the new names
+# v3.62 MN362: wide menus (menuwide.inc): the start line, each (picture, size) with sides, each refusal
+MW_IN = re.compile(r"^menus wide: sides beside full-screen pictures: (Ambient|Black)\b.*?\(\[Window\] MenuSides=(\w+)\)(.*?); "
+                   r"the title / Options backdrop: .*\(\[Window\] MenuBackdrop=(\w+)\)$")
+MW_SEEN = re.compile(r"^menus wide: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): (ambient|black) sides \(([^)]*)\), the edge band")
+MW_REFUSE = re.compile(r"^menus wide: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): no ambient sides \((.*)\): ")
 WS_CROP = re.compile(r"^widescreen: cut-scene \(stage ([0-9A-F]+) room ([0-9A-F]+)\): the vanilla picture \((bars|no bars: [^)]*)\) at "
-                     r"(\d+)x(\d+): zoom ([0-9.]+), shift ([-+0-9.]+), black sides (\d+) px")
-WS_LOOK_IN = re.compile(r"^widescreen: Room 302's window views: full width; the pan is held")
+                     r"(\d+)x(\d+): zoom ([0-9.]+), shift ([-+0-9.]+), (?P<look>black|ambient) sides (?P<px>\d+) px")  # v3.62 WS362: ambient
+WS_LOOK_IN = re.compile(r"^widescreen: Room 302's window views(?: \(\[Window\] WindowViewPan=Frame\))?: full width; the pan is held")  # v3.62 WS362: + Frame's tag
+# v3.62 WS362: the ambient cut-scene sides, Cut-scene Sides, the window look-out at full pan (widescreen.inc)
+WS_LOOK_FULL_IN = re.compile(r"^widescreen: Room 302's window views: full width and the stock pan \+-1 at every shape")
+WS_LOOK_FULL = re.compile(r"^widescreen: Room 302's window view at (\d+)x(\d+): full width, the stock pan \+-1; "
+                          r"(the frame's post drawn on|black) (\d+) \| (\d+) px beyond the frame(?: \((.+)\))?")
+WS_LOOK_END = re.compile(r"^widescreen: Room 302's window view reached the (left|right) end \(yaw ([-0-9.]+)\): (\d+) \| (\d+) px drawn on")
+WS_AMB = re.compile(r"^widescreen: cut-scene sides: (\d+) frame\(s\) ambient \(([0-9.]+) ms each, at most ([0-9.]+) ms\), (\d+) black(?:: the last because (.+))?")
+WS_AMB_FAIL = re.compile(r"^widescreen: the ambient cut-scene sides were not drawn \((.+)\): black sides")
+WS_SIDES_SET = re.compile(r'^widescreen: (?:Cut-scene|Wide) Sides (Ambient|Black) \(was (Ambient|Black); (.+?)\)')  # v3.62 MERGE: the row is Wide Sides
 WS_LOOK = re.compile(r"^widescreen: Room 302's window view at (\d+)x(\d+): full width, the pan held to \+-([0-9.]+) \(stock \+-1\); "
                      r"black beyond the frame (\d+) \| (\d+) px")
-WS_SET = re.compile(r'^widescreen: Cut-scene View (Vanilla Frame|Wide \+ Bars) \(was (Vanilla Frame|Wide \+ Bars); (.+?)\)')
+WS_SET = re.compile(r'^widescreen: Cut-scene View (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars) \(was (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars); (.+?)\)')  # v3.62 WS362: + the new names
+# v3.62 SK362: the Spirit Vision key (spiritkey.inc): the first frame's summary, each activation, each end, the refusals
+SK_SAY = re.compile(r'^spirit key: (ready|OFF \(([^)]*)\)); \[Gameplay\] SpiritKey (On|Off), Duration (\w+), Cooldown (\w+); '
+                    r'the key (\S+)( \(taken: not used\))?, both strafe buttons .*? within \d+ ms (on|off)')
+SK_ON = re.compile(r'^spirit key: on \((\d+) this session\) from (.+?): the flash in')
+SK_OFF = re.compile(r'^spirit key: off \((at once, no flash: )?(.+?)\): the Filter is (.+?) again; (the cooldown starts|ready again)')
+SK_SET = re.compile(r'^spirit key: \[Gameplay\] (SpiritKey|SpiritDuration|SpiritCooldown) (\w+) \(was (\w+); (.+?)\)( applies now but could not be saved)?')
+SK_REFUSED = re.compile(r'^spirit key: a press (while cooling down|in (.+?): nothing|: your Filter is Spirit Vision already)')
+SK_TAKEN = re.compile(r'^spirit key: the key (\S+) is (one of Refined|bound to the game)')
 EDGE_COVER = re.compile(r'^window: borderless edges: (\d+) window\(s\) above the game cover its edges: (.*); the game is (in front|not in front)')
 # v3.42 EG342: the 2D edge decision (sh4windowmod.c SetConstants2D): canvases on pixel edges, the black sides' widths
 EDGE_2D = re.compile(r'^2D edges: (\d+)x(\d+): (the 2D canvases sit on pixel edges|\[Window\] PixelAlign2D=0)')
@@ -1373,6 +1496,13 @@ class Session:
         self.pw_sets = []         # v3.61 CT361: (ts, PadHotPlug) read again
         self.pw_bad = []          # v3.61 CT361: unknown PadHotPlug texts
         self.pw_fault = None      # v3.61 CT361
+        self.mw_changes = []      # v3.62 DS362: (ts, why, before, after) the monitor list changed while the game ran
+        self.mw_chosen = []       # v3.62 DS362: (ts, label, dev, kept?, how)
+        self.mw_row = None        # v3.62 DS362: the Monitor row's last state (grey / live) and its time
+        self.mw_same = 0          # v3.62 DS362: reads without a change (verbose)
+        self.ppic = None          # v3.62 DS362: (shape kept / OFF, PauseShapeFix)
+        self.ppic_fix = []        # v3.62 DS362: (ts, picture w, h, shown w, h)
+        self.ppic_cap = []        # v3.62 DS362: (ts, w, h, back buffer w, h, copy w, h, inside a pause?) (verbose)
         self.rz = None            # v3.48 RZ348: (Items, KeepSpecials, Room302, seed, found, scripts, stock, verdict) at the start
         self.rz_roll = None       # v3.48 RZ348: (was, seed, written?) the first start's roll
         self.rz_bad = []          # v3.48 RZ348: (key, text, default) unknown ini values
@@ -1448,6 +1578,9 @@ class Session:
         self.r3_anom = 0          # v3.50 R302: its ANOMALY lines
         self.r3_pehead = None     # v3.61 R3361: (ts, FirstPersonBody, HideHead) Playable Eileen's switches as last read
         self.r3_fold = {}         # v3.61 R3361: redraw -> visits that folded the first-person body's head
+        self.hy = {'host': None, 'pe': None, 'native': None, 'built': 0, 'how': None, 'bones': None, 'ends': {}, 'rel': {},
+                   'shown': 0, 'hidden': {}, 'waits': [], 'stage': 0, 'arena': 0, 'visits': 0, 'vt': [0] * 7, 'push': 0.0,
+                   'sets': [], 'anom': 0}  # v3.62 HY362: Henry's body
         self.frg = None           # v3.56 FR356: (on / off / not used, the top rate or None, ts) from the start line
         self.frg_downs = []       # v3.56 FR356: (ts, from, to, mean, target, ratio, stage, room, budget level, locked, quick (v3.58 GX358))
         self.frg_ups = []         # v3.56 FR356: (ts, from, to, stage, room)
@@ -1466,6 +1599,12 @@ class Session:
         self.t60s = None          # v3.61 FR361: the stairs site: (in, of) or ('NOT', what)
         self.t60s_rooms = []      # v3.61 FR361: (ts, stage, room, deepest u, frames over 8, rate)
         self.subt = []            # v3.61 FR361: Typewriter lines: (letters, seconds on screen, source, rate, whole after)
+        self.cr62 = None          # v3.62 FR362: the start line's (first picture, own motion) states, None = an older log
+        self.cr62_ends = []       # v3.62 FR362: (ts, early pictures, own-motion jumps, actors held, longest tick ms, behind ms)
+        self.cr62_cuts = [0, 0]   # v3.62 FR362: [v] cut lines first drawn at t < 0, actor lines by their own motion
+        self.cr62_lead = 0.0      # v3.62 FR362: the largest camera lead (u) of a [v] cut line
+        self.strrun = None        # v3.62 FR362: the running follow site: 'in' or ('NOT', what)
+        self.str_rooms = []       # v3.62 FR362: (ts, stage, room, trailed u, frames over 24, snaps, rate)
         self.rg = None            # v3.47 RG347: (in / OFF, Regen, rate, delay, who) from the install line
         self.rg_not = []          # v3.47 RG347: why it is not installed
         self.rg_pe = None         # v3.47 RG347: 'with' / 'without' SH4PE_RegenActive
@@ -1527,6 +1666,12 @@ class Session:
         self.fq_see_first = None  # v3.60 FQ360: (ts, stage:room, items)
         self.fq_see_rooms = []    # v3.60 FQ360: (stage:room, items) the first see-through frame of a room
         self.fq_see_fail = Counter()  # v3.60 FQ360: the marks' failures by kind
+        self.bm_set = None        # v3.62 HB362: 'on' / 'off' ([ScreenEffects] BarBodies)
+        self.bm_ds = None         # v3.62 HB362: (format, verdict) the depth-stencil's last line
+        self.bm_first = None      # v3.62 HB362: (ts, stage:room, bodies) the first marks
+        self.bm_hid1 = None       # v3.62 HB362: (ts, type, body) the first bar hidden behind a body
+        self.bm_rooms = []        # v3.62 HB362: (room, frames, player, eileen, cynthia, whole view, other viewport)
+        self.bm_fail = Counter()  # v3.62 HB362: the marks' failures by kind
         self.tv_first = None      # v3.59 TV359: (ts, stage:room) of the first frame whose depth the grid kept
         self.tv_shapes = []       # v3.59 TV359: (ts, shape, why) the player's footprint shape at each change
         self.ts = None            # v3.60 TS360: (pose kept, the Bodies' metal, print life s, ring) from the start line
@@ -1535,12 +1680,21 @@ class Session:
         self.ts_fire = None       # v3.60 TS360: (anchor, distance from the node) of the Bodies' soul fire
         self.ts_drawn = None      # v3.60 TS360: 'drawn' / 'NOT matched': the cold parts' live proof
         self.gx_heart = None      # v3.61 GX361: ('filled' / "v3.60's", the key) of the start
+        self.hl_start = None      # v3.62 HL362: (look, HolyLook, HolyHeat) of the start line
+        self.hl_rooms = []        # v3.62 HL362: Spirit Vision's holy room lines (stage:room, ward, tris, 302, candles, tris, full, low,
+                                  # none, sprites, all tris, budget, over)
+        self.hl_heat = None       # v3.62 HL362: (time, flames, triangles) of the first candle heat under Thermal Vision
+        self.hl_nodepth = 0       # v3.62 HL362: the candle heat held back for want of the scene's depth (once a session)
         self.sv_rooms = []        # v3.60 TS360: Spirit Vision's room summaries (stage:room, frames, lines written, held back)
         self.ts361 = None         # v3.61 TS361: (body-part shapes, anchored) from the start line
         self.ts361_atlas = None   # v3.61 TS361: ('made', w, h, ms) or ('failed', try)
         self.ts361_feet = False   # v3.61 TS361: the player's prints under the foot that is down (first anchored print)
         self.ts361_facts = {}     # v3.61 TS361: type -> (anchored, frames, far, lo, hi, lifts) of the limb rule
         self.ts361_close = 0      # v3.61 TS361: the pause's closing frames kept unfiltered (the highest count logged)
+        self.ts362 = None         # v3.62 TS362: (see-through on, play clock on) from the start line
+        self.ts362_see = []       # v3.62 TS362: (room, prints, print-frames so far) the first frame of a room seen through
+        self.ts362_hold = []      # v3.62 TS362: (seconds, phase, prints) the clock stood (the pause, a menu) with prints kept
+        self.ts362_forget = Counter()  # v3.62 TS362: reason -> fading prints cleared
         self.pv_mig = []          # v3.58 PV358: the migrations: 'PreviewScene=X -> Preview=Y', 'FilterStrength=X (v3.15) -> High'
         self.pv_off = 0           # v3.58 PV358: page openings with Preview Off
         self.pv_stockbad = Counter()  # v3.58 PV358: the stock picture missing / not usable lines
@@ -1550,6 +1704,7 @@ class Session:
         self.pv_lay = Counter()   # v3.59 PV359: (kind, verdict) of the picture layers the page loaded
         self.pv_cold = Counter()  # v3.61 PV361: 'f7saved' / 'f7none' (F7's cold layer), 'pausefilled' / 'pausenot', 'kept' (a pause's ghosts alone)
         self.pv_f7sh = Counter()  # v3.61 PV361: F7's frame and the real-time shadows: 'yes' / 'none' / 'off' / 'not known'
+        self.pv_sd = Counter()  # v3.62 PV362: drawn shadows: 'built' / 'built0' (no shadow) / 'drawn' / a reason word / 'gaveup' / 'dofcut'
         self.pv_shstock = Counter()  # v3.59 PV359: the Shadows page with Preview Stock: what it showed
         self.pv_stocklay = None   # v3.59 PV359: the stock picture's layer files at the start
         self.pv_mine = Counter()  # v3.60 PV360: the user's own set: 'start' (yours at the start), 'copied', 'copyfail', 'saved', 'savefail', 'held', 'heldnone', 'left'
@@ -1648,6 +1803,9 @@ class Session:
         self.en360 = Counter()     # v3.60 EN360: files_in, files_bad, nofiles, copies, rz_keep, arm_skip, tl_fail
         self.en360_arm = None      # v3.60 EN360: 'in' / 'off' / 'NOT in'
         self.en360_tl = None       # v3.60 EN360: the texture lock guard: 'in' / 'off' / 'NOT in'
+        self.en362 = Counter()     # v3.62 EN362: made, later, dropped, away, world, saves, s_recs, s_miss, loads, l_recs, gc_*
+        self.en362_why = Counter() # v3.62 EN362: why pinned copies were not kept
+        self.en362_in = None       # v3.62 EN362: 'in' / 'off'
         self.en359_wlong = None
         self.hb_boss = []         # v3.52 HB352: (ts, name, room, seconds or None, why or None)
         self.ft_set = None        # v3.59 FT359: (ts, 'on' / 'off') [ScreenEffects] FilterThemes
@@ -1675,6 +1833,10 @@ class Session:
         self.ep = Counter()       # v3.51 EP351: in-room give-ups: rooms, give, mon, ghost, again, down, held, stock; v_* the verbose
                                   # lines (v_give, v_unsensed, v_downed, v_far, v_untouched, v_<family>)
         self.ep_site = None       # v3.51 EP351: 'in' / 'off' / 'NOT in'
+        self.wa = Counter()       # v3.62 AI362: the wander watch: rooms, watched, orbit / wall / slow / path, gum / twin, unstuck;
+                                  # v_* its verbose episodes, traces, faced followers
+        self.wa_site = None       # v3.62 AI362: (watch, unstick, trace, face, FollowFace) from the install line
+        self.wa_rate = None       # v3.62 AI362: 'n follow the rate' / 'not stock' / 'off'
         self.sh = Counter()       # v3.40 SH340: composites, soft, frames, kept, scene / figure previews, rooms
         self.sh_edge = []         # v3.40 SH340: (ts, edge) at the start and each change
         self.sh_plans = OrderedDict()  # 'Soft 2560x1440' -> (passes, low size, taps, px)
@@ -1724,6 +1886,21 @@ class Session:
         self.ws_views = []        # v3.61 WS361: (ts, WxH, limit, 'L | R') each wide window view
         self.ws_sets = []         # v3.61 WS361: (ts, to, was, from) Cut-scene View changes
         self.ws_other = []        # v3.61 WS361: any other widescreen line (bad bytes, a rollback, an unknown ini word)
+        self.sk_say = None        # v3.62 SK362: (state, SpiritKey, Duration, Cooldown, key, taken, pad) from the first frame's line
+        self.sk_ons = []          # v3.62 SK362: (ts, the Filter it started from) each activation
+        self.sk_offs = []         # v3.62 SK362: (ts, why, forced, the Filter after, 'cooldown' / 'ready') each end
+        self.sk_sets = []         # v3.62 SK362: (ts, key, value, was, from, saved) each row change
+        self.sk_refused = Counter()  # v3.62 SK362: refused presses by kind (cooling down, not in play, Spirit Vision is the Filter)
+        self.sk_other = []        # v3.62 SK362: any other spirit key line (a taken key, a read site not stock, an ini word)
+        self.mw_in = None         # v3.62 MN362: (sides, ini word, backdrop) from the start line, or 'off (why)' / 'NOT IN'
+        self.mw_seen = []         # v3.62 MN362: (ts, what, WxH, 'ambient' / 'black', sides) each picture with sides
+        self.mw_refused = []      # v3.62 MN362: (ts, what, WxH, why) each refusal
+        self.mw_other = []        # v3.62 MN362: any other wide-menus line (an unknown ini word)
+        self.ws_amb_crops = 0     # v3.62 WS362: cut-scene lines with ambient sides (of ws_crops)
+        self.ws_amb = []          # v3.62 WS362: (ts, ambient frames, mean ms, max ms, black frames, why) per crop
+        self.ws_amb_fail = []     # v3.62 WS362: (ts, why) the ambient sides fell back to black
+        self.ws_side_sets = []    # v3.62 WS362: (ts, to, was, from) Cut-scene Sides changes
+        self.ws_ends = Counter()  # v3.62 WS362: the window view's pan ends reached (left / right)
         self.vw_views = []        # v3.41 VW341: (ts, 'L | R at WxH') each window view with black sides
         self.edges = []           # v3.41 VW341: (ts, windows, what, 'in front' / 'not in front') the Borderless edge covers
         self.edges_free = 0       # v3.41 VW341: "nothing covers them now"
@@ -1942,6 +2119,23 @@ class Session:
             if m.group(6):  # v3.61 PV361: the cold layer (none is the common case: no ghost in the frame)
                 self.pv_cold['f7saved' if m.group(6) == 'saved' else 'f7none'] += 1
             return True
+        m = PV_SDBUILD.match(msg)  # v3.62 PV362
+        if m:
+            self.pv_sd['built' if int(m.group(8)) > 0 else 'built0'] += 1
+            return True
+        m = PV_SDWHY.match(msg)  # v3.62 PV362
+        if m:
+            why = m.group(3) or ''
+            self.pv_sd['drawn' if m.group(2).startswith('drawn') else 'Shadows Off' if 'Shadows are Off' in why else
+                       'has its own' if "game's own" in why else 'no heat layer' if 'heat layer' in why and 'no usable' in why else
+                       'no body' if 'no standing body' in why else 'low memory' if 'address space' in why else 'off/failed'] += 1
+            return True
+        if PV_SDOFF.match(msg):  # v3.62 PV362
+            self.pv_sd['gaveup'] += 1
+            return True
+        if DOF_PVCUT.match(msg):  # v3.62 PV362
+            self.pv_sd['dofcut'] += 1
+            return True
         m = PV_F7SH.match(msg)  # v3.61 PV361
         if m:
             self.pv_f7sh['off' if m.group(2) else m.group(1)] += 1
@@ -2099,6 +2293,44 @@ class Session:
                                             float(m.group(6)), int(m.group(7)))
         return False
 
+    def parse_ts362(self, ts, msg):  # v3.62 TS362: True = one of its lines read
+        m = TS362_START.match(msg)
+        if m:
+            self.ts362 = (m.group(1).startswith('show'), m.group(2).startswith('runs only'))
+            return True
+        m = TS362_SEE.match(msg)
+        if m:
+            self.ts362_see.append(('%s:%s' % m.group(1, 2), int(m.group(3)), int(m.group(4))))
+            return True
+        m = TS362_HOLD.match(msg)
+        if m:
+            self.ts362_hold.append((float(m.group(1)), int(m.group(2)), int(m.group(3))))
+            return True
+        m = TS362_FORGET.match(msg)
+        if m:
+            self.ts362_forget[m.group(2)] += int(m.group(1))
+            return True
+        return False
+
+    def ts362_line(self):  # v3.62 TS362: None when the log has none of its lines
+        if not self.ts362 and not self.ts362_see and not self.ts362_hold and not self.ts362_forget:
+            return None
+        if self.ts362:
+            line = 'Thermal prints (v3.62): see-through models %s; fade %s' % (
+                'show them' if self.ts362[0] else 'hide them (ThermalPrintSeeThrough=0)',
+                'in play only' if self.ts362[1] else 'on the real clock (ThermalPrintPause=0)')
+        else:
+            line = 'Thermal prints (v3.62): (no start line)'
+        if self.ts362_see:
+            line += '; seen through in %d room(s) (%s), %d print-frame(s)' % (
+                len(self.ts362_see), ', '.join(r for r, _, _ in self.ts362_see[:6]), max(t for _, _, t in self.ts362_see))
+        if self.ts362_hold:
+            line += '; the clock stood %d time(s) (longest %.1f s, %d print(s) kept)' % (
+                len(self.ts362_hold), max(h[0] for h in self.ts362_hold), max(h[2] for h in self.ts362_hold))
+        if self.ts362_forget:
+            line += '; cleared: ' + ', '.join('%d (%s)' % (n, why) for why, n in sorted(self.ts362_forget.items()))
+        return line
+
     def ts361_line(self):  # v3.61 TS361: None when the log has none of its lines
         if not self.ts361 and not self.ts361_atlas and not self.ts361_feet and not self.ts361_facts and not self.ts361_close:
             return None
@@ -2204,15 +2436,93 @@ class Session:
             return True
         return False
 
+    def parse_wa(self, msg):  # v3.62 AI362: True = a wander watch / facing / per-tick roll line read
+        w = self.wa
+        m = WA_ROOM.match(msg)
+        if m:
+            g = [int(x) for x in m.groups()]
+            w['rooms'] += 1
+            for k, v in zip(('watched', 'orbit', 'wall', 'slow', 'path', 'gum', 'twin', 'unstuck'), g):
+                w[k] += v
+            return True
+        m = WA_EP.match(msg)
+        if m:
+            w['v_ep'] += 1
+            w['v_' + WA_KINDS[m.group(2)]] += 1
+            w['v_sent'] += m.group(3) == 'sent on to a new goal'
+            return True
+        if WA_TRACE.match(msg):
+            w['v_trace'] += 1
+            return True
+        if WA_FACE.match(msg):
+            w['v_face'] += 1
+            return True
+        m = WA_IN.match(msg)
+        if m:
+            self.wa_site = (m.group(1), int(m.group(2)), int(m.group(3)), m.group(4), int(m.group(5)))
+            return True
+        m = WA_RATE.match(msg)
+        if m:
+            self.wa_rate = '%s follow the rate' % m.group(1) if m.group(1) else 'off (RateRolls=0)' if m.group(3) else 'NOT in (%s)' % m.group(2)
+            return True
+        return False
+
+    def wa_line(self):  # v3.62 AI362: None when the log has none of its lines
+        w = self.wa
+        if self.wa_site is None and self.wa_rate is None and not w:
+            return None
+        st = self.wa_site
+        line = 'wander watch: %s' % ('%s (WanderUnstick %d, WanderTrace %d), followers face you %s' % (st[0], st[1], st[2], st[3])
+                                     if st else 'not in the log')
+        line += '; per-tick rolls (AI362): %s' % (self.wa_rate or 'not in the log')
+        if w['rooms'] or w['v_ep']:
+            line += ('; %d room visit(s), %d wanderer(s) watched: %d circling, %d into the world, %d no headway, %d path fails '
+                     '(Gum Head %d, Twin Victim %d); %d Gum Head(s) sent on' % (w['rooms'], w['watched'], w['orbit'], w['wall'],
+                                                                                 w['slow'], w['path'], w['gum'], w['twin'], w['unstuck']))
+        if w['v_ep'] or w['v_trace'] or w['v_face']:
+            line += ' [verbose: %d episode line(s) (%d sent on), %d trace line(s), %d follower(s) turned to you]' % (
+                w['v_ep'], w['v_sent'], w['v_trace'], w['v_face'])
+        return line
+
     def parse_ws(self, ts, msg):  # v3.61 WS361: the widescreen lines
+        m = WS_AMB.match(msg)  # v3.62 WS362 (before the cut-scene lines: it starts with 'widescreen: cut-scene')
+        if m:
+            self.ws_amb.append((ts, int(m.group(1)), float(m.group(2)), float(m.group(3)), int(m.group(4)), m.group(5)))
+            return
+        m = WS_AMB_FAIL.match(msg)
+        if m:
+            self.ws_amb_fail.append((ts, m.group(1)))
+            return
+        m = WS_SIDES_SET.match(msg)
+        if m:
+            self.ws_side_sets.append((ts, m.group(1), m.group(2), m.group(3)))
+            if 'could not be saved' in msg:
+                self.add_group(self.warnings, norm(msg), ts, msg)
+            return
+        if WS_LOOK_FULL_IN.match(msg):
+            self.ws_look = 'in (full pan, the post drawn on)'
+            return
+        m = WS_LOOK_FULL.match(msg)
+        if m:
+            self.ws_views.append((ts, '%sx%s' % (m.group(1), m.group(2)), '1 (full)', '%s %s | %s' % (
+                'post' if m.group(3).startswith('the frame') else 'black', m.group(4), m.group(5))))
+            if m.group(6):
+                self.ws_amb_fail.append((ts, 'window view: ' + m.group(6)))
+            return
+        m = WS_LOOK_END.match(msg)
+        if m:
+            self.ws_ends[m.group(1)] += 1
+            return
         m = WS_CROP.match(msg)
         if m:
             self.ws_crops.append((ts, '%s:%s' % (m.group(1), m.group(2)), '%sx%s' % (m.group(4), m.group(5)),
-                                  'bars' if m.group(3) == 'bars' else 'no bars', m.group(6), int(m.group(8))))
+                                  'bars' if m.group(3) == 'bars' else 'no bars', m.group(6), int(m.group('px'))))
+            if m.group('look') == 'ambient':
+                self.ws_amb_crops += 1
             return
         m = WS_LOOK.match(msg)
         if m:
-            self.ws_views.append((ts, '%sx%s' % (m.group(1), m.group(2)), m.group(3), '%s | %s' % (m.group(4), m.group(5))))
+            self.ws_views.append((ts, '%sx%s' % (m.group(1), m.group(2)), m.group(3), 'black %s | %s' % (m.group(4), m.group(5))))
             return
         m = WS_SET.match(msg)
         if m:
@@ -2249,8 +2559,106 @@ class Session:
             self.add_group(self.warnings, norm(msg), ts, msg)
         self.ws_other.append((ts, msg[len('widescreen: '):]))
 
+    def parse_sk(self, ts, msg):  # v3.62 SK362: the Spirit Vision key's lines
+        m = SK_ON.match(msg)
+        if m:
+            self.sk_ons.append((ts, m.group(2)))
+            return
+        m = SK_OFF.match(msg)
+        if m:
+            self.sk_offs.append((ts, m.group(2), bool(m.group(1)), m.group(3), 'cooldown' if 'cooldown' in m.group(4) else 'ready'))
+            return
+        m = SK_REFUSED.match(msg)
+        if m:
+            self.sk_refused['cooling down' if m.group(1).startswith('while') else 'not in play' if m.group(2) else
+                            'Spirit Vision is the Filter'] += 1
+            return
+        m = SK_SET.match(msg)
+        if m:
+            self.sk_sets.append((ts, m.group(1), m.group(2), m.group(3), m.group(4), not m.group(5)))
+            if m.group(5):
+                self.add_group(self.warnings, norm(msg), ts, msg)
+            return
+        m = SK_SAY.match(msg)
+        if m:
+            self.sk_say = ('ready' if m.group(1) == 'ready' else 'OFF (%s)' % m.group(2), m.group(3), m.group(4), m.group(5),
+                           m.group(6), bool(m.group(7)), m.group(8))
+            if m.group(1) != 'ready':
+                self.add_group(self.warnings, norm(msg), ts, msg)
+            return
+        if msg.startswith('spirit key: the cooldown is over'):
+            return
+        if "is not the game's code" in msg or 'could not' in msg:
+            self.add_group(self.warnings, norm(msg), ts, msg)
+        self.sk_other.append((ts, msg[len('spirit key: '):]))
+
+    def sk_line(self):  # v3.62 SK362: None when the log has none of its lines
+        if not (self.sk_say or self.sk_ons or self.sk_offs or self.sk_sets or self.sk_refused or self.sk_other):
+            return None
+        s = self.sk_say
+        line = 'spirit key (v3.62): %s' % (
+            '%s (SpiritKey %s, Duration %s, Cooldown %s; key %s%s, strafes %s)' % (s[0], s[1], s[2], s[3], s[4],
+                                                                                 ' TAKEN' if s[5] else '', s[6]) if s else '(no start line)')
+        if self.sk_ons or self.sk_offs:
+            why = Counter(('at once: ' if o[2] else '') + o[1] for o in self.sk_offs)
+            src = Counter(o[1] for o in self.sk_ons)
+            line += '; %d on, %d off (%s); from %s' % (len(self.sk_ons), len(self.sk_offs), ', '.join('%s x%d' % kv for kv in why.most_common()) or '-',
+                                                       ', '.join('%s x%d' % kv for kv in src.most_common()) or '-')
+            if len(self.sk_ons) > len(self.sk_offs) + 1:
+                line += ' (MORE ONS THAN OFFS)'
+        if self.sk_refused:
+            line += '; refused presses: %s' % ', '.join('%s x%d' % kv for kv in self.sk_refused.most_common())
+        if self.sk_sets:
+            line += '; rows changed %d time(s) (last %s: %s %s, %s)' % (len(self.sk_sets), self.sk_sets[-1][0], self.sk_sets[-1][1],
+                                                                       self.sk_sets[-1][2], self.sk_sets[-1][4])
+        if self.sk_other:
+            line += '; other: %s' % ' | '.join(o[1][:90] for o in self.sk_other[:3])
+        return line
+
+    def parse_mw(self, ts, msg):  # v3.62 MN362: the wide-menus lines
+        m = MW_SEEN.match(msg)
+        if m:
+            self.mw_seen.append((ts, m.group(1), '%sx%s' % (m.group(3), m.group(4)), m.group(5), m.group(6)))
+            return
+        m = MW_REFUSE.match(msg)
+        if m:
+            self.mw_refused.append((ts, m.group(1), '%sx%s' % (m.group(3), m.group(4)), m.group(5)))
+            return
+        m = MW_IN.match(msg)
+        if m:
+            self.mw_in = 'NOT IN (sprite draw or flush not hooked)' if 'not available' in m.group(3) else \
+                (m.group(1), m.group(2), m.group(4))
+            if 'not available' in m.group(3):
+                self.add_group(self.warnings, norm(msg), ts, msg)
+            return
+        if msg.startswith('menus wide: [Window] MenuPillars=0'):
+            self.mw_in = 'off (MenuPillars=0)'
+            return
+        self.mw_other.append((ts, msg[len('menus wide: '):]))
+
+    def mw_line(self):  # v3.62 MN362: None when the log has none of its lines
+        if not (self.mw_in or self.mw_seen or self.mw_refused or self.mw_other):
+            return None
+        mi = self.mw_in
+        line = 'menus wide (v3.62): %s' % (
+            'sides %s ([Window] MenuSides=%s), the title / Options backdrop %s' % (
+                mi[0], mi[1], '4:3 with sides' if mi[2] == 'Sides' else 'stretched') if isinstance(mi, tuple)
+            else mi or '(no start line)')
+        if self.mw_seen:
+            what = Counter('%s (%s)' % (x[1], x[3]) for x in self.mw_seen)
+            sizes = sorted(set(x[2] for x in self.mw_seen))
+            line += '; %d picture / size pair(s) with sides: %s; at %s' % (
+                len(self.mw_seen), ', '.join('%s x%d' % kv for kv in what.most_common(6)), ', '.join(sizes[:4]))
+        if self.mw_refused:
+            line += '; %d refused (black stays): %s' % (len(self.mw_refused), ' | '.join(
+                '%s: %s' % (r[1], r[3]) for r in self.mw_refused[:3]))
+        if self.mw_other:
+            line += '; other: %s' % ' | '.join(o[1][:90] for o in self.mw_other[:3])
+        return line
+
     def ws_line(self):  # v3.61 WS361: None when the log has none of its lines
-        if not (self.ws_cut or self.ws_look or self.ws_crops or self.ws_views or self.ws_sets or self.ws_other):
+        if not (self.ws_cut or self.ws_look or self.ws_crops or self.ws_views or self.ws_sets or self.ws_other or
+                self.ws_amb or self.ws_amb_fail or self.ws_side_sets):  # v3.62 WS362
             return None
         cut = self.ws_cut
         line = 'widescreen (v3.61): cut-scenes %s' % (
@@ -2259,15 +2667,73 @@ class Session:
             sizes = Counter('%s %s zoom %s sides %d px' % (c[2], c[3], c[4], c[5]) for c in self.ws_crops)
             line += '; %d cut-scene(s) in the vanilla frame (%s; first %s in %s)' % (
                 len(self.ws_crops), ', '.join('%s x%d' % kv for kv in sizes.most_common(3)), self.ws_crops[0][0], self.ws_crops[0][1])
+        if self.ws_amb_crops or self.ws_amb:  # v3.62 WS362: the ambient sides
+            fr = sum(a[1] for a in self.ws_amb)
+            bl = sum(a[4] for a in self.ws_amb)
+            line += '; ambient sides in %d cut-scene line(s), %d frame(s) (%.2f ms each, at most %.2f ms), %d black' % (
+                self.ws_amb_crops, fr, (sum(a[1] * a[2] for a in self.ws_amb) / fr) if fr else 0.0,
+                max([a[3] for a in self.ws_amb] or [0.0]), bl)
+        if self.ws_amb_fail:
+            line += ' (fell back to black: %s)' % ' | '.join(sorted(set(f[1] for f in self.ws_amb_fail))[:3])
         if self.ws_sets:
             line += '; Cut-scene View changed %d time(s) (last %s: %s, %s)' % (
                 len(self.ws_sets), self.ws_sets[-1][0], self.ws_sets[-1][1], self.ws_sets[-1][3])
+        if self.ws_side_sets:  # v3.62 WS362
+            line += '; Wide Sides changed %d time(s) (last %s: %s, %s)' % (  # v3.62 MERGE: the row's name
+                len(self.ws_side_sets), self.ws_side_sets[-1][0], self.ws_side_sets[-1][1], self.ws_side_sets[-1][3])
         line += "; Room 302's window views %s" % (self.ws_look or '(no start line)')
         if self.ws_views:
-            line += ' (%d view(s): %s)' % (len(self.ws_views), ', '.join(sorted(set(
-                'pan +-%s, black %s at %s' % (v[2], v[3], v[1]) for v in self.ws_views))))
+            line += ' (%d view(s)%s: %s)' % (len(self.ws_views), (', ends left %d / right %d' % (  # v3.62 WS362: the pan ends reached
+                self.ws_ends['left'], self.ws_ends['right'])) if self.ws_ends else '', ', '.join(sorted(set(
+                'pan +-%s, %s at %s' % (v[2], v[3], v[1]) for v in self.ws_views))))
         if self.ws_other:
             line += '; other: %s' % ' | '.join(o[1][:90] for o in self.ws_other[:3])
+        return line
+
+    def parse_bm(self, ts, msg):  # v3.62 HB362: True = a line of the bars behind the bodies read
+        m = BM_SET.match(msg)
+        if m:
+            self.bm_set = m.group(1)
+            return True
+        m = BM_DS.match(msg)
+        if m:
+            self.bm_ds = (m.group(1), 'ok' if m.group(3) == 'bars are hidden' else 'tried' if m.group(3).startswith('a stencil') else
+                          'NO STENCIL')
+            return True
+        m = BM_FIRST.match(msg)
+        if m:
+            self.bm_first = (ts, '%s:%s' % m.group(1, 2), int(m.group(3)))
+            return True
+        m = BM_HID1.match(msg)
+        if m:
+            self.bm_hid1 = (ts, m.group(1), m.group(3))
+            return True
+        m = BM_ROOM.match(msg)
+        if m:
+            self.bm_rooms.append((m.group(1),) + tuple(int(m.group(k)) for k in range(2, 8)))
+            return True
+        m = BM_FAIL.match(msg)
+        if m:
+            self.bm_fail[m.group(1)] += 1
+            return True
+        return False
+
+    def bm_line(self):  # v3.62 HB362: None when the log has none of its lines
+        if not (self.bm_set or self.bm_ds or self.bm_first or self.bm_hid1 or self.bm_rooms or self.bm_fail):
+            return None
+        line = 'enemy bars behind bodies (v3.62): %s' % (self.bm_set or '(no start line)')
+        if self.bm_ds:
+            line += '; depth-stencil %s %s' % self.bm_ds
+        if self.bm_first:
+            line += '; first marks %s in %s (%d body(ies))' % self.bm_first
+        if self.bm_hid1:
+            line += '; first bar hidden %s (type %s, behind %s)' % self.bm_hid1
+        if self.bm_rooms:
+            hid = [sum(r[k] for r in self.bm_rooms) for k in (2, 3, 4)]
+            line += '; %d room line(s): hidden behind the player in %d frame(s), Eileen %d, Cynthia %d; whole view %d; other viewport %d' % (
+                len(self.bm_rooms), hid[0], hid[1], hid[2], sum(r[5] for r in self.bm_rooms), sum(r[6] for r in self.bm_rooms))
+        if self.bm_fail:
+            line += '; MARKS FAILED: %s' % ', '.join('%s x%d' % kv for kv in self.bm_fail.most_common())
         return line
 
     def fq_line(self):  # v3.60 FQ360: None when the log has none of its lines
@@ -2319,7 +2785,8 @@ class Session:
 
     def pv_line(self):  # v3.56 PV356: None when the log has none of its lines
         if (not self.pv_set and not self.pv and not self.pv_page and not self.pv_anom and not self.pv_f7 and not self.pv_shstock and  # v3.59 PV359
-                not self.pv_mine and not self.pv_minebad and not self.pv_minenow and not self.pv_cold and not self.pv_f7sh):  # v3.60 PV360  # v3.61 PV361
+                not self.pv_mine and not self.pv_minebad and not self.pv_minenow and not self.pv_cold and not self.pv_f7sh and  # v3.60 PV360  # v3.61 PV361
+                not self.pv_sd):  # v3.62 PV362
             return None
         if self.pv358:  # v3.58 PV358
             line = 'effects preview: Preview %s (the stock picture %s), Filter Strength %s; the pause layers %s at the start' % (
@@ -2368,6 +2835,10 @@ class Session:
             if self.pv_f7sh:
                 parts.append('F7 shadows: ' + ', '.join('%s x%d' % kv for kv in self.pv_f7sh.most_common()))
             line += '; Thermal without ghosts: ' + ', '.join(parts)
+        if self.pv_sd:  # v3.62 PV362
+            words = {'built': 'map built', 'built0': 'map with no shadow', 'gaveup': 'GAVE UP (3 failed draws)',
+                     'dofcut': 'DoF Cut-scenes: no blur on a gameplay picture'}
+            line += '; drawn shadows: ' + ', '.join('%s x%d' % (words.get(k, k), n) for k, n in self.pv_sd.most_common())
         if self.pv_lay:
             line += '; picture layers: ' + ', '.join('%s %s x%d' % (k, v, n) for (k, v), n in self.pv_lay.most_common(4))
         if self.pv_shstock:
@@ -3366,6 +3837,49 @@ class Session:
                 out += '; a portal SMALLER than its body'
         return out
 
+    def parse_hl(self, ts, msg):  # v3.62 HL362: 1 when the line was one of the holy light's
+        m = HL_START.match(msg)
+        if m:
+            self.hl_start = (m.group(1), int(m.group(2)), int(m.group(4)))
+            return 1
+        m = HL_ROOM.match(msg)
+        if m:
+            g = m.groups()
+            self.hl_rooms.append(('%s:%s' % (int(g[0], 16), g[1]), g[2], int(g[3]), bool(g[4]), int(g[5]), int(g[6]), int(g[7]),
+                                  int(g[8]), int(g[9]), int(g[10]), int(g[11]), int(g[12]), int(g[13])))
+            return 1
+        m = HL_HEAT.match(msg)
+        if m:
+            if not self.hl_heat:
+                self.hl_heat = (ts, int(m.group(1)), int(m.group(2)))
+            return 1
+        if msg.startswith(HL_NODEPTH):
+            self.hl_nodepth += 1
+            return 1
+        return 0
+
+    def hl_line(self):  # v3.62 HL362: '' when the log has none of it
+        if not (self.hl_start or self.hl_rooms or self.hl_heat or self.hl_nodepth):
+            return ''
+        out = 'holy light (v3.62): '
+        if self.hl_start:
+            out += 'HolyLook %d (%s), HolyHeat %d' % (self.hl_start[1], self.hl_start[0], self.hl_start[2])
+        else:
+            out += '(no start line)'
+        if self.hl_rooms:
+            ward = [r for r in self.hl_rooms if r[1] != 'not worn']
+            out += '; Spirit Vision: %d room visit(s) (the ward in %d%s; candles at most %d, %d of them below full detail); ' \
+                   'at most %d of %d triangles, %d over the budget' % (
+                       len(self.hl_rooms), len(ward), ', Room 302 floor seal only in %d' % sum(1 for r in ward if r[3]) if
+                       any(r[3] for r in ward) else '', max(r[4] for r in self.hl_rooms),
+                       sum(r[7] + r[8] for r in self.hl_rooms), max(r[10] for r in self.hl_rooms), self.hl_rooms[-1][11],
+                       sum(r[12] for r in self.hl_rooms))
+        if self.hl_heat:
+            out += '; Thermal Vision: candles hot from %s (%d flame(s), %d triangle(s))' % self.hl_heat
+        if self.hl_nodepth:
+            out += '; Thermal Vision: candle heat held back without the scene\'s depth'
+        return out
+
     def fadein_floor_part(self):  # v3.59 FI359: the portal on the floor, the arrivals, Spirit Vision ('' when none of it)
         out = ''
         if self.fi59:
@@ -3592,6 +4106,19 @@ class Session:
                 'texture lock guard %s (%d failed lock(s))' % (
                     g0['files_in'], g0['files_bad'], g0['nofiles'], g0['copies'], g0['rz_keep'], self.en360_arm or 'not in the log',
                     g0['arm_skip'], self.en360_tl or 'not in the log', g0['tl_fail']))
+
+    def en362_line(self):  # v3.62 EN362: pinned copies stay, the ghost originals' copies (None when none of it)
+        g = self.en362
+        if not g and self.en362_in is None:
+            return None
+        why = ', '.join('%s %d' % (k, v) for k, v in sorted(self.en362_why.items()))
+        return ('pinned copies (v3.62) %s: %d made pinned again without their original, %d kept for a later visit, %d not kept%s, '
+                '%d not made at home (pinned elsewhere); world changes kept %d; saves %d (%d cop(ies) kept, %d could not be), loads '
+                '%d (%d put back); ghost originals\' copies: %d room load(s), %d original(s), %d drawn another type, %d kept for '
+                'files, %d kept their pinned type' % (
+                    self.en362_in or 'not in the log', g['made'], g['later'], g['dropped'], ' (%s)' % why if why else '',
+                    g['away'], g['world'], g['saves'], g['s_recs'], g['s_miss'], g['loads'], g['l_recs'], g['gc_rooms'],
+                    g['gc_orig'], g['gc_drawn'], g['gc_files'], g['gc_pin']))
 
     def ef_line(self):  # v3.50 EF350: followers across saves, Enemy Pursuit (None when nothing of it is in the log)
         e = self.ef
@@ -4038,6 +4565,71 @@ class Session:
             self.pw_fault = ts
             return False
         return False
+
+    def parse_ds362(self, ts, msg):
+        """v3.62 DS362: a line of the monitor watch or the pause picture's shape; True when it was one of ours."""
+        m = MW_CHANGE.match(msg)
+        if m:
+            self.mw_changes.append((ts, m.group(1), int(m.group(2)), int(m.group(3)), float(m.group(4) or 0)))
+            return True
+        m = MW_ROW.match(msg)
+        if m:
+            self.mw_row = ('grey' if m.group(1) == 'is grey' else 'live', ts)
+            return True
+        m = MW_SAME.match(msg)
+        if m:
+            self.mw_same += 1
+            return True
+        m = MW_CHOSEN.match(msg)
+        if m and self.mw_changes:
+            self.mw_chosen.append((ts, m.group(1), m.group(2), m.group(3) == 'stays chosen', m.group(4) or ''))
+            return True
+        m = PPIC_IN.match(msg)
+        if m:
+            self.ppic = (m.group(1), m.group(2))
+            return m.group(1) != 'OFF'
+        m = PPIC_FIX.match(msg)
+        if m:
+            self.ppic_fix.append((ts,) + tuple(int(x) for x in m.groups()))
+            return True
+        m = PPIC_CAP.match(msg)
+        if m:
+            self.ppic_cap.append((ts,) + tuple(int(x) for x in m.groups()[:6]) + (m.group(7) == 'inside a pause',))
+            return True
+        return False
+
+    def ds362_lines(self):
+        """v3.62 DS362: the monitor watch's and the pause picture's summary lines (none without their lines)."""
+        out = []
+        if self.mw_changes or self.mw_row:
+            line = 'monitor watch: %d change(s) of the monitor list while the game ran' % len(self.mw_changes)
+            if self.mw_changes:
+                line += ': ' + ', '.join('%d -> %d [%s] (%s)' % (a, b, t, w) for t, w, a, b, ms in self.mw_changes[-4:])
+                worst = max(c[4] for c in self.mw_changes)
+                if worst > 50.0:
+                    line += '; SLOW: a read took %.1f ms on the game thread' % worst
+            moved = [c for c in self.mw_chosen if not c[3]]
+            if moved:
+                line += '; chosen now: ' + ', '.join('%s %s [%s]' % (lab, dev, t) for t, lab, dev, k, h in moved[-3:])
+            if self.mw_row:
+                line += '; the Monitor row %s since %s' % self.mw_row
+            if self.mw_same:
+                line += '; %d read(s) without a change' % self.mw_same
+            out.append(line)
+        if self.ppic or self.ppic_fix or self.ppic_cap:
+            line = 'pause picture: %s' % ('NOT IN (%s)' % self.ppic[0] if self.ppic and self.ppic[0] == 'OFF' else
+                                          'shape kept' if self.ppic else '(no install line)')
+            if self.ppic_fix:
+                line += '; %d time(s) shown in its own shape: %s' % (len(self.ppic_fix), ', '.join(
+                    '%dx%d at %dx%d [%s]' % (pw, ph, w, h, t) for t, pw, ph, w, h in self.ppic_fix[-3:]))
+            if self.ppic_cap:
+                inside = sum(1 for c in self.ppic_cap if c[7])
+                bad = [c for c in self.ppic_cap if (c[3] and (c[3], c[4]) != (c[1], c[2])) or (c[5] and (c[5], c[6]) != (c[1], c[2]))]
+                line += '; %d capture line(s), %d inside a pause' % (len(self.ppic_cap), inside)
+                if bad:
+                    line += '; SIZES DIFFER at %s' % ', '.join('[%s] %dx%d' % (c[0], c[1], c[2]) for c in bad[-3:])
+            out.append(line)
+        return out
 
     def padwatch_line(self):
         """v3.61 CT361: the controller hot-plug summary line (None without any of its lines)."""
@@ -4998,6 +5590,13 @@ class Session:
         if m:
             self.t60f = (int(m.group(1)), int(m.group(2)))
             return True
+        if STR_IN.match(msg):  # v3.62 FR362: the drawn height's follow while running
+            self.strrun = 'in'
+            return True
+        m = STR_BAD.match(msg)
+        if m:
+            self.strrun = ('NOT', 'StairsRunRate=0' if m.group(1) else '00534E78')
+            return False  # also a warning line
         m = T60S_IN.match(msg)  # v3.61 FR361: the stairs site
         if m:
             self.t60s = (int(m.group(1)), int(m.group(2)))
@@ -5020,11 +5619,18 @@ class Session:
             self.cr = tuple('fast' if x == 'at the gameplay rate' else '30' for x in g[:3]) + (int(g[3]), int(g[4]))
             if g[5]:  # v3.61 FR361
                 self.cr_lead = 'on' if g[5].startswith('the old shot moves on') else 'off'
+            m62 = CR_IN62.search(msg)  # v3.62 FR362
+            if m62:
+                self.cr62 = ('first' if m62.group(1) == 'at its first picture' else 'v3.61',
+                             'own motion' if m62.group(2).startswith('also') else 'v3.61')
             return True
         m = T60S_ROOM.match(msg)  # v3.61 FR361: the stairs line (a room's deepest drawn-height dip)
         if m:
             g = m.groups()
             self.t60s_rooms.append((ts, g[0], g[1], int(g[2]), int(g[3]), int(g[4])))
+            m62 = T60S_ROOM62.search(msg)  # v3.62 FR362: how far the drawn height trailed the steps
+            if m62:
+                self.str_rooms.append((ts, g[0], g[1], int(m62.group(1)), int(m62.group(2)), int(m62.group(3)), int(g[4])))
             return True
         if CR_OFF.match(msg):
             self.cr = 'off'
@@ -5041,6 +5647,10 @@ class Session:
             if ml:
                 self.cr_leads[0] += int(ml.group(1))
                 self.cr_leads[1] += int(ml.group(2))
+            m62 = CR_END62.search(msg)  # v3.62 FR362
+            if m62:
+                q = m62.groups()
+                self.cr62_ends.append((ts, int(q[0]), int(q[1]), int(q[2]), float(q[3]), int(q[4])))
             return True
         m = CR_CUT.match(msg)
         if m:
@@ -5048,6 +5658,13 @@ class Session:
             ml = CR_CUT_LEAD.search(msg)  # v3.61 FR361
             if ml and ml.group(2):
                 self.cr_cut_holds[ml.group(2)] = self.cr_cut_holds.get(ml.group(2), 0) + 1
+            m62 = CR_CUT62.search(msg)  # v3.62 FR362
+            if m62:
+                if float(m62.group(1)) < 0.0:
+                    self.cr62_cuts[0] += 1
+                self.cr62_lead = max(self.cr62_lead, float(m62.group(2)))
+            if CR_CUT_REL in msg:
+                self.cr62_cuts[1] += 1
             return True
         return False
 
@@ -5115,7 +5732,33 @@ class Session:
                 self.cr_lead, self.cr_leads[0], self.cr_leads[1])
             if self.cr_cut_holds:
                 line += ' (%s)' % ', '.join('%s %d' % kv for kv in sorted(self.cr_cut_holds.items()))
+        if self.cr62 or self.cr62_ends:  # v3.62 FR362
+            line += '; v3.62: pairs judged %s, actors %s' % (self.cr62 if self.cr62 else ('?', '?'))
+            if self.cr62_ends:
+                tick = max(self.cr62_ends, key=lambda e: e[4])
+                line += ', %d early picture(s) kept on the old shot, %d own-motion jump(s), %d actor(s) held in leads, the longest ' \
+                        'tick %.1f ms [%s], the stream at most %d ms behind' % (
+                            sum(e[1] for e in self.cr62_ends), sum(e[2] for e in self.cr62_ends), sum(e[3] for e in self.cr62_ends),
+                            tick[4], tick[0], max(e[5] for e in self.cr62_ends))
+                if tick[4] > CR_TICK_MS:
+                    line += '; CHECK: a tick over %d ms in a scene (a hitch: the stream caught up after it)' % CR_TICK_MS
+            if any(self.cr62_cuts) or self.cr62_lead:
+                line += '; [v] %d cut(s) first drawn before their frame, %d own-motion line(s), the largest camera lead %.1f u' % (
+                    self.cr62_cuts[0], self.cr62_cuts[1], self.cr62_lead)
         return line
+
+    def fr362_line(self):
+        """v3.62 FR362: the drawn height's follow while running and the stairs lines' trailing figures (None without them)."""
+        if not (self.strrun or self.str_rooms):
+            return None
+        parts = []
+        if self.strrun:
+            parts.append('running follow site NOT in (%s)' % self.strrun[1] if self.strrun != 'in' else 'running follow site in')
+        if self.str_rooms:
+            far = max(self.str_rooms, key=lambda r: r[3])
+            parts.append('stairs: the drawn height trailed at most %d u in %s:%s at %d [%s], %d snap(s) in %d room line(s)' % (
+                far[3], far[1], far[2].zfill(2), far[6], far[0], sum(r[5] for r in self.str_rooms), len(self.str_rooms)))
+        return '  frame rate v3.62: ' + '; '.join(parts)
 
     def frg_line(self):
         """v3.56 FR356: the rate guard's summary line (None without any of its lines)."""
@@ -5152,6 +5795,105 @@ class Session:
                 line += '; final-room sites NOT in (%s)' % self.t60f[1]
             else:
                 line += '; final-room sites %d/%d' % self.t60f
+        return line
+
+    def parse_hy(self, ts, msg):
+        """v3.62 HY362: Henry's first-person body (hbody.inc). True = consumed."""
+        h = self.hy
+        m = HY_HOST.match(msg)
+        if m:
+            h['host'] = (ts, m.group(1), m.group(2), int(m.group(3)), m.group(4), int(m.group(5)))
+            return True
+        m = HY_PE.match(msg)
+        if m:
+            h['pe'] = (m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)), m.group(5))
+            return True
+        m = HY_NATIVE.match(msg)
+        if m:
+            h['native'] = (ts, m.group(1))
+            return True
+        m = HY_BUILT.match(msg)
+        if m:
+            h['built'] += 1
+            h['how'], h['bones'] = m.group(1), int(m.group(2))
+            return True
+        m = HY_END.match(msg)
+        if m:
+            h['ends'][m.group(1)] = h['ends'].get(m.group(1), 0) + 1
+            return True
+        m = HY_REL.match(msg)
+        if m:
+            h['rel'][m.group(1)] = h['rel'].get(m.group(1), 0) + 1
+            return True
+        m = HY_SHOW.match(msg)
+        if m:
+            if m.group(2):
+                h['hidden'][m.group(2)] = h['hidden'].get(m.group(2), 0) + 1
+            else:
+                h['shown'] += 1
+            return True
+        m = HY_WAIT.match(msg)
+        if m:
+            h['waits'].append((ts, m.group(1)))
+            return True
+        if HY_ARENA.match(msg):
+            h['arena'] += 1
+            return True
+        m = HY_VISIT.match(msg)
+        if m:
+            h['visits'] += 1
+            for i, g in enumerate((1, 3, 4, 5, 6, 7, 8)):
+                h['vt'][i] += int(m.group(g))
+            h['push'] = max(h['push'], float(m.group(9)))
+            return True
+        m = HY_SET.match(msg)
+        if m:
+            h['sets'].append((ts,) + m.groups())
+            return True
+        if HY_STAGE.match(msg):
+            h['stage'] += 1
+            return True
+        return False
+
+    def hy_line(self):
+        """v3.62 HY362: the Henry's body summary line (None without any of its lines)."""
+        h = self.hy
+        if not (h['host'] or h['built'] or h['visits'] or h['waits'] or h['anom']):
+            return None
+        line = "  henry's body: "
+        if h['host']:
+            ts, host, when, offer, pe, row = h['host']
+            line += 'host %s (%s) [%s]; offer %d%s; Playable Eileen %s; HenryBody %d' % (
+                host, when, ts, offer, '' if offer & 4 else ' (NO bit 4)', pe, row)
+        else:
+            line += '(no host line)'
+        if h['pe']:
+            v, yv, dec, y, bit = h['pe']
+            line += '; PE v%s yield v%d decided %d yield %d (bit 4 %s)' % (v, yv, dec, y, bit)
+        if h['native']:
+            line += '; own sites in [%s]' % h['native'][0]
+        line += '; built %d' % h['built']
+        if h['how']:
+            line += ' (%s, %d bones)' % (h['how'], h['bones'])
+        if h['ends']:
+            line += '; ends: ' + ', '.join('%s %d' % kv for kv in sorted(h['ends'].items()))
+        if h['rel']:
+            line += '; PE releases: ' + ', '.join('release(%s) %d' % kv for kv in sorted(h['rel'].items()))
+        if h['shown'] or h['hidden']:
+            line += '; shown %d time(s), hidden: %s' % (h['shown'], ', '.join('%s %d' % kv for kv in sorted(h['hidden'].items())) or 'never')
+        if h['visits']:
+            t = h['vt']
+            line += ('; %d visit line(s), %d s: built %d, shown %d tick(s), hidden %d, walking %d, head folds %d, eye ahead <= %.1f' %
+                     (h['visits'], t[0], t[1], t[2], t[3], t[4], t[5], h['push']))
+        if h['stage'] or h['arena']:
+            line += '; stage-list lines %d (arena full %d)' % (h['stage'] + h['arena'], h['arena'])
+        if h['waits']:
+            line += '; %d wait(s), last: %s [%s]' % (len(h['waits']), h['waits'][-1][1], h['waits'][-1][0])
+        if h['sets']:
+            line += '; %d change(s): %s' % (len(h['sets']), ', '.join('%s %s -> %s (%s) [%s]' % (k, o, n, w, ts)
+                                                                       for ts, k, o, n, w in h['sets'][-4:]))
+        if h['anom']:
+            line += '; %d ANOMALY line(s)' % h['anom']
         return line
 
     def r302_line(self):
@@ -5249,6 +5991,8 @@ class Session:
             self.add_group(self.anomalies, norm(body), ts, body)
             if body.startswith('room 302: '):  # v3.50 R302
                 self.r3_anom += 1
+                if body.startswith("room 302: henry's body: "):  # v3.62 HY362
+                    self.hy['anom'] += 1
             if body.startswith('regeneration: '):  # v3.47 RG347
                 self.rg_anom += 1
             if EN360_ARM_SKIP.match(body):  # v3.60 EN360
@@ -5531,6 +6275,9 @@ class Session:
                 if not self.rb_bad:
                     self.rb_bad = (ts, m.group(1))
                 return
+        if msg.startswith('screen effects: Thermal Vision: '):  # v3.62 TS362 (before v3.59's: its own lines only)
+            if self.parse_ts362(ts, msg):
+                return
         if msg.startswith('screen effects: Thermal Vision: '):  # v3.59 TV359
             if self.parse_tv(ts, msg):
                 return
@@ -5538,6 +6285,9 @@ class Session:
         if m:
             self.gx_heart = (m.group(1), int(m.group(2)))
             return
+        if msg.startswith(('screen effects: Spirit Vision holy light', 'screen effects: Holy Candles under Thermal Vision')):
+            if self.parse_hl(ts, msg):  # v3.62 HL362
+                return
         if msg.startswith(('screen effects: Thermal Vision: ', 'screen effects: the pause closed')):  # v3.61 TS361
             if self.parse_ts361(ts, msg):
                 return
@@ -5557,6 +6307,7 @@ class Session:
                            "screen effects: F7", "screen effects: the picture's ",  # v3.59 PV359
                            "screen effects: your F7 picture ", "screen effects: your preview picture ",  # v3.60 PV360
                            "screen effects: the pause's ghosts ",  # v3.61 PV361
+                           "screen effects: the preview's drawn shadows ", "depth of field: the Screen Effects preview: no blur here",  # v3.62 PV362
                            "screen effects: the Shadows page's preview: Preview ")):
             if self.parse_pv(ts, msg):
                 return
@@ -5571,9 +6322,18 @@ class Session:
                 self.fx_pic[3] += 1
                 self.fx_pic[4] = max(self.fx_pic[4], round(float(m.group(4)) + float(m.group(5)) + float(m.group(6)), 2))
                 return
+        if msg.startswith('spirit key: '):  # v3.62 SK362
+            self.parse_sk(ts, msg)
+            return
+        if msg.startswith('menus wide: '):  # v3.62 MN362
+            self.parse_mw(ts, msg)
+            return
         if msg.startswith('widescreen: '):  # v3.61 WS361
             self.parse_ws(ts, msg)
             return
+        if msg.startswith(('wander ', 'enemies: wander watch', 'frame rate: AI362')) or ' faces you as it comes in ' in msg:  # v3.62 AI362
+            if self.parse_wa(msg):
+                return
         if msg.startswith('window views: '):  # v3.41 VW341
             m = VW_VIEW.match(msg)
             if m:
@@ -5942,6 +6702,11 @@ class Session:
             if m:
                 self.sh_vram = max(self.sh_vram, float(m.group(1)))
                 return
+        if msg.startswith(('hud bars: bars behind bodies', 'hud bars: the depth-stencil is', 'hud bars: first body marks',  # v3.62 HB362
+                           'hud bars: first bar behind a body', 'hud bars: the body marks')) or (
+                msg.startswith('hud bars: room ') and ': body marks in ' in msg):
+            if self.parse_bm(ts, msg):
+                return
         if msg.startswith(('hud bars: filter themes', 'hud bars: the enemy bars wear', 'hud bars: Thermal Vision: ',  # v3.59 FT359
                            'hud bars: room ', 'hud bars: bar look ')) and self.parse_ft(ts, msg):  # v3.60 HB360: + the bar look
             return
@@ -6108,6 +6873,53 @@ class Session:
             if m:
                 self.ef_site, self.ef_mode = m.group(1), m.group(2)
                 return
+        if msg.startswith(('enemies: pinned copies', 'randomizer: monsters: ghost copies: ')):  # v3.62 EN362
+            g2 = self.en362
+            m = EN362_MADE.match(msg)
+            if m:
+                g2['made'] += 1
+                return
+            if EN362_LATER.match(msg):
+                g2['later'] += 1
+                return
+            m = EN362_DROP.match(msg)
+            if m:
+                g2['dropped'] += 1
+                w = m.group(3)
+                self.en362_why['all 18 pins in use' if '18 pins' in w else 'pin gone' if 'pin is gone' in w
+                               else 'another type' if 'another type' in w else 'no pin there' if 'another room' in w else w] += 1
+                return
+            m = EN362_AWAY.match(msg)
+            if m:
+                g2['away'] += int(m.group(2))
+                return
+            m = EN362_WORLD.match(msg)
+            if m:
+                g2['world'] += int(m.group(1))
+                return
+            m = EN362_SAVE.match(msg)
+            if m:
+                g2['saves'] += 1
+                g2['s_recs'] += int(m.group(1))
+                return
+            m = EN362_SAVEMISS.match(msg)
+            if m:
+                g2['s_miss'] += int(m.group(1))
+                return
+            m = EN362_LOAD.match(msg)
+            if m:
+                g2['loads'] += 1
+                g2['l_recs'] += int(m.group(1))
+                return
+            if EN362_IN.match(msg):
+                self.en362_in = 'off' if 'PinnedCopiesStay=0' in msg else 'in'
+                return
+            m = EN362_GC.match(msg)
+            if m:
+                g2['gc_rooms'] += 1
+                g2['gc_orig'] += int(m.group(2)); g2['gc_drawn'] += int(m.group(3))
+                g2['gc_files'] += int(m.group(4)); g2['gc_pin'] += int(m.group(5))
+                return
         if msg.startswith(('enemies: ', 'textures: ', 'randomizer: monsters: copies: ')):  # v3.60 EN360
             m = EN360_FILES.match(msg)
             if m:
@@ -6252,12 +7064,17 @@ class Session:
         if msg.startswith('omni: '):  # v3.46 OM346
             if self.parse_omni(ts, msg):
                 return
+        if msg.startswith(('monitor: ', 'pause picture: ')):  # v3.62 DS362
+            if self.parse_ds362(ts, msg):
+                return
         if msg.startswith('pad watch: '):  # v3.61 CT361
             if self.parse_padwatch(ts, msg):
                 return
         if msg.startswith(('regeneration: ', 'life steal: ', 'settings: [Gameplay] Regen')):  # v3.47 RG347
             if self.parse_regen(ts, msg):
                 return
+        if msg.startswith("henry's body: ") and self.parse_hy(ts, msg):  # v3.62 HY362
+            return
         if msg.startswith(('room 302', 'settings: [Room302] ')):  # v3.50 R302
             if self.parse_r302(ts, msg):
                 return
@@ -6707,6 +7524,9 @@ class Session:
         line = self.ft_line()  # v3.59 FT359: the enemy bars' looks under the special filters
         if line:
             say('  ' + line)
+        line = self.bm_line()  # v3.62 HB362: the enemy bars behind the bodies
+        if line:
+            say('  ' + line)
         if self.hb_cm42:  # v3.42 SM342: Curse Meter Off / On; Refined never draws the player's ring
             t, who, why = self.hb_pe_ring or ('', '', '')
             line = "  player curse ring: never drawn by Refined (v3.42 Curse Meter Off / On: companion Eileen's ring only); %s" % (
@@ -6743,12 +7563,24 @@ class Session:
         if self.gx_heart:  # v3.61 GX361
             say("  Spirit Vision hauntings' hearts (v3.61): %s (SpiritHeartFill %d)" % (
                 'filled dark red / black' if self.gx_heart[0] == 'filled' else "v3.60's black disc and rim ring", self.gx_heart[1]))
+        line = self.hl_line()  # v3.62 HL362: the medallion's ward, the candles' flames (Spirit Vision), their heat (Thermal)
+        if line:
+            say('  ' + line)
         line = self.ts361_line()  # v3.61 TS361: the prints as the body part, where they lie, the pause's closing frame
+        if line:
+            say('  ' + line)
+        line = self.ts362_line()  # v3.62 TS362: prints behind see-through models, the play clock
         if line:
             say('  ' + line)
         line = self.fq_line()  # v3.60 FQ360: the filter rules (the end of a session, the floor) and Item Shine's see-through
         if line:
             say('  ' + line)
+        line = self.sk_line()  # v3.62 SK362: the Spirit Vision key
+        if line:
+            say('  ' + line[:600 if not full else 3000])
+        line = self.mw_line()  # v3.62 MN362: wide menus (ambient sides, the 4:3 title / Options backdrop)
+        if line:
+            say('  ' + line[:600 if not full else 3000])
         line = self.ws_line()  # v3.61 WS361: widescreen cut-scenes and Room 302's wide look-out
         if line:
             say('  ' + line[:600 if not full else 3000])
@@ -6883,6 +7715,8 @@ class Session:
         line = self.padwatch_line()  # v3.61 CT361: controller hot-plug
         if line:
             say(line)
+        for line in self.ds362_lines():  # v3.62 DS362: the monitor watch, the pause picture's shape
+            say(line)
         # v3.47 RG347: Regeneration
         line = self.regen_line()
         if line:
@@ -6906,6 +7740,9 @@ class Session:
         line = self.r302_line()  # v3.50 R302: Room 302's look and walk
         if line:
             say(line)
+        line = self.hy_line()  # v3.62 HY362: Henry's first-person body
+        if line:
+            say(line)
         line = self.frg_line()  # v3.56 FR356: the rate guard and the final room's sites
         if line:
             say(line)
@@ -6913,6 +7750,9 @@ class Session:
         if line:
             say(line)
         line = self.fr361_line()  # v3.61 FR361: the stairs site and the Typewriter's pace
+        if line:
+            say(line)
+        line = self.fr362_line()  # v3.62 FR362: the drawn height's follow while running
         if line:
             say(line)
         # v3.38 EN338: Enemies Follow
@@ -6941,6 +7781,9 @@ class Session:
         line = self.ef_line()  # v3.50 EF350
         if line:
             say('  ' + line)
+        line = self.wa_line()  # v3.62 AI362
+        if line:
+            say('  ' + line)
         line = self.ec360_line()  # v3.60 EF360
         if line:
             say('  ' + line)
@@ -6948,6 +7791,9 @@ class Session:
         if line:
             say('  ' + line)
         line = self.en360_line()  # v3.60 EN360 (v3.60 MERGE: after EF360's line)
+        if line:
+            say('  ' + line)
+        line = self.en362_line()  # v3.62 EN362
         if line:
             say('  ' + line)
         line = self.er_line()  # v3.56 ER356

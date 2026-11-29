@@ -11,7 +11,9 @@
 //    soul fire's anchor (ThBodiesAnchor).
 // v3.61 TS361 (staging/v361_feedback/w3_thermal/PLAN.md): 5. the print atlas (each shape's parts, size, hot middle, fade
 //    levels, palette, mips, quad corners, toe-out, the bone scale); 6. the pause's closing frame (ThCopyDrawnNow).
-//    --atlas <file> writes the atlas for tools\ts361_prints_mockup.py.
+//    --atlas <file> writes the atlas for tools\ts361_prints_mockup.py (and tools\ts362_prints_mockup.py).
+// v3.62 TS362 (staging/v362_feedback/w5_thermal/PLAN.md): 8. prints behind see-through models (TpPrintShown) and their play
+//    clock (TpClockRuns / TpClockStep at 30, 60 and 180 fps; the ring forgotten: TpForgetWhy).
 // Build and run: test\build_thermal_test.cmd (cl /O2 x86, as build.cmd).
 #define _CRT_SECURE_NO_WARNINGS  // v3.61 TS361: the messages' sprintf, the dumps' fopen
 #include <stdio.h>
@@ -710,6 +712,56 @@ static void TestAnchor(void)
     printf("anchor: the stride prints' limb pick and the limb rule's facts checked\n");
 }
 
+// v3.62 TS362 (Issues 3 and 4): prints behind see-through models; the play clock (stands in the pause and menus)
+static void TestSeeClock(void)
+{
+    double c = TP_CLOCK_START, real = 0.0, age;
+    int b, d, s, n = 0, k, ph;
+    for (b = 0; b < 2; ++b)
+        for (d = 0; d < 2; ++d)
+            for (s = 0; s < 2; ++s) n += TpPrintShown(b, d, s);
+    Check(n == 5 && TpPrintShown(0, 0, 0) && TpPrintShown(0, 1, 0), "a clear ray: always drawn (as v3.61)");
+    Check(TpPrintShown(1, 1, 1), "behind collision, the scene's depth used, the key on: drawn (the depth hides it behind a drawn wall)");
+    Check(!TpPrintShown(1, 0, 1), "behind collision, no scene depth this frame (no grid hook, no projection, the fallback look): hidden");
+    Check(!TpPrintShown(1, 1, 0), "ThermalPrintSeeThrough=0: collision hides, as v3.61");
+    // the clock: phases 0 (play) and 1 (a real-time cut-scene) run; 2 (the pause, menus) and outside the game it stands
+    Check(TpClockRuns(1, 0, 0) && TpClockRuns(1, 0, 1), "play and real-time cut-scenes: the clock runs");
+    Check(!TpClockRuns(1, 0, 2), "phase 2 (the pause, the map, items, Options, the examine text): it stands");
+    Check(!TpClockRuns(0, 0, 0) && !TpClockRuns(1, 1, 0) && !TpClockRuns(1, 0, 3) && !TpClockRuns(1, 0, -1),
+          "outside the running game, at the end of a session, an unknown phase: it stands");
+    Check(TpClockStep(5.0, 0.016, 1) == 5.0 + 0.016 && TpClockStep(5.0, 0.016, 0) == 5.0, "a frame adds its time only while it runs");
+    Check(TpClockStep(5.0, 3.0, 1) == 5.0 + TP_CLOCK_MAXDT, "a hitch or a load adds at most TP_CLOCK_MAXDT");
+    Check(TpClockStep(5.0, -1.0, 1) == 5.0 && TpClockStep(5.0, sqrt(-1.0), 1) == 5.0 && TpClockStep(5.0, 0.0, 1) == 5.0,
+          "a backwards, broken or zero step adds nothing (the clock never goes back)");
+    Check(TP_CLOCK_START > 0.0, "the clock starts above 0 (t0 0 = an empty slot)");
+    {   // a print made at play second 4, then a 30 s pause, then play: at 180 fps its age is 4 s of play later, as at 30 fps
+        const double rates[3] = { 30.0, 60.0, 180.0 };
+        int r, ok = 1;
+        for (r = 0; r < 3; ++r) {
+            const double dt = 1.0 / rates[r];
+            double t0 = 0.0;
+            c = TP_CLOCK_START, real = 0.0;
+            for (k = 0; real < 38.0 - 1e-9; ++k) {
+                ph = real < 8.0 || real >= 30.0 ? 0 : 2;  // play 0 .. 8 s, the pause 8 .. 30 s, play again 30 .. 38 s
+                if (k == (int)(4.0 * rates[r] + 0.5)) t0 = c;  // the print, at 4 s of play
+                c = TpClockStep(c, dt, TpClockRuns(1, 0, ph));
+                real += dt;
+            }
+            age = c - t0;  // 4 s before the pause + 8 s after = 12 s of play (TP_LIFE_S: just faded out)
+            if (fabs(age - 12.0) > 2.0 * dt) ok = 0;
+        }
+        Check(ok, "a print 4 s old when paused for 22 s is 12 s old after 8 s more play (30, 60, 180 fps alike)");
+    }
+    // the ring forgotten: the session left play, its end, a save applied, another stage; rooms of a stage keep it
+    Check(TpForgetWhy(1, 0, 0, 5, 5) == TPF_KEEP && TpForgetWhy(1, 0, 0, 5, -1) == TPF_KEEP, "play in one stage (or the first tick): kept");
+    Check(TpForgetWhy(0, 0, 0, 5, 5) == TPF_LEFT, "the title / not the running game: forgotten");
+    Check(TpForgetWhy(1, 1, 0, 5, 5) == TPF_END, "Game Over, the ending's results: forgotten");
+    Check(TpForgetWhy(1, 0, 1, 5, 5) == TPF_LOAD && TpForgetWhy(1, 0, 2, 5, 5) == TPF_LOAD, "a Load Game / Quick Load / Continue applied: forgotten");
+    Check(TpForgetWhy(1, 0, 0, 1, 5) == TPF_STAGE, "Room 302 <-> a world (another stage): forgotten");
+    Check(kTpfName[TPF_KEEP] && kTpfName[TPF_STAGE] && TPF_N == 5, "every reason has a name");
+    printf("see-through and the play clock: the draw rule, the clock at 30 / 60 / 180 fps and the forget rule checked\n");
+}
+
 // --atlas <file>: the atlas' base level (TPA_W x TPA_H texels, BGRA bytes, rows top down) and <file>.txt (each shape's
 // rect, each gait's shape and scale, the fade constants) for tools\ts361_prints_mockup.py
 static int AtlasDump(const char *path)
@@ -800,6 +852,7 @@ int main(int argc, char **argv)
     TestAtlas();  // v3.61 TS361
     TestUnpause();
     TestAnchor();
+    TestSeeClock();  // v3.62 TS362
     free(g_taAtlas);
     printf("%s: %d checks, %d failed\n", g_fail ? "FAILED" : "all passed", g_n, g_fail);
     return g_fail ? 1 : 0;

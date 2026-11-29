@@ -13,7 +13,7 @@
 #include "../src/ol_words.h"
 #include "../src/vlines_sim.h"
 
-#define VL_ROWS 100  // as src\vlines.inc
+#define VL_ROWS 120  // as src\vlines.inc  // v3.62 HY362: 100 -> 120
 #define VL_VMAX 16
 
 static int g_fail, g_n;
@@ -164,7 +164,8 @@ static void TestCoverage(void)
             ++exempt[ex];
             continue;
         }
-        if ((kWords[i].text[0] >= '0' && kWords[i].text[0] <= '9') || !strcmp(kWords[i].text, "...")) {
+        if ((kWords[i].text[0] >= '0' && kWords[i].text[0] <= '9') || !strcmp(kWords[i].text, "...") ||
+            (kWords[i].text[0] == '-' && kWords[i].text[1] >= '0' && kWords[i].text[1] <= '9')) {  // v3.62 HY362: a negative number (Body Down -10 / -5) too
             sprintf_s(want, sizeof want, "%.*s_VD_%s", (int)(v - n), n, v + 3);
             if (!Has(want)) ++numbers;  // a number keeps the row's line (the row names its scale)
             else ++lines;

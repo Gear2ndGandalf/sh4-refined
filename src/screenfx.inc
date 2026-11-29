@@ -358,6 +358,8 @@ static void PvFsGrab(void *dev, int f);                // FxPass: Filter Strengt
 static void PvFsMix(void *dev);                        // FxPass / GvPass: ... laid back over the filter (before the heat / ghosts)
 static int __cdecl PvFsIn(BYTE *cfg, int count);       // Effects > Filter Strength (look.inc: grey with Filter None)
 static void PvColdOver(int where, int back);           // v3.61 PV361: under Thermal the picture's ghosts filled in, before the filter
+static void PvShadowOver(int back);                    // v3.62 PV362: a still picture's bodies' shadows, before the filter (preview.inc)
+static void PvShadowTag(unsigned char *hdr);           // v3.62 PV362: FxPrevWrite: the frame's real-time shadows recorded in the header
 
 typedef struct {
     BYTE tech, vigTex, specks, pad;
@@ -1812,15 +1814,19 @@ static void FxUnpauseNote(void)
         LogAnomaly("thermal", "the first live frame after a pause has no heat body (stage %d room %X, picture %d)",
                    *(volatile int *)0xFD5A90, *(volatile int *)0xFD5A94, pic);
 }
+static void TpClockTick(void);  // v3.62 TS362 (Issue 4): the footprints' play clock (below, with the footprints)
+static void SkSceneDraw(void);  // v3.62 SK362: spiritkey.inc (the Spirit Vision key's flash, over the filtered scene)
 static void FxSceneFrame(void)
 {
     static int s_prev[5] = { -1, -1, -1, -1, -1 }, s_logs;
     const int capture = *(volatile int *)0x12E3E2C == 1 && *(volatile int *)0x1236D4C == 6;
+    TpClockTick();  // v3.62 TS362: every frame of the HUD call (play, the pause, menus), before any print is stepped or drawn
     if (!g_fxOn) return;
     if (g_fx[FX_FILTER] <= 0) {  // no filter: only the clean grabs (PreviewKey; a pause preview is not needed)
         if (capture) g_fxCopyLook = -1, FxCaptureClean(), PvCapture();  // v3.56 PV356: + the look layers (preview.inc)
         else FxPreviewKeyFrame();
         PpScene(capture);  // v3.43 PP343
+        if (!capture) SkSceneDraw();  // v3.62 SK362: the key's flash (never into the overlay copy)
         return;
     }
     FxEndNote();  // v3.60 FQ360: the end of a session's line (no filter there)
@@ -1851,6 +1857,7 @@ static void FxSceneFrame(void)
     PpScene(0);  // v3.43 PP343
     FxUnpauseNote();  // v3.61 TS361 (QA 9)
     if (FxSceneGate()) FxPass(1);
+    SkSceneDraw();  // v3.62 SK362: the Spirit Vision key's flash, after the filter and its bodies (before Item Shine and the HUD)
 }
 
 // 0x55AC29 (right after the stock post pass `call 55A260` at 0x55AC24, which stays stock): `mov eax,[6E7D94h]` (5 bytes)
@@ -2024,6 +2031,7 @@ static void __cdecl FxBackdropFrame(void)
     }
 }
 static const DWORD g_fnCopyDraw = 0x55A8C0;
+static void __cdecl PicCopyFix(void);  // v3.62 DS362: pausepic.inc (the picture again in its own shape after a size change)
 static __declspec(naked) void hkFxCopyDraw(void)  // 55AE31 / 55AE44: was `call 55A8C0` (one argument, the caller pops it)
 {
     __asm {
@@ -2032,6 +2040,7 @@ static __declspec(naked) void hkFxCopyDraw(void)  // 55AE31 / 55AE44: was `call 
         add esp, 4
         pushad
         pushfd
+        call PicCopyFix  // v3.62 DS362: before the filter-changed picture (it fills its own)
         call FxBackdropFrame
         popfd
         popad
@@ -2105,6 +2114,7 @@ static void __cdecl FxBackdropC(void)
         g_fxPrevDrew = 1;
         g_fxPrevPause = pause;  // v3.44 DF344
         PvColdOver(0, coldBack);  // v3.61 PV361 (issue 6): Thermal: the picture's ghosts filled in, before the filter (preview.inc)
+        PvShadowOver(coldBack);  // v3.62 PV362 (QA 14): a still picture's bodies' shadows at Edge / Darkness, before DoF and the filter
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int s_logged;
         if (!s_logged++) Log("screen effects: the preview picture draw faulted (logged once)");
@@ -2310,6 +2320,7 @@ static int FxPrevWrite(const char *path, const DWORD *out, UINT ow, UINT oh, UIN
     hdr[25] = 0x000000FFu;
     hdr[27] = 0x1000;                // TEXTURE
     PvlPicTag((unsigned char *)hdr, PvPicStampNext());  // v3.59 PV359: "PV59" + a stamp in dwReserved1[0..1] (its layer files carry it)
+    PvShadowTag((unsigned char *)hdr);  // v3.62 PV362: "PVSH" + whether this frame holds the game's shadows (dwReserved1[2..3])
     if (PvWriteRefused(path, f7)) {  // v3.58 PV358: PreviewImage names the stock picture: F7 / the auto-capture never replace it
         static int s_logged;      // v3.60 PV360: nor the user's F7 set or its backup (PvWriteRefused)
         if (!s_logged++) Log("screen effects: preview picture %s is one of the preview's own files (the shipped stock picture or your F7 "
@@ -2509,6 +2520,7 @@ static void FxPreviewNoise(void)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }
+static void PicFrameEnd(void);  // v3.62 DS362: pausepic.inc (a capture's shape; the pause picture's chain in the log)
 static void __cdecl FxAfterPost(void)
 {
     if (g_fxOn) {
@@ -2520,6 +2532,7 @@ static void __cdecl FxAfterPost(void)
             FxPass(2);                                    // when the scene pass did not run in it (G3; the clean grabs
         }                                                 // are taken there, FxCaptureClean)
     }
+    PicFrameEnd();  // v3.62 DS362: a capture in this frame (0x55AC0C ran): its shape (before g_fxFrame moves on)
     ShFrameEnd();  // v3.40 SH340: the pause picture's frame, the Shadows preview's copies (before g_fxFrame moves on)
     PvFrameEnd();  // v3.56 PV356: the Effects preview's page open / close, its layers at a pause's end (preview.inc)
     PerfFrame(1);  // v3.37 CP337: the performance overlay, over the finished frame (perfhud.inc)
@@ -4042,7 +4055,7 @@ static const float kSvOrbA[3] = { 1.0f, 0.92f, 0.60f }, kSvOrbB[3] = { 1.0f, 1.0
 typedef struct { float x, y, z, rhw, rx, ry, cs, sn, rgb[3], a; int cell, add; } SvSpr;
 typedef struct { DWORD key; int kind, pal, flare, own; float c[3], R, Rs, Pm, y0, y1, k, dist;
                  int nb, down, noVeins; float kv, reach, reachT, bone[SV_BONES][3]; const BYTE *ghost; } SvSrc;  // v3.26.0: the matched ghost task (INSP326-011)  // v3.23.0: the ghost's bones, the veins' state
-typedef struct { DWORD key; int kind; float t0, phase; LONG seen; } SvOwn;
+typedef struct { DWORD key; int kind; float t0, phase; LONG seen; float flareK, hlPhase, hlLast; } SvOwn;  // v3.62 HL362: + a candle's smoothed flare, ripple phase, last clock (holy.inc)
 typedef struct {
     DWORD key;
     int kind, pal, cell, ember, live;
@@ -4137,6 +4150,7 @@ static int SvOwner(DWORD key, int kind, float now)
             if (g_svOwn[i].seen < oldest) oldest = g_svOwn[i].seen, best = i;
         }
         i = best;
+        memset(&g_svOwn[i], 0, sizeof g_svOwn[i]);  // v3.62 HL362: a reused slot starts clean (holy.inc's fields)
         g_svOwn[i].key = key;
         g_svOwn[i].kind = kind;
         g_svOwn[i].t0 = now;
@@ -4344,6 +4358,7 @@ static void SvAuraSources(float now, float dt)
         memcpy(s.c, p, 12);
         s.R = SV_HOLY_VR;
         s.k = fade;
+        s.kv = fade;  // v3.62 HL362: the burn fade alone (holy.inc: the pillar's height; kv is the hauntings' veins only)
         cand[nc] = s;
         cd[nc] = (p[0] - pp[0]) * (p[0] - pp[0]) + (p[1] - pp[1]) * (p[1] - pp[1]) + (p[2] - pp[2]) * (p[2] - pp[2]);
         if (!_finite(cd[nc])) cd[nc] = 3.0e38f;
@@ -4393,6 +4408,7 @@ static void SvAuraSources(float now, float dt)
         }
     }
 }
+#include "holy.inc"  // v3.62 HL362: the Saint Medallion's ward and the Holy Candle's flame (holy_sim.h; before the pool: g_hlLook)
 // ---- the particle pool: ash / embers (hauntings), orbs (holy); owners = the SV_OWNERS nearest sources
 #define SV_RND(n) FxRnd(h + (DWORD)(n) * 0x632BE5ABu)
 static void SvPtSpawn(SvPt *p, const SvSrc *s, float now)
@@ -4470,7 +4486,7 @@ static void SvPtStep(float now, float dt)
     }
     for (j = 0; j < owners; ++j) {  // top each owner up to its population (at most 2 new a frame each)
         const SvSrc *s = &g_svSrc[j];
-        const int base = s->kind == SVS_HAUNT ? SV_ASH_N : SV_ORB_N + (int)(FxHash(s->key) % 5u);
+        const int base = s->kind == SVS_HAUNT ? SV_ASH_N : g_hlLook ? 0 : SV_ORB_N + (int)(FxHash(s->key) % 5u);  // v3.62 HL362: no orbs (holy.inc's motes / sparks)
         int want = (int)((float)base * FxSat(s->k * 1.5f) + 0.5f) - cnt[j], spawn = 2;
         for (i = 0; i < SV_PT_MAX && want > 0 && spawn > 0; ++i)
             if (!g_svPt[i].live) {
@@ -4556,9 +4572,10 @@ static void SvAuraFrame(const Viewport8 *vp, float now, float dt, int eyeOk)
         if (!s_scaleBad++) Log("screen effects: Spirit Vision auras: no sprite scale from the camera matrix: auras skipped this frame");
         return;
     }
+    HlFrameBegin();  // v3.62 HL362: the holy triangles' store starts empty (holy.inc)
     for (i = 0; i < g_svSrcN; ++i) {  // nearest first: the budget drops the farthest
         if (g_svSrc[i].kind == SVS_HAUNT) SvHauntSprites(&g_svSrc[i], now);
-        else SvHolySprites(&g_svSrc[i], now);
+        else if (!HlHolySource(&g_svSrc[i], now)) SvHolySprites(&g_svSrc[i], now);  // v3.62 HL362 (HolyLook 0: v3.61's)
     }
     SvVeinsFrame(now, dt);  // v3.22.0: the haunting veins (svveins.inc)
     SvPtSprites(now);
@@ -4578,6 +4595,7 @@ static void SvAuraFrame(const Viewport8 *vp, float now, float dt, int eyeOk)
                 g_svSprN, g_svSprN - nAdd, nAdd, g_svSprDrop, SV_SPR_MAX, nPt, SV_PT_MAX);
         }
     }
+    HlFrameEnd(now, rk);  // v3.62 HL362: the holy light's room line
 }
 // each depth pass (after SvZ): the premultiplied batch, then the additive one; leaves SvUntextured's states
 static int SvAuraDraw(void *dev)
@@ -4585,7 +4603,7 @@ static int SvAuraDraw(void *dev)
     static SpVtx v[6 * SV_SPR_MAX];
     void *tex;
     int b, i, m, n, drawn = 0;
-    if (!g_svSprN || (tex = FxTexture(dev, FXX_SVATLAS)) == NULL) return 0;
+    if (!g_svSprN || (tex = FxTexture(dev, FXX_SVATLAS)) == NULL) return HlGeomDraw(dev);  // v3.62 HL362: the holy triangles still
     ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
     ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);  // FVF XYZRHW | DIFFUSE | TEX1
     FxSampler(dev, tex, 0, 0);                    // clamp, linear
@@ -4634,6 +4652,7 @@ static int SvAuraDraw(void *dev)
         drawn += n / 6;
     }
     SvUntextured(dev);  // the states the following draws (SvFlames, GvPass) expect: no texture, additive diffuse
+    drawn += HlGeomDraw(dev);  // v3.62 HL362: the medallion's ward and the candles' pillars / rings (leaves SvUntextured's states)
     return drawn;
 }
 
@@ -4709,6 +4728,11 @@ typedef struct {
 } TpWalker;
 static TpPrint g_tp[TP_MAX];
 static int g_tpNext, g_tpLogged;
+static int g_tpAny;                    // v3.62 TS362: a print was added since the ring was last cleared
+static double g_tpClock = TP_CLOCK_START;  // v3.62 TS362: the prints' play clock, seconds (TpClockTick)
+static int g_tpStage = -1;             // v3.62 TS362: the stage of the last tick in play (-1: none)
+static int g_tpPauseKey = 1;           // v3.62 TS362: [ScreenEffects] ThermalPrintPause (hidden; 0 = v3.61: the real clock)
+static int g_tpSeeKey = 1;             // v3.62 TS362: [ScreenEffects] ThermalPrintSeeThrough (hidden; 0 = v3.61: collision hides)
 static TpWalker g_tpW[3 + TP_ENEMIES];  // 0 player, 1 Eileen, 2 Cynthia (companions), then enemies by task
 // v3.59 TV359: who the player is (the model drawn: its hip bones' spacing; else Playable Eileen's SH4PE_Enabled()), logged
 // at each change (a few lines a session: the start, Playable Eileen's live switch)
@@ -4840,6 +4864,67 @@ static void TpAddPrint(float x, float y, float z, float fx, float fz, int side, 
     f->side = side;
     f->shape = shape;
     f->blk = 0, f->blkAt = g_fxFrame - 1000;  // asked at its first draw
+    g_tpAny = 1;  // v3.62 TS362: the ring holds a print (TpForget clears it)
+}
+// ---- v3.62 TS362 (Issue 4: "Thermal prints do not pause when we are in the pause menu"): the prints age on their own clock
+// (thermal_sim.h section 8: TpClockRuns / TpClockStep), ticked once a frame by FxSceneFrame (the HUD call 0x4EFBFD, which
+// runs in play, the pause and the in-game menus); it stands while the world is frozen. The ring is forgotten when the
+// session leaves play, at the end of a session, while a save image is applied and at a new stage (TpForgetWhy).
+// Game thread only (the HUD call, 0x52AEB5, the preview's capture frame: all in the render frame 0x4EFBC0).
+static float TpNow(void)  // the time the prints age on (seconds; [ScreenEffects] ThermalPrintPause=0: the real clock, v3.61)
+{
+    return g_tpPauseKey ? (float)g_tpClock : SvSecs();
+}
+static int TpAlive(float now)  // prints still fading
+{
+    int k, n = 0;
+    for (k = 0; k < TP_MAX; ++k)
+        if (g_tp[k].t0 > 0.0f && now - g_tp[k].t0 >= 0.0f && now - g_tp[k].t0 <= TP_LIFE_S) ++n;
+    return n;
+}
+static void TpForget(int why)
+{
+    static volatile LONG s_q;
+    int k, n;
+    for (k = 0; k < 3 + TP_ENEMIES; ++k) g_tpW[k].have = 0;  // the walkers start again where they stand
+    if (!g_tpAny) return;
+    n = TpAlive(TpNow());
+    memset(g_tp, 0, sizeof g_tp);
+    g_tpNext = 0;
+    g_tpAny = 0;
+    if (n && LogQuota(&s_q, 40))
+        Log("screen effects: Thermal Vision: %d fading footprint(s) cleared: %s (v3.62)", n, kTpfName[why >= 0 && why < TPF_N ? why : 0]);
+}
+static void TpClockTick(void)
+{
+    static LONGLONG s_last;
+    static double s_held;      // real seconds the clock has stood (in play's world: the pause, menus, the examine text)
+    static int s_heldPhase;
+    static volatile LONG s_q;
+    const LONGLONG c = FxClock();  // (sets g_fxQf on its first call)
+    const int gp = FxGameplay(), phase = *(volatile int *)0xFD5C20;
+    const int end = FqEndScreen(*(volatile int *)0x1236D4C, *(volatile int *)0x1236D50, *(volatile int *)0x1236D54);  // (not FxEndScreen: its GameOverFilter key is the Filter's)
+    const int stage = *(volatile int *)0xFD5A90, why = TpForgetWhy(gp, end, *(volatile int *)0xFD5A74, stage, g_tpStage);
+    const double dt = s_last && g_fxQf.QuadPart ? (double)(c - s_last) / (double)g_fxQf.QuadPart : 0.0;
+    const int run = TpClockRuns(gp, end, phase);
+    s_last = c;
+    g_tpStage = gp ? stage : -1;
+    if (why != TPF_KEEP) {
+        TpForget(why);
+        s_held = 0.0;
+        return;  // (the clock stands: no play)
+    }
+    if (!run) {
+        if (dt > 0.0 && dt < 5.0) s_held += dt;  // (a gap of seconds is not the pause's own time)
+        s_heldPhase = phase;
+    } else if (s_held > 0.0) {
+        const int n = g_tpAny && g_tpPauseKey ? TpAlive((float)g_tpClock) : 0;
+        if (n && s_held >= 0.5 && LogQuota(&s_q, 8))
+            Log("screen effects: Thermal Vision: the footprints' clock stood for %.1f s (phase %d: the pause, a menu or the examine "
+                "text): %d footprint(s) fade on from where they were (v3.62)", s_held, s_heldPhase, n);
+        s_held = 0.0;
+    }
+    g_tpClock = TpClockStep(g_tpClock, dt, run);
 }
 // v3.60 TS360: one line per type and rule (bones / the stride rule and why), a few a session
 // v3.61 TS361: the stride rule's line also says where its prints lie (under the limb that is down, or on a line) and the
@@ -5217,7 +5302,10 @@ static void TpUntexStates(void *dev)
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 0 /*DIFFUSE*/);
 }
-static int TpDraw(void *dev, const Viewport8 *vp, float now, const float kWhite[3])  // v3.22.0: the print colour
+// v3.62 TS362 (Issue 3): depthUsed 1 = the prints are depth-tested with the scene's own depth this frame (TpDepthBegin): a
+// print whose collision ray is blocked is drawn too, and the depth hides it where a drawn surface is in front (thermal_sim.h
+// TpPrintShown); *seen (may be NULL) = how many such prints were drawn
+static int TpDraw(void *dev, const Viewport8 *vp, float now, const float kWhite[3], int depthUsed, int *seen)  // v3.22.0: the print colour
 {   // v3.59 TV359: each print's shape (thermal_sim.h TpShapeTris: pads fanned from a warm centre to a cooler rim; v3.17.1's
     // oval is TPS_OVAL: a centre at k and 12 rim points at 0.35 k, as before), mirrored by its side of the walking line
     // v3.60 TS360: the shapes' triangles made once (were made per print per frame); a print off the screen is skipped; the
@@ -5228,6 +5316,7 @@ static int TpDraw(void *dev, const Viewport8 *vp, float now, const float kWhite[
     static int s_n[TPS_N], s_made;
     int i, j, n, drawn = 0, tests = 0;
     void *const atlas = TpAtlas(dev);
+    if (seen) *seen = 0;  // v3.62 TS362
     if (atlas) TpTexStates(dev, atlas, kWhite[0] == kWhite[1] && kWhite[1] == kWhite[2]);
     if (!s_made) {
         for (i = 0; i < TPS_N; ++i) s_n[i] = TpShapeTris(i, s_t[i], TP_TRI_MAX);
@@ -5257,7 +5346,8 @@ static int TpDraw(void *dev, const Viewport8 *vp, float now, const float kWhite[
             f->blk = TpBlocked(f->p);
             f->blkAt = g_fxFrame;
         }
-        if (f->blk) continue;
+        if (!TpPrintShown(f->blk, depthUsed, g_tpSeeKey)) continue;  // v3.62 TS362 (was: if (f->blk) continue)
+        if (f->blk && seen) ++*seen;  // v3.62 TS362: behind collision alone, drawn: the depth decides
         y = f->p[1] - 2.0f;
         if (atlas) {  // v3.61 TS361: the two fade levels around its age, cross-faded (added: exact)
             int l0, l1;
@@ -5291,7 +5381,7 @@ static int TpDraw(void *dev, const Viewport8 *vp, float now, const float kWhite[
 // after cover the prints), so they are in the frame before Thermal's copy and the palette colours them.
 static void ThermPrintsEarly(void)
 {
-    const float now = SvSecs();
+    const float now = TpNow();  // v3.62 TS362: the play clock (was SvSecs)
     void *dev = DEV;
     FxSaved sv;
     int n;
@@ -5321,7 +5411,7 @@ static void ThermPrintsEarly(void)
     g_svPull = 0.0f;
     {
         static const float kWhite[3] = { 1.0f, 1.0f, 1.0f };  // white = hot under the v3.21 palette (fallback look)
-        n = TpDraw(dev, &sv.vp, now, kWhite);
+        n = TpDraw(dev, &sv.vp, now, kWhite, 0, NULL);  // v3.62 TS362: no depth here: collision hides (as v3.61)
     }
     GvFlush(dev);
     g_svPull = 0.0f;
@@ -5598,6 +5688,13 @@ static void ThGridInstall(void)  // ScreenFxInstall, after the Thermal group (g_
     g_thMetalKey = GetPrivateProfileIntA("ScreenEffects", "ThermalBossMetal", 1, g_iniPath) != 0;  // v3.60 TS360 (hidden)
     g_tpTexKey = GetPrivateProfileIntA("ScreenEffects", "ThermalPrintShapes", 1, g_iniPath) != 0;    // v3.61 TS361 (hidden)
     g_tpAnchorKey = GetPrivateProfileIntA("ScreenEffects", "ThermalPrintAnchor", 1, g_iniPath) != 0;  // v3.61 TS361 (hidden)
+    g_tpSeeKey = GetPrivateProfileIntA("ScreenEffects", "ThermalPrintSeeThrough", 1, g_iniPath) != 0;  // v3.62 TS362 (hidden)
+    g_tpPauseKey = GetPrivateProfileIntA("ScreenEffects", "ThermalPrintPause", 1, g_iniPath) != 0;     // v3.62 TS362 (hidden)
+    Log("screen effects: Thermal Vision: see-through models %s; the footprints' fade %s (v3.62)", g_tpSeeKey ? "show the footprints "  // v3.62 TS362
+        "behind them (a fence, a railing, glass: collision alone no longer hides a print; the scene's depth does, so solid walls "
+        "still hide them)" : "hide the footprints as walls ([ScreenEffects] ThermalPrintSeeThrough=0, v3.61)", g_tpPauseKey ?
+        "runs only in play (it stands in the pause, the menus, the examine text and loads)" : "runs on the real clock, the pause "
+        "included ([ScreenEffects] ThermalPrintPause=0, v3.61)");
     Log("screen effects: Thermal Vision: footprints %s; %s (v3.61)", g_tpTexKey ? "drawn as the body part that made them (a heel, "
         "sole and toes, a shoe's sole and heel, a paw's pads and claws, a hand's palm and fingers; hot in the middle, the rim cooling "
         "first)" : "as v3.60's shapes ([ScreenEffects] ThermalPrintShapes=0)", g_tpAnchorKey ? "a stride print lies under the foot or "
@@ -5668,19 +5765,56 @@ static void ThCamProj(void)  // v3.59 TV359: the camera's own projection (012E3E
         g_svPOk = 1;
     }
 }
+// v3.62 TS362: the prints' depth states for this frame (v3.59's rule, moved out of ThHeatPass so the preview's heat layer
+// uses it too): 1 = depth-tested with the scene's own depth (this frame's depth is the scene's, ThPrintDepth, and the
+// camera's projection is read: GREATEREQUAL, no depth write, the exact depth, pulled TP_PULL nearer); 0 = no depth (walls:
+// TpBlocked alone, as v3.58). TpDepthEnd puts Spirit Vision's own scale and the pull back.
+static int TpDepthBegin(void *dev)
+{
+    const int printZ = ThPrintDepth(g_thGridHook, g_thGridRan == g_fxFrame, g_thGridKept == g_fxFrame);
+    if (printZ) ThCamProj();
+    if (printZ && g_svPOk) {
+        SvZ(dev, 2);           // GREATEREQUAL, no depth write
+        g_svZScaleNow = 1.0f;  // the exact depth (as Death Presence: re_depth.md)
+        g_svPull = TP_PULL;
+        return 1;
+    }
+    SvZ(dev, 0);  // no depth (floor decals, KB 114); walls: TpBlocked
+    g_svPull = 0.0f;
+    return 0;
+}
+static void TpDepthEnd(void *dev)
+{
+    g_svZScaleNow = SV_ZSCALE;  // Spirit Vision's own scale back
+    g_svPull = 0.0f;
+    SvZOff(dev);
+}
+// v3.62 TS362: the first frame in each room (stage / room) with prints drawn through a see-through model: one line
+static void TpSeeNote(int seen)
+{
+    static DWORD s_room = 0xFFFFFFFFu;
+    static volatile LONG s_q;
+    static LONG s_total;
+    DWORD room;
+    if (seen <= 0) return;
+    if (s_total < 0x40000000L) s_total += seen < TP_MAX ? seen : TP_MAX;  // (print-frames; saturates, never wraps)
+    room = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
+    if (room == s_room || !LogQuota(&s_q, 60)) return;
+    s_room = room;
+    Log("screen effects: Thermal Vision: stage %lu room %lX: %d footprint(s) behind collision drawn through a see-through model "
+        "(no drawn surface in front; solid walls still hide them; %ld print-frame(s) so far; v3.62)", room >> 16, room & 0xFFFF, seen,
+        s_total);
+}
 static void ThHeatPass(void *dev)
 {
     static int s_logs, s_lastN = -1, s_lastP = -1;
     static const float kPrint[3] = { TP_HEAT_R, TP_HEAT_G, TP_HEAT_B };
     FxSaved sv;
     float now;
-    int prints = 0, bodies = 0, ok = 0, printZ, printZUsed = 0;  // v3.59 TV359: + printZ, printZUsed
+    int prints = 0, bodies = 0, ok = 0, printZUsed = 0, seen = 0;  // v3.59 TV359: + printZUsed  // v3.62 TS362: + seen
     if (!ThermHeatLive() || !ThHeatOk()) return;
     if (!FxSave(dev, &sv, 6)) return;
-    now = SvSecs();
-    // v3.59 TV359: the scene's depth is intact this frame (the grid kept it, or no grid drew): the prints are depth-tested
-    // too (exact depth, pulled TP_PULL toward the camera), so furniture, doors and walls hide them as they hide the bodies
-    printZ = ThPrintDepth(g_thGridHook, g_thGridRan == g_fxFrame, g_thGridKept == g_fxFrame);
+    now = TpNow();  // v3.62 TS362: the play clock (was SvSecs)
     TpStep(now);  // footprints: the walkers' new prints (they were stepped before the first character in v3.21)
     if (SvEye(g_svEye)) {
         ((Viewport_t)VT(dev, FXV_SETVP))(dev, g_thVpOk && g_thStamp == g_fxFrame ? &g_thVp : &sv.vp);
@@ -5689,23 +5823,18 @@ static void ThHeatPass(void *dev)
         ((void(__cdecl *)(float *))0x55BF50)(g_gvM);
         SvNearFar();
         SvUntextured(dev);
-        if (printZ) ThCamProj();  // v3.59 TV359
-        if (printZ && g_svPOk) {  // v3.59 TV359 (no projection: the calibrated depth would not fit: no depth, as v3.58)
-            printZUsed = 1;
-            SvZ(dev, 2);  // GREATEREQUAL, no depth write
-            g_svZScaleNow = 1.0f;  // the exact depth (as Death Presence: re_depth.md)
-            g_svPull = TP_PULL;
-        } else {
-            SvZ(dev, 0);  // no depth (floor decals, KB 114); walls: TpBlocked; hot bodies are redrawn over them next
-            g_svPull = 0.0f;
-        }
+        // v3.59 TV359: the scene's depth is intact this frame (the grid kept it, or no grid drew): the prints are depth-tested
+        // too (exact depth, pulled TP_PULL toward the camera), so furniture, doors and walls hide them as they hide the bodies
+        // (no projection: the calibrated depth would not fit: no depth, as v3.58); v3.62 TS362: TpDepthBegin, and then a
+        // print behind collision alone (a fence, a railing, glass) is drawn too: the depth decides
+        printZUsed = TpDepthBegin(dev);
         g_svMul = 1.0f;
-        prints = TpDraw(dev, g_thVpOk && g_thStamp == g_fxFrame ? &g_thVp : &sv.vp, now, kPrint);
+        prints = TpDraw(dev, g_thVpOk && g_thStamp == g_fxFrame ? &g_thVp : &sv.vp, now, kPrint, printZUsed, &seen);
         GvFlush(dev);
-        g_svZScaleNow = SV_ZSCALE;  // v3.59 TV359: Spirit Vision's own scale back
-        g_svPull = 0.0f;
-        SvZOff(dev);
+        HlThermalDraw(dev, g_thVpOk && g_thStamp == g_fxFrame ? &g_thVp : &sv.vp, SvSecs(), printZUsed);  // v3.62 HL362: candles' flames hot  // v3.62 MERGE: right after TS362's prints, in their depth state (before TpDepthEnd); the real-time clock HL362 was built with (TS362's `now` is the prints' play clock)
+        TpDepthEnd(dev);
     }
+    TpSeeNote(seen);  // v3.62 TS362
     if (g_thStamp == g_fxFrame && g_thN) {
         static DWORD s_diagRoom = 0xFFFFFFFFu;  // v3.29.1: one line per room: the draw calls the depth bias reached
         static int s_diagLines;
@@ -6043,6 +6172,7 @@ static void GvInstall(void)
     g_gvDipHooks = 1;
     Log("screen effects: Spirit Vision draw-call override in place (004292EF / 00429338, active only during its ghost redraw)");
 }
+static void PicInstall(int n);  // v3.62 DS362: pausepic.inc
 static void ScreenFxInstall(void)
 {
     static const DWORD kVa[] = { 0x432FBE, 0x432F9E, 0x55AC29 };
@@ -6120,6 +6250,7 @@ static void ScreenFxInstall(void)
             "filled (dark red / black matter, mottled, a beating glow, no rim ring)" : "v3.60's (a black disc, a crimson rim ring)",
             g_svvHeartFill);
     }
+    HlIniRead();  // v3.62 HL362: hidden HolyLook / HolyHeat (holy.inc)
     {   // v3.24.0: the heat redraw's depth bias, per mille (hidden key; absent = 0.3; clamped 0..1; 0 = off)
         char zb[32];
         GetPrivateProfileStringA("ScreenEffects", "ThermalDepthBias", "", zb, sizeof zb, g_iniPath);
@@ -6205,6 +6336,7 @@ static void ScreenFxInstall(void)
             for (k = 0; k < 2; ++k)
                 if (SiteOk(&kCd[k]) && PokeBranch(kCd[k].va, 0xE8, hkFxCopyDraw, 5)) ++n;
             Log("screen effects: the paused scene follows a filter changed during the pause (%d of 2 frame-start sites)", n);
+            PicInstall(n);  // v3.62 DS362: pausepic.inc rides on the same two sites
         }
         Log("screen effects: preview picture %s (%s); auto-capture %s; page backdrop hook %s", g_fxPrevPath,
             FxPrevExists() ? "present" : "none yet", g_fxPrevCapture ? "on" : "off", g_fxPrevHook ? "0x526A53" : "not in place (not stock)");

@@ -432,13 +432,151 @@ static void RmCopyPlan(int stage, int half, int room, int vis, const int *idx, i
         }
     }
 }
+// ---------------------------------------------------------------- v3.62 EN362: the copies of ghost originals draw (Issue 7)
+// ghostcopy_sim.h has the rules and the log's case. Before the room's script (RmBeforeScript, after the sources' plan): the
+// room's ghost placements whose copies Enemy Copies makes (a victim or a story ghost: enemies_sim.h EnmCopyEligible3, the
+// story rooms of EnmStoryCopyRoom excluded) are found by the copies' own walk (EnmWalk); each copy k = 1..x draws a type
+// of the plan's pool (GcDraw: the same seed and Reroll salt as the placements); a drawn type whose files are not resident is
+// loaded now (EnmEnsureFiles), else that copy keeps its original's type; a copy that lies pinned here keeps the type it was
+// pinned as (EnmPinnedCopyType). The originals are never touched. The draws stay in the ledger for the world visit: a late
+// copy (EnmLateCopies, beside the victim in another room) and a copy rebuilt where it followed you take the same type while
+// its files are resident there (GcPick / GcRetype). [Randomizer] GhostCopies=0 (hidden): v3.61, their original's type.
+#include "ghostcopy_sim.h"
+static void RmFillIn(RmPlanIn *in, int stage, int half, int room, int mode, unsigned deadM, unsigned killedM);  // (below)
+static int g_gcIni = 1;
+static GcLedger g_gcL = { { { 0 } }, -1, 0 };
+static int g_gcRoom = -1, g_gcStage = -1, g_gcHalf;  // the room load whose plan holds the draws (its own copies)
+static int g_gcRooms, g_gcDrawn, g_gcFiles, g_gcPinKept, g_gcLateUsed, g_gcRetyped, g_gcFullSaid;  // the session
+static volatile LONG g_gcQuota;
+#define GC_SCAN_N 16  // ghost placements of one room (the stock scripts: at most 4)
+typedef struct { int n[GC_SCAN_N], type[GC_SCAN_N], variant[GC_SCAN_N], m, stage, room, over; unsigned clearOver; } GcScan;
+static int GcScanCb(void *c, int n, const BYTE *desc)
+{
+    GcScan *x = (GcScan *)c;
+    const unsigned mw = *(const unsigned *)(desc + 0x24);
+    const int type = *(const int *)desc == 2 ? EnmTypeOfDesc(desc) : -1, variant = (int)(mw >> 8 & 0xF);
+    if (type < 0 || !GcOriginalDraws(type, variant) || n < 0 || n >= ENM_COPY_NS) return 0;
+    if (!EnmCopyEligible3(type, variant, mw, *(const unsigned *)(desc + 0x2C), x->clearOver, g_enmStoryOn, g_enmCopyDogs)) return 0;
+    if (EnmStoryCopyRoom(type, x->stage, x->room, ENM_FLAG_2DC) != ENM_STORY_OK) return 0;
+    if (x->m >= GC_SCAN_N) {
+        x->over = 1;
+        return 0;
+    }
+    x->n[x->m] = n, x->type[x->m] = type, x->variant[x->m] = variant, ++x->m;
+    return 0;
+}
+static void GcPlan(int room)
+{
+    const int stage = ENM_STAGE, half = ENM_HALF() ? 1 : 0, mode = (int)g_rzMon;
+    const int per = EnmCopiesLive() ? (int)g_enmCopies : 0;
+    unsigned ok = 0, bad = 0, start;
+    int i, k, vis, drawn = 0, files = 0, pinKept = 0, o = 0;
+    char list[600];
+    GcScan x;
+    RmPlanIn in;
+    g_gcRoom = -1;
+    if (g_gcL.stage != stage) GcLedgerClear(&g_gcL, stage);  // (another world: its draws are gone)
+    if (!g_gcIni || g_rmFail || per <= 0 || per > RM_COPY_K || stage < 2 || stage > 8 || room <= 0 || room >= RZ_ROOMS) return;
+    if (mode != RMM_WORLD && mode != RMM_ALL) return;  // (Enemies Off: every copy is its original's type, as v3.61)
+    if (!ENM_MGR_ON() || RmCtOn() || HpTotal() <= HP_STOCK_N) return;
+    if (stage != g_rmScanStage) RmScanStage(stage);
+    start = ((const DWORD *)0x10A0A78)[room];
+    vis = RmVisOf(room, start);
+    if (vis < 0 || !g_rmVisitOk[vis] || g_rmScan[vis].roomBoss[room]) return;
+    memset(&x, 0, sizeof x);
+    x.stage = stage, x.room = room, x.clearOver = *(const unsigned *)0x10A0EAC;
+    if (EnmWalk(room, GcScanCb, &x) < 0 || !x.m) return;
+    RmFillIn(&in, stage, half, room, mode, 0, 0);
+    list[0] = 0;
+    for (i = 0; i < x.m; ++i) {
+        GcEntry *e = GcLedgerPut(&g_gcL, stage, half, room, x.n[i]);
+        if (!e) {
+            if (!g_gcFullSaid++)
+                Log("randomizer: monsters: ghost copies: the ledger is full (%d placements this world visit): the copies of the "
+                    "others keep their original's type", GC_LEDGER_N);
+            continue;
+        }
+        for (k = 1; k <= per; ++k) {
+            int t, pt, pv, ty, va, kbi = 0;
+            e->type[k - 1] = 0, e->variant[k - 1] = 0, e->files[k - 1] = 0;
+            if (EnmPinnedCopyType(stage, half, room, x.n[i], k, &pt, &pv)) {  // (its Sword's copy keeps what it was pinned as)
+                ++pinKept;
+                if (pt != x.type[i] || pv != x.variant[i]) e->type[k - 1] = (unsigned char)pt, e->variant[k - 1] = (unsigned char)pv;
+                continue;
+            }
+            if ((t = GcDraw(&in, room, x.n[i], k)) < 0) continue;
+            ty = kRmTargets[t].type, va = kRmTargets[t].variant;
+            if (ty == x.type[i] && va == x.variant[i]) continue;  // (it drew its original's own type)
+            if (!(ok >> t & 1u)) {
+                if (!(bad >> t & 1u) && (EnmLoadedHere(ty, va) || EnmEnsureFiles(ty, va, &kbi))) {
+                    ok |= 1u << t;
+                } else {
+                    if (!(bad >> t & 1u) && LogQuota(&g_gcQuota, 200))
+                        Log("randomizer: monsters: ghost copies: room %d:%d: %s's files could not be loaded (%s): those copies keep "
+                            "their original's type", stage, room, kRmTargets[t].name, g_enmFilesWhy ? g_enmFilesWhy : "");
+                    bad |= 1u << t;
+                    e->files[k - 1] = 1, ++files;
+                    continue;
+                }
+            }
+            e->type[k - 1] = (unsigned char)ty, e->variant[k - 1] = (unsigned char)va, ++drawn;
+            if (o < (int)sizeof list - 80) {
+                const int w = _snprintf_s(list + o, sizeof list - o, _TRUNCATE, "%sn%d copy %d %s -> %s", o ? "; " : "", x.n[i], k,
+                                          RmTypeName(x.type[i]), kRmTargets[t].name);
+                o = w < 0 ? (int)sizeof list - 1 : o + w;
+            }
+        }
+    }
+    g_gcRoom = room, g_gcStage = stage, g_gcHalf = half;
+    ++g_gcRooms, g_gcDrawn += drawn, g_gcFiles += files, g_gcPinKept += pinKept;
+    if (LogQuota(&g_gcQuota, 2000))
+        Log("randomizer: monsters: ghost copies: room %d:%d: %d ghost original(s) (victims / story ghosts: they stay themselves), %d "
+            "cop%s drawn another type, %d kept their original's type (files), %d kept the type %s pinned as%s", stage, room, x.m,
+            drawn, drawn == 1 ? "y" : "ies", files, pinKept, pinKept == 1 ? "it was" : "they were", x.over ? "; more than 16 ghost "
+            "placements: the rest keep their type" : "");
+    if (o) LogV("randomizer: monsters: ghost copies: room %d:%d: %s", stage, room, list);
+}
+// RmCopyPick: copy k of ghost placement n of room `home`, made in `room`: 1 = *type / *variant are its draw. In its own
+// room: this room load's plan; elsewhere (a late copy): the ledger's draw while that type's files are resident here
+static int GcPick(int home, int room, int n, int k, int *type, int *variant)
+{
+    const int stage = ENM_STAGE, half = ENM_HALF() ? 1 : 0;
+    int t, v;
+    if (!g_gcIni || g_rmFail || (g_rzMon != RMM_WORLD && g_rzMon != RMM_ALL) || g_gcL.stage != stage ||
+        !GcLedgerType(&g_gcL, stage, half, home, n, k, &t, &v))
+        return 0;  // (Enemies Off since the plan, or another world: its original's type)
+    if (home == room) {
+        if (g_gcRoom != room || g_gcStage != stage || g_gcHalf != half) return 0;  // (no plan of this room load: its own type)
+    } else {
+        if (!EnmLoadedHere(t, v)) return 0;  // (a late copy is made in play: no file is loaded then)
+        ++g_gcLateUsed;
+    }
+    *type = t, *variant = v;
+    return 1;
+}
+// RmCopyRetype for a placement that is no source: a ghost placement's copy made as (type, variant), its variant from the
+// ledger when the caller has none. 1 = d is the copy's
+static int GcRetype(int room, int n, int k, int type, int variant, BYTE *d)
+{
+    int t, v;
+    if (!g_gcIni || !d || *(const int *)d != 2) return 0;
+    if (variant < 0) {
+        if (!GcLedgerType(&g_gcL, ENM_STAGE, ENM_HALF() ? 1 : 0, room, n, k, &t, &v) || t != type) return 0;
+        variant = v;
+    }
+    if (!GcFixDesc(d, EnmTypeOfDesc(d), type, variant, (const unsigned *)(ULONG_PTR)(RM_TYPE_TAB + 16u * (unsigned)type))) return 0;
+    ++g_gcRetyped;
+    return 1;
+}
 // v3.58 RZ358 (enemies.inc EnmMakeOne): copy k of original n of room `home`, made in `room`: 1 = this room load's plan has
 // its type (*type / *variant: drawn, or its original's when the drawn type's files could not be loaded) and *sited = 1
 // with *site = its own site (Spawn Site); 0 = no plan (a copy of its original's type, as v3.57)
+static int GcPick(int home, int room, int n, int k, int *type, int *variant);  // v3.62 EN362 (below)
 static int RmCopyPick(int home, int room, int n, int k, int *type, int *variant, float *site, int *sited)
 {
     int j;
     *sited = 0;
+    if (GcPick(home, room, n, k, type, variant)) return 1;  // v3.62 EN362: a ghost original's copy (its draw; no site of its own)
     if (g_rmFail || home != room || g_rmCopyRoom != home || g_rmCopyStage != ENM_STAGE || g_rmCopyVis < 0 || g_rmCopyPer <= 0 ||
         k < 1 || k > RM_COPY_K)
         return 0;
@@ -458,6 +596,7 @@ static int RmCopyPick(int home, int room, int n, int k, int *type, int *variant,
 // followed you, a wanderer: variant = its record's). Only a copy target (rzmon_sim.h RM_COPY_TARGETS) of a source
 // placement of this stage's scan; variant < 0 = the variant this world visit's draw gave that type (the ledger).
 // 1 = made so (d is the copy's); 0 = not (the caller refuses, as v3.57)
+static int GcRetype(int room, int n, int k, int type, int variant, BYTE *d);  // v3.62 EN362 (below)
 static int RmCopyRetype(unsigned cid, int type, int variant, BYTE *d)
 {
     const int room = EnmCopyRoomOf(cid), n = EnmCopyNOf(cid), k = EnmCopyKOf(cid);
@@ -476,6 +615,8 @@ static int RmCopyRetype(unsigned cid, int type, int variant, BYTE *d)
             RmFixDescTo(d, &g_rmScan[vis].s[i], type, variant, (const unsigned *)(ULONG_PTR)(RM_TYPE_TAB + 16u * (unsigned)type));
             ++g_rmCpRetyped;
             r = 1;
+        } else if (!e) {  // v3.62 EN362: no source slot: a ghost placement's copy made as its draw (ghostcopy_sim.h GcFixDesc)
+            r = GcRetype(room, n, k, type, variant, d);
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         r = 0;
@@ -514,6 +655,33 @@ static void RmCopiesSay(int stage, int room)
             "their original's type (files), %d not made (the copies' line says why)", g_rmCopyPer + 1, stage, room, g_rmCpMade,
             b ? by : "none", g_rmCpDrawn, g_rmCpSited, g_rmCpFiles, g_rmCpNot);
     g_rmCopyRoom = -1;  // (said once: later copies of this room load are its originals' own type)
+}
+// v3.62 EN362: the plan's pool inputs of this room load (moved here from RmBeforeScriptC unchanged; GcPlan uses them too)
+static void RmFillIn(RmPlanIn *in, int stage, int half, int room, int mode, unsigned deadM, unsigned killedM)
+{
+    int i;
+    memset(in, 0, sizeof *in);
+    in->mode = mode, in->seed = (unsigned)g_rzSeed, in->stage = stage, in->half = half, in->room = room;
+    in->dead = deadM, in->killed = killedM;  // v3.58 RZ358: the dead stay dead (rzmon_sim.h RMW_DEAD / RMW_KILLED)
+    in->visit = RzVisitSalt(stage, room);  // v3.56 RI356: By Room = the room's entries, By World = the world visit (worldvisit.inc)
+    in->reroll = RZ_PERVISIT_ON();  // Change Each Visit: the monsters left in this room roll again too  // v3.56 RI356: By Room (By World: a record keeps its type, as v3.55's Off)
+    in->allowed = RM_ALL_TARGETS & (RmGumGuard() ? RM_ALL_TARGETS : ~RM_GUM_TARGETS);
+    {  // v3.56 RE356: the victims' ghosts whose create writes a story flag only once that flag is set (rzmon_sim.h RmStoryAllowed)
+        const int f2D3 = (*(volatile const BYTE *)0x13D80FA & 8) != 0, f23B = (*(volatile const BYTE *)0x13D80E7 & 8) != 0;
+        const unsigned story = RmStoryAllowed(stage, f2D3, f23B);
+        if ((RM_ALL_TARGETS & ~story) && !(g_rmStorySaid[stage] >> (f2D3 | f23B << 1) & 1u)) {
+            g_rmStorySaid[stage] |= 1u << (f2D3 | f23B << 1);
+            Log("randomizer: monsters: story rule in stage %d: %s%s%s (their create sets that flag; in the pool once it is set)", stage,
+                stage == 4 && !f2D3 ? "no male victim ghost (0B) before story flag 2D3" : "",
+                stage == 4 && !f2D3 && !f23B ? "; " : "", !f23B ? "no old man's ghost (0D v1) before story flag 23B" : "");
+        }
+        in->allowed &= story;
+    }
+    in->world = g_rmScan[0].placed | (g_rmScanHas1 ? g_rmScan[1].placed : 0u);
+    for (i = 0; i < RM_TARGET_N; ++i)
+        if (EnmLoadedHere(kRmTargets[i].type, kRmTargets[i].variant)) in->resident |= 1u << i;
+    in->freeBones = *(volatile const int *)0xED73E4, in->totalBones = *(volatile const int *)0xED73EC;
+    in->released = ENM_DOGS_AWAKE, in->rollAgain = g_rmRollAgain;  // v3.51 SN351 (story flag 0x130: enemies.inc)
 }
 static void RmBeforeScriptC(int room, int d)
 {
@@ -606,28 +774,7 @@ static void RmBeforeScriptC(int room, int d)
             if (EnmFinite3(base) && EnmSpotTest(base, cand, 0, 0.0f) == ENM_SPOT_OK && _finite(cand[1])) floorOk[k] = 1, floorY[k] = cand[1];
         }
     }
-    memset(&in, 0, sizeof in);
-    in.mode = mode, in.seed = (unsigned)g_rzSeed, in.stage = stage, in.half = half, in.room = room;
-    in.dead = deadM, in.killed = killedM;  // v3.58 RZ358: the dead stay dead (rzmon_sim.h RMW_DEAD / RMW_KILLED)
-    in.visit = RzVisitSalt(stage, room);  // v3.56 RI356: By Room = the room's entries, By World = the world visit (worldvisit.inc)
-    in.reroll = RZ_PERVISIT_ON();  // Change Each Visit: the monsters left in this room roll again too  // v3.56 RI356: By Room (By World: a record keeps its type, as v3.55's Off)
-    in.allowed = RM_ALL_TARGETS & (RmGumGuard() ? RM_ALL_TARGETS : ~RM_GUM_TARGETS);
-    {  // v3.56 RE356: the victims' ghosts whose create writes a story flag only once that flag is set (rzmon_sim.h RmStoryAllowed)
-        const int f2D3 = (*(volatile const BYTE *)0x13D80FA & 8) != 0, f23B = (*(volatile const BYTE *)0x13D80E7 & 8) != 0;
-        const unsigned story = RmStoryAllowed(stage, f2D3, f23B);
-        if ((RM_ALL_TARGETS & ~story) && !(g_rmStorySaid[stage] >> (f2D3 | f23B << 1) & 1u)) {
-            g_rmStorySaid[stage] |= 1u << (f2D3 | f23B << 1);
-            Log("randomizer: monsters: story rule in stage %d: %s%s%s (their create sets that flag; in the pool once it is set)", stage,
-                stage == 4 && !f2D3 ? "no male victim ghost (0B) before story flag 2D3" : "",
-                stage == 4 && !f2D3 && !f23B ? "; " : "", !f23B ? "no old man's ghost (0D v1) before story flag 23B" : "");
-        }
-        in.allowed &= story;
-    }
-    in.world = g_rmScan[0].placed | (g_rmScanHas1 ? g_rmScan[1].placed : 0u);
-    for (i = 0; i < RM_TARGET_N; ++i)
-        if (EnmLoadedHere(kRmTargets[i].type, kRmTargets[i].variant)) in.resident |= 1u << i;
-    in.freeBones = *(volatile const int *)0xED73E4, in.totalBones = *(volatile const int *)0xED73EC;
-    in.released = ENM_DOGS_AWAKE, in.rollAgain = g_rmRollAgain;  // v3.51 SN351 (story flag 0x130: enemies.inc)
+    RmFillIn(&in, stage, half, room, mode, deadM, killedM);  // v3.62 EN362: (the lines moved into RmFillIn, shared with GcPlan)
     RmPlanRoom(&in, &g_rmScan[vis], idx, m, rec, floorOk, pick, &st);
     // This World: the files of each target not resident here (EnmEnsureFiles; a failure puts its placements back)
     for (i = 0; i < RM_TARGET_N; ++i) {
@@ -772,6 +919,7 @@ static void RmBeforeScriptC(int room, int d)
 }
 // v3.48 fix1 RZ-002's rule for these words too: one word list per room-script run (its own level), restored in the
 // __finally after the runner (randomizer.inc RzAfterScript -> RmAfterScript), the deepest first
+static void GcPlan(int room);  // v3.62 EN362 (below)
 static void __cdecl RmBeforeScript(int room)
 {
     const int d = RmStackPush(&g_rmStack);
@@ -781,6 +929,7 @@ static void __cdecl RmBeforeScript(int room)
         SsFault(GetExceptionCode());
     }
     g_rmCopyRoom = -1;  // v3.58 RZ358: no copy plan unless this run makes one (RmBeforeScriptC)
+    g_gcRoom = -1;      // v3.62 EN362: and no ghost copies' plan (GcPlan)
     if (d >= RZ_DEPTH || g_rmFail) return;
     __try {
         RmBeforeScriptC(room, d);
@@ -794,6 +943,14 @@ static void __cdecl RmBeforeScript(int room)
         g_ssFail = 1;  // v3.56 RE356: (its monster sites run in here: both off, fail closed)
         LogAnomaly("randomizer", "monsters: faulted at a room load (code %08lX; %d word(s) not restored): Enemies and Spawn Site's "
                    "monster sites are off for this session", GetExceptionCode(), left);
+    }
+    if (g_rmFail) return;
+    __try {  // v3.62 EN362: the copies of this room's ghost originals draw their types (Issue 7; its own fault flag)
+        GcPlan(room);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_gcIni = 0, g_gcRoom = -1;
+        LogAnomaly("randomizer", "monsters: the ghost copies' plan faulted at a room load (code %08lX): the copies of ghost originals "
+                   "keep their type for this session", GetExceptionCode());
     }
 }
 static void __cdecl RmAfterScript(void)
@@ -949,6 +1106,7 @@ static void RmInit(void)  // randomizer.inc RzInit (GameplayInstall: before the 
     RmTexts();
     if (!g_iniFallback) g_rmSaveIni = GetPrivateProfileIntA("Randomizer", "MonsterSaveFilter", 1, g_iniPath) != 0;  // (hidden)
     if (!g_iniFallback) g_rmRollAgain = GetPrivateProfileIntA("Randomizer", "MonsterRollAgain", 1, g_iniPath) != 0;  // v3.51 SN351 (hidden)
+    if (!g_iniFallback) g_gcIni = GetPrivateProfileIntA("Randomizer", "GhostCopies", 1, g_iniPath) != 0;  // v3.62 EN362 (hidden)
     g_rmSelfEv = 0;  // v3.51 SN351
     __try {
         for (stage = 0; stage < RZ_STAGES; ++stage)
@@ -1019,6 +1177,11 @@ static void RmSessionLine(void)  // randomizer.inc RzSessionLine
         Log("randomizer: monsters session: copies: %d room load(s) with copies drawn: %d drawn by the seed (%d at a site of their "
             "own), %d made, %d kept their original's type (files); %d descriptor(s) made as a drawn type (in their room or away)",
             g_rmCpRooms, g_rmCpDrawnAll, g_rmCpSitedAll, g_rmCpMadeAll, g_rmCpFilesAll, g_rmCpRetyped);
+    if (g_gcIni && g_gcRooms)  // v3.62 EN362
+        Log("randomizer: monsters session: ghost originals' copies: %d room load(s) planned, %d cop(ies) drawn another type, %d kept "
+            "their original's type (files), %d kept the type they were pinned as, %d made away from their room as their draw, %d "
+            "descriptor(s) made as a draw", g_gcRooms, g_gcDrawn, g_gcFiles, g_gcPinKept, g_gcLateUsed, g_gcRetyped);
+    PcpSessionLine();  // v3.62 EN362: the pinned copies (enemies.inc pincopy.inc)
     if (g_rmOther || g_rmProv.full)  // v3.49 fix2 RZ349-SAVE-001
         Log("randomizer: monsters session: %d placement(s) left as placed for a record Refined did not make (another writer); %d "
             "placement(s) of Refined's (%d full)", g_rmOther, g_rmProv.n, g_rmProv.full);

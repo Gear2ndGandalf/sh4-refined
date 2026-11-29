@@ -1252,7 +1252,9 @@ static int ShBackdrop(void *dev)
     mode = ShMode(&why);
     if (mode != g_shModeWas || why != g_shWhyWas) {
         LogV("shadows: the Shadows page's preview: %s (%s)", mode == SHP_SCENE ? "the paused scene, split Stock | the chosen edge" :
-             mode == SHP_CARD ? "the still picture alone (v3.59: no figure's shadow)" : "none", kShWhy[why]);  // v3.59 PV359
+             mode == SHP_CARD ? "the still picture alone (v3.59: no figure's shadow)" : "none",
+             why == SHW_OFF && g_shPrevOn ? (PvPreviewOff() ? "Effects > Preview Off" : "Effects > Preview Stock: a still picture, its "
+             "shadows drawn from its heat layer (v3.62)") : kShWhy[why]);  // v3.59 PV359  // v3.62 PV362: the user's v3.61 log said "[Shadows] Preview=0" under Preview Stock (the key was not set)
         g_shModeWas = mode, g_shWhyWas = why;
     }
     if (mode == SHP_SCENE && g_shClean.tex) {

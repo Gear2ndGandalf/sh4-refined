@@ -63,6 +63,16 @@ static void GtReadIni(void);
 static void GtTexts(void);
 static void GtFillRow(DWORD *r);
 static void GtInstall(void);
+// v3.62 SK362: the Spirit Vision key (spiritkey.inc, included in sh4windowmod.c after teleport.inc): its three Powers rows
+static void SkSnapshot(void);
+static int SkChanged(void);
+static int SkRowChanged(int row);
+static void SkDiscard(void);
+static void SkIniReread(void);
+static void SkReadIni(void);
+static void SkTexts(void);
+static void SkFillRows(DWORD *t, int *n, int *rowMap);
+static void SkInstall(void);
 static void InvSnapshot(void);  // v3.37 MERGE: W2 INV337's other entry points
 static int InvChanged(void);
 static int InvRowChanged(int which);
@@ -693,6 +703,7 @@ static void GpSnapshot(void)
     NcSnapshot();  // v3.32 NC332
     InvSnapshot();  // v3.37 INV337
     GtSnapshot();  // v3.43 GT343
+    SkSnapshot();  // v3.62 SK362
     OmSnapshot();  // v3.46 OM346
     RgSnapshot();  // v3.47 RG347
     RzSnapshot();  // v3.48 RZ348
@@ -708,7 +719,7 @@ static int GpChanged(void)
     for (k = 0; k < GP_N; ++k)
         if (g_gp[k] != g_snapGp[k]) return 1;
     return g_regenDiff || PcChanged() || HbChanged() || NcChanged() || InvChanged() || GtChanged() ||  // PLAYER PACK; HUD BARS  // v3.32 NC332  // v3.37 INV337  // v3.43 GT343  // v3.47 CT347: OmChanged moved to PadChanged (the row is on Option 2)
-           RgChanged() || RzChanged() || EfChanged() || FiChanged() || LwChanged();  // v3.59 CT359: + Lock-On Walk  // v3.47 RG347  // v3.48 RZ348  // v3.50 EF350  // v3.50 FI350  // v3.50 MERGE: both
+           RgChanged() || RzChanged() || EfChanged() || FiChanged() || LwChanged() || SkChanged();  // v3.62 SK362: + the Spirit Vision key  // v3.59 CT359: + Lock-On Walk  // v3.47 RG347  // v3.48 RZ348  // v3.50 EF350  // v3.50 FI350  // v3.50 MERGE: both
 }
 static int GpRowChanged(int page, int row)  // -1 = not one of these pages
 {
@@ -735,6 +746,7 @@ static int GpRowChanged(int page, int row)  // -1 = not one of these pages
         k = g_gpEnemyRow[row];
     } else if (page == OP_SPECIAL) {  // v3.27.0; v3.37 MN337: by the recorded table (No Clip left this page)
         if (row >= 0 && row == g_gpSpecialGt) return GtRowChanged();  // v3.43 GT343
+        if ((k = SkRowChanged(row)) >= 0) return k;  // v3.62 SK362: Spirit Key / Duration / Cooldown
         if (row < 0 || row >= g_gpSpecialN || g_gpSpecialRow[row] < 0) return 0;
         k = g_gpSpecialRow[row];
     } else {
@@ -766,6 +778,7 @@ static void GpDiscard(void)
     NcDiscard();  // v3.32 NC332
     InvDiscard();  // v3.37 INV337
     GtDiscard();  // v3.43 GT343
+    SkDiscard();  // v3.62 SK362
     OmDiscard();  // v3.46 OM346
     RgDiscard();  // v3.47 RG347
     RzDiscard();  // v3.48 RZ348
@@ -830,6 +843,7 @@ static void GpTexts(void)
     PcTexts();  // PLAYER PACK
     NcTexts();  // v3.32 NC332
     GtTexts();  // v3.43 GT343
+    SkTexts();  // v3.62 SK362
     OmTexts();  // v3.46 OM346
     EfTexts();  // v3.50 EF350
 }
@@ -883,6 +897,7 @@ static void GpIniReread(void)
     NcIniReread();  // v3.32 NC332
     InvIniReread();  // v3.37 INV337
     GtIniReread();  // v3.43 GT343
+    SkIniReread();  // v3.62 SK362: [Gameplay] SpiritKey / SpiritDuration / SpiritCooldown
     OmIniReread();  // v3.46 OM346: [Input] OmniMove / OmniDeadZone (the same file)
     RgIniReread();  // v3.47 RG347: [Gameplay] Regen / RegenDelay
     RzIniReread();  // v3.48 RZ348: [Randomizer] (the same file)
@@ -939,6 +954,7 @@ static void GpReadIni(void)
     PcReadIni();  // PLAYER PACK
     NcReadIni();  // v3.32 NC332
     GtReadIni();  // v3.43 GT343
+    SkReadIni();  // v3.62 SK362
     OmReadIni();  // v3.46 OM346
     EfReadIni();  // v3.50 EF350
 }
@@ -998,7 +1014,7 @@ static void GpBuildPlayer(void)
 typedef char GpPlayerFits[(1 + 3 + PC_COUNT + 1 + 1) * 7 + 1 <= sizeof g_rowsPlayer / sizeof g_rowsPlayer[0] ? 1 : -1];  // v3.47 CT347: 4 -> 3 again (Stick Movement left)  // v3.59 CT359: + Lock-On Walk (11 of 11)
 typedef char GpPlayerRowsFit[1 + 3 + PC_COUNT + 1 <= GP_N + PC_COUNT ? 1 : -1];  // v3.59 CT359: + 1  // v3.46 OM346: g_gpPlayerRow holds every row (v3.47 CT347: 3)
 typedef char GpEnemyFits[8 * 7 + 1 <= sizeof g_rowsEnemy / sizeof g_rowsEnemy[0] ? 1 : -1];  // v3.50 EF350: 6 -> 7 (+ Enemy Pursuit)  // v3.50 MERGE: 7 -> 8 (+ FI350 Fade In: Copies, Follow, Pursuit, Health Bars, Drops, Revive, Fade In, Back)
-typedef char GpSpecialFits[6 * 7 + 1 <= sizeof g_rowsSpecial / sizeof g_rowsSpecial[0] ? 1 : -1];  // v3.43 GT343: 5 -> 6 (+ Ghost Teleport)
+typedef char GpSpecialFits[9 * 7 + 1 <= sizeof g_rowsSpecial / sizeof g_rowsSpecial[0] ? 1 : -1];  // v3.62 SK362: 6 -> 9 (+ the three Spirit rows)  // v3.43 GT343: 5 -> 6 (+ Ghost Teleport)
 typedef char GpPlayFits[GPT_N * 7 + 1 <= sizeof g_rowsPlay / sizeof g_rowsPlay[0] ? 1 : -1];  // v3.48 RZ348: 10 rows
 typedef char GpRandoFits[(9 + 1) * 7 + 1 <= sizeof g_rowsRando / sizeof g_rowsRando[0] ? 1 : -1];  // v3.48 RZ348: 6 rows + Back (r2: + Change Each Visit)  // v3.49 RZ349: 7 rows (+ Monsters)  // v3.49 MERGE: 9 rows (+ RZ349L Eileen Outfit, Ghosts) + Back = 10 of 11
 // a folder row on Option 5: a copy of the Button Config record (no value) with our input / label / description
@@ -1092,6 +1108,7 @@ static int GpBuildPages(const DWORD *stockRows, const DWORD *bcRow, const DWORD 
         g_gpSpecialGt = nS;  // v3.43 GT343: Ghost Teleport under Echo Count (teleport.inc; GpRowChanged asks GtRowChanged)
         g_gpSpecialRow[nS] = -1;
         GtFillRow(special + 7 * nS++);
+        SkFillRows(special, &nS, g_gpSpecialRow);  // v3.62 SK362: Spirit Key, Spirit Duration, Spirit Cooldown under Ghost Teleport
         g_gpSpecialN = nS;
         GpBackRow(special, nS, stockRows);
         g_opCount[OP_SPECIAL] = nS + 1;  // v3.37 MN337: 5 (was 6 with No Clip)
@@ -1343,6 +1360,7 @@ static void GameplayInstall(void)  // Init, before the Options tables
     NcInstall();  // v3.32 NC332: No Clip (one site, 0x534D29)
     InvInstall();  // v3.37 MN337 / INV337: Extended Toolbelt / Stackable Items (after the ini read; 46 sites, live switching)
     GtInstall();  // v3.43 GT343: Ghost Teleport (after the ini read; no exe patch, its game functions byte-checked)
+    SkInstall();  // v3.62 SK362: the Spirit Vision key (no exe patch; its three reads byte-checked)
     OmInstall();  // v3.46 OM346: Stick Movement (after the ini read; 3 sites, one set: 0x5543C0, 0x407B15, 0x407B28)
     RzInit();  // v3.48 RZ348: the Randomizer's [Randomizer] keys, texts and the scripts' self-check (no exe patch)
 }
