@@ -252,10 +252,13 @@ typedef struct {
     float pushLen;     // |flags+0x20| (x, z): this frame's push
     float play;        // LwaPlayback
     float dt;          // 1 / rate
+    int fresh;         // v3.61 CT361: the ready stance's step ran since the last call (the player was in mode 2 between)
 } LwaIn;
 // What to do: walk this frame (scale = the step's length scale from the clip's playback), and the legs: -1 = no change,
 // 0 = back to the attack's own legs (the clip time carried by the caller), 7..10 = this lower variant.
-typedef struct { int walk; float scale; int legs; int ownNow; } LwaOut;
+// v3.61 CT361: newAtk = 1 a new attack began this frame (2: on the stance step's clip), carried = this frame's push is
+// the one that was on before the attack (no walk, not counted as the attack's own motion).
+typedef struct { int walk; float scale; int legs; int ownNow; int newAtk; int carried; } LwaOut;
 // The memory of one attack (reset when the mode or the clip leaves the attack)
 typedef struct {
     int active;        // in an attack clip last frame
@@ -265,6 +268,7 @@ typedef struct {
     float holdT;       // seconds since the last legs change
     int lastTime;      // the clip time last frame
     int lastState;     // the clip state last frame
+    int carry;         // v3.61 CT361: a push was already on at the attack's first frame and has not stopped since
 } LwaMem;
 
 static void LwaReset(LwaMem *m)
@@ -272,22 +276,34 @@ static void LwaReset(LwaMem *m)
     memset(m, 0, sizeof *m);
     m->holdT = 1.0f;  // the first change may come at once
 }
+// v3.61 CT361 (QA_v360 16 / Issue 8, 17:42 on 2026-11-28: "lost my ability to move and light attack simultaneously for a
+// few seconds"): the hook at 0x534C2A is not called in the ready stance (mode 2 steps at 0x534C23), so v3.60 kept the
+// last attack's memory through it: an attack started while stepping in the stance (its first frame is the stance step's
+// clip 0x20 with legs, LwaClip 2; then the swing's state, not the last one's) was never seen as new, and one attack's
+// own motion (0.1 s of pushes: the wall push of 0x545160 when the weapon goes into a wall) stopped the walk in every
+// attack after it until one began from a standstill, a dodge, a charged swing or a hit. A new attack now begins at:
+// a ready-stance step in between (fresh), the stance step's clip, or another attack clip / its time going back.
+static int LwaNewAttack(const LwaMem *m, const LwaIn *in, int clip)
+{
+    if (!m->active) return 1;
+    if (in->fresh || clip == 2) return 1;
+    return clip == 1 && LwaClip(m->lastState, 0) == 1 && (m->lastState != in->animState || in->animTime < m->lastTime);
+}
 static LwaOut LwaTick(LwaMem *m, const LwaIn *in)
 {
     LwaOut o;
     const int clip = LwaClip(in->animState, in->animVar);
     const int ours = clip == 1 && LwaIsLower(in->animVar);  // our legs are under the attack's clip
-    o.walk = 0, o.scale = 1.0f, o.legs = -1, o.ownNow = 0;
+    o.walk = 0, o.scale = 1.0f, o.legs = -1, o.ownNow = 0, o.newAtk = 0, o.carried = 0;
     if (in->mode != 3 || !clip) {  // not in an attack the walk can join: forget it (the game sets its own clips)
         LwaReset(m);
         return o;
     }
-    if (m->active && clip == 1 && m->lastState == in->animState && in->animTime < m->lastTime) {  // the clip restarted
-        LwaReset(m);
-    }
-    if (!m->active) {
+    if (LwaNewAttack(m, in, clip)) {  // v3.61 CT361 (was: only the same clip's time going back)
         LwaReset(m);
         m->active = 1;
+        m->carry = in->pushLen > LWA_PUSH_EPS;  // a push from before the attack (a dodge's or a stomp's smoothing tail)
+        o.newAtk = clip == 2 ? 2 : 1;
     }
     m->lastTime = in->animTime, m->lastState = in->animState;
     m->holdT += in->dt;
@@ -295,7 +311,10 @@ static LwaOut LwaTick(LwaMem *m, const LwaIn *in)
         if (ours) o.legs = 0, m->holdT = 0.0f;
         return o;
     }
-    if (in->pushLen > LWA_PUSH_EPS) {  // the attack (or the game) moves the body this frame: no walk on top
+    if (!(in->pushLen > LWA_PUSH_EPS)) m->carry = 0;
+    if (in->pushLen > LWA_PUSH_EPS && m->carry) {  // v3.61 CT361: still the push from before: no walk on top, not the attack's
+        o.carried = 1;
+    } else if (in->pushLen > LWA_PUSH_EPS) {  // the attack (or the game) moves the body this frame: no walk on top
         m->pushT += in->dt;
         if (!m->own && m->pushT >= LWA_OWN_S) m->own = 1, o.ownNow = 1;
     }

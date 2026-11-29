@@ -24,9 +24,10 @@ from PIL import Image, ImageDraw, ImageFont
 SS = 2  # supersampling
 
 
-def gate(exe, now, age, amt, hx, hy, detail=1.0, hidden=0, seed=0xC0FFEE):
+def gate(exe, now, age, amt, hx, hy, detail=1.0, hidden=0, seed=0xC0FFEE, filled=0):
     out = subprocess.run([exe, '--svdump', '%.4f' % now, '%.4f' % age, '%.4f' % amt, '%.2f' % hx, '%.2f' % hy,
-                          '%.3f' % detail, str(hidden), '0x%X' % seed], capture_output=True, text=True, check=True).stdout
+                          '%.3f' % detail, str(hidden), '0x%X' % seed, str(filled)],  # v3.61 GX361: + filled
+                         capture_output=True, text=True, check=True).stdout
     tris, cur = [], None
     for line in out.splitlines():
         w = line.split()
@@ -206,5 +207,134 @@ def main():
     print('wrote', os.path.join(out, 'portal_spirit_sheet.png'), 'and', os.path.join(out, 'portal_spirit.gif'))
 
 
+# ---------------------------------------------------------------- v3.61 GX361: the filled gate (FadeInSpiritLook 1)
+# The gate's triangles are the C code's own (fadein_sim.h FiSvGateFilled through --svdump ... 1). The victims' threads are
+# drawn here as fadein.inc's FiOwnStrands draws them under the filled gate, with fadein_sim.h's numbers: a pale thread
+# (kFiPalSpirit.str, strength 0.92 x 0.80, a light running along it) whose light is FiSvRoot's share (FI_SVF_ROOT_K = 0.10
+# at the portal end, 1 from 35 % of its length on), over a dark sleeve (2.4 x its width + 1, strength 1 - that share).
+ROOT_K = 0.10  # = FI_SVF_ROOT_K
+
+
+def root(s, lr):
+    t = min(max(s / lr, 0.0), 1.0) if lr > 1 else 1.0
+    t = t * t * (3 - 2 * t)
+    return ROOT_K + (1 - ROOT_K) * t, 1 - t
+
+
+def strand_tris(a, b, now, i, hw0=2.2):
+    """One victim's thread a -> b (plane u, v, off): the dark sleeve's triangles (kind 1) and the light's (kind 2)."""
+    n = 9
+    ln = math.dist(a, b)
+    lr = min(max(0.35 * ln, 20.0), 0.5 * 175.0)  # FiSvRootLen
+    P = []
+    for m in range(n):
+        t = m / 8
+        p = [a[j] + (b[j] - a[j]) * t for j in range(3)]
+        p[1] += 30.0 * 4 * t * (1 - t)  # a little sag
+        P.append(p)
+    pale = (0.52, 0.78, 1.00)
+    out = []
+    for kind in (1, 2):
+        rows = []
+        for m in range(n):
+            t = m / 8
+            lt, dk = root(ln * t, lr)
+            hw = (hw0 - 1.0 * t + 0.6 * math.sin(9 * t + i)) * 0.42  # (wS of kFiPalSpirit)
+            if kind == 1:
+                k, w, col = dk, hw * 1.6 * 2.4 + 1.6, (1, 1, 1)
+            else:
+                pul = 0.55
+                k = lt * 0.92 * 0.80 * (1 - pul + pul * (0.5 + 0.5 * math.sin(7 * t - 5 * now + i)))
+                w, col = hw * 1.6, pale
+            m0, m1 = max(m - 1, 0), min(m + 1, n - 1)
+            du, dv = P[m1][0] - P[m0][0], P[m1][1] - P[m0][1]
+            l = math.hypot(du, dv) or 1.0
+            nu, nv = -dv / l * w, du / l * w
+            p = P[m]
+            rows.append(([p[0] + nu, p[1] + nv, p[2], 0.0, *col], [p[0], p[1], p[2], k, *col], [p[0] - nu, p[1] - nv, p[2], 0.0, *col]))
+        for m in range(1, n):
+            a0, b0, c0 = rows[m - 1]
+            a1, b1, c1 = rows[m]
+            out += [[kind, a0, a1, b1], [kind, a0, b1, b0], [kind, b0, b1, c1], [kind, b0, c1, c0]]
+    return out
+
+
+def victim(img, cx, cy, scale, at, rad=26.0):
+    """A stand-in for the victim's spirit glow at the threads' body end (Spirit Vision's ghost look is not drawn here)."""
+    h, w, _ = img.shape
+    gx, gy = np.meshgrid(np.arange(w), np.arange(h))
+    s = 900.0 / (900.0 - at[2])
+    x0, y0 = cx + at[0] * scale * s, cy + at[1] * scale * s
+    d = ((gx - x0) / (rad * scale * s)) ** 2 + ((gy - y0) / (2.6 * rad * scale * s)) ** 2
+    g = np.exp(-d * 1.5)[..., None] * np.array([0.35, 0.55, 0.85], dtype=np.float32)
+    img[:] = np.minimum(img + g, 1.0)
+
+
+def main_filled(exe, out):
+    W = H = 460 * SS
+    hx, hy = 180.0, 171.0
+    scale = W * 0.40 / hx
+    cx, cy = W / 2, H * 0.47
+    base = backdrop(W, H)
+    body = (95.0, 150.0, 140.0)  # the victim stands in front of the portal, to its right
+    anchors = [(-60.0, -40.0, 0.0), (30.0, -70.0, 0.0), (80.0, 20.0, 0.0), (-20.0, 60.0, 0.0), (40.0, 90.0, 0.0)]
+
+    def with_threads(tris, now, k=1.0):
+        extra = []
+        for i, a in enumerate(anchors):
+            b = (body[0] + 8 * math.sin(i), body[1] - 60 + 25 * i, body[2])
+            extra += strand_tris(a, b, now, i)
+        extra.sort(key=lambda x: x[0])  # (every sleeve first, then the threads' light: fadein.inc's order)
+        if k != 1.0:
+            extra = [[t[0]] + [p[:3] + [p[3] * k] + p[4:] for p in t[1:]] for t in extra if t[0] == 2]
+        return tris + extra
+
+    panels = []
+    t60 = gate(exe, 42.0, 2.0, 1.0, hx, hy)
+    panels.append(label(to_pil(render_gate(t60, W, H, scale, cx, cy, base)), 'v3.60 (your v3.60 QA): the open gate',
+                        'a see-through middle, a pale core, a lit ring'))
+    shots = [(0.25, 0.45, 'v3.61: opening (0.25 s)', 'the dark disc grows with the portal'),
+             (2.0, 1.0, 'v3.61: open (2 s), a victim held', 'filled dark disc, tendrils and threads rising out of it'),
+             (4.9, 0.35, 'v3.61: closing (4.9 s)', 'it draws in and fades')]
+    for (age, amt, t, sub) in shots:
+        grow = min(1.0, age / 0.45)
+        k = (0.35 + 0.65 * grow) * (0.6 + 0.4 * amt)
+        tris = gate(exe, 40.0 + age, age, amt, hx * k, hy * k, filled=1)
+        img = base.copy()
+        if age == 2.0:
+            victim(img, cx, cy, scale, body)
+            tris = with_threads(tris, 40.0 + age)
+        panels.append(label(to_pil(render_gate(tris, W, H, scale, cx, cy, img)), t, sub))
+    tris = gate(exe, 42.0, 2.0, 1.0, hx, hy, hidden=1, filled=1)
+    dim = render_gate([[x[0]] + [[p[0], p[1], p[2], p[3] * 0.45] + p[4:] for p in x[1:]] for x in tris], W, H, scale, cx, cy, base)
+    panels.append(label(to_pil(dim), 'v3.61: behind a wall (hidden pass)', 'a faint blue sheen and the tendrils, at 45 %'))
+    tris = gate(exe, 42.0, 2.0, 1.0, hx, hy, detail=0.35, filled=1)
+    panels.append(label(to_pil(render_gate(tris, W, H, scale, cx, cy, base)), 'v3.61: thinned budget (35 %)',
+                        'fewer segments and tendrils; still filled'))
+    pw, ph = panels[0].size
+    sheet = Image.new('RGB', (pw * 3, ph * 2 + 40), (18, 18, 22))
+    for i, p in enumerate(panels):
+        sheet.paste(p, ((i % 3) * pw, 40 + (i // 3) * ph))
+    d = ImageDraw.Draw(sheet)
+    try:
+        f = ImageFont.truetype('segoeui.ttf', 18)
+    except OSError:
+        f = ImageFont.load_default()
+    d.text((12, 9), 'SH4 Refined v3.61 GX361: Spirit Vision\'s portal filled (the C code\'s own triangles; the edge world and the '
+                    'victim\'s glow are stand-ins). Thermal Vision keeps the dark tar.', fill=(230, 230, 230), font=f)
+    sheet.save(os.path.join(out, 'portal_spirit_filled_sheet.png'))
+    frames = []
+    for i in range(24):
+        tris = with_threads(gate(exe, 40.0 + i / 12.0, 2.0 + i / 12.0, 1.0, hx, hy, filled=1), 40.0 + i / 12.0)
+        img = base.copy()
+        victim(img, cx, cy, scale, body)
+        frames.append(to_pil(render_gate(tris, W, H, scale, cx, cy, img)).convert('P', palette=Image.ADAPTIVE, colors=128))
+    frames[0].save(os.path.join(out, 'portal_spirit_filled.gif'), save_all=True, append_images=frames[1:], duration=83, loop=0)
+    print('wrote', os.path.join(out, 'portal_spirit_filled_sheet.png'), 'and', os.path.join(out, 'portal_spirit_filled.gif'))
+
+
 if __name__ == '__main__':
-    main()
+    if len(sys.argv) > 3 and sys.argv[3] == 'filled':  # v3.61 GX361: py -3.10 tools/portal_spirit_preview.py EXE OUT filled
+        main_filled(sys.argv[1], sys.argv[2])
+    else:
+        main()

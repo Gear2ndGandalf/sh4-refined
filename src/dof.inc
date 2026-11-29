@@ -107,6 +107,7 @@ static int g_dofProbeState;                 // 0 pending, 1 on, 2 off in this ro
 static unsigned g_dofProbeNext = DOF_PROBE_AFTER;  // v3.45 RB345-01: the eligible frame of the room's next probe try
 static int g_dofProbeTries;                 // v3.45 RB345-01: tries done in this room
 static int g_dofProbeVerdict = DOFP_NONE;
+static int g_dofRbBad;                      // v3.61 DF361: the probe's read back gave wrong pixels this session (DOFP_BADREAD)
 static unsigned g_dofEligible, g_dofDrawn, g_dofSceneFoc;
 static unsigned g_dofCloseFoc;              // v3.52 FX352: frames drawn with the player close to the camera (this room)
 static int g_dofCapClose;                   // v3.52 FX352: the pause's copy was taken with a close player (the far side only)
@@ -115,6 +116,7 @@ static DofTally g_dofTally;                 // v3.44 DF344: each asked / skipped
 static double g_dofMs;
 static float g_dofMsMax, g_dofFMin, g_dofFMax;
 static int g_dofFirstLogged;
+#define DOF_NONE_YET 60  // v3.61 DF361: a room asked this many frames with none drawn yet this session: its line is always written
 
 // ---------------------------------------------------------------- texts and the rows (v3.44 DF344: on the Screen Effects page)
 enum { DFM_MODE_L, DFM_STR_L, DFM_MODE_D, DFM_NA, DFM_STR_D, DFM_V0, DFM_S0 = DFM_V0 + DOF_MODE_N, DFM_N = DFM_S0 + DOFS_N };
@@ -306,8 +308,10 @@ static void DofFreeOld(const char *why)  // our targets of an older device: rele
     }
 }
 // 0x402E0D, chained: the device reset 0x402CD0 is about to release its own DEFAULT objects and Reset
+static void *g_dofSurfDev;  // v3.61 V361-002: declared here (DofSurfaces' cache, below) so the reset can forget it
 static void __cdecl DofBeforeReset(void)
 {
+    g_dofSurfDev = NULL;  // v3.61 V361-002: a Reset may keep the device pointer but change the back-buffer / depth-stencil formats: check them again
     __try {
         if (g_dofDev == DEV) DofFreeAll("device reset");
         else DofFreeOld("device reset (targets of an older device)");
@@ -747,6 +751,12 @@ static void DofRoomLine(void)
              g_dofDrawn ? g_dofFMin : 0.0f, g_dofDrawn ? g_dofFMax : 0.0f, close, g_dofDrawn ? g_dofMs / g_dofDrawn : 0.0, g_dofMsMax,
              kDofModeName[DofModeGet()], kDofStrName[DofStrGet()], kDofProbeName[g_dofProbeVerdict], DofMb(g_dofVram));
     }
+    if (!g_dofFirstLogged && g_dofEligible >= DOF_NONE_YET && !g_dofDrawn) {  // v3.61 DF361: never drawn yet: always written
+        static volatile LONG s_q;
+        if (LogQuota(&s_q, 6))
+            Log("depth of field: not drawn yet this session: stage %lX room %lX asked for it in %u frame(s), drawn in none (%s); probe: %s",
+                g_dofRoom >> 16, g_dofRoom & 0xFFFF, g_dofEligible, why, kDofProbeName[g_dofProbeVerdict]);
+    }
     if (g_dofEligible != DofTallyAsked(&g_dofTally)) {
         static volatile LONG s_q;
         if (LogQuota(&s_q, 3))
@@ -769,8 +779,8 @@ static void DofRoomTick(DWORD room)
     if (room == g_dofRoom) return;
     DofRoomLine();
     g_dofRoom = room;
-    g_dofProbeState = g_dofProbeOn && !RbOff() ? 0 : 1;  // v3.45 RB345: no read back on this backend: on at once, unprobed
-    g_dofProbeVerdict = g_dofProbeOn && RbOff() ? DOFP_NOREAD : DOFP_NONE;
+    g_dofProbeState = g_dofProbeOn && !RbOff() && !g_dofRbBad ? 0 : 1;  // v3.45 RB345: no read back on this backend: on at once, unprobed
+    g_dofProbeVerdict = g_dofProbeOn && RbOff() ? DOFP_NOREAD : g_dofProbeOn && g_dofRbBad ? DOFP_BADREAD : DOFP_NONE;  // v3.61 DF361: + BADREAD
     g_dofEligible = g_dofDrawn = g_dofSceneFoc = 0;
     g_dofCloseFoc = 0, g_dofCloseSeen = 0;  // v3.52 FX352
     g_dofProbeNext = DOF_PROBE_AFTER, g_dofProbeTries = 0;  // v3.45 RB345-01
@@ -845,6 +855,29 @@ static int DofPlayer(const Viewport8 *vp, float *w, float fig[2][2], int *figOk)
 }
 
 // ---------------------------------------------------------------- the depth probe (once per room visit)
+// v3.61 DF361: the read back's check (dof_sim.h DofCalOk): DOF_CAL_N patches of known codes drawn into the probe's map (its
+// target and states as DofBandDraw left them), outside every grid sample. 1 = drawn (0: the map is too small for them)
+static int DofCalDraw(void *dev, int w, int h)
+{
+    int k;
+    if (!DofCalFits(w, h)) return 0;
+    DofRs(dev, 7 /*ZENABLE*/, 0);
+    for (k = 0; k < DOF_CAL_N; ++k) {
+        const float x0 = (float)DofCalX(k);
+        FxRect(dev, DofCodeAlpha(DofCalCode(k, g_dofProbeTries)) << 24, x0, 0.0f, x0 + DOF_CAL_PX, (float)DOF_CAL_PX, 0, 0, 0, 0);
+    }
+    return 1;
+}
+// the patches' codes in the locked copy (read[]); 1 = every one as drawn
+static int DofCalRead(const FxLockRect8 *lr, int read[DOF_CAL_N])
+{
+    int k;
+    for (k = 0; k < DOF_CAL_N; ++k) {
+        const int x = DofCalX(k) + DOF_CAL_PX / 2, y = DOF_CAL_PX / 2;
+        read[k] = (int)(*(const DWORD *)(lr->bits + (size_t)y * (size_t)lr->pitch + (size_t)x * 4u) >> 24) / 16;
+    }
+    return DofCalOk(read, g_dofProbeTries);
+}
 static int DofProbeRun(void *dev, void *ds, int w, int h, float p22, float p32, float F, const float fig[2][2], int figOk,
                        const Viewport8 *vp)
 {
@@ -853,10 +886,17 @@ static int DofProbeRun(void *dev, void *ds, int w, int h, float p22, float p32, 
     RbRead rb;  // v3.45 RB345: post.inc's read back (was one CopyRects into an image surface: failed under dgVoodoo2 D3D11)
     FxLockRect8 lr;
     LARGE_INTEGER t0, t1;
-    int j, verdict = DOFP_NONE;
+    int j, verdict = DOFP_NONE, cal = 0, calRead[DOF_CAL_N] = { -1, -1, -1, -1 };  // v3.61 DF361: + the test patches
     float share = 0.0f;
     char codes[64];
     if (RbOff()) return DOFP_NOREAD;  // v3.45 RB345: no read back on this backend: no map drawn (the room line says so)
+    if (g_dofRbBad) return DOFP_BADREAD;  // v3.61 DF361: the read back gave wrong pixels this session: not probed again
+    if (RbUnreliable()) {  // v3.61 MERGE: a pixel check's test patches found it first (post.inc RbMarkUnreliable logged it)
+        g_dofRbBad = 1;
+        Log("depth of field: the read back is not trusted on this backend (a pixel check's test patches came back wrong): every room "
+            "is drawn unprobed from now on");
+        return DOFP_BADREAD;
+    }
     memset(&rb, 0, sizeof rb);
     rb.path = -1;
     QueryPerformanceCounter(&t0);
@@ -876,9 +916,13 @@ static int DofProbeRun(void *dev, void *ds, int w, int h, float p22, float p32, 
         if (!s_logged++) Log("depth of field: the depth probe could not draw with the game's depth buffer (multisampled?): every room on");
         return DOFP_NONE;
     }
+    cal = DofCalDraw(dev, w, h);  // v3.61 DF361: the read back's test patches (DofCalOk)
     __try {
         if (!RbBegin(dev, g_dofBand.surf, (UINT)w, (UINT)h, &rb, "the depth probe")) {
             verdict = DOFP_NOREAD;  // v3.45 RB345: honest: nothing read (RbBegin logged the session's verdict once)
+        } else if (cal && !DofCalRead(&rb.lr, calRead)) {  // v3.61 DF361: the read back gave wrong pixels: not trusted
+            RbEnd(&rb);
+            verdict = DOFP_BADREAD;
         } else {
             int gx, gy, k;
             lr = rb.lr;
@@ -912,6 +956,18 @@ static int DofProbeRun(void *dev, void *ds, int w, int h, float p22, float p32, 
         verdict = DOFP_NONE;
     }
     QueryPerformanceCounter(&t1);
+    if (verdict == DOFP_BADREAD && !g_dofRbBad) {  // v3.61 DF361: once a session (no room is probed again)
+        char rbd[96];  // v3.61 MERGE
+        g_dofRbBad = 1;
+        sprintf_s(rbd, sizeof rbd, "the depth probe's test patches, %dx%d, codes %d %d %d %d read back as %d %d %d %d", w, h,
+                  DofCalCode(0, g_dofProbeTries), DofCalCode(1, g_dofProbeTries), DofCalCode(2, g_dofProbeTries),
+                  DofCalCode(3, g_dofProbeTries), calRead[0], calRead[1], calRead[2], calRead[3]);
+        RbMarkUnreliable("the depth probe", rbd);  // v3.61 MERGE: the pixel checks are not run either
+        Log("depth of field: the depth probe's read back gave wrong pixels (%dx%d via %s): test patches drawn as codes %d %d %d %d read "
+            "back as %d %d %d %d: the read back is not trusted on this backend: every room is drawn unprobed from now on", w, h,
+            rb.path >= 0 ? kRbPathShort[rb.path] : "?", DofCalCode(0, g_dofProbeTries), DofCalCode(1, g_dofProbeTries),
+            DofCalCode(2, g_dofProbeTries), DofCalCode(3, g_dofProbeTries), calRead[0], calRead[1], calRead[2], calRead[3]);
+    }
     {
         int o = 0;
         codes[0] = 0;
@@ -1002,6 +1058,30 @@ static int DofDrawSides(void *dev, const DofPlanT *pl, int strength, int fromBan
     }
     return ok;
 }
+// v3.61 DF361 (issue 11): the surfaces depth of field works on, written once a device (always): the back buffer's size and
+// format, the depth-stencil's format and multisampling. 0 = refused (*fail: why): a back buffer our copy cannot take, or a
+// depth-stencil known to have fewer than 8 stencil bits (our codes are its top four: nothing could be marked)
+static int g_dofSurfOk = 1;  // (g_dofSurfDev is declared above DofBeforeReset: v3.61 V361-002)
+static int DofSurfaces(void *dev, const FxSurfDesc8 *d, void *ds, const char **fail)
+{
+    FxSurfDesc8 z;
+    int st;
+    if (dev == g_dofSurfDev) {
+        if (!g_dofSurfOk) *fail = DofBackFmtOk(d->fmt) ? "the depth buffer has fewer than 8 stencil bits" : "the back buffer's format cannot be copied";
+        return g_dofSurfOk;
+    }
+    g_dofSurfDev = dev;
+    memset(&z, 0, sizeof z);
+    if (!ds || FAILED(((FxGetDesc_t)VT(ds, 8))(ds, &z))) z.fmt = 0;
+    st = DofStencil8(z.fmt);
+    g_dofSurfOk = DofBackFmtOk(d->fmt) && st != 0;
+    Log("depth of field: the device's surfaces: back buffer %ux%u %s (%lu), multisample %lu; depth-stencil %ux%u %s (%lu), multisample %lu: %s",
+        d->w, d->h, DofFmtName(d->fmt), (unsigned long)d->fmt, (unsigned long)d->ms, z.w, z.h, DofFmtName(z.fmt), (unsigned long)z.fmt,
+        (unsigned long)z.ms, !DofBackFmtOk(d->fmt) ? "the back buffer's format cannot be copied: off" :
+        st == 0 ? "fewer than 8 stencil bits (our codes are their top four): off" : st < 0 ? "a stencil format not known here: tried" : "ok");
+    if (!g_dofSurfOk) *fail = DofBackFmtOk(d->fmt) ? "the depth buffer has fewer than 8 stencil bits" : "the back buffer's format cannot be copied";
+    return g_dofSurfOk;
+}
 // v3.44 DF344: *drew = DOFN_DRAWN when the depth of field was drawn, else the reason (each early exit used to be silent)
 // v3.52 FX352: farOnly = the player is close to the camera (DOFF_CLOSE): the plan's near side is dropped (DofPlanFarOnly)
 static int DofDrawFrame(void *dev, int draw, int cap, float F, int strength, int farOnly, int *nSlices, int *nDraws, const char **fail,
@@ -1042,9 +1122,10 @@ static int DofDrawFrame(void *dev, int draw, int cap, float F, int strength, int
         return 1;
     }
     if (!g_dofCtx.rsSaved || !g_dofCtx.rt || !g_dofCtx.ds || FAILED(((FxGetDesc_t)VT(g_dofCtx.rt, 8))(g_dofCtx.rt, &d)) ||
-        (d.fmt != 21 && d.fmt != 22) || d.w < 64 || d.h < 64) {
-        *fail = !g_dofCtx.rsSaved ? "a stencil state could not be read" : !g_dofCtx.rt ? "no render target" :
-                !g_dofCtx.ds ? "no depth-stencil surface" : "the back buffer is not a 32-bit surface";
+        d.w < 64 || d.h < 64 || !DofSurfaces(dev, &d, g_dofCtx.ds, fail)) {  // v3.61 DF361: the formats (was 32-bit only), logged once
+        if (!*fail)
+            *fail = !g_dofCtx.rsSaved ? "a stencil state could not be read" : !g_dofCtx.rt ? "no render target" :
+                    !g_dofCtx.ds ? "no depth-stencil surface" : "the back buffer is smaller than 64 x 64 or its description failed";
         DofCtxRestore(dev);
         return 0;
     }
@@ -1161,6 +1242,10 @@ static void DofFrame(void *dev)
         }
         g_dofFocusSrc = src;
     }
+    {   // v3.61 DF361: a Room 302 cut-scene through the player's eyes is its first-person view: by design, not a refusal
+        const int g2 = DofGateFpCut(gate, src, DofIsRoom302(room >> 16), phase, pw);
+        if (g2 != gate) gate = g2, DofNote(DOFN_FP);
+    }
     if (gate == DOFG_ON) {
         ++g_dofEligible;
         if (src != DOFF_NONE && g_dofProbeState == 0) {  // the room's probe, after its load settled; nothing drawn until it answered
@@ -1180,6 +1265,12 @@ static void DofFrame(void *dev)
                 } else {
                     g_dofProbeVerdict = v;
                     g_dofProbeState = v == DOFP_FLAT || v == DOFP_PLAYER ? 2 : 1;
+                    if (g_dofProbeState == 2) {  // v3.61 DF361: a room turned off is always written (was verbose only; bounded)
+                        static volatile LONG s_q;
+                        if (LogQuota(&s_q, 30))
+                            Log("depth of field: stage %lX room %lX: off in this room: the depth probe found %s (its line above has the codes; "
+                                "[ScreenEffects] DofProbe=0 draws every room unprobed)", room >> 16, room & 0xFFFF, kDofProbeName[v]);
+                    }
                 }
             }
         }
@@ -1256,6 +1347,173 @@ static __declspec(naked) void hkDofGrid(void)  // 4EFBCA: was `call 55DD80` (no 
     }
 }
 
+// ---------------------------------------------------------------- v3.61 DF361: the preview's depth for a still picture
+// USER_FEEDBACK_v360 issue 5 ("Depth of Field ... shows in the foreground, not the background"): v3.44 .. v3.60 marked a
+// picture backdrop (the stock picture, yours, PreviewImage; the title scene) with the fixed floor card (DofCardG), which put
+// the focus on whatever lay at 52 .. 70 % of the height and blurred the user's Eileen as the near side. Now the picture's
+// own heat layer (its bodies) gives the depth: the subject sharp, the background blurred (dofpic_sim.h DfpBuild); the
+// title scene's figure the same from its triangles. The map is built on the CPU once a picture (or a screen size), kept as
+// a MANAGED texture while the page is open (released when it closes: DofPicFree, preview.inc PvFrameEnd), and drawn each
+// preview frame into the band target the marking reads (DofMarkFromBand), aspect-filled as the backdrop is. The game's
+// own hallway (no picture of ours) keeps the floor card.
+#include "pvlayer_sim.h"  // the F7 set's layer files (check / decode; guarded: preview.inc includes it too)
+#include "dofpic_sim.h"
+enum { DFPB_CARD, DFPB_PIC, DFPB_SCENE };  // what the backdrop is (preview.inc PvDofBack)
+static int PvDofBack(const char **picPath, UINT *pw, UINT *ph);   // preview.inc: this frame's backdrop (DFPB_*)
+static int PvDofFigure(float *xy, int maxV);                       // preview.inc: the title scene's figure triangles (screen pixels)
+enum { DFPS_HEAT, DFPS_GUESS, DFPS_SCENE, DFPS_N };
+static const char *const kDfpSrc[DFPS_N] = { "the heat layer's bodies", "no heat layer: a person in the middle", "the scene's figure" };
+#define DFP_FIG_MAX 512  // the title scene's figure vertices read (it has fewer: preview_sim.h PV_FIG_MAX 240)
+typedef struct { void *tex, *dev; int back, src, failed; UINT w, h, sw, sh; DWORD stamp; char path[MAX_PATH]; DfpInfo info; } DofPicT;
+static DofPicT g_dofPic;
+static volatile LONG g_dofPicQ;
+static void DofPicFree(void)  // the page closed (preview.inc PvFrameEnd) or another picture: released (an older device's: forgotten)
+{
+    if (g_dofPic.tex && g_dofPic.dev == DEV) {
+        __try {
+            ((Release_t)VT(g_dofPic.tex, VT_RELEASE))(g_dofPic.tex);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+    }
+    memset(&g_dofPic, 0, sizeof g_dofPic);
+}
+// the picture's heat layer as a body mask (w x h bytes, malloc'd; NULL: none usable). The layer is checked as the page's
+// own (pvlayer_sim.h PvlCheck: kind, size, the picture's stamp, CRC, runs)
+static unsigned char *DofPicHeatMask(const char *picPath, UINT w, UINT h, DWORD stamp)
+{
+    char path[MAX_PATH];
+    unsigned char *buf = NULL, *mask = NULL;
+    unsigned int *px = NULL;
+    HANDLE f;
+    DWORD sz, got = 0;
+    if (!stamp || !PvlPath(picPath, PVLK_HEAT, path, sizeof path)) return NULL;
+    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return NULL;
+    sz = GetFileSize(f, NULL);
+    if (sz != INVALID_FILE_SIZE && sz >= PVL_HDR && (size_t)sz <= PvlMaxBytes(w, h) && (buf = (unsigned char *)malloc(sz)) != NULL &&
+        (!ReadFile(f, buf, sz, &got, NULL) || got != sz))
+        got = 0;
+    CloseHandle(f);
+    if (buf && got == sz && PvlCheck(buf, sz, PVLK_HEAT, w, h, stamp) == PVLR_OK && (px = (unsigned int *)malloc((size_t)w * h * 4u)) != NULL &&
+        PvlDecode(buf, sz, (unsigned char *)px, (int)(w * 4u)) && (mask = (unsigned char *)malloc((size_t)w * h)) != NULL)
+        DfpMaskFromHeat(px, (int)w, (int)h, mask);
+    free(buf);
+    free(px);
+    return mask;
+}
+// the band indices (w x h) into a MANAGED A8R8G8B8 texture (alpha = DfpAlpha, colour black); NULL: not made
+static void *DofPicTex(void *dev, const unsigned char *idx, UINT w, UINT h)
+{
+    void *t = NULL;
+    struct { int pitch; BYTE *bits; } lr;
+    UINT x, y;
+    if (FAILED(((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, w, h, 1, 0, 21 /*A8R8G8B8*/, 1 /*MANAGED*/, &t)) || !t) return NULL;
+    if (FAILED(((SpLock_t)VT(t, 16))(t, 0, &lr, NULL, 0))) {
+        ((Release_t)VT(t, VT_RELEASE))(t);
+        return NULL;
+    }
+    for (y = 0; y < h; ++y) {
+        DWORD *row = (DWORD *)(lr.bits + (size_t)y * (size_t)lr.pitch);
+        for (x = 0; x < w; ++x) row[x] = DfpAlpha(idx[(size_t)y * w + x]) << 24;
+    }
+    ((SpUnlock_t)VT(t, 17))(t, 0);
+    return t;
+}
+// builds the map for the backdrop (picture: picPath w x h with its stamp; scene: sw x sh, the map at half that). 1 = made
+static int DofPicBuild(void *dev, int back, const char *picPath, UINT w, UINT h, DWORD stamp, UINT sw, UINT sh)
+{
+    LARGE_INTEGER t0, t1, qf;
+    unsigned char *mask = NULL, *idx = NULL;
+    int *work = NULL, ok = 0;
+    DofPicFree();
+    g_dofPic.dev = dev, g_dofPic.back = back, g_dofPic.stamp = stamp, g_dofPic.sw = sw, g_dofPic.sh = sh, g_dofPic.failed = 1;
+    if (picPath) strcpy_s(g_dofPic.path, sizeof g_dofPic.path, picPath);
+    if (back == DFPB_SCENE) {  // the scene's map at half the screen (smaller still past 1920 x 1080 texels)
+        w = sw / 2, h = sh / 2;
+        while ((unsigned long long)w * h > PVL_MAX_PIX) w /= 2, h /= 2;
+    }
+    g_dofPic.w = w, g_dofPic.h = h;
+    if (w < 16 || h < 16 || (unsigned long long)w * h > PVL_MAX_PIX) return 0;
+    QueryPerformanceFrequency(&qf);
+    QueryPerformanceCounter(&t0);
+    if (back == DFPB_SCENE) {
+        static float s_xy[2 * DFP_FIG_MAX];
+        const int n = PvDofFigure(s_xy, DFP_FIG_MAX);
+        if (n >= 3 && (mask = (unsigned char *)calloc((size_t)w * h, 1)) != NULL) DfpTriMask(s_xy, n, (float)sw, (float)sh, mask, (int)w, (int)h);
+        g_dofPic.src = DFPS_SCENE;
+    } else {
+        mask = DofPicHeatMask(picPath, w, h, stamp);
+        g_dofPic.src = mask ? DFPS_HEAT : DFPS_GUESS;
+    }
+    if ((idx = (unsigned char *)malloc((size_t)w * h)) != NULL && (work = (int *)malloc(DfpWorkInts((int)w, (int)h) * sizeof(int))) != NULL &&
+        DfpBuild(mask, (int)w, (int)h, work, idx, &g_dofPic.info))
+        ok = (g_dofPic.tex = DofPicTex(dev, idx, w, h)) != NULL;
+    if (g_dofPic.src == DFPS_SCENE && g_dofPic.info.subject < 0) g_dofPic.src = DFPS_GUESS;  // (no figure drawn: the guess)
+    free(mask), free(idx), free(work);
+    QueryPerformanceCounter(&t1);
+    g_dofPic.failed = !ok;
+    if (LogQuota(&g_dofPicQ, 30)) {
+        const DfpInfo *i = &g_dofPic.info;
+        if (!ok)
+            Log("depth of field: the preview's depth for %s could not be made (%ux%u): the sample depth instead", back == DFPB_SCENE ?
+                "SH4 Refined's scene" : picPath, w, h);
+        else
+            Log("depth of field: the preview's depth for %s: %s (%d bod%s; the subject %d..%d x %d..%d, her feet at %.0f %% of the height): "
+                "she stays sharp, the background blurs; %ux%u, %.1f ms", back == DFPB_SCENE ? "SH4 Refined's scene" : picPath,
+                kDfpSrc[g_dofPic.src], i->blobs, i->blobs == 1 ? "y" : "ies", i->s.x0, i->s.x1, i->s.y0, i->s.y1,
+                100.0f * i->footY / (float)h, w, h, qf.QuadPart ? (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)qf.QuadPart : 0.0);
+    }
+    return ok;
+}
+// DofFxPreview (the card case): the backdrop's own depth into g_dofBand (w x h, the screen), with no depth buffer bound.
+// 1 = drawn; 0 = none here (the game's hallway, or the map could not be made): the caller draws the floor card
+static int DofPicBand(void *dev, float w, float h, void *gameDs)
+{
+    const char *path = NULL;
+    UINT pw = 0, ph = 0;
+    DWORD stamp = 0;
+    float u0 = 0, v0 = 0, u1 = 1, v1 = 1;
+    const int back = PvDofBack(&path, &pw, &ph);
+    if (back == DFPB_CARD) return 0;
+    if (back == DFPB_PIC && (!path || !path[0] || !pw || !ph)) return 0;
+    // (made again for another backdrop, picture, size or device; the page's closing releases it, so a new F7 set or a
+    // switch between yours and the shipped picture, both decided at a page opening, is always read afresh)
+    if (g_dofPic.dev != dev || g_dofPic.back != back || (back == DFPB_PIC && (g_dofPic.w != pw || g_dofPic.h != ph || strcmp(g_dofPic.path, path))) ||
+        (back == DFPB_SCENE && (g_dofPic.sw != (UINT)w || g_dofPic.sh != (UINT)h))) {
+        if (back == DFPB_PIC) {  // the picture's stamp (its DDS header): its layer must carry it
+            unsigned char hdr[128];
+            DWORD g = 0;
+            PvlU32 fw = 0, fh = 0;
+            HANDLE f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+            if (f != INVALID_HANDLE_VALUE) {
+                if (ReadFile(f, hdr, sizeof hdr, &g, NULL)) stamp = PvlPicStamp(hdr, g, &fw, &fh);
+                CloseHandle(f);
+            }
+            if (stamp && (fw != pw || fh != ph)) stamp = 0;  // (the file changed since its texture was made: no layer fits)
+        }
+        if (g_dofPic.dev != dev) memset(&g_dofPic, 0, sizeof g_dofPic);  // (an older device's texture went with it)
+        DofPicBuild(dev, back, path, pw, ph, stamp, (UINT)w, (UINT)h);
+    }
+    if (g_dofPic.failed || !g_dofPic.tex || !DofTarget(dev, &g_dofBand, gameDs)) return 0;
+    if (back == DFPB_PIC) {  // aspect-filled as FxBackdropC draws the picture
+        const float a = w / h, b = (float)pw / (float)ph;
+        if (b > a) u0 = 0.5f - 0.5f * a / b, u1 = 1.0f - u0;
+        else v0 = 0.5f - 0.5f * b / a, v1 = 1.0f - v0;
+    }
+    FxBase(dev);
+    ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);
+    DofRs(dev, 168 /*COLORWRITEENABLE*/, 0xF);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 2 /*TEXTURE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 2 /*SELECTARG1*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 2 /*TEXTURE*/);
+    FxSampler(dev, g_dofPic.tex, 0, 0);  // linear: a body's edge eases over one picture texel (between two codes)
+    FxRect(dev, 0xFFFFFFFFu, 0.0f, 0.0f, w, h, u0, v0, u1, v1);
+    g_dofBandCard = 0;  // (the band holds the picture's depth now, not the card)
+    return 1;
+}
+
 // ---------------------------------------------------------------- the Screen Effects page's preview (v3.44 DF344)
 // screenfx.inc FxBackdropFilter, on the Screen Effects page, right after its backdrop (the paused scene or preview.dds /
 // the stock hallway) and before bloom / grading / the lens, the noise and the filter (the game's own order: our frame
@@ -1288,7 +1546,7 @@ static void DofFxPreview(void)
     mode = DofMode(&why);
     if (mode != g_dofModeWas || why != g_dofWhyWas) {
         LogV("depth of field: the Screen Effects preview: %s (%s)", mode == DOFV_SCENE ? "the paused scene with its depth map" :
-             mode == DOFV_CARD ? "the picture with a sample depth" : "no depth of field", kDofWhy[why]);
+             mode == DOFV_CARD ? "the backdrop with its own depth" : "no depth of field", kDofWhy[why]);  // v3.61 DF361 (was a sample depth)
         g_dofModeWas = mode, g_dofWhyWas = why;
     }
     if (mode == DOFV_NONE) return;
@@ -1300,7 +1558,7 @@ static void DofFxPreview(void)
         if (DofCtxSave(dev, &g_dofPv, 3)) {  // DF343-001b: put back below, or by the handler on a fault; v3.47 DF347: c0..c2
             void *const rt = g_dofPv.rt, *const ds = g_dofPv.ds;
             float w, h;
-            if (g_dofPv.rsSaved && rt && SUCCEEDED(((FxGetDesc_t)VT(rt, 8))(rt, &d)) && (d.fmt == 21 || d.fmt == 22) && d.w >= 64 && d.h >= 64) {
+            if (g_dofPv.rsSaved && rt && SUCCEEDED(((FxGetDesc_t)VT(rt, 8))(rt, &d)) && DofBackFmtOk(d.fmt) && d.w >= 64 && d.h >= 64) {  // v3.61 DF361: + 16-bit
                 w = (float)d.w, h = (float)d.h;
                 if (ds && DofShader(dev)) {
                     DofPlanT pl;  // v3.47 DF347: every code of the strength, marked from the depth map's index
@@ -1311,7 +1569,10 @@ static void DofFxPreview(void)
                          SUCCEEDED(((FxCopyRects_t)VT(dev, DOFVT_COPYRECTS))(dev, rt, NULL, 0, g_dofFull.surf, NULL)) && DofRunChain(dev, ds);
                     if (mode == DOFV_CARD) {  // the sample depth
                         g_dofCapOk = g_dofBandOk = 0;  // (the scene copy now holds the page's picture)
-                        if (ok && (!g_dofBandCard || g_dofBandW != (int)d.w || g_dofBandH != (int)d.h)) {
+                        if (ok && !DofRtMake(dev, &g_dofBand, (int)d.w, (int)d.h, 21, "the depth map")) ok = 0;
+                        if (ok && DofPicBand(dev, w, h, ds)) {  // v3.61 DF361: the picture's own depth (its bodies sharp)
+                            g_dofBandW = (int)d.w, g_dofBandH = (int)d.h;
+                        } else if (ok && (!g_dofBandCard || g_dofBandW != (int)d.w || g_dofBandH != (int)d.h)) {
                             ok = DofRtMake(dev, &g_dofBand, (int)d.w, (int)d.h, 21, "the depth map") && DofBandCardDraw(dev, w, h, ds);
                             if (ok) g_dofBandCard = 1, g_dofBandW = (int)d.w, g_dofBandH = (int)d.h;
                         }

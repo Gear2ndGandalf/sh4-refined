@@ -53,6 +53,12 @@
 #define OLW_DISPLAY_FRAME_RATE_VD_120                "120: experimental; needs a fast PC."  /* Display / Frame Rate / 120 */
 #define OLW_DISPLAY_FRAME_RATE_V_180                 "180"  /* Display / Frame Rate */
 #define OLW_DISPLAY_FRAME_RATE_VD_180                "180: experimental; needs a fast PC."  /* Display / Frame Rate / 180 */
+#define OLW_DISPLAY_CUT_SCENE_VIEW_L                 "Cut-scene View"  /* Display / Cut-scene View */
+#define OLW_DISPLAY_CUT_SCENE_VIEW_D                 "Cut-scenes in a wide shape. 4:3 is unchanged."  /* Display / Cut-scene View */
+#define OLW_DISPLAY_CUT_SCENE_VIEW_V_VANILLA_FRAME   "Vanilla Frame"  /* Display / Cut-scene View */
+#define OLW_DISPLAY_CUT_SCENE_VIEW_VD_VANILLA_FRAME  "Vanilla Frame: the game's own picture, no bars."  /* Display / Cut-scene View / Vanilla Frame */
+#define OLW_DISPLAY_CUT_SCENE_VIEW_V_WIDE_BARS       "Wide + Bars"  /* Display / Cut-scene View */
+#define OLW_DISPLAY_CUT_SCENE_VIEW_VD_WIDE_BARS      "Wide + Bars: wider than 4:3, black bars."  /* Display / Cut-scene View / Wide + Bars */
 #define OLW_DISPLAY_RENDERER_L                       "Renderer"  /* Display / Renderer */
 #define OLW_DISPLAY_RENDERER_D                       "How the game draws. Next start."  /* Display / Renderer */
 #define OLW_DISPLAY_RENDERER_V_DIRECT3D_11           "Direct3D 11"  /* Display / Renderer */
@@ -1057,6 +1063,12 @@
     X('D', OLW_DISPLAY_FRAME_RATE_VD_120, "OLW_DISPLAY_FRAME_RATE_VD_120") \
     X('V', OLW_DISPLAY_FRAME_RATE_V_180, "OLW_DISPLAY_FRAME_RATE_V_180") \
     X('D', OLW_DISPLAY_FRAME_RATE_VD_180, "OLW_DISPLAY_FRAME_RATE_VD_180") \
+    X('L', OLW_DISPLAY_CUT_SCENE_VIEW_L, "OLW_DISPLAY_CUT_SCENE_VIEW_L") \
+    X('D', OLW_DISPLAY_CUT_SCENE_VIEW_D, "OLW_DISPLAY_CUT_SCENE_VIEW_D") \
+    X('V', OLW_DISPLAY_CUT_SCENE_VIEW_V_VANILLA_FRAME, "OLW_DISPLAY_CUT_SCENE_VIEW_V_VANILLA_FRAME") \
+    X('D', OLW_DISPLAY_CUT_SCENE_VIEW_VD_VANILLA_FRAME, "OLW_DISPLAY_CUT_SCENE_VIEW_VD_VANILLA_FRAME") \
+    X('V', OLW_DISPLAY_CUT_SCENE_VIEW_V_WIDE_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_V_WIDE_BARS") \
+    X('D', OLW_DISPLAY_CUT_SCENE_VIEW_VD_WIDE_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_VD_WIDE_BARS") \
     X('L', OLW_DISPLAY_RENDERER_L, "OLW_DISPLAY_RENDERER_L") \
     X('D', OLW_DISPLAY_RENDERER_D, "OLW_DISPLAY_RENDERER_D") \
     X('V', OLW_DISPLAY_RENDERER_V_DIRECT3D_11, "OLW_DISPLAY_RENDERER_V_DIRECT3D_11") \
@@ -2014,6 +2026,7 @@
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
 enum {
+    OLM_DISPLAY_CUT_SCENE_VIEW,  /* Display > Cut-scene View: [Window] CutsceneView (Vanilla or Wide; also 1 / 0) */
     OLM_CONTROLS_DEFAULT_SPEED,  /* Controls > Default Speed: cfg+0x18 */
     OLM_CAMERA_CAMERA,  /* Controls > Camera > Camera: [Camera] Enable */
     OLM_ROOM302_INVERT_LOOK,  /* Controls > Room 302 > Invert Look: cfg+0x16 */
@@ -2082,6 +2095,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Display Mode", 'v', "") \
     X("display", "Monitor", 'v', "") \
     X("display", "Frame Rate", 'v', "") \
+    X("display", "Cut-scene View", 'v', "") \
     X("display", "Renderer", 'v', "") \
     X("display", "Brightness", 's', "") \
     X("display", "Gamma", 's', "") \
@@ -2222,6 +2236,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_60, OLW_DISPLAY_FRAME_RATE_VD_60) \
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_120, OLW_DISPLAY_FRAME_RATE_VD_120) \
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_180, OLW_DISPLAY_FRAME_RATE_VD_180) \
+    X("display", "Cut-scene View", OLW_DISPLAY_CUT_SCENE_VIEW_D, OLW_DISPLAY_CUT_SCENE_VIEW_V_VANILLA_FRAME, OLW_DISPLAY_CUT_SCENE_VIEW_VD_VANILLA_FRAME) \
+    X("display", "Cut-scene View", OLW_DISPLAY_CUT_SCENE_VIEW_D, OLW_DISPLAY_CUT_SCENE_VIEW_V_WIDE_BARS, OLW_DISPLAY_CUT_SCENE_VIEW_VD_WIDE_BARS) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_DIRECT3D_11, OLW_DISPLAY_RENDERER_VD_DIRECT3D_11) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_DIRECT3D_12, OLW_DISPLAY_RENDERER_VD_DIRECT3D_12) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_STOCK, OLW_DISPLAY_RENDERER_VD_STOCK) \
@@ -2505,6 +2521,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("rando", "Reroll", OLW_RANDO_REROLL_D, OLW_RANDO_REROLL_V_BY_WORLD, OLW_RANDO_REROLL_VD_BY_WORLD) \
 
 static const OlMapEntry kOlMap[] = {
+    { OLM_DISPLAY_CUT_SCENE_VIEW, "Vanilla", "Vanilla Frame" },
+    { OLM_DISPLAY_CUT_SCENE_VIEW, "Wide", "Wide + Bars" },
     { OLM_CONTROLS_DEFAULT_SPEED, "0", "Walk" },
     { OLM_CONTROLS_DEFAULT_SPEED, "1", "Run" },
     { OLM_CAMERA_CAMERA, "0", "Game" },

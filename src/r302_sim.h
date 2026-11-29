@@ -271,4 +271,65 @@ static float R3Dt(int fps) { return fps >= 10 && fps <= 240 ? 1.0f / (float)fps 
 // Room302Walk's 10.5 (forward and side) x Movement Speed x Walk Speed while Refined owns the walk, in stage 1 only
 // (stage 0x0A, the crawl through the hole, reads the same operands and keeps Movement Speed alone).
 static float R3WalkFactor(int owned, int stage, float walk) { return owned && stage == 1 && walk > 0.0f ? walk : 1.0f; }
+
+// ---------------------------------------------------------------- v3.61 R3361 (Issue 9): the head in Refined's redraws
+// Playable Eileen hides her head in Room 302's first-person view by folding the head and hair bones onto the head joint
+// inside the game's own draw (its hook at 0x55C794, FpCollapseHead) and puts them back in the draw entry's post-draw
+// callback (the shadow pass keeps her head). Refined's redraws (Thermal Vision's heat body, the depth restore) draw the
+// matrices the game's draw left at [model + 0xC0] without a second build, so they drew her head. They now draw a copy
+// folded the same way (PE's plain fold; its HairView strands were removed in v0.62).
+#define R3_HEAD_BONE 11      // the head joint (bind 307.3 above the floor on her bodies, 317.1 on Henry's vanilla one)
+#define R3_FOLD_MAX 128      // the engine's bone limit (KB 3: 128 bones)
+#define R3_FOLD_SCALE 0.001f // PE FpCollapseHead: the axes x 0.001 (near-zero, no division by zero in the skinning)
+static const int kR3HeadBones[6] = { 11, 23, 32, 33, 34, 35 };  // head, head tip, hair L / R / back / fringe (PE FP_HEAD_BONES)
+// dst = src (n bones x 16 floats: rows x, y, z axes, translation), the head bones that exist (< n) folded onto bone 11's
+// translation. Returns the bones folded; 0 = nothing written to dst (n out of range, a pointer missing, bone 11 not finite).
+static int R3FoldHead(const float *src, float *dst, unsigned n)
+{
+    float hx, hy, hz;
+    int k, folded = 0;
+    if (!src || !dst || n <= R3_HEAD_BONE || n > R3_FOLD_MAX) return 0;
+    hx = src[R3_HEAD_BONE * 16 + 12], hy = src[R3_HEAD_BONE * 16 + 13], hz = src[R3_HEAD_BONE * 16 + 14];
+    if (!R3Finite(hx) || !R3Finite(hy) || !R3Finite(hz)) return 0;
+    memcpy(dst, src, (size_t)n * 16 * sizeof(float));
+    for (k = 0; k < 6; ++k) {
+        float *m;
+        int j;
+        if ((unsigned)kR3HeadBones[k] >= n) continue;
+        m = dst + kR3HeadBones[k] * 16;
+        for (j = 0; j < 12; ++j) m[j] *= R3_FOLD_SCALE;
+        m[12] = hx, m[13] = hy, m[14] = hz;
+        ++folded;
+    }
+    return folded;
+}
+// When a redraw folds: Room 302's first-person stage, the player's own model object, drawn without a second build (the
+// skeleton NULLed: with a build, Playable Eileen's own hook folds it), a model file with 12..128 bones, and Playable
+// Eileen loaded with its [Room302] FirstPersonBody and HideHead on (stage 1 has no player body otherwise).
+typedef struct {
+    int stage;            // [0xFD5A90]
+    int isPlayer;         // the model is [0x10A0F20 + 0x1B0], the player's model object
+    int skelNull;         // [model + 0xE0] == NULL for this draw (the matrices are drawn as they are)
+    int fileOk;           // [model + 0xB4] is a model file (0xFFFF0003)
+    unsigned bones;       // its bone count (header word 3)
+    int peLoaded;         // Playable Eileen (dsound.dll with SH4PE_Patches)
+    int peBody, peHide;   // its [Room302] FirstPersonBody, HideHead
+} R3FoldIn;
+static int R3FoldWanted(const R3FoldIn *in)
+{
+    return in->stage == 1 && in->isPlayer && in->skelNull && in->fileOk && in->bones > R3_HEAD_BONE &&
+           in->bones <= R3_FOLD_MAX && in->peLoaded && in->peBody && in->peHide;
+}
+// A switch of Playable Eileen's ini as it reads it (IniFloatIn(key, 1) != 0): missing = its default 1; else atof with one
+// decimal comma read as a dot (its v1.03.1 rule), so "0" / "0.0" / "abc" are off and "1" / "0,5" / "2" are on.
+static int R3PeSwitch(const char *text, int present)
+{
+    char b[64];
+    char *c;
+    if (!present || !text) return 1;
+    strncpy_s(b, sizeof b, text, _TRUNCATE);
+    c = strchr(b, ',');
+    if (c && !strchr(b, '.') && !strchr(c + 1, ',')) *c = '.';
+    return atof(b) != 0.0;
+}
 #endif

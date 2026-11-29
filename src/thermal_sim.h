@@ -387,4 +387,345 @@ static int ThBodiesAnchor(const float *mats, int nbones, const float node[3], fl
     p[0] = s[0] / (float)n, p[1] = s[1] / (float)n, p[2] = s[2] / (float)n, *which = -1;
     return 1;
 }
+
+// ---------------------------------------------------------------- 5. v3.61 TS361: each print drawn as the body part (QA 8)
+// USER_FEEDBACK_v360 QA 8: "Overhaul the heat trails to make them look more like the source target's hand/limb/foot."
+// Each print is ONE textured quad (two triangles) cut from a small atlas made at run time from the shapes below (no art
+// file, nothing of the game's): a bare foot shows heel, the outer arch, the ball and five toes; a shoe a sole and a heel
+// (with a tread); a paw its pad, four toe pads and four claws; a hand the palm (thumb and little-finger pads), four
+// two-jointed fingers and the thumb; the Tremer's belly a streaked smear; a wheel a treaded strip. Each part is hottest in
+// its middle and cooler at its rim (the heat fades from the hot middle outwards), on Thermal Vision's own palette (the
+// FXX_HEAT stops of screenfx.inc: black, deep purple, purple, red, orange, yellow, white).
+// As a print ages its rim goes first and its middle last, while the middle cools from orange through red to purple: four
+// fade levels side by side in the atlas (age 0, 1/4, 1/2, 3/4 of TP_LIFE_S), the two around a print's age cross-faded
+// (additive: exact), the last one fading out. Left / right mirror (TpShapeToWorld's side), each print turned with its step
+// (a bone print from heel / wrist to toe / fingers, a stride print along the walk, feet turned out a little), its size the
+// gait's scale x the monster's own scale (its bones' matrices).
+// Layout: TPA_LEVELS columns (the levels) x TPS_N rows (the shapes) of TPA_CELL texels; in a cell x runs along the print
+// (a: heel -> toe) over the shape's rect a0..a1, y across it (b: inner -> outer) over b0..b1. Every cell is empty within
+// TPA_PAD texels of its border (no bleeding between cells, also in the smaller mip levels).
+enum { TPQ_ELL, TPQ_CAP };
+// ELL: centre (a0, b0), half axes r0 (along its own axis) / r1 (across), turned a1 degrees (+ = its front toward +b)
+// CAP: a tapered capsule from (a0, b0) radius r0 to (a1, b1) radius r1. k: its heat (1 = the hottest part of a print)
+typedef struct { unsigned char kind; float a0, b0, a1, b1, r0, r1, k; } TpPrim;
+#define TPF_TREAD  1  // shoe / wheel: cooler grooves across the sole (chevrons)
+#define TPF_STREAK 2  // the smear: streaks along the crawl
+#define TPA_PRIM_MAX 18
+typedef struct {
+    float a0, a1, b0, b1;  // the rect the cell covers (shape units)
+    int flags;
+    float tread, depth;    // TPF_TREAD: the groove period along a (u); TPF_TREAD / TPF_STREAK: how much cooler a groove is
+    int n;
+    TpPrim p[TPA_PRIM_MAX];
+} TpArt;
+#define TPA_CELL    64
+#define TPA_LEVELS  4
+#define TPA_W       (TPA_CELL * TPA_LEVELS)  // 256
+#define TPA_H       (TPA_CELL * TPS_N)       // 512 (8 shapes)
+#define TPA_MIPS    4                        // 256 x 512 .. 32 x 64 (a cell 8 texels in the last)
+#define TPA_PAD     4
+#define TPA_VMAX    0.76f  // a fresh print's hottest part on the palette (0.64 orange .. 0.80 yellow)
+#define TPA_SHRINK  1.00f  // the heat that is gone at the end (x age): the rim first
+#define TPA_COOL    0.50f  // the middle cools this much by the end (x age): orange -> red -> purple
+#define TP_TOE_OUT  7.0f   // degrees a foot's stride print is turned out from the walk (people walk toes out a little)
+#define TPE(ca, cb, ra, rb, deg, k) { TPQ_ELL, ca, cb, deg, 0.0f, ra, rb, k }
+#define TPC(a0, b0, a1, b1, r0, r1, k) { TPQ_CAP, a0, b0, a1, b1, r0, r1, k }
+// shape units = world units at scale 1 (~0.5 cm); b < 0 = the inner side (the big toe, the thumb)
+static const TpArt kTpArt[TPS_N] = {
+    // the old oval (a type the gait table does not know): one egg, hottest in its middle
+    { -26.0f, 26.0f, -15.0f, 15.0f, 0, 0.0f, 0.0f, 1, { TPE(0.0f, 0.0f, 21.0f, 12.0f, 0.0f, 1.00f) } },
+    // Henry's boots (Walter's and the Patient's shoes): a sole (the ball and toe, the shank narrowing on the inner side)
+    // and a separate heel block, both treaded; ~62 x 22 u (31 x 11 cm)
+    { -40.0f, 40.0f, -15.0f, 15.0f, TPF_TREAD, 4.2f, 0.22f, 5, {
+        TPE(13.0f, 0.0f, 12.5f, 10.4f, 0.0f, 1.00f),          // the ball
+        TPE(24.5f, -1.0f, 6.5f, 7.6f, 0.0f, 0.85f),           // the toe, rounded
+        TPC(-3.0f, 2.6f, 5.0f, 1.2f, 5.2f, 8.6f, 0.72f),      // the shank (the inner side cut in)
+        TPC(-25.5f, 0.4f, -20.0f, 0.4f, 7.6f, 7.6f, 0.95f),   // the heel block, rounded corners (the instep between) ...
+        TPE(-22.5f, 0.4f, 4.0f, 4.0f, 0.0f, 1.00f) } },       // ... its pressure point
+    // Eileen's heeled shoes: a narrow sole under the ball and the toes, pointed, and the heel's small tip far behind it
+    { -30.0f, 30.0f, -11.0f, 11.0f, 0, 0.0f, 0.0f, 5, {
+        TPE(8.0f, -0.4f, 8.6f, 6.6f, 0.0f, 1.00f),            // the ball
+        TPE(17.5f, -1.6f, 6.4f, 4.4f, -6.0f, 0.85f),          // the toes, toward the inner side
+        TPC(-1.5f, 1.6f, 3.0f, 0.6f, 3.0f, 5.4f, 0.55f),      // the shank's front (the arch lifts off)
+        TPE(-20.5f, 0.4f, 3.2f, 3.0f, 0.0f, 1.00f),           // the heel's tip
+        TPE(-20.5f, 0.4f, 1.6f, 1.5f, 0.0f, 1.00f) } },       // (its pressure point)
+    // bare feet (Gum Head): the heel, the outer arch, the ball (turned toward the big toe) and five toes, each apart
+    { -30.0f, 30.0f, -16.0f, 16.0f, 0, 0.0f, 0.0f, 8, {
+        TPE(-17.0f, 0.6f, 7.6f, 7.0f, 0.0f, 0.95f),           // the heel
+        TPC(-12.0f, 3.8f, 2.5f, 4.8f, 4.4f, 4.8f, 0.58f),     // the outer arch (the inner arch lifts off)
+        TPE(6.0f, -0.4f, 7.4f, 10.2f, -8.0f, 1.00f),          // the ball
+        TPE(19.9f, -7.0f, 4.2f, 3.1f, -4.0f, 0.90f),          // the big toe ...
+        TPE(20.5f, -0.6f, 3.0f, 1.8f, 2.0f, 0.80f),
+        TPE(19.1f, 4.3f, 2.7f, 1.65f, 10.0f, 0.75f),
+        TPE(16.8f, 8.4f, 2.4f, 1.5f, 22.0f, 0.70f),
+        TPE(13.8f, 11.4f, 2.1f, 1.35f, 34.0f, 0.65f) } },     // ... the little toe
+    // a hand (the Twin Victim walks on its hands; drawn x 1.3): the palm with the thumb's and the little finger's pads,
+    // four fingers of two joints each (the crease between them cool), the thumb on the inner side
+    { -20.0f, 48.0f, -36.0f, 19.0f, 0, 0.0f, 0.0f, 13, {
+        TPE(2.0f, 0.5f, 12.0f, 11.0f, 0.0f, 1.00f),           // the palm
+        TPE(-6.5f, -7.0f, 8.0f, 6.0f, 25.0f, 0.95f),          // the thumb's pad (thenar)
+        TPE(-5.0f, 7.5f, 8.5f, 4.6f, -8.0f, 0.85f),           // the little finger's pad
+        TPC(16.6f, -9.6f, 23.0f, -10.4f, 2.6f, 2.4f, 0.85f),  // index: its near joint (off the palm) ...
+        TPC(29.5f, -11.1f, 33.5f, -11.6f, 2.3f, 2.0f, 0.78f), // ... a 2 u crease, its tip
+        TPC(17.0f, -2.8f, 25.0f, -3.0f, 2.7f, 2.5f, 0.88f),   // middle
+        TPC(31.7f, -3.1f, 37.5f, -3.3f, 2.4f, 2.1f, 0.80f),
+        TPC(16.6f, 4.0f, 23.5f, 4.5f, 2.6f, 2.4f, 0.85f),     // ring
+        TPC(30.0f, 4.9f, 34.5f, 5.3f, 2.3f, 2.0f, 0.78f),
+        TPC(14.2f, 10.3f, 19.5f, 11.2f, 2.4f, 2.2f, 0.80f),   // little
+        TPC(25.8f, 12.0f, 29.0f, 12.6f, 2.1f, 1.8f, 0.72f),
+        TPC(-2.5f, -14.0f, 5.5f, -20.8f, 3.2f, 2.8f, 0.85f),  // thumb: its near joint (on the thumb's pad) ...
+        TPC(11.1f, -25.6f, 14.2f, -28.2f, 2.6f, 2.1f, 0.78f) } },  // ... its tip
+    // a paw (the Sniffer Dog; x 0.85): the main pad (a rounded triangle), four toe pads in an arc, a claw ahead of each
+    { -12.0f, 20.0f, -15.0f, 15.0f, 0, 0.0f, 0.0f, 10, {
+        TPE(0.5f, 0.0f, 5.0f, 6.6f, 0.0f, 1.00f),             // the main pad ...
+        TPE(-2.8f, 0.0f, 3.2f, 5.2f, 0.0f, 0.95f),            // ... its broad back
+        TPE(9.2f, -3.2f, 2.5f, 2.0f, -6.0f, 0.85f),           // the toes
+        TPE(9.2f, 3.2f, 2.5f, 2.0f, 6.0f, 0.85f),
+        TPE(6.4f, -8.2f, 2.3f, 1.9f, -28.0f, 0.80f),
+        TPE(6.4f, 8.2f, 2.3f, 1.9f, 28.0f, 0.80f),
+        TPC(13.4f, -3.8f, 16.0f, -4.4f, 0.75f, 0.35f, 0.62f), // the claws, ahead of the toes
+        TPC(13.4f, 3.8f, 16.0f, 4.4f, 0.75f, 0.35f, 0.62f),
+        TPC(9.9f, -10.3f, 11.5f, -11.8f, 0.70f, 0.35f, 0.58f),
+        TPC(9.9f, 10.3f, 11.5f, 11.8f, 0.70f, 0.35f, 0.58f) } },
+    // the Tremer's belly: a smear its body's width, wider behind, streaked along the crawl
+    { -36.0f, 36.0f, -12.0f, 12.0f, TPF_STREAK, 0.0f, 0.16f, 2, {
+        TPC(-20.0f, 0.0f, 18.0f, 0.0f, 8.4f, 5.4f, 0.80f),
+        TPE(-6.0f, 0.0f, 9.0f, 4.0f, 0.0f, 0.90f) } },
+    // a wheel's track: a treaded strip one step long (shorter than the 30 u step: the strips never overlap)
+    { -18.0f, 18.0f, -5.0f, 5.0f, TPF_TREAD, 3.6f, 0.18f, 1, { TPC(-12.4f, 0.0f, 12.4f, 0.0f, 2.2f, 2.2f, 0.85f) } },
+};
+#undef TPE
+#undef TPC
+static float TpaSat(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
+// one part at (a, b): its heat (0 outside), soft over `soft` units at its rim, its middle hottest
+static float TpaPrimHeat(const TpPrim *q, float a, float b, float soft)
+{
+    float sd, R;
+    if (q->kind == TPQ_ELL) {
+        const float th = q->a1 * 0.017453293f, c = cosf(th), s = sinf(th), da = a - q->a0, db = b - q->b0;
+        const float p = da * c + db * s, t = -da * s + db * c, ra = q->r0, rb = q->r1;
+        const float r = sqrtf((p / ra) * (p / ra) + (t / rb) * (t / rb));
+        const float g = sqrtf((p / (ra * ra)) * (p / (ra * ra)) + (t / (rb * rb)) * (t / (rb * rb)));
+        R = ra < rb ? ra : rb;
+        sd = r > 1e-4f && g > 1e-6f ? (r - 1.0f) * r / g : -R;  // the distance to the rim, to first order
+    } else {
+        const float ux = q->a1 - q->a0, uy = q->b1 - q->b0, l2 = ux * ux + uy * uy;
+        float t = l2 > 1e-6f ? ((a - q->a0) * ux + (b - q->b0) * uy) / l2 : 0.0f, dx, dy;
+        t = TpaSat(t);
+        dx = a - (q->a0 + ux * t), dy = b - (q->b0 + uy * t);
+        R = q->r0 + (q->r1 - q->r0) * t;
+        sd = sqrtf(dx * dx + dy * dy) - R;
+    }
+    if (sd >= soft) return 0.0f;
+    {
+        const float x = TpaSat(0.5f - 0.5f * sd / soft), cov = x * x * (3.0f - 2.0f * x);  // smooth 0 .. 1 across the rim
+        const float depth = R > 1e-4f ? TpaSat(-sd / R) : 0.0f;
+        return q->k * cov * (0.35f + 0.65f * powf(depth, 0.6f));  // the rim 0.35, the middle 1 (x k)
+    }
+}
+// the print's heat at (a, b): the hottest part there (parts side by side, never summed), x the tread / streaks
+static float TpaField(int shape, float a, float b)
+{
+    const TpArt *d = &kTpArt[shape >= 0 && shape < TPS_N ? shape : TPS_OVAL];
+    const float du = (d->a1 - d->a0) / (float)TPA_CELL, dv = (d->b1 - d->b0) / (float)TPA_CELL;
+    const float soft = 0.8f * (du > dv ? du : dv) > 0.6f ? 0.8f * (du > dv ? du : dv) : 0.6f;
+    float h = 0.0f, v;
+    int i;
+    for (i = 0; i < d->n; ++i)
+        if ((v = TpaPrimHeat(&d->p[i], a, b, soft)) > h) h = v;
+    if (h <= 0.0f) return 0.0f;
+    if ((d->flags & TPF_TREAD) && d->tread > 0.5f) {  // chevron grooves (2 u wide) across the sole
+        const float x = (a + 0.35f * fabsf(b)) / d->tread, g = TpaSat(1.0f - fabsf(x - floorf(x + 0.5f)) * d->tread / 1.0f);
+        h *= 1.0f - d->depth * g;
+    }
+    if (d->flags & TPF_STREAK) h *= 1.0f - d->depth * (0.5f + 0.5f * cosf(b * 1.4f + 0.9f * sinf(a * 0.17f)));
+    return h;
+}
+// the visible heat (0 .. 1 on the palette) of field h at age u (0 fresh .. 1 gone): the rim first, the middle cools
+static float TpaFade(float h, float u)
+{
+    const float t = TPA_SHRINK * TpaSat(u), g = t < 0.999f ? TpaSat((h - t) / (1.0f - t)) : 0.0f;
+    return TPA_VMAX * (1.0f - TPA_COOL * TpaSat(u)) * g;
+}
+static float TpaLevelU(int level) { return (float)level / (float)TPA_LEVELS; }  // 0, 1/4, 1/2, 3/4
+// Thermal Vision's palette (screenfx.inc FxTexel FXX_HEAT's stops): value -> colour
+static void TpaPalette(float v, float rgb[3])
+{
+    static const float kStop[7][4] = { { 0.00f, 0.00f, 0.00f, 0.00f }, { 0.12f, 0.04f, 0.00f, 0.32f },
+                                       { 0.30f, 0.38f, 0.02f, 0.62f }, { 0.48f, 0.82f, 0.08f, 0.30f },
+                                       { 0.64f, 1.00f, 0.42f, 0.02f }, { 0.80f, 1.00f, 0.85f, 0.15f },
+                                       { 1.00f, 1.00f, 1.00f, 1.00f } };
+    int s, k;
+    v = TpaSat(v);
+    for (s = 0; s < 5 && v > kStop[s + 1][0]; ++s) {}
+    for (k = 0; k < 3; ++k) {
+        const float x = TpaSat((v - kStop[s][0]) / (kStop[s + 1][0] - kStop[s][0]));
+        rgb[k] = kStop[s][k + 1] + (kStop[s + 1][k + 1] - kStop[s][k + 1]) * x;
+    }
+}
+// a texel A8R8G8B8: RGB = the palette's colour of V (added over the cold world: black adds nothing), A = V / TPA_VMAX
+// (the grey heat: the v3.21 fallback look draws it before its own palette, ALPHAREPLICATE)
+static unsigned int TpaTexelOf(float v)
+{
+    float c[3];
+    unsigned int r, g, b, a;
+    TpaPalette(v, c);
+    r = (unsigned int)(TpaSat(c[0]) * 255.0f + 0.5f), g = (unsigned int)(TpaSat(c[1]) * 255.0f + 0.5f);
+    b = (unsigned int)(TpaSat(c[2]) * 255.0f + 0.5f), a = (unsigned int)(TpaSat(v / TPA_VMAX) * 255.0f + 0.5f);
+    return a << 24 | r << 16 | g << 8 | b;
+}
+// the cell's texel (cx, cy) -> the shape's (a, b) at its centre
+static void TpaCellAB(int shape, float cx, float cy, float *a, float *b)
+{
+    const TpArt *d = &kTpArt[shape];
+    *a = d->a0 + (cx + 0.5f) / (float)TPA_CELL * (d->a1 - d->a0);
+    *b = d->b0 + (cy + 0.5f) / (float)TPA_CELL * (d->b1 - d->b0);
+}
+// the base level (TPA_W x TPA_H texels, rows top down), every shape and level; `field` scratch of TPA_CELL^2 floats
+static void TpaBuild(unsigned int *out, float *field)
+{
+    int s, l, x, y;
+    for (s = 0; s < TPS_N; ++s) {
+        for (y = 0; y < TPA_CELL; ++y)
+            for (x = 0; x < TPA_CELL; ++x) {
+                float a, b;
+                TpaCellAB(s, (float)x, (float)y, &a, &b);
+                field[y * TPA_CELL + x] = (x < TPA_PAD || y < TPA_PAD || x >= TPA_CELL - TPA_PAD || y >= TPA_CELL - TPA_PAD) ? 0.0f
+                                                                                                                         : TpaField(s, a, b);
+            }
+        for (l = 0; l < TPA_LEVELS; ++l)
+            for (y = 0; y < TPA_CELL; ++y)
+                for (x = 0; x < TPA_CELL; ++x)
+                    out[(s * TPA_CELL + y) * TPA_W + l * TPA_CELL + x] = TpaTexelOf(TpaFade(field[y * TPA_CELL + x], TpaLevelU(l)));
+    }
+}
+// the next mip level: each 2 x 2 block averaged per channel (the colours are added: the mean keeps the print's heat)
+static void TpaHalve(const unsigned int *src, int w, int h, unsigned int *dst)
+{
+    int x, y, k;
+    for (y = 0; y < h / 2; ++y)
+        for (x = 0; x < w / 2; ++x) {
+            const unsigned int q[4] = { src[2 * y * w + 2 * x], src[2 * y * w + 2 * x + 1], src[(2 * y + 1) * w + 2 * x],
+                                        src[(2 * y + 1) * w + 2 * x + 1] };
+            unsigned int o = 0;
+            for (k = 0; k < 32; k += 8) {
+                const unsigned int sum = (q[0] >> k & 255u) + (q[1] >> k & 255u) + (q[2] >> k & 255u) + (q[3] >> k & 255u);
+                o |= ((sum + 2u) / 4u) << k;
+            }
+            dst[y * (w / 2) + x] = o;
+        }
+}
+// a print's age (u = age / life) -> the two levels drawn and their weights (w1 0: one level; l1 -1: the last fades out)
+static void TpaLevelMix(float u, int *l0, float *w0, int *l1, float *w1)
+{
+    float x;
+    int k;
+    u = TpaSat(u);
+    x = u * (float)TPA_LEVELS;
+    k = (int)x;
+    if (k >= TPA_LEVELS) k = TPA_LEVELS - 1;
+    x -= (float)k;
+    if (x > 1.0f) x = 1.0f;
+    *l0 = k, *w0 = 1.0f - x;
+    *l1 = k + 1 < TPA_LEVELS ? k + 1 : -1, *w1 = k + 1 < TPA_LEVELS ? x : 0.0f;
+}
+// the quad of a print in its own frame: corner c (0..3: a0b0, a1b0, a1b1, a0b1) -> (a, b) and the atlas (u, v) of level l
+static void TpaCorner(int shape, int level, int c, float *a, float *b, float *u, float *v)
+{
+    const TpArt *d = &kTpArt[shape >= 0 && shape < TPS_N ? shape : TPS_OVAL];
+    const int hiA = c == 1 || c == 2, hiB = c >= 2;
+    const int s = shape >= 0 && shape < TPS_N ? shape : TPS_OVAL;
+    *a = hiA ? d->a1 : d->a0;
+    *b = hiB ? d->b1 : d->b0;
+    *u = ((float)level + (hiA ? 1.0f : 0.0f)) / (float)TPA_LEVELS;
+    *v = ((float)s + (hiB ? 1.0f : 0.0f)) / (float)TPS_N;
+}
+// a foot's stride print turned out from the walk by TP_TOE_OUT toward its side (paws, hands, smears and wheels: none)
+static float TpToeOutDeg(int shape)
+{
+    return shape == TPS_BOOT || shape == TPS_HEEL || shape == TPS_BARE ? TP_TOE_OUT : 0.0f;
+}
+static void TpToeOut(float fx, float fz, int side, float deg, float *ox, float *oz)
+{
+    const float th = deg * 0.017453293f, c = cosf(th), s = sinf(th);
+    const float px = -fz * (float)side, pz = fx * (float)side;  // the print's out direction (TpShapeToWorld)
+    *ox = fx * c + px * s;
+    *oz = fz * c + pz * s;
+}
+// the monster's own scale from a bone's world matrix (row vectors: the first three rows' mean length); 1 when it is not
+// a sane scale (TP_SCALE_MIN .. TP_SCALE_MAX): the gait table's size then
+#define TP_SCALE_MIN 0.5f
+#define TP_SCALE_MAX 2.0f
+static float TpBoneScale(const float *m)
+{
+    float s = 0.0f;
+    int r;
+    for (r = 0; r < 3; ++r) s += sqrtf(m[4 * r] * m[4 * r] + m[4 * r + 1] * m[4 * r + 1] + m[4 * r + 2] * m[4 * r + 2]);
+    s /= 3.0f;
+    return _finite(s) && s >= TP_SCALE_MIN && s <= TP_SCALE_MAX ? s : 1.0f;
+}
+
+// ---------------------------------------------------------------- 6. v3.61 TS361: the pause's last frame (QA 9)
+// "When unpausing for a 10th of a second I notice the player's heat vanishes but it returns instantaneously." The frozen
+// picture [0x12E3E2C] (gRenderCaptureState, SH4Decomp include/system.h): 2 = SHOW (drawn at every frame's start,
+// RenderFrameBegin 0x55AE20), 3 = END (dropped at the frame's end). Closing the pause calls RenderCaptureSet(0) in the
+// pause's own task, in the middle of a frame whose start drew the copy: at the scene pass that frame reads 3, not 2, so
+// FxSceneGate took it for a live frame and drew the filter a second time over the copy, which already had the filter, the
+// heat bodies and the prints baked in: Thermal's cold palette over the orange heat turned the bodies pale (the heat gone
+// for that frame; the user's 1714 log has the frame 15 times: "phase 2, overlay 8, ..., picture 3: scene filter on").
+// Phase 2 draws no models (its step list 0x62BCF0 has no ActorDrawModels), so no heat could be drawn there anyway.
+// The rule: the copy was drawn in this frame when the picture is SHOW, or END and the copy's draw hook (FxBackdropFrame,
+// 0x55AE31 / 0x55AE44) ran in this very frame.
+#define TH_PIC_SHOW 2
+#define TH_PIC_END  3
+static int ThCopyDrawnNow(int picture, long backFrame, long frame)
+{
+    return picture == TH_PIC_SHOW || (picture == TH_PIC_END && backFrame == frame);
+}
+
+// ---------------------------------------------------------------- 7. v3.61 TS361: prints under the real foot / hand
+// LOGCHECK_v360 (w3 row): every type's prints went to the stride rule ("it walked with no limb coming down": types 07, 08,
+// 0A, 10 in the 1714 log), so every print lay on a line beside the walker, never where a foot or hand was. Now a stride
+// print lies under the limb that is down at that moment: of the gait's contact bones (the player: the ankle bones 4 / 7,
+// Henry's and Playable Eileen's alike, echo.inc's feet) the one lowest above the floor, not the one printed last when
+// another is about as low (TP_PICK_TOL), placed and turned as a bone print (TpLimbPlace). No usable bone: the v3.60 line.
+// The limb rule's own facts are kept per walker (TpLimbDiag) and logged with the fallback line, so the reason shows.
+#define TP_PICK_TOL     6.0f   // u: a limb this near the lowest one counts as down too (the walk alternates)
+#define TP_PLAYER_ANK_L 4      // the player's ankle bones (echo.inc: "feet bones 7 / 4")
+#define TP_PLAYER_ANK_R 7
+// the limb to print at a stride step: the lowest tip (clear = its height above the walker's root, y down), but not the one
+// printed last when another usable one is within TP_PICK_TOL of the lowest; -1 none usable
+static int TpPickLimb(const float *clear, const int *ok, int n, int last)
+{
+    int j, lo = -1, alt = -1;
+    for (j = 0; j < n; ++j)
+        if (ok[j] && _finite(clear[j]) && (lo < 0 || clear[j] < clear[lo])) lo = j;
+    if (lo < 0 || lo != last) return lo;
+    for (j = 0; j < n; ++j)
+        if (j != lo && ok[j] && _finite(clear[j]) && clear[j] <= clear[lo] + TP_PICK_TOL && (alt < 0 || clear[j] < clear[alt])) alt = j;
+    return alt >= 0 ? alt : lo;
+}
+// where the ankle lies on a foot's shape (a, shape units): the print's middle is this far ahead of the ankle bone
+static float TpAnkleA(int shape)
+{
+    switch (shape) {
+    case TPS_BOOT: return -16.0f;  // above the heel block's front
+    case TPS_HEEL: return -14.0f;  // above the heel cup, ahead of the heel's tip
+    case TPS_BARE: return -13.0f;
+    default: return -10.0f;
+    }
+}
+// the limb rule's facts for one walker (the fallback line says why no limb came down)
+typedef struct { int frames, away, lifts; float lo, hi; } TpLimbDiag;  // (away: not `far`, a Windows macro)
+static void TpDiagAdd(TpLimbDiag *d, float clear, int away)
+{
+    if (away) {
+        ++d->away;
+        return;
+    }
+    if (!_finite(clear)) return;
+    if (!d->frames++) d->lo = d->hi = clear;
+    if (clear < d->lo) d->lo = clear;
+    if (clear > d->hi) d->hi = clear;
+}
 #endif

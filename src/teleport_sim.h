@@ -1307,8 +1307,10 @@ static int GtLvBetter(const GtLvCand *a, const GtLvCand *b)  // a before b
 // The candidates (best first, at most max in out); *found: all that qualify. dir: +1 up, -1 down
 // v3.60 GT360: GtLevelCandsEx: stepLast = in one height band the flat landings before the steps (GhostTeleportStairs on: a
 // step may be a landing now); 0 = v3.59's order exactly
-static int GtLevelCandsEx(const GtMap *m, const float her[3], float yaw, int dir, float reach, float radius, GtLvCand *out,
-                          int max, int *found, int stepLast)
+// v3.61 GX361: GtLevelCandsMin: + minD (> 0: only cells at least this far from her in xz, all of them inside the cone: the
+// floors past the edge she faces, GtAimEdge); 0 = GtLevelCandsEx exactly
+static int GtLevelCandsMin(const GtMap *m, const float her[3], float yaw, int dir, float reach, float radius, float minD,
+                           GtLvCand *out, int max, int *found, int stepLast)
 {
     int ci, cj, r, i, j, n = 0;
     *found = 0;
@@ -1329,8 +1331,9 @@ static int GtLevelCandsEx(const GtMap *m, const float her[3], float yaw, int dir
             c3[1] = her[1];
             d = sqrtf((c3[0] - her[0]) * (c3[0] - her[0]) + (c3[2] - her[2]) * (c3[2] - her[2]));
             if (!(d <= radius)) continue;
+            if (minD > 0.0f && !(d >= minD)) continue;  // v3.61 GX361: (past the edge only)
             ang = GtOffFacing(her, yaw, c3);
-            if (d >= GT_LV_NEAR && ang > GT_LV_CONE * GT_DEG) continue;
+            if ((d >= GT_LV_NEAR || minD > 0.0f) && ang > GT_LV_CONE * GT_DEG) continue;  // v3.61 GX361: + minD
             for (id = GtMapFirst(m, c); id >= 0; id = GtMapNext(m, id)) {
                 const float fy = GtMapIdFy(m, id), dy = her[1] - fy;  // (+ = above her)
                 GtLvCand k;
@@ -1346,6 +1349,11 @@ static int GtLevelCandsEx(const GtMap *m, const float her[3], float yaw, int dir
             }
         }
     return n;
+}
+static int GtLevelCandsEx(const GtMap *m, const float her[3], float yaw, int dir, float reach, float radius, GtLvCand *out,
+                          int max, int *found, int stepLast)  // v3.61 GX361: GtLevelCandsMin with minD 0
+{
+    return GtLevelCandsMin(m, her, yaw, dir, reach, radius, 0.0f, out, max, found, stepLast);
 }
 static int GtLevelCands(const GtMap *m, const float her[3], float yaw, int dir, float reach, float radius, GtLvCand *out,
                         int max, int *found)
@@ -1523,5 +1531,82 @@ static int GtStairFloorsAt(const GtMap *m, float x, float z, float herY, float *
         fy[p] = f;
     }
     return n;
+}
+
+// ================================================================ v3.61 GX361: down over the edge she faces
+// The user's v3.60 QA 15: "It's still hard to Z teleport downwards in the room at 5:59PM CST." The 1714 log, Building World
+// 5:6 (staging/v361_feedback/w4_ghostfx/PLAN.md): a warp up a level (1504 u, she faced the flight) put her on the top
+// floor; then four presses facing over its edge were refused and three only moved her along the top floor. The warp down a
+// level was never offered: GtAimLevel walks the floor she faces, and at a railing, a low wall or a ledge that walk simply
+// ends, flat (aim 0); the warps through walls refused every spot past the edge as "another level" (46 .. 59 a press: the
+// storey below), the warp ahead "a wall between". Up was easy because she faced a rising flight; down needed her to find
+// the top of the falling flight. Now the drop she faces is aiming down (GtAimEdge; hidden [Gameplay] GhostTeleportEdge,
+// default 1; 0 = v3.60 exactly):
+//  a. GtAimLevel's walk stayed flat (aim 0) and ended within GT_AIM_N steps (a railing, a low wall, a ledge, a drop);
+//  b. past where it ended, along her facing (GT_EDGE_STEP apart, GT_EDGE_SPAN far), the room's floor map holds no floor of
+//     her level (within GT_FLOOR_TOL; the edge's own cell, GT_EDGE_NEAR, aside) and a floor GT_LV_MIN .. reach below hers
+//     over at least GT_EDGE_VOID: a void over a lower floor;
+//  c. her chest line (GT_REACH_BODY over her floor) reaches over every such sample (she sees over the edge: never a wall
+//     with a lower floor behind it); a query that cannot answer: no edge.
+// Then (GTE_DROP) the warp down a level runs as it does for a falling flight, its candidates past the edge only
+// (GtLevelCandsMin: minD = the void's first sample, inside the cone), the farthest in height first, each proven as every level
+// landing (the game's floor ray and room to stand there, her body, the box, the door lines of both levels, the walk-in
+// zones, walkable from where she stands). A floor of her level again within GT_EDGE_SPAN past the void (GTE_GAP: a gap she
+// may want to cross) keeps the flat warps first (the warp through walls lands across); the warp down follows only when
+// they find nothing, its candidates short of the far side. Never into the floor or under the room: only the floor map's
+// floors (reached by her own walk rules from the room's doors) are candidates.
+#define GT_EDGE_STEP   30.0f    // the samples past the edge
+#define GT_EDGE_SPAN   300.0f   // how far past the edge the void is read (10 samples)
+#define GT_EDGE_NEAR   60.0f    // a floor of her level this close past the edge is the edge's own cell (a railing's foot)
+#define GT_EDGE_VOID   90.0f    // at least this much void over a lower floor (3 samples): a narrower slot is no drop
+enum { GTE_NONE = 0, GTE_DROP = 1, GTE_GAP = 2 };
+typedef struct {
+    int kind;      // GTE_*
+    float at;      // the void's first sample: the candidates start this far from her (xz; past the edge, never under it)
+    float drop;    // the first lower floor's depth under her floor (u, + = below)
+    float voidLen; // the void read past the edge (u)
+    float across;  // GTE_GAP: her level again this far from her (xz), else 0
+} GtEdge;
+static int GtEdgeKey(int has, int v) { return has ? v != 0 : 1; }  // [Gameplay] GhostTeleportEdge: missing or a word = 1
+// her: her feet (y = her floor); rise / dist: GtAimLevel's answer (dist = the last point its walk reached); reach: the
+// height reach (GhostTeleportHeight). Fills *e (GTE_NONE when no edge) and returns e->kind.
+static int GtAimEdge(const GtWorld *w, const GtMap *m, const float her[3], float yaw, float rise, float dist, float reach,
+                     GtEdge *e)
+{
+    const float sy = sinf(yaw), cy = cosf(yaw);
+    float chestA[3], chestB[3];
+    int s;
+    memset(e, 0, sizeof *e);
+    if (!m || !m->on || !w || !_finite(yaw) || !_finite(her[0]) || !_finite(her[1]) || !_finite(her[2]) || !(reach > 0.0f))
+        return GTE_NONE;
+    if (!(fabsf(rise) < GT_AIM_RISE) || !(dist < GT_AIM_STEP * (float)GT_AIM_N - 0.5f) || !(dist >= 0.0f))
+        return GTE_NONE;  // (a flight she faces is GtAimLevel's; a walk that went the whole way met no edge)
+    chestA[0] = her[0], chestA[1] = her[1] - GT_REACH_BODY, chestA[2] = her[2];
+    for (s = 1; s <= (int)(GT_EDGE_SPAN / GT_EDGE_STEP + 0.5f); ++s) {
+        const float d = dist + GT_EDGE_STEP * (float)s, x = her[0] + sy * d, z = her[2] + cy * d;
+        const int c = GtMapIdx(m, x, z);
+        float low = 0.0f;
+        int id, mine;
+        if (c < 0) break;  // (off the room's grid)
+        mine = GtMapLevelAt(m, c, her[1], GT_FLOOR_TOL) >= 0;
+        for (id = GtMapFirst(m, c); id >= 0; id = GtMapNext(m, id)) {
+            const float dy = GtMapIdFy(m, id) - her[1];  // (+ = below her: y grows down)
+            if (dy >= GT_LV_MIN && dy <= reach && (low == 0.0f || dy < low)) low = dy;
+        }
+        if (mine) {
+            if (d - dist <= GT_EDGE_NEAR && e->voidLen == 0.0f) continue;  // (the edge's own cell)
+            if (e->voidLen > 0.0f) e->across = d;    // (her level again past the void: a gap)
+            break;                                   // (her level goes on past the obstacle: no edge)
+        }
+        if (low > 0.0f) {
+            chestB[0] = x, chestB[1] = chestA[1], chestB[2] = z;
+            if (w->line(w->ctx, chestA, chestB) != 0) return memset(e, 0, sizeof *e), GTE_NONE;  // (a wall, or no answer: no edge)
+            if (e->drop == 0.0f) e->drop = low, e->at = d;
+            e->voidLen += GT_EDGE_STEP;
+        }
+    }
+    if (!(e->voidLen >= GT_EDGE_VOID - 0.5f)) return memset(e, 0, sizeof *e), GTE_NONE;
+    e->kind = e->across > 0.0f ? GTE_GAP : GTE_DROP;
+    return e->kind;
 }
 #endif

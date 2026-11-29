@@ -108,13 +108,16 @@ static int DfxDrawOne(BYTE *m)  // the stock pose again: [m + 0xC0] as the stock
     void *const sk0 = *(void **)(m + 0xE0);
     DfxMorphSv sv[DFX_MORPH_N + 1];
     int ok = 1, nsv = 0;
+    float *r3m;  // v3.61 R3361
     *(void **)(m + 0xE0) = NULL;
+    r3m = R3HeadFold(m, "the depth restore");  // v3.61 R3361 (Issue 9): the first-person body's head folded as its own draw does
     __try {
         nsv = DfxMorphHold(m, sv, DFX_MORPH_N);  // v3.31 MERGE
         ((void(__cdecl *)(void *))(ULONG_PTR)g_fnModel)(m);
     } __except (DfxFaultNote(GetExceptionInformation())) {
         ok = 0;
     }
+    R3HeadUnfold(m, r3m);  // v3.61 R3361
     while (nsv > 0) --nsv, *sv[nsv].at = sv[nsv].v;  // v3.31 MERGE: the morph counts back
     *(void **)(m + 0xE0) = sk0;
     return ok;

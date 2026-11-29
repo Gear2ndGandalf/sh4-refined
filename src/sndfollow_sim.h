@@ -24,14 +24,18 @@
 #define SDV_NAME 96                // a friendly name kept (ASCII)
 #define SDV_ID 256                 // an endpoint id (UTF-16)
 #define SDV_LINE 52                // a description line at most
-#define SDF_SETTLE_DEF 2000u       // ms of quiet after a device event before the sound is made again ([Sound] FollowSettle)
-#define SDF_SETTLE_MIN 500u
+// v3.61 SD361: snappier (USER_FEEDBACK_v360 QA 2, "not very snappy"): 0.5 s of quiet (was 2 s), a pick at once (0.25 s, was
+// 0.8 s, and no minimum gap after a pick), 1 s between two re-makes (was 4 s), the first retry after 1 s (was 3 s)
+#define SDF_SETTLE_DEF 500u        // ms of quiet after a device event before the sound is made again ([Sound] FollowSettle)  // v3.61 SD361: was 2000
+#define SDF_SETTLE_MIN 250u        // v3.61 SD361: was 500
 #define SDF_SETTLE_MAX 10000u
-#define SDF_PICK_SETTLE 800u       // after a pick in the row (the arrows step through the list)
-#define SDF_MIN_GAP 4000u          // two re-makes at least this far apart
+#define SDF_PICK_SETTLE 250u       // after a pick in the row (the arrows step through the list)  // v3.61 SD361: was 800
+#define SDF_MIN_GAP 1000u          // two re-makes for device events at least this far apart (a pick is not held by it)  // v3.61 SD361: was 4000
+#define SDF_SETTLE_FLAP 2000u      // v3.61 SD361: the settle while a device flaps (a new burst of events within SDF_FLAP_GAP of the last)
+#define SDF_FLAP_GAP 3000u         // v3.61 SD361: (a Bluetooth headset dropping and coming back every 1.5 s: v3.60's 2 s, no re-make each time)
 #define SDF_SAME_MAX 2             // re-makes on the device it is already on (a dead one) per device event
-#define SDF_TRIES 5                // failed attempts before giving up until the next device event
-#define SDF_BACKOFF 3000u          // the first retry after a failure; doubled each time
+#define SDF_TRIES 6                // failed attempts before giving up until the next device event  // v3.61 SD361: was 5
+#define SDF_BACKOFF 1000u          // the first retry after a failure; doubled each time (1, 2, 4, 8, 16 s)  // v3.61 SD361: was 3000
 #define SDF_STREAM_WAIT 3000u      // a stream that is starting (its header not read) is waited for at most this long
 #define SDF_QUARTER 0x20000u
 #define SDF_BUFBYTES 0x80000u
@@ -349,6 +353,11 @@ typedef struct {
     DWORD nextTry, lastDone;  // a failed attempt: not before nextTry; the last re-make (done or failed)
     int attempts, gaveUp, everDone, events;
     int same, sameGo;         // re-makes on the same device since the last event (a dead device that is still the target)
+    DWORD since;              // v3.61 SD361: the first notification (or pick) not yet answered by a re-make (valid while sinceOn)
+    int sinceOn, sincePick;   // v3.61 SD361: since is set; it was a pick in the row
+    int pick;                 // v3.61 SD361: the latest event is a pick: the minimum gap does not hold it
+    int flaps;                // v3.61 SD361: bursts of device events that came soon after the one before (a flapping device)
+    int lastPick;             // v3.61 SD361: the last event was a pick (kept after the re-make; not counted as a burst)
 } SdfState;
 typedef struct {
     int enabled;      // [Sound] FollowDevice and the game has its sound
@@ -357,11 +366,32 @@ typedef struct {
     int curDead;      // the device DirectSound plays on went away (or its buffers are lost) since it was made
     int safe;         // a safe moment (SdfSafeNow)
 } SdfIn;
-static void SdfEvent(SdfState *s, DWORD now, DWORD settle)
+// a device event (or a pick: pick = 1). at = when Windows' notification came (the callback's tick; 0 = now): the time to the
+// sound back counts from the first one not yet answered (v3.61 SD361; at more than a minute before now counts as now)
+static void SdfEvent(SdfState *s, DWORD now, DWORD settle, DWORD at, int pick)
 {
+    if (!pick && !s->lastPick && s->events) {  // a new burst soon after a re-make answered the last one (not a pick): a flapping device waits the longer settle
+        const DWORD gap = now - s->lastEvent;
+        if (gap >= SDF_FLAP_GAP) s->flaps = 0;
+        else if (gap >= s->settle && s->everDone && (LONG)(s->lastDone - s->lastEvent) >= 0) ++s->flaps;
+    }
+    if (!pick && s->flaps && settle < SDF_SETTLE_FLAP) settle = SDF_SETTLE_FLAP;
     s->lastEvent = now, s->settle = settle;
     s->attempts = 0, s->gaveUp = 0, s->same = 0;
+    s->pick = pick, s->lastPick = pick;
+    if (!at || now - at > 60000u) at = now;
+    if (!s->sinceOn) s->sinceOn = 1, s->since = at, s->sincePick = pick;
     ++s->events;
+}
+// v3.61 SD361: after a re-make that worked: ms from the first unanswered notification (or pick) to now (the sound back);
+// -1 = none (a dead device made again with no event); *pick = it began with a pick. Clears it.
+static long SdfTakeLatency(SdfState *s, DWORD now, int *pick)
+{
+    long ms = -1;
+    *pick = 0;
+    if (s->sinceOn) ms = (long)(now - s->since), *pick = s->sincePick;
+    s->sinceOn = 0, s->sincePick = 0;
+    return ms;
 }
 static int SdfStep(SdfState *s, const SdfIn *in, DWORD now)
 {
@@ -374,7 +404,7 @@ static int SdfStep(SdfState *s, const SdfIn *in, DWORD now)
     if (in->targetIsCur && s->same >= SDF_SAME_MAX) return SDF_IDLE;  // dead but still the target: twice per device event at most
     if (s->events && now - s->lastEvent < s->settle) return SDF_WAIT;
     if (s->attempts && (LONG)(now - s->nextTry) < 0) return SDF_WAIT;
-    if (s->everDone && now - s->lastDone < SDF_MIN_GAP) return SDF_WAIT;
+    if (s->everDone && !s->pick && now - s->lastDone < SDF_MIN_GAP) return SDF_WAIT;  // v3.61 SD361: + a pick goes at once
     if (!in->safe) return SDF_WAIT;
     s->sameGo = in->targetIsCur;
     return SDF_GO;
@@ -385,6 +415,7 @@ static void SdfResult(SdfState *s, int ok, DWORD now)
     s->same += s->sameGo, s->sameGo = 0;
     if (ok) {
         s->attempts = 0, s->gaveUp = 0;
+        s->pick = 0;  // v3.61 SD361: the next device event keeps the gap again
         return;
     }
     if (++s->attempts >= SDF_TRIES) {
@@ -393,6 +424,23 @@ static void SdfResult(SdfState *s, int ok, DWORD now)
     }
     s->nextTry = now + (SDF_BACKOFF << (s->attempts - 1));
 }
+// v3.61 SD361: the device open on a thread of its own (sndfollow.inc SdfPrep). The game thread starts it when SdfStep says go and,
+// at each frame end until it is done, still asks SdfStep: a done open is used when SdfStep says go and its device is still the
+// target; kept while SdfStep waits (a moment that is not safe, a new event settling) on the same target for SDF_PREP_KEEP at most;
+// dropped otherwise (the target changed, nothing to do any more, too old: the next go opens again). A thread that has not
+// returned after SDF_PREP_MAX is let go (a failed attempt: the back-off); it releases what it made when it returns.
+#define SDF_PREP_MAX 8000u
+#define SDF_PREP_KEEP 10000u
+enum { SDP_IDLE, SDP_RUN, SDP_DONE, SDP_LET_GO };  // the job's state (the open's thread: RUN -> DONE; let go: RUN -> LET_GO -> IDLE)
+enum { SDP_KEEP, SDP_USE, SDP_DROP };
+static int SdfPrepUse(int step, int sameTarget, DWORD age)
+{
+    if (!sameTarget || age >= SDF_PREP_KEEP) return SDP_DROP;
+    if (step == SDF_GO) return SDP_USE;
+    return step == SDF_WAIT ? SDP_KEEP : SDP_DROP;
+}
+static int SdfPrepHung(DWORD running) { return running >= SDF_PREP_MAX; }
+
 // a safe moment: never while Quick Load from the pause holds the sound; a stream whose header is still being read is waited
 // for (SDF_STREAM_WAIT at most: its buffer does not exist yet, so going on then is harmless)
 static int SdfSafeNow(int qlHeld, int streamStarting, DWORD waited)

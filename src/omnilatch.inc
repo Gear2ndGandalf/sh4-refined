@@ -33,6 +33,9 @@
 //     stance's step -> jmp hkLwAtk: with Lock-On Walk On (and the hidden [Gameplay] LockOnWalkAttacks=1) a light swing or
 //     a shot walks: the ready-stance step moves the body, the game's lower variant 7..10 walks the legs under the attack's
 //     clip; charged swings, stomps, dodges, two-clip swings and the attack's own pushes keep their own motion.
+//     v3.61 CT361 (staging/v361_feedback/w6_controls/PLAN.md): every attack is judged on its own: L2 counts the ready
+//     stance's steps (g_laStepGen), and an attack after one, or one whose first frame is the stance step's clip, starts with
+//     a clean memory (omnilatch_sim.h LwaNewAttack); a push already on at its first frame is not its own motion.
 // The sites are byte-checked (with their surroundings), each its own all-or-nothing set (GpApplyAll), listed in
 // SH4WM_Patches by Poke, free of Playable Eileen's sites and of the cheat table's (ct_conflicts.py --span: none).
 #include "omnilatch_sim.h"
@@ -65,6 +68,7 @@ typedef struct {
     int lwItems[4], lwItemN;
     DWORD laFrames, laLocked, laLegs, laOwn, laStand;  // v3.60 CT360: attack frames walked (locked on), legs changes,
     int laItems[4], laItemN, laStandSt[4], laStandN;   // attacks that kept their own motion, pushed frames in attacks that stand
+    DWORD laAtk, laAtkStep, laCarry;   // v3.61 CT361: attacks begun (of them on the stance step), frames of a push from before
 } LtRoom;
 static LtRoom g_ltRoom;
 static int g_ltStage = -1000, g_ltRoomId = -1000;
@@ -78,8 +82,10 @@ static volatile LONG g_laMode = 1;           // [Gameplay] LockOnWalkAttacks (hi
 static int g_laReady;                        // L3 in
 static volatile LONG g_laFault;              // the hook faulted: the game's standstill for this session
 static LwaMem g_laMem;                       // the current attack (game thread)
+static DWORD g_laStepGen, g_laSeenGen;       // v3.61 CT361: + 1 at every ready-stance step (L2); the value the last L3 call saw
 static int g_laFirstSaid;
 static volatile LONG g_laQBad;               // LogQuota: unknown LockOnWalkAttacks texts
+static volatile LONG g_laQOwn;               // v3.61 CT361: LogQuota: the own-motion lines (20 a session)
 static const char *const kLtTrigName[LTT_N] = { "a latch already running", "a room start or camera cut",
                                                 "a drawn-camera jump", "the stock rig's look rate" };
 static const char *const kLtWhyName[LTR_N] = { "", "the stick's angle (15 degrees)", "a push from centre", "the stick let go" };
@@ -111,7 +117,7 @@ static float LtDeg(float rad) { return rad * (180.0f / LT_PI); }
 static void LtRoomFlush(void)
 {
     LtRoom *const r = &g_ltRoom;
-    if ((r->n || r->supp || r->lwFrames || r->laFrames || r->laOwn || r->laStand) && LogQuota(&g_ltQSum, 300)) {  // v3.60 CT360: + L3
+    if ((r->n || r->supp || r->lwFrames || r->laFrames || r->laOwn || r->laStand || r->laAtk) && LogQuota(&g_ltQSum, 300)) {  // v3.60 CT360: + L3  // v3.61 CT361: + laAtk
         if (r->n || r->supp)
             LogV("omni: latch: stage %d room %d: %lu episode(s) (%lu room starts / cuts, %lu camera jumps, %lu rig look rates, %lu "
                  "found running); let go by the stick's angle %lu, a push %lu, the stick let go %lu, the game's 0.7 %lu, its time %lu, "
@@ -148,6 +154,9 @@ static void LtRoomFlush(void)
                  g_ltStage, g_ltRoomId, r->laFrames, r->laLocked, r->laLegs, r->laOwn, r->laStand, sts[0] ? sts : "none",
                  items[0] ? items : "none");
         }
+        if (r->laAtk)  // v3.61 CT361: each attack is judged on its own (its own motion never reaches the next one)
+            LogV("omni: lock-on walk: stage %d room %d: %lu attack(s) begun (%lu from the ready stance's step), %lu frame(s) with a "
+                 "push from before the attack (no walk, not its own motion)", g_ltStage, g_ltRoomId, r->laAtk, r->laAtkStep, r->laCarry);
     }
     memset(r, 0, sizeof *r);
     InterlockedExchange(&g_ltQEp, 0);
@@ -306,6 +315,7 @@ static __declspec(naked) void hkLtLatch(void)  // call from 0x502794: [esp+4] = 
 // ---------------------------------------------------------------- L2: Lock-On Walk
 static void __cdecl LwBefore(float *in)
 {
+    ++g_laStepGen;  // v3.61 CT361: a ready-stance frame (the next attack is a new one: LwaIn.fresh)
     g_lwScaleNow = 1.0f;
     if (!g_lwReady || g_lwFault || g_lwMode == LW_OFF) return;
     __try {
@@ -438,6 +448,8 @@ static int __cdecl LwAtkFrame(BYTE *p, float *in, float *want)  // 1 = walked (w
         x.pushLen = sqrtf(in[0x20 / 4] * in[0x20 / 4] + in[0x28 / 4] * in[0x28 / 4]);
         x.play = LwaPlayback(anime ? *(const int *)(anime + 0x38) : 0, *(volatile const int *)0xED57DC);
         x.dt = 1.0f / (float)(rate >= 30 && rate <= 1000 ? rate : 30);
+        x.fresh = g_laStepGen != g_laSeenGen;  // v3.61 CT361: the ready stance stepped since the last call
+        g_laSeenGen = g_laStepGen;
         x.pushed = 0;
         if (x.on && !x.still && x.mode == 3 && *(volatile const int *)0x10A1914 == 0 && *(volatile const int *)0x10A19D0 == 0 &&
             *(volatile const int *)0x10A1A80 == 0 && *(volatile const int *)0xFD5BB0 == 0) {
@@ -445,12 +457,20 @@ static int __cdecl LwAtkFrame(BYTE *p, float *in, float *want)  // 1 = walked (w
             x.pushed = sx * sx + sy * sy > 0.0f;
         }
         o = LwaTick(&g_laMem, &x);
-        if (o.walk || o.legs >= 0 || o.ownNow || (x.pushed && x.mode == 3 && !LwaClip(x.animState, x.animVar))) LtRoomTick();
+        if (o.walk || o.legs >= 0 || o.ownNow || o.newAtk || (x.pushed && x.mode == 3 && !LwaClip(x.animState, x.animVar))) LtRoomTick();  // v3.61 CT361: + newAtk
+        if (o.newAtk) ++g_ltRoom.laAtk, g_ltRoom.laAtkStep += o.newAtk == 2;  // v3.61 CT361
+        if (o.carried) ++g_ltRoom.laCarry;  // v3.61 CT361
         if (x.pushed && x.mode == 3 && !LwaClip(x.animState, x.animVar)) {  // an attack that stands (a two-clip swing, ...)
             ++g_ltRoom.laStand;
             LaNote(g_ltRoom.laStandSt, &g_ltRoom.laStandN, x.animState);
         }
-        if (o.ownNow) ++g_ltRoom.laOwn;
+        if (o.ownNow) {
+            ++g_ltRoom.laOwn;
+            if (LogQuota(&g_laQOwn, 20))  // v3.61 CT361: why an attack stopped walking (the log check of 2026-11-28 asked for it)
+                LogV("omni: lock-on walk: an attack's own motion (weapon 0x%02X, clip state %d, a push of %.1f u a frame for 0.1 s: the "
+                     "game moves the body, e.g. the wall push 00545160 when the weapon goes into a wall): no walk to its end (the next "
+                     "attack walks again)", *(const int *)(p + 0x244) & 0xFF, x.animState, x.pushLen);
+        }
         if (o.walk) {
             const int stockGate = *(volatile const DWORD *)0x534630 == 0x5B7520 || *(volatile const DWORD *)0x53CA19 == 0x5B7520;
             const int stockStep = *(volatile const DWORD *)0x53467A == 0x5C5BF4;

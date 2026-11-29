@@ -609,7 +609,7 @@ static int DofProbeCodeOf(float w)  // the code a scene depth w gets in the prob
         if (w > kDofProbeW[j]) c = j + 1;
     return c;
 }
-enum { DOFP_OK, DOFP_FLAT, DOFP_PLAYER, DOFP_FEW, DOFP_NONE, DOFP_NOREAD, DOFP_N };  // v3.45 RB345: + NOREAD
+enum { DOFP_OK, DOFP_FLAT, DOFP_PLAYER, DOFP_FEW, DOFP_NONE, DOFP_NOREAD, DOFP_BADREAD, DOFP_N };  // v3.45 RB345: + NOREAD  // v3.61 DF361: + BADREAD
 // v3.45 RB345-01 (Codex inspection 1): 1 = the room's probe stays pending and is tried again: nothing was read (NOREAD)
 // but the session's read back is not off (a path that may still work failed this time) and the room has tries left. The
 // terminal "no read back on this backend" (rbOff) and every other verdict end the room's probe as before.
@@ -621,7 +621,68 @@ static const char *const kDofProbeName[DOFP_N] = {
     "the scene's depth: on", "flat (one depth almost everywhere: cleared or overwritten): off in this room",
     "her figure is not in the depth (only farther things where she stands): off in this room",
     "too few samples: on (no verdict)", "not probed: on",
-    "not probed: no read back: on" };  // v3.45 RB345: nothing could be read back (post.inc RbBegin): drawn unprobed
+    "not probed: no read back: on",  // v3.45 RB345: nothing could be read back (post.inc RbBegin): drawn unprobed
+    "not probed: the read back gave wrong pixels: on" };  // v3.61 DF361: the test patches did not read back as drawn
+// v3.61 DF361 (USER_FEEDBACK_v360 issue 11: "Depth of Field does not work on all GPU's apparently", an RTX 5080 tester): his
+// log (dgVoodoo2 2.87.6 Direct3D 11, 3840x2160) shows the read back (a lockable render target: CopyRects, then LockRect)
+// returning zeros: the shadows' pixel check read 00000000 in every cell it had filled, and the depth probe read code 0 at
+// all 576 samples, so every room it probed was "flat: off in this room" and depth of field was never drawn. A probe now
+// trusts its read back only when DOF_CAL_N test patches drawn into the same map, in the same pass, read back as drawn: each
+// DOF_CAL_PX x DOF_CAL_PX texels in the map's top-left corner, a known code that changes with the try (a stale copy of an
+// earlier map fails too). Wrong pixels: DOFP_BADREAD (on, unprobed) and no room is probed again this session.
+#define DOF_CAL_N 4
+#define DOF_CAL_PX 2
+static int DofCalCode(int k, int tries)
+{
+    static const int kC[2][DOF_CAL_N] = { { 5, 1, 7, 3 }, { 2, 6, 4, 8 } };
+    return k >= 0 && k < DOF_CAL_N ? kC[tries & 1][k] : 0;
+}
+static int DofCalX(int k) { return k * DOF_CAL_PX; }  // the patch's left texel (its top row is 0)
+// the patches lie outside every grid sample: the grid's first column is at w / 64, its first row at h / 36
+static int DofCalFits(int w, int h)
+{
+    return (int)(0.5f * (float)w / DOF_PROBE_GX) >= DofCalX(DOF_CAL_N) && (int)(0.5f * (float)h / DOF_PROBE_GY) >= DOF_CAL_PX;
+}
+// the codes read at the patches' centres (alpha / 16): 1 = every one as drawn
+static int DofCalOk(const int read[DOF_CAL_N], int tries)
+{
+    int k;
+    for (k = 0; k < DOF_CAL_N; ++k)
+        if (read[k] != DofCalCode(k, tries)) return 0;
+    return 1;
+}
+// v3.61 DF361: the tester's log counted 80 of 81 frames of a Room 302 cut-scene (stage A room 6) as "the player is behind
+// the camera or too far", a refusal: there the camera is the player's eyes (her view depth 0 .. 25). A cut-scene in Room
+// 302 (stages 1 / 0x0A) with no focus and the player nearer than DOF_F_NOFOCUS (or behind) is Room 302's first-person
+// view: by design, as in play (DOFG_FP), not a refusal.
+static int DofGateFpCut(int gate, int src, int room302, int phase, float pw)
+{
+    return gate == DOFG_ON && src == DOFF_NONE && room302 && phase == 1 && !(pw > DOF_F_NOFOCUS) ? DOFG_FP : gate;
+}
+// v3.61 DF361: the surfaces depth of field works on (dof.inc DofSurfaces logs them once a device). The back buffer: a
+// colour format our scene copy can take (CopyRects keeps the format; the blur levels are A8R8G8B8): the 32-bit ones and
+// the 16-bit ones (v3.43 .. v3.60 took 32-bit only and turned the effect off for the session otherwise). The
+// depth-stencil: our codes live in the top four of 8 stencil bits (DOF_STENCIL_MASK): D24S8 (75) and D24FS8 (83, Direct3D
+// 9) have them; D16 / D32 / D24X8 / D15S1 / D24X4S4 / the lockable ones do not (1 = 8 bits, 0 = fewer, -1 = not known: tried).
+static int DofBackFmtOk(unsigned fmt) { return fmt >= 21u && fmt <= 25u; }  // A8R8G8B8, X8R8G8B8, R5G6B5, X1R5G5B5, A1R5G5B5
+static int DofStencil8(unsigned fmt)
+{
+    switch (fmt) {
+    case 75u: case 83u: return 1;                                            // D24S8, D24FS8
+    case 70u: case 71u: case 73u: case 77u: case 79u: case 80u: case 82u: return 0;  // D16_LOCKABLE, D32, D15S1, D24X8, D24X4S4, D16, D32F_LOCKABLE
+    default: return -1;
+    }
+}
+static const char *DofFmtName(unsigned fmt)
+{
+    switch (fmt) {
+    case 21u: return "A8R8G8B8"; case 22u: return "X8R8G8B8"; case 23u: return "R5G6B5"; case 24u: return "X1R5G5B5";
+    case 25u: return "A1R5G5B5"; case 70u: return "D16_LOCKABLE"; case 71u: return "D32"; case 73u: return "D15S1";
+    case 75u: return "D24S8"; case 77u: return "D24X8"; case 79u: return "D24X4S4"; case 80u: return "D16"; case 82u: return "D32F_LOCKABLE";
+    case 83u: return "D24FS8";
+    default: return "?";
+    }
+}
 typedef struct {
     unsigned hist[DOF_PROBE_N + 1];  // grid samples per code
     unsigned n;
@@ -651,8 +712,10 @@ enum { DOFV_NONE, DOFV_SCENE, DOFV_CARD };
 enum { DOFW_OFF, DOFW_NOHOOK, DOFW_FAILED, DOFW_SCENE, DOFW_NOPAUSE, DOFW_NOCOPY, DOFW_NODEPTH, DOFW_SPIRIT, DOFW_N };  // v3.59 DF359: + SPIRIT
 static const char *const kDofWhy[DOFW_N] = {
     "the preview is off ([ScreenEffects] DofPreview=0)", "no page backdrop hook", "depth of field is off this session",
-    "the paused scene", "not a gameplay pause: preview.dds with a sample depth", "no copy of this pause: preview.dds with a sample depth",
-    "the paused scene had no depth map: preview.dds with a sample depth",
+    // v3.61 DF361: a picture backdrop gets its own depth (dof.inc DofPicBand: its bodies sharp), the game's hallway the sample depth
+    "the paused scene", "not a gameplay pause: the backdrop's own depth (else a sample depth)",
+    "no copy of this pause: the backdrop's own depth (else a sample depth)",
+    "the paused scene had no depth map: the backdrop's own depth (else a sample depth)",
     "the page's Filter is Spirit Vision: its world stays sharp, as in play" };  // v3.59 DF359
 // v3.59 DF359: spirit = the page's Filter is Spirit Vision and its edge passes can draw (and not [ScreenEffects]
 // DofSpirit=1): no depth of field on the preview either, as in play (DofGateSpirit)

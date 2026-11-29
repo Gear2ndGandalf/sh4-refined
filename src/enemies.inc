@@ -104,6 +104,7 @@
 #include "pursuit_room_sim.h"  // v3.51 EP351: Enemy Pursuit inside the room (the pure rules)
 #include "enmreturn_sim.h"  // v3.56 ER356: Enemies Return Off / By Room / By World (the pure rules)
 #include "chase_sim.h"  // v3.60 EF360: the door chase by distance (the pure rules)
+#include "efsafe_sim.h"  // v3.61 EF361: a followed ghost's files (QA 17) and its down as the game's placeholder (Issue 10)
 // v3.56 MERGE: worldvisit.inc (the one world-visit rule) is included by sh4windowmod.c before randomizer.inc
 
 #define ENM_LIST_MAX 40      // at most 40 enemies in the room list (Death Presence tracks 64)
@@ -330,10 +331,12 @@ static void EcInstallSay(void)  // enmfollow.inc EfInstall, after its line
         g_ecCfg.rangeGhosts > 0.0f ? "" : ": every ghost in the room follows, as v3.38", g_ecCfg.height, g_ecCfg.per1000, g_ecCfg.cap);
     if (g_ecCfg.range <= 0.0f) Log("enemies: door chase by distance: FollowSenseRange=0: no range for the monsters (v3.59)");
 }
+static void EfLeftSay(int door, int from, int room);  // v3.61 EF361 (below, after EnmEnsureFiles)
 // the door's line (with the door lines of EnmDoorPass): who stayed for distance, the delays given
 static void EcDoorSay(int door, int from, int room)
 {
     const int pm = (int)g_enmPursuit;
+    EfLeftSay(door, from, room);  // v3.61 EF361: the ghosts among them, by name
     if (!g_ecDoorFar && !g_ecDoorFloor && !g_ecDoorLost && !g_ecDoorN) return;
     if (!LogQuota(&g_ecQuotaDoor, 400)) return;
     Log("enemies: through door %d from room %d to %d: door chase: %d beyond the sense range (%.0f, ghosts %.0f) and %d on another "
@@ -1451,6 +1454,221 @@ static int EnmEnsureFiles(int type, int variant, int *loadedKb)
         }
     return 1;
 }
+// ---------------------------------------------------------------- v3.61 EF361: a ghost that followed you (efsafe_sim.h)
+// staging/v361_feedback/w5_follow/PLAN.md. QA 17 (the crash at 18:02:55): a tagged ghost comes into a room only with its
+// type's files resident there (EfTagAdmitFiles, at every admission; EfTagFilesAtLoad, at a load's restore). Issue 10
+// (18:26): a tagged ghost lying down as the game's arrival placeholder gets its verdict logged, and after FollowDownWait
+// seconds in your room it gets up (EfTagSee361); the ghosts the door left behind for distance are named (EfLeftSay).
+static EfMemo g_efFilesMemo = { -1, -1, -1, -1, 0 };
+static unsigned g_efFilesSaid;     // the tags whose refusal for files was logged (one bit each), this room visit
+static int g_efFilesSaidSerial = -1;
+static LONG g_efFilesRefused;      // admissions refused for files (this session)
+static volatile LONG g_efQuotaFiles;
+static int EfFilesOkHere(int type, int variant)  // 1 = the type / variant's files are resident in this room now
+{
+    int ok = EfMemoGet(&g_efFilesMemo, g_enmDoorSerial, ENM_STAGE, ENM_ROOM, g_enmExtraN, type, variant);
+    if (ok < 0) {
+        ok = EnmLoadedHere(type, variant) ? 1 : 0;  // (131 small game calls: once per type a room load)
+        EfMemoPut(&g_efFilesMemo, type, variant, ok);
+    }
+    return ok;
+}
+// EnmGhostRoom: a tagged ghost every other gate lets in. 1 = it may come (its files are here); 0 = it waits (said once)
+static int EfTagAdmitFiles(unsigned id, int type, int variant, unsigned bit, int room)
+{
+    if (EfAdmitFiles(EfFilesOkHere(type, variant)) == EF_ADMIT_YES) return 1;
+    if (g_efFilesSaidSerial != g_enmDoorSerial) g_efFilesSaid = 0, g_efFilesSaidSerial = g_enmDoorSerial;
+    if (!(g_efFilesSaid & bit)) {
+        InterlockedIncrement(&g_efFilesRefused);
+        if (LogQuota(&g_efQuotaFiles, 100))
+            Log("enemies: ghost %08X (type %02X v%d) may not come into room %d:%d: its files are not in this room (it would be made "
+                "without its model: the 18:02:55 crash of 2026-11-28); it keeps pursuing you and comes through a later door", id,
+                type, variant, ENM_STAGE, room);
+        g_efFilesSaid |= bit;
+    }
+    return 0;
+}
+// enmfollow.inc EfRestoreAtLoad (EnmWrap, the room load before the script: EnmEnsureFiles may read here): a saved ghost
+// tag is let in again only with its files resident (read now when the load let go of them). 1 = keep the tag.
+static int g_efTagFilesKb, g_efTagFilesIn, g_efTagFilesBad;  // this restore: KB read, tags whose files were read, tags left out
+static int EfTagFilesAtLoad(unsigned id, int type, int variant, int stage, int room)
+{
+    int kb = 0;
+    const int ok = EnmEnsureFiles(type, variant, &kb), v = EfTagFilesVerdict(ok, kb);
+    if (v == EF_TAGF_LOADED) {
+        g_efTagFilesKb += kb, ++g_efTagFilesIn;
+        Log("enemies: follow restore: ghost %08X (type %02X v%d): its files were loaded into room %d:%d for it (%d KB; the load let "
+            "go of the ones its door had read)", id, type, variant, stage, room, kb);
+    } else if (v == EF_TAGF_NONE) {
+        ++g_efTagFilesBad;
+        Log("enemies: follow restore: ghost %08X (type %02X v%d) is not let into room %d:%d again: its files cannot be loaded here "
+            "(%s); it keeps its record and its pursuit (a later door)", id, type, variant, stage, room,
+            g_enmFilesWhy ? g_enmFilesWhy : "");
+    }
+    return EfTagKeeps(v);
+}
+// Issue 10: what each tagged ghost did in the room you are in (one entry a ghost, this room visit = this door serial)
+static float g_efDownWait = EF_DOWNWAIT_DEFAULT;  // [Gameplay] FollowDownWait (hidden, s; 0 = the game's own wait)
+static int g_efDnFns;  // 0x468E00 (the full HP) and 0x485D90 (the placeholder's wait) are the stock code (EfInstallSay361)
+typedef struct { unsigned id; int type, in, arriving, ph, lifted, said, cls; float t0, tIn, cd, hp, max, pos[3]; } EfDnE;
+static EfDnE g_efDn[ENM_FOLLOW_MAX];
+static int g_efDnN, g_efDnSerial = -1;
+static LONG g_efDnLifted;  // ghosts that got up to follow you (this session)
+static volatile LONG g_efQuotaDn;
+static int EfIsTagged(unsigned id)
+{
+    int i;
+    if (!id || g_enmGhostTagStage != ENM_STAGE) return 0;
+    for (i = 0; i < g_enmGhostTagN && i < ENM_FOLLOW_MAX; ++i)
+        if (g_enmGhostTag[i] == id) return 1;
+    return 0;
+}
+static EfDnE *EfDnOf(unsigned id, int type)  // its entry (made at its first sight in this room visit); NULL = the table is full
+{
+    int i;
+    if (g_efDnSerial != g_enmDoorSerial) g_efDnN = 0, g_efDnSerial = g_enmDoorSerial;
+    for (i = 0; i < g_efDnN; ++i)
+        if (g_efDn[i].id == id) return &g_efDn[i];
+    if (g_efDnN >= ENM_FOLLOW_MAX) return NULL;
+    memset(&g_efDn[g_efDnN], 0, sizeof g_efDn[0]);
+    g_efDn[g_efDnN].id = id, g_efDn[g_efDnN].type = type, g_efDn[g_efDnN].t0 = g_enmClock;
+    return &g_efDn[g_efDnN++];
+}
+// EnmTakePursuers (a normal-play tick): every tagged ghost in the room's list. The game's arrival placeholder (task 0x486030,
+// class 0x0F, made by 0x486070 at the ghost's record) waits its record's countdown, then grows its HP to full (0x485D90): a
+// ghost that lay down with 0 HP waits 10 to 20 minutes. Its first sight is logged; after FollowDownWait s it gets up.
+static void EfTagSee361(const BYTE *t, unsigned id, int type, int cls)
+{
+    EfDnE *e;
+    BYTE *f;
+    float cd, hp, mx;
+    int variant, v;
+    if (!g_efDnFns || !EfIsTagged(id) || (e = EfDnOf(id, type)) == NULL) return;
+    if (EnmTagSeenBits(cls) & ENM_TAG_IN) {
+        if (!e->in) e->in = 1, e->tIn = g_enmClock;
+        return;
+    }
+    if (cls != 0x0F || *(const DWORD *)(t + 0x404) != 0x486030) {  // (real, on its way through the walls: 0x0D / 0x0E)
+        const float *q = (const float *)EnmWork(t);
+        e->arriving = 1, e->cls = cls;
+        if (q && EnmFinite3(q)) memcpy(e->pos, q, sizeof e->pos);  // (where it was last: LOGCHECK_v360 2.8)
+        return;
+    }
+    __try {
+        const BYTE *w = EnmWork(t);
+        f = (ULONG_PTR)w >= 0x10000 ? *(BYTE *const *)(w + 0x24) : NULL;  // GhostFollow (EnemyWork +0x24, 0x45B690)
+        if ((ULONG_PTR)f < 0x10000) return;
+        hp = *(const float *)f, cd = *(const float *)(f + 4), variant = *(const int *)(f + 8);  // +0 HP, +4 countdown, +8 variant
+        if (variant < 0 || variant > 15) return;
+        mx = ((float(__cdecl *)(int, int))0x468E00)(type, variant);  // the type's full HP (EnemyStatGetRow's maxHp)
+        e->ph = 1, e->cd = cd, e->hp = hp, e->max = mx;
+        v = EfDownVerdict(cd, hp, mx, g_enmClock - e->t0, g_efDownWait);
+        if (!e->said && v != EF_DN_UP) {
+            e->said = 1;
+            if (LogQuota(&g_efQuotaDn, 300))
+                LogV("enemies: ghost %08X (type %02X v%d) that followed you waits in room %d as the game's placeholder: %s (its countdown "
+                     "%.0f s, HP %.0f of %.0f; the game's own wait %.0f s)%s", id, type, variant, ENM_ROOM,
+                     v == EF_DN_REGEN ? "it is getting up" : "it lies down", cd, hp, mx,
+                     EfStockWait(cd, hp, mx, *(volatile const int *)0xFD5A84), g_efDownWait > 0.0f ? "; it gets up to follow you "
+                     "after FollowDownWait" : " (FollowDownWait=0: the game's wait)");  // (0xFD5A84 gGame.difficulty)
+        }
+        if (v == EF_DN_LIFT && !e->lifted) {
+            *(float *)(f + 4) = 0.0f, *(float *)f = mx;  // the game turns it real next (5 % a tick, at full HP)
+            e->lifted = 1;
+            InterlockedIncrement(&g_efDnLifted);
+            if (LogQuota(&g_efQuotaDn, 300))
+                Log("enemies: ghost %08X (type %02X v%d) gets up to follow you into room %d after %.1f s (it lay down: countdown %.0f s, "
+                    "HP %.0f of %.0f; FollowDownWait %.0f)", id, type, variant, ENM_ROOM, g_enmClock - e->t0, cd, hp, mx, g_efDownWait);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+// EnmDoorPass / EnmLoadWatch, before EnmTagRoomSay: one line, each tagged ghost of the room you leave and what it did
+static void EfTagVerdictSay(const char *why)
+{
+    static char s[1400];
+    static volatile LONG s_quota;
+    size_t at = 0;
+    int i, j, n = 0, out = 0;
+    if (g_efDnSerial != g_enmDoorSerial) g_efDnN = 0;  // (nothing seen in this room visit)
+    if (g_enmGhostTagStage != ENM_STAGE) return;
+    for (i = 0; i < g_enmGhostTagN && i < ENM_FOLLOW_MAX && at + 1 < sizeof s; ++i) {
+        const EfDnE *e = NULL;
+        int w;
+        if (!g_enmGhostTag[i]) continue;  // (a story refusal took it off: its own line said so)
+        for (j = 0; j < g_efDnN; ++j)
+            if (g_efDn[j].id == g_enmGhostTag[i]) e = &g_efDn[j];
+        ++n, out += !e || !e->in;
+        if (!e)
+            w = _snprintf_s(s + at, sizeof s - at, _TRUNCATE, "%s%08X never in the room (its delay, space, its files or the room "
+                            "timer kept it outside)", at ? "; " : "", g_enmGhostTag[i]);
+        else if (e->in)
+            w = _snprintf_s(s + at, sizeof s - at, _TRUNCATE, "%s%08X %02X came in after %.1f s%s", at ? "; " : "", e->id, e->type,
+                            e->tIn - e->t0, e->lifted ? " (it got up: FollowDownWait)" : "");
+        else if (e->ph)
+            w = _snprintf_s(s + at, sizeof s - at, _TRUNCATE, "%s%08X %02X lay down the whole %.0f s as the game's placeholder "
+                            "(countdown %.0f s, HP %.0f of %.0f)", at ? "; " : "", e->id, e->type, g_enmClock - e->t0, e->cd, e->hp, e->max);
+        else
+            w = _snprintf_s(s + at, sizeof s - at, _TRUNCATE, "%s%08X %02X was on its way through the walls (class %02X, last at %.0f "
+                            "%.0f %.0f)", at ? "; " : "", e->id, e->type, e->cls, e->pos[0], e->pos[1], e->pos[2]);
+        if (w > 0) at += (size_t)w;
+    }
+    g_efDnN = 0;
+    if (!n || !LogQuota(&s_quota, 400)) return;
+    if (out) Log("enemies: ghosts that followed you into room %d, one by one: %s (%s)", ENM_ROOM, s, why);
+    else LogV("enemies: ghosts that followed you into room %d, one by one: %s (%s)", ENM_ROOM, s, why);
+}
+// the ghosts the door left behind for distance (EnmTakePursuers' last list; EcDoorSay names them)
+#define EF_LEFT_N 8
+typedef struct { unsigned id; int type, beyond; float d, dy; } EfLeft;
+static EfLeft g_efLeft[EF_LEFT_N];
+static int g_efLeftN;
+static void EfLeftAdd(EfLeft *l, int *n, unsigned id, int type, int beyond, float d, float dy)
+{
+    if (*n < 0 || *n >= EF_LEFT_N) return;
+    l[*n].id = id, l[*n].type = type, l[*n].beyond = beyond, l[*n].d = d, l[*n].dy = dy;
+    ++*n;
+}
+static void EfLeftSay(int door, int from, int room)
+{
+    static volatile LONG s_quota;
+    char s[600];
+    size_t at = 0;
+    int i;
+    s[0] = 0;
+    for (i = 0; i < g_efLeftN && i < EF_LEFT_N && at + 1 < sizeof s; ++i) {
+        const int w = _snprintf_s(s + at, sizeof s - at, _TRUNCATE, "%s%08X %02X %s (%.0f units, %.0f up / down)", at ? ", " : "",
+                                  g_efLeft[i].id, g_efLeft[i].type, g_efLeft[i].beyond ? "beyond the ghosts' range" : "on another floor",
+                                  g_efLeft[i].d, g_efLeft[i].dy);
+        if (w > 0) at += (size_t)w;
+    }
+    if (g_efLeftN && LogQuota(&s_quota, 300))
+        LogV("enemies: through door %d from room %d to %d: ghosts that did not follow for distance: %s", door, from, room, s);
+    g_efLeftN = 0;
+}
+static void EfReadIni361(void)  // EnmReadIni (hidden key [Gameplay] FollowDownWait)
+{
+    char b[32];
+    GetPrivateProfileStringA("Gameplay", "FollowDownWait", "", b, sizeof b, g_iniPath);
+    g_efDownWait = EfDownWaitIni(b[0] != 0, b[0] ? atof(b) : 0.0);
+}
+static void EfInstallSay361(void)  // enmfollow.inc EfInstall
+{
+    // checked against SH4Decomp orig/sh4.exe: 0x468E00 `push ecx; mov dword [esp], 0`; 0x485D90 `sub esp, 0Ch; push esi;
+    // mov esi, eax; push edi; push esi` (it reads GhostFollow +4 the countdown, +0 the HP, +8 the variant)
+    static const BYTE kMaxHp[9] = { 0x51, 0xC7, 0x44, 0x24, 0x00, 0x00, 0x00, 0x00, 0x00 };
+    static const BYTE kWait[8] = { 0x83, 0xEC, 0x0C, 0x56, 0x8B, 0xF0, 0x57, 0x56 };
+    g_efDnFns = !memcmp((const void *)0x468E00, kMaxHp, sizeof kMaxHp) && !memcmp((const void *)0x485D90, kWait, sizeof kWait);
+    if (!g_efDnFns)
+        Log("enemies: 00468E00 / 00485D90 are not the game's code (another mod?): a ghost lying down follows when the game lets it "
+            "up (FollowDownWait off)");
+    else if (g_efDownWait > 0.0f)
+        Log("enemies: ghosts that follow you: a ghost lying down gets up to follow you after %.0f s in your room (FollowDownWait; the "
+            "game keeps one knocked to 0 HP down 10 to 20 minutes); a ghost comes into a room only with its files there", g_efDownWait);
+    else
+        Log("enemies: ghosts that follow you: FollowDownWait=0: a ghost lying down follows when the game lets it up; a ghost comes into "
+            "a room only with its files there");
+}
 // ---------------------------------------------------------------- v3.38 EN338: the room's space, what saw you
 // the free slots of the game's 64 enemy records
 static int EnmRecFree(void)
@@ -1571,6 +1789,8 @@ static void EnmTakePursuers(const float *pp)
     int idx[ENM_PUR_MAX], n = 0, m, i, guard = 0;
     float ecD[ENM_PUR_MAX], ecDy[ENM_PUR_MAX];  // v3.60 EF360: each candidate's chase distance and height difference
     int ecFar = 0, ecFloor = 0;                 // v3.60 EF360: the newly spotted left out: too far / on another floor
+    EfLeft efLeft[EF_LEFT_N];                   // v3.61 EF361: the ghosts among them (named at the door)
+    int efLeftN = 0;                            // v3.61 EF361
     const BYTE *t = NULL;
     const int mode = g_enmFollow;  // v3.49 EF349: read once
     const int victims = EnmFollowTakesVictims(mode) && g_enmGhostOn, monsters = EnmFollowTakesMonsters(mode);  // v3.49 EF349 (was == 2)
@@ -1598,8 +1818,10 @@ static void EnmTakePursuers(const float *pp)
         mw = EnmModeWord(t);
         variant = (int)(mw >> 8 & 0xF);
         gkind = EnmGhostPath(type, variant, copy, id);  // a ghost or a ghost's copy: its 0x0B is a pin, never death (v3.38 REV338 R1)  // v3.58 EN358: + a victim the randomizer drew (EnmDrawnGhost; was EnmGhostKind)
-        if (gkind && !copy && g_enmGhostTagN && EnmFinite3(q))  // v3.58 EN358: a ghost that followed you: in the room yet?
+        if (gkind && !copy && g_enmGhostTagN && EnmFinite3(q)) {  // v3.58 EN358: a ghost that followed you: in the room yet?
             EnmTagSee(id, type, cls, (q[0] - pp[0]) * (q[0] - pp[0]) + (q[2] - pp[2]) * (q[2] - pp[2]));
+            EfTagSee361(t, id, type, cls);  // v3.61 EF361: lying down as the game's placeholder? its verdict; FollowDownWait
+        }
         if (g_enmStoryFollow && EnmStoryNoGhostId(type, variant, copy, id) && LogQuota(&g_enmQuotaAnom, 20))  // v3.38 REV338 R1
             LogAnomaly("enemies", "story ghost %08X (type %02X v%d) in room %d has no ghost id (every stock placement has one): it "
                        "does not follow", id, type, variant, ENM_ROOM);
@@ -1690,6 +1912,7 @@ static void EnmTakePursuers(const float *pp)
                 if (!pur) {
                     if (ev == EC_FAR) ++ecFar;
                     else ++ecFloor;
+                    if (gkind && !copy) EfLeftAdd(efLeft, &efLeftN, id, type, ev == EC_FAR, sqrtf(d2), dy);  // v3.61 EF361: named at the door
                     continue;
                 }
             }
@@ -1705,6 +1928,7 @@ static void EnmTakePursuers(const float *pp)
     for (i = 0; i < m; ++i) g_enmPur[i] = p[idx[i]];
     for (i = 0; i < m; ++i) g_ecPurD[i] = ecD[idx[i]], g_ecPurDy[i] = ecDy[idx[i]];  // v3.60 EF360
     g_ecFarN = ecFar, g_ecFloorN = ecFloor;                                         // v3.60 EF360
+    memcpy(g_efLeft, efLeft, sizeof efLeft[0] * (size_t)efLeftN), g_efLeftN = efLeftN;  // v3.61 EF361
     memset(g_enmPurHave, 0, sizeof g_enmPurHave);  // v3.34 EN334: a new list: no copy record taken yet
     g_enmPurN = m;
     g_enmPurStage = ENM_STAGE;
@@ -1931,6 +2155,7 @@ static void EnmDoorPass(int room)
     if (pend && LogQuota(&g_enmQuotaFollow, 300))  // v3.38 EN338: they wait for a later door (v3.37: left in the old room)
         LogV("enemies: %d follower(s) had not come into room %d when you left it: they keep pursuing you (a later door)", pend,
              g_enmQRoom);
+    EfTagVerdictSay("you left the room");  // v3.61 EF361: each of them, what it did
     EnmTagRoomSay("you left the room");  // v3.58 EN358: the ghosts that followed you into the room you leave
     g_enmTagRoom = -1;
     g_enmQN = g_enmGhostTagN = 0;
@@ -2647,6 +2872,7 @@ static int __cdecl EnmGhostRoom(BYTE *rec, int room)
                 g_enmTagSaidWait |= bit;
                 return 0;
             }
+            if (!EfTagAdmitFiles(id, type, *(const signed char *)(rec + 0x33), bit, room)) return 0;  // v3.61 EF361: only with its files here (QA 17)
             g_enmGhostAdmitTick = g_enmCdTick, g_enmSpaceTick = 0;
             if (!r && !g_enmLogged[5]++) Log("enemies: victim %08X follows into room %d (the room rule said no)", id, room);
             if (!(g_enmTagSaidIn & bit) && LogQuota(&g_enmQuotaPursue, 300))  // v3.35 GH335: once per victim and door
@@ -2785,8 +3011,9 @@ static void __cdecl EnmArmHold(BYTE *hold)
     }
     InterlockedIncrement(&g_enmArmSkipped);
     if (LogQuota(&g_enmQuotaArm, 5))
-        LogAnomaly("enemies", "a pinned ghost's arm hold %p was skipped (%s): stage %d room %d (GhostArmUpdate 004829F0 would have "
-                   "crashed here, as at 10:40 on 2026-11-28)", hold, why, ENM_STAGE, ENM_ROOM);
+        LogAnomaly("enemies", "a ghost's arm hold %p was skipped (%s): stage %d room %d (GhostArmUpdate 004829F0 would have "
+                   "crashed here, as at 10:40 on 2026-11-28; a ghost made without its files in this room)", hold, why, ENM_STAGE,
+                   ENM_ROOM);  // v3.61 EF361: (was "a pinned ghost's": any ghost made without its model, LOGCHECK_v360 1)
 }
 
 // ---------------------------------------------------------------- v3.35 GH335: the down countdown never gets shorter from a hit
@@ -3359,6 +3586,7 @@ static void EnmLoadWatch(const char *where)
         if (n) LogV("enemies: a save load (%s): %d cop%s that followed you are made in their own rooms again", where, n,
                     n == 1 ? "y" : "ies");
         EnmPursueDrop("a save load");  // v3.35 GH335
+        EfTagVerdictSay("a save load");  // v3.61 EF361
         EnmTagRoomSay("a save load"), g_enmTagRoom = -1;  // v3.58 EN358
         g_enmQN = g_enmGhostTagN = 0;  // v3.38 EN338: the followers on their way belong to the timeline the load abandoned
         g_enmCdRoomKey = 0xFFFFFFFFu;  // (the countdown watch starts afresh)
@@ -3713,6 +3941,7 @@ static void EnmReadIni(void)  // the ini-only keys (not written into SH4Refined.
     g_enmCopyRecGuard = v >= RM_CRG_OFF && v < RM_CRG_N ? v : RM_CRG_WORLD;
     g_enmPinGateIni = GetPrivateProfileIntA("Gameplay", "PinnedGhostsStay", 1, g_iniPath) != 0;  // v3.59 EN359 (hidden): 0 = stock gate
     EcReadIni();  // v3.60 EF360 (hidden): the door chase by distance
+    EfReadIni361();  // v3.61 EF361 (hidden): FollowDownWait
     g_enmArmGuardIni = GetPrivateProfileIntA("Gameplay", "GhostArmGuard", 1, g_iniPath) != 0;    // v3.60 EN360 (hidden): 0 = stock 0x482A38
 }
 

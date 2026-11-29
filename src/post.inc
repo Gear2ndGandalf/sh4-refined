@@ -554,6 +554,52 @@ static DWORD PxTexel(const FxLockRect8 *lr, int x, int y)
 {
     return *(const DWORD *)(lr->bits + (size_t)y * (size_t)lr->pitch + (size_t)x * 4u);
 }
+// v3.61 MERGE (post_sim.h RbTpOk; w2 DF361's read-back check): the session's read back gave wrong pixels (a pixel check's
+// test patches or the depth probe's did not read back as drawn): not trusted from then on. One log line; the pixel checks
+// are not run ("read-back unreliable", no FAILED line, no ANOMALY) and the depth probe does not probe (dof.inc DOFP_BADREAD).
+static int g_rbBad;
+static int g_rbTpTries;
+static const char kRbUnreliable[] = "read-back unreliable";  // PxCheck's *why: the callers log nothing (the one line is here)
+static int RbUnreliable(void) { return g_rbBad; }
+static void RbMarkUnreliable(const char *who, const char *detail)
+{
+    if (g_rbBad) return;
+    g_rbBad = 1;
+    Log("read back: the GPU -> CPU read back gave wrong pixels (found by %s: %s): not trusted for this session: the pixel checks "
+        "are not run (read-back unreliable) and the depth probe does not probe (depth of field drawn unprobed)", who, detail);
+}
+// the test patches: RB_TP_N cells of PX_CW x PX_H texels of the pixel check's source surface (its target now), cleared to
+// RbTpColour, read back at their centres. 1 = trusted; 0 = *why says why (kRbQuiet: nothing could be read back; kRbUnreliable:
+// the copy came back wrong, RbMarkUnreliable logged it)
+typedef char RbTpFit[RB_TP_N <= PX_CELLS ? 1 : -1];
+static int RbTpCheck(void *dev, PxRes *r, const char **why)
+{
+    unsigned long got[RB_TP_N];
+    char detail[200];
+    const int tries = g_rbTpTries++;
+    int k, n;
+    for (k = 0; k < RB_TP_N; ++k) {
+        Rect8 rc;
+        rc.x1 = PX_CW * k, rc.y1 = 0, rc.x2 = PX_CW * (k + 1), rc.y2 = PX_H;
+        ((Clear_t)VT(dev, VT_CLEAR))(dev, 1, &rc, 1 /*TARGET*/, (DWORD)RbTpColour(k, tries), 1.0f, 0);
+    }
+    if (!RbBegin(dev, r->surf[0], PX_W, PX_H, &r->rb, "a pixel check's test patches")) {
+        *why = kRbQuiet;
+        return 0;
+    }
+    for (k = 0; k < RB_TP_N; ++k) got[k] = (unsigned long)PxTexel(&r->rb.lr, PxCol(k, PXC_MID), PX_ROW);
+    k = r->rb.path;
+    RbEnd(&r->rb);
+    if (RbTpOk(got, tries)) return 1;
+    n = sprintf_s(detail, sizeof detail, "a pixel check's test patches, %dx%d via %s: cleared to", PX_W, PX_H,
+                  k >= 0 && k < RBP_N ? kRbPathShort[k] : "?");
+    for (k = 0; k < RB_TP_N && n > 0; ++k) n += sprintf_s(detail + n, sizeof detail - (size_t)n, " %08lX", RbTpColour(k, tries));
+    if (n > 0) n += sprintf_s(detail + n, sizeof detail - (size_t)n, ", read back as");
+    for (k = 0; k < RB_TP_N && n > 0; ++k) n += sprintf_s(detail + n, sizeof detail - (size_t)n, " %08lX", got[k]);
+    RbMarkUnreliable("a pixel check", detail);
+    *why = kRbUnreliable;
+    return 0;
+}
 static int PxBody(void *dev, PxRes *r, void *ds, const DWORD *src, DWORD dst, PxDraw_t draw, const void *ctx, PxProbe *pr, const char **why)
 {
     int k, at;
@@ -574,6 +620,7 @@ static int PxBody(void *dev, PxRes *r, void *ds, const DWORD *src, DWORD dst, Px
         *why = "a test target could not be set";
         return 0;
     }
+    if (!RbTpCheck(dev, r, why)) return 0;  // v3.61 MERGE: the read back's test patches first (a lying copy: not run)
     for (k = 0; k < PX_CELLS; ++k) {
         Rect8 rc;
         rc.x1 = PX_CW * k, rc.y1 = 0, rc.x2 = PX_CW * (k + 1), rc.y2 = PX_H;  // v3.47 PX347: PX_CW wide (was 2)
@@ -619,6 +666,10 @@ static int PxCheck(void *dev, const DWORD src[PX_CELLS], DWORD dst, PxDraw_t dra
     *why = "";
     if (RbOff()) {  // v3.45 RB345: no read back on this backend: no targets, no draw
         *why = kRbQuiet;
+        return 0;
+    }
+    if (RbUnreliable()) {  // v3.61 MERGE: the read back gave wrong pixels this session: not run (logged once)
+        *why = kRbUnreliable;
         return 0;
     }
     if (FAILED(((Viewport_t)VT(dev, FXV_GETVP))(dev, &vp)) || FAILED(((GetSurf_t)VT(dev, PPV_GETRT))(dev, &rt)) || !rt) {
@@ -718,13 +769,13 @@ static void PpGradeCheck(void *dev, int g, float c[6][4])
     char cells[400], st[200], who[48];
     int k, n = 0, off = 0, v, offR = 0, vR, bad = 0, basis = 0;
     float chg = 0.0f, exChg = 0.0f, chgR = 0.0f, exChgR = 0.0f;
-    if (!g_pxOn || RbOff() || g == g_ppPxLast || g <= PPG_OFF || g >= PPG_N) return;  // v3.45 RB345: + no read back
+    if (!g_pxOn || RbOff() || RbUnreliable() || g == g_ppPxLast || g <= PPG_OFF || g >= PPG_N) return;  // v3.45 RB345: + no read back  // v3.61 MERGE: + unreliable
     g_ppPxLast = g;
     if (!LogQuota(&g_ppPxQ, 40)) return;
     for (k = 0; k < PP_PX_N; ++k)
         src[k] = 0xFF000000u | (DWORD)kPpPxIn[k][0] << 16 | (DWORD)kPpPxIn[k][1] << 8 | (DWORD)kPpPxIn[k][2];
     if (!PxCheck(dev, src, PP_PX_DST, PpGradeTestDraw, c, &pr, &why)) {
-        if (why != kRbQuiet) LogV("post effects: colour grading %s: pixel check not run (%s)", kPpName[PPE_GRADE][g], why);  // v3.45 RB345
+        if (why != kRbQuiet && why != kRbUnreliable) LogV("post effects: colour grading %s: pixel check not run (%s)", kPpName[PPE_GRADE][g], why);  // v3.45 RB345  // v3.61 MERGE: + unreliable (one line, RbMarkUnreliable)
         return;
     }
     for (k = 0; k < PP_PX_N; ++k) {  // v3.47 PX347: the cell's centre; the source as read back (else as asked)

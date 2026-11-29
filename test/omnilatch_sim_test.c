@@ -470,6 +470,97 @@ static void TestAttackTick(void)
     for (i = 0; i < 100; ++i) { o = LwaTick(&m, &x); CHECK(!o.walk && o.legs == -1, "not pushed: nothing"); }
 }
 
+// v3.61 CT361: each attack on its own (QA_v360 16 / Issue 8, 17:42 on 2026-11-28). The hook is not called in the ready
+// stance (mode 2 steps at 0x534C23), so these frames are simply absent from the sequence; L2 raises the step count, which
+// the next call sees as fresh = 1.
+static int OldRuleNew(const LwaMem *m, const LwaIn *in)  // v3.60's test for a new attack (to show the case reproduces the bug)
+{
+    const int clip = LwaClip(in->animState, in->animVar);
+    return !m->active || (clip == 1 && m->lastState == in->animState && in->animTime < m->lastTime);
+}
+static int SwingWithPushes(LwaMem *m, int firstState, int firstVar, int fresh, int pushFrames, int frames)
+{   // one attack: its first frame (the stance step's clip or the swing's), then the swing; returns the frames walked
+    LwaIn x = AtkIn();
+    LwaOut o;
+    int i, walked = 0;
+    x.fresh = fresh, x.animState = firstState, x.animVar = firstVar, x.animTime = 300;
+    o = LwaTick(m, &x);
+    walked += o.walk;
+    x.fresh = 0, x.animState = 0x23, x.animVar = o.legs > 0 ? o.legs : 7, x.animTime = 0;
+    for (i = 0; i < frames; ++i) {
+        x.pushLen = i >= 10 && i < 10 + pushFrames ? 3.3f : 0.0f;  // 0x545160's wall push: 600 u/s x 1/180 s
+        x.animTime += 43;
+        o = LwaTick(m, &x);
+        walked += o.walk;
+        if (o.legs > 0) x.animVar = o.legs;
+    }
+    return walked;
+}
+static void TestAttackNew(void)
+{
+    LwaMem m;
+    LwaIn x;
+    LwaOut o;
+    int w, i;
+    // attack A goes into a wall (20 push frames = 0.11 s): its own motion for the rest of A
+    LwaReset(&m);
+    w = SwingWithPushes(&m, 0x20, 7, 1, 20, 120);
+    CHECK(m.own == 1 && w >= 10 && w < 40, "attack A: walks until the wall push, then its own motion (%d walked)", w);
+    // the ready stance in between (no call), then attack B on the stance step's clip, the step count unchanged
+    // (v3.60 without the count): B is a new attack by its first frame alone
+    x = AtkIn();
+    x.animState = 0x20, x.animVar = 9, x.animTime = 500;
+    CHECK(!OldRuleNew(&m, &x), "v3.60's rule keeps A's memory here (the 17:42 case)");
+    w = SwingWithPushes(&m, 0x20, 9, 0, 0, 120);
+    CHECK(w == 121 && !m.own, "attack B (from the stance step, no push): walks every frame (%d of 121)", w);
+    // attack C straight in the swing's clip, the time going on (no restart seen), after a stance frame: fresh = 1
+    LwaReset(&m);
+    SwingWithPushes(&m, 0x20, 7, 1, 30, 60);
+    CHECK(m.own, "attack before C: its own motion");
+    x = AtkIn();
+    x.fresh = 1, x.animTime = 60 * 43 + 500;  // a later time in the same clip state: v3.60 saw no new attack
+    CHECK(!OldRuleNew(&m, &x), "v3.60's rule: not a new attack");
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 1 && o.newAtk == 1 && !m.own, "attack C after a stance step: walks (new attack)");
+    // without the stance in between and the same clip going on: still the same attack (own stays)
+    LwaReset(&m);
+    SwingWithPushes(&m, 0x23, 0, 1, 30, 60);
+    x = AtkIn();
+    x.animTime = 60 * 43 + 100;
+    o = LwaTick(&m, &x);
+    CHECK(!o.walk && !o.newAtk && m.own, "the same attack going on: its own motion stays");
+    // Playable Eileen's third combo hit: state 35 -> 36 with no zero frame: a new attack
+    x.animState = 0x24, x.animTime = 0;
+    o = LwaTick(&m, &x);
+    CHECK(o.walk == 1 && o.newAtk == 1 && !m.own, "the combo's next hit in another clip state: a new attack, walks");
+    // many attacks from the stance step, each with a short wall push (10 frames < 0.1 s): never their own motion
+    LwaReset(&m);
+    for (i = 0; i < 10; ++i) {
+        w = SwingWithPushes(&m, 0x20, 7, 1, 10, 80);
+        CHECK(w == 71 && !m.own, "attack %d with a 10-frame push: walks the other 71 frames (%d)", i, w);
+    }
+    // a push already on at the first frame (a dodge's smoothing tail, exp(-6 t)): no walk while it lasts, not own motion
+    LwaReset(&m);
+    x = AtkIn();
+    x.fresh = 1, x.pushLen = 4.7f;
+    o = LwaTick(&m, &x);
+    CHECK(!o.walk && o.carried && o.newAtk, "first frame with the tail: no walk, carried");
+    for (i = 0; i < 200 && x.pushLen > LWA_PUSH_EPS; ++i) {
+        x.fresh = 0, x.animTime += 43, x.pushLen *= 1.0f - 6.0f / 180.0f;
+        if (x.pushLen < 0.1f) x.pushLen = 0.0f;  // 0x530830 snaps below 0.1
+        o = LwaTick(&m, &x);
+        CHECK(!o.ownNow, "the tail is not the attack's own motion (frame %d)", i);
+        if (x.pushLen > LWA_PUSH_EPS) CHECK(!o.walk && o.carried, "the tail: no walk on top (frame %d)", i);
+    }
+    CHECK(i > 18 && !m.own && o.walk == 1, "after a %d-frame tail the attack walks", i);
+    for (i = 0; i < 30; ++i) { x.animTime += 43, x.pushLen = 3.3f; o = LwaTick(&m, &x); if (o.ownNow) break; }
+    CHECK(o.ownNow && !o.carried, "a push of the attack itself after the tail: its own motion after 0.1 s (frame %d)", i);
+    // a hurt, a dodge or a charged swing between still resets (as v3.60)
+    x.mode = 100;
+    LwaTick(&m, &x);
+    CHECK(!m.active, "a hurt: forgotten");
+}
+
 int main(void)
 {
     TestParse();
@@ -483,6 +574,7 @@ int main(void)
     TestAttackClip();
     TestAttackLegs();
     TestAttackTick();
+    TestAttackNew();  // v3.61 CT361
     printf("omnilatch_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

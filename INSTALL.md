@@ -7,9 +7,9 @@ GOG Galaxy installs it to `C:\Program Files (x86)\GOG Galaxy\Games\Silent Hill 4
 
 | File | What it is | Needed? |
 |---|---|---|
-| `winmm.dll` | SH4 Refined v3.60.0 (md5 `EAB60E0305D29C34D23D642FCB599647`; not yet play-tested) | yes |
+| `winmm.dll` | SH4 Refined v3.61.0 (md5 `B1134AC885CA627521874D5A0BC39D9A`; not yet play-tested) | yes |
 | `fonts\` | the HD menu font sheets (EB Garamond, Cormorant Garamond, Crimson Text) and their OFL licences | for the Menu Font row |
-| `SH4Refined_preview_stock.dds` | the picture behind the Effects pages (Effects > Preview Stock, and on the title menu): the author's own in-game screenshot of Eileen | for the Effects preview |
+| `SH4Refined_preview_stock.dds` / `.heat` / `.spirit` / `.cold` | the picture behind the Effects pages (Effects > Preview Stock, and on the title menu): the author's own in-game screenshot (F7) of Eileen with a victim behind her, and its three layers: Thermal Vision's heat, Spirit Vision's glow and fires, and the picture without its ghost for Thermal Vision (`.cold`) | for the Effects preview |
 | `d3d9.dll` | dgVoodoo2 2.87.6 by Dege, its `MS\x86\D3D9.dll`, unchanged (md5 `CAA75C55D9B3121D17433BD3B38C7BB2`) | optional renderer |
 | `dgVoodoo.conf` | dgVoodoo2 settings for SH4 ("Direct3D 11", the default) | with `d3d9.dll` |
 | `dgVoodoo_variants\` | the settings the Renderer row switches between (Direct3D 11, Direct3D 11 16-bit, Direct3D 12, Stock) and `manifest.csv` with their md5s | with `d3d9.dll` |
@@ -24,7 +24,7 @@ Refined and dgVoodoo2 work on top of them.
 2. Copy everything inside `Install\` into the Silent Hill 4 folder (the folder with `SILENT HILL 4.exe`). Say yes to
    replace.
    - Without the dgVoodoo2 renderer (Steam Deck / Linux, an older graphics card, or your own dgVoodoo2 setup): copy only
-     `winmm.dll`, the `fonts` folder and `SH4Refined_preview_stock.dds`.
+     `winmm.dll`, the `fonts` folder and the four `SH4Refined_preview_stock` files.
 3. Start the game. On the first start SH4 Refined writes `SH4Refined.ini` (all settings) and `SH4Refined.log`.
    The rows are on six Options pages: Display, Controls, Interface, Sound, Effects and Gameplay (the strip under the
    title names them; click one to go there). Blue rows with an arrow open a folder (for example Effects > Shadows).
@@ -42,9 +42,9 @@ Notes:
 
 - `SH4Refined.ini`, `SH4Refined.log`, `SH4Refined.prev.log` next to the game.
 - `preview.dds`: the paused scene for the Effects pages (saved at the first pause in gameplay).
-- `SH4Refined_preview_mine.dds` / `.heat` / `.spirit`: your own preview picture, saved with F7 (Preview Stock shows it;
-  hold F7 2 s to go back to the shipped picture, which keeps your set as `SH4Refined_preview_mine_old.*`). The game never
-  writes `SH4Refined_preview_stock.dds`, so an update never replaces your picture.
+- `SH4Refined_preview_mine.dds` / `.heat` / `.spirit` / `.cold`: your own preview picture, saved with F7 (Preview Stock
+  shows it; hold F7 2 s to go back to the shipped picture, which keeps your set as `SH4Refined_preview_mine_old.*`). The
+  game never writes the `SH4Refined_preview_stock` files, so an update never replaces your picture.
 - Quick saves in `save\quick\` (`qs1.bin` .. `qs3.bin`); Save Banks 2 to 99 as `sh4_bankN.sav` (bank 1 is
   the game's own `sh4.sav`).
 - The Renderer row copies one file of `dgVoodoo_variants\` over `dgVoodoo.conf` (written as `dgVoodoo.conf.new` first
@@ -53,7 +53,7 @@ Notes:
 ## Uninstall
 
 1. Close the game.
-2. Delete `winmm.dll`, the `fonts` folder and `SH4Refined_preview_stock.dds`. If you installed the renderer, also delete `d3d9.dll`, `dgVoodoo.conf`
+2. Delete `winmm.dll`, the `fonts` folder and the `SH4Refined_preview_stock` files (`.dds`, `.heat`, `.spirit`, `.cold`). If you installed the renderer, also delete `d3d9.dll`, `dgVoodoo.conf`
    and the `dgVoodoo_variants` folder.
 3. If you like, delete `SH4Refined.ini`, `SH4Refined.log`, `SH4Refined.prev.log`, `preview.dds`, `SH4Refined_preview_mine*` and (if present) `SH4Refined.muted`.
 

@@ -27,8 +27,15 @@ typedef unsigned int PvlU32;
 #define PVL_PIC_TAG 0x39355650u    // "PV59": the picture's DDS header, dwReserved1[0] (byte 32); dwReserved1[1] (byte 36) the stamp
 #define PVL_MAX_PIX (1920u * 1080u)  // a layer's pixels at most (F7 writes at most 1280 x 720): 8.3 MB decoded
 #define PVL_MIN_SIDE 16u
-enum { PVLK_HEAT = 1, PVLK_SPIRIT = 2 };
-static const char *const kPvlKind[3] = { "?", "heat", "spirit" };
+// v3.61 PV361 (USER_FEEDBACK_v360 issue 6: "Ghost in our preview is not invisible in Thermal Vision"): + the cold layer
+// <picture>.cold: the picture's own pixels where its ghosts stood, filled in with the background around them
+// (pvcold_sim.h). Its literal pixels replace the picture's under Thermal Vision (a run keeps the picture's pixel), so a
+// ghost is hidden as play's Thermal hides it. The same file format, kind 3.
+enum { PVLK_HEAT = 1, PVLK_SPIRIT = 2, PVLK_COLD = 3 };  // v3.61 PV361: + COLD
+#define PVLK_N 4      // v3.61 PV361: kinds + 1 (index 0 unused)
+#define PVL_SET_N 4   // v3.61 PV361: the files of a set: the picture (index 0) and its three layers (index = kind)
+static const char *const kPvlKind[PVLK_N] = { "?", "heat", "spirit", "cold" };  // v3.61 PV361: + cold
+static int PvlKindOk(PvlU32 k) { return k == PVLK_HEAT || k == PVLK_SPIRIT || k == PVLK_COLD; }  // v3.61 PV361
 // the load's result (PVLR_OK = the layer is used; PVLR_MISSING = no file: nothing to say)
 enum { PVLR_OK, PVLR_MISSING, PVLR_READ, PVLR_HEADER, PVLR_KIND, PVLR_SIZE, PVLR_NOSTAMP, PVLR_STAMP, PVLR_CRC, PVLR_DATA, PVLR_TEX,
        PVLR_N };
@@ -75,7 +82,7 @@ static size_t PvlEncode(const PvlU32 *px, PvlU32 w, PvlU32 h, PvlU32 kind, PvlU3
 {
     const size_t n = (size_t)w * h;
     size_t i = 0, at = PVL_HDR, lits = 0;
-    if (!px || !out || !PvlSizeOk(w, h) || (kind != PVLK_HEAT && kind != PVLK_SPIRIT) || cap < PvlMaxBytes(w, h)) return 0;
+    if (!px || !out || !PvlSizeOk(w, h) || !PvlKindOk(kind) || cap < PvlMaxBytes(w, h)) return 0;  // v3.61 PV361: PvlKindOk
     while (i < n) {
         size_t r = 0, l = 0, k;
         while (i + r < n && PvlBlack(px[i + r])) ++r;
@@ -99,7 +106,7 @@ static int PvlCheck(const unsigned char *f, size_t n, PvlU32 kind, PvlU32 picW, 
     PvlU32 w, h, len, pix = 0;
     size_t at;
     if (!f || n < PVL_HDR || PvlRd32(f) != PVL_MAGIC || PvlRd32(f + 4) != PVL_VERSION) return PVLR_HEADER;
-    if (PvlRd32(f + 8) != kind) return PvlRd32(f + 8) == PVLK_HEAT || PvlRd32(f + 8) == PVLK_SPIRIT ? PVLR_KIND : PVLR_HEADER;
+    if (PvlRd32(f + 8) != kind) return PvlKindOk(PvlRd32(f + 8)) ? PVLR_KIND : PVLR_HEADER;  // v3.61 PV361: PvlKindOk
     w = PvlRd32(f + 12), h = PvlRd32(f + 16), len = PvlRd32(f + 24);
     if (!PvlSizeOk(w, h)) return PVLR_HEADER;
     if (w != picW || h != picH) return PVLR_SIZE;
@@ -119,8 +126,9 @@ static int PvlCheck(const unsigned char *f, size_t n, PvlU32 kind, PvlU32 picW, 
     }
     return at == n ? PVLR_OK : PVLR_DATA;
 }
-// a checked file -> w x h pixels at out (pitch bytes a row), black as 0xFF000000. 1 = done
-static int PvlDecode(const unsigned char *f, size_t n, unsigned char *out, int pitch)
+// a checked file -> w x h pixels at out (pitch bytes a row), a run's pixels as run (heat / spirit: 0xFF000000, black;
+// v3.61 PV361 the cold layer: 0x00000000, transparent: the picture shows), a literal opaque. 1 = done
+static int PvlDecodeEx(const unsigned char *f, size_t n, unsigned char *out, int pitch, PvlU32 run)
 {
     const PvlU32 w = PvlRd32(f + 12), h = PvlRd32(f + 16), total = w * h;
     PvlU32 pix = 0, x = 0, y = 0;
@@ -131,7 +139,7 @@ static int PvlDecode(const unsigned char *f, size_t n, unsigned char *out, int p
         at += 8;
         if (r > total - pix || l > total - pix - r || (size_t)l * 4 > n - at) return 0;
         for (k = 0; k < r + l; ++k) {
-            const PvlU32 v = k < r ? 0xFF000000u : PvlRd32(f + at + (size_t)(k - r) * 4) | 0xFF000000u;
+            const PvlU32 v = k < r ? run : PvlRd32(f + at + (size_t)(k - r) * 4) | 0xFF000000u;  // v3.61 PV361: run (was 0xFF000000)
             memcpy(out + (size_t)y * (size_t)pitch + (size_t)x * 4, &v, 4);
             if (++x == w) x = 0, ++y;
         }
@@ -139,6 +147,10 @@ static int PvlDecode(const unsigned char *f, size_t n, unsigned char *out, int p
         pix += r + l;
     }
     return pix == total;
+}
+static int PvlDecode(const unsigned char *f, size_t n, unsigned char *out, int pitch)  // (v3.59's: runs black)
+{
+    return PvlDecodeEx(f, n, out, pitch, 0xFF000000u);  // v3.61 PV361
 }
 // the picture's DDS header (its first 128 bytes): its stamp (0 = none: not written by v3.59's F7) and size
 static PvlU32 PvlPicStamp(const unsigned char *d, size_t n, PvlU32 *w, PvlU32 *h)
@@ -156,10 +168,11 @@ static void PvlPicTag(unsigned char *hdr, PvlU32 stamp)
     PvlWr32(hdr + 32, PVL_PIC_TAG);
     PvlWr32(hdr + 36, stamp);
 }
-// the layer's path beside the picture: its name without a .dds extension (any case) + ".heat" / ".spirit". 1 = fits
+// the layer's path beside the picture: its name without a .dds extension (any case) + ".heat" / ".spirit" / ".cold"
+// (v3.61 PV361). 1 = fits
 static int PvlPath(const char *pic, int kind, char *out, size_t cap)
 {
-    const char *ext = kind == PVLK_HEAT ? ".heat" : kind == PVLK_SPIRIT ? ".spirit" : NULL;
+    const char *ext = kind == PVLK_HEAT ? ".heat" : kind == PVLK_SPIRIT ? ".spirit" : kind == PVLK_COLD ? ".cold" : NULL;
     size_t n, i, base;
     if (!pic || !pic[0] || !ext || !out || !cap) return 0;
     n = strlen(pic);

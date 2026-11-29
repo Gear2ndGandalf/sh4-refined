@@ -392,6 +392,7 @@ static void TestStockFile(void)
     static const char *const kAt[] = { "../../../preview_user_F7_2026-11-26_2338.dds", "../../../../preview_user_F7_2026-11-26_2338.dds",
                                          "../../preview_user_F7_2026-11-26_2338.dds",  // v3.58 merge: + merge358/test
                                          "../../../../v358_feedback/preview_user_F7_2026-11-26_2338.dds",  // v3.59 PV359: a v3.59 sandbox
+                                         "../../../v358_feedback/preview_user_F7_2026-11-26_2338.dds",  // v3.61 MERGE: a merge tree (merge361\test)
                                          "../staging/v358_feedback/preview_user_F7_2026-11-26_2338.dds" };  // v3.59 PV359: the real tree
     FILE *f = NULL;
     unsigned char *buf;
@@ -564,7 +565,8 @@ static void TestLayerFile359(void)
     CHECK(n2 > 0 && PvlCheck(f, n2, PVLK_HEAT, w, h, stamp) == PVLR_OK && PvlDecode(f, n2, out, (int)w * 4) && LayerSame(px, out, w, h, (int)w * 4),
           "v3.59: a lone black last pixel");
     CHECK(!PvlEncode(px, w, h, PVLK_HEAT, stamp, f, cap - 1, &lit), "v3.59: a buffer under PvlMaxBytes is refused, never overrun");
-    CHECK(!PvlEncode(px, 8, 8, PVLK_HEAT, stamp, f, cap, &lit) && !PvlEncode(px, w, h, 3, stamp, f, cap, &lit), "v3.59: too small / a bad kind: refused");
+    CHECK(!PvlEncode(px, 8, 8, PVLK_HEAT, stamp, f, cap, &lit) && !PvlEncode(px, w, h, 4, stamp, f, cap, &lit) &&  // v3.61 PV361: 3 is the cold layer now
+          !PvlEncode(px, w, h, 0, stamp, f, cap, &lit), "v3.59: too small / a bad kind: refused");
     // the picture's stamp in its DDS header (FxPrevWrite) and the paths
     memset(hdr, 0, sizeof hdr);
     memcpy(hdr, "DDS ", 4), PvlWr32(hdr + 4, 124), PvlWr32(hdr + 12, h), PvlWr32(hdr + 16, w);
@@ -797,8 +799,187 @@ static void TestUserSet360(void)
         free(pic);
     }
 }
+// ---------------------------------------------------------------- v3.61 PV361: the cold layer (pvcold_sim.h), F7's shadows
+static PvlU32 Bg361(int x, int y) { return 0xFF000000u | (PvlU32)(60 + x / 8) << 16 | (PvlU32)(50 + y / 6) << 8 | (PvlU32)(40 + (x + y) / 16); }
+static int Ch(PvlU32 p, int s) { return (int)(p >> s & 0xFFu); }
+static void TestCold361(void)
+{
+    enum { W = 320, H = 180 };
+    static PvlU32 pic[W * H], ghost[W * H], out[W * H], dec[W * H];
+    static unsigned char mask[W * H], tmp[W * H], f[32 + W * H * 4 + 16];
+    size_t masked, n, i;
+    int x, y, worst = 0, inside = 1, keep = 1, noblack = 1, a0 = 1, a1 = 1;
+    char p[260];
+    // a picture: a smooth background with a ghost (two parts 4 px apart, a hole in one) drawn darker and patterned on it
+    for (y = 0; y < H; ++y)
+        for (x = 0; x < W; ++x) {
+            const int part1 = x >= 100 && x < 130 && y >= 40 && y < 140, part2 = x >= 134 && x < 150 && y >= 60 && y < 120;
+            const int hole = x >= 112 && x < 116 && y >= 80 && y < 84;
+            pic[y * W + x] = Bg361(x, y);
+            ghost[y * W + x] = 0xFF000000u;
+            if ((part1 && !hole) || part2) {
+                pic[y * W + x] = 0xFF000000u | (PvlU32)((x * 13 + y * 7) & 0x3F);  // the ghost's own dark, patterned pixels
+                ghost[y * W + x] = 0xFF000000u | (PvlU32)(40 + (x & 0x3F)) << 16 | 0x0A0A;  // its glow: never under PVC_LIT
+            }
+        }
+    masked = PvcMask(ghost, W, H, mask, tmp);
+    CHECK(mask[82 * W + 113] && mask[90 * W + 131], "v3.61: the mask closes a 4 px hole and the 4 px gap between the ghost's parts");
+    CHECK(mask[(40 - PVC_EDGE) * W + 100 - PVC_EDGE] && !mask[(39 - PVC_EDGE) * W + 99 - PVC_EDGE] && mask[90 * W + 149 + PVC_EDGE] &&
+          !mask[90 * W + 150 + PVC_EDGE] && !mask[30 * W + 50], "v3.61: grown by %d px around the ghost, not more", PVC_EDGE);
+    CHECK(masked > 30 * 100 + 16 * 60 && masked < (50 + 2 * PVC_EDGE) * (100 + 2 * PVC_EDGE), "v3.61: the masked count (%u)", (unsigned)masked);
+    CHECK(PvcMake(pic, ghost, W, H, out, &masked) && masked > 0, "v3.61: made");
+    for (i = 0; i < (size_t)W * H; ++i) {
+        const int m = mask[i] != 0;
+        if (!m && out[i]) keep = 0;
+        if (m && !out[i]) inside = 0;
+        if (m && !(out[i] & 0xFFFFFFu)) noblack = 0;
+        if (m) {
+            const PvlU32 b = Bg361((int)(i % W), (int)(i / W));
+            int s, d;
+            for (s = 0; s <= 16; s += 8)
+                if ((d = abs(Ch(out[i], s) - Ch(b, s))) > worst) worst = d;
+        }
+    }
+    CHECK(keep && inside && noblack, "v3.61: every masked pixel replaced (never black), every other one kept (0)");
+    CHECK(worst <= 6, "v3.61: the fill follows the background around the ghost (worst channel off by %d of 255)", worst);
+    // the file: kind 3, its runs transparent when decoded for the page
+    n = PvlEncode(out, W, H, PVLK_COLD, 0x5EEDu, f, sizeof f, NULL);
+    CHECK(n > 0 && PvlCheck(f, n, PVLK_COLD, W, H, 0x5EEDu) == PVLR_OK && PvlCheck(f, n, PVLK_HEAT, W, H, 0x5EEDu) == PVLR_KIND,
+          "v3.61: the cold file checks as kind 3 (and is refused as a heat layer)");
+    CHECK(PvlDecodeEx(f, n, (unsigned char *)dec, W * 4, 0u), "v3.61: decoded with transparent runs");
+    for (i = 0; i < (size_t)W * H; ++i) {
+        if (mask[i] && dec[i] != ((out[i] & 0xFFFFFFu) | 0xFF000000u)) a1 = 0;
+        if (!mask[i] && dec[i] != 0u) a0 = 0;
+    }
+    CHECK(a0 && a1, "v3.61: the page's texture: opaque fill where the ghost was, alpha 0 elsewhere (the picture shows)");
+    CHECK(PvlPath("G:\\SH4\\SH4Refined_preview_stock.dds", PVLK_COLD, p, sizeof p) && !strcmp(p, "G:\\SH4\\SH4Refined_preview_stock.cold"),
+          "v3.61: the cold file's name (%s)", p);
+    CHECK(PvlKindOk(PVLK_COLD) && !PvlKindOk(0) && !PvlKindOk(4) && !strcmp(kPvlKind[PVLK_COLD], "cold") && PVL_SET_N == 4, "v3.61: kinds");
+    // no ghost: nothing replaced; a ghost over the whole picture: mid grey (no side to sample), never black
+    for (i = 0; i < (size_t)W * H; ++i) ghost[i] = 0xFF000000u | (PVC_LIT - 1);
+    CHECK(PvcMake(pic, ghost, W, H, out, &masked) && masked == 0, "v3.61: a frame without a ghost pixel (all under PVC_LIT): nothing to fill");
+    for (i = 0, keep = 1; i < (size_t)W * H; ++i) keep &= out[i] == 0;
+    CHECK(keep, "v3.61: ... and the layer is empty");
+    for (i = 0; i < (size_t)W * H; ++i) ghost[i] = 0xFFFFFFFFu;
+    CHECK(PvcMake(pic, ghost, W, H, out, &masked) && masked == (size_t)W * H && out[0] == 0x808080u, "v3.61: all ghost: mid grey");
+    CHECK(PvcPix(0, 0, 0) == 0x010101u && PvcPix(300, -4, 12.4f) == 0xFF000Cu, "v3.61: a black fill is stored as 010101; clamped, rounded");
+    CHECK(!PvcMake(pic, ghost, 8, 8, out, &masked) && !PvcMake(NULL, ghost, W, H, out, &masked), "v3.61: too small / no picture: refused");
+    // the page: the cold layer only under Thermal, for a picture backdrop or a pause with its ghosts kept
+    CHECK(PvColdWanted(PVB_STOCKPIC, 1, 0) == PVCL_PIC && PvColdWanted(PVB_PICTURE, 1, 0) == PVCL_PIC, "v3.61: Thermal over a picture: its .cold");
+    CHECK(PvColdWanted(PVB_PAUSE, 1, 1) == PVCL_PAUSE && PvColdWanted(PVB_PAUSE, 1, 0) == PVCL_NONE, "v3.61: a pause: only with its ghosts kept");
+    CHECK(!PvColdWanted(PVB_STOCKPIC, 0, 1) && !PvColdWanted(PVB_PAUSE, 0, 1) && !PvColdWanted(PVB_SCENE, 1, 1) && !PvColdWanted(PVB_STOCK, 1, 1) &&
+          !PvColdWanted(PVB_OFF, 1, 1), "v3.61: not under another filter, not over the scene (it hides its own ghost) / the hallway / Off");
+    // issue 7: F7's frame and the real-time shadows
+    CHECK(PvShotShadows(1, 1, 0, 0) == PVSS_DRAWN && PvShotShadows(1, 1, 1, 0) == PVSS_DRAWN, "v3.61: a composite in the frame: drawn");
+    CHECK(PvShotShadows(1, 0, 0, 0) == PVSS_OFF && PvShotShadows(0, 0, 0, 0) == PVSS_OFF, "v3.61: the game's Shadows Off (not a kept room): Off");
+    CHECK(PvShotShadows(1, 0, 0, 1) == PVSS_NONE && PvShotShadows(1, 0, 1, 0) == PVSS_NONE, "v3.61: On (or a kept room), none in the frame: none");
+    CHECK(PvShotShadows(0, 0, 1, 0) == PVSS_UNKNOWN && kPvssWord[PVSS_N - 1][0], "v3.61: without our hook: not known");
+}
+// v3.61 PV361 (QA 4): the user's 17:33 F7 set (play copies) and the shipped set made from it (this sandbox's package mirror)
+static PvlU32 *DdsPixels(const unsigned char *d, long n, PvlU32 *w, PvlU32 *h, PvlU32 *st)
+{
+    PvlU32 *px;
+    if (PvmPicCheck(d, (size_t)n, (unsigned long long)n, w, h, st) != PVMH_OK || (unsigned long long)n != 128ull + (unsigned long long)*w * *h * 4ull) return NULL;
+    if ((px = (PvlU32 *)malloc((size_t)*w * *h * 4)) != NULL) memcpy(px, d + 128, (size_t)*w * *h * 4);
+    return px;
+}
+static void TestUserSet361(void)
+{
+    static const char *const kPlay[] = { "../../../play/", "../../play/", "../staging/v361_feedback/play/" };  // (sandbox, merge, real tree)
+    static const char *const kShip[] = { "../package/staging/github_release/sh4-refined/Install/",  // (this sandbox's mirror; the merge's
+                                         "../../w1_preview/sandbox/package/staging/github_release/sh4-refined/Install/",  // view of it;
+                                         "../staging/github_release/sh4-refined/Install/" };  // the real tree's package)
+    char p[300];
+    unsigned char *mine = NULL, *ship = NULL, *lay;
+    long n = 0, sn = 0, ln;
+    int i, k;
+    PvlU32 w, h, st, sw, shh, sst;
+    for (i = 0; i < 3 && !mine; ++i) sprintf(p, "%sSH4Refined_preview_mine.dds", kPlay[i]), mine = ReadAll(p, &n);
+    if (!mine) {
+        printf("(the user's 17:33 F7 set is not beside this tree: not checked)\n");
+        return;
+    }
+    --i;
+    CHECK(PvmPicCheck(mine, (size_t)n, (unsigned long long)n, &w, &h, &st) == PVMH_OK && w == 1280 && h == 720 && st == 0x99284C03u,
+          "v3.61: the user's 17:33 picture: usable, stamp 99284C03 (%08X)", st);
+    for (k = PVLK_HEAT; k <= PVLK_SPIRIT; ++k) {
+        sprintf(p, "%sSH4Refined_preview_mine.%s", kPlay[i], kPvlKind[k]);
+        lay = ReadAll(p, &ln);
+        CHECK(lay && PvlCheck(lay, (size_t)ln, (PvlU32)k, w, h, st) == PVLR_OK, "v3.61: the user's 17:33 %s layer fits its picture", kPvlKind[k]);
+        if (lay) free(lay);
+    }
+    for (k = 0; k < 3 && !ship; ++k) sprintf(p, "%sSH4Refined_preview_stock.dds", kShip[k]), ship = ReadAll(p, &sn);
+    if (!ship) {
+        printf("(the shipped set of the package mirror is not here: not checked)\n");
+        free(mine);
+        return;
+    }
+    --k;
+    CHECK(sn == n && !memcmp(ship, mine, (size_t)n), "v3.61: the shipped picture is the user's 17:33 picture, byte for byte");
+    CHECK(PvmPicCheck(ship, (size_t)sn, (unsigned long long)sn, &sw, &shh, &sst) == PVMH_OK && sst == st, "v3.61: ... with its stamp");
+    {
+        int kk;
+        for (kk = PVLK_HEAT; kk <= PVLK_COLD; ++kk) {
+            sprintf(p, "%sSH4Refined_preview_stock.%s", kShip[k], kPvlKind[kk]);
+            lay = ReadAll(p, &ln);
+            CHECK(lay && PvlCheck(lay, (size_t)ln, (PvlU32)kk, w, h, st) == PVLR_OK, "v3.61: the shipped %s layer fits the shipped picture (stamp, size, CRC)",
+                  kPvlKind[kk]);
+            if (lay && kk == PVLK_COLD) {  // its fills lie where the spirit layer has the ghost, and cover the victim's figure
+                static PvlU32 cold[1280 * 720], spirit[1280 * 720];
+                unsigned char *sp;
+                long spn;
+                size_t lit = 0, outside = 0, x, y;
+                sprintf(p, "%sSH4Refined_preview_stock.spirit", kShip[k]);
+                sp = ReadAll(p, &spn);
+                if (sp && PvlDecodeEx(lay, (size_t)ln, (unsigned char *)cold, 1280 * 4, 0u) && PvlDecodeEx(sp, (size_t)spn, (unsigned char *)spirit, 1280 * 4, 0u)) {
+                    for (y = 0; y < 720; ++y)
+                        for (x = 0; x < 1280; ++x) {
+                            int near = 0, dx, dy;
+                            if (!cold[y * 1280 + x]) continue;
+                            ++lit;
+                            for (dy = -8; dy <= 8 && !near; ++dy)
+                                for (dx = -8; dx <= 8 && !near; ++dx) {
+                                    const long u = (long)x + dx, v = (long)y + dy;
+                                    if (u >= 0 && v >= 0 && u < 1280 && v < 720 && (spirit[v * 1280 + u] & 0xFFFFFFu)) near = 1;
+                                }
+                            outside += !near;
+                        }
+                    CHECK(lit > 1500 && lit < 1280 * 720 / 50 && !outside, "v3.61: the shipped cold layer: %u pixel(s) filled, %u away from the spirit layer's ghost",
+                          (unsigned)lit, (unsigned)outside);
+                    CHECK(cold[560 * 1280 + 500] != 0, "v3.61: the victim behind Eileen (500, 560) is filled in");
+                    CHECK(!cold[450 * 1280 + 640] && !cold[600 * 1280 + 640], "v3.61: Eileen (640, 450 / 600) is not touched");
+                }
+                if (sp) free(sp);
+            }
+            if (lay) free(lay);
+        }
+    }
+    free(mine), free(ship);
+}
+// v3.61 PV361: --cold PIC GHOST OUT: the cold layer for the picture PIC (F7's DDS) from GHOST (the ghosts alone, w x h BGRX raw)
+// as the game makes it (PvcMake + PvlEncode, the picture's stamp): tools361\pv361_ship.py makes the shipped set's this way
+static int MakeCold(const char *picPath, const char *ghostPath, const char *outPath)
+{
+    long n = 0, gn = 0;
+    unsigned char *d = ReadAll(picPath, &n), *g = ReadAll(ghostPath, &gn), *f = NULL;
+    PvlU32 w = 0, h = 0, st = 0, *pic = d ? DdsPixels(d, n, &w, &h, &st) : NULL, *out = NULL;
+    size_t masked = 0, fn = 0;
+    FILE *o;
+    int ok = 0;
+    if (pic && g && gn == (long)(w * h * 4) && st && (out = (PvlU32 *)malloc((size_t)w * h * 4)) != NULL &&
+        PvcMake(pic, (const PvlU32 *)g, (int)w, (int)h, out, &masked) && masked && (f = (unsigned char *)malloc(PvlMaxBytes(w, h))) != NULL &&
+        (fn = PvlEncode(out, w, h, PVLK_COLD, st, f, PvlMaxBytes(w, h), NULL)) > 0 && (o = fopen(outPath, "wb")) != NULL) {
+        ok = fwrite(f, 1, fn, o) == fn;
+        fclose(o);
+    }
+    printf("--cold: %s: %s (%ux%u, stamp %08X, %u pixel(s) filled, %u bytes)\n", outPath, ok ? "written" : "NOT written", w, h, st,
+           (unsigned)masked, (unsigned)fn);
+    free(d), free(g), free(pic), free(out), free(f);
+    return ok;
+}
 int main(int argc, char **argv)
 {
+    if (argc == 5 && !strcmp(argv[1], "--cold")) return MakeCold(argv[2], argv[3], argv[4]) ? 0 : 1;  // v3.61 PV361 (a tool mode)
     TestCapture();
     TestPage();
     TestParse();
@@ -816,6 +997,8 @@ int main(int argc, char **argv)
     TestMigrate360();
     TestHold360();
     TestUserSet360();
+    TestCold361();  // v3.61 PV361
+    TestUserSet361();
     WriteSample359("out");  // (tools\pvlayer_check.py reads it: build_pv_test.cmd)
     if (argc > 2 && !strcmp(argv[1], "--dump")) Dump(argv[2]);
     printf("preview_sim_test: %d checks, %d failed\n", g_n, g_fail);

@@ -17,6 +17,7 @@
 #include "../src/fadein_sim.h"   // kFiModeName (the [Gameplay] FadeIn words)
 #include "../src/rando_sim.h"    // kRzR302Name (the [Randomizer] Room302 words)  // v3.56 RI356: checked equal to the row's values below
 #include "../src/font_sim.h"     // kFnRowStem (the [Textures] MenuFont words)
+#include "../src/ws_sim.h"       // v3.61 WS361: kWsCutIni / WsCutParse (the [Window] CutsceneView words)
 
 static int g_fail, g_n;
 #define CHECK(c, ...) do { ++g_n; if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -110,6 +111,7 @@ static const MapIni kMapIni[] = {
     { OLM_ROOM302_TURN_OR_STRAFE, kFpMove, 2, "cfg+0x17 (the game's Rotate / Sideways)" },  // v3.57 OLP1: Turn or Strafe (was Left / Right)
     { OLM_COMBAT_QUICK_CHARGE, kPcQc, 4, "playercheats.inc kPcIni[PC_QC]" },  // v3.57 OLP1: x1.5 / x2 / x3 on screen, 1.5x / 2x / 3x in the ini
     { OLM_ROOM302_INVERT_LOOK, kFpCam, 2, "cfg+0x16 (the game's Normal / Reverse)" },
+    { OLM_DISPLAY_CUT_SCENE_VIEW, kWsCutIni, WS_CUT_N, "ws_sim.h kWsCutIni ([Window] CutsceneView)" },  // v3.61 WS361
 };
 
 static void TestMaps(void)
@@ -208,6 +210,17 @@ static void TestIniWords(void)
         CHECK(!strcmp(OlShow(OLM_GRAIN_STRENGTH, "Very High"), "Ultra") && !strcmp(OlIni(OLM_GRAIN_STRENGTH, "Ultra"), "Very High") &&
               !strcmp(OlIni(OLM_GRAIN_STRENGTH, "ultra"), "Very High") && !strcmp(OlShow(OLM_GRAIN_STRENGTH, "High"), "High"),
               "Film Grain > Strength: Very High stays the ini word (Ultra reads as it)");
+    }
+    {   // v3.61 WS361: Display > Cut-scene View: Vanilla Frame / Wide + Bars on screen, Vanilla / Wide in the ini (ws_sim.h writes them)
+        int known = 0;
+        CHECK(!strcmp(OlShow(OLM_DISPLAY_CUT_SCENE_VIEW, kWsCutIni[WS_CUT_VANILLA]), OLW_DISPLAY_CUT_SCENE_VIEW_V_VANILLA_FRAME) &&
+              !strcmp(OlShow(OLM_DISPLAY_CUT_SCENE_VIEW, kWsCutIni[WS_CUT_WIDE]), OLW_DISPLAY_CUT_SCENE_VIEW_V_WIDE_BARS) &&
+              !strcmp(OlIni(OLM_DISPLAY_CUT_SCENE_VIEW, OLW_DISPLAY_CUT_SCENE_VIEW_V_VANILLA_FRAME), "Vanilla") &&
+              !strcmp(OlIni(OLM_DISPLAY_CUT_SCENE_VIEW, OLW_DISPLAY_CUT_SCENE_VIEW_V_WIDE_BARS), "Wide"),
+              "Cut-scene View: Vanilla / Wide are the ini words of Vanilla Frame / Wide + Bars");
+        CHECK(WsCutParse(OLW_DISPLAY_CUT_SCENE_VIEW_V_VANILLA_FRAME, &known) == WS_CUT_VANILLA && known &&
+              WsCutParse(OLW_DISPLAY_CUT_SCENE_VIEW_V_WIDE_BARS, &known) == WS_CUT_WIDE && known,
+              "Cut-scene View: the screen words read too");
     }
     {   // v3.59 TV359: Effects > Filter shows Thermal Vision; the ini word stays Thermal (sh4windowmod.c kFxName writes it)
         CHECK(!strcmp(OLW_EFFECTS_FILTER_V_THERMAL_VISION, "Thermal Vision"), "v3.59: Thermal Vision on screen");

@@ -11,11 +11,11 @@
 // - The follow (hidden [Sound] FollowDevice=1): when the device DirectSound plays on is gone (its state, a create that
 //   failed, the keep-awake buffer lost), or the target (the Audio Device when it is connected, else Windows' default) is
 //   another device, the frame end (the game thread, between two game ticks) makes DirectSound again on the target after
-//   [Sound] FollowSettle ms (2000) of quiet, never while Quick Load holds the sound, a stream's header is still being read
-//   (3 s at most) or within 4 s of the last re-make. All or nothing for the device: the new DirectSound, its cooperative
+//   [Sound] FollowSettle ms (500; v3.61 SD361: was 2000) of quiet, never while Quick Load holds the sound, a stream's header is still being read
+//   (3 s at most) or within 1 s of the last re-make (v3.61 SD361: was 4 s; a pick is not held). All or nothing for the device: the new DirectSound, its cooperative
 //   level (the game's window 0x6E7D90, priority), the primary and its 3D listener (rolloff 0.7, doppler 0.5, as 0x40C0F0)
 //   and a probe buffer must all work, else everything new is released and the game stays where it was (silent), retried
-//   after 3, 6, 12, 24 s, then given up until the next device event. Then every buffer the game holds is made again on the
+//   after 1, 2, 4, 8, 16 s (v3.61 SD361: was 3, 6, 12, 24), then given up until the next device event. Then every buffer the game holds is made again on the
 //   new device: the 60 SndPack slots (2D, 3D with its parameters, the music layers, the Waves Reverb with the area's preset)
 //   and the 4 stream channels: the old contents copied when the old device still answers (a default change), else a
 //   slot is filled again from its read position (the game's own fill: sndfollow_sim.h SdfRefill) and a stream channel gets
@@ -25,6 +25,9 @@
 //   listener (0x6E8FE0) are swapped, the old buffers, listener and device released (in that order), Refined's keep-awake
 //   buffer made again, the device watch and the session mute pointed at the new device (behind other windows its session
 //   is muted at once). The v3.59 lost-device guard stays underneath.
+// - v3.61 SD361 (USER_FEEDBACK_v360 QA 2): snappier: 0.5 s of quiet after a notification (FollowSettle, was 2 s), a pick in the
+//   row at once (0.25 s, the 1 s gap between two re-makes waived), the first retry after 1 s; the done line says how long it took
+//   from Windows' notification (the callback's tick, g_sdfNoteAt) or the pick to the sound back.
 // - Films (the DirectShow graph of 0x413450, a DirectSound Renderer per film) open Windows' default when each film starts:
 //   with Default they follow; a chosen Audio Device is not given to them (a hook of its own, not built).
 #include "sndfollow_sim.h"
@@ -56,6 +59,7 @@ typedef HRESULT(__stdcall *SdfRevSet_t)(void *, const void *);
 // ---------------------------------------------------------------- state
 static int g_sdvOn = 1;              // hidden [Sound] AudioDevice: the row and the 0x40C10C site
 static int g_sdfOn = 1;              // hidden [Sound] FollowDevice: the live re-make
+static int g_sdfOpenThread = 1;      // v3.61 SD361: hidden [Sound] FollowOpenThread: the device open off the game thread (SdfPrep)
 static DWORD g_sdfSettle = SDF_SETTLE_DEF;  // hidden [Sound] FollowSettle (ms)
 static int g_sdvSiteOn;              // 0x40C10C is ours
 static int g_sdvHave;                // [Sound] Device names a device (else Default)
@@ -83,6 +87,7 @@ static WCHAR g_sdfCurId[SDV_ID];     // the endpoint DirectSound plays on now
 static LONG g_sdfGoneMark;           // the stand-ins handed out when DirectSound was last made
 static DWORD g_sdfStreamFrom;        // since when a stream has been starting
 static int g_sdfDone, g_sdfFails, g_sdfSaidGiveUp;
+static long g_sdfLatMax = -1;        // v3.61 SD361: the longest time from a notification (or pick) to the sound back this session
 // texts (MSG_V60 + 128 .. 143: SD360's ids; 12 used)
 enum { SDVM_L, SDVM_D, SDVM_V0, SDVM_N = SDVM_V0 + SDV_MAX };
 #define SDVM_BASE (MSG_V60 + 128)
@@ -102,6 +107,7 @@ static void SdvReadIni(void)
     int v;
     g_sdvOn = GetPrivateProfileIntA("Sound", "AudioDevice", 1, g_iniPath) != 0;   // hidden
     g_sdfOn = GetPrivateProfileIntA("Sound", "FollowDevice", 1, g_iniPath) != 0;  // hidden
+    g_sdfOpenThread = GetPrivateProfileIntA("Sound", "FollowOpenThread", 1, g_iniPath) != 0;  // v3.61 SD361: hidden (0 = the open on the game thread)
     v = GetPrivateProfileIntA("Sound", "FollowSettle", (int)SDF_SETTLE_DEF, g_iniPath);  // hidden, ms
     if (v < (int)SDF_SETTLE_MIN || v > (int)SDF_SETTLE_MAX) {
         Log("sound: [Sound] FollowSettle=%d is not %u to %u (ms): %u", v, SDF_SETTLE_MIN, SDF_SETTLE_MAX, SDF_SETTLE_DEF);
@@ -307,7 +313,7 @@ static void SdvSetChoice(int have, const GUID *g, const char *name, const char *
     if (have) SdfFmtGuid(g, gs, sizeof gs);
     Log("sound: audio device: \"%s\" -> \"%s\"%s%s (%s): %s", was, have ? g_sdvName : "Default", gs[0] ? " " : "", gs, why,
         !g_sdfOn ? "used from the next start ([Sound] FollowDevice=0)" : "the sound moves there in a moment");
-    SdfEvent(&g_sdf, GetTickCount(), SDF_PICK_SETTLE);
+    SdfEvent(&g_sdf, GetTickCount(), SDF_PICK_SETTLE, 0, 1);  // v3.61 SD361: a pick: at once (0.25 s; the minimum gap waived)
 }
 static int __cdecl SdvGet(void) { return (unsigned)g_sdvCur < (unsigned)g_sdvItemN ? g_sdvCur : 0; }
 static int __cdecl SdvDesc(void) { return SDVM_BASE + SDVM_D; }
@@ -702,23 +708,19 @@ static int SdfStreamStarting(void)
     return 0;
 }
 static LONG SdfGoneNow(void) { return g_sndGone[0] + g_sndGone[1] + g_sndGone[2] + g_sndGone[3]; }
-// the whole move; 1 = the game's sound is on t now
-static int SdfSwitch(const SdvDev *t, int chosen, const char *why)
+// v3.61 SD361: the move in two parts. SdfOpen makes the new DirectSound, its cooperative level, the primary with its 3D listener
+// and a probe buffer (all or nothing; any thread: the device watch's follow runs it on a thread of its own, SdfPrep, so a slow
+// device open no longer stalls the game's frames: v3.60 had up to 640 ms on the game thread). SdfMove, on the game thread at
+// the frame end, moves the game's buffers onto it and swaps the pointers. SdfSwitch = both on the game thread (FollowOpenThread=0,
+// or no thread).
+static HRESULT SdfOpen(const SdvDev *t, int chosen, void **pnds, void **plis, const char **pstep)
 {
-    void *nds = NULL, *prim = NULL, *lis = NULL, *probe = NULL, *oldDs, *oldLis, *oldKeep;
-    const DWORD t0 = GetTickCount();
+    void *nds = NULL, *prim = NULL, *lis = NULL, *probe = NULL;
     const char *step = "DirectSoundCreate8";
     HRESULT hr = E_UNEXPECTED;
     SndDesc d;
     SdbWfx w = { 1, 1, 22050, 44100, 2, 16, 0 };
-    SdfOwn own[60];
-    void *oldBuf[64];
-    SdfCount c;
-    int i, ok = 0;
-    char gs[48];
-    static LONG s_qf;
-    const LONG wasDead = InterlockedExchange(&g_sdfDead, 0);  // a device event during the move marks the new one again
-    SdfFmtGuid(&t->guid, gs, sizeof gs);
+    int ok = 0;
     __try {  // Default: the game's own NULL (Windows' default, and a per-app device chosen in Windows' settings); the Audio Device by its GUID
         hr = SDV_DSC8(chosen && t->hasGuid ? &t->guid : NULL, &nds, NULL);
         if (SUCCEEDED(hr) && nds) {
@@ -756,20 +758,40 @@ static int SdfSwitch(const SdvDev *t, int chosen, const char *why)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         hr = (HRESULT)GetExceptionCode(), ok = 0;
     }
+    *pstep = step;
     if (!ok) {  // all or nothing: what was made goes, the game stays on its device
         SdfRel(lis), SdfRel(nds);
-        if (wasDead) InterlockedExchange(&g_sdfDead, 1);
-        ++g_sdfFails;
-        if (!LogQuota(&s_qf, 40)) return 0;  // (the close's count line has them all)
-        if (g_sdf.attempts + 1 >= SDF_TRIES)
-            LogAnomaly("sound", "follow: DirectSound could not be made on \"%s\" (%s, hr %08lX; %s): the game's sound stays where it was; "
-                       "given up after %d attempts until the next device change", t->name, step, (unsigned long)hr, why, SDF_TRIES);
-        else
-            Log("sound: follow: DirectSound could not be made on \"%s\" (%s, hr %08lX; %s): the game's sound stays where it was; again in "
-                "%lu s (attempt %d of %d)", t->name, step, (unsigned long)hr, why, (unsigned long)((SDF_BACKOFF << g_sdf.attempts) / 1000),
-                g_sdf.attempts + 1, SDF_TRIES);
-        return 0;
+        *pnds = *plis = NULL;
+        return FAILED(hr) ? hr : E_FAIL;
     }
+    *pnds = nds, *plis = lis;
+    return S_OK;
+}
+// the game thread: an open that failed (the game stays on its device)
+static void SdfOpenFailed(const SdvDev *t, HRESULT hr, const char *step, const char *why)
+{
+    static LONG s_qf;
+    ++g_sdfFails;
+    if (!LogQuota(&s_qf, 40)) return;  // (the close's count line has them all)
+    if (g_sdf.attempts + 1 >= SDF_TRIES)
+        LogAnomaly("sound", "follow: DirectSound could not be made on \"%s\" (%s, hr %08lX; %s): the game's sound stays where it was; "
+                   "given up after %d attempts until the next device change", t->name, step, (unsigned long)hr, why, SDF_TRIES);
+    else
+        Log("sound: follow: DirectSound could not be made on \"%s\" (%s, hr %08lX; %s): the game's sound stays where it was; again in "
+            "%lu s (attempt %d of %d)", t->name, step, (unsigned long)hr, why, (unsigned long)((SDF_BACKOFF << g_sdf.attempts) / 1000),
+            g_sdf.attempts + 1, SDF_TRIES);
+}
+// the game thread, at the frame end: the game's buffers onto nds (opened by SdfOpen in openMs), the pointers swapped, the old
+// objects released; offThread = the open ran on SdfPrep's thread. Always 1 (the game's sound is on t now).
+static int SdfMove(const SdvDev *t, int chosen, const char *why, void *nds, void *lis, DWORD openMs, int offThread)
+{
+    void *oldDs, *oldLis, *oldKeep;
+    const DWORD t0 = GetTickCount();
+    SdfOwn own[60];
+    void *oldBuf[64];
+    SdfCount c;
+    int i;
+    InterlockedExchange(&g_sdfDead, 0);  // a device event during the move marks the new one again
     // the buffers (each its own: a buffer that cannot be made is a stand-in), then the pointers, then the old objects
     memset(&c, 0, sizeof c);
     SdfOwners(own);
@@ -823,16 +845,133 @@ static int SdfSwitch(const SdvDev *t, int chosen, const char *why)
     ++g_sdfDone;
     {
         static LONG s_q;
+        char back[96] = "", open[96];
+        int pick = 0;
+        const DWORD t1 = GetTickCount();
+        const long lat = SdfTakeLatency(&g_sdf, t1, &pick);  // v3.61 SD361: from Windows' notification (or the pick) to the sound back
+        if (lat >= 0) {
+            sprintf_s(back, sizeof back, "; the sound back %ld ms after %s", lat, pick ? "your pick" : "Windows' device notification");
+            if (lat > g_sdfLatMax) g_sdfLatMax = lat;
+        }
+        sprintf_s(open, sizeof open, " (the device opened in %lu ms %s)", (unsigned long)openMs,
+                  offThread ? "off the game thread" : "on the game thread");  // v3.61 SD361
         if (LogQuota(&s_q, 40))
-            Log("sound: follow: the game's sound is on \"%s\" now (%s; %s) after %lu ms: %d buffer(s) copied, %d filled again from their "
+            Log("sound: follow: the game's sound is on \"%s\" now (%s; %s) after %lu ms%s: %d buffer(s) copied, %d filled again from their "
                 "place, %d silent stand-in(s), %d idle slot(s) cleared, %d playing again, %d reverb(s); the listener, the keep-awake tone; "
-                "the old device released", t->name, chosen ? "your Audio Device" : "Windows' default", why, (unsigned long)(GetTickCount() - t0),
-                c.copy, c.refill, c.standin, c.idle, c.play, c.rev);
+                "the old device released%s", t->name, chosen ? "your Audio Device" : "Windows' default", why, (unsigned long)(t1 - t0),
+                open, c.copy, c.refill, c.standin, c.idle, c.play, c.rev, back);
         if (c.fails && s_q <= 40) LogAnomaly("sound", "follow: %d buffer(s) of the game could not be made on \"%s\": silent stand-ins (they end as the "
                                          "game's own would)", c.fails, t->name);
     }
-    (void)gs;
     return 1;
+}
+// both parts on the game thread (as v3.60); 1 = the game's sound is on t now
+static int SdfSwitch(const SdvDev *t, int chosen, const char *why)
+{
+    void *nds = NULL, *lis = NULL;
+    const char *step = "";
+    const DWORD t0 = GetTickCount();
+    const HRESULT hr = SdfOpen(t, chosen, &nds, &lis, &step);
+    if (FAILED(hr)) {
+        SdfOpenFailed(t, hr, step, why);
+        return 0;
+    }
+    return SdfMove(t, chosen, why, nds, lis, GetTickCount() - t0, 0);
+}
+
+// ---------------------------------------------------------------- v3.61 SD361: the open on a thread of its own (SdfPrep)
+// The game thread starts it when the follow says go (SdfPrepStart), then looks at each frame end (SdfPrepTick): done and still the
+// target at a safe moment: SdfMove; no longer wanted: released; failed: the back-off as before. A thread that hangs (a driver
+// that never returns) is let go after SDF_PREP_MAX: it releases what it made itself when it returns; until then no other open
+// starts (sndfollow_sim.h SdfPrepUse, SdfPrepDone).
+typedef struct {
+    volatile LONG state;     // SDP_IDLE .. SDP_LET_GO (sndfollow_sim.h)
+    SdvDev dev;              // the device being opened
+    int chosen;
+    const char *why, *step;  // (literals)
+    void *nds, *lis;
+    HRESULT hr;
+    DWORD startAt, doneAt, ms;
+} SdfPrepJob;
+static SdfPrepJob g_sdp;
+static DWORD WINAPI SdfPrepThread(LPVOID unused)
+{
+    void *nds = NULL, *lis = NULL;
+    const char *step = "";
+    const DWORD t0 = GetTickCount();
+    const HRESULT hr = SdfOpen(&g_sdp.dev, g_sdp.chosen, &nds, &lis, &step);
+    (void)unused;
+    g_sdp.nds = nds, g_sdp.lis = lis, g_sdp.hr = hr, g_sdp.step = step;
+    g_sdp.ms = GetTickCount() - t0, g_sdp.doneAt = GetTickCount();
+    if (InterlockedCompareExchange(&g_sdp.state, SDP_DONE, SDP_RUN) != SDP_RUN) {  // let go by the game thread: ours to release
+        SdfRel(lis), SdfRel(nds);
+        g_sdp.nds = g_sdp.lis = NULL;
+        InterlockedExchange(&g_sdp.state, SDP_IDLE);
+    }
+    return 0;
+}
+static int SdfPrepStart(const SdvDev *t, int chosen, const char *why)  // 1 = the open runs off the game thread now
+{
+    HANDLE h;
+    if (!g_sdfOpenThread || g_sdp.state != SDP_IDLE) return 0;
+    g_sdp.dev = *t, g_sdp.chosen = chosen, g_sdp.why = why;
+    g_sdp.nds = g_sdp.lis = NULL, g_sdp.hr = E_PENDING, g_sdp.step = "";
+    g_sdp.startAt = GetTickCount();
+    InterlockedExchange(&g_sdp.state, SDP_RUN);
+    h = CreateThread(NULL, 0, SdfPrepThread, NULL, 0, NULL);
+    if (!h) {
+        static LONG s_q;
+        InterlockedExchange(&g_sdp.state, SDP_IDLE);
+        if (LogQuota(&s_q, 3)) Log("sound: follow: no thread for the device open (error %lu): opened on the game thread", GetLastError());
+        return 0;
+    }
+    CloseHandle(h);
+    return 1;
+}
+static void SdfPrepDrop(void)  // a done open no longer wanted: released
+{
+    SdfRel(g_sdp.lis), SdfRel(g_sdp.nds);
+    g_sdp.nds = g_sdp.lis = NULL;
+    InterlockedExchange(&g_sdp.state, SDP_IDLE);
+}
+// the frame end while an open is out: r = SdfStep's answer this frame, target / chosen its target now
+static void SdfPrepTick(int r, int target, int chosen, DWORD now)
+{
+    const LONG st = g_sdp.state;
+    static LONG s_q;
+    int use, ok;
+    if (st == SDP_RUN) {
+        if (SdfPrepHung(now - g_sdp.startAt) && InterlockedCompareExchange(&g_sdp.state, SDP_LET_GO, SDP_RUN) == SDP_RUN) {
+            if (LogQuota(&s_q, 10))
+                LogAnomaly("sound", "follow: opening \"%s\" has not returned after %u s: let go (the thread releases it if it ever returns); "
+                           "the game's sound stays where it was", g_sdp.dev.name, SDF_PREP_MAX / 1000);
+            ++g_sdfFails;
+            SdfResult(&g_sdf, 0, now);
+            SdvTexts();
+        }
+        return;
+    }
+    if (st != SDP_DONE) return;  // (SDP_LET_GO: the hung thread still owns it)
+    if (FAILED(g_sdp.hr)) {
+        SdfOpenFailed(&g_sdp.dev, g_sdp.hr, g_sdp.step, g_sdp.why);
+        InterlockedExchange(&g_sdp.state, SDP_IDLE);
+        SdfResult(&g_sdf, 0, GetTickCount());
+        g_sdfSaidGiveUp = 0;
+        SdvTexts();
+        return;
+    }
+    use = SdfPrepUse(r, target >= 0 && chosen == g_sdp.chosen && !_wcsicmp(g_sdvMine[target].id, g_sdp.dev.id), now - g_sdp.doneAt);
+    if (use == SDP_DROP) {
+        SdfPrepDrop();
+        return;
+    }
+    if (use != SDP_USE) return;  // (SDP_KEEP: a moment that is not safe; the next frame)
+    ok = SdfMove(&g_sdp.dev, g_sdp.chosen, g_sdp.why, g_sdp.nds, g_sdp.lis, g_sdp.ms, 1);
+    g_sdp.nds = g_sdp.lis = NULL;  // the game's now
+    InterlockedExchange(&g_sdp.state, SDP_IDLE);
+    SdfResult(&g_sdf, ok, GetTickCount());
+    g_sdfSaidGiveUp = 0;
+    SdvTexts();
 }
 
 // ---------------------------------------------------------------- the frame end (SndFrameTick, the game thread)
@@ -853,7 +992,8 @@ static void SdfTick(void)
         LeaveCriticalSection(&g_sdCs);
         SdvTexts();
     }
-    if (InterlockedExchange(&g_sdfEvt, 0)) SdfEvent(&g_sdf, now, g_sdfSettle);
+    if (InterlockedExchange(&g_sdfEvt, 0))  // v3.61 SD361: + the notification's own time (the time to the sound back counts from it)
+        SdfEvent(&g_sdf, now, g_sdfSettle, (DWORD)InterlockedExchange(&g_sdfNoteAt, 0), 0);
     if (!g_sdfOn || !SND_HAVE || !SND_DEV || !g_sdfCurId[0]) return;
     if (SdfGoneNow() != g_sdfGoneMark) InterlockedExchange(&g_sdfDead, 1);  // the guard handed out stand-ins: the device is gone
     target = SdfTarget(g_sdvMine, g_sdvMineN, g_sdvHave, &g_sdvGuid, g_sdvMineDef, &chosen);
@@ -868,12 +1008,17 @@ static void SdfTick(void)
         in.safe = SdfSafeNow(QlSoundHeld(), starting, now - g_sdfStreamFrom);
     }
     r = SdfStep(&g_sdf, &in, now);
+    if (g_sdp.state != SDP_IDLE) {  // v3.61 SD361: an open is out (its thread): used, kept or dropped at this frame end
+        SdfPrepTick(r, target, chosen, now);
+        return;
+    }
     if (r != SDF_GO) {
         if (g_sdf.gaveUp && !g_sdfSaidGiveUp) g_sdfSaidGiveUp = 1, SdvTexts();
         return;
     }
     why = !in.targetIsCur ? (chosen ? "your Audio Device" : "Windows' default changed") : "the device was gone and is back";
     if (in.curDead && !in.targetIsCur) why = chosen ? "the device was gone; your Audio Device" : "the device was gone; Windows' default";
+    if (SdfPrepStart(&g_sdvMine[target], chosen, why)) return;  // v3.61 SD361: the open off the game thread; the move at a later frame end
     r = SdfSwitch(&g_sdvMine[target], chosen, why);
     SdfResult(&g_sdf, r, GetTickCount());
     g_sdfSaidGiveUp = 0;
@@ -882,6 +1027,9 @@ static void SdfTick(void)
 // WM_CLOSE (SndBgExit): the session's count
 static void SdfExitLine(void)
 {
-    if (g_sdfDone || g_sdfFails)
-        Log("sound: follow: %d device change(s) followed this session, %d attempt(s) failed", g_sdfDone, g_sdfFails);
+    if (g_sdfDone || g_sdfFails) {
+        char lat[64] = "";
+        if (g_sdfLatMax >= 0) sprintf_s(lat, sizeof lat, "; the sound back %ld ms at the longest", g_sdfLatMax);  // v3.61 SD361
+        Log("sound: follow: %d device change(s) followed this session, %d attempt(s) failed%s", g_sdfDone, g_sdfFails, lat);
+    }
 }

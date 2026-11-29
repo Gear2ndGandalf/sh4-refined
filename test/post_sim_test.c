@@ -6,7 +6,8 @@
 // the frame, red further in than blue, Off = identity). v3.44 CS344: Bloom Very High (1.6x High), the grade's proven-forms
 // shader (PsLint, the same formula as v3.43's), the pixel check's verdicts. v3.52 FX352: Bloom Off / Low / Medium / High /
 // Ultra (each step clearly stronger, High at least v3.51's Very High), the one-time migration of a v3.51 value (BloomV),
-// its write order, the lens' base 70 % (LensBase) and the room line's tally.
+// its write order, the lens' base 70 % (LensBase) and the room line's tally. v3.61 MERGE: the read back's test patches
+// (RbTpColour / RbTpOk: zeros, a stale, saturated or shifted copy fail).
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
@@ -639,8 +640,51 @@ static void TestPx347(void)
     CHECK(PxEdgeOffset(&p, 8, &n) == 0.0f && n == 0, "a flat probe: no offset measurable");
 }
 
+// v3.61 MERGE: the read back's test patches (post_sim.h RbTpColour / RbTpOk; post.inc RbTpCheck before every pixel check):
+// the RTX 5080 tester's zeros fail, a stale copy (the last try's colours) fails, a saturated / shifted / swapped copy fails,
+// the patches as cleared pass (and within RB_TP_TOL), and the colours are distinct, never 0 or all ones
+static void TestReadBackTrust(void)
+{
+    unsigned long got[RB_TP_N];
+    int k, j, t, s, distinct = 1, plain = 1;
+    for (t = 0; t < 4; ++t) {
+        for (k = 0; k < RB_TP_N; ++k) got[k] = RbTpColour(k, t);
+        CHECK(RbTpOk(got, t), "the patches as cleared pass (try %d)", t);
+        for (k = 0; k < RB_TP_N; ++k) got[k] = 0;
+        CHECK(!RbTpOk(got, t), "a copy of zeros fails (the tester's read back, try %d)", t);
+        for (k = 0; k < RB_TP_N; ++k) got[k] = 0xFFFFFFFFul;
+        CHECK(!RbTpOk(got, t), "a saturated copy fails (try %d)", t);
+        for (k = 0; k < RB_TP_N; ++k) got[k] = RbTpColour(k, t + 1);
+        CHECK(!RbTpOk(got, t), "a stale copy (the other try's colours) fails (try %d)", t);
+        for (k = 0; k < RB_TP_N; ++k) got[k] = RbTpColour((k + 1) % RB_TP_N, t);
+        CHECK(!RbTpOk(got, t), "a shifted copy fails (try %d)", t);
+        for (k = 0; k < RB_TP_N; ++k) got[k] = RbTpColour(k, t);
+        got[RB_TP_N - 1] = 0;
+        CHECK(!RbTpOk(got, t), "one patch lost fails (try %d)", t);
+    }
+    for (k = 0; k < RB_TP_N; ++k) got[k] = RbTpColour(k, 0) + 0x02020202ul;
+    CHECK(RbTpOk(got, 0), "a copy within %d levels a channel passes", RB_TP_TOL);
+    for (k = 0; k < RB_TP_N; ++k) got[k] = RbTpColour(k, 0) - 0x00000003ul;
+    CHECK(!RbTpOk(got, 0), "a copy 3 levels off in one channel fails");
+    for (t = 0; t < 2; ++t)
+        for (k = 0; k < RB_TP_N; ++k) {
+            const unsigned long c = RbTpColour(k, t);
+            for (s = 0; s < 32; s += 8) {
+                const unsigned b = (unsigned)((c >> s) & 0xFFul);
+                if (b == 0 || b == 0xFF) plain = 0;
+                for (j = 0; j < RB_TP_N; ++j)
+                    if (j != k && ((RbTpColour(j, t) >> s) & 0xFFul) == b) distinct = 0;
+                if (((RbTpColour(k, t + 1) >> s) & 0xFFul) == b) distinct = 0;
+            }
+        }
+    CHECK(plain, "no patch channel is 0 or 255");
+    CHECK(distinct, "no two patches (nor a patch and the other try's) share a byte in a channel");
+    CHECK(RbTpColour(-1, 0) == 0 && RbTpColour(RB_TP_N, 0) == 0, "out of range: 0");
+}
+
 int main(void)
 {
+    TestReadBackTrust();  // v3.61 MERGE
     TestPx347();  // v3.47 PX347
     TestReadBack();  // v3.45 RB345
     TestOnce();

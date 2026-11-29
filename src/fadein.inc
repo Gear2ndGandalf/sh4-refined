@@ -93,6 +93,15 @@
 // every tick's start (no kick from the lift, stale bones or a low arrival flings them). One verbose legs line an arrival.
 // The game's portal textures are checked once a frame before its own draw (a Quick Load freed them: a caught fault at
 // 0042AAC8 turned the game's draw off for the session).
+//
+// v3.61 GX361 (USER_FEEDBACK_v360 improvement 4: "In Spirit Vision the circle where all the Victim's tendrils come out of is
+// still not filled in. Make it dark and fully filled in blending with the tendrils of the Victims."; staging/v361_feedback/
+// w4_ghostfx/PLAN.md): Spirit Vision's gate is a filled dark disc (fadein_sim.h FiSvGateFilled: the edge world behind it
+// 100 % dark out to 86 % of its ragged edge, a soft edge swelling into the tendrils, each tendril a dark sleeve under a pale
+// thread rising out of it, a faint deep-blue sheen inside; no pale core, no rings, no lip, no wisps, no embers), and the
+// victims' spirit threads blend into it (a dark sleeve at their portal end, their light rising from it: FiSvRoot). Hidden
+// [Gameplay] FadeInSpiritLook: 1 (default) this, 2 = v3.60's open gate, 0 = v3.58's vortex. Thermal / Night Vision / Night
+// Mono / no filter: as v3.60 (the tar portal, already a dark filled disc there).
 #include "fadein_sim.h"
 
 enum { FIM_L, FIM_V0, FIM_D0 = FIM_V0 + FI_MODE_N, FIM_NA = FIM_D0 + FI_MODE_N, FIM_N };
@@ -1717,10 +1726,14 @@ static void FiBlob(void *dev, const Viewport8 *vp, const float c[3], float r, fl
 // Refined's sticky strands: near black, sagging more as they age, thinning as they stretch; a blob of tar on the body where
 // each holds on, running down a little; at its moment it strains, snaps, its wall end whips back and its body end drops off
 // (v3.58 FI358; v3.57's 12 thin strands that snapped between 1.5 and 2.5 s: FadeInStrandSeconds 0)
+// v3.61 GX361: under the filled spirit gate (FiSpiritDraw): 1 = the threads' light rises from their portal end (fadein_sim.h
+// FiSvRoot), 2 = only their dark sleeves at the portal end (the darkening blend set by the caller; nothing else drawn)
+static int g_fiSvRoot;
 static int FiOwnStrands(void *dev, const Viewport8 *vp, FiPortal *p)
 {
     const float *kStr = g_fiPal->str, *kBlob = g_fiPal->blob, ks = g_fiPal->kStr;  // v3.59 FI359
     const float wS = g_fiPal->wStr, pul = g_fiPal->pulse, now = (float)fmod(g_fiClock, 3600.0);  // v3.60 FI360: spirit threads
+    const float hm = 0.5f * (p->big.tx + p->big.ty);  // v3.61 GX361: the gate's half size (FiSvRootLen)
     const float ageR = p->tr >= 0.0 ? (float)(g_fiClock - p->tr) : -1.0f;
     const int alive = FiAlive(p);
     int i, j, m, drawn = 0;
@@ -1750,6 +1763,7 @@ static int FiOwnStrands(void *dev, const Viewport8 *vp, FiPortal *p)
             p->sdropSet[i] = 1;
         }
         wk = FiStickWidth(ageR, p->sEnd, len, p->len0[i]);
+        if (g_fiSvRoot == 2 && ph > 1) continue;  // v3.61 GX361: (the sleeves are a whole strand's only)
         if (ph <= 1) {  // whole (or straining: taut and thinning)
             float e[3], el, bl[3];
             sag = FiStickSag(ageR, p->sEnd, len) * (ph ? 0.4f : 1.0f);
@@ -1759,10 +1773,24 @@ static int FiOwnStrands(void *dev, const Viewport8 *vp, FiPortal *p)
                 P[m][1] += sag * 4.0f * t * (1.0f - t);
                 hw[m] = (2.2f - 1.0f * t + 0.6f * sinf(9.0f * t + (float)i)) * wk * k * wS;  // (beaded: tar, not thread)  // v3.60 FI360: wS
             }
+            if (g_fiSvRoot == 2) {  // v3.61 GX361: its dark sleeve at the portal end (wider than the thread), nothing else
+                const float lr = FiSvRootLen(len, hm);
+                float kd[9], hd[9], lt, dk;
+                for (m = 0; m < 9; ++m) {
+                    FiSvRoot(len * (float)m / 8.0f, lr, &lt, &dk);
+                    kd[m] = dk * (k < 1.0f ? k : 1.0f), hd[m] = hw[m] * 2.4f + 1.0f;
+                }
+                FiThread(dev, vp, (const float(*)[3])P, hd, kd, 9, kFiSvWhite);
+                continue;
+            }
             if (pul > 0.0f) {  // v3.60 FI360: a pale spirit thread, a light running along it from the portal to the body
                 float kk[9];
-                for (m = 0; m < 9; ++m)
-                    kk[m] = 0.92f * ks * (1.0f - pul + pul * (0.5f + 0.5f * sinf(7.0f * (float)m / 8.0f - 5.0f * now + (float)i)));
+                const float lr = FiSvRootLen(len, hm);  // v3.61 GX361
+                for (m = 0; m < 9; ++m) {
+                    float lt = 1.0f, dk;
+                    if (g_fiSvRoot == 1) FiSvRoot(len * (float)m / 8.0f, lr, &lt, &dk);  // v3.61 GX361: rising out of the dark
+                    kk[m] = lt * 0.92f * ks * (1.0f - pul + pul * (0.5f + 0.5f * sinf(7.0f * (float)m / 8.0f - 5.0f * now + (float)i)));
+                }
                 FiThread(dev, vp, (const float(*)[3])P, hw, kk, 9, kStr);
             } else {
                 FiRibbon(dev, vp, (const float(*)[3])P, hw, 9, 0.92f * ks, kStr);
@@ -1873,8 +1901,9 @@ static void FiSpiritSay(int n, int wall)
 {
     if (g_fiSvSaid || !n) return;
     g_fiSvSaid = 1;
-    Log("fade in: Spirit Vision: %s drawn as a spirit gate in its pass (FadeInSpiritLook 1)", wall ? "the game's own wall portal"  // v3.60 FI360 (was spirit-blue tar)
-        : "Reveal Method's tar portal (a gate over the whole portal, its strands as spirit threads)");
+    Log("fade in: Spirit Vision: %s drawn as a spirit gate in its pass (FadeInSpiritLook %d: %s)", wall ? "the game's own wall portal"  // v3.60 FI360 (was spirit-blue tar)
+        : "Reveal Method's tar portal (a gate over the whole portal, its strands as spirit threads)", g_fiSvLook,
+        g_fiSvLook == 1 ? "a filled dark disc, its tendrils rising out of it" : "v3.60's open gate");  // v3.61 GX361
 }
 // v3.60 FI360: the gate's points to the world (o + ax u + ay v + n off) and on to screenfx.inc's additive / darkening batch
 typedef struct { void *dev; const Viewport8 *vp; float o[3], ax[3], ay[3], n[3]; } FiSvCtx;
@@ -1935,14 +1964,27 @@ static int __cdecl FiSpiritDraw(void *dev, const Viewport8 *vp)
                 FiSvFit(p->big.tx, p->big.ty, FiTarOpenAt(age), amt, &in.hx, &in.hy);
                 in.amt = amt, in.now = (float)fmod(g_fiClock, 3600.0), in.age = age, in.detail = det;
                 in.seed = p->L.seed;
+                in.filled = g_fiSvLook == 1;  // v3.61 GX361: the filled dark disc (2 = v3.60's open gate)
                 for (j = 0; j < 3; ++j) o[j] = p->c[j] + p->ax[j] * p->big.du + p->ay[j] * p->big.dv;
                 d += FiSvGateDraw(dev, vp, o, p->ax, p->ay, p->n, &in) > 0;
                 if (d) p->drawnNow = 1;
             }
+            if (p->nOwn > 0 && g_fiSvLook == 1 && !(g_svZ && g_svMul < 0.999f)) {  // v3.61 GX361: the threads' dark sleeves at
+                GvFlush(dev);                                                    // their portal end (not behind geometry)
+                FiDarkStates(dev, 0);
+                g_fiSvRoot = 2;
+                FiOwnStrands(dev, vp, p);
+                g_fiSvRoot = 0;
+                GvFlush(dev);
+                SvUntextured(dev);  // (the pass's additive states again)
+            }
+            g_fiSvRoot = g_fiSvLook == 1;  // v3.61 GX361: their light rises out of the dark
             if (p->nOwn > 0) d += FiOwnStrands(dev, vp, p) > 0;
+            g_fiSvRoot = 0;
             n += d > 0;
         }
     } __except (FiFaultNote(GetExceptionInformation())) {
+        g_fiSvRoot = 0;  // v3.61 GX361
         g_fiPal = &kFiPalTar;
         FiFailNow("the Spirit Vision portal draw");
         return n;
@@ -1965,6 +2007,7 @@ static int __cdecl FiSpiritWall(void *dev, const Viewport8 *vp, const float c[3]
         FiSvFit(0.55f * a, 0.55f * b, open, 1.0f, &in.hx, &in.hy);
         in.amt = open, in.now = (float)fmod(g_fiClock, 3600.0), in.age = 30.0f, in.detail = FiSparkNow();
         in.seed = FiHash(seed ^ 0x5B1Du);
+        in.filled = g_fiSvLook == 1;  // v3.61 GX361
         for (j = 0; j < 3; ++j) n[j] = nn[j];
         FiSvGateDraw(dev, vp, c, ax, ay, n, &in);
         ok = 1;
@@ -2248,8 +2291,9 @@ static void FadeInInstall(void)
             kFiTdmName[g_fiTdm], g_fiHoldOn, g_fiStick, g_fiPieces, g_fiStrN, g_fiPieces, g_fiStick,  // v3.58 FI358
             g_fiFloorFnOk ? "on the floor (the floor ray 00459490, a ceiling by 00561CD0)" : "NOT on the floor (00459490 is "
             "not stock: laid out as v3.58)", FI_WAIT_MAX_S, g_fiSvLook, g_fiSvLook ? "a spirit gate" : "v3.58's vortex",  // v3.59 FI359 (v3.60 FI360: was spirit-blue tar)
-            g_fiSvLook ? "a gate into the spirit world (a void, a swirl, falling rings, a lip, wisps, embers, spirit threads)" :
-            "v3.58's vortex", FI_LEGS_CALM_S);  // v3.60 FI360
+            g_fiSvLook == 1 ? "a gate into the spirit world (v3.61: a filled dark disc, no hole and no ring, its tendrils and the "
+            "victims' spirit threads rising out of it)" : g_fiSvLook ? "a gate into the spirit world (v3.61: v3.60's open gate: a void, a "
+            "swirl, falling rings, a lip, wisps, embers, spirit threads)" : "v3.58's vortex", FI_LEGS_CALM_S);  // v3.60 FI360  // v3.61 GX361: look 1 filled, 2 v3.60's
     }
 }
 

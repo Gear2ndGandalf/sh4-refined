@@ -471,6 +471,7 @@ static void EfRestoreAtLoad(int room)
         return;
     }
     g_efPendOn = 0;
+    g_efTagFilesKb = g_efTagFilesIn = g_efTagFilesBad = 0;  // v3.61 EF361
     if (!EnmFollowLive()) {
         Log("enemies: follow restore: Enemies Follow is off: this save's followers are not restored");
         Log("enemies: follow restore: followers restored 0 of %d (Enemies Follow is off)", s->nPur + s->nQ);  // v3.59 EN359
@@ -523,7 +524,8 @@ static void EfRestoreAtLoad(int room)
         if (ghost && !copy && isHere && g_enmGhostTagN < ENM_FOLLOW_MAX) {  // with you when you saved: let in again
             int j, dup = 0;
             for (j = 0; j < g_enmGhostTagN; ++j) dup |= g_enmGhostTag[j] == p->id;
-            if (!dup) g_enmGhostTag[g_enmGhostTagN++] = p->id, ++nTag;
+            if (!dup && EfTagFilesAtLoad(p->id, p->type, p->variant, stage, room))  // v3.61 EF361: only with its files here (QA 17)
+                g_enmGhostTag[g_enmGhostTagN++] = p->id, ++nTag;
         }
     }
     for (i = 0; i < s->nQ; ++i) {  // the followers on their way through the door you came in by
@@ -565,7 +567,8 @@ static void EfRestoreAtLoad(int room)
                 continue;
             if (*(const signed char *)(r + 0x37) == room) EcRestoredNote(s->tag[i]);  // v3.60 EF360
             for (j = 0; j < g_enmGhostTagN; ++j) dup |= g_enmGhostTag[j] == s->tag[i];
-            if (!dup) g_enmGhostTag[g_enmGhostTagN++] = s->tag[i], ++nTag;
+            if (!dup && EfTagFilesAtLoad(s->tag[i], *(const short *)(r + 0x24), *(const signed char *)(r + 0x33), stage, room))  // v3.61 EF361 (QA 17)
+                g_enmGhostTag[g_enmGhostTagN++] = s->tag[i], ++nTag;
         }
     if (nTag) g_enmGhostTagStage = stage;
 #undef EF_TAKES
@@ -574,6 +577,9 @@ static void EfRestoreAtLoad(int room)
         "%d ghost(s) let in, %d cop(ies) in the ledger; left out: %d without their record (the save filter, or gone), %d of a "
         "kind Enemies Follow %s takes no longer", stage, room, nPur, here, nPur - here, nQ, nTag, nCw, noRec, kind,
         kGpName[GP_FOLLOW][g_enmFollow >= 0 && g_enmFollow < ENM_FOLLOW_N ? g_enmFollow : 0]);
+    if (nTag || g_efTagFilesBad)  // v3.61 EF361 (QA 17): the ghosts let in again come with their files
+        Log("enemies: follow restore: room %d:%d after a load: %d ghost(s) let in with their files here (%d had theirs read now, %d KB), "
+            "%d left out (their files cannot be loaded here)", stage, room, nTag, g_efTagFilesIn, g_efTagFilesKb, g_efTagFilesBad);
     {   // v3.59 EN359: one line a load: the beings (pursuers, and those on their way not pursuing) back of those saved
         int j, m = s->nPur, back = nPur;
         for (j = 0; j < s->nQ; ++j) {
@@ -627,4 +633,5 @@ static void EfInstall(void)
         EfPursuitNameOf((int)g_enmPursuit), EfMemorySec((int)g_enmPursuit) < 0.0f ? 0.0f : EfMemorySec((int)g_enmPursuit),
         EfMaxMisses((int)g_enmPursuit, g_enmKeepDoors));
     EcInstallSay();  // v3.60 EF360: the door chase by distance
+    EfInstallSay361();  // v3.61 EF361: FollowDownWait, the ghosts' files
 }

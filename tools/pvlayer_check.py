@@ -7,6 +7,7 @@ pixels) covering width x height. Use it before the next install promotes a new F
 
     py -3 -I tools\\pvlayer_check.py "<your Silent Hill 4 folder>\\preview.dds"
     py -3 -I tools\\pvlayer_check.py <picture.dds> --expect both     (exit 1 unless both layers are usable)
+    py -3 -I tools\\pvlayer_check.py <picture.dds> --expect cold     (v3.61 PV361: exit 1 unless its .cold is usable)
 
 Reads only; writes nothing. Exit 0 = the expectation holds (default: the picture reads; layers are reported)."""
 import os
@@ -17,7 +18,7 @@ import zlib
 MAGIC = 0x594C5650
 TAG = 0x39355650
 MAX_PIX = 1920 * 1080
-KINDS = {1: 'heat', 2: 'spirit'}
+KINDS = {1: 'heat', 2: 'spirit', 3: 'cold'}  # v3.61 PV361: + the cold layer (the picture without its ghosts, for Thermal)
 
 
 def layer_path(pic, kind):
@@ -86,7 +87,7 @@ def main(argv):
         i = argv.index('--expect')
         expect = argv[i + 1] if i + 1 < len(argv) else None
         args = [a for a in args if a != expect]
-    if len(args) != 1 or expect not in (None, 'both', 'none', 'heat', 'spirit'):
+    if len(args) != 1 or expect not in (None, 'both', 'none', 'heat', 'spirit', 'cold'):  # v3.61 PV361: + cold
         print(__doc__)
         return 2
     pic = args[0]
@@ -101,7 +102,7 @@ def main(argv):
     w, h, stamp = p
     print('picture %s: %dx%d, stamp %s' % (pic, w, h, '%08X' % stamp if stamp else 'none (taken before v3.59: no layer can match it)'))
     used = set()
-    for kind in (1, 2):
+    for kind in (1, 2, 3):  # v3.61 PV361: + cold (reported; --expect speaks of heat / spirit, and cold)
         lp = layer_path(pic, kind)
         verdict, lit, n = check_layer(lp, kind, w, h, stamp)
         extra = ' (%d bytes, %.1f %% of the picture lit)' % (n, 100.0 * lit / (w * h)) if verdict == 'used' else ''
@@ -110,8 +111,8 @@ def main(argv):
             used.add(KINDS[kind])
     if expect is None:
         return 0
-    want = {'both': {'heat', 'spirit'}, 'none': set(), 'heat': {'heat'}, 'spirit': {'spirit'}}[expect]
-    ok = used == want if expect in ('both', 'none') else want <= used
+    want = {'both': {'heat', 'spirit'}, 'none': set(), 'heat': {'heat'}, 'spirit': {'spirit'}, 'cold': {'cold'}}[expect]
+    ok = used - {'cold'} == want if expect in ('both', 'none') else want <= used  # v3.61 PV361: both / none: the heat and spirit files
     print('expect %s: %s' % (expect, 'OK' if ok else 'FAILED'))
     return 0 if ok else 1
 

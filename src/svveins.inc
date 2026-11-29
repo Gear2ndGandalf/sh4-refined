@@ -723,6 +723,31 @@ static void SvvDisc(const float pc[4], float rpx, DWORD hh, int layer, int K, co
     }
     SvvEnd();
 }
+// v3.61 GX361: the heart filled with dark red / black matter (svheart_sim.h; the user: "fill in the hole of the victims
+// red/black aura as it is still hollow"); hidden [ScreenEffects] SpiritHeartFill, 1 default, 0 = v3.60's black disc and rim
+#include "svheart_sim.h"
+static int g_svvHeartFill = 1;
+// layer 3 (premultiplied): the fill, opaque, dark crimson mottled by black veins, feathered into the corona; layer 4
+// (BLENDOP MAX): the beating crimson glow in its middle. No rim ring.
+static void SvvHeartFilled(const float pc[4], float rpx, DWORD hh, const SvvPal *pal, float fd, float beat, float gulp)
+{
+    const float ph = 6.2831853f * SVV_R(hh, 5), ph2 = 6.2831853f * SVV_R(hh, 6), fo = FxSat(2.5f * fd);
+    float rgba[4], rc[SVH_GLOW_K][4];
+    int j, m;
+    if (SvvBegin(SVH_FILL_K, 3, 25)) {  // (the same 24 segments and wobble as SvvDisc)
+        for (j = 0; j <= 24; ++j) {
+            const float ang = 6.2831853f * (float)(j % 24) / 24.0f;
+            const float f = 1.0f + 0.02f * sinf(3.0f * ang + 0.8f * g_svvNow + ph) + 0.015f * sinf(5.0f * ang - 1.3f * g_svvNow + ph2);
+            for (m = 0; m < SVH_FILL_K; ++m) {
+                SvhFillAt(m, ang, g_svvNow, ph, ph2, pal->body, pal->rim, fo, rgba);
+                SvvV(pc[0] + rpx * kSvhFillR[m] * f * cosf(ang), pc[1] + rpx * kSvhFillR[m] * f * sinf(ang), pc, SvvPre(rgba, rgba[3]));
+            }
+        }
+        SvvEnd();
+    }
+    for (m = 0; m < SVH_GLOW_K; ++m) SvhGlowAt(m, beat, gulp, pal->rim, pal->core, fd, rc[m]);
+    SvvDisc(pc, rpx, hh, 4, SVH_GLOW_K, kSvhGlowR, (const float(*)[4])rc, 0.0f, 0.0f);
+}
 // the heart of a haunting (built before its tendrils; drawn after all of them: layer 2 its crimson corona, layer 3 the
 // black disc, layer 4 its rim light): swells in, beats, gulps a feeding pulse (S->gulp, last frame), shrinks with the
 // reach, fades with the veins' strength; its blood records (SpiritGhost=Blood: drips at its lower rim, in front)
@@ -771,6 +796,10 @@ static void SvvCore(SvvSlot *S, const SvSrc *s, float now)
     for (j = 0; j < 3; ++j) rc[0][j] = rc[1][j] = rc[2][j] = pal->halo[j] * (1.6f + 2.2f * beat + 1.2f * gulp);  // the corona
     rc[0][3] = 0.6f * fd, rc[1][3] = fd, rc[2][3] = 0.0f;
     SvvDisc(pc, rpx, hh, 2, 3, kRc, (const float(*)[4])rc, 0.0f, 0.0f);
+    if (g_svvHeartFill) {  // v3.61 GX361: filled dark red / black (no black hole, no rim ring)
+        SvvHeartFilled(pc, rpx, hh, pal, fd, beat, gulp);
+        return;
+    }
     for (j = 0; j < 3; ++j) {  // the disc: black, a near-black maroon ring, a dark crimson feathered edge
         rc[0][j] = 0.0f;
         rc[1][j] = pal->body[j];

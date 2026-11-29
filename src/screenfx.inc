@@ -357,6 +357,7 @@ static void PvF7Layers(int due, UINT ow, UINT oh);     // FxPreviewKeyFrame: the
 static void PvFsGrab(void *dev, int f);                // FxPass: Filter Strength Low / Medium: the plain frame before the filter
 static void PvFsMix(void *dev);                        // FxPass / GvPass: ... laid back over the filter (before the heat / ghosts)
 static int __cdecl PvFsIn(BYTE *cfg, int count);       // Effects > Filter Strength (look.inc: grey with Filter None)
+static void PvColdOver(int where, int back);           // v3.61 PV361: under Thermal the picture's ghosts filled in, before the filter
 
 typedef struct {
     BYTE tech, vigTex, specks, pad;
@@ -672,6 +673,8 @@ static float g_thCMetal[6][4];                 // c0..c5 of a cold part (faintly
 static volatile LONG g_thColdDraws;            // draw calls drawn cold (ThColdNote: the live proof, logged once)
 static int g_thMetalKey = 1;                   // [ScreenEffects] ThermalBossMetal (hidden; 0 = v3.59: the whole Bodies hot)
 static int g_thPoseKey = 1;                    // [ScreenEffects] ThermalPoseKeep (hidden; 0 = v3.59: a second skeleton build)
+static int g_tpTexKey = 1;                     // v3.61 TS361: [ScreenEffects] ThermalPrintShapes (hidden; 0 = v3.60's triangle prints)
+static int g_tpAnchorKey = 1;                  // v3.61 TS361: [ScreenEffects] ThermalPrintAnchor (hidden; 0 = v3.60: stride prints on a line)
 static int g_thermHeatOn = 1;                  // [ScreenEffects] ThermalHeat (0 = the v3.21 look)
 static BYTE g_svNoSoul[0x13];                  // v3.22.0: enemy types without a soul fire ([ScreenEffects] SoulNone)
 static int ThHeatOk(void)                      // the heat redraw can run (else the v3.21 ambient look)
@@ -1513,6 +1516,7 @@ static int g_fxBackLook = -1;  // review V322-003: what this frame's backdrop sh
 static LONG g_fxBackFrame = -1;
 static int FxCurLook(void) { return g_fx[FX_FILTER] > 0 ? (int)g_fx[FX_FILTER] : -1; }
 static int FxCutOff(void) { return g_fx[FX_CUT] == 1 && *(volatile int *)0xFD5C20 == 1; }  // v3.22.0 G5 (item 17)
+#include "thermal_sim.h"  // v3.61 TS361: ThCopyDrawnNow (here; guarded: the footprints' include below is the same header)
 static int FxSceneGate(void)
 {
     const int phase = *(volatile int *)0xFD5C20;
@@ -1521,7 +1525,9 @@ static int FxSceneGate(void)
     if (phase == 1 && FxCutOff()) return 0;  // v3.22.0 G5: Cut-scenes Off
     if (phase == 0 || phase == 1) return 1;  // v3.22.0: the capture frame too (G3)
     if (phase != 2) return 0;
-    if (*(volatile int *)0x12E3E2C == 2) {  // G3: an overlay over the frozen copy
+    // v3.61 TS361 (QA 9): also the frame that closes the pause: the copy was drawn at its start, then the pause's task
+    // set END (3); filtering it again turned the baked heat bodies pale for that frame (thermal_sim.h section 6)
+    if (ThCopyDrawnNow(*(volatile int *)0x12E3E2C, g_fxBackFrame, g_fxFrame)) {  // G3: an overlay over the frozen copy
         const int look = g_fxBackFrame == g_fxFrame ? g_fxBackLook : g_fxCopyLook;
         if (look >= 0 || look == FxCurLook()) return 0;  // filtered already (with the chosen filter: review V322-003)
     }
@@ -1780,6 +1786,32 @@ static void PpPreview(void);
 static int PpCopyStale(void);
 static void PpInstall(void);
 static void RfShaderLint(void);  // v3.44 CS344-LINT-1: dof.inc (after every shader stream: screen, shadows, depth of field)
+// v3.61 TS361 (QA 9): the pause's closing frame (the copy drawn, then END) is no longer filtered twice: logged a few times a
+// session; and the first live frame after a pause under Thermal Vision: a line if it has no heat body (the user's flash)
+static int ThermHeatLive(void);
+static void FxUnpauseNote(void)
+{
+    static int s_paused;
+    static volatile LONG s_qClose, s_qBare;
+    static LONG s_closes;
+    const int phase = *(volatile int *)0xFD5C20, pic = *(volatile int *)0x12E3E2C;
+    if (!FxGameplay()) return;
+    if (phase == 2) {
+        s_paused = 1;
+        if (pic == TH_PIC_END && g_fxBackFrame == g_fxFrame && g_fx[FX_FILTER] > 0) {
+            ++s_closes;
+            if (LogQuota(&s_qClose, 3))
+                Log("screen effects: the pause closed in this frame (its frozen picture drawn, then dropped): the filter is not drawn "
+                    "over it a second time (%ld such frame(s) so far; v3.61: the heat stays on the bodies)", s_closes);
+        }
+        return;
+    }
+    if (!s_paused || phase != 0) return;
+    s_paused = 0;
+    if (g_fx[FX_FILTER] == FXF_THERMAL && ThermHeatLive() && ThHeatOk() && !(g_thStamp == g_fxFrame && g_thN > 0) && LogQuota(&s_qBare, 6))
+        LogAnomaly("thermal", "the first live frame after a pause has no heat body (stage %d room %X, picture %d)",
+                   *(volatile int *)0xFD5A90, *(volatile int *)0xFD5A94, pic);
+}
 static void FxSceneFrame(void)
 {
     static int s_prev[5] = { -1, -1, -1, -1, -1 }, s_logs;
@@ -1817,6 +1849,7 @@ static void FxSceneFrame(void)
     }
     FxPreviewKeyFrame();  // v3.22.0 (item 3a): a PreviewKey press grabs this frame, still clean (before the filter)
     PpScene(0);  // v3.43 PP343
+    FxUnpauseNote();  // v3.61 TS361 (QA 9)
     if (FxSceneGate()) FxPass(1);
 }
 
@@ -1982,6 +2015,7 @@ static void __cdecl FxBackdropFrame(void)
     if (!dev || !FxOnBackBuffer(dev) || (tex = FxPauseTex(dev)) == NULL) return;
     __try {
         FxDrawPic(dev, tex, g_fxPauseTexW, g_fxPauseTexH);
+        PvColdOver(1, PVB_PAUSE);  // v3.61 PV361 (issue 6): Thermal: the pause's ghosts filled in (preview.inc)
         PpPaused();  // v3.43 PP343: bloom / grading / lens over the clean picture, before the filter
         g_fxBackLook = FxCurLook() <= 0 || FxPass(3) ? FxCurLook() : -1;  // (V322-007: a failed pass leaves it clean)
         if (g_fxBackLook > 0) PvPageDraw(1);  // v3.56 PV356: Thermal's heat / Spirit Vision's ghosts of this pause over it (preview.inc)
@@ -2012,6 +2046,7 @@ static void __cdecl FxBackdropC(void)
     FxSaved sv;
     float w, h, a, b, u0 = 0, v0 = 0, u1 = 1, v1 = 1;
     int pause = 0;  // v3.44 DF344
+    int coldBack = PVB_STOCK;  // v3.61 PV361: the backdrop drawn (PvColdOver)
     g_fxPrevDrew = 0;
     g_fxPrevPause = 0;
     if (ShPageShown()) {  // v3.40 SH340: the Shadows page's backdrop (the paused scene without its shadow, or preview.dds)
@@ -2034,6 +2069,7 @@ static void __cdecl FxBackdropC(void)
             // picture (v3.22.0), else the stock picture, else PreviewImage; the scene without a picture (v3.56 PV356)
             const int back = PvBackPick(dev, &tex, &pw, &ph, &pause);
             PvBackNote(back);  // v3.56 PV356: what this frame's backdrop is (the layer over it follows it)
+            coldBack = back;  // v3.61 PV361
             if (back == PVB_OFF) {
                 PvOffNote(g_lpage);
                 return;  // (g_fxPrevDrew 0: 0x524010 draws the game's own background; FxBackdropFilter adds nothing)
@@ -2068,6 +2104,7 @@ static void __cdecl FxBackdropC(void)
         FxRestore(dev, &sv);
         g_fxPrevDrew = 1;
         g_fxPrevPause = pause;  // v3.44 DF344
+        PvColdOver(0, coldBack);  // v3.61 PV361 (issue 6): Thermal: the picture's ghosts filled in, before the filter (preview.inc)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int s_logged;
         if (!s_logged++) Log("screen effects: the preview picture draw faulted (logged once)");
@@ -4667,6 +4704,8 @@ typedef struct {
     int type, mode, both;    // v3.60 TS360
     float wx, wz, prev[3], trav, tPrev;  // v3.60 TS360
     TpLimbSt limb[4];        // v3.60 TS360
+    int lastLimb;            // v3.61 TS361: the limb a stride print was anchored at last (TpPickLimb)
+    TpLimbDiag dg;           // v3.61 TS361: the limb rule's facts (the fallback line)
 } TpWalker;
 static TpPrint g_tp[TP_MAX];
 static int g_tpNext, g_tpLogged;
@@ -4803,6 +4842,8 @@ static void TpAddPrint(float x, float y, float z, float fx, float fz, int side, 
     f->blk = 0, f->blkAt = g_fxFrame - 1000;  // asked at its first draw
 }
 // v3.60 TS360: one line per type and rule (bones / the stride rule and why), a few a session
+// v3.61 TS361: the stride rule's line also says where its prints lie (under the limb that is down, or on a line) and the
+// limb rule's facts (thermal_sim.h TpLimbDiag)
 static void TpGaitNote(const TpWalker *w, int mode, const char *why)
 {
     static BYTE s_seen[0x13][3];
@@ -4815,16 +4856,20 @@ static void TpGaitNote(const TpWalker *w, int mode, const char *why)
         Log("screen effects: Thermal Vision: type %02X's footprints are %s from its bones (%d limb(s) that touch the floor; a print "
             "when one comes down)", w->type, kTpsName[g->shape], g->nlimb);
     else
-        Log("screen effects: Thermal Vision: type %02X's footprints are %s by the stride rule (a print every %.0f u: %s)", w->type,
-            kTpsName[g->shape], g->step, why);
+        Log("screen effects: Thermal Vision: type %02X's footprints are %s by the stride rule (a print every %.0f u: %s; %s; its limbs: "
+            "%d frame(s) read, %d far from the body, their tips %.1f .. %.1f u above its root, lifted %d time(s): a print needs a lift "
+            "of %.0f and back within %.0f)", w->type, kTpsName[g->shape], g->step, why,
+            g_tpAnchorKey && g->nlimb ? "each under the limb that is down then" : "on a line beside it", w->dg.frames, w->dg.away,
+            w->dg.lo, w->dg.hi, w->dg.lifts, TP_LIFT_H, TP_DOWN_H);
 }
-// v3.60 TS360: a walker's limbs this frame (bone mode): a print where one comes down (thermal_sim.h TpLimbStep / TpLimbPlace)
-static int TpBonePrints(TpWalker *w, const float p[3], float now, float dt)
+// v3.61 TS361: a walker's contact bones this frame (the model drawn this very frame): tips, bases, the monster's own scale
+// (TpBoneScale of the first tip's matrix). 1 read, 0 not this frame's model, -2 not the table's bones
+static int TpLimbsRead(const TpWalker *w, float tip[4][3], float base[4][3], float *scale)
 {
     const TpGait *g = w->gait;
-    float tip[4][3], base[4][3];
-    int j, ok = 1, made = 0, nb = 0;
-    if (w->seen != g_fxFrame || !g || !w->model) return -1;  // only a model drawn this very frame is read
+    int j, ok = 1, nb = 0;
+    *scale = 1.0f;
+    if (w->seen != g_fxFrame || !g || !w->model) return 0;  // only a model drawn this very frame is read
     __try {
         const BYTE *sk = *(const BYTE *const *)(w->model + 0xE0);
         const float *mats = *(const float *const *)(w->model + 0xC0);
@@ -4835,21 +4880,90 @@ static int TpBonePrints(TpWalker *w, const float p[3], float now, float dt)
             memcpy(tip[j], mats + 16 * g->limb[j].tip + 12, 12);
             if (g->limb[j].base >= 0) memcpy(base[j], mats + 16 * g->limb[j].base + 12, 12);
         }
+        if (ok) *scale = TpBoneScale(mats + 16 * g->limb[0].tip);  // v3.61 TS361: "its size follows the monster's size"
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         ok = 0;
     }
-    if (!ok) return -2;
+    return ok ? 1 : -2;
+}
+// v3.60 TS360: a walker's limbs this frame (bone mode): a print where one comes down (thermal_sim.h TpLimbStep / TpLimbPlace)
+// v3.61 TS361: the bones read by TpLimbsRead (+ the monster's own scale); the rule's facts kept (TpDiagAdd)
+static int TpBonePrints(TpWalker *w, const float p[3], float now, float dt)
+{
+    const TpGait *g = w->gait;
+    float tip[4][3], base[4][3], sc;
+    int j, made = 0;
+    const int r = TpLimbsRead(w, tip, base, &sc);
+    if (r <= 0) return r ? -2 : -1;
     for (j = 0; j < g->nlimb; ++j) {
         float cx, cz, fx, fz;
-        int side;
-        if (fabsf(tip[j][0] - p[0]) > 600.0f || fabsf(tip[j][2] - p[2]) > 600.0f) continue;  // a bone not with its body
-        if (!TpLimbStep(&w->limb[j], p[1] - tip[j][1], tip[j][0], tip[j][2], dt, g->minGap)) continue;
-        if (!TpLimbPlace(tip[j], g->limb[j].base >= 0 ? base[j] : NULL, p, w->wx, w->wz, g->limb[j].aTip, g->sc, &cx, &cz, &fx, &fz, &side))
+        int side, was;
+        const int away = fabsf(tip[j][0] - p[0]) > 600.0f || fabsf(tip[j][2] - p[2]) > 600.0f;
+        TpDiagAdd(&w->dg, p[1] - tip[j][1], away);  // v3.61 TS361
+        if (away) continue;  // a bone not with its body
+        was = w->limb[j].lifted;
+        if (!TpLimbStep(&w->limb[j], p[1] - tip[j][1], tip[j][0], tip[j][2], dt, g->minGap)) {
+            if (!was && w->limb[j].lifted) ++w->dg.lifts;
             continue;
-        TpAddPrint(cx, p[1], cz, fx, fz, side, g->shape, g->sc, now);
+        }
+        if (!TpLimbPlace(tip[j], g->limb[j].base >= 0 ? base[j] : NULL, p, w->wx, w->wz, g->limb[j].aTip, g->sc * sc, &cx, &cz, &fx, &fz, &side))
+            continue;
+        TpAddPrint(cx, p[1], cz, fx, fz, side, g->shape, g->sc * sc, now);
         ++made;
     }
     return made;
+}
+// v3.61 TS361 (LOGCHECK_v360: every type's prints were stride prints on a line): a monster's stride print under the limb
+// that is down now (thermal_sim.h section 7). 1 = placed
+static int TpAnchorEnemy(TpWalker *w, const float p[3], float now)
+{
+    const TpGait *g = w->gait;
+    float tip[4][3], base[4][3], clear[4], sc, cx, cz, fx, fz;
+    int ok[4], j, pick, side;
+    if (!g_tpAnchorKey || !g || !g->nlimb || TpLimbsRead(w, tip, base, &sc) != 1) return 0;
+    for (j = 0; j < g->nlimb; ++j) {
+        ok[j] = fabsf(tip[j][0] - p[0]) <= 600.0f && fabsf(tip[j][2] - p[2]) <= 600.0f;
+        clear[j] = p[1] - tip[j][1];
+    }
+    pick = TpPickLimb(clear, ok, g->nlimb, w->lastLimb);
+    if (pick < 0 || !TpLimbPlace(tip[pick], g->limb[pick].base >= 0 ? base[pick] : NULL, p, w->wx, w->wz, g->limb[pick].aTip,
+                                 g->sc * sc, &cx, &cz, &fx, &fz, &side))
+        return 0;
+    TpAddPrint(cx, p[1], cz, fx, fz, side, g->shape, g->sc * sc, now);
+    w->lastLimb = pick;
+    return 1;
+}
+// v3.61 TS361: the player's stride print under the ankle that is down (bones 4 / 7: Henry and Playable Eileen), the print
+// ahead of it by the shape's ankle place, turned out a little toward its side. 1 = placed
+static int TpAnchorPlayer(TpWalker *w, const float p[3], float now, int shape)
+{
+    static const int kAnk[2] = { TP_PLAYER_ANK_L, TP_PLAYER_ANK_R };
+    static int s_logged;
+    float ank[2][3], clear[2], cx, cz, fx, fz, ox, oz;
+    int ok[2] = { 0, 0 }, j, pick, side;
+    if (!g_tpAnchorKey) return 0;
+    __try {
+        const BYTE *m = *(const BYTE *const volatile *)(0x10A0F20 + 0x1B0);
+        const BYTE *sk = m ? *(const BYTE *const *)(m + 0xE0) : NULL;
+        const float *mats = m ? *(const float *const *)(m + 0xC0) : NULL;
+        if (!sk || !mats || *(const int *)(sk + 0x14) <= TP_PLAYER_ANK_R) return 0;
+        for (j = 0; j < 2; ++j) memcpy(ank[j], mats + 16 * kAnk[j] + 12, 12);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+    for (j = 0; j < 2; ++j) {
+        ok[j] = _finite(ank[j][0] + ank[j][1] + ank[j][2]) && fabsf(ank[j][0] - p[0]) <= 200.0f && fabsf(ank[j][2] - p[2]) <= 200.0f;
+        clear[j] = p[1] - ank[j][1];
+    }
+    pick = TpPickLimb(clear, ok, 2, w->lastLimb);
+    if (pick < 0 || !TpLimbPlace(ank[pick], NULL, p, w->wx, w->wz, TpAnkleA(shape), 1.0f, &cx, &cz, &fx, &fz, &side)) return 0;
+    TpToeOut(fx, fz, side, TpToeOutDeg(shape), &ox, &oz);
+    TpAddPrint(cx, p[1], cz, ox, oz, side, shape, 1.0f, now);
+    w->lastLimb = pick;
+    if (!s_logged++)
+        Log("screen effects: Thermal Vision: the player's footprints lie under the foot that is down at each step (ankle bones %d / %d; "
+            "v3.61)", TP_PLAYER_ANK_L, TP_PLAYER_ANK_R);
+    return 1;
 }
 static void TpStep(float now)
 {
@@ -4927,14 +5041,19 @@ static void TpStep(float now)
         }
         if (d >= w->step) {
             const float ux = dx / d, uz = dz / d;
+            int anchored;
             if (k == 0) w->shape = TpPlayerShape(), w->side_d = TpShapeSide(w->shape);  // v3.59 TV359: who walks (Henry / Eileen)
-            {   // v3.60 TS360: a smear / a wheel track covers the step it was made over (its middle); both: the two wheels
+            // v3.61 TS361: under the foot / hand that is down (thermal_sim.h section 7); else the v3.60 line
+            anchored = k == 0 ? TpAnchorPlayer(w, p, now, w->shape) : k >= 3 && w->gait && TpAnchorEnemy(w, p, now);
+            if (!anchored) {   // v3.60 TS360: a smear / a wheel track covers the step it was made over (its middle); both: the two wheels
                 const int mid = w->shape == TPS_SMEAR || w->shape == TPS_WHEEL;
                 const float bx = mid ? 0.5f * (p[0] + w->last[0]) : p[0], bz = mid ? 0.5f * (p[2] + w->last[2]) : p[2];
                 int n = w->both ? 2 : 1, q;
                 for (q = 0; q < n; ++q) {
                     const int side = q ? -w->side : w->side;
-                    TpAddPrint(bx - uz * w->side_d * (float)side, p[1], bz + ux * w->side_d * (float)side, ux, uz, side, w->shape, w->sc, now);
+                    float ox = ux, oz = uz;
+                    TpToeOut(ux, uz, side, TpToeOutDeg(w->shape), &ox, &oz);  // v3.61 TS361: feet turned out a little
+                    TpAddPrint(bx - uz * w->side_d * (float)side, p[1], bz + ux * w->side_d * (float)side, ox, oz, side, w->shape, w->sc, now);
                 }
             }
             w->side = -w->side;
@@ -4961,14 +5080,155 @@ static int TpBlocked(const float *p)
     if (!((a < 0.0f) != (b < 0.0f)) || a == b) return 0;
     return a / (a - b) < 0.93f;  // crossed well before the print (not the floor it lies on)
 }
+// v3.61 TS361 (QA 8): the print atlas (thermal_sim.h section 5: TPA_W x TPA_H, TPA_MIPS levels), made from the shapes once per
+// device (MANAGED; a new device: made again, the old one went with its device as FxDeviceCheck's); NULL: the v3.60 triangles
+static void *g_tpTex, *g_tpTexDev;
+static int g_tpTexFails;
+static void *TpAtlas(void *dev)
+{
+    struct { int pitch; BYTE *bits; } lr;
+    static float s_field[TPA_CELL * TPA_CELL];
+    unsigned int *buf, *lv[TPA_MIPS];
+    void *tex = NULL;
+    LARGE_INTEGER t0, t1, f;
+    size_t total = 0;
+    int l, y, w = TPA_W, h = TPA_H, ok = 1;
+    if (!g_tpTexKey || !dev) return NULL;
+    if (dev != g_tpTexDev) g_tpTex = NULL, g_tpTexDev = dev;
+    if (g_tpTex || g_tpTexFails >= 3) return g_tpTex;
+    QueryPerformanceCounter(&t0);
+    for (l = 0; l < TPA_MIPS; ++l) total += (size_t)(TPA_W >> l) * (size_t)(TPA_H >> l);
+    buf = (unsigned int *)malloc(total * sizeof(unsigned int));
+    if (!buf || FAILED(((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, TPA_W, TPA_H, TPA_MIPS, 0, 21 /*A8R8G8B8*/, 1 /*MANAGED*/, &tex)) || !tex) {
+        free(buf);
+        if (++g_tpTexFails == 1 || g_tpTexFails == 3)
+            Log("screen effects: Thermal Vision: the footprint atlas could not be made (try %d of 3): the v3.60 prints are drawn", g_tpTexFails);
+        return NULL;
+    }
+    lv[0] = buf;
+    TpaBuild(lv[0], s_field);
+    for (l = 1; l < TPA_MIPS; ++l) lv[l] = lv[l - 1] + (size_t)(TPA_W >> (l - 1)) * (size_t)(TPA_H >> (l - 1)), TpaHalve(lv[l - 1], TPA_W >> (l - 1), TPA_H >> (l - 1), lv[l]);
+    for (l = 0; l < TPA_MIPS && ok; ++l, w >>= 1, h >>= 1) {
+        if (FAILED(((SpLock_t)VT(tex, 16))(tex, (UINT)l, &lr, NULL, 0))) {
+            ok = 0;
+            break;
+        }
+        for (y = 0; y < h; ++y) memcpy(lr.bits + y * lr.pitch, lv[l] + (size_t)y * (size_t)w, (size_t)w * 4);
+        ((SpUnlock_t)VT(tex, 17))(tex, (UINT)l);
+    }
+    free(buf);
+    if (!ok) {
+        ((Release_t)VT(tex, VT_RELEASE))(tex);
+        if (++g_tpTexFails == 1 || g_tpTexFails == 3)
+            Log("screen effects: Thermal Vision: the footprint atlas could not be filled (try %d of 3): the v3.60 prints are drawn", g_tpTexFails);
+        return NULL;
+    }
+    g_tpTex = tex;
+    QueryPerformanceCounter(&t1);
+    QueryPerformanceFrequency(&f);
+    Log("screen effects: Thermal Vision: the footprint atlas made (%dx%d, %d mip levels, %d shapes x %d fade levels; %.1f ms; device %p): "
+        "each print the body part that made it (v3.61)", TPA_W, TPA_H, TPA_MIPS, TPS_N, TPA_LEVELS,
+        f.QuadPart ? 1000.0 * (double)(t1.QuadPart - t0.QuadPart) / (double)f.QuadPart : 0.0, dev);
+    return tex;
+}
+// one print's quad of one fade level (thermal_sim.h TpaCorner) at weight wgt: its corners on the floor, clipped against the
+// near plane in homogeneous space (Sutherland-Hodgman, as GvTri), rhw = 1 / w always (the texture perspective-correct; z
+// only with the depth test, as GvTri)
+#define TP_QV 1536
+static SpVtx g_tpQv[TP_QV];
+static int g_tpQn;
+static void TpQFlush(void *dev)
+{
+    if (g_tpQn >= 3) ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(g_tpQn / 3), g_tpQv, sizeof(SpVtx));
+    g_tpQn = 0;
+}
+typedef struct { float h[4], u, v; } TpQh;
+static void TpQuad(void *dev, const TpPrint *f, int level, float wgt, float y, const Viewport8 *vp)
+{
+    static const float kNone[3] = { 0.0f, 0.0f, 0.0f };
+    TpQh in[4], out[8];
+    float sx[8], sy[8];
+    DWORD c, g;
+    int i, j, n = 0;
+    for (i = 0; i < 4; ++i) {
+        TpPt pt;
+        GvHv hv;
+        float wp[3];
+        pt.k = 0.0f;
+        TpaCorner(f->shape, level, i, &pt.a, &pt.b, &in[i].u, &in[i].v);
+        TpShapeToWorld(&pt, f->p[0], f->p[2], f->dx, f->dz, f->side ? f->side : 1, f->sc, &wp[0], &wp[2]);
+        wp[1] = y;
+        SvPoint(&hv, wp, 0.0f, kNone);  // (the floor pull toward the camera, as the triangles)
+        memcpy(in[i].h, hv.h, sizeof in[i].h);
+    }
+    for (i = 0; i < 4; ++i) {
+        const TpQh *a = &in[i], *b = &in[(i + 1) & 3];
+        const float da = a->h[3] - GV_NEAR_W, db = b->h[3] - GV_NEAR_W;
+        if (da >= 0.0f) out[n++] = *a;
+        if ((da >= 0.0f) != (db >= 0.0f)) {
+            const float t = da / (da - db);
+            for (j = 0; j < 4; ++j) out[n].h[j] = a->h[j] + (b->h[j] - a->h[j]) * t;
+            out[n].u = a->u + (b->u - a->u) * t, out[n].v = a->v + (b->v - a->v) * t;
+            ++n;
+        }
+    }
+    if (n < 3) return;
+    for (i = 0; i < n; ++i)
+        if (!GvScreen(out[i].h, vp, &sx[i], &sy[i])) return;
+    g = (DWORD)(FxSat(wgt * TP_K * g_svMul) * 255.0f + 0.5f);
+    c = 0xFF000000u | g << 16 | g << 8 | g;
+    for (i = 1; i + 1 < n; ++i) {
+        const int idx[3] = { 0, i, i + 1 };
+        if (g_tpQn + 3 > TP_QV) TpQFlush(dev);
+        for (j = 0; j < 3; ++j) {
+            SpVtx *v = &g_tpQv[g_tpQn++];
+            const TpQh *q = &out[idx[j]];
+            v->x = sx[idx[j]] - 0.5f;
+            v->y = sy[idx[j]] - 0.5f;
+            v->z = g_svZ ? SvZH(q->h) : 0.0f;
+            v->rhw = 1.0f / q->h[3];
+            v->c = c;
+            v->u = q->u, v->v = q->v;
+        }
+    }
+}
+// the textured draw's states (stage 0: the atlas x the diffuse weight; grey: the texel's alpha, for the v3.21 fallback
+// look's palette) and back to SvUntextured's (the callers draw on with GvTri, then FxRestore)
+static void TpTexStates(void *dev, void *tex, int grey)
+{
+    GvFlush(dev);
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);  // FVF XYZRHW | DIFFUSE | TEX1
+    ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, tex);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 13 /*ADDRESSU*/, 3 /*CLAMP*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 14 /*ADDRESSV*/, 3);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 16 /*MAGFILTER*/, 2 /*LINEAR*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 17 /*MINFILTER*/, 2);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 18 /*MIPFILTER*/, 2 /*LINEAR*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 4 /*MODULATE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, grey ? 2 | 0x20 /*TEXTURE | ALPHAREPLICATE*/ : 2 /*TEXTURE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 3 /*COLORARG2*/, 0 /*DIFFUSE*/);
+}
+static void TpUntexStates(void *dev)
+{
+    TpQFlush(dev);
+    ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, NULL);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 18 /*MIPFILTER*/, 0 /*NONE*/);
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x44);  // FVF XYZRHW | DIFFUSE
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 0 /*DIFFUSE*/);
+}
 static int TpDraw(void *dev, const Viewport8 *vp, float now, const float kWhite[3])  // v3.22.0: the print colour
 {   // v3.59 TV359: each print's shape (thermal_sim.h TpShapeTris: pads fanned from a warm centre to a cooler rim; v3.17.1's
     // oval is TPS_OVAL: a centre at k and 12 rim points at 0.35 k, as before), mirrored by its side of the walking line
     // v3.60 TS360: the shapes' triangles made once (were made per print per frame); a print off the screen is skipped; the
     // collision test (TpBlocked) asked again for at most TP_BLK_TESTS prints a frame, each answer kept TP_BLK_FRAMES frames
+    // v3.61 TS361 (QA 8): with the atlas, each print one textured quad (two at a fade level's change) cut from it: the body
+    // part that made it; kWhite grey (the fallback look, before its palette): the texel's grey heat, else its colours
     static TpPt s_t[TPS_N][3 * TP_TRI_MAX];
     static int s_n[TPS_N], s_made;
     int i, j, n, drawn = 0, tests = 0;
+    void *const atlas = TpAtlas(dev);
+    if (atlas) TpTexStates(dev, atlas, kWhite[0] == kWhite[1] && kWhite[1] == kWhite[2]);
     if (!s_made) {
         for (i = 0; i < TPS_N; ++i) s_n[i] = TpShapeTris(i, s_t[i], TP_TRI_MAX);
         s_made = 1;
@@ -4998,8 +5258,17 @@ static int TpDraw(void *dev, const Viewport8 *vp, float now, const float kWhite[
             f->blkAt = g_fxFrame;
         }
         if (f->blk) continue;
-        k = TP_K * powf(1.0f - age / TP_LIFE_S, 1.5f);
         y = f->p[1] - 2.0f;
+        if (atlas) {  // v3.61 TS361: the two fade levels around its age, cross-faded (added: exact)
+            int l0, l1;
+            float w0, w1;
+            TpaLevelMix(age / TP_LIFE_S, &l0, &w0, &l1, &w1);
+            if (w0 > 0.004f) TpQuad(dev, f, l0, w0, y, vp);
+            if (l1 >= 0 && w1 > 0.004f) TpQuad(dev, f, l1, w1, y, vp);
+            ++drawn;
+            continue;
+        }
+        k = TP_K * powf(1.0f - age / TP_LIFE_S, 1.5f);
         n = s_n[f->shape >= 0 && f->shape < TPS_N ? f->shape : TPS_OVAL];
         t = s_t[f->shape >= 0 && f->shape < TPS_N ? f->shape : TPS_OVAL];
         for (j = 0; j < n; ++j) {
@@ -5015,6 +5284,7 @@ static int TpDraw(void *dev, const Viewport8 *vp, float now, const float kWhite[
         }
         ++drawn;
     }
+    if (atlas) TpUntexStates(dev);  // v3.61 TS361
     return drawn;
 }
 // v3.17.1: from 0x52AEB5 before the frame's first character model (the room is drawn by then; the characters drawn
@@ -5202,6 +5472,7 @@ static int ThRedraw(void *dev, FxSaved *sv, int *drawn)
     float c9Save[4], c12Save[4];
     void *sk0 = NULL;              // v3.60 TS360
     ThMorphSv msv[TH_MORPH_N + 1];  // v3.60 TS360
+    float *r3m = NULL;              // v3.61 R3361: the matrices a Room 302 head fold swapped out (room302.inc R3HeadFold)
     *drawn = 0;
     if (!ThHeatOk() || !FxShader(dev, FXT_HEAT)) return 0;
     for (i = 0; i < 4; ++i)
@@ -5242,12 +5513,14 @@ static int ThRedraw(void *dev, FxSaved *sv, int *drawn)
         InterlockedExchange(&g_thColdOn, ThColdArm(&g_th[i]));  // v3.60 TS360 (Issue 4): the Bodies' ropes, hooks, rings
         if (g_thColdOn) ThConstsTo(g_thCMetal, g_th[i].heat * TH_METAL_HEAT, TH_METAL_ALPHA), ++coldBodies;
         nsv = ThPoseHold(g_th[i].model, &sk0, msv);  // v3.60 TS360 (QA 5 *): the pose of the frame's own draw, no second build
+        r3m = R3HeadFold(g_th[i].model, "Thermal Vision's heat body");  // v3.61 R3361 (Issue 9): her head folded as her own draw does
         InterlockedExchange(&g_thMode, 1);
         __try {
             if (gtOp < 1.0f) GtHeatFade(g_th[i].model, gtOp);  // v3.58 GT358: a depth pre-pass, then the heat x her opacity
             else ((void(__cdecl *)(void *))(ULONG_PTR)g_fnModel)(g_th[i].model);
             ++*drawn;
         } __except (GvFaultNote(GetExceptionInformation()), EXCEPTION_EXECUTE_HANDLER) {
+            R3HeadUnfold(g_th[i].model, r3m), r3m = NULL;  // v3.61 R3361
             ThPoseBack(g_th[i].model, sk0, msv, nsv), nsv = 0, sk0 = NULL;  // v3.60 TS360
             InterlockedExchange(&g_thColdOn, 0);  // v3.60 TS360
             InterlockedExchange(&g_thGtPass, 0);  // v3.58 GT358
@@ -5259,6 +5532,7 @@ static int ThRedraw(void *dev, FxSaved *sv, int *drawn)
         }
         InterlockedExchange(&g_thMode, 0);
         InterlockedExchange(&g_thColdOn, 0);  // v3.60 TS360
+        R3HeadUnfold(g_th[i].model, r3m), r3m = NULL;  // v3.61 R3361
         ThPoseBack(g_th[i].model, sk0, msv, nsv);  // v3.60 TS360
     }
     SmoothRestore();
@@ -5322,6 +5596,12 @@ static void ThGridInstall(void)  // ScreenFxInstall, after the Thermal group (g_
     g_thDepthKey = GetPrivateProfileIntA("ScreenEffects", "ThermalTrueDepth", 1, g_iniPath) != 0;
     g_thPoseKey = GetPrivateProfileIntA("ScreenEffects", "ThermalPoseKeep", 1, g_iniPath) != 0;   // v3.60 TS360 (hidden)
     g_thMetalKey = GetPrivateProfileIntA("ScreenEffects", "ThermalBossMetal", 1, g_iniPath) != 0;  // v3.60 TS360 (hidden)
+    g_tpTexKey = GetPrivateProfileIntA("ScreenEffects", "ThermalPrintShapes", 1, g_iniPath) != 0;    // v3.61 TS361 (hidden)
+    g_tpAnchorKey = GetPrivateProfileIntA("ScreenEffects", "ThermalPrintAnchor", 1, g_iniPath) != 0;  // v3.61 TS361 (hidden)
+    Log("screen effects: Thermal Vision: footprints %s; %s (v3.61)", g_tpTexKey ? "drawn as the body part that made them (a heel, "
+        "sole and toes, a shoe's sole and heel, a paw's pads and claws, a hand's palm and fingers; hot in the middle, the rim cooling "
+        "first)" : "as v3.60's shapes ([ScreenEffects] ThermalPrintShapes=0)", g_tpAnchorKey ? "a stride print lies under the foot or "
+        "hand that is down" : "stride prints on a line beside the walker ([ScreenEffects] ThermalPrintAnchor=0)");
     Log("screen effects: Thermal Vision: the heat redraw %s; the Conjoined Bodies' ropes, hooks and rings %s; footprints last %.0f s "
         "(a ring of %d), each monster's of what it walks on (v3.60)", g_thPoseKey ? "keeps each body's drawn pose (no second "
         "skeleton build: Playable Eileen's springs and hair step once, the blink kept)" : "builds the skeleton again ([ScreenEffects] "
@@ -5828,6 +6108,17 @@ static void ScreenFxInstall(void)
         GetPrivateProfileStringA("ScreenEffects", "SpiritGhost", "Blood", gb, sizeof gb, g_iniPath);
         g_gvBloodOn = _stricmp(gb, "White") != 0;
         Log("screen effects: Spirit Vision ghosts: %s", g_gvBloodOn ? "blood-rooted (pale core, crimson ramp, aura, blood)" : "white glow (v3.23.0)");
+    }
+    {   // v3.61 GX361: hidden SpiritHeartFill (svveins.inc / svheart_sim.h): 1 (default; missing or a word = 1) the hauntings'
+        // hearts filled dark red / black, 0 = v3.60's black disc and rim ring
+        char hf[16], *end = NULL;
+        long v;
+        GetPrivateProfileStringA("ScreenEffects", "SpiritHeartFill", "", hf, sizeof hf, g_iniPath);
+        v = hf[0] ? strtol(hf, &end, 10) : 1;
+        g_svvHeartFill = SvhFillKey(hf[0] && end && !*end, (int)v);
+        Log("screen effects: Spirit Vision hauntings' hearts: %s ([ScreenEffects] SpiritHeartFill %d)", g_svvHeartFill ?
+            "filled (dark red / black matter, mottled, a beating glow, no rim ring)" : "v3.60's (a black disc, a crimson rim ring)",
+            g_svvHeartFill);
     }
     {   // v3.24.0: the heat redraw's depth bias, per mille (hidden key; absent = 0.3; clamped 0..1; 0 = off)
         char zb[32];

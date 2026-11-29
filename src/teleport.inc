@@ -158,6 +158,14 @@
 //     steps there within 400 u of her floor (GtThruLandCb), walkable from where she stands (one part of the map; one floor
 //     a cell: her sub-area);
 // (d) no exe patch, no new game function (0x458F00 is v3.43's byte-checked kFn); flat floors are v3.59's warps exactly.
+//
+// v3.61 GX361 (the user's v3.60 QA 15: "It's still hard to Z teleport downwards in the room"; staging/v361_feedback/
+// w4_ghostfx/PLAN.md): the drop she faces is aiming down. Hidden [Gameplay] GhostTeleportEdge (default 1; 0 = v3.60
+// exactly). When the floor she faces is flat and her walk along it ends within 400 u (a railing, a low wall, a ledge),
+// and past it the room's floor map holds a void over a floor 150 u or more below hers that her chest line reaches over
+// (teleport_sim.h GtAimEdge), GtLevelFind warps her down a level onto the floors past the edge (GtLevelCandsMin), proven
+// as every level landing. A gap with her own level again within 300 u past the void: the flat warps first (through walls
+// lands across), the warp down when they find nothing. No exe patch, no new game function.
 
 #include "teleport_sim.h"
 
@@ -235,6 +243,8 @@ static volatile LONG g_gtStairs = 1;
 static int g_gtRoomSt, g_gtStandStep;
 static DWORD g_gtStSaid = 0xFFFFFFFFu;
 static volatile LONG g_gtQSt;
+// v3.61 GX361: down over the edge she faces (hidden [Gameplay] GhostTeleportEdge; 0 = v3.60)
+static volatile LONG g_gtEdge = 1;
 
 typedef struct { const BYTE *t, *w; float pos[3], rad, floorY; int type; } GtFoe;
 enum { GTS_OK, GTS_ENEMY, GTS_SIGHT, GTS_WALL, GTS_RAY, GTS_FLOOR, GTS_LEDGE, GTS_ROOM, GTS_AREA,
@@ -267,7 +277,9 @@ typedef struct {
                                                     //   landing's height over hers (+ up)
     int stFound, stTried, stStand, stRay;           // v3.60 GT360: kind 5 = onto the stairs: the walked candidates, tested;
     float stFar, stRise;                            //   room to stand by a step's test; its ray; the walk's reach and largest
-} GtPlan;                                           //   height change
+                                                    //   height change
+    GtEdge lvEdge;                                  // v3.61 GX361: kind 4 down over the edge she faces (lvEdge.kind GTE_*)
+} GtPlan;
 
 // ---------------------------------------------------------------- the game's queries
 static int GtHeld(int action) { return ((int(__cdecl *)(int, int))0x4F8440)(0, action) != 0; }
@@ -1123,24 +1135,54 @@ static int GtLvLandEx(const float c[3], float out[3], int link)
     return r == GTL_LINKED ? GTS_OK : r == GTL_PENDING ? GTS_PENDING : r == GTL_APART ? GTS_APART : GTS_PROOF;
 }
 static int GtLvLand(const float c[3], float out[3]) { return GtLvLandEx(c, out, GT_LK_LEVEL); }  // v3.59 GT359's
+// v3.61 GX361: the edge she faces, for the log lines: "over the edge she faces (a void from N u ahead, V u of it read, over
+// a floor D u below[, her own level again A u ahead: a gap, after the flat warps])"
+static const char *GtEdgeSay(const GtEdge *e, char *b, size_t nb)
+{
+    char gap[96];
+    gap[0] = 0;
+    if (e->kind == GTE_GAP)
+        _snprintf_s(gap, sizeof gap, _TRUNCATE, ", her own level again %.0f u ahead: a gap, after the flat warps", e->across);
+    _snprintf_s(b, nb, _TRUNCATE, "over the edge she faces (a void from %.0f u ahead, %.0f u of it read, over a floor %.0f u "
+                "below%s)", e->at, e->voidLen, e->drop, gap);
+    return b;
+}
 // The landing on another level along her aim. 1 = *pl holds it (kind 4), 2 = the best one is not known yet (at the press
 // only: the fade starts, the warp decides; nothing worse is taken before it), 0 = none: lw says why when she faces up /
 // down the stairs ("" when the floor ahead is flat or the height is off: the flat warp as v3.58)
-static int GtLevelFind(const float pp[3], float herFloor, float yaw, GtPlan *pl, int atWarp, char *lw, size_t nlw)
+// v3.61 GX361: + the edge she faces (GtAimEdge, [Gameplay] GhostTeleportEdge): a drop is aiming down; late 0 = the search's
+// first try (a stairs aim or a drop), late 1 = after the flat warps found nothing (a gap: her own level again past the void)
+static int GtLevelFind(const float pp[3], float herFloor, float yaw, GtPlan *pl, int atWarp, char *lw, size_t nlw, int late)
 {
     static GtLvCand cand[GT_LV_KEEP];  // (game thread only)
     const float from[3] = { pp[0], herFloor, pp[2] };
     int cnt[GTS_N], aim, n, found, k, tests = 0, r;
     float rise, dist;
-    char list[200];
+    char list[200], ew[160];
+    GtEdge edge;
     lw[0] = 0;
     if (!(g_gtHeight > 0.0f) || !g_gtMap.lv || !g_gtMap.on || !g_gtProofOk || g_gtMapKey != GtRoomKeyNow() || !(g_gtFwd > 0.0f))
         return 0;
     aim = GtAimLevel(&g_gtWorld, from, yaw, &rise, &dist);
     pl->lvRise = rise, pl->lvRiseD = dist;
-    if (!aim) return 0;  // flat ahead: v3.58's warp
+    memset(&edge, 0, sizeof edge);
+    if (!aim && g_gtEdge) GtAimEdge(&g_gtWorld, &g_gtMap, from, yaw, rise, dist, g_gtHeight, &edge);  // v3.61 GX361
+    if (late) {  // v3.61 GX361: the gap's turn (the flat warps found nothing)
+        if (aim || edge.kind != GTE_GAP) return 0;
+        aim = -1;
+    } else if (!aim) {
+        if (edge.kind != GTE_DROP) return 0;  // flat ahead (no drop she faces): v3.58's warp
+        aim = -1;
+    } else {
+        edge.kind = GTE_NONE;  // (a flight she faces: v3.59's aim)
+    }
     pl->lvAim = aim;
-    n = GtLevelCandsEx(&g_gtMap, from, yaw, aim, g_gtHeight, g_gtFwd, cand, GT_LV_KEEP, &found, g_gtStairs != 0);  // v3.60 GT360
+    pl->lvEdge = edge;
+    if (edge.kind != GTE_NONE)  // v3.61 GX361: the floors past the edge (short of the far side of a gap)
+        n = GtLevelCandsMin(&g_gtMap, from, yaw, aim, g_gtHeight, edge.kind == GTE_GAP ? edge.across : g_gtFwd, edge.at, cand,
+                            GT_LV_KEEP, &found, g_gtStairs != 0);
+    else
+        n = GtLevelCandsEx(&g_gtMap, from, yaw, aim, g_gtHeight, g_gtFwd, cand, GT_LV_KEEP, &found, g_gtStairs != 0);  // v3.60 GT360
     pl->lvFound = found;
     memcpy(g_gtThruFrom, from, sizeof g_gtThruFrom);
     memset(cnt, 0, sizeof cnt);
@@ -1163,10 +1205,15 @@ static int GtLevelFind(const float pp[3], float herFloor, float yaw, GtPlan *pl,
         if (r > 0 && r < GTS_N) ++cnt[r];
     }
     pl->lvTried = tests;
-    _snprintf_s(lw, nlw, _TRUNCATE, "%s a level (the floor the way she faces %s %.0f u in %.0f u): %d floor cell(s) %.0f .. %.0f u "
-                "%s hers within %.0f u on the room's floor map (%d level cell(s) in it)%s%s", aim > 0 ? "up" : "down",
-                aim > 0 ? "rises" : "falls", fabsf(rise), dist, found, GT_LV_MIN, g_gtHeight, aim > 0 ? "above" : "below", g_gtFwd,
-                g_gtMap.lvCells, tests ? ", tested " : "", tests ? GtWhyList(cnt, list, sizeof list) : "");
+    if (edge.kind != GTE_NONE)  // v3.61 GX361
+        GtEdgeSay(&edge, ew, sizeof ew);
+    else
+        _snprintf_s(ew, sizeof ew, _TRUNCATE, "the floor the way she faces %s %.0f u in %.0f u", aim > 0 ? "rises" : "falls",
+                    fabsf(rise), dist);
+    _snprintf_s(lw, nlw, _TRUNCATE, "%s a level (%s): %d floor cell(s) %.0f .. %.0f u %s hers within %.0f u on the room's floor "
+                "map (%d level cell(s) in it)%s%s", aim > 0 ? "up" : "down", ew, found, GT_LV_MIN, g_gtHeight,
+                aim > 0 ? "above" : "below", edge.kind == GTE_GAP ? edge.across : g_gtFwd, g_gtMap.lvCells, tests ? ", tested " : "",
+                tests ? GtWhyList(cnt, list, sizeof list) : "");  // v3.61 GX361: ew (was the floor's rise only)
     return 0;
 }
 // No landing on another level was proven though she faced up / down the stairs: the flat warp. Said once a room visit
@@ -1383,7 +1430,7 @@ static int GtFindLanding(const float pp[3], float herFloor, GtPlan *pl, char *wh
     if (faced < 0) {  // v3.44 GT344 (c): no standing enemy she faces: the way she faces (v3.50 TP350: through walls first)
         const float from[3] = { pp[0], herFloor, pp[2] };
         const int n = GtFwdTries(g_gtFwd);
-        char tw[400], sk[224], lw[320], sw[320];  // v3.59 GT359: + lw (up / down a level)  // v3.60 GT360: + sw (the stairs)
+        char tw[400], sk[224], lw[320], sw[320], lw2[320];  // v3.59 GT359: + lw (up / down a level)  // v3.60 GT360: + sw (the stairs)  // v3.61 GX361: + lw2 (a gap's turn)
         int r;
         GtSkipSay(pl, sk, sizeof sk);  // v3.51 TP351
         if (!_finite(yaw))
@@ -1395,7 +1442,7 @@ static int GtFindLanding(const float pp[3], float herFloor, GtPlan *pl, char *wh
         for (k = 0; k < nf; ++k) memcpy(others[k], foe[k].pos, 12);
         g_gtOthersP = (const float (*)[3])others, g_gtNOthers = nf;
         // v3.59 GT359: facing up / down the stairs: a landing on another level first; none proven: the flat warp below
-        if (GtLevelFind(pp, herFloor, yaw, pl, atWarp, lw, sizeof lw) != 0) return 1;  // (pl->pending = r == 2)
+        if (GtLevelFind(pp, herFloor, yaw, pl, atWarp, lw, sizeof lw, 0) != 0) return 1;  // (pl->pending = r == 2)  // v3.61 GX361: + late 0
         GtLvSay(lw);
         // v3.60 GT360: the walk onto the stairs (steps / a ramp off her level along her aim); none proven: the warps below
         if (GtStairFind(pp, herFloor, yaw, pl, atWarp, sw, sizeof sw) != 0) return 1;  // (pl->pending = r == 2)
@@ -1415,10 +1462,15 @@ static int GtFindLanding(const float pp[3], float herFloor, GtPlan *pl, char *wh
             pl->d = sqrtf((pl->at[0] - pp[0]) * (pl->at[0] - pp[0]) + (pl->at[2] - pp[2]) * (pl->at[2] - pp[2]));
             return 1;
         }
+        // v3.61 GX361: a gap she faces (her own level again past a void over a lower floor): the flat warps found nothing, so
+        // down a level past the edge
+        if (GtLevelFind(pp, herFloor, yaw, pl, atWarp, lw2, sizeof lw2, 1) != 0) return 1;  // (pl->pending = r == 2)
+        GtLvSay(lw2);
         *kind = GTN_AHEAD;
         return _snprintf_s(why, nw, _TRUNCATE, "no free floor ahead of her in this room (no standing enemy she faces within %.0f u%s; %d "
-                           "tries from %.0f down to %.0f u, %d door line(s): %s; %s%s%s%s%s)", g_gtRange, sk, n, g_gtFwd, GtFwdDist(g_gtFwd, n - 1),
-                           g_gtExitN, GtWhyList(cnt, list, sizeof list), tw, lw[0] ? "; " : "", lw, sw[0] ? "; " : "", sw), 0;  // v3.51 TP351: + sk  // v3.59 GT359: + lw  // v3.60 GT360: + sw
+                           "tries from %.0f down to %.0f u, %d door line(s): %s; %s%s%s%s%s%s%s)", g_gtRange, sk, n, g_gtFwd, GtFwdDist(g_gtFwd, n - 1),
+                           g_gtExitN, GtWhyList(cnt, list, sizeof list), tw, lw[0] ? "; " : "", lw, sw[0] ? "; " : "", sw,
+                           lw2[0] ? "; " : "", lw2), 0;  // v3.51 TP351: + sk  // v3.59 GT359: + lw  // v3.60 GT360: + sw  // v3.61 GX361: + lw2
     }
     {   // v3.50 TP350 A2: behind the faced enemy only (v3.43's spot rings; its floor read above)
         GtFoe *f = &foe[faced];
@@ -1541,15 +1593,21 @@ static void GtMove(const float pp[3], const GtPlan *pl)  // the warp itself (the
             return;
         }
         if (pl->kind == 4) {  // v3.59 GT359: up / down a level (one LogV line a warp: the heights, the candidates)
+            char aimw[200];  // v3.61 GX361: the aim: the floor she faces (a flight), or the edge she faces
+            if (pl->lvEdge.kind != GTE_NONE)
+                GtEdgeSay(&pl->lvEdge, aimw, sizeof aimw);
+            else
+                _snprintf_s(aimw, sizeof aimw, _TRUNCATE, "the floor the way she faces %s %.0f u in %.0f u", pl->lvAim > 0 ? "rises" :
+                            "falls", fabsf(pl->lvRise), pl->lvRiseD);
             LogV("ghost teleport: %s a level: height (y) from %.0f to %.0f (%.0f u %s), %.0f u off her place; candidates: %d floor "
-                 "cell(s) %.0f .. %.0f u %s hers within %.0f u, %d tested (%d refused first); the floor the way she faces %s %.0f u "
-                 "in %.0f u; proven: her body free, on the room's floor map, walkable from where she stood%s: from (%.0f, %.0f) to "
-                 "(%.0f, %.0f) (the fade began at (%.0f, %.0f)); cooldown %.1f s (warp %d; same room: %d door line(s), box %s)",
+                 "cell(s) %.0f .. %.0f u %s hers within %.0f u, %d tested (%d refused first); %s; proven: her body free, on the "
+                 "room's floor map, walkable from where she stood%s: from (%.0f, %.0f) to (%.0f, %.0f) (the fade began at (%.0f, "
+                 "%.0f)); cooldown %.1f s (warp %d; same room: %d door line(s), box %s)",
                  pl->lvDy > 0.0f ? "up" : "down", pp[1], pl->at[1], fabsf(pl->lvDy), pl->lvDy > 0.0f ? "up" : "down", pl->d,
-                 pl->lvFound, GT_LV_MIN, g_gtHeight, pl->lvAim > 0 ? "above" : "below", g_gtFwd, pl->lvTried, pl->refusedBefore,
-                 pl->lvAim > 0 ? "rises" : "falls", fabsf(pl->lvRise), pl->lvRiseD, pl->stStand ? ", on a step (room to stand 10 u)" : "",
-                 pp[0], pp[2], pl->at[0], pl->at[2],
-                 g_gtFrom[0], g_gtFrom[2], g_gtCoolS, g_gtWarps, g_gtExitN, g_gtBoxOk ? "in" : "unknown");  // v3.60 GT360: + on a step
+                 pl->lvFound, GT_LV_MIN, g_gtHeight, pl->lvAim > 0 ? "above" : "below",
+                 pl->lvEdge.kind == GTE_GAP ? pl->lvEdge.across : g_gtFwd, pl->lvTried, pl->refusedBefore, aimw,
+                 pl->stStand ? ", on a step (room to stand 10 u)" : "", pp[0], pp[2], pl->at[0], pl->at[2],
+                 g_gtFrom[0], g_gtFrom[2], g_gtCoolS, g_gtWarps, g_gtExitN, g_gtBoxOk ? "in" : "unknown");  // v3.60 GT360: + on a step  // v3.61 GX361: aimw
             return;
         }
         if (pl->kind == 5) {  // v3.60 GT360: onto the stairs (one LogV line a warp: the walk, the candidates, the step)
@@ -1680,7 +1738,7 @@ static const char *GtChordWhat(int c, int back)  // the chord line's first words
 static void GtOnChord(int c, const float pp[3])
 {
     const int maskRun = *(volatile const int *)(0x107A1A0 + 4 * 0x10), maskAct = *(volatile const int *)0x107A1A0;
-    char why[640];  // v3.50 TP350: 640 (the through-walls summary)
+    char why[1024];  // v3.50 TP350: 640 (the through-walls summary)  // v3.61 GX361: 1024 (+ the gap's level line)
     float fl;
     GtPlan pl;
     int back = 0, kind = GTN_STATE;
@@ -1729,8 +1787,9 @@ static void GtOnChord(int c, const float pp[3])
         static const char kPend[] = " (the room's floor map is not finished: the warp decides)";  // v3.52 TP352: every kind
         if (pl.kind == 4)  // v3.59 GT359
             LogV("ghost teleport: Run + Action (%s; a later call-off keeps it): Richard's fade out (0.5 s), then %s a level: %.0f u "
-                 "%s, %.0f u off her place%s", GtChordWhat(c, back), pl.lvDy > 0.0f ? "up" : "down", fabsf(pl.lvDy),
-                 pl.lvDy > 0.0f ? "up" : "down", pl.d, pl.pending ? kPend : "");
+                 "%s, %.0f u off her place%s%s", GtChordWhat(c, back), pl.lvDy > 0.0f ? "up" : "down", fabsf(pl.lvDy),
+                 pl.lvDy > 0.0f ? "up" : "down", pl.d, pl.lvEdge.kind != GTE_NONE ? ", over the edge she faces" : "",
+                 pl.pending ? kPend : "");  // v3.61 GX361: + over the edge
         else if (pl.kind == 5)  // v3.60 GT360
             LogV("ghost teleport: Run + Action (%s; a later call-off keeps it): Richard's fade out (0.5 s), then %.0f u ahead the way "
                  "she faces, onto the stairs (%.0f u %s)%s", GtChordWhat(c, back), pl.d, fabsf(pp[1] - pl.at[1]),
@@ -1774,7 +1833,7 @@ static int GtFreeNow(const float p[3])
     static const char *const kKind[6] = { "behind the enemy she faces", "ahead", "through a wall", "out of a wall",
                                           "up or down a level", "onto the stairs" };  // v3.59 GT359: + kind 4  // v3.60 GT360: + 5
     const BYTE *t = NULL;
-    char why[640];
+    char why[1024];  // v3.61 GX361: 1024 (+ the gap's level line)
     float fl, at[3], from[3];
     int tried = 0, guard = 0, k;
     if (!GtCanGo(p, &fl, why, sizeof why)) {  // (an event, a hit, a door, a menu opening: later, while the watch runs)
@@ -1925,7 +1984,7 @@ static void GtTickC(void)
     // v3.50 TP350 (c): the fade-out owns Action: a new press of Action or Check is taken back before the game reads it
     if (g_gtFade.phase == GTF_OUT && play && (GtPressed(0) || GtPressed(0xE))) GtTakeBackFade();
     if (g_gtFade.phase != GTF_IDLE && play) {
-        char why[640];
+        char why[1024];  // v3.61 GX361: 1024 (+ the gap's level line)
         float fl;
         int kind = GTN_STATE;
         if (g_gtFade.phase == GTF_OUT && !GtCanGo(pp, &fl, why, sizeof why)) {
@@ -2099,6 +2158,21 @@ static int GtReadKeys(void)
                     "off (the landings of v3.59: no step off her level)");
         }
     }
+    {   // v3.61 GX361: hidden GhostTeleportEdge: 1 (default; missing or a word = 1) the drop she faces is aiming down; 0 =
+        // v3.60 exactly (said when it changes after the start)
+        char *end = NULL;
+        long v;
+        LONG ed;
+        GetPrivateProfileStringA("Gameplay", "GhostTeleportEdge", "", buf, sizeof buf, g_iniPath);
+        v = buf[0] ? strtol(buf, &end, 10) : 1;
+        ed = GtEdgeKey(buf[0] && end && !*end, (int)v);
+        if (ed != g_gtEdge) {
+            InterlockedExchange(&g_gtEdge, ed);
+            if (g_gtReady)
+                Log("gameplay: [Gameplay] GhostTeleportEdge %d: %s", (int)ed, ed ? "down a level over the edge she faces" :
+                    "off (as v3.60: down a level only facing a falling flight)");
+        }
+    }
     ch = range != g_gtRange || cool != g_gtCoolS || snd != g_gtSound || fwd != g_gtFwd || cone != g_gtCone || thru != g_gtThruOn ||
          behind != g_gtBehindColl;
     g_gtRange = range, g_gtCoolS = cool, g_gtSound = snd, g_gtFwd = fwd, g_gtCone = cone, g_gtThruOn = thru, g_gtBehindColl = behind;
@@ -2180,7 +2254,7 @@ static void GtInstall(void)  // GameplayInstall (after the ini read): no exe pat
         { 0x561CB0, { 0xA1, 0x78, 0x6D, 0x2F, 0x01, 0x85, 0xC0, 0x75, 0x01, 0xC3, 0x8B, 0x4C }, 12 },  // inside solid
         { 0x561CA0, { 0x8B, 0x0D, 0x78, 0x6D, 0x2F, 0x01, 0x33, 0xC0, 0x85, 0xC9, 0x0F, 0x95 }, 12 } };  // tree2 present
     int i, ok = 1, fade = 1, world = 1;
-    char hgt[320];  // v3.59 GT359  // v3.60 GT360: 320 (+ the stairs)
+    char hgt[640];  // v3.59 GT359  // v3.60 GT360: 320 (+ the stairs)  // v3.61 GX361: 640 (+ the edge: 300 at most measured)
     for (i = 0; i < (int)(sizeof kWorld / sizeof kWorld[0]); ++i)
         if (!SiteOk(&kWorld[i])) {
             Log("ghost teleport: %08lX is not the game's code (another mod?): no warp through walls", kWorld[i].va);
@@ -2234,6 +2308,11 @@ static void GtInstall(void)  // GameplayInstall (after the ini read): no exe pat
     sprintf_s(hgt + strlen(hgt), sizeof hgt - strlen(hgt), "; onto the stairs %s", !g_gtStairs ? "off ([Gameplay] "
               "GhostTeleportStairs 0: no step off her level, as v3.59)" : world ? "on (a step or a ramp along her way, walked by her "
               "own rules, or past a wall within 400 u of her floor; room to stand 10 u on a step)" : "OFF (the tree2 queries are not stock)");
+    // v3.61 GX361: down over the edge she faces (hidden GhostTeleportEdge)
+    if (g_gtHeight > 0.0f)
+        sprintf_s(hgt + strlen(hgt), sizeof hgt - strlen(hgt), "; down over the edge she faces %s", !g_gtEdge ? "off ([Gameplay] "
+                  "GhostTeleportEdge 0: as v3.60)" : world ? "on (a railing, a low wall or a ledge within 400 u, a void past it over a "
+                  "floor 150 u or more below that her chest line reaches over)" : "OFF (the tree2 queries are not stock)");
     Log("ghost teleport: %s (%s; %d game functions checked), [Gameplay] GhostTeleport %s; Run + Action together "
         "(within %.0f ms): behind the standing enemy she faces (+-%.0f degrees) within %.0f u%s, else up to %.0f u ahead the way she "
         "faces, through walls %s (onto floor a route of the room reaches), %s, cooldown %.1f s; "  // v3.50 TP350  // v3.59 GT359: + heights

@@ -1878,6 +1878,141 @@ static void Stairs(void)
     s.m->lv = NULL;
 }
 
+// ================================================================ v3.61 GX361: down over the edge she faces
+// The stairwell (TStairwell) seen from its upper floor: the floor over the ground's start (x -2000 .. 2000, z -1500 .. 200,
+// 1000 up) ends at z 200; past it, beside the flight (x -2000 .. -200, z 200 .. 2200), a void down to the ground. She
+// stands on that floor at (-1000, -1000, 0) and faces +z (the void) or -z (more floor). The map is built from the ground
+// (both levels, one part by the flight).
+static void TEdgeScene(TScene *s)
+{
+    TStairwell(s);
+    TMapLv(s);
+    s->her[0] = -1000.0f, s->her[1] = -1000.0f, s->her[2] = 0.0f;
+}
+// teleport.inc's GtLevelFind with the edge (late 0 = the drop at once; late 1 = the gap after the flat warps): 1 = *out
+static int TLevelEdge(TScene *s, float yaw, int late, float out[3], int *aim, GtEdge *e, int *found)
+{
+    static GtLvCand c[GT_LV_KEEP];
+    float rise, dist;
+    int n, k;
+    memset(e, 0, sizeof *e);
+    *found = 0;
+    *aim = GtAimLevel(&s->w, s->her, yaw, &rise, &dist);
+    if (!*aim) GtAimEdge(&s->w, s->m, s->her, yaw, rise, dist, GT_HEIGHT_DEF, e);
+    if (late) {
+        if (*aim || e->kind != GTE_GAP) return 0;
+    } else if (!*aim) {
+        if (e->kind != GTE_DROP) return 0;
+    }
+    if (*aim) return 0;  // (a flight: Heights() tests it)
+    n = GtLevelCandsMin(s->m, s->her, yaw, -1, GT_HEIGHT_DEF, e->kind == GTE_GAP ? e->across : GT_FWD_DEF, e->at, c, GT_LV_KEEP,
+                        found, 1);
+    for (k = 0; k < n && k < GT_LV_TESTS; ++k) {
+        if (!(c[k].d >= e->at) || c[k].ang > GT_LV_CONE * GT_DEG + 1e-4f) return 0;  // (never short of the edge, never off the cone)
+        if (TLvLand(s, c[k].at, out) == TL_OK) return 1;
+    }
+    return 0;
+}
+static void Edges(void)
+{
+    static TScene s;
+    static GtLvCand a[GT_LV_KEEP], b[GT_LV_KEEP];
+    GtEdge e;
+    float out[3], rise, dist;
+    int aim, found, ok, n0, n1, f0, f1, k, same;
+    // 1. why v3.60 refused (the 1714 log, 17:59): facing the drop, the floor she faces is flat and her walk ends at the edge
+    TEdgeScene(&s);
+    aim = GtAimLevel(&s.w, s.her, 0.0f, &rise, &dist);
+    Check(aim == 0 && Near(rise, 0.0f, 0.1f) && dist < 200.0f, "edges: v3.60: facing the drop, the walk ends at the edge, flat (no level warp)");
+    // 2. the drop: a void over the ground, 1000 below
+    ok = GtAimEdge(&s.w, s.m, s.her, 0.0f, rise, dist, GT_HEIGHT_DEF, &e);
+    printf("  (the drop: kind %d at %.0f, void %.0f, depth %.0f, across %.0f)\n", ok, e.at, e.voidLen, e.drop, e.across);
+    Check(ok == GTE_DROP && e.kind == GTE_DROP && Near(e.drop, 1000.0f, 1.0f) && e.voidLen >= GT_EDGE_VOID && e.across == 0.0f &&
+          e.at > dist && e.at < 240.0f, "edges: facing the drop: down over the edge (a void over the ground 1000 below)");
+    ok = TLevelEdge(&s, 0.0f, 0, out, &aim, &e, &found);
+    printf("  (down over the edge: ok %d found %d at %.0f %.0f %.0f)\n", ok, found, out[0], out[1], out[2]);
+    Check(ok == 1 && Near(out[1], 0.0f, 0.5f) && out[2] >= 200.0f && TDistXZ(out, s.her) <= GT_FWD_DEF && fabsf(out[0] + 1000.0f) < 500.0f &&
+          !TSolidAt(&s.t, out[0], out[1] - 60.0f, out[2]),
+          "edges: down a level onto the ground past the edge (never under the floor she stood on, never in geometry)");
+    // 3. a railing (100 high) on the edge: her walk ends at it, her chest line reaches over it: the same drop
+    TEdgeScene(&s);
+    {
+        TBox *r = &s.t.b[s.t.nb++];
+        r->x0 = -2000.0f, r->x1 = -200.0f, r->z0 = 160.0f, r->z1 = 200.0f, r->y0 = -1100.0f, r->y1 = -1000.0f;
+    }
+    aim = GtAimLevel(&s.w, s.her, 0.0f, &rise, &dist);
+    ok = GtAimEdge(&s.w, s.m, s.her, 0.0f, rise, dist, GT_HEIGHT_DEF, &e);
+    Check(aim == 0 && ok == GTE_DROP && TLevelEdge(&s, 0.0f, 0, out, &aim, &e, &found) == 1 && Near(out[1], 0.0f, 0.5f) && out[2] >= 200.0f,
+          "edges: a railing on the edge: down over it");
+    // 4. a wall (400 high) on the edge: no edge (she cannot see over it; the flat warps as v3.60)
+    s.t.b[s.t.nb - 1].y0 = -1400.0f;
+    aim = GtAimLevel(&s.w, s.her, 0.0f, &rise, &dist);
+    ok = GtAimEdge(&s.w, s.m, s.her, 0.0f, rise, dist, GT_HEIGHT_DEF, &e);
+    Check(aim == 0 && ok == GTE_NONE && e.kind == GTE_NONE && TLevelEdge(&s, 0.0f, 0, out, &aim, &e, &found) == 0,
+          "edges: a wall on the edge: no edge (the flat warps)");
+    // 5. facing along her floor (-z): the walk goes the whole way: no edge
+    TEdgeScene(&s);
+    aim = GtAimLevel(&s.w, s.her, 3.14159265f, &rise, &dist);
+    Check(aim == 0 && Near(dist, 400.0f, 0.1f) && GtAimEdge(&s.w, s.m, s.her, 3.14159265f, rise, dist, GT_HEIGHT_DEF, &e) == GTE_NONE,
+          "edges: facing along her floor: no edge");
+    // 6. a low obstacle on her own floor (a crate): her level goes on past it: no edge
+    {
+        TBox *r = &s.t.b[s.t.nb++];
+        r->x0 = -1100.0f, r->x1 = -900.0f, r->z0 = -300.0f, r->z1 = -200.0f, r->y0 = -1100.0f, r->y1 = -1000.0f;
+    }
+    aim = GtAimLevel(&s.w, s.her, 3.14159265f, &rise, &dist);
+    Check(aim == 0 && dist < 300.0f && GtAimEdge(&s.w, s.m, s.her, 3.14159265f, rise, dist, GT_HEIGHT_DEF, &e) == GTE_NONE,
+          "edges: a crate on her floor: her level goes on past it: no edge");
+    // 7. a gap: her level again 180 u past the edge (a plate from z 380): GTE_GAP (after the flat warps), its landing short of
+    //    the far side; a slot of 60 u: no edge
+    TStairwell(&s);
+    TPlate(&s.t, -2000.0f, -200.0f, 380.0f, 2200.0f, -1000.0f);
+    TMapLv(&s);
+    s.her[0] = -1000.0f, s.her[1] = -1000.0f, s.her[2] = 0.0f;
+    aim = GtAimLevel(&s.w, s.her, 0.0f, &rise, &dist);
+    ok = GtAimEdge(&s.w, s.m, s.her, 0.0f, rise, dist, GT_HEIGHT_DEF, &e);
+    printf("  (the gap: kind %d at %.0f, void %.0f, across %.0f)\n", ok, e.at, e.voidLen, e.across);
+    Check(aim == 0 && ok == GTE_GAP && e.across > 380.0f && e.across < 450.0f, "edges: a gap (her level again past the void): after the flat warps");
+    Check(TLevelEdge(&s, 0.0f, 0, out, &aim, &e, &found) == 0, "edges: a gap: no warp down at the search's first try");
+    ok = TLevelEdge(&s, 0.0f, 1, out, &aim, &e, &found);
+    Check(ok == 1 && Near(out[1], 0.0f, 0.5f) && out[2] >= 200.0f && out[2] <= 380.0f,
+          "edges: a gap, the flat warps found nothing: down into it, short of the far side");
+    TStairwell(&s);
+    TPlate(&s.t, -2000.0f, -200.0f, 260.0f, 2200.0f, -1000.0f);
+    TMapLv(&s);
+    s.her[0] = -1000.0f, s.her[1] = -1000.0f, s.her[2] = 0.0f;
+    aim = GtAimLevel(&s.w, s.her, 0.0f, &rise, &dist);
+    Check(aim == 0 && GtAimEdge(&s.w, s.m, s.her, 0.0f, rise, dist, GT_HEIGHT_DEF, &e) == GTE_NONE, "edges: a slot of 60 u: no edge");
+    // 8. the reach: a drop deeper than GhostTeleportHeight: no edge; the collision cannot answer: no edge
+    TEdgeScene(&s);
+    aim = GtAimLevel(&s.w, s.her, 0.0f, &rise, &dist);
+    Check(GtAimEdge(&s.w, s.m, s.her, 0.0f, rise, dist, 900.0f, &e) == GTE_NONE, "edges: a drop deeper than the reach: no edge");
+    s.t.unknown = 1;
+    Check(GtAimEdge(&s.w, s.m, s.her, 0.0f, rise, dist, GT_HEIGHT_DEF, &e) == GTE_NONE, "edges: the chest line cannot answer: no edge");
+    s.t.unknown = 0;
+    // 9. a flight she faces stays GtAimLevel's; a walk that went the whole way or a bad input: no edge
+    Check(GtAimEdge(&s.w, s.m, s.her, 0.0f, 80.0f, 160.0f, GT_HEIGHT_DEF, &e) == GTE_NONE &&
+          GtAimEdge(&s.w, s.m, s.her, 0.0f, 0.0f, 400.0f, GT_HEIGHT_DEF, &e) == GTE_NONE &&
+          GtAimEdge(&s.w, s.m, s.her, NAN, 0.0f, 160.0f, GT_HEIGHT_DEF, &e) == GTE_NONE &&
+          GtAimEdge(&s.w, NULL, s.her, 0.0f, 0.0f, 160.0f, GT_HEIGHT_DEF, &e) == GTE_NONE, "edges: a flight, a full walk, bad input: no edge");
+    // 10. on the ground facing the flight: up as v3.59 (the edge is never asked); down from the landing facing the flight
+    //     as v3.59 too
+    TStairwell(&s);
+    TMapLv(&s);
+    Check(GtAimLevel(&s.w, s.her, 0.0f, &rise, &dist) == 1, "edges: on the ground facing the flight: up (v3.59)");
+    // 11. GtLevelCandsMin with minD 0 = GtLevelCandsEx; with minD every candidate is past it and in the cone
+    n0 = GtLevelCandsEx(s.m, s.her, 0.0f, 1, 1700.0f, 800.0f, a, GT_LV_KEEP, &f0, 1);
+    n1 = GtLevelCandsMin(s.m, s.her, 0.0f, 1, 1700.0f, 800.0f, 0.0f, b, GT_LV_KEEP, &f1, 1);
+    for (k = 0, same = n0 == n1 && f0 == f1; same && k < n0; ++k) same &= a[k].id == b[k].id;
+    Check(same && n0 > 0, "edges: GtLevelCandsMin with minD 0 is GtLevelCandsEx exactly");
+    n1 = GtLevelCandsMin(s.m, s.her, 0.0f, 1, 1700.0f, 800.0f, 300.0f, b, GT_LV_KEEP, &f1, 1);
+    for (k = 0, ok = n1 > 0; k < n1; ++k) ok &= b[k].d >= 300.0f && b[k].ang <= GT_LV_CONE * GT_DEG + 1e-4f;
+    Check(ok && f1 < f0, "edges: minD 300: every candidate 300 u or more away, inside the cone");
+    // 12. the key: missing = on, 0 = off, any other number = on
+    Check(GtEdgeKey(0, 0) == 1 && GtEdgeKey(1, 0) == 0 && GtEdgeKey(1, 1) == 1 && GtEdgeKey(1, -3) == 1, "edges: [Gameplay] GhostTeleportEdge");
+    s.m->lv = NULL;
+}
+
 int main(int argc, char **argv)
 {
     static const int kHz[4] = { 30, 60, 120, 144 };
@@ -1903,6 +2038,7 @@ int main(int argc, char **argv)
     FreeWatch();
     Heights();  // v3.59 GT359
     Stairs();   // v3.60 GT360
+    Edges();    // v3.61 GX361
     printf("%s: %d of %d checks passed\n", g_fail ? "FAILED" : "PASSED", g_n - g_fail, g_n);
     return g_fail ? 1 : 0;
 }

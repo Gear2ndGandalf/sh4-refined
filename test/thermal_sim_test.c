@@ -9,7 +9,11 @@
 //    none while it stands or shuffles; the print's place, turn and side); 4. the final boss: the Conjoined Bodies' cold parts
 //    (ThColdScan over a model laid out as the game's file; --bodies <enemy_killer_last.bin> checks the real one) and its
 //    soul fire's anchor (ThBodiesAnchor).
+// v3.61 TS361 (staging/v361_feedback/w3_thermal/PLAN.md): 5. the print atlas (each shape's parts, size, hot middle, fade
+//    levels, palette, mips, quad corners, toe-out, the bone scale); 6. the pause's closing frame (ThCopyDrawnNow).
+//    --atlas <file> writes the atlas for tools\ts361_prints_mockup.py.
 // Build and run: test\build_thermal_test.cmd (cl /O2 x86, as build.cmd).
+#define _CRT_SECURE_NO_WARNINGS  // v3.61 TS361: the messages' sprintf, the dumps' fopen
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -417,6 +421,320 @@ static void TestBoss(void)
     Check(TH_BODIES_VA == 0x0FD0FD0u && TH_COLD_SLOT == 0 && TH_METAL_HEAT < 0.5f && TH_METAL_ALPHA < 0.5f, "the Bodies' global, the metal faintly warm");
     printf("boss: cold parts and the soul fire's anchor checked\n");
 }
+// v3.61 TS361 (QA 8): the print atlas. A grid sample of each shape's field over its rect (2 samples a texel), its
+// connected parts above a faint heat, its extent, where it is hottest.
+#define TA_G (2 * TPA_CELL)
+static float g_taF[TA_G * TA_G];
+static int g_taL[TA_G * TA_G];
+static void TaSample(int s)
+{
+    const TpArt *d = &kTpArt[s];
+    int x, y;
+    for (y = 0; y < TA_G; ++y)
+        for (x = 0; x < TA_G; ++x)
+            g_taF[y * TA_G + x] = TpaField(s, d->a0 + (x + 0.5f) / TA_G * (d->a1 - d->a0), d->b0 + (y + 0.5f) / TA_G * (d->b1 - d->b0));
+}
+static int TaParts(float th)  // 4-connected parts of field > th (an explicit stack: no recursion)
+{
+    static int st[TA_G * TA_G];
+    int i, n = 0;
+    for (i = 0; i < TA_G * TA_G; ++i) g_taL[i] = 0;
+    for (i = 0; i < TA_G * TA_G; ++i) {
+        int sp = 0;
+        if (g_taF[i] <= th || g_taL[i]) continue;
+        g_taL[i] = ++n, st[sp++] = i;
+        while (sp) {
+            const int c = st[--sp], x = c % TA_G, y = c / TA_G;
+            const int nb[4] = { x > 0 ? c - 1 : -1, x < TA_G - 1 ? c + 1 : -1, y > 0 ? c - TA_G : -1, y < TA_G - 1 ? c + TA_G : -1 };
+            int k;
+            for (k = 0; k < 4; ++k)
+                if (nb[k] >= 0 && g_taF[nb[k]] > th && !g_taL[nb[k]]) g_taL[nb[k]] = n, st[sp++] = nb[k];
+        }
+    }
+    return n;
+}
+static void TaExtent(int s, float th, float *len, float *wid)  // along / across (shape units) of field > th
+{
+    const TpArt *d = &kTpArt[s];
+    int x, y, x0 = TA_G, x1 = -1, y0 = TA_G, y1 = -1;
+    for (y = 0; y < TA_G; ++y)
+        for (x = 0; x < TA_G; ++x)
+            if (g_taF[y * TA_G + x] > th) {
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+            }
+    *len = x1 < 0 ? 0.0f : (float)(x1 - x0 + 1) / TA_G * (d->a1 - d->a0);
+    *wid = y1 < 0 ? 0.0f : (float)(y1 - y0 + 1) / TA_G * (d->b1 - d->b0);
+}
+static unsigned int *g_taAtlas;
+static float TaV(unsigned int t) { return (float)(t >> 24) / 255.0f * TPA_VMAX; }  // a texel's V (from its alpha)
+static void TestAtlas(void)
+{
+    static const int kParts[TPS_N] = { 1, 2, 2, 6, 8, 9, 1, 1 };  // the oval; the boot's sole + heel; Eileen's sole + heel tip;
+    // the bare foot's heel-arch-ball + 5 toes; the hand's palm (its pads, the thumb's and two fingers' near joints) + 2 near
+    // joints + 4 fingertips + the thumb's tip;
+    // the paw's pad + 4 toes + 4 claws; the smear; the wheel's strip
+    static const float kLen[TPS_N][2] = { { 40, 46 }, { 58, 68 }, { 40, 50 }, { 44, 52 }, { 52, 62 }, { 20, 30 }, { 52, 66 }, { 26, 31 } };
+    static const char *const kWhat[TPS_N] = { "oval", "boot", "Eileen's shoe", "bare foot", "hand", "paw", "smear", "wheel" };
+    float field[TPA_CELL * TPA_CELL];
+    unsigned int *m1, *m2;
+    int s, l, x, y, ok, n;
+    char msg[200];
+    Check(TPA_W == 256 && TPA_H == 512 && (TPA_CELL >> (TPA_MIPS - 1)) == 8, "the atlas: 256 x 512, 4 levels x 8 shapes of 64, mips down to 8-texel cells");
+    for (s = 0; s < TPS_N; ++s) {
+        const TpArt *d = &kTpArt[s];
+        float len, wid, hot = 0.0f;
+        int pad = 1, hx = 0, hy = 0;
+        Check(d->n >= 1 && d->n <= TPA_PRIM_MAX && d->a1 > d->a0 && d->b1 > d->b0, "a shape's parts and rect");
+        TaSample(s);
+        for (y = 0; y < TA_G; ++y)
+            for (x = 0; x < TA_G; ++x) {
+                const float f = g_taF[y * TA_G + x];
+                if ((x < 2 * TPA_PAD || y < 2 * TPA_PAD || x >= TA_G - 2 * TPA_PAD || y >= TA_G - 2 * TPA_PAD) && f > 0.0f) pad = 0;
+                if (f > hot) hot = f, hx = x, hy = y;
+            }
+        sprintf(msg, "%s: no heat within %d texels of its cell's border (no bleeding, also in the mips)", kWhat[s], TPA_PAD);
+        Check(pad, msg);
+        n = TaParts(0.04f);
+        sprintf(msg, "%s: %d separate part(s) (%d expected)", kWhat[s], n, kParts[s]);
+        Check(n == kParts[s], msg);
+        TaExtent(s, 0.04f, &len, &wid);
+        sprintf(msg, "%s: %.1f u long (%.0f .. %.0f), %.1f wide", kWhat[s], len, kLen[s][0], kLen[s][1], wid);
+        Check(len >= kLen[s][0] && len <= kLen[s][1] && wid > 3.0f && wid < 1.25f * len, msg);
+        printf("  %-14s %d part(s), %.1f x %.1f u, hottest %.2f at a %.1f b %.1f\n", kWhat[s], n, len, wid, hot,
+               d->a0 + (hx + 0.5f) / TA_G * (d->a1 - d->a0), d->b0 + (hy + 0.5f) / TA_G * (d->b1 - d->b0));
+        Check(hot > 0.6f && hot <= 1.0f, "a print's hottest part");
+    }
+    // the hot middle: each part is hottest at its middle and 0.55 x k at its rim (a pad of the paw: centre vs near its rim)
+    {
+        const TpPrim *q = &kTpArt[TPS_PAW].p[0];
+        const float c = TpaPrimHeat(q, q->a0, q->b0, 0.6f), r = TpaPrimHeat(q, q->a0 + q->r0 * 0.85f, q->b0, 0.6f);
+        Check(fabsf(c - q->k) < 1e-4f && r < 0.75f * c && r > 0.4f * c, "a part: its middle k, cooler toward its rim");
+        Check(TpaPrimHeat(q, q->a0 + q->r0 + 1.0f, q->b0, 0.6f) == 0.0f, "nothing beyond its rim's soft edge");
+    }
+    Check(TpaField(TPS_BOOT, 13.0f, 0.0f) > TpaField(TPS_BOOT, -10.5f, 0.0f), "the boot: no heat between the heel and the sole (the instep)");
+    Check(TpaField(TPS_BOOT, -10.5f, 0.0f) == 0.0f, "the boot's instep gap");
+    Check(TpaField(TPS_BARE, -2.0f, -8.0f) == 0.0f && TpaField(TPS_BARE, -2.0f, 4.5f) > 0.3f, "the bare foot: the inner arch lifts off, the outer touches");
+    Check(TpaField(TPS_BARE, 19.2f, -6.8f) > TpaField(TPS_BARE, 14.4f, 10.1f), "the big toe hotter than the little toe");
+    // the tread: a groove line is cooler than the sole beside it
+    Check(TpaField(TPS_BOOT, 4.2f * 3.0f, 0.0f) < 0.85f * TpaField(TPS_BOOT, 4.2f * 3.5f, 0.0f), "the boot's tread grooves");
+    // the fade levels: the rim goes first, the middle last; the middle cools
+    g_taAtlas = (unsigned int *)malloc(sizeof(unsigned int) * TPA_W * TPA_H);
+    if (!g_taAtlas) { Check(0, "memory"); return; }
+    TpaBuild(g_taAtlas, field);
+    ok = 1;
+    for (s = 0; s < TPS_N; ++s) {
+        int area[TPA_LEVELS], sub = 1;
+        float vmax[TPA_LEVELS];
+        for (l = 0; l < TPA_LEVELS; ++l) {
+            area[l] = 0, vmax[l] = 0.0f;
+            for (y = 0; y < TPA_CELL; ++y)
+                for (x = 0; x < TPA_CELL; ++x) {
+                    const float v = TaV(g_taAtlas[(s * TPA_CELL + y) * TPA_W + l * TPA_CELL + x]);
+                    const float v0 = TaV(g_taAtlas[(s * TPA_CELL + y) * TPA_W + x]);
+                    if (v > 0.01f) ++area[l];
+                    if (v > vmax[l]) vmax[l] = v;
+                    if (v > 0.01f && !(v0 > 0.01f)) sub = 0;
+                }
+        }
+        for (l = 1; l < TPA_LEVELS; ++l)
+            if (!(area[l] < area[l - 1]) || !(vmax[l] < vmax[l - 1])) ok = 0;
+        sprintf(msg, "%s: the area at the four levels %d > %d > %d > %d (> 0), only where the fresh print was", kWhat[s], area[0], area[1],
+                area[2], area[3]);
+        Check(area[3] > 0 && sub && area[3] < area[0] / 2, msg);
+    }
+    Check(ok, "every shape: smaller and cooler at each level");
+    {   // the fresh print's hottest texel orange-yellow, the last level's red / purple
+        float c0[3], c3[3];
+        TpaPalette(TpaFade(1.0f, 0.0f), c0);
+        TpaPalette(TpaFade(1.0f, 0.75f), c3);
+        Check(c0[0] > 0.99f && c0[1] > 0.45f && c0[1] < 0.8f && c0[2] < 0.15f, "a fresh print's middle: orange to yellow (the palette at 0.72)");
+        Check(c3[0] > 0.3f && c3[1] < 0.1f && c3[1] < c0[1], "an old print's middle: cooled to red / purple");
+        Check(TpaFade(0.30f, 0.5f) == 0.0f && TpaFade(0.30f, 0.0f) > 0.0f, "a rim (field 0.30) is gone by half the life, the middle (1.0) stays");
+    }
+    {   // the palette: black at 0 (adds nothing), the FXX_HEAT stops, brighter as it heats
+        float c[3], lum = -1.0f;
+        int k, mono = 1;
+        TpaPalette(0.0f, c);
+        Check(c[0] == 0.0f && c[1] == 0.0f && c[2] == 0.0f && TpaTexelOf(0.0f) == 0u, "no heat: a black texel (nothing added)");
+        TpaPalette(0.64f, c);
+        Check(fabsf(c[0] - 1.0f) < 1e-4f && fabsf(c[1] - 0.42f) < 1e-4f && fabsf(c[2] - 0.02f) < 1e-4f, "0.64: FXX_HEAT's orange (TP_HEAT's old colour)");
+        for (k = 0; k <= 40; ++k) {
+            float l2;
+            TpaPalette(TPA_VMAX * (float)k / 40.0f, c);
+            l2 = 0.299f * c[0] + 0.587f * c[1] + 0.114f * c[2];
+            if (l2 < lum - 1e-4f) mono = 0;
+            lum = l2;
+        }
+        Check(mono, "the palette brightens with the heat (up to a fresh print's middle)");
+    }
+    // the mips: a cell's border stays empty in the first two (pad 2 and 1 texels)
+    m1 = (unsigned int *)malloc(sizeof(unsigned int) * TPA_W * TPA_H / 4);
+    m2 = (unsigned int *)malloc(sizeof(unsigned int) * TPA_W * TPA_H / 16);
+    if (m1 && m2) {
+        int clean = 1;
+        TpaHalve(g_taAtlas, TPA_W, TPA_H, m1);
+        TpaHalve(m1, TPA_W / 2, TPA_H / 2, m2);
+        for (y = 0; y < TPA_H / 4; ++y)
+            for (x = 0; x < TPA_W / 4; ++x)
+                if ((x % (TPA_CELL / 4) == 0 || x % (TPA_CELL / 4) == TPA_CELL / 4 - 1 || y % (TPA_CELL / 4) == 0 ||
+                     y % (TPA_CELL / 4) == TPA_CELL / 4 - 1) && m2[y * (TPA_W / 4) + x])
+                    clean = 0;
+        Check(clean, "mip 2 (16-texel cells): every cell's border texel empty");
+        {
+            const unsigned int q[4] = { 0x10203040u, 0x10203040u, 0x30405060u, 0x30405060u };
+            unsigned int o;
+            TpaHalve(q, 2, 2, &o);
+            Check(o == 0x20304050u, "a 2 x 2 block averaged per channel");
+        }
+    }
+    free(m1);
+    free(m2);
+    // the levels' cross-fade
+    {
+        int l0, l1, l0b, l1b;
+        float w0, w1, w0b, w1b, u;
+        int sum = 1;
+        for (u = 0.0f; u < 0.749f; u += 0.01f) {
+            TpaLevelMix(u, &l0, &w0, &l1, &w1);
+            if (fabsf(w0 + w1 - 1.0f) > 1e-4f || l1 != l0 + 1) sum = 0;
+        }
+        Check(sum, "before the last level: two neighbouring levels, weights summing to 1");
+        TpaLevelMix(0.25f - 1e-5f, &l0, &w0, &l1, &w1);
+        TpaLevelMix(0.25f + 1e-5f, &l0b, &w0b, &l1b, &w1b);
+        Check(l1 == 1 && w1 > 0.999f && l0b == 1 && w0b > 0.999f, "no jump at a level's edge");
+        TpaLevelMix(0.875f, &l0, &w0, &l1, &w1);
+        Check(l0 == 3 && l1 == -1 && fabsf(w0 - 0.5f) < 1e-4f && w1 == 0.0f, "the last level fades out");
+        TpaLevelMix(1.0f, &l0, &w0, &l1, &w1);
+        Check(l0 == 3 && w0 == 0.0f, "gone at the end of its life");
+        TpaLevelMix(0.0f, &l0, &w0, &l1, &w1);
+        Check(l0 == 0 && w0 == 1.0f && w1 == 0.0f, "a fresh print: level 0 only");
+    }
+    {   // the quad's corners: the cell's rect, the atlas column of the level, the row of the shape
+        float a, b, u, v;
+        TpaCorner(TPS_PAW, 2, 0, &a, &b, &u, &v);
+        Check(a == kTpArt[TPS_PAW].a0 && b == kTpArt[TPS_PAW].b0 && u == 0.5f && v == (float)TPS_PAW / TPS_N, "corner 0: (a0, b0), the cell's top left");
+        TpaCorner(TPS_PAW, 2, 2, &a, &b, &u, &v);
+        Check(a == kTpArt[TPS_PAW].a1 && b == kTpArt[TPS_PAW].b1 && u == 0.75f && v == (float)(TPS_PAW + 1) / TPS_N, "corner 2: (a1, b1), its bottom right");
+        TpaCorner(99, 0, 1, &a, &b, &u, &v);
+        Check(a == kTpArt[TPS_OVAL].a1 && v == 0.0f, "an unknown shape: the oval");
+        {   // a texel's centre: the shape point the quad maps it to
+            float ta, tb;
+            TpaCellAB(TPS_BOOT, 0.0f, 0.0f, &ta, &tb);
+            Check(fabsf(ta - (kTpArt[TPS_BOOT].a0 + 0.5f / TPA_CELL * (kTpArt[TPS_BOOT].a1 - kTpArt[TPS_BOOT].a0))) < 1e-4f, "a texel centre's place");
+        }
+    }
+    {   // the toes turned out toward the print's side; the scale from a bone matrix
+        float ox, oz;
+        TpToeOut(1.0f, 0.0f, 1, TP_TOE_OUT, &ox, &oz);
+        Check(fabsf(ox * ox + oz * oz - 1.0f) < 1e-4f && oz > 0.1f && oz < 0.15f, "side +1: turned 7 degrees toward +out");
+        TpToeOut(1.0f, 0.0f, -1, TP_TOE_OUT, &ox, &oz);
+        Check(oz < -0.1f && oz > -0.15f, "side -1: the mirror");
+        Check(TpToeOutDeg(TPS_BOOT) == TP_TOE_OUT && TpToeOutDeg(TPS_BARE) == TP_TOE_OUT && TpToeOutDeg(TPS_PAW) == 0.0f && TpToeOutDeg(TPS_WHEEL) == 0.0f,
+              "feet turn out; paws, hands, smears and wheels do not");
+    }
+    {
+        float m[16];
+        memset(m, 0, sizeof m);
+        m[0] = m[5] = m[10] = 1.0f, m[15] = 1.0f;
+        Check(fabsf(TpBoneScale(m) - 1.0f) < 1e-5f, "an unscaled bone: x1");
+        m[0] = m[5] = m[10] = 1.3f;
+        Check(fabsf(TpBoneScale(m) - 1.3f) < 1e-5f, "a monster drawn x1.3: its prints x1.3");
+        m[0] = m[5] = m[10] = 0.01f;
+        Check(TpBoneScale(m) == 1.0f, "an insane scale: the table's size");
+        m[0] = (float)sqrt(-1.0);
+        Check(TpBoneScale(m) == 1.0f, "a NaN: the table's size");
+    }
+    printf("atlas: every shape's parts, size, fade levels, palette, mips and quad checked\n");
+}
+
+// v3.61 TS361 (QA 9): the frame that closes the pause drew the frozen copy at its start; its scene pass reads END (3)
+static void TestUnpause(void)
+{
+    Check(ThCopyDrawnNow(TH_PIC_SHOW, 5, 9), "SHOW: the copy is drawn at every frame's start");
+    Check(ThCopyDrawnNow(TH_PIC_END, 9, 9), "END with the copy drawn this frame (the pause closed in it): drawn, no second filter");
+    Check(!ThCopyDrawnNow(TH_PIC_END, 8, 9), "END, the copy not drawn this frame (it was already dropped): a live frame");
+    Check(!ThCopyDrawnNow(0, 9, 9) && !ThCopyDrawnNow(1, 9, 9), "NONE / TAKE: live frames");
+    Check(TH_PIC_SHOW == 2 && TH_PIC_END == 3, "gRenderCaptureState's SHOW 2 / END 3 (SH4Decomp include/system.h)");
+    printf("unpause: the closing frame's copy rule checked\n");
+}
+
+// v3.61 TS361 (LOGCHECK_v360: all prints by stride, on a line): a stride print under the limb that is down
+static void TestAnchor(void)
+{
+    float clear[4] = { 3.0f, 30.0f, 1.0f, 25.0f };
+    int ok[4] = { 1, 1, 1, 1 };
+    TpLimbDiag d;
+    Check(TpPickLimb(clear, ok, 4, -1) == 2, "the lowest tip (the planted paw)");
+    Check(TpPickLimb(clear, ok, 4, 2) == 0, "printed there last: the other one about as low (within 6 u)");
+    clear[0] = 12.0f;
+    Check(TpPickLimb(clear, ok, 4, 2) == 2, "printed there last, but no other one is down: the same limb again");
+    ok[2] = 0;
+    Check(TpPickLimb(clear, ok, 4, -1) == 0, "an unusable bone (far from its body) is never picked");
+    ok[0] = ok[1] = ok[3] = 0;
+    Check(TpPickLimb(clear, ok, 4, -1) == -1, "none usable: -1 (the v3.60 line)");
+    {   // a walk: two feet, one up and one down in turn: the prints alternate and lie under the planted foot
+        float c2[2];
+        int o2[2] = { 1, 1 }, last = -1, k, alt = 1;
+        for (k = 0; k < 8; ++k) {
+            const int down = k & 1;
+            int pick;
+            c2[down] = 0.5f, c2[!down] = 14.0f;
+            pick = TpPickLimb(c2, o2, 2, last);
+            if (pick != down || (last >= 0 && pick == last)) alt = 0;
+            last = pick;
+        }
+        Check(alt, "a walk: each stride print under the foot that is down, left / right in turn");
+        c2[0] = 0.4f, c2[1] = 2.0f;  // both down (standing, a shuffle): they still alternate
+        Check(TpPickLimb(c2, o2, 2, 0) == 1 && TpPickLimb(c2, o2, 2, 1) == 0, "both feet down: they alternate");
+    }
+    {   // the player's print ahead of the ankle by the shape's ankle place (TpLimbPlace with no base: along the walk)
+        const float ank[3] = { 100.0f, 0.0f, 0.0f }, root[3] = { 100.0f, 0.0f, -10.0f };
+        float cx, cz, fx, fz;
+        int side;
+        Check(TpLimbPlace(ank, NULL, root, 0.0f, 1.0f, TpAnkleA(TPS_BOOT), 1.0f, &cx, &cz, &fx, &fz, &side) && fabsf(cz - 16.0f) < 1e-4f &&
+              fabsf(cx - 100.0f) < 1e-4f, "Henry's print 16 u ahead of his ankle bone (the ankle over the heel block's front)");
+        Check(TpAnkleA(TPS_HEEL) > TpAnkleA(TPS_BOOT) && TpAnkleA(TPS_BARE) < 0.0f, "Eileen's ankle place nearer her print's middle");
+        Check(TpAnkleA(TPS_BOOT) >= kTpArt[TPS_BOOT].p[3].a0 - kTpArt[TPS_BOOT].p[3].r0 &&
+              TpAnkleA(TPS_BOOT) <= kTpArt[TPS_BOOT].p[3].a1 + kTpArt[TPS_BOOT].p[3].r0 && TpAnkleA(TPS_BOOT) < kTpArt[TPS_BOOT].p[2].a0,
+              "the boot's ankle place over its heel block, behind its sole");
+    }
+    memset(&d, 0, sizeof d);
+    TpDiagAdd(&d, 4.0f, 0);
+    TpDiagAdd(&d, -2.0f, 0);
+    TpDiagAdd(&d, 9.0f, 1);
+    TpDiagAdd(&d, (float)sqrt(-1.0), 0);
+    Check(d.frames == 2 && d.away == 1 && d.lo == -2.0f && d.hi == 4.0f, "the limb rule's facts: frames read, far ones, the tips' range");
+    printf("anchor: the stride prints' limb pick and the limb rule's facts checked\n");
+}
+
+// --atlas <file>: the atlas' base level (TPA_W x TPA_H texels, BGRA bytes, rows top down) and <file>.txt (each shape's
+// rect, each gait's shape and scale, the fade constants) for tools\ts361_prints_mockup.py
+static int AtlasDump(const char *path)
+{
+    static unsigned int atlas[TPA_W * TPA_H];
+    float field[TPA_CELL * TPA_CELL];
+    char tp[600];
+    FILE *f;
+    int s, i;
+    TpaBuild(atlas, field);
+    if ((f = fopen(path, "wb")) == NULL) return 1;
+    fwrite(atlas, sizeof atlas, 1, f);
+    fclose(f);
+    sprintf(tp, "%s.txt", path);
+    if ((f = fopen(tp, "w")) == NULL) return 1;
+    fprintf(f, "atlas %d %d %d %d %d\n", TPA_W, TPA_H, TPA_CELL, TPA_LEVELS, TPS_N);
+    for (s = 0; s < TPS_N; ++s)
+        fprintf(f, "art %d %.3f %.3f %.3f %.3f %.2f %.2f\n", s, kTpArt[s].a0, kTpArt[s].a1, kTpArt[s].b0, kTpArt[s].b1, TpToeOutDeg(s),
+                TpShapeSide(s));
+    for (i = 0; i < TP_GAITS; ++i) fprintf(f, "gait %d %d %.3f %.1f\n", kTpGait[i].type, kTpGait[i].shape, kTpGait[i].sc, kTpGait[i].step);
+    fclose(f);
+    printf("the atlas written to %s (%d x %d) and %s\n", path, TPA_W, TPA_H, tp);
+    return 0;
+}
+
 // --bodies <enemy_killer_last.bin>: the real Bodies model (container entry 6): its cold parts must be parts 0 .. 10
 static int Bodies(const char *path)
 {
@@ -470,6 +788,7 @@ int main(int argc, char **argv)
 {
     if (argc == 3 && !strcmp(argv[1], "--dump")) return Dump(argv[2]);
     if (argc == 3 && !strcmp(argv[1], "--bodies")) return Bodies(argv[2]);  // v3.60 TS360
+    if (argc == 3 && !strcmp(argv[1], "--atlas")) return AtlasDump(argv[2]);  // v3.61 TS361
     TestDepth();
     TestBody();
     TestShapes();
@@ -478,6 +797,10 @@ int main(int argc, char **argv)
     TestGaits();
     TestLimb();
     TestBoss();
+    TestAtlas();  // v3.61 TS361
+    TestUnpause();
+    TestAnchor();
+    free(g_taAtlas);
     printf("%s: %d checks, %d failed\n", g_fail ? "FAILED" : "all passed", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

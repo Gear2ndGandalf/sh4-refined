@@ -18,7 +18,7 @@
 // arriving legs (the chains moved with the lift, their motion cleared); in the stock exe: the ArmState layout (0x469F00,
 // 0x469F40, 0x46A020), GhostArmCreate's +0x5C / +0x60 / def + 0x1C (0x4824B0), the victims' def 0x616EB0 and its use.
 // Usage: out\fadein_sim_test.exe [path of the stock sh4.exe]
-//        out\fadein_sim_test.exe --svdump now age amt hx hy detail hidden seed   (v3.60 FI360: one gate's triangles for
+//        out\fadein_sim_test.exe --svdump now age amt hx hy detail hidden seed [filled]   (v3.60 FI360: one gate's triangles for
 //        tools\portal_spirit_preview.py: "T kind" then three "u v off k r g b" points; kind 1 void, 2 light)
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
@@ -1031,6 +1031,165 @@ static void TestGate(void)
     CHECK(kFiPalSpirit.wStr < 0.6f && kFiPalSpirit.pulse > 0.2f && kFiPalSpirit.blobRim == 0.0f && kFiPalSpirit.run == 0.0f &&
           kFiPalSpirit.str[0] > 0.4f && kFiPalSpirit.str[2] >= 0.9f, "the spirit threads: pale, thin, a light along them, no runs");
 }
+// ---------------------------------------------------------------- v3.61 GX361: the filled gate
+// The triangles kept (one kind at a time) and the strength they give a point of the plane: the void's darkening (the
+// strongest triangle over it: one layer covers it) or the light's sum (additive: k x the brightest colour channel)
+static FiSvV g_ft[FI_SV_TRI_MAX + 8][3];
+static int g_ftN;
+static void FtKeep(void *ctx, const FiSvV *a, const FiSvV *b, const FiSvV *c)
+{
+    (void)ctx;
+    if (g_ftN >= FI_SV_TRI_MAX + 8) return;
+    g_ft[g_ftN][0] = *a, g_ft[g_ftN][1] = *b, g_ft[g_ftN][2] = *c, ++g_ftN;
+}
+static void FtRun(const FiSvIn *in, int what) { g_ftN = 0; FiSvGate(in, what, FtKeep, NULL); }
+static float FtAt(float u, float v, int sum)
+{
+    float best = 0.0f, tot = 0.0f;
+    int t;
+    for (t = 0; t < g_ftN; ++t) {
+        const FiSvV *A = &g_ft[t][0], *B = &g_ft[t][1], *C = &g_ft[t][2];
+        const float den = (B->v - C->v) * (A->u - C->u) + (C->u - B->u) * (A->v - C->v);
+        float l0, l1, l2, k, c;
+        if (fabsf(den) < 1e-9f) continue;
+        l0 = ((B->v - C->v) * (u - C->u) + (C->u - B->u) * (v - C->v)) / den;
+        l1 = ((C->v - A->v) * (u - C->u) + (A->u - C->u) * (v - C->v)) / den;
+        l2 = 1.0f - l0 - l1;
+        if (l0 < -1e-5f || l1 < -1e-5f || l2 < -1e-5f) continue;
+        k = l0 * A->k + l1 * B->k + l2 * C->k;
+        c = l0 * A->k * (A->rgb[2] > A->rgb[1] ? A->rgb[2] : A->rgb[1]) + l1 * B->k * (B->rgb[2] > B->rgb[1] ? B->rgb[2] : B->rgb[1]) +
+            l2 * C->k * (C->rgb[2] > C->rgb[1] ? C->rgb[2] : C->rgb[1]);
+        if (k > best) best = k;
+        tot += c;
+    }
+    return sum ? tot : best;
+}
+static int FtCmp(const void *a, const void *b) { const float x = *(const float *)a, y = *(const float *)b; return x < y ? -1 : x > y; }
+// the median light round the lip (r = 0.975 of the edge, v3.60's lip line) over 360 angles
+static float FtLipMedian(const FiSvIn *in)
+{
+    static float m[360];
+    int i;
+    FtRun(in, FI_SV_LIGHT);
+    for (i = 0; i < 360; ++i) {
+        const float th = 6.2831853f * (float)i / 360.0f, e = 0.975f * FiSvEdge(th, fmodf(in->now, 3600.0f), in->seed);
+        m[i] = FtAt(e * in->hx * cosf(th), e * in->hy * sinf(th), 1);
+    }
+    qsort(m, 360, sizeof m[0], FtCmp);
+    return m[180];
+}
+static void TestGateFilled(void)
+{
+    FiSvIn in;
+    GateStat a, v, l, h, lo, z, half;
+    float worstVoid = 1.0f, worstLight = 0.0f, lip60, lip61, sleeve = 1.0f, P[8][2], wd, k0, lt, dk, lt1, dk1;
+    int i, j, nt, ok;
+    memset(&in, 0, sizeof in);
+    in.hx = 180.0f, in.hy = 171.0f, in.amt = 1.0f, in.now = 12.3f, in.age = 3.0f, in.detail = 1.0f, in.seed = 0xC0FFEEu;
+    in.filled = 1;
+    a = GateRun(&in, FI_SV_VOID | FI_SV_LIGHT);
+    v = GateRun(&in, FI_SV_VOID);
+    l = GateRun(&in, FI_SV_LIGHT);
+    printf("  (the filled gate: %d triangles, void %d, light %d)\n", a.n, v.n, l.n);
+    CHECK(a.n > 600 && a.n <= FI_SV_TRI_MAX && a.n == v.n + l.n, "filled: %d triangles (void %d + light %d), at most %d", a.n, v.n,
+          l.n, FI_SV_TRI_MAX);
+    CHECK(!a.bad && !a.bigK, "filled: every point finite, colours 0 .. 1, strengths 0 .. 1");
+    CHECK(a.offMin >= 0.0f && a.offMax <= 6.0f && a.umax <= 1.9f * in.hx, "filled: in front of its plane only (off %.1f .. %.1f), "
+          "near its frame (|u| %.0f)", a.offMin, a.offMax, a.umax);
+    CHECK(v.kMax > 0.999f, "filled: the void reaches 100 %% (%.3f): the edge world behind it is gone", v.kMax);
+    // no hole: every point within 0.65 of the frame (inside 0.86 of the smallest edge, 0.80) is 100 % dark
+    FtRun(&in, FI_SV_VOID);
+    for (j = -20; j <= 20; ++j)
+        for (i = -20; i <= 20; ++i) {
+            const float u = (float)i / 20.0f, w = (float)j / 20.0f;
+            if (u * u + w * w > 0.65f * 0.65f) continue;
+            {
+                const float k = FtAt(u * in.hx, w * in.hy, 0);
+                if (k < worstVoid) worstVoid = k;
+            }
+        }
+    CHECK(worstVoid > 0.995f, "filled: no hole: the void is 100 %% over the whole middle (the least %.3f)", worstVoid);
+    // dark: no light inside but the faint sheen (no pale core, no spirals, no rings)
+    FtRun(&in, FI_SV_LIGHT);
+    for (j = -20; j <= 20; ++j)
+        for (i = -20; i <= 20; ++i) {
+            const float u = ((float)i + 0.37f) / 20.0f, w = ((float)j + 0.21f) / 20.0f;  // (off the fans' shared corners)
+            if (u * u + w * w > 0.55f * 0.55f) continue;
+            {
+                const float k = FtAt(u * in.hx, w * in.hy, 1);
+                if (k > worstLight) worstLight = k;
+            }
+        }
+    CHECK(worstLight <= FI_SVF_SHEEN + 0.005f, "filled: dark inside: the light there at most the sheen (%.3f <= %.2f)", worstLight,
+          FI_SVF_SHEEN);
+    // no ring: round the lip the light is the tendrils' only (the median angle dark); v3.60's lip was a lit ring
+    lip61 = FtLipMedian(&in);
+    in.filled = 0;
+    lip60 = FtLipMedian(&in);
+    in.filled = 1;
+    printf("  (the light round the lip, median of 360 angles: v3.60 %.3f, v3.61 %.3f)\n", lip60, lip61);
+    CHECK(lip60 > 0.25f && lip61 < 0.05f, "filled: no ring (the lip's median light %.3f; v3.60's %.3f)", lip61, lip60);
+    // the tendrils blend into it: each one's dark sleeve still covers it a seventh of the way out, its thread 0 at the root and
+    // lit further out
+    nt = FI_SVF_TENDRILS;
+    FtRun(&in, FI_SV_VOID);
+    for (i = 0, ok = 1; i < nt; ++i) {
+        FiSvTendrilPath(&in, fmodf(in.now, 3600.0f), i, FiSvTendrilAt(in.seed, i, nt), P, &wd, &k0);
+        {
+            const float k = FtAt(P[1][0], P[1][1], 0);
+            if (k < sleeve) sleeve = k;
+        }
+    }
+    CHECK(sleeve > 0.6f, "filled: every tendril's root is in the dark (its sleeve or the disc at least %.2f a seventh out)", sleeve);
+    FtRun(&in, FI_SV_LIGHT);
+    for (i = 0; i < nt; ++i) {
+        float kRoot, kMid;
+        FiSvTendrilPath(&in, fmodf(in.now, 3600.0f), i, FiSvTendrilAt(in.seed, i, nt), P, &wd, &k0);
+        kRoot = FtAt(P[0][0], P[0][1], 1), kMid = FtAt(P[3][0], P[3][1], 1);
+        ok &= kMid > kRoot + 0.1f && kRoot <= FI_SVF_SHEEN * 3.0f;
+    }
+    CHECK(ok, "filled: every tendril's thread rises out of the dark (dim at its root, lit further out)");
+    // the hidden pass: no darkening, the sheen and the threads; opening dimmer; closed nothing; a thinned budget less
+    in.hidden = 1;
+    h = GateRun(&in, FI_SV_VOID | FI_SV_LIGHT);
+    CHECK(h.n > 0 && GateRun(&in, FI_SV_VOID).n == 0, "filled: behind geometry: no void, the sheen and threads (%d)", h.n);
+    in.hidden = 0, in.amt = 0.5f;
+    half = GateRun(&in, FI_SV_VOID);
+    CHECK(fabsf(half.kMax - 0.5f) < 0.01f, "filled: half open: the void at half strength (%.2f)", half.kMax);
+    in.amt = 0.0f;
+    z = GateRun(&in, FI_SV_VOID | FI_SV_LIGHT);
+    CHECK(z.n == 0, "filled: closed: nothing (%d)", z.n);
+    in.amt = 1.0f, in.detail = 0.35f;
+    lo = GateRun(&in, FI_SV_VOID | FI_SV_LIGHT);
+    CHECK(lo.n < a.n && lo.n > 200, "filled: a thinned budget draws less (%d of %d)", lo.n, a.n);
+    in.detail = 1.0f;
+    for (i = 0; i < 50; ++i) {  // long play: the clock wraps every hour, any seed
+        GateStat b;
+        in.now = 3590.0f + 0.4f * (float)i, in.seed = FiHash((unsigned)i + 7u);
+        b = GateRun(&in, FI_SV_VOID | FI_SV_LIGHT);
+        if (b.bad || b.bigK || b.n > FI_SV_TRI_MAX || b.n < 400) break;
+    }
+    CHECK(i == 50, "filled: 50 gates over the clock's wrap, any seed: in range (stopped at %d)", i);
+    in.hx = NAN;
+    CHECK(GateRun(&in, FI_SV_VOID | FI_SV_LIGHT).n == 0, "filled: a bad size: nothing");
+    // the victims' threads: their light rises from the portal end, their dark sleeve ends at the root's length
+    FiSvRoot(0.0f, 60.0f, &lt, &dk);
+    FiSvRoot(60.0f, 60.0f, &lt1, &dk1);
+    CHECK(fabsf(lt - FI_SVF_ROOT_K) < 1e-5f && dk == 1.0f && lt1 == 1.0f && dk1 == 0.0f, "filled: a thread's root: dim and dark at "
+          "the portal end, lit and clear from its root's length");
+    for (i = 1, ok = 1; i <= 60; ++i) {
+        float a0, d0, a1, d1;
+        FiSvRoot((float)(i - 1), 60.0f, &a0, &d0);
+        FiSvRoot((float)i, 60.0f, &a1, &d1);
+        ok &= a1 >= a0 && d1 <= d0;
+    }
+    CHECK(ok, "filled: a thread's light rises and its sleeve fades steadily along it");
+    CHECK(FiSvRootLen(400.0f, 175.0f) == 87.5f && FiSvRootLen(10.0f, 175.0f) == 20.0f && FiSvRootLen(160.0f, 175.0f) == 56.0f,
+          "filled: the root's length (35 %% of the thread, 20 u .. half the gate)");
+    // the key: 1 the filled disc, 2 v3.60's gate, 0 v3.58's vortex, any other number 1
+    CHECK(FiSpiritLookParse(1) == 1 && FiSpiritLookParse(2) == 2 && FiSpiritLookParse(0) == 0 && FiSpiritLookParse(-4) == 1,
+          "filled: FadeInSpiritLook 1 / 2 / 0");
+}
 static void TestLegs(void)
 {
     static __declspec(align(16)) unsigned char arm[FI_ARM_SIZE], def[0x40];
@@ -1131,6 +1290,7 @@ static int SvDump(int argc, char **argv)  // v3.60 FI360: tools\portal_spirit_pr
     in.now = (float)atof(argv[2]), in.age = (float)atof(argv[3]), in.amt = (float)atof(argv[4]);
     in.hx = (float)atof(argv[5]), in.hy = (float)atof(argv[6]), in.detail = (float)atof(argv[7]);
     in.hidden = atoi(argv[8]), in.seed = (unsigned)strtoul(argv[9], NULL, 0);
+    in.filled = argc > 10 ? atoi(argv[10]) : 0;  // v3.61 GX361: 1 = the filled gate (FadeInSpiritLook 1)
     for (g_dumpKind = FI_SV_VOID; g_dumpKind <= FI_SV_LIGHT; ++g_dumpKind) FiSvGate(&in, g_dumpKind, SvDumpTri, NULL);
     return 0;
 }
@@ -1154,6 +1314,7 @@ int main(int argc, char **argv)
     TestFloor();    // v3.59 FI359
     TestFloorExe(); // v3.59 FI359 (the image is loaded)
     TestGate();     // v3.60 FI360
+    TestGateFilled(); // v3.61 GX361
     TestLegs();     // v3.60 FI360
     TestLegsExe();  // v3.60 FI360 (the image is loaded)
     printf("%s: %d checks, %d failed\n", g_fail ? "FAIL" : "ok", g_n, g_fail);

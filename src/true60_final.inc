@@ -27,11 +27,105 @@ static float g_t60fF[NT60F], g_t60fF30[NT60F];   // the same for float rows
 static double g_t60fV[3][NT60F];                 // the values at 60 / 120 / 180 (made once at install)
 static int g_t60fIn;
 
+// ---------------------------------------------------------------- v3.61 FR361: the player's height on stairs
+// USER_FEEDBACK_v360 Issue 2: "When player character runs up the stairs, their animation and model glitches at 60fps and
+// up. Makes player go side the stairs a bit. This seems to only happen to Henry" (vanilla Henry, Playable Eileen Off,
+// stage 5 room 6, 18:05 - 18:07 in the 1804 log). The player's drawn height (the model's y at 0x5352A3) gets an offset
+// from PlayerHeightOffsetSmoothTick 0x530C60: off = 0.9 x off + 0.1 x v a tick, v = the sum of this tick's impulses
+// (clamped to +-40, cleared each tick): the lower foot's drop below the floor from PlayerStepImpulseUpdate 0x531BF0 (walk,
+// stance, aim) and the slope tilt 0x53BA70 (knock-downs). v is a LEVEL handed in again every tick (an approach target),
+// not a per-tick delta: the v2 research row (fps_tail.md: "Keep the 0.1 impulse gain") converted only the 0.9 (table row
+// 0x530CA2: 0.9^s) and kept the 0.1, so the offset settled at 0.1 / (1 - 0.9^s) x v: 1.95 x at 60, 3.85 x at 120, 5.74 x at
+// 180 (up to 230 u instead of 40 at 180): the body sank into the steps, popped at every tread and the leg IK bent to reach.
+// Here the gain's operand (0x530CAA `fmul dword ptr [5B7DC8h]`, 0.1 shared by 119 instructions: never changed in place)
+// points at a float of this dll, 1 - 0.9^s, so 0.9^s + gain = 1 at every rate: the stock 30 Hz response per second.
+// Installed with the final-room sites (same rules: byte-checked, all or none, set at every rate switch); its own line.
+static const struct { DWORD va; BYTE orig[6]; const char *what; } kT60Stairs[] = {
+    { 0x530CAA, { 0xD8, 0x0D, 0xC8, 0x7D, 0x5B, 0x00 }, "the player's drawn-height smoother on stairs: its gain (0.1 of the way a tick)" },
+};
+#define NT60S ((int)(sizeof kT60Stairs / sizeof kT60Stairs[0]))
+static float g_t60sF[NT60S], g_t60sF30[NT60S];
+static double g_t60sV[3][NT60S];
+static int g_t60sIn;
+static struct { DWORD key; float most; unsigned over; } g_t60sRoom = { 0xFFFFFFFFu, 0.0f, 0 };  // the stairs line's room figures
+static volatile LONG g_t60sLogQ, g_t60sAnomQ;
+static void T60StairsRate(int ri)
+{
+    int i;
+    if (!g_t60sIn) return;
+    for (i = 0; i < NT60S; ++i) g_t60sF[i] = ri < 0 || ri > 2 ? g_t60sF30[i] : (float)g_t60sV[ri][i];
+}
+static void T60StairsInstall(void)
+{
+    int i, r, keep = -1;
+    if (!GetPrivateProfileIntA("Window", "StairsHeightRate", 1, g_iniPath)) {  // hidden switch (1; 0 = v3.60: 0.1 kept)
+        Log("true 60: the stairs site is off (hidden [Window] StairsHeightRate=0): the height offset stays %.1f x at 180", 5.74);
+        return;
+    }
+    for (i = 0; i < NTAIL; ++i)  // the gain goes with the table's 0.9^s row (0x530CA2): alone it would weaken the offset
+        if (kTail[i].va == 0x530CA2) keep = i;
+    if (keep < 0 || !g_tailOk[keep]) {
+        Log("true 60: the stairs site waits for the table's 00530CA2 row, which is not in: both stay at their 30 Hz values");
+        return;
+    }
+    for (i = 0; i < NT60S; ++i)
+        if (memcmp((const void *)(ULONG_PTR)kT60Stairs[i].va, kT60Stairs[i].orig, 6)) {
+            Log("true 60: %08lX (%s) is not stock: the stairs site is not used (the height offset stays %.1f x at 180)",
+                kT60Stairs[i].va, kT60Stairs[i].what, 5.74);
+            return;
+        }
+    for (i = 0; i < NT60S; ++i) {
+        const DWORD from = *(const DWORD *)(ULONG_PTR)(kT60Stairs[i].va + 2);
+        g_t60sF30[i] = g_t60sF[i] = *(const float *)(ULONG_PTR)from;
+        for (r = 0; r < 3; ++r) g_t60sV[r][i] = T60fValue((double)g_t60sF30[i], T60F_APPROACH, r);
+    }
+    for (i = 0; i < NT60S; ++i) {
+        const DWORD to = (DWORD)(ULONG_PTR)&g_t60sF[i];
+        if (!Poke(kT60Stairs[i].va + 2, &to, 4)) {
+            int j;
+            for (j = 0; j < i; ++j) Poke(kT60Stairs[j].va + 2, kT60Stairs[j].orig + 2, 4);
+            Log("true 60: %08lX could not be written: the stairs site is put back (the height offset stays %.1f x at 180)",
+                kT60Stairs[i].va, 5.74);
+            return;
+        }
+    }
+    g_t60sIn = 1;
+    Log("true 60: %d/%d stairs site follows the rate (the player's drawn-height smoother 0x530C60: its gain %.2f a tick at 30, "
+        "%.4f / %.4f / %.4f at 60 / 120 / 180 with the table's 0.9^s, the stock 30 Hz response; v3.61 FR361)", NT60S, NT60S,
+        g_t60sF30[0], g_t60sV[0][0], g_t60sV[1][0], g_t60sV[2][0]);
+}
+// v3.61 FR361: the frame end (ratephase.inc CrFrameEnd): the deepest drawn-height offset in each room's play (the
+// game's offset 0x10A1B04, negative = down); a room line when it dipped over 4 u. Stock: at most 40 at every rate.
+static void T60StairsFrameEnd(void)
+{
+    const DWORD key = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
+    float off;
+    if (*(volatile int *)0x1236D4C != 6) return;  // the game only
+    if (key != g_t60sRoom.key) {
+        if (g_t60sRoom.key != 0xFFFFFFFFu && g_t60sRoom.most > 4.0f && LogQuota(&g_t60sLogQ, 200))
+            LogV("frame rate: stairs: stage %X room %02X: the player's drawn height dipped at most %.0f u (%u frame(s) over 8 u) at %d "
+                 "(the game's limit 40 at every rate; v3.61 FR361: the smoother's gain %s)", g_t60sRoom.key >> 16, g_t60sRoom.key & 0xFFFF,
+                 g_t60sRoom.most, g_t60sRoom.over, *(volatile int *)0x5D5248, g_t60sIn ? "follows the rate" : "NOT in");
+        g_t60sRoom.key = key;
+        g_t60sRoom.most = 0.0f;
+        g_t60sRoom.over = 0;
+    }
+    if (*(volatile int *)0xFD5C20 != 0) return;  // play frames only (no cut-scene, no overlay)
+    off = fabsf(*(volatile float *)0x10A1B04);  // the size of the offset (the feet's drops are negative, y is down)
+    if (!(off < 1e6f)) return;
+    if (off > g_t60sRoom.most) g_t60sRoom.most = off;
+    if (off > 8.0f) ++g_t60sRoom.over;
+    if (off > 41.0f && g_t60sIn && LogQuota(&g_t60sAnomQ, 3))
+        LogAnomaly("frame", "the player's drawn height offset is %.0f u at %d (stage %X room %X): past the game's own limit 40",
+                   off, *(volatile int *)0x5D5248, key >> 16, key & 0xFFFF);
+}
+
 // ri = RateIndex (0 / 1 / 2 = 60 / 120 / 180; -1 = 30 or a rate not in the tables: the stock values). Plain stores: it also
 // runs around every gated entity update (TailWrite).
 static void T60FinalRate(int ri)
 {
     int i;
+    T60StairsRate(ri);  // v3.61 FR361: the stairs site (its own install state)
     if (!g_t60fIn) return;
     for (i = 0; i < NT60F; ++i) {
         if (kT60Final[i].dbl) g_t60fD[i] = ri < 0 || ri > 2 ? g_t60fD30[i] : g_t60fV[ri][i];  // at 30 the stock bits themselves
@@ -42,6 +136,7 @@ static void T60FinalRate(int ri)
 static void T60FinalInstall(void)
 {
     int i, bad = 0;
+    T60StairsInstall();  // v3.61 FR361: the stairs site (all or none on its own; the final-room sites below as before)
     for (i = 0; i < NT60F; ++i)
         if (memcmp((const void *)(ULONG_PTR)kT60Final[i].va, kT60Final[i].orig, 6)) {
             ++bad;

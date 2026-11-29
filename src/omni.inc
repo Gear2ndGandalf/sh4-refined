@@ -462,6 +462,7 @@ float __cdecl SH4R_StickAmount(void)
     memcpy(&a, &b, sizeof a);
     return a;
 }
+static void PwGameTick(void);  // v3.61 CT361: padwatch.inc (included below)
 static void __cdecl OmniSticks(int pad)  // replaces `call 0x553D20` at 0x5543C0 (cdecl, the caller pops its push 0)
 {
     const LONG seq = g_omCapSeq;
@@ -469,6 +470,7 @@ static void __cdecl OmniSticks(int pad)  // replaces `call 0x553D20` at 0x5543C0
     const int mode = (int)g_omMode;
     ((void(__cdecl *)(int))0x553D20)(pad);  // stock: the stick shorts -> gPad 0x1236C44..0x1236C60
     g_omCapSeen = seq;                      // (also while Off: a capture older than this frame is never used)
+    PwGameTick();                           // v3.61 CT361: controller hot-plug (after the game's poll; its own __try)
     if (!mode || g_omFault) {               // Off: nothing written, no device call
         if (g_omAmountBits) OmAmountSet(0.0f);  // v3.47 CT347
         if (g_olSt.pushed || g_olSt.turnKept) OmLookFlush(g_omFault ? "the hook faulted" : "Omni-Directional Movement Off");  // v3.49 LK349
@@ -504,6 +506,7 @@ static __declspec(naked) void hkOmCapY(void)  // call from 0x407B28: [esp+4] = l
 }
 
 #include "omnilatch.inc"  // v3.59 CT359: the control-direction latch (0x502794) and Lock-On Walk (0x534C23), after the hook state above
+#include "padwatch.inc"  // v3.61 CT361: controller hot-plug (PwGameTick from OmniSticks; [Input] PadHotPlug)
 
 // ---------------------------------------------------------------- the row and [Input] OmniMove
 static void OmSetLocked(int v, const char *from)  // under GpLock
@@ -700,6 +703,7 @@ static void OmReadIni(void)
     IniStr("Input", "OmniLook", buf, sizeof buf);  // v3.49 LK349
     g_omLook = OmReadLook(buf);
     LtReadIni();  // v3.59 CT359: [Input] OmniLatch, [Gameplay] LockOnWalk
+    PwReadIni();  // v3.61 CT361: [Input] PadHotPlug
 }
 static void OmIniReread(void)  // under GpLock (GpIniReread, when SH4Refined.ini changed)
 {
@@ -720,6 +724,7 @@ static void OmIniReread(void)  // under GpLock (GpIniReread, when SH4Refined.ini
         InterlockedExchange(&g_omLook, v);
     }
     LtIniReread();  // v3.59 CT359: [Input] OmniLatch, [Gameplay] LockOnWalk (before OmniMove's early return)
+    PwIniReread();  // v3.61 CT361: [Input] PadHotPlug
     if (g_omUnsaved) return;  // the menu's value stands until it is saved or set again
     GetPrivateProfileStringA("Input", "OmniMove", kOmModeName[OmGet()], buf, sizeof buf, g_iniPath);
     v = OmParseLogged(buf, 0, NULL);  // v3.48 OM348: an old value reads as On (logged once; written back at the next start)
@@ -772,4 +777,5 @@ static void OmInstall(void)
         "left stick's x: on", kOmLookName[(int)g_omLook], g_omLook == OML_OFF ? "the game's own 8-way look" : g_omLook == OML_ALL
         ? "the analog look in every stage" : "the analog look in Room 302's first-person view", OM_LOOK_DZ);
     LtInstall();  // v3.59 CT359: the latch (0x502794) and Lock-On Walk (0x534C23), each its own set
+    PwInstall();  // v3.61 CT361: controller hot-plug (needs the hook above; no code patch of its own)
 }

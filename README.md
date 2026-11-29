@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.60.0 (new, not yet tested in game; v3.59.0 was play-tested 2026-11-28: most items passed, one crash fixed in v3.60.0; see Versions below)**
+**Current version: v3.61.0 (new, not yet tested in game; v3.60.0 was play-tested 2026-11-28: most items passed, one crash fixed in v3.61.0; see Versions below)**
 
 SH4 Refined is a fan-made enhancement mod for the PC version of **Silent Hill 4: The Room** sold by GOG. It is a
 single `winmm.dll` that the game loads from its own folder: no loader, no installer and no changes to the game's exe
@@ -127,7 +127,17 @@ Python tools need Python 3 (some previews use NumPy, Pillow and SciPy). Build no
 ## Versions
 
 The current version is named at the top of this page. Every release, newest changes included, is described in the
-history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.60.0 answers the v3.59 play test: the game's sound
+history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.61.0 answers the v3.60 play test: a fix for a
+crash on a Quick Load with followers; widescreen cut-scenes that show the game's own picture between its black bars
+as large as the screen allows, with no bars and nothing beside the 4:3 frame (Display > Cut-scene View); Room 302's
+window look-out at full width; a controller plugged in while the game runs works at once; the Background mute that
+follows a headset switched off and on, and a faster device follow; Lock-On Walk while attacking that no longer stops
+after a swing into a wall; no stutter at cut-scene camera cuts and steady stairs for Henry at 60 fps and up; faster
+Typewriter subtitles; heat prints shaped like the feet, paws and hands that made them; no heat flash at the unpause;
+a new shipped Effects preview picture, its ghost hidden under Thermal Vision and its depth of field on the background;
+Depth of Field that checks the graphics card's read-back first (it was never drawn on some cards); Ghost Teleport
+down from a railing or ledge; a filled Spirit Vision portal and victims' aura; downed ghosts that follow get up after
+20 s; not yet play-tested. v3.60.0 answers the v3.59 play test: the game's sound
 follows a new sound device (a headset switched off or on) and a Sound > Audio Device row, F7 makes your own Effects
 preview picture (hold F7 2 s for the shipped one), no filter on the Game Over screen, the special filters never below
 High, Item Shine behind see-through models, longer heat trails with each monster's own prints, steady heat while

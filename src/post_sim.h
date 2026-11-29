@@ -640,4 +640,33 @@ static int RbNote(RbState *s, int p, int step, unsigned long hr)
     s->off = 1;
     return RBE_OFF;
 }
+// v3.61 MERGE (w2 DF361's read-back check, the session's answer to its Q1; MERGE_BRIEF "The read-back check"): an RTX 5080
+// tester's read back (dgVoodoo2 2.87.6 Direct3D 11, 3840x2160) returned zeros: the depth probe judged every room flat and
+// the shadows' pixel check wrote FAILED and an ANOMALY in every room, though the GPU drew right. A pixel check now first
+// clears RB_TP_N test patches of known colours into its own target and reads them back (post.inc RbTpCheck); the read
+// back is trusted only when every patch comes back as cleared (each channel within RB_TP_TOL). The colours change with
+// each try (a stale copy of the last check fails too); none is 0 or all ones (a zeroed or saturated copy fails), and no
+// two patches share a byte in any channel (a swapped / shifted copy fails). Once a check fails, the session's read back
+// is "unreliable": the pixel checks are not run (one log line, no ANOMALY) and the depth probe does not probe (DF361).
+#define RB_TP_N 4
+#define RB_TP_TOL 2   // levels per channel (a Clear of an A8R8G8B8 target is exact; a converting copy may round)
+static unsigned long RbTpColour(int k, int tries)
+{
+    static const unsigned long kC[2][RB_TP_N] = { { 0xC03070B0ul, 0x80C02050ul, 0x4010E090ul, 0xE0A05010ul },
+                                                  { 0x60E09030ul, 0xA01050D0ul, 0xD070B020ul, 0x2020C0A0ul } };
+    return k >= 0 && k < RB_TP_N ? kC[tries & 1][k] : 0ul;
+}
+// 1 = every patch read back as cleared (read[k]: the patch's centre texel, A8R8G8B8)
+static int RbTpOk(const unsigned long read[RB_TP_N], int tries)
+{
+    int k, s;
+    for (k = 0; k < RB_TP_N; ++k) {
+        const unsigned long want = RbTpColour(k, tries);
+        for (s = 0; s < 32; s += 8) {
+            const int a = (int)((read[k] >> s) & 0xFFul), b = (int)((want >> s) & 0xFFul);
+            if (a - b > RB_TP_TOL || b - a > RB_TP_TOL) return 0;
+        }
+    }
+    return 1;
+}
 #endif

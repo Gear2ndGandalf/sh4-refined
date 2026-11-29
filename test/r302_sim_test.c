@@ -341,6 +341,89 @@ static void TestLayout(void)
     }
 }
 
+// v3.61 R3361 (Issue 9): the head fold of Refined's redraws against a transcription of Playable Eileen v1.25's
+// FpCollapseHead plain path (SH4EileenWeapons.cpp, read only: g_fpHideHead on, HairView 0, no strands; the drawn-camera
+// shift already in the matrices, as the post-draw callback leaves them)
+static const int pe_headBones[6] = { 11, 23, 32, 33, 34, 35 };
+static void PeCollapseHeadPlain(float *mats, unsigned n)
+{
+    const float hx = mats[11 * 16 + 12], hy = mats[11 * 16 + 13], hz = mats[11 * 16 + 14];
+    int i, k;
+    if (n <= 11 || n > 128)
+        return;
+    for (i = 0; i < 6; ++i) {
+        const int b = pe_headBones[i];
+        float *m;
+        if ((unsigned)b >= n)
+            continue;
+        m = mats + b * 16;
+        for (k = 0; k < 12; ++k)
+            m[k] *= 0.001f;
+        m[12] = hx;
+        m[13] = hy;
+        m[14] = hz;
+    }
+}
+static void TestFold(void)
+{
+    static float src[128 * 16], pe[128 * 16], ours[128 * 16];
+    static const unsigned kN[] = { 30, 36, 12, 128 };
+    unsigned t, i;
+    srand(361);
+    for (t = 0; t < sizeof kN / sizeof kN[0]; ++t) {
+        const unsigned n = kN[t];
+        int folded, same = 1, others = 1;
+        for (i = 0; i < n * 16; ++i) src[i] = (float)(rand() % 20001 - 10000) * 0.05f;
+        memcpy(pe, src, n * 64);
+        PeCollapseHeadPlain(pe, n);
+        memset(ours, 0xCD, sizeof ours);
+        folded = R3FoldHead(src, ours, n);
+        for (i = 0; i < n * 16; ++i) same &= pe[i] == ours[i];
+        for (i = 0; i < n; ++i)
+            if (i != 11 && i != 23 && (i < 32 || i > 35)) others &= !memcmp(src + i * 16, ours + i * 16, 64);
+        CHECK(same, "fold: %u bones: the same matrices as Playable Eileen's FpCollapseHead", n);
+        CHECK(others, "fold: %u bones: every other bone untouched", n);
+        CHECK(folded == (n >= 36 ? 6 : n > 23 ? 2 : 1), "fold: %u bones: %d folded", n, folded);
+        CHECK(ours[23 * 16 + 12] == src[11 * 16 + 12] || n <= 23, "fold: %u bones: the head tip sits on the head joint", n);
+        CHECK(*(const unsigned *)&ours[n * 16] == 0xCDCDCDCDu || n == 128, "fold: %u bones: nothing written past the last bone", n);
+    }
+    // Henry's vanilla body (30 bones): head 11 and head tip 23 fold, there are no hair bones 32-35
+    CHECK(R3FoldHead(src, ours, 30) == 2, "fold: Henry's 30 bones: 2 folded");
+    CHECK(!R3FoldHead(src, ours, 11) && !R3FoldHead(src, ours, 129) && !R3FoldHead(NULL, ours, 30) && !R3FoldHead(src, NULL, 30),
+          "fold: out of range or no matrices: nothing");
+    src[11 * 16 + 13] = (float)(1e30 * 1e30);
+    CHECK(!R3FoldHead(src, ours, 36), "fold: a head joint that is not finite: nothing (the redraw draws as left)");
+    {
+        R3FoldIn in = { 1, 1, 1, 1, 36, 1, 1, 1 };
+        R3FoldIn x;
+        CHECK(R3FoldWanted(&in), "fold: Room 302, her object, no build, her 36 bones, PE body and HideHead on: folds");
+        in.bones = 30;
+        CHECK(R3FoldWanted(&in), "fold: a 30-bone body (Henry's) folds too");
+        x = in, x.stage = 2;
+        CHECK(!R3FoldWanted(&x), "fold: a world: never");
+        x = in, x.stage = 0x0A;
+        CHECK(!R3FoldWanted(&x), "fold: the crawl (stage 0x0A): never");
+        x = in, x.isPlayer = 0;
+        CHECK(!R3FoldWanted(&x), "fold: another model (a haunting, a figure): never");
+        x = in, x.skelNull = 0;
+        CHECK(!R3FoldWanted(&x), "fold: a redraw with a second build (ThermalPoseKeep=0): PE's own hook folds it, not us");
+        x = in, x.fileOk = 0;
+        CHECK(!R3FoldWanted(&x), "fold: no model file: never");
+        x = in, x.bones = 11;
+        CHECK(!R3FoldWanted(&x), "fold: 11 bones (no head joint): never");
+        x = in, x.peLoaded = 0;
+        CHECK(!R3FoldWanted(&x), "fold: no Playable Eileen: no first-person body to fold");
+        x = in, x.peBody = 0;
+        CHECK(!R3FoldWanted(&x), "fold: FirstPersonBody=0: never");
+        x = in, x.peHide = 0;
+        CHECK(!R3FoldWanted(&x), "fold: HideHead=0: her head stays, as in her own draw");
+    }
+    CHECK(R3PeSwitch(NULL, 0) && R3PeSwitch("", 0), "PE switch: a missing key reads as its default 1");
+    CHECK(R3PeSwitch("1", 1) && R3PeSwitch(" 2", 1) && R3PeSwitch("0,5", 1) && R3PeSwitch("1.0", 1), "PE switch: on values");
+    CHECK(!R3PeSwitch("0", 1) && !R3PeSwitch("0.0", 1) && !R3PeSwitch("abc", 1) && !R3PeSwitch("", 1) && !R3PeSwitch("0,0", 1),
+          "PE switch: off values (as its atof reads them)");
+}
+
 int main(void)
 {
     TestOwner();
@@ -350,6 +433,7 @@ int main(void)
     TestLimitsHold();
     TestWalk();
     TestLayout();
+    TestFold();  // v3.61 R3361
     printf("r302_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

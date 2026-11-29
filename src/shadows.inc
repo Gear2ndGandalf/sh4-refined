@@ -890,11 +890,11 @@ static void ShPxCheck(void *dev, int play, DWORD tf, int pct)
     char st[200], who[48];
     ShPxCtx cx;
     int k, v, vR, bad = 0, basis = 0;
-    if (!g_pxOn || RbOff() || !g_shPsComp || !LogQuota(&s_q, 40)) return;  // v3.45 RB345: + no read back on this backend
+    if (!g_pxOn || RbOff() || RbUnreliable() || !g_shPsComp || !LogQuota(&s_q, 40)) return;  // v3.45 RB345: + no read back on this backend  // v3.61 MERGE: + a read back that gave wrong pixels (not run, no ANOMALY)
     cx.k = ShCompC1(ShTfAlpha(tf), pct);
     for (k = 0; k < SH_PX_N; ++k) src[k] = (DWORD)kShPxA[k] << 24;
     if (!PxCheck(dev, src, 0xFFFFFFFFu, ShPxDraw, &cx, &pr, &why)) {
-        if (why != kRbQuiet) LogV("shadows: pixel check (%s, darkness %08lX at Darkness %d %%) not run (%s)", path, tf, pct, why);  // v3.45 RB345
+        if (why != kRbQuiet && why != kRbUnreliable) LogV("shadows: pixel check (%s, darkness %08lX at Darkness %d %%) not run (%s)", path, tf, pct, why);  // v3.45 RB345  // v3.61 MERGE: + unreliable (one line, RbMarkUnreliable)
         return;
     }
     for (k = 0; k < SH_PX_N; ++k) g[k] = (unsigned char)(pr.dst[k][PXC_MID] >> 8);  // v3.47 PX347: the cell's centre

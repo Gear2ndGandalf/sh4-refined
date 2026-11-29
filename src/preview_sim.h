@@ -23,6 +23,7 @@
 #include "spiritfire_sim.h"  // the soul fire of the title scene's figure (the same fire as play's)
 #include "pvlayer_sim.h"     // v3.59 PV359: the F7 picture's layer files (encode / check / decode, the picture's stamp)
 #include "pvmine_sim.h"      // v3.60 PV360: the user's own set (F7), which picture is the stock one, the migration, the hold
+#include "pvcold_sim.h"      // v3.61 PV361: the picture without its ghosts (Thermal's cold layer), F7's shadow state
 
 typedef unsigned int PvU32;
 typedef struct { float x, y; PvU32 c; } PvV;            // a vertex on screen (pixels), ARGB
@@ -46,7 +47,7 @@ typedef struct {
 } PvCapIn;
 // (v3.58 PV358: kept under every Preview value: a filter changed in Options during a pause lays them over the pause menu's
 // picture too, FxBackdropFrame; PreviewLayers=0 is still their off switch)
-enum { PVL_HEAT = 1, PVL_SPIRIT = 2 };
+enum { PVL_HEAT = 1, PVL_SPIRIT = 2, PVL_GHOST = 4 };  // v3.61 PV361: + GHOST (the ghosts alone, copied in the spirit pass)
 #define PV_FAILS_OFF 3
 // the layers this capture frame needs, as play's own rules: heat in play and real-time cut-scenes (ThermHeatLive's
 // phases), ghosts and souls in play only (GvPhase0, FXV2-004)
@@ -210,6 +211,17 @@ static int PvPageLayer(const PvPageIn *in)
     if (in->thermal && in->haveHeat) return PVP_PAUSE_HEAT;
     if (in->spirit && in->haveSpirit) return PVP_PAUSE_SPIRIT;
     return PVP_NONE;
+}
+// v3.61 PV361 (USER_FEEDBACK_v360 issue 6): the cold layer the page lays over its picture BEFORE the filter, so Thermal
+// Vision's palette never shows a ghost (play's Thermal hides them): the picture's own .cold file (the stock picture,
+// PreviewImage), or this pause's ghosts filled in (pauseGhosts: the pause's layers hold its ghosts alone, PVL_GHOST, for
+// this pause's picture). The title scene hides its own ghost under Thermal already (PvSceneDraw).
+enum { PVCL_NONE, PVCL_PIC, PVCL_PAUSE };
+static int PvColdWanted(int back, int thermal, int pauseGhosts)
+{
+    if (!thermal) return PVCL_NONE;
+    if (back == PVB_STOCKPIC || back == PVB_PICTURE) return PVCL_PIC;
+    return back == PVB_PAUSE && pauseGhosts ? PVCL_PAUSE : PVCL_NONE;
 }
 // [ScreenEffects] PreviewScene: Scene (default) / Picture; 1 = Scene. *known 0: not a value (Scene)
 static int PvParseScene(const char *s, int *known)

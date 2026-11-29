@@ -69,6 +69,13 @@
 //   already playing. A session muted by the user in Windows' mixer is left alone. The file SH4Refined.muted marks sessions
 //   held muted by Refined; when the game ended behind other windows, the next start unmutes them. Without a session to
 //   mute, Mute is v3.56's (the game's own focus rule for new sounds) and the keep-awake tone stops behind other windows.
+// v3.61 SD361 (staging/v361_feedback/w10_sound/PLAN.md; USER_FEEDBACK_v360 QA 1, LOGCHECK_v360.md 2.1): Background Mute follows
+//   the device. An unmute whose device is gone (hr 88890004) stays named and is tried again: in a burst of quick passes after
+//   every device change and every move of the game's sound, in front again, at the exit (sndmute_sim.h). In front again,
+//   after the held sessions, every session of the game on every active device is looked at: a named one (Refined's own mute,
+//   which Windows gave back to the device's new session) is unmuted, and with the hidden [Sound] FrontUnmuteAll=1 (default)
+//   any muted session of the game, except one the user muted again in the Volume Mixer while Refined held it. Behind other
+//   windows, the new device's session is muted in the burst after the move; the 2 s re-sweep runs by time.
 // v3.59 SD359 (staging/v359_feedback/w10_sound/PLAN.md; the user's 22:48 crash "after switching off my headset", LOGCHECK_v358.md
 // section 1):
 // - The lost-device guard (hidden [Sound] LostDeviceGuard=1): the game never tests IDirectSound8::CreateSoundBuffer; on a lost
@@ -172,6 +179,9 @@ static volatile LONG g_sdvDirty;            // a device came, went or changed st
 static volatile LONG g_sdfEvt;              // a device event for the follow (the game thread takes it)
 static volatile LONG g_sdfMoved;            // the game thread made DirectSound on another device (the watch thread resets its notes)
 static volatile LONG g_sdfDead;             // the device DirectSound plays on went away (or its buffers are lost) since it was made
+static volatile LONG g_sdfNoteAt;           // v3.61 SD361: the tick of the first device notification the follow has not taken yet (0 = none)
+static volatile LONG g_sdRetryN;            // v3.61 SD361: the game's sessions Refined muted and could not unmute yet (the watch thread sets it)
+static int g_sdFrontAll = 1;                // v3.61 SD361: hidden [Sound] FrontUnmuteAll: in front again, every muted session of the game is unmuted
 static int g_sdCsOk;                        // g_sdCs is initialised (SdStart)
 
 // ---------------------------------------------------------------- texts (MSG_V52 + 0 .. 23: SND352's ids)
@@ -777,6 +787,7 @@ static void SndReadIni(void)
     g_sndZeroOn = GetPrivateProfileIntA("Sound", "ZeroSilent", 1, g_iniPath) != 0;     // v3.58 SD358: hidden
     g_sndSessOn = GetPrivateProfileIntA("Sound", "SessionMute", 1, g_iniPath) != 0;    // v3.58 SD358: hidden
     g_sndGuardOn = GetPrivateProfileIntA("Sound", "LostDeviceGuard", 1, g_iniPath) != 0;  // v3.59 SD359: hidden
+    g_sdFrontAll = GetPrivateProfileIntA("Sound", "FrontUnmuteAll", 1, g_iniPath) != 0;  // v3.61 SD361: hidden (0 = only Refined's own, as v3.60)
     SdvReadIni();  // v3.60 SD360: [Sound] Device / DeviceName; hidden AudioDevice, FollowDevice, FollowSettle
 }
 
@@ -1346,9 +1357,14 @@ static int SdnIsGame(const WCHAR *id)  // v3.60 SD360: under g_sdCs (the game th
     LeaveCriticalSection(&g_sdCs);
     return r;
 }
+static void SdnNoteAt(void)  // v3.61 SD361: the first notification's tick (the follow's time to the sound back counts from it)
+{
+    InterlockedCompareExchange(&g_sdfNoteAt, (LONG)(GetTickCount() | 1), 0);
+}
 static HRESULT __stdcall SdnState(SdNotify *s, const WCHAR *id, DWORD st)
 {
     (void)s;
+    SdnNoteAt();  // v3.61 SD361
     if (SdnIsGame(id)) {
         InterlockedExchange(&g_sdGameState, (LONG)st);
         if (st != 1) InterlockedExchange(&g_sdfDead, 1);  // v3.60 SD360: not active: DirectSound on it is dead from now on
@@ -1360,6 +1376,7 @@ static HRESULT __stdcall SdnState(SdNotify *s, const WCHAR *id, DWORD st)
 static HRESULT __stdcall SdnAdded(SdNotify *s, const WCHAR *id)  // v3.60 SD360: the list again
 {
     (void)s, (void)id;
+    SdnNoteAt();  // v3.61 SD361
     InterlockedExchange(&g_sdvDirty, 1);
     SetEvent(g_sdEvt);
     return S_OK;
@@ -1367,6 +1384,7 @@ static HRESULT __stdcall SdnAdded(SdNotify *s, const WCHAR *id)  // v3.60 SD360:
 static HRESULT __stdcall SdnRemoved(SdNotify *s, const WCHAR *id)  // v3.60 SD360: the list again (the game's: dead)
 {
     (void)s;
+    SdnNoteAt();  // v3.61 SD361
     if (SdnIsGame(id)) InterlockedExchange(&g_sdfDead, 1);
     InterlockedExchange(&g_sdvDirty, 1);
     SetEvent(g_sdEvt);
@@ -1376,6 +1394,7 @@ static HRESULT __stdcall SdnDefault(SdNotify *s, int flow, int role, const WCHAR
 {
     (void)s;
     if (flow != 0 || role != 0) return S_OK;  // eRender, eConsole (DirectSound's default device)
+    SdnNoteAt();  // v3.61 SD361
     EnterCriticalSection(&g_sdCs);
     if (id) wcsncpy_s(g_sdNewId, sizeof g_sdNewId / sizeof g_sdNewId[0], id, _TRUNCATE);
     else g_sdNewId[0] = 0;
@@ -1428,6 +1447,7 @@ typedef HRESULT(__stdcall *SdGetPid_t)(void *, DWORD *);
 typedef HRESULT(__stdcall *SdSetMute_t)(void *, BOOL, const GUID *);
 typedef HRESULT(__stdcall *SdGetMute_t)(void *, BOOL *);
 #include "sndfollow.inc"  // v3.60 SD360: the sound follows the device; Sound > Audio Device (after the watch's helpers, before its thread)
+#include "sndmute_sim.h"  // v3.61 SD361: Background Mute follows the device (the watch thread's passes, the front / retry rules)
 #define SD_MUTED_MAX 16
 #define SD_ID_MAX 640  // a session identifier: "{endpoint id}|\Device\...\SILENT HILL 4.exe%b{GUID}" (UTF-16)
 // v3.58 SD358-001 (Codex): Refined's mutes are told apart by the session's identity (sound_sim.h). IAudioSessionControl
@@ -1455,8 +1475,12 @@ typedef struct { WCHAR id[SD_ID_MAX]; unsigned long t; int used, st; } SdMark;  
 static SdMark g_sdKeep[SD_MUTED_MAX];  // marker entries kept for a later start (not found now / could not be unmuted)
 static int g_sdKeepN;
 static int g_sdMarkDirty;  // v3.58 SD358-003: the last marker write failed: written again at the watch thread's next pass
-typedef struct { int act, left, failed, full, noid, noreg, nomark, pend; HRESULT hr; SdMark *marks; int nmarks; } SdSweep;  // v3.58 SD358-002: + nomark  // v3.58 SD358-003: + pend
-enum { SD_SW_COUNT, SD_SW_MUTE, SD_SW_START };
+typedef struct {
+    int act, left, failed, full, noid, noreg, nomark, pend; HRESULT hr; SdMark *marks; int nmarks;  // v3.58 SD358-002: + nomark  // v3.58 SD358-003: + pend
+    int named, others, user, all, behind;     // v3.61 SD361: the front / retry passes: Refined's own unmuted, the others unmuted,
+    const WCHAR (*userIds)[SD_ID_MAX]; int nuser;  // the user's mixer mutes left; FrontUnmuteAll; behind; the ids the user muted again
+} SdSweep;
+enum { SD_SW_COUNT, SD_SW_MUTE, SD_SW_START, SD_SW_FRONT, SD_SW_RETRY };  // v3.61 SD361: + FRONT (in front again), RETRY (after a device change, the exit)
 static HRESULT __stdcall SdeQi(SdEvt *s, const GUID *iid, void **out)
 {
     if (!out) return E_POINTER;
@@ -1523,6 +1547,46 @@ static int SdMarkFind(SdMark *m, int n, const WCHAR *id)
     for (k = 0; id[0] && k < n; ++k)
         if (!_wcsicmp(m[k].id, id)) return k;
     return -1;
+}
+// v3.61 SD361: g_sdKeep's entries are the unmutes still to do (Refined's confirmed mutes: an unmute that failed, an SH4Refined.muted
+// entry not found at the start). They are tried again after each device change, in front again and at the exit (sndmute_sim.h).
+static int SdKeepFind(const WCHAR *id)  // an entry still to do for this session identity, -1 = none
+{
+    int k;
+    for (k = 0; id[0] && k < g_sdKeepN; ++k)
+        if (!g_sdKeep[k].used && SndMarkMayUnmute(g_sdKeep[k].st) && !_wcsicmp(g_sdKeep[k].id, id)) return k;
+    return -1;
+}
+static void SdKeepCount(void)  // g_sdRetryN for the game thread (SndBgExit)
+{
+    int k, n = 0;
+    for (k = 0; k < g_sdKeepN; ++k) n += !g_sdKeep[k].used && SndMarkMayUnmute(g_sdKeep[k].st);
+    InterlockedExchange(&g_sdRetryN, n);
+}
+static void SdKeepAdd(const WCHAR *id, unsigned long t, int st)  // an unmute that failed: still named (once per identity)
+{
+    int k;
+    for (k = 0; k < g_sdKeepN; ++k)
+        if (!_wcsicmp(g_sdKeep[k].id, id)) {
+            g_sdKeep[k].used = 0;
+            if (st == SND_MARK_MUTED) g_sdKeep[k].st = st;
+            return;
+        }
+    if (g_sdKeepN >= SD_MUTED_MAX) return;
+    wcscpy_s(g_sdKeep[g_sdKeepN].id, SD_ID_MAX, id);
+    g_sdKeep[g_sdKeepN].t = t, g_sdKeep[g_sdKeepN].used = 0, g_sdKeep[g_sdKeepN].st = st;
+    ++g_sdKeepN;
+}
+static int SdKeepCompact(void)  // the entries done (used) dropped; how many
+{
+    int k, j = 0, n = 0;
+    for (k = 0; k < g_sdKeepN; ++k)
+        if (g_sdKeep[k].used) ++n;
+        else if (j != k) g_sdKeep[j++] = g_sdKeep[k];
+        else ++j;
+    g_sdKeepN = j;
+    SdKeepCount();
+    return n;
 }
 // The file SH4Refined.muted (next to SH4Refined.ini) names every session Refined holds muted (and the entries kept for a later
 // start); it is written before each mute and removed when nothing is named. Windows keeps a session's mute across starts: the
@@ -1664,6 +1728,28 @@ static int SdSessOne(void *sav, void *ctl, const WCHAR *id, SdSweep *w, int kind
         return 0;
     }
     if (kind == SD_SW_COUNT) return 0;
+    if (kind == SD_SW_FRONT || kind == SD_SW_RETRY) {  // v3.61 SD361: in front again / after a device change (sndmute_sim.h)
+        const int nk = SdKeepFind(id);
+        int user = 0, act;
+        for (k = 0; kind == SD_SW_FRONT && id[0] && k < w->nuser; ++k)
+            if (!_wcsicmp(w->userIds[k], id)) user = 1;
+        act = kind == SD_SW_FRONT ? SdmFrontAct(m != 0, nk >= 0, w->all, user) : SdmRetryAct(m != 0, nk >= 0, w->behind);
+        if (nk >= 0 && !m) g_sdKeep[nk].used = 1;  // found and not muted (Windows kept no mute for it): nothing left to undo
+        if (!act) {
+            if (m && user) ++w->user;
+            else if (m) ++w->left;
+            return 0;
+        }
+        h = ((SdSetMute_t)SND_VTC(sav, 5))(sav, FALSE, &kSdCtx);
+        if (FAILED(h)) {
+            ++w->failed, w->hr = h;
+            return 0;
+        }
+        ++w->act;
+        if (nk >= 0) g_sdKeep[nk].used = 1, ++w->named;  // done: SdKeepCompact drops it from SH4Refined.muted
+        else ++w->others;
+        return 0;
+    }
     if (kind == SD_SW_START) {
         static WCHAR seen[SD_MUTED_MAX * 2][SD_ID_MAX];  // the default session is also found by the enumeration: once
         static int nseen;
@@ -1832,6 +1918,7 @@ static void SdSessStart(void *en, int haveDs, const char *game)
             g_sdKeep[g_sdKeepN++] = marks[k], ++kept;
         } else if (!SndMarkMayUnmute(marks[k].st)) ++pend;  // v3.58 SD358-003: a pending entry is dropped (found or not)
     if (had) SdMarkerWrite();  // only what is still to do stays named (v3.60 SD360: not the absent devices' entries)
+    SdKeepCount();  // v3.61 SD361: the entries not found now are tried again (after a device change, in front again, at the exit)
     (void)absent;
     if (pend)  // v3.58 SD358-003: the remaining window (README, known limits): a SetMute that worked whose confirm never reached the file
         Log("sound: background: SH4Refined.muted named %d sound session(s) of the game as pending (a mute not confirmed when the game "
@@ -1845,13 +1932,14 @@ static void SdSessStart(void *en, int haveDs, const char *game)
             "Windows Volume Mixer; left as it is (unmute it there)", w.left);
     if (kept)
         Log("sound: background: SH4Refined.muted names %d session(s) not found at this start (another output device?): kept for a later "
-            "start (30 days at most)", kept);
+            "start (30 days at most); unmuted as soon as their device is here (after a device change, in front again, at the exit)", kept);  // v3.61 SD361
     if (dropped) Log("sound: background: %d entr%s of SH4Refined.muted older than 30 days dropped", dropped, dropped == 1 ? "y" : "ies");
     InterlockedExchange(&g_sndSessOk, n > 0 && w.failed < n);
     if (g_sndSessOk)
         Log("sound: background: Mute by the sound session: %d session(s) of the game on %d output device(s) (\"%s\" among them); while "
-            "another window is in front Refined mutes them (every sound at once, the keep-awake tone included) and unmutes only "
-            "those it muted", n, devs, game);
+            "another window is in front Refined mutes them (every sound at once, the keep-awake tone included) and in front again "
+            "unmutes them on every output device (%s)", n, devs, game,
+            g_sdFrontAll ? "every muted session of the game: [Sound] FrontUnmuteAll=1" : "only those it muted: [Sound] FrontUnmuteAll=0");  // v3.61 SD361
     else
         Log("sound: background: no sound session of the game to mute (%s): Background Mute by DirectSound's own focus rule (sounds "
             "that start from now on)", !haveDs ? "no sound device" : n < 0 ? "no list of output devices" : n == 0 ? "none found"
@@ -1902,37 +1990,78 @@ static void SdTouchSeen(void)
                 "other windows: left as you set it", g_sdHeld[k].touched == SND_TOUCH_UNMUTED ? "unmuted" : "unmuted and muted again");
     SdMarkerWrite();
 }
-static void SdUnmuteReq(void)
+// v3.61 SD361: an unmute that failed because its device is gone (AUDCLNT_E_DEVICE_INVALIDATED) is not a fault: it is done again
+static int SdGoneHr(HRESULT hr) { return hr == (HRESULT)0x88890004L; }
+// v3.61 SD361: every session of the game on every active output device, in front again (SD_SW_FRONT) or after a device change /
+// at the exit (SD_SW_RETRY): the unmutes still to do, and with FrontUnmuteAll every muted session of the game (sndmute_sim.h)
+static void SdPass(void *en, int kind, const WCHAR (*userIds)[SD_ID_MAX], int nuser, SdSweep *w, int *devs)
 {
-    int k, un = 0, already = 0, failed = 0, touched = 0;
-    HRESULT hr = S_OK;
+    memset(w, 0, sizeof *w);
+    w->all = kind == SD_SW_FRONT && g_sdFrontAll;
+    w->userIds = userIds, w->nuser = nuser;
+    SdSweepAll(en, w, kind, devs);
+    if (SdKeepCompact()) SdMarkerWrite();  // the done entries leave SH4Refined.muted
+}
+// v3.61 SD361: a retry pass (in front: after a device change or a move of the game's sound, at the start, at the exit)
+static void SdRetryReq(void *en, const char *why)
+{
+    SdSweep w;
+    int devs = 0;
     static LONG s_q;
-    if (!g_sdMutedN) return;
+    SdPass(en, SD_SW_RETRY, NULL, 0, &w, &devs);
+    if (w.named && LogQuota(&s_q, 40))
+        Log("sound: background: %d sound session(s) of the game that SH4 Refined had muted unmuted %s (an earlier unmute could not "
+            "reach them: their device was not connected); %ld still to do", w.named, why, (long)g_sdRetryN);
+}
+static void SdUnmuteReq(void *en)  // v3.61 SD361: + en (the pass over every device after the held sessions)
+{
+    static WCHAR s_user[SD_MUTED_MAX][SD_ID_MAX];  // the sessions the user muted again in the Volume Mixer (left muted)
+    int k, un = 0, already = 0, failed = 0, touched = 0, nuser = 0, gone = 0, devs = 0, left;
+    HRESULT hr = S_OK;
+    SdSweep w;
+    static LONG s_q, s_p;
     for (k = 0; k < g_sdMutedN; ++k) {
         SdHeld *const s = &g_sdHeld[k];
         BOOL m = FALSE;
         HRESULT h = ((SdGetMute_t)SND_VTC(s->sav, 6))(s->sav, &m);
-        if (s->touched != SND_TOUCH_NONE) ++touched;  // the user's now: left as they set it
-        else if (SUCCEEDED(h) && !SndSessUnmuteAct(m != 0, SND_TOUCH_NONE)) ++already;
+        if (s->touched != SND_TOUCH_NONE) {
+            ++touched;  // the user's now: left as they set it
+            if (s->touched == SND_TOUCH_USER && nuser < SD_MUTED_MAX) wcscpy_s(s_user[nuser++], SD_ID_MAX, s->id);  // v3.61 SD361
+        } else if (SUCCEEDED(h) && !SndSessUnmuteAct(m != 0, SND_TOUCH_NONE)) ++already;
         else if (SUCCEEDED(h) && SUCCEEDED(h = ((SdSetMute_t)SND_VTC(s->sav, 5))(s->sav, FALSE, &kSdCtx))) ++un;
         else {
             ++failed, hr = h;
-            if (g_sdKeepN < SD_MUTED_MAX) {  // still named: the next start unmutes it
-                wcscpy_s(g_sdKeep[g_sdKeepN].id, SD_ID_MAX, s->id);
-                g_sdKeep[g_sdKeepN].t = s->t, g_sdKeep[g_sdKeepN].used = 0;
-                g_sdKeep[g_sdKeepN++].st = SndMarkHeldState(s->conf);  // v3.58 SD358-003: (held = its SetMute worked: "muted")
-            }
-        }
+            gone += SdGoneHr(h);
+            SdKeepAdd(s->id, s->t, SndMarkHeldState(s->conf));  // v3.61 SD361: still named: tried again (the pass below, a device change,
+        }                                                       // the exit), else the next start unmutes it
         SdHeldDrop(k);
     }
     g_sdMutedN = 0;
+    SdKeepCount();
     SdMarkerWrite();
+    // v3.61 SD361: the game's sessions on every active device: a held one whose device came back under another interface, a
+    // session Windows muted again on a device that returned, and (FrontUnmuteAll) any muted session of the game
+    SdPass(en, SD_SW_FRONT, (const WCHAR (*)[SD_ID_MAX])s_user, nuser, &w, &devs);
+    left = (long)g_sdRetryN < failed ? (int)g_sdRetryN : failed;  // this time's failures the pass could not do either
     if (LogQuota(&s_q, 40))
         Log("sound: background: unmuted %d sound session(s) of the game%s%s%s", un, already ? " (some were unmuted already)" : "",
             touched ? " (some were changed in the Windows Volume Mixer: left as set there)" : "",
-            failed ? " (some could not be: the next start unmutes them)" : "");
-    if (failed) LogAnomaly("sound", "background: %d sound session(s) of the game could not be unmuted (hr %08lX)", failed, (unsigned long)hr);
+            left ? " (some could not be: their device is not connected; again after the next device change, at the exit, else at the "
+                   "next start)" : "");
+    if (w.act && LogQuota(&s_p, 40))
+        Log("sound: background: in front again: %d more sound session(s) of the game unmuted on %d output device(s) (%d SH4 Refined's own "
+            "whose unmute had failed, %d other(s)%s)%s", w.act, devs, w.named, w.others,
+            g_sdFrontAll ? ": every muted session of the game, [Sound] FrontUnmuteAll=1" : "",
+            w.user ? "; the ones you muted again in the Volume Mixer are left" : "");
+    if (left && gone < failed)  // a failure that is not a missing device
+        LogAnomaly("sound", "background: %d sound session(s) of the game could not be unmuted (hr %08lX)", left, (unsigned long)hr);
+    else if (left && LogQuota(&s_p, 40))
+        Log("sound: background: %d sound session(s) of the game still to unmute: their output device is not connected (hr %08lX): "
+            "unmuted when it is back (after the next device change), at the exit, else at the next start", left, (unsigned long)hr);
+    if (w.failed && !SdGoneHr(w.hr))
+        LogAnomaly("sound", "background: %d sound session(s) of the game could not be unmuted (hr %08lX)", w.failed, (unsigned long)w.hr);
 }
+static SdmState g_sdm;  // v3.61 SD361: the watch thread's passes (sndmute_sim.h); the watch thread only
 static DWORD WINAPI SdThread(LPVOID haveDs)
 {
     HMODULE ole = LoadLibraryA("ole32.dll");
@@ -1942,6 +2071,7 @@ static DWORD WINAPI SdThread(LPVOID haveDs)
     char game[96], now[96];
     HRESULT h;
     int pending = 0, gone = 0, ok = 0, wantMute = 0;
+    const char *burstWhy = "";  // v3.61 SD361: what started the burst of passes (the retry's log line)
     const char *const noMute = g_sndSessOn ? "; Background Mute by DirectSound's own focus rule" : "";  // v3.58 SD358
     g_sdCoFree = ole ? (SdCoFree_t)GetProcAddress(ole, "CoTaskMemFree") : NULL;
     g_sdPvClear = ole ? (SdPvClear_t)GetProcAddress(ole, "PropVariantClear") : NULL;
@@ -1999,12 +2129,17 @@ static DWORD WINAPI SdThread(LPVOID haveDs)
     }
     if (!ok) return 0;
     InterlockedExchange(&g_sdAlive, 1);
+    SdmArm(&g_sdm, GetTickCount());  // v3.61 SD361: the start's burst (an SH4Refined.muted entry whose session opens late)
+    burstWhy = "at the start";
     for (;;) {
         LONG st;
-        const DWORD wr = WaitForSingleObject(g_sdEvt, wantMute ? 2000 : INFINITE);
+        int devEvent = 0;  // v3.61 SD361: a device came, went, changed, or the game's sound moved: a burst of passes
+        const DWORD wr = WaitForSingleObject(g_sdEvt, g_sndSessOn ? SdmWaitMs(&g_sdm, GetTickCount(), wantMute, (int)g_sdRetryN) : INFINITE);  // v3.61 SD361: was 2 s behind, else INFINITE
+        (void)wr;
         __try {
             if (InterlockedExchange(&g_sdfMoved, 0)) {  // v3.60 SD360: the game's sound is on another device now
                 WCHAR gid[256];
+                devEvent = 1;  // v3.61 SD361
                 EnterCriticalSection(&g_sdCs);
                 wcscpy_s(gid, sizeof gid / sizeof gid[0], g_sdGameId);
                 LeaveCriticalSection(&g_sdCs);
@@ -2012,14 +2147,18 @@ static DWORD WINAPI SdThread(LPVOID haveDs)
                 gone = 0, pending = 0;
                 InterlockedExchange(&g_sdGameState, -1);
             }
-            if (InterlockedExchange(&g_sdvDirty, 0) && g_sdvOn) {  // v3.60 SD360: a device came, went or changed: the list again
-                SdvRefresh(en);
-                InterlockedExchange(&g_sdfEvt, 1);
+            if (InterlockedExchange(&g_sdvDirty, 0)) {  // v3.60 SD360: a device came, went or changed: the list again
+                devEvent = 1;  // v3.61 SD361 (also with AudioDevice=0)
+                if (g_sdvOn) {
+                    SdvRefresh(en);
+                    InterlockedExchange(&g_sdfEvt, 1);
+                }
             }
             if (InterlockedExchange(&g_sdNewDefault, 0)) {
                 WCHAR id[256];
                 int isGame, k;
                 static LONG s_q;
+                devEvent = 1;  // v3.61 SD361
                 EnterCriticalSection(&g_sdCs);
                 wcscpy_s(id, sizeof id / sizeof id[0], g_sdNewId);
                 LeaveCriticalSection(&g_sdCs);
@@ -2043,6 +2182,7 @@ static DWORD WINAPI SdThread(LPVOID haveDs)
             if (st != -1) {
                 static LONG s_q;
                 const int nowGone = st != 1;
+                devEvent = 1;  // v3.61 SD361
                 if (nowGone != gone && LogQuota(&s_q, 10)) {
                     if (g_sdfOn && g_sdvOn)  // v3.60 SD360: the follow makes the sound again
                         Log(nowGone ? "sound: device: the game's sound device \"%s\" is %s: the game's sound moves to the next device in a "
@@ -2063,19 +2203,29 @@ static DWORD WINAPI SdThread(LPVOID haveDs)
             }
             InterlockedExchange(&g_sndDevNote, (pending || gone) && !(g_sdfOn && g_sdvOn));  // v3.60 SD360: no "restart" line while it follows
             if (g_sndSessOn) {  // v3.58 SD358: the game thread's mute / unmute requests (SndBgTick, SndBgExit)
-                const LONG q = InterlockedExchange(&g_sndMuteReq, -1);
+                const LONG q = InterlockedExchange(&g_sndMuteReq, SDM_REQ_NONE);
+                const DWORD t = GetTickCount();
                 SdTouchSeen();  // v3.58 SD358-001: a held session changed in the Volume Mixer
                 if (g_sdMarkDirty) SdMarkerWrite();  // v3.58 SD358-003: the last marker write failed: again (a confirm, a clean-up)
-                if (q == 1) {
+                if (devEvent) SdmArm(&g_sdm, t), burstWhy = "after a device change";  // v3.61 SD361: quick passes for 4 s (behind: mute the new session; in front: the retries)
+                if (q == SDM_REQ_MUTE) {
                     wantMute = 1;
                     SdMuteReq(en, 0);
-                } else if (q == 0) {
+                    g_sdm.lastMute = t;
+                } else if (q == SDM_REQ_UNMUTE) {
                     wantMute = 0;
-                    SdUnmuteReq();
-                } else if (wr == WAIT_TIMEOUT && wantMute) {
+                    SdUnmuteReq(en);  // v3.61 SD361: + the pass over every device
+                    SdmArm(&g_sdm, t), g_sdm.lastRetry = t, burstWhy = "in front again";
+                } else if (q == SDM_REQ_RETRY) {  // v3.61 SD361: the exit in front with unmutes still to do
+                    SdRetryReq(en, "at the exit");
+                } else if (SdmDueMute(&g_sdm, t, wantMute)) {  // v3.61 SD361: by time (was the wait's timeout only)
                     SdMuteReq(en, 1);
+                    g_sdm.lastMute = t;
+                } else if (SdmDueRetry(&g_sdm, t, wantMute, (int)g_sdRetryN)) {  // v3.61 SD361
+                    SdRetryReq(en, burstWhy);
+                    g_sdm.lastRetry = t;
                 }
-                if (q != -1 && g_sdDone) SetEvent(g_sdDone);
+                if (q != SDM_REQ_NONE && g_sdDone) SetEvent(g_sdDone);
             }
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             static LONG s_f;
@@ -2131,18 +2281,24 @@ static void SndBgTick(void)
 static void SndBgExit(void)
 {
     DWORD r;
+    int behind;  // v3.61 SD361
     if (!g_sndOn) return;
     g_sndExitAt = GetTickCount() | 1;
     SndGoneLine("the window closes");  // v3.59 SD359
     SdfExitLine();  // v3.60 SD360
-    if (!g_sndMuteWant || !g_sdAlive || !g_sdDone) return;
+    if (!g_sndSessOn || !g_sdDone || !SdmExitAsk(g_sdAlive != 0, g_sndMuteWant, (int)g_sdRetryN)) return;  // v3.61 SD361: + the unmutes still to do
+    behind = g_sndMuteWant;
     g_sndMuteWant = 0;
     ResetEvent(g_sdDone);
-    InterlockedExchange(&g_sndMuteReq, 0);
+    InterlockedExchange(&g_sndMuteReq, behind ? SDM_REQ_UNMUTE : SDM_REQ_RETRY);
     SetEvent(g_sdEvt);
     r = WaitForSingleObject(g_sdDone, 500);
-    Log("sound: background: the window closes behind other windows: the game's sound sessions unmuted first (%s)",
-        r == WAIT_OBJECT_0 ? "done" : "no answer in 0.5 s: the next start unmutes them");
+    if (behind)
+        Log("sound: background: the window closes behind other windows: the game's sound sessions unmuted first (%s)",
+            r == WAIT_OBJECT_0 ? "done" : "no answer in 0.5 s: the next start unmutes them");
+    else  // v3.61 SD361
+        Log("sound: background: the window closes: the sound sessions of the game still to unmute tried once more (%s; %ld left for the "
+            "next start)", r == WAIT_OBJECT_0 ? "done" : "no answer in 0.5 s", (long)g_sdRetryN);
 }
 static void SndFirstFrame(void)
 {

@@ -93,6 +93,7 @@ enum {
     OLS_DP, OLS_AI, OLS_ECHO, OLS_ECHON, OLS_GT,
     OLS_RZ_ITEMS, OLS_RZ_KEEP, OLS_RZ_R302, OLS_RZ_MON, OLS_RZ_GHOSTS, OLS_RZ_OUTFIT, OLS_RZ_PERVISIT,  // v3.56 RI356: KEEP = Specials, PERVISIT = Reroll Visits; - SEED, NEW (the rows are gone)
     OLS_LOCKWALK,  // v3.59 CT359: Gameplay > Combat > Lock-On Walk (omnilatch.inc LwIn, on the Player origin page)
+    OLS_CUTVIEW,  // v3.61 WS361: Display > Cut-scene View (widescreen.inc WsIn, on the Presentation origin page)
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -129,6 +130,7 @@ static const OlRowDef kOlDisplay[] = {
     OLV(OLS_DISPMODE, "display", "Display Mode"),
     OLV(OLS_MONITOR, "display", "Monitor"),
     OLV(OLS_FPS, "display", "Frame Rate"),
+    OLV_M(OLS_CUTVIEW, "display", "Cut-scene View"),  // v3.61 WS361 (StockMoves=0: on Sound, as Renderer)
     OLV_M(OLS_RENDERER, "display", "Renderer"),  // v3.55 OL56: back on Display (R5 moved the sound rows off it)
     OLR(OLK_SCREEN, OLS_BRIGHT, 0, 0, 0, "display", "Brightness"),
     OLR(OLK_SCREEN, OLS_GAMMA, 0, 0, 0, "display", "Gamma"),
@@ -214,6 +216,7 @@ static const OlRowDef kOlSound[] = {
     OLV(OLS_SNDDEV, "sound", "Audio Device"),  // v3.60 SD360: Default / the output devices (sndfollow.inc SdvIn)
     OLV_S(OLS_RENDERER, "display", "Renderer"),  // v3.58 PV358: interim (StockMoves=0): PLAN section 4's Display fallback (the sound
                                                  // rows stay: 12 -> 11); Effects holds 11 of its own now, so Renderer comes here (was Effects)
+    OLV_S(OLS_CUTVIEW, "display", "Cut-scene View"),  // v3.61 WS361: interim (StockMoves=0): the Display fallback, as Renderer
     OL_EXIT, OL_END };
 static const OlRowDef kOlEffects[] = {  // v3.58 PV358: + Filter Strength, Preview; Depth of Field / Blur Strength are the folder Depth of Field >
     OLF(LP_GRAIN, OLW_EFFECTS_FILM_GRAIN_L, OLW_EFFECTS_FILM_GRAIN_D, "effects", "Film Grain"),
@@ -308,6 +311,7 @@ static const OlInterim kOlInterim[] = {
     { "sound", "Music Volume", "display", "R5 (still BGM Volume: the bar is drawn by its stock label id)" },
     { "sound", "Effects Volume", "display", "R5 (still SE Volume)" },
     { "display", "Renderer", "sound", "PLAN 4 fallback: the sound rows stay on Display and Effects is full, so Renderer goes to Sound" },  // v3.58 PV358: was Effects
+    { "display", "Cut-scene View", "sound", "PLAN 4 fallback: the same as Renderer (Display keeps 11)" },  // v3.61 WS361
     { "room302", "Head Bob", "controls", "R5 moves the first-person three; until then above Camera" },
     { "room302", "Turn or Strafe", "controls", "R5" },  // v3.57 OLP1
     { "room302", "Invert Look", "controls", "R5" },

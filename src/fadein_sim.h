@@ -958,7 +958,9 @@ static int FiCloseText(const FiClose *c, char *out, size_t n)
 #define FI_WAIT_MAX_S   3.0f    // such a victim is kept unseen at most this long (then it fades in where it is)
 #define FI_WAIT_N       8
 
-static int FiSpiritLookParse(int v) { return v != 0; }  // [Gameplay] FadeInSpiritLook (hidden): 1 default, 0 = v3.58
+// [Gameplay] FadeInSpiritLook (hidden): 1 default, 0 = v3.58; v3.61 GX361: 1 = the filled dark disc, 2 = v3.60's open gate
+// (any other number: 1)
+static int FiSpiritLookParse(int v) { return v == 0 ? 0 : v == 2 ? 2 : 1; }
 // a victim seen while it still comes out of a wall by itself (no wall portal of the game's near it): kept unseen until it
 // is out (Reveal Method Portal only; never at the room load; its grab is not posted before step 6: 0x4B28C0 state 9)
 static int FiWallOutWait(int type, int aiState, int aiStep, int ownPortal)
@@ -1117,6 +1119,7 @@ typedef struct {
     float detail;     // 0 .. 1 (the effect budget's share): segments, wisps, embers
     unsigned seed;
     int hidden;       // the hidden depth pass (behind geometry, dim): the lip and the swirl only, no void
+    int filled;       // v3.61 GX361: 1 = the filled dark disc (FiSvGateFilled; FadeInSpiritLook 1), 0 = v3.60's open gate
 } FiSvIn;
 typedef struct { FiSvEmit emit; void *ctx; int n; } FiSvOut;
 static const float kFiSvDeep[3] = { 0.04f, 0.10f, 0.34f }, kFiSvMid[3] = { 0.14f, 0.40f, 0.95f };
@@ -1191,7 +1194,181 @@ static float FiSvSwirlK(float rn, float th, float now, unsigned seed)
     const float edge = rn < 0.85f ? 1.0f : FiSat01((0.93f - rn) / 0.08f);
     return (core + band + outer) * edge * (0.9f + 0.1f * sinf(1.7f * t));
 }
+// ================================================================ v3.61 GX361: the gate filled (a dark disc)
+// The user's v3.60 improvement 4: "In Spirit Vision the circle where all the Victim's tendrils come out of is still not
+// filled in. Make it dark and fully filled in blending with the tendrils of the Victims." v3.60's gate was an open ring:
+// its void darkened the edge world behind it 72 .. 94 % only, a pale core, spiral arms and falling rings lit its middle,
+// and a pale crawling lip ringed it. Now (FadeInSpiritLook 1, the default; 2 = v3.60's gate; staging/v361_feedback/
+// w4_ghostfx/PLAN.md) the gate is ONE dark disc, filled, with no hole and no ring:
+//  - the void (the darkening blend, frame x (1 - k)): k = 1 from the centre out to FI_SVF_SOLID of its ragged edge (the
+//    edge world behind it is gone: filled), then a soft feather to 0 at FI_SVF_FEATHER; the edge swells out where each
+//    tendril leaves it (FI_SVF_BULGE), so the dark runs into them;
+//  - the tendrils (v3.60's 12 curling strands, longer, rooted inside the disc at FI_SVF_ROOT): each a dark sleeve (the
+//    darkening blend, wide at the root, gone at FI_SVF_SLEEVE of its length) under a pale thread that rises out of the
+//    dark (strength 0 at the root, the brightest near the middle, 0 at the tip; deep blue to pale): they grow from it;
+//  - inside, a faint deep-blue sheen turning slowly (additive, at most FI_SVF_SHEEN): dark spirit matter, not a cut-out;
+//    no core, no falling rings, no lip, no wisps, no embers;
+//  - the hidden pass (behind geometry, drawn dim by the pass): the sheen (FI_SVF_HIDDEN x) and the threads, no darkening.
+// The victims' own strands (fadein.inc FiOwnStrands under Spirit Vision) blend the same way (FiSvRoot): a dark sleeve at
+// their portal end and their light rising from it. Thermal Vision, Night Vision / Night Mono and no filter: the tar
+// portal as before (drawn before the filter: already a dark filled disc there).
+#define FI_SVF_SOLID    0.86f   // the void is 100 % out to this share of the edge
+#define FI_SVF_FEATHER  1.10f   // ... and fades to 0 here
+#define FI_SVF_BULGE    0.12f   // the edge swells this share where a tendril leaves it
+#define FI_SVF_BULGE_W  0.16f   // ... over this angle (rad, gaussian)
+#define FI_SVF_ROOT     0.78f   // the tendrils' roots, a share of the edge (inside the dark)
+#define FI_SVF_SLEEVE   0.55f   // a tendril's dark sleeve ends at this share of its length
+#define FI_SVF_SHEEN    0.14f   // the sheen's strongest (additive; deep blue to mid blue: at most about 5 % to 13 % blue)
+#define FI_SVF_HIDDEN   3.0f    // the sheen behind geometry (the pass draws it at its own 45 %)
+#define FI_SVF_ROOT_K   0.10f   // a victim's strand's light at its portal end (FiSvRoot)
+#define FI_SVF_TENDRILS 12      // = FI_SV_TENDRILS (at least 6 on a thinned budget)
+// tendril i of nt: its angle round the gate (the same in both kinds: the void's bulges, the sleeves and the threads)
+static float FiSvTendrilAt(unsigned seed, int i, int nt)
+{
+    const unsigned h = FiHash(seed ^ (0x7E4Du + 97u * (unsigned)i));
+    return 6.2831853f * ((float)i + 0.8f * FiRnd01(h)) / (float)nt;
+}
+// the swell of the edge at angle th from the tendrils' roots (0 .. FI_SVF_BULGE)
+static float FiSvBulge(const float *ths, int nt, float th)
+{
+    float b = 0.0f;
+    int i;
+    for (i = 0; i < nt; ++i) {
+        float d = fmodf(fabsf(th - ths[i]), 6.2831853f);
+        if (d > 3.1415927f) d = 6.2831853f - d;
+        b += expf(-(d / FI_SVF_BULGE_W) * (d / FI_SVF_BULGE_W));
+    }
+    return FI_SVF_BULGE * (b < 1.0f ? b : 1.0f);
+}
+// a tendril's 8 points in the plane (P), its width at the root (u) and its light (0 .. amt)
+static void FiSvTendrilPath(const FiSvIn *in, float now, int i, float th0, float P[8][2], float *wd, float *k0)
+{
+    const unsigned h = FiHash(in->seed ^ (0x7E4Du + 97u * (unsigned)i));
+    const float hm = 0.5f * (in->hx + in->hy), e0 = FiSvEdge(th0, now, in->seed);
+    const float len = (0.32f + 0.26f * FiRnd01(h ^ 1u)) * (0.80f + 0.20f * sinf(0.9f * now + 6.0f * FiRnd01(h ^ 2u)));
+    const float curl = 0.9f * sinf(0.7f * now + 6.2831853f * FiRnd01(h ^ 3u));
+    float pu = FI_SVF_ROOT * e0 * in->hx * cosf(th0), pv = FI_SVF_ROOT * e0 * in->hy * sinf(th0), dir = th0;
+    int m;
+    *k0 = FiSat01(in->amt) * 0.95f * (0.55f + 0.45f * FiNoise2(3.0f * cosf(th0), 3.0f * sinf(th0) + 0.3f * now, in->seed ^ 0x71u));
+    *wd = 0.038f * hm * (0.7f + 0.6f * FiRnd01(h ^ 4u));
+    for (m = 0; m < 8; ++m) {
+        P[m][0] = pu, P[m][1] = pv;
+        pu += cosf(dir) * len * hm / 7.0f, pv += sinf(dir) * len * hm / 7.0f;  // outward along its way, curling
+        dir += curl / 7.0f;
+    }
+}
+// a soft strip along n points in the plane: three points across (the edges 0, the middle k[m]), half width w[m]
+static void FiSvStrip(FiSvOut *o, const float (*P)[2], int n, const float *w, const float *k, float off, const float (*rgb)[3])
+{
+    FiSvV a0, b0, c0, a1, b1, c1;
+    int m;
+    for (m = 0; m < n; ++m) {
+        const int m0 = m ? m - 1 : 0, m1 = m < n - 1 ? m + 1 : m;
+        float tu = P[m1][0] - P[m0][0], tv = P[m1][1] - P[m0][1], tl = sqrtf(tu * tu + tv * tv), wu, wv;
+        if (!(tl > 1e-4f)) tl = 1.0f, tu = 1.0f, tv = 0.0f;
+        wu = -tv / tl * w[m], wv = tu / tl * w[m];
+        FiSvPt(&a1, P[m][0] + wu, P[m][1] + wv, off, 0.0f, rgb[m]);
+        FiSvPt(&b1, P[m][0], P[m][1], off, k[m], rgb[m]);
+        FiSvPt(&c1, P[m][0] - wu, P[m][1] - wv, off, 0.0f, rgb[m]);
+        if (m) {
+            FiSvTri(o, &a0, &a1, &b1);
+            FiSvTri(o, &a0, &b1, &b0);
+            FiSvTri(o, &b0, &b1, &c1);
+            FiSvTri(o, &b0, &c1, &c0);
+        }
+        a0 = a1, b0 = b1, c0 = c1;
+    }
+}
+static int FiSvGateFilled(const FiSvIn *in, int what, FiSvEmit emit, void *ctx)
+{
+    enum { NSM = FI_SV_NS };
+    FiSvOut o;
+    FiSvV row[2][NSM + 1];
+    float e[NSM + 1], cs[NSM + 1], sn[NSM + 1], ths[FI_SVF_TENDRILS];
+    const float amt = FiSat01(in->amt), det = FiSat01(in->detail), now = fmodf(in->now, 3600.0f);
+    const float hx = in->hx, hy = in->hy;
+    const int ns = det >= 0.8f ? FI_SV_NS : FI_SV_NS_LOW;
+    const int nt = (int)(FI_SVF_TENDRILS * det + 0.5f) < 6 ? 6 : (int)(FI_SVF_TENDRILS * det + 0.5f);
+    int r, s, i, m, cur;
+    o.emit = emit, o.ctx = ctx, o.n = 0;
+    if (!(amt > 0.002f) || !(hx > 1.0f) || !(hy > 1.0f) || !(hx < 5000.0f) || !(hy < 5000.0f)) return 0;
+    for (i = 0; i < nt; ++i) ths[i] = FiSvTendrilAt(in->seed, i, nt);
+    for (s = 0; s <= ns; ++s) {
+        const float th = 6.2831853f * (float)(s % ns) / (float)ns;
+        cs[s] = cosf(th), sn[s] = sinf(th);
+        e[s] = FiSvEdge(th, now, in->seed) * (1.0f + FiSvBulge(ths, nt, th));
+    }
+    if ((what & FI_SV_VOID) && !in->hidden) {
+        static const float kR[7] = { 0.0f, 0.45f, 0.70f, FI_SVF_SOLID, 0.96f, 1.03f, FI_SVF_FEATHER };
+        static const float kD[7] = { 1.0f, 1.0f, 1.0f, 1.0f, 0.78f, 0.36f, 0.0f };
+        cur = 0;
+        for (r = 0; r < 7; ++r) {  // the disc: filled, a soft edge swelling into the tendrils
+            for (s = 0; s <= ns; ++s)
+                FiSvPt(&row[cur][s], kR[r] * e[s] * hx * cs[s], kR[r] * e[s] * hy * sn[s], 0.5f, kD[r] * amt, kFiSvWhite);
+            if (r) FiSvBand(&o, row[!cur], row[cur], ns, r == 1);
+            cur = !cur;
+        }
+        for (i = 0; i < nt; ++i) {  // the tendrils' dark sleeves: the disc running out into them
+            float P[8][2], w[8], k[8], rgb[8][3], wd, k0;
+            FiSvTendrilPath(in, now, i, ths[i], P, &wd, &k0);
+            for (m = 0; m < 8; ++m) {
+                const float sm = (float)m / 7.0f;
+                w[m] = wd * (2.6f - 1.8f * sm);
+                k[m] = amt * FiSat01(1.0f - sm / FI_SVF_SLEEVE);
+                rgb[m][0] = rgb[m][1] = rgb[m][2] = 1.0f;
+            }
+            FiSvStrip(&o, (const float(*)[2])P, 8, w, k, 0.5f, (const float(*)[3])rgb);
+        }
+    }
+    if (!(what & FI_SV_LIGHT)) return o.n;
+    {   // the sheen: faint deep blue, turning slowly, gone toward the edge (both passes; behind geometry stronger)
+        enum { NR = 6 };
+        const float ph = 6.2831853f * FiRnd01(in->seed ^ 0x11u), kh = in->hidden ? FI_SVF_HIDDEN : 1.0f;
+        cur = 0;
+        for (r = 0; r <= NR; ++r) {
+            const float rn = 0.95f * (float)r / NR, fade = rn < 0.70f ? 1.0f : FiSat01((0.95f - rn) / 0.25f);
+            for (s = 0; s <= ns; ++s) {
+                const float th = 6.2831853f * (float)(s % ns) / (float)ns;
+                const float sw = 0.5f + 0.5f * sinf(3.0f * th + 5.0f * rn - 0.35f * now + ph);
+                float rgb[3];
+                FiSvMix(rgb, kFiSvDeep, kFiSvMid, 0.6f * rn);
+                FiSvPt(&row[cur][s], rn * e[s] * hx * cs[s], rn * e[s] * hy * sn[s], 1.5f,
+                       amt * FI_SVF_SHEEN * kh * (0.35f + 0.65f * sw) * fade, rgb);
+            }
+            if (r) FiSvBand(&o, row[!cur], row[cur], ns, r == 1);
+            cur = !cur;
+        }
+    }
+    for (i = 0; i < nt; ++i) {  // the tendrils' threads: rising out of the dark, pale, slowly waving (both passes)
+        float P[8][2], w[8], k[8], rgb[8][3], wd, k0;
+        FiSvTendrilPath(in, now, i, ths[i], P, &wd, &k0);
+        if (!(k0 > 0.002f)) continue;
+        for (m = 0; m < 8; ++m) {
+            const float sm = (float)m / 7.0f;
+            w[m] = wd * (1.0f - 0.85f * sm);
+            k[m] = k0 * FiSvArch(powf(sm, 0.8f));  // (0 at the root in the dark, the brightest near its middle, 0 at the tip)
+            FiSvMix(rgb[m], kFiSvDeep, kFiSvPale, sm / 0.45f);
+        }
+        FiSvStrip(&o, (const float(*)[2])P, 8, w, k, 5.0f, (const float(*)[3])rgb);
+    }
+    return o.n;
+}
+// A victim's strand under the filled gate: at s u from its portal end, with lr u of root (FiSvRootLen): *light = its light's
+// share (FI_SVF_ROOT_K at the portal end, 1 from lr on), *dark = its dark sleeve's strength (1 there, 0 from lr on)
+static float FiSvRootLen(float len, float hm)
+{
+    const float l = 0.35f * (len > 0.0f ? len : 0.0f), hi = 0.5f * (hm > 40.0f ? hm : 40.0f);
+    return l < 20.0f ? 20.0f : l > hi ? hi : l;
+}
+static void FiSvRoot(float s, float lr, float *light, float *dark)
+{
+    float t = lr > 1.0f ? FiSat01(s / lr) : 1.0f;
+    t = t * t * (3.0f - 2.0f * t);
+    *light = FI_SVF_ROOT_K + (1.0f - FI_SVF_ROOT_K) * t;
+    *dark = 1.0f - t;
+}
 // one gate's triangles of the kinds in `what` (FI_SV_VOID / FI_SV_LIGHT) to emit (NULL: counted only). Returns how many.
+// v3.61 GX361: in->filled = the filled dark disc (FiSvGateFilled), else v3.60's gate below
 static int FiSvGate(const FiSvIn *in, int what, FiSvEmit emit, void *ctx)
 {
     enum { NSM = FI_SV_NS };
@@ -1202,6 +1379,7 @@ static int FiSvGate(const FiSvIn *in, int what, FiSvEmit emit, void *ctx)
     const float hx = in->hx, hy = in->hy, hm = 0.5f * (in->hx + in->hy);
     const int ns = det >= 0.8f ? FI_SV_NS : FI_SV_NS_LOW;
     int r, s, j, cur;
+    if (in->filled) return FiSvGateFilled(in, what, emit, ctx);  // v3.61 GX361
     o.emit = emit, o.ctx = ctx, o.n = 0;
     if (!(amt > 0.002f) || !(hx > 1.0f) || !(hy > 1.0f) || !(hx < 5000.0f) || !(hy < 5000.0f)) return 0;
     for (s = 0; s <= ns; ++s) {

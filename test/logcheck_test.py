@@ -1127,8 +1127,8 @@ V359SD = V333_END + "10:00:00.010 " + SND_IN_OK + """
 # chosen device that is not connected, the list, the headset going away and the follow to Windows' default, a failed attempt,
 # the headset back, a pick in the row, the marker's entry of a device Windows no longer has, the close
 V360SD = V333_END + "10:00:00.010 " + SND_IN_OK + """
-10:00:00.011 sound: audio device: the start's DirectSoundCreate8 0040C10C in: your Audio Device "Headphones (G522 Gaming Headset)" {11D27230-D516-4B66-9773-A70806795737}; following the device live on ([Sound] FollowDevice=1)
-10:00:00.900 sound: audio device: your Audio Device "Headphones (G522 Gaming Headset)" ({11D27230-D516-4B66-9773-A70806795737}) could not be opened (hr 88780078; not connected?): Windows' default instead; the choice is kept: the sound moves to it when it is connected
+10:00:00.011 sound: audio device: the start's DirectSoundCreate8 0040C10C in: your Audio Device "Headphones (G522 Gaming Headset)" {12345678-9ABC-4DEF-8123-000000000007}; following the device live on ([Sound] FollowDevice=1)
+10:00:00.900 sound: audio device: your Audio Device "Headphones (G522 Gaming Headset)" ({12345678-9ABC-4DEF-8123-000000000007}) could not be opened (hr 88780078; not connected?): Windows' default instead; the choice is kept: the sound moves to it when it is connected
 10:00:01.090 sound: audio device: 2 output device(s): "S6520" = Headphones (S6520) (Windows' default); "1 XZ320QU S3" = 1 - XZ320QU S3 (AMD High Definition Audio Device)
 10:00:01.100 sound: device: the game plays on "Headphones (S6520)" (Windows' default when its sound started); a change of Windows' default device is logged (the game's sound follows the device: Sound > Audio Device)
 10:00:01.120 sound: background: SH4Refined.muted named a sound session of the game on {0.0.0.00000000}.{12345678-9abc-4def-8123-456789abcdef}, an output device Windows no longer has (hr 80070490): dropped (it can never be found again)
@@ -1143,6 +1143,34 @@ V360SD = V333_END + "10:00:00.010 " + SND_IN_OK + """
 10:20:00.000 sound: audio device: "Headphones (G522 Gaming Headset)" -> "Default" (Options): the sound moves there in a moment
 10:20:01.000 sound: follow: the game's sound is on "1 - XZ320QU S3 (AMD High Definition Audio Device)" now (Windows' default; Windows' default changed) after 22 ms: 12 buffer(s) copied, 0 filled again from their place, 0 silent stand-in(s), 0 idle slot(s) cleared, 10 playing again, 0 reverb(s); the listener, the keep-awake tone; the old device released
 10:30:00.000 sound: follow: 3 device change(s) followed this session, 1 attempt(s) failed
+"""
+# v3.61 SD361: the follow's time to the sound back; Background Mute follows the device (the user's 17:05 sequence of 2026-11-28 in
+# the v3.61 formats): muted behind, the headset off, the sound bar muted at once, in front (one unmute waits for its device),
+# the headset back, the move, the retry that unmutes it; in front again every session; the close in front
+V361SD = V333_END + "10:00:00.010 " + SND_IN_OK + """
+10:00:01.100 sound: device: the game plays on "Headphones (G522 Gaming Headset)" (Windows' default when its sound started); a change of Windows' default device is logged (the game's sound follows the device: Sound > Audio Device)
+10:00:01.110 sound: background: Mute by the sound session: 1 session(s) of the game on 3 output device(s) ("Headphones (G522 Gaming Headset)" among them); while another window is in front Refined mutes them (every sound at once, the keep-awake tone included) and in front again unmutes them on every output device (every muted session of the game: [Sound] FrontUnmuteAll=1)
+10:05:54.159 sound: focus: another window is in front (the game was in front 6.1 s): Background Mute: Refined mutes the game's sound session (every sound at once); keep-awake muted with it
+10:05:54.182 sound: background: muted 2 sound session(s) of the game (3 output device(s); 31 ms; 0 already muted, left alone)
+10:05:56.523 sound: device: the game's sound device "Headphones (G522 Gaming Headset)" is unplugged: the game's sound moves to the next device in a moment (the follow: your Audio Device, else Windows' default); until then the lost-device guard keeps the game running silent
+10:05:57.040 sound: follow: the game's sound is on "Headphones (S6520)" now (Windows' default; the device was gone; Windows' default) after 15 ms (the device opened in 380 ms off the game thread): 2 buffer(s) copied, 0 filled again from their place, 0 silent stand-in(s), 6 idle slot(s) cleared, 2 playing again, 0 reverb(s); the listener, the keep-awake tone; the old device released; the sound back 532 ms after Windows' device notification
+10:05:57.300 sound: background: muted 1 more sound session(s) of the game (2 output device(s); 16 ms; 2 already muted, left alone)
+10:06:00.671 sound: focus: the game is in front again after 6.5 s behind other windows: its sounds play
+10:06:00.677 sound: background: unmuted 2 sound session(s) of the game (some could not be: their device is not connected; again after the next device change, at the exit, else at the next start)
+10:06:00.678 sound: background: 1 sound session(s) of the game still to unmute: their output device is not connected (hr 88890004): unmuted when it is back (after the next device change), at the exit, else at the next start
+10:06:08.796 sound: audio device: 3 output device(s): "G522 Headset" = Headphones (G522 Gaming Headset) (Windows' default); "S6520" = Headphones (S6520); "2 XZ320QU S3" = 2 - XZ320QU S3 (2- AMD High Definition Audio Device)
+10:06:09.410 sound: follow: the game's sound is on "Headphones (G522 Gaming Headset)" now (Windows' default; Windows' default changed) after 47 ms (the device opened in 610 ms off the game thread): 1 buffer(s) copied, 0 filled again from their place, 0 silent stand-in(s), 3 idle slot(s) cleared, 1 playing again, 0 reverb(s); the listener, the keep-awake tone; the old device released; the sound back 641 ms after Windows' device notification
+10:06:09.420 sound: background: 1 sound session(s) of the game that SH4 Refined had muted unmuted after a device change (an earlier unmute could not reach them: their device was not connected); 0 still to do
+10:07:00.000 sound: audio device: "Default" -> "Headphones (S6520)" {12345678-9ABC-4DEF-8123-456789ABCDEF} (Options): the sound moves there in a moment
+10:07:00.290 sound: follow: the game's sound is on "Headphones (S6520)" now (your Audio Device; your Audio Device) after 31 ms (the device opened in 12 ms on the game thread): 4 buffer(s) copied, 0 filled again from their place, 0 silent stand-in(s), 4 idle slot(s) cleared, 4 playing again, 0 reverb(s); the listener, the keep-awake tone; the old device released; the sound back 290 ms after your pick
+10:08:00.000 sound: focus: another window is in front (the game was in front 50.6 s): Background Mute: Refined mutes the game's sound session (every sound at once); keep-awake muted with it
+10:08:00.020 sound: background: muted 1 sound session(s) of the game (3 output device(s); 15 ms; 1 already muted, left alone)
+10:08:05.000 sound: focus: the game is in front again after 5.0 s behind other windows: its sounds play
+10:08:05.010 sound: background: unmuted 1 sound session(s) of the game
+10:08:05.020 sound: background: in front again: 1 more sound session(s) of the game unmuted on 3 output device(s) (0 SH4 Refined's own whose unmute had failed, 1 other(s): every muted session of the game, [Sound] FrontUnmuteAll=1)
+10:20:00.000 ANOMALY: sound: follow: opening "Headphones (S6520)" has not returned after 8 s: let go (the thread releases it if it ever returns); the game's sound stays where it was
+10:30:00.000 sound: follow: 3 device change(s) followed this session, 0 attempt(s) failed; the sound back 641 ms at the longest
+10:30:00.010 sound: background: the window closes: the sound sessions of the game still to unmute tried once more (done; 0 left for the next start)
 """
 V359FW = V333_END + """10:00:01.000 session: fault watch in: each fault's code, address and module (3 Direct3D / driver image(s) known); two Direct3D faults within a second stop Refined's own Direct3D work for the session
 10:00:05.000 fault watch: C0000005 access violation (read of 00000000) at d3d9.dll+0002F0A1 (1012F0A1), the game thread, 3 ms ago: inside Direct3D or the graphics driver; Refined's warm-up guard caught it
@@ -1378,6 +1406,17 @@ V360TS = """10:00:00.040 screen effects: Thermal Vision: the heat redraw keeps e
 10:07:00.000 screen effects: Spirit Vision: stage 5 room 5 left: 4200 frame(s); at most 3 ghost(s) glowing, 12 haunting aura(s), 1 portal(s), 0 candle(s), 4 soul flame(s); 6 count line(s) written, 37 held back
 10:08:00.000 screen effects: Spirit Vision: stage 9 room 2 left: 900 frame(s); at most 0 ghost(s) glowing, 0 haunting aura(s), 0 portal(s), 0 candle(s), 3 soul flame(s); 2 count line(s) written, 0 held back
 """
+# v3.61 TS361: the prints as the body part, anchored; the limb rule's facts in the stride line; the pause's closing frame
+V361TS = """10:00:00.041 screen effects: Thermal Vision: footprints drawn as the body part that made them (a heel, sole and toes, a shoe's sole and heel, a paw's pads and claws, a hand's palm and fingers; hot in the middle, the rim cooling first); a stride print lies under the foot or hand that is down (v3.61)
+10:00:05.000 screen effects: Thermal Vision: the footprint atlas made (256x512, 4 mip levels, 8 shapes x 4 fade levels; 3.4 ms; device 0ABC1234): each print the body part that made it (v3.61)
+10:00:05.100 screen effects: Thermal Vision: the player's footprints lie under the foot that is down at each step (ankle bones 4 / 7; v3.61)
+10:00:09.000 screen effects: Thermal Vision: type 07's footprints are bare feet by the stride rule (a print every 40 u: it walked with no limb coming down; each under the limb that is down then; its limbs: 412 frame(s) read, 0 far from the body, their tips -3.1 .. 2.4 u above its root, lifted 0 time(s): a print needs a lift of 7 and back within 3)
+10:00:20.000 screen effects: the pause closed in this frame (its frozen picture drawn, then dropped): the filter is not drawn over it a second time (1 such frame(s) so far; v3.61: the heat stays on the bodies)
+10:00:40.000 screen effects: the pause closed in this frame (its frozen picture drawn, then dropped): the filter is not drawn over it a second time (2 such frame(s) so far; v3.61: the heat stays on the bodies)
+"""
+V361TS_OFF = ("10:00:00.041 screen effects: Thermal Vision: footprints as v3.60's shapes ([ScreenEffects] ThermalPrintShapes=0); stride prints on "
+              "a line beside the walker ([ScreenEffects] ThermalPrintAnchor=0) (v3.61)\n"
+              "10:00:05.000 screen effects: Thermal Vision: the footprint atlas could not be made (try 1 of 3): the v3.60 prints are drawn\n")
 V360TS_OFF = ("10:00:00.040 screen effects: Thermal Vision: the heat redraw builds the skeleton again ([ScreenEffects] ThermalPoseKeep=0: v3.59); "
               "the Conjoined Bodies' ropes, hooks and rings as hot as its flesh ([ScreenEffects] ThermalBossMetal=0: v3.59); footprints last 12 s "
               "(a ring of 256), each monster's of what it walks on (v3.60)\n"
@@ -1401,6 +1440,20 @@ V360FQ_OFF = """10:00:00.040 screen effects: the end of a session (the Game Over
 10:00:00.041 screen effects: the special filters' floor off: Low / Medium for every filter ([ScreenEffects] FilterStrengthFloor=0, v3.59) (Filter Strength Medium)
 10:00:00.042 items: see-through models hide it as walls ([Items] ShineSeeThrough=0, v3.59)
 10:04:00.000 screen effects: the Game Over screen (game state 6 / 2 / 2, step 1): the Filter still draws ([ScreenEffects] GameOverFilter=1)
+"""
+# v3.61 WS361: widescreen cut-scenes and Room 302's wide look-out (widescreen.inc)
+V361WS = """10:00:00.050 widescreen: cut-scenes: Vanilla Frame ([Window] CutsceneView=Vanilla): at a shape wider than 4:3 a story cut-scene shows the picture vanilla shows between its black bars (the 4:3 width, the bars' rows cropped), as large as the screen allows (black sides when wider), without the bars; a scene without bars: the whole 4:3 frame, black sides; play keeps its own width and FOV, films and Room 302's views are not changed (004EF867 / 004EF7E7 / 0041D111 / 004EFC65 hooked)
+10:00:00.051 widescreen: Room 302's window views: full width; the pan is held so the window frame always covers the screen (16:10 +-0.80, 16:9 +-0.66, 21:9 +-0.22, 32:9 0.00: black beyond the frame; stock +-1; 0054BC13 / 0054BB0B hooked)
+10:01:00.000 widescreen: cut-scene (stage 2 room 5): the vanilla picture (bars) at 2560x1440: zoom 1.000, shift +0.051, black sides 0 px; it shows rows 48 .. 384 of the 448 and 100 % of the 4:3 width, no bars
+10:01:30.000 [v] widescreen: play: the play camera's width again (2560x1440)
+10:02:00.000 widescreen: cut-scene (stage 1 room 2): the vanilla picture (bars) at 2560x1440: zoom 1.000, shift +0.051, black sides 0 px; it shows rows 48 .. 384 of the 448 and 100 % of the 4:3 width, no bars
+10:02:10.000 widescreen: cut-scene (stage 1 room 2): the vanilla picture (no bars: the whole 4:3 frame) at 2560x1440: zoom 0.750, shift +0.000, black sides 320 px; it shows rows 0 .. 448 of the 448 and 100 % of the 4:3 width, no bars
+10:02:30.000 [v] widescreen: Room 302 window view: the game's view (wide, not cropped)
+10:02:31.000 widescreen: Room 302's window view at 2560x1440: full width, the pan held to +-0.66 (stock +-1); black beyond the frame 0 | 0 px
+10:03:00.000 widescreen: Cut-scene View Wide + Bars (was Vanilla Frame; Options)
+"""
+V361WS_BAD = """10:00:00.050 widescreen: unexpected bytes at 004EF867 (E8 00 11 22 ...): cut-scenes keep v3.60's look
+10:00:00.051 widescreen: [Window] WindowViewWide=0: Room 302's window views follow WindowView43 (v3.41: 4:3 with black sides)
 """
 
 
@@ -1590,6 +1643,12 @@ V350RW = V333_END + """10:00:00.104 """ + R3_OWNERS % ('at start', 'waiting for 
                                '85', '85', '1', '0.65', '') + """
 10:00:01.001 room 302: look hooks in (first game tick): 0052DF74 call, 0052DCC6 / 0052DD14 operands
 """
+# v3.61 R3361 (Issue 9): the first-person body's head in Refined's redraws (room302.inc R3PeHeadRead / R3HeadFold)
+V361R3 = V350RA + """10:10:00.000 room 302: Playable Eileen's [Room302] FirstPersonBody 1, HideHead 1: Refined's redraws of her first-person body (Thermal Vision's heat body, the depth restore) fold her head and hair away as her own draw does
+10:10:00.001 room 302: head fold: Thermal Vision's heat body of the first-person body (36 bones): head and hair folded (6 bone(s), Playable Eileen's HideHead)
+10:12:00.000 room 302: head fold: Thermal Vision's heat body of the first-person body (36 bones): head and hair folded (6 bone(s), Playable Eileen's HideHead)
+10:12:30.000 room 302: Playable Eileen's [Room302] FirstPersonBody 1, HideHead 0: Refined's redraws of her first-person body (Thermal Vision's heat body, the depth restore) keep her head, as her own draw does
+"""
 
 # v3.52 HB352: the enemy bars refused (an arriving ghost in an elevator) and a boss's first bar (the lines hudbars.inc writes)
 V352HB = V333_END + """10:00:01.000 [v] hud bars: no bar for FFFF0007 (type 0B) in room 5:C: not in the room yet (the game does not draw it: hidden, arriving or a placeholder) (state D, at -1590 -160 1248, 12 from you)
@@ -1682,6 +1741,60 @@ V360GT = V333_END + """10:00:00.200 ghost teleport: in (no exe patch but the cle
 10:01:06.000 [v] ghost teleport: room 5:5: no landing on the stairs is proven here (onto the stairs: 12 step(s) off her level walked within 400 u (the floor rises 160 u at most), tested 12: an event's trigger zone on the way 12): the warps through walls / ahead
 10:01:08.000 [v] ghost teleport: room 5:5 left: 0 warp(s) (0 through walls, 0 behind the enemy she faces, 0 ahead), 1 refused (ahead 1); 1 Action / Check press(es) taken back in fade-outs; 0 enemy(ies) in the cone skipped behind collision in 0 try(ies); 0 time(s) freed from a wall; 0 up a level, 0 down a level; 0 onto the stairs; floor map 579 cell(s), finished, 0.9 ms over 1 run(s)
 """
+# v3.61 GX361: a warp down over the edge she faces, a room where none was proven over an edge, and a warp up a flight
+V361GX = V360GT + """10:02:00.000 [v] ghost teleport: Run + Action (Action last: its own use taken back; a later call-off keeps it): Richard's fade out (0.5 s), then down a level: 1504 u down, 300 u off her place, over the edge she faces
+10:02:00.500 [v] ghost teleport: down a level: height (y) from -1600 to -96 (1504 u down), 300 u off her place; candidates: 40 floor cell(s) 150 .. 1700 u below hers within 800 u, 1 tested (0 refused first); over the edge she faces (a void from 220 u ahead, 270 u of it read, over a floor 1504 u below); proven: her body free, on the room's floor map, walkable from where she stood: from (520, -200) to (530, 100) (the fade began at (520, -200)); cooldown 0.0 s (warp 9; same room: 4 door line(s), box in)
+10:02:03.000 [v] ghost teleport: up a level: height (y) from -96 to -1600 (1504 u up), 689 u off her place; candidates: 71 floor cell(s) 150 .. 1700 u above hers within 800 u, 1 tested (0 refused first); the floor the way she faces rises 192 u in 400 u; proven: her body free, on the room's floor map, walkable from where she stood: from (794, 432) to (520, -200) (the fade began at (826, 594)); cooldown 0.0 s (warp 10; same room: 4 door line(s), box in)
+10:02:05.000 [v] ghost teleport: room 5:17: no landing on another level is proven here (down a level (over the edge she faces (a void from 160 u ahead, 120 u of it read, over a floor 416 u below, her own level again 400 u ahead: a gap, after the flat warps)): 12 floor cell(s) 150 .. 1700 u below hers within 400 u on the room's floor map (318 level cell(s) in it), tested apart 12): the flat warp
+"""
+FI_INSTALL361 = FI_INSTALL360.replace("(a void, a swirl, falling rings, a lip, wisps, embers, spirit threads)", "(v3.61: a filled dark disc, "
+                                      "no hole and no ring, its tendrils and the victims' spirit threads rising out of it)")
+FI_INSTALL361B = FI_INSTALL360.replace("(a void, a swirl, falling rings,", "(v3.61: v3.60's open gate: a void, a swirl, falling rings,")
+
+
+# v3.61 FR361: the lead-in across a cut (the start line's state, a cut that moved on, one that held, the end line's
+# counts), the stairs site and its room lines (one past the game's 40 u), the Typewriter's pace (table, voice, estimate)
+V361FR = V333_END + """10:00:01.000 frame rate: cut-scenes at the gameplay rate; Room 302's window view at the gameplay rate, its peephole / door-scope / hole views at the gameplay rate (hidden [Window] CutsceneRate / ViewRate; v3.59: the stream frame follows real time, camera cuts are shown at their stock moment; 48 window view sites and 6 caves; v3.61: the old shot moves on up to each cut)
+10:00:01.001 true 60: 1/1 stairs site follows the rate (the player's drawn-height smoother 0x530C60: its gain 0.10 a tick at 30, 0.0513 / 0.0260 / 0.0174 at 60 / 120 / 180 with the table's 0.9^s, the stock 30 Hz response; v3.61 FR361)
+10:01:00.000 frame rate: 120 in a cut-scene (scene 45; v3.59 [Window] CutsceneRate=1)
+10:01:03.000 [v] frame rate: cut-scene frame 209 -> 210: a camera cut (the camera moved 3203 u, turned 14.1 deg, its view angle 0 %; an actor moved 1 u): no in-between pictures across it; v3.61: the old shot moves on up to the cut
+10:01:04.000 [v] frame rate: cut-scene frame 273 -> 274: a camera cut (the camera moved 4098 u, turned 47.6 deg, its view angle 11 %; an actor moved 10862 u): no in-between pictures across it; v3.61: the old shot holds (no block before it kept)
+10:01:05.000 [v] subtitles: Typewriter: 42 letter(s), on screen 3.0 s (the scene's subtitle table): 42 a second, whole after 1.00 s (v3.61; v3.60: 14, 3.00 s)
+10:01:40.000 frame rate: the cut-scene at 120 ended after 40.0 s: 2 camera cut(s) and 0 actor jump(s) shown at their stock moment; the stream +0 ms against real time; v3.61: the old shot moved on up to 1 of them, held before 1
+10:02:00.000 [v] subtitles: Typewriter: 30 letter(s), on screen 9.0 s (its voice list): 14 a second, whole after 2.14 s (v3.61; v3.60: 14, 2.14 s)
+10:02:10.000 [v] subtitles: Typewriter: 20 letter(s), on screen 0.0 s (estimated from its length): 40 a second, whole after 0.50 s (v3.61; v3.60: 14, 1.43 s)
+10:03:00.000 [v] frame rate: stairs: stage 5 room 06: the player's drawn height dipped at most 31 u (220 frame(s) over 8 u) at 180 (the game's limit 40 at every rate; v3.61 FR361: the smoother's gain follows the rate)
+10:04:00.000 [v] frame rate: stairs: stage 2 room 03: the player's drawn height dipped at most 172 u (900 frame(s) over 8 u) at 180 (the game's limit 40 at every rate; v3.61 FR361: the smoother's gain NOT in)
+"""
+V361FR_OFF = V333_END + """10:00:01.000 frame rate: cut-scenes at the gameplay rate; Room 302's window view at the gameplay rate, its peephole / door-scope / hole views at the gameplay rate (hidden [Window] CutsceneRate / ViewRate; v3.59: the stream frame follows real time, camera cuts are shown at their stock moment; 48 window view sites and 6 caves; v3.61: the old shot holds before a cut as v3.59, hidden CutsceneCutLead=0)
+10:00:01.001 true 60: the stairs site waits for the table's 00530CA2 row, which is not in: both stay at their 30 Hz values
+"""
+
+
+def test_fr361():
+    s, r = run(V361FR)
+    cr = [x for x in r.splitlines() if x.startswith('  cut-scene rate: ')]
+    fr = [x for x in r.splitlines() if x.startswith('  frame rate v3.61: ')]
+    check(s.cr == ('fast', 'fast', 'fast', 48, 6) and s.cr_lead == 'on' and s.cr_leads == [1, 1] and s.cr_cuts == [2, 0] and
+          s.cr_cut_holds == {'no block before it kept': 1} and len(s.cr_ends) == 1 and s.cr_ends[0][1:] == ('cut-scene', 120, 40.0, 2, 0, 0),
+          'v3.61 FR361: the lead-in lines read (%r %r %r %r %r)' % (s.cr, s.cr_lead, s.cr_leads, s.cr_cut_holds, s.cr_ends))
+    check(len(cr) == 1 and 'v3.61 lead-in on: the old shot moved on up to 1 cut(s), held before 1 (no block before it kept 1)' in cr[0],
+          'v3.61 FR361: the cut-scene summary (%r)' % cr)
+    check(s.t60s == (1, 1) and len(s.t60s_rooms) == 2 and s.t60s_rooms[0][1:] == ('5', '06', 31, 220, 180) and
+          [x[2] for x in s.subt] == ["the scene's subtitle table", 'its voice list', 'estimated from its length'],
+          'v3.61 FR361: the stairs and Typewriter lines read (%r %r %r)' % (s.t60s, s.t60s_rooms, s.subt))
+    check(len(fr) == 1 and 'stairs site 1/1' in fr[0] and 'the deepest dip 172 u in 2:03 at 180' in fr[0] and
+          "CHECK: 1 room(s) dipped past the game's 40 u" in fr[0] and 'Typewriter: 3 line(s)' in fr[0] and
+          'the slowest 14 a second, whole after 2.14 s at most' in fr[0] and 'whole after more than a third' not in fr[0],
+          'v3.61 FR361: the summary line (%r)' % fr)
+    check(not [v for v in s.warnings.values() if 'stairs' in v[3] or 'Typewriter' in v[3] or 'old shot' in v[3]],
+          'v3.61 FR361: none of the working lines a warning')
+    s, r = run(V361FR_OFF)
+    fr = [x for x in r.splitlines() if x.startswith('  frame rate v3.61: ')]
+    check(s.cr_lead == 'off' and s.t60s == ('NOT', 'the table row 00530CA2') and len(fr) == 1 and 'stairs site NOT in' in fr[0],
+          'v3.61 FR361: the lead-in off, the stairs site not in (%r %r %r)' % (s.cr_lead, s.t60s, fr))
+    s, r = run(V359FR)
+    check(s.cr_lead is None and 'v3.61 lead-in' not in r and 'frame rate v3.61' not in r, 'v3.61 FR361: a v3.60 log reads as before')
 
 
 def run(text, name='SH4Refined.log'):
@@ -1855,6 +1968,57 @@ def test_ct360():  # v3.60 CT360
     check('latch / lock-on walk' not in r, 'v3.60 CT360: a v3.49 log reads as before')
 
 
+# v3.61 CT361: the dll's formats (omnilatch.inc's room / own-motion lines, padwatch.inc)
+V361CT = V360CT + """10:05:00.000 [v] omni: lock-on walk: an attack's own motion (weapon 0x80, clip state 36, a push of 3.3 u a frame for 0.1 s: the game moves the body, e.g. the wall push 00545160 when the weapon goes into a wall): no walk to its end (the next attack walks again)
+10:05:30.000 [v] omni: lock-on walk: stage 2 room 1: 2027 attack frame(s) walked (2027 locked on), 51 legs change(s), 17 attack(s) kept their own motion, 0 frame(s) pushed in attacks that stand (clip states none); weapons 0x80
+10:05:30.000 [v] omni: lock-on walk: stage 2 room 1: 60 attack(s) begun (41 from the ready stance's step), 25 frame(s) with a push from before the attack (no walk, not its own motion)
+"""
+V361PW = V333_END + """10:00:00.100 pad watch: in ([Input] PadHotPlug 1): a pad plugged in or switched on while the game runs is opened within about a second, as the game's start opens one (the Raw Input pad list every 0.5 s and at WM_DEVICECHANGE, then DirectInput's list on the game thread after its poll, 005543C0); the pad in use keeps control; keyboard and mouse untouched
+10:00:02.000 pad watch: the game's pad at its start: "Virtual Gamepad" (GOG's stand-in while no pad was found) (0 pad(s) in the Raw Input list)
+10:12:00.000 [v] pad watch: the Raw Input pad list changed (0 -> 1 pad(s), after WM_DEVICECHANGE): DirectInput's list is read in 0.3, 1.2 and 3.5 s
+10:12:00.300 pad watch: "Controller (Xbox One For Windows)" (product 02FF045E, vibration) opened 0.3 s after the change: the game reads it now (the game read GOG's stand-in "Virtual Gamepad"; it read "Virtual Gamepad"; list read and pad opened in 14.2 ms)
+10:20:00.000 pad watch: "Controller (Xbox One For Windows)" is gone (unplugged or switched off): no other pad, the game waits for it (keyboard and mouse go on; list read in 3.1 ms)
+10:21:00.300 pad watch: "Controller (Xbox One For Windows)" is back 0.3 s after the change: the game reads it again (the same device; list read in 2.0 ms)
+10:22:00.300 pad watch: "Wireless Controller" (product 0CE6054C) is connected too: ignored while "Controller (Xbox One For Windows)" is in use (one pad at a time)
+10:23:00.300 pad watch: "Wireless Controller" could not be opened (SetDataFormat hr 80070057): the game keeps "Controller (Xbox One For Windows)"
+10:23:00.300 ANOMALY: pad watch: "Wireless Controller" could not be opened (SetDataFormat hr 80070057)
+10:24:00.000 pad watch: [Input] PadHotPlug read again: 0 (was 1)
+10:24:01.000 pad watch: [Input] PadHotPlug=maybe is not 0 or 1: 1 (on)
+"""
+V361PW_OFF = V333_END + """10:00:00.100 pad watch: OFF (the omni hook 005543C0 is not in): the game's pad from its start only
+10:00:09.000 pad watch: faulted (code C0000005): off for this session (the game keeps the pad it has)
+"""
+
+
+def test_ct361():  # v3.61 CT361
+    s, r = run(V361CT)
+    check(s.la_rooms2 == [(60, 41, 25)] and s.la_own == [('10:05:00', '80', 36, 3.3)],
+          'v3.61 CT361: the begun / own-motion lines (%r %r)' % (s.la_rooms2, s.la_own))
+    check(len(s.la_rooms) == 3, 'v3.61 CT361: the v3.60 room line still reads (%r)' % s.la_rooms)
+    check(', 60 attack(s) begun (41 from the stance step), 25 carried push frame(s), own motion: [10:05:00] clip 36 push 3.3' in r,
+          'v3.61 CT361: the attack walk part')
+    s, r = run(V361PW)
+    pw = [x for x in r.splitlines() if x.startswith('pad watch: ')]
+    check(s.pw == ('in', '1') and s.pw_start[1] == 0 and s.pw_start[0] == 'Virtual Gamepad',
+          'v3.61 CT361: the install and start lines (%r %r)' % (s.pw, s.pw_start))
+    check(s.pw_open == [('10:12:00', 'Controller (Xbox One For Windows)', 'opened', 0.3,
+                         'the game read GOG\'s stand-in "Virtual Gamepad"', 'Virtual Gamepad', 14.2)],
+          'v3.61 CT361: the opened line (%r)' % s.pw_open)
+    check(len(s.pw_gone) == 1 and len(s.pw_back) == 1 and len(s.pw_ign) == 1 and len(s.pw_fail) == 1 and s.pw_raw == 1 and
+          s.pw_sets == [('10:24:00', '0')] and s.pw_bad == ['maybe'], 'v3.61 CT361: gone, back, ignored, not opened, re-read')
+    check(len(pw) == 1 and pw[0].startswith('pad watch: in (PadHotPlug 1); the pad at the start: Virtual Gamepad (0 in Raw Input); ') and
+          '1 pad(s) opened while the game ran: "Controller (Xbox One For Windows)" opened 0.3 s after the change [10:12:00]' in pw[0] and
+          '1 gone' in pw[0] and '1 back' in pw[0] and '1 ignored' in pw[0] and '1 NOT OPENED ("Wireless Controller" SetDataFormat 80070057)'
+          in pw[0] and 'UNKNOWN value(s) maybe' in pw[0] and 'SLOW' not in pw[0], 'v3.61 CT361: the summary line (%r)' % pw)
+    s, r = run(V361PW_OFF)
+    pw = [x for x in r.splitlines() if x.startswith('pad watch: ')]
+    check(s.pw == ('OFF', 'the omni hook 005543C0 is not in') and s.pw_fault == '10:00:09' and len(pw) == 1 and
+          'NOT INSTALLED' in pw[0] and 'FAULTED [10:00:09]' in pw[0], 'v3.61 CT361: not installed / faulted (%r)' % pw)
+    s, r = run(V360CT)
+    check(s.pw is None and not s.la_rooms2 and 'pad watch' not in r and 'attack(s) begun' not in r,
+          'v3.61 CT361: a v3.60 log reads as before')
+
+
 V359EN = V333_END + """10:00:00.500 enemies: pinned ghosts stay (00465123): a ghost pinned by the Sword in a room the game's ghost rule refuses is made pinned there again at the room load ([Gameplay] PinnedGhostsStay=1)
 10:00:00.600 hud bars: Walter downed keeps his bar (boss rules) with a revive bar from the game's own down timer: the stalker's (004A4A12) read, the final Walter's (004A8760) read
 10:00:00.601 hud bars: Walter's long down (v3.59): a hit at HP 0 lays him down until he heals to full (class 0B): his bars stay, the revive bar counts the heal (004A1CD0 / 00468EE0 read)
@@ -1957,6 +2121,43 @@ def test_ec360():  # v3.60 EF360
     check(not [v for v in s.warnings.values() if 'door chase' in v[3] or 'their places' in v[3]], 'v3.60 EF360: no warnings')
     s, r = run(V359EN)
     check(not s.ec360 and s.ec360_in is None and 'door chase by distance' not in r, 'v3.60 EF360: a v3.59 log reads as before')
+
+
+# v3.61 EF361: a followed ghost's files after a Quick Load (QA 17) and its down as the game's placeholder (Issue 10)
+V361EF = V333_END + """10:00:00.500 enemies: door chase by distance: sense range 2500 (Relentless 4000, Forgetful 1800; ghosts 3750), height counts x2.0, another floor = beyond the type's vertical rule (400, a Hummer 1100; not ghosts); a follower comes 1.50 s later per 1000 units, at most 9.0 s more (a pursuer away: the edge of its range); a sighting beyond the range or from another floor counts for nothing
+10:00:00.501 enemies: ghosts that follow you: a ghost lying down gets up to follow you after 20 s in your room (FollowDownWait; the game keeps one knocked to 0 HP down 10 to 20 minutes); a ghost comes into a room only with its files there
+10:01:00.000 enemies: follow restore: room 5:5 after a load: 3 pursuer(s) back (3 here with you, 0 away), 0 on their way here, 2 ghost(s) let in, 0 cop(ies) in the ledger; left out: 0 without their record (the save filter, or gone), 0 of a kind Enemies Follow Monsters + Victims takes no longer
+10:01:00.001 enemies: follow restore: ghost FFFF0002 (type 0C v0): its files were loaded into room 5:5 for it (1366 KB; the load let go of the ones its door had read)
+10:01:00.002 enemies: follow restore: ghost FFFF0009 (type 0D v1): its files were loaded into room 5:5 for it (1788 KB; the load let go of the ones its door had read)
+10:01:00.003 enemies: follow restore: room 5:5 after a load: 2 ghost(s) let in with their files here (2 had theirs read now, 3154 KB), 0 left out (their files cannot be loaded here)
+10:01:00.004 enemies: follow restore: ghost FFFF000A (type 0B v0) is not let into room 5:5 again: its files cannot be loaded here (16 extra files in this room already); it keeps its record and its pursuit (a later door)
+10:02:00.000 enemies: ghost FFFF000B (type 0B v2) may not come into room 5:5: its files are not in this room (it would be made without its model: the 18:02:55 crash of 2026-11-28); it keeps pursuing you and comes through a later door
+10:03:00.000 [v] enemies: ghost FFFF0002 (type 0C v0) that followed you waits in room 5 as the game's placeholder: it lies down (its countdown 912 s, HP 0 of 800; the game's own wait 945 s); it gets up to follow you after FollowDownWait
+10:03:01.000 [v] enemies: ghost FFFF0009 (type 0D v1) that followed you waits in room 5 as the game's placeholder: it is getting up (its countdown 0 s, HP 120 of 700; the game's own wait 24 s); it gets up to follow you after FollowDownWait
+10:03:20.000 enemies: ghost FFFF0002 (type 0C v0) gets up to follow you into room 5 after 20.0 s (it lay down: countdown 892 s, HP 0 of 800; FollowDownWait 20)
+10:04:00.000 enemies: ghosts that followed you into room 5, one by one: FFFF0002 0C came in after 21.3 s (it got up: FollowDownWait); FFFF0009 0D lay down the whole 40 s as the game's placeholder (countdown 0 s, HP 700 of 700); FFFF000C 0B was on its way through the walls (class 0D, last at 10 -800 20); FFFF000D never in the room (its delay, space, its files or the room timer kept it outside) (you left the room)
+10:04:00.001 [v] enemies: through door 23 from room 5 to 4: ghosts that did not follow for distance: FFFF0007 0B beyond the ghosts' range (6120 units, 40 up / down)
+10:04:00.002 ANOMALY: enemies: a ghost's arm hold 011BDA60 was skipped (its IK handle is NULL (a model without bones)): stage 5 room 5 (GhostArmUpdate 004829F0 would have crashed here, as at 10:40 on 2026-11-28; a ghost made without its files in this room)
+"""
+
+
+def test_ef361():  # v3.61 EF361
+    s, r = run(V361EF)
+    print(r)
+    c = s.ef361
+    check(s.ef361_in == 20, 'v3.61 EF361: the install line (%r)' % (s.ef361_in,))
+    check(c['rest_files'] == 2 and c['rest_kb'] == 3154 and c['rest_none'] == 1 and c['rest_loads'] == 1 and c['refused'] == 1,
+          'v3.61 EF361: the files (%r)' % dict(c))
+    check(c['down'] == 1 and c['getting_up'] == 1 and c['lifts'] == 1, 'v3.61 EF361: the placeholders (%r)' % dict(c))
+    check(c['v_in'] == 1 and c['v_down'] == 1 and c['v_way'] == 1 and c['v_out'] == 1 and c['left'] == 1,
+          'v3.61 EF361: one by one (%r)' % dict(c))
+    check(s.ef['restores'] == 1 and s.ec360_in == (2500, 4000, 1800, 3750), 'v3.61 EF361: the older lines still read (%r)' % dict(s.ef))
+    check(s.en360['arm_skip'] == 1, 'v3.61 EF361: the reworded arm guard line still reads (%r)' % dict(s.en360))
+    check('followed ghosts: FollowDownWait 20 s; files: 1 admission(s) refused (not in the room), 2 ghost(s) given their files at a '
+          'load (3154 KB), 1 left out; placeholders: 1 lying down, 1 getting up, 1 got up (FollowDownWait); one by one: 1 came in, '
+          '1 lay down, 1 on their way, 1 never in; 1 left behind for distance' in r, 'v3.61 EF361: the summary')
+    s, r = run(V360EC)
+    check(not s.ef361 and s.ef361_in is None and 'followed ghosts:' not in r, 'v3.61 EF361: a v3.60 log reads as before')
 
 
 # v3.59 FT359: the enemy bars' looks under the special filters, the victims' bars Thermal Vision hides
@@ -2165,11 +2366,98 @@ def test_pv360():  # v3.60 PV360
           'v3.60 PV360: no ordinary line of the user\'s set lands in the warnings')
 
 
+V361DF = """10:00:00.100 depth of field: hooks in place (the render frame before the light grid 004EFBCA; the device reset 00402E0D chained to 10012340); DepthOfField Always, Strength Ultra; probe on (once per room); preview on (the Screen Effects page, 0x526A53)
+10:00:01.000 depth of field: the device's surfaces: back buffer 3840x2160 X8R8G8B8 (22), multisample 0; depth-stencil 3840x2160 D24S8 (75), multisample 0: ok
+10:00:02.000 depth of field: the depth probe's read back gave wrong pixels (3840x2160 via the lockable render target): test patches drawn as codes 5 1 7 3 read back as 0 0 0 0: the read back is not trusted on this backend: every room is drawn unprobed from now on
+10:00:02.000 [v] depth of field: stage 7 room 6: depth probe (3840x2160, 0 samples, 0.46 ms, read back ok via the lockable render target): codes 0 0 0 0 0 0 0 0 0 (the largest 0 %); her figure 0 sample(s), nearest code -1 (her depth 643 = code 2): not probed: the read back gave wrong pixels: on
+10:00:03.000 depth of field: stage 7 room 4: off in this room: the depth probe found flat (one depth almost everywhere: cleared or overwritten): off in this room (its line above has the codes; [ScreenEffects] DofProbe=0 draws every room unprobed)
+10:00:04.000 depth of field: not drawn yet this session: stage 7 room 4 asked for it in 109 frame(s), drawn in none (the room's depth probe turned it off 100, the room's depth probe is pending 9); probe: flat (one depth almost everywhere: cleared or overwritten): off in this room
+10:00:05.000 depth of field: the preview's depth for G:\\game\\SH4Refined_preview_stock.dds: the heat layer's bodies (1 body; the subject 589..692 x 317..694, her feet at 96 % of the height): she stays sharp, the background blurs; 1280x720, 9.1 ms
+10:00:06.000 depth of field: the preview's depth for SH4 Refined's scene: the scene's figure (1 body; the subject 10..20 x 10..90, her feet at 70 % of the height): she stays sharp, the background blurs; 1280x720, 4.0 ms
+10:00:07.000 depth of field: the preview's depth for G:\\game\\preview.dds could not be made (1280x720): the sample depth instead
+"""
+
+
+def test_df361():  # v3.61 DF361
+    s, r = run(V333_END + V361DF)
+    line = [x for x in r.splitlines() if x.startswith('  depth of field: ')]
+    check(s.dof_badread == ('10:00:02', 'the lockable render target', '5 1 7 3', '0 0 0 0') and s.dof_probe['bad read back'] == 1 and
+          s.dof_surf == [('3840', '2160', 'X8R8G8B8', '0', 'D24S8', '0', 'ok')] and s.dof_roomoff == 1 and
+          s.dof_noneyet and s.dof_noneyet[0][:2] == ('7:4', 109) and
+          s.dof_pvdepth == {"the heat layer's bodies": 1, "the scene's figure": 1, 'could not be made': 1},
+          'v3.61 DF361: the lines read (%r %r %r %r %r %r)' % (s.dof_badread, dict(s.dof_probe), s.dof_surf, s.dof_roomoff, s.dof_noneyet,
+                                                               dict(s.dof_pvdepth)))
+    check(line and 'READ BACK GAVE WRONG PIXELS from 10:00:02 (the lockable render target: drawn 5 1 7 3, read 0 0 0 0)' in line[0] and
+          'surfaces: back buffer 3840x2160 X8R8G8B8 (ms 0), depth-stencil D24S8 (ms 0): ok' in line[0] and
+          'NOT DRAWN YET in 1 room line(s) (first 7:4, 109 frames' in line[0] and 'probes: bad read back 1' in line[0] and
+          "preview depth: could not be made 1, the heat layer's bodies 1, the scene's figure 1" in line[0],
+          'v3.61 DF361: the summary line (%r)' % line)
+    s0, r0 = run(V333_END)
+    check(s0.dof_badread is None and not s0.dof_surf and not s0.dof_pvdepth and 'READ BACK GAVE' not in r0, 'v3.61 DF361: none of its lines, nothing said')
+
+
+# v3.61 PV361: the cold layer (Thermal without the picture's ghosts) and F7's real-time shadows, as preview.inc writes them
+V361PV = """10:00:00.050 screen effects: the Effects page's preview: Preview=Stock (the stock picture on the title menu and in a pause); the stock picture C:\\\\Program Files (x86)\\\\GOG Galaxy\\\\Games\\\\Silent Hill 4\\\\SH4Refined_preview_mine.dds (yours, from F7): present (with its heat and spirit layer files); a pause keeps Thermal's heat and Spirit Vision's ghosts and soul fires for it: on (PreviewLayers=1); Filter Strength High
+10:00:05.000 screen effects: the picture's cold layer C:\\\\Program Files (x86)\\\\GOG Galaxy\\\\Games\\\\Silent Hill 4\\\\SH4Refined_preview_stock.cold: used (1280x720, 15 KB) (the shipped set's: your picture is the same shot)
+10:00:05.001 screen effects: the picture's heat layer C:\\\\Program Files (x86)\\\\GOG Galaxy\\\\Games\\\\Silent Hill 4\\\\SH4Refined_preview_mine.heat: used (1280x720, 94 KB)
+10:00:05.002 screen effects: the Effects page's preview: Thermal over your picture (SH4Refined_preview_mine.dds) with the picture's heat layer (SH4Refined_preview_mine.heat), its ghosts hidden (SH4Refined_preview_stock.cold)
+10:00:06.000 screen effects: the picture's cold layer C:\\\\Program Files (x86)\\\\GOG Galaxy\\\\Games\\\\Silent Hill 4\\\\preview.cold: no file (Thermal shows the picture's ghosts)
+10:00:06.001 screen effects: the Effects page's preview: Thermal over the preview picture (PreviewImage) with its ghosts hidden (preview.cold)
+10:01:00.000 screen effects: F7's look layers for SH4Refined_preview_mine.dds: heat saved SH4Refined_preview_mine.heat (4 bodies, 0 footprint(s); 2.5 % of the picture, 94 KB); spirit saved SH4Refined_preview_mine.spirit (3 ghost(s), 4 soul fire(s), 74 aura sprite(s); 2.8 % of the picture, 105 KB); cold saved SH4Refined_preview_mine.cold (3 ghost(s) filled in; 0.4 % of the picture, 15 KB); 52.1 ms
+10:01:00.001 screen effects: F7: real-time shadows in this picture: none: the game's Shadows are Off (Effects > Shadows > Shadows On, then F7 again for a picture with them)
+10:02:00.000 screen effects: F7's look layers for SH4Refined_preview_mine.dds: heat saved SH4Refined_preview_mine.heat (1 body, 0 footprint(s); 2.0 % of the picture, 80 KB); spirit saved SH4Refined_preview_mine.spirit (0 ghost(s), 1 soul fire(s), 0 aura sprite(s); 0.3 % of the picture, 12 KB); cold none (no ghost in that frame); the older layer file(s) of that name removed; 40.0 ms
+10:02:00.001 screen effects: F7: real-time shadows in this picture: yes (the game drew them in that frame)
+10:03:00.000 screen effects: the pause's look layers kept for the Effects page: heat on (2 bodies, 0 footprint(s)), spirit on (1 ghost(s), 2 soul fire(s), 40 aura sprite(s); the ghosts alone kept for Thermal's preview); 2560x1440, targets made (the preview's 42.2 MB), 41.20 ms
+10:03:05.000 screen effects: the pause's ghosts filled in for Thermal's preview: 2133 pixel(s) of 1280x720 (0.2 %), 38.4 ms
+10:03:05.001 screen effects: the Effects page's preview: Thermal over the paused scene with the pause's heat layer (2 bodies, 0 footprint(s)), its ghosts hidden (the pause's ghosts filled in)
+10:04:00.000 screen effects: the pause's ghosts not filled in for Thermal's preview: no ghost pixel in the picture (12.5 ms)
+"""
+
+
+def test_pv361():  # v3.61 PV361
+    s, r = run(V333_END + V361PV)
+    pv = [x for x in r.splitlines() if x.startswith('  effects preview: ')]
+    check(s.pv_cold == {'f7saved': 1, 'f7none': 1, 'kept': 1, 'pausefilled': 1, 'pausenot': 1} and s.pv_f7sh == {'off': 1, 'yes': 1},
+          'v3.61 PV361: the cold layer and F7 shadow lines read (%r %r)' % (s.pv_cold, s.pv_f7sh))
+    check(s.pv_f7['both'] == 2 and not s.pv_f7why and s.pv['kept'] == 1, 'v3.61 PV361: F7\'s line with its cold part still reads (%r %r)' % (s.pv_f7, s.pv_f7why))
+    check(s.pv_lay[('cold', 'used')] == 1 and s.pv_lay[('cold', 'no file')] == 1 and s.pv_lay[('heat', 'used')] == 1, 'v3.61 PV361: the cold file (%r)' % s.pv_lay)
+    check(s.pv_page[('Thermal', 'your picture + its heat file (ghosts hidden)')] == 1 and
+          s.pv_page[('Thermal', 'the picture (ghosts hidden)')] == 1 and s.pv_page[('Thermal', "a pause + its heat layer (ghosts hidden)")] == 1,
+          'v3.61 PV361: the page with its ghosts hidden (%r)' % s.pv_page)
+    check(len(pv) == 1 and 'Thermal without ghosts: F7 cold layer saved x1, F7 without one (no ghost) x1, pause ghosts kept x1, '
+          'pause ghosts filled in x1, pause ghosts NOT filled in x1, F7 shadows: ' in pv[0], 'v3.61 PV361: the summary line (%r)' % pv)
+    check(not [v for v in s.warnings.values() if 'cold' in v[3] or 'ghosts filled' in v[3] or 'real-time shadows' in v[3]],
+          'v3.61 PV361: no ordinary line of the cold layer lands in the warnings')
+
+
+# v3.61 MERGE: the read back's test patches came back wrong (the RTX 5080 tester's zeros): one line, not trusted
+V361RB = V333_END + """10:00:01.000 read back: GPU -> CPU through a lockable render target on this backend (CopyRects, then LockRect; first used by a pixel check's test patches, 32x4): the pixel checks and the depth probe read back this way
+10:00:01.010 read back: the GPU -> CPU read back gave wrong pixels (found by a pixel check: a pixel check's test patches, 32x4 via lockable render target: cleared to C03070B0 80C02050 4010E090 E0A05010, read back as 00000000 00000000 00000000 00000000): not trusted for this session: the pixel checks are not run (read-back unreliable) and the depth probe does not probe (depth of field drawn unprobed)
+10:00:05.000 depth of field: the read back is not trusted on this backend (a pixel check's test patches came back wrong): every room is drawn unprobed from now on
+"""
+
+
+def test_rb361():
+    s, r = run(V361RB)
+    rb = [x for x in r.splitlines() if x.startswith('  read back: ')]
+    check(s.rb_bad == ('10:00:01', 'a pixel check') and s.rb and s.rb[1] == 'ok', 'v3.61 MERGE: the read back not trusted (%r)' % (s.rb_bad,))
+    check(len(rb) == 1 and '; NOT TRUSTED from [10:00:01] (found by a pixel check: its test patches came back wrong): the pixel checks '
+          'not run' in rb[0], 'v3.61 MERGE: the read back summary: %r' % rb)
+    check(not [v for v in s.warnings.values() if v[3].startswith('read back: ')] and 'ANOMALY' not in ''.join(rb),
+          'v3.61 MERGE: not a warning, no ANOMALY')
+    s, r = run(V345R)
+    check(s.rb_bad is None and 'NOT TRUSTED' not in r, 'v3.61 MERGE: a working read back: no such words')
+
+
 def main():
+    test_ef361()  # v3.61 EF361
+    test_df361()  # v3.61 DF361
+    test_pv361()  # v3.61 PV361
     test_ec360()  # v3.60 EF360
     test_pv360()  # v3.60 PV360
     test_ct359()  # v3.59 CT359
     test_ct360()  # v3.60 CT360
+    test_ct361()  # v3.61 CT361
     test_ft359()  # v3.59 FT359
     test_hb360()  # v3.60 HB360
     test_en358()  # v3.58 EN358
@@ -3111,6 +3399,13 @@ def main():
           'v3.50: a yielding Playable Eileen decided on the first tick (%r)' % (s.r3_own,))
     s, r = run(V333_END)
     check(not s.r3_own and 'room 302:' not in r, 'v3.50: no Room 302 lines, no summary line')
+    s, r = run(V361R3)  # v3.61 R3361
+    check(s.r3_pehead == ('10:12:30', 1, 0) and s.r3_fold == {"Thermal Vision's heat body": 2} and s.r3_anom == 1 and
+          "; Playable Eileen's FirstPersonBody 1, HideHead 0 [10:12:30]; head folded in Thermal Vision's heat body (2 visit(s)); "
+          "1 ANOMALY line(s)" in r, 'v3.61 R3361: the head fold lines read and summed (%r %r)' % (s.r3_pehead, s.r3_fold))
+    s, r = run(V350RA)
+    check(s.r3_pehead is None and not s.r3_fold and 'head folded' not in r and "FirstPersonBody" not in r,
+          'v3.61 R3361: a v3.60 log has no head fold parts')
     s, r = run(V350FI)  # v3.50 FI350: Fade In
     print(r)
     check(s.fi == ('in', 'scene pass', 'Fade + Portal', '0.80') and s.fi_rooms == 2 and s.fi_portals == 1 and
@@ -3283,7 +3578,7 @@ def main():
           not [v for v in s.faults.values() if v[3].startswith('sound: ')], 'v3.59: no SD359 line lands in the warnings or faults')
     s, r = run(V360SD)  # v3.60 SD360: the Audio Device and the follow
     print(r)
-    check(s.sdv_site == ('your Audio Device "Headphones (G522 Gaming Headset)" {11D27230-D516-4B66-9773-A70806795737}', 'on') and
+    check(s.sdv_site == ('your Audio Device "Headphones (G522 Gaming Headset)" {12345678-9ABC-4DEF-8123-000000000007}', 'on') and
           s.sdv_start == ('10:00:00', 'NOT OPENED hr 88780078', 'Headphones (G522 Gaming Headset)') and len(s.sdv_list) == 2 and
           s.sdv_list[-1][1] == 3 and len(s.sdf_done) == 3 and s.sdf_done[0][1:5] == ('1 - XZ320QU S3 (AMD High Definition Audio Device)',
           "Windows' default", "the device was gone; Windows' default", 41) and s.sdf_done[0][5:] == (0, 9, 1, 31, 8, 2) and
@@ -3292,7 +3587,7 @@ def main():
           s.sdv_picks == [('10:20:00', 'Headphones (G522 Gaming Headset)', 'Default', 'Options')] and
           [x[1] for x in s.sd_dev_ev] == ['not present', 'new'] and s.snd_anom == 1,
           'v3.60: the SD360 lines read (%r %r %r %r %r)' % (s.sdv_site, s.sdv_start, s.sdf_done, s.sdf_fail, s.sd_dev_ev))
-    check('Audio Device your Audio Device "Headphones (G522 Gaming Headset)" {11D27230-D516-4B66-9773-A70806795737}, follow on' in r and
+    check('Audio Device your Audio Device "Headphones (G522 Gaming Headset)" {12345678-9ABC-4DEF-8123-000000000007}, follow on' in r and
           'the start on "Headphones (G522 Gaming Headset)": NOT OPENED hr 88780078 [10:00:00]' in r and
           '2 device list(s) (the last: 3 device(s) [10:09:00])' in r and
           'FOLLOWED 3 device change(s): "1 - XZ320QU S3 (AMD High Definition Audio Device)" (default) [10:05:06], "Headphones (G522 '
@@ -3392,7 +3687,22 @@ def main():
     s, r = run(V359FI)  # v3.60 FI360: a v3.59 log reads as before (no v3.60 part)
     check(s.fi60 is None and not s.fi_legs and s.fi_texgone == 0 and 'v3.60' not in r and 'legs settled' not in r,
           'v3.60: a v3.59 log reads as before')
+    s, r = run(V360FI.replace(FI_INSTALL360 % FI_TAR_OK, FI_INSTALL361 % FI_TAR_OK))  # v3.61 GX361: the filled gate
+    check(s.fi61 == 'filled' and s.fi60 == ('gate', 0.6) and '; v3.61: the gate a filled dark disc' in r,
+          'v3.61 GX361: the filled gate read (%r)' % (s.fi61,))
+    s, r = run(V360FI.replace(FI_INSTALL360 % FI_TAR_OK, FI_INSTALL361B % FI_TAR_OK))
+    check(s.fi61 == 'open' and "; v3.61: the gate v3.60's open gate (FadeInSpiritLook 2)" in r, 'v3.61 GX361: look 2 read (%r)' % (s.fi61,))
+    s, r = run(V333_END + "10:00:00.400 screen effects: Spirit Vision hauntings' hearts: filled (dark red / black matter, mottled, "
+               "a beating glow, no rim ring) ([ScreenEffects] SpiritHeartFill 1)\n")  # v3.61 GX361: the hearts line
+    check(s.gx_heart == ('filled', 1) and "  Spirit Vision hauntings' hearts (v3.61): filled dark red / black (SpiritHeartFill 1)" in r,
+          'v3.61 GX361: the hearts line read (%r)' % (s.gx_heart,))
+    s, r = run(V333_END + "10:00:00.400 screen effects: Spirit Vision hauntings' hearts: v3.60's (a black disc, a crimson rim "
+               "ring) ([ScreenEffects] SpiritHeartFill 0)\n")
+    check(s.gx_heart == ("v3.60's", 0) and "black disc and rim ring (SpiritHeartFill 0)" in r, 'v3.61 GX361: SpiritHeartFill 0 read')
+    s, r = run(V333_END)
+    check(s.gx_heart is None and "hauntings' hearts" not in r, 'v3.61 GX361: an older log has no hearts line')
     s, r = run(V360FI)  # v3.60 FI360: the gate, the legs, the textures gone
+    check(s.fi61 is None and '; v3.61: the gate' not in r, 'v3.61 GX361: a v3.60 log has no v3.61 gate part')
     print(r)
     check(s.fi59 == ('on the floor', '1') and s.fi60 == ('gate', 0.6) and
           s.fi_legs == [('02020001', '0B', 5, 36, 66), ('1E001C09', '0B', 2, 36, 0)] and s.fi_texgone == 2 and
@@ -3654,6 +3964,15 @@ def main():
     s, r = run(V359GT)
     check(s.gt_st == [] and s.gt_room_st == 0 and not s.gt_st_flat and 'onto the stairs' not in r and s.gt_room_lv == [1, 1],
           'v3.60 GT360: a v3.59 log reads as before (no stairs part)')
+    # v3.61 GX361: down over the edge she faces
+    check(s.gt_lv_edge == 0 and 'over the edge' not in r, 'v3.61 GX361: a v3.59 log has no edge warp')
+    s, r = run(V361GX)
+    gt = [x for x in r.splitlines() if x.startswith('  ghost teleport: ')]
+    check(s.gt_lv == [('down', 1504, 40), ('up', 1504, 71)] and s.gt_lv_edge == 1 and s.gt_warps['down a level'] == 1 and
+          s.gt_lv_flat.get('5:17') == 'down', 'v3.61 GX361: the edge lines read (%r %r %r)' % (s.gt_lv, s.gt_lv_edge, s.gt_lv_flat))
+    check(len(gt) == 1 and '; across heights: 1 up (at most 1504 u), 1 down (at most 1504 u, 1 over the edge she faced)' in gt[0],
+          'v3.61 GX361: the summary part (%r)' % gt)
+    check(not [v for v in s.warnings.values() if 'ghost teleport' in v[3]], 'v3.61 GX361: no edge line lands in the warnings')
     # v3.58 MN358: the value box and the by-design randomizer stage line
     s0, r0 = run(V333_END)
     s, r = run(V333_END + V358MN)
@@ -3718,6 +4037,22 @@ def main():
           and '0 of 103 parts metal / rope (NONE FOUND' in ts[0] and 'its metal NOT MATCHED (hot)' in ts[0] and
           [v for v in s.warnings.values() if 'NOT matched' in v[3]], 'v3.60 TS360: the keys off, no cold part found, not matched: a warning (%r)' % ts)
     check(s0.ts is None and not s0.ts_gaits and not s0.sv_rooms and 'Thermal / Spirit Vision (v3.60)' not in r0, 'v3.60 TS360: none of its lines, no line')
+    # v3.61 TS361: the prints as the body part, anchored, the limb rule's facts, the pause's closing frame
+    s, r = run(V333_END + V361TS)
+    t3 = [x for x in r.splitlines() if x.startswith('  Thermal prints (v3.61): ')]
+    check(s.ts361 == (True, True) and s.ts361_atlas == ('made', 256, 512, 3.4) and s.ts361_feet and
+          s.ts361_facts == {'07': (True, 412, 0, -3.1, 2.4, 0)} and s.ts361_close == 2 and s.ts_gaits.get('07', ('',))[0] == 'bare feet',
+          'v3.61 TS361: the lines read, the stride line also by v3.60 (%r %r %r %r)' % (s.ts361, s.ts361_atlas, s.ts361_facts, s.ts_gaits))
+    check(t3 == ["  Thermal prints (v3.61): the body part that made them; stride prints under the limb that is down; atlas 256x512 made in "
+                 "3.4 ms; the player's prints under her / his feet; the limb rule (no limb came down): 07 412 frame(s), 0 far, tips "
+                 "-3.1..2.4 u, 0 lift(s); 2 pause-closing frame(s) not filtered twice"], 'v3.61 TS361: the summary line (%r)' % t3)
+    check(not [v for v in s.warnings.values() if 'Thermal Vision' in v[3]], 'v3.61 TS361: no warning from a working start')
+    s, r = run(V333_END + V361TS_OFF)
+    t3 = [x for x in r.splitlines() if x.startswith('  Thermal prints (v3.61): ')]
+    check(s.ts361 == (False, False) and s.ts361_atlas == ('failed', 1) and len(t3) == 1 and "v3.60's shapes (ThermalPrintShapes=0)" in t3[0]
+          and 'on a line (ThermalPrintAnchor=0)' in t3[0] and 'atlas FAILED (try 1 of 3' in t3[0] and
+          [v for v in s.warnings.values() if 'footprint atlas could not be made' in v[3]], 'v3.61 TS361: the keys off, the atlas failed: a warning (%r)' % t3)
+    check(s0.ts361 is None and not s0.ts361_facts and 'Thermal prints (v3.61)' not in r0, 'v3.61 TS361: none of its lines, no line')
     # v3.60 FQ360: the filter rules and Item Shine's see-through marks
     s, r = run(V333_END + V360FQ)
     fq = [x for x in r.splitlines() if x.startswith('  filter rules (v3.60): ')]
@@ -3738,6 +4073,48 @@ def main():
           len(fq) == 1 and 'FILTERED (GameOverFilter=1)' in fq[0] and 'a filter drew in 1' in fq[0] and 'Item Shine see-through off' in fq[0],
           'v3.60 FQ360: the hidden keys (%r)' % fq)
     check(s0.fq_end_set is None and not s0.fq_ends and 'filter rules (v3.60)' not in r0, 'v3.60 FQ360: none of its lines, no line')
+    s, r = run(V361SD)  # v3.61 SD361: the time to the sound back; Background Mute follows the device
+    print(r)
+    mu = s.sd_mutes
+    check([x[1:] for x in s.sdf_back] == [(532, 'notification'), (641, 'notification'), (290, 'pick')] and s.sdf_back_max == 641 and
+          len(s.sdf_done) == 3 and s.sdf_exit == (3, 0) and mu['front'] == 1 and mu['front own'] == 0 and mu['front other'] == 1 and
+          mu['todo'] == 1 and mu['retried'] == 1 and mu['retried after a device change'] == 1 and
+          s.sd_exit_retry == ('10:30:00', 'done', 0) and not s.sd_sess_lost and
+          [x[1:] for x in s.sdf_open] == [(380, 'off'), (610, 'off'), (12, 'on')] and s.sdf_hung == 1 and
+          [x[5:] for x in s.sdf_done] == [(2, 0, 0, 6, 2, 0), (1, 0, 0, 3, 1, 0), (4, 0, 0, 4, 4, 0)] and s.sdf_done[0][4] == 15,
+          'v3.61: the SD361 lines read (%r %r %r)' % (s.sdf_back, dict(mu), s.sd_exit_retry))
+    check('sound back after a device notification: median 641 ms, longest 641 ms (2)' in r and
+          'sound back after a pick: median 290 ms, longest 290 ms (1)' in r and
+          "in front again 1 more session(s) unmuted on every device (0 Refined's own whose unmute had failed, 1 other)" in r and
+          '1 unmute(s) waited for their device (1 time(s))' in r and '1 of them done later (after a device change 1)' in r and
+          'closed in front with unmutes still to do: tried once more (done; 0 left for the next start) [10:30:00]' in r and
+          'device opens: 2 off the game thread (longest 610 ms); 1 ON the game thread (longest 12 ms)' in r and
+          '1 device open(s) never returned (ANOMALY)' in r,
+          'v3.61: the SD361 summary')
+    check(not [v for v in s.warnings.values() if v[3].startswith('sound: ')] and
+          not [v for v in s.faults.values() if v[3].startswith('sound: ')], 'v3.61: no SD361 line lands in the warnings or faults')
+    test_fr361()  # v3.61 FR361
+    # v3.61 WS361: widescreen cut-scenes and Room 302's wide look-out
+    s, r = run(V333_END + V361WS)
+    ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
+    check(s.ws_cut == ('Vanilla Frame', 'Vanilla') and s.ws_look == 'in' and s.ws_crops == [
+          ('10:01:00', '2:5', '2560x1440', 'bars', '1.000', 0), ('10:02:00', '1:2', '2560x1440', 'bars', '1.000', 0),
+          ('10:02:10', '1:2', '2560x1440', 'no bars', '0.750', 320)] and s.ws_views == [('10:02:31', '2560x1440', '0.66', '0 | 0')] and
+          s.ws_sets == [('10:03:00', 'Wide + Bars', 'Vanilla Frame', 'Options')] and not s.ws_other,
+          'v3.61 WS361: the lines read (%r %r %r %r %r %r)' % (s.ws_cut, s.ws_look, s.ws_crops, s.ws_views, s.ws_sets, s.ws_other))
+    check(len(ws) == 1 and ws[0] == "  widescreen (v3.61): cut-scenes Vanilla Frame ([Window] CutsceneView=Vanilla); 3 cut-scene(s) in the "
+          "vanilla frame (2560x1440 bars zoom 1.000 sides 0 px x2, 2560x1440 no bars zoom 0.750 sides 320 px x1; first 10:01:00 in 2:5); "
+          "Cut-scene View changed 1 time(s) (last 10:03:00: Wide + Bars, Options); "
+          "Room 302's window views in (1 view(s): pan +-0.66, black 0 | 0 at 2560x1440)", 'v3.61 WS361: the summary line (%r)' % ws)
+    check(not [v for v in s.warnings.values() if 'widescreen' in v[3]], 'v3.61 WS361: no line of a working start is a warning')
+    s, r = run(V333_END + V361WS_BAD)
+    ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
+    check(s.ws_cut == 'NOT IN (bytes not stock)' and s.ws_look == 'off (WindowViewWide=0)' and len(ws) == 1 and
+          'cut-scenes NOT IN (bytes not stock)' in ws[0] and "Room 302's window views off (WindowViewWide=0)" in ws[0] and
+          [v for v in s.warnings.values() if 'widescreen: unexpected bytes' in v[3]], 'v3.61 WS361: bad bytes and the switch off (%r)' % ws)
+    s0, r0 = run(V333_END)
+    check(s0.ws_cut is None and not s0.ws_crops and 'widescreen (v3.61)' not in r0, 'v3.61 WS361: none of its lines, no line')
+    test_rb361()  # v3.61 MERGE
     test_compare()  # v3.40 LG340
     print('%d failure(s)' % len(FAILS))
     return 1 if FAILS else 0

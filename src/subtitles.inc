@@ -15,7 +15,7 @@
 // while both still hold those bytes, so a queue reset followed by other text can never be restyled.
 #define SUB_Q(i) ((const BYTE *)(ULONG_PTR)(0x1257248 + 0x14 * (i)))
 typedef struct { int n0, n1; float ax, ay, s; int edge; BYTE first[0x14], last[0x14];
-                 int fx, ex; float t, p; } SubRange;  // v3.20.0: effect, exit (p >= 0: exit progress), line time
+                 int fx, ex; float t, p; float rate; } SubRange;  // v3.20.0: effect, exit (p >= 0: exit progress), line time  // v3.61 FR361: + rate (Typewriter letters a second)
 #define SUB_RANGES 8
 static SubRange g_subR[SUB_RANGES];
 static int g_subRN;
@@ -53,7 +53,8 @@ static int SubSpare(int idx)
 // ---------------------------------------------------------------- v3.20.0 animated subtitles (staging/subtitles_v320)
 // v3.21.0 (user's second list): Tremble removed, Flicker replaced by Blood Drip (kSubName in sh4windowmod.c)
 enum { SFX_NONE, SFX_TYPE, SFX_FADEIN, SFX_WAVE, SFX_GLITCH, SFX_BLOOD, SFX_EMBERS };
-#define SUB_TYPE_RATE 14.0f  // Typewriter letters a second (v3.20.0: 30)
+#define SUB_TYPE_RATE 14.0f  // Typewriter letters a second (v3.20.0: 30)  // v3.61 FR361: the slowest (subtype_sim.h SUBT_MIN_RATE); each line's own rate in SubRange.rate
+#include "subtype_sim.h"  // v3.61 FR361: SubTypeRate, SubCutLineDur
 enum { SEX_NONE, SEX_FADE, SEX_BURN, SEX_PEEL };
 static LARGE_INTEGER g_subQf, g_subQ0;
 static double SubQpc(void)  // seconds since the first call
@@ -100,6 +101,40 @@ static DWORD SubStrHash(const BYTE *s, int *len)
 // same line (pointer and content) laid out under SUB_SAME_S ago continues. Returns 1 when the clock (re)started.
 #define SUB_SAME_S 0.25
 static double g_subLineSeen = -1.0;  // SubQpc() of the last layout of the current line
+// v3.61 FR361: the current line's time on screen (seconds, 0 = unknown) and where it came from (subtype_sim.h)
+static float g_subLineDur;
+static int g_subLineDurSrc, g_subLineLogged;
+static volatile LONG g_subTypeLogQ;
+static const char *const kSubDurSrc[3] = { "estimated from its length", "the scene's subtitle table", "its voice list" };
+static float SubLineDurNow(int *src)
+{
+    *src = 0;
+    if (SubMovie()) return 0.0f;  // a movie's lines: no table here
+    __try {
+        const int id = *(volatile int *)0x10774B8;  // gCutscene.id (0x1076CE0 + 0x7D8)
+        if (id && *(volatile int *)0x10774B4 == 3) {  // gCutscene.state 3: the scene plays
+            const float d = SubCutLineDur((const unsigned *)0x650B48, 400, id, *(volatile float *)0x1077554);  // gCutscene.frame (+0x874)
+            if (d > 0.0f) {
+                *src = 1;
+                return d;
+            }
+        }
+        if (*(volatile int *)0xFD1A88 == 2 && *(volatile int *)0xFD1A90 == 1) {  // EventVoice: the sequence runs, a line (phase 1)
+            const BYTE *lines = *(const BYTE *volatile *)0xFD1A94;
+            const int idx = *(volatile short *)0xFD1A98;
+            if (lines && idx >= 0 && idx < 256) {
+                const float d = *(const float *)(lines + idx * 8 + 4);  // EventVoiceLine.time (seconds)
+                if (d >= SUBT_DUR_MIN && d <= SUBT_DUR_MAX) {
+                    *src = 2;
+                    return d;
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        *src = 0;
+    }
+    return 0.0f;
+}
 static int SubLineTouch(const BYTE *str, int start)
 {
     const DWORD h = SubStrHash(str, NULL);
@@ -110,6 +145,8 @@ static int SubLineTouch(const BYTE *str, int start)
         g_subLinePtr = str;
         g_subLineHash = h;
         g_subLineT0 = SubNow();
+        g_subLineDur = SubLineDurNow(&g_subLineDurSrc);  // v3.61 FR361: the Typewriter's pace
+        g_subLineLogged = 0;
     }
     g_subLineSeen = q;
     return fresh;
@@ -171,7 +208,7 @@ static void SubAnim(const SubRange *q, int i, SubAnimT *o)
     }
     switch (q->fx) {
     case SFX_TYPE: {  // v3.21.0: slower (SUB_TYPE_RATE), a short fade a letter; the cursor is SubGlyphC / SubCursor
-        const float v = SubSat(t * SUB_TYPE_RATE - (float)g);
+        const float v = SubSat(t * (q->rate > 0.0f ? q->rate : SUB_TYPE_RATE) - (float)g);  // v3.61 FR361: the line's own rate
         if (v <= 0.0f) o->hide = 1;
         o->a = v;
         break;
@@ -364,8 +401,15 @@ static int SubLayoutEx(const BYTE *str, int x, int y, int ha, int va, float t, f
         q->ex = SubExitMode();
         q->t = t;
         q->p = p;
+        q->rate = SubTypeRate(n1 - n0, g_subLineDur);  // v3.61 FR361: done by a third of its time on screen, never under 14
         memcpy(q->first, SUB_Q(n0), 0x14);
         memcpy(q->last, SUB_Q(n1 - 1), 0x14);
+        if (q->fx == SFX_TYPE && !g_subLineLogged && LogQuota(&g_subTypeLogQ, 200)) {  // v3.61 FR361: one line per typed line
+            g_subLineLogged = 1;
+            LogV("subtitles: Typewriter: %d letter(s), on screen %.1f s (%s): %.0f a second, whole after %.2f s (v3.61; v3.60: 14, %.2f s)",
+                 n1 - n0, g_subLineDurSrc ? g_subLineDur : 0.0f, kSubDurSrc[g_subLineDurSrc], q->rate, (n1 - n0) / q->rate,
+                 (n1 - n0) / SUB_TYPE_RATE);
+        }
     }
     if (g_sub[SUB_EFFECT] == SFX_EMBERS && p < 0.0f) SubEmbers(x, y, (int)(w * s), (int)(h * s), t, 14, 1.0f);
     if (g_sub[SUB_EFFECT] == SFX_BLOOD && p < 0.0f) SubDrips(x, y, (int)(w * s), t, s, 10);  // v3.21.0
@@ -610,11 +654,12 @@ static int __cdecl SubGlyphC(float x0, float y0, float x1, float y1, float u0, f
             r = QUAD(gx0, gy0, gx1, gy1, u0, v0, u1, v1, SubAlpha(c0, an.a), SubAlpha(c1, an.a));
             if (q->fx == SFX_TYPE && q->p < 0.0f) {  // v3.21.0: the newest letter so far (the cursor follows it)
                 const int g = i - q->n0, n = q->n1 - q->n0;
-                const int newest = (int)(q->t * SUB_TYPE_RATE) < n - 1 ? (int)(q->t * SUB_TYPE_RATE) : n - 1;
+                const float rate = q->rate > 0.0f ? q->rate : SUB_TYPE_RATE;  // v3.61 FR361: the line's own rate
+                const int newest = (int)(q->t * rate) < n - 1 ? (int)(q->t * rate) : n - 1;
                 if (g == newest) {
                     g_subCur.x = gx1, g_subCur.y0 = gy0, g_subCur.y1 = gy1;
                     g_subCur.t = q->t;
-                    g_subCur.done = (float)n / SUB_TYPE_RATE;
+                    g_subCur.done = (float)n / rate;
                     g_subCur.q = SubQpc();
                     g_subCur.ok = 1;
                 }

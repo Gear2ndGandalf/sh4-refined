@@ -69,6 +69,24 @@
 //    layer file) is copied to the user's set (PvMineMigrate). The first-pause capture still writes PreviewImage only,
 //    never one of the preview's own files (PvWriteRefused).
 // 4. Effects > Preview's line says which picture Stock shows (yours / the shipped one / none; Live: yours).
+//
+// v3.61 PV361 (staging/v361_feedback/w1_preview/PLAN.md; USER_FEEDBACK_v360 QA 4, issues 6 and 7):
+// 1. Issue 6 ("Ghost in our preview is not invisible in Thermal Vision"): a picture holds its ghosts' own pixels, and
+//    Thermal's palette drew them as a cold figure (play's Thermal skips a ghost's draw: the wall behind it shows). Now a
+//    cold layer (pvcold_sim.h) replaces those pixels with the background around them, drawn over the backdrop BEFORE the
+//    filter (PvColdOver, from screenfx.inc FxBackdropC / FxBackdropFrame) whenever the filter is Thermal:
+//    - F7 and a pause's capture copy the ghosts alone (Spirit Vision's ghost redraw over black, before the auras, veins and
+//      fires) into g_pvGhost; F7 writes <picture>.cold beside its picture (the stamp of its set, as .heat / .spirit);
+//    - a pause: the first Thermal frame of its page reads the picture and the ghosts back once and fills them in
+//      (PvColdPause, a MANAGED texture of the shrunk picture's size, kept for that pause);
+//    - your picture without a .cold uses the shipped set's file of the same shot (the stamp decides: the 17:33 set the
+//      shipped picture now is).
+// 2. Issue 7 ("Shadows are not showing up in our preview"): the picture is taken at 0x4EFBFD, after the game's shadow
+//    composite (0x55F660 runs in the 3D phase before 0x4EFBC0), so shadows are in it whenever the game draws them. The
+//    user's 17:33 shot was taken with the game's Shadows Off (the 1714 log: "Shadows Off" from 17:14:58, the shot at
+//    17:33:20, "Shadows On" at 17:34:54; no composite in that room). F7 now says so: a log line per shot and the notice
+//    "Preview picture saved (Shadows Off)" (pvcold_sim.h PvShotShadows).
+// 3. QA 4: the user's 17:33 set is the shipped picture (the package; no code).
 #include "preview_sim.h"
 
 static int g_pvOn = 1;              // [ScreenEffects] PreviewLayers
@@ -140,7 +158,7 @@ static ShRt g_pvF7Clean;            // F7's clean frame on the GPU (drawn back a
 static volatile LONG g_pvQF7, g_pvQLay, g_pvQSh;
 typedef struct { void *tex, *dev; int pic, kind, tried; UINT w, h; } PvLayTex;  // pic 0 the stock picture, 1 PreviewImage
 static PvLayTex g_pvLay;            // the one picture layer loaded (the page's filter's), released when the page closes
-static int g_pvLayLast[2][3];       // the last result logged (PVLR_* + 1) per picture and kind
+static int g_pvLayLast[2][PVLK_N];  // the last result logged (PVLR_* + 1) per picture and kind  // v3.61 PV361: PVLK_N (+ cold)
 static int g_pvLayOff;              // a picture layer's draw faulted: off for the session
 static LONG g_pvShDrew = -1, g_pvShSeen = -10;  // the Shadows page: the frame it drew the still picture alone; its last frame
 static int g_pvShWhat = -1;
@@ -157,6 +175,19 @@ static int g_pvPend;                    // F7's shot waits in SH4Refined_preview
 static UINT g_pvPendW, g_pvPendH;
 static volatile LONG g_pvQMine;
 static int g_pvModeKey = -1;            // the PreviewKey number the Preview row's lines hold (-1 not made)
+// v3.61 PV361: the cold layer (Thermal without the picture's ghosts) and F7's shadow state
+static ShRt g_pvGhost;                  // the ghosts alone over black (a capture / F7 frame with ghosts; kept as the layers)
+static PvLayTex g_pvColdLay;            // the picture's .cold file (its own slot: Thermal needs it with the heat layer)
+static void *g_pvColdTex, *g_pvColdDev; // a pause's ghosts filled in (MANAGED A8R8G8B8, g_pvColdW x g_pvColdH)
+static UINT g_pvColdW, g_pvColdH;
+static LONG g_pvColdSeq = -1;           // the pause picture (g_fxPausePicSeq) it was made for, or tried for
+static int g_pvColdOff;                 // a cold draw / build faulted: off for the session
+static LONG g_pvColdDrew = -1;          // the frame PvColdOver drew in; g_pvColdWhat what (PVCL_*), for the page's line
+static int g_pvColdWhat;
+static int g_pvPendShadow = PVSS_UNKNOWN;  // F7's frame and the real-time shadows (PVSS_*), for the let-go's notice
+static char g_pvColdName[64];           // the cold file the page's slot loaded (yours, or the shipped set's of the same shot)
+static volatile LONG g_pvQCold;
+static void PvColdRelease(void);
 static void PvStockChoose(int force, const char *why);
 static int PvWriteRefused(const char *path, int f7);
 static void PvMineMigrate(void);
@@ -332,11 +363,14 @@ static int PvRtMake(void *dev, ShRt *r, int w, int h, DWORD fmt, const char *wha
 static void PvFreeAll(const char *why)
 {
     const unsigned had = g_pvVram;
-    const int n = (g_pvHeat.tex != NULL) + (g_pvSpirit.tex != NULL) + (g_pvFsRt.tex != NULL) + (g_pvF7Clean.tex != NULL);  // v3.58 PV358: + the plain copy  // v3.59 PV359: + F7's clean copy
+    const int n = (g_pvHeat.tex != NULL) + (g_pvSpirit.tex != NULL) + (g_pvFsRt.tex != NULL) + (g_pvF7Clean.tex != NULL) +  // v3.58 PV358: + the plain copy  // v3.59 PV359: + F7's clean copy
+                  (g_pvGhost.tex != NULL);  // v3.61 PV361: + the ghosts alone
     PvRtFree(&g_pvHeat);
     PvRtFree(&g_pvSpirit);
     PvRtFree(&g_pvFsRt);  // v3.58 PV358
     PvRtFree(&g_pvF7Clean);  // v3.59 PV359
+    PvRtFree(&g_pvGhost);  // v3.61 PV361
+    PvColdRelease();  // v3.61 PV361: a pause's filled-in ghosts (MANAGED: it belongs to the layers it was made from)
     g_pvFsArmed = -1;
     g_pvSeq = -1, g_pvHave = 0, g_pvKeptLogged = 0;
     if (n) LogV("screen effects: the preview's layers released (%s): %d target(s), %.1f MB", why, n, ShMb(had));
@@ -352,6 +386,7 @@ static void PvBeforeReset(void)
         memset(&g_pvHeat, 0, sizeof g_pvHeat), memset(&g_pvSpirit, 0, sizeof g_pvSpirit), g_pvVram = 0, g_pvSeq = -1, g_pvHave = 0;
         memset(&g_pvFsRt, 0, sizeof g_pvFsRt), g_pvFsArmed = -1;  // v3.58 PV358
         memset(&g_pvF7Clean, 0, sizeof g_pvF7Clean);  // v3.59 PV359
+        memset(&g_pvGhost, 0, sizeof g_pvGhost), g_pvColdTex = NULL, g_pvColdSeq = -1;  // v3.61 PV361
     }
 }
 static void PvDevCheck(void *dev)
@@ -362,6 +397,7 @@ static void PvDevCheck(void *dev)
     memset(&g_pvHeat, 0, sizeof g_pvHeat), memset(&g_pvSpirit, 0, sizeof g_pvSpirit), g_pvVram = 0;
     memset(&g_pvFsRt, 0, sizeof g_pvFsRt), g_pvFsArmed = -1;  // v3.58 PV358
     memset(&g_pvF7Clean, 0, sizeof g_pvF7Clean);  // v3.59 PV359
+    memset(&g_pvGhost, 0, sizeof g_pvGhost);  // v3.61 PV361 (the cold texture: PvColdRelease forgets an older device's)
     g_pvPsKey = 0, g_pvPsKeyFailed = 0;
 }
 static int PvKeyShader(void *dev)
@@ -489,18 +525,23 @@ static int PvPrintsDraw(void *dev, FxSaved *sv)
 // the spirit layer: GvPass's gameplay parts (the ghost glow, the auras, portals, veins, the soul fires), without Echo /
 // Death Presence and the test probes. When Spirit Vision is live, GvPass steps the auras later in this frame: here they
 // are only laid out on this frame's camera; else 2 s of them are stepped first (the particles fill in).
-static void PvSpiritDraw(void *dev, FxSaved *sv)
+// v3.61 PV361: ghost (may be NULL): the ghosts alone (the redraw over black, before anything else of the layer) are copied
+// from rt into it; *ghostOk 1 when copied (the cold layer's mask: pvcold_sim.h)
+static void PvSpiritDraw(void *dev, FxSaved *sv, void *rt, ShRt *ghost, int *ghostOk)
 {
     const Viewport8 *const oldVp = g_svVp;
     const int live = GvLive();
     const float now = SvSecs();
     float eye[3];
     int mode = 0, k, eyeOk;
+    *ghostOk = 0;
     FxBase(dev);
     ((void(__cdecl *)(float *))0x55BF50)(g_gvM);
     if (g_gvStamp == g_fxFrame && g_gvN) {
         mode = GvRedraw(dev, sv, &g_pvGhosts) ? 1 : 2;
         FxBase(dev);
+        if (mode == 1 && g_pvGhosts > 0 && ghost && ghost->surf && rt)  // v3.61 PV361: the ghosts alone (sprites: no mask)
+            *ghostOk = SUCCEEDED(((FxCopyRects_t)VT(dev, SHV_COPYRECTS))(dev, rt, NULL, 0, ghost->surf, NULL));
     }
     ((Viewport_t)VT(dev, FXV_SETVP))(dev, &sv->vp);  // the 3D viewport (FxSave kept it)
     sv->vpSet = 1;
@@ -597,6 +638,11 @@ static int PvLayersRun(void *dev, void *pic, UINT pw, UINT ph, int want, int f7,
             o->w = (float)d.w, o->h = (float)d.h;
             if ((want & PVL_HEAT) && !PvRtMake(dev, &g_pvHeat, (int)d.w, (int)d.h, d.fmt, "pause's heat layer", &o->made)) want &= ~PVL_HEAT;
             if ((want & PVL_SPIRIT) && !PvRtMake(dev, &g_pvSpirit, (int)d.w, (int)d.h, d.fmt, "pause's spirit layer", &o->made)) want &= ~PVL_SPIRIT;
+            // v3.61 PV361: the ghosts alone, only when this frame collected ghosts (else nothing to hide under Thermal) and
+            // the address space has room for one more target (as the pause's kept ones)
+            if ((want & PVL_SPIRIT) && g_gvStamp == g_fxFrame && g_gvN > 0 && ShKeepTargets(ShVaMarginMb()) &&
+                PvRtMake(dev, &g_pvGhost, (int)d.w, (int)d.h, d.fmt, "ghosts' mask", &o->made))
+                want |= PVL_GHOST;
             o->saved = want && FxSave(dev, &sv, FX_NPSC);
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -627,9 +673,11 @@ static int PvLayersRun(void *dev, void *pic, UINT pw, UINT ph, int want, int f7,
             }
         }
         if (want & PVL_SPIRIT) {
+            int ghostOk = 0;  // v3.61 PV361
             PvFullVp(dev, &sv, o->w, o->h);
             PvBlack(dev, o->w, o->h);
-            PvSpiritDraw(dev, &sv);
+            PvSpiritDraw(dev, &sv, rt, (want & PVL_GHOST) ? &g_pvGhost : NULL, &ghostOk);  // v3.61 PV361: + the ghosts alone
+            if (ghostOk) have |= PVL_GHOST;
             if (g_pvGhosts + g_pvFires + g_pvAuras > 0) {
                 if (SUCCEEDED(((FxCopyRects_t)VT(dev, SHV_COPYRECTS))(dev, rt, NULL, 0, g_pvSpirit.surf, NULL))) have |= PVL_SPIRIT;
                 else o->copyBad = 1;
@@ -677,6 +725,7 @@ static void PvCapture(void)
     if (!g_pvOn) return;
     PvInNow(&in);
     g_pvSeq = -1, g_pvHave = 0;  // older layers never stand for this pause
+    PvColdRelease();  // v3.61 PV361: an older pause's filled-in ghosts
     g_pvBodies = g_pvPrints = g_pvGhosts = g_pvFires = g_pvAuras = 0;
     if (dev) pic = ShPauseTex(dev, g_fxPausePicSeq, &pw, &ph);
     want = PvCaptureMask(&in, pic != NULL, g_thStamp == g_fxFrame && g_thN > 0, g_gvStamp == g_fxFrame && (g_gvN > 0 || g_svSoulN > 0), &why);
@@ -695,8 +744,9 @@ static void PvCapture(void)
     if (have && LogQuota(&g_pvQCap, 80)) {
         const double ms = qf.QuadPart ? (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)qf.QuadPart : 0.0;
         LogV("screen effects: the pause's look layers kept for the Effects page: heat %s (%d bod%s, %d footprint(s)), spirit %s (%d ghost(s), "
-             "%d soul fire(s), %d aura sprite(s)); %dx%d, %s (the preview's %.1f MB), %.2f ms", have & PVL_HEAT ? "on" : "off", g_pvBodies,
-             g_pvBodies == 1 ? "y" : "ies", g_pvPrints, have & PVL_SPIRIT ? "on" : "off", g_pvGhosts, g_pvFires, g_pvAuras, (int)o.w, (int)o.h,
+             "%d soul fire(s), %d aura sprite(s)%s); %dx%d, %s (the preview's %.1f MB), %.2f ms", have & PVL_HEAT ? "on" : "off", g_pvBodies,
+             g_pvBodies == 1 ? "y" : "ies", g_pvPrints, have & PVL_SPIRIT ? "on" : "off", g_pvGhosts, g_pvFires, g_pvAuras,
+             have & PVL_GHOST ? "; the ghosts alone kept for Thermal's preview" : "", (int)o.w, (int)o.h,  // v3.61 PV361
              o.made ? "targets made" : "targets kept from an earlier pause", ShMb(g_pvVram), ms);
     }
 }
@@ -819,12 +869,58 @@ static int PvLayWrite(const char *path, const DWORD *px, UINT w, UINT h, int kin
     if (ok) *kb = (unsigned)((n + 1023) / 1024), *pct = 100.0f * (float)lit / (float)(w * h);
     return ok;
 }
+// v3.61 PV361: a picture FxPrevWrite wrote (its 128-byte header, then w x h BGRX: pvmine_sim.h PvmPicCheck) read back as
+// pixels; NULL when it is not exactly that picture (the caller frees)
+static PvlU32 *PvPicPixels(const char *path, UINT w, UINT h)
+{
+    unsigned char hdr[128];
+    PvlU32 *px = NULL, pw = 0, ph = 0;
+    DWORD got = 0, lo, hi = 0;
+    unsigned long long size;
+    HANDLE f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return NULL;
+    lo = GetFileSize(f, &hi);
+    size = (unsigned long long)hi << 32 | lo;
+    if (lo != INVALID_FILE_SIZE && ReadFile(f, hdr, sizeof hdr, &got, NULL) && PvmPicCheck(hdr, got, size, &pw, &ph, NULL) == PVMH_OK &&
+        pw == w && ph == h && size == 128ull + (unsigned long long)w * h * 4ull && (px = (PvlU32 *)malloc((size_t)w * h * 4)) != NULL) {
+        if (!ReadFile(f, px, w * h * 4, &got, NULL) || got != w * h * 4) free(px), px = NULL;
+    }
+    CloseHandle(f);
+    return px;
+}
+// v3.61 PV361: F7's cold layer (its ghosts filled in) beside F7's picture: path, from the ghosts alone (g_pvGhost, read back
+// and shrunk as the picture) and the picture just written. note: what happened, for F7's line. 1 = written
+static int PvF7Cold(void *dev, const char *path, const char *shown, UINT ow, UINT oh, DWORD stamp, char *note, size_t cap)
+{
+    UINT lw = 0, lh = 0;
+    DWORD *ghost = PvReadBack(dev, &g_pvGhost, &lw, &lh);
+    PvlU32 *pic = NULL, *out = NULL;
+    size_t masked = 0;
+    unsigned kb = 0;
+    float pct = 0.0f;
+    int ok = 0;
+    if (!ghost) sprintf_s(note, cap, "none (the ghosts could not be read back)");
+    else if (lw != ow || lh != oh) sprintf_s(note, cap, "none (%ux%u, not the picture's %ux%u)", lw, lh, ow, oh);
+    else if ((pic = PvPicPixels(g_pvMineNewPath, ow, oh)) == NULL) sprintf_s(note, cap, "none (the picture could not be read back)");
+    else if ((out = (PvlU32 *)malloc((size_t)ow * oh * 4)) == NULL || !PvcMake(pic, (const PvlU32 *)ghost, (int)ow, (int)oh, out, &masked))
+        sprintf_s(note, cap, "none (no memory to fill the ghosts in)");
+    else if (!masked) sprintf_s(note, cap, "none (no ghost pixel in the picture)");
+    else if (!(ok = PvLayWrite(path, (const DWORD *)out, ow, oh, PVLK_COLD, stamp, &kb, &pct)))
+        sprintf_s(note, cap, "none (%s could not be written, error %lu)", PvBaseName(path), GetLastError());
+    else
+        sprintf_s(note, cap, "saved %s (%d ghost(s) filled in; %.1f %% of the picture, %u KB)", PvBaseName(shown), g_pvGhosts, pct, kb);
+    if (ghost) free(ghost);
+    if (pic) free(pic);
+    if (out) free(out);
+    return ok;
+}
 // FxPreviewKeyFrame, after FxPrevWrite saved F7's picture (ow x oh, its stamp g_pvStamp): its layers beside it. due 0: the
 // press could not arm (or the picture was not F7's frame): no layers, an older file of the names removed
 static void PvF7Layers(int due, UINT ow, UINT oh)
 {
     void *dev = DEV;
     char path[2][MAX_PATH], note[2][176], shown[2][MAX_PATH];  // v3.60 PV360: + the names they get when the key is let go
+    char coldPath[MAX_PATH], coldShown[MAX_PATH], coldNote[176];  // v3.61 PV361: the cold layer
     PvCapIn in;
     PvRun o;
     LARGE_INTEGER t0, t1, qf;
@@ -835,6 +931,7 @@ static void PvF7Layers(int due, UINT ow, UINT oh)
     // v3.60 PV360: beside F7's working picture SH4Refined_preview_mine_new.dds (was PreviewImage's); logged as the user's set
     if (!PvlPath(g_pvMineNewPath, PVLK_HEAT, path[0], MAX_PATH) || !PvlPath(g_pvMineNewPath, PVLK_SPIRIT, path[1], MAX_PATH) ||
         !PvlPath(g_pvMinePath, PVLK_HEAT, shown[0], MAX_PATH) || !PvlPath(g_pvMinePath, PVLK_SPIRIT, shown[1], MAX_PATH)) return;
+    if (!PvlPath(g_pvMineNewPath, PVLK_COLD, coldPath, MAX_PATH) || !PvlPath(g_pvMinePath, PVLK_COLD, coldShown, MAX_PATH)) return;  // v3.61 PV361
     QueryPerformanceFrequency(&qf);
     QueryPerformanceCounter(&t0);
     g_pvBodies = g_pvPrints = g_pvGhosts = g_pvFires = g_pvAuras = 0;
@@ -874,6 +971,20 @@ static void PvF7Layers(int due, UINT ow, UINT oh)
         }
         if (!ok && DeleteFileA(path[k])) removed |= bit;  // (an older picture's layer: not this picture's any more)
     }
+    {   // v3.61 PV361: the cold layer (Thermal without the picture's ghosts), from the ghosts alone of the spirit pass
+        int ok = 0;
+        if (have & PVL_GHOST) {
+            __try {
+                ok = PvF7Cold(dev, coldPath, coldShown, ow, oh, stamp, coldNote, sizeof coldNote);
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                ok = 0;
+                sprintf_s(coldNote, sizeof coldNote, "none (filling the ghosts in faulted)");
+            }
+        } else {
+            sprintf_s(coldNote, sizeof coldNote, "none (%s)", have & PVL_SPIRIT ? "no ghost in that frame" : "no spirit layer");
+        }
+        if (!ok && DeleteFileA(coldPath)) removed |= PVL_GHOST;
+    }
     __try {
         PvRtFree(&g_pvF7Clean);
         if (have && !ShKeepTargets(ShVaMarginMb())) PvFreeAll("F7: the address space is low");
@@ -882,7 +993,7 @@ static void PvF7Layers(int due, UINT ow, UINT oh)
     }
     QueryPerformanceCounter(&t1);
     if (LogQuota(&g_pvQF7, 40))
-        Log("screen effects: F7's look layers for %s: heat %s; spirit %s%s; %.1f ms", PV_MINE_FILE, note[0], note[1],  // v3.60 PV360: the user's set
+        Log("screen effects: F7's look layers for %s: heat %s; spirit %s; cold %s%s; %.1f ms", PV_MINE_FILE, note[0], note[1], coldNote,  // v3.60 PV360: the user's set  // v3.61 PV361: + cold
             removed ? "; the older layer file(s) of that name removed" : "",
             qf.QuadPart ? (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)qf.QuadPart : 0.0);
 }
@@ -1032,15 +1143,20 @@ static void *PvStockLoad(void *dev)
     return tex;
 }
 // v3.59 PV359: the picture's layer files (F7's set; the stock picture is an F7 picture promoted by the installer)
-static void PvLayFree(void)  // the page closed / another layer asked for: the texture released (an older device's: forgotten)
+static void PvLaySlotFree(PvLayTex *s)  // v3.61 PV361: one slot (was PvLayFree's body for g_pvLay)
 {
-    if (g_pvLay.tex && g_pvLay.dev == DEV) {
+    if (s->tex && s->dev == DEV) {
         __try {
-            ((Release_t)VT(g_pvLay.tex, VT_RELEASE))(g_pvLay.tex);
+            ((Release_t)VT(s->tex, VT_RELEASE))(s->tex);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
     }
-    memset(&g_pvLay, 0, sizeof g_pvLay);
+    memset(s, 0, sizeof *s);
+}
+static void PvLayFree(void)  // the page closed: the textures released (an older device's: forgotten)
+{
+    PvLaySlotFree(&g_pvLay);
+    PvLaySlotFree(&g_pvColdLay);  // v3.61 PV361: + the cold layer's
 }
 // the file at path for the picture at picPath (pw x ph as loaded): checked (pvlayer_sim.h PvlCheck: header, kind, size, the
 // picture's stamp, CRC, runs) and decoded into a MANAGED X8R8G8B8 texture. PVLR_*
@@ -1077,10 +1193,11 @@ static int PvLayLoad(void *dev, const char *picPath, const char *path, int kind,
     if (r == PVLR_OK && (sw != pw || sh != ph)) r = PVLR_SIZE;  // (the file changed since its texture was made)
     if (r == PVLR_OK) {
         void *t = NULL;
+        const int cold = kind == PVLK_COLD;  // v3.61 PV361: the cold layer: A8R8G8B8, its runs transparent (the picture shows)
         r = PVLR_TEX;
-        if (SUCCEEDED(((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, pw, ph, 1, 0, 22 /*X8R8G8B8*/, 1 /*MANAGED*/, &t)) && t) {
+        if (SUCCEEDED(((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, pw, ph, 1, 0, cold ? 21 /*A8R8G8B8*/ : 22 /*X8R8G8B8*/, 1 /*MANAGED*/, &t)) && t) {
             if (SUCCEEDED(((SpLock_t)VT(t, 16))(t, 0, &lr, NULL, 0))) {
-                r = PvlDecode(buf, sz, lr.bits, lr.pitch) ? PVLR_OK : PVLR_DATA;
+                r = PvlDecodeEx(buf, sz, lr.bits, lr.pitch, cold ? 0u : 0xFF000000u) ? PVLR_OK : PVLR_DATA;  // v3.61 PV361: PvlDecodeEx
                 ((SpUnlock_t)VT(t, 17))(t, 0);
             }
             if (r == PVLR_OK) *tex = t;
@@ -1092,34 +1209,171 @@ static int PvLayLoad(void *dev, const char *picPath, const char *path, int kind,
 }
 // the page (PvPageDraw): the drawn picture's layer of this kind (pic 0 the stock picture, 1 PreviewImage), loaded once an
 // opening (a failure is not tried again until the page opens again); NULL: none (the filter's look over the picture only)
+// v3.61 PV361: the cold layer has its own slot (Thermal draws it under the filter and the heat layer over it, both in one
+// frame); your picture without a file of this kind uses the shipped set's file when it carries your picture's stamp (the
+// same shot: the user's 17:33 set is the shipped picture, so its .cold serves the user's own copy of it)
 static void *PvLayGet(void *dev, int pic, int kind)
 {
     const char *const picPath = pic ? g_fxPrevPath : g_pvStockPath;
     const UINT pw = pic ? g_fxPrevW : g_pvStockW, ph = pic ? g_fxPrevH : g_pvStockH;
-    char path[MAX_PATH];
+    PvLayTex *const s = kind == PVLK_COLD ? &g_pvColdLay : &g_pvLay;  // v3.61 PV361
+    const char *const look = kind == PVLK_HEAT ? "Thermal shows its look over the picture only" : kind == PVLK_SPIRIT ?
+                             "Spirit Vision shows its look over the picture only" : "Thermal shows the picture's ghosts";  // v3.61 PV361
+    char path[MAX_PATH], ship[MAX_PATH];
     void *tex = NULL;
     unsigned kb = 0;
-    int r;
-    if (g_pvLayOff || (kind != PVLK_HEAT && kind != PVLK_SPIRIT)) return NULL;
-    if (g_pvLay.dev == dev && g_pvLay.pic == pic && g_pvLay.kind == kind && (g_pvLay.tex || g_pvLay.tried)) return g_pvLay.tex;
-    if (g_pvLay.dev != dev) memset(&g_pvLay, 0, sizeof g_pvLay);  // (an older device's texture went with it)
-    else PvLayFree();  // (one layer at a time: the filter's)
-    g_pvLay.dev = dev, g_pvLay.pic = pic, g_pvLay.kind = kind, g_pvLay.tried = 1;
+    int r, shipped = 0;
+    if (g_pvLayOff || !PvlKindOk((PvlU32)kind)) return NULL;  // v3.61 PV361: PvlKindOk (+ cold)
+    if (s->dev == dev && s->pic == pic && s->kind == kind && (s->tex || s->tried)) return s->tex;
+    if (s->dev != dev) memset(s, 0, sizeof *s);  // (an older device's texture went with it)
+    else PvLaySlotFree(s);  // (one layer at a time a slot: the filter's)
+    s->dev = dev, s->pic = pic, s->kind = kind, s->tried = 1;
     if (!picPath[0] || !pw || !ph || !PvlPath(picPath, kind, path, sizeof path)) return NULL;
     r = PvLayLoad(dev, picPath, path, kind, pw, ph, &tex, &kb);
-    if (r == PVLR_OK) g_pvLay.tex = tex, g_pvLay.w = pw, g_pvLay.h = ph;
-    if (g_pvLayLast[pic][kind] != r + 1 && LogQuota(&g_pvQLay, 40)) {  // (once a state: each opening reads the file again)
-        g_pvLayLast[pic][kind] = r + 1;
+    if (r == PVLR_MISSING && !pic && g_pvStockKind == PVK_MINE && PvlPath(g_pvShipPath, kind, ship, sizeof ship) &&
+        PvLayLoad(dev, picPath, ship, kind, pw, ph, &tex, &kb) == PVLR_OK)  // v3.61 PV361: the shipped set's, the same shot (its stamp)
+        r = PVLR_OK, shipped = 1, memcpy(path, ship, sizeof path);  // (both MAX_PATH, PvlPath's)
+    if (r == PVLR_OK) s->tex = tex, s->w = pw, s->h = ph;
+    if (r == PVLR_OK && kind == PVLK_COLD)  // v3.61 PV361: the page's line (a long PreviewImage name: cut)
+        _snprintf_s(g_pvColdName, sizeof g_pvColdName, _TRUNCATE, "%s", PvBaseName(path));
+    if (g_pvLayLast[pic][kind] != r + 1 + shipped * PVLR_N && LogQuota(&g_pvQLay, 40)) {  // (once a state: each opening reads the file again)
+        g_pvLayLast[pic][kind] = r + 1 + shipped * PVLR_N;
         if (r == PVLR_MISSING)
-            LogV("screen effects: the picture's %s layer %s: no file (%s shows its look over the picture only)", kPvlKind[kind], path,
-                 kind == PVLK_HEAT ? "Thermal" : "Spirit Vision");
+            LogV("screen effects: the picture's %s layer %s: no file (%s)", kPvlKind[kind], path, look);
         else if (r == PVLR_OK)
-            Log("screen effects: the picture's %s layer %s: used (%ux%u, %u KB)", kPvlKind[kind], path, pw, ph, kb);
+            Log("screen effects: the picture's %s layer %s: used (%ux%u, %u KB)%s", kPvlKind[kind], path, pw, ph, kb,
+                shipped ? " (the shipped set's: your picture is the same shot)" : "");
         else
-            Log("screen effects: the picture's %s layer %s: not used: %s (%s shows its look over the picture only)", kPvlKind[kind], path,
-                kPvlWhy[r], kind == PVLK_HEAT ? "Thermal" : "Spirit Vision");
+            Log("screen effects: the picture's %s layer %s: not used: %s (%s)", kPvlKind[kind], path, kPvlWhy[r], look);
     }
-    return g_pvLay.tex;
+    return s->tex;
+}
+
+// ---------------------------------------------------------------- v3.61 PV361: the cold layer (Thermal without the ghosts)
+static void PvColdRelease(void)  // a pause's filled-in ghosts let go (an older device's: forgotten)
+{
+    if (g_pvColdTex && g_pvColdDev == DEV) {
+        __try {
+            ((Release_t)VT(g_pvColdTex, VT_RELEASE))(g_pvColdTex);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+    }
+    g_pvColdTex = NULL, g_pvColdDev = NULL, g_pvColdW = g_pvColdH = 0, g_pvColdSeq = -1;
+}
+// the filled-in pixels (w x h BGRX, 0 = keep) -> a MANAGED A8R8G8B8 texture: opaque where filled, transparent elsewhere
+static void *PvColdTexMake(void *dev, const PvlU32 *px, UINT w, UINT h)
+{
+    struct { int pitch; BYTE *bits; } lr;
+    void *t = NULL;
+    UINT y, x;
+    if (FAILED(((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, w, h, 1, 0, 21 /*A8R8G8B8*/, 1 /*MANAGED*/, &t)) || !t) return NULL;
+    if (FAILED(((SpLock_t)VT(t, 16))(t, 0, &lr, NULL, 0))) {
+        ((Release_t)VT(t, VT_RELEASE))(t);
+        return NULL;
+    }
+    for (y = 0; y < h; ++y) {
+        DWORD *row = (DWORD *)(lr.bits + (size_t)y * (size_t)lr.pitch);
+        for (x = 0; x < w; ++x) {
+            const PvlU32 p = px[(size_t)y * w + x];
+            row[x] = p ? (p & 0x00FFFFFFu) | 0xFF000000u : 0u;
+        }
+    }
+    ((SpUnlock_t)VT(t, 17))(t, 0);
+    return t;
+}
+// PVCL_PAUSE: this pause's ghosts filled in, made at the first Thermal frame of its page (the pause picture and the ghosts
+// alone read back once, shrunk as F7's picture: at most 1280 x 720) and kept for this pause. NULL: none (tried once a pause)
+static void *PvColdPause(void *dev, UINT *pw, UINT *ph)
+{
+    UINT cw = 0, ch = 0, gw = 0, gh = 0;
+    DWORD *pic = NULL, *ghost = NULL;
+    PvlU32 *out = NULL;
+    size_t masked = 0;
+    const char *why = NULL;
+    LARGE_INTEGER t0, t1, qf;
+    if (g_pvColdDev == dev && g_pvColdSeq == g_fxPausePicSeq) {  // (made, or tried, for this pause)
+        *pw = g_pvColdW, *ph = g_pvColdH;
+        return g_pvColdTex;
+    }
+    PvColdRelease();
+    g_pvColdDev = dev, g_pvColdSeq = g_fxPausePicSeq;
+    QueryPerformanceFrequency(&qf);
+    QueryPerformanceCounter(&t0);
+    if (!ShPauseTex(dev, g_fxPausePicSeq, &cw, &ch) || (int)cw != g_pvGhost.w || (int)ch != g_pvGhost.h)
+        why = "the pause picture is not the ghosts' size";
+    else if ((pic = PvReadBack(dev, &g_shPause, &cw, &ch)) == NULL || (ghost = PvReadBack(dev, &g_pvGhost, &gw, &gh)) == NULL)
+        why = "they could not be read back";
+    else if (gw != cw || gh != ch)
+        why = "the two read backs differ in size";
+    else if ((out = (PvlU32 *)malloc((size_t)cw * ch * 4)) == NULL || !PvcMake((const PvlU32 *)pic, (const PvlU32 *)ghost, (int)cw, (int)ch, out, &masked))
+        why = "no memory to fill them in";
+    else if (!masked)
+        why = "no ghost pixel in the picture";
+    else if ((g_pvColdTex = PvColdTexMake(dev, out, cw, ch)) == NULL)
+        why = "the texture could not be made";
+    else
+        g_pvColdW = cw, g_pvColdH = ch;
+    QueryPerformanceCounter(&t1);
+    if (LogQuota(&g_pvQCold, 40)) {
+        const double ms = qf.QuadPart ? (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)qf.QuadPart : 0.0;
+        if (why) Log("screen effects: the pause's ghosts not filled in for Thermal's preview: %s (%.1f ms)", why, ms);
+        else Log("screen effects: the pause's ghosts filled in for Thermal's preview: %u pixel(s) of %ux%u (%.1f %%), %.1f ms", (unsigned)masked,
+                 cw, ch, 100.0 * (double)masked / ((double)cw * ch), ms);
+    }
+    if (pic) free(pic);
+    if (ghost) free(ghost);
+    if (out) free(out);
+    *pw = g_pvColdW, *ph = g_pvColdH;
+    return g_pvColdTex;
+}
+// the cold texture over the whole frame, aspect-filled as the picture under it (FxBackdropC / FxDrawPic): its filled pixels
+// replace the picture's, the rest is transparent. 1 = drawn
+static int PvColdDraw(void *dev, void *tex, UINT pw, UINT ph)
+{
+    FxSaved sv;
+    float w, h, a, b, u0 = 0, v0 = 0, u1 = 1, v1 = 1;
+    if (!FxSave(dev, &sv, 0)) return 0;
+    FxBase(dev);
+    w = FxW(), h = FxH(), a = w / h, b = (float)pw / (float)ph;
+    if (b > a) u0 = 0.5f - 0.5f * a / b, u1 = 1.0f - u0;
+    else v0 = 0.5f - 0.5f * b / a, v1 = 1.0f - v0;
+    ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 2 /*TEXTURE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 2 /*SELECTARG1*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 2 /*TEXTURE*/);
+    FxSampler(dev, tex, 0, 0);
+    PvBlend(dev, 5 /*SRCALPHA*/, 6 /*INVSRCALPHA*/);
+    FxRect(dev, 0xFFFFFFFFu, 0, 0, w, h, u0, v0, u1, v1);
+    FxRestore(dev, &sv);
+    return 1;
+}
+// screenfx.inc FxBackdropC (where 0: the Effects page, right after its picture; back = PVB_*) and FxBackdropFrame (where 1:
+// a pause frame whose filter changed in Options, right after the clean pause picture; PVB_PAUSE): under Thermal Vision the
+// picture's ghosts filled in, before the filter pass (preview_sim.h PvColdWanted)
+static void PvColdOver(int where, int back)
+{
+    void *dev = DEV, *tex = NULL;
+    UINT pw = 0, ph = 0;
+    const int f = where ? FxCurLook() : (int)g_fx[FX_FILTER];
+    int what;
+    if (!dev || g_pvColdOff) return;
+    what = PvColdWanted(back, f == FXF_THERMAL, g_pvSeq >= 0 && g_pvSeq == g_fxPausePicSeq && (g_pvHave & PVL_GHOST) && g_pvGhost.tex);
+    if (what == PVCL_NONE) return;
+    __try {
+        if (what == PVCL_PIC) {
+            tex = PvLayGet(dev, back == PVB_PICTURE, PVLK_COLD);
+            pw = g_pvColdLay.w, ph = g_pvColdLay.h;
+        } else {
+            tex = PvColdPause(dev, &pw, &ph);
+        }
+        if (tex && pw && ph && PvColdDraw(dev, tex, pw, ph)) g_pvColdDrew = g_fxFrame, g_pvColdWhat = what;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_pvColdOff = 1;
+        PvLaySlotFree(&g_pvColdLay);
+        LogAnomaly("screen effects", "the preview's cold layer (Thermal Vision without the picture's ghosts) faulted: off for this session");
+    }
 }
 
 // ---------------------------------------------------------------- v3.60 PV360: the user's own set (F7)
@@ -1187,6 +1441,9 @@ static int PvCopyTo(const char *src, const char *dst)
 static const char *PvLayWord(int bits)  // the layer files of a set (bit 1 << PVLK_*)
 {
     const int h = (bits >> PVLK_HEAT) & 1, s = (bits >> PVLK_SPIRIT) & 1;
+    if ((bits >> PVLK_COLD) & 1)  // v3.61 PV361: + the cold layer
+        return h && s ? "with its heat, spirit and cold layer files" : h ? "with its heat and cold layer files" :
+               s ? "with its spirit and cold layer files" : "with its cold layer file";
     return h && s ? "with its heat and spirit layer files" : h ? "with its heat layer file" : s ? "with its spirit layer file" : "no layer files";
 }
 // the stock texture and its layer let go (the picture changed: made again when the page asks)
@@ -1199,7 +1456,8 @@ static void PvStockRelease(void)
         }
     }
     g_pvStockTex = NULL, g_pvStockW = g_pvStockH = 0, g_pvStockFailed = 0, g_pvStockLogged = 0;
-    if (!g_pvLay.pic) PvLayFree();  // (the stock picture's layer: read again for the new picture)
+    if (!g_pvLay.pic) PvLaySlotFree(&g_pvLay);  // (the stock picture's layer: read again for the new picture)  // v3.61 PV361: a slot
+    if (!g_pvColdLay.pic) PvLaySlotFree(&g_pvColdLay);  // v3.61 PV361: its cold layer too
     memset(g_pvLayLast[0], 0, sizeof g_pvLayLast[0]);
 }
 // which picture "the stock picture" is: yours while usable, else the shipped one (PvStockPick). force: the file changed
@@ -1248,7 +1506,7 @@ static void PvMineLeftovers(void)
     char p[MAX_PATH], t[MAX_PATH];
     int i, k, n = 0;
     for (i = 0; i < 3; ++i)
-        for (k = 0; k < 3; ++k) {
+        for (k = 0; k < PVL_SET_N; ++k) {  // v3.61 PV361: PVL_SET_N (+ .cold)
             if (!PvSetPath(pics[i], k, p, sizeof p)) continue;
             if (!i && DeleteFileA(p)) ++n;
             if (_snprintf_s(t, sizeof t, _TRUNCATE, "%s.tmp", p) >= 0 && DeleteFileA(t)) ++n;
@@ -1310,15 +1568,15 @@ static void PvMineMigrate(void)
 // the shot has not: the old one of that name removed)
 static void PvMineCommit(void)
 {
-    char np[3][MAX_PATH], mp[3][MAX_PATH];
+    char np[PVL_SET_N][MAX_PATH], mp[PVL_SET_N][MAX_PATH];  // v3.61 PV361: PVL_SET_N (+ .cold)
     int k, ok, lay = 0;
     DWORD e = 0;
     g_pvPend = 0;
-    for (k = 0; k < 3; ++k)
+    for (k = 0; k < PVL_SET_N; ++k)
         if (!PvSetPath(g_pvMineNewPath, k, np[k], MAX_PATH) || !PvSetPath(g_pvMinePath, k, mp[k], MAX_PATH)) return;
     ok = MoveFileExA(np[0], mp[0], MOVEFILE_REPLACE_EXISTING) != 0;
     if (!ok) e = GetLastError();
-    for (k = 1; k < 3; ++k) {
+    for (k = 1; k < PVL_SET_N; ++k) {  // v3.61 PV361: PVL_SET_N (+ .cold)
         if (!ok) {
             DeleteFileA(np[k]);
         } else if (PvExists(np[k])) {
@@ -1338,30 +1596,31 @@ static void PvMineCommit(void)
     g_pvMineBad = 0;  // (a new file: tried again)
     g_pvMineLast = -1;
     PvStockChoose(1, "F7");
-    QsSay("Preview picture saved", 1);
+    QsSay(g_pvPendShadow == PVSS_OFF ? "Preview picture saved (Shadows Off)" : "Preview picture saved", 1);  // v3.61 PV361 (issue 7)
     if (LogQuota(&g_pvQMine, 60))
         Log("screen effects: F7: your preview picture is in place: %s (%ux%u, %s); Preview Stock and Live's title menu show it", PV_MINE_FILE,
             g_pvPendW, g_pvPendH, PvLayWord(lay));
 }
+static int PvBits(int b) { int n = 0; for (; b; b &= b - 1) ++n; return n; }  // v3.61 PV361: the files of a set's bits
 static void PvMineDiscard(void)  // F7's waiting shot dropped (held 2 s)
 {
     char p[MAX_PATH];
     int k;
     g_pvPend = 0;
-    for (k = 0; k < 3; ++k)
+    for (k = 0; k < PVL_SET_N; ++k)  // v3.61 PV361: PVL_SET_N (+ .cold)
         if (PvSetPath(g_pvMineNewPath, k, p, sizeof p)) DeleteFileA(p);
 }
 // F7 held 2 s: the user's set moved aside to SH4Refined_preview_mine_old.* (one backup, one set), the shipped picture shows
 static void PvMineClear(int dropped)
 {
-    char mp[3][MAX_PATH], op[3][MAX_PATH];
+    char mp[PVL_SET_N][MAX_PATH], op[PVL_SET_N][MAX_PATH];  // v3.61 PV361: PVL_SET_N (+ .cold)
     int k, had = 0, moved = 0, failed = 0;
-    for (k = 0; k < 3; ++k) {
+    for (k = 0; k < PVL_SET_N; ++k) {
         if (!PvSetPath(g_pvMinePath, k, mp[k], MAX_PATH) || !PvSetPath(g_pvMineOldPath, k, op[k], MAX_PATH)) return;
         if (PvExists(mp[k])) had |= 1 << k;
     }
     if (!(had & 1)) {  // (no picture of yours: an older backup stays as it is; layer files alone are of no use: removed)
-        for (k = 1; k < 3; ++k)
+        for (k = 1; k < PVL_SET_N; ++k)  // v3.61 PV361: PVL_SET_N (+ .cold)
             if (had & 1 << k) DeleteFileA(mp[k]);
         QsSay("No picture of yours to remove", 1);
         if (LogQuota(&g_pvQMine, 60))
@@ -1369,7 +1628,7 @@ static void PvMineClear(int dropped)
                 dropped ? " (the shot just taken dropped)" : "", g_pvStockKind == PVK_SHIPPED ? "shipped picture" : "SH4 Refined's own scene");
         return;
     }
-    for (k = 0; k < 3; ++k) {
+    for (k = 0; k < PVL_SET_N; ++k) {  // v3.61 PV361: PVL_SET_N (+ .cold)
         if (!(had & 1 << k)) {
             DeleteFileA(op[k]);  // (an older backup's file of this kind: not this set's)
         } else if (MoveFileExA(mp[k], op[k], MOVEFILE_REPLACE_EXISTING)) {
@@ -1384,7 +1643,7 @@ static void PvMineClear(int dropped)
     QsSay(g_pvStockKind == PVK_SHIPPED ? "Shipped preview picture back" : "Your preview picture removed", 1);
     if (LogQuota(&g_pvQMine, 60))
         Log("screen effects: F7 held %u s: your preview picture set moved aside to %s (%d of %d file(s)%s%s): the %s shows", PV_HOLD_MS / 1000u,
-            PV_MINE_OLD_FILE, (moved & 1) + (moved >> 1 & 1) + (moved >> 2 & 1), (had & 1) + (had >> 1 & 1) + (had >> 2 & 1),
+            PV_MINE_OLD_FILE, PvBits(moved), PvBits(had),  // v3.61 PV361: PvBits (+ .cold)
             failed ? "; some could not be moved or removed" : "", dropped ? "; the shot just taken dropped" : "",
             g_pvStockKind == PVK_SHIPPED ? "shipped picture" : g_pvStockKind == PVK_MINE ? "old picture (it could not be moved)" :
             "SH4 Refined's own scene (no shipped picture)");
@@ -1405,6 +1664,16 @@ static void PvF7Shot(int ok, int due, UINT ow, UINT oh)
     }
     PvF7Layers(due, ow, oh);
     g_pvPend = 1, g_pvPendW = ow, g_pvPendH = oh;
+    {   // v3.61 PV361 (issue 7): the game's real-time shadows in this frame (the composite runs before this scene slot)
+        static volatile LONG s_q;
+        int on = 1, kept = 0;
+        __try {
+            on = ShRealOn(), kept = ShStockShadowsHere();
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        g_pvPendShadow = PvShotShadows(g_shOn, g_shFrameSeen == g_fxFrame, on, kept);
+        if (LogQuota(&s_q, 40)) Log("screen effects: F7: real-time shadows in this picture: %s", kPvssWord[g_pvPendShadow]);
+    }
 }
 // PvFrameEnd, every frame while F7 is held or a shot waits
 static void PvF7Hold(void)
@@ -1493,6 +1762,25 @@ static void PvBackNote(int back)
     g_pvBack = back;
     g_pvBackFrame = g_fxFrame;
 }
+// v3.61 DF361: dof.inc's preview depth (DofPicBand): what FxBackdropC drew this frame (DFPB_*) and, for a picture, its file
+// and size (the stock picture: yours or the shipped one; PreviewImage). The paused scene has its own depth map (DOFV_SCENE)
+static int PvDofBack(const char **picPath, UINT *pw, UINT *ph)
+{
+    const int back = g_pvBackFrame == g_fxFrame ? g_pvBack : -1;
+    *picPath = NULL, *pw = *ph = 0;
+    if (back == PVB_STOCKPIC) *picPath = g_pvStockPath, *pw = g_pvStockW, *ph = g_pvStockH;
+    else if (back == PVB_PICTURE) *picPath = g_fxPrevPath, *pw = g_fxPrevW, *ph = g_fxPrevH;
+    return back == PVB_STOCKPIC || back == PVB_PICTURE ? DFPB_PIC : back == PVB_SCENE ? DFPB_SCENE : DFPB_CARD;
+}
+// v3.61 DF361: the title scene's figure (its opaque triangles, screen pixels: x y pairs into xy); its vertex count
+static int PvDofFigure(float *xy, int maxV)
+{
+    int i, n = g_pvScene.built ? g_pvScene.nFig : 0;
+    if (n > maxV) n = maxV;
+    n -= n % 3;
+    for (i = 0; i < n; ++i) xy[2 * i] = g_pvScene.fig[i].x, xy[2 * i + 1] = g_pvScene.fig[i].y;
+    return n;
+}
 // the layer of the filter over the filtered picture (pw x ph, aspect-filled as FxDrawPic): Thermal keyed, Spirit added
 static int PvLayerDraw(void *dev, void *tex, UINT pw, UINT ph, int key)
 {
@@ -1544,8 +1832,9 @@ static int PvSceneLayer(void *dev, int heat)  // the title scene's own heat / sp
 static void PvPageNote(int lay, int f, int how)
 {
     const int fsNow = PvFsNow();  // v3.60 FQ360: the strength in use (the floor)
-    const int key = fsNow << 20 | lay << 16 | f << 8 | (g_pvBackFrame == g_fxFrame ? g_pvBack + 1 : 0) << 4 | how;  // v3.58 PV358: + the strength
-    char what[160];
+    const int cold = g_pvColdDrew == g_fxFrame;  // v3.61 PV361
+    const int key = (cold ? 1 + g_pvColdWhat : 0) << 24 | fsNow << 20 | lay << 16 | f << 8 | (g_pvBackFrame == g_fxFrame ? g_pvBack + 1 : 0) << 4 | how;  // v3.58 PV358: + the strength  // v3.61 PV361: + the cold layer
+    char what[288];  // v3.61 PV361: + the cold layer's words (was 160)
     if (key == g_pvNoteKey || !LogQuota(&g_pvQPage, 60)) return;
     g_pvNoteKey = key;
     if (g_pvBackFrame == g_fxFrame && g_pvBack == PVB_OFF) return;  // v3.58 PV358: PvOffNote says it
@@ -1562,6 +1851,11 @@ static void PvPageNote(int lay, int f, int how)
         sprintf_s(what, sizeof what, " with %s (%s)", kPvPage[lay], PvBaseName(p));
     } else
         what[0] = 0;
+    if (cold) {  // v3.61 PV361: the cold layer drawn under the filter this frame (the picture's ghosts hidden); cut, never overrun
+        const size_t used = strlen(what);
+        _snprintf_s(what + used, sizeof what - used, _TRUNCATE, "%sits ghosts hidden (%s)", used ? ", " : " with ",
+                    g_pvColdWhat == PVCL_PAUSE ? "the pause's ghosts filled in" : g_pvColdName);
+    }
     Log("screen effects: the Effects page's preview: %s over %s%s%s%s", kFxName[FX_FILTER][f >= 0 && f < FX_FILTERS ? f : 0],
         g_pvBackFrame == g_fxFrame && g_pvBack >= 0 && g_pvBack < PVB_N ? PvBackName(g_pvBack) : "the paused scene (the pause menu)", what,  // v3.60 PV360: PvBackName
         how == 0 && lay != PVP_NONE ? " (the layer could not be drawn)" : "",
@@ -1622,6 +1916,7 @@ static void PvFrameEnd(void)
         g_pvPageWas = shown;
         if (!shown) g_pvNoteKey = -1, g_pvFireFrame = -10;  // the next opening logs its preview again, a fresh fire
         if (!shown) PvLayFree();  // v3.59 PV359: the picture's layer goes with the page (read again at the next opening)
+        if (!shown) DofPicFree();  // v3.61 DF361: the preview's picture depth too (dof.inc; made again at the next opening)
         if (shown) {
             if (!g_pvStockTex && g_pvStockHave <= 0) g_pvStockFailed = 0;  // v3.58 PV358: a file placed since: tried again (an unreadable one is not)
             PvStockChoose(0, "a page opened");  // v3.60 PV360: yours (made, removed or damaged since), else the shipped one (was PvStockCheck)
@@ -1652,6 +1947,7 @@ static void PvFrameEnd(void)
                  ShMb(g_pvVram), margin);
         }
     }
+    if (g_pvWasPaused && !paused && !shown && g_pvColdTex) PvColdRelease();  // v3.61 PV361: a pause's filled-in ghosts go with it
     g_pvWasPaused = paused;
 }
 

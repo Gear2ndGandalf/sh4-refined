@@ -48,11 +48,11 @@ static void TestShortAll(void)
     SdvDev d[6];
     int i, j;
     // the user's five active outputs (MMDevices, 2026-11-28)
-    Dev(&d[0], "Headphones (S6520)", "{9f8154eb-8fe4-4a3c-bf9e-0c03970f091d}", L"{0.0.0.00000000}.{9f8154eb-8fe4-4a3c-bf9e-0c03970f091d}");
-    Dev(&d[1], "Headphones (G522 LIGHTSPEED - Wireless Mode)", "{7c9dca87-c757-4a9f-be89-c4412d1254e0}", L"{0.0.0.00000000}.{7c9dca87-c757-4a9f-be89-c4412d1254e0}");
-    Dev(&d[2], "1 - XZ320QU S3 (AMD High Definition Audio Device)", "{22e77220-970b-40bd-aba2-0620d66424b4}", L"{0.0.0.00000000}.{22e77220-970b-40bd-aba2-0620d66424b4}");
-    Dev(&d[3], "2 - XZ320QU S3 (AMD High Definition Audio Device)", "{f432372d-5e62-4945-a9cc-4f979269cab8}", L"{0.0.0.00000000}.{f432372d-5e62-4945-a9cc-4f979269cab8}");
-    Dev(&d[4], "Realtek Digital Output (Realtek(R) Audio)", "{6a0eeafb-5ad9-4e49-9025-de53987a9554}", L"{0.0.0.00000000}.{6a0eeafb-5ad9-4e49-9025-de53987a9554}");
+    Dev(&d[0], "Headphones (S6520)", "{12345678-9abc-4def-8123-000000000001}", L"{0.0.0.00000000}.{12345678-9abc-4def-8123-000000000001}");
+    Dev(&d[1], "Headphones (G522 LIGHTSPEED - Wireless Mode)", "{12345678-9abc-4def-8123-000000000002}", L"{0.0.0.00000000}.{12345678-9abc-4def-8123-000000000002}");
+    Dev(&d[2], "1 - XZ320QU S3 (AMD High Definition Audio Device)", "{12345678-9abc-4def-8123-000000000003}", L"{0.0.0.00000000}.{12345678-9abc-4def-8123-000000000003}");
+    Dev(&d[3], "2 - XZ320QU S3 (AMD High Definition Audio Device)", "{12345678-9abc-4def-8123-000000000004}", L"{0.0.0.00000000}.{12345678-9abc-4def-8123-000000000004}");
+    Dev(&d[4], "Realtek Digital Output (Realtek(R) Audio)", "{12345678-9abc-4def-8123-000000000005}", L"{0.0.0.00000000}.{12345678-9abc-4def-8123-000000000005}");
     SdvShortAll(d, 5);
     CHECK(!strcmp(d[0].shortName, "S6520"), "S6520: %s", d[0].shortName);
     CHECK(!strcmp(d[1].shortName, "G522"), "G522: %s", d[1].shortName);
@@ -60,12 +60,12 @@ static void TestShortAll(void)
     CHECK(!strcmp(d[3].shortName, "2 XZ320QU S3"), "2 XZ320QU S3: %s", d[3].shortName);
     CHECK(!strcmp(d[4].shortName, "Realtek"), "Realtek: %s", d[4].shortName);
     // the G522's two modes and its Bluetooth pair (the names differ only after the shared words)
-    Dev(&d[0], "Headphones (G522 LIGHTSPEED - USB Mode)", "{365b57a2-d3b0-4006-8295-e90f805a7658}", L"a");
-    Dev(&d[1], "Headphones (G522 LIGHTSPEED - Wireless Mode)", "{7c9dca87-c757-4a9f-be89-c4412d1254e0}", L"b");
-    Dev(&d[2], "Headphones (G522 Gaming Headset)", "{11d27230-d516-4b66-9773-a70806795737}", L"c");
-    Dev(&d[3], "Headset (G522 Gaming Headset Hands-Free)", "{1487575d-759e-44bd-8723-a1249b50b21f}", L"d");
-    Dev(&d[4], "Realtek Digital Output (Realtek(R) Audio)", "{6a0eeafb-5ad9-4e49-9025-de53987a9554}", L"e");
-    Dev(&d[5], "Speakers (Realtek(R) Audio)", "{62764bb6-4a85-4f8b-a211-a523273ef455}", L"f");
+    Dev(&d[0], "Headphones (G522 LIGHTSPEED - USB Mode)", "{12345678-9abc-4def-8123-000000000006}", L"a");
+    Dev(&d[1], "Headphones (G522 LIGHTSPEED - Wireless Mode)", "{12345678-9abc-4def-8123-000000000002}", L"b");
+    Dev(&d[2], "Headphones (G522 Gaming Headset)", "{12345678-9abc-4def-8123-000000000007}", L"c");
+    Dev(&d[3], "Headset (G522 Gaming Headset Hands-Free)", "{12345678-9abc-4def-8123-000000000008}", L"d");
+    Dev(&d[4], "Realtek Digital Output (Realtek(R) Audio)", "{12345678-9abc-4def-8123-000000000005}", L"e");
+    Dev(&d[5], "Speakers (Realtek(R) Audio)", "{12345678-9abc-4def-8123-000000000009}", L"f");
     SdvShortAll(d, 6);
     printf("short names: \"%s\" \"%s\" \"%s\" \"%s\" \"%s\" \"%s\"\n", d[0].shortName, d[1].shortName, d[2].shortName,
            d[3].shortName, d[4].shortName, d[5].shortName);
@@ -130,17 +130,17 @@ static void TestRow(void)
     GUID g;
     int n, cur;
     char line[128];
-    Dev(&d[0], "Headphones (S6520)", "{9f8154eb-8fe4-4a3c-bf9e-0c03970f091d}", L"s");
-    Dev(&d[1], "Headphones (G522 LIGHTSPEED - Wireless Mode)", "{7c9dca87-c757-4a9f-be89-c4412d1254e0}", L"g");
-    Dev(&d[2], "1 - XZ320QU S3 (AMD High Definition Audio Device)", "{22e77220-970b-40bd-aba2-0620d66424b4}", L"m");
+    Dev(&d[0], "Headphones (S6520)", "{12345678-9abc-4def-8123-000000000001}", L"s");
+    Dev(&d[1], "Headphones (G522 LIGHTSPEED - Wireless Mode)", "{12345678-9abc-4def-8123-000000000002}", L"g");
+    Dev(&d[2], "1 - XZ320QU S3 (AMD High Definition Audio Device)", "{12345678-9abc-4def-8123-000000000003}", L"m");
     SdvShortAll(d, 3);
     n = SdvRowBuild(d, 3, 0, NULL, NULL, it, &cur);
     CHECK(n == 4 && cur == 0 && it[0].kind == SDV_DEFAULT && !strcmp(it[0].shortName, "Default"), "Default + 3, on Default");
     CHECK(it[1].kind == SDV_PRESENT && it[1].dev == 0 && it[3].dev == 2, "the devices in their order");
-    SdfParseGuid("{7c9dca87-c757-4a9f-be89-c4412d1254e0}", &g);
+    SdfParseGuid("{12345678-9abc-4def-8123-000000000002}", &g);
     n = SdvRowBuild(d, 3, 1, &g, "Headphones (G522 LIGHTSPEED - Wireless Mode)", it, &cur);
     CHECK(n == 4 && cur == 2, "the chosen device present: its value (2), %d %d", n, cur);
-    SdfParseGuid("{11d27230-d516-4b66-9773-a70806795737}", &g);
+    SdfParseGuid("{12345678-9abc-4def-8123-000000000007}", &g);
     n = SdvRowBuild(d, 3, 1, &g, "Headphones (G522 Gaming Headset)", it, &cur);
     CHECK(n == 5 && cur == 1 && it[1].kind == SDV_ABSENT && !strcmp(it[1].shortName, "G522 Headset"),
           "the chosen device not connected: value 1 by its kept name (%d, %d, %s)", n, cur, it[1].shortName);
@@ -171,14 +171,14 @@ static void TestTarget(void)
     SdvDev d[2];
     GUID g;
     int chosen, t;
-    Dev(&d[0], "Headphones (S6520)", "{9f8154eb-8fe4-4a3c-bf9e-0c03970f091d}", L"{0.0.0.00000000}.{9f8154eb-8fe4-4a3c-bf9e-0c03970f091d}");
-    Dev(&d[1], "1 - XZ320QU S3 (AMD High Definition Audio Device)", "{22e77220-970b-40bd-aba2-0620d66424b4}", L"{0.0.0.00000000}.{22e77220-970b-40bd-aba2-0620d66424b4}");
-    t = SdfTarget(d, 2, 0, NULL, L"{0.0.0.00000000}.{22E77220-970B-40BD-ABA2-0620D66424B4}", &chosen);
+    Dev(&d[0], "Headphones (S6520)", "{12345678-9abc-4def-8123-000000000001}", L"{0.0.0.00000000}.{12345678-9abc-4def-8123-000000000001}");
+    Dev(&d[1], "1 - XZ320QU S3 (AMD High Definition Audio Device)", "{12345678-9abc-4def-8123-000000000003}", L"{0.0.0.00000000}.{12345678-9abc-4def-8123-000000000003}");
+    t = SdfTarget(d, 2, 0, NULL, L"{0.0.0.00000000}.{12345678-9ABC-4DEF-8123-000000000003}", &chosen);
     CHECK(t == 1 && !chosen, "Default: Windows' default (the id's case does not matter)");
-    SdfParseGuid("{9f8154eb-8fe4-4a3c-bf9e-0c03970f091d}", &g);
+    SdfParseGuid("{12345678-9abc-4def-8123-000000000001}", &g);
     t = SdfTarget(d, 2, 1, &g, d[1].id, &chosen);
     CHECK(t == 0 && chosen, "a chosen device present: it, whatever the default");
-    SdfParseGuid("{11d27230-d516-4b66-9773-a70806795737}", &g);
+    SdfParseGuid("{12345678-9abc-4def-8123-000000000007}", &g);
     t = SdfTarget(d, 2, 1, &g, d[1].id, &chosen);
     CHECK(t == 1 && !chosen, "the chosen device not connected: Windows' default");
     t = SdfTarget(d, 2, 1, &g, L"", &chosen);
@@ -192,46 +192,61 @@ static SdfIn In(int en, int have, int isCur, int dead, int safe)
     return in;
 }
 
+// v3.61 SD361: 0.5 s of quiet (was 2 s), a pick at once (0.25 s, no gap), 1 s between re-makes (was 4 s), retries after
+// 1, 2, 4, 8, 16 s (was 3, 6, 12, 24), a flapping device waits v3.60's 2 s; the time from the notification to the sound back
 static void TestFollow(void)
 {
     SdfState s;
     SdfIn in;
     DWORD t = 100000;
-    int k, remakes;
+    int k, remakes, pick;
+    long lat;
     memset(&s, 0, sizeof s);
     in = In(1, 1, 1, 0, 1);
     CHECK(SdfStep(&s, &in, t) == SDF_IDLE, "on the right device: nothing");
     in = In(0, 1, 0, 1, 1);
     CHECK(SdfStep(&s, &in, t) == SDF_IDLE, "FollowDevice=0: nothing");
-    // the headset goes away (the default moves to the monitor): wait for the settle, then go
-    SdfEvent(&s, t, SDF_SETTLE_DEF);
+    // the headset goes away (the default moves to the monitor): wait for the settle, then go. Windows' notification came 30 ms
+    // before the game thread took it (the watch thread lists the devices first)
+    SdfEvent(&s, t, SDF_SETTLE_DEF, t - 30, 0);
     in = In(1, 1, 0, 1, 1);
-    CHECK(SdfStep(&s, &in, t + 500) == SDF_WAIT, "the device gone: settle first");
-    CHECK(SdfStep(&s, &in, t + SDF_SETTLE_DEF) == SDF_GO, "after 2 s of quiet: go");
-    SdfResult(&s, 1, t + SDF_SETTLE_DEF);
+    CHECK(SDF_SETTLE_DEF == 500 && SdfStep(&s, &in, t + SDF_SETTLE_DEF - 1) == SDF_WAIT, "the device gone: settle first");
+    CHECK(SdfStep(&s, &in, t + SDF_SETTLE_DEF) == SDF_GO, "after 0.5 s of quiet: go");
+    // a second notification of the same burst (the default change 40 ms later) does not move the first one's time
+    SdfResult(&s, 1, t + SDF_SETTLE_DEF + 20);
+    lat = SdfTakeLatency(&s, t + SDF_SETTLE_DEF + 20, &pick);
+    CHECK(lat == SDF_SETTLE_DEF + 20 + 30 && !pick, "the sound back 550 ms after the notification (%ld)", lat);
+    CHECK(SdfTakeLatency(&s, t + 9999, &pick) == -1, "taken once");
     in = In(1, 1, 1, 0, 1);
-    CHECK(SdfStep(&s, &in, t + SDF_SETTLE_DEF + 10) == SDF_IDLE, "on the new device: nothing");
-    // the headset comes back and becomes the default again: a second re-make after the settle and the minimum gap
-    t += 3000;
-    SdfEvent(&s, t, SDF_SETTLE_DEF);
+    CHECK(SdfStep(&s, &in, t + SDF_SETTLE_DEF + 30) == SDF_IDLE, "on the new device: nothing");
+    // the headset comes back 0.2 s after that re-make (gone and back within 3 s: a flap): v3.60's 2 s settle
+    t = s.lastDone + 200;
+    SdfEvent(&s, t, SDF_SETTLE_DEF, 0, 0);
     in = In(1, 1, 0, 0, 1);
-    CHECK(SdfStep(&s, &in, t + 1999) == SDF_WAIT, "back: settle");
-    CHECK(SdfStep(&s, &in, t + 2000) == SDF_WAIT, "back: settled, but 3 s after the last re-make: the 4 s gap first");
-    CHECK(SdfStep(&s, &in, s.lastDone + SDF_MIN_GAP) == SDF_GO, "back: go 4 s after the last re-make");
-    t = s.lastDone + SDF_MIN_GAP - 2000;
-    SdfResult(&s, 1, t + 2000);
+    CHECK(s.flaps == 1 && SdfStep(&s, &in, t + SDF_SETTLE_FLAP - 1) == SDF_WAIT, "back at once: a flap, the long settle");
+    CHECK(SdfStep(&s, &in, t + SDF_SETTLE_FLAP) == SDF_GO, "back: go after 2 s of quiet");
+    SdfResult(&s, 1, t + SDF_SETTLE_FLAP);
+    lat = SdfTakeLatency(&s, s.lastDone, &pick);
+    CHECK(lat == (long)SDF_SETTLE_FLAP, "the sound back 2 s after it came back (%ld)", lat);
+    // a new burst right after a re-make that answered no flap, within the 1 s gap: the gap holds it (a pick resets nothing)
+    memset(&s, 0, sizeof s);
+    s.everDone = 1, s.lastDone = 300000;
+    SdfEvent(&s, 300100, SDF_SETTLE_DEF, 0, 0);
+    in = In(1, 1, 0, 0, 1);
+    CHECK(SdfStep(&s, &in, 300600) == SDF_WAIT && SdfStep(&s, &in, 300000 + SDF_MIN_GAP) == SDF_GO, "the 1 s gap after the last re-make");
+    t = s.lastDone;
     // the same device comes back as itself (the id unchanged) after it was gone: dead -> re-made on it
     t += 10000;
-    SdfEvent(&s, t, SDF_SETTLE_DEF);
+    SdfEvent(&s, t, SDF_SETTLE_DEF, 0, 0);
     in = In(1, 1, 1, 1, 1);
-    CHECK(SdfStep(&s, &in, t + 2500) == SDF_GO, "the same device back, the old DirectSound dead: made again on it");
-    SdfResult(&s, 1, t + 2500);
+    CHECK(SdfStep(&s, &in, t + SDF_SETTLE_DEF) == SDF_GO, "the same device back, the old DirectSound dead: made again on it");
+    SdfResult(&s, 1, t + SDF_SETTLE_DEF);
     // no target at all (every output gone): stay silent, nothing to do
     in = In(1, 0, 0, 1, 1);
     CHECK(SdfStep(&s, &in, t + 9000) == SDF_IDLE, "no device: nothing");
     // not a safe moment (Quick Load's hold, a stream starting): wait
     t += 20000;
-    SdfEvent(&s, t, SDF_SETTLE_DEF);
+    SdfEvent(&s, t, SDF_SETTLE_DEF, 0, 0);
     in = In(1, 1, 0, 0, 0);
     CHECK(SdfStep(&s, &in, t + 5000) == SDF_WAIT, "not safe: wait");
     CHECK(!SdfSafeNow(1, 0, 0) && !SdfSafeNow(1, 0, 99999), "Quick Load's hold: never");
@@ -241,42 +256,67 @@ static void TestFollow(void)
     // presents by itself (no frame end): the move comes after the film
     in = In(1, 1, 0, 0, 1);
     CHECK(SdfStep(&s, &in, t + 5000) == SDF_GO, "safe again: go");
-    // failures: back-off 3, 6, 12, 24 s, then give up until the next event
+    // failures: back-off 1, 2, 4, 8, 16 s, then give up until the next event
     SdfResult(&s, 0, t + 5000);
-    CHECK(s.attempts == 1 && SdfStep(&s, &in, t + 5000 + 2999) == SDF_WAIT && SdfStep(&s, &in, t + 5000 + 4000) == SDF_GO, "retry after 3 s");
-    SdfResult(&s, 0, t + 9000);
-    CHECK(SdfStep(&s, &in, t + 9000 + 5999) == SDF_WAIT && SdfStep(&s, &in, t + 9000 + 6000) == SDF_GO, "then 6 s");
-    SdfResult(&s, 0, t + 15000);
-    SdfResult(&s, 0, t + 27000);
-    SdfResult(&s, 0, t + 51000);
-    CHECK(s.gaveUp && SdfStep(&s, &in, t + 999999) == SDF_IDLE, "five failures: given up");
-    SdfEvent(&s, t + 1000000, SDF_SETTLE_DEF);
-    CHECK(!s.gaveUp && SdfStep(&s, &in, t + 1000000 + 2000) == SDF_GO, "a new device event: tried again");
-    // a Bluetooth headset flapping every 1.5 s for 30 s (09:37 - 09:59 in the event log): no re-make until it is quiet
+    CHECK(s.attempts == 1 && SdfStep(&s, &in, t + 5000 + 999) == SDF_WAIT && SdfStep(&s, &in, t + 5000 + 1000) == SDF_GO, "retry after 1 s");
+    SdfResult(&s, 0, t + 6000);
+    CHECK(SdfStep(&s, &in, t + 6000 + 1999) == SDF_WAIT && SdfStep(&s, &in, t + 6000 + 2000) == SDF_GO, "then 2 s");
+    SdfResult(&s, 0, t + 8000);
+    CHECK(SdfStep(&s, &in, t + 8000 + 3999) == SDF_WAIT && SdfStep(&s, &in, t + 8000 + 4000) == SDF_GO, "then 4 s");
+    SdfResult(&s, 0, t + 12000);
+    SdfResult(&s, 0, t + 20000);
+    CHECK(!s.gaveUp && SdfStep(&s, &in, t + 20000 + 16000) == SDF_GO, "then 8, 16 s");
+    SdfResult(&s, 0, t + 36000);
+    CHECK(s.gaveUp && SdfStep(&s, &in, t + 999999) == SDF_IDLE, "six failures: given up");
+    SdfEvent(&s, t + 1000000, SDF_SETTLE_DEF, 0, 0);
+    CHECK(!s.gaveUp && SdfStep(&s, &in, t + 1000000 + SDF_SETTLE_DEF) == SDF_GO, "a new device event: tried again");
+    // a Bluetooth headset flapping every 1.5 s for 30 s (09:37 - 09:59 in the v3.59 event log): the first burst is followed
+    // at once, then the flapping waits v3.60's 2 s of quiet (no re-make at every flap)
     memset(&s, 0, sizeof s);
     remakes = 0;
     t = 500000;
     in = In(1, 1, 0, 1, 1);
     for (k = 0; k < 20; ++k) {
         DWORD u;
-        SdfEvent(&s, t + 1500u * k, SDF_SETTLE_DEF);
+        SdfEvent(&s, t + 1500u * k, SDF_SETTLE_DEF, 0, 0);
         for (u = 0; u < 1500; u += 100)
             if (SdfStep(&s, &in, t + 1500u * k + u) == SDF_GO) ++remakes, SdfResult(&s, 1, t + 1500u * k + u);
     }
-    CHECK(remakes == 0, "flapping: no re-make while it flaps (%d)", remakes);
-    CHECK(SdfStep(&s, &in, t + 1500u * 19 + SDF_SETTLE_DEF) == SDF_GO, "quiet 2 s after the last: one re-make");
-    // a pick in the row: 0.8 s
+    CHECK(remakes == 1, "flapping: one re-make at the first drop, none while it flaps (%d)", remakes);
+    CHECK(s.flaps >= 1 && s.settle == SDF_SETTLE_FLAP, "flapping: the long settle");
+    CHECK(SdfStep(&s, &in, t + 1500u * 19 + SDF_SETTLE_FLAP - 1) == SDF_WAIT &&
+          SdfStep(&s, &in, t + 1500u * 19 + SDF_SETTLE_FLAP) == SDF_GO, "quiet 2 s after the last: one re-make");
+    SdfResult(&s, 1, t + 1500u * 19 + SDF_SETTLE_FLAP);
+    SdfEvent(&s, t + 1500u * 19 + 60000, SDF_SETTLE_DEF, 0, 0);
+    CHECK(s.flaps == 0 && s.settle == SDF_SETTLE_DEF, "a minute later: the short settle again");
+    // one unplug's notifications 0.6 s apart with no re-make between them (the first target not listed yet): no flap
     memset(&s, 0, sizeof s);
-    SdfEvent(&s, 700000, SDF_PICK_SETTLE);
+    SdfEvent(&s, 900000, SDF_SETTLE_DEF, 0, 0);
+    SdfEvent(&s, 900600, SDF_SETTLE_DEF, 0, 0);
+    CHECK(s.flaps == 0 && s.settle == SDF_SETTLE_DEF, "one unplug in two notifications: not a flap");
+    // a pick in the row: at once (0.25 s), and the next pick is not held by the gap
+    memset(&s, 0, sizeof s);
+    SdfEvent(&s, 700000, SDF_PICK_SETTLE, 0, 1);
     in = In(1, 1, 0, 0, 1);
-    CHECK(SdfStep(&s, &in, 700700) == SDF_WAIT && SdfStep(&s, &in, 700800) == SDF_GO, "a pick: 0.8 s");
-    SdfResult(&s, 1, 700800);
-    SdfEvent(&s, 701000, SDF_PICK_SETTLE);
-    CHECK(SdfStep(&s, &in, 701800) == SDF_WAIT && SdfStep(&s, &in, 700800 + SDF_MIN_GAP) == SDF_GO, "two re-makes 4 s apart at least");
+    CHECK(SDF_PICK_SETTLE == 250 && SdfStep(&s, &in, 700249) == SDF_WAIT && SdfStep(&s, &in, 700250) == SDF_GO, "a pick: 0.25 s");
+    SdfResult(&s, 1, 700260);
+    lat = SdfTakeLatency(&s, 700260, &pick);
+    CHECK(lat == 260 && pick, "the sound back 260 ms after the pick (%ld)", lat);
+    SdfEvent(&s, 700500, SDF_PICK_SETTLE, 0, 1);
+    CHECK(SdfStep(&s, &in, 700749) == SDF_WAIT && SdfStep(&s, &in, 700750) == SDF_GO, "the next pick: at once too (no 1 s gap)");
+    SdfResult(&s, 1, 700750);
+    SdfEvent(&s, 700800, SDF_SETTLE_DEF, 0, 0);
+    CHECK(SdfStep(&s, &in, 701300) == SDF_WAIT && SdfStep(&s, &in, 700750 + SDF_MIN_GAP) == SDF_GO, "a device event after it: the gap again");
+    // a notification time from long ago (a wrapped or stale tick) counts as now
+    memset(&s, 0, sizeof s);
+    SdfEvent(&s, 800000, SDF_SETTLE_DEF, 800000 - 70000, 0);
+    CHECK(s.since == 800000, "a stale notification time: now");
     // the first start's state (no event yet) and a dead device: no settle needed
     memset(&s, 0, sizeof s);
     in = In(1, 1, 0, 1, 1);
     CHECK(SdfStep(&s, &in, 5) == SDF_GO, "no event yet: no settle");
+    SdfResult(&s, 1, 5);
+    CHECK(SdfTakeLatency(&s, 5, &pick) == -1, "no notification: no time to the sound back");
     // dead but still the target with no device event (the keep-awake buffer lost, a create that failed): twice, then not again
     // until a device event (no loop of re-makes on a device that keeps failing)
     memset(&s, 0, sizeof s);
@@ -286,11 +326,23 @@ static void TestFollow(void)
     CHECK(SdfStep(&s, &in, 1000 + SDF_MIN_GAP) == SDF_GO, "still dead: once more");
     SdfResult(&s, 1, 1000 + SDF_MIN_GAP);
     CHECK(SdfStep(&s, &in, 1000 + 9 * SDF_MIN_GAP) == SDF_IDLE, "a third time: no (%d)", s.same);
-    SdfEvent(&s, 100000, SDF_SETTLE_DEF);
+    SdfEvent(&s, 100000, SDF_SETTLE_DEF, 0, 0);
     CHECK(SdfStep(&s, &in, 100000 + SDF_SETTLE_DEF) == SDF_GO, "a device event: again");
     in = In(1, 1, 0, 1, 1);
     SdfResult(&s, 1, 100000 + SDF_SETTLE_DEF);
     CHECK(SdfStep(&s, &in, 100000 + SDF_SETTLE_DEF + SDF_MIN_GAP) == SDF_GO, "another device as the target: not bounded by it");
+}
+
+// v3.61 SD361: the device open off the game thread (sndfollow.inc SdfPrep): a done open is used, kept or dropped
+static void TestPrep(void)
+{
+    CHECK(SdfPrepUse(SDF_GO, 1, 0) == SDP_USE, "done, the same target, go: used");
+    CHECK(SdfPrepUse(SDF_WAIT, 1, 500) == SDP_KEEP, "a moment that is not safe (Quick Load's hold): kept");
+    CHECK(SdfPrepUse(SDF_WAIT, 1, SDF_PREP_KEEP) == SDP_DROP, "kept 10 s: dropped (opened again at the next go)");
+    CHECK(SdfPrepUse(SDF_GO, 0, 0) == SDP_DROP && SdfPrepUse(SDF_WAIT, 0, 0) == SDP_DROP, "the target changed meanwhile: dropped");
+    CHECK(SdfPrepUse(SDF_IDLE, 1, 0) == SDP_DROP, "nothing to do any more (the old device is back and alive, given up): dropped");
+    CHECK(!SdfPrepHung(SDF_PREP_MAX - 1) && SdfPrepHung(SDF_PREP_MAX), "an open that has not returned in 8 s: let go");
+    CHECK(SDP_IDLE == 0, "the job starts idle (a static, zeroed)");
 }
 
 // the decomp's SndPack::Play2D fill loop (sndpack_4089e0.cpp lines 524-557), word for word, as the reference
@@ -398,6 +450,7 @@ int main(void)
     TestRow();
     TestTarget();
     TestFollow();
+    TestPrep();
     TestRefill();
     TestBuffers();
     printf("sndfollow_test: %d checks, %d failed\n", g_n, g_fail);

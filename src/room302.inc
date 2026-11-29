@@ -362,6 +362,99 @@ static void R3Install(void)
     R3Decide(0, "at start");
 }
 
+// ---------------------------------------------------------------- v3.61 R3361 (Issue 9): the head in Refined's redraws
+// The user (v3.60 QA, Issues 9): "in room 302 the player head option does not turn off the head model." The 1714 log's
+// Room 302 visit (17:50:24 .. 17:53:06, room 1:1) ran Thermal Vision ("3856 heat frame(s)", the pause's heat layer
+// "1 body") while Playable Eileen's log shows her body built and shown and "menu: [Room302] HideHead=0 (was 1)" four times
+// at that visit. Playable Eileen folds her head and hair bones (11, 23, 32-35) inside the game's own draw (its hook at
+// 0x55C794) and puts them back in the draw entry's post-draw callback (0x52AE50 calls it after 0x55C650; the shadow
+// pass keeps her head). Refined's heat redraw (screenfx.inc ThRedraw, also the Effects page's heat layer through
+// preview.inc) and the depth restore (depthfix.inc DfxDrawOne) NULL [model + 0xE0] and draw [model + 0xC0] as the game's
+// draw left it: by then her head was back, so her head and hair showed hot in front of the eye. They now draw a folded
+// copy (r302_sim.h R3FoldHead, PE's plain fold) while Playable Eileen's [Room302] FirstPersonBody and HideHead are on
+// (its ini: its pause menu writes a change at once; re-read when the file's time or size changes, looked at twice a
+// second at most). No exe patch; Playable Eileen is read only. Mockup: staging\v361_feedback\w9_r302\mockup\.
+static __declspec(align(16)) float g_r3FoldMats[R3_FOLD_MAX * 16];  // the folded copy one redraw draws (game thread)
+static int g_r3PeBody = 1, g_r3PeHide = 1;   // Playable Eileen's [Room302] FirstPersonBody / HideHead as last read
+static int g_r3PeIniSeen;                     // the ini was read once (the first read logs)
+static FILETIME g_r3PeIniTime;
+static DWORD g_r3PeIniSize, g_r3PeIniPoll;
+static int g_r3FoldSaid, g_r3FoldFault;       // the visit logged its first fold; a fault turned the fold off
+static volatile LONG g_r3FoldLogs, g_r3PeHeadLogs;
+static int R3PeIniSwitch(const char *key)    // a switch of Playable Eileen's [Room302] as it reads it
+{
+    char b[64];
+    const int present = !(GetPrivateProfileStringA("Room302", key, "\x01", b, sizeof b, g_r3PeIni) == 1 && b[0] == 1);
+    return R3PeSwitch(b, present);
+}
+static void R3PeHeadRead(void)  // game thread, from a redraw in Room 302: at most twice a second a stat, a read on a change
+{
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    const DWORD now = GetTickCount();
+    int body, hide;
+    if (g_r3PeIniSeen && now - g_r3PeIniPoll < 500) return;
+    g_r3PeIniPoll = now;
+    if (!GetFileAttributesExA(g_r3PeIni, GetFileExInfoStandard, &a)) {
+        memset(&a, 0, sizeof a);  // no file: Playable Eileen's defaults (it writes the file at its start)
+    } else if (g_r3PeIniSeen && !CompareFileTime(&a.ftLastWriteTime, &g_r3PeIniTime) && a.nFileSizeLow == g_r3PeIniSize) {
+        return;
+    }
+    g_r3PeIniTime = a.ftLastWriteTime, g_r3PeIniSize = a.nFileSizeLow;
+    body = R3PeIniSwitch("FirstPersonBody"), hide = R3PeIniSwitch("HideHead");
+    if ((!g_r3PeIniSeen || body != g_r3PeBody || hide != g_r3PeHide) && LogQuota(&g_r3PeHeadLogs, 20))
+        Log("room 302: Playable Eileen's [Room302] FirstPersonBody %d, HideHead %d: Refined's redraws of her first-person body "
+            "(Thermal Vision's heat body, the depth restore) %s", body, hide,
+            body && hide ? "fold her head and hair away as her own draw does" : body ? "keep her head, as her own draw does"
+                                                                              : "have no first-person body to draw");
+    g_r3PeIniSeen = 1, g_r3PeBody = body, g_r3PeHide = hide;
+}
+// Before a redraw of model m with [m + 0xE0] already NULLed: [m + 0xC0] -> a folded copy when R3FoldWanted. Returns the
+// matrices to put back with R3HeadUnfold (NULL: nothing changed). `who` names the redraw for the log.
+static float *R3HeadFold(BYTE *m, const char *who)
+{
+    float *mats = NULL;
+    if (!m || g_r3FoldFault || *(volatile DWORD *)0xFD5A90 != 1) return NULL;  // (outside Room 302 one compare)
+    __try {
+        R3FoldIn in;
+        const BYTE *file;
+        int n;
+        memset(&in, 0, sizeof in);
+        in.stage = 1;
+        in.isPlayer = m == *(BYTE *const volatile *)(ULONG_PTR)(0x10A0F20 + 0x1B0);  // [P+0x1B0]: the player's model object
+        in.skelNull = *(void *const *)(m + 0xE0) == NULL;
+        file = *(const BYTE *const *)(m + 0xB4);
+        in.fileOk = file && *(const DWORD *)file == 0xFFFF0003u;
+        in.bones = in.fileOk ? *(const DWORD *)(file + 0xC) : 0;  // header word 3: the bone count
+        in.peLoaded = g_r3Pe != NULL;
+        if (!in.isPlayer || !in.skelNull || !in.fileOk || !in.peLoaded) return NULL;
+        R3PeHeadRead();
+        in.peBody = g_r3PeBody, in.peHide = g_r3PeHide;
+        if (!R3FoldWanted(&in)) return NULL;
+        mats = *(float **)(m + 0xC0);
+        if (!mats || !(n = R3FoldHead(mats, g_r3FoldMats, in.bones))) return NULL;
+        if (!g_r3FoldSaid) {  // once a visit (R3Tick clears it), 40 a session
+            g_r3FoldSaid = 1;
+            if (LogQuota(&g_r3FoldLogs, 40))
+                Log("room 302: head fold: %s of the first-person body (%u bones): head and hair folded (%d bone(s), Playable "
+                    "Eileen's HideHead)", who, in.bones, n);
+        }
+        *(float **)(m + 0xC0) = g_r3FoldMats;  // (last: a fault before it changed nothing)
+        return mats;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_r3FoldFault = 1;  // fail-closed: the redraws draw the body as the game's draw left it, as v3.60
+        if (LogQuota(&g_r3FaultLogs, 1)) LogAnomaly("room 302", "the head fold faulted: Refined's redraws draw the body as left from now on");
+        return NULL;
+    }
+}
+static void R3HeadUnfold(BYTE *m, float *mats)  // after the redraw (every path): the game's matrices back
+{
+    if (!m || !mats) return;
+    __try {
+        *(float **)(m + 0xC0) = mats;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
 // ---------------------------------------------------------------- the dispatcher tick (0x4EF982, game thread)
 static float R3WalkK(void)
 {
@@ -388,6 +481,7 @@ static void R3Tick(void)
         if (stage == 1) {
             if (!g_r3V.in) {
                 g_r3V.in = 1;
+                g_r3FoldSaid = 0;  // v3.61 R3361: each visit says its first head fold
                 g_r3V.t0 = g_r3V.tLog = GetTickCount();
                 g_r3V.look = g_r3V.eased = g_r3V.clamped = g_r3V.up = g_r3V.down = g_r3V.rebuilt = g_r3V.walk = 0;
             }

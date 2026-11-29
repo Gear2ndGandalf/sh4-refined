@@ -935,6 +935,57 @@ static void TestSizes(void)
           DofChainBytes(1920, 1080));
 }
 
+// v3.61 DF361 (issue 11): the probe's read-back check, Room 302's first-person cut-scenes, the surfaces' formats
+static void TestReadCheck(void)
+{
+    int read[DOF_CAL_N], k, t;
+    for (t = 0; t < 2; ++t) {
+        for (k = 0; k < DOF_CAL_N; ++k) read[k] = DofCalCode(k, t);
+        CHECK(DofCalOk(read, t), "the patches as drawn read ok (try %d)", t);
+        CHECK(!DofCalOk(read, t + 1), "a stale copy of the other try's patches fails (try %d)", t);
+        for (k = 0; k < DOF_CAL_N; ++k) CHECK(DofCalCode(k, t) >= 1 && DofCalCode(k, t) <= DOF_PROBE_N, "a patch's code is a probe code");
+    }
+    for (k = 0; k < DOF_CAL_N; ++k) read[k] = 0;
+    CHECK(!DofCalOk(read, 0) && !DofCalOk(read, 1), "the RTX 5080 tester's read back (all zero) fails");
+    for (k = 0; k < DOF_CAL_N; ++k) read[k] = 15;
+    CHECK(!DofCalOk(read, 0), "alpha 255 everywhere fails");
+    CHECK(DofCalFits(3840, 2160) && DofCalFits(2560, 1440) && DofCalFits(1280, 720) && DofCalFits(640, 480), "the patches fit common sizes");
+    CHECK(!DofCalFits(256, 200), "a tiny map has no room for them");
+    for (k = 0; k < 4; ++k) {  // the patches never overlap a grid sample (x = (gx + 0.5) w / 32, y = (gy + 0.5) h / 18)
+        static const int kW[4] = { 3840, 2560, 1280, 640 }, kH[4] = { 2160, 1440, 720, 480 };
+        const int gx0 = (int)(0.5f * (float)kW[k] / DOF_PROBE_GX), gy0 = (int)(0.5f * (float)kH[k] / DOF_PROBE_GY);
+        CHECK(gx0 >= DofCalX(DOF_CAL_N) && gy0 >= DOF_CAL_PX, "the grid's first sample (%d, %d) lies past the patches at %dx%d", gx0, gy0, kW[k], kH[k]);
+    }
+    CHECK(DOFP_BADREAD < DOFP_N && strstr(kDofProbeName[DOFP_BADREAD], "wrong pixels") && strstr(kDofProbeName[DOFP_BADREAD], ": on"),
+          "the verdict's name says on");
+    CHECK(!DofProbeRetry(DOFP_BADREAD, 0, 0), "a bad read back is not retried in the room (the session stops probing)");
+}
+static void TestFpCut(void)
+{
+    CHECK(DofGateFpCut(DOFG_ON, DOFF_NONE, 1, 1, 0.0f) == DOFG_FP, "Room 302 cut-scene, view depth 0: first person");
+    CHECK(DofGateFpCut(DOFG_ON, DOFF_NONE, 1, 1, -5.0f) == DOFG_FP, "behind: first person");
+    {
+        volatile float neg = -1.0f;
+        CHECK(DofGateFpCut(DOFG_ON, DOFF_NONE, 1, 1, sqrtf(neg)) == DOFG_FP, "NaN view depth: first person");
+    }
+    CHECK(DofGateFpCut(DOFG_ON, DOFF_NONE, 0, 1, 0.0f) == DOFG_ON, "not Room 302: still a refusal");
+    CHECK(DofGateFpCut(DOFG_ON, DOFF_NONE, 1, 0, 0.0f) == DOFG_ON, "play (phase 0) is the gate's own DOFG_FP already");
+    CHECK(DofGateFpCut(DOFG_ON, DOFF_PLAYER, 1, 1, 600.0f) == DOFG_ON, "a focus: drawn");
+    CHECK(DofGateFpCut(DOFG_ON, DOFF_NONE, 1, 1, 600.0f) == DOFG_ON, "far but no focus (off screen): a refusal");
+    CHECK(DofGateFpCut(DOFG_PHASE, DOFF_NONE, 1, 1, 0.0f) == DOFG_PHASE, "another gate kept");
+    CHECK(DofGateWhyNot(DOFG_FP) == DOFN_FP && DOFN_FP <= DOFN_DESIGN_END, "counted by design");
+}
+static void TestFormats(void)
+{
+    CHECK(DofBackFmtOk(21) && DofBackFmtOk(22) && DofBackFmtOk(23) && DofBackFmtOk(24) && DofBackFmtOk(25), "32- and 16-bit back buffers");
+    CHECK(!DofBackFmtOk(20) && !DofBackFmtOk(26) && !DofBackFmtOk(0), "others refused");
+    CHECK(DofStencil8(75) == 1 && DofStencil8(83) == 1, "D24S8 / D24FS8: 8 stencil bits");
+    CHECK(DofStencil8(80) == 0 && DofStencil8(77) == 0 && DofStencil8(71) == 0 && DofStencil8(73) == 0 && DofStencil8(79) == 0,
+          "D16 / D24X8 / D32 / D15S1 / D24X4S4: fewer");
+    CHECK(DofStencil8(0x5A544E49u) == -1, "INTZ / unknown: tried");
+    CHECK(!strcmp(DofFmtName(75), "D24S8") && !strcmp(DofFmtName(22), "X8R8G8B8") && !strcmp(DofFmtName(12345), "?"), "names");
+}
+
 int main(void)
 {
     TestParse();
@@ -955,6 +1006,9 @@ int main(void)
     TestStencilGuard();
     TestRestorePlan();
     TestWhyNot();  // v3.44 DF344
+    TestReadCheck();  // v3.61 DF361
+    TestFpCut();      // v3.61 DF361
+    TestFormats();    // v3.61 DF361
     printf("dof_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }
