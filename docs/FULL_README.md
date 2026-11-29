@@ -1796,8 +1796,9 @@ Unchanged: hidden `[Window] MenuBackdrop` (Sides / Stretch), `[Window] MenuPilla
 
 #### Known limits
 
-- Only the Options / Button Config hallway has its Wide Art so far; the title, memos, Scrap Book, save / Load Game,
-  Game Over, results, opening pictures and the other pictures keep black sides until their art is made.
+- Wide Art ships for 38 pictures (2026-11-29): the title, Options / Button Config, Game Over, the save screen, the item
+  box, the Konami logos, the dial and phone, the town, the shirt and 26 memos, letters and books. The results screens,
+  the opening collage and the overlay layers keep black sides until a later art pass.
 - The art covers up to 32:9 (S 2.67); a wider shape gets black sides for that picture.
 - The first time a picture is seen its art is read in the background: its sides are black for a frame or two.
 - Up to three Wide Art textures are kept (4 MB each, plus Direct3D's system copy); one not shown for 30 s is let go.

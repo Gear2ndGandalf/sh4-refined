@@ -12,8 +12,8 @@ randomizer, all switched from new pages in the game's own Options menu and saved
 > Unofficial fan mod. Not affiliated with or endorsed by Konami or GOG. You need your own copy of the game;
 > no other game files are included in this repository. Two pictures come from the game:
 > `Install\SH4Refined_preview_stock.dds` (the backdrop of the Effects pages) is the author's own screenshot of it, and
-> the Wide Art pack `Install\SH4Refined\widescreen\` (v3.63.0) holds the game's Options hallway picture, widened for
-> wide screens.
+> the Wide Art pack `Install\SH4Refined\widescreen\` (v3.63.0) holds 38 of the game's full-screen pictures (title, Options, memos and
+> more), widened for wide screens.
 
 ## Features at a glance
 
@@ -132,7 +132,7 @@ The current version is named at the top of this page. Every release, newest chan
 history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.63.0 answers the v3.62 play test: bodies no
 longer sink into the floor in No Bars cut-scenes and the escalator scene is fixed (the No Bars lens shift now reaches
 rooms, props and shadows too); Henry's Room 302 body no longer flickers while he walks; the menus' sides are black or
-Wide Art (Display > Wide Sides; the art ships for the Options backdrop so far); Room 302's window gets Stretch Panes;
+Wide Art (Display > Wide Sides; the art ships for 38 pictures); Room 302's window gets Stretch Panes;
 a new Interface > HUD Width row (4:3 / 16:9 / Full); a fix for things popping in at the screen's edges; not yet
 play-tested. v3.62.0 answers the v3.61 play test: Henry's own
 first-person body in Room 302 (with Playable Eileen 1.26 or later, or without Playable Eileen); soft "ambient" sides

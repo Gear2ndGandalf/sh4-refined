@@ -10,7 +10,7 @@ GOG Galaxy installs it to `C:\Program Files (x86)\GOG Galaxy\Games\Silent Hill 4
 | `winmm.dll` | SH4 Refined v3.63.0 (md5 `E8370D133233950593D9004593FD592B`; not yet play-tested) | yes |
 | `fonts\` | the HD menu font sheets (EB Garamond, Cormorant Garamond, Crimson Text) and their OFL licences | for the Menu Font row |
 | `SH4Refined_preview_stock.dds` / `.heat` / `.spirit` / `.cold` | the picture behind the Effects pages (Effects > Preview Stock, and on the title menu): the author's own in-game screenshot (F7) of Eileen with a victim behind her, and its three layers: Thermal Vision's heat, Spirit Vision's glow and fires, and the picture without its ghost for Thermal Vision (`.cold`) | for the Effects preview |
-| `SH4Refined\widescreen\` | the Wide Art pack (v3.63.0): `manifest.tsv` and one `.dds` per picture; so far the Options / Button Config hallway picture, widened so a wide screen shows more of it instead of black sides (Display > Wide Sides: Wide Art) | for Wide Art |
+| `SH4Refined\widescreen\` | the Wide Art pack (v3.63.0): `manifest.tsv` and one `.dds` per picture; 38 pictures (title, Options, Game Over, save, memos and more), widened so a wide screen shows more of it instead of black sides (Display > Wide Sides: Wide Art) | for Wide Art |
 | `d3d9.dll` | dgVoodoo2 2.87.6 by Dege, its `MS\x86\D3D9.dll`, unchanged (md5 `CAA75C55D9B3121D17433BD3B38C7BB2`) | optional renderer |
 | `dgVoodoo.conf` | dgVoodoo2 settings for SH4 ("Direct3D 11", the default) | with `d3d9.dll` |
 | `dgVoodoo_variants\` | the settings the Renderer row switches between (Direct3D 11, Direct3D 11 16-bit, Direct3D 12, Stock) and `manifest.csv` with their md5s | with `d3d9.dll` |
