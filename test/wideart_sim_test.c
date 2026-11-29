@@ -12,6 +12,9 @@
 //    (or the art's edge), never leaves the art; refusals.
 // 5. The batch u / v pre-scale, WartPow2 / WartPadRow, the fingerprint, the 4:3 clip planes (the picture's edge pixel kept,
 //    one pixel beyond it clipped).
+// 6. v3.63.1 WF363: a picture's header -> its bank (the walk back) -> the record of its index -> the Direct3D part the
+//    game binds -> level 0 and its key, on a synthetic bank laid out as the decomp says, the refusals each named; and on
+//    the real snap_option.bin when the game is on this machine (the key a42d8d319a17db0b).
 // Build and run: test\build_wa_test.cmd (cl /O2 x86, as build.cmd).
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
@@ -299,6 +302,177 @@ static void TestMisc(void)
     }
 }
 
+// ---------------------------------------------------------------- v3.63.1 WF363: header -> bank record -> part -> key
+// A synthetic texture bank laid out as the decomp and the data say (wideart_sim.h): u16 n, n; +0x10 offsets[2n];
+// header i at 0x10 + 8n + 0x10 i (u16 w +0, u16 h +4, psm 0x13 +8, +0x0B 1, +0x0C 0, as every stock header); record i at
+// offsets[n + i] (+4 count, +0xC the parts' offset); part j at record + rel + 0x70 j (+0x1C texture, +0x20 w, +0x24 h,
+// +0x28 format, +0x2C levels, +0x30 size, +0x50 level 0's offset from the part).
+static unsigned char g_bank[0x20000];
+static void Wr32(unsigned char *p, unsigned v) { memcpy(p, &v, 4); }
+static void Wr16(unsigned char *p, unsigned v) { p[0] = (unsigned char)v, p[1] = (unsigned char)(v >> 8); }
+// Bank at g_bank + at: n headers of w x h, record i with parts[i] parts, each part's level 0 filled with seed + part.
+// Returns the bank. The fake texture pointers are 0x1000 + 0x10 * (record * 8 + part).
+static unsigned char *MakeBank(size_t at, unsigned n, const unsigned *parts, unsigned w, unsigned h)
+{
+    unsigned char *b = g_bank + at;
+    unsigned i, j, cur = 0x10 + 0x18 * n, pix;
+    memset(b, 0, 0x10 + 0x18 * n);
+    Wr16(b, n), Wr16(b + 2, n);
+    for (i = 0; i < n; ++i) {
+        unsigned char *a = b + 0x10 + 8 * n + 0x10 * i;
+        Wr32(b + 0x10 + 4 * i, 0x10 + 8 * n + 0x10 * i);
+        Wr16(a, w), Wr16(a + 4, h), a[8] = 0x13, a[0x0B] = 1;
+    }
+    for (i = 0; i < n; ++i) {  // the records right after the headers, then their parts
+        Wr32(b + 0x10 + 4 * (n + i), cur);
+        memset(b + cur, 0, 0x10);
+        Wr32(b + cur + 4, parts[i]);
+        Wr32(b + cur + 0xC, 0);  // the parts' offset: set below, once every record is placed
+        cur += 0x10;
+    }
+    for (i = 0; i < n; ++i) {
+        unsigned char *r = b + TpRd32(b + 0x10 + 4 * (n + i));
+        Wr32(r + 0xC, (unsigned)(b + cur - r));
+        for (j = 0; j < parts[i]; ++j, cur += 0x70) {
+            unsigned char *d = b + cur;
+            const void *t = (const void *)(size_t)(0x1000 + 0x10 * (i * 8 + j));
+            memset(d, 0, 0x70);
+            memcpy(d + 0x1C, &t, sizeof t);
+            Wr32(d + 0x20, w), Wr32(d + 0x24, h), Wr32(d + 0x28, TP_FMT_A8R8G8B8), Wr32(d + 0x2C, 1);
+            Wr32(d + 0x30, w * h * 4);
+        }
+    }
+    for (i = 0; i < n; ++i) {  // level 0 of each part after all parts
+        unsigned char *r = b + TpRd32(b + 0x10 + 4 * (n + i));
+        for (j = 0; j < parts[i]; ++j) {
+            unsigned char *d = r + TpRd32(r + 0xC) + 0x70 * j;
+            Wr32(d + 0x50, (unsigned)(b + cur - d));
+            for (pix = 0; pix < w * h * 4; ++pix) b[cur + pix] = (unsigned char)(pix * 7 + i * 31 + j * 101);
+            cur += w * h * 4;
+        }
+    }
+    return b;
+}
+
+static void TestHeader(void)
+{
+    static const unsigned kOne[1] = { 1 }, kThree[3] = { 1, 2, 1 };
+    unsigned idx, n, i;
+    char why[160];
+    WartPart p;
+    const unsigned char *bk, *rec;
+    unsigned char *b1, *b3;
+    // an unrelated bank in front, then the one under test (the walk must stop at the nearest bank)
+    MakeBank(0x100, 1, kOne, 16, 16);
+    b3 = MakeBank(0x2000, 3, kThree, 16, 8);
+    for (i = 0; i < 3; ++i) {
+        const unsigned char *hdr = b3 + 0x10 + 8 * 3 + 0x10 * i;
+        bk = WartBankOf(hdr, g_bank, &idx, &n);
+        Check(bk == b3 && idx == i && n == 3, "header: the walk back finds the header's own bank and index");
+        rec = WartBankRecord(bk, idx, n, why, sizeof why);
+        Check(rec == b3 + TpRd32(b3 + 0x10 + 4 * (3 + i)), "header: the record of the same index (0x42ABD0's offsets[n + i])");
+    }
+    {   // a record of one part: a batch (sel unknown) and any sel take part 0 (0x42ACD0's clamp)
+        const unsigned char *hdr = b3 + 0x10 + 8 * 3;
+        rec = WartBankRecord(b3, 0, 3, why, sizeof why);
+        Check(!WartPartOf(hdr, rec, -1, NULL, &p, why, sizeof why) && p.sel == 0 && p.w == 16 && p.h == 8 && p.n == 16 * 8 * 4 &&
+              p.l0 && p.l0[1] == 7, "part: a batch's record of one part: part 0, its level 0");
+        Check(!WartPartOf(hdr, rec, 5, NULL, &p, why, sizeof why) && p.sel == 0, "part: sel >= count gives part 0");
+        Check(TpKeyOf(p.l0, p.n) == TpKeyOf(rec + TpRd32(rec + 0xC) + TpRd32(rec + TpRd32(rec + 0xC) + 0x50), 16 * 8 * 4),
+              "part: the key is the MD5 of the part's level 0 as stored (texpack's key)");
+    }
+    {   // a record of two parts: the sprite's sel picks; a batch needs the bound texture
+        const unsigned char *hdr = b3 + 0x10 + 8 * 3 + 0x10;
+        const void *t1 = (const void *)(size_t)(0x1000 + 0x10 * (1 * 8 + 1));
+        rec = WartBankRecord(b3, 1, 3, why, sizeof why);
+        Check(!WartPartOf(hdr, rec, 1, NULL, &p, why, sizeof why) && p.sel == 1 && p.count == 2 && p.l0[0] == (unsigned char)(31 + 101),
+              "part: a sprite's sel 1 is part 1");
+        Check(!WartPartOf(hdr, rec, -1, t1, &p, why, sizeof why) && p.sel == 1, "part: a batch's part is the bound texture's");
+        Check(WartPartOf(hdr, rec, -1, (const void *)0x5555, &p, why, sizeof why) && strstr(why, "bound texture"),
+              "part: a batch with two parts and neither bound is refused");
+    }
+    {   // refusals, each naming its check
+        unsigned char *hdr = b3 + 0x10 + 8 * 3, *d;
+        unsigned char keep[0x70];
+        rec = WartBankRecord(b3, 0, 3, why, sizeof why);
+        d = (unsigned char *)rec + TpRd32(rec + 0xC);
+        memcpy(keep, d, 0x70);
+        Wr32(d + 0x28, 0x31545844u);  // DXT1
+        Check(WartPartOf(hdr, rec, 0, NULL, &p, why, sizeof why) && strstr(why, "format 31545844"), "refused: a DXT1 part, named");
+        memcpy(d, keep, 0x70);
+        Wr16(hdr, 32);
+        Check(WartPartOf(hdr, rec, 0, NULL, &p, why, sizeof why) && strstr(why, "is 16x8, the header 32x8"), "refused: header size differs");
+        Wr16(hdr, 16);
+        Wr32(d + 0x30, 100);
+        Check(WartPartOf(hdr, rec, 0, NULL, &p, why, sizeof why) && strstr(why, "level 0 is 100 bytes"), "refused: level 0 size");
+        memcpy(d, keep, 0x70);
+        memset(d + 0x1C, 0, sizeof(void *));
+        Check(WartPartOf(hdr, rec, 0, NULL, &p, why, sizeof why) && strstr(why, "no texture yet"), "refused: no texture yet");
+        memcpy(d, keep, 0x70);
+        Wr32((unsigned char *)rec + 4, 0);
+        Check(WartPartOf(hdr, rec, 0, NULL, &p, why, sizeof why) && strstr(why, "0 Direct3D parts"), "refused: a record of no parts");
+        Wr32((unsigned char *)rec + 4, 1);
+        Check(!WartPartOf(hdr, rec, 0, NULL, &p, why, sizeof why), "restored: accepted again");
+    }
+    {   // the walk: not past lo; nothing that is not a bank; a header that is not in its bank's table
+        b1 = MakeBank(0x10000, 1, kOne, 16, 16);
+        Check(WartBankOf(b1 + 0x18, b1, &idx, &n) == b1 && idx == 0 && n == 1, "walk: a bank of one, header at +0x18");
+        Check(!WartBankOf(b1 + 0x18, b1 + 1, &idx, &n), "walk: never reads below lo");
+        Wr32(b1 + 0x10, 0x20);
+        Check(!WartBankOf(b1 + 0x18, b1, &idx, &n), "walk: the table must point at the header");
+        Wr32(b1 + 0x10, 0x18);
+        Wr32(b1 + 0x14, 0x8);  // the record inside the table: refused
+        Check(!WartBankRecord(b1, 0, 1, why, sizeof why) && strstr(why, "out of range"), "record: an offset inside the table is refused");
+        memset(g_bank + 0x18000, 0, 0x4000);
+        Check(!WartBankOf(g_bank + 0x1A000, g_bank + 0x18000, &idx, &n), "walk: zeros are no bank");
+    }
+}
+
+// The real Options backdrop (snap_option.bin, read only when the game is on this machine): its header at bank + 0x18
+// leads to the record's part and the key a42d8d319a17db0b (the pack's key; texpack logs the same at 0x42AD2D).
+static void TestRealOption(void)
+{
+    static const char *const kPaths[] = { "data\\snap_option.bin", NULL };  /* from the data folder of your Silent Hill 4 install (skipped if absent) */
+    FILE *f = NULL;
+    unsigned char *d;
+    long len;
+    unsigned idx, n;
+    char why[160];
+    WartPart p;
+    const unsigned char *bank, *hdr, *rec;
+    int i;
+    for (i = 0; kPaths[i] && !(f = fopen(kPaths[i], "rb")); ++i) {}
+    if (!f) {
+        printf("note  snap_option.bin not found: the real-bank check is skipped\n");
+        return;
+    }
+    fseek(f, 0, SEEK_END);
+    len = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    d = (unsigned char *)malloc((size_t)len);
+    if (!d || fread(d, 1, (size_t)len, f) != (size_t)len) {
+        fclose(f);
+        free(d);
+        Check(0, "real: snap_option.bin read");
+        return;
+    }
+    fclose(f);
+    hdr = d + TpRd32(d + 4) + 0x18;  // the container's entry 0 (offset at +4), its header 0
+    Check(WartRd16(hdr) == 512 && WartRd16(hdr + 4) == 512 && TpRd32(hdr + 0xC) == 0,
+          "real: the header is 512 x 512 and its +0xC is 0 (v3.63.0 gave up there)");
+    bank = WartBankOf(hdr, d, &idx, &n);
+    rec = bank ? WartBankRecord(bank, idx, n, why, sizeof why) : NULL;
+    Check(bank == d + TpRd32(d + 4) && idx == 0 && n == 1 && rec, "real: the walk finds the bank and its record");
+    if (rec) {
+        const unsigned char *t = rec + TpRd32(rec + 0xC);
+        void *fake = (void *)0x1234;
+        memcpy((unsigned char *)t + 0x1C, &fake, sizeof fake);  // (the file has no texture; the game's part has one)
+        Check(!WartPartOf(hdr, rec, -1, NULL, &p, why, sizeof why) && TpKeyOf(p.l0, p.n) == 0xa42d8d319a17db0bull,
+              "real: the part's level 0 hashes to a42d8d319a17db0b (the pack's key)");
+    }
+    free(d);
+}
+
 int main(void)
 {
     TestManifest();
@@ -306,6 +480,8 @@ int main(void)
     TestBatch();
     TestSprite();
     TestMisc();
+    TestHeader();      // v3.63.1 WF363
+    TestRealOption();  // v3.63.1 WF363
     printf("wideart_sim_test: %d checks, %d failure(s)\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

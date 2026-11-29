@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.63.0 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
+**Current version: v3.63.1 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
 
 SH4 Refined is a fan-made enhancement mod for the PC version of **Silent Hill 4: The Room** sold by GOG. It is a
 single `winmm.dll` that the game loads from its own folder: no loader, no installer and no changes to the game's exe
@@ -129,7 +129,10 @@ Python tools need Python 3 (some previews use NumPy, Pillow and SciPy). Build no
 ## Versions
 
 The current version is named at the top of this page. Every release, newest changes included, is described in the
-history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.63.0 answers the v3.62 play test: bodies no
+history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.63.1 fixes two things in v3.63.0: the Wide Art now
+really shows beside the menu pictures (v3.63.0 looked for each picture in the wrong place and always drew black), and
+a thin light line along the bottom of the title / Options backdrop and the Load Game picture is gone; not yet
+play-tested. v3.63.0 answers the v3.62 play test: bodies no
 longer sink into the floor in No Bars cut-scenes and the escalator scene is fixed (the No Bars lens shift now reaches
 rooms, props and shadows too); Henry's Room 302 body no longer flickers while he walks; the menus' sides are black or
 Wide Art (Display > Wide Sides; the art ships for 38 pictures); Room 302's window gets Stretch Panes;

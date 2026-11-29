@@ -143,30 +143,48 @@ static void WartScan(void)  // game thread, the first full-screen picture seen w
 }
 
 // ---------------------------------------------------------------- the original picture and its key
-// A game texture header (SgTexHeader / SgTexRecord, decomp sg_42ae40.h / model_428170.h): +0 / +4 u16 width / height
-// (0x42AE20), +0xC the offset of its Direct3D part: +0x1C texture, +0x20 w, +0x24 h, +0x28 format, +0x30 level sizes,
-// +0x50 level offsets (from the part; texpack.inc's "record"). Only a plain A8R8G8B8 picture whose header size is its
-// texture's size qualifies.
+// v3.63.1 WF363: a picture's header (the flush's tex, the sprite's +0x18) holds only its size (u16 width +0 / height
+// +4, read by 0x42AE20); its pixels are in the bank record of the same index, the one the game binds (0x42ACD0): the
+// sprite keeps it at +0x20 (part +0x24), a batch's is found in the bank around the header (wideart_sim.h WartBankOf;
+// the reasons, the decomp structs and the proof there). v3.63.0 read the header's +0xC as a Direct3D part offset; it
+// is 0, so no picture ever qualified. Read only: nothing is created or bound here.
 typedef struct { const BYTE *hdr; BYTE *d3d; const BYTE *l0; DWORD n; unsigned w, h; } WartOrig;
-static int WartOrigOf(const BYTE *hdr, WartOrig *o)
+static int WartOrigOf(const BYTE *hdr, const BYTE *rec, int sel, const void *bound, WartOrig *o, char *why, size_t whyN)
 {
+    WartPart p;
+    const char *r;
+    *why = 0;
     __try {
-        const DWORD off = hdr ? *(const DWORD *)(hdr + 0x0C) : 0;
-        DWORD off0;
-        if (!off || off > 0x1000000) return 0;
-        o->hdr = hdr;
-        o->d3d = (BYTE *)hdr + off;
-        o->w = *(const DWORD *)(o->d3d + 0x20);
-        o->h = *(const DWORD *)(o->d3d + 0x24);
-        o->n = *(const DWORD *)(o->d3d + 0x30);
-        off0 = *(const DWORD *)(o->d3d + 0x50);
-        if (o->w < 8 || o->h < 8 || o->w > 4096 || o->h > 4096 || o->n != o->w * o->h * 4 || !off0 || off0 > 0x10000000 ||
-            *(const DWORD *)(o->d3d + 0x28) != TP_FMT_A8R8G8B8 || !*(void *const *)(o->d3d + 0x1C) ||
-            *(const WORD *)hdr != o->w || *(const WORD *)(hdr + 4) != o->h)
+        if (!hdr) {
+            strcpy_s(why, whyN, "no texture header");
             return 0;
-        o->l0 = o->d3d + off0;
+        }
+        if (!rec) {  // a batch: the bank's record of the header's index (0x42ABD0's file + offsets[n + i])
+            MEMORY_BASIC_INFORMATION mi;
+            const BYTE *lo, *bank;
+            unsigned idx = 0, n = 0;
+            if (!VirtualQuery(hdr, &mi, sizeof mi) || mi.State != MEM_COMMIT) {
+                sprintf_s(why, whyN, "the header %p is not in committed memory", hdr);
+                return 0;
+            }
+            lo = (const BYTE *)mi.BaseAddress;  // the walk back stays inside the header's own region
+            if ((ULONG_PTR)hdr - (ULONG_PTR)lo > WART_BANK_SPAN) lo = hdr - WART_BANK_SPAN;
+            if ((bank = WartBankOf(hdr, lo, &idx, &n)) == NULL) {
+                sprintf_s(why, whyN, "no texture bank found within %u bytes before the header", (unsigned)(hdr - lo));
+                return 0;
+            }
+            if ((rec = WartBankRecord(bank, idx, n, why, whyN)) == NULL) return 0;
+        }
+        if ((r = WartPartOf(hdr, rec, sel, bound, &p, why, whyN)) != NULL) return 0;
+        o->hdr = hdr;
+        o->d3d = (BYTE *)p.part;
+        o->l0 = p.l0;
+        o->n = p.n;
+        o->w = p.w;
+        o->h = p.h;
         (void)*(volatile const BYTE *)(o->l0 + o->n - 1);  // the whole level is readable (else the fault below)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
+        sprintf_s(why, whyN, "reading the header %p, its bank or record faulted", hdr);
         return 0;
     }
     return 1;
@@ -383,31 +401,34 @@ static void WartLineArt(DWORD site, const WartArt *a, int mask)
             mask == 3 ? "both sides" : mask == 1 ? "left side" : mask == 2 ? "right side" : "no side to fill");
 }
 
-static void WartLineNone(DWORD site, TpKey key, const char *why)
+// v3.63.1 WF363: once per picture (a picture without a key by its header, named in the line; v3.63.0 logged only the
+// first picture of a site and size)
+static void WartLineNone(DWORD site, const BYTE *hdr, TpKey key, const char *why)
 {
     if (!why || !*why) return;  // loading: no line (the next draws decide)
-    if (WartFirst(site | 0x80000000u, key))
-        Log("menus wide: %s (from %08lX) at %dx%d: no Wide Art (%s): black", MwWhat(site), site, *(int *)0x5D524C,
-            *(int *)0x5D5250, why);
+    if (WartFirst(site | 0x80000000u, key ? key : (TpKey)(ULONG_PTR)hdr))
+        Log("menus wide: %s (from %08lX) at %dx%d: no Wide Art (%s; header %08lX): black", MwWhat(site), site,
+            *(int *)0x5D524C, *(int *)0x5D5250, why, (DWORD)(ULONG_PTR)hdr);
 }
 
-// The art (or the reason there is none) of a picture about to be drawn. NULL = none (black).
-static WartArt *WartFind(const BYTE *hdr, DWORD site, WartOrig *o, void **tex)
+// The art (or the reason there is none) of a picture about to be drawn. NULL = none (black). v3.63.1 WF363: rec / sel /
+// bound as WartOrigOf (the sprite's record and part; a batch: NULL, -1 and the texture the game bound).
+static WartArt *WartFind(const BYTE *hdr, const BYTE *rec, int sel, const void *bound, DWORD site, WartOrig *o, void **tex)
 {
     TpKey key = 0;
     const char *why = NULL;
-    char b[96];
+    char b[160];
     int i;
     *tex = NULL;
     if (!g_wartScanned) WartScan();
     if (g_wartPackWhy) why = g_wartPackWhy;
-    else if (!WartOrigOf(hdr, o)) why = "not a plain A8R8G8B8 picture";
+    else if (!WartOrigOf(hdr, rec, sel, bound, o, b, sizeof b)) why = b;  // v3.63.1 WF363: the failed check named
     else if ((i = WartArtOf(o, &key)) < 0) {
         if (key) sprintf_s(b, sizeof b, "%016I64x is not in the pack", key), why = b;
         else why = "no picture of its size in the pack";
     } else if ((*tex = WartTexture(i, o, &why)) != NULL)
         return &g_wartArt[i];
-    WartLineNone(site, key, why);
+    WartLineNone(site, hdr, key, why);
     return NULL;
 }
 
@@ -458,14 +479,20 @@ static int WartFlushArt(DWORD site, int *world, const MwFlushArgs *fa)
     for (i = 1; i < n; ++i)
         if (*(const DWORD *)(v + i * 7 + 4) != colour) return 0;  // one colour (the grid's, the Load picture's)
     if (!MwBatchExtent(v, n, 7, &e)) return 0;
-    if ((a = WartFind((const BYTE *)fa->tex, site, &o, &tex)) == NULL) {
+    {   // v3.63.1 WF363: the texture the game bound (keepTexture): picks the part of a record of several (only compared)
+        void *bound = NULL;
+        if (FAILED(((WartGetTex_t)VT(dev, WARTV_GETTEX))(dev, 0, &bound))) bound = NULL;
+        else if (bound) ((Release_t)VT(bound, VT_RELEASE))(bound);  // the game's record keeps its own reference
+        a = WartFind((const BYTE *)fa->tex, NULL, -1, bound, site, &o, &tex);
+    }
+    if (a == NULL) {
         if (site == MW_SITE_GRID && g_wartFrame && g_wartArtFrame == g_wartFrame) *world = 0;  // the art drawn under it stays
         return 0;
     }
     WartScreen(CANVAS_W, g_scale2d, *(int *)0x5D524C, &scrL, &scrR, &unit);
     mask = WartBatchSides(&a->m, e.x0, e.x1, e.uAtX0, e.uAtX1, scrL, scrR, unit, &side[0], &side[1], &why);
     if (mask <= 0) {
-        if (mask < 0) WartLineNone(site, a->m.key, why);
+        if (mask < 0) WartLineNone(site, o.hdr, a->m.key, why);
         return 0;  // (0: the picture reaches both edges: the game's own draw)
     }
     {   // the flush divides u / v by its width / height arguments, else by the header's size (0x564210)
@@ -528,7 +555,8 @@ static int WartSpriteArt(void *obj, int type, DWORD site, int *r)
     int u0, u1, nu0, nu1, plan;
     WORD hdrW;
     if (!WartWanted() || !g_spr40Tramp || !dev || !o || type != 2 || DrawingOffscreen()) return 0;
-    if (*(const float *)(o + 0x60) != 0.0f || *(void *const *)(o + 0x20)) return 0;  // rotated, or a palette (not ARGB)
+    // v3.63.1 WF363: +0x20 is the bank record the game binds (0x563960 -> 0x42ACD0), not a palette: required now (below)
+    if (*(const float *)(o + 0x60) != 0.0f) return 0;  // rotated
     if (*(const DWORD *)(o + 0x50) != *(const DWORD *)(o + 0x54) || *(const DWORD *)(o + 0x58) != *(const DWORD *)(o + 0x5C))
         return 0;  // a left-right colour ramp would stretch with the sprite
     sx = *(const float *)(o + 0x64);
@@ -540,17 +568,27 @@ static int WartSpriteArt(void *obj, int type, DWORD site, int *r)
     y1 = y0 + *(const float *)(o + 0x3C) * sy;
     u0 = *(const int *)(o + 0x40);
     u1 = *(const int *)(o + 0x48);
-    if ((a = WartFind(*(const BYTE *const *)(o + 0x18), site, &ori, &tex)) == NULL) return 0;
+    if (*(const int *)(o + 0x24) < 0) {  // v3.63.1 WF363: 0x42ACD0 does not clamp a negative part (another part's bytes)
+        WartLineNone(site, *(const BYTE *const *)(o + 0x18), 0, "the sprite asks for a negative record part");
+        return 0;
+    }
+    if (!*(const BYTE *const *)(o + 0x20)) {  // v3.63.1 WF363: no record: 0x563960 binds nothing for it
+        WartLineNone(site, *(const BYTE *const *)(o + 0x18), 0, "the sprite has no bank record (+0x20 is NULL)");
+        return 0;
+    }
+    if ((a = WartFind(*(const BYTE *const *)(o + 0x18), *(const BYTE *const *)(o + 0x20), *(const int *)(o + 0x24), NULL, site,
+                      &ori, &tex)) == NULL)  // v3.63.1 WF363: the sprite's record and part (+0x20 / +0x24)
+        return 0;
     cw = *(volatile int *)0x137F980 ? 640.0f : CANVAS_W;
     WartScreen(cw, g_scale2d, *(int *)0x5D524C, &scrL, &scrR, &unit);
     plan = WartSpritePlan(&a->m, x0, x1, u0, u1, scrL, scrR, unit, &nx0, &nx1, &nu0, &nu1, &why);
     if (plan <= 0) {
-        if (plan < 0) WartLineNone(site, a->m.key, why);
+        if (plan < 0) WartLineNone(site, ori.hdr, a->m.key, why);
         return 0;
     }
     memcpy(save, o, sizeof save);
     hdrW = *(const WORD *)ori.hdr;  // (WartOrigOf read it: a live header)
-    stockTex = *(void **)(ori.d3d + 0x1C);
+    stockTex = *(void **)(ori.d3d + 0x1C);  // v3.63.1 WF363: ori.d3d is the record's part 0x42ACD0 binds for this sprite
     __try {
         *(float *)(o + 0x30) = nx0;
         *(float *)(o + 0x34) = y0;
@@ -561,7 +599,7 @@ static int WartSpriteArt(void *obj, int type, DWORD site, int *r)
         *(float *)(o + 0x64) = *(float *)(o + 0x68) = 1.0f;
         *(int *)(o + 0x6C) = *(int *)(o + 0x70) = 0;
         *(WORD *)(BYTE *)ori.hdr = (WORD)a->texW;  // 0x42AE20: u is divided by the header's width
-        *(void **)(ori.d3d + 0x1C) = tex;  // 0x42AAC0: the texture bound for this sprite
+        *(void **)(ori.d3d + 0x1C) = tex;  // v3.63.1 WF363: 0x42ACD0 (was: 0x42AAC0) binds it for this sprite
         *r = g_spr40Tramp(o, type);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_mwDead = 2;

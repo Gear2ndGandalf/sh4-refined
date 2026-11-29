@@ -1190,6 +1190,7 @@ HW_PE = re.compile(r"^hud width: Playable Eileen's health plus and curse ring (f
 # v3.63 WA363: Wide Art (wideart.inc): each (picture, key, size) drawn with its art or without it; the row; the pack's lines
 MW_ART = re.compile(r"^menus wide: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): Wide Art ([0-9a-f]{16}) \(([^,]*), (\d+)x(\d+)\), (.+)$")
 MW_NOART = re.compile(r"^menus wide: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): no Wide Art \((.*)\): black$")
+MW_NOART_HDR = re.compile(r"; header [0-9A-F]{8}$")  # v3.63.1 WF363: the header named after the reason
 MW_WSROW = re.compile(r"^menus wide: Wide Sides (\w+) \(was (\w+); (.*?)\); cut-scenes stay (\w+)")
 WART_PACK = re.compile(r"^wide art: pack (.+?): (\d+) picture\(s\) listed, (\d+) with their file(.*?); .*4:3 clip (on|off)")
 WART_NOPACK = re.compile(r"^wide art: no pack: (.*?): every picture gets black sides")
@@ -1239,6 +1240,9 @@ EDGE_COVER = re.compile(r'^window: borderless edges: (\d+) window\(s\) above the
 # v3.42 EG342: the 2D edge decision (sh4windowmod.c SetConstants2D): canvases on pixel edges, the black sides' widths
 EDGE_2D = re.compile(r'^2D edges: (\d+)x(\d+): (the 2D canvases sit on pixel edges|\[Window\] PixelAlign2D=0)')
 EDGE_2D_SIDES = re.compile(r'^2D edges: (\d+)x(\d+): black sides (\d+) \| (\d+) px')
+# v3.63.1 PX363: the half-texel inset of a batch picture's edges inside its texture (pxedge.inc), and its switch
+EDGE_PIC = re.compile(r'^2D edges: picture edges: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): .*?: the ([a-z ]+) edge drawn half a texel in')
+EDGE_PIC_OFF = '2D edges: [Window] PictureEdgeFix=0'
 # v3.40 LG340: the session's start date (logrotate.inc), the session end line's numbers (loghealth.inc LhSessionEndC),
 # a rotated log's file name (logrotate_sim.h LrMakeName), the Renderer row's start state (renderer.inc RdLoad's why)
 STARTED = re.compile(r'^log: started (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)')
@@ -1960,6 +1964,8 @@ class Session:
         self.edges_free = 0       # v3.41 VW341: "nothing covers them now"
         self.e2d = []             # v3.42 EG342: ('WxH', 'aligned' / 'stock') each size's 2D edge decision
         self.e2d_sides = {}       # v3.42 EG342: 'WxH' -> 'L | R' the black sides' widths there
+        self.e2d_pic = []         # v3.63.1 PX363: (what, site, 'WxH', edges) each picture whose edges were inset
+        self.e2d_pic_off = False  # v3.63.1 PX363: [Window] PictureEdgeFix=0
         self.pp = None            # v3.43 PP343: (reset hook, bloom, grading, lens) at the start
         self.pp_ini_off = False   # v3.43 PP343: [ScreenEffects] PostEffects=0
         self.pp_set = []          # v3.43 PP343: (ts, row, value) the page's changes
@@ -2781,8 +2787,8 @@ class Session:
             self.mw_art.append((ts, m.group(1), '%sx%s' % (m.group(3), m.group(4)), m.group(5), m.group(6), m.group(9)))
             return
         m = MW_NOART.match(msg)  # v3.63 WA363
-        if m:
-            self.mw_noart.append((ts, m.group(1), '%sx%s' % (m.group(3), m.group(4)), m.group(5)))
+        if m:  # v3.63.1 WF363: the line names the picture's header ("; header 0F8D1234"): the reason without it
+            self.mw_noart.append((ts, m.group(1), '%sx%s' % (m.group(3), m.group(4)), MW_NOART_HDR.sub('', m.group(5))))
             return
         m = MW_WSROW.match(msg)  # v3.63 WA363
         if m:
@@ -6646,6 +6652,13 @@ class Session:
                 self.fn['stock'] = m.group(1)
                 return
         if msg.startswith('2D edges: '):  # v3.42 EG342
+            m = EDGE_PIC.match(msg)  # v3.63.1 PX363
+            if m:
+                self.e2d_pic.append((m.group(1), m.group(2), '%sx%s' % m.group(3, 4), m.group(5)))
+                return
+            if msg.startswith(EDGE_PIC_OFF):  # v3.63.1 PX363
+                self.e2d_pic_off = True
+                return
             m = EDGE_2D_SIDES.match(msg)
             if m:
                 self.e2d_sides['%sx%s' % m.group(1, 2)] = '%s | %s' % m.group(3, 4)
@@ -8319,6 +8332,12 @@ class Session:
                 parts.append(p)
             say(('  2D edges: canvases on pixel edges (column 0 / row 0 covered) at ' if any(h == 'aligned' for _, h in self.e2d)
                  else '  2D edges: ') + ', '.join(parts))
+        if self.e2d_pic or self.e2d_pic_off:  # v3.63.1 PX363
+            if self.e2d_pic_off:
+                say('  picture edges: [Window] PictureEdgeFix=0 (the light bottom row of the title / Options backdrop and the Load Game picture may show)')
+            else:
+                say('  picture edges: half a texel in (no light bottom row): ' + ', '.join(
+                    '%s %s at %s' % (w, e, sz) for w, _, sz, e in self.e2d_pic[:6 if not full else 16]))
         # features
         if self.feats:
             never = [n for n, e in self.feats.items() if e[1] == 0]

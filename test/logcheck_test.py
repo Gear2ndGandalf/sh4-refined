@@ -356,6 +356,12 @@ V342E = V333_END + """10:00:00.200 [v] 2D edges: 1024x768: the 2D canvases sit o
 10:00:00.300 [v] 2D edges: 2560x1440: the 2D canvases sit on pixel edges (half a pixel left / up: clip -0.000391, +0.000694), so full-screen pictures, fills and the grid cover column 0 / row 0 with half a pixel to spare
 10:00:00.300 [v] 2D edges: 2560x1440: black sides 321 | 321 px (pixel columns 0..320 and 2239..2559), drawn as quads 1 px past the screen edges after the Clear
 """
+# v3.63.1 PX363: the picture-edge inset lines (pxedge.inc) and the switch
+V3631PX = V342E + """10:00:01.000 [v] 2D edges: picture edges: the title / Options backdrop (from 00553286) at 5120x1440: its picture ends inside its 512x512 texture (u 0.0 .. 512.0, v 0.0 .. 448.0): the bottom edge drawn half a texel in (24 vertices), so the last screen row does not blend in the texture's unused texels
+10:00:02.000 [v] 2D edges: picture edges: the Load Game screen (from 00570584) at 5120x1440: its picture ends inside its 512x512 texture (u 0.0 .. 512.0, v 0.0 .. 448.0): the bottom edge drawn half a texel in (3 vertices), so the last screen row does not blend in the texture's unused texels
+"""
+V3631PX_OFF = V342E + """10:00:01.000 2D edges: [Window] PictureEdgeFix=0: the title / Options backdrop and the Load Game picture are drawn as in v3.63.0 (their last screen row blends in the texture's unused rows: a light line along the bottom)
+"""
 
 # v3.43 DF343: Depth of Field's lines (dof.inc)
 V343D = V333_END + """10:00:00.100 depth of field: hooks in place (the render frame before the light grid 004EFBCA; the device reset 00402E0D chained to 10012340); DepthOfField Always, Strength Low; probe on (once per room); preview on (the page backdrop 0x526A53, chained)
@@ -1538,6 +1544,12 @@ V363WA = """10:00:00.060 settings: [Window] MenuSides=Ambient (v3.62's default) 
 10:02:00.000 menus wide: the save screen (from 004CCD2A) at 5120x1440: no Wide Art (its file is missing): black
 10:03:00.000 wide art: dc61497f877c08b4 (save) not used: its centre is not the original picture (wrong key, or the file was changed): black sides for it this session
 """  # v3.63 WA363: Wide Art: the pack line, a picture with and without art, the row, a refused file (a warning)
+V363WF = """10:00:00.061 menus wide: sides beside full-screen pictures: Wide Art (each picture's own wider art from the pack; black where it has none) ([Window] MenuSides=WideArt); the title / Options backdrop: 4:3 with these sides ([Window] MenuBackdrop=Sides)
+10:01:00.000 wide art: pack D:\Games\SH4\SH4Refined\widescreen: 38 picture(s) listed, 38 with their file; drawn as one wider picture, black where a picture has none; 4:3 clip on
+10:01:00.010 menus wide: the title / Options backdrop (from 00553286) at 5120x1440: no Wide Art (none of the record's 2 parts is the bound texture; header 0F8D1238): black
+10:01:00.020 menus wide: the Load Game screen (from 00570584) at 5120x1440: no Wide Art (part 0 of 1 is 512x512, the header 512x448; header 0FA01018): black
+10:01:00.030 menus wide: the save screen (from 004CCD2A) at 5120x1440: no Wide Art (the sprite has no bank record (+0x20 is NULL); header 10A00018): black
+"""  # v3.63.1 WF363: the no-art lines name the failed check and the picture's header
 V363WA_NOPACK = """10:00:00.061 menus wide: sides beside full-screen pictures: Wide Art (each picture's own wider art from the pack; black where it has none) ([Window] MenuSides=WideArt); the title / Options backdrop: 4:3 with these sides ([Window] MenuBackdrop=Sides)
 10:01:00.000 wide art: no pack: D:\\Games\\SH4\\SH4Refined\\widescreen is missing: every picture gets black sides
 10:01:00.010 menus wide: the title / Options backdrop (from 00553286) at 2560x1440: no Wide Art (the Wide Art folder is missing): black
@@ -3251,6 +3263,16 @@ def main():
           'v3.42: the 2D edge lines read (%r %r)' % (s.e2d, s.e2d_sides))
     check('2D edges: canvases on pixel edges (column 0 / row 0 covered) at 1024x768, 2560x1440 (black sides 321 | 321)' in r,
           'v3.42: the 2D edges summary line')
+    s, r = run(V3631PX)  # v3.63.1 PX363
+    print(r)
+    check(s.e2d_pic == [('the title / Options backdrop', '00553286', '5120x1440', 'bottom'),
+                        ('the Load Game screen', '00570584', '5120x1440', 'bottom')] and not s.e2d_pic_off,
+          'v3.63.1: the picture-edge lines read (%r)' % (s.e2d_pic,))
+    check('picture edges: half a texel in (no light bottom row): the title / Options backdrop bottom at 5120x1440, '
+          'the Load Game screen bottom at 5120x1440' in r, 'v3.63.1: the picture-edges summary line')
+    check(s.e2d == [('1024x768', 'aligned'), ('2560x1440', 'aligned')], 'v3.63.1: the picture-edge lines are not size lines')
+    s, r = run(V3631PX_OFF)
+    check(s.e2d_pic_off and 'picture edges: [Window] PictureEdgeFix=0' in r, 'v3.63.1: the switch-off line read and summarised')
     s, r = run(V332)
     print(r)
     check('no session header' in r, 'a v3.32 log: says there is no header')
@@ -4658,6 +4680,11 @@ def main():
           'v3.63 WA363: no pack: black, no warning (%r %r)' % (s.wart_pack, wa))
     s0, r0 = run(V333_END)
     check(s0.wart_pack is None and 'wide art (v3.63)' not in r0, 'v3.63 WA363: none of its lines, no line')
+    s, r = run(V333_END + V363WF)  # v3.63.1 WF363: the reason read without the header
+    check([x[3] for x in s.mw_noart] == ["none of the record's 2 parts is the bound texture",
+                                        'part 0 of 1 is 512x512, the header 512x448',
+                                        'the sprite has no bank record (+0x20 is NULL)'] and not s.mw_other,
+          'v3.63.1 WF363: the no-art reasons without the header (%r %r)' % (s.mw_noart, s.mw_other))
     # v3.62 WS362: the ambient sides, Cut-scene Sides, the window look-out at full pan
     s, r = run(V333_END + V362WS)
     ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]

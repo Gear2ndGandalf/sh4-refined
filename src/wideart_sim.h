@@ -29,6 +29,8 @@
 #ifndef WIDEART_SIM_H
 #define WIDEART_SIM_H
 #include "texpack_core.h"  // TpKey, TpHexKey, TpDdsParse (pure)
+#include <stdarg.h>  // v3.63.1 WF363: WartWhy
+#include <stdio.h>
 
 #define WART_MAX 64                  // pictures in a manifest (the census has 49)
 #define WART_FORMAT 1                // manifest.tsv "format<TAB>1"
@@ -270,6 +272,116 @@ static unsigned int WartFingerprint(const unsigned char *p, unsigned int n)
         h = (h ^ w) * 16777619u;
     }
     return h ^ n;
+}
+
+// ---------------------------------------------------------------- v3.63.1 WF363: from a picture's header to its pixels
+// The user (2026-11-29 12:36, v3.63.0): "The Wall Art is not being applied for any of the wide screen aspects." The
+// pointer the 2D path holds (the flush's tex, the sprite's +0x18) is a bank's texture HEADER (decomp SgTexHeader,
+// model_428170.h): u16 width +0, u16 height +4 (0x42AE20 reads only these), psm +8, dpsm +9, +0x0B, +0x0C an offset
+// that is 0 in all 3210 headers of the 791 banks in data\*.bin. v3.63.0 read +0x0C as the offset of a Direct3D part
+// (0x42AAC0's reading), found 0 and gave up ("not a plain A8R8G8B8 picture"). 0x42AAC0 does find nothing there: the
+// log shows the title / Options / Load Game pictures created at 0x42AD2D (0x42ACD0), never at 0x42AB0B (0x42AAC0).
+// The pixels are in the bank's RECORD of the same index (decomp SgTexRecord, sg_42ae40.h: +4 the count of 0x70-byte
+// Direct3D parts, +0xC their offset from the record; SgTexD3D: +0x1C the texture, +0x20 w, +0x24 h, +0x28 format,
+// +0x30 level sizes, +0x50 level offsets from the part), bound by 0x42ACD0 (record, stage, sel: sel >= count -> part
+// 0). The callers take both from one file: 0x524010 (Options) GfxFileGetTexture (file + offsets[i]) / GfxFileGetClut
+// (0x42ABD0: file + offsets[n + i]); 0x570490 (Load Game) the same with i = 0; a sprite keeps the record at +0x20 and
+// sel at +0x24 (0x563960).
+// A bank (NN00NN00): u16 n, u16 n; +0x10 u32 offsets[2n] from the bank; header i at 0x10 + 8n + 0x10 i (right after
+// the table, in every bank), record i at offsets[n + i]. A batch has only the header: the bank is found by walking
+// back from it (WartBankOf; in all 3210 headers the first match is the header's own bank).
+#define WART_BANK_MAXN 512u  // headers in a bank (the data has at most 33)
+#define WART_BANK_SPAN (0x10u + 8u * WART_BANK_MAXN + 0x10u * (WART_BANK_MAXN - 1u))  // the farthest a header sits from its bank
+#define WART_PARTS_MAX 64u   // Direct3D parts in a record (as the extractor)
+#define WART_REC_MAX 0x4000000u  // an offset inside a bank (64 MB)
+
+static unsigned WartRd16(const unsigned char *p) { return (unsigned)p[0] | (unsigned)p[1] << 8; }
+
+static const char *WartWhy(char *why, size_t whyN, const char *fmt, ...)  // the reason, formatted into why; returns why
+{
+    va_list a;
+    va_start(a, fmt);
+    vsnprintf(why, whyN, fmt, a);
+    va_end(a);
+    return why;
+}
+
+// The bank holding header hdr (*idx = the header's index, *n = the bank's count), or NULL. Reads only [lo, hdr).
+static const unsigned char *WartBankOf(const unsigned char *hdr, const unsigned char *lo, unsigned *idx, unsigned *n)
+{
+    unsigned d;
+    if (!hdr || !lo || lo > hdr) return NULL;
+    for (d = 0x18; d <= WART_BANK_SPAN && d <= (unsigned)(hdr - lo); d += 8) {
+        const unsigned char *b = hdr - d;
+        const unsigned k = WartRd16(b);
+        if (!k || k > WART_BANK_MAXN || WartRd16(b + 2) != k || d < 0x10 + 8 * k || (d - 0x10 - 8 * k) % 0x10) continue;
+        if ((d - 0x10 - 8 * k) / 0x10 >= k || TpRd32(b + 0x10 + 4 * ((d - 0x10 - 8 * k) / 0x10)) != d) continue;
+        *idx = (d - 0x10 - 8 * k) / 0x10;
+        *n = k;
+        return b;
+    }
+    return NULL;
+}
+
+// The record of header idx of a bank of n (as 0x42ABD0), or NULL (why: the failed check).
+static const unsigned char *WartBankRecord(const unsigned char *bank, unsigned idx, unsigned n, char *why, size_t whyN)
+{
+    const unsigned off = TpRd32(bank + 0x10 + 4 * (n + idx));
+    if (off < 0x10 + 0x18 * n || off >= WART_REC_MAX) {  // past the table and the n headers, inside the bank
+        WartWhy(why, whyN, "bank record %u of %u: its offset %08X is out of range", idx, n, off);
+        return NULL;
+    }
+    return bank + off;
+}
+
+typedef struct {
+    const unsigned char *part, *l0;  // the Direct3D part, its level 0
+    unsigned w, h, n, sel, count;    // the part's size, level 0's bytes, the part's number, the record's parts
+} WartPart;
+
+// The Direct3D part that is drawn for header hdr through record rec, checked as a plain A8R8G8B8 picture of the
+// header's size. sel >= 0: the part asked for (a sprite's +0x24; 0x42ACD0's rule: sel >= count -> part 0); sel < 0:
+// not known (a batch): the record's only part, or the part whose texture is `bound` (the texture the game bound).
+// NULL = fine (p filled); else the failed check and its value. The caller checks that level 0 is readable.
+static const char *WartPartOf(const unsigned char *hdr, const unsigned char *rec, int sel, const void *bound, WartPart *p,
+                              char *why, size_t whyN)
+{
+    const unsigned count = TpRd32(rec + 4), rel = TpRd32(rec + 0xC), hw = WartRd16(hdr), hh = WartRd16(hdr + 4);
+    unsigned fmt, off0, i;
+    const unsigned char *d;
+    memset(p, 0, sizeof *p);
+    if (count < 1 || count > WART_PARTS_MAX) return WartWhy(why, whyN, "the record has %u Direct3D parts", count);
+    if (!rel || rel >= WART_REC_MAX) return WartWhy(why, whyN, "the record's part offset %08X is out of range", rel);
+    if (sel >= 0) p->sel = (unsigned)sel < count ? (unsigned)sel : 0;
+    else if (count == 1) p->sel = 0;
+    else {
+        for (i = 0; i < count; ++i) {
+            const void *t;
+            memcpy(&t, rec + rel + 0x70 * i + 0x1C, sizeof t);
+            if (bound && t == bound) break;
+        }
+        if (i == count) return WartWhy(why, whyN, "none of the record's %u parts is the bound texture", count);
+        p->sel = i;
+    }
+    p->count = count;
+    d = p->part = rec + rel + 0x70 * p->sel;
+    p->w = TpRd32(d + 0x20), p->h = TpRd32(d + 0x24), fmt = TpRd32(d + 0x28), p->n = TpRd32(d + 0x30), off0 = TpRd32(d + 0x50);
+    if (fmt != TP_FMT_A8R8G8B8) return WartWhy(why, whyN, "part %u of %u: format %08X, not A8R8G8B8", p->sel, count, fmt);
+    if (p->w < 8 || p->h < 8 || p->w > 4096 || p->h > 4096)
+        return WartWhy(why, whyN, "part %u of %u: size %ux%u out of range", p->sel, count, p->w, p->h);
+    if (hw != p->w || hh != p->h)
+        return WartWhy(why, whyN, "part %u of %u is %ux%u, the header %ux%u", p->sel, count, p->w, p->h, hw, hh);
+    if (p->n != p->w * p->h * 4)
+        return WartWhy(why, whyN, "part %u of %u: level 0 is %u bytes, not %ux%ux4", p->sel, count, p->n, p->w, p->h);
+    if (!off0 || off0 >= WART_REC_MAX)
+        return WartWhy(why, whyN, "part %u of %u: level 0's offset %08X is out of range", p->sel, count, off0);
+    {
+        const void *t;
+        memcpy(&t, d + 0x1C, sizeof t);
+        if (!t) return WartWhy(why, whyN, "part %u of %u has no texture yet", p->sel, count);
+    }
+    p->l0 = d + off0;
+    return NULL;
 }
 
 #endif
