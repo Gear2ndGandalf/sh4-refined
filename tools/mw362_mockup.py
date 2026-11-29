@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, '..', 'src', 'menuwide_sim.h')
-STAGING = os.environ.get('SH4R_STAGING', 'staging')  # the author's staging folder with the screenshots (not in this repository)
+STAGING = os.environ.get('SH4R_STAGING', 'staging')  # the author's working notes (not in this repository)
 
 
 def consts():

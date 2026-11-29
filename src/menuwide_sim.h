@@ -31,9 +31,14 @@
 #define MW_MIN_SIDE_PX 0.5f  // a side narrower than this (pixels) is not drawn
 #define MW_MIN_WIDTH 8       // a picture narrower than this (texels) gets no ambient side (black stays)
 
-// [Window] MenuSides: the words (1 / 0 read too). Unknown -> Ambient, *known = 0 (the caller logs it).
+// [Window] MenuSides: the words (1 / 0 read too). Unknown -> Black, *known = 0 (the caller logs it). (v3.63 WS363: the
+// default and the unknown word are Black, were Ambient; Ambient is hidden now.)
+// v3.63 WA363 (aspect_research REPORT stage 2d, the user 2026-11-29: Wide Art approved): WideArt is the new default and
+// the unknown word's value ("wideart", "wide", "2"; a picture without art gets Black's sides); Black and the hidden
+// Ambient are unchanged.
 #define MW_SIDES_BLACK 0
 #define MW_SIDES_AMBIENT 1
+#define MW_SIDES_WIDEART 2  // v3.63 WA363
 static int MwSidesParse(const char *s, int *known)
 {
     int i;
@@ -44,13 +49,14 @@ static int MwSidesParse(const char *s, int *known)
     for (i = 0; i < 15 && s[i] && s[i] != ' ' && s[i] != '\t' && s[i] != ';'; ++i)
         b[i] = (char)(s[i] >= 'A' && s[i] <= 'Z' ? s[i] + 32 : s[i]);
     b[i] = 0;
-    if (!b[0]) return MW_SIDES_AMBIENT;  // missing: the default (IniStr appends it)
+    if (!b[0]) return MW_SIDES_WIDEART;  // missing: the default (IniStr appends it) (v3.63 WA363: Wide Art; WS363: Black)
     if (!strcmp(b, "ambient") || !strcmp(b, "1")) return MW_SIDES_AMBIENT;
     if (!strcmp(b, "black") || !strcmp(b, "0")) return MW_SIDES_BLACK;
+    if (!strcmp(b, "wideart") || !strcmp(b, "wide") || !strcmp(b, "2")) return MW_SIDES_WIDEART;  // v3.63 WA363
     *known = 0;
-    return MW_SIDES_AMBIENT;
+    return MW_SIDES_WIDEART;  // v3.63 WA363: the default (WS363: Black; v3.62: Ambient)
 }
-static const char *const kMwSidesIni[2] = { "Black", "Ambient" };
+static const char *const kMwSidesIni[3] = { "Black", "Ambient", "WideArt" };  // v3.63 WA363: + WideArt
 
 // [Window] MenuBackdrop (hidden): the title / Options / Button Config backdrop. Sides (default): 4:3 with MenuSides' sides;
 // Stretch: v3.61's full-width stretch. 1 / 0 read too. Unknown -> Sides.
@@ -177,5 +183,50 @@ static int MwBatchExtent(const float *v, int n, int stride, MwExtent *e)
     }
     return e->x1 > e->x0 && e->y1 > e->y0;
 }
+
+// ---------------------------------------------------------------- v3.63 WS363
+// USER_FEEDBACK_v362 QA 3 / QA 6 ("does nothing for the options menu"; the 32:9 shot: the paused Room 302 scene beside the
+// 4:3 Options picture) and staging/aspect_research/REPORT.md 0.1 / stage 1 (the user's decision of 2026-11-29: plain
+// black sides until a picture has its Wide Art; no run-time Ambient look by default).
+// The cause: MwBatchSides measures a batch at the flush's ENTRY (0x564210), but in shader space 0 (and 2) the flush itself
+// adds the GS offset later (0x564030: x += 0x800 - 0x55A0C0() / 2 = 1792; 0x55A0C0 is `mov eax, 200h; ret`, stock), so
+// the grid's (and the Load Game picture's) vertices are still canvas units 0 .. 512 (centre 256) there. v3.62 took the
+// centre from the native constants (-c3.x / c2.x = 2048): every picture lay 1792 units left of where it is, so no left
+// strip ("(right only)" for 00553286 / 00570584 at every size in the user's log) and a right strip 1792 units too far
+// left that the flush then moved +1792: off the screen. The grid was still made 4:3, so beside it the screen showed what
+// lay under it (the paused scene in the pause's Options, the title's black). MwBatchCentre takes the offset out; space 1
+// (640 units) gets none from the flush (as v3.62).
+#define MW_OFS_X 1792.0f  // 0x564030: the flush's x offset in spaces 0 / 2: 0x800 - 512 / 2 (0x55A0C0 returns 512)
+
+// The canvas centre and half width of a batch's vertices as the flush hook sees them (before 0x564030), from the
+// native set: space 0: c2.x = sx / 256, c3.x = -8 sx (the screen is 2048 -+ 256 / sx in GS units, minus the offset the
+// flush adds later: 256 -+ 256); space 1: c94.x = 1 / 320, c95.x = -1 (320 -+ 320, no offset). 0 = implausible
+// constants, or space 2 / 3 (world batches: MwBatchSides never measures them).
+static int MwBatchCentre(int space, float c2x, float c3x, float c94x, float c95x, float *cx, float *hw)
+{
+    if (space == 0) {
+        if (!(c2x > 1.0e-5f && c2x < 1.0f) || !(c3x > -1.0e6f && c3x < 1.0e6f)) return 0;
+        *cx = -c3x / c2x - MW_OFS_X;
+        *hw = 1.0f / c2x;
+        return 1;
+    }
+    if (space == 1) {
+        if (!(c94x > 1.0e-5f && c94x < 1.0f) || !(c95x > -1.0e6f && c95x < 1.0e6f)) return 0;
+        *cx = -c95x / c94x;
+        *hw = 1.0f / c94x;
+        return 1;
+    }
+    return 0;
+}
+
+// v3.63 WS363: the wide sides' default and the one-time move to it. v3.62 wrote MenuSides / CutsceneSides = Ambient
+// into every ini by itself (the missing key's default); v3.63's default is Black. While [Window] WideSidesV is below
+// 363 an Ambient (or 1) value is the old default: it becomes Black once (the caller writes it and the marker). After
+// the marker the value is the user's own: Ambient is honoured (hidden: the row shows Black only).
+#define MW_SIDES_MARKER 363
+static int MwSidesMigrates(int marker, int sides) { return marker < MW_SIDES_MARKER && sides == MW_SIDES_AMBIENT; }
+// v3.63 WA363: where the move goes: MenuSides to the new default WideArt (the row's Wide Art), CutsceneSides to Black
+// (cut-scenes are live pictures: never Wide Art, the user's v3.60 rule and REPORT stage 4).
+static int MwSidesMigrateTo(int menu) { return menu ? MW_SIDES_WIDEART : MW_SIDES_BLACK; }
 
 #endif

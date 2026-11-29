@@ -1296,7 +1296,7 @@ static int SvDump(int argc, char **argv)  // v3.60 FI360: tools\portal_spirit_pr
 }
 int main(int argc, char **argv)
 {
-    const char *exe = argc > 1 ? argv[1] : "C:\\ClaudeCode\\CModding\\SH4Decomp\\orig\\sh4.exe";
+    const char *exe = argc > 1 ? argv[1] : "sh4.exe";
     if (argc > 1 && !strcmp(argv[1], "--dump")) return Dump();  // v3.58 FI358
     if (argc > 1 && !strcmp(argv[1], "--svdump")) return SvDump(argc, argv);  // v3.60 FI360
     TestTexts();

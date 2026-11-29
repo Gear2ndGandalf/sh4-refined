@@ -3,7 +3,8 @@ THIRD-PARTY NOTICES - SH4 Refined (formerly SH4 Window Mod)
 SH4 Refined's own code and files are under the MIT License (LICENSE). The third-party parts below keep their own
 terms. In this repository the player files are in Install\ (winmm.dll, d3d9.dll, dgVoodoo.conf, dgVoodoo_variants\,
 fonts\); the font originals and their licences are in third_party\fonts\, dgVoodoo2's provenance in
-third_party\dgVoodoo2-2.87.6\SOURCE.txt. Silent Hill is a trademark of Konami; no game files are included.
+third_party\dgVoodoo2-2.87.6\SOURCE.txt. Silent Hill is a trademark of Konami; no game files are included except the
+Wide Art pack Install\SH4Refined\widescreen\ (the game's Options hallway picture, widened).
 
 The 4:3 menus in wide shapes (winmm.dll, "Menus43") are based on the Silent Hill 4
 part of ThirteenAG's WidescreenFixesPack

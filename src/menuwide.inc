@@ -19,15 +19,28 @@
 //    them with the picture). Needs MenuPillars=1; a grid drawn into an off-screen target keeps the native set.
 // No exe byte is patched here: everything runs inside Menus43's hooks (565840, 564210). Each refusal and each new
 // (picture, size) is logged once (bounded), a fault turns the feature off for the start (LogAnomaly).
+// v3.63 WS363 (USER_FEEDBACK_v362 QA 3 / QA 6; staging/aspect_research/REPORT.md 0.1 and stage 1, the user's decision of
+// 2026-11-29; staging/v363_feedback/w4_wide/PLAN.md):
+// - the fix: a batch (the title / Options / Button Config grid, the Load Game screen) is measured in canvas units before
+//   the flush adds its GS offset (menuwide_sim.h MwBatchCentre): both strips now land beside the picture (v3.62: no left
+//   strip, the right one drawn off the screen, so the paused scene or the title's black showed beside the 4:3 picture);
+// - MenuSides defaults to Black (the strips at brightness 0 for the grid, MenuPillars' black elsewhere); v3.62's
+//   Ambient look is only the hidden value MenuSides=Ambient; v3.62's own Ambient default moves to Black once
+//   (MwSidesMigrate, marker [Window] WideSidesV=363), for CutsceneSides too.
+// v3.63 WA363 (staging/aspect_research/REPORT.md stage 2d, the user's approval of 2026-11-29; staging/v363_feedback/
+// w7_wideart/PLAN.md): MenuSides = WideArt (the new default): a picture with Wide Art in the pack (<game>\SH4Refined\
+// widescreen\) is drawn as one wider picture (wideart.inc, included at the end of this file); a picture without it keeps
+// Black's sides above. v3.62's Ambient default moves to WideArt once (MwSidesMigrate; CutsceneSides to Black, as WS363).
 #include "menuwide_sim.h"
 
-static int g_mwSides = MW_SIDES_AMBIENT;  // v3.62 MN362: [Window] MenuSides
+static int g_mwSides = MW_SIDES_WIDEART;  // v3.62 MN362: [Window] MenuSides (v3.63 WS363: Black by default, was Ambient; v3.63 WA363: WideArt)
 static int g_mwBack = MW_BACK_SIDES;      // v3.62 MN362: [Window] MenuBackdrop (hidden)
 static int g_mwDead;                      // a fault: off for this start
 static volatile LONG g_mwRefusals, g_mwFaultLogs;
 typedef struct { DWORD site; int w, h; } MwSeen;
 static MwSeen g_mwSeen[48];
 static int g_mwSeenN;
+static void WartReadIni(void);  // v3.63 WA363: wideart.inc (included at the end of this file)
 
 #define MW_SITE_LOAD 0x570584  // flush return: the title's Load Game screen (570490, snap_save.bin)
 #define MW_SITE_GRID 0x553286  // flush return: the wobbling grid 0x552FA0 (title, Options, Button Config backdrops)
@@ -203,15 +216,9 @@ static int MwBatchSides(DWORD site, const MwFlushArgs *fa, int ambient)
         }
     if (used < 0 || n < 3 || n > 4000 || BATCH_TYPE(used) > 3) return 0;
     if (!MwBatchExtent(BATCH_VERTS(used), n, 7, &e)) return 0;
-    if (space == 0) {  // 404D80: c2.x = sx / 256, c3.x = -8 sx: the screen is 2048 -+ 256 / sx in GS units
-        if (!(g_native.c2[0] > 1.0e-5f && g_native.c2[0] < 1.0f)) return 0;
-        cx = -g_native.c3[0] / g_native.c2[0];
-        hw = 1.0f / g_native.c2[0];
-    } else {  // c94.x = 1 / 320, c95.x = -1: 320 -+ 320
-        if (!(g_native.c94[0] > 1.0e-5f && g_native.c94[0] < 1.0f)) return 0;
-        cx = -g_native.c95[0] / g_native.c94[0];
-        hw = 1.0f / g_native.c94[0];
-    }
+    // v3.63 WS363: the centre in the batch's own units: space 0 before the flush's GS offset (256, was 2048: the strips
+    // missed the screen), space 1 as before (320); menuwide_sim.h MwBatchCentre
+    if (!MwBatchCentre(space, g_native.c2[0], g_native.c3[0], g_native.c94[0], g_native.c95[0], &cx, &hw)) return 0;
     m = MwStrips(cx, hw, *(int *)0x5D524C, g_scale2d, e.x0, e.x1, e.uAtX0, e.uAtX1, 0.0f, &st[0], &st[1]);
     if (!m) return 0;
     MwShade(ambient, &kIn, &kOut);
@@ -290,14 +297,42 @@ static void MwPillarFlushSides(DWORD site, const MwFlushArgs *fa)
     if (!MwBatchSides(site, fa, 1) && !g_mwDead) MwRefuse(site, "the batch is not one plain picture");
 }
 
+// v3.63 WS363: once (while [Window] WideSidesV < 363): MenuSides / CutsceneSides = Ambient, the value v3.62 wrote into
+// every ini as its default, become Black (the user's decision, aspect_research REPORT stage 1 / 4); then the marker.
+// After it an Ambient there is a deliberate hidden choice and is kept. A failed write: no marker (tried again next start).
+static void MwSidesMigrate(void)
+{
+    static const char *const kKeys[2] = { "MenuSides", "CutsceneSides" };
+    char b[32];
+    int i, known, marker, failed = 0, to;
+    if (g_iniFallback) return;
+    marker = GetPrivateProfileIntA("Window", "WideSidesV", 0, g_iniPath);
+    if (marker >= MW_SIDES_MARKER) return;
+    for (i = 0; i < 2; ++i) {
+        GetPrivateProfileStringA("Window", kKeys[i], "", b, sizeof b, g_iniPath);
+        if (!MwSidesMigrates(marker, MwSidesParse(b, &known)) || !known) continue;
+        to = MwSidesMigrateTo(i == 0);  // v3.63 WA363: MenuSides -> WideArt (the new default), CutsceneSides -> Black
+        if (WritePrivateProfileStringA("Window", kKeys[i], kMwSidesIni[to], g_iniPath))
+            Log("settings: [Window] %s=%s (v3.62's default) is now %s: %s (Ambient stays a hidden value)", kKeys[i], b,  // v3.63 WA363
+                kMwSidesIni[to], to == MW_SIDES_WIDEART ? "each picture's Wide Art beside it, black where it has none"
+                                                        : "plain black beside a cut-scene narrower than the screen");
+        else
+            failed = 1, Log("settings: [Window] %s=%s could not be changed to %s (error %lu)", kKeys[i], b, kMwSidesIni[to],
+                            GetLastError());
+    }
+    if (!failed) WritePrivateProfileStringA("Window", "WideSidesV", "363", g_iniPath);
+}
+
 // Settings (after MenuPillars is read)
 static void MwReadIni(void)
 {
     char b[32];
     int known;
+    MwSidesMigrate();  // v3.63 WS363: before both keys are read (widescreen.inc reads CutsceneSides later, in WsInstall)
     IniStr("Window", "MenuSides", b, sizeof b);
     g_mwSides = MwSidesParse(b, &known);
-    if (!known) Log("menus wide: [Window] MenuSides=%s is not Ambient or Black: Ambient", b);
+    if (!known) Log("menus wide: [Window] MenuSides=%s is not WideArt, Black or Ambient: WideArt", b);  // v3.63 WS363: Black  // v3.63 WA363: WideArt
+    WartReadIni();  // v3.63 WA363: [Window] WideArtFolder / WideArtClip (hidden)
     if (g_iniFallback) b[0] = 0;
     else GetPrivateProfileStringA("Window", "MenuBackdrop", "", b, sizeof b, g_iniPath);
     g_mwBack = MwBackParse(b, &known);
@@ -312,9 +347,12 @@ static void MwInstallLine(void)
         return;
     }
     Log("menus wide: sides beside full-screen pictures: %s ([Window] MenuSides=%s)%s; the title / Options backdrop: %s "
-        "([Window] MenuBackdrop=%s)", g_mwSides == MW_SIDES_AMBIENT ? "Ambient (the picture's edge, mirrored and darkened)" : "Black",
+        "([Window] MenuBackdrop=%s)", g_mwSides == MW_SIDES_AMBIENT ? "Ambient (the picture's edge, mirrored and darkened)"
+        : g_mwSides == MW_SIDES_WIDEART ? "Wide Art (each picture's own wider art from the pack; black where it has none)"  // v3.63 WA363
+        : "Black",
         kMwSidesIni[g_mwSides], g_spr40Tramp && g_flushTramp ? "" : " -- not available (sprite draw or flush not hooked)",
         g_mwBack == MW_BACK_SIDES ? "4:3 with these sides" : "stretched to the full width (v3.61)",
         g_mwBack == MW_BACK_SIDES ? "Sides" : "Stretch");
 }
+#include "wideart.inc"  // v3.63 WA363: Wide Art (the loader and the 4:3 clip)
 // ================================================================ v3.62 MN362 (end)

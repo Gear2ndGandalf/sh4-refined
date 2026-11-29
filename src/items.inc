@@ -773,15 +773,21 @@ static void __cdecl SparkleFrame(void)
     LhFrameEnd();   // v3.33 LOG333 (W7): frame times, room lines, framework checks (loghealth.inc)
 }
 
+// v3.63 HW363: the HUD is called (was a tail jmp) so hudbox.inc's g_hwIn marks the game's HUD call: SH4WM_Scale2D answers
+// the HUD box's S / B to Playable Eileen's health plus and ring only inside it (the stack and registers as before: cdecl,
+// no arguments; `mov` leaves the flags alone)
 static __declspec(naked) void hkHudSparkle(void)  // 4EFBFD: was `call 4F4A20` (the HUD)
 {
     __asm {
         pushad
         pushfd
         call SparkleFrame
+        call HwHudBegin              // v3.63 HW363: g_hwIn = 1 (and Playable Eileen's [HUD] Aspect, every 2 s)
         popfd
         popad
-        jmp dword ptr [g_spHudFn]
+        call dword ptr [g_spHudFn]   // v3.63 HW363: the HUD 0x4F4A20 (was jmp)
+        mov dword ptr [g_hwIn], 0    // v3.63 HW363: the export answers S again
+        ret
     }
 }
 

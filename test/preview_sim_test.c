@@ -110,9 +110,9 @@ static void TestPage(void)
     CHECK(!PvF7Shows(PVM_OFF, PVB_OFF) && !PvF7Shows(PVM_OFF, PVB_STOCKPIC) && !PvF7Shows(PVM_STOCK, PVB_PAUSE),
           "v3.60: Off never; a pause's own scene never");
     // the stock file is never F7's
-    CHECK(PvSamePath("G:\\Games\\SH4\\SH4Refined_preview_stock.dds", "g:/games/sh4/sh4refined_PREVIEW_stock.DDS"), "the same path, case / slash blind");
-    CHECK(!PvSamePath("G:\\Games\\SH4\\preview.dds", "G:\\Games\\SH4\\SH4Refined_preview_stock.dds") && !PvSamePath("", "") &&
-          !PvSamePath(NULL, "x") && !PvSamePath("G:\\a.dds", "G:\\a.dds.tmp"), "other paths differ (also a prefix, empty, NULL)");
+    CHECK(PvSamePath("D:\\Games\\SH4\\SH4Refined_preview_stock.dds", "d:/games/sh4/sh4refined_PREVIEW_stock.DDS"), "the same path, case / slash blind");
+    CHECK(!PvSamePath("D:\\Games\\SH4\\preview.dds", "D:\\Games\\SH4\\SH4Refined_preview_stock.dds") && !PvSamePath("", "") &&
+          !PvSamePath(NULL, "x") && !PvSamePath("D:\\a.dds", "D:\\a.dds.tmp"), "other paths differ (also a prefix, empty, NULL)");
     memset(&p, 0, sizeof p);
     p.thermal = 1, p.back = PVB_PAUSE, p.layersSeq = p.picSeq = 7, p.haveHeat = p.haveSpirit = 1;
     CHECK(PvPageLayer(&p) == PVP_PAUSE_HEAT, "Thermal over this pause: the heat layer");
@@ -577,9 +577,9 @@ static void TestLayerFile359(void)
         CHECK(PvlPicStamp(hdr, 128, &sw, &sh) == stamp && PvlRd32(hdr + 32) == PVL_PIC_TAG, "v3.59: F7's picture carries its stamp");
         CHECK(PvlPicStamp(hdr, 100, &sw, &sh) == 0 && PvlPicStamp(NULL, 128, &sw, &sh) == 0, "v3.59: a short header: no stamp");
     }
-    CHECK(PvlPath("G:\\Games\\SH4\\SH4Refined_preview_stock.dds", PVLK_HEAT, p, sizeof p) && !strcmp(p, "G:\\Games\\SH4\\SH4Refined_preview_stock.heat"),
+    CHECK(PvlPath("D:\\Games\\SH4\\SH4Refined_preview_stock.dds", PVLK_HEAT, p, sizeof p) && !strcmp(p, "D:\\Games\\SH4\\SH4Refined_preview_stock.heat"),
           "v3.59: the stock picture's heat file (%s)", p);
-    CHECK(PvlPath("G:\\Games\\SH4\\preview.DDS", PVLK_SPIRIT, p, sizeof p) && !strcmp(p, "G:\\Games\\SH4\\preview.spirit"), "v3.59: .DDS any case (%s)", p);
+    CHECK(PvlPath("D:\\Games\\SH4\\preview.DDS", PVLK_SPIRIT, p, sizeof p) && !strcmp(p, "D:\\Games\\SH4\\preview.spirit"), "v3.59: .DDS any case (%s)", p);
     CHECK(PvlPath("C:\\a.b\\pic", PVLK_HEAT, p, sizeof p) && !strcmp(p, "C:\\a.b\\pic.heat"), "v3.59: no extension: appended (%s)", p);
     CHECK(PvlPath("C:\\x\\pic.png", PVLK_HEAT, p, sizeof p) && !strcmp(p, "C:\\x\\pic.png.heat"), "v3.59: another extension kept (%s)", p);
     CHECK(!PvlPath("C:\\x\\pic.dds", PVLK_HEAT, p, 12) && !PvlPath("", PVLK_HEAT, p, sizeof p) && !PvlPath("a.dds", 0, p, sizeof p),
@@ -852,7 +852,7 @@ static void TestCold361(void)
         if (!mask[i] && dec[i] != 0u) a0 = 0;
     }
     CHECK(a0 && a1, "v3.61: the page's texture: opaque fill where the ghost was, alpha 0 elsewhere (the picture shows)");
-    CHECK(PvlPath("G:\\SH4\\SH4Refined_preview_stock.dds", PVLK_COLD, p, sizeof p) && !strcmp(p, "G:\\SH4\\SH4Refined_preview_stock.cold"),
+    CHECK(PvlPath("D:\\SH4\\SH4Refined_preview_stock.dds", PVLK_COLD, p, sizeof p) && !strcmp(p, "D:\\SH4\\SH4Refined_preview_stock.cold"),
           "v3.61: the cold file's name (%s)", p);
     CHECK(PvlKindOk(PVLK_COLD) && !PvlKindOk(0) && !PvlKindOk(4) && !strcmp(kPvlKind[PVLK_COLD], "cold") && PVL_SET_N == 4, "v3.61: kinds");
     // no ghost: nothing replaced; a ghost over the whole picture: mid grey (no side to sample), never black

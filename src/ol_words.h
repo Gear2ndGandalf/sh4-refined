@@ -60,11 +60,11 @@
 #define OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS      "Black Bars"  /* Display / Cut-scene View */
 #define OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS     "Black Bars: wider than 4:3, with black bars."  /* Display / Cut-scene View / Black Bars */
 #define OLW_DISPLAY_WIDE_SIDES_L                     "Wide Sides"  /* Display / Wide Sides */
-#define OLW_DISPLAY_WIDE_SIDES_D                     "Fills the sides of narrower cut-scenes and menus."  /* Display / Wide Sides */
-#define OLW_DISPLAY_WIDE_SIDES_V_AMBIENT             "Ambient"  /* Display / Wide Sides */
-#define OLW_DISPLAY_WIDE_SIDES_VD_AMBIENT            "Ambient: a soft, dark glow of the picture's edges."  /* Display / Wide Sides / Ambient */
+#define OLW_DISPLAY_WIDE_SIDES_D                     "Beside menus and pictures; cut-scenes stay black."  /* Display / Wide Sides */
+#define OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART            "Wide Art"  /* Display / Wide Sides */
+#define OLW_DISPLAY_WIDE_SIDES_VD_WIDE_ART           "Wide Art: more of each picture's own art."  /* Display / Wide Sides / Wide Art */
 #define OLW_DISPLAY_WIDE_SIDES_V_BLACK               "Black"  /* Display / Wide Sides */
-#define OLW_DISPLAY_WIDE_SIDES_VD_BLACK              "Black: plain black sides."  /* Display / Wide Sides / Black */
+#define OLW_DISPLAY_WIDE_SIDES_VD_BLACK              "Black: plain black beside every picture."  /* Display / Wide Sides / Black */
 #define OLW_DISPLAY_RENDERER_L                       "Renderer"  /* Display / Renderer */
 #define OLW_DISPLAY_RENDERER_D                       "How the game draws. Next start."  /* Display / Renderer */
 #define OLW_DISPLAY_RENDERER_V_DIRECT3D_11           "Direct3D 11"  /* Display / Renderer */
@@ -327,6 +327,14 @@
 #define OLW_INTERFACE_CURSE_METER_VD_OFF             "Off: no ring."  /* Interface / Curse Meter / Off */
 #define OLW_INTERFACE_CURSE_METER_V_ON               "On"  /* Interface / Curse Meter */
 #define OLW_INTERFACE_CURSE_METER_VD_ON              "On: a ring shows her curse."  /* Interface / Curse Meter / On */
+#define OLW_INTERFACE_HUD_WIDTH_L                    "HUD Width"  /* Interface / HUD Width */
+#define OLW_INTERFACE_HUD_WIDTH_D                    "Where the HUD sits on a wide screen."  /* Interface / HUD Width */
+#define OLW_INTERFACE_HUD_WIDTH_V_4_3                "4:3"  /* Interface / HUD Width */
+#define OLW_INTERFACE_HUD_WIDTH_VD_4_3               "4:3: in the 4:3 middle, as the menus."  /* Interface / HUD Width / 4:3 */
+#define OLW_INTERFACE_HUD_WIDTH_V_16_9               "16:9"  /* Interface / HUD Width */
+#define OLW_INTERFACE_HUD_WIDTH_VD_16_9              "16:9: at the sides of a 16:9 area."  /* Interface / HUD Width / 16:9 */
+#define OLW_INTERFACE_HUD_WIDTH_V_FULL               "Full"  /* Interface / HUD Width */
+#define OLW_INTERFACE_HUD_WIDTH_VD_FULL              "Full: at the edges of the screen."  /* Interface / HUD Width / Full */
 #define OLW_INTERFACE_MENU_FONT_L                    "Menu Font"  /* Interface / Menu Font */
 #define OLW_INTERFACE_MENU_FONT_D                    "The menus' and subtitles' font."  /* Interface / Menu Font */
 #define OLW_INTERFACE_MENU_FONT_V_STOCK              "Stock"  /* Interface / Menu Font */
@@ -1167,8 +1175,8 @@
     X('D', OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS") \
     X('L', OLW_DISPLAY_WIDE_SIDES_L, "OLW_DISPLAY_WIDE_SIDES_L") \
     X('D', OLW_DISPLAY_WIDE_SIDES_D, "OLW_DISPLAY_WIDE_SIDES_D") \
-    X('V', OLW_DISPLAY_WIDE_SIDES_V_AMBIENT, "OLW_DISPLAY_WIDE_SIDES_V_AMBIENT") \
-    X('D', OLW_DISPLAY_WIDE_SIDES_VD_AMBIENT, "OLW_DISPLAY_WIDE_SIDES_VD_AMBIENT") \
+    X('V', OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART, "OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART") \
+    X('D', OLW_DISPLAY_WIDE_SIDES_VD_WIDE_ART, "OLW_DISPLAY_WIDE_SIDES_VD_WIDE_ART") \
     X('V', OLW_DISPLAY_WIDE_SIDES_V_BLACK, "OLW_DISPLAY_WIDE_SIDES_V_BLACK") \
     X('D', OLW_DISPLAY_WIDE_SIDES_VD_BLACK, "OLW_DISPLAY_WIDE_SIDES_VD_BLACK") \
     X('L', OLW_DISPLAY_RENDERER_L, "OLW_DISPLAY_RENDERER_L") \
@@ -1433,6 +1441,14 @@
     X('D', OLW_INTERFACE_CURSE_METER_VD_OFF, "OLW_INTERFACE_CURSE_METER_VD_OFF") \
     X('V', OLW_INTERFACE_CURSE_METER_V_ON, "OLW_INTERFACE_CURSE_METER_V_ON") \
     X('D', OLW_INTERFACE_CURSE_METER_VD_ON, "OLW_INTERFACE_CURSE_METER_VD_ON") \
+    X('L', OLW_INTERFACE_HUD_WIDTH_L, "OLW_INTERFACE_HUD_WIDTH_L") \
+    X('D', OLW_INTERFACE_HUD_WIDTH_D, "OLW_INTERFACE_HUD_WIDTH_D") \
+    X('V', OLW_INTERFACE_HUD_WIDTH_V_4_3, "OLW_INTERFACE_HUD_WIDTH_V_4_3") \
+    X('D', OLW_INTERFACE_HUD_WIDTH_VD_4_3, "OLW_INTERFACE_HUD_WIDTH_VD_4_3") \
+    X('V', OLW_INTERFACE_HUD_WIDTH_V_16_9, "OLW_INTERFACE_HUD_WIDTH_V_16_9") \
+    X('D', OLW_INTERFACE_HUD_WIDTH_VD_16_9, "OLW_INTERFACE_HUD_WIDTH_VD_16_9") \
+    X('V', OLW_INTERFACE_HUD_WIDTH_V_FULL, "OLW_INTERFACE_HUD_WIDTH_V_FULL") \
+    X('D', OLW_INTERFACE_HUD_WIDTH_VD_FULL, "OLW_INTERFACE_HUD_WIDTH_VD_FULL") \
     X('L', OLW_INTERFACE_MENU_FONT_L, "OLW_INTERFACE_MENU_FONT_L") \
     X('D', OLW_INTERFACE_MENU_FONT_D, "OLW_INTERFACE_MENU_FONT_D") \
     X('V', OLW_INTERFACE_MENU_FONT_V_STOCK, "OLW_INTERFACE_MENU_FONT_V_STOCK") \
@@ -2219,6 +2235,7 @@
 // own; a value outside a map shows as it is written
 enum {
     OLM_DISPLAY_CUT_SCENE_VIEW,  /* Display > Cut-scene View: [Window] CutsceneView (Vanilla or Wide; also 1 / 0) */
+    OLM_DISPLAY_WIDE_SIDES,  /* Display > Wide Sides: [Window] MenuSides (WideArt, default, Black, or the hidden Ambient; also 1 / 0; v3.62's Ambient default moves to WideArt once, marker [Window] WideSidesV=363; hidden [Window] WideArtFolder, WideArtClip). [Window] CutsceneSides is read on its own: Black, or the hidden Ambient */
     OLM_CONTROLS_DEFAULT_SPEED,  /* Controls > Default Speed: cfg+0x18 */
     OLM_CAMERA_CAMERA,  /* Controls > Camera > Camera: [Camera] Enable */
     OLM_ROOM302_INVERT_LOOK,  /* Controls > Room 302 > Invert Look: cfg+0x16 */
@@ -2336,6 +2353,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("interface", "Item Icons", 'v', "") \
     X("interface", "Enemy Health", 'v', "") \
     X("interface", "Curse Meter", 'v', "") \
+    X("interface", "HUD Width", 'v', "") \
     X("interface", "Menu Font", 'v', "") \
     X("interface", "Start-Up", 'v', "") \
     X("interface", "Pause Menu", 'f', "pause") \
@@ -2444,7 +2462,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_180, OLW_DISPLAY_FRAME_RATE_VD_180) \
     X("display", "Cut-scene View", OLW_DISPLAY_CUT_SCENE_VIEW_D, OLW_DISPLAY_CUT_SCENE_VIEW_V_NO_BARS, OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS) \
     X("display", "Cut-scene View", OLW_DISPLAY_CUT_SCENE_VIEW_D, OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS, OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS) \
-    X("display", "Wide Sides", OLW_DISPLAY_WIDE_SIDES_D, OLW_DISPLAY_WIDE_SIDES_V_AMBIENT, OLW_DISPLAY_WIDE_SIDES_VD_AMBIENT) \
+    X("display", "Wide Sides", OLW_DISPLAY_WIDE_SIDES_D, OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART, OLW_DISPLAY_WIDE_SIDES_VD_WIDE_ART) \
     X("display", "Wide Sides", OLW_DISPLAY_WIDE_SIDES_D, OLW_DISPLAY_WIDE_SIDES_V_BLACK, OLW_DISPLAY_WIDE_SIDES_VD_BLACK) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_DIRECT3D_11, OLW_DISPLAY_RENDERER_VD_DIRECT3D_11) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_DIRECT3D_12, OLW_DISPLAY_RENDERER_VD_DIRECT3D_12) \
@@ -2497,6 +2515,9 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("interface", "Enemy Health", OLW_INTERFACE_ENEMY_HEALTH_D, OLW_INTERFACE_ENEMY_HEALTH_V_ALL_NEAR, OLW_INTERFACE_ENEMY_HEALTH_VD_ALL_NEAR) \
     X("interface", "Curse Meter", OLW_INTERFACE_CURSE_METER_D, OLW_INTERFACE_CURSE_METER_V_OFF, OLW_INTERFACE_CURSE_METER_VD_OFF) \
     X("interface", "Curse Meter", OLW_INTERFACE_CURSE_METER_D, OLW_INTERFACE_CURSE_METER_V_ON, OLW_INTERFACE_CURSE_METER_VD_ON) \
+    X("interface", "HUD Width", OLW_INTERFACE_HUD_WIDTH_D, OLW_INTERFACE_HUD_WIDTH_V_4_3, OLW_INTERFACE_HUD_WIDTH_VD_4_3) \
+    X("interface", "HUD Width", OLW_INTERFACE_HUD_WIDTH_D, OLW_INTERFACE_HUD_WIDTH_V_16_9, OLW_INTERFACE_HUD_WIDTH_VD_16_9) \
+    X("interface", "HUD Width", OLW_INTERFACE_HUD_WIDTH_D, OLW_INTERFACE_HUD_WIDTH_V_FULL, OLW_INTERFACE_HUD_WIDTH_VD_FULL) \
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_STOCK, OLW_INTERFACE_MENU_FONT_VD_STOCK) \
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_EB_GARAMOND, OLW_INTERFACE_MENU_FONT_VD_EB_GARAMOND) \
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_CORMORANT, OLW_INTERFACE_MENU_FONT_VD_CORMORANT) \
@@ -2749,6 +2770,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
 static const OlMapEntry kOlMap[] = {
     { OLM_DISPLAY_CUT_SCENE_VIEW, "Vanilla", "No Bars" },
     { OLM_DISPLAY_CUT_SCENE_VIEW, "Wide", "Black Bars" },
+    { OLM_DISPLAY_WIDE_SIDES, "WideArt", "Wide Art" },
     { OLM_CONTROLS_DEFAULT_SPEED, "0", "Walk" },
     { OLM_CONTROLS_DEFAULT_SPEED, "1", "Run" },
     { OLM_CAMERA_CAMERA, "0", "Game" },

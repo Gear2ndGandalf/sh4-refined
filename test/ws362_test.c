@@ -52,18 +52,19 @@ static void TestParse(void)
     CHECK(WsCutParse("Vanilla Frame", &known) == WS_CUT_VANILLA && known && WsCutParse("Wide + Bars", &known) == WS_CUT_WIDE && known,
           "CutsceneView: v3.61's screen words still read");
     CHECK(!strcmp(kWsCutIni[WS_CUT_VANILLA], "Vanilla") && !strcmp(kWsCutIni[WS_CUT_WIDE], "Wide"), "CutsceneView: the ini words stay");
-    CHECK(WsSidesParse("", &known) == WS_SIDES_AMBIENT && known, "CutsceneSides: empty = Ambient");
+    CHECK(WsSidesParse("", &known) == WS_SIDES_BLACK && known, "CutsceneSides: empty = Black (v3.63 WS363: was Ambient)");
     CHECK(WsSidesParse("Ambient", &known) == WS_SIDES_AMBIENT && known && WsSidesParse("ambient\r\n", &known) == WS_SIDES_AMBIENT && known,
           "CutsceneSides: Ambient");
     CHECK(WsSidesParse("1", &known) == WS_SIDES_AMBIENT && known && WsSidesParse("On", &known) == WS_SIDES_AMBIENT && known, "CutsceneSides: 1 / On");
     CHECK(WsSidesParse("Black", &known) == WS_SIDES_BLACK && known && WsSidesParse("0", &known) == WS_SIDES_BLACK && known &&
           WsSidesParse("OFF", &known) == WS_SIDES_BLACK && known, "CutsceneSides: Black / 0 / Off");
-    CHECK(WsSidesParse("Blur", &known) == WS_SIDES_AMBIENT && !known, "CutsceneSides: another word = Ambient, not known");
+    CHECK(WsSidesParse("Blur", &known) == WS_SIDES_BLACK && !known, "CutsceneSides: another word = Black, not known (v3.63 WS363)");
     CHECK(!strcmp(kWsSidesIni[WS_SIDES_AMBIENT], "Ambient") && !strcmp(kWsSidesIni[WS_SIDES_BLACK], "Black"), "CutsceneSides: the words written");
-    CHECK(WsPanParse("", &known) == WS_PAN_FULL && known && WsPanParse("Full", &known) == WS_PAN_FULL && known &&
-          WsPanParse("1", &known) == WS_PAN_FULL && known, "WindowViewPan: Full");
+    CHECK(WsPanParse("Full", &known) == WS_PAN_FULL && known && WsPanParse("1", &known) == WS_PAN_FULL && known,
+          "WindowViewPan: Full");  // v3.63 WP363: empty is Stretch now (test\wp363_test.c)
     CHECK(WsPanParse("Frame", &known) == WS_PAN_FRAME && known && WsPanParse("0", &known) == WS_PAN_FRAME && known, "WindowViewPan: Frame");
-    CHECK(WsPanParse("Held", &known) == WS_PAN_FULL && !known, "WindowViewPan: another word = Full, not known");
+    CHECK(WsPanParse("", &known) == WS_PAN_STRETCH && known && WsPanParse("Held", &known) == WS_PAN_STRETCH && !known,
+          "WindowViewPan: empty = Stretch, another word = Stretch, not known");  // v3.63 WP363 (was Full)
 }
 
 // pixel-centre helpers: the first and one-past-last pixel whose centre (i + 0.5) lies in [a, b)

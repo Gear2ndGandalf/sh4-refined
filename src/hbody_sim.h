@@ -303,6 +303,38 @@ static int HyHideWhy(const HyHideIn *in)
     return HYH_SHOW;
 }
 
+// ---------------------------------------------------------------- v3.63 HB363: the cameras camPush handed on
+// The frame (0x4EF980, list 0x62BC78): 0x4EF7C0 first copies the pushed camera 0xFD5B00 to the drawn camera 0xFD5AC0;
+// then 0x4EF880 runs the task groups 4, 8, 0x10, 2, 0x40. The Room 302 camera task is group 4 (room init 0x4F0AC0:
+// SystemTaskSetGroup(task, 4); 0x4FF900 -> 0x500C10 -> 0x4FFB90, whose 0x4FFBB3 is camPush), the player kind 1 group 8
+// (ActorRecordAlloc), so afterUpdate (0x52E098) runs after this frame's push and sees the drawn camera of the push
+// before it. v3.62 compared the drawn eye with the newest push only: every frame he moved (or the bob or a turn moved the
+// eye) by more than 1 unit, the body hid as "a scene camera" (and the near plane went back to 50): the flicker of his
+// body and of Room 302 (the user's 2026-11-29 QA 1). Now the drawn eye may be any of the last HY_PUSH_N pushes (as
+// Playable Eileen's FpCleanCamera ring: "FpPose runs a tick after the push it draws").
+#define HY_PUSH_N 4
+typedef struct {
+    float eye[HY_PUSH_N][3];  // the eyes handed on, newest at (n - 1) % HY_PUSH_N
+    unsigned n;               // pushes recorded since the build
+} HyPushRing;
+static void HyPushAdd(HyPushRing *r, const float *eye)
+{
+    float *e = r->eye[r->n % HY_PUSH_N];
+    e[0] = eye[0], e[1] = eye[1], e[2] = eye[2];
+    ++r->n;
+}
+// How many pushes back the eye is (0 = the newest, 1 = the one before, ...), -1 = none of the recorded ones within tol
+// on each axis (a NaN never matches)
+static int HyPushAge(const HyPushRing *r, const float *eye, float tol)
+{
+    unsigned k;
+    for (k = 0; k < HY_PUSH_N && k < r->n; ++k) {
+        const float *e = r->eye[(r->n - 1u - k) % HY_PUSH_N];
+        if (fabsf(eye[0] - e[0]) <= tol && fabsf(eye[1] - e[1]) <= tol && fabsf(eye[2] - e[2]) <= tol) return (int)k;
+    }
+    return -1;
+}
+
 // ---------------------------------------------------------------- the near plane (PE FpNearApply / FpNearRestore)
 // The rule: set ours while the body shows; restore the saved value only if the current one is still ours (a scene that
 // set its own keeps it), and never save our own older value as the one to restore.

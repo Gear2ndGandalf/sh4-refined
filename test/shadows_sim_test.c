@@ -894,7 +894,7 @@ static void TestNs352(void)
 
 // v3.58 GX358: the stock Realtime Shadow Off (ShStockOffKeeps / ShStockDraws) against the stock exe: both readers of
 // cfg+0x19 and both room lists, parsed from SH4Decomp's orig\sh4.exe (skipped with a note when the file is not there)
-#define GX_EXE "sh4.exe"  /* a copy of your stock GOG v7 exe */
+#define GX_EXE "sh4.exe"
 static unsigned char *g_gxExe;
 static long g_gxLen;
 static unsigned g_gxTextVa, g_gxTextRaw, g_gxTextSize;

@@ -218,7 +218,7 @@ def scan(img):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--exe', default=r'C:/ClaudeCode/CModding/SH4Decomp/orig/sh4.exe')
+    ap.add_argument('--exe', default='sh4.exe')
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--header', action='store_true')
     ap.add_argument('--summary', action='store_true')

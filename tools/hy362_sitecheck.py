@@ -2,7 +2,7 @@
   python tools/hy362_sitecheck.py [exe]   -> prints each site, its bytes, OK / MISMATCH; exit 1 on a mismatch."""
 import hashlib, struct, sys
 
-EXE = sys.argv[1] if len(sys.argv) > 1 else 'sh4.exe'
+EXE = sys.argv[1] if len(sys.argv) > 1 else 'sh4.exe'  # a copy of your stock GOG v7 exe
 SITES = [  # (va, stock bytes, what) -- the same list as src/hbody.inc kHyNativeSites
     (0x4F34A6, 'e8b5900100', 'stage list loader 0x4F3460: call 0x50C560 (edi = stage)'),
     (0x52E098, 'e8f3480000', 'Room 302 player update: call 0x532990'),

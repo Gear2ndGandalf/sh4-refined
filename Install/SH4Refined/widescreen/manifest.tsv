@@ -1,0 +1,4 @@
+# SH4 Refined Wide Art pack (staging/v363_feedback/w7_wideart/PACK_FORMAT.md); made by tools/wideart_pack.py
+format	1
+key	name	art_w	centre_x0	centre_w	rows	orig_w	orig_h
+a42d8d319a17db0b	option	1366	427	512	448	512	512

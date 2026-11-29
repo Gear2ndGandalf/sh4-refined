@@ -47,6 +47,8 @@
 //    post) the post's outer band (WS_LOOK_BAND canvas units, the frame's own pixels on the screen) is drawn on past its
 //    end, mirrored tile by tile, slightly darker outward: the window's opening is untouched (the 2D frame and the
 //    street behind it are drawn as before), so the view through it is the 4:3 view at every yaw.
+//    v3.63 WP363: WindowViewPan = Stretch is the new default (winpanes_sim.h: the glass wider, one post at each screen
+//    edge at the pan ends); Full (above) is what a Stretch frame falls back to when a check fails.
 #ifndef WS_SIM_H
 #define WS_SIM_H
 
@@ -230,26 +232,31 @@ static int WsLookSides(int w, float S, float yaw, int *left, int *right)
 // ---------------------------------------------------------------- 4. v3.62 WS362: the cut-scene sides
 enum { WS_SIDES_AMBIENT = 0, WS_SIDES_BLACK = 1, WS_SIDES_N = 2 };       // the row's order (Ambient first, the default)
 static const char *const kWsSidesIni[WS_SIDES_N] = { "Ambient", "Black" };  // [Window] CutsceneSides
-// [Window] CutsceneSides: Ambient / Black (also 1 / 0, On / Off); empty = Ambient; *known = 0 for any other text (Ambient)
+// [Window] CutsceneSides: Ambient / Black (also 1 / 0, On / Off); empty = Black; *known = 0 for any other text (Black)
+// v3.63 WS363 (aspect_research REPORT stage 4, the user 2026-11-29): the default is Black (was Ambient), Ambient hidden
 static int WsSidesParse(const char *s, int *known)
 {
     *known = 1;
-    if (!s || !*s || WsSame(s, "Ambient") || WsSame(s, "1") || WsSame(s, "On")) return WS_SIDES_AMBIENT;
+    if (!s || !*s) return WS_SIDES_BLACK;  // v3.63 WS363: was Ambient
+    if (WsSame(s, "Ambient") || WsSame(s, "1") || WsSame(s, "On")) return WS_SIDES_AMBIENT;
     if (WsSame(s, "Black") || WsSame(s, "0") || WsSame(s, "Off")) return WS_SIDES_BLACK;
     *known = 0;
-    return WS_SIDES_AMBIENT;
+    return WS_SIDES_BLACK;  // v3.63 WS363: was Ambient
 }
-enum { WS_PAN_FULL = 0, WS_PAN_FRAME = 1, WS_PAN_N = 2 };
-static const char *const kWsPanIni[WS_PAN_N] = { "Full", "Frame" };   // hidden [Window] WindowViewPan
-// hidden [Window] WindowViewPan: Full (default: the stock +-1, the frame drawn on past its end) / Frame (v3.61: the pan
-// held so the frame covers the screen); empty = Full; *known = 0 for any other text (Full)
+enum { WS_PAN_FULL = 0, WS_PAN_FRAME = 1, WS_PAN_STRETCH = 2, WS_PAN_N = 3 };  // v3.63 WP363: + Stretch
+static const char *const kWsPanIni[WS_PAN_N] = { "Full", "Frame", "Stretch" };   // hidden [Window] WindowViewPan
+// hidden [Window] WindowViewPan: Stretch (v3.63 WP363, default: the stock +-1, the window's glass wider so its posts
+// reach the screen's edges at the pan ends; winpanes_sim.h) / Full (v3.62: the stock +-1, the frame drawn on past its
+// end) / Frame (v3.61: the pan held so the frame covers the screen); empty = Stretch; *known = 0 for any other text
+// (Stretch). v3.62's words still read as they did (Full / 1, Frame / 0).
 static int WsPanParse(const char *s, int *known)
 {
     *known = 1;
-    if (!s || !*s || WsSame(s, "Full") || WsSame(s, "1")) return WS_PAN_FULL;
+    if (!s || !*s || WsSame(s, "Stretch") || WsSame(s, "Stretch Panes") || WsSame(s, "2")) return WS_PAN_STRETCH;  // v3.63 WP363
+    if (WsSame(s, "Full") || WsSame(s, "1")) return WS_PAN_FULL;
     if (WsSame(s, "Frame") || WsSame(s, "0")) return WS_PAN_FRAME;
     *known = 0;
-    return WS_PAN_FULL;
+    return WS_PAN_STRETCH;  // v3.63 WP363: the default (was Full)
 }
 
 #define WS_AMB_REF_H 1080.0f    // the px sizes below are at 1080 lines (scaled by h / 1080)

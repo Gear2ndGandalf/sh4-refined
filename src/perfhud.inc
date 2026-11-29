@@ -231,7 +231,7 @@ static void PerfQuad(int *nv, float x, float y, float w, float h, DWORD argb)
 // with SH4PE_Patches is loaded and its Style is not Original) or the stock gauge. Decided again only when the back buffer's
 // size, the 2D squeeze S, Playable Eileen's presence or its ini's write time changes (those two looked at every 2 s), so
 // the readout never jumps between frames.
-static struct { int ok, W, H, pe, hud, where; float S, bx, by; FILETIME ini; } g_perfPl;
+static struct { int ok, W, H, pe, hud, where; float S, bx, by; FILETIME ini; float hs, gdx; } g_perfPl;  // v3.63 HW363: + hs, gdx
 static DWORD g_perfPlTick;
 static int g_perfPlPe;
 static FILETIME g_perfPlIni;
@@ -247,6 +247,9 @@ static void PerfPlaceCheck(int W, int H)
 {
     const DWORD now = GetTickCount();
     const float S = SH4WM_Scale2D();
+    // v3.63 HW363: where the health HUD is now (HUD Width): Playable Eileen's plus as PE draws it inside the HUD call (its
+    // squeeze S / B), the stock gauge moved left by D; the cache key is that squeeze, so a HUD Width change decides again
+    const float Shud = HwExportS(HwPeMode(), S), gdx = HwSideDx(-1, HwMode(), S) * (float)W / (512.0f * (S > 1.001f ? S : 1.0f));
     PerfBox box;
     char style[32], asp[32];
     float X = 24.0f, Y = 24.0f, sc = 1.0f, aspect = 0.0f;
@@ -260,7 +263,7 @@ static void PerfPlaceCheck(int W, int H)
         if (g_perfPlPe && GetFileAttributesExA(g_peIni, GetFileExInfoStandard, &a)) g_perfPlIni = a.ftLastWriteTime;
     }
     if (g_perfPl.ok && g_perfPl.W == W && g_perfPl.H == H && g_perfPl.S == S && g_perfPl.pe == g_perfPlPe &&
-        !CompareFileTime(&g_perfPl.ini, &g_perfPlIni))
+        g_perfPl.hs == Shud && g_perfPl.gdx == gdx && !CompareFileTime(&g_perfPl.ini, &g_perfPlIni))  // v3.63 HW363: + the HUD box
         return;
     if (g_perfPlPe) {  // its [HUD] keys as PE reads them (Style New = Glass, Stock = Original; Aspect Auto / Stock / a number)
         GetPrivateProfileStringA("HUD", "Style", "Glass", style, sizeof style, g_peIni);
@@ -269,9 +272,12 @@ static void PerfPlaceCheck(int W, int H)
         GetPrivateProfileStringA("HUD", "Aspect", "Auto", asp, sizeof asp, g_peIni);
         aspect = !_strnicmp(asp, "Stock", 5) ? 0.892857f : (float)atof(asp);
     }
-    box = hud ? PerfPeHudBox((float)W, (float)H, S, X, Y, sc, aspect) : PerfStockGaugeBox((float)W, (float)H, S);
+    box = hud ? PerfPeHudBox((float)W, (float)H, aspect > 0.1f ? S : Shud, X, Y, sc, aspect)  // v3.63 HW363: Shud (PE follows only with Auto)
+              : PerfStockGaugeBox((float)W, (float)H, S);
+    if (!hud) box.x0 += gdx, box.x1 += gdx;  // v3.63 HW363: the stock gauge moved with the HUD box
     g_perfPl.where = PerfPlace((float)W, (float)H, &box, &g_perfPl.bx, &g_perfPl.by);
     g_perfPl.ok = 1, g_perfPl.W = W, g_perfPl.H = H, g_perfPl.S = S, g_perfPl.pe = g_perfPlPe, g_perfPl.hud = hud;
+    g_perfPl.hs = Shud, g_perfPl.gdx = gdx;  // v3.63 HW363
     g_perfPl.ini = g_perfPlIni;
     {
         static const char *const kAt[4] = { "at the top-left corner, clear of", "under", "right of", "at the top-left corner, over" };

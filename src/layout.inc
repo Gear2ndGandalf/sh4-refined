@@ -309,6 +309,7 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_HB_DOWN: *a = HyIn4; break;
     case OLS_HB_NEAR: *a = HyIn5; break;
     case OLS_CUTSIDES: *a = WsSidesIn; break;  // v3.62 WS362: Display > Cut-scene Sides (widescreen.inc, the Presentation origin page)
+    case OLS_HUDW: *a = HwIn; break;  // v3.63 HW363: Interface > HUD Width (hudbox.inc, the Presentation origin page)
     }
 }
 static int OlFindSrc(int s, int *op, int *orow)  // the origin record of source s (first match over the origin pages)

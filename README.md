@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.62.0 (new, not yet tested in game; v3.61.0 was play-tested 2026-11-28: most items passed; see Versions below)**
+**Current version: v3.63.0 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
 
 SH4 Refined is a fan-made enhancement mod for the PC version of **Silent Hill 4: The Room** sold by GOG. It is a
 single `winmm.dll` that the game loads from its own folder: no loader, no installer and no changes to the game's exe
@@ -10,8 +10,10 @@ randomizer, all switched from new pages in the game's own Options menu and saved
 [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) renderer by Dege is included as well.
 
 > Unofficial fan mod. Not affiliated with or endorsed by Konami or GOG. You need your own copy of the game;
-> no game files are included in this repository. The one picture from the game, `Install\SH4Refined_preview_stock.dds`
-> (the backdrop of the Effects pages), is the author's own screenshot of it.
+> no other game files are included in this repository. Two pictures come from the game:
+> `Install\SH4Refined_preview_stock.dds` (the backdrop of the Effects pages) is the author's own screenshot of it, and
+> the Wide Art pack `Install\SH4Refined\widescreen\` (v3.63.0) holds the game's Options hallway picture, widened for
+> wide screens.
 
 ## Features at a glance
 
@@ -103,12 +105,12 @@ Every option, its ini key and its limits are described in [docs/FULL_README.md](
    `SILENT HILL 4.exe`) and say yes to replace.
 3. Start the game. The new rows and pages are in the game's Options (six pages: Display to Gameplay); `SH4Refined.ini` is written on the first start.
 
-To play without dgVoodoo2, copy only `winmm.dll`, the `fonts` folder and `SH4Refined_preview_stock.dds`. Details, the file list and uninstalling:
+To play without dgVoodoo2, copy only `winmm.dll`, the `fonts` and `SH4Refined` folders and the four `SH4Refined_preview_stock` files. Details, the file list and uninstalling:
 [INSTALL.md](INSTALL.md).
 
 ## Uninstall
 
-Close the game and delete `winmm.dll`, the `fonts` folder and `SH4Refined_preview_stock.dds` (plus `d3d9.dll`, `dgVoodoo.conf` and
+Close the game and delete `winmm.dll`, the `fonts` folder, `SH4Refined\widescreen\` and the `SH4Refined_preview_stock` files (plus `d3d9.dll`, `dgVoodoo.conf` and
 `dgVoodoo_variants\` if you installed the renderer). Your saves stay. See [INSTALL.md](INSTALL.md).
 
 ## Build from source
@@ -127,7 +129,12 @@ Python tools need Python 3 (some previews use NumPy, Pillow and SciPy). Build no
 ## Versions
 
 The current version is named at the top of this page. Every release, newest changes included, is described in the
-history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.62.0 answers the v3.61 play test: Henry's own
+history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.63.0 answers the v3.62 play test: bodies no
+longer sink into the floor in No Bars cut-scenes and the escalator scene is fixed (the No Bars lens shift now reaches
+rooms, props and shadows too); Henry's Room 302 body no longer flickers while he walks; the menus' sides are black or
+Wide Art (Display > Wide Sides; the art ships for the Options backdrop so far); Room 302's window gets Stretch Panes;
+a new Interface > HUD Width row (4:3 / 16:9 / Full); a fix for things popping in at the screen's edges; not yet
+play-tested. v3.62.0 answers the v3.61 play test: Henry's own
 first-person body in Room 302 (with Playable Eileen 1.26 or later, or without Playable Eileen); soft "ambient" sides
 instead of black for ultrawide cut-scenes and for every full-screen menu (Display > Wide Sides); Room 302's window
 with its full pan at every shape; the pause picture never stretched; the Monitor row following monitors plugged in
@@ -135,7 +142,9 @@ or out; clean cut-scene camera cuts and steady stairs for Henry at 60 to 180 fps
 preview; heat prints through see-through models and paused in menus; enemy bars hidden behind your character; new
 Spirit Vision looks for the Saint Medallion and the Holy Candle; a Spirit Vision key (G, or both strafe buttons)
 with Duration and Cooldown; followers that face you at doors and an unstick for wandering enemies; pinned ghost
-copies kept across rooms, worlds and saves; random types for story ghosts' copies; not yet play-tested. v3.61.0
+copies kept across rooms, worlds and saves; random types for story ghosts' copies; play-tested 2026-11-29: most items
+passed (sunk feet in cut-scenes, the escalator, Henry's Room 302 body flicker and Wide Sides on the Options page
+failed: fixed in v3.63.0). v3.61.0
 answers the v3.60 play test: a fix for a
 crash on a Quick Load with followers; widescreen cut-scenes that show the game's own picture between its black bars
 as large as the screen allows, with no bars and nothing beside the 4:3 frame (Display > Cut-scene View); Room 302's
@@ -204,4 +213,5 @@ licences of included third-party files: [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NO
 ## Licence
 
 SH4 Refined's own code and files: [MIT](LICENSE). Third-party files keep their own licences
-([THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)). Silent Hill is a trademark of Konami; no game assets are included.
+([THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)). Silent Hill is a trademark of Konami; no game assets are included except the two pictures named at the top
+of this page.

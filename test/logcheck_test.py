@@ -562,7 +562,7 @@ V349F3 = V333_END + """10:00:00.200 enemies: in (room load 004F0AF8, kill count 
 # v3.50 EF350: the value renamed Victims (its lines), followers kept at two saves, a load that finds them and their room
 # load's restore, a load with none, a restore refused, Enemy Pursuit's install line, a change, the lost-track door lines
 V350EF = V333_END + """10:00:00.200 enemies: in (room load 004F0AF8, kill count 00450DB0, bone pool 00419830, victims 00486199, room change 004F0A5A, save 00465438); EnemyCopies x2, EnemyFollow Victims, EnemyRevive Off, BonePool -1 (-1 Auto = 4096 while Copies or Follow is on), FollowMax 32
-10:00:00.201 enemies: followers across saves in (snapshot 004FC1A4, load 004FC6ED; side file G:\\Game\\save\\SH4Refined_follow.dat); Enemy Pursuit Normal (memory 10 s, doors away 2; Relentless = v3.49)
+10:00:00.201 enemies: followers across saves in (snapshot 004FC1A4, load 004FC6ED; side file D:\\Game\\save\\SH4Refined_follow.dat); Enemy Pursuit Normal (memory 10 s, doors away 2; Relentless = v3.49)
 10:00:01.000 enemies: Enemies Follow Victims: only the victims' ghosts follow you through doors (the story ghosts too, and their copies); monsters and their copies stay in their rooms (any left in other rooms go home at the next room load)
 10:00:02.000 enemies: Enemies Follow is Victims: 1 monster(s) left in other rooms went home (0 of them killed there: they stay dead)
 10:00:02.001 enemies: Enemies Follow is Victims: 2 monster copies that followed you are made in their own rooms again (ghost copies stay)
@@ -580,7 +580,7 @@ V350EF = V333_END + """10:00:00.200 enemies: in (room load 004F0AF8, kill count 
 10:01:05.000 gameplay: [Gameplay] EnemyPursuit read again: Relentless
 """
 # v3.51 EP351: Enemy Pursuit inside the room (pursuit_room.inc): the install line, the verbose give-ups, the rooms' lines
-V351EP = V333_END + """10:00:00.201 enemies: followers across saves in (snapshot 004FC1A4, load 004FC6ED; side file G:\\Game\\save\\SH4Refined_follow.dat); Enemy Pursuit Forgetful (memory 4 s, doors away 1; Relentless = v3.49)
+V351EP = V333_END + """10:00:00.201 enemies: followers across saves in (snapshot 004FC1A4, load 004FC6ED; side file D:\\Game\\save\\SH4Refined_follow.dat); Enemy Pursuit Forgetful (memory 4 s, doors away 1; Relentless = v3.49)
 10:00:00.202 enemies: Enemy Pursuit in the room in (Normal / Forgetful: monsters give up after 10 / 4 s unsensed, ghosts after 12 / 6 s far or 25 / 12 s without touching you; Hummer, Gum Head, Sniffer Dog, Twin Victim, Wall Man, victims' ghosts; Relentless = stock)
 10:00:10.000 [v] enemies: monster 03000005 (Hummer, type 03 v0) gave up the chase in room 4:5: it had not sensed you for 4 s (Enemy Pursuit Forgetful; AI state 6 -> 4, its own routine; it ignores you 3 s unless you hit it or come close)
 10:00:11.000 [v] enemies: ghost FFFF0012 (type 0B v0) gave up the chase in room 4:5: farther than 1500 from you for 6 s (Enemy Pursuit Forgetful; AI state 2 -> 1; it drifts back towards its spot and rests 15 s)
@@ -601,7 +601,7 @@ V362AI = V333_END + '''10:00:00.300 enemies: wander watch on (Gum Heads' and Twi
 10:00:20.000 [v] wander watch: room 2:4 (a room change): 3 wanderer(s) watched (Gum Head / Twin Victim); episodes: circling 1, into the world 0, no headway 0, path fails 1 (Gum Head 1, Twin Victim 1); 1 Gum Head(s) sent on to a new goal (WanderUnstick 1)
 '''
 # v3.52 EP352: Forgetful's ghosts: out of their sight, the calm after the rest, dives set back (the room line's calm part)
-V352EP = V333_END + """10:00:00.201 enemies: followers across saves in (snapshot 004FC1A4, load 004FC6ED; side file G:\\Game\\save\\SH4Refined_follow.dat); Enemy Pursuit Forgetful (memory 4 s, doors away 1; Relentless = v3.49)
+V352EP = V333_END + """10:00:00.201 enemies: followers across saves in (snapshot 004FC1A4, load 004FC6ED; side file D:\\Game\\save\\SH4Refined_follow.dat); Enemy Pursuit Forgetful (memory 4 s, doors away 1; Relentless = v3.49)
 10:00:00.202 enemies: Enemy Pursuit in the room in (Normal / Forgetful: monsters give up after 10 / 4 s unsensed, ghosts after 12 / 3 s far (2500 / 1200 u) or 25 / 8 s without touching you, Forgetful's also after 3 s out of their sight, then rest 8 / 15 s and stay calm until they sense you again (2000 / 1200 u, nothing between); Hummer, Gum Head, Sniffer Dog, Twin Victim, Wall Man, victims' ghosts; Relentless = stock)
 10:00:10.000 [v] enemies: ghost FFFF0007 (type 0B v3) gave up the chase in room 2:1: farther than 1200 from you for 3 s (Enemy Pursuit Forgetful; AI state 2 -> 1; it drifts back towards its spot and rests 15 s, then stays calm until it senses you again)
 10:00:10.020 [v] enemies: ghost FFFF0007 in room 2:1 began a dive into a wall towards you in its rest (4512 u away; AI state 7 step 0): set back to its idle float (Enemy Pursuit Forgetful)
@@ -1510,6 +1510,38 @@ V362MW = """10:00:00.060 menus wide: sides beside full-screen pictures: Ambient 
 10:02:30.000 menus wide: the map (from 0051B416) at 5120x1440: no ambient sides (mirrored or scaled to nothing): black sides stay
 10:03:00.000 menus wide: a memo / letter (from 0050A2B7) at 2560x1440: ambient sides (left and right), the edge band 41 of 512
 """
+# v3.63 HW363: the HUD box (hudbox.inc, Interface > HUD Width)
+V363HW = """10:00:00.070 hud width: 16:9 ([Window] HudWidth=16:9): the HUD's side pieces (the health gauge and charge, Room 302's eye, the curse rings, Playable Eileen's plus) at the edges of a centred 16:9 box; the item belt, the text and the subtitles stay centred; no exe byte (Menus43's sprite / flush hooks and the HUD call 004EFBFD)
+10:01:00.000 hud width: Playable Eileen's health plus and curse ring follow the HUD box (its [HUD] Aspect is Auto; SH4WM_Scale2D answers S / B inside the HUD call)
+10:01:00.010 hud width: 5120x1440 (S 2.667): 16:9 box (B 1.333): the health gauge moves -85.3 canvas units (-284 px)
+10:02:00.000 hud width: HUD Width Full (was 16:9; Options)
+10:02:01.000 hud width: 5120x1440 (S 2.667): Full box (B 2.667): the health gauge moves -426.7 canvas units (-1422 px)
+10:03:00.000 hud width: HUD Width 4:3 (was Full; Options) applies now but could not be saved in SH4Refined.ini (error 5)
+"""
+V363HW_NA = """10:00:00.070 hud width: [Window] HudWidth=Wide is not 4:3, 16:9 or Full: 4:3
+10:00:00.071 hud width: not available (Menus43's sprite draw 00565840 is not hooked: the HUD is drawn as the game does); [Window] HudWidth=4:3
+"""
+V363MW = """10:00:00.060 settings: [Window] MenuSides=Ambient (v3.62's default) is now Black: plain black sides until a picture has its Wide Art (Ambient stays a hidden value)
+10:00:00.061 menus wide: sides beside full-screen pictures: Black ([Window] MenuSides=Black); the title / Options backdrop: 4:3 with these sides ([Window] MenuBackdrop=Sides)
+10:01:00.000 menus wide: the title / Options backdrop (from 00553286) at 5120x1440: black sides (left and right), the edge band 41 of 512
+10:01:30.000 menus wide: the Load Game screen (from 00570584) at 2560x1440: ambient sides (right only), the edge band 41 of 512
+"""  # v3.63 WS363: Black by default (v3.62's Ambient moved once); a picture with one strip only (v3.62's fault) is named
+V363WA = """10:00:00.060 settings: [Window] MenuSides=Ambient (v3.62's default) is now WideArt: each picture's Wide Art beside it, black where it has none (Ambient stays a hidden value)
+10:00:00.061 menus wide: sides beside full-screen pictures: Wide Art (each picture's own wider art from the pack; black where it has none) ([Window] MenuSides=WideArt); the title / Options backdrop: 4:3 with these sides ([Window] MenuBackdrop=Sides)
+10:01:00.000 wide art: pack D:\\Games\\SH4\\SH4Refined\\widescreen: 2 picture(s) listed, 1 with their file; drawn as one wider picture, black where a picture has none; 4:3 clip on
+10:01:00.010 menus wide: the title / Options backdrop (from 00553286) at 5120x1440: no Wide Art (038ac0584929d18d is not in the pack): black
+10:01:00.011 menus wide: the title / Options backdrop (from 00553286) at 5120x1440: black sides (left and right), the edge band 41 of 512
+10:01:05.000 wide art: a42d8d319a17db0b (option) ready: 1366x512 (the original 512x512 at column 427) as a 2048x512 texture, 4.0 MB, 31 ms after it was first seen
+10:01:05.001 menus wide: the title / Options backdrop (from 00553286) at 5120x1440: Wide Art a42d8d319a17db0b (option, 1366x448), both sides
+10:01:09.000 menus wide: Wide Sides Black (was WideArt; Options); cut-scenes stay Black
+10:01:10.000 menus wide: Wide Sides WideArt (was Black; Options); cut-scenes stay Black
+10:02:00.000 menus wide: the save screen (from 004CCD2A) at 5120x1440: no Wide Art (its file is missing): black
+10:03:00.000 wide art: dc61497f877c08b4 (save) not used: its centre is not the original picture (wrong key, or the file was changed): black sides for it this session
+"""  # v3.63 WA363: Wide Art: the pack line, a picture with and without art, the row, a refused file (a warning)
+V363WA_NOPACK = """10:00:00.061 menus wide: sides beside full-screen pictures: Wide Art (each picture's own wider art from the pack; black where it has none) ([Window] MenuSides=WideArt); the title / Options backdrop: 4:3 with these sides ([Window] MenuBackdrop=Sides)
+10:01:00.000 wide art: no pack: D:\\Games\\SH4\\SH4Refined\\widescreen is missing: every picture gets black sides
+10:01:00.010 menus wide: the title / Options backdrop (from 00553286) at 2560x1440: no Wide Art (the Wide Art folder is missing): black
+"""  # v3.63 WA363: no pack folder: black, no warning
 V362MW_OFF = """10:00:00.060 menus wide: [Window] MenuPillars=0: no sides beside full-screen pictures; the title / Options backdrop stays stretched
 10:00:00.061 menus wide: [Window] MenuSides=Blurry is not Ambient or Black: Ambient
 """
@@ -1529,6 +1561,18 @@ V362WS = """10:00:00.050 widescreen: cut-scenes: No Bars ([Window] CutsceneView=
 10:02:35.000 widescreen: Room 302's window view reached the right end (yaw 1.000): 0 | 561 px drawn on
 10:03:00.000 widescreen: Cut-scene View Black Bars (was No Bars; Options)
 10:03:05.000 widescreen: Wide Sides Black (was Ambient; Options)
+"""
+
+# v3.63 FT363: the cut-scene lens shift for rooms, props and shadows (widescreen.inc WsShiftInstall / WsShiftFrame)
+V363FT = V362WS + """10:00:00.052 widescreen: cut-scene lens shift: All ([Window] CutsceneShift=All): No Bars' shift in every projection of the draw camera: bodies, effects, rooms, props and the game's shadows (004229E5 / 00424AF3 hooked)
+10:00:00.053 widescreen: the view frustum outside cut-scene crops: widened by 1 / zoom across and down to the drawn view (CameraBuildFrustum 0x41CC30 ignores the zoom; built with fov' = 2 atan(tan(fov / 2) / zoom), the camera's fov put back after it) ([Window] FrustumWide=1; 0041D111)
+10:00:05.000 widescreen: the view frustum widened to the drawn view (zoom 0.750: built with fov 0.794 rad for the camera's 0.611)
+10:01:21.000 widescreen: cut-scene lens shift +0.000 .. +0.051: 52344 room / prop and 610 shadow projection(s) took the bodies' shift
+10:02:21.000 widescreen: cut-scene lens shift +0.051 .. +0.051: 0 room / prop and 0 shadow projection(s) took the bodies' shift
+"""
+V363FT_BAD = """10:00:00.052 widescreen: unexpected bytes at 004229E5 (E9 11 22 33 ...): the cut-scene lens shift is off (no shift for anything: bodies and rooms alike)
+"""
+V363FT_OFF = """10:00:00.052 widescreen: cut-scene lens shift: Off ([Window] CutsceneShift=Off): No Bars centres nothing; bodies, rooms and shadows all unshifted (the picture sits as the rooms showed it in v3.62)
 """
 
 
@@ -1748,6 +1792,18 @@ V362HN = V333_END + """10:00:00.200 henry's body: SH4 Refined's own sites in (at
 10:01:00.000 henry's body: henry01 requested with Room 302's stage list (code 0, 6314 KB of 30000 KB free before)
 10:01:01.000 henry's body: not built yet this visit: the file queue is still reading
 10:01:01.100 henry's body: built (SH4 Refined's own sites; bank 12350000 serial 0, body 12350000, 30 bones, draw task 0A000000 entry 0B000000, channel 0C000000)
+"""
+# v3.63 HB363: v3.62's flicker (hidden as a scene camera and shown again within 0.25 s) and v3.63's visit line (the drawn
+# camera's push ages and the near-plane calls)
+V363HB = V333_END + """10:01:00.000 henry's body: built (SH4 Refined's own sites; bank 12350000 serial 0, body 12350000, 30 bones, draw task 0A000000 entry 0B000000, channel 0C000000)
+10:01:00.040 henry's body: shown
+10:01:02.000 henry's body: hidden: a scene camera (peephole, door viewer, event shot)
+10:01:02.016 henry's body: shown
+10:01:02.100 henry's body: hidden: a scene camera (peephole, door viewer, event shot)
+10:01:02.400 henry's body: shown
+10:01:03.000 henry's body: hidden: a scene camera (peephole, door viewer, event shot)
+10:01:03.240 henry's body: shown
+10:05:00.001 henry's body: visit 240 s (left): built 1, shown 6000 tick(s), hidden 30, walking 2000, head folds 6000, drawn-camera shifts 0, eye moved ahead by up to 23.7; the drawn camera matched our newest push 4000 tick(s) (the same eye while he stands), the push before 1998, older 0, none of ours 32; near-plane changes 2
 """
 
 # v3.52 HB352: the enemy bars refused (an arriving ghost in an elevator) and a boss's first bar (the lines hudbars.inc writes)
@@ -2252,7 +2308,7 @@ def test_en360():  # v3.60 EN360
     check(not s.en360 and s.en360_arm is None and "pinned ghosts' files" not in r, 'v3.60 EN360: a v3.59 log reads as before')
 
 
-V362EN = V333_END + """10:00:00.500 enemies: pinned copies stay (v3.62): a Sword-pinned ghost copy comes back pinned in its room at every room load, also without its original, across a world change and a save's load (side file G:\\save\\SH4Refined_pins.dat; [Gameplay] PinnedCopiesStay=1)
+V362EN = V333_END + """10:00:00.500 enemies: pinned copies stay (v3.62): a Sword-pinned ghost copy comes back pinned in its room at every room load, also without its original, across a world change and a save's load (side file D:\\save\\SH4Refined_pins.dat; [Gameplay] PinnedCopiesStay=1)
 22:05:43.080 enemies: pinned copies: ghost copy 1E001005 (type 0D v1, of room 4) is made pinned again in room 5:5 from its kept state, with its Sword (its original does not make it here)
 22:05:43.081 enemies: pinned copies: ghost copy 1E001006 (type 0D v1, of room 4) is made pinned again in room 5:5 from its kept state, with its Sword (its original does not make it here); its files were loaded for it
 22:05:43.082 enemies: pinned copies: ghost copy 1E001007 (type 0D v1) in room 5:5 does not fit now (the bone budget): it is not made this visit (its kept state and its Sword stay for a later visit)
@@ -2551,20 +2607,20 @@ V356PV = """10:00:00.050 screen effects: the Effects page's preview: with no pau
 # v3.58 PV358: Preview Off / Stock / Live, Filter Strength, the migrations, the stock picture
 V358PV = """10:00:00.040 screen effects: [ScreenEffects] PreviewScene=Scene (v3.56, hidden) is now Preview=Live (v3.58: the Effects row Preview; written, the old key removed)
 10:00:00.041 screen effects: [ScreenEffects] FilterStrength=Medium is v3.15's (unread since v3.16): now High, the strength of v3.16 - v3.57 (written with the marker FilterStrengthV=358)
-10:00:00.050 screen effects: the Effects page's preview: Preview=Live (the title menu: the stock picture, else PreviewImage; a pause: its scene); the stock picture C:\\Program Files (x86)\\GOG Galaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.dds: present; a pause keeps Thermal's heat and Spirit Vision's ghosts and soul fires for it: on (PreviewLayers=1); Filter Strength High
+10:00:00.050 screen effects: the Effects page's preview: Preview=Live (the title menu: the stock picture, else PreviewImage; a pause: its scene); the stock picture D:\\GOGGalaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.dds: present; a pause keeps Thermal's heat and Spirit Vision's ghosts and soul fires for it: on (PreviewLayers=1); Filter Strength High
 10:00:11.000 screen effects: the Effects page's preview: Thermal over the stock picture (SH4Refined_preview_stock.dds)
 10:00:12.000 screen effects: the Effects page's preview: CRT over the stock picture (SH4Refined_preview_stock.dds) (Filter Strength Low)
 10:00:13.000 screen effects: the Effects page's preview: off (Preview Off) over the game's own menu background (page 4)
-10:00:14.000 screen effects: the stock picture C:\\Program Files (x86)\\GOG Galaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.dds is missing: Preview Stock shows SH4 Refined's own scene instead
+10:00:14.000 screen effects: the stock picture D:\\GOGGalaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.dds is missing: Preview Stock shows SH4 Refined's own scene instead
 10:00:15.000 screen effects: Filter Strength Low: the plain picture could not be copied (1 of 3): this frame shows the filter at High
 10:01:05.000 screen effects: the Effects page's preview: Thermal over the paused scene with the pause's heat layer (3 bodies, 2 footprint(s)) (Filter Strength Medium)
 """
 
 
-V359PV = """10:00:00.050 screen effects: the Effects page's preview: Preview=Live (the title menu: the stock picture, else PreviewImage; a pause: its scene); the stock picture C:\\Program Files (x86)\\GOG Galaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.dds: present (with its heat and spirit layer files); a pause keeps Thermal's heat and Spirit Vision's ghosts and soul fires for it: on (PreviewLayers=1); Filter Strength High
-10:00:05.000 screen effects: the picture's heat layer C:\\Program Files (x86)\\GOG Galaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.heat: used (1280x720, 160 KB)
+V359PV = """10:00:00.050 screen effects: the Effects page's preview: Preview=Live (the title menu: the stock picture, else PreviewImage; a pause: its scene); the stock picture D:\\GOGGalaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.dds: present (with its heat and spirit layer files); a pause keeps Thermal's heat and Spirit Vision's ghosts and soul fires for it: on (PreviewLayers=1); Filter Strength High
+10:00:05.000 screen effects: the picture's heat layer D:\\GOGGalaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.heat: used (1280x720, 160 KB)
 10:00:05.001 screen effects: the Effects page's preview: Thermal over the stock picture (SH4Refined_preview_stock.dds) with the picture's heat layer (SH4Refined_preview_stock.heat)
-10:00:06.000 screen effects: the picture's spirit layer C:\\Program Files (x86)\\GOG Galaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.spirit: not used: not this picture's (another F7 shot) (Spirit Vision shows its look over the picture only)
+10:00:06.000 screen effects: the picture's spirit layer D:\\GOGGalaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.spirit: not used: not this picture's (another F7 shot) (Spirit Vision shows its look over the picture only)
 10:00:06.001 screen effects: the Effects page's preview: Spirit Vision over the stock picture (SH4Refined_preview_stock.dds)
 10:00:07.000 screen effects: the Shadows page's preview: Preview Stock: the still picture alone: the stock picture (SH4Refined_preview_stock.dds) (the split shadows only over a paused game, Live)
 10:00:08.000 screen effects: the Shadows page's preview: Preview Live: the still picture alone: the stock picture (SH4Refined_preview_stock.dds) (the split shadows only over a paused game, Live)
@@ -2579,8 +2635,8 @@ V359PV = """10:00:00.050 screen effects: the Effects page's preview: Preview=Liv
 # v3.60 PV360: F7 makes the user's own set: the start line with yours, the migration, a page over yours, F7 let go, the
 # 2 s hold, the choice changes, a damaged picture, leftovers, a failure, the Shadows page over yours
 V360PV = """10:00:00.040 screen effects: your F7 picture preview.dds (stamp FA26AE47, with its heat and spirit layer files) is now your own preview set SH4Refined_preview_mine.dds (copied once, v3.60; preview.dds stays PreviewImage)
-10:00:00.050 screen effects: the Effects page's preview: Preview=Stock (the stock picture on the title menu and in a pause); the stock picture C:\\Program Files (x86)\\GOG Galaxy\\Games\\Silent Hill 4\\SH4Refined_preview_mine.dds (yours, from F7): present (with its heat and spirit layer files); a pause keeps Thermal's heat and Spirit Vision's ghosts and soul fires for it: on (PreviewLayers=1); Filter Strength High
-10:00:05.000 screen effects: the picture's heat layer C:\\Program Files (x86)\\GOG Galaxy\\Games\\Silent Hill 4\\SH4Refined_preview_mine.heat: used (1280x720, 167 KB)
+10:00:00.050 screen effects: the Effects page's preview: Preview=Stock (the stock picture on the title menu and in a pause); the stock picture D:\\GOGGalaxy\\Games\\Silent Hill 4\\SH4Refined_preview_mine.dds (yours, from F7): present (with its heat and spirit layer files); a pause keeps Thermal's heat and Spirit Vision's ghosts and soul fires for it: on (PreviewLayers=1); Filter Strength High
+10:00:05.000 screen effects: the picture's heat layer D:\\GOGGalaxy\\Games\\Silent Hill 4\\SH4Refined_preview_mine.heat: used (1280x720, 167 KB)
 10:00:05.001 screen effects: the Effects page's preview: Thermal over your picture (SH4Refined_preview_mine.dds) with the picture's heat layer (SH4Refined_preview_mine.heat)
 10:00:06.000 screen effects: the Shadows page's preview: Preview Stock: the still picture alone: your picture (SH4Refined_preview_mine.dds) (the split shadows only over a paused game, Live)
 10:01:00.000 screen effects: F7's look layers for SH4Refined_preview_mine.dds: heat saved SH4Refined_preview_mine.heat (2 bodies, 0 footprint(s); 4.5 % of the picture, 167 KB); spirit saved SH4Refined_preview_mine.spirit (0 ghost(s), 2 soul fire(s), 0 aura sprite(s); 1.3 % of the picture, 50 KB); 136.6 ms
@@ -2625,9 +2681,9 @@ V361DF = """10:00:00.100 depth of field: hooks in place (the render frame before
 10:00:02.000 [v] depth of field: stage 7 room 6: depth probe (3840x2160, 0 samples, 0.46 ms, read back ok via the lockable render target): codes 0 0 0 0 0 0 0 0 0 (the largest 0 %); her figure 0 sample(s), nearest code -1 (her depth 643 = code 2): not probed: the read back gave wrong pixels: on
 10:00:03.000 depth of field: stage 7 room 4: off in this room: the depth probe found flat (one depth almost everywhere: cleared or overwritten): off in this room (its line above has the codes; [ScreenEffects] DofProbe=0 draws every room unprobed)
 10:00:04.000 depth of field: not drawn yet this session: stage 7 room 4 asked for it in 109 frame(s), drawn in none (the room's depth probe turned it off 100, the room's depth probe is pending 9); probe: flat (one depth almost everywhere: cleared or overwritten): off in this room
-10:00:05.000 depth of field: the preview's depth for G:\\game\\SH4Refined_preview_stock.dds: the heat layer's bodies (1 body; the subject 589..692 x 317..694, her feet at 96 % of the height): she stays sharp, the background blurs; 1280x720, 9.1 ms
+10:00:05.000 depth of field: the preview's depth for D:\\game\\SH4Refined_preview_stock.dds: the heat layer's bodies (1 body; the subject 589..692 x 317..694, her feet at 96 % of the height): she stays sharp, the background blurs; 1280x720, 9.1 ms
 10:00:06.000 depth of field: the preview's depth for SH4 Refined's scene: the scene's figure (1 body; the subject 10..20 x 10..90, her feet at 70 % of the height): she stays sharp, the background blurs; 1280x720, 4.0 ms
-10:00:07.000 depth of field: the preview's depth for G:\\game\\preview.dds could not be made (1280x720): the sample depth instead
+10:00:07.000 depth of field: the preview's depth for D:\\game\\preview.dds could not be made (1280x720): the sample depth instead
 """
 
 
@@ -2650,11 +2706,11 @@ def test_df361():  # v3.61 DF361
 
 
 # v3.61 PV361: the cold layer (Thermal without the picture's ghosts) and F7's real-time shadows, as preview.inc writes them
-V361PV = """10:00:00.050 screen effects: the Effects page's preview: Preview=Stock (the stock picture on the title menu and in a pause); the stock picture C:\\\\Program Files (x86)\\\\GOG Galaxy\\\\Games\\\\Silent Hill 4\\\\SH4Refined_preview_mine.dds (yours, from F7): present (with its heat and spirit layer files); a pause keeps Thermal's heat and Spirit Vision's ghosts and soul fires for it: on (PreviewLayers=1); Filter Strength High
-10:00:05.000 screen effects: the picture's cold layer C:\\\\Program Files (x86)\\\\GOG Galaxy\\\\Games\\\\Silent Hill 4\\\\SH4Refined_preview_stock.cold: used (1280x720, 15 KB) (the shipped set's: your picture is the same shot)
-10:00:05.001 screen effects: the picture's heat layer C:\\\\Program Files (x86)\\\\GOG Galaxy\\\\Games\\\\Silent Hill 4\\\\SH4Refined_preview_mine.heat: used (1280x720, 94 KB)
+V361PV = """10:00:00.050 screen effects: the Effects page's preview: Preview=Stock (the stock picture on the title menu and in a pause); the stock picture D:\\\\GOGGalaxy\\\\Games\\\\Silent Hill 4\\\\SH4Refined_preview_mine.dds (yours, from F7): present (with its heat and spirit layer files); a pause keeps Thermal's heat and Spirit Vision's ghosts and soul fires for it: on (PreviewLayers=1); Filter Strength High
+10:00:05.000 screen effects: the picture's cold layer D:\\\\GOGGalaxy\\\\Games\\\\Silent Hill 4\\\\SH4Refined_preview_stock.cold: used (1280x720, 15 KB) (the shipped set's: your picture is the same shot)
+10:00:05.001 screen effects: the picture's heat layer D:\\\\GOGGalaxy\\\\Games\\\\Silent Hill 4\\\\SH4Refined_preview_mine.heat: used (1280x720, 94 KB)
 10:00:05.002 screen effects: the Effects page's preview: Thermal over your picture (SH4Refined_preview_mine.dds) with the picture's heat layer (SH4Refined_preview_mine.heat), its ghosts hidden (SH4Refined_preview_stock.cold)
-10:00:06.000 screen effects: the picture's cold layer C:\\\\Program Files (x86)\\\\GOG Galaxy\\\\Games\\\\Silent Hill 4\\\\preview.cold: no file (Thermal shows the picture's ghosts)
+10:00:06.000 screen effects: the picture's cold layer D:\\\\GOGGalaxy\\\\Games\\\\Silent Hill 4\\\\preview.cold: no file (Thermal shows the picture's ghosts)
 10:00:06.001 screen effects: the Effects page's preview: Thermal over the preview picture (PreviewImage) with its ghosts hidden (preview.cold)
 10:01:00.000 screen effects: F7's look layers for SH4Refined_preview_mine.dds: heat saved SH4Refined_preview_mine.heat (4 bodies, 0 footprint(s); 2.5 % of the picture, 94 KB); spirit saved SH4Refined_preview_mine.spirit (3 ghost(s), 4 soul fire(s), 74 aura sprite(s); 2.8 % of the picture, 105 KB); cold saved SH4Refined_preview_mine.cold (3 ghost(s) filled in; 0.4 % of the picture, 15 KB); 52.1 ms
 10:01:00.001 screen effects: F7: real-time shadows in this picture: none: the game's Shadows are Off (Effects > Shadows > Shadows On, then F7 again for a picture with them)
@@ -2690,6 +2746,51 @@ V361RB = V333_END + """10:00:01.000 read back: GPU -> CPU through a lockable ren
 """
 
 
+# v3.63 WP363: Stretch Panes, Room 302's window look-out (widescreen.inc / winpanes.inc)
+V363WP = """10:00:00.051 widescreen: Room 302's window views: full width and the stock pan +-1 at every shape ([Window] WindowViewPan=Stretch): stretch panes, the window frame wider so one post sits at each screen edge at the pan ends (16:10 1130, 16:9 1199, 21:9 1438, 32:9 1881 canvas units, stock 1024; only the glass's plain middle, texels 56 .. 184, widened; the posts moved out); the flush 00564210 rewrites the frame's batches by return address (0054C897 the glass; 0054C9A3 / 0054CA77 / 0054CB3D / 0054CBF3 the posts), the textures checked (tw_cars.bin:4 keys 77401db8a348ce0c / 297390163c2652bc); any check fails: Full's look (the post drawn on); the yaw clamps 0054BC13 / 0054BB0B are left stock
+10:02:30.000 [v] widescreen: Room 302 window view: the game's view (wide, not cropped)
+10:02:31.000 widescreen: Room 302's window view at 3440x1440: full width, the stock pan +-1; stretch panes: the window 1433 canvas units wide (stock 1024), its plain glass middle x1.80, one post at each screen edge at the pan ends
+10:02:33.000 widescreen: Room 302's window view reached the left end (yaw -1.000): stretch panes, the post's outer edge 9.4 px beyond the screen edge
+10:02:35.000 widescreen: Room 302's window view reached the right end (yaw 1.000): stretch panes, the post's outer edge 5.6 px beyond the screen edge
+10:04:00.000 widescreen: Room 302's window view at 5120x1440: full width, the stock pan +-1; stretch panes: the window 1881 canvas units wide (stock 1024), its plain glass middle x2.67, one post at each screen edge at the pan ends
+"""
+V363WP_NO = """10:00:00.051 widescreen: Room 302's window views: full width and the stock pan +-1 at every shape ([Window] WindowViewPan=Stretch): stretch panes, the window frame wider so one post sits at each screen edge at the pan ends (16:10 1130, 16:9 1199, 21:9 1438, 32:9 1881 canvas units, stock 1024; only the glass's plain middle, texels 56 .. 184, widened; the posts moved out); the flush 00564210 rewrites the frame's batches by return address (0054C897 the glass; 0054C9A3 / 0054CA77 / 0054CB3D / 0054CBF3 the posts), the textures checked (tw_cars.bin:4 keys 77401db8a348ce0c / 297390163c2652bc); any check fails: Full's look (the post drawn on); the yaw clamps 0054BC13 / 0054BB0B are left stock
+10:01:00.000 widescreen: stretch panes: the window frame's texture clip 0BADF00D is not the stock one (a frame texture is not the stock picture (its key differs)): the frame's post is drawn on instead (WindowViewPan=Full's look)
+10:01:00.001 widescreen: Room 302's window view: stretch panes not drawn (a frame texture is not the stock picture (its key differs)): the frame's post drawn on (WindowViewPan=Full's look)
+10:01:00.002 widescreen: Room 302's window view at 2560x1440: full width, the stock pan +-1; the frame's post drawn on 0 | 0 px beyond the frame
+10:01:02.000 widescreen: Room 302's window view reached the left end (yaw -1.000): 318 | 0 px drawn on
+10:01:03.000 widescreen: Room 302's window view reached the right end (yaw 0.400): stretch panes, the post's outer edge 0.0 px beyond the screen edge
+"""
+
+
+def test_wp363():  # v3.63 WP363
+    s, r = run(V333_END + V363WP)
+    ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
+    check(s.ws_look == 'in (stretch panes)' and
+          s.ws_views == [('10:02:31', '3440x1440', '1 (stretch)', 'window 1433 wide'),
+                         ('10:04:00', '5120x1440', '1 (stretch)', 'window 1881 wide')] and
+          s.ws_ends == Counter({'left': 1, 'right': 1}) and
+          s.ws_st_edges == [('10:02:33', 'left', 9.4), ('10:02:35', 'right', 5.6)] and not s.ws_st_fail and not s.ws_other,
+          'v3.63 WP363: the Stretch Panes lines read (%r %r %r %r %r)' % (s.ws_look, s.ws_views, s.ws_st_edges, s.ws_st_fail, s.ws_other))
+    check(len(ws) == 1 and "Room 302's window views in (stretch panes) (2 view(s), ends left 1 / right 1: " in ws[0] and
+          "stretch panes: the posts' outer edges 5.6 .. 9.4 px beyond the screen edge" in ws[0] and 'fell back' not in ws[0],
+          'v3.63 WP363: the summary line (%r)' % ws)
+    check(not [v for v in s.warnings.values() if 'widescreen' in v[3]], 'v3.63 WP363: no line of a working start is a warning')
+    s, r = run(V333_END + V363WP_NO)
+    ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
+    check(s.ws_look == 'in (stretch panes)' and len(s.ws_st_fail) == 2 and
+          s.ws_views == [('10:01:00.002'[:8], '2560x1440', '1 (full)', 'post 0 | 0')] and s.ws_ends == Counter({'left': 1, 'right': 1}) and
+          s.ws_st_edges == [('10:01:03', 'right', 0.0)] and not s.ws_other,
+          'v3.63 WP363: a fallback read (%r %r %r %r)' % (s.ws_st_fail, s.ws_views, s.ws_st_edges, s.ws_other))
+    check(len(ws) == 1 and 'stretch panes fell back to the drawn-on post 2 time(s) (a frame texture is not the stock picture (its key differs))' in ws[0],
+          'v3.63 WP363: the fallback in the summary (%r)' % ws)
+    warn = [v for v in s.warnings.values() if 'stretch panes' in v[3]]
+    check(len(warn) == 3, 'v3.63 WP363: the refused clip, the fallback and the short post are warnings (%r)' % warn)
+    s, r = run(V333_END + V362WS)  # v3.62's Full start line still reads as Full
+    check(s.ws_look == 'in (full pan, the post drawn on)' and not s.ws_st_edges and not s.ws_st_fail,
+          'v3.63 WP363: v3.62 Full lines unchanged (%r)' % s.ws_look)
+
+
 def test_rb361():
     s, r = run(V361RB)
     rb = [x for x in r.splitlines() if x.startswith('  read back: ')]
@@ -2722,6 +2823,30 @@ def test_pv362():  # v3.62 PV362
           'DoF Cut-scenes: no blur on a gameplay picture x1' in pv[0], 'v3.62 PV362: the summary line (%r)' % pv)
     check(not [v for v in s.warnings.values() if 'drawn shadows' in v[3] or 'no blur here' in v[3]],
           'v3.62 PV362: no line of the drawn shadows lands in the warnings')
+
+
+def test_ft363():  # v3.63 FT363: the lens shift lines read; a crop without a room projection shifted is named
+    s, r = run(V333_END + V363FT)
+    ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
+    check(s.ws_shift == 'All' and s.ws_shifts == [('10:01:21', 0.0, 0.051, 52344, 610), ('10:02:21', 0.051, 0.051, 0, 0)] and
+          len(s.ws_crops) == 2 and not s.ws_other, 'v3.63 FT363: the lines read (%r %r %r)' % (s.ws_shift, s.ws_shifts, s.ws_other))
+    check(s.ws_frustum == 'widened' and s.ws_frustum_first == ('10:00:05', 0.75, 0.794) and len(ws) == 1 and
+          '; frustum outside crops widened (first at 10:00:05, zoom 0.750)' in ws[0], 'v3.63 FT363 1c: the frustum lines (%r %r)' % (
+              s.ws_frustum, s.ws_frustum_first))
+    check(len(ws) == 1 and '; lens shift All (2 cut-scene(s) with a shift, 52344 room / prop and 610 shadow projection(s) shifted '
+          'with the bodies; 1 with NO room projection shifted (first 10:02:21): the feet may sink)' in ws[0],
+          'v3.63 FT363: the summary line (%r)' % ws)
+    check(not [v for v in s.warnings.values() if 'widescreen' in v[3]], 'v3.63 FT363: a working start is no warning')
+    s, r = run(V333_END + V362WS + V363FT_BAD)
+    ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
+    check(s.ws_shift == 'NOT IN (bytes not stock at 004229E5)' and len(ws) == 1 and
+          '; lens shift NOT IN (bytes not stock at 004229E5)' in ws[0] and
+          [v for v in s.warnings.values() if 'lens shift' in v[3]], 'v3.63 FT363: unexpected bytes (%r %r)' % (s.ws_shift, ws))
+    s, r = run(V333_END + V362WS + V363FT_OFF)
+    ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
+    check(s.ws_shift == 'Off' and len(ws) == 1 and '; lens shift Off' in ws[0] and not s.ws_other, 'v3.63 FT363: Off (%r)' % ws)
+    s, r = run(V333_END + V362WS)
+    check(s.ws_shift is None and 'lens shift' not in r, 'v3.63 FT363: a v3.62 log has no lens shift part')
 
 
 def main():
@@ -3712,6 +3837,15 @@ def main():
           'v3.62 HY362: the native lines read (%r)' % (h,))
     s, r = run(V350RA)
     check(s.hy['host'] is None and "henry's body" not in r, 'v3.62 HY362: a v3.61 log has no Henry body line')
+    s, r = run(V362HY)  # v3.63 HB363
+    check(s.hy['quick'] == 0 and s.hy['agesN'] == 0 and 'FLICKER' not in r and 'drawn camera:' not in r,
+          'v3.63 HB363: a v3.62 visit line (no ages) and a hide 5 s long: no flicker, no camera part')
+    s, r = run(V363HB)
+    h = s.hy
+    check(h['quick'] == 2 and h['agesN'] == 1 and h['ages'] == [4000, 1998, 0, 32, 2] and h['visits'] == 1 and h['vt'][2] == 6000 and
+          'FLICKER: 2 hide(s) shown again within 0.25 s' in r and
+          'drawn camera: our newest push 4000, the push before 1998, older 0, none of ours 32; near-plane changes 2' in r,
+          'v3.63 HB363: the quick hides counted, the visit line\'s camera ages read (%r)' % (h,))
     s, r = run(V350FI)  # v3.50 FI350: Fade In
     print(r)
     check(s.fi == ('in', 'scene pass', 'Fade + Portal', '0.80') and s.fi_rooms == 2 and s.fi_portals == 1 and
@@ -4491,6 +4625,39 @@ def main():
           'other: [Window] MenuSides=Blurry is not Ambient or Black: Ambient' in mw[0], 'v3.62 MN362: off and an unknown word (%r)' % mw)
     s0, r0 = run(V333_END)
     check(s0.mw_in is None and 'menus wide (v3.62)' not in r0, 'v3.62 MN362: none of its lines, no line')
+    # v3.63 WS363: Black by default; a picture with one strip only (v3.62's batch fault) is named
+    s, r = run(V333_END + V363MW)
+    mw = [x for x in r.splitlines() if x.startswith('  menus wide (v3.62): ')]
+    check(s.mw_in == ('Black', 'Black', 'Sides') and len(s.mw_seen) == 2 and s.mw_seen[0] == (
+          '10:01:00', 'the title / Options backdrop', '5120x1440', 'black', 'left and right') and not s.mw_refused and
+          not s.mw_other and len(mw) == 1 and '; 1 with one side only: the Load Game screen 2560x1440 (right only)' in mw[0] and
+          not [v for v in s.warnings.values() if 'Wide Art' in v[3]],
+          'v3.63 WS363: Black, the grid on both sides, one-sided named (%r %r)' % (s.mw_seen, mw))
+    # v3.63 WA363: Wide Art
+    s, r = run(V333_END + V363WA)
+    mw = [x for x in r.splitlines() if x.startswith('  menus wide (v3.62): ')]
+    wa = [x for x in r.splitlines() if x.startswith('  wide art (v3.63): ')]
+    check(s.mw_in == ('Wide Art', 'WideArt', 'Sides') and s.mw_art == [('10:01:05', 'the title / Options backdrop', '5120x1440',
+          'a42d8d319a17db0b', 'option', 'both sides')] and len(s.mw_noart) == 2 and s.mw_noart[1][3] == 'its file is missing' and
+          [x[1] for x in s.mw_rows] == ['Black', 'WideArt'] and not s.mw_other,
+          'v3.63 WA363: the menus wide lines read (%r %r %r %r)' % (s.mw_in, s.mw_art, s.mw_noart, s.mw_other))
+    check(len(mw) == 1 and '; Wide Art: 1 picture / size pair(s): the title / Options backdrop (option) x1; at 5120x1440' in mw[0] and
+          '; no Wide Art (black): 2 pair(s): not in the pack x1, its file is missing x1' in mw[0] and
+          '; the row changed 2 time(s) (last: WideArt, was Black)' in mw[0], 'v3.63 WA363: the menus wide summary (%r)' % mw)
+    check(s.wart_pack == ('D:\\Games\\SH4\\SH4Refined\\widescreen', 2, 1, 'on') and s.wart_ready == [
+          ('10:01:05', 'a42d8d319a17db0b', 'option', 4.0, 31)] and len(s.wart_bad) == 1 and not s.wart_other and len(wa) == 1 and
+          wa[0] == '  wide art (v3.63): pack D:\\Games\\SH4\\SH4Refined\\widescreen: 2 listed, 1 with their file, 4:3 clip on; 1 '
+          'texture(s) made: option (4.0 MB, 31 ms); 1 REFUSED: save: its centre is not the original picture (wrong key, or the file '
+          'was changed)', 'v3.63 WA363: the wide art line (%r %r)' % (s.wart_pack, wa))
+    check(len([v for v in s.warnings.values() if 'not used' in v[3]]) == 1, 'v3.63 WA363: a refused pack file is a warning')
+    s, r = run(V333_END + V363WA_NOPACK)
+    wa = [x for x in r.splitlines() if x.startswith('  wide art (v3.63): ')]
+    check(s.wart_pack == 'none: D:\\Games\\SH4\\SH4Refined\\widescreen is missing' and len(wa) == 1 and
+          'no pack (D:\\Games\\SH4\\SH4Refined\\widescreen is missing)' in wa[0] and s.mw_noart and
+          not [v for v in s.warnings.values() if 'wide art' in v[3] or 'Wide Art' in v[3]],
+          'v3.63 WA363: no pack: black, no warning (%r %r)' % (s.wart_pack, wa))
+    s0, r0 = run(V333_END)
+    check(s0.wart_pack is None and 'wide art (v3.63)' not in r0, 'v3.63 WA363: none of its lines, no line')
     # v3.62 WS362: the ambient sides, Cut-scene Sides, the window look-out at full pan
     s, r = run(V333_END + V362WS)
     ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
@@ -4508,8 +4675,28 @@ def main():
           "Room 302's window views in (full pan, the post drawn on) (1 view(s), ends left 1 / right 1: pan +-1 (full), post 0 | 0 at 3440x1440)" in ws[0],
           'v3.62 WS362: the summary line (%r)' % ws)
     check(not [v for v in s.warnings.values() if 'widescreen' in v[3]], 'v3.62 WS362: no line of a working start is a warning')
+    test_ft363()  # v3.63 FT363
+    # v3.63 HW363: the HUD box
+    s, r = run(V333_END + V363HW)
+    hw = [x for x in r.splitlines() if x.startswith('  hud width (v3.63): ')]
+    check(s.hw_in == ('16:9', '16:9') and s.hw_pe == 'follows' and len(s.hw_sizes) == 2 and
+          s.hw_sizes[0] == ('10:01:00', '5120x1440', '16:9', 1.333, 'the health gauge', -85.3, -284) and
+          s.hw_sets == [('10:02:00', 'Full', '16:9', 'Options', True), ('10:03:00', '4:3', 'Full', 'Options', False)] and not s.hw_other,
+          'v3.63 HW363: the lines read (%r %r %r %r %r)' % (s.hw_in, s.hw_pe, s.hw_sizes, s.hw_sets, s.hw_other))
+    check(len(hw) == 1 and hw[0] == "  hud width (v3.63): 16:9 ([Window] HudWidth=16:9); moved at 5120x1440 16:9 (B 1.333): the health "
+          "gauge -85.3, 5120x1440 Full (B 2.667): the health gauge -426.7; Playable Eileen's plus follows; changed 2 time(s) (last "
+          "10:03:00: 4:3, Options, NOT SAVED)", 'v3.63 HW363: the summary (%r)' % hw)
+    check(len([v for v in s.warnings.values() if 'hud width' in v[3]]) == 1, 'v3.63 HW363: only the unsaved change is a warning')
+    s, r = run(V333_END + V363HW_NA)
+    hw = [x for x in r.splitlines() if x.startswith('  hud width (v3.63): ')]
+    check(s.hw_in == 'NOT AVAILABLE' and len(hw) == 1 and 'hud width (v3.63): NOT AVAILABLE' in hw[0] and
+          'other: [Window] HudWidth=Wide is not 4:3, 16:9 or Full: 4:3' in hw[0] and
+          len([v for v in s.warnings.values() if 'hud width' in v[3]]) == 1, 'v3.63 HW363: not available, an unknown word (%r)' % hw)
+    s0, r0 = run(V333_END)
+    check(s0.hw_in is None and 'hud width (v3.63)' not in r0, 'v3.63 HW363: none of its lines, no line')
     test_rb361()  # v3.61 MERGE
     test_hb362()  # v3.62 HB362
+    test_wp363()  # v3.63 WP363
     test_compare()  # v3.40 LG340
     print('%d failure(s)' % len(FAILS))
     return 1 if FAILS else 0

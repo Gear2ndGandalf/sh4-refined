@@ -25,7 +25,7 @@ static MwMon Mon(const char *dev, const char *name, const char *path, int primar
 
 #define ACER "\\\\?\\DISPLAY#ACR0000#1&12345678&0&UID200#{e6f07b5f}"
 #define ACER_OLD "\\\\?\\DISPLAY#ACR0000#1&12345678&0&UID100#{e6f07b5f}"
-#define LG "\\\\?\\DISPLAY#GSM5B7F#5&1a2b3c&0&UID4352#{e6f07b5f}"
+#define LG "\\\\?\\DISPLAY#GSM0000#1&12345678&0&UID300#{e6f07b5f}"
 
 static void TestNum(void)
 {

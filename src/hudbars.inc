@@ -1216,6 +1216,7 @@ static int HbPeRing(void)
 }
 // v3.41 CM341: the small ring's centre (canvas; returns y, *x): its own place, or beside PE's ring while PE draws the
 // player's (hudbars_sim.h HbRing2Place; a line when the place changes)
+static float g_hbRing2PeX = -1.0f;  // v3.63 HW363: PE's ring x the small ring sits beside (canvas; -1 = its own place)
 static float HbRing2At(int peRing, float *x)
 {
     static int s_place = -1;
@@ -1223,11 +1224,13 @@ static float HbRing2At(int peRing, float *x)
     float y;
     int v2, place;
     *x = HB_RING2_CX;
+    g_hbRing2PeX = -1.0f;  // v3.63 HW363
     if (peRing == HB_PR_NONE) return HB_RING2_CY;
     v2 = g_hbPe && g_hbPe->version >= 2;
     {
         const float rx = v2 ? g_hbPe->ringX : 452.0f, ry = v2 ? g_hbPe->ringY : 42.0f, rr = v2 ? g_hbPe->ringR : 17.0f;
         place = HbRing2Place(v2, rx, ry, rr, x, &y);
+        if (place) g_hbRing2PeX = rx;  // v3.63 HW363: beside PE's ring (HUD Width keeps the pair together)
         if (place != s_place && LogQuota(&s_placeQ, 60))
             LogV("hud bars: companion Eileen's small ring at %.0f, %.0f (%s; Playable Eileen's ring at %.0f, %.0f R %.1f)", *x, y,
                  place == 1 ? "left of PE's ring" : place == 2 ? "right of PE's ring: no room on its left" :
@@ -1740,7 +1743,10 @@ static void HbCurse(int cm, float dt)
             const float a2 = aw2 * (away2 ? HB_AWAY_A : 1.0f) * k2, R2 = HB_RING2_R * sy;
             float c2x;
             const float c2y = HbRing2At(peRing, &c2x);  // v3.41 CM341: canvas; beside PE's own ring while it draws the player's
-            const float cx2 = 0.5f * w + (c2x - 256.0f) * sx, cy2 = c2y * sy;  // v3.41 CM341: was HB_RING2_CX / CY
+            // v3.63 HW363: HUD Width: beside PE's ring the pair keeps together (PE spreads its ring's centre by B), at its own
+            // place it moves right with the box (hudbox_sim.h HwRingBesidePx / HwRingPx; 4:3 = the v3.62 x)
+            const float cx2 = g_hbRing2PeX >= 0.0f ? HwRingBesidePx(c2x, g_hbRing2PeX, w, S, HwPeMode()) : HwRingPx(c2x, w, S, HwMode()),
+                        cy2 = c2y * sy;  // v3.41 CM341: was HB_RING2_CX / CY
             const float tagTop = (c2y + HB_RING2_R + HB_TAG_GAP) * sy;
             g_hbGreyK = g_hbLockK;  // v3.32 MERGE: HbArgb greys the ring and its EILEEN label
             HbRingDraw(&g_hbMeter2, cx2, cy2, R2, HB_RING_BW * HB_RING2_K * sy, HB_RING2_K, px, v2, kTh2, 0.40f, stage2, a2);
@@ -1757,7 +1763,7 @@ static void HbCurse(int cm, float dt)
     if (!(g_hbMeter.alpha > 0.004f) || !(k1 > 0.002f)) return;  // v3.38 HB338: + Hide Gauge
     aw = HbMeterStrengthRest(&g_hbMeter, HB_REST2_A);  // v3.38 HB338: rest 0.70 as the small ring (the user); without away
     a = aw * (away ? HB_AWAY_A : 1.0f) * k1;  // v3.38 HB338: away 0.5 -> HB_AWAY_A, x Hide Gauge's k
-    cx = 0.5f * w + (HB_RING_CX - 256.0f) * sx, cy = HB_RING_CY * sy;
+    cx = HwRingPx(HB_RING_CX, w, S, HwMode()), cy = HB_RING_CY * sy;  // v3.63 HW363: right with the HUD box (4:3: 0.5 w + (x - 256) sx)
     HbRingDraw(&g_hbMeter, cx, cy, HB_RING_R * sy, HB_RING_BW * sy, 1.0f, px, v, th, minor, stage, a);
     if (!src) {  // v3.35 CM335: her notch, next mark and left-alone glyph on the main ring (v3.38 HB338: alert strength)
         HbNotchDraw(cx, cy, HB_RING_R * sy, HB_RING_BW * sy, 1.0f, px, &g_hbNotch, HbAlertQ(aw, g_hbMeter.alpha) * k1);

@@ -197,6 +197,7 @@ static Viewport8 g_fiVp;                       // the 3D viewport in force at th
 static int g_fiVpOk;
 static LONG g_fiVpStamp = -1;
 static volatile LONG g_fiQuotaStart, g_fiQuotaRoom, g_fiQuotaDraw;
+static volatile LONG g_fiQuotaSame;  // v3.63 MERGE: the "same enemy in a new task" line's own quota (LOGCHECK_v362: 391 in one second used the start lines' 400)
 static int g_fiFullSaid;  // v3.50 FI350-001: the table was full of enemies drawn at once (said once a room visit)
 static float g_fiStick = FI_STICK_DEFAULT;     // v3.58 FI358: [Gameplay] FadeInStrandSeconds (hidden)
 static int g_fiPieces = FI_PIECES_DEFAULT;     // v3.58 FI358: [Gameplay] FadeInPortalPieces (hidden)
@@ -641,7 +642,7 @@ static FiEnt *FiSee(const BYTE *task, int *pd, float *own)
     {   // the same enemy in a new task (the game's arrival: its placeholder becomes the real ghost, 0x4852B0): it goes on
         FiEnt *e = FiTakeOver(&g_fiTab, task, w, id, g_fiClock);
         if (e) {
-            if (LogQuota(&g_fiQuotaStart, 400))
+            if (LogQuota(&g_fiQuotaSame, 40))  // v3.63 MERGE: its own quota (was the start lines' g_fiQuotaStart)
                 LogV("fade in: %08X (type %02X) is the same enemy in a new task (%s): %s", id, type,
                      e->type != type ? "another type" : "the game made it again", e->state == FI_E_FADE ? "its fade goes on" :
                      "nothing new fades");

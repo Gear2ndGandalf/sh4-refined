@@ -89,6 +89,7 @@ static const char *const kHeadMotion[] = { "Off", "Slight", "On" };             
 static const char *const kFpMove[] = { "Rotate", "Sideways" }, *const kFpCam[] = { "Normal", "Reverse" };
 static const char *const kPcQc[] = { "Off", "1.5x", "2x", "3x" };                                 // playercheats.inc kPcIni[PC_QC]  // v3.57 OLP1
 static const char *const kFxNoise[] = { "Low", "Normal", "High", "Very High" };                  // sh4windowmod.c kFxName[FX_NOISE]  // v3.58 MN358
+static const char *const kWaRowIni[2] = { "WideArt", "Black" };  // v3.63 WA363: the Wide Sides row writes kMwSidesIni[WIDEART / BLACK]
 static const MapIni kMapIni[] = {
     { OLM_POWERS_ECHO_DOUBLES, kGpEcho, 3, "gameplay.inc kGpName[GP_ECHO]" },
     { OLM_ENEMIES_DOOR_CHASE, kGpFollow, 4, "gameplay.inc kGpName[GP_FOLLOW]" },
@@ -116,6 +117,7 @@ static const MapIni kMapIni[] = {
     { OLM_DISPLAY_CUT_SCENE_VIEW, kWsCutIni, WS_CUT_N, "ws_sim.h kWsCutIni ([Window] CutsceneView)" },  // v3.61 WS361
     { OLM_POWERS_SPIRIT_DURATION, kSkDurIni, 5, "spiritkey_sim.h kSkDurIni ([Gameplay] SpiritDuration)" },  // v3.62 SK362
     { OLM_POWERS_SPIRIT_COOLDOWN, kSkCoolIni, 5, "spiritkey_sim.h kSkCoolIni ([Gameplay] SpiritCooldown)" },  // v3.62 SK362
+    { OLM_DISPLAY_WIDE_SIDES, kWaRowIni, 2, "menuwide_sim.h kMwSidesIni ([Window] MenuSides: the row's WideArt / Black)" },  // v3.63 WA363
 };
 
 static void TestMaps(void)
@@ -232,16 +234,20 @@ static void TestIniWords(void)
     {   // v3.62 WS362: Display > Cut-scene Sides: the screen words are the ini words (Ambient / Black; ws_sim.h writes them)
         int known = 0;
         // v3.62 MERGE: the row is Wide Sides (it writes CutsceneSides and MenuSides: both keys take the same two words)
-        CHECK(!strcmp(OLW_DISPLAY_WIDE_SIDES_V_AMBIENT, kWsSidesIni[WS_SIDES_AMBIENT]) &&
-              !strcmp(OLW_DISPLAY_WIDE_SIDES_V_BLACK, kWsSidesIni[WS_SIDES_BLACK]), "Wide Sides: Ambient / Black on screen and in the ini");
-        CHECK(WsSidesParse(OLW_DISPLAY_WIDE_SIDES_V_AMBIENT, &known) == WS_SIDES_AMBIENT && known &&
-              WsSidesParse(OLW_DISPLAY_WIDE_SIDES_V_BLACK, &known) == WS_SIDES_BLACK && known,
-              "Wide Sides: the words read back");
+        // v3.63 WA363: the row is MenuSides only: Wide Art (ini WideArt) / Black; CutsceneSides keeps Black / hidden Ambient
+        CHECK(!strcmp(OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART, "Wide Art") && !strcmp(kMwSidesIni[MW_SIDES_WIDEART], "WideArt") &&
+              !strcmp(OLW_DISPLAY_WIDE_SIDES_V_BLACK, kMwSidesIni[MW_SIDES_BLACK]), "Wide Sides: Wide Art / Black on screen, WideArt / Black in the ini");
+        CHECK(WsSidesParse(OLW_DISPLAY_WIDE_SIDES_V_BLACK, &known) == WS_SIDES_BLACK && known &&
+              WsSidesParse("Ambient", &known) == WS_SIDES_AMBIENT && known,
+              "Wide Sides: CutsceneSides still reads Black / Ambient");
         CHECK(!strcmp(kMwSidesIni[MW_SIDES_AMBIENT], kWsSidesIni[WS_SIDES_AMBIENT]) &&
               !strcmp(kMwSidesIni[MW_SIDES_BLACK], kWsSidesIni[WS_SIDES_BLACK]) &&
-              MwSidesParse(OLW_DISPLAY_WIDE_SIDES_V_AMBIENT, &known) == MW_SIDES_AMBIENT && known &&
+              MwSidesParse(OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART, &known) == MW_SIDES_WIDEART && known &&
+              MwSidesParse(kMwSidesIni[MW_SIDES_WIDEART], &known) == MW_SIDES_WIDEART && known &&
               MwSidesParse(OLW_DISPLAY_WIDE_SIDES_V_BLACK, &known) == MW_SIDES_BLACK && known,
-              "Wide Sides: MenuSides takes the same words (menuwide_sim.h)");
+              "Wide Sides: MenuSides reads the screen and the ini words (menuwide_sim.h)");
+        CHECK(strlen(OLW_DISPLAY_WIDE_SIDES_VD_WIDE_ART) <= 52 && strlen(OLW_DISPLAY_WIDE_SIDES_VD_BLACK) <= 52 &&
+              strlen(OLW_DISPLAY_WIDE_SIDES_D) <= 52, "Wide Sides: the lines fit 52 (v3.63 WA363)");
         CHECK(strlen(OLW_DISPLAY_WIDE_SIDES_GREY) <= 52, "Wide Sides: the grey line fits 52");
     }
     {   // v3.59 TV359: Effects > Filter shows Thermal Vision; the ini word stays Thermal (sh4windowmod.c kFxName writes it)

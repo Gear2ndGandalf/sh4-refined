@@ -1486,7 +1486,7 @@ static void TestRz358(void)
 
 int main(int argc, char **argv)
 {
-    const char *exe = argc > 1 ? argv[1] : "C:\\ClaudeCode\\CModding\\SH4Decomp\\orig\\sh4.exe";
+    const char *exe = argc > 1 ? argv[1] : "sh4.exe";
     TestTexts();
     TestExe(exe);
     if (g_img) {

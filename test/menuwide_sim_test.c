@@ -15,6 +15,12 @@
 // 5. The colours: MwScale keeps alpha, scales the three colour bytes; Ambient's ramp is brighter beside the picture than
 //    at the screen edge and never above the picture; Black is 0 / 0.
 // 6. MwBatchExtent over the game's GfxQueueRect quad (0x563D50: six vertices), a NaN vertex, too few vertices.
+// 7. v3.63 WS363: MwBatchCentre (space 0 without the flush's GS offset 1792: centre 256; space 1: 320; spaces 2 / 3 and
+//    implausible constants refused); a 0 .. 512 batch at 16:9 / 21:9 / 32:9 gets both strips (mask 3) inside [0, 512]
+//    (each runs at most 3 px past its screen edge); v3.62's centre 2048 reproduces the log's "right only" with the strip
+//    off the screen (the cause); the MenuSides / CutsceneSides move to Black happens only before the marker. The ini
+//    words: missing and unknown are Black now. v3.63 WA363: missing and unknown are WideArt (the new default; WideArt /
+//    wide / 2 read); the move goes to WideArt for MenuSides, Black for CutsceneSides.
 // Build and run: test\build_mw_test.cmd (cl /O2 x86, as build.cmd).
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
@@ -50,11 +56,14 @@ static void TestWords(void)
     Check(MwSidesParse("  BLACK ; old", &k) == MW_SIDES_BLACK && k, "MenuSides=BLACK with a comment");
     Check(MwSidesParse("1", &k) == MW_SIDES_AMBIENT && k, "MenuSides=1");
     Check(MwSidesParse("0", &k) == MW_SIDES_BLACK && k, "MenuSides=0");
-    Check(MwSidesParse("", &k) == MW_SIDES_AMBIENT && k, "MenuSides missing = Ambient");
-    Check(MwSidesParse(NULL, &k) == MW_SIDES_AMBIENT && k, "MenuSides NULL = Ambient");
-    Check(MwSidesParse("Blurry", &k) == MW_SIDES_AMBIENT && !k, "MenuSides unknown = Ambient, reported");
-    Check(MwSidesParse("Blackout", &k) == MW_SIDES_AMBIENT && !k, "MenuSides=Blackout is not Black");
-    Check(!strcmp(kMwSidesIni[MW_SIDES_AMBIENT], "Ambient") && !strcmp(kMwSidesIni[MW_SIDES_BLACK], "Black"), "MenuSides words");
+    Check(MwSidesParse("", &k) == MW_SIDES_WIDEART && k, "MenuSides missing = WideArt (v3.63 WA363; WS363: Black; v3.62: Ambient)");
+    Check(MwSidesParse(NULL, &k) == MW_SIDES_WIDEART && k, "MenuSides NULL = WideArt (v3.63 WA363)");
+    Check(MwSidesParse("Blurry", &k) == MW_SIDES_WIDEART && !k, "MenuSides unknown = WideArt, reported (v3.63 WA363)");
+    Check(MwSidesParse("Blackout", &k) == MW_SIDES_WIDEART && !k, "MenuSides=Blackout is not a known word (v3.63 WA363: WideArt, reported)");
+    Check(MwSidesParse("WideArt", &k) == MW_SIDES_WIDEART && k && MwSidesParse("wide ; art", &k) == MW_SIDES_WIDEART && k &&
+          MwSidesParse("2", &k) == MW_SIDES_WIDEART && k, "MenuSides=WideArt / wide / 2 (v3.63 WA363)");
+    Check(!strcmp(kMwSidesIni[MW_SIDES_AMBIENT], "Ambient") && !strcmp(kMwSidesIni[MW_SIDES_BLACK], "Black") &&
+          !strcmp(kMwSidesIni[MW_SIDES_WIDEART], "WideArt"), "MenuSides words (v3.63 WA363: + WideArt)");
     Check(MwBackParse("Sides", &k) == MW_BACK_SIDES && k, "MenuBackdrop=Sides");
     Check(MwBackParse("stretch", &k) == MW_BACK_STRETCH && k, "MenuBackdrop=stretch");
     Check(MwBackParse("0", &k) == MW_BACK_STRETCH && k && MwBackParse("1", &k) == MW_BACK_SIDES && k, "MenuBackdrop=0 / 1");
@@ -194,6 +203,47 @@ static void TestExtent(void)
     Check(!MwBatchExtent(v, 6, 7, &e), "a NaN u: no extent");
 }
 
+// v3.63 WS363 (section 7)
+static void TestV363(void)
+{
+    char msg[200];
+    static const int kWide[3][2] = { { 2560, 1440 }, { 3440, 1440 }, { 5120, 1440 } };  // 16:9, 21:9, 32:9
+    const float nan = (float)sqrt(-1.0);
+    float cx = 0, hw = 0;
+    int i, m;
+    MwStrip L, R;
+    Check(MwBatchCentre(0, 1.0f / 256.0f, -8.0f, 0, 0, &cx, &hw) && cx == 256.0f && hw == 256.0f, "v3.63: space 0 centre 256 (2048 - 1792)");
+    Check(MwBatchCentre(1, 0, 0, 1.0f / 320.0f, -1.0f, &cx, &hw) && fabs(cx - 320.0f) < 1e-3 && fabs(hw - 320.0f) < 1e-3, "v3.63: space 1 centre 320");
+    Check(!MwBatchCentre(2, 1.0f / 256.0f, -8.0f, 1.0f / 320.0f, -1.0f, &cx, &hw) && !MwBatchCentre(3, 1.0f / 256.0f, -8.0f, 0, 0, &cx, &hw),
+          "v3.63: spaces 2 / 3 refused (world batches)");
+    Check(!MwBatchCentre(0, nan, -8.0f, 0, 0, &cx, &hw) && !MwBatchCentre(0, 0.0f, -8.0f, 0, 0, &cx, &hw) &&
+          !MwBatchCentre(0, 1.0f / 256.0f, nan, 0, 0, &cx, &hw) && !MwBatchCentre(1, 0, 0, 1.0f / 320.0f, nan, &cx, &hw),
+          "v3.63: implausible constants refused");
+    // the 2D edge alignment (views_sim.h VwAlignNdc: c3.x - 1 / w) moves the centre by a fraction of a unit only
+    Check(MwBatchCentre(0, 1.0f / 256.0f, -8.0f - 1.0f / 5120.0f, 0, 0, &cx, &hw) && fabs(cx - 256.0f) < 0.1f, "v3.63: the edge alignment");
+    for (i = 0; i < 3; ++i) {  // the grid's batch: canvas 0 .. 512 (pre-offset), u 0 .. 512, at 16:9 / 21:9 / 32:9
+        const int w = kWide[i][0], h = kWide[i][1];
+        const float s = ((float)w / (float)h) / (4.0f / 3.0f), unit = 2.0f * 256.0f / (float)w;
+        MwBatchCentre(0, 1.0f / 256.0f, -8.0f, 0, 0, &cx, &hw);
+        m = MwStrips(cx, hw, w, s, 0.0f, 512.0f, 0.0f, 512.0f, 0.0f, &L, &R);
+        sprintf(msg, "v3.63: %dx%d: a 0 .. 512 batch gets both strips (mask %d), inside [0, 512] (%.2f .. %.2f | %.2f .. %.2f)",
+                w, h, m, L.x0, L.x1, R.x0, R.x1);
+        Check(m == 3 && L.x0 >= -3.0f * unit && L.x1 <= 512.0f && R.x0 >= 0.0f && R.x1 <= 512.0f + 3.0f * unit &&
+              L.x1 > L.x0 && R.x1 > R.x0 && L.x1 < R.x0, msg);
+        // v3.62's centre (2048) for the same batch: the log's "right only", and the right strip far outside the canvas
+        m = MwStrips(2048.0f, 256.0f, w, s, 0.0f, 512.0f, 0.0f, 512.0f, 0.0f, &L, &R);
+        sprintf(msg, "v3.63: %dx%d: v3.62's centre 2048 gives right only (mask %d), from %.1f (off the screen once +1792)", w, h, m, R.x0);
+        Check(m == 2 && R.x0 + MW_OFS_X > 2048.0f + 256.0f, msg);
+    }
+    Check(MwSidesMigrates(0, MW_SIDES_AMBIENT) && MwSidesMigrates(362, MW_SIDES_AMBIENT), "v3.63: Ambient before the marker moves to Black");
+    Check(!MwSidesMigrates(0, MW_SIDES_BLACK) && !MwSidesMigrates(363, MW_SIDES_AMBIENT) && !MwSidesMigrates(400, MW_SIDES_AMBIENT),
+          "v3.63: Black stays; after the marker Ambient is the user's (kept)");
+    // v3.63 WA363: where the move goes; WideArt and Black written by hand stay
+    Check(MwSidesMigrateTo(1) == MW_SIDES_WIDEART && MwSidesMigrateTo(0) == MW_SIDES_BLACK,
+          "v3.63 WA363: v3.62's Ambient: MenuSides -> WideArt, CutsceneSides -> Black");
+    Check(!MwSidesMigrates(0, MW_SIDES_WIDEART) && !MwSidesMigrates(362, MW_SIDES_BLACK), "v3.63 WA363: WideArt / Black before the marker stay");
+}
+
 int main(void)
 {
     TestWords();
@@ -201,6 +251,7 @@ int main(void)
     TestRefusals();
     TestColours();
     TestExtent();
+    TestV363();  // v3.63 WS363
     printf("menuwide_sim_test: %d checks, %d failure(s)\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

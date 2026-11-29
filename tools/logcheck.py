@@ -647,7 +647,10 @@ HY_WAIT = re.compile(r"^henry's body: not built yet this visit: (.*)$")
 HY_STAGE = re.compile(r"^henry's body: henry01 (requested with Room 302's stage list \(code (\d+)|is already in the file cache|.*)")
 HY_ARENA = re.compile(r"^henry's body: the arena has ")
 HY_VISIT = re.compile(r"^henry's body: visit (\d+) s \(([^)]*)\): built (\d+), shown (\d+) tick\(s\), hidden (\d+), walking (\d+), "
-                      r"head folds (\d+), drawn-camera shifts (\d+), eye moved ahead by up to ([\d.]+)")
+                      r"head folds (\d+), drawn-camera shifts (\d+), eye moved ahead by up to ([\d.]+)"
+                      r"(?:; the drawn camera matched our newest push (\d+) tick\(s\) \(the same eye while he stands\), the push before (\d+), older (\d+), "
+                      r"none of ours (\d+); near-plane changes (\d+))?")  # v3.63 HB363: the camera ages and near-plane calls (optional: v3.62 logs)
+HY_QUICK = 0.25  # v3.63 HB363: a hide shown again within this many seconds is a flicker (v3.62's newest-push test while he walked)
 HY_SET = re.compile(r"^henry's body: \[Room302\] (Henry\w+) (\S+) -> (\S+) \(([^)]*)\)$")
 
 # v3.56 FR356: the rate guard (rateguard.inc) and the final room's per-tick sites (true60_final.inc)
@@ -1174,10 +1177,24 @@ VW_VIEW = re.compile(r"^window views: Room 302's window view: black sides (\d+) 
 # v3.61 WS361: widescreen cut-scenes (Display > Cut-scene View) and Room 302's wide look-out (widescreen.inc)
 WS_CUT_IN = re.compile(r'^widescreen: cut-scenes: (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars) \(\[Window\] CutsceneView=(\w+)\)')  # v3.62 WS362: + the new names
 # v3.62 MN362: wide menus (menuwide.inc): the start line, each (picture, size) with sides, each refusal
-MW_IN = re.compile(r"^menus wide: sides beside full-screen pictures: (Ambient|Black)\b.*?\(\[Window\] MenuSides=(\w+)\)(.*?); "
+MW_IN = re.compile(r"^menus wide: sides beside full-screen pictures: (Ambient|Black|Wide Art)\b.*?\(\[Window\] MenuSides=(\w+)\)(.*?); "  # v3.63 WA363: + Wide Art
                    r"the title / Options backdrop: .*\(\[Window\] MenuBackdrop=(\w+)\)$")
 MW_SEEN = re.compile(r"^menus wide: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): (ambient|black) sides \(([^)]*)\), the edge band")
 MW_REFUSE = re.compile(r"^menus wide: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): no ambient sides \((.*)\): ")
+# v3.63 HW363: the HUD box (Interface > HUD Width, hudbox.inc): the start line, a size's first move, a row change, PE's plus
+HW_IN = re.compile(r"^hud width: (4:3|16:9|Full) \(\[Window\] HudWidth=([^)]*)\): ")
+HW_SIZE = re.compile(r"^hud width: (\d+)x(\d+) \(S ([0-9.]+)\): (4:3|16:9|Full) box \(B ([0-9.]+)\): (.+?) moves ([-0-9.]+) canvas units "
+                     r"\(([-0-9]+) px\)")
+HW_SET = re.compile(r"^hud width: HUD Width (4:3|16:9|Full) \(was (4:3|16:9|Full); (.+?)\)( applies now but could not be saved)?")
+HW_PE = re.compile(r"^hud width: Playable Eileen's health plus and curse ring (follow the HUD box|stay in the 4:3 middle)")
+# v3.63 WA363: Wide Art (wideart.inc): each (picture, key, size) drawn with its art or without it; the row; the pack's lines
+MW_ART = re.compile(r"^menus wide: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): Wide Art ([0-9a-f]{16}) \(([^,]*), (\d+)x(\d+)\), (.+)$")
+MW_NOART = re.compile(r"^menus wide: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): no Wide Art \((.*)\): black$")
+MW_WSROW = re.compile(r"^menus wide: Wide Sides (\w+) \(was (\w+); (.*?)\); cut-scenes stay (\w+)")
+WART_PACK = re.compile(r"^wide art: pack (.+?): (\d+) picture\(s\) listed, (\d+) with their file(.*?); .*4:3 clip (on|off)")
+WART_NOPACK = re.compile(r"^wide art: no pack: (.*?): every picture gets black sides")
+WART_READY = re.compile(r"^wide art: ([0-9a-f]{16}) \((.*?)\) ready: .*?, ([\d.]+) MB, (\d+) ms after")
+WART_BAD = re.compile(r"^wide art: ([0-9a-f]{16}) \((.*?)\) not used: (.*): black sides for it")
 WS_CROP = re.compile(r"^widescreen: cut-scene \(stage ([0-9A-F]+) room ([0-9A-F]+)\): the vanilla picture \((bars|no bars: [^)]*)\) at "
                      r"(\d+)x(\d+): zoom ([0-9.]+), shift ([-+0-9.]+), (?P<look>black|ambient) sides (?P<px>\d+) px")  # v3.62 WS362: ambient
 WS_LOOK_IN = re.compile(r"^widescreen: Room 302's window views(?: \(\[Window\] WindowViewPan=Frame\))?: full width; the pan is held")  # v3.62 WS362: + Frame's tag
@@ -1186,7 +1203,25 @@ WS_LOOK_FULL_IN = re.compile(r"^widescreen: Room 302's window views: full width 
 WS_LOOK_FULL = re.compile(r"^widescreen: Room 302's window view at (\d+)x(\d+): full width, the stock pan \+-1; "
                           r"(the frame's post drawn on|black) (\d+) \| (\d+) px beyond the frame(?: \((.+)\))?")
 WS_LOOK_END = re.compile(r"^widescreen: Room 302's window view reached the (left|right) end \(yaw ([-0-9.]+)\): (\d+) \| (\d+) px drawn on")
+# v3.63 WP363: Stretch Panes (winpanes.inc / widescreen.inc): the start line, a view, a pan end, a fallback, a clip refused
+WS_LOOK_ST_IN = re.compile(r"^widescreen: Room 302's window views: full width and the stock pan \+-1 at every shape \(\[Window\] "
+                           r"WindowViewPan=Stretch\): stretch panes")
+WS_LOOK_ST = re.compile(r"^widescreen: Room 302's window view at (\d+)x(\d+): full width, the stock pan \+-1; stretch panes: the "
+                        r"window (\d+) canvas units wide \(stock 1024\), its plain glass middle x([0-9.]+)")
+WS_LOOK_END_ST = re.compile(r"^widescreen: Room 302's window view reached the (left|right) end \(yaw ([-0-9.]+)\): stretch panes, "
+                            r"the post's outer edge ([-0-9.]+) px beyond the screen edge")
+WS_LOOK_ST_NO = re.compile(r"^widescreen: Room 302's window view: stretch panes not drawn \((.+)\): the frame's post drawn on")
+WS_LOOK_ST_TEX = re.compile(r"^widescreen: stretch panes: the window frame's texture clip \S+ is not the stock one \((.+)\): ")
 WS_AMB = re.compile(r"^widescreen: cut-scene sides: (\d+) frame\(s\) ambient \(([0-9.]+) ms each, at most ([0-9.]+) ms\), (\d+) black(?:: the last because (.+))?")
+# v3.63 FT363: the cut-scene lens shift in every projection (widescreen.inc WsShiftInstall / WsShiftFrame)
+WS_SHIFT_IN = re.compile(r"^widescreen: cut-scene lens shift: (All|Off) \(\[Window\] CutsceneShift=(\w+)\)")
+WS_SHIFT = re.compile(r"^widescreen: cut-scene lens shift ([-+0-9.]+) \.\. ([-+0-9.]+): (\d+) room / prop and (\d+) shadow "
+                      r"projection\(s\) took the bodies' shift")
+WS_SHIFT_BAD = re.compile(r"^widescreen: (?:unexpected bytes at ([0-9A-F]{8}) .*: the cut-scene lens shift is off|"
+                          r"the cut-scene lens shift could not be installed)")
+# v3.63 FT363 (stage 1c): the view frustum outside cut-scene crops (widescreen.inc WsFrustumPre)
+WS_FRUST_IN = re.compile(r"^widescreen: the view frustum outside cut-scene crops: (widened|the game's)\b.*\[Window\] FrustumWide=(\d)")
+WS_FRUST_FIRST = re.compile(r"^widescreen: the view frustum widened to the drawn view \(zoom ([0-9.]+): built with fov ([0-9.]+) rad")
 WS_AMB_FAIL = re.compile(r"^widescreen: the ambient cut-scene sides were not drawn \((.+)\): black sides")
 WS_SIDES_SET = re.compile(r'^widescreen: (?:Cut-scene|Wide) Sides (Ambient|Black) \(was (Ambient|Black); (.+?)\)')  # v3.62 MERGE: the row is Wide Sides
 WS_LOOK = re.compile(r"^widescreen: Room 302's window view at (\d+)x(\d+): full width, the pan held to \+-([0-9.]+) \(stock \+-1\); "
@@ -1580,7 +1615,8 @@ class Session:
         self.r3_fold = {}         # v3.61 R3361: redraw -> visits that folded the first-person body's head
         self.hy = {'host': None, 'pe': None, 'native': None, 'built': 0, 'how': None, 'bones': None, 'ends': {}, 'rel': {},
                    'shown': 0, 'hidden': {}, 'waits': [], 'stage': 0, 'arena': 0, 'visits': 0, 'vt': [0] * 7, 'push': 0.0,
-                   'sets': [], 'anom': 0}  # v3.62 HY362: Henry's body
+                   'sets': [], 'anom': 0,  # v3.62 HY362: Henry's body
+                   'ages': [0] * 5, 'agesN': 0, 'hideT': None, 'quick': 0}  # v3.63 HB363: camera ages + near calls, quick hide -> show
         self.frg = None           # v3.56 FR356: (on / off / not used, the top rate or None, ts) from the start line
         self.frg_downs = []       # v3.56 FR356: (ts, from, to, mean, target, ratio, stage, room, budget level, locked, quick (v3.58 GX358))
         self.frg_ups = []         # v3.56 FR356: (ts, from, to, stage, room)
@@ -1896,11 +1932,29 @@ class Session:
         self.mw_seen = []         # v3.62 MN362: (ts, what, WxH, 'ambient' / 'black', sides) each picture with sides
         self.mw_refused = []      # v3.62 MN362: (ts, what, WxH, why) each refusal
         self.mw_other = []        # v3.62 MN362: any other wide-menus line (an unknown ini word)
+        self.hw_in = None         # v3.63 HW363: (mode, ini word) from the start line, or 'NOT AVAILABLE'
+        self.hw_sizes = []        # v3.63 HW363: (ts, WxH, mode, B, what, canvas dx, px) each size's first move of a piece
+        self.hw_sets = []         # v3.63 HW363: (ts, value, was, from, saved) each row change
+        self.hw_pe = None         # v3.63 HW363: 'follows' / 'stays 4:3' (Playable Eileen's plus), the last line
+        self.hw_other = []        # v3.63 HW363: any other hud width line (an unknown ini word)
+        self.mw_art = []          # v3.63 WA363: (ts, what, WxH, key, name, sides) each picture / size drawn with its Wide Art
+        self.mw_noart = []        # v3.63 WA363: (ts, what, WxH, why) each picture / size without (black)
+        self.mw_rows = []         # v3.63 WA363: (ts, new, was, from) the Wide Sides row's changes
+        self.wart_pack = None       # v3.63 WA363: (folder, listed, files, clip) or 'none: why'
+        self.wart_ready = []        # v3.63 WA363: (ts, key, name, MB, ms) each texture made
+        self.wart_bad = []          # v3.63 WA363: (ts, key, name, why) each picture whose file is refused
+        self.wart_other = []        # v3.63 WA363: any other wide art line
         self.ws_amb_crops = 0     # v3.62 WS362: cut-scene lines with ambient sides (of ws_crops)
         self.ws_amb = []          # v3.62 WS362: (ts, ambient frames, mean ms, max ms, black frames, why) per crop
         self.ws_amb_fail = []     # v3.62 WS362: (ts, why) the ambient sides fell back to black
         self.ws_side_sets = []    # v3.62 WS362: (ts, to, was, from) Cut-scene Sides changes
         self.ws_ends = Counter()  # v3.62 WS362: the window view's pan ends reached (left / right)
+        self.ws_shift = None      # v3.63 FT363: 'All' / 'Off' / 'NOT IN (...)' from the start lines
+        self.ws_frustum = None    # v3.63 FT363 (1c): 'widened' / "the game's" from the start line
+        self.ws_frustum_first = None  # v3.63 FT363 (1c): (ts, zoom, fov') the first widened frustum
+        self.ws_shifts = []       # v3.63 FT363: (ts, lo, hi, room / prop projections, shadow projections) per crop with a shift
+        self.ws_st_edges = []     # v3.63 WP363: (ts, side, px beyond the screen edge) each Stretch Panes pan end
+        self.ws_st_fail = []      # v3.63 WP363: (ts, why) Stretch Panes not drawn (Full's look instead)
         self.vw_views = []        # v3.41 VW341: (ts, 'L | R at WxH') each window view with black sides
         self.edges = []           # v3.41 VW341: (ts, windows, what, 'in front' / 'not in front') the Borderless edge covers
         self.edges_free = 0       # v3.41 VW341: "nothing covers them now"
@@ -2485,6 +2539,29 @@ class Session:
         return line
 
     def parse_ws(self, ts, msg):  # v3.61 WS361: the widescreen lines
+        m = WS_SHIFT.match(msg)  # v3.63 FT363 (before the cut-scene lines: it starts with 'widescreen: cut-scene')
+        if m:
+            self.ws_shifts.append((ts, float(m.group(1)), float(m.group(2)), int(m.group(3)), int(m.group(4))))
+            return
+        m = WS_FRUST_IN.match(msg)  # v3.63 FT363 (1c)
+        if m:
+            self.ws_frustum = m.group(1)
+            return
+        m = WS_FRUST_FIRST.match(msg)
+        if m:
+            self.ws_frustum_first = (ts, float(m.group(1)), float(m.group(2)))
+            return
+        m = WS_SHIFT_IN.match(msg)
+        if m:
+            self.ws_shift = m.group(1)
+            return
+        m = WS_SHIFT_BAD.match(msg)
+        if m:
+            self.ws_shift = 'NOT IN (%s)' % ('bytes not stock at %s' % m.group(1) if m.group(1) else 'a write failed')
+            self.add_group(self.warnings, norm(msg), ts, msg)
+            return
+        if self.parse_wp(ts, msg):  # v3.63 WP363 (before WS_LOOK_FULL_IN: the start lines share its first words)
+            return
         m = WS_AMB.match(msg)  # v3.62 WS362 (before the cut-scene lines: it starts with 'widescreen: cut-scene')
         if m:
             self.ws_amb.append((ts, int(m.group(1)), float(m.group(2)), float(m.group(3)), int(m.group(4)), m.group(5)))
@@ -2615,7 +2692,102 @@ class Session:
             line += '; other: %s' % ' | '.join(o[1][:90] for o in self.sk_other[:3])
         return line
 
+    def parse_hw(self, ts, msg):  # v3.63 HW363: the HUD box lines
+        m = HW_SIZE.match(msg)
+        if m:
+            self.hw_sizes.append((ts, '%sx%s' % (m.group(1), m.group(2)), m.group(4), float(m.group(5)), m.group(6),
+                                  float(m.group(7)), int(m.group(8))))
+            return
+        m = HW_SET.match(msg)
+        if m:
+            self.hw_sets.append((ts, m.group(1), m.group(2), m.group(3), not m.group(4)))
+            if m.group(4):
+                self.add_group(self.warnings, norm(msg), ts, msg)
+            return
+        m = HW_PE.match(msg)
+        if m:
+            self.hw_pe = 'follows' if m.group(1).startswith('follow') else 'stays 4:3'
+            return
+        m = HW_IN.match(msg)
+        if m:
+            self.hw_in = (m.group(1), m.group(2))
+            return
+        if msg.startswith('hud width: not available'):
+            self.hw_in = 'NOT AVAILABLE'
+            self.add_group(self.warnings, norm(msg), ts, msg)
+            return
+        self.hw_other.append((ts, msg[len('hud width: '):]))
+
+    def hw_line(self):  # v3.63 HW363: None when the log has none of its lines
+        if not (self.hw_in or self.hw_sizes or self.hw_sets or self.hw_pe or self.hw_other):
+            return None
+        hi = self.hw_in
+        line = 'hud width (v3.63): %s' % ('%s ([Window] HudWidth=%s)' % hi if isinstance(hi, tuple) else hi or '(no start line)')
+        if self.hw_sizes:
+            per = OrderedDict()
+            for z in self.hw_sizes:
+                per.setdefault('%s %s (B %.3f)' % (z[1], z[2], z[3]), []).append('%s %+.1f' % (z[4], z[5]))
+            line += '; moved at %s' % ', '.join('%s: %s' % (k, ' / '.join(v)) for k, v in list(per.items())[:4])
+        if self.hw_pe:
+            line += "; Playable Eileen's plus %s" % self.hw_pe
+        if self.hw_sets:
+            last = self.hw_sets[-1]
+            line += '; changed %d time(s) (last %s: %s, %s%s)' % (len(self.hw_sets), last[0], last[1], last[3],
+                                                                 '' if last[4] else ', NOT SAVED')
+        if self.hw_other:
+            line += '; other: %s' % ' | '.join(o[1][:90] for o in self.hw_other[:3])
+        return line
+
+    def parse_wart(self, ts, msg):  # v3.63 WA363: the Wide Art lines (wideart.inc)
+        m = WART_PACK.match(msg)
+        if m:
+            self.wart_pack = (m.group(1), int(m.group(2)), int(m.group(3)), m.group(5))
+            return
+        m = WART_NOPACK.match(msg)
+        if m:
+            self.wart_pack = 'none: ' + m.group(1)
+            return
+        m = WART_READY.match(msg)
+        if m:
+            self.wart_ready.append((ts, m.group(1), m.group(2), float(m.group(3)), int(m.group(4))))
+            return
+        m = WART_BAD.match(msg)
+        if m:
+            self.wart_bad.append((ts, m.group(1), m.group(2), m.group(3)))
+            self.add_group(self.warnings, norm(msg), ts, msg)  # a pack file refused: the art is missing for that picture
+            return
+        if 'refused the 4:3 clip planes' in msg:
+            self.add_group(self.warnings, norm(msg), ts, msg)
+        self.wart_other.append((ts, msg[len('wide art: '):]))
+
+    def wart_line(self):  # v3.63 WA363: None when the log has none of its lines
+        if not (self.wart_pack or self.wart_ready or self.wart_bad or self.wart_other):
+            return None
+        p = self.wart_pack
+        line = 'wide art (v3.63): %s' % ('pack %s: %d listed, %d with their file, 4:3 clip %s' % p if isinstance(p, tuple)
+                                         else 'no pack (%s)' % p[6:] if p else '(no pack line)')
+        if self.wart_ready:
+            line += '; %d texture(s) made: %s' % (len(self.wart_ready), ', '.join('%s (%.1f MB, %d ms)' % (r[2], r[3], r[4])
+                                                                                for r in self.wart_ready[:4]))
+        if self.wart_bad:
+            line += '; %d REFUSED: %s' % (len(self.wart_bad), ' | '.join('%s: %s' % (b[2], b[3]) for b in self.wart_bad[:3]))
+        if self.wart_other:
+            line += '; other: %s' % ' | '.join(o[1][:90] for o in self.wart_other[:3])
+        return line
+
     def parse_mw(self, ts, msg):  # v3.62 MN362: the wide-menus lines
+        m = MW_ART.match(msg)  # v3.63 WA363
+        if m:
+            self.mw_art.append((ts, m.group(1), '%sx%s' % (m.group(3), m.group(4)), m.group(5), m.group(6), m.group(9)))
+            return
+        m = MW_NOART.match(msg)  # v3.63 WA363
+        if m:
+            self.mw_noart.append((ts, m.group(1), '%sx%s' % (m.group(3), m.group(4)), m.group(5)))
+            return
+        m = MW_WSROW.match(msg)  # v3.63 WA363
+        if m:
+            self.mw_rows.append((ts, m.group(1), m.group(2), m.group(3)))
+            return
         m = MW_SEEN.match(msg)
         if m:
             self.mw_seen.append((ts, m.group(1), '%sx%s' % (m.group(3), m.group(4)), m.group(5), m.group(6)))
@@ -2637,7 +2809,7 @@ class Session:
         self.mw_other.append((ts, msg[len('menus wide: '):]))
 
     def mw_line(self):  # v3.62 MN362: None when the log has none of its lines
-        if not (self.mw_in or self.mw_seen or self.mw_refused or self.mw_other):
+        if not (self.mw_in or self.mw_seen or self.mw_refused or self.mw_other or self.mw_art or self.mw_noart or self.mw_rows):  # v3.63 WA363
             return None
         mi = self.mw_in
         line = 'menus wide (v3.62): %s' % (
@@ -2649,16 +2821,55 @@ class Session:
             sizes = sorted(set(x[2] for x in self.mw_seen))
             line += '; %d picture / size pair(s) with sides: %s; at %s' % (
                 len(self.mw_seen), ', '.join('%s x%d' % kv for kv in what.most_common(6)), ', '.join(sizes[:4]))
+        one = [x for x in self.mw_seen if x[4] in ('left only', 'right only')]  # v3.63 WS363: v3.62's batch fault (a whole picture with one strip)
+        if one:
+            line += '; %d with one side only: %s' % (len(one), ', '.join('%s %s (%s)' % (x[1], x[2], x[4]) for x in one[:3]))
         if self.mw_refused:
             line += '; %d refused (black stays): %s' % (len(self.mw_refused), ' | '.join(
                 '%s: %s' % (r[1], r[3]) for r in self.mw_refused[:3]))
+        if self.mw_art:  # v3.63 WA363
+            what = Counter('%s (%s)' % (x[1], x[4]) for x in self.mw_art)
+            line += '; Wide Art: %d picture / size pair(s): %s; at %s' % (len(self.mw_art), ', '.join(
+                '%s x%d' % kv for kv in what.most_common(4)), ', '.join(sorted(set(x[2] for x in self.mw_art))[:4]))
+            part = [x for x in self.mw_art if x[5] != 'both sides']
+            if part:
+                line += '; %d with one side or none: %s' % (len(part), ', '.join('%s %s (%s)' % (x[1], x[2], x[5]) for x in part[:3]))
+        if self.mw_noart:  # v3.63 WA363
+            why = Counter(x[3] if 'is not in the pack' not in x[3] else 'not in the pack' for x in self.mw_noart)
+            line += '; no Wide Art (black): %d pair(s): %s' % (len(self.mw_noart), ', '.join('%s x%d' % kv for kv in why.most_common(3)))
+        if self.mw_rows:  # v3.63 WA363
+            line += '; the row changed %d time(s) (last: %s, was %s)' % (len(self.mw_rows), self.mw_rows[-1][1], self.mw_rows[-1][2])
         if self.mw_other:
             line += '; other: %s' % ' | '.join(o[1][:90] for o in self.mw_other[:3])
         return line
 
+    def parse_wp(self, ts, msg):  # v3.63 WP363: Stretch Panes' lines; True = read
+        if WS_LOOK_ST_IN.match(msg):
+            self.ws_look = 'in (stretch panes)'
+            return True
+        m = WS_LOOK_ST.match(msg)
+        if m:
+            self.ws_views.append((ts, '%sx%s' % (m.group(1), m.group(2)), '1 (stretch)', 'window %s wide' % m.group(3)))
+            return True
+        m = WS_LOOK_END_ST.match(msg)
+        if m:
+            self.ws_ends[m.group(1)] += 1
+            px = float(m.group(3))
+            self.ws_st_edges.append((ts, m.group(1), px))
+            if px < 0.5:  # a sliver of street beside the post: the margin did not hold
+                self.add_group(self.warnings, 'widescreen: stretch panes: a post short of the screen edge', ts, msg)
+            return True
+        m = WS_LOOK_ST_NO.match(msg) or WS_LOOK_ST_TEX.match(msg)
+        if m:
+            self.ws_st_fail.append((ts, m.group(1)))
+            if 'is not the stock' not in msg:  # (parse's general rule already makes those a warning)
+                self.add_group(self.warnings, norm(msg), ts, msg)
+            return True
+        return False
+
     def ws_line(self):  # v3.61 WS361: None when the log has none of its lines
         if not (self.ws_cut or self.ws_look or self.ws_crops or self.ws_views or self.ws_sets or self.ws_other or
-                self.ws_amb or self.ws_amb_fail or self.ws_side_sets):  # v3.62 WS362
+                self.ws_amb or self.ws_amb_fail or self.ws_side_sets or self.ws_shift or self.ws_shifts):  # v3.62 WS362  # v3.63 FT363
             return None
         cut = self.ws_cut
         line = 'widescreen (v3.61): cut-scenes %s' % (
@@ -2675,6 +2886,16 @@ class Session:
                 max([a[3] for a in self.ws_amb] or [0.0]), bl)
         if self.ws_amb_fail:
             line += ' (fell back to black: %s)' % ' | '.join(sorted(set(f[1] for f in self.ws_amb_fail))[:3])
+        if self.ws_shift or self.ws_shifts:  # v3.63 FT363: the lens shift for rooms, props and shadows too
+            line += '; lens shift %s' % (self.ws_shift or '(no start line)')
+            if self.ws_shifts:
+                none = [x for x in self.ws_shifts if not x[3]]
+                line += ' (%d cut-scene(s) with a shift, %d room / prop and %d shadow projection(s) shifted with the bodies%s)' % (
+                    len(self.ws_shifts), sum(x[3] for x in self.ws_shifts), sum(x[4] for x in self.ws_shifts),
+                    ('; %d with NO room projection shifted (first %s): the feet may sink' % (len(none), none[0][0])) if none else '')
+        if self.ws_frustum:  # v3.63 FT363 (1c)
+            line += '; frustum outside crops %s%s' % (self.ws_frustum, (' (first at %s, zoom %.3f)' % (
+                self.ws_frustum_first[0], self.ws_frustum_first[1])) if self.ws_frustum_first else '')
         if self.ws_sets:
             line += '; Cut-scene View changed %d time(s) (last %s: %s, %s)' % (
                 len(self.ws_sets), self.ws_sets[-1][0], self.ws_sets[-1][1], self.ws_sets[-1][3])
@@ -2686,6 +2907,12 @@ class Session:
             line += ' (%d view(s)%s: %s)' % (len(self.ws_views), (', ends left %d / right %d' % (  # v3.62 WS362: the pan ends reached
                 self.ws_ends['left'], self.ws_ends['right'])) if self.ws_ends else '', ', '.join(sorted(set(
                 'pan +-%s, %s at %s' % (v[2], v[3], v[1]) for v in self.ws_views))))
+        if self.ws_st_edges:  # v3.63 WP363
+            line += '; stretch panes: the posts\' outer edges %.1f .. %.1f px beyond the screen edge' % (
+                min(e[2] for e in self.ws_st_edges), max(e[2] for e in self.ws_st_edges))
+        if self.ws_st_fail:
+            line += '; stretch panes fell back to the drawn-on post %d time(s) (%s)' % (
+                len(self.ws_st_fail), ' | '.join(sorted(set(f[1] for f in self.ws_st_fail))[:3]))
         if self.ws_other:
             line += '; other: %s' % ' | '.join(o[1][:90] for o in self.ws_other[:3])
         return line
@@ -5829,8 +6056,12 @@ class Session:
         if m:
             if m.group(2):
                 h['hidden'][m.group(2)] = h['hidden'].get(m.group(2), 0) + 1
+                h['hideT'] = self.t1  # v3.63 HB363
             else:
                 h['shown'] += 1
+                if h['hideT'] is not None and self.t1 is not None and self.t1 - h['hideT'] < HY_QUICK:
+                    h['quick'] += 1  # v3.63 HB363: hidden and shown again within 0.25 s: a flicker
+                h['hideT'] = None
             return True
         m = HY_WAIT.match(msg)
         if m:
@@ -5845,6 +6076,10 @@ class Session:
             for i, g in enumerate((1, 3, 4, 5, 6, 7, 8)):
                 h['vt'][i] += int(m.group(g))
             h['push'] = max(h['push'], float(m.group(9)))
+            if m.group(10) is not None:  # v3.63 HB363
+                h['agesN'] += 1
+                for i in range(5):
+                    h['ages'][i] += int(m.group(10 + i))
             return True
         m = HY_SET.match(msg)
         if m:
@@ -5885,6 +6120,12 @@ class Session:
             t = h['vt']
             line += ('; %d visit line(s), %d s: built %d, shown %d tick(s), hidden %d, walking %d, head folds %d, eye ahead <= %.1f' %
                      (h['visits'], t[0], t[1], t[2], t[3], t[4], t[5], h['push']))
+            if h['agesN']:  # v3.63 HB363
+                a = h['ages']
+                line += ('; drawn camera: our newest push %d, the push before %d, older %d, none of ours %d; near-plane changes %d' %
+                         (a[0], a[1], a[2], a[3], a[4]))
+        if h['quick']:  # v3.63 HB363: v3.62's flicker (hidden as a scene camera while he walked)
+            line += '; FLICKER: %d hide(s) shown again within %.2f s' % (h['quick'], HY_QUICK)
         if h['stage'] or h['arena']:
             line += '; stage-list lines %d (arena full %d)' % (h['stage'] + h['arena'], h['arena'])
         if h['waits']:
@@ -6325,8 +6566,14 @@ class Session:
         if msg.startswith('spirit key: '):  # v3.62 SK362
             self.parse_sk(ts, msg)
             return
+        if msg.startswith('hud width: '):  # v3.63 HW363
+            self.parse_hw(ts, msg)
+            return
         if msg.startswith('menus wide: '):  # v3.62 MN362
             self.parse_mw(ts, msg)
+            return
+        if msg.startswith('wide art: '):  # v3.63 WA363
+            self.parse_wart(ts, msg)
             return
         if msg.startswith('widescreen: '):  # v3.61 WS361
             self.parse_ws(ts, msg)
@@ -7579,6 +7826,12 @@ class Session:
         if line:
             say('  ' + line[:600 if not full else 3000])
         line = self.mw_line()  # v3.62 MN362: wide menus (ambient sides, the 4:3 title / Options backdrop)
+        if line:
+            say('  ' + line[:600 if not full else 3000])
+        line = self.hw_line()  # v3.63 HW363: the HUD box (Interface > HUD Width)
+        if line:
+            say('  ' + line[:600 if not full else 3000])
+        line = self.wart_line()  # v3.63 WA363: the Wide Art pack and its textures
         if line:
             say('  ' + line[:600 if not full else 3000])
         line = self.ws_line()  # v3.61 WS361: widescreen cut-scenes and Room 302's wide look-out

@@ -3,6 +3,7 @@
 // eye values, the pivot and eye clearance against a transcription of Playable Eileen v1.26's FpPivot / FpEyeClear (with
 // Henry's tables), the strides, show / hide, the near-plane rule, the end plans, the tick plan over a whole visit (build,
 // pose, release, destroy, bank changes: one end per body), and the head fold against v3.61's R3FoldHead.
+// v3.63 HB363: + the push ring (HyPushAge) and the game's frame order over a walk at 30 .. 180 fps (TestPushRing).
 // Build and run: test\build_hbody_test.cmd (x86 /O2, as build.cmd).
 #include <windows.h>
 #include <stdio.h>
@@ -389,9 +390,89 @@ static void TestFold(void)
     }
 }
 
+// v3.63 HB363: the push ring, and the frame order of the game (0x4EF7C0 copies the push to the drawn camera, then the
+// camera task (group 4) pushes this frame's, then the player task (group 8) runs afterUpdate's show / hide and near plane)
+// over a walk at 30, 60, 120 and 180 fps: v3.62's newest-only test hides him on nearly every walking frame and moves the
+// near plane each time; the ring never does.
+typedef struct { int hidden, toggles, nearSets; } HyWalkSim;
+static HyWalkSim HySimWalk(int fps, float speed30, int ring)
+{
+    HyWalkSim s = { 0, 0, 0 };
+    HyPushRing r;
+    HyNear nr;
+    float pending[3] = { 100.0f, -332.0f, 50.0f }, drawn[3], eye[3], cur = 50.0f, to;
+    int f, was = 0;
+    const float rk = 30.0f / (float)fps;
+    memset(&r, 0, sizeof r);
+    memset(&nr, 0, sizeof nr);
+    HyPushAdd(&r, pending);
+    for (f = 0; f < fps * 4; ++f) {  // 4 s
+        const float t = (float)f / (float)fps;
+        int hide, age;
+        memcpy(drawn, pending, sizeof drawn);                          // 0x4EF7C0: the drawn camera of this frame
+        eye[0] = 100.0f + speed30 * (float)f * rk;                     // group 4: his eye moved on (the walk) ...
+        eye[1] = -332.0f + 1.5f * sinf(6.2831853f * 1.8f * t);        // ... with the bob
+        eye[2] = 50.0f + 0.3f * (float)f * rk;
+        HyPushAdd(&r, eye);
+        memcpy(pending, eye, sizeof pending);
+        if (ring) age = HyPushAge(&r, drawn, 1.0f);                   // group 8: afterUpdate
+        else age = fabsf(drawn[0] - eye[0]) <= 1.0f && fabsf(drawn[1] - eye[1]) <= 1.0f && fabsf(drawn[2] - eye[2]) <= 1.0f ? 0 : -1;
+        hide = age < 0;
+        s.hidden += hide;
+        s.toggles += hide != was;
+        was = hide;
+        if (!hide ? HyNearApply(&nr, cur, 12.0f, &to) : HyNearRestore(&nr, cur, &to)) cur = to, ++s.nearSets;
+    }
+    return s;
+}
+static void TestPushRing(void)
+{
+    HyPushRing r;
+    float e[3];
+    int i, k;
+    static const int kFps[4] = { 30, 60, 120, 180 };
+    memset(&r, 0, sizeof r);
+    e[0] = e[1] = e[2] = 0.0f;
+    CHECK(HyPushAge(&r, e, 1.0f) == -1, "an empty ring matches nothing");
+    for (i = 0; i < 10; ++i) {
+        e[0] = (float)i * 10.0f, e[1] = -300.0f, e[2] = (float)i;
+        HyPushAdd(&r, e);
+    }
+    for (k = 0; k < HY_PUSH_N; ++k) {
+        e[0] = (float)(9 - k) * 10.0f, e[1] = -300.0f, e[2] = (float)(9 - k);
+        CHECK(HyPushAge(&r, e, 1.0f) == k, "the push %d back is found as %d", k, k);
+    }
+    e[0] = 50.0f, e[1] = -300.0f, e[2] = 5.0f;
+    CHECK(HyPushAge(&r, e, 1.0f) == -1, "a push older than the ring is not ours any more");
+    e[0] = 90.9f, e[1] = -300.9f, e[2] = 9.0f;
+    CHECK(HyPushAge(&r, e, 1.0f) == 0, "within 1 on each axis");
+    e[0] = 91.1f;
+    CHECK(HyPushAge(&r, e, 1.0f) == -1, "1.1 off on one axis: another camera (a scene camera)");
+    e[0] = (float)strtod("nan", NULL);
+    CHECK(HyPushAge(&r, e, 1.0f) == -1, "a NaN eye matches nothing");
+    for (i = 0; i < 4; ++i) {
+        const HyWalkSim old = HySimWalk(kFps[i], 7.84f, 0), now = HySimWalk(kFps[i], 7.84f, 1);
+        const HyWalkSim slow = HySimWalk(kFps[i], 3.0f, 1), fast = HySimWalk(kFps[i], 24.0f, 1);
+        printf("  walk at %d fps (7.84 units a 30 Hz tick: 1.96 a frame at 120, PE's log of the user's session): v3.62 hidden %d of %d frames, %d toggles, %d near-plane calls; v3.63 hidden %d, "
+               "%d toggles, %d near-plane call(s)\n", kFps[i], old.hidden, kFps[i] * 4, old.toggles, old.nearSets, now.hidden,
+               now.toggles, now.nearSets);
+        CHECK(old.hidden > 0, "%d fps: the v3.62 test hides him while he walks (the bug the user saw)", kFps[i]);
+        CHECK(now.hidden == 0 && now.toggles == 0 && now.nearSets == 1, "%d fps: the ring never hides him, the near plane set once",
+              kFps[i]);
+        CHECK(slow.hidden == 0 && fast.hidden == 0, "%d fps: a slow and a fast walk stay shown too", kFps[i]);
+    }
+    {   // a pause (no push for frames): the drawn camera is then the newest push
+        memset(&r, 0, sizeof r);
+        e[0] = 1.0f, e[1] = 2.0f, e[2] = 3.0f;
+        HyPushAdd(&r, e);
+        CHECK(HyPushAge(&r, e, 1.0f) == 0, "no push since: the newest is the drawn one");
+    }
+}
+
 int main(void)
 {
     srand(362);
+    TestPushRing();
     TestLayout();
     TestHost();
     TestRows();

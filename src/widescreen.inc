@@ -44,7 +44,25 @@
 //    With Full the yaw clamps 0x54BC13 / 0x54BB0B are not written (the stock +-1 clamp is the rule).
 // 6. The 0x4EFC56 probe (is it still the game's call?) is a plain memcmp: v3.61's SiteOk logged Menus43's own hook
 //    there as a failed byte check at every start (LOGCHECK_v361 1.2).
+// v3.63 FT363 (USER_FEEDBACK_v362 "w1_feet": the characters' feet sunk into the floor in cut-scenes; w1_feet/PLAN.md):
+// 7. No Bars' lens shift (section 1) reached only the draws that read the camera's projections (skinned bodies, effects);
+//    rooms, props and the game's stencil shadows are drawn through CameraBuildCullProjection 0x41D240, which builds a
+//    fresh projection without it, so every body stood s x H / 2 px below its floor (36 px at 1440 lines). Its two calls
+//    (0x4229E5 rigid models, 0x424AF3 shadows) now go through WsCullProjRoom / WsCullProjShadow, which copy the
+//    camera's own projB m21 into the built matrix (wsshift_sim.h WsCullShift). Hidden [Window] CutsceneShift = All
+//    (default) / Off; Off, or the two calls not hooked: no lens shift at all (WsCutNoShift), every draw alike.
+// 8. Stage 1c (staging/aspect_research/REPORT.md): outside a cut-scene crop (play, Room 302's views, Black Bars) the
+//    frustum hook builds the frustum with fov' = 2 atan(tan(fov / 2) / zoom) (wsshift_sim.h WsFrustumFov) and puts the
+//    camera's fov back: 0x41CC30 ignores the zoom, so with Hor+ its frustum was 1 / zoom too narrow across AND down.
+//    Hidden [Window] FrustumWide = 1 (default) / 0 (v3.62). No new site.
+// v3.63 WP363 (USER_FEEDBACK_v362 QA 5; staging/aspect_research/R0_window_columns.md; w5_window/PLAN.md):
+// 9. [Window] WindowViewPan = Stretch (hidden, the new default): Stretch Panes (winpanes.inc, winpanes_sim.h): the
+//    window frame drawn wider (only the glass's plain middle widened, the posts moved out), so at both stock pan ends
+//    one post sits at the screen's edge; no repeated post, nothing drawn beyond the frame. Any check that fails gives
+//    that frame Full's look (5.). Full and Frame stay hidden choices. (v3.63 MERGE: WP363's point 7 numbered 9 after
+//    FT363's 7 and 8.)
 #include "ws_sim.h"
+#include "wsshift_sim.h"  // v3.63 FT363
 
 static int g_wsCut = WS_CUT_VANILLA;  // [Window] CutsceneView (the row)
 static int g_wsCutSnap = WS_CUT_VANILLA;
@@ -64,21 +82,36 @@ static DWORD g_wsAspectSaved;        // the camera aspect's bits while the frust
 static volatile LONG g_wsQCut, g_wsQLook, g_wsQCam, g_wsQRow;
 static const char *const kWsCutName[WS_CUT_N] = { "Black Bars", "No Bars" };  // v3.62 WS362: the screen words (were Wide + Bars / Vanilla Frame)
 // v3.62 WS362: the sides' look and the window's pan
-static int g_wsSides = WS_SIDES_AMBIENT;   // [Window] CutsceneSides (the row Display > Cut-scene Sides)
-static int g_wsSidesSnap = WS_SIDES_AMBIENT;
+static int g_wsSides = WS_SIDES_BLACK;     // [Window] CutsceneSides (the row Display > Cut-scene Sides) (v3.63 WS363: Black)
+static int g_wsSidesSnap = WS_SIDES_BLACK;  // v3.63 WS363: Black (was Ambient)
 static int g_wsSidesUnsaved;
-static int g_wsPan = WS_PAN_FULL;          // hidden [Window] WindowViewPan
+static int g_wsMenuSnap = MW_SIDES_WIDEART;  // v3.63 WA363: the Wide Sides row's value when Options opened (MenuSides)
+static int g_wsPan = WS_PAN_STRETCH;       // hidden [Window] WindowViewPan (v3.63 WP363: Stretch is the default)
 static int g_wsYawOk;                      // the yaw clamps 0x54BC13 / 0x54BB0B are in (WindowViewPan=Frame only)
 static unsigned g_wsAmbN, g_wsAmbBlackN;   // frames of this crop: ambient sides drawn / black instead
 static double g_wsAmbMs, g_wsAmbMsMax;     // their time (ms): the sum and the largest of this crop
 static const char *g_wsAmbWhyLast;         // the last reason for black (logged when it changes)
 static volatile LONG g_wsQAmb, g_wsQLookEnd;
+static volatile LONG g_wsQStretch;            // v3.63 WP363: the stretch panes' refusal lines
 static int g_wsAmbDead, g_wsLookDead;      // a fault in widescreen_draw.inc: off for this session (black instead)
 static const char *const kWsSidesName[WS_SIDES_N] = { "Ambient", "Black" };
+// v3.63 FT363: the lens shift in every projection
+static int g_wsShift = WS_SHIFT_ALL;       // hidden [Window] CutsceneShift
+static int g_wsShiftOk;                    // 0x4229E5 + 0x424AF3 go through WsCullProj* (else no lens shift: WsCutNoShift)
+static unsigned g_wsShiftRoomN, g_wsShiftShadowN;  // projections of this crop that got the bodies' shift (game thread)
+static float g_wsShiftLo, g_wsShiftHi;     // the shift's range in this crop (for its end line)
+static int g_wsShiftSeen;                  // a crop frame was counted since the last end line
+static volatile LONG g_wsQShift;
+// v3.63 FT363 (stage 1c, staging/aspect_research/REPORT.md): the frustum outside a crop widened to the drawn view
+static int g_wsFrustumWide = 1;            // hidden [Window] FrustumWide (1; 0 = v3.62: the game's frustum)
+static DWORD g_wsFovSaved;                 // the camera fov's bits while the frustum is built
+static int g_wsFovOwed;                    // WsFrustumPost puts g_wsFovSaved back
+static unsigned g_wsFrustumN;              // frusta widened (for the session line)
 static int WsAmbDraw(int left, int right, const char **why);                        // widescreen_draw.inc
 static int WsLookExtendDraw(float S, float yaw, int *covL, int *covR, const char **why);  // widescreen_draw.inc
 
 static int WsLookWanted(void) { return g_wsLookWant; }  // ApplyWindowView43: the draw hook is wanted for this too
+#include "winpanes.inc"  // v3.63 WP363: Stretch Panes (WpArm / WpDisarm from LookOutDraw, WpFlush from Flush, WpFrameDone here)
 
 // ---------------------------------------------------------------- 1. the cut-scene camera
 // The bars the game draws in this frame (CinemaBarsDraw's conditions in 0x4EFBC0: the track plays or [0xFD5C60]; not an
@@ -97,6 +130,26 @@ static int WsBarsNow(int *top, int *bot)
     if (bs) *bot = WS_CANVAS_H - *(const int *)(bb + 0x80);
     return 1;
 }
+// v3.63 FT363: the shift's range over a crop; when it ends, one line: how many room / prop and shadow projections took
+// the bodies' shift (an ANOMALY if a crop had a shift and no room projection took it: the feet would sink again)
+static void WsShiftFrame(const WsCut *o)
+{
+    if (o->crop) {
+        if (!g_wsShiftSeen || o->shift < g_wsShiftLo) g_wsShiftLo = o->shift;
+        if (!g_wsShiftSeen || o->shift > g_wsShiftHi) g_wsShiftHi = o->shift;
+        g_wsShiftSeen = 1;
+        return;
+    }
+    if (!g_wsShiftSeen) return;
+    if (g_wsShiftOk && (g_wsShiftLo != 0.0f || g_wsShiftHi != 0.0f) && LogQuota(&g_wsQShift, 200)) {
+        Log("widescreen: cut-scene lens shift %+.3f .. %+.3f: %u room / prop and %u shadow projection(s) took the bodies' shift",
+            g_wsShiftLo, g_wsShiftHi, g_wsShiftRoomN, g_wsShiftShadowN);
+        if (!g_wsShiftRoomN)
+            LogAnomaly("widescreen", "a cut-scene had a lens shift but no room / prop projection took it (004229E5 not reached): "
+                       "the bodies may stand below the floor");
+    }
+    g_wsShiftRoomN = g_wsShiftShadowN = 0, g_wsShiftSeen = 0;
+}
 // zoom and shift for this camera frame; cut = 1 in the phase-1 step (CameraCutsceneFrame)
 static void WsCameraFrame(int cut)
 {
@@ -112,6 +165,7 @@ static void WsCameraFrame(int cut)
         WsVanillaPicture(bars, top, bot, g_wsNoBars, &f, &c);
     }
     WsCutFrame(shape, g_wsCut, kind == CR_SCENE, f, c, &o);
+    if (!g_wsShiftOk) WsCutNoShift(&o);  // v3.63 FT363: rooms would not take the shift: none for anything (all alike)
     if (cam != (BYTE *)0x12E3E30) {  // (never seen: DrawCameraInit points it at its own camera)
         if (LogQuota(&g_wsQCam, 2))
             LogAnomaly("widescreen", "the draw camera is %p, not 012E3E30: cut-scenes keep the play camera's width", cam);
@@ -132,6 +186,7 @@ static void WsCameraFrame(int cut)
                 g_wsAmbWhyLast ? ": the last because " : "", g_wsAmbWhyLast ? g_wsAmbWhyLast : "");
         g_wsAmbN = g_wsAmbBlackN = 0, g_wsAmbMs = g_wsAmbMsMax = 0.0, g_wsAmbWhyLast = NULL;
     }
+    WsShiftFrame(&o);  // v3.63 FT363
     if (o.crop != (int)g_wsCrop || kind != g_wsLastKind || (o.crop && bars != g_wsLastBars)) {
         if (o.crop && LogQuota(&g_wsQCut, 200)) {
             float y0, y1, wide;
@@ -169,6 +224,20 @@ static void __cdecl WsPlayApply(void)  // 0x4EF7E7 (was jmp 55BDF0): the play ca
 static void __cdecl WsFrustumPre(BYTE *cam)
 {
     float a;
+    if (cam == (BYTE *)0x12E3E30 && !g_wsCam.crop && g_wsFrustumWide) {  // v3.63 FT363 (stage 1c): play, views: the frustum = the drawn view
+        float fov, zoom, wide;
+        memcpy(&fov, cam + 0x40, 4);   // Camera.fov
+        memcpy(&zoom, cam + 0x44, 4);  // Camera.zoom (Refined's Hor+ G, the FOV rows)
+        if (WsFrustumFov(fov, zoom, &wide)) {
+            memcpy(&g_wsFovSaved, cam + 0x40, 4);
+            memcpy(cam + 0x40, &wide, 4);  // read only by CameraBuildFrustum; put back in WsFrustumPost
+            g_wsFovOwed = 1;
+            if (!g_wsFrustumN++)  // the first one: the user's check that it runs
+                Log("widescreen: the view frustum widened to the drawn view (zoom %.3f: built with fov %.3f rad for the camera's %.3f)",
+                    zoom, wide, fov);
+        }
+        return;
+    }
     if (cam != (BYTE *)0x12E3E30 || !g_wsCam.crop || g_wsCam.frustum == 1.0f) return;
     memcpy(&g_wsAspectSaved, cam + 0x48, 4);
     memcpy(&a, cam + 0x48, 4);
@@ -177,6 +246,10 @@ static void __cdecl WsFrustumPre(BYTE *cam)
 }
 static void __cdecl WsFrustumPost(BYTE *cam)
 {
+    if (g_wsFovOwed) {  // v3.63 FT363 (stage 1c): the camera's own fov back (the projections were built before the frustum)
+        memcpy(cam + 0x40, &g_wsFovSaved, 4);
+        g_wsFovOwed = 0;
+    }
     if (cam != (BYTE *)0x12E3E30 || !g_wsCam.crop) return;
     if (g_wsCam.frustum != 1.0f) memcpy(cam + 0x48, &g_wsAspectSaved, 4);
     *(float *)(cam + 0x60 + 0x24) = g_wsCam.shift;  // projA m21
@@ -197,6 +270,24 @@ static __declspec(naked) void hkWsFrustum(void)  // call from 0x41D111 (was call
         ret
     }
 }
+// v3.63 FT363: CameraBuildCullProjection's two calls (0x4229E5 rigid models: div 7; 0x424AF3 the game's shadows: div
+// 1.9). The game's function builds projB afresh (0x41CB60: m21 = 0) with x / y scaled by zoom / div; the draw camera's
+// projB m21 (the shift hkWsFrustum wrote, 0 outside No Bars' crop) is copied in, / div (the caller's Post multiplies the
+// y column by -div as projB x flipY does by -1): rooms, props and shadows then stand where the bodies stand.
+typedef void(__cdecl *WsFnCullProj)(BYTE *cam, float *out, float div);
+typedef float *(__cdecl *WsFnProjB)(BYTE *cam);
+static void WsCullProj(BYTE *cam, float *out, float div, unsigned *n)
+{
+    float m21;
+    ((WsFnCullProj)0x41D240)(cam, out, div);  // CameraBuildCullProjection (byte-checked at the start)
+    if (!g_wsCrop || cam != (BYTE *)0x12E3E30 || !out) return;  // only the draw camera in No Bars' crop has a shift
+    if (WsCullShift(((WsFnProjB)0x41D200)(cam)[9], div, &m21)) {  // CameraGetProjectionBPtr: projB after CameraUpdate; [9] = m21
+        out[9] = m21;
+        ++*n;
+    }
+}
+static void __cdecl WsCullProjRoom(BYTE *cam, float *out, float div) { WsCullProj(cam, out, div, &g_wsShiftRoomN); }      // 0x4229E5
+static void __cdecl WsCullProjShadow(BYTE *cam, float *out, float div) { WsCullProj(cam, out, div, &g_wsShiftShadowN); }  // 0x424AF3
 static int WsBarsOff(void) { return g_wsCutOk && g_wsCut == WS_CUT_VANILLA && g_wsCrop; }  // CinemaBars (sh4windowmod.c)
 static void __cdecl WsCinemaBars(void)  // 0x4EFC56 without Menus43 (with it: CinemaBars asks WsBarsOff)
 {
@@ -293,6 +384,43 @@ static void __cdecl WsMsgBox(void)
     }
     ((void(__cdecl *)(void))0x50BE60)();
 }
+// v3.63 WP363: Stretch Panes drew this frame: once per view its line, and a line the first time each pan end is reached
+static void WsLookStretchLines(int w, float yaw, DWORD now)
+{
+    static float s_yawMin, s_yawMax;
+    const float k = WsCanvasK(w, g_scale2d), E = WpExtra(g_scale2d);
+    float fl, fr, sl, sr;
+    WpFrameEdges(yaw, g_scale2d, &fl, &fr);
+    WpScreenEdges(g_scale2d, &sl, &sr);
+    if (now - g_wsLookLast > 3000) {  // a new view (draws with no gap over 3 s)
+        s_yawMin = s_yawMax = yaw;
+        if (LogQuota(&g_wsQLook, 30))
+            Log("widescreen: Room 302's window view at %dx%d: full width, the stock pan +-1; stretch panes: the window %.0f "
+                "canvas units wide (stock 1024), its plain glass middle x%.2f, one post at each screen edge at the pan ends",
+                w, *(volatile int *)0x5D5250, WP_FRAME_W + 2.0f * E, (512.0f + 2.0f * E) / 512.0f);
+    }
+    if (yaw < s_yawMin && yaw == yaw) {
+        if (yaw <= -0.999f && s_yawMin > -0.999f && LogQuota(&g_wsQLookEnd, 40))
+            Log("widescreen: Room 302's window view reached the left end (yaw %.3f): stretch panes, the post's outer edge "
+                "%.1f px beyond the screen edge", yaw, (sl - fl) * k);
+        s_yawMin = yaw;
+    }
+    if (yaw > s_yawMax) {
+        if (yaw >= 0.999f && s_yawMax < 0.999f && LogQuota(&g_wsQLookEnd, 40))
+            Log("widescreen: Room 302's window view reached the right end (yaw %.3f): stretch panes, the post's outer edge "
+                "%.1f px beyond the screen edge", yaw, (fr - sr) * k);
+        s_yawMax = yaw;
+    }
+}
+static void WsLookStretchRefused(const char *why)  // v3.63 WP363: a line when the reason changes (bounded)
+{
+    static const char *s_last;
+    if (!why || why == s_last) return;
+    s_last = why;
+    if (LogQuota(&g_wsQStretch, 20))
+        Log("widescreen: Room 302's window view: stretch panes not drawn (%s): the frame's post drawn on (WindowViewPan=Full's "
+            "look)", why);
+}
 static int WsLookDraw(const BYTE *task)
 {
     const BYTE *wk;
@@ -305,7 +433,16 @@ static int WsLookDraw(const BYTE *task)
     yaw = *(const float *)(wk + 0x20);
     w = *(volatile int *)0x5D524C;
     now = GetTickCount();
-    if (g_wsPan == WS_PAN_FULL) {  // v3.62 WS362: the stock pan; beyond the frame picture its post drawn on (else black)
+    if (g_wsPan == WS_PAN_STRETCH) {  // v3.63 WP363: the frame was drawn wider (winpanes.inc): nothing beyond it to cover
+        const char *why = NULL;
+        if (WpFrameDone(&why)) {
+            WsLookStretchLines(w, yaw, now);
+            g_wsLookLast = now;
+            return 1;
+        }
+        WsLookStretchRefused(why);  // else v3.62's Full for this frame
+    }
+    if (g_wsPan == WS_PAN_FULL || g_wsPan == WS_PAN_STRETCH) {  // v3.62 WS362: the stock pan; beyond the frame picture its post drawn on (else black)  // v3.63 WP363: + Stretch's fallback
         static float s_yawMin, s_yawMax;
         const char *why = NULL;
         int cl = 0, cr = 0, drawn = WsLookExtendDraw(g_scale2d, yaw, &cl, &cr, &why);
@@ -398,39 +535,35 @@ static const BYTE *WsSidesText(int id)  // MsgText: MSG_V62 + 0 .. 15
 // v3.62 MERGE: the row is Display > Wide Sides: it drives WS362's cut-scene sides and MN362's menu sides (menuwide.inc,
 // included before this file), so it is grey (and inert) only when neither can show: the cut-scene hooks are not in and
 // Menus43's sprite / flush hooks are not in (or MenuPillars=0). With Black Bars its cut-scene part rests (no sides then).
-static int WsSidesGrey(void) { return !g_wsCutOk && !(g_menuPillars && g_spr40Tramp && g_flushTramp); }
+// v3.63 WS363 (staging/aspect_research/REPORT.md stage 1 / 4, the user 2026-11-29: no run-time Ambient look; black until
+// a picture has its Wide Art): the row stays, always grey and inert, showing Black and Black's line ("Wide Art comes
+// with its pack"); Ambient is only the hidden ini value (CutsceneSides / MenuSides = Ambient), never shown on the row.
+// v3.63 WA363 (stage 2d, the user's approval of Wide Art): the row is live again and is the menus' half only: Wide Art
+// (row value 0, the default: each picture's own wider art, black where it has none) / Black (1), written to
+// [Window] MenuSides. Cut-scenes stay Black whatever it shows ([Window] CutsceneSides, read on its own, hidden Ambient;
+// the row's line says so). Grey (and inert) only when the menu hooks are not in (sprite draw / flush, MenuPillars=0).
+// A hidden MenuSides=Ambient shows as Black.
+static int WsSidesGrey(void) { return !(g_menuPillars && g_spr40Tramp && g_flushTramp); }  // v3.63 WA363 (WS363: always 1)
+static int WsSidesRow(void) { return g_mwSides == MW_SIDES_WIDEART ? 0 : 1; }  // v3.63 WA363: the row's value (0 Wide Art, 1 Black)
 static int WsRowGrey(int page, int row) { return page == 3 && row >= 0 && row == g_presWsSides && WsSidesGrey(); }  // OlGreyDrawn
 static int WsValueIdGreyed(int id)  // RowValueC: the row's value ids while it is grey
 {
     return g_presWsSides >= 0 && WsSidesGrey() && id >= MSG_V62 + WSS_V0 && id <= MSG_V62 + WSS_V1;
 }
-static void WsMenuSidesSet(int v, const char *from);  // v3.62 MERGE: below (Wide Sides' menu half)
-static void WsSidesSet(int v, const char *from)
-{
-    const int was = g_wsSides;
-    if (v != WS_SIDES_AMBIENT && v != WS_SIDES_BLACK) return;
-    WsMenuSidesSet(v, from);  // v3.62 MERGE: the one row writes both keys (MenuSides, then CutsceneSides below)
-    g_wsSides = v;
-    g_wsSidesUnsaved = 0;
-    if (!g_iniFallback && !WritePrivateProfileStringA("Window", "CutsceneSides", kWsSidesIni[v], g_iniPath)) {
-        g_wsSidesUnsaved = 1;
-        Log("widescreen: Wide Sides %s (was %s; %s) applies now but could not be saved in SH4Refined.ini (error %lu)",  // v3.62 MERGE: the row's name
-            kWsSidesName[v], kWsSidesName[was], from, GetLastError());
-    } else if (LogQuota(&g_wsQRow, 100)) {
-        Log("widescreen: Wide Sides %s (was %s; %s)%s", kWsSidesName[v], kWsSidesName[was], from,  // v3.62 MERGE: the row's name
-            g_wsAmbDead ? " (the ambient sides are off for this session: black)" : "");
-    }
-}
 // v3.62 MERGE: Wide Sides' menu half: MN362's g_mwSides (menuwide.inc) follows at once and [Window] MenuSides is written
-// too (MwReadIni still reads it on its own at the next start)
-static void WsMenuSidesSet(int v, const char *from)
+// too (MwReadIni still reads it on its own at the next start). v3.63 WA363: the row's only half (mw = a MW_SIDES_ value);
+// CutsceneSides is no longer written by the row (cut-scenes stay Black).
+static void WsMenuSidesSet(int mw, const char *from)
 {
-    const int mw = v == WS_SIDES_AMBIENT ? MW_SIDES_AMBIENT : MW_SIDES_BLACK;
-    if (g_mwSides == mw) return;
+    const int was = g_mwSides;
+    if (mw == was || mw < MW_SIDES_BLACK || mw > MW_SIDES_WIDEART) return;
     g_mwSides = mw;
     if (!g_iniFallback && !WritePrivateProfileStringA("Window", "MenuSides", kMwSidesIni[mw], g_iniPath))
         Log("menus wide: Wide Sides %s (%s) applies now to the menus but [Window] MenuSides could not be saved (error %lu)",
             kMwSidesIni[mw], from, GetLastError());
+    else if (LogQuota(&g_wsQRow, 100))  // v3.63 WA363: the row's line (was widescreen's, for CutsceneSides)
+        Log("menus wide: Wide Sides %s (was %s; %s); cut-scenes stay %s", kMwSidesIni[mw], kMwSidesIni[was], from,
+            kWsSidesName[g_wsSides]);
 }
 static int __cdecl WsSidesIn(BYTE *cfg, int count)
 {
@@ -438,29 +571,30 @@ static int __cdecl WsSidesIn(BYTE *cfg, int count)
     (void)cfg;
     (void)count;
     if (WsSidesGrey()) {
-        ((Fn1)0x56CC40)(0x9C44);  // the buzzer: neither the cut-scene nor the menu hooks are in (v3.62 MERGE)
+        ((Fn1)0x56CC40)(0x9C44);  // the buzzer: the menu hooks are not in (v3.63 WA363; WS363: always)
         return 0;
     }
-    v = StepValue(g_wsSides, WS_SIDES_N);  // the row's order is the enum's (Ambient, Black)
-    if (v >= 0) WsSidesSet(v, "Options");
+    v = StepValue(WsSidesRow(), WS_SIDES_N);  // v3.63 WA363: the row's order: Wide Art, Black
+    if (v >= 0) WsMenuSidesSet(v == 0 ? MW_SIDES_WIDEART : MW_SIDES_BLACK, "Options");
     return 0;
 }
-static int __cdecl WsSidesGet(void) { return g_wsSides; }
+static int __cdecl WsSidesGet(void) { return WsSidesRow(); }  // v3.63 WA363 (WS363: Black only)
 static int __cdecl WsSidesDesc(void)
 {
-    return MSG_V62 + (WsSidesGrey() ? WSS_GREY : g_wsSides == WS_SIDES_AMBIENT ? WSS_D0 : WSS_D1);  // v3.62 MERGE: grey only when neither part can show
+    // v3.63 WA363: the value's line (WS363: Black's always); the hooks' reason when the menu hooks are not in
+    return MSG_V62 + (WsSidesGrey() ? WSS_GREY : WsSidesRow() == 0 ? WSS_D0 : WSS_D1);
 }
 static int WsSidesFillRow(DWORD *t, int n)
 {
     Encode(g_txtWsS[WSS_L], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_L);  // v3.62 MERGE: Wide Sides (was Cut-scene Sides)
-    Encode(g_txtWsS[WSS_V0], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_V_AMBIENT);
+    Encode(g_txtWsS[WSS_V0], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART);  // v3.63 WA363: Wide Art (was Ambient)
     Encode(g_txtWsS[WSS_V1], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_V_BLACK);
-    Encode(g_txtWsS[WSS_D0], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_VD_AMBIENT);
+    Encode(g_txtWsS[WSS_D0], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_VD_WIDE_ART);  // v3.63 WA363
     Encode(g_txtWsS[WSS_D1], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_VD_BLACK);
     Encode(g_txtWsS[WSS_GREY], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_GREY);
     Encode(g_txtWsS[WSS_NA], sizeof g_txtWsS[0], OLW_NA_GAME);
-    g_wsSidesIds[WS_SIDES_AMBIENT] = MSG_V62 + WSS_V0;
-    g_wsSidesIds[WS_SIDES_BLACK] = MSG_V62 + WSS_V1;
+    g_wsSidesIds[0] = MSG_V62 + WSS_V0;  // v3.63 WA363: row value 0 = Wide Art (was WS_SIDES_AMBIENT)
+    g_wsSidesIds[1] = MSG_V62 + WSS_V1;  // row value 1 = Black
     g_presWsSides = n;
     FillRow(t + 7 * n++, WsSidesIn, WsSidesGet, g_wsSidesIds, WS_SIDES_N, MSG_V62 + WSS_L, WsSidesDesc);
     return n;
@@ -480,18 +614,18 @@ static int WsFillRow(DWORD *t, int n)  // ApplyAspectMenu: after Renderer / Open
     FillRow(t + 7 * n++, WsIn, WsGet, g_wsIds, WS_CUT_N, MSG_V61 + 112 + WSM_L, WsDesc);
     return WsSidesFillRow(t, n);  // v3.62 WS362: Cut-scene Sides, the next row
 }
-static void WsSnapshot(void) { g_wsCutSnap = g_wsCut, g_wsSidesSnap = g_wsSides; }  // ResetPages (v3.62 WS362: + the sides)
-static int WsChanged(void) { return g_snapOn && (g_wsCut != g_wsCutSnap || g_wsSides != g_wsSidesSnap); }  // PadChanged
+static void WsSnapshot(void) { g_wsCutSnap = g_wsCut, g_wsSidesSnap = g_wsSides, g_wsMenuSnap = g_mwSides; }  // ResetPages (v3.62 WS362: + the sides; v3.63 WA363: + the menus' sides)
+static int WsChanged(void) { return g_snapOn && (g_wsCut != g_wsCutSnap || g_mwSides != g_wsMenuSnap); }  // PadChanged (v3.63 WA363: the row is MenuSides)
 static int WsRowChanged(int row)                                              // RowChangedDraw (Presentation origin rows); -1 = not ours
 {
-    if (row >= 0 && row == g_presWsSides) return g_snapOn && g_wsSides != g_wsSidesSnap;  // v3.62 WS362
+    if (row >= 0 && row == g_presWsSides) return g_snapOn && g_mwSides != g_wsMenuSnap;  // v3.62 WS362  // v3.63 WA363: MenuSides
     if (row < 0 || row != g_presWs) return -1;
     return g_snapOn && g_wsCut != g_wsCutSnap;
 }
 static void WsDiscard(void)                                                   // DiscardOwn ("No")
 {
     if (g_wsCut != g_wsCutSnap) WsSet(g_wsCutSnap, "Options: No at the exit");
-    if (g_wsSides != g_wsSidesSnap) WsSidesSet(g_wsSidesSnap, "Options: No at the exit");  // v3.62 WS362
+    if (g_mwSides != g_wsMenuSnap) WsMenuSidesSet(g_wsMenuSnap, "Options: No at the exit");  // v3.62 WS362  // v3.63 WA363: MenuSides
 }
 
 // ---------------------------------------------------------------- install (ApplyAspectMenu, after Menus43)
@@ -509,11 +643,15 @@ static void WsReadIni(void)
     g_wsLookWant = GetPrivateProfileIntA("Window", "WindowViewWide", 1, g_iniPath) != 0;
     GetPrivateProfileStringA("Window", "CutsceneSides", "", buf, sizeof buf, g_iniPath);  // v3.62 WS362
     g_wsSides = WsSidesParse(buf, &known);
-    if (!known) Log("widescreen: [Window] CutsceneSides=%s is not Ambient or Black: Ambient", buf);
+    if (!known) Log("widescreen: [Window] CutsceneSides=%s is not Ambient or Black: Black", buf);  // v3.63 WS363: Black
     g_wsSidesSnap = g_wsSides;
     GetPrivateProfileStringA("Window", "WindowViewPan", "", buf, sizeof buf, g_iniPath);  // v3.62 WS362 (hidden)
     g_wsPan = WsPanParse(buf, &known);
-    if (!known) Log("widescreen: [Window] WindowViewPan=%s is not Full or Frame: Full", buf);
+    if (!known) Log("widescreen: [Window] WindowViewPan=%s is not Stretch, Full or Frame: Stretch", buf);  // v3.63 WP363 (was Full)
+    GetPrivateProfileStringA("Window", "CutsceneShift", "", buf, sizeof buf, g_iniPath);  // v3.63 FT363 (hidden)
+    g_wsShift = WsShiftParse(buf, &known);
+    if (!known) Log("widescreen: [Window] CutsceneShift=%s is not All or Off: All", buf);
+    g_wsFrustumWide = GetPrivateProfileIntA("Window", "FrustumWide", 1, g_iniPath) != 0;  // v3.63 FT363 (stage 1c, hidden)
 }
 static int WsPokeAll(const DWORD *va, BYTE (*want)[16], const BYTE (*stock)[16], const int *len, int n, const char *what)
 {
@@ -533,6 +671,47 @@ static void WsRel(BYTE *b, BYTE op, DWORD at, const void *to)
     const DWORD rel = (DWORD)(ULONG_PTR)to - (at + 5);
     b[0] = op;
     memcpy(b + 1, &rel, 4);
+}
+// v3.63 FT363: the lens shift for rooms, props and shadows (after the cut-scene camera hooks are in): 0x4229E5 /
+// 0x424AF3 call WsCullProjRoom / WsCullProjShadow instead of 0x41D240, all or nothing; else (or Off) no lens shift
+static void WsShiftInstall(void)
+{
+    static const Site kCull[2] = {
+        { 0x4229E5, { 0xE8, 0x56, 0xA8, 0xFF, 0xFF }, 5 },  // 0x422940 (the rigid model's matrices): call 41D240 (div 7.0)
+        { 0x424AF3, { 0xE8, 0x48, 0x87, 0xFF, 0xFF }, 5 },  // ShadowPrepare 0x424A30: call 41D240 (div 1.9)
+    };
+    static const Site kCallee[2] = {  // called by WsCullProj, not patched
+        { 0x41D240, { 0xD9, 0x05, 0x9C, 0x72, 0x5B, 0x00, 0x8B, 0x44, 0x24, 0x04, 0xD8, 0x74, 0x24, 0x0C, 0x56 }, 15 },  // CameraBuildCullProjection
+        { 0x41D200, { 0x56, 0x8B, 0x74, 0x24, 0x08, 0x8B, 0xC6, 0xE8, 0xC4, 0xFE, 0xFF, 0xFF, 0x8D, 0x86, 0xA0, 0x00, 0x00, 0x00 }, 18 },  // CameraGetProjectionBPtr (cam+0xA0)
+    };
+    DWORD va[2] = { 0x4229E5, 0x424AF3 };
+    BYTE want[2][16], stock[2][16];
+    int len[2] = { 5, 5 }, i, bad = 0;
+    g_wsShiftOk = 0;
+    if (g_wsShift == WS_SHIFT_OFF) {
+        Log("widescreen: cut-scene lens shift: Off ([Window] CutsceneShift=Off): No Bars centres nothing; bodies, rooms and shadows "
+            "all unshifted (the picture sits as the rooms showed it in v3.62)");
+        return;
+    }
+    for (i = 0; i < 4; ++i) {
+        const Site *s = i < 2 ? &kCull[i] : &kCallee[i - 2];
+        if (!SiteOk(s)) {
+            const BYTE *p = (const BYTE *)(ULONG_PTR)s->va;
+            Log("widescreen: unexpected bytes at %08lX (%02X %02X %02X %02X ...): the cut-scene lens shift is off (no shift for "
+                "anything: bodies and rooms alike)", s->va, p[0], p[1], p[2], p[3]);
+            ++bad;
+        }
+    }
+    if (bad) return;
+    WsRel(want[0], 0xE8, va[0], WsCullProjRoom);
+    WsRel(want[1], 0xE8, va[1], WsCullProjShadow);
+    for (i = 0; i < 2; ++i) memcpy(stock[i], kCull[i].stock, 5);
+    g_wsShiftOk = WsPokeAll(va, want, (const BYTE(*)[16])stock, len, 2, "cut-scene lens shift");
+    if (g_wsShiftOk)
+        Log("widescreen: cut-scene lens shift: All ([Window] CutsceneShift=All): No Bars' shift in every projection of the draw "
+            "camera: bodies, effects, rooms, props and the game's shadows (004229E5 / 00424AF3 hooked)");
+    else
+        Log("widescreen: the cut-scene lens shift could not be installed: no shift for anything (bodies and rooms alike)");
 }
 static void WsInstall(void)
 {
@@ -610,6 +789,12 @@ static void WsInstall(void)
                 kWsCutName[g_wsCut], kWsCutIni[g_wsCut], g_wsSides == WS_SIDES_AMBIENT ? "ambient (the picture's edge, mirrored, "
                 "blurred, darkened)" : "black", kWsSidesIni[g_wsSides], g_wsNoBars == WS_NOBARS_FILL ? "the 4:3 width, cropped "
                 "(CutsceneNoBars=Fill)" : "the whole 4:3 frame, sides beside it", g_wsBarsOwn ? ", cinema bars 004EFC56" : "");
+        if (g_wsCutOk) WsShiftInstall();  // v3.63 FT363: the shift for rooms, props and shadows too (else none at all)
+        if (g_wsCutOk)  // v3.63 FT363 (stage 1c)
+            Log("widescreen: the view frustum outside cut-scene crops: %s ([Window] FrustumWide=%d; 0041D111)", g_wsFrustumWide ?
+                "widened by 1 / zoom across and down to the drawn view (CameraBuildFrustum 0x41CC30 ignores the zoom; built with "
+                "fov' = 2 atan(tan(fov / 2) / zoom), the camera's fov put back after it)" : "the game's (it ignores the zoom)",
+                g_wsFrustumWide);
     }
     // 2. the window look-out (needs Menus43's squeeze and the v3.41 draw hook of 0x54CC10)
     if (!g_wsLookWant) {
@@ -619,6 +804,18 @@ static void WsInstall(void)
     if (!g_menus43Ini || !g_lookTramp) {
         Log("widescreen: Room 302's window views: %s: the wide look-out is off", !g_menus43Ini ? "Menus43=0 (the frame is stretched "
             "full width already)" : "the window view's draw hook 0054CC10 is not in");
+        return;
+    }
+    if (g_wsPan == WS_PAN_STRETCH) {  // v3.63 WP363: the stock pan (+-1): nothing to patch; the frame drawn wider (winpanes.inc)
+        g_wsLookOk = 1;
+        Log("widescreen: Room 302's window views: full width and the stock pan +-1 at every shape ([Window] WindowViewPan=Stretch): "
+            "stretch panes, the window frame wider so one post sits at each screen edge at the pan ends (16:10 %.0f, 16:9 %.0f, "
+            "21:9 %.0f, 32:9 %.0f canvas units, stock 1024; only the glass's plain middle, texels %d .. %d, widened; the posts "
+            "moved out); the flush 00564210 rewrites the frame's batches by return address (0054C897 the glass; 0054C9A3 / "
+            "0054CA77 / 0054CB3D / 0054CBF3 the posts), the textures checked (tw_cars.bin:4 keys %016I64x / %016I64x); any "
+            "check fails: Full's look (the post drawn on); the yaw clamps 0054BC13 / 0054BB0B are left stock",
+            WP_FRAME_W + 2.0f * WpExtra(1.2f), WP_FRAME_W + 2.0f * WpExtra(4.0f / 3.0f), WP_FRAME_W + 2.0f * WpExtra(1.8f),
+            WP_FRAME_W + 2.0f * WpExtra(8.0f / 3.0f), WP_SPLIT_L, WP_SPLIT_R, WP_KEY_GLASS, WP_KEY_POSTS);
         return;
     }
     if (g_wsPan == WS_PAN_FULL) {  // v3.62 WS362: the stock pan (+-1): nothing to patch; the draw covers beyond the frame

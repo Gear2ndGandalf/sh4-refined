@@ -25,6 +25,10 @@
 // a body (destroy, release 1 / 2 / 3, lost, bank change, row Off, stage left, a fault) frees only what is still ours
 // (hbody_sim.h HyEndPlan). The bank is never read through the file slot 0x13D1BF0: with Playable Eileen the table is
 // SH4PE_Room302Yield.henryBank (+ bankSerial), the entries come from the resolver 0x5736D0 (which it answers).
+// v3.63 HB363 (the user's QA 1, 2026-11-29: his body flickered / vanished while walking and Room 302 flickered with it):
+// the "a scene camera" test compared the drawn camera with the newest push, but the drawn camera is the push of the frame
+// before (hbody_sim.h HyPushRing): it hid him (and put the near plane back to 50) on every frame the eye moved more than
+// 1 unit. Proof and checklist: staging\v363_feedback\w3_henry\PLAN.md.
 
 #include "hbody_sim.h"
 static int Ol4Add(const char *s);  // layout.inc: the layout's text pool (the Options words go through it)
@@ -94,13 +98,15 @@ static struct {
     float *folded;                         // the matrices folded in this draw (the post-draw puts them back)
     unsigned foldedN;
     float saved[HY_FOLD_N][16];
-    float pushEye[3];                      // the eye of the last camera camPush handed on
+    HyPushRing pushes;                     // v3.63 HB363: the eyes of the last cameras camPush handed on (was the newest only)
     int pushed;
 } g_hy;
 static struct {                            // the visit's counts (the visit line)
     int in;
     DWORD t0, builds, shownTicks, hiddenTicks, walkTicks, folds, shifts, waits;
     float pushMax;
+    DWORD camAge[HY_PUSH_N + 1];           // v3.63 HB363: the drawn camera was the push 0 (newest) .. 3 back; [HY_PUSH_N] none of ours
+    DWORD nearSets;                        // v3.63 HB363: DrawCameraSetNear calls of ours (a steady body: one at the show, one at the end)
 } g_hyV;
 static int g_hyWaitSaid;                   // the visit logged why no body was built
 static volatile LONG g_hyLogBuild, g_hyLogShow, g_hyLogEnd, g_hyLogFault, g_hyLogVisit, g_hyLogStage, g_hyLogRel;
@@ -179,9 +185,9 @@ static void HyNearSet(int show)
     const float cur = ((HyFnF)0x55C050)();  // DrawCameraGetNear
     const float want = HyVal(HYK_NEAR, g_hyIdx[HYK_NEAR]);
     if (show && want > 0.0f) {
-        if (HyNearApply(&g_hyNear, cur, want, &to)) ((HyFnIF)0x55C010)(to);  // DrawCameraSetNear
+        if (HyNearApply(&g_hyNear, cur, want, &to)) ((HyFnIF)0x55C010)(to), ++g_hyV.nearSets;  // DrawCameraSetNear (v3.63 HB363: counted)
     } else if (HyNearRestore(&g_hyNear, cur, &to)) {
-        ((HyFnIF)0x55C010)(to);
+        ((HyFnIF)0x55C010)(to), ++g_hyV.nearSets;
     }
 }
 
@@ -417,11 +423,12 @@ static void HyPose(void)
     HyWalk(fx, fz, dx, dz, d);
     ((HyFnIP)0x52E980)(HY_P);  // PlayerAnimSpeedTick: advances the clips and builds the pose
 }
-// show / hide (Playable Eileen's FpLate reasons, plus: the drawn camera is the one camPush handed on)
+// show / hide (Playable Eileen's FpLate reasons, plus: the drawn camera is one camPush handed on; v3.63 HB363: one of the
+// last few, as the drawn camera is the frame before's push)
 static void HyShowHide(void)
 {
     HyHideIn in;
-    int why, k;
+    int why, k, age;
     const float *rc = HY_RENDER, *dc = HY_DRAWN;
     memset(&in, 0, sizeof in);
     in.cutscene = *(volatile const int *)0xFD5C20 != 0;
@@ -430,9 +437,11 @@ static void HyShowHide(void)
     for (k = 0; k < 3; ++k) in.rc[k] = rc[12 + k], in.dc[k] = dc[12 + k];
     in.px = *(const float *)(HY_P + 0x40), in.pz = *(const float *)(HY_P + 0x48);
     why = HyHideWhy(&in);
-    if (why == HYH_SHOW && (!g_hy.pushed || fabsf(dc[12] - g_hy.pushEye[0]) > 1.0f || fabsf(dc[13] - g_hy.pushEye[1]) > 1.0f ||
-                            fabsf(dc[14] - g_hy.pushEye[2]) > 1.0f))
-        why = HYH_SCENECAM;  // a camera the game set itself (or none of ours yet)
+    // v3.63 HB363: the drawn camera is the push of the frame before (the camera task, group 4, has already pushed this
+    // frame's when the player task, group 8, gets here): any of the last HY_PUSH_N pushes is ours (hbody_sim.h HyPushAge)
+    age = g_hy.pushed ? HyPushAge(&g_hy.pushes, dc + 12, 1.0f) : -1;
+    ++g_hyV.camAge[age >= 0 ? age : HY_PUSH_N];
+    if (why == HYH_SHOW && age < 0) why = HYH_SCENECAM;  // a camera the game set itself (or none of ours yet)
     if ((why != HYH_SHOW) != g_hy.hidden || why != g_hy.why) {
         if ((why != HYH_SHOW) != g_hy.hidden) ((HyFnIPI)0x55C420)(HY_OBJ, why != HYH_SHOW);
         if (LogQuota(&g_hyLogShow, 300)) Log("henry's body: %s%s", why == HYH_SHOW ? "" : "hidden: ", kHyHideName[why]);
@@ -448,8 +457,11 @@ static void HyVisitLine(const char *why)
 {
     if (g_hyV.in && (g_hyV.builds || g_hyV.waits) && LogQuota(&g_hyLogVisit, 60))
         Log("henry's body: visit %lu s (%s): built %lu, shown %lu tick(s), hidden %lu, walking %lu, head folds %lu, drawn-camera shifts "
-            "%lu, eye moved ahead by up to %.1f", (GetTickCount() - g_hyV.t0) / 1000, why, g_hyV.builds, g_hyV.shownTicks,
-            g_hyV.hiddenTicks, g_hyV.walkTicks, g_hyV.folds, g_hyV.shifts, g_hyV.pushMax);
+            "%lu, eye moved ahead by up to %.1f; the drawn camera matched our newest push %lu tick(s) (the same eye while he stands), "
+            "the push before %lu, older %lu, none of ours %lu; near-plane changes %lu",  // v3.63 HB363: the camera ages, the near-plane calls
+            (GetTickCount() - g_hyV.t0) / 1000, why, g_hyV.builds, g_hyV.shownTicks, g_hyV.hiddenTicks, g_hyV.walkTicks, g_hyV.folds,
+            g_hyV.shifts, g_hyV.pushMax, g_hyV.camAge[0], g_hyV.camAge[1], g_hyV.camAge[2] + g_hyV.camAge[3], g_hyV.camAge[HY_PUSH_N],
+            g_hyV.nearSets);
     memset(&g_hyV, 0, sizeof g_hyV);
     g_hyWaitSaid = 0;
 }
@@ -542,7 +554,7 @@ static int HyCoreCamPush(const float *m, float *out)
         return 0;
     memcpy(out, m, 64);
     out[12] += piv[0], out[13] += piv[1], out[14] += piv[2];
-    g_hy.pushEye[0] = out[12], g_hy.pushEye[1] = out[13], g_hy.pushEye[2] = out[14];
+    HyPushAdd(&g_hy.pushes, out + 12);  // v3.63 HB363: kept with the pushes before it (HyShowHide reads the one drawn)
     g_hy.pushed = 1;
     return 1;
 }

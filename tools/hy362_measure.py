@@ -16,7 +16,7 @@ numbers that header holds for him:
   * the stump: the head joint's largest lean ahead of the root over those poses, + 3.
 
 Run with the Python that has numpy (py -3.10). Read only: the bank and Playable Eileen's asset tools
-(the author's AssetTools\sh4animcheck; not in this repository). Writes hy362_measure.json and prints a report and the C table.
+(the author's AssetTools\\sh4animcheck, not in this repository; folder in SH4_ASSET_TOOLS). Writes hy362_measure.json and prints a report and the C table.
   py -3.10 tools\\hy362_measure.py [--bin <bank>] [--out <dir>]
 """
 import argparse
@@ -28,14 +28,14 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.environ.get('SH4_ASSET_TOOLS', 'AssetTools'))  # sh4animcheck, skin, lib (not in this repository)
+sys.path.insert(0, os.environ.get('SH4_ASSET_TOOLS', 'AssetTools'))  # sh4animcheck (not in this repository)
 from sh4animcheck import paths  # noqa: E402
 paths.setup()
 from sh4animcheck import bank as B, pose as P, skate as SK  # noqa: E402
 import skin  # noqa: E402
 import lib  # noqa: E402
 
-DEF_BIN = os.environ.get('SH4_STOCK_BANK', 'henry01.bin')  # the game's own data\henry01.bin (vanilla), from your install
+DEF_BIN = os.environ.get('SH4_STOCK_BANK', 'henry01.bin')  # the game's own data\henry01.bin from your install
 HEAD = {11, 23, 32, 33, 34, 35}
 ARM = {13, 14, 15, 16, 18, 19, 20, 21}
 H0, STEP, NB = 230, 2, 56  # the C table's bands (FP_CLEAR_H0, FP_CLEAR_STEP, 56 bands)

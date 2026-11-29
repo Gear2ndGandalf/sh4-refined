@@ -98,6 +98,7 @@ enum {
     OLS_CUTSIDES,  // v3.62 WS362: Display > Cut-scene Sides (widescreen.inc WsSidesIn, on the Presentation origin page)  // v3.62 MERGE: right after OLS_CUTVIEW (WS362's note), then SK362's and HY362's sources
     OLS_SPKEY, OLS_SPDUR, OLS_SPCOOL,  // v3.62 SK362: Gameplay > Powers > Spirit Key / Duration / Cooldown (spiritkey.inc, the Special origin page)
     OLS_HB_BODY, OLS_HB_HEAD, OLS_HB_EYE, OLS_HB_BACK, OLS_HB_DOWN, OLS_HB_NEAR,  // v3.62 HY362: Henry's Body (hbody.inc HyIn0 .. 5, on OP_R302)
+    OLS_HUDW,  // v3.63 HW363: Interface > HUD Width (hudbox.inc HwIn, on the Presentation origin page)
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -201,6 +202,7 @@ static const OlRowDef kOlInterface[] = {
     OLV_S(OLS_BLOOD, "gameplay", "Blood Colour"),  // interim (StockMoves=0)
     OLV(OLS_ENEMYHP, "interface", "Enemy Health"),
     OLV(OLS_CURSE, "interface", "Curse Meter"),
+    OLV_M(OLS_HUDW, "interface", "HUD Width"),  // v3.63 HW363 (Interface 10 -> 11; StockMoves=0: Interface is full: in Menus)
     OLV_M(OLS_MENUFONT, "interface", "Menu Font"),  // v3.55 OL56: back on Interface (R5 freed its rows)
     OLV_M(OLS_STARTUP, "interface", "Start-Up"),
     OLF_M(LP_MENUS, OLW_INTERFACE_PAUSE_MENU_L, OLW_INTERFACE_PAUSE_MENU_D, "interface", "Pause Menu"),  // v3.55 OL56: Pause Menu again
@@ -217,6 +219,7 @@ static const OlRowDef kOlMenus[] = {
     OLV(OLS_SAVEBANKS, "pause", "Save Banks"),
     OLV_S(OLS_MENUFONT, "interface", "Menu Font"),  // interim (StockMoves=0): PLAN section 4's Interface fallback (13 -> 11 rows)
     OLV_S(OLS_STARTUP, "interface", "Start-Up"),    // interim (StockMoves=0): the same
+    OLV_S(OLS_HUDW, "interface", "HUD Width"),      // v3.63 HW363: interim (StockMoves=0): Interface holds 11 already (Menus 10 -> 11)
     OL_BACK(OLW_BACK_INTERFACE), OL_END };
 static const OlRowDef kOlSound[] = {
     OLV_M(OLS_SNDMODE, "sound", "Sound Mode"),  // v3.55 OL56 (R5): the stock Sound record (SndRowIn, cfg+0x0C), value-only
@@ -336,6 +339,7 @@ static const OlInterim kOlInterim[] = {
     { "gameplay", "Blood Colour", "interface", "R5 moves the stock Blood Colour row" },
     { "interface", "Menu Font", "pause", "PLAN 4 fallback: Interface 13 -> 11, Menu Font into Menus" },
     { "interface", "Start-Up", "pause", "PLAN 4 fallback: the same" },
+    { "interface", "HUD Width", "pause", "PLAN 4 fallback: Interface holds 11 with the stock rows; HUD Width joins Menus" },  // v3.63 HW363
 };
 #define OL_INTERIM_N ((int)(sizeof kOlInterim / sizeof kOlInterim[0]))
 // the renames of PLAN section 4's fallbacks: a new row's or page's own word that is not the plan's (v3.55 OL56: StockMoves=0 only)
