@@ -27,7 +27,10 @@
 //     than 1) or 60+ fps without Playable Eileen gave none: the player only turned to the target. The amount is raised to
 //     a full push's for this frame (LwFull: 30 / rate with Playable Eileen's gates, 1.0 with the game's own), so the step
 //     and the clip chooser both pass; with the game's own 9.1 step operand (0x534678 / 0x534697, Playable Eileen's holds
-//     the rate) the step is scaled by 30 / rate after the call. Playable Eileen's ready-stance code (StrafeState,
+//     the rate) the step is scaled by 30 / rate after the call. v3.63.2 LW363: only while 0x5C5BF4 still reads the 30 Hz
+//     9.1: the frame-rate table rewrites it for 60 / 120 / 180, and v3.63.1's second scale on the raised frames made
+//     Henry's walk (Playable Eileen Off: its gates, the game's operand) flip between 68 and 273 u/s at 120 Hz.
+//     Playable Eileen's ready-stance code (StrafeState,
 //     NoStanceStep, ReadyStraight, FlagGates) keeps working on the same state: it picks her clips; nothing of it is patched.
 // L3  v3.60 CT360 (staging/v360_feedback/w8_controls/PLAN.md): 0x534C2A, the copy want = pos of every mode but the ready
 //     stance's step -> jmp hkLwAtk: with Lock-On Walk On (and the hidden [Gameplay] LockOnWalkAttacks=1) a light swing or
@@ -313,6 +316,22 @@ static __declspec(naked) void hkLtLatch(void)  // call from 0x502794: [esp+4] = 
 }
 
 // ---------------------------------------------------------------- L2: Lock-On Walk
+// v3.63.2 LW363: the step operand of 0x534620 (fmul [disp32] at 0x534678; the game's own = 0x5C5BF4, Playable Eileen's =
+// its own float while On) and the scale its step needs at this rate (omnilatch_sim.h LwStepScale: the frame-rate table
+// already rewrote 0x5C5BF4 for 60 / 120 / 180, so only a 30 Hz 9.1 left at a higher rate is scaled).
+static const float *LwStepOperand(void) { return *(const float *const volatile *)0x53467A; }
+static float LwStepScaleNow(int rate)
+{
+    const float *op = LwStepOperand();
+    const int stockStep = op == (const float *)0x5C5BF4;
+    return LwStepScale(rate, stockStep, stockStep ? *(volatile const float *)0x5C5BF4 : 0.0f);
+}
+// The ground speed of one raised step (u/s) for the first-step lines: the operand x the scale x the rate.
+static float LwStepSpeed(int rate, float scale)
+{
+    const float *op = LwStepOperand();
+    return op ? *op * scale * (float)(rate >= 30 && rate <= 1000 ? rate : 30) : 0.0f;
+}
 static void __cdecl LwBefore(float *in)
 {
     ++g_laStepGen;  // v3.61 CT361: a ready-stance frame (the next attack is a new one: LwaIn.fresh)
@@ -322,14 +341,13 @@ static void __cdecl LwBefore(float *in)
         const BYTE *const p = *(const BYTE *volatile *)0xFD5BA0;
         const int rate = *(volatile const int *)0x5D5248;
         const int stockGate = *(volatile const DWORD *)0x534630 == 0x5B7520 || *(volatile const DWORD *)0x53CA19 == 0x5B7520;
-        const int stockStep = *(volatile const DWORD *)0x53467A == 0x5C5BF4;
         const float f = in[0], full = LwFull(rate, stockGate);
         float nf;
         if (!p) return;
         nf = LwForward(1, *(const int *)(p + 0x214), *(volatile const int *)0xFD5BA4 != 0, f, full);
         if (nf == f) return;
         in[0] = nf;
-        g_lwScaleNow = LwStepScale(rate, stockStep);
+        g_lwScaleNow = LwStepScaleNow(rate);  // v3.63.2 LW363: 1 when the operand already holds the rate (was 30 / rate with 0x5C5BF4)
         {
             LtRoom *const r = &g_ltRoom;
             const int item = *(const int *)(p + 0x244), locked = *(const DWORD *)(p + 0x23C) != 0;
@@ -339,10 +357,13 @@ static void __cdecl LwBefore(float *in)
             for (i = 0; i < r->lwItemN && r->lwItems[i] != item; ++i) {}
             if (i == r->lwItemN && r->lwItemN < 4) r->lwItems[r->lwItemN++] = item;
             if (!g_lwFirstSaid) {
+                const float *op = LwStepOperand();  // v3.63.2 LW363
                 g_lwFirstSaid = 1;
                 Log("omni: lock-on walk: the first ready-stance step below a full push this session (weapon 0x%02X, %s, move amount "
-                    "%.2f raised to %.2f at %d Hz, %s gates, step x%.2f)", item & 0xFF, locked ? "locked on" : "no target", f, nf, rate,
-                    stockGate ? "the game's" : "Playable Eileen's", g_lwScaleNow);
+                    "%.2f raised to %.2f at %d Hz, %s gates, step x%.2f, %s step operand %.3f: %.0f u/s)", item & 0xFF,
+                    locked ? "locked on" : "no target", f, nf, rate, stockGate ? "the game's" : "Playable Eileen's", g_lwScaleNow,
+                    op == (const float *)0x5C5BF4 ? "the game's" : "another's", op ? *op : 0.0f,
+                    LwStepSpeed(rate, g_lwScaleNow));  // v3.63.2 LW363: + the operand and the ground speed
             }
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -473,8 +494,7 @@ static int __cdecl LwAtkFrame(BYTE *p, float *in, float *want)  // 1 = walked (w
         }
         if (o.walk) {
             const int stockGate = *(volatile const DWORD *)0x534630 == 0x5B7520 || *(volatile const DWORD *)0x53CA19 == 0x5B7520;
-            const int stockStep = *(volatile const DWORD *)0x53467A == 0x5C5BF4;
-            const float f0 = in[0], h0 = in[2], s = LwStepScale(rate, stockStep) * o.scale;
+            const float f0 = in[0], h0 = in[2], s = LwStepScaleNow(rate) * o.scale;  // v3.63.2 LW363: no second 30 / rate on the table's step
             const float px = *(const float *)(p + 0x40), pz = *(const float *)(p + 0x48);
             in[0] = LwFull(rate, stockGate);
             in[2] = x.stickYaw;
@@ -494,10 +514,12 @@ static int __cdecl LwAtkFrame(BYTE *p, float *in, float *want)  // 1 = walked (w
         if (walked && !g_laFirstSaid) {
             g_laFirstSaid = 1;
             Log("omni: lock-on walk: the first step in an attack this session (weapon 0x%02X, %s, clip state %d, legs %s, playback "
-                "%.2f, %d Hz, %s gates, step x%.2f)", *(const int *)(p + 0x244) & 0xFF, x.locked ? "locked on" : "no target",
-                x.animState, kLegs[o.legs >= 0 && o.legs <= 10 ? o.legs : LwaIsLower(x.animVar) ? x.animVar : 0], x.play, rate,
-                *(volatile const DWORD *)0x534630 == 0x5B7520 ? "the game's" : "Playable Eileen's",
-                LwStepScale(rate, *(volatile const DWORD *)0x53467A == 0x5C5BF4) * o.scale);
+                "%.2f, %d Hz, %s gates, step x%.2f, %s step operand: %.0f u/s)", *(const int *)(p + 0x244) & 0xFF,
+                x.locked ? "locked on" : "no target", x.animState,
+                kLegs[o.legs >= 0 && o.legs <= 10 ? o.legs : LwaIsLower(x.animVar) ? x.animVar : 0], x.play, rate,
+                *(volatile const DWORD *)0x534630 == 0x5B7520 ? "the game's" : "Playable Eileen's", LwStepScaleNow(rate) * o.scale,
+                LwStepOperand() == (const float *)0x5C5BF4 ? "the game's" : "another's",
+                LwStepSpeed(rate, LwStepScaleNow(rate) * o.scale));  // v3.63.2 LW363: + the operand and the ground speed
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         InterlockedExchange(&g_laFault, 1);

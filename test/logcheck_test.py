@@ -2153,6 +2153,28 @@ V360CTN = V359CTN + """10:00:00.104 omni: lock-on walk: attacks: 00534C2A (want 
 """
 
 
+def test_lw363():  # v3.63.2 LW363: the first-step lines' step part (v3.63.1's second scale; v3.63.2's operand and speed)
+    old = V359CT.replace("60 Hz, Playable Eileen's gates, step x1.00)", "120 Hz, Playable Eileen's gates, step x0.25)")
+    s, r = run(old)
+    check(s.lw_steps == [('10:00:31', 'stance', 120, "Playable Eileen's", 0.25, None, None)], 'v3.63.2 LW363: v3.63.1 read (%r)' % s.lw_steps)
+    check("; first-step speed: stance step x0.25 at 120 Hz with Playable Eileen's gates [10:00:31]: the frame-rate table's step "
+          "scaled twice (v3.63.1: Henry's jitter, fixed in v3.63.2 LW363)" in r, 'v3.63.2 LW363: v3.63.1 flagged')
+    new = V359CT.replace("60 Hz, Playable Eileen's gates, step x1.00)",
+                         "120 Hz, Playable Eileen's gates, step x1.00, the game's step operand 2.275: 273 u/s)")
+    new += ("10:02:10.000 omni: lock-on walk: the first step in an attack this session (weapon 0x12, locked on, clip state 35, legs "
+            "forward, playback 1.00, 120 Hz, Playable Eileen's gates, step x0.25, the game's step operand: 68 u/s)\n")
+    s, r = run(new)
+    check(s.lw_steps == [('10:00:31', 'stance', 120, "Playable Eileen's", 1.0, "the game's", 273),
+                         ('10:02:10', 'attack', 120, "Playable Eileen's", 0.25, "the game's", 68)], 'v3.63.2 LW363: read (%r)' % s.lw_steps)
+    # V3632-001 (Codex LW363-LOG-001): an attack's speed includes its playback scale, so it is reported, not judged
+    check("; first-step speed: stance 273 u/s at 120 Hz [10:00:31], attack 68 u/s at 120 Hz [10:02:10]" in r
+          and "attack 68 u/s at 120 Hz [10:02:10] (NOT" not in r, 'v3.63.2 LW363: the speeds in the summary')
+    check(s.la_first == ('10:02:10', '12', 'locked on', 35, 'forward', 1.0), 'v3.63.2 LW363: the attack line still reads (%r)' % (s.la_first,))
+    s, r = run(V359CT)
+    check(s.lw_steps == [('10:00:31', 'stance', 60, "Playable Eileen's", 1.0, None, None)] and 'first-step speed' not in r,
+          'v3.63.2 LW363: a v3.59 line with step x1.00 says nothing more')
+
+
 def test_ct360():  # v3.60 CT360
     s, r = run(V360CT)
     print(r)
@@ -2870,6 +2892,7 @@ def main():
     test_pv360()  # v3.60 PV360
     test_ct359()  # v3.59 CT359
     test_ct360()  # v3.60 CT360
+    test_lw363()  # v3.63.2 LW363
     test_ct361()  # v3.61 CT361
     test_ds362()  # v3.62 DS362
     test_ft359()  # v3.59 FT359

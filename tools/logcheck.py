@@ -563,6 +563,10 @@ LW_FIRST = re.compile(r'^omni: lock-on walk: the first ready-stance step below a
                       r'(locked on|no target)')
 LW_ROOM = re.compile(r'^omni: lock-on walk: stage (-?\d+) room (-?\d+): (\d+) frame\(s\) stepped below a full push \((\d+) of them '
                      r'locked on\), weapons (.+)$')
+# v3.63.2 LW363: the step part of both first-step lines (v3.63.2 adds the operand and the ground speed); v3.63.1's lines
+# without them: a scale below 1 at a high rate there is the second scale of the frame-rate table's step (Henry's jitter)
+LW_STEP = re.compile(r'(\d+) Hz, (the game.s|Playable Eileen.s) gates, step x([\d.]+)(?:, (the game.s|another.s) step operand'
+                     r'(?: [\d.]+)?: (\d+) u/s)?\)')
 LW_SET = re.compile(r'^omni: LockOnWalk (Off|On) \(was (Off|On); (.+?)\)')
 LW_REREAD = re.compile(r'^omni: \[Gameplay\] LockOnWalk read again: (Off|On)')
 LW_BAD = re.compile(r'^omni: \[Gameplay\] LockOnWalk=(.*?) is not Off or On')
@@ -1514,6 +1518,7 @@ class Session:
         self.lt_fault = []        # v3.59 CT359: the hooks that faulted
         self.lw = None            # v3.59 CT359: (in / OFF, LockOnWalk) at the start
         self.lw_first = None      # v3.59 CT359: (ts, weapon, locked on / no target)
+        self.lw_steps = []        # v3.63.2 LW363: (ts, 'stance' / 'attack', rate, gates, scale, operand or None, u/s or None)
         self.lw_rooms = []        # v3.59 CT359: (frames, locked, weapons)
         self.lw_sets = []         # v3.59 CT359: (ts, new, from)
         self.la = None            # v3.60 CT360: (in / OFF, LockOnWalkAttacks) at the start
@@ -4690,6 +4695,7 @@ class Session:
         m = LW_FIRST.match(msg)
         if m:
             self.lw_first = (ts, m.group(1), m.group(2))
+            self.lw_step_note(ts, 'stance', msg)  # v3.63.2 LW363
             return True
         m = LT_REREAD.match(msg)
         if m:
@@ -4735,6 +4741,7 @@ class Session:
         m = LA_FIRST.match(msg)
         if m:
             self.la_first = (ts, m.group(1), m.group(2), int(m.group(3)), m.group(4), float(m.group(5)))
+            self.lw_step_note(ts, 'attack', msg)  # v3.63.2 LW363
             return True
         m = LA_REREAD.match(msg)
         if m:
@@ -4897,6 +4904,27 @@ class Session:
             line += '; FAULTED [%s]' % self.pw_fault
         return line
 
+    def lw_step_note(self, ts, where, msg):
+        """v3.63.2 LW363: the step part of a first-step line (rate, gates, scale, operand, ground speed)."""
+        m = LW_STEP.search(msg)
+        if m:
+            self.lw_steps.append((ts, where, int(m.group(1)), m.group(2), float(m.group(3)), m.group(4),
+                                  int(m.group(5)) if m.group(5) else None))
+
+    def lw_step_part(self):
+        """v3.63.2 LW363: the ground speeds of the first steps, and v3.63.1's second scale ('' when there is nothing to say)."""
+        out = []
+        for ts, where, rate, gates, scale, op, ups in self.lw_steps:
+            if ups is not None:
+                # V3632-001 (Codex LW363-LOG-001): an attack's speed includes its clip's playback scale: only the
+                # ready-stance step is judged against the game's 273 u/s
+                bad = where == 'stance' and op == "the game's" and not 250 <= ups <= 300
+                out.append('%s %d u/s at %d Hz [%s]%s' % (where, ups, rate, ts, " (NOT the game's 273)" if bad else ''))
+            elif rate > 30 and scale < 0.999:
+                out.append("%s step x%.2f at %d Hz with %s gates [%s]: the frame-rate table's step scaled twice (v3.63.1: Henry's "
+                           'jitter, fixed in v3.63.2 LW363)' % (where, scale, rate, gates, ts))
+        return ('; first-step speed: ' + ', '.join(out)) if out else ''
+
     def attack_walk_part(self):
         """v3.60 CT360: the attack walk's part of the latch / lock-on walk line ('' without any of its lines)."""
         if not (self.la or self.la_rooms or self.la_first or self.la_sets or self.la_not or self.la_fault):
@@ -4966,6 +4994,7 @@ class Session:
             line += ', %d frame(s) raised in %d room(s) (%d locked on)' % (sum(x[0] for x in self.lw_rooms), len(self.lw_rooms),
                                                                          sum(x[1] for x in self.lw_rooms))
         line += self.attack_walk_part()  # v3.60 CT360
+        line += self.lw_step_part()  # v3.63.2 LW363
         if self.lt_bad:
             line += '; UNKNOWN value(s) %s' % ', '.join(self.lt_bad[-3:])
         if self.lt_not:

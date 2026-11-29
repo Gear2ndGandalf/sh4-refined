@@ -5,6 +5,8 @@
 // its ready-stance gates (0x53462E / 0x53CA17, stock 0.9 or Playable Eileen's 0.9 x 30 / rate).
 // v3.60 CT360: Lock-On Walk while attacking: [Gameplay] LockOnWalkAttacks, the clips the walk joins, the legs chooser, the
 // clip's playback scale, and the per-attack rules (LwaTick: legs changes, release, own motion, restarts, other modes).
+// v3.63.2 LW363: Henry's jitter: the step scale against the frame-rate table's own step (fps_tail_table.h 0x5C5BF4),
+// v3.63.1's maths (flips by rate / 30 frame to frame) and v3.63.2's (one speed, 273 u/s); Eileen's operand unchanged.
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
@@ -229,12 +231,83 @@ static void TestLockOnWalk(void)
     CHECK(!StepPasses(1.0f * 30.0f / 60.0f, 60, 1), "the game at 60 Hz: a full push never steps (the old bug)");
     CHECK(StepPasses(LwForward(LW_ON, 2, 1, 0.5f, LwFull(60, 1)), 60, 1), "Lock-On Walk at 60 Hz with the game's gate: steps");
     CHECK(LwFull(0, 0) == 1.0f && LwFull(5000, 0) == 1.0f, "a bad rate reads as 30");
-    // the step's scale: the game's own 9.1 per call is for 30 calls a second
-    CHECK(LwStepScale(30, 1) == 1.0f && LwStepScale(60, 1) == 0.5f && fabsf(LwStepScale(180, 1) - 1.0f / 6.0f) < 1e-6f, "stock operand");
-    CHECK(LwStepScale(60, 0) == 1.0f && LwStepScale(180, 0) == 1.0f, "Playable Eileen's operand holds the rate: 1");
-    CHECK(LwStepScale(0, 1) == 1.0f && LwStepScale(20, 1) == 1.0f, "a bad rate: 1");
-    {   // the ground speed per second stays 9.1 x 30 at every rate with the stock operand
-        for (i = 0; i < 4; ++i) CHECK(fabsf(9.1f * LwStepScale(kRate[i], 1) * kRate[i] - 273.0f) < 0.01f, "%d Hz: 273 u/s", kRate[i]);
+    // the step's scale: the game's own 9.1 per call is for 30 calls a second (v3.63.2 LW363: only while it still reads 9.1)
+    {
+        const float s30 = 9.0999994f;
+        CHECK(LwStepIs30(s30) && !LwStepIs30(9.1f) && !LwStepIs30(2.275f) && !LwStepIs30(Nan()), "the stock 9.1's bits only");
+        CHECK(LwStepScale(30, 1, s30) == 1.0f && LwStepScale(60, 1, s30) == 0.5f && fabsf(LwStepScale(180, 1, s30) - 1.0f / 6.0f) < 1e-6f,
+              "stock operand still 9.1 (a rate outside the table): 30 / rate");
+        CHECK(LwStepScale(60, 0, 0.0f) == 1.0f && LwStepScale(180, 0, s30) == 1.0f, "Playable Eileen's operand holds the rate: 1");
+        CHECK(LwStepScale(0, 1, s30) == 1.0f && LwStepScale(20, 1, s30) == 1.0f, "a bad rate: 1");
+        CHECK(LwStepScale(120, 1, 2.275f) == 1.0f && LwStepScale(60, 1, 4.55f) == 1.0f, "the table's step: 1 (no second scale)");
+        for (i = 0; i < 4; ++i) CHECK(fabsf(s30 * LwStepScale(kRate[i], 1, s30) * kRate[i] - 273.0f) < 0.01f, "%d Hz: 273 u/s", kRate[i]);
+    }
+}
+
+// ---------------------------------------------------------------- v3.63.2 LW363: Henry's jitter (Playable Eileen Off)
+// The frame-rate table's own row for the step float 0x5C5BF4 (fps_tail_table.h: 4.55 / 2.275 / 1.5167 at 60 / 120 / 180).
+typedef struct { unsigned long va; int off, type, len; unsigned char orig[16]; double v[3]; int group; } RateTail;
+typedef struct { unsigned long va; int len; unsigned char orig[8]; unsigned char per[3][8]; } RateRaw;
+enum { RT_F32, RT_I8, RT_I32, RT_PTR, RT_I16 };
+#include "../src/fps_tail_table.h"
+static float TailStep(int rate)  // what 0x5C5BF4 holds at this rate (the stock 9.1 at 30 and outside the table)
+{
+    const int ri = rate == 60 ? 0 : rate == 120 ? 1 : rate == 180 ? 2 : -1;
+    int i;
+    for (i = 0; i < (int)(sizeof kTail / sizeof kTail[0]); ++i)
+        if (kTail[i].va == 0x5C5BF4 && kTail[i].type == RT_F32) return ri < 0 ? 9.0999994f : (float)kTail[i].v[ri];
+    return -1.0f;
+}
+static float StepScale3631(int rate, int stockStep)  // v3.63.1's LwStepScale, for the "before"
+{
+    if (!stockStep || rate <= 30 || rate > 1000) return 1.0f;
+    return 30.0f / (float)rate;
+}
+// One ready-stance frame: the builder's amount (push x dt x 30), hkLwStep's raise and scale, the game's gate 0x53462E
+// and its step (operand u a call) -> u this frame. peGate: Playable Eileen's 0.9 x 30 / rate (loaded, On or Off);
+// stockOp: the operand is 0x5C5BF4 (Playable Eileen Off or absent); op: the float it reads; fixed: v3.63.2's scale.
+static float Frame(float push, int rate, int peGate, int stockOp, float op, int fixed)
+{
+    const float fwd = push * (30.0f / (float)rate), full = LwFull(rate, !peGate);
+    const float nf = LwForward(LW_ON, 2, 1, fwd, full);
+    const float gate = peGate ? 0.9f * 30.0f / (float)rate : 0.9f;
+    const float s = nf == fwd ? 1.0f : fixed ? LwStepScale(rate, stockOp, op) : StepScale3631(rate, stockOp);
+    return nf > gate ? op * s : 0.0f;
+}
+static void TestHenryJitter(void)
+{
+    static const int kRate[4] = { 30, 60, 120, 180 };
+    static const float kPush[8] = { 1.0f, 0.97f, 1.0f, 0.99f, 1.0f, 0.95f, 0.62f, 1.0f };  // an analog stick at its rim, then half
+    int i, k;
+    CHECK(TailStep(60) == 4.55f && TailStep(120) == 2.275f && fabsf(TailStep(180) - 1.51666667f) < 1e-6f,
+          "the table rewrites 0x5C5BF4 (%.4f %.4f %.4f)", TailStep(60), TailStep(120), TailStep(180));
+    for (i = 0; i < 4; ++i) {
+        const int rate = kRate[i];
+        const float henryOp = TailStep(rate), eileenOp = 9.1f * 30.0f / (float)rate;  // PE's g_readyStepNow = 9.1 x RateK
+        float oMin = 1e9f, oMax = 0.0f, nMin = 1e9f, nMax = 0.0f;
+        for (k = 0; k < 8; ++k) {
+            const float o = Frame(kPush[k], rate, 1, 1, henryOp, 0), n = Frame(kPush[k], rate, 1, 1, henryOp, 1);
+            oMin = o < oMin ? o : oMin, oMax = o > oMax ? o : oMax;
+            nMin = n < nMin ? n : nMin, nMax = n > nMax ? n : nMax;
+            // Eileen (Playable Eileen On): her own operand, the same before and after, bit for bit
+            CHECK(Frame(kPush[k], rate, 1, 0, eileenOp, 0) == Frame(kPush[k], rate, 1, 0, eileenOp, 1), "%d Hz: Eileen unchanged", rate);
+            // without Playable Eileen: the game's gate (always raised): one speed, and now the table's
+            CHECK(fabsf(Frame(kPush[k], rate, 0, 1, henryOp, 1) * rate - 273.0f) < 0.5f, "%d Hz no PE: 273 u/s", rate);
+        }
+        printf("  Henry, PE Off, %3d Hz: v3.63.1 %.0f .. %.0f u/s (x%.2f), v3.63.2 %.0f .. %.0f u/s\n", rate, oMin * rate, oMax * rate,
+               oMax / oMin, nMin * rate, nMax * rate);
+        if (rate > 30) CHECK(fabsf(oMax / oMin - rate / 30.0f) < 1e-3f, "%d Hz: v3.63.1 flips by rate / 30 frame to frame (the jitter)", rate);
+        CHECK(nMax == nMin, "%d Hz: v3.63.2 one step at every push (no jitter)", rate);
+        CHECK(fabsf(nMax * rate - 273.0f) < 0.5f, "%d Hz: Henry at the game's 30 Hz speed, 273 u/s (%.1f)", rate, nMax * rate);
+        CHECK(fabsf(Frame(1.0f, rate, 1, 1, henryOp, 1) - Frame(1.0f, rate, 1, 1, henryOp, 0)) == 0.0f, "%d Hz: a full push as before", rate);
+    }
+    {   // without Playable Eileen, v3.63.1 walked at 30 / rate of the speed (raised every frame): 68 u/s at 120
+        const float o = Frame(0.8f, 120, 0, 1, TailStep(120), 0) * 120.0f;
+        CHECK(fabsf(o - 68.25f) < 0.1f, "no PE 120 Hz: v3.63.1 at a quarter speed (%.2f)", o);
+    }
+    {   // a rate outside the table (the table leaves 9.1): still scaled once
+        const float n = Frame(0.8f, 90, 1, 1, TailStep(90), 1) * 90.0f;
+        CHECK(fabsf(n - 273.0f) < 0.5f, "90 Hz (outside the table): 273 u/s (%.1f)", n);
     }
 }
 
@@ -575,6 +648,7 @@ int main(void)
     TestAttackLegs();
     TestAttackTick();
     TestAttackNew();  // v3.61 CT361
+    TestHenryJitter();  // v3.63.2 LW363
     printf("omnilatch_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

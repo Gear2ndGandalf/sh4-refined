@@ -155,9 +155,24 @@ static float LwForward(int on, int mode, int thirdPerson, float fwd, float full)
 }
 // The step's length scale: the game's own 9.1 per call (its operand stock) was tuned for 30 calls a second, so at a
 // higher rate the step is scaled by 30 / rate; Playable Eileen's operand already holds its rate factor (1).
-static float LwStepScale(int rate, int stockStep)
+// v3.63.2 LW363: and so does the game's own operand at 60 / 120 / 180: the frame-rate table (fps_tail_table.h, the
+// "player" row) rewrites the float 0x5C5BF4 itself to 4.55 / 2.275 / 1.5167. v3.63.1 scaled that value by 30 / rate a
+// second time, on the raised frames only (a push below full); a full push's frame (not raised) kept the table's step.
+// Henry with Playable Eileen loaded and Off (its rate gates stay, its step operand goes back to 0x5C5BF4): an analog
+// stick near full flipped frame by frame between 68 and 273 u/s at 120 Hz (the jitter; Eileen's own operand gave 1).
+// stepNow = the float the game's operand reads now: the scale applies only while it is still the 30 Hz 9.1 (a rate
+// outside the table, or its site not stock); any other value already holds the rate (1).
+#define LW_STEP_30_BITS 0x41119999u  // 0x5C5BF4 in the stock exe: 99 99 11 41 = 9.0999994f, u a call at 30 Hz
+static int LwStepIs30(float stepNow)
+{
+    unsigned int b;
+    memcpy(&b, &stepNow, sizeof b);
+    return b == LW_STEP_30_BITS;
+}
+static float LwStepScale(int rate, int stockStep, float stepNow)  // v3.63.2 LW363: + stepNow
 {
     if (!stockStep || rate <= 30 || rate > 1000) return 1.0f;
+    if (!LwStepIs30(stepNow)) return 1.0f;  // v3.63.2 LW363: the table already holds this rate's step: no second scale
     return 30.0f / (float)rate;
 }
 enum { LW_OFF, LW_ON, LW_MODES };
