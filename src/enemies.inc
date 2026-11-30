@@ -1522,6 +1522,48 @@ static int EfTagAdmitFiles(unsigned id, int type, int variant, unsigned bit, int
     }
     return 0;
 }
+// v3.63.3 GF3633 (efsafe_sim.h part 3): EnmGhostRoom, an UNTAGGED ghost record the stock rule 0x464880 lets into this
+// room (r = 1): it comes only with its type's files resident here (the same test as a tagged ghost's, EfFilesOkHere,
+// memoized per room load). The tester's crash of 2026-11-29 21:07:39: a Randomizer ghost 0D v1 of room 4:0B came into
+// 4:0x10 by the game's own arrival without its files (0x45D6F6). [Gameplay] GhostArriveFiles=0 (hidden): v3.63.2's answer.
+static int g_gfArriveIni = 1;
+static GfSaid g_gfSaidNo = { -1, 0 }, g_gfSaidYes = { -1, 0 };
+static volatile LONG g_gfQuotaNo, g_gfQuotaYes;  // (separate: the yes lines never use up the refusals' quota)
+// v3.63.3 V3633-001 (Codex GF3633-001): the files test under its own guard: -2 = it faulted (unknown)
+static int GfFilesOkGuarded(int type, int variant)
+{
+    __try {
+        return EfFilesOkHere(type, variant);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -2;
+    }
+}
+static int g_gfFaultSaid;
+static int GfArriveGate(const BYTE *rec, int room, int r)
+{
+    const int type = *(const short *)(rec + 0x24), variant = *(const signed char *)(rec + 0x33);
+    const int from = *(const signed char *)(rec + 0x37);
+    const int files = g_gfArriveIni && r ? GfFilesOkGuarded(type, variant) : -1;
+    int v;
+    if (files == -2) {  // v3.63.3 V3633-001: unknown files fail closed: the ghost stays where it is
+        if (!g_gfFaultSaid++)
+            LogAnomaly("enemies", "ghost arrival: checking ghost %08X's (type %02X v%d) files for room %d faulted: kept out "
+                       "(logged once)", *(const unsigned *)(rec + 0x20), type, variant, room);
+        return 0;
+    }
+    v = GfArriveVerdict(g_gfArriveIni, r, 0, files);
+    if (v == GF_ARRIVE_NOFILES && GfSayOnce(&g_gfSaidNo, g_enmDoorSerial, type, variant)) {
+        if (LogQuota(&g_gfQuotaNo, 200))
+            Log("enemies: ghost arrival: ghost %08X (type %02X v%d) from room %d may not come into room %d:%d: its type's files are "
+                "not in this room (it would be made without its model: the 0045D6F6 crash); its record stays where it is (said once "
+                "a type and room visit)", *(const unsigned *)(rec + 0x20), type, variant, from, ENM_STAGE, room);
+    } else if (v == GF_ARRIVE_FILES && GfSayOnce(&g_gfSaidYes, g_enmDoorSerial, type, variant)) {
+        if (LogQuota(&g_gfQuotaYes, 100))
+            LogV("enemies: ghost arrival: ghost %08X (type %02X v%d) from room %d may come into room %d:%d: its type's files are "
+                 "here (said once a type and room visit)", *(const unsigned *)(rec + 0x20), type, variant, from, ENM_STAGE, room);
+    }
+    return GfArriveAnswer(v, r);
+}
 // enmfollow.inc EfRestoreAtLoad (EnmWrap, the room load before the script: EnmEnsureFiles may read here): a saved ghost
 // tag is let in again only with its files resident (read now when the load let go of them). 1 = keep the tag.
 static int g_efTagFilesKb, g_efTagFilesIn, g_efTagFilesBad;  // this restore: KB read, tags whose files were read, tags left out
@@ -2916,6 +2958,7 @@ static int __cdecl EnmGhostRoom(BYTE *rec, int room)
             g_enmTagSaidIn |= bit;
             return 1;
         }
+        if (r) return GfArriveGate(rec, room, r);  // v3.63.3 GF3633: an untagged ghost comes only with its files here
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_enmGhostTagN = 0;
     }
@@ -3982,6 +4025,7 @@ static void EnmReadIni(void)  // the ini-only keys (not written into SH4Refined.
     EcReadIni();  // v3.60 EF360 (hidden): the door chase by distance
     EfReadIni361();  // v3.61 EF361 (hidden): FollowDownWait
     g_enmArmGuardIni = GetPrivateProfileIntA("Gameplay", "GhostArmGuard", 1, g_iniPath) != 0;    // v3.60 EN360 (hidden): 0 = stock 0x482A38
+    g_gfArriveIni = GetPrivateProfileIntA("Gameplay", "GhostArriveFiles", 1, g_iniPath) != 0;    // v3.63.3 GF3633 (hidden): 0 = v3.63.2
 }
 
 // ---------------------------------------------------------------- install (Init, after DeathPresenceInstall)
@@ -4024,6 +4068,11 @@ static void EnemiesInstall(void)
     if (SiteOk(&kGhost)) {
         GpBranch(&set[0], 0x486199, 0xE8, EnmGhostRoom, 5);
         g_enmGhostOn = GpApplyAll(set, 1, "enemies (victims follow)");
+        if (g_enmGhostOn)  // v3.63.3 GF3633
+            Log("enemies: ghost arrival: %s", g_gfArriveIni
+                ? "every ghost the game's own arrival brings into your room (00486199) comes only with its type's files resident "
+                  "there ([Gameplay] GhostArriveFiles=1, hidden; v3.63.3)"
+                : "a ghost that does not follow you keeps the game's own answer, its files unchecked ([Gameplay] GhostArriveFiles=0)");
     } else {
         Log("enemies: 00486199 differs from the GOG v7 exe (another mod?): victims do not follow (monsters do)");
     }

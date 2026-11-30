@@ -701,6 +701,13 @@ CR_TICK_MS = 100  # a stretch whose longest tick passed this is named (a hitch t
 STR_IN = re.compile(r'^true 60: the drawn height follows the steps at its 30 Hz speed while running')
 STR_BAD = re.compile(r'^true 60: (?:the running height follow site is (off) \(hidden|00534E78 (?:\(the drawn height.s follow speed while '
                      r'running\) is not stock|could not be written))')
+# v3.63.3 RD3633: the radio's stream clock (true60_final.inc): its install line, the off / not stock / not written lines
+# and the [v] line of each stream run (its clock against the real time it played)
+RD_IN = re.compile(r'^true 60: the stream clock follows real time')
+RD_BAD = re.compile(r'^true 60: (?:the radio.s stream clock is (off) \(hidden|00410937 (?:\(the stream clock.s count, '
+                    r'SndMgr::FrameUpdate\) is not stock|could not be written))')
+RD_RUN = re.compile(r'^frame rate: stream clock: kind (\d) played ([\d.]+) s by its clock, ([\d.]+) s of real time at (\d+)')
+RD_FAST = 0.15  # a run whose clock ran over 15 % (and 1 s) ahead of real time is the v3.63.2 fault (the broadcast cut short)
 T60S_ROOM62 = re.compile(r'; v3\.62: it trailed the steps by at most (\d+) u \((\d+) frame\(s\) over 24 u\), (\d+) snap\(s\) \(its follow '
                          r'while running (follows the rate|NOT in)\)')
 T60S_IN = re.compile(r'^true 60: (\d+)/(\d+) stairs site follows the rate')
@@ -938,6 +945,12 @@ EC_CAP = re.compile(r'^enemies: follow save: (\d+) cop\(ies\) that followed you 
 EC_REST = re.compile(r'^enemies: follow restore: room \d+:\d+ after a load: (\d+) of the (\d+) being\(s\) put back were made at '
                      r'their record')
 EC_SSKEPT = re.compile(r'^randomizer: spawn site: room \d+:\d+ after a load: (\d+) standing record\(s\) stay where the save had them')
+# v3.63.3 GF3633: the game's own ghost arrival lets a ghost in only with its type's files (enemies.inc GfArriveGate)
+GF3633_IN = re.compile(r"^enemies: ghost arrival: (?:(every ghost the game's own arrival)|a ghost that does not follow you keeps)")
+GF3633_NO = re.compile(r'^enemies: ghost arrival: ghost ([0-9A-F]{8}) \(type ([0-9A-F]{2}) v(\d+)\) from room (-?\d+) may not come into '
+                       r"room (\d+:\d+): its type's files are not in this room")
+GF3633_YES = re.compile(r'^enemies: ghost arrival: ghost ([0-9A-F]{8}) \(type ([0-9A-F]{2}) v(\d+)\) from room (-?\d+) may come into '
+                        r"room (\d+:\d+): its type's files are here")
 # v3.61 EF361: a followed ghost's files (QA 17: the 18:02:55 crash) and its down as the game's placeholder (Issue 10)
 # (enemies.inc EfTagAdmitFiles / EfTagFilesAtLoad / EfTagSee361 / EfTagVerdictSay / EfLeftSay / EfInstallSay361;
 # enmfollow.inc EfRestoreAtLoad's summary)
@@ -1217,6 +1230,22 @@ WS_LOOK_END_ST = re.compile(r"^widescreen: Room 302's window view reached the (l
                             r"the post's outer edge ([-0-9.]+) px beyond the screen edge")
 WS_LOOK_ST_NO = re.compile(r"^widescreen: Room 302's window view: stretch panes not drawn \((.+)\): the frame's post drawn on")
 WS_LOOK_ST_TEX = re.compile(r"^widescreen: stretch panes: the window frame's texture clip \S+ is not the stock one \((.+)\): ")
+# v3.63.3 WP3633: the street's reach behind the window matched to 4:3's (winreach.inc): start, a view, a story look, refusals
+WR_IN = re.compile(r"^widescreen: Room 302's window views: the street's reach matched to 4:3's \(\[Window\] WindowViewReach=Match\): "
+                   r".*?it turns \+-([0-9.]+) deg at 16:10, \+-([0-9.]+) 16:9, \+-([0-9.]+) 21:9, \+-([0-9.]+) 32:9")
+WR_FULL = re.compile(r"^widescreen: Room 302's window views: the street turns the stock \+-47\.5 deg at every shape \(\[Window\] "
+                     r"WindowViewReach=Full")
+WR_VIEW = re.compile(r"^widescreen: Room 302's window view at (\d+)x(\d+): the street's reach matched to 4:3's \(\[Window\] "
+                     r"WindowViewReach=Match\): it turns \+-([0-9.]+) deg at the pan ends \(k ([0-9.]+), stock 47\.50\), the frame's "
+                     r"pan unchanged; the farthest street shown ([-0-9.]+) \| ([-0-9.]+) deg off the window's axis \(left \| right; "
+                     r"4:3 ([-0-9.]+) \| ([-0-9.]+); the stock turn here ([-0-9.]+) \| ([-0-9.]+)\)")
+WR_STORY = re.compile(r"^widescreen: Room 302's window view at (\d+)x(\d+): a story look \(yaw ([-0-9.]+), pitch ([-0-9.]+), fov "
+                      r"(\d+) deg\): (held|its own angle)")
+WR_STORY_TURN = re.compile(r"^widescreen: Room 302's window view: the story look turns the street ([-0-9.]+) deg \(its own ([-0-9.]+)\)")
+WR_NO = re.compile(r"^widescreen: Room 302's window view: the street's reach not matched \((.+)\): the stock turn for this frame")
+WR_BAD = re.compile(r"^widescreen: (?:unexpected bytes at ([0-9A-F]{8}) .*: the window view's street turns the stock|"
+                    r"\[005C5DB4\] is not the stock|window view reach: writing ([0-9A-F]{8}) failed)")
+WR_WORD = re.compile(r"^widescreen: \[Window\] WindowViewReach=(.*) is not Match or Full: Match")
 WS_AMB = re.compile(r"^widescreen: cut-scene sides: (\d+) frame\(s\) ambient \(([0-9.]+) ms each, at most ([0-9.]+) ms\), (\d+) black(?:: the last because (.+))?")
 # v3.63 FT363: the cut-scene lens shift in every projection (widescreen.inc WsShiftInstall / WsShiftFrame)
 WS_SHIFT_IN = re.compile(r"^widescreen: cut-scene lens shift: (All|Off) \(\[Window\] CutsceneShift=(\w+)\)")
@@ -1650,6 +1679,8 @@ class Session:
         self.cr62_lead = 0.0      # v3.62 FR362: the largest camera lead (u) of a [v] cut line
         self.strrun = None        # v3.62 FR362: the running follow site: 'in' or ('NOT', what)
         self.str_rooms = []       # v3.62 FR362: (ts, stage, room, trailed u, frames over 24, snaps, rate)
+        self.rdclock = None       # v3.63.3 RD3633: the stream clock site: 'in' or ('NOT', what)
+        self.rd_runs = []         # v3.63.3 RD3633: (ts, kind, clock s, real s, rate)
         self.rg = None            # v3.47 RG347: (in / OFF, Regen, rate, delay, who) from the install line
         self.rg_not = []          # v3.47 RG347: why it is not installed
         self.rg_pe = None         # v3.47 RG347: 'with' / 'without' SH4PE_RegenActive
@@ -1842,6 +1873,8 @@ class Session:
         self.en359_pinsite = None
         self.ef361 = Counter()     # v3.61 EF361: refused, rest_files / _kb / _none, waits, lifts, verdict counts, left
         self.ef361_in = None       # v3.61 EF361: FollowDownWait from the install line (0 = the game's wait)
+        self.gf3633 = Counter()    # v3.63.3 GF3633: refused / let_in (type and room visits), the install line (on / off)
+        self.gf3633_no = []        # v3.63.3 GF3633: 'type vN in room S:R' of the refusals, in order (at most 8 kept)
         self.ec360 = Counter()     # v3.60 EF360: doors, far, floor, lost, delayed, holds, cap_*, rest_*, ss_kept
         self.ec360_in = None       # v3.60 EF360: the install line's ranges (Normal, Relentless, Forgetful, ghosts)
         self.ec360_max = 0.0       # v3.60 EF360: the longest delay for distance at a door (s)
@@ -1964,6 +1997,10 @@ class Session:
         self.ws_shifts = []       # v3.63 FT363: (ts, lo, hi, room / prop projections, shadow projections) per crop with a shift
         self.ws_st_edges = []     # v3.63 WP363: (ts, side, px beyond the screen edge) each Stretch Panes pan end
         self.ws_st_fail = []      # v3.63 WP363: (ts, why) Stretch Panes not drawn (Full's look instead)
+        self.wr_in = None         # v3.63.3 WP3633: 'Match (16:10 +-a, ...)' / 'Full (v3.63.2)' / 'NOT IN (why)': the street's reach
+        self.wr_views = []        # v3.63.3 WP3633: (ts, WxH, k, turn deg, reach L, reach R, 4:3 L, 4:3 R, stock L, stock R) each view
+        self.wr_story = []        # v3.63.3 WP3633: (ts, WxH, fov, held) each story look
+        self.wr_no = []           # v3.63.3 WP3633: (ts, why) frames whose reach was not matched (the stock turn)
         self.vw_views = []        # v3.41 VW341: (ts, 'L | R at WxH') each window view with black sides
         self.edges = []           # v3.41 VW341: (ts, windows, what, 'in front' / 'not in front') the Borderless edge covers
         self.edges_free = 0       # v3.41 VW341: "nothing covers them now"
@@ -2571,6 +2608,8 @@ class Session:
             self.ws_shift = 'NOT IN (%s)' % ('bytes not stock at %s' % m.group(1) if m.group(1) else 'a write failed')
             self.add_group(self.warnings, norm(msg), ts, msg)
             return
+        if self.parse_wr(ts, msg):  # v3.63.3 WP3633 (before the general 'failed' rule: its rollback line names the window view)
+            return
         if self.parse_wp(ts, msg):  # v3.63 WP363 (before WS_LOOK_FULL_IN: the start lines share its first words)
             return
         m = WS_AMB.match(msg)  # v3.62 WS362 (before the cut-scene lines: it starts with 'widescreen: cut-scene')
@@ -2854,6 +2893,45 @@ class Session:
             line += '; other: %s' % ' | '.join(o[1][:90] for o in self.mw_other[:3])
         return line
 
+    def parse_wr(self, ts, msg):  # v3.63.3 WP3633: the street's reach lines; True = read
+        m = WR_IN.match(msg)
+        if m:
+            self.wr_in = 'Match (+-%s 16:10, +-%s 16:9, +-%s 21:9, +-%s 32:9 deg)' % m.groups()
+            return True
+        if WR_FULL.match(msg):
+            self.wr_in = 'Full (v3.63.2: the stock turn)'
+            return True
+        m = WR_VIEW.match(msg)
+        if m:
+            g = m.groups()
+            v = (ts, '%sx%s' % (g[0], g[1]), float(g[3]), float(g[2])) + tuple(float(x) for x in g[4:10])
+            self.wr_views.append(v)
+            if v[4] > v[6] + 0.05 or v[5] > v[7] + 0.05:  # the street shown past 4:3's reach: the rule did not hold
+                self.add_group(self.warnings, "widescreen: the window view's street shown farther than 4:3", ts, msg)
+            return True
+        m = WR_STORY.match(msg)
+        if m:
+            self.wr_story.append((ts, '%sx%s' % (m.group(1), m.group(2)), int(m.group(5)), m.group(6) == 'held'))
+            return True
+        if WR_STORY_TURN.match(msg):
+            return True
+        m = WR_NO.match(msg)
+        if m:
+            self.wr_no.append((ts, m.group(1)))
+            self.add_group(self.warnings, norm(msg), ts, msg)
+            return True
+        m = WR_BAD.match(msg)
+        if m:
+            self.wr_in = 'NOT IN (%s)' % ('bytes not stock at %s' % m.group(1) if m.group(1) else 'a write failed' if m.group(2)
+                                          else 'the yaw constant not stock')
+            self.add_group(self.warnings, norm(msg), ts, msg)
+            return True
+        m = WR_WORD.match(msg)
+        if m:
+            self.ws_other.append((ts, msg[len('widescreen: '):]))
+            return True
+        return False
+
     def parse_wp(self, ts, msg):  # v3.63 WP363: Stretch Panes' lines; True = read
         if WS_LOOK_ST_IN.match(msg):
             self.ws_look = 'in (stretch panes)'
@@ -2880,7 +2958,8 @@ class Session:
 
     def ws_line(self):  # v3.61 WS361: None when the log has none of its lines
         if not (self.ws_cut or self.ws_look or self.ws_crops or self.ws_views or self.ws_sets or self.ws_other or
-                self.ws_amb or self.ws_amb_fail or self.ws_side_sets or self.ws_shift or self.ws_shifts):  # v3.62 WS362  # v3.63 FT363
+                self.ws_amb or self.ws_amb_fail or self.ws_side_sets or self.ws_shift or self.ws_shifts or  # v3.62 WS362  # v3.63 FT363
+                self.wr_in or self.wr_views):  # v3.63.3 WP3633
             return None
         cut = self.ws_cut
         line = 'widescreen (v3.61): cut-scenes %s' % (
@@ -2924,6 +3003,16 @@ class Session:
         if self.ws_st_fail:
             line += '; stretch panes fell back to the drawn-on post %d time(s) (%s)' % (
                 len(self.ws_st_fail), ' | '.join(sorted(set(f[1] for f in self.ws_st_fail))[:3]))
+        if self.wr_in or self.wr_views:  # v3.63.3 WP3633
+            line += "; the street's reach %s" % (self.wr_in or '(no start line)')
+            if self.wr_views:
+                line += ' (%d view(s): %s; the farthest street shown %.2f deg, 4:3 %.2f)' % (len(self.wr_views), ', '.join(sorted(set(
+                    'k %.3f (+-%.1f deg) at %s' % (v[2], v[3], v[1]) for v in self.wr_views))), max(max(v[4], v[5]) for v in self.wr_views),
+                    max(max(v[6], v[7]) for v in self.wr_views))
+            if self.wr_story:
+                line += '; %d story look(s), %d held' % (len(self.wr_story), sum(1 for x in self.wr_story if x[3]))
+            if self.wr_no:
+                line += '; NOT matched in %d frame line(s) (%s)' % (len(self.wr_no), ' | '.join(sorted(set(f[1] for f in self.wr_no))[:3]))
         if self.ws_other:
             line += '; other: %s' % ' | '.join(o[1][:90] for o in self.ws_other[:3])
         return line
@@ -4222,6 +4311,33 @@ class Session:
         if self.fol_home[0] or self.fol_home[1]:
             line += ('; with no monsters following (Off / Victims): %d monster(s) sent home from other rooms, %d cop(ies) '
                      'made in their own rooms again' % tuple(self.fol_home))
+        return line
+
+    def parse_gf3633(self, msg):  # v3.63.3 GF3633: 1 = the line is read
+        c = self.gf3633
+        m = GF3633_IN.match(msg)
+        if m:
+            c['on' if m.group(1) else 'off'] += 1
+            return 1
+        m = GF3633_NO.match(msg)
+        if m:
+            c['refused'] += 1
+            if len(self.gf3633_no) < 8:
+                self.gf3633_no.append('%s v%s in room %s' % (m.group(2), m.group(3), m.group(5)))
+            return 1
+        m = GF3633_YES.match(msg)
+        if m:
+            c['let_in'] += 1
+            return 1
+        return 0
+
+    def gf3633_line(self):  # v3.63.3 GF3633 (None when nothing of it is in the log)
+        c = self.gf3633
+        if not c:
+            return None
+        line = 'ghost arrival (files gate): %s; %d type / room visit(s) refused for files%s, %d let in with their files' % (
+            'on' if c['on'] else 'off (GhostArriveFiles=0)' if c['off'] else 'install line not in the log', c['refused'],
+            ' (%s)' % ', '.join(self.gf3633_no) if self.gf3633_no else '', c['let_in'])
         return line
 
     def parse_ef361(self, msg):  # v3.61 EF361: 1 = the line is read
@@ -5859,6 +5975,13 @@ class Session:
         if m:
             self.strrun = ('NOT', 'StairsRunRate=0' if m.group(1) else '00534E78')
             return False  # also a warning line
+        if RD_IN.match(msg):  # v3.63.3 RD3633: the radio's stream clock
+            self.rdclock = 'in'
+            return True
+        m = RD_BAD.match(msg)
+        if m:
+            self.rdclock = ('NOT', 'StreamClockRate=0' if m.group(1) else '00410937')
+            return False  # also a warning line (the "is not stock" / "could not be written" group)
         m = T60S_IN.match(msg)  # v3.61 FR361: the stairs site
         if m:
             self.t60s = (int(m.group(1)), int(m.group(2)))
@@ -5885,6 +6008,10 @@ class Session:
             if m62:
                 self.cr62 = ('first' if m62.group(1) == 'at its first picture' else 'v3.61',
                              'own motion' if m62.group(2).startswith('also') else 'v3.61')
+            return True
+        m = RD_RUN.match(msg)  # v3.63.3 RD3633: a stream run's clock against real time
+        if m:
+            self.rd_runs.append((ts, int(m.group(1)), float(m.group(2)), float(m.group(3)), int(m.group(4))))
             return True
         m = T60S_ROOM.match(msg)  # v3.61 FR361: the stairs line (a room's deepest drawn-height dip)
         if m:
@@ -6021,6 +6148,28 @@ class Session:
             parts.append('stairs: the drawn height trailed at most %d u in %s:%s at %d [%s], %d snap(s) in %d room line(s)' % (
                 far[3], far[1], far[2].zfill(2), far[6], far[0], sum(r[5] for r in self.str_rooms), len(self.str_rooms)))
         return '  frame rate v3.62: ' + '; '.join(parts)
+
+    def rd3633_line(self):
+        """v3.63.3 RD3633: the radio's stream clock and its runs (None without its lines)."""
+        if not (self.rdclock or self.rd_runs):
+            return None
+        if self.rdclock is None:
+            line = '  frame rate v3.63.3: stream clock (no install line)'
+        else:
+            line = '  frame rate v3.63.3: stream clock %s' % (
+                'in' if self.rdclock == 'in' else 'NOT in (%s): the radio stops after 30 / N of a broadcast' % self.rdclock[1])
+        if self.rd_runs:
+            far = max(self.rd_runs, key=lambda r: r[3])
+            line += '; %d stream run(s), the longest %.1f s by its clock / %.1f s real at %d [%s]' % (
+                len(self.rd_runs), far[2], far[3], far[4], far[0])
+            fast = [r for r in self.rd_runs if r[2] > r[3] * (1 + RD_FAST) + 1.0]
+            slow = [r for r in self.rd_runs if r[2] < r[3] * (1 - RD_FAST) - 1.0]
+            if fast:
+                line += '; CHECK: %d run(s) whose clock ran ahead of real time (first %.1f s against %.1f at %d [%s]: the radio cut ' \
+                        'short)' % (len(fast), fast[0][2], fast[0][3], fast[0][4], fast[0][0])
+            if slow:
+                line += '; %d run(s) whose clock ran behind real time (late frames: the game ran slow)' % len(slow)
+        return line
 
     def frg_line(self):
         """v3.56 FR356: the rate guard's summary line (None without any of its lines)."""
@@ -6331,6 +6480,9 @@ class Session:
             self.d3d_head = 'none'
         if msg.startswith(('session: fault watch', 'session: faults seen', 'fault watch: ', 'direct3d: ')):  # v3.59 SD359
             if self.parse_fw(ts, msg):
+                return
+        if msg.startswith('enemies: ghost arrival: '):  # v3.63.3 GF3633
+            if self.parse_gf3633(msg):
                 return
         if msg.startswith(('enemies: ghost', 'enemies: follow restore: ', 'enemies: through door')):  # v3.61 EF361
             if self.parse_ef361(msg):
@@ -8050,6 +8202,9 @@ class Session:
         line = self.fr362_line()  # v3.62 FR362: the drawn height's follow while running
         if line:
             say(line)
+        line = self.rd3633_line()  # v3.63.3 RD3633: the radio's stream clock
+        if line:
+            say(line)
         # v3.38 EN338: Enemies Follow
         if self.fol or self.fol_wait:
             f = self.fol
@@ -8083,6 +8238,9 @@ class Session:
         if line:
             say('  ' + line)
         line = self.ef361_line()  # v3.61 EF361
+        if line:
+            say('  ' + line)
+        line = self.gf3633_line()  # v3.63.3 GF3633
         if line:
             say('  ' + line)
         line = self.en360_line()  # v3.60 EN360 (v3.60 MERGE: after EF360's line)

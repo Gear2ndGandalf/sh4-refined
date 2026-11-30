@@ -61,6 +61,10 @@
 //    one post sits at the screen's edge; no repeated post, nothing drawn beyond the frame. Any check that fails gives
 //    that frame Full's look (5.). Full and Frame stay hidden choices. (v3.63 MERGE: WP363's point 7 numbered 9 after
 //    FT363's 7 and 8.)
+// v3.63.3 WP3633 (USER_FEEDBACK_v3632 QA 5; w1_window/PLAN.md):
+// 10. [Window] WindowViewReach = Match (hidden, the default): Stretch Panes' wider opening showed the street farther out
+//    than 4:3 at the pan ends ("outside the level"); the street now turns k * 47.5 deg (winreach.inc, winreach_sim.h:
+//    0x54BDAA through hkWrAngle) so it shows no farther than 4:3 does; the frame's pan is unchanged. Full = v3.63.2.
 #include "ws_sim.h"
 #include "wsshift_sim.h"  // v3.63 FT363
 
@@ -672,6 +676,7 @@ static void WsRel(BYTE *b, BYTE op, DWORD at, const void *to)
     b[0] = op;
     memcpy(b + 1, &rel, 4);
 }
+#include "winreach.inc"  // v3.63.3 WP3633: the street's reach matched to 4:3's (WrReadIni / WrInstall from WsInstall)
 // v3.63 FT363: the lens shift for rooms, props and shadows (after the cut-scene camera hooks are in): 0x4229E5 /
 // 0x424AF3 call WsCullProjRoom / WsCullProjShadow instead of 0x41D240, all or nothing; else (or Off) no lens shift
 static void WsShiftInstall(void)
@@ -730,6 +735,7 @@ static void WsInstall(void)
     static const Site kCopy = { 0x4036E0, { 0x83, 0xEC, 0x14, 0xA1, 0xE0, 0x8D, 0x6E, 0x00 }, 8 };  // v3.62 WS362: RenderCopyBackBufferToTexture (called, not patched)
     int i, bad = 0;
     WsReadIni();
+    WrReadIni();  // v3.63.3 WP3633: hidden [Window] WindowViewReach
     if (!SiteOk(&kCopy)) {  // v3.62 WS362: the frame copy both draws call: not the game's: black sides, black beyond the window frame
         g_wsAmbDead = g_wsLookDead = 1;
         Log("widescreen: 004036E0 (the game's frame copy) has unexpected bytes: the ambient cut-scene sides and the window view's "
@@ -816,6 +822,7 @@ static void WsInstall(void)
             "check fails: Full's look (the post drawn on); the yaw clamps 0054BC13 / 0054BB0B are left stock",
             WP_FRAME_W + 2.0f * WpExtra(1.2f), WP_FRAME_W + 2.0f * WpExtra(4.0f / 3.0f), WP_FRAME_W + 2.0f * WpExtra(1.8f),
             WP_FRAME_W + 2.0f * WpExtra(8.0f / 3.0f), WP_SPLIT_L, WP_SPLIT_R, WP_KEY_GLASS, WP_KEY_POSTS);
+        WrInstall();  // v3.63.3 WP3633: the street turns less where the wider opening would show more than 4:3
         return;
     }
     if (g_wsPan == WS_PAN_FULL) {  // v3.62 WS362: the stock pan (+-1): nothing to patch; the draw covers beyond the frame
@@ -824,6 +831,7 @@ static void WsInstall(void)
             "beyond the frame picture its outer post is drawn on (%.0f canvas units of it, mirrored tile by tile, down to %.0f %% "
             "light %.0f units out; black if a draw fails); the yaw clamps 0054BC13 / 0054BB0B are left stock",
             WS_LOOK_BAND, WS_LOOK_FAR * 100.0f, WS_LOOK_FADE);
+        WrInstall();  // v3.63.3 WP3633 (with Full's drawn-on post the rule gives k = 1: the stock turn)
         return;
     }
     for (i = 0, bad = 0; i < 2; ++i)

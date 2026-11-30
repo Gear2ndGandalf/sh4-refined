@@ -126,13 +126,13 @@ static void RzTexts(void)
     Encode(g_txtRz[RZM_DI0 + RZI_OFF], 64, OLW_RANDO_ITEMS_VD_OFF);
     Encode(g_txtRz[RZM_DI0 + RZI_SHUFFLE], 64, OLW_RANDO_ITEMS_VD_SHUFFLE);
     Encode(g_txtRz[RZM_DI0 + RZI_RANDOM], 64, OLW_RANDO_ITEMS_VD_RANDOM);
-    Encode(g_txtRz[RZM_LK], 64, OLW_RANDO_SPECIALS_L);  // v3.56 RI356: Specials (was Keep Specials)
+    Encode(g_txtRz[RZM_LK], 64, OLW_RANDO_SPECIAL_ITEMS_L);  // v3.56 RI356: Specials (was Keep Specials)  // v3.63.3 SI3633: Special Items (ini key Specials)
     for (k = 0; k < 2; ++k) {
         Encode(g_txtRz[RZM_VK0 + k], 64, kRzKeepName[k]);
         g_rzIdsKeep[k] = MSG_RZ0 + RZM_VK0 + k;
     }
-    Encode(g_txtRz[RZM_DK0], 64, OLW_RANDO_SPECIALS_VD_OFF);
-    Encode(g_txtRz[RZM_DK0 + 1], 64, OLW_RANDO_SPECIALS_VD_ON);
+    Encode(g_txtRz[RZM_DK0], 64, OLW_RANDO_SPECIAL_ITEMS_VD_OFF);  // v3.63.3 SI3633
+    Encode(g_txtRz[RZM_DK0 + 1], 64, OLW_RANDO_SPECIAL_ITEMS_VD_ON);  // v3.63.3 SI3633
     Encode(g_txtRz[RZM_LR], 64, OLW_RANDO_ROOM_302_ITEMS_L);  // v3.53 OL1: Room 302 Items (was Room 302)
     Encode(g_txtRz[RZM_DR0 + RZI_OFF], 64, OLW_RANDO_ROOM_302_ITEMS_VD_OFF);  // v3.56 RI356: Off / Shuffle / Random
     Encode(g_txtRz[RZM_DR0 + RZI_SHUFFLE], 64, OLW_RANDO_ROOM_302_ITEMS_VD_SHUFFLE);

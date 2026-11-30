@@ -1983,6 +1983,37 @@ V362FR_OFF = V333_END + """10:00:01.000 frame rate: cut-scenes at the gameplay r
 """
 
 
+# v3.63.3 RD3633: the radio's stream clock: the install line, two [v] run lines (one in time, one of v3.63.2's kind: the
+# clock 6 x ahead), the off line and the not-stock line (a warning)
+V3633RD = V333_END + """10:00:01.003 true 60: the stream clock follows real time (0x410937: 30 / rate of a 30 Hz tick a tick, the stock +1 at 30; Room 302's radio broadcasts and their subtitles play their whole length at every rate, v3.63.2: 1 / 2, 1 / 4, 1 / 6 at 60 / 120 / 180; v3.63.3 RD3633)
+10:05:00.000 [v] frame rate: stream clock: kind 0 played 28.3 s by its clock, 28.3 s of real time at 180 (v3.63.3 RD3633: the radio's subtitles and its stop follow this clock)
+10:06:00.000 [v] frame rate: stream clock: kind 1 played 30.0 s by its clock, 5.0 s of real time at 180 (v3.63.3 RD3633: the radio's subtitles and its stop follow this clock)
+"""
+V3633RD_OFF = V333_END + """10:00:01.003 true 60: the radio's stream clock is off (hidden [Window] StreamClockRate=0): it counts ticks, so the radio's broadcasts stop after 30 / N of their length (1 / 6 at 180)
+"""
+V3633RD_BAD = V333_END + """10:00:01.003 true 60: 00410937 (the stream clock's count, SndMgr::FrameUpdate) is not stock: left (the radio's broadcasts stop after 30 / N of their length)
+"""
+
+
+def test_rd3633():
+    s, r = run(V3633RD)
+    rd = [x for x in r.splitlines() if x.startswith('  frame rate v3.63.3: ')]
+    check(s.rdclock == 'in' and s.rd_runs == [('10:05:00', 0, 28.3, 28.3, 180), ('10:06:00', 1, 30.0, 5.0, 180)] and len(rd) == 1 and
+          'stream clock in; 2 stream run(s), the longest 28.3 s by its clock / 28.3 s real at 180 [10:05:00]' in rd[0] and
+          'CHECK: 1 run(s) whose clock ran ahead of real time (first 30.0 s against 5.0 at 180 [10:06:00]' in rd[0],
+          'v3.63.3 RD3633: the clock lines read (%r %r %r)' % (s.rdclock, s.rd_runs, rd))
+    check(not [v for v in s.warnings.values() if 'stream clock' in v[3]], 'v3.63.3 RD3633: the working lines are no warning')
+    s, r = run(V3633RD_OFF)
+    rd = [x for x in r.splitlines() if x.startswith('  frame rate v3.63.3: ')]
+    check(s.rdclock == ('NOT', 'StreamClockRate=0') and len(rd) == 1 and 'stream clock NOT in (StreamClockRate=0)' in rd[0],
+          'v3.63.3 RD3633: switched off (%r %r)' % (s.rdclock, rd))
+    s, r = run(V3633RD_BAD)
+    check(s.rdclock == ('NOT', '00410937') and len([v for v in s.warnings.values() if '00410937' in v[3]]) == 1,
+          'v3.63.3 RD3633: the site not stock is a warning (%r)' % (s.rdclock,))
+    s0, r0 = run(V333_END)
+    check(s0.rdclock is None and 'frame rate v3.63.3' not in r0, 'v3.63.3 RD3633: none of its lines, no line')
+
+
 def test_fr362():
     s, r = run(V362FR)
     cr = [x for x in r.splitlines() if x.startswith('  cut-scene rate: ')]
@@ -2797,6 +2828,48 @@ V363WP_NO = """10:00:00.051 widescreen: Room 302's window views: full width and 
 """
 
 
+# v3.63.3 WP3633: the street's reach behind Room 302's window (winreach.inc): the start line, a view, a story look held
+V3633WR = V363WP + """10:00:00.052 widescreen: Room 302's window views: the street's reach matched to 4:3's ([Window] WindowViewReach=Match): at the pan ends the street shows no farther than 4:3 shows (69.51 | 69.42 deg off the window's axis, left | right, to the post's opaque edge); it turns +-42.7 deg at 16:10, +-39.8 16:9, +-31.1 21:9, +-18.5 32:9 (stock 47.5), the frame's pan unchanged; a story look held inside it only if it would show more (0054BDAA hooked)
+10:04:00.001 widescreen: Room 302's window view at 5120x1440: the street's reach matched to 4:3's ([Window] WindowViewReach=Match): it turns +-18.47 deg at the pan ends (k 0.3889, stock 47.50), the frame's pan unchanged; the farthest street shown 69.46 | 69.42 deg off the window's axis (left | right; 4:3 69.51 | 69.42; the stock turn here 97.50 | 97.46)
+10:05:00.000 widescreen: Room 302's window view at 5120x1440: a story look (yaw 1.000, pitch 1.000, fov 40 deg): held so the street shows no farther than 4:3 shows (the farthest street shown 24.26 | 69.42 deg; 4:3's free look 69.51 | 69.42)
+10:05:00.001 widescreen: Room 302's window view: the story look turns the street 22.51 deg (its own 47.50)
+"""
+V3633WR_NO = V363WP + """10:00:00.040 widescreen: [Window] WindowViewReach=Wide is not Match or Full: Match
+10:00:00.052 widescreen: unexpected bytes at 0054BDAA (E8 11 22 33 ...): the window view's street turns the stock +-47.5 deg (its reach is not matched to 4:3's)
+10:06:00.000 widescreen: Room 302's window view at 5120x1440: the street's reach matched to 4:3's ([Window] WindowViewReach=Match): it turns +-18.47 deg at the pan ends (k 0.3889, stock 47.50), the frame's pan unchanged; the farthest street shown 75.10 | 69.42 deg off the window's axis (left | right; 4:3 69.51 | 69.42; the stock turn here 97.50 | 97.46)
+10:07:00.000 widescreen: Room 302's window view: the street's reach not matched (the camera's zoom is not 1 / S): the stock turn for this frame
+"""
+V3633WR_FULL = V363WP + """10:00:00.052 widescreen: Room 302's window views: the street turns the stock +-47.5 deg at every shape ([Window] WindowViewReach=Full: v3.63.2; with Stretch panes the street shows farther than 4:3 at the pan ends); 0054BDAA left stock
+"""
+
+
+def test_wr3633():  # v3.63.3 WP3633
+    s, r = run(V333_END + V3633WR)
+    ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
+    check(s.wr_in == 'Match (+-42.7 16:10, +-39.8 16:9, +-31.1 21:9, +-18.5 32:9 deg)' and
+          s.wr_views == [('10:04:00', '5120x1440', 0.3889, 18.47, 69.46, 69.42, 69.51, 69.42, 97.5, 97.46)] and
+          s.wr_story == [('10:05:00', '5120x1440', 40, True)] and not s.wr_no and not s.ws_other and
+          s.ws_look == 'in (stretch panes)' and len(s.ws_views) == 2,
+          'v3.63.3 WP3633: the reach lines read (%r %r %r %r %r)' % (s.wr_in, s.wr_views, s.wr_story, s.wr_no, s.ws_other))
+    check(len(ws) == 1 and "; the street's reach Match (+-42.7 16:10" in ws[0] and
+          'k 0.389 (+-18.5 deg) at 5120x1440; the farthest street shown 69.46 deg, 4:3 69.51' in ws[0] and
+          '1 story look(s), 1 held' in ws[0] and 'NOT matched' not in ws[0], 'v3.63.3 WP3633: the summary (%r)' % ws)
+    check(not [v for v in s.warnings.values() if 'widescreen' in v[3]], 'v3.63.3 WP3633: no line of a working start is a warning')
+    s, r = run(V333_END + V3633WR_NO)
+    ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
+    warn = [v for v in s.warnings.values() if 'widescreen' in v[3]]
+    check(s.wr_in == 'NOT IN (bytes not stock at 0054BDAA)' and s.ws_look == 'in (stretch panes)' and len(s.wr_no) == 1 and
+          len(s.ws_other) == 1 and 'WindowViewReach=Wide' in s.ws_other[0][1],
+          'v3.63.3 WP3633: not in, a refusal, an unknown word (%r %r %r)' % (s.wr_in, s.wr_no, s.ws_other))
+    check(len(warn) == 3 and len(ws) == 1 and "the street's reach NOT IN (bytes not stock at 0054BDAA)" in ws[0] and
+          'NOT matched in 1 frame line(s) (the camera\'s zoom is not 1 / S)' in ws[0],
+          'v3.63.3 WP3633: the bytes, the street shown too far and the refusal are warnings (%r %r)' % (warn, ws))
+    s, r = run(V333_END + V3633WR_FULL)
+    check(s.wr_in == 'Full (v3.63.2: the stock turn)' and not s.ws_other, 'v3.63.3 WP3633: Full read (%r)' % s.wr_in)
+    s, r = run(V333_END + V363WP)  # v3.63's lines alone: no reach part
+    check(s.wr_in is None and "the street's reach" not in r, "v3.63.3 WP3633: none of its lines, no reach part")
+
+
 def test_wp363():  # v3.63 WP363
     s, r = run(V333_END + V363WP)
     ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
@@ -2883,8 +2956,33 @@ def test_ft363():  # v3.63 FT363: the lens shift lines read; a crop without a ro
     check(s.ws_shift is None and 'lens shift' not in r, 'v3.63 FT363: a v3.62 log has no lens shift part')
 
 
+
+# v3.63.3 GF3633: the game's own ghost arrival lets a ghost in only with its type's files (the tester's 0045D6F6 crash)
+V3633GF = V333_END + """10:00:00.400 enemies: ghost arrival: every ghost the game's own arrival brings into your room (00486199) comes only with its type's files resident there ([Gameplay] GhostArriveFiles=1, hidden; v3.63.3)
+10:01:00.000 enemies: ghost arrival: ghost 040B0017 (type 0D v1) from room 11 may not come into room 4:16: its type's files are not in this room (it would be made without its model: the 0045D6F6 crash); its record stays where it is (said once a type and room visit)
+10:01:00.001 [v] enemies: ghost arrival: ghost 040B0015 (type 08 v1) from room 11 may come into room 4:16: its type's files are here (said once a type and room visit)
+10:02:00.000 enemies: ghost arrival: ghost 040B001C (type 0C v1) from room 11 may not come into room 4:12: its type's files are not in this room (it would be made without its model: the 0045D6F6 crash); its record stays where it is (said once a type and room visit)
+10:02:30.000 enemies: ghost FFFF000B (type 0B v2) may not come into room 5:5: its files are not in this room (it would be made without its model: the 18:02:55 crash of 2026-11-28); it keeps pursuing you and comes through a later door
+"""
+
+
+def test_gf3633():  # v3.63.3 GF3633
+    s, r = run(V3633GF)
+    c = s.gf3633
+    check(c['on'] == 1 and c['refused'] == 2 and c['let_in'] == 1, 'v3.63.3 GF3633: the counts (%r)' % dict(c))
+    check(s.ef361['refused'] == 1, 'v3.63.3 GF3633: EF361\'s refusal still reads as its own (%r)' % dict(s.ef361))
+    check('ghost arrival (files gate): on; 2 type / room visit(s) refused for files (0D v1 in room 4:16, 0C v1 in room 4:12), '
+          '1 let in with their files' in r, 'v3.63.3 GF3633: the summary')
+    s, r = run(V333_END + "10:00:00.400 enemies: ghost arrival: a ghost that does not follow you keeps the game's own answer, its "
+               "files unchecked ([Gameplay] GhostArriveFiles=0)\n")
+    check(s.gf3633['off'] == 1 and 'ghost arrival (files gate): off (GhostArriveFiles=0); 0 type' in r, 'v3.63.3 GF3633: off')
+    s, r = run(V361EF)
+    check(not s.gf3633 and 'ghost arrival (files gate)' not in r, 'v3.63.3 GF3633: a v3.61 log reads as before')
+
+
 def main():
     test_pv362()  # v3.62 PV362
+    test_gf3633()  # v3.63.3 GF3633
     test_ef361()  # v3.61 EF361
     test_df361()  # v3.61 DF361
     test_pv361()  # v3.61 PV361
@@ -4747,6 +4845,8 @@ def main():
     test_rb361()  # v3.61 MERGE
     test_hb362()  # v3.62 HB362
     test_wp363()  # v3.63 WP363
+    test_rd3633()  # v3.63.3 RD3633
+    test_wr3633()  # v3.63.3 WP3633
     test_compare()  # v3.40 LG340
     print('%d failure(s)' % len(FAILS))
     return 1 if FAILS else 0

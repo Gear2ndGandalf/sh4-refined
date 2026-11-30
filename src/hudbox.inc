@@ -28,13 +28,33 @@ static DWORD g_hwPeCheck;            // GetTickCount of the last look at Playabl
 static int g_presHw = -1;            // the row on the Presentation origin page (3)
 static volatile LONG g_hwQSet, g_hwQSize;
 
+// v3.63.3 HW3633 (USER_FEEDBACK_v3632 QA 8, the user: "Go ahead and hide this feature. It's okay to leave HUD width as 4:3
+// by default."): no Options row; [Window] HudWidth is a hidden key (read directly, never added to the ini), default 4:3.
+// Once (while [Window] HudWidthV < 3633) a value v3.63's row wrote (16:9 / Full) goes back to 4:3 (a row nobody can see
+// must not keep the HUD elsewhere); after the marker any value there is a deliberate hidden choice and is kept. A failed
+// write: no marker (tried again next start).
+#define HW_MARKER 3633
 static void HwReadIni(void)  // Init (with the other [Window] keys)
 {
     char buf[32];
     int known;
-    IniStr("Window", "HudWidth", buf, sizeof buf);  // (a missing key is added as 4:3, logged; the fallback mode's copy too)
+    GetPrivateProfileStringA("Window", "HudWidth", "", buf, sizeof buf, g_iniPath);  // v3.63.3 HW3633: hidden (was IniStr)
     g_hudW = HwParse(buf, &known);
     if (!known) Log("hud width: [Window] HudWidth=%s is not 4:3, 16:9 or Full: 4:3", buf);
+    if (!g_iniFallback && GetPrivateProfileIntA("Window", "HudWidthV", 0, g_iniPath) < HW_MARKER) {  // v3.63.3 HW3633: once
+        int ok = 1;
+        if (g_hudW != HW_43) {
+            ok = WritePrivateProfileStringA("Window", "HudWidth", kHwIni[HW_43], g_iniPath) != 0;
+            if (ok)
+                Log("settings: [Window] HudWidth=%s (v3.63's HUD Width row) is now 4:3: the row is hidden; the HUD in the 4:3 middle "
+                    "as the menus (16:9 / Full stay hidden values)", kHwIni[g_hudW]);
+            else
+                Log("settings: [Window] HudWidth=%s could not be changed to 4:3 (error %lu): it applies as written", kHwIni[g_hudW],
+                    GetLastError());
+            if (ok) g_hudW = HW_43;
+        }
+        if (ok) WritePrivateProfileStringA("Window", "HudWidthV", "3633", g_iniPath);
+    }
     g_hudWSnap = g_hudW;
 }
 // the HUD can move at all: Menus43's sprite draw (the gauge, the eye) is hooked
@@ -167,23 +187,8 @@ static int __cdecl HwIn(BYTE *cfg, int count)
 }
 static int __cdecl HwGet(void) { return g_hudW; }
 static int __cdecl HwDesc(void) { return MSG_V63 + 80 + (HwGrey() ? HWM_GREY : HWM_D0 + g_hudW); }
-static int HwFillRow(DWORD *t, int n)  // ApplyAspectMenu: the Presentation origin page's next row (the layout puts it on Interface)
-{
-    Encode(g_txtHw[HWM_L], sizeof g_txtHw[0], OLW_INTERFACE_HUD_WIDTH_L);
-    Encode(g_txtHw[HWM_V0], sizeof g_txtHw[0], OLW_INTERFACE_HUD_WIDTH_V_4_3);
-    Encode(g_txtHw[HWM_V1], sizeof g_txtHw[0], OLW_INTERFACE_HUD_WIDTH_V_16_9);
-    Encode(g_txtHw[HWM_V2], sizeof g_txtHw[0], OLW_INTERFACE_HUD_WIDTH_V_FULL);
-    Encode(g_txtHw[HWM_D0], sizeof g_txtHw[0], OLW_INTERFACE_HUD_WIDTH_VD_4_3);
-    Encode(g_txtHw[HWM_D1], sizeof g_txtHw[0], OLW_INTERFACE_HUD_WIDTH_VD_16_9);
-    Encode(g_txtHw[HWM_D2], sizeof g_txtHw[0], OLW_INTERFACE_HUD_WIDTH_VD_FULL);
-    Encode(g_txtHw[HWM_GREY], sizeof g_txtHw[0], OLW_NA_SESSION);
-    g_hwIds[HW_43] = MSG_V63 + 80 + HWM_V0;
-    g_hwIds[HW_169] = MSG_V63 + 80 + HWM_V1;
-    g_hwIds[HW_FULL] = MSG_V63 + 80 + HWM_V2;
-    g_presHw = n;
-    FillRow(t + 7 * n++, HwIn, HwGet, g_hwIds, HW_N, MSG_V63 + 80 + HWM_L, HwDesc);
-    return n;
-}
+// v3.63.3 HW3633: HwFillRow (the Presentation origin page's HUD Width row) removed: the row is hidden; its texts left
+// ol_words.h with the row's entry in layout_data.py. g_presHw stays -1, so the row's grey / changed hooks never match.
 static void HwSnapshot(void) { g_hudWSnap = g_hudW; }                         // ResetPages
 static int HwChanged(void) { return g_snapOn && g_hudW != g_hudWSnap; }       // PadChanged
 static int HwRowChanged(int row)                                              // RowChangedDraw (Presentation origin rows); -1 = not ours

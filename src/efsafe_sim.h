@@ -41,7 +41,7 @@ static int EfAdmitFiles(int filesOk) { return filesOk == 1 ? EF_ADMIT_YES : EF_A
 // the memo of EnmLoadedHere per type / variant, for one room load (door serial, stage, room) and one count of the extra
 // files Refined read into this room (enemies.inc g_enmExtraN: every EnmEnsureFiles that reads a file raises it). A new
 // room load (a Quick Load of the same room included: the serial moves on at every room load) or a new file empties it.
-#define EF_MEMO_N 8
+#define EF_MEMO_N 16  // v3.63.3 GF3633: was 8 (every ghost type / variant of a stage now asks: 0B v0..3, 0C, 0D, 0E, 0F)
 typedef struct { short type, variant; signed char ok; } EfMemoE;
 typedef struct { int serial, stage, room, extra, n; EfMemoE e[EF_MEMO_N]; } EfMemo;
 static void EfMemoReset(EfMemo *m, int serial, int stage, int room, int extra)
@@ -104,5 +104,41 @@ static float EfDownWaitIni(int present, double v)
 {
     if (!present || !(v == v) || v < 0.0) return EF_DOWNWAIT_DEFAULT;
     return (float)(v > EF_DOWNWAIT_MAX ? EF_DOWNWAIT_MAX : v);
+}
+
+// ---------------------------------------------------------------- 3. v3.63.3 GF3633: every ghost the game's arrival brings
+// A tester's crash (v3.63.2, 2026-11-29 21:07:39, the Water Prison; staging/v3633_feedback/w3_ghostfiles/PLAN.md): the
+// same fault as QA 17 (0x45D6F6 mov ecx,[eax+60h], the body-box test 0x45D6C0 on a model whose data +0xB4 is NULL). The
+// Randomizer (All Worlds) rolled ghost 0D v1 into room 4:0B and loaded its files for that room only; the player went
+// through door 28 into 4:0x10. Enemies Follow Monsters did not tag the ghost, so Refined's hook at 0x486199
+// (EnemyGhostArrivalCheck 0x486150's `call 464880`) passed the stock answer through. The stock rule
+// EnemyGhostMayEnterRoom 0x464880 has no case for stage 4: it compares the zones of the two rooms (0x4C1C80, the table
+// 0x617A68: rooms 11 and 16 are both zone 2) and said yes, the room timer ran out, 0x486070 made the arrival placeholder
+// and then the ghost without its model. Now the hook asks the same files test as EF361 for an untagged ghost the stock
+// rule lets in; without its files the answer is no (the record stays in its room; the game asks again every frame).
+enum { GF_ARRIVE_STOCK = 0, GF_ARRIVE_FILES = 1, GF_ARRIVE_NOFILES = 2 };
+// gateOn: [Gameplay] GhostArriveFiles (hidden, 1); stockYes: 0x464880's answer; tagged: EnmGhostTagged (its own branch
+// tests the files: EfTagAdmitFiles); filesOk: EfFilesOkHere (1 yes, 0 no, -1 not known = no)
+static int GfArriveVerdict(int gateOn, int stockYes, int tagged, int filesOk)
+{
+    if (!gateOn || !stockYes || tagged) return GF_ARRIVE_STOCK;
+    return filesOk == 1 ? GF_ARRIVE_FILES : GF_ARRIVE_NOFILES;
+}
+// the hook's answer to the game: a no for files, else the stock answer untouched
+static int GfArriveAnswer(int verdict, int stockAnswer) { return verdict == GF_ARRIVE_NOFILES ? 0 : stockAnswer; }
+
+// once per type / variant and room visit (the door serial moves at every room load): 1 = not said yet (then marked).
+// A full list says nothing more this visit (never a wrong line, only a missing one).
+#define GF_SAID_N 16
+typedef struct { int serial, n; short type[GF_SAID_N], variant[GF_SAID_N]; } GfSaid;
+static int GfSayOnce(GfSaid *s, int serial, int type, int variant)
+{
+    int i;
+    if (s->serial != serial || s->n < 0) s->serial = serial, s->n = 0;
+    for (i = 0; i < s->n && i < GF_SAID_N; ++i)
+        if (s->type[i] == type && s->variant[i] == variant) return 0;
+    if (s->n >= GF_SAID_N) return 0;
+    s->type[s->n] = (short)type, s->variant[s->n] = (short)variant, ++s->n;
+    return 1;
 }
 #endif

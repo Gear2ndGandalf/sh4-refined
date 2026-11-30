@@ -196,6 +196,115 @@ static void T60StrRunFrame(void)
     g_strRoom.lastGap = gap;
 }
 
+// ---------------------------------------------------------------- v3.63.3 RD3633: the stream clock of Room 302's radio
+// USER_FEEDBACK_v3632 issue 1: "On higher 60/120/180FPS the room 302 radio cuts off too quickly." The radio (the object
+// 0x655BF4, model 0xF017, switched by sound 0xC356) plays a broadcast: a voice sequence (EvVoiceAmb, decomp
+// src/event/ev_4d9770.c: the six random ones 0x61B95C .. 0x61B9F4 and the records 0x61BA98 / 0x61BB10) whose stream
+// (0x273F .. 0x2745, 0x274C, 0x274D) the subtitles are synced to every tick: EvVoiceAmbSync 0x4D9D70 reads the stream's
+// time (func_0056C2D0 -> 0x40D390: recLevel[kind] x 100 / 30, a count of 30 Hz ticks) and seeks the lines to it
+// (EventVoiceSeek 0x4D2040); past the last line the sequence ends and its stream fades out (SndStreamStop fade 7). But
+// recLevel is counted up once a TICK (SndMgr::FrameUpdate, `inc dword ptr [edx]` at 0x410939): at a true rate N it runs
+// N / 30 too fast and the broadcast stops after 30 / N of its length (a 30.2 s one after 5 s at 180). No table row has it
+// (fps_tail.json: none). Here the increment counts 30 / rate of a tick (streamclock_sim.h RdClockStep, exact with a
+// remainder in 1 / 5040 parts of a tick; exactly the stock +1 at 30): the clock follows real time at every rate, the getter and its
+// x 100 / 30 stay stock. The site: 6 bytes `75 04 FF 02 EB 06` (jne / inc / jmp after the stock `cmp ecx, 1`; checked
+// against orig\sh4.exe) -> jmp to hkRdClock + a nop; installed with the tail (FrameMode 0 only: with FrameMode 1 the logic
+// runs at 30); put back on a failed write; listed by Poke; hidden [Window] StreamClockRate (1; 0 = v3.63.2). Not a
+// Playable Eileen hook nor a cheat-table site (ct_conflicts.py --span 0x410930-0x410945: none). The radio's static
+// (EvRadio 0x4D4660, stream 0x4E7C) has no tick count: it plays until its story flag ends it, as at 30.
+#include "streamclock_sim.h"  // RdClockStep / RdClockIdle / RdClockSeconds (test\rd3633_test.c)
+static const Site kRdClockSite = { 0x410937, { 0x75, 0x04, 0xFF, 0x02, 0xEB, 0x06 }, 6 };
+static const DWORD g_rdBackDone = 0x410943;  // after the stock `inc` (its `jmp 410943`)
+static const DWORD g_rdBackElse = 0x41093D;  // the stock `test ecx, ecx; jne; mov [edx], ecx` (0 = no stream: level 0)
+static int g_rdAcc[2];                       // per stream kind: the part of a 30 Hz tick counted, in RD_UNIT parts
+static int g_rdClockIn;
+static struct { int run; int level0; double real; LONGLONG last; } g_rdRun[2];  // the run's figures for its log line
+static volatile LONG g_rdRunLogQ;
+static double RdQpcGap(LONGLONG *last)  // seconds since the previous call (0 the first time)
+{
+    static LONGLONG f;
+    LARGE_INTEGER q;
+    double d = 0.0;
+    if (!f) {
+        LARGE_INTEGER fq;
+        QueryPerformanceFrequency(&fq);
+        f = fq.QuadPart > 0 ? fq.QuadPart : 1;
+    }
+    QueryPerformanceCounter(&q);
+    if (*last) d = (double)(q.QuadPart - *last) / (double)f;
+    *last = q.QuadPart;
+    return d > 0.0 && d < 1.0 ? d : 0.0;  // a hitch over 1 s (a load) is not counted
+}
+// The game thread, once a tick for each stream kind: level = &recLevel[kind], state = the kind's state this tick (1 a
+// stream plays, 0 none, 2 paused / another state; the stock `cmp ecx, 1` follows in the cave).
+static void __cdecl RdClockTick(int *level, int kind, int state)
+{
+    const int k = kind & 1;
+    const double gap = RdQpcGap(&g_rdRun[k].last);
+    if (state == 1) {
+        if (!g_rdRun[k].run) {
+            g_rdRun[k].run = 1;
+            g_rdRun[k].level0 = *level;
+            g_rdRun[k].real = 0.0;
+        } else {
+            g_rdRun[k].real += gap;
+        }
+        *level = RdClockStep(*level, &g_rdAcc[k], *(volatile int *)0x5D5248);  // the rate in force this tick
+        return;
+    }
+    RdClockIdle(&g_rdAcc[k], state);
+    if (state == 0 && g_rdRun[k].run) {  // the kind's stream has gone: one line for the run (level 2)
+        g_rdRun[k].run = 0;
+        if (*level > g_rdRun[k].level0 + 30 && LogQuota(&g_rdRunLogQ, 60))
+            LogV("frame rate: stream clock: kind %d played %.1f s by its clock, %.1f s of real time at %d (v3.63.3 RD3633: "
+                 "the radio's subtitles and its stop follow this clock)", k, RdClockSeconds(*level - g_rdRun[k].level0),
+                 g_rdRun[k].real, *(volatile int *)0x5D5248);
+    }
+}
+static __declspec(naked) void hkRdClock(void)  // 410937: was `jne 41093D; inc [edx]; jmp 410943` (eax = kind, edx = &level)
+{
+    __asm {
+        push eax
+        push ecx
+        push edx
+        push ecx                          // the kind's state this tick (the stock compared it with 1)
+        push eax                          // the kind (0 / 1)
+        push edx                          // &recLevel[kind] (0xEC5510 + 4 x kind)
+        call RdClockTick
+        add esp, 12
+        pop edx
+        pop ecx
+        pop eax
+        cmp ecx, 1
+        je rd_done
+        jmp dword ptr [g_rdBackElse]      // not playing: the stock zero / hold
+    rd_done:
+        jmp dword ptr [g_rdBackDone]      // playing: the level is counted (RdClockTick)
+    }
+}
+static void RdClockInstall(void)
+{
+    if (!GetPrivateProfileIntA("Window", "StreamClockRate", 1, g_iniPath)) {  // hidden switch (1; 0 = v3.63.2)
+        Log("true 60: the radio's stream clock is off (hidden [Window] StreamClockRate=0): it counts ticks, so the radio's "
+            "broadcasts stop after 30 / N of their length (1 / 6 at 180)");
+        return;
+    }
+    if (!SiteOk(&kRdClockSite)) {
+        Log("true 60: 00410937 (the stream clock's count, SndMgr::FrameUpdate) is not stock: left (the radio's broadcasts stop "
+            "after 30 / N of their length)");
+        return;
+    }
+    if (!PokeBranch(kRdClockSite.va, 0xE9, hkRdClock, kRdClockSite.len)) {
+        Poke(kRdClockSite.va, kRdClockSite.stock, kRdClockSite.len);  // a failed write: the stock bytes again
+        Log("true 60: 00410937 could not be written: put back (the radio's broadcasts stop after 30 / N of their length)");
+        return;
+    }
+    g_rdClockIn = 1;
+    Log("true 60: the stream clock follows real time (0x410937: 30 / rate of a 30 Hz tick a tick, the stock +1 at 30; Room 302's "
+        "radio broadcasts and their subtitles play their whole length at every rate, v3.63.2: 1 / 2, 1 / 4, 1 / 6 at 60 / 120 / "
+        "180; v3.63.3 RD3633)");
+}
+
 // ri = RateIndex (0 / 1 / 2 = 60 / 120 / 180; -1 = 30 or a rate not in the tables: the stock values). Plain stores: it also
 // runs around every gated entity update (TailWrite).
 static void T60FinalRate(int ri)
@@ -214,6 +323,7 @@ static void T60FinalInstall(void)
     int i, bad = 0;
     T60StairsInstall();  // v3.61 FR361: the stairs site (all or none on its own; the final-room sites below as before)
     T60StrRunInstall();  // v3.62 FR362: the drawn height's follow speed while running (its own site, all or none)
+    RdClockInstall();  // v3.63.3 RD3633: the stream clock of Room 302's radio (its own site, all or none)
     for (i = 0; i < NT60F; ++i)
         if (memcmp((const void *)(ULONG_PTR)kT60Final[i].va, kT60Final[i].orig, 6)) {
             ++bad;

@@ -149,6 +149,77 @@ static void TestDown(void)
     }
 }
 
+// ---------------------------------------------------------------- v3.63.3 GF3633: the game's own ghost arrival
+// EnemyGhostMayEnterRoom 0x464880 for stage 4 (no stage case: the zones of 0x4C1C80, table 0x617A68 before the Apartment
+// world is completed; orig/sh4.exe bytes): yes when either zone is 0, or both are the same and not -1
+static const signed char kZone4[44] = { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3,
+                                        3, 3, 3, 0, 6, 4, 1, 5, 5, 5, 5, 5, 0, 6, 6, 4 };
+static int StockMayEnter4(int from, int to)
+{
+    const int a = kZone4[from], b = kZone4[to];
+    return a == 0 || b == 0 || (a == b && b != -1);
+}
+// the hook 0x486199 for one record on one tick: v3632 = v3.63.2 (an untagged record gets the stock answer)
+static int Arrival(World *w, int type, int from, int tagged, int v3632)
+{
+    const int r = StockMayEnter4(from, w->room);
+    int v;
+    if (tagged) return r && EfAdmitFiles(FilesOk(w, type)) == EF_ADMIT_YES;  // (EF361's branch, simplified)
+    v = GfArriveVerdict(!v3632, r, 0, r ? FilesOk(w, type) : -1);
+    return GfArriveAnswer(v, r);
+}
+static void TestArrival(void)
+{
+    // the tester's log: 21:07:14 room 4:0B (11), All Worlds rolls n23 Whitestool -> ghost 0D v1, its files loaded for room
+    // 11 only; 21:07:33 door 28 into 4:0x10 (16), room 16's list has 08 v1 (the follower's), not 0D; 21:07:39 the game's
+    // arrival makes it without its model: 0x45D6F6
+    int pass, i, made, kb;
+    CHECK(StockMayEnter4(11, 16) && StockMayEnter4(11, 12) && !StockMayEnter4(11, 21) && StockMayEnter4(11, 31),
+          "the stock stage-4 rule: 11 -> 16 and 11 -> 12 yes (zone 2), 11 -> 21 no (zone 3), room 31 (zone 0) yes");
+    for (pass = 0; pass < 2; ++pass) {
+        const int v3632 = pass == 0;
+        World w = { 0 };
+        w.arenaOk = 1, w.memo.serial = -1;
+        RoomLoad(&w, 4, 11);
+        CHECK(Ensure(&w, 0x0D, &kb) && kb > 0, "room 11's load reads the rolled 0D's files");
+        CHECK(Arrival(&w, 0x0D, 11, 0, v3632) == 1, "in its own room the ghost is made (pass %d)", pass);
+        RoomLoad(&w, 4, 16);
+        w.listed[0x08] = 1;
+        for (i = made = 0; i < 360; ++i) made += Arrival(&w, 0x0D, 11, 0, v3632);  // (6 s of ticks at 60 fps)
+        if (v3632)
+            CHECK(made > 0 && !Resident(&w, 0x0D), "v3.63.2 reproduced: the untagged 0D is let into room 16 without its files");
+        else
+            CHECK(made == 0, "v3.63.3: the untagged 0D never comes into room 16 (got %d yes)", made);
+        CHECK(Arrival(&w, 0x08, 11, 0, v3632) == 1, "a ghost type whose files are here comes as before (pass %d)", pass);
+        CHECK(Arrival(&w, 0x0D, 21, 0, v3632) == 0, "the stock no stays a no (pass %d)", pass);
+        CHECK(Arrival(&w, 0x0D, 11, 1, v3632) == 0, "a tagged 0D: EF361's own files test keeps it out (pass %d)", pass);
+        RoomLoad(&w, 4, 11);
+        CHECK(Ensure(&w, 0x0D, &kb) && Arrival(&w, 0x0D, 16, 0, v3632) == 1, "back in room 11 (its files read again): it comes");
+    }
+    // the verdict table
+    CHECK(GfArriveVerdict(1, 1, 0, 1) == GF_ARRIVE_FILES && GfArriveVerdict(1, 1, 0, 0) == GF_ARRIVE_NOFILES &&
+          GfArriveVerdict(1, 1, 0, -1) == GF_ARRIVE_NOFILES, "untagged, stock yes: only with the files known resident");
+    CHECK(GfArriveVerdict(1, 0, 0, 0) == GF_ARRIVE_STOCK && GfArriveVerdict(1, 1, 1, 0) == GF_ARRIVE_STOCK &&
+          GfArriveVerdict(0, 1, 0, 0) == GF_ARRIVE_STOCK, "a stock no, a tagged ghost, GhostArriveFiles=0: the stock answer");
+    CHECK(GfArriveAnswer(GF_ARRIVE_NOFILES, 1) == 0 && GfArriveAnswer(GF_ARRIVE_FILES, 1) == 1 &&
+          GfArriveAnswer(GF_ARRIVE_STOCK, 0) == 0 && GfArriveAnswer(GF_ARRIVE_STOCK, 1) == 1, "the answer");
+    {   // said once a type / variant and room visit
+        GfSaid s = { -1, 0 };
+        CHECK(GfSayOnce(&s, 7, 0x0D, 1) && !GfSayOnce(&s, 7, 0x0D, 1), "0D v1: said once in room visit 7");
+        CHECK(GfSayOnce(&s, 7, 0x0D, 0) && GfSayOnce(&s, 7, 0x0C, 1), "another variant / type: its own line");
+        CHECK(GfSayOnce(&s, 8, 0x0D, 1), "the next room visit: said again");
+        for (i = 0; i < GF_SAID_N + 4; ++i) GfSayOnce(&s, 9, 0x0B, i);
+        CHECK(s.n == GF_SAID_N && !GfSayOnce(&s, 9, 0x0F, 0), "a full list says nothing more (no overrun)");
+    }
+    {   // the memo holds every ghost type / variant of a stage (EF_MEMO_N 16)
+        World w = { 0 };
+        w.arenaOk = 1, w.memo.serial = -1;
+        RoomLoad(&w, 5, 4);
+        for (i = 0x0B; i <= 0x0F; ++i) FilesOk(&w, i);
+        CHECK(w.memo.n == 5 && EF_MEMO_N >= 10, "5 ghost types memoized (room for 10 type / variant pairs)");
+    }
+}
+
 static void TestIni(void)
 {
     CHECK(EfDownWaitIni(0, 0.0) == EF_DOWNWAIT_DEFAULT, "missing: 20");
@@ -166,6 +237,7 @@ int main(void)
     TestMemo();
     TestDown();
     TestIni();
+    TestArrival();  // v3.63.3 GF3633
     printf("efsafe_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

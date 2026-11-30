@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.63.2 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
+**Current version: v3.63.3 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
 
 SH4 Refined is a fan-made enhancement mod for the PC version of **Silent Hill 4: The Room** sold by GOG. It is a
 single `winmm.dll` that the game loads from its own folder: no loader, no installer and no changes to the game's exe
@@ -129,7 +129,12 @@ Python tools need Python 3 (some previews use NumPy, Pillow and SciPy). Build no
 ## Versions
 
 The current version is named at the top of this page. Every release, newest changes included, is described in the
-history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.63.2 makes Lock-On Walk smooth when you play as
+history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.63.3 answers the v3.63.2 play test: Room 302's
+window no longer shows past the edge of the street at the pan's ends on wide screens; the HUD Width row is hidden
+(the HUD stays in the 4:3 middle); the Room 302 radio plays to its end at 60 fps and above; a crash in the Water
+Prison is fixed (a ghost the Randomizer rolled could walk into the next room without its model); the Randomizer's
+"Specials" row is now "Special Items"; the save screen's and item box's Wide Art are redrawn; not yet play-tested.
+v3.63.2 makes Lock-On Walk smooth when you play as
 Henry at 60 fps and above (it slowed his step twice on some frames and not on others); not yet play-tested. v3.63.1
 fixes two things in v3.63.0: the Wide Art now
 really shows beside the menu pictures (v3.63.0 looked for each picture in the wrong place and always drew black), and

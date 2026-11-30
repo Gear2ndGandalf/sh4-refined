@@ -98,7 +98,7 @@ enum {
     OLS_CUTSIDES,  // v3.62 WS362: Display > Cut-scene Sides (widescreen.inc WsSidesIn, on the Presentation origin page)  // v3.62 MERGE: right after OLS_CUTVIEW (WS362's note), then SK362's and HY362's sources
     OLS_SPKEY, OLS_SPDUR, OLS_SPCOOL,  // v3.62 SK362: Gameplay > Powers > Spirit Key / Duration / Cooldown (spiritkey.inc, the Special origin page)
     OLS_HB_BODY, OLS_HB_HEAD, OLS_HB_EYE, OLS_HB_BACK, OLS_HB_DOWN, OLS_HB_NEAR,  // v3.62 HY362: Henry's Body (hbody.inc HyIn0 .. 5, on OP_R302)
-    OLS_HUDW,  // v3.63 HW363: Interface > HUD Width (hudbox.inc HwIn, on the Presentation origin page)
+    // v3.63.3 HW3633: OLS_HUDW (v3.63 HW363, the last source) removed: HUD Width is hidden, every source must be placed once
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -202,7 +202,7 @@ static const OlRowDef kOlInterface[] = {
     OLV_S(OLS_BLOOD, "gameplay", "Blood Colour"),  // interim (StockMoves=0)
     OLV(OLS_ENEMYHP, "interface", "Enemy Health"),
     OLV(OLS_CURSE, "interface", "Curse Meter"),
-    OLV_M(OLS_HUDW, "interface", "HUD Width"),  // v3.63 HW363 (Interface 10 -> 11; StockMoves=0: Interface is full: in Menus)
+    // v3.63.3 HW3633: HUD Width hidden (Interface back to 10)
     OLV_M(OLS_MENUFONT, "interface", "Menu Font"),  // v3.55 OL56: back on Interface (R5 freed its rows)
     OLV_M(OLS_STARTUP, "interface", "Start-Up"),
     OLF_M(LP_MENUS, OLW_INTERFACE_PAUSE_MENU_L, OLW_INTERFACE_PAUSE_MENU_D, "interface", "Pause Menu"),  // v3.55 OL56: Pause Menu again
@@ -219,7 +219,7 @@ static const OlRowDef kOlMenus[] = {
     OLV(OLS_SAVEBANKS, "pause", "Save Banks"),
     OLV_S(OLS_MENUFONT, "interface", "Menu Font"),  // interim (StockMoves=0): PLAN section 4's Interface fallback (13 -> 11 rows)
     OLV_S(OLS_STARTUP, "interface", "Start-Up"),    // interim (StockMoves=0): the same
-    OLV_S(OLS_HUDW, "interface", "HUD Width"),      // v3.63 HW363: interim (StockMoves=0): Interface holds 11 already (Menus 10 -> 11)
+    // v3.63.3 HW3633: HUD Width hidden (Menus back to 10 with StockMoves=0)
     OL_BACK(OLW_BACK_INTERFACE), OL_END };
 static const OlRowDef kOlSound[] = {
     OLV_M(OLS_SNDMODE, "sound", "Sound Mode"),  // v3.55 OL56 (R5): the stock Sound record (SndRowIn, cfg+0x0C), value-only
@@ -280,7 +280,7 @@ static const OlRowDef kOlPowers[] = {
     OLV(OLS_SPKEY, "powers", "Spirit Key"), OLV(OLS_SPDUR, "powers", "Spirit Duration"), OLV(OLS_SPCOOL, "powers", "Spirit Cooldown"),  // v3.62 SK362
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 static const OlRowDef kOlRando[] = {  // v3.56 RI356: Specials (was Keep Specials); no Seed / New Seed rows (the seed is drawn under the line)  // v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
-    OLV(OLS_RZ_ITEMS, "rando", "Items"), OLV(OLS_RZ_KEEP, "rando", "Specials"), OLV(OLS_RZ_R302, "rando", "Room 302 Items"),
+    OLV(OLS_RZ_ITEMS, "rando", "Items"), OLV(OLS_RZ_KEEP, "rando", "Special Items" /* v3.63.3 SI3633: was Specials */), OLV(OLS_RZ_R302, "rando", "Room 302 Items"),
     OLV(OLS_RZ_MON, "rando", "Enemies"), OLV(OLS_RZ_GHOSTS, "rando", "Spawn Site"), OLV(OLS_RZ_OUTFIT, "rando", "Eileen Outfit"),
     OLV(OLS_RZ_PERVISIT, "rando", "Reroll"),  // v3.57 OLP1: the plan's name (was Reroll Visits)
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
@@ -339,7 +339,7 @@ static const OlInterim kOlInterim[] = {
     { "gameplay", "Blood Colour", "interface", "R5 moves the stock Blood Colour row" },
     { "interface", "Menu Font", "pause", "PLAN 4 fallback: Interface 13 -> 11, Menu Font into Menus" },
     { "interface", "Start-Up", "pause", "PLAN 4 fallback: the same" },
-    { "interface", "HUD Width", "pause", "PLAN 4 fallback: Interface holds 11 with the stock rows; HUD Width joins Menus" },  // v3.63 HW363
+    // v3.63.3 HW3633: HUD Width hidden (no interim place)
 };
 #define OL_INTERIM_N ((int)(sizeof kOlInterim / sizeof kOlInterim[0]))
 // the renames of PLAN section 4's fallbacks: a new row's or page's own word that is not the plan's (v3.55 OL56: StockMoves=0 only)

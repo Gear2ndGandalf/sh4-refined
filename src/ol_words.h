@@ -327,14 +327,6 @@
 #define OLW_INTERFACE_CURSE_METER_VD_OFF             "Off: no ring."  /* Interface / Curse Meter / Off */
 #define OLW_INTERFACE_CURSE_METER_V_ON               "On"  /* Interface / Curse Meter */
 #define OLW_INTERFACE_CURSE_METER_VD_ON              "On: a ring shows her curse."  /* Interface / Curse Meter / On */
-#define OLW_INTERFACE_HUD_WIDTH_L                    "HUD Width"  /* Interface / HUD Width */
-#define OLW_INTERFACE_HUD_WIDTH_D                    "Where the HUD sits on a wide screen."  /* Interface / HUD Width */
-#define OLW_INTERFACE_HUD_WIDTH_V_4_3                "4:3"  /* Interface / HUD Width */
-#define OLW_INTERFACE_HUD_WIDTH_VD_4_3               "4:3: in the 4:3 middle, as the menus."  /* Interface / HUD Width / 4:3 */
-#define OLW_INTERFACE_HUD_WIDTH_V_16_9               "16:9"  /* Interface / HUD Width */
-#define OLW_INTERFACE_HUD_WIDTH_VD_16_9              "16:9: at the sides of a 16:9 area."  /* Interface / HUD Width / 16:9 */
-#define OLW_INTERFACE_HUD_WIDTH_V_FULL               "Full"  /* Interface / HUD Width */
-#define OLW_INTERFACE_HUD_WIDTH_VD_FULL              "Full: at the edges of the screen."  /* Interface / HUD Width / Full */
 #define OLW_INTERFACE_MENU_FONT_L                    "Menu Font"  /* Interface / Menu Font */
 #define OLW_INTERFACE_MENU_FONT_D                    "The menus' and subtitles' font."  /* Interface / Menu Font */
 #define OLW_INTERFACE_MENU_FONT_V_STOCK              "Stock"  /* Interface / Menu Font */
@@ -971,12 +963,12 @@
 #define OLW_RANDO_ITEMS_VD_SHUFFLE                   "Shuffle: a world's items swap spots."  /* Gameplay > Randomizer / Items / Shuffle */
 #define OLW_RANDO_ITEMS_V_RANDOM                     "Random"  /* Gameplay > Randomizer / Items */
 #define OLW_RANDO_ITEMS_VD_RANDOM                    "Random: every spot draws an item."  /* Gameplay > Randomizer / Items / Random */
-#define OLW_RANDO_SPECIALS_L                         "Specials"  /* Gameplay > Randomizer / Specials */
-#define OLW_RANDO_SPECIALS_D                         "Whether Candles, Medallions and Swords move."  /* Gameplay > Randomizer / Specials */
-#define OLW_RANDO_SPECIALS_V_OFF                     "Off"  /* Gameplay > Randomizer / Specials */
-#define OLW_RANDO_SPECIALS_VD_OFF                    "Off: they stay where the game puts them."  /* Gameplay > Randomizer / Specials / Off */
-#define OLW_RANDO_SPECIALS_V_ON                      "On"  /* Gameplay > Randomizer / Specials */
-#define OLW_RANDO_SPECIALS_VD_ON                     "On: they are drawn too. Key items never move."  /* Gameplay > Randomizer / Specials / On */
+#define OLW_RANDO_SPECIAL_ITEMS_L                    "Special Items"  /* Gameplay > Randomizer / Special Items */
+#define OLW_RANDO_SPECIAL_ITEMS_D                    "Whether Candles, Medallions and Swords move."  /* Gameplay > Randomizer / Special Items */
+#define OLW_RANDO_SPECIAL_ITEMS_V_OFF                "Off"  /* Gameplay > Randomizer / Special Items */
+#define OLW_RANDO_SPECIAL_ITEMS_VD_OFF               "Off: they stay where the game puts them."  /* Gameplay > Randomizer / Special Items / Off */
+#define OLW_RANDO_SPECIAL_ITEMS_V_ON                 "On"  /* Gameplay > Randomizer / Special Items */
+#define OLW_RANDO_SPECIAL_ITEMS_VD_ON                "On: they are drawn too. Key items never move."  /* Gameplay > Randomizer / Special Items / On */
 #define OLW_RANDO_ROOM_302_ITEMS_L                   "Room 302 Items"  /* Gameplay > Randomizer / Room 302 Items */
 #define OLW_RANDO_ROOM_302_ITEMS_D                   "Room 302's own pickups."  /* Gameplay > Randomizer / Room 302 Items */
 #define OLW_RANDO_ROOM_302_ITEMS_V_OFF               "Off"  /* Gameplay > Randomizer / Room 302 Items */
@@ -1441,14 +1433,6 @@
     X('D', OLW_INTERFACE_CURSE_METER_VD_OFF, "OLW_INTERFACE_CURSE_METER_VD_OFF") \
     X('V', OLW_INTERFACE_CURSE_METER_V_ON, "OLW_INTERFACE_CURSE_METER_V_ON") \
     X('D', OLW_INTERFACE_CURSE_METER_VD_ON, "OLW_INTERFACE_CURSE_METER_VD_ON") \
-    X('L', OLW_INTERFACE_HUD_WIDTH_L, "OLW_INTERFACE_HUD_WIDTH_L") \
-    X('D', OLW_INTERFACE_HUD_WIDTH_D, "OLW_INTERFACE_HUD_WIDTH_D") \
-    X('V', OLW_INTERFACE_HUD_WIDTH_V_4_3, "OLW_INTERFACE_HUD_WIDTH_V_4_3") \
-    X('D', OLW_INTERFACE_HUD_WIDTH_VD_4_3, "OLW_INTERFACE_HUD_WIDTH_VD_4_3") \
-    X('V', OLW_INTERFACE_HUD_WIDTH_V_16_9, "OLW_INTERFACE_HUD_WIDTH_V_16_9") \
-    X('D', OLW_INTERFACE_HUD_WIDTH_VD_16_9, "OLW_INTERFACE_HUD_WIDTH_VD_16_9") \
-    X('V', OLW_INTERFACE_HUD_WIDTH_V_FULL, "OLW_INTERFACE_HUD_WIDTH_V_FULL") \
-    X('D', OLW_INTERFACE_HUD_WIDTH_VD_FULL, "OLW_INTERFACE_HUD_WIDTH_VD_FULL") \
     X('L', OLW_INTERFACE_MENU_FONT_L, "OLW_INTERFACE_MENU_FONT_L") \
     X('D', OLW_INTERFACE_MENU_FONT_D, "OLW_INTERFACE_MENU_FONT_D") \
     X('V', OLW_INTERFACE_MENU_FONT_V_STOCK, "OLW_INTERFACE_MENU_FONT_V_STOCK") \
@@ -2085,12 +2069,12 @@
     X('D', OLW_RANDO_ITEMS_VD_SHUFFLE, "OLW_RANDO_ITEMS_VD_SHUFFLE") \
     X('V', OLW_RANDO_ITEMS_V_RANDOM, "OLW_RANDO_ITEMS_V_RANDOM") \
     X('D', OLW_RANDO_ITEMS_VD_RANDOM, "OLW_RANDO_ITEMS_VD_RANDOM") \
-    X('L', OLW_RANDO_SPECIALS_L, "OLW_RANDO_SPECIALS_L") \
-    X('D', OLW_RANDO_SPECIALS_D, "OLW_RANDO_SPECIALS_D") \
-    X('V', OLW_RANDO_SPECIALS_V_OFF, "OLW_RANDO_SPECIALS_V_OFF") \
-    X('D', OLW_RANDO_SPECIALS_VD_OFF, "OLW_RANDO_SPECIALS_VD_OFF") \
-    X('V', OLW_RANDO_SPECIALS_V_ON, "OLW_RANDO_SPECIALS_V_ON") \
-    X('D', OLW_RANDO_SPECIALS_VD_ON, "OLW_RANDO_SPECIALS_VD_ON") \
+    X('L', OLW_RANDO_SPECIAL_ITEMS_L, "OLW_RANDO_SPECIAL_ITEMS_L") \
+    X('D', OLW_RANDO_SPECIAL_ITEMS_D, "OLW_RANDO_SPECIAL_ITEMS_D") \
+    X('V', OLW_RANDO_SPECIAL_ITEMS_V_OFF, "OLW_RANDO_SPECIAL_ITEMS_V_OFF") \
+    X('D', OLW_RANDO_SPECIAL_ITEMS_VD_OFF, "OLW_RANDO_SPECIAL_ITEMS_VD_OFF") \
+    X('V', OLW_RANDO_SPECIAL_ITEMS_V_ON, "OLW_RANDO_SPECIAL_ITEMS_V_ON") \
+    X('D', OLW_RANDO_SPECIAL_ITEMS_VD_ON, "OLW_RANDO_SPECIAL_ITEMS_VD_ON") \
     X('L', OLW_RANDO_ROOM_302_ITEMS_L, "OLW_RANDO_ROOM_302_ITEMS_L") \
     X('D', OLW_RANDO_ROOM_302_ITEMS_D, "OLW_RANDO_ROOM_302_ITEMS_D") \
     X('V', OLW_RANDO_ROOM_302_ITEMS_V_OFF, "OLW_RANDO_ROOM_302_ITEMS_V_OFF") \
@@ -2353,7 +2337,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("interface", "Item Icons", 'v', "") \
     X("interface", "Enemy Health", 'v', "") \
     X("interface", "Curse Meter", 'v', "") \
-    X("interface", "HUD Width", 'v', "") \
     X("interface", "Menu Font", 'v', "") \
     X("interface", "Start-Up", 'v', "") \
     X("interface", "Pause Menu", 'f', "pause") \
@@ -2434,7 +2417,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("powers", "Spirit Duration", 'v', "") \
     X("powers", "Spirit Cooldown", 'v', "") \
     X("rando", "Items", 'v', "") \
-    X("rando", "Specials", 'v', "") \
+    X("rando", "Special Items", 'v', "") \
     X("rando", "Room 302 Items", 'v', "") \
     X("rando", "Enemies", 'v', "") \
     X("rando", "Spawn Site", 'v', "") \
@@ -2515,9 +2498,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("interface", "Enemy Health", OLW_INTERFACE_ENEMY_HEALTH_D, OLW_INTERFACE_ENEMY_HEALTH_V_ALL_NEAR, OLW_INTERFACE_ENEMY_HEALTH_VD_ALL_NEAR) \
     X("interface", "Curse Meter", OLW_INTERFACE_CURSE_METER_D, OLW_INTERFACE_CURSE_METER_V_OFF, OLW_INTERFACE_CURSE_METER_VD_OFF) \
     X("interface", "Curse Meter", OLW_INTERFACE_CURSE_METER_D, OLW_INTERFACE_CURSE_METER_V_ON, OLW_INTERFACE_CURSE_METER_VD_ON) \
-    X("interface", "HUD Width", OLW_INTERFACE_HUD_WIDTH_D, OLW_INTERFACE_HUD_WIDTH_V_4_3, OLW_INTERFACE_HUD_WIDTH_VD_4_3) \
-    X("interface", "HUD Width", OLW_INTERFACE_HUD_WIDTH_D, OLW_INTERFACE_HUD_WIDTH_V_16_9, OLW_INTERFACE_HUD_WIDTH_VD_16_9) \
-    X("interface", "HUD Width", OLW_INTERFACE_HUD_WIDTH_D, OLW_INTERFACE_HUD_WIDTH_V_FULL, OLW_INTERFACE_HUD_WIDTH_VD_FULL) \
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_STOCK, OLW_INTERFACE_MENU_FONT_VD_STOCK) \
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_EB_GARAMOND, OLW_INTERFACE_MENU_FONT_VD_EB_GARAMOND) \
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_CORMORANT, OLW_INTERFACE_MENU_FONT_VD_CORMORANT) \
@@ -2752,8 +2732,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("rando", "Items", OLW_RANDO_ITEMS_D, OLW_RANDO_ITEMS_V_OFF, OLW_RANDO_ITEMS_VD_OFF) \
     X("rando", "Items", OLW_RANDO_ITEMS_D, OLW_RANDO_ITEMS_V_SHUFFLE, OLW_RANDO_ITEMS_VD_SHUFFLE) \
     X("rando", "Items", OLW_RANDO_ITEMS_D, OLW_RANDO_ITEMS_V_RANDOM, OLW_RANDO_ITEMS_VD_RANDOM) \
-    X("rando", "Specials", OLW_RANDO_SPECIALS_D, OLW_RANDO_SPECIALS_V_OFF, OLW_RANDO_SPECIALS_VD_OFF) \
-    X("rando", "Specials", OLW_RANDO_SPECIALS_D, OLW_RANDO_SPECIALS_V_ON, OLW_RANDO_SPECIALS_VD_ON) \
+    X("rando", "Special Items", OLW_RANDO_SPECIAL_ITEMS_D, OLW_RANDO_SPECIAL_ITEMS_V_OFF, OLW_RANDO_SPECIAL_ITEMS_VD_OFF) \
+    X("rando", "Special Items", OLW_RANDO_SPECIAL_ITEMS_D, OLW_RANDO_SPECIAL_ITEMS_V_ON, OLW_RANDO_SPECIAL_ITEMS_VD_ON) \
     X("rando", "Room 302 Items", OLW_RANDO_ROOM_302_ITEMS_D, OLW_RANDO_ROOM_302_ITEMS_V_OFF, OLW_RANDO_ROOM_302_ITEMS_VD_OFF) \
     X("rando", "Room 302 Items", OLW_RANDO_ROOM_302_ITEMS_D, OLW_RANDO_ROOM_302_ITEMS_V_SHUFFLE, OLW_RANDO_ROOM_302_ITEMS_VD_SHUFFLE) \
     X("rando", "Room 302 Items", OLW_RANDO_ROOM_302_ITEMS_D, OLW_RANDO_ROOM_302_ITEMS_V_RANDOM, OLW_RANDO_ROOM_302_ITEMS_VD_RANDOM) \
