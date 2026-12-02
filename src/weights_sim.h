@@ -49,25 +49,32 @@ static int WtArgOf(int list, int i)  // the row arg of an entry (-1 = none)
 // ---------------------------------------------------------------- grey reasons (W-A's ids MSG_V65 + 16 + (why - 1))
 // The order is the id block's (DESIGN 8, ids 16..31). WTW_ONE_ON is an edit refusal (WtEdit's WTE_LAST), not a mask
 // reason. WTW_WORLD and WTW_NOT_LOADED have no words in DESIGN r3 yet (ids 28 / 29: W-A / the Options Layout session).
+// v3.67 WP367 (staging\v367_weapons\RESEARCH.md section 5): the words of 20 / 21 / 28 / 29 say why (gen_ol_words.py), and
+// two reasons take the block's last two ids (30, 31: no new id block): WTW_NO_TEXT (Pistol, Torch) and WTW_PIPE (the
+// Steel Pipe before Room 302's bathroom pipe, story flag 0x5EB). The block is full now (WTW_N 17).
 enum {
     WTW_NONE,          // eligible (no grey)
     WTW_ITEMS_OFF,     // 16 "Needs Items on."
     WTW_ENEMIES_OFF,   // 17 "Needs Enemies on."
     WTW_SUPPLY_OFF,    // 18 "Needs Supply Drops on."
     WTW_OWNED,         // 19 "Already yours."
-    WTW_NEVER_LOOSE,   // 20 "Never lies loose."        (Item Types: never placeable)
-    WTW_NEVER_DROPS,   // 21 "Never drops."             (Supply Weights: no pickup script)
+    WTW_NEVER_LOOSE,   // 20 "Its model loads in few rooms." (Item Types: never placeable; v3.67 WP367: Steel Pipe, Knife,
+                       //    Stun Gun, Spade, the never-placeable entries left once WTW_NO_TEXT takes the Pistol and the Torch)
+    WTW_NEVER_DROPS,   // 21 "No pickup script for it."  (Supply Weights: no pickup script; v3.67 WP367: what is left once
+                       //    WTW_NO_TEXT takes the Pistol / Torch: the hook's weapons when the hook is not in)
     WTW_NEED_PISTOL,   // 22 "Needs the pistol."
     WTW_NEED_REVOLVER, // 23 "Needs the revolver."
     WTW_CRASH_GUARD,   // 24 "Needs the crash guard."   (both Gum Head rows)
     WTW_ONE_ON,        // 25 "One stays on."            (the refusal line, 1 s)
     WTW_ONE_WEAPON,    // 26 "Out in One Weapon games."
     WTW_NO_ROOM,       // 27 "No room for it yet."      (the Wheelchair)
-    WTW_WORLD,         // 28 (words needed) not in this world's set (Same World)
-    WTW_NOT_LOADED,    // 29 (words needed) its model is not loaded in this world (Supply: Steel Pipe, Knife, Stun Gun)
-    WTW_N              // 15 of the block's 16
+    WTW_WORLD,         // 28 "Not found in this world." not in this world's set (Same World)
+    WTW_NOT_LOADED,    // 29 "Its model isn't loaded here." (Supply: a weapon whose pickup model is not resident now)
+    WTW_NO_TEXT,       // 30 "No pickup text for it yet." (v3.67 WP367: Pistol, Torch: never placed, never dropped)
+    WTW_PIPE,          // 31 "Not before Room 302's pipe." (v3.67 WP367: the Steel Pipe while story flag 0x5EB is clear)
+    WTW_N              // 17: the block's 16 ids all used (v3.67 WP367: was 15)
 };
-static int WtWhyTextOffset(int why) { return why > WTW_NONE && why < WTW_N ? 16 + why - 1 : -1; }  // + MSG_V65
+static int WtWhyTextOffset(int why) { return why > WTW_NONE && why < WTW_N ? 16 + why - 1 : -1; }  // + MSG_V65 (16 .. 31)
 // Take the entries of `out` from *E, giving each one still in *E the reason `why` (the first reason wins)
 static void WtMaskOut(WtMask *E, unsigned char *whyOut, int n, WtMask out, int why)
 {
@@ -85,14 +92,24 @@ static void WtMaskOut(WtMask *E, unsigned char *whyOut, int n, WtMask out, int w
 // Drops' rarity group (DESIGN 7: D_g) and the facts of DESIGN 0 (fits.py, ItemGetPickupScript 0x62DD18, drops.inc).
 enum { WTG_SUPPLIES, WTG_MELEE, WTG_LONG, WTG_SHORT, WTG_OTHERS, WTG_N };
 enum { WTD_COMMON, WTD_UNCOMMON, WTD_RARE, WTD_WEAPON, WTD_N };  // drops.inc DRG_COMMON / UNCOMMON / RARE + weapons
+// v3.67 WP367 (staging\v367_weapons\RESEARCH.md section 5, step 1): Refined's ItemGetPickupScript hook (pickscript.inc)
+// answers the ids the stock table 0x62DD18 lacks for five weapons with their own stock bank-1 scripts: Revolver,
+// Rusty Axe, Pickaxe and Chainsaw lose WTF_SPOT_ONLY / WTF_NEVER_DROP (plain spots and drops; wp_model.bin), the Spade
+// loses WTF_NEVER_DROP and drops where its model is resident (WTF_DROP_LOADED; placement stays greyed until probe P3).
+// They carry WTF_HOOK_SCRIPT: without the hook (fail closed) they never drop (WtMaskNoScript) and plain spots never take
+// them (rando_sim.h RzWeapons.hook). flags is 16 bits from v3.67 (was a byte).
 #define WTF_WEAPON 0x01       // one of Henry's 25 weapons
 #define WTF_NEVER_PLACE 0x02  // never in a pickup spot (Pistol, Steel Pipe, Knife, Stun Gun, Spade, Torch)
-#define WTF_SPOT_ONLY 0x04    // weapon spots only (Revolver, Rusty Axe, Pickaxe, Chainsaw)
-#define WTF_NEVER_DROP 0x08   // no default pickup script (0x10, 0x11, 0x2F, 0x30, 0x31, 0x34, 0x35)
-#define WTF_DROP_LOADED 0x10  // drops only where its model is resident (Steel Pipe, Knife, Stun Gun)
+#define WTF_SPOT_ONLY 0x04    // weapon spots only (v3.67 WP367: no entry: Revolver, Rusty Axe, Pickaxe, Chainsaw had it)
+#define WTF_NEVER_DROP 0x08   // no pickup script at all (v3.67 WP367: Pistol, Torch; was also 0x11, 0x2F, 0x30, 0x31, 0x35)
+#define WTF_DROP_LOADED 0x10  // drops only where its model is resident (Steel Pipe, Knife, Stun Gun; v3.67 WP367: + Spade)
 #define WTF_NEED_PISTOL 0x20  // drops.inc DROP_NEED_PISTOL (Pistol / Silver Bullets)
 #define WTF_NEED_REVOLVER 0x40  // DROP_NEED_REVOLVER (Revolver Bullets)
-typedef struct { const char *key; unsigned char item, group, drop, flags; } WtItemEntry;
+#define WTF_HOOK_SCRIPT 0x80  // v3.67 WP367: its pickup script is the hook's (Revolver, Spade, Rusty Axe, Pickaxe, Chainsaw)
+#define WTF_NO_TEXT 0x100     // v3.67 WP367: no pickup text for it yet (Pistol, Torch: WTW_NO_TEXT in both lists)
+#define WTF_PIPE_GUARD 0x200  // v3.67 WP367: never while story flag 0x5EB is clear (Steel Pipe: the Room 302 hole soft-lock)
+#define WT_FLAG_PIPE 0x5EB    // v3.67 WP367: story flag 0x5EB, set by Room 302's bathroom pipe (key 6; 0x4F7A90 in mode 1)
+typedef struct { const char *key; unsigned char item, group, drop; unsigned short flags; } WtItemEntry;
 static const WtItemEntry kWtItems[WT_N_ITEMS] = {
     { "Drink", 0x09, WTG_SUPPLIES, WTD_COMMON, 0 },
     { "Ampoule", 0x0A, WTG_SUPPLIES, WTD_RARE, 0 },
@@ -103,14 +120,14 @@ static const WtItemEntry kWtItems[WT_N_ITEMS] = {
     { "Candle", 0x04, WTG_SUPPLIES, WTD_UNCOMMON, 0 },
     { "Medallion", 0x08, WTG_SUPPLIES, WTD_RARE, 0 },
     { "Sword", 0x05, WTG_SUPPLIES, WTD_RARE, 0 },
-    { "SteelPipe", 0x12, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED },
+    { "SteelPipe", 0x12, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED | WTF_PIPE_GUARD },  // v3.67 WP367
     { "Knife", 0x13, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED },
     { "Bat", 0x14, WTG_MELEE, WTD_WEAPON, WTF_WEAPON },
     { "WineBottle", 0x2D, WTG_MELEE, WTD_WEAPON, WTF_WEAPON },
-    { "Spade", 0x2F, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP },
-    { "Axe", 0x30, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_SPOT_ONLY | WTF_NEVER_DROP },
-    { "Pickaxe", 0x31, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_SPOT_ONLY | WTF_NEVER_DROP },
-    { "Chainsaw", 0x35, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_SPOT_ONLY | WTF_NEVER_DROP },
+    { "Spade", 0x2F, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED | WTF_HOOK_SCRIPT },  // v3.67 WP367
+    { "Axe", 0x30, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_HOOK_SCRIPT },       // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
+    { "Pickaxe", 0x31, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_HOOK_SCRIPT },   // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
+    { "Chainsaw", 0x35, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_HOOK_SCRIPT },  // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
     { "Driver", 0x15, WTG_LONG, WTD_WEAPON, WTF_WEAPON },
     { "Wood3", 0x17, WTG_LONG, WTD_WEAPON, WTF_WEAPON },
     { "Iron3", 0x19, WTG_LONG, WTD_WEAPON, WTF_WEAPON },
@@ -123,11 +140,11 @@ static const WtItemEntry kWtItems[WT_N_ITEMS] = {
     { "PitchingWedge", 0x27, WTG_SHORT, WTD_WEAPON, WTF_WEAPON },
     { "SandWedge", 0x29, WTG_SHORT, WTD_WEAPON, WTF_WEAPON },
     { "Putter", 0x2B, WTG_SHORT, WTD_WEAPON, WTF_WEAPON },
-    { "Pistol", 0x10, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP },
-    { "Revolver", 0x11, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_SPOT_ONLY | WTF_NEVER_DROP },
+    { "Pistol", 0x10, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP | WTF_NO_TEXT },  // v3.67 WP367
+    { "Revolver", 0x11, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_HOOK_SCRIPT },  // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
     { "StunGun", 0x32, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED },
     { "BugSpray", 0x33, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON },
-    { "Torch", 0x34, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP },
+    { "Torch", 0x34, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP | WTF_NO_TEXT },  // v3.67 WP367
 };
 #define kWtSupply kWtItems
 static int WtItemIndex(int item)  // the entry of an item id (-1 = not in the lists)
@@ -178,6 +195,22 @@ static WtMask WtItemMaskOwned(unsigned long long ownedBits)
 }
 // One Weapon (DESIGN 1: RzWeaponsOut() = game mode 1 && !OneWeaponWeapons): every weapon entry is out
 static WtMask WtMaskOneWeapon(int weaponsOut) { return weaponsOut ? WtMaskWeapons() : 0; }
+// v3.67 WP367: the hook's weapons it does not answer (hookBits: bit item - 0x10 = pickscript.inc answers the item; 0 = no
+// hook): no pickup script for them, so never a drop (WTW_NEVER_DROPS)
+static WtMask WtMaskNoScript(unsigned long long hookBits)
+{
+    WtMask m = 0;
+    int i;
+    for (i = 0; i < WT_N_ITEMS; ++i)
+        if ((kWtItems[i].flags & WTF_HOOK_SCRIPT) && !(kWtItems[i].item >= 0x10 && (hookBits >> (kWtItems[i].item - 0x10) & 1u)))
+            m |= WT_BIT(i);
+    return m;
+}
+// v3.67 WP367: the Steel Pipe guard (RESEARCH.md section 3): while story flag 0x5EB is clear (pipeOk 0) a Steel Pipe taken
+// first would hide the bathroom pipe, so the hole never opens (soft-lock): out of both lists (WTW_PIPE) in a game
+static WtMask WtMaskPipe(int pipeOk) { return pipeOk ? 0 : WtItemMaskOfFlags(WTF_PIPE_GUARD); }
+// v3.67 WP367: the story flag n of gStoryFlags (0x13D80A0, 0x140 bytes; the decomp's STORY_FLAG: byte n / 8, bit n & 7)
+static int WtStoryFlag(const unsigned char *flags, int n) { return flags && n >= 0 && n < 0x140 * 8 ? (flags[n / 8] >> (n & 7)) & 1 : 0; }
 
 // Enemy Types (DESIGN 1 / 4, V365_LAYOUT L365-3): the ini key, the page group and the one target each entry is (the
 // rzmon_sim.h kRmTargets bit: 0..14 v3.64's, 15..20 the six new ones W-C appends), as (type, variant)

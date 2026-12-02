@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.66.0 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
+**Current version: v3.67.0 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
 
 SH4 Refined is a fan-made enhancement mod for the PC version of **Silent Hill 4: The Room** sold by GOG. It is a
 single `winmm.dll` that the game loads from its own folder, with its other files in one `SH4Refined\` folder beside it:
@@ -169,7 +169,7 @@ The released dll of each version is on the Releases page (its md5 is in the zip'
 
 The current version is named at the top of this page. A short list of every release is in
 [CHANGELOG.md](CHANGELOG.md); every release, newest changes included, is described in the history of
-[docs/FULL_README.md](docs/FULL_README.md#history). v3.66.0: at 60 fps and above you no longer walk through
+[docs/FULL_README.md](docs/FULL_README.md#history). v3.67.0: more weapons in Gameplay > Items > Supply Weights and the randomizer's Item Types: Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw now drop when you give them a share and can land at any item spot (with the game's own pickup text for each); the Spade drops in the rooms that load its model; the Steel Pipe never drops before you have taken the pipe in Room 302's bathroom; the grey rows now say why in plain words; the Pistol and Torch, and Item Types placement of the Spade, Steel Pipe, Cutter Knife and Stun Gun, come later; not yet play-tested. v3.66.0: at 60 fps and above you no longer walk through
 companion Eileen, and she can be pushed again as at 30; a new Cut-scene View, Full Width (the picture fills the
 screen's width, the top and bottom are cut instead); Room 302's story looks out of the window without black bars on
 wide screens; the first peephole scenes framed like every other cut-scene; the memory flashes fill the picture; Water

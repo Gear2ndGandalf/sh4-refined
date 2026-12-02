@@ -557,10 +557,59 @@ static int RzModelFile(const RzWin *w, int item)
             return RzRd(w, 0x62D5E0u + 12u * (unsigned)i, &m) ? (int)(m & 0xFFFu) : -1;
     return -1;
 }
+// v3.67 WP367 (staging\v367_weapons\RESEARCH.md sections 1 and 5, step 1): Refined's ItemGetPickupScript hook
+// (pickscript.inc, JMP at 0x4F4790) answers ONLY ids the table 0x62DD18 lacks, for five weapons, with their own stock
+// bank-1 pickup scripts (the scripts of their 2:1 Subway / 5:13 / 5:14 / 3:11 spots); every other id runs the stock code.
+// Each pair is used only when RzHookScriptOk holds on the image (the running exe's .data, or the stock exe in the test):
+// the table has no row for the item and the script is stock-shaped and gives it (RzStdScript). Any mismatch: that id
+// stays unanswered (no hook entry: today's greys).
+typedef struct { unsigned char item; unsigned script; } RzHookScript;
+#define RZ_HOOK_N 5
+static const RzHookScript kRzHookScripts[RZ_HOOK_N] = {
+    { 0x11, 0x619868u },  // Richard's Revolver: "This is the gun Richard was using..." (1:2B / 1:2C)
+    { 0x2F, 0x62ACA0u },  // Spade (1:99 / 1:9A)
+    { 0x30, 0x62AD10u },  // Rusty Axe (1:9D / 1:9E)
+    { 0x31, 0x62AE00u },  // Pickaxe of Despair (1:A1 / 1:A2)
+    { 0x35, 0x6197A8u },  // Chainsaw (1:AD / 1:AE)
+};
+// the table 0x62DD18 has a row for item (ItemScriptFind 0x4F4790's test: the row's item read as a signed 16-bit word)
+static int RzTableHasItem(const RzWin *w, int item)
+{
+    unsigned it;
+    int i;
+    for (i = 0; i < 40; ++i)
+        if (RzRd(w, 0x62DD18u + 8u * (unsigned)i + 4u, &it) && (int)(short)(it & 0xFFFFu) == item) return 1;
+    return 0;
+}
+static int RzHookScriptOk(const RzWin *w, int item, unsigned script)
+{
+    return item > 0 && item < RZ_ITEM_N && !RzTableHasItem(w, item) && RzStdScript(w, script, item);
+}
+// the hook's answers: out[item] = the script it returns (0 = not answered: the stock code answers); returns how many
+static int RzHookAnswers(const RzWin *w, unsigned *out)
+{
+    int k, n = 0;
+    memset(out, 0, sizeof(unsigned) * RZ_ITEM_N);
+    for (k = 0; k < RZ_HOOK_N; ++k)
+        if (RzHookScriptOk(w, kRzHookScripts[k].item, kRzHookScripts[k].script)) out[kRzHookScripts[k].item] = kRzHookScripts[k].script, ++n;
+    return n;
+}
+// the answered weapons as bits (item - 0x10), weights_sim.h WtMaskNoScript's input; answers NULL = no hook (0)
+static unsigned long long RzHookBits(const unsigned *answers)
+{
+    unsigned long long b = 0;
+    int i;
+    for (i = 0x10; answers && i < RZ_ITEM_N; ++i)
+        if (answers[i]) b |= 1ull << (i - 0x10);
+    return b;
+}
 // the weapons a spot may take: m57 = its model is in wp_model.bin (resident in every world with pickups), def = a
 // stock-shaped default script (a spot without a record of its own can take it), rec = a simple record giving it (a
 // weapon spot can take it with that record word; 0 = none found)
-typedef struct { unsigned char def[RZ_ITEM_N], m57[RZ_ITEM_N]; unsigned rec[RZ_ITEM_N]; } RzWeapons;
+// v3.67 WP367: + hook = Refined's ItemGetPickupScript hook answers it (RzWeaponsSetHook from the hook's own table): the
+// default record runs the hook's script, so a plain spot takes it too. def stays the stock table's (v3.64's meaning: the
+// legacy draw replays v3.64 with it, RzWeaponFitsV364; outRec keeps a weapon spot's own simple record where one exists)
+typedef struct { unsigned char def[RZ_ITEM_N], m57[RZ_ITEM_N]; unsigned rec[RZ_ITEM_N]; unsigned char hook[RZ_ITEM_N]; } RzWeapons;
 static void RzWeaponsInit(const RzWin *w, RzWeapons *t)
 {
     int i;
@@ -571,8 +620,21 @@ static void RzWeaponsInit(const RzWin *w, RzWeapons *t)
         t->def[i] = (unsigned char)RzDefaultScript(w, i);
     }
 }
+// v3.67 WP367: the weapons the installed hook answers (answers[item] != 0: pickscript.inc's g_psScript, the test's
+// RzHookAnswers; NULL = no hook: every hook[] 0, the v3.66 table)
+static void RzWeaponsSetHook(RzWeapons *t, const unsigned *answers)
+{
+    int i;
+    for (i = 0; i < RZ_ITEM_N; ++i) t->hook[i] = (unsigned char)(answers && RzIsHenryWeapon(i) && answers[i] != 0);
+}
 // a weapon may lie at a spot: plain (no record word) needs its default script, a weapon spot a default script or a record
+// v3.67 WP367: + the hook's script counts as a default script (the default record asks ItemGetPickupScript)
 static int RzWeaponFits(const RzWeapons *t, int item, int weaponSpot)
+{
+    return RzIsHenryWeapon(item) && t->m57[item] && (t->def[item] || t->hook[item] || (weaponSpot && t->rec[item]));
+}
+// v3.67 WP367: v3.64's rule (the stock table only), for the legacy draw (RzPickWeapon): its picks stay v3.64's exactly
+static int RzWeaponFitsV364(const RzWeapons *t, int item, int weaponSpot)
 {
     return RzIsHenryWeapon(item) && t->m57[item] && (t->def[item] || (weaponSpot && t->rec[item]));
 }
@@ -848,11 +910,16 @@ static int RzInPool(const RzPlanIn *in, int stage, const RzSlot *s)
 // v3.65 RZ365B: Item Types' eligible mask and each excluded entry's WTW_* reason (first reason wins): never placeable
 // (always), then in a game: One Weapon (weapons out), owned, not in the world's set (worldOn: Same World with a known set).
 // The menu (randomizer.inc RzMenuItemMask) and the plan (RzPlanNow) call this one function.
+// v3.67 WP367: + pipeOk (story flag 0x5EB set; randomizer.inc RzPipeOk): in a game the Steel Pipe guard comes first
+// (WTW_PIPE while the flag is clear); never placeable says why: no pickup text yet (Pistol, Torch: WTW_NO_TEXT), else
+// its model loads in few rooms (WTW_NEVER_LOOSE: Steel Pipe, Knife, Stun Gun, Spade)
 static void RzItemMaskWhy(WtMask *E, unsigned char *why, int inGame, int worldOn, WtMask world, unsigned long long owned,
-                          int weaponsOut)
+                          int weaponsOut, int pipeOk)
 {
     *E = WT_ALL(WT_N_ITEMS);
     if (why) memset(why, 0, WT_N_MAX);
+    if (inGame) WtMaskOut(E, why, WT_N_ITEMS, WtMaskPipe(pipeOk), WTW_PIPE);  // v3.67 WP367
+    WtMaskOut(E, why, WT_N_ITEMS, WtMaskNeverPlace() & WtItemMaskOfFlags(WTF_NO_TEXT), WTW_NO_TEXT);  // v3.67 WP367
     WtMaskOut(E, why, WT_N_ITEMS, WtMaskNeverPlace(), WTW_NEVER_LOOSE);
     if (!inGame) return;
     WtMaskOut(E, why, WT_N_ITEMS, WtMaskOneWeapon(weaponsOut), WTW_ONE_WEAPON);
@@ -876,12 +943,12 @@ static int RzPickWeapon(const RzPlanIn *in, unsigned h, int weaponSpot, unsigned
 {
     int i, n = 0, x;
     if (!in->wt) return 0;
-    for (i = 0x10; i <= 0x35; ++i)
-        if (RzWeaponFits(in->wt, i, weaponSpot) && !(in->owned >> (i - 0x10) & 1) && !(used >> (i - 0x10) & 1)) ++n;
+    for (i = 0x10; i <= 0x35; ++i)  // v3.67 WP367: v3.64's fit rule (the legacy draw's only caller: v3.64's picks exactly)
+        if (RzWeaponFitsV364(in->wt, i, weaponSpot) && !(in->owned >> (i - 0x10) & 1) && !(used >> (i - 0x10) & 1)) ++n;
     if (!n) return 0;
     x = (int)(h % (unsigned)n);
     for (i = 0x10; i <= 0x35; ++i)
-        if (RzWeaponFits(in->wt, i, weaponSpot) && !(in->owned >> (i - 0x10) & 1) && !(used >> (i - 0x10) & 1) && !x--) return i;
+        if (RzWeaponFitsV364(in->wt, i, weaponSpot) && !(in->owned >> (i - 0x10) & 1) && !(used >> (i - 0x10) & 1) && !x--) return i;
     return 0;
 }
 // a pooled slot's key (v3.64): the seed, the stage, the room, the taken bit, at the room's visit (By Room) / the world visit

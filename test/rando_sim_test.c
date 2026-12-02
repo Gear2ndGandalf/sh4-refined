@@ -234,6 +234,10 @@ static void TestExe(const char *path)
         CHECK(RzWeaponFits(&g_wt, 0x14, 0) && !RzWeaponFits(&g_wt, 0x35, 0) && RzWeaponFits(&g_wt, 0x35, 1) &&
               !RzWeaponFits(&g_wt, 0x10, 1) && !RzWeaponFits(&g_wt, 0x12, 1) && !RzWeaponFits(&g_wt, 0x34, 1) &&
               !RzWeaponFits(&g_wt, 0x16, 1), "which weapon fits where");
+        CHECK(RzModelFile(&w, 0x11) == 0x57 && RzModelFile(&w, 0x30) == 0x57 && RzModelFile(&w, 0x31) == 0x57 && RzModelFile(&w, 0x35) == 0x57 &&
+              RzModelFile(&w, 0x2F) == 4 && RzModelFile(&w, 0x12) == 4 && RzModelFile(&w, 0x13) == 0x1C && RzModelFile(&w, 0x32) == 0x1C,
+              "v3.67 WP367: the Revolver, Rusty Axe, Pickaxe and Chainsaw in wp_model.bin (0x57, every world's list); the Spade / Steel "
+              "Pipe in item_model2.bin (4), the Knife / Stun Gun in event_rl03_cmn.bin (0x1C)");
         CHECK(RzDefaultScript(&w, 1) && RzDefaultScript(&w, 5) && RzDefaultScript(&w, 0x0B) && RzModelFile(&w, 1) == 3 &&
               RzModelFile(&w, 5) == 0x57 && RzModelFile(&w, 6) == -1, "consumables: default scripts, models");
         CHECK(!RzSimpleRecord(&w, 0x61AFFCu, 0x10) && !RzSimpleRecord(&w, 0x622620u, 0x35) && !RzSimpleRecord(&w, 0x62244Cu, 0x34) &&
@@ -287,7 +291,7 @@ static unsigned g_eBuf[8][WT_N_ITEMS];
 static void Shares(RzPlanIn *in, int slot, const unsigned *s, int worldOn, WtMask world)
 {
     WtMask E;
-    RzItemMaskWhy(&E, NULL, 1, worldOn, world, in->owned, in->weaponsOut);
+    RzItemMaskWhy(&E, NULL, 1, worldOn, world, in->owned, in->weaponsOut, 1);
     in->E = E;
     in->e = WtEffective(s, WT_N_ITEMS, E, g_eBuf[slot]) ? g_eBuf[slot] : NULL;
 }
@@ -1002,6 +1006,236 @@ static void TestAllZero(void)
     CHECK(!a.s.changed && !b.s.changed && b.s.empty == b.s.pooled, "... and every pooled slot keeps its item");
 }
 
+// v3.67 WP367: a never-placeable entry's reason: no pickup text yet (Pistol, Torch), else its model loads in few rooms
+static int NeverWhy(int i) { return (kWtItems[i].flags & WTF_NO_TEXT) ? WTW_NO_TEXT : WTW_NEVER_LOOSE; }
+// ---------------------------------------------------------------- v3.67 WP367: the pickup-script hook's five weapons
+// (staging\v367_weapons\RESEARCH.md section 5, step 1; src\pickscript.inc): the hook's table on the stock exe (each script
+// checked, a changed one unanswered), ItemGetPickupScript with the hook (every other id the stock answer), the weapon table
+// with the hook (plain spots take the four wp_model.bin weapons; the legacy draw still v3.64's), the weighted plans with
+// 100 % on them (placed, once a room, never owned, the record words, Same World), One Weapon / All Weapons, the guards
+static RzWeapons g_wtH;  // g_wt + the hook's answers on the stock exe
+static unsigned g_hookAns[RZ_ITEM_N];
+static unsigned StockLookup(const RzWin *w, int item)  // ItemGetPickupScript 0x4F4790 as the stock code (the table, else 0x62DD0C's)
+{
+    unsigned s, it;
+    int i;
+    for (i = 0; i < 40; ++i)
+        if (RzRd(w, 0x62DD18u + 8u * (unsigned)i + 4u, &it) && (int)(short)(it & 0xFFFFu) == item && RzRd(w, 0x62DD18u + 8u * (unsigned)i, &s)) return s;
+    return RzRd(w, 0x62DD0Cu, &s) ? s : 0;
+}
+static unsigned HookedLookup(const RzWin *w, const unsigned *ans, int item)  // hkPsScript: an answered id, else the stock code
+{
+    return (unsigned)item <= (unsigned)(RZ_ITEM_N - 1) && ans[item] ? ans[item] : StockLookup(w, item);
+}
+static void TestHook367(void)
+{
+    static const unsigned char kHook[RZ_HOOK_N] = { 0x11, 0x2F, 0x30, 0x31, 0x35 };
+    static unsigned char copy[RZ_SCRIPT_HI - RZ_DATA_LO];
+    RzWin w = ExeWin(), wc;
+    unsigned ans2[RZ_ITEM_N];
+    int i, k, n, bad = 0;
+    n = RzHookAnswers(&w, g_hookAns);
+    for (k = 0; k < RZ_HOOK_N; ++k)
+        bad += kRzHookScripts[k].item != kHook[k] || g_hookAns[kHook[k]] != kRzHookScripts[k].script || RzTableHasItem(&w, kHook[k]) ||
+               !RzStdScript(&w, g_hookAns[kHook[k]], kHook[k]) || g_hookAns[kHook[k]] == StockLookup(&w, kHook[k]);
+    CHECK(n == RZ_HOOK_N && !bad, "v3.67 hook on the stock exe: all five answered with their stock-shaped scripts giving them (%d, %d wrong)", n, bad);
+    CHECK(StockLookup(&w, 0x11) == 0x618C60u && ImgU32(0x618C60u + 4u * 13u) == 4u && ImgU32(0x618C60u + 4u) == 0u && StockLookup(&w, 0x14) == 0x618F60u &&
+          RzTableHasItem(&w, 0x14) && RzTableHasItem(&w, 1) && !RzTableHasItem(&w, 0x10) && !RzTableHasItem(&w, 0x34),
+          "v3.67: the stock lookup gives the five (and the Pistol / Torch) the default script 0x618C60 (BANK 0, GIVE 4: a Holy Candle)");
+    CHECK(!RzHookScriptOk(&w, 0x30, 0x619868u) && !RzHookScriptOk(&w, 0x14, 0x618F60u) && !RzHookScriptOk(&w, 0x10, 0x618C60u) &&
+          !RzHookScriptOk(&w, 0x11, 0x619869u) && !RzHookScriptOk(&w, 0, 0x619868u) && !RzHookScriptOk(&w, RZ_ITEM_N, 0x619868u),
+          "v3.67: a script of another item, an id the table has, a misaligned script, ids out of range: refused");
+    for (i = -300, bad = 0; i < 0x200; ++i) {  // every other id: the stock answer; the five: theirs
+        const int mine = i == 0x11 || i == 0x2F || i == 0x30 || i == 0x31 || i == 0x35;
+        bad += mine ? HookedLookup(&w, g_hookAns, i) != g_hookAns[i] : HookedLookup(&w, g_hookAns, i) != StockLookup(&w, i);
+    }
+    CHECK(!bad, "v3.67 ItemGetPickupScript hooked: ids -300 .. 0x1FF other than the five answer as the stock code (%d differ)", bad);
+    // a changed script word (another mod, a patched .data): that id unanswered, the others answered
+    memcpy(copy, w.base, sizeof copy);
+    wc = w, wc.base = copy;
+    copy[0x62AD10u + 4u * 13u - RZ_DATA_LO] ^= 0x01;  // the Rusty Axe's GIVE operand 0x30 -> 0x31
+    n = RzHookAnswers(&wc, ans2);
+    CHECK(n == 4 && !ans2[0x30] && ans2[0x11] && ans2[0x31] && ans2[0x35] && ans2[0x2F], "v3.67: a changed script: that id unanswered (%d answered)", n);
+    memcpy(copy, w.base, sizeof copy);
+    copy[0x62DD18u + 8u * 39u + 4u - RZ_DATA_LO] = 0x11;  // the table's last row names the Revolver
+    n = RzHookAnswers(&wc, ans2);
+    CHECK(n == 4 && !ans2[0x11], "v3.67: an id the table has is never answered by the hook (%d)", n);
+    CHECK(RzHookBits(g_hookAns) == (1ull << 1 | 1ull << 0x1F | 1ull << 0x20 | 1ull << 0x21 | 1ull << 0x25) && !RzHookBits(NULL) &&
+          !WtMaskNoScript(RzHookBits(g_hookAns)) && WtMaskNoScript(RzHookBits(ans2)) == WT_BIT(WtItemIndex(0x11)),
+          "v3.67: the hook's bits; no-script = only the unanswered ones");
+    // the weapon table with the hook
+    g_wtH = g_wt;
+    RzWeaponsSetHook(&g_wtH, g_hookAns);
+    for (i = 0, bad = 0; i < RZ_ITEM_N; ++i) {
+        const int four = i == 0x11 || i == 0x30 || i == 0x31 || i == 0x35;
+        bad += g_wtH.def[i] != g_wt.def[i] || g_wtH.rec[i] != g_wt.rec[i] || g_wtH.m57[i] != g_wt.m57[i];
+        bad += RzWeaponFits(&g_wtH, i, 0) != (RzWeaponFits(&g_wt, i, 0) || four);
+        bad += RzWeaponFits(&g_wtH, i, 1) != RzWeaponFits(&g_wt, i, 1);
+        bad += RzWeaponFitsV364(&g_wtH, i, 0) != RzWeaponFits(&g_wt, i, 0) || RzWeaponFitsV364(&g_wtH, i, 1) != RzWeaponFits(&g_wt, i, 1);
+        bad += g_wtH.hook[i] != (i == 0x11 || i == 0x2F || i == 0x30 || i == 0x31 || i == 0x35);
+    }
+    CHECK(!bad && !RzWeaponFits(&g_wtH, 0x2F, 0) && !RzWeaponFits(&g_wtH, 0x2F, 1) && !RzWeaponFits(&g_wtH, 0x10, 0) &&
+          !RzWeaponFits(&g_wtH, 0x34, 1) && !RzWeaponFits(&g_wtH, 0x12, 1) && RzWeaponFits(&g_wtH, 0x11, 0),
+          "v3.67 weapon table: plain spots take the Revolver, Rusty Axe, Pickaxe, Chainsaw; the Spade still not (item_model2.bin), "
+          "nor the Pistol / Torch / Steel Pipe; v3.64's rule unchanged (%d wrong)", bad);
+    {
+        RzWeapons none = g_wt;
+        RzWeaponsSetHook(&none, NULL);
+        CHECK(!memcmp(&none, &g_wt, sizeof none), "v3.67: no hook (NULL) = the v3.66 table");
+    }
+    // the legacy draw with the hook's table: still v3.64's picks (its own fit rule)
+    {
+        static unsigned char bits[RZ_TAKEN_ROOMS * RZ_TAKEN_SLOTS / 8];
+        unsigned x = 777, r0[RZ_VMAX], r1[RZ_VMAX];
+        unsigned char o0[RZ_VMAX], p0[RZ_VMAX], o1[RZ_VMAX], p1[RZ_VMAX];
+        int stage, si, v, cmp = 0;
+        for (bad = 0, stage = 0; stage < RZ_STAGES; ++stage)
+            for (si = 0; si < 1500; ++si) {
+                const unsigned seed = Rnd(&x) | 1u;
+                const unsigned long long owned = si % 3 ? 0 : (unsigned long long)Rnd(&x) << 8 & 0x3FFFFFFFFFull;
+                VPlan a, b;
+                RzPlanIn in = In(RZP_ALL, seed, NULL, si % 5u, owned, &g_wtH);
+                in.legacy = WtLegacyItems(kWtLItems, in.mode, 0, 0);
+                Shares(&in, 0, kWtLItems, 0, 0);
+                for (i = 0; i < (int)sizeof bits; ++i) bits[i] = (unsigned char)(Rnd(&x) & Rnd(&x) & Rnd(&x));
+                in.taken = si & 1 ? bits : NULL;
+                Plan(&in, stage, &a, &b);
+                Ref364Plan(stage, seed, in.roomSalt, in.roomAll, owned, in.taken, o0, p0, r0, o1, p1, r1);
+                for (v = 0; v < 1 + g_has1[stage]; ++v)
+                    for (i = 0; i < g_sc[stage][v].n; ++i, ++cmp)
+                        bad += (v ? b.o : a.o)[i] != (v ? o1 : o0)[i] || (v ? b.r : a.r)[i] != (v ? r1 : r0)[i];
+            }
+        CHECK(cmp > 200000 && !bad, "v3.67: with the hook's table the legacy draw is still v3.64's Random (%d slot plans, %d differ)", cmp, bad);
+    }
+    // the weighted draw with 100 % on each of the four (All Worlds): at plain spots too, once a room, the record words fit
+    for (k = 0; k < 5; ++k) {
+        const int item = kHook[k], e = WtItemIndex(item);
+        unsigned s[WT_N_ITEMS];
+        int plain = 0, wsp = 0, plainNoHook = 0, owned = 0, dup = 0, recBad = 0, stage, v, seed;
+        memset(s, 0, sizeof s);
+        s[e] = WT_TOTAL;
+        for (seed = 1; seed <= 200; ++seed)
+            for (stage = 1; stage <= 8; ++stage) {
+                VPlan a, b, c, d;
+                RzPlanIn in = In(RZP_ALL, (unsigned)seed * 7919u, NULL, (unsigned)seed, 0, &g_wtH), in0, ino;
+                Shares(&in, 0, s, 0, 0);
+                Plan(&in, stage, &a, &b);
+                in0 = in, in0.wt = &g_wt;  // no hook: fail closed
+                Plan(&in0, stage, &c, &d);
+                ino = in, ino.owned = 1ull << (item - 0x10);  // owned: never
+                Shares(&ino, 1, s, 0, 0);
+                for (v = 0; v < 1 + g_has1[stage]; ++v) {
+                    const RzScan *sc = &g_sc[stage][v];
+                    const VPlan *pl = v ? &b : &a, *pn = v ? &d : &c;
+                    int j;
+                    CheckFit(&in, sc, pl, stage, v);
+                    CheckFit(&in0, sc, pn, stage, v);
+                    for (i = 0; i < sc->n; ++i) {
+                        if (!pl->p[i]) continue;
+                        if (pl->o[i] == item && sc->s[i].item != item) {
+                            if (sc->s[i].kind == RZK_PLAIN) ++plain;
+                            else ++wsp, recBad += pl->r[i] != (g_wt.rec[item] ? g_wt.rec[item] : 0u);
+                        }
+                        plainNoHook += pn->p[i] && sc->s[i].kind == RZK_PLAIN && pn->o[i] == item;
+                        for (j = 0; j < i; ++j)  // two DRAWN copies in a room (a stock spot of it that kept its item is the game's own)
+                            dup += pl->p[j] && sc->s[j].room == sc->s[i].room && pl->o[j] == item && pl->o[i] == item &&
+                                   sc->s[j].item != item && sc->s[i].item != item;
+                    }
+                }
+                {
+                    VPlan e1, e2;
+                    Plan(&ino, stage, &e1, &e2);
+                    for (v = 0; v < 1 + g_has1[stage]; ++v)
+                        for (i = 0; i < g_sc[stage][v].n; ++i)  // (its own stock spots keep it: the game hides an owned weapon's pickup)
+                            owned += (v ? e2.p : e1.p)[i] && (v ? e2.o : e1.o)[i] == item && g_sc[stage][v].s[i].item != item;
+                }
+            }
+        if (item == 0x2F)
+            CHECK(!plain && !wsp && !plainNoHook, "v3.67 Item Types 100 %% Spade: still never placed (its model loads in few rooms; probe P3)");
+        else
+            CHECK(plain > 100 && wsp > 0 && !plainNoHook && !owned && !dup && !recBad,
+                  "v3.67 Item Types 100 %% %s: at plain spots %d, weapon spots %d (their own simple record); without the hook never "
+                  "at a plain spot (%d); owned never (%d); once a room (%d dup); records %d wrong", RzItemName(item), plain, wsp,
+                  plainNoHook, owned, dup, recBad);
+    }
+    // Same World: the Revolver's set is the Subway's (its 2:1 spot) and the 6:17 / 8:17 worlds'; elsewhere never
+    {
+        unsigned s[WT_N_ITEMS];
+        int stage, v, seed, inSet = 0, outSet = 0;
+        memset(s, 0, sizeof s);
+        s[WtItemIndex(0x11)] = 5000, s[WtItemIndex(9)] = 5000;
+        for (stage = 1; stage <= 8; ++stage) {
+            const WtMask world = RzWorldMaskOf(&g_sc[stage][0], g_has1[stage] ? &g_sc[stage][1] : NULL);
+            const int has = (world >> WtItemIndex(0x11) & 1u) != 0;
+            for (seed = 1; seed <= 100; ++seed) {
+                VPlan a, b;
+                RzPlanIn in = In(RZP_WORLD, (unsigned)seed, NULL, (unsigned)seed, 0, &g_wtH);
+                Shares(&in, 0, s, 1, world);
+                Plan(&in, stage, &a, &b);
+                for (v = 0; v < 1 + g_has1[stage]; ++v)
+                    for (i = 0; i < g_sc[stage][v].n; ++i)
+                        if ((v ? b.p : a.p)[i] && (v ? b.o : a.o)[i] == 0x11 && g_sc[stage][v].s[i].kind == RZK_PLAIN) *(has ? &inSet : &outSet) += 1;
+            }
+        }
+        CHECK(inSet > 0 && !outSet, "v3.67 Same World: the Revolver at plain spots only in its own worlds (%d in, %d outside)", inSet, outSet);
+    }
+    // One Weapon (mode 1): weapons out = none of the four drawn; One Weapon Mode On = drawn, the Subway row still out; All
+    // Weapons (mode 2): the row and Room 302's refills stay stock
+    {
+        unsigned s[WT_N_ITEMS];
+        int gm, out, stage, v, seed;
+        memset(s, 0, sizeof s);
+        for (k = 0; k < 5; ++k) if (kHook[k] != 0x2F) s[WtItemIndex(kHook[k])] = 2000;
+        s[WtItemIndex(9)] = 2000;
+        for (gm = 0; gm < 3; ++gm)
+            for (out = 0; out < 2; ++out) {
+                const int wo = gm == 1 && out;
+                int drawn = 0, rowIn = 0, refillIn = 0, spotsIn = 0;
+                for (seed = 1; seed <= 60; ++seed)
+                    for (stage = 1; stage <= 8; ++stage) {
+                        VPlan a, b;
+                        RzPlanIn in = In(RZP_ALL, (unsigned)seed * 31u, NULL, (unsigned)seed, 0, &g_wtH);
+                        in.gameMode = gm, in.weaponsOut = wo;
+                        Shares(&in, 0, s, 0, 0);
+                        Plan(&in, stage, &a, &b);
+                        for (v = 0; v < 1 + g_has1[stage]; ++v)
+                            for (i = 0; i < g_sc[stage][v].n; ++i) {
+                                const RzSlot *sl = &g_sc[stage][v].s[i];
+                                const VPlan *pl = v ? &b : &a;
+                                if (!pl->p[i]) continue;
+                                drawn += RzIsHenryWeapon(pl->o[i]) && pl->o[i] != sl->item;
+                                rowIn += IsOneChoice(stage, sl);
+                                refillIn += RzModeRefillSlot(2, stage, sl) && gm == 2;
+                                spotsIn += sl->kind == RZK_WEAPON;
+                            }
+                    }
+                if (wo) CHECK(!drawn && !spotsIn && !rowIn, "v3.67 One Weapon, One Weapon Mode Off: none of the hook's weapons drawn (%d), weapon spots stock (%d)", drawn, spotsIn);
+                else if (gm) CHECK(drawn && !rowIn && !refillIn, "v3.67 game mode %d: drawn (%d); the Subway row (%d) and the All Weapons refills (%d) never pooled", gm, drawn, rowIn, refillIn);
+                else CHECK(drawn && rowIn, "v3.67 game mode 0: drawn (%d); the row pooled (%d: the game marks it taken in mode 0)", drawn, rowIn);
+            }
+    }
+    // the Steel Pipe guard and the reasons (Item Types)
+    {
+        WtMask E;
+        unsigned char why[WT_N_MAX];
+        const int pipe = WtItemIndex(0x12);
+        RzItemMaskWhy(&E, why, 1, 0, 0, 0, 0, 0);
+        bad = why[pipe] != WTW_PIPE || (E >> pipe & 1u);
+        RzItemMaskWhy(&E, why, 1, 0, 0, 0, 1, 0);
+        bad += why[pipe] != WTW_PIPE;  // (first: before One Weapon)
+        RzItemMaskWhy(&E, why, 1, 0, 0, 0, 0, 1);
+        bad += why[pipe] != WTW_NEVER_LOOSE;
+        RzItemMaskWhy(&E, why, 0, 0, 0, 0, 0, 0);
+        bad += why[pipe] != WTW_NEVER_LOOSE;  // (the title: no guard)
+        for (k = 0; k < 5; ++k) bad += kHook[k] == 0x2F ? why[WtItemIndex(0x2F)] != WTW_NEVER_LOOSE : why[WtItemIndex(kHook[k])] || !(E >> WtItemIndex(kHook[k]) & 1u);
+        bad += why[WtItemIndex(0x10)] != WTW_NO_TEXT || why[WtItemIndex(0x34)] != WTW_NO_TEXT || why[WtItemIndex(0x13)] != WTW_NEVER_LOOSE ||
+               why[WtItemIndex(0x32)] != WTW_NEVER_LOOSE;
+        CHECK(!bad, "v3.67 Item Types reasons: the Steel Pipe 'Not before Room 302's pipe.' in a game while 0x5EB is clear, else "
+              "'Its model loads in few rooms.' (with the Knife, Stun Gun, Spade); the Pistol / Torch 'No pickup text for it yet.'; "
+              "the Revolver, Rusty Axe, Pickaxe, Chainsaw live (%d wrong)", bad);
+    }
+}
+
 // the menu's mask (RzMenuItemMask's pure part) and the plan's E are one function
 static void TestMenuMask(void)
 {
@@ -1010,23 +1244,24 @@ static void TestMenuMask(void)
     const WtMask world4 = RzWorldMaskOf(&g_sc[4][0], &g_sc[4][1]);
     const unsigned long long own = 1ull << (0x14 - 0x10);  // the Bat
     int i, bad = 0;
-    RzItemMaskWhy(&E, why, 0, 1, world4, own, 1);  // the title: never placeable only, whatever else is asked
-    for (i = 0; i < WT_N_ITEMS; ++i) bad += (WtMaskNeverPlace() >> i & 1u) ? why[i] != WTW_NEVER_LOOSE || (E >> i & 1u) : why[i] || !(E >> i & 1u);
+    RzItemMaskWhy(&E, why, 0, 1, world4, own, 1, 1);  // the title: never placeable only, whatever else is asked
+    for (i = 0; i < WT_N_ITEMS; ++i) bad += (WtMaskNeverPlace() >> i & 1u) ? why[i] != NeverWhy(i) || (E >> i & 1u) : why[i] || !(E >> i & 1u);
     CHECK(!bad, "menu at the title: only the 6 never-placeable grey (%d wrong)", bad);
-    RzItemMaskWhy(&E, why, 1, 1, world4, own, 0);
-    CHECK(why[WtItemIndex(0x14)] == WTW_OWNED && why[WtItemIndex(0x15)] == WTW_WORLD && why[WtItemIndex(0x10)] == WTW_NEVER_LOOSE &&
+    RzItemMaskWhy(&E, why, 1, 1, world4, own, 0, 1);
+    CHECK(why[WtItemIndex(0x14)] == WTW_OWNED && why[WtItemIndex(0x15)] == WTW_WORLD && why[WtItemIndex(0x10)] == WTW_NO_TEXT &&
+          why[WtItemIndex(0x13)] == WTW_NEVER_LOOSE &&
           !why[WtItemIndex(9)] && (E >> WtItemIndex(9) & 1u) && why[WtItemIndex(0x0A)] == WTW_WORLD && !(E >> WtItemIndex(0x0A) & 1u),
           "menu in a game: owned, not in the world's set, never placeable; the world's own live");
-    RzItemMaskWhy(&E, why, 1, 0, 0, own, 1);
+    RzItemMaskWhy(&E, why, 1, 0, 0, own, 1, 1);
     for (i = 0, bad = 0; i < WT_N_ITEMS; ++i) {
         const int wpn = (kWtItems[i].flags & WTF_WEAPON) != 0, np = (WtMaskNeverPlace() >> i & 1u) != 0;
-        bad += wpn ? why[i] != (np ? WTW_NEVER_LOOSE : WTW_ONE_WEAPON) || (E >> i & 1u) : why[i] || !(E >> i & 1u);
+        bad += wpn ? why[i] != (np ? NeverWhy(i) : WTW_ONE_WEAPON) || (E >> i & 1u) : why[i] || !(E >> i & 1u);
     }
     CHECK(!bad, "menu in a One Weapon game (weapons out): every weapon grey, never placeable first (%d wrong)", bad);
     {
         RzPlanIn in = In(RZP_WORLD, 1, NULL, 0, own, &g_wt);
         Shares(&in, 0, kWtLItems, 1, world4);
-        RzItemMaskWhy(&P, NULL, 1, 1, world4, own, 0);
+        RzItemMaskWhy(&P, NULL, 1, 1, world4, own, 0, 1);
         CHECK(in.E == P, "the plan's E is the menu's in a game");
     }
 }
@@ -1299,6 +1534,7 @@ int main(int argc, char **argv)
     TestRerollKeys();
     TestAllZero();
     TestMenuMask();
+    TestHook367();  // v3.67 WP367
     TestDeterminism();
     TestMadeUp();
     TestPatch();

@@ -105,6 +105,11 @@
 // A weapon drop of ours that becomes owned is cleared (DropOwnedClear); weapon drops never make way at the lying cap. G-S6:
 // a story ghost the Randomizer retyped rolls the ghosts' class (DropKindOf3). DropMenuMask = the menu's grey rows.
 // Supply Weights are never rerolled. The drops API W-E reads (DESIGN 13.3) keeps its behaviour and signatures.
+// v3.67 WP367 (staging\v367_weapons\RESEARCH.md section 5, step 1): the Revolver, Rusty Axe, Pickaxe and Chainsaw drop
+// (wp_model.bin, the residency test as every weapon), the Spade where its model is resident, all five through
+// pickscript.inc's ItemGetPickupScript hook (without it they keep "no pickup script": noScript); the Pistol and the Torch
+// still never drop (no pickup text yet). The Steel Pipe never drops while story flag 0x5EB is clear (pipeOk 0: taken
+// before Room 302's bathroom pipe it would hide that pipe and the hole would never open).
 //
 // The pure part (gauge, tiers, rolls, items, ledger, tracker, pool plan) builds alone with DROP_PURE_ONLY defined
 // (test\drops_test.c); the rest needs sh4windowmod.c.
@@ -924,13 +929,19 @@ static unsigned DropWtD(int g)
 // the pistol (Pistol / Silver Bullets), needs the revolver (Revolver Bullets), its model not loaded here (a weapon whose
 // model / texture is not resident: residentW lacks it). Outside a game (inGame 0: the title) only "never drops" applies.
 // ownedGuns = DROP_NEED_* bits; ownedW / residentW = entry masks.
-static WtMask DropMaskOf(int inGame, int ownedGuns, WtMask ownedW, WtMask residentW, int weaponsOut, unsigned char *why)
+// v3.67 WP367: never drops is now: no pickup text yet (Pistol, Torch: WTW_NO_TEXT), then no pickup script (noScript =
+// WtMaskNoScript: the hook's weapons it does not answer; WTW_NEVER_DROPS); both at the title too. In a game the Steel Pipe
+// guard comes next (pipeOk 0 = story flag 0x5EB clear: WTW_PIPE), then One Weapon and the rest as before.
+static WtMask DropMaskOf(int inGame, int ownedGuns, WtMask ownedW, WtMask residentW, int weaponsOut, WtMask noScript, int pipeOk,
+                         unsigned char *why)
 {
     WtMask E = WT_ALL(WT_N_SUPPLY);
     const WtMask weapons = WtMaskWeapons();
     if (why) memset(why, 0, WT_N_MAX);
-    WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskNeverDrop(), WTW_NEVER_DROPS);
+    WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskNeverDrop() & WtItemMaskOfFlags(WTF_NO_TEXT), WTW_NO_TEXT);  // v3.67 WP367
+    WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskNeverDrop() | noScript, WTW_NEVER_DROPS);                   // v3.67 WP367: + noScript
     if (!inGame) return E;
+    WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskPipe(pipeOk), WTW_PIPE);  // v3.67 WP367
     WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskOneWeapon(weaponsOut), WTW_ONE_WEAPON);
     WtMaskOut(&E, why, WT_N_SUPPLY, ownedW & weapons, WTW_OWNED);
     if (!(ownedGuns & DROP_NEED_PISTOL)) WtMaskOut(&E, why, WT_N_SUPPLY, WtItemMaskOfFlags(WTF_NEED_PISTOL), WTW_NEED_PISTOL);
@@ -940,9 +951,11 @@ static WtMask DropMaskOf(int inGame, int ownedGuns, WtMask ownedW, WtMask reside
 }
 // the draw's eligible entries: the menu's set in a game, and on (share > 0). The draw passes in ownedW also the weapons
 // lying now as a drop of ours (DropLyingWeapons): never a second of one weapon while the first lies
-static WtMask DropEligOf(const unsigned *s, int ownedGuns, WtMask ownedW, WtMask residentW, int weaponsOut)
+// v3.67 WP367: + noScript (the hook's unanswered weapons) and pipeOk (the Steel Pipe guard), as DropMaskOf
+static WtMask DropEligOf(const unsigned *s, int ownedGuns, WtMask ownedW, WtMask residentW, int weaponsOut, WtMask noScript,
+                         int pipeOk)
 {
-    WtMask E = DropMaskOf(1, ownedGuns, ownedW, residentW, weaponsOut, NULL), on = 0;
+    WtMask E = DropMaskOf(1, ownedGuns, ownedW, residentW, weaponsOut, noScript, pipeOk, NULL), on = 0;
     int i;
     for (i = 0; i < WT_N_SUPPLY; ++i)
         if (s[i]) on |= WT_BIT(i);
@@ -1091,6 +1104,94 @@ static int DropWeaponStale(const unsigned char *r, const unsigned char *obtained
     if (!DropRecOurs(r)) return 0;
     i = WtItemIndex(*(const int *)(r + 0x38));
     return i >= 0 && (kWtItems[i].flags & WTF_WEAPON) && obtained[kWtItems[i].item];
+}
+// v3.67 FIX1 (MODES_AUDIT_367 D1): the weapon entries that have a STATIC pickup shown in the loaded room. A static copy
+// hides once its weapon is owned (EventObjectIsEnabled 0x4CF120, evobj_4cf010.c:148-155), a run-time one never does
+// (:156-162) and GIVE does not refuse a weapon already held (ItemPocketAdd, item.c:302-327): a drop of ours beside such a
+// copy (the Subway 2:1 row in game mode 2 or in mode 1 with OneWeaponWeapons On, a random plain-spot copy, 5:14's Axe, ...)
+// gave a second copy. So the weighted draw treats these as owned (DropSupplyDecide) and DropOwnedClear ends a lying drop
+// that has one (DropWeaponTwinned). The walk: gEventObjList 0x13D8200 (EventObj: +4 task, +0x0C next, +0x22 item,
+// +0x44 unk_44: 0 = a pickup of the room's own data, 1 = a run-time pickup with its record at +0x48), the task's actor record
+// [task+0x41C] (+6 type: 4 = an item pickup, as 0x52B230; +0x0C bit 0 = enabled: the bit the game's own last
+// EventObjectUpdateEnabled 0x4CF300 set from 0x4CF120: story flags, difficulty, obtained, the taken bit, the record's key and
+// condition, so a taken / hidden / not-yet-shown copy never counts). Read only, no game call. Run-time pickups (ours, W-E's
+// 'PD', the Gum Head's returns) never count: DropLyingWeapons keeps ours to one of each weapon.
+static WtMask DropStaticWeaponsIn(const unsigned char *obj)
+{
+    WtMask m = 0;
+    int guard = 0, e;
+    for (; (size_t)obj >= 0x10000 && guard < 512; obj = *(const unsigned char *const *)(obj + 0x0C), ++guard) {
+        const unsigned char *const task = *(const unsigned char *const *)(obj + 4);
+        const unsigned char *ar;
+        if ((size_t)task < 0x10000) continue;
+        ar = *(const unsigned char *const *)(task + 0x41C);
+        if ((size_t)ar < 0x10000 || *(const unsigned short *)(ar + 6) != 4 || !(*(const int *)(ar + 0x0C) & 1)) continue;
+        if (*(const short *)(obj + 0x44) != 0) continue;  // a run-time pickup
+        if ((e = WtItemIndex(*(const short *)(obj + 0x22))) >= 0 && (kWtSupply[e].flags & WTF_WEAPON)) m |= WT_BIT(e);
+    }
+    return m;
+}
+// v3.67 FIX1: a lying weapon drop of ours whose weapon has a static pickup shown in its room (twins = DropStaticWeaponsIn of
+// that room's list; the caller asks only for records of the loaded room)
+static int DropWeaponTwinned(const unsigned char *r, WtMask twins)
+{
+    int i;
+    if (!DropRecOurs(r)) return 0;
+    i = WtItemIndex(*(const int *)(r + 0x38));
+    return i >= 0 && (kWtSupply[i].flags & WTF_WEAPON) && (twins >> i & 1u);
+}
+// v3.67 FIX2 (Codex WP367-001): an owned / twinned weapon drop of ours ends at once, not only once the player is 300 away
+// (the player could take the static copy, then the drop beside it, and GIVE takes a held weapon again). The one unsafe
+// moment is the drop's OWN pickup event: ItemPickupEventTake 0x4D1180 (ev_4d1330.c:104-121) ends it with PickupRecordClear
+// of its record (the event's +0x98) and ActorDestroy of its object's task (the event's +0x5C object): ended under it, that
+// would be a second destroy. So the end waits exactly while an event of the running list names the drop: gEventSys
+// 0xFD198C (+4 the first EventLink: +4 next, +8 the EventInst; asm 004CFF60 / 004CFFC0), EventInst +0x58 type, +0x5C obj,
+// +0x98 the pickup record (types 4 / 8 only: the 0xA0-byte instance). The request list is empty at our tick: requests
+// are queued by EventFrameUpdate and dispatched and cleared by 0x4F7370 in the same step (gameloop_4ef410.c:246-249,
+// room.c:780-788), and our tick is the first of the next one (0x4EF982); one type 4 / 7 / 8 event at a time (EventSys
+// +0x14 refuses a second request, ev_4d0cb0.c:173-178).
+// the room object of a run-time pickup record (gEventObjList: +0x0C next, +0x44 unk_44 != 0, +0x48 the record), NULL = none
+static const unsigned char *DropRecObjIn(const unsigned char *obj, const unsigned char *r)
+{
+    int guard = 0;
+    for (; (size_t)obj >= 0x10000 && guard < 512; obj = *(const unsigned char *const *)(obj + 0x0C), ++guard)
+        if (*(const short *)(obj + 0x44) != 0 && *(const unsigned char *const *)(obj + 0x48) == r) return obj;
+    return NULL;
+}
+// 1 = a running event is the pickup of this object / record (link = the running list's first link, [0xFD1990])
+static int DropEventRunsOn(const unsigned char *link, const unsigned char *obj, const unsigned char *r)
+{
+    int guard = 0;
+    for (; (size_t)link >= 0x10000 && guard < 64; link = *(const unsigned char *const *)(link + 4), ++guard) {
+        const unsigned char *const inst = *(const unsigned char *const *)(link + 8);
+        short type;
+        if ((size_t)inst < 0x10000) continue;
+        if (obj && *(const unsigned char *const *)(inst + 0x5C) == obj) return 1;
+        type = *(const short *)(inst + 0x58);
+        if ((type == 4 || type == 8) && *(const unsigned char *const *)(inst + 0x98) == r) return 1;
+    }
+    return 0;
+}
+// DropOwnedClear's decision for one record (here = in the loaded room; ownRun = DropEventRunsOn for it): keep, end (its
+// weapon owned / a static copy of it shown here: DropWeaponTwinned) or wait (its own pickup event runs: the event ends it
+// itself on a Yes; on a No it ends on the first tick after). No distance rule any more (v3.65..v3.67 fix1: 300).
+enum { DOC_KEEP, DOC_OWNED, DOC_TWIN, DOC_WAIT };
+// DropRecEnd's record writes (PickupRecordClear 0x4F3D10: state 0, active 0; and our age / marker words): no longer ours,
+// no longer active (the object's EventObjectIsEnabled fails: PickupRecordIsActive), the record free for the allocation
+static void DropRecClearFields(unsigned char *r)
+{
+    r[0] = 0;
+    *(short *)(r + 2) = 0;
+    *(unsigned *)(r + 0x70) = 0;
+    *(unsigned *)(r + 0x74) = 0;
+}
+static int DropOwnedClearDecide(const unsigned char *r, const unsigned char *obtained, WtMask twins, int here, int ownRun)
+{
+    int why;
+    if (DropWeaponStale(r, obtained)) why = DOC_OWNED;
+    else if (here && DropWeaponTwinned(r, twins)) why = DOC_TWIN;
+    else return DOC_KEEP;
+    return here && ownRun ? DOC_WAIT : why;
 }
 // DropModelResident's file test (v3.64's inline test in DropOnEvent): both ids non-zero and not -1, then both resident
 static int DropModelFilesOk(int model, int tex) { return model && tex && model != -1 && tex != -1; }
@@ -1385,9 +1486,12 @@ static WtMask DropLyingWeapons(void)
     }
     return m;
 }
+// v3.67 FIX1 (MODES_AUDIT_367 D1): the weapon entries with a static pickup shown in the loaded room (DropStaticWeaponsIn)
+static WtMask DropStaticWeaponsHere(void) { return DropStaticWeaponsIn(*(const BYTE *const volatile *)0x13D8200); }
 // the Supply Weights rows' eligible set (W-R's WtGreyWhy, the Options menu: DESIGN 7 "Grey rows", DropMaskOf's order).
 // At the title only "never drops". The page itself greys with Supply Drops Off (W-A's DEPS). The answer is kept 100 ms
 // (the rows ask it many times a frame; the residency lookups are game calls), per in-game state.
+// v3.67 WP367: + the hook's unanswered weapons (no script) and the Steel Pipe guard (RzPipeOk: story flag 0x5EB)
 static void DropMenuMask(WtMask *E, unsigned char *why)
 {
     static DWORD s_at;
@@ -1397,13 +1501,14 @@ static void DropMenuMask(WtMask *E, unsigned char *why)
     const int inGame = DropInGame();
     const DWORD now = GetTickCount();
     if (!s_have || s_inGame != inGame || now - s_at >= 100u) {
-        int guns = 0, out = 0;
+        int guns = 0, out = 0, pipeOk = 1;
+        const WtMask noScript = WtMaskNoScript(PsHookBits());  // v3.67 WP367
         WtMask owned = 0, resident = 0;
         if (inGame) {
-            guns = DropOwnedGuns(), owned = DropOwnedWeapons(), out = RzWeaponsOut();
-            resident = out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDrop() & ~owned);
+            guns = DropOwnedGuns(), owned = DropOwnedWeapons(), out = RzWeaponsOut(), pipeOk = RzPipeOk();
+            resident = out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDrop() & ~noScript & ~owned);
         }
-        s_E = DropMaskOf(inGame, guns, owned, resident, out, s_why);
+        s_E = DropMaskOf(inGame, guns, owned, resident, out, noScript, pipeOk, s_why);
         s_have = 1, s_inGame = inGame, s_at = now;
     }
     *E = s_E;
@@ -1441,9 +1546,23 @@ static int DropSupplyDecide(int level, int cls, unsigned roll, int owned, DropWt
     DropWtStateLog(flags, s);
     in.s = s, in.legacy = (flags & WTP_LEGACY) != 0, in.tilt = (flags & WTP_TILT) != 0, in.owned = owned, in.elig = 0;
     if (!in.legacy) {
-        const WtMask ownedW = DropOwnedWeapons() | DropLyingWeapons();  // (one of each weapon lying at most)
+        // v3.67 FIX1 (MODES_AUDIT_367 D1): + the weapons with a static pickup shown in this room (never a drop beside it)
+        const WtMask held = DropOwnedWeapons() | DropLyingWeapons(), here = DropStaticWeaponsHere() & ~held;
+        const WtMask ownedW = held | here;                              // (one of each weapon lying at most)
+        const WtMask noScript = WtMaskNoScript(PsHookBits());          // v3.67 WP367: the hook's unanswered weapons
         const int out = RzWeaponsOut();
-        in.elig = DropEligOf(s, owned, ownedW, out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDrop() & ~ownedW), out);
+        in.elig = DropEligOf(s, owned, ownedW, out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDrop() & ~noScript & ~ownedW),
+                             out, noScript, RzPipeOk());  // v3.67 WP367: + no script, the Steel Pipe guard
+        if (here) {  // (said only for a weapon with a share: the others could never be drawn anyway)
+            static volatile LONG s_qh;
+            char nb[200];
+            int k, o = 0;
+            nb[0] = 0;
+            for (k = 0; k < WT_N_SUPPLY && o < (int)sizeof nb - 40; ++k)
+                if ((here >> k & 1u) && s[k]) o += sprintf_s(nb + o, sizeof nb - o, "%s%s", o ? ", " : "", DropItemName(kWtSupply[k].item));
+            if (o && LogQuota(&s_qh, 20))
+                LogV("supply drops: %s not drawn in this room: a pickup of it lies here (no second copy beside it)", nb);
+        }
     }
     item = DropDecideW(level, cls, roll, &in, o);
     if (o->outcome != DWO_BAD) ++g_dropWtPath[o->path];
@@ -1483,30 +1602,46 @@ static void DropSessionLine(void)
         g_dropWtRedrawn, g_dropWtNone, o ? b : "none");
 }
 // a lying weapon drop of ours is ended once its weapon is owned (DESIGN 7; only DropRecOurs records: DropWeaponStale).
-// Gameplay ticks only; in the loaded room never while the player is within 300 of it (its pickup event could be running).
+// Gameplay ticks only. v3.67 FIX2 (Codex WP367-001): no 300 rule any more: in the loaded room it waits only while the
+// drop's own pickup event runs (DropEventRunsOn: that event ends the record itself on a Yes); else at once.
 static void DropRecEnd(BYTE *r, int here, void **taskOut);
 static void DropOwnedClear(int playing, int stage, int room)
 {
-    static volatile LONG s_q;
+    static volatile LONG s_q, s_qw;
     const BYTE *obtained = (const BYTE *)0x13D7FF8;
-    const float *pp = (const float *)0x10A0F60;
-    int i;
+    WtMask twins = 0;
+    int i, haveTwins = 0;
     if (!playing) return;
     for (i = 0; i < DROP_REC_N; ++i) {
         BYTE *r = DropRec(i);
         void *task = NULL;
-        int here, item, st, rm;
-        if (!DropWeaponStale(r, obtained)) continue;
+        int here, item, st, rm, why, ownRun = 0;
         item = *(const int *)(r + 0x38), st = *(const short *)(r + 6), rm = *(const short *)(r + 8);
         here = st == stage && rm == room;
-        if (here) {
-            const float dx = *(const float *)(r + 0x10) - pp[0], dz = *(const float *)(r + 0x18) - pp[2];
-            if (!_finite(dx) || !_finite(dz) || dx * dx + dz * dz < 300.0f * 300.0f) continue;
+        if (!DropWeaponStale(r, obtained)) {
+            // v3.67 FIX1 (MODES_AUDIT_367 D1): a weapon drop of ours in the loaded room while a static pickup of the same weapon
+            // shows there (one planned on a later entry, or shown after the drop landed): ended as an owned one (the draw
+            // itself never lands one beside a shown copy: DropSupplyDecide)
+            const int e = WtItemIndex(item);
+            if (!here || e < 0 || !(kWtSupply[e].flags & WTF_WEAPON) || !DropRecOurs(r)) continue;
+            if (!haveTwins) twins = DropStaticWeaponsHere(), haveTwins = 1;
+            if (!DropWeaponTwinned(r, twins)) continue;
+        }
+        if (here)  // v3.67 FIX2: its own pickup event (running list 0xFD198C + 4; its room object from gEventObjList)
+            ownRun = DropEventRunsOn(*(const BYTE *const volatile *)0xFD1990, DropRecObjIn(*(const BYTE *const volatile *)0x13D8200, r), r);
+        why = DropOwnedClearDecide(r, obtained, twins, here, ownRun);
+        if (why == DOC_KEEP) continue;
+        if (why == DOC_WAIT) {
+            if (LogQuota(&s_qw, 20))
+                LogV("supply drops: a lying %s (room %d:%d, record %d) waits: its own pickup prompt is open (a Yes takes it; else it "
+                     "goes the first tick after)", DropItemName(item), st, rm, i);
+            continue;
         }
         DropRecEnd(r, here, &task);
         if (LogQuota(&s_q, 100))
-            Log("supply drops: a lying %s (room %d:%d, record %d%s) is taken away: that weapon is yours now", DropItemName(item), st,
-                rm, i, here ? (task ? ", the room you are in: its object removed" : ", the room you are in, no object") : "");
+            Log("supply drops: a lying %s (room %d:%d, record %d%s) is taken away: %s", DropItemName(item), st, rm, i,
+                here ? (task ? ", the room you are in: its object removed" : ", the room you are in, no object") : "",
+                why == DOC_TWIN ? "a pickup of the same weapon lies in this room (v3.67 fix1: no second copy)" : "that weapon is yours now");
     }
 }
 
@@ -1699,10 +1834,7 @@ static void DropRecEnd(BYTE *r, int here, void **taskOut)
                 break;
             }
     }
-    r[0] = 0;                // PickupRecordClear
-    *(short *)(r + 2) = 0;
-    *(unsigned *)(r + 0x70) = 0;
-    *(unsigned *)(r + 0x74) = 0;
+    DropRecClearFields(r);   // PickupRecordClear (v3.67 FIX2: factored out, unchanged, for the native test)
     if ((ULONG_PTR)task >= 0x10000 && ((int(__cdecl *)(const void *))0x52B230)(task) == 4)  // ActorGetType: an item pickup
         ((void(__cdecl *)(void *))0x52B020)(task);                                            // ActorDestroy
     *taskOut = task;
@@ -1949,12 +2081,15 @@ static void DropsInstall(void)
     {   // v3.65 RZ365D: Supply Weights' rules (the shares and their path are said at the first roll and at every change)
         char nd[200];
         int o = 0;
+        const WtMask noScript = WtMaskNoScript(PsHookBits());  // v3.67 WP367: the hook's unanswered weapons never drop either
         for (i = 0; i < WT_N_SUPPLY && o < (int)sizeof nd - 24; ++i)
-            if (kWtSupply[i].flags & WTF_NEVER_DROP) o += sprintf_s(nd + o, sizeof nd - o, "%s%s", o ? ", " : "", DropItemName(kWtSupply[i].item));
+            if ((kWtSupply[i].flags & WTF_NEVER_DROP) || (noScript >> i & 1u))
+                o += sprintf_s(nd + o, sizeof nd - o, "%s%s", o ? ", " : "", DropItemName(kWtSupply[i].item));
         Log("supply drops: v3.65 Supply Weights: the drop chance stays the class's; v3.64's draw while the shares are the "
             "defaults with ClassTilt 1, else group then item by the shares (groups by the class: stronger foes lean to rarer "
             "drops; weapons at their share of the chance); a group with nothing eligible is redrawn among the others; weapons "
-            "drop only when not yours, loaded here and not out in One Weapon games; never: %s; Supply Weights are never "
+            "drop only when not yours, loaded here and not out in One Weapon games (the Steel Pipe only once Room 302's pipe "
+            "is taken: story flag 0x5EB); never: %s; Supply Weights are never "
             "rerolled; L_supply's group sums %u / %u / %u", nd, DropWtD(DRG_COMMON), DropWtD(DRG_UNCOMMON), DropWtD(DRG_RARE));
     }
     g_dropInstalled = 1;

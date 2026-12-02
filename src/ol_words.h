@@ -1623,16 +1623,18 @@
 #define OLW_WTW_ENEMIES_OFF                          "Needs Enemies on."  /* v3.65 */
 #define OLW_WTW_SUPPLY_OFF                           "Needs Supply Drops on."  /* v3.65 */
 #define OLW_WTW_OWNED                                "Already yours."  /* v3.65 */
-#define OLW_WTW_NEVER_LOOSE                          "Never found lying around."  /* v3.65 */
-#define OLW_WTW_NEVER_DROPS                          "Never drops."  /* v3.65 */
+#define OLW_WTW_NEVER_LOOSE                          "Its model loads in few rooms."  /* v3.65 */
+#define OLW_WTW_NEVER_DROPS                          "No pickup script for it."  /* v3.65 */
 #define OLW_WTW_NEED_PISTOL                          "Drops once you own the pistol."  /* v3.65 */
 #define OLW_WTW_NEED_REVOLVER                        "Drops once you own the revolver."  /* v3.65 */
 #define OLW_WTW_CRASH_GUARD                          "Needs the Gum Head crash fix."  /* v3.65 */
 #define OLW_WTW_ONE_ON                               "At least one must stay above 0 %."  /* v3.65 */
 #define OLW_WTW_ONE_WEAPON                           "Out in One Weapon games."  /* v3.65 */
 #define OLW_WTW_NO_ROOM                              "Not placed anywhere yet."  /* v3.65 */
-#define OLW_WTW_WORLD                                "Same World: not in this world."  /* v3.65 */
-#define OLW_WTW_NOT_LOADED                           "Cannot drop in this world."  /* v3.65 */
+#define OLW_WTW_WORLD                                "Not found in this world."  /* v3.65 */
+#define OLW_WTW_NOT_LOADED                           "Its model isn't loaded here."  /* v3.65 */
+#define OLW_WTW_NO_TEXT                              "No pickup text for it yet."  /* v3.65 */
+#define OLW_WTW_PIPE                                 "Not before Room 302's pipe."  /* v3.65 */
 #define OLW_ABOUT_TESTERS                            "Perfect End Strange, Lexzeyfer, Prime, EliParker28."  /* v3.66 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
@@ -3265,6 +3267,8 @@
     X('D', OLW_WTW_NO_ROOM, "OLW_WTW_NO_ROOM") \
     X('D', OLW_WTW_WORLD, "OLW_WTW_WORLD") \
     X('D', OLW_WTW_NOT_LOADED, "OLW_WTW_NOT_LOADED") \
+    X('D', OLW_WTW_NO_TEXT, "OLW_WTW_NO_TEXT") \
+    X('D', OLW_WTW_PIPE, "OLW_WTW_PIPE") \
     X('D', OLW_ABOUT_TESTERS, "OLW_ABOUT_TESTERS") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its

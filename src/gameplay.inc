@@ -84,6 +84,7 @@ static int UbRowChanged(void);
 static void UbDiscard(void);
 static void DcReadIni(void);
 static void DcInstall(void);
+static void PsInstall(void);  // v3.67 WP367: pickscript.inc (the five weapons' pickup scripts, 0x4F4790)
 static void DcFillRow(DWORD *r);
 static void DcSnapshot(void);
 static int DcChanged(void);
@@ -1404,6 +1405,7 @@ static void GameplayInstall(void)  // Init, before the Options tables
     GtInstall();  // v3.43 GT343: Ghost Teleport (after the ini read; no exe patch, its game functions byte-checked)
     SkInstall();  // v3.62 SK362: the Spirit Vision key (no exe patch; its three reads byte-checked)
     OmInstall();  // v3.46 OM346: Stick Movement (after the ini read; 3 sites, one set: 0x5543C0, 0x407B15, 0x407B28)
+    PsInstall();  // v3.67 WP367: before RzInit (its weapon table reads the hook's answers)
     RzInit();  // v3.48 RZ348: the Randomizer's [Randomizer] keys, texts and the scripts' self-check (no exe patch)
 }
 

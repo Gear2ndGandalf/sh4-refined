@@ -29,7 +29,7 @@ static DWORD g_wtLineId[WT_ARG_N];             // each row's line
 static const char *const kWtWhyWords[WTW_N] = {  // weights_sim.h WTW_* order (ol_words.h, generated from the plan's words)
     "", OLW_WTW_ITEMS_OFF, OLW_WTW_ENEMIES_OFF, OLW_WTW_SUPPLY_OFF, OLW_WTW_OWNED, OLW_WTW_NEVER_LOOSE, OLW_WTW_NEVER_DROPS,
     OLW_WTW_NEED_PISTOL, OLW_WTW_NEED_REVOLVER, OLW_WTW_CRASH_GUARD, OLW_WTW_ONE_ON, OLW_WTW_ONE_WEAPON, OLW_WTW_NO_ROOM,
-    OLW_WTW_WORLD, OLW_WTW_NOT_LOADED };
+    OLW_WTW_WORLD, OLW_WTW_NOT_LOADED, OLW_WTW_NO_TEXT, OLW_WTW_PIPE };  // v3.67 WP367: + ids 30, 31 (the block's last two)
 typedef char WtWhyFits[sizeof kWtWhyWords / sizeof kWtWhyWords[0] == WTW_N && V65_WHY0 + WTW_N - 1 <= 32 ? 1 : -1];
 typedef char WtArgFits[WT_ARG_N == 89 && WT_N_ITEMS + WT_N_ENEMIES == V65_LABEL_N && WT_ARG_N <= 255 ? 1 : -1];  // (a BYTE arg)
 

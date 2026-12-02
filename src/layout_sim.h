@@ -70,7 +70,7 @@ typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 38 ? 1 : -1];  // v3.65 RZ365A
 // v3.65 RZ365A: W-A's texts in the MSG_V65 block (DESIGN 8; offsets from MSG_V65; sh4windowmod.c MsgText routes them). The
 // block's other owners: W-R 32 .. 79, W-B 80 .. 85, W-C 86 .. 90, W-D 91 .. 95, W-E 320 .. 335 (Unbreakable, Discard Broken)
 #define V65_TITLE0 0     // 0 .. 15     look.inc: "Parent > Page" of pages 22 .. 37 (LP_MAX - 22 = 16)
-#define V65_WHY0 16      // 16 .. 29    wtrows.inc: the grey reasons, weights_sim.h WTW_* - 1 (WtWhyTextOffset); 30, 31 free
+#define V65_WHY0 16      // 16 .. 31    wtrows.inc: the grey reasons, weights_sim.h WTW_* - 1 (WtWhyTextOffset); v3.67 WP367: 30, 31 used (was 16 .. 29)
 #define V65_LABEL0 96    // 96 .. 150   the weight rows' labels: Item Types' 34, then Enemy Types' 21 (Supply Weights' rows use
 #define V65_LABEL_N 55   //             Item Types' labels: the same 34 names)
 #define V65_VALUE0 151   // 151 .. 239  a share text ("21.2 %") per weight row (its arg 0 .. 88)

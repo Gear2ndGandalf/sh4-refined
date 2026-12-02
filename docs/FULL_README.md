@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.66.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.67.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.66.0 dll except for its time stamps.
+>   v3.67.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1638,6 +1638,60 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## New in v3.67.0
+
+More weapons can be given a chance in Supply Weights and Item Types. Not yet installed or tested in the game.
+
+### Weapons in Supply Weights and Item Types
+#### History line
+- v3.67.0 (weapons): Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw now drop when you give
+  them a share in Gameplay > Items > Supply Weights, and the item randomizer (Item Types) now also puts them at ordinary
+  item spots, not only at a weapon's own spot. The Spade drops too, in the few rooms that load its model. The pickup says
+  what the game says at that weapon's own spot (the Revolver: "This is the gun Richard was using...") and gives the
+  weapon. The game had no pickup message for these five outside their own spots (it would have offered a Holy Candle),
+  so their rows were grey; SH4 Refined now answers the game's pickup-message lookup (0x4F4790) for these five weapons only,
+  with the game's own messages for them; every other item is the game's. Checked against the stock exe at every start:
+  if anything differs, nothing changes and the rows stay grey (the log says so).
+- v3.67.0 (Steel Pipe): a Steel Pipe never drops before you have taken the pipe in Room 302's bathroom (it would hide
+  that pipe and the hole would never open). Its Supply Weights row says so while it applies.
+- v3.67.0 (grey reasons): the grey rows say why in plainer words: "No pickup text for it yet." (Pistol, Torch), "Its model
+  loads in few rooms." (Item Types: Steel Pipe, Cutter Knife, Stun Gun, Spade), "Its model isn't loaded here." (Supply
+  Weights, a weapon whose model this room does not load), "Not before Room 302's pipe." (the Steel Pipe), "Not found in
+  this world." (Same World), "No pickup script for it." (a weapon the game has no pickup message for).
+
+#### Settings rows (no new key; the existing rows now work for these weapons)
+| Weapon | Supply Weights (`[SupplyWeights]`) | Item Types (`[RandomizerItems]`) |
+|---|---|---|
+| Richard's Revolver (`Revolver`) | v3.66: grey "Never drops." -> drops | v3.66: weapon spots only -> any item spot |
+| Rusty Axe (`Axe`) | v3.66: grey "Never drops." -> drops | v3.66: weapon spots only -> any item spot |
+| Pickaxe of Despair (`Pickaxe`) | v3.66: grey "Never drops." -> drops | v3.66: weapon spots only -> any item spot |
+| Chainsaw (`Chainsaw`) | v3.66: grey "Never drops." -> drops | v3.66: weapon spots only -> any item spot |
+| Spade (`Spade`) | v3.66: grey "Never drops." -> drops where its model is loaded | still grey: "Its model loads in few rooms." |
+| Steel Pipe (`SteelPipe`) | drops where its model is loaded, now only after Room 302's bathroom pipe | still grey: "Its model loads in few rooms." |
+| Cutter Knife, Stun Gun | unchanged (drop where their model is loaded) | still grey: "Its model loads in few rooms." |
+| Pistol, Torch | still grey: "No pickup text for it yet." | still grey: "No pickup text for it yet." |
+
+The shipped shares are unchanged (each of these weapons 0 % in Supply Weights; the Revolver, Rusty Axe, Pickaxe and
+Chainsaw 0.2 % in Item Types as before). In Supply Weights nothing changes until you raise a share; in Item Types those
+four can now also land at an ordinary item spot at their small share (with Items on), not only at a weapon spot, so an
+early Chainsaw or Revolver is a little more likely than in v3.66. Set a share to 0 % to keep one out. A weapon you already own is never
+placed or dropped; One Weapon games with One Weapon Mode Off keep every weapon out; in All Weapons games the Subway's
+weapon row and Room 302's refills stay the game's.
+
+#### Known limits
+- The Pistol and the Torch stay grey in both lists: the game has no pickup text for them outside their story spots. A
+  later version will add SH4 Refined's own.
+- The Spade, Steel Pipe, Cutter Knife and Stun Gun are not placed by Item Types yet: their models are loaded only in a few
+  rooms (a pickup without its model would crash). Whether the randomizer can know that early enough is still to be checked.
+- Taking a random copy of a weapon first hides that weapon's own spot later (the game hides a pickup of a weapon you own),
+  as before for the other weapons. For Richard's Revolver this includes his revolver in the second visits; nothing else in
+  the game depends on it.
+- The Revolver's pickup text is the game's own ("This is the gun Richard was using...") wherever it lies, also before
+  you meet Richard.
+- If another mod changes the game's pickup-message lookup, the five stay as in v3.66 (grey in Supply Weights, weapon spots
+  only in Item Types) and the log says why.
+- Not yet tested in the game.
+
 ## New in v3.66.0
 
 Companions at 60+ fps, Cut-scene View Full Width, the Map's prompts and Scrap Book shortcut, one `SH4Refined\` folder,
@@ -1892,7 +1946,8 @@ ClassTilt=1` (0: one draw over the whole list instead of v3.64's classes; kept w
 #### Known limits
 
 - Never drops (no pickup script in the game): Pistol, Richard's Revolver, Spade, Rusty Axe, Pickaxe of Despair, Torch,
-  Chainsaw; their rows are grey "Never drops.".
+  Chainsaw; their rows are grey "Never drops.". (v3.67.0: the Revolver, Spade, Rusty Axe, Pickaxe and Chainsaw drop; the
+  Pistol and Torch say "No pickup text for it yet.")
 - Steel Pipe, Cutter Knife and Stun Gun drop only where their model is loaded (a few rooms); elsewhere their rows are
   grey and their share goes to the others.
 - If you set every share that could drop right now to 0 % (for example everything on owned weapons), nothing drops; the
@@ -2031,6 +2086,7 @@ Hidden: none new. `[Options] Look=0` keeps the weight rows' hold repeat and sett
 
 ### Menu text and grey reasons
 
+- (v3.67.0 rewords them: "Not found in this world." and "Its model isn't loaded here.")
 - The grey reasons "Same World: not in this world." (Item Types / Enemy Types, Same World) and "Cannot drop in this
   world." (Supply Weights, a weapon whose model is not loaded) are the final words.
 - The session end also writes the Supply Weights, Unbreakable and Discard Broken lines; one "in a game" rule (the
@@ -2890,14 +2946,14 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
-| Steel Pipe | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] SteelPipe | (new in v3.65.0) |
+| Steel Pipe | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] SteelPipe | (new in v3.65.0); v3.67.0: never before Room 302's bathroom pipe |
 | Cutter Knife | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Knife | (new in v3.65.0) |
 | Aluminium Bat | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Bat | (new in v3.65.0) |
 | Wine Bottle | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] WineBottle | (new in v3.65.0) |
-| Spade | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Spade | (new in v3.65.0) |
-| Rusty Axe | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Axe | (new in v3.65.0) |
-| Pickaxe of Despair | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Pickaxe | (new in v3.65.0) |
-| Chainsaw | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Chainsaw | (new in v3.65.0) |
+| Spade | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Spade | (new in v3.65.0); v3.67.0: drops where its model is loaded (was grey "Never drops.") |
+| Rusty Axe | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Axe | (new in v3.65.0); v3.67.0: drops (was grey "Never drops.") |
+| Pickaxe of Despair | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Pickaxe | (new in v3.65.0); v3.67.0: drops (was grey "Never drops.") |
+| Chainsaw | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Chainsaw | (new in v3.65.0); v3.67.0: drops (was grey "Never drops.") |
 | Back | | | "Back to Supply Weights." |
 
 #### Gameplay > Items > Supply Weights > Long Clubs (v3.65.0)
@@ -2928,11 +2984,11 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
-| Pistol | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Pistol | (new in v3.65.0) |
-| Richard's Revolver | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Revolver | (new in v3.65.0) |
+| Pistol | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Pistol | (new in v3.65.0); grey: v3.67.0 "No pickup text for it yet." |
+| Richard's Revolver | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Revolver | (new in v3.65.0); v3.67.0: drops (was grey "Never drops.") |
 | Stun Gun | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] StunGun | (new in v3.65.0) |
 | Bug Spray | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] BugSpray | (new in v3.65.0) |
-| Torch | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Torch | (new in v3.65.0) |
+| Torch | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Torch | (new in v3.65.0); grey: v3.67.0 "No pickup text for it yet." |
 | Back | | | "Back to Supply Weights." |
 
 #### Gameplay > Enemies
@@ -3016,14 +3072,14 @@ The seed is drawn in small type under the page's description (`[Randomizer] Seed
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
-| Steel Pipe | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] SteelPipe | (new in v3.65.0) |
-| Cutter Knife | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] Knife | (new in v3.65.0) |
+| Steel Pipe | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] SteelPipe | (new in v3.65.0); grey: v3.67.0 "Its model loads in few rooms." |
+| Cutter Knife | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] Knife | (new in v3.65.0); grey: v3.67.0 "Its model loads in few rooms." |
 | Aluminium Bat | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Bat | (new in v3.65.0) |
 | Wine Bottle | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] WineBottle | (new in v3.65.0) |
-| Spade | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] Spade | (new in v3.65.0) |
-| Rusty Axe | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Axe | (new in v3.65.0) |
-| Pickaxe of Despair | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Pickaxe | (new in v3.65.0) |
-| Chainsaw | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Chainsaw | (new in v3.65.0) |
+| Spade | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] Spade | (new in v3.65.0); grey: v3.67.0 "Its model loads in few rooms." |
+| Rusty Axe | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Axe | (new in v3.65.0); v3.67.0: any item spot (was weapon spots only) |
+| Pickaxe of Despair | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Pickaxe | (new in v3.65.0); v3.67.0: any item spot (was weapon spots only) |
+| Chainsaw | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Chainsaw | (new in v3.65.0); v3.67.0: any item spot (was weapon spots only) |
 | Back | | | "Back to Item Types." |
 
 #### Gameplay > Randomizer > Item Types > Long Clubs (v3.65.0)
@@ -3054,11 +3110,11 @@ The seed is drawn in small type under the page's description (`[Randomizer] Seed
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
-| Pistol | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] Pistol | (new in v3.65.0) |
-| Richard's Revolver | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Revolver | (new in v3.65.0) |
-| Stun Gun | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] StunGun | (new in v3.65.0) |
+| Pistol | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] Pistol | (new in v3.65.0); grey: v3.67.0 "No pickup text for it yet." |
+| Richard's Revolver | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Revolver | (new in v3.65.0); v3.67.0: any item spot (was weapon spots only) |
+| Stun Gun | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] StunGun | (new in v3.65.0); grey: v3.67.0 "Its model loads in few rooms." |
 | Bug Spray | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] BugSpray | (new in v3.65.0) |
-| Torch | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] Torch | (new in v3.65.0) |
+| Torch | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] Torch | (new in v3.65.0); grey: v3.67.0 "No pickup text for it yet." |
 | Back | | | "Back to Item Types." |
 
 #### Gameplay > Randomizer > Enemy Types (v3.65.0)
@@ -3110,7 +3166,7 @@ The seed is drawn in small type under the page's description (`[Randomizer] Seed
 | Walter | 0.0 % .. 100.0 %, one decimal (shipped **0.8 %**) | [RandomizerEnemies] Walter | (new in v3.65.0) |
 | Back | | | "Back to Enemy Types." |
 
-A weight row: Left / Right step it, holding speeds up (the same at every frame rate); the other shares on the list move with it so the list sums to 100 %. A grey weight shows 0 % and says why first (owned weapons, One Weapon games with One Weapon Mode Off, Same World: not in this world, never drops). The shares are kept in the ini as percents (any other non-negative numbers read as ratios).
+A weight row: Left / Right step it, holding speeds up (the same at every frame rate); the other shares on the list move with it so the list sums to 100 %. A grey weight shows 0 % and says why first (owned weapons, One Weapon games with One Weapon Mode Off, not found in this world, no pickup text or script, its model not loaded; v3.67.0: the Steel Pipe before Room 302's pipe). The shares are kept in the ini as percents (any other non-negative numbers read as ratios).
 
 ### Old name -> new name (v3.64.0)
 
@@ -4260,6 +4316,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.64.0 (2026-12-01, main rig, SH4 Refined Session 24; seven parts (HS364, WS364, DP364, OC364, CP364, SN364, OL364) merged in that order; **not yet installed or tested in game**): the v3.63.3 feedback round and the log check. **CP364** pinned ghost copies come back pinned after a Quick Save / Load and wait while all 64 enemy records are in use (hidden PinnedCopiesLoad); story ghosts' copies really randomized. **DP364** DoF Cut-scenes blurs no Options preview (hidden DofCutDemo). **HS364** no stock exe bytes in the source or the dll (length + MD5 checks; tools\stock_copy_scan.py). **OL364** Options reorganised (new page Gameplay > Powers > Spirit Key; World / Room 302 FOV on Controls; Camera Mode; Menu Sides; Show Body; Medallion on Items; Monitor Fifth) and the Curse Meter's line says Eileen. **WS364** the sliding Options pages clipped beside black sides too (hidden BlackSidesClip). **SN364** the Sniffer Dog at 60 / 120 / 180 (0x48DA6D / 0x48D3FA / 0x48D40A / 0x48EED3 / 0x4901B0 / 0x49241C; hidden DogRate), the dog watch, a dog follower's own yaw. **OC364** the Shoulder camera passes the Water Prison's invisible outer wall in 4:1F (hidden [Camera] OpenAir). **MERGE** one MSG_V64 block (no id used); no conflict in any three-way merge.
 - v3.65.0 (2026-12-01; not yet installed or tested in game; fix rounds 1 to 3 built offline): the Randomizer round. **Item Types:** every pickup is drawn by its weight (34 entries, supplies and every weapon); Items is Off / Same World / All Worlds, Include Room, Reroll Off / By World / By Room, Roll Now, a fresh seed at every New Game, One Weapon Mode, and the weights in `[RandomizerItems]` / `[RandomizerEnemies]` / `[SupplyWeights]` with Roll Weights. **Enemy Types:** 21 weights (the six new types guarded: the story ghosts, Walter, the Wheelchair grey until checked). **Supply Weights:** 34 entries, weapons drop too; v3.64's drops are kept exactly at the defaults. **Unbreakable** (Gameplay > Combat) and **Discard Broken** (the game's "It's broken. Discard?" box). **Menus:** 38 Options pages (16 new), weight rows with one decimal and a hold repeat, action rows, grey reasons. **Fix round 1:** Andrew in room 0x28 by the game's own gate; Discard on toolbelt page 2; in All Weapons games the Subway row and Room 302's refills are never drawn; story ghosts never in rooms whose events show the real one, never two of a kind in a room, Jasper and Richard only after their deaths; a seed per save (`save\SH4Refined_seeds.dat`); the New Game seed before every early return. **Fix round 2:** the seed of each save is kept per save slot (the list's slot and bank, Quick Save's slot); Discard Broken on a stack of broken clubs takes one and the slot's count is redrawn at once.
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
+- v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
 - v3.52.0 (2026-11-26, main rig, SH4 Refined Session 22; seven sandbox workers (W4 SH352, W7 EP352, W2 HB352, W5 TP352, W6 QL352, W3 FX352, W1 SND352) merged in that order by the merge agent, `staging/v352_feedback/merge352_tools/MERGE_NOTES.md`; md5 9AC9B22AB768C125565D24FB5D985018 (out_v352; merge D270E181, then Codex fix SND352-001; Codex APPROVED on inspection 2); **installed 2026-11-26 12:20**; **user QA 2026-11-26: items 1-5, 8-10 pass** (6 the Otherworld Lens not noticed though the log shows it drawn at 70 %; 7 the turnstile floor shadows are baked into the textures, not a real-time shadow); rollback the author's backup archive): the user's v3.51 QA (`staging/v352_feedback/USER_FEEDBACK_v351.md`). **SH352 Shadows** (D5, D8): the Darkness row runs 25 -> 100 % (Left lighter), the ini unchanged; 4:1F and cut-scene 0x43 have no real-time shadow in the game (0x55F660 sets the darkness to 0); a reason logged for every composite that is not soft. **EP352 Enemy Pursuit** (QA 2): Forgetful's victims' ghosts give up at 1200 u for 3 s, after 8 s, or 3 s out of sight; after the rest a ghost stays calm until it senses you again (Normal 2000 u, Forgetful 1200 u); dives into a wall set back, ghosts never handed to the game by the quick guard. **HB352 Enemy Health Bars** (D1, D2): only for enemies the game draws in this room; a boss's bar at any distance, at the top edge for a tall body. **TP352 Ghost Teleport** (D4): every landing proven by her body and the floor map; freed from a wall after a warp. **QL352 Quick Load from the pause** (Q2): a fade to black inside the pause, the music paused until the loaded room runs (hidden `[ExtraMenu] QuickLoadInPause`). **FX352 Screen Effects** (D3, D6, D7): Depth of Field with a close third-person camera (only Room 302's first-person view and the views of another place skip it); Bloom Off / Low / Medium / High / Ultra, migrated once; the Otherworld Lens at 70 % (hidden `LensBase`). **SND352 Sound** (Q1): Option 1 > Sound Mono / Stereo / Headphones / Surround (`[Sound] Mode`), the Sound page (Stereo Width, Room Reverb, Night Mode), a smooth pan law, the Mono fold, the Options "No" discard fixed; eleven exe sites in four groups. **Merge rule:** the Sound mode keeper waits while Quick Load from the pause holds the sound, and the music comes back through the game's own path (Night Mode and Mono still apply). Text ids: the MSG_V52 block (V52 29907, MSG_END 29971; SND352 V52 + 0 .. 18, the rest unused); exports unchanged (199).
 - v3.51.0 (2026-11-25, main rig, SH4 Refined Session 22; five sandbox workers (W5 MU351, W4 SN351, W1 TP351, W2 EP351, W3 PT351) merged in that order by the merge agent, `staging/v351_feedback/merge351_tools/MERGE_NOTES.md`; md5 F4D0E4860A15A08170F34AE5F6233BB2 (out_v351; merge 850861C1, then Codex fixes TP351-001 / PT351-001 / PT351-002); **installed 2026-11-26 00:31**; **user QA 2026-11-26: items 1-5 pass** (Forgetful victims still hard to shake: v3.52); rollback the author's backup archive): the user's v3.50 QA (`staging/v351_feedback/USER_FEEDBACK_v350.md`). **W5 MU351, the level music in the load list** (QA item 11): the Extra Menu's Storage Chest / Save Game / Load Game no longer bring the level music back (v3.32 - v3.50 called the game's "resume sound" and then its "overlay" pause: full volume for a moment, then 20 %); the pause's own silence goes on (hidden `[ExtraMenu] PauseSound`; `test/pausesound_test.c` 132 checks). **W4 SN351, the first Sniffers** (QA item 4): Subway room 2:2's three event dogs (and their copies) were no source placement; they roll once story flag 130 is set (238 sources, was 235), else stay as placed; a roll of the placement's own type rolls once more (hidden `[Randomizer] MonsterRollAgain`); the native test replays the user's 23 logged rolls exactly (`test/rzmon_sim_test.c` 1 130). **W1 TP351, Ghost Teleport and collision** (QA item 2): never behind an enemy on the other side of collision (a wall, a prop, a turnstile, a ghost in its wall): the next enemy in the cone in the open, else the warp ahead (hidden `GhostTeleportBehindCollision`; `test/gt_sim_test.c` 226). **W2 EP351, Enemy Pursuit inside the room** (QA item 9 failed: v3.50 acted only at doors): chasing monsters give up after 10 / 4 s out of their senses and go back to their own routine by the game's own AI states; victims' ghosts give up when far (2500 / 1500 for 12 / 6 s) or after a 25 / 12 s chase without touching you, then rest 8 / 15 s; one that gave up does not follow through the next door (hidden `PursuitInRoom`; `test/pursuit_room_test.c`). **W3 PT351, the tar portal** (QA item 7): Fade + Portal's portal is the game's own wall portal look (its draws 0x4868B0 / 0x486E80 from Refined's blocks after the game's pass 2, phase 0's step list entry 0x62BC98) with the ghost's own strands; the arriving ghost is held 2.5 s (40 % speed, no grab; hidden `FadeInPortalDraw` / `FadeInHold`; `test/fadein_sim_test.c` 314). **Merge:** a ghost in the tar portal's hold is not judged by Enemy Pursuit (its timers start when the hold ends; it never sets the state of, withdraws the requests of or moves a held ghost; `test/pursuit_room_test.c` TestPortalHold). Text ids: MSG_V51 = MSG_V50 + 64, MSG_END = MSG_V51 + 32 (none used). New exe site: none in code; one data site 0x62BC98 (4 bytes, byte-checked, put back on a failed write; data, so not in SH4WM_Patches, as EntityGate's 0x62BC94 / 0x62BCB0). Exports unchanged (199). No save format change. Tests: 45 native tests, logcheck_test, fontlib_test, check_exports pass; run_tests.py: the known 17 FAIL lines only.
 - v3.50.0 (2026-11-25, main rig, SH4 Refined Session 22; six sandbox workers (W2 RM350, W3 RL350, W6 R302, W1 TP350, W5 EF350, W4 FI350) merged in that order by the merge agent, `staging/v350_feedback/merge350_tools/MERGE_NOTES.md`; md5 B3185A0C0E6BB5AB22C56FD2BC535400 (out_v350; merge E9AA41AB, then Codex fixes TP350-001 / FI350-001); **installed 2026-11-25 18:28; user QA 2026-11-25: items 1-8 and 10 pass, 9 Enemy Pursuit fails (acts only at doors; fixed in v3.51)**): the user's v3.49 QA (`staging/v350_feedback/USER_FEEDBACK_v349.md`). **W2 RM350, Randomizer Monsters** (QA items 4 / 5, "Monster randomizer does not work"; queue "monsters from all worlds"): a game played from saves holds the game's own enemy record of every room the save visited, and v3.49's RZ349-SAVE-001 rule kept every placement with a record SH4 Refined had not written as placed, also a record of the stock monster (the user's log: 7 room loads, 1 of 15 placements changed); now the game's own record of the stock monster in its room is adopted (rolled like a fresh placement, deleted when the roll gives another type, Refined's from then on), records of another type Refined did not write keep RZ349-SAVE-001's protection; new value **All Worlds**; the room line counts the adopted records and why each placement kept its stock type (`test/rzmon_sim_test.c` 1 100 checks). **W3 RL350, Randomizer looks** (QA item 6 "change per room, remove the unlock limiter", item 7): **Eileen Outfit** draws among every companion outfit (no Nurse unlock) and, with Change Each Visit On, again at every room load of her world (at most two rooms in a row alike; the final fight keeps its outfit), through the outfit engine's room-load path; **Ghosts Spots** now shows: v3.49 could swap two victims, moved most 400-600 units, and the game restored a victim from its own record half the time (EnemyGhostReconcile 0x482590); now 800 + away when the room allows, never at another ghost's place, and a standing record of the victim in the room moves with it (pinned / down ones stay) (`test/rzlooks_sim_test.c` 11 101). **W6 R302, Room 302 for Henry and Eileen** (QA item 9): Options > Option 4 > Room 302 (Look Down, Look Up, Look Feel, Walk Speed), taken over from Playable Eileen's Room 302 (its look limits, exact pitch clamp and look easing: sites 0x52DF74 / 0x52DCC6 / 0x52DD14; its walk speed through Movement Speed's own Room 302 operands); inert (rows grey) while Playable Eileen has no SH4PE_Room302Yield export (v1.24.4; PE v1.25.0 accepted `staging/v350_feedback/w6_room302/R302_CONTRACT.md`); new export SH4R_Room302 (@200); seeded from SH4PlayableEileen.ini [Room302] (`test/r302_sim_test.c` 137). **W1 TP350, Ghost Teleport through walls** (QA item 2, A1-A3): the warp ahead looks along her facing and +-10 / +-20 degrees, every 40 u, past the first thing she could not walk straight to, for the nearest standable spot whose floor a route of the room reaches (a flood of the room's floor by the player's own walking rules from its doors and her standing places, built once a room visit: Subway room 2:9's whole map is 2648 cells, 3.8 ms natively); behind the enemy she faces only (inside +-35 degrees), from twice as far (5000 u); the fade-out owns the Action button (v3.49's log: 7 warps called off by an examine); a quota per refusal kind, one line per room visit (`test/gt_sim_test.c` 202). **W5 EF350, Enemies** (C1, C4, C5): Enemies Follow "Victims Only" renamed Victims; Enemy Pursuit Relentless / Normal (default) / Forgetful (enemies lose track of you: out of their senses 10 / 4 s when you leave, downed when you leave, 2 / 1 doors without catching up); followers survive saves and loads (side file save\SH4Refined_follow.dat keyed by the save's enemy block; hooks 0x4FC1A4 / 0x4FC6ED, `[Gameplay] FollowSaveFile`); a load no longer reports a follower that came in after the save as "lost between the rooms" (`test/pursuit_sim_test.c` 88). **W4 FI350, Fade In** (C2, C3): a new Enemies row, `[Gameplay] FadeIn` Off / Fade / Fade + Portal (default): every enemy actor is remembered at its first visible draw of a room visit and one that may fade is drawn by the game's own see-through enemy draw 0x45C880 instead of ModelDraw over 0.8 s (the existing 0x52AEB5 / 0x52AF95 hooks, through a wrapper `ThermDrawFi`; the shadow joins at half in; the arriving victim's placeholder -> ghost take-over keeps the fade); Fade + Portal draws a procedural crimson vortex for each ghost that arrives after the room's first 1.5 s, in the scene pass with the exact depth; never bosses, Wall Men, mm, Wheelchairs, the Patient, Walter, event spawns, dead bodies, cut-scenes or a ghost from the game's own portal (`test/fadein_sim_test.c` 243). The Enemies page: Enemy Copies, Enemies Follow, Enemy Pursuit, Enemy Health Bars, Supply Drops, Revive Enemies, Fade In, Back (8 rows); Option 4 gets the Room 302 folder row (10 rows). Text ids: MSG_V50 = MSG_RZ1 + 32, MSG_END = MSG_V50 + 64 (FI350 V50 + 8 .. 15, EF350 V50 + 16 .. 23, R302 V50 + 32 .. 61; RM350 RZ1 + 5 / + 6). New exe sites: 0x4FC1A4, 0x4FC6ED (5 bytes each, byte-checked, in SH4WM_Patches, on no Playable Eileen hook or cheat table span); R302's three only when Playable Eileen yields. New export SH4R_Room302 (ordinal 200, DATA; 199 exports). No save format change. Tests: 43 native tests, logcheck_test, fontlib_test, check_exports pass; run_tests.py: the known 17 FAIL lines only.

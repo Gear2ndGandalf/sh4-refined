@@ -60,7 +60,7 @@ static unsigned Sect(char *buf, unsigned size, const char *lines)
 // ---------------------------------------------------------------- the tables
 static void TestTables(void)
 {
-    int i, j, nw = 0, nNever = 0, nSpot = 0, nNoDrop = 0, nLoaded = 0, arg, k;
+    int i, j, nw = 0, nNever = 0, nSpot = 0, nNoDrop = 0, nLoaded = 0, nHook = 0, nText = 0, nPipe = 0, arg, k;
     unsigned targets = 0, e[WT_N_ENEMIES], q[WT_N_ENEMIES];
     for (i = 0; i < WT_N_ITEMS; ++i) {
         const WtItemEntry *t = &kWtItems[i];
@@ -75,19 +75,27 @@ static void TestTables(void)
         CHECK(strcmp(RzItemName(t->item), "?") != 0, "%s has a name", t->key);
         nNever += (t->flags & WTF_NEVER_PLACE) != 0, nSpot += (t->flags & WTF_SPOT_ONLY) != 0;
         nNoDrop += (t->flags & WTF_NEVER_DROP) != 0, nLoaded += (t->flags & WTF_DROP_LOADED) != 0;
+        nHook += (t->flags & WTF_HOOK_SCRIPT) != 0, nText += (t->flags & WTF_NO_TEXT) != 0, nPipe += (t->flags & WTF_PIPE_GUARD) != 0;
         CHECK(WtItemIndex(t->item) == i, "WtItemIndex(%02X)", t->item);
     }
-    CHECK(nw == 25 && nNever == 6 && nSpot == 4 && nNoDrop == 7 && nLoaded == 3, "weapons %d never %d spot %d nodrop %d loaded %d",
-          nw, nNever, nSpot, nNoDrop, nLoaded);
+    // v3.67 WP367: spot-only 4 -> 0, never drops 7 -> 2, drops-where-loaded 3 -> 4 (+ the Spade); + hook 5, no text 2, pipe 1
+    CHECK(nw == 25 && nNever == 6 && nSpot == 0 && nNoDrop == 2 && nLoaded == 4 && nHook == 5 && nText == 2 && nPipe == 1,
+          "weapons %d never %d spot %d nodrop %d loaded %d hook %d no text %d pipe %d", nw, nNever, nSpot, nNoDrop, nLoaded, nHook,
+          nText, nPipe);
     {
         static const unsigned char kNever[6] = { 0x10, 0x12, 0x13, 0x32, 0x2F, 0x34 };    // DESIGN 0 (fits.py)
-        static const unsigned char kSpot[4] = { 0x11, 0x30, 0x31, 0x35 };
-        static const unsigned char kNoDrop[7] = { 0x10, 0x11, 0x2F, 0x30, 0x31, 0x34, 0x35 };  // KB 10594
-        static const unsigned char kLoaded[3] = { 0x12, 0x13, 0x32 };
+        static const unsigned char kNoDrop[2] = { 0x10, 0x34 };                           // v3.67 WP367 (was KB 10594's 7)
+        static const unsigned char kLoaded[4] = { 0x12, 0x13, 0x32, 0x2F };               // v3.67 WP367: + the Spade
+        static const unsigned char kHook[5] = { 0x11, 0x2F, 0x30, 0x31, 0x35 };           // v3.67 WP367: pickscript.inc's
         for (k = 0; k < 6; ++k) CHECK(kWtItems[WtItemIndex(kNever[k])].flags & WTF_NEVER_PLACE, "never %02X", kNever[k]);
-        for (k = 0; k < 4; ++k) CHECK(kWtItems[WtItemIndex(kSpot[k])].flags & WTF_SPOT_ONLY, "spot %02X", kSpot[k]);
-        for (k = 0; k < 7; ++k) CHECK(kWtItems[WtItemIndex(kNoDrop[k])].flags & WTF_NEVER_DROP, "nodrop %02X", kNoDrop[k]);
-        for (k = 0; k < 3; ++k) CHECK(kWtItems[WtItemIndex(kLoaded[k])].flags & WTF_DROP_LOADED, "loaded %02X", kLoaded[k]);
+        for (k = 0; k < 2; ++k) CHECK((kWtItems[WtItemIndex(kNoDrop[k])].flags & (WTF_NEVER_DROP | WTF_NO_TEXT)) == (WTF_NEVER_DROP | WTF_NO_TEXT), "nodrop + no text %02X", kNoDrop[k]);
+        for (k = 0; k < 4; ++k) CHECK(kWtItems[WtItemIndex(kLoaded[k])].flags & WTF_DROP_LOADED, "loaded %02X", kLoaded[k]);
+        for (k = 0; k < 5; ++k) {
+            const unsigned f = kWtItems[WtItemIndex(kHook[k])].flags;
+            CHECK((f & WTF_HOOK_SCRIPT) && !(f & (WTF_NEVER_DROP | WTF_SPOT_ONLY)) && ((f & WTF_NEVER_PLACE) != 0) == (kHook[k] == 0x2F),
+                  "v3.67 %02X: the hook's script, drops, placeable (the Spade: never placed until probe P3)", kHook[k]);
+        }
+        CHECK(kWtItems[WtItemIndex(0x12)].flags & WTF_PIPE_GUARD, "v3.67: the Steel Pipe carries the 0x5EB guard");
         CHECK(WtItemIndex(0x16) < 0 && WtItemIndex(0x2E) < 0 && WtItemIndex(0x06) < 0, "broken clubs / bottle, item 6 out");
     }
     // Enemy Types: 21 entries, 21 distinct targets 0..20; v3.64's bits as kRmTargets (W-C appends 15..20 in this order)
@@ -789,6 +797,20 @@ static void TestMasks(void)
     }
     CHECK(WtWhyTextOffset(WTW_ITEMS_OFF) == 16 && WtWhyTextOffset(WTW_NO_ROOM) == 27 && WtWhyTextOffset(WTW_NOT_LOADED) == 29 &&
           WtWhyTextOffset(WTW_NONE) == -1 && WtWhyTextOffset(WTW_N) == -1 && WTW_N <= 17, "reasons -> V65 + 16 .. 31");
+    // v3.67 WP367: the block's last two ids; the hook's no-script mask, the Steel Pipe guard, the story flag reader
+    CHECK(WtWhyTextOffset(WTW_NO_TEXT) == 30 && WtWhyTextOffset(WTW_PIPE) == 31 && WTW_N == 17, "v3.67: no text 30, pipe 31, the block full");
+    CHECK(WtMaskNoScript(0) == (WT_BIT(13) | WT_BIT(14) | WT_BIT(15) | WT_BIT(16) | WT_BIT(30)) &&
+          WtMaskNoScript(1ull << (0x11 - 0x10) | 1ull << (0x30 - 0x10)) == (WT_BIT(13) | WT_BIT(15) | WT_BIT(16)) && !WtMaskNoScript(~0ull),
+          "v3.67: no script = the hook's weapons it does not answer (Spade, Axe, Pickaxe, Chainsaw, Revolver)");
+    CHECK(WtMaskPipe(0) == WT_BIT(9) && !WtMaskPipe(1), "v3.67: the guard takes the Steel Pipe only, only while 0x5EB is clear");
+    {
+        unsigned char fl[0x140];
+        memset(fl, 0, sizeof fl);
+        CHECK(!WtStoryFlag(fl, WT_FLAG_PIPE), "flag 0x5EB clear");
+        fl[0x5EB / 8] = 0x08;  // byte 0xBD bit 3 (0x13D815D: the bathroom pipe's key 6 sets it; 0x4F7A90 in mode 1)
+        CHECK(WT_FLAG_PIPE / 8 == 0xBD && WtStoryFlag(fl, WT_FLAG_PIPE) && !WtStoryFlag(fl, 0x5EA) && !WtStoryFlag(fl, 0x5EC) &&
+              !WtStoryFlag(NULL, WT_FLAG_PIPE) && !WtStoryFlag(fl, 0x140 * 8), "flag 0x5EB = byte 0xBD bit 3 (STORY_FLAG)");
+    }
 }
 
 static void TestHash(void)

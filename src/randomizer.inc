@@ -105,6 +105,9 @@ static int RzGameMode(void)  // the game mode of the game in play (0x13D1AA0, Sa
     return m;
 }
 static int RzWeaponsOut(void) { return RzWeaponsOutOf(RzGameMode(), g_rzOneWpn != 0); }
+// v3.67 WP367: story flag 0x5EB is set (Room 302's bathroom pipe taken; 0x4F7A90 sets it in One Weapon games): the Steel
+// Pipe guard of Item Types and Supply Weights (gStoryFlags 0x13D80A0; read in a game only)
+static int RzPipeOk(void) { return WtStoryFlag((const unsigned char *)(ULONG_PTR)0x13D80A0u, WT_FLAG_PIPE); }
 // v3.65 MERGE: W-R's COMPAT names for v3.64's plan code and layout (RzR302Mode, g_rzSpecials, g_rzR302, RzGetR302, RzGetPerVisit, RzInKeep) are deleted: W-B's plan code and W-A's layout (no OLS_RZ_KEEP) name none of them
 // v3.49 RZ349: [Randomizer] Monsters (rzmon.inc)
 static volatile LONG g_rzMon = RM_MON_DEFAULT;
@@ -1119,7 +1122,7 @@ static void RzPlanNow(int stage, int mode)
     in.gameMode = RzGameMode();
     in.weaponsOut = RzWeaponsOut();
     in.spotShare = RzSpotShareNow();
-    RzItemMaskWhy(&E, NULL, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, in.owned, in.weaponsOut);
+    RzItemMaskWhy(&E, NULL, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, in.owned, in.weaponsOut, RzPipeOk());  // v3.67 WP367: + the Steel Pipe guard
     in.E = E;
     flags = WtPlanShares(WT_ITEMS, E, RzRoomK(byRoom, stage, 0), g_rzShares);
     g_rzPlanFlags = flags;
@@ -1152,7 +1155,7 @@ static void RzMenuItemMask(WtMask *E, unsigned char *why)
 {
     const int inGame = RzInGameNow();
     const int worldOn = inGame && RzGetItems() == RZP_WORLD && g_rzScanStage >= 0 && g_rzScanMask != 0;
-    RzItemMaskWhy(E, why, inGame, worldOn, g_rzScanMask, inGame ? RzOwned() : 0, inGame && RzWeaponsOut());
+    RzItemMaskWhy(E, why, inGame, worldOn, g_rzScanMask, inGame ? RzOwned() : 0, inGame && RzWeaponsOut(), !inGame || RzPipeOk());  // v3.67 WP367
 }
 
 // every item's pickup model must be resident: item_model.bin (0xF000F003; items 1-4, 8-0x0B) and wp_model.bin
@@ -1193,12 +1196,12 @@ static void RzItemsRoomLine(int stage, int room, unsigned rk, int mode, const un
     int i, o = 0, on = 0, nWorld = 0, nOwned = 0, nOne = 0, nNever = 0, nFit = 0, ti[5], nt = 0;
     const unsigned long long owned = RzOwned();
     memset(picked, 0, sizeof picked);
-    RzItemMaskWhy(&E, why, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, owned, RzWeaponsOut());
+    RzItemMaskWhy(&E, why, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, owned, RzWeaponsOut(), RzPipeOk());  // v3.67 WP367
     WtGetEffective(WT_ITEMS, WT_ALL(WT_N_ITEMS), all);  // the user's set (every entry eligible): which are on
     for (i = 0; i < WT_N_ITEMS; ++i) {
         if (!all[i]) continue;
         nWorld += why[i] == WTW_WORLD, nOwned += why[i] == WTW_OWNED, nOne += why[i] == WTW_ONE_WEAPON;
-        nNever += why[i] == WTW_NEVER_LOOSE;
+        nNever += why[i] == WTW_NEVER_LOOSE || why[i] == WTW_NO_TEXT || why[i] == WTW_PIPE;  // v3.67 WP367: + no text, the pipe guard
     }
     for (i = 0; e && i < WT_N_ITEMS; ++i) {
         if (!e[i]) continue;
@@ -1393,6 +1396,7 @@ static void RzInit(void)  // gameplay.inc GameplayInstall (before the Options ta
     RzReadIni();
     __try {
         RzWeaponsInit(RzWindow(), &g_rzWt);
+        RzWeaponsSetHook(&g_rzWt, g_psReady ? g_psScript : NULL);  // v3.67 WP367: the hook's answers (pickscript.inc): plain spots take them
         for (stage = 0; stage < RZ_STAGES; ++stage)
             for (v = 0; v < 2; ++v) {
                 const unsigned p = RzScript(stage, v);
@@ -1441,6 +1445,7 @@ static void RzSessionLine(void)  // loghealth.inc LhSessionEndC (the session sum
     unsigned char picked[WT_N_ITEMS];
     int i, n, o = 0;
     WvSessionLine();  // v3.56 RI356: the world-visit rule's counts
+    PsSessionLine();  // v3.67 WP367: the pickup-script hook's answers
     // v3.65 RZ365B: Include Room and Reroll Off / By World / By Room (no Specials, no Room 302 Items)
     Log("randomizer: session: Items %s (seed %lu, Include Room %s, Reroll %s): %d room load(s), %d with pickups in the pool, "
         "%d pickup(s) changed, %d weapon(s) placed, %d plan(s), %d word(s) left as found%s", RzModeName(RzGetItems()),

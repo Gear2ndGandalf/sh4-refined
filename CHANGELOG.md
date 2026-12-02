@@ -4,6 +4,18 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.67.0 (not yet tested in game)
+
+- **More weapons in Supply Weights and Item Types:** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the
+  Chainsaw now drop when you give them a share in Gameplay > Items > Supply Weights, and the item randomizer (Item
+  Types) can also put them at ordinary item spots, not only at a weapon's own spot. The pickup shows the game's own
+  text for that weapon. The shipped shares are unchanged (0 % in Supply Weights); set a share to 0 % to keep one out.
+- **Spade:** drops (Supply Weights) in the few rooms that load its model.
+- **Steel Pipe:** never drops before you have taken the pipe in Room 302's bathroom.
+- **Clearer grey rows:** a row that cannot be used now says why in plain words (for example "Its model loads in few
+  rooms.", "No pickup text for it yet.", "Not before Room 302's pipe.").
+- **Still to come:** the Pistol and Torch, and Item Types placement of the Spade, Steel Pipe, Cutter Knife and Stun Gun.
+
 ## v3.66.0 (not yet tested in game)
 
 - **Companion Eileen at 60 fps and above:** you no longer walk through her, and running into her shoves her again as

@@ -963,10 +963,12 @@ static void TestWeights365(void)
     ok = 1;
     for (i = 0; i < WT_N_SUPPLY; ++i) {
         const int it = kWtSupply[i].item;
-        const int never = it == 0x10 || it == 0x11 || it == 0x2F || it == 0x30 || it == 0x31 || it == 0x34 || it == 0x35;
-        ok &= ((neverDrop >> i & 1u) != 0) == never;
+        const int never = it == 0x10 || it == 0x34;  // v3.67 WP367: was also 0x11, 0x2F, 0x30, 0x31, 0x35 (the hook's)
+        const int hook = it == 0x11 || it == 0x2F || it == 0x30 || it == 0x31 || it == 0x35;
+        ok &= ((neverDrop >> i & 1u) != 0) == never && ((WtMaskNoScript(0) >> i & 1u) != 0) == hook;
+        ok &= ((WtItemMaskOfFlags(WTF_NO_TEXT) >> i & 1u) != 0) == never && !(WtMaskNoScript(~0ull) >> i & 1u);
     }
-    Check(ok, "weights: never drops = exactly the 7 weapons without a pickup script (Pistol, Revolver, Spade, Rusty Axe, Pickaxe, Torch, Chainsaw; KB 10594)");
+    Check(ok, "weights: v3.67 never drops = the Pistol and the Torch (no pickup text); the Revolver, Spade, Rusty Axe, Pickaxe and Chainsaw need the hook's script (no script without it)");
     Check(!strcmp(DropItemName(0x13), "Paper-Cutting Knife") && !strcmp(DropItemName(0x17), "3-Wood") && !strcmp(DropItemName(0x33), "Bug Spray") &&
               !strcmp(DropItemName(0x09), "Nutrition Drink") && !strcmp(DropItemName(0x36), "?"),
           "weights: DropItemName names the weapons as RzItemName");
@@ -991,7 +993,7 @@ static void TestWeights365(void)
         for (o = 0; o < 4; ++o) {
             memset(&in, 0, sizeof in);
             in.s = kWtLSupply, in.tilt = 1, in.owned = (int)kOwn[o];
-            in.elig = DropEligOf(kWtLSupply, (int)kOwn[o], 0, weapons, 0);
+            in.elig = DropEligOf(kWtLSupply, (int)kOwn[o], 0, weapons, 0, 0, 1);
             ok &= WRun(DROP_NORMAL, cls, &in, 200000, 0x100u + (unsigned)(cls * 4 + o), NULL, why, sizeof why);
             for (i = 0; i < 200000; ++i) {
                 DropWtOut out;
@@ -1016,7 +1018,7 @@ static void TestWeights365(void)
         memcpy(s1, kWtLSupply, sizeof s1);
         s1[WEntry("Drink")] = 3182, s1[WEntry("Candle")] = 138;
         memset(&in, 0, sizeof in);
-        in.s = s1, in.tilt = 1, in.owned = 3, in.elig = DropEligOf(s1, 3, 0, weapons, 0);
+        in.s = s1, in.tilt = 1, in.owned = 3, in.elig = DropEligOf(s1, 3, 0, weapons, 0, 0, 1);
         ok = !WtLegacySupply(s1, 1);
         for (cls = 0; cls < DRC_N; ++cls) ok &= WRun(DROP_ABUNDANT, cls, &in, 200000, 0x300u + (unsigned)cls, NULL, why, sizeof why);
         Check(ok, "weighted: L_supply with 1 bp moved (Drink 3182, Candle 138) is not legacy; chance T and rates hold on Abundant");
@@ -1041,7 +1043,7 @@ static void TestWeights365(void)
             if (v % 10 == 3) ownedW = weapons;  // every weapon owned
             guns = (int)(XorShift(&rs) % 4), out = v % 5 == 1;
             memset(&in, 0, sizeof in);
-            in.s = s2, in.tilt = 1, in.owned = guns, in.elig = DropEligOf(s2, guns, ownedW, resident, out);
+            in.s = s2, in.tilt = 1, in.owned = guns, in.elig = DropEligOf(s2, guns, ownedW, resident, out, 0, 1);
             noneSets += !in.elig;
             for (cls = 0; cls < DRC_N; ++cls) {
                 if (!WRun(1 + v % 3, cls, &in, 10000, 0x400u + (unsigned)(v * 8 + cls), &red, why, sizeof why)) {
@@ -1067,7 +1069,7 @@ static void TestWeights365(void)
             const WtMask ownedW = k == 1 ? weapons : 0;
             const int guns = k == 3 ? 0 : 3;
             memset(&in, 0, sizeof in);
-            in.s = s, in.tilt = 1, in.owned = guns, in.elig = DropEligOf(s, guns, ownedW, weapons, k == 2);
+            in.s = s, in.tilt = 1, in.owned = guns, in.elig = DropEligOf(s, guns, ownedW, weapons, k == 2, 0, 1);
             ok = WRun(DROP_NORMAL, DRC_STRONG, &in, 1000000, 0x500u + (unsigned)k, &red, why, sizeof why);
             ok &= !(in.elig >> WEntry("Pistol") & 1u);  // never drops, whatever its share
             if (k == 1 || k == 2) ok &= !(in.elig & weapons) && red > 0;
@@ -1089,7 +1091,7 @@ static void TestWeights365(void)
             if (k == 2) resident &= ~(WT_BIT(WEntry("SteelPipe")) | WT_BIT(WEntry("Knife")) | WT_BIT(WEntry("StunGun")));
             if (k == 3) out = 1;
             memset(&in, 0, sizeof in);
-            in.s = s, in.tilt = 1, in.owned = 3, in.elig = DropEligOf(s, 3, ownedW, resident, out);
+            in.s = s, in.tilt = 1, in.owned = 3, in.elig = DropEligOf(s, 3, ownedW, resident, out, 0, 1);
             memset(seen, 0, sizeof seen);
             for (i = 0; i < 300000; ++i) {
                 DropWtOut o2;
@@ -1116,7 +1118,7 @@ static void TestWeights365(void)
         int n = 0, none = 0;
         WShares(s, k1, r1, 1);
         memset(&in, 0, sizeof in);
-        in.s = s, in.tilt = 1, in.owned = 3, in.elig = DropEligOf(s, 3, 0, weapons, 0);
+        in.s = s, in.tilt = 1, in.owned = 3, in.elig = DropEligOf(s, 3, 0, weapons, 0, 0, 1);
         for (i = 0; i < 100000; ++i) {
             DropWtOut o2;
             n += DropDecideW(DROP_ABUNDANT, DRC_NAMED, WKey((unsigned)i, 0x700u), &in, &o2) != 0;
@@ -1124,7 +1126,7 @@ static void TestWeights365(void)
         }
         ok = !in.elig && n == 0 && none > 0;
         WShares(s, k2, r2, 2);
-        in.s = s, in.owned = DROP_NEED_REVOLVER, in.elig = DropEligOf(s, DROP_NEED_REVOLVER, 0, weapons, 0);
+        in.s = s, in.owned = DROP_NEED_REVOLVER, in.elig = DropEligOf(s, DROP_NEED_REVOLVER, 0, weapons, 0, 0, 1);
         for (i = 0, n = 0; i < 100000; ++i) {
             DropWtOut o2;
             n += DropDecideW(DROP_ABUNDANT, DRC_NAMED, WKey((unsigned)i, 0x701u), &in, &o2) != 0;
@@ -1141,7 +1143,7 @@ static void TestWeights365(void)
         float T;
         WShares(s, keys, ratio, 4);
         memset(&in, 0, sizeof in);
-        in.s = s, in.tilt = 0, in.owned = DROP_NEED_REVOLVER, in.elig = DropEligOf(s, DROP_NEED_REVOLVER, 0, weapons, 0);
+        in.s = s, in.tilt = 0, in.owned = DROP_NEED_REVOLVER, in.elig = DropEligOf(s, DROP_NEED_REVOLVER, 0, weapons, 0, 0, 1);
         T = DropWtMasses(DROP_NORMAL, DRC_WEAK, s, m);
         memset(cnt, 0, sizeof cnt);
         for (i = 0; i < 1000000; ++i) {
@@ -1179,16 +1181,78 @@ static void TestWeights365(void)
     // 10. the menu's grey reasons (DropMenuMask's pure part), first reason wins
     {
         unsigned char wy[WT_N_MAX];
-        WtMask E = DropMaskOf(0, 0, weapons, 0, 1, wy);
-        ok = E == (all & ~neverDrop) && wy[WEntry("Pistol")] == WTW_NEVER_DROPS && wy[WEntry("Bat")] == 0 && wy[WEntry("PistolAmmo")] == 0;
-        E = DropMaskOf(1, DROP_NEED_REVOLVER, WT_BIT(WEntry("Bat")) | WT_BIT(WEntry("Pistol")), weapons & ~WT_BIT(WEntry("Knife")), 0, wy);
-        ok &= wy[WEntry("Pistol")] == WTW_NEVER_DROPS && wy[WEntry("Bat")] == WTW_OWNED && wy[WEntry("PistolAmmo")] == WTW_NEED_PISTOL &&
+        WtMask E = DropMaskOf(0, 0, weapons, 0, 1, 0, 0, wy);  // v3.67 WP367: + noScript 0 (the hook in), pipeOk (ignored at the title)
+        ok = E == (all & ~neverDrop) && wy[WEntry("Pistol")] == WTW_NO_TEXT && wy[WEntry("Torch")] == WTW_NO_TEXT && wy[WEntry("Bat")] == 0 &&
+             wy[WEntry("PistolAmmo")] == 0 && wy[WEntry("Revolver")] == 0 && wy[WEntry("SteelPipe")] == 0;
+        E = DropMaskOf(1, DROP_NEED_REVOLVER, WT_BIT(WEntry("Bat")) | WT_BIT(WEntry("Pistol")), weapons & ~WT_BIT(WEntry("Knife")), 0, 0, 1, wy);
+        ok &= wy[WEntry("Pistol")] == WTW_NO_TEXT && wy[WEntry("Bat")] == WTW_OWNED && wy[WEntry("PistolAmmo")] == WTW_NEED_PISTOL &&
               wy[WEntry("SilverAmmo")] == WTW_NEED_PISTOL && wy[WEntry("RevolverAmmo")] == 0 && wy[WEntry("Knife")] == WTW_NOT_LOADED &&
               wy[WEntry("Driver")] == 0 && (E >> WEntry("Driver") & 1u) && !(E >> WEntry("Knife") & 1u);
-        E = DropMaskOf(1, 0, WT_BIT(WEntry("Bat")), 0, 1, wy);
-        ok &= wy[WEntry("Bat")] == WTW_ONE_WEAPON && wy[WEntry("Pistol")] == WTW_NEVER_DROPS && wy[WEntry("Driver")] == WTW_ONE_WEAPON && wy[WEntry("SteelPipe")] == WTW_ONE_WEAPON &&
+        E = DropMaskOf(1, 0, WT_BIT(WEntry("Bat")), 0, 1, 0, 1, wy);
+        ok &= wy[WEntry("Bat")] == WTW_ONE_WEAPON && wy[WEntry("Pistol")] == WTW_NO_TEXT && wy[WEntry("Driver")] == WTW_ONE_WEAPON && wy[WEntry("SteelPipe")] == WTW_ONE_WEAPON &&
               wy[WEntry("RevolverAmmo")] == WTW_NEED_REVOLVER && wy[WEntry("Drink")] == 0 && !(E & weapons);
-        Check(ok, "menu: the title greys only 'never drops'; in a game: never drops, One Weapon, already yours, needs the pistol / revolver, not loaded (first wins)");
+        Check(ok, "menu: the title greys only 'never drops' (v3.67: no pickup text for the Pistol / Torch); in a game: never drops, One Weapon, already yours, needs the pistol / revolver, not loaded (first wins)");
+    }
+    // 10b. v3.67 WP367: the five weapons the pickup-script hook answers, the Steel Pipe guard, the hook missing
+    {
+        unsigned char wy[WT_N_MAX];
+        static const char *const kHook[5] = { "Revolver", "Spade", "Axe", "Pickaxe", "Chainsaw" };
+        const WtMask res = weapons & ~WT_BIT(WEntry("Spade")) & ~WT_BIT(WEntry("SteelPipe")) & ~WT_BIT(WEntry("Knife")) & ~WT_BIT(WEntry("StunGun"));
+        int k;
+        WtMask E = DropMaskOf(1, 3, 0, res, 0, 0, 1, wy);  // the hook in, a Subway-like room: wp_model.bin resident, the few-room models not
+        ok = 1;
+        for (k = 0; k < 5; ++k) ok &= k == 1 ? wy[WEntry(kHook[k])] == WTW_NOT_LOADED && !(E >> WEntry(kHook[k]) & 1u)
+                                             : !wy[WEntry(kHook[k])] && (E >> WEntry(kHook[k]) & 1u);
+        Check(ok, "v3.67 hook in: the Revolver, Rusty Axe, Pickaxe and Chainsaw may drop (wp_model.bin resident); the Spade only where its model is: 'Its model isn't loaded here.'");
+        E = DropMaskOf(1, 3, 0, weapons, 0, 0, 1, wy);
+        ok = 1;
+        for (k = 0; k < 5; ++k) ok &= !wy[WEntry(kHook[k])] && (E >> WEntry(kHook[k]) & 1u);
+        Check(ok, "v3.67 hook in: where the Spade's model is resident it may drop too");
+        E = DropMaskOf(1, 3, 0, weapons, 0, WtMaskNoScript(0), 1, wy);
+        ok = 1;
+        for (k = 0; k < 5; ++k) ok &= wy[WEntry(kHook[k])] == WTW_NEVER_DROPS && !(E >> WEntry(kHook[k]) & 1u);
+        E = DropMaskOf(0, 0, 0, 0, 0, WtMaskNoScript(0), 1, wy);
+        for (k = 0; k < 5; ++k) ok &= wy[WEntry(kHook[k])] == WTW_NEVER_DROPS;
+        Check(ok, "v3.67 hook missing (fail closed): the five are grey 'No pickup script for it.' at the title and in a game");
+        E = DropMaskOf(1, 3, 0, weapons, 0, 0, 0, wy);
+        ok = wy[WEntry("SteelPipe")] == WTW_PIPE && !(E >> WEntry("SteelPipe") & 1u) && (E >> WEntry("Bat") & 1u) && !wy[WEntry("Knife")];
+        E = DropMaskOf(1, 3, WT_BIT(WEntry("SteelPipe")), weapons, 1, 0, 0, wy);
+        ok &= wy[WEntry("SteelPipe")] == WTW_PIPE;  // (first reason wins: the guard before One Weapon / owned)
+        E = DropMaskOf(1, 3, 0, weapons, 0, 0, 1, wy);
+        ok &= !wy[WEntry("SteelPipe")] && (E >> WEntry("SteelPipe") & 1u);
+        E = DropMaskOf(1, 3, 0, weapons & ~WT_BIT(WEntry("SteelPipe")), 0, 0, 1, wy);
+        ok &= wy[WEntry("SteelPipe")] == WTW_NOT_LOADED;
+        E = DropMaskOf(0, 0, 0, 0, 0, 0, 0, wy);
+        ok &= !wy[WEntry("SteelPipe")];  // (the title: the guard is a game's)
+        Check(ok, "v3.67 Steel Pipe guard: 'Not before Room 302's pipe.' while story flag 0x5EB is clear (first), then as before");
+        // the draw: 100 % on one weapon -> that weapon, or nothing / another band, never a guarded or unanswered one
+        for (k = 0; k < 6; ++k) {
+            const char *key = k < 5 ? kHook[k] : "SteelPipe";
+            unsigned s1[WT_N_SUPPLY];
+            DropWtOut o2;
+            int got = 0, other = 0, none = 0, x;
+            memset(s1, 0, sizeof s1);
+            s1[WEntry(key)] = WT_TOTAL;
+            in.s = s1, in.legacy = 0, in.tilt = 1, in.owned = 3, in.elig = DropEligOf(s1, 3, 0, weapons, 0, 0, 1);
+            for (x = 0; x < 20000; ++x) {
+                const int it = DropDecideW(DROP_NORMAL, DRC_WEAK, (unsigned)x * 2654435761u, &in, &o2);
+                got += it == kWtSupply[WEntry(key)].item, other += it && it != kWtSupply[WEntry(key)].item, none += !it;
+            }
+            ok = got > 0 && !other;
+            in.elig = DropEligOf(s1, 3, 0, weapons, 0, k < 5 ? WtMaskNoScript(0) : 0, k < 5 ? 1 : 0);  // unanswered / the guard on
+            for (x = 0; x < 20000; ++x) ok &= DropDecideW(DROP_NORMAL, DRC_WEAK, (unsigned)x * 2654435761u, &in, &o2) != kWtSupply[WEntry(key)].item;
+            sprintf_s(b, sizeof b, "v3.67 draw: Supply Weights 100 %% %s gives %s (%d of 20000 rolls, nothing else) and never one %s", key,
+                      DropItemName(kWtSupply[WEntry(key)].item), got, k < 5 ? "without the hook's script" : "before Room 302's pipe");
+            Check(ok, b);
+        }
+        // One Weapon games (One Weapon Mode Off): every weapon out, the new ones too
+        E = DropMaskOf(1, 3, 0, weapons, 1, 0, 1, wy);
+        ok = 1;
+        for (k = 0; k < 5; ++k) ok &= wy[WEntry(kHook[k])] == WTW_ONE_WEAPON;
+        Check(ok && !(E & weapons), "v3.67 One Weapon games with One Weapon Mode Off: the five stay out ('Out in One Weapon games.')");
+        E = DropMaskOf(1, 3, WT_BIT(WEntry("Revolver")) | WT_BIT(WEntry("Chainsaw")), weapons, 0, 0, 1, wy);
+        Check(wy[WEntry("Revolver")] == WTW_OWNED && wy[WEntry("Chainsaw")] == WTW_OWNED && (E >> WEntry("Axe") & 1u),
+              "v3.67: an owned Revolver / Chainsaw never drops ('Already yours.')");
     }
     // 11. G-S6: a story ghost the Randomizer retyped rolls the ghosts' class; Walter keeps his
     {
@@ -1269,11 +1333,253 @@ static void TestWeights365(void)
     }
 }
 
+// ---- v3.67 FIX1 (MODES_AUDIT_367 D1): no weapon drop beside a static pickup of the same weapon. Fake room objects laid
+// out as the game's (EventObj 0x50 bytes: +4 task, +0x0C next, +0x22 item, +0x44 unk_44; the task's actor record at
+// task+0x41C: +6 type, +0x0C flags bit 0 enabled), x86 as the dll
+#define F1_N 12
+static unsigned char g_f1Obj[F1_N][0x50], g_f1Task[F1_N][0x420], g_f1Ar[F1_N][0xB0];
+static void F1Obj(int i, int item, int type, int enabled, int runtime)
+{
+    unsigned char *o = g_f1Obj[i], *t = g_f1Task[i], *a = g_f1Ar[i];
+    memset(o, 0, 0x50), memset(t, 0, 0x420), memset(a, 0, 0xB0);
+    *(unsigned char **)(o + 4) = t;
+    *(unsigned char **)(t + 0x41C) = a;
+    *(unsigned short *)(a + 6) = (unsigned short)type;
+    *(int *)(a + 0x0C) = enabled ? 0x11 : 0x10;  // (other flag bits set: only bit 0 counts)
+    *(short *)(o + 0x22) = (short)item;
+    *(short *)(o + 0x44) = (short)(runtime ? 1 : 0);
+    if (runtime) *(unsigned char **)(o + 0x48) = g_rec;
+}
+static const unsigned char *F1Link(int n)  // objects 0..n-1 in a list (the last one's next NULL)
+{
+    int i;
+    for (i = 0; i < n; ++i) *(unsigned char **)(g_f1Obj[i] + 0x0C) = i + 1 < n ? g_f1Obj[i + 1] : NULL;
+    return n ? g_f1Obj[0] : NULL;
+}
+static void TestFix1D1(void)
+{
+    // the 2:1 row's eight weapons (MODES_AUDIT_367 / RESEARCH 2)
+    static const int kRow[8] = { 0x11, 0x12, 0x13, 0x2F, 0x30, 0x31, 0x32, 0x35 };
+    const WtMask weapons = WtMaskWeapons();
+    WtMask m, rowMask = 0;
+    char b[300];
+    int i, k, ok;
+    printf("---- v3.67 FIX1: MODES_AUDIT_367 D1 (a drop beside a static copy of the same weapon)\n");
+    for (i = 0; i < 8; ++i) rowMask |= WT_BIT(WtItemIndex(kRow[i]));
+    // the walk
+    ok = DropStaticWeaponsIn(NULL) == 0 && DropStaticWeaponsIn((const unsigned char *)(size_t)0x1234) == 0;
+    F1Obj(0, 0x35, 4, 1, 0);
+    ok &= DropStaticWeaponsIn(F1Link(1)) == WT_BIT(WEntry("Chainsaw"));
+    Check(ok, "D1 walk: an empty list / a bad head: none; a shown static Chainsaw pickup: the Chainsaw");
+    F1Obj(0, 0x35, 4, 0, 0);
+    ok = DropStaticWeaponsIn(F1Link(1)) == 0;                                  // taken / hidden (the game's enabled bit clear)
+    F1Obj(0, 0x35, 4, 1, 1);
+    ok &= DropStaticWeaponsIn(F1Link(1)) == 0;                                 // a run-time pickup (a drop, 'PD', Gum Head): never
+    F1Obj(0, 0x35, 7, 1, 0);
+    ok &= DropStaticWeaponsIn(F1Link(1)) == 0;                                 // an examine point naming the item: not a pickup
+    F1Obj(0, 0x09, 4, 1, 0);
+    ok &= DropStaticWeaponsIn(F1Link(1)) == 0;                                 // a supply pickup: never (only weapons)
+    F1Obj(0, 0x35, 4, 1, 0);
+    *(unsigned char **)(g_f1Task[0] + 0x41C) = NULL;
+    ok &= DropStaticWeaponsIn(F1Link(1)) == 0;                                 // no actor record
+    *(unsigned char **)(g_f1Obj[0] + 4) = NULL;
+    ok &= DropStaticWeaponsIn(F1Link(1)) == 0;                                 // no task
+    Check(ok, "D1 walk: never a taken / hidden copy, a run-time pickup, another object kind, a supply item, a broken object");
+    // the 2:1 row in game mode 2: 8 shown weapons, a drink, a run-time Axe and a taken Bat among them
+    for (i = 0; i < 8; ++i) F1Obj(i, kRow[i], 4, 1, 0);
+    F1Obj(8, 0x09, 4, 1, 0), F1Obj(9, 0x30, 4, 1, 1), F1Obj(10, 0x14, 4, 0, 0);
+    m = DropStaticWeaponsIn(F1Link(11));
+    ok = m == rowMask;
+    for (i = 0; i < 8; ++i) F1Obj(i, kRow[i], 4, 0, 0);  // mode 0 / the row taken (bits 11..21) / mode 1 after "take one, all go"
+    ok &= DropStaticWeaponsIn(F1Link(11)) == 0;
+    for (i = 0; i < 8; ++i) F1Obj(i, kRow[i], 4, i == 7, 0);  // only the Chainsaw left shown
+    ok &= DropStaticWeaponsIn(F1Link(11)) == WT_BIT(WEntry("Chainsaw"));
+    Check(ok, "D1 walk: the 2:1 row shown (mode 2 / mode 1 On before a take) = its 8 weapons; taken (mode 0, after the take) = none");
+    for (i = 0; i < 3; ++i) F1Obj(i, 0x31, 4, 1, 0);
+    F1Link(3);
+    *(unsigned char **)(g_f1Obj[2] + 0x0C) = g_f1Obj[0];  // a cycle: the guard ends the walk
+    Check(DropStaticWeaponsIn(g_f1Obj[0]) == WT_BIT(WEntry("Pickaxe")), "D1 walk: a looped list ends at the guard (512 objects)");
+    // the draw: 100 % Chainsaw in 2:1 with the row's Chainsaw shown -> never a Chainsaw; without it -> Chainsaws as before
+    {
+        unsigned s1[WT_N_SUPPLY];
+        DropWtIn in;
+        DropWtOut o1, o2;
+        int got = 0, gotHere = 0, x;
+        memset(s1, 0, sizeof s1);
+        memset(&in, 0, sizeof in);
+        s1[WEntry("Chainsaw")] = WT_TOTAL;
+        in.s = s1, in.tilt = 1, in.owned = 3;
+        for (x = 0; x < 20000; ++x) {
+            in.elig = DropEligOf(s1, 3, 0, weapons, 0, 0, 1);
+            got += DropDecideW(DROP_NORMAL, DRC_WEAK, (unsigned)x * 2654435761u, &in, &o1) == 0x35;
+            in.elig = DropEligOf(s1, 3, rowMask, weapons, 0, 0, 1);  // DropSupplyDecide: ownedW |= the room's shown weapons
+            gotHere += DropDecideW(DROP_NORMAL, DRC_WEAK, (unsigned)x * 2654435761u, &in, &o2) == 0x35;
+        }
+        sprintf_s(b, sizeof b, "D1 draw: 100 %% Chainsaw: %d Chainsaws in 20000 rolls elsewhere, %d beside the row's shown Chainsaw", got, gotHere);
+        Check(got > 0 && !gotHere, b);
+    }
+    // every draw that was not a shown weapon is unchanged (other rooms, supply items, other weapons); the legacy path ignores it
+    {
+        unsigned s2[WT_N_SUPPLY];
+        DropWtIn in;
+        int x, same = 1, legacySame = 1, chainsaw = 0, nonWeapon = 0;
+        for (i = 0; i < WT_N_SUPPLY; ++i) s2[i] = kWtLSupply[i];
+        s2[WEntry("Chainsaw")] = 300, s2[WEntry("Axe")] = 300, s2[WEntry("Bat")] = 300;
+        memset(&in, 0, sizeof in);
+        in.s = s2, in.tilt = 1, in.owned = 3;
+        for (x = 0; x < 200000; ++x) {
+            const unsigned key = (unsigned)x * 2654435761u ^ 0x5A5A5A5Au;
+            DropWtOut o1, o2;
+            int a, c;
+            in.legacy = 0;
+            in.elig = DropEligOf(s2, 3, 0, weapons, 0, 0, 1);
+            a = DropDecideW(DROP_NORMAL, DRC_STRONG, key, &in, &o1);
+            in.elig = DropEligOf(s2, 3, WT_BIT(WEntry("Chainsaw")), weapons, 0, 0, 1);
+            c = DropDecideW(DROP_NORMAL, DRC_STRONG, key, &in, &o2);
+            chainsaw += c == 0x35;
+            if (a && DropGroupOf(a) >= 0) same &= c == a, ++nonWeapon;  // (a weapon roll may pick another weapon of the band)
+            in.legacy = 1;  // v3.64's draw never reads elig (and never draws a weapon)
+            in.elig = 0;
+            a = DropDecideW(DROP_NORMAL, DRC_STRONG, key, &in, &o1);
+            in.elig = WT_BIT(WEntry("Chainsaw"));
+            legacySame &= DropDecideW(DROP_NORMAL, DRC_STRONG, key, &in, &o2) == a;
+        }
+        sprintf_s(b, sizeof b, "D1 draw: every supply drop is the same item with the Chainsaw shown (%d compared); "
+                               "never a Chainsaw; v3.64's draw identical", nonWeapon);
+        Check(same && !chainsaw && legacySame && nonWeapon > 1000, b);
+    }
+    // the lying drop's end (DropOwnedClear): only our 'SD' weapon drops whose weapon shows as a static pickup in the room
+    {
+        unsigned char obtained[0x100];
+        const WtMask cs = WT_BIT(WEntry("Chainsaw"));
+        memset(obtained, 0, sizeof obtained);
+        WMakeRec(0x35, DROP_MAGIC, 1);
+        ok = DropWeaponTwinned(g_rec, cs) && !DropWeaponTwinned(g_rec, 0) && !DropWeaponTwinned(g_rec, rowMask & ~cs) &&
+             !DropWeaponStale(g_rec, obtained);
+        *(short *)(g_rec + 2) = 0, *(unsigned *)(g_rec + 0x70) = DropAgeWord(1000u, 1);
+        ok &= DropWeaponTwinned(g_rec, cs);                     // blinking off: still ours
+        WMakeRec(0x35, 0x5044u, 1);
+        ok &= !DropWeaponTwinned(g_rec, cs);                    // W-E's 'PD' record: never
+        WMakeRec(0x35, DROP_MAGIC, 0);
+        ok &= !DropWeaponTwinned(g_rec, cs);                    // a reused slot: never
+        WMakeRec(0x09, DROP_MAGIC, 1);
+        ok &= !DropWeaponTwinned(g_rec, WT_ALL(WT_N_SUPPLY));  // a supply drop: never
+        for (k = 0; k < 8; ++k) {
+            WMakeRec(kRow[k], DROP_MAGIC, 1);
+            ok &= DropWeaponTwinned(g_rec, rowMask) && !DropWeaponTwinned(g_rec, rowMask & ~WT_BIT(WtItemIndex(kRow[k])));
+        }
+        Check(ok, "D1 clear: a lying 'SD' weapon drop with a shown static copy of its weapon ends (blinking too); 'PD', reused "
+                  "slots, supply drops and other weapons never");
+    }
+}
+
+// ---- v3.67 FIX2 (Codex WP367-001): an owned / twinned weapon drop ends at once, whatever the player's distance; it waits
+// only while its own pickup event runs. Fake running events laid out as the game's (EventLink 0x0C: +4 next, +8 inst;
+// EventInst 0xA0: +0x58 type, +0x5C obj, +0x98 the pickup record), x86 as the dll
+static unsigned char g_f2Link[4][0x0C], g_f2Inst[4][0xA0];
+static const unsigned char *F2Run(int n, const int *type, unsigned char *const *obj, unsigned char *const *rec)
+{
+    int i;
+    for (i = 0; i < n; ++i) {
+        memset(g_f2Link[i], 0, 0x0C), memset(g_f2Inst[i], 0, 0xA0);
+        *(unsigned char **)(g_f2Link[i] + 4) = i + 1 < n ? g_f2Link[i + 1] : NULL;
+        *(unsigned char **)(g_f2Link[i] + 8) = g_f2Inst[i];
+        *(short *)(g_f2Inst[i] + 0x58) = (short)type[i];
+        *(unsigned char **)(g_f2Inst[i] + 0x5C) = obj[i];
+        *(unsigned char **)(g_f2Inst[i] + 0x98) = rec[i];
+    }
+    return n ? g_f2Link[0] : NULL;
+}
+static void TestFix2(void)
+{
+    unsigned char obtained[0x100], other[0x80];
+    const WtMask cs = WT_BIT(WEntry("Chainsaw"));
+    const unsigned char *objs, *dropObj, *run;
+    float px = 110.0f, pz = -50.0f, dx, dz;  // the player 10 units from the drop (WMakeRec lies at 100, -50)
+    int t4[2] = { 4, 4 }, ok, run0;
+    unsigned char *o2[2], *r2[2];
+    printf("---- v3.67 FIX2: Codex WP367-001 (an owned weapon's drop ends at once; it waits only for its own pickup event)\n");
+    memset(obtained, 0, sizeof obtained);
+    memset(other, 0, sizeof other);
+    // the 2:1 room: the row's Chainsaw (static, shown) and our Chainsaw drop's object (run-time, record g_rec)
+    WMakeRec(0x35, DROP_MAGIC, 1);
+    dx = *(const float *)(g_rec + 0x10) - px, dz = *(const float *)(g_rec + 0x18) - pz;
+    F1Obj(0, 0x35, 4, 1, 0), F1Obj(1, 0x35, 4, 1, 1);
+    objs = F1Link(2);
+    dropObj = DropRecObjIn(objs, g_rec);
+    ok = dropObj == g_f1Obj[1] && DropRecObjIn(objs, other) == NULL && DropRecObjIn(NULL, g_rec) == NULL;
+    Check(ok, "FIX2: the drop's room object is found by its record (+0x48, run-time objects only); none for another record");
+    // 1. the static copy shown, nobody taking anything: the drop goes at once (FIX1's twin), the player 10 units away
+    run0 = DropEventRunsOn(NULL, dropObj, g_rec);
+    ok = dx * dx + dz * dz < 300.0f * 300.0f && !run0 &&
+         DropOwnedClearDecide(g_rec, obtained, DropStaticWeaponsIn(objs), 1, run0) == DOC_TWIN;
+    // 2. the player takes the row Chainsaw (its event runs: obj = the static object, no record): GIVE sets the obtained byte;
+    //    the drop is not that event's: it goes at once, within 300, while the static copy's prompt is still up
+    o2[0] = g_f1Obj[0], r2[0] = NULL;
+    run = F2Run(1, t4, o2, r2);
+    obtained[0x35] = 1;
+    run0 = DropEventRunsOn(run, dropObj, g_rec);
+    ok &= !run0 && DropOwnedClearDecide(g_rec, obtained, DropStaticWeaponsIn(objs), 1, run0) == DOC_OWNED;
+    ok &= DropOwnedClearDecide(g_rec, obtained, 0, 1, run0) == DOC_OWNED;  // (the row copy hidden now: still owned)
+    // ... and once ended it can no longer be collected: not ours, not active (0x4CF120 disables its object), the record free
+    DropRecClearFields(g_rec);
+    ok &= !DropRecOurs(g_rec) && g_rec[0] == 0 && *(const short *)(g_rec + 2) == 0 &&
+          DropOwnedClearDecide(g_rec, obtained, cs, 1, 0) == DOC_KEEP;
+    Check(ok, "FIX2 regression: player within 300 (10 units), the row Chainsaw taken: the drop ends on the first tick (during the "
+              "row's own prompt), then is no longer ours / active / collectable");
+    // 3. the drop's own prompt is open (its event: obj = its object, record = g_rec): it waits, whatever the distance
+    WMakeRec(0x35, DROP_MAGIC, 1);
+    o2[0] = (unsigned char *)dropObj, r2[0] = g_rec;
+    run = F2Run(1, t4, o2, r2);
+    ok = DropEventRunsOn(run, dropObj, g_rec) && DropOwnedClearDecide(g_rec, obtained, cs, 1, 1) == DOC_WAIT;
+    o2[0] = NULL;  // (found by its record alone: an object the list no longer holds)
+    run = F2Run(1, t4, o2, r2);
+    ok &= DropEventRunsOn(run, NULL, g_rec);
+    o2[0] = g_f1Obj[0], r2[0] = NULL, o2[1] = (unsigned char *)dropObj, r2[1] = g_rec;  // second in the list
+    run = F2Run(2, t4, o2, r2);
+    ok &= DropEventRunsOn(run, dropObj, g_rec);
+    //    answered No: the event ends (the list empties): the drop goes on the next tick
+    ok &= !DropEventRunsOn(NULL, dropObj, g_rec) && DropOwnedClearDecide(g_rec, obtained, cs, 1, 0) == DOC_OWNED;
+    //    answered Yes: the event's own ItemPickupEventTake clears the record: nothing left for us (no second destroy)
+    DropRecClearFields(g_rec);
+    ok &= DropOwnedClearDecide(g_rec, obtained, cs, 1, 0) == DOC_KEEP;
+    Check(ok, "FIX2: its own prompt open = it waits (found by object or record, anywhere in the running list); a No = it goes "
+              "the next tick; a Yes = the event's own take cleared it (we never touch it)");
+    // 4. what never waits / never changes: another type's event naming the record at +0x98 (a 0x60-byte instance), another
+    //    room's drop (no object: ends at once as before), supply drops, other weapons, 'PD' records, a weapon not owned
+    {
+        int t9[1] = { 9 };
+        WMakeRec(0x35, DROP_MAGIC, 1);
+        o2[0] = NULL, r2[0] = g_rec;
+        run = F2Run(1, t9, o2, r2);
+        ok = !DropEventRunsOn(run, dropObj, g_rec);  // (type 9 naming the record at +0x98: no)
+        ok &= DropOwnedClearDecide(g_rec, obtained, 0, 0, 1) == DOC_OWNED;     // not here: never waits
+        WMakeRec(0x09, DROP_MAGIC, 1);
+        obtained[0x09] = 1;
+        ok &= DropOwnedClearDecide(g_rec, obtained, WT_ALL(WT_N_SUPPLY), 1, 0) == DOC_KEEP;  // a supply drop: kept (its fade keeps 300)
+        WMakeRec(0x30, DROP_MAGIC, 1);
+        ok &= DropOwnedClearDecide(g_rec, obtained, cs, 1, 0) == DOC_KEEP;     // an Axe drop: not owned, no Axe shown
+        WMakeRec(0x35, 0x5044u, 1);
+        ok &= DropOwnedClearDecide(g_rec, obtained, cs, 1, 0) == DOC_KEEP;     // W-E's 'PD' Chainsaw: never ours
+        obtained[0x35] = 0;
+        WMakeRec(0x35, DROP_MAGIC, 1);
+        ok &= DropOwnedClearDecide(g_rec, obtained, 0, 1, 0) == DOC_KEEP;      // not owned, no copy shown: it stays
+        o2[0] = g_f1Obj[0], r2[0] = NULL, o2[1] = g_f1Obj[0], r2[1] = NULL;
+        run = F2Run(2, t4, o2, r2);
+        *(unsigned char **)(g_f2Link[1] + 4) = g_f2Link[0];                       // a looped running list: the guard ends it
+        ok &= !DropEventRunsOn(run, dropObj, g_rec);
+        Check(ok, "FIX2: never waits for another event type, another room or a looped list; supply drops, other weapons, 'PD' and "
+                  "unowned weapons are kept as before");
+    }
+}
+
 int main(void)
 {
     char b[256];
     int i;
     TestWeights365();  // v3.65 RZ365D
+    TestFix1D1();      // v3.67 FIX1 (MODES_AUDIT_367 D1)
+    TestFix2();        // v3.67 FIX2 (Codex WP367-001)
     TestLevels338();  // v3.38 DR338
     TestLives();  // v3.33 EN333
     TestGhosts335();  // v3.35 GH335

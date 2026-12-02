@@ -1,4 +1,4 @@
-SH4 Refined v3.66.0 - for Silent Hill 4: The Room, GOG version (v7)
+SH4 Refined v3.67.0 - for Silent Hill 4: The Room, GOG version (v7)
 =======================================================================
 
 INSTALL (5 steps)
@@ -35,7 +35,7 @@ TROUBLESHOOTING
 - Something looks wrong in game: send SH4Refined\SH4Refined.log with your report. Playable Eileen needs v1.26.1
   or later.
 
-winmm.dll md5: 20D4D82AED5B2011B2742672B338DB1F
+winmm.dll md5: FE12953F8FF7931ABCD63B0C6354A20A
 Full instructions: Docs\INSTALL.md. Changes: Docs\CHANGELOG.md. Credits and licenses: Docs\CREDITS.md,
 Docs\THIRD-PARTY-NOTICES.txt.
 
