@@ -2,6 +2,9 @@
 // staging\v365_rando\DESIGN.md section 2 (r3) and every case of its section 10 "weights_sim_test", incl. the r3
 // regression cases (R365-P3-001: exact legacy predicates; the Thief Gum Head split). Cross-checks the entries against
 // rzmon_sim.h kRmTargets and WtHash4 against rando_sim.h RzHash4.
+// v3.68 A368 (staging\v368\STEP01_DESIGN.md section 6): the 0.1 % step's eight tests (TestTap, TestRestore, TestOnOff,
+// TestSmallF, TestRep, TestWhole, TestPress, TestIni368 with v3.67.0's reader test\weights_v367_ref.c) and the Codex design
+// review's W01 (TestCrossW01); TestEdit in tenths.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -286,18 +289,62 @@ static void TestApportion(void)
     }
 }
 
-// ---------------------------------------------------------------- the edit
+// ---------------------------------------------------------------- the edit (v3.68 A368: tenths of a percent)
+// the shown tenths of entry i for the store s under E
+static unsigned ShownOf(const unsigned *s, int n, WtMask E, int i)
+{
+    unsigned e[64], t[64];
+    WtEffective(s, n, E, e);
+    WtShownTenths(e, n, t);
+    return t[i];
+}
+static unsigned EffOf(const unsigned *s, int n, WtMask E, int i)
+{
+    unsigned e[64];
+    WtEffective(s, n, E, e);
+    return e[i];
+}
+static unsigned FOf(const unsigned *s, int n, WtMask E)
+{
+    unsigned F = 0;
+    int j;
+    for (j = 0; j < n; ++j) F += (E >> j & 1u) ? s[j] : 0;
+    return F;
+}
+static int Bits(WtMask m)
+{
+    int c = 0;
+    for (; m; m &= m - 1) ++c;
+    return c;
+}
+static WtMask RandMask(int n) { return (((WtMask)Rnd() << 32) | Rnd()) & WT_ALL(n); }
+// a random store and an E holding i with F >= fMin (E all when `all`); 0 = none found
+static int RandCase(int *list, int *n, int *i, unsigned *s, WtMask *E, int all, unsigned fMin)
+{
+    int tries;
+    for (tries = 0; tries < 200; ++tries) {
+        *list = (int)(Rnd() % 3u), *n = WtListN(*list), *i = (int)(Rnd() % (unsigned)*n);
+        RandStore(s, *n, (int)(Rnd() % 70u));
+        *E = all ? WT_ALL(*n) : RandMask(*n) | WT_BIT(*i);
+        if (FOf(s, *n, *E) >= fMin) return 1;
+    }
+    return 0;
+}
+
 static void TestEdit(void)
 {
     unsigned s[64], ref[64], before[64], e[64], t[64];
     int k, rc;
-    // one press = 100 bp of effective share (E full: F = 10000)
+    // v3.68 A368: one press = the next whole tenth (E full: F = 10000). The Hummer's 654 bp shows 6.6 (Hamilton): 660 would
+    // show 6.6 too, so the step grows to 670 (6.7); the design's "664" was the reference-anchored grid it replaced
     memcpy(s, kWtDefEnemies, sizeof kWtDefEnemies);
     memcpy(ref, s, sizeof kWtDefEnemies);
+    CHECK(ShownOf(s, 21, WT_ALL(21), 0) == 66, "the Hummer's default shows 6.6 %%");
     rc = WtEditStep(s, ref, 21, 0, +1, WT_ALL(21));
-    CHECK(rc == WTE_MOVED && s[0] == 754 && Sum(s, 21) == 10000u, "Hummer +1 point: 754 (%d %u)", rc, s[0]);
+    CHECK(rc == WTE_MOVED && s[0] == 670 && Sum(s, 21) == 10000u && ShownOf(s, 21, WT_ALL(21), 0) == 67 && g_wtEditLast.grow == 2,
+          "Hummer +1 tenth: 670, shown 6.7 (%d %u grow %u)", rc, s[0], g_wtEditLast.grow);
     rc = WtEditStep(s, ref, 21, 0, -1, WT_ALL(21));
-    CHECK(rc == WTE_MOVED && Eq(s, kWtDefEnemies, 21), "and back: the reference exactly");
+    CHECK(rc == WTE_MOVED && Eq(s, kWtDefEnemies, 21) && g_wtEditLast.restored, "and back: the reference exactly");
     // refusals
     CHECK(WtEditStep(s, ref, 21, 8, +1, WT_ALL(21) & ~WT_BIT(8)) == WTE_GREY && Eq(s, kWtDefEnemies, 21), "grey row: refused");
     {
@@ -310,7 +357,7 @@ static void TestEdit(void)
         rc = WtEditStep(one, ref, 21, 4, +1, WT_ALL(21));
         WtEffective(one, 21, WT_ALL(21), e);
         WtShownTenths(e, 21, t);
-        CHECK(rc == WTE_MOVED && one[4] == 100 && one[3] == 9900 && t[4] == 10, "from 0 Right turns it on at 1.0 %% (%u)", one[4]);
+        CHECK(rc == WTE_MOVED && one[4] == 10 && one[3] == 9990 && t[4] == 1, "v3.68: from 0 Right turns it on at 0.1 %% (%u)", one[4]);
         // with E holding only entry 3 (another on entry outside E): still the last of E
         one[3] = 9000, one[7] = 1000, one[4] = 0;
         memcpy(ref, one, sizeof one);
@@ -318,13 +365,13 @@ static void TestEdit(void)
         CHECK(WtEditStep(one, ref, 21, 3, -1, WT_BIT(3) | WT_BIT(7)) == WTE_MOVED, "not last when another on entry is in E");
         CHECK(WtEditStep(s, ref, 21, -1, 1, WT_ALL(21)) == WTE_BAD && WtEditStep(s, ref, 21, 0, 0, WT_ALL(21)) == WTE_BAD, "bad args");
     }
-    // the clamp: others keep >= 1 bp each
+    // the clamp: others keep >= 1 bp each (the stored change at the clamp counts as a move: v3.65's rule)
     {
         unsigned v[5] = { 9990, 3, 3, 4, 0 };
         memcpy(ref, v, sizeof v);
         CHECK(WtEditStep(v, ref, 5, 0, +1, WT_ALL(5)) == WTE_MOVED && v[0] == 9997 && v[1] == 1 && v[2] == 1 && v[3] == 1 && !v[4],
               "Right to the clamp: 9997 / 1 / 1 / 1 / 0 (%u %u %u %u %u)", v[0], v[1], v[2], v[3], v[4]);
-        CHECK(WtEditStep(v, ref, 5, 0, +1, WT_ALL(5)) == WTE_CLAMP, "then clamped");
+        CHECK(WtEditStep(v, ref, 5, 0, +1, WT_ALL(5)) == WTE_CLAMP && g_wtEditLast.edge, "then clamped");
         CHECK(WtEditStep(v, ref, 5, 0, -1, WT_ALL(5)) == WTE_MOVED && Eq(v, ref, 5), "and one step back restores the reference");
     }
     // a small F: the step grows until the shown value moves
@@ -333,13 +380,17 @@ static void TestEdit(void)
         const WtMask E = WT_BIT(1) | WT_BIT(2);
         memcpy(ref, v, sizeof v);
         rc = WtEditStep(v, ref, 6, 1, +1, E);
-        CHECK(rc == WTE_MOVED && v[1] == 4 && v[2] == 1 && v[0] == 4995 && v[3] == 5000, "small F grows (%u %u)", v[1], v[2]);
+        CHECK(rc == WTE_MOVED && v[1] == 4 && v[2] == 1 && v[0] == 4995 && v[3] == 5000, "small F grows (%u %u, grow %u)", v[1], v[2],
+              g_wtEditLast.grow);
     }
-    // 100 000 random edits: sums, outside E untouched, zeros stay zero and on stays on for the other entries
+    // 100 000 random edits of 1 / 5 / 10 / 50 tenths: sums, outside E untouched, zeros stay zero and on stays on for the
+    // others, the shown value never against the press
     for (k = 0; k < 100000; ++k) {
+        static const int kSz[4] = { 1, 5, 10, 50 };
         const int list = (int)(Rnd() % 3u), n = WtListN(list), i = (int)(Rnd() % (unsigned)n);
-        const int pts = (Rnd() & 1u ? 1 : -1) * (Rnd() % 4u ? 1 : 5);
-        WtMask E = (((WtMask)Rnd() << 32) | Rnd()) & WT_ALL(n);
+        const int pts = (Rnd() & 1u ? 1 : -1) * kSz[Rnd() % 4u];
+        WtMask E = RandMask(n);
+        unsigned sh0;
         int j, ok = 1;
         if (Rnd() % 3u == 0) E = WT_ALL(n);
         RandStore(s, n, (int)(Rnd() % 80u));
@@ -349,6 +400,7 @@ static void TestEdit(void)
             for (h = (int)(Rnd() % 6u); h > 0; --h) WtEditStep(s, ref, n, i, pts, E);
         }
         memcpy(before, s, sizeof(unsigned) * (size_t)n);
+        sh0 = (E >> i & 1u) ? ShownOf(s, n, E, i) : 0;
         rc = WtEditStep(s, ref, n, i, pts, E);
         for (j = 0; j < n; ++j) {
             if (!(E >> j & 1u) && s[j] != before[j]) ok = 0;
@@ -357,28 +409,297 @@ static void TestEdit(void)
         }
         if (rc != WTE_MOVED && !Eq(s, before, n)) ok = 0;
         if (!(E >> i & 1u) && rc != WTE_GREY) ok = 0;
+        if (rc == WTE_MOVED && ((int)ShownOf(s, n, E, i) - (int)sh0) * (pts > 0 ? 1 : -1) < 0) ok = 0;
+        if (g_wtEditLast.grow > WT_EDIT_GROW_MAX) ok = 0;
         CHECK(ok && Sum(s, n) == 10000u && rc >= WTE_MOVED && rc <= WTE_CLAMP, "random edit %d (list %d, i %d, rc %d)", k, list, i, rc);
         if (!ok) break;
     }
-    // the reference restore: up u steps and down u steps give the reference exactly (no clamp on the way)
+}
+
+// v3.68 test 1 (STEP01_DESIGN.md section 6): tap exactness. 100 000 one-tenth presses (3 lists, E all and random with
+// F >= 1000 bp, runs of presses from a fresh reference): every WTE_MOVED moves the shown value by exactly +-1 tenth in
+// >= 99.8 % (all of them when E is all), never against the press, never 0 (a stored change at the clamp, v3.65's rule, is
+// counted apart and must show no wrong-way move)
+static void TestTap(void)
+{
+    unsigned s[64], ref[64];
+    long moved[2] = { 0, 0 }, exact[2] = { 0, 0 }, jump[2] = { 0, 0 }, wrong[2] = { 0, 0 }, zero[2] = { 0, 0 }, edge0 = 0, restores = 0;
+    long edits = 0;
+    while (edits < 100000) {
+        int list, n, i, h, presses, all = (int)(Rnd() & 1u), dir = Rnd() & 1u ? 1 : -1;
+        WtMask E;
+        if (!RandCase(&list, &n, &i, s, &E, all, 1000u)) continue;
+        memcpy(ref, s, sizeof(unsigned) * (size_t)n);
+        presses = 1 + (int)(Rnd() % 16u);
+        for (h = 0; h < presses && edits < 100000; ++h, ++edits) {
+            const unsigned sh0 = ShownOf(s, n, E, i);
+            int rc, d;
+            if (Rnd() % 4u == 0) dir = -dir;
+            rc = WtEditStep(s, ref, n, i, dir, E);
+            if (rc != WTE_MOVED) continue;
+            d = ((int)ShownOf(s, n, E, i) - (int)sh0) * dir;
+            restores += g_wtEditLast.restored;
+            if (!d && g_wtEditLast.edge) {
+                ++edge0;
+                continue;
+            }
+            ++moved[all];
+            if (d == 1) ++exact[all];
+            else if (d > 1) {
+                ++jump[all];
+                if (all && jump[all] <= 8) {
+                    unsigned e1[64], t1[64];
+                    WtEffective(s, n, E, e1), WtShownTenths(e1, n, t1);
+                    printf("  tap jump (E all): list %d i %d dir %d %u -> %u (s %u, restored %d, grow %u)\n", list, i, dir, sh0,
+                           t1[i], s[i], g_wtEditLast.restored, g_wtEditLast.grow);
+                    Dump("ref", ref, n), Dump("s", s, n), Dump("shown", t1, n);
+                }
+            }
+            else if (d < 0) ++wrong[all];
+            else ++zero[all];
+        }
+    }
+    printf("  tap: E all %ld moves, %ld exact, %ld jumps; E random %ld moves, %ld exact (%.3f %%), %ld jumps; %ld clamp moves "
+           "with the shown value kept, %ld reference restores\n", moved[1], exact[1], jump[1], moved[0], exact[0],
+           moved[0] ? 100.0 * exact[0] / moved[0] : 0.0, jump[0], edge0, restores);
+    CHECK(moved[1] > 20000 && moved[0] > 20000, "tap: enough moves (%ld / %ld)", moved[1], moved[0]);
+    CHECK(exact[1] == moved[1], "tap, E all: every move exactly 0.1 (%ld of %ld)", exact[1], moved[1]);
+    CHECK(exact[0] * 1000 >= moved[0] * 998, "tap, E random (F >= 10 %%): >= 99.8 %% exactly 0.1 (%ld of %ld)", exact[0], moved[0]);
+    CHECK(!wrong[0] && !wrong[1] && !zero[0] && !zero[1], "tap: never against the press (%ld %ld), never 0 (%ld %ld)", wrong[0],
+          wrong[1], zero[0], zero[1]);
+}
+
+// v3.68 test 2 (restated restore property, STEP01_DESIGN.md section 3 / 7): up u presses (0.1, 1 or 5 %), then down 0.1 %
+// presses until the shown value equals the reference's shown value: s == ref exactly. Both directions, E all / random (any
+// F), 20 000 runs. Must hold in every case.
+static void TestRestore(void)
+{
+    unsigned s[64], ref[64];
+    int k, bad = 0, ran = 0;
+    for (k = 0; k < 20000; ++k) {
+        static const int kSz[6] = { 1, 1, 1, 1, 10, 50 };
+        int list, n, i, h, rc, dir = Rnd() & 1u ? 1 : -1, moved = 0, back = 0, ok = 1;
+        const int u = 1 + (int)(Rnd() % 8u);
+        unsigned shRef;
+        WtMask E;
+        if (!RandCase(&list, &n, &i, s, &E, Rnd() % 3u != 0, 1u)) continue;
+        ++ran;
+        memcpy(ref, s, sizeof(unsigned) * (size_t)n);
+        shRef = ShownOf(ref, n, E, i);
+        for (h = 0; h < u; ++h) {
+            rc = WtEditStep(s, ref, n, i, dir * kSz[Rnd() % 6u], E);
+            if (rc == WTE_MOVED) moved = 1;
+            else break;  // (a clamp, the last one on: the hold stops)
+        }
+        if (!moved) {
+            CHECK(Eq(s, ref, n), "restore %d: nothing moved, nothing changed", k);
+            continue;
+        }
+        do {
+            rc = WtEditStep(s, ref, n, i, -dir, E);
+            if (rc != WTE_MOVED) ok = 0;
+        } while (ok && ShownOf(s, n, E, i) != shRef && ++back < 2000);
+        if (!ok || !Eq(s, ref, n)) {
+            if (++bad <= 5) {
+                printf("  restore %d: list %d i %d dir %d rc %d back %d F %u\n", k, list, i, dir, rc, back, FOf(ref, n, E));
+                Dump("ref", ref, n), Dump("s", s, n);
+            }
+        }
+    }
+    CHECK(!bad && ran > 19000, "restore: back to the reference's shown value = the reference exactly (%d bad of %d)", bad, ran);
+}
+
+// v3.68 test 3: 0 -> Right = 10 bp, 0.1 -> Left = 0, the last on still refuses; on stays on for the others
+static void TestOnOff(void)
+{
+    unsigned s[64], ref[64];
+    int k, bad = 0;
+    for (k = 0; k < 5000; ++k) {
+        const int list = (int)(Rnd() % 3u), n = WtListN(list);
+        int i, j, rc, ok = 1;
+        RandStore(s, n, 50);
+        for (i = 0; i < n && s[i]; ++i) {}
+        if (i == n) continue;
+        memcpy(ref, s, sizeof(unsigned) * (size_t)n);
+        rc = WtEditStep(s, ref, n, i, +1, WT_ALL(n));
+        if (rc != WTE_MOVED || s[i] != 10u || ShownOf(s, n, WT_ALL(n), i) != 1u) ok = 0;
+        for (j = 0; j < n; ++j)
+            if (j != i && (!ref[j]) != (!s[j])) ok = 0;
+        rc = WtEditStep(s, ref, n, i, -1, WT_ALL(n));
+        if (rc != WTE_MOVED || s[i] || !Eq(s, ref, n)) ok = 0;
+        // a fresh 0.1 % entry (its own reference): Left turns it off, the others stay on
+        s[i] = 10;
+        for (j = 0; j < n; ++j)
+            if (j != i && s[j] > 10u) {
+                s[j] -= 10;
+                break;
+            }
+        memcpy(ref, s, sizeof(unsigned) * (size_t)n);
+        rc = WtEditStep(s, ref, n, i, -1, WT_ALL(n));
+        if (rc != WTE_MOVED || s[i]) ok = 0;
+        for (j = 0; j < n; ++j)
+            if (j != i && (!ref[j]) != (!s[j])) ok = 0;
+        if (!ok && ++bad <= 3) Dump("on / off", s, n);
+    }
+    CHECK(!bad, "0 -> Right = 10 bp (0.1 %%), back Left = the reference; 0.1 %% -> Left = 0; the others stay on (%d bad)", bad);
+    {
+        unsigned one[21] = { 0 };
+        one[5] = 10000;
+        memcpy(ref, one, sizeof one);
+        CHECK(WtEditStep(one, ref, 21, 5, -1, WT_ALL(21)) == WTE_LAST && one[5] == 10000, "the last on refuses at 100 %%");
+        memset(one, 0, sizeof one), one[5] = 9990, one[6] = 10;
+        memcpy(ref, one, sizeof one);
+        CHECK(WtEditStep(one, ref, 21, 6, -1, WT_BIT(6)) == WTE_LAST && one[6] == 10, "the last on of E refuses at 0.1 %%");
+    }
+}
+
+// v3.68 test 4: a small eligible share F (2 .. 999 bp: a 0.1 % step cannot exist): every press either moves the shown value
+// in its direction (or makes the stored change at the clamp) or returns CLAMP only at a true edge; the grow loop <= 1000
+static void TestSmallF(void)
+{
+    unsigned s[64], ref[64];
+    int k, bad = 0, presses = 0, clamps = 0;
+    unsigned growMax = 0;
+    for (k = 0; k < 20000; ++k) {
+        const int list = (int)(Rnd() % 3u), n = WtListN(list);
+        const unsigned F = 2u + Rnd() % 998u;
+        unsigned rest = WT_TOTAL - F, left = F;
+        int i, j, h, cnt = 2 + (int)(Rnd() % 4u), dir = Rnd() & 1u ? 1 : -1;
+        WtMask E = 0;
+        // E: cnt entries sharing F (each >= 1 bp, one may be 0), the rest outside E share the remaining 10000 - F
+        memset(s, 0, sizeof s);
+        while (Bits(E) < cnt) E |= WT_BIT(Rnd() % (unsigned)n);
+        for (j = 0; j < n; ++j) {
+            if (!(E >> j & 1u)) continue;
+            --cnt;
+            s[j] = cnt ? (left > (unsigned)cnt ? 1u + Rnd() % (left - (unsigned)cnt) : (left ? 1u : 0u)) : left;
+            if (cnt && Rnd() % 8u == 0 && left > (unsigned)cnt) s[j] = 0;
+            left -= s[j];
+        }
+        for (j = 0; j < n && rest; ++j)
+            if (!(E >> j & 1u)) {
+                const unsigned x = (j == n - 1 || Rnd() % 3u == 0) ? rest : Rnd() % (rest + 1u);
+                s[j] += x, rest -= x;
+            }
+        if (rest) {  // (every entry is in E: put it back on one of E)
+            for (j = 0; j < n && !(E >> j & 1u); ++j) {}
+            s[j] += rest;
+        }
+        if (Sum(s, n) != WT_TOTAL || FOf(s, n, E) >= 1000u) continue;
+        do i = (int)(Rnd() % (unsigned)n); while (!(E >> i & 1u));
+        memcpy(ref, s, sizeof(unsigned) * (size_t)n);
+        for (h = 0; h < 12; ++h, ++presses) {
+            const unsigned sh0 = ShownOf(s, n, E, i), F2 = FOf(s, n, E);
+            unsigned m = 0;
+            int rc, d, ok = 1;
+            if (Rnd() % 4u == 0) dir = -dir;
+            for (j = 0; j < n; ++j) m += j != i && (E >> j & 1u) && s[j];
+            rc = WtEditStep(s, ref, n, i, dir, E);
+            d = ((int)ShownOf(s, n, E, i) - (int)sh0) * dir;
+            if (g_wtEditLast.grow > growMax) growMax = g_wtEditLast.grow;
+            if (rc == WTE_MOVED) {
+                if (d < 0 || (!d && !g_wtEditLast.edge && !g_wtEditLast.restored)) ok = 0;
+            } else if (rc == WTE_CLAMP) {
+                ++clamps;
+                if (!g_wtEditLast.edge || (dir > 0 ? s[i] != F2 - m && EffOf(s, n, E, i) < WT_TOTAL - m : s[i] != 0)) ok = 0;
+            } else if (rc != WTE_LAST) {
+                ok = 0;
+            }
+            if (!ok && ++bad <= 5) {
+                printf("  small F %u: i %d dir %d rc %d d %d edge %d grow %u\n", F2, i, dir, rc, d, g_wtEditLast.edge, g_wtEditLast.grow);
+                Dump("s", s, n);
+            }
+        }
+    }
+    printf("  small F: %d presses, %d clamps, the grow loop at most %u\n", presses, clamps, growMax);
+    CHECK(!bad && presses > 100000 && growMax <= WT_EDIT_GROW_MAX, "small F: a press moves the shown value or clamps at a true edge "
+          "(%d bad), grow <= %u (%u)", bad, WT_EDIT_GROW_MAX, growMax);
+}
+
+// v3.68 test 6: whole-percent rounding: a step of 10 or 50 tenths from x.y lands on a whole percent (E all: the stored
+// share itself), unless it lands on the reference or the clamp
+static void TestWhole(void)
+{
+    unsigned s[64], ref[64];
+    int k, bad = 0, seen = 0, lifted = 0;
     for (k = 0; k < 20000; ++k) {
         const int list = (int)(Rnd() % 3u), n = WtListN(list), i = (int)(Rnd() % (unsigned)n);
-        const int pts = Rnd() & 1u ? 1 : -1, steps = 1 + (int)(Rnd() % 6u);
-        WtMask E = Rnd() % 3u ? WT_ALL(n) : (((WtMask)Rnd() << 32) | Rnd()) & WT_ALL(n);
-        int h, moved = 0, clamp = 0;
-        E |= WT_BIT(i);
+        const int pts = (Rnd() & 1u ? 1 : -1) * (Rnd() & 1u ? 10 : 50);
+        int rc;
         RandStore(s, n, (int)(Rnd() % 60u));
         memcpy(ref, s, sizeof(unsigned) * (size_t)n);
-        for (h = 0; h < steps; ++h) {
-            rc = WtEditStep(s, ref, n, i, pts, E);
-            if (rc == WTE_MOVED) ++moved;
-            else clamp = 1;
+        rc = WtEditStep(s, ref, n, i, pts, WT_ALL(n));
+        if (rc != WTE_MOVED || g_wtEditLast.restored || g_wtEditLast.edge) continue;
+        ++seen;
+        {   // the stored share is a whole percent; so is the shown value, but when a tiny on entry (< 0.05 %) is lifted to
+            // 0.1 % from the largest share and that is entry i (WtShownTenths' rule since v3.65: counted apart)
+            unsigned long long w[64];
+            unsigned e[64], plain[64];
+            int j;
+            WtEffective(s, n, WT_ALL(n), e);
+            for (j = 0; j < n; ++j) w[j] = e[j];
+            WtApportion64(WT_SHOWN_TOTAL, w, n, plain);
+            if (ShownOf(s, n, WT_ALL(n), i) != plain[i]) ++lifted;
+            if (s[i] % 100u || plain[i] % 10u) {
+                if (++bad <= 3) printf("  whole: i %d pts %d -> %u (shown %u)\n", i, pts, s[i], ShownOf(s, n, WT_ALL(n), i));
+            }
         }
-        if (clamp) continue;
-        for (h = 0; h < moved; ++h) WtEditStep(s, ref, n, i, -pts, E);
-        CHECK(Eq(s, ref, n), "restore %d (list %d, i %d, %d x %d)", k, list, i, moved, pts);
-        if (!Eq(s, ref, n)) break;
     }
+    printf("  whole: %d steps of 1 %% / 5 %%, %d shown lower by the tiny entries' 0.1 %% lift\n", seen, lifted);
+    CHECK(!bad && seen > 14000, "a 1 %% / 5 %% step lands on a whole percent (%d bad of %d)", bad, seen);
+    {   // 22.8 % + 1 % = 23.0 %, + 5 % = 27.0 %; 22.8 % - 1 % = 22.0 %, - 5 % = 18.0 %
+        unsigned v[3] = { 2280, 5000, 2720 };
+        memcpy(ref, v, sizeof v);
+        CHECK(WtEditStep(v, ref, 3, 0, +10, WT_ALL(3)) == WTE_MOVED && v[0] == 2300, "22.8 + 1 %% = 23.0 (%u)", v[0]);
+        v[0] = 2280, v[1] = 5000, v[2] = 2720;
+        CHECK(WtEditStep(v, ref, 3, 0, +50, WT_ALL(3)) == WTE_MOVED && v[0] == 2700, "22.8 + 5 %% = 27.0 (%u)", v[0]);
+        v[0] = 2280, v[1] = 5000, v[2] = 2720;
+        CHECK(WtEditStep(v, ref, 3, 0, -10, WT_ALL(3)) == WTE_MOVED && v[0] == 2200, "22.8 - 1 %% = 22.0 (%u)", v[0]);
+        v[0] = 2280, v[1] = 5000, v[2] = 2720;
+        CHECK(WtEditStep(v, ref, 3, 0, -50, WT_ALL(3)) == WTE_MOVED && v[0] == 1800, "22.8 - 5 %% = 18.0 (%u)", v[0]);
+    }
+}
+
+// the Codex design review's W01 (2026-12-02): a non-whole-percent reference (23.4 %) is a stop for the hold's 10- and 50-tenth
+// steps too, up and down, E all and a partial E: the step that would cross it lands on the reference vector exactly; the
+// next step goes on from there
+static void TestCrossW01(void)
+{
+    static const int kSz[2] = { 10, 50 };
+    int part, sz, dir;
+    for (part = 0; part < 2; ++part)
+        for (sz = 0; sz < 2; ++sz)
+            for (dir = -1; dir <= 1; dir += 2) {
+                // the reference: entry 0 at 23.4 % of E's share; part 1: entry 4 (10 %) is out of E
+                unsigned s[5] = { 2106, 3000, 2894, 1000, 1000 }, ref[5];
+                const WtMask E = part ? WT_ALL(5) & ~WT_BIT(4) : WT_ALL(5);
+                unsigned shRef, sh;
+                int h, rc, steps = 0;
+                if (!part) s[0] = 2340, s[1] = 3000, s[2] = 2660, s[3] = 1000, s[4] = 1000;
+                memcpy(ref, s, sizeof s);
+                shRef = ShownOf(ref, 5, E, 0);
+                CHECK(shRef == 234, "W01 %d: the reference shows 23.4 %% (%u)", part, shRef);
+                // 0.6 % away from it on the other side (0.1 % presses): 22.8 % below for a hold up, 24.0 % above for a hold down
+                for (h = 0; h < 6; ++h) WtEditStep(s, ref, 5, 0, -dir, E);
+                sh = ShownOf(s, 5, E, 0);
+                CHECK(sh == (dir > 0 ? 228u : 240u), "W01 %d: the start %u", part, sh);
+                if (dir < 0) {  // start from 24.6 % so that the first 1 % step does not cross (24.6 -> 24.0)
+                    for (h = 0; h < 6; ++h) WtEditStep(s, ref, 5, 0, +1, E);
+                    sh = ShownOf(s, 5, E, 0);
+                }
+                // the hold: steps of 10 / 50 tenths until the reference is reached; no step may pass it
+                do {
+                    rc = WtEditStep(s, ref, 5, 0, dir * kSz[sz], E);
+                    sh = ShownOf(s, 5, E, 0);
+                } while (rc == WTE_MOVED && !g_wtEditLast.restored && (dir > 0 ? sh < shRef : sh > shRef) && ++steps < 20);
+                CHECK(rc == WTE_MOVED && g_wtEditLast.restored && Eq(s, ref, 5), "W01 %d: a %+d-tenth hold %s 23.4 %% lands on the "
+                      "reference exactly (after %d steps, shown %u)", part, dir * kSz[sz], dir > 0 ? "up to" : "down to", steps + 1, sh);
+                // and goes on past it
+                rc = WtEditStep(s, ref, 5, 0, dir * kSz[sz], E);
+                sh = ShownOf(s, 5, E, 0);
+                CHECK(rc == WTE_MOVED && (dir > 0 ? sh > shRef : sh < shRef) && !g_wtEditLast.restored, "W01 %d: the hold goes on "
+                      "past the reference (%u)", part, sh);
+            }
 }
 
 // ---------------------------------------------------------------- the pick
@@ -733,35 +1054,107 @@ static void TestParse(void)
           WtOnOffOfText(NULL) == -1, "OneWeaponWeapons words");
 }
 
-// ---------------------------------------------------------------- the hold repeat at 30 / 60 / 120 / 180 fps
+// ---------------------------------------------------------------- the hold repeat at 30 / 60 / 120 / 180 fps (v3.68 test 5: tenths)
 static void TestRep(void)
 {
     static const unsigned kFps[4] = { 30, 60, 120, 180 };
     WtRep r;
     int f, k;
-    CHECK(WtRepPoints(0) == 1 && WtRepPoints(399) == 1 && WtRepPoints(400) == 2 && WtRepPoints(1199) == 8 && WtRepPoints(1200) == 9 &&
-          WtRepPoints(2399) == 28 && WtRepPoints(2400) == 29 && WtRepPoints(3599) == 67 && WtRepPoints(3600) == 72,
-          "the schedule: 1, +7 (8 / s), +20 (16 / s), +39 (32 / s), then 5 a step");
-    CHECK(WtRepPoints(3787) < 100 && WtRepPoints(3788) >= 100, "0 -> 100 points at 3.79 s");
+    CHECK(WtRepTenths(0) == 1 && WtRepTenths(399) == 1 && WtRepTenths(400) == 2 && WtRepTenths(1199) == 8 && WtRepTenths(1200) == 9 &&
+          WtRepTenths(2399) == 28 && WtRepTenths(2400) == 38 && WtRepTenths(3599) == 418 && WtRepTenths(3600) == 468,
+          "the schedule: 0.1, +0.7 (8 / s), +2.0 (16 / s), +39 x 1 %% (32 / s), then 5 %% a step");
+    CHECK(WtRepTenths(1262) < 10 && WtRepTenths(1263) >= 10, "1.0 %% after a 1.26 s hold (%u)", WtRepTenths(1263));
+    CHECK(WtRepTenths(3943) < 1000 && WtRepTenths(3944) >= 1000, "0 -> 100 %% (1000 tenths) at 3.94 s, <= 3.95 s");
+    for (k = 1; k < 20000; ++k) CHECK(WtRepTenths((unsigned)k) >= WtRepTenths((unsigned)k - 1), "monotone at %d ms", k);
     for (k = 0; k < 4; ++k) {
-        unsigned total = 0, frame, t = 0;
+        unsigned total = 0, frame, t = 0, maxFrame = 0;
         WtRepReset(&r);
         for (frame = 0; t <= 5000u; ++frame) {
+            unsigned d;
             t = (unsigned)((unsigned long long)frame * 1000u / kFps[k]);
-            total += (unsigned)WtRepStep(&r, +1, frame == 0, 7000u + t);
-            if (t == 1200u || t == 2400u || t == 3600u) CHECK(total == WtRepPoints(t), "%u fps at %u ms", kFps[k], t);
+            d = (unsigned)WtRepStep(&r, +1, frame == 0, 7000u + t);
+            total += d;
+            if (d > maxFrame) maxFrame = d;
+            if (t == 1200u || t == 2400u || t == 3600u || t == 5000u) CHECK(total == WtRepTenths(t), "%u fps at %u ms", kFps[k], t);
         }
-        CHECK(total == WtRepPoints(t), "%u fps: %u points after %u ms (%u)", kFps[k], total, t, WtRepPoints(t));
+        CHECK(total == WtRepTenths(t), "%u fps: %u tenths after %u ms (%u)", kFps[k], total, t, WtRepTenths(t));
+        CHECK(maxFrame < WT_REP_FRAME_MAX, "%u fps: at most %u tenths a frame (< the cap %d)", kFps[k], maxFrame, WT_REP_FRAME_MAX);
+    }
+    // the totals at 1.2 / 2.4 / 3.6 / 5 s equal at every frame rate (the frames need not land on those times)
+    {
+        unsigned tot[4][4];
+        static const unsigned kAt[4] = { 1200u, 2400u, 3600u, 5000u };
+        int a;
+        for (k = 0; k < 4; ++k) {
+            unsigned total = 0, frame, t;
+            WtRepReset(&r);
+            for (frame = 0, a = 0; a < 4; ++frame) {
+                t = (unsigned)((unsigned long long)frame * 1000u / kFps[k]);
+                if (t > kAt[a]) {
+                    total += (unsigned)WtRepStep(&r, +1, 0, 7000u + kAt[a]);  // the frame at the checkpoint itself
+                    tot[k][a++] = total;
+                    --frame;
+                    continue;
+                }
+                total += (unsigned)WtRepStep(&r, +1, frame == 0, 7000u + t);
+            }
+        }
+        for (a = 0; a < 4; ++a)
+            CHECK(tot[0][a] == tot[1][a] && tot[1][a] == tot[2][a] && tot[2][a] == tot[3][a] && tot[0][a] == WtRepTenths(kAt[a]),
+                  "30 / 60 / 120 / 180 fps alike at %u ms: %u %u %u %u", kAt[a], tot[0][a], tot[1][a], tot[2][a], tot[3][a]);
     }
     WtRepReset(&r);
     CHECK(WtRepStep(&r, 0, -1, 10) == -1 && WtRepStep(&r, 0, 0, 20) == 0, "a tap steps once");
     CHECK(WtRepStep(&r, -1, 1, 100) == -1 && WtRepStep(&r, -1, 0, 200) == 0 && WtRepStep(&r, -1, 0, 500) == -1, "held Left");
     CHECK(WtRepStep(&r, 1, 1, 600) == 1 && WtRepStep(&r, 1, 0, 700) == 0, "a new direction = a new hold");
     f = WtRepStep(&r, 1, 0, 600 + 5000);
-    CHECK(f == WT_REP_FRAME_MAX, "a hitch gives at most %d (%d)", WT_REP_FRAME_MAX, f);
+    CHECK(f == WT_REP_FRAME_MAX && WT_REP_FRAME_MAX == 250, "a 5 s hitch gives at most %d tenths (%d)", WT_REP_FRAME_MAX, f);
     CHECK(WtRepStep(&r, 0, 0, 6000) == 0 && r.dir == 0, "release resets");
     WtRepReset(&r);
     CHECK(WtRepStep(&r, 1, 1, 0xFFFFFF00u) == 1 && WtRepStep(&r, 1, 0, 0xFFFFFF00u + 400u) == 1, "the clock wraps");
+}
+
+// v3.68 test 7: a press's size without the held directions (0x5542A0 patched by another mod): a pad / key press 1 %, a
+// mouse arrow click 0.1 %; with them both 0.1 % (a pad press is the hold's first step)
+static void TestPress(void)
+{
+    CHECK(WtPressTenths(1, 0) == 1 && WtPressTenths(1, 1) == 1 && WtPressTenths(0, 0) == 10 && WtPressTenths(0, 1) == 1,
+          "press sizes: held ok 1 / 1, without 0x5542A0 pad 10, mouse 1");
+    {   // a pad press of 10 tenths from 6.54 % is v3.67's 1 % step, landing on a whole percent (7.0 %)
+        unsigned s[21], ref[21];
+        memcpy(s, kWtDefEnemies, sizeof s), memcpy(ref, s, sizeof s);
+        CHECK(WtEditStep(s, ref, 21, 0, WtPressTenths(0, 0), WT_ALL(21)) == WTE_MOVED && s[0] == 700, "pad press without 0x5542A0: "
+              "6.54 -> 7.0 %% (%u)", s[0]);
+    }
+}
+
+// v3.68 test 8: the ini. v3.67.0's reader (test\weights_v367_ref.c, its weights_sim.h byte for byte) reads every value v3.68
+// can write: WtFormatValue of every share 0 .. 10000 bp, and whole sections of stores made by 0.1 % edits
+int V367NumOfText(const char *s, unsigned long long *v);
+int V367Parse(int list, const char *sect, unsigned len, unsigned *s);
+static void TestIni368(void)
+{
+    char buf[2048];
+    unsigned bp, s[64], ref[64], s2[64], s3[64];
+    int k, bad = 0, badSect = 0;
+    for (bp = 0; bp <= WT_TOTAL; ++bp) {
+        unsigned long long v = 0, w = 0;
+        WtFormatValue(bp, buf, sizeof buf);
+        if (V367NumOfText(buf, &v) != 1 || v != bp || WtNumOfText(buf, &w) != 1 || w != bp) ++bad;
+    }
+    CHECK(!bad, "v3.67 reads every value 0 .. 100 %% in 0.01 %% that v3.68 writes (%d bad)", bad);
+    for (k = 0; k < 3000; ++k) {
+        const int list = (int)(Rnd() % 3u), n = WtListN(list), i = (int)(Rnd() % (unsigned)n);
+        const WtMask E = Rnd() & 1u ? WT_ALL(n) : RandMask(n) | WT_BIT(i);
+        unsigned o;
+        int h;
+        RandStore(s, n, (int)(Rnd() % 70u));
+        memcpy(ref, s, sizeof(unsigned) * (size_t)n);
+        for (h = 1 + (int)(Rnd() % 30u); h > 0; --h) WtEditStep(s, ref, n, i, (Rnd() & 1u ? 1 : -1) * (Rnd() % 5u ? 1 : 10), E);
+        o = WtFormat(list, s, buf, sizeof buf);
+        if (!o || V367Parse(list, buf, o, s2) != 1 || !Eq(s, s2, n) || WtParse(list, buf, o, s3, NULL) != 1 || !Eq(s, s3, n)) ++badSect;
+    }
+    CHECK(!badSect, "v3.67 reads back every section of 0.1 %% edits exactly (%d bad of 3000)", badSect);
 }
 
 // ---------------------------------------------------------------- masks and reasons
@@ -829,6 +1222,14 @@ int main(void)
     TestShown();
     TestApportion();
     TestEdit();
+    TestTap();       // v3.68 A368 (STEP01_DESIGN.md section 6, tests 1 .. 8; W01)
+    TestRestore();
+    TestOnOff();
+    TestSmallF();
+    TestWhole();
+    TestCrossW01();
+    TestPress();
+    TestIni368();
     TestPick();
     TestLegacy();
     TestReroll();

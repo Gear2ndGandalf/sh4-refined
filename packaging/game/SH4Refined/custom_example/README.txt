@@ -1,0 +1,167 @@
+SH4 Refined - adding your own content (v3.68.0 and later)
+=========================================================
+
+Your own pictures and fonts go in the folder SH4Refined\custom\ in the game folder (the folder with
+SILENT HILL 4.exe). The installer makes it, empty. SH4 Refined only READS it: it never writes, moves or deletes
+anything there (the dump, step 2, goes to SH4Refined\custom_dump\). Updates never touch it, and an uninstall asks
+first (the default answer is No). In the game, Options > Gameplay > Your Content (Off / On) switches all of it off and
+on at once.
+
+What you put there always wins over SH4 Refined's own files, and those win over the game's. If one of your files
+cannot be used, SH4 Refined says why in its log and uses the next one down (a pack below, then its own file, then
+the game's), so a bad file never leaves a black picture.
+A file refused for a passing reason (not enough memory, the MaxMB budget) is tried again the next time the picture or
+texture is loaded. A bad file (its header, size or format) is skipped until you change it.
+
+This folder (custom_example\) is only the how-to. It is replaced by every update. Nothing in it is ever loaded.
+
+
+1. THE FOLDER
+-------------
+SH4Refined\custom\
+    widescreen\        your own full-screen pictures (memos, letters, the title, Options and save screens, Game Over,
+                       the map...): <key>.dds files, see below
+    textures\          any game texture, replaced at the game's own (4:3) shape: <key>.dds files
+    fonts\             menu font sheets: <name>.sh4font (choose them with [Textures] MenuFont=<name>)
+    load_order.txt     optional: which pack wins (see load_order_example.txt next to this file)
+    My Memo Pack\      a PACK: any other folder, with the same widescreen\ / textures\ / fonts\ folders inside
+        pack.txt       optional: name=, author=, version=, url=, description= (shown in the log)
+        widescreen\5b12cc95feadefc9.dds
+    _Old Tests\        a folder whose name starts with "_" is OFF (rename it to switch a pack on or off)
+
+Order, for each picture on its own (never a whole pack at once):
+    1. your loose files (custom\widescreen\, custom\textures\, custom\fonts\)
+    2. the packs named in load_order.txt, top line first ("-Name" turns a pack off)
+    3. the other packs, A..Z
+    4. SH4 Refined's own files (SH4Refined\widescreen\, the [Textures] Folder, SH4Refined\fonts\)
+    5. the game
+Two packs with the same picture: the higher one is used and the log names both.
+
+
+2. FILE NAMES
+-------------
+A picture is named by its KEY: the first 16 hex digits of the MD5 of the game's original picture, for example
+5b12cc95feadefc9 for the white memo "shiromemo". After the key you may add any text:
+    5b12cc95feadefc9.dds
+    5b12cc95feadefc9 - my white memo v2.dds
+Pictures that have SH4 Refined Wide Art may also be named by their stock name: shiromemo.dds.
+A file that is not .dds, or whose name is neither a key nor a stock name, is listed once in the log as ignored.
+
+How to find a picture's key:
+    - the table of the stock names and keys in SH4 Refined's README (on the project's GitHub page, section "Adding
+      your own content"; the README is not in the game folder);
+    - the log (SH4Refined\SH4Refined.log) when the picture is shown in a wide shape:
+          wide art: 5b12cc95feadefc9 (shiromemo) ready ...
+          menus wide: ... no Wide Art (1695c4b0e19b55e9 is not in the pack ...)
+    - the dump (step 4 below) writes the key and the name into every file name;
+    - for world textures (walls, items, posters): [Textures] LogTextures=1 in SH4Refined\SH4Refined.ini writes a log line
+      for every texture the game loads, or use SH4 Texture Studio.
+
+
+3. WIDE ART: THE THREE KINDS
+----------------------------
+A file in widescreen\ is the whole wide picture: the original 4:3 picture in the middle and new art on both sides.
+SH4 Refined looks at the middle part and decides what the file is:
+    LOCKED      (1x files only) the middle is exactly the game's picture: only your sides are new.
+    FILL        the middle is fully transparent (alpha 0 everywhere): the game's own picture is put there when it is
+                loaded. Your file then holds none of the game's pixels: the best way to share your art.
+    OWN CENTRE  anything else: your picture REPLACES the game's one, at every shape. At 4:3 (or with Menu Sides =
+                Black) the middle part of your file is shown instead of the game's picture.
+A 2x file (2732 x 1024) is NEVER "locked": it always replaces the whole picture, middle included. So if you only want
+new sides, keep the file at 1x; paint the middle at 1x or 2x only to replace the memo itself.
+
+Size (for the 512 x 512 pictures, which is all of the memos and menus):
+    - height: 512 (the original's), or 1024 for a 2x file (sharper on big screens). Rows 448 to 511 are never shown.
+    - width: wider than 512 (1024 at 2x). 1366 covers every shape up to 32:9 (2732 at 2x); 683 is enough for 16:9,
+      about 920 for 21:9. The middle 512 columns are always in the exact centre: they start at (width - 512) / 2,
+      column 427 for 1366.
+    - one texel is about 7:6 wide on screen. A drawing made with square pixels must be squeezed to 85.7 % of its width.
+    - at most 32 MB a file; 1x or 2x only.
+
+Format: DDS, uncompressed 32-bit WITH alpha, "B8G8R8A8" (A8R8G8B8), no mipmaps (mipmaps are ignored).
+    Paint.NET: Save As > DDS > "B8G8R8A8 (Linear, A8R8G8B8)", mipmaps off.
+    GIMP: Export As .dds > Compression None, Format RGBA8, Mipmaps none.
+    (The exact menu words differ by version: the file must be 32-bit with alpha, no compression, no mipmaps.)
+    A file saved in RGBA order is swapped on load (the log says so); DXT files are not taken for Wide Art, even where
+    the README table marks a picture "(DXT)": that is the game's own format, your file is still uncompressed 32-bit.
+    Limits: a file wider than 4096 texels is refused; a pack folder name over 63 letters is not read; load_order.txt
+    uses its first 64 lines.
+
+A picture in textures\ (any size, DXT1 / DXT3 / DXT5 or 32-bit, mipmaps allowed) replaces the game's texture at its
+own 4:3 shape. For a picture that has SH4 Refined Wide Art, the stock wide sides are drawn under your replaced
+picture in wide shapes ([Custom] StockSidesUnder=0 gives black sides instead). On the title, Options and Load Game
+backdrops a replaced picture gets black sides in this version.
+If custom\ held no texture and no Wide Art file when the game started (or Your Content was Off then), a file in
+custom\textures\ shows after one restart (the log says so).
+
+
+4. STEP BY STEP: PERFECT END STRANGE PAINTS THE WHITE MEMO
+---------------------------------------------------------
+(1) Find the key. The white memo is "shiromemo", key 5b12cc95feadefc9 (README table).
+
+(2) Get a picture to paint on. Either
+    - copy SH4Refined\widescreen\5b12cc95feadefc9.dds (SH4 Refined's own wide picture, 1366 x 512), or
+    - use the dump: close the game, open SH4Refined\SH4Refined.ini in Notepad and add
+          [Custom]
+          Dump=1
+      start the game and open the memo. SH4Refined\custom_dump\ now holds:
+          5b12cc95feadefc9 shiromemo original.dds   the 4:3 picture (512 x 512)
+          5b12cc95feadefc9 shiromemo template.dds   1366 x 512: transparent sides, the picture in the middle
+          5b12cc95feadefc9 shiromemo wide.dds       a copy of SH4 Refined's own wide picture
+          index.tsv                                 one line per picture: key, name, where, width, height, format,
+                                                    stock wide art (yes / no), template width, stage, room, time
+      Every full-screen picture you open is dumped once per start, at most 256 a start (the title, Options and Load Game
+      backdrops only in a wide shape with Menu Sides = Wide Art). A file that is already there is never overwritten:
+      delete the old dump files before you dump again. Set Dump=0 again when you are done. Nothing is ever written in
+      custom\. (The dump needs Your Content On.)
+
+(3) Paint. Keep the size (1366 x 512).
+    - sides only: paint left and right, keep the middle as it is (LOCKED), or clear the middle to full transparency
+      (FILL: share it without the game's picture);
+    - a new memo: paint the middle too (OWN CENTRE).
+    A 2x file (2732 x 1024, sharper) is never "locked": it always replaces the whole picture, middle included. Keep
+    the middle at 1x if you only want new sides; paint the middle at 1x or 2x to replace the memo itself.
+
+(4) Save as DDS B8G8R8A8, no mipmaps, into
+        SH4Refined\custom\widescreen\5b12cc95feadefc9.dds
+    (or into your pack: SH4Refined\custom\Perfect End Strange Memos\widescreen\5b12cc95feadefc9.dds).
+    The name may also be "shiromemo.dds" or "5b12cc95feadefc9 my memo.dds".
+
+(5) Start the game and open the memo. (If the game is already running: open Options and leave them, which reads
+    SH4Refined\custom\ again, then close the memo and open it again.) Then check SH4Refined\SH4Refined.log for the
+    lines starting with "custom:":
+        custom: SH4Refined\custom\: 1 pack(s) (...) + your own files: 1 Wide Art key(s) ...
+            (at every start and after every re-read)
+        custom: shiromemo (5b12cc95feadefc9) from "your own files" (...): own centre (replaces the picture), 1x, ...
+        custom: Wide Art SH4Refined\custom\widescreen\... (5b12cc95feadefc9) not used: <why>: the next layer is used
+        custom: Wide Art shiromemo (5b12cc95feadefc9): "your own files" used; also in "HD Memos" (...)
+    An own centre shows at 4:3 the next time the picture is loaded (open the memo again). If custom\ held no Wide Art
+    or texture file when the game started, or Your Content was Off then, SH4 Refined cannot yet replace the game's own
+    picture: a memo at 4:3, and everything in custom\textures\, show after one restart (the log says so). Your sides
+    at wide shapes show at once. If you saved the file before starting the game, no restart is needed.
+
+
+5. FONTS
+--------
+Put <name>.sh4font in custom\fonts\ (or a pack's fonts\) and set [Textures] MenuFont=<name> in
+SH4Refined\SH4Refined.ini; the Menu Font row (Options > Interface) then shows "Custom". A sheet is made from any OFL
+font with the tool tools\font\sh4font_make.py in the SH4 Refined download. A sheet in custom\ wins over
+SH4Refined\fonts\ and fonts\ of the same name; a bad one is skipped (logged) and the next one is used. Keep the font's OFL licence text next to the sheet when you share it.
+
+
+6. SWITCHES (SH4Refined\SH4Refined.ini, section [Custom]; only Enabled has an Options row)
+-------------------------------------------------------------------------------------------
+    Enabled=1           0 = no file of custom\ is read (for troubleshooting). Also the row Gameplay > Your Content
+                        (Off / On): it switches at once. With 0 the dump does not run either.
+    Dump=0              1 = write each full-screen picture you open into SH4Refined\custom_dump\ (step 2; needs Enabled=1).
+    MaxMB=256           the custom textures alive at once, in MB (16 .. 1024); past it the stock picture is used.
+    StockSidesUnder=1   0 = black sides beside a picture you replaced through textures\.
+    Folder=             another folder instead of SH4Refined\custom (a path from the game folder, or a full path).
+
+
+7. SHARING A PACK
+-----------------
+Zip your pack folder (for example "Perfect End Strange Memos\" with its widescreen\ and pack.txt). Prefer FILL files
+(a transparent middle): they hold none of the game's pixels. Say which game version it is for (GOG v7 English: another
+language's memo is another picture with another key). Players unzip it into SH4Refined\custom\ and, if they like, list
+it in load_order.txt.

@@ -46,7 +46,7 @@ static int RzIncludeRoomNow(void);     // [Randomizer] IncludeRoom in force: 1 O
 static unsigned RzSpotShareNow(void);  // hidden [Randomizer] WeaponSpotShare: 0..100 (default 50), read only, clamped
 // --- for the menu (W-A: wtrows.inc thunks, look.inc greys, layout.inc sources); Options thread, under GpLock inside
 static int WtShown(int list, int i);       // the shown tenths 0..1000 (one decimal), -1 = grey (not eligible here)
-static int WtEdit(int list, int i, int points);  // a step of `points` on entry i -> WTE_*; points 0 = the hold ended;
+static int WtEdit(int list, int i, int points);  // a step of `points` on entry i -> WTE_*; points 0 = the hold ended (v3.68 A368: in tenths of a percent);
                                                   // i -1 = the cursor left the row / page / Options (settle, forget the ref; list -1 = all)
 static int WtGreyWhy(int list, int i);     // WTW_* (0 = live): RzMenuItemMask / RmMenuEnemyMask / DropMenuMask + the DEPS
 static int WtRoll(int list);               // Roll Weights (WT_ITEMS / WT_ENEMIES): 1 = rolled, 0 = refused

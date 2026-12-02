@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.67.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.68.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.67.0 dll except for its time stamps.
+>   v3.68.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1638,6 +1638,151 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## New in v3.68.0
+
+Finer weight steps on the weight rows, your own content in `SH4Refined\custom\`, and two new Gameplay rows (Your
+Content, Log Detail). Not yet installed or tested in the game.
+
+### Finer weight steps
+#### History line
+- v3.68.0 (weight steps): every weight row (Gameplay > Randomizer > Item Types and Enemy Types, Gameplay > Items >
+  Supply Weights: 89 rows) now moves by **0.1 % a tap** (it was 1 %). Hold Left / Right to speed up: 0.1 % steps for the
+  first 2.4 s, then 1 % steps, and from 3.6 s 5 % steps; 0 % to 100 % still takes about 4 seconds, the same at 30, 60,
+  120 and 180 fps. A fast hold stops on whole percents ("23.0 %", not "22.8 %"). The mouse works the same: a click on an
+  arrow is a tap, holding the button on an arrow speeds up.
+- v3.68.0 (grey reasons): three grey rows say why in plainer words (below).
+
+#### What changes for you
+- A tap moves the shown value by exactly 0.1 %, so the small shipped shares can be set again: the rare Supply Weights
+  (Ampoule, Silver Bullets, Saint Medallion, Sword) ship at 0.1 %, the Item Types weapons at 0.2 %, the story ghosts at
+  0.8 %. With 1 % taps a Right from 0 jumped straight to 1.0 %, ten times the shipped rare share; now it gives 0.1 %.
+- One tap used to be 1 %; now it is 0.1 %. To move 1 %, tap ten times or hold Left / Right for about 1.3 s.
+- Going back to where the row started puts every share of the list back exactly as it was: when the cursor comes to a
+  row, the shares are remembered, and stepping back until the row shows its starting value restores them all (a fast hold
+  passing that value stops on it once).
+- Left from 0.1 % turns an entry off (0 %), Right from 0 % turns it on at 0.1 %. The last entry on still refuses ("At
+  least one must stay above 0 %.").
+- When only a few small entries are allowed in the place you are editing (for example Supply Weights with only the 0.1 %
+  rare items allowed), a 0.1 % step cannot exist; a tap then moves to the next value the list can show (0.2 % to 2.5 %),
+  as before.
+- If another mod has changed the game's held-direction check (0x5542A0), the pad and keys step once a press; that press
+  is 1 % (as in v3.67), the mouse arrows still step 0.1 % and repeat while held. The log says which.
+- Nothing changes in `SH4Refined.ini`: the shares are written as before (percents with up to two decimals), and v3.67
+  reads every value v3.68 writes, so going back to v3.67 keeps your weights.
+
+#### Why the other three % rows keep their steps
+- **Sound > Stereo Width** (10 % steps): the panning tables are whole numbers; 0.1 % of width cannot be heard; v3.67 would
+  read a "50.5" in the ini as a mistake and reset it to 100 %.
+- **Effects > Shadows > Darkness** (25 / 40 / 55 / 70 / 85 / 100 %): six values chosen from your feedback; the darkness is
+  drawn as a 1/255 step (0.39 %), so 0.1 % cannot be drawn.
+- **Gameplay > Combat > Life Steal** (Off / 5 % / 10 %): 0.1 % of the damage you deal is a few hundredths of a health
+  point. Finer Life Steal would be a new choice list, not a smaller step.
+
+#### Grey reasons reworded
+Plainer words for three grey reasons:
+
+| Grey row | v3.67.0 | v3.68.0 |
+|---|---|---|
+| Pistol, Torch (Supply Weights and Item Types) | "No pickup text for it yet." | "No pickup message for it yet." |
+| Steel Pipe, Cutter Knife, Stun Gun, Spade (Item Types) | "Its model loads in few rooms." | "Its model is in too few rooms." |
+| Steel Pipe before Room 302's bathroom pipe (Supply Weights and Item Types) | "Not before Room 302's pipe." | "Not before the bathroom pipe." |
+
+#### Known limits
+- Not yet tested in the game: the feel of the hold at 30 / 60 / 120 / 180 fps and with the mouse is the game's to show.
+- With a tiny entry on (under 0.05 %, shown as 0.1 %), the list takes that 0.1 % from its largest share, so the largest
+  row can show 0.1 to 0.3 % less than a whole percent after a fast hold (as in v3.65 to v3.67).
+
+### Your own content
+#### History line
+- v3.68.0 (your own content): pictures and fonts you add in `SH4Refined\custom\` always win over SH4 Refined's own files
+  and the game's, and updates never touch them. Loose files there are the top layer; every other folder is a pack
+  (`load_order.txt` sets which pack wins, a folder starting with `_` is off, `pack.txt` names it in the log). Wide Art
+  files there may keep the game's picture in the middle (sides only, 1x), leave the middle transparent (the game's picture
+  is put in: share without the game's own pixels) or paint a new middle (your picture replaces the game's at every
+  shape, 4:3 too). 2x files (2732 x 1024) for sharper pictures; a 2x file always replaces the whole picture, middle
+  included. `custom\textures\` replaces any game texture (also with
+  `[Textures] Pack=0`), with the game's stock wide sides kept under a replaced memo. `custom\fonts\` sheets come before
+  SH4 Refined's. Leaving Options reads the folder again (an edited memo shows when you open it again). The hidden
+  `[Custom] Dump=1` writes each picture you open, a paint template and SH4 Refined's wide picture into
+  `SH4Refined\custom_dump\`. A bad file is skipped (the log says why) and the next one down is used. The how-to:
+  "Adding your own content" below and `SH4Refined\custom_example\README.txt`.
+
+#### The installer
+- `SH4Refined\custom\`, `custom_dump\`, `widescreen_dump\` and `diag\` are protected: no package row may name them.
+  Install and update make an empty `custom\` and say what is in it; uninstall asks about your own content, the dumps and
+  `diag\` (default No) and never follows a junction there. The how-to ships as `SH4Refined\custom_example\` (text only).
+- No new game-exe byte.
+
+#### Settings (`[Custom] Enabled` is the row Gameplay > Your Content: "Two new Gameplay rows" below; the others hidden, ini only)
+| Key | Default | What |
+|---|---|---|
+| `[Custom] Enabled` | 1 | Options: Gameplay > Your Content. 0 = no file of `SH4Refined\custom\` is read, and the dump stops too. The row switches at once; an edit of the file is read again at every Options exit. |
+| `[Custom] Dump` | 0 | 1 = (with Your Content On) each full-screen picture you open is written once a start to `SH4Refined\custom_dump\` (original, template, SH4 Refined's wide picture, `index.tsv`). |
+| `[Custom] MaxMB` | 256 | Custom textures alive at once (MB, 16 .. 1024): Wide Art pictures and bank textures made from `custom\` while the game holds them (a texture the game releases leaves the count; an Options exit does not reset it). Past it the next layer (SH4 Refined's or the game's picture) is used this time (logged) and the file is tried again at its next load. |
+| `[Custom] StockSidesUnder` | 1 | 0 = black sides beside a picture replaced through `textures\` (1 = SH4 Refined's wide sides under it). |
+| `[Custom] Folder` | `SH4Refined\custom` | Another folder (relative to the game folder, or a full path). |
+
+#### Known limits
+- Not yet tested in the game. What only the game can show: a memo replaced at 4:3 / 16:9 / 21:9, a pack order
+  conflict, the re-read at the Options exit, the dump.
+- An own-centre picture replaces the game's 4:3 picture the next time the game loads that picture (a memo: when it is
+  opened again). If `custom\` held no texture or Wide Art file at the start, or Your Content was Off at the start, the
+  texture hooks are not in place: the 4:3 part and `custom\textures\` need one restart (the log says which); custom Wide
+  Art at wide shapes works at once. With Your Content Off and `[Textures] Pack=0` the hooks hash nothing (no cost per
+  texture).
+- A file refused for itself (its header, size, format or shape) is skipped until you change the file. A refusal
+  for the moment (past `[Custom] MaxMB`, out of memory, the texture could not be made, the file could not be read) only
+  skips it this time: it is tried again at the picture's or texture's next load. A Wide Art file refused for its wide
+  picture can still give the 4:3 picture, and the other way round.
+- Windows' 260-character path limit: a custom folder, pack or file whose full path is longer than 260 characters is
+  skipped (the log says "custom: <name>: the path is longer than Windows' 260 characters: skipped", once per name) and
+  the rest still loads. Use a shorter pack or file name (or a shorter `[Custom] Folder`). Long-path names are not read.
+- `[Custom] MaxMB` counts every custom texture alive. If SH4 Refined cannot get memory to keep track of one more, no more
+  custom bank textures are made until it can (logged; the stock art shows), so the cap holds. The Route C table (the stock
+  sides under a replaced picture) holds 1024 live replaced textures; past that the oldest lose their sides (logged once).
+- Textures already in a room stay until the game loads them again (a room entered again). Custom textures are always
+  handled by SH4 Refined's texture manager (`[Textures] Pool=1` only applies to the `[Textures] Folder`).
+- The title / Options / Load Game backdrops with a picture replaced through `textures\` get black sides (SH4 Refined's
+  wide sides under them are built for sprites only: memos, letters, the map, Game Over ...).
+- Wide Art files must be uncompressed 32-bit with alpha (DXT is not taken for Wide Art); `pack.tsv` (another centre
+  position) is not read yet: the middle is always at (width - original) / 2. A `names.tsv` of names for pictures
+  without stock Wide Art is not shipped: those are named by key only.
+- The `[Textures] Folder` (HD pack) is still listed once at the first texture load; only `custom\` is read again at the
+  Options exit.
+- A Load Game also re-reads `custom\` (the same game call as the Options exit).
+
+### Two new Gameplay rows
+#### History line
+- v3.68.0 (two Gameplay rows): Gameplay gets two rows after Blood Colour, before About, **Your Content** Off / **On** (`[Custom] Enabled`: your own pictures, textures and fonts in `SH4Refined\custom\`
+  on or off) and **Log Detail** Normal / **Detailed** / Every Step / Deep (`[Log] Level` 1 .. 4, a hidden key until now:
+  how much the log records, for bug reports). Both switch at once. Gameplay now holds 11 rows, the most a page holds.
+
+#### The rows
+| Row | Values (default bold) | Line of each value | ini |
+|---|---|---|---|
+| Your Content | Off / **On** | "Off: only Refined's and the game's files." / "On: your files win over Refined's and the game's." | `[Custom] Enabled` 0 / 1 |
+| Log Detail | Normal / **Detailed** / Every Step / Deep | "Normal: the main events only." / "Detailed: more on what each feature does." / "Every Step: each decision; a much larger log." / "Deep: also samples each second; for bug hunts." | `[Log] Level` 1 / 2 / 3 / 4 |
+
+#### What happens when you switch
+- **Your Content Off**: from that moment no file of `SH4Refined\custom\` is used for anything new; at the next frame the
+  folder's list is emptied, custom Wide Art pictures go back to SH4 Refined's (or the game's) and the menu font is read
+  again from SH4 Refined's fonts. Textures the game already made from `custom\textures\` (or an own-centre memo at 4:3)
+  stay until the game loads them again: open the memo again, or enter the room again.
+- **Your Content On**: `custom\` is read again at the next frame; Wide Art and the font use it at once, textures from the
+  game's next load of them. If `custom\` held no texture or Wide Art file when the game started, or Your Content was Off
+  when the game started, the texture hooks are not in place: custom textures and own-centre pictures at 4:3 need one
+  restart (the log says which).
+- **Log Detail**: the new level holds from the next log line (Every Step and Deep: the 128 MB cap, every rate limit x10,
+  the Randomizer's per-draw lines; Deep also the per-second samples). The log says `log: level N (...; was M; Options,
+  live)`. `[Log] Keep` (how many sessions' logs are kept, default 8) stays an ini key, not a row.
+- Both are written to `SH4Refined.ini` at once, and "No" when you leave Options puts both back. A new `SH4Refined.ini`
+  lists `[Custom] Enabled` and `[Log] Level` with their comments. If the file cannot be written, the row's value holds
+  until the game closes (the log says so).
+
+#### Known limits
+- Not tested in the game: the two rows drawn, a switch while a custom memo or the Options backdrop shows (a frame or two
+  of black sides while its art is read again), the menu font read again after a switch.
+
 ## New in v3.67.0
 
 More weapons can be given a chance in Supply Weights and Item Types. Not yet installed or tested in the game.
@@ -2877,6 +3022,9 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Powers > | opens **Gameplay > Powers** | | Option 5 > Special |
 | Randomizer > | opens **Gameplay > Randomizer** | | Option 5 > Randomizer |
 | Blood Colour | **Red**, Green, Purple, Yellow, Orange, Pink, Blue, Cyan, White, Black | cfg+0x13 | Option 3 > Blood Colour |
+| Your Content | Off, **On** | [Custom] Enabled | (new in v3.68.0; a hidden key before) |
+| Log Detail | Normal, **Detailed**, Every Step, Deep | [Log] Level (1 .. 4) | (new in v3.68.0; a hidden key since v3.33.0) |
+| About | (none: the version and the QA testers) | | (new in v3.66.0) |
 | Exit | | | the game's Exit |
 
 #### Gameplay > Player
@@ -3166,7 +3314,7 @@ The seed is drawn in small type under the page's description (`[Randomizer] Seed
 | Walter | 0.0 % .. 100.0 %, one decimal (shipped **0.8 %**) | [RandomizerEnemies] Walter | (new in v3.65.0) |
 | Back | | | "Back to Enemy Types." |
 
-A weight row: Left / Right step it, holding speeds up (the same at every frame rate); the other shares on the list move with it so the list sums to 100 %. A grey weight shows 0 % and says why first (owned weapons, One Weapon games with One Weapon Mode Off, not found in this world, no pickup text or script, its model not loaded; v3.67.0: the Steel Pipe before Room 302's pipe). The shares are kept in the ini as percents (any other non-negative numbers read as ratios).
+A weight row: a tap of Left / Right moves the shown share by 0.1 % (v3.68.0; 1 % before), and holding speeds up: 0.1 % steps for the first 2.4 s, then 1 % steps, and 5 % steps from 3.6 s (0 to 100 % in about 4 s, the same at every frame rate; a click or a held button on the mouse arrows the same); the other shares on the list move with it so the list sums to 100 %. A grey weight shows 0 % and says why first, for example "Already yours." (an owned weapon), "Out in One Weapon games." (One Weapon Mode Off), "Not found in this world.", "No pickup message for it yet." / "No pickup script for it.", "Its model is in too few rooms." / "Its model isn't loaded here.", and for the Steel Pipe before Room 302's bathroom pipe "Not before the bathroom pipe." (v3.68.0 words). The shares are kept in the ini as percents (any other non-negative numbers read as ratios).
 
 ### Old name -> new name (v3.64.0)
 
@@ -3840,6 +3988,130 @@ layout plan's copy of these changes: `staging/v358_feedback/merge358_tools/LAYOU
 The settings table (`## Settings`) keeps its keys; only the "(Options > ...)" paths in its descriptions change, by the
 old -> new table above (for example `[Gameplay] MoveSpeed`: "Options > Gameplay > Player > Move Speed").
 
+## Adding your own content
+
+(v3.68.0) Your own pictures and fonts go in `SH4Refined\custom\` in the game folder. The installer makes it, empty.
+SH4 Refined only reads it (never a write, a move or a delete; the dump goes to `SH4Refined\custom_dump\`); updates never touch it; an uninstall asks first (default
+No). The same how-to is shipped as `SH4Refined\custom_example\README.txt` (with `load_order_example.txt`).
+
+### The folder and the order
+```
+SH4Refined\custom\
+  widescreen\  textures\  fonts\     your own loose files: the TOP layer
+  load_order.txt                     optional: pack folder names, top line wins; "-Name" = off; "#" = a note
+  Perfect End Strange Memos\         a pack = any other folder, with the same kind folders inside
+    pack.txt                         optional: name=, author=, version=, url=, description= (logged)
+    widescreen\5b12cc95feadefc9.dds
+  _Old Experiments\                  a folder starting with "_" is off
+```
+For each picture on its own: your loose files, then the packs in `load_order.txt` order, then the other packs A..Z, then
+SH4 Refined's own files, then the game. A file that cannot be used is logged once and the next one down is used (every
+file a picture has is a fallback, however many). Two
+layers with the same picture: the higher one is used, the log names both. `widescreen`, `textures`, `fonts`, `presets`
+and `preview` are kind names, never packs; one level of packs (no packs inside packs); at most 31 packs.
+
+### Names
+`<16 hex digits of the key>[any text].dds` (`5b12cc95feadefc9 - my memo v2.dds`), or a stock name below
+(`shiromemo.dds`). The key is the first 16 hex digits of the MD5 of the game's original picture as stored in its bank, the
+same key as `[Textures] Pack` and SH4 Texture Studio. Find it in the table below, in the log (`wide art: <key> (<name>)
+ready`, or `menus wide: ... no Wide Art (<key> is not in the pack ...)`), in the dump's file names, or for world textures
+with `[Textures] LogTextures=1`.
+
+### Wide Art files (`widescreen\`): three kinds, found from the middle
+| Middle of the file | Kind | What you see |
+|---|---|---|
+| exactly the game's picture (1x files only) | **locked** | your sides, the game's picture |
+| fully transparent (alpha 0) | **fill** | your sides; the game's picture is put in at load (the file holds none of the game's own pixels: best for sharing) |
+| anything else | **own centre** | your picture replaces the game's at every shape: wide shapes draw your whole file, 4:3 (and Menu Sides = Black) shows its middle; a 2x file is always this kind, because a 2x file never counts as locked |
+
+- Size for a 512 x 512 picture (every memo and menu): height 512 (or 1024 for 2x), width over 512 (1024 at 2x). 1366
+  covers every shape up to 32:9; 683 is enough for 16:9, about 920 for 21:9. The middle 512 columns start at
+  (width - 512) / 2 (427 for 1366). Rows 448..511 are never shown. One texel is about 7 : 6 wide on screen: a
+  square-pixel drawing must be squeezed to 85.7 % width.
+- DDS, uncompressed B8G8R8A8 (32-bit with alpha), no mipmaps (they are ignored). A file in RGBA order is swapped on load.
+  At most 32 MB a file, 1x or 2x. A 2x file always replaces the whole picture, middle included: keep the middle at 1x
+  if you only want new sides.
+- `textures\<key>.dds` (DXT1 / 3 / 5 or 32-bit, any size, mipmaps) replaces a texture at its own shape. A replaced memo
+  keeps SH4 Refined's wide sides under it in wide shapes (`[Custom] StockSidesUnder=0`: black); the title / Options /
+  Load Game backdrops get black sides beside a replaced picture.
+- `fonts\<name>.sh4font` with `[Textures] MenuFont=<name>` (the row shows "Custom"); keep the OFL licence text with it.
+
+### The memo, step by step (Perfect End Strange's white memo)
+1. The white memo is `shiromemo`, key `5b12cc95feadefc9`.
+2. Copy `SH4Refined\widescreen\5b12cc95feadefc9.dds` (1366 x 512), or set `[Custom] Dump=1`, open the memo, and take
+   `SH4Refined\custom_dump\5b12cc95feadefc9 shiromemo template.dds` (transparent sides, the memo in the middle; also
+   `... original.dds`, `... wide.dds` and `index.tsv`, which lists key, name, where, width, height, format, stock wide
+   art, template width, stage, room and time). A dump file that is already there is never replaced: delete the old
+   dump before you dump again. At most 256 pictures a start, none over 1024 x 1024. Set `Dump=0` again afterwards.
+3. Paint, keeping the size (1366 x 512, or 2732 x 1024 for 2x). At 1x: the sides only (keep the middle as it is), or
+   the middle too (your own memo), or clear the middle (fill: share it without the game's picture). A 2x file always
+   replaces the whole picture, middle included: keep the middle at 1x if you only want new sides, and paint the middle
+   at 1x or 2x to replace the memo itself.
+4. Save as DDS B8G8R8A8, no mipmaps, as `SH4Refined\custom\widescreen\5b12cc95feadefc9.dds` (or in your pack's
+   `widescreen\`).
+5. Start the game, or open Options and leave them (the folder is read again), and open the memo (open it again if it was
+   already shown). If `custom\` held no Wide Art or texture file when the game started, or Your Content was Off then,
+   a memo at 4:3 and everything in `custom\textures\` show after one restart (the log says so); your sides at wide shapes
+   show at once. `SH4Refined.log`'s
+   `custom:` lines say what was used (`custom: shiromemo (5b12cc95feadefc9) from "your own files" ...: own centre ...`),
+   what was not and why (`... not used: <why>: the next layer is used`) and any conflict.
+
+### Stock names and keys (the 45 pictures with SH4 Refined Wide Art, GOG v7 English)
+| Name (stock file name) | Key | Notes |
+|---|---|---|
+| `1stlet` | `41c351b3b55b9117` | memo / letter / document |
+| `barmem` | `446280f9c1ab8428` | memo / letter / document |
+| `bookred` | `1fddfbba9e9c17f2` | memo / letter / document |
+| `childenv` | `190526e8b8fbd660` | memo / letter / document |
+| `codepad_dark_mz38` | `6add275928449ed8` | dark code pad (DXT) |
+| `codepad_mz38` | `1fc591bab1830da6` | code pad (DXT) |
+| `cordmz` | `9c4aa3cee7cc87d6` | see-through memo |
+| `dial` | `640c9d93a2a1b177` | memo / letter / document |
+| `dialred` | `1ece3de0268f2ebd` | memo / letter / document |
+| `dialred2` | `3f6ea19c2866a115` | memo / letter / document |
+| `dialred3` | `a443b9fff435098f` | memo / letter / document |
+| `dokubou` | `026d01cc2ea7c148` | memo / letter / document |
+| `gameover` | `da5dd1a1a982c2a1` | Game Over |
+| `hiseki` | `e5e694dbe35cf7d9` | memo / letter / document |
+| `itembox` | `f614bc9374f7a0cc` | item box |
+| `keypad_bd14` | `f4e1ef245d604db6` | key pad (DXT) |
+| `kirehashi` | `87d120e937526318` | memo / letter / document |
+| `konami0` | `5396e96e8727de1e` | opening logo |
+| `konami1` | `1246170dd37e9d43` | opening logo |
+| `kyoten` | `fbd19506b28aeb9d` | memo / letter / document |
+| `letjos` | `c0743f7fb14ba7f3` | memo / letter / document |
+| `lovlet` | `b7ca63cb0e36aed6` | memo / letter / document |
+| `map_bg` | `2fa80955ef5651ca` | the map paper (DXT) |
+| `mzrepo` | `b1170f658aec8bde` | memo / letter / document |
+| `nursemem` | `cd6acfd388daa9f8` | memo / letter / document |
+| `omoide` | `31b5de942610c6d9` | memo / letter / document |
+| `option` | `a42d8d319a17db0b` | Options backdrop |
+| `papa` | `9ce5f93718860947` | memo / letter / document |
+| `pict` | `7ff16dc692987dc2` | memo / letter / document |
+| `redenv` | `c9ad9179cf791127` | memo / letter / document |
+| `redscp` | `5216266445d7bbf3` | memo / letter / document |
+| `redscp2` | `54abc43c46c18118` | memo / letter / document |
+| `rinjin` | `e691568cc26b5065` | see-through slab |
+| `save` | `dc61497f877c08b4` | Load Game / save screen |
+| `shiromemo` | `5b12cc95feadefc9` | memo / letter / document |
+| `shirt` | `ea82b058503c1989` | memo / letter / document |
+| `spdial` | `88b8a59ddb8b41e2` | memo / letter / document |
+| `spdial2` | `26f9931edc6fabe5` | memo / letter / document |
+| `spmem` | `72b4c931b1ffc7f5` | memo / letter / document |
+| `spscp` | `37643f9d43623395` | memo / letter / document |
+| `title` | `038ac0584929d18d` | title screen |
+| `town` | `733831c44ecf6d2b` | memo / letter / document |
+| `tray` | `40858121974fd14c` | Scrap Book tray (DXT) |
+| `wish` | `1c4a648d7cd723b7` | memo / letter / document |
+| `yakememo` | `ba5786392bc3cab5` | memo / letter / document |
+
+(DXT) is the game's own format for that picture; your Wide Art file must still be uncompressed 32-bit. A Wide Art file
+wider than 4096 texels is refused; at most 256 custom keys without SH4 Refined art; a pack folder name over 63 letters
+is not read; `load_order.txt` uses its first 64 lines.
+
+Other full-screen pictures (the results screen `1695c4b0e19b55e9`, the opening collage `d9428796adc73226`, ...) take
+custom Wide Art too, named by key; the dump's `index.tsv` lists every picture you open.
+
 ## Install
 
 Close the game, then copy `winmm.dll` into the game folder (the folder with `SILENT HILL 4.exe`, for example
@@ -4036,6 +4308,8 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Window] HudWidth` | 4:3 | Options: Interface > HUD Width (v3.63.0, HW363): where the health gauge and charge, Room 302's eye and the curse rings sit in wide shapes: 4:3 (the 4:3 middle, as before), 16:9 (the edges of a centred 16:9 box) or Full (the screen's edges). The item belt, text and subtitles stay centred. Also 0 / 1 / 2, 43, 169. Needs Menus43. |
 | `[Window] WideSidesV` | (written) 363 | v3.63.0, hidden marker: written once by v3.63; before it, Ambient in MenuSides / CutsceneSides (v3.62's own default) moves to WideArt / Black with a log line; after it, Ambient is kept. |
 | `[Window] WideArtFolder` | (absent) SH4Refined\widescreen | v3.63.0, hidden (WA363): the Wide Art pack's folder, relative to the game folder or a full path. |
+| `[Custom] Enabled` | 1 | Options: Gameplay > Your Content (v3.68.0): 1 = your own content in `SH4Refined\custom\` wins over SH4 Refined's files and the game's; 0 = none of it is read. The row switches at once (every custom lookup off, the folder read again at the next frame; textures already made stay until the game loads them again); an edit of the file is read again at every Options exit. See "Adding your own content". |
+| `[Custom] Dump` / `MaxMB` / `StockSidesUnder` / `Folder` | (absent) 0 / 256 / 1 / SH4Refined\custom | v3.68.0, hidden: the dump to `SH4Refined\custom_dump\`; the custom textures' MB alive at once (16 .. 1024); SH4 Refined's wide sides under a picture replaced through `textures\` (0 = black); another folder. See "Adding your own content". |
 | `[Window] WideArtClip` | (absent) 1 | v3.63.0, hidden (WA363): 1 = while Wide Art shows, the menu is clipped to its 4:3 box (nothing drawn past it shows over the art); 0 = no clip (the fallback if menu text goes missing with Wide Art). |
 | `[Window] MenuBackdrop` | (absent) Sides | v3.62.0, hidden: the title / Options / Button Config background: Sides = 4:3 with MenuSides' sides; Stretch = v3.61's full-width stretch. Also 1 / 0. |
 | `[Window] WindowViewPan` | (absent) Stretch | v3.62.0, hidden (v3.63.0 WP363: Stretch the new default): Stretch = Room 302's window look-out pans the stock +-1 at every shape, the frame drawn wider (only the glass's plain middle) so one post sits at each screen edge at the pan ends; Full = v3.62's look (the frame's post drawn on beyond its end); Frame = v3.61's pan held inside the frame. Also 2 / 1 / 0. Needs WindowViewWide=1 and Menus43=1. |
@@ -4072,6 +4346,7 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Graphics] EffectBudgetHighRate` | (absent) 1 | v3.56.0, hidden: the effect budget's high frame-rate rules at 120 fps and more (late from 1.06 x the frame, the spark levels first, tested steps when the powers' cost is not measurable). 0 = v3.55's rules at every rate. |
 | `[Graphics] EffectBudgetQuick` | (absent) 1 | v3.58.0, hidden: 1 = two or more powers starting within a second at a high frame rate take the effect budget's start step (the deepest level at once, one level back each 0.5 s while frames hold), far-late frames step 0.25 s apart, and the rate guard judges the last 1 s while the budget has nothing left to shed; 0 = v3.56's budget and rate guard (no start step, no quick step, the guard's 3 s windows only). |
 | `[Graphics] D3DFaultStop` | (absent) 1 | v3.59.0, hidden: 1 = two faults within a second inside Direct3D / the graphics driver or Refined's own Direct3D work stop Refined's Direct3D work for the session (warm-up, Shadow Edge, Depth of Field, post effects, Echo Doubles, After Shock, Death Presence, Fade In, the model glow); 0 = only logged. |
+| `[Log] Level` | 2 | Options: Gameplay > Log Detail (v3.68.0; a hidden key from v3.33.0 to v3.67.0): how much `SH4Refined.log` records, for bug reports: 1 Normal (the main events only), 2 Detailed (more on what each feature does), 3 Every Step (each decision; the verbose cap 128 MB instead of 32 MB, rate limits x10, the Randomizer's per-draw lines), 4 Deep (+ the per-second samples). The row switches at once (one log line says the new level). Hidden `[Log] Keep` (absent) 8: how many sessions' logs `SH4Refined\logs\` keeps (0 = `logs\` is left as it is). |
 | `[Log] FaultWhere` | (absent) 1 | v3.59.0, hidden: 1 = the fault watch: every error exception (code, address, module, thread) is logged from the frame end, 24 lines a session, then counted (the session's end line by module); 0 = off (and no Direct3D stop). |
 | `[Shadows] Edge` | Stock | Options: Effects > Shadows > Edge. v3.40.0 Stock / Soft / Softer; v3.41.0 Stock / Soft (Soft and Softer read as Soft). Option 3 > Realtime Shadow, Enter: the Shadows page with a split-view preview. Hidden `SoftPx` (default 12, the edge in px at 720 lines, scaled with the height). v3.49.0: the text says what it covers: every real-time shadow (the player, companions, enemies, ghosts, Room 302's hauntings, event and cut-scene figures); shadows painted into the room textures are not changed. |
 | `[Window] WindowView43` | (absent) 1 | v3.41.0, hidden: Room 302's window views keep the 4:3 view with black sides at wide aspects; 0 = full width (v3.40). |
@@ -4317,6 +4592,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.65.0 (2026-12-01; not yet installed or tested in game; fix rounds 1 to 3 built offline): the Randomizer round. **Item Types:** every pickup is drawn by its weight (34 entries, supplies and every weapon); Items is Off / Same World / All Worlds, Include Room, Reroll Off / By World / By Room, Roll Now, a fresh seed at every New Game, One Weapon Mode, and the weights in `[RandomizerItems]` / `[RandomizerEnemies]` / `[SupplyWeights]` with Roll Weights. **Enemy Types:** 21 weights (the six new types guarded: the story ghosts, Walter, the Wheelchair grey until checked). **Supply Weights:** 34 entries, weapons drop too; v3.64's drops are kept exactly at the defaults. **Unbreakable** (Gameplay > Combat) and **Discard Broken** (the game's "It's broken. Discard?" box). **Menus:** 38 Options pages (16 new), weight rows with one decimal and a hold repeat, action rows, grey reasons. **Fix round 1:** Andrew in room 0x28 by the game's own gate; Discard on toolbelt page 2; in All Weapons games the Subway row and Room 302's refills are never drawn; story ghosts never in rooms whose events show the real one, never two of a kind in a room, Jasper and Richard only after their deaths; a seed per save (`save\SH4Refined_seeds.dat`); the New Game seed before every early return. **Fix round 2:** the seed of each save is kept per save slot (the list's slot and bank, Quick Save's slot); Discard Broken on a stack of broken clubs takes one and the slot's count is redrawn at once.
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
+- v3.68.0 (2026-12-02, main rig, SH4 Refined Session 25; build notes in `staging/v368/MERGE_NOTES_368.md`; **not yet installed or tested in game**): the user's "allow all percentages to scroll by 0.1" and "allow users to easily add their own content". **Weight steps** the 89 weight rows step 0.1 % a tap (10 bp of effective share on whole tenths, the row's reference shares an extra stop, also when a 1 % / 5 % hold step would cross them); the hold by time: 0.1 % steps to 2.4 s, 1 % to 3.6 s, then 5 % (0 -> 100 % in 3.94 s), at most 250 tenths a frame; the grow loop 1000; 1 % a pad press when 0x5542A0 is not stock (the mouse 0.1 %). Stereo Width, Shadow Darkness and Life Steal unchanged. No ini or display change (v3.67 reads every value). **Grey reasons** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe." (plainer words). **Your own content** `SH4Refined\custom\` (loose files + packs, `load_order.txt`, `_` off, `pack.txt`) looked up before the stock Wide Art, `[Textures] Folder` and the fonts; Wide Art locked / fill / own centre (1x, 2x; the own centre also at 4:3 through the texture hooks, now also with `[Textures] Pack=0`), the stock sides under a picture replaced through `textures\` (sprites), the re-read at every Options exit, `[Custom] Enabled` (the Your Content row below) and hidden `Dump / MaxMB / StockSidesUnder / Folder`, the dump to `SH4Refined\custom_dump\`; the installer protects `custom\`, `custom_dump\`, `widescreen_dump\` (and, from the merge, `diag\`), makes `custom\`, ships `custom_example\`; no new exe byte. **Two Gameplay rows** Your Content (Off / On, `[Custom] Enabled`: every custom lookup off at once, the folder read again at the next frame) and Log Detail (Normal / Detailed / Every Step / Deep, `[Log] Level`, at once; `[Log] Keep` stays ini-only) after Blood Colour (Gameplay 11 rows; 38 pages, 291 rows; texts `MSG_V66 + 96 .. 105`); both keys in `kIniKeys`. No new exe site; exports unchanged.
 - v3.52.0 (2026-11-26, main rig, SH4 Refined Session 22; seven sandbox workers (W4 SH352, W7 EP352, W2 HB352, W5 TP352, W6 QL352, W3 FX352, W1 SND352) merged in that order by the merge agent, `staging/v352_feedback/merge352_tools/MERGE_NOTES.md`; md5 9AC9B22AB768C125565D24FB5D985018 (out_v352; merge D270E181, then Codex fix SND352-001; Codex APPROVED on inspection 2); **installed 2026-11-26 12:20**; **user QA 2026-11-26: items 1-5, 8-10 pass** (6 the Otherworld Lens not noticed though the log shows it drawn at 70 %; 7 the turnstile floor shadows are baked into the textures, not a real-time shadow); rollback the author's backup archive): the user's v3.51 QA (`staging/v352_feedback/USER_FEEDBACK_v351.md`). **SH352 Shadows** (D5, D8): the Darkness row runs 25 -> 100 % (Left lighter), the ini unchanged; 4:1F and cut-scene 0x43 have no real-time shadow in the game (0x55F660 sets the darkness to 0); a reason logged for every composite that is not soft. **EP352 Enemy Pursuit** (QA 2): Forgetful's victims' ghosts give up at 1200 u for 3 s, after 8 s, or 3 s out of sight; after the rest a ghost stays calm until it senses you again (Normal 2000 u, Forgetful 1200 u); dives into a wall set back, ghosts never handed to the game by the quick guard. **HB352 Enemy Health Bars** (D1, D2): only for enemies the game draws in this room; a boss's bar at any distance, at the top edge for a tall body. **TP352 Ghost Teleport** (D4): every landing proven by her body and the floor map; freed from a wall after a warp. **QL352 Quick Load from the pause** (Q2): a fade to black inside the pause, the music paused until the loaded room runs (hidden `[ExtraMenu] QuickLoadInPause`). **FX352 Screen Effects** (D3, D6, D7): Depth of Field with a close third-person camera (only Room 302's first-person view and the views of another place skip it); Bloom Off / Low / Medium / High / Ultra, migrated once; the Otherworld Lens at 70 % (hidden `LensBase`). **SND352 Sound** (Q1): Option 1 > Sound Mono / Stereo / Headphones / Surround (`[Sound] Mode`), the Sound page (Stereo Width, Room Reverb, Night Mode), a smooth pan law, the Mono fold, the Options "No" discard fixed; eleven exe sites in four groups. **Merge rule:** the Sound mode keeper waits while Quick Load from the pause holds the sound, and the music comes back through the game's own path (Night Mode and Mono still apply). Text ids: the MSG_V52 block (V52 29907, MSG_END 29971; SND352 V52 + 0 .. 18, the rest unused); exports unchanged (199).
 - v3.51.0 (2026-11-25, main rig, SH4 Refined Session 22; five sandbox workers (W5 MU351, W4 SN351, W1 TP351, W2 EP351, W3 PT351) merged in that order by the merge agent, `staging/v351_feedback/merge351_tools/MERGE_NOTES.md`; md5 F4D0E4860A15A08170F34AE5F6233BB2 (out_v351; merge 850861C1, then Codex fixes TP351-001 / PT351-001 / PT351-002); **installed 2026-11-26 00:31**; **user QA 2026-11-26: items 1-5 pass** (Forgetful victims still hard to shake: v3.52); rollback the author's backup archive): the user's v3.50 QA (`staging/v351_feedback/USER_FEEDBACK_v350.md`). **W5 MU351, the level music in the load list** (QA item 11): the Extra Menu's Storage Chest / Save Game / Load Game no longer bring the level music back (v3.32 - v3.50 called the game's "resume sound" and then its "overlay" pause: full volume for a moment, then 20 %); the pause's own silence goes on (hidden `[ExtraMenu] PauseSound`; `test/pausesound_test.c` 132 checks). **W4 SN351, the first Sniffers** (QA item 4): Subway room 2:2's three event dogs (and their copies) were no source placement; they roll once story flag 130 is set (238 sources, was 235), else stay as placed; a roll of the placement's own type rolls once more (hidden `[Randomizer] MonsterRollAgain`); the native test replays the user's 23 logged rolls exactly (`test/rzmon_sim_test.c` 1 130). **W1 TP351, Ghost Teleport and collision** (QA item 2): never behind an enemy on the other side of collision (a wall, a prop, a turnstile, a ghost in its wall): the next enemy in the cone in the open, else the warp ahead (hidden `GhostTeleportBehindCollision`; `test/gt_sim_test.c` 226). **W2 EP351, Enemy Pursuit inside the room** (QA item 9 failed: v3.50 acted only at doors): chasing monsters give up after 10 / 4 s out of their senses and go back to their own routine by the game's own AI states; victims' ghosts give up when far (2500 / 1500 for 12 / 6 s) or after a 25 / 12 s chase without touching you, then rest 8 / 15 s; one that gave up does not follow through the next door (hidden `PursuitInRoom`; `test/pursuit_room_test.c`). **W3 PT351, the tar portal** (QA item 7): Fade + Portal's portal is the game's own wall portal look (its draws 0x4868B0 / 0x486E80 from Refined's blocks after the game's pass 2, phase 0's step list entry 0x62BC98) with the ghost's own strands; the arriving ghost is held 2.5 s (40 % speed, no grab; hidden `FadeInPortalDraw` / `FadeInHold`; `test/fadein_sim_test.c` 314). **Merge:** a ghost in the tar portal's hold is not judged by Enemy Pursuit (its timers start when the hold ends; it never sets the state of, withdraws the requests of or moves a held ghost; `test/pursuit_room_test.c` TestPortalHold). Text ids: MSG_V51 = MSG_V50 + 64, MSG_END = MSG_V51 + 32 (none used). New exe site: none in code; one data site 0x62BC98 (4 bytes, byte-checked, put back on a failed write; data, so not in SH4WM_Patches, as EntityGate's 0x62BC94 / 0x62BCB0). Exports unchanged (199). No save format change. Tests: 45 native tests, logcheck_test, fontlib_test, check_exports pass; run_tests.py: the known 17 FAIL lines only.
 - v3.50.0 (2026-11-25, main rig, SH4 Refined Session 22; six sandbox workers (W2 RM350, W3 RL350, W6 R302, W1 TP350, W5 EF350, W4 FI350) merged in that order by the merge agent, `staging/v350_feedback/merge350_tools/MERGE_NOTES.md`; md5 B3185A0C0E6BB5AB22C56FD2BC535400 (out_v350; merge E9AA41AB, then Codex fixes TP350-001 / FI350-001); **installed 2026-11-25 18:28; user QA 2026-11-25: items 1-8 and 10 pass, 9 Enemy Pursuit fails (acts only at doors; fixed in v3.51)**): the user's v3.49 QA (`staging/v350_feedback/USER_FEEDBACK_v349.md`). **W2 RM350, Randomizer Monsters** (QA items 4 / 5, "Monster randomizer does not work"; queue "monsters from all worlds"): a game played from saves holds the game's own enemy record of every room the save visited, and v3.49's RZ349-SAVE-001 rule kept every placement with a record SH4 Refined had not written as placed, also a record of the stock monster (the user's log: 7 room loads, 1 of 15 placements changed); now the game's own record of the stock monster in its room is adopted (rolled like a fresh placement, deleted when the roll gives another type, Refined's from then on), records of another type Refined did not write keep RZ349-SAVE-001's protection; new value **All Worlds**; the room line counts the adopted records and why each placement kept its stock type (`test/rzmon_sim_test.c` 1 100 checks). **W3 RL350, Randomizer looks** (QA item 6 "change per room, remove the unlock limiter", item 7): **Eileen Outfit** draws among every companion outfit (no Nurse unlock) and, with Change Each Visit On, again at every room load of her world (at most two rooms in a row alike; the final fight keeps its outfit), through the outfit engine's room-load path; **Ghosts Spots** now shows: v3.49 could swap two victims, moved most 400-600 units, and the game restored a victim from its own record half the time (EnemyGhostReconcile 0x482590); now 800 + away when the room allows, never at another ghost's place, and a standing record of the victim in the room moves with it (pinned / down ones stay) (`test/rzlooks_sim_test.c` 11 101). **W6 R302, Room 302 for Henry and Eileen** (QA item 9): Options > Option 4 > Room 302 (Look Down, Look Up, Look Feel, Walk Speed), taken over from Playable Eileen's Room 302 (its look limits, exact pitch clamp and look easing: sites 0x52DF74 / 0x52DCC6 / 0x52DD14; its walk speed through Movement Speed's own Room 302 operands); inert (rows grey) while Playable Eileen has no SH4PE_Room302Yield export (v1.24.4; PE v1.25.0 accepted `staging/v350_feedback/w6_room302/R302_CONTRACT.md`); new export SH4R_Room302 (@200); seeded from SH4PlayableEileen.ini [Room302] (`test/r302_sim_test.c` 137). **W1 TP350, Ghost Teleport through walls** (QA item 2, A1-A3): the warp ahead looks along her facing and +-10 / +-20 degrees, every 40 u, past the first thing she could not walk straight to, for the nearest standable spot whose floor a route of the room reaches (a flood of the room's floor by the player's own walking rules from its doors and her standing places, built once a room visit: Subway room 2:9's whole map is 2648 cells, 3.8 ms natively); behind the enemy she faces only (inside +-35 degrees), from twice as far (5000 u); the fade-out owns the Action button (v3.49's log: 7 warps called off by an examine); a quota per refusal kind, one line per room visit (`test/gt_sim_test.c` 202). **W5 EF350, Enemies** (C1, C4, C5): Enemies Follow "Victims Only" renamed Victims; Enemy Pursuit Relentless / Normal (default) / Forgetful (enemies lose track of you: out of their senses 10 / 4 s when you leave, downed when you leave, 2 / 1 doors without catching up); followers survive saves and loads (side file save\SH4Refined_follow.dat keyed by the save's enemy block; hooks 0x4FC1A4 / 0x4FC6ED, `[Gameplay] FollowSaveFile`); a load no longer reports a follower that came in after the save as "lost between the rooms" (`test/pursuit_sim_test.c` 88). **W4 FI350, Fade In** (C2, C3): a new Enemies row, `[Gameplay] FadeIn` Off / Fade / Fade + Portal (default): every enemy actor is remembered at its first visible draw of a room visit and one that may fade is drawn by the game's own see-through enemy draw 0x45C880 instead of ModelDraw over 0.8 s (the existing 0x52AEB5 / 0x52AF95 hooks, through a wrapper `ThermDrawFi`; the shadow joins at half in; the arriving victim's placeholder -> ghost take-over keeps the fade); Fade + Portal draws a procedural crimson vortex for each ghost that arrives after the room's first 1.5 s, in the scene pass with the exact depth; never bosses, Wall Men, mm, Wheelchairs, the Patient, Walter, event spawns, dead bodies, cut-scenes or a ghost from the game's own portal (`test/fadein_sim_test.c` 243). The Enemies page: Enemy Copies, Enemies Follow, Enemy Pursuit, Enemy Health Bars, Supply Drops, Revive Enemies, Fade In, Back (8 rows); Option 4 gets the Room 302 folder row (10 rows). Text ids: MSG_V50 = MSG_RZ1 + 32, MSG_END = MSG_V50 + 64 (FI350 V50 + 8 .. 15, EF350 V50 + 16 .. 23, R302 V50 + 32 .. 61; RM350 RZ1 + 5 / + 6). New exe sites: 0x4FC1A4, 0x4FC6ED (5 bytes each, byte-checked, in SH4WM_Patches, on no Playable Eileen hook or cheat table span); R302's three only when Playable Eileen yields. New export SH4R_Room302 (ordinal 200, DATA; 199 exports). No save format change. Tests: 43 native tests, logcheck_test, fontlib_test, check_exports pass; run_tests.py: the known 17 FAIL lines only.

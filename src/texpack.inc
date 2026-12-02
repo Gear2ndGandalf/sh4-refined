@@ -64,6 +64,7 @@ static int g_tpHaveN, g_tpSkipN;
 #define TP_SEEN_REPLACED 2
 #define TP_SEEN_BAD 4
 #define TP_SEEN_SKIPPED 8
+#define TP_SEEN_CUSKIP 16                    // v3.68 B CU368: "a custom file of an excluded key" logged
 static TpKey g_tpSeen[TP_SEEN];
 static BYTE g_tpSeenFlag[TP_SEEN];
 static int g_tpSeenN;
@@ -73,6 +74,8 @@ static unsigned __int64 g_tpBytesNew, g_tpBytesStock;
 typedef HRESULT(__cdecl *TpCreateFn)(void *dev, DWORD w, DWORD h, DWORD levels, DWORD usage, DWORD fmt, DWORD pool,
                                      void **pp, DWORD listFlag);
 #define TP_CREATE ((TpCreateFn)0x417480)
+#define TP_MAP_A 0xED5774u                   // the game's lists of D3D objects (v3.4.0, described above TpNode below; v3.68 FIX1:
+#define TP_MAP_B 0xED57B4u                   // defined here, the custom layer's live count reads them too)
 typedef struct { int Pitch; void *pBits; } TpLocked;
 typedef HRESULT(__stdcall *TpLockFn)(void *tex, UINT level, TpLocked *out, const RECT *r, DWORD flags);
 typedef HRESULT(__stdcall *TpUnlockFn)(void *tex, UINT level);
@@ -161,24 +164,28 @@ static BYTE *TpSeen(TpKey k)  // the flags of key k (added on first sight); NULL
 
 static double TpMB(unsigned __int64 b) { return (double)b / 1048576.0; }
 
-// Reads <key>.dds whole and parses it. 1 = *out (VirtualAlloc, the caller frees it) and t filled.
-static int TpLoadFile(TpKey key, BYTE **out, TpDds *t, char *why, size_t whyN)
+// Reads a DDS file whole and parses it. 1 = *out (VirtualAlloc, the caller frees it) and t filled.
+// v3.68 B CU368: any path (TpLoadFile: <Folder>\<key>.dds), a size cap, and swz: an R8G8B8A8 file swapped to B8G8R8A8
+// (custom_sim.h CuDdsSwizzle; the custom layer's files).
+// v3.68 FIX1 (audit D2): *hard (may be NULL) = 1 when the file itself is wrong (its size, its DDS header): a permanent
+// refusal; 0 for a file that could not be opened or read, or no memory (transient: tried again later).
+static int TpLoadPath(const char *path, LONGLONG cap, int swz, BYTE **out, TpDds *t, char *why, size_t whyN, int *hard)
 {
-    char path[MAX_PATH];
     HANDLE f;
     LARGE_INTEGER fs;
     BYTE *buf = NULL;
     DWORD got = 0;
     const char *err;
-    sprintf_s(path, sizeof path, "%s\\%016I64x.dds", g_texDir, key);
+    if (hard) *hard = 0;
     f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
     if (f == INVALID_HANDLE_VALUE) {
         sprintf_s(why, whyN, "cannot open the file (error %lu)", GetLastError());
         return 0;
     }
-    if (!GetFileSizeEx(f, &fs) || fs.QuadPart < 128 || fs.QuadPart > 0x10000000) {
+    if (!GetFileSizeEx(f, &fs) || fs.QuadPart < 128 || fs.QuadPart > cap) {
         CloseHandle(f);
         sprintf_s(why, whyN, "file size out of range");
+        if (hard) *hard = 1;
         return 0;
     }
     buf = (BYTE *)VirtualAlloc(NULL, (SIZE_T)fs.QuadPart, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -189,13 +196,21 @@ static int TpLoadFile(TpKey key, BYTE **out, TpDds *t, char *why, size_t whyN)
         return 0;
     }
     CloseHandle(f);
+    if (swz) CuDdsSwizzle(buf, got);  // v3.68 B CU368
     if ((err = TpDdsParse(buf, got, t)) != NULL) {
         sprintf_s(why, whyN, "%s", err);
         VirtualFree(buf, 0, MEM_RELEASE);
+        if (hard) *hard = 1;
         return 0;
     }
     *out = buf;
     return 1;
+}
+static int TpLoadFile(TpKey key, BYTE **out, TpDds *t, char *why, size_t whyN)  // <key>.dds of [Textures] Folder (256 MB at most)
+{
+    char path[MAX_PATH];
+    sprintf_s(path, sizeof path, "%s\\%016I64x.dds", g_texDir, key);
+    return TpLoadPath(path, 0x10000000, 0, out, t, why, whyN, NULL);
 }
 
 // The MANAGED replacement (v3.3.5): created through the game's own 0x417480 (pool a[6]), every level filled.
@@ -238,14 +253,191 @@ static int TpReplace(TpKey key, const DWORD *a, HRESULT *hr, DWORD *bytes, TpDds
     return ok;
 }
 
+// ---------------------------------------------------------------- v3.68 B CU368: the custom layer (custom.inc)
+// A bank texture whose key has custom files: per layer (top first) its textures\<key>.dds, then its widescreen\ file
+// when that file's centre is its own (custom_sim.h CuWideMode: the centre is cropped out, origW x s by origH x s, and
+// becomes the picture's texture: one file serves the 4:3 shape and the wide ones). A locked or fill Wide Art file is not
+// a 4:3 replacement (remembered: not read again here). Every custom replacement is MANAGED (made through 0x417480 as
+// [Textures] Pack's), whatever [Textures] Pool says. A bad file is logged once and the next one is tried, then
+// [Textures] Folder, then the stock texture. Read on the loader's thread, as [Textures] Pack's files.
+typedef struct { char path[MAX_PATH]; int layer, kind, k; } TpCuCand;
+
+static CuFile *TpCuFileLocked(const TpCuCand *c, TpKey key)  // under g_cuLock
+{
+    CuFile *f = CuCand(c->kind, key, c->k);
+    return f && !strcmp(f->path, c->path) ? f : NULL;
+}
+// (the file is found again by its path: a re-read may have run). v3.68 FIX1 (audit D2): hard = the file itself is wrong
+// (header, size, format, geometry): refused for both its uses; else a transient refusal for this use only (the 4:3 crop /
+// the bank texture): the next layer this time, the file again at the next load.
+static void TpCuBad(const TpCuCand *c, TpKey key, const char *why, int hard)
+{
+    CuFile *f;
+    const char *what = c->kind == CU_KIND_TEX ? "texture" : "Wide Art (4:3 crop)";
+    EnterCriticalSection(&g_cuLock);
+    if ((f = TpCuFileLocked(c, key)) != NULL) {
+        if (hard) CuRefuse(f, CU_BAD_FILE, what, key, why);
+        else CuSoft(f, CU_BAD_BANK, what, key, why);
+    }
+    LeaveCriticalSection(&g_cuLock);
+}
+
+// v3.68 FIX1 (CU368-003): the next candidate file of key in the lookup order: top layer first, in a layer textures\ before
+// widescreen\ (the two runs merged as they come: no cap, so the next usable layer is always reached). A file refused for
+// the bank use, or a Wide Art file known not to be own centre, is skipped. 0 = no more. *kw / *kt: the places in the runs.
+static int TpCuNext(TpKey key, int *kw, int *kt, TpCuCand *c)
+{
+    for (;;) {
+        const CuFile *w, *t, *f;
+        int kind, k, use;
+        EnterCriticalSection(&g_cuLock);
+        w = CuCand(CU_KIND_WIDE, key, *kw);
+        t = CuCand(CU_KIND_TEX, key, *kt);
+        if (!w && !t) {
+            LeaveCriticalSection(&g_cuLock);
+            return 0;
+        }
+        if (t && (!w || t->layer <= w->layer)) kind = CU_KIND_TEX, k = (*kt)++, f = t;
+        else kind = CU_KIND_WIDE, k = (*kw)++, f = w;
+        use = !(f->bad & CU_BAD_BANK) && !(kind == CU_KIND_WIDE && f->modeKnown && f->mode != CU_MODE_OWN);
+        if (use) {
+            strcpy_s(c->path, MAX_PATH, f->path);
+            c->layer = f->layer, c->kind = kind, c->k = k;
+        }
+        LeaveCriticalSection(&g_cuLock);
+        if (use) return 1;
+    }
+}
+
+// A custom Wide Art file (buf / t) against the bank's original (rec): 1 = own centre, *crop (VirtualAlloc) / *ct its
+// 4:3 texture; 0 = not used here (*bad and why: v3.68 FIX1 2 = the file is wrong (format, geometry), 1 = this time only
+// (no memory, the original unreadable); 0 when it is locked / fill).
+static int TpCuCrop(TpKey key, const TpCuCand *c, const BYTE *rec, BYTE *buf, const TpDds *t, BYTE **crop, TpDds *ct, int *bad,
+                    char *why, size_t whyN)
+{
+    const unsigned w = *(const DWORD *)(rec + 0x20), h = *(const DWORD *)(rec + 0x24), fmt = *(const DWORD *)(rec + 0x28),
+                   size0 = *(const DWORD *)(rec + 0x30), off0 = *(const DWORD *)(rec + 0x50);
+    CuGeom g;
+    BYTE *scratch = NULL;
+    const BYTE *orig = NULL;
+    int mode = CU_MODE_NONE;
+    unsigned s;
+    *crop = NULL;
+    *bad = 2;
+    if (t->fmt != TP_FMT_A8R8G8B8) {
+        sprintf_s(why, whyN, "the file is %s: Wide Art needs B8G8R8A8 (32-bit with alpha)", TpFmtName(t->fmt));
+        return 0;
+    }
+    if (CuGeomOf(t->w, t->h, w, h, &g, why, whyN)) return 0;
+    if (fmt == TP_FMT_A8R8G8B8 && size0 >= w * h * 4) orig = rec + off0;
+    else if (WartIsDxt(fmt)) {
+        size_t need, outNeed;
+        if (!WartDxtSizes(fmt, w, h, &need, &outNeed) && size0 == need &&
+            (scratch = (BYTE *)VirtualAlloc(NULL, outNeed, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)) != NULL &&
+            !WartDxtDecode(fmt, rec + off0, size0, w, h, scratch, outNeed))
+            orig = scratch;
+    }
+    __try {
+        mode = CuWideMode(buf + t->off[0], t->rowBytes[0], &g, orig, w, h);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        mode = CU_MODE_NONE;
+    }
+    if (scratch) VirtualFree(scratch, 0, MEM_RELEASE);
+    if (mode == CU_MODE_NONE) {
+        *bad = 1;  // v3.68 FIX1 (D2): transient
+        sprintf_s(why, whyN, "reading the original faulted");
+        return 0;
+    }
+    EnterCriticalSection(&g_cuLock);
+    {
+        CuFile *f = TpCuFileLocked(c, key);
+        if (f) f->modeKnown = 1, f->mode = (BYTE)mode;
+    }
+    LeaveCriticalSection(&g_cuLock);
+    *bad = 0;
+    if (mode != CU_MODE_OWN) return 0;
+    s = (unsigned)g.scale;
+    if ((*crop = (BYTE *)VirtualAlloc(NULL, (SIZE_T)w * s * h * s * 4, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)) == NULL) {
+        *bad = 1;  // v3.68 FIX1 (D2): transient
+        sprintf_s(why, whyN, "no memory for the 4:3 crop");
+        return 0;
+    }
+    CuCropCentre(*crop, buf + t->off[0], t->rowBytes[0], &g, w);
+    memset(ct, 0, sizeof *ct);
+    ct->w = w * s, ct->h = h * s, ct->levels = 1, ct->fmt = TP_FMT_A8R8G8B8;
+    ct->off[0] = 0, ct->rowBytes[0] = w * s * 4, ct->rows[0] = h * s, ct->size[0] = w * s * h * s * 4;
+    return 1;
+}
+
+// v3.68 FIX1: CU368-001 / D1 [Custom] MaxMB counts the bank textures alive (CuBankLive; released ones dropped when the
+// bytes do not fit); CU368-002 the reservation is undone when the texture cannot be made; CU368-003 every file of the key
+// (TpCuNext); D2 the budget, memory and CreateTexture refuse for this load only.
+static int TpCustomCreate(TpKey key, const BYTE *rec, const DWORD *a, HRESULT *hr)  // 1 = created (*hr)
+{
+    TpCuCand c;
+    int kw = 0, kt = 0;
+    while (TpCuNext(key, &kw, &kt, &c)) {
+        BYTE *buf = NULL, *crop = NULL;
+        TpDds t, ct;
+        char why[200];
+        DWORD bytes = 0, l;
+        unsigned long long sz = 0;
+        int ok, bad = 0, hard = 0;
+        if (!TpLoadPath(c.path, CU_FILE_BYTES, 1, &buf, &t, why, sizeof why, &hard)) {
+            TpCuBad(&c, key, why, hard);
+            continue;
+        }
+        if (c.kind == CU_KIND_WIDE) {
+            const int own = TpCuCrop(key, &c, rec, buf, &t, &crop, &ct, &bad, why, sizeof why);
+            VirtualFree(buf, 0, MEM_RELEASE);
+            buf = crop;
+            if (!own) {
+                if (bad) TpCuBad(&c, key, why, bad == 2);
+                continue;
+            }
+            t = ct;
+        }
+        for (l = 0; l < t.levels; ++l) sz += t.size[l];
+        if (!CuBudgetTake(sz, 0)) {  // (the released ones dropped first; D2: transient)
+            if (g_cuNoRoom) sprintf_s(why, sizeof why, "no memory to track one more custom texture (CU368-CAP-001)");
+            else sprintf_s(why, sizeof why, "past [Custom] MaxMB %d (%.1f MB of custom textures alive, this one %.1f MB)", g_cuMaxMB,
+                      CuBudgetUsedMB(), (double)sz / 1048576.0);
+            VirtualFree(buf, 0, MEM_RELEASE);
+            TpCuBad(&c, key, why, 0);
+            continue;
+        }
+        ok = TpFillManaged(key, buf, &t, a, hr, &bytes, why, sizeof why);
+        VirtualFree(buf, 0, MEM_RELEASE);
+        if (!ok) {
+            CuBudgetGive(sz, 0);  // CU368-002: the reservation undone (nothing was made)
+            TpCuBad(&c, key, why, 0);  // (D2: CreateTexture failed: transient)
+            continue;
+        }
+        CuBankLive(*(void **)a[7], (void **)a[7], a[8] ? TP_MAP_B : TP_MAP_A, t.w, t.h, sz);  // D1: counted while alive
+        CuNoteReplaced(*(void **)a[7], key, (void **)a[7], a[8] ? TP_MAP_B : TP_MAP_A);
+        EnterCriticalSection(&g_cuLock);
+        {
+            CuFile *f = TpCuFileLocked(&c, key);
+            if (f && !f->usedLogged++ && LogQuota(&g_cuLogQ, 60)) {
+                const char *nm = CuStockName(key);
+                Log("custom: %s%s%s%016I64x%s from \"%s\" (%s): %s %ux%u %s, %u level(s), %.2f MB, MANAGED (the stock %lux%lu %s)",
+                    c.kind == CU_KIND_TEX ? "texture " : "4:3 picture ", nm, *nm ? " (" : "", key, *nm ? ")" : "",
+                    CuLayerLabel(c.layer), CuRel(c.path), c.kind == CU_KIND_TEX ? "replaced by" : "own centre cropped to",
+                    t.w, t.h, TpFmtName(t.fmt), t.levels, TpMB(bytes), a[1], a[2], TpFmtName(a[5]));
+            }
+        }
+        LeaveCriticalSection(&g_cuLock);
+        return 1;
+    }
+    return 0;
+}
+
 // ---------------------------------------------------------------- v3.4.0: Pool=1, DEFAULT-pool replacements
 // The game's lists of D3D objects (0x417480 registers in 0xED5774 when its last argument is 0, else in 0xED57B4): MSVC
 // std::map<object, void **slot>. Map +4 = head (nil sentinel), head +4 = root; node +0 left, +4 parent, +8 right,
 // +0xC key (the texture), +0x10 the record's slot, +0x15 isnil. Insert 0x416B80 (&result, &pair) and erase 0x416C60
 // (&out, node) are thiscall, ret 8. The arena's release 0x4172C0 Releases the KEY and zeroes *slot, so key and *slot
 // must always be the same texture.
-#define TP_MAP_A 0xED5774u
-#define TP_MAP_B 0xED57B4u
 typedef struct TpNode { struct TpNode *l, *p, *r; void *key; void **val; BYTE color, isnil; } TpNode;
 typedef HRESULT(__stdcall *TpDevCreateTexFn)(void *dev, UINT w, UINT h, UINT levels, DWORD usage, DWORD fmt, DWORD pool,
                                               void **out);
@@ -326,6 +518,24 @@ static int TpDefLive(const TpDef *e, int askDesc)
         (d[3] != 0 /* Pool */ || d[2] != 0 /* Usage */ || d[6] != e->w || d[7] != e->h))
         return 0;  // the address now belongs to another texture
     return 1;
+}
+
+// v3.68 FIX1 (CU368-001 / audit D1): a custom bank texture is alive while the game's list still holds it under its
+// record's slot and the slot still points at it (the arena's release 0x4172C0 Releases it and zeroes the slot; the list
+// is read first, the slot only when the list names it). Only the game's memory is read: the texture object itself is never
+// touched (no AddRef / Release / GetLevelDesc on a pointer that may be gone). A texture made later at the same address is a
+// new object: texpack.inc TexCreate drops the old entry (CuBankForget). A fault reading the lists keeps the entry (asked
+// again at the next sweep).
+static int TpCuAlive(const CuLiveTex *e)
+{
+    int r = 1;
+    __try {
+        const TpNode *n = TpMapFind((DWORD)e->map, e->tex);
+        r = n && n->val == e->pp && *e->pp == e->tex;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        r = 1;
+    }
+    return r;
 }
 
 static int TpDefAdd(void *tex, void **pp, DWORD map, TpKey key, const TpDds *t)  // under g_tpLock; 0 = no memory
@@ -663,12 +873,18 @@ static __declspec(naked) void hkTexAfterReset(void)  // 0x402E2E; esi = Reset's 
 }
 
 // The five hooks' common part. rec = the texture record, a = 0x417480's nine arguments (a[-1] = the return address).
-static HRESULT __cdecl TexCreate(const BYTE *rec, DWORD *a, int *replaced)
+// v3.68 FIX1: *cu = 1 when the texture is a custom one (TpCustomCreate tracked it).
+static HRESULT TexCreateBody(const BYTE *rec, DWORD *a, int *replaced, int *cu)
 {
     const DWORD size0 = *(const DWORD *)(rec + 0x30), off0 = *(const DWORD *)(rec + 0x50);
     TpKey key;
     BYTE *seen;
-    int want = 0;
+    int want = 0, skip, cuSkipLog = 0;  // v3.68 B CU368: + skip, cuSkipLog
+    // v3.68 FIX1 (audit R2): the hooks are in for the custom layer only ([Textures] Pack=0, LogTextures=0) and it has
+    // nothing to look up now (Your Content Off, or no custom texture / Wide Art file listed): no hash, no lookup, the
+    // game's own call at once.
+    if (!g_texPack && !g_texLog && !(g_cuEnabled && (g_cuList[CU_KIND_TEX].n || g_cuList[CU_KIND_WIDE].n)))
+        return TP_CREATE((void *)a[0], a[1], a[2], a[3], a[4], a[5], a[6], (void **)a[7], a[8]);
     if (!size0 || size0 > 0x4000000 || !off0) return TP_CREATE((void *)a[0], a[1], a[2], a[3], a[4], a[5], a[6], (void **)a[7], a[8]);
     key = TpKeyOf(rec + off0, size0);
     EnterCriticalSection(&g_tpLock);
@@ -688,7 +904,26 @@ static HRESULT __cdecl TexCreate(const BYTE *rec, DWORD *a, int *replaced)
         } else
             want = 1;
     }
+    skip = TpIn(g_tpSkip, g_tpSkipN, key);  // v3.68 B CU368: exclude.txt holds for the custom layer too
+    if (skip && seen && !(*seen & TP_SEEN_CUSKIP) && g_cuEnabled && (CuHasKey(CU_KIND_TEX, key) || CuHasKey(CU_KIND_WIDE, key)))
+        *seen |= TP_SEEN_CUSKIP, cuSkipLog = 1;
     LeaveCriticalSection(&g_tpLock);
+    if (cuSkipLog)
+        Log("custom: %016I64x: its custom files are not used for the texture: the key is in exclude.txt (Playable Eileen writes this "
+            "texture live)", key);
+    // v3.68 B CU368: the custom layer first (custom.inc: the loose files, the packs), then [Textures] Folder, then stock
+    if (!skip && g_cuEnabled && (CuHasKey(CU_KIND_TEX, key) || CuHasKey(CU_KIND_WIDE, key))) {
+        HRESULT hr = 0;
+        if (TpCustomCreate(key, rec, a, &hr)) {
+            *replaced = 1;
+            *cu = 1;  // v3.68 FIX1
+            EnterCriticalSection(&g_tpLock);
+            ++g_tpReplaced;
+            if (seen) *seen |= TP_SEEN_REPLACED;
+            LeaveCriticalSection(&g_tpLock);
+            return hr;
+        }
+    }
     if (want) {
         HRESULT hr = 0;
         DWORD bytes = 0, now;
@@ -700,6 +935,7 @@ static HRESULT __cdecl TexCreate(const BYTE *rec, DWORD *a, int *replaced)
             DWORD l;
             for (l = 0; l < a[3] && l < 8; ++l) stock += *(const DWORD *)(rec + 0x30 + 4 * l);
             *replaced = 1;
+            CuNoteReplaced(*(void **)a[7], key, (void **)a[7], a[8] ? TP_MAP_B : TP_MAP_A);  // v3.68 B CU368: Route C (the stock Wide Art sides under the replaced picture)
             EnterCriticalSection(&g_tpLock);
             ++g_tpReplaced;
             g_tpBytesNew += bytes;
@@ -734,6 +970,19 @@ static HRESULT __cdecl TexCreate(const BYTE *rec, DWORD *a, int *replaced)
         LeaveCriticalSection(&g_tpLock);
     }
     return TP_CREATE((void *)a[0], a[1], a[2], a[3], a[4], a[5], a[6], (void **)a[7], a[8]);
+}
+static HRESULT __cdecl TexCreate(const BYTE *rec, DWORD *a, int *replaced)
+{
+    int cu = 0;
+    const HRESULT hr = TexCreateBody(rec, a, replaced, &cu);
+    // v3.68 FIX1 (D1): a texture made at the address of a tracked custom one: that one was released (one test while none is
+    // tracked)
+    if (!cu && hr >= 0 && g_cuLive.n) CuBankForget(*(void **)a[7]);
+    // v3.68 FIX3 (CU368-ROUTEC-002 / -003): the same for the Route C table, for every creation that is not a replacement;
+    // a replacement made just now (custom or [Textures] Pack: TexCreateBody / TpCustomCreate noted it) is the new texture's
+    // own entry and stays
+    if (hr >= 0 && !*replaced) CuReplForget(*(void **)a[7]);
+    return hr;
 }
 
 // 0x42AB0B / 0x42AC62 / 0x42AD2D / 0x417979: record in ebx; a replaced texture sets edi (the level count) to 0.
@@ -812,7 +1061,7 @@ static void TexPackInstall(void)  // DllMain (Init), before the game's code runs
         { 0x402E29, { 0xFF, 0x51, 0x38, 0x8B, 0xF0, 0xE8, 0x9D, 0x02, 0x12, 0x00, 0x48, 0x50 }, 12 },
     };
     int i, n = 0;
-    if (!g_texPack && !g_texLog) return;
+    if (!g_texPack && !g_texLog && !CuTexHooksWanted()) return;  // v3.68 B CU368: + custom textures / Wide Art (also with Pack=0)
     InitializeCriticalSection(&g_tpLock);
     if (g_texPool && !g_texPack) g_texPool = 0;
     if (g_texPool) {
@@ -838,6 +1087,10 @@ static void TexPackInstall(void)  // DllMain (Init), before the game's code runs
         }
         if (PokeBranch(kSites[i].va, 0xE8, i < 4 ? (const void *)hkTexCreateEbx : (const void *)hkTexCreateEdi, 5)) ++n;
     }
-    Log("textures: %d/5 bank texture loader hooks in place (%s)", n,
-        !g_texPack ? "LogTextures only, nothing replaced" : g_texPool ? "replacement on, pool DEFAULT" : "replacement on, pool MANAGED");
+    g_tpInstalled = n > 0;  // v3.68 B CU368
+    if (n) g_cuAlive = TpCuAlive;  // v3.68 FIX1 (D1): the custom bank textures' live count reads the game's lists
+    Log("textures: %d/5 bank texture loader hooks in place (%s)%s", n,
+        !g_texPack ? (g_texLog ? "LogTextures only, nothing replaced" : "[Textures] Pack=0: nothing replaced from its folder")
+        : g_texPool ? "replacement on, pool DEFAULT" : "replacement on, pool MANAGED",
+        CuTexHooksWanted() ? "; your own content first (" OWN_DIR "\\custom\\: textures, own-centre pictures at 4:3; MANAGED)" : "");
 }

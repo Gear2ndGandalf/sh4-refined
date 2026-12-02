@@ -170,7 +170,7 @@ EXTRA365 = [
     ('OLW_BACK_SUPPLY_WEIGHTS', 'D', 'Back to Supply Weights.'),
     ('OLW_WTW_ITEMS_OFF', 'D', 'Needs Items on.'), ('OLW_WTW_ENEMIES_OFF', 'D', 'Needs Enemies on.'),
     ('OLW_WTW_SUPPLY_OFF', 'D', 'Needs Supply Drops on.'), ('OLW_WTW_OWNED', 'D', 'Already yours.'),
-    ('OLW_WTW_NEVER_LOOSE', 'D', 'Its model loads in few rooms.')  # v3.65 FIX3 F8  # v3.67 WP367: was 'Never found lying around.'
+    ('OLW_WTW_NEVER_LOOSE', 'D', 'Its model is in too few rooms.')  # v3.65 FIX3 F8  # v3.67 WP367: was 'Never found lying around.'  # v3.68 A368: the Options Layout session's words (its review of v3.67's, 2026-12-02); v3.67 'Its model loads in few rooms.'
     , ('OLW_WTW_NEVER_DROPS', 'D', 'No pickup script for it.'),  # v3.67 WP367: was 'Never drops.'
     ('OLW_WTW_NEED_PISTOL', 'D', 'Drops once you own the pistol.'), ('OLW_WTW_NEED_REVOLVER', 'D', 'Drops once you own the revolver.'),  # v3.65 FIX3 F8
     ('OLW_WTW_CRASH_GUARD', 'D', 'Needs the Gum Head crash fix.'), ('OLW_WTW_ONE_ON', 'D', 'At least one must stay above 0 %.'),  # v3.65 FIX3 F8
@@ -179,7 +179,8 @@ EXTRA365 = [
     # phase 0's two reasons without words (PHASE0.md decision 7): the Options Layout session's final words (v3.65 MERGE)
     ('OLW_WTW_WORLD', 'D', 'Not found in this world.'), ('OLW_WTW_NOT_LOADED', 'D', "Its model isn't loaded here."),  # v3.67 WP367: were 'Same World: not in this world.' / 'Cannot drop in this world.'
     # v3.67 WP367 (staging/v367_weapons/RESEARCH.md section 5): the block's last two reasons (MSG_V65 + 30, 31); words for the Options Layout session to confirm
-    ('OLW_WTW_NO_TEXT', 'D', 'No pickup text for it yet.'), ('OLW_WTW_PIPE', 'D', "Not before Room 302's pipe."),
+    # v3.68 A368: the Options Layout session's words (its review of v3.67's, 2026-12-02); v3.67 'No pickup text for it yet.' / "Not before Room 302's pipe."
+    ('OLW_WTW_NO_TEXT', 'D', 'No pickup message for it yet.'), ('OLW_WTW_PIPE', 'D', 'Not before the bathroom pipe.'),
     # v3.65 FIX3 E1: OLW_RZ_SEED_LINE removed (unused; the line is randomizer.inc's RZ_SEED_LINE_NG)
 ]
 EXTRA += EXTRA365

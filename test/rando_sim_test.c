@@ -1230,8 +1230,8 @@ static void TestHook367(void)
         for (k = 0; k < 5; ++k) bad += kHook[k] == 0x2F ? why[WtItemIndex(0x2F)] != WTW_NEVER_LOOSE : why[WtItemIndex(kHook[k])] || !(E >> WtItemIndex(kHook[k]) & 1u);
         bad += why[WtItemIndex(0x10)] != WTW_NO_TEXT || why[WtItemIndex(0x34)] != WTW_NO_TEXT || why[WtItemIndex(0x13)] != WTW_NEVER_LOOSE ||
                why[WtItemIndex(0x32)] != WTW_NEVER_LOOSE;
-        CHECK(!bad, "v3.67 Item Types reasons: the Steel Pipe 'Not before Room 302's pipe.' in a game while 0x5EB is clear, else "
-              "'Its model loads in few rooms.' (with the Knife, Stun Gun, Spade); the Pistol / Torch 'No pickup text for it yet.'; "
+        CHECK(!bad, "v3.67 Item Types reasons: the Steel Pipe 'Not before the bathroom pipe.' (v3.68 words) in a game while 0x5EB is clear, else "
+              "'Its model is in too few rooms.' (with the Knife, Stun Gun, Spade); the Pistol / Torch 'No pickup message for it yet.'; "
               "the Revolver, Rusty Axe, Pickaxe, Chainsaw live (%d wrong)", bad);
     }
 }

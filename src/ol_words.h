@@ -709,6 +709,22 @@
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN             "Cyan"  /* Gameplay / Blood Colour */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE            "White"  /* Gameplay / Blood Colour */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK            "Black"  /* Gameplay / Blood Colour */
+#define OLW_GAMEPLAY_YOUR_CONTENT_L                  "Your Content"  /* Gameplay / Your Content */
+#define OLW_GAMEPLAY_YOUR_CONTENT_D                  "Your art, textures and fonts in the custom folder."  /* Gameplay / Your Content */
+#define OLW_GAMEPLAY_YOUR_CONTENT_V_OFF              "Off"  /* Gameplay / Your Content */
+#define OLW_GAMEPLAY_YOUR_CONTENT_VD_OFF             "Off: only Refined's and the game's files."  /* Gameplay / Your Content / Off */
+#define OLW_GAMEPLAY_YOUR_CONTENT_V_ON               "On"  /* Gameplay / Your Content */
+#define OLW_GAMEPLAY_YOUR_CONTENT_VD_ON              "On: your files win over Refined's and the game's."  /* Gameplay / Your Content / On */
+#define OLW_GAMEPLAY_LOG_DETAIL_L                    "Log Detail"  /* Gameplay / Log Detail */
+#define OLW_GAMEPLAY_LOG_DETAIL_D                    "How much the log file records, for bug reports."  /* Gameplay / Log Detail */
+#define OLW_GAMEPLAY_LOG_DETAIL_V_NORMAL             "Normal"  /* Gameplay / Log Detail */
+#define OLW_GAMEPLAY_LOG_DETAIL_VD_NORMAL            "Normal: the main events only."  /* Gameplay / Log Detail / Normal */
+#define OLW_GAMEPLAY_LOG_DETAIL_V_DETAILED           "Detailed"  /* Gameplay / Log Detail */
+#define OLW_GAMEPLAY_LOG_DETAIL_VD_DETAILED          "Detailed: more on what each feature does."  /* Gameplay / Log Detail / Detailed */
+#define OLW_GAMEPLAY_LOG_DETAIL_V_EVERY_STEP         "Every Step"  /* Gameplay / Log Detail */
+#define OLW_GAMEPLAY_LOG_DETAIL_VD_EVERY_STEP        "Every Step: each decision; a much larger log."  /* Gameplay / Log Detail / Every Step */
+#define OLW_GAMEPLAY_LOG_DETAIL_V_DEEP               "Deep"  /* Gameplay / Log Detail */
+#define OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP              "Deep: also samples each second; for bug hunts."  /* Gameplay / Log Detail / Deep */
 #define OLW_GAMEPLAY_ABOUT_L                         "About"  /* Gameplay / About */
 #define OLW_GAMEPLAY_ABOUT_D                         "SH4 Refined v3.66.0. Thanks to the QA testers:"  /* Gameplay / About */
 #define OLW_PLAYER_MOVE_SPEED_L                      "Move Speed"  /* Gameplay > Player / Move Speed */
@@ -1623,7 +1639,7 @@
 #define OLW_WTW_ENEMIES_OFF                          "Needs Enemies on."  /* v3.65 */
 #define OLW_WTW_SUPPLY_OFF                           "Needs Supply Drops on."  /* v3.65 */
 #define OLW_WTW_OWNED                                "Already yours."  /* v3.65 */
-#define OLW_WTW_NEVER_LOOSE                          "Its model loads in few rooms."  /* v3.65 */
+#define OLW_WTW_NEVER_LOOSE                          "Its model is in too few rooms."  /* v3.65 */
 #define OLW_WTW_NEVER_DROPS                          "No pickup script for it."  /* v3.65 */
 #define OLW_WTW_NEED_PISTOL                          "Drops once you own the pistol."  /* v3.65 */
 #define OLW_WTW_NEED_REVOLVER                        "Drops once you own the revolver."  /* v3.65 */
@@ -1633,8 +1649,8 @@
 #define OLW_WTW_NO_ROOM                              "Not placed anywhere yet."  /* v3.65 */
 #define OLW_WTW_WORLD                                "Not found in this world."  /* v3.65 */
 #define OLW_WTW_NOT_LOADED                           "Its model isn't loaded here."  /* v3.65 */
-#define OLW_WTW_NO_TEXT                              "No pickup text for it yet."  /* v3.65 */
-#define OLW_WTW_PIPE                                 "Not before Room 302's pipe."  /* v3.65 */
+#define OLW_WTW_NO_TEXT                              "No pickup message for it yet."  /* v3.65 */
+#define OLW_WTW_PIPE                                 "Not before the bathroom pipe."  /* v3.65 */
 #define OLW_ABOUT_TESTERS                            "Perfect End Strange, Lexzeyfer, Prime, EliParker28."  /* v3.66 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
@@ -2343,6 +2359,22 @@
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN, "OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE, "OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK, "OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK") \
+    X('L', OLW_GAMEPLAY_YOUR_CONTENT_L, "OLW_GAMEPLAY_YOUR_CONTENT_L") \
+    X('D', OLW_GAMEPLAY_YOUR_CONTENT_D, "OLW_GAMEPLAY_YOUR_CONTENT_D") \
+    X('V', OLW_GAMEPLAY_YOUR_CONTENT_V_OFF, "OLW_GAMEPLAY_YOUR_CONTENT_V_OFF") \
+    X('D', OLW_GAMEPLAY_YOUR_CONTENT_VD_OFF, "OLW_GAMEPLAY_YOUR_CONTENT_VD_OFF") \
+    X('V', OLW_GAMEPLAY_YOUR_CONTENT_V_ON, "OLW_GAMEPLAY_YOUR_CONTENT_V_ON") \
+    X('D', OLW_GAMEPLAY_YOUR_CONTENT_VD_ON, "OLW_GAMEPLAY_YOUR_CONTENT_VD_ON") \
+    X('L', OLW_GAMEPLAY_LOG_DETAIL_L, "OLW_GAMEPLAY_LOG_DETAIL_L") \
+    X('D', OLW_GAMEPLAY_LOG_DETAIL_D, "OLW_GAMEPLAY_LOG_DETAIL_D") \
+    X('V', OLW_GAMEPLAY_LOG_DETAIL_V_NORMAL, "OLW_GAMEPLAY_LOG_DETAIL_V_NORMAL") \
+    X('D', OLW_GAMEPLAY_LOG_DETAIL_VD_NORMAL, "OLW_GAMEPLAY_LOG_DETAIL_VD_NORMAL") \
+    X('V', OLW_GAMEPLAY_LOG_DETAIL_V_DETAILED, "OLW_GAMEPLAY_LOG_DETAIL_V_DETAILED") \
+    X('D', OLW_GAMEPLAY_LOG_DETAIL_VD_DETAILED, "OLW_GAMEPLAY_LOG_DETAIL_VD_DETAILED") \
+    X('V', OLW_GAMEPLAY_LOG_DETAIL_V_EVERY_STEP, "OLW_GAMEPLAY_LOG_DETAIL_V_EVERY_STEP") \
+    X('D', OLW_GAMEPLAY_LOG_DETAIL_VD_EVERY_STEP, "OLW_GAMEPLAY_LOG_DETAIL_VD_EVERY_STEP") \
+    X('V', OLW_GAMEPLAY_LOG_DETAIL_V_DEEP, "OLW_GAMEPLAY_LOG_DETAIL_V_DEEP") \
+    X('D', OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP, "OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP") \
     X('L', OLW_GAMEPLAY_ABOUT_L, "OLW_GAMEPLAY_ABOUT_L") \
     X('D', OLW_GAMEPLAY_ABOUT_D, "OLW_GAMEPLAY_ABOUT_D") \
     X('L', OLW_PLAYER_MOVE_SPEED_L, "OLW_PLAYER_MOVE_SPEED_L") \
@@ -3298,6 +3330,7 @@ enum {
     OLM_GRAIN_FILM_GRAIN,  /* Effects > Film Grain > Film Grain: cfg+0x14 */
     OLM_GRAIN_STRENGTH,  /* Effects > Film Grain > Strength: [ScreenEffects] NoiseStrength */
     OLM_SHADOWS_SHADOWS,  /* Effects > Shadows > Shadows: cfg+0x19 */
+    OLM_GAMEPLAY_LOG_DETAIL,  /* Gameplay > Log Detail: [Log] Level (1 Normal, 2 Detailed default, 3 Every Step, 4 Deep) */
     OLM_COMBAT_QUICK_CHARGE,  /* Gameplay > Combat > Quick Charge: [Gameplay] QuickCharge */
     OLM_COMBAT_LIFE_STEAL,  /* Gameplay > Combat > Life Steal: [Gameplay] LifeSteal */
     OLM_ITEMS_TOOLBELT,  /* Gameplay > Items > Toolbelt: [Gameplay] ExtendedToolbelt */
@@ -3463,6 +3496,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("gameplay", "Powers", 'f', "powers") \
     X("gameplay", "Randomizer", 'f', "rando") \
     X("gameplay", "Blood Colour", 'v', "") \
+    X("gameplay", "Your Content", 'v', "") \
+    X("gameplay", "Log Detail", 'v', "") \
     X("gameplay", "About", 'a', "") \
     X("player", "Move Speed", 'v', "") \
     X("player", "Regeneration", 'v', "") \
@@ -3811,6 +3846,12 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("shadows", "Edge", OLW_SHADOWS_EDGE_D, OLW_SHADOWS_EDGE_V_STOCK, OLW_SHADOWS_EDGE_VD_STOCK) \
     X("shadows", "Edge", OLW_SHADOWS_EDGE_D, OLW_SHADOWS_EDGE_V_SOFT, OLW_SHADOWS_EDGE_VD_SOFT) \
     X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_D, OLW_GAMEPLAY_BLOOD_COLOUR_V_RED, OLW_GAMEPLAY_BLOOD_COLOUR_VD_RED) \
+    X("gameplay", "Your Content", OLW_GAMEPLAY_YOUR_CONTENT_D, OLW_GAMEPLAY_YOUR_CONTENT_V_OFF, OLW_GAMEPLAY_YOUR_CONTENT_VD_OFF) \
+    X("gameplay", "Your Content", OLW_GAMEPLAY_YOUR_CONTENT_D, OLW_GAMEPLAY_YOUR_CONTENT_V_ON, OLW_GAMEPLAY_YOUR_CONTENT_VD_ON) \
+    X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_NORMAL, OLW_GAMEPLAY_LOG_DETAIL_VD_NORMAL) \
+    X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_DETAILED, OLW_GAMEPLAY_LOG_DETAIL_VD_DETAILED) \
+    X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_EVERY_STEP, OLW_GAMEPLAY_LOG_DETAIL_VD_EVERY_STEP) \
+    X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_DEEP, OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_NORMAL, OLW_PLAYER_MOVE_SPEED_VD_NORMAL) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_X1_25, OLW_PLAYER_MOVE_SPEED_VD_X1_25) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_X1_5, OLW_PLAYER_MOVE_SPEED_VD_X1_5) \
@@ -4189,6 +4230,10 @@ static const OlMapEntry kOlMap[] = {
     { OLM_GRAIN_STRENGTH, "Very High", "Ultra" },
     { OLM_SHADOWS_SHADOWS, "0", "Off" },
     { OLM_SHADOWS_SHADOWS, "1", "On" },
+    { OLM_GAMEPLAY_LOG_DETAIL, "1", "Normal" },
+    { OLM_GAMEPLAY_LOG_DETAIL, "2", "Detailed" },
+    { OLM_GAMEPLAY_LOG_DETAIL, "3", "Every Step" },
+    { OLM_GAMEPLAY_LOG_DETAIL, "4", "Deep" },
     { OLM_COMBAT_QUICK_CHARGE, "1.5x", "x1.5" },
     { OLM_COMBAT_QUICK_CHARGE, "2x", "x2" },
     { OLM_COMBAT_QUICK_CHARGE, "3x", "x3" },

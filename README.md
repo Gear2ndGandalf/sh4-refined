@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.67.0 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
+**Current version: v3.68.0 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
 
 SH4 Refined is a fan-made enhancement mod for the PC version of **Silent Hill 4: The Room** sold by GOG. It is a
 single `winmm.dll` that the game loads from its own folder, with its other files in one `SH4Refined\` folder beside it:
@@ -132,6 +132,15 @@ In this repository the player files are in [`packaging\game\`](packaging/game) (
 [`packaging\renderer\`](packaging/renderer)); up to v3.65.0 they were in `Install\` (the old tags still have it).
 `winmm.dll` itself is not in the repository from v3.66.0: the built dll is on the Releases page.
 
+## Adding your own content
+
+(v3.68.0) Put your own pictures (any menu or memo), textures and fonts in `SH4Refined\custom\` in the game folder; the installer
+creates it, empty. What you put there always wins over SH4 Refined's own files and the game's, and updates never touch it
+(an uninstall asks first). SH4 Refined only reads that folder. Options > Gameplay > Your Content switches all of it off and
+on. Packs are other folders inside it (a folder starting with `_` is off; `load_order.txt` sets which pack wins), and the
+hidden `[Custom] Dump=1` writes the pictures you open, with a template to paint on, to `SH4Refined\custom_dump\`. The
+how-to is the zip's `SH4Refined\custom_example\README.txt` (with `load_order_example.txt`).
+
 ## Where is my ini / log?
 
 From v3.66.0 SH4 Refined keeps its own files in `SH4Refined\` in the game folder:
@@ -169,7 +178,7 @@ The released dll of each version is on the Releases page (its md5 is in the zip'
 
 The current version is named at the top of this page. A short list of every release is in
 [CHANGELOG.md](CHANGELOG.md); every release, newest changes included, is described in the history of
-[docs/FULL_README.md](docs/FULL_README.md#history). v3.67.0: more weapons in Gameplay > Items > Supply Weights and the randomizer's Item Types: Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw now drop when you give them a share and can land at any item spot (with the game's own pickup text for each); the Spade drops in the rooms that load its model; the Steel Pipe never drops before you have taken the pipe in Room 302's bathroom; the grey rows now say why in plain words; the Pistol and Torch, and Item Types placement of the Spade, Steel Pipe, Cutter Knife and Stun Gun, come later; not yet play-tested. v3.66.0: at 60 fps and above you no longer walk through
+[docs/FULL_README.md](docs/FULL_README.md#history). v3.68.0: every weight row (Item Types, Enemy Types and Supply Weights) now moves by 0.1 % a tap, and holding Left / Right speeds up (0.1 % steps, then 1 %, then 5 %), so the small shipped shares can be set exactly; your own content in `SH4Refined\custom\` always wins over Refined's files and the game's and survives updates (pictures for any menu or memo, textures, fonts, packs, and a dump to start from; the how-to is in `SH4Refined\custom_example\README.txt`; see "Adding your own content" below); two new Gameplay rows, Your Content (switches all of it off and on) and Log Detail; three grey reasons reworded; not yet play-tested. v3.67.0: more weapons in Gameplay > Items > Supply Weights and the randomizer's Item Types: Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw now drop when you give them a share and can land at any item spot (with the game's own pickup text for each); the Spade drops in the rooms that load its model; the Steel Pipe never drops before you have taken the pipe in Room 302's bathroom; the grey rows now say why in plain words; the Pistol and Torch, and Item Types placement of the Spade, Steel Pipe, Cutter Knife and Stun Gun, come later; not yet play-tested. v3.66.0: at 60 fps and above you no longer walk through
 companion Eileen, and she can be pushed again as at 30; a new Cut-scene View, Full Width (the picture fills the
 screen's width, the top and bottom are cut instead); Room 302's story looks out of the window without black bars on
 wide screens; the first peephole scenes framed like every other cut-scene; the memory flashes fill the picture; Water

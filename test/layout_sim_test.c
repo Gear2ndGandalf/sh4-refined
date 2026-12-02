@@ -163,8 +163,8 @@ static void TestRows(int moves)
         n = OlRowCount(kOlPage[lp].rows, moves);
         CHECK(n >= 2 && n <= OL_MAX_ROWS && n < OL_ROWS, "moves %d: page %d (%s): %d rows", moves, lp, kOlPage[lp].title, n);
         if (moves)  // v3.55 OL56: PLAN section 5's counts (10 rows at most: pitch 26)  // v3.58 PV358: Effects 11 (the session's decision)
-            CHECK(n <= 10 || ((lp == LP_EFFECTS || lp == LP_DISPLAY || lp == LP_ET_MONSTERS /* v3.65 RZ365A: L365-3 */) && n == OL_MAX_ROWS),  // v3.63.3 HW3633: Interface back to 10 (HUD Width hidden)  // v3.62 WS362: + Display 11 (Cut-scene Sides; the pitch Effects' 11 already uses)  // v3.63 HW363: + Interface 11 (HUD Width)
-                  "moves 1: page %d (%s): %d rows (the plan's ceiling is 10; Effects and Display 11)", lp, kOlPage[lp].title, n);
+            CHECK(n <= 10 || ((lp == LP_EFFECTS || lp == LP_DISPLAY || lp == LP_ET_MONSTERS /* v3.65 RZ365A: L365-3 */ || lp == LP_GAMEPLAY /* v3.68 C: + Your Content, Log Detail (the v3.68 proposal: Gameplay 11, the maximum) */) && n == OL_MAX_ROWS),  // v3.63.3 HW3633: Interface back to 10 (HUD Width hidden)  // v3.62 WS362: + Display 11 (Cut-scene Sides; the pitch Effects' 11 already uses)  // v3.63 HW363: + Interface 11 (HUD Width)
+                  "moves 1: page %d (%s): %d rows (the plan's ceiling is 10; Effects, Display, Monsters and Gameplay 11)", lp, kOlPage[lp].title, n);
         else
             CHECK(n <= 10 || lp == LP_DISPLAY || lp == LP_INTERFACE || lp == LP_EFFECTS || lp == LP_ET_MONSTERS /* v3.65 RZ365A */ || lp == LP_CAMERA /* v3.66 IN366: + Map Shortcut (FALLBACK_RELIEF with the FOVs) */,  // v3.63.3 HW3633: Menus back to 10 (HUD Width hidden)  // v3.63 HW363: + Menus (HUD Width, the Interface fallback)
                   "moves 0: page %d: 11 rows only where PLAN section 4's fallbacks put them (Display, Interface, Effects)", lp);
@@ -398,7 +398,8 @@ static const Interim54 kV354[] = {
     { LP_DOF, { "dof/Depth of Field", "dof/Strength", "+" } },  // v3.58 PV358
     { LP_GRAIN, { "grain/Strength", "grain/Grain Type", "grain/Grain Colour", "+" } },
     { LP_SHADOWS, { "shadows/Edge", "shadows/Darkness", "+" } },
-    { LP_GAMEPLAY, { "gameplay/Player", "gameplay/Combat", "gameplay/Items", "gameplay/Enemies", "gameplay/Powers", "gameplay/Randomizer", "gameplay/About", "+" } },  // v3.66 PK366: + About (L365-8)
+    { LP_GAMEPLAY, { "gameplay/Player", "gameplay/Combat", "gameplay/Items", "gameplay/Enemies", "gameplay/Powers", "gameplay/Randomizer",
+                     "gameplay/Your Content", "gameplay/Log Detail" /* v3.68 C */, "gameplay/About", "+" } },  // v3.66 PK366: + About (L365-8)
     { LP_PLAYER, { "player/Move Speed", "player/Regeneration", "player/Grab Escape", "player/No Clip", "+" } },  // v3.64 OL364: - Medallion (OA1-4)
     { LP_COMBAT, { "combat/One-Hit Kill", "combat/Dark Pact", "combat/Quick Charge", "combat/Life Steal", "combat/Ammo Saver",
                    "combat/Unbreakable" /* v3.65 RZ365A */, "combat/Lock-On Walk", "+" } },  // v3.59 CT359: + Lock-On Walk
@@ -505,8 +506,9 @@ static void TestWeights(void)
         for (i = 0; i < WT_ARG_N; ++i) CHECK(seen[i] == 1, "moves %d: weight arg %d placed %d time(s)", moves, i, seen[i]);
     }
     // the plan's totals (V365_LAYOUT.md: 38 pages, 289 rows with Back / Exit: v3.66 PK366 + About, L365-8; v3.66 MERGE: + IN366's Map Shortcut) and the counts DESIGN 10 names
+    // v3.68 C: + Gameplay > Your Content and Log Detail (V365_LAYOUT.md "v3.68 proposal": 38 pages, 291 rows)
     for (lp = 0; lp < LP_MAX; ++lp) rows += OlRowCount(kOlPage[lp].rows, 1);
-    CHECK(NPP == 38 && rows == 289, "the plan: %d pages, %d rows (want 38 / 289)", NPP, rows);  // v3.66 IN366: 287 -> 288 (+ Controls > Map Shortcut)  // v3.66 MERGE: + PK366's Gameplay > About: 289
+    CHECK(NPP == 38 && rows == 291, "the plan: %d pages, %d rows (want 38 / 291)", NPP, rows);  // v3.66 IN366: 287 -> 288 (+ Controls > Map Shortcut)  // v3.66 MERGE: + PK366's Gameplay > About: 289
     CHECK(OlRowCount(kOlPage[LP_ET_MONSTERS].rows, 1) == 11 && OlRowCount(kOlPage[LP_COMBAT].rows, 1) == 8 &&
           OlRowCount(kOlPage[LP_ITEMS].rows, 1) == 8 && OlRowCount(kOlPage[LP_RANDO].rows, 1) == 10,
           "Monsters 11, Combat 8, Items 8, Randomizer 10 rows");
@@ -533,6 +535,19 @@ int main(void)
     }
     TestExactPlan();
     TestExactV354();
+    {   // v3.68 C: Gameplay > Blood Colour, Your Content, Log Detail, About, Exit (StockMoves=1: 11 rows, the maximum); both new
+        // rows value rows built by layout.inc OlSrcNew (no origin page), in both layouts
+        const OlRowDef *bc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 6), *yc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 7),
+                       *ld = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 8), *ab = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 9);
+        CHECK(bc && bc->src == OLS_BLOOD && yc && yc->src == OLS_CUSTOM && yc->kind == OLK_VALUE && !strcmp(yc->pn, "Your Content") &&
+              ld && ld->src == OLS_LOGDETAIL && ld->kind == OLK_VALUE && !strcmp(ld->pn, "Log Detail") && ab && ab->src == OLS_ABOUT,
+              "v3.68 C: Gameplay: Blood Colour, Your Content, Log Detail, About");
+        CHECK(OlRowCount(kOlPage[LP_GAMEPLAY].rows, 1) == OL_MAX_ROWS, "v3.68 C: Gameplay holds 11 rows (the maximum)");
+        CHECK(OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->src == OLS_CUSTOM &&
+              OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 7) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 7)->src == OLS_LOGDETAIL,
+              "v3.68 C: StockMoves=0: the two rows after Randomizer (Blood Colour on Interface)");
+        CHECK(OLS_LOGDETAIL == OLS_N - 1 && OLS_CUSTOM == OLS_N - 2, "v3.68 C: the two sources are the last");
+    }
     TestWeights();  // v3.65 RZ365A
     {   // v3.64 OL364
         const int fx = FixLines();
@@ -549,9 +564,9 @@ int main(void)
         // v3.65 RZ365A: Combat (13) 7 -> 8 (+ Unbreakable), Items (16) 6 -> 8 (+ Discard Broken, Supply Weights >), Randomizer (19)
         // 8 -> 10 (+ Item Types >, Enemy Types >, Roll Now; - Special Items), the 16 new pages 22 .. 37 (the same with StockMoves=0)
         // v3.66 PK366: Gameplay (5) 8 -> 9 (+ About, L365-8); StockMoves=0: 7 -> 8  (v3.66 MERGE: with IN366's Map Shortcut)
-        static const int kPlanN[LP_MAX] = { 11, 10 /* v3.66 IN366: + Map Shortcut */, 10, 9, 11, 9 /* v3.66 PK366 */, 8, 8, 5, 4, 5, 8, 9, 8, 3, 6, 8, 7, 7, 10, 4, 7,
+        static const int kPlanN[LP_MAX] = { 11, 10 /* v3.66 IN366: + Map Shortcut */, 10, 9, 11, 11 /* v3.66 PK366: 9; v3.68 C: + Your Content, Log Detail */, 8, 8, 5, 4, 5, 8, 9, 8, 3, 6, 8, 7, 7, 10, 4, 7,
                                             10, 7, 8, 9, 5, 10, 6, 6, 9, 11, 8, 6, 6, 6, 8, 7 };  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
-        static const int kV354N[LP_MAX] = { 11, 10, 11, 9, 11, 8 /* v3.66 PK366 */, 7, 10, 4, 3, 5, 11 /* v3.66 IN366: Camera + Map Shortcut */, 6, 8, 3, 6, 8, 7, 7, 10, 4, 7,
+        static const int kV354N[LP_MAX] = { 11, 10, 11, 9, 11, 10 /* v3.66 PK366: 8; v3.68 C: + Your Content, Log Detail */, 7, 10, 4, 3, 5, 11 /* v3.66 IN366: Camera + Map Shortcut */, 6, 8, 3, 6, 8, 7, 7, 10, 4, 7,
                                             10, 7, 8, 9, 5, 10, 6, 6, 9, 11, 8, 6, 6, 6, 8, 7 };  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
         for (lp = 0; lp < LP_MAX; ++lp) {
             CHECK(OlRowCount(kOlPage[lp].rows, 1) == kPlanN[lp], "StockMoves=1: page %d has %d rows (PLAN section 5: %d)", lp,

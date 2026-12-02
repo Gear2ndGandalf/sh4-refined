@@ -1,0 +1,9 @@
+# load_order.txt: copy this file into SH4Refined\custom\ as load_order.txt to set which pack wins.
+# One pack folder name per line, the top line wins. "-Name" turns a pack off. Lines starting with # are notes.
+# Change the names below to your own pack folders.
+# Your own loose files (SH4Refined\custom\widescreen\, textures\, fonts\) always win over every pack.
+# Packs not listed here come after the listed ones, A..Z. A folder whose name starts with "_" is off.
+Perfect End Strange Memos
+HD Memos
+# The next line turns the pack "Old Experiments" off (a folder named _Old Experiments is off by its name alone).
+-Old Experiments

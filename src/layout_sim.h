@@ -149,6 +149,9 @@ enum {
     OLS_RZ_ONEWPN_I, OLS_RZ_ONEWPN_S, OLS_RZ_ROLLNOW, OLS_RZ_ROLLITEMS, OLS_RZ_ROLLENEMIES, OLS_UNBREAK, OLS_DISCARD,
     OLS_MAPSC,  // v3.66 IN366: Controls > Map Shortcut (mapprompt.inc MpIn; no origin page: built by layout.inc OlSrcNew)
     OLS_ABOUT,  // v3.66 PK366: Gameplay > About (L365-8, the in-game credits; layout.inc OlAboutIn: an action that does nothing)
+    // v3.68 C (the Options Layout session's v3.68 proposal, V365_LAYOUT.md): Gameplay > Your Content ([Custom] Enabled; custom.inc
+    // CuSetEnabled) and Log Detail ([Log] Level; logcore.inc LogLevelSet); modrows.inc's handlers, no origin page (OlSrcNew)
+    OLS_CUSTOM, OLS_LOGDETAIL,
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -326,6 +329,8 @@ static const OlRowDef kOlGameplay[] = {
     OLF(LP_POWERS, OLW_GAMEPLAY_POWERS_L, OLW_GAMEPLAY_POWERS_D, "gameplay", "Powers"),
     OLF(LP_RANDO, OLW_GAMEPLAY_RANDOMIZER_L, OLW_GAMEPLAY_RANDOMIZER_D, "gameplay", "Randomizer"),
     OLV_M(OLS_BLOOD, "gameplay", "Blood Colour"),  // v3.55 OL56 (R5): the stock Blood Colour record (BldIn, cfg+0x13)
+    OLV(OLS_CUSTOM, "gameplay", "Your Content"),  // v3.68 C YC368: after Blood Colour, before About (Gameplay 11, the maximum)
+    OLV(OLS_LOGDETAIL, "gameplay", "Log Detail"),  // v3.68 C LD368: the same (StockMoves=0: 10, Blood Colour on Interface)
     OLA(OLS_ABOUT, OLW_GAMEPLAY_ABOUT_L, g_olAboutDesc, "gameplay", "About"),  // v3.66 PK366: L365-8, last before Exit
     OL_EXIT, OL_END };
 static const OlRowDef kOlPlayer[] = {

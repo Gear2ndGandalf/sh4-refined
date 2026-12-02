@@ -82,6 +82,8 @@ static void UbSnapshot(void);
 static int UbChanged(void);
 static int UbRowChanged(void);
 static void UbDiscard(void);
+static void MrSnapshot(void), MrDiscard(void);  // v3.68 C: modrows.inc (Gameplay > Your Content, Log Detail)
+static int MrChanged(void);
 static void DcReadIni(void);
 static void DcInstall(void);
 static void PsInstall(void);  // v3.67 WP367: pickscript.inc (the five weapons' pickup scripts, 0x4F4790)
@@ -725,6 +727,7 @@ static void GpSnapshot(void)
     GtSnapshot();  // v3.43 GT343
     SkSnapshot();  // v3.62 SK362
     UbSnapshot();  // v3.65 CH365E: Unbreakable
+    MrSnapshot();  // v3.68 C: Your Content, Log Detail
     DcSnapshot();  // v3.65 CH365E: Discard Broken
     OmSnapshot();  // v3.46 OM346
     RgSnapshot();  // v3.47 RG347
@@ -742,7 +745,7 @@ static int GpChanged(void)
         if (g_gp[k] != g_snapGp[k]) return 1;
     return g_regenDiff || PcChanged() || HbChanged() || NcChanged() || InvChanged() || GtChanged() ||  // PLAYER PACK; HUD BARS  // v3.32 NC332  // v3.37 INV337  // v3.43 GT343  // v3.47 CT347: OmChanged moved to PadChanged (the row is on Option 2)
            RgChanged() || RzChanged() || EfChanged() || FiChanged() || LwChanged() || SkChanged() ||
-           UbChanged() || DcChanged();  // v3.65 CH365E: + Unbreakable, Discard Broken  // v3.62 SK362: + the Spirit Vision key  // v3.59 CT359: + Lock-On Walk  // v3.47 RG347  // v3.48 RZ348  // v3.50 EF350  // v3.50 FI350  // v3.50 MERGE: both
+           UbChanged() || DcChanged() || MrChanged();  // v3.68 C: + Your Content, Log Detail  // v3.65 CH365E: + Unbreakable, Discard Broken  // v3.62 SK362: + the Spirit Vision key  // v3.59 CT359: + Lock-On Walk  // v3.47 RG347  // v3.48 RZ348  // v3.50 EF350  // v3.50 FI350  // v3.50 MERGE: both
 }
 static int GpRowChanged(int page, int row)  // -1 = not one of these pages
 {
@@ -805,6 +808,7 @@ static void GpDiscard(void)
     GtDiscard();  // v3.43 GT343
     SkDiscard();  // v3.62 SK362
     UbDiscard();  // v3.65 CH365E: Unbreakable
+    MrDiscard();  // v3.68 C: Your Content, Log Detail
     DcDiscardEdits();  // v3.65 CH365E: Discard Broken
     OmDiscard();  // v3.46 OM346
     RgDiscard();  // v3.47 RG347

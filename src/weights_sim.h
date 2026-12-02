@@ -2,13 +2,16 @@
 // (staging\v365_rando, r3) section 2 = the model, 5 = the reroll, 6 = Roll Weights, 8 = WtRep and the row args, 10 = the
 // tests. Native test: test\weights_sim_test.c (test\build_weights_test.cmd). Every signature below is frozen for the six
 // workers of round 1 (W-R, W-A, W-B, W-C, W-D, W-E): a wrong one is reported in BUILD_NOTES.md, never changed in place.
+// v3.68 A368 (staging\v368\STEP01_DESIGN.md): the PHASE0 freeze is lifted for the 0.1 % step. Every signature is kept; the
+// unit of WtEditStep's `points` and of WtRepStep's result is now a TENTH of a percent (WT_STEP_BP = 10 bp of effective
+// share), the hold repeat is WtRepTenths, WtPressTenths says a press's size. The ini words and the shown values are unchanged.
 //
 // The model in one paragraph: each list (Item Types 34, Enemy Types 21, Supply Weights 34) stores shares s[i] in basis
 // points (bp, 0.01 %), sum exactly 10000. On = s[i] > 0. A context gives an eligible mask E; the effective shares are
 // e = WtApportion(10000, s restricted to E) (Hamilton, ties to the lower index), so excluded entries' share goes to the
 // others by their own ratios; zeros stay zero and an on entry in E stays >= 1 bp. The menu shows WtShownTenths(e) (one
-// decimal, sums to 100.0). An edit moves one entry's effective share by 100 bp a point and refits the other on entries of
-// E by their reference shares. Reroll By World / By Room scales each on entry by Spread^(2u - 1) and refits. The legacy
+// decimal, sums to 100.0). An edit moves one entry's effective share to the next whole tenth of a percent (10 bp a tenth;
+// v3.68 A368, was 100 bp a point) and refits the other on entries of E by their reference shares. Reroll By World / By Room scales each on entry by Spread^(2u - 1) and refits. The legacy
 // predicates name the only vectors that replay v3.64's draws exactly (exact equality, no tolerance).
 #ifndef WEIGHTS_SIM_H
 #define WEIGHTS_SIM_H
@@ -58,7 +61,7 @@ enum {
     WTW_ENEMIES_OFF,   // 17 "Needs Enemies on."
     WTW_SUPPLY_OFF,    // 18 "Needs Supply Drops on."
     WTW_OWNED,         // 19 "Already yours."
-    WTW_NEVER_LOOSE,   // 20 "Its model loads in few rooms." (Item Types: never placeable; v3.67 WP367: Steel Pipe, Knife,
+    WTW_NEVER_LOOSE,   // 20 "Its model is in too few rooms." (v3.68 A368 words; Item Types: never placeable; v3.67 WP367: Steel Pipe, Knife,
                        //    Stun Gun, Spade, the never-placeable entries left once WTW_NO_TEXT takes the Pistol and the Torch)
     WTW_NEVER_DROPS,   // 21 "No pickup script for it."  (Supply Weights: no pickup script; v3.67 WP367: what is left once
                        //    WTW_NO_TEXT takes the Pistol / Torch: the hook's weapons when the hook is not in)
@@ -70,8 +73,8 @@ enum {
     WTW_NO_ROOM,       // 27 "No room for it yet."      (the Wheelchair)
     WTW_WORLD,         // 28 "Not found in this world." not in this world's set (Same World)
     WTW_NOT_LOADED,    // 29 "Its model isn't loaded here." (Supply: a weapon whose pickup model is not resident now)
-    WTW_NO_TEXT,       // 30 "No pickup text for it yet." (v3.67 WP367: Pistol, Torch: never placed, never dropped)
-    WTW_PIPE,          // 31 "Not before Room 302's pipe." (v3.67 WP367: the Steel Pipe while story flag 0x5EB is clear)
+    WTW_NO_TEXT,       // 30 "No pickup message for it yet." (v3.68 A368 words; v3.67 WP367: Pistol, Torch: never placed, never dropped)
+    WTW_PIPE,          // 31 "Not before the bathroom pipe." (v3.68 A368 words; v3.67 WP367: the Steel Pipe while story flag 0x5EB is clear)
     WTW_N              // 17: the block's 16 ids all used (v3.67 WP367: was 15)
 };
 static int WtWhyTextOffset(int why) { return why > WTW_NONE && why < WTW_N ? 16 + why - 1 : -1; }  // + MSG_V65 (16 .. 31)
@@ -571,13 +574,24 @@ static int WtRollWeights(unsigned *s, int n, unsigned long long entropy)
     return m;
 }
 
-// ---------------------------------------------------------------- the edit (DESIGN 2 "Edit", r1 section 2)
-// One step of `points` (signed; one point = 100 bp of effective share) on entry i, in place on s. ref = s as it was when
-// the cursor came to this row (a hold up and back down restores s exactly). Entries outside E never change; the other
-// on entries of E are refitted by their ref shares, each kept >= 1 bp; zeros stay zero. If the shown tenths of i did not
-// move (a small F), the step grows until they do or the clamp is reached; a step that lands on the reference (k = 0)
-// counts as a move even when the shown tenths are the same (the reference is restored exactly).
+// ---------------------------------------------------------------- the edit (DESIGN 2 "Edit", r1 section 2; v3.68 A368 the 0.1 % grid)
+// One step of `tenths` (signed; v3.68 A368: one tenth = WT_STEP_BP = 10 bp of effective share, was one point = 100 bp) on
+// entry i, in place on s. ref = s as it was when the cursor came to this row. v3.68 A368 (staging\v368\STEP01_DESIGN.md
+// section 3, + the Codex review's W01): the target is the next whole tenth (a multiple of WT_STEP_BP, anchored at 0, not at
+// the reference) |tenths| tenths away in the press direction; a step of 10 tenths or more (the hold's 1 % / 5 % phases, a pad
+// press without the held directions) lands on a whole percent (floor going up, ceiling going down). The reference is an extra
+// stop: a candidate whose shown tenths equal the reference's, or that reaches or crosses the reference (its effective share
+// or its shown tenths; W01: a 10- or 50-tenth step from 22.8 % past a 23.4 % reference), lands on the reference vector
+// exactly. So going back until the shown value equals the reference's shown value restores s exactly (the press counts need
+// not match when a small F grew a step). Entries outside E never change; the other on entries of E are refitted by their ref
+// shares, each kept >= 1 bp; zeros stay zero. If the shown tenths of i did not move (a small F), the step grows (at most
+// WT_EDIT_GROW_MAX times) until they do or the clamp is reached; the shown value never moves against the press. At the clamp a
+// stored change counts as a move even when the shown tenths stay (v3.65's rule, kept).
+#define WT_STEP_BP 10u                              // v3.68 A368: a tenth of a percent of effective share
+#define WT_EDIT_GROW_MAX (WT_TOTAL / WT_STEP_BP)    // v3.68 A368: 1000 (was 200 x 100 bp): the grow loop reaches the full range
 enum { WTE_MOVED, WTE_GREY, WTE_LAST, WTE_CLAMP, WTE_BAD };  // WTE_LAST = "One stays on." (WTW_ONE_ON); GREY / LAST / CLAMP buzz
+typedef struct { unsigned grow; int edge, restored; } WtEditInfo;
+static WtEditInfo g_wtEditLast;  // v3.68 A368: the last WtEditStep's grow iterations, a clamp's edge, a reference restore (tests)
 static int WtEditTry(unsigned *s, const unsigned *ref, int n, int i, WtMask E, unsigned t, unsigned hi, unsigned F,
                      int restore, unsigned *out)
 {
@@ -605,11 +619,14 @@ static int WtEditTry(unsigned *s, const unsigned *ref, int n, int i, WtMask E, u
     out[i] = si;
     return 1;
 }
-static int WtEditStep(unsigned *s, const unsigned *ref, int n, int i, int points, WtMask E)
+static int WtEditStep(unsigned *s, const unsigned *ref, int n, int i, int tenths, WtMask E)
 {
-    unsigned e[64], eRef[64], tenths[64], cand[64], e2[64], t2[64], F = 0, FRef = 0, m = 0, hi;
-    int j, g, k0, d, consistent = 1;
-    if (n <= 0 || n > 64 || i < 0 || i >= n || !points) return WTE_BAD;
+    unsigned e[64], eRef[64], shown[64], shownRef[64], cand[64], back[64], e2[64], t2[64], F = 0, FRef = 0, m = 0, hi, u, tPrev, t = 0;
+    int j, g, dir, consistent = 1, haveBack = 0, refAhead, refShownOk;
+    long a;
+    const size_t bytes = sizeof(unsigned) * (size_t)(n > 0 && n <= 64 ? n : 0);
+    g_wtEditLast.grow = 0, g_wtEditLast.edge = 0, g_wtEditLast.restored = 0;
+    if (n <= 0 || n > 64 || i < 0 || i >= n || !tenths) return WTE_BAD;
     if (!(E >> i & 1u)) return WTE_GREY;
     for (j = 0; j < n; ++j) {
         if (!(E >> j & 1u)) continue;
@@ -621,52 +638,104 @@ static int WtEditStep(unsigned *s, const unsigned *ref, int n, int i, int points
     }
     if (FRef != F) consistent = 0;
     WtEffective(s, n, E, e);
-    if (!WtEffective(ref, n, E, eRef)) memcpy(eRef, e, sizeof(unsigned) * (size_t)n);
+    if (!WtEffective(ref, n, E, eRef)) memcpy(eRef, e, bytes);
     hi = WT_TOTAL - m;
-    if (points < 0 && !s[i]) return WTE_CLAMP;
-    if (points < 0 && !m) return WTE_LAST;
-    if (points > 0 && (e[i] >= hi || F <= m)) return WTE_CLAMP;
-    WtShownTenths(e, n, tenths);
-    // the step grid is anchored at the reference: k0 = the steps i is away from it, counted toward the press (a Left
-    // from 9997 after a clamped Right from 9990 lands on the reference again)
-    d = (int)e[i] - (int)eRef[i];
-    k0 = points < 0 ? (d >= 0 ? (d + 99) / 100 : -(-d / 100)) : (d >= 0 ? d / 100 : -((-d + 99) / 100));
-    for (g = 1; g <= 200; ++g) {
-        const int k = k0 + points * g;
-        const long tl = (long)eRef[i] + 100L * k;
-        const unsigned t = tl <= 0 ? 0u : tl >= (long)hi ? hi : (unsigned)tl;
-        const int atEdge = t == 0 || t == hi;
-        WtEditTry(s, ref, n, i, E, t, hi, F, k == 0 && consistent, cand);
+    if (tenths < 0 && !s[i]) return g_wtEditLast.edge = 1, WTE_CLAMP;
+    if (tenths < 0 && !m) return WTE_LAST;
+    if (tenths > 0 && (e[i] >= hi || F <= m)) return g_wtEditLast.edge = 1, WTE_CLAMP;
+    WtShownTenths(e, n, shown);
+    WtShownTenths(eRef, n, shownRef);
+    dir = tenths > 0 ? 1 : -1;
+    u = (unsigned)(tenths > 0 ? tenths : -tenths);
+    if (u > WT_EDIT_GROW_MAX) u = WT_EDIT_GROW_MAX;  // (a step of more than the range is the range)
+    // the grid index the press starts from: the whole tenths below (a press up) or above (a press down) e[i]
+    a = dir > 0 ? (long)(e[i] / WT_STEP_BP) : (long)((e[i] + WT_STEP_BP - 1u) / WT_STEP_BP);
+    // the reference stop: only toward the reference (its effective share ahead in the press direction, its shown value not
+    // behind), only when the reference can be restored (consistent) and differs from s
+    if (consistent) {
+        WtEditTry(s, ref, n, i, E, 0, hi, F, 1, back);
+        haveBack = memcmp(back, s, bytes) != 0;
+    }
+    refAhead = dir > 0 ? eRef[i] > e[i] : eRef[i] < e[i];
+    refShownOk = ((int)shownRef[i] - (int)shown[i]) * dir >= 0;
+    tPrev = e[i];
+    for (g = 1; g <= (int)WT_EDIT_GROW_MAX; ++g, tPrev = t) {
+        long K = a + (long)dir * (long)u * g, tl;
+        int atEdge, ds, cross, restore, dGo;
+        if (u >= 10u) K = dir > 0 ? K / 10 * 10 : (K <= 0 ? 0 : (K + 9) / 10 * 10);  // whole percents for the fast steps
+        tl = K * (long)WT_STEP_BP;
+        t = tl <= 0 ? 0u : tl >= (long)hi ? hi : (unsigned)tl;
+        atEdge = t == 0 || t == hi;
+        g_wtEditLast.grow = (unsigned)g;
+        WtEditTry(s, ref, n, i, E, t, hi, F, 0, cand);
         WtEffective(cand, n, E, e2);
         WtShownTenths(e2, n, t2);
-        if (t2[i] != tenths[i] || ((atEdge || (k == 0 && consistent)) && memcmp(cand, s, sizeof(unsigned) * (size_t)n))) {
-            memcpy(s, cand, sizeof(unsigned) * (size_t)n);
+        ds = (int)t2[i] - (int)shown[i];
+        cross = t2[i] == shownRef[i] ||
+                (dir > 0 ? (shown[i] < shownRef[i] && t2[i] > shownRef[i]) || t >= eRef[i]
+                         : (shown[i] > shownRef[i] && t2[i] < shownRef[i]) || t <= eRef[i]);
+        restore = haveBack && refAhead && refShownOk && cross;  // lands on the reference exactly
+        if (!restore && !(ds * dir > 0 || (atEdge && ds * dir >= 0 && memcmp(cand, s, bytes)))) {
+            if (atEdge) return g_wtEditLast.edge = 1, WTE_CLAMP;
+            continue;  // the shown value did not move: the step grows
+        }
+        // v3.68 A368: a 0.1 % press whose move would show more than its tenths (a tiny on entry's 0.1 % lift in
+        // WtShownTenths moving on or off entry i as it becomes or stops being the largest; F < 10000): look between the last
+        // target and this one, 1 bp at a time, for a share that shows exactly `u` tenths more (or the reference)
+        dGo = (restore ? (int)shownRef[i] - (int)shown[i] : ds) * dir;
+        if (u < 10u && dGo > (int)u && (dir > 0 ? t > tPrev + 1u : t + 1u < tPrev)) {
+            unsigned tt, *sub = e2;  // (e2 is free again: the candidate's shown tenths are in t2)
+            unsigned e3[64], t3[64];
+            for (tt = dir > 0 ? tPrev + 1u : tPrev - 1u; tt != t; tt = dir > 0 ? tt + 1u : tt - 1u) {
+                int d3;
+                WtEditTry(s, ref, n, i, E, tt, hi, F, 0, sub);
+                WtEffective(sub, n, E, e3);
+                WtShownTenths(e3, n, t3);
+                d3 = ((int)t3[i] - (int)shown[i]) * dir;
+                if (haveBack && refAhead && refShownOk && (t3[i] == shownRef[i] || (dir > 0 ? tt >= eRef[i] : tt <= eRef[i]))) {
+                    restore = 1;
+                    break;
+                }
+                if (d3 == (int)u) {
+                    memcpy(s, sub, bytes);
+                    return WTE_MOVED;
+                }
+                if (d3 > (int)u) break;
+            }
+        }
+        if (restore) {
+            memcpy(s, back, bytes);
+            g_wtEditLast.restored = 1;
             return WTE_MOVED;
         }
-        if (atEdge) return WTE_CLAMP;
+        memcpy(s, cand, bytes);
+        g_wtEditLast.edge = atEdge;
+        return WTE_MOVED;
     }
     return WTE_CLAMP;
 }
 
 // ---------------------------------------------------------------- the hold repeat (DESIGN 8, in ms: fps-independent)
-// The press steps 1 point at once; held: the first repeat at 400 ms, then 8 steps a second, 16 from 1.2 s, 32 from 2.4 s,
-// and from 3.6 s 5 points a step (still 32 a second). The points due are a function of the time held alone, so 30 / 60
-// / 120 / 180 fps give the same total; one call gives at most WT_REP_FRAME_MAX points (a hitch never jumps far).
-#define WT_REP_FRAME_MAX 25
-static unsigned WtRepPoints(unsigned ms)  // points due after ms held (1 at 0 ms)
+// v3.68 A368 (STEP01_DESIGN.md section 3): in TENTHS of a percent. The press steps 1 tenth at once; held: the first repeat at
+// 400 ms, then 8 steps a second, 16 from 1.2 s (0.1 % steps), 32 from 2.4 s with 1 % steps (10 tenths), and from 3.6 s 5 %
+// steps (50 tenths, still 32 a second): 0 -> 100 % in 3.94 s (v3.67: 3.79 s with 1 % taps). The tenths due are a function
+// of the time held alone, so 30 / 60 / 120 / 180 fps give the same total; one call gives at most WT_REP_FRAME_MAX tenths (a
+// hitch never jumps far; at 30 fps the fastest phase gives ~53 a frame).
+#define WT_REP_FRAME_MAX 250  // v3.68 A368: tenths a call at most (was 25 points)
+static unsigned WtRepTenths(unsigned ms)  // tenths due after ms held (1 at 0 ms)
 {
     const unsigned q = ms * 4u;  // quarter milliseconds
-    unsigned p = 1;
-    if (ms >= 400u) p += q < 4800u ? (q - 1600u) / 500u + 1u : 7u;        // 400 .. 1200: every 125 ms (7)
-    if (ms >= 1200u) p += q < 9600u ? (q - 4800u) / 250u + 1u : 20u;       // 1200 .. 2400: every 62.5 ms (20)
-    if (ms >= 2400u) p += q < 14400u ? (q - 9600u) / 125u + 1u : 39u;      // 2400 .. 3600: every 31.25 ms (39)
-    if (ms >= 3600u) p += 5u * ((q - 14400u) / 125u + 1u);                 // from 3600: 5 points every 31.25 ms
-    return p;
+    unsigned t = 1;
+    if (ms >= 400u) t += q < 4800u ? (q - 1600u) / 500u + 1u : 7u;               // 400 .. 1200: 0.1 every 125 ms (7)
+    if (ms >= 1200u) t += q < 9600u ? (q - 4800u) / 250u + 1u : 20u;              // 1200 .. 2400: 0.1 every 62.5 ms (20)
+    if (ms >= 2400u) t += 10u * (q < 14400u ? (q - 9600u) / 125u + 1u : 39u);     // 2400 .. 3600: 1 % every 31.25 ms (39)
+    if (ms >= 3600u) t += 50u * ((q - 14400u) / 125u + 1u);                       // from 3600: 5 % every 31.25 ms
+    return t;  // 0: 1, 399: 1, 400: 2, 1199: 8, 1200: 9, 2399: 28, 2400: 38, 3599: 418, 3600: 468, 3944: 1018
 }
 typedef struct { int dir; unsigned t0, given; } WtRep;
 static void WtRepReset(WtRep *r) { r->dir = 0, r->t0 = 0, r->given = 0; }
 // held / press: -1, 0, +1 (held = the direction held now, press = a new press this frame); nowMs: a millisecond clock
-// (QPC). Returns the signed points to step this frame (0 = none).
+// (QPC). Returns the signed tenths to step this frame (0 = none; a press alone: +-1, the caller sizes it: WtPressTenths).
 static int WtRepStep(WtRep *r, int held, int press, unsigned nowMs)
 {
     unsigned p, dlt;
@@ -678,12 +747,17 @@ static int WtRepStep(WtRep *r, int held, int press, unsigned nowMs)
         r->dir = held, r->t0 = nowMs, r->given = 1;
         return held;
     }
-    p = WtRepPoints(nowMs - r->t0 > 0xFFFFFFu ? 0xFFFFFFu : nowMs - r->t0);  // (4.6 hours: q stays in 32 bits)
+    p = WtRepTenths(nowMs - r->t0 > 0xFFFFFFu ? 0xFFFFFFu : nowMs - r->t0);  // (4.6 hours: q stays in 32 bits)
     dlt = p > r->given ? p - r->given : 0;
     if (dlt > WT_REP_FRAME_MAX) dlt = WT_REP_FRAME_MAX;
     r->given = p;
     return held * (int)dlt;
 }
+// v3.68 A368 (STEP01_DESIGN.md section 3, the 0x5542A0 fallback): the tenths of a press that is not part of a hold. Without
+// the held directions (heldOk 0: 0x5542A0 patched by another mod) a pad / key press steps 1 % (v3.67's step: 1000 presses
+// for the range would be too many); a click on a mouse arrow steps 0.1 % (the mouse still repeats while it holds an arrow).
+#define WT_PRESS_NOHELD 10
+static int WtPressTenths(int heldOk, int byMouse) { return heldOk || byMouse ? 1 : WT_PRESS_NOHELD; }
 
 // ---------------------------------------------------------------- ini words
 static int WtTextIs(const char *s, const char *name)  // whole text, no case, spaces / tabs around ignored

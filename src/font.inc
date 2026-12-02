@@ -72,6 +72,7 @@ static const unsigned char *g_fnFontSeen[FN_NFONTS];  // the live font struct la
 static int g_fnFontOk[FN_NFONTS];      // 1 = that live font's widths + kerning match the sheet's
 static volatile LONG g_fnQAnom, g_fnQRedraw, g_fnQThread;
 static DWORD g_fnRewrites, g_fnCellsHd, g_fnCellsStock;
+static int g_fnForce;                  // v3.68 C YC368: FnCustomChanged: the same sheet is read again (its place may differ now)
 
 static void FnFree(unsigned char **file)
 {
@@ -80,46 +81,49 @@ static void FnFree(unsigned char **file)
 }
 
 // Reads fonts\<stem>.sh4font (in the game folder) into *file and checks it into *sheet. 1 = good; 0 = logged why not.
+// v3.68 B CU368: the places in order (custom.inc CuFontPath): your own content (SH4Refined\custom\fonts\, then each
+// pack's fonts\), then SH4Refined\fonts\, then fonts\. A sheet that is missing, of the wrong size, unreadable or bad is
+// skipped (a found one logged) and the next place is tried: a bad custom sheet never hides a good stock one.
 static int FnLoadSheet(const char *stem, unsigned char **file, FnSheet *sheet)
 {
     char path[MAX_PATH];
     HANDLE f;
     DWORD size, got = 0;
     const char *why;
+    int k, layer, found = 0;
     *file = NULL;
-    // v3.66 PK366: the package's SH4Refined\fonts\ first, then the game folder's fonts\ (a v3.65 package, a user's own sheet)
-    sprintf_s(path, sizeof path, "%sSH4Refined\\fonts\\%s.sh4font", g_dir, stem);  // g_dir ends with a backslash
-    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f == INVALID_HANDLE_VALUE) {
-        sprintf_s(path, sizeof path, "%sfonts\\%s.sh4font", g_dir, stem);
+    for (k = 0; CuFontPath(k, stem, path, sizeof path, &layer); ++k) {
         f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    }
-    if (f == INVALID_HANDLE_VALUE) {
-        Log("font: [Textures] MenuFont %s: %s.sh4font is in neither SH4Refined\\fonts\\ nor fonts\\ (error %lu): the stock font",
-            g_fnIni, stem, GetLastError());  // v3.66 PK366: both folders
-        return 0;
-    }
-    LogV("font: the sheet %s", path + strlen(g_dir));  // v3.66 PK366: which folder
-    size = GetFileSize(f, NULL);
-    if (size != (DWORD)FN_FILE_BYTES) {
+        if (f == INVALID_HANDLE_VALUE) continue;
+        ++found;
+        LogV("font: the sheet %s", CuRel(path));  // v3.66 PK366: which folder
+        size = GetFileSize(f, NULL);
+        if (size != (DWORD)FN_FILE_BYTES) {
+            CloseHandle(f);
+            Log("font: %s has %lu bytes, a sheet has %lu: %s", CuRel(path), size, (DWORD)FN_FILE_BYTES, "the next place is tried");
+            continue;
+        }
+        *file = (unsigned char *)VirtualAlloc(NULL, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        if (!*file || !ReadFile(f, *file, size, &got, NULL) || got != size) {
+            CloseHandle(f);
+            FnFree(file);
+            Log("font: %s could not be read: the next place is tried", CuRel(path));
+            continue;
+        }
         CloseHandle(f);
-        Log("font: fonts\\%s.sh4font has %lu bytes, a sheet has %lu: the stock font", stem, size, (DWORD)FN_FILE_BYTES);
-        return 0;
+        if ((why = FnSheetParse(*file, size, sheet)) != NULL) {
+            FnFree(file);
+            Log("font: %s: %s: the next place is tried", CuRel(path), why);
+            continue;
+        }
+        if (layer >= 0) Log("custom: font %s from \"%s\" (%s)", stem, CuLayerLabel(layer), CuRel(path));  // v3.68 B CU368
+        return 1;
     }
-    *file = (unsigned char *)VirtualAlloc(NULL, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    if (!*file || !ReadFile(f, *file, size, &got, NULL) || got != size) {
-        CloseHandle(f);
-        FnFree(file);
-        Log("font: fonts\\%s.sh4font could not be read: the stock font", stem);
-        return 0;
-    }
-    CloseHandle(f);
-    if ((why = FnSheetParse(*file, size, sheet)) != NULL) {
-        FnFree(file);
-        Log("font: fonts\\%s.sh4font: %s: the stock font", stem, why);
-        return 0;
-    }
-    return 1;
+    if (found) Log("font: [Textures] MenuFont %s: no usable %s.sh4font (above): the stock font", g_fnIni, stem);  // v3.68 B CU368
+    else
+        Log("font: [Textures] MenuFont %s: %s.sh4font is in none of SH4Refined\\custom\\ (your own content), SH4Refined\\fonts\\ "
+            "and fonts\\: the stock font", g_fnIni, stem);  // v3.68 B CU368: + custom (v3.66 PK366: both folders)
+    return 0;
 }
 
 // The live fonts against the sheet (their structs can move when the bank is looked up again: 0x556960).
@@ -317,7 +321,7 @@ static void FnGoStock(const char *why)
 static void FnSwitchLive(int v)
 {
     const char *to = FnRowStem(v, g_fnCustom);
-    const int kind = FnSwitchKind(g_fnState == 1 ? g_fnStem : "", to);
+    int kind = FnSwitchKind(g_fnState == 1 ? g_fnStem : "", to);  // v3.68 C YC368: not const (FnCustomChanged)
     const DWORD tid = GetCurrentThreadId();
     unsigned char *file = NULL;
     FnSheet sheet;
@@ -331,7 +335,8 @@ static void FnSwitchLive(int v)
                        g_fnRewriteTid, FnValueLabel(v));
         return;
     }
-    if (kind == FN_SW_NONE) return;
+    if (kind == FN_SW_NONE && !g_fnForce) return;
+    if (kind == FN_SW_NONE) kind = FN_SW_LOAD;  // v3.68 C YC368: the same stem from the place that wins now
     ++g_fnSwitches;
     if (kind == FN_SW_STOCK) {
         FnGoStock(NULL);
@@ -358,6 +363,18 @@ static void FnSwitchLive(int v)
     Log("font: Menu Font -> %s (Options, live): fonts\\%s.sh4font (%s, 4x; fonts 0 / 1: %d / %d glyphs); every glyph is drawn "
         "again at the next frame with text%s", FnValueLabel(v), to, g_fnSheet.name, FnHaveCount(&g_fnSheet.font[0]),
         FnHaveCount(&g_fnSheet.font[1]), g_fnHdTex ? "" : " (the 2048 x 2048 page is made then)");
+}
+
+// v3.68 C YC368: Gameplay > Your Content switched (custom.inc CuRescanNow at the frame end, the game thread): the sheet in
+// use is read again from the first place that has it now (the fonts folders of SH4Refined/custom/ with the row On,
+// else SH4Refined/fonts/, then fonts/), drawn again at the next frame with text. The stock font (or a failed page) stays.
+static void FnCustomChanged(void)
+{
+    if (g_fnState != 1 || !g_fnStem[0]) return;
+    LogV("font: Your Content switched: the sheet %s is read again from the place that wins now", g_fnStem);
+    g_fnForce = 1;
+    FnSwitchLive((int)g_fnSel);
+    g_fnForce = 0;
 }
 
 // The row's value v: kept, written to the ini and switched live.

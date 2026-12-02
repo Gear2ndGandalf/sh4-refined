@@ -355,6 +355,8 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_DISCARD: *a = DcIn; break;   // Gameplay > Items > Discard Broken (discard.inc, the Special origin page)
     case OLS_MAPSC: *a = MpIn; break;     // v3.66 IN366: Controls > Map Shortcut (mapprompt.inc; no origin page)
     case OLS_ABOUT: *a = OlAboutIn; break;  // v3.66 PK366: Gameplay > About (an action row that does nothing)
+    case OLS_CUSTOM: *a = CuRowIn; break;   // v3.68 C YC368: Gameplay > Your Content (modrows.inc; no origin page)
+    case OLS_LOGDETAIL: *a = LdRowIn; break;  // v3.68 C LD368: Gameplay > Log Detail (modrows.inc; no origin page)
     }
 }
 // v3.65 RZ365A: a value row whose record no origin page holds (yet): built here from its owner's functions, so the row is
@@ -369,6 +371,8 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_UNBREAK: FillRow(r, UbIn, UbGet, g_olOnOffIds, 2, label, UbDesc); return 1;
     case OLS_DISCARD: FillRow(r, DcIn, DcGet, g_olOnOffIds, 2, label, DcDesc); return 1;
     case OLS_MAPSC: FillRow(r, MpIn, MpGet, g_olOnOffIds, 2, label, MpDesc); return 1;  // v3.66 IN366
+    case OLS_CUSTOM: FillRow(r, CuRowIn, CuRowGet, g_olOnOffIds, 2, label, CuRowDesc); return 1;  // v3.68 C YC368
+    case OLS_LOGDETAIL: FillRow(r, LdRowIn, LdRowGet, g_mrLdIds, LOG_ROW_N, label, LdRowDesc); return 1;  // v3.68 C LD368
     }
     return 0;
 }

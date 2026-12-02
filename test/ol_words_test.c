@@ -22,6 +22,7 @@
 #include "../src/spiritkey_sim.h"  // v3.62 SK362: kSkDurIni / kSkCoolIni (the [Gameplay] SpiritDuration / SpiritCooldown words)
 #include "../src/look_sim.h"       // v3.65 RZ365A: LkComposeLine (the v3.65 grey lines: a reason, then the row's line)
 #include "../src/weights_sim.h"    // v3.65 RZ365A: WTW_* (the grey reasons' order), WT_ARG_N
+#include "../src/loglevel_sim.h"   // v3.68 C LD368: kLogLevelIni (the [Log] Level words Gameplay > Log Detail writes), LOG_ROW_N
 
 static int g_fail, g_n;
 #define CHECK(c, ...) do { ++g_n; if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -123,6 +124,7 @@ static const MapIni kMapIni[] = {
     { OLM_SPIRITKEY_DURATION, kSkDurIni, 5, "spiritkey_sim.h kSkDurIni ([Gameplay] SpiritDuration)" },  // v3.62 SK362  // v3.64 OL364
     { OLM_SPIRITKEY_COOLDOWN, kSkCoolIni, 5, "spiritkey_sim.h kSkCoolIni ([Gameplay] SpiritCooldown)" },  // v3.62 SK362  // v3.64 OL364
     { OLM_DISPLAY_MENU_SIDES, kWaRowIni, 2, "menuwide_sim.h kMwSidesIni ([Window] MenuSides: the row's WideArt / Black)" },  // v3.63 WA363  // v3.64 OL364
+    { OLM_GAMEPLAY_LOG_DETAIL, kLogLevelIni, LOG_ROW_N, "loglevel_sim.h kLogLevelIni ([Log] Level 1 .. 4: Gameplay > Log Detail)" },  // v3.68 C LD368
 };
 
 static void TestMaps(void)
@@ -339,7 +341,7 @@ static void TestV365(void)
         OLW_WTW_NEVER_LOOSE, OLW_WTW_NEVER_DROPS, OLW_WTW_NEED_PISTOL, OLW_WTW_NEED_REVOLVER, OLW_WTW_CRASH_GUARD, OLW_WTW_ONE_ON,
         OLW_WTW_ONE_WEAPON, OLW_WTW_NO_ROOM, OLW_WTW_WORLD, OLW_WTW_NOT_LOADED, OLW_WTW_NO_TEXT, OLW_WTW_PIPE };  // v3.67 WP367: + 30, 31
     static const char *const kDesign8[13] = { "", "Needs Items on.", "Needs Enemies on.", "Needs Supply Drops on.", "Already yours.",
-        "Its model loads in few rooms.", "No pickup script for it.", "Drops once you own the pistol.", "Drops once you own the revolver.",  // v3.65 FIX3 F8 / N4  // v3.67 WP367: 5, 6 say why
+        "Its model is in too few rooms.", "No pickup script for it.", "Drops once you own the pistol.", "Drops once you own the revolver.",  // v3.65 FIX3 F8 / N4  // v3.67 WP367: 5, 6 say why  // v3.68 A368: 5 in the Options Layout session's words
         "Needs the Gum Head crash fix.", "At least one must stay above 0 %.", "Out in One Weapon games.", "Not placed anywhere yet." };
     typedef struct { int arg; const char *page, *name, *line, *sect, *key; } WRow;
 #define WR_X(a, p, n, d, sc, k) { a, p, n, d, sc, k },
@@ -352,8 +354,9 @@ static void TestV365(void)
     char o[160];  // v3.65 FIX3 E1
     CHECK(WTW_N == 17, "weights_sim.h has %d grey reasons (17 with WTW_NONE)", WTW_N);  // v3.67 WP367: was 15
     {   // v3.67 WP367 (RESEARCH.md 5): the clearer reasons, each at most 30 characters (the existing style)
-        static const char *const kV67[6] = { "Its model loads in few rooms.", "No pickup script for it.", "Not found in this world.",
-                                             "Its model isn't loaded here.", "No pickup text for it yet.", "Not before Room 302's pipe." };
+        // v3.68 A368: three in the Options Layout session's words (its review of v3.67's, 2026-12-02)
+        static const char *const kV67[6] = { "Its model is in too few rooms.", "No pickup script for it.", "Not found in this world.",
+                                             "Its model isn't loaded here.", "No pickup message for it yet.", "Not before the bathroom pipe." };
         static const int kAt[6] = { WTW_NEVER_LOOSE, WTW_NEVER_DROPS, WTW_WORLD, WTW_NOT_LOADED, WTW_NO_TEXT, WTW_PIPE };
         for (w = 0; w < 6; ++w) CHECK(!strcmp(kWhy[kAt[w]], kV67[w]) && strlen(kV67[w]) <= 30, "v3.67 reason %d is \"%s\" (%d chars)", kAt[w], kV67[w], (int)strlen(kV67[w]));
     }

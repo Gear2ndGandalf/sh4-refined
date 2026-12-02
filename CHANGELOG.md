@@ -4,6 +4,19 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.68.0 (not yet tested in game)
+
+- **Finer weight rows:** every weight row (Item Types, Enemy Types, Supply Weights) now moves by 0.1 % a tap, so the small
+  shipped shares (0.1 %, 0.2 %, 0.8 %) can be set exactly. Hold Left / Right to speed up: 0.1 % steps first, then 1 %, then
+  5 %; 0 % to 100 % takes about 4 seconds at any frame rate. The mouse arrows work the same way.
+- **Your own content:** pictures (any menu or memo), textures and fonts you put in `SH4Refined\custom\` always win over
+  SH4 Refined's own files and the game's, and updates never touch them. Packs are other folders in it (a folder starting
+  with `_` is off, `load_order.txt` sets which pack wins), and a dump writes the pictures you open, with a template to
+  start from, to `SH4Refined\custom_dump\`. The installer makes `custom\` (empty); the how-to ships as
+  `SH4Refined\custom_example\README.txt`.
+- **Two new Gameplay rows:** Your Content (Off / On: all of the above at once) and Log Detail (how much the log records).
+- **Clearer grey reasons:** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe.".
+
 ## v3.67.0 (not yet tested in game)
 
 - **More weapons in Supply Weights and Item Types:** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the

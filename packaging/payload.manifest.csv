@@ -1,9 +1,9 @@
-# version=3.67.0
+# version=3.68.0
 # SH4 Refined package manifest (assemble365.py). path = where the file goes in the game folder; the file sits in
 # "Game folder files\<path>" or, for the root renderer files, "Optional - Renderer (dgVoodoo2)\<path>".
 # role: core / widescreen / renderer (the installer leaves renderer out with -NoRenderer).
 path,md5,size,role
-winmm.dll,FE12953F8FF7931ABCD63B0C6354A20A,2984960,core
+winmm.dll,57A953ADAE8E134EB09705D9A63D9C57,3026432,core
 SH4Refined\fonts\CormorantGaramond.OFL.txt,6085761D4B4B031541E48038B5701C6F,4387,core
 SH4Refined\fonts\CormorantGaramond.sh4font,128642C3BBD46C50F320384B32F30964,3168800,core
 SH4Refined\fonts\CrimsonText.OFL.txt,F93D0743509FBFCD16E258691F450A1B,4393,core
@@ -67,3 +67,5 @@ SH4Refined\dgVoodoo\d3d11fd_rt16.conf,C7E9253A95A07A1466306F417978204A,21617,ren
 SH4Refined\dgVoodoo\d3d12.conf,67FDE0CF1FA6E95EFB53F0F398540F4E,21601,renderer
 SH4Refined\dgVoodoo\passthru.conf,C500F5C9E089D915288AD20FF89CD68A,21608,renderer
 SH4Refined\dgVoodoo\manifest.csv,D652F8F8E5E09D90CC049D581DA21D47,1205,renderer
+SH4Refined\custom_example\README.txt,375E938F41A1F5CF9E79AABCF09D54E1,11971,core
+SH4Refined\custom_example\load_order_example.txt,728EAC293B426F50B15D9DBA069E3218,639,core

@@ -1,4 +1,4 @@
-SH4 Refined v3.67.0 - for Silent Hill 4: The Room, GOG version (v7)
+SH4 Refined v3.68.0 - for Silent Hill 4: The Room, GOG version (v7)
 =======================================================================
 
 INSTALL (5 steps)
@@ -28,6 +28,11 @@ WHERE YOUR FILES ARE NOW
   SH4Refined\ once. The old file is kept but no longer read: edit the one in SH4Refined\.
 - Your F7 preview pictures move to SH4Refined\preview\. Your saves stay in save\.
 
+YOUR OWN CONTENT
+Put your own pictures, textures, fonts and packs in SH4Refined\custom\ (the installer makes that folder). They
+always win over SH4 Refined's own files. Updates never touch that folder, and -Uninstall sends what is in it to
+the Recycle Bin only if you answer yes. The step-by-step how-to is in SH4Refined\custom_example\README.txt.
+
 TROUBLESHOOTING
 - "needs administrator rights": the game folder is write-protected (for example under Program Files). Run the
   .cmd from an administrator command prompt, or copy the files by hand. The installer never elevates itself.
@@ -35,7 +40,7 @@ TROUBLESHOOTING
 - Something looks wrong in game: send SH4Refined\SH4Refined.log with your report. Playable Eileen needs v1.26.1
   or later.
 
-winmm.dll md5: FE12953F8FF7931ABCD63B0C6354A20A
+winmm.dll md5: 57A953ADAE8E134EB09705D9A63D9C57
 Full instructions: Docs\INSTALL.md. Changes: Docs\CHANGELOG.md. Credits and licenses: Docs\CREDITS.md,
 Docs\THIRD-PARTY-NOTICES.txt.
 

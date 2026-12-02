@@ -8,12 +8,14 @@
 //   - texts in W-A's MSG_V65 ids (layout_sim.h V65_*): the share "21.2 %" formatted when the game asks for it (W-R's WtShown,
 //     one decimal, -1 = grey: "0 %"), the label (the plan's row name), the line, the grey reasons (weights_sim.h WTW_*);
 //   - the hold repeat (WtRep, weights_sim.h: in ms by QueryPerformanceCounter, so 30 / 60 / 120 / 180 fps step alike): a
-//     press steps one point (one point = 100 bp of effective share, W-R's WtEdit); held (Left / Right / the stick through
+//     press steps one tenth (v3.68 A368: 0.1 % = 10 bp of effective share, was one point = 100 bp; W-R's WtEdit); held (Left /
+//     Right / the stick through
 //     0x5542A0 when it is stock or Playable Eileen's, extramenu.inc pm_heldOk; or the left mouse button 0x5FF28C held on the
 //     cursor row's arrow 0x1092214 / 0x1092218) it repeats faster. A refusal (grey, the last one on, a clamp) buzzes once and
 //     stops the repeat until the key is let go; "One stays on." shows for a second. The hold's end settles the edit
 //     (WtEdit(list, i, 0): W-R writes the section ~500 ms later); the cursor leaving the row, its page or Options settles it
-//     at once (WtEdit(list, -1, 0)). Without 0x5542A0: one step a press;
+//     at once (WtEdit(list, -1, 0)). Without 0x5542A0: one step a press (v3.68 A368: a pad / key press 1 %, a mouse arrow
+//     click 0.1 %, weights_sim.h WtPressTenths; the hold steps by time: 0.1 % to 2.4 s, 1 % to 3.6 s, then 5 %);
 //   - the fallback (DESIGN 11 R4): the input runs from the game's page input (0x525AA0 calls the cursor row's input, 0x5260FF);
 //     if that stops running every frame, look.inc's row-0 draw (WtRowsFrame) runs the same step once a frame (logged once).
 // No exe site, no ini key of its own (W-R's wtstore.inc keeps the lists, the ini and the snapshot). Included by layout.inc.
@@ -118,7 +120,7 @@ static int WtHeldOk(void)
         static const Site kHeld = { 0x5542A0, { 0x8B, 0x4C, 0x24, 0x04, 0x33, 0xC0, 0x85, 0xC9 }, 8 };
         g_wtHeldOk = pm_heldOk || EmOurPatch(kHeld.va, kHeld.len) || SiteOk(&kHeld) || PeHookedCallee(kHeld.va, "options weight rows");
         Log("options: the weight rows %s", g_wtHeldOk ? "repeat while Left / Right is held (0x5542A0) or the mouse holds an arrow"
-            : "step once a press (0x5542A0, the held directions, is not stock); the mouse repeats while it holds an arrow");
+            : "step 1 % a press (0x5542A0, the held directions, is not stock); the mouse steps 0.1 % and repeats while it holds an arrow");
     }
     return g_wtHeldOk;
 }
@@ -135,16 +137,19 @@ static int WtHeldDir(void)
         d = *(volatile int *)0x1092218 ? 1 : *(volatile int *)0x1092214 ? -1 : 0;
     return d;
 }
-// a new press this frame: -1 / 0 / +1 (0x5542C0's new directions, or a click on an arrow, as camera.inc CamDir reads them)
-static int WtPressDir(void)
+// a new press this frame: -1 / 0 / +1 (0x5542C0's new directions, or a click on an arrow, as camera.inc CamDir reads them);
+// v3.68 A368: *byMouse = 1 when the press is a click on an arrow alone (no pad / key direction this frame)
+static int WtPressDir(int *byMouse)
 {
     const int pad = ((Fn1)0x5542C0)(0);
     const int lc = *(int *)0x1092214 && ((Fn0)0x405490)(), rc = *(int *)0x1092218 && ((Fn0)0x405490)();
+    const int padDir = ((pad & 8) ? 1 : 0) - ((pad & 4) ? 1 : 0);
+    *byMouse = !padDir && (lc || rc);
     return ((pad & 8) || rc ? 1 : 0) - ((pad & 4) || lc ? 1 : 0);
 }
 static void WtRowStep(int arg)
 {
-    int i, press, held, pts, res;
+    int i, press, held, pts, res, byMouse = 0;
     const int list = WtArgList(arg, &i);
     const unsigned now = WtNowMs();
     if (list < 0) return;
@@ -152,7 +157,7 @@ static void WtRowStep(int arg)
         WtLeave();
         g_wh.arg = arg;
     }
-    press = WtPressDir();
+    press = WtPressDir(&byMouse);
     held = WtHeldDir();
     if (press && now - g_wh.pressMs < 12) press = 0;  // the same press seen by the input and the draw in one frame
     if (press) g_wh.pressMs = now;
@@ -162,8 +167,9 @@ static void WtRowStep(int arg)
     }
     if (held != g_wh.stopDir) g_wh.stopDir = 0;  // let go, or the other way: the refusal is over
     if (g_wh.stopDir) return;
-    pts = WtRepStep(&g_wh.rep, held, press, now);
+    pts = WtRepStep(&g_wh.rep, held, press, now);  // v3.68 A368: tenths
     if (!pts) return;
+    if (!held) pts *= WtPressTenths(WtHeldOk(), byMouse);  // v3.68 A368: a press alone; 1 % a pad press without 0x5542A0
     res = WtEdit(list, i, pts);
     if (res == WTE_MOVED) {
         g_wh.dirty = 1;
@@ -176,7 +182,7 @@ static void WtRowStep(int arg)
             g_wh.dirty = 0;
         }
         if (LogQuota(&g_whQ, 60))
-            LogV("options: weight row %d (%s %s): %+d point(s)%s", arg, list == WT_ITEMS ? "Item Types" : list == WT_ENEMIES ? "Enemy Types"
+            LogV("options: weight row %d (%s %s): %+d tenth(s)%s", arg, list == WT_ITEMS ? "Item Types" : list == WT_ENEMIES ? "Enemy Types"
                  : "Supply Weights", WtKey(list, i), pts, held ? " (held)" : "");
     } else if (res == WTE_GREY || res == WTE_LAST || res == WTE_CLAMP) {
         ((Fn1)0x56CC40)(0x9C44);  // the buzzer, once: the repeat stops until the key is let go

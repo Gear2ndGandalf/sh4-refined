@@ -22,15 +22,22 @@
     Every row of an existing install.manifest.csv is checked first (a game-relative path inside the game folder, no
     "..", no protected file, a known status, an md5); one bad row and nothing is changed.
     Never touched: SH4Refined.ini (in the game folder and in SH4Refined\), your preview pictures (*mine*), logs\,
-    save\, textures\. SH4 Refined itself moves your settings, logs and F7 pictures into SH4Refined\ at the next game
-    start (the old SH4Refined.ini in the game folder is copied there once and kept).
+    save\, textures\, your own content in SH4Refined\custom\ (the install makes that folder, empty, when it is
+    missing, and says what is in it), the picture dumps in SH4Refined\custom_dump\ and SH4Refined\widescreen_dump\,
+    and the diagnostic files in SH4Refined\diag\.
+    SH4 Refined itself moves your settings, logs and F7 pictures into SH4Refined\ at the next game start (the old
+    SH4Refined.ini in the game folder is copied there once and kept). The how-to for your own content is
+    SH4Refined\custom_example\README.txt (an ordinary package file: replaced on update, removed by -Uninstall).
+    The installer never writes through a junction or link below the game folder: it refuses first.
 
     Uninstall (-Uninstall): sends the files the manifest lists as installed ("ours") to the Recycle Bin when their
     md5 still matches, puts back the files the install replaced (from SH4Refined\original\), leaves the "kept" ones,
-    asks before removing your settings, logs and preview pictures and SH4 Refined's sound markers (SH4Refined.muted,
-    SH4Refined.muted.adopted), and never touches save\. It refuses (nothing
-    changed) when the manifest has a row it cannot trust (see above). It never follows a junction or link: one in
-    SH4Refined\logs\ (or on the way to any file) is left out with a warning, and what it points to is not touched.
+    asks before removing your settings, logs and preview pictures, SH4 Refined's sound markers (SH4Refined.muted,
+    SH4Refined.muted.adopted), your own content (SH4Refined\custom\), the picture dumps (SH4Refined\custom_dump\,
+    SH4Refined\widescreen_dump\) and the diagnostic files (SH4Refined\diag\). Every answer is "no" unless you type y.
+    It never touches save\. It refuses (nothing changed) when the manifest has a row it cannot trust (see above). It
+    never follows a junction or link: one in SH4Refined\logs\, SH4Refined\custom\, SH4Refined\diag\ (or on the way to
+    any file) is left out with a warning, and what it points to is not touched.
 
 .PARAMETER GameDir
     The Silent Hill 4 folder (the one with SILENT HILL 4.exe). Found automatically when left out.
@@ -90,6 +97,15 @@ $OldLayoutStock = 'SH4Refined_preview_stock.*'                           # root 
 # replaced = there before, backed up and replaced (-Uninstall puts it back); kept = there before and left as it was
 # (a dgVoodoo.conf the player already had; -Uninstall leaves it).
 $ManifestStatuses = @('ours', 'replaced', 'kept')
+# v3.68: the player's own content (the dll only reads it; the installer makes the empty folder and never touches what
+# is in it), the kind folders inside it (any other sub-folder is a pack; one starting with "_" is off), and the dll's
+# picture dumps (written for the player to paint; never touched either). All are protected (Test-Protected).
+$CustomRel      = 'SH4Refined\custom'
+$CustomKinds    = @('widescreen', 'textures', 'fonts', 'presets', 'preview')
+$DumpRels       = @('SH4Refined\custom_dump', 'SH4Refined\widescreen_dump')
+# v3.68 MERGE: the dll's diagnostic files (InterpDiag: SH4Refined_pacing.csv and the frame dumps; written only when the
+# hidden [Window] InterpDiag asks), protected and asked at -Uninstall like the dumps.
+$DiagRel        = 'SH4Refined\diag'
 
 $script:PkgDir   = $PSScriptRoot
 $script:Warnings = New-Object System.Collections.ArrayList
@@ -132,11 +148,19 @@ function New-ParentDir([string]$Path) {
     if (-not [System.IO.Directory]::Exists($parent)) { [void][System.IO.Directory]::CreateDirectory($parent) }
 }
 
-# True for paths the installer must never write, move or remove on its own (the user's data).
+# True for paths the installer must never write, move or remove on its own (the user's data): the settings, logs,
+# save\, textures\, the preview pictures (*mine*), and (v3.68) SH4Refined\custom\ (the player's own content: the dll
+# only reads it), SH4Refined\custom_dump\ and SH4Refined\widescreen_dump\ (the dll's picture dumps for the player to
+# paint), and (v3.68 MERGE) SH4Refined\diag\ (the dll's diagnostic files). The path is compared the way Windows
+# reads it: empty parts and the dots / spaces that end a part are dropped first ("SH4Refined\\custom.\x" is
+# "SH4Refined\custom\x"); the folders themselves count too.
 function Test-Protected([string]$Rel) {
-    $r = $Rel.ToLowerInvariant().TrimStart('\')
+    $r = (@($Rel.ToLowerInvariant().Split('\') | ForEach-Object { $_.TrimEnd('.', ' ') } | Where-Object { $_ -ne '' }) -join '\')
     if ($r -eq 'sh4refined.ini' -or $r -eq 'sh4refined\sh4refined.ini') { return $true }
-    foreach ($top in 'save\', 'textures\', 'logs\', 'sh4refined\logs\') { if ($r.StartsWith($top)) { return $true } }
+    foreach ($top in 'save', 'textures', 'logs', 'sh4refined\logs', 'sh4refined\custom', 'sh4refined\custom_dump',
+                     'sh4refined\widescreen_dump', 'sh4refined\diag') {  # v3.68 MERGE: + diag
+        if ($r -eq $top -or $r.StartsWith($top + '\')) { return $true }
+    }
     $leaf = [System.IO.Path]::GetFileName($r)
     if ($leaf -like 'sh4refined_preview_mine*' -or $leaf -like '*.ini') { return $true }
     return $false
@@ -170,9 +194,16 @@ function Read-CommentedCsv([string]$Path) {
     return @{ Rows = $rows; Meta = $meta }
 }
 
-# Rejects a manifest path that is absolute, climbs out of the game folder or is the user's data.
+# Rejects a manifest path that is absolute, climbs out of the game folder or is the user's data. Also refused (v3.68):
+# '~' (8.3 short names such as SH4REF~1), wildcards, control characters and a path part that is empty, '.' or ends in
+# a space or dot (Windows would read such a path as another one, e.g. one under SH4Refined\custom\).
 function Assert-SafeRel([string]$Rel) {
-    if ([string]::IsNullOrEmpty($Rel) -or $Rel.Contains('/') -or $Rel.Contains(':') -or $Rel.StartsWith('\') -or
+    $badSeg = $false
+    if (-not [string]::IsNullOrEmpty($Rel)) {
+        foreach ($seg in $Rel.Split('\')) { if ($seg -eq '' -or $seg -eq '.' -or $seg.Trim() -ne $seg -or $seg.EndsWith('.')) { $badSeg = $true } }
+    }
+    if ([string]::IsNullOrEmpty($Rel) -or $Rel.IndexOfAny([char[]]'/:~*?"<>|') -ge 0 -or $Rel -match '[\x00-\x1F]' -or
+        $Rel.StartsWith('\') -or $badSeg -or
         ($Rel -split '\\' -contains '..')) { throw "the package is damaged: download the zip again. Nothing changed. (payload.manifest.csv has a bad path: '$Rel')" }
     if (Test-Protected $Rel) { throw "the package is damaged: download the zip again. Nothing changed. (payload.manifest.csv names a protected file: '$Rel')" }
 }
@@ -197,7 +228,7 @@ function Get-ManifestPathError([string]$Rel, [switch]$Backup) {
         $want = "$OwnDirName\$Rel"
     } else {
         $low = $Rel.ToLowerInvariant()
-        if (Test-Protected $Rel) { return 'a protected file (settings, logs, save\, textures\ or your preview pictures)' }
+        if (Test-Protected $Rel) { return 'a protected file (settings, logs, save\, textures\, your preview pictures, your own content, the picture dumps or the diagnostic files)' }
         if ($low.StartsWith('sh4refined\original\') -or $low -eq 'sh4refined\install.manifest.csv') { return 'the installer''s own backups or manifest' }
         $want = $Rel
     }
@@ -531,9 +562,13 @@ function Get-TidyList($Plan) {
     foreach ($p in $Plan) { if ($p.Action -ne 'skip') { $willExist[$p.Item.Rel.ToLowerInvariant()] = $true } }
     $list = New-Object System.Collections.ArrayList
     $cands = New-Object System.Collections.ArrayList
+    $skipped = New-Object System.Collections.ArrayList
     foreach ($d in $OldLayoutDirs.Keys) {
         $full = Get-GamePath $d
         if (-not [System.IO.Directory]::Exists($full)) { continue }
+        # v3.68 (IN368-002): a junction or link at the old folder (or above it) is never entered or tidied
+        $lk = Get-LinkOnPath $full
+        if ($lk) { if (-not $skipped.Contains($lk)) { [void]$skipped.Add($lk) }; continue }
         foreach ($f in [System.IO.Directory]::GetFiles($full)) {
             $leaf = [System.IO.Path]::GetFileName($f)
             [void]$cands.Add(@("$d\$leaf", "$($OldLayoutDirs[$d])\$leaf"))
@@ -544,12 +579,19 @@ function Get-TidyList($Plan) {
         [void]$cands.Add(@($leaf, "SH4Refined\preview\$leaf"))
     }
     foreach ($c in $cands) {
+        if ((Test-Protected $c[0]) -or (Test-Protected $c[1])) { continue }    # v3.68 guard: never the user's data
+        # v3.68 (IN368-002): every source (each folder level and the file itself) and the destination must be a plain
+        # path; a link is left out and named, never read or moved (what it points to may be the user's own data)
+        $lk = Get-LinkOnPath (Get-GamePath $c[0])
+        if (-not $lk) { $lk = Get-LinkOnPath (Get-GamePath $c[1]) }
+        if ($lk) { if (-not $skipped.Contains($lk)) { [void]$skipped.Add($lk) }; continue }
         $md5 = Get-Md5 (Get-GamePath $c[0])
         if (-not (Test-KnownMd5 $c[0] $md5)) { continue }                       # the user's own file: stays
         $newExists = [System.IO.File]::Exists((Get-GamePath $c[1])) -or $willExist.ContainsKey($c[1].ToLowerInvariant())
         if (-not $newExists) { continue }                                       # the old copy is still the only one
         [void]$list.Add([pscustomobject]@{ Rel = $c[0]; Md5 = $md5; NewRel = $c[1] })
     }
+    foreach ($l in $skipped) { Write-Warn "tidy: left out $l (a junction or link; not followed, nothing under it is moved)" }
     return $list
 }
 
@@ -669,6 +711,7 @@ function Invoke-Tidy($Tidy) {
     $n = 0
     foreach ($t in $Tidy) {
         try {
+            Assert-InGame (Get-GamePath $t.Rel)                    # the last check: no link on the way (IN368-002)
             $dir = New-BackupDir
             $dst = [System.IO.Path]::Combine($dir, "root\$($t.Rel)")
             New-ParentDir $dst
@@ -756,6 +799,55 @@ function Show-Locations {
     Write-Info ("Log: " + (Get-GamePath "$OwnDirName\SH4Refined.log") + " (older ones in SH4Refined\logs\).")
 }
 
+# SH4Refined\custom\ (v3.68): the player's own content, which the dll only reads. With $Create the empty folder is made
+# when it is missing (a folder only: no manifest row, so -Uninstall never lists it as ours); without it (-WhatIf) the
+# run only says it would. Then one line counts what is in it (pack folders = sub-folders not starting with "_" and not
+# named like a kind folder; files counted without entering a junction or link). Nothing inside is ever written, moved
+# or removed. A file, junction or link of that name (or a link on the way) is left as it is, with a warning.
+function Show-CustomFolder([bool]$Create) {
+    $full = Get-GamePath $CustomRel
+    $link = Get-LinkOnPath $full
+    if ($link) {
+        Write-Warn "$CustomRel goes through a junction or link ($link): left as it is (not followed, not counted)."
+        return
+    }
+    if ([System.IO.File]::Exists($full)) {
+        Write-Warn ("$CustomRel is a file, not a folder: left as it is. Your own content goes in a folder of that " +
+                    'name: rename or move that file, then run the installer again.')
+        return
+    }
+    if (-not [System.IO.Directory]::Exists($full)) {
+        if (-not $Create) { Write-Info "WhatIf: would make $CustomRel\ (an empty folder for your own content)."; return }
+        try { [void][System.IO.Directory]::CreateDirectory($full) }
+        catch { Write-Warn "could not make $CustomRel\ ($($_.Exception.Message)): make it by hand for your own content."; return }
+        Write-Info "Made $CustomRel\ (empty): your own content goes there (how-to: SH4Refined\custom_example\README.txt)."
+    }
+    $packs = @([System.IO.Directory]::GetDirectories($full) | Where-Object {
+        $n = [System.IO.Path]::GetFileName($_)
+        (([System.IO.File]::GetAttributes($_) -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) -and
+            -not $n.StartsWith('_') -and ($CustomKinds -notcontains $n.ToLowerInvariant())
+    })
+    $files = @(Get-FilesNoLinks $full)
+    Write-Info ("your content: $CustomRel\ ({0} pack folder(s), {1} file(s)): never touched" -f $packs.Count, $files.Count)
+}
+
+# Refuses (nothing changed) when a file this run would write or record, the backup folder or the install manifest is
+# reached through a junction or link below the game folder (v3.68: such a link could lead into SH4Refined\custom\ or
+# out of the game folder). The manifest check refused those paths after the copies before (and undid the run).
+function Assert-NoLinkedTargets($Plan) {
+    $bad = New-Object System.Collections.ArrayList
+    $rels = @($Plan | Where-Object { $_.Action -ne 'skip' } | ForEach-Object { $_.Item.Rel }) +
+            @("$OwnDirName\original\x", "$OwnDirName\install.manifest.csv")
+    foreach ($rel in $rels) {
+        $l = Get-LinkOnPath (Get-GamePath $rel)
+        if ($l -and -not $bad.Contains($l)) { [void]$bad.Add($l) }
+    }
+    if ($bad.Count) {
+        throw ("these are junctions or links: $($bad -join '; '). The installer never writes through one (it could " +
+               'lead into your own content or out of the game folder). Make them normal folders and run again. Nothing changed.')
+    }
+}
+
 # The whole install / update.
 function Invoke-Install {
     $items = @(Read-Payload)
@@ -767,8 +859,10 @@ function Invoke-Install {
     $plan = @(Get-InstallPlan $items $updateRule)
     $tidy = @(Get-TidyList $plan)
     Show-Plan $plan $tidy $updateRule $TidyOldLayout.IsPresent
+    Assert-NoLinkedTargets $plan
     $work = @($plan | Where-Object { $_.Action -in 'copy', 'replace', 'replace-foreign' })
     if (-not $PSCmdlet.ShouldProcess($script:Game, ("install SH4 Refined v{0}: {1} file(s) to write" -f $script:PkgVersion, $work.Count))) {
+        Show-CustomFolder $false
         Write-Info 'WhatIf: nothing changed.'
         return
     }
@@ -807,6 +901,7 @@ function Invoke-Install {
     if ($script:BackupDir) { Write-Info "Backups of the replaced files: $script:BackupDir" }
     Write-Info "Wrote SH4Refined\install.manifest.csv (read back)."
     if ($doTidy -and $tidy.Count -gt 0) { Invoke-Tidy $tidy }
+    Show-CustomFolder $true
     Show-Locations
 }
 
@@ -829,9 +924,11 @@ function Remove-ToRecycleBin([string]$Path, [string]$Under = '') {
     [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($Path, 'OnlyErrorDialogs', 'SendToRecycleBin')
 }
 
-# Removes the empty folders left by the uninstall (bottom-up; a folder with anything in it stays).
+# Removes the empty folders left by the uninstall (bottom-up; a folder with anything in it stays, so a SH4Refined\
+# holding your settings, logs or custom\ stays; a protected folder such as SH4Refined\custom\ is never removed).
 function Remove-EmptyDirs([string[]]$Rels) {
     foreach ($r in ($Rels | Sort-Object Length -Descending)) {
+        if (Test-Protected $r) { continue }
         $d = Get-GamePath $r
         if ([System.IO.Directory]::Exists($d) -and @([System.IO.Directory]::GetFileSystemEntries($d)).Count -eq 0) {
             try { [System.IO.Directory]::Delete($d, $false) } catch { }
@@ -846,10 +943,30 @@ function Remove-EmptyDirs([string[]]$Rels) {
 function Get-UserFiles {
     $own = Get-GamePath $OwnDirName
     $logDir = [System.IO.Path]::Combine($own, 'logs')
+    $ownContent = 'your own content (SH4Refined\custom\)'
+    $dumps = 'the picture dumps (custom_dump\, widescreen_dump\)'
+    $diag = 'the diagnostic files (SH4Refined\diag\)'  # v3.68 MERGE
     $sets = [ordered]@{ 'your settings (SH4Refined.ini)' = @(); 'the logs' = @(); 'your preview pictures (F7)' = @()
-                        'SH4 Refined''s sound markers (SH4Refined.muted)' = @() }
+                        'SH4 Refined''s sound markers (SH4Refined.muted)' = @(); $ownContent = @(); $dumps = @(); $diag = @() }
     $found = [ordered]@{ 'your settings (SH4Refined.ini)' = @(); 'the logs' = @(); 'your preview pictures (F7)' = @()
-                         'SH4 Refined''s sound markers (SH4Refined.muted)' = @() }
+                         'SH4 Refined''s sound markers (SH4Refined.muted)' = @(); $ownContent = @(); $dumps = @(); $diag = @() }
+    # v3.68: SH4Refined\custom\ (the player's own content) and the dll's picture dumps, walked without entering a
+    # junction or link (one is left out with a warning; what it points to is never listed). Asked like the logs; the
+    # answer is No without a console.
+    $c = Get-GamePath $CustomRel
+    if ([System.IO.Directory]::Exists($c)) {
+        foreach ($f in @(Get-FilesNoLinks $c)) { $found[$ownContent] += , @($f, $c) }
+    }
+    foreach ($rel in $DumpRels) {
+        $d = Get-GamePath $rel
+        if ([System.IO.Directory]::Exists($d)) {
+            foreach ($f in @(Get-FilesNoLinks $d)) { $found[$dumps] += , @($f, $d) }
+        }
+    }
+    $dg = Get-GamePath $DiagRel  # v3.68 MERGE: walked the same way (a junction in it is left out with a warning)
+    if ([System.IO.Directory]::Exists($dg)) {
+        foreach ($f in @(Get-FilesNoLinks $dg)) { $found[$diag] += , @($f, $dg) }
+    }
     foreach ($p in @((Get-GamePath 'SH4Refined.ini'), [System.IO.Path]::Combine($own, 'SH4Refined.ini'))) {
         if ([System.IO.File]::Exists($p)) { $found['your settings (SH4Refined.ini)'] += , @($p, $script:Game) }
     }

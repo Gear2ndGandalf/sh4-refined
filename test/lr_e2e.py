@@ -125,8 +125,17 @@ def main(argv):
     check(all(len(seen[k]) == min(8, 2 + k) for k in range(10)), 'each start adds the session before it (%s)' %
           [len(s) for s in seen])
     # Keep=0: as up to v3.39, logs\ left as it is
-    with open(os.path.join(own_dir, 'SH4Refined.ini'), 'a') as f:  # v3.66 PK366: the one read
-        f.write('[Log]\r\nKeep=0\r\n')
+    # v3.68 C LD368: a new SH4Refined.ini has a [Log] section (Level, the Log Detail row): Keep goes into it (Windows reads
+    # only the first [Log]); a file without one gets the section appended as before
+    ini_path = os.path.join(own_dir, 'SH4Refined.ini')  # v3.66 PK366: the one read
+    with open(ini_path, 'rb') as f:
+        ini = f.read()
+    if b'\r\n[Log]\r\n' in ini:
+        ini = ini.replace(b'\r\n[Log]\r\n', b'\r\n[Log]\r\nKeep=0\r\n', 1)
+    else:
+        ini += b'[Log]\r\nKeep=0\r\n'
+    with open(ini_path, 'wb') as f:
+        f.write(ini)
     before = sorted(os.listdir(logs))
     r = subprocess.run([exe], cwd=WORK, capture_output=True, text=True, timeout=60)
     check(sorted(os.listdir(logs)) == before, '[Log] Keep=0: logs\\ unchanged')

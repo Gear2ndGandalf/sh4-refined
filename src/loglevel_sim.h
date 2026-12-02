@@ -29,4 +29,10 @@ static const char *LogLevelName(int level)
 {
     return level <= 1 ? "normal" : level == 2 ? "verbose" : level == 3 ? "trace: every decision" : "deep: + per-second samples";
 }
+// v3.68 C LD368: Gameplay > Log Detail (the Options Layout session's row, layout_data.py v3.68): value v = level - 1, the
+// plan's words Normal / Detailed* / Every Step / Deep (no Off: Level 1 still writes the normal log). [Log] Keep is no row.
+#define LOG_ROW_N (LOG_LEVEL_MAX - LOG_LEVEL_MIN + 1)
+static int LogRowOfLevel(int level) { return LogLevelClamp(level) - LOG_LEVEL_MIN; }
+static int LogLevelOfRow(int v) { return LogLevelClamp(v + LOG_LEVEL_MIN); }
+static const char *const kLogLevelIni[LOG_ROW_N] = { "1", "2", "3", "4" };  // the ini words the row writes ([Log] Level)
 #endif

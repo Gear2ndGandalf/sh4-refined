@@ -339,7 +339,7 @@ static int WtGreyWhy(int list, int i)
     if ((why = WtDepsWhy(list)) != WTW_NONE) return why;
     return WtCacheGet(list)->why[i];
 }
-static int WtEdit(int list, int i, int points)
+static int WtEdit(int list, int i, int points)  // v3.68 A368: `points` are tenths of a percent (WtEditStep's unit; no logic change)
 {
     const int n = WtListN(list);
     WtMask E;

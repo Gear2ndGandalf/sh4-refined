@@ -1224,7 +1224,7 @@ static void TestWeights365(void)
         ok &= wy[WEntry("SteelPipe")] == WTW_NOT_LOADED;
         E = DropMaskOf(0, 0, 0, 0, 0, 0, 0, wy);
         ok &= !wy[WEntry("SteelPipe")];  // (the title: the guard is a game's)
-        Check(ok, "v3.67 Steel Pipe guard: 'Not before Room 302's pipe.' while story flag 0x5EB is clear (first), then as before");
+        Check(ok, "v3.67 Steel Pipe guard: 'Not before the bathroom pipe.' (v3.68 words) while story flag 0x5EB is clear (first), then as before");
         // the draw: 100 % on one weapon -> that weapon, or nothing / another band, never a guarded or unanswered one
         for (k = 0; k < 6; ++k) {
             const char *key = k < 5 ? kHook[k] : "SteelPipe";

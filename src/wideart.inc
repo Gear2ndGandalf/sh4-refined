@@ -25,13 +25,18 @@
 // MANAGED texture (it survives device resets as the game's own MANAGED textures do). At most WART_LIVE_MAX are alive; one
 // not drawn for WART_IDLE_MS is released at a frame end. A texture of an old device is dropped, never touched.
 #include "wideart_sim.h"
+#include "custom_sim.h"  // v3.68 B CU368: the user content layer (custom.inc, included below after WartArtOf)
 
 // WART_LIVE_MAX (6) and WART_GAME_SLOTS (3): wideart_sim.h (v3.66 audit R6: moved there for the test)
+#define WART_SC(a) ((a)->scale == 2 ? 2u : 1u)  // v3.68 B CU368: texels of the texture per texel of the art (1x / 2x)
 #define WART_IDLE_MS 30000u      // a wide texture not drawn for this long is released (at a frame end)
 #define WART_SEEN_MAX 48         // (site, key, size) log lines a start
 #define WART_MAX_VERTS 4000      // the largest batch rewritten (the grid: 8 x 8 cells x 6 = 384)
 #define WART_SLOT_CAP 10000      // vertices a batch slot holds (280000 bytes / 28)
 enum { WART_IDLE, WART_LOADING, WART_READ, WART_READY, WART_BAD };
+// v3.68 B CU368: the table holds the stock manifest's lines (WART_MAX) and, after them, the keys only custom files have
+#define WART_CU_KEYS 256         // keys with custom Wide Art but no stock art, at most (more: logged, not used)
+#define WART_ALL (WART_MAX + WART_CU_KEYS)
 
 typedef struct {
     WartInfo m;
@@ -47,9 +52,25 @@ typedef struct {
     int pinned;                // v3.66 WP366: title / option / save (wideart_sim.h kWartPinned): read early, never released for idling or room
     int seeThrough;            // v3.66 WP366: a see-through art on the list (kWartSeeThrough): no black under its sides
     int waitLogged;            // v3.66 WP366: its "every slot is pinned" line written
+    // v3.68 B CU368: the custom layer (custom.inc). The key's custom files come first (in the lookup order), then the
+    // stock file; a refused custom file is logged once and the next one is read (a bad file never shows black when a
+    // lower layer is good).
+    int stock;                 // a stock manifest line (stockM; m is the custom file's geometry while one is in use)
+    WartInfo stockM;
+    int cuAt;                  // the custom file tried / in use (its place among the key's files); past them: the stock file
+    int custom;                // the read / the texture is the custom file cuAt's (path)
+    int mode, scale;           // CU_MODE_* of the custom file in use; 1 or 2 (the texture is scale x the art)
+    unsigned cuSig;            // the key's custom files at the last scan (CuWideSig): a re-read releases it when changed
+    unsigned long long cuBytes;  // its live texture's bytes in [Custom] MaxMB
+    char path[MAX_PATH];       // the file read (custom or stock)
+    int readHard;              // v3.68 FIX1 (D2): the reader's refusal is the file's own (its size), not a read that failed
+    DWORD cuSoftAt;            // v3.68 FIX1 (D2): a custom file refused for this time (budget, memory, CreateTexture): the tick
+                               // (| 1; 0 = none)
 } WartArt;
-static WartArt g_wartArt[WART_MAX];
+#define WART_CU_RETRY_MS 10000u  // v3.68 FIX1 (D2): a picture left with no file by such a refusal tries its files again after this
+static WartArt g_wartArt[WART_ALL];  // v3.68 B CU368: WART_ALL (was WART_MAX)
 static int g_wartN, g_wartScanned, g_wartFiles;
+static int g_wartCuN;          // v3.68 B CU368: entries that have custom files (0: custom Wide Art plays no part)
 static const char *g_wartPackWhy;            // why there is no pack (the folder or manifest missing / unreadable)
 static char g_wartFolderIni[MAX_PATH], g_wartDir[MAX_PATH];
 static int g_wartClipIni = 1, g_wartClipDead;  // [Window] WideArtClip (hidden); clip planes refused by the device
@@ -97,6 +118,7 @@ static void WartReadIni(void)  // MwReadIni
     g_wartDump = g_iniFallback ? 0 : GetPrivateProfileIntA("Window", "WideArtDump", 0, g_iniPath) != 0;  // v3.66 WP366 (hidden)
 }
 
+static unsigned CuWideSig(TpKey key);  // v3.68 B CU368: custom.inc (included below)
 static void WartScan(void)  // game thread, the first full-screen picture seen with MenuSides=WideArt
 {
     char path[MAX_PATH], line[512];
@@ -138,6 +160,8 @@ static void WartScan(void)  // game thread, the first full-screen picture seen w
         sprintf_s(path, sizeof path, "%s\\%016I64x.dds", g_wartDir, m.key);
         g_wartArt[g_wartN].file = GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
         g_wartArt[g_wartN].pinned = WartPinnedKey(m.key);  // v3.66 WP366: title / option / save
+        g_wartArt[g_wartN].stock = 1, g_wartArt[g_wartN].stockM = m, g_wartArt[g_wartN].scale = 1;  // v3.68 B CU368
+        g_wartArt[g_wartN].cuSig = CuWideSig(m.key);  // v3.68 B CU368 (custom.inc: a prototype above WartScan)
         g_wartFiles += g_wartArt[g_wartN].file;
         ++g_wartN;
     }
@@ -221,7 +245,8 @@ static int WartArtOf(const WartOrig *o, TpKey *key)
     int i, sized = 0;
     unsigned fp;
     *key = 0;
-    for (i = 0; i < g_wartN; ++i) sized |= g_wartArt[i].m.origW == (int)o->w && g_wartArt[i].m.origH == (int)o->h;
+    for (i = 0; i < g_wartN; ++i)  // v3.68 B CU368: + a key only custom files have (its size is known at its first check)
+        sized |= (g_wartArt[i].m.origW == (int)o->w && g_wartArt[i].m.origH == (int)o->h) || !g_wartArt[i].stock;
     if (!sized) return -1;
     __try {
         fp = WartFingerprint(o->l0, o->n);
@@ -244,6 +269,18 @@ static int WartArtOf(const WartOrig *o, TpKey *key)
     }
 }
 
+#include "custom.inc"  // v3.68 B CU368: the user content layer (after the table, WartOrigOf and WartArtOf; before the loading)
+
+// v3.68 B CU368: 1 = art a has a file to read: a custom file not refused yet at or after cuAt, or the stock file
+static int WartHasFile(const WartArt *a)
+{
+    int k;
+    const CuFile *f;
+    for (k = a->cuAt; (f = CuCand(CU_KIND_WIDE, a->m.key, k)) != NULL; ++k)
+        if (!(f->bad & CU_BAD_WIDE)) return 1;  // v3.68 FIX1 (D2): refused for the wide use (a 4:3 crop refusal does not count)
+    return a->stock && a->file;
+}
+
 // ---------------------------------------------------------------- loading
 static DWORD WINAPI WartReadThread(LPVOID p)  // reads <key>.dds whole; WART_READ (buf set) or WART_BAD (why set)
 {
@@ -253,10 +290,14 @@ static DWORD WINAPI WartReadThread(LPVOID p)  // reads <key>.dds whole; WART_REA
     LARGE_INTEGER fs;
     DWORD got = 0;
     BYTE *buf = NULL;
-    sprintf_s(path, sizeof path, "%s\\%016I64x.dds", g_wartDir, a->m.key);
+    strcpy_s(path, sizeof path, a->path);  // v3.68 B CU368: the file WartStartRead picked (custom or stock)
+    a->readHard = 0;  // v3.68 FIX1 (D2)
     f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
     if (f == INVALID_HANDLE_VALUE) sprintf_s(a->why, sizeof a->why, "cannot open the file (error %lu)", GetLastError());
-    else if (!GetFileSizeEx(f, &fs) || fs.QuadPart < 128 || fs.QuadPart > 0x4000000) sprintf_s(a->why, sizeof a->why, "file size out of range");
+    else if (!GetFileSizeEx(f, &fs) || fs.QuadPart < 128 || fs.QuadPart > (a->custom ? (LONGLONG)CU_FILE_BYTES : 0x4000000)) {
+        sprintf_s(a->why, sizeof a->why, a->custom ? "file size out of range (the custom limit is 32 MB)" : "file size out of range");
+        a->readHard = 1;  // v3.68 FIX1 (D2): the file's own (the others: tried again at the next load)
+    }
     else if (!(buf = (BYTE *)VirtualAlloc(NULL, (SIZE_T)fs.QuadPart, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)))
         sprintf_s(a->why, sizeof a->why, "no memory for the file (error %lu)", GetLastError());
     else if (!ReadFile(f, buf, (DWORD)fs.QuadPart, &got, NULL) || got != (DWORD)fs.QuadPart) {
@@ -290,6 +331,9 @@ static void WartRelease(WartArt *a)  // the texture goes (an older device's guar
         else WartReleaseOld(a);  // v3.63 V363-001
     }
     a->tex = a->dev = NULL;
+    if (a->cuBytes) CuBudgetGive(a->cuBytes, 1), a->cuBytes = 0;  // v3.68 B CU368
+    a->cuAt = 0;  // v3.68 FIX1 (D2): the next load starts at the key's first file again (a transient refusal is retried;
+                  // a permanent one is skipped by its CU_BAD_WIDE mark)
     InterlockedExchange(&a->state, WART_IDLE);
 }
 
@@ -336,8 +380,8 @@ static const char *WartCheckOrig(WartArt *a, const WartOrig *o, TpDds *t)
 // release 0: only asks (before the check, so a waiting art is not decoded and compared every frame).
 static int WartRoomFor(WartArt *a, int release)
 {
-    int live[WART_MAX], pinned[WART_MAX], i, pick;
-    unsigned use[WART_MAX];
+    int live[WART_ALL], pinned[WART_ALL], i, pick;  // v3.68 B CU368: WART_ALL
+    unsigned use[WART_ALL];
     for (i = 0; i < g_wartN; ++i) {
         live[i] = g_wartArt[i].state == WART_READY;
         pinned[i] = g_wartArt[i].pinned;
@@ -357,6 +401,139 @@ static int WartRoomFor(WartArt *a, int release)
     return 1;
 }
 
+// ---------------------------------------------------------------- v3.68 B CU368: a custom file
+// A custom file refused: logged once (custom.inc CuRefuse), its read freed; the next file of the key (another layer,
+// then the stock file) is read at the next draw, so a bad file never shows black when a lower layer is good.
+// v3.68 FIX1 (audit D2): hard = the file itself is wrong (header, size, format, geometry: refused for both its uses,
+// CU_BAD_FILE); else a transient refusal (budget, memory, CreateTexture, the original unreadable, a failed read): not
+// marked (the 4:3 crop is not touched), the file is tried again at the picture's next load (WartRelease) or, when the
+// picture was left with nothing to show, after WART_CU_RETRY_MS (WartFrameEnd).
+static void WartCuBad(WartArt *a, const char *why, int hard)
+{
+    CuFile *f = CuCand(CU_KIND_WIDE, a->m.key, a->cuAt);
+    if (hard) CuRefuse(f, CU_BAD_FILE, "Wide Art", a->m.key, why);
+    else CuSoft(f, CU_BAD_WIDE, "Wide Art", a->m.key, why), a->cuSoftAt = GetTickCount() | 1;
+    if (a->buf) VirtualFree(a->buf, 0, MEM_RELEASE);
+    a->buf = NULL;
+    a->custom = 0;
+    a->mode = 0;
+    ++a->cuAt;
+    if (a->stock) a->m = a->stockM;
+    InterlockedExchange(&a->state, WART_IDLE);
+}
+
+// The original as BGRA rows (origW x origH x 4) for the locked test and the fill paste: the game's level 0 when it is
+// A8R8G8B8, else a DXT one decoded into *scratch (the caller frees it). NULL = not readable.
+static const BYTE *WartCuOrig(const WartOrig *o, BYTE **scratch)
+{
+    size_t need = 0, outNeed = 0;
+    const char *e = "x";
+    *scratch = NULL;
+    if (o->fmt == TP_FMT_A8R8G8B8) return o->n >= o->w * o->h * 4 ? o->l0 : NULL;
+    if (!WartIsDxt(o->fmt) || WartDxtSizes(o->fmt, o->w, o->h, &need, &outNeed)) return NULL;
+    if ((*scratch = (BYTE *)VirtualAlloc(NULL, outNeed, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)) == NULL) return NULL;
+    __try {
+        e = WartDxtDecode(o->fmt, o->l0, o->n, o->w, o->h, *scratch, outNeed);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        e = "faulted";
+    }
+    if (e) {
+        VirtualFree(*scratch, 0, MEM_RELEASE);
+        *scratch = NULL;
+    }
+    return *scratch;
+}
+
+// The custom file (read) checked against the picture drawn (o): any shape wider than the original, 1x or 2x; the mode
+// from its centre (custom_sim.h CuWideMode): locked / fill (the game's centre pasted in) / own centre. 1 = ready.
+static int WartMakeCustom(WartArt *a, const WartOrig *o)
+{
+    void *dev = DEV, *tex = NULL;
+    TpDds t;
+    CuGeom g;
+    CuFile *f = CuCand(CU_KIND_WIDE, a->m.key, a->cuAt);
+    const char *err;
+    char b[200];
+    BYTE *scratch = NULL;
+    const BYTE *orig;
+    struct { int pitch; BYTE *bits; } lr;
+    HRESULT hr;
+    unsigned r, rows, texW, texH, s;
+    int swz, mode = CU_MODE_NONE;
+    unsigned long long bytes;
+    if (!WartRoomFor(a, 0)) return 0;  // (every slot pinned: wait, as a stock file)
+    swz = CuDdsSwizzle(a->buf, a->bufN);
+    if ((err = TpDdsParse(a->buf, a->bufN, &t)) != NULL) {
+        sprintf_s(b, sizeof b, "%s (save it as a DDS B8G8R8A8: 32-bit with alpha, no mipmaps)", err);
+        WartCuBad(a, b, 1);
+        return 0;
+    }
+    if (t.fmt != TP_FMT_A8R8G8B8) {
+        sprintf_s(b, sizeof b, "the file is %s: Wide Art needs B8G8R8A8 (32-bit with alpha)", TpFmtName(t.fmt));
+        WartCuBad(a, b, 1);
+        return 0;
+    }
+    if (CuGeomOf(t.w, t.h, o->w, o->h, &g, b, sizeof b)) {
+        WartCuBad(a, b, 1);
+        return 0;
+    }
+    s = (unsigned)g.scale;
+    orig = WartCuOrig(o, &scratch);
+    __try {  // (orig may be the game's level 0: WartOrigOf touched its last byte)
+        mode = CuWideMode(a->buf + t.off[0], t.rowBytes[0], &g, orig, o->w, o->h);
+        if (mode == CU_MODE_FILL && orig) CuFillCentre(a->buf + t.off[0], t.rowBytes[0], &g, orig, o->w, o->h);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        mode = CU_MODE_NONE;
+    }
+    if (scratch) VirtualFree(scratch, 0, MEM_RELEASE);
+    if (mode == CU_MODE_NONE || (mode == CU_MODE_FILL && !orig)) {
+        WartCuBad(a, mode == CU_MODE_NONE ? "reading the original faulted" : "a fill file needs the original picture, which could not be read",
+                  0);  // v3.68 FIX1 (D2): the original, not the file: tried again
+        return 0;
+    }
+    if (f) f->modeKnown = 1, f->mode = (BYTE)mode;
+    texW = WartPow2((unsigned)g.w);
+    texH = (unsigned)g.h;
+    bytes = (unsigned long long)texW * texH * 4;
+    if (!CuBudgetTake(bytes, 1)) {
+        sprintf_s(b, sizeof b, "past [Custom] MaxMB %d (%.1f MB of custom textures in use, this one %.1f MB)", g_cuMaxMB,
+                  CuBudgetUsedMB(), (double)bytes / 1048576.0);
+        WartCuBad(a, b, 0);  // v3.68 FIX1 (D2): transient
+        return 0;
+    }
+    WartRoomFor(a, 1);
+    rows = a->stock ? (unsigned)a->stockM.rows : (o->h * 7 + 7) / 8;  // (448 of 512: the rows the game draws)
+    if (!rows || rows > o->h) rows = o->h;
+    a->m.artW = g.artW, a->m.x0 = g.x0, a->m.centreW = (int)o->w, a->m.rows = (int)rows, a->m.origW = (int)o->w, a->m.origH = (int)o->h;
+    a->seeThrough = WartSeeThroughKey(a->m.key) &&
+                    WartSideAlpha(a->buf + t.off[0], t.rowBytes[0], (unsigned)g.w, (unsigned)g.x0 * s, o->w * s, rows * s);
+    hr = dev ? ((WartCreateTex_t)VT(dev, WARTV_CREATETEX))(dev, texW, texH, 1, 0, TP_FMT_A8R8G8B8, 1 /* MANAGED */, &tex) : E_FAIL;
+    if (FAILED(hr) || !tex || FAILED(((WartLock_t)VT(tex, 16))(tex, 0, (int *)&lr, NULL, 0)) || !lr.bits) {
+        if (tex) ((Release_t)VT(tex, VT_RELEASE))(tex);
+        CuBudgetGive(bytes, 1);
+        sprintf_s(b, sizeof b, "CreateTexture / LockRect %ux%u failed (hr %08lX)", texW, texH, (DWORD)hr);
+        WartCuBad(a, b, 0);  // v3.68 FIX1 (D2): transient
+        return 0;
+    }
+    for (r = 0; r < texH; ++r)
+        WartPadRow((unsigned int *)(lr.bits + (size_t)r * lr.pitch), (const unsigned int *)(a->buf + t.off[0] + (size_t)r * t.rowBytes[0]),
+                   (unsigned)g.w, texW);
+    ((WartUnlock_t)VT(tex, 17))(tex, 0);
+    VirtualFree(a->buf, 0, MEM_RELEASE);
+    a->buf = NULL;
+    a->tex = tex, a->dev = dev, a->texW = texW, a->texH = texH, a->scale = g.scale, a->mode = mode, a->cuBytes = bytes;
+    a->lastUse = GetTickCount();
+    InterlockedExchange(&a->state, WART_READY);
+    if (f && !f->usedLogged++ && LogQuota(&g_cuLogQ, 60))
+        Log("custom: %s (%016I64x) from \"%s\" (%s): %s, %ux, %ux%u (the original %ux%u %s at column %d) as a %ux%u texture, %.1f MB%s%s%s%s",
+            a->m.name, a->m.key, CuLayerLabel(f->layer), CuRel(f->path), kCuModeName[mode], s, g.w, g.h, o->w, o->h, TpFmtName(o->fmt),
+            g.x0, texW, texH, (double)bytes / 1048576.0, swz ? "; R8G8B8A8 channel order swapped on load (save as B8G8R8A8 next time)" : "",
+            t.levels > 1 ? "; mipmaps ignored (level 0 used)" : "", a->seeThrough ? "; see-through sides" : "",
+            mode == CU_MODE_OWN && !g_tpInstalled ? "; at 4:3 the game's picture shows (the texture hooks were not installed at this "
+            "start: restart the game)" : mode == CU_MODE_OWN ? "; at 4:3 its centre replaces the picture (when the picture is loaded next)" : "");
+    return 1;
+}
+
 // The checked file becomes a MANAGED texture of texW (the next power of two) x orig_h; the art's last texel fills the
 // columns past it (WartPadRow). 1 = ready. v3.66 WP366: a DXT original is decoded for the check (WartCheckOrig); a pinned
 // art is never evicted (WartRoomFor; 0 and the file kept when there is no room); the see-through class is set here.
@@ -369,6 +546,7 @@ static int WartMakeTexture(WartArt *a, const WartOrig *o)
     HRESULT hr;
     unsigned r;
     char b[160];
+    if (a->custom) return WartMakeCustom(a, o);  // v3.68 B CU368
     if (!WartRoomFor(a, 0)) return 0;  // v3.66 WP366: every slot pinned: wait (no decode while waiting)
     if ((why = WartCheckOrig(a, o, &t)) != NULL) {  // v3.66 WP366: o->fmt (was the fixed TP_FMT_A8R8G8B8)
         WartBad(a, why);
@@ -399,6 +577,7 @@ static int WartMakeTexture(WartArt *a, const WartOrig *o)
     a->buf = NULL;
     a->tex = tex;
     a->dev = dev;
+    a->scale = 1;  // v3.68 B CU368
     a->lastUse = GetTickCount();
     InterlockedExchange(&a->state, WART_READY);
     if (LogQuota(&g_wartLogQ, 40))
@@ -411,10 +590,31 @@ static int WartMakeTexture(WartArt *a, const WartOrig *o)
 }
 
 // One read at a time on a worker thread (WART_LOADING -> WART_READ / WART_BAD). 0 = another read runs (next frame).
+// v3.68 B CU368: the file to read: the key's next custom file not refused (cuAt on), else the stock file. 0 = none.
+static int WartPickFile(WartArt *a)
+{
+    const CuFile *f;
+    for (; (f = CuCand(CU_KIND_WIDE, a->m.key, a->cuAt)) != NULL; ++a->cuAt)
+        if (!(f->bad & CU_BAD_WIDE)) {  // v3.68 FIX1 (D2)
+            strcpy_s(a->path, sizeof a->path, f->path);
+            a->custom = 1;
+            return 1;
+        }
+    a->custom = 0;
+    if (a->stock) a->m = a->stockM;
+    if (!a->stock || !a->file) return 0;
+    sprintf_s(a->path, sizeof a->path, "%s\\%016I64x.dds", g_wartDir, a->m.key);
+    return 1;
+}
+
 static int WartStartRead(WartArt *a)
 {
     HANDLE th;
     if (InterlockedCompareExchange(&g_wartReading, 1, 0) != 0) return 0;
+    if (!WartPickFile(a)) {  // v3.68 B CU368
+        InterlockedExchange(&g_wartReading, 0);
+        return 0;
+    }
     a->asked = GetTickCount();
     InterlockedExchange(&a->state, WART_LOADING);
     if ((th = CreateThread(NULL, 0, WartReadThread, a, 0, NULL)) != NULL) CloseHandle(th);
@@ -443,6 +643,11 @@ static void *WartTexture(int i, const WartOrig *o, const char **why)
         if (a->state == WART_READ) *why = "";  // v3.66 WP366: waiting for a texture slot (logged once by WartRoomFor)
         return NULL;
     case WART_BAD:
+        if (a->custom) {  // v3.68 B CU368: a custom file the reader could not read: the next file of the key
+            WartCuBad(a, a->why, a->readHard);  // v3.68 FIX1 (D2): only a wrong size sticks
+            *why = "";
+            return NULL;
+        }
         WartBadLine(a);  // (the reader thread's reasons are logged here, on the game thread)
         *why = a->why;
         return NULL;
@@ -450,7 +655,7 @@ static void *WartTexture(int i, const WartOrig *o, const char **why)
         *why = "";  // (not logged: a frame or two)
         return NULL;
     }
-    if (!a->file) {
+    if (!WartHasFile(a)) {  // v3.68 B CU368: + a custom file (was: the stock file)
         *why = "its file is missing";
         return NULL;
     }
@@ -699,12 +904,17 @@ static WartArt *WartFind(const BYTE *hdr, const BYTE *rec, int sel, const void *
     char b[160];
     int i, orig = 0;
     *tex = NULL;
-    if (!g_wartScanned) WartScan();
-    if (g_wartPackWhy) why = g_wartPackWhy;
+    if (!g_wartScanned) {
+        WartScan();
+        WartCuSync(1);  // v3.68 B CU368: the keys only custom files have
+    }
+    if (g_wartPackWhy && !g_wartCuN) why = g_wartPackWhy;  // v3.68 B CU368: custom art works without the stock pack
     else if (!WartOrigOf(hdr, rec, sel, bound, o, b, sizeof b)) why = b;  // v3.63.1 WF363: the failed check named
     else {
         orig = 1;  // v3.66 WP366: o is the original (the dump reads it)
-        if ((i = WartArtOf(o, &key)) < 0) {
+        i = WartArtOf(o, &key);
+        if (site == MW_SITE_GRID || site == MW_SITE_LOAD) CuDumpOrig(o, key, site);  // v3.68 B CU368 ([Custom] Dump; sprites: SpriteFill)
+        if (i < 0) {
             if (key) sprintf_s(b, sizeof b, "%016I64x is not in the pack", key), why = b;
             else why = "no picture of its size in the pack";
         } else if ((*tex = WartTexture(i, o, &why)) != NULL)
@@ -749,7 +959,7 @@ static int WartFlushArt(DWORD site, int *world, const MwFlushArgs *fa)
     static float keep[12 * 7];
     WartOrig o;
     WartArt *a;
-    void *tex, *old = NULL, *dev = DEV;
+    void *tex, *old = NULL, *dev = DEV, *bound = NULL;  // v3.68 B CU368: bound at the function's scope
     MwExtent e;
     WartSide side[2];
     const char *why;
@@ -775,13 +985,22 @@ static int WartFlushArt(DWORD site, int *world, const MwFlushArgs *fa)
         if (*(const DWORD *)(v + i * 7 + 4) != colour) return WartFlushNo(site, "not one colour");  // one colour (the grid's, the Load picture's)
     if (!MwBatchExtent(v, n, 7, &e)) return WartFlushNo(site, "no plain extent");
     {   // v3.63.1 WF363: the texture the game bound (keepTexture): picks the part of a record of several (only compared)
-        void *bound = NULL;
         if (FAILED(((WartGetTex_t)VT(dev, WARTV_GETTEX))(dev, 0, &bound))) bound = NULL;
         else if (bound) ((Release_t)VT(bound, VT_RELEASE))(bound);  // the game's record keeps its own reference
         a = WartFind((const BYTE *)fa->tex, NULL, -1, bound, site, &o, &tex);
     }
     if (a == NULL) {
         if (site == MW_SITE_GRID && g_wartFrame && g_wartArtFrame == g_wartFrame) *world = 0;  // the art drawn under it stays
+        return 0;
+    }
+    // v3.68 B CU368: the picture's own texture was replaced (a custom textures\ file or [Textures] Pack) and the art in
+    // use is not the user's own centre: on the grid / Load Game the user's picture is drawn with black sides (Route C,
+    // the stock sides under it, is built for sprites only in this version: the grid's two cross-fading layers would need
+    // a second flush each)
+    if (!(a->custom && a->mode == CU_MODE_OWN) && CuReplacedTex(bound, a->m.key)) {
+        if (WartFirst(site | 0x08000000u, a->m.key))
+            Log("custom: %s (%016I64x) on %s: its picture is replaced (textures\\): black sides beside it (stock sides under a "
+                "replaced title / Options / Load Game backdrop are not built in this version)", a->m.name, a->m.key, MwWhat(site));
         return 0;
     }
     WartScreen(CANVAS_W, g_scale2d, *(int *)0x5D524C, &scrL, &scrR, &unit);
@@ -798,8 +1017,8 @@ static int WartFlushArt(DWORD site, int *world, const MwFlushArgs *fa)
     count0 = BATCH_COUNT(used);
     memcpy(keep, v + n * 7, sizeof keep);
     for (i = 0; i < n; ++i) {  // the picture: u into the wide texture's centre (the original's texels, byte for byte)
-        v[i * 7 + 5] = WartBatchU(v[i * 7 + 5] + (float)a->m.x0, wn, a->texW);
-        v[i * 7 + 6] = WartBatchV(v[i * 7 + 6], hn, a->texH);
+        v[i * 7 + 5] = WartBatchU(v[i * 7 + 5] + (float)a->m.x0, wn, a->texW / WART_SC(a));
+        v[i * 7 + 6] = WartBatchV(v[i * 7 + 6], hn, a->texH / WART_SC(a));
     }
     for (k = n, b = 0; b < 2; ++b) {  // the side quads: (x0,y0) (x1,y0) (x0,y1) / (x1,y0) (x1,y1) (x0,y1)
         static const int kRight[6] = { 0, 1, 0, 1, 1, 0 }, kBottom[6] = { 0, 0, 1, 0, 1, 1 };
@@ -811,8 +1030,8 @@ static int WartFlushArt(DWORD site, int *world, const MwFlushArgs *fa)
             p[2] = v[2];
             p[3] = v[3];
             *(DWORD *)(p + 4) = colour;
-            p[5] = WartBatchU(kRight[i] ? side[b].uR : side[b].uL, wn, a->texW);
-            p[6] = WartBatchV(kBottom[i] ? e.v1 : e.v0, hn, a->texH);
+            p[5] = WartBatchU(kRight[i] ? side[b].uR : side[b].uL, wn, a->texW / WART_SC(a));
+            p[6] = WartBatchV(kBottom[i] ? e.v1 : e.v0, hn, a->texH / WART_SC(a));
         }
     }
     *(DWORD *)(0x12F6DC8 + used * 12) = (DWORD)k;
@@ -840,7 +1059,7 @@ static int WartFlushArt(DWORD site, int *world, const MwFlushArgs *fa)
 
 // v3.66 WP366 (WA365): WartSpriteArt split into the plan (WartSpritePrep: the art found, the widened sprite planned, no
 // draw) and the draw (WartSpriteDraw), so the art is known BEFORE the black sides (WartPillarSprite).
-typedef struct { WartArt *a; WartOrig ori; void *tex; float y0, y1, nx0, nx1; int nu0, nu1; } WartSprPrep;
+typedef struct { WartArt *a; WartOrig ori; void *tex; float y0, y1, nx0, nx1; int nu0, nu1, routeC; } WartSprPrep;  // v3.68 B CU368: + routeC
 
 // 1 = the picture has its Wide Art ready and the widened sprite is planned (p filled); 0 = black sides for it.
 static int WartSpritePrep(void *obj, int type, DWORD site, WartSprPrep *p)
@@ -874,6 +1093,19 @@ static int WartSpritePrep(void *obj, int type, DWORD site, WartSprPrep *p)
     if ((p->a = WartFind(*(const BYTE *const *)(o + 0x18), *(const BYTE *const *)(o + 0x20), *(const int *)(o + 0x24), NULL, site,
                          &p->ori, &p->tex)) == NULL)  // v3.63.1 WF363: the sprite's record and part (+0x20 / +0x24)
         return 0;
+    // v3.68 B CU368 (Route C): the picture's own texture was replaced (a custom textures\ file or [Textures] Pack) and the
+    // art in use is not the user's own centre: the art draws the sides and the game then draws its own sprite (the user's
+    // picture) on top (WartPillarSprite). [Custom] StockSidesUnder=0, or a see-through art: black sides beside it.
+    p->routeC = 0;
+    if (!(p->a->custom && p->a->mode == CU_MODE_OWN) && CuReplacedTex(*(void *const *)(p->ori.d3d + 0x1C), p->a->m.key)) {
+        if (!g_cuSidesUnder || p->a->seeThrough) {
+            if (WartFirst(site | 0x08000000u, p->a->m.key))
+                Log("custom: %s (%016I64x): its picture is replaced (textures\\): black sides beside it (%s)", p->a->m.name, p->a->m.key,
+                    !g_cuSidesUnder ? "[Custom] StockSidesUnder=0" : "its art has see-through sides");
+            return 0;
+        }
+        p->routeC = 1;
+    }
     cw = *(volatile int *)0x137F980 ? 640.0f : CANVAS_W;
     WartScreen(cw, g_scale2d, *(int *)0x5D524C, &scrL, &scrR, &unit);
     plan = WartSpritePlan(&p->a->m, x0, x1, u0, u1, scrL, scrR, unit, &p->nx0, &p->nx1, &p->nu0, &p->nu1, &why);
@@ -902,7 +1134,8 @@ static int WartSpriteDraw(void *obj, int type, DWORD site, const WartSprPrep *p,
         *(int *)(o + 0x48) = p->nu1;  // v0 / v1 stay (the wide texture has the original's rows)
         *(float *)(o + 0x64) = *(float *)(o + 0x68) = 1.0f;
         *(int *)(o + 0x6C) = *(int *)(o + 0x70) = 0;
-        *(WORD *)(BYTE *)p->ori.hdr = (WORD)p->a->texW;  // 0x42AE20: u is divided by the header's width
+        *(WORD *)(BYTE *)p->ori.hdr = (WORD)(p->a->texW / WART_SC(p->a));  // 0x42AE20: u is divided by the header's width
+                                                                         // v3.68 B CU368: a 2x texture: texW / 2 (v: the header's height, unchanged)
         *(void **)(p->ori.d3d + 0x1C) = p->tex;  // v3.63.1 WF363: 0x42ACD0 (was: 0x42AAC0) binds it for this sprite
         *r = g_spr40Tramp(o, type);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -944,7 +1177,16 @@ static int WartPillarSprite(void *obj, int type, DWORD site, int *r)
                 p.a->m.name);
     } else
         BlackSides();  // v1.8
-    if (art) return WartSpriteDraw(obj, type, site, &p, r);
+    if (art) {
+        const int drawn = WartSpriteDraw(obj, type, site, &p, r);
+        if (p.routeC && !g_mwDead) {  // v3.68 B CU368 (Route C): the game's own sprite, the user's picture, on top
+            if (WartFirst(site | 0x04000000u, p.a->m.key))
+                Log("custom: %s (%016I64x) on %s: its picture is replaced (textures\\): the stock sides under it, the replaced "
+                    "picture drawn on top (Route C; [Custom] StockSidesUnder=0 = black sides)", p.a->m.name, p.a->m.key, MwWhat(site));
+            return 0;
+        }
+        return drawn;
+    }
     MwSpriteSides((const BYTE *)obj, site);  // v3.62 MN362: the ambient edge over the black
     return 0;
 }
@@ -1014,24 +1256,78 @@ static void WartClipOff(void)
 static void WartPinStep(void)
 {
     int i;
-    if (!g_wartScanned || g_wartPackWhy || g_wartReading) return;
+    if (!g_wartScanned || (g_wartPackWhy && !g_wartCuN) || g_wartReading) return;  // v3.68 B CU368: + custom
     for (i = 0; i < g_wartN; ++i) {
         WartArt *a = &g_wartArt[i];
-        if (a->pinned && a->file && a->state == WART_IDLE) {
+        if (a->pinned && a->state == WART_IDLE && WartHasFile(a)) {  // v3.68 B CU368: a custom file too
             if (WartStartRead(a)) LogV("wide art: %016I64x (%s) pinned: its file is read early", a->m.key, a->m.name);
             return;
         }
     }
 }
 
+// v3.68 B CU368: after a re-read (custom.inc CuRescanNow; no read in flight): a key whose custom files changed is
+// released (its texture, its read file) and starts again from its first file at its next draw; the keys only custom
+// files have are added. quiet (the first scan): no line.
+static void WartCuSync(int quiet)
+{
+    int i, k, count, same, layers, changed = 0, added = 0, dropped = 0;
+    const CuList *l = &g_cuList[CU_KIND_WIDE];
+    if (!g_wartScanned) return;  // (WartFind scans and syncs at the first picture)
+    for (i = 0; i < g_wartN; ++i) {
+        WartArt *a = &g_wartArt[i];
+        const unsigned sig = CuWideSig(a->m.key);
+        if (sig == a->cuSig || a->state == WART_LOADING) continue;  // (LOADING: not reached, the caller waits for no read)
+        a->cuSig = sig;
+        ++changed;
+        if (a->buf) VirtualFree(a->buf, 0, MEM_RELEASE);
+        a->buf = NULL;
+        WartRelease(a);  // (bound only inside its own draw: never at a frame end)
+        a->cuAt = a->custom = a->mode = a->badLogged = a->waitLogged = a->readHard = 0;
+        a->cuSoftAt = 0;  // v3.68 FIX1
+        a->scale = 1;
+        if (a->stock) a->m = a->stockM;
+    }
+    for (i = 0; i < l->n; i = CuRunInfo(l->e, l->n, i, &count, &same, &layers)) {
+        const TpKey key = l->e[i].key;
+        WartArt *a;
+        for (k = 0; k < g_wartN && g_wartArt[k].m.key != key; ++k) {}
+        if (k < g_wartN) continue;
+        if (g_wartN >= WART_ALL) {
+            ++dropped;
+            continue;
+        }
+        a = &g_wartArt[g_wartN++];
+        memset(a, 0, sizeof *a);
+        a->m.key = key;
+        strcpy_s(a->m.name, sizeof a->m.name, *CuStockName(key) ? CuStockName(key) : "custom");
+        a->scale = 1;
+        a->pinned = WartPinnedKey(key);
+        a->cuSig = CuWideSig(key);
+        ++added;
+    }
+    for (g_wartCuN = i = 0; i < g_wartN; ++i) g_wartCuN += CuCand(CU_KIND_WIDE, g_wartArt[i].m.key, 0) != NULL;
+    memset(g_wartMemo, 0, sizeof g_wartMemo);  // (a cached "no art" may have art now)
+    if (dropped) Log("custom: Wide Art: %d key(s) past the %d custom keys without stock art: not used", dropped, WART_CU_KEYS);
+    if (!quiet || added)
+        LogV("custom: Wide Art: %d key(s) with custom files (%d without stock art), %d changed since the last scan (read again at their "
+             "next draw)", g_wartCuN, added, changed);
+}
+
 static void WartFrameEnd(void)
 {
     int i;
     ++g_wartFrame;
+    if (g_cuRescanAsk && !g_wartReading) CuRescanNow();  // v3.68 B CU368: the re-read asked at an Options exit (no read in flight)
     WartPinStep();  // v3.66 WP366 (a test of a few words until a pinned art is to be read)
     if (g_wartFrame & 63) return;
+    CuBankSweep();  // v3.68 FIX1 (D1): the custom bank textures the game released leave [Custom] MaxMB's count
     for (i = 0; i < g_wartN; ++i) {
         WartArt *a = &g_wartArt[i];
+        // v3.68 FIX1 (D2): a picture whose custom file was refused for this time only and that was left with nothing to
+        // show (no lower file: black sides) tries its files again after WART_CU_RETRY_MS (one read, not every frame)
+        if (a->cuSoftAt && a->state == WART_IDLE && a->cuAt && GetTickCount() - a->cuSoftAt >= WART_CU_RETRY_MS)
+            a->cuAt = 0, a->cuSoftAt = 0;
         if (a->pinned) {  // v3.66 WP366: kept loaded (and its read file kept until it is drawn)
             if (a->state == WART_READY && DEV && a->dev != DEV) WartRelease(a);  // an older device's texture: read again (WartPinStep)
             continue;
