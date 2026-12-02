@@ -41,8 +41,8 @@
 #define OLW_DISPLAY_MONITOR_VD_THIRD                 "Third: the third screen Windows lists."  /* Display / Monitor / Third */
 #define OLW_DISPLAY_MONITOR_V_FOURTH                 "Fourth"  /* Display / Monitor */
 #define OLW_DISPLAY_MONITOR_VD_FOURTH                "Fourth: the fourth screen Windows lists."  /* Display / Monitor / Fourth */
-#define OLW_DISPLAY_MONITOR_V_DISPLAY_5              "Display 5"  /* Display / Monitor */
-#define OLW_DISPLAY_MONITOR_VD_DISPLAY_5             "Display 5: the fifth screen Windows lists."  /* Display / Monitor / Display 5 */
+#define OLW_DISPLAY_MONITOR_V_FIFTH                  "Fifth"  /* Display / Monitor */
+#define OLW_DISPLAY_MONITOR_VD_FIFTH                 "Fifth: the fifth screen Windows lists."  /* Display / Monitor / Fifth */
 #define OLW_DISPLAY_FRAME_RATE_L                     "Frame Rate"  /* Display / Frame Rate */
 #define OLW_DISPLAY_FRAME_RATE_D                     "Frames per second. Higher is smoother."  /* Display / Frame Rate */
 #define OLW_DISPLAY_FRAME_RATE_V_30                  "30"  /* Display / Frame Rate */
@@ -54,17 +54,17 @@
 #define OLW_DISPLAY_FRAME_RATE_V_180                 "180"  /* Display / Frame Rate */
 #define OLW_DISPLAY_FRAME_RATE_VD_180                "180: experimental; needs a fast PC."  /* Display / Frame Rate / 180 */
 #define OLW_DISPLAY_CUT_SCENE_VIEW_L                 "Cut-scene View"  /* Display / Cut-scene View */
-#define OLW_DISPLAY_CUT_SCENE_VIEW_D                 "Cut-scenes in a wide shape. 4:3 is unchanged."  /* Display / Cut-scene View */
+#define OLW_DISPLAY_CUT_SCENE_VIEW_D                 "How cut-scenes fit a wide screen. 4:3 is unchanged."  /* Display / Cut-scene View */
 #define OLW_DISPLAY_CUT_SCENE_VIEW_V_NO_BARS         "No Bars"  /* Display / Cut-scene View */
-#define OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS        "No Bars: the game's own picture, no black bars."  /* Display / Cut-scene View / No Bars */
+#define OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS        "No Bars: the game's own framing, enlarged."  /* Display / Cut-scene View / No Bars */
 #define OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS      "Black Bars"  /* Display / Cut-scene View */
-#define OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS     "Black Bars: wider than 4:3, with black bars."  /* Display / Cut-scene View / Black Bars */
-#define OLW_DISPLAY_WIDE_SIDES_L                     "Wide Sides"  /* Display / Wide Sides */
-#define OLW_DISPLAY_WIDE_SIDES_D                     "Beside menus and pictures; cut-scenes stay black."  /* Display / Wide Sides */
-#define OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART            "Wide Art"  /* Display / Wide Sides */
-#define OLW_DISPLAY_WIDE_SIDES_VD_WIDE_ART           "Wide Art: more of each picture's own art."  /* Display / Wide Sides / Wide Art */
-#define OLW_DISPLAY_WIDE_SIDES_V_BLACK               "Black"  /* Display / Wide Sides */
-#define OLW_DISPLAY_WIDE_SIDES_VD_BLACK              "Black: plain black beside every picture."  /* Display / Wide Sides / Black */
+#define OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS     "Black Bars: a wider view of the scene."  /* Display / Cut-scene View / Black Bars */
+#define OLW_DISPLAY_MENU_SIDES_L                     "Menu Sides"  /* Display / Menu Sides */
+#define OLW_DISPLAY_MENU_SIDES_D                     "What fills the sides of menus and pictures."  /* Display / Menu Sides */
+#define OLW_DISPLAY_MENU_SIDES_V_WIDE_ART            "Wide Art"  /* Display / Menu Sides */
+#define OLW_DISPLAY_MENU_SIDES_VD_WIDE_ART           "Wide Art: more of each picture's own art."  /* Display / Menu Sides / Wide Art */
+#define OLW_DISPLAY_MENU_SIDES_V_BLACK               "Black"  /* Display / Menu Sides */
+#define OLW_DISPLAY_MENU_SIDES_VD_BLACK              "Black: plain black beside every picture."  /* Display / Menu Sides / Black */
 #define OLW_DISPLAY_RENDERER_L                       "Renderer"  /* Display / Renderer */
 #define OLW_DISPLAY_RENDERER_D                       "How the game draws. Next start."  /* Display / Renderer */
 #define OLW_DISPLAY_RENDERER_V_DIRECT3D_11           "Direct3D 11"  /* Display / Renderer */
@@ -105,33 +105,42 @@
 #define OLW_CONTROLS_ANALOG_MOVEMENT_VD_OFF          "Off: the stick walks in 8 directions."  /* Controls / Analog Movement / Off */
 #define OLW_CONTROLS_ANALOG_MOVEMENT_V_ON            "On"  /* Controls / Analog Movement */
 #define OLW_CONTROLS_ANALOG_MOVEMENT_VD_ON           "On: any angle; a light push walks."  /* Controls / Analog Movement / On */
+#define OLW_CONTROLS_WORLD_FOV_L                     "World FOV"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_D                     "View angle in the worlds, in degrees."  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_DEFAULT             "Default"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_VD_DEFAULT            "Default: the game's own angle."  /* Controls / World FOV / Default */
+#define OLW_CONTROLS_WORLD_FOV_V_60                  "60"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_65                  "65"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_70                  "70"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_75                  "75"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_80                  "80"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_85                  "85"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_90                  "90"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_95                  "95"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_100                 "100"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_105                 "105"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_110                 "110"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_115                 "115"  /* Controls / World FOV */
+#define OLW_CONTROLS_WORLD_FOV_V_120                 "120"  /* Controls / World FOV */
+#define OLW_CONTROLS_ROOM_302_FOV_L                  "Room 302 FOV"  /* Controls / Room 302 FOV */
+#define OLW_CONTROLS_ROOM_302_FOV_D                  "View angle in Room 302, in degrees."  /* Controls / Room 302 FOV */
+#define OLW_CONTROLS_ROOM_302_FOV_V_DEFAULT          "Default"  /* Controls / Room 302 FOV */
+#define OLW_CONTROLS_ROOM_302_FOV_VD_DEFAULT         "Default: the game's own angle."  /* Controls / Room 302 FOV / Default */
+#define OLW_CONTROLS_ROOM_302_FOV_V_100              "100"  /* Controls / Room 302 FOV */
+#define OLW_CONTROLS_ROOM_302_FOV_V_105              "105"  /* Controls / Room 302 FOV */
+#define OLW_CONTROLS_ROOM_302_FOV_V_110              "110"  /* Controls / Room 302 FOV */
+#define OLW_CONTROLS_ROOM_302_FOV_V_115              "115"  /* Controls / Room 302 FOV */
+#define OLW_CONTROLS_ROOM_302_FOV_V_120              "120"  /* Controls / Room 302 FOV */
 #define OLW_CONTROLS_CAMERA_L                        "Camera"  /* Controls / Camera */
-#define OLW_CONTROLS_CAMERA_D                        "Field of view and the shoulder camera."  /* Controls / Camera */
+#define OLW_CONTROLS_CAMERA_D                        "The shoulder camera and its steering."  /* Controls / Camera */
 #define OLW_CONTROLS_ROOM_302_L                      "Room 302"  /* Controls / Room 302 */
 #define OLW_CONTROLS_ROOM_302_D                      "First-person look and walk in Room 302."  /* Controls / Room 302 */
-#define OLW_CAMERA_FIELD_OF_VIEW_L                   "Field of View"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_D                   "View angle in the worlds, in degrees."  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_DEFAULT           "Default"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_VD_DEFAULT          "Default: the game's own angle."  /* Controls > Camera / Field of View / Default */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_60                "60"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_65                "65"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_70                "70"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_75                "75"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_80                "80"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_85                "85"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_90                "90"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_95                "95"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_100               "100"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_105               "105"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_110               "110"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_115               "115"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_FIELD_OF_VIEW_V_120               "120"  /* Controls > Camera / Field of View */
-#define OLW_CAMERA_CAMERA_L                          "Camera"  /* Controls > Camera / Camera */
-#define OLW_CAMERA_CAMERA_D                          "The game's cameras, or one over the shoulder."  /* Controls > Camera / Camera */
-#define OLW_CAMERA_CAMERA_V_GAME                     "Game"  /* Controls > Camera / Camera */
-#define OLW_CAMERA_CAMERA_VD_GAME                    "Game: each room's own cameras."  /* Controls > Camera / Camera / Game */
-#define OLW_CAMERA_CAMERA_V_SHOULDER                 "Shoulder"  /* Controls > Camera / Camera */
-#define OLW_CAMERA_CAMERA_VD_SHOULDER                "Shoulder: over your shoulder; you steer it."  /* Controls > Camera / Camera / Shoulder */
+#define OLW_CAMERA_CAMERA_MODE_L                     "Camera Mode"  /* Controls > Camera / Camera Mode */
+#define OLW_CAMERA_CAMERA_MODE_D                     "The game's cameras, or one over the shoulder."  /* Controls > Camera / Camera Mode */
+#define OLW_CAMERA_CAMERA_MODE_V_GAME                "Game"  /* Controls > Camera / Camera Mode */
+#define OLW_CAMERA_CAMERA_MODE_VD_GAME               "Game: each room's own cameras."  /* Controls > Camera / Camera Mode / Game */
+#define OLW_CAMERA_CAMERA_MODE_V_SHOULDER            "Shoulder"  /* Controls > Camera / Camera Mode */
+#define OLW_CAMERA_CAMERA_MODE_VD_SHOULDER           "Shoulder: over your shoulder; you steer it."  /* Controls > Camera / Camera Mode / Shoulder */
 #define OLW_CAMERA_DISTANCE_L                        "Distance"  /* Controls > Camera / Distance */
 #define OLW_CAMERA_DISTANCE_D                        "How far behind you. 0 is first person."  /* Controls > Camera / Distance */
 #define OLW_CAMERA_DISTANCE_V_800                    "800"  /* Controls > Camera / Distance */
@@ -183,15 +192,6 @@
 #define OLW_STEERING_WALL_MARGIN_L                   "Wall Margin"  /* Camera > Steering / Wall Margin */
 #define OLW_STEERING_WALL_MARGIN_D                   "Gap the camera keeps from walls."  /* Camera > Steering / Wall Margin */
 #define OLW_STEERING_WALL_MARGIN_V_50                "50"  /* Camera > Steering / Wall Margin */
-#define OLW_ROOM302_FIELD_OF_VIEW_L                  "Field of View"  /* Controls > Room 302 / Field of View */
-#define OLW_ROOM302_FIELD_OF_VIEW_D                  "View angle in first person, in degrees."  /* Controls > Room 302 / Field of View */
-#define OLW_ROOM302_FIELD_OF_VIEW_V_DEFAULT          "Default"  /* Controls > Room 302 / Field of View */
-#define OLW_ROOM302_FIELD_OF_VIEW_VD_DEFAULT         "Default: the game's own angle."  /* Controls > Room 302 / Field of View / Default */
-#define OLW_ROOM302_FIELD_OF_VIEW_V_100              "100"  /* Controls > Room 302 / Field of View */
-#define OLW_ROOM302_FIELD_OF_VIEW_V_105              "105"  /* Controls > Room 302 / Field of View */
-#define OLW_ROOM302_FIELD_OF_VIEW_V_110              "110"  /* Controls > Room 302 / Field of View */
-#define OLW_ROOM302_FIELD_OF_VIEW_V_115              "115"  /* Controls > Room 302 / Field of View */
-#define OLW_ROOM302_FIELD_OF_VIEW_V_120              "120"  /* Controls > Room 302 / Field of View */
 #define OLW_ROOM302_LOOK_DOWN_L                      "Look Down"  /* Controls > Room 302 / Look Down */
 #define OLW_ROOM302_LOOK_DOWN_D                      "How far down you can look. Game: 50."  /* Controls > Room 302 / Look Down */
 #define OLW_ROOM302_LOOK_DOWN_V_GAME                 "Game"  /* Controls > Room 302 / Look Down */
@@ -249,18 +249,18 @@
 #define OLW_ROOM302_WALK_SPEED_V_1_2                 "1.2"  /* Controls > Room 302 / Walk Speed */
 #define OLW_ROOM302_HENRY_S_BODY_L                   "Henry's Body"  /* Controls > Room 302 / Henry's Body */
 #define OLW_ROOM302_HENRY_S_BODY_D                   "Henry's own body when you look down."  /* Controls > Room 302 / Henry's Body */
-#define OLW_HENRYBODY_FIRST_PERSON_BODY_L            "First Person Body"  /* Room 302 > Henry's Body / First Person Body */
-#define OLW_HENRYBODY_FIRST_PERSON_BODY_D            "Henry's body when you look down."  /* Room 302 > Henry's Body / First Person Body */
-#define OLW_HENRYBODY_FIRST_PERSON_BODY_V_OFF        "Off"  /* Room 302 > Henry's Body / First Person Body */
-#define OLW_HENRYBODY_FIRST_PERSON_BODY_VD_OFF       "Off: no body, as in the game."  /* Room 302 > Henry's Body / First Person Body / Off */
-#define OLW_HENRYBODY_FIRST_PERSON_BODY_V_ON         "On"  /* Room 302 > Henry's Body / First Person Body */
-#define OLW_HENRYBODY_FIRST_PERSON_BODY_VD_ON        "On: his body and his walk under the view."  /* Room 302 > Henry's Body / First Person Body / On */
+#define OLW_HENRYBODY_SHOW_BODY_L                    "Show Body"  /* Room 302 > Henry's Body / Show Body */
+#define OLW_HENRYBODY_SHOW_BODY_D                    "Henry's body when you look down."  /* Room 302 > Henry's Body / Show Body */
+#define OLW_HENRYBODY_SHOW_BODY_V_OFF                "Off"  /* Room 302 > Henry's Body / Show Body */
+#define OLW_HENRYBODY_SHOW_BODY_VD_OFF               "Off: no body, as in the game."  /* Room 302 > Henry's Body / Show Body / Off */
+#define OLW_HENRYBODY_SHOW_BODY_V_ON                 "On"  /* Room 302 > Henry's Body / Show Body */
+#define OLW_HENRYBODY_SHOW_BODY_VD_ON                "On: you see his body walk beneath you."  /* Room 302 > Henry's Body / Show Body / On */
 #define OLW_HENRYBODY_HIDE_HEAD_L                    "Hide Head"  /* Room 302 > Henry's Body / Hide Head */
 #define OLW_HENRYBODY_HIDE_HEAD_D                    "Hides his head from your view."  /* Room 302 > Henry's Body / Hide Head */
 #define OLW_HENRYBODY_HIDE_HEAD_V_OFF                "Off"  /* Room 302 > Henry's Body / Hide Head */
 #define OLW_HENRYBODY_HIDE_HEAD_VD_OFF               "Off: his head is drawn too."  /* Room 302 > Henry's Body / Hide Head / Off */
 #define OLW_HENRYBODY_HIDE_HEAD_V_ON                 "On"  /* Room 302 > Henry's Body / Hide Head */
-#define OLW_HENRYBODY_HIDE_HEAD_VD_ON                "On: his head is folded away."  /* Room 302 > Henry's Body / Hide Head / On */
+#define OLW_HENRYBODY_HIDE_HEAD_VD_ON                "On: his head is not drawn."  /* Room 302 > Henry's Body / Hide Head / On */
 #define OLW_HENRYBODY_EYE_HEIGHT_L                   "Eye Height"  /* Room 302 > Henry's Body / Eye Height */
 #define OLW_HENRYBODY_EYE_HEIGHT_D                   "Camera height above the floor."  /* Room 302 > Henry's Body / Eye Height */
 #define OLW_HENRYBODY_EYE_HEIGHT_V_GAME              "Game"  /* Room 302 > Henry's Body / Eye Height */
@@ -271,7 +271,7 @@
 #define OLW_HENRYBODY_EYE_HEIGHT_V_342               "342"  /* Room 302 > Henry's Body / Eye Height */
 #define OLW_HENRYBODY_EYE_HEIGHT_V_352               "352"  /* Room 302 > Henry's Body / Eye Height */
 #define OLW_HENRYBODY_CAMERA_AHEAD_L                 "Camera Ahead"  /* Room 302 > Henry's Body / Camera Ahead */
-#define OLW_HENRYBODY_CAMERA_AHEAD_D                 "How far the eye sits ahead of his neck."  /* Room 302 > Henry's Body / Camera Ahead */
+#define OLW_HENRYBODY_CAMERA_AHEAD_D                 "How far the camera sits ahead of his neck."  /* Room 302 > Henry's Body / Camera Ahead */
 #define OLW_HENRYBODY_CAMERA_AHEAD_V_0               "0"  /* Room 302 > Henry's Body / Camera Ahead */
 #define OLW_HENRYBODY_CAMERA_AHEAD_V_5               "5"  /* Room 302 > Henry's Body / Camera Ahead */
 #define OLW_HENRYBODY_CAMERA_AHEAD_V_10              "10"  /* Room 302 > Henry's Body / Camera Ahead */
@@ -280,7 +280,7 @@
 #define OLW_HENRYBODY_CAMERA_AHEAD_V_30              "30"  /* Room 302 > Henry's Body / Camera Ahead */
 #define OLW_HENRYBODY_CAMERA_AHEAD_V_40              "40"  /* Room 302 > Henry's Body / Camera Ahead */
 #define OLW_HENRYBODY_BODY_DOWN_L                    "Body Down"  /* Room 302 > Henry's Body / Body Down */
-#define OLW_HENRYBODY_BODY_DOWN_D                    "Lowers his body under the eye."  /* Room 302 > Henry's Body / Body Down */
+#define OLW_HENRYBODY_BODY_DOWN_D                    "Lowers his body below the camera."  /* Room 302 > Henry's Body / Body Down */
 #define OLW_HENRYBODY_BODY_DOWN_V_MINUS_10           "-10"  /* Room 302 > Henry's Body / Body Down */
 #define OLW_HENRYBODY_BODY_DOWN_V_MINUS_5            "-5"  /* Room 302 > Henry's Body / Body Down */
 #define OLW_HENRYBODY_BODY_DOWN_V_0                  "0"  /* Room 302 > Henry's Body / Body Down */
@@ -288,7 +288,7 @@
 #define OLW_HENRYBODY_BODY_DOWN_V_10                 "10"  /* Room 302 > Henry's Body / Body Down */
 #define OLW_HENRYBODY_BODY_DOWN_V_20                 "20"  /* Room 302 > Henry's Body / Body Down */
 #define OLW_HENRYBODY_NEAR_CLIP_L                    "Near Clip"  /* Room 302 > Henry's Body / Near Clip */
-#define OLW_HENRYBODY_NEAR_CLIP_D                    "Closest distance drawn while it shows."  /* Room 302 > Henry's Body / Near Clip */
+#define OLW_HENRYBODY_NEAR_CLIP_D                    "Nearest distance drawn while his body shows."  /* Room 302 > Henry's Body / Near Clip */
 #define OLW_HENRYBODY_NEAR_CLIP_V_GAME               "Game"  /* Room 302 > Henry's Body / Near Clip */
 #define OLW_HENRYBODY_NEAR_CLIP_VD_GAME              "Game: the game's own 50."  /* Room 302 > Henry's Body / Near Clip / Game */
 #define OLW_HENRYBODY_NEAR_CLIP_V_4                  "4"  /* Room 302 > Henry's Body / Near Clip */
@@ -299,8 +299,6 @@
 #define OLW_INTERFACE_LANGUAGE_L                     "Language"  /* Interface / Language */
 #define OLW_INTERFACE_LANGUAGE_D                     "Language of the game's text."  /* Interface / Language */
 #define OLW_INTERFACE_LANGUAGE_V_ENGLISH             "English"  /* Interface / Language */
-#define OLW_INTERFACE_SUBTITLES_L                    "Subtitles"  /* Interface / Subtitles */
-#define OLW_INTERFACE_SUBTITLES_D                    "Subtitles and their look."  /* Interface / Subtitles */
 #define OLW_INTERFACE_HEALTH_GAUGE_L                 "Health Gauge"  /* Interface / Health Gauge */
 #define OLW_INTERFACE_HEALTH_GAUGE_D                 "Your health gauge on screen."  /* Interface / Health Gauge */
 #define OLW_INTERFACE_HEALTH_GAUGE_V_ALWAYS          "Always"  /* Interface / Health Gauge */
@@ -326,7 +324,7 @@
 #define OLW_INTERFACE_CURSE_METER_V_OFF              "Off"  /* Interface / Curse Meter */
 #define OLW_INTERFACE_CURSE_METER_VD_OFF             "Off: no ring."  /* Interface / Curse Meter / Off */
 #define OLW_INTERFACE_CURSE_METER_V_ON               "On"  /* Interface / Curse Meter */
-#define OLW_INTERFACE_CURSE_METER_VD_ON              "On: a ring shows her curse."  /* Interface / Curse Meter / On */
+#define OLW_INTERFACE_CURSE_METER_VD_ON              "On: a ring shows Eileen's curse."  /* Interface / Curse Meter / On */
 #define OLW_INTERFACE_MENU_FONT_L                    "Menu Font"  /* Interface / Menu Font */
 #define OLW_INTERFACE_MENU_FONT_D                    "The menus' and subtitles' font."  /* Interface / Menu Font */
 #define OLW_INTERFACE_MENU_FONT_V_STOCK              "Stock"  /* Interface / Menu Font */
@@ -347,8 +345,10 @@
 #define OLW_INTERFACE_START_UP_VD_SKIP_LOGOS         "Skip Logos: straight to the title. Next start."  /* Interface / Start-Up / Skip Logos */
 #define OLW_INTERFACE_START_UP_V_FAST                "Fast"  /* Interface / Start-Up */
 #define OLW_INTERFACE_START_UP_VD_FAST               "Fast: no movie and a short intro. Next start."  /* Interface / Start-Up / Fast */
+#define OLW_INTERFACE_SUBTITLES_L                    "Subtitles"  /* Interface / Subtitles */
+#define OLW_INTERFACE_SUBTITLES_D                    "Subtitles and their look."  /* Interface / Subtitles */
 #define OLW_INTERFACE_PAUSE_MENU_L                   "Pause Menu"  /* Interface / Pause Menu */
-#define OLW_INTERFACE_PAUSE_MENU_D                   "What the pause menu's Extra list shows."  /* Interface / Pause Menu */
+#define OLW_INTERFACE_PAUSE_MENU_D                   "The pause Extra Menu's entries, and save banks."  /* Interface / Pause Menu */
 #define OLW_SUBTITLES_SUBTITLES_L                    "Subtitles"  /* Interface > Subtitles / Subtitles */
 #define OLW_SUBTITLES_SUBTITLES_D                    "Subtitles on or off."  /* Interface > Subtitles / Subtitles */
 #define OLW_SUBTITLES_SUBTITLES_V_OFF                "Off"  /* Interface > Subtitles / Subtitles */
@@ -370,19 +370,12 @@
 #define OLW_SUBTITLES_COLOUR_V_WHITE                 "White"  /* Interface > Subtitles / Colour */
 #define OLW_SUBTITLES_COLOUR_VD_WHITE                "White: the game's own colour."  /* Interface > Subtitles / Colour / White */
 #define OLW_SUBTITLES_COLOUR_V_YELLOW                "Yellow"  /* Interface > Subtitles / Colour */
-#define OLW_SUBTITLES_COLOUR_VD_YELLOW               "Yellow: yellow text."  /* Interface > Subtitles / Colour / Yellow */
 #define OLW_SUBTITLES_COLOUR_V_CYAN                  "Cyan"  /* Interface > Subtitles / Colour */
-#define OLW_SUBTITLES_COLOUR_VD_CYAN                 "Cyan: cyan text."  /* Interface > Subtitles / Colour / Cyan */
 #define OLW_SUBTITLES_COLOUR_V_GREEN                 "Green"  /* Interface > Subtitles / Colour */
-#define OLW_SUBTITLES_COLOUR_VD_GREEN                "Green: green text."  /* Interface > Subtitles / Colour / Green */
 #define OLW_SUBTITLES_COLOUR_V_RED                   "Red"  /* Interface > Subtitles / Colour */
-#define OLW_SUBTITLES_COLOUR_VD_RED                  "Red: red text."  /* Interface > Subtitles / Colour / Red */
 #define OLW_SUBTITLES_COLOUR_V_PINK                  "Pink"  /* Interface > Subtitles / Colour */
-#define OLW_SUBTITLES_COLOUR_VD_PINK                 "Pink: pink text."  /* Interface > Subtitles / Colour / Pink */
 #define OLW_SUBTITLES_COLOUR_V_ORANGE                "Orange"  /* Interface > Subtitles / Colour */
-#define OLW_SUBTITLES_COLOUR_VD_ORANGE               "Orange: orange text."  /* Interface > Subtitles / Colour / Orange */
 #define OLW_SUBTITLES_COLOUR_V_AMBER                 "Amber"  /* Interface > Subtitles / Colour */
-#define OLW_SUBTITLES_COLOUR_VD_AMBER                "Amber: amber text."  /* Interface > Subtitles / Colour / Amber */
 #define OLW_SUBTITLES_COLOUR_V_ICE_BLUE              "Ice Blue"  /* Interface > Subtitles / Colour */
 #define OLW_SUBTITLES_COLOUR_VD_ICE_BLUE             "Ice Blue: pale blue text."  /* Interface > Subtitles / Colour / Ice Blue */
 #define OLW_SUBTITLES_EDGE_L                         "Edge"  /* Interface > Subtitles / Edge */
@@ -481,20 +474,20 @@
 #define OLW_SOUND_SOUND_MODE_VD_HEADPHONES           "Headphones: gentler sides for headphones."  /* Sound / Sound Mode / Headphones */
 #define OLW_SOUND_SOUND_MODE_V_SURROUND              "Surround"  /* Sound / Sound Mode */
 #define OLW_SOUND_SOUND_MODE_VD_SURROUND             "Surround: the game's 3D sound."  /* Sound / Sound Mode / Surround */
-#define OLW_SOUND_MUSIC_VOLUME_L                     "Music Volume"  /* Sound / Music Volume */
-#define OLW_SOUND_MUSIC_VOLUME_D                     "Music volume."  /* Sound / Music Volume */
-#define OLW_SOUND_EFFECTS_VOLUME_L                   "Effects Volume"  /* Sound / Effects Volume */
-#define OLW_SOUND_EFFECTS_VOLUME_D                   "Sound effects volume."  /* Sound / Effects Volume */
 #define OLW_SOUND_STEREO_WIDTH_L                     "Stereo Width"  /* Sound / Stereo Width */
 #define OLW_SOUND_STEREO_WIDTH_D                     "How far sounds spread left and right."  /* Sound / Stereo Width */
 #define OLW_SOUND_STEREO_WIDTH_V_100                 "100 %"  /* Sound / Stereo Width */
 #define OLW_SOUND_STEREO_WIDTH_VD_100                "100 %: full spread; 0 %: all in the middle."  /* Sound / Stereo Width / 100 % */
 #define OLW_SOUND_STEREO_WIDTH_V_90                  "90 %"  /* Sound / Stereo Width */
 #define OLW_SOUND_STEREO_WIDTH_V_0                   "0 %"  /* Sound / Stereo Width */
+#define OLW_SOUND_MUSIC_VOLUME_L                     "Music Volume"  /* Sound / Music Volume */
+#define OLW_SOUND_MUSIC_VOLUME_D                     "Music volume."  /* Sound / Music Volume */
+#define OLW_SOUND_EFFECTS_VOLUME_L                   "Effects Volume"  /* Sound / Effects Volume */
+#define OLW_SOUND_EFFECTS_VOLUME_D                   "Sound effects volume."  /* Sound / Effects Volume */
 #define OLW_SOUND_ROOM_REVERB_L                      "Room Reverb"  /* Sound / Room Reverb */
 #define OLW_SOUND_ROOM_REVERB_D                      "The game's own room echo, off in the PC port."  /* Sound / Room Reverb */
 #define OLW_SOUND_ROOM_REVERB_V_OFF                  "Off"  /* Sound / Room Reverb */
-#define OLW_SOUND_ROOM_REVERB_VD_OFF                 "Off: dry sound, as in the GOG port."  /* Sound / Room Reverb / Off */
+#define OLW_SOUND_ROOM_REVERB_VD_OFF                 "Off: dry sound, as in the PC port."  /* Sound / Room Reverb / Off */
 #define OLW_SOUND_ROOM_REVERB_V_ON                   "On"  /* Sound / Room Reverb */
 #define OLW_SOUND_ROOM_REVERB_VD_ON                  "On: each area's own echo."  /* Sound / Room Reverb / On */
 #define OLW_SOUND_NIGHT_MODE_L                       "Night Mode"  /* Sound / Night Mode */
@@ -514,11 +507,9 @@
 #define OLW_SOUND_AUDIO_DEVICE_L                     "Audio Device"  /* Sound / Audio Device */
 #define OLW_SOUND_AUDIO_DEVICE_D                     "The sound device the game plays on."  /* Sound / Audio Device */
 #define OLW_SOUND_AUDIO_DEVICE_V_DEFAULT             "Default"  /* Sound / Audio Device */
-#define OLW_SOUND_AUDIO_DEVICE_VD_DEFAULT            "Default: Windows' default device, followed live."  /* Sound / Audio Device / Default */
+#define OLW_SOUND_AUDIO_DEVICE_VD_DEFAULT            "Default: Windows' default, even when it changes."  /* Sound / Audio Device / Default */
 #define OLW_SOUND_AUDIO_DEVICE_V_S6520               "S6520"  /* Sound / Audio Device */
 #define OLW_SOUND_AUDIO_DEVICE_VD_S6520              "S6520: Headphones (S6520)."  /* Sound / Audio Device / S6520 */
-#define OLW_EFFECTS_FILM_GRAIN_L                     "Film Grain"  /* Effects / Film Grain */
-#define OLW_EFFECTS_FILM_GRAIN_D                     "Grain over the picture."  /* Effects / Film Grain */
 #define OLW_EFFECTS_FILTER_L                         "Filter"  /* Effects / Filter */
 #define OLW_EFFECTS_FILTER_D                         "A look for the whole scene."  /* Effects / Filter */
 #define OLW_EFFECTS_FILTER_V_NONE                    "None"  /* Effects / Filter */
@@ -546,11 +537,11 @@
 #define OLW_EFFECTS_FILTER_STRENGTH_V_LOW            "Low"  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_VD_LOW           "Low: a light touch. Special filters use High."  /* Effects / Filter Strength / Low */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_MEDIUM         "Medium"  /* Effects / Filter Strength */
-#define OLW_EFFECTS_FILTER_STRENGTH_VD_MEDIUM        "Medium: two thirds. Special filters use High."  /* Effects / Filter Strength / Medium */
+#define OLW_EFFECTS_FILTER_STRENGTH_VD_MEDIUM        "Medium: most of the look. Special filters use High."  /* Effects / Filter Strength / Medium */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_HIGH           "High"  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH          "High: the filter's full look."  /* Effects / Filter Strength / High */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA          "Ultra"  /* Effects / Filter Strength */
-#define OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA         "Ultra: stronger; heat and ghosts as at High."  /* Effects / Filter Strength / Ultra */
+#define OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA         "Ultra: stronger; heat and ghosts look as at High."  /* Effects / Filter Strength / Ultra */
 #define OLW_EFFECTS_CUT_SCENE_FILTER_L               "Cut-scene Filter"  /* Effects / Cut-scene Filter */
 #define OLW_EFFECTS_CUT_SCENE_FILTER_D               "Filter and Bloom in cut-scenes too."  /* Effects / Cut-scene Filter */
 #define OLW_EFFECTS_CUT_SCENE_FILTER_V_ON            "On"  /* Effects / Cut-scene Filter */
@@ -587,10 +578,6 @@
 #define OLW_EFFECTS_OTHERWORLD_LENS_VD_OFF           "Off: no lens."  /* Effects / Otherworld Lens / Off */
 #define OLW_EFFECTS_OTHERWORLD_LENS_V_ON             "On"  /* Effects / Otherworld Lens */
 #define OLW_EFFECTS_OTHERWORLD_LENS_VD_ON            "On: shows near ghosts and hauntings."  /* Effects / Otherworld Lens / On */
-#define OLW_EFFECTS_DEPTH_OF_FIELD_L                 "Depth of Field"  /* Effects / Depth of Field */
-#define OLW_EFFECTS_DEPTH_OF_FIELD_D                 "Blur by distance, and how strong."  /* Effects / Depth of Field */
-#define OLW_EFFECTS_SHADOWS_L                        "Shadows"  /* Effects / Shadows */
-#define OLW_EFFECTS_SHADOWS_D                        "Shadows, their edge and darkness."  /* Effects / Shadows */
 #define OLW_EFFECTS_PREVIEW_L                        "Preview"  /* Effects / Preview */
 #define OLW_EFFECTS_PREVIEW_D                        "What these pages show behind them."  /* Effects / Preview */
 #define OLW_EFFECTS_PREVIEW_V_OFF                    "Off"  /* Effects / Preview */
@@ -599,12 +586,18 @@
 #define OLW_EFFECTS_PREVIEW_VD_STOCK                 "Stock: your F7 picture, else the shipped one."  /* Effects / Preview / Stock */
 #define OLW_EFFECTS_PREVIEW_V_LIVE                   "Live"  /* Effects / Preview */
 #define OLW_EFFECTS_PREVIEW_VD_LIVE                  "Live: the stock picture; a pause shows its scene."  /* Effects / Preview / Live */
+#define OLW_EFFECTS_FILM_GRAIN_L                     "Film Grain"  /* Effects / Film Grain */
+#define OLW_EFFECTS_FILM_GRAIN_D                     "Grain over the picture."  /* Effects / Film Grain */
+#define OLW_EFFECTS_DEPTH_OF_FIELD_L                 "Depth of Field"  /* Effects / Depth of Field */
+#define OLW_EFFECTS_DEPTH_OF_FIELD_D                 "Blur by distance, and how strong."  /* Effects / Depth of Field */
+#define OLW_EFFECTS_SHADOWS_L                        "Shadows"  /* Effects / Shadows */
+#define OLW_EFFECTS_SHADOWS_D                        "Shadows, their edge and darkness."  /* Effects / Shadows */
 #define OLW_DOF_DEPTH_OF_FIELD_L                     "Depth of Field"  /* Effects > Depth of Field / Depth of Field */
 #define OLW_DOF_DEPTH_OF_FIELD_D                     "Blur by distance from you."  /* Effects > Depth of Field / Depth of Field */
 #define OLW_DOF_DEPTH_OF_FIELD_V_OFF                 "Off"  /* Effects > Depth of Field / Depth of Field */
 #define OLW_DOF_DEPTH_OF_FIELD_VD_OFF                "Off: everything stays sharp."  /* Effects > Depth of Field / Depth of Field / Off */
 #define OLW_DOF_DEPTH_OF_FIELD_V_CUT_SCENES          "Cut-scenes"  /* Effects > Depth of Field / Depth of Field */
-#define OLW_DOF_DEPTH_OF_FIELD_VD_CUT_SCENES         "Cut-scenes: only in cut-scenes; shown here as one."  /* Effects > Depth of Field / Depth of Field / Cut-scenes */
+#define OLW_DOF_DEPTH_OF_FIELD_VD_CUT_SCENES         "Cut-scenes: only in cut-scenes, not the preview."  /* Effects > Depth of Field / Depth of Field / Cut-scenes */
 #define OLW_DOF_DEPTH_OF_FIELD_V_ALWAYS              "Always"  /* Effects > Depth of Field / Depth of Field */
 #define OLW_DOF_DEPTH_OF_FIELD_VD_ALWAYS             "Always: in play too."  /* Effects > Depth of Field / Depth of Field / Always */
 #define OLW_DOF_STRENGTH_L                           "Strength"  /* Effects > Depth of Field / Strength */
@@ -658,19 +651,15 @@
 #define OLW_GRAIN_GRAIN_COLOUR_V_FULL_COLOUR         "Full Colour"  /* Effects > Film Grain / Grain Colour */
 #define OLW_GRAIN_GRAIN_COLOUR_VD_FULL_COLOUR        "Full Colour: grain in every colour."  /* Effects > Film Grain / Grain Colour / Full Colour */
 #define OLW_GRAIN_GRAIN_COLOUR_V_RED                 "Red"  /* Effects > Film Grain / Grain Colour */
-#define OLW_GRAIN_GRAIN_COLOUR_VD_RED                "Red: red grain."  /* Effects > Film Grain / Grain Colour / Red */
 #define OLW_GRAIN_GRAIN_COLOUR_V_GREEN               "Green"  /* Effects > Film Grain / Grain Colour */
-#define OLW_GRAIN_GRAIN_COLOUR_VD_GREEN              "Green: green grain."  /* Effects > Film Grain / Grain Colour / Green */
 #define OLW_GRAIN_GRAIN_COLOUR_V_BLUE                "Blue"  /* Effects > Film Grain / Grain Colour */
-#define OLW_GRAIN_GRAIN_COLOUR_VD_BLUE               "Blue: blue grain."  /* Effects > Film Grain / Grain Colour / Blue */
 #define OLW_GRAIN_GRAIN_COLOUR_V_AMBER               "Amber"  /* Effects > Film Grain / Grain Colour */
-#define OLW_GRAIN_GRAIN_COLOUR_VD_AMBER              "Amber: amber grain."  /* Effects > Film Grain / Grain Colour / Amber */
 #define OLW_GRAIN_GRAIN_COLOUR_V_SEPIA               "Sepia"  /* Effects > Film Grain / Grain Colour */
 #define OLW_GRAIN_GRAIN_COLOUR_VD_SEPIA              "Sepia: brown grain."  /* Effects > Film Grain / Grain Colour / Sepia */
 #define OLW_SHADOWS_SHADOWS_L                        "Shadows"  /* Effects > Shadows / Shadows */
 #define OLW_SHADOWS_SHADOWS_D                        "Real-time shadows on or off."  /* Effects > Shadows / Shadows */
 #define OLW_SHADOWS_SHADOWS_V_OFF                    "Off"  /* Effects > Shadows / Shadows */
-#define OLW_SHADOWS_SHADOWS_VD_OFF                   "Off: none (the game keeps them in a few rooms)."  /* Effects > Shadows / Shadows / Off */
+#define OLW_SHADOWS_SHADOWS_VD_OFF                   "Off: only the game's own shadows, in a few rooms."  /* Effects > Shadows / Shadows / Off */
 #define OLW_SHADOWS_SHADOWS_V_ON                     "On"  /* Effects > Shadows / Shadows */
 #define OLW_SHADOWS_SHADOWS_VD_ON                    "On: real-time shadows, as in the game."  /* Effects > Shadows / Shadows / On */
 #define OLW_SHADOWS_EDGE_L                           "Edge"  /* Effects > Shadows / Edge */
@@ -688,15 +677,15 @@
 #define OLW_SHADOWS_DARKNESS_V_85                    "85 %"  /* Effects > Shadows / Darkness */
 #define OLW_SHADOWS_DARKNESS_V_100                   "100 %"  /* Effects > Shadows / Darkness */
 #define OLW_GAMEPLAY_PLAYER_L                        "Player"  /* Gameplay / Player */
-#define OLW_GAMEPLAY_PLAYER_D                        "Speed, healing and escapes."  /* Gameplay / Player */
+#define OLW_GAMEPLAY_PLAYER_D                        "Speed, healing, escapes and No Clip."  /* Gameplay / Player */
 #define OLW_GAMEPLAY_COMBAT_L                        "Combat"  /* Gameplay / Combat */
 #define OLW_GAMEPLAY_COMBAT_D                        "Damage, charge and ammo."  /* Gameplay / Combat */
 #define OLW_GAMEPLAY_ITEMS_L                         "Items"  /* Gameplay / Items */
-#define OLW_GAMEPLAY_ITEMS_D                         "Shine, toolbelt, stacks and drops."  /* Gameplay / Items */
+#define OLW_GAMEPLAY_ITEMS_D                         "Shine, toolbelt, stacks, drops and Medallion."  /* Gameplay / Items */
 #define OLW_GAMEPLAY_ENEMIES_L                       "Enemies"  /* Gameplay / Enemies */
 #define OLW_GAMEPLAY_ENEMIES_D                       "How many, how they chase, when they return."  /* Gameplay / Enemies */
 #define OLW_GAMEPLAY_POWERS_L                        "Powers"  /* Gameplay / Powers */
-#define OLW_GAMEPLAY_POWERS_D                        "Fog, shock trails, doubles and warps."  /* Gameplay / Powers */
+#define OLW_GAMEPLAY_POWERS_D                        "Fog, trails, doubles, warps and Spirit Key."  /* Gameplay / Powers */
 #define OLW_GAMEPLAY_RANDOMIZER_L                    "Randomizer"  /* Gameplay / Randomizer */
 #define OLW_GAMEPLAY_RANDOMIZER_D                    "Shuffle items, enemies and Eileen's outfit."  /* Gameplay / Randomizer */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_L                  "Blood Colour"  /* Gameplay / Blood Colour */
@@ -704,23 +693,14 @@
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_RED              "Red"  /* Gameplay / Blood Colour */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_VD_RED             "Red: the game's own blood."  /* Gameplay / Blood Colour / Red */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_GREEN            "Green"  /* Gameplay / Blood Colour */
-#define OLW_GAMEPLAY_BLOOD_COLOUR_VD_GREEN           "Green: green blood."  /* Gameplay / Blood Colour / Green */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_PURPLE           "Purple"  /* Gameplay / Blood Colour */
-#define OLW_GAMEPLAY_BLOOD_COLOUR_VD_PURPLE          "Purple: purple blood."  /* Gameplay / Blood Colour / Purple */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_YELLOW           "Yellow"  /* Gameplay / Blood Colour */
-#define OLW_GAMEPLAY_BLOOD_COLOUR_VD_YELLOW          "Yellow: yellow blood."  /* Gameplay / Blood Colour / Yellow */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_ORANGE           "Orange"  /* Gameplay / Blood Colour */
-#define OLW_GAMEPLAY_BLOOD_COLOUR_VD_ORANGE          "Orange: orange blood."  /* Gameplay / Blood Colour / Orange */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_PINK             "Pink"  /* Gameplay / Blood Colour */
-#define OLW_GAMEPLAY_BLOOD_COLOUR_VD_PINK            "Pink: pink blood."  /* Gameplay / Blood Colour / Pink */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_BLUE             "Blue"  /* Gameplay / Blood Colour */
-#define OLW_GAMEPLAY_BLOOD_COLOUR_VD_BLUE            "Blue: blue blood."  /* Gameplay / Blood Colour / Blue */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN             "Cyan"  /* Gameplay / Blood Colour */
-#define OLW_GAMEPLAY_BLOOD_COLOUR_VD_CYAN            "Cyan: cyan blood."  /* Gameplay / Blood Colour / Cyan */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE            "White"  /* Gameplay / Blood Colour */
-#define OLW_GAMEPLAY_BLOOD_COLOUR_VD_WHITE           "White: white blood."  /* Gameplay / Blood Colour / White */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK            "Black"  /* Gameplay / Blood Colour */
-#define OLW_GAMEPLAY_BLOOD_COLOUR_VD_BLACK           "Black: black blood."  /* Gameplay / Blood Colour / Black */
 #define OLW_PLAYER_MOVE_SPEED_L                      "Move Speed"  /* Gameplay > Player / Move Speed */
 #define OLW_PLAYER_MOVE_SPEED_D                      "How fast you walk and run."  /* Gameplay > Player / Move Speed */
 #define OLW_PLAYER_MOVE_SPEED_V_NORMAL               "Normal"  /* Gameplay > Player / Move Speed */
@@ -741,16 +721,6 @@
 #define OLW_PLAYER_REGENERATION_VD_X1_25             "x1.25: a quarter faster than x1."  /* Gameplay > Player / Regeneration / x1.25 */
 #define OLW_PLAYER_REGENERATION_V_X2                 "x2"  /* Gameplay > Player / Regeneration */
 #define OLW_PLAYER_REGENERATION_VD_X2                "x2: twice as fast as x1."  /* Gameplay > Player / Regeneration / x2 */
-#define OLW_PLAYER_MEDALLION_L                       "Medallion"  /* Gameplay > Player / Medallion */
-#define OLW_PLAYER_MEDALLION_D                       "How long the Saint Medallion lasts."  /* Gameplay > Player / Medallion */
-#define OLW_PLAYER_MEDALLION_V_NORMAL                "Normal"  /* Gameplay > Player / Medallion */
-#define OLW_PLAYER_MEDALLION_VD_NORMAL               "Normal: it wears as in the game."  /* Gameplay > Player / Medallion / Normal */
-#define OLW_PLAYER_MEDALLION_V_X2                    "x2"  /* Gameplay > Player / Medallion */
-#define OLW_PLAYER_MEDALLION_VD_X2                   "x2: lasts twice as long."  /* Gameplay > Player / Medallion / x2 */
-#define OLW_PLAYER_MEDALLION_V_X3                    "x3"  /* Gameplay > Player / Medallion */
-#define OLW_PLAYER_MEDALLION_VD_X3                   "x3: lasts three times as long."  /* Gameplay > Player / Medallion / x3 */
-#define OLW_PLAYER_MEDALLION_V_X4                    "x4"  /* Gameplay > Player / Medallion */
-#define OLW_PLAYER_MEDALLION_VD_X4                   "x4: lasts four times as long."  /* Gameplay > Player / Medallion / x4 */
 #define OLW_PLAYER_GRAB_ESCAPE_L                     "Grab Escape"  /* Gameplay > Player / Grab Escape */
 #define OLW_PLAYER_GRAB_ESCAPE_D                     "Break free of grabs sooner."  /* Gameplay > Player / Grab Escape */
 #define OLW_PLAYER_GRAB_ESCAPE_V_STOCK               "Stock"  /* Gameplay > Player / Grab Escape */
@@ -841,6 +811,16 @@
 #define OLW_ITEMS_SUPPLY_DROPS_VD_NORMAL             "Normal: about 1 kill in 8."  /* Gameplay > Items / Supply Drops / Normal */
 #define OLW_ITEMS_SUPPLY_DROPS_V_ABUNDANT            "Abundant"  /* Gameplay > Items / Supply Drops */
 #define OLW_ITEMS_SUPPLY_DROPS_VD_ABUNDANT           "Abundant: about 1 kill in 4."  /* Gameplay > Items / Supply Drops / Abundant */
+#define OLW_ITEMS_MEDALLION_L                        "Medallion"  /* Gameplay > Items / Medallion */
+#define OLW_ITEMS_MEDALLION_D                        "How long the Saint Medallion lasts."  /* Gameplay > Items / Medallion */
+#define OLW_ITEMS_MEDALLION_V_NORMAL                 "Normal"  /* Gameplay > Items / Medallion */
+#define OLW_ITEMS_MEDALLION_VD_NORMAL                "Normal: it wears as in the game."  /* Gameplay > Items / Medallion / Normal */
+#define OLW_ITEMS_MEDALLION_V_X2                     "x2"  /* Gameplay > Items / Medallion */
+#define OLW_ITEMS_MEDALLION_VD_X2                    "x2: lasts twice as long."  /* Gameplay > Items / Medallion / x2 */
+#define OLW_ITEMS_MEDALLION_V_X3                     "x3"  /* Gameplay > Items / Medallion */
+#define OLW_ITEMS_MEDALLION_VD_X3                    "x3: lasts three times as long."  /* Gameplay > Items / Medallion / x3 */
+#define OLW_ITEMS_MEDALLION_V_X4                     "x4"  /* Gameplay > Items / Medallion */
+#define OLW_ITEMS_MEDALLION_VD_X4                    "x4: lasts four times as long."  /* Gameplay > Items / Medallion / x4 */
 #define OLW_ENEMIES_EXTRA_ENEMIES_L                  "Extra Enemies"  /* Gameplay > Enemies / Extra Enemies */
 #define OLW_ENEMIES_EXTRA_ENEMIES_D                  "More of every monster and ghost."  /* Gameplay > Enemies / Extra Enemies */
 #define OLW_ENEMIES_EXTRA_ENEMIES_V_OFF              "Off"  /* Gameplay > Enemies / Extra Enemies */
@@ -882,7 +862,7 @@
 #define OLW_ENEMIES_REVEAL_METHOD_V_OFF              "Off"  /* Gameplay > Enemies / Reveal Method */
 #define OLW_ENEMIES_REVEAL_METHOD_VD_OFF             "Off: they appear at once, as in the game."  /* Gameplay > Enemies / Reveal Method / Off */
 #define OLW_ENEMIES_REVEAL_METHOD_V_FADE_IN          "Fade In"  /* Gameplay > Enemies / Reveal Method */
-#define OLW_ENEMIES_REVEAL_METHOD_VD_FADE_IN         "Fade In: they fade in."  /* Gameplay > Enemies / Reveal Method / Fade In */
+#define OLW_ENEMIES_REVEAL_METHOD_VD_FADE_IN         "Fade In: they slowly come into view."  /* Gameplay > Enemies / Reveal Method / Fade In */
 #define OLW_ENEMIES_REVEAL_METHOD_V_PORTAL           "Portal"  /* Gameplay > Enemies / Reveal Method */
 #define OLW_ENEMIES_REVEAL_METHOD_VD_PORTAL          "Portal: they fade in; ghosts tear out of tar."  /* Gameplay > Enemies / Reveal Method / Portal */
 #define OLW_POWERS_DEATH_PRESENCE_L                  "Death Presence"  /* Gameplay > Powers / Death Presence */
@@ -926,35 +906,37 @@
 #define OLW_POWERS_GHOST_TELEPORT_V_ON               "On"  /* Gameplay > Powers / Ghost Teleport */
 #define OLW_POWERS_GHOST_TELEPORT_VD_ON              "On: behind the enemy you face, or ahead."  /* Gameplay > Powers / Ghost Teleport / On */
 #define OLW_POWERS_SPIRIT_KEY_L                      "Spirit Key"  /* Gameplay > Powers / Spirit Key */
-#define OLW_POWERS_SPIRIT_KEY_D                      "A key flashes you into Spirit Vision and back."  /* Gameplay > Powers / Spirit Key */
-#define OLW_POWERS_SPIRIT_KEY_V_OFF                  "Off"  /* Gameplay > Powers / Spirit Key */
-#define OLW_POWERS_SPIRIT_KEY_VD_OFF                 "Off: no key."  /* Gameplay > Powers / Spirit Key / Off */
-#define OLW_POWERS_SPIRIT_KEY_V_ON                   "On"  /* Gameplay > Powers / Spirit Key */
-#define OLW_POWERS_SPIRIT_KEY_VD_ON                  "On: G, or both strafe buttons together."  /* Gameplay > Powers / Spirit Key / On */
-#define OLW_POWERS_SPIRIT_DURATION_L                 "Spirit Duration"  /* Gameplay > Powers / Spirit Duration */
-#define OLW_POWERS_SPIRIT_DURATION_D                 "How long the key's Spirit Vision lasts."  /* Gameplay > Powers / Spirit Duration */
-#define OLW_POWERS_SPIRIT_DURATION_V_OFF             "Off"  /* Gameplay > Powers / Spirit Duration */
-#define OLW_POWERS_SPIRIT_DURATION_VD_OFF            "Off: until you press the key again."  /* Gameplay > Powers / Spirit Duration / Off */
-#define OLW_POWERS_SPIRIT_DURATION_V_10_S            "10 s"  /* Gameplay > Powers / Spirit Duration */
-#define OLW_POWERS_SPIRIT_DURATION_VD_10_S           "10 s: back to your Filter after 10 seconds."  /* Gameplay > Powers / Spirit Duration / 10 s */
-#define OLW_POWERS_SPIRIT_DURATION_V_20_S            "20 s"  /* Gameplay > Powers / Spirit Duration */
-#define OLW_POWERS_SPIRIT_DURATION_VD_20_S           "20 s: back to your Filter after 20 seconds."  /* Gameplay > Powers / Spirit Duration / 20 s */
-#define OLW_POWERS_SPIRIT_DURATION_V_30_S            "30 s"  /* Gameplay > Powers / Spirit Duration */
-#define OLW_POWERS_SPIRIT_DURATION_VD_30_S           "30 s: back to your Filter after 30 seconds."  /* Gameplay > Powers / Spirit Duration / 30 s */
-#define OLW_POWERS_SPIRIT_DURATION_V_60_S            "60 s"  /* Gameplay > Powers / Spirit Duration */
-#define OLW_POWERS_SPIRIT_DURATION_VD_60_S           "60 s: back to your Filter after a minute."  /* Gameplay > Powers / Spirit Duration / 60 s */
-#define OLW_POWERS_SPIRIT_COOLDOWN_L                 "Spirit Cooldown"  /* Gameplay > Powers / Spirit Cooldown */
-#define OLW_POWERS_SPIRIT_COOLDOWN_D                 "Rest before the key works again."  /* Gameplay > Powers / Spirit Cooldown */
-#define OLW_POWERS_SPIRIT_COOLDOWN_V_OFF             "Off"  /* Gameplay > Powers / Spirit Cooldown */
-#define OLW_POWERS_SPIRIT_COOLDOWN_VD_OFF            "Off: the key works again at once."  /* Gameplay > Powers / Spirit Cooldown / Off */
-#define OLW_POWERS_SPIRIT_COOLDOWN_V_5_S             "5 s"  /* Gameplay > Powers / Spirit Cooldown */
-#define OLW_POWERS_SPIRIT_COOLDOWN_VD_5_S            "5 s: the key rests 5 seconds after it ends."  /* Gameplay > Powers / Spirit Cooldown / 5 s */
-#define OLW_POWERS_SPIRIT_COOLDOWN_V_10_S            "10 s"  /* Gameplay > Powers / Spirit Cooldown */
-#define OLW_POWERS_SPIRIT_COOLDOWN_VD_10_S           "10 s: the key rests 10 seconds after it ends."  /* Gameplay > Powers / Spirit Cooldown / 10 s */
-#define OLW_POWERS_SPIRIT_COOLDOWN_V_30_S            "30 s"  /* Gameplay > Powers / Spirit Cooldown */
-#define OLW_POWERS_SPIRIT_COOLDOWN_VD_30_S           "30 s: the key rests 30 seconds after it ends."  /* Gameplay > Powers / Spirit Cooldown / 30 s */
-#define OLW_POWERS_SPIRIT_COOLDOWN_V_60_S            "60 s"  /* Gameplay > Powers / Spirit Cooldown */
-#define OLW_POWERS_SPIRIT_COOLDOWN_VD_60_S           "60 s: the key rests a minute after it ends."  /* Gameplay > Powers / Spirit Cooldown / 60 s */
+#define OLW_POWERS_SPIRIT_KEY_D                      "A key into Spirit Vision, and its timers."  /* Gameplay > Powers / Spirit Key */
+#define OLW_SPIRITKEY_SPIRIT_KEY_L                   "Spirit Key"  /* Powers > Spirit Key / Spirit Key */
+#define OLW_SPIRITKEY_SPIRIT_KEY_D                   "A key flashes you into Spirit Vision and back."  /* Powers > Spirit Key / Spirit Key */
+#define OLW_SPIRITKEY_SPIRIT_KEY_V_OFF               "Off"  /* Powers > Spirit Key / Spirit Key */
+#define OLW_SPIRITKEY_SPIRIT_KEY_VD_OFF              "Off: no key."  /* Powers > Spirit Key / Spirit Key / Off */
+#define OLW_SPIRITKEY_SPIRIT_KEY_V_ON                "On"  /* Powers > Spirit Key / Spirit Key */
+#define OLW_SPIRITKEY_SPIRIT_KEY_VD_ON               "On: G, or both strafe buttons together."  /* Powers > Spirit Key / Spirit Key / On */
+#define OLW_SPIRITKEY_DURATION_L                     "Duration"  /* Powers > Spirit Key / Duration */
+#define OLW_SPIRITKEY_DURATION_D                     "How long the key's Spirit Vision lasts."  /* Powers > Spirit Key / Duration */
+#define OLW_SPIRITKEY_DURATION_V_OFF                 "Off"  /* Powers > Spirit Key / Duration */
+#define OLW_SPIRITKEY_DURATION_VD_OFF                "Off: until you press the key again."  /* Powers > Spirit Key / Duration / Off */
+#define OLW_SPIRITKEY_DURATION_V_10_S                "10 s"  /* Powers > Spirit Key / Duration */
+#define OLW_SPIRITKEY_DURATION_VD_10_S               "10 s: then back to your Filter."  /* Powers > Spirit Key / Duration / 10 s */
+#define OLW_SPIRITKEY_DURATION_V_20_S                "20 s"  /* Powers > Spirit Key / Duration */
+#define OLW_SPIRITKEY_DURATION_VD_20_S               "20 s: then back to your Filter."  /* Powers > Spirit Key / Duration / 20 s */
+#define OLW_SPIRITKEY_DURATION_V_30_S                "30 s"  /* Powers > Spirit Key / Duration */
+#define OLW_SPIRITKEY_DURATION_VD_30_S               "30 s: then back to your Filter."  /* Powers > Spirit Key / Duration / 30 s */
+#define OLW_SPIRITKEY_DURATION_V_60_S                "60 s"  /* Powers > Spirit Key / Duration */
+#define OLW_SPIRITKEY_DURATION_VD_60_S               "60 s: then back to your Filter."  /* Powers > Spirit Key / Duration / 60 s */
+#define OLW_SPIRITKEY_COOLDOWN_L                     "Cooldown"  /* Powers > Spirit Key / Cooldown */
+#define OLW_SPIRITKEY_COOLDOWN_D                     "Rest before the key works again."  /* Powers > Spirit Key / Cooldown */
+#define OLW_SPIRITKEY_COOLDOWN_V_OFF                 "Off"  /* Powers > Spirit Key / Cooldown */
+#define OLW_SPIRITKEY_COOLDOWN_VD_OFF                "Off: the key works again at once."  /* Powers > Spirit Key / Cooldown / Off */
+#define OLW_SPIRITKEY_COOLDOWN_V_5_S                 "5 s"  /* Powers > Spirit Key / Cooldown */
+#define OLW_SPIRITKEY_COOLDOWN_VD_5_S                "5 s: from when Spirit Vision ends."  /* Powers > Spirit Key / Cooldown / 5 s */
+#define OLW_SPIRITKEY_COOLDOWN_V_10_S                "10 s"  /* Powers > Spirit Key / Cooldown */
+#define OLW_SPIRITKEY_COOLDOWN_VD_10_S               "10 s: from when Spirit Vision ends."  /* Powers > Spirit Key / Cooldown / 10 s */
+#define OLW_SPIRITKEY_COOLDOWN_V_30_S                "30 s"  /* Powers > Spirit Key / Cooldown */
+#define OLW_SPIRITKEY_COOLDOWN_VD_30_S               "30 s: from when Spirit Vision ends."  /* Powers > Spirit Key / Cooldown / 30 s */
+#define OLW_SPIRITKEY_COOLDOWN_V_60_S                "60 s"  /* Powers > Spirit Key / Cooldown */
+#define OLW_SPIRITKEY_COOLDOWN_VD_60_S               "60 s: from when Spirit Vision ends."  /* Powers > Spirit Key / Cooldown / 60 s */
 #define OLW_RANDO_ITEMS_L                            "Items"  /* Gameplay > Randomizer / Items */
 #define OLW_RANDO_ITEMS_D                            "Where pickups come from."  /* Gameplay > Randomizer / Items */
 #define OLW_RANDO_ITEMS_V_OFF                        "Off"  /* Gameplay > Randomizer / Items */
@@ -1045,7 +1027,7 @@
 #define OLW_SND_DEVICE_NEW                           "New sound device: restart the game to use it."  /* R1 */
 #define OLW_SNDDEV_NOW                               "Default: Windows' default, now %s."  /* R1 */
 #define OLW_SNDDEV_START                             "Default: Windows' default when the game starts."  /* R1 */
-#define OLW_SNDDEV_NEXT                              "%s: used from the next start."  /* R1 */
+#define OLW_SNDDEV_NEXT                              "%s: Next start."  /* R1 */
 #define OLW_SNDDEV_ABSENT                            "%s: not connected; sound on Windows' default."  /* R1 */
 #define OLW_SNDDEV_FAILED                            "%s: could not be opened. See SH4Refined.log."  /* R1 */
 #define OLW_FONT_MISSING                             "Font not loaded: stock shown. See SH4Refined.log."  /* R1 */
@@ -1103,11 +1085,13 @@
 #define OLW_PV_LIVE_MINE                             "Live: your picture; a pause shows its scene."  /* R4 */
 #define OLW_MON_ONE                                  "Only one monitor is connected now."  /* R4 */
 #define OLW_SK_ON_KEYPAD                             "On: %s, or both strafe buttons together."  /* R4 */
-#define OLW_SK_ON_KEY                                "On: the %s key fades it in and out."  /* R4 */
+#define OLW_SK_ON_KEY                                "On: the %s key only."  /* R4 */
 #define OLW_SK_ON_PAD                                "On: both strafe buttons together."  /* R4 */
-#define OLW_SK_ON_NONE                               "On: no key and no strafes (see SH4Refined.log)."  /* R4 */
+#define OLW_SK_ON_NONE                               "On: no key or buttons set. See SH4Refined.log."  /* R4 */
 #define OLW_SK_NEEDS_KEY                             "Needs Spirit Key On."  /* R4 */
-#define OLW_DISPLAY_WIDE_SIDES_GREY                  "Not available this start (see SH4Refined.log)."  /* R4 */
+#define OLW_DISPLAY_MENU_SIDES_GREY                  "Not available this start. See SH4Refined.log."  /* R4 */
+#define OLW_T_SPIRITKEY                              "Spirit Key"  /* R4 */
+#define OLW_BACK_POWERS                              "Back to Powers."  /* R4 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -1147,8 +1131,8 @@
     X('D', OLW_DISPLAY_MONITOR_VD_THIRD, "OLW_DISPLAY_MONITOR_VD_THIRD") \
     X('V', OLW_DISPLAY_MONITOR_V_FOURTH, "OLW_DISPLAY_MONITOR_V_FOURTH") \
     X('D', OLW_DISPLAY_MONITOR_VD_FOURTH, "OLW_DISPLAY_MONITOR_VD_FOURTH") \
-    X('V', OLW_DISPLAY_MONITOR_V_DISPLAY_5, "OLW_DISPLAY_MONITOR_V_DISPLAY_5") \
-    X('D', OLW_DISPLAY_MONITOR_VD_DISPLAY_5, "OLW_DISPLAY_MONITOR_VD_DISPLAY_5") \
+    X('V', OLW_DISPLAY_MONITOR_V_FIFTH, "OLW_DISPLAY_MONITOR_V_FIFTH") \
+    X('D', OLW_DISPLAY_MONITOR_VD_FIFTH, "OLW_DISPLAY_MONITOR_VD_FIFTH") \
     X('L', OLW_DISPLAY_FRAME_RATE_L, "OLW_DISPLAY_FRAME_RATE_L") \
     X('D', OLW_DISPLAY_FRAME_RATE_D, "OLW_DISPLAY_FRAME_RATE_D") \
     X('V', OLW_DISPLAY_FRAME_RATE_V_30, "OLW_DISPLAY_FRAME_RATE_V_30") \
@@ -1165,12 +1149,12 @@
     X('D', OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS") \
     X('V', OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS") \
     X('D', OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS") \
-    X('L', OLW_DISPLAY_WIDE_SIDES_L, "OLW_DISPLAY_WIDE_SIDES_L") \
-    X('D', OLW_DISPLAY_WIDE_SIDES_D, "OLW_DISPLAY_WIDE_SIDES_D") \
-    X('V', OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART, "OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART") \
-    X('D', OLW_DISPLAY_WIDE_SIDES_VD_WIDE_ART, "OLW_DISPLAY_WIDE_SIDES_VD_WIDE_ART") \
-    X('V', OLW_DISPLAY_WIDE_SIDES_V_BLACK, "OLW_DISPLAY_WIDE_SIDES_V_BLACK") \
-    X('D', OLW_DISPLAY_WIDE_SIDES_VD_BLACK, "OLW_DISPLAY_WIDE_SIDES_VD_BLACK") \
+    X('L', OLW_DISPLAY_MENU_SIDES_L, "OLW_DISPLAY_MENU_SIDES_L") \
+    X('D', OLW_DISPLAY_MENU_SIDES_D, "OLW_DISPLAY_MENU_SIDES_D") \
+    X('V', OLW_DISPLAY_MENU_SIDES_V_WIDE_ART, "OLW_DISPLAY_MENU_SIDES_V_WIDE_ART") \
+    X('D', OLW_DISPLAY_MENU_SIDES_VD_WIDE_ART, "OLW_DISPLAY_MENU_SIDES_VD_WIDE_ART") \
+    X('V', OLW_DISPLAY_MENU_SIDES_V_BLACK, "OLW_DISPLAY_MENU_SIDES_V_BLACK") \
+    X('D', OLW_DISPLAY_MENU_SIDES_VD_BLACK, "OLW_DISPLAY_MENU_SIDES_VD_BLACK") \
     X('L', OLW_DISPLAY_RENDERER_L, "OLW_DISPLAY_RENDERER_L") \
     X('D', OLW_DISPLAY_RENDERER_D, "OLW_DISPLAY_RENDERER_D") \
     X('V', OLW_DISPLAY_RENDERER_V_DIRECT3D_11, "OLW_DISPLAY_RENDERER_V_DIRECT3D_11") \
@@ -1211,33 +1195,42 @@
     X('D', OLW_CONTROLS_ANALOG_MOVEMENT_VD_OFF, "OLW_CONTROLS_ANALOG_MOVEMENT_VD_OFF") \
     X('V', OLW_CONTROLS_ANALOG_MOVEMENT_V_ON, "OLW_CONTROLS_ANALOG_MOVEMENT_V_ON") \
     X('D', OLW_CONTROLS_ANALOG_MOVEMENT_VD_ON, "OLW_CONTROLS_ANALOG_MOVEMENT_VD_ON") \
+    X('L', OLW_CONTROLS_WORLD_FOV_L, "OLW_CONTROLS_WORLD_FOV_L") \
+    X('D', OLW_CONTROLS_WORLD_FOV_D, "OLW_CONTROLS_WORLD_FOV_D") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_DEFAULT, "OLW_CONTROLS_WORLD_FOV_V_DEFAULT") \
+    X('D', OLW_CONTROLS_WORLD_FOV_VD_DEFAULT, "OLW_CONTROLS_WORLD_FOV_VD_DEFAULT") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_60, "OLW_CONTROLS_WORLD_FOV_V_60") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_65, "OLW_CONTROLS_WORLD_FOV_V_65") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_70, "OLW_CONTROLS_WORLD_FOV_V_70") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_75, "OLW_CONTROLS_WORLD_FOV_V_75") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_80, "OLW_CONTROLS_WORLD_FOV_V_80") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_85, "OLW_CONTROLS_WORLD_FOV_V_85") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_90, "OLW_CONTROLS_WORLD_FOV_V_90") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_95, "OLW_CONTROLS_WORLD_FOV_V_95") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_100, "OLW_CONTROLS_WORLD_FOV_V_100") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_105, "OLW_CONTROLS_WORLD_FOV_V_105") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_110, "OLW_CONTROLS_WORLD_FOV_V_110") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_115, "OLW_CONTROLS_WORLD_FOV_V_115") \
+    X('V', OLW_CONTROLS_WORLD_FOV_V_120, "OLW_CONTROLS_WORLD_FOV_V_120") \
+    X('L', OLW_CONTROLS_ROOM_302_FOV_L, "OLW_CONTROLS_ROOM_302_FOV_L") \
+    X('D', OLW_CONTROLS_ROOM_302_FOV_D, "OLW_CONTROLS_ROOM_302_FOV_D") \
+    X('V', OLW_CONTROLS_ROOM_302_FOV_V_DEFAULT, "OLW_CONTROLS_ROOM_302_FOV_V_DEFAULT") \
+    X('D', OLW_CONTROLS_ROOM_302_FOV_VD_DEFAULT, "OLW_CONTROLS_ROOM_302_FOV_VD_DEFAULT") \
+    X('V', OLW_CONTROLS_ROOM_302_FOV_V_100, "OLW_CONTROLS_ROOM_302_FOV_V_100") \
+    X('V', OLW_CONTROLS_ROOM_302_FOV_V_105, "OLW_CONTROLS_ROOM_302_FOV_V_105") \
+    X('V', OLW_CONTROLS_ROOM_302_FOV_V_110, "OLW_CONTROLS_ROOM_302_FOV_V_110") \
+    X('V', OLW_CONTROLS_ROOM_302_FOV_V_115, "OLW_CONTROLS_ROOM_302_FOV_V_115") \
+    X('V', OLW_CONTROLS_ROOM_302_FOV_V_120, "OLW_CONTROLS_ROOM_302_FOV_V_120") \
     X('L', OLW_CONTROLS_CAMERA_L, "OLW_CONTROLS_CAMERA_L") \
     X('D', OLW_CONTROLS_CAMERA_D, "OLW_CONTROLS_CAMERA_D") \
     X('L', OLW_CONTROLS_ROOM_302_L, "OLW_CONTROLS_ROOM_302_L") \
     X('D', OLW_CONTROLS_ROOM_302_D, "OLW_CONTROLS_ROOM_302_D") \
-    X('L', OLW_CAMERA_FIELD_OF_VIEW_L, "OLW_CAMERA_FIELD_OF_VIEW_L") \
-    X('D', OLW_CAMERA_FIELD_OF_VIEW_D, "OLW_CAMERA_FIELD_OF_VIEW_D") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_DEFAULT, "OLW_CAMERA_FIELD_OF_VIEW_V_DEFAULT") \
-    X('D', OLW_CAMERA_FIELD_OF_VIEW_VD_DEFAULT, "OLW_CAMERA_FIELD_OF_VIEW_VD_DEFAULT") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_60, "OLW_CAMERA_FIELD_OF_VIEW_V_60") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_65, "OLW_CAMERA_FIELD_OF_VIEW_V_65") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_70, "OLW_CAMERA_FIELD_OF_VIEW_V_70") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_75, "OLW_CAMERA_FIELD_OF_VIEW_V_75") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_80, "OLW_CAMERA_FIELD_OF_VIEW_V_80") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_85, "OLW_CAMERA_FIELD_OF_VIEW_V_85") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_90, "OLW_CAMERA_FIELD_OF_VIEW_V_90") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_95, "OLW_CAMERA_FIELD_OF_VIEW_V_95") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_100, "OLW_CAMERA_FIELD_OF_VIEW_V_100") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_105, "OLW_CAMERA_FIELD_OF_VIEW_V_105") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_110, "OLW_CAMERA_FIELD_OF_VIEW_V_110") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_115, "OLW_CAMERA_FIELD_OF_VIEW_V_115") \
-    X('V', OLW_CAMERA_FIELD_OF_VIEW_V_120, "OLW_CAMERA_FIELD_OF_VIEW_V_120") \
-    X('L', OLW_CAMERA_CAMERA_L, "OLW_CAMERA_CAMERA_L") \
-    X('D', OLW_CAMERA_CAMERA_D, "OLW_CAMERA_CAMERA_D") \
-    X('V', OLW_CAMERA_CAMERA_V_GAME, "OLW_CAMERA_CAMERA_V_GAME") \
-    X('D', OLW_CAMERA_CAMERA_VD_GAME, "OLW_CAMERA_CAMERA_VD_GAME") \
-    X('V', OLW_CAMERA_CAMERA_V_SHOULDER, "OLW_CAMERA_CAMERA_V_SHOULDER") \
-    X('D', OLW_CAMERA_CAMERA_VD_SHOULDER, "OLW_CAMERA_CAMERA_VD_SHOULDER") \
+    X('L', OLW_CAMERA_CAMERA_MODE_L, "OLW_CAMERA_CAMERA_MODE_L") \
+    X('D', OLW_CAMERA_CAMERA_MODE_D, "OLW_CAMERA_CAMERA_MODE_D") \
+    X('V', OLW_CAMERA_CAMERA_MODE_V_GAME, "OLW_CAMERA_CAMERA_MODE_V_GAME") \
+    X('D', OLW_CAMERA_CAMERA_MODE_VD_GAME, "OLW_CAMERA_CAMERA_MODE_VD_GAME") \
+    X('V', OLW_CAMERA_CAMERA_MODE_V_SHOULDER, "OLW_CAMERA_CAMERA_MODE_V_SHOULDER") \
+    X('D', OLW_CAMERA_CAMERA_MODE_VD_SHOULDER, "OLW_CAMERA_CAMERA_MODE_VD_SHOULDER") \
     X('L', OLW_CAMERA_DISTANCE_L, "OLW_CAMERA_DISTANCE_L") \
     X('D', OLW_CAMERA_DISTANCE_D, "OLW_CAMERA_DISTANCE_D") \
     X('V', OLW_CAMERA_DISTANCE_V_800, "OLW_CAMERA_DISTANCE_V_800") \
@@ -1289,15 +1282,6 @@
     X('L', OLW_STEERING_WALL_MARGIN_L, "OLW_STEERING_WALL_MARGIN_L") \
     X('D', OLW_STEERING_WALL_MARGIN_D, "OLW_STEERING_WALL_MARGIN_D") \
     X('V', OLW_STEERING_WALL_MARGIN_V_50, "OLW_STEERING_WALL_MARGIN_V_50") \
-    X('L', OLW_ROOM302_FIELD_OF_VIEW_L, "OLW_ROOM302_FIELD_OF_VIEW_L") \
-    X('D', OLW_ROOM302_FIELD_OF_VIEW_D, "OLW_ROOM302_FIELD_OF_VIEW_D") \
-    X('V', OLW_ROOM302_FIELD_OF_VIEW_V_DEFAULT, "OLW_ROOM302_FIELD_OF_VIEW_V_DEFAULT") \
-    X('D', OLW_ROOM302_FIELD_OF_VIEW_VD_DEFAULT, "OLW_ROOM302_FIELD_OF_VIEW_VD_DEFAULT") \
-    X('V', OLW_ROOM302_FIELD_OF_VIEW_V_100, "OLW_ROOM302_FIELD_OF_VIEW_V_100") \
-    X('V', OLW_ROOM302_FIELD_OF_VIEW_V_105, "OLW_ROOM302_FIELD_OF_VIEW_V_105") \
-    X('V', OLW_ROOM302_FIELD_OF_VIEW_V_110, "OLW_ROOM302_FIELD_OF_VIEW_V_110") \
-    X('V', OLW_ROOM302_FIELD_OF_VIEW_V_115, "OLW_ROOM302_FIELD_OF_VIEW_V_115") \
-    X('V', OLW_ROOM302_FIELD_OF_VIEW_V_120, "OLW_ROOM302_FIELD_OF_VIEW_V_120") \
     X('L', OLW_ROOM302_LOOK_DOWN_L, "OLW_ROOM302_LOOK_DOWN_L") \
     X('D', OLW_ROOM302_LOOK_DOWN_D, "OLW_ROOM302_LOOK_DOWN_D") \
     X('V', OLW_ROOM302_LOOK_DOWN_V_GAME, "OLW_ROOM302_LOOK_DOWN_V_GAME") \
@@ -1355,12 +1339,12 @@
     X('V', OLW_ROOM302_WALK_SPEED_V_1_2, "OLW_ROOM302_WALK_SPEED_V_1_2") \
     X('L', OLW_ROOM302_HENRY_S_BODY_L, "OLW_ROOM302_HENRY_S_BODY_L") \
     X('D', OLW_ROOM302_HENRY_S_BODY_D, "OLW_ROOM302_HENRY_S_BODY_D") \
-    X('L', OLW_HENRYBODY_FIRST_PERSON_BODY_L, "OLW_HENRYBODY_FIRST_PERSON_BODY_L") \
-    X('D', OLW_HENRYBODY_FIRST_PERSON_BODY_D, "OLW_HENRYBODY_FIRST_PERSON_BODY_D") \
-    X('V', OLW_HENRYBODY_FIRST_PERSON_BODY_V_OFF, "OLW_HENRYBODY_FIRST_PERSON_BODY_V_OFF") \
-    X('D', OLW_HENRYBODY_FIRST_PERSON_BODY_VD_OFF, "OLW_HENRYBODY_FIRST_PERSON_BODY_VD_OFF") \
-    X('V', OLW_HENRYBODY_FIRST_PERSON_BODY_V_ON, "OLW_HENRYBODY_FIRST_PERSON_BODY_V_ON") \
-    X('D', OLW_HENRYBODY_FIRST_PERSON_BODY_VD_ON, "OLW_HENRYBODY_FIRST_PERSON_BODY_VD_ON") \
+    X('L', OLW_HENRYBODY_SHOW_BODY_L, "OLW_HENRYBODY_SHOW_BODY_L") \
+    X('D', OLW_HENRYBODY_SHOW_BODY_D, "OLW_HENRYBODY_SHOW_BODY_D") \
+    X('V', OLW_HENRYBODY_SHOW_BODY_V_OFF, "OLW_HENRYBODY_SHOW_BODY_V_OFF") \
+    X('D', OLW_HENRYBODY_SHOW_BODY_VD_OFF, "OLW_HENRYBODY_SHOW_BODY_VD_OFF") \
+    X('V', OLW_HENRYBODY_SHOW_BODY_V_ON, "OLW_HENRYBODY_SHOW_BODY_V_ON") \
+    X('D', OLW_HENRYBODY_SHOW_BODY_VD_ON, "OLW_HENRYBODY_SHOW_BODY_VD_ON") \
     X('L', OLW_HENRYBODY_HIDE_HEAD_L, "OLW_HENRYBODY_HIDE_HEAD_L") \
     X('D', OLW_HENRYBODY_HIDE_HEAD_D, "OLW_HENRYBODY_HIDE_HEAD_D") \
     X('V', OLW_HENRYBODY_HIDE_HEAD_V_OFF, "OLW_HENRYBODY_HIDE_HEAD_V_OFF") \
@@ -1405,8 +1389,6 @@
     X('L', OLW_INTERFACE_LANGUAGE_L, "OLW_INTERFACE_LANGUAGE_L") \
     X('D', OLW_INTERFACE_LANGUAGE_D, "OLW_INTERFACE_LANGUAGE_D") \
     X('V', OLW_INTERFACE_LANGUAGE_V_ENGLISH, "OLW_INTERFACE_LANGUAGE_V_ENGLISH") \
-    X('L', OLW_INTERFACE_SUBTITLES_L, "OLW_INTERFACE_SUBTITLES_L") \
-    X('D', OLW_INTERFACE_SUBTITLES_D, "OLW_INTERFACE_SUBTITLES_D") \
     X('L', OLW_INTERFACE_HEALTH_GAUGE_L, "OLW_INTERFACE_HEALTH_GAUGE_L") \
     X('D', OLW_INTERFACE_HEALTH_GAUGE_D, "OLW_INTERFACE_HEALTH_GAUGE_D") \
     X('V', OLW_INTERFACE_HEALTH_GAUGE_V_ALWAYS, "OLW_INTERFACE_HEALTH_GAUGE_V_ALWAYS") \
@@ -1453,6 +1435,8 @@
     X('D', OLW_INTERFACE_START_UP_VD_SKIP_LOGOS, "OLW_INTERFACE_START_UP_VD_SKIP_LOGOS") \
     X('V', OLW_INTERFACE_START_UP_V_FAST, "OLW_INTERFACE_START_UP_V_FAST") \
     X('D', OLW_INTERFACE_START_UP_VD_FAST, "OLW_INTERFACE_START_UP_VD_FAST") \
+    X('L', OLW_INTERFACE_SUBTITLES_L, "OLW_INTERFACE_SUBTITLES_L") \
+    X('D', OLW_INTERFACE_SUBTITLES_D, "OLW_INTERFACE_SUBTITLES_D") \
     X('L', OLW_INTERFACE_PAUSE_MENU_L, "OLW_INTERFACE_PAUSE_MENU_L") \
     X('D', OLW_INTERFACE_PAUSE_MENU_D, "OLW_INTERFACE_PAUSE_MENU_D") \
     X('L', OLW_SUBTITLES_SUBTITLES_L, "OLW_SUBTITLES_SUBTITLES_L") \
@@ -1476,19 +1460,12 @@
     X('V', OLW_SUBTITLES_COLOUR_V_WHITE, "OLW_SUBTITLES_COLOUR_V_WHITE") \
     X('D', OLW_SUBTITLES_COLOUR_VD_WHITE, "OLW_SUBTITLES_COLOUR_VD_WHITE") \
     X('V', OLW_SUBTITLES_COLOUR_V_YELLOW, "OLW_SUBTITLES_COLOUR_V_YELLOW") \
-    X('D', OLW_SUBTITLES_COLOUR_VD_YELLOW, "OLW_SUBTITLES_COLOUR_VD_YELLOW") \
     X('V', OLW_SUBTITLES_COLOUR_V_CYAN, "OLW_SUBTITLES_COLOUR_V_CYAN") \
-    X('D', OLW_SUBTITLES_COLOUR_VD_CYAN, "OLW_SUBTITLES_COLOUR_VD_CYAN") \
     X('V', OLW_SUBTITLES_COLOUR_V_GREEN, "OLW_SUBTITLES_COLOUR_V_GREEN") \
-    X('D', OLW_SUBTITLES_COLOUR_VD_GREEN, "OLW_SUBTITLES_COLOUR_VD_GREEN") \
     X('V', OLW_SUBTITLES_COLOUR_V_RED, "OLW_SUBTITLES_COLOUR_V_RED") \
-    X('D', OLW_SUBTITLES_COLOUR_VD_RED, "OLW_SUBTITLES_COLOUR_VD_RED") \
     X('V', OLW_SUBTITLES_COLOUR_V_PINK, "OLW_SUBTITLES_COLOUR_V_PINK") \
-    X('D', OLW_SUBTITLES_COLOUR_VD_PINK, "OLW_SUBTITLES_COLOUR_VD_PINK") \
     X('V', OLW_SUBTITLES_COLOUR_V_ORANGE, "OLW_SUBTITLES_COLOUR_V_ORANGE") \
-    X('D', OLW_SUBTITLES_COLOUR_VD_ORANGE, "OLW_SUBTITLES_COLOUR_VD_ORANGE") \
     X('V', OLW_SUBTITLES_COLOUR_V_AMBER, "OLW_SUBTITLES_COLOUR_V_AMBER") \
-    X('D', OLW_SUBTITLES_COLOUR_VD_AMBER, "OLW_SUBTITLES_COLOUR_VD_AMBER") \
     X('V', OLW_SUBTITLES_COLOUR_V_ICE_BLUE, "OLW_SUBTITLES_COLOUR_V_ICE_BLUE") \
     X('D', OLW_SUBTITLES_COLOUR_VD_ICE_BLUE, "OLW_SUBTITLES_COLOUR_VD_ICE_BLUE") \
     X('L', OLW_SUBTITLES_EDGE_L, "OLW_SUBTITLES_EDGE_L") \
@@ -1587,16 +1564,16 @@
     X('D', OLW_SOUND_SOUND_MODE_VD_HEADPHONES, "OLW_SOUND_SOUND_MODE_VD_HEADPHONES") \
     X('V', OLW_SOUND_SOUND_MODE_V_SURROUND, "OLW_SOUND_SOUND_MODE_V_SURROUND") \
     X('D', OLW_SOUND_SOUND_MODE_VD_SURROUND, "OLW_SOUND_SOUND_MODE_VD_SURROUND") \
-    X('L', OLW_SOUND_MUSIC_VOLUME_L, "OLW_SOUND_MUSIC_VOLUME_L") \
-    X('D', OLW_SOUND_MUSIC_VOLUME_D, "OLW_SOUND_MUSIC_VOLUME_D") \
-    X('L', OLW_SOUND_EFFECTS_VOLUME_L, "OLW_SOUND_EFFECTS_VOLUME_L") \
-    X('D', OLW_SOUND_EFFECTS_VOLUME_D, "OLW_SOUND_EFFECTS_VOLUME_D") \
     X('L', OLW_SOUND_STEREO_WIDTH_L, "OLW_SOUND_STEREO_WIDTH_L") \
     X('D', OLW_SOUND_STEREO_WIDTH_D, "OLW_SOUND_STEREO_WIDTH_D") \
     X('V', OLW_SOUND_STEREO_WIDTH_V_100, "OLW_SOUND_STEREO_WIDTH_V_100") \
     X('D', OLW_SOUND_STEREO_WIDTH_VD_100, "OLW_SOUND_STEREO_WIDTH_VD_100") \
     X('V', OLW_SOUND_STEREO_WIDTH_V_90, "OLW_SOUND_STEREO_WIDTH_V_90") \
     X('V', OLW_SOUND_STEREO_WIDTH_V_0, "OLW_SOUND_STEREO_WIDTH_V_0") \
+    X('L', OLW_SOUND_MUSIC_VOLUME_L, "OLW_SOUND_MUSIC_VOLUME_L") \
+    X('D', OLW_SOUND_MUSIC_VOLUME_D, "OLW_SOUND_MUSIC_VOLUME_D") \
+    X('L', OLW_SOUND_EFFECTS_VOLUME_L, "OLW_SOUND_EFFECTS_VOLUME_L") \
+    X('D', OLW_SOUND_EFFECTS_VOLUME_D, "OLW_SOUND_EFFECTS_VOLUME_D") \
     X('L', OLW_SOUND_ROOM_REVERB_L, "OLW_SOUND_ROOM_REVERB_L") \
     X('D', OLW_SOUND_ROOM_REVERB_D, "OLW_SOUND_ROOM_REVERB_D") \
     X('V', OLW_SOUND_ROOM_REVERB_V_OFF, "OLW_SOUND_ROOM_REVERB_V_OFF") \
@@ -1623,8 +1600,6 @@
     X('D', OLW_SOUND_AUDIO_DEVICE_VD_DEFAULT, "OLW_SOUND_AUDIO_DEVICE_VD_DEFAULT") \
     X('V', OLW_SOUND_AUDIO_DEVICE_V_S6520, "OLW_SOUND_AUDIO_DEVICE_V_S6520") \
     X('D', OLW_SOUND_AUDIO_DEVICE_VD_S6520, "OLW_SOUND_AUDIO_DEVICE_VD_S6520") \
-    X('L', OLW_EFFECTS_FILM_GRAIN_L, "OLW_EFFECTS_FILM_GRAIN_L") \
-    X('D', OLW_EFFECTS_FILM_GRAIN_D, "OLW_EFFECTS_FILM_GRAIN_D") \
     X('L', OLW_EFFECTS_FILTER_L, "OLW_EFFECTS_FILTER_L") \
     X('D', OLW_EFFECTS_FILTER_D, "OLW_EFFECTS_FILTER_D") \
     X('V', OLW_EFFECTS_FILTER_V_NONE, "OLW_EFFECTS_FILTER_V_NONE") \
@@ -1693,10 +1668,6 @@
     X('D', OLW_EFFECTS_OTHERWORLD_LENS_VD_OFF, "OLW_EFFECTS_OTHERWORLD_LENS_VD_OFF") \
     X('V', OLW_EFFECTS_OTHERWORLD_LENS_V_ON, "OLW_EFFECTS_OTHERWORLD_LENS_V_ON") \
     X('D', OLW_EFFECTS_OTHERWORLD_LENS_VD_ON, "OLW_EFFECTS_OTHERWORLD_LENS_VD_ON") \
-    X('L', OLW_EFFECTS_DEPTH_OF_FIELD_L, "OLW_EFFECTS_DEPTH_OF_FIELD_L") \
-    X('D', OLW_EFFECTS_DEPTH_OF_FIELD_D, "OLW_EFFECTS_DEPTH_OF_FIELD_D") \
-    X('L', OLW_EFFECTS_SHADOWS_L, "OLW_EFFECTS_SHADOWS_L") \
-    X('D', OLW_EFFECTS_SHADOWS_D, "OLW_EFFECTS_SHADOWS_D") \
     X('L', OLW_EFFECTS_PREVIEW_L, "OLW_EFFECTS_PREVIEW_L") \
     X('D', OLW_EFFECTS_PREVIEW_D, "OLW_EFFECTS_PREVIEW_D") \
     X('V', OLW_EFFECTS_PREVIEW_V_OFF, "OLW_EFFECTS_PREVIEW_V_OFF") \
@@ -1705,6 +1676,12 @@
     X('D', OLW_EFFECTS_PREVIEW_VD_STOCK, "OLW_EFFECTS_PREVIEW_VD_STOCK") \
     X('V', OLW_EFFECTS_PREVIEW_V_LIVE, "OLW_EFFECTS_PREVIEW_V_LIVE") \
     X('D', OLW_EFFECTS_PREVIEW_VD_LIVE, "OLW_EFFECTS_PREVIEW_VD_LIVE") \
+    X('L', OLW_EFFECTS_FILM_GRAIN_L, "OLW_EFFECTS_FILM_GRAIN_L") \
+    X('D', OLW_EFFECTS_FILM_GRAIN_D, "OLW_EFFECTS_FILM_GRAIN_D") \
+    X('L', OLW_EFFECTS_DEPTH_OF_FIELD_L, "OLW_EFFECTS_DEPTH_OF_FIELD_L") \
+    X('D', OLW_EFFECTS_DEPTH_OF_FIELD_D, "OLW_EFFECTS_DEPTH_OF_FIELD_D") \
+    X('L', OLW_EFFECTS_SHADOWS_L, "OLW_EFFECTS_SHADOWS_L") \
+    X('D', OLW_EFFECTS_SHADOWS_D, "OLW_EFFECTS_SHADOWS_D") \
     X('L', OLW_DOF_DEPTH_OF_FIELD_L, "OLW_DOF_DEPTH_OF_FIELD_L") \
     X('D', OLW_DOF_DEPTH_OF_FIELD_D, "OLW_DOF_DEPTH_OF_FIELD_D") \
     X('V', OLW_DOF_DEPTH_OF_FIELD_V_OFF, "OLW_DOF_DEPTH_OF_FIELD_V_OFF") \
@@ -1764,13 +1741,9 @@
     X('V', OLW_GRAIN_GRAIN_COLOUR_V_FULL_COLOUR, "OLW_GRAIN_GRAIN_COLOUR_V_FULL_COLOUR") \
     X('D', OLW_GRAIN_GRAIN_COLOUR_VD_FULL_COLOUR, "OLW_GRAIN_GRAIN_COLOUR_VD_FULL_COLOUR") \
     X('V', OLW_GRAIN_GRAIN_COLOUR_V_RED, "OLW_GRAIN_GRAIN_COLOUR_V_RED") \
-    X('D', OLW_GRAIN_GRAIN_COLOUR_VD_RED, "OLW_GRAIN_GRAIN_COLOUR_VD_RED") \
     X('V', OLW_GRAIN_GRAIN_COLOUR_V_GREEN, "OLW_GRAIN_GRAIN_COLOUR_V_GREEN") \
-    X('D', OLW_GRAIN_GRAIN_COLOUR_VD_GREEN, "OLW_GRAIN_GRAIN_COLOUR_VD_GREEN") \
     X('V', OLW_GRAIN_GRAIN_COLOUR_V_BLUE, "OLW_GRAIN_GRAIN_COLOUR_V_BLUE") \
-    X('D', OLW_GRAIN_GRAIN_COLOUR_VD_BLUE, "OLW_GRAIN_GRAIN_COLOUR_VD_BLUE") \
     X('V', OLW_GRAIN_GRAIN_COLOUR_V_AMBER, "OLW_GRAIN_GRAIN_COLOUR_V_AMBER") \
-    X('D', OLW_GRAIN_GRAIN_COLOUR_VD_AMBER, "OLW_GRAIN_GRAIN_COLOUR_VD_AMBER") \
     X('V', OLW_GRAIN_GRAIN_COLOUR_V_SEPIA, "OLW_GRAIN_GRAIN_COLOUR_V_SEPIA") \
     X('D', OLW_GRAIN_GRAIN_COLOUR_VD_SEPIA, "OLW_GRAIN_GRAIN_COLOUR_VD_SEPIA") \
     X('L', OLW_SHADOWS_SHADOWS_L, "OLW_SHADOWS_SHADOWS_L") \
@@ -1810,23 +1783,14 @@
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_RED, "OLW_GAMEPLAY_BLOOD_COLOUR_V_RED") \
     X('D', OLW_GAMEPLAY_BLOOD_COLOUR_VD_RED, "OLW_GAMEPLAY_BLOOD_COLOUR_VD_RED") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_GREEN, "OLW_GAMEPLAY_BLOOD_COLOUR_V_GREEN") \
-    X('D', OLW_GAMEPLAY_BLOOD_COLOUR_VD_GREEN, "OLW_GAMEPLAY_BLOOD_COLOUR_VD_GREEN") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_PURPLE, "OLW_GAMEPLAY_BLOOD_COLOUR_V_PURPLE") \
-    X('D', OLW_GAMEPLAY_BLOOD_COLOUR_VD_PURPLE, "OLW_GAMEPLAY_BLOOD_COLOUR_VD_PURPLE") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_YELLOW, "OLW_GAMEPLAY_BLOOD_COLOUR_V_YELLOW") \
-    X('D', OLW_GAMEPLAY_BLOOD_COLOUR_VD_YELLOW, "OLW_GAMEPLAY_BLOOD_COLOUR_VD_YELLOW") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_ORANGE, "OLW_GAMEPLAY_BLOOD_COLOUR_V_ORANGE") \
-    X('D', OLW_GAMEPLAY_BLOOD_COLOUR_VD_ORANGE, "OLW_GAMEPLAY_BLOOD_COLOUR_VD_ORANGE") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_PINK, "OLW_GAMEPLAY_BLOOD_COLOUR_V_PINK") \
-    X('D', OLW_GAMEPLAY_BLOOD_COLOUR_VD_PINK, "OLW_GAMEPLAY_BLOOD_COLOUR_VD_PINK") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_BLUE, "OLW_GAMEPLAY_BLOOD_COLOUR_V_BLUE") \
-    X('D', OLW_GAMEPLAY_BLOOD_COLOUR_VD_BLUE, "OLW_GAMEPLAY_BLOOD_COLOUR_VD_BLUE") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN, "OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN") \
-    X('D', OLW_GAMEPLAY_BLOOD_COLOUR_VD_CYAN, "OLW_GAMEPLAY_BLOOD_COLOUR_VD_CYAN") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE, "OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE") \
-    X('D', OLW_GAMEPLAY_BLOOD_COLOUR_VD_WHITE, "OLW_GAMEPLAY_BLOOD_COLOUR_VD_WHITE") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK, "OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK") \
-    X('D', OLW_GAMEPLAY_BLOOD_COLOUR_VD_BLACK, "OLW_GAMEPLAY_BLOOD_COLOUR_VD_BLACK") \
     X('L', OLW_PLAYER_MOVE_SPEED_L, "OLW_PLAYER_MOVE_SPEED_L") \
     X('D', OLW_PLAYER_MOVE_SPEED_D, "OLW_PLAYER_MOVE_SPEED_D") \
     X('V', OLW_PLAYER_MOVE_SPEED_V_NORMAL, "OLW_PLAYER_MOVE_SPEED_V_NORMAL") \
@@ -1847,16 +1811,6 @@
     X('D', OLW_PLAYER_REGENERATION_VD_X1_25, "OLW_PLAYER_REGENERATION_VD_X1_25") \
     X('V', OLW_PLAYER_REGENERATION_V_X2, "OLW_PLAYER_REGENERATION_V_X2") \
     X('D', OLW_PLAYER_REGENERATION_VD_X2, "OLW_PLAYER_REGENERATION_VD_X2") \
-    X('L', OLW_PLAYER_MEDALLION_L, "OLW_PLAYER_MEDALLION_L") \
-    X('D', OLW_PLAYER_MEDALLION_D, "OLW_PLAYER_MEDALLION_D") \
-    X('V', OLW_PLAYER_MEDALLION_V_NORMAL, "OLW_PLAYER_MEDALLION_V_NORMAL") \
-    X('D', OLW_PLAYER_MEDALLION_VD_NORMAL, "OLW_PLAYER_MEDALLION_VD_NORMAL") \
-    X('V', OLW_PLAYER_MEDALLION_V_X2, "OLW_PLAYER_MEDALLION_V_X2") \
-    X('D', OLW_PLAYER_MEDALLION_VD_X2, "OLW_PLAYER_MEDALLION_VD_X2") \
-    X('V', OLW_PLAYER_MEDALLION_V_X3, "OLW_PLAYER_MEDALLION_V_X3") \
-    X('D', OLW_PLAYER_MEDALLION_VD_X3, "OLW_PLAYER_MEDALLION_VD_X3") \
-    X('V', OLW_PLAYER_MEDALLION_V_X4, "OLW_PLAYER_MEDALLION_V_X4") \
-    X('D', OLW_PLAYER_MEDALLION_VD_X4, "OLW_PLAYER_MEDALLION_VD_X4") \
     X('L', OLW_PLAYER_GRAB_ESCAPE_L, "OLW_PLAYER_GRAB_ESCAPE_L") \
     X('D', OLW_PLAYER_GRAB_ESCAPE_D, "OLW_PLAYER_GRAB_ESCAPE_D") \
     X('V', OLW_PLAYER_GRAB_ESCAPE_V_STOCK, "OLW_PLAYER_GRAB_ESCAPE_V_STOCK") \
@@ -1947,6 +1901,16 @@
     X('D', OLW_ITEMS_SUPPLY_DROPS_VD_NORMAL, "OLW_ITEMS_SUPPLY_DROPS_VD_NORMAL") \
     X('V', OLW_ITEMS_SUPPLY_DROPS_V_ABUNDANT, "OLW_ITEMS_SUPPLY_DROPS_V_ABUNDANT") \
     X('D', OLW_ITEMS_SUPPLY_DROPS_VD_ABUNDANT, "OLW_ITEMS_SUPPLY_DROPS_VD_ABUNDANT") \
+    X('L', OLW_ITEMS_MEDALLION_L, "OLW_ITEMS_MEDALLION_L") \
+    X('D', OLW_ITEMS_MEDALLION_D, "OLW_ITEMS_MEDALLION_D") \
+    X('V', OLW_ITEMS_MEDALLION_V_NORMAL, "OLW_ITEMS_MEDALLION_V_NORMAL") \
+    X('D', OLW_ITEMS_MEDALLION_VD_NORMAL, "OLW_ITEMS_MEDALLION_VD_NORMAL") \
+    X('V', OLW_ITEMS_MEDALLION_V_X2, "OLW_ITEMS_MEDALLION_V_X2") \
+    X('D', OLW_ITEMS_MEDALLION_VD_X2, "OLW_ITEMS_MEDALLION_VD_X2") \
+    X('V', OLW_ITEMS_MEDALLION_V_X3, "OLW_ITEMS_MEDALLION_V_X3") \
+    X('D', OLW_ITEMS_MEDALLION_VD_X3, "OLW_ITEMS_MEDALLION_VD_X3") \
+    X('V', OLW_ITEMS_MEDALLION_V_X4, "OLW_ITEMS_MEDALLION_V_X4") \
+    X('D', OLW_ITEMS_MEDALLION_VD_X4, "OLW_ITEMS_MEDALLION_VD_X4") \
     X('L', OLW_ENEMIES_EXTRA_ENEMIES_L, "OLW_ENEMIES_EXTRA_ENEMIES_L") \
     X('D', OLW_ENEMIES_EXTRA_ENEMIES_D, "OLW_ENEMIES_EXTRA_ENEMIES_D") \
     X('V', OLW_ENEMIES_EXTRA_ENEMIES_V_OFF, "OLW_ENEMIES_EXTRA_ENEMIES_V_OFF") \
@@ -2033,34 +1997,36 @@
     X('D', OLW_POWERS_GHOST_TELEPORT_VD_ON, "OLW_POWERS_GHOST_TELEPORT_VD_ON") \
     X('L', OLW_POWERS_SPIRIT_KEY_L, "OLW_POWERS_SPIRIT_KEY_L") \
     X('D', OLW_POWERS_SPIRIT_KEY_D, "OLW_POWERS_SPIRIT_KEY_D") \
-    X('V', OLW_POWERS_SPIRIT_KEY_V_OFF, "OLW_POWERS_SPIRIT_KEY_V_OFF") \
-    X('D', OLW_POWERS_SPIRIT_KEY_VD_OFF, "OLW_POWERS_SPIRIT_KEY_VD_OFF") \
-    X('V', OLW_POWERS_SPIRIT_KEY_V_ON, "OLW_POWERS_SPIRIT_KEY_V_ON") \
-    X('D', OLW_POWERS_SPIRIT_KEY_VD_ON, "OLW_POWERS_SPIRIT_KEY_VD_ON") \
-    X('L', OLW_POWERS_SPIRIT_DURATION_L, "OLW_POWERS_SPIRIT_DURATION_L") \
-    X('D', OLW_POWERS_SPIRIT_DURATION_D, "OLW_POWERS_SPIRIT_DURATION_D") \
-    X('V', OLW_POWERS_SPIRIT_DURATION_V_OFF, "OLW_POWERS_SPIRIT_DURATION_V_OFF") \
-    X('D', OLW_POWERS_SPIRIT_DURATION_VD_OFF, "OLW_POWERS_SPIRIT_DURATION_VD_OFF") \
-    X('V', OLW_POWERS_SPIRIT_DURATION_V_10_S, "OLW_POWERS_SPIRIT_DURATION_V_10_S") \
-    X('D', OLW_POWERS_SPIRIT_DURATION_VD_10_S, "OLW_POWERS_SPIRIT_DURATION_VD_10_S") \
-    X('V', OLW_POWERS_SPIRIT_DURATION_V_20_S, "OLW_POWERS_SPIRIT_DURATION_V_20_S") \
-    X('D', OLW_POWERS_SPIRIT_DURATION_VD_20_S, "OLW_POWERS_SPIRIT_DURATION_VD_20_S") \
-    X('V', OLW_POWERS_SPIRIT_DURATION_V_30_S, "OLW_POWERS_SPIRIT_DURATION_V_30_S") \
-    X('D', OLW_POWERS_SPIRIT_DURATION_VD_30_S, "OLW_POWERS_SPIRIT_DURATION_VD_30_S") \
-    X('V', OLW_POWERS_SPIRIT_DURATION_V_60_S, "OLW_POWERS_SPIRIT_DURATION_V_60_S") \
-    X('D', OLW_POWERS_SPIRIT_DURATION_VD_60_S, "OLW_POWERS_SPIRIT_DURATION_VD_60_S") \
-    X('L', OLW_POWERS_SPIRIT_COOLDOWN_L, "OLW_POWERS_SPIRIT_COOLDOWN_L") \
-    X('D', OLW_POWERS_SPIRIT_COOLDOWN_D, "OLW_POWERS_SPIRIT_COOLDOWN_D") \
-    X('V', OLW_POWERS_SPIRIT_COOLDOWN_V_OFF, "OLW_POWERS_SPIRIT_COOLDOWN_V_OFF") \
-    X('D', OLW_POWERS_SPIRIT_COOLDOWN_VD_OFF, "OLW_POWERS_SPIRIT_COOLDOWN_VD_OFF") \
-    X('V', OLW_POWERS_SPIRIT_COOLDOWN_V_5_S, "OLW_POWERS_SPIRIT_COOLDOWN_V_5_S") \
-    X('D', OLW_POWERS_SPIRIT_COOLDOWN_VD_5_S, "OLW_POWERS_SPIRIT_COOLDOWN_VD_5_S") \
-    X('V', OLW_POWERS_SPIRIT_COOLDOWN_V_10_S, "OLW_POWERS_SPIRIT_COOLDOWN_V_10_S") \
-    X('D', OLW_POWERS_SPIRIT_COOLDOWN_VD_10_S, "OLW_POWERS_SPIRIT_COOLDOWN_VD_10_S") \
-    X('V', OLW_POWERS_SPIRIT_COOLDOWN_V_30_S, "OLW_POWERS_SPIRIT_COOLDOWN_V_30_S") \
-    X('D', OLW_POWERS_SPIRIT_COOLDOWN_VD_30_S, "OLW_POWERS_SPIRIT_COOLDOWN_VD_30_S") \
-    X('V', OLW_POWERS_SPIRIT_COOLDOWN_V_60_S, "OLW_POWERS_SPIRIT_COOLDOWN_V_60_S") \
-    X('D', OLW_POWERS_SPIRIT_COOLDOWN_VD_60_S, "OLW_POWERS_SPIRIT_COOLDOWN_VD_60_S") \
+    X('L', OLW_SPIRITKEY_SPIRIT_KEY_L, "OLW_SPIRITKEY_SPIRIT_KEY_L") \
+    X('D', OLW_SPIRITKEY_SPIRIT_KEY_D, "OLW_SPIRITKEY_SPIRIT_KEY_D") \
+    X('V', OLW_SPIRITKEY_SPIRIT_KEY_V_OFF, "OLW_SPIRITKEY_SPIRIT_KEY_V_OFF") \
+    X('D', OLW_SPIRITKEY_SPIRIT_KEY_VD_OFF, "OLW_SPIRITKEY_SPIRIT_KEY_VD_OFF") \
+    X('V', OLW_SPIRITKEY_SPIRIT_KEY_V_ON, "OLW_SPIRITKEY_SPIRIT_KEY_V_ON") \
+    X('D', OLW_SPIRITKEY_SPIRIT_KEY_VD_ON, "OLW_SPIRITKEY_SPIRIT_KEY_VD_ON") \
+    X('L', OLW_SPIRITKEY_DURATION_L, "OLW_SPIRITKEY_DURATION_L") \
+    X('D', OLW_SPIRITKEY_DURATION_D, "OLW_SPIRITKEY_DURATION_D") \
+    X('V', OLW_SPIRITKEY_DURATION_V_OFF, "OLW_SPIRITKEY_DURATION_V_OFF") \
+    X('D', OLW_SPIRITKEY_DURATION_VD_OFF, "OLW_SPIRITKEY_DURATION_VD_OFF") \
+    X('V', OLW_SPIRITKEY_DURATION_V_10_S, "OLW_SPIRITKEY_DURATION_V_10_S") \
+    X('D', OLW_SPIRITKEY_DURATION_VD_10_S, "OLW_SPIRITKEY_DURATION_VD_10_S") \
+    X('V', OLW_SPIRITKEY_DURATION_V_20_S, "OLW_SPIRITKEY_DURATION_V_20_S") \
+    X('D', OLW_SPIRITKEY_DURATION_VD_20_S, "OLW_SPIRITKEY_DURATION_VD_20_S") \
+    X('V', OLW_SPIRITKEY_DURATION_V_30_S, "OLW_SPIRITKEY_DURATION_V_30_S") \
+    X('D', OLW_SPIRITKEY_DURATION_VD_30_S, "OLW_SPIRITKEY_DURATION_VD_30_S") \
+    X('V', OLW_SPIRITKEY_DURATION_V_60_S, "OLW_SPIRITKEY_DURATION_V_60_S") \
+    X('D', OLW_SPIRITKEY_DURATION_VD_60_S, "OLW_SPIRITKEY_DURATION_VD_60_S") \
+    X('L', OLW_SPIRITKEY_COOLDOWN_L, "OLW_SPIRITKEY_COOLDOWN_L") \
+    X('D', OLW_SPIRITKEY_COOLDOWN_D, "OLW_SPIRITKEY_COOLDOWN_D") \
+    X('V', OLW_SPIRITKEY_COOLDOWN_V_OFF, "OLW_SPIRITKEY_COOLDOWN_V_OFF") \
+    X('D', OLW_SPIRITKEY_COOLDOWN_VD_OFF, "OLW_SPIRITKEY_COOLDOWN_VD_OFF") \
+    X('V', OLW_SPIRITKEY_COOLDOWN_V_5_S, "OLW_SPIRITKEY_COOLDOWN_V_5_S") \
+    X('D', OLW_SPIRITKEY_COOLDOWN_VD_5_S, "OLW_SPIRITKEY_COOLDOWN_VD_5_S") \
+    X('V', OLW_SPIRITKEY_COOLDOWN_V_10_S, "OLW_SPIRITKEY_COOLDOWN_V_10_S") \
+    X('D', OLW_SPIRITKEY_COOLDOWN_VD_10_S, "OLW_SPIRITKEY_COOLDOWN_VD_10_S") \
+    X('V', OLW_SPIRITKEY_COOLDOWN_V_30_S, "OLW_SPIRITKEY_COOLDOWN_V_30_S") \
+    X('D', OLW_SPIRITKEY_COOLDOWN_VD_30_S, "OLW_SPIRITKEY_COOLDOWN_VD_30_S") \
+    X('V', OLW_SPIRITKEY_COOLDOWN_V_60_S, "OLW_SPIRITKEY_COOLDOWN_V_60_S") \
+    X('D', OLW_SPIRITKEY_COOLDOWN_VD_60_S, "OLW_SPIRITKEY_COOLDOWN_VD_60_S") \
     X('L', OLW_RANDO_ITEMS_L, "OLW_RANDO_ITEMS_L") \
     X('D', OLW_RANDO_ITEMS_D, "OLW_RANDO_ITEMS_D") \
     X('V', OLW_RANDO_ITEMS_V_OFF, "OLW_RANDO_ITEMS_V_OFF") \
@@ -2213,15 +2179,18 @@
     X('D', OLW_SK_ON_PAD, "OLW_SK_ON_PAD") \
     X('D', OLW_SK_ON_NONE, "OLW_SK_ON_NONE") \
     X('D', OLW_SK_NEEDS_KEY, "OLW_SK_NEEDS_KEY") \
-    X('D', OLW_DISPLAY_WIDE_SIDES_GREY, "OLW_DISPLAY_WIDE_SIDES_GREY") \
+    X('D', OLW_DISPLAY_MENU_SIDES_GREY, "OLW_DISPLAY_MENU_SIDES_GREY") \
+    X('T', OLW_T_SPIRITKEY, "OLW_T_SPIRITKEY") \
+    X('D', OLW_BACK_POWERS, "OLW_BACK_POWERS") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
 enum {
+    OLM_DISPLAY_MONITOR,  /* Display > Monitor: [Window] Monitor / MonitorName / MonitorPath; cfg+0x23 */
     OLM_DISPLAY_CUT_SCENE_VIEW,  /* Display > Cut-scene View: [Window] CutsceneView (Vanilla or Wide; also 1 / 0) */
-    OLM_DISPLAY_WIDE_SIDES,  /* Display > Wide Sides: [Window] MenuSides (WideArt, default, Black, or the hidden Ambient; also 1 / 0; v3.62's Ambient default moves to WideArt once, marker [Window] WideSidesV=363; hidden [Window] WideArtFolder, WideArtClip). [Window] CutsceneSides is read on its own: Black, or the hidden Ambient */
+    OLM_DISPLAY_MENU_SIDES,  /* Display > Menu Sides: [Window] MenuSides (WideArt, default, Black, or the hidden Ambient; also 1 / 0; v3.62's Ambient default moves to WideArt once, marker [Window] WideSidesV=363; hidden [Window] WideArtFolder, WideArtClip). [Window] CutsceneSides is read on its own: Black, or the hidden Ambient */
     OLM_CONTROLS_DEFAULT_SPEED,  /* Controls > Default Speed: cfg+0x18 */
-    OLM_CAMERA_CAMERA,  /* Controls > Camera > Camera: [Camera] Enable */
+    OLM_CAMERA_CAMERA_MODE,  /* Controls > Camera > Camera Mode: [Camera] Enable */
     OLM_ROOM302_INVERT_LOOK,  /* Controls > Room 302 > Invert Look: cfg+0x16 */
     OLM_ROOM302_HEAD_BOB,  /* Controls > Room 302 > Head Bob: cfg+0x08 */
     OLM_ROOM302_TURN_OR_STRAFE,  /* Controls > Room 302 > Turn or Strafe: cfg+0x17 */
@@ -2247,8 +2216,8 @@ enum {
     OLM_ENEMIES_DOOR_CHASE,  /* Gameplay > Enemies > Door Chase: [Gameplay] EnemyFollow */
     OLM_ENEMIES_REVEAL_METHOD,  /* Gameplay > Enemies > Reveal Method: [Gameplay] FadeIn */
     OLM_POWERS_ECHO_DOUBLES,  /* Gameplay > Powers > Echo Doubles: [Gameplay] Echo */
-    OLM_POWERS_SPIRIT_DURATION,  /* Gameplay > Powers > Spirit Duration: [Gameplay] SpiritDuration (Off or seconds; another number reads as the nearest) */
-    OLM_POWERS_SPIRIT_COOLDOWN,  /* Gameplay > Powers > Spirit Cooldown: [Gameplay] SpiritCooldown (Off or seconds; another number reads as the nearest) */
+    OLM_SPIRITKEY_DURATION,  /* Powers > Spirit Key > Duration: [Gameplay] SpiritDuration (Off or seconds; another number reads as the nearest) */
+    OLM_SPIRITKEY_COOLDOWN,  /* Powers > Spirit Key > Cooldown: [Gameplay] SpiritCooldown (Off or seconds; another number reads as the nearest) */
     OLM_N };
 typedef struct { int map; const char *ini, *show; } OlMapEntry;
 // v3.54 OL34: the plan's pages (id, title, parent id; "" = a top page), its page cycle and every row but Back / Exit
@@ -2275,6 +2244,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("items", "Gameplay > Items", "gameplay") \
     X("enemies", "Gameplay > Enemies", "gameplay") \
     X("powers", "Gameplay > Powers", "gameplay") \
+    X("spiritkey", "Powers > Spirit Key", "powers") \
     X("rando", "Gameplay > Randomizer", "gameplay") \
 
 #define OL_PLAN_TOP(X) \
@@ -2292,7 +2262,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Monitor", 'v', "") \
     X("display", "Frame Rate", 'v', "") \
     X("display", "Cut-scene View", 'v', "") \
-    X("display", "Wide Sides", 'v', "") \
+    X("display", "Menu Sides", 'v', "") \
     X("display", "Renderer", 'v', "") \
     X("display", "Brightness", 's', "") \
     X("display", "Gamma", 's', "") \
@@ -2300,10 +2270,11 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("controls", "Default Speed", 'v', "") \
     X("controls", "Vibration", 'v', "") \
     X("controls", "Analog Movement", 'v', "") \
+    X("controls", "World FOV", 'v', "") \
+    X("controls", "Room 302 FOV", 'v', "") \
     X("controls", "Camera", 'f', "camera") \
     X("controls", "Room 302", 'f', "room302") \
-    X("camera", "Field of View", 'v', "") \
-    X("camera", "Camera", 'v', "") \
+    X("camera", "Camera Mode", 'v', "") \
     X("camera", "Distance", 'v', "") \
     X("camera", "Side", 'v', "") \
     X("camera", "Height", 'v', "") \
@@ -2316,7 +2287,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("steering", "Invert Tilt", 'v', "") \
     X("steering", "Wall Zoom", 'v', "") \
     X("steering", "Wall Margin", 'v', "") \
-    X("room302", "Field of View", 'v', "") \
     X("room302", "Look Down", 'v', "") \
     X("room302", "Look Up", 'v', "") \
     X("room302", "Look Smoothing", 'v', "") \
@@ -2325,20 +2295,20 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("room302", "Turn or Strafe", 'v', "") \
     X("room302", "Walk Speed", 'v', "") \
     X("room302", "Henry's Body", 'f', "henrybody") \
-    X("henrybody", "First Person Body", 'v', "") \
+    X("henrybody", "Show Body", 'v', "") \
     X("henrybody", "Hide Head", 'v', "") \
     X("henrybody", "Eye Height", 'v', "") \
     X("henrybody", "Camera Ahead", 'v', "") \
     X("henrybody", "Body Down", 'v', "") \
     X("henrybody", "Near Clip", 'v', "") \
     X("interface", "Language", 'v', "") \
-    X("interface", "Subtitles", 'f', "subtitles") \
     X("interface", "Health Gauge", 'v', "") \
     X("interface", "Item Icons", 'v', "") \
     X("interface", "Enemy Health", 'v', "") \
     X("interface", "Curse Meter", 'v', "") \
     X("interface", "Menu Font", 'v', "") \
     X("interface", "Start-Up", 'v', "") \
+    X("interface", "Subtitles", 'f', "subtitles") \
     X("interface", "Pause Menu", 'f', "pause") \
     X("subtitles", "Subtitles", 'v', "") \
     X("subtitles", "Size", 'v', "") \
@@ -2355,23 +2325,23 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("pause", "Eileen", 'v', "") \
     X("pause", "Save Banks", 'v', "") \
     X("sound", "Sound Mode", 'v', "") \
+    X("sound", "Stereo Width", 'v', "") \
     X("sound", "Music Volume", 'b', "") \
     X("sound", "Effects Volume", 'b', "") \
-    X("sound", "Stereo Width", 'v', "") \
     X("sound", "Room Reverb", 'v', "") \
     X("sound", "Night Mode", 'v', "") \
     X("sound", "Background", 'v', "") \
     X("sound", "Audio Device", 'v', "") \
-    X("effects", "Film Grain", 'f', "grain") \
     X("effects", "Filter", 'v', "") \
     X("effects", "Filter Strength", 'v', "") \
     X("effects", "Cut-scene Filter", 'v', "") \
     X("effects", "Bloom", 'v', "") \
     X("effects", "Colour Grade", 'v', "") \
     X("effects", "Otherworld Lens", 'v', "") \
+    X("effects", "Preview", 'v', "") \
+    X("effects", "Film Grain", 'f', "grain") \
     X("effects", "Depth of Field", 'f', "dof") \
     X("effects", "Shadows", 'f', "shadows") \
-    X("effects", "Preview", 'v', "") \
     X("dof", "Depth of Field", 'v', "") \
     X("dof", "Strength", 'v', "") \
     X("grain", "Film Grain", 'v', "") \
@@ -2390,7 +2360,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("gameplay", "Blood Colour", 'v', "") \
     X("player", "Move Speed", 'v', "") \
     X("player", "Regeneration", 'v', "") \
-    X("player", "Medallion", 'v', "") \
     X("player", "Grab Escape", 'v', "") \
     X("player", "No Clip", 'v', "") \
     X("combat", "One-Hit Kill", 'v', "") \
@@ -2403,6 +2372,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("items", "Toolbelt", 'v', "") \
     X("items", "Item Stacks", 'v', "") \
     X("items", "Supply Drops", 'v', "") \
+    X("items", "Medallion", 'v', "") \
     X("enemies", "Extra Enemies", 'v', "") \
     X("enemies", "Door Chase", 'v', "") \
     X("enemies", "Pursuit", 'v', "") \
@@ -2413,9 +2383,10 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("powers", "Echo Doubles", 'v', "") \
     X("powers", "Echo Count", 'v', "") \
     X("powers", "Ghost Teleport", 'v', "") \
-    X("powers", "Spirit Key", 'v', "") \
-    X("powers", "Spirit Duration", 'v', "") \
-    X("powers", "Spirit Cooldown", 'v', "") \
+    X("powers", "Spirit Key", 'f', "spiritkey") \
+    X("spiritkey", "Spirit Key", 'v', "") \
+    X("spiritkey", "Duration", 'v', "") \
+    X("spiritkey", "Cooldown", 'v', "") \
     X("rando", "Items", 'v', "") \
     X("rando", "Special Items", 'v', "") \
     X("rando", "Room 302 Items", 'v', "") \
@@ -2438,15 +2409,15 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Monitor", OLW_DISPLAY_MONITOR_D, OLW_DISPLAY_MONITOR_V_SECOND, OLW_DISPLAY_MONITOR_VD_SECOND) \
     X("display", "Monitor", OLW_DISPLAY_MONITOR_D, OLW_DISPLAY_MONITOR_V_THIRD, OLW_DISPLAY_MONITOR_VD_THIRD) \
     X("display", "Monitor", OLW_DISPLAY_MONITOR_D, OLW_DISPLAY_MONITOR_V_FOURTH, OLW_DISPLAY_MONITOR_VD_FOURTH) \
-    X("display", "Monitor", OLW_DISPLAY_MONITOR_D, OLW_DISPLAY_MONITOR_V_DISPLAY_5, OLW_DISPLAY_MONITOR_VD_DISPLAY_5) \
+    X("display", "Monitor", OLW_DISPLAY_MONITOR_D, OLW_DISPLAY_MONITOR_V_FIFTH, OLW_DISPLAY_MONITOR_VD_FIFTH) \
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_30, OLW_DISPLAY_FRAME_RATE_VD_30) \
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_60, OLW_DISPLAY_FRAME_RATE_VD_60) \
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_120, OLW_DISPLAY_FRAME_RATE_VD_120) \
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_180, OLW_DISPLAY_FRAME_RATE_VD_180) \
     X("display", "Cut-scene View", OLW_DISPLAY_CUT_SCENE_VIEW_D, OLW_DISPLAY_CUT_SCENE_VIEW_V_NO_BARS, OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS) \
     X("display", "Cut-scene View", OLW_DISPLAY_CUT_SCENE_VIEW_D, OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS, OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS) \
-    X("display", "Wide Sides", OLW_DISPLAY_WIDE_SIDES_D, OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART, OLW_DISPLAY_WIDE_SIDES_VD_WIDE_ART) \
-    X("display", "Wide Sides", OLW_DISPLAY_WIDE_SIDES_D, OLW_DISPLAY_WIDE_SIDES_V_BLACK, OLW_DISPLAY_WIDE_SIDES_VD_BLACK) \
+    X("display", "Menu Sides", OLW_DISPLAY_MENU_SIDES_D, OLW_DISPLAY_MENU_SIDES_V_WIDE_ART, OLW_DISPLAY_MENU_SIDES_VD_WIDE_ART) \
+    X("display", "Menu Sides", OLW_DISPLAY_MENU_SIDES_D, OLW_DISPLAY_MENU_SIDES_V_BLACK, OLW_DISPLAY_MENU_SIDES_VD_BLACK) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_DIRECT3D_11, OLW_DISPLAY_RENDERER_VD_DIRECT3D_11) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_DIRECT3D_12, OLW_DISPLAY_RENDERER_VD_DIRECT3D_12) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_STOCK, OLW_DISPLAY_RENDERER_VD_STOCK) \
@@ -2460,9 +2431,10 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("controls", "Vibration", OLW_CONTROLS_VIBRATION_D, OLW_CONTROLS_VIBRATION_V_HIGH, OLW_CONTROLS_VIBRATION_VD_HIGH) \
     X("controls", "Analog Movement", OLW_CONTROLS_ANALOG_MOVEMENT_D, OLW_CONTROLS_ANALOG_MOVEMENT_V_OFF, OLW_CONTROLS_ANALOG_MOVEMENT_VD_OFF) \
     X("controls", "Analog Movement", OLW_CONTROLS_ANALOG_MOVEMENT_D, OLW_CONTROLS_ANALOG_MOVEMENT_V_ON, OLW_CONTROLS_ANALOG_MOVEMENT_VD_ON) \
-    X("camera", "Field of View", OLW_CAMERA_FIELD_OF_VIEW_D, OLW_CAMERA_FIELD_OF_VIEW_V_DEFAULT, OLW_CAMERA_FIELD_OF_VIEW_VD_DEFAULT) \
-    X("camera", "Camera", OLW_CAMERA_CAMERA_D, OLW_CAMERA_CAMERA_V_GAME, OLW_CAMERA_CAMERA_VD_GAME) \
-    X("camera", "Camera", OLW_CAMERA_CAMERA_D, OLW_CAMERA_CAMERA_V_SHOULDER, OLW_CAMERA_CAMERA_VD_SHOULDER) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_D, OLW_CONTROLS_WORLD_FOV_V_DEFAULT, OLW_CONTROLS_WORLD_FOV_VD_DEFAULT) \
+    X("controls", "Room 302 FOV", OLW_CONTROLS_ROOM_302_FOV_D, OLW_CONTROLS_ROOM_302_FOV_V_DEFAULT, OLW_CONTROLS_ROOM_302_FOV_VD_DEFAULT) \
+    X("camera", "Camera Mode", OLW_CAMERA_CAMERA_MODE_D, OLW_CAMERA_CAMERA_MODE_V_GAME, OLW_CAMERA_CAMERA_MODE_VD_GAME) \
+    X("camera", "Camera Mode", OLW_CAMERA_CAMERA_MODE_D, OLW_CAMERA_CAMERA_MODE_V_SHOULDER, OLW_CAMERA_CAMERA_MODE_VD_SHOULDER) \
     X("camera", "Fixed Angles", OLW_CAMERA_FIXED_ANGLES_D, OLW_CAMERA_FIXED_ANGLES_V_OFF, OLW_CAMERA_FIXED_ANGLES_VD_OFF) \
     X("camera", "Fixed Angles", OLW_CAMERA_FIXED_ANGLES_D, OLW_CAMERA_FIXED_ANGLES_V_ON, OLW_CAMERA_FIXED_ANGLES_VD_ON) \
     X("steering", "Invert Turn", OLW_STEERING_INVERT_TURN_D, OLW_STEERING_INVERT_TURN_V_OFF, OLW_STEERING_INVERT_TURN_VD_OFF) \
@@ -2471,7 +2443,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("steering", "Invert Tilt", OLW_STEERING_INVERT_TILT_D, OLW_STEERING_INVERT_TILT_V_ON, OLW_STEERING_INVERT_TILT_VD_ON) \
     X("steering", "Wall Zoom", OLW_STEERING_WALL_ZOOM_D, OLW_STEERING_WALL_ZOOM_V_OFF, OLW_STEERING_WALL_ZOOM_VD_OFF) \
     X("steering", "Wall Zoom", OLW_STEERING_WALL_ZOOM_D, OLW_STEERING_WALL_ZOOM_V_ON, OLW_STEERING_WALL_ZOOM_VD_ON) \
-    X("room302", "Field of View", OLW_ROOM302_FIELD_OF_VIEW_D, OLW_ROOM302_FIELD_OF_VIEW_V_DEFAULT, OLW_ROOM302_FIELD_OF_VIEW_VD_DEFAULT) \
     X("room302", "Look Down", OLW_ROOM302_LOOK_DOWN_D, OLW_ROOM302_LOOK_DOWN_V_GAME, OLW_ROOM302_LOOK_DOWN_VD_GAME) \
     X("room302", "Look Up", OLW_ROOM302_LOOK_UP_D, OLW_ROOM302_LOOK_UP_V_GAME, OLW_ROOM302_LOOK_UP_VD_GAME) \
     X("room302", "Look Smoothing", OLW_ROOM302_LOOK_SMOOTHING_D, OLW_ROOM302_LOOK_SMOOTHING_V_OFF, OLW_ROOM302_LOOK_SMOOTHING_VD_OFF) \
@@ -2483,8 +2454,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("room302", "Turn or Strafe", OLW_ROOM302_TURN_OR_STRAFE_D, OLW_ROOM302_TURN_OR_STRAFE_V_TURN, OLW_ROOM302_TURN_OR_STRAFE_VD_TURN) \
     X("room302", "Turn or Strafe", OLW_ROOM302_TURN_OR_STRAFE_D, OLW_ROOM302_TURN_OR_STRAFE_V_STRAFE, OLW_ROOM302_TURN_OR_STRAFE_VD_STRAFE) \
     X("room302", "Walk Speed", OLW_ROOM302_WALK_SPEED_D, OLW_ROOM302_WALK_SPEED_V_GAME, OLW_ROOM302_WALK_SPEED_VD_GAME) \
-    X("henrybody", "First Person Body", OLW_HENRYBODY_FIRST_PERSON_BODY_D, OLW_HENRYBODY_FIRST_PERSON_BODY_V_OFF, OLW_HENRYBODY_FIRST_PERSON_BODY_VD_OFF) \
-    X("henrybody", "First Person Body", OLW_HENRYBODY_FIRST_PERSON_BODY_D, OLW_HENRYBODY_FIRST_PERSON_BODY_V_ON, OLW_HENRYBODY_FIRST_PERSON_BODY_VD_ON) \
+    X("henrybody", "Show Body", OLW_HENRYBODY_SHOW_BODY_D, OLW_HENRYBODY_SHOW_BODY_V_OFF, OLW_HENRYBODY_SHOW_BODY_VD_OFF) \
+    X("henrybody", "Show Body", OLW_HENRYBODY_SHOW_BODY_D, OLW_HENRYBODY_SHOW_BODY_V_ON, OLW_HENRYBODY_SHOW_BODY_VD_ON) \
     X("henrybody", "Hide Head", OLW_HENRYBODY_HIDE_HEAD_D, OLW_HENRYBODY_HIDE_HEAD_V_OFF, OLW_HENRYBODY_HIDE_HEAD_VD_OFF) \
     X("henrybody", "Hide Head", OLW_HENRYBODY_HIDE_HEAD_D, OLW_HENRYBODY_HIDE_HEAD_V_ON, OLW_HENRYBODY_HIDE_HEAD_VD_ON) \
     X("henrybody", "Eye Height", OLW_HENRYBODY_EYE_HEIGHT_D, OLW_HENRYBODY_EYE_HEIGHT_V_GAME, OLW_HENRYBODY_EYE_HEIGHT_VD_GAME) \
@@ -2513,13 +2484,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("subtitles", "Size", OLW_SUBTITLES_SIZE_D, OLW_SUBTITLES_SIZE_V_LARGE, OLW_SUBTITLES_SIZE_VD_LARGE) \
     X("subtitles", "Size", OLW_SUBTITLES_SIZE_D, OLW_SUBTITLES_SIZE_V_HUGE, OLW_SUBTITLES_SIZE_VD_HUGE) \
     X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_D, OLW_SUBTITLES_COLOUR_V_WHITE, OLW_SUBTITLES_COLOUR_VD_WHITE) \
-    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_D, OLW_SUBTITLES_COLOUR_V_YELLOW, OLW_SUBTITLES_COLOUR_VD_YELLOW) \
-    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_D, OLW_SUBTITLES_COLOUR_V_CYAN, OLW_SUBTITLES_COLOUR_VD_CYAN) \
-    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_D, OLW_SUBTITLES_COLOUR_V_GREEN, OLW_SUBTITLES_COLOUR_VD_GREEN) \
-    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_D, OLW_SUBTITLES_COLOUR_V_RED, OLW_SUBTITLES_COLOUR_VD_RED) \
-    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_D, OLW_SUBTITLES_COLOUR_V_PINK, OLW_SUBTITLES_COLOUR_VD_PINK) \
-    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_D, OLW_SUBTITLES_COLOUR_V_ORANGE, OLW_SUBTITLES_COLOUR_VD_ORANGE) \
-    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_D, OLW_SUBTITLES_COLOUR_V_AMBER, OLW_SUBTITLES_COLOUR_VD_AMBER) \
     X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_D, OLW_SUBTITLES_COLOUR_V_ICE_BLUE, OLW_SUBTITLES_COLOUR_VD_ICE_BLUE) \
     X("subtitles", "Edge", OLW_SUBTITLES_EDGE_D, OLW_SUBTITLES_EDGE_V_SHADOW, OLW_SUBTITLES_EDGE_VD_SHADOW) \
     X("subtitles", "Edge", OLW_SUBTITLES_EDGE_D, OLW_SUBTITLES_EDGE_V_NONE, OLW_SUBTITLES_EDGE_VD_NONE) \
@@ -2621,25 +2585,12 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, OLW_GRAIN_GRAIN_COLOUR_V_STOCK, OLW_GRAIN_GRAIN_COLOUR_VD_STOCK) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, OLW_GRAIN_GRAIN_COLOUR_V_MONO, OLW_GRAIN_GRAIN_COLOUR_VD_MONO) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, OLW_GRAIN_GRAIN_COLOUR_V_FULL_COLOUR, OLW_GRAIN_GRAIN_COLOUR_VD_FULL_COLOUR) \
-    X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, OLW_GRAIN_GRAIN_COLOUR_V_RED, OLW_GRAIN_GRAIN_COLOUR_VD_RED) \
-    X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, OLW_GRAIN_GRAIN_COLOUR_V_GREEN, OLW_GRAIN_GRAIN_COLOUR_VD_GREEN) \
-    X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, OLW_GRAIN_GRAIN_COLOUR_V_BLUE, OLW_GRAIN_GRAIN_COLOUR_VD_BLUE) \
-    X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, OLW_GRAIN_GRAIN_COLOUR_V_AMBER, OLW_GRAIN_GRAIN_COLOUR_VD_AMBER) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_D, OLW_GRAIN_GRAIN_COLOUR_V_SEPIA, OLW_GRAIN_GRAIN_COLOUR_VD_SEPIA) \
     X("shadows", "Shadows", OLW_SHADOWS_SHADOWS_D, OLW_SHADOWS_SHADOWS_V_OFF, OLW_SHADOWS_SHADOWS_VD_OFF) \
     X("shadows", "Shadows", OLW_SHADOWS_SHADOWS_D, OLW_SHADOWS_SHADOWS_V_ON, OLW_SHADOWS_SHADOWS_VD_ON) \
     X("shadows", "Edge", OLW_SHADOWS_EDGE_D, OLW_SHADOWS_EDGE_V_STOCK, OLW_SHADOWS_EDGE_VD_STOCK) \
     X("shadows", "Edge", OLW_SHADOWS_EDGE_D, OLW_SHADOWS_EDGE_V_SOFT, OLW_SHADOWS_EDGE_VD_SOFT) \
     X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_D, OLW_GAMEPLAY_BLOOD_COLOUR_V_RED, OLW_GAMEPLAY_BLOOD_COLOUR_VD_RED) \
-    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_D, OLW_GAMEPLAY_BLOOD_COLOUR_V_GREEN, OLW_GAMEPLAY_BLOOD_COLOUR_VD_GREEN) \
-    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_D, OLW_GAMEPLAY_BLOOD_COLOUR_V_PURPLE, OLW_GAMEPLAY_BLOOD_COLOUR_VD_PURPLE) \
-    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_D, OLW_GAMEPLAY_BLOOD_COLOUR_V_YELLOW, OLW_GAMEPLAY_BLOOD_COLOUR_VD_YELLOW) \
-    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_D, OLW_GAMEPLAY_BLOOD_COLOUR_V_ORANGE, OLW_GAMEPLAY_BLOOD_COLOUR_VD_ORANGE) \
-    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_D, OLW_GAMEPLAY_BLOOD_COLOUR_V_PINK, OLW_GAMEPLAY_BLOOD_COLOUR_VD_PINK) \
-    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_D, OLW_GAMEPLAY_BLOOD_COLOUR_V_BLUE, OLW_GAMEPLAY_BLOOD_COLOUR_VD_BLUE) \
-    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_D, OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN, OLW_GAMEPLAY_BLOOD_COLOUR_VD_CYAN) \
-    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_D, OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE, OLW_GAMEPLAY_BLOOD_COLOUR_VD_WHITE) \
-    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_D, OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK, OLW_GAMEPLAY_BLOOD_COLOUR_VD_BLACK) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_NORMAL, OLW_PLAYER_MOVE_SPEED_VD_NORMAL) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_X1_25, OLW_PLAYER_MOVE_SPEED_VD_X1_25) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_X1_5, OLW_PLAYER_MOVE_SPEED_VD_X1_5) \
@@ -2648,10 +2599,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("player", "Regeneration", OLW_PLAYER_REGENERATION_D, OLW_PLAYER_REGENERATION_V_X1, OLW_PLAYER_REGENERATION_VD_X1) \
     X("player", "Regeneration", OLW_PLAYER_REGENERATION_D, OLW_PLAYER_REGENERATION_V_X1_25, OLW_PLAYER_REGENERATION_VD_X1_25) \
     X("player", "Regeneration", OLW_PLAYER_REGENERATION_D, OLW_PLAYER_REGENERATION_V_X2, OLW_PLAYER_REGENERATION_VD_X2) \
-    X("player", "Medallion", OLW_PLAYER_MEDALLION_D, OLW_PLAYER_MEDALLION_V_NORMAL, OLW_PLAYER_MEDALLION_VD_NORMAL) \
-    X("player", "Medallion", OLW_PLAYER_MEDALLION_D, OLW_PLAYER_MEDALLION_V_X2, OLW_PLAYER_MEDALLION_VD_X2) \
-    X("player", "Medallion", OLW_PLAYER_MEDALLION_D, OLW_PLAYER_MEDALLION_V_X3, OLW_PLAYER_MEDALLION_VD_X3) \
-    X("player", "Medallion", OLW_PLAYER_MEDALLION_D, OLW_PLAYER_MEDALLION_V_X4, OLW_PLAYER_MEDALLION_VD_X4) \
     X("player", "Grab Escape", OLW_PLAYER_GRAB_ESCAPE_D, OLW_PLAYER_GRAB_ESCAPE_V_STOCK, OLW_PLAYER_GRAB_ESCAPE_VD_STOCK) \
     X("player", "Grab Escape", OLW_PLAYER_GRAB_ESCAPE_D, OLW_PLAYER_GRAB_ESCAPE_V_QUICK, OLW_PLAYER_GRAB_ESCAPE_VD_QUICK) \
     X("player", "Grab Escape", OLW_PLAYER_GRAB_ESCAPE_D, OLW_PLAYER_GRAB_ESCAPE_V_INSTANT, OLW_PLAYER_GRAB_ESCAPE_VD_INSTANT) \
@@ -2685,6 +2632,10 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("items", "Supply Drops", OLW_ITEMS_SUPPLY_DROPS_D, OLW_ITEMS_SUPPLY_DROPS_V_RARE, OLW_ITEMS_SUPPLY_DROPS_VD_RARE) \
     X("items", "Supply Drops", OLW_ITEMS_SUPPLY_DROPS_D, OLW_ITEMS_SUPPLY_DROPS_V_NORMAL, OLW_ITEMS_SUPPLY_DROPS_VD_NORMAL) \
     X("items", "Supply Drops", OLW_ITEMS_SUPPLY_DROPS_D, OLW_ITEMS_SUPPLY_DROPS_V_ABUNDANT, OLW_ITEMS_SUPPLY_DROPS_VD_ABUNDANT) \
+    X("items", "Medallion", OLW_ITEMS_MEDALLION_D, OLW_ITEMS_MEDALLION_V_NORMAL, OLW_ITEMS_MEDALLION_VD_NORMAL) \
+    X("items", "Medallion", OLW_ITEMS_MEDALLION_D, OLW_ITEMS_MEDALLION_V_X2, OLW_ITEMS_MEDALLION_VD_X2) \
+    X("items", "Medallion", OLW_ITEMS_MEDALLION_D, OLW_ITEMS_MEDALLION_V_X3, OLW_ITEMS_MEDALLION_VD_X3) \
+    X("items", "Medallion", OLW_ITEMS_MEDALLION_D, OLW_ITEMS_MEDALLION_V_X4, OLW_ITEMS_MEDALLION_VD_X4) \
     X("enemies", "Extra Enemies", OLW_ENEMIES_EXTRA_ENEMIES_D, OLW_ENEMIES_EXTRA_ENEMIES_V_OFF, OLW_ENEMIES_EXTRA_ENEMIES_VD_OFF) \
     X("enemies", "Extra Enemies", OLW_ENEMIES_EXTRA_ENEMIES_D, OLW_ENEMIES_EXTRA_ENEMIES_V_X2, OLW_ENEMIES_EXTRA_ENEMIES_VD_X2) \
     X("enemies", "Extra Enemies", OLW_ENEMIES_EXTRA_ENEMIES_D, OLW_ENEMIES_EXTRA_ENEMIES_V_X3, OLW_ENEMIES_EXTRA_ENEMIES_VD_X3) \
@@ -2717,18 +2668,18 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("powers", "Echo Count", OLW_POWERS_ECHO_COUNT_D, OLW_POWERS_ECHO_COUNT_V_3, OLW_POWERS_ECHO_COUNT_VD_3) \
     X("powers", "Ghost Teleport", OLW_POWERS_GHOST_TELEPORT_D, OLW_POWERS_GHOST_TELEPORT_V_OFF, OLW_POWERS_GHOST_TELEPORT_VD_OFF) \
     X("powers", "Ghost Teleport", OLW_POWERS_GHOST_TELEPORT_D, OLW_POWERS_GHOST_TELEPORT_V_ON, OLW_POWERS_GHOST_TELEPORT_VD_ON) \
-    X("powers", "Spirit Key", OLW_POWERS_SPIRIT_KEY_D, OLW_POWERS_SPIRIT_KEY_V_OFF, OLW_POWERS_SPIRIT_KEY_VD_OFF) \
-    X("powers", "Spirit Key", OLW_POWERS_SPIRIT_KEY_D, OLW_POWERS_SPIRIT_KEY_V_ON, OLW_POWERS_SPIRIT_KEY_VD_ON) \
-    X("powers", "Spirit Duration", OLW_POWERS_SPIRIT_DURATION_D, OLW_POWERS_SPIRIT_DURATION_V_OFF, OLW_POWERS_SPIRIT_DURATION_VD_OFF) \
-    X("powers", "Spirit Duration", OLW_POWERS_SPIRIT_DURATION_D, OLW_POWERS_SPIRIT_DURATION_V_10_S, OLW_POWERS_SPIRIT_DURATION_VD_10_S) \
-    X("powers", "Spirit Duration", OLW_POWERS_SPIRIT_DURATION_D, OLW_POWERS_SPIRIT_DURATION_V_20_S, OLW_POWERS_SPIRIT_DURATION_VD_20_S) \
-    X("powers", "Spirit Duration", OLW_POWERS_SPIRIT_DURATION_D, OLW_POWERS_SPIRIT_DURATION_V_30_S, OLW_POWERS_SPIRIT_DURATION_VD_30_S) \
-    X("powers", "Spirit Duration", OLW_POWERS_SPIRIT_DURATION_D, OLW_POWERS_SPIRIT_DURATION_V_60_S, OLW_POWERS_SPIRIT_DURATION_VD_60_S) \
-    X("powers", "Spirit Cooldown", OLW_POWERS_SPIRIT_COOLDOWN_D, OLW_POWERS_SPIRIT_COOLDOWN_V_OFF, OLW_POWERS_SPIRIT_COOLDOWN_VD_OFF) \
-    X("powers", "Spirit Cooldown", OLW_POWERS_SPIRIT_COOLDOWN_D, OLW_POWERS_SPIRIT_COOLDOWN_V_5_S, OLW_POWERS_SPIRIT_COOLDOWN_VD_5_S) \
-    X("powers", "Spirit Cooldown", OLW_POWERS_SPIRIT_COOLDOWN_D, OLW_POWERS_SPIRIT_COOLDOWN_V_10_S, OLW_POWERS_SPIRIT_COOLDOWN_VD_10_S) \
-    X("powers", "Spirit Cooldown", OLW_POWERS_SPIRIT_COOLDOWN_D, OLW_POWERS_SPIRIT_COOLDOWN_V_30_S, OLW_POWERS_SPIRIT_COOLDOWN_VD_30_S) \
-    X("powers", "Spirit Cooldown", OLW_POWERS_SPIRIT_COOLDOWN_D, OLW_POWERS_SPIRIT_COOLDOWN_V_60_S, OLW_POWERS_SPIRIT_COOLDOWN_VD_60_S) \
+    X("spiritkey", "Spirit Key", OLW_SPIRITKEY_SPIRIT_KEY_D, OLW_SPIRITKEY_SPIRIT_KEY_V_OFF, OLW_SPIRITKEY_SPIRIT_KEY_VD_OFF) \
+    X("spiritkey", "Spirit Key", OLW_SPIRITKEY_SPIRIT_KEY_D, OLW_SPIRITKEY_SPIRIT_KEY_V_ON, OLW_SPIRITKEY_SPIRIT_KEY_VD_ON) \
+    X("spiritkey", "Duration", OLW_SPIRITKEY_DURATION_D, OLW_SPIRITKEY_DURATION_V_OFF, OLW_SPIRITKEY_DURATION_VD_OFF) \
+    X("spiritkey", "Duration", OLW_SPIRITKEY_DURATION_D, OLW_SPIRITKEY_DURATION_V_10_S, OLW_SPIRITKEY_DURATION_VD_10_S) \
+    X("spiritkey", "Duration", OLW_SPIRITKEY_DURATION_D, OLW_SPIRITKEY_DURATION_V_20_S, OLW_SPIRITKEY_DURATION_VD_20_S) \
+    X("spiritkey", "Duration", OLW_SPIRITKEY_DURATION_D, OLW_SPIRITKEY_DURATION_V_30_S, OLW_SPIRITKEY_DURATION_VD_30_S) \
+    X("spiritkey", "Duration", OLW_SPIRITKEY_DURATION_D, OLW_SPIRITKEY_DURATION_V_60_S, OLW_SPIRITKEY_DURATION_VD_60_S) \
+    X("spiritkey", "Cooldown", OLW_SPIRITKEY_COOLDOWN_D, OLW_SPIRITKEY_COOLDOWN_V_OFF, OLW_SPIRITKEY_COOLDOWN_VD_OFF) \
+    X("spiritkey", "Cooldown", OLW_SPIRITKEY_COOLDOWN_D, OLW_SPIRITKEY_COOLDOWN_V_5_S, OLW_SPIRITKEY_COOLDOWN_VD_5_S) \
+    X("spiritkey", "Cooldown", OLW_SPIRITKEY_COOLDOWN_D, OLW_SPIRITKEY_COOLDOWN_V_10_S, OLW_SPIRITKEY_COOLDOWN_VD_10_S) \
+    X("spiritkey", "Cooldown", OLW_SPIRITKEY_COOLDOWN_D, OLW_SPIRITKEY_COOLDOWN_V_30_S, OLW_SPIRITKEY_COOLDOWN_VD_30_S) \
+    X("spiritkey", "Cooldown", OLW_SPIRITKEY_COOLDOWN_D, OLW_SPIRITKEY_COOLDOWN_V_60_S, OLW_SPIRITKEY_COOLDOWN_VD_60_S) \
     X("rando", "Items", OLW_RANDO_ITEMS_D, OLW_RANDO_ITEMS_V_OFF, OLW_RANDO_ITEMS_VD_OFF) \
     X("rando", "Items", OLW_RANDO_ITEMS_D, OLW_RANDO_ITEMS_V_SHUFFLE, OLW_RANDO_ITEMS_VD_SHUFFLE) \
     X("rando", "Items", OLW_RANDO_ITEMS_D, OLW_RANDO_ITEMS_V_RANDOM, OLW_RANDO_ITEMS_VD_RANDOM) \
@@ -2747,14 +2698,104 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("rando", "Reroll", OLW_RANDO_REROLL_D, OLW_RANDO_REROLL_V_BY_ROOM, OLW_RANDO_REROLL_VD_BY_ROOM) \
     X("rando", "Reroll", OLW_RANDO_REROLL_D, OLW_RANDO_REROLL_V_BY_WORLD, OLW_RANDO_REROLL_VD_BY_WORLD) \
 
+// v3.64 OL364: the named values (page id, row name, the value's screen word, its line or 0) of the rows whose values
+// have lines only in part, in the plan's order, for src\vlines.inc (a stock word by its place) and test\vlines_test.c
+#define OL_PLAN_VALUES(X) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_DEFAULT, OLW_CONTROLS_WORLD_FOV_VD_DEFAULT) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_60, 0) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_65, 0) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_70, 0) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_75, 0) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_80, 0) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_85, 0) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_90, 0) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_95, 0) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_100, 0) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_105, 0) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_110, 0) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_115, 0) \
+    X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_V_120, 0) \
+    X("controls", "Room 302 FOV", OLW_CONTROLS_ROOM_302_FOV_V_DEFAULT, OLW_CONTROLS_ROOM_302_FOV_VD_DEFAULT) \
+    X("controls", "Room 302 FOV", OLW_CONTROLS_ROOM_302_FOV_V_100, 0) \
+    X("controls", "Room 302 FOV", OLW_CONTROLS_ROOM_302_FOV_V_105, 0) \
+    X("controls", "Room 302 FOV", OLW_CONTROLS_ROOM_302_FOV_V_110, 0) \
+    X("controls", "Room 302 FOV", OLW_CONTROLS_ROOM_302_FOV_V_115, 0) \
+    X("controls", "Room 302 FOV", OLW_CONTROLS_ROOM_302_FOV_V_120, 0) \
+    X("room302", "Look Down", OLW_ROOM302_LOOK_DOWN_V_GAME, OLW_ROOM302_LOOK_DOWN_VD_GAME) \
+    X("room302", "Look Down", OLW_ROOM302_LOOK_DOWN_V_60, 0) \
+    X("room302", "Look Down", OLW_ROOM302_LOOK_DOWN_V_65, 0) \
+    X("room302", "Look Down", OLW_ROOM302_LOOK_DOWN_V_70, 0) \
+    X("room302", "Look Down", OLW_ROOM302_LOOK_DOWN_V_75, 0) \
+    X("room302", "Look Down", OLW_ROOM302_LOOK_DOWN_V_80, 0) \
+    X("room302", "Look Down", OLW_ROOM302_LOOK_DOWN_V_85, 0) \
+    X("room302", "Look Up", OLW_ROOM302_LOOK_UP_V_GAME, OLW_ROOM302_LOOK_UP_VD_GAME) \
+    X("room302", "Look Up", OLW_ROOM302_LOOK_UP_V_35, 0) \
+    X("room302", "Look Up", OLW_ROOM302_LOOK_UP_V_45, 0) \
+    X("room302", "Look Up", OLW_ROOM302_LOOK_UP_V_60, 0) \
+    X("room302", "Look Up", OLW_ROOM302_LOOK_UP_V_70, 0) \
+    X("room302", "Look Up", OLW_ROOM302_LOOK_UP_V_80, 0) \
+    X("room302", "Look Up", OLW_ROOM302_LOOK_UP_V_85, 0) \
+    X("room302", "Look Smoothing", OLW_ROOM302_LOOK_SMOOTHING_V_OFF, OLW_ROOM302_LOOK_SMOOTHING_VD_OFF) \
+    X("room302", "Look Smoothing", OLW_ROOM302_LOOK_SMOOTHING_V_0_5, 0) \
+    X("room302", "Look Smoothing", OLW_ROOM302_LOOK_SMOOTHING_V_1, 0) \
+    X("room302", "Look Smoothing", OLW_ROOM302_LOOK_SMOOTHING_V_1_5, 0) \
+    X("room302", "Look Smoothing", OLW_ROOM302_LOOK_SMOOTHING_V_2, 0) \
+    X("room302", "Walk Speed", OLW_ROOM302_WALK_SPEED_V_0_5, 0) \
+    X("room302", "Walk Speed", OLW_ROOM302_WALK_SPEED_V_0_65, 0) \
+    X("room302", "Walk Speed", OLW_ROOM302_WALK_SPEED_V_GAME, OLW_ROOM302_WALK_SPEED_VD_GAME) \
+    X("room302", "Walk Speed", OLW_ROOM302_WALK_SPEED_V_1_2, 0) \
+    X("henrybody", "Eye Height", OLW_HENRYBODY_EYE_HEIGHT_V_GAME, OLW_HENRYBODY_EYE_HEIGHT_VD_GAME) \
+    X("henrybody", "Eye Height", OLW_HENRYBODY_EYE_HEIGHT_V_312, 0) \
+    X("henrybody", "Eye Height", OLW_HENRYBODY_EYE_HEIGHT_V_322, 0) \
+    X("henrybody", "Eye Height", OLW_HENRYBODY_EYE_HEIGHT_V_332, 0) \
+    X("henrybody", "Eye Height", OLW_HENRYBODY_EYE_HEIGHT_V_342, 0) \
+    X("henrybody", "Eye Height", OLW_HENRYBODY_EYE_HEIGHT_V_352, 0) \
+    X("henrybody", "Near Clip", OLW_HENRYBODY_NEAR_CLIP_V_GAME, OLW_HENRYBODY_NEAR_CLIP_VD_GAME) \
+    X("henrybody", "Near Clip", OLW_HENRYBODY_NEAR_CLIP_V_4, 0) \
+    X("henrybody", "Near Clip", OLW_HENRYBODY_NEAR_CLIP_V_8, 0) \
+    X("henrybody", "Near Clip", OLW_HENRYBODY_NEAR_CLIP_V_12, 0) \
+    X("henrybody", "Near Clip", OLW_HENRYBODY_NEAR_CLIP_V_20, 0) \
+    X("henrybody", "Near Clip", OLW_HENRYBODY_NEAR_CLIP_V_30, 0) \
+    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_V_WHITE, OLW_SUBTITLES_COLOUR_VD_WHITE) \
+    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_V_YELLOW, 0) \
+    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_V_CYAN, 0) \
+    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_V_GREEN, 0) \
+    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_V_RED, 0) \
+    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_V_PINK, 0) \
+    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_V_ORANGE, 0) \
+    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_V_AMBER, 0) \
+    X("subtitles", "Colour", OLW_SUBTITLES_COLOUR_V_ICE_BLUE, OLW_SUBTITLES_COLOUR_VD_ICE_BLUE) \
+    X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_V_100, OLW_SOUND_STEREO_WIDTH_VD_100) \
+    X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_V_90, 0) \
+    X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_V_0, 0) \
+    X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_STOCK, OLW_GRAIN_GRAIN_COLOUR_VD_STOCK) \
+    X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_MONO, OLW_GRAIN_GRAIN_COLOUR_VD_MONO) \
+    X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_FULL_COLOUR, OLW_GRAIN_GRAIN_COLOUR_VD_FULL_COLOUR) \
+    X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_RED, 0) \
+    X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_GREEN, 0) \
+    X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_BLUE, 0) \
+    X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_AMBER, 0) \
+    X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_SEPIA, OLW_GRAIN_GRAIN_COLOUR_VD_SEPIA) \
+    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_RED, OLW_GAMEPLAY_BLOOD_COLOUR_VD_RED) \
+    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_GREEN, 0) \
+    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_PURPLE, 0) \
+    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_YELLOW, 0) \
+    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_ORANGE, 0) \
+    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_PINK, 0) \
+    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_BLUE, 0) \
+    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN, 0) \
+    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE, 0) \
+    X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK, 0) \
+
 static const OlMapEntry kOlMap[] = {
+    { OLM_DISPLAY_MONITOR, "Display 5", "Fifth" },
     { OLM_DISPLAY_CUT_SCENE_VIEW, "Vanilla", "No Bars" },
     { OLM_DISPLAY_CUT_SCENE_VIEW, "Wide", "Black Bars" },
-    { OLM_DISPLAY_WIDE_SIDES, "WideArt", "Wide Art" },
+    { OLM_DISPLAY_MENU_SIDES, "WideArt", "Wide Art" },
     { OLM_CONTROLS_DEFAULT_SPEED, "0", "Walk" },
     { OLM_CONTROLS_DEFAULT_SPEED, "1", "Run" },
-    { OLM_CAMERA_CAMERA, "0", "Game" },
-    { OLM_CAMERA_CAMERA, "1", "Shoulder" },
+    { OLM_CAMERA_CAMERA_MODE, "0", "Game" },
+    { OLM_CAMERA_CAMERA_MODE, "1", "Shoulder" },
     { OLM_ROOM302_INVERT_LOOK, "Normal", "Off" },
     { OLM_ROOM302_INVERT_LOOK, "Reverse", "On" },
     { OLM_ROOM302_HEAD_BOB, "On", "Full" },
@@ -2801,14 +2842,14 @@ static const OlMapEntry kOlMap[] = {
     { OLM_ENEMIES_REVEAL_METHOD, "Fade + Portal", "Portal" },
     { OLM_POWERS_ECHO_DOUBLES, "Shadow Copy", "Copy" },
     { OLM_POWERS_ECHO_DOUBLES, "Shadow Cast", "Cast" },
-    { OLM_POWERS_SPIRIT_DURATION, "10", "10 s" },
-    { OLM_POWERS_SPIRIT_DURATION, "20", "20 s" },
-    { OLM_POWERS_SPIRIT_DURATION, "30", "30 s" },
-    { OLM_POWERS_SPIRIT_DURATION, "60", "60 s" },
-    { OLM_POWERS_SPIRIT_COOLDOWN, "5", "5 s" },
-    { OLM_POWERS_SPIRIT_COOLDOWN, "10", "10 s" },
-    { OLM_POWERS_SPIRIT_COOLDOWN, "30", "30 s" },
-    { OLM_POWERS_SPIRIT_COOLDOWN, "60", "60 s" },
+    { OLM_SPIRITKEY_DURATION, "10", "10 s" },
+    { OLM_SPIRITKEY_DURATION, "20", "20 s" },
+    { OLM_SPIRITKEY_DURATION, "30", "30 s" },
+    { OLM_SPIRITKEY_DURATION, "60", "60 s" },
+    { OLM_SPIRITKEY_COOLDOWN, "5", "5 s" },
+    { OLM_SPIRITKEY_COOLDOWN, "10", "10 s" },
+    { OLM_SPIRITKEY_COOLDOWN, "30", "30 s" },
+    { OLM_SPIRITKEY_COOLDOWN, "60", "60 s" },
 };
 #define OL_MAP_N ((int)(sizeof kOlMap / sizeof kOlMap[0]))
 static int OlSame(const char *a, const char *b)  // case-blind, as the ini reads (GetPrivateProfileString + _stricmp)

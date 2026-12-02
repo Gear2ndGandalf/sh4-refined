@@ -37,6 +37,7 @@ static int RmStashGet(const void *dst, unsigned id, EfKrS *out);  // rzmon.inc (
 static int RmKeptBack(const unsigned char *rec, int type, int variant, int stockType, int stockVariant, const char **why);
 static void PcpMgrSave(const void *dst);  // v3.62 EN362: pincopy.inc (included after this file)
 static void PcpMgrLoad(const void *src);  // v3.62 EN362
+static void PcpLedgerPin(EnmCw *c);  // v3.64 CP364: pincopy.inc (QA 19: a ledger copy pinned at the save comes back pinned)
 static int g_efKrBack, g_efKrAll, g_efKrSaid;  // v3.59 EN359: this load's kept records put back / kept; said at the restore
 #define MSG_EF0 (MSG_V50 + 16)  // v3.50 EF350: this worker's ids (BRIEF_COMMON: V50 + 16 .. 31)
 enum { EFM_L, EFM_V0, EFM_D0 = EFM_V0 + EF_PURSUIT_N, EFM_NA = EFM_D0 + EF_PURSUIT_N, EFM_N };
@@ -495,6 +496,7 @@ static void EfRestoreAtLoad(int room)
         }
         EnmCwPut(&g_enmCw, c->key, c->cid, c->room, c->type, c->variant, c->rec);
         if ((e = EnmCwFind(&g_enmCw, c->key)) != NULL) e->clock = g_enmClock - (_finite(c->age) && c->age > 0.0f ? c->age : 0.0f);
+        if (e) PcpLedgerPin(e);  // v3.64 CP364 (QA 19): pinned in its room at the save: the save's pinned record (pincopy.inc)
         if (c->room == room) EcRestoredNote(c->cid);  // v3.60 EF360: here when you saved: made at its record's spot
         ++nCw;
     }

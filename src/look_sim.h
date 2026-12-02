@@ -27,7 +27,7 @@ static const char *const kLkReason[LKR_N] = {
     "Needs " OLW_POWERS_ECHO_DOUBLES_L " on.",  // Echo Count
     "Needs a " OLW_SOUND_SOUND_MODE_L " other than " OLW_SOUND_SOUND_MODE_V_MONO ".",  // Stereo Width (Stereo, Headphones or Surround)
     "Needs " OLW_L_SHADOWS " on.",  // Shadows > Edge / Darkness (Shadows = the stock Realtime Shadow, cfg+0x19)
-    "Needs the " OLW_CAMERA_CAMERA_V_SHOULDER " camera.",  // the camera's settings (Camera = Game)
+    "Needs the " OLW_CAMERA_CAMERA_MODE_V_SHOULDER " camera.",  // the camera's settings (Camera = Game)  // v3.64 OL364
     "Needs " OLW_STEERING_WALL_ZOOM_L " on.",  // Wall Margin
     "Needs a " OLW_EFFECTS_FILTER_L " other than " OLW_EFFECTS_FILTER_V_NONE ".",  // v3.58 PV358: Filter Strength (Filter None)
     // v3.53 MERGE: the same seven texts as w3 OL2 wrote, now from w2's names

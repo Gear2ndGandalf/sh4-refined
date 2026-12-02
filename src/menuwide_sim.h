@@ -228,5 +228,9 @@ static int MwSidesMigrates(int marker, int sides) { return marker < MW_SIDES_MAR
 // v3.63 WA363: where the move goes: MenuSides to the new default WideArt (the row's Wide Art), CutsceneSides to Black
 // (cut-scenes are live pictures: never Wide Art, the user's v3.60 rule and REPORT stage 4).
 static int MwSidesMigrateTo(int menu) { return menu ? MW_SIDES_WIDEART : MW_SIDES_BLACK; }
+// v3.64 WS364 (USER_FEEDBACK_v3633 issue 1): black strips drawn beside the backdrop (MenuSides Black, or WideArt for a
+// picture without its art) arm the 4:3 clip for the rest of the frame, as Wide Art does, so the Options page slide does
+// not show over them. Ambient (v3.62's hidden look) stays as it was: no clip.
+static int MwSidesClipArms(int sides) { return sides == MW_SIDES_BLACK || sides == MW_SIDES_WIDEART; }
 
 #endif

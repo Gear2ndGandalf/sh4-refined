@@ -176,6 +176,48 @@ static void PcpOrphansAtLoad(int room)
              "pin)", stage, room, made, kept, dropped);
 }
 
+// ---------------------------------------------------------------- v3.64 CP364 (QA 19): the copies that followed you, at a load
+// (pincopy_sim.h (5)) enmfollow.inc EfRestoreAtLoad, right after a ledger entry is put back (PcpRestoreAtLoad ran earlier in
+// the same room load: the store holds the save's pinned records): a copy of the ledger that lay pinned in its room at the save
+// takes that pinned record, so EnmReplayCopyWanderers makes it pinned (it made it standing from the record it came in with)
+static int g_cpTook, g_cpNoPin, g_cpNoRec;  // this session: ledger copies given their pinned record / left without a pin / not made (records)
+static void PcpLedgerPin(EnmCw *c)
+{
+    const int stage = ENM_STAGE;
+    EnmSnap *e;
+    int v;
+    if (!c || !g_pcpOn || !g_cpLoadOn || !g_enmSnapAny) return;
+    e = EnmSnapFind(&g_enmSnap, c->key);
+    if (!e) return;
+    v = PcpLedgerPinVerdict(1, c->key, c->cid, c->type, c->room, c->rec, 1, e->key, e->room, e->rec, EnmPinHeld(c->cid, stage, c->room));
+    if (v == PCP_LP_TAKE) {
+        memcpy(c->rec, e->rec, ENM_REC_SIZE);
+        c->clock = e->clock;  // (the record is the save's: it has aged since the load only)
+        ++g_cpTook;
+        if (LogQuota(&g_pcpQuota, 300))
+            Log("enemies: pinned copies: copy %08X (type %02X v%d, of room %d) that followed you lay pinned by its Sword in room %d:%d "
+                "at the save: it comes back pinned there (its pinned record from the save's pin store, not the follow ledger's "
+                "standing one)", c->cid, c->type, (signed char)e->rec[0x33], EnmCopyRoomOf(c->cid), stage, c->room);
+    } else if (v == PCP_LP_NOPIN) {
+        ++g_cpNoPin;
+        if (LogQuota(&g_pcpQuota, 300))
+            Log("enemies: pinned copies: copy %08X (type %02X v%d) that followed you lay pinned in room %d:%d at the save, but %s: it "
+                "comes back standing there", c->cid, c->type, (signed char)e->rec[0x33], stage, c->room, PcpNoPinWhy());
+    }
+}
+// enemies.inc EnmReplayCopyWanderers: a pinned copy of the ledger with no free record slot for its restore (pincopy_sim.h
+// PcpPinWaitsForRecord): not made now (it would stand at full HP beside its Sword). 1 = not now (said, bounded)
+static int PcpWaitsHere(int gcm, int st, unsigned cid, int type, int variant, int stage, int room)
+{
+    if (!PcpPinWaitsForRecord(g_pcpOn && g_cpLoadOn, gcm, st, PcpFreeRecord())) return 0;
+    ++g_cpNoRec;
+    if (LogQuota(&g_pcpQuota, 300))
+        Log("enemies: pinned copies: ghost copy %08X (type %02X v%d) is not made in room %d:%d now: all 64 enemy records are in use "
+            "(the game's limit; its pinned restore needs one for a moment): it stays in the ledger with its Sword for a later "
+            "visit", cid, type, variant, stage, room);
+    return 1;
+}
+
 // ---------------------------------------------------------------- the side file (game thread only)
 static int PcpStoreCount(void)
 {
@@ -441,6 +483,7 @@ static void PcpInstall(void)
     static const DWORD kRows[5] = { 0x4AD2A0, 0x4B2D10, 0x47DFD0, 0x478670, 0x4B9A10 };
     int i;
     if (!g_iniFallback) g_pcpOn = GetPrivateProfileIntA("Gameplay", "PinnedCopiesStay", 1, g_iniPath) != 0;  // (hidden)
+    if (!g_iniFallback) g_cpLoadOn = GetPrivateProfileIntA("Gameplay", "PinnedCopiesLoad", 1, g_iniPath) != 0;  // v3.64 CP364 (hidden)
     sprintf_s(g_pcpPath, sizeof g_pcpPath, "%ssave\\SH4Refined_pins.dat", g_dir);
     sprintf_s(g_pcpTmp, sizeof g_pcpTmp, "%ssave\\SH4Refined_pins.tmp", g_dir);
     g_pcpWriterOk = SiteOk(&kWriter);
@@ -454,6 +497,10 @@ static void PcpInstall(void)
         "without its original, across a world change and a save's load (side file %s%s; [Gameplay] PinnedCopiesStay=1)",
         g_efSiteOn ? g_pcpPath : "NONE: the save sites are not in", g_pcpWriterOk ? "" : "; 004638E0 differs from the GOG v7 exe: the "
         "copies pinned in the room you save in are not kept with the save");
+    Log("enemies: pinned copies (v3.64): %s", g_cpLoadOn  // v3.64 CP364
+        ? "a copy that followed you and lay pinned at a save comes back pinned after its load (the save's pinned record on its "
+          "ledger entry); a pinned copy is not made standing while all 64 enemy records are in use ([Gameplay] PinnedCopiesLoad=1)"
+        : "off ([Gameplay] PinnedCopiesLoad=0): a copy that followed you comes back from the ledger's record after a load (v3.63.3)");
 }
 static void PcpSessionLine(void)  // the enemies' session end line
 {
@@ -462,4 +509,8 @@ static void PcpSessionLine(void)  // the enemies' session end line
         "said why), %d not made at home (pinned elsewhere); world changes: %d kept, %d dropped; saves: %d kept %d pinned cop(ies), "
         "%d could not be kept; loads: %d put back %d, %d without an entry", g_pcpMade, g_pcpKept, g_pcpDropped, g_pcpAway, g_pcpWorldKept,
         g_pcpWorldDropped, g_pcpSaves, g_pcpSavedRecs, g_pcpSaveMiss, g_pcpLoads, g_pcpLoadRecs, g_pcpLoadNone);
+    if (g_cpLoadOn)  // v3.64 CP364
+        Log("enemies: pinned copies session (v3.64): copies that followed you: %d given their pinned record at a load, %d left "
+            "standing (their Sword's pin not in the loaded game); %d not made while all 64 enemy records were in use", g_cpTook,
+            g_cpNoPin, g_cpNoRec);
 }

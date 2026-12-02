@@ -590,12 +590,12 @@ static int __cdecl WsSidesDesc(void)
 }
 static int WsSidesFillRow(DWORD *t, int n)
 {
-    Encode(g_txtWsS[WSS_L], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_L);  // v3.62 MERGE: Wide Sides (was Cut-scene Sides)
-    Encode(g_txtWsS[WSS_V0], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART);  // v3.63 WA363: Wide Art (was Ambient)
-    Encode(g_txtWsS[WSS_V1], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_V_BLACK);
-    Encode(g_txtWsS[WSS_D0], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_VD_WIDE_ART);  // v3.63 WA363
-    Encode(g_txtWsS[WSS_D1], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_VD_BLACK);
-    Encode(g_txtWsS[WSS_GREY], sizeof g_txtWsS[0], OLW_DISPLAY_WIDE_SIDES_GREY);
+    Encode(g_txtWsS[WSS_L], sizeof g_txtWsS[0], OLW_DISPLAY_MENU_SIDES_L);  // v3.62 MERGE: Wide Sides (was Cut-scene Sides)  // v3.64 OL364
+    Encode(g_txtWsS[WSS_V0], sizeof g_txtWsS[0], OLW_DISPLAY_MENU_SIDES_V_WIDE_ART);  // v3.63 WA363: Wide Art (was Ambient)  // v3.64 OL364
+    Encode(g_txtWsS[WSS_V1], sizeof g_txtWsS[0], OLW_DISPLAY_MENU_SIDES_V_BLACK);  // v3.64 OL364
+    Encode(g_txtWsS[WSS_D0], sizeof g_txtWsS[0], OLW_DISPLAY_MENU_SIDES_VD_WIDE_ART);  // v3.63 WA363  // v3.64 OL364
+    Encode(g_txtWsS[WSS_D1], sizeof g_txtWsS[0], OLW_DISPLAY_MENU_SIDES_VD_BLACK);  // v3.64 OL364
+    Encode(g_txtWsS[WSS_GREY], sizeof g_txtWsS[0], OLW_DISPLAY_MENU_SIDES_GREY);  // v3.64 OL364
     Encode(g_txtWsS[WSS_NA], sizeof g_txtWsS[0], OLW_NA_GAME);
     g_wsSidesIds[0] = MSG_V62 + WSS_V0;  // v3.63 WA363: row value 0 = Wide Art (was WS_SIDES_AMBIENT)
     g_wsSidesIds[1] = MSG_V62 + WSS_V1;  // row value 1 = Black

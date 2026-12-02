@@ -883,12 +883,12 @@ static int HyPresRows(DWORD *t, int n)
     static const void *const kIn[HYK_N] = { HyIn0, HyIn1, HyIn2, HyIn3, HyIn4, HyIn5 };
     static const void *const kGet[HYK_N] = { HyGet0, HyGet1, HyGet2, HyGet3, HyGet4, HyGet5 };
     static const void *const kDesc[HYK_N] = { HyDesc0, HyDesc1, HyDesc2, HyDesc3, HyDesc4, HyDesc5 };
-    static const char *const kLabel[HYK_N] = { OLW_HENRYBODY_FIRST_PERSON_BODY_L, OLW_HENRYBODY_HIDE_HEAD_L, OLW_HENRYBODY_EYE_HEIGHT_L,
+    static const char *const kLabel[HYK_N] = { OLW_HENRYBODY_SHOW_BODY_L, OLW_HENRYBODY_HIDE_HEAD_L, OLW_HENRYBODY_EYE_HEIGHT_L,  // v3.64 OL364
                                                OLW_HENRYBODY_CAMERA_AHEAD_L, OLW_HENRYBODY_BODY_DOWN_L, OLW_HENRYBODY_NEAR_CLIP_L };
-    static const char *const kDescT[HYK_N] = { OLW_HENRYBODY_FIRST_PERSON_BODY_D, OLW_HENRYBODY_HIDE_HEAD_D, OLW_HENRYBODY_EYE_HEIGHT_D,
+    static const char *const kDescT[HYK_N] = { OLW_HENRYBODY_SHOW_BODY_D, OLW_HENRYBODY_HIDE_HEAD_D, OLW_HENRYBODY_EYE_HEIGHT_D,  // v3.64 OL364
                                                OLW_HENRYBODY_CAMERA_AHEAD_D, OLW_HENRYBODY_BODY_DOWN_D, OLW_HENRYBODY_NEAR_CLIP_D };
     static const char *const kV[HYK_N][8] = {
-        { OLW_HENRYBODY_FIRST_PERSON_BODY_V_OFF, OLW_HENRYBODY_FIRST_PERSON_BODY_V_ON },
+        { OLW_HENRYBODY_SHOW_BODY_V_OFF, OLW_HENRYBODY_SHOW_BODY_V_ON },  // v3.64 OL364
         { OLW_HENRYBODY_HIDE_HEAD_V_OFF, OLW_HENRYBODY_HIDE_HEAD_V_ON },
         { OLW_HENRYBODY_EYE_HEIGHT_V_GAME, OLW_HENRYBODY_EYE_HEIGHT_V_312, OLW_HENRYBODY_EYE_HEIGHT_V_322, OLW_HENRYBODY_EYE_HEIGHT_V_332,
           OLW_HENRYBODY_EYE_HEIGHT_V_342, OLW_HENRYBODY_EYE_HEIGHT_V_352 },

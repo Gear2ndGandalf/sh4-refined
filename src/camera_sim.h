@@ -200,9 +200,64 @@ static void CamRay(const float *start, const float *d, float wl, float margin, C
     if (!(wl < sx)) *res = sx;
 }
 
+// ---------------------------------------------------------------- v3.64 OC364: open air (the Water Prison's outside)
+// The user (v3.63.3 QA, issue 4): "Allow OTS camera to bypass wall restriction for the outside area of the water prison".
+// That area is stage 4 room 0x1F (map bank data\mz31.bin): the outer stairs and walkway around the round tower. Its
+// collision file (mz31.bin entry 2, magic 0xFF11) has a plane tree (0x561CD0 walks it, 0x41DA00) whose solid space
+// begins at about 2560 u from the tower's axis (x 0, z -2320) all the way round, at every height of the walkway: an
+// invisible wall at the walkway's outer edge with no model behind it (the open air). Measured offline
+// (staging/v364_feedback/w7_otscam/PLAN.md): of 2392 wall-held views from the room's floors 1188 were held by a plane
+// with no visible surface within 150 u (1161 of them the outer edge, at 2540 .. 2600 u); every other Water Prison room has 0 to
+// 2 such views of 480 except 4:20 (mz32, 52: not the outside; left as it is). So in that room (v3.64.0) a WALL plane
+// (|ny| < 0.5) that the segment met 2530 u or more from the axis, while the player stood within 2560 u of it, was no
+// wall: the eye passes into the open air (FIX1 below: only the edge's own planes). The tower's wall (2080 u), the stairs, floors and the CeilingLimit stay.
+// v3.64 FIX1 OC364-001 (Codex: "the open-air pass lets the boom through a real railing"): the edge is told by its own plane,
+// not by where the ray meets a wall. mz31's plane tree draws the edge as a 40-sided ring of vertical planes (normals every
+// 9 deg, at 4.5 + 9k), each 2552.1 u from the axis (82 distinct planes, 137 nodes, both orientations; |ny| at most 0.0005;
+// staging/v364_feedback/merge364_tools/FIX1_NOTES.md). A wall passes only when it is one of them (vertical, 2545 .. 2560 u
+// from the axis) and the ray starts on the axis's side of it (it leaves the walkway through the edge). Other walls met past
+// 2530 u (the plane x = 0 through the axis, a plane 1558 u from it: the railings / walls the v3.64.0 rule let through) hold.
+// v3.64 FIX1 R6: the player gate is 2600 (was 2560) above y 1300 (y grows down): where the walkway meets the ground at the
+// tower's foot (y 656 .. 772) the edge's planes hold views only up to 2580 u (and passing them there crosses no visible
+// surface), so the gate is crossed where the rule has nothing left to pass: no zoom jump at the hand-over (offline: 584 of
+// 4032 views changed by more than 100 u across 2560 with the rule, 97 without; across 2600: 251 of 9072, 242 without).
+// Below y 1300 (the room's bottom floor at y 3836, 2560 u and more out: its views through the edge's planes would cross
+// visible surfaces) the gate stays 2560; the walkway's lowest flight ends at y 1230, inside 2560.
+#define CAM_OA_STAGE 4u
+#define CAM_OA_ROOM 0x1Fu
+#define CAM_OA_CX 0.0f       // the tower's axis (the plane tree's solid core: radius 2075 .. 2085 at every height)
+#define CAM_OA_CZ -2320.0f
+#define CAM_OA_WALK 2560.0f  // the walkway's outer edge: the player stands inside it
+#define CAM_OA_FOOT 2600.0f  // v3.64 FIX1 R6: or inside this at the ground of the tower's foot (above CAM_OA_LOW)
+#define CAM_OA_LOW 1300.0f   // v3.64 FIX1 R6: y (down) of the room's bottom floor's level: 3836; the foot's ground: 656 .. 772
+#define CAM_OA_APO_LO 2545.0f  // v3.64 FIX1 OC364-001: the edge's planes lie 2552.1 u from the axis (2549.3 .. 2552.13 seen)
+#define CAM_OA_APO_HI 2560.0f
+#define CAM_OA_VERT 0.02f    // v3.64 FIX1 OC364-001: vertical: |ny| under 2 % of |n| (the edge's: 0.0005 at most)
+static int CamOpenAirRoom(unsigned stage, unsigned room) { return stage == CAM_OA_STAGE && (room & 0xFFFFu) == CAM_OA_ROOM; }
+// seg = the ray (from x y z 1, to x y z 1), plane = what the collision query returned for it, player = her position.
+// 1 = the plane is the invisible edge: the caller reports no wall for this ray.
+static int CamOpenAirPass(const float *player, const float *seg, const float *plane)
+{
+    const float nn = plane[0] * plane[0] + plane[1] * plane[1] + plane[2] * plane[2];
+    float nh, ax, st, px, pz, r2;
+    if (!(nn > 0.0f) || !(plane[1] * plane[1] < CAM_OA_VERT * CAM_OA_VERT * nn)) return 0;  // not vertical, NaN  // v3.64 FIX1 OC364-001
+    px = player[0] - CAM_OA_CX;
+    pz = player[2] - CAM_OA_CZ;
+    r2 = px * px + pz * pz;
+    if (!(r2 < CAM_OA_WALK * CAM_OA_WALK) && !(r2 < CAM_OA_FOOT * CAM_OA_FOOT && player[1] < CAM_OA_LOW))
+        return 0;  // not on the walkway nor the foot's ground by it (or NaN)  // v3.64 FIX1 R6
+    // v3.64 FIX1 OC364-001: one of the edge's planes (its distance from the axis, at the ray's height), met from the axis's side
+    nh = sqrtf(plane[0] * plane[0] + plane[2] * plane[2]);
+    ax = plane[0] * CAM_OA_CX + plane[1] * seg[1] + plane[2] * CAM_OA_CZ + plane[3];
+    if (!(fabsf(ax) >= CAM_OA_APO_LO * nh && fabsf(ax) <= CAM_OA_APO_HI * nh)) return 0;
+    st = plane[0] * seg[0] + plane[1] * seg[1] + plane[2] * seg[2] + plane[3];
+    return ax > 0.0f ? st > 0.0f : st < 0.0f;  // (NaN: 0)
+}
+
 #define CAMF_WALL 1   // the wall zoom holds the eye in (more than 1 unit short of the wanted distance)
 #define CAMF_FP 2     // first person (the eye closer than CAM_WALL_MIN to the shoulder point)
 #define CAMF_FIXED 4  // no wall zoom this frame (WallZoom off, Distance 0, or no room collision loaded)
+#define CAMF_CEIL 8   // v3.64 OC364: with CAMF_WALL: the CeilingLimit, not a wall, was the nearer limit (for the log)
 // The eye. R / F = the camera's right and forward rows (0x4FEEF0: rows right, down, forward), pos = the player's
 // position, hy = CamHeight's height, coll = the room collision file (a change snaps), collLoaded = it is loaded.
 // 0 = the eye went non-finite: the caller shows the game's camera and the state restarts behind the player.
@@ -210,7 +265,7 @@ static int CamEye(CamState *s, const CamCfg *c, const float *R, const float *F, 
                   int collLoaded, float rk, CamRayFn ray, void *ctx, float *eye, int *flags)
 {
     float P[3], Sd[3], S[3], D[3], hp, sg, sl, res, hit = 0.0f, wl;
-    int k;
+    int k, ceilHeld = 0;  // v3.64 OC364
     *flags = 0;
     if (!c->wall || !(c->dist > 0.0f) || !collLoaded) {
         s->wReset = 1;
@@ -254,6 +309,7 @@ static int CamEye(CamState *s, const CamCfg *c, const float *R, const float *F, 
     if (c->ceil > 0.0f && D[1] < 0.0f) {  // the collision has no ceilings: stay within CeilingLimit above the feet
         float lim = -(c->ceil - hp) / D[1];
         if (!(0.0f < lim)) lim = 0.0f;
+        if (lim < res) ceilHeld = 1;  // v3.64 OC364 (the log only)
         if (!(res < lim)) res = lim;
         if (!(hit < lim)) hit = lim;
     }
@@ -274,7 +330,7 @@ static int CamEye(CamState *s, const CamCfg *c, const float *R, const float *F, 
     } else {
         s->wFp = 0;
         for (k = 0; k < 3; ++k) eye[k] = S[k] + D[k] * s->curB;
-        if (s->curB < wl - 1.0f) *flags |= CAMF_WALL;
+        if (s->curB < wl - 1.0f) *flags |= CAMF_WALL | (ceilHeld ? CAMF_CEIL : 0);  // v3.64 OC364: CAMF_CEIL
     }
     if (!CamFinite(eye[0] + eye[1] + eye[2])) {
         s->init = 0;

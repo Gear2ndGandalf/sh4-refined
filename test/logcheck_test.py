@@ -606,6 +606,23 @@ V362AI = V333_END + '''10:00:00.300 enemies: wander watch on (Gum Heads' and Twi
 10:00:10.000 [v] enemies: follower 02020002 (type 07) faces you as it comes in (-35 deg; you 412 u away): its own senses take it from there
 10:00:20.000 [v] wander watch: room 2:4 (a room change): 3 wanderer(s) watched (Gum Head / Twin Victim); episodes: circling 1, into the world 0, no headway 0, path fails 1 (Gum Head 1, Twin Victim 1); 1 Gum Head(s) sent on to a new goal (WanderUnstick 1)
 '''
+# v3.64 SN364: the Sniffer Dog at the high rates and the dog watch (sniffer.inc)
+V364SN = V333_END + '''10:00:00.300 enemies: dog watch on (a Sniffer Dog turning 540 deg or more within 2.5 s while it moves under 300 u is logged; hidden [Gameplay] DogWatch); a dog follower turns its own yaw to you on (hidden FollowFaceDog, with FollowFace)
+10:00:00.400 frame rate: SN364: the Sniffer Dog's blocked test (0048DA6D: under 20 u a tick), its turn (0048D560 from 0048EED3 / 004901B0 / 0049241C) and its circling offset (0048D3FA / 0048D40A) follow the rate: x 30 / N, the tail's rule; 30 Hz inside the entity gate's updates (hidden [Window] DogRate)
+10:00:00.401 frame rate: SN364 (v3.64 FIX1): the Sniffer Dog's per-tick rolls follow the rate too: its bark rolls % 10 / 15 / 45 (0048DE3A / 0048DEA3 / 0048DEE0) and state 13's % 30 (0048FE31) get the modulus with the same chance a second at 60 / 120 / 180 (a bark still only on Normal / Hard)
+10:00:08.000 [v] dog watch: Sniffer Dog 1E001005 (a copy, type 0A v0) in room 2:4: spinning on the spot for 2.5 s (turned 1350 deg, moved 12 u; AI states 02 04); now AI state 04 step 1, target you, running 0, blocked count 0, you 180 u away (DogRate 1): logged only
+10:00:20.000 [v] dog watch: room 2:4 (a room change): 10 Sniffer Dog(s) watched; 1 spin episode(s) (DogRate 1)
+10:00:40.000 [v] dog watch: room 2:5 (a room change): 2 Sniffer Dog(s) watched; 0 spin episode(s) (DogRate 1)
+'''
+V364SN_OFF = V333_END + '''10:00:00.400 frame rate: SN364: the Sniffer Dog's blocked test, turn and circling stay 30 Hz ones (hidden [Window] DogRate=0)
+'''
+V364SN_BAD = V333_END + '''10:00:00.400 frame rate: SN364: the Sniffer Dog's site 0048DA6D (its blocked test (moved under 20 u a tick)) is not stock: none of its 6 is converted (they stay 30 Hz ones)
+'''
+# v3.64 FIX1 R1: the install lines' new words (the rolls in the off line, 10 sites in the not-stock line)
+V364SN_OFF1 = V333_END + '''10:00:00.400 frame rate: SN364: the Sniffer Dog's blocked test, turn, circling and bark / growl rolls stay 30 Hz ones (hidden [Window] DogRate=0)
+'''
+V364SN_BAD1 = V333_END + '''10:00:00.400 frame rate: SN364: the Sniffer Dog's site 0048FE31 (state 13's end of the growl within 300 u (1 in 20 a tick: % 30)) is not stock: none of its 10 is converted (they stay 30 Hz ones)
+'''
 # v3.52 EP352: Forgetful's ghosts: out of their sight, the calm after the rest, dives set back (the room line's calm part)
 V352EP = V333_END + """10:00:00.201 enemies: followers across saves in (snapshot 004FC1A4, load 004FC6ED; side file D:\\Game\\save\\SH4Refined_follow.dat); Enemy Pursuit Forgetful (memory 4 s, doors away 1; Relentless = v3.49)
 10:00:00.202 enemies: Enemy Pursuit in the room in (Normal / Forgetful: monsters give up after 10 / 4 s unsensed, ghosts after 12 / 3 s far (2500 / 1200 u) or 25 / 8 s without touching you, Forgetful's also after 3 s out of their sight, then rest 8 / 15 s and stay calm until they sense you again (2000 / 1200 u, nothing between); Hummer, Gum Head, Sniffer Dog, Twin Victim, Wall Man, victims' ghosts; Relentless = stock)
@@ -1554,6 +1571,13 @@ V363WA_NOPACK = """10:00:00.061 menus wide: sides beside full-screen pictures: W
 10:01:00.000 wide art: no pack: D:\\Games\\SH4\\SH4Refined\\widescreen is missing: every picture gets black sides
 10:01:00.010 menus wide: the title / Options backdrop (from 00553286) at 2560x1440: no Wide Art (the Wide Art folder is missing): black
 """  # v3.63 WA363: no pack folder: black, no warning
+V364WS = """10:00:00.061 menus wide: sides beside full-screen pictures: Black ([Window] MenuSides=Black); the title / Options backdrop: 4:3 with these sides ([Window] MenuBackdrop=Sides)
+10:01:00.000 menus wide: the title / Options backdrop (from 00553286) at 5120x1440: black sides (left and right), the edge band 41 of 512
+10:01:00.001 menus wide: black sides beside the title / Options backdrop (from 00553286) at 5120x1440: the 4:3 clip is on for the rest of each such frame (a page slide is cut at the 4:3 box, as with Wide Art; [Window] BlackSidesClip=0 turns it off)
+"""  # v3.64 WS364: the 4:3 clip beside black strips (once a start)
+V364WS_OFF = """10:00:00.061 menus wide: sides beside full-screen pictures: Black ([Window] MenuSides=Black); the title / Options backdrop: 4:3 with these sides ([Window] MenuBackdrop=Sides)
+10:01:00.001 menus wide: black sides beside the title / Options backdrop (from 00553286) at 2560x1440: no 4:3 clip ([Window] BlackSidesClip=0): a page slide shows over them
+"""  # v3.64 WS364: the hidden switch off
 V362MW_OFF = """10:00:00.060 menus wide: [Window] MenuPillars=0: no sides beside full-screen pictures; the title / Options backdrop stays stretched
 10:00:00.061 menus wide: [Window] MenuSides=Blurry is not Ambient or Black: Ambient
 """
@@ -2407,6 +2431,42 @@ def test_en362():  # v3.62 EN362
     check(not s.en362 and s.en362_in is None and 'pinned copies (v3.62)' not in r, 'v3.62 EN362: a v3.60 log reads as before')
 
 
+# v3.64 CP364 (QA 19 / 20): the lines as pincopy.inc / rzmon.inc write them
+V364CP = V333_END + """10:00:00.500 enemies: pinned copies (v3.64): a copy that followed you and lay pinned at a save comes back pinned after its load (the save's pinned record on its ledger entry); a pinned copy is not made standing while all 64 enemy records are in use ([Gameplay] PinnedCopiesLoad=1)
+08:52:28.721 enemies: pinned copies: copy 1E001006 (type 0D v1, of room 4) that followed you lay pinned by its Sword in room 5:5 at the save: it comes back pinned there (its pinned record from the save's pin store, not the follow ledger's standing one)
+08:52:28.722 enemies: pinned copies: copy 1E00100B (type 0C v0, of room 4) that followed you lay pinned by its Sword in room 5:5 at the save: it comes back pinned there (its pinned record from the save's pin store, not the follow ledger's standing one)
+08:52:28.723 enemies: pinned copies: copy 1E00100A (type 0C v0) that followed you lay pinned in room 5:5 at the save, but its Sword's pin is gone (pulled out, or a load of a save without it): it comes back standing there
+08:52:28.730 enemies: pinned copies: ghost copy 1E00100E (type 0D v1) is not made in room 5:5 now: all 64 enemy records are in use (the game's limit; its pinned restore needs one for a moment): it stays in the ledger with its Sword for a later visit
+08:50:02.380 [v] randomizer: monsters: ghost copies: room 5:5: no plan: no ghost placement here whose copies Enemy Copies makes (a victim or story ghost; the story rooms Andrew 4 before flag 2DC and Richard 5:3 excluded) (their copies keep their original's type)
+08:50:03.380 [v] randomizer: monsters: ghost copies: room 1:1: no plan: not a monster world (stages 2 to 8) (their copies keep their original's type)
+08:50:04.380 [v] randomizer: monsters: ghost copies: room 5:9: no plan: a boss room (their copies keep their original's type)
+08:50:02.386 randomizer: monsters: ghost copies: room 5:4: 2 ghost original(s) (victims / story ghosts: they stay themselves), 5 copies drawn another type, 1 kept their original's type (files), 0 kept the type they were pinned as
+"""
+
+
+def test_cp364():  # v3.64 CP364
+    s, r = run(V364CP)
+    c = s.cp364
+    check(c['took'] == 2 and c['nopin'] == 1 and c['norec'] == 1 and s.cp364_in == 'in', 'v3.64 CP364: the counts (%r %r)' % (
+        dict(c), s.cp364_in))
+    check(s.cp364_gcno['no ghost placement'] == 1 and s.cp364_gcno['not a monster world'] == 1 and s.cp364_gcno['a boss room'] == 1,
+          'v3.64 CP364: the no-plan reasons (%r)' % dict(s.cp364_gcno))
+    check(s.en362['gc_rooms'] == 1 and s.en362['gc_drawn'] == 5 and s.en362['made'] == 0 and s.en362['later'] == 0
+          and s.en362['dropped'] == 0, 'v3.64 CP364: the plan line still reads as EN362 did, the new lines are not its (%r)' % dict(s.en362))
+    check('pinned copies (v3.64) in: 2 cop(ies) that followed you came back pinned after a load, 1 left standing (their pin not in '
+          'the loaded game), 1 not made (all 64 enemy records in use); ghost-copy plan: 3 no-plan line(s) (a boss room 1, no '
+          'ghost placement 1, not a monster world 1)' in r, 'v3.64 CP364: the summary')
+    s, r = run(V362EN)
+    check(not s.cp364 and s.cp364_in is None and not s.cp364_gcno and 'pinned copies (v3.64)' not in r,
+          'v3.64 CP364: a v3.62 log reads as before')
+    # v3.64 FIX1 R4: a drawn type left unread for the room's followers (its own line; the plan's room line still EN362's)
+    s, r = run(V364CP + "08:50:02.385 randomizer: monsters: ghost copies: room 5:4: Nymph's files are not read: the room's 3 "
+               "follower(s) still need 9 file(s) / 4120 KB after the script (16 extra files a room: 6 extra files read here, 61000 KB "
+               "free, 30 MB kept): those copies keep their original's type\n")
+    check(s.cp364['gcres'] == 1 and s.en362['gc_rooms'] == 1, 'v3.64 FIX1 R4: the reserve line (%r)' % dict(s.cp364))
+    check('; 1 room load(s) left a drawn type unread for the followers' in r, 'v3.64 FIX1 R4: the summary')
+
+
 def test_en359():  # v3.59 EN359
     s, r = run(V359EN)
     print(r)
@@ -2927,9 +2987,26 @@ def test_pv362():  # v3.62 PV362
     check(s.pv_sd == {'built': 1, 'built0': 1, 'drawn': 1, 'Shadows Off': 1, 'has its own': 1, 'gaveup': 1, 'dofcut': 1},
           'v3.62 PV362: the drawn shadows lines read (%r)' % s.pv_sd)
     check(len(pv) == 1 and '; drawn shadows: ' in pv[0] and 'GAVE UP (3 failed draws) x1' in pv[0] and
-          'DoF Cut-scenes: no blur on a gameplay picture x1' in pv[0], 'v3.62 PV362: the summary line (%r)' % pv)
+          'DoF Cut-scenes: no blur in the preview x1' in pv[0], 'v3.62 PV362: the summary line (%r)' % pv)  # v3.64 DP364: the words
     check(not [v for v in s.warnings.values() if 'drawn shadows' in v[3] or 'no blur here' in v[3]],
           'v3.62 PV362: no line of the drawn shadows lands in the warnings')
+
+
+# v3.64 DP364: DoF Cut-scenes blurs no preview, the Depth of Field page included (its own line names the page)
+V364DP = """10:00:05.000 [v] depth of field: the Screen Effects preview: no blur here (Depth of Field Cut-scenes: none in play, so none in the preview, on page 4)
+10:00:06.000 [v] depth of field: the Screen Effects preview: no blur here (Depth of Field Cut-scenes: none in play, so none in the preview, on page 14, Effects > Depth of Field)
+10:00:07.000 depth of field: [ScreenEffects] DofCutDemo=1: Cut-scenes blurs the preview on Effects > Depth of Field (v3.62's demonstration; the default shows no blur for Cut-scenes in any preview)
+"""
+
+
+def test_dp364():  # v3.64 DP364
+    s, r = run(V333_END + V364DP)
+    pv = [x for x in r.splitlines() if x.startswith('  effects preview: ')]
+    check(s.pv_sd == {'dofcut': 1, 'dofcutpage': 1}, 'v3.64 DP364: both pages read (%r)' % s.pv_sd)
+    check(len(pv) == 1 and 'DoF Cut-scenes: no blur in the preview x1' in pv[0] and
+          'DoF Cut-scenes: no blur on the Depth of Field page x1' in pv[0], 'v3.64 DP364: the summary line (%r)' % pv)
+    check(not [v for v in s.warnings.values() if 'no blur here' in v[3] or 'DofCutDemo' in v[3]],
+          'v3.64 DP364: neither line lands in the warnings')
 
 
 def test_ft363():  # v3.63 FT363: the lens shift lines read; a crop without a room projection shifted is named
@@ -2999,6 +3076,7 @@ def main():
     test_en359()  # v3.59 EN359
     test_en360()  # v3.60 EN360
     test_en362()  # v3.62 EN362
+    test_cp364()  # v3.64 CP364
     test_er356()  # v3.56 ER356
     s, r = run(V333)
     print(r)
@@ -3772,6 +3850,25 @@ def main():
           'v3.62: the summary line')
     s, r = run(V333_END)
     check(s.wa_line() is None and 'wander watch' not in r, 'v3.62: an older log has no wander line')
+    s, r = run(V364SN)  # v3.64 SN364: the dog watch, the Sniffer Dog's rate rows
+    check(s.sn_site == ('on', 'on') and s.sn_rate == 'follows the rate', 'v3.64: the install lines (%r %r)' % (s.sn_site, s.sn_rate))
+    check(s.sn['rooms'] == 2 and s.sn['watched'] == 12 and s.sn['spins'] == 1 and s.sn['v_ep'] == 1, 'v3.64: the counts (%r)' % dict(s.sn))
+    check(s.sn_eps == [('10:00:08', '1E001005', '2:4', 1350, 12, '02 04', '04')], 'v3.64: the episode (%r)' % s.sn_eps)
+    check("  dog watch (SN364): on, a dog follower's own yaw on; the Sniffer Dog's blocked test / turn / circling: follows the rate "
+          "(and its bark / growl rolls); "
+          "2 room visit(s), 12 dog(s) watched, 1 spin episode(s) [verbose: 1 episode line(s); the first 10:00:08 1E001005 in 2:4: "
+          "1350 deg, 12 u, states 02 04]" in r, 'v3.64: the summary line')  # v3.64 FIX1 R1: + the rolls
+    check(s.sn_roll, 'v3.64 FIX1: the rolls line read')
+    s, r = run(V364SN_OFF)
+    check(s.sn_rate == 'off (DogRate=0)' and s.sn_site is None and not s.sn_roll, 'v3.64: DogRate=0 (%r)' % s.sn_rate)
+    s, r = run(V364SN_BAD)
+    check(s.sn_rate == 'NOT in (0048DA6D not stock)', 'v3.64: a site not stock (%r)' % s.sn_rate)
+    s, r = run(V364SN_OFF1)  # v3.64 FIX1 R1
+    check(s.sn_rate == 'off (DogRate=0)' and not s.sn_roll, 'v3.64 FIX1: DogRate=0 with the rolls (%r)' % s.sn_rate)
+    s, r = run(V364SN_BAD1)
+    check(s.sn_rate == 'NOT in (0048FE31 not stock)' and not s.sn_roll, 'v3.64 FIX1: a roll site not stock (%r)' % s.sn_rate)
+    s, r = run(V333_END)
+    check(s.sn_line() is None and 'dog watch' not in r, 'v3.64: an older log has no dog watch line')
     s, r = run(V351EP)  # v3.51 EP351: Enemy Pursuit inside the room
     print(r)
     p = s.ep
@@ -4801,6 +4898,18 @@ def main():
           'v3.63 WA363: no pack: black, no warning (%r %r)' % (s.wart_pack, wa))
     s0, r0 = run(V333_END)
     check(s0.wart_pack is None and 'wide art (v3.63)' not in r0, 'v3.63 WA363: none of its lines, no line')
+    # v3.64 WS364: the 4:3 clip beside black strips
+    s, r = run(V333_END + V364WS)
+    mw = [x for x in r.splitlines() if x.startswith('  menus wide (v3.62): ')]
+    check(s.mw_bclip == ('10:01:00', 'the title / Options backdrop', '5120x1440', True, False) and not s.mw_other and
+          len(s.mw_seen) == 1 and len(mw) == 1 and '; the 4:3 clip beside black sides on (first at 5120x1440)' in mw[0],
+          'v3.64 WS364: the clip beside black sides read (%r %r %r)' % (s.mw_bclip, s.mw_other, mw))
+    s, r = run(V333_END + V364WS_OFF)
+    mw = [x for x in r.splitlines() if x.startswith('  menus wide (v3.62): ')]
+    check(s.mw_bclip == ('10:01:00', 'the title / Options backdrop', '2560x1440', False, False) and not s.mw_other and
+          len(mw) == 1 and '; the 4:3 clip beside black sides off ([Window] BlackSidesClip=0) (first at 2560x1440)' in mw[0],
+          'v3.64 WS364: BlackSidesClip=0 read (%r %r)' % (s.mw_bclip, mw))
+    check(s0.mw_bclip is None, 'v3.64 WS364: none of its lines, nothing')
     s, r = run(V333_END + V363WF)  # v3.63.1 WF363: the reason read without the header
     check([x[3] for x in s.mw_noart] == ["none of the record's 2 parts is the bound texture",
                                         'part 0 of 1 is 512x512, the header 512x448',
@@ -4824,6 +4933,7 @@ def main():
           'v3.62 WS362: the summary line (%r)' % ws)
     check(not [v for v in s.warnings.values() if 'widescreen' in v[3]], 'v3.62 WS362: no line of a working start is a warning')
     test_ft363()  # v3.63 FT363
+    test_dp364()  # v3.64 DP364
     # v3.63 HW363: the HUD box
     s, r = run(V333_END + V363HW)
     hw = [x for x in r.splitlines() if x.startswith('  hud width (v3.63): ')]

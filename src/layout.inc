@@ -102,7 +102,7 @@ static int OlFxPage(int lp) { return g_olOn && (lp == LP_EFFECTS || lp == LP_GRA
 // ---------------------------------------------------------------- thunks: a folder's input, fixed lines, the camera rows
 #define OL_OPEN(n) static int __cdecl OlOpen##n(BYTE *c, int k) { (void)c; (void)k; return GpOpen(n); }
 OL_OPEN(6) OL_OPEN(7) OL_OPEN(8) OL_OPEN(9) OL_OPEN(10) OL_OPEN(11) OL_OPEN(12) OL_OPEN(13) OL_OPEN(14) OL_OPEN(15) OL_OPEN(16)  // v3.58 PV358: + 14
-OL_OPEN(17) OL_OPEN(18) OL_OPEN(19) OL_OPEN(21)  // v3.62 HY362: + 17 (Henry's Body)
+OL_OPEN(17) OL_OPEN(18) OL_OPEN(19) OL_OPEN(20) OL_OPEN(21)  // v3.62 HY362: + 17 (Henry's Body)  // v3.64 OL364: + 20 (Spirit Key)
 static const void *OlOpenFn(int lp)
 {
     switch (lp) {
@@ -120,25 +120,29 @@ static const void *OlOpenFn(int lp)
     case 17: return OlOpen17;  // v3.62 HY362: Room 302 > Henry's Body
     case 18: return OlOpen18;
     case 19: return OlOpen19;
+    case 20: return OlOpen20;  // v3.64 OL364: Powers > Spirit Key (OA1-3)
     case 21: return OlOpen21;
     }
     return NULL;
 }
-#define OL_FIX_N 24
+// v3.64 OL364: OL_FIX_N (32, was 24) is in layout_sim.h: test\layout_sim_test.c counts the lines of each layout against it
 static DWORD g_olFixId[OL_FIX_N];
 static int g_olFixUsed;
 #define OL_FD(n) static int __cdecl OlFd##n(void) { return (int)g_olFixId[n]; }
 OL_FD(0) OL_FD(1) OL_FD(2) OL_FD(3) OL_FD(4) OL_FD(5) OL_FD(6) OL_FD(7) OL_FD(8) OL_FD(9) OL_FD(10) OL_FD(11)
 OL_FD(12) OL_FD(13) OL_FD(14) OL_FD(15) OL_FD(16) OL_FD(17) OL_FD(18) OL_FD(19) OL_FD(20) OL_FD(21) OL_FD(22) OL_FD(23)
+OL_FD(24) OL_FD(25) OL_FD(26) OL_FD(27) OL_FD(28) OL_FD(29) OL_FD(30) OL_FD(31)  // v3.64 OL364
 static const void *const kOlFd[OL_FIX_N] = { OlFd0, OlFd1, OlFd2, OlFd3, OlFd4, OlFd5, OlFd6, OlFd7, OlFd8, OlFd9, OlFd10, OlFd11,
-                                             OlFd12, OlFd13, OlFd14, OlFd15, OlFd16, OlFd17, OlFd18, OlFd19, OlFd20, OlFd21, OlFd22, OlFd23 };
+                                             OlFd12, OlFd13, OlFd14, OlFd15, OlFd16, OlFd17, OlFd18, OlFd19, OlFd20, OlFd21, OlFd22, OlFd23,
+                                             OlFd24, OlFd25, OlFd26, OlFd27, OlFd28, OlFd29, OlFd30, OlFd31 };  // v3.64 OL364
+typedef char OlFixFits[sizeof kOlFd / sizeof kOlFd[0] == OL_FIX_N ? 1 : -1];  // v3.64 OL364: one thunk per id
 static const void *OlFixDesc(const char *s)  // a description getter that answers the text s
 {
     const DWORD id = (DWORD)Ol4Add(s);
     int i;
     for (i = 0; i < g_olFixUsed; ++i)
         if (g_olFixId[i] == id) return kOlFd[i];
-    if (g_olFixUsed >= OL_FIX_N) return kOlFd[0];  // (cannot happen: 18 distinct lines)
+    if (g_olFixUsed >= OL_FIX_N) return kOlFd[0];  // (cannot happen: the test counts the lines; 25 with StockMoves=1)  // v3.64 OL364
     g_olFixId[g_olFixUsed] = id;
     return kOlFd[g_olFixUsed++];
 }
@@ -472,7 +476,7 @@ static void OlLayoutBuild(void)
     }
     g_olCamSwIds[0] = MSG_CAM0 + CAMT_ROWV0 + 1, g_olCamSwIds[1] = MSG_CAM0 + CAMT_ROWV0 + 0;  // Game, Shoulder
     g_olCamSwIds[2] = MSG_CAM0 + CAMT_ROWV0 + 2, g_olCamSwIds[3] = MSG_CAM0 + CAMT_ROWV0 + 3;
-    g_olCamSwD[0] = Ol4Add(OLW_CAMERA_CAMERA_VD_GAME), g_olCamSwD[1] = Ol4Add(OLW_CAMERA_CAMERA_VD_SHOULDER);
+    g_olCamSwD[0] = Ol4Add(OLW_CAMERA_CAMERA_MODE_VD_GAME), g_olCamSwD[1] = Ol4Add(OLW_CAMERA_CAMERA_MODE_VD_SHOULDER);  // v3.64 OL364
     g_olCamFixD[0] = Ol4Add(OLW_CAMERA_FIXED_ANGLES_VD_OFF), g_olCamFixD[1] = Ol4Add(OLW_CAMERA_FIXED_ANGLES_VD_ON);
     for (lp = 0; lp < LP_MAX; ++lp) {
         g_lpTable[lp] = NULL, g_lpCount[lp] = 0, g_lpTitle[lp] = 0;
@@ -480,7 +484,7 @@ static void OlLayoutBuild(void)
         memset(g_olOp[lp], -1, sizeof g_olOp[lp]);
         memset(g_olOr[lp], -1, sizeof g_olOr[lp]);
     }
-    for (i = 0; i < OL_PAGES; ++i) OlBuildPage(kOlBuildOrder[i], (const DWORD *)(ULONG_PTR)kExitAt);  // v3.58 PV358: OL_PAGES (was LP_MAX - 3)
+    for (i = 0; i < OL_PAGES; ++i) OlBuildPage(kOlBuildOrder[i], (const DWORD *)(ULONG_PTR)kExitAt);  // v3.58 PV358: OL_PAGES (was LP_MAX - 3)  // v3.64 OL364: LP_MAX (all 22)
     for (lp = LP_N; lp < LP_MAX; ++lp) {  // the tree: a page's parent and the row that opens it (Back lands there)
         const int par = kOlPage[lp].parent;
         int r;
@@ -508,7 +512,7 @@ static void OlLayoutBuild(void)
         if (own && g_lpParent[LP_SHADOWS] >= 0) g_shMenu = 1;
     }
     Log("options layout: R5 + R6 (OL56), stock moves %s%s: the cycle Display, Controls, Interface, Sound, Effects, Gameplay; %d pages "  // v3.55 OL56
-        "(folders: Subtitles, %s, Film Grain, Depth of Field, Shadows, Player, Camera, Room 302, Combat, Enemies, Items, Powers, Randomizer, Steering, Henry's Body); "  // v3.58 PV358: + Depth of Field  // v3.62 HY362: + Henry's Body
+        "(folders: Subtitles, %s, Film Grain, Depth of Field, Shadows, Player, Camera, Room 302, Combat, Enemies, Items, Powers, Randomizer, Steering, Henry's Body, Spirit Key); "  // v3.58 PV358: + Depth of Field  // v3.62 HY362: + Henry's Body  // v3.64 OL364: + Spirit Key
         "%d rows placed, %d folder rows, %d left out%s%s; %d of %d texts%s",
         g_olMoves ? "on" : "off", g_olMovesWhy, pages, OlTitle(LP_MENUS, g_olMoves), g_olPlaced, g_olFolders, g_olMissing,
         g_olMissing ? ": " : "", g_olMissed, g_ol4Used, OL4_N, over || g_ol4Full ? " (OVER A LIMIT)" : "");

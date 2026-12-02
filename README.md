@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.63.3 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
+**Current version: v3.64.0 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
 
 SH4 Refined is a fan-made enhancement mod for the PC version of **Silent Hill 4: The Room** sold by GOG. It is a
 single `winmm.dll` that the game loads from its own folder: no loader, no installer and no changes to the game's exe
@@ -12,7 +12,7 @@ randomizer, all switched from new pages in the game's own Options menu and saved
 > Unofficial fan mod. Not affiliated with or endorsed by Konami or GOG. You need your own copy of the game;
 > no other game files are included in this repository. Two pictures come from the game:
 > `Install\SH4Refined_preview_stock.dds` (the backdrop of the Effects pages) is the author's own screenshot of it, and
-> the Wide Art pack `Install\SH4Refined\widescreen\` (v3.63.0) holds 38 of the game's full-screen pictures (title, Options, memos and
+> the Wide Art pack `Install\SH4Refined\widescreen\` (v3.63.0) holds 40 of the game's full-screen pictures (title, Options, memos and
 > more), widened for wide screens.
 
 ## Features at a glance
@@ -129,7 +129,13 @@ Python tools need Python 3 (some previews use NumPy, Pillow and SciPy). Build no
 ## Versions
 
 The current version is named at the top of this page. Every release, newest changes included, is described in the
-history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.63.3 answers the v3.63.2 play test: Room 302's
+history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.64.0 answers the v3.63.3 play test and the
+queued reports: ghosts pinned with the Sword come back pinned after a Quick Load; with Randomizer > Enemies on, the
+story ghosts' copies get random types; Depth of Field set to Cut-scenes never blurs the Options preview; the Options
+pages are reworded and regrouped (a Spirit Key folder under Powers, both FOV rows on Controls, Menu Sides); with Menu
+Sides set to Black, the sliding Options pages stay inside 4:3; Sniffer Dogs no longer spin at 120 / 180 fps and
+bark at the same rate at any frame rate; the over-the-shoulder camera passes the Water Prison's invisible outdoor
+edge; two more Wide Art pictures; not yet play-tested. v3.63.3 answers the v3.63.2 play test: Room 302's
 window no longer shows past the edge of the street at the pan's ends on wide screens; the HUD Width row is hidden
 (the HUD stays in the 4:3 middle); the Room 302 radio plays to its end at 60 fps and above; a crash in the Water
 Prison is fixed (a ghost the Randomizer rolled could walk into the next room without its model); the Randomizer's

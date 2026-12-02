@@ -242,7 +242,7 @@ static void TestStripClick(void)
 static void TestReasonRules(void)
 {
     static const char *const kNames[LKR_N] = { OLW_L_FILM_GRAIN, OLW_EFFECTS_DEPTH_OF_FIELD_L, OLW_POWERS_ECHO_DOUBLES_L,
-                                               OLW_SOUND_SOUND_MODE_V_MONO, OLW_L_SHADOWS, OLW_CAMERA_CAMERA_V_SHOULDER,
+                                               OLW_SOUND_SOUND_MODE_V_MONO, OLW_L_SHADOWS, OLW_CAMERA_CAMERA_MODE_V_SHOULDER,  // v3.64 OL364
                                                OLW_STEERING_WALL_ZOOM_L, OLW_EFFECTS_FILTER_L /* v3.58 PV358 */ };  // v3.53 MERGE: w2 OL1's row names
     int i;
     for (i = 0; i < LKR_N; ++i) {

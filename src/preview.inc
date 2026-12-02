@@ -94,7 +94,7 @@
 //    pure rules pvshadow_sim.h). None with the game's Shadows Off, and none over a picture that holds the game's own:
 //    F7 / the first-pause capture record that in the picture's DDS header ("PVSH", PvShadowTag).
 // 2. QA 16: Depth of Field = Cut-scenes blurs no gameplay picture on the Effects pages (dof.inc DofFxPreview,
-//    pvshadow_sim.h PvDofPrevOn); its own page still demonstrates it, its Cut-scenes line says so.
+//    pvshadow_sim.h PvDofPrevOn); v3.64 DP364: nor on Effects > Depth of Field (QA 12; hidden DofCutDemo=1: v3.62's demo).
 #include "preview_sim.h"
 #include "pvshadow_sim.h"  // v3.62 PV362 (also included by dof.inc: guarded)
 

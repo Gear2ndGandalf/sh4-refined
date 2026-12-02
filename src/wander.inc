@@ -115,6 +115,7 @@ static void WaFaceYou(unsigned id, const float *pp)
         return;
     }
     ++g_waFacedAll;
+    SnFaceYaw(w, type, yaw);  // v3.64 SN364: a dog sets its model from its own yaw (sniffer.inc)
     if (LogQuota(&g_waQuotaFace, 200))
         LogV("enemies: follower %08X (type %02X) faces you as it comes in (%.0f deg; you %.0f u away): its own senses take it "
              "from there", id, type, yaw * 57.29578f,

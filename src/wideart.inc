@@ -18,6 +18,8 @@
 // - The 4:3 clip (REPORT 3.4 point 4): for the rest of a frame in which Wide Art was drawn, interface-set flushes and
 //   sprites get two user clip planes at the 4:3 box, so nothing the game draws past it shows over the art. Hidden
 //   switch [Window] WideArtClip=0.
+//   v3.64 WS364: also for the rest of a frame in which the backdrop got black strips (menuwide.inc MwGridPick ->
+//   WartBlackArm), so the Options page slide does not show over them either. Hidden switch [Window] BlackSidesClip=0.
 // Texture life: a picture's file is read on a worker thread the first time the picture is seen (black until it is
 // ready, a frame or two), checked against the original on the game thread (the centre byte for byte), and made a
 // MANAGED texture (it survives device resets as the game's own MANAGED textures do). At most WART_LIVE_MAX are alive; one
@@ -50,6 +52,7 @@ static char g_wartFolderIni[MAX_PATH], g_wartDir[MAX_PATH];
 static int g_wartClipIni = 1, g_wartClipDead;  // [Window] WideArtClip (hidden); clip planes refused by the device
 static volatile LONG g_wartReading;          // a reader thread is running (one at a time)
 static DWORD g_wartFrame, g_wartArtFrame;      // frames ended (WartFrameEnd) and the frame the last Wide Art was drawn in
+static DWORD g_mwBlackFrame;                   // v3.64 WS364: the frame black strips were last drawn beside the backdrop (WartBlackArm)
 static volatile LONG g_wartLogQ, g_wartFaultQ;
 typedef struct { DWORD site; TpKey key; int w, h; } WartSeen;
 static WartSeen g_wartSeen[WART_SEEN_MAX];
@@ -83,6 +86,7 @@ static void WartReadIni(void)  // MwReadIni
         while (n && (g_wartDir[n - 1] == '\\' || g_wartDir[n - 1] == '/')) g_wartDir[--n] = 0;
     }
     g_wartClipIni = g_iniFallback ? 1 : GetPrivateProfileIntA("Window", "WideArtClip", 1, g_iniPath) != 0;
+    g_mwBlackClipIni = g_iniFallback ? 1 : GetPrivateProfileIntA("Window", "BlackSidesClip", 1, g_iniPath) != 0;  // v3.64 WS364 (hidden)
 }
 
 static void WartScan(void)  // game thread, the first full-screen picture seen with MenuSides=WideArt
@@ -621,10 +625,32 @@ static int WartSpriteArt(void *obj, int type, DWORD site, int *r)
 // ---------------------------------------------------------------- the 4:3 clip
 static DWORD g_wartClipKeep;
 static float g_wartClipPlaneKeep[2][4];
+// v3.64 WS364: + black strips drawn beside the backdrop earlier in this frame (WartBlackArm; wideart_sim.h WartClipFrameWanted)
 static int WartClipWanted(void)  // Flush (interface set) / the sprite draws: Wide Art was drawn earlier in this frame
 {
-    return g_wartClipIni && !g_wartClipDead && g_wartFrame && g_wartArtFrame == g_wartFrame && g_haveConsts && g_scale2d > 1.001f &&
-           !DrawingOffscreen();
+    return !g_wartClipDead && WartClipFrameWanted(g_wartFrame, g_wartClipIni, g_wartArtFrame, g_mwBlackClipIni, g_mwBlackFrame) &&
+           g_haveConsts && g_scale2d > 1.001f && !DrawingOffscreen();  // v3.64 WS364: the frame rule (was: Wide Art's only)
+}
+// v3.64 WS364 (USER_FEEDBACK_v3633 issue 1: "the sliding menus are not hidden behind the Wide Sides Black parameter, but
+// they are properly hidden behind the Wide Art parameter"): MwGridPick drew black strips beside the title / Options /
+// Button Config backdrop (MenuSides Black, or WideArt for a picture without its art). The page drawn after it in the
+// same frame slides by up to a canvas width (OptionsPageSlide 0x526210); with Wide Art the clip below cut it at the 4:3
+// box, with black strips nothing did, so the page showed over them. Now the strips arm the same clip for the rest of
+// the frame. Hidden [Window] BlackSidesClip=0: v3.63.3's behaviour (no clip beside black strips).
+static void WartBlackArm(DWORD site)
+{
+    static int s_logged;
+    g_mwBlackFrame = g_wartFrame;
+    if (!s_logged) {
+        s_logged = 1;
+        if (g_mwBlackClipIni)
+            Log("menus wide: black sides beside %s (from %08lX) at %dx%d: the 4:3 clip is on for the rest of each such frame "
+                "(a page slide is cut at the 4:3 box, as with Wide Art; [Window] BlackSidesClip=0 turns it off)%s", MwWhat(site),
+                site, *(int *)0x5D524C, *(int *)0x5D5250, g_wartClipDead ? " -- but the device refused the clip planes" : "");
+        else
+            Log("menus wide: black sides beside %s (from %08lX) at %dx%d: no 4:3 clip ([Window] BlackSidesClip=0): a page "
+                "slide shows over them", MwWhat(site), site, *(int *)0x5D524C, *(int *)0x5D5250);
+    }
 }
 static int WartClipOn(void)  // 1 = on (WartClipOff restores the device's state)
 {
@@ -638,7 +664,8 @@ static int WartClipOn(void)  // 1 = on (WartClipOff restores the device's state)
     if (FAILED(((WartClipPlane_t)VT(dev, WARTV_SETCLIP))(dev, 0, p[0])) || FAILED(((WartClipPlane_t)VT(dev, WARTV_SETCLIP))(dev, 1, p[1]))) {
         ((WartClipPlane_t)VT(dev, WARTV_SETCLIP))(dev, 0, g_wartClipPlaneKeep[0]);
         g_wartClipDead = 1;
-        Log("wide art: the device refused the 4:3 clip planes: no clip (what the game draws past the 4:3 box can show over the art)");
+        Log("wide art: the device refused the 4:3 clip planes: no clip (what the game draws past the 4:3 box can show over the art "
+            "or the black sides)");  // v3.64 WS364: + or the black sides
         return 0;
     }
     ((WartSetRS_t)VT(dev, WARTV_SETRS))(dev, WART_RS_CLIPPLANEENABLE, g_wartClipKeep | 3);

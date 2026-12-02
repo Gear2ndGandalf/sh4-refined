@@ -2224,7 +2224,7 @@ static void FadeInInstall(void)
             "the game makes them");
         return;
     }
-    if (!SiteOk(&kHead) || memcmp((const void *)0x45C880, kFiSeeThrough, sizeof kFiSeeThrough)) {
+    if (!SiteOk(&kHead) || !FiSeeThroughStock((const void *)(ULONG_PTR)FI_SEE_VA)) {  // v3.64 HS364: length + MD5 (was memcmp of the 214 bytes)
         Log("fade in: OFF (0045C880, the game's see-through enemy draw, is not the stock code: another mod?); enemies appear as "
             "the game makes them");
         return;

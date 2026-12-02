@@ -15,6 +15,8 @@
 // 6. v3.63.1 WF363: a picture's header -> its bank (the walk back) -> the record of its index -> the Direct3D part the
 //    game binds -> level 0 and its key, on a synthetic bank laid out as the decomp says, the refusals each named; and on
 //    the real snap_option.bin when the game is on this machine (the key a42d8d319a17db0b).
+// 7. v3.64 WS364: the frames the 4:3 clip runs in (Wide Art or black strips drawn in the frame, each behind its own hidden
+//    switch), and the Options page slide at every wide size: the 4:3 box kept, nothing a pixel past it.
 // Build and run: test\build_wa_test.cmd (cl /O2 x86, as build.cmd).
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
@@ -473,6 +475,66 @@ static void TestRealOption(void)
     free(d);
 }
 
+// ---------------------------------------------------------------- v3.64 WS364: the clip's frames, and the page slide
+// 1. WartClipFrameWanted: Wide Art (WA363) or black strips (WS364) drawn in this frame, each behind its own hidden switch;
+//    never before the first frame end, never a frame later; with BlackSidesClip off exactly v3.63.3's rule.
+// 2. The Options page slide (decomp OptionsPageSlide 0x526210: x = 512 (1 - n / 10) * -dir, and the faint copies at
+//    +-512 n / 10; rows from x + 0x8C) at every wide size of the Aspect Ratio row, in the interface set (canvas 0 .. 512
+//    = clip x -1 / S .. 1 / S, moved by the edge alignment -1 / w): every canvas x inside the 4:3 box is kept, every one
+//    a screen pixel or more outside it is clipped, so no slide position lands in the black strips; and the slide does
+//    reach the strips (without the clip it would show there: the user's report).
+static void TestClipFrames(void)
+{
+    unsigned f, af, bf;
+    int ai, a, i, bad = 0, reach = 0, kept = 0, n, dir;
+    char msg[200];
+    float p[2][4];
+    Check(!WartClipFrameWanted(0, 1, 0, 1, 0), "clip frames: none before the first frame end (every count still 0)");
+    Check(WartClipFrameWanted(5, 1, 5, 1, 0), "clip frames: Wide Art drawn in this frame");
+    Check(!WartClipFrameWanted(5, 0, 5, 1, 0), "clip frames: WideArtClip=0: not for Wide Art");
+    Check(WartClipFrameWanted(5, 1, 4, 1, 5), "clip frames: black strips drawn in this frame (WS364)");
+    Check(!WartClipFrameWanted(5, 1, 4, 0, 5), "clip frames: BlackSidesClip=0: not for black strips");
+    Check(WartClipFrameWanted(5, 0, 5, 1, 5), "clip frames: WideArtClip=0 does not turn off the black strips' clip");
+    Check(!WartClipFrameWanted(6, 1, 5, 1, 5), "clip frames: a frame later: none (each frame arms it again with its backdrop)");
+    for (f = 0; f < 4; ++f)
+        for (af = 0; af < 4; ++af)
+            for (bf = 0; bf < 4; ++bf)
+                for (ai = 0; ai < 2; ++ai)
+                    if (WartClipFrameWanted(f, ai, af, 0, bf) != (ai && f && af == f)) ++bad;
+    Check(!bad, "clip frames: BlackSidesClip=0 is exactly v3.63.3's rule (WideArtClip && frame && artFrame == frame)");
+    for (a = 0; a < 5; ++a)
+        for (i = 0; i < 6; ++i) {
+            const int w = kSizes[a][i][0], h = kSizes[a][i][1];
+            const float s = (float)w / (float)h * 0.75f, dx = -1.0f / (float)w;
+            const double unitsPerPx = 512.0 * s / w;  // canvas units a screen pixel (the 4:3 box is w / S pixels wide)
+            double x;
+            if (s <= 1.001f) continue;
+            bad = 0;
+            WartClipPlanes(s, dx, w, p);
+            for (x = -520.0; x <= 1032.0; x += 0.25) {  // every canvas x a slide reaches (glyph corners included)
+                const double ndc = (x - 256.0) / 256.0 / s + dx;
+                const int in = p[0][0] * ndc + p[0][3] >= 0.0 && p[1][0] * ndc + p[1][3] >= 0.0;
+                if (x >= 0.0 && x <= 512.0 && !in) ++bad;                                           // the box cut
+                if ((x <= -unitsPerPx || x >= 512.0 + unitsPerPx) && in) ++bad;                     // shows in a strip
+                kept += in;
+            }
+            for (n = 0; n <= 10; ++n)
+                for (dir = -1; dir <= 1; dir += 2) {
+                    const int sx = (int)(512.0f * (1.0f - 0.1f * (float)n) * (float)-dir), g = (int)(512.0f * (float)dir * 0.1f * (float)n);
+                    const double xs[3] = { sx + 0x8C, sx + 0x8C - g, sx + 0x8C + g };  // a row's label; its faint copies
+                    int k;
+                    for (k = 0; k < 3; ++k) {
+                        const double ndc = (xs[k] - 256.0) / 256.0 / s + dx;
+                        if ((ndc > -1.0 && ndc < -1.0 / s + dx) || (ndc < 1.0 && ndc > 1.0 / s + dx)) ++reach;  // in a strip
+                    }
+                }
+            sprintf(msg, "slide: %dx%d (S %.3f): the 4:3 box kept, nothing a pixel past it", w, h, s);
+            Check(!bad, msg);
+        }
+    sprintf(msg, "slide: the page slide does reach the strips (%d positions on the screen beside the 4:3 box)", reach);
+    Check(reach > 0 && kept > 0, msg);
+}
+
 int main(void)
 {
     TestManifest();
@@ -482,6 +544,7 @@ int main(void)
     TestMisc();
     TestHeader();      // v3.63.1 WF363
     TestRealOption();  // v3.63.1 WF363
+    TestClipFrames();  // v3.64 WS364
     printf("wideart_sim_test: %d checks, %d failure(s)\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

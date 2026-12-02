@@ -997,6 +997,20 @@ EN362_LOAD = re.compile(r'^enemies: pinned copies: room \d+:\d+ after a load: (\
 EN362_IN = re.compile(r'^enemies: pinned copies(?: stay \(v3\.62\)|: off \(\[Gameplay\] PinnedCopiesStay=0\))')
 EN362_GC = re.compile(r'^randomizer: monsters: ghost copies: room (\d+:\d+): (\d+) ghost original\(s\) [^,]*, (\d+) cop(?:y|ies) drawn '
                       r'another type, (\d+) kept their original\'s type \(files\), (\d+) kept the type')
+# v3.64 CP364 (QA 19 / 20): a copy that followed you comes back pinned after a load (or stands: its pin not in the loaded
+# game), a pinned copy not made while the 64 enemy records are all in use, the install line; the ghost copies' plan's early
+# returns (one line per room and reason)
+CP364_TOOK = re.compile(r'^enemies: pinned copies: copy ([0-9A-F]{8}) \(type [0-9A-F]{2} v-?\d+, of room \d+\) that followed you lay '
+                        r'pinned by its Sword in room (\d+:\d+) at the save: it comes back pinned')
+CP364_NOPIN = re.compile(r'^enemies: pinned copies: copy ([0-9A-F]{8}) \(type [0-9A-F]{2} v-?\d+\) that followed you lay pinned in '
+                         r'room (\d+:\d+) at the save, but')
+CP364_NOREC = re.compile(r'^enemies: pinned copies: ghost copy ([0-9A-F]{8}) \(type [0-9A-F]{2} v-?\d+\) is not made in room '
+                         r'(\d+:\d+) now: all 64 enemy records')
+CP364_IN = re.compile(r'^enemies: pinned copies \(v3\.64\): (off|a copy)')
+CP364_GCNO = re.compile(r'^randomizer: monsters: ghost copies: room (\d+:\d+): no plan: (.+?) \(their copies keep')
+# v3.64 FIX1 R4: a drawn type's files left unread for the room's followers (their copies keep their original's type)
+FIX1_GCRES = re.compile(r"^randomizer: monsters: ghost copies: room (\d+:\d+): .+?'s files are not read: the room's (\d+) "
+                        r"follower\(s\) still need")
 TL360_IN = re.compile(r'^textures: (?:(lock guard in)|(the lock guard is off)|[0-9A-F]{8} or [0-9A-F]{8} differs from the GOG v7 exe '
                       r'\(another mod\?\): no lock guard)')
 TL360_FAIL = re.compile(r'^textures: a bank texture (could not be locked|was not created) \(hr ([0-9A-F]{8})')
@@ -1051,6 +1065,15 @@ WA_TRACE = re.compile(r'^wander trace: (Gum Head|Twin Victim) [0-9A-F]{8} in roo
 WA_FACE = re.compile(r'^enemies: follower [0-9A-F]{8} \(type [0-9A-F]{2}\) faces you as it comes in ')
 WA_RATE = re.compile(r'^frame rate: AI362(?::|\'s) (?:(\d+) per-tick rolls follow the rate|per-tick roll [0-9A-F]{8} .*?(not stock|could '
                      r'not be written)|(\d+) per-tick rolls stay 30 Hz ones)')
+# v3.64 SN364: the Sniffer Dog at the high rates and the dog watch (sniffer.inc)
+SN_RATE = re.compile(r"^frame rate: SN364: (?:the Sniffer Dog's blocked test .*? (follow the rate)|the Sniffer Dog's .*?(stay 30 Hz "
+                     r"ones) \(hidden \[Window\] DogRate=0\)|the Sniffer Dog's site ([0-9A-F]{8}) .*?is not stock|a Sniffer Dog site "
+                     r"(could not be written))")
+SN_ROLL = re.compile(r"^frame rate: SN364 \(v3\.64 FIX1\): the Sniffer Dog's per-tick rolls follow the rate too")  # v3.64 FIX1 R1
+SN_IN = re.compile(r'^enemies: dog watch (on|off) \(.*?\); a dog follower turns its own yaw to you (on|off) ')
+SN_ROOM = re.compile(r'^dog watch: room \d+:\d+ \(.*?\): (\d+) Sniffer Dog\(s\) watched; (\d+) spin episode\(s\) \(DogRate (\d)\)')
+SN_EP = re.compile(r'^dog watch: Sniffer Dog ([0-9A-F]{8}) \(.*?type 0A v\d\) in room (\d+):(\d+): spinning on the spot for [\d.]+ s '
+                   r'\(turned (\d+) deg, moved (\d+) u; AI states ([0-9A-F ]+)\); now AI state ([0-9A-F]{2}) ')
 WA_KINDS = {'circling its goal': 'orbit', 'pressing into the world': 'wall', 'no headway': 'slow', 'its path fails': 'path'}
 # v3.41 EN341: a ghost copy made in another room without its record (the way the game's own ghosts arrive)
 FOL_FRESH = re.compile(r"^enemies: ghost copy [0-9A-F]{8} \(type [0-9A-F]{2} v\d+\) (?:came into|is back in) room \d+ as the "
@@ -1208,6 +1231,7 @@ HW_PE = re.compile(r"^hud width: Playable Eileen's health plus and curse ring (f
 MW_ART = re.compile(r"^menus wide: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): Wide Art ([0-9a-f]{16}) \(([^,]*), (\d+)x(\d+)\), (.+)$")
 MW_NOART = re.compile(r"^menus wide: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): no Wide Art \((.*)\): black$")
 MW_NOART_HDR = re.compile(r"; header [0-9A-F]{8}$")  # v3.63.1 WF363: the header named after the reason
+MW_BCLIP = re.compile(r"^menus wide: black sides beside (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): (the 4:3 clip is on|no 4:3 clip)(.*)$")  # v3.64 WS364
 MW_WSROW = re.compile(r"^menus wide: Wide Sides (\w+) \(was (\w+); (.*?)\); cut-scenes stay (\w+)")
 WART_PACK = re.compile(r"^wide art: pack (.+?): (\d+) picture\(s\) listed, (\d+) with their file(.*?); .*4:3 clip (on|off)")
 WART_NOPACK = re.compile(r"^wide art: no pack: (.*?): every picture gets black sides")
@@ -1884,6 +1908,9 @@ class Session:
         self.en362 = Counter()     # v3.62 EN362: made, later, dropped, away, world, saves, s_recs, s_miss, loads, l_recs, gc_*
         self.en362_why = Counter() # v3.62 EN362: why pinned copies were not kept
         self.en362_in = None       # v3.62 EN362: 'in' / 'off'
+        self.cp364 = Counter()     # v3.64 CP364: took, nopin, norec
+        self.cp364_in = None       # v3.64 CP364: 'in' / 'off'
+        self.cp364_gcno = Counter()  # v3.64 CP364: the ghost copies' plan's early returns said, by reason
         self.en359_wlong = None
         self.hb_boss = []         # v3.52 HB352: (ts, name, room, seconds or None, why or None)
         self.ft_set = None        # v3.59 FT359: (ts, 'on' / 'off') [ScreenEffects] FilterThemes
@@ -1915,6 +1942,11 @@ class Session:
                                   # v_* its verbose episodes, traces, faced followers
         self.wa_site = None       # v3.62 AI362: (watch, unstick, trace, face, FollowFace) from the install line
         self.wa_rate = None       # v3.62 AI362: 'n follow the rate' / 'not stock' / 'off'
+        self.sn = Counter()       # v3.64 SN364: the dog watch: rooms, watched, spins (room lines); v_ep, v_<room> its episode lines
+        self.sn_site = None       # v3.64 SN364: (watch, follower yaw) from the install line
+        self.sn_rate = None       # v3.64 SN364: 'follows the rate' / 'off (DogRate=0)' / 'NOT in (...)'
+        self.sn_roll = False      # v3.64 FIX1 R1: the bark / growl rolls follow the rate too
+        self.sn_eps = []          # v3.64 SN364: (time, id, room, turned, moved, states, state) of each episode line
         self.sh = Counter()       # v3.40 SH340: composites, soft, frames, kept, scene / figure previews, rooms
         self.sh_edge = []         # v3.40 SH340: (ts, edge) at the start and each change
         self.sh_plans = OrderedDict()  # 'Soft 2560x1440' -> (passes, low size, taps, px)
@@ -1982,6 +2014,7 @@ class Session:
         self.mw_art = []          # v3.63 WA363: (ts, what, WxH, key, name, sides) each picture / size drawn with its Wide Art
         self.mw_noart = []        # v3.63 WA363: (ts, what, WxH, why) each picture / size without (black)
         self.mw_rows = []         # v3.63 WA363: (ts, new, was, from) the Wide Sides row's changes
+        self.mw_bclip = None      # v3.64 WS364: (ts, picture, size, on, refused) the 4:3 clip beside black strips (once a start)
         self.wart_pack = None       # v3.63 WA363: (folder, listed, files, clip) or 'none: why'
         self.wart_ready = []        # v3.63 WA363: (ts, key, name, MB, ms) each texture made
         self.wart_bad = []          # v3.63 WA363: (ts, key, name, why) each picture whose file is refused
@@ -2236,7 +2269,7 @@ class Session:
             self.pv_sd['gaveup'] += 1
             return True
         if DOF_PVCUT.match(msg):  # v3.62 PV362
-            self.pv_sd['dofcut'] += 1
+            self.pv_sd['dofcutpage' if ', Effects > Depth of Field)' in msg else 'dofcut'] += 1  # v3.64 DP364: + the DoF page's own
             return True
         m = PV_F7SH.match(msg)  # v3.61 PV361
         if m:
@@ -2569,6 +2602,51 @@ class Session:
             return True
         return False
 
+    def parse_sn(self, ts, msg):  # v3.64 SN364: True = a dog watch / Sniffer Dog rate line read
+        s = self.sn
+        m = SN_ROOM.match(msg)
+        if m:
+            s['rooms'] += 1
+            s['watched'] += int(m.group(1))
+            s['spins'] += int(m.group(2))
+            return True
+        m = SN_EP.match(msg)
+        if m:
+            s['v_ep'] += 1
+            self.sn_eps.append((ts, m.group(1), '%s:%s' % (m.group(2), m.group(3)), int(m.group(4)), int(m.group(5)),
+                                m.group(6), m.group(7)))
+            return True
+        m = SN_IN.match(msg)
+        if m:
+            self.sn_site = (m.group(1), m.group(2))
+            return True
+        m = SN_RATE.match(msg)
+        if m:
+            self.sn_rate = ('follows the rate' if m.group(1) else 'off (DogRate=0)' if m.group(2) else
+                            'NOT in (%s not stock)' % m.group(3) if m.group(3) else 'NOT in (a write failed)')
+            return True
+        if SN_ROLL.match(msg):  # v3.64 FIX1 R1: the bark / growl rolls too
+            self.sn_roll = True
+            return True
+        return False
+
+    def sn_line(self):  # v3.64 SN364: None when the log has none of its lines
+        s = self.sn
+        if self.sn_site is None and self.sn_rate is None and not s:
+            return None
+        st = self.sn_site
+        line = 'dog watch (SN364): %s' % ('%s, a dog follower\'s own yaw %s' % st if st else 'not in the log')
+        line += '; the Sniffer Dog\'s blocked test / turn / circling: %s' % (self.sn_rate or 'not in the log')
+        if self.sn_roll:  # v3.64 FIX1 R1
+            line += ' (and its bark / growl rolls)'
+        if s['rooms'] or s['v_ep']:
+            line += '; %d room visit(s), %d dog(s) watched, %d spin episode(s)' % (s['rooms'], s['watched'], s['spins'])
+        if self.sn_eps:
+            ts, i, room, turn, move, states, now = self.sn_eps[0]
+            line += ' [verbose: %d episode line(s); the first %s %s in %s: %d deg, %d u, states %s]' % (
+                len(self.sn_eps), ts, i, room, turn, move, states)
+        return line
+
     def wa_line(self):  # v3.62 AI362: None when the log has none of its lines
         w = self.wa
         if self.wa_site is None and self.wa_rate is None and not w:
@@ -2834,6 +2912,11 @@ class Session:
         if m:  # v3.63.1 WF363: the line names the picture's header ("; header 0F8D1234"): the reason without it
             self.mw_noart.append((ts, m.group(1), '%sx%s' % (m.group(3), m.group(4)), MW_NOART_HDR.sub('', m.group(5))))
             return
+        m = MW_BCLIP.match(msg)  # v3.64 WS364
+        if m:
+            self.mw_bclip = (ts, m.group(1), '%sx%s' % (m.group(3), m.group(4)), m.group(5).startswith('the'),
+                             'refused the clip planes' in m.group(6))
+            return
         m = MW_WSROW.match(msg)  # v3.63 WA363
         if m:
             self.mw_rows.append((ts, m.group(1), m.group(2), m.group(3)))
@@ -2859,7 +2942,8 @@ class Session:
         self.mw_other.append((ts, msg[len('menus wide: '):]))
 
     def mw_line(self):  # v3.62 MN362: None when the log has none of its lines
-        if not (self.mw_in or self.mw_seen or self.mw_refused or self.mw_other or self.mw_art or self.mw_noart or self.mw_rows):  # v3.63 WA363
+        if not (self.mw_in or self.mw_seen or self.mw_refused or self.mw_other or self.mw_art or self.mw_noart or self.mw_rows or
+                self.mw_bclip):  # v3.63 WA363  # v3.64 WS364: + mw_bclip
             return None
         mi = self.mw_in
         line = 'menus wide (v3.62): %s' % (
@@ -2887,6 +2971,10 @@ class Session:
         if self.mw_noart:  # v3.63 WA363
             why = Counter(x[3] if 'is not in the pack' not in x[3] else 'not in the pack' for x in self.mw_noart)
             line += '; no Wide Art (black): %d pair(s): %s' % (len(self.mw_noart), ', '.join('%s x%d' % kv for kv in why.most_common(3)))
+        if self.mw_bclip:  # v3.64 WS364
+            b = self.mw_bclip
+            line += '; the 4:3 clip beside black sides %s (first at %s)' % (
+                ('on, but the device REFUSED the clip planes' if b[4] else 'on') if b[3] else 'off ([Window] BlackSidesClip=0)', b[2])
         if self.mw_rows:  # v3.63 WA363
             line += '; the row changed %d time(s) (last: %s, was %s)' % (len(self.mw_rows), self.mw_rows[-1][1], self.mw_rows[-1][2])
         if self.mw_other:
@@ -3164,7 +3252,8 @@ class Session:
             line += '; Thermal without ghosts: ' + ', '.join(parts)
         if self.pv_sd:  # v3.62 PV362
             words = {'built': 'map built', 'built0': 'map with no shadow', 'gaveup': 'GAVE UP (3 failed draws)',
-                     'dofcut': 'DoF Cut-scenes: no blur on a gameplay picture'}
+                     'dofcut': 'DoF Cut-scenes: no blur in the preview',  # v3.64 DP364 (was 'on a gameplay picture')
+                     'dofcutpage': 'DoF Cut-scenes: no blur on the Depth of Field page'}  # v3.64 DP364
             line += '; drawn shadows: ' + ', '.join('%s x%d' % (words.get(k, k), n) for k, n in self.pv_sd.most_common())
         if self.pv_lay:
             line += '; picture layers: ' + ', '.join('%s %s x%d' % (k, v, n) for (k, v), n in self.pv_lay.most_common(4))
@@ -4473,6 +4562,17 @@ class Session:
                     self.en362_in or 'not in the log', g['made'], g['later'], g['dropped'], ' (%s)' % why if why else '',
                     g['away'], g['world'], g['saves'], g['s_recs'], g['s_miss'], g['loads'], g['l_recs'], g['gc_rooms'],
                     g['gc_orig'], g['gc_drawn'], g['gc_files'], g['gc_pin']))
+
+    def cp364_line(self):  # v3.64 CP364: the copies that followed you at a load, the ghost copies' plan's reasons
+        c = self.cp364
+        if not c and self.cp364_in is None and not self.cp364_gcno:
+            return None
+        why = ', '.join('%s %d' % (k, v) for k, v in sorted(self.cp364_gcno.items()))
+        return ('pinned copies (v3.64) %s: %d cop(ies) that followed you came back pinned after a load, %d left standing (their pin not '
+                'in the loaded game), %d not made (all 64 enemy records in use); ghost-copy plan: %d no-plan line(s)%s' % (
+                    self.cp364_in or 'not in the log', c['took'], c['nopin'], c['norec'], sum(self.cp364_gcno.values()),
+                    ' (%s)' % why if why else '') +
+                ('; %d room load(s) left a drawn type unread for the followers' % c['gcres'] if c['gcres'] else ''))  # v3.64 FIX1 R4
 
     def ef_line(self):  # v3.50 EF350: followers across saves, Enemy Pursuit (None when nothing of it is in the log)
         e = self.ef
@@ -6765,6 +6865,9 @@ class Session:
         if msg.startswith('widescreen: '):  # v3.61 WS361
             self.parse_ws(ts, msg)
             return
+        if msg.startswith(('dog watch: ', 'enemies: dog watch', 'frame rate: SN364')):  # v3.64 SN364
+            if self.parse_sn(ts, msg):
+                return
         if msg.startswith(('wander ', 'enemies: wander watch', 'frame rate: AI362')) or ' faces you as it comes in ' in msg:  # v3.62 AI362
             if self.parse_wa(msg):
                 return
@@ -7316,6 +7419,31 @@ class Session:
                 return
         if msg.startswith(('enemies: pinned copies', 'randomizer: monsters: ghost copies: ')):  # v3.62 EN362
             g2 = self.en362
+            if msg.startswith(('enemies: pinned copies: copy ', 'enemies: pinned copies: ghost copy ', 'enemies: pinned copies (v3.64)',
+                               'randomizer: monsters: ghost copies: room ')):  # v3.64 CP364
+                m = CP364_TOOK.match(msg)
+                if m:
+                    self.cp364['took'] += 1
+                    return
+                if CP364_NOPIN.match(msg):
+                    self.cp364['nopin'] += 1
+                    return
+                if CP364_NOREC.match(msg):
+                    self.cp364['norec'] += 1
+                    return
+                m = CP364_IN.match(msg)
+                if m:
+                    self.cp364_in = 'off' if m.group(1) == 'off' else 'in'
+                    return
+                m = CP364_GCNO.match(msg)
+                if m:
+                    w = m.group(2)
+                    self.cp364_gcno['no ghost placement' if w.startswith('no ghost placement') else 'not a monster world'
+                                    if w.startswith('not a monster world') else w.split(' (')[0]] += 1
+                    return
+                if FIX1_GCRES.match(msg):  # v3.64 FIX1 R4
+                    self.cp364['gcres'] += 1
+                    return
             m = EN362_MADE.match(msg)
             if m:
                 g2['made'] += 1
@@ -8234,6 +8362,9 @@ class Session:
         line = self.wa_line()  # v3.62 AI362
         if line:
             say('  ' + line)
+        line = self.sn_line()  # v3.64 SN364
+        if line:
+            say('  ' + line)
         line = self.ec360_line()  # v3.60 EF360
         if line:
             say('  ' + line)
@@ -8247,6 +8378,9 @@ class Session:
         if line:
             say('  ' + line)
         line = self.en362_line()  # v3.62 EN362
+        if line:
+            say('  ' + line)
+        line = self.cp364_line()  # v3.64 CP364
         if line:
             say('  ' + line)
         line = self.er_line()  # v3.56 ER356

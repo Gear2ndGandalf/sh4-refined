@@ -77,7 +77,24 @@ static void TestExe(const char *path)
         return;
     }
     p = Img(FI_SEE_VA);
-    CHECK(p && !memcmp(p, kFiSeeThrough, sizeof kFiSeeThrough), "0x45C880 holds the 214 bytes fadein.inc checks");
+    // v3.64 HS364: the check is the length + MD5 of the 214 bytes (no copy of them): the stock exe passes, one changed byte
+    // anywhere in them fails, as the memcmp did
+    CHECK(p && FiSeeThroughStock(p), "0x45C880 holds the 214 bytes fadein.inc checks (MD5 %s)", FI_SEE_MD5);
+    if (p) {
+        unsigned char c[FI_SEE_LEN];
+        int k, bad = 0;
+        for (k = 0; k < FI_SEE_LEN; k += 13) {
+            memcpy(c, p, sizeof c);
+            c[k] ^= 0x01;
+            bad += FiSeeThroughStock(c);
+        }
+        memcpy(c, p, sizeof c);
+        c[FI_SEE_LEN - 1] = 0x90;
+        bad += FiSeeThroughStock(c);
+        CHECK(bad == 0, "a changed byte of 0x45C880 fails the check (%d passed)", bad);
+        CHECK(!StockHashOk(p, FI_SEE_LEN - 1, FI_SEE_MD5) && !StockHashOk(p, FI_SEE_LEN + 1, FI_SEE_MD5),
+              "213 or 215 bytes fail the check");
+    }
     CHECK(p && p[213] == 0xC3 && p[214] == 0x90, "0x45C880 ends with its ret at +0xD5 (then padding)");
     for (i = 0; i < 8 && p; ++i) {
         const unsigned off = kCalls[i][0];

@@ -14,6 +14,7 @@
 #include <time.h>
 #include "../src/shadows_sim.h"
 #include "px_model.h"  // v3.47 PX347
+#include "../src/stockhash_sim.h"  // v3.64 HS364: TestStockOff358's code checks by length + MD5
 
 static int g_fail, g_n;
 #define CHECK(c, ...) do { ++g_n; if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -955,17 +956,13 @@ static int GxRoomList(unsigned va, int rooms[64], unsigned *target)
 }
 static void TestStockOff358(void)
 {
-    // the stage 7 / stage 1 parts of both tests (the composite 0x55F683, the volume build 0x55C8B3), as the stock exe has them
-    static const unsigned char kComp[] = { 0xA1, 0x90, 0x5A, 0xFD, 0x00, 0x83, 0xF8, 0x07, 0x75, 0x1C, 0xA1, 0x94, 0x5A, 0xFD, 0x00, 0x83, 0xF8, 0x1F,
-                                           0x0F, 0x84, 0xBC, 0x00, 0x00, 0x00, 0x83, 0xF8, 0x01, 0x0F, 0x85, 0x00, 0x09, 0x00, 0x00, 0xE9, 0xAE, 0x00,
-                                           0x00, 0x00, 0x83, 0xF8, 0x01, 0x75, 0x1B, 0x83, 0x3D, 0x94, 0x5A, 0xFD, 0x00, 0x02, 0x0F, 0x85, 0xE9, 0x08,
-                                           0x00, 0x00, 0xE8, 0x80, 0x1E, 0xF9, 0xFF, 0x85, 0xC0, 0x75, 0x05, 0xBE, 0x01, 0x00, 0x00, 0x00, 0x83, 0x3D,
-                                           0x90, 0x5A, 0xFD, 0x00, 0x04, 0x75, 0x7D, 0xA1, 0x94, 0x5A, 0xFD, 0x00 };
-    static const unsigned char kVol[] = { 0xA1, 0x90, 0x5A, 0xFD, 0x00, 0x83, 0xF8, 0x07, 0x75, 0x1C, 0xA1, 0x94, 0x5A, 0xFD, 0x00, 0x83, 0xF8, 0x1F,
-                                          0x0F, 0x84, 0xB8, 0x00, 0x00, 0x00, 0x83, 0xF8, 0x01, 0x0F, 0x85, 0x19, 0x01, 0x00, 0x00, 0xE9, 0xAA, 0x00,
-                                          0x00, 0x00, 0x83, 0xF8, 0x01, 0x75, 0x1B, 0x83, 0x3D, 0x94, 0x5A, 0xFD, 0x00, 0x02, 0x0F, 0x85, 0x02, 0x01,
-                                          0x00, 0x00, 0xE8, 0x50, 0x4C, 0xF9, 0xFF, 0x85, 0xC0, 0x75, 0x05, 0xBF, 0x01, 0x00, 0x00, 0x00, 0x83, 0x3D,
-                                          0x90, 0x5A, 0xFD, 0x00, 0x04, 0x75, 0x7D, 0xA1, 0x94, 0x5A, 0xFD, 0x00 };
+    // the stage 7 / stage 1 parts of both tests (the composite 0x55F683, the volume build 0x55C8B3), as the stock exe has them:
+    // mov eax,[FD5A90] (stage) / cmp eax,7 / jne / mov eax,[FD5A94] (room) / cmp eax,1Fh / je draw / cmp eax,1 / jne skip /
+    // jmp draw / cmp eax,1 (stage 1) / jne / cmp [FD5A94],2 / jne skip / call 4F1540 (cut-scene) / test / jne / mov reg,1 /
+    // cmp [FD5A90],4 / jne / mov eax,[FD5A94] (the Water Prison's list follows)
+    // v3.64 HS364: checked by length + MD5 (stockhash_sim.h), no copy of the 83 bytes; a changed byte fails as memcmp did
+    enum { SH_TEST_LEN = 83 };
+    static const char kCompMd5[] = "4d87fcf2f82f3793e6a9d4b32e1a7384", kVolMd5[] = "e630af49d9d6caa7b4b2920aa9064327";
     static const unsigned char kRead[] = { 0x8A, 0x48, 0x19, 0x84, 0xC9, 0x0F, 0x85 };  // mov cl, [eax+19h]; test cl, cl; jne
     static const unsigned char kCut[] = { 0xA1, 0xDC, 0x75, 0x07, 0x01, 0x83, 0xE0, 0x01, 0xC3 };  // 0x4F1540: [10775DC] & 1
     int s, r, c, mism = 0;
@@ -987,14 +984,16 @@ static void TestStockOff358(void)
         return;
     }
     {
-        const unsigned char *a = GxAt(0x55F683, sizeof kComp), *b = GxAt(0x55C8B3, sizeof kVol);
+        const unsigned char *a = GxAt(0x55F683, SH_TEST_LEN), *b = GxAt(0x55C8B3, SH_TEST_LEN);
         int comp[64], vol[64], nc, nv, keep;
         unsigned tc, tv;
         CHECK(GxAt(0x55F66B, 7) && !memcmp(GxAt(0x55F66B, 7), kRead, 7), "0x55F66B: the composite reads cfg+0x19");
         CHECK(GxAt(0x55C8A8, 7) && !memcmp(GxAt(0x55C8A8, 7), kRead, 7), "0x55C8A8: the volume build reads cfg+0x19");
         CHECK(GxAt(0x4F1540, 9) && !memcmp(GxAt(0x4F1540, 9), kCut, 9), "0x4F1540: the cut-scene track test");
-        CHECK(a && !memcmp(a, kComp, sizeof kComp), "0x55F683: the composite's stage 7 / stage 1 test as modelled");
-        CHECK(b && !memcmp(b, kVol, sizeof kVol), "0x55C8B3: the volume build's stage 7 / stage 1 test as modelled");
+        CHECK(a && StockHashOk(a, SH_TEST_LEN, kCompMd5), "0x55F683: the composite's stage 7 / stage 1 test as modelled");
+        CHECK(b && StockHashOk(b, SH_TEST_LEN, kVolMd5), "0x55C8B3: the volume build's stage 7 / stage 1 test as modelled");
+        CHECK(a && b && !StockHashOk(a, SH_TEST_LEN, kVolMd5) && !StockHashOk(b, SH_TEST_LEN, kCompMd5) &&
+              !StockHashOk(a, SH_TEST_LEN - 1, kCompMd5), "v3.64 HS364: the two checks tell the parts apart (and the length counts)");
         memset(comp, 0, sizeof comp), memset(vol, 0, sizeof vol);
         nc = GxRoomList(0x55F6D7, comp, &tc);
         nv = GxRoomList(0x55C907, vol, &tv);

@@ -168,6 +168,10 @@ static void PcpDropSay(unsigned cid, int type, int variant, int stage, int room,
 static const char *PcpNoPinWhy(void);   // pincopy.inc
 static int g_pcpAway;                    // pincopy.inc: copies not made at home because they lie pinned elsewhere (session)
 static void PcpInstall(void);            // pincopy.inc (EnemiesInstall, after EfInstall)
+// v3.64 CP364 (QA 19): a copy that followed you comes back pinned after a load ([Gameplay] PinnedCopiesLoad, hidden; 0 =
+// v3.63.3), and a pinned copy is not made standing when the 64 enemy records are all in use (pincopy_sim.h (5))
+static int g_cpLoadOn = 1;
+static int PcpWaitsHere(int gcm, int st, unsigned cid, int type, int variant, int stage, int room);  // pincopy.inc: 1 = not now
 static float g_enmClock, g_enmClockPrev;        // seconds the enemy records aged (the room timer's steps)
 static int g_enmStoryOn = 1;                    // [Gameplay] CopyStoryGhosts (ini only): the story ghosts are copied
 static int g_enmSaveSite;                       // 0x465438 is in (the save skips the copies' records)
@@ -254,6 +258,9 @@ static void EpTick(const float *pp);                     // v3.51 EP351 (EnmTick
 static void WaTick(const float *pp);                     // v3.62 AI362 wander.inc: the wander watch (EnmTickC)
 static void WaFaceYou(unsigned id, const float *pp);     // v3.62 AI362 wander.inc: a follower faces you (EnmFollowArrivals)
 static void WaInstall(void);                             // v3.62 AI362 wander.inc (EnemiesInstall)
+static void SnTick(const float *pp);                     // v3.64 SN364 sniffer.inc: the dog watch (EnmTickC)
+static void SnFaceYaw(BYTE *w, int type, float yaw);     // v3.64 SN364 sniffer.inc: a dog follower's own yaw (WaFaceYou)
+static void SnInstall(void);                             // v3.64 SN364 sniffer.inc (EnemiesInstall)
 static void EpInstall(void);                             // v3.51 EP351 (EnemiesInstall)
 // v3.60 EF360 (staging/v360_feedback/w10_follow/PLAN.md; the user's v3.59 Issue 1): the door chase by distance (chase_sim.h).
 // The last normal-play tick's list keeps each candidate's chase distance and height difference (EnmTakePursuers: a sighting
@@ -2844,6 +2851,9 @@ static void EnmReplayCopyWanderers(int room)
                          e->cid, e->type, room, why, EnmCopyRoomOf(e->cid));
                 continue;
             }
+            // v3.64 CP364 (QA 19): pinned, and the game's 64 enemy records all in use: not made standing (EnmCopyReplay finds
+            // no slot for its record); it stays in the ledger with its Sword for a later visit (logged)
+            if (PcpWaitsHere(gcm, st, e->cid, e->type, *(const signed char *)(e->rec + 0x33), stage, room)) continue;
         }
         ++n;
         files = EnmEnsureFiles(e->type, e->variant, &kb);
@@ -3941,6 +3951,7 @@ static void EnmTickC(void)
             EnmPlayerPos(pp, 0);
             if (EnmFinite3(pp)) EpTick(pp);
             if (EnmFinite3(pp)) WaTick(pp);  // v3.62 AI362: the wander watch (after Enemy Pursuit's give-ups of this tick)
+            if (EnmFinite3(pp)) SnTick(pp);  // v3.64 SN364: the dog watch
         }
     }
     EnmFollowSay();  // v3.49 EF349: each change of the value, once
@@ -4178,9 +4189,11 @@ static void EnemiesInstall(void)
     EfInstall();  // v3.50 EF350: the followers' side file (0x4FC1A4 / 0x4FC6ED) and Enemy Pursuit's line
     EpInstall();  // v3.51 EP351: Enemy Pursuit inside the room (calls only; its line)
     WaInstall();  // v3.62 AI362: the wander watch, followers facing you (calls only; its line)
+    SnInstall();  // v3.64 SN364: the dog watch, a dog follower's own yaw (calls only; its line)
     PcpInstall();  // v3.62 EN362: pinned copies stay (after EfInstall: its save sites carry the side file)
 }
 #include "enmfollow.inc"  // v3.50 EF350: Enemy Pursuit's row, the followers' side file (save / load)
 #include "pursuit_room.inc"  // v3.51 EP351: Enemy Pursuit inside the room
 #include "wander.inc"  // v3.62 AI362: the wander watch, followers facing you, the per-tick rolls (after pursuit_room.inc: EpBlock, FiHolds)
+#include "sniffer.inc"  // v3.64 SN364: the Sniffer Dog at the high rates, the dog watch (after wander.inc)
 #include "pincopy.inc"  // v3.62 EN362: Sword-pinned ghost copies stay pinned (after enmfollow.inc: its save key and sites)  // v3.62 MERGE: after AI362's wander.inc (both after pursuit_room.inc)

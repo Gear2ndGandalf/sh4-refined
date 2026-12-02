@@ -18,6 +18,17 @@ static const VlPlan kVlPlan[] = {
 #undef VL_P
 };
 #define VL_PLAN_N ((int)(sizeof kVlPlan / sizeof kVlPlan[0]))
+// v3.64 OL364: the rows whose values have lines only in part (OA1-8 dropped the colour lines that only repeated the value;
+// numbers keep the row's line), every named value in the plan's order, its line or NULL (ol_words.h OL_PLAN_VALUES). A
+// wrapped row keeps this whole list, so a stock word is still answered by its place (VlOrder: Blood Colour's stock Red,
+// Green and Purple; Red keeps "Red: the game's own blood.") and a value without a line keeps the row's line.
+typedef struct { const char *pp, *pn, *label, *line; } VlAll;
+static const VlAll kVlAll[] = {
+#define VL_A(pp, pn, l, vd) { pp, pn, l, vd },
+    OL_PLAN_VALUES(VL_A)
+#undef VL_A
+};
+#define VL_ALL_N ((int)(sizeof kVlAll / sizeof kVlAll[0]))
 #define VL_ROWS 120  // rows with value lines: 90 in the plan of v3.56 (test\vlines_test.c checks the count fits)  // v3.62 HY362: 100 -> 120 (101 with Henry's Body; the thunks below + 100 .. 119)
 #define VL_VMAX 16   // plan values a row has at most (Colour 9, Field of View 14)
 typedef char VlIdsFit[MSG_V56 + VL_RING <= MSG_V56 + 16 ? 1 : -1];  // MN356 owns V56 + 0 .. 15
@@ -107,6 +118,7 @@ static int VlDesc(int k)
                     if (w->order == 1 && v < w->nv) line = v;          // every word of ours on the row is in the plan's place
                 }
             }
+            if (line >= 0 && !w->line[line]) line = -1;  // v3.64 OL364: a value the plan gives no line: the row's line stays
             line = VlPick(rowLine, v, w->count, line);
             if (line >= 0) {
                 int fresh;
@@ -119,8 +131,8 @@ static int VlDesc(int k)
                 char word[32];
                 w->missed |= 1u << v;
                 if (LogQuota(&g_vlQMiss, 60))
-                    LogV("options: value lines: %s / %s value %d \"%s\" has no line in the plan (a number or a range): the row's "
-                         "line stays", w->pp, w->pn, v, VlWord(lt, word, sizeof word));
+                    LogV("options: value lines: %s / %s value %d \"%s\" has no line in the plan (a number, a range or a colour "
+                         "the row's line names): the row's line stays", w->pp, w->pn, v, VlWord(lt, word, sizeof word));  // v3.64 OL364
             }
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -182,13 +194,27 @@ static void VlWrapRow(DWORD *r, int kind, const OlRowDef *d)
         sprintf_s(dt, sizeof dt, "%s Next room.", kVlPlan[i].rowD);  // the R1 tag (gen_ol_words.py TAG)
         Encode(w->rowDT, sizeof w->rowDT, dt);
     }
-    for (; i < VL_PLAN_N && n < VL_VMAX; ++i) {
-        if (strcmp(kVlPlan[i].pp, d->pp) || strcmp(kVlPlan[i].pn, d->pn)) continue;
-        Encode(w->label[n], sizeof w->label[n], kVlPlan[i].label);
-        w->word[n] = kVlPlan[i].label;
-        w->line[n++] = kVlPlan[i].line;
+    {   // v3.64 OL364: a row with lines in part takes the plan's whole value list (when it fits), else its lined values only
+        int a, all = 0, lines = 0;
+        for (a = 0; a < VL_ALL_N; ++a)
+            if (!strcmp(kVlAll[a].pp, d->pp) && !strcmp(kVlAll[a].pn, d->pn)) ++all;
+        if (all > VL_VMAX) all = 0;
+        for (a = 0; all && a < VL_ALL_N; ++a) {
+            if (strcmp(kVlAll[a].pp, d->pp) || strcmp(kVlAll[a].pn, d->pn)) continue;
+            Encode(w->label[n], sizeof w->label[n], kVlAll[a].label);
+            w->word[n] = kVlAll[a].label;
+            lines += kVlAll[a].line != NULL;
+            w->line[n++] = kVlAll[a].line;
+        }
+        for (; !all && i < VL_PLAN_N && n < VL_VMAX; ++i) {
+            if (strcmp(kVlPlan[i].pp, d->pp) || strcmp(kVlPlan[i].pn, d->pn)) continue;
+            Encode(w->label[n], sizeof w->label[n], kVlPlan[i].label);
+            w->word[n] = kVlPlan[i].label;
+            ++lines;
+            w->line[n++] = kVlPlan[i].line;
+        }
+        if (w->nv == 0) g_vlLines += lines;
     }
-    if (w->nv == 0) g_vlLines += n;
     w->nv = n;
     w->order = -1;  // (checked at the first answer: the words may be written after the build)
     w->missed = 0;

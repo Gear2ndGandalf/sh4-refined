@@ -72,7 +72,7 @@ EXTRA = [
     # v3.60 SD360: Sound > Audio Device's run-time lines (%s = a device's short name, 13 characters at most)
     ('OLW_SNDDEV_NOW', 'D', "Default: Windows' default, now %s."),  # v3.60 SD360
     ('OLW_SNDDEV_START', 'D', "Default: Windows' default when the game starts."),  # v3.60 SD360 (FollowDevice=0)
-    ('OLW_SNDDEV_NEXT', 'D', '%s: used from the next start.'),  # v3.60 SD360 (FollowDevice=0)
+    ('OLW_SNDDEV_NEXT', 'D', '%s: Next start.'),  # v3.60 SD360 (FollowDevice=0)  # v3.64 OL364: pass 2 (D6; was "%s: used from the next start.")
     ('OLW_SNDDEV_ABSENT', 'D', "%s: not connected; sound on Windows' default."),  # v3.60 SD360
     ('OLW_SNDDEV_FAILED', 'D', '%s: could not be opened. See SH4Refined.log.'),  # v3.60 SD360
     ('OLW_FONT_MISSING', 'D', 'Font not loaded: stock shown. See SH4Refined.log.'),  # v3.57 OLP1
@@ -135,11 +135,18 @@ EXTRA34 = [
     # v3.62 SK362: the Spirit Key's On line by the key in use (spiritkey.inc SkTextOn; %s = SpiritKeyBind, 3 characters at
     # most: fmt_len counts it as 2, the lines stay <= 50) and Duration / Cooldown's grey reason
     ('OLW_SK_ON_KEYPAD', 'D', 'On: %s, or both strafe buttons together.'),  # v3.62 SK362
-    ('OLW_SK_ON_KEY', 'D', 'On: the %s key fades it in and out.'),  # v3.62 SK362: SpiritKeyPad=0
+    # v3.64 OL364: pass 2 (D5, D8): SK_ON_KEY is SkTextOn's line only with SpiritKeyPad=0, when the strafe chord is off too,
+    # so "only" is true (was "On: the %s key fades it in and out."); SK_ON_NONE D3, D8 (was "On: no key and no strafes (see
+    # SH4Refined.log).")
+    ('OLW_SK_ON_KEY', 'D', 'On: the %s key only.'),  # v3.62 SK362: SpiritKeyPad=0  # v3.64 OL364
     ('OLW_SK_ON_PAD', 'D', 'On: both strafe buttons together.'),  # v3.62 SK362: no key (None, or taken)
-    ('OLW_SK_ON_NONE', 'D', 'On: no key and no strafes (see SH4Refined.log).'),  # v3.62 SK362
+    ('OLW_SK_ON_NONE', 'D', 'On: no key or buttons set. See SH4Refined.log.'),  # v3.62 SK362  # v3.64 OL364
     ('OLW_SK_NEEDS_KEY', 'D', 'Needs Spirit Key On.'),  # v3.62 SK362
-    ('OLW_DISPLAY_WIDE_SIDES_GREY', 'D', 'Not available this start (see SH4Refined.log).'),  # v3.62 WS362  # v3.62 MERGE: Wide Sides when neither the cut-scene nor the menu hooks are in
+    # v3.64 OL364: OA1-7 renames the row Menu Sides (was OLW_DISPLAY_WIDE_SIDES_GREY); pass 2 D3 (was "Not available this
+    # start (see SH4Refined.log).")
+    ('OLW_DISPLAY_MENU_SIDES_GREY', 'D', 'Not available this start. See SH4Refined.log.'),  # v3.62 WS362  # v3.62 MERGE: Wide Sides when neither the cut-scene nor the menu hooks are in  # v3.64 OL364
+    # v3.64 OL364: OA1-3's folder page Powers > Spirit Key (page id 20): its title (the leaf) and its Back line
+    ('OLW_T_SPIRITKEY', 'T', 'Spirit Key'), ('OLW_BACK_POWERS', 'D', 'Back to Powers.'),  # v3.64 OL364
 ]
 EXTRA += EXTRA34
 KIND_CHAR = {'value': 'v', 'bar': 'b', 'folder': 'f', 'combo': 'c', 'screen': 's', 'action': 'a', 'info': 'i'}
@@ -272,6 +279,27 @@ def main():
                 if not vi or not v['desc']:
                     continue
                 out.append('    X(%s, %s, OLW_%s_D, OLW_%s_V_%s, OLW_%s_VD_%s) \\' % (cstr(p['id']), cstr(r['name']), rn, rn, vi, rn, vi))
+    out.append('')
+    # v3.64 OL364: every named value, in the plan's order, of each value row where some values have a line and some do not
+    # (OA1-8 dropped the colour lines that only repeated the value; numbers keep the row's line): src\vlines.inc keeps the
+    # whole list, so a stock word is still matched by its place (Blood Colour's Red keeps "the game's own blood")
+    out.append('// v3.64 OL364: the named values (page id, row name, the value\'s screen word, its line or 0) of the rows whose values')
+    out.append('// have lines only in part, in the plan\'s order, for src\\vlines.inc (a stock word by its place) and test\\vlines_test.c')
+    out.append('#define OL_PLAN_VALUES(X) \\')
+    for p in L.PAGES:
+        pg = ident(p['id'])
+        for r in p['rows']:
+            if r['kind'] != 'value' or not r['desc']:
+                continue
+            named = [v for v in r['values'] if ident(v['label'])]
+            lined = [v for v in named if v['desc']]
+            if not lined or len(lined) == len(named):
+                continue
+            rn = pg + '_' + ident(r['name'])
+            for v in named:
+                vi = ident(v['label'])
+                out.append('    X(%s, %s, OLW_%s_V_%s, %s) \\' % (cstr(p['id']), cstr(r['name']), rn, vi,
+                                                              'OLW_%s_VD_%s' % (rn, vi) if v['desc'] else '0'))
     out.append('')
     out.append('static const OlMapEntry kOlMap[] = {')
     for m in maps:

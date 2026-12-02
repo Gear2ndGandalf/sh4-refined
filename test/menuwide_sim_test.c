@@ -244,6 +244,23 @@ static void TestV363(void)
     Check(!MwSidesMigrates(0, MW_SIDES_WIDEART) && !MwSidesMigrates(362, MW_SIDES_BLACK), "v3.63 WA363: WideArt / Black before the marker stay");
 }
 
+// v3.64 WS364: which sides beside the title / Options backdrop arm the 4:3 clip (USER_FEEDBACK_v3633 issue 1): the black
+// strips of MenuSides Black and of WideArt for a picture without its art; Ambient (hidden, v3.62's look) does not.
+static void TestV364(void)
+{
+    char b[16];
+    int known;
+    Check(MwSidesClipArms(MW_SIDES_BLACK), "v3.64: Black strips arm the 4:3 clip");
+    Check(MwSidesClipArms(MW_SIDES_WIDEART), "v3.64: WideArt's black strips (a picture without its art) arm the 4:3 clip");
+    Check(!MwSidesClipArms(MW_SIDES_AMBIENT), "v3.64: Ambient (hidden) stays as it was: no clip");
+    strcpy(b, "Black");
+    Check(MwSidesClipArms(MwSidesParse(b, &known)) && known, "v3.64: the ini word Black arms it");
+    strcpy(b, "0");
+    Check(MwSidesClipArms(MwSidesParse(b, &known)) && known, "v3.64: the ini word 0 (Black) arms it");
+    strcpy(b, "Ambient");
+    Check(!MwSidesClipArms(MwSidesParse(b, &known)) && known, "v3.64: the ini word Ambient does not");
+}
+
 int main(void)
 {
     TestWords();
@@ -252,6 +269,7 @@ int main(void)
     TestColours();
     TestExtent();
     TestV363();  // v3.63 WS363
+    TestV364();  // v3.64 WS364
     printf("menuwide_sim_test: %d checks, %d failure(s)\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

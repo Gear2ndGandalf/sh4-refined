@@ -260,6 +260,18 @@ static void WartClipPlanes(float s, float dx, int wpx, float p[2][4])
     p[1][0] = -1.0f, p[1][1] = 0.0f, p[1][2] = 0.0f, p[1][3] = xr;  // x <= xr w
 }
 
+// v3.64 WS364: the frames the 4:3 clip runs in. The title / Options / Button Config backdrop (the grid, flush 0x553286)
+// is the first thing such a frame draws (decomp OptionsMenuRoot 0x526A50: OptionsDrawPageFrame, then the page, whose
+// slide OptionsPageSlide 0x526210 moves by up to a canvas width); so for the rest of a frame (frame = WartFrameEnd's
+// count) in which the backdrop got its Wide Art (artFrame, WA363, [Window] WideArtClip = artIni) or its black side
+// strips (blackFrame, WS364, [Window] BlackSidesClip = blackIni), what is drawn past the 4:3 box is cut at it. Before the
+// first frame end every count is 0: never.
+static int WartClipFrameWanted(unsigned frame, int artIni, unsigned artFrame, int blackIni, unsigned blackFrame)
+{
+    if (!frame) return 0;
+    return (artIni && artFrame == frame) || (blackIni && blackFrame == frame);
+}
+
 // A cheap fingerprint of a picture's level 0 (16 words spread over it): a cached key is reused only while the bytes
 // at the same address still give the same fingerprint (a new bank loaded where an old one was is hashed again).
 static unsigned int WartFingerprint(const unsigned char *p, unsigned int n)

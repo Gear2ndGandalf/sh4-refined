@@ -8,6 +8,9 @@
 // 4. The defer table (who owns the view) and every load order: never two hooks.
 // 5. v3.37 CP337: the pause Camera page's value steps (ranges clamp / wrap, lists wrap, off-grid values) and its
 //    Left / Right repeat (the game's menu rhythm on its own counter).
+// 6. v3.64 OC364: open air in the Water Prison's outside (CamOpenAirRoom / CamOpenAirPass with planes of the room's own
+//    collision, the whole eye with and without it) and CAMF_CEIL (the log's CeilingLimit note). v3.64 FIX1: only the edge's
+//    own planes pass (two real walls v3.64.0 let through hold), from the axis's side, the player gate 2600.
 // Build and run: test\build_cam_test.cmd (cl /O2 x86, as build.cmd).
 #include <stdio.h>
 #include <stdlib.h>
@@ -670,6 +673,130 @@ static void TestSteps(void)
     Check(fires == 2493, msg);
 }
 
+// ---------------------------------------------------------------- v3.64 OC364: open air (the Water Prison's outside)
+// Samples from the room's own collision (data\mz31.bin entry 2, the plane tree walked as 0x41DA00 does; the test numbers
+// of staging/v364_feedback/w7_otscam/PLAN.md): the player on the walkway at x 2300 z -2320 (2300 u from the tower's axis),
+// the boom ray from the shoulder point 280 above the feet, level, Distance 800 (+ margin 30).
+static const float kOaPos[3] = { 2300.0f, 319.0f, -2320.0f };
+static const float kOaEdgeSeg[8] = { 2300.0f, 39.0f, -2320.0f, 1.0f, 2514.817f, 18.25f, -1518.291f, 1.0f };
+static const float kOaEdge[4] = { -0.996917f, 0.0f, -0.078458f, 2370.084961f };       // met 2580 u from the axis
+static const float kOaTowerSeg[8] = { 2300.0f, 39.0f, -2320.0f, 1.0f, 1885.005f, 18.25f, -3038.793f, 1.0f };
+static const float kOaTower[4] = { 0.972370f, 0.0f, -0.233445f, -2615.180908f };      // the tower's wall, 2096 u
+static const float kOaStairPos[3] = { 517.387f, 47.0f, -78.949f };
+static const float kOaStairSeg[8] = { 517.387f, -233.0f, -78.949f, 1.0f, 302.57f, -253.75f, -880.658f, 1.0f };
+static const float kOaStair[4] = { 0.997571f, 0.0f, 0.069657f, -459.551849f };        // a wall on the walkway, 2205 u
+// v3.64 FIX1 OC364-001: two views of mz31 that v3.64.0's rule let through a real wall met past 2530 u (the boom within
+// 9 u of a visible surface at the hit): the plane x = 0 through the axis (met 2554.8 u out) and a plane 1558 u from the axis
+// (met 2532.1 u out); FIX1 passes only the edge's own planes (vertical, 2552.1 u from the axis) met from the axis's side.
+static const float kOaX0Pos[3] = { -501.4f, 556.1f, -266.7f };
+static const float kOaX0Seg[8] = { -501.4f, 276.1f, -266.7f, 1.0f, 65.363f, 40.587f, 300.063f, 1.0f };
+static const float kOaX0[4] = { -1.0f, 0.0f, 0.0f, 0.00011f };
+static const float kOaRailPos[3] = { -483.0f, 1026.5f, -154.3f };
+static const float kOaRailSeg[8] = { -483.0f, 746.5f, -154.3f, 1.0f, -690.45f, 510.987f, 619.913f, 1.0f };
+static const float kOaRail[4] = { -0.631239f, 0.0f, -0.775588f, -240.947647f };
+typedef struct { const Walls *w; const float *pos; int on, passed; } OaCtx;
+static int RayOa(void *ctx, const float *seg, float *plane)  // camera.inc CamRayGame's rule over the test walls
+{
+    OaCtx *o = (OaCtx *)ctx;
+    if (!RayWalls((void *)o->w, seg, plane)) return 0;
+    if (o->on && CamOpenAirPass(o->pos, seg, plane)) {
+        ++o->passed;
+        return 0;
+    }
+    return 1;
+}
+static void TestOpenAir(void)
+{
+    char msg[200];
+    float pl[4], far_[3], nan_ = (float)atof("nan");
+    int on;
+    Check(CamOpenAirRoom(4, 0x1F) && CamOpenAirRoom(4, 0x1001F), "open air: stage 4 room 0x1F (the low word) is the outside");
+    Check(!CamOpenAirRoom(4, 0x20) && !CamOpenAirRoom(4, 0x0B) && !CamOpenAirRoom(2, 0x1F) && !CamOpenAirRoom(7, 0x1F),
+          "open air: no other room (4:20, 4:0B, 2:1F, 7:1F)");
+    Check(CamOpenAirPass(kOaPos, kOaEdgeSeg, kOaEdge), "open air: the walkway's invisible edge (2580 u) lets the ray pass");
+    Check(!CamOpenAirPass(kOaPos, kOaTowerSeg, kOaTower), "open air: the tower's wall (2096 u) still holds the eye");
+    Check(!CamOpenAirPass(kOaStairPos, kOaStairSeg, kOaStair), "open air: a wall on the walkway (2205 u) still holds the eye");
+    pl[0] = 0.0f; pl[1] = -1.0f; pl[2] = 0.0f; pl[3] = 30.0f;
+    Check(!CamOpenAirPass(kOaPos, kOaEdgeSeg, pl), "open air: a floor or ceiling plane is never passed");
+    pl[0] = -0.8f; pl[1] = -0.6f; pl[2] = 0.0f; pl[3] = 2000.0f;
+    Check(!CamOpenAirPass(kOaPos, kOaEdgeSeg, pl), "open air: a slope (|ny| 0.6) is never passed");
+    far_[0] = 3000.0f; far_[1] = 700.0f; far_[2] = -2320.0f;
+    Check(!CamOpenAirPass(far_, kOaEdgeSeg, kOaEdge), "open air: not on the walkway (the ground at the foot, 3000 u): walls hold");
+    pl[0] = nan_; pl[1] = 0.0f; pl[2] = 0.0f; pl[3] = 0.0f;
+    Check(!CamOpenAirPass(kOaPos, kOaEdgeSeg, pl), "open air: a NaN plane is never passed");
+    far_[0] = nan_; far_[1] = 0.0f; far_[2] = 0.0f;
+    Check(!CamOpenAirPass(far_, kOaEdgeSeg, kOaEdge), "open air: a NaN player is never on the walkway");
+    // v3.64 FIX1 OC364-001: real walls past 2530 u hold; the edge only from the axis's side; the edge's planes either way round
+    Check(!CamOpenAirPass(kOaX0Pos, kOaX0Seg, kOaX0), "open air (FIX1): the plane x = 0 met 2555 u out (a real wall) holds");
+    Check(!CamOpenAirPass(kOaRailPos, kOaRailSeg, kOaRail), "open air (FIX1): a wall 1558 u from the axis met 2532 u out holds");
+    for (on = 0; on < 4; ++on) pl[on] = -kOaEdge[on];
+    Check(CamOpenAirPass(kOaPos, kOaEdgeSeg, pl), "open air (FIX1): the edge's plane stored the other way round passes too");
+    {
+        static const float pos[3] = { 2580.0f, 319.0f, -2280.0f };  // past the plane (its projection 2575 > 2552.1)
+        static const float seg[8] = { 2580.0f, 39.0f, -2280.0f, 1.0f, 1800.0f, 39.0f, -2280.0f, 1.0f };
+        Check(!CamOpenAirPass(pos, seg, kOaEdge), "open air (FIX1): the edge met from outside (a ray going in) holds");
+    }
+    {   // the ground at the foot inside the gate 2600 (2590 u out, 30 deg off the plane's normal): an outward ray passes
+        static const float pos[3] = { 2337.56f, 700.0f, -3435.1f };
+        float seg[8] = { 2337.56f, 420.0f, -3435.1f, 1.0f, 0.0f, 420.0f, 0.0f, 1.0f };
+        seg[4] = seg[0] + 0.996917f * 830.0f, seg[6] = seg[2] + 0.078458f * 830.0f;
+        Check(CamOpenAirPass(pos, seg, kOaEdge), "open air (FIX1 R6): the foot's edge at 2590 u (gate 2600) passes outward");
+        {
+            float low[3];
+            memcpy(low, pos, sizeof low);
+            low[1] = 3836.0f;
+            Check(!CamOpenAirPass(low, seg, kOaEdge), "open air (FIX1 R6): 2590 u out on the room's bottom floor (y 3836): walls hold");
+            low[0] = 2560.5f * 0.902585f, low[1] = 700.0f, low[2] = -2320.0f - 2560.5f * 0.430511f;  // 2560.5 u out, the ground
+            Check(CamOpenAirPass(low, seg, kOaEdge), "open air (FIX1 R6): 2560.5 u out on the foot's ground still passes (no switch at 2560)");
+        }
+        pl[0] = kOaEdge[0]; pl[1] = 0.05f; pl[2] = kOaEdge[2]; pl[3] = kOaEdge[3];
+        Check(!CamOpenAirPass(pos, seg, pl), "open air (FIX1): a plane tilted 3 deg is not the edge's");
+        pl[1] = 0.0f; pl[3] = kOaEdge[3] - 20.0f;
+        Check(!CamOpenAirPass(pos, seg, pl), "open air (FIX1): a vertical plane 2532 u from the axis is not the edge's");
+    }
+    for (on = 0; on <= 1; ++on) {  // the whole eye: held at the edge without the rule, the full boom with it
+        CamCfg c;
+        CamState s;
+        Walls w;
+        OaCtx o;
+        float m[16], eye[3], hy, dx = kOaEdgeSeg[4] - kOaEdgeSeg[0], dz = kOaEdgeSeg[6] - kOaEdgeSeg[2], got;
+        int f;
+        Cfg(&c, 0);
+        c.height = 300.0f;
+        c.margin = 30.0f;
+        c.ceil = 450.0f;
+        memset(&s, 0, sizeof s);
+        w.n = 2;
+        memcpy(w.p[0], kOaEdge, sizeof kOaEdge);
+        memcpy(w.p[1], kOaTower, sizeof kOaTower);  // (behind the camera here: the ray moves away from it)
+        o.w = &w; o.pos = kOaPos; o.on = on; o.passed = 0;
+        Rot(m, 0.0f, atan2f(-dx, -dz));
+        hy = kOaPos[1];
+        if (!CamEye(&s, &c, m, m + 8, kOaPos, hy, 1u, 1, 1.0f, RayOa, &o, eye, &f)) {
+            Check(0, "open air: the eye is finite");
+            continue;
+        }
+        got = sqrtf((eye[0] - kOaPos[0]) * (eye[0] - kOaPos[0]) + (eye[2] - kOaPos[2]) * (eye[2] - kOaPos[2]));
+        sprintf_s(msg, sizeof msg, "open air %s: the eye %.0f u behind her (flags %d, passed %d): %s", on ? "on" : "off", got, f,
+                  o.passed, on ? "want the full 800, no wall" : "want it held at the edge, about 687");
+        Check(on ? got > 799.0f && !(f & CAMF_WALL) && o.passed == 1 : got > 600.0f && got < 700.0f && (f & CAMF_WALL) && !(f & CAMF_CEIL) && !o.passed, msg);
+    }
+    {   // CAMF_CEIL: TiltDown 15 (the user's), no wall: the CeilingLimit 450 holds the eye (at about 600 of 801)
+        CamCfg c;
+        CamState s;
+        float m[16], eye[3], pos[3] = { 0.0f, 0.0f, 0.0f };
+        int f;
+        Cfg(&c, 0);
+        c.height = 300.0f;
+        c.ceil = 450.0f;
+        memset(&s, 0, sizeof s);
+        Rot(m, -15.0f * CAM_DEG, 0.0f);
+        CamEye(&s, &c, m, m + 8, pos, 0.0f, 1u, 1, 1.0f, NULL, NULL, eye, &f);
+        sprintf_s(msg, sizeof msg, "ceiling: TiltDown 15: the eye %.0f above the feet (want 450), flags %d (want wall + ceiling)", -eye[1], f);
+        Check(fabsf(-eye[1] - 450.0f) < 1.0f && (f & CAMF_WALL) && (f & CAMF_CEIL), msg);
+    }
+}
+
 int main(void)
 {
     TestLoadSame();
@@ -678,6 +805,7 @@ int main(void)
     TestLimits();
     TestDefer();
     TestSteps();
+    TestOpenAir();  // v3.64 OC364
     printf("%s: %d passed, %d failed\n", g_fail ? "FAIL" : "ALL OK", g_ok, g_fail);
     return g_fail ? 1 : 0;
 }

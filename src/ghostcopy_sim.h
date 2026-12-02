@@ -109,4 +109,112 @@ static int GcFixDesc(unsigned char *desc, int stockType, int type, int variant, 
     RmFixDescTo(desc, &s, type, variant, row);
     return 1;
 }
+
+// ---------------------------------------------------------------- v3.64 CP364: why a room load makes no plan (QA 20)
+// The user's v3.63 QA 20 ("Story ghosts copies should be randomized if enemy randomization is on"): v3.62 - v3.63.3 never
+// made one plan (no "ghost copies: room" line in any log: LOGCHECK_v362 5.2, the v3.63.3 logs of 2026-11-29). GcPlan runs
+// before the room's script (rzmon.inc RmBeforeScript) and returned at once when the enemy manager was not on
+// (EnemyManagerIsOn 0x463F40: gEnemyManager.mode 0xFD0BAC == 1). The manager is never on then: the room exit 0x462A20
+// (from 0x52B13E) sets the mode to 2 through 0x463F30, and only the room init 0x4629A0, the first call of the script
+// runner 0x52CA00 (at 0x52CA05), sets it to 1 through EnemyPersistenceInit 0x463C40. So that test is gone (EnmMakeCopies,
+// after the script, keeps its own: no copies, and so no copies' types, in a room whose manager is off then). Every other
+// early return is named, one line per room and reason (GC_NP_ROOM_FIRST and later) or per change (the switches).
+enum {
+    GC_NP_NONE,       // a plan is made
+    GC_NP_INI,        // [Randomizer] GhostCopies=0
+    GC_NP_FAIL,       // the Monsters faulted earlier this session
+    GC_NP_COPIES,     // Enemy Copies is Off (or not in)
+    GC_NP_MODE,       // Randomizer > Enemies is Off (or This Room: no world draws)
+    GC_NP_WORLD,      // not a monster world (stage 2 .. 8)
+    GC_NP_CT,         // the cheat table's Enemy Randomizer is on
+    GC_NP_HITS,       // the stock hit-shape pool (100): no room for more enemies
+    GC_NP_ROOM_FIRST,
+    GC_NP_ROOM = GC_NP_ROOM_FIRST,  // no room number the plan can hold (0, or 256 and above)
+    GC_NP_VISIT,      // the room's script is in neither half's scan, or its visit is not counted
+    GC_NP_BOSS,       // a boss room
+    GC_NP_WALK,       // its script could not be walked
+    GC_NP_NOGHOST,    // no ghost placement whose copies Enemy Copies makes here (none, story rooms, Copy Story Ghosts off)
+    GC_NP_N
+};
+static const char *const kGcNoPlanWhy[GC_NP_N] = {
+    "a plan", "[Randomizer] GhostCopies=0 (hidden): their original's type, as v3.61",
+    "the Randomizer's Monsters faulted earlier this session (off)", "Enemy Copies is off",
+    "Randomizer > Enemies is not Same World / All Worlds", "not a monster world (stages 2 to 8)",
+    "the cheat table's Enemy Randomizer is on (it retypes the placements itself)",
+    "the stock hit-shape pool ([Gameplay] HitPool): the copies' new types are not drawn", "no room number the plan can hold",
+    "its script is in neither half's scan, or its visit is not counted", "a boss room", "its script could not be walked",
+    "no ghost placement here whose copies Enemy Copies makes (a victim or story ghost; the story rooms Andrew 4 before flag "
+    "2DC and Richard 5:3 excluded)",
+};
+// short names (the session line)
+static const char *const kGcNoPlanKey[GC_NP_N] = { "plan", "GhostCopies=0", "Monsters off", "Copies off", "Enemies mode",
+                                                   "not a monster world", "cheat table", "hit shapes", "room number", "visit",
+                                                   "boss room", "walk", "no ghost placement" };
+// the first early return of the checks before the walk (in GcPlan's order); GC_NP_NONE = go on to the walk
+static int GcNoPlanWhy(int ini, int fail, int per, int perMax, int stage, int room, int rooms, int mode, int ct, int hpTotal,
+                       int hpStock)
+{
+    if (!ini) return GC_NP_INI;
+    if (fail) return GC_NP_FAIL;
+    if (per <= 0 || per > perMax) return GC_NP_COPIES;
+    if (mode != RMM_WORLD && mode != RMM_ALL) return GC_NP_MODE;
+    if (stage < 2 || stage > 8) return GC_NP_WORLD;
+    if (room <= 0 || room >= rooms) return GC_NP_ROOM;
+    if (ct) return GC_NP_CT;
+    if (hpTotal <= hpStock) return GC_NP_HITS;
+    return GC_NP_NONE;
+}
+// say it? the switches once per change (last = the last switch reason said); a room's reason once per room and world visit
+// (roomSaid = the reason said last for this room, 0 = none yet). 1 = say it (the caller updates last / roomSaid)
+static int GcNoPlanSay(int why, int last, int roomSaid)
+{
+    if (why <= GC_NP_NONE || why >= GC_NP_N) return 0;
+    if (why < GC_NP_ROOM_FIRST) return why != last;
+    return why != roomSaid;
+}
+
+// ---------------------------------------------------------------- v3.64 FIX1 R4: the followers keep their room for files
+// MODES_CUTSCENES_AUDIT R4 (a): GcPlan reads the drawn types' files before the room's script, and the room load's
+// followers read theirs after it (EnmWrap: EnmReplayWanderers, EnmReplayCopyWanderers, PcpOrphansAtLoad, all through
+// EnmEnsureFiles: at most 16 extra files a room and 30 MB of the file arena kept free). The door's followers read theirs
+// before GcPlan (EnmDoorPass), so they are resident already. So the plan leaves the later ones their room: a drawn type is
+// loaded only when its missing files fit with the followers' still missing ones (each follower type once; a follower of
+// the drawn type itself needs nothing more); else that copy keeps its original's type (logged once a room load). With no
+// follower waiting the test is EnmEnsureFiles's own (as v3.64.0).
+#define GC_RES_N 16
+typedef struct { int type, variant, files; unsigned bytes; } GcNeed;
+typedef struct { GcNeed e[GC_RES_N]; int n, overFiles; unsigned overBytes; } GcReserve;
+static void GcReserveClear(GcReserve *r) { memset(r, 0, sizeof *r); }
+// a follower of (type, variant) whose type misses `files` whole files (`bytes`): counted once a type
+static void GcReserveAdd(GcReserve *r, int type, int variant, int files, unsigned bytes)
+{
+    int i;
+    if (files <= 0) return;  // (resident: nothing to keep)
+    for (i = 0; i < r->n; ++i)
+        if (r->e[i].type == type && r->e[i].variant == variant) return;
+    if (r->n >= GC_RES_N) {  // (more types than the list: counted anyway, never left out)
+        r->overFiles += files, r->overBytes += bytes;
+        return;
+    }
+    r->e[r->n].type = type, r->e[r->n].variant = variant, r->e[r->n].files = files, r->e[r->n].bytes = bytes;
+    ++r->n;
+}
+// what the followers still need besides a drawn (type, variant) (its own followers are served by its files)
+static void GcReserveSum(const GcReserve *r, int type, int variant, int *files, unsigned *bytes)
+{
+    int i;
+    *files = r->overFiles, *bytes = r->overBytes;
+    for (i = 0; i < r->n; ++i)
+        if (!(r->e[i].type == type && r->e[i].variant == variant)) *files += r->e[i].files, *bytes += r->e[i].bytes;
+}
+enum { GC_FIT_OK, GC_FIT_FILES, GC_FIT_MEM };
+// may the drawn type's m missing files (need bytes) be read now? extraN = extra files read in this room so far, max = their
+// cap (16), freeB = the file arena's free bytes, keep = what stays free (30 MB); resM / resNeed = the followers' reserve
+static int GcFilesFit(int extraN, int m, int resM, int max, unsigned freeB, unsigned need, unsigned resNeed, unsigned keep)
+{
+    const unsigned all = need + resNeed;
+    if (extraN + m + resM > max) return GC_FIT_FILES;
+    if (all < need || freeB < all || freeB - all < keep) return GC_FIT_MEM;
+    return GC_FIT_OK;
+}
 #endif

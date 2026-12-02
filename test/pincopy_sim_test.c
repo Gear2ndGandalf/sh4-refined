@@ -275,6 +275,93 @@ static void TestBlobAndFile(void)
     CHECK(!PcpFileHeadOk(file, at, &cnt), "too many entries");
 }
 
+// ---------------------------------------------------------------- v3.64 CP364 (QA 19): the 08:52 Quick Save / Quick Load
+// LOGCHECK_v362 5.1: seven copies of room 5:4 followed you into 5:5 (the copies' ledger: each with the record it came in
+// with, state 0F); five of them were pinned there by Swords (1E00100E, 0B, 06, 07, 0A), 1E001005 / 09 stood. The Quick
+// Save kept the five pinned records in the pin store's side file and the seven ledger entries in the follow file. The
+// Quick Load: the pin store's records go back into the store (PcpRestoreAtLoad), the ledger's entries back into the
+// ledger (EfRestoreAtLoad), then EnmReplayCopyWanderers makes each from its ledger record: pinned only from a state 0B.
+static EnmCwLedger g_cw;
+static void TestLedgerAtLoad(int on, int pullOne, int *pinned, int *standing, int *noPin)
+{
+    static const unsigned ids[7] = { 0x1E001006u, 0x1E001007u, 0x1E001005u, 0x1E001009u, 0x1E00100Au, 0x1E00100Eu, 0x1E00100Bu };
+    static const int types[7] = { 0x0D, 0x0D, 0x0D, 0x0C, 0x0C, 0x0D, 0x0C }, variants[7] = { 1, 1, 1, 0, 0, 1, 0 };
+    static const int isPinned[7] = { 1, 1, 0, 0, 1, 1, 1 };
+    const int stage = 5, room = 5;
+    PcpSave sv, back;
+    unsigned char blob[PCP_BLOB_MAX];
+    int i, n;
+    memset(g_pins, 0, sizeof g_pins);
+    EnmSnapClear(&g_st);
+    EnmCwClear(&g_cw);
+    memset(&sv, 0, sizeof sv);
+    for (i = 0; i < 7; ++i) {
+        unsigned char r[ENM_REC_SIZE];
+        const unsigned key = EnmCopyKey(stage, 0, ids[i]);
+        MakeRec(r, ids[i], types[i], variants[i], 0x0F, stage, room);  // (the ledger: the record it came in with)
+        EnmCwPut(&g_cw, key, ids[i], room, types[i], variants[i], r);
+        if (!isPinned[i]) continue;
+        PinPut(ids[i], stage, room);
+        sv.r[sv.n].key = key, sv.r[sv.n].room = room;
+        MakeRec(sv.r[sv.n].rec, ids[i], types[i], variants[i], 0x0B, stage, room);  // (the type's writer at the save: pinned)
+        ++sv.n;
+    }
+    sv.key.stage = stage, sv.key.room = room, sv.key.crc = 0xCD57244Bu, sv.key.time = 876822u;
+    n = PcpPack(&sv, blob, sizeof blob);
+    CHECK(n > 0 && PcpUnpack(blob, n, &back) && back.n == 5, "CP364: the save's 5 pinned copies round-trip (%d)", back.n);
+    if (pullOne) PinPull(0x1E00100Bu);  // (a load of a save whose Sword for 1E00100B is gone: no pin in the loaded game)
+    for (i = 0; i < back.n; ++i) EnmSnapPut(&g_st, back.r[i].key, back.r[i].room, 0.0f, back.r[i].rec);  // PcpRestoreAtLoad
+    *pinned = *standing = *noPin = 0;
+    for (i = 0; i < ENM_CW_N; ++i) {  // EfRestoreAtLoad's ledger loop (+ CP364), then EnmReplayCopyWanderers
+        EnmCw *c = &g_cw.e[i];
+        EnmSnap *e;
+        int st, gcm, v;
+        if (!c->used) continue;
+        e = EnmSnapFind(&g_st, c->key);
+        v = e ? PcpLedgerPinVerdict(on, c->key, c->cid, c->type, c->room, c->rec, 1, e->key, e->room, e->rec,
+                                    PcpPinHeld(g_pins, c->cid, stage, c->room))
+              : PCP_LP_NONE;
+        if (v == PCP_LP_TAKE) memcpy(c->rec, e->rec, ENM_REC_SIZE);
+        if (v == PCP_LP_NOPIN) ++*noPin;
+        st = PcpRecState(c->rec);
+        if (st == 0x0B && !PcpPinHeld(g_pins, c->cid, stage, room)) {  // (its Sword pin is gone: home)
+            ++*standing;
+            continue;
+        }
+        gcm = EnmPinCopyMake(EnmGhostCopyMake(0, 0, st, 0.0f), st, 1, st == 0x0B);  // (room 5's rule keeps ghosts out)
+        if (gcm == ENM_GCM_RECORD && st == 0x0B) ++*pinned;
+        else if (gcm == ENM_GCM_FRESH) ++*standing;
+    }
+}
+static void TestLedgerVerdicts(void)
+{
+    unsigned char cw[ENM_REC_SIZE], sn[ENM_REC_SIZE];
+    const unsigned cid = 0x1E00100Eu, key = EnmCopyKey(5, 0, cid);
+    MakeRec(cw, cid, 0x0D, 1, 0x0F, 5, 5);
+    MakeRec(sn, cid, 0x0D, 1, 0x0B, 5, 5);
+    CHECK(PcpLedgerPinVerdict(1, key, cid, 0x0D, 5, cw, 1, key, 5, sn, 1) == PCP_LP_TAKE, "CP364: pinned there, its pin held: take");
+    CHECK(PcpLedgerPinVerdict(1, key, cid, 0x0D, 5, cw, 1, key, 5, sn, 0) == PCP_LP_NOPIN, "CP364: its pin gone: no");
+    CHECK(PcpLedgerPinVerdict(0, key, cid, 0x0D, 5, cw, 1, key, 5, sn, 1) == PCP_LP_NONE, "CP364: PinnedCopiesLoad=0: v3.63.3");
+    CHECK(PcpLedgerPinVerdict(1, key, cid, 0x0D, 5, cw, 0, key, 5, sn, 1) == PCP_LP_NONE, "CP364: no store entry");
+    CHECK(PcpLedgerPinVerdict(1, key, cid, 0x0D, 4, cw, 1, key, 5, sn, 1) == PCP_LP_NONE, "CP364: the ledger has it in another room");
+    CHECK(PcpLedgerPinVerdict(1, key, cid, 0x0D, 5, cw, 1, key + 1, 5, sn, 1) == PCP_LP_NONE, "CP364: another copy's key");
+    CHECK(PcpLedgerPinVerdict(1, key, cid + 1, 0x0D, 5, cw, 1, key, 5, sn, 1) == PCP_LP_NONE, "CP364: another copy's record");
+    CHECK(PcpLedgerPinVerdict(1, key, cid, 0x0C, 5, cw, 1, key, 5, sn, 1) == PCP_LP_NONE, "CP364: another type (a retyped copy)");
+    CHECK(PcpLedgerPinVerdict(1, key, cid, 0x0D, 0, cw, 1, key, 0, sn, 1) == PCP_LP_NONE, "CP364: on its way (room 0)");
+    CHECK(PcpLedgerPinVerdict(1, key, cid, 0x0D, 5, sn, 1, key, 5, sn, 1) == PCP_LP_NONE, "CP364: the ledger has it pinned already");
+    MakeRec(sn, cid, 0x0D, 1, 0x0A, 5, 5);
+    CHECK(PcpLedgerPinVerdict(1, key, cid, 0x0D, 5, cw, 1, key, 5, sn, 1) == PCP_LP_NONE, "CP364: the store has it down, not pinned");
+    MakeRec(sn, cid, 0x0D, 1, 0x0B, 4, 5);
+    CHECK(PcpLedgerPinVerdict(1, key, cid, 0x0D, 5, cw, 1, key, 5, sn, 1) == PCP_LP_NONE, "CP364: a record of another stage");
+    CHECK(PcpLedgerPinVerdict(1, key, cid, 0x0D, 5, NULL, 1, key, 5, NULL, 1) == PCP_LP_NONE, "CP364: no records");
+    // the 64 records (PcpPinWaitsForRecord)
+    CHECK(PcpPinWaitsForRecord(1, ENM_GCM_RECORD, 0x0B, 0), "CP364: pinned, no free record: not now");
+    CHECK(!PcpPinWaitsForRecord(1, ENM_GCM_RECORD, 0x0B, 1), "CP364: pinned, a free record: made");
+    CHECK(!PcpPinWaitsForRecord(1, ENM_GCM_FRESH, 0x0F, 0), "CP364: a fresh standing copy needs no record");
+    CHECK(!PcpPinWaitsForRecord(1, ENM_GCM_RECORD, 0x0F, 0), "CP364: a standing record: v3.63.3's rule (fresh when none)");
+    CHECK(!PcpPinWaitsForRecord(0, ENM_GCM_RECORD, 0x0B, 0), "CP364: PinnedCopiesLoad=0: v3.63.3");
+}
+
 int main(void)
 {
     int back5, home4, world, load;
@@ -293,6 +380,18 @@ int main(void)
     CHECK(home4 == 1, "at home only the standing 1E001007 is made (the pinned two stay in 5:5)");
     CHECK(world == 2, "a world change keeps them pinned");
     CHECK(load == 2, "a Quick Load of a save made with them keeps them pinned");
+    {   // v3.64 CP364 (QA 19)
+        int p, sd, np;
+        TestLedgerVerdicts();
+        TestLedgerAtLoad(0, 0, &p, &sd, &np);
+        printf("v3.63.3 rules: the 08:52 Quick Load: %d of 7 ledger copies pinned, %d standing\n", p, sd);
+        CHECK(p == 0 && sd == 7, "CP364: v3.63.3 reproduces the log (all seven standing: 'put back 5', '0 made pinned')");
+        TestLedgerAtLoad(1, 0, &p, &sd, &np);
+        printf("v3.64 rules: the 08:52 Quick Load: %d of 7 ledger copies pinned, %d standing\n", p, sd);
+        CHECK(p == 5 && sd == 2 && np == 0, "CP364: the five pinned come back pinned, 1E001005 / 09 standing");
+        TestLedgerAtLoad(1, 1, &p, &sd, &np);
+        CHECK(p == 4 && sd == 3 && np == 1, "CP364: a pin not in the loaded game: that copy stands (said), the four stay pinned");
+    }
     printf("%s: %d checks, %d failed\n", g_fail ? "FAIL" : "PASS", g_n, g_fail);
     return g_fail != 0;
 }

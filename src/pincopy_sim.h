@@ -204,4 +204,33 @@ static int PcpFileNext(const unsigned char *buf, int size, int *pos, const unsig
     *pos += PCP_ENTRY_HEAD + len;
     return 1;
 }
+
+// ---------------------------------------------------------------- (5) v3.64 CP364: a copy that followed you, pinned at a save
+// The user's v3.63 QA 19 (LOGCHECK_v362 5.1, 08:52): five copies of room 5:4 that had followed you into 5:5 (the copies'
+// ledger) lay pinned there by Swords when you Quick Saved in 5:5. The pin store kept their pinned records (5 of 5) and the
+// load put them back into the store, but the follow restore rebuilt all seven ledger copies from the ledger's own record,
+// which is the one each copy came in with (state 0F: the ledger takes a new record only when the copy leaves a room,
+// EnmCopyRecordSeen; the follow save keeps no pinned copy's place, EcGhostPlaceOk): they stood up and walked, and the
+// orphan pass left them alone (made already). Now the restore lays the pin store's pinned record of the same copy and room
+// on its ledger entry (PCP_LP_TAKE): EnmReplayCopyWanderers then makes it pinned (v3.60's EnmPinCopyMake). A pinned record
+// whose Sword's pin is not in the loaded game is left out (PCP_LP_NOPIN: it comes back standing, as the game's own ghosts).
+// [Gameplay] PinnedCopiesLoad=0 (hidden) = v3.63.3.
+enum { PCP_LP_NONE, PCP_LP_TAKE, PCP_LP_NOPIN };
+static int PcpLedgerPinVerdict(int on, unsigned cwKey, unsigned cid, int cwType, int cwRoom, const unsigned char *cwRec, int snapUsed,
+                               unsigned snapKey, int snapRoom, const unsigned char *snapRec, int pinHeld)
+{
+    const int stage = PcpKeyStage(cwKey);
+    if (!on || !snapUsed || !cwRec || !snapRec || snapKey != cwKey || snapRoom != cwRoom || cwRoom <= 0) return PCP_LP_NONE;
+    if (!PcpRecPinned(snapRec, stage) || PcpRecId(snapRec) != cid || PcpRecType(snapRec) != cwType) return PCP_LP_NONE;
+    if (PcpRecState(cwRec) == 0x0B) return PCP_LP_NONE;  // (the ledger has it pinned already: it left that room pinned)
+    return pinHeld ? PCP_LP_TAKE : PCP_LP_NOPIN;
+}
+// A pinned copy is made from its record (the type's restore, gate 4) only while the game's table has a free record slot
+// for it (EnmCopyReplay; the record is deleted again at once). With all 64 in use v3.60 - v3.63.3 made it standing at full
+// HP beside its Sword; now it is not made this visit (the user: "make them disappear only when the 64 enemy limit is
+// reached"), logged, and stays in the ledger with its Sword for a later visit. 1 = not now
+static int PcpPinWaitsForRecord(int on, int gcm, int state, int freeRec)
+{
+    return on && gcm == ENM_GCM_RECORD && state == 0x0B && !freeRec;
+}
 #endif

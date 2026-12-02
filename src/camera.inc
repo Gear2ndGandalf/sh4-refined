@@ -70,13 +70,13 @@ static const int kCamRowKey[CAMR_N] = { CAMK_ENABLE, CAMK_DISTANCE, CAMK_SIDE, C
 // v3.55 OL56 (R6, PLAN section 8): the pause Extra Menu > Camera page uses the names of Options > Controls > Camera / Steering
 // (ol_words.h, from layout_data.py; were "Tilt down", "Turn speed", "Tilt speed", "Horizontal invert", "Vertical invert",
 // "Wall zoom", "Wall margin", "Fixed cameras"), and their lines
-static const char *const kCamRowLabel[CAMR_N + 1] = { OLW_CAMERA_CAMERA_L, OLW_CAMERA_DISTANCE_L, OLW_CAMERA_SIDE_L, OLW_CAMERA_HEIGHT_L,
+static const char *const kCamRowLabel[CAMR_N + 1] = { OLW_CAMERA_CAMERA_MODE_L, OLW_CAMERA_DISTANCE_L, OLW_CAMERA_SIDE_L, OLW_CAMERA_HEIGHT_L,  // v3.64 OL364
                                                       OLW_CAMERA_TILT_DOWN_L, OLW_STEERING_TURN_SPEED_L, OLW_STEERING_TILT_SPEED_L,
                                                       OLW_STEERING_INVERT_TURN_L, OLW_STEERING_INVERT_TILT_L, OLW_STEERING_WALL_ZOOM_L,
                                                       OLW_STEERING_WALL_MARGIN_L, OLW_CAMERA_FIXED_ANGLES_L, OLW_BACK };
 // v3.37 CP337: drawn on the pause page now (font 0, centred: at most 480 px, tools\pause_cam_layout.py), four shortened
 static const char *const kCamRowDesc[CAMR_N + 1] = {  // v3.55 OL56: the Options rows' lines (each one line of at most 52)
-    OLW_CAMERA_CAMERA_D, OLW_CAMERA_DISTANCE_D, OLW_CAMERA_SIDE_D, OLW_CAMERA_HEIGHT_D, OLW_CAMERA_TILT_DOWN_D,
+    OLW_CAMERA_CAMERA_MODE_D, OLW_CAMERA_DISTANCE_D, OLW_CAMERA_SIDE_D, OLW_CAMERA_HEIGHT_D, OLW_CAMERA_TILT_DOWN_D,  // v3.64 OL364
     OLW_STEERING_TURN_SPEED_D, OLW_STEERING_TILT_SPEED_D, OLW_STEERING_INVERT_TURN_D, OLW_STEERING_INVERT_TILT_D,
     OLW_STEERING_WALL_ZOOM_D, OLW_STEERING_WALL_MARGIN_D, OLW_CAMERA_FIXED_ANGLES_D,
     "Back to the Extra Menu." };  // v3.37 CP337: the pause page
@@ -87,7 +87,7 @@ static const float kCamStep[CAMR_N] = { 0.0f, 25.0f, 0.0f, 10.0f, 1.0f, 0.02f, 0
 // list rows (lists wrap; Enable / the switches match on zero / non-zero, as the camera reads them; Side on the number)
 #define CAM_OPTMAX 13
 static const char *const kCamOptName[CAMR_N][CAM_OPTMAX] = {
-    { OLW_CAMERA_CAMERA_V_SHOULDER, OLW_CAMERA_CAMERA_V_GAME }, { NULL },  // v3.55 OL56: Shoulder (was "OTS"): the Options word; [Camera] Enable stays 1 / 0
+    { OLW_CAMERA_CAMERA_MODE_V_SHOULDER, OLW_CAMERA_CAMERA_MODE_V_GAME }, { NULL },  // v3.55 OL56: Shoulder (was "OTS"): the Options word; [Camera] Enable stays 1 / 0  // v3.64 OL364
     { "Left 150", "Left 125", "Left 100", "Left 75", "Left 50", "Left 25", "Centre", "Right 25", "Right 50", "Right 75",
       "Right 100", "Right 125", "Right 150" },
     { NULL }, { NULL }, { NULL }, { NULL }, { "Off", "On" }, { "Off", "On" }, { "On", "Off" }, { NULL }, { "Off", "On" } };
@@ -127,10 +127,10 @@ static void CamTexts(void)
 {
     // v3.53 OL1: Option 6's row (the pause page keeps its own words until R6): OTS -> Shoulder; "Playable Eileen" (15
     // characters, it moved the value column) -> Eileen; the ini keeps [Camera] Enable 1 / 0
-    static const char *const kRowV[4] = { OLW_CAMERA_CAMERA_V_SHOULDER, OLW_CAMERA_CAMERA_V_GAME, OLW_CAM_V_PE, OLW_CAM_V_NA };
+    static const char *const kRowV[4] = { OLW_CAMERA_CAMERA_MODE_V_SHOULDER, OLW_CAMERA_CAMERA_MODE_V_GAME, OLW_CAM_V_PE, OLW_CAM_V_NA };  // v3.64 OL364
     int r, v, t = CAMT_VALS;
-    Encode(g_txtCam[CAMT_ROWL], CAM_TXT, OLW_CAMERA_CAMERA_L);
-    Encode(g_txtCam[CAMT_ROWD], CAM_TXT, OLW_CAMERA_CAMERA_D);  // v3.37 CP337  // v3.53 OL1: (CamRow6Desc: a line per value + where the settings are)
+    Encode(g_txtCam[CAMT_ROWL], CAM_TXT, OLW_CAMERA_CAMERA_MODE_L);  // v3.64 OL364
+    Encode(g_txtCam[CAMT_ROWD], CAM_TXT, OLW_CAMERA_CAMERA_MODE_D);  // v3.37 CP337  // v3.53 OL1: (CamRow6Desc: a line per value + where the settings are)  // v3.64 OL364
     Encode(g_txtCam[CAMT_ROWD_PE], CAM_TXT, OLW_CAM_PE);  // v3.53 OL1
     Encode(g_txtCam[CAMT_ROWD_NA], CAM_TXT, OLW_NA_GAME);
     for (v = 0; v < 4; ++v) {
@@ -213,6 +213,25 @@ static void CamApply(const char *why)
     CamRefreshRows();
 }
 
+// v3.64 OC364: hidden [Camera] OpenAir (not written to the ini, not in the menu, not imported from Playable Eileen):
+// 1 (default; missing or anything but 0) = in the Water Prison's outside (stage 4 room 0x1F) the eye passes the
+// walkway's invisible edge wall (camera_sim.h CamOpenAirPass); 0 = the walls hold it there as everywhere (v3.63.3).
+static volatile LONG g_camOpenAir = 1;
+static void CamReadOpenAir(int atInit)
+{
+    char buf[16];
+    LONG on = 1;
+    if (!g_iniFallback && GetPrivateProfileStringA("Camera", "OpenAir", "", buf, sizeof buf, g_iniPath) && atoi(buf) == 0 &&
+        buf[0] == '0')
+        on = 0;
+    if (atInit || on != g_camOpenAir)
+        LogV("camera: [Camera] OpenAir %ld (hidden): %s", on, on ? "the Water Prison's outside (4:1F): the eye passes the walkway's "
+             "invisible edge wall into the open air (only the edge's own planes; the tower, stairs, railings, floors and "
+             "CeilingLimit still hold it)"  // v3.64 FIX1 OC364-001
+             : "off: walls hold the eye there as in every room (v3.63.3)");
+    InterlockedExchange(&g_camOpenAir, on);
+}
+
 // [Camera] of SH4Refined.ini: at Init through IniStr (a missing key is added with its default); later straight reads
 // (an edit outside the game: the Options snapshot follows it, so "No" at the exit never undoes it, as [Gameplay])
 static void CamReadIni(int atInit)
@@ -236,6 +255,7 @@ static void CamReadIni(int atInit)
         strcpy_s(g_camTxt[k], sizeof g_camTxt[k], buf);
     }
     if (atInit || outside) CamApply(atInit ? "SH4Refined.ini" : "SH4Refined.ini edited");
+    CamReadOpenAir(atInit);  // v3.64 OC364
 }
 
 // One key from the menu: saved at once (the value applies at once either way)
@@ -386,13 +406,19 @@ static void CamReadPeEnable(void)
 }
 
 // ---------------------------------------------------------------- the camera (game thread)
+// v3.64 OC364: ctx = CamOaCtx (open air: on in the Water Prison's outside with OpenAir 1; the player; rays let through)
+typedef struct { int on; const float *pos; int passed; } CamOaCtx;
 static int CamRayGame(void *ctx, const float *seg, float *plane)
 {
+    CamOaCtx *const oa = (CamOaCtx *)ctx;
     int r;
-    (void)ctx;
     memcpy(g_camSeg, seg, sizeof g_camSeg);
     r = ((int(__cdecl *)(float *, float *))0x561CD0)(g_camSeg, g_camPlane);
     memcpy(plane, g_camPlane, sizeof g_camPlane);
+    if (r && oa && oa->on && CamOpenAirPass(oa->pos, g_camSeg, g_camPlane)) {  // v3.64 OC364: the invisible edge: no wall
+        ++oa->passed;
+        return 0;
+    }
     return r;
 }
 enum { CAMM_OTS, CAMM_FP, CAMM_OFF, CAMM_R302, CAMM_OTHER, CAMM_RESET };
@@ -419,6 +445,13 @@ static const float *CamFrame(const float *m, DWORD stage)
     const unsigned coll = *(volatile const unsigned *)0x12F6D70;
     float hy, lag;
     int flags = 0;
+    CamOaCtx oa;  // v3.64 OC364
+    static unsigned s_oaColl;
+    static int s_oaSaid;
+    static volatile LONG s_qo;
+    oa.on = g_camOpenAir && CamOpenAirRoom(stage, *(volatile const DWORD *)0xFD5A94);  // 0xFD5A94: the room number
+    oa.pos = pos;
+    oa.passed = 0;
     if (!CamLook(s, &g_cam, facing, lx, ly, rk)) {
         if (LogQuota(&s_qa, 20))
             LogAnomaly("camera", "non-finite angles (facing %g, look %g %g, yaw %g pitch %g): restarted behind the player",
@@ -428,7 +461,7 @@ static const float *CamFrame(const float *m, DWORD stage)
     }
     ((void(__cdecl *)(float *, float, float))0x4FEEF0)(g_camMat, s->curP, s->cur);
     hy = CamHeight(s, &g_cam, pos, coll, rk);
-    if (!CamEye(s, &g_cam, g_camMat, g_camMat + 8, pos, hy, coll, *(volatile const DWORD *)0x12F6D74 != 0, rk, CamRayGame, NULL,
+    if (!CamEye(s, &g_cam, g_camMat, g_camMat + 8, pos, hy, coll, *(volatile const DWORD *)0x12F6D74 != 0, rk, CamRayGame, &oa,
                 g_camMat + 12, &flags)) {
         if (LogQuota(&s_qa, 20))
             LogAnomaly("camera", "non-finite eye (player %g %g %g, height %g, distance %g side %g): the game's camera this frame",
@@ -440,9 +473,10 @@ static const float *CamFrame(const float *m, DWORD stage)
         const int wall = (flags & CAMF_WALL) != 0;
         if (wall != s_wall) {
             s_wall = wall;
-            if (wall && LogQuota(&s_qw, 100))
-                LogV("camera: wall zoom: a wall holds the eye at %.0f of %.0f (margin %.0f)%s", s->curB, g_cam.dist, g_cam.margin,
-                     flags & CAMF_FP ? ", first person" : "");
+            if (wall && LogQuota(&s_qw, 100))  // v3.64 OC364: + which limit (the CeilingLimit holds it too: same flag)
+                LogV("camera: wall zoom: a wall holds the eye at %.0f of %.0f (margin %.0f)%s%s", s->curB, g_cam.dist, g_cam.margin,
+                     flags & CAMF_FP ? ", first person" : "",
+                     flags & CAMF_CEIL ? " (the CeilingLimit, not a wall: the eye at most that high above the feet)" : "");
             else if (!wall)
                 LogT("camera: wall zoom released");
         }
@@ -454,6 +488,15 @@ static const float *CamFrame(const float *m, DWORD stage)
             s_stair = 0;
             LogT("camera: stair smoothing caught up");
         }
+    }
+    if (coll != s_oaColl) s_oaColl = coll, s_oaSaid = 0;  // v3.64 OC364: once a room visit (a new collision file)
+    if (oa.passed && !s_oaSaid) {
+        s_oaSaid = 1;
+        if (LogQuota(&s_qo, 50))
+            LogV("camera: open air: stage %lu room %lX (the Water Prison's outside): the eye passes the walkway's invisible edge "
+                 "wall (its own planes, %.0f u from the tower's axis; the player %.0f u) into the open air ([Camera] OpenAir 1)",
+                 stage, *(volatile const DWORD *)0xFD5A94 & 0xFFFF, 2552.1,  // v3.64 FIX1 OC364-001: the edge's planes (was CAM_OA_EDGE)
+                 sqrtf((pos[0] - CAM_OA_CX) * (pos[0] - CAM_OA_CX) + (pos[2] - CAM_OA_CZ) * (pos[2] - CAM_OA_CZ)));
     }
     CamMode(flags & CAMF_FP ? CAMM_FP : CAMM_OTS, m, stage);
     InterlockedExchange(&g_camShownTick, (LONG)GetTickCount());

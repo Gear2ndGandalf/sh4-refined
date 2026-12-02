@@ -189,11 +189,15 @@ static void TestWhy(void)
 
 static void TestDof(void)
 {
-    CHECK(!PvDofPrevOn(DOF_OFF, 0) && !PvDofPrevOn(DOF_OFF, 1), "Off: no blur anywhere");
-    CHECK(PvDofPrevOn(DOF_ALWAYS, 0) && PvDofPrevOn(DOF_ALWAYS, 1), "Always: everywhere");
-    CHECK(!PvDofPrevOn(DOF_CUT, 0), "Cut-scenes: none over the gameplay picture of Effects / Film Grain (QA 16)");
-    CHECK(PvDofPrevOn(DOF_CUT, 1), "Cut-scenes: the Depth of Field page still shows it");
-    CHECK(!PvDofPrevOn(-1, 1) && !PvDofPrevOn(DOF_MODE_N, 1), "out of range: none");
+    int demo;
+    for (demo = 0; demo <= 1; ++demo) {  // v3.64 DP364: + the hidden DofCutDemo switch
+        CHECK(!PvDofPrevOn(DOF_OFF, 0, demo) && !PvDofPrevOn(DOF_OFF, 1, demo), "Off: no blur anywhere");
+        CHECK(PvDofPrevOn(DOF_ALWAYS, 0, demo) && PvDofPrevOn(DOF_ALWAYS, 1, demo), "Always: everywhere");
+        CHECK(!PvDofPrevOn(DOF_CUT, 0, demo), "Cut-scenes: none over the gameplay picture of Effects / Film Grain (QA 16)");
+        CHECK(!PvDofPrevOn(-1, 1, demo) && !PvDofPrevOn(DOF_MODE_N, 1, demo), "out of range: none");
+    }
+    CHECK(!PvDofPrevOn(DOF_CUT, 1, 0), "v3.64 DP364 (QA 12): Cut-scenes: no blur on the Depth of Field page either (the default)");
+    CHECK(PvDofPrevOn(DOF_CUT, 1, 1), "v3.64 DP364: DofCutDemo=1: the Depth of Field page shows it again (v3.62's rule)");
 }
 
 // ---------------------------------------------------------------- the shipped set (the user's 17:33 F7 shot)

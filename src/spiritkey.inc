@@ -392,19 +392,19 @@ static void SkTexts(void)  // gameplay.inc GpTexts (before the Options tables)
 {
     static const int kDurV[5] = { SKM_V_OFF, SKM_V_10, SKM_V_20, SKM_V_30, SKM_V_60 }, kCoolV[5] = { SKM_V_OFF, SKM_V_5, SKM_V_10, SKM_V_30, SKM_V_60 };
     int v;
-    Encode(g_txtSk[SKM_KEY_L], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_KEY_L);
-    Encode(g_txtSk[SKM_DUR_L], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_DURATION_L);
-    Encode(g_txtSk[SKM_COOL_L], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_COOLDOWN_L);
-    Encode(g_txtSk[SKM_DUR_D], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_DURATION_D);
-    Encode(g_txtSk[SKM_COOL_D], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_COOLDOWN_D);
-    Encode(g_txtSk[SKM_V_OFF], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_KEY_V_OFF);
-    Encode(g_txtSk[SKM_V_ON], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_KEY_V_ON);
-    Encode(g_txtSk[SKM_V_5], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_COOLDOWN_V_5_S);
-    Encode(g_txtSk[SKM_V_10], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_DURATION_V_10_S);
-    Encode(g_txtSk[SKM_V_20], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_DURATION_V_20_S);
-    Encode(g_txtSk[SKM_V_30], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_DURATION_V_30_S);
-    Encode(g_txtSk[SKM_V_60], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_DURATION_V_60_S);
-    Encode(g_txtSk[SKM_KEY_OFF], sizeof g_txtSk[0], OLW_POWERS_SPIRIT_KEY_VD_OFF);
+    Encode(g_txtSk[SKM_KEY_L], sizeof g_txtSk[0], OLW_SPIRITKEY_SPIRIT_KEY_L);  // v3.64 OL364
+    Encode(g_txtSk[SKM_DUR_L], sizeof g_txtSk[0], OLW_SPIRITKEY_DURATION_L);  // v3.64 OL364
+    Encode(g_txtSk[SKM_COOL_L], sizeof g_txtSk[0], OLW_SPIRITKEY_COOLDOWN_L);  // v3.64 OL364
+    Encode(g_txtSk[SKM_DUR_D], sizeof g_txtSk[0], OLW_SPIRITKEY_DURATION_D);  // v3.64 OL364
+    Encode(g_txtSk[SKM_COOL_D], sizeof g_txtSk[0], OLW_SPIRITKEY_COOLDOWN_D);  // v3.64 OL364
+    Encode(g_txtSk[SKM_V_OFF], sizeof g_txtSk[0], OLW_SPIRITKEY_SPIRIT_KEY_V_OFF);  // v3.64 OL364
+    Encode(g_txtSk[SKM_V_ON], sizeof g_txtSk[0], OLW_SPIRITKEY_SPIRIT_KEY_V_ON);  // v3.64 OL364
+    Encode(g_txtSk[SKM_V_5], sizeof g_txtSk[0], OLW_SPIRITKEY_COOLDOWN_V_5_S);  // v3.64 OL364
+    Encode(g_txtSk[SKM_V_10], sizeof g_txtSk[0], OLW_SPIRITKEY_DURATION_V_10_S);  // v3.64 OL364
+    Encode(g_txtSk[SKM_V_20], sizeof g_txtSk[0], OLW_SPIRITKEY_DURATION_V_20_S);  // v3.64 OL364
+    Encode(g_txtSk[SKM_V_30], sizeof g_txtSk[0], OLW_SPIRITKEY_DURATION_V_30_S);  // v3.64 OL364
+    Encode(g_txtSk[SKM_V_60], sizeof g_txtSk[0], OLW_SPIRITKEY_DURATION_V_60_S);  // v3.64 OL364
+    Encode(g_txtSk[SKM_KEY_OFF], sizeof g_txtSk[0], OLW_SPIRITKEY_SPIRIT_KEY_VD_OFF);  // v3.64 OL364
     Encode(g_txtSk[SKM_GREY], sizeof g_txtSk[0], OLW_SK_NEEDS_KEY);
     Encode(g_txtSk[SKM_NA], sizeof g_txtSk[0], OLW_NA_GAME);
     SkTextOn();

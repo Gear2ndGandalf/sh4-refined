@@ -73,6 +73,7 @@ static volatile LONG g_dofStr = DOFS_MEDIUM;  // [ScreenEffects] DofStrength (v3
 static LONG g_snapDofMode, g_snapDofStr;    // as Options opened
 static int g_dofPrevOn = 1;                 // hidden [ScreenEffects] DofPreview (0: the page has no preview)
 static int g_dofSpiritKeep;                 // v3.59 DF359: hidden [ScreenEffects] DofSpirit=1: blur before Spirit Vision (v3.58)
+static int g_dofCutDemo;                    // v3.64 DP364: hidden [ScreenEffects] DofCutDemo=1: Cut-scenes blurs the DoF page's preview (v3.62)
 static int g_dofSpiritSeen;                 // v3.59 DF359: the first frame kept out of Spirit Vision was logged
 static int g_dofProbeOn = 1;                // hidden [ScreenEffects] DofProbe (0: no depth probe, every room on)
 static int g_dofLogN;                       // hidden [ScreenEffects] DofLog=1: the next 120 drawn frames logged in detail
@@ -1547,18 +1548,20 @@ static void DofFxPreview(void)
     void *dev = DEV;
     int why, mode, ok = 1, draws = 0;
     // v3.62 PV362 (USER_FEEDBACK_v361 QA 16, the user's log 20:56:22: Cut-scenes drew the preview's blur): the preview
-    // follows the setting: Always on every Effects page; Cut-scenes only on the Depth of Field page (its own demonstration,
-    // its Cut-scenes line says so), none over the gameplay picture of Effects / Film Grain; Off none (was: != DOF_OFF)
+    // follows the setting: Always on every Effects page; Off none (was: != DOF_OFF).
+    // v3.64 DP364 (QA 12 "DoF Cut-scenes still blurs"): v3.62 kept Cut-scenes' blur on the Depth of Field page, and that page
+    // is where the user looked each time (the logs: its Cut-scenes line 0x7563 drawn, then "the Screen Effects preview: the
+    // paused scene with its depth map"). Cut-scenes now blurs no preview, that page included; hidden DofCutDemo=1: v3.62's.
     const int dofPage = (g_pending >= 0 ? g_pending : g_lpage) == LP_DOF;
-    const int on = g_dofRows && PvDofPrevOn(DofModeGet(), dofPage);
+    const int on = g_dofRows && PvDofPrevOn(DofModeGet(), dofPage, g_dofCutDemo);  // v3.64 DP364: + g_dofCutDemo
     {
         static int s_cutWas = -1;
         static volatile LONG s_q;
-        const int cutOff = g_dofRows && DofModeGet() == DOF_CUT && !dofPage;
+        const int cutOff = g_dofRows && DofModeGet() == DOF_CUT && !on;  // v3.64 DP364 (was: && !dofPage)
         if (cutOff != s_cutWas) {
-            if (cutOff && LogQuota(&s_q, 20))
-                LogV("depth of field: the Screen Effects preview: no blur here (Depth of Field Cut-scenes: none in play, so none over "
-                     "the gameplay picture; the Depth of Field page shows it)");
+            if (cutOff && LogQuota(&s_q, 20))  // v3.64 DP364: the words (was "... over the gameplay picture; the Depth of Field page shows it")
+                LogV("depth of field: the Screen Effects preview: no blur here (Depth of Field Cut-scenes: none in play, so none in "
+                     "the preview, on page %d%s)", g_pending >= 0 ? g_pending : g_lpage, dofPage ? ", Effects > Depth of Field" : "");
             s_cutWas = cutOff;
         }
     }
@@ -1695,6 +1698,7 @@ static void DofInstall(void)
     }
     g_dofStr = v;
     g_dofSpiritKeep = GetPrivateProfileIntA("ScreenEffects", "DofSpirit", 0, g_iniPath) != 0;  // v3.59 DF359 (hidden)
+    g_dofCutDemo = GetPrivateProfileIntA("ScreenEffects", "DofCutDemo", 0, g_iniPath) != 0;  // v3.64 DP364 (hidden)
     g_dofPrevOn = GetPrivateProfileIntA("ScreenEffects", "DofPreview", 1, g_iniPath) != 0;
     g_dofProbeOn = GetPrivateProfileIntA("ScreenEffects", "DofProbe", 1, g_iniPath) != 0;
     g_dofLogN = GetPrivateProfileIntA("ScreenEffects", "DofLog", 0, g_iniPath) ? 120 : 0;
@@ -1735,4 +1739,7 @@ static void DofInstall(void)
     if (g_dofSpiritKeep)  // v3.59 DF359
         Log("depth of field: [ScreenEffects] DofSpirit=1: the blur is drawn under Spirit Vision too (v3.58's order: its edge world "
             "is built from the blurred frame)");
+    if (g_dofCutDemo)  // v3.64 DP364
+        Log("depth of field: [ScreenEffects] DofCutDemo=1: Cut-scenes blurs the preview on Effects > Depth of Field (v3.62's "
+            "demonstration; the default shows no blur for Cut-scenes in any preview)");
 }

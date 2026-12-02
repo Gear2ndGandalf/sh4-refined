@@ -503,7 +503,7 @@ static void InvInstall(void)
     InvIds();
     InvReadIni();
     for (i = 0; i < INV_PK_SITES; ++i) {
-        Site s;
+        Site s; memset(&s, 0, sizeof s);  // v3.64 FIX2 REV364-C-001
         s.va = kPkSites[i].va, s.len = kPkSites[i].len;
         memcpy(s.stock, kPkSites[i].stock, s.len);
         if (!SiteOk(&s)) {
@@ -512,7 +512,7 @@ static void InvInstall(void)
         }
     }
     for (i = 0; i < INV_ST_SITES; ++i) {
-        Site s;
+        Site s; memset(&s, 0, sizeof s);  // v3.64 FIX2 REV364-C-001
         s.va = kStSites[i].va, s.len = kStSites[i].len;
         memcpy(s.stock, kStSites[i].stock, s.len);
         if (!SiteOk(&s)) {

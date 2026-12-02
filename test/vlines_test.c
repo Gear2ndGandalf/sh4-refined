@@ -121,7 +121,7 @@ static void TestPlan(void)
     }
     CHECK(rows <= VL_ROWS, "%d rows with value lines > VL_ROWS %d", rows, VL_ROWS);
     CHECK(most <= VL_VMAX, "a row with %d value lines > VL_VMAX %d", most, VL_VMAX);
-    CHECK(PLAN_N >= 270, "the plan's value lines: %d", PLAN_N);
+    CHECK(PLAN_N >= 250, "the plan's value lines: %d", PLAN_N);  // v3.64 OL364: 270 -> 250 (OA1-8: 20 colour lines gone)
     printf("plan: %d value lines in %d rows (at most %d a row)\n", PLAN_N, rows, most);
 }
 
@@ -137,9 +137,21 @@ static const Word kWords[] = {
 static const struct { const char *row, *why; } kExempt[] = {
     { "OLW_CAMERA_SIDE_", "positions Left 150 .. Right 150 (a range of 13)" },
     { "OLW_INTERFACE_LANGUAGE_", "one value (English)" },
+    // v3.64 OL364: OA1-8 (the user chose it, 2026-11-30): the colour lines that only repeated the value are gone; the row's
+    // line ("Text colour.", "The grain's colour. ...", "The colour of all blood.") names what the value is. Exempt by name below
     // v3.56 MERGE: the Randomizer page (RI356 / RE356) and Enemies Return (ER356) are built: no longer exempt
 };
 #define EXEMPT_N ((int)(sizeof kExempt / sizeof kExempt[0]))
+
+// v3.64 OL364: OA1-8's 20 values without a line (each must really have none: the list stays exact)
+static const char *const kNoLine[] = {
+    "OLW_SUBTITLES_COLOUR_V_YELLOW", "OLW_SUBTITLES_COLOUR_V_CYAN", "OLW_SUBTITLES_COLOUR_V_GREEN", "OLW_SUBTITLES_COLOUR_V_RED",
+    "OLW_SUBTITLES_COLOUR_V_PINK", "OLW_SUBTITLES_COLOUR_V_ORANGE", "OLW_SUBTITLES_COLOUR_V_AMBER",
+    "OLW_GRAIN_GRAIN_COLOUR_V_RED", "OLW_GRAIN_GRAIN_COLOUR_V_GREEN", "OLW_GRAIN_GRAIN_COLOUR_V_BLUE", "OLW_GRAIN_GRAIN_COLOUR_V_AMBER",
+    "OLW_GAMEPLAY_BLOOD_COLOUR_V_GREEN", "OLW_GAMEPLAY_BLOOD_COLOUR_V_PURPLE", "OLW_GAMEPLAY_BLOOD_COLOUR_V_YELLOW",
+    "OLW_GAMEPLAY_BLOOD_COLOUR_V_ORANGE", "OLW_GAMEPLAY_BLOOD_COLOUR_V_PINK", "OLW_GAMEPLAY_BLOOD_COLOUR_V_BLUE",
+    "OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN", "OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE", "OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK" };
+#define NOLINE_N ((int)(sizeof kNoLine / sizeof kNoLine[0]))
 
 static int Has(const char *name)
 {
@@ -151,7 +163,7 @@ static int Has(const char *name)
 
 static void TestCoverage(void)
 {
-    int i, e, values = 0, lines = 0, numbers = 0, exempt[EXEMPT_N] = { 0 };
+    int i, e, values = 0, lines = 0, numbers = 0, exempt[EXEMPT_N] = { 0 }, noLine = 0;
     for (i = 0; i < WORDS_N; ++i) {
         const char *n = kWords[i].name, *v = strstr(n, "_V_");
         char want[160];
@@ -162,6 +174,14 @@ static void TestCoverage(void)
             if (!strncmp(n, kExempt[e].row, strlen(kExempt[e].row))) ex = e;
         if (ex >= 0) {
             ++exempt[ex];
+            continue;
+        }
+        for (e = 0; e < NOLINE_N; ++e)  // v3.64 OL364: OA1-8
+            if (!strcmp(n, kNoLine[e])) ex = e;
+        if (ex >= 0) {
+            sprintf_s(want, sizeof want, "%.*s_VD_%s", (int)(v - n), n, v + 3);
+            CHECK(!Has(want), "%s is listed without a line but has %s", n, want);
+            ++noLine;
             continue;
         }
         if ((kWords[i].text[0] >= '0' && kWords[i].text[0] <= '9') || !strcmp(kWords[i].text, "...") ||
@@ -177,11 +197,61 @@ static void TestCoverage(void)
     }
     printf("coverage: %d value words: %d with their own line, %d numbers keep the row's line", values, lines, numbers);
     for (e = 0; e < EXEMPT_N; ++e) printf(", %d %s (%s)", exempt[e], kExempt[e].row, kExempt[e].why);
-    printf("\n");
+    printf(", %d colours without a line (OA1-8)\n", noLine);
+    CHECK(noLine == NOLINE_N, "OA1-8: %d of the %d listed values found", noLine, NOLINE_N);  // v3.64 OL364
+    CHECK(Has("OLW_GAMEPLAY_BLOOD_COLOUR_VD_RED") && Has("OLW_SUBTITLES_COLOUR_VD_WHITE") && Has("OLW_SUBTITLES_COLOUR_VD_ICE_BLUE") &&
+          Has("OLW_GRAIN_GRAIN_COLOUR_VD_SEPIA"), "OA1-8: the lines that add something stay");  // v3.64 OL364
     CHECK(Has("OLW_ITEMS_SUPPLY_DROPS_VD_OFF") && !strcmp(OLW_ITEMS_SUPPLY_DROPS_VD_OFF, "Off: kills leave nothing, as in the game."),
           "issue 3: Supply Drops Off has its own line");  // v3.57 OLP1: "as in the game" (D7)
     CHECK(!strcmp(OLW_PAUSE_EILEEN_L, "Eileen"), "QA item 9: the pause row is \"Eileen\" (%s)", OLW_PAUSE_EILEEN_L);
     CHECK(!strcmp(OLW_RANDO_EILEEN_OUTFIT_L, "Eileen Outfit"), "the Randomizer's own Eileen Outfit row stays");
+}
+
+// v3.64 OL364: OL_PLAN_VALUES (vlines.inc keeps a row's whole value list): each row's list is together, fits VL_VMAX, holds
+// every value line the row has in OL_PLAN_VLINES, in the same order; and the stock-word rule finds Blood Colour's Red by its place
+typedef struct { const char *pp, *pn, *l, *vd; } All;
+static const All kAll[] = {
+#define A(pp, pn, l, vd) { pp, pn, l, vd },
+    OL_PLAN_VALUES(A)
+#undef A
+};
+#define ALL_N ((int)(sizeof kAll / sizeof kAll[0]))
+static void TestAll(void)
+{
+    int i, j, rows = 0;
+    for (i = 0; i < ALL_N; ++i) {
+        int n = 0, lined = 0, inPlan = 0, k = -1;
+        if (i && !strcmp(kAll[i].pp, kAll[i - 1].pp) && !strcmp(kAll[i].pn, kAll[i - 1].pn)) continue;
+        ++rows;
+        for (j = i; j < ALL_N && !strcmp(kAll[j].pp, kAll[i].pp) && !strcmp(kAll[j].pn, kAll[i].pn); ++j) {
+            ++n;
+            if (kAll[j].vd) {
+                int m, at = -1;
+                ++lined;
+                for (m = 0; m < PLAN_N; ++m)
+                    if (!strcmp(kPlan[m].pp, kAll[j].pp) && !strcmp(kPlan[m].pn, kAll[j].pn) && !strcmp(kPlan[m].l, kAll[j].l) &&
+                        !strcmp(kPlan[m].vd, kAll[j].vd)) at = m;
+                CHECK(at > k, "%s / %s / %s: its line in OL_PLAN_VLINES, in order", kAll[j].pp, kAll[j].pn, kAll[j].l);
+                k = at;
+            }
+        }
+        for (j = 0; j < PLAN_N; ++j) inPlan += !strcmp(kPlan[j].pp, kAll[i].pp) && !strcmp(kPlan[j].pn, kAll[i].pn);
+        CHECK(lined == inPlan && lined > 0 && lined < n, "%s / %s: %d of %d values lined, %d in OL_PLAN_VLINES", kAll[i].pp, kAll[i].pn, lined, n, inPlan);
+        for (j = 0; j < i; ++j) CHECK(strcmp(kAll[j].pp, kAll[i].pp) || strcmp(kAll[j].pn, kAll[i].pn), "%s / %s: together", kAll[i].pp, kAll[i].pn);
+    }
+    {   // Blood Colour: the game's Red / Green / Purple (stock words), ours for the rest: the order rule holds on the whole list
+        int m[16], v, n = 0;
+        for (i = 0; i < ALL_N; ++i)
+            if (!strcmp(kAll[i].pp, "gameplay") && !strcmp(kAll[i].pn, "Blood Colour") && n < 16) m[n] = n < 3 ? VL_M_STOCK : n, ++n;
+        CHECK(n == 10 && VlOrderOk(m, 10, n), "Blood Colour: 10 values, the stock three by their place (%d)", n);
+        for (v = 0, i = 0; i < ALL_N; ++i)
+            if (!strcmp(kAll[i].pp, "gameplay") && !strcmp(kAll[i].pn, "Blood Colour")) {
+                if (v == 0) CHECK(kAll[i].vd && !strcmp(kAll[i].vd, "Red: the game's own blood."), "Blood Colour's Red keeps its line");
+                else CHECK(!kAll[i].vd, "Blood Colour value %d: no line (OA1-8)", v);
+                ++v;
+            }
+    }
+    printf("whole value lists: %d entries in %d rows\n", ALL_N, rows);
 }
 
 int main(void)
@@ -191,6 +261,7 @@ int main(void)
     TestPick();
     TestPlan();
     TestCoverage();
+    TestAll();  // v3.64 OL364
     printf("vlines_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

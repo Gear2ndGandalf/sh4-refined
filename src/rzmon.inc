@@ -448,6 +448,7 @@ static GcLedger g_gcL = { { { 0 } }, -1, 0 };
 static int g_gcRoom = -1, g_gcStage = -1, g_gcHalf;  // the room load whose plan holds the draws (its own copies)
 static int g_gcRooms, g_gcDrawn, g_gcFiles, g_gcPinKept, g_gcLateUsed, g_gcRetyped, g_gcFullSaid;  // the session
 static volatile LONG g_gcQuota;
+static volatile LONG g_gcQuotaNo;  // v3.64 CP364: the room loads without a plan
 #define GC_SCAN_N 16  // ghost placements of one room (the stock scripts: at most 4)
 typedef struct { int n[GC_SCAN_N], type[GC_SCAN_N], variant[GC_SCAN_N], m, stage, room, over; unsigned clearOver; } GcScan;
 static int GcScanCb(void *c, int n, const BYTE *desc)
@@ -465,28 +466,115 @@ static int GcScanCb(void *c, int n, const BYTE *desc)
     x->n[x->m] = n, x->type[x->m] = type, x->variant[x->m] = variant, ++x->m;
     return 0;
 }
+// v3.64 CP364 (QA 20): one line for a room load without a plan (ghostcopy_sim.h GcNoPlanSay: the switches once per change, a
+// room's reason once per room and world visit)
+static int g_gcSaidLast;                        // the last switch reason said (GC_NP_*)
+static unsigned char g_gcRoomSaid[RZ_ROOMS];    // the reason said last for each room of this world visit (0 = none)
+static int g_gcNoPlan[GC_NP_N];                 // this session: room loads without a plan, by reason
+static void GcNoPlanLog(int stage, int room, int why)
+{
+    const int inRoom = room > 0 && room < RZ_ROOMS;
+    if (why <= GC_NP_NONE || why >= GC_NP_N) return;
+    ++g_gcNoPlan[why];
+    if (!GcNoPlanSay(why, g_gcSaidLast, inRoom ? g_gcRoomSaid[room] : 0)) return;
+    if (why < GC_NP_ROOM_FIRST) g_gcSaidLast = why;
+    else if (inRoom) g_gcRoomSaid[room] = (unsigned char)why;
+    if (LogQuota(&g_gcQuotaNo, 600))
+        LogV("randomizer: monsters: ghost copies: room %d:%d: no plan: %s (their copies keep their original's type)", stage, room,
+             kGcNoPlanWhy[why]);
+}
+// v3.64 FIX1 R4 (ghostcopy_sim.h GcReserve): a type's whole files not resident here (*files, *bytes as EnmEnsureFiles counts
+// them); 0 = unknown (no model, a file id outside the table: EnmEnsureFiles refuses it anyway, so nothing to keep)
+static int GcFilesMissing(int type, int variant, int *files, unsigned *bytes)
+{
+    unsigned keys[ENM_TYPE_KEYS];
+    const int n = EnmTypeKeys(type, variant, keys, ENM_TYPE_KEYS);
+    int i;
+    *files = 0, *bytes = 0;
+    if (!n) return 0;
+    for (i = 0; i < n; ++i)
+        if (!EnmResident(keys[i])) {
+            const BYTE *ent = ((const BYTE *(__cdecl *)(unsigned))0x573440)(keys[i]);  // FileGetTableEntry
+            if (!ent) return 0;
+            *bytes += EnmFileBlock(*(const int *)(ent + 4));
+            ++*files;
+        }
+    return 1;
+}
+static int g_gcResKept, g_gcResRooms;  // v3.64 FIX1 R4: the session: copies kept their original's type for the followers
+// v3.64 FIX1 R4: the followers this room load still makes after the script, whose files are not resident: the wanderers'
+// records here (EnmReplayWanderers), the copies that followed you here (the copies' ledger: EnmReplayCopyWanderers) and the
+// pinned copies of this room in the store (PcpOrphansAtLoad); on the safe side (a follower the later tests leave out counts)
+static void GcFollowerReserve(int room, int stage, int half, GcReserve *res, int *who)
+{
+    const BYTE *r = ENM_RECORDS;
+    int i, f;
+    unsigned b;
+    GcReserveClear(res);
+    *who = 0;
+    if (!EnmFollowLive()) return;
+    for (i = 0; i < 64; ++i, r += 0x50) {
+        const unsigned id = *(const unsigned *)(r + 0x20);
+        const int type = *(const short *)(r + 0x24), variant = *(const signed char *)(r + 0x33);
+        if (*(const short *)(r + 0x26) == 0 || *(const signed char *)(r + 0x37) != room ||
+            !EnmIsWanderer(id, type, *(const signed char *)(r + 0x36), room, stage, half))
+            continue;
+        ++*who;
+        if (GcFilesMissing(type, variant, &f, &b)) GcReserveAdd(res, type, variant, f, b);
+    }
+    if (g_enmFollowCopies && EnmCopiesLive())
+        for (i = 0; i < ENM_CW_N; ++i) {
+            const EnmCw *e = &g_enmCw.e[i];
+            if (!e->used || e->room != room || (int)(e->key >> 17 & 0x1F) != stage || (int)(e->key >> 16 & 1) != half) continue;
+            ++*who;
+            if (GcFilesMissing(e->type, e->variant, &f, &b)) GcReserveAdd(res, e->type, e->variant, f, b);
+        }
+    if (g_pcpOn && g_enmSnapAny && EnmCopiesLive())
+        for (i = 0; i < ENM_SNAP_N; ++i) {
+            const EnmSnap *e = &g_enmSnap.s[i];
+            const int type = PcpRecType(e->rec), variant = (signed char)e->rec[0x33];
+            if (!e->used || e->room != room || PcpKeyStage(e->key) != stage || (int)(e->key >> 16 & 1) != half) continue;
+            ++*who;
+            if (GcFilesMissing(type, variant, &f, &b)) GcReserveAdd(res, type, variant, f, b);
+        }
+}
 static void GcPlan(int room)
 {
     const int stage = ENM_STAGE, half = ENM_HALF() ? 1 : 0, mode = (int)g_rzMon;
     const int per = EnmCopiesLive() ? (int)g_enmCopies : 0;
     unsigned ok = 0, bad = 0, start;
     int i, k, vis, drawn = 0, files = 0, pinKept = 0, o = 0;
+    int resWho = 0, resKept = 0, resSaid = 0;  // v3.64 FIX1 R4
+    unsigned resBad = 0;                       // v3.64 FIX1 R4: the drawn types left unread for the followers
     char list[600];
     GcScan x;
     RmPlanIn in;
+    GcReserve res;  // v3.64 FIX1 R4
     g_gcRoom = -1;
-    if (g_gcL.stage != stage) GcLedgerClear(&g_gcL, stage);  // (another world: its draws are gone)
-    if (!g_gcIni || g_rmFail || per <= 0 || per > RM_COPY_K || stage < 2 || stage > 8 || room <= 0 || room >= RZ_ROOMS) return;
-    if (mode != RMM_WORLD && mode != RMM_ALL) return;  // (Enemies Off: every copy is its original's type, as v3.61)
-    if (!ENM_MGR_ON() || RmCtOn() || HpTotal() <= HP_STOCK_N) return;
+    if (g_gcL.stage != stage) GcLedgerClear(&g_gcL, stage), memset(g_gcRoomSaid, 0, sizeof g_gcRoomSaid);  // (another world: its draws are gone)  // v3.64 CP364: + the rooms' reasons said
+    // v3.64 CP364 (QA 20): each early return named (ghostcopy_sim.h GcNoPlanWhy, in v3.62's order); the enemy manager's test is
+    // gone (it is never on before the script: no plan was ever made). (Enemies Off: every copy is its original's type, as v3.61)
+    i = GcNoPlanWhy(g_gcIni, g_rmFail, per, RM_COPY_K, stage, room, RZ_ROOMS, mode, RmCtOn(), HpTotal(), HP_STOCK_N);
+    if (i != GC_NP_NONE) {
+        GcNoPlanLog(stage, room, i);
+        return;
+    }
     if (stage != g_rmScanStage) RmScanStage(stage);
     start = ((const DWORD *)0x10A0A78)[room];
     vis = RmVisOf(room, start);
-    if (vis < 0 || !g_rmVisitOk[vis] || g_rmScan[vis].roomBoss[room]) return;
+    if (vis < 0 || !g_rmVisitOk[vis] || g_rmScan[vis].roomBoss[room]) {
+        GcNoPlanLog(stage, room, vis >= 0 && g_rmVisitOk[vis] ? GC_NP_BOSS : GC_NP_VISIT);  // v3.64 CP364
+        return;
+    }
     memset(&x, 0, sizeof x);
     x.stage = stage, x.room = room, x.clearOver = *(const unsigned *)0x10A0EAC;
-    if (EnmWalk(room, GcScanCb, &x) < 0 || !x.m) return;
+    k = EnmWalk(room, GcScanCb, &x);
+    if (k < 0 || !x.m) {
+        GcNoPlanLog(stage, room, k < 0 ? GC_NP_WALK : GC_NP_NOGHOST);  // v3.64 CP364
+        return;
+    }
     RmFillIn(&in, stage, half, room, mode, 0, 0);
+    GcFollowerReserve(room, stage, half, &res, &resWho);  // v3.64 FIX1 R4: what the followers still read after the script
     list[0] = 0;
     for (i = 0; i < x.m; ++i) {
         GcEntry *e = GcLedgerPut(&g_gcL, stage, half, room, x.n[i]);
@@ -508,6 +596,27 @@ static void GcPlan(int room)
             ty = kRmTargets[t].type, va = kRmTargets[t].variant;
             if (ty == x.type[i] && va == x.variant[i]) continue;  // (it drew its original's own type)
             if (!(ok >> t & 1u)) {
+                if ((resBad >> t & 1u) || (!(bad >> t & 1u) && (res.n || res.overFiles) && !EnmLoadedHere(ty, va))) {  // v3.64 FIX1 R4
+                    int m, rm, fit = (resBad >> t & 1u) ? GC_FIT_FILES : GC_FIT_OK;
+                    unsigned need, rn;
+                    GcReserveSum(&res, ty, va, &rm, &rn);
+                    if (fit == GC_FIT_OK && rm && GcFilesMissing(ty, va, &m, &need)) {
+                        const BYTE *const arena = (const BYTE *)0x11B6000;  // gArena: base, cur, end (as EnmEnsureFiles)
+                        const unsigned freeB = (unsigned)(*(BYTE *const *)(arena + 8) - *(BYTE *const *)(arena + 4));
+                        const int extraN = g_enmExtraStage == stage && g_enmExtraRoom == ENM_ROOM ? g_enmExtraN : 0;
+                        fit = GcFilesFit(extraN, m, rm, ENM_EXTRA_MAX, freeB, need, rn, ENM_ARENA_KEEP);
+                        if (fit != GC_FIT_OK && !resSaid++ && LogQuota(&g_gcQuota, 200))
+                            Log("randomizer: monsters: ghost copies: room %d:%d: %s's files are not read: the room's %d follower(s) still "
+                                "need %d file(s) / %u KB after the script (%s: %d extra files read here, %u KB free, 30 MB kept): "
+                                "those copies keep their original's type", stage, room, kRmTargets[t].name, resWho, rm, rn >> 10,
+                                fit == GC_FIT_FILES ? "16 extra files a room" : "file memory", extraN, freeB >> 10);
+                    }
+                    if (fit != GC_FIT_OK) {
+                        bad |= 1u << t, resBad |= 1u << t;
+                        e->files[k - 1] = 1, ++files, ++resKept;
+                        continue;
+                    }
+                }
                 if (!(bad >> t & 1u) && (EnmLoadedHere(ty, va) || EnmEnsureFiles(ty, va, &kbi))) {
                     ok |= 1u << t;
                 } else {
@@ -529,6 +638,7 @@ static void GcPlan(int room)
     }
     g_gcRoom = room, g_gcStage = stage, g_gcHalf = half;
     ++g_gcRooms, g_gcDrawn += drawn, g_gcFiles += files, g_gcPinKept += pinKept;
+    g_gcResKept += resKept, g_gcResRooms += resKept > 0;  // v3.64 FIX1 R4
     if (LogQuota(&g_gcQuota, 2000))
         Log("randomizer: monsters: ghost copies: room %d:%d: %d ghost original(s) (victims / story ghosts: they stay themselves), %d "
             "cop%s drawn another type, %d kept their original's type (files), %d kept the type %s pinned as%s", stage, room, x.m,
@@ -1181,6 +1291,21 @@ static void RmSessionLine(void)  // randomizer.inc RzSessionLine
         Log("randomizer: monsters session: ghost originals' copies: %d room load(s) planned, %d cop(ies) drawn another type, %d kept "
             "their original's type (files), %d kept the type they were pinned as, %d made away from their room as their draw, %d "
             "descriptor(s) made as a draw", g_gcRooms, g_gcDrawn, g_gcFiles, g_gcPinKept, g_gcLateUsed, g_gcRetyped);
+    if (g_gcResKept)  // v3.64 FIX1 R4
+        Log("randomizer: monsters session: ghost originals' copies: %d of those kept their original's type in %d room load(s) to "
+            "leave the room's followers their files (16 extra files / 30 MB a room)", g_gcResKept, g_gcResRooms);
+    {   // v3.64 CP364 (QA 20): the room loads without a plan, by reason
+        char by[400];
+        int w, b = 0, any = 0;
+        by[0] = 0;
+        for (w = GC_NP_NONE + 1; w < GC_NP_N; ++w)
+            if (g_gcNoPlan[w] && b < (int)sizeof by - 40) {
+                b += sprintf_s(by + b, sizeof by - b, "%s%s %d", b ? ", " : "", kGcNoPlanKey[w], g_gcNoPlan[w]);
+                any += g_gcNoPlan[w];
+            }
+        if (any)
+            Log("randomizer: monsters session: ghost originals' copies: %d room load(s) without a plan (%s)", any, by);
+    }
     PcpSessionLine();  // v3.62 EN362: the pinned copies (enemies.inc pincopy.inc)
     if (g_rmOther || g_rmProv.full)  // v3.49 fix2 RZ349-SAVE-001
         Log("randomizer: monsters session: %d placement(s) left as placed for a record Refined did not make (another writer); %d "

@@ -90,7 +90,9 @@ static const char *const kFpMove[] = { "Rotate", "Sideways" }, *const kFpCam[] =
 static const char *const kPcQc[] = { "Off", "1.5x", "2x", "3x" };                                 // playercheats.inc kPcIni[PC_QC]  // v3.57 OLP1
 static const char *const kFxNoise[] = { "Low", "Normal", "High", "Very High" };                  // sh4windowmod.c kFxName[FX_NOISE]  // v3.58 MN358
 static const char *const kWaRowIni[2] = { "WideArt", "Black" };  // v3.63 WA363: the Wide Sides row writes kMwSidesIni[WIDEART / BLACK]
+static const char *const kMonFifth[] = { "Display 5" };  // v3.64 OL364: OA1-7 Fifth (MonLabel(4)'s old word; [Window] Monitor keeps the device name)
 static const MapIni kMapIni[] = {
+    { OLM_DISPLAY_MONITOR, kMonFifth, 1, "sh4windowmod.c MonLabel (the fifth monitor's old word)" },  // v3.64 OL364
     { OLM_POWERS_ECHO_DOUBLES, kGpEcho, 3, "gameplay.inc kGpName[GP_ECHO]" },
     { OLM_ENEMIES_DOOR_CHASE, kGpFollow, 4, "gameplay.inc kGpName[GP_FOLLOW]" },
     { OLM_INTERFACE_ENEMY_HEALTH, kHbBars, 3, "hudbars.inc kHbName" },
@@ -105,7 +107,7 @@ static const MapIni kMapIni[] = {
     { OLM_PAUSE_STORAGE_CHEST, kZeroOne, 2, "[ExtraMenu] Chest" }, { OLM_PAUSE_SAVE_GAME, kZeroOne, 2, "[ExtraMenu] Save" },
     { OLM_PAUSE_LOAD_GAME, kZeroOne, 2, "[ExtraMenu] Load" }, { OLM_PAUSE_QUICK_SAVE, kZeroOne, 2, "[ExtraMenu] QuickSave" },
     { OLM_PAUSE_QUICK_LOAD, kZeroOne, 2, "[ExtraMenu] QuickLoad" }, { OLM_PAUSE_EILEEN, kZeroOne, 2, "[ExtraMenu] Eileen" },  // v3.56 MN356
-    { OLM_CAMERA_CAMERA, kZeroOne, 2, "[Camera] Enable" }, { OLM_CONTROLS_DEFAULT_SPEED, kZeroOne, 2, "cfg+0x18" },
+    { OLM_CAMERA_CAMERA_MODE, kZeroOne, 2, "[Camera] Enable" }, { OLM_CONTROLS_DEFAULT_SPEED, kZeroOne, 2, "cfg+0x18" },  // v3.64 OL364
     { OLM_SUBTITLES_SUBTITLES, kZeroOne, 2, "cfg+0x12" }, { OLM_GRAIN_FILM_GRAIN, kZeroOne, 2, "cfg+0x14" },
     { OLM_SHADOWS_SHADOWS, kZeroOne, 2, "cfg+0x19" },
     { OLM_INTERFACE_HEALTH_GAUGE, kInvOnOff, 2, "cfg+0x09 (the game's Off / On)" },
@@ -115,9 +117,9 @@ static const MapIni kMapIni[] = {
     { OLM_COMBAT_QUICK_CHARGE, kPcQc, 4, "playercheats.inc kPcIni[PC_QC]" },  // v3.57 OLP1: x1.5 / x2 / x3 on screen, 1.5x / 2x / 3x in the ini
     { OLM_ROOM302_INVERT_LOOK, kFpCam, 2, "cfg+0x16 (the game's Normal / Reverse)" },
     { OLM_DISPLAY_CUT_SCENE_VIEW, kWsCutIni, WS_CUT_N, "ws_sim.h kWsCutIni ([Window] CutsceneView)" },  // v3.61 WS361
-    { OLM_POWERS_SPIRIT_DURATION, kSkDurIni, 5, "spiritkey_sim.h kSkDurIni ([Gameplay] SpiritDuration)" },  // v3.62 SK362
-    { OLM_POWERS_SPIRIT_COOLDOWN, kSkCoolIni, 5, "spiritkey_sim.h kSkCoolIni ([Gameplay] SpiritCooldown)" },  // v3.62 SK362
-    { OLM_DISPLAY_WIDE_SIDES, kWaRowIni, 2, "menuwide_sim.h kMwSidesIni ([Window] MenuSides: the row's WideArt / Black)" },  // v3.63 WA363
+    { OLM_SPIRITKEY_DURATION, kSkDurIni, 5, "spiritkey_sim.h kSkDurIni ([Gameplay] SpiritDuration)" },  // v3.62 SK362  // v3.64 OL364
+    { OLM_SPIRITKEY_COOLDOWN, kSkCoolIni, 5, "spiritkey_sim.h kSkCoolIni ([Gameplay] SpiritCooldown)" },  // v3.62 SK362  // v3.64 OL364
+    { OLM_DISPLAY_MENU_SIDES, kWaRowIni, 2, "menuwide_sim.h kMwSidesIni ([Window] MenuSides: the row's WideArt / Black)" },  // v3.63 WA363  // v3.64 OL364
 };
 
 static void TestMaps(void)
@@ -235,20 +237,20 @@ static void TestIniWords(void)
         int known = 0;
         // v3.62 MERGE: the row is Wide Sides (it writes CutsceneSides and MenuSides: both keys take the same two words)
         // v3.63 WA363: the row is MenuSides only: Wide Art (ini WideArt) / Black; CutsceneSides keeps Black / hidden Ambient
-        CHECK(!strcmp(OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART, "Wide Art") && !strcmp(kMwSidesIni[MW_SIDES_WIDEART], "WideArt") &&
-              !strcmp(OLW_DISPLAY_WIDE_SIDES_V_BLACK, kMwSidesIni[MW_SIDES_BLACK]), "Wide Sides: Wide Art / Black on screen, WideArt / Black in the ini");
-        CHECK(WsSidesParse(OLW_DISPLAY_WIDE_SIDES_V_BLACK, &known) == WS_SIDES_BLACK && known &&
+        CHECK(!strcmp(OLW_DISPLAY_MENU_SIDES_V_WIDE_ART, "Wide Art") && !strcmp(kMwSidesIni[MW_SIDES_WIDEART], "WideArt") &&  // v3.64 OL364
+              !strcmp(OLW_DISPLAY_MENU_SIDES_V_BLACK, kMwSidesIni[MW_SIDES_BLACK]), "Wide Sides: Wide Art / Black on screen, WideArt / Black in the ini");  // v3.64 OL364
+        CHECK(WsSidesParse(OLW_DISPLAY_MENU_SIDES_V_BLACK, &known) == WS_SIDES_BLACK && known &&  // v3.64 OL364
               WsSidesParse("Ambient", &known) == WS_SIDES_AMBIENT && known,
               "Wide Sides: CutsceneSides still reads Black / Ambient");
         CHECK(!strcmp(kMwSidesIni[MW_SIDES_AMBIENT], kWsSidesIni[WS_SIDES_AMBIENT]) &&
               !strcmp(kMwSidesIni[MW_SIDES_BLACK], kWsSidesIni[WS_SIDES_BLACK]) &&
-              MwSidesParse(OLW_DISPLAY_WIDE_SIDES_V_WIDE_ART, &known) == MW_SIDES_WIDEART && known &&
+              MwSidesParse(OLW_DISPLAY_MENU_SIDES_V_WIDE_ART, &known) == MW_SIDES_WIDEART && known &&  // v3.64 OL364
               MwSidesParse(kMwSidesIni[MW_SIDES_WIDEART], &known) == MW_SIDES_WIDEART && known &&
-              MwSidesParse(OLW_DISPLAY_WIDE_SIDES_V_BLACK, &known) == MW_SIDES_BLACK && known,
+              MwSidesParse(OLW_DISPLAY_MENU_SIDES_V_BLACK, &known) == MW_SIDES_BLACK && known,  // v3.64 OL364
               "Wide Sides: MenuSides reads the screen and the ini words (menuwide_sim.h)");
-        CHECK(strlen(OLW_DISPLAY_WIDE_SIDES_VD_WIDE_ART) <= 52 && strlen(OLW_DISPLAY_WIDE_SIDES_VD_BLACK) <= 52 &&
-              strlen(OLW_DISPLAY_WIDE_SIDES_D) <= 52, "Wide Sides: the lines fit 52 (v3.63 WA363)");
-        CHECK(strlen(OLW_DISPLAY_WIDE_SIDES_GREY) <= 52, "Wide Sides: the grey line fits 52");
+        CHECK(strlen(OLW_DISPLAY_MENU_SIDES_VD_WIDE_ART) <= 52 && strlen(OLW_DISPLAY_MENU_SIDES_VD_BLACK) <= 52 &&  // v3.64 OL364
+              strlen(OLW_DISPLAY_MENU_SIDES_D) <= 52, "Wide Sides: the lines fit 52 (v3.63 WA363)");  // v3.64 OL364
+        CHECK(strlen(OLW_DISPLAY_MENU_SIDES_GREY) <= 52, "Wide Sides: the grey line fits 52");  // v3.64 OL364
     }
     {   // v3.59 TV359: Effects > Filter shows Thermal Vision; the ini word stays Thermal (sh4windowmod.c kFxName writes it)
         CHECK(!strcmp(OLW_EFFECTS_FILTER_V_THERMAL_VISION, "Thermal Vision"), "v3.59: Thermal Vision on screen");
@@ -257,6 +259,22 @@ static void TestIniWords(void)
               "Filter: Thermal stays the ini word (Thermal Vision reads as it)");
         CHECK(!strcmp(kFxFilter[7], "Thermal"), "the code's Filter word 7 is Thermal");
         CHECK(strstr(OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA, "Thermal") == NULL, "Filter Strength > Ultra names no filter by its old name");
+    }
+    {   // v3.64 OL364: OA1's renames keep every ini word; issue 2 of the v3.63.3 QA (Curse Meter says Eileen)
+        CHECK(!strcmp(OLW_DISPLAY_MONITOR_V_FIFTH, "Fifth") && !strcmp(OlIni(OLM_DISPLAY_MONITOR, "Fifth"), "Display 5"),
+              "Monitor: Fifth on screen (was Display 5)");
+        CHECK(!strcmp(OLW_DISPLAY_MENU_SIDES_L, "Menu Sides") && !strcmp(OlIni(OLM_DISPLAY_MENU_SIDES, "Wide Art"), "WideArt") &&
+              !strcmp(OlIni(OLM_DISPLAY_MENU_SIDES, "Black"), "Black"), "Menu Sides (was Wide Sides): WideArt / Black stay the ini words");
+        CHECK(!strcmp(OLW_CAMERA_CAMERA_MODE_L, "Camera Mode") && !strcmp(OlIni(OLM_CAMERA_CAMERA_MODE, OLW_CAMERA_CAMERA_MODE_V_GAME), "0") &&
+              !strcmp(OlIni(OLM_CAMERA_CAMERA_MODE, OLW_CAMERA_CAMERA_MODE_V_SHOULDER), "1"), "Camera Mode: [Camera] Enable stays 1 / 0");
+        CHECK(!strcmp(OLW_HENRYBODY_SHOW_BODY_L, "Show Body") && !strcmp(OLW_CONTROLS_WORLD_FOV_L, "World FOV") &&
+              !strcmp(OLW_CONTROLS_ROOM_302_FOV_L, "Room 302 FOV") && !strcmp(OLW_SPIRITKEY_DURATION_L, "Duration") &&
+              !strcmp(OLW_SPIRITKEY_COOLDOWN_L, "Cooldown") && !strcmp(OLW_ITEMS_MEDALLION_L, "Medallion"), "OA1's names");
+        CHECK(!strcmp(OlIni(OLM_SPIRITKEY_DURATION, OLW_SPIRITKEY_DURATION_V_30_S), "30") &&
+              !strcmp(OlIni(OLM_SPIRITKEY_COOLDOWN, OLW_SPIRITKEY_COOLDOWN_V_5_S), "5"), "Duration / Cooldown keep the seconds as ini words");
+        CHECK(!strcmp(OLW_INTERFACE_CURSE_METER_VD_ON, "On: a ring shows Eileen's curse.") && !strstr(OLW_INTERFACE_CURSE_METER_VD_ON, " her ") &&
+              !strstr(OLW_INTERFACE_CURSE_METER_D, " her "), "Curse Meter says Eileen, not her (v3.63.3 QA issue 2)");
+        CHECK(!strcmp(OLW_T_SPIRITKEY, "Spirit Key") && !strcmp(OLW_BACK_POWERS, "Back to Powers."), "the Spirit Key page's title and Back");
     }
     printf("ini words: Quick Charge, Turn or Strafe, Reroll, Reveal Method, Strength, Thermal Vision checked\n");  // v3.59 TV359
 }
@@ -298,7 +316,7 @@ static void TestComposed(void)
     CHECK(strstr(kRegen[0], "after 30 seconds") != NULL, "%s: regen.inc replaces \"after 30 seconds\" by the delay", kRegen[0]);
     for (i = 1; i < 3; ++i) CHECK(strstr(kRegen[i], "after 30") == NULL, "%s: no delay in this line (regen.inc leaves it)", kRegen[i]);
     CHECK(strlen(kRegen[0]) + 1 <= 52, "x1's line with a 3-digit RegenDelay: %u", (unsigned)strlen(kRegen[0]) + 1);
-    CHECK(strlen(OLW_CAMERA_CAMERA_VD_SHOULDER OLW_CAM_SETTINGS) < 96 && strlen(OLW_CAMERA_CAMERA_VD_GAME OLW_CAM_SETTINGS) < 96,
+    CHECK(strlen(OLW_CAMERA_CAMERA_MODE_VD_SHOULDER OLW_CAM_SETTINGS) < 96 && strlen(OLW_CAMERA_CAMERA_MODE_VD_GAME OLW_CAM_SETTINGS) < 96,  // v3.64 OL364
           "the Camera row's lines fit g_txtOl's 96 bytes");
     CHECK(strlen(OLW_DISPLAY_DISPLAY_MODE_D) + 4 <= 64, "Display Mode's line fits g_txtDispDesc[64]");
     CHECK(strlen(OLW_EFFECTS_FILTER_D) + strlen(OLW_FILTER_F7) + 1 + 4 <= 80, "Filter's row line + the F-key sentence fit g_txtFxD's 80 bytes");  // v3.57 OLP1: was 26 / 64

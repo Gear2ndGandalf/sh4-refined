@@ -4,7 +4,7 @@
 // 1. The page tree (PLAN section 6): six top pages in the cycle (LP_N 6: not 4 or 7), the ids of the plan's table, every
 //    hidden page's parent a page and its slot (id mod 3) not its parent's, every hidden page reachable from a top page
 //    through exactly one folder (or combo) row of its parent, at most three levels (Controls > Camera > Steering), the
-//    free ids 14 / 17 / 20 empty; no row opens a top page (the Sound page, v3.52's LP_SND, is top page 3: never hidden).
+//    ids 14 / 17 / 20 the folder pages that took them (v3.64 OL364: 20 = Powers > Spirit Key; no id is free); no row opens a top page (the Sound page, v3.52's LP_SND, is top page 3: never hidden).
 // 2. Back / Exit: every hidden page ends with Back (its line "Back to <parent>."), every top page with Exit, no other row
 //    of either kind; at most 11 rows a page (PLAN section 4), 11 only on the pages the fallbacks name (StockMoves=0), at
 //    most 10 with StockMoves=1 (PLAN section 5); the last row ends above the description (y 360).
@@ -89,12 +89,26 @@ static void TestTree(int moves)
         static const struct { int id; const char *plan; int parent; } kIds[] = {
             { 6, "subtitles", 2 }, { 7, "pause", 2 }, { 8, "grain", 4 }, { 9, "shadows", 4 }, { 10, "player", 5 }, { 11, "camera", 1 },
             { 12, "room302", 1 }, { 13, "combat", 5 }, { 14, "dof", 4 } /* v3.58 PV358 */, { 15, "enemies", 5 }, { 16, "items", 5 }, { 18, "powers", 5 }, { 19, "rando", 5 },
-            { 21, "steering", 11 }, { 17, "henrybody", 12 } /* v3.62 HY362 */ };
+            { 21, "steering", 11 }, { 17, "henrybody", 12 } /* v3.62 HY362 */, { 20, "spiritkey", 18 } /* v3.64 OL364 */ };
         for (i = 0; i < (int)(sizeof kIds / sizeof kIds[0]); ++i)
             CHECK(kOlPage[kIds[i].id].plan && !strcmp(kOlPage[kIds[i].id].plan, kIds[i].plan) && kOlPage[kIds[i].id].parent == kIds[i].parent,
                   "page %d is %s under %d (PLAN section 6)", kIds[i].id, kIds[i].plan, kIds[i].parent);
-        CHECK(kOlPage[20].parent == -2 && !kOlPage[20].rows,
-              "id 20 stays free");  // v3.58 PV358: 14 is Effects > Depth of Field  // v3.62 HY362: 17 is Room 302 > Henry's Body
+        for (i = 0; i < LP_MAX; ++i)  // v3.64 OL364: id 20 is Powers > Spirit Key (OA1-3): every id is a page now (was "id 20 stays free")
+            CHECK(kOlPage[i].parent != -2 && kOlPage[i].rows, "id %d is a page", i);
+        CHECK(OL_PAGES == LP_MAX, "all %d ids are built (OL_PAGES %d)", LP_MAX, OL_PAGES);
+        for (i = 0; i < LP_MAX; ++i) {
+            int k, found = 0;
+            for (k = 0; k < OL_PAGES; ++k) found += kOlBuildOrder[k] == i;
+            CHECK(found == 1, "page %d is in kOlBuildOrder %d time(s)", i, found);
+        }
+        for (i = 0; i < OL_PAGES; ++i) {  // a folder's page is built before the page that holds the folder row
+            int k;
+            if (kOlPage[kOlBuildOrder[i]].parent >= 0) {
+                int pk = -1;
+                for (k = 0; k < OL_PAGES; ++k) if (kOlBuildOrder[k] == kOlPage[kOlBuildOrder[i]].parent) pk = k;
+                CHECK(pk > i, "page %d is built before its parent %d", kOlBuildOrder[i], kOlPage[kOlBuildOrder[i]].parent);
+            }
+        }
     }
     for (lp = LP_N; lp < LP_MAX; ++lp) {
         const int par = kOlPage[lp].parent;
@@ -189,6 +203,26 @@ static void TestRows(int moves)
         }
         for (c = 0; c < OL_CAM_N; ++c) CHECK(used[c] == 1, "camera row %d is placed %d time(s)", c, used[c]);
     }
+}
+
+// v3.64 OL364: layout.inc's fixed description getters (OlFixDesc): one per distinct line of a folder row, a Back row or a copied
+// row with a line of its own (d->desc). The ids are never handed back, so both layouts' lines together must fit OL_FIX_N.
+static int FixLines(void)
+{
+    const char *seen[64];
+    int n = 0, moves, lp, r, i;
+    for (moves = 0; moves < 2; ++moves)
+        for (lp = 0; lp < LP_MAX; ++lp) {
+            const OlRowDef *d;
+            if (!kOlPage[lp].rows) continue;
+            for (r = 0; (d = ROW(lp, r)) != 0; ++r) {
+                int dup = 0;
+                if (!d->desc || d->kind == OLK_CAM) continue;  // (a camera row's line goes through Ol4Add alone)
+                for (i = 0; i < n; ++i) dup |= !strcmp(seen[i], d->desc);
+                if (!dup && n < 64) seen[n++] = d->desc;
+            }
+        }
+    return n;
 }
 
 static void TestPlacement(int moves)
@@ -324,32 +358,34 @@ static const Interim54 kV354[] = {
                     "display/Brightness", "display/Gamma", "sound/Sound Mode", "sound/Music Volume", "sound/Effects Volume", "+" } },
     { LP_CONTROLS, { "controls/Buttons", "controls/Default Speed", "controls/Vibration", "controls/Analog Movement", "room302/Head Bob",
                      "room302/Turn or Strafe", "room302/Invert Look", "controls/Camera", "controls/Room 302", "+" } },  // v3.57 OLP1: Turn or Strafe (was Left / Right)
-    { LP_CAMERA, { "camera/Field of View", "camera/Camera", "camera/Distance", "camera/Side", "camera/Height", "camera/Tilt Down",
-                   "camera/Fixed Angles", "camera/Steering", "+" } },
+    { LP_CAMERA, { "controls/World FOV", "controls/Room 302 FOV", "camera/Camera Mode", "camera/Distance", "camera/Side", "camera/Height",
+                   "camera/Tilt Down", "camera/Fixed Angles", "camera/Steering", "+" } },  // v3.64 OL364: OA1-1's fallback (both FOVs here), OA1-2 Camera Mode
     { LP_STEER, { "steering/Turn Speed", "steering/Tilt Speed", "steering/Invert Turn", "steering/Invert Tilt", "steering/Wall Zoom",
                   "steering/Wall Margin", "+" } },
-    { LP_R302, { "room302/Field of View", "room302/Look Down", "room302/Look Up", "room302/Look Smoothing", "room302/Walk Speed",
+    { LP_R302, { /* v3.64 OL364: - Field of View (OA1-1) */ "room302/Look Down", "room302/Look Up", "room302/Look Smoothing", "room302/Walk Speed",
                  "room302/Henry's Body", "+" } },  // v3.62 HY362: + Henry's Body
-    { LP_HBODY, { "henrybody/First Person Body", "henrybody/Hide Head", "henrybody/Eye Height", "henrybody/Camera Ahead",
+    { LP_HBODY, { "henrybody/Show Body" /* v3.64 OL364: OA1-7 */, "henrybody/Hide Head", "henrybody/Eye Height", "henrybody/Camera Ahead",
                   "henrybody/Body Down", "henrybody/Near Clip", "+" } },  // v3.62 HY362
-    { LP_INTERFACE, { "interface/Language", "interface/Subtitles", "interface/Health Gauge", "interface/Item Icons", "grain/Film Grain",
-                      "shadows/Shadows", "gameplay/Blood Colour", "interface/Enemy Health", "interface/Curse Meter", "interface/Pause Menu", "+" } },
+    { LP_INTERFACE, { "interface/Language", "interface/Health Gauge", "interface/Item Icons", "grain/Film Grain",
+                      "shadows/Shadows", "gameplay/Blood Colour", "interface/Enemy Health", "interface/Curse Meter", "interface/Subtitles",
+                      "interface/Pause Menu", "+" } },  // v3.64 OL364: Subtitles by the folders (OA1-5)
     { LP_SUBT, { "subtitles/Size", "subtitles/Colour", "subtitles/Edge", "subtitles/Box", "subtitles/Appear", "subtitles/Vanish", "+" } },
     { LP_MENUS, { "pause/Storage Chest", "pause/Save Game", "pause/Load Game", "pause/Quick Save", "pause/Quick Load", "pause/Eileen",
                   "pause/Save Banks", "interface/Menu Font", "interface/Start-Up", "+" } },  // v3.63.3 HW3633: - HUD Width (hidden)  // v3.56 MN356: "pause/Eileen" (was Eileen Outfit)  // v3.63 HW363: + HUD Width
-    { LP_SOUND, { "sound/Stereo Width", "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "display/Cut-scene View", "display/Wide Sides", "+" }  /* v3.62 MERGE: Wide Sides */ },  // v3.62 WS362: + Cut-scene Sides  // v3.61 WS361: + Cut-scene View (the Display fallback, as Renderer)  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
-    { LP_EFFECTS, { "effects/Film Grain", "effects/Filter", "effects/Filter Strength", "effects/Cut-scene Filter", "effects/Bloom",
-                    "effects/Colour Grade", "effects/Otherworld Lens", "effects/Depth of Field", "effects/Shadows", "effects/Preview", "+" } },  // v3.58 PV358
+    { LP_SOUND, { "sound/Stereo Width", "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "display/Cut-scene View", "display/Menu Sides", "+" }  /* v3.62 MERGE: Wide Sides */  /* v3.64 OL364: Menu Sides */ },  // v3.62 WS362: + Cut-scene Sides  // v3.61 WS361: + Cut-scene View (the Display fallback, as Renderer)  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
+    { LP_EFFECTS, { "effects/Filter", "effects/Filter Strength", "effects/Cut-scene Filter", "effects/Bloom", "effects/Colour Grade",
+                    "effects/Otherworld Lens", "effects/Preview", "effects/Film Grain", "effects/Depth of Field", "effects/Shadows", "+" } },  // v3.58 PV358  // v3.64 OL364: OA1-5
     { LP_DOF, { "dof/Depth of Field", "dof/Strength", "+" } },  // v3.58 PV358
     { LP_GRAIN, { "grain/Strength", "grain/Grain Type", "grain/Grain Colour", "+" } },
     { LP_SHADOWS, { "shadows/Edge", "shadows/Darkness", "+" } },
     { LP_GAMEPLAY, { "gameplay/Player", "gameplay/Combat", "gameplay/Items", "gameplay/Enemies", "gameplay/Powers", "gameplay/Randomizer", "+" } },
-    { LP_PLAYER, { "player/Move Speed", "player/Regeneration", "player/Medallion", "player/Grab Escape", "player/No Clip", "+" } },
+    { LP_PLAYER, { "player/Move Speed", "player/Regeneration", "player/Grab Escape", "player/No Clip", "+" } },  // v3.64 OL364: - Medallion (OA1-4)
     { LP_COMBAT, { "combat/One-Hit Kill", "combat/Dark Pact", "combat/Quick Charge", "combat/Life Steal", "combat/Ammo Saver", "combat/Lock-On Walk", "+" } },  // v3.59 CT359: + Lock-On Walk
-    { LP_ITEMS, { "items/Item Shine", "items/Toolbelt", "items/Item Stacks", "items/Supply Drops", "+" } },
+    { LP_ITEMS, { "items/Item Shine", "items/Toolbelt", "items/Item Stacks", "items/Supply Drops", "items/Medallion", "+" } },  // v3.64 OL364: + Medallion (OA1-4)
     { LP_ENEMIES, { "enemies/Extra Enemies", "enemies/Door Chase", "enemies/Pursuit", "enemies/Enemies Return", "enemies/Reveal Method", "+" } },  // v3.58 MN358: Reveal Method (was Fade In)
     { LP_POWERS, { "powers/Death Presence", "powers/After Shock", "powers/Echo Doubles", "powers/Echo Count", "powers/Ghost Teleport",
-                   "powers/Spirit Key", "powers/Spirit Duration", "powers/Spirit Cooldown", "+" } },  // v3.62 SK362: + the Spirit Vision key's rows
+                   "powers/Spirit Key", "+" } },  // v3.62 SK362: + the Spirit Vision key's rows  // v3.64 OL364: the folder Spirit Key > (OA1-3)
+    { LP_SPIRITKEY, { "spiritkey/Spirit Key", "spiritkey/Duration", "spiritkey/Cooldown", "+" } },  // v3.64 OL364: OA1-3
     { LP_RANDO, { "rando/Items", "rando/Special Items" /* v3.63.3 SI3633 */, "rando/Room 302 Items", "rando/Enemies", "rando/Spawn Site", "rando/Eileen Outfit",
                   "rando/Reroll", "+" } },  // v3.57 OLP1: Reroll (was Reroll Visits)  // v3.56 RI356: Specials (was Keep Specials); no Seed / New Seed rows; v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
 };
@@ -373,9 +409,9 @@ static void TestExactV354(void)
         }
     }
     for (lp = 0, i = 0; lp < LP_MAX; ++lp) i += kOlPage[lp].rows != 0;
-    CHECK(pages == i && pages == 21, "v3.54: all %d pages listed (%d)", i, pages);  // v3.58 PV358: 20 (+ Depth of Field)  // v3.62 HY362: 21 (+ Henry's Body)
+    CHECK(pages == i && pages == 22, "v3.54: all %d pages listed (%d)", i, pages);  // v3.64 OL364: 22 (+ Spirit Key)  // v3.58 PV358: 20 (+ Depth of Field)  // v3.62 HY362: 21 (+ Henry's Body)
     // the combo row and the fallback names
-    CHECK(ROW(LP_INTERFACE, 1)->kind == OLK_COMBO && ROW(LP_INTERFACE, 1)->arg == LP_SUBT, "v3.54: Interface's Subtitles is the combo row");
+    CHECK(ROW(LP_INTERFACE, 8)->kind == OLK_COMBO && ROW(LP_INTERFACE, 8)->arg == LP_SUBT, "v3.54: Interface's Subtitles is the combo row");  // v3.64 OL364: row 8 (OA1-5; was 1)
     CHECK(!strcmp(OlTitle(LP_MENUS, 0), "Menus") && !strcmp(OlTitle(LP_MENUS, 1), "Pause Menu"), "the Pause Menu folder: Menus with StockMoves=0");
 }
 
@@ -394,13 +430,20 @@ int main(void)
     }
     TestExactPlan();
     TestExactV354();
+    {   // v3.64 OL364
+        const int fx = FixLines();
+        CHECK(fx <= OL_FIX_N, "layout.inc's fixed lines: %d of both layouts > OL_FIX_N %d", fx, OL_FIX_N);
+        printf("fixed description lines (both layouts): %d of %d\n", fx, OL_FIX_N);
+    }
     // the counts of PLAN section 5 (StockMoves=1) and of v3.54 (StockMoves=0)
     {
         // v3.56 RI356: the Randomizer (page 19) 10 -> 8 rows (no Seed / New Seed rows) in both layouts; v3.56 SD356: Sound 7 -> 8 / 4 -> 5
         // v3.58 PV358: Effects 10 -> 11 (+ Filter Strength, Preview; Depth of Field > holds Depth of Field / Strength), page 14
         // Depth of Field 3; StockMoves=0: Effects stays 11 (Renderer to Sound: 5 -> 6)
-        static const int kPlanN[LP_MAX] = { 11, 7, 10, 9, 11, 8, 8, 8, 5, 4, 6, 9, 10, 7, 3, 6, 5, 7, 9, 8, 0, 7 };  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
-        static const int kV354N[LP_MAX] = { 11, 10, 11, 9, 11, 7, 7, 10, 4, 3, 6, 9, 7, 7, 3, 6, 5, 7, 9, 8, 0, 7 };  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
+        // v3.64 OL364 (OA1): Controls (1) 7 -> 9 (+ both FOVs), Camera (11) 9 -> 8 (- World FOV), Player (10) 6 -> 5, Room 302 (12) 10 -> 9, Items (16) 5 -> 6, Powers
+        // (18) 9 -> 7, Spirit Key (20) 4; StockMoves=0: Player 5, Camera (11) 9 -> 10 (+ both FOVs), Room 302 6, Items 6, Powers 7, Spirit Key 4
+        static const int kPlanN[LP_MAX] = { 11, 9, 10, 9, 11, 8, 8, 8, 5, 4, 5, 8, 9, 7, 3, 6, 6, 7, 7, 8, 4, 7 };  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
+        static const int kV354N[LP_MAX] = { 11, 10, 11, 9, 11, 7, 7, 10, 4, 3, 5, 10, 6, 7, 3, 6, 6, 7, 7, 8, 4, 7 };  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
         for (lp = 0; lp < LP_MAX; ++lp) {
             CHECK(OlRowCount(kOlPage[lp].rows, 1) == kPlanN[lp], "StockMoves=1: page %d has %d rows (PLAN section 5: %d)", lp,
                   OlRowCount(kOlPage[lp].rows, 1), kPlanN[lp]);

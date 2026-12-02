@@ -1,10 +1,15 @@
 # Credits
 
-SH4 Refined is by **Gear2ndGandalf** (idea, design, direction and all play testing). The code was written with
+SH4 Refined is by **Gear2ndGandalf** (idea, design, direction and play testing). The code was written with
 **Claude Code** (Anthropic) and reviewed with **OpenAI Codex**.
 
 Many people and projects helped, most of them without knowing it. Thank you. Being listed here does not mean that
 anyone below endorses SH4 Refined. Licences of the files that are included: [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+## QA testers
+
+Thank you to the players who tested SH4 Refined and sent their reports: **Perfect End Strange**, **Lexzeyfer**,
+**Prime** and **EliParker28**.
 
 ## The game
 

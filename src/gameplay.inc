@@ -403,11 +403,11 @@ static const char *const kGpName[GP_N][GP_VMAX] = {
 };
 // v3.53 OL1: the plan's names (Movement Speed -> Move Speed, Medallion Durability -> Medallion, Enemy Copies -> Extra
 // Enemies, Enemies Follow -> Door Chase, Revive Enemies -> Enemies Return); the ini keys stay kGpIniKey
-static const char *const kGpLabel[GP_N] = { OLW_PLAYER_MOVE_SPEED_L, OLW_PLAYER_MEDALLION_L, OLW_PLAYER_REGENERATION_L,
+static const char *const kGpLabel[GP_N] = { OLW_PLAYER_MOVE_SPEED_L, OLW_ITEMS_MEDALLION_L, OLW_PLAYER_REGENERATION_L,  // v3.64 OL364
                                             OLW_COMBAT_ONE_HIT_KILL_L, OLW_POWERS_DEATH_PRESENCE_L, OLW_POWERS_AFTER_SHOCK_L,
                                             OLW_POWERS_ECHO_DOUBLES_L, OLW_POWERS_ECHO_COUNT_L, OLW_ENEMIES_EXTRA_ENEMIES_L,
                                             OLW_ENEMIES_DOOR_CHASE_L, OLW_ITEMS_SUPPLY_DROPS_L, OLW_ENEMIES_ENEMIES_RETURN_L };
-static const char *const kGpDescTxt[GP_N] = { OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MEDALLION_D,  // v3.53 OL1: the plan's lines
+static const char *const kGpDescTxt[GP_N] = { OLW_PLAYER_MOVE_SPEED_D, OLW_ITEMS_MEDALLION_D,  // v3.53 OL1: the plan's lines  // v3.64 OL364
                                               "Playable Eileen's healing after time unhurt.",  // review REV-010: GpSnapshot puts in PE's RegenDelay
                                               OLW_COMBAT_ONE_HIT_KILL_D, OLW_POWERS_DEATH_PRESENCE_D, OLW_POWERS_AFTER_SHOCK_D,
                                               OLW_POWERS_ECHO_DOUBLES_D, OLW_POWERS_ECHO_COUNT_D,

@@ -41,6 +41,8 @@ typedef struct { DWORD site; int w, h; } MwSeen;
 static MwSeen g_mwSeen[48];
 static int g_mwSeenN;
 static void WartReadIni(void);  // v3.63 WA363: wideart.inc (included at the end of this file)
+static int g_mwBlackClipIni = 1;   // v3.64 WS364: [Window] BlackSidesClip (hidden; read by WartReadIni): the 4:3 clip beside black strips
+static void WartBlackArm(DWORD site);  // v3.64 WS364: wideart.inc (black strips drawn: the 4:3 clip for the rest of the frame)
 
 #define MW_SITE_LOAD 0x570584  // flush return: the title's Load Game screen (570490, snap_save.bin)
 #define MW_SITE_GRID 0x553286  // flush return: the wobbling grid 0x552FA0 (title, Options, Button Config backdrops)
@@ -285,8 +287,10 @@ static void MwGridPick(DWORD site, int *world, const MwFlushArgs *fa)
         g_scale2d <= 1.001f)
         return;
     if (DrawingOffscreen()) return;  // a capture: keep the game's own picture
-    if (MwBatchSides(site, fa, g_mwSides == MW_SIDES_AMBIENT)) *world = 0;
-    else if (!g_mwDead) MwRefuse(site, "the batch is not one plain picture: stretched as before");
+    if (MwBatchSides(site, fa, g_mwSides == MW_SIDES_AMBIENT)) {
+        *world = 0;
+        if (MwSidesClipArms(g_mwSides)) WartBlackArm(site);  // v3.64 WS364: the page slide cut at the 4:3 box, as with Wide Art
+    } else if (!g_mwDead) MwRefuse(site, "the batch is not one plain picture: stretched as before");
 }
 
 // Flush, after BlackSides at a MenuPillars flush site (the Load Game screen): the ambient strips (section 1)

@@ -22,8 +22,8 @@
 //    second, drawn one. A picture without the record (taken before v3.62: the shipped 17:33 set) is treated as having none.
 // 4. PvsdWhy: drawn, or why not (the log's reason).
 // 5. PvDofPrevOn (QA 16, "the effect is visible when switching to cut-scene only"): the Effects preview's depth of field
-//    follows the setting: Always everywhere; Cut-scenes only on the Depth of Field page itself (its own demonstration; the
-//    Cut-scenes value's line says so), never over the gameplay picture of the other Effects pages; Off nowhere.
+//    follows the setting: Always everywhere; Off nowhere; Cut-scenes nowhere since v3.64 DP364 (v3.62 kept it on the Depth
+//    of Field page as a demonstration; the hidden [ScreenEffects] DofCutDemo=1 brings that back).
 #ifndef PVSHADOW_SIM_H
 #define PVSHADOW_SIM_H
 #include <string.h>
@@ -158,9 +158,13 @@ static int PvsdWhy(int failed, int realOn, int recorded, int layerOk, int caster
 static unsigned PvsdTf(unsigned lastTf) { return (lastTf >> 24) ? lastTf : PVSD_DARK_DEF; }
 
 // ---------------------------------------------------------------- 5. the Effects preview's depth of field (QA 16)
-// mode: [ScreenEffects] DepthOfField (DOF_OFF / DOF_CUT / DOF_ALWAYS); dofPage: the page shown is Effects > Depth of Field
-static int PvDofPrevOn(int mode, int dofPage)
+// mode: [ScreenEffects] DepthOfField (DOF_OFF / DOF_CUT / DOF_ALWAYS); dofPage: the page shown is Effects > Depth of Field;
+// cutDemo: hidden [ScreenEffects] DofCutDemo=1 (v3.62's rule: Cut-scenes still blurs on the Depth of Field page).
+// v3.64 DP364 (USER_FEEDBACK_v3633 queue 3 = QA 12, "DoF Cut-scenes still blurs"): every one of the user's three reports
+// (v3.61 20:56:22, v3.62 08:42:13, v3.63.3 22:23:27) was on the Depth of Field page itself (its Cut-scenes line, text
+// 0x7563, was on screen): Cut-scenes now blurs no preview anywhere, as in play outside cut-scenes; Always everywhere.
+static int PvDofPrevOn(int mode, int dofPage, int cutDemo)
 {
-    return mode == DOF_ALWAYS || (mode == DOF_CUT && dofPage);
+    return mode == DOF_ALWAYS || (mode == DOF_CUT && dofPage && cutDemo);  // v3.64 DP364: + cutDemo (default 0)
 }
 #endif
