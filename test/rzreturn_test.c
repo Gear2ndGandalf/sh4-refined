@@ -15,6 +15,10 @@
 // The model leaves out the types' own death rules (the Twin Victim's kill bit, the Tremer's coin flip: they are the same
 // with or without the reroll) by drawing only from the monsters without one (no Twin Victim, no Tremer) and no ghost (a
 // pin is no death).
+// v3.65 RZ365C (DESIGN 10): the same matrix with the Enemy Types weights: the legacy draw (L_enemy: v3.64's picks), the
+// shipped defaults and a custom set (weighted draws: WtPick over the shares), and Reroll Off (the visit salt 0 for every
+// visit: v1's fixed draw). The dead stay dead with weights exactly as without. The six new targets are left out of the
+// model's pool (their own rules: rzmon_sim_test.c TestRz365C).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,7 +53,10 @@ typedef struct {
 
 static RmScan g_sc;
 static Game A, B;                    // A: Enemies Off, B: Enemies All Worlds
-static int g_ret, g_reroll;          // Enemies Return, Reroll (RZR: 0 By Room, 1 By World)
+static int g_ret, g_reroll;          // Enemies Return, Reroll (RZR: 0 By Room, 1 By World; v3.65 RZ365C: RZR_OFF_T 2 Off)
+#define RZR_OFF_T 2                  // v3.65 RZ365C: W-R's RZR_OFF (Reroll Off: RzVisitSalt = 0, no record rolled again)
+static int g_wt;                     // v3.65 RZ365C: 0 the legacy draw (L_enemy), 1 the shipped defaults, 2 a custom set
+static unsigned g_offPlans, g_offSame;  // v3.65 RZ365C: Reroll Off: room plans, of them equal to the visit-0 plan
 static unsigned g_seed = 1398963150u;
 static unsigned g_rng = 7;
 static int g_deviation, g_mismatch, g_bodiesKept, g_copiesDrawn, g_copiesOther, g_loadsChecked, g_roomLoads;
@@ -190,15 +197,32 @@ static void Load(Game *g, int stage, int room, int isLoad)
             if (KillTest(g, room, i)) in.killed |= 1u << i;
         }
         in.mode = g->rz ? RMM_ALL : RMM_OFF, in.seed = g_seed, in.stage = STAGE, in.half = 0, in.room = room;
-        in.visit = g_reroll == RZR_ROOM ? WvRoomOf(&g->vis, stage, room) : g->vis.world;
+        in.visit = g_reroll == RZR_ROOM ? WvRoomOf(&g->vis, stage, room) : g_reroll == RZR_OFF_T ? 0u : g->vis.world;  // v3.65 RZ365C: + Off
         in.reroll = g_reroll == RZR_ROOM;
+        {   // v3.65 RZ365C: the shares (DESIGN 2): legacy L_enemy, the defaults, or a custom set (Sniffer Dog 0, Hummer x4)
+            static const unsigned kCustom[WT_N_ENEMIES] = { 2400, 0, 600, 600, 600, 600, 600, 600, 600, 600, 400, 400, 400, 400, 400,
+                                                            400, 100, 100, 100, 100, 100 };
+            WtEnemyQ(g_wt == 0 ? kWtLEnemy : g_wt == 1 ? kWtDefEnemies : kCustom, in.q);
+            in.legacy = g_wt == 0;
+        }
         in.resident = RM_ALL_TARGETS;
         in.world = g_sc.placed;
-        in.allowed = RM_MON_TARGETS & ~((1u << RmTargetIndex(8, 0)) | (1u << RmTargetIndex(8, 1)) | RM_TREMER_TARGET);  // (see the top)
+        in.allowed = RM_MON_TARGETS & ~((1u << RmTargetIndex(8, 0)) | (1u << RmTargetIndex(8, 1)) | RM_TREMER_TARGET | RM_NEW_TARGETS);  // (see the top)
         in.freeBones = 100000, in.totalBones = 100000, in.released = 1, in.rollAgain = 1;
         if (g->rz) {
             RmPlanRoom(&in, &g_sc, idx, m, rec, yes, pick, &st);
             g_bodiesKept += st.dead;
+            if (g_reroll == RZR_OFF_T) {  // v3.65 RZ365C: Reroll Off: every visit plans as visit 0 (salt 0), whatever the visit counts
+                RmPlanIn z = in;
+                RmPick p0[PER];
+                RmPlanStat s0;
+                int same = 1;
+                z.visit = 0;
+                RmPlanRoom(&z, &g_sc, idx, m, rec, yes, p0, &s0);
+                for (i = 0; i < m; ++i) same &= p0[i].type == pick[i].type && p0[i].variant == pick[i].variant && p0[i].why == pick[i].why;
+                ++g_offPlans, g_offSame += same;
+                CHECK(in.visit == 0 && same, "Reroll Off: room %d plans as at salt 0", room);
+            }
         } else {
             for (i = 0; i < PER; ++i) pick[i].type = kStock[i], pick[i].variant = 0, pick[i].why = RMW_SAME, pick[i].drop = 0;
         }
@@ -251,7 +275,7 @@ static void Compare(const char *what)
             continue;
         }
         CHECK(a == b, "Return %s, Reroll %s, %s, room %d n%d: Enemies Off %s, All Worlds %s", kErName[g_ret], g_reroll == RZR_ROOM ?
-              "By Room" : "By World", what, A.room, i + 1, a ? "stands" : "dead / not made", b ? "stands" : "dead / not made");
+              "By Room" : g_reroll == RZR_OFF_T ? "Off" : "By World", what, A.room, i + 1, a ? "stands" : "dead / not made", b ? "stands" : "dead / not made");
         if (a == b) CHECK(CopyStanding(&A, i) == CopyStanding(&B, i), "Return %s, %s, room %d n%d: its copy", kErName[g_ret], what, A.room, i + 1);
     }
 }
@@ -354,15 +378,15 @@ static void TestUserCase(void)
 {
     int i, ret, rr;
     for (ret = 0; ret < ER_N; ++ret)
-        for (rr = 0; rr < 2; ++rr) {
-            g_ret = ret, g_reroll = rr ? RZR_WORLD : RZR_ROOM, g_rng = 99;
+        for (rr = 0; rr < 3; ++rr) {  // v3.65 RZ365C: + Reroll Off
+            g_ret = ret, g_reroll = rr == 2 ? RZR_OFF_T : rr ? RZR_WORLD : RZR_ROOM, g_rng = 99;
             Fresh(&A, 0), Fresh(&B, 1);
             Both(0, 1);
             for (i = 0; i < PER; ++i) Both(4, i);
             Both(0, 2), Both(0, 1);
             for (i = 0; i < PER; ++i)
                 CHECK(Standing(&B, i) == (ret == ER_ROOM), "Return %s, Reroll %s: room 1 entered again: n%d %s", kErName[ret],
-                      rr ? "By World" : "By Room", i + 1, Standing(&B, i) ? "stands" : "stays dead");
+                      rr == 2 ? "Off" : rr ? "By World" : "By Room", i + 1, Standing(&B, i) ? "stands" : "stays dead");
             Both(2, 0), Both(0, 2), Both(3, 0);  // a Quick Save there, a door, a Quick Load: the dead stay as the save has them
             for (i = 0; i < PER; ++i)
                 CHECK(Standing(&B, i) == (ret == ER_ROOM), "Return %s: after a Quick Load in room 1: n%d %s", kErName[ret], i + 1,
@@ -377,10 +401,15 @@ int main(void)
 {
     int ret, rr, seed, combos = 0;
     BuildScan();
-    TestUserCase();
-    for (ret = 0; ret < ER_N; ++ret)
-        for (rr = 0; rr < 2; ++rr)
-            for (seed = 1; seed <= 40; ++seed, ++combos) Run(ret, rr ? RZR_WORLD : RZR_ROOM, (unsigned)seed * 2654435761u, 600);
+    for (g_wt = 0; g_wt < 3; ++g_wt) {  // v3.65 RZ365C: legacy, the defaults, a custom set
+        TestUserCase();
+        for (ret = 0; ret < ER_N; ++ret)
+            for (rr = 0; rr < 3; ++rr)  // v3.65 RZ365C: + Reroll Off
+                for (seed = 1; seed <= 40; ++seed, ++combos)
+                    Run(ret, rr == 2 ? RZR_OFF_T : rr ? RZR_WORLD : RZR_ROOM, (unsigned)seed * 2654435761u, 600);
+    }
+    printf("rzreturn_test: v3.65 RZ365C: Reroll Off: %u room plan(s), %u equal to the salt-0 plan\n", g_offPlans, g_offSame);
+    CHECK(g_offPlans > 1000 && g_offSame == g_offPlans, "v3.65 RZ365C: Reroll Off = salt 0 (%u of %u)", g_offSame, g_offPlans);
     printf("rzreturn_test: %d run(s) of 600 events over Return x Reroll; %d room load(s) (%d after a load), %d bod(ies) kept as they "
            "died by the plan, %d copies drawn (%d of another type than their original); %d type mismatch(es) at the gate; %d "
            "allowed difference(s) (Return Off: a save's kill bit after the hole)\n", combos, g_roomLoads, g_loadsChecked,

@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.64.0 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
+**Current version: v3.65.0 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
 
 SH4 Refined is a fan-made enhancement mod for the PC version of **Silent Hill 4: The Room** sold by GOG. It is a
 single `winmm.dll` that the game loads from its own folder: no loader, no installer and no changes to the game's exe
@@ -129,7 +129,14 @@ Python tools need Python 3 (some previews use NumPy, Pillow and SciPy). Build no
 ## Versions
 
 The current version is named at the top of this page. Every release, newest changes included, is described in the
-history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.64.0 answers the v3.63.3 play test and the
+history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.65.0 rebuilds the Randomizer around weights:
+Item Types (34 items, every golf club its own weight), Enemy Types (21 enemies incl. the tough variants, each victim
+ghost and, with guards, the story ghosts and Walter), Supply Weights for Supply Drops (weapons can drop too), Items
+Off / Same World / All Worlds, Include Room, Reroll Off / By World / By Room (By World / Room redraw the weights around
+yours; 0 % stays 0 %), Roll Now and a fresh seed every New Game (kept with each save), One Weapon Mode; two new
+options: Unbreakable (the Wine Bottle and golf clubs never break) and Discard Broken (using a broken club asks "It's
+broken. Discard?"); the title, Options and item box Wide Art are redrawn; not yet play-tested. v3.64.0 answers the
+v3.63.3 play test and the
 queued reports: ghosts pinned with the Sword come back pinned after a Quick Load; with Randomizer > Enemies on, the
 story ghosts' copies get random types; Depth of Field set to Cut-scenes never blurs the Options preview; the Options
 pages are reworded and regrouped (a Spirit Key folder under Powers, both FOV rows on Controls, Menu Sides); with Menu

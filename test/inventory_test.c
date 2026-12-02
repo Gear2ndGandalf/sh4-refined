@@ -8,7 +8,9 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>  // v3.65 FIX2 CH365E-DISCARD-001
 #include "../src/inventory_sim.h"
+#include "../src/discard_sim.h"  // v3.65 FIX2 CH365E-DISCARD-001: DcAfterRemove
 #include "inventory_rdata.h"
 
 static volatile LONG g_invTbLive, g_invStOn;
@@ -297,9 +299,166 @@ static void TestAsm(void)
         Reg(PK(pk_do_swap), 0, 0, 0);
         CHECK(InvCnt10(BLK->e) + InvCnt10(InvP2(BLK)) == InvCnt10(b0.e) + InvCnt10(InvP2(&b0)), "a flip keeps every item");
     }
+    // v3.65 FIX1 P1C-DISCARD-001 (Discard Broken from page 2): the page the belt shows is always entries 0..9 at 0x13D7B60
+    // (gInventory.pockets: what the game's belt draws and PlayerItemUse's ItemPocketGetId(cursor) reads). A flip writes the
+    // hidden page's items there (and the old visible ones to 0x13D7FA0), so a broken club shown on page 2 is at
+    // 0x13D7B60 + 8 x slot when its use hook fires: discard.inc's DC_POCKET_ID(slot) reads it, HudBeltRemoveAt(slot) removes it.
+    for (t = 0; t < 5000; ++t) {
+        int k, n2 = 0, shown = 0, onP2 = 0, gone = 0;
+        unsigned char was2[10];
+        RandBlock(BLK, 0);
+        IN_HAND = 0;
+        for (k = 0; k < 10; ++k) {  // page 2: broken clubs 16..2C here and there (even ids), packed
+            if (k < (int)Rnd(11)) {
+                InvP2(BLK)[k].id = (unsigned char)(0x16 + 2 * Rnd(12)), InvP2(BLK)[k].count = 1;
+                InvP2(BLK)[k].cond = 0.0f, InvP2(BLK)[k].flag = 0;
+            } else memset(&InvP2(BLK)[k], 0, sizeof(InvEnt));
+            was2[k] = InvP2(BLK)[k].id;
+            n2 += was2[k] != 0;
+        }
+        for (k = 0; k < 10; ++k) gone += BLK->e[k].id >= 0x16 && BLK->e[k].id <= 0x2C && !(BLK->e[k].id & 1);
+        if (!n2 || gone) continue;  // (page 1 without broken clubs: every club seen after the flip came from page 2)
+        Reg(PK(pk_do_swap), 0, 0, 0);
+        for (k = 0; k < 10; ++k) {
+            const unsigned char id = *(const unsigned char *)(0x13D7B60 + 8 * k + 6);  // = discard.inc DC_POCKET_ID(k)
+            CHECK(id == BLK->e[k].id, "DC_POCKET_ID(%d) is gInventory.pockets[%d]", k, k);
+            shown += id >= 0x16 && id <= 0x2C && !(id & 1);
+            onP2 += InvP2(BLK)[k].id >= 0x16 && InvP2(BLK)[k].id <= 0x2C && !(InvP2(BLK)[k].id & 1);
+        }
+        CHECK(shown == n2 && onP2 == 0, "v3.65 FIX1: after a flip every page-2 club (%d) is in entries 0..9 at 0x13D7B60 (%d), none "
+              "left at 0x13D7FA0 (%d)", n2, shown, onP2);
+    }
 }
 
-int main(void)
+// ---------------------------------------------------------------- v3.65 FIX2 CH365E-DISCARD-001: Discard's Yes takes ONE club
+// The real chain of discard.inc's DcDiscard: the stock exe's HudBeltRemoveAt 0x516E30, ItemPocketGetId 0x4F5A70 and
+// ItemPocketConsume 0x4F5D90 (read from the stock exe at run time and placed at their own addresses inside this image's
+// bss), with Stackable Items' st_usep jump at 0x4F5DB2 to this cave's st_use as the install writes it (or the stock bytes);
+// the calls out are plain returns (0x4F5670 the compaction, 0x5139F0 / 0x50CF50 the slot's animation) or a counter
+// (0x514C40 the belt rebuild). Broken-club stacks of 1..9 on page 1 and on page 2 (shown by the real pk_do_swap).
+static unsigned char *g_exe;
+static long g_exeN;
+static volatile LONG g_rebuilds;
+static const unsigned char *ExeVa(DWORD va, DWORD n)  // the stock exe's bytes at va (NULL = not in a section)
+{
+    DWORD pe, opt, sec, i, nsec;
+    if (!g_exe || g_exeN < 0x400) return NULL;
+    pe = *(const DWORD *)(g_exe + 0x3C);
+    nsec = *(const WORD *)(g_exe + pe + 6), opt = *(const WORD *)(g_exe + pe + 20);
+    sec = pe + 24 + opt;
+    for (i = 0; i < nsec; ++i) {
+        const unsigned char *s = g_exe + sec + 40 * i;
+        const DWORD vaddr = *(const DWORD *)(s + 12), rsize = *(const DWORD *)(s + 16), rptr = *(const DWORD *)(s + 20);
+        const DWORD rva = va - 0x400000;
+        if (rva >= vaddr && rva + n <= vaddr + rsize && rptr + (rva - vaddr) + n <= (DWORD)g_exeN) return g_exe + rptr + (rva - vaddr);
+    }
+    return NULL;
+}
+static int Place(DWORD va, DWORD n)  // the stock bytes of va .. va + n at va (inside g_low)
+{
+    const unsigned char *b = ExeVa(va, n);
+    if (!b) return 0;
+    memcpy((void *)(ULONG_PTR)va, b, n);
+    return 1;
+}
+static void TestDiscardOne(const char *exePath)
+{
+    static const unsigned char kUsep[10] = { 0x66, 0x89, 0x0C, 0xC5, 0x64, 0x7B, 0x3D, 0x01, 0x77, 0x32 };  // st_usep's stock bytes
+    FILE *f = fopen(exePath, "rb");
+    DWORD old;
+    unsigned char jmp[10];
+    int t, ok = 1, oneLeft = 0, last = 0, onP2 = 0, renewed = 0, stock = 0, bad = 0;
+    const DWORD lo = (DWORD)(ULONG_PTR)g_low, hiEnd = lo + (DWORD)sizeof g_low;
+    if (f) {
+        fseek(f, 0, SEEK_END);
+        g_exeN = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        g_exe = (unsigned char *)malloc(g_exeN);
+        if (g_exe && fread(g_exe, 1, g_exeN, f) != (size_t)g_exeN) free(g_exe), g_exe = NULL;
+        fclose(f);
+    }
+    CHECK(g_exe != NULL, "v3.65 FIX2: the stock exe %s is readable", exePath);
+    CHECK(lo <= 0x4F5000 && hiEnd >= 0x653D18, "v3.65 FIX2: the bss covers 0x4F5000 .. 0x653D18 (%08lX .. %08lX)", lo, hiEnd);
+    if (!g_exe || lo > 0x4F5000 || hiEnd < 0x653D18) return;
+    CHECK(VirtualProtect((void *)0x4F5000, 0x518000 - 0x4F5000, PAGE_EXECUTE_READWRITE, &old), "v3.65 FIX2: the code pages");
+    ok = Place(0x4F5D90, 0x62) && Place(0x516E30, 0x80) && Place(0x4F5A70, 0x0D);
+    CHECK(ok && !memcmp((void *)0x4F5DB2, kUsep, sizeof kUsep), "v3.65 FIX2: 0x4F5D90 / 0x516E30 / 0x4F5A70 placed (st_usep's bytes stock)");
+    if (!ok) return;
+    *(unsigned char *)0x4F5670 = 0xC3, *(unsigned char *)0x5139F0 = 0xC3, *(unsigned char *)0x50CF50 = 0xC3;
+    *(unsigned char *)0x514C40 = 0xFF, *(unsigned char *)0x514C41 = 0x05;  // inc dword ptr [g_rebuilds]; ret
+    *(DWORD *)0x514C42 = (DWORD)(ULONG_PTR)&g_rebuilds, *(unsigned char *)0x514C46 = 0xC3;
+    jmp[0] = 0xE9, *(DWORD *)(jmp + 1) = ST(st_use) - (0x4F5DB2 + 5);
+    memset(jmp + 5, 0x90, 5);
+    memset((void *)0x107A088, 0, 8);  // gItemSlotEmpty (the consume's template)
+    for (t = 0; t < 6000; ++t) {
+        static InvBlock m;
+        const int p2 = (int)Rnd(2), patched = Rnd(4) != 0, stOn = (int)Rnd(2), n = Rnd(3) ? 1 + (int)Rnd(9) : 1;
+        const unsigned char c = (unsigned char)(0x16 + 2 * Rnd(12));
+        const float cond = Rnd(2) ? 0.0f : 1.0f;
+        int s = -1, k, u, anim, r;
+        InvEnt *e;
+        RandBlock(BLK, 0);
+        IN_HAND = 0;
+        for (k = 0; k < INV_ENTRIES; ++k)  // no other club of this id anywhere (the stack is found again after a flip)
+            if (BLK->e[k].id == c) BLK->e[k].id = 0x08;
+        if (p2) {
+            InvEnt *q = InvP2(BLK);
+            for (u = 0; u < 10 && q[u].id; ++u) {}
+            k = u < 10 ? (int)Rnd((unsigned)u + 1) : (int)Rnd(10);
+            q[k].id = c, q[k].count = (unsigned short)n, q[k].cond = cond, q[k].flag = 0;
+            for (u = 0; u < k; ++u)
+                if (!q[u].id) q[u].id = 0x08, q[u].count = 1, q[u].cond = 1.0f, q[u].flag = 0;
+            Reg(PK(pk_do_swap), 0, 0, 0);
+            for (k = 0; k < 10 && s < 0; ++k)
+                if (BLK->e[k].id == c) s = k;
+        } else {
+            u = InvCnt10(BLK->e);
+            s = u < 10 ? (int)Rnd((unsigned)u + 1) : (int)Rnd(10);
+            BLK->e[s].id = c, BLK->e[s].count = (unsigned short)n, BLK->e[s].cond = cond, BLK->e[s].flag = 0;
+        }
+        if (s < 0 || BLK->e[s].count != n) {
+            ++bad;
+            continue;
+        }
+        memcpy((void *)0x4F5DB2, patched ? jmp : kUsep, sizeof jmp);
+        INV_ST_BREAK = stOn;
+        memcpy(&m, BLK, sizeof m);
+        *(volatile int *)0x108EC98 = 0, *(volatile int *)0x108EC9C = -1, *(volatile int *)0x108ECA0 = 0;
+        g_rebuilds = 0;
+        ((void(__cdecl *)(int))0x516E30)(s);  // HudBeltRemoveAt (discard.inc DcDiscard's call)
+        e = &BLK->e[s];
+        anim = *(volatile int *)0x108EC98 == 2 && *(volatile int *)0x108EC9C == s;
+        r = DcAfterRemove(c, n, e->id, e->count, anim);
+        {
+            InvEnt keep = *e;
+            *e = m.e[s];
+            if (memcmp(&m, BLK, sizeof m)) ++bad;  // nothing else moved
+            *e = keep;
+        }
+        if (g_rebuilds != 1) ++bad;  // 0x516E30's own rebuild, before the consume
+        if (n > 1) {
+            const int renew = patched && stOn && cond <= 0.0f;
+            ++oneLeft, onP2 += p2, renewed += renew, stock += !patched;
+            if (r != DCR_ONE_LEFT || e->id != c || e->count != n - 1 || anim || (renew ? !(e->cond > 0.0f) : e->cond != cond)) {
+                if (++bad <= 5) printf("  stack of %d in slot %d (page %d, st_use %d, renew %d): now %02X x %d cond %g, anim %d\n", n, s,
+                                       p2 + 1, patched, stOn, e->id, e->count, e->cond, anim);
+            }
+        } else {
+            ++last;
+            if (r != DCR_LAST || e->id || e->count || *(volatile int *)0x108ECA0 != c) ++bad;
+        }
+    }
+    memcpy((void *)0x4F5DB2, kUsep, sizeof kUsep);
+    INV_ST_BREAK = 0;
+    printf("info: v3.65 FIX2 Discard one of a stack: %d stack(s) (%d on page 2, %d stock consume, %d fresh condition), %d last one(s), "
+           "%d wrong\n", oneLeft, onP2, stock, renewed, last, bad);
+    CHECK(!bad && oneLeft > 1000 && onP2 > 400 && stock > 200 && last > 1000,
+          "v3.65 FIX2: Discard's HudBeltRemoveAt takes ONE: %d stack(s) of 2..9 keep the club with count - 1, no animation (%d on page "
+          "2, %d with the stock consume, %d with a fresh condition); %d last one(s) emptied and animated; %d wrong", oneLeft, onP2, stock,
+          renewed, last, bad);
+}
+
+int main(int argc, char **argv)
 {
     void *hi;
     if ((DWORD)(ULONG_PTR)g_low > 0x5BF000 || (DWORD)(ULONG_PTR)(g_low + sizeof g_low) < 0x5C0000) {
@@ -322,6 +481,7 @@ int main(void)
     TestModel();
     TestOffRandom();
     TestAsm();
+    TestDiscardOne(argc > 1 ? argv[1] : "sh4.exe");  // v3.65 FIX2 CH365E-DISCARD-001
     printf("%s: %d checks, %d failed (inventory: model, switch-off move, generated asm vs model)\n", g_fails ? "FAILED" : "ALL OK",
            g_checks, g_fails);
     return g_fails != 0;

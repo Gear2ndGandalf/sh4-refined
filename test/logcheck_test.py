@@ -142,6 +142,20 @@ V337 = """12:00:00.001 SH4 Refined v3.37.0 loading (winmm.dll proxy, game base 0
 """
 
 
+# v3.65 RZ365D: weapon drops (Supply Weights): weapon names with digits and hyphens, counted apart from the supply groups
+V365D = """12:00:00.001 SH4 Refined v3.65.0 loading (winmm.dll proxy, game base 00400000)
+12:00:00.104 supply drops: in (calls 00463150 / 00459490 from the tick; ledger 00FD0B98, pickup records 10012345); level Normal
+12:00:00.105 supply drops: Supply Weights now the weighted draw by class (two stages) (ClassTilt 1): Drink 50.00, Bat 25.00, Iron3 15.00, Knife 10.00 %
+12:01:00.000 supply drops: Aluminium Bat from type 03/0 (weak, gauge 1.5, char 02040002, life 0) in stage 2 room 4 (record 34; world visit 0: 1 / 15)
+12:01:00.001 [v] supply drops: Supply Weights drew Aluminium Bat: class weak, group weapons, its share 50.0 % of 3 eligible there
+12:01:10.000 supply drops: 3-Iron from type 08/0 (strong, gauge 3.5, char 02040003, life 0) in stage 2 room 4 (record 35; world visit 0: 2 / 15)
+12:01:20.000 supply drops: Paper-Cutting Knife from ghost 0B/3 (char FFFF0007, its down 1 this world visit, rare of the ghost chance 0.1200) in stage 2 room 5 at 1 2 3 (record 36; it fades in 120 s)
+12:01:30.000 supply drops: Nutrition Drink from type 0A/0 (weak, gauge 2.2, char 02040001, life 0) in stage 2 room 4 (record 37; world visit 0: 3 / 15)
+12:01:40.000 supply drops: a lying Aluminium Bat (room 2:4, record 34) is taken away: that weapon is yours now
+12:01:50.000 supply drops: no drop: the roll won (0.0100 < 0.1200, the weak class) but nothing is eligible: every entry of Supply Weights that could drop now (a gun for its ammo, a weapon not yours, loaded here, not out in One Weapon games) is at 0 %
+"""
+
+
 # v3.38 DR338: Supply Drops' four levels and equal shares (the formats drops.inc / gameplay.inc write)
 V338 = """12:00:00.001 SH4 Refined v3.38.0 loading (winmm.dll proxy, game base 00400000)
 12:00:00.050 gameplay: SupplyDrops Generous (v3.29 - v3.37) reads as Abundant (Supply Drops: Off, Rare, Normal or Abundant; the same chances)
@@ -741,6 +755,18 @@ V358RZ = V351SN + """10:10:00.003 """ + SN351_ROOM % (2, 5, 1, 3, 'Whitestool 1,
 10:11:00.000 randomizer: monsters: a save: 2 randomized monster(s) lying dead are kept dead in it as kill bits (their records are left out: after a load they stay dead whatever they are made as; Enemies Return brings them back)
 10:19:00.004 randomizer: monsters session: the dead stay dead: 2 bodies kept as they died, 1 kept by a kill bit, 1 kept with their placement empty for a room's build (type not makeable / Enemies Off), 0 lost (no kill index); saves: 2 randomized bodies kept dead as kill bits, 0 lost
 10:19:00.005 randomizer: monsters session: copies: 1 room load(s) with copies drawn: 3 drawn by the seed (1 at a site of their own), 2 made, 1 kept their original's type (files); 3 descriptor(s) made as a drawn type (in their room or away)
+"""
+# v3.65 RZ365C: Enemy Types (rzmon.inc RmDrawSay / RmBeforeScriptC / RmSessionLine, enemies.inc G-S4), in the dll's formats
+V365RZC = V358RZ + """10:20:00.000 randomizer: monsters: Enemy Types: 21 targets (v3.64's 15 + Wheelchair, Cynthia, Jasper, Andrew, Richard, Walter); the six new ones only past their guards (G-N1..G-N6, G-CY flags 130 + 13E, G-AN 665 + 2E4 (stage 4: 2DC), G-RI 3BF / never 5:3, G-W stages 2 / 3 / 4 / 8 with a nav file, G-WH 5:11 / 7:20 / Subway 2:0-1 with WheelchairSubway=1, now 0), one of each a room load, never as a copy; random story ghosts stay in their room (G-S4) and never pursue; this room's draw: weighted
+10:20:00.001 randomizer: monsters: room 2:5: n3 Sniffer Dog v0 is made Walter (a new Enemy Types target; its guards passed: G-N, G-W stages 2 / 3 / 4 / 8 with a nav file)
+10:20:00.002 [v] randomizer: monsters: room 2:5: draw weighted; the pool's shares: Hummer 6.6, Sniffer Dog 6.6, Walter 0.8; kept out: Cynthia (G-CY flag 130 / 13E clear); Wheelchair (G-WH no path table)
+10:20:00.003 [v] randomizer: monsters: room 2:5: copies stand down: Walter (G-W5: no copies planned, as in his own rooms)
+10:20:00.004 [v] randomizer: monsters: room 2:6: draw legacy (v3.64's); the pool's shares: Hummer 50.0, Tremer 50.0
+10:20:00.005 [v] randomizer: monsters: room 2:7: draw none (no target with a share: as placed); the pool's shares: none
+10:20:01.000 [v] enemies: random story ghost 02050003 (type 0E v0, the Randomizer's) stays in room 5: never into room 6 (G-S4)
+10:20:01.001 [v] enemies: story ghost FFFF0003 (type 0D v0) stays in room 9: one of its kind stands in room 6 already (G-S7)
+10:29:00.000 randomizer: monsters session: Enemy Types: 1 room plan(s) on the legacy draw (v3.64's), 1 weighted, 1 with no target with a share; rolls by target, drawn (expected by the pools' shares): Hummer 3 (2.9), Walter 1 (0.1)
+10:29:00.001 randomizer: monsters session: Enemy Types: new targets made: Wheelchair 0, Cynthia 0, Jasper 0, Andrew 0, Richard 0, Walter 1; kept out of a room plan by: G-CY flag 130 / 13E clear 1; G-WH no path table 1; random story ghosts kept in their room: 1 (G-S4); 1 room(s) drew a Walter (copies stood down, G-W5); WheelchairSubway 0
 """
 V358RZ_LOST = V351SN + """10:10:00.004 randomizer: monsters: room 2:2: n1 lies dead here as another type (a word was not the stock value) and has no kill index: its body record is deleted (it stands again)
 """
@@ -2062,6 +2088,146 @@ def test_fr362():
     check(s.cr62 is None and s.strrun is None and not s.cr62_ends and 'v3.62' not in r and s.cr_leads == [1, 1],
           'v3.62 FR362: a v3.61 log reads as before')
 
+# v3.65 RZ365R: W-R's lines in the formats randomizer.inc / wtstore.inc write (the v3.65 start line, the hidden keys, the
+# migrations of v3.64's Items / Room302 and the retired Specials, a New Game seed, Roll Now, the new rows' changes, the
+# weight store's start / write / Roll Weights / split / session lines, a weights ANOMALY)
+V365RZ = """10:00:00.040 randomizer: [Randomizer] Items=Shuffle (v3.64) is Items=Same World now (Shuffle gave this world's items: Same World draws them by the Item Types weights): migrated once
+10:00:00.041 randomizer: [Randomizer] Specials=Off is retired (v3.65: Holy Candles, Saint Medallions and Swords of Obedience are Item Types weights now; 0 % keeps one out of the draw): the key removed once
+10:00:00.042 randomizer: [Randomizer] Room302=Random (v3.64) is IncludeRoom=On now (Room 302's pickups are drawn with the Items value): migrated once
+10:00:00.043 randomizer: [Randomizer] OneWeaponWeapons "maybe" is not Off / On: Off (the default)
+10:00:00.044 weights: [RandomizerEnemies] GumHead without GumHead2: split half / half with the Thief Gum Head
+10:00:00.045 weights: [RandomizerEnemies] written (the pre-release keys migrated once): GumHead 6.53 -> 3.27, GumHead2 6.53 -> 3.26
+10:00:00.046 weights: Item Types [RandomizerItems]: the defaults; legacy draw no: Items is not All Worlds; top: Drink 21.2 %, PistolAmmo 21.2 %
+10:00:00.047 weights: Enemy Types [RandomizerEnemies]: your own; legacy draw no: the shares are not all equal (nor L_enemy); top: Hummer 6.6 %
+10:00:00.048 weights: Supply Weights [SupplyWeights]: the defaults; legacy draw yes (v3.64's drops); top: Drink 31.8 %
+10:00:00.050 randomizer: [Randomizer] Items Same World, IncludeRoom On, Reroll Off, OneWeaponWeapons Off, Seed 123456; self-check: 137 plain pickup(s) and 27 weapon spot(s) in 17 script(s) (stock 137 / 27): the stock scripts; 19 weapons may move; applied at each room load through 004F0AF8 (patch-and-restore of the item and record words, no exe patch)
+10:00:00.051 randomizer: hidden keys: RerollSpread 3, WeaponSpotShare 50, Trace 0, NewGameSeed 1 (a New Game rolls a fresh seed at its first room load; a load never does); the game mode is read in a game only (0x13D1AA0 while 0x1236D4C is 6; One Weapon games keep weapons out while OneWeaponWeapons is Off)
+10:00:05.000 randomizer: New Game: a fresh seed 777 (was 123456; saved): this game's draws come from it (stage 1 room 2)
+10:01:00.000 randomizer: Roll Now: seed 888 (was 777; saved; applies at the next room load)
+10:01:01.000 randomizer: IncludeRoom Off (was On; applies at the next room load)
+10:01:02.000 randomizer: OneWeaponWeapons On (was Off; applies at the next room load and the next drop; only a One Weapon game reads it)
+10:01:03.000 randomizer: Reroll By World (was Off; applies at the next room load)
+10:01:04.000 weights: Roll Weights: Item Types rolled over its 28 entries that are on (entropy 0123456789ABCDEF; zeros stay zero): Kit 9.1 %
+10:01:04.001 weights: [RandomizerItems] written (Roll Weights): Drink 21.21 -> 3.4 (+27 more)
+10:01:05.000 weights: [SupplyWeights] written (an edit settled): Drink 31.81 -> 41.81, PistolAmmo 31.81 -> 26.81
+10:01:06.000 ANOMALY: weights: Enemy Types: the menu's eligible test faulted (code C0000005): every row shown live
+10:02:00.000 randomizer: [Randomizer] IncludeRoom read again: On (applies at the next room load)
+10:09:00.000 weights: session: Item Types: 0 edit(s), 1 Roll Weights, 1 write(s); drawn by weight: 40 draw(s): Drink 9 (22.5 % drawn, 21.2 % expected)
+10:09:00.001 weights: session: Supply Weights: 3 edit(s), 0 Roll Weights, 1 write(s) (SOME NOT SAVED); drawn by weight: 0 draw(s)
+"""
+
+
+def test_rz365r():  # v3.65 RZ365R
+    s, r = run(V333_END + V365RZ)
+    check(s.rz and s.rz[0] == 'Same World' and s.rz[1] == 'retired' and s.rz[2] == 'On' and s.rz[8] == 'Off' and s.rz[3] == 123456
+          and s.rz[4] == 137 and s.rz_v365 == 'Off', 'v3.65 RZ365R: the v3.65 start line (%r)' % (s.rz,))
+    check(s.rz_hidden == (3, 50, 0, 1) and s.rz_newgames == 1, 'v3.65 RZ365R: hidden keys, one New Game seed')
+    check([m[1] for m in s.rz_migs] == ['Items', 'Specials', 'Room302'] and s.rz_migs[0][4] == 'Same World' and
+          s.rz_migs[1][3] == 'retired' and s.rz_migs[2][3:5] == ('IncludeRoom', 'On'), 'v3.65 RZ365R: the migrations (%r)' % s.rz_migs)
+    check([b[0] for b in s.rz_bad] == ['OneWeaponWeapons'], 'v3.65 RZ365R: an unknown OneWeaponWeapons value (%r)' % s.rz_bad)
+    check([(k, v, f) for _, k, v, f in s.rz_sets] == [('Seed', '777', 'New Game'), ('Seed', '888', 'Roll Now: seed'),
+                                                      ('IncludeRoom', 'Off', 'On'), ('OneWeaponWeapons', 'On', 'Off'),
+                                                      ('Reroll', 'By World', 'Off'), ('IncludeRoom', 'On', '[Randomizer] read again')],
+          'v3.65 RZ365R: the changes (%r)' % s.rz_sets)
+    rl = [x for x in r.splitlines() if x.startswith('  randomizer: ')]
+    check(len(rl) == 1 and 'Items Same World (Special Items retired, Include Room On, Reroll Off, seed 123456)' in rl[0] and
+          'One Weapon Mode Off' in rl[0] and 'NewGameSeed 1' in rl[0] and '1 New Game seed(s)' in rl[0] and
+          'old keys: Items=Shuffle -> Items=Same World' in rl[0], 'v3.65 RZ365R: the randomizer line (%r)' % rl)
+    check(s.wt['Item Types'] == ('RandomizerItems', 'the defaults', 'no') and s.wt['Supply Weights'][2] == 'yes' and
+          s.wt_splits == ['GumHead'] and len(s.wt_writes) == 3 and len(s.wt_rolls) == 1 and s.wt_rolls[0][2] == 28 and
+          s.wt_anom == 1 and len(s.wt_sess) == 2 and s.wt_sess[1][4] and s.wt_sess[0][5] == 40, 'v3.65 RZ365R: the weights lines')
+    wl = [x for x in r.splitlines() if x.startswith('  weights: ')]
+    check(len(wl) == 1 and 'pre-release keys migrated: GumHead' in wl[0] and '3 write(s)' in wl[0] and '1 Roll Weights' in wl[0]
+          and '1 ANOMALY line(s)' in wl[0] and 'Supply Weights 3 edit(s) 0 draw(s) NOT SAVED' in wl[0],
+          'v3.65 RZ365R: the weights line (%r)' % wl)
+    s0, r0 = run(V333_END)
+    check(not s0.wt and '  weights: ' not in r0, 'v3.65 RZ365R: none of its lines, no line')
+    s2, r2 = run(V348RZ)
+    check(s2.rz and s2.rz_v365 is None and 'Keep Specials Off' in r2, 'v3.65 RZ365R: a v3.48 start line still reads as before')
+# v3.65 RZ365B: Item Types' lines (randomizer.inc RzPlanLog / RzBeforeScriptC / RzItemsRoomLine / RzSessionLine)
+V365RZB = """10:00:05.000 randomizer: the first room load through 004F0AF8 (stage 2 room 1): Items Same World
+10:00:05.001 randomizer: stage 2 visit 0: Same World (weighted), 5 of 12 pickup(s) in the pool (7 weapon spot(s)), 4 changed (seed 123456, Include Room On, Reroll By Room, world visit 1, game mode 1, weapons out); Holy Candle 0 (stock 0), Saint Medallion 1 (stock 1), Sword of Obedience 0 (stock 0), weapons 0 (stock 0)
+10:00:05.002 randomizer: stage 2 visit 0: kept out of the pool: 7 of the Subway's one-choice row (game mode 1), 0 weapon spot(s) (One Weapon: OneWeaponWeapons Off)
+10:00:05.003 randomizer: room 2:1 (#1): game mode 1: the Subway's one-choice row kept out of the pool (7 pickup(s) keep their items)
+10:00:06.000 randomizer: room 2:5 (#1): 1 weapon spot(s) kept stock (One Weapon: OneWeaponWeapons Off)
+10:00:06.001 randomizer: room 2:5 (visit 0, #1): 1 of 2 pickup(s) changed, 0 weapon(s) (Items Same World)
+10:00:06.002 randomizer: item types: room 2:5 (#1): weighted, weights K 1A2B3C4D rerolled, eligible 7, excluded world 18 / owned 0 / fit 0 / One Weapon 19 / never placeable 0; top: Drink 30.1 %, PistolAmmo 29.0 %, Kit 18.4 %, Candle 9.2 %, Sword 4.4 %
+10:00:06.003 [v] randomizer: room 2:5: bit 63 Pistol Bullets -> Holy Candle (9.2 %); bit 4 Nutrition Drink (kept) (30.1 %)
+10:00:30.000 randomizer: stage 3 visit 1: All Worlds (legacy), 18 of 18 pickup(s) in the pool (1 weapon spot(s)), 15 changed (seed 123456, Include Room Off, Reroll Off, world visit 0, game mode 0); Holy Candle 2 (stock 3), Saint Medallion 1 (stock 1), Sword of Obedience 0 (stock 1), weapons 2 (stock 1); fewer Swords of Obedience than the stock (no guarantee); SOME SLOTS KEPT THEIR ITEM (nothing eligible fitted)
+10:00:31.000 randomizer: room 3:4 (visit 1, #2): 3 of 4 pickup(s) changed, 1 weapon(s) (Items All Worlds)
+10:00:31.001 randomizer: item types: room 3:4 (#2): legacy (v3.64's draw), weights K 00000000, eligible 0, excluded world 0 / owned 0 / fit 0 / One Weapon 0 / never placeable 0; top: none (every pooled slot keeps its item)
+10:09:00.000 randomizer: session: Items All Worlds (seed 123456, Include Room Off, Reroll Off): 40 room load(s), 2 with pickups in the pool, 4 pickup(s) changed, 1 weapon(s) placed, 2 plan(s), 0 word(s) left as found
+10:09:00.001 randomizer: item types session: 6 slot(s) at room loads (4 by the legacy draw), 5 drawn, 1 kept their item (nothing eligible); drawn vs asked: Drink 2 (33.3 %, asked 30.1 %), Kit 1 (16.7 %, asked 18.4 %)
+"""
+
+
+def test_rz365b():
+    s, r = run(V333_END + V365RZB)
+    print(r)
+    check(s.rz_first == ('10:00:05', 2, 1, 'Same World'), 'v3.65 RZ365B: the first room load with Items Same World (%r)' % (s.rz_first,))
+    check([p[1:4] + (p[4], p[6], p[10], p[11], p[12], p[14], p[15], p[16], p[17]) for p in s.rz_plans] ==
+          [(2, 0, 'Same World weighted', 5, 4, 0, 0, 0, 7, 'By Room', 1, False),
+           (3, 1, 'All Worlds legacy', 18, 15, 0, 1, 2, 1, 'Off', 0, False)],
+          'v3.65 RZ365B: the plan lines parse into the v3.48 tuple (%r)' % (s.rz_plans,))
+    r365 = s.rz365
+    check(r365['plans_weighted'] == 1 and r365['plans_legacy'] == 1 and r365['mode1'] == 1 and r365['weapons_out'] == 1 and
+          r365['kept_plans'] == 1 and r365['row_plan'] == 7 and r365['spots_plan'] == 0 and r365['row_rooms'] == 1 and
+          r365['spots_rooms'] == 1 and r365['spots_kept'] == 1 and r365['rooms_weighted'] == 1 and r365['rooms_legacy'] == 1 and
+          r365['rooms_rerolled'] == 1 and r365['rooms_none'] == 1, 'v3.65 RZ365B: the counts (%r)' % (r365,))
+    check(s.rz_rooms['pooled'] == 2 and s.rz_rooms['changed'] == 4 and s.rz_lists == 1,
+          'v3.65 RZ365B: the room lines with "Items Same World" / "All Worlds" parse (%r)' % (s.rz_rooms,))
+    check(s.rz_sess is not None and s.rz_sess[2] == 'Off' and s.rz_sess[4:11] == ('Off', '40', '2', '4', '1', '2', '0') and
+          s.rz365_sess == ('6', '4', '5', '1', 'Drink 2 (33.3 %, asked 30.1 %), Kit 1 (16.7 %, asked 18.4 %)'),
+          'v3.65 RZ365B: the session lines (%r %r)' % (s.rz_sess, s.rz365_sess))
+    check('item types: plans 1 legacy / 1 weighted (1 in game mode 1, 1 with weapons out, 1 with slots kept stock), rooms 1 legacy / '
+          '1 weighted (1 rerolled, 1 with nothing eligible), kept out at room loads: the Subway row 1 time(s), 1 weapon spot(s) in 1 '
+          'room load(s), last top: none (every pooled slot keeps its item); item types session: 6 slot(s) (4 legacy), 5 drawn, 1 kept; '
+          'Drink 2 (33.3 %, asked 30.1 %), Kit 1 (16.7 %, asked 18.4 %)' in r and 'session: 40 room load(s), 2 pooled, 4 changed' in r,
+          'v3.65 RZ365B: the summary')
+    check(not [v for v in s.warnings.values() if 'randomizer' in v[3]], 'v3.65 RZ365B: no randomizer line left unread as a warning')
+    # v3.65 FIX1 R4: the saves' seeds (randomizer.inc RzSeedOnSave / RzSeedOnLoad)
+    t = V365RZB + ("10:00:10.000 [v] randomizer: a save keeps its seed 123456 (stage 2 room 5, game time 4000, key 0A1B2C3D)\n"
+                   "10:00:11.000 randomizer: a load: this save's seed 777 back (was 123456; saved): its draws come from it (stage 2 room 5)\n"
+                   "10:00:12.000 [v] randomizer: a load: this save's seed 777 is the seed in force\n"
+                   "10:00:13.000 randomizer: a load: no seed kept for this save (stage 3 room 1, key 00000001; a save of v3.64 or older): "
+                   "the seed 777 stays\n")
+    s, r = run(V333_END + t)
+    x = s.rz365
+    check(x['seed_saves'] == 1 and x['seed_back'] == 1 and x['seed_same'] == 1 and x['seed_none'] == 1 and not x['seed_unsaved'] and
+          "saves' seeds: 1 kept, 1 put back at a load (0 not written to the ini), 1 already in force, 1 load(s) without one" in r and
+          not [v for v in s.warnings.values() if 'randomizer' in v[3]], 'v3.65 FIX1 R4: the seed lines parse (%r)' % (x,))
+    # v3.65 FIX2 R365P2A-WR-001: the saves' seeds by slot
+    t = V365RZB + ("10:00:10.000 [v] randomizer: a save keeps its seed 123456 (stage 2 room 5, game time 4000, key 0A1B2C3D)\n"
+                   "10:00:10.001 [v] randomizer: a save to slot 1 of bank 1 keeps its seed 123456 (stage 2 room 5, game time 4000, key 0A1B2C3D)\n"
+                   "10:00:10.500 [v] randomizer: a save to quick save 2 keeps its seed 777 (stage 2 room 5, game time 4000, key 0A1B2C3D)\n"
+                   "10:00:10.600 [v] randomizer: a save to slot 3 of bank 12: no snapshot of this image seen (stage 2 room 5, game time 4001): "
+                   "its seed is kept only under the image\n"
+                   "10:00:11.000 randomizer: a load: this save's seed 777 back (was 123456; saved): its draws come from it (stage 2 room 5; "
+                   "quick save 2)\n"
+                   "10:00:12.000 randomizer: a load: this save's seed 123456 back (was 777; saved): its draws come from it (stage 2 room 5; "
+                   "slot 4 of bank 1: none kept for the slot, the image's)\n"
+                   "10:00:13.000 randomizer: a load: no seed kept for this save (stage 3 room 1, key 00000001, slot 2 of bank 1; a save of "
+                   "v3.64 or older): the seed 123456 stays\n")
+    s, r = run(V333_END + t)
+    x = s.rz365
+    check(x['seed_saves'] == 1 and x['seed_slots'] == 2 and x['seed_nosnap'] == 1 and x['seed_back'] == 2 and x['seed_fell'] == 1 and
+          x['seed_none'] == 1 and "2 kept for a save slot (1 slot save(s) without their snapshot), 1 load(s) put back from the image's "
+          "entry (none for the slot)" in r and not [v for v in s.warnings.values() if 'randomizer' in v[3]],
+          'v3.65 FIX2 R365P2A-WR-001: the slot lines parse (%r)' % (x,))
+    # v3.65 FIX4 R365-F23-001: a save whose image was not written keeps no seed for its slot
+    t = V365RZB + ("10:00:10.000 randomizer: a save to slot 2 of bank 1 did not write its image (the game's result -2): its seed 777 "
+                   "is not kept for the slot (the slot keeps the seed of the save still in it)\n")
+    s, r = run(V333_END + t)
+    check(s.rz365['seed_failed'] == 1 and '1 save(s) to a slot not written (no seed kept for the slot)' in r and
+          not [v for v in s.warnings.values() if 'randomizer' in v[3]], 'v3.65 FIX4 R365-F23-001: the failed-write line (%r)' % (s.rz365,))
+    # v3.65 FIX1 R1: All Weapons (game mode 2) keeps the Subway row and Room 302's refills out of the pool
+    t = V365RZB.replace("row (game mode 1)", "row (game mode 2)").replace("game mode 1: the Subway's", "game mode 2: the Subway's")
+    t += ("10:00:09.000 randomizer: stage 1 visit 0: kept out of the pool: 6 of Room 302's All Weapons refills (game mode 2)\n")
+    s, r = run(V333_END + t)
+    check(t.count('game mode 2') >= 3 and s.rz365['row_plan'] == 7 and s.rz365['row_rooms'] == 1 and s.rz365['refill_plan'] == 6 and
+          not [v for v in s.warnings.values() if 'randomizer' in v[3]], 'v3.65 FIX1 R1: the mode-2 lines parse (%r)' % (s.rz365,))
+
+
 def run(text, name='SH4Refined.log'):
     d = tempfile.mkdtemp(prefix='logcheck_')
     p = os.path.join(d, name)
@@ -2646,6 +2812,30 @@ def test_ft359():  # v3.59 FT359
     check(s.ft_set == ('10:00:00', 'off') and 'FilterThemes off' in r, 'v3.59 FT359: FilterThemes=0 is reported')
 
 
+def test_rz365c():  # v3.65 RZ365C: Enemy Types
+    s, r = run(V365RZC)
+    x = s.rzm365
+    check(x['types'] == 1 and x['wheelsub'] == 0 and x['legacy'] == 1 and x['weighted'] == 1 and x['none'] == 1 and x['kept'] == 1 and
+          x['walter'] == 1 and x['stay'] == 1 and s.rzm365_new == {'Walter': 1} and x['s_legacy'] == 1 and x['s_weighted'] == 1 and
+          x['s_none'] == 1, 'v3.65 RZ365C: the Enemy Types lines parse (%r %r)' % (x, s.rzm365_new))
+    check(s.rzm365_sess == ('Wheelchair 0, Cynthia 0, Jasper 0, Andrew 0, Richard 0, Walter 1',
+                            'G-CY flag 130 / 13E clear 1; G-WH no path table 1', 1, 1, False, 0),
+          'v3.65 RZ365C: the session line parses (%r)' % (s.rzm365_sess,))
+    check(s.rzm_lists == 4, 'v3.65 RZ365C: a "made" line is not a placement list (%d)' % s.rzm_lists)
+    check('; Enemy Types: 1 legacy / 1 weighted / 1 no-share room draw(s), new targets made: Walter 1, 1 room(s) with a new target '
+          'kept out by a guard, 1 Walter room(s) (copies stood down), 1 random story ghost(s) kept in their room (G-S4), 1 story '
+          'ghost(s) kept out of a room holding one of their kind (G-S7); session: new '
+          'Wheelchair 0, Cynthia 0, Jasper 0, Andrew 0, Richard 0, Walter 1' in r, 'v3.65 RZ365C: the summary shows them')
+    check(x['twin'] == 1, 'v3.65 FIX1 R3: the G-S7 line parses (%r)' % (x,))
+    check(not [v for v in s.warnings.values() if 'enemy types' in v[3].lower() or 'story ghost' in v[3].lower() or
+               'monsters' in v[3].lower()], 'v3.65 RZ365C: no Enemy Types line lands in the warnings (%r)' % (list(s.warnings.values()),))
+    s, r = run(V365RZC.replace(
+        'drew a Walter (copies stood down, G-W5); WheelchairSubway 0',
+        'drew a Walter (copies stood down, G-W5); the point-file table was NOT the stock one (no Walter); WheelchairSubway 0'))
+    check(s.rzm365_sess and s.rzm365_sess[4] and 'the point-file table NOT stock (no Walter)' in r,
+          'v3.65 RZ365C: a point-file table that is not the stock one is a warning (%r)' % (s.rzm365_sess,))
+
+
 def test_en358():  # v3.58 EN358
     s, r = run(V358EN)
     print(r)
@@ -3157,6 +3347,12 @@ def main():
           'Revolver 2, uncommon Kit 0 / Candle 0, rare Medallion 0 / Ampoule 0 / Silver 1 / Sword 1' in r,
           'v3.38 DR338: the Supply Drops level line')
     check('supply drops (caps 64 anywhere / 10 a room, 16 records kept free): 6 given' in r, 'v3.38 DR338: the caps line still reads the v3.38 install line')
+    s, r = run(V365D)  # v3.65 RZ365D
+    check(s.drops['given'] == 4 and s.drop_items['3-Iron'] == 1 and s.drop_items['Paper-Cutting Knife'] == 1 and
+          s.drop_items['Aluminium Bat'] == 1 and s.drops['made way'] == 0,
+          'v3.65 RZ365D: weapon drops are given lines (digits, hyphens); the owned clear is no made-way line (%r)' % (dict(s.drop_items),))
+    check('given by group: common Drink 1 / Pistol 0 / Revolver 0, uncommon Kit 0 / Candle 0, rare Medallion 0 / Ampoule 0 / Silver 0 / '
+          'Sword 0, weapons 3 (3-Iron 1, Aluminium Bat 1, Paper-Cutting Knife 1)' in r, 'v3.65 RZ365D: the weapons counted apart')
     s, r = run(V337P)  # v3.37 CP337
     print(r)
     check(len(s.perf) == 2 and s.backend == 'Direct3D: GOG -> dgVoodoo2 D3D12', 'v3.37: the perf summary lines and the Direct3D line parse')
@@ -4957,7 +5153,10 @@ def main():
     test_wp363()  # v3.63 WP363
     test_rd3633()  # v3.63.3 RD3633
     test_wr3633()  # v3.63.3 WP3633
+    test_rz365r()  # v3.65 RZ365R
+    test_rz365b()  # v3.65 RZ365B
     test_compare()  # v3.40 LG340
+    test_rz365c()  # v3.65 RZ365C
     print('%d failure(s)' % len(FAILS))
     return 1 if FAILS else 0
 

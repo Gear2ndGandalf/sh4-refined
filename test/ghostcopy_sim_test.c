@@ -14,7 +14,8 @@ static RmPlanIn In(int mode, unsigned visit)
     RmPlanIn in;
     memset(&in, 0, sizeof in);
     in.mode = mode, in.seed = 1398963150u, in.stage = 5, in.half = 0, in.room = 4, in.visit = visit;
-    in.allowed = RmStoryAllowed(5, 1, 1);  // (stage 5: both flags set by then)
+    in.allowed = RmGuardAllowed(5, 4, RMF_2D3 | RMF_23B, 2, 0, 0, 0, 0, NULL);  // (stage 5: both flags set by then)  // v3.65 RZ365C: (was RmStoryAllowed)
+    WtEnemyQ(kWtLEnemy, in.q), in.legacy = 1;  // v3.65 RZ365C: v3.64's draw (L_enemy: the 15 alike, the six new 0)
     in.resident = (1u << 1) | (1u << 14);  // Hummer and Victim 0D v1 resident in 5:4
     in.world = (1u << 0) | (1u << 1) | (1u << 2) | (1u << 4) | (1u << 7) | (1u << 14);
     return in;
@@ -208,9 +209,64 @@ static void TestReserve(void)
     CHECK(r.n == GC_RES_N && f == GC_RES_N + 3 && b == (GC_RES_N + 3) * MB, "a full list: %d files counted (want %d)", f, GC_RES_N + 3);
 }
 
+// v3.65 RZ365C (DESIGN 10 ghostcopy_sim_test: GcDraw via RmDrawTarget): with L_enemy's shares and the legacy flag every
+// draw is v3.64's (RmNthBit(pool & RM_COPY_TARGETS, key % cnt), the same key); with the weights GcDraw is WtPick over the
+// shares, inside the copy pool, never one of the six new targets (G-N5) whatever their share; a zero share is never drawn
+static int GcDraw364(const RmPlanIn *in, int room, int n, int k)  // v3.64's GcDraw, verbatim but for the pool's 15 bits
+{
+    const unsigned pool = RmPool(in) & RM_COPY_TARGETS & WT_ENEMY_TARGETS_V364;
+    const int cnt = RmBitCount(pool);
+    RmSlot s;
+    if (!in || !cnt || k < 1 || k > RM_COPY_K || room <= 0 || n < 0) return -1;
+    s = GcSlot(room, n, 0, 0, 0);
+    return RmNthBit(pool, (int)(RzHash4(RmCopyKey(in, &s, k), GC_SALT, (unsigned)n, (unsigned)room) % (unsigned)cnt));
+}
+static void TestRz365C(void)
+{
+    int mode, n, k, v, diff = 0, total = 0, newT = 0, zero = 0, outP = 0, cnt[RM_TARGET_N];
+    unsigned seed;
+    for (mode = RMM_ROOM; mode <= RMM_ALL; ++mode)
+        for (seed = 1; seed <= 200; ++seed)
+            for (v = 0; v < 3; ++v) {
+                RmPlanIn in = In(mode, (unsigned)v);
+                in.seed = seed * 2654435761u, in.allowed = RM_ALL_TARGETS, in.resident = RM_ALL_TARGETS;  // (the six new in the pool too)
+                for (n = 0; n < 12; ++n)
+                    for (k = 1; k <= 3; ++k, ++total) diff += GcDraw(&in, 4, n, k) != GcDraw364(&in, 4, n, k);
+            }
+    CHECK(total == 3 * 200 * 3 * 36 && !diff, "v3.65 RZ365C: the legacy shares: every ghost copy's draw is v3.64's (%d of %d differ)",
+          diff, total);
+    memset(cnt, 0, sizeof cnt);
+    for (seed = 1, total = 0; seed <= 20000; ++seed) {
+        RmPlanIn in = In(RMM_ALL, 0);
+        unsigned w[WT_N_ENEMIES];
+        memcpy(w, kWtDefEnemies, sizeof w);
+        w[1] = 0;  // Sniffer Dog off
+        in.seed = seed * 40503u, in.allowed = RM_ALL_TARGETS;
+        WtEnemyQ(w, in.q), in.legacy = 0;
+        for (k = 1; k <= 3; ++k, ++total) {
+            const int t = GcDraw(&in, 4, 2, k);
+            if (t < 0) continue;
+            ++cnt[t];
+            newT += (RM_NEW_TARGETS >> t & 1u) != 0;
+            zero += t == RmTargetIndex(0x0A, 0);
+            outP += !(RM_COPY_TARGETS >> t & 1u);
+        }
+    }
+    CHECK(!newT && !zero && !outP, "v3.65 RZ365C: weighted copies: never a new target (%d), never a zero share (%d), inside the copy "
+          "pool (%d out)", newT, zero, outP);
+    {   // the shares decide: Hummer (654) vs Whitestool (653) alike, each victim (600) a little less, the Tremer never
+        const int hum = cnt[RmTargetIndex(3, 0)], vic = cnt[RmTargetIndex(0x0B, 0)], tre = cnt[RmTargetIndex(9, 0)];
+        const double sum = 10000.0 - 654 - 653 - 120 - 400;  // (the pool: no Sniffer Dog, no Tremer, no new target)
+        const double eh = total * 654 / sum, ev = total * 600 / sum;
+        CHECK(!tre && hum > eh * 0.9 && hum < eh * 1.1 && vic > ev * 0.9 && vic < ev * 1.1, "v3.65 RZ365C: weighted copies follow the "
+              "shares: Hummer %d (expected %.0f), Victim 01 %d (expected %.0f), Tremer %d", hum, eh, vic, ev, tre);
+    }
+}
+
 int main(void)
 {
     TestOriginals();
+    TestRz365C();  // v3.65 RZ365C
     TestDraw();
     TestLogCase();
     TestLedger();

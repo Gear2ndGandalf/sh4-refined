@@ -2910,12 +2910,64 @@ static int EnmGhostTagged(const BYTE *rec)  // v3.35 GH335: the tag's index + 1 
 // ends its pursuit; the story guard; the room timer 0x46F9C0, tested by the caller right after), one a tick, and only while
 // the room has space (EnmSpaceFor); else it waits (the game asks again every frame). The stock "yes" is never touched.
 // v3.38 REV338 R2: a tagged ghost passes the same gates on the stock "yes" too (EnmGhostAdmit); untagged ones stay stock.
+// v3.65 RZ365C G-S4 (DESIGN 4, AUDIT_STORY_GHOSTS.md 3): a story ghost the Randomizer drew (its record holds exactly the
+// 0C v0 / 0D v0 / 0E / 0F the provenance says Refined made it as: rzmon.inc RmIsRetypedId) never enters another room
+// through the stock arrival (en_462e30.c:536-544 lets any 0B-0F record roam its stage): so it can never walk into its
+// story room, into 5:3 (Richard's routine, flag 0x3BF) or into the stage-8 arrival map. 1 = keep it where it is (said once
+// per ghost, at most 100 lines a session)
+static LONG g_enmStoryStay;  // the ghosts kept in their room this session (each once; the first 16)
+static volatile LONG g_enmQuotaStoryStay;
+static unsigned g_enmStoryStaySaid[16];
+static int g_enmStoryStaySaidN;
+static int EnmRandomStoryStays(const BYTE *rec, int room)
+{
+    const unsigned id = *(const unsigned *)(rec + 0x20);
+    const int type = *(const short *)(rec + 0x24), variant = *(const signed char *)(rec + 0x33), from = *(const signed char *)(rec + 0x37);
+    int i, said = 0;
+    if (!EnmIsStoryGhost(type, variant) || !EnmIsScriptId(id) || EnmIsGhostId(id) || from == room || !RmIsRetypedId(id)) return 0;
+    for (i = 0; i < g_enmStoryStaySaidN; ++i) said |= g_enmStoryStaySaid[i] == id;
+    if (!said && g_enmStoryStaySaidN < 16) {  // (the game asks every frame: one line and one count per ghost, 16 ghosts a session)
+        g_enmStoryStaySaid[g_enmStoryStaySaidN++] = id;
+        InterlockedIncrement(&g_enmStoryStay);
+        if (LogQuota(&g_enmQuotaStoryStay, 100))
+            LogV("enemies: random story ghost %08X (type %02X v%d, the Randomizer's) stays in room %d: never into room %d (G-S4)", id,
+                 type, variant, from, room);
+    }
+    return 1;
+}
+// v3.65 FIX1 R3 (G-S7): never two of one kind in a room. A story ghost record (0C v0 / 0D v0 / 0E / 0F, stock or random,
+// tagged or not) does not arrive in the room while a live one of its kind stands there (a random one the Randomizer drew,
+// or the stock one): two Cynthias (hair) or two Jaspers (flames) never meet. It stays where it is (the game asks again
+// every frame; it may come once the other is gone). Said once per record, 100 lines a session.
+static LONG g_enmTwinKept;
+static volatile LONG g_enmQuotaTwin;
+static unsigned g_enmTwinSaid[16];
+static int g_enmTwinSaidN;
+static int EnmStoryTwinStays(const BYTE *rec, int room)
+{
+    const unsigned id = *(const unsigned *)(rec + 0x20);
+    const int type = *(const short *)(rec + 0x24), variant = *(const signed char *)(rec + 0x33), from = *(const signed char *)(rec + 0x37);
+    const int t = RmStoryTargetOf(type, variant);
+    int i, said = 0;
+    if (t < 0 || from == room || !(RmLiveTargets() >> t & 1u)) return 0;
+    for (i = 0; i < g_enmTwinSaidN; ++i) said |= g_enmTwinSaid[i] == id;
+    if (!said && g_enmTwinSaidN < 16) {
+        g_enmTwinSaid[g_enmTwinSaidN++] = id;
+        InterlockedIncrement(&g_enmTwinKept);
+        if (LogQuota(&g_enmQuotaTwin, 100))
+            LogV("enemies: story ghost %08X (type %02X v%d) stays in room %d: one of its kind stands in room %d already (G-S7)", id, type,
+                 variant, from, room);
+    }
+    return 1;
+}
 static int __cdecl EnmGhostRoom(BYTE *rec, int room)
 {
     const int r = ((int(__cdecl *)(BYTE *, int))0x464880)(rec, room);
     const int denied = ENM_DENIED;  // (read at once: the stock call sets it)
     if (!rec) return r;
     __try {
+        if (EnmRandomStoryStays(rec, room)) return 0;  // v3.65 RZ365C G-S4: before the tags (fail closed: tagged or not)
+        if (EnmStoryTwinStays(rec, room)) return 0;    // v3.65 FIX1 R3 G-S7
         const int k = EnmGhostTagged(rec);
         if (k) {
             const unsigned id = *(const unsigned *)(rec + 0x20), bit = 1u << ((k - 1) & 31);

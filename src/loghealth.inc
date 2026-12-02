@@ -1202,6 +1202,9 @@ static void LhSessionEndC(const char *why)
     Log("session: features: %s", o ? feats : "none on in a room");
     LhFaultEndLine();  // v3.59 SD359
     RzSessionLine();  // v3.48 RZ348: the Randomizer's session line (randomizer.inc)
+    DropSessionLine();  // v3.65 MERGE: Supply Weights' draws (drops.inc; W-D's notes)
+    UbSessionLine();  // v3.65 MERGE: Unbreakable's hits (unbreakable.inc; W-E's notes)
+    DcSessionLine();  // v3.65 MERGE: Discard Broken's prompts (discard.inc; W-E's notes)
 }
 
 static void LhSessionEnd(const char *why)

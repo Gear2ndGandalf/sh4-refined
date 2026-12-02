@@ -41,22 +41,34 @@
 #include <stdlib.h>
 
 // ---------------------------------------------------------------- settings
-enum { RZI_OFF, RZI_SHUFFLE, RZI_RANDOM, RZI_N };
+// v3.65 RZ365R (staging\v365_rando\DESIGN.md r4 section 1; V365_LAYOUT.md L365-1): Items Off / Same World / All Worlds
+// (v3.64's Shuffle / Random are read and rewritten once: Shuffle -> Same World, Random -> All Worlds; the draw is the Item
+// Types weights' now), Include Room Off / On (was Room 302 Items Off / Shuffle / Random), Special Items retired (Candles,
+// Medallions and Swords are Item Types weights), Reroll Off / By World / By Room (Off new), One Weapon Mode.
+enum { RZI_OFF, RZI_WORLD, RZI_ALL, RZI_N };  // v3.65 RZ365R: was RZI_SHUFFLE / RZI_RANDOM (the same numbers)
+// v3.65 MERGE: W-R's COMPAT aliases RZI_SHUFFLE / RZI_RANDOM are deleted (W-B's plan code and the tests use RZI_WORLD / RZI_ALL)
 // the user's answers (2026-11-25): Items Random, Keep Specials Off (candles, medallions and swords are mixed in), Room 302
 // In; round 2: Change Each Visit On
 // v3.56 RI356 (the user's QA of v3.55, improvements 12, 13, 16; the session's decisions): the same answers in the new rows:
 //   [Randomizer] Specials On / Off (was KeepSpecials, the meaning turned: Specials On = they are drawn too = KeepSpecials
 //   Off), Room302 Off / Shuffle / Random (was Out / In: In = drawn like Items), Reroll By Room / By World (was PerVisit
 //   On / Off: On = By Room; Off, one fixed draw a seed, is folded into By World). Each old value is read once and migrated.
-#define RZ_ITEMS_DEFAULT RZI_RANDOM
-#define RZ_SPECIALS_DEFAULT 1        // v3.56 RI356: drawn too (v3.55's Keep Specials Off)
-#define RZ_R302_DEFAULT RZI_RANDOM   // v3.56 RI356: Random (v3.55's In with Items Random)
-enum { RZR_ROOM, RZR_WORLD, RZR_N };  // v3.56 RI356: Reroll Visits By Room / By World
+// v3.65 RZ365R: the user's Q1 (2026-12-01): Items Same World; Include Room On (v3.64's Room 302 Items Random); Reroll By
+//   Room (Codex L365-02: the default stays, Off is new and only set by choice); One Weapon Mode Off (Q6: weapons stay out)
+#define RZ_ITEMS_DEFAULT RZI_WORLD   // v3.65 RZ365R: Same World (was RZI_RANDOM)
+#define RZ_INCL_DEFAULT 1            // v3.65 RZ365R: [Randomizer] IncludeRoom On
+#define RZ_ONEWPN_DEFAULT 0          // v3.65 RZ365R: [Randomizer] OneWeaponWeapons Off
+enum { RZR_ROOM, RZR_WORLD, RZR_OFF, RZR_N };  // v3.56 RI356: Reroll Visits By Room / By World  // v3.65 RZ365R: + Off (2)
 #define RZ_REROLL_DEFAULT RZR_ROOM   // v3.56 RI356 (v3.55's PerVisit On)
-static const char *const kRzItemsName[RZI_N] = { "Off", "Shuffle", "Random" };
-static const char *const kRzKeepName[2] = { "Off", "On" };  // (every On / Off value: Specials; Monsters' and the looks' logs)
-static const char *const kRzR302Name[RZI_N] = { "Off", "Shuffle", "Random" };  // v3.56 RI356 (was Out / In)
-static const char *const kRzRerollName[RZR_N] = { "By Room", "By World" };    // v3.56 RI356
+static const char *const kRzItemsName[RZI_N] = { "Off", "Same World", "All Worlds" };  // v3.65 RZ365R: the ini words (were Shuffle / Random)
+static const char *const kRzKeepName[2] = { "Off", "On" };  // (every On / Off value: Include Room, One Weapon Mode; Monsters' and the looks' logs)
+// v3.56 RI356's Room302 words: v3.65 RZ365R: no longer a setting (RzInclOfRoom302 migrates the key); kept for RzR302Parse,
+// which only test\rando_sim_test.c's v3.56 cases still call
+static const char *const kRzR302Name[3] = { "Off", "Shuffle", "Random" };
+static const char *const kRzRerollName[RZR_N] = { "By Room", "By World", "Off" };  // v3.56 RI356  // v3.65 RZ365R: + Off
+// v3.65 RZ365R: the Reroll row lists Off / By World / By Room (the layout's order): row index <-> value (as kRmRowMode)
+static const int kRzRerollRow[RZR_N] = { RZR_OFF, RZR_WORLD, RZR_ROOM };
+static int RzRerollRowOf(int reroll) { return reroll == RZR_OFF ? 0 : reroll == RZR_WORLD ? 1 : 2; }
 
 static int RzTextIs(const char *s, const char *name)  // whole text, no case, spaces around ignored
 {
@@ -72,15 +84,18 @@ static int RzTextIs(const char *s, const char *name)  // whole text, no case, sp
     for (s += n; *s == ' ' || *s == '\t'; ++s) {}
     return *s == 0;
 }
-// Items: Off / Shuffle / Random or 0 / 1 / 2; -1 = anything else (the caller keeps the default and logs it once)
+// Items: Off / Same World / All Worlds (also World / SameWorld, All / AllWorlds) or 0 / 1 / 2; v3.64's Shuffle / Random
+// read as Same World / All Worlds (RzItemsOld: the caller rewrites them once); -1 = anything else (the caller keeps the
+// default and logs it once)  // v3.65 RZ365R
+static int RzItemsOld(const char *s) { return RzTextIs(s, "Shuffle") || RzTextIs(s, "Random"); }
 static int RzItemsOfText(const char *s)
 {
     int v;
     for (v = 0; v < RZI_N; ++v)
         if (RzTextIs(s, kRzItemsName[v])) return v;
     if (RzTextIs(s, "0")) return RZI_OFF;
-    if (RzTextIs(s, "1")) return RZI_SHUFFLE;
-    if (RzTextIs(s, "2")) return RZI_RANDOM;
+    if (RzTextIs(s, "1") || RzTextIs(s, "World") || RzTextIs(s, "SameWorld") || RzTextIs(s, "Shuffle")) return RZI_WORLD;
+    if (RzTextIs(s, "2") || RzTextIs(s, "All") || RzTextIs(s, "AllWorlds") || RzTextIs(s, "Random")) return RZI_ALL;
     return -1;
 }
 // Specials (v3.56 RI356; also v3.55's KeepSpecials / PerVisit): On / Off, 1 / 0, Yes / No; -1 = anything else
@@ -111,17 +126,251 @@ static int RzR302Parse(const char *s, int items, int *old)
     return v ? (items >= RZI_OFF && items < RZI_N ? items : RZ_ITEMS_DEFAULT) : RZI_OFF;
 }
 // v3.56 RI356: [Randomizer] Reroll: By Room / By World (also Room / World, ByRoom / ByWorld); -1 = anything else
+// v3.65 RZ365R: + Off (one draw, the weights exactly). "On" / "No" stay unknown (v3.55's PerVisit words, its own key).
 static int RzRerollOfText(const char *s)
 {
     if (RzTextIs(s, "By Room") || RzTextIs(s, "ByRoom") || RzTextIs(s, "Room")) return RZR_ROOM;
     if (RzTextIs(s, "By World") || RzTextIs(s, "ByWorld") || RzTextIs(s, "World")) return RZR_WORLD;
+    if (RzTextIs(s, "Off")) return RZR_OFF;  // v3.65 RZ365R
     return -1;
 }
 // v3.56 RI356: the migrations of v3.55's keys (old value -> new value)
 static int RzSpecialsOfKeep(int keep) { return keep ? 0 : 1; }                // KeepSpecials On = they stay = Specials Off
 static int RzRerollOfPerVisit(int perVisit) { return perVisit ? RZR_ROOM : RZR_WORLD; }  // On = every visit; Off -> By World
+// v3.65 RZ365R: v3.64's [Randomizer] Room302 (Off / Shuffle / Random, 0 / 1 / 2, and v3.55's In / Out / On / Off / Yes /
+// No) read once into IncludeRoom: 1 = On (Shuffle, Random, In, On, Yes, 1, 2), 0 = Off (Off, Out, No, 0), -1 = anything else
+static int RzInclOfRoom302(const char *s)
+{
+    if (RzTextIs(s, "Shuffle") || RzTextIs(s, "Random") || RzTextIs(s, "2")) return 1;
+    return RzR302OfText(s);
+}
+// v3.65 RZ365R: the pure parts of randomizer.inc's settings (test\rzset_test.c)
+// Reroll's two layers (DESIGN 1 / 5): By Room counts the room's entries, By World the world visit, Off none (v1's fixed
+// draw, salt 0); the looks' and the monsters' "per visit" is By Room only (RZ_PERVISIT_ON)
+static unsigned RzVisitSaltOf(int reroll, unsigned roomCount, unsigned world)
+{
+    return reroll == RZR_ROOM ? roomCount : reroll == RZR_WORLD ? world : 0u;
+}
+static int RzRerollPerVisit(int reroll) { return reroll == RZR_ROOM; }
+static int RzRerollOn(int reroll) { return reroll == RZR_ROOM || reroll == RZR_WORLD; }  // the weights are redrawn too
+// the game mode (0x13D1AA0: 0 normal, 1 One Weapon, 2 the third mode) only in a game (the top mode [0x1236D4C] 6); the
+// title (3), its Options (5) and anything else: 0. A value out of range: 0 (*bad = 1, the caller logs it once).
+#define RZ_TOP_GAME 6
+static int RzGameModeOf(int topMode, unsigned raw, int *bad)
+{
+    if (bad) *bad = 0;
+    if (topMode != RZ_TOP_GAME) return 0;
+    if (raw > 2u) {
+        if (bad) *bad = 1;
+        return 0;
+    }
+    return (int)raw;
+}
+// One Weapon (DESIGN 1, Q6): a One Weapon game keeps weapons out of the draws and drops unless One Weapon Mode is On
+static int RzWeaponsOutOf(int gameMode, int oneWpn) { return gameMode == 1 && !oneWpn; }
+// A New Game's fresh seed (Q2; DESIGN 1): rolled at the first room load whose kind is "the first room after a reset"
+// (worldvisit.inc WV_FIRST: gEnemyManager.stage -1, no save applied; a load is -2 = WV_LOAD and never rolls), once for
+// that room load: n = the room-load counter (its id), *last = the counter of the last roll (-1 = none). 1 = roll now.
+static int RzNewGameDue(int firstKind, int enabled, long long n, long long *last)
+{
+    if (!firstKind || !enabled || n == *last) return 0;
+    *last = n;
+    return 1;
+}
+// v3.65 FIX1 R4: the seed each save was made with (randomizer.inc RzSeedOnSave / RzSeedOnLoad; the side file
+// save\SH4Refined_seeds.dat). Keyed as the followers' / pins' side files (enmfollow.inc EfKeyOf: the CRC-32 of the image's
+// enemy block, its game time, stage and room), RZ_SD_N entries, the oldest goes; the same key is one entry (the newest
+// seed). File: "RZSD", version 1, count, then count x {crc, time, stage, room, seed, stamp} (6 little-endian words).
+// v3.65 FIX2 R365P2A-WR-001: two save slots written from the same state (save A, Roll Now, save B before the game time moves)
+// had one key, so B's seed replaced A's. The key now has `where`, the save slot the image was written to: RZ_SD_LIST(bank,
+// slot) for the game's save list (Save Banks' bank, 1 = sh4.sav; slot 0..29), RZ_SD_QUICK(k) for Quick Save's qs<k+1>.bin,
+// 0 for the game's own snapshot (every save, Quick Save and room checkpoint builds one; a Continue after death loads it) and
+// for every entry of a version-1 file (read as before). A slot holds one save: a put under a slot drops that slot's older
+// entry. A load looks for its slot's entry first, then the image's snapshot entry (where 0). Full: the oldest snapshot
+// entry goes first (room checkpoints make many), a slot's entry only when no snapshot entry is left. File version 2: count x
+// {crc, time, stage, room, where, seed, stamp} (7 words); version 1 files are still read.
+#define RZ_SD_N 256
+#define RZ_SD_MAGIC 0x44535A52u  // "RZSD"
+#define RZ_SD_VER 2u             // v3.65 FIX2 R365P2A-WR-001: + where (version 1 read too)
+#define RZ_SD_VER1 1u
+#define RZ_SD_HEAD 12
+#define RZ_SD_ENT 28   // v3.65 FIX2 R365P2A-WR-001 (version 2)
+#define RZ_SD_ENT1 24  // version 1
+#define RZ_SD_SLOTS 30      // the game's save list (0x13D1A04 / 0x13D1A0C: 0..29)
+#define RZ_SD_BANKS 999     // Save Banks' highest bank (savebanks.inc SB_MAX)
+#define RZ_SD_QSLOTS 3      // quicksave.inc QS_SLOTS
+#define RZ_SD_LIST(bank, slot) (0x01000000u | (unsigned)(bank) << 8 | (unsigned)(slot))
+#define RZ_SD_QUICK(k) (0x02000000u | (unsigned)(k))
+typedef struct { unsigned crc, time; int stage, room; unsigned where; } RzSdKey;
+typedef struct { RzSdKey key; unsigned seed, stamp; int used; } RzSdEnt;
+typedef struct { RzSdEnt e[RZ_SD_N]; unsigned stamp; } RzSdStore;
+static int RzSdKeySame(const RzSdKey *a, const RzSdKey *b)
+{
+    return a->crc == b->crc && a->time == b->time && a->stage == b->stage && a->room == b->room && a->where == b->where;
+}
+// v3.65 FIX2 R365P2A-WR-001: a where's words for the log ("slot 3 of bank 2", "quick save 1", "the game's snapshot")
+static const char *RzSdWhereName(unsigned where, char *out, int n)
+{
+    if (!out || n < 1) return "";
+    if ((where >> 24) == 1) sprintf_s(out, (size_t)n, "slot %u of bank %u", (where & 0xFF) + 1, (where >> 8) & 0xFFFF);
+    else if ((where >> 24) == 2) sprintf_s(out, (size_t)n, "quick save %u", (where & 0xFF) + 1);
+    else strcpy_s(out, (size_t)n, "the game's snapshot");
+    return out;
+}
+static int RzSdWhereOk(unsigned where)
+{
+    const unsigned kind = where >> 24, lo = where & 0xFF, bank = (where >> 8) & 0xFFFF;
+    return !where || (kind == 1 && lo < RZ_SD_SLOTS && bank >= 1 && bank <= RZ_SD_BANKS) || (kind == 2 && lo < RZ_SD_QSLOTS && !bank);
+}
+// v3.65 FIX2 R365P2A-WR-001: the slot a load's image came from. startMode = gGame.startMode 0xFD5A74 (1 a Load: the save
+// list, the Extra Menu's Load Game, Quick Load; 2 a Continue: the snapshot in memory); quick = Quick Load's slot (0 = none
+// or its image is not this one); else the save list's slot (0x13D1A0C) of bank `bank` when the catalog in memory has that
+// slot used (catUsed) with this image's game time. 0 = none known (the snapshot entry is used).
+static unsigned RzSdWhereOfLoad(int startMode, unsigned quick, int bank, int slot, int catUsed, unsigned catTime, unsigned imgTime)
+{
+    if (startMode != 1) return 0;
+    if (quick && RzSdWhereOk(quick)) return quick;
+    if (slot < 0 || slot >= RZ_SD_SLOTS || bank < 1 || bank > RZ_SD_BANKS || !catUsed || catTime != imgTime) return 0;
+    return RZ_SD_LIST(bank, slot);
+}
+static int RzSdFind(const RzSdStore *s, const RzSdKey *k)  // the entry's index, -1 = none
+{
+    int i;
+    for (i = 0; i < RZ_SD_N; ++i)
+        if (s->e[i].used && RzSdKeySame(&s->e[i].key, k)) return i;
+    return -1;
+}
+static int RzSdCount(const RzSdStore *s)
+{
+    int i, n = 0;
+    for (i = 0; i < RZ_SD_N; ++i) n += s->e[i].used != 0;
+    return n;
+}
+// keep `seed` under k (0 is never a seed: refused); stamp 0 = the next stamp. Returns the slot, -1 = refused
+static int RzSdPut(RzSdStore *s, const RzSdKey *k, unsigned seed, unsigned stamp)
+{
+    int i, at = RzSdFind(s, k);
+    if (!seed || !RzSdWhereOk(k->where)) return -1;  // v3.65 FIX2 R365P2A-WR-001: + a where that is no slot
+    if (k->where)  // v3.65 FIX2 R365P2A-WR-001: a slot holds one save: its older entry goes
+        for (i = 0; i < RZ_SD_N; ++i)
+            if (s->e[i].used && i != at && s->e[i].key.where == k->where) s->e[i].used = 0;
+    for (i = 0; at < 0 && i < RZ_SD_N; ++i)
+        if (!s->e[i].used) at = i;
+    if (at < 0) {  // full: the oldest goes (v3.65 FIX2 R365P2A-WR-001: the oldest snapshot entry, while there is one)
+        int snap = -1;
+        at = 0;
+        for (i = 1; i < RZ_SD_N; ++i)
+            if (s->e[i].stamp < s->e[at].stamp) at = i;
+        for (i = 0; i < RZ_SD_N; ++i)
+            if (!s->e[i].key.where && (snap < 0 || s->e[i].stamp < s->e[snap].stamp)) snap = i;
+        if (snap >= 0) at = snap;
+    }
+    if (!stamp) stamp = ++s->stamp;
+    else if (stamp > s->stamp) s->stamp = stamp;
+    s->e[at].key = *k, s->e[at].seed = seed, s->e[at].stamp = stamp, s->e[at].used = 1;
+    return at;
+}
+static void RzSdPutU32(unsigned char *p, unsigned v) { p[0] = (unsigned char)v, p[1] = (unsigned char)(v >> 8), p[2] = (unsigned char)(v >> 16), p[3] = (unsigned char)(v >> 24); }
+static unsigned RzSdU32(const unsigned char *p) { return (unsigned)p[0] | (unsigned)p[1] << 8 | (unsigned)p[2] << 16 | (unsigned)p[3] << 24; }
+// the store into out (n bytes): the bytes written, 0 = does not fit
+static int RzSdPack(const RzSdStore *s, unsigned char *out, int n)
+{
+    const int count = RzSdCount(s);
+    int i, at = RZ_SD_HEAD;
+    if (!out || n < RZ_SD_HEAD + count * RZ_SD_ENT) return 0;
+    RzSdPutU32(out, RZ_SD_MAGIC), RzSdPutU32(out + 4, RZ_SD_VER), RzSdPutU32(out + 8, (unsigned)count);
+    for (i = 0; i < RZ_SD_N; ++i) {
+        const RzSdEnt *e = &s->e[i];
+        if (!e->used) continue;
+        RzSdPutU32(out + at, e->key.crc), RzSdPutU32(out + at + 4, e->key.time), RzSdPutU32(out + at + 8, (unsigned)e->key.stage);
+        RzSdPutU32(out + at + 12, (unsigned)e->key.room), RzSdPutU32(out + at + 16, e->key.where);  // v3.65 FIX2 R365P2A-WR-001
+        RzSdPutU32(out + at + 20, e->seed), RzSdPutU32(out + at + 24, e->stamp);
+        at += RZ_SD_ENT;
+    }
+    return at;
+}
+// a file's bytes into an empty store: the entries read, -1 = not such a file (wrong head, count or size: nothing read)
+// v3.65 FIX2 R365P2A-WR-001: version 2 (7 words an entry) or version 1 (6 words, where 0: the entries of v3.65 FIX1's builds)
+static int RzSdUnpack(RzSdStore *s, const unsigned char *b, int n)
+{
+    unsigned count, ver;
+    int i, ent;
+    memset(s, 0, sizeof *s);
+    if (!b || n < RZ_SD_HEAD || RzSdU32(b) != RZ_SD_MAGIC) return -1;
+    ver = RzSdU32(b + 4);
+    if (ver != RZ_SD_VER && ver != RZ_SD_VER1) return -1;
+    ent = ver == RZ_SD_VER ? RZ_SD_ENT : RZ_SD_ENT1;
+    count = RzSdU32(b + 8);
+    if (count > RZ_SD_N || n != RZ_SD_HEAD + (int)count * ent) return -1;
+    for (i = 0; i < (int)count; ++i) {
+        const unsigned char *p = b + RZ_SD_HEAD + i * ent;
+        const int w = ver == RZ_SD_VER ? 4 : 0;  // (the seed and stamp words after `where`)
+        RzSdKey k;
+        k.crc = RzSdU32(p), k.time = RzSdU32(p + 4), k.stage = (int)RzSdU32(p + 8), k.room = (int)RzSdU32(p + 12);
+        k.where = w ? RzSdU32(p + 16) : 0;
+        RzSdPut(s, &k, RzSdU32(p + 16 + w), RzSdU32(p + 20 + w) ? RzSdU32(p + 20 + w) : 1u);  // (a seed 0 / a bad where is dropped)
+    }
+    return RzSdCount(s);
+}
+// v3.65 FIX2 R365P2A-WR-001: a load's entry: the image's key k under k->where (its slot) first, then under where 0 (the
+// image's snapshot entry; every entry of a version-1 file). -1 = none; *fell = 1 when the slot had none and where 0 answered.
+static int RzSdFindLoad(const RzSdStore *s, const RzSdKey *k, int *fell)
+{
+    RzSdKey k0 = *k;
+    int at = RzSdFind(s, k);
+    if (fell) *fell = 0;
+    if (at >= 0 || !k->where) return at;
+    k0.where = 0;
+    at = RzSdFind(s, &k0);
+    if (at >= 0 && fell) *fell = 1;
+    return at;
+}
+// v3.65 FIX4 R365-F23-001: a save of the game's list binds its slot only once the slot's image is written. The catalog write
+// (savebanks.inc sb_catwr_c) comes before the image write (SaveWriteGlobalAndSlot 0x56F2A0 / 0x56F370 step 2), so the bind
+// waits there (RzSdPend) and the game's own result word says how the write ended: the save menu stores the step's result
+// r in 0x13D1A80 (save_56f4e0.c states 0x7A / 0x98, only when r != 1: 0 written, < 0 failed; states 0x12C / 0x12D then
+// test r < 0 and empty the catalog's entry). RZ_SD_WRITING (1, a value the game never stores there) is put in the word as
+// the bind waits. RzSdPendApply: 0 = still writing (nothing done), 1 = written (the seed kept under the slot: the slot's
+// older entry goes), -1 = failed (nothing kept: the slot's older entry stays with the image still in the slot).
+#define RZ_SD_WRITING 1
+typedef struct { int on; RzSdKey key; unsigned seed; } RzSdPend;
+static int RzSdPendStep(const RzSdPend *p, int result)
+{
+    if (!p || !p->on || result == RZ_SD_WRITING) return 0;
+    return result < 0 ? -1 : 1;
+}
+static int RzSdPendApply(RzSdStore *s, RzSdPend *p, int result)
+{
+    const int st = RzSdPendStep(p, result);
+    if (!st) return 0;
+    p->on = 0;
+    if (st > 0 && RzSdPut(s, &p->key, p->seed, 0) < 0) return -1;  // (a seed 0 / a bad slot: never staged)
+    return st;
+}
+// a hidden [Randomizer] number key: digits only (spaces around), lo..hi; else def (*bad = 1 when text was there)
+static int RzIntOfText(const char *s, int lo, int hi, int def, int *bad)
+{
+    long v = 0;
+    int digits = 0;
+    if (bad) *bad = 0;
+    if (!s) return def;
+    while (*s == ' ' || *s == '\t') ++s;
+    if (!*s) return def;
+    for (; *s >= '0' && *s <= '9' && digits < 9; ++s, ++digits) v = v * 10 + (*s - '0');
+    while (*s == ' ' || *s == '\t') ++s;
+    if (*s || !digits || v < lo || v > hi) {
+        if (bad) *bad = 1;
+        return def;
+    }
+    return (int)v;
+}
 // v3.56 RI356: the Items mode a stage draws with: Room 302 (stages 1 / 10) has its own row now
-static int RzStageMode(int stage, int items, int r302) { return stage == 1 || stage == 0x0A ? r302 : items; }
+// v3.65 RZ365B (DESIGN.md r4 sections 1, 3): Include Room On = Room 302 draws with the Items mode, Off = Room 302 keeps its
+// pickups (was v3.56's own Room 302 Items mode)
+static int RzStageMode(int stage, int items, int includeRoom)
+{
+    return stage == 1 || stage == 0x0A ? (includeRoom ? items : RZI_OFF) : items;
+}
 // Seed: a decimal 1..4294967295 (spaces around allowed); 0 = missing, 0, or not a number (the caller rolls one)
 static unsigned RzSeedOfText(const char *s)
 {
@@ -205,13 +454,7 @@ static int RzIsPlain(int kind, int funcsSet, unsigned record, unsigned model, un
 {
     return kind == 4 && !funcsSet && !record && !model && !tex && itemWrites == 1 && RzIsConsumable((int)item);
 }
-// a consumable spot in the randomized pool under the settings (keep = Keep Specials On, r302 = Room 302 In)
-static int RzInPool(int stage, int item, int keep, int r302)
-{
-    if (RzIsRoom302(stage) && !r302) return 0;
-    if (keep && RzIsSpecial(item)) return 0;
-    return 1;
-}
+// (v3.65 RZ365B: RzInPool moved to the plans below: it reads the plan's input now)
 // Random's consumable draw: Supply Drops' three groups and their item weights (drops.inc kDropCommon / kDropUncommon /
 // kDropRare, v3.38 DR338c: common Drink / Pistol / Revolver 1 : 1 : 1, uncommon Kit 2 : Candle 1, rare Medallion / Ampoule /
 // Silver / Sword 1 each; test/rando_sim_test.c compares them with drops.inc), the groups weighted as the stock pool mixes
@@ -499,16 +742,47 @@ static int RzStockMatch(int stage, int visit, unsigned script, const RzScan *sc)
 }
 
 // ---------------------------------------------------------------- the plans
+// v3.65 RZ365B (DESIGN.md r4 section 3, Item Types): both Items modes draw by the user's Item Types weights (34 entries,
+// weights_sim.h kWtItems): Same World among the stage's own stock set, All Worlds among every entry. Shuffle (v3.48's
+// swap of a world's items) and Keep Specials are gone. The one exact replay of v3.64 is the legacy draw: Item Types
+// exactly L_items, All Worlds, no reroll scaling, weapons not out (WtLegacyItems, W-R's WTP_LEGACY): then v3.64's Random
+// loop runs verbatim (RzPlanLegacy). Everything else is the weighted draw (RzPlanWeighted): per pooled slot the effective
+// (rerolled) shares e restricted to E (the stage's eligible entries) and to what fits this slot, WtPick on the slot's key.
+#include "weights_sim.h"
+// the Items modes the plan reads (W-R's RZI_OFF / RZI_WORLD / RZI_ALL; v3.64's Off / Shuffle / Random: the same numbers)
+#define RZP_WORLD 1           // Same World
+#define RZP_ALL WT_RZI_ALL    // All Worlds (2)
+typedef char RzpModesFit[RZI_OFF == 0 && RZI_N == 3 && RZP_ALL == 2 ? 1 : -1];
+// the Subway's one-choice row (0x4F7C00, room_4f76b0.c:283-305, called on entering 2:1 by 0x4FA810): stage 2 room 1, the
+// taken bits 11..21. Game mode 0 marks them all taken (0x4F7A90); mode 1: take one and all go; mode 2 (All Weapons):
+// ordinary pickups, all 11 there (v3.65 FIX1 R1: kept out of the pool in modes 1 and 2)
+#define RZ_ONE_STAGE 2
+#define RZ_ONE_ROOM 1
+#define RZ_ONE_BIT0 11
+#define RZ_ONE_BIT1 21
+#define RZ_SPOT_SHARE_DEFAULT 50u  // hidden [Randomizer] WeaponSpotShare (Q4: a weapon spot keeps a weapon about half the time)
+// By Room's shares of one room (the caller's WtPlanShares with the room's reroll key): 1 = out[WT_N_ITEMS] holds the shares,
+// 0 = nothing eligible is on (WTP_EMPTY: the room's pooled slots keep their items)
+typedef int (*RzRoomSharesFn)(void *ctx, int stage, int room, unsigned *out);
 typedef struct {
-    int mode, keep, r302;
-    int share;                      // visit 1's shared slots take visit 0's item (Change Each Visit Off: v1's rule)
-    unsigned seed, worldSalt;       // Shuffle: worldSalt = the world visit's number (0 = fixed)
-    const unsigned *roomSalt;       // Random: the room's visit number by room (NULL = 0: fixed); v3.48 fix1 RZ-003: 32 bit
-    unsigned roomAll;               // v3.56 RI356: Random with roomSalt NULL: every room's visit number (By World: the world visit)
-    unsigned long long owned;       // bit (item - 0x10): the weapon was obtained (Random never draws it: it would not show)
+    int mode;                       // the stage's Items mode (RzStageMode): RZI_OFF / RZP_WORLD / RZP_ALL
+    unsigned seed;
+    const unsigned *roomSalt;       // the room's visit number by room (NULL = 0: fixed); v3.48 fix1 RZ-003: 32 bit
+    unsigned roomAll;               // v3.56 RI356: with roomSalt NULL: every room's visit number (By World: the world visit)
+    unsigned long long owned;       // bit (item - 0x10): the weapon was obtained (never drawn: it would not show)
     const RzWeapons *wt;            // NULL = no weapons (the weapon spots keep their weapon)
     const unsigned char *taken;     // v3.48 fix1 RZ-001: the stage's taken bits (gPickupTaken[stage]: 50 rooms x 8 bytes),
                                     // NULL = none taken
+    // v3.65 RZ365B
+    WtMask E;                       // the stage's eligible entries (RzItemMaskWhy: never placeable, Same World set, owned,
+                                    // One Weapon out); the weighted draw never leaves it
+    const unsigned *e;              // the effective (rerolled) shares, WT_N_ITEMS in kWtItems order; NULL = nothing on
+    RzRoomSharesFn roomShares;      // By Room with a reroll: each room's own shares (asked once per room); NULL = e everywhere
+    void *ctx;                      // its context
+    int legacy;                     // WTP_LEGACY (and mode All Worlds): v3.64's Random loop verbatim
+    unsigned spotShare;             // WeaponSpotShare: % of weapon-spot draws made among the eligible weapons (0..100)
+    int gameMode;                   // 0x13D1AA0: 0 normal, 1 One Weapon, 2 All Weapons (v3.65 FIX1 R1: proven)
+    int weaponsOut;                 // RzWeaponsOut(): mode 1 and OneWeaponWeapons Off: no weapon drawn, weapon spots stock
 } RzPlanIn;
 // v3.48 fix1 RZ-001: the game's taken bit of a slot (PickupTakenIsClear 0x4F3B30: room < 50, bit < 64; outside = taken,
 // as the game answers)
@@ -522,7 +796,14 @@ static int RzSlotTaken(const RzPlanIn *in, const RzSlot *s)
 }
 // v3.48 fix1 RZ-003: a visit count that never returns to an earlier value (32 bit, stops at the top)
 static unsigned RzVisitNext(unsigned k) { return k == 0xFFFFFFFFu ? k : k + 1; }
-typedef struct { int pooled, changed, weapons, weaponsStock, unplaced; int cnt[RZ_ITEM_N], stock[RZ_ITEM_N]; } RzPlanStat;
+// v3.65 RZ365B: + empty (pooled slots that kept their item: nothing eligible fitted), oneChoice (the Subway row kept out in
+// game mode 1), spotsStock (weapon spots kept out: One Weapon), spotWpn (weapon-spot draws made among the weapons), drawn[]
+// (by kWtItems entry: the pooled slots' draws, the session's histogram); Shuffle's `unplaced` is gone
+typedef struct {
+    int pooled, changed, weapons, weaponsStock, empty, oneChoice, spotsStock, spotWpn;
+    int refill;  // v3.65 FIX1 R1: Room 302's All Weapons refills kept out (game mode 2)
+    int cnt[RZ_ITEM_N], stock[RZ_ITEM_N], drawn[WT_N_ITEMS];
+} RzPlanStat;
 static void RzOrder(const RzScan *v, const int *idx, int m, int *ord)  // idx sorted by (room, n): insertion sort
 {
     int i, j;
@@ -534,64 +815,62 @@ static void RzOrder(const RzScan *v, const int *idx, int m, int *ord)  // idx so
         ord[j] = x;
     }
 }
-static void RzPermute(int *a, int m, unsigned seed, unsigned what, unsigned salt)  // a seeded Fisher-Yates
+// v3.65 RZ365B: the Subway's one-choice row in game mode 1 (a Drink there would spend the mode's one weapon choice)
+// v3.65 FIX1 R1: and in game mode 2, All Weapons (the 11 weapons there are the mode's point: never drawn away). Mode 2 is
+// All Weapons [P]: the New Game selector offers it only when the slot's All Weapons byte (+0x25, gSaveAllWeapons 0x13D1A68)
+// is set (MenuModeSelectorInit 0x570990 / MenuModeInput 0x5709E0), which SaveRecordEnding 0x56F690 sets when a mode-1 game
+// is cleared on Hard; in mode 2 the row is 11 ordinary pickups (room_4f76b0.c:264-302) and Room 302 grants items 14..1A
+// (0x4F78A0). Mode 0 marks the row taken (RzSlotTaken keeps it out anyway).
+static int RzOneChoiceSlot(int gameMode, int stage, const RzSlot *s)
 {
-    int k;
-    for (k = m - 1; k > 0; --k) {
-        const int j = (int)(RzHash4(seed, what, salt, (unsigned)k) % (unsigned)(k + 1));
-        const int t = a[k];
-        a[k] = a[j], a[j] = t;
+    return (gameMode == 1 || gameMode == 2) && stage == RZ_ONE_STAGE && s->room == RZ_ONE_ROOM && s->taken >= RZ_ONE_BIT0 && s->taken <= RZ_ONE_BIT1;
+}
+// v3.65 FIX1 R1: Room 302's All Weapons refills. func_004F78A0 (0x4F78A0, every room build: game_4efbc0.c:201) frees
+// pickups 1:1 0x14..0x1D while the chest holds < 900 of item 9 and 1:4 0x14..0x1A while it holds < 500 of item 1, in game
+// mode 2 only (the other modes mark them taken: RzSlotTaken). A drawn item there would come back at every room build
+// (the chest count it waits for never rises): unlimited random items. Kept stock in mode 2 (the stock exe's scan holds
+// 1:4 0x14..0x19; test\rando_sim_test.c).
+static int RzModeRefillSlot(int gameMode, int stage, const RzSlot *s)
+{
+    return gameMode == 2 && stage == 1 && s->taken >= 0x14 && ((s->room == 1 && s->taken <= 0x1D) || (s->room == 4 && s->taken <= 0x1A));
+}
+// v3.65 RZ365B: a slot is in the pool: the stage draws (mode not Off; Room 302 with Include Room Off is Off by RzStageMode),
+// never the Subway row in game mode 1 (whatever OneWeaponWeapons says), a weapon spot only with the weapon table and while
+// weapons are not out (it keeps its stock weapon and the game's own One Weapon rule: 0x4F7A90 marks the mode's absent
+// weapon pickups taken). Consumables always fit (each has a default script and a resident model: fits.py).
+static int RzInPool(const RzPlanIn *in, int stage, const RzSlot *s)
+{
+    if (in->mode == RZI_OFF || RzOneChoiceSlot(in->gameMode, stage, s)) return 0;
+    if (RzModeRefillSlot(in->gameMode, stage, s)) return 0;  // v3.65 FIX1 R1
+    if (s->kind == RZK_WEAPON) return in->wt != NULL && !in->weaponsOut;
+    return 1;
+}
+// v3.65 RZ365B: Item Types' eligible mask and each excluded entry's WTW_* reason (first reason wins): never placeable
+// (always), then in a game: One Weapon (weapons out), owned, not in the world's set (worldOn: Same World with a known set).
+// The menu (randomizer.inc RzMenuItemMask) and the plan (RzPlanNow) call this one function.
+static void RzItemMaskWhy(WtMask *E, unsigned char *why, int inGame, int worldOn, WtMask world, unsigned long long owned,
+                          int weaponsOut)
+{
+    *E = WT_ALL(WT_N_ITEMS);
+    if (why) memset(why, 0, WT_N_MAX);
+    WtMaskOut(E, why, WT_N_ITEMS, WtMaskNeverPlace(), WTW_NEVER_LOOSE);
+    if (!inGame) return;
+    WtMaskOut(E, why, WT_N_ITEMS, WtMaskOneWeapon(weaponsOut), WTW_ONE_WEAPON);
+    WtMaskOut(E, why, WT_N_ITEMS, WtItemMaskOwned(owned), WTW_OWNED);
+    if (worldOn) WtMaskOut(E, why, WT_N_ITEMS, ~world & WT_ALL(WT_N_ITEMS), WTW_WORLD);
+}
+// v3.65 RZ365B: Same World's set: the entries of the stock items of a stage's scans (both halves: plain pickups and weapon
+// spots; Room 302 its own). 0 = no slot (a stage without pickups: no restriction is shown or needed).
+static WtMask RzWorldMaskOf(const RzScan *v0, const RzScan *v1)
+{
+    unsigned char items[2 * RZ_VMAX];
+    int n = 0, v, i;
+    for (v = 0; v < 2; ++v) {
+        const RzScan *sc = v ? v1 : v0;
+        if (!sc || sc->bad) continue;
+        for (i = 0; i < sc->n && i < RZ_VMAX; ++i) items[n++] = sc->s[i].item;
     }
-}
-// the same save slot (room, taken bit) with the same stock item and kind in another visit's scan: its index, -1 = none
-static int RzSameSlot(const RzScan *o, const RzSlot *s)
-{
-    int i;
-    for (i = 0; o && i < o->n; ++i)
-        if (o->s[i].room == s->room && o->s[i].taken == s->taken && o->s[i].item == s->item && o->s[i].kind == s->kind) return i;
-    return -1;
-}
-// visit 1's slot is the same save slot (room, taken bit) as a pooled slot of visit 0 with the same stock item: its index
-static int RzSharedSlot(const RzScan *v0, const RzSlot *s, const unsigned char *pool0)
-{
-    int i;
-    if (!v0) return -1;
-    for (i = 0; i < v0->n; ++i)
-        if (pool0[i] && v0->s[i].room == s->room && v0->s[i].taken == s->taken && v0->s[i].item == s->item) return i;
-    return -1;
-}
-// Shuffle over the slots ord[0..m): their stock items, the weapons that need a record of their own first (to weapon
-// spots), then the ones with a default script, then the consumables, each in a seeded order onto the first free spot of a
-// seeded spot order that may take it. Every slot gets an item it may hold (a record-needing weapon came from a weapon
-// spot, so there are as many weapon spots as such weapons); the visit keeps its counts.
-static int RzShufClass(const RzPlanIn *in, int it)  // 0 a weapon that needs a record, 1 a weapon with a default script, 2 else
-{
-    if (!RzIsHenryWeapon(it)) return 2;
-    return in->wt && in->wt->def[it] ? 1 : 0;
-}
-static int RzShuffleSlots(const RzPlanIn *in, int stage, int visit, const RzScan *v, const int *ord, int m, unsigned char *out,
-                          unsigned group)
-{
-    int spots[RZ_VMAX], items[RZ_VMAX], taken[RZ_VMAX], pass, k, j, unplaced = 0;
-    const unsigned what = (unsigned)stage | (unsigned)visit << 8 | group << 16 | 0x53000000u;
-    for (k = 0; k < m; ++k) spots[k] = ord[k], items[k] = v->s[ord[k]].item, taken[k] = 0;
-    RzPermute(spots, m, in->seed, what, in->worldSalt);
-    RzPermute(items, m, in->seed, what ^ 0x49540000u, in->worldSalt);
-    for (pass = 0; pass < 3; ++pass)
-        for (k = 0; k < m; ++k) {
-            const int it = items[k];
-            if (RzShufClass(in, it) != pass) continue;
-            for (j = 0; j < m; ++j) {
-                const RzSlot *s = &v->s[spots[j]];
-                if (taken[j]) continue;
-                if (RzIsHenryWeapon(it) && !(in->wt && RzWeaponFits(in->wt, it, s->kind == RZK_WEAPON))) continue;
-                taken[j] = 1;
-                out[spots[j]] = (unsigned char)it;
-                break;
-            }
-            if (j == m) ++unplaced;  // (never with the stock scripts: the test checks it; the spot keeps its stock item)
-        }
-    return unplaced;
+    return WtItemMaskOfItems(items, n);
 }
 static int RzPickWeapon(const RzPlanIn *in, unsigned h, int weaponSpot, unsigned long long used)
 {
@@ -605,59 +884,117 @@ static int RzPickWeapon(const RzPlanIn *in, unsigned h, int weaponSpot, unsigned
         if (RzWeaponFits(in->wt, i, weaponSpot) && !(in->owned >> (i - 0x10) & 1) && !(used >> (i - 0x10) & 1) && !x--) return i;
     return 0;
 }
+// a pooled slot's key (v3.64): the seed, the stage, the room, the taken bit, at the room's visit (By Room) / the world visit
+// (By World) / 0 (Reroll Off: v1's fixed draw)
+static unsigned RzPlanKey(const RzPlanIn *in, int stage, const RzSlot *s)
+{
+    return RzVisitKey(RzSlotKey(in->seed, stage, s->room, s->taken), in->roomSalt ? in->roomSalt[s->room] : in->roomAll);
+}
+// v3.65 RZ365B: the legacy draw = v3.64's RZI_RANDOM loop verbatim (rando_sim.h v3.64.0:641-658, keep = 0): the
+// 0x57504E21 weapon roll (137 : 6 at a plain spot, 137 : 137 at a weapon spot), RzPickWeapon, else RzRandomItem
+static void RzPlanLegacy(const RzPlanIn *in, int stage, const RzScan *v, const int *ord, int m, unsigned char *out)
+{
+    unsigned long long used = 0;
+    int room = -1, i;
+    for (i = 0; i < m; ++i) {
+        const RzSlot *s = &v->s[ord[i]];
+        const unsigned k = RzPlanKey(in, stage, s);
+        const int wspot = s->kind == RZK_WEAPON;
+        int it = 0;
+        if (s->room != room) used = 0, room = s->room;
+        // v3.48 fix1 RZ-001: a taken slot is hidden: it keeps its item and neither redraws nor reserves a weapon
+        if (RzSlotTaken(in, s)) continue;
+        if (in->wt && RzHash4(k, 0x57504E21u, 0, 0) % (unsigned)(137 + (wspot ? RZ_W_WSPOT : RZ_W_PLAIN)) >= 137u)
+            it = RzPickWeapon(in, RzHash4(k, 0x57504E22u, 0, 0), wspot, used);  // (0: every allowed weapon owned / used)
+        if (!it) it = RzRandomItem(k, 0);
+        if (it) out[ord[i]] = (unsigned char)it;
+        if (RzIsHenryWeapon(out[ord[i]])) used |= 1ull << (out[ord[i]] - 0x10);
+    }
+}
+// v3.65 RZ365B: one slot's weighted draw. w = the room's shares e on E, minus what does not fit this spot (a weapon:
+// RzWeaponFits, not owned, not drawn already in this room). At a weapon spot, with the key's roll under spotShare %, the
+// draw is among the eligible weapons only (if any: Q4, a weapon spot stays a weapon about half the time); else among all
+// of w. P(entry) = w / sum w (WtPick: the excluded entries' share goes to the others by their own ratios). Returns the
+// item, 0 = nothing eligible fits (the slot keeps its stock item).
+static int RzPickEntry(const RzPlanIn *in, const unsigned *e, unsigned k, int wspot, unsigned long long used, int *spotWpn)
+{
+    unsigned w[WT_N_ITEMS], ww[WT_N_ITEMS];
+    int i, anyW = 0, pick;
+    *spotWpn = 0;
+    for (i = 0; i < WT_N_ITEMS; ++i) {
+        const int item = kWtItems[i].item, weapon = (kWtItems[i].flags & WTF_WEAPON) != 0;
+        int ok = e && e[i] && (in->E >> i & 1u);
+        if (ok && weapon)
+            ok = in->wt && !in->weaponsOut && RzWeaponFits(in->wt, item, wspot) && !(in->owned >> (item - 0x10) & 1u) &&
+                 !(used >> (item - 0x10) & 1u);
+        else if (ok)
+            ok = RzIsConsumable(item);
+        w[i] = ok ? e[i] : 0;
+        ww[i] = weapon ? w[i] : 0;
+        anyW |= ww[i] != 0;
+    }
+    if (wspot && anyW && RzHash4(k, 0x57535054u, 0, 0) % 100u < in->spotShare) {  // 'WSPT'
+        *spotWpn = 1;
+        pick = WtPick(ww, WT_N_ITEMS, RzHash4(k, 0x57504B31u, 0, 0));
+    } else {
+        pick = WtPick(w, WT_N_ITEMS, RzHash4(k, 0x57504B31u, 0, 0));  // 'WPK1'
+    }
+    return pick < 0 ? 0 : kWtItems[pick].item;
+}
+// v3.65 RZ365B: the weighted draw over the slots ord[0..m) (sorted by room): the room's shares asked once per room (By Room
+// with a reroll; else in->e), a weapon at most once per room (v3.64's rule), taken slots skipped (RZ-001)
+static void RzPlanWeighted(const RzPlanIn *in, int stage, const RzScan *v, const int *ord, int m, unsigned char *out,
+                           RzPlanStat *st)
+{
+    unsigned buf[WT_N_ITEMS];
+    const unsigned *e = in->e;
+    unsigned long long used = 0;
+    int room = -1, i;
+    for (i = 0; i < m; ++i) {
+        const RzSlot *s = &v->s[ord[i]];
+        const int wspot = s->kind == RZK_WEAPON;
+        int it, spotWpn;
+        if (s->room != room) {
+            used = 0, room = s->room;
+            if (in->roomShares) e = in->roomShares(in->ctx, stage, room, buf) ? buf : NULL;
+        }
+        if (RzSlotTaken(in, s)) continue;  // v3.48 fix1 RZ-001: (the legacy rule: no draw, no weapon reserved)
+        it = RzPickEntry(in, e, RzPlanKey(in, stage, s), wspot, used, &spotWpn);
+        st->spotWpn += spotWpn;
+        if (!it) {
+            ++st->empty;  // nothing eligible fits: the stock item stays (counted)
+            continue;
+        }
+        out[ord[i]] = (unsigned char)it;
+        if (RzIsHenryWeapon(it)) used |= 1ull << (it - 0x10);
+    }
+}
 // out[i] = the item slot i gets (its stock item when it is not changed); outRec[i] = the record word a weapon spot gets
-// (its stock record when the item stays; 0 = the default record for a consumable or a weapon with a default script)
-// vOther (visit 0 only, fixed Shuffle): visit 1's scan: the slots both halves share are shuffled among themselves, so
-// visit 1 can take them over and still keep its own counts
-static void RzPlanVisit(const RzPlanIn *in, int stage, int visit, const RzScan *v, const RzScan *v0, const unsigned char *out0,
-                        const unsigned char *pool0, const RzScan *vOther, unsigned char *out, unsigned char *pool,
+// (its stock record when the item stays; 0 = the default record for a consumable or a weapon with a default script).
+// v3.65 RZ365B: legacy (v3.64's Random) or weighted; no Shuffle, no shared halves (`visit` is only the caller's label)
+static void RzPlanVisit(const RzPlanIn *in, int stage, int visit, const RzScan *v, unsigned char *out, unsigned char *pool,
                         unsigned *outRec, RzPlanStat *st)
 {
-    int idx[RZ_VMAX], ord[RZ_VMAX], m = 0, i;
+    int idx[RZ_VMAX], ord[RZ_VMAX], m = 0, i, k;
+    (void)visit;
     memset(st, 0, sizeof *st);
-    for (i = 0; i < v->n; ++i) {
+    for (i = 0; i < v->n && i < RZ_VMAX; ++i) {
         const RzSlot *s = &v->s[i];
         out[i] = s->item;
         outRec[i] = s->rec;
-        if (in->mode == RZI_OFF) pool[i] = 0;
-        else if (s->kind == RZK_WEAPON) pool[i] = in->wt != NULL && !(RzIsRoom302(stage) && !in->r302);
-        else pool[i] = (unsigned char)RzInPool(stage, s->item, in->keep, in->r302);
-    }
-    for (i = 0; i < v->n; ++i) {
-        int sh;
-        if (!pool[i]) continue;
-        sh = visit && in->share && in->mode == RZI_SHUFFLE ? RzSharedSlot(v0, &v->s[i], pool0) : -1;
-        if (sh >= 0) out[i] = out0[sh];  // the same save slot: the item visit 0 gave it
-        else idx[m++] = i;
+        pool[i] = (unsigned char)RzInPool(in, stage, s);
+        if (pool[i]) {
+            idx[m++] = i;
+        } else if (in->mode != RZI_OFF) {
+            if (RzOneChoiceSlot(in->gameMode, stage, s)) ++st->oneChoice;
+            else if (RzModeRefillSlot(in->gameMode, stage, s)) ++st->refill;  // v3.65 FIX1 R1
+            else if (s->kind == RZK_WEAPON && in->weaponsOut) ++st->spotsStock;
+        }
     }
     RzOrder(v, idx, m, ord);
-    if (in->mode == RZI_SHUFFLE) {
-        int a[RZ_VMAX], b[RZ_VMAX], na = 0, nb = 0, k;
-        for (k = 0; k < m; ++k) {
-            if (vOther && RzSameSlot(vOther, &v->s[ord[k]]) >= 0) a[na++] = ord[k];
-            else b[nb++] = ord[k];
-        }
-        st->unplaced = RzShuffleSlots(in, stage, visit, v, a, na, out, 1) + RzShuffleSlots(in, stage, visit, v, b, nb, out, 2);
-    } else if (in->mode == RZI_RANDOM) {
-        unsigned long long used = 0;
-        int room = -1;
-        for (i = 0; i < m; ++i) {
-            const RzSlot *s = &v->s[ord[i]];
-            const unsigned k = RzVisitKey(RzSlotKey(in->seed, stage, s->room, s->taken), in->roomSalt ? in->roomSalt[s->room] :
-                                          in->roomAll);  // v3.56 RI356: + roomAll (was 0)
-            const int wspot = s->kind == RZK_WEAPON;
-            int it = 0;
-            if (s->room != room) used = 0, room = s->room;
-            // v3.48 fix1 RZ-001: a taken slot is hidden: it keeps its item and neither redraws nor reserves a weapon
-            if (RzSlotTaken(in, s)) continue;
-            if (in->wt && RzHash4(k, 0x57504E21u, 0, 0) % (unsigned)(137 + (wspot ? RZ_W_WSPOT : RZ_W_PLAIN)) >= 137u)
-                it = RzPickWeapon(in, RzHash4(k, 0x57504E22u, 0, 0), wspot, used);  // (0: every allowed weapon owned / used)
-            if (!it) it = RzRandomItem(k, in->keep);
-            if (it) out[ord[i]] = (unsigned char)it;
-            if (RzIsHenryWeapon(out[ord[i]])) used |= 1ull << (out[ord[i]] - 0x10);
-        }
-    }
-    for (i = 0; i < v->n; ++i) {
+    if (in->mode == RZP_ALL && in->legacy) RzPlanLegacy(in, stage, v, ord, m, out);
+    else if (in->mode == RZP_WORLD || in->mode == RZP_ALL) RzPlanWeighted(in, stage, v, ord, m, out, st);
+    for (i = 0; i < v->n && i < RZ_VMAX; ++i) {
         const RzSlot *s = &v->s[i];
         if (s->kind == RZK_WEAPON && out[i] != s->item)
             outRec[i] = RzIsHenryWeapon(out[i]) && in->wt && !in->wt->def[out[i]] ? in->wt->rec[out[i]] : 0;
@@ -668,13 +1005,14 @@ static void RzPlanVisit(const RzPlanIn *in, int stage, int visit, const RzScan *
         if (s->item < RZ_ITEM_N) ++st->stock[s->item];
         st->weapons += RzIsHenryWeapon(out[i]);
         st->weaponsStock += RzIsHenryWeapon(s->item);
+        if (!RzSlotTaken(in, s) && (k = WtItemIndex(out[i])) >= 0) ++st->drawn[k];
     }
 }
 static void RzPlanStage(const RzPlanIn *in, int stage, const RzScan *v0, const RzScan *v1, unsigned char *out0, unsigned char *pool0,
                         unsigned *rec0, RzPlanStat *st0, unsigned char *out1, unsigned char *pool1, unsigned *rec1, RzPlanStat *st1)
 {
-    RzPlanVisit(in, stage, 0, v0, NULL, NULL, NULL, in->share ? v1 : NULL, out0, pool0, rec0, st0);
-    if (v1) RzPlanVisit(in, stage, 1, v1, v0, out0, pool0, NULL, out1, pool1, rec1, st1);
+    RzPlanVisit(in, stage, 0, v0, out0, pool0, rec0, st0);
+    if (v1) RzPlanVisit(in, stage, 1, v1, out1, pool1, rec1, st1);
 }
 // patch-and-restore of one word: written only over the stock value, put back only over our own value
 typedef struct { unsigned *word; unsigned stock, now; } RzPatchRec;

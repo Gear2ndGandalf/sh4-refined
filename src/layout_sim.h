@@ -37,15 +37,49 @@ enum {
     LP_RANDO,    // Gameplay > Randomizer
     LP_SPIRITKEY,  // Powers > Spirit Key (the third level)  // v3.64 OL364 (OA1-3; was LP_FREE20)
     LP_STEER,    // Camera > Steering (the third level)
+    // v3.65 RZ365A (V365_LAYOUT.md L365-0: LP_MAX 22 -> 38): the Randomizer's Item Types / Enemy Types, Items > Supply Weights
+    // and their group pages (the fourth level: Gameplay > Randomizer > Item Types > Supplies). Each id's slot (id mod 3)
+    // differs from its parent's
+    LP_IT_SUPPLIES,  // 22 Item Types > Supplies (slot 1; Item Types is slot 0)
+    LP_SW,           // 23 Items > Supply Weights (slot 2; Items is slot 1)
+    LP_IT,           // 24 Randomizer > Item Types (slot 0; Randomizer is slot 1)
+    LP_IT_MELEE,     // 25 Item Types > Melee (slot 1)
+    LP_ET,           // 26 Randomizer > Enemy Types (slot 2)
+    LP_SW_SUPPLIES,  // 27 Supply Weights > Supplies (slot 0; Supply Weights is slot 2)
+    LP_SW_OTHERS,    // 28 Supply Weights > Others (slot 1)
+    LP_IT_LONG,      // 29 Item Types > Long Clubs (slot 2)
+    LP_SW_MELEE,     // 30 Supply Weights > Melee (slot 0)
+    LP_ET_MONSTERS,  // 31 Enemy Types > Monsters (slot 1; Enemy Types is slot 2)
+    LP_IT_SHORT,     // 32 Item Types > Short Clubs (slot 2)
+    LP_SW_LONG,      // 33 Supply Weights > Long Clubs (slot 0)
+    LP_ET_GHOSTS,    // 34 Enemy Types > Story Ghosts (slot 1)
+    LP_IT_OTHERS,    // 35 Item Types > Others (slot 2)
+    LP_SW_SHORT,     // 36 Supply Weights > Short Clubs (slot 0)
+    LP_ET_VICTIMS,   // 37 Enemy Types > Victims (slot 1; the user's Q8)
     LP_MAX };
 #define LP_N 6
-typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 22 ? 1 : -1];
+typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 38 ? 1 : -1];  // v3.65 RZ365A: 38 (was 22)
 #define OL_ROWS 12      // the most rows a page's table holds (the end mark after it)
 #define OL_MAX_ROWS 11  // PLAN section 4: 11 rows at most (pitch 24: the last row ends at y 360, where the description starts)
 // v3.64 OL364: the fixed description getters layout.inc hands out (OlFixDesc: one per distinct line of a folder, a Back or a
 // value row with a line of its own; test\layout_sim_test.c counts each layout's lines): 25 with StockMoves=1 now (+ the
 // Spirit Key folder's line and "Back to Powers."), so 24 -> 32
-#define OL_FIX_N 32
+// v3.65 RZ365A: + the new folders', action rows' and Back rows' lines (test\layout_sim_test.c: 47 of both layouts): 32 -> 56
+#define OL_FIX_N 56
+
+// v3.65 RZ365A: W-A's texts in the MSG_V65 block (DESIGN 8; offsets from MSG_V65; sh4windowmod.c MsgText routes them). The
+// block's other owners: W-R 32 .. 79, W-B 80 .. 85, W-C 86 .. 90, W-D 91 .. 95, W-E 320 .. 335 (Unbreakable, Discard Broken)
+#define V65_TITLE0 0     // 0 .. 15     look.inc: "Parent > Page" of pages 22 .. 37 (LP_MAX - 22 = 16)
+#define V65_WHY0 16      // 16 .. 29    wtrows.inc: the grey reasons, weights_sim.h WTW_* - 1 (WtWhyTextOffset); 30, 31 free
+#define V65_LABEL0 96    // 96 .. 150   the weight rows' labels: Item Types' 34, then Enemy Types' 21 (Supply Weights' rows use
+#define V65_LABEL_N 55   //             Item Types' labels: the same 34 names)
+#define V65_VALUE0 151   // 151 .. 239  a share text ("21.2 %") per weight row (its arg 0 .. 88)
+#define V65_LINE0 240    // 240 .. 252  the weight rows' lines (12 distinct today)
+#define V65_LINE_N 13
+#define V65_GREY 253     // look.inc: the cursor row's grey line (its reason, then its own line); 254, 255 free
+#define V65_OL4X0 256    // 256 .. 319  layout.inc's text pool, continued (OL4_N 192 -> 256)
+typedef char V65IdsFit[V65_LABEL0 + V65_LABEL_N == V65_VALUE0 && V65_VALUE0 + 89 == V65_LINE0 && V65_LINE0 + V65_LINE_N == V65_GREY &&
+                       V65_GREY < V65_OL4X0 && V65_OL4X0 + 64 == 320 && LP_MAX - 22 <= 16 ? 1 : -1];
 
 // ---------------------------------------------------------------- the row kinds
 enum {
@@ -57,7 +91,12 @@ enum {
     OLK_CAMSW,   // the camera switch: Option 6's Camera record, its values in the plan's order (Game first)
     OLK_CAM,     // a new camera setting row: arg = the camera's row (OL_CAM_*), the same settings as the pause Extra Menu > Camera
     OLK_BACK,    // the last row of a hidden page
-    OLK_EXIT     // the last row of a top page (the game's Exit)
+    OLK_EXIT,    // the last row of a top page (the game's Exit)
+    // v3.65 RZ365A (DESIGN 8): a weight row (arg = weights_sim.h WT_ARG_*: its list and entry; wtrows.inc's thunks, its value
+    // a share "21.2 %"; built new, no origin record) and an action row (value-less, Enter acts: Roll Now, Roll Weights; its
+    // input the source's function, built new; no folder triangle)
+    OLK_WEIGHT,
+    OLK_ACTION
 };
 // the camera's rows (camera.inc CAMR_*, checked equal in layout.inc)
 #define OL_CAM_ENABLE   0
@@ -97,13 +136,17 @@ enum {
     OLS_MOVE, OLS_REGEN, OLS_MED, OLS_GRAB, OLS_NOCLIP, OLS_OHK, OLS_PACT, OLS_QC, OLS_STEAL, OLS_AMMO,
     OLS_SHINE, OLS_TOOLBELT, OLS_STACKS, OLS_DROPS, OLS_COPIES, OLS_FOLLOW, OLS_PURSUIT, OLS_REVIVE, OLS_FADEIN,
     OLS_DP, OLS_AI, OLS_ECHO, OLS_ECHON, OLS_GT,
-    OLS_RZ_ITEMS, OLS_RZ_KEEP, OLS_RZ_R302, OLS_RZ_MON, OLS_RZ_GHOSTS, OLS_RZ_OUTFIT, OLS_RZ_PERVISIT,  // v3.56 RI356: KEEP = Specials, PERVISIT = Reroll Visits; - SEED, NEW (the rows are gone)
+    OLS_RZ_ITEMS, OLS_RZ_R302, OLS_RZ_MON, OLS_RZ_GHOSTS, OLS_RZ_OUTFIT, OLS_RZ_PERVISIT,  // v3.56 RI356: PERVISIT = Reroll Visits; - SEED, NEW (the rows are gone)  // v3.65 RZ365A: R302 = Include Room; - KEEP (Special Items retired, L365-1)
     OLS_LOCKWALK,  // v3.59 CT359: Gameplay > Combat > Lock-On Walk (omnilatch.inc LwIn, on the Player origin page)
     OLS_CUTVIEW,  // v3.61 WS361: Display > Cut-scene View (widescreen.inc WsIn, on the Presentation origin page)
     OLS_CUTSIDES,  // v3.62 WS362: Display > Cut-scene Sides (widescreen.inc WsSidesIn, on the Presentation origin page)  // v3.62 MERGE: right after OLS_CUTVIEW (WS362's note), then SK362's and HY362's sources
     OLS_SPKEY, OLS_SPDUR, OLS_SPCOOL,  // v3.62 SK362: Gameplay > Powers > Spirit Key / Duration / Cooldown (spiritkey.inc, the Special origin page)
     OLS_HB_BODY, OLS_HB_HEAD, OLS_HB_EYE, OLS_HB_BACK, OLS_HB_DOWN, OLS_HB_NEAR,  // v3.62 HY362: Henry's Body (hbody.inc HyIn0 .. 5, on OP_R302)
     // v3.63.3 HW3633: OLS_HUDW (v3.63 HW363, the last source) removed: HUD Width is hidden, every source must be placed once
+    // v3.65 RZ365A: One Weapon Mode on Item Types and on Supply Weights (one setting, two rows: W-R's RzInOneWpn), the action
+    // rows (W-R's RzInRollNow / RzInRollItems / RzInRollEnemies), Combat > Unbreakable (W-E's UbIn) and Items > Discard Broken
+    // (W-E's DcIn; DISCARD_DESIGN.md 9, was OLS_PUTDOWN)
+    OLS_RZ_ONEWPN_I, OLS_RZ_ONEWPN_S, OLS_RZ_ROLLNOW, OLS_RZ_ROLLITEMS, OLS_RZ_ROLLENEMIES, OLS_UNBREAK, OLS_DISCARD,
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -133,6 +176,10 @@ typedef struct {
 #define OL_BACK(line) OLR(OLK_BACK, OLS_NONE, 0, OLW_BACK, line, 0, 0)
 #define OL_EXIT OLR(OLK_EXIT, OLS_NONE, 0, 0, 0, 0, 0)
 #define OL_END OLR(OLK_END, OLS_NONE, 0, 0, 0, 0, 0)
+// v3.65 RZ365A: an action row (its own label and line) and a weight row (from ol_words.h's OL_PLAN_W_<PAGE>: the arg, the plan's
+// page id and row name; its label is the row name, its line the plan's; layout.inc gives them their MSG_V65 ids, not the pool's)
+#define OLA(src, label, desc, pp, pn) OLR(OLK_ACTION, src, 0, label, desc, pp, pn)
+#define OLWT(arg, pp, pn, line, sect, key) OLR(OLK_WEIGHT, OLS_NONE, arg, 0, line, pp, pn),
 
 static const OlRowDef kOlDisplay[] = {
     OLV(OLS_RES, "display", "Resolution"),  // row 0 (R0: the exit scan's page 0 row 0 call carries Aspect Ratio / Display Mode / Monitor)
@@ -279,10 +326,13 @@ static const OlRowDef kOlPlayer[] = {
 static const OlRowDef kOlCombat[] = {
     OLV(OLS_OHK, "combat", "One-Hit Kill"), OLV(OLS_PACT, "combat", "Dark Pact"), OLV(OLS_QC, "combat", "Quick Charge"),
     OLV(OLS_STEAL, "combat", "Life Steal"), OLV(OLS_AMMO, "combat", "Ammo Saver"),
+    OLV(OLS_UNBREAK, "combat", "Unbreakable"),  // v3.65 RZ365A: L365-6 (W-E's record on the Special origin page)
     OLV(OLS_LOCKWALK, "combat", "Lock-On Walk"),  // v3.59 CT359
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 static const OlRowDef kOlItems[] = {
     OLV(OLS_SHINE, "items", "Item Shine"), OLV(OLS_TOOLBELT, "items", "Toolbelt"), OLV(OLS_STACKS, "items", "Item Stacks"),
+    OLV(OLS_DISCARD, "items", "Discard Broken"),  // v3.65 RZ365A: L365-7 (W-E's record on the Special origin page)
+    OLF(LP_SW, OLW_ITEMS_SUPPLY_WEIGHTS_L, OLW_ITEMS_SUPPLY_WEIGHTS_D, "items", "Supply Weights"),  // v3.65 RZ365A: L365-4
     OLV(OLS_DROPS, "items", "Supply Drops"),
     OLV(OLS_MED, "items", "Medallion"),  // v3.64 OL364: OA1-4 (was Gameplay > Player; the record stays on the Player origin page)
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
@@ -297,11 +347,55 @@ static const OlRowDef kOlPowers[] = {
 static const OlRowDef kOlSpiritKey[] = {  // v3.64 OL364: OA1-3 Powers > Spirit Key (spiritkey.inc's records on the Special origin page)
     OLV(OLS_SPKEY, "spiritkey", "Spirit Key"), OLV(OLS_SPDUR, "spiritkey", "Duration"), OLV(OLS_SPCOOL, "spiritkey", "Cooldown"),  // v3.62 SK362
     OL_BACK(OLW_BACK_POWERS), OL_END };
-static const OlRowDef kOlRando[] = {  // v3.56 RI356: Specials (was Keep Specials); no Seed / New Seed rows (the seed is drawn under the line)  // v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
-    OLV(OLS_RZ_ITEMS, "rando", "Items"), OLV(OLS_RZ_KEEP, "rando", "Special Items" /* v3.63.3 SI3633: was Specials */), OLV(OLS_RZ_R302, "rando", "Room 302 Items"),
+static const OlRowDef kOlRando[] = {  // v3.56 RI356: no Seed / New Seed rows (the seed is drawn under the line)  // v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
+    // v3.65 RZ365A (L365-1): Item Types > above Items and Enemy Types > above Enemies (the L1 exception), Special Items retired,
+    // Room 302 Items -> Include Room (the same record, W-R's), Roll Now before Back (10 rows)
+    OLF(LP_IT, OLW_RANDO_ITEM_TYPES_L, OLW_RANDO_ITEM_TYPES_D, "rando", "Item Types"),
+    OLV(OLS_RZ_ITEMS, "rando", "Items"), OLV(OLS_RZ_R302, "rando", "Include Room"),
+    OLF(LP_ET, OLW_RANDO_ENEMY_TYPES_L, OLW_RANDO_ENEMY_TYPES_D, "rando", "Enemy Types"),
     OLV(OLS_RZ_MON, "rando", "Enemies"), OLV(OLS_RZ_GHOSTS, "rando", "Spawn Site"), OLV(OLS_RZ_OUTFIT, "rando", "Eileen Outfit"),
     OLV(OLS_RZ_PERVISIT, "rando", "Reroll"),  // v3.57 OLP1: the plan's name (was Reroll Visits)
+    OLA(OLS_RZ_ROLLNOW, OLW_RANDO_ROLL_NOW_L, OLW_RANDO_ROLL_NOW_D, "rando", "Roll Now"),  // v3.65 RZ365A
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
+// ---------------------------------------------------------------- v3.65 RZ365A: Item Types, Enemy Types, Supply Weights
+// (V365_LAYOUT.md L365-2 .. L365-4). The weight pages' rows come from ol_words.h (OL_PLAN_W_*, generated from the plan), so no
+// weight row is written by hand here
+static const OlRowDef kOlIt[] = {  // Randomizer > Item Types (L365-2)
+    OLV(OLS_RZ_ONEWPN_I, "it", "One Weapon Mode"),
+    OLF(LP_IT_SUPPLIES, OLW_IT_SUPPLIES_L, OLW_IT_SUPPLIES_D, "it", "Supplies"),
+    OLF(LP_IT_MELEE, OLW_IT_MELEE_L, OLW_IT_MELEE_D, "it", "Melee"),
+    OLF(LP_IT_LONG, OLW_IT_LONG_CLUBS_L, OLW_IT_LONG_CLUBS_D, "it", "Long Clubs"),
+    OLF(LP_IT_SHORT, OLW_IT_SHORT_CLUBS_L, OLW_IT_SHORT_CLUBS_D, "it", "Short Clubs"),
+    OLF(LP_IT_OTHERS, OLW_IT_OTHERS_L, OLW_IT_OTHERS_D, "it", "Others"),
+    OLA(OLS_RZ_ROLLITEMS, OLW_IT_ROLL_WEIGHTS_L, OLW_IT_ROLL_WEIGHTS_D, "it", "Roll Weights"),
+    OL_BACK(OLW_BACK_RANDOMIZER), OL_END };
+static const OlRowDef kOlItSupplies[] = { OL_PLAN_W_IT_SUPPLIES(OLWT) OL_BACK(OLW_BACK_ITEM_TYPES), OL_END };
+static const OlRowDef kOlItMelee[] = { OL_PLAN_W_IT_MELEE(OLWT) OL_BACK(OLW_BACK_ITEM_TYPES), OL_END };
+static const OlRowDef kOlItLong[] = { OL_PLAN_W_IT_LONGCLUBS(OLWT) OL_BACK(OLW_BACK_ITEM_TYPES), OL_END };
+static const OlRowDef kOlItShort[] = { OL_PLAN_W_IT_SHORTCLUBS(OLWT) OL_BACK(OLW_BACK_ITEM_TYPES), OL_END };
+static const OlRowDef kOlItOthers[] = { OL_PLAN_W_IT_OTHERS(OLWT) OL_BACK(OLW_BACK_ITEM_TYPES), OL_END };
+static const OlRowDef kOlEt[] = {  // Randomizer > Enemy Types (L365-3)
+    OLF(LP_ET_MONSTERS, OLW_ENEMYTYPES_MONSTERS_L, OLW_ENEMYTYPES_MONSTERS_D, "enemytypes", "Monsters"),
+    OLF(LP_ET_VICTIMS, OLW_ENEMYTYPES_VICTIMS_L, OLW_ENEMYTYPES_VICTIMS_D, "enemytypes", "Victims"),
+    OLF(LP_ET_GHOSTS, OLW_ENEMYTYPES_STORY_GHOSTS_L, OLW_ENEMYTYPES_STORY_GHOSTS_D, "enemytypes", "Story Ghosts"),
+    OLA(OLS_RZ_ROLLENEMIES, OLW_ENEMYTYPES_ROLL_WEIGHTS_L, OLW_ENEMYTYPES_ROLL_WEIGHTS_D, "enemytypes", "Roll Weights"),
+    OL_BACK(OLW_BACK_RANDOMIZER), OL_END };
+static const OlRowDef kOlEtMonsters[] = { OL_PLAN_W_ET_MONSTERS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };  // 11 rows: the page maximum
+static const OlRowDef kOlEtVictims[] = { OL_PLAN_W_ET_VICTIMS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };
+static const OlRowDef kOlEtGhosts[] = { OL_PLAN_W_ET_GHOSTS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };
+static const OlRowDef kOlSw[] = {  // Items > Supply Weights (L365-4; no Roll Weights row: the user)
+    OLV(OLS_RZ_ONEWPN_S, "sw", "One Weapon Mode"),
+    OLF(LP_SW_SUPPLIES, OLW_SW_SUPPLIES_L, OLW_SW_SUPPLIES_D, "sw", "Supplies"),
+    OLF(LP_SW_MELEE, OLW_SW_MELEE_L, OLW_SW_MELEE_D, "sw", "Melee"),
+    OLF(LP_SW_LONG, OLW_SW_LONG_CLUBS_L, OLW_SW_LONG_CLUBS_D, "sw", "Long Clubs"),
+    OLF(LP_SW_SHORT, OLW_SW_SHORT_CLUBS_L, OLW_SW_SHORT_CLUBS_D, "sw", "Short Clubs"),
+    OLF(LP_SW_OTHERS, OLW_SW_OTHERS_L, OLW_SW_OTHERS_D, "sw", "Others"),
+    OL_BACK(OLW_BACK_ITEMS), OL_END };
+static const OlRowDef kOlSwSupplies[] = { OL_PLAN_W_SW_SUPPLIES(OLWT) OL_BACK(OLW_BACK_SUPPLY_WEIGHTS), OL_END };
+static const OlRowDef kOlSwMelee[] = { OL_PLAN_W_SW_MELEE(OLWT) OL_BACK(OLW_BACK_SUPPLY_WEIGHTS), OL_END };
+static const OlRowDef kOlSwLong[] = { OL_PLAN_W_SW_LONGCLUBS(OLWT) OL_BACK(OLW_BACK_SUPPLY_WEIGHTS), OL_END };
+static const OlRowDef kOlSwShort[] = { OL_PLAN_W_SW_SHORTCLUBS(OLWT) OL_BACK(OLW_BACK_SUPPLY_WEIGHTS), OL_END };
+static const OlRowDef kOlSwOthers[] = { OL_PLAN_W_SW_OTHERS(OLWT) OL_BACK(OLW_BACK_SUPPLY_WEIGHTS), OL_END };
 
 // the page tree: parent (-1 = a top page; -2 = a free id), the title (a hidden page's leaf: look.inc draws "Parent > Page"),
 // the plan's page id, the rows
@@ -330,10 +424,31 @@ static const OlPageDef kOlPage[LP_MAX] = {
     { LP_GAMEPLAY, OLW_T_RANDO, "rando", kOlRando },
     { LP_POWERS, OLW_T_SPIRITKEY, "spiritkey", kOlSpiritKey },  // v3.64 OL364: OA1-3 (was a free id)
     { LP_CAMERA, OLW_T_STEERING, "steering", kOlSteer },
+    // v3.65 RZ365A: L365-0's ids 22 .. 37
+    { LP_IT, OLW_T_SUPPLIES, "it_supplies", kOlItSupplies },
+    { LP_ITEMS, OLW_T_SUPPLY_WEIGHTS, "sw", kOlSw },
+    { LP_RANDO, OLW_T_ITEM_TYPES, "it", kOlIt },
+    { LP_IT, OLW_T_MELEE, "it_melee", kOlItMelee },
+    { LP_RANDO, OLW_T_ENEMY_TYPES, "enemytypes", kOlEt },
+    { LP_SW, OLW_T_SUPPLIES, "sw_supplies", kOlSwSupplies },
+    { LP_SW, OLW_T_OTHERS, "sw_others", kOlSwOthers },
+    { LP_IT, OLW_T_LONG_CLUBS, "it_longclubs", kOlItLong },
+    { LP_SW, OLW_T_MELEE, "sw_melee", kOlSwMelee },
+    { LP_ET, OLW_T_MONSTERS, "et_monsters", kOlEtMonsters },
+    { LP_IT, OLW_T_SHORT_CLUBS, "it_shortclubs", kOlItShort },
+    { LP_SW, OLW_T_LONG_CLUBS, "sw_longclubs", kOlSwLong },
+    { LP_ET, OLW_T_STORY_GHOSTS, "et_ghosts", kOlEtGhosts },
+    { LP_IT, OLW_T_OTHERS, "it_others", kOlItOthers },
+    { LP_SW, OLW_T_SHORT_CLUBS, "sw_shortclubs", kOlSwShort },
+    { LP_ET, OLW_T_VICTIMS, "et_victims", kOlEtVictims },
 };
 // the order layout.inc builds the pages in: children before their parents (a folder row needs its page built)
-#define OL_PAGES LP_MAX  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)  // v3.64 OL364: all 22 (20 = Spirit Key)
-static const int kOlBuildOrder[OL_PAGES] = { LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
+#define OL_PAGES LP_MAX  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)  // v3.64 OL364: all 22 (20 = Spirit Key)  // v3.65 RZ365A: all 38
+static const int kOlBuildOrder[OL_PAGES] = {
+    // v3.65 RZ365A: the group pages, then Item Types / Enemy Types / Supply Weights (before Randomizer and Items)
+    LP_IT_SUPPLIES, LP_IT_MELEE, LP_IT_LONG, LP_IT_SHORT, LP_IT_OTHERS, LP_IT, LP_ET_MONSTERS, LP_ET_VICTIMS, LP_ET_GHOSTS, LP_ET,
+    LP_SW_SUPPLIES, LP_SW_MELEE, LP_SW_LONG, LP_SW_SHORT, LP_SW_OTHERS, LP_SW,
+    LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
                                                LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_SPIRITKEY /* v3.64 OL364 */, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,
                                                LP_INTERFACE, LP_SOUND, LP_EFFECTS, LP_GAMEPLAY };
 

@@ -1161,9 +1161,14 @@ static int EnmCopyNeedsRecord(int state, float hp, float hpMax)
 // any id), the 0x486199 tag path. A story ghost without a ghost id (no stock script makes one: a cheat table's spawn) is
 // not followed (its home placement's gate is not known for a record away) and is an anomaly.
 static int EnmGhostKind(int type, int copy, unsigned id) { return EnmGhostType(type) && (copy || EnmIsGhostId(id)); }
+// v3.65 RZ365C G-S3 (DESIGN 4, AUDIT_STORY_GHOSTS.md 3): the Randomizer's Enemy Types may make a story ghost of a monster
+// placement; it keeps its source's script id, so it has no ghost id by design: no anomaly for an id the Randomizer's
+// provenance shows retyped. g_enmRetypedFn = rzmon.inc RmIsRetypedId (set at the first room load); NULL = nothing retyped
+// yet (the native tests set their own)
+static int (*g_enmRetypedFn)(unsigned id);
 static int EnmStoryNoGhostId(int type, int variant, int copy, unsigned id)
 {
-    return !copy && EnmIsStoryGhost(type, variant) && !EnmIsGhostId(id);
+    return !copy && EnmIsStoryGhost(type, variant) && !EnmIsGhostId(id) && !(g_enmRetypedFn && g_enmRetypedFn(id));  // v3.65 RZ365C
 }
 // v3.38 REV338 R2: the ghosts' arrival rule at 0x486199 for one ghost record. Untagged: the stock answer (0x464880) as it
 // is. Tagged (it follows you): the game's story refusal (`denied` after a "no") ends its pursuit; on a stock "yes" and a
@@ -1273,10 +1278,18 @@ static int EnmDrawnGhost(int type, int variant, int copy, unsigned id)
 {
     return !copy && EnmIsVictim(type, variant) && !EnmIsGhostId(id) && !EnmIsCopyId(id) && EnmIsScriptId(id);
 }
+// v3.65 RZ365C G-S2: a story ghost (Cynthia 0C v0, Jasper 0D v0, Andrew 0E, Richard 0F) the Randomizer drew on a monster
+// placement: its source's script id, no ghost id (every stock story ghost has one, FFFF0002..05), not a copy
+static int EnmDrawnStory(int type, int variant, int copy, unsigned id)
+{
+    return !copy && EnmIsStoryGhost(type, variant) && !EnmIsGhostId(id) && !EnmIsCopyId(id) && EnmIsScriptId(id);
+}
 // the ghosts' path of one enemy: a ghost type with its ghost id or a ghost's copy (EnmGhostKind), or a drawn victim
+// v3.65 RZ365C G-S2: or a drawn story ghost: its Sword pin (class 0x0B) is a pin, never a death (EnmTakePursuers). Its
+// pursuit stays as before: no ghost id, so EnmPursuerWhy4 / pursuit_room.inc give it none (fail closed)
 static int EnmGhostPath(int type, int variant, int copy, unsigned id)
 {
-    return EnmGhostKind(type, copy, id) || EnmDrawnGhost(type, variant, copy, id);
+    return EnmGhostKind(type, copy, id) || EnmDrawnGhost(type, variant, copy, id) || EnmDrawnStory(type, variant, copy, id);
 }
 // The ghosts that followed you through a door (the tags) and what became of them in that room visit (one line at the next
 // door: the user's QA asked for a per-door proof; v3.57 said only "2 ghost(s)" at the door and "acted 0 (followers
@@ -1368,8 +1381,10 @@ static int EnmPinKeepsType(int snapState, int snapType, int snapStage, int snapR
 // A body record Enemies Return may take away (state 0x0B of this stage): never a ghost's, whose 0x0B is the Sword's pin
 // (a victim the Randomizer drew on a revivable monster placement: v3.58 took its "body" away, By Room, and it stood again
 // beside its Sword)
+// v3.65 RZ365C G-W6: never Walter's (0x10: the Randomizer may draw him on a monster placement; he never dies, and a record
+// of his is no body to take away)
 static int EnmBodyRecord(int recState, int recType, int recStage, int stage)
 {
-    return recState == 0x0B && recStage == stage && !EnmGhostType(recType);
+    return recState == 0x0B && recStage == stage && !EnmGhostType(recType) && recType != 0x10;
 }
 #endif

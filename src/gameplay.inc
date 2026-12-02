@@ -73,6 +73,24 @@ static void SkReadIni(void);
 static void SkTexts(void);
 static void SkFillRows(DWORD *t, int *n, int *rowMap);
 static void SkInstall(void);
+// v3.65 CH365E: Unbreakable (unbreakable.inc) and Discard Broken (discard.inc), included in sh4windowmod.c after drops.inc:
+// their Special-page rows (layout.inc copies them to Gameplay > Combat / Items), [Gameplay] keys, hooks and the tick
+static void UbReadIni(void);
+static void UbInstall(void);
+static void UbFillRow(DWORD *r);
+static void UbSnapshot(void);
+static int UbChanged(void);
+static int UbRowChanged(void);
+static void UbDiscard(void);
+static void DcReadIni(void);
+static void DcInstall(void);
+static void DcFillRow(DWORD *r);
+static void DcSnapshot(void);
+static int DcChanged(void);
+static int DcRowChanged(void);
+static void DcDiscardEdits(void);
+static void DcTick(void);           // quicksave.inc QsTick (game thread)
+static DWORD DcAskFrameAddr(void);  // post.inc PpSceneGate / screenfx.inc: the box's overlay keeps the scene filter
 static void InvSnapshot(void);  // v3.37 MERGE: W2 INV337's other entry points
 static int InvChanged(void);
 static int InvRowChanged(int which);
@@ -454,8 +472,9 @@ static int g_gpPlayerRow[GP_N + PC_COUNT], g_gpPlayerN;  // the Player page: row
 enum { GPT_NC, GPT_CURSE, GPT_TB, GPT_STACK, GPT_SHINE, GPT_PLAYER, GPT_ENEMY, GPT_SPECIAL, GPT_RANDO, GPT_EXIT, GPT_N };  // v3.48 RZ348: + GPT_RANDO
 static int g_gpTop[GPT_N] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };  // v3.48 RZ348: 10 entries
 static int g_gpEnemyRow[8], g_gpEnemyN, g_gpEnemyFollow = -1;  // Enemies Follow's row (GpLongValW)  // v3.50 MERGE: 7 of 8 used (rows 0 .. 6; Back has none)
-static int g_gpSpecialRow[8], g_gpSpecialN;
+static int g_gpSpecialRow[GP_SPECIAL_MAP_N], g_gpSpecialN;  // v3.65 CH365E: [8] -> GP_SPECIAL_MAP_N (gpspecial_sim.h: 10 rows + Back's sentinel)
 static int g_gpSpecialGt = -1;  // v3.43 GT343: Ghost Teleport's row on the Special page (GpBuildPages)
+static int g_gpSpecialUb = -1, g_gpSpecialDc = -1;  // v3.65 CH365E: Unbreakable's / Discard Broken's rows there (GpRowChanged asks theirs)
 // g_lpParent / g_lpParentRow (sh4windowmod.c): hidden page -> the page / row that opens it (-1 = none)
 
 static BYTE g_txtGp[GPM_N][56];
@@ -704,6 +723,8 @@ static void GpSnapshot(void)
     InvSnapshot();  // v3.37 INV337
     GtSnapshot();  // v3.43 GT343
     SkSnapshot();  // v3.62 SK362
+    UbSnapshot();  // v3.65 CH365E: Unbreakable
+    DcSnapshot();  // v3.65 CH365E: Discard Broken
     OmSnapshot();  // v3.46 OM346
     RgSnapshot();  // v3.47 RG347
     RzSnapshot();  // v3.48 RZ348
@@ -719,7 +740,8 @@ static int GpChanged(void)
     for (k = 0; k < GP_N; ++k)
         if (g_gp[k] != g_snapGp[k]) return 1;
     return g_regenDiff || PcChanged() || HbChanged() || NcChanged() || InvChanged() || GtChanged() ||  // PLAYER PACK; HUD BARS  // v3.32 NC332  // v3.37 INV337  // v3.43 GT343  // v3.47 CT347: OmChanged moved to PadChanged (the row is on Option 2)
-           RgChanged() || RzChanged() || EfChanged() || FiChanged() || LwChanged() || SkChanged();  // v3.62 SK362: + the Spirit Vision key  // v3.59 CT359: + Lock-On Walk  // v3.47 RG347  // v3.48 RZ348  // v3.50 EF350  // v3.50 FI350  // v3.50 MERGE: both
+           RgChanged() || RzChanged() || EfChanged() || FiChanged() || LwChanged() || SkChanged() ||
+           UbChanged() || DcChanged();  // v3.65 CH365E: + Unbreakable, Discard Broken  // v3.62 SK362: + the Spirit Vision key  // v3.59 CT359: + Lock-On Walk  // v3.47 RG347  // v3.48 RZ348  // v3.50 EF350  // v3.50 FI350  // v3.50 MERGE: both
 }
 static int GpRowChanged(int page, int row)  // -1 = not one of these pages
 {
@@ -746,6 +768,8 @@ static int GpRowChanged(int page, int row)  // -1 = not one of these pages
         k = g_gpEnemyRow[row];
     } else if (page == OP_SPECIAL) {  // v3.27.0; v3.37 MN337: by the recorded table (No Clip left this page)
         if (row >= 0 && row == g_gpSpecialGt) return GtRowChanged();  // v3.43 GT343
+        if (row >= 0 && row == g_gpSpecialUb) return UbRowChanged();  // v3.65 CH365E: Unbreakable
+        if (row >= 0 && row == g_gpSpecialDc) return DcRowChanged();  // v3.65 CH365E: Discard Broken
         if ((k = SkRowChanged(row)) >= 0) return k;  // v3.62 SK362: Spirit Key / Duration / Cooldown
         if (row < 0 || row >= g_gpSpecialN || g_gpSpecialRow[row] < 0) return 0;
         k = g_gpSpecialRow[row];
@@ -779,6 +803,8 @@ static void GpDiscard(void)
     InvDiscard();  // v3.37 INV337
     GtDiscard();  // v3.43 GT343
     SkDiscard();  // v3.62 SK362
+    UbDiscard();  // v3.65 CH365E: Unbreakable
+    DcDiscardEdits();  // v3.65 CH365E: Discard Broken
     OmDiscard();  // v3.46 OM346
     RgDiscard();  // v3.47 RG347
     RzDiscard();  // v3.48 RZ348
@@ -957,6 +983,8 @@ static void GpReadIni(void)
     SkReadIni();  // v3.62 SK362
     OmReadIni();  // v3.46 OM346
     EfReadIni();  // v3.50 EF350
+    UbReadIni();  // v3.65 CH365E: [Gameplay] Unbreakable (Off)
+    DcReadIni();  // v3.65 CH365E: [Gameplay] DiscardBroken (On)
 }
 
 // The rows' handlers by GP index (GpBuildPlayer / GpBuildPages below build Option 5 and its folders from them)
@@ -1014,7 +1042,8 @@ static void GpBuildPlayer(void)
 typedef char GpPlayerFits[(1 + 3 + PC_COUNT + 1 + 1) * 7 + 1 <= sizeof g_rowsPlayer / sizeof g_rowsPlayer[0] ? 1 : -1];  // v3.47 CT347: 4 -> 3 again (Stick Movement left)  // v3.59 CT359: + Lock-On Walk (11 of 11)
 typedef char GpPlayerRowsFit[1 + 3 + PC_COUNT + 1 <= GP_N + PC_COUNT ? 1 : -1];  // v3.59 CT359: + 1  // v3.46 OM346: g_gpPlayerRow holds every row (v3.47 CT347: 3)
 typedef char GpEnemyFits[8 * 7 + 1 <= sizeof g_rowsEnemy / sizeof g_rowsEnemy[0] ? 1 : -1];  // v3.50 EF350: 6 -> 7 (+ Enemy Pursuit)  // v3.50 MERGE: 7 -> 8 (+ FI350 Fade In: Copies, Follow, Pursuit, Health Bars, Drops, Revive, Fade In, Back)
-typedef char GpSpecialFits[9 * 7 + 1 <= sizeof g_rowsSpecial / sizeof g_rowsSpecial[0] ? 1 : -1];  // v3.62 SK362: 6 -> 9 (+ the three Spirit rows)  // v3.43 GT343: 5 -> 6 (+ Ghost Teleport)
+typedef char GpSpecialFits[GP_SPECIAL_TAB_N <= sizeof g_rowsSpecial / sizeof g_rowsSpecial[0] ? 1 : -1];  // v3.65 CH365E: on GP_SPECIAL_TAB_N (10 rows + Back + the end mark; gpspecial_sim.h)  // v3.62 SK362: 6 -> 9 (+ the three Spirit rows)  // v3.43 GT343: 5 -> 6 (+ Ghost Teleport)
+typedef char GpSpecialMapFits[sizeof g_gpSpecialRow / sizeof g_gpSpecialRow[0] >= GP_SPECIAL_MAP_N ? 1 : -1];  // v3.65 CH365E: the row map holds every row + Back's sentinel
 typedef char GpPlayFits[GPT_N * 7 + 1 <= sizeof g_rowsPlay / sizeof g_rowsPlay[0] ? 1 : -1];  // v3.48 RZ348: 10 rows
 typedef char GpRandoFits[(9 + 1) * 7 + 1 <= sizeof g_rowsRando / sizeof g_rowsRando[0] ? 1 : -1];  // v3.48 RZ348: 6 rows + Back (r2: + Change Each Visit)  // v3.49 RZ349: 7 rows (+ Monsters)  // v3.49 MERGE: 9 rows (+ RZ349L Eileen Outfit, Ghosts) + Back = 10 of 11
 // a folder row on Option 5: a copy of the Button Config record (no value) with our input / label / description
@@ -1101,6 +1130,7 @@ static int GpBuildPages(const DWORD *stockRows, const DWORD *bcRow, const DWORD 
     // (v3.37 MN337: No Clip left for Option 5)
     {
         int nS = 0;
+        // GPS: the Special rows (v3.65 CH365E: every fill is unconditional, GP_SPECIAL_ROWS in all; gpspecial_test counts them)
         GpPageRow(special, g_gpSpecialRow, &nS, GP_DP);
         GpPageRow(special, g_gpSpecialRow, &nS, GP_AI);
         GpPageRow(special, g_gpSpecialRow, &nS, GP_ECHO);
@@ -1109,9 +1139,19 @@ static int GpBuildPages(const DWORD *stockRows, const DWORD *bcRow, const DWORD 
         g_gpSpecialRow[nS] = -1;
         GtFillRow(special + 7 * nS++);
         SkFillRows(special, &nS, g_gpSpecialRow);  // v3.62 SK362: Spirit Key, Spirit Duration, Spirit Cooldown under Ghost Teleport
+        g_gpSpecialUb = nS;  // v3.65 CH365E: Unbreakable (unbreakable.inc; layout.inc: Gameplay > Combat; GpRowChanged asks UbRowChanged)
+        g_gpSpecialRow[nS] = -1;
+        UbFillRow(special + 7 * nS++);
+        g_gpSpecialDc = nS;  // v3.65 CH365E: Discard Broken (discard.inc; layout.inc: Gameplay > Items; GpRowChanged asks DcRowChanged)
+        g_gpSpecialRow[nS] = -1;
+        DcFillRow(special + 7 * nS++);
+        // GPS: end
         g_gpSpecialN = nS;
+        g_gpSpecialRow[nS] = -1;  // v3.65 CH365E: the Back row's sentinel (it answers for itself)
         GpBackRow(special, nS, stockRows);
-        g_opCount[OP_SPECIAL] = nS + 1;  // v3.37 MN337: 5 (was 6 with No Clip)
+        g_opCount[OP_SPECIAL] = nS + 1;  // v3.37 MN337: 5 (was 6 with No Clip)  // v3.65 CH365E: 11 (10 rows + Back)
+        if (nS != GP_SPECIAL_ROWS)  // v3.65 CH365E (R365-P4-001): the arrays are sized by GP_SPECIAL_ROWS
+            LogAnomaly("options", "the Special page has %d rows, the arrays hold %d", nS, GP_SPECIAL_ROWS);
     }
     g_opTable[OP_SPECIAL] = special;
     g_opTitle[OP_SPECIAL] = MSG_GP0 + GPM_T_SPECIAL;
@@ -1343,6 +1383,8 @@ static void CheatsInstall(void)
     }
     Log("gameplay hooks: one-hit kill %s (0044F605), movement %s (00534BEB, 005352C2, 0052D89C / 0052D8E8), medallion %s "
         "(0053AB76 / 0053AB92)", g_ohkOn ? "in" : "OFF", g_moveOn ? "in" : "OFF", g_medOn ? "in" : "OFF");
+    UbInstall();  // v3.65 CH365E: Unbreakable (0x4F6B0A)
+    DcInstall();  // v3.65 CH365E: Discard Broken (0x5304BB, 0x53046B)
 }
 
 static void GameplayInstall(void)  // Init, before the Options tables

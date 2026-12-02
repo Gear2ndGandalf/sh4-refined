@@ -1537,7 +1537,8 @@ static int FxSceneGate(void)
     // filter; the overlay is the one 0x4F9110 runs this tick (QsTick's snapshot), never [0x107BF54] read here
     // (v3.22.0: only for a copy taken without a filter, e.g. the filter was chosen in Options during this pause)
     if (g_qsTickOn && (g_ovlTick == 2 || g_ovlTick == 9)) return 1;
-    return *(volatile int *)0x107BF54 == 1 && *(volatile DWORD *)0x107BF5C == 0x50A5A0;
+    return *(volatile int *)0x107BF54 == 1 && (*(volatile DWORD *)0x107BF5C == 0x50A5A0 ||
+                                               *(volatile DWORD *)0x107BF5C == DcAskFrameAddr());  // v3.65 CH365E: + Discard Broken's box (discard.inc)
 }
 static LONG g_fxCapScene = -1;  // v3.22.0 G3: the frame whose capture-frame scene pass ran (0x55AC29 then does nothing)
 static int FxCaptureGate(void)  // 0x55AC29: the frame whose copy becomes the overlay picture (taken at 0x55AC0C)

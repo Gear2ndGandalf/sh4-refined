@@ -34,20 +34,26 @@ typedef char OlCamRowsMatch[OL_CAM_ENABLE == CAMR_ENABLE && OL_CAM_DIST == CAMR_
                             OL_CAM_TILTSPD == CAMR_TILTSPD && OL_CAM_INVX == CAMR_INVX && OL_CAM_INVY == CAMR_INVY &&
                             OL_CAM_WALL == CAMR_WALL && OL_CAM_MARGIN == CAMR_MARGIN && OL_CAM_FIXED == CAMR_FIXED &&
                             OL_CAM_N == CAMR_N ? 1 : -1];
-typedef char OlIdsFit[LP_MAX <= 24 && OL_ROWS <= 16 ? 1 : -1];  // look.inc's per-page arrays hold 24; BYTE kinds / args
+typedef char OlIdsFit[LP_MAX <= 40 && OL_ROWS <= 16 && WT_ARG_N <= 255 ? 1 : -1];  // look.inc's per-page arrays hold LP_MAX; BYTE kinds / args  // v3.65 RZ365A: 24 -> 40 (LP_MAX 38; a weight row's arg is a BYTE)
 
 // ---------------------------------------------------------------- the text block MSG_V54 + 0 .. 127 (handed out in order)
 // v3.55 OL56: + MSG_V55 + 0 .. 63 (MSG_V55 = MSG_V54 + 128: one pool of 192 ids handed out in order; the test counts each
 // layout's texts)
-#define OL4_N 192
-typedef char Ol4PoolFits[MSG_V55 == MSG_V54 + 128 && MSG_V56 == MSG_V55 + 64 && OL4_N == 128 + 64 ? 1 : -1];  // v3.56 MERGE: the pool ends where MSG_V56 starts (was MSG_END; written by seven workers, kept once)
+// v3.65 RZ365A: + MSG_V65 + 256 .. 319 (DESIGN 8: the 16 new pages' titles, folders and Back lines; 192 -> 256). The pool's
+// index i answers id MSG_V54 + i below 192 and MSG_V65 + 256 + (i - 192) from there (Ol4Id / Ol4Text)
+#define OL4_N 256
+#define OL4_LOW 192  // MSG_V54 + 0 .. 127 and MSG_V55 + 0 .. 63: one run of ids
+typedef char Ol4PoolFits[MSG_V55 == MSG_V54 + 128 && MSG_V56 == MSG_V55 + 64 && OL4_LOW == 128 + 64 && OL4_N == OL4_LOW + 64 &&
+                         V65_OL4X0 + (OL4_N - OL4_LOW) == 320 ? 1 : -1];  // v3.56 MERGE: the pool ends where MSG_V56 starts (was MSG_END; written by seven workers, kept once)  // v3.65 RZ365A: + the V65 run
 static BYTE g_txtOl4[OL4_N][96];
 static const char *g_ol4Src[OL4_N];
 static int g_ol4Used, g_ol4Full;
 static const BYTE g_ol4Empty[4] = { 0x00, 0x80, 0xFF, 0xFF };  // an id of the block not handed out: an empty text
+static int Ol4Id(int i) { return i < OL4_LOW ? MSG_V54 + i : MSG_V65 + V65_OL4X0 + (i - OL4_LOW); }  // v3.65 RZ365A
 static const BYTE *Ol4Text(int id)
 {
-    const int i = id - MSG_V54;
+    const int i = id >= MSG_V65 + V65_OL4X0 && id < MSG_V65 + V65_OL4X0 + (OL4_N - OL4_LOW) ? OL4_LOW + id - (MSG_V65 + V65_OL4X0)
+                                                                                         : id - MSG_V54;  // v3.65 RZ365A
     return i >= 0 && i < g_ol4Used ? g_txtOl4[i] : g_ol4Empty;
 }
 static int Ol4Add(const char *s)  // the id of text s (the same text: the same id)
@@ -55,17 +61,18 @@ static int Ol4Add(const char *s)  // the id of text s (the same text: the same i
     int i;
     if (!s) s = "";
     for (i = 0; i < g_ol4Used; ++i)
-        if (g_ol4Src[i] == s || !strcmp(g_ol4Src[i], s)) return MSG_V54 + i;
+        if (g_ol4Src[i] == s || !strcmp(g_ol4Src[i], s)) return Ol4Id(i);  // v3.65 RZ365A: Ol4Id (was MSG_V54 + i)
     if (g_ol4Used >= OL4_N) {
         ++g_ol4Full;
         return MSG_V54;  // (cannot happen: the test counts the texts)
     }
     g_ol4Src[g_ol4Used] = s;
     Encode(g_txtOl4[g_ol4Used], sizeof g_txtOl4[0], s);
-    return MSG_V54 + g_ol4Used++;
+    return Ol4Id(g_ol4Used++);
 }
 
 #include "vlines.inc"  // v3.56 MN356: every value its own line (VlWrapRow / VlBuilt)
+#include "wtrows.inc"  // v3.65 RZ365A: the weight rows (WtRowFill, the thunks, the hold repeat, the texts)
 
 // ---------------------------------------------------------------- the per-row tables of the live pages
 static DWORD g_olLive[LP_MAX][OL_ROWS * 7 + 1];
@@ -103,8 +110,13 @@ static int OlFxPage(int lp) { return g_olOn && (lp == LP_EFFECTS || lp == LP_GRA
 #define OL_OPEN(n) static int __cdecl OlOpen##n(BYTE *c, int k) { (void)c; (void)k; return GpOpen(n); }
 OL_OPEN(6) OL_OPEN(7) OL_OPEN(8) OL_OPEN(9) OL_OPEN(10) OL_OPEN(11) OL_OPEN(12) OL_OPEN(13) OL_OPEN(14) OL_OPEN(15) OL_OPEN(16)  // v3.58 PV358: + 14
 OL_OPEN(17) OL_OPEN(18) OL_OPEN(19) OL_OPEN(20) OL_OPEN(21)  // v3.62 HY362: + 17 (Henry's Body)  // v3.64 OL364: + 20 (Spirit Key)
+OL_OPEN(22) OL_OPEN(23) OL_OPEN(24) OL_OPEN(25) OL_OPEN(26) OL_OPEN(27) OL_OPEN(28) OL_OPEN(29)  // v3.65 RZ365A: L365-0's ids 22 .. 37
+OL_OPEN(30) OL_OPEN(31) OL_OPEN(32) OL_OPEN(33) OL_OPEN(34) OL_OPEN(35) OL_OPEN(36) OL_OPEN(37)
 static const void *OlOpenFn(int lp)
 {
+    static const void *const k365[LP_MAX - 22] = { OlOpen22, OlOpen23, OlOpen24, OlOpen25, OlOpen26, OlOpen27, OlOpen28, OlOpen29,
+                                                   OlOpen30, OlOpen31, OlOpen32, OlOpen33, OlOpen34, OlOpen35, OlOpen36, OlOpen37 };  // v3.65 RZ365A
+    if (lp >= 22 && lp < LP_MAX) return k365[lp - 22];  // v3.65 RZ365A
     switch (lp) {
     case 6: return OlOpen6;
     case 7: return OlOpen7;
@@ -132,9 +144,13 @@ static int g_olFixUsed;
 OL_FD(0) OL_FD(1) OL_FD(2) OL_FD(3) OL_FD(4) OL_FD(5) OL_FD(6) OL_FD(7) OL_FD(8) OL_FD(9) OL_FD(10) OL_FD(11)
 OL_FD(12) OL_FD(13) OL_FD(14) OL_FD(15) OL_FD(16) OL_FD(17) OL_FD(18) OL_FD(19) OL_FD(20) OL_FD(21) OL_FD(22) OL_FD(23)
 OL_FD(24) OL_FD(25) OL_FD(26) OL_FD(27) OL_FD(28) OL_FD(29) OL_FD(30) OL_FD(31)  // v3.64 OL364
+OL_FD(32) OL_FD(33) OL_FD(34) OL_FD(35) OL_FD(36) OL_FD(37) OL_FD(38) OL_FD(39) OL_FD(40) OL_FD(41) OL_FD(42) OL_FD(43)  // v3.65 RZ365A
+OL_FD(44) OL_FD(45) OL_FD(46) OL_FD(47) OL_FD(48) OL_FD(49) OL_FD(50) OL_FD(51) OL_FD(52) OL_FD(53) OL_FD(54) OL_FD(55)
 static const void *const kOlFd[OL_FIX_N] = { OlFd0, OlFd1, OlFd2, OlFd3, OlFd4, OlFd5, OlFd6, OlFd7, OlFd8, OlFd9, OlFd10, OlFd11,
                                              OlFd12, OlFd13, OlFd14, OlFd15, OlFd16, OlFd17, OlFd18, OlFd19, OlFd20, OlFd21, OlFd22, OlFd23,
-                                             OlFd24, OlFd25, OlFd26, OlFd27, OlFd28, OlFd29, OlFd30, OlFd31 };  // v3.64 OL364
+                                             OlFd24, OlFd25, OlFd26, OlFd27, OlFd28, OlFd29, OlFd30, OlFd31,  // v3.64 OL364
+                                             OlFd32, OlFd33, OlFd34, OlFd35, OlFd36, OlFd37, OlFd38, OlFd39, OlFd40, OlFd41, OlFd42, OlFd43,
+                                             OlFd44, OlFd45, OlFd46, OlFd47, OlFd48, OlFd49, OlFd50, OlFd51, OlFd52, OlFd53, OlFd54, OlFd55 };  // v3.65 RZ365A
 typedef char OlFixFits[sizeof kOlFd / sizeof kOlFd[0] == OL_FIX_N ? 1 : -1];  // v3.64 OL364: one thunk per id
 static const void *OlFixDesc(const char *s)  // a description getter that answers the text s
 {
@@ -142,7 +158,7 @@ static const void *OlFixDesc(const char *s)  // a description getter that answer
     int i;
     for (i = 0; i < g_olFixUsed; ++i)
         if (g_olFixId[i] == id) return kOlFd[i];
-    if (g_olFixUsed >= OL_FIX_N) return kOlFd[0];  // (cannot happen: the test counts the lines; 25 with StockMoves=1)  // v3.64 OL364
+    if (g_olFixUsed >= OL_FIX_N) return kOlFd[0];  // (cannot happen: the test counts the lines; 25 with StockMoves=1)  // v3.64 OL364  // v3.65 RZ365A: 47 of both layouts
     g_olFixId[g_olFixUsed] = id;
     return kOlFd[g_olFixUsed++];
 }
@@ -295,8 +311,7 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_ECHON: *a = kGpIn[GP_ECHON]; break;
     case OLS_GT: *a = GtIn; break;
     case OLS_RZ_ITEMS: *a = RzInItems; break;
-    case OLS_RZ_KEEP: *a = RzInKeep; break;
-    case OLS_RZ_R302: *a = RzInR302; break;
+    case OLS_RZ_R302: *a = RzInR302; break;  // v3.65 RZ365A: Include Room (W-R's record; - OLS_RZ_KEEP, Special Items retired)
     case OLS_RZ_MON: *a = RmInMon; break;
     case OLS_RZ_GHOSTS: *a = RzlInGhosts; break;
     case OLS_RZ_OUTFIT: *a = RzlInOutfit; break;
@@ -314,8 +329,30 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_HB_NEAR: *a = HyIn5; break;
     case OLS_CUTSIDES: *a = WsSidesIn; break;  // v3.62 WS362: Display > Cut-scene Sides (widescreen.inc, the Presentation origin page)
     // v3.63.3 HW3633: OLS_HUDW (HUD Width, hudbox.inc HwIn) removed: the row is hidden
+    // v3.65 RZ365A: the Randomizer round's rows (W-R's One Weapon Mode and action inputs, W-E's two cheats)
+    case OLS_RZ_ONEWPN_I: case OLS_RZ_ONEWPN_S: *a = RzInOneWpn; break;  // one setting, two rows (Item Types, Supply Weights)
+    case OLS_RZ_ROLLNOW: *a = RzInRollNow; break;
+    case OLS_RZ_ROLLITEMS: *a = RzInRollItems; break;
+    case OLS_RZ_ROLLENEMIES: *a = RzInRollEnemies; break;
+    case OLS_UNBREAK: *a = UbIn; break;   // Gameplay > Combat > Unbreakable (unbreakable.inc, the Special origin page)
+    case OLS_DISCARD: *a = DcIn; break;   // Gameplay > Items > Discard Broken (discard.inc, the Special origin page)
     }
 }
+// v3.65 RZ365A: a value row whose record no origin page holds (yet): built here from its owner's functions, so the row is
+// there whichever page its owner fills (W-R may keep One Weapon Mode off the Randomizer origin page; W-E's rows are on the
+// Special page). Off / On: One-Hit Kill's value texts (as omnilatch.inc LwFillRow). A row built here has no origin: no yellow
+static DWORD g_olOnOffIds[2];
+static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
+{
+    const int label = Ol4Add(d->label ? d->label : d->pn);
+    switch (s) {
+    case OLS_RZ_ONEWPN_I: case OLS_RZ_ONEWPN_S: FillRow(r, RzInOneWpn, RzGetOneWpn, g_olOnOffIds, 2, label, RzDescOneWpn); return 1;
+    case OLS_UNBREAK: FillRow(r, UbIn, UbGet, g_olOnOffIds, 2, label, UbDesc); return 1;
+    case OLS_DISCARD: FillRow(r, DcIn, DcGet, g_olOnOffIds, 2, label, DcDesc); return 1;
+    }
+    return 0;
+}
+static const DWORD g_olActIds[2] = { 0, 0 };  // v3.65 RZ365A: an action row's value table (id 0 draws nothing; not look.inc's folder table)
 static int OlFindSrc(int s, int *op, int *orow)  // the origin record of source s (first match over the origin pages)
 {
     const void *a, *b;
@@ -355,6 +392,10 @@ static int OlBuildPage(int lp, const DWORD *stockExit)
         switch (kind) {
         case OLK_VALUE: case OLK_SCREEN: case OLK_COMBO: case OLK_CAMSW:
             if (!OlFindSrc(d->src, &op, &orow)) {
+                if (kind == OLK_VALUE && OlSrcNew(d->src, r, d)) {  // v3.65 RZ365A: no origin record: built here
+                    LogV("options layout: page %d (%s): %s built here (no origin record)", lp, kOlPage[lp].title, d->pn);
+                    break;
+                }
                 OlMiss(lp, d, "not built this session");
                 continue;
             }
@@ -402,6 +443,22 @@ static int OlBuildPage(int lp, const DWORD *stockExit)
             FillRow(r, kOlCamIn[arg], kOlCamGet[arg], g_camIds[arg], g_camN[arg] + (g_camCust[arg] >= 0 ? 1 : 0), Ol4Add(d->label),
                     kOlCamDesc[arg]);
             break;
+        case OLK_WEIGHT:  // v3.65 RZ365A: a weight row (wtrows.inc): its thunks, its share, label and line ids
+            if (!WtRowFill(r, d)) {
+                OlMiss(lp, d, "not a weight row");
+                continue;
+            }
+            break;
+        case OLK_ACTION: {  // v3.65 RZ365A: value-less, Enter acts (its owner's input); white, no triangle (OlBlueKind)
+            const void *a, *b;
+            OlSrcIn(d->src, &a, &b);
+            if (!a) {
+                OlMiss(lp, d, "no input");
+                continue;
+            }
+            FillRow(r, a, (const void *)0x51EB10, g_olActIds, 1, Ol4Add(d->label), OlFixDesc(d->desc));  // (Button Config's shape)
+            break;
+        }
         case OLK_BACK:
             memcpy(r, stockExit, 7 * 4);  // Exit's record with Back's input / label / line (as gameplay.inc GpBackRow)
             r[0] = (DWORD)(ULONG_PTR)GpBackIn;
@@ -478,6 +535,9 @@ static void OlLayoutBuild(void)
     g_olCamSwIds[2] = MSG_CAM0 + CAMT_ROWV0 + 2, g_olCamSwIds[3] = MSG_CAM0 + CAMT_ROWV0 + 3;
     g_olCamSwD[0] = Ol4Add(OLW_CAMERA_CAMERA_MODE_VD_GAME), g_olCamSwD[1] = Ol4Add(OLW_CAMERA_CAMERA_MODE_VD_SHOULDER);  // v3.64 OL364
     g_olCamFixD[0] = Ol4Add(OLW_CAMERA_FIXED_ANGLES_VD_OFF), g_olCamFixD[1] = Ol4Add(OLW_CAMERA_FIXED_ANGLES_VD_ON);
+    g_olOnOffIds[0] = MSG_GP0 + GPM_V0 + GP_OHK * GP_VMAX + 0;  // v3.65 RZ365A: Off / On (One-Hit Kill's value texts)
+    g_olOnOffIds[1] = MSG_GP0 + GPM_V0 + GP_OHK * GP_VMAX + 1;
+    WtTexts();  // v3.65 RZ365A: the weight rows' grey reasons
     for (lp = 0; lp < LP_MAX; ++lp) {
         g_lpTable[lp] = NULL, g_lpCount[lp] = 0, g_lpTitle[lp] = 0;
         g_lpParent[lp] = -1, g_lpParentRow[lp] = -1;
@@ -512,18 +572,23 @@ static void OlLayoutBuild(void)
         if (own && g_lpParent[LP_SHADOWS] >= 0) g_shMenu = 1;
     }
     Log("options layout: R5 + R6 (OL56), stock moves %s%s: the cycle Display, Controls, Interface, Sound, Effects, Gameplay; %d pages "  // v3.55 OL56
-        "(folders: Subtitles, %s, Film Grain, Depth of Field, Shadows, Player, Camera, Room 302, Combat, Enemies, Items, Powers, Randomizer, Steering, Henry's Body, Spirit Key); "  // v3.58 PV358: + Depth of Field  // v3.62 HY362: + Henry's Body  // v3.64 OL364: + Spirit Key
-        "%d rows placed, %d folder rows, %d left out%s%s; %d of %d texts%s",
+        "(folders: Subtitles, %s, Film Grain, Depth of Field, Shadows, Player, Camera, Room 302, Combat, Enemies, Items, Powers, Randomizer, Steering, Henry's Body, Spirit Key, "  // v3.58 PV358: + Depth of Field  // v3.62 HY362: + Henry's Body  // v3.64 OL364: + Spirit Key
+        "Item Types, Enemy Types, Supply Weights and their 13 group pages); "  // v3.65 RZ365A
+        "%d rows placed, %d folder rows, %d left out%s%s; %d of %d texts%s",  // (tools\logcheck.py LYL_IN reads this line: its end stays)
         g_olMoves ? "on" : "off", g_olMovesWhy, pages, OlTitle(LP_MENUS, g_olMoves), g_olPlaced, g_olFolders, g_olMissing,
-        g_olMissing ? ": " : "", g_olMissed, g_ol4Used, OL4_N, over || g_ol4Full ? " (OVER A LIMIT)" : "");
-    if (over || g_ol4Full) LogAnomaly("options", "layout: %d page(s) over %d rows, %d text(s) over the block", over, OL_MAX_ROWS, g_ol4Full);
+        g_olMissing ? ": " : "", g_olMissed, g_ol4Used, OL4_N, over || g_ol4Full || g_wtLineFull ? " (OVER A LIMIT)" : "");
+    Log("options layout: v3.65 weight rows: %d of %d built (Item Types 34, Enemy Types 21, Supply Weights 34), %d of %d lines; the "
+        "hold repeat by the row input, the row draw if that stops", g_wtRowsBuilt, WT_ARG_N, g_wtLineN, V65_LINE_N);  // v3.65 RZ365A
+    if (over || g_ol4Full || g_wtLineFull)
+        LogAnomaly("options", "layout: %d page(s) over %d rows, %d text(s) over the block, %d weight line(s) over theirs", over, OL_MAX_ROWS,
+                   g_ol4Full, g_wtLineFull);  // v3.65 RZ365A: + the weight lines
 }
 
 // ---------------------------------------------------------------- the line at every Options opening (ResetPages, verbose)
 static void OlOpenLog(void)
 {
     static LONG s_q;
-    char s[1400];
+    char s[2600];  // v3.65 RZ365A: 1400 -> 2600 (38 pages, ~60 characters each)
     int lp, n = 0;
     if (!g_olOn || !LogQuota(&s_q, 200)) return;
     s[0] = 0;

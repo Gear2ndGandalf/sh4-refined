@@ -27,7 +27,7 @@
 
 #define LK_DN 9  // v3.58 PV358: the grey lines (one per dependent row; was 8: + Filter Strength, V53 + 552 was free)
 enum { LK_T0 = 512, LK_R0 = LK_T0 + 24, LK_D0 = LK_R0 + 8, LK_END = LK_D0 + LK_DN };  // MSG_V53 + 512 .. 575 (BRIEF_COMMON: w3's)
-typedef char LkIdsFit[LK_END <= 576 && LP_MAX <= 24 && LKR_N <= 8 ? 1 : -1];
+typedef char LkIdsFit[LK_END <= 576 && LP_MAX - 22 <= 16 && LKR_N <= 8 ? 1 : -1];  // v3.65 RZ365A: pages 0 .. 21's titles here (LK_T0 + lp), 22 .. 37's in MSG_V65 + 0 .. 15 (was LP_MAX <= 24)
 typedef char LkBlockFit[MSG_V53 + 576 == MSG_V54 ? 1 : -1];  // the block before v3.54's  // v3.54 OL34
 
 #define LK_STRIP_Y 68         // the strip's top: the title is font 0 at y 36 (0x5259C3), row 0 at y 96
@@ -41,24 +41,33 @@ typedef char LkBlockFit[MSG_V53 + 576 == MSG_V54 ? 1 : -1];  // the block before
 #define LK_COL_LINE 0x404060u // the underline: the cursor's red (the label colour 0x80404060 at 0x525A2A)
 
 static int g_lkOn;
-static BYTE g_lkTitle[24][LK_TXT + 8];   // "Parent > Page" of each hidden page (LK_T0 + lp)
-static DWORD g_lkTitleShown[24];         // the title id each page shows (LoadSlot)
+static BYTE g_lkTitle[LP_MAX][LK_TXT + 8];   // "Parent > Page" of each hidden page (LkTitleId)  // v3.65 RZ365A: [LP_MAX] (was 24)
+static DWORD g_lkTitleShown[LP_MAX];         // the title id each page shows (LoadSlot)  // v3.65 RZ365A: [LP_MAX]
 static BYTE g_lkReason[LKR_N][LK_TXT];   // LK_R0 + r
 static BYTE g_lkDesc[LK_DN][768];        // LK_D0 + k: reason + the row's own description  // v3.58 PV358: LK_DN (was 8)
 static BYTE g_lkEmpty[4] = { 0x00, 0x80, 0xFF, 0xFF };
 static DWORD g_lkNoVal[2] = { 0, 0 };    // a folder row's value table (id 0: nothing drawn)
 static BYTE g_lkStrip[LP_N][LK_TXT];     // the strip's names (rebuilt as each Options opening first draws)
 static int g_lkStripOk;
-static int g_lkLogged[24], g_lkLastLp = -1, g_lkStable;  // the glyph lines
+static int g_lkLogged[LP_MAX], g_lkLastLp = -1, g_lkStable;  // the glyph lines  // v3.65 RZ365A: [LP_MAX]
 // v3.55 OL56 (R6): the strip's names as last drawn at rest on the page shown (the click's boxes); -1 = none this opening
 static float g_lkHitX[LP_N], g_lkHitW[LP_N], g_lkHitY, g_lkHitH;
 static int g_lkHitLp = -1;
 static volatile LONG g_lkStripGo = -1;  // the top page a click asked for (PageKeyFade takes it)
 
+// v3.65 RZ365A: the v3.65 rows' grey line (the cursor row's: only its description is drawn), MSG_V65 + V65_GREY
+static BYTE g_lkGrey65[768];
+// v3.65 RZ365A: a page's "Parent > Page" id: pages 0 .. 21 in the V53 block (LK_T0 + lp), 22 .. 37 in MSG_V65 + 0 .. 15
+static DWORD LkTitleId(int lp) { return lp < 22 ? MSG_V53 + LK_T0 + lp : MSG_V65 + V65_TITLE0 + (lp - 22); }
 static const BYTE *LkText(int id)
 {
     const int i = id - MSG_V53;
-    if (i >= LK_T0 && i < LK_T0 + 24) return g_lkTitle[i - LK_T0][0] == 0x00 && g_lkTitle[i - LK_T0][1] == 0x80 ? g_lkTitle[i - LK_T0] : g_lkEmpty;
+    if (id >= MSG_V65 + V65_TITLE0 && id < MSG_V65 + V65_TITLE0 + (LP_MAX - 22)) {  // v3.65 RZ365A: pages 22 .. 37
+        const BYTE *t = g_lkTitle[22 + id - (MSG_V65 + V65_TITLE0)];
+        return t[0] == 0x00 && t[1] == 0x80 ? t : g_lkEmpty;
+    }
+    if (id == MSG_V65 + V65_GREY) return g_lkGrey65[0] == 0x00 && g_lkGrey65[1] == 0x80 ? g_lkGrey65 : g_lkEmpty;  // v3.65 RZ365A
+    if (i >= LK_T0 && i < LK_T0 + 22) return g_lkTitle[i - LK_T0][0] == 0x00 && g_lkTitle[i - LK_T0][1] == 0x80 ? g_lkTitle[i - LK_T0] : g_lkEmpty;  // v3.65 RZ365A: 22 (was 24: 22 and 23 are V65's)
     if (i >= LK_R0 && i < LK_R0 + LKR_N) return g_lkReason[i - LK_R0];
     if (i >= LK_D0 && i < LK_D0 + LK_DN) return g_lkDesc[i - LK_D0][0] == 0x00 && g_lkDesc[i - LK_D0][1] == 0x80 ? g_lkDesc[i - LK_D0] : g_lkEmpty;  // v3.58 PV358: LK_DN
     return g_lkEmpty;
@@ -150,7 +159,7 @@ static DWORD LkTitleFor(int lp)
                     LkEncode(b, sizeof b, crumb);
                     if ((float)LK_TITLE_X + LkTextW(b, 0, LkSpacing()) <= LK_TITLE_RIGHT) {
                         memcpy(g_lkTitle[lp], b, sizeof b);
-                        id = MSG_V53 + LK_T0 + lp;
+                        id = LkTitleId(lp);  // v3.65 RZ365A (was MSG_V53 + LK_T0 + lp)
                     } else {
                         static LONG s_q;
                         if (LogQuota(&s_q, 8)) LogV("options look: page %d: \"%s\" runs into the page arrow: its own title", lp, crumb);
@@ -251,12 +260,14 @@ static int LkDepOfRow(int page, int row)  // -1 = not a dependent row (or not de
         if (r[0] == (DWORD)(ULONG_PTR)kLkThunkIn[k]) return k;
     return -1;
 }
+static int Lk65RowGrey(int page, int row);  // v3.65 RZ365A: below
 // RowLabelC / RowValueC: the row being drawn is a dependent row whose switch is off
 static int LkRowGrey(int slot, int row)
 {
     int k;
     if (!g_lkOn || (unsigned)slot >= 3) return 0;
     if (SkLkGrey(g_slotPage[slot], row)) return 1;  // v3.62 SK362: Spirit Duration / Cooldown while Spirit Key is Off (spiritkey.inc)
+    if (Lk65RowGrey(g_slotPage[slot], row)) return 1;  // v3.65 RZ365A: Include Room / the Types folders / Supply Weights, the weight rows
     k = LkDepOfRow(g_slotPage[slot], row);
     return k >= 0 && !LkRuleOn(kLkRule[k]);
 }
@@ -269,6 +280,94 @@ static int LkCamRowGrey(int r)
     return -1;
 }
 static const BYTE *LkCamReason(int rule) { return (unsigned)rule < LKR_N ? g_lkReason[rule] : g_lkEmpty; }
+
+// ---------------------------------------------------------------- v3.65 RZ365A: the Randomizer round's greys (DESIGN 8)
+// The grey line of a v3.65 row: the reason, then the row's own line (LkComposeLine: one line of at most 52 characters that
+// fits descfit's drawn line), in one buffer: only the cursor row's description is drawn. 0 = the reason's own id (fallback)
+static int LkGrey65(const char *reason, DWORD own, int fallback)
+{
+    char o[LK_TXT * 4], d[LK_TXT];
+    int mx = LK_DESC_MAX, n, tries;
+    o[0] = 0;
+    __try {
+        if (own) LkDecode(LkMsg(own), o, sizeof o);
+        for (tries = 0; tries < 8; ++tries) {  // (as LkComposeId: each pass drops at least the last sentence)
+            n = LkComposeLine(reason, o, mx, d, sizeof d);
+            if (!LkEncode(g_lkGrey65, (int)sizeof g_lkGrey65, d)) break;
+            if (LkTextW(g_lkGrey65, 1, LkSpacing()) <= DESC_RIGHT - DESC_X || n <= (int)strlen(reason)) return MSG_V65 + V65_GREY;
+            mx = n - 1;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return fallback;
+}
+// layout_data.py's v3.65 DEPS (L365-1, L365-4): Include Room and Item Types > with Items Off, Enemy Types > with Enemies Off,
+// Supply Weights > with Supply Drops Off. Known by their input (W-R's Include Room record; the folders' OlOpen thunks), thunked
+// as LkDecorate does the older rows: inert while grey (a press buzzes; the value is kept), the reason first in the line
+static int __cdecl OlOpen23(BYTE *c, int k);  // layout.inc: Items > Supply Weights
+static int __cdecl OlOpen24(BYTE *c, int k);  // Randomizer > Item Types
+static int __cdecl OlOpen26(BYTE *c, int k);  // Randomizer > Enemy Types
+static int WtRowGrey(int arg);         // wtrows.inc (included by layout.inc, after this file)
+static void WtRowsFrame(int lp);       // wtrows.inc: once a frame, row 0 of the page shown
+static void WtLeave(void);             // wtrows.inc: settle a weight edit (a new Options opening)
+enum { LK65_INCL, LK65_ITYPES, LK65_ETYPES, LK65_SWEIGHTS, LK65_N };
+static const LkInFn kLk65OwnIn[LK65_N] = { RzInR302, OlOpen24, OlOpen26, OlOpen23 };
+static const int kLk65Why[LK65_N] = { WTW_ITEMS_OFF, WTW_ITEMS_OFF, WTW_ENEMIES_OFF, WTW_SUPPLY_OFF };  // weights_sim.h's reasons
+static const char *const kLk65Reason[LK65_N] = { OLW_WTW_ITEMS_OFF, OLW_WTW_ITEMS_OFF, OLW_WTW_ENEMIES_OFF, OLW_WTW_SUPPLY_OFF };
+static DWORD g_lk65OwnDesc[LK65_N];
+static LONG g_lk65Q[LK65_N];
+static int Lk65On(int k)  // 1 = the row's switch is on (the row is live)
+{
+    switch (k) {
+    case LK65_INCL: case LK65_ITYPES: return RzGetItems() != 0;  // Items: Same World / All Worlds (row 0 = Off)
+    case LK65_ETYPES: return RmGetMon() != 0;                    // Enemies: Same World / All Worlds (row 0 = Off)
+    case LK65_SWEIGHTS: return g_gp[GP_DROP] != 0;               // Supply Drops: Rare / Normal / Abundant
+    }
+    return 1;
+}
+static int Lk65In(int k, BYTE *cfg, int count)
+{
+    if (g_lkOn && !Lk65On(k)) {
+        const int press = k == LK65_INCL ? ((Fn2)0x4F84A0)(0, 0x11) || (((Fn1)0x5542C0)(0) & 0x0C)  // Enter, Left / Right
+                                         : FcClickOk();  // a folder: Enter, or a click on the row (menuclick.inc)
+        if (press) {
+            ((Fn1)0x56CC40)(0x9C44);  // the buzzer (as a grey camera row, layout.inc OlCamIn)
+            if (LogQuota(&g_lk65Q[k], 3)) LogV("options look: v3.65 row %d is grey (%s): the key did nothing", k, kLk65Reason[k]);
+        }
+        return 0;
+    }
+    return kLk65OwnIn[k](cfg, count);
+}
+static int Lk65Desc(int k)
+{
+    const DWORD own = g_lk65OwnDesc[k];
+    const int id = own ? ((LkDescFn)(ULONG_PTR)own)() : 0;
+    if (!g_lkOn || Lk65On(k)) return id;
+    return LkGrey65(kLk65Reason[k], (DWORD)id, MSG_V65 + V65_WHY0 + kLk65Why[k] - 1);
+}
+#define LK65_THUNK(k) \
+    static int __cdecl Lk65In##k(BYTE *c, int n) { return Lk65In(k, c, n); } \
+    static int __cdecl Lk65Ds##k(void) { return Lk65Desc(k); }
+LK65_THUNK(0) LK65_THUNK(1) LK65_THUNK(2) LK65_THUNK(3)
+static const LkInFn kLk65ThunkIn[LK65_N] = { Lk65In0, Lk65In1, Lk65In2, Lk65In3 };
+static const LkDescFn kLk65ThunkDesc[LK65_N] = { Lk65Ds0, Lk65Ds1, Lk65Ds2, Lk65Ds3 };
+static int Lk65OfRow(int page, int row)  // -1 = not one of them (or not decorated)
+{
+    const DWORD *r;
+    int k;
+    if ((unsigned)page >= LP_MAX || !g_lpTable[page] || (unsigned)row >= (unsigned)g_lpCount[page]) return -1;
+    r = g_lpTable[page] + 7 * row;
+    for (k = 0; k < LK65_N; ++k)
+        if (r[0] == (DWORD)(ULONG_PTR)kLk65ThunkIn[k]) return k;
+    return -1;
+}
+static int Lk65RowGrey(int page, int row)  // LkRowGrey: a v3.65 DEPS row whose switch is off, or a grey weight row
+{
+    int op, orow, arg;
+    const int k = Lk65OfRow(page, row);
+    if (k >= 0) return !Lk65On(k);
+    return OlRowAt(page, row, &op, &orow, &arg) == OLK_WEIGHT && WtRowGrey(arg);
+}
 
 // ---------------------------------------------------------------- the records of a page (LoadSlot, ResetPages)
 static int LkStockTable(const DWORD *t) { return (ULONG_PTR)t >= 0x654000 && (ULONG_PTR)t < 0x656000; }  // the exe's row tables (0x654CC0 / D88 / E50)
@@ -296,9 +395,17 @@ static void LkDecorate(int lp)
             }
             if (r[0] == (DWORD)(ULONG_PTR)kLkThunkIn[k]) ++deps;
         }
+        for (k = 0; k < LK65_N; ++k) {  // v3.65 RZ365A: the v3.65 DEPS rows, the same way
+            if (r[0] == (DWORD)(ULONG_PTR)kLk65OwnIn[k]) {
+                g_lk65OwnDesc[k] = r[6] == (DWORD)(ULONG_PTR)kLk65ThunkDesc[k] ? g_lk65OwnDesc[k] : r[6];
+                r[0] = (DWORD)(ULONG_PTR)kLk65ThunkIn[k];
+                r[6] = (DWORD)(ULONG_PTR)kLk65ThunkDesc[k];
+            }
+            if (r[0] == (DWORD)(ULONG_PTR)kLk65ThunkIn[k]) ++deps;
+        }
     }
     {
-        static int s_seen[24];
+        static int s_seen[LP_MAX];  // v3.65 RZ365A: [LP_MAX] (was 24)
         if (!s_seen[lp] && (folders || deps)) {
             s_seen[lp] = 1;
             LogV("options look: page %d: %d folder row(s) with the triangle, %d row(s) greyed while their switch is off", lp, folders, deps);
@@ -371,6 +478,14 @@ static void LkGlyphNote(int measured);
 static void LkRowDraw(int row, int slot, const BYTE *obj, int xoff)
 {
     int page;
+    if (row == 0 && xoff == 0 && (unsigned)slot < 3 && slot == *(volatile int *)0x1091B1C) {  // v3.65 RZ365A: once a frame, the page shown
+        __try {
+            WtRowsFrame(g_slotPage[slot]);  // (also with [Options] Look=0: the weight rows' settle and the hold's fallback)
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            static LONG s_f;
+            if (LogQuota(&s_f, 3)) LogAnomaly("options", "the weight rows' frame step faulted (page %d)", g_slotPage[slot]);
+        }
+    }
     if (!g_lkOn || (unsigned)slot >= 3 || !obj) return;
     page = g_slotPage[slot];
     if ((unsigned)page >= LP_MAX || !g_lpTable[page] || (unsigned)row >= (unsigned)g_lpCount[page]) return;
@@ -493,6 +608,7 @@ static void LkReset(void)  // ResetPages (523E4B): a new Options opening
     InterlockedExchange(&g_lkStripGo, -1);
     g_lkLastLp = -1, g_lkStable = 0;
     for (p = 0; p < 3; ++p) g_lkTitleShown[p] = g_lpTitle[p];  // the stock pages in their own slots (no LoadSlot)
+    WtLeave();  // v3.65 RZ365A: a weight edit left open by the last opening settles (W-R writes it)
 }
 static void LkInstall(void)  // InstallPages, after the pages are in
 {

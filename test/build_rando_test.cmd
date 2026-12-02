@@ -5,5 +5,5 @@ setlocal
 call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars32.bat" >nul || exit /b 1
 cd /d "%~dp0"
 if not exist out mkdir out
-cl /nologo /O2 /MT /W3 rando_sim_test.c /Fo"out\\" /Fe"out\rando_sim_test.exe" || exit /b 1
+cl /nologo /O2 /MT /W3 rando_sim_test.c rando_v364_ref.c /Fo"out\\" /Fe"out\rando_sim_test.exe" || exit /b 1
 out\rando_sim_test.exe %1

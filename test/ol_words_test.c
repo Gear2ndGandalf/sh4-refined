@@ -20,6 +20,8 @@
 #include "../src/menuwide_sim.h"  // v3.62 MERGE: kMwSidesIni / MwSidesParse ([Window] MenuSides, written by Wide Sides)
 #include "../src/ws_sim.h"       // v3.61 WS361: kWsCutIni / WsCutParse (the [Window] CutsceneView words)  // v3.62 WS362: + kWsSidesIni / WsSidesParse
 #include "../src/spiritkey_sim.h"  // v3.62 SK362: kSkDurIni / kSkCoolIni (the [Gameplay] SpiritDuration / SpiritCooldown words)
+#include "../src/look_sim.h"       // v3.65 RZ365A: LkComposeLine (the v3.65 grey lines: a reason, then the row's line)
+#include "../src/weights_sim.h"    // v3.65 RZ365A: WTW_* (the grey reasons' order), WT_ARG_N
 
 static int g_fail, g_n;
 #define CHECK(c, ...) do { ++g_n; if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -326,12 +328,52 @@ static void TestComposed(void)
     printf("composed lines checked\n");
 }
 
+// v3.65 RZ365A (DESIGN 8): the grey reasons are DESIGN 8's words in weights_sim.h's WTW_* order (wtrows.inc kWtWhyWords, ids
+// MSG_V65 + 16 + why - 1); every reason composed with every weight row's line and every v3.65 DEPS row's line keeps the reason
+// whole, one line of 52 at most (look.inc LkGrey65 also checks the drawn width); the weight rows' lines and labels fit
+// wtrows.inc's buffers; the seed line with a ten-digit seed fits one line
+static void TestV365(void)
+{
+    static const char *const kWhy[WTW_N] = { "", OLW_WTW_ITEMS_OFF, OLW_WTW_ENEMIES_OFF, OLW_WTW_SUPPLY_OFF, OLW_WTW_OWNED,
+        OLW_WTW_NEVER_LOOSE, OLW_WTW_NEVER_DROPS, OLW_WTW_NEED_PISTOL, OLW_WTW_NEED_REVOLVER, OLW_WTW_CRASH_GUARD, OLW_WTW_ONE_ON,
+        OLW_WTW_ONE_WEAPON, OLW_WTW_NO_ROOM, OLW_WTW_WORLD, OLW_WTW_NOT_LOADED };
+    static const char *const kDesign8[13] = { "", "Needs Items on.", "Needs Enemies on.", "Needs Supply Drops on.", "Already yours.",
+        "Never found lying around.", "Never drops.", "Drops once you own the pistol.", "Drops once you own the revolver.",  // v3.65 FIX3 F8 / N4
+        "Needs the Gum Head crash fix.", "At least one must stay above 0 %.", "Out in One Weapon games.", "Not placed anywhere yet." };
+    typedef struct { int arg; const char *page, *name, *line, *sect, *key; } WRow;
+#define WR_X(a, p, n, d, sc, k) { a, p, n, d, sc, k },
+    static const WRow kW[] = { OL_PLAN_WROWS(WR_X) };
+#undef WR_X
+    static const char *const kDeps[] = { OLW_RANDO_INCLUDE_ROOM_VD_OFF, OLW_RANDO_INCLUDE_ROOM_VD_ON, OLW_RANDO_ITEM_TYPES_D,
+                                         OLW_RANDO_ENEMY_TYPES_D, OLW_ITEMS_SUPPLY_WEIGHTS_D };
+    const int nw = (int)(sizeof kW / sizeof kW[0]);
+    int w, i, worst = 0;
+    char o[160];  // v3.65 FIX3 E1
+    CHECK(WTW_N == 15, "weights_sim.h has %d grey reasons (15 with WTW_NONE)", WTW_N);
+    for (w = 1; w < 13; ++w) CHECK(!strcmp(kWhy[w], kDesign8[w]), "reason %d is DESIGN 8's \"%s\" (has \"%s\")", w, kDesign8[w], kWhy[w]);
+    CHECK(nw == WT_ARG_N, "%d weight rows", nw);
+    for (w = 1; w < WTW_N; ++w) {
+        for (i = 0; i < nw + 5; ++i) {
+            const char *own = i < nw ? kW[i].line : kDeps[i - nw];
+            const int n = LkComposeLine(kWhy[w], own, LK_DESC_MAX, o, sizeof o);
+            CHECK(n == (int)strlen(o) && n <= LK_DESC_MAX && !strncmp(o, kWhy[w], strlen(kWhy[w])),
+                  "reason %d + \"%s\": \"%s\" (%d)", w, own, o, n);
+            if (n > worst) worst = n;
+        }
+    }
+    for (i = 0; i < nw; ++i) CHECK(strlen(kW[i].line) + 4 <= 80 && strlen(kW[i].name) + 4 <= 40,
+                                   "%s / %s: its line and label fit wtrows.inc's buffers", kW[i].page, kW[i].name);
+    // v3.65 FIX3 E1: OLW_RZ_SEED_LINE is gone (the code builds "Seed n, new each New Game" itself)
+    printf("v3.65: %d reasons x %d lines composed, the longest %d\n", WTW_N - 1, nw + 5, worst);
+}
+
 int main(void)
 {
     TestLimits();
     TestMaps();
     TestIniWords();  // v3.57 OLP1
     TestComposed();
+    TestV365();  // v3.65 RZ365A
     printf("%s: %d of %d checks passed\n", g_fail ? "FAILED" : "OK", g_n - g_fail, g_n);
     return g_fail ? 1 : 0;
 }

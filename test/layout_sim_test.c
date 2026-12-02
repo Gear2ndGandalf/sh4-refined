@@ -16,12 +16,18 @@
 // 4. v3.55 OL56, exact: with StockMoves=1 every live page IS its plan page (the same rows in the same order, the same kinds,
 //    each folder opening the plan's page, Back / Exit last); with StockMoves=0 every page is v3.54's interim page (the
 //    table below, from staging/v354_layout/PLAN.md "The pages").
+// 5. v3.65 RZ365A (V365_LAYOUT.md L365-0 .. L365-7, staging/v365_rando/DESIGN.md sections 8 and 10): LP_MAX 38 (ids 22 .. 37,
+//    each id's slot apart from its parent's, the group pages the fourth level), the plan's totals (38 pages, 287 rows),
+//    Monsters 11 rows (the page maximum), Combat 8, Items 8, Randomizer 10; every weight row's arg (weights_sim.h WT_ARG_*)
+//    once, its ini key the entry's (WtKey), Supply Weights' labels the Item Types' ones (they share the label ids); the
+//    action rows (Roll Now, both Roll Weights) and both One Weapon Mode rows placed once; the pool, the fixed lines.
 // Usage: out\layout_sim_test.exe
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "../src/layout_sim.h"
+#include "../src/weights_sim.h"  // v3.65 RZ365A: WT_ARG_*, WtArgList, WtKey (the weight rows' args)
 
 static int g_fail, g_n;
 #define CHECK(c, ...) do { ++g_n; if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -37,7 +43,7 @@ static const char *const kPlanTop[] = { OL_PLAN_TOP(PT_X) };
 #define NPP ((int)(sizeof kPlanPages / sizeof kPlanPages[0]))
 #define NPR ((int)(sizeof kPlanRows / sizeof kPlanRows[0]))
 #define NPT ((int)(sizeof kPlanTop / sizeof kPlanTop[0]))
-#define OL_POOL 192  // v3.55 OL56: layout.inc's texts: MSG_V54 + 0 .. 127 and MSG_V55 + 0 .. 63 (one pool)
+#define OL_POOL 256  // v3.55 OL56: layout.inc's texts: MSG_V54 + 0 .. 127 and MSG_V55 + 0 .. 63 (one pool)  // v3.65 RZ365A: + MSG_V65 + 256 .. 319 (192 -> 256)
 
 static int PlanPageIx(const char *id)
 {
@@ -78,7 +84,7 @@ static int Renamed(int moves, const char *pp, const char *pn, const char *now)
 static void TestTree(int moves)
 {
     int lp, top, i;
-    CHECK(LP_N == 6 && LP_N % 3 != 1 && LP_MAX == 22, "the cycle: LP_N %d, LP_MAX %d", LP_N, LP_MAX);
+    CHECK(LP_N == 6 && LP_N % 3 != 1 && LP_MAX == 38, "the cycle: LP_N %d, LP_MAX %d", LP_N, LP_MAX);  // v3.65 RZ365A: 38 (was 22)
     CHECK(NPT == LP_N, "the plan's cycle has %d pages", NPT);
     for (top = 0; top < LP_N && top < NPT; ++top) {
         CHECK(kOlPage[top].parent == -1 && kOlPage[top].plan && !strcmp(kOlPage[top].plan, kPlanTop[top]),
@@ -89,7 +95,12 @@ static void TestTree(int moves)
         static const struct { int id; const char *plan; int parent; } kIds[] = {
             { 6, "subtitles", 2 }, { 7, "pause", 2 }, { 8, "grain", 4 }, { 9, "shadows", 4 }, { 10, "player", 5 }, { 11, "camera", 1 },
             { 12, "room302", 1 }, { 13, "combat", 5 }, { 14, "dof", 4 } /* v3.58 PV358 */, { 15, "enemies", 5 }, { 16, "items", 5 }, { 18, "powers", 5 }, { 19, "rando", 5 },
-            { 21, "steering", 11 }, { 17, "henrybody", 12 } /* v3.62 HY362 */, { 20, "spiritkey", 18 } /* v3.64 OL364 */ };
+            { 21, "steering", 11 }, { 17, "henrybody", 12 } /* v3.62 HY362 */, { 20, "spiritkey", 18 } /* v3.64 OL364 */,
+            // v3.65 RZ365A: V365_LAYOUT.md L365-0's table
+            { 24, "it", 19 }, { 22, "it_supplies", 24 }, { 25, "it_melee", 24 }, { 29, "it_longclubs", 24 }, { 32, "it_shortclubs", 24 },
+            { 35, "it_others", 24 }, { 26, "enemytypes", 19 }, { 31, "et_monsters", 26 }, { 37, "et_victims", 26 }, { 34, "et_ghosts", 26 },
+            { 23, "sw", 16 }, { 27, "sw_supplies", 23 }, { 30, "sw_melee", 23 }, { 33, "sw_longclubs", 23 }, { 36, "sw_shortclubs", 23 },
+            { 28, "sw_others", 23 } };
         for (i = 0; i < (int)(sizeof kIds / sizeof kIds[0]); ++i)
             CHECK(kOlPage[kIds[i].id].plan && !strcmp(kOlPage[kIds[i].id].plan, kIds[i].plan) && kOlPage[kIds[i].id].parent == kIds[i].parent,
                   "page %d is %s under %d (PLAN section 6)", kIds[i].id, kIds[i].plan, kIds[i].parent);
@@ -122,7 +133,7 @@ static void TestTree(int moves)
             if (OlOpensKind(d->kind) && d->arg == lp) ++opens;
         CHECK(opens == 1, "moves %d: page %d: %d row(s) of page %d open it", moves, lp, opens, par);
         while (p >= LP_N && depth < 8) p = kOlPage[p].parent, ++depth;
-        CHECK(p >= 0 && p < LP_N && depth <= 3 && OlTopOf(lp) == p, "page %d reaches top page %d in %d level(s)", lp, p, depth);
+        CHECK(p >= 0 && p < LP_N && depth <= 3 && OlTopOf(lp) == p, "page %d reaches top page %d in %d level(s)", lp, p, depth);  // v3.65 RZ365A: the group pages are 3 hops down
         CHECK(kPlanPages[PlanPageIx(kOlPage[lp].plan)].parent && LiveOfPlan(kPlanPages[PlanPageIx(kOlPage[lp].plan)].parent) == par,
               "page %d's parent %d is the plan's (%s)", lp, par, kPlanPages[PlanPageIx(kOlPage[lp].plan)].parent);
     }
@@ -152,10 +163,10 @@ static void TestRows(int moves)
         n = OlRowCount(kOlPage[lp].rows, moves);
         CHECK(n >= 2 && n <= OL_MAX_ROWS && n < OL_ROWS, "moves %d: page %d (%s): %d rows", moves, lp, kOlPage[lp].title, n);
         if (moves)  // v3.55 OL56: PLAN section 5's counts (10 rows at most: pitch 26)  // v3.58 PV358: Effects 11 (the session's decision)
-            CHECK(n <= 10 || ((lp == LP_EFFECTS || lp == LP_DISPLAY) && n == OL_MAX_ROWS),  // v3.63.3 HW3633: Interface back to 10 (HUD Width hidden)  // v3.62 WS362: + Display 11 (Cut-scene Sides; the pitch Effects' 11 already uses)  // v3.63 HW363: + Interface 11 (HUD Width)
+            CHECK(n <= 10 || ((lp == LP_EFFECTS || lp == LP_DISPLAY || lp == LP_ET_MONSTERS /* v3.65 RZ365A: L365-3 */) && n == OL_MAX_ROWS),  // v3.63.3 HW3633: Interface back to 10 (HUD Width hidden)  // v3.62 WS362: + Display 11 (Cut-scene Sides; the pitch Effects' 11 already uses)  // v3.63 HW363: + Interface 11 (HUD Width)
                   "moves 1: page %d (%s): %d rows (the plan's ceiling is 10; Effects and Display 11)", lp, kOlPage[lp].title, n);
         else
-            CHECK(n <= 10 || lp == LP_DISPLAY || lp == LP_INTERFACE || lp == LP_EFFECTS,  // v3.63.3 HW3633: Menus back to 10 (HUD Width hidden)  // v3.63 HW363: + Menus (HUD Width, the Interface fallback)
+            CHECK(n <= 10 || lp == LP_DISPLAY || lp == LP_INTERFACE || lp == LP_EFFECTS || lp == LP_ET_MONSTERS /* v3.65 RZ365A */,  // v3.63.3 HW3633: Menus back to 10 (HUD Width hidden)  // v3.63 HW363: + Menus (HUD Width, the Interface fallback)
                   "moves 0: page %d: 11 rows only where PLAN section 4's fallbacks put them (Display, Interface, Effects)", lp);
         CHECK(OlLastRowEnd(n) <= 360, "page %d: the last row ends at y %d (the description starts at 360)", lp, OlLastRowEnd(n));
         for (r = 0; r < n; ++r) {
@@ -179,6 +190,10 @@ static void TestRows(int moves)
             if (d->kind == OLK_VALUE || d->kind == OLK_SCREEN || d->kind == OLK_COMBO || d->kind == OLK_CAMSW)
                 CHECK(d->src > OLS_NONE && d->src < OLS_N, "page %d row %d: a copied row has a source", lp, r);
             if (d->kind == OLK_CAM) CHECK(d->arg > OL_CAM_ENABLE && d->arg < OL_CAM_N, "page %d row %d: a camera setting", lp, r);
+            if (d->kind == OLK_ACTION)  // v3.65 RZ365A: an action row has its words and its input's source
+                CHECK(d->label && d->desc && d->src > OLS_NONE && d->src < OLS_N, "page %d row %d: an action row's words and source", lp, r);
+            if (d->kind == OLK_WEIGHT)  // v3.65 RZ365A: a weight row: its arg, its line; no source, no label of the pool
+                CHECK(d->arg < WT_ARG_N && d->desc && d->pn && !d->label && d->src == OLS_NONE, "page %d row %d: a weight row", lp, r);
             CHECK(d->mode <= OLM_STOCK, "page %d row %d: a mode", lp, r);
         }
     }
@@ -217,7 +232,7 @@ static int FixLines(void)
             if (!kOlPage[lp].rows) continue;
             for (r = 0; (d = ROW(lp, r)) != 0; ++r) {
                 int dup = 0;
-                if (!d->desc || d->kind == OLK_CAM) continue;  // (a camera row's line goes through Ol4Add alone)
+                if (!d->desc || d->kind == OLK_CAM || d->kind == OLK_WEIGHT) continue;  // (a camera row's line goes through Ol4Add alone; v3.65 RZ365A: a weight row's has its own id)
                 for (i = 0; i < n; ++i) dup |= !strcmp(seen[i], d->desc);
                 if (!dup && n < 64) seen[n++] = d->desc;
             }
@@ -263,6 +278,9 @@ static void TestPlacement(int moves)
                                                     moves, lp, r, pn);
                     if (d->kind == OLK_VALUE || d->kind == OLK_CAM || d->kind == OLK_CAMSW)
                         CHECK(pk == 'v' || pk == 'b' || pk == 'a' || pk == 'i', "page %d row %d (%s): a value row where the plan has one (%c)", lp, r, pn, pk);
+                    if (d->kind == OLK_WEIGHT) CHECK(pk == 'v', "page %d row %d (%s): a weight row where the plan has a value (%c)", lp, r, pn, pk);  // v3.65 RZ365A
+                    if (d->kind == OLK_ACTION)  // v3.65 RZ365A
+                        CHECK(pk == 'a' && d->label && !strcmp(d->label, pn), "page %d row %d (%s): an action row where the plan has one (%c)", lp, r, pn, pk);
                     if (d->kind == OLK_FOLDER || d->kind == OLK_CAM)  // a new row's own label: the plan's word (or a listed rename)
                         CHECK(d->label && (!strcmp(d->label, pn) || Renamed(moves, pp, pn, d->label)), "moves %d: page %d row %d: label \"%s\" for %s",
                               moves, lp, r, d->label ? d->label : "-", pn);
@@ -280,7 +298,7 @@ static void TestPlacement(int moves)
 static int TestTitles(int moves)
 {
     int lp, texts = 0, i;
-    const char *seen[220];
+    const char *seen[300];  // v3.65 RZ365A: 220 -> 300
     for (lp = 0; lp < LP_MAX; ++lp) {
         const int ix = PlanPageIx(kOlPage[lp].plan);
         const char *title = OlTitle(lp, moves);
@@ -302,11 +320,12 @@ static int TestTitles(int moves)
             const char *s2[2];
             int k;
             s2[0] = d->label, s2[1] = d->desc;
+            if (d->kind == OLK_WEIGHT) continue;  // v3.65 RZ365A: a weight row's label and line have MSG_V65 ids of their own (wtrows.inc)
             for (k = 0; k < 2; ++k) {
                 int dup = 0;
                 if (!s2[k]) continue;
                 for (i = 0; i < texts; ++i) dup |= !strcmp(seen[i], s2[k]);
-                if (!dup && texts < 210) seen[texts++] = s2[k];
+                if (!dup && texts < 290) seen[texts++] = s2[k];  // v3.65 RZ365A: 210 -> 290
             }
         }
     }
@@ -336,7 +355,8 @@ static void TestExactPlan(void)
                   d && d->pn ? d->pn : "-");
             if (d) {
                 const int kindOk = pk == 'f' ? d->kind == OLK_FOLDER : pk == 's' ? d->kind == OLK_SCREEN :
-                                   (d->kind == OLK_VALUE || d->kind == OLK_CAM || d->kind == OLK_CAMSW);
+                                   pk == 'a' ? d->kind == OLK_ACTION :  // v3.65 RZ365A
+                                   (d->kind == OLK_VALUE || d->kind == OLK_CAM || d->kind == OLK_CAMSW || d->kind == OLK_WEIGHT);
                 CHECK(kindOk, "exact: %s row %d (%s): kind %d for the plan's '%c'", kPlanPages[p].id, r, kPlanRows[i].name, d->kind, pk);
                 if (pk == 'f')
                     CHECK(d->arg < LP_MAX && kOlPage[d->arg].plan && !strcmp(kOlPage[d->arg].plan, kPlanRows[i].opens),
@@ -380,14 +400,44 @@ static const Interim54 kV354[] = {
     { LP_SHADOWS, { "shadows/Edge", "shadows/Darkness", "+" } },
     { LP_GAMEPLAY, { "gameplay/Player", "gameplay/Combat", "gameplay/Items", "gameplay/Enemies", "gameplay/Powers", "gameplay/Randomizer", "+" } },
     { LP_PLAYER, { "player/Move Speed", "player/Regeneration", "player/Grab Escape", "player/No Clip", "+" } },  // v3.64 OL364: - Medallion (OA1-4)
-    { LP_COMBAT, { "combat/One-Hit Kill", "combat/Dark Pact", "combat/Quick Charge", "combat/Life Steal", "combat/Ammo Saver", "combat/Lock-On Walk", "+" } },  // v3.59 CT359: + Lock-On Walk
-    { LP_ITEMS, { "items/Item Shine", "items/Toolbelt", "items/Item Stacks", "items/Supply Drops", "items/Medallion", "+" } },  // v3.64 OL364: + Medallion (OA1-4)
+    { LP_COMBAT, { "combat/One-Hit Kill", "combat/Dark Pact", "combat/Quick Charge", "combat/Life Steal", "combat/Ammo Saver",
+                   "combat/Unbreakable" /* v3.65 RZ365A */, "combat/Lock-On Walk", "+" } },  // v3.59 CT359: + Lock-On Walk
+    { LP_ITEMS, { "items/Item Shine", "items/Toolbelt", "items/Item Stacks", "items/Discard Broken" /* v3.65 RZ365A */,
+                  "items/Supply Weights" /* v3.65 RZ365A */, "items/Supply Drops", "items/Medallion", "+" } },  // v3.64 OL364: + Medallion (OA1-4)
     { LP_ENEMIES, { "enemies/Extra Enemies", "enemies/Door Chase", "enemies/Pursuit", "enemies/Enemies Return", "enemies/Reveal Method", "+" } },  // v3.58 MN358: Reveal Method (was Fade In)
     { LP_POWERS, { "powers/Death Presence", "powers/After Shock", "powers/Echo Doubles", "powers/Echo Count", "powers/Ghost Teleport",
                    "powers/Spirit Key", "+" } },  // v3.62 SK362: + the Spirit Vision key's rows  // v3.64 OL364: the folder Spirit Key > (OA1-3)
     { LP_SPIRITKEY, { "spiritkey/Spirit Key", "spiritkey/Duration", "spiritkey/Cooldown", "+" } },  // v3.64 OL364: OA1-3
-    { LP_RANDO, { "rando/Items", "rando/Special Items" /* v3.63.3 SI3633 */, "rando/Room 302 Items", "rando/Enemies", "rando/Spawn Site", "rando/Eileen Outfit",
-                  "rando/Reroll", "+" } },  // v3.57 OLP1: Reroll (was Reroll Visits)  // v3.56 RI356: Specials (was Keep Specials); no Seed / New Seed rows; v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
+    { LP_RANDO, { "rando/Item Types", "rando/Items", "rando/Include Room", "rando/Enemy Types", "rando/Enemies", "rando/Spawn Site",
+                  "rando/Eileen Outfit", "rando/Reroll", "rando/Roll Now", "+" } },  // v3.65 RZ365A: L365-1  // v3.57 OLP1: Reroll (was Reroll Visits)  // v3.56 RI356: no Seed / New Seed rows; v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
+    // v3.65 RZ365A: the new pages are the same in both layouts
+    { LP_IT, { "it/One Weapon Mode", "it/Supplies", "it/Melee", "it/Long Clubs", "it/Short Clubs", "it/Others", "it/Roll Weights", "+" } },
+    { LP_IT_SUPPLIES, { "it_supplies/Nutrition Drink", "it_supplies/Ampoule", "it_supplies/Medical Kit", "it_supplies/Pistol Bullets",
+                        "it_supplies/Revolver Bullets", "it_supplies/Silver Bullets", "it_supplies/Holy Candle", "it_supplies/Saint Medallion",
+                        "it_supplies/Sword of Obedience", "+" } },
+    { LP_IT_MELEE, { "it_melee/Steel Pipe", "it_melee/Cutter Knife", "it_melee/Aluminium Bat", "it_melee/Wine Bottle", "it_melee/Spade",
+                     "it_melee/Rusty Axe", "it_melee/Pickaxe of Despair", "it_melee/Chainsaw", "+" } },
+    { LP_IT_LONG, { "it_longclubs/Driver", "it_longclubs/3-Wood", "it_longclubs/3-Iron", "it_longclubs/4-Iron", "it_longclubs/5-Iron", "+" } },
+    { LP_IT_SHORT, { "it_shortclubs/6-Iron", "it_shortclubs/7-Iron", "it_shortclubs/8-Iron", "it_shortclubs/9-Iron",
+                     "it_shortclubs/Pitching Wedge", "it_shortclubs/Sand Wedge", "it_shortclubs/Putter", "+" } },
+    { LP_IT_OTHERS, { "it_others/Pistol", "it_others/Richard's Revolver", "it_others/Stun Gun", "it_others/Bug Spray", "it_others/Torch", "+" } },
+    { LP_ET, { "enemytypes/Monsters", "enemytypes/Victims", "enemytypes/Story Ghosts", "enemytypes/Roll Weights", "+" } },
+    { LP_ET_MONSTERS, { "et_monsters/Hummer", "et_monsters/Sniffer Dog", "et_monsters/Tough Sniffer Dog", "et_monsters/Twin Victim",
+                        "et_monsters/Tough Twin Victim", "et_monsters/Gum Head", "et_monsters/Thief Gum Head", "et_monsters/Tremer",
+                        "et_monsters/Wheelchair", "et_monsters/Whitestool", "+" } },
+    { LP_ET_VICTIMS, { "et_victims/Victim 01", "et_victims/Victim 04", "et_victims/Victim 10", "et_victims/Victim 12", "et_victims/Victim 13",
+                       "et_victims/Victim 14", "+" } },
+    { LP_ET_GHOSTS, { "et_ghosts/Cynthia", "et_ghosts/Jasper", "et_ghosts/Andrew", "et_ghosts/Richard", "et_ghosts/Walter", "+" } },
+    { LP_SW, { "sw/One Weapon Mode", "sw/Supplies", "sw/Melee", "sw/Long Clubs", "sw/Short Clubs", "sw/Others", "+" } },
+    { LP_SW_SUPPLIES, { "sw_supplies/Nutrition Drink", "sw_supplies/Ampoule", "sw_supplies/Medical Kit", "sw_supplies/Pistol Bullets",
+                        "sw_supplies/Revolver Bullets", "sw_supplies/Silver Bullets", "sw_supplies/Holy Candle", "sw_supplies/Saint Medallion",
+                        "sw_supplies/Sword of Obedience", "+" } },
+    { LP_SW_MELEE, { "sw_melee/Steel Pipe", "sw_melee/Cutter Knife", "sw_melee/Aluminium Bat", "sw_melee/Wine Bottle", "sw_melee/Spade",
+                     "sw_melee/Rusty Axe", "sw_melee/Pickaxe of Despair", "sw_melee/Chainsaw", "+" } },
+    { LP_SW_LONG, { "sw_longclubs/Driver", "sw_longclubs/3-Wood", "sw_longclubs/3-Iron", "sw_longclubs/4-Iron", "sw_longclubs/5-Iron", "+" } },
+    { LP_SW_SHORT, { "sw_shortclubs/6-Iron", "sw_shortclubs/7-Iron", "sw_shortclubs/8-Iron", "sw_shortclubs/9-Iron",
+                     "sw_shortclubs/Pitching Wedge", "sw_shortclubs/Sand Wedge", "sw_shortclubs/Putter", "+" } },
+    { LP_SW_OTHERS, { "sw_others/Pistol", "sw_others/Richard's Revolver", "sw_others/Stun Gun", "sw_others/Bug Spray", "sw_others/Torch", "+" } },
 };
 static void TestExactV354(void)
 {
@@ -409,10 +459,63 @@ static void TestExactV354(void)
         }
     }
     for (lp = 0, i = 0; lp < LP_MAX; ++lp) i += kOlPage[lp].rows != 0;
-    CHECK(pages == i && pages == 22, "v3.54: all %d pages listed (%d)", i, pages);  // v3.64 OL364: 22 (+ Spirit Key)  // v3.58 PV358: 20 (+ Depth of Field)  // v3.62 HY362: 21 (+ Henry's Body)
+    CHECK(pages == i && pages == 38, "v3.54: all %d pages listed (%d)", i, pages);  // v3.65 RZ365A: 38 (+ the 16 L365 pages)  // v3.64 OL364: 22 (+ Spirit Key)  // v3.58 PV358: 20 (+ Depth of Field)  // v3.62 HY362: 21 (+ Henry's Body)
     // the combo row and the fallback names
     CHECK(ROW(LP_INTERFACE, 8)->kind == OLK_COMBO && ROW(LP_INTERFACE, 8)->arg == LP_SUBT, "v3.54: Interface's Subtitles is the combo row");  // v3.64 OL364: row 8 (OA1-5; was 1)
     CHECK(!strcmp(OlTitle(LP_MENUS, 0), "Menus") && !strcmp(OlTitle(LP_MENUS, 1), "Pause Menu"), "the Pause Menu folder: Menus with StockMoves=0");
+}
+
+// ---------------------------------------------------------------- v3.65 RZ365A: the weight rows, the plan's totals
+typedef struct { int arg; const char *page, *name, *line, *sect, *key; } PlanWRow;
+#define PW_X(a, p, n, d, s, k) { a, p, n, d, s, k },
+static const PlanWRow kPlanW[] = { OL_PLAN_WROWS(PW_X) };
+#define NPW ((int)(sizeof kPlanW / sizeof kPlanW[0]))
+static void TestWeights(void)
+{
+    static const char *const kSect[WT_LISTS] = { "RandomizerItems", "RandomizerEnemies", "SupplyWeights" };
+    const char *label[WT_ARG_N];
+    int seen[WT_ARG_N] = { 0 }, lp, i, moves, rows = 0;
+    for (i = 0; i < WT_ARG_N; ++i) label[i] = 0;
+    CHECK(NPW == WT_ARG_N, "the plan has %d weight rows (want %d: 34 + 21 + 34)", NPW, WT_ARG_N);
+    for (i = 0; i < NPW; ++i) {
+        int e, list = WtArgList(kPlanW[i].arg, &e);
+        CHECK(list >= 0 && !strcmp(kSect[list], kPlanW[i].sect) && WtKey(list, e) && !strcmp(WtKey(list, e), kPlanW[i].key),
+              "weight row %s / %s: arg %d is [%s] %s (has %s)", kPlanW[i].page, kPlanW[i].name, kPlanW[i].arg, kPlanW[i].sect,
+              kPlanW[i].key, list >= 0 && WtKey(list, e) ? WtKey(list, e) : "-");
+    }
+    for (moves = 0; moves < 2; ++moves) {
+        memset(seen, 0, sizeof seen);
+        for (lp = 0; lp < LP_MAX; ++lp) {
+            int r;
+            const OlRowDef *d;
+            for (r = 0; (d = ROW(lp, r)) != 0; ++r) {
+                int e, list;
+                if (d->kind != OLK_WEIGHT) continue;
+                list = WtArgList(d->arg, &e);
+                CHECK(list >= 0, "page %d row %d: weight arg %d", lp, r, d->arg);
+                if (list < 0) continue;
+                ++seen[d->arg];
+                if (moves) {  // the label ids: Supply Weights' rows share the Item Types' (items 0..33, enemies 34..54)
+                    const int lab = list == WT_ENEMIES ? WT_N_ITEMS + e : e;
+                    CHECK(!label[lab] || !strcmp(label[lab], d->pn), "label %d: \"%s\" and \"%s\" share it", lab, label[lab] ? label[lab] : "-", d->pn);
+                    label[lab] = d->pn;
+                }
+            }
+        }
+        for (i = 0; i < WT_ARG_N; ++i) CHECK(seen[i] == 1, "moves %d: weight arg %d placed %d time(s)", moves, i, seen[i]);
+    }
+    // the plan's totals (V365_LAYOUT.md: 38 pages, 287 rows with Back / Exit) and the counts DESIGN 10 names
+    for (lp = 0; lp < LP_MAX; ++lp) rows += OlRowCount(kOlPage[lp].rows, 1);
+    CHECK(NPP == 38 && rows == 287, "the plan: %d pages, %d rows (want 38 / 287)", NPP, rows);
+    CHECK(OlRowCount(kOlPage[LP_ET_MONSTERS].rows, 1) == 11 && OlRowCount(kOlPage[LP_COMBAT].rows, 1) == 8 &&
+          OlRowCount(kOlPage[LP_ITEMS].rows, 1) == 8 && OlRowCount(kOlPage[LP_RANDO].rows, 1) == 10,
+          "Monsters 11, Combat 8, Items 8, Randomizer 10 rows");
+    for (lp = LP_N; lp < LP_MAX; ++lp) {  // the walk to the top (look.inc LkTopOf, layout_sim.h OlTopOf): 4 hops allowed
+        CHECK(OlTopOf(lp) >= 0, "page %d reaches a top page within 4 hops", lp);
+    }
+    CHECK(OlTopOf(LP_IT_SUPPLIES) == LP_GAMEPLAY && OlTopOf(LP_SW_OTHERS) == LP_GAMEPLAY && OlTopOf(LP_ET_VICTIMS) == LP_GAMEPLAY,
+          "the group pages are Gameplay's (three hops)");
+    printf("weight rows: %d (args 0..%d), the plan %d pages / %d rows\n", NPW, WT_ARG_N - 1, NPP, rows);
 }
 
 int main(void)
@@ -430,6 +533,7 @@ int main(void)
     }
     TestExactPlan();
     TestExactV354();
+    TestWeights();  // v3.65 RZ365A
     {   // v3.64 OL364
         const int fx = FixLines();
         CHECK(fx <= OL_FIX_N, "layout.inc's fixed lines: %d of both layouts > OL_FIX_N %d", fx, OL_FIX_N);
@@ -442,8 +546,12 @@ int main(void)
         // Depth of Field 3; StockMoves=0: Effects stays 11 (Renderer to Sound: 5 -> 6)
         // v3.64 OL364 (OA1): Controls (1) 7 -> 9 (+ both FOVs), Camera (11) 9 -> 8 (- World FOV), Player (10) 6 -> 5, Room 302 (12) 10 -> 9, Items (16) 5 -> 6, Powers
         // (18) 9 -> 7, Spirit Key (20) 4; StockMoves=0: Player 5, Camera (11) 9 -> 10 (+ both FOVs), Room 302 6, Items 6, Powers 7, Spirit Key 4
-        static const int kPlanN[LP_MAX] = { 11, 9, 10, 9, 11, 8, 8, 8, 5, 4, 5, 8, 9, 7, 3, 6, 6, 7, 7, 8, 4, 7 };  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
-        static const int kV354N[LP_MAX] = { 11, 10, 11, 9, 11, 7, 7, 10, 4, 3, 5, 10, 6, 7, 3, 6, 6, 7, 7, 8, 4, 7 };  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
+        // v3.65 RZ365A: Combat (13) 7 -> 8 (+ Unbreakable), Items (16) 6 -> 8 (+ Discard Broken, Supply Weights >), Randomizer (19)
+        // 8 -> 10 (+ Item Types >, Enemy Types >, Roll Now; - Special Items), the 16 new pages 22 .. 37 (the same with StockMoves=0)
+        static const int kPlanN[LP_MAX] = { 11, 9, 10, 9, 11, 8, 8, 8, 5, 4, 5, 8, 9, 8, 3, 6, 8, 7, 7, 10, 4, 7,
+                                            10, 7, 8, 9, 5, 10, 6, 6, 9, 11, 8, 6, 6, 6, 8, 7 };  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
+        static const int kV354N[LP_MAX] = { 11, 10, 11, 9, 11, 7, 7, 10, 4, 3, 5, 10, 6, 8, 3, 6, 8, 7, 7, 10, 4, 7,
+                                            10, 7, 8, 9, 5, 10, 6, 6, 9, 11, 8, 6, 6, 6, 8, 7 };  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
         for (lp = 0; lp < LP_MAX; ++lp) {
             CHECK(OlRowCount(kOlPage[lp].rows, 1) == kPlanN[lp], "StockMoves=1: page %d has %d rows (PLAN section 5: %d)", lp,
                   OlRowCount(kOlPage[lp].rows, 1), kPlanN[lp]);

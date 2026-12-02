@@ -44,6 +44,8 @@ static int g_qsLoading;          // a quick load was started: until the world st
 static int g_qsPrevSave, g_qsPrevLoad;
 static BYTE g_qsFile[QS_HDR + QS_IMG], g_qsBak[QS_IMG], g_qsProbe[QS_HDR + QS_IMG];  // static: 23 KB each
 static DWORD g_qsLoadTick;
+static int g_qsPicked = -1;       // v3.65 FIX2 R365P2A-WR-001: the slot QsPickNewest read into g_qsFile (-1 none) and its
+static DWORD g_qsPickedSeq;       //   sequence: QsRestart names it to the randomizer's seed of each save
 static BYTE g_qsMsg[64];
 static DWORD g_qsMsgUntil, g_qsMsgCol;
 
@@ -291,6 +293,12 @@ static void QsSaveEx(int inPause)
     }
     Log("quick save: slot %d (sequence %lu), stage %lu room %lu, game time %lu, written in %lu ms%s", target + 1,
         hd->seq, hd->stage, hd->room, hd->gtime, GetTickCount() - t0, inPause ? " (pause menu)" : "");
+    g_qsPicked = -1;  // v3.65 FIX2 R365P2A-WR-001: (g_qsFile holds this save now, not a picked one)
+    __try {  // v3.65 FIX2 R365P2A-WR-001: the seed in force kept under this image and its qs slot (randomizer.inc)
+        RzSeedOnSlotSave(RZ_SD_QUICK(target), hd->gtime, (int)hd->stage, (int)hd->room, 0);  // v3.65 FIX4 R365-F23-001: after the write
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        LogAnomaly("randomizer", "keeping the seed of a quick save slot faulted: the image's own entry stays");
+    }
     g_qsAnyValid = 1;
     QsSound(1);
     QsSay("Quick saved", 1);
@@ -333,6 +341,12 @@ static int QsRestart(BYTE *img, const QsHeader *hd)
     img[0x1D] |= *(volatile BYTE *)0x13D1A38;
     if (*(volatile WORD *)0x13D1A74 > *(WORD *)(img + 0x1E)) *(WORD *)(img + 0x1E) = *(volatile WORD *)0x13D1A74;
     memcpy((void *)0x107CD70, img, QS_IMG);
+    // v3.65 FIX2 R365P2A-WR-001: a Quick Load names its qs slot to the load's seed (randomizer.inc RzSdQuickTake); the Extra
+    // Menu's Load Game (hd NULL) is the save list's (savebanks.inc SbSeedLoadWhere reads its slot)
+    if (hd && img == g_qsFile + QS_HDR && g_qsPicked >= 0 && hd->seq == g_qsPickedSeq)
+        RzSeedQuickPending(g_qsPicked, *(const DWORD *)(img + 0x04), stage, room);
+    else
+        RzSeedQuickPending(-1, 0, 0, 0);
     *(volatile BYTE *)0x107CE63 &= 0xDF;  // image +0xF3 = story byte 13D8113: no elevator ride
     *(volatile DWORD *)0x13D1A30 = 1;
     *(volatile DWORD *)0xFD5BE0 = 0;      // the room checkpoint must not overwrite 0x107CD70 now
@@ -358,6 +372,7 @@ static int QsPickNewest(void)
             memcpy(g_qsFile, probe, QS_HDR + QS_IMG);
         }
     g_qsAnyValid = from >= 0;
+    g_qsPicked = from, g_qsPickedSeq = best;  // v3.65 FIX2 R365P2A-WR-001
     return from;
 }
 
@@ -423,6 +438,10 @@ static int __cdecl QsTick(void)
         }
     }
     GpIniPoll();  // v3.25.0 (review REV-325-007): [Gameplay] read again on an ini edit
+    __try {  // v3.65 FIX4 R365-F23-001: a list save's slot bind once its image write ended
+        RzSeedSlotPoll();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
     // v3.35 FX335: each tick part timed in the frame ledger (budget.inc BG_RUN)
     BG_RUN(BGC_T_DP, DpTick());     // v3.27.0: Death Presence (deathpresence.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_AI, AiTick());     // v3.29 AFTERIMAGE: the after-image stun, after Death Presence (afterimage.inc; its own __try)
@@ -431,6 +450,7 @@ static int __cdecl QsTick(void)
     BG_RUN(BGC_T_OTHER, GtTick());    // v3.43 GT343: Ghost Teleport (teleport.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_OTHER, SkFrame());   // v3.62 SK362: the Spirit Vision key (spiritkey.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_DROP, DropTick());   // SUPPLY DROPS (drops.inc; its own __try, fail-closed)
+    BG_RUN(BGC_T_OTHER, DcTick());    // v3.65 CH365E: Discard Broken's pending box (discard.inc; its own __try; before 0x4F8BA0 below)
     BG_RUN(BGC_T_OTHER, RgTick());    // v3.47 RG347: Refined's own Regeneration (regen.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_OTHER, PkTick());     // v3.32 PM332: the downed-ghost pickup window (pickup.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_OTHER, PpTick());     // v3.35 PK335: the pickup pool's per-room line (pickpool.inc; its own __try)

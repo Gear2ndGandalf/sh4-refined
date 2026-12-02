@@ -7,6 +7,7 @@ the Back lines of today's parents, the shortened state lines). The header holds:
   - OL_WORDS_LIST(X): every text with its kind, for test\ol_words_test.c (the plan's limits);
   - kOlMap / OlShow / OlIni: the screen words that differ from the ini words (PLAN section 7), for the round trip.
 Usage: py -3 tools\gen_ol_words.py   (from the sandbox or the real tree; layout_data.py is found from the tree root)
+       py -3 tools\gen_ol_words.py --layout DIR   (v3.65 RZ365A: DIR holds the layout_data.py to read, e.g. a proposal's)
 """
 import os, re, sys
 
@@ -16,6 +17,12 @@ OUT = os.path.join(ROOT, 'src', 'ol_words.h')
 
 
 def find_layout():
+    if '--layout' in sys.argv[1:]:  # v3.65 RZ365A (DESIGN 8): an explicit layout folder
+        i = sys.argv.index('--layout')
+        p = os.path.abspath(sys.argv[i + 1]) if i + 1 < len(sys.argv) else ''
+        if not os.path.isfile(os.path.join(p, 'layout_data.py')):
+            raise SystemExit('--layout: no layout_data.py in %r' % p)
+        return p
     d = ROOT
     for _ in range(6):
         p = os.path.join(d, 'staging', 'options_layout', 'tools')
@@ -149,6 +156,35 @@ EXTRA34 = [
     ('OLW_T_SPIRITKEY', 'T', 'Spirit Key'), ('OLW_BACK_POWERS', 'D', 'Back to Powers.'),  # v3.64 OL364
 ]
 EXTRA += EXTRA34
+# v3.65 RZ365A (V365_LAYOUT.md L365-0 .. L365-4, staging/v365_rando/DESIGN.md section 8): the 16 new pages' titles (the leaf;
+# look.inc draws "Parent > Page" from MSG_V65 + 0 .. 15), the new parents' Back lines, the weight rows' grey reasons (wtrows.inc,
+# MSG_V65 + 16 .. 29, in weights_sim.h's WTW_* order) and the Randomizer page's seed line (randomizer.inc RzSeedLabel; %s = the
+# seed, ten digits at most: 36 characters)
+EXTRA365 = [
+    ('OLW_T_ITEM_TYPES', 'T', 'Item Types'), ('OLW_T_ENEMY_TYPES', 'T', 'Enemy Types'),
+    ('OLW_T_SUPPLY_WEIGHTS', 'T', 'Supply Weights'), ('OLW_T_SUPPLIES', 'T', 'Supplies'), ('OLW_T_MELEE', 'T', 'Melee'),
+    ('OLW_T_LONG_CLUBS', 'T', 'Long Clubs'), ('OLW_T_SHORT_CLUBS', 'T', 'Short Clubs'), ('OLW_T_OTHERS', 'T', 'Others'),
+    ('OLW_T_MONSTERS', 'T', 'Monsters'), ('OLW_T_VICTIMS', 'T', 'Victims'), ('OLW_T_STORY_GHOSTS', 'T', 'Story Ghosts'),
+    ('OLW_BACK_RANDOMIZER', 'D', 'Back to Randomizer.'), ('OLW_BACK_ITEM_TYPES', 'D', 'Back to Item Types.'),
+    ('OLW_BACK_ENEMY_TYPES', 'D', 'Back to Enemy Types.'), ('OLW_BACK_ITEMS', 'D', 'Back to Items.'),
+    ('OLW_BACK_SUPPLY_WEIGHTS', 'D', 'Back to Supply Weights.'),
+    ('OLW_WTW_ITEMS_OFF', 'D', 'Needs Items on.'), ('OLW_WTW_ENEMIES_OFF', 'D', 'Needs Enemies on.'),
+    ('OLW_WTW_SUPPLY_OFF', 'D', 'Needs Supply Drops on.'), ('OLW_WTW_OWNED', 'D', 'Already yours.'),
+    ('OLW_WTW_NEVER_LOOSE', 'D', 'Never found lying around.')  # v3.65 FIX3 F8
+    , ('OLW_WTW_NEVER_DROPS', 'D', 'Never drops.'),
+    ('OLW_WTW_NEED_PISTOL', 'D', 'Drops once you own the pistol.'), ('OLW_WTW_NEED_REVOLVER', 'D', 'Drops once you own the revolver.'),  # v3.65 FIX3 F8
+    ('OLW_WTW_CRASH_GUARD', 'D', 'Needs the Gum Head crash fix.'), ('OLW_WTW_ONE_ON', 'D', 'At least one must stay above 0 %.'),  # v3.65 FIX3 F8
+    ('OLW_WTW_ONE_WEAPON', 'D', 'Out in One Weapon games.'), ('OLW_WTW_NO_ROOM', 'D', 'Not placed anywhere yet.')  # v3.65 FIX3 N4
+    ,
+    # phase 0's two reasons without words (PHASE0.md decision 7): the Options Layout session's final words (v3.65 MERGE)
+    ('OLW_WTW_WORLD', 'D', 'Same World: not in this world.'), ('OLW_WTW_NOT_LOADED', 'D', 'Cannot drop in this world.'),
+    # v3.65 FIX3 E1: OLW_RZ_SEED_LINE removed (unused; the line is randomizer.inc's RZ_SEED_LINE_NG)
+]
+EXTRA += EXTRA365
+# v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
+# (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'
+# order: test\layout_sim_test.c checks every key against WtKey)
+WEIGHT_SECTIONS = {'RandomizerItems': 0, 'RandomizerEnemies': 34, 'SupplyWeights': 55}
 KIND_CHAR = {'value': 'v', 'bar': 'b', 'folder': 'f', 'combo': 'c', 'screen': 's', 'action': 'a', 'info': 'i'}
 
 
@@ -208,8 +244,25 @@ def main():
             if mapped:
                 maps.append(('OLM_' + rn, '%s > %s' % (p['title'], r['name']), r['ini'], mapped))
     r4 = set(n for n, _, _ in EXTRA34)
+    r365 = set(n for n, _, _ in EXTRA365)  # v3.65 RZ365A
     for name, kind, text in EXTRA:
-        add(name, kind, text, 'R4' if name in r4 else 'R1')  # v3.54 OL34: its own texts say R4
+        add(name, kind, text, 'R4' if name in r4 else 'v3.65' if name in r365 else 'R1')  # v3.54 OL34: its own texts say R4
+
+    # v3.65 RZ365A: the weight rows by page, each with its arg, row name (its label), line and ini key
+    wpages, wcount = [], dict((k, 0) for k in WEIGHT_SECTIONS)
+    for p in L.PAGES:
+        rows = []
+        for r in p['rows']:
+            m = re.match(r'^\[(\w+)\] (\w+)$', r['ini'] or '')
+            if r['kind'] != 'value' or not m or m.group(1) not in WEIGHT_SECTIONS:
+                continue
+            sect, key = m.group(1), m.group(2)
+            rows.append((WEIGHT_SECTIONS[sect] + wcount[sect], r['name'], r['desc'], sect, key))
+            wcount[sect] += 1
+        if rows:
+            wpages.append((p['id'], rows))
+    if wcount != {'RandomizerItems': 34, 'RandomizerEnemies': 21, 'SupplyWeights': 34}:
+        raise SystemExit('the weight rows: %r (want 34 / 21 / 34)' % wcount)
 
     bad = []
     for kind, name in words:
@@ -300,6 +353,19 @@ def main():
                 vi = ident(v['label'])
                 out.append('    X(%s, %s, OLW_%s_V_%s, %s) \\' % (cstr(p['id']), cstr(r['name']), rn, vi,
                                                               'OLW_%s_VD_%s' % (rn, vi) if v['desc'] else '0'))
+    out.append('')
+    # v3.65 RZ365A: the weight rows (layout_sim.h builds the weight pages' rows from these; test\layout_sim_test.c checks
+    # them): per page OL_PLAN_W_<PAGE>(X) and all of them in OL_PLAN_WROWS(X): X(arg, page id, row name, line, section, key)
+    out.append('// v3.65 RZ365A: the weight rows (arg = weights_sim.h WT_ARG_*: Item Types 0..33, Enemy Types 34..54, Supply Weights')
+    out.append('// 55..88; page id, row name = its label, its line, the ini section and key), per page and all of them')
+    for pid, rows in wpages:
+        out.append('#define OL_PLAN_W_%s(X) \\' % ident(pid))
+        for a, n, d, sect, key in rows:
+            out.append('    X(%d, %s, %s, %s, %s, %s) \\' % (a, cstr(pid), cstr(n), cstr(d), cstr(sect), cstr(key)))
+        out.append('')
+    out.append('#define OL_PLAN_WROWS(X) \\')
+    for pid, rows in wpages:
+        out.append('    OL_PLAN_W_%s(X) \\' % ident(pid))
     out.append('')
     out.append('static const OlMapEntry kOlMap[] = {')
     for m in maps:

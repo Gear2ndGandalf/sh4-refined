@@ -837,10 +837,443 @@ static void TestLevels338(void)
     }
 }
 
+// ================================================================ v3.65 RZ365D: Supply Weights and weapon drops
+// (DESIGN.md section 10 "drops_test (W-D)": identical items on L_supply + ClassTilt 1; the weighted path keeps the drop
+// chance T for any weights with an eligible item, incl. every weapon owned, weapons out by mode 1 and no gun; "nothing
+// eligible"; weapon eligibility; G-S6; ClassTilt 0; r3's API checks for W-E: DropRecOurs vs 'PD', the owned-weapon clear
+// on our records only, the pool plan counting PD records as used, DropModelResident's file test)
+static unsigned WKey(unsigned i, unsigned salt) { return DropHash4(i, salt, 0x365D0001u, i >> 7); }
+static WtMask WAllEntries(void) { return WT_ALL(WT_N_SUPPLY); }
+static int WEntry(const char *key)
+{
+    int i;
+    for (i = 0; i < WT_N_SUPPLY; ++i)
+        if (!strcmp(kWtSupply[i].key, key)) return i;
+    printf("no entry %s\n", key);
+    exit(2);
+}
+// a share vector from named ratios (WtApportion to 10000, as W-R's store holds them)
+static void WShares(unsigned *s, const char *const *keys, const unsigned *ratio, int n)
+{
+    unsigned w[WT_N_SUPPLY];
+    int i;
+    memset(w, 0, sizeof w);
+    for (i = 0; i < n; ++i) w[WEntry(keys[i])] = ratio[i];
+    WtApportion(WT_TOTAL, w, WT_N_SUPPLY, s);
+}
+// the analytic P(entry) of one roll on the weighted two-stage path (an independent model of DESIGN 7): the band by
+// stage 1's masses, an ineligible band redrawn by the eligible bands' masses, the entry by its share in its band
+static void WExpect(int level, int cls, const DropWtIn *in, double *p, double *pNone)
+{
+    double m[DRW_N], sumOk = 0.0, lost = 0.0, tot[DRW_N];
+    int ok[DRW_N], i, g;
+    DropWtMasses(level, cls, in->s, m);
+    for (g = 0; g < DRW_N; ++g) tot[g] = 0.0, ok[g] = 0;
+    for (i = 0; i < WT_N_SUPPLY; ++i)
+        if ((in->elig >> i & 1u) && in->s[i]) tot[kWtSupply[i].drop] += in->s[i], ok[kWtSupply[i].drop] = 1;
+    for (g = 0; g < DRW_N; ++g) {
+        if (ok[g]) sumOk += m[g];
+        else lost += m[g];
+    }
+    for (i = 0; i < WT_N_SUPPLY; ++i) {
+        const int b = kWtSupply[i].drop;
+        p[i] = 0.0;
+        if (!(in->elig >> i & 1u) || !in->s[i] || !ok[b]) continue;
+        p[i] = (m[b] + (sumOk > 0.0 ? lost * m[b] / sumOk : 0.0)) * in->s[i] / tot[b];
+    }
+    *pNone = sumOk > 0.0 ? 0.0 : lost;
+}
+// N keys of one setting: every key drops exactly when draw 12 < T (or, nothing eligible, never); the entries' rates
+// against WExpect within 5 sigma (+ 2e-5); returns the checks' result, *drawn counts per entry
+static int WRun(int level, int cls, const DropWtIn *in, int n, unsigned salt, int *redrawn, char *why, size_t whyN)
+{
+    double m[DRW_N], p[WT_N_SUPPLY], pNone;
+    int cnt[WT_N_SUPPLY], i, exact = 1, rates = 1, none = 0, red = 0, worst = -1;
+    const float T = DropWtMasses(level, cls, in->s, m);
+    double worstZ = 0.0;
+    memset(cnt, 0, sizeof cnt);
+    for (i = 0; i < n; ++i) {
+        DropWtOut o;
+        const unsigned key = WKey((unsigned)i, salt);
+        const int item = DropDecideW(level, cls, key, in, &o);
+        const int hit = DropU01(key, 12) < T;
+        if (in->elig ? (item != 0) != hit : item != 0) exact = 0;
+        if (item) {
+            const int e = WtItemIndex(item);
+            if (e < 0 || !(in->elig >> e & 1u) || o.entry != e) exact = 0;
+            else ++cnt[e];
+            red += o.from >= 0;
+        } else if (hit) {
+            ++none;
+            if (o.outcome != DWO_NONE) exact = 0;
+        } else if (o.outcome != DWO_LOST) {
+            exact = 0;
+        }
+    }
+    WExpect(level, cls, in, p, &pNone);
+    for (i = 0; i < WT_N_SUPPLY; ++i) {
+        const double ph = (double)cnt[i] / n, sd = sqrt(p[i] * (1.0 - p[i]) / n), z = fabs(ph - p[i]);
+        if (z > 5.0 * sd + 2e-5) rates = 0;
+        if (sd > 0.0 && z / sd > worstZ) worstZ = z / sd, worst = i;
+        if (p[i] == 0.0 && cnt[i]) rates = 0;  // an ineligible entry never drops
+    }
+    if (redrawn) *redrawn = red;
+    if (why) sprintf_s(why, whyN, "exact %d, rates %d (worst %s %.1f sigma), %d nothing eligible", exact, rates,
+                       worst >= 0 ? kWtSupply[worst].key : "-", worstZ, none);
+    return exact && rates;
+}
+static unsigned char g_rec[0x80];
+static void WMakeRec(int item, unsigned magic, int sdCheck)  // a fake pickup record lying in 3:5 with a marker
+{
+    const unsigned w74 = magic << 16 | 0x3000u | 7u, key = 0x12345678u;
+    float x = 100.0f, z = -50.0f;
+    memset(g_rec, 0, sizeof g_rec);
+    g_rec[0] = 1, *(short *)(g_rec + 2) = 1, *(short *)(g_rec + 6) = 3, *(short *)(g_rec + 8) = 5;
+    memcpy(g_rec + 0x10, &x, 4), memcpy(g_rec + 0x18, &z, 4);
+    *(int *)(g_rec + 0x38) = item;
+    *(unsigned *)(g_rec + 0x70) = DropAgeWord(1000u, 0);
+    *(unsigned *)(g_rec + 0x74) = w74;
+    *(unsigned *)(g_rec + 0x78) = key;
+    // sdCheck 1: the check word DropMarkCheck makes over this very word (as an 'SD' drop would carry); 0: another salt
+    *(unsigned *)(g_rec + 0x7C) = sdCheck ? DropMarkCheck(w74, key, item, 3, 5, *(unsigned *)(g_rec + 0x10), *(unsigned *)(g_rec + 0x18))
+                                          : DropHash4(w74 ^ 0x5044u, key, 0x50440001u, (unsigned)item);
+}
+static void TestWeights365(void)
+{
+    char b[400], why[200];
+    static const unsigned kOwn[4] = { DROP_NEED_PISTOL | DROP_NEED_REVOLVER, DROP_NEED_PISTOL, DROP_NEED_REVOLVER, 0 };
+    const WtMask weapons = WtMaskWeapons(), neverDrop = WtMaskNeverDrop(), all = WAllEntries();
+    unsigned s[WT_N_SUPPLY];
+    DropWtIn in;
+    int lv, cls, o, i, ok;
+    printf("---- v3.65 RZ365D: Supply Weights and weapon drops\n");
+    // the tables
+    Check(DropWtD(DRG_COMMON) == 9543 && DropWtD(DRG_UNCOMMON) == 417 && DropWtD(DRG_RARE) == 40 && DropWtD(DRG_WEAPON) == 0,
+          "weights: D_g = L_supply's group sums 9543 / 417 / 40 (weapons 0), as DESIGN 7");
+    ok = 1;
+    for (i = 0; i < WT_N_SUPPLY; ++i) {
+        const int it = kWtSupply[i].item, g = kWtSupply[i].drop;
+        if (g == DRG_WEAPON) ok &= (kWtSupply[i].flags & WTF_WEAPON) && DropGroupOf(it) < 0;
+        else ok &= DropGroupOf(it) == g;
+        ok &= (kWtSupply[i].flags & WTF_NEED_PISTOL ? 1 : 0) == (it == 0x01 || it == 0x03) &&
+              (kWtSupply[i].flags & WTF_NEED_REVOLVER ? 1 : 0) == (it == 0x02);
+        ok &= strcmp(DropItemName(it), "?") != 0;
+    }
+    Check(ok, "weights: every supply entry's group is drops.inc's (DropGroupOf), the gun needs match DROP_NEED_*, every entry has a name");
+    ok = 1;
+    for (i = 0; i < WT_N_SUPPLY; ++i) {
+        const int it = kWtSupply[i].item;
+        const int never = it == 0x10 || it == 0x11 || it == 0x2F || it == 0x30 || it == 0x31 || it == 0x34 || it == 0x35;
+        ok &= ((neverDrop >> i & 1u) != 0) == never;
+    }
+    Check(ok, "weights: never drops = exactly the 7 weapons without a pickup script (Pistol, Revolver, Spade, Rusty Axe, Pickaxe, Torch, Chainsaw; KB 10594)");
+    Check(!strcmp(DropItemName(0x13), "Paper-Cutting Knife") && !strcmp(DropItemName(0x17), "3-Wood") && !strcmp(DropItemName(0x33), "Bug Spray") &&
+              !strcmp(DropItemName(0x09), "Nutrition Drink") && !strcmp(DropItemName(0x36), "?"),
+          "weights: DropItemName names the weapons as RzItemName");
+    // 1. the legacy path: L_supply + ClassTilt 1 is v3.64's DropDecideClass, every class x level x gun state x 10^5 keys
+    Check(WtLegacySupply(kWtLSupply, 1) && !WtLegacySupply(kWtLSupply, 0), "legacy: WtLegacySupply holds for L_supply with ClassTilt 1 only");
+    ok = 1;
+    for (lv = 1; lv < DROP_LEVELS; ++lv)
+        for (cls = 0; cls < DRC_N; ++cls)
+            for (o = 0; o < 4; ++o) {
+                memset(&in, 0, sizeof in);
+                in.s = kWtLSupply, in.legacy = 1, in.tilt = 1, in.owned = (int)kOwn[o];
+                for (i = 0; i < 100000; ++i) {
+                    DropWtOut out;
+                    const unsigned key = WKey((unsigned)i, (unsigned)(lv * 100 + cls * 10 + o));
+                    if (DropDecideW(lv, cls, key, &in, &out) != DropDecideClass(lv, cls, key, (int)kOwn[o]) || out.path != DWP_LEGACY) ok = 0;
+                }
+            }
+    Check(ok, "legacy: identical items to v3.64's DropDecideClass for every class x level x {both guns, pistol, revolver, none} x 10^5 keys");
+    // 2. L_supply forced onto the weighted path: the same drop decision for every key, the same rates
+    ok = 1;
+    for (cls = 0; cls < DRC_N; ++cls)
+        for (o = 0; o < 4; ++o) {
+            memset(&in, 0, sizeof in);
+            in.s = kWtLSupply, in.tilt = 1, in.owned = (int)kOwn[o];
+            in.elig = DropEligOf(kWtLSupply, (int)kOwn[o], 0, weapons, 0);
+            ok &= WRun(DROP_NORMAL, cls, &in, 200000, 0x100u + (unsigned)(cls * 4 + o), NULL, why, sizeof why);
+            for (i = 0; i < 200000; ++i) {
+                DropWtOut out;
+                const unsigned key = WKey((unsigned)i, 0x200u + (unsigned)o);
+                ok &= (DropDecideW(DROP_NORMAL, cls, key, &in, &out) != 0) == (DropDecideClass(DROP_NORMAL, cls, key, (int)kOwn[o]) != 0);
+            }
+        }
+    Check(ok, "weighted (L_supply forced off the legacy path): every key drops exactly when v3.64's does; item rates as v3.64's bands and shares");
+    {   // the masses with L_supply are v3.64's class chances
+        double m[DRW_N];
+        ok = 1;
+        for (cls = 0; cls < DRC_N; ++cls) {
+            DropWtMasses(DROP_NORMAL, cls, kWtLSupply, m);
+            for (i = 0; i < DRG_N; ++i) ok &= fabs(m[i] - DropClassChance(DROP_NORMAL, cls, i)) < 1e-6;
+            ok &= m[DRG_WEAPON] == 0.0;
+        }
+        Check(ok, "weighted: L_supply's stage-1 masses are the class table's chances (no weapons)");
+    }
+    // 3. the 1-bp regressions take the weighted path (WtLegacySupply false) and keep the chance
+    {
+        unsigned s1[WT_N_SUPPLY];
+        memcpy(s1, kWtLSupply, sizeof s1);
+        s1[WEntry("Drink")] = 3182, s1[WEntry("Candle")] = 138;
+        memset(&in, 0, sizeof in);
+        in.s = s1, in.tilt = 1, in.owned = 3, in.elig = DropEligOf(s1, 3, 0, weapons, 0);
+        ok = !WtLegacySupply(s1, 1);
+        for (cls = 0; cls < DRC_N; ++cls) ok &= WRun(DROP_ABUNDANT, cls, &in, 200000, 0x300u + (unsigned)cls, NULL, why, sizeof why);
+        Check(ok, "weighted: L_supply with 1 bp moved (Drink 3182, Candle 138) is not legacy; chance T and rates hold on Abundant");
+    }
+    // 4. random weights x random game states: the chance is T exactly whenever something is eligible (2 x 10^6 rolls)
+    {
+        unsigned rs = 0x365D365Du;
+        int v, fails = 0, noneSets = 0, redTotal = 0;
+        for (v = 0; v < 40; ++v) {
+            unsigned w[WT_N_SUPPLY], s2[WT_N_SUPPLY];
+            WtMask ownedW = 0, resident = 0;
+            int out, guns, red;
+            for (i = 0; i < WT_N_SUPPLY; ++i) w[i] = XorShift(&rs) % 3 ? XorShift(&rs) % 1000 : 0;
+            if (v % 8 == 7) memset(w, 0, 9 * sizeof w[0]);  // supplies all 0: weapons only
+            w[v % WT_N_SUPPLY] += 1;
+            WtApportion(WT_TOTAL, w, WT_N_SUPPLY, s2);
+            for (i = 0; i < WT_N_SUPPLY; ++i) {
+                if (XorShift(&rs) % 3 == 0) ownedW |= WT_BIT(i);
+                if (XorShift(&rs) % 4) resident |= WT_BIT(i);
+            }
+            ownedW &= weapons, resident &= weapons;
+            if (v % 10 == 3) ownedW = weapons;  // every weapon owned
+            guns = (int)(XorShift(&rs) % 4), out = v % 5 == 1;
+            memset(&in, 0, sizeof in);
+            in.s = s2, in.tilt = 1, in.owned = guns, in.elig = DropEligOf(s2, guns, ownedW, resident, out);
+            noneSets += !in.elig;
+            for (cls = 0; cls < DRC_N; ++cls) {
+                if (!WRun(1 + v % 3, cls, &in, 10000, 0x400u + (unsigned)(v * 8 + cls), &red, why, sizeof why)) {
+                    if (fails++ < 3) printf("      vector %d class %d: %s\n", v, cls, why);
+                }
+                redTotal += red;
+            }
+        }
+        sprintf_s(b, sizeof b, "weighted: 40 random share vectors x every class x 10^4 keys (random guns / owned / resident / One Weapon, "
+                               "some with every weapon owned or supplies at 0): chance T exactly, rates as the model (%d vectors with "
+                               "nothing eligible, %d redraws)", noneSets, redTotal);
+        Check(!fails && redTotal > 0, b);
+    }
+    // 5. a user's mix: supplies and weapons, 10^6 keys each: all eligible, every weapon owned, One Weapon (weapons out), no gun
+    {
+        static const char *const keys[] = { "Drink", "Kit", "Ampoule", "PistolAmmo", "RevolverAmmo", "Sword", "Bat", "Driver",
+                                            "SteelPipe", "Pistol", "Iron7", "BugSpray" };
+        static const unsigned ratio[] = { 2000, 1000, 500, 800, 700, 300, 1500, 1500, 1000, 1000, 600, 400 };
+        static const char *const what[4] = { "all eligible", "every weapon owned", "One Weapon (weapons out)", "no gun" };
+        int k, red;
+        WShares(s, keys, ratio, 12);
+        for (k = 0; k < 4; ++k) {
+            const WtMask ownedW = k == 1 ? weapons : 0;
+            const int guns = k == 3 ? 0 : 3;
+            memset(&in, 0, sizeof in);
+            in.s = s, in.tilt = 1, in.owned = guns, in.elig = DropEligOf(s, guns, ownedW, weapons, k == 2);
+            ok = WRun(DROP_NORMAL, DRC_STRONG, &in, 1000000, 0x500u + (unsigned)k, &red, why, sizeof why);
+            ok &= !(in.elig >> WEntry("Pistol") & 1u);  // never drops, whatever its share
+            if (k == 1 || k == 2) ok &= !(in.elig & weapons) && red > 0;
+            if (k == 3) ok &= !(in.elig >> WEntry("PistolAmmo") & 1u) && !(in.elig >> WEntry("RevolverAmmo") & 1u);
+            sprintf_s(b, sizeof b, "weighted: a mix of supplies and weapons, strong class, 10^6 keys, %s: %s, %d redrawn", what[k], why, red);
+            Check(ok, b);
+        }
+    }
+    // 6. weapon eligibility: every share on the weapons
+    {
+        unsigned w[WT_N_SUPPLY];
+        int seen[WT_N_SUPPLY], k;
+        for (i = 0; i < WT_N_SUPPLY; ++i) w[i] = (weapons >> i & 1u) ? 1 : 0;
+        WtApportion(WT_TOTAL, w, WT_N_SUPPLY, s);
+        for (k = 0; k < 4; ++k) {
+            WtMask ownedW = 0, resident = weapons;
+            int out = 0, n = 0, bad = 0;
+            if (k == 1) ownedW = WT_BIT(WEntry("Bat")) | WT_BIT(WEntry("Driver"));
+            if (k == 2) resident &= ~(WT_BIT(WEntry("SteelPipe")) | WT_BIT(WEntry("Knife")) | WT_BIT(WEntry("StunGun")));
+            if (k == 3) out = 1;
+            memset(&in, 0, sizeof in);
+            in.s = s, in.tilt = 1, in.owned = 3, in.elig = DropEligOf(s, 3, ownedW, resident, out);
+            memset(seen, 0, sizeof seen);
+            for (i = 0; i < 300000; ++i) {
+                DropWtOut o2;
+                const int item = DropDecideW(DROP_ABUNDANT, DRC_NAMED, WKey((unsigned)i, 0x600u + (unsigned)k), &in, &o2);
+                if (item) ++seen[WtItemIndex(item)], ++n;
+                else if (o2.outcome == DWO_NONE && k != 3) ++bad;
+            }
+            for (i = 0; i < WT_N_SUPPLY; ++i) {
+                const int may = (weapons >> i & 1u) && !(neverDrop >> i & 1u) && !(ownedW >> i & 1u) && (resident >> i & 1u) && !out;
+                if (seen[i] && !may) ++bad;
+                if (!seen[i] && may) ++bad;  // (18 weapons x ~ 1/18 of ~ 36000 drops: every allowed one is seen)
+            }
+            if (k == 3) bad += n != 0;  // One Weapon: nothing eligible, never a drop
+            sprintf_s(b, sizeof b, "weapons: only droppable weapons (a pickup script), never owned, only loaded, none in One Weapon games: "
+                                   "case %d (%s), %d drops, %d wrong", k, k == 0 ? "all" : k == 1 ? "Bat and Driver owned" : k == 2 ? "Steel Pipe / Knife / Stun Gun not loaded" : "One Weapon Mode Off in a One Weapon game", n, bad);
+            Check(!bad, b);
+        }
+    }
+    // 7. nothing eligible: the one case that lowers the chance (the user's own weights)
+    {
+        static const char *const k1[] = { "Pistol" };
+        static const char *const k2[] = { "PistolAmmo", "SilverAmmo" };
+        static const unsigned r1[] = { 1 }, r2[] = { 1, 1 };
+        int n = 0, none = 0;
+        WShares(s, k1, r1, 1);
+        memset(&in, 0, sizeof in);
+        in.s = s, in.tilt = 1, in.owned = 3, in.elig = DropEligOf(s, 3, 0, weapons, 0);
+        for (i = 0; i < 100000; ++i) {
+            DropWtOut o2;
+            n += DropDecideW(DROP_ABUNDANT, DRC_NAMED, WKey((unsigned)i, 0x700u), &in, &o2) != 0;
+            none += o2.outcome == DWO_NONE;
+        }
+        ok = !in.elig && n == 0 && none > 0;
+        WShares(s, k2, r2, 2);
+        in.s = s, in.owned = DROP_NEED_REVOLVER, in.elig = DropEligOf(s, DROP_NEED_REVOLVER, 0, weapons, 0);
+        for (i = 0, n = 0; i < 100000; ++i) {
+            DropWtOut o2;
+            n += DropDecideW(DROP_ABUNDANT, DRC_NAMED, WKey((unsigned)i, 0x701u), &in, &o2) != 0;
+        }
+        ok &= !in.elig && n == 0;
+        Check(ok, "weighted: nothing eligible (all on the Pistol, which never drops; only pistol ammo without the pistol): no drop, outcome 'nothing eligible'");
+    }
+    // 8. ClassTilt 0: one stage over the whole list, P(item) = its share of the eligible ones, chance T
+    {
+        static const char *const keys[] = { "Drink", "Ampoule", "Bat", "PistolAmmo" };
+        static const unsigned ratio[] = { 5000, 2000, 2000, 1000 };
+        double m[DRW_N];
+        int cnt[WT_N_SUPPLY], n = 0, exact = 1;
+        float T;
+        WShares(s, keys, ratio, 4);
+        memset(&in, 0, sizeof in);
+        in.s = s, in.tilt = 0, in.owned = DROP_NEED_REVOLVER, in.elig = DropEligOf(s, DROP_NEED_REVOLVER, 0, weapons, 0);
+        T = DropWtMasses(DROP_NORMAL, DRC_WEAK, s, m);
+        memset(cnt, 0, sizeof cnt);
+        for (i = 0; i < 1000000; ++i) {
+            DropWtOut o2;
+            const unsigned key = WKey((unsigned)i, 0x800u);
+            const int item = DropDecideW(DROP_NORMAL, DRC_WEAK, key, &in, &o2);
+            exact &= (item != 0) == (DropU01(key, 12) < T) && o2.path == DWP_FLAT;
+            if (item) ++cnt[WtItemIndex(item)], ++n;
+        }
+        ok = exact && n > 0 && !cnt[WEntry("PistolAmmo")] && fabs((double)cnt[WEntry("Drink")] / n - 5.0 / 9) < 0.01 &&
+             fabs((double)cnt[WEntry("Ampoule")] / n - 2.0 / 9) < 0.01 && fabs((double)cnt[WEntry("Bat")] / n - 2.0 / 9) < 0.01;
+        sprintf_s(b, sizeof b, "ClassTilt 0: chance T exactly, P(item) = share of the eligible (no pistol: Drink 5/9, Ampoule 2/9, Bat 2/9 of %d drops)", n);
+        Check(ok, b);
+    }
+    // 9. stronger foes keep leaning to rarer drops; weapons take the same part of the chance for every class
+    {
+        static const char *const keys[] = { "Drink", "Kit", "Medallion", "Bat" };
+        static const unsigned ratio[] = { 6000, 2000, 1000, 1000 };
+        double m[DRW_N], rare[DRC_N], wpn[DRC_N];
+        float T;
+        WShares(s, keys, ratio, 4);
+        for (cls = 0; cls < DRC_N; ++cls) {
+            T = DropWtMasses(DROP_NORMAL, cls, s, m);
+            rare[cls] = m[DRG_RARE] / T, wpn[cls] = m[DRG_WEAPON] / T;
+        }
+        ok = rare[DRC_WEAK] < rare[DRC_STRONG] && rare[DRC_STRONG] < rare[DRC_GHOST] && rare[DRC_GHOST] < rare[DRC_WALTER] &&
+             rare[DRC_WALTER] < rare[DRC_NAMED];
+        for (cls = 0; cls < DRC_N; ++cls) ok &= fabs(wpn[cls] - 0.1) < 1e-6;
+        sprintf_s(b, sizeof b, "weighted: the rare group's part grows weak %.4f < strong %.4f < ghost %.4f < Walter %.4f < named %.4f; weapons 10 %% of T for every class",
+                  rare[0], rare[1], rare[2], rare[4], rare[3]);
+        Check(ok, b);
+    }
+    Check(DropDecideW(0, DRC_WEAK, 1u, &in, &(DropWtOut){ 0 }) == 0 && DropDecideW(2, DRC_N, 1u, &in, &(DropWtOut){ 0 }) == 0,
+          "weighted: level Off or a bad class: nothing");
+    // 10. the menu's grey reasons (DropMenuMask's pure part), first reason wins
+    {
+        unsigned char wy[WT_N_MAX];
+        WtMask E = DropMaskOf(0, 0, weapons, 0, 1, wy);
+        ok = E == (all & ~neverDrop) && wy[WEntry("Pistol")] == WTW_NEVER_DROPS && wy[WEntry("Bat")] == 0 && wy[WEntry("PistolAmmo")] == 0;
+        E = DropMaskOf(1, DROP_NEED_REVOLVER, WT_BIT(WEntry("Bat")) | WT_BIT(WEntry("Pistol")), weapons & ~WT_BIT(WEntry("Knife")), 0, wy);
+        ok &= wy[WEntry("Pistol")] == WTW_NEVER_DROPS && wy[WEntry("Bat")] == WTW_OWNED && wy[WEntry("PistolAmmo")] == WTW_NEED_PISTOL &&
+              wy[WEntry("SilverAmmo")] == WTW_NEED_PISTOL && wy[WEntry("RevolverAmmo")] == 0 && wy[WEntry("Knife")] == WTW_NOT_LOADED &&
+              wy[WEntry("Driver")] == 0 && (E >> WEntry("Driver") & 1u) && !(E >> WEntry("Knife") & 1u);
+        E = DropMaskOf(1, 0, WT_BIT(WEntry("Bat")), 0, 1, wy);
+        ok &= wy[WEntry("Bat")] == WTW_ONE_WEAPON && wy[WEntry("Pistol")] == WTW_NEVER_DROPS && wy[WEntry("Driver")] == WTW_ONE_WEAPON && wy[WEntry("SteelPipe")] == WTW_ONE_WEAPON &&
+              wy[WEntry("RevolverAmmo")] == WTW_NEED_REVOLVER && wy[WEntry("Drink")] == 0 && !(E & weapons);
+        Check(ok, "menu: the title greys only 'never drops'; in a game: never drops, One Weapon, already yours, needs the pistol / revolver, not loaded (first wins)");
+    }
+    // 11. G-S6: a story ghost the Randomizer retyped rolls the ghosts' class; Walter keeps his
+    {
+        int id = 0;
+        const unsigned plc = 0x05030004u;  // a placement of stage 5
+        ok = DropKindOf3(0x0C, 0, 0, plc, 5, 1, 1, 0, &id) == DRK_TOP && id == DI_CYNTHIA;  // not retyped: as v3.64
+        ok &= DropKindOf3(0x0C, 0, 0, plc, 5, 1, 1, 1, &id) == DRK_GHOST && id < 0;
+        ok &= DropKindOf3(0x0D, 0, 0, plc, 5, 1, 1, 1, &id) == DRK_GHOST && DropKindOf3(0x0E, 0, 0, plc, 5, 1, 1, 1, &id) == DRK_GHOST &&
+              DropKindOf3(0x0F, 0, 0, plc, 5, 1, 1, 1, &id) == DRK_GHOST && id < 0;
+        ok &= DropKindOf3(0x0C, 0, 0, plc, 5, 1, 0, 1, &id) == DRK_NONE;                           // GhostDrops=0: as a victim's ghost
+        ok &= DropKindOf3(0x10, 0, 0, plc, 5, 1, 1, 1, &id) == DRK_TOP && id == DI_WALTER;        // a random Walter: Walter's class
+        ok &= DropKindOf3(0x0C, 1, 0, 0xFFFF0011u, 5, 1, 1, 1, &id) == DRK_GHOST;                 // Victim 13 as before
+        ok &= DropKindOf3(0x0C, 0, 0, plc, 6, 1, 1, 1, &id) == DRK_NONE && DropKindOf3(0x0C, 0, 0, 0u, 5, 1, 1, 1, &id) == DRK_NONE &&
+              DropKindOf3(0x0C, 0, 0, 0x60000001u, 5, 1, 1, 1, &id) == DRK_NONE;                  // another world / nest / CT extra
+        ok &= DropKindOf3(0x0C, 0, 0, EnmCopyId(9, 2, 1), 5, 1, 1, 1, &id) == DRK_TOP_COPY;      // a copy: DropKindOf2's rule
+        ok &= DropClassOfTier(DRT_GHOST, -1) == DRC_GHOST;
+        Check(ok, "G-S6: a retyped Cynthia / Jasper / Andrew / Richard rolls the ghosts' class (none with GhostDrops=0); a random Walter keeps his; not retyped = v3.64");
+    }
+    // 12. the marker tier, the model test, the records W-E shares (DESIGN 13.3)
+    Check(DropMarkTier(DRT_WEAK, 0x14) == DRT_TOP && DropMarkTier(DRT_GHOST, 0x2D) == DRT_TOP && DropMarkTier(DRT_STRONG, 0x32) == DRT_TOP &&
+              DropMarkTier(DRT_WEAK, 0x09) == DRT_WEAK && DropMarkTier(DRT_WEAK, 0x0B) == DRT_STRONG,
+          "marker: a weapon drop ranks as rare (never makes way at the lying cap); supplies as v3.64");
+    {
+        static const int ids[5] = { 0, -1, 1, 0x1C, (int)0xF000F057u };
+        int a, c;
+        ok = 1;
+        for (a = 0; a < 5; ++a)
+            for (c = 0; c < 5; ++c) {
+                const int model = ids[a], tex = ids[c];
+                ok &= DropModelFilesOk(model, tex) == (!(!model || !tex || model == -1 || tex == -1));
+            }
+        Check(ok, "model: DropModelResident's file test equals v3.64's inline test (0 / -1 ids fail before the resident lookups)");
+    }
+    {
+        unsigned char obtained[0x100];
+        memset(obtained, 0, sizeof obtained);
+        obtained[0x14] = 1, obtained[0x09] = 1;
+        WMakeRec(0x14, DROP_MAGIC, 1);
+        ok = DropRecOurs(g_rec) && DropWeaponStale(g_rec, obtained);
+        *(short *)(g_rec + 2) = 0;
+        ok &= !DropRecOurs(g_rec);                    // inactive and not blinking: not ours (v3.64)
+        *(unsigned *)(g_rec + 0x70) = DropAgeWord(1000u, 1);
+        ok &= DropRecOurs(g_rec);                     // blinking off: still ours (v3.64)
+        WMakeRec(0x15, DROP_MAGIC, 1);
+        ok &= DropRecOurs(g_rec) && !DropWeaponStale(g_rec, obtained);  // a weapon not owned stays
+        WMakeRec(0x09, DROP_MAGIC, 1);
+        ok &= DropRecOurs(g_rec) && !DropWeaponStale(g_rec, obtained);  // a supply drop: never cleared by ownership
+        WMakeRec(0x14, 0x5044u, 1);
+        ok &= !DropRecOurs(g_rec) && !DropWeaponStale(g_rec, obtained);  // 'PD' with a check word made as ours: not ours
+        WMakeRec(0x14, 0x5044u, 0);
+        ok &= !DropRecOurs(g_rec) && !DropWeaponStale(g_rec, obtained);  // 'PD' with its own check word: not ours
+        WMakeRec(0x14, DROP_MAGIC, 0);
+        ok &= !DropRecOurs(g_rec);                    // 'SD' with a wrong check word (a reused slot): not ours
+        WMakeRec(0x14, DROP_MAGIC, 1);
+        g_rec[0] = 0;
+        ok &= !DropRecOurs(g_rec);                    // a free record
+        Check(ok, "records: DropRecOurs false for 'PD' records (any check word) and free / reused slots; the owned-weapon clear takes only our weapon drops whose weapon is owned");
+    }
+    {   // the pool plan / why count PD records (state 1, not ours) as used records, never as ours or in the room
+        DropRecView v[DROP_REC_MAX];
+        int recycle = 0, fr = 0, inR = 0, ours = 0, rc;
+        const int savedN = g_dropPureRecN;
+        g_dropPureRecN = 128;
+        memset(v, 0, sizeof v);
+        for (i = 0; i < 128; ++i) {
+            if (i < 100) v[i].state = 1, v[i].active = 1, v[i].stage = 3, v[i].room = 5;  // 100 used: 30 the game's, 70 PD (not ours)
+            if (i >= 100 && i < 110) v[i].state = 1, v[i].active = 1, v[i].stage = 3, v[i].room = 5, v[i].ours = 1, v[i].tier = DRT_WEAK, v[i].seq = i, v[i].key = (unsigned)i;
+        }
+        rc = DropPoolWhy(v, 3, 5, DROP_NORMAL, 0xABCDu, &fr, &inR, &ours);
+        ok = fr == 18 && inR == 10 && ours == 10 && rc == DPW_ROOM_CAP && !DropPoolPlan(v, 3, 5, DROP_NORMAL, 0xABCDu, &recycle);
+        rc = DropPoolWhy(v, 3, 6, DROP_NORMAL, 0xABCDu, &fr, &inR, &ours);
+        ok &= fr == 18 && inR == 0 && ours == 10 && rc == DPW_FITS && DropPoolPlan(v, 3, 6, DROP_NORMAL, 0xABCDu, &recycle) && recycle < 0;
+        v[110].state = 1, v[111].state = 1;  // two more PD: 16 free (a new drop needs 17)
+        rc = DropPoolWhy(v, 3, 6, DROP_NORMAL, 0xABCDu, &fr, &inR, &ours);
+        ok &= fr == 16 && ours == 10 && rc == DPW_RECORDS && !DropPoolPlan(v, 3, 6, DROP_NORMAL, 0xABCDu, &recycle);
+        g_dropPureRecN = savedN;
+        Check(ok, "pool: PD records count as used (free 18 -> 16 refuses), never in ours (10) or in the room's cap");
+    }
+}
+
 int main(void)
 {
     char b[256];
     int i;
+    TestWeights365();  // v3.65 RZ365D
     TestLevels338();  // v3.38 DR338
     TestLives();  // v3.33 EN333
     TestGhosts335();  // v3.35 GH335

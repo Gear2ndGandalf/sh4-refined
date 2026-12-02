@@ -243,8 +243,53 @@ static void __cdecl sb_latch_c(DWORD ret)
 static void __cdecl sb_catrd_c(void)
 {
     SbOff();
+    __try {  // v3.65 FIX4 R365-F23-001: an earlier save's slot bind before the catalog is read again
+        RzSeedSlotPoll();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
     sb_cat_bank = sb_active;
     if (sb_active == 1) sb_boot_ok = 1;  // v5: a catalog was read from sh4.sav -> banks may be used from now on
+}
+
+// ---------------------------------------------------------------- v3.65 FIX2 R365P2A-WR-001: the save slot of a seed
+// A save of the game's list (56F2A0 / 56F370 step 1): SaveSnapshotBuild 4FC0E0 (enmfollow.inc EfMgrSave keeps the seed under
+// the image), SaveCatalogUpdate 4FC300(0, slot) (the catalog's lastSlot = the slot), then this catalog write: the slot and
+// Save Banks' bank (sb_active: the file the save goes to; 1 = sh4.sav, also with banks Off) bind the seed to that slot.
+static void SbSeedSlotSave(int bank)
+{
+    __try {
+        const BYTE *cat = ((const BYTE *(__cdecl *)(int))0x4FBCE0)(0);  // SaveGetGlobalBlock(0) (107C1A0)
+        const int slot = cat ? *(const int *)(cat + 4) : -1;            // its lastSlot (= 0x13D1A04, the list's choice)
+        if (slot < 0 || slot >= RZ_SD_SLOTS || bank < 1 || bank > RZ_SD_BANKS) {
+            static int n;
+            if (++n <= 5) Log("save banks: a save to slot %d of bank %d: no seed slot (out of range)", slot + 1, bank);
+            return;
+        }
+        RzSeedOnSlotSave(RZ_SD_LIST(bank, slot), *(const unsigned *)0x107CD74, *(const int *)0x107CD84, *(const int *)0x107CD88,
+                         1);  // v3.65 FIX4 R365-F23-001: kept once the image is written (RzSeedSlotPoll)
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        LogAnomaly("randomizer", "keeping the seed of a save slot faulted: the image's own entry stays");
+    }
+}
+// A load (enmfollow.inc EfMgrLoad, inside SaveSnapshotApply 4FC5B0): the slot its image came from. Quick Load names its slot
+// (QsRestart -> RzSeedQuickPending); the save list's load (the title's or the Extra Menu's Load Game: states 64h .. 67h read
+// slot 0x13D1A0C of bank sb_active) is checked against the catalog in memory: that slot used, with the image's game time.
+// gGame.startMode 0xFD5A74: 1 a Load, 2 a Continue (the snapshot in memory: where 0).
+static unsigned SbSeedLoadWhere(unsigned imgTime, int stage, int room)
+{
+    const int startMode = *(const int *)0xFD5A74, slot = *(const int *)0x13D1A0C;
+    const unsigned quick = RzSdQuickTake(imgTime, stage, room);
+    int used = 0;
+    unsigned catTime = 0;
+    if (startMode == 1 && slot >= 0 && slot < RZ_SD_SLOTS) {
+        const BYTE *cat = ((const BYTE *(__cdecl *)(int))0x4FBCE0)(0);
+        if (cat) {
+            const BYTE *e = cat + 0x20 + slot * 0x30;  // SaveCatalogEntry: marker (7 = used), time
+            used = *(const WORD *)e == 7;
+            catTime = *(const unsigned *)(e + 4);
+        }
+    }
+    return RzSdWhereOfLoad(startMode, quick, sb_active, slot, used, catTime, imgTime);
 }
 
 // ---------------------------------------------------------------- catalog write (4FBDC0 entry; CT 663-685)
@@ -255,6 +300,12 @@ static void __cdecl sb_catwr_c(DWORD ret)
     SbLogFlush(1);  // v3.48 SB348: the bank change before the save / delete's lines
     if (ret != 0x56F49F && (unsigned)a <= 999)  // a save (56F2FA / 56F3DA), not the delete (56F480): the next
         sb_bk_bits[a >> 5] &= ~(1u << (a & 31));  // delete in this bank backs the file up again
+    __try {  // v3.65 FIX4 R365-F23-001: an earlier save's slot bind before this write (a delete stores its result word too)
+        RzSeedSlotPoll();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    if ((ret == 0x56F2FA || ret == 0x56F3DA) && (off || sb_cat_bank == sb_active))  // v3.65 FIX2 R365P2A-WR-001: a save, not blocked
+        SbSeedSlotSave(a);
     if (off) return;  // banks Off: no write block (stock)
     if (sb_cat_bank != sb_active) {
         static int n;

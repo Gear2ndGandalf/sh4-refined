@@ -664,12 +664,36 @@ static void TestPatch(void)
     CHECK(!other && script[5] == 0x09, "the Items' word back after the runner");
 }
 
+// v3.65 RZ365R (DESIGN 10 "rzlooks_sim_test: Off = per world"): Reroll Off gives the outfit's "per visit" flag of By
+// World (RZ_PERVISIT_ON = By Room only): one draw at her world's list, no room draws, and the same outfit at every visit
+// of that world for this seed (the visit salt 0, v1's fixed draw)
+static void TestRerollOff(void)
+{
+    RzoState s;
+    int cur = -1, saved = -1, ev, first, k, again;
+    const int pv = RzRerollPerVisit(RZR_OFF);
+    CHECK(pv == 0 && RzRerollPerVisit(RZR_WORLD) == 0 && RzRerollPerVisit(RZR_ROOM) == 1, "per visit: By Room only");
+    CHECK(RzVisitSaltOf(RZR_OFF, 5, 77) == 0, "Off: the visit salt 0");
+    RzoInit(&s);
+    ev = Step(&s, RZO_RANDOM, 7, 1, RZO_ALL, &cur, saved, pv, 1);
+    CHECK(ev == RZO_EV_DRAW && (cur == 0 || cur == 1), "Off: drawn at her world's list (%d)", ev);
+    first = cur;
+    for (k = 0; k < 20; ++k)
+        CHECK(Step(&s, RZO_RANDOM, 7, 1, RZO_ALL, &cur, saved, pv, 0) == RZO_EV_NONE && cur == first, "Off: room load %d keeps it", k);
+    Step(&s, RZO_RANDOM, 1, 0, RZO_ALL, &cur, saved, pv, 0);  // Room 302: the set outfit back
+    ev = Step(&s, RZO_RANDOM, 7, 1, RZO_ALL, &cur, saved, pv, 1);
+    again = cur;
+    CHECK(ev == RZO_EV_DRAW && again == first && s.visit == 3, "Off: the next visit of the world draws the same outfit (%d %d)", first, again);
+    CHECK(RzoDraw(1234u, 7, 1, 0, RZO_ALL) == first, "Off: the draw is the seed's own for the world (visit 0)");
+}
+
 int main(int argc, char **argv)
 {
     const char *exe = argc > 1 ? argv[1] : "sh4.exe";
     TestTexts();
     TestDraw();
     TestOverride();
+    TestRerollOff();  // v3.65 RZ365R
     TestExe(exe);
     TestMadeUp();
     TestPick();

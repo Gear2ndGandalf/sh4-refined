@@ -84,6 +84,7 @@ static int g_rmCpDrawn, g_rmCpFiles, g_rmCpSited, g_rmCpMade, g_rmCpNot, g_rmCpB
 static int g_rmCpRooms, g_rmCpDrawnAll, g_rmCpMadeAll, g_rmCpFilesAll, g_rmCpSitedAll, g_rmCpRetyped;  // the session
 static int g_rmCpPinKept, g_rmCpPinKeptAll;  // v3.60 EN360: pinned copies that kept the type they were pinned as (this room load / session)
 static volatile LONG g_rmQuotaCopy;
+static int g_rmWalterStage = -1, g_rmWalterRoom = -1;  // v3.65 RZ365C G-W5: this room load drew a Walter (GcPlan stands down too)
 
 // ---------------------------------------------------------------- texts (MSG_RZ0 + 28 .. + 29, MSG_RZ1 + 0 .. 15)
 // v3.50 RM350: All Worlds' value and description appended (RZ1 + 5 / + 6: the v3.49 ids stay as they were)
@@ -566,6 +567,10 @@ static void GcPlan(int room)
         GcNoPlanLog(stage, room, vis >= 0 && g_rmVisitOk[vis] ? GC_NP_BOSS : GC_NP_VISIT);  // v3.64 CP364
         return;
     }
+    if (g_rmWalterStage == stage && g_rmWalterRoom == room) {  // v3.65 RZ365C G-W5: this room load drew a Walter: as a boss room
+        GcNoPlanLog(stage, room, GC_NP_BOSS);
+        return;
+    }
     memset(&x, 0, sizeof x);
     x.stage = stage, x.room = room, x.clearOver = *(const unsigned *)0x10A0EAC;
     k = EnmWalk(room, GcScanCb, &x);
@@ -766,32 +771,194 @@ static void RmCopiesSay(int stage, int room)
             b ? by : "none", g_rmCpDrawn, g_rmCpSited, g_rmCpFiles, g_rmCpNot);
     g_rmCopyRoom = -1;  // (said once: later copies of this room load are its originals' own type)
 }
+// ---------------------------------------------------------------- v3.65 RZ365C: Enemy Types (DESIGN 2 / 4; W-C)
+// The shares (W-R's WtPlanShares over the pool, rerolled By World / By Room, the legacy flag), the guards of the six new
+// targets (rzmon_sim.h RmGuardAllowed) and their inputs: the story flags, Walter's nav file (RmNavRoom over the .rdata
+// table), the hidden WheelchairSubway, the live enemies of the room. Session counts for RmSessionLine.
+static volatile LONG g_rmWheelSub = -1;  // [Randomizer] WheelchairSubway (hidden, Q8; default 0 = Subway rooms 0 / 1 out)
+static int RmWheelSubway(void)
+{
+    if (g_rmWheelSub < 0)
+        InterlockedExchange(&g_rmWheelSub, g_iniFallback ? 0 : GetPrivateProfileIntA("Randomizer", "WheelchairSubway", 0, g_iniPath) == 1);
+    return g_rmWheelSub == 1;
+}
+static volatile LONG g_rmMenuWorld = -1;  // the last room load's Same World set for the menu: stage << 24 | world targets
+static int g_rmLegacyRooms, g_rmWeightedRooms, g_rmEmptyRooms;  // room plans by their draw (the session)
+static int g_rmNewDrawn[RM_TARGET_N], g_rmRolled[RM_TARGET_N];   // the session: new targets made; every roll's target
+static double g_rmRollExp[RM_TARGET_N];                         // the session: each roll's expected share (the shares of its pool)
+static int g_rmGuardOut[RMG_N];                                 // the session: room plans a guard kept a new target out of, by rule
+static int g_rmWalterRooms, g_rmNavBad;                         // G-W5 rooms; RmNavRoom found no stock table
+static volatile LONG g_rmQuotaDraw, g_rmQuotaNew;
+// the story flags and the room facts RmGuardAllowed reads (rzmon_sim.h RMF_*)
+static unsigned RmGuardFlags(int stage, int room)
+{
+    static const struct { unsigned bit; int flag; } kF[] = { { RMF_2D3, 0x2D3 }, { RMF_23B, 0x23B }, { RMF_130, 0x130 },
+        { RMF_13E, 0x13E }, { RMF_665, 0x665 }, { RMF_2E4, 0x2E4 }, { RMF_2DC, 0x2DC }, { RMF_3BF, 0x3BF }, { RMF_51E, 0x51E },
+        { RMF_236, 0x236 }, { RMF_38F, 0x38F } };  // v3.65 FIX1 R2: + Jasper's Ghost, Building World Completed
+    unsigned f = 0;
+    int i, nav;
+    RzWin w;
+    for (i = 0; i < (int)(sizeof kF / sizeof kF[0]); ++i)
+        if (ENM_FLAG(kF[i].flag)) f |= kF[i].bit;  // (0x13D80A0 + flag / 8, bit flag & 7)
+    w.base = (const unsigned char *)(ULONG_PTR)RM_NAV_LO, w.lo = RM_NAV_LO, w.hi = RM_NAV_HI;
+    nav = RmNavRoom(&w, stage, room);
+    if (nav < 0 && !g_rmNavBad++)
+        LogAnomaly("randomizer", "monsters: the room point-file table at %08X is not the stock one: Walter is never drawn (G-W)", RM_NAV_TAB);
+    if (nav > 0) f |= RMF_NAV;
+    if (RmWheelSubway()) f |= RMF_WHEELSUB;
+    return f;
+}
+// the targets with a live enemy in the room now (the enemy list; 06 / 0E / 0F / 10 at any variant count as their target)
+static unsigned RmLiveTargets(void)
+{
+    const BYTE *t = NULL;
+    unsigned m = 0;
+    int n = 0;
+    while ((t = ENM_NEXT(t)) != NULL && n++ < 96) {
+        const BYTE *w = EnmWork(t);
+        const unsigned mw = EnmModeWord(t);
+        int type, ti;
+        if (!w) continue;
+        type = *(const int *)(w + 0x20);
+        ti = RmTargetIndex(type, type == 0x06 || type == 0x0E || type == 0x0F || type == 0x10 || mw == 0xFFFFFFFFu ? 0 : (int)(mw >> 8 & 0xF));
+        if (ti >= 0) m |= 1u << ti;
+    }
+    return m;
+}
+// v3.65 RZ365C (W-D's G-S6, enemies.inc G-S4, enemies_sim.h G-S3): RmProv shows this record id retyped by Refined: its
+// provenance holds another type than its stock one, and the live record of that id (if any) still holds exactly what
+// Refined made it as (another writer's change: 0)
+static int RmIsRetypedId(unsigned id)
+{
+    int r = 0;
+    __try {
+        const RmProvE *e = RmProvFind(&g_rmProv, id);
+        if (e && !(e->type == e->stockType && e->variant == e->stockVariant)) {
+            const BYTE *rec = RmRecLive(id);
+            r = !rec || RmProvOurs(&g_rmProv, rec);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        r = 0;
+    }
+    return r;
+}
+// v3.65 RZ365C (W-R's WtGreyWhy): the Enemy Types rows' eligible set now (why[WT_N_MAX]: WTW_* per excluded entry). The Gum
+// crash guard (both Gum rows), the Wheelchair while WheelchairSubway = 0 (its path rooms 5:0x11 / 7:0x20 hold no source:
+// test/rzmon_sim_test.c pins it on the stock exe; a non-stock script is left alone), Same World: in a monster world, the
+// targets the last room load's world does not place (resident extras are a room-level difference, logged). The room
+// guards are logged, not shown. Options thread: reads only this file's flags and the packed world set.
+static void RmMenuEnemyMask(WtMask *E, unsigned char *why)
+{
+    *E = WT_ALL(WT_N_ENEMIES);
+    if (why) memset(why, 0, WT_N_MAX);
+    __try {
+        const LONG wpk = g_rmMenuWorld;
+        if (!RmGumGuard()) WtMaskOut(E, why, WT_N_ENEMIES, WT_BIT(WT_ENTRY_GUMHEAD) | WT_BIT(WT_ENTRY_GUMHEAD2), WTW_CRASH_GUARD);
+        if (!RmWheelSubway()) WtMaskOut(E, why, WT_N_ENEMIES, WT_BIT(WT_ENTRY_WHEELCHAIR), WTW_NO_ROOM);
+        if (RmMode() == RMM_WORLD && wpk >= 0 && (int)((unsigned)wpk >> 24) == ENM_STAGE && ENM_STAGE >= 2 && ENM_STAGE <= 8)
+            WtMaskOut(E, why, WT_N_ENEMIES, WT_ALL(WT_N_ENEMIES) & ~WtEnemyMaskOfTargets((unsigned)wpk & RM_ALL_TARGETS), WTW_WORLD);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
 // v3.62 EN362: the plan's pool inputs of this room load (moved here from RmBeforeScriptC unchanged; GcPlan uses them too)
+// v3.65 RZ365C: + the guards (RmGuardAllowed replaces RmStoryAllowed) and the shares q / legacy of the pool (WtPlanShares)
 static void RmFillIn(RmPlanIn *in, int stage, int half, int room, int mode, unsigned deadM, unsigned killedM)
 {
-    int i;
+    int i, fl;
+    unsigned e[WT_N_MAX];
     memset(in, 0, sizeof *in);
     in->mode = mode, in->seed = (unsigned)g_rzSeed, in->stage = stage, in->half = half, in->room = room;
     in->dead = deadM, in->killed = killedM;  // v3.58 RZ358: the dead stay dead (rzmon_sim.h RMW_DEAD / RMW_KILLED)
     in->visit = RzVisitSalt(stage, room);  // v3.56 RI356: By Room = the room's entries, By World = the world visit (worldvisit.inc)
     in->reroll = RZ_PERVISIT_ON();  // Change Each Visit: the monsters left in this room roll again too  // v3.56 RI356: By Room (By World: a record keeps its type, as v3.55's Off)
     in->allowed = RM_ALL_TARGETS & (RmGumGuard() ? RM_ALL_TARGETS : ~RM_GUM_TARGETS);
-    {  // v3.56 RE356: the victims' ghosts whose create writes a story flag only once that flag is set (rzmon_sim.h RmStoryAllowed)
-        const int f2D3 = (*(volatile const BYTE *)0x13D80FA & 8) != 0, f23B = (*(volatile const BYTE *)0x13D80E7 & 8) != 0;
-        const unsigned story = RmStoryAllowed(stage, f2D3, f23B);
-        if ((RM_ALL_TARGETS & ~story) && !(g_rmStorySaid[stage] >> (f2D3 | f23B << 1) & 1u)) {
+    {  // v3.65 RZ365C: the guards (rzmon_sim.h RmGuardAllowed; v3.56's story rule for 0B / 0D v1 is its first two rows)
+        const unsigned flags = RmGuardFlags(stage, room);
+        const int r = room > 0 && room < RZ_ROOMS ? room : 0;
+        const unsigned types = g_rmScan[0].roomTypes[r] | (g_rmScanHas1 ? g_rmScan[1].roomTypes[r] : 0u);
+        const unsigned placed = g_rmScan[0].roomPlaced[r] | (g_rmScanHas1 ? g_rmScan[1].roomPlaced[r] : 0u);
+        const int boss = g_rmScan[0].roomBoss[r] || (g_rmScanHas1 && g_rmScan[1].roomBoss[r]);
+        const unsigned allowed = RmGuardAllowed(stage, room, flags, ENM_DIFFICULTY(), types, placed, boss, RmLiveTargets(), in->why);
+        const int f2D3 = (flags & RMF_2D3) != 0, f23B = (flags & RMF_23B) != 0;
+        if ((~allowed & ~RM_NEW_TARGETS & RM_ALL_TARGETS) && !(g_rmStorySaid[stage] >> (f2D3 | f23B << 1) & 1u)) {  // v3.56 RE356's line
             g_rmStorySaid[stage] |= 1u << (f2D3 | f23B << 1);
             Log("randomizer: monsters: story rule in stage %d: %s%s%s (their create sets that flag; in the pool once it is set)", stage,
                 stage == 4 && !f2D3 ? "no male victim ghost (0B) before story flag 2D3" : "",
                 stage == 4 && !f2D3 && !f23B ? "; " : "", !f23B ? "no old man's ghost (0D v1) before story flag 23B" : "");
         }
-        in->allowed &= story;
+        in->guarded = in->allowed & ~allowed;
+        in->allowed &= allowed;
     }
     in->world = g_rmScan[0].placed | (g_rmScanHas1 ? g_rmScan[1].placed : 0u);
+    InterlockedExchange(&g_rmMenuWorld, (LONG)((unsigned)(stage & 0x7F) << 24 | (in->world & RM_ALL_TARGETS)));  // v3.65 RZ365C (the menu)
     for (i = 0; i < RM_TARGET_N; ++i)
         if (EnmLoadedHere(kRmTargets[i].type, kRmTargets[i].variant)) in->resident |= 1u << i;
     in->freeBones = *(volatile const int *)0xED73E4, in->totalBones = *(volatile const int *)0xED73EC;
     in->released = ENM_DOGS_AWAKE, in->rollAgain = g_rmRollAgain;  // v3.51 SN351 (story flag 0x130: enemies.inc)
+    // v3.65 RZ365C: the shares of the pool (effective over the pool's entries, rerolled By World / By Room: W-R), by target
+    fl = WtPlanShares(WT_ENEMIES, WtEnemyMaskOfTargets(RmPool(in)),
+                      WtRerollK(RzRerollNow() == RZR_ROOM, stage, room, RzVisitSalt(stage, room)), e);
+    WtEnemyQ(e, in->q);
+    in->legacy = (fl & WTP_LEGACY) != 0;
+}
+// v3.65 RZ365C (DESIGN 9): the room's draw (legacy / weighted, the pool's shares), the guards that kept a new target out,
+// each new target made (Log: they are the round's game checks) and the session's counts (RmSessionLine)
+static void RmDrawSay(int stage, int room, const RmPlanIn *in, const RmScan *sc, const int *idx, int m, const RmPick *pick)
+{
+    const unsigned pool = RmPool(in) & RmQMask(in->q);
+    unsigned sum = 0;
+    char qs[700], gs[500];
+    int t, k, oq = 0, og = 0;
+    static int s_said;
+    qs[0] = 0, gs[0] = 0;
+    if (!s_said++)
+        Log("randomizer: monsters: Enemy Types: %d targets (v3.64's 15 + Wheelchair, Cynthia, Jasper, Andrew, Richard, Walter); the six "
+            "new ones only past their guards (G-N1..G-N6, G-CY flags 130 + 13E, G-AN 665 + 2E4 (stage 4: 2DC), G-RI 3BF / never 5:3, "
+            "G-W stages 2 / 3 / 4 / 8 with a nav file, G-WH 5:11 / 7:20 / Subway 2:0-1 with WheelchairSubway=1, now %d), one of "
+            "each a room load, never as a copy; random story ghosts stay in their room (G-S4) and never pursue; this room's draw: %s",
+            RM_TARGET_N, RmWheelSubway(), in->legacy ? "legacy (v3.64's)" : "weighted");
+    for (t = 0; t < RM_TARGET_N; ++t)
+        if (pool >> t & 1u) sum += in->q[t];
+    if (!pool) ++g_rmEmptyRooms;
+    else if (in->legacy) ++g_rmLegacyRooms;
+    else ++g_rmWeightedRooms;
+    for (t = 0; t < RM_TARGET_N; ++t) {
+        if ((pool >> t & 1u) && oq < (int)sizeof qs - 40) {
+            const int w = _snprintf_s(qs + oq, sizeof qs - oq, _TRUNCATE, "%s%s %.1f", oq ? ", " : "", kRmTargets[t].name,
+                                      sum ? 100.0 * in->q[t] / sum : 0.0);
+            oq = w < 0 ? (int)sizeof qs - 1 : oq + w;
+        }
+        if ((in->guarded >> t & 1u) && (RM_NEW_TARGETS >> t & 1u) && in->why[t] > RMG_OK && in->why[t] < RMG_N) {
+            ++g_rmGuardOut[in->why[t]];
+            if (og < (int)sizeof gs - 80) {
+                const int w = _snprintf_s(gs + og, sizeof gs - og, _TRUNCATE, "%s%s (%s)", og ? "; " : "", kRmTargets[t].name,
+                                          kRmGuardWhy[in->why[t]]);
+                og = w < 0 ? (int)sizeof gs - 1 : og + w;
+            }
+        }
+    }
+    for (k = 0; k < m; ++k) {
+        const RmSlot *s = &sc->s[idx[k]];
+        const int ti = RmTargetIndex(pick[k].type, pick[k].variant);
+        if (pick[k].why == RMW_ROLL) {  // the session's histogram: drawn vs the pool's shares
+            if (ti >= 0) ++g_rmRolled[ti];
+            for (t = 0; t < RM_TARGET_N && sum; ++t)
+                if (pool >> t & 1u) g_rmRollExp[t] += (double)in->q[t] / sum;
+        }
+        if (ti >= 0 && (RM_NEW_TARGETS >> ti & 1u) && (pick[k].type != s->type || pick[k].variant != s->variant)) {
+            ++g_rmNewDrawn[ti];
+            if (LogQuota(&g_rmQuotaNew, 500))
+                Log("randomizer: monsters: room %d:%d: n%d %s v%d is made %s (a new Enemy Types target; its guards passed: %s)", stage,
+                    room, s->n, RmTypeName(s->type), s->variant, kRmTargets[ti].name,
+                    ti == 20 ? "G-N, G-W stages 2 / 3 / 4 / 8 with a nav file" : ti == 15 ? "G-N, G-WH its path table" :
+                    ti == 16 ? "G-N, G-CY flags 130 + 13E" : ti == 18 ? "G-N, G-AN flags 665 + 2E4 (stage 4: 2DC)" :
+                    ti == 19 ? "G-N, G-RI flag 3BF / not 5:3" : "G-N");
+        }
+    }
+    if (LogQuota(&g_rmQuotaDraw, 4000))
+        LogV("randomizer: monsters: room %d:%d: draw %s; the pool's shares: %s%s%s", stage, room,
+             !pool ? "none (no target with a share: as placed)" : in->legacy ? "legacy (v3.64's)" : "weighted", oq ? qs : "none",
+             og ? "; kept out: " : "", gs);
 }
 static void RmBeforeScriptC(int room, int d)
 {
@@ -811,6 +978,8 @@ static void RmBeforeScriptC(int room, int d)
     unsigned deadM = 0, killedM = 0;     // v3.58 RZ358: RmPlanIn.dead / .killed
     char list[900];
     int o = 0;
+    g_enmRetypedFn = RmIsRetypedId;            // v3.65 RZ365C G-S3: enemies_sim.h EnmStoryNoGhostId asks the provenance
+    g_rmWalterStage = g_rmWalterRoom = -1;     // v3.65 RZ365C G-W5: this room load's own answer (below)
     ++g_rmLoads;
     memset(sited, 0, sizeof sited);  // v3.56 RE356
     memset(hid, 0, sizeof hid);      // v3.58 RZ358
@@ -917,6 +1086,7 @@ static void RmBeforeScriptC(int room, int d)
             const float hover = RmIsFlyer(s->type) && RmIsFlyer(pick[k].type) && floorOk[k] ? floorY[k] - s->pos[1] : 0.0f;
             int keep;
             if (pick[k].why == RMW_DEAD || pick[k].why == RMW_KILLED) continue;  // v3.58 RZ358: the dead lie where they died
+            if (pick[k].type == 0x06) continue;  // v3.65 RZ365C G-WH: a Wheelchair keeps its placement (its path is the room's table)
             sited[k] = (unsigned char)SsMonSite(stage, half, room, s, pick[k].type, g_rmScan[vis].roomBoss[room], in.released,
                                                 rec[k].type >= 0 && !rec[k].here && !pick[k].drop && !RmIsGhostTarget(pick[k].type),
                                                 hover, site[k], &keep);  // (a ghost's record elsewhere: 0x482590 drops it half the time)
@@ -987,7 +1157,14 @@ static void RmBeforeScriptC(int room, int d)
         }
     }
     if (SsOn()) SsMonRoomSay(stage, room);  // v3.56 RE356
-    RmCopyPlan(stage, half, room, vis, idx, m, &in, pick);  // v3.58 RZ358: the copies' types (and files, sites) before the script
+    RmDrawSay(stage, room, &in, &g_rmScan[vis], idx, m, pick);  // v3.65 RZ365C: the draw, the guards, the new types
+    for (k = 0; k < m && pick[k].type != 0x10; ++k) {}
+    if (k < m) {  // v3.65 RZ365C G-W5: a room that drew a Walter plans no copies (as a boss room; EnmIsBoss stands them down too)
+        g_rmWalterStage = stage, g_rmWalterRoom = room, ++g_rmWalterRooms;
+        LogV("randomizer: monsters: room %d:%d: copies stand down: Walter (G-W5: no copies planned, as in his own rooms)", stage, room);
+    } else {
+        RmCopyPlan(stage, half, room, vis, idx, m, &in, pick);  // v3.58 RZ358: the copies' types (and files, sites) before the script
+    }
     for (k = 0, drops = 0; k < m; ++k) drops += pick[k].drop;
     RmOtherSay(stage, room, st.other);  // v3.49 fix2
     ++g_rmRooms;
@@ -1305,6 +1482,34 @@ static void RmSessionLine(void)  // randomizer.inc RzSessionLine
             }
         if (any)
             Log("randomizer: monsters session: ghost originals' copies: %d room load(s) without a plan (%s)", any, by);
+    }
+    if (g_rmRooms) {  // v3.65 RZ365C: Enemy Types (DESIGN 9): the draws, drawn vs the pools' shares, the new targets, the guards
+        char h[900], nw[300], gd[700];
+        int t, a = 0, b = 0, c = 0;
+        h[0] = 0, nw[0] = 0, gd[0] = 0;
+        for (t = 0; t < RM_TARGET_N; ++t) {
+            if ((g_rmRolled[t] || g_rmRollExp[t] >= 0.05) && a < (int)sizeof h - 60) {
+                const int w = _snprintf_s(h + a, sizeof h - a, _TRUNCATE, "%s%s %d (%.1f)", a ? ", " : "", kRmTargets[t].name, g_rmRolled[t],
+                                          g_rmRollExp[t]);
+                a = w < 0 ? (int)sizeof h - 1 : a + w;
+            }
+            if ((RM_NEW_TARGETS >> t & 1u) && b < (int)sizeof nw - 40) {
+                const int w = _snprintf_s(nw + b, sizeof nw - b, _TRUNCATE, "%s%s %d", b ? ", " : "", kRmTargets[t].name, g_rmNewDrawn[t]);
+                b = w < 0 ? (int)sizeof nw - 1 : b + w;
+            }
+        }
+        for (t = RMG_OK + 1; t < RMG_N; ++t)
+            if (g_rmGuardOut[t] && c < (int)sizeof gd - 100) {
+                const int w = _snprintf_s(gd + c, sizeof gd - c, _TRUNCATE, "%s%s %d", c ? "; " : "", kRmGuardWhy[t], g_rmGuardOut[t]);
+                c = w < 0 ? (int)sizeof gd - 1 : c + w;
+            }
+        Log("randomizer: monsters session: Enemy Types: %d room plan(s) on the legacy draw (v3.64's), %d weighted, %d with no target "
+            "with a share; rolls by target, drawn (expected by the pools' shares): %s", g_rmLegacyRooms, g_rmWeightedRooms,
+            g_rmEmptyRooms, a ? h : "none");
+        Log("randomizer: monsters session: Enemy Types: new targets made: %s; kept out of a room plan by: %s; random story ghosts "
+            "kept in their room: %ld (G-S4); %d room(s) drew a Walter (copies stood down, G-W5)%s; WheelchairSubway %d",
+            nw, c ? gd : "nothing", g_enmStoryStay, g_rmWalterRooms, g_rmNavBad ? "; the point-file table was NOT the stock one "
+            "(no Walter)" : "", RmWheelSubway());
     }
     PcpSessionLine();  // v3.62 EN362: the pinned copies (enemies.inc pincopy.inc)
     if (g_rmOther || g_rmProv.full)  // v3.49 fix2 RZ349-SAVE-001

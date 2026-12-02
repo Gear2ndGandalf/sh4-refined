@@ -377,6 +377,15 @@ static void __cdecl EfMgrSave(void *dst)
 {
     ((void(__cdecl *)(void *))g_efSaveFn)(dst);
     PcpMgrSave(dst);  // v3.62 EN362: the pinned copies' side file (pincopy.inc: its own tests and fault flag)
+    if (dst == (void *)0x107D450) {  // v3.65 FIX1 R4: the seed in force kept under this image's key (randomizer.inc)
+        __try {
+            EfKey sk;
+            EfKeyOf(&sk, (const BYTE *)dst);
+            RzSeedOnSave(sk.crc, sk.time, sk.stage, sk.room);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            LogAnomaly("randomizer", "keeping the save's seed faulted: this save keeps none");
+        }
+    }
     if (g_efFault || !g_enmInstalled || g_enmFail || dst != (void *)0x107D450) return;
     __try {
         EfOnSnapshot((const BYTE *)dst);
@@ -447,6 +456,15 @@ static void __cdecl EfMgrLoad(void *src)
     }
     ((void(__cdecl *)(void *))g_efLoadFn)(src);
     PcpMgrLoad(src);  // v3.62 EN362: the pinned copies' side file (pincopy.inc: its own tests and fault flag)
+    if (src == (void *)0x107D450) {  // v3.65 FIX1 R4: this save's seed back (randomizer.inc), before its room's plan
+        __try {
+            EfKey sk;
+            EfKeyOf(&sk, (const BYTE *)src);  // (the image: EnemyManagerLoad reads it, never writes it)
+            RzSeedOnLoad(sk.crc, sk.time, sk.stage, sk.room, SbSeedLoadWhere(sk.time, sk.stage, sk.room));  // v3.65 FIX2 R365P2A-WR-001: + its slot
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            LogAnomaly("randomizer", "putting a save's seed back faulted: the seed in force stays");
+        }
+    }
     if (!have) return;
     __try {
         EfOnApply(&k);

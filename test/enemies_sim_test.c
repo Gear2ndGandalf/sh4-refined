@@ -1412,8 +1412,44 @@ static void TestPin360(void)
           "another world or room: drawn again");
 }
 
+// v3.65 RZ365C (DESIGN 4 G-S2 / G-S3 / G-W6, AUDIT_STORY_GHOSTS.md 3): a story ghost the Randomizer drew keeps its source's
+// script id: its Sword pin is a pin (the ghosts' path), it never pursues (no ghost id: the monster rule's "other"), no anomaly
+// when the provenance says Refined retyped it; Walter's record is never a body
+static unsigned g_rz365Retyped;
+static int Rz365Retyped(unsigned id) { return id == g_rz365Retyped; }
+static void TestRz365C(void)
+{
+    static const struct { int type, variant; } kS[4] = { { 0x0C, 0 }, { 0x0D, 0 }, { 0x0E, 0 }, { 0x0F, 0 } };
+    const unsigned drawn = EnmScriptId(2, 0, 2, 2), drawnHalf = EnmScriptId(8, 1, 13, 4), stock = 0xFFFF0002u, copy = EnmCopyId(2, 2, 1);
+    const int st = 4;
+    int i, ok = 1;
+    for (i = 0; i < 4; ++i) {
+        const int t = kS[i].type, v = kS[i].variant;
+        ok &= EnmDrawnStory(t, v, 0, drawn) && EnmDrawnStory(t, v, 0, drawnHalf) && EnmGhostPath(t, v, 0, drawn);
+        ok &= !EnmDrawnStory(t, v, 0, stock) && !EnmDrawnStory(t, v, 1, copy) && !EnmDrawnStory(t, v, 0, copy) && !EnmDrawnStory(t, v, 0, 0u);
+        ok &= !EnmDrawnGhost(t, v, 0, drawn);  // (not a drawn victim: the victims' pursuit rule never takes it)
+        ok &= EnmPursuerWhy4(1, 0, EnmIsGhostId(drawn) || EnmDrawnGhost(t, v, 0, drawn), 1, 1, t, v, (unsigned)v << 8, 1, 0, 1, 0) ==
+              ENM_PUR_OTHER;  // EnmTakePursuers' verdict: no pursuit, no follow (fail closed)
+    }
+    Check(ok, "v3.65 RZ365C G-S2: a drawn story ghost (script id) is on the ghosts' path (a pin, never a death) and never pursues");
+    Check(!EnmDrawnStory(0x0C, 1, 0, drawn) && !EnmDrawnStory(0x0D, 1, 0, drawn) && !EnmDrawnStory(0x0B, 0, 0, drawn) &&
+              !EnmDrawnStory(0x10, 0, 0, drawn) && !EnmDrawnStory(0x0A, 0, 0, drawn),
+          "v3.65 RZ365C G-S2: victims 0C v1 / 0D v1 / 0B, Walter and monsters are no drawn story ghost (told by the variant)");
+    Check(!EnmGhostPath(0x10, 0, 0, drawn) && EnmGhostPath(0x0C, 1, 0, drawn), "v3.65 RZ365C: Walter is never on the ghosts' path; a drawn "
+          "Victim 13 (0C v1) is (v3.58)");
+    g_enmRetypedFn = NULL;
+    Check(EnmStoryNoGhostId(0x0E, 0, 0, drawn), "G-S3: without the provenance a story ghost with a script id is the anomaly (v3.38)");
+    g_rz365Retyped = drawn, g_enmRetypedFn = Rz365Retyped;
+    Check(!EnmStoryNoGhostId(0x0E, 0, 0, drawn) && !EnmStoryNoGhostId(0x0C, 0, 0, drawn) && EnmStoryNoGhostId(0x0E, 0, 0, drawnHalf) &&
+              !EnmStoryNoGhostId(0x0E, 0, 0, stock) && !EnmStoryNoGhostId(0x0E, 0, 1, copy),
+          "v3.65 RZ365C G-S3: no anomaly for an id the provenance shows retyped; another script id still is one");
+    g_enmRetypedFn = NULL;
+    Check(!EnmBodyRecord(0x0B, 0x10, st, st) && EnmBodyRecord(0x0B, 0x0A, st, st) && EnmBodyRecord(0x0B, 0x11, st, st),
+          "v3.65 RZ365C G-W6: Walter's record (0x10) is never a body Enemies Return takes away; monsters' and the Patient's are");
+}
 int main(void)
 {
+    TestRz365C();  // v3.65 RZ365C
     TestPin360();  // v3.60 EN360
     TestPin359();  // v3.59 EN359
     TestFollowValues349();  // v3.49 EF349

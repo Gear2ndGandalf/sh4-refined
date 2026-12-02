@@ -96,7 +96,8 @@ POOLS_ROOM = re.compile(r'^pools: room ([0-9A-F]+):([0-9A-F]+) left: tasks (\d+)
                         r'slots 300\+ held (\d+) at most\), (?:IK handles (\d+) in use at most \(fewest free (\d+) of (\d+)\)|'
                         r'IK list unreadable[^,]*), actor records fewest free (-?\d+) of 300, heap (\d+) of 65536 units at most')
 # v3.37 MN337: Supply Drops' given / faded / made-way / refused lines (drops.inc), for the 64 / 10 caps
-DROP_GIVEN = re.compile(r'^supply drops: ([A-Z][A-Za-z ]+?) from (?:a copy of |type [0-9A-F]{2}/|ghost |Cynthia|Jasper|Andrew|Richard|Walter)')
+# v3.65 RZ365D: weapon drops: names with digits, hyphens (3-Iron, Paper-Cutting Knife)
+DROP_GIVEN = re.compile(r"^supply drops: ([A-Z0-9][A-Za-z0-9 '\-]+?) from (?:a copy of |type [0-9A-F]{2}/|ghost |Cynthia|Jasper|Andrew|Richard|Walter)")
 DROP_FADED = re.compile(r'^supply drops: .+ faded after \d+ s')
 DROP_WAY = re.compile(r'^supply drops: the cap of (\d+) lying drops: .+ is taken away')
 DROP_NO = re.compile(r"^supply drops: no drop: .+? won but (the room's cap of drops lying here|the cap of drops lying|too few free pickup records)"
@@ -726,10 +727,19 @@ RZ_IN = re.compile(r'^randomizer: \[Randomizer\] Items (Off|Shuffle|Random), (Ke
                    r'(In|Out|Off|Shuffle|Random), (PerVisit|Reroll) (On|Off|By Room|By World), Seed (\d+); self-check: (-?\d+) '
                    r'plain pickup\(s\) and (\d+) weapon spot\(s\) in (\d+) script\(s\) '
                    r'\(stock (\d+) / (\d+)\): (.+?); (\d+) weapons may move(.*?); applied at each room load')
+# v3.65 RZ365R: the start line of v3.65 (Items Off / Same World / All Worlds, IncludeRoom, Reroll + Off, OneWeaponWeapons;
+# Specials retired); parse_rando maps it onto the same tuple (Include Room in the Room 302 place, One Weapon Mode apart)
+RZ_IN365 = re.compile(r'^randomizer: \[Randomizer\] Items (Off|Same World|All Worlds), IncludeRoom (On|Off), Reroll '
+                      r'(Off|By Room|By World), OneWeaponWeapons (On|Off), Seed (\d+); self-check: (-?\d+) '
+                      r'plain pickup\(s\) and (\d+) weapon spot\(s\) in (\d+) script\(s\) '
+                      r'\(stock (\d+) / (\d+)\): (.+?); (\d+) weapons may move(.*?); applied at each room load')
+RZ_HIDDEN = re.compile(r'^randomizer: hidden keys: RerollSpread (\d+), WeaponSpotShare (\d+), Trace (\d), NewGameSeed (\d) ')
+RZ_NEWGAME = re.compile(r'^randomizer: New Game: a fresh seed (\d+) \(was (\d+); (saved|for this session|NOT saved)\)')
+RZ_RETIRE = re.compile(r'^randomizer: \[Randomizer\] (Specials|KeepSpecials)=(.*?) is retired \(.*\)(: the key removed once|: NOT removed.*)$')
 RZ_ROLL = re.compile(r'^randomizer: \[Randomizer\] Seed was "([^"]*)"(?: \([^)]*\))?: rolled (\d+) (and written|for this session \(not written\))')
-RZ_BADKEY = re.compile(r'^randomizer: \[Randomizer\] (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll) "([^"]*)" '
-                       r'(?:\(v3\.55\) )?is not .+?: (?:Specials |Reroll )?(By Room|By World|\w+) \(the default\)$')  # v3.56 RI356: + the new keys
-RZ_FIRST = re.compile(r'^randomizer: the first room load through 004F0AF8 \(stage (\d+) room (\d+)\): Items (\S+)$')
+RZ_BADKEY = re.compile(r'^randomizer: \[Randomizer\] (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll|IncludeRoom|OneWeaponWeapons) "([^"]*)" '
+                       r'(?:\(v3\.55\) )?is not .+?: (?:Specials |Reroll )?(By Room|By World|Same World|All Worlds|\w+) \(the default\)$')  # v3.56 RI356: + the new keys  # v3.65 RZ365R: + IncludeRoom, OneWeaponWeapons, the v3.65 words
+RZ_FIRST = re.compile(r'^randomizer: the first room load through 004F0AF8 \(stage (\d+) room (\d+)\): Items (.+)$')  # v3.65 RZ365B: (.+): Same World / All Worlds
 # v3.58 MN358: a stage without both pickup model files (a story interlude: stage 10 / 11): its pickups are left alone by
 # design. v3.48 .. v3.57 wrote it as an ANOMALY (once per stage and half), v3.58 as a plain line (once per stage)
 RZ_NOMODELS = re.compile(r"^randomizer: stage (\d+): item_model\.bin / wp_model\.bin are not both in the world's file list")
@@ -748,19 +758,66 @@ RZ_PLAN = re.compile(r'^randomizer: stage (\d+) visit (\d): (Shuffle|Random), (\
                      r'world visit (\d+)\); Holy Candle (\d+) \(stock (\d+)\), Saint Medallion (\d+) \(stock (\d+)\), Sword of Obedience '
                      r'(\d+) \(stock (\d+)\), weapons (\d+) \(stock (\d+)\)(; fewer Swords of Obedience[^;]*)?(; SOME ITEMS COULD NOT BE PLACED)?')
 RZ_ROOM = re.compile(r'^randomizer: room (\d+):(\d+) \(visit (\d), #(\d+)\): (\d+) of (\d+) pickup\(s\) changed, (\d+) weapon\(s\) '
-                     r'\(Items (\w+)\)(; some words)?')
+                     r'\(Items ([\w ]+)\)(; some words)?')  # v3.65 RZ365B: [\w ]+ (Same World / All Worlds)
+# v3.65 RZ365B: Item Types (randomizer.inc RzPlanLog / RzBeforeScriptC / RzItemsRoomLine / RzSessionLine): the plan line
+# (legacy = v3.64's Random loop / weighted; Include Room, Reroll Off / By World / By Room, the game mode), the slots kept out
+# (the Subway's one-choice row in game mode 1, weapon spots in One Weapon), each room's weights line, the session lines
+RZ_PLAN365 = re.compile(r'^randomizer: stage (\d+) visit (\d): (.+?) \((legacy|weighted)\), (\d+) of (\d+) pickup\(s\) in the pool '
+                        r'\((\d+) weapon spot\(s\)\), (\d+) changed \(seed (\d+), Include Room (On|Off), Reroll (Off|By Room|By World), '
+                        r'world visit (\d+), game mode (-?\d+)(, weapons out)?\); Holy Candle (\d+) \(stock (\d+)\), Saint Medallion '
+                        r'(\d+) \(stock (\d+)\), Sword of Obedience (\d+) \(stock (\d+)\), weapons (\d+) \(stock (\d+)\)'
+                        r'(; fewer Swords of Obedience[^;]*)?(; SOME SLOTS KEPT THEIR ITEM)?')
+RZ_KEPTOUT365 = re.compile(r"^randomizer: stage (\d+) visit (\d): kept out of the pool: (\d+) of the Subway's one-choice row "
+                           r"\(game mode [12]\), (\d+) weapon spot\(s\) \(One Weapon: OneWeaponWeapons Off\)$")  # v3.65 FIX1 R1: [12]
+RZ_ROOMONE = re.compile(r"^randomizer: room (\d+):(\d+) \(#(\d+)\): game mode [12]: the Subway's one-choice row kept out of the pool "
+                        r"\((\d+) pickup\(s\) keep their items\)$")
+RZ_REFILL365 = re.compile(r"^randomizer: stage (\d+) visit (\d): kept out of the pool: (\d+) of Room 302's All Weapons refills "
+                          r"\(game mode 2\)$")  # v3.65 FIX1 R1
+RZ_SDSAVE = re.compile(r'^randomizer: a save keeps its seed (\d+) \(stage (-?\d+) room (-?\d+), game time (\d+), key ([0-9A-F]{8})\)$')  # v3.65 FIX1 R4
+RZ_SDBACK = re.compile(r"^randomizer: a load: this save's seed (\d+) back \(was (\d+); (saved|for this session|NOT saved)\)")
+RZ_SDSAME = re.compile(r"^randomizer: a load: this save's seed (\d+) is the seed in force$")
+RZ_SDNONE = re.compile(r'^randomizer: a load: no seed kept for this save ')
+RZ_SDSLOT = re.compile(r'^randomizer: a save to (slot \d+ of bank \d+|quick save \d+) keeps its seed (\d+) \(stage (-?\d+) room '
+                       r'(-?\d+), game time (\d+), key ([0-9A-F]{8})\)$')  # v3.65 FIX2 R365P2A-WR-001
+RZ_SDFAIL = re.compile(r'^randomizer: a save to (slot \d+ of bank \d+) did not write its image \(the game\'s result (-?\d+)\)')  # v3.65 FIX4 R365-F23-001
+RZ_SDNOSNAP = re.compile(r'^randomizer: a save to (slot \d+ of bank \d+|quick save \d+): no snapshot of this image seen ')  # v3.65 FIX2
+RZ_ROOMSPOTS = re.compile(r'^randomizer: room (\d+):(\d+) \(#(\d+)\): (\d+) weapon spot\(s\) kept stock \(One Weapon: '
+                          r'OneWeaponWeapons Off\)$')
+RZ_ITW = re.compile(r"^randomizer: item types: room (\d+):(\d+) \(#(\d+)\): (legacy \(v3\.64's draw\)|weighted), weights K "
+                    r"([0-9A-F]{8})( rerolled)?, eligible (\d+), excluded world (\d+) / owned (\d+) / fit (\d+) / One Weapon (\d+) / "
+                    r"never placeable (\d+); top: (.*)$")
+RZ_SESS365 = re.compile(r'^randomizer: session: Items (.+?) \(seed (\d+), Include Room (On|Off), Reroll (Off|By Room|By World)\): '
+                        r'(\d+) room load\(s\), (\d+) with pickups in the pool, (\d+) pickup\(s\) changed, (\d+) weapon\(s\) placed, '
+                        r'(\d+) plan\(s\), (\d+) word\(s\) left as found(.*)$')
+RZ_ITSESS = re.compile(r'^randomizer: item types session: (\d+) slot\(s\) at room loads \((\d+) by the legacy draw\), (\d+) drawn, '
+                       r'(\d+) kept their item \(nothing eligible\); drawn vs asked: (.*)$')
 RZ_LIST = re.compile(r'^randomizer: room (\d+):(\d+): (bit .+)$')
-RZ_SET = re.compile(r'^randomizer: (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll) (By Room|By World|\w+) \(was '
-                    r'(By Room|By World|\w+); applies at the next room load\)$')  # v3.56 RI356: + Specials, Reroll
-RZ_SEEDSET = re.compile(r'^randomizer: (New Seed|Seed back to) (\d+) \(was (\d+); (saved|NOT saved); applies at the next room load\)$')
-RZ_REREAD = re.compile(r'^randomizer: \[Randomizer\] (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll|Seed) read again: '
-                       r'(By Room|By World|\S+)')  # v3.56 RI356: + Specials, Reroll
+RZ_SET = re.compile(r'^randomizer: (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll|IncludeRoom|OneWeaponWeapons) '
+                    r'(By Room|By World|Same World|All Worlds|\w+) \(was (By Room|By World|Same World|All Worlds|\w+); applies at '
+                    r'the next room load(?: and the next drop; only a One Weapon game reads it)?\)$')  # v3.56 RI356: + Specials, Reroll  # v3.65 RZ365R: + IncludeRoom, OneWeaponWeapons
+RZ_SEEDSET = re.compile(r'^randomizer: (New Seed|Seed back to|Roll Now: seed) (\d+) \(was (\d+); (saved|NOT saved); applies at the next room load\)$')  # v3.65 RZ365R: + Roll Now
+RZ_REREAD = re.compile(r'^randomizer: \[Randomizer\] (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll|Seed|IncludeRoom|'
+                       r'OneWeaponWeapons|RerollSpread) read again: (By Room|By World|Same World|All Worlds|\S+)')  # v3.56 RI356: + Specials, Reroll  # v3.65 RZ365R: + IncludeRoom, OneWeaponWeapons, RerollSpread
 RZ_SESS = re.compile(r'^randomizer: session: Items (\w+) \(seed (\d+), (?:Keep Specials|Specials) (On|Off), Room 302(?: Items)? '
                      r'(In|Out|Off|Shuffle|Random), (?:Change Each Visit|Reroll) (On|Off|By Room|By World)\): (\d+) room load\(s\), (\d+) with pickups in the pool, (\d+) pickup\(s\) changed, (\d+) weapon\(s\) '
                      r'placed, (\d+) plan\(s\), (\d+) word\(s\) left as found(.*)$')
 # v3.56 RI356: v3.55's keys migrated once, the seed line under the page's description, the world-visit rule (worldvisit.inc)
-RZ_MIG = re.compile(r'^randomizer: \[Randomizer\] (KeepSpecials|Room302|PerVisit)=(.*?) \(v3\.55\) is (Specials|Room302|Reroll)='
-                    r'(By Room|By World|\w+) now \((.+?)\): (migrated once|NOT written|for this session)')
+# v3.65 RZ365R: + v3.64's keys (Items Shuffle / Random, Room302 -> IncludeRoom); the version is not a group
+RZ_MIG = re.compile(r'^randomizer: \[Randomizer\] (KeepSpecials|Room302|PerVisit|Items)=(.*?) \((?:v3\.55|v3\.64)\) is '
+                    r'(Specials|Room302|Reroll|Items|IncludeRoom)=(By Room|By World|Same World|All Worlds|\w+) now \((.+?)\): '
+                    r'(migrated once|NOT written|for this session)')
+# v3.65 RZ365R: the weight store (wtstore.inc): the start line per list, the writes, Roll Weights, the pre-release splits,
+# the reads that fell back, the session line
+WT_START = re.compile(r'^weights: (Item Types|Enemy Types|Supply Weights) \[(\w+)\]: (your own|the defaults|v3\.64\'s enemy mix '
+                      r'\(L_enemy\)); legacy draw (yes|no)')
+WT_WRITE = re.compile(r'^weights: \[(\w+)\] written \(([^)]*)\): (.*)$')
+WT_NOSAVE = re.compile(r'^weights: \[(\w+)\] \(([^)]*)\) apply now but could not be saved')
+WT_ROLL = re.compile(r'^weights: Roll Weights: (Item Types|Enemy Types) rolled over its (\d+) entr')
+WT_SPLIT = re.compile(r'^weights: \[RandomizerEnemies\] (Mush|Victims|SnifferDog|TwinVictim|GumHead)\b')
+WT_READBAD = re.compile(r'^weights: \[(\w+)\] (not a number|a value over|every share is 0|\d+ line\(s\) with a key of no entry)')
+WT_REREAD = re.compile(r'^weights: \[(\w+)\] read again')
+WT_SESS = re.compile(r'^weights: session: (Item Types|Enemy Types|Supply Weights): (\d+) edit\(s\), (\d+) Roll Weights, (\d+) '
+                     r'write\(s\)( \(SOME NOT SAVED\))?; drawn by weight: (\d+) draw\(s\)')
 RZ_SEEDLINE = re.compile(r"^randomizer: the seed (\d+) is drawn under the page's description \(x (-?\d+), y (-?\d+), (\d+) "
                          r"glyph\(s\), (the smaller size|full size: .*)\)$")
 WV_WORLD = re.compile(r'^visits: world visit ([0-9A-F]{8}) begins: stage (\d+) entered \(room (\d+); world entry (\d+) of this '
@@ -842,6 +899,25 @@ RZM_SESS4 = re.compile(r"^randomizer: monsters session: (\d+) placement\(s\) rol
 RZM_SESS3 = re.compile(r"^randomizer: monsters session: the game's own records: (\d+) adopted \((\d+) made as another type\); stock type "
                        r"kept: (\d+) rolled it, (\d+) by a stock record, (\d+) recorded elsewhere, (\d+) with no target$")  # v3.50 RM350
 RZM_LIST = re.compile(r'^randomizer: monsters: room (\d+):(\d+): (n\d+ .+)$')
+# v3.65 RZ365C: Enemy Types (rzmon.inc RmDrawSay / RmBeforeScriptC / RmSessionLine; enemies.inc G-S4)
+RZM365_TYPES = re.compile(r"^randomizer: monsters: Enemy Types: (\d+) targets \(.+?\); the six new ones only past their guards \(.+?"
+                          r"WheelchairSubway=1, now (\d)\), one of each a room load, never as a copy; random story ghosts stay in their "
+                          r"room \(G-S4\) and never pursue; this room's draw: (legacy \(v3\.64's\)|weighted)$")
+RZM365_NEW = re.compile(r'^randomizer: monsters: room (\d+):(\d+): n(\d+) (.+?) v(\d+) is made (.+?) \(a new Enemy Types target; its '
+                        r'guards passed: (.+)\)$')
+RZM365_DRAW = re.compile(r"^randomizer: monsters: room (\d+):(\d+): draw (none \(no target with a share: as placed\)|legacy \(v3\.64's\)|"
+                         r"weighted); the pool's shares: (.*?)(?:; kept out: (.+))?$")
+RZM365_WALTER = re.compile(r'^randomizer: monsters: room (\d+):(\d+): copies stand down: Walter \(G-W5: no copies planned, as in his own '
+                           r'rooms\)$')
+RZM365_SESS1 = re.compile(r"^randomizer: monsters session: Enemy Types: (\d+) room plan\(s\) on the legacy draw \(v3\.64's\), (\d+) "
+                          r"weighted, (\d+) with no target with a share; rolls by target, drawn \(expected by the pools' shares\): (.+)$")
+RZM365_SESS2 = re.compile(r'^randomizer: monsters session: Enemy Types: new targets made: (.+?); kept out of a room plan by: (.+?); '
+                          r'random story ghosts kept in their room: (\d+) \(G-S4\); (\d+) room\(s\) drew a Walter \(copies '
+                          r'stood down, G-W5\)(; the point-file table was NOT the stock one \(no Walter\))?; WheelchairSubway (\d)$')
+ENM365_STAY = re.compile(r"^enemies: random story ghost ([0-9A-F]{8}) \(type ([0-9A-F]{2}) v(\d+), the Randomizer's\) stays in room "
+                         r'(-?\d+): never into room (-?\d+) \(G-S4\)$')
+ENM365_TWIN = re.compile(r'^enemies: story ghost ([0-9A-F]{8}) \(type ([0-9A-F]{2}) v(\d+)\) stays in room (-?\d+): one of its kind '
+                         r'stands in room (-?\d+) already \(G-S7\)$')  # v3.65 FIX1 R3
 RZM_SAVE = re.compile(r'^randomizer: monsters: a save: (\d+) record\(s\) of monsters made as another type are left out of it')
 RZM_SAVEV = re.compile(r'^randomizer: monsters: a save: [0-9A-F]{8} \(made as ')
 # v3.49 fix2 RZ349-SAVE-001: records Refined did not make, left alone
@@ -1609,6 +1685,9 @@ class Session:
         self.rz_lists = 0         # v3.48 RZ348: verbose slot lists
         self.rz_sets = []         # v3.48 RZ348: (ts, key, new, old / from)
         self.rz_sess = None       # v3.48 RZ348: the session line's groups
+        self.rz365 = Counter()    # v3.65 RZ365B: Item Types: plans / rooms legacy or weighted, kept-out counts
+        self.rz365_top = None     # v3.65 RZ365B: the last room's top shares
+        self.rz365_sess = None    # v3.65 RZ365B: the item types session line's groups
         self.rz_anom = 0          # v3.48 RZ348: its ANOMALY lines
         self.rz_nomodels = []     # v3.58 MN358: the stages left alone by design (no pickup model files), in order
         self.rz_nomodels_anom = 0  # v3.58 MN358: ... of them written as ANOMALY lines (v3.57 and before: not counted)
@@ -1617,6 +1696,18 @@ class Session:
         self.vbx_grow = []        # v3.58 MN358: (ts, page, row, w, left, right)
         self.rz_v356 = False      # v3.56 RI356: the start line has v3.56's keys (Specials, Reroll)
         self.rz_migs = []         # v3.56 RI356: (ts, old key, old text, new key, new text, how) v3.55's keys migrated
+        self.rz_v365 = None       # v3.65 RZ365R: the start line's OneWeaponWeapons (None = an older start line)
+        self.rz_hidden = None     # v3.65 RZ365R: (RerollSpread, WeaponSpotShare, Trace, NewGameSeed)
+        self.rz_newgames = 0      # v3.65 RZ365R: New Game seeds rolled
+        self.wt = {}              # v3.65 RZ365R: weights: list -> (section, whose, legacy) at the start
+        self.wt_writes = []       # v3.65 RZ365R: (ts, section, why)
+        self.wt_nosave = []       # v3.65 RZ365R: (ts, section, why) a write that failed
+        self.wt_rolls = []        # v3.65 RZ365R: (ts, list, entries)
+        self.wt_splits = []       # v3.65 RZ365R: the pre-release keys split / renamed
+        self.wt_readbad = []      # v3.65 RZ365R: (section, what) a read that fell back to a default
+        self.wt_rereads = 0       # v3.65 RZ365R
+        self.wt_sess = []         # v3.65 RZ365R: (list, edits, rolls, writes, not saved?, draws)
+        self.wt_anom = 0          # v3.65 RZ365R: weights ANOMALY lines
         self.rz_seedline = None   # v3.56 RI356: (seed, x, y, glyphs, size) the seed line under the page's description
         self.wv_worlds = []       # v3.56 RI356: (ts, visit, stage, room, entry, after a reset?) world entries
         self.wv_loads = []        # v3.56 RI356: (ts, stage, room, signal, visit, how, room entries) the loads' rooms
@@ -1648,6 +1739,11 @@ class Session:
         self.rzm_dead = Counter()  # v3.58 RZ358: 'rooms', 'dead', 'hid', 'killed', 'lost' (room lines), 'v_hid', 'v_lost', 'saves', 'save_dead', 'save_lost'
         self.rzm_cp = Counter()   # v3.58 RZ358: the copies' lines: 'rooms', 'made', 'drawn', 'sited', 'files', 'not', 'files_lines'
         self.rzm_cp_by = Counter()  # v3.58 RZ358: copies made by type
+        self.rzm365 = Counter()     # v3.65 RZ365C: Enemy Types: 'legacy' / 'weighted' / 'none' room draws, 'kept' rooms with a guard
+                                    # line, 'walter' rooms, 'stay' G-S4 lines, 'types' the start line
+        self.rzm365_new = Counter()  # v3.65 RZ365C: new targets made, by name
+        self.rzm365_sess = None     # v3.65 RZ365C: (legacy, weighted, none rooms, new made text, kept-out text, G-S4, Walter rooms,
+                                    # table bad, WheelchairSubway)
         self.rzm_sess5 = None     # v3.58 RZ358: the dead-stay-dead session line (ints)
         self.rzm_sess6 = None     # v3.58 RZ358: the copies' session line (ints)
         self.cp_recs = Counter()  # v3.58 RZ358: 'rooms', 'not' (copies not made for the enemy records), 'v' (verbose lines)
@@ -4720,6 +4816,11 @@ class Session:
         groups = []
         for g, items in DROP_GROUPS:
             groups.append('%s %s' % (g, ' / '.join('%s %d' % (short, it[full]) for full, short in items)))
+        # v3.65 RZ365D: weapon drops (Supply Weights): every given item outside the three supply groups
+        known = set(full for _g, items in DROP_GROUPS for full, _s in items)
+        other = sorted((k, v) for k, v in it.items() if k not in known and v)
+        if other:
+            groups.append('weapons %d (%s)' % (sum(v for _k, v in other), ', '.join('%s %d' % (k, v) for k, v in other)))
         return head + '; given by group: ' + ', '.join(groups)
 
     def add_group(self, d, key, ts, text):
@@ -5465,6 +5566,32 @@ class Session:
             self.rzm_dead['save_dead'] += int(m.group(1))
             self.rzm_dead['save_lost'] += bool(m.group(2))
             return not m.group(2)
+        m = RZM365_NEW.match(msg)  # v3.65 RZ365C (before RZM_LIST: the same room prefix)
+        if m:
+            self.rzm365_new[m.group(6)] += 1
+            return True
+        m = RZM365_DRAW.match(msg)  # v3.65 RZ365C
+        if m:
+            g = m.group(3)
+            self.rzm365['legacy' if g.startswith('legacy') else 'none' if g.startswith('none') else 'weighted'] += 1
+            self.rzm365['kept'] += m.group(5) is not None
+            return True
+        m = RZM365_TYPES.match(msg)  # v3.65 RZ365C
+        if m:
+            self.rzm365['types'] += 1
+            self.rzm365['wheelsub'] = int(m.group(2))
+            return True
+        if RZM365_WALTER.match(msg):  # v3.65 RZ365C
+            self.rzm365['walter'] += 1
+            return True
+        m = RZM365_SESS1.match(msg)  # v3.65 RZ365C
+        if m:
+            self.rzm365['s_legacy'], self.rzm365['s_weighted'], self.rzm365['s_none'] = (int(x) for x in m.groups()[:3])
+            return True
+        m = RZM365_SESS2.match(msg)  # v3.65 RZ365C
+        if m:
+            self.rzm365_sess = (m.group(1), m.group(2), int(m.group(3)), int(m.group(4)), bool(m.group(5)), int(m.group(6)))
+            return not m.group(5)
         m = RZM_COPIES.match(msg)  # v3.58 RZ358
         if m:
             g = m.groups()
@@ -5539,7 +5666,8 @@ class Session:
 
     def monsters_line(self):
         """v3.49 RZ349: the Monsters summary line (None without any of its lines)."""
-        if not (self.rzm or self.rzm_first or self.rzm_rooms or self.rzm_sets or self.rzm_sess or self.rzm_anom or self.rzm_ct):
+        if not (self.rzm or self.rzm_first or self.rzm_rooms or self.rzm_sets or self.rzm_sess or self.rzm_anom or self.rzm_ct or
+                self.rzm365['types'] or self.rzm365['stay'] or self.rzm365['twin'] or self.rzm365_sess):  # v3.65 RZ365C  # v3.65 FIX1 R3: + twin
             return None
         line = '  randomizer monsters: '
         if self.rzm:
@@ -5622,6 +5750,23 @@ class Session:
                 c['rooms'], c['made'], ', '.join('%s %d' % kv for kv in sorted(self.rzm_cp_by.items(), key=lambda kv: -kv[1])) or 'none',
                 c['drawn'], c['sited'], c['files'], c['not'])
 
+        x = self.rzm365  # v3.65 RZ365C: Enemy Types
+        if x['types'] or x['legacy'] or x['weighted'] or x['none'] or self.rzm365_new or self.rzm365_sess:
+            line += '; Enemy Types: %d legacy / %d weighted / %d no-share room draw(s)' % (x['legacy'], x['weighted'], x['none'])
+            if self.rzm365_new:
+                line += ', new targets made: ' + ', '.join('%s %d' % kv for kv in sorted(self.rzm365_new.items()))
+            if x['kept']:
+                line += ', %d room(s) with a new target kept out by a guard' % x['kept']
+            if x['walter']:
+                line += ', %d Walter room(s) (copies stood down)' % x['walter']
+            if x['stay']:
+                line += ', %d random story ghost(s) kept in their room (G-S4)' % x['stay']
+            if x['twin']:  # v3.65 FIX1 R3
+                line += ', %d story ghost(s) kept out of a room holding one of their kind (G-S7)' % x['twin']
+            if self.rzm365_sess:
+                line += '; session: new %s; kept out by %s; G-S4 %d; WheelchairSubway %d%s' % (
+                    self.rzm365_sess[0], self.rzm365_sess[1], self.rzm365_sess[2], self.rzm365_sess[5],
+                    '; the point-file table NOT stock (no Walter)' if self.rzm365_sess[4] else '')
         if self.rzm_anom:
             line += '; %d ANOMALY line(s)' % self.rzm_anom
         return line
@@ -5668,6 +5813,26 @@ class Session:
             self.rz = (g[0], g[2], g[3], int(g[6]), int(g[7]), int(g[9]), int(g[10]), g[12], g[5], int(g[8]), int(g[11]), int(g[13]))
             self.rz_v356 = g[1] == 'Specials'
             return 'FAULTED' not in g[12] and 'not the stock' not in g[12]
+        m = RZ_IN365.match(msg)  # v3.65 RZ365R: the same tuple (Include Room in Room 302's place), One Weapon Mode apart
+        if m:
+            g = m.groups()
+            self.rz = (g[0], 'retired', g[1], int(g[4]), int(g[5]), int(g[7]), int(g[8]), g[10], g[2], int(g[6]), int(g[9]), int(g[11]))
+            self.rz_v356 = True
+            self.rz_v365 = g[3]
+            return 'FAULTED' not in g[10] and 'not the stock' not in g[10]
+        m = RZ_HIDDEN.match(msg)  # v3.65 RZ365R
+        if m:
+            self.rz_hidden = tuple(int(x) for x in m.groups())
+            return True
+        m = RZ_NEWGAME.match(msg)  # v3.65 RZ365R
+        if m:
+            self.rz_newgames += 1
+            self.rz_sets.append((ts, 'Seed', m.group(1), 'New Game' + ('' if m.group(3) == 'saved' else ', ' + m.group(3))))
+            return m.group(3) != 'NOT saved'
+        m = RZ_RETIRE.match(msg)  # v3.65 RZ365R: Special Items retired
+        if m:
+            self.rz_migs.append((ts, m.group(1), m.group(2), 'retired', '-', 'migrated once' if 'removed once' in m.group(3) else 'NOT written'))
+            return 'removed once' in m.group(3)
         m = RZ_MIG.match(msg)  # v3.56 RI356
         if m:
             self.rz_migs.append((ts,) + m.groups()[:4] + (m.group(6),))
@@ -5701,6 +5866,63 @@ class Session:
                                   int(g[14]), int(g[16]), int(g[17]), int(g[18]), int(g[19]), int(g[5]), g[10], int(g[11]),
                                   bool(g[21])))
             return True
+        m = RZ_PLAN365.match(msg)  # v3.65 RZ365B: the same tuple as RZ_PLAN's (p[17] = Shuffle's unplaced: never now)
+        if m:
+            g = m.groups()
+            self.rz_plans.append((ts, int(g[0]), int(g[1]), g[2] + ' ' + g[3], int(g[4]), int(g[5]), int(g[7]), int(g[8]),
+                                  int(g[14]), int(g[16]), int(g[18]), int(g[19]), int(g[20]), int(g[21]), int(g[6]), g[10],
+                                  int(g[11]), False))
+            self.rz365['plans_' + g[3]] += 1
+            self.rz365['kept_plans'] += bool(g[23])
+            self.rz365['mode1'] += g[12] == '1'
+            self.rz365['weapons_out'] += bool(g[13])
+            return True
+        m = RZ_KEPTOUT365.match(msg)
+        if m:
+            self.rz365['row_plan'] += int(m.group(3))
+            self.rz365['spots_plan'] += int(m.group(4))
+            return True
+        m = RZ_ROOMONE.match(msg)
+        if m:
+            self.rz365['row_rooms'] += 1
+            return True
+        m = RZ_REFILL365.match(msg)  # v3.65 FIX1 R1
+        if m:
+            self.rz365['refill_plan'] += int(m.group(3))
+            return True
+        if msg.startswith(('randomizer: a save keeps its seed', 'randomizer: a load: ', 'randomizer: a save to ')):  # v3.65 FIX1 R4
+            m = RZ_SDBACK.match(msg)
+            if m:
+                self.rz365['seed_back'] += 1
+                self.rz365['seed_unsaved'] += m.group(3) == 'NOT saved'
+                self.rz365['seed_fell'] += 'none kept for the slot' in msg  # v3.65 FIX2 R365P2A-WR-001
+                return True
+            for rx, key in ((RZ_SDSAVE, 'seed_saves'), (RZ_SDSAME, 'seed_same'), (RZ_SDNONE, 'seed_none'),
+                            (RZ_SDSLOT, 'seed_slots'), (RZ_SDNOSNAP, 'seed_nosnap'), (RZ_SDFAIL, 'seed_failed')):  # v3.65 FIX2 R365P2A-WR-001: + the slots
+                if rx.match(msg):
+                    self.rz365[key] += 1
+                    return True
+        m = RZ_ROOMSPOTS.match(msg)
+        if m:
+            self.rz365['spots_rooms'] += 1
+            self.rz365['spots_kept'] += int(m.group(4))
+            return True
+        m = RZ_ITW.match(msg)
+        if m:
+            self.rz365['rooms_' + ('legacy' if m.group(4).startswith('legacy') else 'weighted')] += 1
+            self.rz365['rooms_rerolled'] += bool(m.group(6))
+            self.rz365['rooms_none'] += m.group(7) == '0'
+            self.rz365_top = m.group(13)
+            return True
+        m = RZ_SESS365.match(msg)
+        if m:
+            g = m.groups()
+            self.rz_sess = (g[0], g[1], g[2], '', g[3]) + g[4:]  # (the old tuple's places: s[5] .. s[11])
+            return True
+        m = RZ_ITSESS.match(msg)
+        if m:
+            self.rz365_sess = m.groups()
+            return True
         m = RZ_ROOM.match(msg)
         if m:
             self.rz_rooms['pooled'] += 1
@@ -5731,6 +5953,70 @@ class Session:
             self.rz_sess = m.groups()
             return True
         return False
+
+    def parse_weights(self, ts, msg):
+        """v3.65 RZ365R: the weight store's lines (wtstore.inc). True = consumed."""
+        m = WT_START.match(msg)
+        if m:
+            self.wt[m.group(1)] = (m.group(2), m.group(3), m.group(4))
+            return True
+        m = WT_WRITE.match(msg)
+        if m:
+            self.wt_writes.append((ts, m.group(1), m.group(2)))
+            return True
+        m = WT_NOSAVE.match(msg)
+        if m:
+            self.wt_nosave.append((ts, m.group(1), m.group(2)))
+            return True
+        m = WT_ROLL.match(msg)
+        if m:
+            self.wt_rolls.append((ts, m.group(1), int(m.group(2))))
+            return True
+        m = WT_SPLIT.match(msg)
+        if m:
+            self.wt_splits.append(m.group(1))
+            return True
+        m = WT_READBAD.match(msg)
+        if m:
+            self.wt_readbad.append((m.group(1), m.group(2)))
+            return True
+        if WT_REREAD.match(msg):
+            self.wt_rereads += 1
+            return True
+        m = WT_SESS.match(msg)
+        if m:
+            self.wt_sess.append((m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)), bool(m.group(5)), int(m.group(6))))
+            return True
+        return msg.startswith(('weights: SH4Refined.ini cannot be written', 'weights: [', 'weights: Roll Weights'))
+
+    def weights_line(self):
+        """v3.65 RZ365R: the weights summary line (None without any of its lines)."""
+        if not (self.wt or self.wt_writes or self.wt_nosave or self.wt_rolls or self.wt_splits or self.wt_readbad or
+                self.wt_sess or self.wt_anom):
+            return None
+        line = '  weights: '
+        if self.wt:
+            line += ', '.join('%s %s (legacy draw %s)' % (k, v[1], v[2]) for k, v in sorted(self.wt.items()))
+        else:
+            line += '(no start lines)'
+        if self.wt_splits:
+            line += '; pre-release keys migrated: ' + ', '.join(self.wt_splits)
+        if self.wt_readbad:
+            line += '; read with defaults: ' + ', '.join('[%s] %s' % b for b in self.wt_readbad)
+        if self.wt_writes:
+            line += '; %d write(s) (%s)' % (len(self.wt_writes), ', '.join('[%s] %s' % (s, w) for _, s, w in self.wt_writes[-3:]))
+        if self.wt_rolls:
+            line += '; %d Roll Weights' % len(self.wt_rolls)
+        if self.wt_rereads:
+            line += '; %d read again' % self.wt_rereads
+        if self.wt_nosave:
+            line += '; %d write(s) NOT SAVED' % len(self.wt_nosave)
+        if self.wt_sess:
+            line += '; session: ' + ', '.join('%s %d edit(s) %d draw(s)%s' % (s[0], s[1], s[5], ' NOT SAVED' if s[4] else '')
+                                              for s in self.wt_sess)
+        if self.wt_anom:
+            line += '; %d ANOMALY line(s)' % self.wt_anom
+        return line
 
     def parse_visits(self, ts, msg):
         """v3.56 RI356: the world-visit rule's lines (worldvisit.inc). True = consumed."""
@@ -5902,15 +6188,15 @@ class Session:
     def rando_line(self):
         """v3.48 RZ348: the Randomizer summary line (None without any of its lines)."""
         if not (self.rz or self.rz_first or self.rz_plans or self.rz_rooms or self.rz_sets or self.rz_sess or self.rz_anom or
-                self.rz_migs or self.rz_seedline or self.rz_nomodels):  # v3.56 RI356  # v3.58 MN358
+                self.rz_migs or self.rz_seedline or self.rz_nomodels or self.rz365 or self.rz365_sess):  # v3.56 RI356  # v3.58 MN358  # v3.65 RZ365B
             return None
         line = '  randomizer: '
         if self.rz:
             r = self.rz
             line += ('Items %s (%s %s, %s %s, %s %s, seed %d) at the start; self-check %d of %d plain '
                      'pickups and %d of %d weapon spots in %d scripts (%s); %d weapons may move' % (
-                         r[0], 'Specials' if self.rz_v356 else 'Keep Specials', r[1],
-                         'Room 302 Items' if self.rz_v356 else 'Room 302', r[2],
+                         r[0], 'Special Items' if self.rz_v365 is not None else 'Specials' if self.rz_v356 else 'Keep Specials', r[1],
+                         'Include Room' if self.rz_v365 is not None else 'Room 302 Items' if self.rz_v356 else 'Room 302', r[2],  # v3.65 RZ365R
                          'Reroll' if self.rz_v356 else 'Change Each Visit', r[8],  # v3.56 RI356: the new names
                          r[3], r[4], r[6], r[9], r[10], r[5], r[7], r[11]))
         else:
@@ -5918,7 +6204,14 @@ class Session:
         if self.rz_roll:
             line += '; seed rolled %d (%s)' % (self.rz_roll[1], 'written' if self.rz_roll[2] else 'NOT written')
         if self.rz_migs:  # v3.56 RI356
-            line += '; v3.55 keys: ' + ', '.join('%s=%s -> %s=%s (%s)' % m[1:] for m in self.rz_migs)
+            line += ('; old keys: ' if self.rz_v365 is not None else '; v3.55 keys: ') + ', '.join(
+                '%s=%s -> %s=%s (%s)' % m[1:] for m in self.rz_migs)  # v3.65 RZ365R: v3.55 and v3.64 keys after a v3.65 start line
+        if self.rz_v365 is not None:  # v3.65 RZ365R
+            line += '; One Weapon Mode %s' % self.rz_v365
+        if self.rz_hidden:  # v3.65 RZ365R
+            line += '; RerollSpread %d, WeaponSpotShare %d, Trace %d, NewGameSeed %d' % self.rz_hidden
+        if self.rz_newgames:  # v3.65 RZ365R
+            line += '; %d New Game seed(s)' % self.rz_newgames
         if self.rz_seedline:  # v3.56 RI356
             line += '; seed line %d glyph(s) at y %d (%s)' % (self.rz_seedline[3], self.rz_seedline[2],
                                                            'small' if self.rz_seedline[4] == 'the smaller size' else 'FULL SIZE')
@@ -5943,6 +6236,28 @@ class Session:
                 line += ', %d room(s) with words NOT the stock item' % self.rz_rooms['other']
         if self.rz_lists:
             line += ' (%d verbose list(s))' % self.rz_lists
+        r = self.rz365  # v3.65 RZ365B: Item Types
+        if r or self.rz365_sess:
+            line += ('; item types: plans %d legacy / %d weighted (%d in game mode 1, %d with weapons out, %d with slots kept '
+                     'stock), rooms %d legacy / %d weighted (%d rerolled, %d with nothing eligible)' % (
+                         r['plans_legacy'], r['plans_weighted'], r['mode1'], r['weapons_out'], r['kept_plans'],
+                         r['rooms_legacy'], r['rooms_weighted'], r['rooms_rerolled'], r['rooms_none']))
+            if r['seed_saves'] or r['seed_back'] or r['seed_same'] or r['seed_none'] or r['seed_slots'] or r['seed_failed']:  # v3.65 FIX1 R4 (FIX2: + slots; FIX4 R365-F23-001: + failed)
+                line += ', saves\' seeds: %d kept, %d put back at a load (%d not written to the ini), %d already in force, %d load(s) ' \
+                        'without one' % (r['seed_saves'], r['seed_back'], r['seed_unsaved'], r['seed_same'], r['seed_none'])
+            if r['seed_failed']:  # v3.65 FIX4 R365-F23-001
+                line += ', %d save(s) to a slot not written (no seed kept for the slot)' % r['seed_failed']
+            if r['seed_slots'] or r['seed_nosnap'] or r['seed_fell']:  # v3.65 FIX2 R365P2A-WR-001
+                line += ', %d kept for a save slot (%d slot save(s) without their snapshot), %d load(s) put back from the image\'s ' \
+                        'entry (none for the slot)' % (r['seed_slots'], r['seed_nosnap'], r['seed_fell'])
+            if r['row_rooms'] or r['spots_rooms']:
+                line += ', kept out at room loads: the Subway row %d time(s), %d weapon spot(s) in %d room load(s)' % (
+                    r['row_rooms'], r['spots_kept'], r['spots_rooms'])
+            if self.rz365_top:
+                line += ', last top: %s' % self.rz365_top
+            if self.rz365_sess:
+                s = self.rz365_sess
+                line += '; item types session: %s slot(s) (%s legacy), %s drawn, %s kept; %s' % s
         if self.rz_sets:
             line += '; %d change(s): %s' % (len(self.rz_sets), ', '.join('%s %s (%s) [%s]' % (k, new, frm, ts) for ts, k, new, frm
                                                                         in self.rz_sets[-4:]))
@@ -6555,6 +6870,8 @@ class Session:
                 self.rzl_anom += 1
             elif body.startswith('randomizer: '):  # v3.48 RZ348
                 self.rz_anom += 1
+            if body.startswith('weights: '):  # v3.65 RZ365R
+                self.wt_anom += 1
             if body.startswith('omni: '):  # v3.46 OM346
                 self.om_anom += 1
                 m = OM_RECHECK.match(body)
@@ -7524,6 +7841,12 @@ class Session:
             if m:
                 self.en359_pinsite = 'in' if msg.startswith('enemies: pinned ghosts stay') else 'off' if 'is off' in msg else 'NOT in'
                 return
+        if msg.startswith('enemies: random story ghost ') and ENM365_STAY.match(msg):  # v3.65 RZ365C G-S4
+            self.rzm365['stay'] += 1
+            return
+        if msg.startswith('enemies: story ghost ') and ENM365_TWIN.match(msg):  # v3.65 FIX1 R3 G-S7
+            self.rzm365['twin'] += 1
+            return
         if msg.startswith('enemies: '):  # v3.51 EP351: Enemy Pursuit inside the room
             m = ENM_CPRECS.match(msg)  # v3.58 RZ358: copies not made for the enemy records
             if m:
@@ -7657,6 +7980,8 @@ class Session:
         if msg.startswith('visits: '):  # v3.56 RI356
             if self.parse_visits(ts, msg):
                 return
+        if msg.startswith('weights: ') and self.parse_weights(ts, msg):  # v3.65 RZ365R
+            return
         if msg.startswith('randomizer: '):  # v3.49 RZ349L: the looks lines first (their own patterns)
             r = self.parse_rzl(ts, msg)
             if r is not None:
@@ -8298,6 +8623,9 @@ class Session:
             say(line)
         # v3.48 RZ348: the Randomizer
         line = self.rando_line()
+        if line:
+            say(line)
+        line = self.weights_line()  # v3.65 RZ365R: the weight store
         if line:
             say(line)
         line = self.visits_line()  # v3.56 RI356: the world-visit rule (Reroll Visits, Enemies Return)

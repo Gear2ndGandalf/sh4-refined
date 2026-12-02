@@ -33,14 +33,15 @@ static RmSlot GcSlot(int room, int n, int type, int variant, unsigned mw)
 // copy k of ghost placement n of `room`: the target index it is made as (-1 = none: its original's type). A key of its
 // own: RmCopyKey salted once more, so a ghost placement never draws what a source of the same number would
 #define GC_SALT 0x47435033u  // "GCP3"
+// v3.65 RZ365C: drawn by RmDrawTarget (the shares q; the legacy draw = v3.64's RmNthBit(pool, key % cnt)); never one of the
+// six new targets (RM_COPY_TARGETS); `in` tested before it is read (v3.64 read the pool first)
 static int GcDraw(const RmPlanIn *in, int room, int n, int k)
 {
-    const unsigned pool = RmPool(in) & RM_COPY_TARGETS;
-    const int cnt = RmBitCount(pool);
     RmSlot s;
-    if (!in || !cnt || k < 1 || k > RM_COPY_K || room <= 0 || n < 0) return -1;
+    if (!in || k < 1 || k > RM_COPY_K || room <= 0 || n < 0) return -1;
     s = GcSlot(room, n, 0, 0, 0);
-    return RmNthBit(pool, (int)(RzHash4(RmCopyKey(in, &s, k), GC_SALT, (unsigned)n, (unsigned)room) % (unsigned)cnt));
+    return RmDrawTarget(RmPool(in) & RM_COPY_TARGETS, in->q,
+                        RzHash4(RmCopyKey(in, &s, k), GC_SALT, (unsigned)n, (unsigned)room), in->legacy);
 }
 
 // ---------------------------------------------------------------- the ledger (this world visit)

@@ -27,6 +27,20 @@
 //   - No Seed row and no New Seed row: the seed is drawn small under the page's description (RzSeedDraw, descfit.inc);
 //     [Randomizer] Seed stays (missing or 0: rolled once and written).
 //   - No "Next room." in the page's lines.
+// v3.65 RZ365R (W-R of round 1; staging\v365_rando\DESIGN.md r4 sections 1, 2, 5, 6, 9, 12; V365_LAYOUT.md L365-1/2/4):
+//   - The page: Item Types > (layout), Items Off / Same World / All Worlds, Include Room Off / On, Enemy Types >
+//     (layout), Enemies, Spawn Site, Eileen Outfit, Reroll Off / By World / By Room, Roll Now, Back. Its origin table
+//     (OP_RANDO, built here) also holds the rows the layout places on the weight pages: One Weapon Mode (Item Types and
+//     Supply Weights: one row, two sources) and the two Roll Weights rows (Item Types, Enemy Types).
+//   - [Randomizer] Items Off / Same World / All Worlds (v3.64's Shuffle -> Same World, Random -> All Worlds, rewritten
+//     once); IncludeRoom Off / On (v3.64's Room302 read once: Off -> Off, Shuffle / Random -> On; the key removed);
+//     Specials / KeepSpecials retired (read once, logged, removed); Reroll + Off (By Room stays the default); new
+//     OneWeaponWeapons Off / On; hidden RerollSpread (3), WeaponSpotShare (50), Trace (0), NewGameSeed (1).
+//   - Roll Now: a new base seed at once (ini, log, the seed line), drawn from at the next room load. A New Game rolls a
+//     fresh seed at its first room load (RzNewGameSeed; never a load); the seed line "Seed n, new each New Game".
+//   - The weights (Item Types, Enemy Types, Supply Weights): wtstore.inc (included below).
+//   - Getters for the other workers: RzRerollNow, RzVisitSalt (Off -> 0), RzGameMode, RzWeaponsOut, RzNewGameSeed,
+//     RzItemsMode, RzIncludeRoom, RzRerollSpread, RzWeaponSpotShare, RzTrace (v365_iface.h has the frozen ones).
 #include "rando_sim.h"
 typedef char RzVisitFits[WV_ROOMS == RZ_ROOMS && WV_STAGES >= RZ_STAGES ? 1 : -1];  // v3.56 RI356: worldvisit.inc's counts
 #include "rzmon_sim.h"  // v3.49 RZ349: the Monsters' pure part (rzmon.inc, included after enemies.inc / hitpool.inc)
@@ -46,15 +60,54 @@ static void RzlOutfitRoom(void);
 static void RzlSessionLine(void);
 
 static int g_enmInstalled;  // enemies.inc (a tentative definition: the same object): its room-load hook 0x4F0AF8 is in
-enum { RZS_ITEMS, RZS_SPECIALS, RZS_R302, RZS_SEED, RZS_REROLL, RZS_MON, RZS_N };  // the settings (g_rzSet, g_rzSnap)  // v3.49 RZ349: + RZS_MON  // v3.56 RI356: KEEP -> SPECIALS, PERVISIT -> REROLL
-static volatile LONG g_rzItems = RZ_ITEMS_DEFAULT, g_rzSpecials = RZ_SPECIALS_DEFAULT, g_rzR302 = RZ_R302_DEFAULT;  // v3.56 RI356: Specials (was g_rzKeep), Room 302 0..2
+// the settings (g_rzSet, g_rzSnap)  // v3.49 RZ349: + RZS_MON  // v3.56 RI356: KEEP -> SPECIALS, PERVISIT -> REROLL
+// v3.65 RZ365R: RZS_SPECIALS retired, RZS_R302 -> RZS_INCL (Include Room Off / On), + RZS_ONEWPN (One Weapon Mode)
+enum { RZS_ITEMS, RZS_INCL, RZS_SEED, RZS_REROLL, RZS_MON, RZS_ONEWPN, RZS_N };
+static volatile LONG g_rzItems = RZ_ITEMS_DEFAULT;  // RZI_OFF / RZI_WORLD / RZI_ALL  // v3.65 RZ365R
+static volatile LONG g_rzIncl = RZ_INCL_DEFAULT;    // v3.65 RZ365R: Include Room 0 / 1 (was g_rzR302, a mode 0..2)
 static volatile LONG g_rzSeed;  // (an unsigned seed; never 0 once read)
-static volatile LONG g_rzReroll = RZ_REROLL_DEFAULT;  // round 2: Change Each Visit  // v3.56 RI356: Reroll By Room / By World (was g_rzPerVisit)
+static volatile LONG g_rzReroll = RZ_REROLL_DEFAULT;  // round 2: Change Each Visit  // v3.56 RI356: Reroll By Room / By World (was g_rzPerVisit)  // v3.65 RZ365R: + Off
+static volatile LONG g_rzOneWpn = RZ_ONEWPN_DEFAULT;  // v3.65 RZ365R: [Randomizer] OneWeaponWeapons (One Weapon Mode)
+// v3.65 RZ365R: the hidden [Randomizer] keys (read at the start and by the poll; never written): RerollSpread (DESIGN 5:
+// the reroll's spread, 1 = the identity, at most WT_SPREAD_MAX), WeaponSpotShare (DESIGN 3: % of the draws at a weapon
+// spot kept to weapons; W-B), Trace (DESIGN 9: per-draw lines at Log level 2), NewGameSeed (0 = a New Game keeps the seed)
+static unsigned g_rzSpread = WT_SPREAD_DEFAULT;
+static int g_rzSpotShare = 50, g_rzTrace, g_rzNgSeed = 1;
+static long long g_rzNgLast = -1;  // v3.65 RZ365R: the room load (worldvisit.inc's counter) whose New Game seed was rolled
+static int g_rzNgRolls, g_rzRollNows;
+static volatile LONG g_rzQuotaMode;
 // v3.56 RI356: the visit salt of a room's draw for the other randomizer rows (rzmon.inc, rzlooks.inc): By Room = the room's
 // entries, By World = the world visit (worldvisit.inc; 0 = the seed's own)
-#define RZ_PERVISIT_ON() (g_rzReroll == RZR_ROOM)
-static unsigned RzVisitSalt(int stage, int room) { return g_rzReroll == RZR_ROOM ? WvRoomCount(stage, room) : WvWorld(); }
-static volatile LONG g_rzMon = RM_MON_DEFAULT;  // v3.49 RZ349: [Randomizer] Monsters (rzmon.inc)
+// v3.65 RZ365R: Off = 0 (v1's fixed draw: the weights exactly, the same draw at every visit); "per visit" stays By Room
+#define RZ_PERVISIT_ON() RzRerollPerVisit((int)g_rzReroll)
+static unsigned RzVisitSalt(int stage, int room) { return RzVisitSaltOf((int)g_rzReroll, WvRoomCount(stage, room), WvWorld()); }
+// ---------------------------------------------------------------- v3.65 RZ365R: the getters (v365_iface.h + these)
+static int RzItemsMode(void) { const int v = (int)g_rzItems; return v >= RZI_OFF && v < RZI_N ? v : RZI_OFF; }
+static int RzIncludeRoom(void) { return g_rzIncl ? 1 : 0; }  // Include Room On (Room 302 then draws with RzItemsMode())
+static int RzRerollNow(void) { const int v = (int)g_rzReroll; return v >= 0 && v < RZR_N ? v : RZ_REROLL_DEFAULT; }
+static unsigned RzRerollSpread(void) { return g_rzSpread; }
+static int RzWeaponSpotShare(void) { return g_rzSpotShare; }  // 0..100 (DESIGN 3's weapon spot rule; W-B)
+// v3.65 RZ365R: W-B's two getters (v365_iface.h): Include Room in force (Off while Items is Off: DESIGN 1 "Items Off:
+// grey, acts Off, value kept") and the weapon spot share (RzReadHidden clamps it to 0..100 on read)
+static int RzIncludeRoomNow(void) { return g_rzIncl && RzItemsMode() != RZI_OFF ? 1 : 0; }
+static unsigned RzSpotShareNow(void) { const int v = g_rzSpotShare; return v < 0 ? 0u : v > 100 ? 100u : (unsigned)v; }
+static int RzTrace(void) { return g_rzTrace; }                // [Randomizer] Trace=1: the per-draw lines (LogV)
+// v3.65 MERGE: the round's one "in a game" predicate (MERGE_BRIEF 4): the engine's top mode [0x1236D4C] is 6 (3 the title,
+// 5 its Options). RzGameMode (W-R), RzInGameNow (W-B: Item Types' menu mask) and DropInGame (W-D: Supply Weights') ask it
+static int RzInGame(void) { return *(volatile const int *)0x1236D4C == RZ_TOP_GAME; }
+static int RzGameMode(void)  // the game mode of the game in play (0x13D1AA0, SaveGetMode 0x56F4F0); 0 outside a game
+{
+    int bad;
+    const int top = RzInGame() ? RZ_TOP_GAME : 0;  // v3.65 MERGE: the one "in a game" rule (RzInGame; 6 = a game)
+    const int m = RzGameModeOf(top, *(volatile const DWORD *)0x13D1AA0, &bad);
+    if (bad && LogQuota(&g_rzQuotaMode, 3))
+        LogAnomaly("randomizer", "the game mode at 013D1AA0 is %lu (not 0, 1 or 2): read as 0", *(volatile const DWORD *)0x13D1AA0);
+    return m;
+}
+static int RzWeaponsOut(void) { return RzWeaponsOutOf(RzGameMode(), g_rzOneWpn != 0); }
+// v3.65 MERGE: W-R's COMPAT names for v3.64's plan code and layout (RzR302Mode, g_rzSpecials, g_rzR302, RzGetR302, RzGetPerVisit, RzInKeep) are deleted: W-B's plan code and W-A's layout (no OLS_RZ_KEEP) name none of them
+// v3.49 RZ349: [Randomizer] Monsters (rzmon.inc)
+static volatile LONG g_rzMon = RM_MON_DEFAULT;
 // v3.49 RZ349: the Monsters (rzmon.inc, included later): the row, the room load, rebuilt placements, start and end
 static void RmRow(DWORD *r);
 static const BYTE *RmText(int id);
@@ -88,24 +141,40 @@ static int g_rzTakenOk;         // v3.48 fix1 RZ-001: PickupTakenGetBits 0x4F3B9
 // the session's counts (the session summary)
 static int g_rzLoads, g_rzRoomsPooled, g_rzChanged, g_rzWeapons, g_rzPlans, g_rzLeft, g_rzFirstSaid;
 static volatile LONG g_rzQuotaAnom, g_rzQuotaRoom;
+static void RzSetLocked(int which, LONG v, const char *why);
+static unsigned RzNewSeed(unsigned prev);
 
 // ---------------------------------------------------------------- texts (the MSG_RZ0 block, 32 ids)
-enum { RZM_T, RZM_R, RZM_DF, RZM_LI, RZM_VI0, RZM_DI0 = RZM_VI0 + RZI_N, RZM_LK = RZM_DI0 + RZI_N, RZM_VK0, RZM_DK0 = RZM_VK0 + 2,
-       RZM_LR = RZM_DK0 + 2, RZM_VR0, RZM_DR0 = RZM_VR0 + RZI_N, RZM_NA = RZM_DR0 + RZI_N,
-       RZM_LP, RZM_VP0, RZM_DP0 = RZM_VP0 + RZR_N, RZM_N = RZM_DP0 + RZR_N };  // round 2: + Change Each Visit's label and its two lines  // v3.56 RI356: Room 302 three values, Reroll's own two values; the Seed / New Seed texts gone (28 ids)
+// v3.65 RZ365R: Special Items' five ids gone, Room 302 Items -> Include Room (two values), Reroll three values: 23 ids
+enum { RZM_T, RZM_R, RZM_DF, RZM_LI, RZM_VI0, RZM_DI0 = RZM_VI0 + RZI_N, RZM_LR = RZM_DI0 + RZI_N, RZM_VR0, RZM_DR0 = RZM_VR0 + 2,
+       RZM_NA = RZM_DR0 + 2, RZM_LP, RZM_VP0, RZM_DP0 = RZM_VP0 + RZR_N, RZM_N = RZM_DP0 + RZR_N,
+       RZM_VK0 = RZM_VR0 };  // round 2: + Change Each Visit's label and its two lines  // v3.56 RI356: Room 302 three values, Reroll's own two values; the Seed / New Seed texts gone (28 ids)  // v3.65 RZ365R: 23 ids; RZM_VK0 (the "Off" value rzmon.inc's Enemies and rzlooks.inc's rows share; was Special Items') = Include Room's "Off"
 typedef char RzTextsFit[RZM_N <= 28 && RZM_N <= MSG_RZ1 - MSG_RZ0 ? 1 : -1];  // the MSG_RZ0 block (32 ids; 28 used)  // v3.49 MERGE: bounded by the next block MSG_RZ1 (was MSG_END) and below RZ349's RZ0 + 28 .. 29
+// v3.65 RZ365R: the new rows' texts take W-R's ids of the v3.65 block, MSG_V65 + 32 .. 79 (DESIGN 8; 12 used). W-A
+// defines MSG_V65 = MSG_V64 + 112 in sh4windowmod.c's id enum and routes MSG_V65 + 32 .. 79 to RzText in MsgText; this
+// sandbox names the block's start itself (For the merge: RZ_V65 -> MSG_V65 once W-A's enum line is in).
+#define RZ_V65 MSG_V65  // v3.65 MERGE: W-A's enum line is in (the same value, MSG_V64 + 112)
+#define RZ_V65_BASE (RZ_V65 + 32)
+enum { RZV_OW_L, RZV_OW_D, RZV_OW_V0, RZV_OW_D0 = RZV_OW_V0 + 2, RZV_RN_L = RZV_OW_D0 + 2, RZV_RN_D, RZV_RI_L, RZV_RI_D,
+       RZV_RE_L, RZV_RE_D, RZV_N };
+typedef char RzV65Fits[RZV_N <= 48 ? 1 : -1];  // W-R's 48 ids (V65 + 32 .. 79)
+// v3.65 MERGE: W-R's fallbacks of the v3.65 layout's words are deleted: the regenerated ol_words.h defines every one (the same words, checked)
+#define RZ_SEED_LINE_NG "Seed %lu, new each New Game"  // v3.65 RZ365R: DESIGN 1 (Q2); without the hidden NewGameSeed: "Seed %lu"
 static BYTE g_txtRz[RZM_N][64];
-static DWORD g_rzIdsItems[RZI_N], g_rzIdsKeep[2], g_rzIdsR302[RZI_N], g_rzIdsReroll[RZR_N];  // v3.56 RI356: Room 302 3, + Reroll
-static BYTE g_rzSeedTxt[40];  // v3.56 RI356: "Seed 1234567", drawn under the page's description (RzSeedDraw)
+static BYTE g_txtRzV[RZV_N][64];  // v3.65 RZ365R: MSG_V65 + 32 + k
+static DWORD g_rzIdsItems[RZI_N], g_rzIdsIncl[2], g_rzIdsReroll[RZR_N], g_rzIdsOneWpn[2];  // v3.56 RI356: Room 302 3, + Reroll  // v3.65 RZ365R: Include Room 2, Reroll 3 (row order), One Weapon Mode 2
+static BYTE g_rzSeedTxt[64];  // v3.56 RI356: "Seed 1234567", drawn under the page's description (RzSeedDraw)  // v3.65 RZ365R: 40 -> 64 (", new each New Game")
 static const BYTE *RzText(int id)
 {
+    if (id >= RZ_V65_BASE && id < RZ_V65_BASE + RZV_N) return g_txtRzV[id - RZ_V65_BASE];  // v3.65 RZ365R
+    if (id >= RZ_V65_BASE && id < RZ_V65_BASE + 48) return g_txtRz[RZM_NA];                 // v3.65 RZ365R: W-R's spare ids
     if ((id >= MSG_RZ0 + 28 && id < MSG_RZ0 + 30) || (id >= MSG_RZ1 && id < MSG_RZ1 + 16)) return RmText(id);  // v3.49 RZ349
     return id >= MSG_RZ0 && id < MSG_RZ0 + RZM_N ? g_txtRz[id - MSG_RZ0] : g_txtRz[RZM_NA];
 }
 static void RzSeedLabel(void)
 {
-    char s[40];
-    sprintf_s(s, sizeof s, "Seed %lu", (unsigned long)(unsigned)g_rzSeed);
+    char s[48];
+    sprintf_s(s, sizeof s, g_rzNgSeed ? RZ_SEED_LINE_NG : "Seed %lu", (unsigned long)(unsigned)g_rzSeed);  // v3.65 RZ365R
     Encode(g_rzSeedTxt, sizeof g_rzSeedTxt, s);  // v3.56 RI356: the small line (was the Seed row's label)
 }
 static void RzTexts(void)
@@ -118,36 +187,48 @@ static void RzTexts(void)
     Encode(g_txtRz[RZM_DF], 64, OLW_GAMEPLAY_RANDOMIZER_D);  // v3.49 RZ349: + monsters
     Encode(g_txtRz[RZM_LI], 64, OLW_RANDO_ITEMS_L);
     for (k = 0; k < RZI_N; ++k) {
-        Encode(g_txtRz[RZM_VI0 + k], 64, kRzItemsName[k]);
+        Encode(g_txtRz[RZM_VI0 + k], 64, kRzItemsName[k]);  // v3.65 RZ365R: Off / Same World / All Worlds (the ini words)
         g_rzIdsItems[k] = MSG_RZ0 + RZM_VI0 + k;
-        Encode(g_txtRz[RZM_VR0 + k], 64, kRzR302Name[k]);  // v3.56 RI356: Off / Shuffle / Random (the ini words)
-        g_rzIdsR302[k] = MSG_RZ0 + RZM_VR0 + k;
     }
     Encode(g_txtRz[RZM_DI0 + RZI_OFF], 64, OLW_RANDO_ITEMS_VD_OFF);
-    Encode(g_txtRz[RZM_DI0 + RZI_SHUFFLE], 64, OLW_RANDO_ITEMS_VD_SHUFFLE);
-    Encode(g_txtRz[RZM_DI0 + RZI_RANDOM], 64, OLW_RANDO_ITEMS_VD_RANDOM);
-    Encode(g_txtRz[RZM_LK], 64, OLW_RANDO_SPECIAL_ITEMS_L);  // v3.56 RI356: Specials (was Keep Specials)  // v3.63.3 SI3633: Special Items (ini key Specials)
-    for (k = 0; k < 2; ++k) {
-        Encode(g_txtRz[RZM_VK0 + k], 64, kRzKeepName[k]);
-        g_rzIdsKeep[k] = MSG_RZ0 + RZM_VK0 + k;
+    Encode(g_txtRz[RZM_DI0 + RZI_WORLD], 64, OLW_RANDO_ITEMS_VD_SAME_WORLD);  // v3.65 RZ365R (was Shuffle)
+    Encode(g_txtRz[RZM_DI0 + RZI_ALL], 64, OLW_RANDO_ITEMS_VD_ALL_WORLDS);    // v3.65 RZ365R (was Random)
+    Encode(g_txtRz[RZM_LR], 64, OLW_RANDO_INCLUDE_ROOM_L);  // v3.53 OL1: Room 302 Items (was Room 302)  // v3.65 RZ365R: Include Room
+    for (k = 0; k < 2; ++k) {  // v3.65 RZ365R: Off / On
+        Encode(g_txtRz[RZM_VR0 + k], 64, kRzKeepName[k]);
+        g_rzIdsIncl[k] = MSG_RZ0 + RZM_VR0 + k;
     }
-    Encode(g_txtRz[RZM_DK0], 64, OLW_RANDO_SPECIAL_ITEMS_VD_OFF);  // v3.63.3 SI3633
-    Encode(g_txtRz[RZM_DK0 + 1], 64, OLW_RANDO_SPECIAL_ITEMS_VD_ON);  // v3.63.3 SI3633
-    Encode(g_txtRz[RZM_LR], 64, OLW_RANDO_ROOM_302_ITEMS_L);  // v3.53 OL1: Room 302 Items (was Room 302)
-    Encode(g_txtRz[RZM_DR0 + RZI_OFF], 64, OLW_RANDO_ROOM_302_ITEMS_VD_OFF);  // v3.56 RI356: Off / Shuffle / Random
-    Encode(g_txtRz[RZM_DR0 + RZI_SHUFFLE], 64, OLW_RANDO_ROOM_302_ITEMS_VD_SHUFFLE);
-    Encode(g_txtRz[RZM_DR0 + RZI_RANDOM], 64, OLW_RANDO_ROOM_302_ITEMS_VD_RANDOM);
+    Encode(g_txtRz[RZM_DR0], 64, OLW_RANDO_INCLUDE_ROOM_VD_OFF);  // v3.65 RZ365R
+    Encode(g_txtRz[RZM_DR0 + 1], 64, OLW_RANDO_INCLUDE_ROOM_VD_ON);
     RzSeedLabel();
     Encode(g_txtRz[RZM_NA], 64, OLW_NA_GAME);
     Encode(g_txtRz[RZM_LP], 64, OLW_RANDO_REROLL_L);  // v3.53 OL1: Reroll Visits (was Change Each Visit)  // v3.57 OLP1: Reroll
-    for (k = 0; k < RZR_N; ++k) {  // v3.56 RI356: By Room / By World
-        Encode(g_txtRz[RZM_VP0 + k], 64, kRzRerollName[k]);
+    for (k = 0; k < RZR_N; ++k) {  // v3.56 RI356: By Room / By World  // v3.65 RZ365R: the row's order Off / By World / By Room
+        Encode(g_txtRz[RZM_VP0 + k], 64, kRzRerollName[kRzRerollRow[k]]);
         g_rzIdsReroll[k] = MSG_RZ0 + RZM_VP0 + k;
     }
-    Encode(g_txtRz[RZM_DP0 + RZR_ROOM], 64, OLW_RANDO_REROLL_VD_BY_ROOM);  // v3.57 OLP1: the id (was _REROLL_VISITS_)
-    Encode(g_txtRz[RZM_DP0 + RZR_WORLD], 64, OLW_RANDO_REROLL_VD_BY_WORLD);  // v3.49 RZ349: items and monsters  // v3.57 OLP1: the id
+    Encode(g_txtRz[RZM_DP0 + 0], 64, OLW_RANDO_REROLL_VD_OFF);       // v3.65 RZ365R: Off (row 0)
+    Encode(g_txtRz[RZM_DP0 + 1], 64, OLW_RANDO_REROLL_VD_BY_WORLD);  // v3.49 RZ349: items and monsters  // v3.57 OLP1: the id
+    Encode(g_txtRz[RZM_DP0 + 2], 64, OLW_RANDO_REROLL_VD_BY_ROOM);   // v3.57 OLP1: the id (was _REROLL_VISITS_)
+    // v3.65 RZ365R: One Weapon Mode, Roll Now, the two Roll Weights rows (MSG_V65 + 32 ..)
+    Encode(g_txtRzV[RZV_OW_L], 64, OLW_IT_ONE_WEAPON_MODE_L);
+    Encode(g_txtRzV[RZV_OW_D], 64, OLW_IT_ONE_WEAPON_MODE_D);
+    for (k = 0; k < 2; ++k) {
+        Encode(g_txtRzV[RZV_OW_V0 + k], 64, kRzKeepName[k]);
+        g_rzIdsOneWpn[k] = RZ_V65_BASE + RZV_OW_V0 + k;
+    }
+    Encode(g_txtRzV[RZV_OW_D0], 64, OLW_IT_ONE_WEAPON_MODE_VD_OFF);
+    Encode(g_txtRzV[RZV_OW_D0 + 1], 64, OLW_IT_ONE_WEAPON_MODE_VD_ON);
+    Encode(g_txtRzV[RZV_RN_L], 64, OLW_RANDO_ROLL_NOW_L);
+    Encode(g_txtRzV[RZV_RN_D], 64, OLW_RANDO_ROLL_NOW_D);
+    Encode(g_txtRzV[RZV_RI_L], 64, OLW_IT_ROLL_WEIGHTS_L);
+    Encode(g_txtRzV[RZV_RI_D], 64, OLW_IT_ROLL_WEIGHTS_D);
+    Encode(g_txtRzV[RZV_RE_L], 64, OLW_ENEMYTYPES_ROLL_WEIGHTS_L);
+    Encode(g_txtRzV[RZV_RE_D], 64, OLW_ENEMYTYPES_ROLL_WEIGHTS_D);
     RzlTexts();  // v3.49 RZ349L
 }
+
+#include "wtstore.inc"  // v3.65 RZ365R: the weight store (after the settings and getters above; RzReadIni and the rows call it)
 
 // ---------------------------------------------------------------- [Randomizer]
 static int RzAvail(void) { return g_enmInstalled && !g_rzFail; }
@@ -155,14 +236,16 @@ static volatile LONG *RzSetting(int which)
 {
     switch (which) {
     case RZS_ITEMS: return &g_rzItems;
-    case RZS_SPECIALS: return &g_rzSpecials;  // v3.56 RI356
-    case RZS_R302: return &g_rzR302;
+    case RZS_INCL: return &g_rzIncl;  // v3.65 RZ365R (was RZS_R302)
     case RZS_SEED: return &g_rzSeed;
     case RZS_MON: return &g_rzMon;  // v3.49 RZ349
+    case RZS_ONEWPN: return &g_rzOneWpn;  // v3.65 RZ365R
     }
     return &g_rzReroll;  // v3.56 RI356 (was g_rzPerVisit)
 }
-static const char *const kRzKey[RZS_N] = { "Items", "Specials", "Room302", "Seed", "Reroll", "Enemies" };  // v3.49 RZ349: + Monsters  // v3.56 RI356: Specials, Reroll (were KeepSpecials, PerVisit)  // v3.56 RE356: Monsters -> Enemies (RzReadKeyMig reads the old key once)
+// v3.49 RZ349: + Monsters  // v3.56 RI356: Specials, Reroll (were KeepSpecials, PerVisit)  // v3.56 RE356: Monsters -> Enemies (RzReadKeyMig reads the old key once)
+// v3.65 RZ365R: Specials retired, Room302 -> IncludeRoom, + OneWeaponWeapons (RZS_* order)
+static const char *const kRzKey[RZS_N] = { "Items", "IncludeRoom", "Seed", "Reroll", "Enemies", "OneWeaponWeapons" };
 static const char *RzSeedStr(unsigned s, char *b, size_t n)
 {
     sprintf_s(b, n, "%lu", (unsigned long)s);
@@ -171,11 +254,10 @@ static const char *RzSeedStr(unsigned s, char *b, size_t n)
 static const char *RzValName(int which, LONG v, char *b, size_t n)
 {
     if (which == RZS_ITEMS) return v >= 0 && v < RZI_N ? kRzItemsName[v] : "?";
-    if (which == RZS_R302) return v >= 0 && v < RZI_N ? kRzR302Name[v] : "?";  // v3.56 RI356: Off / Shuffle / Random
     if (which == RZS_REROLL) return v >= 0 && v < RZR_N ? kRzRerollName[v] : "?";  // v3.56 RI356
     if (which == RZS_SEED) return RzSeedStr((unsigned)v, b, n);
     if (which == RZS_MON) return v >= 0 && v < RMM_N ? kRmMonName[v] : "?";  // v3.49 RZ349
-    return kRzKeepName[v ? 1 : 0];
+    return kRzKeepName[v ? 1 : 0];  // v3.65 RZ365R: Include Room, One Weapon Mode
 }
 static int RzWrite(const char *key, const char *val)  // 1 = written
 {
@@ -206,17 +288,19 @@ static int RzReadKey(const char *key, int (*parse)(const char *), int def, const
     return v;
 }
 // v3.56 RI356: a key of v3.55 read once into its new key (written; the old key removed); 1 = the old key was there
-static int RzMigrate(const char *oldKey, const char *newKey, const char *oldText, const char *newText, const char *why)
+// v3.65 RZ365R: + ver (the version whose value it was: "v3.55", "v3.64")
+static int RzMigrate(const char *oldKey, const char *newKey, const char *oldText, const char *newText, const char *ver,
+                     const char *why)
 {
     int ok;
     if (g_iniFallback) {
-        Log("randomizer: [Randomizer] %s=%s (v3.55) is %s=%s now (%s): for this session (the ini cannot be written)", oldKey,
-            oldText, newKey, newText, why);
+        Log("randomizer: [Randomizer] %s=%s (%s) is %s=%s now (%s): for this session (the ini cannot be written)", oldKey,
+            oldText, ver, newKey, newText, why);
         return 1;
     }
     ok = WritePrivateProfileStringA("Randomizer", newKey, newText, g_iniPath) != 0;
     if (ok && strcmp(oldKey, newKey)) WritePrivateProfileStringA("Randomizer", oldKey, NULL, g_iniPath);
-    Log("randomizer: [Randomizer] %s=%s (v3.55) is %s=%s now (%s)%s", oldKey, oldText, newKey, newText, why,
+    Log("randomizer: [Randomizer] %s=%s (%s) is %s=%s now (%s)%s", oldKey, oldText, ver, newKey, newText, why,
         ok ? ": migrated once" : ": NOT written (applies for this session; read again at the next start)");
     return 1;
 }
@@ -230,10 +314,17 @@ static int RzReadOld(const char *newKey, const char *oldKey, int (*parse)(const 
     if (!strcmp(b, "\x01")) return -1;  // neither
     return parse(b) < 0 ? -2 : parse(b);
 }
-static int RzR302Now(const char *t)  // v3.56 RI356: Room302 read again (old values follow the Items value in force)
+// v3.65 RZ365R: a key read raw (not in kIniKeys, or read before IniStr would add it): 1 = there (b = its text)
+static int RzReadRaw(const char *key, char *b, int n)
 {
-    int old;
-    return RzR302Parse(t, (int)g_rzItems, &old);
+    b[0] = 0;
+    if (g_iniFallback) return 0;
+    GetPrivateProfileStringA("Randomizer", key, "\x01", b, (DWORD)n, g_iniPath);
+    if (!strcmp(b, "\x01")) {
+        b[0] = 0;
+        return 0;
+    }
+    return 1;
 }
 // v3.56 RE356: a renamed key (rzmon_sim.h RzKeyPick): the new key's text; missing, the old key's, once: written as the new
 // key, the old key removed, one line. Read raw: IniStr would add a missing new key with its default before the old one is
@@ -264,43 +355,108 @@ static int RzReadKeyMig(const char *key, const char *oldKey, int (*parse)(const 
     }
     return v;
 }
+// v3.65 RZ365R: Items (Off / Same World / All Worlds); v3.64's Shuffle / Random rewritten once
+static void RzReadItems(void)
+{
+    char b[64];
+    IniStr("Randomizer", "Items", b, sizeof b);  // (added with its default, Same World, when missing)
+    g_rzItems = RzItemsOfText(b);
+    if (g_rzItems < 0) {
+        Log("randomizer: [Randomizer] Items \"%s\" is not Off / Same World / All Worlds: %s (the default)", b,
+            kRzItemsName[RZ_ITEMS_DEFAULT]);
+        g_rzItems = RZ_ITEMS_DEFAULT;
+    } else if (RzItemsOld(b)) {
+        RzMigrate("Items", "Items", b, kRzItemsName[g_rzItems], "v3.64", g_rzItems == RZI_WORLD ?
+                  "Shuffle gave this world's items: Same World draws them by the Item Types weights" :
+                  "Random = All Worlds, drawn by the Item Types weights");
+    }
+}
+// v3.65 RZ365R: Include Room (Off / On); missing: v3.64's Room302 read once (Off -> Off; Shuffle / Random / In / On -> On)
+static void RzReadIncl(void)
+{
+    char b[64], o[64];
+    int v;
+    if (RzReadRaw("IncludeRoom", b, sizeof b) || g_iniFallback) {
+        if (g_iniFallback) IniStr("Randomizer", "IncludeRoom", b, sizeof b);
+        v = RzOnOffOfText(b);
+        if (v < 0) {
+            Log("randomizer: [Randomizer] IncludeRoom \"%s\" is not Off / On: %s (the default)", b, kRzKeepName[RZ_INCL_DEFAULT]);
+            v = RZ_INCL_DEFAULT;
+        }
+    } else if (RzReadRaw("Room302", o, sizeof o)) {
+        v = RzInclOfRoom302(o);
+        RzMigrate("Room302", "IncludeRoom", o, kRzKeepName[v < 0 ? RZ_INCL_DEFAULT : v], "v3.64", v < 0 ?
+                  "not one of its values: the default" : v ? "Room 302's pickups are drawn with the Items value" :
+                  "Room 302 keeps the game's pickups");
+        if (v > 0 && g_rzItems == RZI_OFF)
+            Log("randomizer: note: with Items Off, v3.64's Room 302 Items %s no longer randomizes Room 302 (Include Room needs "
+                "Items on)", o);
+        if (v < 0) v = RZ_INCL_DEFAULT;
+    } else {
+        IniStr("Randomizer", "IncludeRoom", b, sizeof b);  // (neither: added with its default, On)
+        v = RzOnOffOfText(b) < 0 ? RZ_INCL_DEFAULT : RzOnOffOfText(b);
+    }
+    g_rzIncl = v;
+}
+// v3.65 RZ365R: Special Items retired (DESIGN 1): Specials (v3.56) and KeepSpecials (v3.55) read once, logged, removed
+static void RzRetireSpecials(void)
+{
+    static const char *const kOld[2] = { "Specials", "KeepSpecials" };
+    char b[64];
+    int k;
+    for (k = 0; k < 2; ++k) {
+        if (!RzReadRaw(kOld[k], b, sizeof b)) continue;
+        {
+            const int ok = WritePrivateProfileStringA("Randomizer", kOld[k], NULL, g_iniPath) != 0;
+            Log("randomizer: [Randomizer] %s=%s is retired (v3.65: Holy Candles, Saint Medallions and Swords of Obedience are "
+                "Item Types weights now; 0 %% keeps one out of the draw)%s", kOld[k], b, ok ? ": the key removed once" :
+                ": NOT removed (said again at the next start)");
+        }
+    }
+}
+// v3.65 RZ365R: the hidden keys (never written; read at the start and by the poll)
+static void RzReadHidden(int start)
+{
+    char b[64];
+    int bad, v;
+    v = RzReadRaw("RerollSpread", b, sizeof b) ? RzIntOfText(b, 1, (int)WT_SPREAD_MAX, (int)WT_SPREAD_DEFAULT, &bad) : (bad = 0, (int)WT_SPREAD_DEFAULT);
+    if (bad && start) Log("randomizer: [Randomizer] RerollSpread \"%s\" is not 1 to %u: %u (the default)", b, WT_SPREAD_MAX, WT_SPREAD_DEFAULT);
+    if ((unsigned)v != g_rzSpread && !start) Log("randomizer: [Randomizer] RerollSpread read again: %d", v);
+    g_rzSpread = (unsigned)v;
+    v = RzReadRaw("WeaponSpotShare", b, sizeof b) ? RzIntOfText(b, 0, 100, 50, &bad) : (bad = 0, 50);
+    if (bad && start) Log("randomizer: [Randomizer] WeaponSpotShare \"%s\" is not 0 to 100: 50 (the default)", b);
+    g_rzSpotShare = v;
+    v = RzReadRaw("Trace", b, sizeof b) ? RzIntOfText(b, 0, 1, 0, &bad) : (bad = 0, 0);
+    if (bad && start) Log("randomizer: [Randomizer] Trace \"%s\" is not 0 or 1: 0", b);
+    g_rzTrace = v;
+    v = RzReadRaw("NewGameSeed", b, sizeof b) ? RzIntOfText(b, 0, 1, 1, &bad) : (bad = 0, 1);
+    if (bad && start) Log("randomizer: [Randomizer] NewGameSeed \"%s\" is not 0 or 1: 1 (a New Game rolls a seed)", b);
+    if (v != g_rzNgSeed) {
+        g_rzNgSeed = v;
+        RzSeedLabel();
+    }
+}
 static void RzReadIni(void)
 {
     char b[64], s[16];
     unsigned seed;
-    int v, old;
-    g_rzItems = RzReadKey("Items", RzItemsOfText, RZ_ITEMS_DEFAULT, kRzItemsName, "Off / Shuffle / Random");
-    // v3.56 RI356: Specials (v3.55's KeepSpecials, turned round), Room302 Off / Shuffle / Random (v3.55's In / Out), Reroll
-    // (v3.55's PerVisit): each old value read once and written in the new word
-    v = RzReadOld("Specials", "KeepSpecials", RzOnOffOfText, b, sizeof b);
-    if (v >= 0) {
-        g_rzSpecials = RzSpecialsOfKeep(v);
-        RzMigrate("KeepSpecials", "Specials", b, kRzKeepName[g_rzSpecials], "turned round: Specials On = they are drawn too");
-    } else {
-        if (v == -2) Log("randomizer: [Randomizer] KeepSpecials \"%s\" (v3.55) is not On / Off: Specials %s (the default)", b,
-                         kRzKeepName[RZ_SPECIALS_DEFAULT]);
-        g_rzSpecials = RzReadKey("Specials", RzOnOffOfText, RZ_SPECIALS_DEFAULT, kRzKeepName, "Off / On");
-    }
-    IniStr("Randomizer", "Room302", b, sizeof b);
-    v = RzR302Parse(b, (int)g_rzItems, &old);
-    if (v < 0) {
-        Log("randomizer: [Randomizer] Room302 \"%s\" is not Off / Shuffle / Random: %s (the default)", b, kRzR302Name[RZ_R302_DEFAULT]);
-        v = RZ_R302_DEFAULT;
-    } else if (old) {
-        RzMigrate("Room302", "Room302", b, kRzR302Name[v], RzR302OfText(b) ? "In = drawn like Items" : "Out = Room 302 keeps its pickups");
-    }
-    g_rzR302 = v;
+    int v;
+    RzReadItems();  // v3.65 RZ365R: Off / Same World / All Worlds (v3.64's Shuffle / Random rewritten once)
+    RzRetireSpecials();  // v3.65 RZ365R (was: Specials, v3.55's KeepSpecials migrated)
+    RzReadIncl();  // v3.65 RZ365R: IncludeRoom (v3.64's Room302 read once)
     v = RzReadOld("Reroll", "PerVisit", RzOnOffOfText, b, sizeof b);
     if (v >= 0) {
         g_rzReroll = RzRerollOfPerVisit(v);
-        RzMigrate("PerVisit", "Reroll", b, kRzRerollName[g_rzReroll], v ? "On = every room visit" :
+        RzMigrate("PerVisit", "Reroll", b, kRzRerollName[g_rzReroll], "v3.55", v ? "On = every room visit" :
                   "Off = one fixed draw a seed, folded into By World: one draw a world visit");
     } else {
         if (v == -2) Log("randomizer: [Randomizer] PerVisit \"%s\" (v3.55) is not On / Off: Reroll %s (the default)", b,
                          kRzRerollName[RZ_REROLL_DEFAULT]);
-        g_rzReroll = RzReadKey("Reroll", RzRerollOfText, RZ_REROLL_DEFAULT, kRzRerollName, "By Room / By World");
+        g_rzReroll = RzReadKey("Reroll", RzRerollOfText, RZ_REROLL_DEFAULT, kRzRerollName, "Off / By World / By Room");  // v3.65 RZ365R: + Off
     }
     g_rzMon = RzReadKeyMig("Enemies", "Monsters", RmMonOfText, RM_MON_DEFAULT, kRmMonName, "Off / Same World / All Worlds");  // v3.49 RZ349  // v3.50 RM350: + All Worlds  // v3.56 RE356: the key Enemies (Monsters read once)
+    g_rzOneWpn = RzReadKey("OneWeaponWeapons", RzOnOffOfText, RZ_ONEWPN_DEFAULT, kRzKeepName, "Off / On");  // v3.65 RZ365R (Q6)
+    RzReadHidden(1);  // v3.65 RZ365R
     IniStr("Randomizer", "Seed", b, sizeof b);
     seed = RzSeedOfText(b);
     if (!seed) {
@@ -312,6 +468,7 @@ static void RzReadIni(void)
     }
     g_rzSeed = (LONG)seed;
     RzSeedLabel();
+    WtReadIni(RzItemsMode(), RzRerollOn(RzRerollNow()), g_rzSpread);  // v3.65 RZ365R: the three weight lists (wtstore.inc)
     RzlReadIni();  // v3.49 RZ349L: EileenOutfit, Ghosts
 }
 static void RzSetLocked(int which, LONG v, const char *why)  // which: RZS_* (GpLock held)
@@ -327,17 +484,284 @@ static void RzSetLocked(int which, LONG v, const char *why)  // which: RZS_* (Gp
         Log("randomizer: %s %s (was %s; %s; applies at the next room load)", why, val, RzSeedStr((unsigned)was, w, sizeof w),
             g_rzUnsaved ? "NOT saved" : "saved");
     else
-        Log("randomizer: %s %s (was %s; applies at the next room load)", kRzKey[which], val, RzValName(which, was, w, sizeof w));
+        Log("randomizer: %s %s (was %s; applies at the next room load%s)", kRzKey[which], val, RzValName(which, was, w, sizeof w),
+            which == RZS_ONEWPN ? " and the next drop; only a One Weapon game reads it" : "");  // v3.65 RZ365R
+}
+// v3.65 RZ365R: a New Game's fresh seed (Q2; DESIGN 1): W-B's RzBeforeScriptC calls this at its top, on the game thread,
+// after worldvisit.inc's WvOnRoomLoad has classified the room load. Only the first room load after a reset (WV_FIRST:
+// gEnemyManager.stage -1, no save image applied, worldvisit_sim.h's proof) rolls; every load (title Load, Load Game list,
+// Continue, Quick Load: -2 = WV_LOAD) keeps the seed. Once for that room load (a nested build reads the same counter).
+// Hidden [Randomizer] NewGameSeed=0 keeps the ini's seed. 1 = rolled now.
+static int RzNewGameSeed(void)
+{
+    const long long n = (long long)g_wvVis.entries + g_wvVis.loads + g_wvVis.ignored;  // (one of them counts every room load)
+    unsigned was, seed;
+    if (!RzNewGameDue(g_wvOn && WvKind() == WV_FIRST, g_rzNgSeed, n, &g_rzNgLast)) return 0;
+    GpLock();
+    was = (unsigned)g_rzSeed;
+    seed = RzNewSeed(was);
+    InterlockedExchange(&g_rzSeed, (LONG)seed);
+    RzSeedLabel();
+    {
+        char s[16];
+        const int ok = RzWrite("Seed", RzSeedStr(seed, s, sizeof s));
+        if (ok) g_rzUnsaved = 0;
+        ++g_rzNgRolls;
+        Log("randomizer: New Game: a fresh seed %lu (was %lu; %s): this game's draws come from it (stage %d room %d)",
+            (unsigned long)seed, (unsigned long)was, ok ? "saved" : g_iniFallback ? "for this session" : "NOT saved",
+            (int)*(volatile DWORD *)0xFD5A90, (int)*(volatile DWORD *)0xFD5A94);
+    }
+    GpUnlock();
+    return 1;
+}
+// ---------------------------------------------------------------- v3.65 FIX1 R4: the seed of each save
+// A save (the save list, Quick Save, the death-continue checkpoint: enmfollow.inc's snapshot site 0x4FC1A4) keeps the seed
+// in force under the image's key in save\SH4Refined_seeds.dat (rando_sim.h RzSd*); a Load / Continue / Quick Load of that
+// image (0x4FC6ED) puts that seed back (and in the ini, as a New Game's roll does) before the loaded room's plan, so an
+// older playthrough's save draws from its own seed. No entry (a save of v3.64 or older, one made with the followers' sites
+// out or [Gameplay] FollowSaveFile=0) = today's behaviour: the seed in force stays (logged). Only while NewGameSeed is On
+// (with NewGameSeed=0 the ini's seed is the player's: never replaced). Hidden [Randomizer] SaveSeed=0: neither kept nor put
+// back. Game thread only (both sites run inside the game's save / load).
+// v3.65 FIX2 R365P2A-WR-001: + the save slot (rando_sim.h RzSdKey.where). The snapshot keeps its entry (where 0) and is
+// remembered (g_rzSdLast); the game's save list then binds it to its slot (savebanks.inc sb_catwr_c, at the catalog write
+// of a save: Save Banks' bank and the catalog's last slot), Quick Save to its qs file (quicksave.inc QsSaveEx, after the
+// write): RzSeedOnSlotSave. A load asks for its slot's entry first (enmfollow.inc EfMgrLoad -> savebanks.inc
+// SbSeedLoadWhere: the save list's slot 0x13D1A0C checked against the catalog, Quick Load's slot from QsRestart), then the
+// snapshot entry, so two slots saved from the same state keep their own seeds.
+static RzSdStore g_rzSd;
+static int g_rzSdRead, g_rzSdFails, g_rzSdOff = -1;  // (-1: SaveSeed not read yet)
+static char g_rzSdPath[MAX_PATH], g_rzSdTmp[MAX_PATH];
+static LONG g_rzSdSaves, g_rzSdBack, g_rzSdSame, g_rzSdNone;
+static LONG g_rzSdSlots, g_rzSdFell;  // v3.65 FIX2 R365P2A-WR-001: binds to a slot; loads the snapshot entry answered
+static volatile LONG g_rzSdQuota;
+static RzSdKey g_rzSdLast;            // v3.65 FIX2 R365P2A-WR-001: the last snapshot's key (where 0)
+static int g_rzSdLastOn;
+static unsigned g_rzSdQuick, g_rzSdQTime;  // v3.65 FIX2 R365P2A-WR-001: Quick Load's slot (RZ_SD_QUICK) until the load
+static int g_rzSdQStage, g_rzSdQRoom;
+static int RzSdOn(void)
+{
+    if (g_rzSdOff < 0) {
+        char b[16];
+        int bad;
+        const int v = RzReadRaw("SaveSeed", b, sizeof b) ? RzIntOfText(b, 0, 1, 1, &bad) : (bad = 0, 1);
+        g_rzSdOff = !v;
+        if (bad) Log("randomizer: [Randomizer] SaveSeed \"%s\" is not 0 or 1: 1 (each save keeps its seed)", b);
+        if (!v) Log("randomizer: [Randomizer] SaveSeed=0: saves keep no seed (a load keeps the seed in force)");
+    }
+    return !g_rzSdOff;
+}
+static void RzSdFileRead(void)  // once a session, at the first save or load
+{
+    HANDLE h;
+    DWORD size, got = 0;
+    unsigned char *buf;
+    int n;
+    if (g_rzSdRead) return;
+    g_rzSdRead = 1;
+    sprintf_s(g_rzSdPath, sizeof g_rzSdPath, "%ssave\\SH4Refined_seeds.dat", g_dir);
+    sprintf_s(g_rzSdTmp, sizeof g_rzSdTmp, "%ssave\\SH4Refined_seeds.tmp", g_dir);
+    h = CreateFileA(g_rzSdPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;  // (none yet)
+    size = GetFileSize(h, NULL);
+    if (size == INVALID_FILE_SIZE || size > (DWORD)(RZ_SD_HEAD + RZ_SD_N * RZ_SD_ENT) || (buf = (unsigned char *)malloc(size + 1)) == NULL) {
+        CloseHandle(h);
+        LogAnomaly("randomizer", "the saves' seed file %s has a size of %lu bytes: it is not read (rewritten at the next save)", g_rzSdPath, size);
+        return;
+    }
+    n = ReadFile(h, buf, size, &got, NULL) && got == size ? RzSdUnpack(&g_rzSd, buf, (int)size) : -1;
+    CloseHandle(h);
+    free(buf);
+    if (n < 0) {
+        memset(&g_rzSd, 0, sizeof g_rzSd);
+        LogAnomaly("randomizer", "the saves' seed file %s is not one: it is not read (rewritten at the next save)", g_rzSdPath);
+        return;
+    }
+    LogV("randomizer: the saves' seeds: %d entr(ies) read from %s", n, g_rzSdPath);
+}
+static int RzSdFileWrite(void)  // 1 = the whole store is in the file (a temp file, then MoveFileEx WRITE_THROUGH)
+{
+    static unsigned char s_buf[RZ_SD_HEAD + RZ_SD_N * RZ_SD_ENT];
+    const int n = RzSdPack(&g_rzSd, s_buf, sizeof s_buf);
+    HANDLE h;
+    DWORD wrote = 0, err = 0;
+    int ok;
+    if (!n) return 0;
+    h = CreateFileA(g_rzSdTmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    ok = h != INVALID_HANDLE_VALUE;
+    if (ok) {
+        ok = WriteFile(h, s_buf, (DWORD)n, &wrote, NULL) && wrote == (DWORD)n && FlushFileBuffers(h);
+        if (!ok) err = GetLastError();
+        CloseHandle(h);
+    } else {
+        err = GetLastError();
+    }
+    if (ok && !MoveFileExA(g_rzSdTmp, g_rzSdPath, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) err = GetLastError(), ok = 0;
+    if (!ok) {
+        DeleteFileA(g_rzSdTmp);
+        if (g_rzSdFails++ < 5)
+            LogAnomaly("randomizer", "the saves' seed file %s was not written (error %lu): this session keeps the seeds in memory", g_rzSdPath, err);
+    }
+    return ok;
+}
+// v3.65 FIX4 R365-F23-001: a save of the list waits for its image write before its slot keeps the seed (rando_sim.h RzSdPend)
+static RzSdPend g_rzSdPend;
+static char g_rzSdPendW[40];
+static LONG g_rzSdPendFailed;
+static void RzSdSlotLine(unsigned where, unsigned seed, const RzSdKey *k)
+{
+    char w[40];
+    if (LogQuota(&g_rzSdQuota, 300))
+        LogV("randomizer: a save to %s keeps its seed %lu (stage %d room %d, game time %u, key %08X)", RzSdWhereName(where, w, sizeof w),
+             (unsigned long)seed, k->stage, k->room, k->time, k->crc);
+}
+// the waiting bind: written (the game's result word 0x13D1A80 >= 0) = kept, failed (< 0) = dropped, else it waits. Called at
+// every save / load / catalog read or write and every tick (quicksave.inc QsTick); game thread only.
+static void RzSeedSlotPoll(void)
+{
+    RzSdPend p;
+    int st, r;
+    if (!g_rzSdPend.on) return;
+    __try {
+        r = *(volatile const int *)0x13D1A80;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        r = -1;
+    }
+    p = g_rzSdPend;
+    RzSdFileRead();
+    st = RzSdPendApply(&g_rzSd, &g_rzSdPend, r);
+    if (!st) return;
+    if (st > 0) {
+        RzSdFileWrite();
+        InterlockedIncrement(&g_rzSdSlots);
+        RzSdSlotLine(p.key.where, p.seed, &p.key);
+        return;
+    }
+    InterlockedIncrement(&g_rzSdPendFailed);
+    if (LogQuota(&g_rzSdQuota, 300))
+        Log("randomizer: a save to %s did not write its image (the game's result %d): its seed %lu is not kept for the slot (the "
+            "slot keeps the seed of the save still in it)", g_rzSdPendW, r, (unsigned long)p.seed);
+}
+// enmfollow.inc EfMgrSave (0x4FC1A4, after the stock save): the image's key; the seed in force is kept under it
+static void RzSeedOnSave(unsigned crc, unsigned time, int stage, int room)
+{
+    RzSdKey k;
+    const unsigned seed = (unsigned)g_rzSeed;
+    RzSeedSlotPoll();  // v3.65 FIX4 R365-F23-001: an earlier save's bind first
+    k.crc = crc, k.time = time, k.stage = stage, k.room = room, k.where = 0;
+    g_rzSdLast = k, g_rzSdLastOn = 1;  // v3.65 FIX2 R365P2A-WR-001: the save list / Quick Save bind it to their slot next
+    if (!RzSdOn() || !seed) return;
+    RzSdFileRead();
+    if (RzSdPut(&g_rzSd, &k, seed, 0) < 0) return;
+    RzSdFileWrite();
+    InterlockedIncrement(&g_rzSdSaves);
+    if (LogQuota(&g_rzSdQuota, 300))
+        LogV("randomizer: a save keeps its seed %lu (stage %d room %d, game time %u, key %08X)", (unsigned long)seed, stage, room, time, crc);
+}
+// v3.65 FIX2 R365P2A-WR-001: the snapshot just built was written to a save slot (savebanks.inc sb_catwr_c: the save list's
+// catalog write of a save; quicksave.inc QsSaveEx: the qs file written). time / stage / room = that image's: the last
+// snapshot must be it. The seed in force is kept under the image's key and the slot (the slot's older entry goes).
+// v3.65 FIX4 R365-F23-001: wait = 1 (the save list: its image is written after the catalog write) stages the bind until the
+// game's result word says the image was written (RzSeedSlotPoll); wait = 0 (Quick Save: called only after its file is
+// written, flushed and moved into place) keeps it at once.
+static void RzSeedOnSlotSave(unsigned where, unsigned time, int stage, int room, int wait)
+{
+    RzSdKey k;
+    char w[40];
+    const unsigned seed = (unsigned)g_rzSeed;
+    RzSeedSlotPoll();  // v3.65 FIX4 R365-F23-001: an earlier save's bind first
+    if (!RzSdOn() || !seed || !where) return;
+    RzSdWhereName(where, w, sizeof w);
+    if (!g_rzSdLastOn || g_rzSdLast.time != time || g_rzSdLast.stage != stage || g_rzSdLast.room != room) {
+        if (LogQuota(&g_rzSdQuota, 300))
+            LogV("randomizer: a save to %s: no snapshot of this image seen (stage %d room %d, game time %u): its seed is kept only under "
+                 "the image", w, stage, room, time);
+        return;
+    }
+    k = g_rzSdLast, k.where = where;
+    if (!RzSdWhereOk(where)) return;
+    if (wait) {  // v3.65 FIX4 R365-F23-001
+        g_rzSdPend.on = 1, g_rzSdPend.key = k, g_rzSdPend.seed = seed;
+        strcpy_s(g_rzSdPendW, sizeof g_rzSdPendW, w);
+        *(volatile int *)0x13D1A80 = RZ_SD_WRITING;  // the game stores the write's result here (never 1) before it reads it
+        return;
+    }
+    RzSdFileRead();
+    if (RzSdPut(&g_rzSd, &k, seed, 0) < 0) return;
+    RzSdFileWrite();
+    InterlockedIncrement(&g_rzSdSlots);
+    RzSdSlotLine(where, seed, &k);
+}
+// v3.65 FIX2 R365P2A-WR-001: quicksave.inc QsRestart: Quick Load's slot k (-1 = not a Quick Load: forget) and its image's
+// time / stage / room, taken by the load (RzSdQuickTake) when its image is that one
+static void RzSeedQuickPending(int k, unsigned time, int stage, int room)
+{
+    g_rzSdQuick = k >= 0 && k < RZ_SD_QSLOTS ? RZ_SD_QUICK(k) : 0;
+    g_rzSdQTime = time, g_rzSdQStage = stage, g_rzSdQRoom = room;
+}
+static unsigned RzSdQuickTake(unsigned time, int stage, int room)
+{
+    const unsigned q = g_rzSdQuick && g_rzSdQTime == time && g_rzSdQStage == stage && g_rzSdQRoom == room ? g_rzSdQuick : 0;
+    g_rzSdQuick = 0;
+    return q;
+}
+// enmfollow.inc EfMgrLoad (0x4FC6ED, after the stock load: a Load, a Continue, Quick Load): that save's seed back
+// v3.65 FIX2 R365P2A-WR-001: + where, the slot the image came from (savebanks.inc SbSeedLoadWhere; 0 = none known)
+static void RzSeedOnLoad(unsigned crc, unsigned time, int stage, int room, unsigned where)
+{
+    RzSdKey k;
+    int i, fell = 0;
+    unsigned was, seed;
+    char w[40], from[96];
+    RzSeedSlotPoll();  // v3.65 FIX4 R365-F23-001: the last save's bind before a load looks
+    if (!RzSdOn()) return;
+    if (!g_rzNgSeed) return;  // (NewGameSeed=0: the ini's seed is the player's)
+    k.crc = crc, k.time = time, k.stage = stage, k.room = room, k.where = RzSdWhereOk(where) ? where : 0;
+    RzSdWhereName(k.where, w, sizeof w);
+    RzSdFileRead();
+    if ((i = RzSdFindLoad(&g_rzSd, &k, &fell)) < 0) {
+        InterlockedIncrement(&g_rzSdNone);
+        if (LogQuota(&g_rzSdQuota, 300))
+            Log("randomizer: a load: no seed kept for this save (stage %d room %d, key %08X, %s; a save of v3.64 or older): the seed %lu "
+                "stays", stage, room, crc, w, (unsigned long)(unsigned)g_rzSeed);
+        return;
+    }
+    if (fell) InterlockedIncrement(&g_rzSdFell);
+    sprintf_s(from, sizeof from, "%s%s", k.where ? w : "the game's snapshot", fell ? ": none kept for the slot, the image's" : "");
+    g_rzSd.e[i].stamp = ++g_rzSd.stamp;  // (the newest again in memory)
+    seed = g_rzSd.e[i].seed;
+    was = (unsigned)g_rzSeed;
+    if (seed == was) {
+        InterlockedIncrement(&g_rzSdSame);
+        if (LogQuota(&g_rzSdQuota, 300)) LogV("randomizer: a load: this save's seed %lu is the seed in force", (unsigned long)seed);
+        return;
+    }
+    GpLock();
+    InterlockedExchange(&g_rzSeed, (LONG)seed);
+    g_rzSnap[RZS_SEED] = (LONG)seed;
+    RzSeedLabel();
+    {
+        char s[16];
+        const int ok = RzWrite("Seed", RzSeedStr(seed, s, sizeof s));
+        if (ok) g_rzUnsaved = 0;
+        InterlockedIncrement(&g_rzSdBack);
+        Log("randomizer: a load: this save's seed %lu back (was %lu; %s): its draws come from it (stage %d room %d; %s)", (unsigned long)seed,
+            (unsigned long)was, ok ? "saved" : g_iniFallback ? "for this session" : "NOT saved", stage, room, from);
+    }
+    GpUnlock();
 }
 static void RzIniReread(void)  // under GpLock (gameplay.inc GpIniReread)
 {
-    static const int kWhich[5] = { RZS_ITEMS, RZS_SPECIALS, RZS_R302, RZS_REROLL, RZS_MON };  // v3.49 RZ349: + RZS_MON  // v3.56 RI356: Specials, Reroll
-    int (*const parse[5])(const char *) = { RzItemsOfText, RzOnOffOfText, RzR302Now, RzRerollOfText, RmMonOfText };  // v3.56 RI356
+    // v3.49 RZ349: + RZS_MON  // v3.56 RI356: Specials, Reroll  // v3.65 RZ365R: Include Room, One Weapon Mode (Specials gone)
+    static const int kWhich[5] = { RZS_ITEMS, RZS_INCL, RZS_REROLL, RZS_MON, RZS_ONEWPN };
+    int (*const parse[5])(const char *) = { RzItemsOfText, RzOnOffOfText, RzRerollOfText, RmMonOfText, RzOnOffOfText };
     char b[64], s[16];
     int k, v;
     unsigned seed;
     RzlIniReread();  // v3.49 RZ349L (its own unsaved flag)
-    if (g_iniFallback || g_rzUnsaved) return;
+    if (g_iniFallback) return;
+    WtIniReread();  // v3.65 RZ365R: the weight lists (their own unsaved / waiting flags)
+    RzReadHidden(0);  // v3.65 RZ365R
+    if (g_rzUnsaved) return;
     for (k = 0; k < 5; ++k) {  // v3.49 RZ349: 4 -> 5
         volatile LONG *const t = RzSetting(kWhich[k]);
         GetPrivateProfileStringA("Randomizer", kRzKey[kWhich[k]], "", b, sizeof b, g_iniPath);
@@ -362,6 +786,7 @@ static void RzSnapshot(void)
 {
     int k;
     for (k = 0; k < RZS_N; ++k) g_rzSnap[k] = *RzSetting(k);
+    WtSnapshot();  // v3.65 RZ365R: the weights
     RzlSnapshot();  // v3.49 RZ349L
 }
 static int RzChanged(void)
@@ -369,6 +794,7 @@ static int RzChanged(void)
     int k;
     for (k = 0; k < RZS_N; ++k)
         if (*RzSetting(k) != g_rzSnap[k]) return 1;
+    if (WtChanged()) return 1;  // v3.65 RZ365R
     return RzlChanged();  // v3.49 RZ349L (was 0)
 }
 static void RzDiscard(void)  // under GpLock (gameplay.inc GpDiscard): "No" at the exit puts the snapshot back
@@ -376,16 +802,20 @@ static void RzDiscard(void)  // under GpLock (gameplay.inc GpDiscard): "No" at t
     int k;
     for (k = 0; k < RZS_N; ++k)
         if (*RzSetting(k) != g_rzSnap[k]) RzSetLocked(k, g_rzSnap[k], "Seed back to");
+    WtDiscard();  // v3.65 RZ365R
     RzlDiscard();  // v3.49 RZ349L
 }
 
 // ---------------------------------------------------------------- the page (OP_RANDO)
-static int g_rzRow[RZS_N] = { -1, -1, -1, -1, -1, -1 }, g_rzRowsN;  // v3.49 RZ349: 6 entries  // v3.56 RI356: no New Seed row (g_rzRowNew gone); RZS_SEED has no row
+// v3.49 RZ349: 6 entries  // v3.56 RI356: no New Seed row (g_rzRowNew gone); RZS_SEED has no row
+// v3.65 RZ365R: RZS_SEED = the Roll Now row (yellow when the seed changed); g_rzRowRollI / E: the two Roll Weights rows
+static int g_rzRow[RZS_N] = { -1, -1, -1, -1, -1, -1 }, g_rzRowsN, g_rzRowRollI = -1, g_rzRowRollE = -1;
+static void RzBuzz(void) { ((Fn1)0x56CC40)(0x9C44); }  // the stock "no" sound
 static int RzStep(int which, int count)
 {
     int v;
-    if (!RzAvail()) {
-        if (((Fn2)0x4F84A0)(0, 0x11) || (((Fn1)0x5542C0)(0) & 0x0C)) ((Fn1)0x56CC40)(0x9C44);
+    if (which != RZS_ONEWPN && !RzAvail()) {  // v3.65 RZ365R: One Weapon Mode also rules the drops (no room-load hook needed)
+        if (((Fn2)0x4F84A0)(0, 0x11) || (((Fn1)0x5542C0)(0) & 0x0C)) RzBuzz();
         return 0;
     }
     GpLock();
@@ -396,41 +826,96 @@ static int RzStep(int which, int count)
 }
 static int __cdecl RzInItems(BYTE *cfg, int count) { (void)cfg; (void)count; return RzStep(RZS_ITEMS, RZI_N); }
 // v3.56 RI356: RzInKeep = the Specials row, RzInPerVisit = the Reroll Visits row (the names layout.inc finds them by)
-static int __cdecl RzInKeep(BYTE *cfg, int count) { (void)cfg; (void)count; return RzStep(RZS_SPECIALS, 2); }
-static int __cdecl RzInR302(BYTE *cfg, int count) { (void)cfg; (void)count; return RzStep(RZS_R302, RZI_N); }  // v3.56 RI356: 3 values
-static int __cdecl RzInPerVisit(BYTE *cfg, int count) { (void)cfg; (void)count; return RzStep(RZS_REROLL, RZR_N); }  // round 2  // v3.56 RI356: By Room / By World
+// v3.65 RZ365R: RzInR302 = the Include Room row (Off / On; layout.inc's OLS_RZ_R302 finds it by this name); RzInKeep gone
+static int __cdecl RzInR302(BYTE *cfg, int count) { (void)cfg; (void)count; return RzStep(RZS_INCL, 2); }
+static int __cdecl RzInPerVisit(BYTE *cfg, int count)  // round 2  // v3.56 RI356: By Room / By World  // v3.65 RZ365R: by row index
+{
+    int v;
+    (void)cfg;
+    (void)count;
+    if (!RzAvail()) {
+        if (((Fn2)0x4F84A0)(0, 0x11) || (((Fn1)0x5542C0)(0) & 0x0C)) RzBuzz();
+        return 0;
+    }
+    GpLock();
+    v = StepValue(RzRerollRowOf(RzRerollNow()), RZR_N);  // the row lists Off / By World / By Room
+    if (v >= 0 && v < RZR_N) RzSetLocked(RZS_REROLL, kRzRerollRow[v], "");
+    GpUnlock();
+    return 0;
+}
+static int __cdecl RzInOneWpn(BYTE *cfg, int count) { (void)cfg; (void)count; return RzStep(RZS_ONEWPN, 2); }  // v3.65 RZ365R
 // v3.56 RI356: RzInSeed / RzInNew are gone with their rows (the seed is drawn under the description; [Randomizer] Seed)
-static int __cdecl RzGetItems(void) { return (int)g_rzItems >= 0 && g_rzItems < RZI_N ? (int)g_rzItems : 0; }
-static int __cdecl RzGetKeep(void) { return g_rzSpecials ? 1 : 0; }  // v3.56 RI356: Specials
-static int __cdecl RzGetR302(void) { return (int)g_rzR302 >= 0 && g_rzR302 < RZI_N ? (int)g_rzR302 : 0; }  // v3.56 RI356: 0..2
-static int __cdecl RzGetPerVisit(void) { return g_rzReroll == RZR_WORLD ? RZR_WORLD : RZR_ROOM; }  // v3.56 RI356: Reroll
+static int __cdecl RzGetItems(void) { return RzItemsMode(); }
+static int __cdecl RzGetIncl(void) { return RzIncludeRoom(); }  // v3.65 RZ365R (was RzGetR302: 0..2)
+static int __cdecl RzGetReroll(void) { return RzRerollRowOf(RzRerollNow()); }  // v3.65 RZ365R: the row index (was RzGetPerVisit)
+static int __cdecl RzGetOneWpn(void) { return g_rzOneWpn ? 1 : 0; }  // v3.65 RZ365R
 static int __cdecl RzDescItems(void) { return MSG_RZ0 + (!RzAvail() ? RZM_NA : RZM_DI0 + RzGetItems()); }
-static int __cdecl RzDescKeep(void) { return MSG_RZ0 + (!RzAvail() ? RZM_NA : RZM_DK0 + RzGetKeep()); }
-static int __cdecl RzDescR302(void) { return MSG_RZ0 + (!RzAvail() ? RZM_NA : RZM_DR0 + RzGetR302()); }
-static int __cdecl RzDescPerVisit(void) { return MSG_RZ0 + (!RzAvail() ? RZM_NA : RZM_DP0 + RzGetPerVisit()); }
+static int __cdecl RzDescIncl(void) { return MSG_RZ0 + (!RzAvail() ? RZM_NA : RZM_DR0 + RzGetIncl()); }
+static int __cdecl RzDescReroll(void) { return MSG_RZ0 + (!RzAvail() ? RZM_NA : RZM_DP0 + RzGetReroll()); }
+static int __cdecl RzDescOneWpn(void) { return RZ_V65_BASE + RZV_OW_D0 + RzGetOneWpn(); }  // v3.65 RZ365R (never "not available")
 static int __cdecl RzDescFolder(void) { return MSG_RZ0 + RZM_DF; }
+static int __cdecl RzDescRollNow(void) { return RzAvail() ? RZ_V65_BASE + RZV_RN_D : MSG_RZ0 + RZM_NA; }  // v3.65 RZ365R
+static int __cdecl RzDescRollItems(void) { return RZ_V65_BASE + RZV_RI_D; }
+static int __cdecl RzDescRollEnemies(void) { return RZ_V65_BASE + RZV_RE_D; }
+// v3.65 RZ365R: the action rows (value-less; Enter or a click, as a folder row): Roll Now, Roll Weights x 2
+static int __cdecl RzInRollNow(BYTE *cfg, int count)
+{
+    (void)cfg;
+    (void)count;
+    if (!FcClickOk()) return 0;
+    if (!RzAvail()) {
+        RzBuzz();
+        return 0;
+    }
+    GpLock();
+    RzSetLocked(RZS_SEED, (LONG)RzNewSeed((unsigned)g_rzSeed), "Roll Now: seed");  // (the number, the ini and the log at once)
+    ++g_rzRollNows;
+    GpUnlock();
+    ((Fn1)0x56CC40)(0x9C43);  // the stock "value changed" sound
+    return 0;
+}
+static int RzRollList(int list)
+{
+    if (!FcClickOk()) return 0;
+    if (WtRoll(list)) ((Fn1)0x56CC40)(0x9C43);
+    else RzBuzz();
+    return 0;
+}
+static int __cdecl RzInRollItems(BYTE *cfg, int count) { (void)cfg; (void)count; return RzRollList(WT_ITEMS); }
+static int __cdecl RzInRollEnemies(BYTE *cfg, int count) { (void)cfg; (void)count; return RzRollList(WT_ENEMIES); }
 static int __cdecl RzFolderIn(BYTE *cfg, int count) { (void)cfg; (void)count; return GpOpen(LP_RANDO); }  // v3.54 OL34: the new id
 // Option 5's folder row (gameplay.inc GpBuildPages, under Special) and the page: Items, Keep Specials, Room 302, Change
 // Each Visit, (v3.49 MERGE: Monsters, Eileen Outfit, Ghosts,) Seed, New Seed, Back. bcRow = Option 2's Button Config record (value-less rows: the Seed shows its number in
 // the label). v3.56 RI356: Items, Specials, Room 302 Items, Reroll Visits, Monsters, Eileen Outfit, Ghosts, Back (no Seed,
 // no New Seed; layout.inc places them in the plan's order).
+// v3.65 RZ365R: Items, Include Room, Enemies, Spawn Site, Eileen Outfit, Reroll, Roll Now, One Weapon Mode, Roll Weights
+// (Item Types), Roll Weights (Enemy Types), Back: 10 rows + Back, the page maximum (layout.inc places each where the
+// layout says: the last three on Item Types / Supply Weights / Enemy Types; the action rows are Button Config's
+// value-less record, as a folder row)
+#define RZ_ROWS_MAX 10
+typedef char RzRowsFit[(RZ_ROWS_MAX + 1) * 7 + 1 <= sizeof g_rowsRando / sizeof g_rowsRando[0] && RZ_ROWS_MAX + 1 <= OL_MAX_ROWS ? 1 : -1];  // v3.65 RZ365R
 static void RzFolderRow(DWORD *r, const DWORD *bcRow) { GpFolderRow(r, bcRow, RzFolderIn, MSG_RZ0 + RZM_R, RzDescFolder); }
 static void RzBuildPage(const DWORD *stockRows, const DWORD *bcRow, DWORD *t, int parentRow)
 {
     int n = 0;
     g_rzRow[RZS_ITEMS] = n;
     FillRow(t + 7 * n++, RzInItems, RzGetItems, g_rzIdsItems, RZI_N, MSG_RZ0 + RZM_LI, RzDescItems);
-    g_rzRow[RZS_SPECIALS] = n;  // v3.56 RI356
-    FillRow(t + 7 * n++, RzInKeep, RzGetKeep, g_rzIdsKeep, 2, MSG_RZ0 + RZM_LK, RzDescKeep);
-    g_rzRow[RZS_R302] = n;
-    FillRow(t + 7 * n++, RzInR302, RzGetR302, g_rzIdsR302, RZI_N, MSG_RZ0 + RZM_LR, RzDescR302);  // v3.56 RI356: 3 values
-    g_rzRow[RZS_REROLL] = n;  // round 2  // v3.56 RI356: By Room / By World
-    FillRow(t + 7 * n++, RzInPerVisit, RzGetPerVisit, g_rzIdsReroll, RZR_N, MSG_RZ0 + RZM_LP, RzDescPerVisit);
+    g_rzRow[RZS_INCL] = n;  // v3.65 RZ365R: Include Room (Off / On; was Room 302 Items)
+    FillRow(t + 7 * n++, RzInR302, RzGetIncl, g_rzIdsIncl, 2, MSG_RZ0 + RZM_LR, RzDescIncl);
     g_rzRow[RZS_MON] = n;  // v3.49 RZ349: Monsters (rzmon.inc), under the Items' rows and Change Each Visit
     RmRow(t + 7 * n++);
     n = RzlBuildRows(t, n);  // v3.49 RZ349L: Eileen Outfit, Ghosts (v3.49 MERGE: moved here, right after w3's Monsters row)
-    g_rzRow[RZS_SEED] = -1;  // v3.56 RI356: no Seed / New Seed rows
-    (void)bcRow;
+    g_rzRow[RZS_REROLL] = n;  // round 2  // v3.56 RI356: By Room / By World  // v3.65 RZ365R: Off / By World / By Room
+    FillRow(t + 7 * n++, RzInPerVisit, RzGetReroll, g_rzIdsReroll, RZR_N, MSG_RZ0 + RZM_LP, RzDescReroll);
+    g_rzRow[RZS_SEED] = n;  // v3.65 RZ365R: Roll Now (v3.56 RI356: no Seed / New Seed rows)
+    GpFolderRow(t + 7 * n++, bcRow, RzInRollNow, RZ_V65_BASE + RZV_RN_L, RzDescRollNow);
+    g_rzRow[RZS_ONEWPN] = n;  // v3.65 RZ365R: One Weapon Mode (the layout shows it on Item Types and on Supply Weights)
+    FillRow(t + 7 * n++, RzInOneWpn, RzGetOneWpn, g_rzIdsOneWpn, 2, RZ_V65_BASE + RZV_OW_L, RzDescOneWpn);
+    g_rzRowRollI = n;  // v3.65 RZ365R: Roll Weights (Item Types)
+    GpFolderRow(t + 7 * n++, bcRow, RzInRollItems, RZ_V65_BASE + RZV_RI_L, RzDescRollItems);
+    g_rzRowRollE = n;  // v3.65 RZ365R: Roll Weights (Enemy Types)
+    GpFolderRow(t + 7 * n++, bcRow, RzInRollEnemies, RZ_V65_BASE + RZV_RE_L, RzDescRollEnemies);
+    if (n > RZ_ROWS_MAX) LogAnomaly("randomizer", "the Randomizer's origin page has %d rows (at most %d)", n, RZ_ROWS_MAX);
     g_rzRowsN = n;
     GpBackRow(t, n, stockRows);
     g_opTable[OP_RANDO] = t;
@@ -445,6 +930,8 @@ static int RzRowChanged(int row)  // the yellow mark (gameplay.inc GpRowChanged,
     if (!g_snapOn || row < 0) return 0;
     for (k = 0; k < RZS_N; ++k)
         if (row == g_rzRow[k]) return *RzSetting(k) != g_rzSnap[k];
+    if (row == g_rzRowRollI) return WtListChanged(WT_ITEMS);    // v3.65 RZ365R: the list's weights differ from the snapshot
+    if (row == g_rzRowRollE) return WtListChanged(WT_ENEMIES);
     return RzlRowChanged(row);  // v3.49 RZ349L (was 0)
 }
 
@@ -454,13 +941,14 @@ static int RzRowChanged(int row)  // the yellow mark (gameplay.inc GpRowChanged,
 // after the description's text (its bottom and x); the line is font 1 at RZ_SEED_SCALE through subtitles.inc's glyph-pass
 // range (SubSmallText: the same D hooks that size the subtitles; without them it is drawn at full size). Its glyphs are in
 // the queue count LkGlyphNote measures right after, and in look.inc's page estimate (RzSeedGlyphs).
+// v3.65 RZ365R: the line says "Seed n, new each New Game" (DESIGN 1)
 #define RZ_SEED_SCALE 0.72f
 #define RZ_SEED_COL 0x606060  // a dim grey (0x80 = full)
 static int RzlAnyOn(void);                                            // rzlooks.inc: Eileen Outfit / Ghosts on
 static int SubSmallText(int n0, int n1, float x, float y, float s);  // subtitles.inc (v3.56 RI356)
 static int RzAnyOn(void)
 {
-    return g_rzItems != RZI_OFF || g_rzR302 != RZI_OFF || g_rzMon != RMM_OFF || RzlAnyOn();
+    return g_rzItems != RZI_OFF || g_rzMon != RMM_OFF || RzlAnyOn();  // v3.65 RZ365R: Include Room needs Items on
 }
 static int RzSeedShown(int lp) { return lp == LP_RANDO && RzAvail() && RzAnyOn() && g_rzSeedTxt[0] == 0x00 && g_rzSeedTxt[1] == 0x80; }
 static int RzSeedGlyphs(int lp)  // the characters of the line (each drawn twice: shadow and text), 0 = not shown
@@ -510,6 +998,8 @@ static unsigned RzScript(int stage, int visit)
 {
     return *(const DWORD *)(ULONG_PTR)((visit ? 0x6553D8u : 0x6553A4u) + 4u * (unsigned)stage);
 }
+// v3.65 RZ365B: the stage in hand's Same World set (RzWorldMaskOf over its scans; 0 = no slot), for the plan and the menu
+static WtMask g_rzScanMask;
 static void RzScanStage(int stage)  // (no word of ours is in the scripts now: RzAfterScript restored them)
 {
     const unsigned p0 = RzScript(stage, 0), p1 = RzScript(stage, 1);
@@ -528,6 +1018,36 @@ static void RzScanStage(int stage)  // (no word of ours is in the scripts now: R
                        g_rzScan[v].bad ? ", unreadable" : "");
     }
     if (!g_rzScanHas1) g_rzVisitOk[1] = 0;
+    // v3.65 RZ365B: Same World's set = the stock items of the visits that are the stock scripts (RzWorldMaskOf)
+    g_rzScanMask = RzWorldMaskOf(g_rzVisitOk[0] ? &g_rzScan[0] : NULL, g_rzVisitOk[1] ? &g_rzScan[1] : NULL);
+}
+// v3.65 RZ365B: the plan's Item Types state (game thread; RzPlanNow writes, RzBeforeScriptC / RzMenuItemMask read)
+static unsigned g_rzShares[WT_N_ITEMS];  // the shares of every room (Reroll Off / By World / By Room without a reroll)
+static int g_rzSharesOn;                 // 0 = nothing eligible is on (WTP_EMPTY)
+static int g_rzPlanFlags;                // WtPlanShares' WTP_* of the plan in force
+static int g_rzLegacyNow;                // the plan in force is the legacy draw (v3.64's Random loop)
+typedef struct { WtMask E; int byRoom; } RzRoomCtx;
+static RzRoomCtx g_rzRoomCtx;            // By Room with a reroll: each room's own shares (RzRoomShares)
+static int g_rzByRoomShares;
+static const char *RzModeName(int mode) { return mode >= 0 && mode < RZI_N ? kRzItemsName[mode] : "?"; }
+static const char *RzRerollName(int r) { return r == RZR_ROOM ? "By Room" : r == RZR_WORLD ? "By World" : "Off"; }
+// v3.65 MERGE: RzIncludeRoomNow / RzSpotShareNow are W-R's (randomizer.inc; prototypes in v365_iface.h): W-B's stubs and its duplicate prototypes are deleted
+static int RzInGameNow(void) { return RzInGame(); }  // engine mode 6 = a game (else the front end)  // v3.65 MERGE: the one rule (RzInGame)
+// the reroll key K of a room (PHASE0: WtRerollK(By Room, stage, room, RzVisitSalt(stage, room)); By World ignores the room)
+static unsigned RzRoomK(int byRoom, int stage, int room)
+{
+    return WtRerollK(byRoom, stage, room, RzVisitSalt(stage, room));
+}
+static int RzRoomShares(void *ctx, int stage, int room, unsigned *out)  // RzRoomSharesFn: 1 = out holds the room's shares
+{
+    const RzRoomCtx *c = (const RzRoomCtx *)ctx;
+    return !(WtPlanShares(WT_ITEMS, c->E, RzRoomK(c->byRoom, stage, room), out) & WTP_EMPTY);
+}
+// the shares a room drew with (the room line, the session's histogram): NULL = nothing on
+static const unsigned *RzSharesOfRoom(int stage, int room, unsigned *buf)
+{
+    if (g_rzByRoomShares) return RzRoomShares(&g_rzRoomCtx, stage, room, buf) ? buf : NULL;
+    return g_rzSharesOn ? g_rzShares : NULL;
 }
 static void RzPlanLog(int stage, int v, int mode, int reroll)  // v3.56 RI356: reroll = RZR_* (was perVisit)
 {
@@ -535,18 +1055,36 @@ static void RzPlanLog(int stage, int v, int mode, int reroll)  // v3.56 RI356: r
     char sp[200];
     int o = 0, k;
     static const int kSp[3] = { RZ_ITEM_CANDLE, RZ_ITEM_MEDALLION, RZ_ITEM_SWORD };
-    if (!s->pooled) return;
+    if (!s->pooled && !s->oneChoice && !s->spotsStock && !s->refill) return;  // v3.65 FIX1 R1: + refill
     for (k = 0; k < 3; ++k)
         o += sprintf_s(sp + o, sizeof sp - o, "%s%s %d (stock %d)", k ? ", " : "", RzItemName(kSp[k]), s->cnt[kSp[k]], s->stock[kSp[k]]);
-    // v3.56 RI356: Specials / Room 302 Items / Reroll (were Keep Specials / Room 302 / Change Each Visit), the world visit
-    // worldvisit.inc's (0 = the seed's own)
-    Log("randomizer: stage %d visit %d: %s, %d of %d pickup(s) in the pool (%d weapon spot(s)), %d changed (seed %lu, "
-        "Specials %s, Room 302 Items %s, Reroll %s, world visit %u); %s, weapons %d (stock %d)%s%s", stage, v,
-        kRzItemsName[mode], s->pooled, g_rzScan[v].n, g_rzScan[v].nWeapon, s->changed, (unsigned long)(unsigned)g_rzSeed,
-        kRzKeepName[g_rzSpecials ? 1 : 0], kRzR302Name[RzGetR302()], kRzRerollName[reroll == RZR_WORLD ? 1 : 0], WvWorld(),
-        sp, s->weapons, s->weaponsStock,
+    // v3.65 RZ365B: the draw (legacy = v3.64's Random loop / weighted by Item Types), Include Room, Reroll Off / By World /
+    // By Room, the game mode, the slots kept out (the Subway's one-choice row, weapon spots in One Weapon) and kept stock
+    // (nothing eligible fitted); no Specials, no Room 302 Items, no Shuffle
+    Log("randomizer: stage %d visit %d: %s (%s), %d of %d pickup(s) in the pool (%d weapon spot(s)), %d changed (seed %lu, "
+        "Include Room %s, Reroll %s, world visit %u, game mode %d%s); %s, weapons %d (stock %d)%s%s", stage, v,
+        RzModeName(mode), g_rzLegacyNow ? "legacy" : "weighted", s->pooled, g_rzScan[v].n, g_rzScan[v].nWeapon, s->changed,
+        (unsigned long)(unsigned)g_rzSeed, RzIncludeRoomNow() ? "On" : "Off", RzRerollName(reroll), WvWorld(), RzGameMode(),
+        RzWeaponsOut() ? ", weapons out" : "", sp, s->weapons, s->weaponsStock,
         s->cnt[RZ_ITEM_SWORD] < s->stock[RZ_ITEM_SWORD] ? "; fewer Swords of Obedience than the stock (no guarantee)" : "",
-        s->unplaced ? "; SOME ITEMS COULD NOT BE PLACED (they keep their spots)" : "");
+        s->empty ? "; SOME SLOTS KEPT THEIR ITEM (nothing eligible fitted)" : "");
+    if (s->oneChoice || s->spotsStock)
+        Log("randomizer: stage %d visit %d: kept out of the pool: %d of the Subway's one-choice row (game mode %d), %d weapon "
+            "spot(s) (One Weapon: OneWeaponWeapons Off)", stage, v, s->oneChoice, RzGameMode(), s->spotsStock);  // v3.65 FIX1 R1: mode 1 / 2
+    if (s->refill)  // v3.65 FIX1 R1
+        Log("randomizer: stage %d visit %d: kept out of the pool: %d of Room 302's All Weapons refills (game mode 2)", stage, v, s->refill);
+}
+static const unsigned char *RzTakenBits(int stage)  // v3.48 fix1 RZ-001: gPickupTaken[stage] (50 rooms x 8 bytes), NULL = unknown
+{
+    return g_rzTakenOk && stage >= 0 && stage < RZ_STAGES ?
+           (const unsigned char *)(ULONG_PTR)(0x1078618u + (unsigned)stage * (RZ_TAKEN_ROOMS * RZ_TAKEN_SLOTS / 8)) : NULL;
+}
+static int RzSlotTakenAt(int stage, const RzSlot *s)
+{
+    RzPlanIn t;
+    memset(&t, 0, sizeof t);
+    t.taken = RzTakenBits(stage);
+    return RzSlotTaken(&t, s);
 }
 static unsigned long long RzOwned(void)  // bit (item - 0x10): the weapon was obtained (ItemIsObtained's array 0x13D7FF8)
 {
@@ -557,35 +1095,64 @@ static unsigned long long RzOwned(void)  // bit (item - 0x10): the weapon was ob
         if (*(volatile const BYTE *)(ULONG_PTR)(0x13D7FF8u + (unsigned)i)) m |= 1ull << (i - 0x10);
     return m;
 }
-// the plan for this room load: Shuffle is the same within a world visit (fixed: always), Random the room's visit
-// v3.56 RI356: Shuffle = one draw a world visit (worldvisit.inc); Random By Room = the room's entries, By World = the world
-// visit for every room; mode = the stage's (Room 302 has its own row); never the fixed v1 sharing of both halves
+// the plan for this room load (v3.56 RI356: By Room = the room's entries, By World = the world visit for every room; mode =
+// the stage's: Room 302 with Include Room). v3.65 RZ365B: Item Types. The eligible set E (never placeable, Same World,
+// owned in both modes, One Weapon), the shares from W-R (WtPlanShares: effective over E, rerolled By World / By Room,
+// WTP_LEGACY when the stored set is L_items + All Worlds + no reroll scaling + weapons not out), the slot keys as v3.64
+// (Reroll Off = NULL / 0: v1's fixed draw). By Room with a reroll asks each room's shares (RzRoomShares).
 static void RzPlanNow(int stage, int mode)
 {
-    const int keep = !g_rzSpecials, r302 = 1, reroll = g_rzReroll == RZR_WORLD ? RZR_WORLD : RZR_ROOM;
+    const int reroll = RzRerollNow(), byRoom = reroll == RZR_ROOM, byWorld = reroll == RZR_WORLD;
     const unsigned seed = (unsigned)g_rzSeed;
     RzPlanIn in;
-    unsigned key;
-    int v;
+    WtMask E;
+    unsigned key, eh = 0;
+    int v, flags, i;
     if (stage != g_rzScanStage) RzScanStage(stage);
-    in.mode = mode, in.keep = keep, in.r302 = r302, in.share = 0, in.seed = seed;
-    in.worldSalt = WvWorld();
-    in.roomSalt = reroll == RZR_ROOM && stage >= 0 && stage < WV_STAGES ? g_wvVis.room[stage] : NULL;  // v3.56 MERGE: part 2 of the one rule
-    in.roomAll = reroll == RZR_WORLD ? WvWorld() : 0;
-    in.owned = mode == RZI_RANDOM ? RzOwned() : 0;
-    in.taken = g_rzTakenOk && stage >= 0 && stage < RZ_STAGES ?  // v3.48 fix1 RZ-001: gPickupTaken[stage] (50 rooms x 8 bytes)
-               (const unsigned char *)(ULONG_PTR)(0x1078618u + (unsigned)stage * (RZ_TAKEN_ROOMS * RZ_TAKEN_SLOTS / 8)) : NULL;
+    memset(&in, 0, sizeof in);
+    in.mode = mode, in.seed = seed;
+    in.roomSalt = byRoom && stage >= 0 && stage < WV_STAGES ? g_wvVis.room[stage] : NULL;  // v3.56 MERGE: part 2 of the one rule
+    in.roomAll = byWorld ? WvWorld() : 0;  // v3.65 RZ365B: Reroll Off = 0 (v1's fixed draw)
+    in.owned = RzOwned();                  // v3.65 RZ365B: both modes (an owned weapon never shows)
+    in.taken = RzTakenBits(stage);  // v3.48 fix1 RZ-001 (v3.65 RZ365B: one helper with the room line's histogram)
     in.wt = g_rzWtOn ? &g_rzWt : NULL;
+    in.gameMode = RzGameMode();
+    in.weaponsOut = RzWeaponsOut();
+    in.spotShare = RzSpotShareNow();
+    RzItemMaskWhy(&E, NULL, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, in.owned, in.weaponsOut);
+    in.E = E;
+    flags = WtPlanShares(WT_ITEMS, E, RzRoomK(byRoom, stage, 0), g_rzShares);
+    g_rzPlanFlags = flags;
+    g_rzSharesOn = !(flags & WTP_EMPTY);
+    in.e = g_rzSharesOn ? g_rzShares : NULL;
+    in.legacy = g_rzLegacyNow = (flags & WTP_LEGACY) && mode == RZP_ALL;
+    g_rzByRoomShares = byRoom && (flags & WTP_REROLLED) && !in.legacy;
+    g_rzRoomCtx.E = E, g_rzRoomCtx.byRoom = byRoom;
+    if (g_rzByRoomShares) in.roomShares = RzRoomShares, in.ctx = &g_rzRoomCtx;
     RzPlanStage(&in, stage, &g_rzScan[0], g_rzScanHas1 ? &g_rzScan[1] : NULL, g_rzOut[0], g_rzPool[0], g_rzRec[0], &g_rzStat[0],
                 g_rzOut[1], g_rzPool[1], g_rzRec[1], &g_rzStat[1]);
     ++g_rzPlans;
-    // one plan line per world visit / settings change (not per room: with Change Each Visit Random plans every room load)
-    key = RzHash4(seed, (unsigned)stage, (unsigned)mode | (unsigned)keep << 4 | (unsigned)r302 << 5 | (unsigned)reroll << 6,
-                  in.worldSalt ^ 0x504C414Eu);
+    // one plan line per world visit / settings change (not per room: By Room plans every room load). v3.65 RZ365B: + the
+    // draw, the eligible set, the shares, the game mode and One Weapon in the key (was Specials / Room 302)
+    for (i = 0; i < WT_N_ITEMS; ++i) eh = RzHash4(eh, g_rzShares[i], (unsigned)i, 0);
+    key = RzHash4(seed, (unsigned)stage, (unsigned)mode | (unsigned)reroll << 4 | (unsigned)in.legacy << 6 |
+                  (unsigned)in.weaponsOut << 7 | (unsigned)in.gameMode << 8 | (unsigned)g_rzSharesOn << 12 |
+                  (unsigned)RzIncludeRoomNow() << 13, WvWorld() ^ 0x504C414Eu);
+    key = RzHash4(key, (unsigned)E, (unsigned)(E >> 32), eh ^ in.spotShare);
     if (g_rzPlanSaid && key == g_rzPlanKey) return;
     g_rzPlanKey = key, g_rzPlanSaid = 1;
     for (v = 0; v < 1 + g_rzScanHas1; ++v)
         if (g_rzVisitOk[v]) RzPlanLog(stage, v, mode, reroll);
+}
+// v3.65 RZ365B: the Item Types rows' eligible mask now (v365_iface.h; W-R's WtGreyWhy asks it on the Options thread, which
+// is the game's own menu loop: no room is being built meanwhile). At the title (engine mode != 6): never placeable only. In a
+// game: + One Weapon (RzWeaponsOut), owned (the obtained bytes), and with Items Same World the set of the stage in hand
+// (g_rzScanStage: the last stage the plan drew in; none yet or a stage without pickups = no world grey).
+static void RzMenuItemMask(WtMask *E, unsigned char *why)
+{
+    const int inGame = RzInGameNow();
+    const int worldOn = inGame && RzGetItems() == RZP_WORLD && g_rzScanStage >= 0 && g_rzScanMask != 0;
+    RzItemMaskWhy(E, why, inGame, worldOn, g_rzScanMask, inGame ? RzOwned() : 0, inGame && RzWeaponsOut());
 }
 
 // every item's pickup model must be resident: item_model.bin (0xF000F003; items 1-4, 8-0x0B) and wp_model.bin
@@ -609,17 +1176,65 @@ static int RzAddPatch(int d, unsigned va, unsigned stock, unsigned now)  // 1 = 
 {
     return RzStackAdd(&g_rzStack, d, (unsigned *)(ULONG_PTR)va, stock, now);
 }
+// v3.65 RZ365B: the session's Item Types histogram (RzSessionLine): per entry the pooled slots it was drawn for at room
+// loads and the sum of the room's shares at each such slot (their mean = what the weights asked for)
+static unsigned g_rzHistDrawn[WT_N_ITEMS], g_rzHistSlots, g_rzHistLegacy, g_rzHistEmpty;
+static unsigned long long g_rzHistShare[WT_N_ITEMS];
+static volatile LONG g_rzQuotaW;
+// v3.65 RZ365B: one room's Item Types line: the draw, the reroll key, how many entries are eligible, why the others that are
+// on are out (Same World, owned, One Weapon, never placeable; "fit" = eligible weapons no pooled slot of this room can take),
+// the top 5 shares
+static void RzItemsRoomLine(int stage, int room, unsigned rk, int mode, const unsigned *e, const int *fitAny)
+{
+    unsigned all[WT_N_MAX];
+    unsigned char why[WT_N_MAX], picked[WT_N_ITEMS];
+    WtMask E;
+    char t[160], f[16];
+    int i, o = 0, on = 0, nWorld = 0, nOwned = 0, nOne = 0, nNever = 0, nFit = 0, ti[5], nt = 0;
+    const unsigned long long owned = RzOwned();
+    memset(picked, 0, sizeof picked);
+    RzItemMaskWhy(&E, why, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, owned, RzWeaponsOut());
+    WtGetEffective(WT_ITEMS, WT_ALL(WT_N_ITEMS), all);  // the user's set (every entry eligible): which are on
+    for (i = 0; i < WT_N_ITEMS; ++i) {
+        if (!all[i]) continue;
+        nWorld += why[i] == WTW_WORLD, nOwned += why[i] == WTW_OWNED, nOne += why[i] == WTW_ONE_WEAPON;
+        nNever += why[i] == WTW_NEVER_LOOSE;
+    }
+    for (i = 0; e && i < WT_N_ITEMS; ++i) {
+        if (!e[i]) continue;
+        ++on;
+        if ((kWtItems[i].flags & WTF_WEAPON) && !fitAny[i]) ++nFit;
+    }
+    for (nt = 0; e && nt < 5; ++nt) {  // the top 5, largest first (ties: the lower entry)
+        int b = -1;
+        for (i = 0; i < WT_N_ITEMS; ++i)
+            if (e[i] && !picked[i] && (b < 0 || e[i] > e[b])) b = i;
+        if (b < 0) break;
+        picked[b] = 1, ti[nt] = b;
+    }
+    t[0] = 0;
+    for (i = 0; i < nt; ++i) {
+        WtFormatShown((int)((e[ti[i]] + 5u) / 10u), f, sizeof f);
+        o += sprintf_s(t + o, sizeof t - o, "%s%s %s", i ? ", " : "", kWtItems[ti[i]].key, f);
+    }
+    Log("randomizer: item types: room %d:%d (#%u): %s, weights K %08X%s, eligible %d, excluded world %d / owned %d / fit %d / "
+        "One Weapon %d / never placeable %d; top: %s", stage, room, rk, g_rzLegacyNow ? "legacy (v3.64's draw)" : "weighted",
+        RzRoomK(RzRerollNow() == RZR_ROOM, stage, room), (g_rzPlanFlags & WTP_REROLLED) ? " rerolled" : "", on, nWorld, nOwned,
+        nFit, nOne, nNever, nt ? t : "none (every pooled slot keeps its item)");
+}
 static void RzBeforeScriptC(int room, int d)
 {
-    const int stage = (int)*(volatile DWORD *)0xFD5A90, mode = RzStageMode(stage, (int)g_rzItems, (int)g_rzR302);  // v3.56 RI356: Room 302's own mode
-    unsigned start, rk = 0;
-    int visit, i, pooled = 0, changed = 0, other = 0, weapons = 0;
-    char list[700];
+    const int stage = (int)*(volatile DWORD *)0xFD5A90;
+    unsigned start, rk = 0, ebuf[WT_N_ITEMS];
+    const unsigned *e;
+    int visit, i, mode, pooled = 0, changed = 0, other = 0, weapons = 0, oneChoice = 0, spotsKept = 0, fitAny[WT_N_ITEMS];
+    char list[900];
     int o = 0;
+    // v3.65 FIX1: RzNewGameSeed moved to RzBeforeScript's top (it also runs when the items faulted or the build is nested)
+    mode = RzStageMode(stage, RzGetItems(), RzIncludeRoomNow());  // v3.65 RZ365B: Room 302 by Include Room
     ++g_rzLoads;
     if (!g_rzFirstSaid++)
-        Log("randomizer: the first room load through 004F0AF8 (stage %d room %d): Items %s", stage, room,
-            mode >= 0 && mode < RZI_N ? kRzItemsName[mode] : "?");
+        Log("randomizer: the first room load through 004F0AF8 (stage %d room %d): Items %s", stage, room, RzModeName(mode));
     if (stage < 0 || stage >= RZ_STAGES || room <= 0 || room >= RZ_ROOMS) return;
     rk = WvRoomCount(stage, room);  // v3.56 RI356: worldvisit.inc counted this room load (EnmWrap, first): never a load
     if (mode <= RZI_OFF || mode >= RZI_N) return;
@@ -641,13 +1256,30 @@ static void RzBeforeScriptC(int room, int d)
                 "left alone (by design: this stage loads no pickup models)", stage);
         return;
     }
+    e = RzSharesOfRoom(stage, room, ebuf);  // v3.65 RZ365B: the shares this room drew with (logs, histogram)
+    memset(fitAny, 0, sizeof fitAny);
     list[0] = 0;
     for (i = 0; i < g_rzScan[visit].n; ++i) {
         const RzSlot *s = &g_rzScan[visit].s[i];
         const int now = g_rzOut[visit][i];
-        if (s->room != room || !g_rzPool[visit][i]) continue;
+        int k;
+        if (s->room != room) continue;
+        if (!g_rzPool[visit][i]) {  // v3.65 RZ365B: kept out of the pool (counted for the room's lines)
+            if (RzOneChoiceSlot(RzGameMode(), stage, s)) ++oneChoice;
+            else if (s->kind == RZK_WEAPON && RzWeaponsOut()) ++spotsKept;
+            continue;
+        }
         ++pooled;
         weapons += RzIsHenryWeapon(now);
+        for (k = 0; k < WT_N_ITEMS; ++k)  // v3.65 RZ365B: the eligible weapons some pooled slot here can take ("fit")
+            fitAny[k] |= (kWtItems[k].flags & WTF_WEAPON) && g_rzWtOn && RzWeaponFits(&g_rzWt, kWtItems[k].item, s->kind == RZK_WEAPON);
+        if (!RzSlotTakenAt(stage, s)) {  // v3.65 RZ365B: the histogram (a taken slot draws nothing)
+            ++g_rzHistSlots;
+            g_rzHistLegacy += g_rzLegacyNow;
+            if ((k = WtItemIndex(now)) >= 0 && (g_rzLegacyNow || now != s->item || (e && e[k]))) ++g_rzHistDrawn[k];
+            else ++g_rzHistEmpty;
+            for (k = 0; e && k < WT_N_ITEMS; ++k) g_rzHistShare[k] += e[k];
+        }
         if (now != s->item) {
             const int n0 = d >= 0 && d < RZ_DEPTH ? g_rzStack.n[d] : 0;
             // a weapon spot: its record word first (the item word only with it), so a pickup never offers one thing and
@@ -661,10 +1293,23 @@ static void RzBeforeScriptC(int room, int d)
                 ++changed;
             }
         }
-        if (o < (int)sizeof list - 90)
-            o += sprintf_s(list + o, sizeof list - o, "%sbit %d %s%s%s", o ? "; " : "", s->taken, RzItemName(s->item),
-                           now != s->item ? " -> " : " (kept)", now != s->item ? RzItemName(now) : "");
+        if (o < (int)sizeof list - 110) {
+            char f[16];
+            const int k2 = WtItemIndex(now);
+            f[0] = 0;
+            if (e && k2 >= 0 && !g_rzLegacyNow) WtFormatShown((int)((e[k2] + 5u) / 10u), f, sizeof f);  // the drawn entry's share
+            o += sprintf_s(list + o, sizeof list - o, "%sbit %d %s%s%s%s%s%s", o ? "; " : "", s->taken, RzItemName(s->item),
+                           now != s->item ? " -> " : " (kept)", now != s->item ? RzItemName(now) : "", f[0] ? " (" : "", f,
+                           f[0] ? ")" : "");
+        }
     }
+    // v3.65 RZ365B: the slots of this room kept out of the pool (game mode 1's Subway row; weapon spots in One Weapon)
+    if (oneChoice && LogQuota(&g_rzQuotaW, 4000))
+        Log("randomizer: room %d:%d (#%u): game mode %d: the Subway's one-choice row kept out of the pool (%d pickup(s) keep "
+            "their items)", stage, room, rk, RzGameMode(), oneChoice);  // v3.65 FIX1 R1: mode 1 / 2
+    if (spotsKept && LogQuota(&g_rzQuotaW, 4000))
+        Log("randomizer: room %d:%d (#%u): %d weapon spot(s) kept stock (One Weapon: OneWeaponWeapons Off)", stage, room, rk,
+            spotsKept);
     if (!pooled) return;
     ++g_rzRoomsPooled;
     g_rzChanged += changed;
@@ -672,7 +1317,8 @@ static void RzBeforeScriptC(int room, int d)
     g_rzLeft += other;
     if (LogQuota(&g_rzQuotaRoom, 4000))
         Log("randomizer: room %d:%d (visit %d, #%u): %d of %d pickup(s) changed, %d weapon(s) (Items %s)%s", stage, room, visit, rk,
-            changed, pooled, weapons, kRzItemsName[mode], other ? "; some words were not the stock value: left as found" : "");
+            changed, pooled, weapons, RzModeName(mode), other ? "; some words were not the stock value: left as found" : "");
+    if (LogQuota(&g_rzQuotaW, 4000)) RzItemsRoomLine(stage, room, rk, mode, e, fitAny);  // v3.65 RZ365B
     if (other && LogQuota(&g_rzQuotaAnom, 20))
         LogAnomaly("randomizer", "room %d:%d: %d pickup word(s) did not hold the stock value (another mod?): left as found", stage,
                    room, other);
@@ -684,6 +1330,14 @@ static void RzBeforeScriptC(int room, int d)
 static int __cdecl RzBeforeScript(int room)
 {
     const int d = RzStackPush(&g_rzStack);
+    // v3.65 FIX1 (MERGE_NOTES' edge case): a New Game's first room load rolls its seed before every early return below (the
+    // item randomizer faulted, g_rzFail, or a build nested past RZ_DEPTH), so the monsters' plan (RmBeforeScript) and the
+    // later rooms never draw from the old game's seed. Once a room load (RzNewGameDue); a fault here changes nothing else.
+    __try {
+        RzNewGameSeed();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        LogAnomaly("randomizer", "the New Game seed faulted (code %08lX): the seed in force stays", GetExceptionCode());
+    }
     if (d >= RZ_DEPTH) {
         if (LogQuota(&g_rzQuotaAnom, 20))
             LogAnomaly("randomizer", "room %d: a room build %d deep inside other room builds: nothing randomized in it", room, d + 1);
@@ -764,24 +1418,56 @@ static void RzInit(void)  // gameplay.inc GameplayInstall (before the Options ta
     }
     for (i = 0x10; i <= 0x35; ++i) wn += g_rzWtOn && (RzWeaponFits(&g_rzWt, i, 0) || RzWeaponFits(&g_rzWt, i, 1));
     g_rzScanStage = -1;  // (the scans above were only the check)
-    Log("randomizer: [Randomizer] Items %s, Specials %s, Room302 %s, Reroll %s, Seed %lu; self-check: %d plain pickup(s) "
-        "and %d weapon spot(s) in %d script(s) (stock %d / %d)%s; %d weapons may move%s; applied at each room load through "
-        "004F0AF8 (patch-and-restore of the item and record words, no exe patch)",
-        kRzItemsName[g_rzItems], kRzKeepName[g_rzSpecials ? 1 : 0], kRzR302Name[RzGetR302()], kRzRerollName[RzGetPerVisit()],
+    // v3.65 RZ365R: Items Off / Same World / All Worlds, IncludeRoom, Reroll + Off, OneWeaponWeapons (Specials retired);
+    // the hidden keys on a line of their own (tools\logcheck.py RZ_IN365, RZ_HIDDEN)
+    Log("randomizer: [Randomizer] Items %s, IncludeRoom %s, Reroll %s, OneWeaponWeapons %s, Seed %lu; self-check: %d plain "
+        "pickup(s) and %d weapon spot(s) in %d script(s) (stock %d / %d)%s; %d weapons may move%s; applied at each room load "
+        "through 004F0AF8 (patch-and-restore of the item and record words, no exe patch)",
+        kRzItemsName[RzItemsMode()], kRzKeepName[RzIncludeRoom()], kRzRerollName[RzRerollNow()], kRzKeepName[g_rzOneWpn ? 1 : 0],
         (unsigned long)(unsigned)g_rzSeed, g_rzSelfN, g_rzSelfW, scripts, RZ_STOCK_TOTAL, RZ_STOCK_WEAPON,
         g_rzFail ? ": the scan FAULTED, the Randomizer is off" :
         g_rzSelfBad ? ": some scripts are not the stock ones (their pickups are left alone)" : ": the stock scripts", wn,
         g_rzOwnedOk ? "" : " (ItemIsObtained 004F69C0 is not the stock code: Random may draw weapons you own; they do not show)");
+    Log("randomizer: hidden keys: RerollSpread %u, WeaponSpotShare %d, Trace %d, NewGameSeed %d (a New Game %s); the game "
+        "mode is read in a game only (0x13D1AA0 while 0x1236D4C is 6; One Weapon games keep weapons out while "
+        "OneWeaponWeapons is Off)", g_rzSpread, g_rzSpotShare, g_rzTrace, g_rzNgSeed,
+        g_rzNgSeed ? "rolls a fresh seed at its first room load; a load never does" : "keeps the seed");  // v3.65 RZ365R
     RmInit();  // v3.49 RZ349: the Monsters' texts, self-check and save filter
 }
 static void RzSessionLine(void)  // loghealth.inc LhSessionEndC (the session summary)
 {
+    char h[900], a[16], b[16];
+    unsigned long long sum = 0;
+    unsigned char picked[WT_N_ITEMS];
+    int i, n, o = 0;
     WvSessionLine();  // v3.56 RI356: the world-visit rule's counts
-    Log("randomizer: session: Items %s (seed %lu, Specials %s, Room 302 Items %s, Reroll %s): %d room load(s), %d "
-        "with pickups in the pool, %d pickup(s) changed, %d weapon(s) placed, %d plan(s), %d word(s) left as found%s",
-        kRzItemsName[g_rzItems >= 0 && g_rzItems < RZI_N ? g_rzItems : 0], (unsigned long)(unsigned)g_rzSeed,
-        kRzKeepName[g_rzSpecials ? 1 : 0], kRzR302Name[RzGetR302()], kRzRerollName[RzGetPerVisit()], g_rzLoads, g_rzRoomsPooled,
-        g_rzChanged, g_rzWeapons, g_rzPlans, g_rzLeft, g_rzFail ? "; FAULTED (off)" : !g_enmInstalled ? "; no room-load hook (off)" : "");
+    // v3.65 RZ365B: Include Room and Reroll Off / By World / By Room (no Specials, no Room 302 Items)
+    Log("randomizer: session: Items %s (seed %lu, Include Room %s, Reroll %s): %d room load(s), %d with pickups in the pool, "
+        "%d pickup(s) changed, %d weapon(s) placed, %d plan(s), %d word(s) left as found%s", RzModeName(RzGetItems()),
+        (unsigned long)(unsigned)g_rzSeed, RzIncludeRoomNow() ? "On" : "Off", RzRerollName(RzRerollNow()), g_rzLoads,
+        g_rzRoomsPooled, g_rzChanged, g_rzWeapons, g_rzPlans, g_rzLeft, g_rzFail ? "; FAULTED (off)" :
+        !g_enmInstalled ? "; no room-load hook (off)" : "");
+    // v3.65 RZ365B: Item Types drawn vs the mean share the weights asked for, the 10 most drawn / asked entries
+    memset(picked, 0, sizeof picked);
+    h[0] = 0;
+    for (n = 0; n < 10; ++n) {
+        int best = -1;
+        for (i = 0; i < WT_N_ITEMS; ++i)
+            if (!picked[i] && (g_rzHistDrawn[i] || g_rzHistShare[i]) &&
+                (best < 0 || g_rzHistDrawn[i] > g_rzHistDrawn[best] ||
+                 (g_rzHistDrawn[i] == g_rzHistDrawn[best] && g_rzHistShare[i] > g_rzHistShare[best])))
+                best = i;
+        if (best < 0) break;
+        picked[best] = 1;
+        WtFormatShown(g_rzHistSlots ? (int)((g_rzHistDrawn[best] * 1000ull + g_rzHistSlots / 2) / g_rzHistSlots) : 0, a, sizeof a);
+        WtFormatShown(g_rzHistSlots ? (int)((g_rzHistShare[best] / 10ull + g_rzHistSlots / 2) / g_rzHistSlots) : 0, b, sizeof b);
+        o += sprintf_s(h + o, sizeof h - o, "%s%s %u (%s, asked %s)", n ? ", " : "", kWtItems[best].key, g_rzHistDrawn[best], a, b);
+    }
+    for (i = 0; i < WT_N_ITEMS; ++i) sum += g_rzHistDrawn[i];
+    if (g_rzHistSlots)
+        Log("randomizer: item types session: %u slot(s) at room loads (%u by the legacy draw), %llu drawn, %u kept their item "
+            "(nothing eligible); drawn vs asked: %s", g_rzHistSlots, g_rzHistLegacy, sum, g_rzHistEmpty, h[0] ? h : "none");
+    WtSessionLine();  // v3.65 MERGE: the weight lists' session lines (wtstore.inc; W-R's notes 4)
     RmSessionLine();  // v3.49 RZ349
     RzlSessionLine();  // v3.49 RZ349L
 }

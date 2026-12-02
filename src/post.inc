@@ -973,7 +973,8 @@ static int PpSceneGate(void)  // gameplay, real-time cut-scenes (the page's Cut-
     if (phase == 0) return 1;
     if (phase == 1) return !FxCutOff();
     if (phase != 2 || *(volatile int *)0x12E3E2C == 2) return 0;  // a menu over the frozen copy: it has them already
-    return *(volatile int *)0x107BF54 == 1 && *(volatile DWORD *)0x107BF5C == 0x50A5A0;
+    return *(volatile int *)0x107BF54 == 1 && (*(volatile DWORD *)0x107BF5C == 0x50A5A0 ||
+                                               *(volatile DWORD *)0x107BF5C == DcAskFrameAddr());  // v3.65 CH365E: + Discard Broken's box (discard.inc)
 }
 // v3.52 FX352: a room's lens line (when it shows, how strong): at a room change, for a room where it showed at all
 static void PpLensRoomLine(void)

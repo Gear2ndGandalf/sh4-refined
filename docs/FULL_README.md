@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.64.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.65.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](../INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -13,7 +13,7 @@
 > - "SH4 Graphics Plus" was the author's separate graphics project; its dgVoodoo2 files were merged into SH4 Refined
 >   and ship in this repository's `Install\` folder (d3d9.dll, dgVoodoo.conf, dgVoodoo_variants\).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.64.0 dll except for its time stamps.
+>   v3.65.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -932,7 +932,7 @@ Runs the game in a real window and keeps it running when you switch away:
   spots, among them the weapon row of the Subway's first room) join the pool, and any spot may now hold a weapon. Random
   never draws a weapon you already have (the game would not show it) and never the same weapon twice in a room. The
   Pistol and the Steel Pipe of Room 302, the Torch, the Chainsaw of a New Game+ in the Forest and every other weapon
-  pickup that runs an event of its own stay where they are; the Steel Pipe, the Spade, the Paper-Cutting Knife and the
+  pickup that runs an event of its own stay where they are; the Steel Pipe, the Spade, the Cutter Knife and the
   Stun Gun never move (their models load only in their own rooms); no story event needs a weapon. **Never randomized:**
   key items, memos and files, Eileen's weapons, broken golf clubs, and every pickup that runs an event of its own (22
   scripted consumables among them). The pool: the 137 plain pickups (pistol bullets 46, Nutrition Drink 40, Holy Candle
@@ -1607,6 +1607,251 @@ It is a stand-alone `winmm.dll`: the game loads it from its own folder, and it p
 to the real `winmm.dll` in `C:\Windows\SysWOW64`. It needs no loader and no other mod. The game exe stays stock.
 
 Split out of the Playable Eileen plugin (its windowed mode up to v0.81) and merged with the SH4Windowed.asi mod.
+
+## New in v3.65.0 (the Randomizer round: Item Types, Enemy Types and Supply Weights, Reroll as a second layer, Roll Now and a seed per New Game, One Weapon Mode, Unbreakable, Discard Broken)
+
+Not yet installed or tested in game.
+
+### Randomizer settings, weight storage, Roll Now and the New Game seed
+
+#### What changed
+
+- Randomizer settings: Items is Off / Same World / All Worlds (v3.64's Shuffle reads as Same World, Random as All
+  Worlds, rewritten once; default Same World); Room 302 Items became Include Room Off / On (v3.64's Room302 read once:
+  Shuffle / Random -> On); Special Items is retired (Candles, Medallions and Swords are Item Types weights; the old key is
+  read once and removed); Reroll gains Off (one draw per seed, with your weights exactly; By Room stays the default; By World / By
+  Room now also redraw the type weights around yours, 0 % stays 0 %); One Weapon Mode (`OneWeaponWeapons`, Off: a One
+  Weapon game keeps weapons out of the item draw and the drops); Roll Now (a new seed at once) and a fresh seed at every
+  New Game (never at a load); the seed line reads "Seed n, new each New Game". The weights of Item Types, Enemy Types
+  and Supply Weights are kept in `[RandomizerItems]`, `[RandomizerEnemies]`, `[SupplyWeights]` (one key per entry, the
+  share in percent; any other numbers are read as ratios), written once when an edit settles; Roll Weights draws new
+  weights for the items or enemies that are on.
+
+#### Settings rows
+
+| Row (page) | Ini key | Values | Default |
+|---|---|---|---|
+| Items (Gameplay > Randomizer) | `[Randomizer] Items` | Off, Same World, All Worlds (also World, All, 0 / 1 / 2; v3.64's Shuffle / Random rewritten once) | Same World |
+| Include Room (Gameplay > Randomizer) | `[Randomizer] IncludeRoom` | Off, On (also 0 / 1, No / Yes). Greys and acts Off with Items Off | On |
+| Reroll (Gameplay > Randomizer) | `[Randomizer] Reroll` | Off, By World, By Room | By Room |
+| Roll Now (Gameplay > Randomizer) | `[Randomizer] Seed` (written) | action: a new seed now | - |
+| One Weapon Mode (Item Types, and Items > Supply Weights: one key) | `[Randomizer] OneWeaponWeapons` | Off, On (also 0 / 1, No / Yes) | Off |
+| Roll Weights (Item Types, Enemy Types) | the list's section (written) | action: new random weights for the items or enemies that are on | - |
+| the weight rows | `[RandomizerItems]` (34 keys: Drink .. Torch), `[RandomizerEnemies]` (21: Hummer .. Walter), `[SupplyWeights]` (34) | a share in percent, two decimals; any non-negative numbers are ratios (scaled to 100); missing key = its default; all 0 = the defaults | see DESIGN.md section 2 |
+| Unbreakable (Gameplay > Combat) | `[Gameplay] Unbreakable` | Off, On | Off |
+| Discard Broken (Gameplay > Items) | `[Gameplay] DiscardBroken` | Off, On | On |
+
+Removed keys (read once, then removed from the file): `[Randomizer] Specials` and v3.55's `KeepSpecials`, `[Randomizer]
+Room302` (into IncludeRoom). Pre-release weight keys (only if a hand-made section has them): `Mush` (= Whitestool),
+`Victims` (split equally over the six victims), `SnifferDog` / `TwinVictim` / `GumHead` without their `2` key (split half
+/ half): split exactly and written back once.
+
+Hidden keys (not written by Refined): `[Randomizer] RerollSpread=3` (1 to 100: how far By World / By Room move the
+weights; 1 = not at all), `WeaponSpotShare=50` (0 to 100: how often a weapon spot keeps a weapon), `Trace=0` (1: a log
+line per draw), `NewGameSeed=1` (0: a New Game keeps the seed in the file, for a shared seed; this also switches the per-save seeds off), `SaveSeed=1` (0: saves keep no seed), `WheelchairSubway=0` (1: the Wheelchair may be drawn in Subway rooms 0 / 1); `[SupplyWeights]
+ClassTilt=1` (0: one draw over the whole list instead of v3.64's classes; kept when the menu writes the section).
+
+#### Known limits
+
+- The weight sections are written by the menu as a whole (WritePrivateProfileSectionA): a line in them with a key that
+  is no entry is not kept, except `ClassTilt` (logged at the read); a comment line of Refined's own heads each section.
+- A New Game's seed is rolled at the game's first room load; with `NewGameSeed=0` the file's seed stays.
+- The game mode (One Weapon) is read only in a game; at the title the weapon rows never grey for it.
+- An edit is written about half a second after it settles; Options closing writes it at once. An edit of the last half
+  second before the game is closed from inside Options (Alt+F4) can be lost.
+
+### Supply Weights
+
+#### What changed
+
+- **Supply Weights** (Gameplay > Items > Supply Weights): your shares now choose what Supply Drops gives, weapons included;
+  how often something drops is unchanged. Stronger foes still lean to the rarer groups. A weapon drops only if it is not
+  yours yet, can be picked up as itself, and is loaded in that world; never in One Weapon games unless One Weapon Mode is On.
+  A lying weapon drop disappears once you own that weapon. Left at the defaults, drops are exactly v3.64's. A Randomizer
+  story ghost (Cynthia, Jasper, Andrew, Richard as a random enemy) drops like a victim's ghost, not like the story one.
+
+#### Settings rows
+
+| Ini key | Values | Default | Notes |
+|---|---|---|---|
+| `[SupplyWeights]` Drink .. Torch (34) | a share in percent each (ratios allowed) | v3.64's mix (Drink, Pistol, Revolver Bullets 31.81 % each; Kit 2.78; Candle 1.39; Medallion, Ampoule, Silver Bullets, Sword 0.10; weapons 0) | Stored and written by the menu. Never rerolled. |
+| `[SupplyWeights] ClassTilt` (hidden) | 1 / 0 | 1 | 1 = the group by the foe's class first, then the item; 0 = one draw over the whole list for every foe. |
+
+#### Known limits
+
+- Never drops (no pickup script in the game): Pistol, Richard's Revolver, Spade, Rusty Axe, Pickaxe of Despair, Torch,
+  Chainsaw; their rows are grey "Never drops.".
+- Steel Pipe, Cutter Knife and Stun Gun drop only where their model is loaded (a few rooms); elsewhere their rows are
+  grey and their share goes to the others.
+- If you set every share that could drop right now to 0 % (for example everything on owned weapons), nothing drops; the
+  log says "nothing is eligible".
+- One weapon of a kind lies at a time; a weapon drop never makes way for a newer drop at the lying cap, and still fades after
+  2 minutes.
+
+### Item Types in the item randomizer
+
+#### What changed
+
+- Item Types: the item randomizer draws each pickup by your Item Types weights (34 entries: supplies and every
+  weapon). Items Same World draws only from the world's own stock items, All Worlds from all of them; untouched weights with
+  All Worlds and Reroll Spread 1 give exactly v3.64's Random items. A weapon spot keeps a weapon about half the time (hidden
+  [Randomizer] WeaponSpotShare=50). Weapons you already own are never placed (both Items settings). One Weapon games: the Subway's
+  one-choice weapon row is never randomized; with One Weapon Mode Off no weapon is placed and weapon spots stay as the game
+  has them. Include Room decides Room 302. A new seed at each New Game. Shuffle and Special Items are gone.
+
+#### Settings rows (no new key; the draw reads these)
+
+| Ini key | Values | Default | Notes |
+|---|---|---|---|
+| `[Randomizer] Items` | Same World | Options: Gameplay > Randomizer > Items. v3.48.0; v3.65.0: Off, Same World or All Worlds (or 0, 1, 2; World, All): Same World draws each pickup from this world's own stock items, All Worlds from every world's (by the Item Types weights); v3.64's Shuffle is rewritten once as Same World, Random as All Worlds (logged). Read again while the game runs (an edit applies at the next door); an unknown value is read as the default and logged. |
+| `[Randomizer] IncludeRoom` | Off / On | On | On = Room 302 drawn with the Items mode |
+| `[Randomizer] WeaponSpotShare` (hidden) | 0..100 | 50 | % of weapon-spot draws made among the eligible weapons |
+| `[Randomizer] OneWeaponWeapons` | Off / On | Off | Off in a One Weapon game = no weapon placed, weapon spots stock |
+| `[RandomizerItems]` | 34 shares | the shipped shares | Item Types page |
+
+#### Known limits
+
+- Same World no longer keeps a world's exact item counts (v3.64's Shuffle did); it draws from the world's set by weight.
+- The Item Types page's Same World greys show the set of the last stage the randomizer drew in (after a save's load: until
+  the first room load, the previous stage's set).
+- An entry at 0 % never appears (zeroing Swords of Obedience removes them).
+- A weapon you own (even broken, in the chest or dropped) is never placed again in that game.
+
+### Enemy Types
+
+#### What changed
+- Enemy Types: 21 types each with its own share (Monsters incl. Tough Sniffer Dog, Tough Twin Victim, Gum Head and
+  Thief Gum Head, Whitestool, the Wheelchair; six victims; Story Ghosts Cynthia, Jasper, Andrew, Richard, Walter). The
+  v3.64 mix (every v3.64 type alike, the six new ones 0) draws exactly as v3.64 did; any other mix draws by its shares.
+  The six risky types only where the game allows them (story flags, their own worlds, a path / nav file, one a room,
+  never as a copy, never where the stock game already places one); random story ghosts never roam to another room and
+  never pursue; a room with a random Walter makes no copies. The Wheelchair stays out until the Subway check (hidden
+  `[Randomizer] WheelchairSubway=1`).
+
+#### Settings rows
+| Ini key | Values | Default | Notes |
+|---|---|---|---|
+| `[Randomizer] WheelchairSubway` (hidden) | `0` / `1` | `0` | 1 = the Wheelchair may be drawn in Subway rooms 0 / 1 (its path table is there; no stock chair: not yet checked in game). With 0 its Enemy Types row is grey "No room for it yet." |
+
+(The 21 `[RandomizerEnemies]` keys are the Enemy Types rows.)
+
+#### Known limits
+- The Wheelchair is never drawn as shipped (its only path rooms with a source are the Subway's, behind the hidden key).
+- Walter only in stages 2 / 3 / 4 / 8 and only in rooms with a nav file; random story ghosts only after their story
+  flags (Cynthia 130 + 13E, Andrew 665 + 2E4 and in the Water Prison 2DC, Richard 3BF and never Building room 3), never
+  in the Water Prison's three ghost-gate rooms below Normal.
+- A random story ghost or Walter never dies (the Sword pins the ghosts): a room weighted to them does not clear.
+- The menu shows the shares with every room eligible; a room's own guards are logged, not shown.
+
+### Unbreakable and Discard Broken
+
+#### What changed
+
+- Two new Gameplay rows. **Unbreakable** (Combat, after Ammo Saver; Off by default): the Wine Bottle and the
+  golf clubs never wear or break (the game's wear lookup returns no wear while On; the Saint Medallion
+  keeps wearing; a club already broken stays broken, a worn one keeps its condition). **Discard Broken** (Items, after
+  Item Stacks; On by default): using a broken golf club on the belt, which the game refuses without a word, opens the
+  game's own Yes/No box "It's broken. Discard?" with No first; Yes removes it (one of a stack), as a used Nutrition
+  Drink is removed. In the worlds and in Room 302. The Broken Wine Bottle still stabs, so it never
+  asks. The Special origin page's arrays are sized from one constant (GP_SPECIAL_ROWS, 10 rows + Back).
+
+#### Settings rows
+
+| ini key | values | default | Options |
+|---|---|---|---|
+| `[Gameplay] Unbreakable` | Off / On (also 0 / 1, No / Yes) | Off | Gameplay > Combat > Unbreakable |
+| `[Gameplay] DiscardBroken` | Off / On (also 0 / 1, No / Yes) | On | Gameplay > Items > Discard Broken |
+
+Comments Refined writes above the two keys in SH4Refined.ini:
+- `Unbreakable`: "Unbreakable (Options > Gameplay > Combat, under Ammo Saver): On = the Wine Bottle and golf clubs never
+  wear or break (a club already broken stays broken; the Saint Medallion still wears); Off = as the game."
+- `DiscardBroken`: "Discard Broken (Options > Gameplay > Items, under Item Stacks): On = using a broken golf club on the
+  belt asks \"It's broken. Discard?\" (No first; Yes removes it); Off = as the game (nothing happens)."
+
+#### Known limits
+
+- A club broken before Unbreakable was turned On stays broken; a worn club is not repaired.
+- Discard Broken asks only for the 12 broken golf clubs, not for the Broken Wine Bottle (a working weapon). It does not
+  ask during an event, a cut-scene, the hole crawl to Room 302, or while a message is on the screen; use the club again.
+- After discarding the broken club that broke in Henry's hand, the broken club may stay in his hand until another weapon
+  is equipped (cosmetic; game check).
+- An edit of either key in SH4Refined.ini while the game runs applies at the next start (the Options rows apply at once).
+
+### The Options pages
+
+#### What changed
+
+- v3.65.0 (menus): Options gains 16 pages (38 in all): Gameplay > Randomizer > Item Types (One Weapon Mode, five group
+  folders, Roll Weights) and Enemy Types (Monsters, Victims, Story Ghosts, Roll Weights), Gameplay > Items > Supply Weights
+  (One Weapon Mode, five group folders), and their 13 group pages with one weight row per item or enemy (89 rows). A
+  weight shows its share with one decimal ("6.6 %"); Left / Right step it, holding speeds up (the same at 30, 60, 120 and
+  180 fps), and the other shares on the list move with it. A grey weight shows 0 % and says why first. The Randomizer
+  page gains Item Types >, Include Room (was Room 302 Items), Enemy Types > and Roll Now; Special Items is gone. Combat
+  gains Unbreakable, Items gains Discard Broken and Supply Weights >.
+
+#### Settings rows
+
+No new ini key. The rows this page set places, and the key each one writes:
+
+| Page | Row | Ini key (owner) |
+|---|---|---|
+| Gameplay > Randomizer | Item Types > / Enemy Types > | (folders) |
+| Gameplay > Randomizer | Include Room | `[Randomizer] IncludeRoom` |
+| Gameplay > Randomizer | Roll Now | `[Randomizer] Seed` |
+| Randomizer > Item Types, Items > Supply Weights | One Weapon Mode | `[Randomizer] OneWeaponWeapons` (one key, two rows) |
+| Item Types > (5 groups) | 34 weights | `[RandomizerItems] Drink ... Torch` |
+| Enemy Types > (3 groups) | 21 weights | `[RandomizerEnemies] Hummer ... Walter` |
+| Supply Weights > (5 groups) | 34 weights | `[SupplyWeights] Drink ... Torch` |
+| Item Types, Enemy Types | Roll Weights | (action) |
+| Gameplay > Combat | Unbreakable | `[Gameplay] Unbreakable` |
+| Gameplay > Items | Discard Broken | `[Gameplay] DiscardBroken` |
+
+Hidden: none new. `[Options] Look=0` keeps the weight rows' hold repeat and settle (they do not depend on the look).
+
+#### Known limits
+
+- A weight row shows its share as its only value (two copies of one text, so both arrows can show); whether the game draws
+  both arrows on such a row, and the value box's width, are checked in game.
+- Holding Left / Right speeds up only where the game's held-direction call is the game's or Playable Eileen's (as the
+  pause Extra Menu's camera rows); otherwise each press steps once. The mouse repeats while its left button is held on
+  the cursor row's arrow.
+- Roll Now and Roll Weights act on Enter; a click on their label does nothing (they are not folder rows).
+
+### Menu text and grey reasons
+
+- The grey reasons "Same World: not in this world." (Item Types / Enemy Types, Same World) and "Cannot drop in this
+  world." (Supply Weights, a weapon whose model is not loaded) are the final words.
+- The session end also writes the Supply Weights, Unbreakable and Discard Broken lines; one "in a game" rule (the
+  engine's top mode 6) serves the game mode, the Item Types and the Supply Weights greys.
+- Not in v3.65.0: the About row and new-user defaults.
+
+### Fix round 1
+
+- **Andrew** (Enemy Types) may be drawn in room 0x28 before the Water Prison's flag 2E4, as the game's own gate allows
+  (it needs 665 and 2E4 or room 0x28; the Water Prison's 2DC rule stays).
+- **No exe bytes in the dll:** Walter's room point-file check reads the stock table through its length and MD5 (no
+  copy of the 120 bytes any more); the same rooms as before.
+- **Discard Broken on toolbelt page 2:** the page shown is always the belt's ten pockets (a flip swaps page 2 in), so
+  the club removed is the one used; a page flip between the use and the box now drops the request.
+- **All Weapons games (game mode 2):** the Subway's 11-weapon row is never drawn away (as in One Weapon games), and
+  Room 302's refill pickups stay the game's (a drawn item there came back at every room load).
+- **Story ghosts:** a random Cynthia, Jasper, Andrew, Richard or Walter is never drawn into a room whose cut-scenes or
+  event actors show the real one (Walter also not where Walter Jr is shown); a story ghost never walks into a room
+  where one of its kind already stands; a random Jasper only after his ghost's flag (0x236), a random Richard only after
+  the Building World is completed (his death): no ghost of someone still alive.
+- **A seed per save:** each save keeps the seed it was made with (`save\SH4Refined_seeds.dat`); loading it puts that
+  seed back, so an older playthrough's save draws from its own seed. A New Game's seed is rolled even when the item
+  randomizer is off for the session.
+- The Options and Settings tables below show v3.65.0's rows.
+
+### Fix round 2
+
+- **A seed per save slot:** the seed is kept per save slot as well as per saved game (the slot of the save list and its
+  Save Banks bank, or Quick Save's own slot), so two slots saved from the same moment with different seeds (save, Roll
+  Now, save again in another slot) each load their own seed. Seeds kept by the earlier v3.65 builds are still read.
+- **Discard Broken with Stackable Items:** Yes on a stack of broken clubs discards one club; the rest stays in the slot
+  and the slot's count now shows the new number at once (it removed one before too, but the count drawn changed only
+  later). The last club of a slot still rises and fades as before; with Stackable Items Off nothing changes.
 
 ## New in v3.64.0 (the v3.63.3 feedback: pinned copies, ghost copies, Depth of Field previews, no stock bytes, Options
 reorganised, black sides, the Sniffer Dog, the Water Prison camera)
@@ -2382,9 +2627,10 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 |---|---|---|---|
 | One-Hit Kill | **Off**, On | [Gameplay] OneHitKill | Option 5 > Player > One-Hit Kill |
 | Dark Pact | **Off**, Pact, Blood | [Gameplay] DarkPact | Option 5 > Player > Dark Pact |
-| Quick Charge | **Off**, x1.5, x2, x3 (ini 1.5x / 2x / 3x) | [Gameplay] QuickCharge | Option 5 > Player > Quick Charge |
+| Quick Charge | **Off**, x1.5 (ini `1.5x`), x2 (ini `2x`), x3 (ini `3x`) | [Gameplay] QuickCharge | Option 5 > Player > Quick Charge |
 | Life Steal | **Off**, 5 % (ini `5`), 10 % (ini `10`) | [Gameplay] LifeSteal | Option 5 > Player > Life Steal |
 | Ammo Saver | **Normal**, Saver, Endless | [Gameplay] AmmoSaver | Option 5 > Player > Ammo Saver |
+| Unbreakable | **Off**, On | [Gameplay] Unbreakable | (new in v3.65.0) |
 | Lock-On Walk | Off, **On** | [Gameplay] LockOnWalk | (new in v3.59.0) |
 | Back | | | "Back to Gameplay." |
 
@@ -2395,9 +2641,87 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Item Shine | Off, **On** | [Items] Shine | Option 5 > Item Shine |
 | Toolbelt | **10 Items** (ini `Off`), 20 Items (ini `On`) | [Gameplay] ExtendedToolbelt | Option 5 > Extended Toolbelt |
 | Item Stacks | **Off**, On | [Gameplay] StackableItems | Option 5 > Stackable Items |
+| Discard Broken | Off, **On** | [Gameplay] DiscardBroken | (new in v3.65.0) |
+| Supply Weights > | opens **Gameplay > Items > Supply Weights** |  | (new in v3.65.0) |
 | Supply Drops | **Off**, Rare, Normal, Abundant | [Gameplay] SupplyDrops | Option 5 > Enemies > Supply Drops |
 | Medallion | **Normal**, x2, x3, x4 | [Gameplay] MedallionDurability | Option 5 > Player > Medallion Durability (v3.64.0: was Gameplay > Player) |
 | Back | | | "Back to Gameplay." |
+
+#### Gameplay > Items > Supply Weights (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| One Weapon Mode | **Off**, On | [Randomizer] OneWeaponWeapons | (new in v3.65.0) |
+| Supplies > | opens **Gameplay > Items > Supply Weights > Supplies** |  | (new in v3.65.0) |
+| Melee > | opens **Gameplay > Items > Supply Weights > Melee** |  | (new in v3.65.0) |
+| Long Clubs > | opens **Gameplay > Items > Supply Weights > Long Clubs** |  | (new in v3.65.0) |
+| Short Clubs > | opens **Gameplay > Items > Supply Weights > Short Clubs** |  | (new in v3.65.0) |
+| Others > | opens **Gameplay > Items > Supply Weights > Others** |  | (new in v3.65.0) |
+| Back | | | "Back to Items." |
+
+#### Gameplay > Items > Supply Weights > Supplies (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Nutrition Drink | 0.0 % .. 100.0 %, one decimal (shipped **31.8 %**) | [SupplyWeights] Drink | (new in v3.65.0) |
+| Ampoule | 0.0 % .. 100.0 %, one decimal (shipped **0.1 %**) | [SupplyWeights] Ampoule | (new in v3.65.0) |
+| Medical Kit | 0.0 % .. 100.0 %, one decimal (shipped **2.8 %**) | [SupplyWeights] Kit | (new in v3.65.0) |
+| Pistol Bullets | 0.0 % .. 100.0 %, one decimal (shipped **31.8 %**) | [SupplyWeights] PistolAmmo | (new in v3.65.0) |
+| Revolver Bullets | 0.0 % .. 100.0 %, one decimal (shipped **31.8 %**) | [SupplyWeights] RevolverAmmo | (new in v3.65.0) |
+| Silver Bullets | 0.0 % .. 100.0 %, one decimal (shipped **0.1 %**) | [SupplyWeights] SilverAmmo | (new in v3.65.0) |
+| Holy Candle | 0.0 % .. 100.0 %, one decimal (shipped **1.4 %**) | [SupplyWeights] Candle | (new in v3.65.0) |
+| Saint Medallion | 0.0 % .. 100.0 %, one decimal (shipped **0.1 %**) | [SupplyWeights] Medallion | (new in v3.65.0) |
+| Sword of Obedience | 0.0 % .. 100.0 %, one decimal (shipped **0.1 %**) | [SupplyWeights] Sword | (new in v3.65.0) |
+| Back | | | "Back to Supply Weights." |
+
+#### Gameplay > Items > Supply Weights > Melee (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Steel Pipe | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] SteelPipe | (new in v3.65.0) |
+| Cutter Knife | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Knife | (new in v3.65.0) |
+| Aluminium Bat | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Bat | (new in v3.65.0) |
+| Wine Bottle | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] WineBottle | (new in v3.65.0) |
+| Spade | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Spade | (new in v3.65.0) |
+| Rusty Axe | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Axe | (new in v3.65.0) |
+| Pickaxe of Despair | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Pickaxe | (new in v3.65.0) |
+| Chainsaw | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Chainsaw | (new in v3.65.0) |
+| Back | | | "Back to Supply Weights." |
+
+#### Gameplay > Items > Supply Weights > Long Clubs (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Driver | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Driver | (new in v3.65.0) |
+| 3-Wood | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Wood3 | (new in v3.65.0) |
+| 3-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Iron3 | (new in v3.65.0) |
+| 4-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Iron4 | (new in v3.65.0) |
+| 5-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Iron5 | (new in v3.65.0) |
+| Back | | | "Back to Supply Weights." |
+
+#### Gameplay > Items > Supply Weights > Short Clubs (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| 6-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Iron6 | (new in v3.65.0) |
+| 7-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Iron7 | (new in v3.65.0) |
+| 8-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Iron8 | (new in v3.65.0) |
+| 9-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Iron9 | (new in v3.65.0) |
+| Pitching Wedge | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] PitchingWedge | (new in v3.65.0) |
+| Sand Wedge | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] SandWedge | (new in v3.65.0) |
+| Putter | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Putter | (new in v3.65.0) |
+| Back | | | "Back to Supply Weights." |
+
+#### Gameplay > Items > Supply Weights > Others (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Pistol | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Pistol | (new in v3.65.0) |
+| Richard's Revolver | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Revolver | (new in v3.65.0) |
+| Stun Gun | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] StunGun | (new in v3.65.0) |
+| Bug Spray | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] BugSpray | (new in v3.65.0) |
+| Torch | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [SupplyWeights] Torch | (new in v3.65.0) |
+| Back | | | "Back to Supply Weights." |
 
 #### Gameplay > Enemies
 
@@ -2431,20 +2755,150 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Cooldown | Off, 5 s, **10 s**, 30 s, 60 s | [Gameplay] SpiritCooldown (Off / 5 / 10 / 30 / 60) | (new in v3.62.0 as Spirit Cooldown; grey with Spirit Key Off) |
 | Back | | | "Back to Powers." |
 
-#### Gameplay > Randomizer
+#### Gameplay > Randomizer (v3.65.0)
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
-| Items | Off, Shuffle, **Random** | [Randomizer] Items | Randomizer > Items |
-| Special Items | Off, **On** | [Randomizer] Specials (v3.55's KeepSpecials migrated: On -> Off, Off -> On) | Randomizer > Keep Specials |
-| Room 302 Items | Off, Shuffle, **Random** | [Randomizer] Room302 (v3.55's In -> the Items value, Out -> Off) | Randomizer > Room 302 (Stay / Change) |
+| Item Types > | opens **Gameplay > Randomizer > Item Types** |  | (new in v3.65.0) |
+| Items | Off, **Same World**, All Worlds | [Randomizer] Items | Randomizer > Items (v3.48 - v3.64: Off / Shuffle / Random) |
+| Include Room | Off, **On** | [Randomizer] IncludeRoom (was Room302: Off / Out / No / 0 -> Off, the others -> On, read once) | Room 302 Items (v3.56 - v3.64: Off / Shuffle / Random) |
+| Enemy Types > | opens **Gameplay > Randomizer > Enemy Types** |  | (new in v3.65.0) |
 | Enemies | Off, **Same World**, All Worlds | [Randomizer] Enemies | Randomizer > Monsters (v3.56.0: renamed; This Room gone) |
 | Spawn Site | Off, **On** | [Randomizer] SpawnSite | Randomizer > Ghosts (v3.56.0: renamed; Spots = On; monsters too) |
 | Eileen Outfit | Off, **Random** | [Randomizer] EileenOutfit | Randomizer > Eileen Outfit |
-| Reroll | **By Room**, By World | [Randomizer] Reroll (v3.55's PerVisit: On -> By Room, Off -> By World) | Randomizer > Change Each Visit |
+| Reroll | Off, By World, **By Room** | [Randomizer] Reroll (was PerVisit: On -> By Room, Off -> By World, migrated once) | Randomizer > Change Each Visit (v3.56 - v3.64: By Room / By World) |
+| Roll Now | (action) A new seed now; each New Game gets one too. |  | (new in v3.65.0) |
 | Back | | | "Back to Gameplay." |
 
-The seed is drawn in small type under the page's description (`[Randomizer] Seed`; v3.56.0: no Seed / New Seed rows).
+The seed is drawn in small type under the page's description (`[Randomizer] Seed`; v3.56.0: no Seed / New Seed rows). v3.65.0: Roll Now writes a new one, and every New Game rolls one at its first room load. Each save keeps the seed it was made with (`save\SH4Refined_seeds.dat`); loading it puts that seed back. Special Items (v3.56 - v3.64) is gone: Holy Candles, Saint Medallions and Swords of Obedience are Item Types weights now (the key `[Randomizer] Specials` is read once and removed).
+
+#### Gameplay > Randomizer > Item Types (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| One Weapon Mode | **Off**, On | [Randomizer] OneWeaponWeapons | (new in v3.65.0) |
+| Supplies > | opens **Gameplay > Randomizer > Item Types > Supplies** |  | (new in v3.65.0) |
+| Melee > | opens **Gameplay > Randomizer > Item Types > Melee** |  | (new in v3.65.0) |
+| Long Clubs > | opens **Gameplay > Randomizer > Item Types > Long Clubs** |  | (new in v3.65.0) |
+| Short Clubs > | opens **Gameplay > Randomizer > Item Types > Short Clubs** |  | (new in v3.65.0) |
+| Others > | opens **Gameplay > Randomizer > Item Types > Others** |  | (new in v3.65.0) |
+| Roll Weights | (action) New random weights for the items that are on. |  | (new in v3.65.0) |
+| Back | | | "Back to Randomizer." |
+
+#### Gameplay > Randomizer > Item Types > Supplies (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Nutrition Drink | 0.0 % .. 100.0 %, one decimal (shipped **21.2 %**) | [RandomizerItems] Drink | (new in v3.65.0) |
+| Ampoule | 0.0 % .. 100.0 %, one decimal (shipped **3.1 %**) | [RandomizerItems] Ampoule | (new in v3.65.0) |
+| Medical Kit | 0.0 % .. 100.0 %, one decimal (shipped **13.1 %**) | [RandomizerItems] Kit | (new in v3.65.0) |
+| Pistol Bullets | 0.0 % .. 100.0 %, one decimal (shipped **21.2 %**) | [RandomizerItems] PistolAmmo | (new in v3.65.0) |
+| Revolver Bullets | 0.0 % .. 100.0 %, one decimal (shipped **21.2 %**) | [RandomizerItems] RevolverAmmo | (new in v3.65.0) |
+| Silver Bullets | 0.0 % .. 100.0 %, one decimal (shipped **3.1 %**) | [RandomizerItems] SilverAmmo | (new in v3.65.0) |
+| Holy Candle | 0.0 % .. 100.0 %, one decimal (shipped **6.5 %**) | [RandomizerItems] Candle | (new in v3.65.0) |
+| Saint Medallion | 0.0 % .. 100.0 %, one decimal (shipped **3.1 %**) | [RandomizerItems] Medallion | (new in v3.65.0) |
+| Sword of Obedience | 0.0 % .. 100.0 %, one decimal (shipped **3.1 %**) | [RandomizerItems] Sword | (new in v3.65.0) |
+| Back | | | "Back to Item Types." |
+
+#### Gameplay > Randomizer > Item Types > Melee (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Steel Pipe | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] SteelPipe | (new in v3.65.0) |
+| Cutter Knife | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] Knife | (new in v3.65.0) |
+| Aluminium Bat | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Bat | (new in v3.65.0) |
+| Wine Bottle | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] WineBottle | (new in v3.65.0) |
+| Spade | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] Spade | (new in v3.65.0) |
+| Rusty Axe | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Axe | (new in v3.65.0) |
+| Pickaxe of Despair | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Pickaxe | (new in v3.65.0) |
+| Chainsaw | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Chainsaw | (new in v3.65.0) |
+| Back | | | "Back to Item Types." |
+
+#### Gameplay > Randomizer > Item Types > Long Clubs (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Driver | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Driver | (new in v3.65.0) |
+| 3-Wood | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Wood3 | (new in v3.65.0) |
+| 3-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Iron3 | (new in v3.65.0) |
+| 4-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Iron4 | (new in v3.65.0) |
+| 5-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Iron5 | (new in v3.65.0) |
+| Back | | | "Back to Item Types." |
+
+#### Gameplay > Randomizer > Item Types > Short Clubs (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| 6-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Iron6 | (new in v3.65.0) |
+| 7-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Iron7 | (new in v3.65.0) |
+| 8-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Iron8 | (new in v3.65.0) |
+| 9-Iron | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Iron9 | (new in v3.65.0) |
+| Pitching Wedge | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] PitchingWedge | (new in v3.65.0) |
+| Sand Wedge | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] SandWedge | (new in v3.65.0) |
+| Putter | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Putter | (new in v3.65.0) |
+| Back | | | "Back to Item Types." |
+
+#### Gameplay > Randomizer > Item Types > Others (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Pistol | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] Pistol | (new in v3.65.0) |
+| Richard's Revolver | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] Revolver | (new in v3.65.0) |
+| Stun Gun | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] StunGun | (new in v3.65.0) |
+| Bug Spray | 0.0 % .. 100.0 %, one decimal (shipped **0.2 %**) | [RandomizerItems] BugSpray | (new in v3.65.0) |
+| Torch | 0.0 % .. 100.0 %, one decimal (shipped **0.0 %**) | [RandomizerItems] Torch | (new in v3.65.0) |
+| Back | | | "Back to Item Types." |
+
+#### Gameplay > Randomizer > Enemy Types (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Monsters > | opens **Gameplay > Randomizer > Enemy Types > Monsters** |  | (new in v3.65.0) |
+| Victims > | opens **Gameplay > Randomizer > Enemy Types > Victims** |  | (new in v3.65.0) |
+| Story Ghosts > | opens **Gameplay > Randomizer > Enemy Types > Story Ghosts** |  | (new in v3.65.0) |
+| Roll Weights | (action) New random weights for the enemies that are on. |  | (new in v3.65.0) |
+| Back | | | "Back to Randomizer." |
+
+#### Gameplay > Randomizer > Enemy Types > Monsters (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Hummer | 0.0 % .. 100.0 %, one decimal (shipped **6.5 %**) | [RandomizerEnemies] Hummer | (new in v3.65.0) |
+| Sniffer Dog | 0.0 % .. 100.0 %, one decimal (shipped **6.5 %**) | [RandomizerEnemies] SnifferDog | (new in v3.65.0) |
+| Tough Sniffer Dog | 0.0 % .. 100.0 %, one decimal (shipped **6.5 %**) | [RandomizerEnemies] SnifferDog2 | (new in v3.65.0) |
+| Twin Victim | 0.0 % .. 100.0 %, one decimal (shipped **6.5 %**) | [RandomizerEnemies] TwinVictim | (new in v3.65.0) |
+| Tough Twin Victim | 0.0 % .. 100.0 %, one decimal (shipped **6.5 %**) | [RandomizerEnemies] TwinVictim2 | (new in v3.65.0) |
+| Gum Head | 0.0 % .. 100.0 %, one decimal (shipped **6.5 %**) | [RandomizerEnemies] GumHead | (new in v3.65.0) |
+| Thief Gum Head | 0.0 % .. 100.0 %, one decimal (shipped **6.5 %**) | [RandomizerEnemies] GumHead2 | (new in v3.65.0) |
+| Tremer | 0.0 % .. 100.0 %, one decimal (shipped **6.5 %**) | [RandomizerEnemies] Tremer | (new in v3.65.0) |
+| Wheelchair | 0.0 % .. 100.0 %, one decimal (shipped **1.2 %**, but grey and 0 % until the hidden `WheelchairSubway=1`) | [RandomizerEnemies] Wheelchair | (new in v3.65.0) |
+| Whitestool | 0.0 % .. 100.0 %, one decimal (shipped **6.5 %**) | [RandomizerEnemies] Whitestool | (new in v3.65.0) |
+| Back | | | "Back to Enemy Types." |
+
+#### Gameplay > Randomizer > Enemy Types > Victims (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Victim 01 | 0.0 % .. 100.0 %, one decimal (shipped **6.0 %**) | [RandomizerEnemies] Victim01 | (new in v3.65.0) |
+| Victim 04 | 0.0 % .. 100.0 %, one decimal (shipped **6.0 %**) | [RandomizerEnemies] Victim04 | (new in v3.65.0) |
+| Victim 10 | 0.0 % .. 100.0 %, one decimal (shipped **6.0 %**) | [RandomizerEnemies] Victim10 | (new in v3.65.0) |
+| Victim 12 | 0.0 % .. 100.0 %, one decimal (shipped **6.0 %**) | [RandomizerEnemies] Victim12 | (new in v3.65.0) |
+| Victim 13 | 0.0 % .. 100.0 %, one decimal (shipped **6.0 %**) | [RandomizerEnemies] Victim13 | (new in v3.65.0) |
+| Victim 14 | 0.0 % .. 100.0 %, one decimal (shipped **6.0 %**) | [RandomizerEnemies] Victim14 | (new in v3.65.0) |
+| Back | | | "Back to Enemy Types." |
+
+#### Gameplay > Randomizer > Enemy Types > Story Ghosts (v3.65.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Cynthia | 0.0 % .. 100.0 %, one decimal (shipped **0.8 %**) | [RandomizerEnemies] Cynthia | (new in v3.65.0) |
+| Jasper | 0.0 % .. 100.0 %, one decimal (shipped **0.8 %**) | [RandomizerEnemies] Jasper | (new in v3.65.0) |
+| Andrew | 0.0 % .. 100.0 %, one decimal (shipped **0.8 %**) | [RandomizerEnemies] Andrew | (new in v3.65.0) |
+| Richard | 0.0 % .. 100.0 %, one decimal (shipped **0.8 %**) | [RandomizerEnemies] Richard | (new in v3.65.0) |
+| Walter | 0.0 % .. 100.0 %, one decimal (shipped **0.8 %**) | [RandomizerEnemies] Walter | (new in v3.65.0) |
+| Back | | | "Back to Enemy Types." |
+
+A weight row: Left / Right step it, holding speeds up (the same at every frame rate); the other shares on the list move with it so the list sums to 100 %. A grey weight shows 0 % and says why first (owned weapons, One Weapon games with One Weapon Mode Off, Same World: not in this world, never drops). The shares are kept in the ini as percents (any other non-negative numbers read as ratios).
 
 ### Old name -> new name (v3.64.0)
 
@@ -3253,13 +3707,20 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Gameplay] RegenDelay` | 30 | v3.47.0, no Options row: seconds without healing after any damage, 10 to 120. The first start of v3.47 copies Playable Eileen's `[Defense] RegenDelay`. |
 | `[Gameplay] CurseMeter` | Off | Options: Interface > Curse Meter. v3.29.0 (was Option 5 > Player): Off, On (Playable Eileen's own curse when it is loaded, else companion Eileen's) or Companion (always companion Eileen's). |
 | `[Randomizer] Items` | Random | Options: Gameplay > Randomizer > Items. v3.48.0 (was Option 5 > Randomizer > Items): Off, Shuffle or Random (or 0, 1, 2): the item and weapon pickups' mode. Read again while the game runs (an edit applies at the next door); an unknown value is read as the default and logged. |
-| `[Randomizer] Specials` | On | Options: Gameplay > Randomizer > Special Items (v3.63.3; was Specials). v3.56.0 (was `KeepSpecials`, turned round: v3.55's KeepSpecials On -> Specials Off, Off -> On, read once, written as Specials, the old key removed, logged): Off = Holy Candles, Saint Medallions and Swords of Obedience stay where the game puts them; On = they are drawn too. Key items never move. |
-| `[Randomizer] Room302` | Random | Options: Gameplay > Randomizer > Room 302 Items. v3.56.0: Off / Shuffle / Random (Off = the game's pickups, Shuffle = Room 302's own pickups swap spots, Random = each of its spots draws an item); v3.55's In / Out are written once in the new word (In = the Items value then, Out = Off; logged). |
+| `[Randomizer] Specials` | (retired) | v3.65.0: gone. Holy Candles, Saint Medallions and Swords of Obedience are Item Types weights; the key (and v3.55's `KeepSpecials`) is read once, logged and removed. Key items never move. |
+| `[Randomizer] IncludeRoom` | On | Options: Gameplay > Randomizer > Include Room (v3.65.0; was Room 302 Items, `[Randomizer] Room302` Off / Shuffle / Random, read once: Off / Out / No / 0 -> Off, the others -> On, the old key removed): Off / On (or 0 / 1, No / Yes): On = Room 302's own pickups are drawn with the Items mode; grey and acting Off while Items is Off. In All Weapons games Room 302's refill pickups stay as the game has them. |
 | `[Randomizer] Enemies` | Same World | Options: Gameplay > Randomizer > Enemies. v3.56.0 (was `[Randomizer] Monsters`, read once, written as Enemies and the old key removed, one log line; its This Room and This World read as Same World): Off, Same World, All Worlds (or 0, 2, 3; World, All): each monster of a room's script rolls its own type among the monster types and victims' ghosts of this world (or this room's loaded ones), or of every world (their files loaded at the room load). The game's own records of stock monsters (a save's) roll too. Read again while the game runs; an unknown value is read as the default and logged; Seed and the Reroll row are shared with the items. Hidden `MonsterSaveFilter` 1, `MonsterRollAgain` 1 (unchanged). |
 | `[Randomizer] EileenOutfit` | Random | Options: Gameplay > Randomizer > Eileen Outfit. v3.49.0, v3.50.0 (was Option 5 > Randomizer > Eileen Outfit): Off / Random (or 0 / 1); Random: companion Eileen wears Dress or Nurse (every outfit, no unlock), a new draw at every room load of her world with Reroll By Room (one per world visit with By World; v3.56.0); the final fight keeps its outfit; an Extra Menu choice holds until the next world visit; Off puts `[EileenOutfit] Outfit` back. With Playable Eileen only the companion changes. |
 | `[Randomizer] SpawnSite` | On | Options: Gameplay > Randomizer > Spawn Site. v3.56.0 (was `[Randomizer] Ghosts` Off / Spots, read once, written as SpawnSite, Spots = On, the old key removed): Off / On (or 0 / 1, Spots): every monster and victim ghost of a room starts at a random site of the room (monsters on floor you can walk to, 800 from where you come in, 400 from a door; ghosts anywhere in the room's box, 600 from you and from another ghost); their records in the room move with them, a downed or pinned one stays. |
-| `[Randomizer] Reroll` | By Room | Options: Gameplay > Randomizer > Reroll. v3.56.0 (was `PerVisit`: On -> By Room, Off -> By World, read once, written as Reroll, the old key removed, logged): By Room = Random draws new items (and Enemies new types, Spawn Site new sites) each time you enter a room; By World = one draw for each visit of a world (a new one when you enter that world again). Shuffle always swaps a world's items once a world visit. A Quick Load or a loaded save is never a visit: it never rerolls. |
-| `[Randomizer] Seed` | 0 | v3.48.0: the seed every choice comes from (1 .. 4294967295): the same seed gives the same items; 0 or missing: a new one is rolled at the next start and written. v3.56.0: shown in small type under the Randomizer page's description (no Seed / New Seed rows any more); set another one here. |
+| `[Randomizer] Reroll` | By Room | Options: Gameplay > Randomizer > Reroll. v3.56.0 (was `PerVisit`: On -> By Room, Off -> By World, read once); v3.65.0: Off, By World, By Room. Off = one draw per seed, with your weights exactly; By World / By Room = new weights around yours (0 % stays 0 %) and a new draw each world visit / each room entry (items, Enemies' types, Spawn Site's sites). A Quick Load or a loaded save is never a visit: it never rerolls. |
+| `[Randomizer] Seed` | 0 | v3.48.0: the seed every choice comes from (1 .. 4294967295): the same seed gives the same items; 0 or missing: a new one is rolled at the next start and written. Shown in small type under the Randomizer page's description. v3.65.0: Options > Gameplay > Randomizer > Roll Now writes a new one; every New Game rolls a fresh one at its first room load (never a load; hidden `NewGameSeed=0` keeps the file's seed and turns the per-save seeds off); each save keeps its seed in `save\SH4Refined_seeds.dat` (the last 256 saves, also per save slot and bank or Quick Save slot) and loading that save (Load, Continue, Quick Load) puts it back and writes it here (a save without an entry keeps the seed in force; hidden `SaveSeed=0` = neither; hidden `NewGameSeed=0` also turns the per-save seeds off). |
+| `[Randomizer] OneWeaponWeapons` | Off | Options: Gameplay > Randomizer > Item Types > One Weapon Mode and Gameplay > Items > Supply Weights > One Weapon Mode (one key, two rows; v3.65.0): Off / On (or 0 / 1, No / Yes). Only a One Weapon game reads it: Off = no weapon is drawn or dropped and weapon spots keep the game's weapon; On = weapons are drawn and dropped as in other games. The Subway's one-choice weapon row is never drawn in One Weapon and All Weapons games. |
+| `[RandomizerItems]` Drink .. Torch | (the shipped shares) | Options: Gameplay > Randomizer > Item Types > (5 groups). v3.65.0: 34 keys, one per item and weapon (Drink, Ampoule, Kit, PistolAmmo, RevolverAmmo, SilverAmmo, Candle, Medallion, Sword, SteelPipe, Knife, Bat, WineBottle, Spade, Axe, Pickaxe, Chainsaw, Driver, Wood3, Iron3 .. Iron9, PitchingWedge, SandWedge, Putter, Pistol, Revolver, StunGun, BugSpray, Torch), the share in percent (two decimals; any non-negative numbers read as ratios; all 0 = the defaults). Written once an edit settles (half a second) and when Options closes; Roll Weights writes new ones. Shipped: v3.64's Random mix (Drink, Pistol and Revolver Bullets 21.2 % each, Kit 13.1 %, Candle 6.5 %, Ampoule / Silver Bullets / Medallion / Sword 3.1 %, each placeable weapon 0.2 %). |
+| `[RandomizerEnemies]` Hummer .. Walter | (the shipped shares) | Options: Gameplay > Randomizer > Enemy Types > Monsters / Victims / Story Ghosts. v3.65.0: 21 keys (Hummer, SnifferDog, SnifferDog2, TwinVictim, TwinVictim2, GumHead, GumHead2, Tremer, Wheelchair, Whitestool, Victim01, 04, 10, 12, 13, 14, Cynthia, Jasper, Andrew, Richard, Walter), as above. Shipped: each monster about 6.5 %, the Wheelchair 1.2 % (grey and 0 % until the hidden `WheelchairSubway=1`), each victim 6.0 %, each story ghost and Walter 0.8 %. The six risky types only where the game allows them (story flags, their worlds, never where the story shows the real one, one of a kind in a room). |
+| `[SupplyWeights]` Drink .. Torch | (the shipped shares) | Options: Gameplay > Items > Supply Weights > (5 groups). v3.65.0: the same 34 keys as `[RandomizerItems]`: what a Supply Drop gives (how often something drops is Supply Drops'). Shipped: v3.64's mix (Drink, Pistol and Revolver Bullets 31.8 % each, Kit 2.8 %, Candle 1.4 %, the four rare 0.1 %, weapons 0). Never rerolled. Hidden `ClassTilt=1` (0: one draw over the whole list for every foe). |
+| `[Gameplay] Unbreakable` | Off | Options: Gameplay > Combat > Unbreakable (v3.65.0): Off / On (or 0 / 1, No / Yes): On = the Wine Bottle and the golf clubs never wear or break (a club already broken stays broken; the Saint Medallion still wears). |
+| `[Gameplay] DiscardBroken` | On | Options: Gameplay > Items > Discard Broken (v3.65.0): Off / On: On = using a broken golf club on the belt (either page) opens the game's Yes/No box "It's broken. Discard?" (No first); Yes removes one. Worlds and Room 302. The Broken Wine Bottle still stabs: it never asks. |
+| `[Randomizer] RerollSpread`, `WeaponSpotShare`, `Trace`, `NewGameSeed`, `SaveSeed`, `WheelchairSubway` | (absent) 3, 50, 0, 1, 1, 0 | v3.65.0, hidden: RerollSpread 1 .. 100 (how far By World / By Room move the weights; 1 = not at all); WeaponSpotShare 0 .. 100 (% of weapon-spot draws made among the weapons); Trace 1 = a log line per draw; NewGameSeed 0 = a New Game keeps the file's seed (for a shared seed; this also switches the per-save seeds off); SaveSeed 0 = saves keep no seed; WheelchairSubway 1 = the Wheelchair may be drawn in Subway rooms 0 / 1. |
 | `[Randomizer] GhostCopies` | (absent) 1 | v3.62.0, hidden: 1 = the copies of victims' and story ghosts draw their own types under Randomizer Enemies (the ghost itself never changes); 0 = v3.61 (they keep the ghost's type). |
 | `[Items] ShineMemos` / `ShineRange` / `ShineThroughWalls` | 1 / 3000 / 0 | v3.3: memos shine too; how far (game units, 500-20000); 1 = also through walls. |
 | `[Items] ShineBodies` / `ShineDepthTest` / `ShineEvery` / `ShineFor` | 1 / 0 / 7 / 2 | v3.3.3: characters in front hide the shine (v3.3.5: companions too); v3.3.2's depth-buffer test (experimental, it hid everything); seconds between an item's flashes; how long a flash lasts. |
@@ -3559,6 +4020,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.63.2 (2026-11-29, main rig, SH4 Refined Session 23; one sandbox worker (W10 LW363), `staging/v363_feedback/w10_lockwalk/`): **Lock-On Walk smooth for Henry** (the frame-rate table already rewrites the ready-stance step 0x5C5BF4 for 60 / 120 / 180; Lock-On Walk scaled it a second time on the raised frames only, so Henry with Playable Eileen Off flipped 68..273 u/s at 120 Hz; now scaled only while it still reads the 30 Hz 9.1); Codex: one inspection, V3632-001 (logcheck judged attack-walk speeds that include the playback scale) fixed; out_v3632 md5 BC80E44F4F50F9CB9A058700C13020E9; installed 2026-11-29 over v3.63.1 (install_v3632.ps1; rollback `Mod Backups/winmm.dll.v3.63.1.before_v3.63.2`), not yet tested in game.
 - v3.63.3 (2026-11-30, main rig, SH4 Refined Session 23; three sandbox workers (W2 RD3633, W3 GF3633, W1 WP3633 + HW3633) merged by the session, `staging/v3633_feedback/merge3633/`): **WP3633** the window street turns k x 47.5 deg (0x54BDAA; 0.389 at 32:9) so it never shows more than 4:3 (hidden WindowViewReach); **HW3633** the HUD Width row hidden (HudWidth 4:3, a user's value reset once, marker HudWidthV=3633); **RD3633** the Room 302 radio's stream clock advances 30 / rate a tick (0x410937; hidden StreamClockRate); **GF3633** a tester's Water Prison crash (a Randomizer-rolled ghost arrived by the game's own arrival in a room without its files: 0x45D6F6): the arrival hook refuses any ghost without its files (hidden [Gameplay] GhostArriveFiles); **SI3633** Specials -> Special Items; the Wide Art save / item box pictures redrawn; Codex: one close inspection, V3633-001 fixed (a fault in the ghost files check fails closed); out_v3633 md5 0B9993E60EA069344B20CD6F16EBB2D2; installed 2026-11-30 over v3.63.2 (staging/v3633_feedback/install_v3633.ps1; rollback `Mod Backups/winmm.dll.v3.63.2.before_v3.63.3`, the two old pictures in `Mod Backups/widescreen.before_v3.63.3`), not yet tested in game.
 - v3.64.0 (2026-12-01, main rig, SH4 Refined Session 24; seven parts (HS364, WS364, DP364, OC364, CP364, SN364, OL364) merged in that order; **not yet installed or tested in game**): the v3.63.3 feedback round and the log check. **CP364** pinned ghost copies come back pinned after a Quick Save / Load and wait while all 64 enemy records are in use (hidden PinnedCopiesLoad); story ghosts' copies really randomized. **DP364** DoF Cut-scenes blurs no Options preview (hidden DofCutDemo). **HS364** no stock exe bytes in the source or the dll (length + MD5 checks; tools\stock_copy_scan.py). **OL364** Options reorganised (new page Gameplay > Powers > Spirit Key; World / Room 302 FOV on Controls; Camera Mode; Menu Sides; Show Body; Medallion on Items; Monitor Fifth) and the Curse Meter's line says Eileen. **WS364** the sliding Options pages clipped beside black sides too (hidden BlackSidesClip). **SN364** the Sniffer Dog at 60 / 120 / 180 (0x48DA6D / 0x48D3FA / 0x48D40A / 0x48EED3 / 0x4901B0 / 0x49241C; hidden DogRate), the dog watch, a dog follower's own yaw. **OC364** the Shoulder camera passes the Water Prison's invisible outer wall in 4:1F (hidden [Camera] OpenAir). **MERGE** one MSG_V64 block (no id used); no conflict in any three-way merge.
+- v3.65.0 (2026-12-01; not yet installed or tested in game; fix rounds 1 to 3 built offline): the Randomizer round. **Item Types:** every pickup is drawn by its weight (34 entries, supplies and every weapon); Items is Off / Same World / All Worlds, Include Room, Reroll Off / By World / By Room, Roll Now, a fresh seed at every New Game, One Weapon Mode, and the weights in `[RandomizerItems]` / `[RandomizerEnemies]` / `[SupplyWeights]` with Roll Weights. **Enemy Types:** 21 weights (the six new types guarded: the story ghosts, Walter, the Wheelchair grey until checked). **Supply Weights:** 34 entries, weapons drop too; v3.64's drops are kept exactly at the defaults. **Unbreakable** (Gameplay > Combat) and **Discard Broken** (the game's "It's broken. Discard?" box). **Menus:** 38 Options pages (16 new), weight rows with one decimal and a hold repeat, action rows, grey reasons. **Fix round 1:** Andrew in room 0x28 by the game's own gate; Discard on toolbelt page 2; in All Weapons games the Subway row and Room 302's refills are never drawn; story ghosts never in rooms whose events show the real one, never two of a kind in a room, Jasper and Richard only after their deaths; a seed per save (`save\SH4Refined_seeds.dat`); the New Game seed before every early return. **Fix round 2:** the seed of each save is kept per save slot (the list's slot and bank, Quick Save's slot); Discard Broken on a stack of broken clubs takes one and the slot's count is redrawn at once.
 - v3.52.0 (2026-11-26, main rig, SH4 Refined Session 22; seven sandbox workers (W4 SH352, W7 EP352, W2 HB352, W5 TP352, W6 QL352, W3 FX352, W1 SND352) merged in that order by the merge agent, `staging/v352_feedback/merge352_tools/MERGE_NOTES.md`; md5 9AC9B22AB768C125565D24FB5D985018 (out_v352; merge D270E181, then Codex fix SND352-001; Codex APPROVED on inspection 2); **installed 2026-11-26 12:20**; **user QA 2026-11-26: items 1-5, 8-10 pass** (6 the Otherworld Lens not noticed though the log shows it drawn at 70 %; 7 the turnstile floor shadows are baked into the textures, not a real-time shadow); rollback the author's backup archive): the user's v3.51 QA (`staging/v352_feedback/USER_FEEDBACK_v351.md`). **SH352 Shadows** (D5, D8): the Darkness row runs 25 -> 100 % (Left lighter), the ini unchanged; 4:1F and cut-scene 0x43 have no real-time shadow in the game (0x55F660 sets the darkness to 0); a reason logged for every composite that is not soft. **EP352 Enemy Pursuit** (QA 2): Forgetful's victims' ghosts give up at 1200 u for 3 s, after 8 s, or 3 s out of sight; after the rest a ghost stays calm until it senses you again (Normal 2000 u, Forgetful 1200 u); dives into a wall set back, ghosts never handed to the game by the quick guard. **HB352 Enemy Health Bars** (D1, D2): only for enemies the game draws in this room; a boss's bar at any distance, at the top edge for a tall body. **TP352 Ghost Teleport** (D4): every landing proven by her body and the floor map; freed from a wall after a warp. **QL352 Quick Load from the pause** (Q2): a fade to black inside the pause, the music paused until the loaded room runs (hidden `[ExtraMenu] QuickLoadInPause`). **FX352 Screen Effects** (D3, D6, D7): Depth of Field with a close third-person camera (only Room 302's first-person view and the views of another place skip it); Bloom Off / Low / Medium / High / Ultra, migrated once; the Otherworld Lens at 70 % (hidden `LensBase`). **SND352 Sound** (Q1): Option 1 > Sound Mono / Stereo / Headphones / Surround (`[Sound] Mode`), the Sound page (Stereo Width, Room Reverb, Night Mode), a smooth pan law, the Mono fold, the Options "No" discard fixed; eleven exe sites in four groups. **Merge rule:** the Sound mode keeper waits while Quick Load from the pause holds the sound, and the music comes back through the game's own path (Night Mode and Mono still apply). Text ids: the MSG_V52 block (V52 29907, MSG_END 29971; SND352 V52 + 0 .. 18, the rest unused); exports unchanged (199).
 - v3.51.0 (2026-11-25, main rig, SH4 Refined Session 22; five sandbox workers (W5 MU351, W4 SN351, W1 TP351, W2 EP351, W3 PT351) merged in that order by the merge agent, `staging/v351_feedback/merge351_tools/MERGE_NOTES.md`; md5 F4D0E4860A15A08170F34AE5F6233BB2 (out_v351; merge 850861C1, then Codex fixes TP351-001 / PT351-001 / PT351-002); **installed 2026-11-26 00:31**; **user QA 2026-11-26: items 1-5 pass** (Forgetful victims still hard to shake: v3.52); rollback the author's backup archive): the user's v3.50 QA (`staging/v351_feedback/USER_FEEDBACK_v350.md`). **W5 MU351, the level music in the load list** (QA item 11): the Extra Menu's Storage Chest / Save Game / Load Game no longer bring the level music back (v3.32 - v3.50 called the game's "resume sound" and then its "overlay" pause: full volume for a moment, then 20 %); the pause's own silence goes on (hidden `[ExtraMenu] PauseSound`; `test/pausesound_test.c` 132 checks). **W4 SN351, the first Sniffers** (QA item 4): Subway room 2:2's three event dogs (and their copies) were no source placement; they roll once story flag 130 is set (238 sources, was 235), else stay as placed; a roll of the placement's own type rolls once more (hidden `[Randomizer] MonsterRollAgain`); the native test replays the user's 23 logged rolls exactly (`test/rzmon_sim_test.c` 1 130). **W1 TP351, Ghost Teleport and collision** (QA item 2): never behind an enemy on the other side of collision (a wall, a prop, a turnstile, a ghost in its wall): the next enemy in the cone in the open, else the warp ahead (hidden `GhostTeleportBehindCollision`; `test/gt_sim_test.c` 226). **W2 EP351, Enemy Pursuit inside the room** (QA item 9 failed: v3.50 acted only at doors): chasing monsters give up after 10 / 4 s out of their senses and go back to their own routine by the game's own AI states; victims' ghosts give up when far (2500 / 1500 for 12 / 6 s) or after a 25 / 12 s chase without touching you, then rest 8 / 15 s; one that gave up does not follow through the next door (hidden `PursuitInRoom`; `test/pursuit_room_test.c`). **W3 PT351, the tar portal** (QA item 7): Fade + Portal's portal is the game's own wall portal look (its draws 0x4868B0 / 0x486E80 from Refined's blocks after the game's pass 2, phase 0's step list entry 0x62BC98) with the ghost's own strands; the arriving ghost is held 2.5 s (40 % speed, no grab; hidden `FadeInPortalDraw` / `FadeInHold`; `test/fadein_sim_test.c` 314). **Merge:** a ghost in the tar portal's hold is not judged by Enemy Pursuit (its timers start when the hold ends; it never sets the state of, withdraws the requests of or moves a held ghost; `test/pursuit_room_test.c` TestPortalHold). Text ids: MSG_V51 = MSG_V50 + 64, MSG_END = MSG_V51 + 32 (none used). New exe site: none in code; one data site 0x62BC98 (4 bytes, byte-checked, put back on a failed write; data, so not in SH4WM_Patches, as EntityGate's 0x62BC94 / 0x62BCB0). Exports unchanged (199). No save format change. Tests: 45 native tests, logcheck_test, fontlib_test, check_exports pass; run_tests.py: the known 17 FAIL lines only.
 - v3.50.0 (2026-11-25, main rig, SH4 Refined Session 22; six sandbox workers (W2 RM350, W3 RL350, W6 R302, W1 TP350, W5 EF350, W4 FI350) merged in that order by the merge agent, `staging/v350_feedback/merge350_tools/MERGE_NOTES.md`; md5 B3185A0C0E6BB5AB22C56FD2BC535400 (out_v350; merge E9AA41AB, then Codex fixes TP350-001 / FI350-001); **installed 2026-11-25 18:28; user QA 2026-11-25: items 1-8 and 10 pass, 9 Enemy Pursuit fails (acts only at doors; fixed in v3.51)**): the user's v3.49 QA (`staging/v350_feedback/USER_FEEDBACK_v349.md`). **W2 RM350, Randomizer Monsters** (QA items 4 / 5, "Monster randomizer does not work"; queue "monsters from all worlds"): a game played from saves holds the game's own enemy record of every room the save visited, and v3.49's RZ349-SAVE-001 rule kept every placement with a record SH4 Refined had not written as placed, also a record of the stock monster (the user's log: 7 room loads, 1 of 15 placements changed); now the game's own record of the stock monster in its room is adopted (rolled like a fresh placement, deleted when the roll gives another type, Refined's from then on), records of another type Refined did not write keep RZ349-SAVE-001's protection; new value **All Worlds**; the room line counts the adopted records and why each placement kept its stock type (`test/rzmon_sim_test.c` 1 100 checks). **W3 RL350, Randomizer looks** (QA item 6 "change per room, remove the unlock limiter", item 7): **Eileen Outfit** draws among every companion outfit (no Nurse unlock) and, with Change Each Visit On, again at every room load of her world (at most two rooms in a row alike; the final fight keeps its outfit), through the outfit engine's room-load path; **Ghosts Spots** now shows: v3.49 could swap two victims, moved most 400-600 units, and the game restored a victim from its own record half the time (EnemyGhostReconcile 0x482590); now 800 + away when the room allows, never at another ghost's place, and a standing record of the victim in the room moves with it (pinned / down ones stay) (`test/rzlooks_sim_test.c` 11 101). **W6 R302, Room 302 for Henry and Eileen** (QA item 9): Options > Option 4 > Room 302 (Look Down, Look Up, Look Feel, Walk Speed), taken over from Playable Eileen's Room 302 (its look limits, exact pitch clamp and look easing: sites 0x52DF74 / 0x52DCC6 / 0x52DD14; its walk speed through Movement Speed's own Room 302 operands); inert (rows grey) while Playable Eileen has no SH4PE_Room302Yield export (v1.24.4; PE v1.25.0 accepted `staging/v350_feedback/w6_room302/R302_CONTRACT.md`); new export SH4R_Room302 (@200); seeded from SH4PlayableEileen.ini [Room302] (`test/r302_sim_test.c` 137). **W1 TP350, Ghost Teleport through walls** (QA item 2, A1-A3): the warp ahead looks along her facing and +-10 / +-20 degrees, every 40 u, past the first thing she could not walk straight to, for the nearest standable spot whose floor a route of the room reaches (a flood of the room's floor by the player's own walking rules from its doors and her standing places, built once a room visit: Subway room 2:9's whole map is 2648 cells, 3.8 ms natively); behind the enemy she faces only (inside +-35 degrees), from twice as far (5000 u); the fade-out owns the Action button (v3.49's log: 7 warps called off by an examine); a quota per refusal kind, one line per room visit (`test/gt_sim_test.c` 202). **W5 EF350, Enemies** (C1, C4, C5): Enemies Follow "Victims Only" renamed Victims; Enemy Pursuit Relentless / Normal (default) / Forgetful (enemies lose track of you: out of their senses 10 / 4 s when you leave, downed when you leave, 2 / 1 doors without catching up); followers survive saves and loads (side file save\SH4Refined_follow.dat keyed by the save's enemy block; hooks 0x4FC1A4 / 0x4FC6ED, `[Gameplay] FollowSaveFile`); a load no longer reports a follower that came in after the save as "lost between the rooms" (`test/pursuit_sim_test.c` 88). **W4 FI350, Fade In** (C2, C3): a new Enemies row, `[Gameplay] FadeIn` Off / Fade / Fade + Portal (default): every enemy actor is remembered at its first visible draw of a room visit and one that may fade is drawn by the game's own see-through enemy draw 0x45C880 instead of ModelDraw over 0.8 s (the existing 0x52AEB5 / 0x52AF95 hooks, through a wrapper `ThermDrawFi`; the shadow joins at half in; the arriving victim's placeholder -> ghost take-over keeps the fade); Fade + Portal draws a procedural crimson vortex for each ghost that arrives after the room's first 1.5 s, in the scene pass with the exact depth; never bosses, Wall Men, mm, Wheelchairs, the Patient, Walter, event spawns, dead bodies, cut-scenes or a ghost from the game's own portal (`test/fadein_sim_test.c` 243). The Enemies page: Enemy Copies, Enemies Follow, Enemy Pursuit, Enemy Health Bars, Supply Drops, Revive Enemies, Fade In, Back (8 rows); Option 4 gets the Room 302 folder row (10 rows). Text ids: MSG_V50 = MSG_RZ1 + 32, MSG_END = MSG_V50 + 64 (FI350 V50 + 8 .. 15, EF350 V50 + 16 .. 23, R302 V50 + 32 .. 61; RM350 RZ1 + 5 / + 6). New exe sites: 0x4FC1A4, 0x4FC6ED (5 bytes each, byte-checked, in SH4WM_Patches, on no Playable Eileen hook or cheat table span); R302's three only when Playable Eileen yields. New export SH4R_Room302 (ordinal 200, DATA; 199 exports). No save format change. Tests: 43 native tests, logcheck_test, fontlib_test, check_exports pass; run_tests.py: the known 17 FAIL lines only.
