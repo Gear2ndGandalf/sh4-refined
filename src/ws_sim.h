@@ -49,12 +49,25 @@
 //    street behind it are drawn as before), so the view through it is the 4:3 view at every yaw.
 //    v3.63 WP363: WindowViewPan = Stretch is the new default (winpanes_sim.h: the glass wider, one post at each screen
 //    edge at the pan ends); Full (above) is what a Stretch frame falls back to when a check fails.
+
+// v3.66 CS366 (staging/v365_next/cutscenes/DESIGN.md r1; the user's answers of 2026-12-01):
+// 6. Cut-scene View = Full Width (WS_CUT_FILL, ini word FullWidth): No Bars' crop with f = 0 for every scene: the 4:3
+//    frame's width always spans the screen (zoom 1, no pillars), the height shown is G of the 4:3 height, centred on the
+//    vanilla picture's centre as far as the frame allows (top / bottom cut at 21:9 / 32:9). The old word "Fill" stays
+//    No Bars (v3.61's first build wrote it).
+// 7. The peep records' lead-in scenes (d_050 = scene 0x32 of the door viewer 0x61B6B8, d_055 = scene 0x37 of Eileen's
+//    hole 0x61B86C) are story scenes, not mask views: WsPeepLeadIn. The mask views (0x4B / 0x65) stay views.
+// 8. Room 302's window story looks (the look-out record with [0x10A5850] set) draw no cinema bars at a wide shape
+//    unless Black Bars: WsWinStoryBarsOff.
+// 9. The memory flashes (scenes 0x16 / 0x17 / 0x18, the full-canvas demo022_flash sprite drawn from 0x507CF4) are
+//    drawn at the cut-scene picture's own scale: WsFlashRoute / WsFlashRect.
 #ifndef WS_SIM_H
 #define WS_SIM_H
 
 // ---------------------------------------------------------------- 1. the ini values and the cut-scene camera
-enum { WS_CUT_WIDE = 0, WS_CUT_VANILLA = 1, WS_CUT_N = 2 };  // the row's values (row order: Vanilla Frame first)
-static const char *const kWsCutIni[WS_CUT_N] = { "Wide", "Vanilla" };  // the ini words ([Window] CutsceneView)
+// the row's values (row order: No Bars, Black Bars, Full Width); v3.66 CS366: + WS_CUT_FILL
+enum { WS_CUT_WIDE = 0, WS_CUT_VANILLA = 1, WS_CUT_FILL = 2, WS_CUT_N = 3 };
+static const char *const kWsCutIni[WS_CUT_N] = { "Wide", "Vanilla", "FullWidth" };  // the ini words ([Window] CutsceneView)  // v3.66 CS366: + FullWidth
 enum { WS_NOBARS_PILLARS = 0, WS_NOBARS_FILL = 1, WS_NOBARS_N = 2 };  // a scene without bars (hidden [Window] CutsceneNoBars)
 static const char *const kWsNoBarsIni[WS_NOBARS_N] = { "Pillars", "Fill" };
 
@@ -72,9 +85,11 @@ static int WsSame(const char *a, const char *b)  // case-blind, leading / traili
 }
 // [Window] CutsceneView: Vanilla / Wide (the row's words), also 1 / 0, the screen words and the first build's Fill;
 // empty = the default (Vanilla). *known = 0 for any other text (read as Vanilla).
+// v3.66 CS366: FullWidth / Full Width = WS_CUT_FILL (Fill and Fill Screen stay Vanilla: old inis keep No Bars)
 static int WsCutParse(const char *s, int *known)
 {
     *known = 1;
+    if (s && (WsSame(s, "FullWidth") || WsSame(s, "Full Width"))) return WS_CUT_FILL;  // v3.66 CS366
     if (!s || !*s || WsSame(s, "Vanilla") || WsSame(s, "Vanilla Frame") || WsSame(s, "1") || WsSame(s, "On") ||
         WsSame(s, "Fill") || WsSame(s, "Fill Screen") || WsSame(s, "No Bars"))  // v3.62 WS362: + the new screen word
         return WS_CUT_VANILLA;
@@ -126,12 +141,15 @@ typedef struct {
 
 // The cut-scene camera of this frame. shape = G; mode = WS_CUT_*; scene = 1 in a story cut-scene's camera frame (not
 // Room 302's window / peephole views, not play); f / c = WsVanillaPicture.
+// v3.66 CS366: Full Width (WS_CUT_FILL) is the same crop with f = 0 (zoom 1: the 4:3 width over the whole screen, no
+// pillars), centred on c (the vanilla picture's centre) as far as the frame allows.
 static void WsCutFrame(float shape, int mode, int scene, float f, float c, WsCut *o)
 {
     float h, lim;
     if (!(shape > 0.05f && shape <= 4.0f)) shape = 1.0f;  // (a bad size: the stock 4:3 zoom)
     o->zoom = shape, o->shift = 0.0f, o->frustum = 1.0f, o->pillar = 0.0f, o->crop = 0;
-    if (mode != WS_CUT_VANILLA || !scene || !(shape < 0.999f)) return;  // play, a view, 4:3, Wide + Bars: Hor+ as before
+    if ((mode != WS_CUT_VANILLA && mode != WS_CUT_FILL) || !scene || !(shape < 0.999f)) return;  // play, a view, 4:3, Black Bars: Hor+ as before  // v3.66 CS366: + FILL
+    if (mode == WS_CUT_FILL) f = 0.0f;  // v3.66 CS366: Full Width fills the width in every scene
     o->crop = 1;
     o->zoom = f > 0.0f && shape / f < 1.0f ? shape / f : 1.0f;      // z = min(1, G / f)
     h = shape / o->zoom;                                             // the height shown, of the 4:3 height (>= f)
@@ -444,6 +462,90 @@ static int WsLookExtend(int w, float S, float yaw, WsTile *t, int tmax, int *cov
         *covR = w - ib;
     }
     return n;
+}
+
+// ---------------------------------------------------------------- 6 .. 9. v3.66 CS366: Full Width, lead-ins, window story looks, flashes
+// 7. 1: this peep record runs its lead-in scene (a story scene: the user's Cut-scene View applies). rec = FovViewNow's
+//    record, scene = gCutscene.id. The door viewer 0x61B6B8 plays 0x32 (d_050) before its mask view 0x4B; Eileen's hole
+//    0x61B86C plays 0x37 (d_055) before 0x65 (ev_4d7420.c:225-294, ev_4d8390.c:390-486; pushes at 0x4D7776 / 0x4D8B6A).
+static int WsPeepLeadIn(unsigned rec, unsigned scene)
+{
+    return (rec == 0x61B6B8u && scene == 0x32u) || (rec == 0x61B86Cu && scene == 0x37u);
+}
+
+// 8. 1: the cinema bars are left out in this frame of Room 302's window look-out. window = the frame is the look-out
+//    (CR_WINDOW), story = a story look runs ([0x10A5850]: only story looks set [0xFD5C60], so only they draw bars),
+//    shape = G, mode = Cut-scene View, lookOk = the wide look-out is in, barsOff = hidden [Window] CutsceneWindowBars=Off.
+//    4:3 and Black Bars keep the game's bars.
+static int WsWinStoryBarsOff(int window, int story, float shape, int mode, int lookOk, int barsOff)
+{
+    return window && story && shape > 0.05f && shape < 0.999f && mode != WS_CUT_WIDE && mode >= 0 && mode < WS_CUT_N &&
+           lookOk && barsOff;
+}
+// hidden [Window] CutsceneWindowBars: Off (default: no bars in a story look) / Game (the game's bars); *known as above
+static int WsWinBarsParse(const char *s, int *known)
+{
+    *known = 1;
+    if (!s || !*s || WsSame(s, "Off") || WsSame(s, "0")) return 1;
+    if (WsSame(s, "Game") || WsSame(s, "On") || WsSame(s, "1")) return 0;
+    *known = 0;
+    return 1;
+}
+
+// 9. The memory flash (one textured sprite over the whole 512 x 448 canvas, drawn in Menus43's interface set: the screen
+//    spans canvas x 256 -+ 256 S and canvas y 0 .. 448). Its route for one draw:
+enum { WS_FLASH_STOCK = 0, WS_FLASH_ZOOM = 1, WS_FLASH_ART = 2 };
+// hidden [Window] CutsceneFlash: Zoom (default, 1) / Off (0); *known as above
+static int WsFlashParse(const char *s, int *known)
+{
+    *known = 1;
+    if (!s || !*s || WsSame(s, "Zoom") || WsSame(s, "On") || WsSame(s, "1")) return 1;
+    if (WsSame(s, "Off") || WsSame(s, "0")) return 0;
+    *known = 0;
+    return 1;
+}
+// S = the squeeze (g_scale2d), mode = Cut-scene View, crop = this frame is a cut-scene crop, flashIni = CutsceneFlash,
+// artAllowed = a Wide Art flash may draw (0 in v3.66: ART is decided before the zoom and never with it; Black Bars only)
+static int WsFlashRoute(float S, int mode, int crop, int flashIni, int artAllowed)
+{
+    if (!(S > 1.001f && S < 16.0f) || !flashIni || mode < 0 || mode >= WS_CUT_N) return WS_FLASH_STOCK;
+    if (artAllowed && mode == WS_CUT_WIDE && !crop) return WS_FLASH_ART;
+    return WS_FLASH_ZOOM;
+}
+// The zoomed rect (canvas units: x, y, w, h). In a crop (No Bars / Full Width) the flash takes the 3D picture's own
+// scale: the 4:3 frame's row r lands on screen row 224 (1 + shift) + (r - 224) k with k = zoom S (WsCutShows' mapping),
+// and its width spans 512 k canvas units about 256; outside a crop (Black Bars: Hor+, the game's bars drawn after it)
+// k = S, centred: the width filled. One k for x and y (no stretch), 1 <= k <= S. 0 = no rect (the stock draw).
+// v3.66 FIX1B R1 (MODES_CUTSCENES_AUDIT_366 R1): the shift is held to |shift| <= k - 1 instead of refused at |shift| >= 1.
+// k - 1 is exactly the shift at which the 4:3 frame's top / bottom row reaches the screen's top / bottom row (rect top
+// 224 (1 + shift - k) <= 0 and bottom 224 (1 + shift + k) >= 448), and WsCutFrame never shifts further (|c| <= 1 - h, so
+// |shift| = |c| / h <= 1 / h - 1 = k - 1): for its frames the hold changes nothing (up to float rounding), so No Bars,
+// Black Bars and 4:3 keep their numbers. v3.66 refused |shift| >= 1, which Full Width reaches wider than 2.67:1 (h = G
+// <= 0.5: 32:9) with a vanilla picture centred 0.375 or more off the middle: that flash fell back to the stock 4:3 box.
+// Only a NaN / infinite zoom, shift or S is refused now.
+static int WsFlashRect(float S, int crop, float zoom, float shift, float *out)
+{
+    float k, cy, lim;
+    if (!out || !(S > 1.001f && S < 16.0f)) return 0;
+    if (crop) {
+        if (!(zoom > 0.0f && zoom <= 1.0001f) || !(shift >= -1.0e6f && shift <= 1.0e6f)) return 0;  // (NaN, inf too)  // v3.66 FIX1B R1: was |shift| < 1
+        k = zoom * S;
+    } else {
+        k = S;
+        shift = 0.0f;
+    }
+    if (k > S) k = S;
+    if (!(k >= 0.999f)) return 0;  // (never smaller than the stock canvas)
+    lim = k - 1.0f;                // v3.66 FIX1B R1: the frame's rows always cover the screen's rows
+    if (lim < 0.0f) lim = 0.0f;
+    if (shift > lim) shift = lim;
+    if (shift < -lim) shift = -lim;
+    cy = 224.0f * (1.0f + shift);
+    out[0] = 256.0f - 256.0f * k;
+    out[1] = cy - 224.0f * k;
+    out[2] = 512.0f * k;
+    out[3] = 448.0f * k;
+    return 1;
 }
 
 #endif

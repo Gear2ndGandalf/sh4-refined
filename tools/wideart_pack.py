@@ -3,6 +3,7 @@ its rules: src/wideart_sim.h).
 
   py -3.10 tools/wideart_pack.py make KEY PICTURE OUTDIR --data DATADIR [--name NAME] [--work] [--x0 N]
   py -3.10 tools/wideart_pack.py check OUTDIR --data DATADIR
+  py -3.10 tools/wideart_pack.py selftest
 
 make   PICTURE is the wide picture in the game's texel shape: art_w x rows (RGB or RGBA), the original's 512 columns at
        x0 = (art_w - 512) // 2 (or --x0), byte-identical to the original (alpha too when the PNG has alpha): the
@@ -10,14 +11,18 @@ make   PICTURE is the wide picture in the game's texel shape: art_w x rows (RGB 
        (any size; e.g. wide_work_2302_302.png, 2048 x 576): it is resized to ceil(ratio * 384) x 448 (LANCZOS) and the
        original pasted over its centre, exactly as batch.py's game_shape does.
        The original is found by KEY (the first 16 hex digits of the MD5 of its level 0, as [Textures] Pack keys
-       textures) in DATADIR's banks (snap_*.bin first, then every *.bin); it must be A8R8G8B8.
+       textures) in DATADIR's banks (snap_*.bin first, then every *.bin); A8R8G8B8, or (v3.66 WP366) DXT1 / DXT3 /
+       DXT5 up to 1024 x 1024, decoded by the loader's rules (dxt_decode = wideart_sim.h WartDxtDecode). A DXT
+       picture whose centre came from another decoder (at most DXT_PASTE_TOL off per channel) gets the loader's decode
+       pasted there, so the loader's exact centre check passes.
        Checks: the centre is the original (else refused); the art is wider than 512 and at most 4096; rows <= the
        original's height; the art covers the screen at 32:9 on both sides (warned when not).
        Writes OUTDIR/KEY.dds (art_w x orig_h, A8R8G8B8, one level: rows < rows from the picture with the original's
        columns in the centre; rows >= rows: the original's rows in the centre and its edge texel beside them) and adds
        or replaces KEY's line in OUTDIR/manifest.tsv (made with its "format<TAB>1" and header lines when missing).
 check  Every line of OUTDIR/manifest.tsv: its file exists, parses, has the manifest's size and its centre is the
-       original byte for byte (the loader's own rule, WaCheckArt). Exit 1 when one fails.
+       original byte for byte (the loader's own rule, WartCheckArt; a DXT original decoded). Exit 1 when one fails.
+selftest  (v3.66 WP366) The DXT golden vectors: the same blocks and bytes as test/wideart_sim_test.c.
 Never write into the game folder with it: make the pack in a staging folder; the package copies it."""
 import argparse, glob, hashlib, math, os, struct, sys
 import numpy as np
@@ -87,6 +92,119 @@ def find_original(key, datadir):
 
 def argb_to_rgba(l0, w, h):
     return np.frombuffer(l0, np.uint8, w * h * 4).reshape(h, w, 4)[:, :, [2, 1, 0, 3]].copy()
+
+
+# ---------------------------------------------------------------- v3.66 WP366: DXT originals (wideart_sim.h WartDxtDecode)
+# The same rules as the loader, written once in each language and held together by the golden vectors below (the C test
+# test/wideart_sim_test.c checks the same bytes): 565 -> 888 by bit replication; colours 2 / 3 = (2a + b + 1) // 3,
+# (a + 2b + 1) // 3; DXT1 with c0 <= c1: (a + b) // 2 and transparent black; DXT3 / DXT5 colour blocks always four
+# colours; DXT3 alpha x 17; DXT5 alpha ((7 - i) a0 + i a1 + 3) // 7 (a0 > a1) or ((5 - i) a0 + i a1 + 2) // 5 with 0 / 255.
+DXT1, DXT3, DXT5 = 0x31545844, 0x33545844, 0x35545844
+DXT_MAX = 1024  # WART_DXT_MAX
+DXT_PASTE_TOL = 4  # make: a centre decoded by another DXT decoder within this (per channel) gets the loader's decode
+
+
+def dxt_need(fmt, w, h):
+    """level 0's bytes of a DXT picture (None when the format or size is refused, as WartDxtDecode)."""
+    if fmt not in (DXT1, DXT3, DXT5) or not (4 <= w <= DXT_MAX and 4 <= h <= DXT_MAX):
+        return None
+    return ((w + 3) // 4) * ((h + 3) // 4) * (8 if fmt == DXT1 else 16)
+
+
+def _expand565(c):
+    r, g, b = (c >> 11) & 31, (c >> 5) & 63, c & 31
+    return np.stack([(r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)], -1).astype(np.int32)
+
+
+def dxt_decode(fmt, l0, w, h):
+    """level 0 of a DXT1 / DXT3 / DXT5 picture -> h x w x 4 RGBA (uint8). Raises ValueError as the loader refuses."""
+    need = dxt_need(fmt, w, h)
+    if need is None:
+        raise ValueError('DXT format %08X %dx%d is not decoded (DXT1 / 3 / 5, 4 .. %d)' % (fmt, w, h, DXT_MAX))
+    if len(l0) != need:
+        raise ValueError('level 0 is %d bytes, not %d' % (len(l0), need))
+    bw, bh = (w + 3) // 4, (h + 3) // 4
+    bs = 8 if fmt == DXT1 else 16
+    blk = np.frombuffer(bytes(l0), np.uint8).reshape(bh * bw, bs)
+    col = blk[:, bs - 8:]
+    c0 = col[:, 0].astype(np.int32) | col[:, 1].astype(np.int32) << 8
+    c1 = col[:, 2].astype(np.int32) | col[:, 3].astype(np.int32) << 8
+    idx = (col[:, 4].astype(np.uint32) | col[:, 5].astype(np.uint32) << 8 | col[:, 6].astype(np.uint32) << 16 |
+           col[:, 7].astype(np.uint32) << 24)
+    a, b = _expand565(c0), _expand565(c1)
+    pal = np.zeros((len(blk), 4, 4), np.int32)
+    pal[:, 0, :3], pal[:, 1, :3] = a, b
+    pal[:, :, 3] = 255
+    four = (c0 > c1) if fmt == DXT1 else np.ones(len(blk), bool)
+    pal[:, 2, :3] = np.where(four[:, None], (2 * a + b + 1) // 3, (a + b) // 2)
+    pal[:, 3, :3] = np.where(four[:, None], (a + 2 * b + 1) // 3, 0)
+    pal[:, 3, 3] = np.where(four, 255, 0)
+    sel = ((idx[:, None] >> (2 * np.arange(16, dtype=np.uint32))) & 3).astype(np.int64)  # texel i of 16: bits 2i
+    rgba = np.take_along_axis(pal, sel[:, :, None].repeat(4, 2), 1)  # (blocks, 16, 4)
+    if fmt == DXT3:
+        ab = blk[:, :8]
+        nib = np.stack([ab & 15, ab >> 4], -1).reshape(len(blk), 16).astype(np.int32)
+        rgba[:, :, 3] = nib * 17
+    elif fmt == DXT5:
+        a0, a1 = blk[:, 0].astype(np.int32), blk[:, 1].astype(np.int32)
+        bits = np.zeros(len(blk), np.uint64)
+        for k in range(6):
+            bits |= blk[:, 2 + k].astype(np.uint64) << np.uint64(8 * k)
+        ai = ((bits[:, None] >> (np.uint64(3) * np.arange(16, dtype=np.uint64))) & np.uint64(7)).astype(np.int64)
+        apal = np.zeros((len(blk), 8), np.int32)
+        apal[:, 0], apal[:, 1] = a0, a1
+        eight = a0 > a1
+        for i in range(1, 7):
+            apal[:, i + 1] = np.where(eight, ((7 - i) * a0 + i * a1 + 3) // 7, apal[:, i + 1])
+        for i in range(1, 5):
+            apal[:, i + 1] = np.where(eight, apal[:, i + 1], ((5 - i) * a0 + i * a1 + 2) // 5)
+        apal[:, 6] = np.where(eight, apal[:, 6], 0)
+        apal[:, 7] = np.where(eight, apal[:, 7], 255)
+        rgba[:, :, 3] = np.take_along_axis(apal, ai, 1)
+    img = rgba.reshape(bh, bw, 4, 4, 4).transpose(0, 2, 1, 3, 4).reshape(bh * 4, bw * 4, 4)
+    return np.ascontiguousarray(img[:h, :w]).astype(np.uint8)
+
+
+def original_rgba(o):
+    """the original's level 0 as RGBA (A8R8G8B8 as stored, DXT decoded by the loader's rules)."""
+    ow, oh, ofmt, l0 = o[0], o[1], o[2], o[3]
+    if ofmt == ARGB:
+        return argb_to_rgba(l0, ow, oh)
+    if ofmt in (DXT1, DXT3, DXT5):
+        return dxt_decode(ofmt, l0, ow, oh)
+    raise ValueError('format %08X is not A8R8G8B8 or DXT1 / 3 / 5' % ofmt)
+
+
+# The golden vectors (one block of each kind, both orders; texel indices 0..3 in a pattern): the same bytes and results
+# are in test/wideart_sim_test.c (TestDxtGolden). Each: (fmt, block bytes, the 16 texels' BGRA as one hex string).
+GOLDEN = [
+    # DXT1 red / blue, c0 > c1: four colours; rows 0,1,2,3 / 3,2,1,0
+    (DXT1, '00f81f00e41be41b', '0000ffff ff0000ff 5500aaff aa0055ff aa0055ff 5500aaff ff0000ff 0000ffff '
+                               '0000ffff ff0000ff 5500aaff aa0055ff aa0055ff 5500aaff ff0000ff 0000ffff'),
+    # DXT1 blue / red, c0 <= c1: the half colour and transparent black
+    (DXT1, '1f0000f8e4e4e4e4', ' '.join(['ff0000ff 0000ffff 7f007fff 00000000'] * 4)),
+    # DXT1 0x8410 / black: the bit replication (r5 16 -> 132, g6 32 -> 130) and the thirds' rounding
+    (DXT1, '10840000e4e4e4e4', ' '.join(['848284ff 000000ff 585758ff 2c2b2cff'] * 4)),
+    # DXT3: alpha nibbles 0..15 (x 17), the colour block blue / red always four colours
+    (DXT3, '1032547698badcfe1f0000f8e4e4e4e4', 'ff000000 0000ff11 aa005522 5500aa33 ff000044 0000ff55 aa005566 5500aa77 '
+                                               'ff000088 0000ff99 aa0055aa 5500aabb ff0000cc 0000ffdd aa0055ee 5500aaff'),
+    # DXT5 a0 255 > a1 0: the eight-value alpha, codes 0..7 twice
+    (DXT5, 'ff0088c6fa88c6fa00f81f00e4e4e4e4', '0000ffff ff000000 5500aadb aa0055b6 0000ff92 ff00006d 5500aa49 aa005524 '
+                                               '0000ffff ff000000 5500aadb aa0055b6 0000ff92 ff00006d 5500aa49 aa005524'),
+    # DXT5 a0 16 <= a1 240: the six-value alpha with 0 / 255; green / white (c0 < c1) still four colours
+    (DXT5, '10f088c6fa88c6fae007ffff1b1b1b1b', 'aaffaa10 55ff55f0 ffffff3d 00ff006a aaffaa96 55ff55c3 ffffff00 00ff00ff '
+                                               'aaffaa10 55ff55f0 ffffff3d 00ff006a aaffaa96 55ff55c3 ffffff00 00ff00ff'),
+]
+
+
+def golden_check():
+    """the converter's self-test: each golden block decodes to the BGRA bytes the C test expects. Exit on a mismatch."""
+    for fmt, blk, want in GOLDEN:
+        img = dxt_decode(fmt, bytes.fromhex(blk), 4, 4)
+        got = ' '.join(bytes(px[[2, 1, 0, 3]].tolist()).hex() for px in img.reshape(16, 4))
+        if got != want:
+            raise SystemExit('golden %08X %s:\n got  %s\n want %s' % (fmt, blk, got, want))
+    return len(GOLDEN)
 
 
 # ---------------------------------------------------------------- DDS (legacy header, 32-bit BGRA, one level)
@@ -165,9 +283,11 @@ def cmd_make(a):
     if not o:
         sys.exit('no texture with the key %s in %s' % (key, a.data))
     ow, oh, ofmt, l0, where = o
-    if ofmt != ARGB:
-        sys.exit('%s (%s) is not A8R8G8B8 (format %d): not supported' % (key, where, ofmt))
-    orig = argb_to_rgba(l0, ow, oh)
+    try:
+        orig = original_rgba(o)  # v3.66 WP366: DXT1 / 3 / 5 decoded by the loader's rules
+    except ValueError as e:
+        sys.exit('%s (%s): %s: not supported' % (key, where, e))
+    dxt = ofmt != ARGB
     pic = Image.open(a.picture)
     if a.work:
         art = game_shape(pic, orig)
@@ -185,6 +305,15 @@ def cmd_make(a):
     centre = art[:, x0:x0 + ow]
     has_alpha = a.work or pic.mode in ('RGBA', 'LA')
     ch = 4 if has_alpha else 3
+    if dxt:  # v3.66 WP366: another decoder's centre (within DXT_PASTE_TOL) is replaced by the loader's own decode
+        dev = np.abs(centre[..., :ch].astype(int) - orig[:rows, :, :ch].astype(int))
+        if dev.size and dev.max() <= DXT_PASTE_TOL:
+            if dev.max():
+                print('note: the centre was decoded by another DXT decoder (%d pixels differ by at most %d): the '
+                      'loader\'s decode is pasted there' % (int(np.any(dev > 0, axis=2).sum()), int(dev.max())))
+            art = art.copy()
+            art[:, x0:x0 + ow, :ch] = orig[:rows, :, :ch]
+            centre = art[:, x0:x0 + ow]
     diff = np.argwhere(np.any(centre[..., :ch] != orig[:rows, :, :ch], axis=2))
     if len(diff):
         y, x = diff[0]
@@ -207,8 +336,8 @@ def cmd_make(a):
     mrows[key] = [key, a.name or where.replace('.bin', ''), aw, x0, ow, rows, ow, oh]
     write_manifest(man, mrows, order)
     s = aw / ow  # the widest shape it covers: S = art_w / 512 (each side (S - 1) * 256 texels)
-    print('wrote %s: %dx%d A8R8G8B8 (%d bytes), centre at %d (the original %s %dx%d), rows %d; covers up to S %.3f (%.2f:9)%s'
-          % (dds, aw, oh, os.path.getsize(dds), x0, where, ow, oh, rows, min(2 * x0, 2 * (aw - x0 - ow)) / ow + 1,
+    print('wrote %s: %dx%d A8R8G8B8 (%d bytes), centre at %d (the original %s %dx%d %s), rows %d; covers up to S %.3f (%.2f:9)%s'
+          % (dds, aw, oh, os.path.getsize(dds), x0, where, ow, oh, 'A8R8G8B8' if not dxt else 'DXT%c' % (ofmt >> 24), rows, min(2 * x0, 2 * (aw - x0 - ow)) / ow + 1,
              (min(2 * x0, 2 * (aw - x0 - ow)) / ow + 1) * 12, '' if min(x0, aw - x0 - ow) >= 427 else
              '  WARNING: narrower than 32:9 (427 texels a side): black at the widest shapes'))
     print('manifest: %s (%d picture(s))' % (man, len(order)))
@@ -226,11 +355,12 @@ def cmd_check(a):
             o = find_original(k, a.data)
             if not o:
                 raise ValueError('no original with this key in the data folder')
-            if (w, h) != (aw, oh) or (o[0], o[1]) != (ow, oh) or cw != ow or not (1 <= r <= oh) or o[2] != ARGB:
+            if (w, h) != (aw, oh) or (o[0], o[1]) != (ow, oh) or cw != ow or not (1 <= r <= oh):
                 raise ValueError('size: file %dx%d, manifest %dx%d, original %dx%d' % (w, h, aw, oh, o[0], o[1]))
-            if not np.array_equal(art[:, x0:x0 + ow], argb_to_rgba(o[3], ow, oh)):
+            if not np.array_equal(art[:, x0:x0 + ow], original_rgba(o)):  # v3.66 WP366: DXT decoded (the loader's rule)
                 raise ValueError('its centre is not the original')
-            print('ok   %s %-14s %dx%d, centre at %d (%s)' % (k, p[1], w, h, x0, o[4]))
+            print('ok   %s %-14s %dx%d, centre at %d (%s, %s)' % (k, p[1], w, h, x0, o[4],
+                                                               'A8R8G8B8' if o[2] == ARGB else 'DXT%c' % (o[2] >> 24)))
         except (OSError, ValueError) as e:
             bad += 1
             print('BAD  %s %-14s %s' % (k, p[1] if len(p) > 1 else '?', e))
@@ -252,7 +382,11 @@ def main():
     c = sp.add_parser('check')
     c.add_argument('outdir')
     c.add_argument('--data', required=True)
+    sp.add_parser('selftest', help='v3.66 WP366: the DXT golden vectors (the same as test/wideart_sim_test.c)')
     a = ap.parse_args()
+    if a.cmd == 'selftest':
+        print('selftest: %d DXT golden block(s) decode as the C loader does' % golden_check())
+        return 0
     if a.cmd == 'make':
         cmd_make(a)
         return 0

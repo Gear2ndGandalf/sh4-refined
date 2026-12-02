@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
+#include <stdlib.h>  // v3.66 WP366: abs
 #include "../src/views_sim.h"
 
 static int g_fail, g_n;
@@ -329,8 +330,168 @@ static void TestCover(void)
     }
 }
 
+// ---------------------------------------------------------------- v3.66 WP366 (PP365): the Water Prison peep's mask rects
+// The mask sprite as 0x4E8A90 builds it (w = (512 + 96) x 0.8928572, h = 448 + 96, pivot at its centre, scale 1.4) and
+// as 0x4E8950 places it (centred on the look target: here the canvas centre moved by mx / my units). Its span is computed
+// the GPU's way (GS units 1792 + x / 1824 + y through the interface set's c2 / c3 and the alignment), independently of
+// VwMaskSpan, then the backend offset e (the sprite's) and eq (the rects', within 0.5 px of e).
+typedef struct { long cases, gaps, intoHole, badCount; int gw, gh; float gx, gy; } MaskTally;
+
+static void MaskSprite(float mx, float my, float *x0, float *x1, float *y0, float *y1)
+{
+    const float sw = (512.0f + 96.0f) * 0.8928572f, sh = 448.0f + 96.0f;
+    const int pvx = (int)(sw * 0.5f), pvy = (int)(sh * 0.5f);
+    *x0 = 256.0f + mx - (float)pvx * 1.4f;
+    *x1 = *x0 + sw * 1.4f;
+    *y0 = 224.0f + my - (float)pvy * 1.4f;
+    *y1 = *y0 + sh * 1.4f;
+}
+
+// the sprite's D3D9 screen span (pixel i centred on x = i), as the GPU computes it
+static void MaskGpuSpan(int w, int h, int align, float x0, float x1, float y0, float y1, double d[4])
+{
+    const float S = (3.0f * (float)w) / (4.0f * (float)h), c2 = 0.00390625f / S, c3 = c2 * -2048.0f;
+    const float cy2 = -0.004464286f, cy3 = cy2 * -2048.0f;
+    float dx = 0.0f, dy = 0.0f;
+    if (align) VwAlignNdc(w, h, &dx, &dy);
+    d[0] = (double)(((1792.0f + x0) * c2 + (c3 + dx) + 1.0f) * 0.5f * (float)w);
+    d[1] = (double)(((1792.0f + x1) * c2 + (c3 + dx) + 1.0f) * 0.5f * (float)w);
+    d[2] = (double)((1.0f - ((1824.0f + y0) * cy2 + (cy3 + dy))) * 0.5f * (float)h);
+    d[3] = (double)((1.0f - ((1824.0f + y1) * cy2 + (cy3 + dy))) * 0.5f * (float)h);
+}
+
+static void MeasureMask(int w, int h, float mx, float my, int align, MaskTally *t)
+{
+    const float S = (3.0f * (float)w) / (4.0f * (float)h);
+    float x0, x1, y0, y1;
+    double g[4];
+    VwIRect r[4];
+    int n, a, b, k;
+    MaskSprite(mx, my, &x0, &x1, &y0, &y1);
+    n = VwMaskRects(w, h, S, align ? 0.0f : 0.5f, x0, x1, y0, y1, r);
+    if (n < 0 || n > 4) {
+        ++t->badCount;
+        return;
+    }
+    MaskGpuSpan(w, h, align, x0, x1, y0, y1, g);
+    for (a = 0; a < NE; ++a)
+        for (b = 0; b < NE; ++b) {
+            int sf, se, tf, te, cf, ce, rf, re;  // the sprite's columns / rows; the columns and rows the rects leave open
+            const double bx = (g[1] - g[0]) * VW_MASK_BORDER, by = (g[3] - g[2]) * VW_MASK_BORDER;
+            if (fabs((double)kE[a] - (double)kE[b]) >= 0.5) continue;
+            ++t->cases;
+            Span(g[0] + kE[a], g[1] + kE[a], &sf, &se);
+            Span(g[2] + kE[a], g[3] + kE[a], &tf, &te);
+            cf = 0, ce = w, rf = 0, re = h;  // the open area [cf, ce) x [rf, re): what no rect covers
+            for (k = 0; k < n; ++k) {
+                int xf, xe, yf, ye;
+                Span(r[k].x0 - 0.5 + kE[b], r[k].x1 - 0.5 + kE[b], &xf, &xe);
+                Span(r[k].y0 - 0.5 + kE[b], r[k].y1 - 0.5 + kE[b], &yf, &ye);
+                if (yf <= 0 && ye >= h) {  // a full-height rect: left or right
+                    if (xf <= 0 && xe > cf) cf = xe;
+                    if (xe >= w && xf < ce) ce = xf;
+                } else if (xf <= 0 && xe >= w) {  // a full-width rect: top or bottom
+                    if (yf <= 0 && ye > rf) rf = ye;
+                    if (ye >= h && yf < re) re = yf;
+                } else
+                    ++t->badCount;  // a rect that does not reach past two opposite screen edges
+                // no rect pixel inside the mask's see-through area (alpha < 255: inside the opaque border)
+                {
+                    const double hx0 = g[0] + kE[a] + bx, hx1 = g[1] + kE[a] - bx, hy0 = g[2] + kE[a] + by, hy1 = g[3] + kE[a] - by;
+                    int i0 = xf > (int)ceil(hx0) ? xf : (int)ceil(hx0), i1 = xe < (int)ceil(hx1) ? xe : (int)ceil(hx1);
+                    int j0 = yf > (int)ceil(hy0) ? yf : (int)ceil(hy0), j1 = ye < (int)ceil(hy1) ? ye : (int)ceil(hy1);
+                    if (i0 < 0) i0 = 0;
+                    if (j0 < 0) j0 = 0;
+                    if (i1 > w) i1 = w;
+                    if (j1 > h) j1 = h;
+                    if (i0 < i1 && j0 < j1) ++t->intoHole;
+                }
+            }
+            // every pixel of the open area must be the sprite's
+            if (cf < ce && rf < re && (cf < sf || ce > se || rf < tf || re > te)) {
+                if (!t->gaps) t->gw = w, t->gh = h, t->gx = mx, t->gy = my;
+                ++t->gaps;
+            }
+        }
+}
+
+static void TestMask(void)
+{
+    static const float kMove[][2] = { { 0, 0 }, { 200, 0 }, { -200, 0 }, { 0, 157 }, { 0, -157 }, { 200, 157 }, { -200, -157 } };
+    MaskTally all = { 0 }, unal = { 0 };
+    VwIRect r[4];
+    int h, w, m, n, l, rt, t, b;
+    long sizes = 0;
+    char msg[240];
+    for (h = 240; h <= 2400; ++h) {
+        int k;
+        for (k = 0; k < 48; ++k) {  // just wider than 4:3 .. 32:9 in 48 steps (16:10, 16:9, 21:9, 64:27 exactly below)
+            w = (4 * h) / 3 + 1 + (int)((long long)(32 * h / 9 - (4 * h) / 3 - 1) * k / 47);
+            ++sizes;
+            for (m = 0; m < (int)(sizeof kMove / sizeof kMove[0]); ++m) {
+                MeasureMask(w, h, kMove[m][0], kMove[m][1], 1, &all);
+                if (!(h % 16)) MeasureMask(w, h, kMove[m][0], kMove[m][1], 0, &unal);
+            }
+        }
+        {
+            static const int kAsp[][2] = { { 16, 10 }, { 16, 9 }, { 21, 9 }, { 64, 27 } };
+            int a;
+            for (a = 0; a < 4; ++a) {
+                w = h * kAsp[a][0] / kAsp[a][1];
+                ++sizes;
+                for (m = 0; m < (int)(sizeof kMove / sizeof kMove[0]); ++m) MeasureMask(w, h, kMove[m][0], kMove[m][1], 1, &all);
+            }
+        }
+    }
+    printf("peep mask: %ld sizes (240..2400 lines, 4:3..32:9) x %d positions, %ld cases with backend offsets: %ld gap(s), "
+           "%ld rect(s) into the hole, %ld bad; PixelAlign2D=0 (every 16th line): %ld gap(s), %ld into the hole\n", sizes,
+           (int)(sizeof kMove / sizeof kMove[0]), all.cases, all.gaps, all.intoHole, all.badCount, unal.gaps, unal.intoHole);
+    if (all.gaps) printf("  first gap at %dx%d, moved %g, %g\n", all.gw, all.gh, all.gx, all.gy);
+    Check(all.cases > 1000000 && all.gaps == 0 && all.badCount == 0,
+          "peep mask: the rects and the mask sprite cover every pixel at every size, position and backend offset");
+    Check(all.intoHole == 0, "peep mask: no rect pixel inside the mask's see-through area (its 31-texel opaque border takes the overlap)");
+    Check(unal.cases > 0 && unal.gaps == 0 && unal.intoHole == 0 && unal.badCount == 0, "peep mask: the same with PixelAlign2D=0");
+    {  // the named shapes, centred: 16:9 needs no black of ours; 21:9 / 32:9 left and right only; 4:3 none
+        float x0, x1, y0, y1;
+        MaskSprite(0, 0, &x0, &x1, &y0, &y1);
+        n = VwMaskRects(1920, 1080, 1920.0f * 3 / (1080.0f * 4), 0.0f, x0, x1, y0, y1, r);
+        Check(n == 0, "1920x1080 centred: the mask covers the screen, no black of ours (the whole round hole)");
+        n = VwMaskRects(2560, 1600, 2560.0f * 3 / (1600.0f * 4), 0.0f, x0, x1, y0, y1, r);
+        Check(n == 0, "2560x1600 (16:10) centred: no black of ours");
+        n = VwMaskRects(1440, 1080, 1.0f, 0.0f, x0, x1, y0, y1, r);
+        Check(n == 0, "1440x1080 (4:3) centred: none (as the stock game)");
+        n = VwMaskRects(3440, 1440, 3440.0f * 3 / (1440.0f * 4), 0.0f, x0, x1, y0, y1, r);
+        VwMaskWidths(3440, 1440, r, n, &l, &rt, &t, &b);
+        sprintf(msg, "3440x1440 (21:9) centred: left and right only (%d | %d, %d | %d px; v3.65's pillars 761 | 761)", l, rt, t, b);
+        // (the game's pivot is (int)(w / 2) = 271 of 271.4 texels: the sprite sits 0.6 x 1.4 units right of the centre)
+        Check(n == 2 && l > 0 && rt > 0 && l < 761 && rt < 761 && !t && !b && abs(l - rt) <= 8, msg);
+        printf("  %s\n", msg);
+        n = VwMaskRects(5120, 1440, 5120.0f * 3 / (1440.0f * 4), 0.0f, x0, x1, y0, y1, r);
+        VwMaskWidths(5120, 1440, r, n, &l, &rt, &t, &b);
+        sprintf(msg, "5120x1440 (32:9, the user's) centred: left and right only (%d | %d px; v3.65's 1601 | 1601)", l, rt);
+        Check(n == 2 && l > 0 && l < 1601 && rt < 1601 && !t && !b, msg);
+        printf("  %s\n", msg);
+        MaskSprite(200, 157, &x0, &x1, &y0, &y1);
+        n = VwMaskRects(1920, 1080, 1920.0f * 3 / (1080.0f * 4), 0.0f, x0, x1, y0, y1, r);
+        VwMaskWidths(1920, 1080, r, n, &l, &rt, &t, &b);
+        sprintf(msg, "1920x1080 moved +200 / +157 units: the left and top black only (%d | %d, %d | %d px)", l, rt, t, b);
+        Check(n == 2 && l > 0 && !rt && t > 0 && !b, msg);
+        printf("  %s\n", msg);
+    }
+    {  // implausible numbers: the caller keeps BlackSides
+        const float nanv = (float)(0.0 * HUGE_VAL);
+        Check(VwMaskRects(1920, 1080, 1.333f, 0.0f, nanv, 600.0f, -150.0f, 600.0f, r) < 0, "NaN: refused");
+        Check(VwMaskRects(1920, 1080, 1.333f, 0.0f, 10.0f, 10.5f, -150.0f, 600.0f, r) < 0, "an empty sprite: refused");
+        Check(VwMaskRects(1920, 1080, 1.333f, 0.0f, 900.0f, 1600.0f, -150.0f, 600.0f, r) < 0, "a sprite off the screen: refused");
+        Check(VwMaskRects(0, 1080, 1.333f, 0.0f, -100.0f, 600.0f, -150.0f, 600.0f, r) < 0, "a bad size: refused");
+        Check(VwMaskRects(1920, 1080, 0.5f, 0.0f, -100.0f, 600.0f, -150.0f, 600.0f, r) < 0, "S below 1: refused");
+        Check(VwMaskRects(1920, 1080, 1.333f, 0.0f, -2.0e6f, 600.0f, -150.0f, 600.0f, r) < 0, "huge numbers: refused");
+    }
+}
+
 int main(void)
 {
+    TestMask();  // v3.66 WP366
     TestPillars();
     TestNative();
     TestWrapper();

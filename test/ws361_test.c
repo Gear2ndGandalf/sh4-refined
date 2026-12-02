@@ -152,8 +152,8 @@ static void TestCutCamera(void)
                 WsCut o;
                 WsVanillaPicture(1, WS_BAR_TOP, WS_BAR_BOT, WS_NOBARS_PILLARS, &f, &c);
                 WsCutFrame(G, mode, scene, f, c, &o);
-                sprintf(what, "%dx%d mode %d scene %d: Hor+ (zoom G, no shift, no pillars) unless Vanilla Frame in a cut-scene", w, h, mode, scene);
-                if (!(mode == WS_CUT_VANILLA && scene && wide))
+                sprintf(what, "%dx%d mode %d scene %d: Hor+ (zoom G, no shift, no pillars) unless No Bars / Full Width in a cut-scene", w, h, mode, scene);  // v3.66 CS366
+                if (!(mode != WS_CUT_WIDE && scene && wide))  // v3.66 CS366: Full Width crops too (ws365_test checks its numbers)
                     CHECK2(!o.crop && o.zoom == G && o.shift == 0.0f && o.pillar == 0.0f && o.frustum == 1.0f, what, o.zoom, G);
             }
     }

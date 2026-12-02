@@ -70,4 +70,26 @@ static int QsIsSoundPath(const char *p, unsigned max)
     return p[n - 4] == '.' && (p[n - 3] | 0x20) == 's' && (p[n - 2] | 0x20) == 'h' && p[n - 1] == '4';
 }
 
+// v3.66 WP366 (QS365): "a message is showing" = the message script's overlay really runs: gMsgScript (0x108CE70)
+// `started` (+0x1C, 0x108CE8C: the overlay callback is registered) and not `ended` (+0x28, 0x108CE98: EventOverlayLeave
+// succeeded) [decomp include/msgscript.h; msgscript_509e10.c MsgScriptIsEnded / MsgScriptStart's memset]. v3.33 .. v3.65
+// read `answer` (+0x08, 0x108CE78) instead: the last question page's answer, which stays 1 / 2 after a Yes / No page
+// until the NEXT script starts, so every Quick Save after a question (the Water Prison peep, a door "use the key?")
+// waited 2 s and was refused. The answer word is no part of the test.
+// v3.66 FIX1B R5 (MODES_CUTSCENES_AUDIT_366 R5): + cb = the sub-mode callback now ([0x107BF5C], gSubModeCallback, decomp
+// menu_4f8a30.c). The script's overlay runs exactly while that callback is MsgScriptUpdate 0x50A5A0: MsgScriptIsEnded /
+// MsgScriptIsEndedKeepOverlay register it in the frame they set `started` (msgscript_509e10.c:651-653 / 668-670; the
+// request leaves the state at -1, so 0x4F8E40 takes it), it stays through the request frame (state 0, request 1) and the
+// overlay, and only SubModeReset clears it: the LEAVING step after EventOverlayLeave (when `ended` is set too), or
+// MenuSubModeReset 0x4F8B80 / the pause's own reopen (extramenu.inc pm_reopen, EmToPause) tearing the overlay down without
+// the script's end. In that last case `started` 1 / `ended` 0 stayed until the next MsgScriptStart and refused Quick Save /
+// Quick Load (and sent the pause's Quick Load the close-first way) for as long: now it does not count once the callback is
+// gone. The question itself still counts (callback set); its sub-mode 1 is also refused by QsGuardHard's 0x107BF54 test.
+// The same test is the screen-effects' "the message overlay runs" (post.inc / screenfx.inc: overlay 1 with 0x50A5A0).
+#define QS_MSG_CB 0x50A5A0u  // MsgScriptUpdate (msgscript_509e10.c, FUNCTION 0x0050a5a0)
+static int QsMsgUpOf(int started, int ended, unsigned cb)
+{
+    return started != 0 && ended == 0 && cb == QS_MSG_CB;  // v3.66 FIX1B R5: + cb
+}
+
 #endif

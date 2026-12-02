@@ -219,6 +219,54 @@ static float PpBloomEnergy(const PpBloomLook *L)
     return L->k * s / 1000.0f;
 }
 
+// ---------------------------------------------------------------- v3.66 WP366 (BL365): the bloom sky guard
+// The user (USER_PROPOSALS_v364 issue 3, Bloom High + Vivid): the Water Prison's sky is far too bright under Bloom. The
+// sky IS the fog colour (decomp room_4f0d60.c: each room's fog file sets FogSetColor and RenderSetClearColor to the same
+// colour; far geometry fades into it), gFog 0x12E7540: colour bytes +0..+2, on +0x10. Over a sky brighter than the
+// threshold the whole frame passes the bright pass and the screen blend whitens it. The guard: the bright pass ignores
+// what is no brighter than the sky. sky = max(r, g, b) / 255 of the fog when it is on, else 0. From PP_SKY_MIN on:
+// th' = max(th, sky + PP_SKY_ABOVE) (at most 1: ps.1.1's constant range), k' = k x (1 - PP_SKY_KCUT x clamp((sky -
+// PP_SKY_MIN) / PP_SKY_SPAN)). Below PP_SKY_MIN (every dark-fog room): the look unchanged. The sky value is eased over
+// PP_SKY_EASE_S of real time (PpSkyEase), so room loads and cut-scene fog changes never pop.
+#define PP_SKY_MIN 0.45f      // a sky darker than this changes nothing
+#define PP_SKY_ABOVE 0.06f    // only what is this much brighter than the sky glows
+#define PP_SKY_KCUT 0.5f      // the strength is cut by up to half ...
+#define PP_SKY_SPAN 0.4f      // ... reached at sky = PP_SKY_MIN + PP_SKY_SPAN
+#define PP_SKY_EASE_S 0.5f    // the eased sky reaches 95 % of a change in this time
+#define PP_SKY_DT_MAX 0.1f    // one step's time at most (a load's gap eases instead of jumping)
+static float PpSkyOf(unsigned char r, unsigned char g, unsigned char b, int on)
+{
+    unsigned char m = r > g ? r : g;
+    if (b > m) m = b;
+    return on ? (float)m / 255.0f : 0.0f;
+}
+static void PpSkyGuard(const PpBloomLook *L, float sky, PpBloomLook *out)
+{
+    *out = *L;
+    if (!(sky >= PP_SKY_MIN) || L->k <= 0.0f) return;  // (NaN: unchanged)
+    if (sky > 1.0f) sky = 1.0f;
+    {
+        float th = sky + PP_SKY_ABOVE, f = (sky - PP_SKY_MIN) / PP_SKY_SPAN;
+        if (th < L->th) th = L->th;
+        out->th = th > 1.0f ? 1.0f : th;
+        f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+        out->k = L->k * (1.0f - PP_SKY_KCUT * f);
+    }
+}
+// One step of the eased sky toward target over dt seconds (exponential: 95 % in PP_SKY_EASE_S, frame-rate independent;
+// within 0.002 it lands). dt < 0 or NaN: no step.
+static float PpSkyEase(float cur, float target, float dt)
+{
+    float a;
+    if (!(dt > 0.0f)) return cur;
+    if (!(cur >= 0.0f && cur <= 1.0f)) return target;  // (first use, or a bad value)
+    if (dt > PP_SKY_DT_MAX) dt = PP_SKY_DT_MAX;
+    a = 1.0f - (float)exp(-3.0 * (double)dt / (double)PP_SKY_EASE_S);
+    cur += (target - cur) * a;
+    if (fabsf(target - cur) < 0.002f) cur = target;
+    return cur;
+}
+
 // ---------------------------------------------------------------- colour grading (per-channel curves, no LUT)
 // GOG's d3d8 wrapper drew nothing for a dependent texture read (texreg2gb, v3.16.0 live), so the grade is computed:
 // L = luma; c' = lrp(f, L, c) (f = 1 - saturation); c' x gain + offset + (1 - L) shadow tint + L^2 highlight tint.

@@ -842,7 +842,7 @@ static int QlPauseStart(void)
 {
     static LONG s_q;
     const int canOpen = EmSeamCanOpen(1, EM_SUB, EM_PEND, EM_PHASE, EM_CAPTURE, pm_pe_open());
-    int w = QlPath(g_emQlInPause, g_emSeamless, canOpen, EM_I(0x108CE78) != 0);
+    int w = QlPath(g_emQlInPause, g_emSeamless, canOpen, QsMsgUp());  // v3.66 WP366: was the answer word 0x108CE78
     if (w == QLW_PAUSE) {
         ql_from = QsPickNewest();  // the slot now (g_qsFile): no file read at black
         if (ql_from < 0) {
@@ -856,8 +856,8 @@ static int QlPauseStart(void)
     strcpy_s(g_qlVia, sizeof g_qlVia, QlPathName(w));
     if (w != QLW_PAUSE) {
         if (w != QLW_OFF && w != QLW_NOSEAM && LogQuota(&s_q, 100))
-            LogV("extra menu: Quick Load: %s (sub %d pending %d phase %d picture %d, message %d)", g_qlVia, EM_SUB, EM_PEND,
-                 EM_PHASE, EM_CAPTURE, EM_I(0x108CE78));
+            LogV("extra menu: Quick Load: %s (sub %d pending %d phase %d picture %d, message up %d (last answer %d))",
+                 g_qlVia, EM_SUB, EM_PEND, EM_PHASE, EM_CAPTURE, QsMsgUp(), EM_I(0x108CE78));  // v3.66 WP366
         return 0;
     }
     pm_leave_sub();

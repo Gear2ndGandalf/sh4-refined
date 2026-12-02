@@ -147,6 +147,8 @@ enum {
     // rows (W-R's RzInRollNow / RzInRollItems / RzInRollEnemies), Combat > Unbreakable (W-E's UbIn) and Items > Discard Broken
     // (W-E's DcIn; DISCARD_DESIGN.md 9, was OLS_PUTDOWN)
     OLS_RZ_ONEWPN_I, OLS_RZ_ONEWPN_S, OLS_RZ_ROLLNOW, OLS_RZ_ROLLITEMS, OLS_RZ_ROLLENEMIES, OLS_UNBREAK, OLS_DISCARD,
+    OLS_MAPSC,  // v3.66 IN366: Controls > Map Shortcut (mapprompt.inc MpIn; no origin page: built by layout.inc OlSrcNew)
+    OLS_ABOUT,  // v3.66 PK366: Gameplay > About (L365-8, the in-game credits; layout.inc OlAboutIn: an action that does nothing)
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -180,6 +182,9 @@ typedef struct {
 // page id and row name; its label is the row name, its line the plan's; layout.inc gives them their MSG_V65 ids, not the pool's)
 #define OLA(src, label, desc, pp, pn) OLR(OLK_ACTION, src, 0, label, desc, pp, pn)
 #define OLWT(arg, pp, pn, line, sect, key) OLR(OLK_WEIGHT, OLS_NONE, arg, 0, line, pp, pn),
+// v3.66 PK366: Gameplay > About's line: the plan's line 1 with the build's version, then the testers (about_sim.h
+// AboutBuild; layout.inc OlAboutInit fills it before the rows are built). Until then: the plan's line 1.
+static char g_olAboutDesc[160] = OLW_GAMEPLAY_ABOUT_D;
 
 static const OlRowDef kOlDisplay[] = {
     OLV(OLS_RES, "display", "Resolution"),  // row 0 (R0: the exit scan's page 0 row 0 call carries Aspect Ratio / Display Mode / Monitor)
@@ -211,11 +216,13 @@ static const OlRowDef kOlControls[] = {
     OLF_S(LP_R302, OLW_CONTROLS_ROOM_302_L, 0, "controls", "Room 302"),  // (its line: room302.inc R3DescFolder, Playable Eileen's)
     OLF_M(LP_R302, OLW_CONTROLS_ROOM_302_L, OLW_CONTROLS_ROOM_302_D, "controls", "Room 302"),  // v3.55 OL56: the plan's line (the folder
                                                                                               // holds rows Playable Eileen never owns now)
+    OLV_M(OLS_MAPSC, "controls", "Map Shortcut"),  // v3.66 IN366: the last row before Exit (10 rows; StockMoves=0: on Camera, FALLBACK_RELIEF)
     OL_EXIT, OL_END };
 static const OlRowDef kOlCamera[] = {
     // v3.64 OL364: OA1-1's fallback (StockMoves=0: Room 302's three stock rows stay on Controls): both FOV rows here, together
     OLR_S(OLK_VALUE, OLS_FOV, 0, OLW_CONTROLS_WORLD_FOV_L, 0, "controls", "World FOV"),  // v3.64 OL364
     OLR_S(OLK_VALUE, OLS_FOVFP, 0, OLW_CONTROLS_ROOM_302_FOV_L, 0, "controls", "Room 302 FOV"),  // v3.64 OL364
+    OLV_S(OLS_MAPSC, "controls", "Map Shortcut"),  // v3.66 IN366: FALLBACK_RELIEF with the FOVs (StockMoves=0: Camera 11)
     OLR(OLK_CAMSW, OLS_CAMSW, OL_CAM_ENABLE, 0, 0, "camera", "Camera Mode"),  // v3.64 OL364: OA1-2 (was Camera)
     OLC(OL_CAM_DIST, OLW_CAMERA_DISTANCE_L, OLW_CAMERA_DISTANCE_D, "camera", "Distance"),
     OLC(OL_CAM_SIDE, OLW_CAMERA_SIDE_L, OLW_CAMERA_SIDE_D, "camera", "Side"),
@@ -319,6 +326,7 @@ static const OlRowDef kOlGameplay[] = {
     OLF(LP_POWERS, OLW_GAMEPLAY_POWERS_L, OLW_GAMEPLAY_POWERS_D, "gameplay", "Powers"),
     OLF(LP_RANDO, OLW_GAMEPLAY_RANDOMIZER_L, OLW_GAMEPLAY_RANDOMIZER_D, "gameplay", "Randomizer"),
     OLV_M(OLS_BLOOD, "gameplay", "Blood Colour"),  // v3.55 OL56 (R5): the stock Blood Colour record (BldIn, cfg+0x13)
+    OLA(OLS_ABOUT, OLW_GAMEPLAY_ABOUT_L, g_olAboutDesc, "gameplay", "About"),  // v3.66 PK366: L365-8, last before Exit
     OL_EXIT, OL_END };
 static const OlRowDef kOlPlayer[] = {
     OLV(OLS_MOVE, "player", "Move Speed"), OLV(OLS_REGEN, "player", "Regeneration"),  // v3.64 OL364: - Medallion (OA1-4: to Items)
@@ -467,6 +475,7 @@ static const OlInterim kOlInterim[] = {
     // v3.64 OL364: FALLBACK_RELIEF controls (OA1-1): with the first-person three on Controls it would hold 12, so both FOVs go
     { "controls", "World FOV", "camera", "PLAN 4 fallback: Room 302's three stock rows stay on Controls; both FOV rows to Camera" },
     { "controls", "Room 302 FOV", "camera", "PLAN 4 fallback: the same, side by side" },
+    { "controls", "Map Shortcut", "camera", "PLAN 4 fallback: the same (FALLBACK_RELIEF), after the FOVs" },  // v3.66 IN366
     { "room302", "Turn or Strafe", "controls", "R5" },  // v3.57 OLP1
     { "room302", "Invert Look", "controls", "R5" },
     { "subtitles", "Subtitles", "interface", "R5 makes the combo row a folder; until then the switch is Interface's row" },

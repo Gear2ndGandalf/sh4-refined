@@ -43,6 +43,7 @@ static int g_mwSeenN;
 static void WartReadIni(void);  // v3.63 WA363: wideart.inc (included at the end of this file)
 static int g_mwBlackClipIni = 1;   // v3.64 WS364: [Window] BlackSidesClip (hidden; read by WartReadIni): the 4:3 clip beside black strips
 static void WartBlackArm(DWORD site);  // v3.64 WS364: wideart.inc (black strips drawn: the 4:3 clip for the rest of the frame)
+static int WartGridLine(DWORD site, char *note, size_t n);  // v3.66 WP366: wideart.inc (the grid's art refusal of this frame)
 
 #define MW_SITE_LOAD 0x570584  // flush return: the title's Load Game screen (570490, snap_save.bin)
 #define MW_SITE_GRID 0x553286  // flush return: the wobbling grid 0x552FA0 (title, Options, Button Config backdrops)
@@ -98,12 +99,17 @@ static void MwFault(DWORD site)
 }
 
 // Once per (picture, size), at most 48 lines a start (MwFirst's table): what was drawn
+// v3.66 WP366 (WA365, MISSING_ART ask 3): the grid's line names the key Wide Art refused in this frame and why ("its art
+// is loading", "not in the pack", ...), once per (site, key, size) (WartGridLine); without a refusal the line as before.
 static void MwSeenLine(DWORD site, int m, float band, float width)
 {
-    if (MwFirst(site))
-        Log("menus wide: %s (from %08lX) at %dx%d: %s sides (%s), the edge band %.0f of %.0f", MwWhat(site), site,
+    char note[96];
+    const int g = WartGridLine(site, note, sizeof note);  // v3.66 WP366
+    if (g < 0) note[0] = 0;
+    if (g > 0 || (g < 0 && MwFirst(site)))
+        Log("menus wide: %s (from %08lX) at %dx%d: %s sides (%s), the edge band %.0f of %.0f%s", MwWhat(site), site,
             *(int *)0x5D524C, *(int *)0x5D5250, site == MW_SITE_GRID && g_mwSides != MW_SIDES_AMBIENT ? "black" : "ambient",
-            m == 3 ? "left and right" : m == 1 ? "left only" : "right only", band, width);
+            m == 3 ? "left and right" : m == 1 ? "left only" : "right only", band, width, note);
 }
 
 // The screen's centre and half width (canvas units, native set) of a sprite canvas: 512 x 448 (OFS_X added inside the

@@ -1,0 +1,158 @@
+# Changelog
+
+SH4 Refined's releases, newest first. Each version says whether it was play-tested. The ready-to-play zip of each
+version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
+its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
+
+## v3.66.0 (not yet tested in game)
+
+- **Companion Eileen at 60 fps and above:** you no longer walk through her, and running into her shoves her again as
+  at 30 fps (her stumble and Cynthia's back-off are as long as at 30).
+- **Cut-scenes:** Display > Cut-scene View gains Full Width (the picture fills the screen's width; the top and bottom
+  are cut instead). Room 302's story looks out of the window have no black bars on wide screens; the first peephole
+  scenes are framed like every other cut-scene; the three memory flashes fill the picture.
+- **Water Prison:** the peepholes keep their round hole on wide screens (black only beyond it).
+- **Quick Save / Quick Load** are no longer refused after a Yes / No message (a peephole, a door question).
+- **Bloom** no longer whitens bright skies (the Water Prison walkway).
+- **Wide Art:** 45 pictures (new: the Map, the Scrap Book tray, a key pad and two code pads); the scene shows beside
+  see-through memo pages instead of black; no black flash when Options opens again.
+- **Controls:** Button Config changes work at once; the menus always keep a pad button and a key for Up, Down, Left,
+  Right, Enter and Cancel (a hand-edited input.ini that lost one is repaired); the Map shows your pad's button prompts,
+  and Controls > Map Shortcut opens the Scrap Book from the Map and back.
+- **One folder:** SH4 Refined keeps its files in `SH4Refined\` in the game folder (ini, logs, preview pictures, fonts,
+  renderer variants, Wide Art). The first start copies your `SH4Refined.ini` there once and moves your logs and F7
+  pictures; nothing is deleted.
+- **Gameplay > About** shows the version and thanks the QA testers.
+- **New-install defaults:** Analog Movement, the Curse Meter and the EB Garamond menu font start On for a new install
+  (existing settings never change). Log Level 3 now logs every decision (Level 4 = the old per-second samples).
+- **Installer:** the release zip has `Install-SH4Refined.cmd` (install, update, `-WhatIf`, `-NoRenderer`,
+  `-Uninstall`). The repository's `Install\` folder is now `packaging\game\` (renderer files: `packaging\renderer\`),
+  and the built `winmm.dll` is only on the Releases page.
+
+## v3.65.0 (not yet tested in game)
+
+- The Randomizer rebuilt around weights: Item Types (34 items, every golf club its own weight), Enemy Types (21 enemies
+  incl. the tough variants, each victim's ghost and, with guards, the story ghosts and Walter), Supply Weights for
+  Supply Drops (weapons can drop too); Items Off / Same World / All Worlds, Include Room, Reroll Off / By World / By
+  Room (By World / Room redraw the weights around yours; 0 % stays 0 %), Roll Now and a fresh seed every New Game
+  (kept with each save), One Weapon Mode.
+- New options: Unbreakable (the Wine Bottle and golf clubs never break) and Discard Broken (using a broken club asks
+  "It's broken. Discard?").
+- The title, Options and item box Wide Art are redrawn.
+
+## v3.64.0 (not yet tested in game)
+
+- Ghosts pinned with the Sword come back pinned after a Quick Load.
+- With Randomizer > Enemies on, the story ghosts' copies get random types.
+- Depth of Field set to Cut-scenes never blurs the Options preview.
+- The Options pages reworded and regrouped (a Spirit Key folder under Powers, both FOV rows on Controls, Menu Sides);
+  with Menu Sides set to Black, the sliding Options pages stay inside 4:3.
+- Sniffer Dogs no longer spin at 120 / 180 fps and bark at the same rate at any frame rate.
+- The over-the-shoulder camera passes the Water Prison's invisible outdoor edge.
+- Two more Wide Art pictures (40 in all); the QA testers in CREDITS.md.
+
+## v3.63.3 (not yet tested in game)
+
+- Room 302's window no longer shows past the edge of the street at the pan's ends on wide screens.
+- The HUD Width row is hidden (the HUD stays in the 4:3 middle).
+- The Room 302 radio plays to its end at 60 fps and above.
+- A crash in the Water Prison is fixed (a ghost the Randomizer rolled could walk into the next room without its model).
+- The Randomizer's "Specials" row is now "Special Items"; the save screen's and item box's Wide Art are redrawn.
+
+## v3.63.2 (not yet tested in game)
+
+- Lock-On Walk is smooth when you play as Henry at 60 fps and above (his step was slowed twice on some frames and not
+  on others).
+
+## v3.63.1 (not yet tested in game)
+
+- The Wide Art now really shows beside the menu pictures (v3.63.0 looked for each picture in the wrong place and always
+  drew black).
+- A thin light line along the bottom of the title / Options backdrop and the Load Game picture is gone.
+
+## v3.63.0 (not yet tested in game)
+
+- Bodies no longer sink into the floor in No Bars cut-scenes, and the escalator scene is fixed.
+- Henry's Room 302 body no longer flickers while he walks.
+- The menus' sides are black or Wide Art (Display > Wide Sides; the art ships for 38 pictures).
+- Room 302's window gets Stretch Panes; a new Interface > HUD Width row; a fix for things popping in at the screen's
+  edges.
+
+## v3.62.0 (play-tested 2026-11-29: most items passed)
+
+- Henry's own first-person body in Room 302; soft "ambient" sides instead of black for ultrawide cut-scenes and every
+  full-screen menu; Room 302's window with its full pan at every shape; the pause picture never stretched; the Monitor
+  row follows monitors plugged in or out; clean cut-scene camera cuts and steady stairs for Henry at 60 to 180 fps.
+- Drawn shadows in the Effects preview; heat prints through see-through models and paused in menus; enemy bars hidden
+  behind your character; new Spirit Vision looks for the Saint Medallion and the Holy Candle; a Spirit Vision key with
+  Duration and Cooldown; followers that face you at doors; pinned ghost copies kept across rooms, worlds and saves.
+- Failed in the play test (fixed in v3.63.0): sunk feet in cut-scenes, the escalator, Henry's Room 302 body flicker
+  and Wide Sides on the Options page.
+
+## v3.61.0 (not yet tested in game)
+
+- A fix for a crash on a Quick Load with followers; widescreen cut-scenes as large as the screen allows (Display >
+  Cut-scene View); Room 302's window look-out at full width; a controller plugged in while the game runs works at once.
+- The Background mute follows a headset switched off and on; Lock-On Walk while attacking no longer stops after a
+  swing into a wall; no stutter at cut-scene camera cuts; faster Typewriter subtitles; heat prints shaped like the feet,
+  paws and hands that made them; a new shipped Effects preview picture; Depth of Field checks the graphics card first;
+  Ghost Teleport down from a railing or ledge.
+
+## v3.60.0 (not yet tested in game)
+
+- The game's sound follows a new sound device, and a Sound > Audio Device row; F7 makes your own Effects preview
+  picture; no filter on the Game Over screen; longer heat trails; taller enemy bars with a look per special filter; a
+  remade Spirit Vision portal; Ghost Teleport onto stairs; walking while attacking with Lock-On Walk.
+- Fixes for a crash with Sword-pinned ghosts and for a crash when a monitor is unplugged on the Load screen.
+
+## v3.59.0 (not yet tested in game)
+
+- The game no longer crashes when its sound device goes away (a stock bug); F7 also saves the Thermal and Spirit
+  Vision layers; Depth of Field Ultra; Thermal Vision without heat through walls; themed health and revive bars;
+  cut-scenes and Room 302's window views at the gameplay frame rate; Lock-On Walk.
+
+## v3.58.0 (play-tested 2026-11-27: passed)
+
+- An Effects > Preview row (Off / Stock / Live); Filter Strength Low to Ultra; a Depth of Field folder; Reveal Method
+  (was Fade In) with a bigger portal; a clean Ghost Teleport fade; Music and Effects Volume 0 really silent; a
+  Background Mute that mutes the whole game while it is behind. (The play test found a crash when the sound device is
+  switched off: fixed in v3.59.0.)
+
+## v3.57.0 (play-tested 2026-11-27)
+
+- The Options menu reworded after a review of every row (clearer descriptions; no setting changes).
+
+## v3.56.0 (play-tested 2026-11-27 with v3.57.0: passed, a few changes requested)
+
+- Folder rows open with one click; every value has its own description; the Effects preview shows Thermal and Spirit
+  Vision; Enemies Return By Room / By World; the randomizer's Specials, Room 302 Items, Enemies, Spawn Site and Reroll
+  rows; the sound Background row.
+
+## v3.55.0 (with v3.53.0 and v3.54.0; play-tested 2026-11-26: passed)
+
+- The whole Options menu reorganised into six themed pages, the game's own rows included, with shorter names and
+  descriptions, folders, greyed rows and a clickable page strip; no setting or save changes.
+
+## v3.52.0 (play-tested 2026-11-26: passed)
+
+- The sound options, Bloom levels, Depth of Field with a close camera, a stronger Otherworld Lens, health bars only
+  for enemies really in the room, safer Ghost Teleport landings, Quick Load from the pause.
+
+## v3.51.0 (play-tested 2026-11-26: passed)
+
+- Enemy Pursuit works inside a room; Fade In's arriving ghosts get the game's own tar portal; the first Sniffer Dogs
+  randomized once their scene has played.
+
+## v3.50.0 (play-tested: everything but Enemy Pursuit passed)
+
+- Ghost Teleport through walls and behind the enemy you face, a working monster randomizer in saved games (plus All
+  Worlds), the outfit per room, Fade In, followers across saves, Enemy Pursuit and a Room 302 page.
+
+## v3.49.0 (partly play-tested)
+
+- Its save list, teleport, crash fix, Victims, Room 302 look and Tremer shadows passed.
+
+## v3.48.0 (fully play-tested)
+
+- The first version in this repository. To stay on it, take the repository as of the commit "SH4 Refined v3.48.0"
+  (the `Install` folder there).

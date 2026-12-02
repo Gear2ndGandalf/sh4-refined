@@ -104,18 +104,122 @@ static unsigned WartPow2(unsigned x)  // the smallest power of two >= x (x >= 1)
     return p;
 }
 
-// A pack file against its manifest entry and the original (level 0 as stored: A8R8G8B8 rows of origW * 4 bytes).
+// ---------------------------------------------------------------- v3.66 WP366 (WA365): DXT originals
+// The map's paper backdrop (DXT3), the Scrap Book tray (DXT1), the key / code pads and the dark code-pad memo (DXT3) are
+// DXT pictures; v3.63 .. v3.65 refused them ("not A8R8G8B8"). Their key stays TpKeyOf of level 0 as stored (the bytes
+// [Textures] Pack keys a DXT texture by); the art stays A8R8G8B8 and its centre is compared, exactly, with the
+// original's level 0 decoded by the rules below, the same rules tools\wideart_pack.py pastes there (dxt_decode; the
+// golden vectors of test\wideart_sim_test.c and the converter's selftest are the same bytes):
+// 565 -> 888 by bit replication; colours 2 / 3 = (2a + b + 1) / 3, (a + 2b + 1) / 3; DXT1 with c0 <= c1: (a + b) / 2
+// and transparent black; DXT3 / DXT5 colour blocks always four colours; DXT3 alpha x 17; DXT5 alpha ((7 - i) a0 + i a1
+// + 3) / 7 (a0 > a1, eight values) or ((5 - i) a0 + i a1 + 2) / 5 with 0 / 255 (six values).
+// The bounds (Codex R2B-002): a DXT original is at most WART_DXT_MAX on a side (every DXT picture of the census is
+// 512 x 512) and at least 4; level 0 must be exactly its block bytes; the output buffer's capacity is checked before
+// anything is written; every product is in size_t after the size rule (<= 1 MB in, <= 4 MB out).
+#define WART_DXT_MAX 1024u
+static int WartIsDxt(unsigned fmt) { return fmt == TP_FMT_DXT1 || fmt == TP_FMT_DXT3 || fmt == TP_FMT_DXT5; }
+
+// The sizes of a DXT picture: *need = level 0's bytes, *outNeed = the BGRA decode's. NULL = fine, else the reason.
+static const char *WartDxtSizes(unsigned fmt, unsigned w, unsigned h, size_t *need, size_t *outNeed)
+{
+    size_t bw, bh;
+    *need = *outNeed = 0;
+    if (!WartIsDxt(fmt)) return "not DXT1 / DXT3 / DXT5";
+    if (w < 4 || h < 4 || w > WART_DXT_MAX || h > WART_DXT_MAX) return "a DXT size outside 4 .. 1024";
+    bw = ((size_t)w + 3) / 4;
+    bh = ((size_t)h + 3) / 4;
+    *need = bw * bh * (fmt == TP_FMT_DXT1 ? 8u : 16u);
+    *outNeed = (size_t)w * h * 4;
+    return NULL;
+}
+
+static void WartDxtColour(unsigned c, unsigned out[3])  // 565 -> 888 by bit replication: r, g, b
+{
+    const unsigned r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
+    out[0] = (r << 3) | (r >> 2);
+    out[1] = (g << 2) | (g >> 4);
+    out[2] = (b << 3) | (b >> 2);
+}
+
+// Decodes level 0 of a DXT1 / DXT3 / DXT5 picture of w x h into out (BGRA bytes, w x h x 4, the A8R8G8B8 layout in
+// memory). NULL = decoded; else the reason, and nothing was written. n must be level 0's exact size, outCap at least
+// w x h x 4. Edge blocks of a size not a multiple of 4 write only their texels inside w x h.
+static const char *WartDxtDecode(unsigned fmt, const unsigned char *l0, size_t n, unsigned w, unsigned h, unsigned char *out,
+                                 size_t outCap)
+{
+    size_t need, outNeed, bx, by, bw;
+    const size_t bs = fmt == TP_FMT_DXT1 ? 8u : 16u;
+    const char *why = WartDxtSizes(fmt, w, h, &need, &outNeed);
+    if (why) return why;
+    if (!l0 || n != need) return "level 0 is not the picture's block bytes";
+    if (!out || outCap < outNeed) return "the decode buffer is too small";
+    bw = ((size_t)w + 3) / 4;
+    for (by = 0; by < ((size_t)h + 3) / 4; ++by)
+        for (bx = 0; bx < bw; ++bx) {
+            const unsigned char *b = l0 + (by * bw + bx) * bs, *cb = b + (bs - 8);
+            const unsigned c0 = cb[0] | (unsigned)cb[1] << 8, c1 = cb[2] | (unsigned)cb[3] << 8;
+            const unsigned idx = cb[4] | (unsigned)cb[5] << 8 | (unsigned)cb[6] << 16 | (unsigned)cb[7] << 24;
+            unsigned pal[4][4], a[3], c[3], k, alpha[8];
+            unsigned long long abits = 0;
+            int i;
+            WartDxtColour(c0, a);
+            WartDxtColour(c1, c);
+            for (k = 0; k < 3; ++k) {
+                pal[0][k] = a[k], pal[1][k] = c[k];
+                if (fmt != TP_FMT_DXT1 || c0 > c1) {
+                    pal[2][k] = (2 * a[k] + c[k] + 1) / 3;
+                    pal[3][k] = (a[k] + 2 * c[k] + 1) / 3;
+                } else {
+                    pal[2][k] = (a[k] + c[k]) / 2;
+                    pal[3][k] = 0;
+                }
+            }
+            pal[0][3] = pal[1][3] = pal[2][3] = 255;
+            pal[3][3] = (fmt != TP_FMT_DXT1 || c0 > c1) ? 255 : 0;
+            if (fmt == TP_FMT_DXT5) {
+                const unsigned a0 = b[0], a1 = b[1];
+                alpha[0] = a0, alpha[1] = a1;
+                for (i = 1; i <= 6; ++i) alpha[i + 1] = a0 > a1 ? ((7 - i) * a0 + i * a1 + 3) / 7 : 0;
+                if (a0 <= a1) {
+                    for (i = 1; i <= 4; ++i) alpha[i + 1] = ((5 - i) * a0 + i * a1 + 2) / 5;
+                    alpha[6] = 0, alpha[7] = 255;
+                }
+                for (i = 0; i < 6; ++i) abits |= (unsigned long long)b[2 + i] << (8 * i);
+            }
+            for (i = 0; i < 16; ++i) {
+                const size_t x = bx * 4 + (size_t)(i & 3), y = by * 4 + (size_t)(i >> 2);
+                const unsigned *p = pal[(idx >> (2 * i)) & 3];
+                unsigned char *o;
+                unsigned al = p[3];
+                if (x >= w || y >= h) continue;  // an edge block's texels outside the picture
+                if (fmt == TP_FMT_DXT3) al = ((b[i >> 1] >> ((i & 1) * 4)) & 15) * 17;
+                else if (fmt == TP_FMT_DXT5) al = alpha[(abits >> (3 * i)) & 7];
+                o = out + (y * w + x) * 4;
+                o[0] = (unsigned char)p[2], o[1] = (unsigned char)p[1], o[2] = (unsigned char)p[0], o[3] = (unsigned char)al;
+            }
+        }
+    return NULL;
+}
+
+// A pack file against its manifest entry and the original (level 0 as stored: A8R8G8B8 rows of origW * 4 bytes, or
+// (v3.66 WP366) DXT1 / DXT3 / DXT5 blocks, decoded into scratch: at least origW x origH x 4 bytes, the caller's).
 // NULL = usable (t filled), else the reason. The centre must be the original byte for byte, every row: so a file under
 // the wrong key, a resized or recompressed file, or another picture of the same size is refused.
 static const char *WartCheckArt(const unsigned char *d, size_t n, const WartInfo *m, const unsigned char *orig, size_t origN,
-                              unsigned origFmt, unsigned origW, unsigned origH, TpDds *t)
+                              unsigned origFmt, unsigned origW, unsigned origH, unsigned char *scratch, size_t scratchCap,
+                              TpDds *t)
 {
     const char *err;
     unsigned r;
     if ((err = WartInfoCheck(m)) != NULL) return err;
-    if (origFmt != TP_FMT_A8R8G8B8) return "the original is not A8R8G8B8";
+    if (origFmt != TP_FMT_A8R8G8B8 && !WartIsDxt(origFmt)) return "the original is not A8R8G8B8 or DXT1 / DXT3 / DXT5";
     if (origW != (unsigned)m->origW || origH != (unsigned)m->origH) return "the original's size is not the manifest's";
-    if (!orig || origN < (size_t)origW * origH * 4) return "the original's level 0 is short";
+    if (!orig) return "the original's level 0 is short";
+    if (WartIsDxt(origFmt)) {  // v3.66 WP366: decoded once per check (the caller's scratch, exactly w x h x 4)
+        if ((err = WartDxtDecode(origFmt, orig, origN, origW, origH, scratch, scratchCap)) != NULL) return err;
+        orig = scratch;
+    } else if (origN < (size_t)origW * origH * 4)
+        return "the original's level 0 is short";
     if ((err = TpDdsParse(d, n, t)) != NULL) return err;
     if (t->fmt != TP_FMT_A8R8G8B8) return "the file is not A8R8G8B8";
     if (t->w != (unsigned)m->artW || t->h != origH) return "the file's size is not art_w x orig_h";
@@ -124,6 +228,210 @@ static const char *WartCheckArt(const unsigned char *d, size_t n, const WartInfo
                    (size_t)origW * 4))
             return "its centre is not the original picture (wrong key, or the file was changed)";
     return NULL;
+}
+
+// ---------------------------------------------------------------- v3.66 WP366 (WA365): see-through sides
+// MISSING_ART ask 2: a picture whose art has see-through sides (cordmz: a memo page on full transparency; rinjin: a
+// slab transparent below its diagonal) gets no black under them, so the game shows beside the page as around it. Both
+// must hold: the key is in kWartSeeThrough (the user's OK for each, Q3 of the design: these two only) AND the art's
+// sides are see-through: at least 1 % of the side texels of the drawn rows (rows < m->rows: the rows past them are the
+// original's, never drawn) have alpha < 128. (The design's "half the centre's most common alpha" is 0 for cordmz, whose
+// centre is 93 % transparent: measured on the pack of 2026-12-01, every opaque art has no side texel under 255 in its
+// drawn rows, cordmz 100 %, rinjin 38 %; BUILD_NOTES.) px = the art's rows (BGRA), pitch bytes apart.
+static int WartSideAlpha(const unsigned char *px, size_t pitch, unsigned artW, unsigned x0, unsigned centreW, unsigned rows)
+{
+    unsigned long long low = 0, all = 0;
+    unsigned x, y;
+    if (!px || !rows || x0 + centreW > artW || pitch < (size_t)artW * 4) return 0;
+    for (y = 0; y < rows; ++y)
+        for (x = 0; x < artW; ++x) {
+            if (x >= x0 && x < x0 + centreW) continue;
+            ++all;
+            low += px[(size_t)y * pitch + (size_t)x * 4 + 3] < 128;
+        }
+    return all && low * 100 >= all;
+}
+static const TpKey kWartSeeThrough[] = { 0x9c4aa3cee7cc87d6ULL /* cordmz */, 0xe691568cc26b5065ULL /* rinjin */ };
+static int WartSeeThroughKey(TpKey k)
+{
+    unsigned i;
+    for (i = 0; i < sizeof kWartSeeThrough / sizeof kWartSeeThrough[0]; ++i)
+        if (kWartSeeThrough[i] == k) return 1;
+    return 0;
+}
+
+// ---------------------------------------------------------------- v3.66 WP366 (WA365, Codex R2B-WA-001): pinned arts
+// The title / Options / Load Game arts (the grid's and the Load Game screen's) are pinned: read early, never released
+// for idling, never evicted for room. Before one more texture is made with WART_LIVE_MAX alive, the least recently drawn
+// UNPINNED live one goes. When every live one is pinned the new one waits (black for that picture, its file kept read;
+// logged once): the pinned set (3) is smaller than WART_LIVE_MAX (5), so this is a guard, not a case of the game.
+// Returns -1 (no room needed), -2 (all live pinned: wait), else the index to release.
+// v3.66 audit R6 (MODES_CUTSCENES_AUDIT_366.md): the pinned arts no longer eat the in-game slots. v3.66.0 counted them in
+// one pool of 5, so with the 3 pinned live the in-game pictures shared 2 textures (v3.65: 3) and Map + Scrap Book + a memo
+// evicted one that was read from disk again on return (black sides meanwhile). Now an unpinned picture asks for one of
+// gameSlots (3, as v3.65), counting only unpinned live textures; a pinned one has its own place (kWartPinned: 3). liveMax
+// (6 = 3 + 3) stays a hard cap over all, so the total is bounded whatever the list holds. reqPinned: the asking art.
+#define WART_LIVE_MAX 6    // wide textures alive at once (2048 x 512 x 4 = 4 MB each, MANAGED: plus D3D's system copy)
+                           // v3.66 WP366: 5 (v3.65: 3); audit R6: 6 = the 3 pinned + WART_GAME_SLOTS
+#define WART_GAME_SLOTS 3  // v3.66 audit R6: unpinned (in-game) textures alive at once, as v3.65's 3; pinned ones not counted
+#define WART_EVICT_NONE (-1)
+#define WART_EVICT_WAIT (-2)
+static int WartEvictPick(const int *live, const unsigned *lastUse, const int *pinned, int n, int gameSlots, int liveMax, int reqPinned)
+{
+    int i, count = 0, unpinned = 0, pick = -1;
+    for (i = 0; i < n; ++i) {
+        if (!live[i]) continue;
+        ++count;
+        if (pinned[i]) continue;
+        ++unpinned;
+        if (pick < 0 || lastUse[i] < lastUse[pick]) pick = i;
+    }
+    if (count < liveMax && (reqPinned || unpinned < gameSlots)) return WART_EVICT_NONE;
+    return pick >= 0 ? pick : WART_EVICT_WAIT;
+}
+static const TpKey kWartPinned[] = { 0x038ac0584929d18dULL /* title */, 0xa42d8d319a17db0bULL /* option */,
+                                     0xdc61497f877c08b4ULL /* save (Load Game) */ };
+static int WartPinnedKey(TpKey k)
+{
+    unsigned i;
+    for (i = 0; i < sizeof kWartPinned / sizeof kWartPinned[0]; ++i)
+        if (kWartPinned[i] == k) return 1;
+    return 0;
+}
+
+// ---------------------------------------------------------------- v3.66 WP366 (WA365): the census dump
+// [Window] WideArtDump=1 (hidden): once per key, a full-screen picture drawn without Wide Art is written as <key>.dds
+// (its level 0 exactly as stored, DXT kept) under a legacy DDS header, and one line of dump.tsv.
+// The header (128 bytes) of one level of fmt (A8R8G8B8 or DXT1 / 3 / 5), w x h. 0 = a format it does not write.
+static int WartDdsHeader(unsigned char hdr[128], unsigned fmt, unsigned w, unsigned h)
+{
+    unsigned v[32];
+    int i;
+    memset(v, 0, sizeof v);
+    if (!w || !h || (fmt != TP_FMT_A8R8G8B8 && !WartIsDxt(fmt))) return 0;
+    v[0] = 0x20534444u;  // "DDS "
+    v[1] = 124;
+    v[2] = 0x1007u | (WartIsDxt(fmt) ? 0x80000u : 0x8u);  // CAPS HEIGHT WIDTH PIXELFORMAT + LINEARSIZE / PITCH
+    v[3] = h;
+    v[4] = w;
+    v[5] = WartIsDxt(fmt) ? ((w + 3) / 4) * ((h + 3) / 4) * (fmt == TP_FMT_DXT1 ? 8u : 16u) : w * 4;
+    v[7] = 1;   // one level
+    v[19] = 32; // pixel format size
+    if (WartIsDxt(fmt)) {
+        v[20] = 0x4;  // FOURCC
+        v[21] = fmt;
+    } else {
+        v[20] = 0x41;  // RGB | ALPHAPIXELS
+        v[22] = 32, v[23] = 0xFF0000u, v[24] = 0xFF00u, v[25] = 0xFFu, v[26] = 0xFF000000u;
+    }
+    v[27] = 0x1000u;  // TEXTURE
+    for (i = 0; i < 32; ++i)
+        hdr[i * 4] = (unsigned char)v[i], hdr[i * 4 + 1] = (unsigned char)(v[i] >> 8), hdr[i * 4 + 2] = (unsigned char)(v[i] >> 16),
+        hdr[i * 4 + 3] = (unsigned char)(v[i] >> 24);
+    return 1;
+}
+#define WART_DUMP_HEAD "key\tw\th\tformat\tsite\tname\troute\twhy\tstage\troom\ttime\n"
+// One line of dump.tsv (tabs and line ends in the free text become blanks). Returns the length (0 = did not fit).
+static int WartDumpLine(char *out, size_t cap, TpKey key, unsigned w, unsigned h, unsigned fmt, unsigned long site,
+                        const char *name, const char *route, const char *why, int stage, int room, const char *when)
+{
+    char clean[3][160];
+    const char *src[3];
+    int i, n;
+    src[0] = name ? name : "", src[1] = route ? route : "", src[2] = why && *why ? why : "-";
+    for (i = 0; i < 3; ++i) {
+        size_t k;
+        for (k = 0; src[i][k] && k < sizeof clean[i] - 1; ++k)
+            clean[i][k] = (src[i][k] == '\t' || src[i][k] == '\r' || src[i][k] == '\n') ? ' ' : src[i][k];
+        clean[i][k] = 0;
+    }
+    n = snprintf(out, cap, "%016llx\t%u\t%u\t%s\t%08lX\t%s\t%s\t%s\t%X\t%X\t%s\n", (unsigned long long)key, w, h, TpFmtName(fmt),
+                 site, clean[0], clean[1], clean[2], stage, room, when ? when : "");
+    return n > 0 && (size_t)n < cap ? n : 0;
+}
+// v3.66 WP366-001: a line made before its key was known (key 0) gets the key the worker hashed: the first 16 characters
+// (lower-case hex) rewritten. 0 = not such a line (16 hex digits and a tab).
+static int WartDumpKeyHex(char *line, TpKey key)
+{
+    static const char kHex[] = "0123456789abcdef";
+    int i;
+    for (i = 0; i < 16; ++i)
+        if (!((line[i] >= '0' && line[i] <= '9') || (line[i] >= 'a' && line[i] <= 'f'))) return 0;
+    if (line[16] != '\t') return 0;
+    for (i = 0; i < 16; ++i) line[i] = kHex[(unsigned)(key >> (60 - 4 * i)) & 15u];
+    return 1;
+}
+
+// ---------------------------------------------------------------- v3.66 WP366-001 (Codex pass 1): the dump's game-thread cost
+// The census dump ran on the render path: v3.66.0 hashed a new picture's whole level 0 (TpKeyOf, MD5) on the game thread
+// before it checked the 16 MB limit, and copied an accepted picture (up to 16 MB) there too. Now, per draw of a picture
+// without Wide Art: (1) the per-source cache (the source's identity: header, level 0, size, width, height, format; then
+// its 16-word fingerprint WartFingerprint, so a new bank loaded at the same address counts as new) answers "seen" for
+// every draw after the first; (2) the gate refuses for good (cached) what is too big, has no DDS header, or comes after
+// WART_DUMP_MAX keys, before anything is read; (3) the copy is budgeted: WART_DUMP_FRAME_BYTES a frame (always the first
+// picture of a frame, so one picture up to WART_DUMP_BYTES is copied once, never in pieces), and at most
+// WART_DUMP_FLIGHT_BYTES waiting for the worker threads; a picture over budget is not cached and goes on a later frame.
+// The key (MD5) of a picture with none yet is hashed by the worker thread over its copy, which also writes the files.
+// So each source is copied at most once a start, the hash never runs on the game thread, and with WideArtDump=0 none of
+// this runs.
+#define WART_DUMP_BYTES 0x1000000u         // a picture's level 0 at most (16 MB)
+#define WART_DUMP_FRAME_BYTES 0x400000u    // copied on the game thread a frame (4 MB; the first picture of a frame always)
+#define WART_DUMP_FLIGHT_BYTES 0x4000000u  // copies not yet written by the worker threads (64 MB)
+#define WART_SRC_N 256                     // sources remembered (as many as the keys a start, WART_DUMP_MAX)
+enum { WART_DUMP_GO, WART_DUMP_LATER, WART_DUMP_NEVER, WART_DUMP_SEEN };
+typedef struct { const void *hdr, *l0; unsigned n, w, h, fmt, fp; } WartSrc;
+typedef struct { WartSrc e[WART_SRC_N]; unsigned next; } WartSrcCache;  // all zero = empty (a source has l0 != NULL)
+
+// The entry of the same source identity (the fingerprint not compared), -1 = none.
+static int WartSrcFind(const WartSrcCache *c, const WartSrc *s)
+{
+    int i;
+    for (i = 0; i < WART_SRC_N; ++i) {
+        const WartSrc *e = &c->e[i];
+        if (e->l0 == s->l0 && e->hdr == s->hdr && e->n == s->n && e->w == s->w && e->h == s->h && e->fmt == s->fmt && e->l0) return i;
+    }
+    return -1;
+}
+// Remembers s: over the entry of the same identity (its new fingerprint), else over the oldest one.
+static void WartSrcPut(WartSrcCache *c, const WartSrc *s)
+{
+    const int i = WartSrcFind(c, s);
+    if (i >= 0) c->e[i] = *s;
+    else c->e[c->next++ % WART_SRC_N] = *s;
+}
+// The gate (nothing read yet): n level-0 bytes, header = a DDS header can be made, keysFull = WART_DUMP_MAX keys taken,
+// frameUsed = bytes copied this frame, inFlight = bytes waiting for the worker threads.
+static int WartDumpGate(unsigned n, int header, int keysFull, unsigned frameUsed, unsigned inFlight)
+{
+    if (!n || n > WART_DUMP_BYTES || !header || keysFull) return WART_DUMP_NEVER;
+    if (inFlight > WART_DUMP_FLIGHT_BYTES - n) return WART_DUMP_LATER;               // (n <= 16 MB: no wrap)
+    if (frameUsed && (frameUsed > WART_DUMP_FRAME_BYTES || n > WART_DUMP_FRAME_BYTES - frameUsed)) return WART_DUMP_LATER;
+    return WART_DUMP_GO;
+}
+// One draw of source s (fingerprint filled): SEEN (the same source, the same bytes: nothing), NEVER (remembered: never
+// looked at again), LATER (not remembered: a later frame), GO (remembered, n added to *frameUsed: the caller copies it).
+static int WartDumpDecide(WartSrcCache *c, const WartSrc *s, int header, int keysFull, unsigned *frameUsed, unsigned inFlight)
+{
+    const int i = WartSrcFind(c, s);
+    int g;
+    if (i >= 0 && c->e[i].fp == s->fp) return WART_DUMP_SEEN;
+    g = WartDumpGate(s->n, header, keysFull, *frameUsed, inFlight);
+    if (g == WART_DUMP_LATER) return g;
+    WartSrcPut(c, s);
+    if (g == WART_DUMP_GO) *frameUsed += s->n;
+    return g;
+}
+// The keys dumped this start (worker threads and the game thread: the caller holds the lock). 1 = key taken now; 0 = it
+// was taken already, the list is full, or key 0.
+static int WartKeyClaim(TpKey *list, int *n, int max, TpKey key)
+{
+    int i;
+    if (!key) return 0;
+    for (i = 0; i < *n; ++i)
+        if (list[i] == key) return 0;
+    if (*n >= max) return 0;
+    list[(*n)++] = key;
+    return 1;
 }
 
 // One row of the texture: the art's row, then the art's last texel repeated to the power-of-two width (never sampled
@@ -349,6 +657,7 @@ static const unsigned char *WartBankRecord(const unsigned char *bank, unsigned i
 typedef struct {
     const unsigned char *part, *l0;  // the Direct3D part, its level 0
     unsigned w, h, n, sel, count;    // the part's size, level 0's bytes, the part's number, the record's parts
+    unsigned fmt;                    // v3.66 WP366: TP_FMT_A8R8G8B8 or TP_FMT_DXT1 / 3 / 5
 } WartPart;
 
 // The Direct3D part that is drawn for header hdr through record rec, checked as a plain A8R8G8B8 picture of the
@@ -378,13 +687,27 @@ static const char *WartPartOf(const unsigned char *hdr, const unsigned char *rec
     p->count = count;
     d = p->part = rec + rel + 0x70 * p->sel;
     p->w = TpRd32(d + 0x20), p->h = TpRd32(d + 0x24), fmt = TpRd32(d + 0x28), p->n = TpRd32(d + 0x30), off0 = TpRd32(d + 0x50);
-    if (fmt != TP_FMT_A8R8G8B8) return WartWhy(why, whyN, "part %u of %u: format %08X, not A8R8G8B8", p->sel, count, fmt);
-    if (p->w < 8 || p->h < 8 || p->w > 4096 || p->h > 4096)
-        return WartWhy(why, whyN, "part %u of %u: size %ux%u out of range", p->sel, count, p->w, p->h);
-    if (hw != p->w || hh != p->h)
-        return WartWhy(why, whyN, "part %u of %u is %ux%u, the header %ux%u", p->sel, count, p->w, p->h, hw, hh);
-    if (p->n != p->w * p->h * 4)
-        return WartWhy(why, whyN, "part %u of %u: level 0 is %u bytes, not %ux%ux4", p->sel, count, p->n, p->w, p->h);
+    p->fmt = fmt;  // v3.66 WP366
+    if (WartIsDxt(fmt)) {  // v3.66 WP366: DXT1 / 3 / 5 up to WART_DXT_MAX, level 0 exactly its block bytes
+        size_t need, outNeed;
+        if (p->w > WART_DXT_MAX || p->h > WART_DXT_MAX || p->w < 4 || p->h < 4)
+            return WartWhy(why, whyN, "part %u: DXT %ux%u outside 4 .. 1024: no Wide Art", p->sel, p->w, p->h);
+        WartDxtSizes(fmt, p->w, p->h, &need, &outNeed);
+        if (hw != p->w || hh != p->h)
+            return WartWhy(why, whyN, "part %u of %u is %ux%u, the header %ux%u", p->sel, count, p->w, p->h, hw, hh);
+        if ((size_t)p->n != need)
+            return WartWhy(why, whyN, "part %u of %u: level 0 is %u bytes, not the %u of %s %ux%u", p->sel, count, p->n,
+                           (unsigned)need, TpFmtName(fmt), p->w, p->h);
+    } else {
+        if (fmt != TP_FMT_A8R8G8B8)
+            return WartWhy(why, whyN, "part %u of %u: format %08X, not A8R8G8B8 or DXT1 / 3 / 5", p->sel, count, fmt);
+        if (p->w < 8 || p->h < 8 || p->w > 4096 || p->h > 4096)
+            return WartWhy(why, whyN, "part %u of %u: size %ux%u out of range", p->sel, count, p->w, p->h);
+        if (hw != p->w || hh != p->h)
+            return WartWhy(why, whyN, "part %u of %u is %ux%u, the header %ux%u", p->sel, count, p->w, p->h, hw, hh);
+        if (p->n != p->w * p->h * 4)
+            return WartWhy(why, whyN, "part %u of %u: level 0 is %u bytes, not %ux%ux4", p->sel, count, p->n, p->w, p->h);
+    }
     if (!off0 || off0 >= WART_REC_MAX)
         return WartWhy(why, whyN, "part %u of %u: level 0's offset %08X is out of range", p->sel, count, off0);
     {

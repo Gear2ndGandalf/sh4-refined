@@ -33,6 +33,18 @@ static void RdPath(const char *dir, const char *rel, char *out, size_t n)
     const size_t k = strlen(dir);
     _snprintf_s(out, n, _TRUNCATE, "%s%s%s", dir, k && (dir[k - 1] == '\\' || dir[k - 1] == '/') ? "" : "\\", rel);
 }
+// v3.66 PK366: the variants' folder: the package's SH4Refined\dgVoodoo\ when it holds a manifest.csv, else v3.39 .. v3.65's
+// dgVoodoo_variants\ (an older package). Chosen by every RdLoad (RdApply always follows one). dgVoodoo.conf, .conf.new and
+// d3d9.dll stay in the game folder (dgVoodoo2 reads them there).
+#define RD_VAR_NEW "SH4Refined\\dgVoodoo"
+#define RD_VAR_OLD "dgVoodoo_variants"
+static const char *g_rdVar = RD_VAR_OLD;
+static void RdVarChoose(const char *dir)
+{
+    char path[MAX_PATH];
+    RdPath(dir, RD_VAR_NEW "\\manifest.csv", path, sizeof path);
+    g_rdVar = GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES ? RD_VAR_NEW : RD_VAR_OLD;
+}
 // The whole file into buf (cap bytes): 1 read, 0 missing / unreadable, -1 larger than cap
 static int RdReadAll(const char *path, BYTE *buf, DWORD cap, DWORD *len)
 {
@@ -88,7 +100,9 @@ static void RdLoad(const char *dir, const char *pin, RdInfo *out)
     DWORD len = 0;
     int r, i;
     memset(out, 0, sizeof *out);
-    RdPath(dir, "dgVoodoo_variants\\manifest.csv", path, sizeof path);
+    RdVarChoose(dir);  // v3.66 PK366
+    _snprintf_s(var, sizeof var, _TRUNCATE, "%s\\manifest.csv", g_rdVar);  // v3.66 PK366: was dgVoodoo_variants\\manifest.csv
+    RdPath(dir, var, path, sizeof path);
     r = RdReadAll(path, (BYTE *)s_buf, RD_MANIFEST_MAX, &len);
     if (r == 1) RdParseManifest(s_buf, len, &out->m);
     else {
@@ -105,16 +119,16 @@ static void RdLoad(const char *dir, const char *pin, RdInfo *out)
     for (i = 0; i < out->m.n; ++i) {
         char md5[33];
         if (!out->m.row[i].offered || RdRetiredAs(out->m.row[i].name)) continue;  // v3.44 FN344: a retired row is no choice
-        _snprintf_s(var, sizeof var, _TRUNCATE, "dgVoodoo_variants\\%s", out->m.row[i].file);
+        _snprintf_s(var, sizeof var, _TRUNCATE, "%s\\%s", g_rdVar, out->m.row[i].file);  // v3.66 PK366: g_rdVar
         RdPath(dir, var, path, sizeof path);
         out->srcOk[i] = RdMd5File(path, md5, RD_CONF_MAX) == 1 && !strcmp(md5, out->m.row[i].md5);
-        if (!out->srcOk[i] && s_said++ < 20) LogV("renderer: %s's file dgVoodoo_variants\\%s is missing or not its manifest md5 (%s): not offered",
-                                 out->m.row[i].name, out->m.row[i].file, out->m.row[i].md5);
+        if (!out->srcOk[i] && s_said++ < 20) LogV("renderer: %s's file %s\\%s is missing or not its manifest md5 (%s): not offered",
+                                 out->m.row[i].name, g_rdVar, out->m.row[i].file, out->m.row[i].md5);  // v3.66 PK366: g_rdVar
     }
     RdDecide(&out->m, out->d3d9Ok, out->haveConf ? out->conf : NULL, out->srcOk, &out->s);
     switch (out->s.st) {
     case RD_ST_NOMANIFEST:
-        _snprintf_s(out->why, sizeof out->why, _TRUNCATE, "dgVoodoo_variants\\manifest.csv %s (line %d)", out->m.err, out->m.line);
+        _snprintf_s(out->why, sizeof out->why, _TRUNCATE, "%s\\manifest.csv %s (line %d)", g_rdVar, out->m.err, out->m.line);  // v3.66 PK366
         break;
     case RD_ST_NOD3D9:
         _snprintf_s(out->why, sizeof out->why, _TRUNCATE, "d3d9.dll %s%s (allowed: %s%s)", out->haveD3d9 ? "has md5 " : "is missing",
@@ -268,7 +282,7 @@ static int RdApply(const char *dir, const char *pin, const char *name, char *msg
         _snprintf_s(msg, n, _TRUNCATE, "%s already: nothing written", from);
         return 2;
     }
-    _snprintf_s(var, sizeof var, _TRUNCATE, "dgVoodoo_variants\\%s", i->m.row[t].file);
+    _snprintf_s(var, sizeof var, _TRUNCATE, "%s\\%s", g_rdVar, i->m.row[t].file);  // v3.66 PK366: g_rdVar
     RdPath(dir, var, path, sizeof path);
     if (RdReadAll(path, s_data, RD_CONF_MAX, &len) != 1) {
         _snprintf_s(msg, n, _TRUNCATE, "not replaced: %s is missing, unreadable or larger than 1 MB", var);

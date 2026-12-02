@@ -43,14 +43,14 @@ foreach ($f in $pins.Keys) {
 }
 # The variants folder for SH4 Refined's Renderer row (install_variants_folder.ps1): only our confs and manifest go;
 # the folder is removed only when nothing else is left in it.
-$dir = Join-Path $Game 'dgVoodoo_variants'
+$dir = Join-Path $Game 'SH4Refined\dgVoodoo'
 if (Test-Path $dir) {
     foreach ($fi in Get-ChildItem $dir -File) {
         $ours = if ($fi.Name -eq 'manifest.csv') { (Get-Content $fi.FullName -TotalCount 1) -like '# SH4 Graphics Plus*' } else { $pins['dgVoodoo.conf'] -contains (Get-FileHash $fi.FullName -Algorithm MD5).Hash }
-        if (-not $ours) { "left alone: dgVoodoo_variants\$($fi.Name) (not ours)"; continue }
-        if ($WhatIf) { "would recycle dgVoodoo_variants\$($fi.Name)"; continue }
-        [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($fi.FullName, 'OnlyErrorDialogs', 'SendToRecycleBin'); "recycled: dgVoodoo_variants\$($fi.Name)"
+        if (-not $ours) { "left alone: SH4Refined\dgVoodoo\$($fi.Name) (not ours)"; continue }
+        if ($WhatIf) { "would recycle SH4Refined\dgVoodoo\$($fi.Name)"; continue }
+        [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($fi.FullName, 'OnlyErrorDialogs', 'SendToRecycleBin'); "recycled: SH4Refined\dgVoodoo\$($fi.Name)"
     }
-    if (-not $WhatIf -and -not (Get-ChildItem $dir -Force)) { Remove-Item $dir; 'removed: dgVoodoo_variants\' }
+    if (-not $WhatIf -and -not (Get-ChildItem $dir -Force)) { Remove-Item $dir; 'removed: SH4Refined\dgVoodoo\' }
 }
 'done.'

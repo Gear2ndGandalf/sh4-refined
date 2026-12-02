@@ -637,6 +637,18 @@ V364SN_OFF1 = V333_END + '''10:00:00.400 frame rate: SN364: the Sniffer Dog's bl
 '''
 V364SN_BAD1 = V333_END + '''10:00:00.400 frame rate: SN364: the Sniffer Dog's site 0048FE31 (state 13's end of the growl within 300 u (1 in 20 a tick: % 30)) is not stock: none of its 10 is converted (they stay 30 Hz ones)
 '''
+# v3.66 CO366: the player <-> companion collision at 60+ (collision.inc)
+V366CO = V333_END + """10:00:00.500 companions: CO366 shove rate: 6/6 sites: Eileen's shove threshold (00448221: 15 x 30 / N u a tick), her knock-down ramps (004482E4 / 00448378 / 004483ED / 004484C8) and Cynthia's back-off ramp (004ECB42) x 30 / N; the stock values at 30 and in 30 Hz gated updates (hidden [Window] CompanionShoveRate)
+10:00:00.501 companions: CO366 push carry: 2/2 sites (Eileen 004499F4, Cynthia 004ECFE6): a companion's 30 Hz push is fed over the player's ticks until her next one (CompanionGate=1) (hidden [Window] CompanionPushCarry)
+10:00:20.000 [v] companions: CO366 room 7:3: contact 120 frame(s), shoves 2, gentle steps 3, back-offs 0; push carry 40 taken, 230 share(s) fed, 3 dropped; nearest 38 u between centres (shove threshold 2.50)
+10:00:40.000 [v] companions: CO366 room 7:4: contact 30 frame(s), shoves 0, gentle steps 1, back-offs 0; push carry 10 taken, 58 share(s) fed, 1 dropped; nearest 41 u between centres (shove threshold 2.50)
+"""
+V366CO_OFF = V333_END + """10:00:00.500 companions: CO366 shove rate: off (hidden [Window] CompanionShoveRate=0): Eileen's shove keeps the 30 Hz threshold (15 u a tick) and her / Cynthia's speed ramps their 30 Hz step
+10:00:00.501 companions: CO366 push carry: 2/2 sites (Eileen 004499F4, Cynthia 004ECFE6): idle (CompanionGate=0: her push runs every tick, the stock call) (hidden [Window] CompanionPushCarry)
+"""
+V366CO_BAD = V333_END + """10:00:00.500 companions: CO366 shove rate: 004484C8 (Eileen's shove back ramp) is not stock (E8 12 34 56 ...; another mod?): none of its 6 sites
+10:00:00.501 companions: CO366 push carry: off (hidden [Window] CompanionPushCarry=0): with CompanionGate=1 the player's clamp keeps 30 / N of a companion's push
+"""
 # v3.52 EP352: Forgetful's ghosts: out of their sight, the calm after the rest, dives set back (the room line's calm part)
 V352EP = V333_END + """10:00:00.201 enemies: followers across saves in (snapshot 004FC1A4, load 004FC6ED; side file D:\\Game\\save\\SH4Refined_follow.dat); Enemy Pursuit Forgetful (memory 4 s, doors away 1; Relentless = v3.49)
 10:00:00.202 enemies: Enemy Pursuit in the room in (Normal / Forgetful: monsters give up after 10 / 4 s unsensed, ghosts after 12 / 3 s far (2500 / 1200 u) or 25 / 8 s without touching you, Forgetful's also after 3 s out of their sight, then rest 8 / 15 s and stay calm until they sense you again (2000 / 1200 u, nothing between); Hummer, Gum Head, Sniffer Dog, Twin Victim, Wall Man, victims' ghosts; Relentless = stock)
@@ -1588,7 +1600,7 @@ V363WA = """10:00:00.060 settings: [Window] MenuSides=Ambient (v3.62's default) 
 10:03:00.000 wide art: dc61497f877c08b4 (save) not used: its centre is not the original picture (wrong key, or the file was changed): black sides for it this session
 """  # v3.63 WA363: Wide Art: the pack line, a picture with and without art, the row, a refused file (a warning)
 V363WF = """10:00:00.061 menus wide: sides beside full-screen pictures: Wide Art (each picture's own wider art from the pack; black where it has none) ([Window] MenuSides=WideArt); the title / Options backdrop: 4:3 with these sides ([Window] MenuBackdrop=Sides)
-10:01:00.000 wide art: pack D:\Games\SH4\SH4Refined\widescreen: 38 picture(s) listed, 38 with their file; drawn as one wider picture, black where a picture has none; 4:3 clip on
+10:01:00.000 wide art: pack D:\\Games\\SH4\\SH4Refined\\widescreen: 38 picture(s) listed, 38 with their file; drawn as one wider picture, black where a picture has none; 4:3 clip on
 10:01:00.010 menus wide: the title / Options backdrop (from 00553286) at 5120x1440: no Wide Art (none of the record's 2 parts is the bound texture; header 0F8D1238): black
 10:01:00.020 menus wide: the Load Game screen (from 00570584) at 5120x1440: no Wide Art (part 0 of 1 is 512x512, the header 512x448; header 0FA01018): black
 10:01:00.030 menus wide: the save screen (from 004CCD2A) at 5120x1440: no Wide Art (the sprite has no bank record (+0x20 is NULL); header 10A00018): black
@@ -2160,6 +2172,41 @@ V365RZB = """10:00:05.000 randomizer: the first room load through 004F0AF8 (stag
 10:09:00.001 randomizer: item types session: 6 slot(s) at room loads (4 by the legacy draw), 5 drawn, 1 kept their item (nothing eligible); drawn vs asked: Drink 2 (33.3 %, asked 30.1 %), Kit 1 (16.7 %, asked 18.4 %)
 """
 
+# v3.66 WP366: the Water Prison peep's round hole, the bloom sky guard, the Wide Art census dump / pins / grid key
+V366WP = """10:00:01.000 post effects: in place (drawn in the scene pass before the filter; device reset 00402DF4 hooked); Bloom High, Colour Grading Off, Otherworld Lens Off (the lens at 70 % while a ghost or haunting is in the room, full halfway into its aura)
+10:00:02.000 wide art: pack D:\\game\\SH4Refined\\widescreen: 48 picture(s) listed, 48 with their file; drawn as one wider picture, black where a picture has none; 4:3 clip on; 3 pinned (the title / Options / Load Game arts: read now, kept loaded); DXT originals read; census dump ON ([Window] WideArtDump=1)
+10:00:02.100 wide art: 2fa80955ef5651ca (map) ready: 1366x512 (the original 512x512 DXT3 at column 427) as a 2048x512 texture, 4.0 MB, 35 ms after it was first seen
+10:00:02.200 menus wide: the title / Options backdrop (from 00553286) at 5120x1440: black sides (left and right), the edge band 41 of 512 (key 038ac0584929d18d: its art is loading)
+10:00:03.000 wide art: dump: 14bcc49e502e3714 (00507CF4) written (1 of this start)
+10:00:03.100 wide art: dump: 1695c4b0e19b55e9 (0052718A) written (2 of this start)
+10:00:04.000 wide art: 9c4aa3cee7cc87d6 (cordmz) waits: all 5 texture slots hold pinned pictures (black sides for it meanwhile)
+10:01:00.000 window views: Water Prison peep: the mask spans x 1427..3693 px of 5120 (y -504..1944 of 1440); black beyond: 1429 | 1429 px (0 | 0)
+10:01:30.000 window views: Water Prison peep: the mask spans x -108..2028 px of 1920 (y -378..1458 of 1080); black beyond: 0 | 0 px (0 | 0)
+10:02:00.000 [v] post effects: bloom sky guard: room 4:1F fog (240,240,236): bloom High threshold 0.32 -> 1.00, strength 1.20 -> 0.60
+10:02:30.000 [v] post effects: bloom sky guard: room 4:1E fog (130,130,130): bloom High threshold 0.32 -> 0.57, strength 1.20 -> 1.11
+"""
+
+
+def test_wp366():
+    s, r = run(V333_END + V366WP)
+    check([p[1:] for p in s.vw_peeps] == [('5120x1440', '1429 | 1429 (0 | 0)'), ('1920x1080', '0 | 0 (0 | 0)')] and s.vw is None,
+          'v3.66 WP366: the peep lines parse and are not taken for the install line (%r %r)' % (s.vw_peeps, s.vw))
+    check('2 Water Prison peep(s), black beyond the mask: 0 | 0 (0 | 0) at 1920x1080, 1429 | 1429 (0 | 0) at 5120x1440' in r,
+          'v3.66 WP366: the peep summary')
+    check([x[1:] for x in s.pp_sky] == [('4:1F', 'High', 0.32, 1.0, 1.2, 0.6), ('4:1E', 'High', 0.32, 0.57, 1.2, 1.11)],
+          'v3.66 WP366: the sky guard lines (%r)' % (s.pp_sky,))
+    check('bloom sky guard in 2 room(s): 4:1F High th 0.32->1.00 k 1.20->0.60, 4:1E High th 0.32->0.57 k 1.20->1.11' in r,
+          'v3.66 WP366: the sky guard summary')
+    check([d[1:] for d in s.wart_dumps] == [('14bcc49e502e3714', '00507CF4'), ('1695c4b0e19b55e9', '0052718A')] and
+          'census dump: 2 picture(s) written (14bcc49e502e3714, 1695c4b0e19b55e9)' in r,
+          'v3.66 WP366: the dump lines (%r)' % (s.wart_dumps,))
+    check(len(s.wart_waits) == 1 and '1 WAITED for a slot (every slot pinned): cordmz' in r and
+          'waits: all 5 texture slots' in str(s.warnings), 'v3.66 WP366: a wait is a warning')
+    check(s.wart_pack and s.wart_pack[1] == 48 and s.wart_ready and s.wart_ready[0][1] == '2fa80955ef5651ca',
+          'v3.66 WP366: the pack and DXT ready lines still parse (%r %r)' % (s.wart_pack, s.wart_ready))
+    check(s.mw_seen and s.mw_seen[0][1] == 'the title / Options backdrop' and s.mw_seen[0][3] == 'black',
+          'v3.66 WP366: the grid line with its key still parses (%r)' % (s.mw_seen,))
+
 
 def test_rz365b():
     s, r = run(V333_END + V365RZB)
@@ -2226,6 +2273,26 @@ def test_rz365b():
     s, r = run(V333_END + t)
     check(t.count('game mode 2') >= 3 and s.rz365['row_plan'] == 7 and s.rz365['row_rooms'] == 1 and s.rz365['refill_plan'] == 6 and
           not [v for v in s.warnings.values() if 'randomizer' in v[3]], 'v3.65 FIX1 R1: the mode-2 lines parse (%r)' % (s.rz365,))
+
+
+def test_co366():  # v3.66 CO366: the collision lines
+    s, r = run(V366CO)
+    check(s.co_shove == 'in' and s.co_carry == 'in (acts, CompanionGate=1)', 'v3.66 CO366: the install lines (%r %r)' % (s.co_shove, s.co_carry))
+    check(s.co['rooms'] == 2 and s.co['contact'] == 150 and s.co['shoves'] == 2 and s.co['gentle'] == 4 and s.co['taken'] == 50 and
+          s.co['fed'] == 288 and s.co['dropped'] == 4 and s.co_near == 38.0, 'v3.66 CO366: the room lines (%r %r)' % (dict(s.co), s.co_near))
+    check('  companions (CO366): shove rate in; push carry in (acts, CompanionGate=1); [verbose] 2 room(s) with contact: 150 contact '
+          'frame(s), 2 shove(s), 4 gentle step(s), 0 back-off(s); carry 50 taken, 288 fed, 4 dropped; nearest 38 u between centres' in r,
+          'v3.66 CO366: the summary line')
+    check(not [v for v in s.warnings.values() if 'CO366' in v[3]], 'v3.66 CO366: a working start has no warning')
+    s, r = run(V366CO_OFF)
+    check(s.co_shove == 'off (CompanionShoveRate=0)' and s.co_carry == 'in (idle, CompanionGate=0)' and not s.co['rooms'],
+          'v3.66 CO366: off / idle (%r %r)' % (s.co_shove, s.co_carry))
+    s, r = run(V366CO_BAD)
+    check(s.co_shove == 'NOT in (004484C8 not stock)' and s.co_carry == 'off (CompanionPushCarry=0)', 'v3.66 CO366: not stock / off (%r %r)' %
+          (s.co_shove, s.co_carry))
+    check(len([v for v in s.warnings.values() if 'CO366' in v[3]]) == 1, 'v3.66 CO366: the not-stock line is a warning')
+    s, r = run(V333_END)
+    check(s.co_line() is None and 'CO366' not in r, 'v3.66 CO366: an older log has no collision line')
 
 
 def run(text, name='SH4Refined.log'):
@@ -3199,6 +3266,36 @@ def test_dp364():  # v3.64 DP364
           'v3.64 DP364: neither line lands in the warnings')
 
 
+# v3.66 CS366: Full Width, the window story looks, the peep lead-ins, the memory flashes (widescreen.inc)
+V366CS = """10:00:00.050 widescreen: cut-scenes: Full Width ([Window] CutsceneView=FullWidth): at a shape wider than 4:3 a story cut-scene shows the picture vanilla shows between its black bars (the 4:3 width, the bars' rows cropped), as large as the screen allows (sides when wider: black, [Window] CutsceneSides=Black), without the bars; a scene without bars: the whole 4:3 frame, sides beside it; play keeps its own width and FOV, films and Room 302's views are not changed (004EF867 / 004EF7E7 / 0041D111 / 004EFC65 hooked)
+10:00:00.051 widescreen: cut-scene framing (v3.66): Full Width: the 4:3 width over the whole screen in every scene, top and bottom cut (no sides); Room 302's window story looks: no bars at a wide shape (not with Black Bars) ([Window] CutsceneWindowBars=Off); the peep lead-ins d_050 / d_055 (scenes 32 / 37): framed as story cut-scenes ([Window] CutscenePeepLeadIn=1); the memory flashes (scenes 16 / 17 / 18, 00507CF4): drawn at the picture's own scale ([Window] CutsceneFlash=Zoom)
+10:01:00.000 widescreen: cut-scene (stage 2 room 5): the vanilla picture (bars) at 5120x1440: zoom 1.000, shift +0.101, black sides 0 px; it shows rows 131 .. 300 of the 448 and 100 % of the 4:3 width, no bars; Cut-scene View Full Width
+10:01:02.000 widescreen: cut-scene 16 flash picture fitted to the picture (x2.667, rows 140 .. 308; Full Width)
+10:02:00.000 widescreen: peep lead-in scene 32 (record 0061B6B8): framed as a story cut-scene (Cut-scene View Full Width), not a view
+10:02:00.001 widescreen: cut-scene (stage 1 room 2): the vanilla picture (bars) at 5120x1440: zoom 1.000, shift +0.101, black sides 0 px; it shows rows 131 .. 300 of the 448 and 100 % of the 4:3 width, no bars; Cut-scene View Full Width (a peep record's lead-in scene)
+10:03:00.000 widescreen: Room 302 window story look (key 47, record 0069843C): no bars (the look-out's framing)
+10:03:30.000 widescreen: a full-canvas textured sprite from 004F0000 is drawn 4:3 over a cropped cut-scene (scene 16; flags 00000146)
+10:04:00.000 widescreen: Cut-scene View No Bars (was Full Width; Options)
+"""
+
+
+def test_cs366():  # v3.66 CS366: the v3.66 framing lines read and land in the widescreen summary
+    s, r = run(V333_END + V366CS)
+    ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
+    check(s.ws_cut == ('Full Width', 'FullWidth') and s.ws66 == ('Full Width', 'Off', 1, 'Zoom') and s.ws_crop_fill == 2 and
+          len(s.ws_crops) == 2 and s.ws66_story == [('10:03:00', '47', 'no bars')] and
+          s.ws66_lead == [('10:02:00', '32', '0061B6B8')] and s.ws66_flash == [('10:01:02', '16', 2.667, 140, 308)] and
+          s.ws66_census == [('10:03:30', '004F0000')] and s.ws_sets[-1][1:3] == ('No Bars', 'Full Width') and not s.ws_other,
+          'v3.66 CS366: the lines read (%r %r %r %r %r %r)' % (s.ws_cut, s.ws66, s.ws66_story, s.ws66_lead, s.ws66_flash, s.ws_other))
+    check(len(ws) == 1 and 'cut-scenes Full Width ([Window] CutsceneView=FullWidth)' in ws[0] and
+          '; v3.66 framing (window story looks: bars Off, peep lead-ins as scenes, flashes Zoom), 2 Full Width crop(s), 1 window '
+          'story look(s) (1 without bars), lead-in(s) 32, flash scene(s) 16 (x2.667 .. x2.667), other full-canvas sprites over a '
+          'crop from 004F0000' in ws[0], 'v3.66 CS366: the summary (%r)' % ws)
+    check(not [v for v in s.warnings.values() if 'widescreen' in v[3]], 'v3.66 CS366: none of its lines is a warning')
+    s, r = run(V333_END + V362WS)
+    check(s.ws66 is None and 'v3.66 framing' not in r and not s.ws_crop_fill, 'v3.66 CS366: a v3.62 log has no v3.66 part')
+
+
 def test_ft363():  # v3.63 FT363: the lens shift lines read; a crop without a room projection shifted is named
     s, r = run(V333_END + V363FT)
     ws = [x for x in r.splitlines() if x.startswith('  widescreen (v3.61): ')]
@@ -3245,6 +3342,57 @@ def test_gf3633():  # v3.63.3 GF3633
     check(s.gf3633['off'] == 1 and 'ghost arrival (files gate): off (GhostArriveFiles=0); 0 type' in r, 'v3.63.3 GF3633: off')
     s, r = run(V361EF)
     check(not s.gf3633 and 'ghost arrival (files gate)' not in r, 'v3.63.3 GF3633: a v3.61 log reads as before')
+
+
+# v3.66 PK366: the mod's own folder SH4Refined\: the start lines (layout, the first start's moves) and a game folder's logs
+# found in SH4Refined\ (+ logs\moved-from-root\, never pruned)
+PK366_OWN = r"""00:00:00.000 SH4 Refined v3.66.0 loading (winmm.dll proxy, game base 00400000)
+00:00:00.001 log: level 3 (trace: every decision; [Log] Level 1 normal, 2 verbose, 3 trace = every decision, 4 deep = + per-second samples): verbose cap 128 MB, quotas x10, the Randomizer's per-draw lines on; grep "ANOMALY:" for states a feature should never reach
+00:00:00.002 credits: SH4 Refined v3.66.0 by Gear2ndGandalf; QA testers: Perfect End Strange, Lexzeyfer, Prime and EliParker28
+00:00:00.003 files: the mod's folder SH4Refined\: settings D:\Game\SH4Refined\SH4Refined.ini, log D:\Game\SH4Refined\SH4Refined.log
+00:00:00.004 files: first start in SH4Refined\: SH4Refined\ made; SH4Refined.log -> SH4Refined\SH4Refined.log; SH4Refined.ini copied into SH4Refined\ (checked byte for byte; the game folder's copy is kept for v3.65 and older, no longer read)
+"""
+PK366_ROOT = r"""00:00:00.000 SH4 Refined v3.66.0 loading (winmm.dll proxy, game base 00400000)
+00:00:00.001 log: level 2 (verbose; [Log] Level 1 normal, 2 verbose, 3 trace = every decision, 4 deep = + per-second samples); grep "ANOMALY:" for states a feature should never reach
+00:00:00.003 files: the root layout (the game folder): settings D:\Game\SH4Refined.ini, log D:\Game\SH4Refined.log
+00:00:00.004 ANOMALY: files: SH4Refined\ cannot be written (make the probe file, error 5; a read-only game folder, Controlled Folder Access or file rights?): the root layout this session
+"""
+
+
+def test_pk366():
+    import shutil
+    s, r = run(PK366_OWN)
+    check(s.level == 3 and s.files_layout == 'SH4Refined\\' and s.files_first.startswith('SH4Refined\\ made;'),
+          'v3.66 PK366: level 3, the own layout, the first start read (%r %r %r)' % (s.level, s.files_layout, s.files_first))
+    check('log level 3, files in SH4Refined\\' in r and '  files: first start in SH4Refined\\: SH4Refined\\ made;' in r,
+          'v3.66 PK366: the report names the layout and the first start')
+    s, r = run(PK366_ROOT)
+    check(s.files_layout == 'root' and s.files_first is None and 'ROOT LAYOUT (SH4Refined\\ not writable)' in r,
+          'v3.66 PK366: the root layout is said (%r)' % s.files_layout)
+    s, r = run(V333_END)
+    check(s.files_layout is None and 'files in SH4Refined' not in r and 'ROOT LAYOUT' not in r, 'v3.66 PK366: an older log: nothing said')
+    d = tempfile.mkdtemp(prefix='logcheck_pk366_')
+    try:
+        sub = os.path.join(d, 'SH4Refined')
+        old = os.path.join(sub, 'logs', 'moved-from-root')
+        os.makedirs(old)
+        with open(os.path.join(sub, 'SH4Refined.log'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(PK366_OWN)
+        with open(os.path.join(sub, 'logs', 'SH4Refined 2026-12-02 0900 v3.66.0.log'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(PK366_OWN.replace('00:00:00.000', '09:00:00.000'))
+        with open(os.path.join(old, 'SH4Refined 2026-11-20 0800 v3.64.0.log'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(V333_END)
+        with open(os.path.join(d, 'SH4Refined.log'), 'w', encoding='ascii', newline='\n') as f:
+            f.write('a stale root log of v3.65 (not read once SH4Refined\\ has logs)\n')
+        names = [os.path.relpath(f, d) for f in logcheck.folder_logs(d)]
+        check(names == [os.path.join('SH4Refined', 'SH4Refined.log'), os.path.join('SH4Refined', 'logs', 'SH4Refined 2026-12-02 0900 v3.66.0.log'),
+                        os.path.join('SH4Refined', 'logs', 'moved-from-root', 'SH4Refined 2026-11-20 0800 v3.64.0.log')],
+              'v3.66 PK366: a game folder: SH4Refined\\\'s log, its logs\\, then logs\\moved-from-root\\ (%r)' % names)
+        shutil.rmtree(sub)
+        names = [os.path.relpath(f, d) for f in logcheck.folder_logs(d)]
+        check(names == ['SH4Refined.log'], 'v3.66 PK366: no SH4Refined\\ (the root layout, an older version): the game folder (%r)' % names)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def main():
@@ -4065,6 +4213,7 @@ def main():
     check(s.sn_rate == 'NOT in (0048FE31 not stock)' and not s.sn_roll, 'v3.64 FIX1: a roll site not stock (%r)' % s.sn_rate)
     s, r = run(V333_END)
     check(s.sn_line() is None and 'dog watch' not in r, 'v3.64: an older log has no dog watch line')
+    test_co366()  # v3.66 CO366
     s, r = run(V351EP)  # v3.51 EP351: Enemy Pursuit inside the room
     print(r)
     p = s.ep
@@ -5155,8 +5304,11 @@ def main():
     test_wr3633()  # v3.63.3 WP3633
     test_rz365r()  # v3.65 RZ365R
     test_rz365b()  # v3.65 RZ365B
+    test_wp366()  # v3.66 WP366
     test_compare()  # v3.40 LG340
     test_rz365c()  # v3.65 RZ365C
+    test_cs366()  # v3.66 CS366
+    test_pk366()  # v3.66 PK366
     print('%d failure(s)' % len(FAILS))
     return 1 if FAILS else 0
 

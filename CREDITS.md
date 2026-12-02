@@ -9,7 +9,7 @@ anyone below endorses SH4 Refined. Licences of the files that are included: [THI
 ## QA testers
 
 Thank you to the players who tested SH4 Refined and sent their reports: **Perfect End Strange**, **Lexzeyfer**,
-**Prime** and **EliParker28**.
+**Prime** and **EliParker28**. Since v3.66.0 their names are in the game too (Gameplay > About).
 
 ## The game
 
@@ -19,13 +19,13 @@ Thank you to the players who tested SH4 Refined and sent their reports: **Perfec
 
 ## Included in this repository
 
-- **Dege**, [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.6: `Install\d3d9.dll`, unchanged, the optional
+- **Dege**, [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.6: `packaging\renderer\d3d9.dll`, unchanged, the optional
   renderer. The `dgVoodoo.conf` files are dgVoodoo2's own default settings, adjusted for Silent Hill 4.
 - **Kenney** ([kenney.nl](https://www.kenney.nl)), *Input Prompts* 1.5A (CC0): the Xbox, PlayStation and Nintendo
   button glyphs in Button Config (`src\glyphs_data.h`, made by `tools\gen_glyphs.py`).
 - **The EB Garamond Project Authors**, **the Cormorant Project Authors** and **the Crimson Text Project Authors**, the
   three menu fonts (SIL Open Font License 1.1), taken from the [Google Fonts](https://github.com/google/fonts)
-  repository (`third_party\fonts\`, sheets in `Install\fonts\`).
+  repository (`third_party\fonts\`, sheets in `packaging\game\SH4Refined\fonts\`).
 
 ## Code and ideas this mod builds on
 
@@ -33,7 +33,7 @@ Thank you to the players who tested SH4 Refined and sent their reports: **Perfec
   wide shapes are based on its Silent Hill 4 part; its fixes were also studied for the frame-rate work.
 - **vallfrr**, [sh4vita](https://github.com/vallfrr/sh4vita): the idea behind the frame interpolation mode (keep the
   30 Hz logic, replay each frame's Direct3D calls with blended shader constants). No sh4vita code is included: the
-  pairing was written clean-room from a functional description (`cleanroom\SPEC.md`).
+  pairing was written clean-room from a functional description (`docs\cleanroom\SPEC.md`).
 - **Austin Appleby**, MurmurHash3 (public domain): the hash mixing steps used by the frame interpolation.
 - The **Silent Hill 2: Enhanced Edition** project: its "true 60" approach on a fixed-tick engine was the model for SH4
   Refined's true frame-rate mode.
@@ -55,4 +55,5 @@ Thank you to the players who tested SH4 Refined and sent their reports: **Perfec
 - Microsoft **Visual Studio 2022** (MSVC, x86) builds the dll and the native tests.
 - **Python 3** with **NumPy**, **Pillow** and **SciPy** for the generators, previews and log checks.
 - **Ghidra** (through the decompilation project's output), **Cheat Engine** (the cheat-table scripts), **PresentMon**
-  (the renderer measurements) and PowerShell (the dgVoodoo2 install scripts in `graphics\install\`).
+  (the renderer measurements) and PowerShell (the installer `packaging\Install-SH4Refined.ps1` and the dgVoodoo2
+  scripts in `graphics\install\`).

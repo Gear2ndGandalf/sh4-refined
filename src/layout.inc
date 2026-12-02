@@ -45,7 +45,7 @@ typedef char OlIdsFit[LP_MAX <= 40 && OL_ROWS <= 16 && WT_ARG_N <= 255 ? 1 : -1]
 #define OL4_LOW 192  // MSG_V54 + 0 .. 127 and MSG_V55 + 0 .. 63: one run of ids
 typedef char Ol4PoolFits[MSG_V55 == MSG_V54 + 128 && MSG_V56 == MSG_V55 + 64 && OL4_LOW == 128 + 64 && OL4_N == OL4_LOW + 64 &&
                          V65_OL4X0 + (OL4_N - OL4_LOW) == 320 ? 1 : -1];  // v3.56 MERGE: the pool ends where MSG_V56 starts (was MSG_END; written by seven workers, kept once)  // v3.65 RZ365A: + the V65 run
-static BYTE g_txtOl4[OL4_N][96];
+static BYTE g_txtOl4[OL4_N][112];  // v3.66 PK366: 112 (was 96: 92 characters; Gameplay > About's line has about 100, wrapped by descfit.inc)
 static const char *g_ol4Src[OL4_N];
 static int g_ol4Used, g_ol4Full;
 static const BYTE g_ol4Empty[4] = { 0x00, 0x80, 0xFF, 0xFF };  // an id of the block not handed out: an empty text
@@ -213,6 +213,23 @@ static int __cdecl OlCamSwDesc(void)  // a line per value (the settings are on t
     return CamRow6Desc();
 }
 
+// v3.66 PK366: Gameplay > About (L365-8, the user's in-game credits): Enter / a click does nothing (no sound: nothing changed);
+// the row is there for its line, built once from the plan's words with the build's version (about_sim.h).
+static int __cdecl OlAboutIn(BYTE *cfg, int count)
+{
+    (void)cfg;
+    (void)count;
+    return 0;
+}
+static void OlAboutInit(void)
+{
+    if (!AboutBuild(g_olAboutDesc, sizeof g_olAboutDesc, OLW_GAMEPLAY_ABOUT_D, SH4WM_VERSION, OLW_ABOUT_TESTERS))
+        LogAnomaly("options", "Gameplay > About: its line did not fit %u bytes: the plan's line 1 alone", (unsigned)sizeof g_olAboutDesc);
+    if (strlen(g_olAboutDesc) + 4 > sizeof g_txtOl4[0])  // (Encode keeps sizeof - 4 characters)
+        LogAnomaly("options", "Gameplay > About: its line has %u characters, the text pool keeps %u", (unsigned)strlen(g_olAboutDesc),
+                   (unsigned)(sizeof g_txtOl4[0] - 4));
+}
+
 // ---------------------------------------------------------------- the sources (each record by its own input function)
 static void OlSrcIn(int s, const void **a, const void **b)
 {
@@ -336,6 +353,8 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_RZ_ROLLENEMIES: *a = RzInRollEnemies; break;
     case OLS_UNBREAK: *a = UbIn; break;   // Gameplay > Combat > Unbreakable (unbreakable.inc, the Special origin page)
     case OLS_DISCARD: *a = DcIn; break;   // Gameplay > Items > Discard Broken (discard.inc, the Special origin page)
+    case OLS_MAPSC: *a = MpIn; break;     // v3.66 IN366: Controls > Map Shortcut (mapprompt.inc; no origin page)
+    case OLS_ABOUT: *a = OlAboutIn; break;  // v3.66 PK366: Gameplay > About (an action row that does nothing)
     }
 }
 // v3.65 RZ365A: a value row whose record no origin page holds (yet): built here from its owner's functions, so the row is
@@ -349,6 +368,7 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_RZ_ONEWPN_I: case OLS_RZ_ONEWPN_S: FillRow(r, RzInOneWpn, RzGetOneWpn, g_olOnOffIds, 2, label, RzDescOneWpn); return 1;
     case OLS_UNBREAK: FillRow(r, UbIn, UbGet, g_olOnOffIds, 2, label, UbDesc); return 1;
     case OLS_DISCARD: FillRow(r, DcIn, DcGet, g_olOnOffIds, 2, label, DcDesc); return 1;
+    case OLS_MAPSC: FillRow(r, MpIn, MpGet, g_olOnOffIds, 2, label, MpDesc); return 1;  // v3.66 IN366
     }
     return 0;
 }
@@ -544,6 +564,7 @@ static void OlLayoutBuild(void)
         memset(g_olOp[lp], -1, sizeof g_olOp[lp]);
         memset(g_olOr[lp], -1, sizeof g_olOr[lp]);
     }
+    OlAboutInit();  // v3.66 PK366: Gameplay > About's line before its row is built
     for (i = 0; i < OL_PAGES; ++i) OlBuildPage(kOlBuildOrder[i], (const DWORD *)(ULONG_PTR)kExitAt);  // v3.58 PV358: OL_PAGES (was LP_MAX - 3)  // v3.64 OL364: LP_MAX (all 22)
     for (lp = LP_N; lp < LP_MAX; ++lp) {  // the tree: a page's parent and the row that opens it (Back lands there)
         const int par = kOlPage[lp].parent;

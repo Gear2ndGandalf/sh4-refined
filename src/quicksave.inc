@@ -188,11 +188,29 @@ static const char *QsGuardHard(int load, int inPause, int closing)
     return NULL;
 }
 static char g_qsPassWhat[64];  // v3.33 MENU333: the data file QsGuardPassing saw (log only)
+// v3.66 WP366 (QS365): a message script's overlay runs = gMsgScript.started (0x108CE8C) && !gMsgScript.ended
+// (0x108CE98) (qs_avail_sim.h QsMsgUpOf). v3.65 read gMsgScript.answer (0x108CE78), which stays 1 / 2 after any question
+// page (the Water Prison peep's "look through the hole?") until the next script starts: Quick Save refused for minutes.
+// v3.66 FIX1B R5: + the sub-mode callback [0x107BF5C]: a script whose overlay was torn down without its end (started 1,
+// ended 0 until the next script) no longer counts once its callback MsgScriptUpdate 0x50A5A0 is gone (qs_avail_sim.h).
+static int QsMsgUp(void)
+{
+    const int started = *(volatile int *)0x108CE8C, ended = *(volatile int *)0x108CE98;
+    const DWORD cb = *(volatile DWORD *)0x107BF5C;
+    const int up = QsMsgUpOf(started, ended, (unsigned)cb);
+    if (!up && started && !ended) {  // the stale script (a few lines a session: every guard call would say it again)
+        static volatile LONG s_q;
+        if (LogQuota(&s_q, 4))
+            LogV("quick save: a message script was left started without its end (overlay callback %08lX, sub-mode %d): "
+                 "no message counted", cb, *(volatile int *)0x107BF54);
+    }
+    return up;
+}
 static const char *QsGuardPassing(void)
 {
     if (*(volatile int *)0x137F98C || *(volatile int *)0x137F990) return "the screen is fading";
     if (QsFilesLoading(g_qsPassWhat, sizeof g_qsPassWhat)) return "a data file is loading";
-    if (*(volatile int *)0x108CE78) return "a message is showing";
+    if (QsMsgUp()) return "a message is showing";  // v3.66 WP366: was the answer word 0x108CE78
     return NULL;
 }
 static const char *QsGuard(int load, int inPause)

@@ -3,6 +3,7 @@
 // v3.32 QA report: the read queue pulses for every music / ambience refill (sound reads) and the v3.32 rows, which asked
 // "queue empty" every frame, flashed grey; where the refills come back to back they stayed grey.
 #include <stdio.h>
+#include <string.h>
 #include "../src/qs_avail_sim.h"
 
 static int g_fail, g_n;
@@ -119,8 +120,128 @@ static void TestQaModel(unsigned t0)
     }
 }
 
+// v3.66 WP366 (QS365): the message test reads started / ended, never the answer word. A model of gMsgScript's three words
+// through the user's Water Prison log: idle, the peep's question (started, answer 0), Yes picked (answer 1), the overlay
+// left (ended), then nothing for a minute: v3.65's test (answer != 0) said "a message is showing" all that minute.
+// v3.66 FIX1B R5: + the sub-mode callback [0x107BF5C]: an overlay torn down without the script's end no longer counts.
+static void TestMsgUp(void)
+{
+    typedef struct { int started, ended, answer; unsigned cb; int up; const char *what; } St;
+    static const St kSeq[] = {
+        { 0, 0, 0, 0, 0, "start of game: no script ever ran" },
+        { 0, 0, 0, 0, 0, "MsgScriptStart (memset), not registered yet" },
+        { 1, 0, 0, QS_MSG_CB, 1, "the question page shows" },
+        { 1, 0, 1, QS_MSG_CB, 1, "Yes picked, the overlay not left yet" },
+        { 1, 1, 1, QS_MSG_CB, 0, "the overlay left (LEAVING step, callback not cleared yet): answer 1 stays" },
+        { 1, 1, 1, 0, 0, "the overlay left: answer 1 stays" },
+        { 1, 1, 2, 0, 0, "after a No: answer 2 stays" },
+        { 1, 0, 2, 0, 0, "an aborted overlay (started, never ended, callback cleared by a reset): not up (R5)" },
+        { 1, 0, 0, 0x4F9000u, 0, "a stale script under another overlay's callback: not up (QsGuardHard refuses the overlay)" },
+        { 0, 1, 0, 0, 0, "ended without started (skip path): not up" },
+        { 0, 0, 0, QS_MSG_CB, 0, "the callback without a started script (never seen): not up" },
+    };
+    int i;
+    for (i = 0; i < (int)(sizeof kSeq / sizeof kSeq[0]); ++i) {
+        const St *s = &kSeq[i];
+        CHECK(QsMsgUpOf(s->started, s->ended, s->cb) == s->up, "%s: started %d ended %d answer %d cb %08X -> up %d", s->what,
+              s->started, s->ended, s->answer, s->cb, s->up);
+    }
+    CHECK(QsMsgUpOf(7, 0, QS_MSG_CB) == 1 && QsMsgUpOf(1, -1, QS_MSG_CB) == 0, "any non-zero word counts");
+    {  // every combination: the answer word never changes the result; the callback must be MsgScriptUpdate
+        static const unsigned kCb[3] = { 0, QS_MSG_CB, 0x12345678u };
+        int st, en, an, c;
+        for (st = 0; st < 2; ++st)
+            for (en = 0; en < 2; ++en)
+                for (c = 0; c < 3; ++c)
+                    for (an = 0; an < 3; ++an)
+                        CHECK(QsMsgUpOf(st, en, kCb[c]) == (st && !en && kCb[c] == QS_MSG_CB), "s %d e %d cb %08X a %d", st, en, kCb[c], an);
+    }
+}
+
+// v3.66 FIX1B R5: a model of the game's sub-mode manager (menu_4f8a30.c: SubModeRequest, MenuOverlaySetCallback,
+// MenuSubModeUpdate's STARTING / LEAVING steps, SubModeReset) and of the message script's words (msgscript_509e10.c:
+// MsgScriptStart's memset, MsgScriptIsEnded's registration, MsgScriptUpdate's end through EventOverlayLeave), frame by
+// frame, with the quick-save guard's two parts that read them: QsGuardHard's "a menu or overlay is open" (outside the
+// pause: state or request != 0) and QsGuardPassing's message test. v3.66's first rule (started && !ended) is kept to show R5.
+typedef struct { int state, request; unsigned cb; int started, ended, answer, endReq; } QmGame;
+static void QmMsgStart(QmGame *g) { g->started = g->ended = g->answer = g->endReq = 0; }  // MsgScriptStart (memset)
+static void QmIsEnded(QmGame *g)  // MsgScriptIsEnded 0x50AB20 (the event's wait, each tick until it says 1)
+{
+    if (g->ended || g->started) return;
+    if (g->state == 0 && g->request == 0) {           // EventOverlayRequestSubmode1: SubModeIsFree
+        g->state = -1, g->request = 1, g->cb = 0;     // SubModeRequest(SUBMODE_OVERLAY)
+        if (g->state != 0) g->cb = QS_MSG_CB;         // EventOverlayRegisterCallback(MsgScriptUpdate): 0x4F8E40
+        g->started = 1;
+    }
+}
+static void QmUpdate(QmGame *g)  // MenuSubModeUpdate 0x4F9110, once a tick
+{
+    if (g->request != 0 && g->state != -1 && g->state != g->request) g->state = g->request, g->request = 0;
+    if (g->state == -1) g->state = 0;                                  // STARTING -> NONE (the request stays)
+    else if (g->state == 8) g->state = g->request = 0, g->cb = 0;      // LEAVING: SubModeReset
+    if (g->state > 0 && g->cb == QS_MSG_CB && g->endReq) g->state = 8, g->ended = 1;  // MsgScriptUpdate: EventOverlayLeave
+}
+static void QmReset(QmGame *g) { g->state = g->request = 0, g->cb = 0; }  // MenuSubModeReset 0x4F8B80 (no script end)
+static int QmUp(const QmGame *g) { return QsMsgUpOf(g->started, g->ended, g->cb); }
+static int QmUpV366(const QmGame *g) { return g->started && !g->ended; }
+static int QmRefused(const QmGame *g) { return g->state != 0 || g->request != 0 || QmUp(g); }  // F5 outside the pause
+
+static void TestMsgModel(void)
+{
+    QmGame g;
+    int k, frames;
+    memset(&g, 0, sizeof g);
+    CHECK(!QmUp(&g) && !QmRefused(&g), "model: idle: no message, Quick Save allowed");
+    // a question: from the request frame to the overlay's end every frame refuses, and the message test says so too
+    QmMsgStart(&g);
+    CHECK(!QmUp(&g), "model: MsgScriptStart: not registered yet");
+    QmIsEnded(&g);
+    CHECK(QmUp(&g) && QmRefused(&g) && g.state == -1, "model: the request frame (state -1): up, refused");
+    QmUpdate(&g);
+    CHECK(QmUp(&g) && QmRefused(&g) && g.state == 0 && g.request == 1, "model: STARTING -> NONE with the request pending: up, refused");
+    for (k = 0; k < 90; ++k) {
+        QmUpdate(&g);
+        QmIsEnded(&g);
+        CHECK(QmUp(&g) && QmRefused(&g) && g.state == 1, "model: the question shows (frame %d): up, refused", k);
+    }
+    g.answer = 1, g.endReq = 1;  // Yes: the script ends
+    QmUpdate(&g);
+    CHECK(!QmUp(&g) && g.ended && g.state == 8 && QmRefused(&g), "model: EventOverlayLeave: not up, the LEAVING step still refused");
+    QmUpdate(&g);
+    CHECK(!QmUp(&g) && !QmRefused(&g) && g.answer == 1 && !g.cb, "model: the overlay gone, answer 1 kept: allowed");
+    // the next question, torn down mid-page by a reset (no EventOverlayLeave): R5
+    QmMsgStart(&g);
+    QmIsEnded(&g);
+    QmUpdate(&g);
+    QmUpdate(&g);
+    CHECK(QmUp(&g) && QmRefused(&g) && g.state == 1, "model: second question up");
+    QmReset(&g);
+    CHECK(g.started && !g.ended, "model: the reset leaves started 1 / ended 0");
+    CHECK(QmUpV366(&g), "model: v3.66's first rule still says a message is showing (the audit's R5)");
+    CHECK(!QmUp(&g) && !QmRefused(&g), "model: now: no message (the callback is gone), Quick Save allowed");
+    for (frames = 0, k = 0; k < 30 * 120; ++k) {  // two minutes without another script
+        QmUpdate(&g);
+        frames += QmRefused(&g);
+    }
+    CHECK(frames == 0, "model: the refusal never outlives the question (%d refused frames in 2 min)", frames);
+    // another overlay (the Discard box, an examine page of ours) over the stale script: refused by the overlay test, not the word
+    g.state = 1, g.cb = 0x4F9000u;
+    CHECK(!QmUp(&g) && QmRefused(&g), "model: another overlay over a stale script: refused (overlay open)");
+    QmReset(&g);
+    // the pause's own reopen (pm_reopen: state -1, request 2, callback 0) over a stale script: no message
+    g.state = -1, g.request = 2, g.cb = 0;
+    CHECK(!QmUp(&g), "model: the pause reopened over a stale script: no message (the pause's Quick Load is not sent the close-first way)");
+    QmReset(&g);
+    // the next script starts: the stale words are cleared and its own question counts again
+    QmMsgStart(&g);
+    QmIsEnded(&g);
+    CHECK(QmUp(&g) && QmRefused(&g), "model: the next script's question counts again");
+}
+
 int main(void)
 {
+    TestMsgUp();  // v3.66 WP366
+    TestMsgModel();  // v3.66 FIX1B R5
     TestOpenAndHold(1000);
     TestOpenAndHold(0xFFFFFF00u);  // GetTickCount wraps during the test
     TestPulsesAndFlap(5000);

@@ -1,8 +1,8 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.65.0). The short overview is the repository's [README](../README.md); install
-> steps are in [INSTALL.md](../INSTALL.md). Some terms come from the development notes:
+> kept while the mod was built (v3.66.0). The short overview is the repository's [README](../README.md); install
+> steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
 >   (built with Claude Code, reviewed with OpenAI Codex).
@@ -10,10 +10,15 @@
 >   sections) point to the author's working notes and backups, which are not part of this repository.
 >   `SH4WindowMod.ini` / `.log` are the file names up to v2.1 (v2.1.1 renamed them to `SH4Refined.ini` / `.log` and
 >   moves old files on the first start).
+> - **Since v3.66** SH4 Refined keeps its own files in the game's `SH4Refined\` folder: `SH4Refined.ini`,
+>   `SH4Refined.log`, `logs\`, `preview\`, `fonts\`, `dgVoodoo\` (was `dgVoodoo_variants\`), `widescreen\`. Older
+>   text below that says "next to the game" or names the root `fonts\` / `dgVoodoo_variants\` describes v3.65 and
+>   before; the first v3.66 start copies a root `SH4Refined.ini` there once (the old one is kept, unused).
 > - "SH4 Graphics Plus" was the author's separate graphics project; its dgVoodoo2 files were merged into SH4 Refined
->   and ship in this repository's `Install\` folder (d3d9.dll, dgVoodoo.conf, dgVoodoo_variants\).
+>   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
+>   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.65.0 dll except for its time stamps.
+>   v3.66.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -209,7 +214,7 @@ Runs the game in a real window and keeps it running when you switch away:
   choice is kept in `[Window] Borderless`.
 - **Monitor** (v1.7, with two or more screens; Option 4 since v3.5.0): a "Monitor" row under Display Mode
   (Display 1, Display 2, ... as Windows numbers them). Windowed opens centred on that screen, Borderless covers it, and
-  the game's graphics device is made on it. The choice is remembered in `SH4Refined.ini` across game and PC restarts,
+  the game's graphics device is made on it. The choice is remembered in `SH4Refined\SH4Refined.ini` across game and PC restarts,
   also when you drag the window to another screen. If that screen is not connected, the game uses the main screen.
 - **Monitor follows the monitors you plug in or out** (v3.62.0; the user's v3.61 QA, issue 5). SH4 Refined lists your
   monitors again whenever Windows reports a display change (a monitor plugged in or out, a resolution change), and also
@@ -340,13 +345,13 @@ Runs the game in a real window and keeps it running when you switch away:
   up, and no longer pops when the gap grows too large. This affects Eileen too. Exe site 0x534E78 (9 bytes, byte-checked,
   rolled back on a failure); hidden `[Window] StairsRunRate`.
 - **Renderer** (v3.39.0, Options > Option 4, with SH4 Graphics Plus installed): Direct3D 11 / Direct3D 11 (16-bit) /
-  Direct3D 12 / Stock, the dgVoodoo2 configs SH4 Graphics Plus put in `dgVoodoo_variants\` (the choices are the rows of
+  Direct3D 12 / Stock, the dgVoodoo2 configs SH4 Graphics Plus put in `SH4Refined\dgVoodoo\` (was `dgVoodoo_variants\`; the choices are the rows of
   its `manifest.csv`; their md5s are read from it). Leaving Options with "Yes" copies the chosen config over
   `dgVoodoo.conf` (written as `dgVoodoo.conf.new` first, its md5 checked, then moved over the old one); it applies at
   the next start. The row is greyed ("Unavailable") when `d3d9.dll` is not one the manifest allows (its
   `#d3d9.dll=<md5>` lines; without any, dgVoodoo2 2.87.6's CAA75C55...) or the manifest is missing or damaged, and shows "Custom", greyed, when `dgVoodoo.conf` is not one of Graphics Plus's (it is then never replaced);
   a Graphics Plus test config shows as "Graphics Plus: <name>" and can be replaced. Nothing is written into
-  `dgVoodoo_variants\`, `d3d9.dll` is never touched and `dgVoodoo.conf` is never created; a `dgVoodoo.conf.new` left by a replace cut
+  `SH4Refined\dgVoodoo\`, `d3d9.dll` is never touched and `dgVoodoo.conf` is never created; a `dgVoodoo.conf.new` left by a replace cut
   short is deleted at the next start. Notes (Graphics Plus's
   measurements): Direct3D 12 has 260-530 ms freezes entering rooms and uses about 200 MB more of the 2 GB address
   space; 16-bit adds about 1.7 ms from present to display and was tested on one AMD PC only; Stock (dgVoodoo2 passing
@@ -1058,7 +1063,7 @@ Runs the game in a real window and keeps it running when you switch away:
   (Stock, Fine, Coarse, Film, VHS, Scan Roll, Rain: v3.26.0 rain on glass, drops that refract the scene and catch the
   light, some sliding down at random angles in jerks and leaving thin water trails that break into beads), Noise Colour (Stock, Mono, Full Colour, Red, Green, Blue, Amber,
   Sepia: combines with every type) and Filter; the grain and the filter preview live on that page, over your own
-  `preview.dds` picture if there is one (the first pause in gameplay saves one automatically; nothing is shipped).
+  `SH4Refined\preview\preview.dds` picture if there is one (the first pause in gameplay saves one automatically; nothing is shipped).
   Filters: None, CRT, Vivid, Sepia, Old Film (animated: flicker, scratches, dust, burns; v3.23.0: the picture no longer
   shakes), Night Vision (green, soft
   corners, lights flare), Night Vision Mono (greyscale, lights flare), Thermal Vision (named Thermal before v3.59.0; v3.22.0: a cold world of navy, blue and
@@ -1232,7 +1237,7 @@ Runs the game in a real window and keeps it running when you switch away:
     Vision its edge world (a picture holds no bodies to heat and no ghosts to glow).
   - **Live** (default): the stock picture on the title menu; in a pause the paused scene with Thermal's hot bodies and
     Spirit Vision's ghosts and soul fires (as v3.56.0). Room 302's pause is a pause too.
-  - The stock picture is the file `SH4Refined_preview_stock.dds` in the game folder (the installer places the user's F7
+  - The stock picture is the file `SH4Refined_preview_stock.dds` in `SH4Refined\preview\` (the installer places the user's F7
     picture of 2026-11-26 there; it is never inside winmm.dll). F7 never overwrites it. Without the file: Live shows the
     F7 picture `preview.dds` on the title menu, else SH4 Refined's own drawn scene (v3.56.0); Stock shows the drawn scene.
     F7 in play still saves `preview.dds`; the Filter row's second line "Press F7 in play for a new preview." shows only
@@ -1253,9 +1258,9 @@ Runs the game in a real window and keeps it running when you switch away:
   `preview.heat` / `.spirit` (Live without the stock picture). The layer is loaded when the page asks for it and released
   when the page closes. Night Vision, Night Mono and the other filters show their look over the picture (no layer).
   **How to make the stock picture's layers** (once, after installing v3.59.0): (1) in play, with Eileen in view where you
-  like the picture, press **F7** (the save sound); the game folder then holds `preview.dds`, `preview.heat` and
+  like the picture, press **F7** (the save sound); `SH4Refined\preview\` then holds `preview.dds`, `preview.heat` and
   `preview.spirit`, and the log says `F7's look layers for preview.dds: heat saved preview.heat (...); spirit saved
-  preview.spirit (...)`; (2) optional check: `py -3 -I tools\pvlayer_check.py "<game folder>\preview.dds" --expect both`;
+  preview.spirit (...)`; (2) optional check: `py -3 -I tools\pvlayer_check.py "<game folder>\SH4Refined\preview\preview.dds" --expect both`;
   (3) the next install promotes the set to stock (`preview.dds` -> `SH4Refined_preview_stock.dds`, `preview.heat` ->
   `SH4Refined_preview_stock.heat`, `preview.spirit` -> `SH4Refined_preview_stock.spirit`, copied together: the stamp pairs
   them). F7 never overwrites the stock picture or its layers by itself. Until then the current stock picture (taken with
@@ -1268,7 +1273,7 @@ Runs the game in a real window and keeps it running when you switch away:
   put in place when you **let go** of the key: the save sound, then the notice "Preview picture saved". **Hold F7 about 2
   seconds** to go back to the shipped picture: your set is moved aside to `SH4Refined_preview_mine_old.*` (one backup;
   rename it back to restore it) and the notice says "Shipped preview picture back". Deleting
-  `SH4Refined_preview_mine.dds` in the game folder does the same (seen at the next opening of the Effects page).
+  `SH4Refined_preview_mine.dds` in `SH4Refined\preview\` does the same (seen at the next opening of the Effects page).
 - **The shipped picture stays the fallback** (v3.60.0). `SH4Refined_preview_stock.dds` (and its layers) is never written
   by the game; Stock shows it while you have no picture of your own, or when yours fails its checks (a damaged or cut-short
   file: one log line). A layer file of another shot is never laid over your picture (the stamp of v3.59).
@@ -1607,6 +1612,213 @@ It is a stand-alone `winmm.dll`: the game loads it from its own folder, and it p
 to the real `winmm.dll` in `C:\Windows\SysWOW64`. It needs no loader and no other mod. The game exe stays stock.
 
 Split out of the Playable Eileen plugin (its windowed mode up to v0.81) and merged with the SH4Windowed.asi mod.
+
+## Where your files are (v3.66.0)
+
+From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the game folder (the first start moves or copies them there; nothing is deleted). Details: "New in v3.66.0" below.
+
+| File | Since this version | Before |
+|---|---|---|
+| Settings | `SH4Refined\SH4Refined.ini` | `SH4Refined.ini` in the game folder (copied once; the old one is kept, unused) |
+| Log | `SH4Refined\SH4Refined.log`, `.prev.log`, `SH4Refined\logs\` | the game folder, `logs\` |
+| Older session logs | `SH4Refined\logs\moved-from-root\` (kept; never pruned) | `logs\` |
+| v2.1's SH4Refined.log / .prev.log | `SH4Refined\logs\legacy\` (now kept; v3.65 and older deleted them) | the game folder |
+| Your F7 preview pictures, `preview.dds` | `SH4Refined\preview\` | the game folder |
+| The shipped preview picture, menu fonts, renderer variants | `SH4Refined\preview\`, `SH4Refined\fonts\`, `SH4Refined\dgVoodoo\` (the game folder's old copies are still read when the new ones are missing) | the game folder, `fonts\`, `dgVoodoo_variants\` |
+| `SH4Refined.muted` (Background Mute) | `SH4Refined\` | the game folder |
+| InterpDiag files | `SH4Refined\diag\` | the game folder |
+| Wide Art pictures (`<key>.dds`, `manifest.tsv`) | `SH4Refined\widescreen\` | the same folder (shipped in the release's `Install` folder, now in the zip's `Game folder files\`) |
+| Wide Art census dump (hidden `WideArtDump`) | `SH4Refined\widescreen_dump\` | new |
+| Unchanged | `winmm.dll`, `d3d9.dll`, `dgVoodoo.conf`, `save\`, `textures\`, `SH4PlayableEileen.ini` | |
+
+- Playable Eileen v1.26.1 and later reads `SH4Refined\SH4Refined.ini` (older builds read the game folder's copy, which
+  is no longer updated).
+- If `SH4Refined\SH4Refined.ini` is empty or has no `[Window]`, it is renamed `SH4Refined.ini.invalid-<date>-<time>`
+  (kept) and a good one is used or made.
+- Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
+  are not in it) and write their logs there.
+
+## New in v3.66.0
+
+Companions at 60+ fps, Cut-scene View Full Width, the Map's prompts and Scrap Book shortcut, one `SH4Refined\` folder,
+About and new-user defaults. Not yet tested in the game.
+
+### Companions at 60+ fps
+#### History line
+- v3.66.0 (companions): at 60 / 120 / 180 fps you no longer clip through companion Eileen, and she can be pushed again. Her shove (she
+  stumbles away with a cry when you run into her) started only when you moved more than 15 units in one frame: a run is
+  22 units a frame at 30 but 11 / 5.5 / 3.7 at 60 / 120 / 180, so a run never shoved her and you stood inside her. The
+  test is now 15 x 30 / N (0x448221), and her knock-down speed ramps (0x4482E4 / 0x448378 / 0x4483ED / 0x4484C8) and
+  Cynthia's back-off ramp (0x4ECB42) add their per-frame change x 30 / N, so the slide is as long as at 30 (hidden
+  [Window] CompanionShoveRate). With CompanionGate=1 a companion's 30 Hz push-apart is now spread over the frames until her
+  next one instead of being cut to 30 / N of itself (0x4499F4 / 0x4ECFE6; hidden [Window] CompanionPushCarry): you no longer
+  walk through her there either. At 30 everything is the game's own behavior bit for bit.
+
+#### Settings (all hidden, ini only; read directly, never written)
+| Section | Key | Values | Default | What |
+|---|---|---|---|---|
+| Window | CompanionShoveRate | 0 / 1 | 1 | 1 = Eileen can be shoved at 60 / 120 / 180 fps as at 30 (a run no longer passes through her; the companions' knock-down and back-off slides are as long as at 30); 0 = v3.65's behavior (a run at 60+ never shoves her) |
+| Window | CompanionPushCarry | 0 / 1 | 1 | 1 = with CompanionGate=1, a companion's push on the player is spread over the frames, so you cannot walk through her; 0 = v3.65's behavior (the player's per-frame limit keeps only 30 / N of it). No effect with CompanionGate=0 or at 30 |
+
+#### Known limits
+- Playable Eileen on (the player is Eileen): the companion still passes through the player at any frame rate.
+  Playable Eileen's own body is read as a monster by the companion's contact check; the next Playable Eileen version
+  will fix it.
+- When she is busy (an idle variant, a talk, an attack, a flinch), her back is to a wall, or in stage 7 room 12, the game
+  never shoves her: she only drifts away and holds you at her edge, as at 30.
+- During the first second of a run the per-frame sample can cross the threshold up to 1/30 s earlier or later than at
+  30; a steady run and a walk decide exactly as at 30.
+- Monsters with EntityGate=1 push the player the same 30 Hz way (0x46C2F0 -> 0x5307B0); not carried in this version.
+
+### Cut-scenes
+#### History line
+
+- v3.66.0 (cut-scenes): Display > Cut-scene View gains **Full Width** (ini `FullWidth`): the cut-scene fills the screen's
+  width at every shape and the top and bottom are cut instead; no black sides (the numbers are in Known limits). Room
+  302's four story looks out of the window no longer draw the black bars
+  at a wide shape (No Bars / Full Width; Black Bars and 4:3 keep them). The first chained-door peephole scene (d_050) and
+  the first look through the hole (d_055) are framed like every other cut-scene (no bars, the 4:3 width) before their
+  mask views. The three memory flashes (scenes 22 / 23 / 24) cover the cut-scene picture instead of a 4:3 box (with
+  Black Bars they fill the width under the bars).
+
+#### Settings rows
+
+| Page | Row | Values | Ini key, values, default |
+|---|---|---|---|
+| Display | Cut-scene View | No Bars / Black Bars / **Full Width** (new) | `[Window] CutsceneView` = `Vanilla` (No Bars, default) / `Wide` (Black Bars) / `FullWidth` (new); `1` / `0` read too; the old word `Fill` still means No Bars |
+
+Hidden keys (not in the written ini):
+
+| Key | Values (default first) | What |
+|---|---|---|
+| `[Window] CutsceneWindowBars` | `Off` / `Game` | Room 302's window story looks: no bars at a wide shape (Off) or the game's bars |
+| `[Window] CutscenePeepLeadIn` | `1` / `0` | d_050 / d_055 framed as story cut-scenes (1) or as views (0: Hor+ with bars, v3.65) |
+| `[Window] CutsceneFlash` | `Zoom` / `Off` | the memory flashes at the picture's own scale (Zoom) or the 4:3 box (Off, v3.65) |
+
+#### Known limits
+
+- Full Width at 21:9 / 32:9 cuts the top and bottom of every shot (32:9 about half the vanilla picture's height): heads,
+  hands or falling objects near the frame's edge can leave the screen. No Bars stays the default.
+- Films (FMV) stay 4:3 with black sides in every Cut-scene View.
+- A window story look without bars shows the rows the bars hid (the free look-out shows them too).
+- d_050 / d_055 still run at the views' frame rate rule and Depth of Field / Death Presence / Spirit Vision still treat
+  them as views (they read the game's peeping flag); only their framing changed.
+- Without Menus43 (`[Window] Menus43=0`) the memory flashes keep the stretched full-screen look they always had there.
+
+### Water Prison, Quick Save / Load, Bloom, Wide Art
+#### History line
+- v3.66.0 (Water Prison, Quick Save, Bloom, Wide Art): Water Prison peepholes keep their round soft hole in wide shapes
+  (black only beyond the mask, no hard 4:3 box); Quick Save / Quick Load are no longer refused after any Yes / No message
+  (the Water Prison peep, a door question); Bloom no longer whitens bright skies (the Water Prison walkway): only what is
+  brighter than the sky glows; Wide Art reads DXT originals (the map, Scrap Book tray, key / code pads, the dark code-pad
+  memo once their art is in the pack), shows the scene beside see-through pages (cordmz, rinjin) instead of black, keeps
+  the title / Options / Load Game art loaded (no black flash when Options reopens), and has a hidden census dump
+  (WideArtDump).
+
+#### Settings (all hidden; none in the Options menu)
+| ini key | values | default | what |
+|---|---|---|---|
+| `[Window] PrisonPeepRound` | 1 / 0 | 1 | 0 = v3.65's 4:3 black sides beside the Water Prison peep mask |
+| `[ScreenEffects] BloomSkyGuard` | 1 / 0 | 1 | 0 = v3.65's bloom over bright skies |
+| `[Window] WideArtDump` | 0 / 1 | 0 | 1 = write every full-screen picture drawn without Wide Art once per key to `SH4Refined\widescreen_dump\` (`<key>.dds` + `dump.tsv`) |
+
+#### Known limits
+- The bloom sky guard reads the fog color: rooms with bright fog (the Forest, an open roof, a white flash) glow less
+  too (by design; one log line per room). A sky drawn as a bright textured model brighter than its fog is not guarded.
+- Wide Art shows the scene beside see-through pages only for the two pages with the art keys `cordmz` and `rinjin`
+  (the keys are the picture names in `SH4Refined\widescreen\`); any other art keeps black under it.
+- The 3 umbilical-cord flashes are not drawn with Wide Art (they zoom with the scene: the cut-scenes item).
+- The census dump needs MenuSides=WideArt, MenuPillars=1 and a wide shape (it hooks the Wide Art paths).
+
+### Input and the Map
+#### History line
+
+- v3.66.0 (Button Config): Button Config's changes work at once while you edit (keys and pad buttons).
+- v3.66.0 (menu guard): the menus can no longer be locked out: Up, Down, Left, Right, Enter and Cancel always keep a pad
+  button and a key (a button you bind elsewhere stays shared with them). A hand-edited input.ini with a menu action left
+  blank is repaired in memory; Button Config shows the repair in yellow and Exit saves it. In menus, A / B, the D-pad,
+  the left stick, LB / RB, Return, Escape, the arrows and Q / E always confirm, go back, move and turn pages, unless you
+  bound that control to something the screen also uses.
+- v3.66.0 (the Map): the Map shows the console's prompts with your pad's buttons ("[A] Zoom in/out", "[Y] To Scrap
+  Book"), and the Scrap Book button on the Map opens the Scrap Book; the Map button there goes back ("[RS Click] To
+  Map"; RS Click is a click of the right stick). New row Controls > Map Shortcut.
+
+#### Settings rows
+
+| Page | Row | Values (default) | Ini key |
+|---|---|---|---|
+| Controls | Map Shortcut | Off / **On** | `[Input] MapShortcut` (1 / 0; also On / Off) |
+
+Hidden (no Options row, listed in the ini with a comment):
+
+| Ini key | Default | Meaning |
+|---|---|---|
+| `[Input] LiveBindings` | 1 | 0 = Button Config applies only when you leave it (the game's own). |
+| `[Input] MenuGuard` | 1 | 0 = no guard: menu rows may lose every button, no repair, no forced menu controls. |
+
+`[Input] PadGlyphs` (existing) now also picks glyphs or words for the Map's prompts.
+
+#### Known limits
+
+- The forced menu controls work whenever SH4 Refined's input hook is on (it is, whether Analog Movement is On or Off).
+  Without it Button Config is still live and guarded.
+- A control bound to an action the current screen reads is not forced (no double trigger): in the pause screens every
+  action counts, so there A / B do exactly what you bound them to.
+- With Default Control type 2 or 3 the menus' "back" is Item or Action, which the guard does not lock.
+- The Map's prompts are English (as Button Config's names). Without a glyph (PadGlyphs=0, a pad GOG does not remap, no
+  pad, or a button without a glyph) the zoom line is the game's own and the others are words.
+- A Map / Scrap Book button shared with a button that closes the screen first (Cancel, or each other) hides its line;
+  closing wins, as in the game.
+
+### Files, log levels, About, new-user defaults
+#### History line
+
+- v3.66.0 (files): SH4 Refined keeps its own files in one folder, `SH4Refined\` in the game folder: `SH4Refined.ini`,
+  `SH4Refined.log`, `logs\`, `preview\` (your F7 pictures), `fonts\`, `dgVoodoo\` (was `dgVoodoo_variants\`),
+  `widescreen\`, `widescreen_dump\` and `diag\`. The first start moves your logs, the mute marker and your F7 pictures
+  there (never over a file of the same name, never deleting anything) and COPIES `SH4Refined.ini` (checked byte for
+  byte); the old ini stays in the game folder for older versions but is no longer read. If `SH4Refined\` cannot be
+  written, everything stays in the game folder as before and the log says why.
+- v3.66.0 (About): Gameplay > About shows the version and thanks the QA testers Perfect End Strange, Lexzeyfer, Prime
+  and EliParker28.
+- v3.66.0 (log level, defaults): `[Log] Level=3` now logs every decision (Level 4 = the old per-second samples). A new
+  install starts with Analog Movement On, the Curse Meter On and the EB Garamond menu font (existing settings never
+  change).
+
+#### Where your files are
+
+See "Where your files are (v3.66.0)" above (the table).
+
+#### Settings rows
+
+| Page | Row | Values | Default | Ini key |
+|---|---|---|---|---|
+| Gameplay (last before Exit) | About | (none: the version and the QA testers) | | (none) |
+| Controls | Analog Movement | Off / On | **On for a new install** (Off before) | `[Input] OmniMove` |
+| Interface | Curse Meter | Off / On | **On for a new install** (Off before) | `[Gameplay] CurseMeter` (On = Companion) |
+| Interface | Menu Font | Stock / EB Garamond / Cormorant / Crimson / Custom | **EB Garamond for a new install** (Stock before) | `[Textures] MenuFont` |
+
+An existing `SH4Refined.ini` keeps every value; a key missing from it is added with the OLD default.
+
+Hidden: `[Log] Level` 1 normal, 2 verbose (default), **3 trace = every decision** (the verbose cap 128 MB instead of
+32 MB, every kind of log line allowed ten times as often, the Randomizer's per-draw lines), **4 deep** = Level 3 + the per-second samples
+(frame / perf / echo / omni / latch, No Clip's Fly per tick; what Level 3 was up to v3.65). For a long test playthrough:
+`[Log] Level=3`, `Keep=99`. `[ScreenEffects] PreviewImage`: a bare name is looked up in `SH4Refined\preview\` (then the
+game folder); a path with a folder is relative to the game folder as before.
+
+#### Credits
+
+Thanks to our QA testers Perfect End Strange, Lexzeyfer, Prime and EliParker28. The log's third line names them too
+("credits: ..."), and Gameplay > About shows their names in the game.
+
+#### Known limits
+
+- The first start's moves need `SH4Refined\` writable (a real write is tried at every start). In a read-only game folder
+  (Program Files without administrator rights, Controlled Folder Access) everything stays in the game folder.
+- If `SH4Refined\SH4Refined.ini` is broken AND cannot be renamed (a read-only folder), Refined reads the game folder's ini
+  while Playable Eileen reads the broken one: the log says so (ANOMALY "files: compatibility"); repair or remove it.
+- The old session logs moved into `SH4Refined\logs\moved-from-root\` are kept for good (delete them by hand if wanted).
+- `[Log] Level=4` writes about 5 to 11 MB an hour (Fly cheat: much more); Level 3 about 1 to 2 MB an hour.
 
 ## New in v3.65.0 (the Randomizer round: Item Types, Enemy Types and Supply Weights, Reroll as a second layer, Roll Now and a seed per New Game, One Weapon Mode, Unbreakable, Discard Broken)
 
@@ -2428,7 +2640,7 @@ v3.51 - v3.53 (the plan's "Today" column, under its old name).
 | Frame Rate | **30**, 60, 120, 180 | [Window] FrameRate | Option 4 > Frame Rate |
 | Cut-scene View | **No Bars** (ini `Vanilla`), Black Bars (ini `Wide`) | [Window] CutsceneView (Vanilla / Wide) | (new in v3.61.0 as Vanilla Frame / Wide + Bars; with `[Options] StockMoves=0` on Sound, after Renderer) |
 | Menu Sides | **Wide Art** (ini `WideArt`), Black | [Window] MenuSides (v3.63.0: the menus only; cut-scenes keep [Window] CutsceneSides, Black) | (new in v3.62.0 as Wide Sides, renamed Menu Sides in v3.64.0; with `[Options] StockMoves=0` on Sound, after Cut-scene View; v3.63.0 Wide Art, WA363) |
-| Renderer | **Direct3D 11**, Direct3D 12, Stock, Custom, Unavailable | dgVoodoo.conf (copied from dgVoodoo_variants at Exit Yes) | Option 4 > Renderer |
+| Renderer | **Direct3D 11**, Direct3D 12, Stock, Custom, Unavailable | dgVoodoo.conf (copied from SH4Refined\dgVoodoo at Exit Yes) | Option 4 > Renderer |
 | Brightness > | the game's screen | cfg+0x10 / +0x15 | Option 1 > Brightness |
 | Gamma > | the game's screen | cfg+0x1C | Option 1 > Gamma |
 | Exit | | | the game's Exit |
@@ -3576,11 +3788,20 @@ old -> new table above (for example `[Gameplay] MoveSpeed`: "Options > Gameplay 
 
 Close the game, then copy `winmm.dll` into the game folder (the folder with `SILENT HILL 4.exe`, for example
 `C:\Program Files (x86)\GOG Galaxy\Games\Silent Hill 4`).
+v3.66.0: the release zip has an installer: unpack the whole zip and run `Install-SH4Refined.cmd` (`-WhatIf` shows the plan
+and changes nothing; `-NoRenderer` leaves out the optional dgVoodoo2 renderer). It checks every file, backs up any file it
+replaces into `SH4Refined\original\<date-time>\` (a `winmm.dll` or `d3d9.dll` of another mod is replaced only with a
+warning) and lists what it did in `SH4Refined\install.manifest.csv`. It also moves SH4 Refined's own old copies of its
+files (from before v3.66.0) out of the game folder into `SH4Refined\original\<date-time>\root\`; your own files stay.
+By hand instead: copy everything inside the zip's
+`Game folder files\` into the game folder (and, for the renderer, the two files in `Optional - Renderer (dgVoodoo2)\`;
+if you already have a `dgVoodoo.conf` in the game folder, keep it: do not copy that one file over your own, and back it up
+first if unsure).
 
-- On the first start it writes `SH4Refined.ini` next to it. If `SH4PlayableEileen.ini` has a `[Window]` section,
+- On the first start it makes the folder `SH4Refined\` in the game folder and writes `SH4Refined\SH4Refined.ini` there. If `SH4PlayableEileen.ini` has a `[Window]` section,
   your values from there are copied (else those of `scripts\SH4Windowed.ini`, else the defaults).
 - With **Playable Eileen**: use plugin **v0.82 or later** (v0.82 no longer has its own windowed mode and moves its old
-  `[Window]` section out of `SH4PlayableEileen.ini` once `SH4Refined.ini` holds those values; a copy of the file before
+  `[Window]` section out of `SH4PlayableEileen.ini` once `SH4Refined\SH4Refined.ini` holds those values; a copy of the file before
   that is kept as `SH4PlayableEileen.ini.before_winsplit`). Next to plugin v0.81 or older this mod stays inactive (the
   log says so), because that plugin windows the game itself.
 - With **SH4Windowed.asi** (Ultimate ASI Loader): remove `scripts\SH4Windowed.asi` first; this mod does the same and stays
@@ -3588,20 +3809,37 @@ Close the game, then copy `winmm.dll` into the game folder (the folder with `SIL
 - `dxcfg.ini` (GOG's display settings) is not changed. With `FitWrapper=1` the mod answers its `display=` and
   `presentation=` lines itself (application, windowed). Note: `display=` only knows `desktop`, `application` or an
   exact mode like `1600x1200@60`; a value such as `1280x960` without `@60` means the desktop.
-- The shipped preview picture goes beside `winmm.dll` too: `SH4Refined_preview_stock.dds` with its layers
-  `SH4Refined_preview_stock.heat`, `.spirit` and (v3.61.0) `.cold`, the four together (the release's `Install` folder).
+- The shipped preview picture goes into `SH4Refined\preview\`: `SH4Refined_preview_stock.dds` with its layers
+  `SH4Refined_preview_stock.heat`, `.spirit` and (v3.61.0) `.cold`, the four together (the zip's
+  `Game folder files\SH4Refined\preview\`; the repository's `packaging\game\SH4Refined\preview\`; before v3.66.0 the
+  release's `Install` folder, beside `winmm.dll`).
   They never replace your own `SH4Refined_preview_mine*` set (F7's).
 - v3.63.0: the **Wide Art pack** goes into the game folder as the folder `SH4Refined\widescreen\` (`manifest.tsv` and one
-  `<key>.dds` per picture; the release's `Install` folder holds it as `SH4Refined\widescreen\`). Without it (or partly
+  `<key>.dds` per picture; the zip's `Game folder files\` folder holds it as `SH4Refined\widescreen\`, the repository's
+  `packaging\game\` since v3.66.0, the release's `Install` folder before). Without it (or partly
   there) every picture without its art gets plain black sides. `tools\wideart_pack.py check <folder> --data <game>\data`
   checks a pack.
+- v3.66.0: SH4 Refined's own files live in the folder `SH4Refined\` in the game folder (`SH4Refined.ini`, the logs,
+  your F7 pictures, `fonts\`, `dgVoodoo\`, `widescreen\`, `diag\`): see "Where your files are (v3.66.0)". The
+  first start copies the ini and moves the rest; an unwritable folder keeps everything in the game folder.
 
 ## Uninstall
 
-Close the game and delete `winmm.dll` from the game folder (and `SH4Refined.ini` / `SH4Refined.log` if you like).
+Close the game. **Installed with the installer (v3.66.0 and later): run `Install-SH4Refined.cmd -Uninstall`** from the
+release zip (`-Uninstall -WhatIf` first shows the plan and changes nothing). It sends the files it installed to the
+Recycle Bin (only while their md5 is still the one it installed), **puts back the files it replaced** (another mod's
+`winmm.dll` or `d3d9.dll`, kept in `SH4Refined\original\<date-time>\`), leaves a `dgVoodoo.conf` that was there before,
+asks before removing your settings, logs and F7 pictures, and never touches `save\`.
+By hand (a copy installed by hand, or without the zip), in this order: (1) delete `winmm.dll` from the game folder (and
+the optional renderer's `d3d9.dll` and `dgVoodoo.conf` if they came with SH4 Refined); (2) if `SH4Refined\original\`
+exists, copy back into the game folder the files the installer replaced: each `<date-time>\` folder there holds them in
+their game-folder places, for example another mod's `winmm.dll` or `d3d9.dll` (`SH4Refined\install.manifest.csv` lists
+them as "replaced"); (3) only then delete the folder `SH4Refined\` (the ini, the logs, your F7 pictures, the other files
+SH4 Refined writes and those backups are there; the game folder keeps only copies older versions used).
 The game then keeps its stock window behaviour, the way GOG's DirectX wrapper sets it up (`dxcfg.ini`, `presentation=`):
 it can minimise or pause when it loses focus again. Nothing else was changed on disk.
-Files SH4 Refined itself writes in the game folder (v3.62.0; delete them too for a clean uninstall): `SH4Refined.ini` /
+Files SH4 Refined itself writes (v3.62.0's list; since v3.66.0 they are all inside `SH4Refined\`, older versions wrote
+them in the game folder: delete those copies too for a clean uninstall): `SH4Refined.ini` /
 `SH4Refined.ini`, `SH4Refined.log` / `SH4Refined.prev.log`, `SH4Refined.muted`, `preview.dds` (+ `.heat` / `.spirit`:
 the first pause's capture, PreviewImage), **your own preview picture `SH4Refined_preview_mine.dds` / `.heat` / `.spirit` / `.cold`**
 (F7; `.cold` v3.61.0, with a ghost in view; `SH4Refined_preview_mine_new.*` while F7 is held, `SH4Refined_preview_mine_old.*`
@@ -3613,7 +3851,7 @@ comes with the installer and is never written by the game; so does the v3.63.0 W
 in an install** (the user's own picture); a release copies it into the repo as the new stock (`_mine.*` -> `_stock.*`, the
 four together: the stamp pairs them).
 
-## Settings (`SH4Refined.ini`, read at game start)
+## Settings (`SH4Refined\SH4Refined.ini`, read at game start)
 
 The in-game Options menu wins: every setting it shows is written to this file the moment you change it (Display Mode and
 Monitor when you leave Options with Yes), and "No" writes the old value back. The file is read when the game starts;
@@ -3701,11 +3939,11 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[ScreenEffects] DofSpirit` | (absent) 0 | v3.59.0, hidden: 1 = v3.58's order: the blur is drawn under Spirit Vision too (its world built from the blurred frame). 0 = no Depth of Field in a frame Spirit Vision draws. |
 | `[ScreenEffects] Bloom` | Off | Options: Effects > Bloom. v3.43.0: Off / Low / High; v3.44.0: + Very High. v3.52.0: Off / Low / Medium / High / Ultra (also 0 - 4), recalibrated; a v3.43 - v3.51 value is migrated once (Low -> Low, High -> Medium, Very High -> High; hidden marker `BloomV=352`, written by Refined). |
 | `[ScreenEffects] LensBase` | (absent) 70 | v3.52.0, hidden: the Otherworld Lens' strength in percent while a haunting is registered in the room (10 - 100; v3.51 used 40). Full strength halfway into an aura either way. |
-| `[Textures] MenuFont` | Stock | Options: Interface > Menu Font. v3.43.0: Stock / EBGaramond / CormorantGaramond / CrimsonText (the sheets in `fonts\`, OFL); v3.44.0: also the Menu Font row on Option 1 (live switch). |
+| `[Textures] MenuFont` | Stock (EBGaramond for a new install, v3.66.0; an ini that lacks the key keeps Stock) | Options: Interface > Menu Font. v3.43.0: Stock / EBGaramond / CormorantGaramond / CrimsonText (the sheets in `SH4Refined\fonts\`, OFL; the game folder's `fonts\` is still read when a sheet is missing there); v3.44.0: also the Menu Font row on Option 1 (live switch). |
 | `[Gameplay] LifeSteal` | Off | Options: Gameplay > Combat > Life Steal. v3.29.0 (was Option 5 > Player): Off, 5 or 10 (% of your damage to monsters, at most 10 % of max health a hit; not ghosts, Walter or the Wall boss). |
 | `[Gameplay] Regen` | Off | Options: Gameplay > Player > Regeneration. v3.47.0 (was Option 5 > Player > Regeneration): Off, x1, x1.25 or x2 (15 / 18.75 / 30 % of max health a minute after RegenDelay s unhurt, up to full; On reads as x1, anything else as Off). Henry, and Playable Eileen while her own regeneration is off; grey Off while hers is on. The first start of v3.47 copies Playable Eileen's `[Defense] Regen` / `RegenRate` (a standard rate; else Off). Applies at once, also when edited while the game runs. |
 | `[Gameplay] RegenDelay` | 30 | v3.47.0, no Options row: seconds without healing after any damage, 10 to 120. The first start of v3.47 copies Playable Eileen's `[Defense] RegenDelay`. |
-| `[Gameplay] CurseMeter` | Off | Options: Interface > Curse Meter. v3.29.0 (was Option 5 > Player): Off, On (Playable Eileen's own curse when it is loaded, else companion Eileen's) or Companion (always companion Eileen's). |
+| `[Gameplay] CurseMeter` | Off (Companion for a new install, v3.66.0; an ini that lacks the key keeps Off) | Options: Interface > Curse Meter. v3.29.0 (was Option 5 > Player): Off, On (Playable Eileen's own curse when it is loaded, else companion Eileen's) or Companion (always companion Eileen's). |
 | `[Randomizer] Items` | Random | Options: Gameplay > Randomizer > Items. v3.48.0 (was Option 5 > Randomizer > Items): Off, Shuffle or Random (or 0, 1, 2): the item and weapon pickups' mode. Read again while the game runs (an edit applies at the next door); an unknown value is read as the default and logged. |
 | `[Randomizer] Specials` | (retired) | v3.65.0: gone. Holy Candles, Saint Medallions and Swords of Obedience are Item Types weights; the key (and v3.55's `KeepSpecials`) is read once, logged and removed. Key items never move. |
 | `[Randomizer] IncludeRoom` | On | Options: Gameplay > Randomizer > Include Room (v3.65.0; was Room 302 Items, `[Randomizer] Room302` Off / Shuffle / Random, read once: Off / Out / No / 0 -> Off, the others -> On, the old key removed): Off / On (or 0 / 1, No / Yes): On = Room 302's own pickups are drawn with the Items mode; grey and acting Off while Items is Off. In All Weapons games Room 302's refill pickups stay as the game has them. |
@@ -3827,7 +4065,7 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[ScreenEffects] NoiseStrength` | Normal | Options: Effects > Film Grain > Strength. v3.15.0: the game's grain / dust: Low (x0.5), Normal (the game's), High (x1.5) or Very High (x2; the screen shows Ultra, v3.58.0; Ultra typed by hand reads as Very High). was Option 3 > Noise Effect (Enter). |
 | `[ScreenEffects] NoiseType` | Stock | Options: Effects > Film Grain > Grain Type. v3.18.0: Stock (the game's), Fine, Coarse, Film (grain and dust), VHS (line noise), Scan Roll (a band rolling over the screen now and then) or Rain (drops on the lens). v3.16.0's Colour reads as Fine + Noise Colour Full Colour. |
 | `[ScreenEffects] NoiseColour` | Stock | Options: Effects > Film Grain > Grain Colour. v3.18.0: Stock (each type's own), Mono, Full Colour, Red, Green, Blue, Amber or Sepia. |
-| `[ScreenEffects] PreviewImage` | preview.dds | v3.18.0: your own picture behind the Screen Effects page (DDS DXT1/3/5 or 32-bit), relative to the game folder. v3.58.0: a `PreviewImage` that names the stock picture `SH4Refined_preview_stock.dds` is never written by F7 or the first-pause capture (logged once). |
+| `[ScreenEffects] PreviewImage` | preview.dds | v3.18.0: your own picture behind the Screen Effects page (DDS DXT1/3/5 or 32-bit); v3.66.0: a bare name is looked up in `SH4Refined\preview\` (then the game folder), a path with a folder is relative to the game folder. v3.58.0: a `PreviewImage` that names the stock picture `SH4Refined_preview_stock.dds` is never written by F7 or the first-pause capture (logged once). |
 | `[ScreenEffects] PreviewCapture` | 1 | v3.18.0: 1 = the first gameplay pause saves that clean picture as PreviewImage when the file does not exist; 0 = off. |
 | `[ScreenEffects] Filter` | None | Options: Effects > Filter. None, CRT, Vivid, Sepia, Old Film, Night Vision, Night Vision Mono, Thermal (shown as Thermal Vision since v3.59.0), Spirit Vision (v3.17.0; `Ghost Vision` still reads as it) or Vignette. v3.18.0: Noir removed (reads as Night Vision Mono); v3.15.0's High Contrast / Otherworld read as None. |
 | `[ScreenEffects] FilterStrength` | High | Options: Effects > Filter Strength. v3.58.0: Low, Medium, High, Ultra (also 0 .. 3): Low / Medium lay the plain picture back over the filter (35 / 65 % of its change; the hot bodies and ghosts stay full), High = the filters' look of v3.16 - v3.57, Ultra = each look's own amounts x 1.35 (Thermal and Spirit Vision as High). Grey with Filter None. Read only with the marker `FilterStrengthV=358` beside it: v3.15.0 wrote this key too (Low / Medium / High) and v3.16.0 stopped reading it, so an old value without the marker is read once as High and rewritten with the marker (logged: `FilterStrength=Medium is v3.15's ...: now High`). |
@@ -3844,9 +4082,9 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[ScreenEffects] SpiritGhost` | Blood | v3.26.0: Spirit Vision ghosts. Blood = a pale core bleeding into crimson with a crimson aura and blood at the vein roots; White = the v3.23.0 white glow (no aura or blood). Read at start. |
 | `[ScreenEffects] SpiritHeartFill` | (absent) 1 | v3.61.0, hidden: 1 = Spirit Vision's haunting hearts filled dark red / black (mottled, a beating glow, no rim ring; Blood and White alike); 0 = v3.60's black disc and rim ring. |
 | `[ScreenEffects] SoulNone` | 06 | v3.22.0: enemy types (hex) without a soul fire in Spirit Vision (06 = Wheelchair); the ghosts 0B-0F never have one. Read at start. |
-| `[ScreenEffects] PreviewKey` | F7 | v3.60.0: makes the current clean gameplay frame **your own preview picture** `SH4Refined_preview_mine.dds` (+ `.heat` / `.spirit`), put in place when the key is let go (the shot waits as `SH4Refined_preview_mine_new.*`); held 2 s: your set is moved aside (`_mine_old.*`) and the shipped picture shows again. F7 no longer writes PreviewImage. v3.59.0: also saves `<picture>.heat` and `<picture>.spirit` beside the picture (Thermal Vision's hot bodies and Spirit Vision's flames for the Effects page), taken one frame after the press. v3.22.0: a key (F1-F12 or a virtual-key number) that saves the current clean gameplay frame (the stock save sound confirms it). None = off. v3.39.0: F7 is the default (was None) for an ini without the key; a `PreviewKey=None` already in the ini stays None (write F7 there to use the key). F7: no key of Refined, Playable Eileen or the cheat table; F8 sits next to Quick Load's F9. The Filter row's description names the key where F7 changes what the page shows. F7 never writes the shipped stock picture `SH4Refined_preview_stock.dds`. v3.61.0: also `SH4Refined_preview_mine.cold` (the ghosts filled in, for Thermal Vision's preview) when a ghost is in view; the notice says "(Shadows Off)" when the game's real-time shadows were off for the shot. |
+| `[ScreenEffects] PreviewKey` | F7 | v3.60.0: makes the current clean gameplay frame **your own preview picture** `SH4Refined_preview_mine.dds` (+ `.heat` / `.spirit`) in `SH4Refined\preview\`, put in place when the key is let go (the shot waits as `SH4Refined_preview_mine_new.*`); held 2 s: your set is moved aside (`_mine_old.*`) and the shipped picture shows again. F7 no longer writes PreviewImage. v3.59.0: also saves `<picture>.heat` and `<picture>.spirit` beside the picture (Thermal Vision's hot bodies and Spirit Vision's flames for the Effects page), taken one frame after the press. v3.22.0: a key (F1-F12 or a virtual-key number) that saves the current clean gameplay frame (the stock save sound confirms it). None = off. v3.39.0: F7 is the default (was None) for an ini without the key; a `PreviewKey=None` already in the ini stays None (write F7 there to use the key). F7: no key of Refined, Playable Eileen or the cheat table; F8 sits next to Quick Load's F9. The Filter row's description names the key where F7 changes what the page shows. F7 never writes the shipped stock picture `SH4Refined_preview_stock.dds`. v3.61.0: also `SH4Refined_preview_mine.cold` (the ghosts filled in, for Thermal Vision's preview) when a ghost is in view; the notice says "(Shadows Off)" when the game's real-time shadows were off for the shot. |
 | `[ScreenEffects] PreviewMineV` | (written once) 360 | v3.60.0, hidden marker: v3.59's F7 set in PreviewImage was looked at (and copied to your set `SH4Refined_preview_mine.*`, if it was one). Delete it to run the copy again (only while you have no set). |
-| `[ScreenEffects] Preview` | Live | Options: Effects > Preview. v3.58.0: Off, Stock, Live (also 0 / 1 / 2): what the Effects pages (Effects, Film Grain, Depth of Field, Shadows) show behind them. Off = nothing (the game's own menu background; no split preview on the Shadows page); Stock = "the stock picture", also in a pause; Live = the stock picture on the title menu, the paused scene with its heat and spirit layers in a pause. v3.60.0: "the stock picture" is your own F7 picture `SH4Refined_preview_mine.dds` while it is usable, else the shipped `SH4Refined_preview_stock.dds` (a file in the game folder, never in the dll, never written by the game). Without either: Live shows PreviewImage on the title menu, else SH4 Refined's own scene; Stock the scene (one log line). |
+| `[ScreenEffects] Preview` | Live | Options: Effects > Preview. v3.58.0: Off, Stock, Live (also 0 / 1 / 2): what the Effects pages (Effects, Film Grain, Depth of Field, Shadows) show behind them. Off = nothing (the game's own menu background; no split preview on the Shadows page); Stock = "the stock picture", also in a pause; Live = the stock picture on the title menu, the paused scene with its heat and spirit layers in a pause. v3.60.0: "the stock picture" is your own F7 picture `SH4Refined_preview_mine.dds` while it is usable, else the shipped `SH4Refined_preview_stock.dds` (a file in `SH4Refined\preview\` since v3.66.0, the game folder before; never in the dll, never written by the game). Without either: Live shows PreviewImage on the title menu, else SH4 Refined's own scene; Stock the scene (one log line). |
 | `[ScreenEffects] PreviewScene` | - | Removed in v3.58.0: an ini with `PreviewScene` (Scene or Picture) and no `Preview` gets `Preview=Live` once and the old key is removed (logged: `PreviewScene=... is now Preview=Live`). v3.56.0 - v3.57.0: what the Effects page shows with no paused game (the title menu): Scene = SH4 Refined's own room with a figure and a ghost, made for every filter (Thermal's heat and footprints, Spirit Vision's ghost glow and soul fire); Picture = PreviewImage first (as before v3.56.0), then the scene. While it is Scene the Filter row's description no longer names the PreviewKey (F7 still saves PreviewImage: Picture and the Shadows page use it). |
 | `[ScreenEffects] PreviewLayers` | 1 | v3.59.0: 0 also keeps F7 from saving layers (the picture alone, as v3.58). v3.56.0: 1 = every pause keeps Thermal's hot bodies and Spirit Vision's ghosts, soul fires and haunting auras for the Effects page opened from it (two render targets of the screen's size, 28 MB at 2560x1440, kept between pauses like the Shadows page's); 0 = off (the page shows their palette / edge world only, as before v3.56.0). v3.61.0: 0 also means a pause keeps no ghosts for Thermal's preview (a picture's `.cold` file still works). |
 | `[ScreenEffects] ThermalDepthBias` | (absent) 0.3 | v3.24.0, hidden key: how much nearer (per mille, 0..1; 0 = off) Thermal's heat colours are drawn, so they never lose a near-tie with the body's own surface (cold / hot flicker). Higher values may let a body show through a surface right in front of it. v3.29.0: also applied to c12, the clip-z row of the skinned shader family (bodies; c9 is the rigid family's), and values up to 10 are accepted as a logged test value. |
@@ -3869,13 +4107,13 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Input] PadGlyphs` | 1 | v3.11.0: 1 = Button Config shows pad buttons as glyphs (Kenney Input Prompts, CC0) for Xbox, PlayStation and Nintendo pads; 0 = the v3.10.0 names. Generic pads, numbered buttons and PlayStation's Create / Share / Options keep names. |
 | `[Input] ControllerCrashFix` | 1 | Controller-connect crash fix for GOG's dinput8.dll. |
 | `[Input] PadHotPlug` | 1 | v3.61.0: 1 = a controller plugged in or switched on while the game runs works within about a second (the pad in use keeps control; one pad at a time); 0 = the game's pad from its start only. |
-| `[Input] OmniMove` | Off | Options: Controls > Analog Movement. v3.46.0, v3.47.0 on Option 2 (Control), v3.48.0 Option 2 (Control) > Omni-Directional Movement: Off (the game's 8 directions) or On (any angle, the speed follows the push, 0.6-1; Playable Eileen v1.24.0 and later follows it too); also 0 / 1. v3.46 / v3.47's Direction, Analog and 2 read as On (written back once as On); anything else reads as Off. Applies at once, also when edited while the game runs. Gameplay only; the keyboard stays 8-way; needs movement on the left stick (or the sticks swapped). |
+| `[Input] OmniMove` | Off (On for a new install, v3.66.0; an ini that lacks the key keeps Off) | Options: Controls > Analog Movement. v3.46.0, v3.47.0 on Option 2 (Control), v3.48.0 Option 2 (Control) > Omni-Directional Movement: Off (the game's 8 directions) or On (any angle, the speed follows the push, 0.6-1; Playable Eileen v1.24.0 and later follows it too); also 0 / 1. v3.46 / v3.47's Direction, Analog and 2 read as On (written back once as On); anything else reads as Off. Applies at once, also when edited while the game runs. Gameplay only; the keyboard stays 8-way; needs movement on the left stick (or the sticks swapped). |
 | `[Input] OmniDeadZone` | 0.30 | v3.46.0, no Options row: Omni-Directional Movement's round dead zone, 0.05-0.90 of a full push (0.30 = the game's own +-300); inside it the game's own input stays (above 0.30 a push the game would still read is stopped). Read again while the game runs. |
 | `[Input] OmniLook` | Room302 | v3.49.0, no Options row: the right stick's look while Omni-Directional Movement is On: `Room302` (Room 302's first-person view turns with the stick's push, any angle), `All` (every stage), `Off` (the game's 8-way look); also 0 / 1 / 2. Needs the look on the right stick (or the sticks swapped). Applies at once (also edited while the game runs). |
 | `[Input] OmniLatch` | (absent) 1 | v3.59.0, hidden: 1 = with Omni-Directional Movement On or the Shoulder camera's view, the game's control-direction latch (0x502040, call 0x502794) lets go at 15 degrees of stick (or a push from centre, or a let-go), and under the Shoulder camera the stock rig's look rate no longer latches; 0 (also Off / Stock) = the game's own latch (its episodes still logged at level 2). Read again while the game runs. |
 | `[Graphics] TextureLockGuard` | (absent) 1 | v3.60.0, hidden: 1 = the three bank texture loaders' lock calls (0x42AB31 / 0x42AC84 / 0x42AD51) and their unlocks (0x42AB4E / 0x42ACA1 / 0x42AD6E, byte-checked, all or nothing): a failed lock (a lost display device: a monitor unplugged) gets a scratch block instead of a write through a garbage pointer; 0 = stock. |
 
-`SH4Refined.log` (previous run: `SH4Refined.prev.log`) says what was applied.
+`SH4Refined\SH4Refined.log` (previous run: `SH4Refined\SH4Refined.prev.log`; older sessions in `SH4Refined\logs\`) says what was applied.
 
 ## For other tools
 
@@ -4021,6 +4259,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.63.3 (2026-11-30, main rig, SH4 Refined Session 23; three sandbox workers (W2 RD3633, W3 GF3633, W1 WP3633 + HW3633) merged by the session, `staging/v3633_feedback/merge3633/`): **WP3633** the window street turns k x 47.5 deg (0x54BDAA; 0.389 at 32:9) so it never shows more than 4:3 (hidden WindowViewReach); **HW3633** the HUD Width row hidden (HudWidth 4:3, a user's value reset once, marker HudWidthV=3633); **RD3633** the Room 302 radio's stream clock advances 30 / rate a tick (0x410937; hidden StreamClockRate); **GF3633** a tester's Water Prison crash (a Randomizer-rolled ghost arrived by the game's own arrival in a room without its files: 0x45D6F6): the arrival hook refuses any ghost without its files (hidden [Gameplay] GhostArriveFiles); **SI3633** Specials -> Special Items; the Wide Art save / item box pictures redrawn; Codex: one close inspection, V3633-001 fixed (a fault in the ghost files check fails closed); out_v3633 md5 0B9993E60EA069344B20CD6F16EBB2D2; installed 2026-11-30 over v3.63.2 (staging/v3633_feedback/install_v3633.ps1; rollback `Mod Backups/winmm.dll.v3.63.2.before_v3.63.3`, the two old pictures in `Mod Backups/widescreen.before_v3.63.3`), not yet tested in game.
 - v3.64.0 (2026-12-01, main rig, SH4 Refined Session 24; seven parts (HS364, WS364, DP364, OC364, CP364, SN364, OL364) merged in that order; **not yet installed or tested in game**): the v3.63.3 feedback round and the log check. **CP364** pinned ghost copies come back pinned after a Quick Save / Load and wait while all 64 enemy records are in use (hidden PinnedCopiesLoad); story ghosts' copies really randomized. **DP364** DoF Cut-scenes blurs no Options preview (hidden DofCutDemo). **HS364** no stock exe bytes in the source or the dll (length + MD5 checks; tools\stock_copy_scan.py). **OL364** Options reorganised (new page Gameplay > Powers > Spirit Key; World / Room 302 FOV on Controls; Camera Mode; Menu Sides; Show Body; Medallion on Items; Monitor Fifth) and the Curse Meter's line says Eileen. **WS364** the sliding Options pages clipped beside black sides too (hidden BlackSidesClip). **SN364** the Sniffer Dog at 60 / 120 / 180 (0x48DA6D / 0x48D3FA / 0x48D40A / 0x48EED3 / 0x4901B0 / 0x49241C; hidden DogRate), the dog watch, a dog follower's own yaw. **OC364** the Shoulder camera passes the Water Prison's invisible outer wall in 4:1F (hidden [Camera] OpenAir). **MERGE** one MSG_V64 block (no id used); no conflict in any three-way merge.
 - v3.65.0 (2026-12-01; not yet installed or tested in game; fix rounds 1 to 3 built offline): the Randomizer round. **Item Types:** every pickup is drawn by its weight (34 entries, supplies and every weapon); Items is Off / Same World / All Worlds, Include Room, Reroll Off / By World / By Room, Roll Now, a fresh seed at every New Game, One Weapon Mode, and the weights in `[RandomizerItems]` / `[RandomizerEnemies]` / `[SupplyWeights]` with Roll Weights. **Enemy Types:** 21 weights (the six new types guarded: the story ghosts, Walter, the Wheelchair grey until checked). **Supply Weights:** 34 entries, weapons drop too; v3.64's drops are kept exactly at the defaults. **Unbreakable** (Gameplay > Combat) and **Discard Broken** (the game's "It's broken. Discard?" box). **Menus:** 38 Options pages (16 new), weight rows with one decimal and a hold repeat, action rows, grey reasons. **Fix round 1:** Andrew in room 0x28 by the game's own gate; Discard on toolbelt page 2; in All Weapons games the Subway row and Room 302's refills are never drawn; story ghosts never in rooms whose events show the real one, never two of a kind in a room, Jasper and Richard only after their deaths; a seed per save (`save\SH4Refined_seeds.dat`); the New Game seed before every early return. **Fix round 2:** the seed of each save is kept per save slot (the list's slot and bank, Quick Save's slot); Discard Broken on a stack of broken clubs takes one and the slot's count is redrawn at once.
+- v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.52.0 (2026-11-26, main rig, SH4 Refined Session 22; seven sandbox workers (W4 SH352, W7 EP352, W2 HB352, W5 TP352, W6 QL352, W3 FX352, W1 SND352) merged in that order by the merge agent, `staging/v352_feedback/merge352_tools/MERGE_NOTES.md`; md5 9AC9B22AB768C125565D24FB5D985018 (out_v352; merge D270E181, then Codex fix SND352-001; Codex APPROVED on inspection 2); **installed 2026-11-26 12:20**; **user QA 2026-11-26: items 1-5, 8-10 pass** (6 the Otherworld Lens not noticed though the log shows it drawn at 70 %; 7 the turnstile floor shadows are baked into the textures, not a real-time shadow); rollback the author's backup archive): the user's v3.51 QA (`staging/v352_feedback/USER_FEEDBACK_v351.md`). **SH352 Shadows** (D5, D8): the Darkness row runs 25 -> 100 % (Left lighter), the ini unchanged; 4:1F and cut-scene 0x43 have no real-time shadow in the game (0x55F660 sets the darkness to 0); a reason logged for every composite that is not soft. **EP352 Enemy Pursuit** (QA 2): Forgetful's victims' ghosts give up at 1200 u for 3 s, after 8 s, or 3 s out of sight; after the rest a ghost stays calm until it senses you again (Normal 2000 u, Forgetful 1200 u); dives into a wall set back, ghosts never handed to the game by the quick guard. **HB352 Enemy Health Bars** (D1, D2): only for enemies the game draws in this room; a boss's bar at any distance, at the top edge for a tall body. **TP352 Ghost Teleport** (D4): every landing proven by her body and the floor map; freed from a wall after a warp. **QL352 Quick Load from the pause** (Q2): a fade to black inside the pause, the music paused until the loaded room runs (hidden `[ExtraMenu] QuickLoadInPause`). **FX352 Screen Effects** (D3, D6, D7): Depth of Field with a close third-person camera (only Room 302's first-person view and the views of another place skip it); Bloom Off / Low / Medium / High / Ultra, migrated once; the Otherworld Lens at 70 % (hidden `LensBase`). **SND352 Sound** (Q1): Option 1 > Sound Mono / Stereo / Headphones / Surround (`[Sound] Mode`), the Sound page (Stereo Width, Room Reverb, Night Mode), a smooth pan law, the Mono fold, the Options "No" discard fixed; eleven exe sites in four groups. **Merge rule:** the Sound mode keeper waits while Quick Load from the pause holds the sound, and the music comes back through the game's own path (Night Mode and Mono still apply). Text ids: the MSG_V52 block (V52 29907, MSG_END 29971; SND352 V52 + 0 .. 18, the rest unused); exports unchanged (199).
 - v3.51.0 (2026-11-25, main rig, SH4 Refined Session 22; five sandbox workers (W5 MU351, W4 SN351, W1 TP351, W2 EP351, W3 PT351) merged in that order by the merge agent, `staging/v351_feedback/merge351_tools/MERGE_NOTES.md`; md5 F4D0E4860A15A08170F34AE5F6233BB2 (out_v351; merge 850861C1, then Codex fixes TP351-001 / PT351-001 / PT351-002); **installed 2026-11-26 00:31**; **user QA 2026-11-26: items 1-5 pass** (Forgetful victims still hard to shake: v3.52); rollback the author's backup archive): the user's v3.50 QA (`staging/v351_feedback/USER_FEEDBACK_v350.md`). **W5 MU351, the level music in the load list** (QA item 11): the Extra Menu's Storage Chest / Save Game / Load Game no longer bring the level music back (v3.32 - v3.50 called the game's "resume sound" and then its "overlay" pause: full volume for a moment, then 20 %); the pause's own silence goes on (hidden `[ExtraMenu] PauseSound`; `test/pausesound_test.c` 132 checks). **W4 SN351, the first Sniffers** (QA item 4): Subway room 2:2's three event dogs (and their copies) were no source placement; they roll once story flag 130 is set (238 sources, was 235), else stay as placed; a roll of the placement's own type rolls once more (hidden `[Randomizer] MonsterRollAgain`); the native test replays the user's 23 logged rolls exactly (`test/rzmon_sim_test.c` 1 130). **W1 TP351, Ghost Teleport and collision** (QA item 2): never behind an enemy on the other side of collision (a wall, a prop, a turnstile, a ghost in its wall): the next enemy in the cone in the open, else the warp ahead (hidden `GhostTeleportBehindCollision`; `test/gt_sim_test.c` 226). **W2 EP351, Enemy Pursuit inside the room** (QA item 9 failed: v3.50 acted only at doors): chasing monsters give up after 10 / 4 s out of their senses and go back to their own routine by the game's own AI states; victims' ghosts give up when far (2500 / 1500 for 12 / 6 s) or after a 25 / 12 s chase without touching you, then rest 8 / 15 s; one that gave up does not follow through the next door (hidden `PursuitInRoom`; `test/pursuit_room_test.c`). **W3 PT351, the tar portal** (QA item 7): Fade + Portal's portal is the game's own wall portal look (its draws 0x4868B0 / 0x486E80 from Refined's blocks after the game's pass 2, phase 0's step list entry 0x62BC98) with the ghost's own strands; the arriving ghost is held 2.5 s (40 % speed, no grab; hidden `FadeInPortalDraw` / `FadeInHold`; `test/fadein_sim_test.c` 314). **Merge:** a ghost in the tar portal's hold is not judged by Enemy Pursuit (its timers start when the hold ends; it never sets the state of, withdraws the requests of or moves a held ghost; `test/pursuit_room_test.c` TestPortalHold). Text ids: MSG_V51 = MSG_V50 + 64, MSG_END = MSG_V51 + 32 (none used). New exe site: none in code; one data site 0x62BC98 (4 bytes, byte-checked, put back on a failed write; data, so not in SH4WM_Patches, as EntityGate's 0x62BC94 / 0x62BCB0). Exports unchanged (199). No save format change. Tests: 45 native tests, logcheck_test, fontlib_test, check_exports pass; run_tests.py: the known 17 FAIL lines only.
 - v3.50.0 (2026-11-25, main rig, SH4 Refined Session 22; six sandbox workers (W2 RM350, W3 RL350, W6 R302, W1 TP350, W5 EF350, W4 FI350) merged in that order by the merge agent, `staging/v350_feedback/merge350_tools/MERGE_NOTES.md`; md5 B3185A0C0E6BB5AB22C56FD2BC535400 (out_v350; merge E9AA41AB, then Codex fixes TP350-001 / FI350-001); **installed 2026-11-25 18:28; user QA 2026-11-25: items 1-8 and 10 pass, 9 Enemy Pursuit fails (acts only at doors; fixed in v3.51)**): the user's v3.49 QA (`staging/v350_feedback/USER_FEEDBACK_v349.md`). **W2 RM350, Randomizer Monsters** (QA items 4 / 5, "Monster randomizer does not work"; queue "monsters from all worlds"): a game played from saves holds the game's own enemy record of every room the save visited, and v3.49's RZ349-SAVE-001 rule kept every placement with a record SH4 Refined had not written as placed, also a record of the stock monster (the user's log: 7 room loads, 1 of 15 placements changed); now the game's own record of the stock monster in its room is adopted (rolled like a fresh placement, deleted when the roll gives another type, Refined's from then on), records of another type Refined did not write keep RZ349-SAVE-001's protection; new value **All Worlds**; the room line counts the adopted records and why each placement kept its stock type (`test/rzmon_sim_test.c` 1 100 checks). **W3 RL350, Randomizer looks** (QA item 6 "change per room, remove the unlock limiter", item 7): **Eileen Outfit** draws among every companion outfit (no Nurse unlock) and, with Change Each Visit On, again at every room load of her world (at most two rooms in a row alike; the final fight keeps its outfit), through the outfit engine's room-load path; **Ghosts Spots** now shows: v3.49 could swap two victims, moved most 400-600 units, and the game restored a victim from its own record half the time (EnemyGhostReconcile 0x482590); now 800 + away when the room allows, never at another ghost's place, and a standing record of the victim in the room moves with it (pinned / down ones stay) (`test/rzlooks_sim_test.c` 11 101). **W6 R302, Room 302 for Henry and Eileen** (QA item 9): Options > Option 4 > Room 302 (Look Down, Look Up, Look Feel, Walk Speed), taken over from Playable Eileen's Room 302 (its look limits, exact pitch clamp and look easing: sites 0x52DF74 / 0x52DCC6 / 0x52DD14; its walk speed through Movement Speed's own Room 302 operands); inert (rows grey) while Playable Eileen has no SH4PE_Room302Yield export (v1.24.4; PE v1.25.0 accepted `staging/v350_feedback/w6_room302/R302_CONTRACT.md`); new export SH4R_Room302 (@200); seeded from SH4PlayableEileen.ini [Room302] (`test/r302_sim_test.c` 137). **W1 TP350, Ghost Teleport through walls** (QA item 2, A1-A3): the warp ahead looks along her facing and +-10 / +-20 degrees, every 40 u, past the first thing she could not walk straight to, for the nearest standable spot whose floor a route of the room reaches (a flood of the room's floor by the player's own walking rules from its doors and her standing places, built once a room visit: Subway room 2:9's whole map is 2648 cells, 3.8 ms natively); behind the enemy she faces only (inside +-35 degrees), from twice as far (5000 u); the fade-out owns the Action button (v3.49's log: 7 warps called off by an examine); a quota per refusal kind, one line per room visit (`test/gt_sim_test.c` 202). **W5 EF350, Enemies** (C1, C4, C5): Enemies Follow "Victims Only" renamed Victims; Enemy Pursuit Relentless / Normal (default) / Forgetful (enemies lose track of you: out of their senses 10 / 4 s when you leave, downed when you leave, 2 / 1 doors without catching up); followers survive saves and loads (side file save\SH4Refined_follow.dat keyed by the save's enemy block; hooks 0x4FC1A4 / 0x4FC6ED, `[Gameplay] FollowSaveFile`); a load no longer reports a follower that came in after the save as "lost between the rooms" (`test/pursuit_sim_test.c` 88). **W4 FI350, Fade In** (C2, C3): a new Enemies row, `[Gameplay] FadeIn` Off / Fade / Fade + Portal (default): every enemy actor is remembered at its first visible draw of a room visit and one that may fade is drawn by the game's own see-through enemy draw 0x45C880 instead of ModelDraw over 0.8 s (the existing 0x52AEB5 / 0x52AF95 hooks, through a wrapper `ThermDrawFi`; the shadow joins at half in; the arriving victim's placeholder -> ghost take-over keeps the fade); Fade + Portal draws a procedural crimson vortex for each ghost that arrives after the room's first 1.5 s, in the scene pass with the exact depth; never bosses, Wall Men, mm, Wheelchairs, the Patient, Walter, event spawns, dead bodies, cut-scenes or a ghost from the game's own portal (`test/fadein_sim_test.c` 243). The Enemies page: Enemy Copies, Enemies Follow, Enemy Pursuit, Enemy Health Bars, Supply Drops, Revive Enemies, Fade In, Back (8 rows); Option 4 gets the Room 302 folder row (10 rows). Text ids: MSG_V50 = MSG_RZ1 + 32, MSG_END = MSG_V50 + 64 (FI350 V50 + 8 .. 15, EF350 V50 + 16 .. 23, R302 V50 + 32 .. 61; RM350 RZ1 + 5 / + 6). New exe sites: 0x4FC1A4, 0x4FC6ED (5 bytes each, byte-checked, in SH4WM_Patches, on no Playable Eileen hook or cheat table span); R302's three only when Playable Eileen yields. New export SH4R_Room302 (ordinal 200, DATA; 199 exports). No save format change. Tests: 43 native tests, logcheck_test, fontlib_test, check_exports pass; run_tests.py: the known 17 FAIL lines only.

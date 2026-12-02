@@ -1091,7 +1091,7 @@ static void LhFrameEndC(void)
         const int c = LhStatsAdd(&g_lhRoom, dt, target);
         char why[128];
         why[0] = 0;
-        if (g_logLevel >= 3) LhStatsAdd(&g_lhTrace, dt, target);
+        if (LogDeep()) LhStatsAdd(&g_lhTrace, dt, target);  // v3.66 PK366: Level 4 (deep)
         if (c == LHF_SPIKE || (c != LHF_SKIP && c != LHF_STALL && dt > worstBefore)) LhWhy(led, why, sizeof why);  // v3.35 FX335
         if (c != LHF_SKIP && c != LHF_STALL && dt > worstBefore) {  // the room's worst so far: keep its context
             // v3.35 FX335: this frame's own top costs (budget.inc's ledger); v3.33 named a feature only when its room maximum
@@ -1128,7 +1128,7 @@ static void LhFrameEndC(void)
     if (tick - g_lhFaultTick >= 1000) {
         g_lhFaultTick = tick;
         LhFaultPoll();
-        if (g_logLevel >= 3 && g_lhTrace.n + g_lhTrace.stalls) {
+        if (LogDeep() && g_lhTrace.n + g_lhTrace.stalls) {  // v3.66 PK366: Level 4 (deep)
             LogT("frame: 1 s: %u frames, mean %.2f ms, max %.2f, spikes %u, stalls %u, phase %d, stage %X room %X", g_lhTrace.n,
                  LhStatsMean(&g_lhTrace), g_lhTrace.worst, g_lhTrace.spikes, g_lhTrace.stalls, phase, key >> 16, key & 0xFFFF);
             LhStatsReset(&g_lhTrace);
@@ -1205,6 +1205,7 @@ static void LhSessionEndC(const char *why)
     DropSessionLine();  // v3.65 MERGE: Supply Weights' draws (drops.inc; W-D's notes)
     UbSessionLine();  // v3.65 MERGE: Unbreakable's hits (unbreakable.inc; W-E's notes)
     DcSessionLine();  // v3.65 MERGE: Discard Broken's prompts (discard.inc; W-E's notes)
+    BgSessionLine();  // v3.66 MERGE: the bindings' line (bindguard.inc: live applies, guard restores, repairs, forced polls; X-IN's notes)
 }
 
 static void LhSessionEnd(const char *why)

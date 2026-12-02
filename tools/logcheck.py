@@ -18,6 +18,8 @@ row's dgVoodoo conf at the start and the Direct3D runtime the display chain load
 mean / p99 / worst in play, spikes, stalls, the perf overlay's 5-minute summaries, ANOMALY lines and how it ended, and
 the same per renderer, so "which renderer felt best" can be read off. Several log files given: a report each and the
 table. --table: the table only; --all: a report for every session.
+v3.66 PK366: the logs live in the game folder's SH4Refined\ (SH4Refined.log, logs\, logs\moved-from-root\): a game folder
+given is read there when SH4Refined\ has them (else the game folder itself: the root layout, an older version).
 """
 import datetime
 import hashlib
@@ -27,6 +29,8 @@ import sys
 from collections import Counter, OrderedDict
 
 GAME_DIR = os.environ.get('SH4_GAME_DIR', r'C:\Program Files (x86)\GOG Galaxy\Games\Silent Hill 4')
+# v3.66 PK366: "files: the mod's folder SH4Refined\: settings ..., log ..." / "files: the root layout (the game folder): ..."
+FILES_LAYOUT = re.compile(r"^files: (?:(the mod's folder SH4Refined\\)|the root layout \(the game folder\)): settings ")
 TS = re.compile(r'^(\d\d):(\d\d):(\d\d)\.(\d\d\d) ')
 LEVEL = re.compile(r'^\[(v|t)\] ')
 ROOM_LINE = re.compile(r'^room: ([0-9A-F]+):([0-9A-F]+) left after ([\d.]+) s \(play ([\d.]+), cutscene ([\d.]+), paused ([\d.]+)\);'
@@ -1150,6 +1154,12 @@ SN_IN = re.compile(r'^enemies: dog watch (on|off) \(.*?\); a dog follower turns 
 SN_ROOM = re.compile(r'^dog watch: room \d+:\d+ \(.*?\): (\d+) Sniffer Dog\(s\) watched; (\d+) spin episode\(s\) \(DogRate (\d)\)')
 SN_EP = re.compile(r'^dog watch: Sniffer Dog ([0-9A-F]{8}) \(.*?type 0A v\d\) in room (\d+):(\d+): spinning on the spot for [\d.]+ s '
                    r'\(turned (\d+) deg, moved (\d+) u; AI states ([0-9A-F ]+)\); now AI state ([0-9A-F]{2}) ')
+# v3.66 CO366: the player <-> companion collision at 60+ (collision.inc): the two install lines and the verbose room line
+CO_SHOVE = re.compile(r'^companions: CO366 shove rate: (?:(6/6 sites)|(off) \(hidden|([0-9A-F]{8}) \(.*\) is not stock)')
+CO_CARRY = re.compile(r'^companions: CO366 push carry: (?:2/2 sites \(.*?\): (a companion|idle)|(off) \(hidden|'
+                      r'([0-9A-F]{8}) \(.*\) is not stock)')
+CO_ROOM = re.compile(r'^companions: CO366 room (\d+):(\d+): contact (\d+) frame\(s\), shoves (\d+), gentle steps (\d+), '
+                     r'back-offs (\d+); push carry (\d+) taken, (\d+) share\(s\) fed, (\d+) dropped; nearest (-?[\d.]+) u')
 WA_KINDS = {'circling its goal': 'orbit', 'pressing into the world': 'wall', 'no headway': 'slow', 'its path fails': 'path'}
 # v3.41 EN341: a ghost copy made in another room without its record (the way the game's own ghosts arrive)
 FOL_FRESH = re.compile(r"^enemies: ghost copy [0-9A-F]{8} \(type [0-9A-F]{2} v\d+\) (?:came into|is back in) room \d+ as the "
@@ -1249,6 +1259,9 @@ PP_LENS = re.compile(r'^post effects: the Otherworld lens fades (in|out) \(stage
                      r'([-\d.]+), nearness ([-\d.]+): (\d+) %\)')
 PP_CHAIN = re.compile(r'^post effects: bloom chain at (\d+)x(\d+): .*?: (\d+) draws, ([\d.]+) MB of render targets')
 PP_NOTF = re.compile(r'^post effects: (bloom|colour grading|the Otherworld lens) (Very High|\S+) not drawn under the filter (.+?) \(')
+# v3.66 WP366: the bloom sky guard (post.inc PpSkyLook), once per room and level while it acts
+PP_SKY = re.compile(r'^post effects: bloom sky guard: room ([0-9A-F]+):([0-9A-F]+) fog \((\d+),(\d+),(\d+)\): bloom (\S+) threshold '
+                    r'([\d.]+) -> ([\d.]+), strength ([\d.]+) -> ([\d.]+)')
 PP_DRAWN = re.compile(r'^post effects: (bloom|colour grading|the Otherworld lens) (Very High|\S+) drawn over (.+?) \(before the filter')
 # v3.52 FX352: Bloom Off / Low / Medium / High / Ultra: a v3.43 .. v3.51 value migrated once; the lens' room line
 PP_MIG = re.compile(r'^post effects: \[ScreenEffects\] Bloom=(.*?) \(v3\.43 \.\. v3\.51\) is v3\.52\'s (Off|Low|Medium|High|Ultra) '
@@ -1290,8 +1303,11 @@ SB_BAR = re.compile(r'^save banks: list highlight bar: (blue|yellow) \((.+)\)$')
 SH_RT = re.compile(r'^shadows: render target made: .*?ours now ([\d.]+) MB')
 # v3.41 VW341: Room 302's window views at 4:3 and the Borderless edge-cover check (sh4windowmod.c)
 VW_VIEW = re.compile(r"^window views: Room 302's window view: black sides (\d+) \| (\d+) px beside the 4:3 view \((\d+)x(\d+)\)")
+# v3.66 WP366: the Water Prison peep's round hole (sh4windowmod.c PrisonMaskSides): one line a peep
+VW_PEEP = re.compile(r"^window views: Water Prison peep: the mask spans x (-?\d+)\.\.(-?\d+) px of (\d+) \(y (-?\d+)\.\.(-?\d+) of (\d+)\); "
+                     r"black beyond: (\d+) \| (\d+) px \((\d+) \| (\d+)\)")
 # v3.61 WS361: widescreen cut-scenes (Display > Cut-scene View) and Room 302's wide look-out (widescreen.inc)
-WS_CUT_IN = re.compile(r'^widescreen: cut-scenes: (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars) \(\[Window\] CutsceneView=(\w+)\)')  # v3.62 WS362: + the new names
+WS_CUT_IN = re.compile(r'^widescreen: cut-scenes: (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars|Full Width) \(\[Window\] CutsceneView=(\w+)\)')  # v3.62 WS362: + the new names  # v3.66 CS366: + Full Width
 # v3.62 MN362: wide menus (menuwide.inc): the start line, each (picture, size) with sides, each refusal
 MW_IN = re.compile(r"^menus wide: sides beside full-screen pictures: (Ambient|Black|Wide Art)\b.*?\(\[Window\] MenuSides=(\w+)\)(.*?); "  # v3.63 WA363: + Wide Art
                    r"the title / Options backdrop: .*\(\[Window\] MenuBackdrop=(\w+)\)$")
@@ -1313,6 +1329,8 @@ WART_PACK = re.compile(r"^wide art: pack (.+?): (\d+) picture\(s\) listed, (\d+)
 WART_NOPACK = re.compile(r"^wide art: no pack: (.*?): every picture gets black sides")
 WART_READY = re.compile(r"^wide art: ([0-9a-f]{16}) \((.*?)\) ready: .*?, ([\d.]+) MB, (\d+) ms after")
 WART_BAD = re.compile(r"^wide art: ([0-9a-f]{16}) \((.*?)\) not used: (.*): black sides for it")
+WART_DUMP = re.compile(r"^wide art: dump: ([0-9a-f]{16}) \(([0-9A-F]{8})\) written \((\d+) of this start\)")  # v3.66 WP366
+WART_WAIT = re.compile(r"^wide art: ([0-9a-f]{16}) \((.*?)\) waits: all (\d+) texture slots hold pinned pictures")  # v3.66 WP366
 WS_CROP = re.compile(r"^widescreen: cut-scene \(stage ([0-9A-F]+) room ([0-9A-F]+)\): the vanilla picture \((bars|no bars: [^)]*)\) at "
                      r"(\d+)x(\d+): zoom ([0-9.]+), shift ([-+0-9.]+), (?P<look>black|ambient) sides (?P<px>\d+) px")  # v3.62 WS362: ambient
 WS_LOOK_IN = re.compile(r"^widescreen: Room 302's window views(?: \(\[Window\] WindowViewPan=Frame\))?: full width; the pan is held")  # v3.62 WS362: + Frame's tag
@@ -1360,7 +1378,14 @@ WS_AMB_FAIL = re.compile(r"^widescreen: the ambient cut-scene sides were not dra
 WS_SIDES_SET = re.compile(r'^widescreen: (?:Cut-scene|Wide) Sides (Ambient|Black) \(was (Ambient|Black); (.+?)\)')  # v3.62 MERGE: the row is Wide Sides
 WS_LOOK = re.compile(r"^widescreen: Room 302's window view at (\d+)x(\d+): full width, the pan held to \+-([0-9.]+) \(stock \+-1\); "
                      r"black beyond the frame (\d+) \| (\d+) px")
-WS_SET = re.compile(r'^widescreen: Cut-scene View (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars) \(was (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars); (.+?)\)')  # v3.62 WS362: + the new names
+WS_SET = re.compile(r'^widescreen: Cut-scene View (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars|Full Width) \(was (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars|Full Width); (.+?)\)')  # v3.62 WS362: + the new names  # v3.66 CS366: + Full Width
+# v3.66 CS366: the cut-scene framing of v3.66 (widescreen.inc): its start line, a window story look, a peep lead-in, a flash
+WS66_IN = re.compile(r"^widescreen: cut-scene framing \(v3\.66\): (Full Width|No Bars|Black Bars)\b.*\[Window\] CutsceneWindowBars=(\w+)\).*"
+                     r"\[Window\] CutscenePeepLeadIn=(\d)\).*\[Window\] CutsceneFlash=(\w+)\)")
+WS66_STORY = re.compile(r"^widescreen: Room 302 window story look \(key (\w+|\?), record ([0-9A-F]{8})\): (no bars|the game's bars)")
+WS66_LEAD = re.compile(r"^widescreen: peep lead-in scene ([0-9A-F]+) \(record ([0-9A-F]{8})\): framed as a story cut-scene \(Cut-scene View (.+?)\)")
+WS66_FLASH = re.compile(r"^widescreen: cut-scene ([0-9A-F]+) flash picture fitted to the picture \(x([0-9.]+), rows ([0-9]+) \.\. ([0-9]+); (.+)\)$")
+WS66_CENSUS = re.compile(r"^widescreen: a full-canvas textured sprite from ([0-9A-F]{8}) is drawn 4:3 over a cropped cut-scene")
 # v3.62 SK362: the Spirit Vision key (spiritkey.inc): the first frame's summary, each activation, each end, the refusals
 SK_SAY = re.compile(r'^spirit key: (ready|OFF \(([^)]*)\)); \[Gameplay\] SpiritKey (On|Off), Duration (\w+), Cooldown (\w+); '
                     r'the key (\S+)( \(taken: not used\))?, both strafe buttons .*? within \d+ ms (on|off)')
@@ -1486,6 +1511,8 @@ class Session:
         self.not_default = []
         self.old_settings = []
         self.level = None
+        self.files_layout = None  # v3.66 PK366: 'SH4Refined\\' or 'root' (the "files: ..." line at the start)
+        self.files_first = None   # v3.66 PK366: what the first start in SH4Refined\ moved / copied
         self.end = None
         self.end_feats = None
         self.anomalies = OrderedDict()   # kind -> [count, first ts, last ts, example]
@@ -2043,6 +2070,10 @@ class Session:
         self.sn_rate = None       # v3.64 SN364: 'follows the rate' / 'off (DogRate=0)' / 'NOT in (...)'
         self.sn_roll = False      # v3.64 FIX1 R1: the bark / growl rolls follow the rate too
         self.sn_eps = []          # v3.64 SN364: (time, id, room, turned, moved, states, state) of each episode line
+        self.co = Counter()       # v3.66 CO366: the room lines' sums (rooms, contact, shoves, gentle, backoffs, taken, fed, dropped)
+        self.co_shove = None      # v3.66 CO366: 'in' / 'off (CompanionShoveRate=0)' / 'NOT in (... not stock)'
+        self.co_carry = None      # v3.66 CO366: 'in (acts, CompanionGate=1)' / 'in (idle, CompanionGate=0)' / 'off ...' / 'NOT in ...'
+        self.co_near = None       # v3.66 CO366: the nearest centre distance of any room line
         self.sh = Counter()       # v3.40 SH340: composites, soft, frames, kept, scene / figure previews, rooms
         self.sh_edge = []         # v3.40 SH340: (ts, edge) at the start and each change
         self.sh_plans = OrderedDict()  # 'Soft 2560x1440' -> (passes, low size, taps, px)
@@ -2123,6 +2154,12 @@ class Session:
         self.ws_shift = None      # v3.63 FT363: 'All' / 'Off' / 'NOT IN (...)' from the start lines
         self.ws_frustum = None    # v3.63 FT363 (1c): 'widened' / "the game's" from the start line
         self.ws_frustum_first = None  # v3.63 FT363 (1c): (ts, zoom, fov') the first widened frustum
+        self.ws66 = None          # v3.66 CS366: (view, window bars, lead-in, flash) from the start line
+        self.ws66_story = []      # v3.66 CS366: (ts, key, 'no bars' / "the game's bars") each window story look
+        self.ws66_lead = []       # v3.66 CS366: (ts, scene, record) each peep lead-in framed as a story scene
+        self.ws66_flash = []      # v3.66 CS366: (ts, scene, k, row0, row1) each flash scene fitted
+        self.ws66_census = []     # v3.66 CS366: (ts, site) other full-canvas sprites over a crop (Menus43Log)
+        self.ws_crop_fill = 0     # v3.66 CS366: crop lines in Full Width
         self.ws_shifts = []       # v3.63 FT363: (ts, lo, hi, room / prop projections, shadow projections) per crop with a shift
         self.ws_st_edges = []     # v3.63 WP363: (ts, side, px beyond the screen edge) each Stretch Panes pan end
         self.ws_st_fail = []      # v3.63 WP363: (ts, why) Stretch Panes not drawn (Full's look instead)
@@ -2131,6 +2168,10 @@ class Session:
         self.wr_story = []        # v3.63.3 WP3633: (ts, WxH, fov, held) each story look
         self.wr_no = []           # v3.63.3 WP3633: (ts, why) frames whose reach was not matched (the stock turn)
         self.vw_views = []        # v3.41 VW341: (ts, 'L | R at WxH') each window view with black sides
+        self.vw_peeps = []        # v3.66 WP366: (ts, W, 'L | R (T | B)') each Water Prison peep's black beyond the mask
+        self.pp_sky = []          # v3.66 WP366: (ts, 'S:R', bloom, th0, th1, k0, k1) the bloom sky guard's rooms
+        self.wart_dumps = []      # v3.66 WP366: (ts, key, site) each census dump written
+        self.wart_waits = []      # v3.66 WP366: (ts, key, name) an art waiting for a slot (every slot pinned)
         self.edges = []           # v3.41 VW341: (ts, windows, what, 'in front' / 'not in front') the Borderless edge covers
         self.edges_free = 0       # v3.41 VW341: "nothing covers them now"
         self.e2d = []             # v3.42 EG342: ('WxH', 'aligned' / 'stock') each size's 2D edge decision
@@ -2726,6 +2767,42 @@ class Session:
             return True
         return False
 
+    def parse_co(self, msg):  # v3.66 CO366: True = one of the collision lines read
+        m = CO_SHOVE.match(msg)
+        if m:
+            self.co_shove = ('in' if m.group(1) else 'off (CompanionShoveRate=0)' if m.group(2) else
+                             'NOT in (%s not stock)' % m.group(3))
+            return True
+        m = CO_CARRY.match(msg)
+        if m:
+            self.co_carry = ('in (acts, CompanionGate=1)' if m.group(1) == 'a companion' else 'in (idle, CompanionGate=0)'
+                             if m.group(1) else 'off (CompanionPushCarry=0)' if m.group(2) else 'NOT in (%s not stock)' % m.group(3))
+            return True
+        m = CO_ROOM.match(msg)
+        if m:
+            c = self.co
+            c['rooms'] += 1
+            for k, g in (('contact', 3), ('shoves', 4), ('gentle', 5), ('backoffs', 6), ('taken', 7), ('fed', 8), ('dropped', 9)):
+                c[k] += int(m.group(g))
+            near = float(m.group(10))
+            if near >= 0 and (self.co_near is None or near < self.co_near):
+                self.co_near = near
+            return True
+        return False
+
+    def co_line(self):  # v3.66 CO366: None when the log has none of its lines
+        c = self.co
+        if self.co_shove is None and self.co_carry is None and not c:
+            return None
+        line = 'companions (CO366): shove rate %s; push carry %s' % (self.co_shove or 'not in the log', self.co_carry or 'not in the log')
+        if c['rooms']:
+            line += ('; [verbose] %d room(s) with contact: %d contact frame(s), %d shove(s), %d gentle step(s), %d back-off(s); '
+                     'carry %d taken, %d fed, %d dropped' % (c['rooms'], c['contact'], c['shoves'], c['gentle'], c['backoffs'],
+                                                            c['taken'], c['fed'], c['dropped']))
+            if self.co_near is not None:
+                line += '; nearest %.0f u between centres' % self.co_near
+        return line
+
     def sn_line(self):  # v3.64 SN364: None when the log has none of its lines
         s = self.sn
         if self.sn_site is None and self.sn_rate is None and not s:
@@ -2761,6 +2838,26 @@ class Session:
         return line
 
     def parse_ws(self, ts, msg):  # v3.61 WS361: the widescreen lines
+        m = WS66_IN.match(msg)  # v3.66 CS366 (before the cut-scene lines: these start with 'widescreen: cut-scene')
+        if m:
+            self.ws66 = (m.group(1), m.group(2), int(m.group(3)), m.group(4))
+            return
+        m = WS66_FLASH.match(msg)
+        if m:
+            self.ws66_flash.append((ts, m.group(1), float(m.group(2)), int(m.group(3)), int(m.group(4))))
+            return
+        m = WS66_STORY.match(msg)
+        if m:
+            self.ws66_story.append((ts, m.group(1), m.group(3)))
+            return
+        m = WS66_LEAD.match(msg)
+        if m:
+            self.ws66_lead.append((ts, m.group(1), m.group(2)))
+            return
+        m = WS66_CENSUS.match(msg)
+        if m:
+            self.ws66_census.append((ts, m.group(1)))
+            return
         m = WS_SHIFT.match(msg)  # v3.63 FT363 (before the cut-scene lines: it starts with 'widescreen: cut-scene')
         if m:
             self.ws_shifts.append((ts, float(m.group(1)), float(m.group(2)), int(m.group(3)), int(m.group(4))))
@@ -2820,6 +2917,8 @@ class Session:
                                   'bars' if m.group(3) == 'bars' else 'no bars', m.group(6), int(m.group('px'))))
             if m.group('look') == 'ambient':
                 self.ws_amb_crops += 1
+            if msg.endswith('; Cut-scene View Full Width') or '; Cut-scene View Full Width (' in msg:  # v3.66 CS366
+                self.ws_crop_fill += 1
             return
         m = WS_LOOK.match(msg)
         if m:
@@ -2975,6 +3074,15 @@ class Session:
         if m:
             self.wart_ready.append((ts, m.group(1), m.group(2), float(m.group(3)), int(m.group(4))))
             return
+        m = WART_DUMP.match(msg)  # v3.66 WP366
+        if m:
+            self.wart_dumps.append((ts, m.group(1), m.group(2)))
+            return
+        m = WART_WAIT.match(msg)  # v3.66 WP366: a guard that the game should never reach (3 pinned of 5 slots)
+        if m:
+            self.wart_waits.append((ts, m.group(1), m.group(2)))
+            self.add_group(self.warnings, norm(msg), ts, msg)
+            return
         m = WART_BAD.match(msg)
         if m:
             self.wart_bad.append((ts, m.group(1), m.group(2), m.group(3)))
@@ -2985,7 +3093,7 @@ class Session:
         self.wart_other.append((ts, msg[len('wide art: '):]))
 
     def wart_line(self):  # v3.63 WA363: None when the log has none of its lines
-        if not (self.wart_pack or self.wart_ready or self.wart_bad or self.wart_other):
+        if not (self.wart_pack or self.wart_ready or self.wart_bad or self.wart_other or self.wart_dumps or self.wart_waits):
             return None
         p = self.wart_pack
         line = 'wide art (v3.63): %s' % ('pack %s: %d listed, %d with their file, 4:3 clip %s' % p if isinstance(p, tuple)
@@ -2995,6 +3103,10 @@ class Session:
                                                                                 for r in self.wart_ready[:4]))
         if self.wart_bad:
             line += '; %d REFUSED: %s' % (len(self.wart_bad), ' | '.join('%s: %s' % (b[2], b[3]) for b in self.wart_bad[:3]))
+        if self.wart_dumps:  # v3.66 WP366
+            line += '; census dump: %d picture(s) written (%s)' % (len(self.wart_dumps), ', '.join(d[1] for d in self.wart_dumps[:6]))
+        if self.wart_waits:
+            line += '; %d WAITED for a slot (every slot pinned): %s' % (len(self.wart_waits), ', '.join(w[2] for w in self.wart_waits[:3]))
         if self.wart_other:
             line += '; other: %s' % ' | '.join(o[1][:90] for o in self.wart_other[:3])
         return line
@@ -3143,7 +3255,8 @@ class Session:
     def ws_line(self):  # v3.61 WS361: None when the log has none of its lines
         if not (self.ws_cut or self.ws_look or self.ws_crops or self.ws_views or self.ws_sets or self.ws_other or
                 self.ws_amb or self.ws_amb_fail or self.ws_side_sets or self.ws_shift or self.ws_shifts or  # v3.62 WS362  # v3.63 FT363
-                self.wr_in or self.wr_views):  # v3.63.3 WP3633
+                self.wr_in or self.wr_views or  # v3.63.3 WP3633
+                self.ws66 or self.ws66_story or self.ws66_lead or self.ws66_flash):  # v3.66 CS366
             return None
         cut = self.ws_cut
         line = 'widescreen (v3.61): cut-scenes %s' % (
@@ -3170,6 +3283,21 @@ class Session:
         if self.ws_frustum:  # v3.63 FT363 (1c)
             line += '; frustum outside crops %s%s' % (self.ws_frustum, (' (first at %s, zoom %.3f)' % (
                 self.ws_frustum_first[0], self.ws_frustum_first[1])) if self.ws_frustum_first else '')
+        if self.ws66 or self.ws66_story or self.ws66_lead or self.ws66_flash:  # v3.66 CS366
+            line += '; v3.66 framing %s' % ('(window story looks: bars %s, peep lead-ins %s, flashes %s)' % (
+                self.ws66[1], 'as scenes' if self.ws66[2] else 'as views', self.ws66[3]) if self.ws66 else '(no start line)')
+            if self.ws_crop_fill:
+                line += ', %d Full Width crop(s)' % self.ws_crop_fill
+            if self.ws66_story:
+                line += ', %d window story look(s) (%d without bars)' % (
+                    len(self.ws66_story), sum(1 for x in self.ws66_story if x[2] == 'no bars'))
+            if self.ws66_lead:
+                line += ', lead-in(s) %s' % ' '.join(sorted(set(x[1] for x in self.ws66_lead)))
+            if self.ws66_flash:
+                line += ', flash scene(s) %s (x%.3f .. x%.3f)' % (' '.join(sorted(set(x[1] for x in self.ws66_flash))),
+                                                                  min(x[2] for x in self.ws66_flash), max(x[2] for x in self.ws66_flash))
+            if self.ws66_census:
+                line += ', other full-canvas sprites over a crop from %s' % ' '.join(sorted(set(x[1] for x in self.ws66_census)))
         if self.ws_sets:
             line += '; Cut-scene View changed %d time(s) (last %s: %s, %s)' % (
                 len(self.ws_sets), self.ws_sets[-1][0], self.ws_sets[-1][1], self.ws_sets[-1][3])
@@ -6885,6 +7013,11 @@ class Session:
         m = re.match(r'log: level (\d)', msg)
         if m:
             self.level = int(m.group(1))
+        m = FILES_LAYOUT.match(msg)  # v3.66 PK366
+        if m:
+            self.files_layout = 'SH4Refined\\' if m.group(1) else 'root'
+        if msg.startswith('files: first start in SH4Refined\\: ') and self.files_first is None:  # v3.66 PK366
+            self.files_first = msg[len('files: first start in SH4Refined\\: '):]
         m = STARTED.match(msg)  # v3.40 LG340
         if m and self.started is None:
             try:
@@ -7182,6 +7315,9 @@ class Session:
         if msg.startswith('widescreen: '):  # v3.61 WS361
             self.parse_ws(ts, msg)
             return
+        if msg.startswith('companions: CO366 '):  # v3.66 CO366
+            if self.parse_co(msg):
+                return
         if msg.startswith(('dog watch: ', 'enemies: dog watch', 'frame rate: SN364')):  # v3.64 SN364
             if self.parse_sn(ts, msg):
                 return
@@ -7192,7 +7328,11 @@ class Session:
             m = VW_VIEW.match(msg)
             if m:
                 self.vw_views.append((ts, '%s | %s at %sx%s' % m.groups()))
-            else:
+                return
+            m = VW_PEEP.match(msg)  # v3.66 WP366
+            if m:
+                self.vw_peeps.append((ts, '%sx%s' % (m.group(3), m.group(6)), '%s | %s (%s | %s)' % m.group(7, 8, 9, 10)))
+            elif 'Water Prison peep' not in msg:
                 self.vw = msg[len('window views: '):]
             return
         if msg.startswith('window: borderless edges: '):  # v3.41 VW341
@@ -7405,6 +7545,11 @@ class Session:
             m = PP_NOTF.match(msg)
             if m:
                 self.pp_notf['%s under %s' % (m.group(1), m.group(3))] += 1
+                return
+            m = PP_SKY.match(msg)  # v3.66 WP366
+            if m:
+                self.pp_sky.append((ts, '%s:%s' % m.group(1, 2), m.group(6), float(m.group(7)), float(m.group(8)),
+                                    float(m.group(9)), float(m.group(10))))
                 return
             m = PP_DRAWN.match(msg)
             if m:
@@ -8225,7 +8370,11 @@ class Session:
         head = 'SH4 Refined v%s' % (self.version or '?')
         if self.level is not None:
             head += ', log level %d' % self.level
+        if self.files_layout is not None:  # v3.66 PK366
+            head += ', files in SH4Refined\\' if self.files_layout != 'root' else ', ROOT LAYOUT (SH4Refined\\ not writable)'
         say('  version: ' + head)
+        if self.files_first:  # v3.66 PK366
+            say('  files: first start in SH4Refined\\: ' + self.files_first[:300 if not full else 4000])
         for h in self.header:
             say('  ' + h[:200])
         if not self.header:
@@ -8693,6 +8842,9 @@ class Session:
         line = self.sn_line()  # v3.64 SN364
         if line:
             say('  ' + line)
+        line = self.co_line()  # v3.66 CO366
+        if line:
+            say('  ' + line)
         line = self.ec360_line()  # v3.60 EF360
         if line:
             say('  ' + line)
@@ -8912,6 +9064,9 @@ class Session:
                 line += '; shaders: proven forms only'
             if self.pp_chain:
                 line += '; bloom targets ' + ', '.join('%s %.1f MB' % kv for kv in self.pp_chain.items())
+            if self.pp_sky:  # v3.66 WP366
+                line += '; bloom sky guard in %d room(s): %s' % (len(self.pp_sky), ', '.join(
+                    '%s %s th %.2f->%.2f k %.2f->%.2f' % (r[1], r[2], r[3], r[4], r[5], r[6]) for r in self.pp_sky[:4 if not full else 40]))
             if self.pp_lens:
                 line += '; lens faded in %d / out %d time(s), at most %d %% (%s)' % (
                     self.pp_lens['in'], self.pp_lens['out'], self.pp_lens_max[0], self.pp_lens_max[1])
@@ -8961,10 +9116,13 @@ class Session:
                 line += ' (' + ', '.join('%s: %d cell(s) [%s]' % (w, n, t) for t, w, n in self.px_lost[:3]) + ')'
             say(line[:500 if not full else 3000])
         # v3.41 VW341: Room 302's window views, the Borderless edges
-        if self.vw or self.vw_views:
+        if self.vw or self.vw_views or self.vw_peeps:
             line = '  window views: %s' % (self.vw or '(no install line)')
             if self.vw_views:
                 line += '; %d view(s) with black sides (%s)' % (len(self.vw_views), ', '.join(sorted(set(v for _, v in self.vw_views))))
+            if self.vw_peeps:  # v3.66 WP366
+                line += '; %d Water Prison peep(s), black beyond the mask: %s' % (
+                    len(self.vw_peeps), ', '.join(sorted(set('%s at %s' % (b, w) for _, w, b in self.vw_peeps))))
             say(line[:300 if not full else 2000])
         if self.edges:
             line = '  borderless edges covered %d time(s) by windows above the game (not the game\'s picture): ' % len(self.edges)
@@ -9213,6 +9371,9 @@ def folder_logs(folder):
     """v3.40 LG340: a game folder's session logs, newest first: SH4Refined.log, SH4Refined.prev.log (unless logs\\ holds
     the same file), then logs\\'s own rotated logs (newest first by name)."""
     files = []
+    sub = os.path.join(folder, 'SH4Refined')  # v3.66 PK366: the mod's own folder (a game folder given: its SH4Refined\\)
+    if os.path.isfile(os.path.join(sub, 'SH4Refined.log')) or os.path.isdir(os.path.join(sub, 'logs')):
+        folder = sub
     cur = os.path.join(folder, 'SH4Refined.log')
     prev = os.path.join(folder, 'SH4Refined.prev.log')
     logs = os.path.join(folder, 'logs')
@@ -9223,6 +9384,10 @@ def folder_logs(folder):
             return tuple(int(x) for x in g[:5]) + (int(g[6][2:]) if g[6] else 1, n)
         rot = [os.path.join(logs, n) for n in sorted((n for n in os.listdir(logs) if ROTATED.match(n)), key=newest, reverse=True)
                if os.path.isfile(os.path.join(logs, n))]
+        old = os.path.join(logs, 'moved-from-root')  # v3.66 PK366: the game folder's logs\\ moved there (never pruned)
+        if os.path.isdir(old):
+            rot += [os.path.join(old, n) for n in sorted((n for n in os.listdir(old) if ROTATED.match(n)), key=newest, reverse=True)
+                    if os.path.isfile(os.path.join(old, n))]
     if os.path.exists(cur):
         files.append(cur)
     if os.path.exists(prev) and not any(same_file(prev, r) for r in rot):

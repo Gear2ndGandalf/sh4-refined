@@ -1,4 +1,5 @@
 // Tests file_names.inc (v2.1.1 SH4WindowMod.* -> SH4Refined.*). Build: test\build_test_names.cmd
+// v3.66 PK366: v2.1's logs are moved into logs\legacy\ (never deleted, never made the previous log): cases 1, 4, 5.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdio.h>
@@ -24,8 +25,10 @@ static int Has(const char *n, const char *text)
 }
 static void Clear(void)
 {
-    const char *all[] = { SH4R_INI, SH4R_LOG, SH4R_PREV, SH4R_OLD_INI, SH4R_OLD_LOG, SH4R_OLD_PREV };
-    char p[MAX_PATH]; int i; for (i = 0; i < 6; ++i) { P(p, all[i]); DeleteFileA(p); }
+    const char *all[] = { SH4R_INI, SH4R_LOG, SH4R_PREV, SH4R_OLD_INI, SH4R_OLD_LOG, SH4R_OLD_PREV,  // v3.66 PK366: + logs\legacy\ files
+                          "logs\\legacy\\" SH4R_OLD_LOG, "logs\\legacy\\" SH4R_OLD_PREV, "logs\\legacy\\" SH4R_OLD_LOG ".legacy" };
+    char p[MAX_PATH]; int i; for (i = 0; i < 9; ++i) { P(p, all[i]); DeleteFileA(p); }
+    P(p, "logs\\legacy"); RemoveDirectoryA(p); P(p, "logs"); RemoveDirectoryA(p);
 }
 int main(void)
 {
@@ -34,7 +37,8 @@ int main(void)
     // 1. a folder that ran v2.1: everything moves
     Clear(); Put(SH4R_OLD_INI, "oldini", 100); Put(SH4R_OLD_LOG, "oldlog", 50); Put(SH4R_OLD_PREV, "oldprev", 200);
     RenameOldFiles(D, note, sizeof note); SettingsPath(D, ini, sizeof ini); P(want, SH4R_INI);
-    CHECK(Has(SH4R_INI, "oldini")); CHECK(!Has(SH4R_OLD_INI, NULL)); CHECK(Has(SH4R_PREV, "oldlog"));
+    CHECK(Has(SH4R_INI, "oldini")); CHECK(!Has(SH4R_OLD_INI, NULL)); CHECK(!Has(SH4R_PREV, NULL));  // v3.66 PK366
+    CHECK(Has("logs\\legacy\\" SH4R_OLD_LOG, "oldlog")); CHECK(Has("logs\\legacy\\" SH4R_OLD_PREV, "oldprev"));  // v3.66 PK366: moved
     CHECK(!Has(SH4R_OLD_LOG, NULL)); CHECK(!Has(SH4R_OLD_PREV, NULL)); CHECK(!strcmp(ini, want)); CHECK(strstr(note, "renamed") != NULL);
     printf("1: %s\n", note);
     // 2. second start: the new log becomes prev, nothing else happens
@@ -45,14 +49,15 @@ int main(void)
     Clear(); Put(SH4R_INI, "newini", 100); Put(SH4R_OLD_INI, "oldini", 50);
     RenameOldFiles(D, note, sizeof note); SettingsPath(D, ini, sizeof ini); P(want, SH4R_INI);
     CHECK(Has(SH4R_INI, "newini")); CHECK(Has(SH4R_OLD_INI, "oldini")); CHECK(!strcmp(ini, want)); CHECK(strstr(note, "left alone") != NULL);
-    // 4. the old log is older than the new one: the new one is prev, the old one deleted
+    // 4. the old log is older than the new one: the new one is prev, the old one moved to logs\legacy\ (v3.66 PK366: was deleted)
     Clear(); Put(SH4R_LOG, "newlog", 10); Put(SH4R_OLD_LOG, "oldlog", 1000);
     RenameOldFiles(D, note, sizeof note);
-    CHECK(Has(SH4R_PREV, "newlog")); CHECK(!Has(SH4R_OLD_LOG, NULL)); printf("4: %s\n", note);
-    // 5. the old log is newer (the old version ran last): it is prev
-    Clear(); Put(SH4R_LOG, "newlog", 1000); Put(SH4R_OLD_LOG, "oldlog", 10);
+    CHECK(Has(SH4R_PREV, "newlog")); CHECK(!Has(SH4R_OLD_LOG, NULL)); CHECK(Has("logs\\legacy\\" SH4R_OLD_LOG, "oldlog")); printf("4: %s\n", note);
+    // 5. the old log is newer (the old version ran last): v3.66 PK366: moved too (prev = the new one); a same name: .legacy
+    Put(SH4R_LOG, "newlog2", 1000); Put(SH4R_OLD_LOG, "oldlog2", 10);
     RenameOldFiles(D, note, sizeof note);
-    CHECK(Has(SH4R_PREV, "oldlog")); CHECK(!Has(SH4R_OLD_LOG, NULL));
+    CHECK(Has(SH4R_PREV, "newlog2")); CHECK(!Has(SH4R_OLD_LOG, NULL)); CHECK(Has("logs\\legacy\\" SH4R_OLD_LOG ".legacy", "oldlog2"));
+    CHECK(Has("logs\\legacy\\" SH4R_OLD_LOG, "oldlog")); printf("5: %s\n", note);
     // 6. a fresh install: nothing there
     Clear(); RenameOldFiles(D, note, sizeof note); SettingsPath(D, ini, sizeof ini); P(want, SH4R_INI);
     CHECK(note[0] == 0); CHECK(!strcmp(ini, want)); CHECK(!Has(SH4R_PREV, NULL));

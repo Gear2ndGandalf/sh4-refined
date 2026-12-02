@@ -682,8 +682,85 @@ static void TestReadBackTrust(void)
     CHECK(RbTpColour(-1, 0) == 0 && RbTpColour(RB_TP_N, 0) == 0, "out of range: 0");
 }
 
+// v3.66 WP366 (BL365): the bloom sky guard. The glow k x B over frame values lo .. hi (mean of 1000 values).
+static float SkyEnergy(const PpBloomLook *L, float lo, float hi)
+{
+    float s = 0.0f;
+    int i;
+    for (i = 0; i < 1000; ++i) s += PpBright(L, lo + (hi - lo) * ((float)i + 0.5f) / 1000.0f);
+    return L->k * s / 1000.0f;
+}
+static void TestSkyGuard(void)
+{
+    int v, f;
+    PpBloomLook g;
+    static const char *const kN[PPB_N] = { "Off", "Low", "Medium", "High", "Ultra" };
+    CHECK(PpSkyOf(0, 0, 0, 1) == 0.0f && PpSkyOf(255, 10, 10, 1) == 1.0f && PpSkyOf(10, 10, 255, 1) == 1.0f &&
+          PpSkyOf(200, 220, 240, 0) == 0.0f && fabsf(PpSkyOf(128, 64, 32, 1) - 128.0f / 255.0f) < 1e-6f,
+          "the sky: max(r, g, b) / 255 of the fog while it is on, else 0");
+    for (v = 0; v < PPB_N; ++v) {
+        const PpBloomLook *L = &kPpBloom[v];
+        float s;
+        PpSkyGuard(L, 0.0f, &g);
+        CHECK(!memcmp(&g, L, sizeof g), "black fog: %s unchanged", kN[v]);
+        PpSkyGuard(L, 0.449f, &g);
+        CHECK(!memcmp(&g, L, sizeof g), "fog 0.449 (below the guard): %s unchanged", kN[v]);
+        PpSkyGuard(L, (float)(0.0 * HUGE_VAL), &g);
+        CHECK(!memcmp(&g, L, sizeof g), "a NaN sky: %s unchanged", kN[v]);
+        for (s = 0.0f; s <= 1.2f; s += 0.01f) {  // never stronger than the plain look, the threshold inside ps.1.1's range
+            PpSkyGuard(L, s, &g);
+            if (!(g.th >= L->th && g.th <= 1.0f && g.k <= L->k && g.k >= 0.5f * L->k - 1e-6f && g.gain == L->gain && g.up == L->up)) {
+                CHECK(0, "%s at sky %.2f: th %.3f k %.3f out of the rules", kN[v], s, g.th, g.k);
+                break;
+            }
+        }
+        if (v == PPB_OFF) continue;
+        PpSkyGuard(L, 0.95f, &g);  // the Water Prison's near-white sky [I]
+        {
+            const float plain = SkyEnergy(L, 0.0f, 0.95f), guarded = SkyEnergy(&g, 0.0f, 0.95f);
+            CHECK(plain > 0.0f && guarded < 0.05f * plain, "fog 0.95, %s: the glow of frame values up to the sky %.4f -> %.4f "
+                  "(under 5 %%)", kN[v], plain, guarded);
+            CHECK(g.th == 1.0f && fabsf(g.k - 0.5f * L->k) < 1e-5f, "fog 0.95, %s: threshold %.2f -> 1.00, strength %.2f -> %.2f",
+                  kN[v], L->th, L->k, g.k);
+        }
+        PpSkyGuard(L, 0.5f, &g);  // a mid-grey fog: the lamps (frame values 0.8 .. 1) keep most of their glow
+        {
+            const float plain = SkyEnergy(L, 0.8f, 1.0f), guarded = SkyEnergy(&g, 0.8f, 1.0f);
+            CHECK(guarded >= 0.85f * plain, "fog 0.5, %s: the highlights' glow %.3f -> %.3f (a small change only)", kN[v], plain, guarded);
+            CHECK(fabsf(g.th - (L->th > 0.56f ? L->th : 0.56f)) < 1e-6f, "fog 0.5, %s: threshold %.2f", kN[v], g.th);
+        }
+    }
+    PpSkyGuard(&kPpBloom[PPB_HIGH], 0.95f, &g);
+    printf("  sky guard: High at fog 0.95: threshold %.2f -> %.2f, strength %.2f -> %.2f\n", kPpBloom[PPB_HIGH].th, g.th,
+           kPpBloom[PPB_HIGH].k, g.k);
+    for (f = 0; f < 4; ++f) {  // the ease at 30 / 60 / 120 / 180 fps: frame-rate independent, 95 % in 0.5 s, no pop
+        static const int kF[4] = { 30, 60, 120, 180 };
+        const float dt = 1.0f / (float)kF[f];
+        float c = 0.0f, at25 = -1.0f, maxStep = 0.0f;
+        int k;
+        for (k = 1; k <= kF[f] * 3 / 2; ++k) {  // 1.5 s from a black fog to 0.95
+            const float n = PpSkyEase(c, 0.95f, dt);
+            if (n - c > maxStep) maxStep = n - c;
+            c = n;
+            if (k == kF[f] / 4) at25 = c;
+            if (k == kF[f] / 2)
+                CHECK(c >= 0.95f * 0.95f - 1e-3f && c <= 0.95f, "ease %d fps: %.3f after 0.5 s (95 %% of 0.95)", kF[f], c);
+        }
+        CHECK(at25 > 0.95f * 0.70f && at25 < 0.95f * 0.85f, "ease %d fps: %.3f after 0.25 s (the same at every rate)", kF[f], at25);
+        CHECK(maxStep < 0.95f * 0.45f, "ease %d fps: no step over 45 %% (%.3f)", kF[f], maxStep);
+        CHECK(c == 0.95f, "ease %d fps: lands on the target within 1.5 s", kF[f]);
+    }
+    CHECK(PpSkyEase(-1.0f, 0.7f, 0.016f) == 0.7f, "ease: the first use takes the target");
+    CHECK(PpSkyEase(0.2f, 0.7f, 0.0f) == 0.2f && PpSkyEase(0.2f, 0.7f, -1.0f) == 0.2f, "ease: no time, no step");
+    {
+        const float a = PpSkyEase(0.0f, 1.0f, 5.0f);
+        CHECK(a > 0.4f && a < 0.5f, "ease: a 5 s gap (a load) is one capped step (%.3f), not a jump", a);
+    }
+}
+
 int main(void)
 {
+    TestSkyGuard();  // v3.66 WP366
     TestReadBackTrust();  // v3.61 MERGE
     TestPx347();  // v3.47 PX347
     TestReadBack();  // v3.45 RB345

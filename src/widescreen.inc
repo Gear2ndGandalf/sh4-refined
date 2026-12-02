@@ -65,6 +65,21 @@
 // 10. [Window] WindowViewReach = Match (hidden, the default): Stretch Panes' wider opening showed the street farther out
 //    than 4:3 at the pan ends ("outside the level"); the street now turns k * 47.5 deg (winreach.inc, winreach_sim.h:
 //    0x54BDAA through hkWrAngle) so it shows no farther than 4:3 does; the frame's pan is unchanged. Full = v3.63.2.
+// v3.66 CS366 (staging/v365_next/cutscenes/DESIGN.md r1; the user's answers of 2026-12-01; ws_sim.h 6 .. 9):
+// 11. Cut-scene View = Full Width ([Window] CutsceneView=FullWidth): No Bars' crop with the 4:3 width over the whole
+//    screen in every scene (zoom 1, no pillars, top / bottom cut at 21:9 / 32:9); the bars and pillars follow the crop as
+//    for No Bars (WsBarsOff / WsMsgBox test "not Black Bars").
+// 12. Room 302's window story looks (the look-out record with [0x10A5850] = 1, set by func_0054F2F0(1) in 0x54B9E0; its
+//    draw sets [0xFD5C60] every frame (0x54CC61 / 0x54CC6A), which makes 0x4EFBC0 draw the cinema bars) draw no bars at a
+//    wide shape unless Black Bars: g_wsWinStory, asked by WsBarsOff. The look keeps the look-out's own framing. Hidden
+//    [Window] CutsceneWindowBars = Off (default) / Game.
+// 13. The peep records' lead-in scenes (0x61B6B8 + scene 0x32 = d_050, 0x61B86C + scene 0x37 = d_055; gCutscene.id
+//    [0x10774B8], written at 0x4F1D5F) are framed as story scenes (CR_SCENE); the mask views after them stay views.
+//    Hidden [Window] CutscenePeepLeadIn = 1 (default) / 0.
+// 14. The memory flashes (scenes 0x16 / 0x17 / 0x18: func_00507C00 draws demo022_flash.bin over the 512 x 448 canvas,
+//    `call 565840` at 0x507CEF, return 0x507CF4) are drawn at the cut-scene picture's own scale: SpriteDraw40 asks
+//    WsFlashPre before the trampoline (the sprite's rect +0x30 .. +0x3C set for this one draw) and WsFlashPost after it
+//    (the four floats put back). Hidden [Window] CutsceneFlash = Zoom (default) / Off.
 #include "ws_sim.h"
 #include "wsshift_sim.h"  // v3.63 FT363
 
@@ -84,7 +99,15 @@ static int g_wsUnsaved;
 static DWORD g_wsLookLast;
 static DWORD g_wsAspectSaved;        // the camera aspect's bits while the frustum is built
 static volatile LONG g_wsQCut, g_wsQLook, g_wsQCam, g_wsQRow;
-static const char *const kWsCutName[WS_CUT_N] = { "Black Bars", "No Bars" };  // v3.62 WS362: the screen words (were Wide + Bars / Vanilla Frame)
+static const char *const kWsCutName[WS_CUT_N] = { "Black Bars", "No Bars", "Full Width" };  // v3.62 WS362: the screen words (were Wide + Bars / Vanilla Frame)  // v3.66 CS366: + Full Width
+// v3.66 CS366: the window story looks, the peep lead-ins, the memory flashes (hidden keys and this frame's state)
+static int g_wsWinBarsOff = 1;              // hidden [Window] CutsceneWindowBars (Off = 1: no bars in a story look)
+static int g_wsLeadIn = 1;                  // hidden [Window] CutscenePeepLeadIn
+static int g_wsFlashIni = 1;                // hidden [Window] CutsceneFlash (Zoom = 1)
+static volatile LONG g_wsWinStory;          // this camera frame is a window story look without bars (WsBarsOff)
+static int g_wsLeadLast;                    // the last camera frame was a peep lead-in (for its line)
+static DWORD g_wsFlashScene = 0xFFFFFFFFu;  // the scene whose flash line was written
+static volatile LONG g_wsQStory, g_wsQLead, g_wsQFlash;
 // v3.62 WS362: the sides' look and the window's pan
 static int g_wsSides = WS_SIDES_BLACK;     // [Window] CutsceneSides (the row Display > Cut-scene Sides) (v3.63 WS363: Black)
 static int g_wsSidesSnap = WS_SIDES_BLACK;  // v3.63 WS363: Black (was Ambient)
@@ -154,21 +177,62 @@ static void WsShiftFrame(const WsCut *o)
     }
     g_wsShiftRoomN = g_wsShiftShadowN = 0, g_wsShiftSeen = 0;
 }
+// v3.66 CS366: Room 302's window story look in this camera frame: no bars (WsBarsOff) when ws_sim.h's rule says so;
+// one line when a story look starts (its story key: func_0054EAF0 0x54EAF0, the game's own read-only key test, called
+// only for that line). window = the frame is the look-out (CR_WINDOW); story = it runs a story look; rec = its record.
+static void WsWinStoryFrame(int window, int story, float shape, DWORD rec)
+{
+    static const BYTE kKey[4] = { 0x47, 0x57, 0x74, 0x92 };  // func_0054EAF0's 0 .. 3 (evwin_54e520.c:598-611)
+    const int off = WsWinStoryBarsOff(window, story, shape, g_wsCut, g_wsLookOk, g_wsWinBarsOff);
+    static int s_story;
+    if (story && !s_story && LogQuota(&g_wsQStory, 40)) {
+        const int i = ((int(__cdecl *)(void))0x54EAF0)();
+        char key[8];
+        if (i >= 0 && i < 4) sprintf_s(key, sizeof key, "%X", kKey[i]); else strcpy_s(key, sizeof key, "?");
+        if (off)
+            Log("widescreen: Room 302 window story look (key %s, record %08lX): no bars (the look-out's framing)", key, rec);
+        else
+            LogV("widescreen: Room 302 window story look (key %s, record %08lX): the game's bars (%s)", key, rec,
+                 !(shape < 0.999f) ? "4:3" : g_wsCut == WS_CUT_WIDE ? "Black Bars" : !g_wsWinBarsOff ?
+                 "[Window] CutsceneWindowBars=Game" : "the wide look-out is not in");
+    }
+    s_story = story;
+    InterlockedExchange(&g_wsWinStory, off);
+}
+// v3.66 CS366: one line when a peep record's lead-in scene starts being framed as a story scene
+static void WsLeadInLine(int lead, DWORD rec)
+{
+    if (lead && !g_wsLeadLast && LogQuota(&g_wsQLead, 40))
+        Log("widescreen: peep lead-in scene %lX (record %08lX): framed as a story cut-scene (Cut-scene View %s), not a view",
+            *(volatile DWORD *)0x10774B8, rec, kWsCutName[g_wsCut]);
+    g_wsLeadLast = lead;
+}
 // zoom and shift for this camera frame; cut = 1 in the phase-1 step (CameraCutsceneFrame)
 static void WsCameraFrame(int cut)
 {
     BYTE *const cam = *(BYTE *const *)0x12E4160;  // gDrawCamera.cur (decomp src/model/model_55bd10.c)
     const int w = *(volatile int *)0x5D524C, h = *(volatile int *)0x5D5250;
     const float shape = WsShape(w, h);
-    int kind = -1, bars = 0, top = 0, bot = 0;
+    int kind = -1, bars = 0, top = 0, bot = 0, lead = 0, story = 0;  // v3.66 CS366: + lead, story
+    DWORD rec = 0;                                                    // v3.66 CS366: the view record (read once)
     float f = 1.0f, c = 0.0f;
     WsCut o;
-    if (cut) kind = CrViewKind(*(volatile DWORD *)0xFD5A90, FovViewNow(), *(volatile int *)0xFD5BE8 != 0);
+    if (cut) {
+        rec = FovViewNow();
+        kind = CrViewKind(*(volatile DWORD *)0xFD5A90, rec, *(volatile int *)0xFD5BE8 != 0);
+        // v3.66 CS366: a peep record's lead-in scene (d_050 / d_055) is a story scene: the user's Cut-scene View
+        if (kind == CR_PEEP && g_wsLeadIn && WsPeepLeadIn(rec, *(volatile DWORD *)0x10774B8))  // gCutscene.id
+            kind = CR_SCENE, lead = 1;
+        story = kind == CR_WINDOW && *(volatile int *)0x10A5850 != 0;  // v3.66 CS366: a window story look (0x54F2E0's flag)
+    }
+    WsWinStoryFrame(kind == CR_WINDOW, story, shape, rec);  // v3.66 CS366: its bars (WsBarsOff) and its line
+    WsLeadInLine(lead, rec);             // v3.66 CS366
+    if (!cut) g_wsFlashScene = 0xFFFFFFFFu;  // v3.66 CS366: play: the next flash scene writes its line again
     if (kind == CR_SCENE) {
         bars = WsBarsNow(&top, &bot);
         WsVanillaPicture(bars, top, bot, g_wsNoBars, &f, &c);
     }
-    WsCutFrame(shape, g_wsCut, kind == CR_SCENE, f, c, &o);
+    WsCutFrame(shape, g_wsCut, kind == CR_SCENE, f, c, &o);  // (v3.66 CS366: Full Width: f = 0 inside)
     if (!g_wsShiftOk) WsCutNoShift(&o);  // v3.63 FT363: rooms would not take the shift: none for anything (all alike)
     if (cam != (BYTE *)0x12E3E30) {  // (never seen: DrawCameraInit points it at its own camera)
         if (LogQuota(&g_wsQCam, 2))
@@ -196,11 +260,12 @@ static void WsCameraFrame(int cut)
             float y0, y1, wide;
             WsCutShows(shape, &o, &y0, &y1, &wide);
             Log("widescreen: cut-scene (stage %lX room %lX): the vanilla picture (%s) at %dx%d: zoom %.3f, shift %+.3f, %s "  // v3.62 WS362: + the sides' look
-                "sides %d px; it shows rows %.0f .. %.0f of the 448 and %.0f %% of the 4:3 width, no bars",
+                "sides %d px; it shows rows %.0f .. %.0f of the 448 and %.0f %% of the 4:3 width, no bars; Cut-scene View %s%s",  // v3.66 CS366: + the mode, a lead-in
                 *(volatile DWORD *)0xFD5A90, *(volatile DWORD *)0xFD5A94, bars ? "bars" : g_wsNoBars == WS_NOBARS_FILL ?
                 "no bars: the 4:3 width, cropped" : "no bars: the whole 4:3 frame", w, h, o.zoom, o.shift,
                 g_wsSides == WS_SIDES_AMBIENT ? "ambient" : "black", g_wsPillarPx,
-                224.0f * (1.0f + y0), 224.0f * (1.0f + y1), wide * 100.0f);
+                224.0f * (1.0f + y0), 224.0f * (1.0f + y1), wide * 100.0f, kWsCutName[g_wsCut],
+                lead ? " (a peep record's lead-in scene)" : "");
             if (bars) LogV("widescreen: the game's bars now: top %d, bottom %d rows of 448", top, bot);
         } else if (!o.crop && (int)g_wsCrop && LogQuota(&g_wsQCut, 200)) {
             LogV("widescreen: %s: the play camera's width again (%dx%d)", kind < 0 ? "play" : kind == CR_SCENE ? "cut-scene at 4:3 / Wide + Bars"
@@ -292,10 +357,82 @@ static void WsCullProj(BYTE *cam, float *out, float div, unsigned *n)
 }
 static void __cdecl WsCullProjRoom(BYTE *cam, float *out, float div) { WsCullProj(cam, out, div, &g_wsShiftRoomN); }      // 0x4229E5
 static void __cdecl WsCullProjShadow(BYTE *cam, float *out, float div) { WsCullProj(cam, out, div, &g_wsShiftShadowN); }  // 0x424AF3
-static int WsBarsOff(void) { return g_wsCutOk && g_wsCut == WS_CUT_VANILLA && g_wsCrop; }  // CinemaBars (sh4windowmod.c)
+// CinemaBars (sh4windowmod.c) / WsCinemaBars: no bars in No Bars' / Full Width's crop and in a window story look (v3.66 CS366)
+static int WsBarsOff(void) { return g_wsCutOk && ((g_wsCut != WS_CUT_WIDE && g_wsCrop) || g_wsWinStory); }
 static void __cdecl WsCinemaBars(void)  // 0x4EFC56 without Menus43 (with it: CinemaBars asks WsBarsOff)
 {
     if (!WsBarsOff()) ((void(__cdecl *)(void))0x4F4870)();
+}
+
+// ---------------------------------------------------------------- v3.66 CS366: the memory flashes (SpriteDraw40's flash route)
+#define WS_FLASH_SITE 0x507CF4u  // the return address of 0x507CEF `call 565840` (E8 4C DB 05 00) in func_00507C00
+// The sprite (Sprite2, decomp include/sprite.h) is the stock full-canvas rect func_00507C00 sets: x 0, y 0, w 512, h 448
+// (+0x30 .. +0x3C, SpriteSetPosSize 0x564900), angle 0 (+0x60), scale 1 / 1 (+0x64 / +0x68), pivot 0 / 0 (+0x6C / +0x70)
+static int WsFlashStockRect(const BYTE *s)
+{
+    return *(const float *)(s + 0x30) == 0.0f && *(const float *)(s + 0x34) == 0.0f &&
+           *(const float *)(s + 0x38) == 512.0f && *(const float *)(s + 0x3C) == 448.0f &&
+           *(const float *)(s + 0x60) == 0.0f && *(const float *)(s + 0x64) == 1.0f && *(const float *)(s + 0x68) == 1.0f &&
+           *(const int *)(s + 0x6C) == 0 && *(const int *)(s + 0x70) == 0;
+}
+// A census aid (Menus43Log only): any other textured full-canvas sprite drawn over a cut-scene crop, once per site
+static void WsFlashCensus(const BYTE *s, int type, DWORD site)
+{
+    static DWORD s_sites[16];
+    static int s_n;
+    int i;
+    if (!g_menus43Log || !g_wsCrop || type != 2 || site == WS_FLASH_SITE || !*(void *const *)(s + 0x18) ||
+        !WsFlashStockRect(s) || s_n >= 16)
+        return;
+    for (i = 0; i < s_n; ++i)
+        if (s_sites[i] == site) return;
+    s_sites[s_n++] = site;
+    Log("widescreen: a full-canvas textured sprite from %08lX is drawn 4:3 over a cropped cut-scene (scene %lX; flags %08lX)",
+        site, *(volatile DWORD *)0x10774B8, *(const DWORD *)(s + 8));
+}
+// SpriteDraw40, before the trampoline: 1 = the flash's rect was zoomed for this one draw (keep = the four floats it had;
+// WsFlashPost puts them back). 0 = the stock draw (anything else, or any check fails). k = SpriteFill's class (the flash
+// is blended: 0; never a fill or a pillars picture).
+static int WsFlashPre(void *o, int type, DWORD site, int k, float *keep)
+{
+    BYTE *const s = (BYTE *)o;
+    float r[4];
+    int crop;
+    if (!s || !keep) return 0;
+    WsFlashCensus(s, type, site);
+    if (site != WS_FLASH_SITE || type != 2 || k != 0 || !g_wsCutOk || !g_wsFlashIni || !g_haveConsts || !g_ifaceSet)
+        return 0;
+    if (!WsFlashStockRect(s)) {
+        static int s_said;  // once a start
+        if (!s_said) {
+            s_said = 1;
+            Log("widescreen: the memory flash's sprite is not the stock full canvas (x %.1f y %.1f w %.1f h %.1f): drawn as the game "
+                "draws it", *(const float *)(s + 0x30), *(const float *)(s + 0x34), *(const float *)(s + 0x38),
+                *(const float *)(s + 0x3C));
+        }
+        return 0;
+    }
+    crop = g_wsCrop && g_wsCam.crop;  // this frame's camera (WsCameraFrame ran before the cut-scene's 2D handlers)
+    if (WsFlashRoute(g_scale2d, g_wsCut, crop, g_wsFlashIni, 0) != WS_FLASH_ZOOM ||
+        !WsFlashRect(g_scale2d, crop, g_wsCam.zoom, g_wsCam.shift, r))
+        return 0;
+    memcpy(keep, s + 0x30, 16);
+    memcpy(s + 0x30, r, 16);  // x, y, w, h (canvas units; the sprite is built at once from them in 565840)
+    if (*(volatile DWORD *)0x10774B8 != g_wsFlashScene) {  // one line per scene
+        const float kk = r[2] / 512.0f, cy = r[1] + 224.0f * kk;
+        float a = 224.0f + (0.0f - cy) / kk, b = 224.0f + (448.0f - cy) / kk;  // the flash's rows on the screen's rows 0 / 448
+        g_wsFlashScene = *(volatile DWORD *)0x10774B8;
+        if (a < 0.0f) a = 0.0f;
+        if (b > 448.0f) b = 448.0f;
+        if (LogQuota(&g_wsQFlash, 40))
+            Log("widescreen: cut-scene %lX flash picture fitted to the picture (x%.3f, rows %.0f .. %.0f; %s)", g_wsFlashScene,
+                kk, a, b, crop ? kWsCutName[g_wsCut] : "no crop: the width filled");
+    }
+    return 1;
+}
+static void WsFlashPost(void *o, const float *keep)  // SpriteDraw40, after the trampoline: the stock rect back
+{
+    if (o && keep) memcpy((BYTE *)o + 0x30, keep, 16);
 }
 
 // ---------------------------------------------------------------- 2. the window look-out
@@ -359,7 +496,7 @@ static void WsSides(int left, int right)  // black over [0, left) and [w - right
 static int PicFilledNow(void);  // v3.62 MERGE: pausepic.inc (DS362): the pause picture refit this frame
 static void __cdecl WsMsgBox(void)
 {
-    if (g_wsCrop && g_wsPillarPx > 0 && g_wsCut == WS_CUT_VANILLA && !PicFilledNow()) {  // v3.62 MERGE: not over DS362's refit pause picture (it fills the screen; the pillars are the last cut-scene frame's)
+    if (g_wsCrop && g_wsPillarPx > 0 && g_wsCut != WS_CUT_WIDE && !PicFilledNow()) {  // v3.66 CS366: != Black Bars (Full Width has no pillars: 0 px)  // v3.62 MERGE: not over DS362's refit pause picture (it fills the screen; the pillars are the last cut-scene frame's)
         // v3.62 WS362: Cut-scene Sides = Ambient: the picture's edge, mirrored, blurred, darkened; black on any failure
         const char *why = NULL;
         int drawn = 0;
@@ -482,7 +619,7 @@ static int WsLookDraw(const BYTE *task)
 }
 
 // ---------------------------------------------------------------- the row (Display > Cut-scene View; Presentation origin page)
-enum { WSM_L, WSM_V0, WSM_V1, WSM_D0, WSM_D1, WSM_NA, WSM_N };  // MSG_V61 + 112 .. (BRIEF_COMMON: w8's ids 112 .. 127)
+enum { WSM_L, WSM_V0, WSM_V1, WSM_D0, WSM_D1, WSM_V2, WSM_D2, WSM_NA, WSM_N };  // MSG_V61 + 112 .. (BRIEF_COMMON: w8's ids 112 .. 127)  // v3.66 CS366: + V2 / D2 (Full Width; 8 of the 16)
 typedef char WsTextsFit[WSM_N <= 16 ? 1 : -1];
 static BYTE g_txtWs[WSM_N][80];
 static DWORD g_wsIds[WS_CUT_N];
@@ -492,13 +629,13 @@ static const BYTE *WsText(int id)
     const int i = id - (MSG_V61 + 112);
     return g_txtWs[i >= 0 && i < WSM_N ? i : WSM_NA];
 }
-// the row's order: No Bars (WS_CUT_VANILLA) first, Black Bars second
-static int WsRowOf(int mode) { return mode == WS_CUT_VANILLA ? 0 : 1; }
-static int WsModeOf(int row) { return row == 0 ? WS_CUT_VANILLA : WS_CUT_WIDE; }
+// the row's order: No Bars (WS_CUT_VANILLA) first, Black Bars second, Full Width third (v3.66 CS366)
+static int WsRowOf(int mode) { return mode == WS_CUT_VANILLA ? 0 : mode == WS_CUT_FILL ? 2 : 1; }
+static int WsModeOf(int row) { return row == 0 ? WS_CUT_VANILLA : row == 2 ? WS_CUT_FILL : WS_CUT_WIDE; }
 static void WsSet(int mode, const char *from)
 {
     const int was = g_wsCut;
-    if (mode != WS_CUT_VANILLA && mode != WS_CUT_WIDE) return;
+    if (mode != WS_CUT_VANILLA && mode != WS_CUT_WIDE && mode != WS_CUT_FILL) return;  // v3.66 CS366: + Full Width
     g_wsCut = mode;
     g_wsUnsaved = 0;
     if (!g_iniFallback && !WritePrivateProfileStringA("Window", "CutsceneView", kWsCutIni[mode], g_iniPath)) {
@@ -524,7 +661,10 @@ static int __cdecl WsIn(BYTE *cfg, int count)
     return 0;
 }
 static int __cdecl WsGet(void) { return WsRowOf(g_wsCut); }
-static int __cdecl WsDesc(void) { return MSG_V61 + 112 + (!g_wsCutOk ? WSM_NA : g_wsCut == WS_CUT_VANILLA ? WSM_D0 : WSM_D1); }
+static int __cdecl WsDesc(void)  // v3.66 CS366: + Full Width's line
+{
+    return MSG_V61 + 112 + (!g_wsCutOk ? WSM_NA : g_wsCut == WS_CUT_VANILLA ? WSM_D0 : g_wsCut == WS_CUT_FILL ? WSM_D2 : WSM_D1);
+}
 // ---------------------------------------------------------------- v3.62 WS362: the row Display > Cut-scene Sides
 enum { WSS_L, WSS_V0, WSS_V1, WSS_D0, WSS_D1, WSS_GREY, WSS_NA, WSS_N };  // MSG_V62 + 0 .. (BRIEF_COMMON: w1's ids 0 .. 15)
 typedef char WsSidesTextsFit[WSS_N <= 16 ? 1 : -1];
@@ -611,9 +751,12 @@ static int WsFillRow(DWORD *t, int n)  // ApplyAspectMenu: after Renderer / Open
     Encode(g_txtWs[WSM_V1], sizeof g_txtWs[0], OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS);  // v3.62 WS362: Black Bars (was Wide + Bars)
     Encode(g_txtWs[WSM_D0], sizeof g_txtWs[0], OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS);  // v3.62 WS362
     Encode(g_txtWs[WSM_D1], sizeof g_txtWs[0], OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS);  // v3.62 WS362
+    Encode(g_txtWs[WSM_V2], sizeof g_txtWs[0], OLW_DISPLAY_CUT_SCENE_VIEW_V_FULL_WIDTH);  // v3.66 CS366: Full Width
+    Encode(g_txtWs[WSM_D2], sizeof g_txtWs[0], OLW_DISPLAY_CUT_SCENE_VIEW_VD_FULL_WIDTH);  // v3.66 CS366
     Encode(g_txtWs[WSM_NA], sizeof g_txtWs[0], OLW_NA_GAME);
     g_wsIds[0] = MSG_V61 + 112 + WSM_V0;
     g_wsIds[1] = MSG_V61 + 112 + WSM_V1;
+    g_wsIds[2] = MSG_V61 + 112 + WSM_V2;  // v3.66 CS366: row value 2 = Full Width
     g_presWs = n;
     FillRow(t + 7 * n++, WsIn, WsGet, g_wsIds, WS_CUT_N, MSG_V61 + 112 + WSM_L, WsDesc);
     return WsSidesFillRow(t, n);  // v3.62 WS362: Cut-scene Sides, the next row
@@ -639,7 +782,7 @@ static void WsReadIni(void)
     int known;
     GetPrivateProfileStringA("Window", "CutsceneView", "", buf, sizeof buf, g_iniPath);
     g_wsCut = WsCutParse(buf, &known);
-    if (!known) Log("widescreen: [Window] CutsceneView=%s is not Vanilla or Wide: Vanilla", buf);
+    if (!known) Log("widescreen: [Window] CutsceneView=%s is not Vanilla, Wide or FullWidth: Vanilla", buf);  // v3.66 CS366: + FullWidth
     g_wsCutSnap = g_wsCut;
     GetPrivateProfileStringA("Window", "CutsceneNoBars", "", buf, sizeof buf, g_iniPath);
     g_wsNoBars = WsNoBarsParse(buf, &known);
@@ -656,6 +799,13 @@ static void WsReadIni(void)
     g_wsShift = WsShiftParse(buf, &known);
     if (!known) Log("widescreen: [Window] CutsceneShift=%s is not All or Off: All", buf);
     g_wsFrustumWide = GetPrivateProfileIntA("Window", "FrustumWide", 1, g_iniPath) != 0;  // v3.63 FT363 (stage 1c, hidden)
+    GetPrivateProfileStringA("Window", "CutsceneWindowBars", "", buf, sizeof buf, g_iniPath);  // v3.66 CS366 (hidden)
+    g_wsWinBarsOff = WsWinBarsParse(buf, &known);
+    if (!known) Log("widescreen: [Window] CutsceneWindowBars=%s is not Off or Game: Off", buf);
+    g_wsLeadIn = GetPrivateProfileIntA("Window", "CutscenePeepLeadIn", 1, g_iniPath) != 0;  // v3.66 CS366 (hidden)
+    GetPrivateProfileStringA("Window", "CutsceneFlash", "", buf, sizeof buf, g_iniPath);  // v3.66 CS366 (hidden)
+    g_wsFlashIni = WsFlashParse(buf, &known);
+    if (!known) Log("widescreen: [Window] CutsceneFlash=%s is not Zoom or Off: Zoom", buf);
 }
 static int WsPokeAll(const DWORD *va, BYTE (*want)[16], const BYTE (*stock)[16], const int *len, int n, const char *what)
 {
@@ -795,6 +945,15 @@ static void WsInstall(void)
                 kWsCutName[g_wsCut], kWsCutIni[g_wsCut], g_wsSides == WS_SIDES_AMBIENT ? "ambient (the picture's edge, mirrored, "
                 "blurred, darkened)" : "black", kWsSidesIni[g_wsSides], g_wsNoBars == WS_NOBARS_FILL ? "the 4:3 width, cropped "
                 "(CutsceneNoBars=Fill)" : "the whole 4:3 frame, sides beside it", g_wsBarsOwn ? ", cinema bars 004EFC56" : "");
+        if (g_wsCutOk)  // v3.66 CS366: Full Width, the window story looks, the peep lead-ins, the memory flashes
+            Log("widescreen: cut-scene framing (v3.66): %s; Room 302's window story looks: %s ([Window] CutsceneWindowBars=%s); "
+                "the peep lead-ins d_050 / d_055 (scenes 32 / 37): %s ([Window] CutscenePeepLeadIn=%d); the memory flashes "
+                "(scenes 16 / 17 / 18, 00507CF4): %s ([Window] CutsceneFlash=%s)",
+                g_wsCut == WS_CUT_FILL ? "Full Width: the 4:3 width over the whole screen in every scene, top and bottom cut "
+                "(no sides)" : g_wsCut == WS_CUT_VANILLA ? "No Bars" : "Black Bars", g_wsWinBarsOff ? "no bars at a wide "
+                "shape (not with Black Bars)" : "the game's bars", g_wsWinBarsOff ? "Off" : "Game", g_wsLeadIn ?
+                "framed as story cut-scenes" : "framed as views (Hor+, bars)", g_wsLeadIn, g_wsFlashIni ?
+                "drawn at the picture's own scale" : "4:3 (stock)", g_wsFlashIni ? "Zoom" : "Off");
         if (g_wsCutOk) WsShiftInstall();  // v3.63 FT363: the shift for rooms, props and shadows too (else none at all)
         if (g_wsCutOk)  // v3.63 FT363 (stage 1c)
             Log("widescreen: the view frustum outside cut-scene crops: %s ([Window] FrustumWide=%d; 0041D111)", g_wsFrustumWide ?

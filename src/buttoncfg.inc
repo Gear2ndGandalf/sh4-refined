@@ -410,7 +410,10 @@ static void PadProbe(void)
 
 // MsgText (0x50C440 hook) for ids MSG_PAD0..MSG_PAD0 + 44: the family is checked again at most every 2 s, so a pad
 // plugged in while the game runs is picked up the next time Button Config is drawn.
-static const BYTE *PadText(int i)
+// v3.66 IN366: the refresh (the family at most every 2 s, the atlas's cells, the names) is PadRefresh, so the Map's
+// prompts (mapprompt.inc) bring the cells in without Button Config ever opening; PadText calls it unchanged.
+// *fam = the family the texts are for, *glyphsOk = 1 while that family's glyph cells are in the atlas (either may be NULL).
+static void PadRefresh(int *fam, int *glyphsOk)
 {
     const DWORD now = GetTickCount();
     if (g_padFam < 0 || now - g_padCheck > 2000) {
@@ -443,8 +446,27 @@ static const BYTE *PadText(int i)
         }
         PadProbe();
     }
+    if (fam) *fam = g_padFam;                // v3.66 IN366
+    if (glyphsOk) *glyphsOk = g_glyphFam >= 0 && g_glyphFam == g_padFam;
+}
+static const BYTE *PadText(int i)
+{
+    PadRefresh(NULL, NULL);  // v3.66 IN366: the refresh split out (unchanged in behaviour)
     if (i < 0 || i >= PAD_N) i = 0;
     return g_txtPad[i];
+}
+// v3.66 IN366: the glyph icon of a pad code (0x20 + cell), or 0 = none (glyphs off or not written, Generic, no cell for the
+// code, the cell not in the family's glyphs). The cell rule is PadMakeTexts' (mapprompt_sim.h MpCellOfIndex, tested).
+#include "mapprompt_sim.h"
+static int PadIconOfCode(int code)
+{
+    int fam = -1, ok = 0, cell;
+    DWORD mask = 0;
+    if (!g_glyphTab || !g_padGlyphs || !code) return 0;
+    PadRefresh(&fam, &ok);
+    if (!ok || fam <= PADFAM_GENERIC || fam >= PADFAM_N || !GlyphData(fam, &mask)) return 0;
+    cell = MpCellOfIndex(MpIndexOfPad((const int *)0x5FF6F0, code), fam == PADFAM_PS, g_padShare);
+    return cell >= 0 && (mask >> cell & 1) ? GLYPH_NN0 + cell : 0;
 }
 
 static void ButtonConfigInstall(void)

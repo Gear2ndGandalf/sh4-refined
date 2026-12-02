@@ -300,7 +300,7 @@ static int OmTickBody(int fresh, int front, DWORD now, float *len, int *judged, 
     } else {
         return 0;
     }
-    if (g_logLevel >= 3 && GetTickCount() - g_omTraceT >= 500) {
+    if (LogDeep() && GetTickCount() - g_omTraceT >= 500) {  // v3.66 PK366: Level 4 (deep)
         g_omTraceT = GetTickCount();
         LogT("omni: raw %ld, %ld (%s) -> stick %.3f, %.3f (the game's %.3f, %.3f; bits %X%s)", rx, ry,
              from1 ? "call sites" : "GetDeviceState", fx, fy, gx, gy, bits, keys ? ", a key held" : "");
@@ -421,7 +421,7 @@ static void OmLookTick(void)
         *(volatile float *)0x1236C54 = fx;
         *(volatile float *)0x1236C58 = fy;
         ++s->analog;
-        if (g_logLevel >= 3 && GetTickCount() - g_omLookTraceT >= 500) {
+        if (LogDeep() && GetTickCount() - g_omLookTraceT >= 500) {  // v3.66 PK366: Level 4 (deep)
             g_omLookTraceT = GetTickCount();
             LogT("omni: look: raw %ld, %ld -> stick[1] %.3f, %.3f (look bits %X)", rx, ry, fx, fy, bits);
         }
@@ -463,6 +463,9 @@ float __cdecl SH4R_StickAmount(void)
     return a;
 }
 static void PwGameTick(void);  // v3.61 CT361: padwatch.inc (included below)
+static void BgMenuTick(void);  // v3.66 IN366: bindguard.inc (the menu guard: repair, mute, forced menu controls)
+static void BgIniReread(void), MpIniReread(void), MpSnapshot(void), MpDiscard(void);  // v3.66 IN366: bindguard.inc / mapprompt.inc
+static int MpChanged(void);    // v3.66 IN366: mapprompt.inc (Controls > Map Shortcut)
 static void __cdecl OmniSticks(int pad)  // replaces `call 0x553D20` at 0x5543C0 (cdecl, the caller pops its push 0)
 {
     const LONG seq = g_omCapSeq;
@@ -471,6 +474,7 @@ static void __cdecl OmniSticks(int pad)  // replaces `call 0x553D20` at 0x5543C0
     ((void(__cdecl *)(int))0x553D20)(pad);  // stock: the stick shorts -> gPad 0x1236C44..0x1236C60
     g_omCapSeen = seq;                      // (also while Off: a capture older than this frame is never used)
     PwGameTick();                           // v3.61 CT361: controller hot-plug (after the game's poll; its own __try)
+    BgMenuTick();                           // v3.66 IN366: the menu guard (menus only; also while Off; its own __try)
     if (!mode || g_omFault) {               // Off: nothing written, no device call
         if (g_omAmountBits) OmAmountSet(0.0f);  // v3.47 CT347
         if (g_olSt.pushed || g_olSt.turnKept) OmLookFlush(g_omFault ? "the hook faulted" : "Omni-Directional Movement Off");  // v3.49 LK349
@@ -725,6 +729,8 @@ static void OmIniReread(void)  // under GpLock (GpIniReread, when SH4Refined.ini
     }
     LtIniReread();  // v3.59 CT359: [Input] OmniLatch, [Gameplay] LockOnWalk (before OmniMove's early return)
     PwIniReread();  // v3.61 CT361: [Input] PadHotPlug
+    BgIniReread();  // v3.66 IN366: [Input] LiveBindings, MenuGuard
+    MpIniReread();  // v3.66 IN366: [Input] MapShortcut
     if (g_omUnsaved) return;  // the menu's value stands until it is saved or set again
     GetPrivateProfileStringA("Input", "OmniMove", kOmModeName[OmGet()], buf, sizeof buf, g_iniPath);
     v = OmParseLogged(buf, 0, NULL);  // v3.48 OM348: an old value reads as On (logged once; written back at the next start)
@@ -739,13 +745,15 @@ static void OmSnapshot(void)
     g_omSnap = g_omMode;
     OmPeProbe();  // v3.47 CT347
     LwSnapshot();  // v3.59 CT359: Lock-On Walk's row (GpSnapshot calls this under GpLock)
+    MpSnapshot();  // v3.66 IN366: Controls > Map Shortcut
 }
-static int OmChanged(void) { return g_omRow >= 0 && g_omMode != g_omSnap; }  // v3.47 CT347: asked by PadChanged (Option 2's row; was GpChanged)
+static int OmChanged(void) { return (g_omRow >= 0 && g_omMode != g_omSnap) || MpChanged(); }  // v3.66 IN366: + Map Shortcut (Controls)  // v3.47 CT347: asked by PadChanged (Option 2's row; was GpChanged)
 static int OmRowChanged(void) { return g_snapOn && g_omMode != g_omSnap; }
 static void OmDiscard(void)  // under GpLock (GpDiscard)
 {
     if (g_omMode != g_omSnap) OmSetLocked((int)g_omSnap, "Options: No at the exit");
     LwDiscard();  // v3.59 CT359: Lock-On Walk's row
+    MpDiscard();  // v3.66 IN366: Controls > Map Shortcut
 }
 static void OmInstall(void)
 {

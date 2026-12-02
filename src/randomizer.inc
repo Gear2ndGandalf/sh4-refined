@@ -91,7 +91,7 @@ static int RzWeaponSpotShare(void) { return g_rzSpotShare; }  // 0..100 (DESIGN 
 // grey, acts Off, value kept") and the weapon spot share (RzReadHidden clamps it to 0..100 on read)
 static int RzIncludeRoomNow(void) { return g_rzIncl && RzItemsMode() != RZI_OFF ? 1 : 0; }
 static unsigned RzSpotShareNow(void) { const int v = g_rzSpotShare; return v < 0 ? 0u : v > 100 ? 100u : (unsigned)v; }
-static int RzTrace(void) { return g_rzTrace; }                // [Randomizer] Trace=1: the per-draw lines (LogV)
+static int RzTrace(void) { return g_rzTrace || g_logLevel >= LOG_LEVEL_TRACE; }  // [Randomizer] Trace=1: the per-draw lines (LogV)  // v3.66 PK366: [Log] Level 3+ too
 // v3.65 MERGE: the round's one "in a game" predicate (MERGE_BRIEF 4): the engine's top mode [0x1236D4C] is 6 (3 the title,
 // 5 its Options). RzGameMode (W-R), RzInGameNow (W-B: Item Types' menu mask) and DropInGame (W-D: Supply Weights') ask it
 static int RzInGame(void) { return *(volatile const int *)0x1236D4C == RZ_TOP_GAME; }

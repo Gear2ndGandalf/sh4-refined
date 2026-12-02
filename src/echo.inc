@@ -1561,7 +1561,7 @@ static void EchoTickC(void)
     EchoSideStep(pos, s->aright, dt);  // v3.31 ECHO331: the anchor frame
     for (i = 0; i < ECHO_MAXN; ++i) EchoShdTick(i, i < n, s, dt);
     EchoDisagreeCheck(dt);  // v3.33 ECHO333
-    if (g_logLevel >= 3 && g_ec.ticks % (rate > 0 ? rate : 60) == 0)  // v3.33 ECHO333: trace: each shadow once a second
+    if (LogDeep() && g_ec.ticks % (rate > 0 ? rate : 60) == 0)  // v3.33 ECHO333: trace: each shadow once a second  // v3.66 PK366: Level 4 (deep)
         LogT("echo: k %.2f / %.2f / %.2f, reason %d / %d / %d, source %d / %d / %d, teleport %d / %d / %d, her mode %d, busy %d, engaged %d",
              g_es[0].calm.k, g_es[1].calm.k, g_es[2].calm.k, g_es[0].why, g_es[1].why, g_es[2].why, g_es[0].src, g_es[1].src, g_es[2].src,
              g_es[0].tp.ph, g_es[1].tp.ph, g_es[2].tp.ph, st, g_ec.busy, g_ec.engaged);

@@ -33,3 +33,8 @@ SILENT HILL 4.exe
 sh4.exe
 *.sav
 preview.dds
+
+# the built dll is release-only from v3.66.0: it ships in the release zip (the GitHub Releases page), not in the
+# repository
+/packaging/game/winmm.dll
+/winmm.dll

@@ -306,11 +306,24 @@ static void PvGamePath(char *out, size_t n, const char *file)
 }
 static void PvInstall(void)
 {
+    char mineAt[MAX_PATH];  // v3.66 PK366
     g_pvOn = IniInt("ScreenEffects", "PreviewLayers") != 0;
-    PvGamePath(g_pvShipPath, sizeof g_pvShipPath, PV_STOCK_FILE);  // v3.58 PV358  // v3.60 PV360: the shipped one (g_pvStockPath: PvStockChoose)
-    PvGamePath(g_pvMinePath, sizeof g_pvMinePath, PV_MINE_FILE);  // v3.60 PV360: the user's set and F7's two working names
-    PvGamePath(g_pvMineNewPath, sizeof g_pvMineNewPath, PV_MINE_NEW_FILE);
-    PvGamePath(g_pvMineOldPath, sizeof g_pvMineOldPath, PV_MINE_OLD_FILE);
+    // v3.66 PK366: SH4Refined\preview\ (ownfolder.inc OwnPreviewFile), the game folder while a file is only there (an older
+    // package's shipped picture, an F7 set that did not move: R2C-PKG-001) and in the root layout. F7's three names follow
+    // where the user's set is, so a set never splits across two folders.
+    OwnPreviewFile(g_pvShipPath, sizeof g_pvShipPath, PV_STOCK_FILE);  // v3.58 PV358  // v3.60 PV360: the shipped one (g_pvStockPath: PvStockChoose)
+    OwnPreviewFile(mineAt, sizeof mineAt, PV_MINE_FILE);
+    if (g_ownLayout && !_strnicmp(mineAt, g_own, strlen(g_own))) {
+        OwnPreviewFile(g_pvMinePath, sizeof g_pvMinePath, PV_MINE_FILE);  // (not in the game folder: all three in preview\)
+        if (_snprintf_s(g_pvMineNewPath, sizeof g_pvMineNewPath, _TRUNCATE, "%s" OWN_PREVIEW "\\" PV_MINE_NEW_FILE, g_own) < 0) g_pvMineNewPath[0] = 0;
+        if (_snprintf_s(g_pvMineOldPath, sizeof g_pvMineOldPath, _TRUNCATE, "%s" OWN_PREVIEW "\\" PV_MINE_OLD_FILE, g_own) < 0) g_pvMineOldPath[0] = 0;
+    } else {
+        PvGamePath(g_pvMinePath, sizeof g_pvMinePath, PV_MINE_FILE);  // v3.60 PV360: the user's set and F7's two working names
+        PvGamePath(g_pvMineNewPath, sizeof g_pvMineNewPath, PV_MINE_NEW_FILE);
+        PvGamePath(g_pvMineOldPath, sizeof g_pvMineOldPath, PV_MINE_OLD_FILE);
+        if (g_ownLayout) Log("screen effects: your F7 picture set is still in the game folder (it could not move into " OWN_DIR "\\"
+                             OWN_PREVIEW "\\): read and written there");
+    }
     if (!g_pvMinePath[0] || !g_pvMineNewPath[0] || !g_pvMineOldPath[0] || strlen(g_pvMineNewPath) + 16 >= MAX_PATH) {  // (+ ".spirit.tmp")
         g_pvMinePath[0] = g_pvMineNewPath[0] = g_pvMineOldPath[0] = 0;  // (F7 off: FxPreviewKeyFrame needs PvF7Path)
         Log("screen effects: the game folder's path is too long for %s: F7 saves no picture, Preview Stock shows the shipped one",

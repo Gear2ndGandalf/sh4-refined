@@ -1592,7 +1592,7 @@ static int SdKeepCompact(void)  // the entries done (used) dropped; how many
 // start); it is written before each mute and removed when nothing is named. Windows keeps a session's mute across starts: the
 // next start unmutes exactly the sessions named there that are still muted. A file of its own, not an ini key (the ini is not
 // rewritten at every Alt+Tab, never from this thread).
-static void SdMarkerPath(char *out, size_t n) { sprintf_s(out, n, "%sSH4Refined.muted", g_dir); }
+static void SdMarkerPath(char *out, size_t n) { OwnMutedPath(out, n); }  // v3.66 PK366: SH4Refined\ (ownfolder.inc; was the game folder)
 // v3.58 SD358-002 (Codex): every write is checked whole (sound_sim.h SndMarkWriteOk); 1 = all of it went out
 static int SdWriteAll(HANDLE f, const void *p, DWORD n)
 {

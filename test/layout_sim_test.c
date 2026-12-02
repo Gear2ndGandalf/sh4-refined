@@ -166,7 +166,7 @@ static void TestRows(int moves)
             CHECK(n <= 10 || ((lp == LP_EFFECTS || lp == LP_DISPLAY || lp == LP_ET_MONSTERS /* v3.65 RZ365A: L365-3 */) && n == OL_MAX_ROWS),  // v3.63.3 HW3633: Interface back to 10 (HUD Width hidden)  // v3.62 WS362: + Display 11 (Cut-scene Sides; the pitch Effects' 11 already uses)  // v3.63 HW363: + Interface 11 (HUD Width)
                   "moves 1: page %d (%s): %d rows (the plan's ceiling is 10; Effects and Display 11)", lp, kOlPage[lp].title, n);
         else
-            CHECK(n <= 10 || lp == LP_DISPLAY || lp == LP_INTERFACE || lp == LP_EFFECTS || lp == LP_ET_MONSTERS /* v3.65 RZ365A */,  // v3.63.3 HW3633: Menus back to 10 (HUD Width hidden)  // v3.63 HW363: + Menus (HUD Width, the Interface fallback)
+            CHECK(n <= 10 || lp == LP_DISPLAY || lp == LP_INTERFACE || lp == LP_EFFECTS || lp == LP_ET_MONSTERS /* v3.65 RZ365A */ || lp == LP_CAMERA /* v3.66 IN366: + Map Shortcut (FALLBACK_RELIEF with the FOVs) */,  // v3.63.3 HW3633: Menus back to 10 (HUD Width hidden)  // v3.63 HW363: + Menus (HUD Width, the Interface fallback)
                   "moves 0: page %d: 11 rows only where PLAN section 4's fallbacks put them (Display, Interface, Effects)", lp);
         CHECK(OlLastRowEnd(n) <= 360, "page %d: the last row ends at y %d (the description starts at 360)", lp, OlLastRowEnd(n));
         for (r = 0; r < n; ++r) {
@@ -378,7 +378,7 @@ static const Interim54 kV354[] = {
                     "display/Brightness", "display/Gamma", "sound/Sound Mode", "sound/Music Volume", "sound/Effects Volume", "+" } },
     { LP_CONTROLS, { "controls/Buttons", "controls/Default Speed", "controls/Vibration", "controls/Analog Movement", "room302/Head Bob",
                      "room302/Turn or Strafe", "room302/Invert Look", "controls/Camera", "controls/Room 302", "+" } },  // v3.57 OLP1: Turn or Strafe (was Left / Right)
-    { LP_CAMERA, { "controls/World FOV", "controls/Room 302 FOV", "camera/Camera Mode", "camera/Distance", "camera/Side", "camera/Height",
+    { LP_CAMERA, { "controls/World FOV", "controls/Room 302 FOV", "controls/Map Shortcut" /* v3.66 IN366 */, "camera/Camera Mode", "camera/Distance", "camera/Side", "camera/Height",
                    "camera/Tilt Down", "camera/Fixed Angles", "camera/Steering", "+" } },  // v3.64 OL364: OA1-1's fallback (both FOVs here), OA1-2 Camera Mode
     { LP_STEER, { "steering/Turn Speed", "steering/Tilt Speed", "steering/Invert Turn", "steering/Invert Tilt", "steering/Wall Zoom",
                   "steering/Wall Margin", "+" } },
@@ -398,7 +398,7 @@ static const Interim54 kV354[] = {
     { LP_DOF, { "dof/Depth of Field", "dof/Strength", "+" } },  // v3.58 PV358
     { LP_GRAIN, { "grain/Strength", "grain/Grain Type", "grain/Grain Colour", "+" } },
     { LP_SHADOWS, { "shadows/Edge", "shadows/Darkness", "+" } },
-    { LP_GAMEPLAY, { "gameplay/Player", "gameplay/Combat", "gameplay/Items", "gameplay/Enemies", "gameplay/Powers", "gameplay/Randomizer", "+" } },
+    { LP_GAMEPLAY, { "gameplay/Player", "gameplay/Combat", "gameplay/Items", "gameplay/Enemies", "gameplay/Powers", "gameplay/Randomizer", "gameplay/About", "+" } },  // v3.66 PK366: + About (L365-8)
     { LP_PLAYER, { "player/Move Speed", "player/Regeneration", "player/Grab Escape", "player/No Clip", "+" } },  // v3.64 OL364: - Medallion (OA1-4)
     { LP_COMBAT, { "combat/One-Hit Kill", "combat/Dark Pact", "combat/Quick Charge", "combat/Life Steal", "combat/Ammo Saver",
                    "combat/Unbreakable" /* v3.65 RZ365A */, "combat/Lock-On Walk", "+" } },  // v3.59 CT359: + Lock-On Walk
@@ -504,9 +504,9 @@ static void TestWeights(void)
         }
         for (i = 0; i < WT_ARG_N; ++i) CHECK(seen[i] == 1, "moves %d: weight arg %d placed %d time(s)", moves, i, seen[i]);
     }
-    // the plan's totals (V365_LAYOUT.md: 38 pages, 287 rows with Back / Exit) and the counts DESIGN 10 names
+    // the plan's totals (V365_LAYOUT.md: 38 pages, 289 rows with Back / Exit: v3.66 PK366 + About, L365-8; v3.66 MERGE: + IN366's Map Shortcut) and the counts DESIGN 10 names
     for (lp = 0; lp < LP_MAX; ++lp) rows += OlRowCount(kOlPage[lp].rows, 1);
-    CHECK(NPP == 38 && rows == 287, "the plan: %d pages, %d rows (want 38 / 287)", NPP, rows);
+    CHECK(NPP == 38 && rows == 289, "the plan: %d pages, %d rows (want 38 / 289)", NPP, rows);  // v3.66 IN366: 287 -> 288 (+ Controls > Map Shortcut)  // v3.66 MERGE: + PK366's Gameplay > About: 289
     CHECK(OlRowCount(kOlPage[LP_ET_MONSTERS].rows, 1) == 11 && OlRowCount(kOlPage[LP_COMBAT].rows, 1) == 8 &&
           OlRowCount(kOlPage[LP_ITEMS].rows, 1) == 8 && OlRowCount(kOlPage[LP_RANDO].rows, 1) == 10,
           "Monsters 11, Combat 8, Items 8, Randomizer 10 rows");
@@ -548,9 +548,10 @@ int main(void)
         // (18) 9 -> 7, Spirit Key (20) 4; StockMoves=0: Player 5, Camera (11) 9 -> 10 (+ both FOVs), Room 302 6, Items 6, Powers 7, Spirit Key 4
         // v3.65 RZ365A: Combat (13) 7 -> 8 (+ Unbreakable), Items (16) 6 -> 8 (+ Discard Broken, Supply Weights >), Randomizer (19)
         // 8 -> 10 (+ Item Types >, Enemy Types >, Roll Now; - Special Items), the 16 new pages 22 .. 37 (the same with StockMoves=0)
-        static const int kPlanN[LP_MAX] = { 11, 9, 10, 9, 11, 8, 8, 8, 5, 4, 5, 8, 9, 8, 3, 6, 8, 7, 7, 10, 4, 7,
+        // v3.66 PK366: Gameplay (5) 8 -> 9 (+ About, L365-8); StockMoves=0: 7 -> 8  (v3.66 MERGE: with IN366's Map Shortcut)
+        static const int kPlanN[LP_MAX] = { 11, 10 /* v3.66 IN366: + Map Shortcut */, 10, 9, 11, 9 /* v3.66 PK366 */, 8, 8, 5, 4, 5, 8, 9, 8, 3, 6, 8, 7, 7, 10, 4, 7,
                                             10, 7, 8, 9, 5, 10, 6, 6, 9, 11, 8, 6, 6, 6, 8, 7 };  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
-        static const int kV354N[LP_MAX] = { 11, 10, 11, 9, 11, 7, 7, 10, 4, 3, 5, 10, 6, 8, 3, 6, 8, 7, 7, 10, 4, 7,
+        static const int kV354N[LP_MAX] = { 11, 10, 11, 9, 11, 8 /* v3.66 PK366 */, 7, 10, 4, 3, 5, 11 /* v3.66 IN366: Camera + Map Shortcut */, 6, 8, 3, 6, 8, 7, 7, 10, 4, 7,
                                             10, 7, 8, 9, 5, 10, 6, 6, 9, 11, 8, 6, 6, 6, 8, 7 };  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
         for (lp = 0; lp < LP_MAX; ++lp) {
             CHECK(OlRowCount(kOlPage[lp].rows, 1) == kPlanN[lp], "StockMoves=1: page %d has %d rows (PLAN section 5: %d)", lp,

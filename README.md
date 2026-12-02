@@ -1,19 +1,24 @@
 # SH4 Refined
 
-**Current version: v3.65.0 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
+**Current version: v3.66.0 (new, not yet tested in game; v3.62.0 was play-tested 2026-11-29: most items passed; see Versions below)**
 
 SH4 Refined is a fan-made enhancement mod for the PC version of **Silent Hill 4: The Room** sold by GOG. It is a
-single `winmm.dll` that the game loads from its own folder: no loader, no installer and no changes to the game's exe
-or data files. It runs the game in a proper window or borderless at any aspect ratio, raises the frame rate, adds
+single `winmm.dll` that the game loads from its own folder, with its other files in one `SH4Refined\` folder beside it:
+no loader and no changes to the game's exe or data files (an install script that copies it in comes with each
+release). It runs the game in a proper window or borderless at any aspect ratio, raises the frame rate, adds
 screen effects, softer shadows, an HD menu font, analog movement, many optional gameplay modifiers and a pickup
-randomizer, all switched from new pages in the game's own Options menu and saved in `SH4Refined.ini`. The optional
-[dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) renderer by Dege is included as well.
+randomizer, all switched from new pages in the game's own Options menu and saved in `SH4Refined\SH4Refined.ini`. The
+optional [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) renderer by Dege is included as well.
+
+**Download:** the ready-to-play zip of every version is on the
+[Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases). From v3.66.0 the built `winmm.dll` is only
+there (in the zip), not in this repository; build it yourself from `src\` if you like (see Build from source).
 
 > Unofficial fan mod. Not affiliated with or endorsed by Konami or GOG. You need your own copy of the game;
 > no other game files are included in this repository. Two pictures come from the game:
-> `Install\SH4Refined_preview_stock.dds` (the backdrop of the Effects pages) is the author's own screenshot of it, and
-> the Wide Art pack `Install\SH4Refined\widescreen\` (v3.63.0) holds 40 of the game's full-screen pictures (title, Options, memos and
-> more), widened for wide screens.
+> `packaging\game\SH4Refined\preview\SH4Refined_preview_stock.dds` (the backdrop of the Effects pages) is the author's
+> own screenshot of it, and the Wide Art pack `packaging\game\SH4Refined\widescreen\` (v3.66.0) holds 45 of the game's
+> full-screen pictures (title, Options, the Map, memos and more), widened for wide screens.
 
 ## Features at a glance
 
@@ -25,6 +30,7 @@ randomizer, all switched from new pages in the game's own Options menu and saved
 - Frame Rate 30 or 60 (a true logic rate, with hundreds of timing fixes), or frame interpolation as an alternative mode.
 - Separate first- and third-person field of view; Opening: skip the logos (and, with Fast, the long title intro).
 - Renderer row (with the included dgVoodoo2): Direct3D 11, Direct3D 11 (16-bit), Direct3D 12 or Stock.
+- Cut-scene View: No Bars, Black Bars or Full Width (fills the screen's width; the top and bottom are cut instead).
 
 **Screen effects**
 - Noise strength, type (Fine, Coarse, Film, VHS, Scan Roll, rain on the lens) and colour.
@@ -46,16 +52,20 @@ randomizer, all switched from new pages in the game's own Options menu and saved
 - A themed Options menu: six pages (Display, Controls, Interface, Sound, Effects, Gameplay) with a page strip you can
   click, folders marked in blue, rows that depend on a switch greyed while it is off, a short name and a one-line
   description for every row; the game's own rows sit on the same pages.
-- HD menu font: EB Garamond, Cormorant Garamond or Crimson Text (or the game's own).
+- HD menu font: EB Garamond, Cormorant Garamond or Crimson Text (or the game's own); a new install starts with EB
+  Garamond.
 - Subtitle Style: size, colour, edge, box and animated effects (typewriter, fade, wave, glitch, blood drip, embers ...).
 - Button Config shows readable pad names and Xbox / PlayStation / Nintendo button glyphs.
 
 **Controls**
 - **Omni-Directional Movement**: the left stick walks at any angle, and a lighter push walks slower (Off = the game's
-  own 8 directions); in Room 302 the right stick turns the first-person view smoothly (analog).
+  own 8 directions); in Room 302 the right stick turns the first-person view smoothly (analog). On for a new install.
 - Vibration strength (Off / Low / Medium / High).
+- Button Config changes work at once, and the menus can never lose their buttons (Up, Down, Left, Right, Enter and
+  Cancel always keep a pad button and a key).
+- The Map shows your pad's own button prompts, and Map Shortcut opens the Scrap Book from the Map and back.
 
-**Gameplay options** (all Off by default)
+**Gameplay options** (all Off by default; a new install starts with the Curse Meter On)
 - Player: Movement Speed, Medallion Durability, Regeneration, Ammo Saver, Dark Pact, Grab Breaker, Quick Charge,
   Life Steal, Curse Meter.
 - Enemies: Enemies Return (Off / By Room / By World), One-Hit Kill, Enemy Copies, Enemies Follow (Monsters, Victims or both; followers stay with you across a
@@ -83,9 +93,11 @@ randomizer, all switched from new pages in the game's own Options menu and saved
 - Item Shine on items and memos lying in the worlds.
 - Fixes: a controller-connect crash in GOG's input layer; GOG's display wrapper drawn sharp at every size.
 
-**Logs**
-- `SH4Refined.log` (and `SH4Refined.prev.log` for the run before) says what was applied and why, with a performance
-  summary every few minutes.
+**Files and logs**
+- Everything SH4 Refined keeps is in one `SH4Refined\` folder in the game folder (see "Where is my ini / log?").
+- `SH4Refined\SH4Refined.log` (and `SH4Refined.prev.log` for the run before) says what was applied and why, with a
+  performance summary every few minutes.
+- Gameplay > About shows the version and thanks the QA testers.
 
 Every option, its ini key and its limits are described in [docs/FULL_README.md](docs/FULL_README.md).
 
@@ -96,22 +108,47 @@ Every option, its ini key and its limits are described in [docs/FULL_README.md](
   changes anything and leaves a feature off when they differ.
 - Windows 10 or 11. The dgVoodoo2 renderer needs a Direct3D 11 graphics card; leave it out on Steam Deck / Linux.
 - Optional: the author's **Playable Eileen** mod (a separate `dsound.dll` plugin). SH4 Refined works with or without
-  it; Playable Eileen v1.24.0 or later follows Omni-Directional Movement.
+  it; Playable Eileen v1.24.0 or later follows Omni-Directional Movement, and v1.26.1 or later reads the settings from
+  `SH4Refined\SH4Refined.ini` (older versions read the game folder's old copy, which is no longer updated).
 
 ## Install
 
 1. Close the game.
-2. Copy everything inside [`Install\`](Install) into your Silent Hill 4 folder (the one that holds
-   `SILENT HILL 4.exe`) and say yes to replace.
-3. Start the game. The new rows and pages are in the game's Options (six pages: Display to Gameplay); `SH4Refined.ini` is written on the first start.
+2. Download `SH4Refined-v<version>.zip` from the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases)
+   and unpack the whole zip anywhere (keep its folders together).
+3. Double-click `Install-SH4Refined.cmd`. It finds the game, checks every file, backs up anything it replaces (to
+   `SH4Refined\original\` in the game folder) and copies SH4 Refined in. In a command prompt:
+   `Install-SH4Refined.cmd -WhatIf` shows what it would do and changes nothing; `-NoRenderer` leaves out the optional
+   dgVoodoo2 renderer.
+4. Start the game. The new rows and pages are in the game's Options (six pages: Display to Gameplay).
 
-To play without dgVoodoo2, copy only `winmm.dll`, the `fonts` and `SH4Refined` folders and the four `SH4Refined_preview_stock` files. Details, the file list and uninstalling:
-[INSTALL.md](INSTALL.md).
+By hand instead: copy everything inside the zip's `Game folder files\` into your Silent Hill 4 folder (the one that
+holds `SILENT HILL 4.exe`). For the renderer, also copy `d3d9.dll` from `Optional - Renderer (dgVoodoo2)\`, and its
+`dgVoodoo.conf` only if the game folder has none yet. To update, unpack the new zip and run its
+`Install-SH4Refined.cmd` again: your settings, logs and saves stay. Details and the file list:
+[docs/INSTALL.md](docs/INSTALL.md).
+
+In this repository the player files are in [`packaging\game\`](packaging/game) (the renderer's in
+[`packaging\renderer\`](packaging/renderer)); up to v3.65.0 they were in `Install\` (the old tags still have it).
+`winmm.dll` itself is not in the repository from v3.66.0: the built dll is on the Releases page.
+
+## Where is my ini / log?
+
+From v3.66.0 SH4 Refined keeps its own files in `SH4Refined\` in the game folder:
+
+- Settings: `SH4Refined\SH4Refined.ini`. Log: `SH4Refined\SH4Refined.log` (older logs in `SH4Refined\logs\`).
+- Your F7 preview pictures: `SH4Refined\preview\`. Your saves stay in `save\`.
+- Coming from v3.65.0 or older: the first start copies your old `SH4Refined.ini` from the game folder into
+  `SH4Refined\` once and moves your logs and F7 pictures there (nothing is deleted). The old ini is kept but no longer
+  read: edit the one in `SH4Refined\`.
 
 ## Uninstall
 
-Close the game and delete `winmm.dll`, the `fonts` folder, `SH4Refined\widescreen\` and the `SH4Refined_preview_stock` files (plus `d3d9.dll`, `dgVoodoo.conf` and
-`dgVoodoo_variants\` if you installed the renderer). Your saves stay. See [INSTALL.md](INSTALL.md).
+Close the game and run `Install-SH4Refined.cmd -Uninstall` from the unpacked zip (`-Uninstall -WhatIf` first shows
+what it would do). It removes the files it installed, puts back any file it replaced (another mod's `winmm.dll` or
+`d3d9.dll`), asks before removing your settings and logs, and never touches `save\`. By hand: delete `winmm.dll` (and
+`d3d9.dll` / `dgVoodoo.conf` if you installed the renderer), copy back what `SH4Refined\original\` holds, and only
+then delete the `SH4Refined` folder. See [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Build from source
 
@@ -125,11 +162,25 @@ test\build_<name>_test.cmd    -> builds and runs one native test (about 40 of th
 Some tests and tools read your own copy of the game exe (for example `test\build_rando_test.cmd <path to exe>`); the
 inventory test needs `test\inventory_rdata.h`, which `python -I tools\inv337_gen.py --exe <your exe>` writes. The
 Python tools need Python 3 (some previews use NumPy, Pillow and SciPy). Build notes: [docs/FULL_README.md](docs/FULL_README.md#build).
+The released dll of each version is on the Releases page (its md5 is in the zip's `README.txt` and in
+`packaging\payload.manifest.csv`).
 
 ## Versions
 
-The current version is named at the top of this page. Every release, newest changes included, is described in the
-history of [docs/FULL_README.md](docs/FULL_README.md#history). v3.65.0 rebuilds the Randomizer around weights:
+The current version is named at the top of this page. A short list of every release is in
+[CHANGELOG.md](CHANGELOG.md); every release, newest changes included, is described in the history of
+[docs/FULL_README.md](docs/FULL_README.md#history). v3.66.0: at 60 fps and above you no longer walk through
+companion Eileen, and she can be pushed again as at 30; a new Cut-scene View, Full Width (the picture fills the
+screen's width, the top and bottom are cut instead); Room 302's story looks out of the window without black bars on
+wide screens; the first peephole scenes framed like every other cut-scene; the memory flashes fill the picture; Water
+Prison peepholes keep their round hole on wide screens; Quick Save / Quick Load no longer refused after a Yes / No
+message; Bloom no longer whitens bright skies; Wide Art for 45 pictures (now with the Map, the Scrap Book tray and the
+key and code pads), the scene shown beside see-through memo pages, no black flash when Options reopens; Button Config
+changes work at once and the menus always keep their buttons; the Map shows your pad's button prompts and opens the
+Scrap Book (Controls > Map Shortcut); all of SH4 Refined's files in one `SH4Refined\` folder (your ini is copied
+there once); Gameplay > About with the version and the QA testers; a new install starts with Analog Movement, the
+Curse Meter and the EB Garamond menu font on; a new installer (`Install-SH4Refined.cmd`, with `-WhatIf` and
+`-Uninstall`) in the release zip; not yet play-tested. v3.65.0 rebuilds the Randomizer around weights:
 Item Types (34 items, every golf club its own weight), Enemy Types (21 enemies incl. the tough variants, each victim
 ghost and, with guards, the story ghosts and Walter), Supply Weights for Supply Drops (weapons can drop too), Items
 Off / Same World / All Worlds, Include Room, Reroll Off / By World / By Room (By World / Room redraw the weights around
@@ -230,7 +281,8 @@ repository as of the commit "SH4 Refined v3.48.0" (the Install folder there).
 SH4 Refined is by Gear2ndGandalf, built with Claude Code (Anthropic) and reviewed with OpenAI Codex. With thanks to
 Konami and Team Silent for the game, GOG for the PC release, Dege for dgVoodoo2, ThirteenAG (WidescreenFixesPack),
 vallfrr (sh4vita, the idea behind the frame interpolation), Kenney (Input Prompts), the authors of EB Garamond,
-Cormorant Garamond and Crimson Text, and the SH4 decompilation project. The full list: [CREDITS.md](CREDITS.md);
+Cormorant Garamond and Crimson Text, and the SH4 decompilation project. Thank you to the QA testers: Perfect End
+Strange, Lexzeyfer, Prime and EliParker28. The full list: [CREDITS.md](CREDITS.md);
 licences of included third-party files: [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 ## Licence

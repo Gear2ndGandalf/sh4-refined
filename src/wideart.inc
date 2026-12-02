@@ -26,7 +26,7 @@
 // not drawn for WART_IDLE_MS is released at a frame end. A texture of an old device is dropped, never touched.
 #include "wideart_sim.h"
 
-#define WART_LIVE_MAX 3          // wide textures alive at once (2048 x 512 x 4 = 4 MB each, MANAGED: plus D3D's system copy)
+// WART_LIVE_MAX (6) and WART_GAME_SLOTS (3): wideart_sim.h (v3.66 audit R6: moved there for the test)
 #define WART_IDLE_MS 30000u      // a wide texture not drawn for this long is released (at a frame end)
 #define WART_SEEN_MAX 48         // (site, key, size) log lines a start
 #define WART_MAX_VERTS 4000      // the largest batch rewritten (the grid: 8 x 8 cells x 6 = 384)
@@ -44,12 +44,19 @@ typedef struct {
     unsigned texW, texH;
     DWORD lastUse;
     int badLogged;
+    int pinned;                // v3.66 WP366: title / option / save (wideart_sim.h kWartPinned): read early, never released for idling or room
+    int seeThrough;            // v3.66 WP366: a see-through art on the list (kWartSeeThrough): no black under its sides
+    int waitLogged;            // v3.66 WP366: its "every slot is pinned" line written
 } WartArt;
 static WartArt g_wartArt[WART_MAX];
 static int g_wartN, g_wartScanned, g_wartFiles;
 static const char *g_wartPackWhy;            // why there is no pack (the folder or manifest missing / unreadable)
 static char g_wartFolderIni[MAX_PATH], g_wartDir[MAX_PATH];
 static int g_wartClipIni = 1, g_wartClipDead;  // [Window] WideArtClip (hidden); clip planes refused by the device
+static int g_wartDump;                         // v3.66 WP366: [Window] WideArtDump (hidden, default 0): the census dump
+static DWORD g_wartGridFrame;                  // v3.66 WP366: the frame the grid's art was refused in (g_wartGridKey / Why)
+static TpKey g_wartGridKey;
+static char g_wartGridWhy[96];
 static volatile LONG g_wartReading;          // a reader thread is running (one at a time)
 static DWORD g_wartFrame, g_wartArtFrame;      // frames ended (WartFrameEnd) and the frame the last Wide Art was drawn in
 static DWORD g_mwBlackFrame;                   // v3.64 WS364: the frame black strips were last drawn beside the backdrop (WartBlackArm)
@@ -87,6 +94,7 @@ static void WartReadIni(void)  // MwReadIni
     }
     g_wartClipIni = g_iniFallback ? 1 : GetPrivateProfileIntA("Window", "WideArtClip", 1, g_iniPath) != 0;
     g_mwBlackClipIni = g_iniFallback ? 1 : GetPrivateProfileIntA("Window", "BlackSidesClip", 1, g_iniPath) != 0;  // v3.64 WS364 (hidden)
+    g_wartDump = g_iniFallback ? 0 : GetPrivateProfileIntA("Window", "WideArtDump", 0, g_iniPath) != 0;  // v3.66 WP366 (hidden)
 }
 
 static void WartScan(void)  // game thread, the first full-screen picture seen with MenuSides=WideArt
@@ -129,6 +137,7 @@ static void WartScan(void)  // game thread, the first full-screen picture seen w
         g_wartArt[g_wartN].m = m;
         sprintf_s(path, sizeof path, "%s\\%016I64x.dds", g_wartDir, m.key);
         g_wartArt[g_wartN].file = GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
+        g_wartArt[g_wartN].pinned = WartPinnedKey(m.key);  // v3.66 WP366: title / option / save
         g_wartFiles += g_wartArt[g_wartN].file;
         ++g_wartN;
     }
@@ -141,9 +150,15 @@ static void WartScan(void)  // game thread, the first full-screen picture seen w
         return;
     }
     if (!g_wartN) g_wartPackWhy = "the pack lists no picture";
-    Log("wide art: pack %s: %d picture(s) listed, %d with their file%s; drawn as one wider picture, black where a picture "
-        "has none; 4:3 clip %s", g_wartDir, g_wartN, g_wartFiles, refused ? " (some lines refused, above)" : "",
-        g_wartClipIni ? "on" : "off ([Window] WideArtClip=0)");
+    {
+        int pins = 0;
+        for (i = 0; i < g_wartN; ++i) pins += g_wartArt[i].pinned && g_wartArt[i].file;
+        Log("wide art: pack %s: %d picture(s) listed, %d with their file%s; drawn as one wider picture, black where a picture "
+            "has none; 4:3 clip %s; %d pinned (the title / Options / Load Game arts: read now, kept loaded); DXT originals "
+            "read; census dump %s", g_wartDir, g_wartN, g_wartFiles, refused ? " (some lines refused, above)" : "",
+            g_wartClipIni ? "on" : "off ([Window] WideArtClip=0)", pins,  // v3.66 WP366: + pins, DXT, dump
+            g_wartDump ? "ON ([Window] WideArtDump=1)" : "off");
+    }
 }
 
 // ---------------------------------------------------------------- the original picture and its key
@@ -152,7 +167,7 @@ static void WartScan(void)  // game thread, the first full-screen picture seen w
 // sprite keeps it at +0x20 (part +0x24), a batch's is found in the bank around the header (wideart_sim.h WartBankOf;
 // the reasons, the decomp structs and the proof there). v3.63.0 read the header's +0xC as a Direct3D part offset; it
 // is 0, so no picture ever qualified. Read only: nothing is created or bound here.
-typedef struct { const BYTE *hdr; BYTE *d3d; const BYTE *l0; DWORD n; unsigned w, h; } WartOrig;
+typedef struct { const BYTE *hdr; BYTE *d3d; const BYTE *l0; DWORD n; unsigned w, h, fmt; } WartOrig;  // v3.66 WP366: + fmt
 static int WartOrigOf(const BYTE *hdr, const BYTE *rec, int sel, const void *bound, WartOrig *o, char *why, size_t whyN)
 {
     WartPart p;
@@ -186,6 +201,7 @@ static int WartOrigOf(const BYTE *hdr, const BYTE *rec, int sel, const void *bou
         o->n = p.n;
         o->w = p.w;
         o->h = p.h;
+        o->fmt = p.fmt;  // v3.66 WP366: A8R8G8B8 or DXT1 / 3 / 5
         (void)*(volatile const BYTE *)(o->l0 + o->n - 1);  // the whole level is readable (else the fault below)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         sprintf_s(why, whyN, "reading the header %p, its bank or record faulted", hdr);
@@ -292,26 +308,76 @@ static void WartBad(WartArt *a, const char *why)
     WartBadLine(a);
 }
 
+// v3.66 WP366 (WA365): the check of the art against its original, a DXT original decoded into a scratch of exactly
+// w x h x 4 bytes (VirtualAlloc, at most 4 MB: WART_DXT_MAX; freed right after the compare). NULL = usable.
+static const char *WartCheckOrig(WartArt *a, const WartOrig *o, TpDds *t)
+{
+    size_t need = 0, outNeed = 0;
+    BYTE *scratch = NULL;
+    const char *why;
+    if (WartIsDxt(o->fmt)) {
+        if ((why = WartDxtSizes(o->fmt, o->w, o->h, &need, &outNeed)) != NULL) return why;
+        if ((scratch = (BYTE *)VirtualAlloc(NULL, outNeed, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)) == NULL)
+            return "no memory for the decode";
+    }
+    __try {  // (the original's level 0 is the game's: WartOrigOf touched its last byte; a fault refuses the art)
+        why = WartCheckArt(a->buf, a->bufN, &a->m, o->l0, o->n, o->fmt, o->w, o->h, scratch, outNeed, t);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        why = "reading the original faulted";
+    }
+    if (scratch) VirtualFree(scratch, 0, MEM_RELEASE);
+    return why;
+}
+
+// v3.66 WP366 (Codex R2B-WA-001): the room for one more texture: WART_LIVE_MAX alive -> the least recently drawn unpinned
+// one goes (wideart_sim.h WartEvictPick). 0 = every live one is pinned: the new one waits (its file stays read).
+// v3.66 audit R6: an unpinned art gets one of WART_GAME_SLOTS (the pinned ones not counted: in-game pictures keep v3.65's
+// three); a pinned art its own place; WART_LIVE_MAX caps the total.
+// release 0: only asks (before the check, so a waiting art is not decoded and compared every frame).
+static int WartRoomFor(WartArt *a, int release)
+{
+    int live[WART_MAX], pinned[WART_MAX], i, pick;
+    unsigned use[WART_MAX];
+    for (i = 0; i < g_wartN; ++i) {
+        live[i] = g_wartArt[i].state == WART_READY;
+        pinned[i] = g_wartArt[i].pinned;
+        use[i] = g_wartArt[i].lastUse;
+    }
+    pick = WartEvictPick(live, use, pinned, g_wartN, WART_GAME_SLOTS, WART_LIVE_MAX, a->pinned);  // v3.66 audit R6: pins not counted
+    if (pick >= 0 && release) {
+        LogV("wide art: %016I64x (%s) released to make room for %016I64x (%s): %d unpinned textures alive at most (%d in all)",
+             g_wartArt[pick].m.key, g_wartArt[pick].m.name, a->m.key, a->m.name, WART_GAME_SLOTS, WART_LIVE_MAX);
+        WartRelease(&g_wartArt[pick]);
+    } else if (pick == WART_EVICT_WAIT) {
+        if (!a->waitLogged++ && LogQuota(&g_wartLogQ, 40))
+            Log("wide art: %016I64x (%s) waits: all %d texture slots hold pinned pictures (black sides for it meanwhile)", a->m.key,
+                a->m.name, WART_LIVE_MAX);
+        return 0;
+    }
+    return 1;
+}
+
 // The checked file becomes a MANAGED texture of texW (the next power of two) x orig_h; the art's last texel fills the
-// columns past it (WartPadRow). 1 = ready.
+// columns past it (WartPadRow). 1 = ready. v3.66 WP366: a DXT original is decoded for the check (WartCheckOrig); a pinned
+// art is never evicted (WartRoomFor; 0 and the file kept when there is no room); the see-through class is set here.
 static int WartMakeTexture(WartArt *a, const WartOrig *o)
 {
     void *dev = DEV, *tex = NULL;
     TpDds t;
-    const char *why = WartCheckArt(a->buf, a->bufN, &a->m, o->l0, o->n, TP_FMT_A8R8G8B8, o->w, o->h, &t);
+    const char *why;
     struct { int pitch; BYTE *bits; } lr;
     HRESULT hr;
-    unsigned r, live = 0, i, oldest = 0;
+    unsigned r;
     char b[160];
-    if (why) {
+    if (!WartRoomFor(a, 0)) return 0;  // v3.66 WP366: every slot pinned: wait (no decode while waiting)
+    if ((why = WartCheckOrig(a, o, &t)) != NULL) {  // v3.66 WP366: o->fmt (was the fixed TP_FMT_A8R8G8B8)
         WartBad(a, why);
         return 0;
     }
-    for (i = 0; i < (unsigned)g_wartN; ++i)  // WART_LIVE_MAX: the least recently drawn one goes first
-        if (g_wartArt[i].state == WART_READY) {
-            if (!live++ || g_wartArt[i].lastUse < g_wartArt[oldest].lastUse) oldest = i;
-        }
-    if (live >= WART_LIVE_MAX) WartRelease(&g_wartArt[oldest]);
+    WartRoomFor(a, 1);  // v3.66 WP366: the least recently drawn UNPINNED one goes (was: any)
+    a->seeThrough = WartSeeThroughKey(a->m.key) &&  // v3.66 WP366: on the list AND see-through in its drawn rows
+                    WartSideAlpha(a->buf + t.off[0], t.rowBytes[0], (unsigned)a->m.artW, (unsigned)a->m.x0, (unsigned)a->m.centreW,
+                                  (unsigned)a->m.rows);
     a->texW = WartPow2((unsigned)a->m.artW);
     a->texH = o->h;
     hr = dev ? ((WartCreateTex_t)VT(dev, WARTV_CREATETEX))(dev, a->texW, a->texH, 1, 0, TP_FMT_A8R8G8B8, 1 /* MANAGED */, &tex) : E_FAIL;
@@ -336,9 +402,26 @@ static int WartMakeTexture(WartArt *a, const WartOrig *o)
     a->lastUse = GetTickCount();
     InterlockedExchange(&a->state, WART_READY);
     if (LogQuota(&g_wartLogQ, 40))
-        Log("wide art: %016I64x (%s) ready: %dx%u (the original %ux%u at column %d) as a %ux%u texture, %.1f MB, %lu ms after "
-            "it was first seen", a->m.key, a->m.name, a->m.artW, a->texH, o->w, o->h, a->m.x0, a->texW, a->texH,
-            (double)a->texW * a->texH * 4.0 / 1048576.0, GetTickCount() - a->asked);
+        Log("wide art: %016I64x (%s) ready: %dx%u (the original %ux%u %s at column %d) as a %ux%u texture, %.1f MB, %lu ms after "
+            "it was %s%s%s", a->m.key, a->m.name, a->m.artW, a->texH, o->w, o->h, TpFmtName(o->fmt), a->m.x0, a->texW, a->texH,
+            (double)a->texW * a->texH * 4.0 / 1048576.0, GetTickCount() - a->asked, a->pinned ? "read (pinned: kept loaded)" : "first seen",
+            a->seeThrough ? "; see-through sides: no black under them" : "",
+            WartSeeThroughKey(a->m.key) && !a->seeThrough ? "; on the see-through list but its sides are opaque: black under them" : "");
+    return 1;
+}
+
+// One read at a time on a worker thread (WART_LOADING -> WART_READ / WART_BAD). 0 = another read runs (next frame).
+static int WartStartRead(WartArt *a)
+{
+    HANDLE th;
+    if (InterlockedCompareExchange(&g_wartReading, 1, 0) != 0) return 0;
+    a->asked = GetTickCount();
+    InterlockedExchange(&a->state, WART_LOADING);
+    if ((th = CreateThread(NULL, 0, WartReadThread, a, 0, NULL)) != NULL) CloseHandle(th);
+    else {
+        InterlockedExchange(&g_wartReading, 0);
+        WartBad(a, "no reader thread");
+    }
     return 1;
 }
 
@@ -356,7 +439,9 @@ static void *WartTexture(int i, const WartOrig *o, const char **why)
         a->lastUse = GetTickCount();
         return a->tex;
     case WART_READ:
-        return WartMakeTexture(a, o) ? a->tex : NULL;
+        if (WartMakeTexture(a, o)) return a->tex;
+        if (a->state == WART_READ) *why = "";  // v3.66 WP366: waiting for a texture slot (logged once by WartRoomFor)
+        return NULL;
     case WART_BAD:
         WartBadLine(a);  // (the reader thread's reasons are logged here, on the game thread)
         *why = a->why;
@@ -370,17 +455,8 @@ static void *WartTexture(int i, const WartOrig *o, const char **why)
         return NULL;
     }
     *why = "";
-    if (InterlockedCompareExchange(&g_wartReading, 1, 0) != 0) return NULL;  // one read at a time: next frame
-    {
-        HANDLE th;
-        a->asked = GetTickCount();
-        InterlockedExchange(&a->state, WART_LOADING);
-        if ((th = CreateThread(NULL, 0, WartReadThread, a, 0, NULL)) != NULL) CloseHandle(th);
-        else {
-            InterlockedExchange(&g_wartReading, 0);
-            WartBad(a, "no reader thread");
-        }
-    }
+    WartStartRead(a);  // v3.66 WP366: (the same code, shared with the pinned arts' early read)
+    if (a->state == WART_BAD) *why = a->why;
     return NULL;
 }
 
@@ -415,24 +491,232 @@ static void WartLineNone(DWORD site, const BYTE *hdr, TpKey key, const char *why
             *(int *)0x5D524C, *(int *)0x5D5250, why, (DWORD)(ULONG_PTR)hdr);
 }
 
+// ---------------------------------------------------------------- v3.66 WP366 (WA365): the census dump
+// [Window] WideArtDump=1 (hidden, default 0; MISSING_ART ask 4): once per key, every full-screen picture drawn without
+// Wide Art is written to <game>\SH4Refined\widescreen_dump\: <key>.dds (its level 0 exactly as stored, DXT kept, under
+// a DDS header: wideart_sim.h WartDdsHeader; never overwritten) and a line of dump.tsv (WartDumpLine: key, size, format,
+// site, name, route = pillars / grid / load / blended / peep, why, stage, room, time). The sources: WartFind's refusals
+// (pictures that reach Wide Art) and SpriteFill's full-canvas textured sprites that are not pillars (blended: the
+// cut-scene flashes 0x507CF4, the opening pictures, the peep masks; read only, before any route). The bytes are copied
+// on the game thread and written by a worker thread. With the switch off nothing here runs.
+// v3.66 WP366-001 (Codex pass 1): the game thread's part is bounded (wideart_sim.h WartDumpDecide): a source is looked
+// at once (the per-source cache), refused for size before anything is read, copied once within a per-frame budget, and
+// a picture without a key yet is hashed by the worker over its copy (no MD5 on the game thread; no file test there).
+#define WART_DUMP_MAX 256            // keys a start (WART_DUMP_BYTES, the budgets: wideart_sim.h)
+typedef struct { char dir[MAX_PATH]; TpKey key; DWORD site, n; char line[640]; BYTE data[1]; } WartDumpJob;
+static TpKey g_wartDumped[WART_DUMP_MAX];
+static int g_wartDumpN, g_wartDumpDirOk, g_wartInPeep;  // g_wartInPeep: PrisonPeep's draw runs (the route "peep")
+static char g_wartDumpDir[MAX_PATH];
+static volatile LONG g_wartDumpWritten, g_wartDumpQ;
+static CRITICAL_SECTION g_wartDumpCs;                // dump.tsv's appends (worker threads)
+static CRITICAL_SECTION g_wartKeyCs;                 // v3.66 WP366-001: g_wartDumped / g_wartDumpN (game thread and workers)
+static WartSrcCache g_wartDumpSrc;                   // v3.66 WP366-001: the sources looked at (was a 32-entry memo after the hash)
+static volatile LONG g_wartDumpFlight;               // v3.66 WP366-001: bytes copied, not yet written (WART_DUMP_FLIGHT_BYTES)
+static unsigned g_wartDumpUsed;                      // v3.66 WP366-001: bytes copied in g_wartDumpFrame (WART_DUMP_FRAME_BYTES)
+static DWORD g_wartDumpFrame, g_wartDumpTick;
+
+static int WartDumpClaim(TpKey key)  // 1 = key taken now (not dumped this start, room left)
+{
+    int r;
+    EnterCriticalSection(&g_wartKeyCs);
+    r = WartKeyClaim(g_wartDumped, &g_wartDumpN, WART_DUMP_MAX, key);
+    LeaveCriticalSection(&g_wartKeyCs);
+    return r;
+}
+
+static DWORD WINAPI WartDumpThread(LPVOID p)
+{
+    WartDumpJob *j = (WartDumpJob *)p;
+    char path[MAX_PATH];
+    HANDLE f;
+    DWORD wr = 0, err = 0;
+    int ok = 0;
+    if (!j->key) {  // v3.66 WP366-001: the key hashed here, over the copy (was on the game thread, before the size check)
+        j->key = TpKeyOf(j->data + 128, j->n);
+        WartDumpKeyHex(j->line, j->key);
+        if (!WartDumpClaim(j->key)) {  // dumped already this start (another source of the same picture), or WART_DUMP_MAX
+            InterlockedExchangeAdd(&g_wartDumpFlight, -(LONG)j->n);
+            VirtualFree(j, 0, MEM_RELEASE);
+            return 0;
+        }
+    }
+    sprintf_s(path, sizeof path, "%s\\%016I64x.dds", j->dir, j->key);
+    f = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);  // (never over an earlier dump)
+    if (f != INVALID_HANDLE_VALUE) {
+        ok = WriteFile(f, j->data, 128 + j->n, &wr, NULL) && wr == 128 + j->n;
+        err = ok ? 0 : GetLastError();
+        CloseHandle(f);
+        if (!ok) DeleteFileA(path);  // (our own half-written file)
+    } else
+        err = GetLastError();
+    if (ok) {
+        EnterCriticalSection(&g_wartDumpCs);
+        sprintf_s(path, sizeof path, "%s\\dump.tsv", j->dir);
+        f = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (f != INVALID_HANDLE_VALUE) {
+            LARGE_INTEGER sz;
+            if (GetFileSizeEx(f, &sz) && !sz.QuadPart) WriteFile(f, WART_DUMP_HEAD, (DWORD)strlen(WART_DUMP_HEAD), &wr, NULL);
+            WriteFile(f, j->line, (DWORD)strlen(j->line), &wr, NULL);
+            CloseHandle(f);
+        }
+        LeaveCriticalSection(&g_wartDumpCs);
+        Log("wide art: dump: %016I64x (%08lX) written (%ld of this start)", j->key, j->site, InterlockedIncrement(&g_wartDumpWritten));
+    } else if (err != ERROR_FILE_EXISTS && LogQuota(&g_wartDumpQ, 5))  // v3.66 WP366-001: (exists = dumped by an earlier start:
+        Log("wide art: dump: %016I64x (%08lX) not written (error %lu)", j->key, j->site, err);  // was tested on the game thread)
+    InterlockedExchangeAdd(&g_wartDumpFlight, -(LONG)j->n);  // v3.66 WP366-001
+    VirtualFree(j, 0, MEM_RELEASE);
+    return 0;
+}
+
+// 1 = the folder is there (made at the first dump)
+static int WartDumpDir(void)
+{
+    char d[MAX_PATH];
+    if (g_wartDumpDirOk) return g_wartDumpDirOk > 0;
+    sprintf_s(d, sizeof d, "%sSH4Refined", g_dir);  // g_dir ends with a backslash
+    CreateDirectoryA(d, NULL);
+    sprintf_s(g_wartDumpDir, sizeof g_wartDumpDir, "%sSH4Refined\\widescreen_dump", g_dir);
+    CreateDirectoryA(g_wartDumpDir, NULL);
+    {
+        const DWORD at = GetFileAttributesA(g_wartDumpDir);
+        g_wartDumpDirOk = at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY) ? 1 : -1;
+    }
+    if (g_wartDumpDirOk > 0) InitializeCriticalSection(&g_wartDumpCs), InitializeCriticalSection(&g_wartKeyCs);
+    Log("wide art: dump: %s %s", g_wartDumpDir, g_wartDumpDirOk > 0 ? "(each picture without Wide Art once, with dump.tsv)" : "could not be made: no dump");
+    return g_wartDumpDirOk > 0;
+}
+
+// A picture drawn without Wide Art (o read by WartOrigOf). key 0: hashed by the worker thread. Game thread.
+// v3.66 WP366-001 (Codex pass 1): a source seen before costs the cache lookup and its 16-word fingerprint; a new one is
+// refused for size before anything is read, or copied once within the frame's budget (wideart_sim.h WartDumpDecide).
+// v3.66.0 hashed (MD5) every new source's whole level before the 16 MB check and tested the file on the game thread.
+static void WartDumpOrig(const WartOrig *o, TpKey key, DWORD site, const char *route, const char *why)
+{
+    WartDumpJob *j;
+    WartSrc s;
+    unsigned char hdr[128];
+    char when[16];
+    SYSTEMTIME st;
+    int i, d;
+    if (!g_wartDump || !o || !o->l0 || !o->n) return;
+    memset(&s, 0, sizeof s);
+    s.hdr = o->hdr, s.l0 = o->l0, s.n = o->n, s.w = o->w, s.h = o->h, s.fmt = o->fmt;
+    if (o->n <= WART_DUMP_BYTES) {  // the size limit first: a picture over it is never read (fingerprint 0, refused once below)
+        __try {
+            s.fp = WartFingerprint(o->l0, o->n);  // 16 words spread over the level (not a scan of it)
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            return;
+        }
+    }
+    if ((i = WartSrcFind(&g_wartDumpSrc, &s)) >= 0 && g_wartDumpSrc.e[i].fp == s.fp) return;  // seen (a picture is drawn every frame)
+    {   // the frame's copy budget (FrameEndC counts g_wartFrame; the 33 ms clock only in case no frame end is counted)
+        const DWORD now = GetTickCount();
+        if (g_wartDumpFrame != g_wartFrame || now - g_wartDumpTick >= 33) g_wartDumpFrame = g_wartFrame, g_wartDumpTick = now, g_wartDumpUsed = 0;
+    }
+    d = WartDumpDecide(&g_wartDumpSrc, &s, WartDdsHeader(hdr, o->fmt, o->w, o->h), g_wartDumpN >= WART_DUMP_MAX, &g_wartDumpUsed,
+                       (unsigned)g_wartDumpFlight);
+    if (d == WART_DUMP_NEVER) {  // (remembered: never looked at again)
+        if (g_wartDumpN < WART_DUMP_MAX && LogQuota(&g_wartDumpQ, 5)) {
+            char k[24];
+            if (key) sprintf_s(k, sizeof k, "%016I64x", key);
+            else strcpy_s(k, sizeof k, "not hashed");
+            Log("wide art: dump: a picture (key %s, header %08lX, from %08lX, %ux%u %s, %lu bytes) not written: over %u MB or a format "
+                "without a DDS header", k, (DWORD)(ULONG_PTR)o->hdr, site, o->w, o->h, TpFmtName(o->fmt), o->n, WART_DUMP_BYTES >> 20);
+        }
+        return;
+    }
+    if (d != WART_DUMP_GO) return;  // over the budget: a later frame
+    if (!WartDumpDir() || (key && !WartDumpClaim(key))) {  // no folder; or this key was dumped already this start
+        g_wartDumpUsed -= o->n;  // (nothing copied)
+        return;
+    }
+    if ((j = (WartDumpJob *)VirtualAlloc(NULL, sizeof *j + 128 + o->n, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)) == NULL) return;
+    strcpy_s(j->dir, sizeof j->dir, g_wartDumpDir);
+    j->key = key, j->site = site, j->n = o->n;
+    memcpy(j->data, hdr, 128);
+    __try {
+        memcpy(j->data + 128, o->l0, o->n);  // the copy the worker hashes and writes (the game may free its bank); once a source
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        VirtualFree(j, 0, MEM_RELEASE);
+        return;
+    }
+    InterlockedExchangeAdd(&g_wartDumpFlight, (LONG)o->n);
+    GetLocalTime(&st);
+    sprintf_s(when, sizeof when, "%02u:%02u:%02u.%03u", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+    if (!WartDumpLine(j->line, sizeof j->line, key, o->w, o->h, o->fmt, site, MwWhat(site), route, why, *(volatile int *)0xFD5A90,
+                      *(volatile int *)0xFD5A94, when))  // (key 0: its 16 digits rewritten by the worker, WartDumpKeyHex)
+        strcpy_s(j->line, sizeof j->line, "\n");
+    {
+        HANDLE th = CreateThread(NULL, 0, WartDumpThread, j, 0, NULL);
+        if (th) CloseHandle(th);
+        else {
+            InterlockedExchangeAdd(&g_wartDumpFlight, -(LONG)o->n);
+            VirtualFree(j, 0, MEM_RELEASE);
+        }
+    }
+}
+
+// SpriteFill (sh4windowmod.c), for a full-canvas textured sprite that is not a pillars picture (blended): read only.
+static void WartDumpSprite(const BYTE *o, DWORD site)
+{
+    WartOrig ori;
+    char why[160];
+    const BYTE *hdr, *rec;
+    int sel;
+    if (!g_wartDump || !o) return;
+    hdr = *(const BYTE *const *)(o + 0x18);
+    rec = *(const BYTE *const *)(o + 0x20);
+    sel = *(const int *)(o + 0x24);
+    if (!hdr || !rec || sel < 0 || !WartOrigOf(hdr, rec, sel, NULL, &ori, why, sizeof why)) return;
+    WartDumpOrig(&ori, 0, site, g_wartInPeep ? "peep" : "blended", g_wartInPeep ? "a peep mask (never Wide Art)" :
+                 "drawn blended over the scene (no Wide Art route)");
+}
+
+// v3.66 WP366 (WA365, MISSING_ART ask 3): the grid's refusal of this frame, for menuwide.inc MwSeenLine's black-sides
+// line. -1 = none this frame (its old line); 0 = this (site, key, size) was logged already; 1 = note filled.
+static int WartGridLine(DWORD site, char *note, size_t n)
+{
+    if (site != MW_SITE_GRID || !g_wartFrame || g_wartGridFrame != g_wartFrame) return -1;
+    if (!WartFirst(site | 0x40000000u, g_wartGridKey)) return 0;
+    if (g_wartGridKey) sprintf_s(note, n, " (key %016I64x: %s)", g_wartGridKey, g_wartGridWhy);
+    else sprintf_s(note, n, " (no key: %s)", g_wartGridWhy);
+    return 1;
+}
+static void WartGridNote(TpKey key, const char *why)
+{
+    g_wartGridFrame = g_wartFrame;
+    g_wartGridKey = key;
+    strcpy_s(g_wartGridWhy, sizeof g_wartGridWhy, why && *why ? why : "its art is loading");
+}
+
 // The art (or the reason there is none) of a picture about to be drawn. NULL = none (black). v3.63.1 WF363: rec / sel /
 // bound as WartOrigOf (the sprite's record and part; a batch: NULL, -1 and the texture the game bound).
+// v3.66 WP366: the grid's refusal kept for its black-sides line (WartGridNote); a picture without art dumped (WideArtDump).
 static WartArt *WartFind(const BYTE *hdr, const BYTE *rec, int sel, const void *bound, DWORD site, WartOrig *o, void **tex)
 {
     TpKey key = 0;
     const char *why = NULL;
     char b[160];
-    int i;
+    int i, orig = 0;
     *tex = NULL;
     if (!g_wartScanned) WartScan();
     if (g_wartPackWhy) why = g_wartPackWhy;
     else if (!WartOrigOf(hdr, rec, sel, bound, o, b, sizeof b)) why = b;  // v3.63.1 WF363: the failed check named
-    else if ((i = WartArtOf(o, &key)) < 0) {
-        if (key) sprintf_s(b, sizeof b, "%016I64x is not in the pack", key), why = b;
-        else why = "no picture of its size in the pack";
-    } else if ((*tex = WartTexture(i, o, &why)) != NULL)
-        return &g_wartArt[i];
+    else {
+        orig = 1;  // v3.66 WP366: o is the original (the dump reads it)
+        if ((i = WartArtOf(o, &key)) < 0) {
+            if (key) sprintf_s(b, sizeof b, "%016I64x is not in the pack", key), why = b;
+            else why = "no picture of its size in the pack";
+        } else if ((*tex = WartTexture(i, o, &why)) != NULL)
+            return &g_wartArt[i];
+    }
     WartLineNone(site, hdr, key, why);
+    if (site == MW_SITE_GRID) WartGridNote(key, why);  // v3.66 WP366
+    if (g_wartDump && why && *why) {  // v3.66 WP366: (loading / waiting: it has art)
+        char ob[160];
+        if (!orig && g_wartPackWhy) orig = WartOrigOf(hdr, rec, sel, bound, o, ob, sizeof ob);
+        if (orig) WartDumpOrig(o, key, site, site == MW_SITE_GRID ? "grid" : site == MW_SITE_LOAD ? "load" : "pillars", why);
+    }
     return NULL;
 }
 
@@ -448,6 +732,13 @@ static void WartFault(DWORD site)
     if (LogQuota(&g_wartFaultQ, 2))
         LogAnomaly("wide art", "drawing the Wide Art of %s (from %08lX) faulted: black sides (and the stretched backdrop) for "
                    "the rest of this start", MwWhat(site), site);
+}
+
+// v3.66 WP366: a refusal of the grid before its picture is known (no key): kept for its black-sides line. Returns 0.
+static int WartFlushNo(DWORD site, const char *why)
+{
+    if (site == MW_SITE_GRID) WartGridNote(0, why);
+    return 0;
 }
 
 // Flush, before MwGridPick. 1 = the picture was drawn with its Wide Art (Flush returns). With no art for this picture
@@ -472,17 +763,17 @@ static int WartFlushArt(DWORD site, int *world, const MwFlushArgs *fa)
     if (DrawingOffscreen()) return 0;
     for (b = 0; b < BATCH_SLOTS; ++b)  // one picture: exactly one slot in use, a triangle list
         if (BATCH_USED(b) && BATCH_COUNT(b)) {
-            if (used >= 0) return 0;
+            if (used >= 0) return WartFlushNo(site, "two batch slots in use");  // v3.66 WP366: the reason kept (grid)
             used = b;
             n = (int)BATCH_COUNT(b);
         }
     if (used < 0 || n < 3 || n > WART_MAX_VERTS || n + 12 > WART_SLOT_CAP || n % 3 || (BATCH_TYPE(used) != 2 && BATCH_TYPE(used) != 3))
-        return 0;
+        return WartFlushNo(site, "not one triangle list of a plain size");
     v = (float *)BATCH_VERTS(used);
     colour = *(const DWORD *)(v + 4);
     for (i = 1; i < n; ++i)
-        if (*(const DWORD *)(v + i * 7 + 4) != colour) return 0;  // one colour (the grid's, the Load picture's)
-    if (!MwBatchExtent(v, n, 7, &e)) return 0;
+        if (*(const DWORD *)(v + i * 7 + 4) != colour) return WartFlushNo(site, "not one colour");  // one colour (the grid's, the Load picture's)
+    if (!MwBatchExtent(v, n, 7, &e)) return WartFlushNo(site, "no plain extent");
     {   // v3.63.1 WF363: the texture the game bound (keepTexture): picks the part of a record of several (only compared)
         void *bound = NULL;
         if (FAILED(((WartGetTex_t)VT(dev, WARTV_GETTEX))(dev, 0, &bound))) bound = NULL;
@@ -547,18 +838,18 @@ static int WartFlushArt(DWORD site, int *world, const MwFlushArgs *fa)
     return 1;
 }
 
-// SpriteDraw40, after BlackSides, for a MenuPillars picture. 1 = drawn with its Wide Art (*r = the draw's result).
-static int WartSpriteArt(void *obj, int type, DWORD site, int *r)
+// v3.66 WP366 (WA365): WartSpriteArt split into the plan (WartSpritePrep: the art found, the widened sprite planned, no
+// draw) and the draw (WartSpriteDraw), so the art is known BEFORE the black sides (WartPillarSprite).
+typedef struct { WartArt *a; WartOrig ori; void *tex; float y0, y1, nx0, nx1; int nu0, nu1; } WartSprPrep;
+
+// 1 = the picture has its Wide Art ready and the widened sprite is planned (p filled); 0 = black sides for it.
+static int WartSpritePrep(void *obj, int type, DWORD site, WartSprPrep *p)
 {
-    BYTE *o = (BYTE *)obj, save[0x74];
-    WartOrig ori;
-    WartArt *a;
-    void *tex, *dev = DEV, *stockTex;
+    const BYTE *o = (const BYTE *)obj;
     const char *why;
-    float sx, sy, x0, x1, y0, y1, scrL, scrR, unit, cw, nx0, nx1;
-    int u0, u1, nu0, nu1, plan;
-    WORD hdrW;
-    if (!WartWanted() || !g_spr40Tramp || !dev || !o || type != 2 || DrawingOffscreen()) return 0;
+    float sx, sy, x0, x1, scrL, scrR, unit, cw;
+    int u0, u1, plan;
+    if (!WartWanted() || !g_spr40Tramp || !DEV || !o || type != 2 || DrawingOffscreen()) return 0;
     // v3.63.1 WF363: +0x20 is the bank record the game binds (0x563960 -> 0x42ACD0), not a palette: required now (below)
     if (*(const float *)(o + 0x60) != 0.0f) return 0;  // rotated
     if (*(const DWORD *)(o + 0x50) != *(const DWORD *)(o + 0x54) || *(const DWORD *)(o + 0x58) != *(const DWORD *)(o + 0x5C))
@@ -567,9 +858,9 @@ static int WartSpriteArt(void *obj, int type, DWORD site, int *r)
     sy = *(const float *)(o + 0x68);
     if (!(sx > 0.0f) || !(sy > 0.0f)) return 0;
     x0 = *(const float *)(o + 0x30) - (float)*(const int *)(o + 0x6C) * sx;
-    y0 = *(const float *)(o + 0x34) - (float)*(const int *)(o + 0x70) * sy;
+    p->y0 = *(const float *)(o + 0x34) - (float)*(const int *)(o + 0x70) * sy;
     x1 = x0 + *(const float *)(o + 0x38) * sx;
-    y1 = y0 + *(const float *)(o + 0x3C) * sy;
+    p->y1 = p->y0 + *(const float *)(o + 0x3C) * sy;
     u0 = *(const int *)(o + 0x40);
     u1 = *(const int *)(o + 0x48);
     if (*(const int *)(o + 0x24) < 0) {  // v3.63.1 WF363: 0x42ACD0 does not clamp a negative part (another part's bytes)
@@ -580,46 +871,82 @@ static int WartSpriteArt(void *obj, int type, DWORD site, int *r)
         WartLineNone(site, *(const BYTE *const *)(o + 0x18), 0, "the sprite has no bank record (+0x20 is NULL)");
         return 0;
     }
-    if ((a = WartFind(*(const BYTE *const *)(o + 0x18), *(const BYTE *const *)(o + 0x20), *(const int *)(o + 0x24), NULL, site,
-                      &ori, &tex)) == NULL)  // v3.63.1 WF363: the sprite's record and part (+0x20 / +0x24)
+    if ((p->a = WartFind(*(const BYTE *const *)(o + 0x18), *(const BYTE *const *)(o + 0x20), *(const int *)(o + 0x24), NULL, site,
+                         &p->ori, &p->tex)) == NULL)  // v3.63.1 WF363: the sprite's record and part (+0x20 / +0x24)
         return 0;
     cw = *(volatile int *)0x137F980 ? 640.0f : CANVAS_W;
     WartScreen(cw, g_scale2d, *(int *)0x5D524C, &scrL, &scrR, &unit);
-    plan = WartSpritePlan(&a->m, x0, x1, u0, u1, scrL, scrR, unit, &nx0, &nx1, &nu0, &nu1, &why);
+    plan = WartSpritePlan(&p->a->m, x0, x1, u0, u1, scrL, scrR, unit, &p->nx0, &p->nx1, &p->nu0, &p->nu1, &why);
     if (plan <= 0) {
-        if (plan < 0) WartLineNone(site, ori.hdr, a->m.key, why);
+        if (plan < 0) WartLineNone(site, p->ori.hdr, p->a->m.key, why);
         return 0;
     }
+    return 1;
+}
+
+// The planned sprite drawn with its Wide Art. Always 1 (*r = the draw's result; 0 after a fault).
+static int WartSpriteDraw(void *obj, int type, DWORD site, const WartSprPrep *p, int *r)
+{
+    BYTE *o = (BYTE *)obj, save[0x74];
+    void *dev = DEV, *stockTex;
+    WORD hdrW;
     memcpy(save, o, sizeof save);
-    hdrW = *(const WORD *)ori.hdr;  // (WartOrigOf read it: a live header)
-    stockTex = *(void **)(ori.d3d + 0x1C);  // v3.63.1 WF363: ori.d3d is the record's part 0x42ACD0 binds for this sprite
+    hdrW = *(const WORD *)p->ori.hdr;  // (WartOrigOf read it: a live header)
+    stockTex = *(void **)(p->ori.d3d + 0x1C);  // v3.63.1 WF363: ori.d3d is the record's part 0x42ACD0 binds for this sprite
     __try {
-        *(float *)(o + 0x30) = nx0;
-        *(float *)(o + 0x34) = y0;
-        *(float *)(o + 0x38) = nx1 - nx0;
-        *(float *)(o + 0x3C) = y1 - y0;
-        *(int *)(o + 0x40) = nu0;
-        *(int *)(o + 0x48) = nu1;  // v0 / v1 stay (the wide texture has the original's rows)
+        *(float *)(o + 0x30) = p->nx0;
+        *(float *)(o + 0x34) = p->y0;
+        *(float *)(o + 0x38) = p->nx1 - p->nx0;
+        *(float *)(o + 0x3C) = p->y1 - p->y0;
+        *(int *)(o + 0x40) = p->nu0;
+        *(int *)(o + 0x48) = p->nu1;  // v0 / v1 stay (the wide texture has the original's rows)
         *(float *)(o + 0x64) = *(float *)(o + 0x68) = 1.0f;
         *(int *)(o + 0x6C) = *(int *)(o + 0x70) = 0;
-        *(WORD *)(BYTE *)ori.hdr = (WORD)a->texW;  // 0x42AE20: u is divided by the header's width
-        *(void **)(ori.d3d + 0x1C) = tex;  // v3.63.1 WF363: 0x42ACD0 (was: 0x42AAC0) binds it for this sprite
+        *(WORD *)(BYTE *)p->ori.hdr = (WORD)p->a->texW;  // 0x42AE20: u is divided by the header's width
+        *(void **)(p->ori.d3d + 0x1C) = p->tex;  // v3.63.1 WF363: 0x42ACD0 (was: 0x42AAC0) binds it for this sprite
         *r = g_spr40Tramp(o, type);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_mwDead = 2;
     }
-    *(void **)(ori.d3d + 0x1C) = stockTex;
-    *(WORD *)(BYTE *)ori.hdr = hdrW;
+    *(void **)(p->ori.d3d + 0x1C) = stockTex;
+    *(WORD *)(BYTE *)p->ori.hdr = hdrW;
     memcpy(o, save, sizeof save);
-    ((WartSetTex_t)VT(dev, WARTV_SETTEX))(dev, 0, stockTex);  // as after the stock draw: the original bound
+    if (dev) ((WartSetTex_t)VT(dev, WARTV_SETTEX))(dev, 0, stockTex);  // as after the stock draw: the original bound
     if (g_mwDead == 2) {
         WartFault(site);
         *r = 0;
         return 1;
     }
     g_wartArtFrame = g_wartFrame;
-    WartLineArt(site, a, 3);
+    WartLineArt(site, p->a, 3);
     return 1;
+}
+
+// v3.63's entry (BlackSides, then this): kept so a SpriteDraw40 without the v3.66 line still builds and works as v3.65.
+static int WartSpriteArt(void *obj, int type, DWORD site, int *r)
+{
+    WartSprPrep p;
+    return WartSpritePrep(obj, type, site, &p) && WartSpriteDraw(obj, type, site, &p, r);
+}
+
+// v3.66 WP366 (WA365): SpriteDraw40's whole SPR_PILLARS block (one call, placed by the cut-scenes worker who owns
+// SpriteDraw40): the art looked up first; black sides (v1.8 BlackSides) unless the art is ready and see-through (cordmz /
+// rinjin: the list AND their sides, WartMakeTexture); the art drawn; else MenuSides=Ambient's edge (MwSpriteSides).
+// 1 = drawn with its Wide Art (*r = the draw's result: SpriteDraw40 returns it); 0 = the game's own draw follows.
+static int WartPillarSprite(void *obj, int type, DWORD site, int *r)
+{
+    WartSprPrep p;
+    const int art = WartSpritePrep(obj, type, site, &p);
+    if (art && p.a->seeThrough) {
+        if (WartFirst(site | 0x20000000u, p.a->m.key))
+            Log("menus wide: %s (from %08lX) at %dx%d: Wide Art %016I64x (%s) has see-through sides: no black under them (the "
+                "scene shows beside the page as around it)", MwWhat(site), site, *(int *)0x5D524C, *(int *)0x5D5250, p.a->m.key,
+                p.a->m.name);
+    } else
+        BlackSides();  // v1.8
+    if (art) return WartSpriteDraw(obj, type, site, &p, r);
+    MwSpriteSides((const BYTE *)obj, site);  // v3.62 MN362: the ambient edge over the black
+    return 0;
 }
 
 // ---------------------------------------------------------------- the 4:3 clip
@@ -681,13 +1008,34 @@ static void WartClipOff(void)
 }
 
 // ---------------------------------------------------------------- frame end (FrameEndC): the clip's frame, idle textures
+// v3.66 WP366 (WA365): the pinned arts (title / option / save) are read as soon as the pack is scanned (one read at a
+// time, each frame end until all are read), never released for idling, and their read file is kept until drawn: the
+// first opening of the title / Options / Load Game and every reopening after 30 s show the art from the first frame.
+static void WartPinStep(void)
+{
+    int i;
+    if (!g_wartScanned || g_wartPackWhy || g_wartReading) return;
+    for (i = 0; i < g_wartN; ++i) {
+        WartArt *a = &g_wartArt[i];
+        if (a->pinned && a->file && a->state == WART_IDLE) {
+            if (WartStartRead(a)) LogV("wide art: %016I64x (%s) pinned: its file is read early", a->m.key, a->m.name);
+            return;
+        }
+    }
+}
+
 static void WartFrameEnd(void)
 {
     int i;
     ++g_wartFrame;
+    WartPinStep();  // v3.66 WP366 (a test of a few words until a pinned art is to be read)
     if (g_wartFrame & 63) return;
     for (i = 0; i < g_wartN; ++i) {
         WartArt *a = &g_wartArt[i];
+        if (a->pinned) {  // v3.66 WP366: kept loaded (and its read file kept until it is drawn)
+            if (a->state == WART_READY && DEV && a->dev != DEV) WartRelease(a);  // an older device's texture: read again (WartPinStep)
+            continue;
+        }
         if (a->state == WART_READY && GetTickCount() - a->lastUse > WART_IDLE_MS) {
             WartRelease(a);
             LogV("wide art: %016I64x (%s) not drawn for %u s: its texture is released (loaded again when needed)", a->m.key,

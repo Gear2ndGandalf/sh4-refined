@@ -87,12 +87,19 @@ static int FnLoadSheet(const char *stem, unsigned char **file, FnSheet *sheet)
     DWORD size, got = 0;
     const char *why;
     *file = NULL;
-    sprintf_s(path, sizeof path, "%sfonts\\%s.sh4font", g_dir, stem);  // g_dir ends with a backslash
+    // v3.66 PK366: the package's SH4Refined\fonts\ first, then the game folder's fonts\ (a v3.65 package, a user's own sheet)
+    sprintf_s(path, sizeof path, "%sSH4Refined\\fonts\\%s.sh4font", g_dir, stem);  // g_dir ends with a backslash
     f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (f == INVALID_HANDLE_VALUE) {
-        Log("font: [Textures] MenuFont %s: fonts\\%s.sh4font not found (error %lu): the stock font", g_fnIni, stem, GetLastError());
+        sprintf_s(path, sizeof path, "%sfonts\\%s.sh4font", g_dir, stem);
+        f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    }
+    if (f == INVALID_HANDLE_VALUE) {
+        Log("font: [Textures] MenuFont %s: %s.sh4font is in neither SH4Refined\\fonts\\ nor fonts\\ (error %lu): the stock font",
+            g_fnIni, stem, GetLastError());  // v3.66 PK366: both folders
         return 0;
     }
+    LogV("font: the sheet %s", path + strlen(g_dir));  // v3.66 PK366: which folder
     size = GetFileSize(f, NULL);
     if (size != (DWORD)FN_FILE_BYTES) {
         CloseHandle(f);

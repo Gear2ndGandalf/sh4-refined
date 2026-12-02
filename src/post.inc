@@ -831,7 +831,7 @@ static void PpCleanup(void)
     }
 }
 // One pass: the effects asked (each already checked), every state put back (PpCleanup). 1 = something was drawn.
-static int PpDraw(void *dev, int bloom, int grade, float lensS)
+static int PpDraw(void *dev, int bloom, int grade, float lensS, const PpBloomLook *bl)  // v3.66 WP366: + bl (the sky guard's look)
 {
     PpCtx *cx = &g_ppCtx;
     void *frame = NULL;
@@ -855,7 +855,7 @@ static int PpDraw(void *dev, int bloom, int grade, float lensS)
     if (bloom || grade) frame = PpFrame();
     if (frame && bloom) {
         cx->offRt = 1;  // from here a fault leaves a bloom target set: PpCleanup sets the back buffer again
-        chain = PpBloomChain(dev, frame, &kPpBloom[g_pp[PPE_BLOOM]], pl, cx->ds);
+        chain = PpBloomChain(dev, frame, bl, pl, cx->ds);  // v3.66 WP366: the guarded look (was kPpBloom[g_pp[PPE_BLOOM]])
         hr = ((PpSetRT_t)VT(dev, PPV_SETRT))(dev, cx->rt, cx->ds);  // the back buffer again (and the full viewport)
         ((Viewport_t)VT(dev, FXV_SETVP))(dev, &cx->full);
         if (SUCCEEDED(hr)) cx->offRt = 0;
@@ -881,7 +881,7 @@ static int PpDraw(void *dev, int bloom, int grade, float lensS)
         drew = 1;
     }
     if (chain) {  // the glow, screen-blended from the half size
-        const PpBloomLook *L = &kPpBloom[g_pp[PPE_BLOOM]];
+        const PpBloomLook *L = bl;  // v3.66 WP366: the guarded look's k (was kPpBloom[g_pp[PPE_BLOOM]])
         const PpStep *s = &pl->step[pl->nsteps - 1];
         FxBase(dev);
         ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 27 /*ALPHABLENDENABLE*/, 1);
@@ -930,6 +930,44 @@ static void PpNote(int e, int state, int f, int where)
         LogV("post effects: %s %s not drawn under the filter %s (%s)", kWhat[e], kPpName[e][g_pp[e]], kFxName[FX_FILTER][f],
              e == PPE_GRADE ? "it sets the colours itself" : e == PPE_BLOOM ? "it has its own light" : "Spirit Vision");
 }
+// ---------------------------------------------------------------- v3.66 WP366 (BL365): the bloom sky guard
+// post_sim.h PpSkyGuard over the fog's colour (gFog 0x12E7540: colour bytes +0..+2, on +0x10; decomp fog_55e330.c), the
+// sky eased per scene frame (PpSkyEase; the pause and the page preview of a paused scene use the value as it stands; the
+// page preview over a still picture keeps the plain look). Hidden [ScreenEffects] BloomSkyGuard=0: v3.65's bloom.
+static int g_ppSkyOn = 1;                    // [ScreenEffects] BloomSkyGuard (hidden; PpInstall)
+static float g_ppSky = -1.0f, g_ppSkyT = -1.0f;  // the eased sky (-1: none yet) and its last step's time (FxSecs)
+static DWORD g_ppSkyKey = 0xFFFFFFFFu;       // the room / level of the last guard line
+static volatile LONG g_ppSkyQ;
+static void PpSkyLook(int where, PpBloomLook *out)
+{
+    const PpBloomLook *L = &kPpBloom[g_pp[PPE_BLOOM]];
+    const volatile BYTE *fog = (const volatile BYTE *)0x12E7540;
+    const BYTE r = fog[0], g = fog[1], b = fog[2];
+    const int on = *(const volatile int *)(fog + 0x10) != 0;
+    const float target = PpSkyOf(r, g, b, on);
+    float sky;
+    *out = *L;
+    if (!g_ppSkyOn || (where == 0 && !g_fxPrevPause)) return;  // off, or the page preview over a still picture
+    if (where == 1) {  // the scene: one eased step a frame
+        const float now = FxSecs();
+        g_ppSky = PpSkyEase(g_ppSky, target, g_ppSkyT < 0.0f ? 1.0f : now - g_ppSkyT);
+        g_ppSkyT = now;
+    }
+    sky = g_ppSky >= 0.0f ? g_ppSky : target;
+    PpSkyGuard(L, sky, out);
+    if (where == 1 && target >= PP_SKY_MIN) {  // once per room and level while the guard acts
+        const DWORD key = (*(volatile DWORD *)0xFD5A90 & 0xFF) << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF) |
+                          (DWORD)g_pp[PPE_BLOOM] << 24;
+        if (key != g_ppSkyKey && LogQuota(&g_ppSkyQ, 300)) {
+            PpBloomLook t;
+            PpSkyGuard(L, target, &t);
+            LogV("post effects: bloom sky guard: room %lX:%lX fog (%u,%u,%u): bloom %s threshold %.2f -> %.2f, strength %.2f -> %.2f",
+                 (key >> 16) & 0xFF, key & 0xFFFF, r, g, b, kPpName[PPE_BLOOM][g_pp[PPE_BLOOM]], L->th, t.th, L->k, t.k);
+        }
+        g_ppSkyKey = key;
+    }
+}
+
 // where: 0 the page preview, 1 the scene, 3 the paused scene redrawn. 1 = something was drawn.
 static int PpPass(int where)
 {
@@ -937,6 +975,7 @@ static int PpPass(int where)
     const int f = PpFilterNow(), b = PpGet(PPE_BLOOM), g = PpGet(PPE_GRADE), l = PpGet(PPE_LENS);
     int doB, doG, k;
     float ls;
+    PpBloomLook bl;  // v3.66 WP366: the look drawn (the sky guard's)
     if (!g_ppOn || g_ppDead || (!b && !g && !l)) return 0;
     if (!dev || !*(void *volatile *)0x13DC3A0 || !FxOnBackBuffer(dev)) return 0;
     FxDeviceCheck(dev);
@@ -953,8 +992,10 @@ static int PpPass(int where)
     if (l && ls >= PP_LENS_MIN) PpNote(PPE_LENS, 1, f, where);
     else if (l && !PpWith(kPpLensWith, f)) PpNote(PPE_LENS, 2, f, where);
     if (!doB && !doG && ls < PP_LENS_MIN) return 0;
+    if (doB) PpSkyLook(where, &bl);  // v3.66 WP366
+    else bl = kPpBloom[g_pp[PPE_BLOOM]];
     __try {
-        return PpDraw(dev, doB, doG, ls);
+        return PpDraw(dev, doB, doG, ls, &bl);  // v3.66 WP366: + the guarded look
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         PpCleanup();  // v3.43 REV343 PP343-001: the render target, viewport, states and references put back first
         g_ppDead = 1;
@@ -1081,6 +1122,8 @@ static void PpInstall(void)
         Log("post effects: off ([ScreenEffects] PostEffects=0): no Bloom, Colour Grading or Otherworld Lens rows");
         return;
     }
+    g_ppSkyOn = GetPrivateProfileIntA("ScreenEffects", "BloomSkyGuard", 1, g_iniPath) != 0;  // v3.66 WP366 (hidden)
+    if (!g_ppSkyOn) Log("post effects: [ScreenEffects] BloomSkyGuard=0: bloom glows over bright skies as in v3.65");
     g_ppLensAlways = GetPrivateProfileIntA("ScreenEffects", "LensAlways", 0, g_iniPath) != 0;
     g_ppLensOw = GetPrivateProfileIntA("ScreenEffects", "LensOtherworld", 0, g_iniPath) != 0;
     for (k = 1; k < PPG_N; ++k) {  // every preset's constants inside ps.1.1's -1..1 (a test checks it too)

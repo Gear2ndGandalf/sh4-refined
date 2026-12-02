@@ -200,7 +200,7 @@ static void PerfMeasure(void)
         if (low > 0.0f && (g_perfSum.lowMin <= 0.0f || low < g_perfSum.lowMin)) g_perfSum.lowMin = low;
         PerfWinReset(&g_perfWin);
         g_perfWinT0 = now;
-        if ((++g_perfSum.shown & 7) == 0)  // trace (Level 3): every 4 s, about 0.1 MB an hour
+        if ((++g_perfSum.shown & 7) == 0 && LogDeep())  // trace (Level 3): every 4 s, about 0.1 MB an hour  // v3.66 PK366: Level 4 (deep)
             LogT("perf: %s | %s | %s | %s", g_perfLine[0], g_perfLine[1], g_perfLine[2], g_perfLine[3]);
     }
     if (PerfMs(now.QuadPart - g_perfSumT0.QuadPart) >= 300000.0f) PerfSummary("the last 5 minutes");

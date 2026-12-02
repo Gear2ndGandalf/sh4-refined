@@ -1,10 +1,12 @@
 THIRD-PARTY NOTICES - SH4 Refined (formerly SH4 Window Mod)
 
 SH4 Refined's own code and files are under the MIT License (LICENSE). The third-party parts below keep their own
-terms. In this repository the player files are in Install\ (winmm.dll, d3d9.dll, dgVoodoo.conf, dgVoodoo_variants\,
-fonts\); the font originals and their licences are in third_party\fonts\, dgVoodoo2's provenance in
-third_party\dgVoodoo2-2.87.6\SOURCE.txt. Silent Hill is a trademark of Konami; no game files are included except the
-Wide Art pack Install\SH4Refined\widescreen\ (38 of the game's full-screen pictures, widened).
+terms. In this repository the player files are in packaging\game\ (SH4Refined\fonts\, SH4Refined\dgVoodoo\,
+SH4Refined\preview\, SH4Refined\widescreen\) and packaging\renderer\ (d3d9.dll, dgVoodoo.conf); winmm.dll is in the
+release zip only (from v3.66.0). The font originals and their licences are in third_party\fonts\, dgVoodoo2's
+provenance in third_party\dgVoodoo2-2.87.6\SOURCE.txt. Silent Hill is a trademark of Konami; no game files are
+included except the Wide Art pack packaging\game\SH4Refined\widescreen\ (45 of the game's full-screen pictures,
+widened).
 
 The 4:3 menus in wide shapes (winmm.dll, "Menus43") are based on the Silent Hill 4
 part of ThirteenAG's WidescreenFixesPack
@@ -62,11 +64,11 @@ kept in third_party\fonts\<family>\. No Reserved Font Name is used. The sheets c
 
 dgVoodoo2 (the optional renderer; included in the player package since v3.44.0)
 -------------------------------------------------------------------------------
-d3d9.dll in the package's Install folder is dgVoodoo2 2.87.6 by Dege (https://github.com/dege-diosg/dgVoodoo2),
+d3d9.dll in the package's renderer folder is dgVoodoo2 2.87.6 by Dege (https://github.com/dege-diosg/dgVoodoo2),
 release 2.87.6, asset dgVoodoo2_87_6.zip (sha256 9afa493396feec7108f42a2d97661eef96bbaac5addf0dfb5cfbc3001cd76a0a):
 its file MS\x86\D3D9.dll, included unchanged (md5 caa75c55d9b3121d17433bd3b38c7bb2). dgVoodoo2 is Dege's freeware;
 all rights to it remain with its author. It is credited here with thanks; its newest version and its readme are at
-the address above. dgVoodoo.conf and the files in dgVoodoo_variants\ are dgVoodoo2 settings made for Silent Hill 4
+the address above. dgVoodoo.conf and the files in SH4Refined\dgVoodoo\ are dgVoodoo2 settings made for Silent Hill 4
 by SH4 Refined (from dgVoodoo2's own default configuration). SH4 Refined's Renderer row (Option 4) only switches
 between those settings files; it does not change dgVoodoo2.
 Redistribution: dgVoodoo2's general readme (http://dege.fw.hu/dgVoodoo2/ReadmeGeneral/, section 1 "Redistribution

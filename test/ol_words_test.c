@@ -68,7 +68,8 @@ static void TestLimits(void)
         CHECK(sentence ? w->s[0] == ' ' && w->s[1] != ' ' : w->s[0] != ' ', "%s: leading blank", w->name);
         CHECK(w->s[strlen(w->s) - 1] != ' ', "%s: trailing blank", w->name);
         CHECK(strstr(w->s + (sentence ? 1 : 0), "  ") == NULL, "%s: two blanks", w->name);
-        if (w->kind == 'D' || w->kind == 'S') CHECK(w->s[strlen(w->s) - 1] == '.', "%s: a description ends with a full stop", w->name);
+        if ((w->kind == 'D' || w->kind == 'S') && strcmp(w->name, "OLW_GAMEPLAY_ABOUT_D"))  // v3.66 PK366: About's line 1 ends with
+            CHECK(w->s[strlen(w->s) - 1] == '.', "%s: a description ends with a full stop", w->name);  // ':' (OLW_ABOUT_TESTERS follows)
         CHECK(strstr(w->s, "Option ") == NULL || !strcmp(w->name, "OLW_RESERVED"), "%s names \"Option N\" (PLAN section 3)", w->name);
         CHECK(strstr(w->s, "Next door") == NULL, "%s: \"Next door.\" is \"Next room.\" now", w->name);
     }

@@ -1,5 +1,5 @@
 # SH4 Graphics Plus: put the pinned dgVoodoo confs that SH4 Refined's "Renderer" row may choose into the game folder,
-# as <game>\dgVoodoo_variants\<name>.conf plus manifest.csv (name,file,md5,label). Refined copies one of them over
+# as <game>\SH4Refined\dgVoodoo\<name>.conf plus manifest.csv (name,file,md5,label). Refined copies one of them over
 # dgVoodoo.conf (rules: the manifest's own comment lines). Additive only: never touches d3d9.dll or dgVoodoo.conf,
 # never overwrites a file in the folder that is not ours. Game closed, SESSIONS_BOARD lock first. Usage:
 #   powershell -ExecutionPolicy Bypass -File install_variants_folder.ps1 [-Game "C:\Program Files (x86)\GOG Galaxy\Games\Silent Hill 4"] [-WhatIf]
@@ -21,7 +21,7 @@ $rows = Import-Csv (Join-Path $here 'variants\variants.csv')
 foreach ($n in $choices.Keys) { if (-not ($rows | Where-Object name -eq $n)) { throw "variant $n is not in variants.csv" } }
 if (-not (Test-Path (Join-Path $Game 'SILENT HILL 4.exe'))) { throw "no SILENT HILL 4.exe in $Game" }
 if (Get-Process -Name 'SILENT HILL 4' -ErrorAction SilentlyContinue) { throw 'close the game first' }
-$dir = Join-Path $Game 'dgVoodoo_variants'
+$dir = Join-Path $Game 'SH4Refined\dgVoodoo'
 # Check everything before changing anything.
 foreach ($n in $choices.Keys) {
     $row = $rows | Where-Object name -eq $n

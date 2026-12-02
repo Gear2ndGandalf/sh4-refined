@@ -1,0 +1,138 @@
+# Installing SH4 Refined
+
+You need **Silent Hill 4: The Room from GOG** (GOG v7, `SILENT HILL 4.exe` md5 `15a85581eca3d0664089c440b0acada1`).
+GOG Galaxy installs it to `C:\Program Files (x86)\GOG Galaxy\Games\Silent Hill 4` unless you chose another folder.
+
+Download `SH4Refined-v<version>.zip` from the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases)
+(from v3.66.0 the built `winmm.dll` is only there, not in the repository) and unpack the whole zip anywhere, for example
+your Downloads folder. Keep its folders together.
+
+## What is in the zip
+
+| File or folder | What it is |
+|---|---|
+| `README.txt` | the short install guide, with this version's `winmm.dll` md5 |
+| `Install-SH4Refined.cmd` / `.ps1` | the installer (double-click the `.cmd`; the `.ps1` does the work) |
+| `payload.manifest.csv`, `known_md5.csv` | the md5 of every file of the package, and of every file SH4 Refined shipped before (the installer checks both) |
+| `Game folder files\` | everything that goes into the Silent Hill 4 folder (table below) |
+| `Optional - Renderer (dgVoodoo2)\` | `d3d9.dll` and `dgVoodoo.conf`, the optional renderer (table below) |
+| `Docs\` | this file, `CHANGELOG.md`, `CREDITS.md`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` |
+
+`Game folder files\` (in the repository: `packaging\game\`, except `winmm.dll`):
+
+| File | What it is | Needed? |
+|---|---|---|
+| `winmm.dll` | SH4 Refined itself (its md5 is in `README.txt` and `payload.manifest.csv`) | yes |
+| `SH4Refined\fonts\` | the HD menu font sheets (EB Garamond, Cormorant Garamond, Crimson Text) and their OFL licences | for the Menu Font row |
+| `SH4Refined\preview\SH4Refined_preview_stock.dds` / `.heat` / `.spirit` / `.cold` | the picture behind the Effects pages (Effects > Preview Stock, and on the title menu): the author's own in-game screenshot (F7) of Eileen with a victim behind her, and its three layers: Thermal Vision's heat, Spirit Vision's glow and fires, and the picture without its ghost for Thermal Vision (`.cold`) | for the Effects preview |
+| `SH4Refined\widescreen\` | the Wide Art pack: `manifest.tsv` and one `.dds` per picture; 45 pictures (title, Options, Game Over, save, the Map, the Scrap Book tray, key and code pads, memos and more), widened so a wide screen shows more of it instead of black sides (Display > Wide Sides: Wide Art) | for Wide Art |
+| `SH4Refined\dgVoodoo\` | the settings the Renderer row switches between (Direct3D 11, Direct3D 11 16-bit, Direct3D 12, Stock) and `manifest.csv` with their md5s | with the renderer |
+
+`Optional - Renderer (dgVoodoo2)\` (in the repository: `packaging\renderer\`):
+
+| File | What it is |
+|---|---|
+| `d3d9.dll` | dgVoodoo2 2.87.6 by Dege, its `MS\x86\D3D9.dll`, unchanged (md5 `CAA75C55D9B3121D17433BD3B38C7BB2`) |
+| `dgVoodoo.conf` | dgVoodoo2 settings for SH4 ("Direct3D 11", the default) |
+
+**Not included, because they belong to the game:** GOG's `d3d8.dll` and `ori_d3d8.dll` (GOG's DirectX 8 wrapper),
+`dinput8.dll`, `dxcfg.exe` / `dxcfg.ini` and every other file of the game. Keep them as GOG installed them; SH4
+Refined and dgVoodoo2 work on top of them.
+
+## Install with the installer
+
+1. Close the game.
+2. Double-click `Install-SH4Refined.cmd` in the unpacked zip. It finds the game (GOG's entry in Windows, else the
+   default GOG folder, else it asks), checks `SILENT HILL 4.exe` and every file of the package, backs up every file it
+   replaces to `SH4Refined\original\<date-time>\` in the game folder, copies SH4 Refined in, reads every file back and
+   writes `SH4Refined\install.manifest.csv` (what it installed, replaced or kept). If anything fails it undoes its
+   copies. It never touches `save\`, `textures\` or your settings.
+3. Read what it prints at the end (any warning, and where your settings and log are), then press a key.
+4. Start the game. The rows are on six Options pages: Display, Controls, Interface, Sound, Effects and Gameplay (the
+   strip under the title names them; click one to go there). Blue rows with an arrow open a folder (for example
+   Effects > Shadows).
+
+Options, typed after the name in a command prompt (`Install-SH4Refined.cmd -WhatIf`):
+
+| Option | What it does |
+|---|---|
+| `-WhatIf` | shows what it would do and changes nothing (also with `-Uninstall`) |
+| `-NoRenderer` | leaves out the dgVoodoo2 renderer (`d3d9.dll`, `dgVoodoo.conf`, `SH4Refined\dgVoodoo\`); another mod's `d3d9.dll` stays |
+| `-GameDir "<folder>"` | the Silent Hill 4 folder, when it is not found by itself (no backslash at the end) |
+| `-Update` | replaces only missing files and SH4 Refined's own files (automatic when an earlier SH4 Refined is found) |
+| `-TidyOldLayout` | moves (never deletes) the old copies of SH4 Refined's files that v3.65.0 and older kept in the game folder (`fonts\`, `dgVoodoo_variants\`, `SH4Refined_preview_stock.*`) into `SH4Refined\original\<date-time>\root\`; without it you are asked (default: no) |
+| `-Uninstall` | removes SH4 Refined (see Uninstall) |
+
+Good to know:
+- **Updating:** unpack the new zip and run its `Install-SH4Refined.cmd`. A file is replaced only when it is missing or
+  is a file SH4 Refined shipped (its md5 is in `known_md5.csv`); anything else is left alone and reported.
+  `dgVoodoo.conf` is never replaced once it exists (it holds your Renderer choice).
+- **Another mod's `winmm.dll` or `d3d9.dll`** (ReShade, DXVK and the like) is backed up and replaced on a fresh
+  install, with a warning; `-Uninstall` puts it back. `-NoRenderer` keeps another `d3d9.dll`.
+- **"needs administrator rights":** the game folder is write-protected (for example under Program Files). Run the
+  `.cmd` from an administrator command prompt, or copy the files by hand. The installer never elevates itself.
+- **"SILENT HILL 4.exe has md5 ...":** SH4 Refined works only with the GOG version (v7) of the game.
+
+## Install by hand
+
+1. Close the game.
+2. Copy everything inside `Game folder files\` into the Silent Hill 4 folder (the folder with `SILENT HILL 4.exe`).
+   Say yes to replace.
+3. For the renderer, also copy `d3d9.dll` from `Optional - Renderer (dgVoodoo2)\`. Copy its `dgVoodoo.conf` only if
+   the game folder has none: if there is one already, keep yours (it holds your renderer choice). Without the renderer
+   (Steam Deck / Linux, an older graphics card, or your own dgVoodoo2 setup) leave both out.
+4. Start the game.
+
+Notes:
+- If you used **SH4Windowed.asi** (with Ultimate ASI Loader), remove `scripts\SH4Windowed.asi` first; SH4 Refined
+  does the same and stays inactive while that one is loaded. Its `scripts\SH4Windowed.ini` values are imported once.
+- With **Playable Eileen**, use plugin v0.82 or later (older versions have their own windowed mode, and SH4 Refined
+  then stays inactive). v1.24.0 or later follows Omni-Directional Movement; v1.26.1 or later reads
+  `SH4Refined\SH4Refined.ini` (older versions read the game folder's old copy, which is no longer updated).
+- V-Sync, anti-aliasing and anisotropic filtering are set in GOG's own tool (GOG Galaxy > Manage > DirectX Settings);
+  SH4 Refined does not change `dxcfg.ini`.
+- A Renderer change applies at the next game start. The row is greyed out when `d3d9.dll` or the variants are missing.
+
+## Files SH4 Refined writes
+
+From v3.66.0 SH4 Refined keeps its own files in `SH4Refined\` in the game folder:
+
+- `SH4Refined\SH4Refined.ini` (all settings), `SH4Refined\SH4Refined.log`, `SH4Refined.prev.log` and older session
+  logs in `SH4Refined\logs\`.
+- `SH4Refined\preview\`: `preview.dds` (the paused scene for the Effects pages, saved at the first pause in gameplay)
+  and `SH4Refined_preview_mine.dds` / `.heat` / `.spirit` / `.cold`, your own preview picture saved with F7 (Preview
+  Stock shows it; hold F7 2 s to go back to the shipped picture, which keeps your set as
+  `SH4Refined_preview_mine_old.*`). The game never writes the `SH4Refined_preview_stock` files, so an update never
+  replaces your picture.
+- `SH4Refined\SH4Refined.muted` (Background Mute) and `SH4Refined\diag\` (diagnostic files, only when asked for).
+- The Renderer row copies one file of `SH4Refined\dgVoodoo\` over `dgVoodoo.conf` (written as `dgVoodoo.conf.new`
+  first and checked); it never touches `d3d9.dll`.
+- Quick saves in `save\quick\` (`qs1.bin` .. `qs3.bin`); Save Banks 2 to 99 as `save\sh4_bankN.sav` (bank 1 is the
+  game's own `sh4.sav`); `save\SH4Refined_pins.dat`.
+- The installer writes `SH4Refined\install.manifest.csv` and its backups in `SH4Refined\original\`.
+
+**Coming from v3.65.0 or older:** the first start copies your `SH4Refined.ini` from the game folder into
+`SH4Refined\` once (checked byte for byte) and moves your logs, the mute marker and your F7 pictures there (never over
+a file of the same name, never deleting anything). The old `SH4Refined.ini` stays in the game folder for older
+versions but is no longer read: edit the one in `SH4Refined\`. If `SH4Refined\` cannot be written (a read-only game
+folder), everything stays in the game folder as before and the log says why. Going back to v3.65.0 or older: they
+read the game folder's old `SH4Refined.ini` (from before the update; newer changes are not in it).
+
+## Uninstall
+
+With the installer: close the game and run `Install-SH4Refined.cmd -Uninstall` from the unpacked zip
+(`-Uninstall -WhatIf` first shows what it would do). It sends the files it installed to the Recycle Bin (only those
+whose md5 still matches), puts back what it replaced (from `SH4Refined\original\`), leaves a `dgVoodoo.conf` that was
+there before, asks before removing your settings, logs, preview pictures and sound markers, and never touches `save\`.
+
+By hand, in this order:
+1. Close the game.
+2. Delete `winmm.dll` (and `d3d9.dll` and `dgVoodoo.conf` if you installed the renderer).
+3. Copy back what `SH4Refined\original\<date-time>\` holds (the files the installer replaced, such as another mod's
+   `winmm.dll` or `d3d9.dll`), if anything.
+4. Only then delete the `SH4Refined` folder (it holds your settings and logs too). From v3.65.0 or older there may also
+   be `fonts\`, `dgVoodoo_variants\`, `SH4Refined_preview_stock.*`, `SH4Refined.ini` and logs in the game folder.
+
+Your saves stay and load in the stock game. Two things to know: a Blood Colour other than Red / Green / Purple shows
+a wrong colour in the stock game until you set Blood Colour there again; saves in Save Banks 2 and up and the quick
+saves are only reachable with SH4 Refined.

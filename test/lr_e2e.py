@@ -7,6 +7,9 @@ it with two v3.39-style logs (SH4Refined.prev.log and SH4Refined.log), starts th
 both old logs kept under their start, each start adds the session before it, the oldest go past Keep=8, a file that
 is not Refined's stays, SH4Refined.prev.log is still the session before, the log has its "log: started" line. Then
 [Log] Keep=0: nothing in logs\ changes. Exit 0 when every check passed.
+v3.66 PK366: the seeds are a v3.65 game folder; the first start moves them into SH4Refined\ (the ini copied, the root one
+kept; the root logs\ archive into SH4Refined\logs\moved-from-root\, never pruned; the F7 set into SH4Refined\preview\;
+the files the rotation leaves alone stay in the root logs\), and the rotation then works in SH4Refined\logs\.
 """
 import os
 import re
@@ -49,6 +52,10 @@ def main(argv):
     shutil.copy(argv[0], os.path.join(WORK, 'winmm.dll'))
     with open(os.path.join(WORK, 'SH4Refined.ini'), 'w') as f:
         f.write('[Window]\r\nEnable=0\r\n')
+    root_ini = open(os.path.join(WORK, 'SH4Refined.ini'), 'rb').read()  # v3.66 PK366
+    for ext in ('.dds', '.heat', '.spirit'):  # v3.66 PK366: an F7 set (moves as a set)
+        with open(os.path.join(WORK, 'SH4Refined_preview_mine' + ext), 'w') as f:
+            f.write('mine' + ext)
     # two v3.39 sessions, as the user's game folder had them on 2026-11-22
     for name, first, mt in (('SH4Refined.prev.log', '07:21:43.000', (2026, 11, 22, 7, 24, 18)),
                             ('SH4Refined.log', '07:24:21.162', (2026, 11, 22, 7, 26, 5))):
@@ -57,48 +64,73 @@ def main(argv):
             f.write('%s SH4 Refined v3.39.0 loading (winmm.dll proxy, game base 00400000)\nbody of %s\n' % (first, name))
         t = time.mktime(mt + (0, 0, -1))
         os.utime(p, (t, t))
-    logs = os.path.join(WORK, 'logs')
-    os.makedirs(logs)
-    with open(os.path.join(logs, 'my notes.txt'), 'w') as f:
+    rootlogs = os.path.join(WORK, 'logs')  # v3.66 PK366: the v3.65 game folder's logs\ (the rotation's is SH4Refined\logs\)
+    os.makedirs(rootlogs)
+    with open(os.path.join(rootlogs, 'my notes.txt'), 'w') as f:
         f.write('not Refined\'s')
     fake = 'SH4Refined 2000-01-01 0000 v1.0.log'  # v3.40 REV340 (LG340-002): named like the oldest archive, not a log
-    with open(os.path.join(logs, fake), 'w') as f:
+    with open(os.path.join(rootlogs, fake), 'w') as f:
         f.write('my own notes under a name like Refined\'s')
+    old = 'SH4Refined 2026-11-01 0800 v3.38.0.log'  # v3.66 PK366: an archive of the root logs\ (older than every other)
+    with open(os.path.join(rootlogs, old), 'w', newline='\r\n') as f:
+        f.write('08:00:00.000 SH4 Refined v3.38.0 loading (winmm.dll proxy, game base 00400000)\nan archived session\n')
+    own_dir = os.path.join(WORK, 'SH4Refined')  # v3.66 PK366
+    logs = os.path.join(own_dir, 'logs')
     seen = []
     for i in range(10):
         r = subprocess.run([exe], cwd=WORK, capture_output=True, text=True, timeout=60)
         check(r.returncode == 0, 'start %d: the loader ran (%s)' % (i + 1, r.stdout.strip()))
-        names = [n for n in own(os.listdir(logs)) if n != fake]
+        names = [n for n in own(os.listdir(logs)) if n != fake] if os.path.isdir(logs) else []
         seen.append(names)
-        txt = open(os.path.join(WORK, 'SH4Refined.log'), encoding='utf-8', errors='replace').read()
+        txt = open(os.path.join(own_dir, 'SH4Refined.log'), encoding='utf-8', errors='replace').read()  # v3.66 PK366
         if i == 0:
-            print(''.join(l + '\n' for l in txt.splitlines() if l[13:].startswith('log: ')))
+            print(''.join(l + '\n' for l in txt.splitlines() if l[13:].startswith(('log: ', 'files: ', 'credits: '))))
+            # v3.66 PK366: the first start in SH4Refined\ (DESIGN r2 3.3)
+            check(b'Enable=0' in open(os.path.join(own_dir, 'SH4Refined.ini'), 'rb').read() and
+                  open(os.path.join(WORK, 'SH4Refined.ini'), 'rb').read() == root_ini and
+                  'SH4Refined.ini copied into SH4Refined\\ (checked byte for byte' in txt,
+                  'v3.66: the ini copied into SH4Refined\\ (its missing keys then added there), the root one untouched')
+            check(not [n for n in os.listdir(own_dir) if '.mig' in n or '.sh4r-copy-' in n or '.write_probe' in n],
+                  'v3.66: no temp or probe file left')  # (fix 2 PK366-001: the ini temp is now .sh4r-copy-<pid>.tmp)
+            check(os.path.exists(os.path.join(logs, 'moved-from-root', old)) and not os.path.exists(os.path.join(rootlogs, old)),
+                  'v3.66: the root logs\\ archive moved to SH4Refined\\logs\\moved-from-root\\')
+            check(os.path.exists(os.path.join(rootlogs, fake)) and os.path.exists(os.path.join(rootlogs, 'my notes.txt')),
+                  'v3.66: files that are not Refined\'s logs stay in the root logs\\')
+            check(all(os.path.exists(os.path.join(own_dir, 'preview', 'SH4Refined_preview_mine' + e)) and
+                      not os.path.exists(os.path.join(WORK, 'SH4Refined_preview_mine' + e)) for e in ('.dds', '.heat', '.spirit')),
+                  'v3.66: the F7 set moved into SH4Refined\\preview\\')
+            check(not os.path.exists(os.path.join(WORK, 'SH4Refined.log')) and not os.path.exists(os.path.join(WORK, 'SH4Refined.prev.log')),
+                  'v3.66: the root SH4Refined.log / .prev.log moved')
+            check(re.search(r"files: the mod's folder SH4Refined\\: settings .*SH4Refined\\SH4Refined\.ini, log .*SH4Refined\\SH4Refined\.log", txt)
+                  is not None and 'files: first start in SH4Refined\\: ' in txt and 'credits: SH4 Refined v' in txt,
+                  'v3.66: the files / first start / credits lines')
+            check(re.search(r'^\S+ ANOMALY: files: ', txt, re.M) is None, 'v3.66: no "ANOMALY: files:" line (the own layout)')
             check('SH4Refined 2026-11-22 0721 v3.39.0.log' in names and 'SH4Refined 2026-11-22 0724 v3.39.0.log' in names,
                   'start 1: both v3.39 logs kept under their start (%s)' % names)
             check(re.search(r'^\S+ log: started \d{4}-\d\d-\d\d \d\d:\d\d:\d\d \(local time\)$', txt, re.M) is not None,
                   'start 1: the new log has its "log: started" line')
             check(re.search(r'log: session logs: the last 8 in logs\\ .*2 copied in, 0 older deleted', txt) is not None,
                   'start 1: the rotation line says 2 copied in')
-            prev = open(os.path.join(WORK, 'SH4Refined.prev.log'), encoding='utf-8').read()
+            prev = open(os.path.join(own_dir, 'SH4Refined.prev.log'), encoding='utf-8').read()  # v3.66 PK366
             check('body of SH4Refined.log' in prev, 'start 1: SH4Refined.prev.log is the session before (as up to v3.39)')
         time.sleep(61 if i in (2,) else 1.1)  # one gap of a minute: the rest share minutes (the " #2" names)
     final = seen[-1]
     check(len(final) == 8, 'after 10 starts: 8 of Refined\'s logs in logs\\ (%d: %s)' % (len(final), final))
     check('SH4Refined 2026-11-22 0721 v3.39.0.log' not in final, 'the oldest (07:21 v3.39) went past Keep=8')
     check(any(' #2.log' in n for n in final), 'two sessions in the same minute: a " #2" name')
-    check(os.path.exists(os.path.join(logs, 'my notes.txt')), 'a file that is not Refined\'s stays')
-    txt = open(os.path.join(WORK, 'SH4Refined.log'), encoding='utf-8', errors='replace').read()
-    check(os.path.exists(os.path.join(logs, fake)) and 'not starting like one, left alone: ' + fake in txt,
-          'v3.40 REV340: a file only named like the oldest archive stays past Keep and is named in the log')
+    check(os.path.exists(os.path.join(rootlogs, 'my notes.txt')), 'a file that is not Refined\'s stays')  # v3.66 PK366: root logs\\
+    txt = open(os.path.join(own_dir, 'SH4Refined.log'), encoding='utf-8', errors='replace').read()  # v3.66 PK366
+    check(os.path.exists(os.path.join(rootlogs, fake)), 'v3.40 REV340: a file only named like the oldest archive stays')  # v3.66 PK366: in the root logs\\
+    check(os.path.exists(os.path.join(logs, 'moved-from-root', old)), 'v3.66: the moved archive outlives 10 starts (never pruned)')
     check(all(len(seen[k]) == min(8, 2 + k) for k in range(10)), 'each start adds the session before it (%s)' %
           [len(s) for s in seen])
     # Keep=0: as up to v3.39, logs\ left as it is
-    with open(os.path.join(WORK, 'SH4Refined.ini'), 'a') as f:
+    with open(os.path.join(own_dir, 'SH4Refined.ini'), 'a') as f:  # v3.66 PK366: the one read
         f.write('[Log]\r\nKeep=0\r\n')
     before = sorted(os.listdir(logs))
     r = subprocess.run([exe], cwd=WORK, capture_output=True, text=True, timeout=60)
     check(sorted(os.listdir(logs)) == before, '[Log] Keep=0: logs\\ unchanged')
-    txt = open(os.path.join(WORK, 'SH4Refined.log'), encoding='utf-8', errors='replace').read()
+    txt = open(os.path.join(own_dir, 'SH4Refined.log'), encoding='utf-8', errors='replace').read()  # v3.66 PK366
     check('only SH4Refined.log and SH4Refined.prev.log' in txt and '(hidden key)' in txt, 'Keep=0: the log says so; the key is '
           'listed as a hidden key')
     print('%d failure(s)' % len(FAILS))

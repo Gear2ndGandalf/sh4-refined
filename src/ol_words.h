@@ -59,6 +59,8 @@
 #define OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS        "No Bars: the game's own framing, enlarged."  /* Display / Cut-scene View / No Bars */
 #define OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS      "Black Bars"  /* Display / Cut-scene View */
 #define OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS     "Black Bars: a wider view of the scene."  /* Display / Cut-scene View / Black Bars */
+#define OLW_DISPLAY_CUT_SCENE_VIEW_V_FULL_WIDTH      "Full Width"  /* Display / Cut-scene View */
+#define OLW_DISPLAY_CUT_SCENE_VIEW_VD_FULL_WIDTH     "Full Width: fills the width; top and bottom are cut."  /* Display / Cut-scene View / Full Width */
 #define OLW_DISPLAY_MENU_SIDES_L                     "Menu Sides"  /* Display / Menu Sides */
 #define OLW_DISPLAY_MENU_SIDES_D                     "What fills the sides of menus and pictures."  /* Display / Menu Sides */
 #define OLW_DISPLAY_MENU_SIDES_V_WIDE_ART            "Wide Art"  /* Display / Menu Sides */
@@ -135,6 +137,12 @@
 #define OLW_CONTROLS_CAMERA_D                        "The shoulder camera and its steering."  /* Controls / Camera */
 #define OLW_CONTROLS_ROOM_302_L                      "Room 302"  /* Controls / Room 302 */
 #define OLW_CONTROLS_ROOM_302_D                      "First-person look and walk in Room 302."  /* Controls / Room 302 */
+#define OLW_CONTROLS_MAP_SHORTCUT_L                  "Map Shortcut"  /* Controls / Map Shortcut */
+#define OLW_CONTROLS_MAP_SHORTCUT_D                  "Scrap Book button on the Map opens the Scrap Book."  /* Controls / Map Shortcut */
+#define OLW_CONTROLS_MAP_SHORTCUT_V_OFF              "Off"  /* Controls / Map Shortcut */
+#define OLW_CONTROLS_MAP_SHORTCUT_VD_OFF             "Off: no shortcut, as in the game."  /* Controls / Map Shortcut / Off */
+#define OLW_CONTROLS_MAP_SHORTCUT_V_ON               "On"  /* Controls / Map Shortcut */
+#define OLW_CONTROLS_MAP_SHORTCUT_VD_ON              "On: Scrap Book button opens it, Map goes back."  /* Controls / Map Shortcut / On */
 #define OLW_CAMERA_CAMERA_MODE_L                     "Camera Mode"  /* Controls > Camera / Camera Mode */
 #define OLW_CAMERA_CAMERA_MODE_D                     "The game's cameras, or one over the shoulder."  /* Controls > Camera / Camera Mode */
 #define OLW_CAMERA_CAMERA_MODE_V_GAME                "Game"  /* Controls > Camera / Camera Mode */
@@ -701,6 +709,8 @@
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN             "Cyan"  /* Gameplay / Blood Colour */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE            "White"  /* Gameplay / Blood Colour */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK            "Black"  /* Gameplay / Blood Colour */
+#define OLW_GAMEPLAY_ABOUT_L                         "About"  /* Gameplay / About */
+#define OLW_GAMEPLAY_ABOUT_D                         "SH4 Refined v3.66.0. Thanks to the QA testers:"  /* Gameplay / About */
 #define OLW_PLAYER_MOVE_SPEED_L                      "Move Speed"  /* Gameplay > Player / Move Speed */
 #define OLW_PLAYER_MOVE_SPEED_D                      "How fast you walk and run."  /* Gameplay > Player / Move Speed */
 #define OLW_PLAYER_MOVE_SPEED_V_NORMAL               "Normal"  /* Gameplay > Player / Move Speed */
@@ -1623,6 +1633,7 @@
 #define OLW_WTW_NO_ROOM                              "Not placed anywhere yet."  /* v3.65 */
 #define OLW_WTW_WORLD                                "Same World: not in this world."  /* v3.65 */
 #define OLW_WTW_NOT_LOADED                           "Cannot drop in this world."  /* v3.65 */
+#define OLW_ABOUT_TESTERS                            "Perfect End Strange, Lexzeyfer, Prime, EliParker28."  /* v3.66 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -1680,6 +1691,8 @@
     X('D', OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS") \
     X('V', OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS") \
     X('D', OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS") \
+    X('V', OLW_DISPLAY_CUT_SCENE_VIEW_V_FULL_WIDTH, "OLW_DISPLAY_CUT_SCENE_VIEW_V_FULL_WIDTH") \
+    X('D', OLW_DISPLAY_CUT_SCENE_VIEW_VD_FULL_WIDTH, "OLW_DISPLAY_CUT_SCENE_VIEW_VD_FULL_WIDTH") \
     X('L', OLW_DISPLAY_MENU_SIDES_L, "OLW_DISPLAY_MENU_SIDES_L") \
     X('D', OLW_DISPLAY_MENU_SIDES_D, "OLW_DISPLAY_MENU_SIDES_D") \
     X('V', OLW_DISPLAY_MENU_SIDES_V_WIDE_ART, "OLW_DISPLAY_MENU_SIDES_V_WIDE_ART") \
@@ -1756,6 +1769,12 @@
     X('D', OLW_CONTROLS_CAMERA_D, "OLW_CONTROLS_CAMERA_D") \
     X('L', OLW_CONTROLS_ROOM_302_L, "OLW_CONTROLS_ROOM_302_L") \
     X('D', OLW_CONTROLS_ROOM_302_D, "OLW_CONTROLS_ROOM_302_D") \
+    X('L', OLW_CONTROLS_MAP_SHORTCUT_L, "OLW_CONTROLS_MAP_SHORTCUT_L") \
+    X('D', OLW_CONTROLS_MAP_SHORTCUT_D, "OLW_CONTROLS_MAP_SHORTCUT_D") \
+    X('V', OLW_CONTROLS_MAP_SHORTCUT_V_OFF, "OLW_CONTROLS_MAP_SHORTCUT_V_OFF") \
+    X('D', OLW_CONTROLS_MAP_SHORTCUT_VD_OFF, "OLW_CONTROLS_MAP_SHORTCUT_VD_OFF") \
+    X('V', OLW_CONTROLS_MAP_SHORTCUT_V_ON, "OLW_CONTROLS_MAP_SHORTCUT_V_ON") \
+    X('D', OLW_CONTROLS_MAP_SHORTCUT_VD_ON, "OLW_CONTROLS_MAP_SHORTCUT_VD_ON") \
     X('L', OLW_CAMERA_CAMERA_MODE_L, "OLW_CAMERA_CAMERA_MODE_L") \
     X('D', OLW_CAMERA_CAMERA_MODE_D, "OLW_CAMERA_CAMERA_MODE_D") \
     X('V', OLW_CAMERA_CAMERA_MODE_V_GAME, "OLW_CAMERA_CAMERA_MODE_V_GAME") \
@@ -2322,6 +2341,8 @@
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN, "OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE, "OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK, "OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK") \
+    X('L', OLW_GAMEPLAY_ABOUT_L, "OLW_GAMEPLAY_ABOUT_L") \
+    X('D', OLW_GAMEPLAY_ABOUT_D, "OLW_GAMEPLAY_ABOUT_D") \
     X('L', OLW_PLAYER_MOVE_SPEED_L, "OLW_PLAYER_MOVE_SPEED_L") \
     X('D', OLW_PLAYER_MOVE_SPEED_D, "OLW_PLAYER_MOVE_SPEED_D") \
     X('V', OLW_PLAYER_MOVE_SPEED_V_NORMAL, "OLW_PLAYER_MOVE_SPEED_V_NORMAL") \
@@ -3244,12 +3265,13 @@
     X('D', OLW_WTW_NO_ROOM, "OLW_WTW_NO_ROOM") \
     X('D', OLW_WTW_WORLD, "OLW_WTW_WORLD") \
     X('D', OLW_WTW_NOT_LOADED, "OLW_WTW_NOT_LOADED") \
+    X('D', OLW_ABOUT_TESTERS, "OLW_ABOUT_TESTERS") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
 enum {
     OLM_DISPLAY_MONITOR,  /* Display > Monitor: [Window] Monitor / MonitorName / MonitorPath; cfg+0x23 */
-    OLM_DISPLAY_CUT_SCENE_VIEW,  /* Display > Cut-scene View: [Window] CutsceneView (Vanilla or Wide; also 1 / 0) */
+    OLM_DISPLAY_CUT_SCENE_VIEW,  /* Display > Cut-scene View: [Window] CutsceneView (Vanilla, Wide or FullWidth; also 1 / 0) */
     OLM_DISPLAY_MENU_SIDES,  /* Display > Menu Sides: [Window] MenuSides (WideArt, default, Black, or the hidden Ambient; also 1 / 0; v3.62's Ambient default moves to WideArt once, marker [Window] WideSidesV=363; hidden [Window] WideArtFolder, WideArtClip). [Window] CutsceneSides is read on its own: Black, or the hidden Ambient */
     OLM_CONTROLS_DEFAULT_SPEED,  /* Controls > Default Speed: cfg+0x18 */
     OLM_CAMERA_CAMERA_MODE,  /* Controls > Camera > Camera Mode: [Camera] Enable */
@@ -3352,6 +3374,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("controls", "Room 302 FOV", 'v', "") \
     X("controls", "Camera", 'f', "camera") \
     X("controls", "Room 302", 'f', "room302") \
+    X("controls", "Map Shortcut", 'v', "") \
     X("camera", "Camera Mode", 'v', "") \
     X("camera", "Distance", 'v', "") \
     X("camera", "Side", 'v', "") \
@@ -3436,6 +3459,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("gameplay", "Powers", 'f', "powers") \
     X("gameplay", "Randomizer", 'f', "rando") \
     X("gameplay", "Blood Colour", 'v', "") \
+    X("gameplay", "About", 'a', "") \
     X("player", "Move Speed", 'v', "") \
     X("player", "Regeneration", 'v', "") \
     X("player", "Grab Escape", 'v', "") \
@@ -3605,6 +3629,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_180, OLW_DISPLAY_FRAME_RATE_VD_180) \
     X("display", "Cut-scene View", OLW_DISPLAY_CUT_SCENE_VIEW_D, OLW_DISPLAY_CUT_SCENE_VIEW_V_NO_BARS, OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS) \
     X("display", "Cut-scene View", OLW_DISPLAY_CUT_SCENE_VIEW_D, OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS, OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS) \
+    X("display", "Cut-scene View", OLW_DISPLAY_CUT_SCENE_VIEW_D, OLW_DISPLAY_CUT_SCENE_VIEW_V_FULL_WIDTH, OLW_DISPLAY_CUT_SCENE_VIEW_VD_FULL_WIDTH) \
     X("display", "Menu Sides", OLW_DISPLAY_MENU_SIDES_D, OLW_DISPLAY_MENU_SIDES_V_WIDE_ART, OLW_DISPLAY_MENU_SIDES_VD_WIDE_ART) \
     X("display", "Menu Sides", OLW_DISPLAY_MENU_SIDES_D, OLW_DISPLAY_MENU_SIDES_V_BLACK, OLW_DISPLAY_MENU_SIDES_VD_BLACK) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_DIRECT3D_11, OLW_DISPLAY_RENDERER_VD_DIRECT3D_11) \
@@ -3622,6 +3647,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("controls", "Analog Movement", OLW_CONTROLS_ANALOG_MOVEMENT_D, OLW_CONTROLS_ANALOG_MOVEMENT_V_ON, OLW_CONTROLS_ANALOG_MOVEMENT_VD_ON) \
     X("controls", "World FOV", OLW_CONTROLS_WORLD_FOV_D, OLW_CONTROLS_WORLD_FOV_V_DEFAULT, OLW_CONTROLS_WORLD_FOV_VD_DEFAULT) \
     X("controls", "Room 302 FOV", OLW_CONTROLS_ROOM_302_FOV_D, OLW_CONTROLS_ROOM_302_FOV_V_DEFAULT, OLW_CONTROLS_ROOM_302_FOV_VD_DEFAULT) \
+    X("controls", "Map Shortcut", OLW_CONTROLS_MAP_SHORTCUT_D, OLW_CONTROLS_MAP_SHORTCUT_V_OFF, OLW_CONTROLS_MAP_SHORTCUT_VD_OFF) \
+    X("controls", "Map Shortcut", OLW_CONTROLS_MAP_SHORTCUT_D, OLW_CONTROLS_MAP_SHORTCUT_V_ON, OLW_CONTROLS_MAP_SHORTCUT_VD_ON) \
     X("camera", "Camera Mode", OLW_CAMERA_CAMERA_MODE_D, OLW_CAMERA_CAMERA_MODE_V_GAME, OLW_CAMERA_CAMERA_MODE_VD_GAME) \
     X("camera", "Camera Mode", OLW_CAMERA_CAMERA_MODE_D, OLW_CAMERA_CAMERA_MODE_V_SHOULDER, OLW_CAMERA_CAMERA_MODE_VD_SHOULDER) \
     X("camera", "Fixed Angles", OLW_CAMERA_FIXED_ANGLES_D, OLW_CAMERA_FIXED_ANGLES_V_OFF, OLW_CAMERA_FIXED_ANGLES_VD_OFF) \
@@ -4118,6 +4145,7 @@ static const OlMapEntry kOlMap[] = {
     { OLM_DISPLAY_MONITOR, "Display 5", "Fifth" },
     { OLM_DISPLAY_CUT_SCENE_VIEW, "Vanilla", "No Bars" },
     { OLM_DISPLAY_CUT_SCENE_VIEW, "Wide", "Black Bars" },
+    { OLM_DISPLAY_CUT_SCENE_VIEW, "FullWidth", "Full Width" },
     { OLM_DISPLAY_MENU_SIDES, "WideArt", "Wide Art" },
     { OLM_CONTROLS_DEFAULT_SPEED, "0", "Walk" },
     { OLM_CONTROLS_DEFAULT_SPEED, "1", "Run" },

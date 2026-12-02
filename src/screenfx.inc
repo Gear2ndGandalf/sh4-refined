@@ -6317,7 +6317,10 @@ static void ScreenFxInstall(void)
         IniStr("ScreenEffects", "PreviewImage", pbuf, sizeof pbuf);
         if (!pbuf[0]) strcpy_s(pbuf, sizeof pbuf, "preview.dds");
         if (pbuf[1] == ':' || (pbuf[0] == '\\' && pbuf[1] == '\\')) strcpy_s(g_fxPrevPath, sizeof g_fxPrevPath, pbuf);
-        else if (_snprintf_s(g_fxPrevPath, sizeof g_fxPrevPath, _TRUNCATE, "%s%s%s", g_dir,
+        else if (!strchr(pbuf, '\\') && !strchr(pbuf, '/')) {  // v3.66 PK366: a bare name: SH4Refined\preview\ (else where it is)
+            OwnPreviewFile(g_fxPrevPath, sizeof g_fxPrevPath, pbuf);
+            if (!g_fxPrevPath[0]) Log("screen effects: [ScreenEffects] PreviewImage path too long: no preview picture");
+        } else if (_snprintf_s(g_fxPrevPath, sizeof g_fxPrevPath, _TRUNCATE, "%s%s%s", g_dir,
                              g_dir[0] && g_dir[strlen(g_dir) - 1] == '\\' ? "" : "\\", pbuf) < 0) {
             g_fxPrevPath[0] = 0;
             Log("screen effects: [ScreenEffects] PreviewImage path too long: no preview picture");

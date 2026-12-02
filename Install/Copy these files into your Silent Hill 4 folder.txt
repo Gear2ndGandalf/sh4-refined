@@ -1,8 +1,0 @@
-Copy everything in this folder into your Silent Hill 4 folder, the one that holds SILENT HILL 4.exe.
-Say yes to replace.
-- winmm.dll, the fonts folder, the four SH4Refined_preview_stock files (.dds, .heat, .spirit, .cold: the Effects
-  pages' picture and its Thermal / Spirit Vision layers) and the SH4Refined\widescreen folder (the Wide Art pack):
-  SH4 Refined.
-- d3d9.dll, dgVoodoo.conf and the dgVoodoo_variants folder: the optional dgVoodoo2 renderer by Dege.
-  Leave these three out to play without it, or if you already use your own dgVoodoo2.
-See ..\INSTALL.md.

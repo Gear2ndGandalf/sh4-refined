@@ -80,6 +80,85 @@ static int VwPillarQuads(int w, int h, int left, int right, float q[2][4])
     return n;
 }
 
+// ---------------------------------------------------------------- v3.66 WP366 (PP365): the Water Prison peep's round hole
+// The peep (EventWaterPrisonPeepDraw 0x4E8950) draws one mask sprite of the 512x448 canvas (mz_peep.bin: black, alpha
+// 255 on its borders, a round soft hole; its opaque border is 31 of 256 texels deep on every side) of 760 x 762 canvas
+// units, centred on the projected look target. Under the interface set (S = 3w / 4h, the canvas on pixel edges after
+// VwAlignNdc) canvas x maps to the pixel edge w / 2 + (x - 256) w / (512 S), canvas y to y h / 448. v3.41 .. v3.65 cleared
+// everything beyond the 4:3 box (BlackSides), which cut the round hole with two straight edges in wide shapes. Now the
+// black goes only where the sprite is not: up to four rects (left, right, top, bottom; pixel-edge space, half-open, each
+// one pixel past its screen edges like VwPillarQuads), each running VW_MASK_OVER_PX into the sprite's opaque border so no
+// backend edge offset below a pixel opens a line between them. off = the canvas edges' offset in pixels (0 with
+// PixelAlign2D, 0.5 without: the game's own mapping puts the canvas edge on pixel centres).
+#define VW_MASK_OVER_PX 2
+#define VW_MASK_BORDER (31.0 / 256.0)  // the mask's opaque border: 31 of its 256 texels on every side (alpha 255)
+typedef struct { int x0, y0, x1, y1; } VwIRect;
+
+// The sprite's extent in pixel-edge space (px = x0, x1, y0, y1). 0 = implausible numbers (NaN, empty, huge, S < 1).
+static int VwMaskSpan(int w, int h, float S, float off, float sx0, float sx1, float sy0, float sy1, double px[4])
+{
+    double kx, ky;
+    if (w <= 0 || h <= 0 || !(S >= 0.999f && S < 16.0f) || !(off >= -1.0f && off <= 1.0f)) return 0;
+    if (!(sx0 > -1.0e5f && sx1 < 1.0e5f && sy0 > -1.0e5f && sy1 < 1.0e5f)) return 0;  // (false for NaN too)
+    if (!(sx1 - sx0 > 1.0f) || !(sy1 - sy0 > 1.0f)) return 0;
+    kx = (double)w / (512.0 * (double)S);
+    ky = (double)h / 448.0;
+    px[0] = (double)w * 0.5 + ((double)sx0 - 256.0) * kx + off;
+    px[1] = (double)w * 0.5 + ((double)sx1 - 256.0) * kx + off;
+    px[2] = (double)sy0 * ky + off;
+    px[3] = (double)sy1 * ky + off;
+    return 1;
+}
+
+static int VwFloorI(double v) { int i = (int)v; return (double)i > v ? i - 1 : i; }
+static int VwCeilI(double v) { int i = (int)v; return (double)i < v ? i + 1 : i; }
+
+// The black rects beside the mask sprite (canvas extent sx0..sx1 x sy0..sy1) on a w x h target: out[0..n) in the order
+// left, right, top, bottom (only those that reach the screen). Returns n (0 = the sprite covers the whole screen), or -1
+// for implausible numbers or a sprite that misses the screen (the caller keeps BlackSides).
+static int VwMaskRects(int w, int h, float S, float off, float sx0, float sx1, float sy0, float sy1, VwIRect out[4])
+{
+    double p[4];
+    int n = 0, bL, aR, bT, aB;
+    if (!VwMaskSpan(w, h, S, off, sx0, sx1, sy0, sy1, p)) return -1;
+    if (p[1] <= 0.0 || p[0] >= (double)w || p[3] <= 0.0 || p[2] >= (double)h) return -1;  // nothing of the mask on screen
+    bL = VwCeilI(p[0] + VW_MASK_OVER_PX);
+    aR = VwFloorI(p[1] - VW_MASK_OVER_PX);
+    bT = VwCeilI(p[2] + VW_MASK_OVER_PX);
+    aB = VwFloorI(p[3] - VW_MASK_OVER_PX);
+    if (bL > 0) {
+        out[n].x0 = -1, out[n].y0 = -1, out[n].x1 = bL < w + 1 ? bL : w + 1, out[n].y1 = h + 1;
+        ++n;
+    }
+    if (aR < w) {
+        out[n].x0 = aR > -1 ? aR : -1, out[n].y0 = -1, out[n].x1 = w + 1, out[n].y1 = h + 1;
+        ++n;
+    }
+    if (bT > 0) {
+        out[n].x0 = -1, out[n].y0 = -1, out[n].x1 = w + 1, out[n].y1 = bT < h + 1 ? bT : h + 1;
+        ++n;
+    }
+    if (aB < h) {
+        out[n].x0 = -1, out[n].y0 = aB > -1 ? aB : -1, out[n].x1 = w + 1, out[n].y1 = h + 1;
+        ++n;
+    }
+    return n;
+}
+
+// The widths of the black for the log: left / right / top / bottom pixels of the screen it covers (0 = none).
+static void VwMaskWidths(int w, int h, const VwIRect *r, int n, int *l, int *rt, int *t, int *b)
+{
+    int i;
+    *l = *rt = *t = *b = 0;
+    for (i = 0; i < n; ++i) {
+        if (r[i].x0 <= -1 && r[i].x1 < w + 1) *l = r[i].x1 > 0 ? r[i].x1 : 0;
+        else if (r[i].x1 >= w + 1 && r[i].x0 > -1) *rt = r[i].x0 < w ? w - r[i].x0 : 0;
+        else if (r[i].y0 <= -1 && r[i].y1 < h + 1) *t = r[i].y1 > 0 ? r[i].y1 : 0;
+        else if (r[i].y1 >= h + 1 && r[i].y0 > -1) *b = r[i].y0 < h ? h - r[i].y0 : 0;
+        else *l = *rt = w;  // a rect over the whole screen
+    }
+}
+
 // ---------------------------------------------------------------- Borderless: what covers the game's edges
 // A window above the game whose rectangle meets the game window only in a thin strip along one of its edges (at most
 // maxThick px): Windows draws that strip over the game picture (another program's window edge on the neighbouring

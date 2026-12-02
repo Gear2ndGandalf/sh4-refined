@@ -4,16 +4,22 @@
 //   call (start and duration, relative to the tick start), the next tick, and the DWM refresh interval each picture
 //   was handed over in (two pictures in one interval = only the second one is seen).
 // * InterpDiag=2: only the frame dumps (no pacing file).
-// * Frame dump: Ctrl+F12 (the next 2 recorded frames), or create the file SH4Refined_dump.flag next to the dll; the next recorded frame is written to
+// * Frame dump: Ctrl+F12 (the next 2 recorded frames), or create the file SH4Refined_dump.flag next to the dll (the game
+//   folder) or in the diagnostic folder (v3.66: SH4Refined\diag\); the next recorded frame is written to
 //   SH4Refined_frame_<n>.txt (every draw with its game call sites, shader, texture, vertex data sample and how each
 //   vertex-shader constant upload before it was paired: S same, M blended, R kept new (jump), N no partner), then the
-//   flag is deleted.
+//   flag is deleted (each one found, if both are there: one dump).
+// * v3.66 PK366-001 (Codex pass 1): every output (the pacing file, the frame dumps) goes to the diagnostic folder
+//   (g_diagDir, sh4windowmod.c: SH4Refined\diag\); the flag is still looked for next to the dll, as this comment always
+//   said, and in g_diagDir too (v3.66.0's merge looked only in g_diagDir, so a flag made as documented was never seen).
 #include <intrin.h>
 #include <stdio.h>
+#include <errno.h>  // v3.66 PK366: the failure lines
 #pragma intrinsic(_AddressOfReturnAddress)
 
 static int g_diag;
 static char g_diagDir[MAX_PATH];
+static char g_diagFlag[2][MAX_PATH];  // v3.66 PK366-001: SH4Refined_dump.flag next to the dll, then in g_diagDir ("" = none / the same)
 static FILE *g_trace;
 typedef struct { DWORD ra[3]; WORD op, pad; int up0, up1; DWORD vs, tex0, stride, nv, prim; float v0[4]; } DDraw;
 #define DD_N 6144
@@ -119,13 +125,16 @@ static void DiagFrameStart(void)
     }
     keyWas = key;
     if (++g_dumpCheck >= 15) {
-        char f[MAX_PATH];
+        int i;
         g_dumpCheck = 0;
-        sprintf_s(f, sizeof f, "%sSH4Refined_dump.flag", g_diagDir);
-        if (GetFileAttributesA(f) != INVALID_FILE_ATTRIBUTES) {
-            DeleteFileA(f);
-            if (!g_dumpReq) g_dumpReq = 1;
-        }
+        for (i = 0; i < 2; ++i)  // v3.66 PK366-001: next to the dll, then the diagnostic folder; each found is deleted
+            if (g_diagFlag[i][0] && GetFileAttributesA(g_diagFlag[i]) != INVALID_FILE_ATTRIBUTES) {
+                DeleteFileA(g_diagFlag[i]);
+                if (!g_dumpReq) {
+                    g_dumpReq = 1;
+                    LOG("interp diag: %s found (deleted): the next recorded frame is written to %s", g_diagFlag[i], g_diagDir);
+                }
+            }
     }
 }
 
@@ -166,7 +175,11 @@ static void DiagDump(int why, int k)
     if (!g_dumpReq || !g_rec) return;
     g_dumpReq--;
     sprintf_s(f, sizeof f, "%sSH4Refined_frame_%d.txt", g_diagDir, ++g_dumpN);
-    if (fopen_s(&o, f, "w") || !o) return;
+    if (fopen_s(&o, f, "w") || !o) {  // v3.66 PK366 (PKG-004): said, 3 times at most
+        static int s_said;
+        if (s_said++ < 3) LOG("interp diag: %s could not be written (errno %d)", f, errno);
+        return;
+    }
     fprintf(o, "frame dump %d: verdict %d (0 interpolated, 1 still, 2 few pairs, 3 cut, 100 unsafe, 101 menu, 102 gap, 103 no timing), "
                "k %d, uploads %d (matched %d, moved %d, changed vec4 %d, jumped vec4 %d), draws %d, buffer writes %d, record %u KB\n",
             g_dumpN, why, k, g_nu, g_pmMatched, g_pmMoved, g_pmChg, g_pmRej, g_ndd, g_ndb, g_arena[g_cur].n >> 10);
@@ -220,7 +233,11 @@ static void DiagTickLine(void)
         char f[MAX_PATH];
         sprintf_s(f, sizeof f, "%sSH4Refined_pacing.csv", g_diagDir);
         g_trace = _fsopen(f, "w", 0x40 /* _SH_DENYNO */);
-        if (!g_trace) { g_diag = 0; return; }
+        if (!g_trace) {
+            LOG("interp diag: %s could not be written (errno %d): no pacing file", f, errno);  // v3.66 PK366 (PKG-004)
+            g_diag = 0;
+            return;
+        }
         fprintf(g_trace, "fs_ms,work_ms,replay_ms,p1_at,p1_dur,p2_at,p2_dur,next_at,k,verdict,interp,squeezed,ival1,ival2\n");
     }
     fprintf(g_trace, "%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%llu,%llu\n",
@@ -234,6 +251,23 @@ static void DiagTickLine(void)
 
 void Interp_SetDiag(int on, const char *dir)
 {
+    char root[MAX_PATH];
+    HMODULE self = NULL;
+    DWORD n = 0;
     g_diag = on;
     strcpy_s(g_diagDir, sizeof g_diagDir, dir ? dir : "");
+    // v3.66 PK366-001: the flag's two places. The dll's own folder (this module, so a renamed or moved dll still finds
+    // the file beside it), then g_diagDir; the second is dropped when it is the same folder (the root layout).
+    root[0] = 0;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           (LPCSTR)(void *)&Interp_SetDiag, &self) &&
+        (n = GetModuleFileNameA(self, root, sizeof root)) > 0 && n < sizeof root) {
+        char *slash = strrchr(root, '\\');
+        if (slash) slash[1] = 0;
+        else root[0] = 0;
+    } else
+        root[0] = 0;
+    g_diagFlag[0][0] = g_diagFlag[1][0] = 0;
+    if (root[0]) sprintf_s(g_diagFlag[0], sizeof g_diagFlag[0], "%sSH4Refined_dump.flag", root);
+    if (!root[0] || _stricmp(root, g_diagDir)) sprintf_s(g_diagFlag[1], sizeof g_diagFlag[1], "%sSH4Refined_dump.flag", g_diagDir);
 }

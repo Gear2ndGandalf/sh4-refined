@@ -244,7 +244,7 @@ static void LtAfter(int cut, const float *cam, int trig, float trigVal, int supp
         if (off > e->maxOff) e->maxOff = off;
         if (t1 < 1.0f) ++e->blend;
     }
-    if (g_logLevel >= 3 && (cx * cx + cy * cy) >= LT_MIN_PUSH * LT_MIN_PUSH && now - g_ltTraceT >= 100) {
+    if (LogDeep() && (cx * cx + cy * cy) >= LT_MIN_PUSH * LT_MIN_PUSH && now - g_ltTraceT >= 100) {  // v3.66 PK366: Level 4 (deep)
         g_ltTraceT = now;
         LogT("omni: latch trace: stick %.3f, %.3f, timer %.2f, facing %.1f, control yaw %.1f, camera yaw %.1f%s", cx, cy, t1,
              LtDeg(*(volatile const float *)0x10A0FC4), LtDeg(ctrlYaw), LtDeg(camYaw), supp ? ", the rig's look rate ignored" : "");

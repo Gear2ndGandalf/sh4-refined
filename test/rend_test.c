@@ -568,6 +568,33 @@ static void TestFiles(void)
     r = RdApply(g_game, pin, "d3d11_flipdiscard", msg, sizeof msg);
     Check(r == 1 && Md5Of("dgVoodoo.conf", now) && !strcmp(now, md5[0]) && !Exists("dgVoodoo.conf.new"),
           "a left-over .new is written over (%s)", msg);
+    {   // v3.66 PK366: the v3.66 package's SH4Refined\dgVoodoo\ wins over dgVoodoo_variants\ when it has a manifest.csv
+        RdPath(g_game, "SH4Refined", p, sizeof p);
+        CreateDirectoryA(p, NULL);
+        RdPath(g_game, "SH4Refined\\dgVoodoo", p, sizeof p);
+        CreateDirectoryA(p, NULL);
+        RdPath(g_game, "SH4Refined\\dgVoodoo\\manifest.csv", p, sizeof p);
+        DeleteFileA(p);
+        RdLoad(g_game, pin, &info);
+        Check(!strcmp(g_rdVar, RD_VAR_OLD) && info.s.st == RD_ST_OFFERED, "no SH4Refined\\dgVoodoo\\manifest.csv: dgVoodoo_variants\\ (%s)", g_rdVar);
+        for (i = 0; i < 4; ++i) {
+            char rel[96];
+            sprintf(rel, "SH4Refined\\dgVoodoo\\%s.conf", kName[i]);
+            PutS(rel, body[i]);
+        }
+        PutS("SH4Refined\\dgVoodoo\\manifest.csv", man);
+        PutS("dgVoodoo_variants\\d3d12.conf", "[General]\r\n; changed: the old folder must not be read now\r\n");
+        RdLoad(g_game, pin, &info);
+        Check(!strcmp(g_rdVar, RD_VAR_NEW) && info.s.st == RD_ST_OFFERED && info.srcOk[2], "SH4Refined\\dgVoodoo\\ is read (%s)", g_rdVar);
+        r = RdApply(g_game, pin, "d3d12", msg, sizeof msg);
+        Check(r == 1 && Md5Of("dgVoodoo.conf", now) && !strcmp(now, md5[2]) && !Exists("dgVoodoo.conf.new"),
+              "apply from SH4Refined\\dgVoodoo\\: the game folder's dgVoodoo.conf replaced (%s)", msg);
+        PutS("dgVoodoo_variants\\d3d12.conf", body[2]);
+        RdPath(g_game, "SH4Refined\\dgVoodoo\\manifest.csv", p, sizeof p);  // (back to the old folder for the checks below)
+        DeleteFileA(p);
+        PutS("dgVoodoo.conf", body[0]);
+        RdLoad(g_game, pin, &info);
+    }
 
     RdPath(g_game, "dgVoodoo_variants\\manifest.csv", p, sizeof p);
     DeleteFileA(p);

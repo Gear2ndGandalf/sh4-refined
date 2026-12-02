@@ -470,8 +470,8 @@ static int NcStep(float *old, float *want, float *out)
         } else if (NcFlyAbsStep(old, want, speed, dt, w2)) {  // v3.37 MN337 (was: the game's step itself)
             w2[3] = want[3];
             NcFlyStep(&g_ncWorld, old, w2, f, out);
-            LogT("no clip: fly %.0f u/s (run %.2f, input %.2f, dt %.4f): %.1f, %.1f, %.1f -> %.1f, %.1f, %.1f", speed, run, amount, dt, old[0],
-                 old[1], old[2], out[0], out[1], out[2]);
+            if (LogDeep()) LogT("no clip: fly %.0f u/s (run %.2f, input %.2f, dt %.4f): %.1f, %.1f, %.1f -> %.1f, %.1f, %.1f", speed, run, amount, dt, old[0],
+                 old[1], old[2], out[0], out[1], out[2]);  // v3.66 PK366: per tick: Level 4 (deep)
         } else {
             out[0] = old[0], out[1] = old[1], out[2] = old[2];  // no input: she stays
         }
@@ -488,7 +488,7 @@ static int NcStep(float *old, float *want, float *out)
     if (dec == NC_SOLID || dec == NC_AIR || dec == NC_CLIMB) g_ncThru = NC_THRU_MEM;
     NcLogDecision(old, out, dec, inside);
     NcAfter(old, want, out, dec, dt);
-    LogT("no clip: %s %.1f, %.1f, %.1f -> %.1f, %.1f, %.1f (stairs %.0f)", kNcDecName[dec], old[0], old[1], old[2], out[0], out[1], out[2], g_ncWalk.va);
+    if (LogDeep()) LogT("no clip: %s %.1f, %.1f, %.1f -> %.1f, %.1f, %.1f (stairs %.0f)", kNcDecName[dec], old[0], old[1], old[2], out[0], out[1], out[2], g_ncWalk.va);  // v3.66 PK366: per tick: Level 4 (deep)
     g_ncLastOut[0] = out[0];
     g_ncLastOut[2] = out[2];
     g_ncLastOutOk = 1;

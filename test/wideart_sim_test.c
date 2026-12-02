@@ -105,38 +105,40 @@ static void TestPack(void)
         for (x = 0; x < 1366; ++x) row[x * 4] = (unsigned char)(x + r), row[x * 4 + 3] = 255;
         memcpy(row + 427 * 4, orig + (size_t)r * ow * 4, ow * 4);
     }
-    why = WartCheckArt(d, n, &kOption, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, &t);
+    why = WartCheckArt(d, n, &kOption, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, NULL, 0, &t);
     Check(why == NULL && t.w == 1366 && t.h == 512 && t.off[0] == 128, "pack: a good file is accepted");
-    why = WartCheckArt(d, n - 1, &kOption, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, &t);
+    why = WartCheckArt(d, n - 1, &kOption, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, NULL, 0, &t);
     Check(why && strstr(why, "truncated"), "pack: a truncated file is refused");
-    why = WartCheckArt(d, 100, &kOption, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, &t);
+    why = WartCheckArt(d, 100, &kOption, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, NULL, 0, &t);
     Check(why != NULL, "pack: a 100-byte file is refused");
-    why = WartCheckArt(d, n, &kOption, other, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, &t);
+    why = WartCheckArt(d, n, &kOption, other, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, NULL, 0, &t);
     Check(why && strstr(why, "not the original"), "pack: the wrong key (another picture of the same size) is refused");
     d[128 + (size_t)511 * 1366 * 4 + (427 + 511) * 4 + 3] ^= 1;  // the last texel of the centre's last row, its alpha
-    why = WartCheckArt(d, n, &kOption, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, &t);
+    why = WartCheckArt(d, n, &kOption, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, NULL, 0, &t);
     Check(why && strstr(why, "not the original"), "pack: one changed byte in the centre (alpha, the last row) is refused");
     d[128 + (size_t)511 * 1366 * 4 + (427 + 511) * 4 + 3] ^= 1;
     {
         WartInfo m = kOption;
         m.artW = 1365;
-        why = WartCheckArt(d, n, &m, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, &t);
+        why = WartCheckArt(d, n, &m, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, NULL, 0, &t);
         Check(why && strstr(why, "size"), "pack: art_w not the file's width is refused");
         m = kOption;
         m.origH = 448;
-        why = WartCheckArt(d, n, &m, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, &t);
+        why = WartCheckArt(d, n, &m, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, NULL, 0, &t);
         Check(why != NULL, "pack: orig_h not the original's height is refused");
     }
-    why = WartCheckArt(d, n, &kOption, orig, ow * oh * 4, TP_FMT_DXT1, ow, oh, &t);
-    Check(why && strstr(why, "A8R8G8B8"), "pack: a DXT1 original is refused");
-    why = WartCheckArt(d, n, &kOption, orig, ow * oh * 4 - 4, TP_FMT_A8R8G8B8, ow, oh, &t);
+    why = WartCheckArt(d, n, &kOption, orig, ow * oh * 4, TP_FMT_DXT1, ow, oh, NULL, 0, &t);  // v3.66 WP366: DXT is read now
+    Check(why && strstr(why, "block bytes"), "pack: a DXT1 original whose level 0 is not its block bytes is refused");
+    why = WartCheckArt(d, n, &kOption, orig, ow * oh * 4, 50u, ow, oh, NULL, 0, &t);
+    Check(why && strstr(why, "A8R8G8B8 or DXT"), "pack: an original of another format (50) is refused");
+    why = WartCheckArt(d, n, &kOption, orig, ow * oh * 4 - 4, TP_FMT_A8R8G8B8, ow, oh, NULL, 0, &t);
     Check(why && strstr(why, "short"), "pack: a short original is refused");
     bad = MakeDds(1366, 448, 0, &nb);
-    why = WartCheckArt(bad, nb, &kOption, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, &t);
+    why = WartCheckArt(bad, nb, &kOption, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, NULL, 0, &t);
     Check(why && strstr(why, "size"), "pack: a file 448 rows high (not the original's 512) is refused");
     free(bad);
     bad = MakeDds(1368, 512, TP_FMT_DXT1, &nb);
-    why = WartCheckArt(bad, nb, &kOption, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, &t);
+    why = WartCheckArt(bad, nb, &kOption, orig, ow * oh * 4, TP_FMT_A8R8G8B8, ow, oh, NULL, 0, &t);
     Check(why && strstr(why, "A8R8G8B8"), "pack: a DXT1 file is refused");
     free(bad);
     free(d);
@@ -399,8 +401,15 @@ static void TestHeader(void)
         rec = WartBankRecord(b3, 0, 3, why, sizeof why);
         d = (unsigned char *)rec + TpRd32(rec + 0xC);
         memcpy(keep, d, 0x70);
-        Wr32(d + 0x28, 0x31545844u);  // DXT1
-        Check(WartPartOf(hdr, rec, 0, NULL, &p, why, sizeof why) && strstr(why, "format 31545844"), "refused: a DXT1 part, named");
+        Wr32(d + 0x28, 0x31545844u);  // DXT1 (v3.66 WP366: read now; this part's level 0 is 16x8x4, not DXT1's 64 bytes)
+        Check(WartPartOf(hdr, rec, 0, NULL, &p, why, sizeof why) && strstr(why, "level 0 is 512 bytes, not the 64 of DXT1 16x8"),
+              "refused: a DXT1 part whose level 0 is not its block bytes, named");
+        Wr32(d + 0x30, 64);
+        Check(!WartPartOf(hdr, rec, 0, NULL, &p, why, sizeof why) && p.fmt == 0x31545844u && p.n == 64,
+              "v3.66: a DXT1 part of 16x8 with its 64 bytes is accepted (fmt carried)");
+        Wr32(d + 0x30, 512);
+        Wr32(d + 0x28, 0x32u);  // D3DFMT_L8
+        Check(WartPartOf(hdr, rec, 0, NULL, &p, why, sizeof why) && strstr(why, "format 00000032"), "refused: an L8 part, named");
         memcpy(d, keep, 0x70);
         Wr16(hdr, 32);
         Check(WartPartOf(hdr, rec, 0, NULL, &p, why, sizeof why) && strstr(why, "is 16x8, the header 32x8"), "refused: header size differs");
@@ -535,8 +544,367 @@ static void TestClipFrames(void)
     Check(reach > 0 && kept > 0, msg);
 }
 
+// ---------------------------------------------------------------- v3.66 WP366 (WA365)
+// 8. DXT: the golden blocks (the same bytes and BGRA results as tools\wideart_pack.py GOLDEN / selftest), the bounds of
+//    the decode contract (Codex R2B-002: 4x4, 5x7, 512x512, 1024x1024 accepted; 1028, 0, 3, n - 1, n + 1, outCap - 1
+//    refused without a write: a guard byte after the buffer untouched), and WartCheckArt on a DXT original (exact; one
+//    texel off refused).
+// 9. See-through sides (WartSideAlpha) on synthetic cordmz / rinjin / opaque arts; the key list.
+// 10. Pinned arts (Codex R2B-WA-001): five pinned live + a sixth request waits; an unpinned one is evicted first.
+// 11. The census dump's DDS header (read back by TpDdsParse) and its tsv line.
+typedef struct { unsigned fmt; const char *blk, *want; } DxtGold;
+static const DxtGold kGold[] = {
+    { TP_FMT_DXT1, "00f81f00e41be41b", "0000ffff ff0000ff 5500aaff aa0055ff aa0055ff 5500aaff ff0000ff 0000ffff "
+                                       "0000ffff ff0000ff 5500aaff aa0055ff aa0055ff 5500aaff ff0000ff 0000ffff" },
+    { TP_FMT_DXT1, "1f0000f8e4e4e4e4", "ff0000ff 0000ffff 7f007fff 00000000 ff0000ff 0000ffff 7f007fff 00000000 "
+                                       "ff0000ff 0000ffff 7f007fff 00000000 ff0000ff 0000ffff 7f007fff 00000000" },
+    { TP_FMT_DXT1, "10840000e4e4e4e4", "848284ff 000000ff 585758ff 2c2b2cff 848284ff 000000ff 585758ff 2c2b2cff "
+                                       "848284ff 000000ff 585758ff 2c2b2cff 848284ff 000000ff 585758ff 2c2b2cff" },
+    { TP_FMT_DXT3, "1032547698badcfe1f0000f8e4e4e4e4", "ff000000 0000ff11 aa005522 5500aa33 ff000044 0000ff55 aa005566 5500aa77 "
+                                                       "ff000088 0000ff99 aa0055aa 5500aabb ff0000cc 0000ffdd aa0055ee 5500aaff" },
+    { TP_FMT_DXT5, "ff0088c6fa88c6fa00f81f00e4e4e4e4", "0000ffff ff000000 5500aadb aa0055b6 0000ff92 ff00006d 5500aa49 aa005524 "
+                                                       "0000ffff ff000000 5500aadb aa0055b6 0000ff92 ff00006d 5500aa49 aa005524" },
+    { TP_FMT_DXT5, "10f088c6fa88c6fae007ffff1b1b1b1b", "aaffaa10 55ff55f0 ffffff3d 00ff006a aaffaa96 55ff55c3 ffffff00 00ff00ff "
+                                                       "aaffaa10 55ff55f0 ffffff3d 00ff006a aaffaa96 55ff55c3 ffffff00 00ff00ff" },
+};
+static size_t Hex(const char *s, unsigned char *out, size_t cap)
+{
+    size_t n = 0;
+    unsigned v;
+    while (s[0] && s[1] && n < cap) {
+        if (s[0] == ' ') { ++s; continue; }
+        sscanf(s, "%2x", &v);
+        out[n++] = (unsigned char)v;
+        s += 2;
+    }
+    return n;
+}
+static void TestDxtGolden(void)
+{
+    unsigned i;
+    char msg[200];
+    for (i = 0; i < sizeof kGold / sizeof kGold[0]; ++i) {
+        unsigned char blk[16], want[64], out[64 + 1];
+        const size_t nb = Hex(kGold[i].blk, blk, sizeof blk), nw = Hex(kGold[i].want, want, sizeof want);
+        const char *why;
+        out[64] = 0xA5;
+        why = WartDxtDecode(kGold[i].fmt, blk, nb, 4, 4, out, 64);
+        sprintf(msg, "dxt golden %u (%s %s): decoded as the converter's selftest", i, TpFmtName(kGold[i].fmt), kGold[i].blk);
+        Check(!why && nw == 64 && !memcmp(out, want, 64) && out[64] == 0xA5, msg);
+        if (!why && memcmp(out, want, 64)) {
+            int k;
+            printf("      got ");
+            for (k = 0; k < 16; ++k) printf("%02x%02x%02x%02x ", out[k * 4], out[k * 4 + 1], out[k * 4 + 2], out[k * 4 + 3]);
+            printf("\n");
+        }
+    }
+}
+static void TestDxtBounds(void)
+{
+    static const unsigned kFmt[3] = { TP_FMT_DXT1, TP_FMT_DXT3, TP_FMT_DXT5 };
+    static const unsigned kOk[4][2] = { { 4, 4 }, { 5, 7 }, { 512, 512 }, { 1024, 1024 } };
+    unsigned f, i;
+    char msg[200];
+    unsigned char *in = (unsigned char *)malloc(1024 * 1024 + 64), *out = (unsigned char *)malloc(1024 * 1024 * 4 + 64);
+    for (i = 0; i < 1024 * 1024 + 64; ++i) in[i] = (unsigned char)(i * 7 + (i >> 9));
+    for (f = 0; f < 3; ++f) {
+        const unsigned fmt = kFmt[f];
+        for (i = 0; i < 4; ++i) {
+            const unsigned w = kOk[i][0], h = kOk[i][1];
+            size_t need, outNeed;
+            const char *why = WartDxtSizes(fmt, w, h, &need, &outNeed);
+            memset(out, 0xA5, outNeed + 64);
+            why = why ? why : WartDxtDecode(fmt, in, need, w, h, out, outNeed);
+            sprintf(msg, "dxt %s %ux%u: decoded into exactly w x h x 4 (%u bytes), the byte after it untouched", TpFmtName(fmt), w, h,
+                    (unsigned)outNeed);
+            Check(!why && out[outNeed] == 0xA5 && out[outNeed + 63] == 0xA5, msg);
+            if (w == 5 && h == 7) {  // the edge blocks: texel (4, 6) is block (1, 1)'s texel 8 (x 0, y 2); a texel of x 5.. never
+                unsigned char one[4 * 4 * 4 + 4];
+                const size_t bs = fmt == TP_FMT_DXT1 ? 8 : 16;
+                memset(one, 0, sizeof one);
+                WartDxtDecode(fmt, in + 3 * bs, bs, 4, 4, one, 64);  // block 3 alone (bx 1, by 1 of a 2 x 2 grid)
+                Check(!memcmp(out + (6 * 5 + 4) * 4, one + 8 * 4, 4), "dxt 5x7: the edge block's texel lands at (4, 6)");
+            }
+            if (i == 3) {  // refusals at the largest accepted size: nothing written
+                memset(out, 0xA5, 64);
+                Check(WartDxtDecode(fmt, in, need - 1, w, h, out, outNeed) && out[0] == 0xA5, "dxt: n - 1 refused, nothing written");
+                Check(WartDxtDecode(fmt, in, need + 1, w, h, out, outNeed) && out[0] == 0xA5, "dxt: n + 1 refused, nothing written");
+                Check(WartDxtDecode(fmt, in, need, w, h, out, outNeed - 1) && out[0] == 0xA5, "dxt: outCap - 1 refused, nothing written");
+                Check(WartDxtDecode(fmt, in, need, w, h, NULL, outNeed) && WartDxtDecode(fmt, NULL, need, w, h, out, outNeed),
+                      "dxt: NULL buffers refused");
+            }
+        }
+        {
+            size_t need, outNeed;
+            memset(out, 0xA5, 64);
+            Check(WartDxtSizes(fmt, 1028, 512, &need, &outNeed) && WartDxtDecode(fmt, in, 1024 * 1024, 1028, 512, out, 1u << 30) &&
+                      out[0] == 0xA5, "dxt: 1028 wide refused (over 1024), nothing written");
+            Check(WartDxtDecode(fmt, in, 0, 0, 512, out, 1u << 30) && WartDxtDecode(fmt, in, 8, 3, 4, out, 1u << 30) &&
+                      WartDxtDecode(fmt, in, 8, 4, 3, out, 1u << 30) && out[0] == 0xA5, "dxt: 0 and 3 refused (under 4)");
+        }
+    }
+    Check(WartDxtDecode(TP_FMT_A8R8G8B8, in, 64, 4, 4, out, 64) != NULL, "dxt: A8R8G8B8 is not decoded here");
+    {  // WartCheckArt on a DXT3 original: the art's centre = the decode (exact); one texel off refused
+        const unsigned ow = 512, oh = 512;
+        size_t need, outNeed, n, r;
+        unsigned char *d, *scratch;
+        TpDds t;
+        const char *why;
+        WartDxtSizes(TP_FMT_DXT3, ow, oh, &need, &outNeed);
+        scratch = (unsigned char *)malloc(outNeed);
+        WartDxtDecode(TP_FMT_DXT3, in, need, ow, oh, out, outNeed);
+        d = MakeDds(1366, 512, 0, &n);
+        for (r = 0; r < oh; ++r) memcpy(d + 128 + r * 1366 * 4 + 427 * 4, out + r * ow * 4, ow * 4);
+        why = WartCheckArt(d, n, &kOption, in, need, TP_FMT_DXT3, ow, oh, scratch, outNeed, &t);
+        Check(!why, "dxt check: the art's centre is the DXT3 original's decode: accepted");
+        d[128 + 300 * 1366 * 4 + (427 + 200) * 4 + 1] ^= 1;
+        why = WartCheckArt(d, n, &kOption, in, need, TP_FMT_DXT3, ow, oh, scratch, outNeed, &t);
+        Check(why && strstr(why, "not the original"), "dxt check: one texel one level off: refused");
+        d[128 + 300 * 1366 * 4 + (427 + 200) * 4 + 1] ^= 1;
+        why = WartCheckArt(d, n, &kOption, in, need, TP_FMT_DXT3, ow, oh, scratch, outNeed - 1, &t);
+        Check(why && strstr(why, "too small"), "dxt check: a scratch one byte short: refused");
+        why = WartCheckArt(d, n, &kOption, in, need, TP_FMT_DXT3, ow, oh, NULL, 0, &t);
+        Check(why != NULL, "dxt check: no scratch (the allocation failed): refused");
+        why = WartCheckArt(d, n, &kOption, in, need, TP_FMT_DXT1, ow, oh, scratch, outNeed, &t);
+        Check(why && strstr(why, "block bytes"), "dxt check: the DXT3 bytes read as DXT1 (another size): refused");
+        free(d);
+        free(scratch);
+    }
+    free(in);
+    free(out);
+}
+
+static void TestSideAlpha(void)
+{
+    const unsigned aw = 1366, h = 512, rows = 448, x0 = 427, cw = 512;
+    unsigned char *px = (unsigned char *)malloc((size_t)aw * h * 4);
+    unsigned x, y;
+    // opaque art; the rows past `rows` transparent (the original's own rows there: never drawn)
+    for (y = 0; y < h; ++y)
+        for (x = 0; x < aw; ++x) px[((size_t)y * aw + x) * 4 + 3] = y < rows ? 255 : 0;
+    Check(!WartSideAlpha(px, (size_t)aw * 4, aw, x0, cw, rows), "see-through: an opaque art is not (the undrawn rows ignored)");
+    for (y = 0; y < rows; ++y)  // cordmz: a page on full transparency, the sides transparent; the centre mostly too
+        for (x = 0; x < aw; ++x) px[((size_t)y * aw + x) * 4 + 3] = (x >= x0 + 100 && x < x0 + 400 && y > 40 && y < 400) ? 255 : 0;
+    Check(WartSideAlpha(px, (size_t)aw * 4, aw, x0, cw, rows), "see-through: cordmz (sides transparent, the centre 93 % too)");
+    for (y = 0; y < rows; ++y)  // rinjin: transparent below a diagonal across the whole art
+        for (x = 0; x < aw; ++x) px[((size_t)y * aw + x) * 4 + 3] = (y * aw < x * rows + aw * 150) ? 253 : 0;
+    Check(WartSideAlpha(px, (size_t)aw * 4, aw, x0, cw, rows), "see-through: rinjin (below its diagonal)");
+    for (y = 0; y < rows; ++y)
+        for (x = 0; x < aw; ++x) px[((size_t)y * aw + x) * 4 + 3] = 255;
+    for (y = 0; y < 3; ++y) px[((size_t)y * aw + 5) * 4 + 3] = 0;  // 3 texels of 391k: under 1 %
+    Check(!WartSideAlpha(px, (size_t)aw * 4, aw, x0, cw, rows), "see-through: a few stray texels are not");
+    for (y = 0; y < rows; ++y)
+        for (x = x0; x < x0 + cw; ++x) px[((size_t)y * aw + x) * 4 + 3] = 0;  // a transparent centre, opaque sides
+    Check(!WartSideAlpha(px, (size_t)aw * 4, aw, x0, cw, rows), "see-through: only the sides count");
+    Check(!WartSideAlpha(NULL, (size_t)aw * 4, aw, x0, cw, rows) && !WartSideAlpha(px, 4, aw, x0, cw, rows) &&
+              !WartSideAlpha(px, (size_t)aw * 4, aw, 900, cw, rows), "see-through: bad numbers: no");
+    Check(WartSeeThroughKey(0x9c4aa3cee7cc87d6ull) && WartSeeThroughKey(0xe691568cc26b5065ull) &&
+              !WartSeeThroughKey(0xa42d8d319a17db0bull) && !WartSeeThroughKey(0), "see-through: cordmz and rinjin only (Q3)");
+    free(px);
+}
+
+static void TestPins(void)
+{
+    int live[8], pinned[8], i;
+    unsigned use[8];
+    char msg[160];
+    // (v3.66 audit R6: gameSlots 3 for unpinned arts, the pinned ones not counted; liveMax 6 the hard cap over all)
+    for (i = 0; i < 8; ++i) live[i] = 0, pinned[i] = 0, use[i] = 1000u + (unsigned)i;
+    for (i = 0; i < 6; ++i) live[i] = pinned[i] = 1;  // six pinned textures alive (a guard: the list has 3) ...
+    Check(WartEvictPick(live, use, pinned, 8, 3, 6, 0) == WART_EVICT_WAIT && WartEvictPick(live, use, pinned, 8, 3, 6, 1) == WART_EVICT_WAIT,
+          "pins: the cap reached with pinned ones only: a request waits (no pinned one goes)");
+    live[1] = 0;
+    Check(WartEvictPick(live, use, pinned, 8, 3, 6, 0) == WART_EVICT_NONE, "pins: five pinned live, no unpinned: room, nothing goes");
+    live[1] = 1, live[5] = 0, pinned[3] = 0, use[3] = 5000;
+    Check(WartEvictPick(live, use, pinned, 8, 3, 6, 0) == WART_EVICT_NONE, "R6: four pinned + one unpinned live: room for an unpinned one");
+    Check(WartEvictPick(live, use, pinned, 8, 3, 5, 0) == 3, "pins: at the hard cap the only unpinned one goes, though it was drawn last");
+    pinned[1] = 0, use[1] = 1;  // two unpinned: the least recently drawn
+    Check(WartEvictPick(live, use, pinned, 8, 3, 5, 0) == 1, "pins: of the unpinned, the least recently drawn goes");
+    for (i = 0; i < 8; ++i) live[i] = i < 6, pinned[i] = i < 3, use[i] = (unsigned)(8 - i);  // 3 pinned (drawn longest ago) + 3 unpinned
+    i = WartEvictPick(live, use, pinned, 8, 3, 6, 0);
+    sprintf(msg, "pins: 3 in-game slots full: the least recent unpinned goes, never a pinned one (picked %d)", i);
+    Check(i == 5, msg);
+    Check(WartEvictPick(live, use, pinned, 8, 3, 6, 1) == 5, "pins: a pinned request at the cap of 6: an unpinned one goes");
+    live[5] = 0;
+    Check(WartEvictPick(live, use, pinned, 8, 3, 6, 0) == WART_EVICT_NONE && WartEvictPick(live, use, pinned, 8, 3, 6, 1) == WART_EVICT_NONE,
+          "R6: 3 pinned + 2 unpinned live: room for a third in-game picture (v3.66.0: one pool of 5, an eviction)");
+    Check(WartPinnedKey(0x038ac0584929d18dull) && WartPinnedKey(0xa42d8d319a17db0bull) && WartPinnedKey(0xdc61497f877c08b4ull) &&
+              !WartPinnedKey(0x9c4aa3cee7cc87d6ull) && sizeof kWartPinned / sizeof kWartPinned[0] == 3,
+          "pins: title / option / save (3: WART_LIVE_MAX 6 = 3 pinned + 3 in-game)");
+}
+
+// v3.66 audit R6: the textures over a play sequence (wideart.inc WartTexture / WartRoomFor reduced to live / lastUse): a
+// read = a picture drawn while its texture is not alive. gameSlots / liveMax 3 / 6 (now) or 5 / 5 (v3.66.0's one pool).
+static int R6Reads(const int *seq, int n, int gameSlots, int liveMax, int *firstReads)
+{
+    enum { N = 8 };
+    int live[N] = { 0 }, pinned[N] = { 1, 1, 1, 0, 0, 0, 0, 0 }, seen[N] = { 0 }, reads = 0, i;
+    unsigned use[N] = { 0 };
+    *firstReads = 0;
+    for (i = 0; i < n; ++i) {
+        const int a = seq[i];
+        if (!live[a]) {
+            const int pick = WartEvictPick(live, use, pinned, N, gameSlots, liveMax, pinned[a]);
+            if (pick == WART_EVICT_WAIT) continue;  // (black this time)
+            if (pick >= 0) live[pick] = 0;
+            live[a] = 1;
+            ++reads;
+            *firstReads += !seen[a];
+            seen[a] = 1;
+        }
+        use[a] = 100u + (unsigned)i;
+    }
+    return reads;
+}
+static void TestR6(void)
+{
+    // 0 title, 1 option, 2 save (pinned); 3 map_bg, 4 a Scrap Book art, 5 a memo, 6 another memo
+    static const int kSeq[] = { 0, 1, 2, 0, 1,                    // the front end: the 3 pinned arts live
+                                3, 4, 3, 4, 5, 3, 4, 5, 3, 3, 4 };  // in game: Map <-> Scrap Book (X-IN's shortcut), a memo, back
+    static const int kSeq4[] = { 0, 1, 2, 3, 4, 5, 6, 3, 2, 0 };     // a fourth in-game picture, then the front end again
+    int first, reads;
+    char msg[160];
+    reads = R6Reads(kSeq, (int)(sizeof kSeq / sizeof kSeq[0]), WART_GAME_SLOTS, WART_LIVE_MAX, &first);
+    sprintf(msg, "R6: pinned 3 live + Map + Scrap Book + memo + back: no re-read (reads %d, first reads %d)", reads, first);
+    Check(reads == 6 && first == 6, msg);
+    reads = R6Reads(kSeq, (int)(sizeof kSeq / sizeof kSeq[0]), 5, 5, &first);
+    sprintf(msg, "R6: the v3.66.0 rule (one pool of 5) re-reads in the same sequence (reads %d, first %d)", reads, first);
+    Check(reads > first, msg);
+    reads = R6Reads(kSeq4, (int)(sizeof kSeq4 / sizeof kSeq4[0]), WART_GAME_SLOTS, WART_LIVE_MAX, &first);
+    sprintf(msg, "R6: a fourth in-game picture evicts an in-game one (Map re-read once), the pinned ones stay (reads %d, first %d)", reads, first);
+    Check(reads == first + 1 && first == 7, msg);
+}
+
+static void TestDump(void)
+{
+    static const unsigned kF[4] = { TP_FMT_A8R8G8B8, TP_FMT_DXT1, TP_FMT_DXT3, TP_FMT_DXT5 };
+    unsigned char *d = (unsigned char *)calloc(1, 128 + 512 * 512 * 4);
+    char line[512];
+    unsigned i;
+    TpDds t;
+    for (i = 0; i < 4; ++i) {
+        const size_t body = kF[i] == TP_FMT_A8R8G8B8 ? 512u * 448 * 4 : (size_t)128 * 112 * (kF[i] == TP_FMT_DXT1 ? 8 : 16);
+        const char *why;
+        Check(WartDdsHeader(d, kF[i], 512, 448), "dump: a header is made");
+        why = TpDdsParse(d, 128 + body, &t);
+        sprintf(line, "dump: the %s header reads back (512x448, one level, data at 128)", TpFmtName(kF[i]));
+        Check(!why && t.fmt == kF[i] && t.w == 512 && t.h == 448 && t.levels == 1 && t.off[0] == 128 && t.size[0] == body, line);
+        Check(TpDdsParse(d, 128 + body - 1, &t) != NULL, "dump: one byte short: truncated");
+    }
+    Check(!WartDdsHeader(d, 50u, 512, 512) && !WartDdsHeader(d, TP_FMT_DXT1, 0, 512), "dump: no header for another format or no size");
+    i = (unsigned)WartDumpLine(line, sizeof line, 0x6add275928449ed8ull, 512, 512, TP_FMT_DXT3, 0x4E940Ful, "a puzzle\tclose-up",
+                               "pillars", "6add275928449ed8 is not in the pack", 4, 0x38, "01:18:55");
+    Check(i > 0 && !strcmp(line, "6add275928449ed8\t512\t512\tDXT3\t004E940F\ta puzzle close-up\tpillars\t6add275928449ed8 is not in "
+                                 "the pack\t4\t38\t01:18:55\n"), "dump: the tsv line (a tab in a name becomes a blank)");
+    Check(!WartDumpLine(line, 20, 1, 1, 1, TP_FMT_DXT1, 1, "x", "y", "z", 0, 0, "t"), "dump: a line that does not fit: 0");
+    Check(WartDumpLine(line, sizeof line, 1, 1, 1, TP_FMT_DXT1, 1, NULL, NULL, "", 0, 0, NULL) > 0 && strstr(line, "\t-\t"),
+          "dump: no reason: '-'");
+    Check(!strcmp(WART_DUMP_HEAD, "key\tw\th\tformat\tsite\tname\troute\twhy\tstage\troom\ttime\n"), "dump: the header line");
+    // v3.66 WP366-001: a line made with key 0 gets the worker's key
+    Check(WartDumpLine(line, sizeof line, 0, 512, 448, TP_FMT_DXT1, 0x507CF4ul, "flash", "blended", "x", 1, 2, "t") > 0 &&
+              WartDumpKeyHex(line, 0x6add275928449ed8ull) && !strncmp(line, "6add275928449ed8\t512\t448\tDXT1\t", 30),
+          "dump: key 0 rewritten to the hashed key, the rest kept");
+    Check(!WartDumpKeyHex("\n", 1) && !WartDumpKeyHex("6add275928449ed8 x", 1) && !WartDumpKeyHex("6ADD275928449ED8\tx", 1),
+          "dump: not a line with a key: untouched");
+    free(d);
+}
+
+// v3.66 WP366-001 (Codex pass 1): the dump's game-thread work is bounded: each source looked at once (the cache), the
+// size refused before anything is read, the copy within a frame's budget, never more than once per source.
+static void TestDumpGate(void)
+{
+    static WartSrcCache c;  // (zero: empty)
+    static unsigned char bank[8][64];
+    TpKey list[4];
+    unsigned used = 0, frame, go[8], seen = 0, later = 0, total;
+    int i, k, n = 0;
+    WartSrc s[8];
+    char msg[160];
+    // the gate alone
+    Check(WartDumpGate(WART_DUMP_BYTES + 1, 1, 0, 0, 0) == WART_DUMP_NEVER && WartDumpGate(0, 1, 0, 0, 0) == WART_DUMP_NEVER,
+          "dump gate: over 16 MB / empty: never");
+    Check(WartDumpGate(4096, 0, 0, 0, 0) == WART_DUMP_NEVER && WartDumpGate(4096, 1, 1, 0, 0) == WART_DUMP_NEVER,
+          "dump gate: no DDS header / WART_DUMP_MAX keys taken: never");
+    Check(WartDumpGate(WART_DUMP_BYTES, 1, 0, 0, 0) == WART_DUMP_GO, "dump gate: a 16 MB picture first in its frame: go (once, whole)");
+    Check(WartDumpGate(4096, 1, 0, 1, 0) == WART_DUMP_GO && WartDumpGate(WART_DUMP_FRAME_BYTES - 1, 1, 0, 1, 0) == WART_DUMP_GO,
+          "dump gate: within the frame's budget: go");
+    Check(WartDumpGate(WART_DUMP_FRAME_BYTES, 1, 0, 1, 0) == WART_DUMP_LATER &&
+              WartDumpGate(16, 1, 0, WART_DUMP_FRAME_BYTES + 16, 0) == WART_DUMP_LATER, "dump gate: past the frame's budget: later");
+    Check(WartDumpGate(4096, 1, 0, 0, WART_DUMP_FLIGHT_BYTES - 4095) == WART_DUMP_LATER &&
+              WartDumpGate(4096, 1, 0, 0, WART_DUMP_FLIGHT_BYTES - 4096) == WART_DUMP_GO, "dump gate: the bytes waiting for the workers capped");
+    Check(WartDumpGate(WART_DUMP_BYTES, 1, 0, 0, 0xFFFFFFF0u) == WART_DUMP_LATER, "dump gate: a huge in-flight count does not wrap");
+    // the flow: s[0] a 16 MB picture, s[1..3] 3 MB each, s[4] over 16 MB, all drawn every frame for 100 frames
+    memset(s, 0, sizeof s);
+    memset(go, 0, sizeof go);
+    for (i = 0; i < 5; ++i) {
+        memset(bank[i], i + 1, sizeof bank[i]);
+        s[i].hdr = bank[i], s[i].l0 = bank[i] + 16, s[i].w = 512, s[i].h = 512, s[i].fmt = TP_FMT_DXT1;
+        s[i].n = i == 0 ? WART_DUMP_BYTES : i == 4 ? WART_DUMP_BYTES + 4 : 3u << 20;
+        s[i].fp = i == 4 ? 0 : WartFingerprint(bank[i], 64);
+    }
+    for (frame = 0; frame < 100; ++frame) {
+        int gos = 0;
+        used = 0;  // (a new frame)
+        for (i = 0; i < 5; ++i) {
+            const unsigned before = used;
+            const int r = WartDumpDecide(&c, &s[i], 1, 0, &used, 0);
+            go[i] += r == WART_DUMP_GO;
+            gos += r == WART_DUMP_GO;
+            seen += r == WART_DUMP_SEEN;
+            later += r == WART_DUMP_LATER;
+            if (r == WART_DUMP_GO && used - before != s[i].n) Check(0, "dump flow: GO adds n to the frame's bytes");
+            if (r != WART_DUMP_GO && used != before) Check(0, "dump flow: only GO adds bytes");
+            if (gos > 1 && used > WART_DUMP_FRAME_BYTES) Check(0, "dump flow: a frame copies its budget or one picture, no more");
+        }
+    }
+    sprintf(msg, "dump flow: each picture copied exactly once in 100 frames (%u %u %u %u; the 17 MB one %u)", go[0], go[1], go[2], go[3], go[4]);
+    Check(go[0] == 1 && go[1] == 1 && go[2] == 1 && go[3] == 1 && go[4] == 0, msg);
+    total = seen + later + go[0] + go[1] + go[2] + go[3] + 1;  // + the 17 MB one's single NEVER
+    Check(total == 500 && later >= 2 && later <= 6, "dump flow: the rest are seen (a lookup) or later (over the frame's budget)");
+    // the same address, new bytes (a new bank there): looked at again; the cache entry replaced, not added
+    k = WartSrcFind(&c, &s[1]);
+    s[1].fp ^= 1u;
+    Check(k >= 0 && WartDumpDecide(&c, &s[1], 1, 0, &used, 0) != WART_DUMP_SEEN && WartSrcFind(&c, &s[1]) == k && c.e[k].fp == s[1].fp,
+          "dump flow: new bytes at the same address: looked at again, one entry");
+    used = 0;
+    Check(WartDumpDecide(&c, &s[1], 1, 0, &used, 0) == WART_DUMP_SEEN, "dump flow: then seen");
+    // another identity field (format) = another source
+    s[5] = s[2], s[5].fmt = TP_FMT_DXT5;
+    Check(WartSrcFind(&c, &s[5]) < 0, "dump cache: another format at the same address: another source");
+    // a refusal is remembered (never gated again), LATER is not
+    s[6] = s[2], s[6].hdr = bank[6], s[6].l0 = bank[6] + 16;
+    used = 0;
+    Check(WartDumpDecide(&c, &s[6], 0, 0, &used, 0) == WART_DUMP_NEVER && WartDumpDecide(&c, &s[6], 1, 0, &used, 0) == WART_DUMP_SEEN,
+          "dump cache: a refused picture is not looked at again");
+    s[7] = s[2], s[7].hdr = bank[7], s[7].l0 = bank[7] + 16;
+    used = 1;
+    Check(WartDumpDecide(&c, &s[7], 1, 0, &used, WART_DUMP_FLIGHT_BYTES) == WART_DUMP_LATER && WartSrcFind(&c, &s[7]) < 0 &&
+              (used = 0, WartDumpDecide(&c, &s[7], 1, 0, &used, 0)) == WART_DUMP_GO, "dump cache: a deferred picture goes on a later frame");
+    // the ring: WART_SRC_N entries, the oldest replaced
+    {
+        static WartSrcCache r;
+        WartSrc t = s[2];
+        for (i = 0; i < WART_SRC_N + 1; ++i) t.n = 1000u + (unsigned)i, WartSrcPut(&r, &t);
+        t.n = 1000u;
+        k = WartSrcFind(&r, &t);
+        t.n = 1001u;
+        Check(k < 0 && WartSrcFind(&r, &t) >= 0, "dump cache: WART_SRC_N sources; the oldest goes first");
+    }
+    // the key list (worker threads + the game thread under one lock)
+    Check(WartKeyClaim(list, &n, 4, 7) && !WartKeyClaim(list, &n, 4, 7) && !WartKeyClaim(list, &n, 4, 0), "dump keys: once per key; key 0 never");
+    Check(WartKeyClaim(list, &n, 4, 8) && WartKeyClaim(list, &n, 4, 9) && WartKeyClaim(list, &n, 4, 10) && !WartKeyClaim(list, &n, 4, 11) && n == 4,
+          "dump keys: at most WART_DUMP_MAX");
+}
+
 int main(void)
 {
+    TestDxtGolden();   // v3.66 WP366
+    TestDxtBounds();   // v3.66 WP366
+    TestSideAlpha();   // v3.66 WP366
+    TestPins();        // v3.66 WP366
+    TestR6();          // v3.66 audit R6
+    TestDump();        // v3.66 WP366
+    TestDumpGate();    // v3.66 WP366-001
     TestManifest();
     TestPack();
     TestBatch();

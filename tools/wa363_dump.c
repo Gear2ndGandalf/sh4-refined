@@ -55,7 +55,7 @@ int main(int argc, char **argv)
         }
         sprintf(path, "%s\\%016I64x.dds", argv[1], m.key);
         d = ReadAll(path, &n);
-        why = d ? WartCheckArt(d, n, &m, orig, on, TP_FMT_A8R8G8B8, (unsigned)m.origW, (unsigned)m.origH, &t) : "no file";
+        why = d ? WartCheckArt(d, n, &m, orig, on, TP_FMT_A8R8G8B8, (unsigned)m.origW, (unsigned)m.origH, NULL, 0, &t)  /* v3.66 WP366: + scratch (A8R8G8B8 needs none) */ : "no file";
         printf("art key=%016I64x name=%s art_w=%d x0=%d centre_w=%d rows=%d orig=%dx%d tex_w=%u check=%s\n", m.key, m.name, m.artW,
                m.x0, m.centreW, m.rows, m.origW, m.origH, WartPow2((unsigned)m.artW), why ? why : "ok");
         for (k = 3; k + 1 < argc; k += 2) {
