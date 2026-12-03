@@ -113,6 +113,7 @@ static const MapIni kMapIni[] = {
     { OLM_PAUSE_LOAD_GAME, kZeroOne, 2, "[ExtraMenu] Load" }, { OLM_PAUSE_QUICK_SAVE, kZeroOne, 2, "[ExtraMenu] QuickSave" },
     { OLM_PAUSE_QUICK_LOAD, kZeroOne, 2, "[ExtraMenu] QuickLoad" }, { OLM_PAUSE_EILEEN, kZeroOne, 2, "[ExtraMenu] Eileen" },  // v3.56 MN356
     { OLM_CAMERA_CAMERA_MODE, kZeroOne, 2, "[Camera] Enable" }, { OLM_CONTROLS_DEFAULT_SPEED, kZeroOne, 2, "cfg+0x18" },  // v3.64 OL364
+    { OLM_ET_GHOSTS_GHOSTS_APPEAR, kZeroOne, 2, "[Randomizer] StoryGhosts (rando_sim.h kRzGhostsIni)" },  // v3.70 P4
     { OLM_SUBTITLES_SUBTITLES, kZeroOne, 2, "cfg+0x12" }, { OLM_GRAIN_FILM_GRAIN, kZeroOne, 2, "cfg+0x14" },
     { OLM_SHADOWS_SHADOWS, kZeroOne, 2, "cfg+0x19" },
     { OLM_INTERFACE_HEALTH_GAUGE, kInvOnOff, 2, "cfg+0x09 (the game's Off / On)" },

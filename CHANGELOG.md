@@ -4,6 +4,23 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.70.0 (not yet tested in game)
+
+- **SH4 Texture Studio and SH4 Content Manager now ship inside the package**, in `SH4Refined\Texture Studio\` and
+  `SH4Refined\Content Manager\` (Texture Studio 1.18.2, Content Manager 0.2.1; both preview builds, untested with this version). Installs and updates
+  replace only the programs; the data the tools keep is never touched, and an uninstall asks first.
+- **Live preview for Texture Studio:** the game now accepts a texture from Texture Studio while it runs (`[Textures] Poke`, on by
+  default; it starts only when the Texture Studio folder is there). To check it, run `SH4Refined\tools\Test Live Preview.cmd` with the game
+  running and Texture Studio closed: a checkerboard shows on one texture for about ten seconds, then it is put back.
+- **Handshake files for the tools:** `SH4Refined\logs\refined_session.ini` (the game's state) and `SH4Refined\logs\custom_report.txt`
+  (what happened to each file in `custom\` and each cheat), so the tools can see the running game.
+- **Enemy Types > Story Ghosts > Ghosts Appear (Story / Any Time):** Story (default) is as before. Any Time lets Cynthia, Jasper and
+  Richard appear before they die in the story. Andrew never does.
+- **Display > Frame Pacing (Off / Even):** Even holds each picture on screen the same number of refreshes for steadier motion at 60
+  fps and above (about 1 ms more input lag). It works only in play above 30 fps; the row is grey otherwise. Off by default.
+- **Controller freeze fixed:** plugging in or switching off a controller no longer freezes Room 302 for about 0.4 seconds.
+- The pacing diagnostic in the log counted refreshes wrongly and is fixed.
+
 ## v3.69.1 (not yet tested in game)
 
 - **Crash fixed:** with HD textures kept in video memory (`[Textures] Pool=1`), changing the resolution or display mode, or

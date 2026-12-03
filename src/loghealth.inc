@@ -1205,6 +1205,7 @@ static void LhSessionEndC(const char *why)
     DropSessionLine();  // v3.65 MERGE: Supply Weights' draws (drops.inc; W-D's notes)
     UbSessionLine();  // v3.65 MERGE: Unbreakable's hits (unbreakable.inc; W-E's notes)
     DcSessionLine();  // v3.65 MERGE: Discard Broken's prompts (discard.inc; W-E's notes)
+    TpkSessionLine();  // v3.70 P1 PK370: the Texture Poke receiver's line (poke.inc)
     BgSessionLine();  // v3.66 MERGE: the bindings' line (bindguard.inc: live applies, guard restores, repairs, forced polls; X-IN's notes)
 }
 

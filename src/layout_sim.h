@@ -157,10 +157,13 @@ enum {
     OLS_ABOUT,  // v3.66 PK366: Gameplay > About (L365-8, the in-game credits; layout.inc OlAboutIn: an action that does nothing)
     // v3.68 C (the Options Layout session's v3.68 proposal, V365_LAYOUT.md): Gameplay > Your Content ([Custom] Enabled; custom.inc
     // CuSetEnabled) and Log Detail ([Log] Level; logcore.inc LogLevelSet); modrows.inc's handlers, no origin page (OlSrcNew)
-    OLS_RZ_LIMITS_I, OLS_RZ_LIMITS_S,  // v3.69 P4: Randomizer > Item Types / Items > Supply Weights > Weapon Limits (one setting, two rows; no origin page)
+    OLS_RZ_LIMITS_I, OLS_RZ_LIMITS_S,
+    OLS_RZ_GHOSTSAPPEAR,  // v3.70 P4: Enemy Types > Story Ghosts > Ghosts Appear ([Randomizer] StoryGhosts; no origin page: OlSrcNew)
+    // (v3.69 P4, the two above: Randomizer > Item Types / Items > Supply Weights > Weapon Limits (one setting, two rows; no origin page)
     OLS_CUSTOM, OLS_LOGDETAIL,
     OLS_MOVIES,  // v3.69 P1 I3: Display > Wide Screen > Movies (movies.inc; no origin page, built in OlSrcNew)
     OLS_CHEATS,  // v3.69 P5: Gameplay > Your Content > Your Cheats ([Custom] Cheats; cheats.inc CheSetEnabled; modrows.inc CheRowIn; no origin page: built by OlSrcNew)
+    OLS_PACING,  // v3.70 P5: Display > Frame Pacing (pacediag.inc FpcRowIn; no origin page: built by OlSrcNew)
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -204,6 +207,7 @@ static const OlRowDef kOlDisplay[] = {
     OLV(OLS_DISPMODE, "display", "Display Mode"),
     OLV(OLS_MONITOR, "display", "Monitor"),
     OLV(OLS_FPS, "display", "Frame Rate"),
+    OLV_M(OLS_PACING, "display", "Frame Pacing"),  // v3.70 P5 (Display 11; StockMoves=0: on Sound, as Renderer)
     OLF_M(LP_WIDESCREEN, OLW_DISPLAY_WIDE_SCREEN_L, OLW_DISPLAY_WIDE_SCREEN_D, "display", "Wide Screen"),  // v3.69: the folder holding Cut-scene View, Movies and Menu Sides (Display 10; StockMoves=0: on Sound, as Renderer)
     OLV_M(OLS_RENDERER, "display", "Renderer"),  // v3.55 OL56: back on Display (R5 moved the sound rows off it)
     OLR(OLK_SCREEN, OLS_BRIGHT, 0, 0, 0, "display", "Brightness"),
@@ -308,6 +312,7 @@ static const OlRowDef kOlSound[] = {
     OLV_S(OLS_RENDERER, "display", "Renderer"),  // v3.58 PV358: interim (StockMoves=0): PLAN section 4's Display fallback (the sound
                                                  // rows stay: 12 -> 11); Effects holds 11 of its own now, so Renderer comes here (was Effects)
     OLF_S(LP_WIDESCREEN, OLW_DISPLAY_WIDE_SCREEN_L, OLW_DISPLAY_WIDE_SCREEN_D, "display", "Wide Screen"),  // v3.69: interim (StockMoves=0): the Display fallback, as Renderer (FALLBACK_RELIEF display: Renderer, Wide Screen)  // v3.62 WS362 / v3.61 WS361: was the Cut-scene View and Menu Sides rows
+    OLV_S(OLS_PACING, "display", "Frame Pacing"),  // v3.70 P5: interim (StockMoves=0): the Display fallback, as Renderer (FALLBACK_RELIEF display)
     OL_EXIT, OL_END };
 static const OlRowDef kOlEffects[] = {  // v3.58 PV358: + Filter Strength, Preview; Depth of Field / Blur Strength are the folder Depth of Field >
     // v3.64 OL364: OA1-5 (L1): the Filter row first, Preview after the value rows, the three folders last
@@ -414,7 +419,8 @@ static const OlRowDef kOlEt[] = {  // Randomizer > Enemy Types (L365-3)
     OL_BACK(OLW_BACK_RANDOMIZER), OL_END };
 static const OlRowDef kOlEtMonsters[] = { OL_PLAN_W_ET_MONSTERS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };  // 11 rows: the page maximum
 static const OlRowDef kOlEtVictims[] = { OL_PLAN_W_ET_VICTIMS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };
-static const OlRowDef kOlEtGhosts[] = { OL_PLAN_W_ET_GHOSTS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };
+static const OlRowDef kOlEtGhosts[] = { OLV(OLS_RZ_GHOSTSAPPEAR, "et_ghosts", "Ghosts Appear"),  // v3.70 P4 (the first row)
+                                        OL_PLAN_W_ET_GHOSTS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };
 static const OlRowDef kOlSw[] = {  // Items > Supply Weights (L365-4; no Roll Weights row: the user)
     OLV(OLS_RZ_ONEWPN_S, "sw", "One Weapon Mode"),
     OLV(OLS_RZ_LIMITS_S, "sw", "Weapon Limits"),  // v3.69 P4
@@ -497,6 +503,7 @@ static const OlInterim kOlInterim[] = {
     { "sound", "Music Volume", "display", "R5 (still BGM Volume: the bar is drawn by its stock label id)" },
     { "sound", "Effects Volume", "display", "R5 (still SE Volume)" },
     { "display", "Renderer", "sound", "PLAN 4 fallback: the sound rows stay on Display and Effects is full, so Renderer goes to Sound" },  // v3.58 PV358: was Effects
+    { "display", "Frame Pacing", "sound", "PLAN 4 fallback: the same as Renderer (v3.70 P5; FALLBACK_RELIEF display: Renderer, Wide Screen, Frame Pacing)" },
     { "display", "Wide Screen", "sound", "PLAN 4 fallback: the same as Renderer (Display keeps 11; FALLBACK_RELIEF display: Renderer, Wide Screen)" },  // v3.69 (was the Cut-scene View and Menu Sides rows: v3.61 WS361 / v3.62 WS362)
     { "room302", "Head Bob", "controls", "R5 moves the first-person three; until then above Camera" },
     // v3.64 OL364: FALLBACK_RELIEF controls (OA1-1): with the first-person three on Controls it would hold 12, so both FOVs go

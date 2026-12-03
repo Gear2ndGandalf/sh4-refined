@@ -938,6 +938,24 @@ static void TestFollow338(void)
                   EnmStoryFollowWhy(0x0A, 5, 3, 8, 0, 0) == ENM_SF_OK && kEnmStoryFollowWhy[ENM_SF_ANDREW][0] && kEnmStoryFollowWhy[ENM_SF_RICHARD][0],
               "guard: Cynthia's ghost, Jasper and the monsters have none (the game's 0x464880 decides for ghosts); every refusal has a log text");
     }
+    // v3.70 fix 2 (audit D1): a story ghost lifted by Any Time (death flag clear) never follows into its own cut-scene room
+    {
+        // type, variant, stage, from, to, 2DC, 3BF, 13E, 130, 236, 38F, evRoomOwn
+        Check(EnmStoryFollowWhy3(0x0C, 0, 2, 5, 1, 1, 1, 0, 0, 1, 1, 1) == ENM_SF_SCENE && EnmStoryFollowWhy3(0x0C, 0, 2, 5, 1, 1, 1, 1, 0, 1, 1, 1) == ENM_SF_SCENE &&
+                  EnmStoryFollowWhy3(0x0C, 0, 2, 5, 1, 1, 1, 0, 1, 1, 1, 1) == ENM_SF_SCENE && EnmStoryFollowWhy3(0x0C, 0, 2, 5, 1, 1, 1, 1, 1, 1, 1, 1) == ENM_SF_OK,
+              "Any Time D1: Cynthia (13E or 130 clear) not into an event room of hers; Story (both set) unchanged");
+        Check(EnmStoryFollowWhy3(0x0C, 0, 2, 5, 3, 1, 1, 0, 0, 1, 1, 0) == ENM_SF_SCENE && EnmStoryFollowWhy3(0x0C, 0, 4, 5, 0x14, 1, 1, 0, 1, 1, 1, 0) == ENM_SF_SCENE &&
+                  EnmStoryFollowWhy3(0x0C, 0, 3, 5, 3, 1, 1, 0, 0, 1, 1, 0) == ENM_SF_OK && EnmStoryFollowWhy3(0x0C, 0, 2, 5, 3, 1, 1, 1, 1, 1, 1, 0) == ENM_SF_OK &&
+                  EnmStoryFollowWhy3(0x0C, 1, 2, 5, 3, 1, 1, 0, 0, 1, 1, 1) == ENM_SF_OK && EnmStoryFollowWhy3(0x0C, 0, 2, 5, 6, 1, 1, 0, 0, 1, 1, 0) == ENM_SF_OK,
+              "Any Time D1: Cynthia also not into 2:3 / room 0x14; a victim (v1), other rooms and Story follow");
+        Check(EnmStoryFollowWhy3(0x0D, 0, 3, 5, 6, 1, 1, 1, 1, 0, 1, 1) == ENM_SF_SCENE && EnmStoryFollowWhy3(0x0D, 0, 3, 5, 6, 1, 1, 1, 1, 1, 1, 1) == ENM_SF_OK &&
+                  EnmStoryFollowWhy3(0x0D, 0, 3, 5, 7, 1, 1, 1, 1, 0, 1, 0) == ENM_SF_OK && EnmStoryFollowWhy3(0x0D, 1, 3, 5, 6, 1, 1, 1, 1, 0, 1, 1) == ENM_SF_OK,
+              "Any Time D1: Jasper (236 clear) not into his event room; flag set, other room, victim v1: follows");
+        Check(EnmStoryFollowWhy3(0x0F, 0, 5, 8, 12, 1, 1, 1, 1, 1, 0, 1) == ENM_SF_SCENE && EnmStoryFollowWhy3(0x0F, 1, 5, 8, 12, 1, 1, 1, 1, 1, 0, 1) == ENM_SF_SCENE &&
+                  EnmStoryFollowWhy3(0x0F, 0, 5, 8, 12, 1, 1, 1, 1, 1, 1, 1) == ENM_SF_OK && EnmStoryFollowWhy3(0x0F, 0, 5, 8, 16, 1, 1, 1, 1, 1, 0, 0) == ENM_SF_OK &&
+                  EnmStoryFollowWhy3(0x0E, 5, 5, 8, 12, 1, 1, 1, 1, 1, 0, 1) == ENM_SF_OK,
+              "Any Time D1: Richard (38F clear) not into his event room; flag set, other room, Andrew: follows");
+    }
     // -- item 4: no timing rule: no list age, no 20 s give-up; the 300-unit / ring placement and the stagger stay
     {
         static const int kHz[4] = { 30, 60, 120, 180 };

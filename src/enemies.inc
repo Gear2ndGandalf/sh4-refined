@@ -508,11 +508,8 @@ static int EnmModelBones(const BYTE *w)  // [[model+0xB4]+0x0C] (SgAnimeInit's b
 }
 static int EnmTypeOfDesc(const BYTE *desc)  // the type whose create function the placement has (script command 6 / 7)
 {
-    const DWORD create = *(const DWORD *)(desc + 8);
-    int t;
-    for (t = 1; t < 0x17; ++t)
-        if (*(const DWORD *)(0x615348 + 16 * t + 4) == create) return t;
-    return -1;
+    // v3.70 P4: rzmon_sim.h RmTypeOfCreate (the same rule; + Cynthia's create wrapper RmCynCreate -> 0x0C)
+    return RmTypeOfCreate(*(const DWORD *)(desc + 8), (const unsigned *)(ULONG_PTR)0x615348);
 }
 static int EnmIsBoss(const BYTE *t, const BYTE *w)
 {
@@ -2043,7 +2040,7 @@ static void EnmTakePursuers(const float *pp)
 // spotted ones of the room you left (EnmDoorSlots). FollowMax (32) of them come; the rest wait for a later door. A follower
 // waits too when the story guard refuses this room change (EnmStoryFollowWhy), its files cannot be loaded here, or (a monster
 // away) it lies down in its room. Nothing is ever dropped by time.
-typedef struct { int stage, half, from, room, f2DC, f3BF, slots, nm, nc, ng, fromList, fromAway, wFull, wFiles, wStory, wDown,
+typedef struct { int stage, half, from, room, f2DC, f3BF, f13E, f130, f236, f38F, slots, nm, nc, ng, fromList, fromAway, wFull, wFiles, wStory, wDown,
                  wNoRec, here, lost, lostSight, lostDown, lostBehind; char who[1600]; size_t at; } EnmDoorCtx;  // v3.50 EF350: + lostSight / Down / Behind
 static int EnmQueueAdd(unsigned id, int type, int variant, int fromRoom, int copy, int ghost, const BYTE *rec, float clock)
 {
@@ -2078,7 +2075,8 @@ static int EnmDoorOne(EnmDoorCtx *x, unsigned id, int type, int variant, int cop
                       float clock, int listed)
 {
     const unsigned key = EnmCopyKey(x->stage, x->half, id);
-    const int sf = EnmStoryFollowWhy(type, x->stage, fromRoom, x->room, x->f2DC, x->f3BF);
+    const int sf = EnmStoryFollowWhy3(type, variant, x->stage, fromRoom, x->room, x->f2DC, x->f3BF, x->f13E, x->f130, x->f236, x->f38F,
+                                      RmEventHas(RmStoryTargetOf(type, variant), x->stage, x->room));  // v3.70 fix 2 (audit D1)
     const char *wait = NULL;
     EnmPursuer *e;
     int kb = 0, a;
@@ -2292,6 +2290,7 @@ static void EnmDoorPass(int room)
     memset(&x, 0, sizeof x);
     x.stage = stage, x.half = ENM_HALF() ? 1 : 0, x.from = g_enmPurRoom, x.room = room;
     x.f2DC = ENM_FLAG(0x2DC), x.f3BF = ENM_FLAG(0x3BF);
+    x.f13E = ENM_FLAG(0x13E), x.f130 = ENM_FLAG(0x130), x.f236 = ENM_FLAG(0x236), x.f38F = ENM_FLAG(0x38F);  // v3.70 fix 2 (audit D1)
     x.slots = g_enmFollowMax;
     for (pass = 0; pass < 3; ++pass) {
         if (pass == 1) {  // the pursuers away, the oldest pursuit first (table order)
@@ -2991,7 +2990,12 @@ static int __cdecl EnmGhostRoom(BYTE *rec, int room)
             const unsigned id = *(const unsigned *)(rec + 0x20), bit = 1u << ((k - 1) & 31);
             const int type = *(const short *)(rec + 0x24);
             int sf, why = ENM_SPACE_OK, timerOk, tickFree, ga;
-            sf = EnmStoryFollowWhy(type, ENM_STAGE, *(const signed char *)(rec + 0x37), room, ENM_FLAG(0x2DC), ENM_FLAG(0x3BF));
+            {  // v3.70 fix 2 (audit D1): + the Any Time reason (a lifted story ghost before its own scene)
+                const int gv = *(const signed char *)(rec + 0x33);
+                sf = EnmStoryFollowWhy3(type, gv, ENM_STAGE, *(const signed char *)(rec + 0x37), room, ENM_FLAG(0x2DC), ENM_FLAG(0x3BF),
+                                        ENM_FLAG(0x13E), ENM_FLAG(0x130), ENM_FLAG(0x236), ENM_FLAG(0x38F),
+                                        RmEventHas(RmStoryTargetOf(type, gv), ENM_STAGE, room));
+            }
             timerOk = !g_enmTimerFn || EnmRoomTimerGate(ENM_ROOM_TIMER, ENM_GHOSTTIMER()) == ENM_RT_OK;
             tickFree = g_enmGhostAdmitTick != g_enmCdTick;
             if (!(!r && denied) && sf == ENM_SF_OK && timerOk && tickFree) why = EnmSpaceFor(type, 0);

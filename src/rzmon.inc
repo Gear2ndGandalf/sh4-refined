@@ -444,6 +444,7 @@ static void RmCopyPlan(int stage, int half, int room, int vis, const int *idx, i
 // its files are resident there (GcPick / GcRetype). [Randomizer] GhostCopies=0 (hidden): v3.61, their original's type.
 #include "ghostcopy_sim.h"
 static void RmFillIn(RmPlanIn *in, int stage, int half, int room, int mode, unsigned deadM, unsigned killedM);  // (below)
+static const unsigned *RmRowFor(int type, int variant);  // v3.70 P4 (below): the row a descriptor made as (type, variant) takes
 static int g_gcIni = 1;
 static GcLedger g_gcL = { { { 0 } }, -1, 0 };
 static int g_gcRoom = -1, g_gcStage = -1, g_gcHalf;  // the room load whose plan holds the draws (its own copies)
@@ -679,7 +680,7 @@ static int GcRetype(int room, int n, int k, int type, int variant, BYTE *d)
         if (!GcLedgerType(&g_gcL, ENM_STAGE, ENM_HALF() ? 1 : 0, room, n, k, &t, &v) || t != type) return 0;
         variant = v;
     }
-    if (!GcFixDesc(d, EnmTypeOfDesc(d), type, variant, (const unsigned *)(ULONG_PTR)(RM_TYPE_TAB + 16u * (unsigned)type))) return 0;
+    if (!GcFixDesc(d, EnmTypeOfDesc(d), type, variant, RmRowFor(type, variant) /* v3.70 P4 */)) return 0;
     ++g_gcRetyped;
     return 1;
 }
@@ -727,7 +728,7 @@ static int RmCopyRetype(unsigned cid, int type, int variant, BYTE *d)
         if (e && variant < 0 && e->drawn && e->type == type) variant = e->variant;
         t = variant >= 0 ? RmTargetIndex(type, variant) : -1;
         if (e && t >= 0 && (RM_COPY_TARGETS >> t & 1u)) {
-            RmFixDescTo(d, &g_rmScan[vis].s[i], type, variant, (const unsigned *)(ULONG_PTR)(RM_TYPE_TAB + 16u * (unsigned)type));
+            RmFixDescTo(d, &g_rmScan[vis].s[i], type, variant, RmRowFor(type, variant) /* v3.70 P4 */);
             ++g_rmCpRetyped;
             r = 1;
         } else if (!e) {  // v3.62 EN362: no source slot: a ghost placement's copy made as its draw (ghostcopy_sim.h GcFixDesc)
@@ -789,6 +790,99 @@ static double g_rmRollExp[RM_TARGET_N];                         // the session: 
 static int g_rmGuardOut[RMG_N];                                 // the session: room plans a guard kept a new target out of, by rule
 static int g_rmWalterRooms, g_rmNavBad;                         // G-W5 rooms; RmNavRoom found no stock table
 static volatile LONG g_rmQuotaDraw, g_rmQuotaNew;
+// ---------------------------------------------------------------- v3.70 P4: Story Ghosts > Ghosts Appear (R1_STORY_GHOSTS.md)
+// [Randomizer] StoryGhosts 1 = Any Time (randomizer.inc g_rzGhosts) lifts G-JA 236, G-RI 38F and (v3.70 fix 2: G-CY 130 stays a guard) and, only with the
+// wrapper below, G-CY 13E (rzmon_sim.h RmGuardAllowed). Cynthia's create (0x4B58C0) ends itself while story flag 13E is
+// clear (en_4b2cb0.c:1564: test byte [13D80C7], 40h at 0x4B59B1). A placement Refined makes Cynthia (0C v0) in Any Time
+// gets a PRIVATE descriptor row: its script words command 7 / type become command 6 / &g_rmCynRow for the length of the
+// room script (RmStackAdd, restored in RmAfterScript's __finally like every other word), so the game's script runner copies
+// update / RmCynCreate / destroy / late from this row. RmCynCreate sets bit 6 of 13D80C7 around her own create only
+// (__finally puts it back; left alone when it was set). No exe byte is written: stock Cynthias keep the stock row 0x615408.
+// The three stock sites are byte-checked once at the start (all or nothing: else no wrapper and 13E stays a guard).
+#define RM_CYN_ROW 0x00615408u      // gEnemyTypeDescriptors[0x0C] (en_46ff50.c:181)
+#define RM_CYN_CREATE 0x004B58C0u   // func_004B58C0, Cynthia's create (cdecl, one Task *)
+#define RM_CYN_FLAG_VA 0x013D80C7u  // story flag 0x13E: gStoryFlags 0x13D80A0 + 0x27, bit 6
+#define RM_CYN_FLAG_BIT 0x40u
+static unsigned g_rmCynRow[4];      // update, RmCynCreate, destroy, late (the stock row's words but the create)
+static int g_rmCynWrap;             // 1 = installed (RmCynInstall)
+static const char *g_rmCynWhy = "not checked";
+static int g_rmCynCalls, g_rmCynSet, g_rmCynBad, g_rmCynFault;  // the session: wrapped creates, 13E set by the wrapper, byte not as before after, faults
+static volatile LONG g_rmCynQuota;
+static int g_rmAtMade[RM_TARGET_N];  // the session: made past a guard only Any Time lifts, by target
+static int g_rmAtWords;              // the session: Cynthia placements put back (a command / type word was not stock)
+static int g_rmAtRooms;              // the session: room plans in Any Time
+static void __cdecl RmCynCreate(void *task)
+{
+    volatile unsigned char *const b = (volatile unsigned char *)(ULONG_PTR)RM_CYN_FLAG_VA;
+    const unsigned char before = *b;
+    const unsigned char old = RmFlagWrapBegin(b, RM_CYN_FLAG_BIT);
+    unsigned char after;
+    ++g_rmCynCalls;
+    if (!old) ++g_rmCynSet;
+    __try {
+        ((void(__cdecl *)(void *))(ULONG_PTR)RM_CYN_CREATE)(task);
+    } __finally {
+        RmFlagWrapEnd(b, RM_CYN_FLAG_BIT, old);
+        if (AbnormalTermination()) ++g_rmCynFault;
+    }
+    after = *b;
+    if (after != before) ++g_rmCynBad;
+    if (LogQuota(&g_rmCynQuota, 40))
+        Log("randomizer: monsters: Cynthia's create (Any Time wrapper): story byte 13D80C7 %02X before, %02X after (flag 13E %s "
+            "for her create only)%s", before, after, old ? "already set: left" : "set", after != before ? ": NOT AS BEFORE" : "");
+}
+static void RmCynInstall(void)  // RmInit (once, before any room load)
+{
+    static const Site kRow = { RM_CYN_ROW, { 0x00, 0x87, 0x4B, 0x00, 0xC0, 0x58, 0x4B, 0x00, 0x60, 0x5D, 0x4B, 0x00, 0xE0, 0x2C, 0x4B,
+                                             0x00 }, 16 };  // 004B8700 004B58C0 004B5D60 004B2CE0
+    static const Site kHead = { RM_CYN_CREATE, { 0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08, 0x53, 0x56, 0x8B, 0x75, 0x08, 0x57, 0x6A, 0x0C,
+                                                 0x56, 0xE8 }, 16 };  // push ebp .. push 0Ch; push esi; call EnemyAllocWorkStruct
+    static const Site kGate = { 0x4B59B1, { 0xF6, 0x05, 0xC7, 0x80, 0x3D, 0x01, 0x40, 0x75, 0x0E }, 9 };  // test byte [13D80C7], 40h; jnz
+    g_rmCynWrap = 0, g_rmCynRowVa = 0, g_rmCynCreateVa = 0;
+    __try {
+        if (!SiteOk(&kRow)) g_rmCynWhy = "the type row 00615408 is not the stock one";
+        else if (!SiteOk(&kHead)) g_rmCynWhy = "Cynthia's create 004B58C0 is not the stock code (another hook?)";
+        else if (!SiteOk(&kGate)) g_rmCynWhy = "her story gate at 004B59B1 is not the stock test of 13D80C7 bit 6";
+        else {
+            memcpy(g_rmCynRow, (const void *)(ULONG_PTR)RM_CYN_ROW, sizeof g_rmCynRow);
+            g_rmCynRow[1] = (unsigned)(ULONG_PTR)RmCynCreate;
+            g_rmCynCreateVa = g_rmCynRow[1], g_rmCynRowVa = (unsigned)(ULONG_PTR)g_rmCynRow;
+            g_rmCynWrap = 1, g_rmCynWhy = "installed";
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_rmCynWrap = 0, g_rmCynRowVa = 0, g_rmCynCreateVa = 0, g_rmCynWhy = "faulted reading the stock bytes";
+    }
+}
+// the row a rebuilt / copied descriptor made as (type, variant) takes: Cynthia's private row in Any Time, else the stock row
+static const unsigned *RmRowFor(int type, int variant)
+{
+    if (type == RM_CYN_TYPE && variant == 0 && g_rmCynWrap && RzGhostsAnyTime()) return g_rmCynRow;
+    return (const unsigned *)(ULONG_PTR)(RM_TYPE_TAB + 16u * (unsigned)type);
+}
+// Cynthia's two script words for slot s at run level d (command 7 -> 6 first, then type -> &row; 1 = both written; the
+// caller trims both back on 0)
+static int RmCynWords(int d, const RmSlot *s)
+{
+    if (!g_rmCynWrap || s->typeVa < 4u) return 0;
+    if (!RmStackAdd(&g_rmStack, d, (unsigned *)(ULONG_PTR)(s->typeVa - 4u), RM_CMD7_WORD, RM_CMD6_WORD)) return 0;
+    return RmStackAdd(&g_rmStack, d, (unsigned *)(ULONG_PTR)s->typeVa, s->type, g_rmCynRowVa);
+}
+static const BYTE g_rmSgBlank[4] = { 0, 0x80, 0xFF, 0xFF };
+static BYTE g_rmSgTxt[RM_SG_N][64];
+static void RmSgTexts(void)  // the row's words (ol_words.h: DRAFT, the Options Layout session's words replace them)
+{
+    Encode(g_rmSgTxt[0], 64, OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY);
+    Encode(g_rmSgTxt[1], 64, OLW_ET_GHOSTS_GHOSTS_APPEAR_V_ANY_TIME);
+    Encode(g_rmSgTxt[2], 64, OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_STORY);
+    Encode(g_rmSgTxt[3], 64, OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME);
+    Encode(g_rmSgTxt[4], 64, OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN);  // v3.70 fix 2 (audit D8)
+    g_rzIdsGhosts[0] = RM_SG_ID0, g_rzIdsGhosts[1] = RM_SG_ID0 + 1;
+}
+static const BYTE *RmSgText(int id)  // MsgText: MSG_V66 + 128 .. 131
+{
+    const int i = id - RM_SG_ID0;
+    return (i >= 0 && i < RM_SG_N && (g_rmSgTxt[i][0] || g_rmSgTxt[i][1])) ? g_rmSgTxt[i] : g_rmSgBlank;
+}
 // the story flags and the room facts RmGuardAllowed reads (rzmon_sim.h RMF_*)
 static unsigned RmGuardFlags(int stage, int room)
 {
@@ -806,6 +900,8 @@ static unsigned RmGuardFlags(int stage, int room)
         LogAnomaly("randomizer", "monsters: the room point-file table at %08X is not the stock one: Walter is never drawn (G-W)", RM_NAV_TAB);
     if (nav > 0) f |= RMF_NAV;
     if (RmWheelSubway()) f |= RMF_WHEELSUB;
+    if (RzGhostsAnyTime()) f |= RMF_ANYTIME;  // v3.70 P4
+    if (g_rmCynWrap) f |= RMF_CYWRAP;         // v3.70 P4
     return f;
 }
 // the targets with a live enemy in the room now (the enemy list; 06 / 0E / 0F / 10 at any variant count as their target)
@@ -878,7 +974,8 @@ static void RmFillIn(RmPlanIn *in, int stage, int half, int room, int mode, unsi
         const unsigned types = g_rmScan[0].roomTypes[r] | (g_rmScanHas1 ? g_rmScan[1].roomTypes[r] : 0u);
         const unsigned placed = g_rmScan[0].roomPlaced[r] | (g_rmScanHas1 ? g_rmScan[1].roomPlaced[r] : 0u);
         const int boss = g_rmScan[0].roomBoss[r] || (g_rmScanHas1 && g_rmScan[1].roomBoss[r]);
-        const unsigned allowed = RmGuardAllowed(stage, room, flags, ENM_DIFFICULTY(), types, placed, boss, RmLiveTargets(), in->why);
+        const unsigned live = RmLiveTargets();  // v3.70 P4: once (RmAnyTimeLifted reads it too)
+        const unsigned allowed = RmGuardAllowed(stage, room, flags, ENM_DIFFICULTY(), types, placed, boss, live, in->why);
         const int f2D3 = (flags & RMF_2D3) != 0, f23B = (flags & RMF_23B) != 0;
         if ((~allowed & ~RM_NEW_TARGETS & RM_ALL_TARGETS) && !(g_rmStorySaid[stage] >> (f2D3 | f23B << 1) & 1u)) {  // v3.56 RE356's line
             g_rmStorySaid[stage] |= 1u << (f2D3 | f23B << 1);
@@ -888,6 +985,8 @@ static void RmFillIn(RmPlanIn *in, int stage, int half, int room, int mode, unsi
         }
         in->guarded = in->allowed & ~allowed;
         in->allowed &= allowed;
+        in->flags = flags;  // v3.70 P4
+        in->lifted = RmAnyTimeLifted(stage, room, flags, ENM_DIFFICULTY(), types, placed, boss, live) & in->allowed;  // v3.70 P4
     }
     in->world = g_rmScan[0].placed | (g_rmScanHas1 ? g_rmScan[1].placed : 0u);
     InterlockedExchange(&g_rmMenuWorld, (LONG)((unsigned)(stage & 0x7F) << 24 | (in->world & RM_ALL_TARGETS)));  // v3.65 RZ365C (the menu)
@@ -947,7 +1046,14 @@ static void RmDrawSay(int stage, int room, const RmPlanIn *in, const RmScan *sc,
         }
         if (ti >= 0 && (RM_NEW_TARGETS >> ti & 1u) && (pick[k].type != s->type || pick[k].variant != s->variant)) {
             ++g_rmNewDrawn[ti];
-            if (LogQuota(&g_rmQuotaNew, 500))
+            if (in->lifted >> ti & 1u) {  // v3.70 P4: a guard only Any Time lifts (its rule in the line)
+                ++g_rmAtMade[ti];
+                if (ti == 16 && !(in->flags & RMF_13E) && !(in->flags & RMF_CYWRAP))
+                    LogAnomaly("randomizer", "monsters: room %d:%d: Cynthia made in Any Time with flag 13E clear and no create wrapper", stage, room);
+                if (LogQuota(&g_rmQuotaNew, 500))
+                    Log("randomizer: monsters: room %d:%d: n%d %s v%d is made %s (Any Time: %s; the other guards passed)", stage, room,
+                        s->n, RmTypeName(s->type), s->variant, kRmTargets[ti].name, RmAnyTimeWhy(ti, in->flags));
+            } else if (LogQuota(&g_rmQuotaNew, 500))
                 Log("randomizer: monsters: room %d:%d: n%d %s v%d is made %s (a new Enemy Types target; its guards passed: %s)", stage,
                     room, s->n, RmTypeName(s->type), s->variant, kRmTargets[ti].name,
                     ti == 20 ? "G-N, G-W stages 2 / 3 / 4 / 8 with a nav file" : ti == 15 ? "G-N, G-WH its path table" :
@@ -1054,6 +1160,7 @@ static void RmBeforeScriptC(int room, int d)
         }
     }
     RmFillIn(&in, stage, half, room, mode, deadM, killedM);  // v3.62 EN362: (the lines moved into RmFillIn, shared with GcPlan)
+    if (in.flags & RMF_ANYTIME) ++g_rmAtRooms;  // v3.70 P4
     RmPlanRoom(&in, &g_rmScan[vis], idx, m, rec, floorOk, pick, &st);
     // This World: the files of each target not resident here (EnmEnsureFiles; a failure puts its placements back)
     for (i = 0; i < RM_TARGET_N; ++i) {
@@ -1105,7 +1212,12 @@ static void RmBeforeScriptC(int room, int d)
             if (!sited[k] && ch && RmIsFlyer(s->type) && !RmIsFlyer(p->type)) want[1] = floorY[k];  // a walker at a Hummer's spot
             if (ch && mw != s->mw) ok = RmStackAdd(&g_rmStack, d, (unsigned *)(ULONG_PTR)s->modeVa, s->mw, mw);
             if (ok) ok = RmPosWords(d, s, want);
-            if (ok && ch) ok = RmStackAdd(&g_rmStack, d, (unsigned *)(ULONG_PTR)s->typeVa, s->type, p->type);
+            if (ok && ch) {
+                // v3.70 P4: Cynthia (0C v0) in Any Time: command 6 + her private row (RmCynWords), else the type word
+                const int cyn = p->type == RM_CYN_TYPE && p->variant == 0 && (in.flags & RMF_ANYTIME) && g_rmCynWrap;
+                ok = cyn ? RmCynWords(d, s) : RmStackAdd(&g_rmStack, d, (unsigned *)(ULONG_PTR)s->typeVa, s->type, p->type);
+                if (!ok && cyn) ++g_rmAtWords;
+            }
             if (!ok) {
                 RmStackTrim(&g_rmStack, d, n0);
                 ++other;
@@ -1279,7 +1391,7 @@ static void RmDescFix(int room, int n, BYTE *desc)
         if (r && RmTargetIndex(RmRecType(r), RmRecVariant(r)) >= 0) type = RmRecType(r), variant = RmRecVariant(r);
         else if (g_rmCurT[vis][i]) type = g_rmCurT[vis][i], variant = g_rmCurV[vis][i];
         else return;
-        RmFixDesc(desc, s, type, variant, (const unsigned *)(ULONG_PTR)(RM_TYPE_TAB + 16u * (unsigned)type));
+        RmFixDesc(desc, s, type, variant, RmRowFor(type, variant) /* v3.70 P4: Cynthia in Any Time: her private row */);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_rmFail = 1;
         LogAnomaly("randomizer", "monsters: faulted rebuilding a placement (code %08lX): Monsters are off for this session",
@@ -1391,6 +1503,8 @@ static void RmInit(void)  // randomizer.inc RzInit (GameplayInstall: before the 
     unsigned seen[RZ_STAGES * 2];
     static RmScan s_sc;
     RmTexts();
+    RmSgTexts();     // v3.70 P4: Ghosts Appear's words
+    RmCynInstall();  // v3.70 P4: Cynthia's create wrapper (byte checks; no exe byte written)
     if (!g_iniFallback) g_rmSaveIni = GetPrivateProfileIntA("Randomizer", "MonsterSaveFilter", 1, g_iniPath) != 0;  // (hidden)
     if (!g_iniFallback) g_rmRollAgain = GetPrivateProfileIntA("Randomizer", "MonsterRollAgain", 1, g_iniPath) != 0;  // v3.51 SN351 (hidden)
     if (!g_iniFallback) g_gcIni = GetPrivateProfileIntA("Randomizer", "GhostCopies", 1, g_iniPath) != 0;  // v3.62 EN362 (hidden)
@@ -1436,9 +1550,24 @@ static void RmInit(void)  // randomizer.inc RzInit (GameplayInstall: before the 
         Log("randomizer: monsters: %d of the source placements are event Sniffer Dogs (spawn mode 6 / 7, stock: Subway room 2:2's "
             "%d): rolled once story flag 130 is set (their cut-scene is over), else as placed; a roll of the placement's own type "
             "rolls once more: %s ([Randomizer] MonsterRollAgain)", g_rmSelfEv, RM_STOCK_EVENTS, g_rmRollAgain ? "On" : "Off");
+    // v3.70 P4: the mode at the start (tools: "Story Ghosts appear")
+    Log("randomizer: monsters: Story Ghosts appear: %s ([Randomizer] StoryGhosts %d); Any Time lifts only G-JA 236, "
+        "G-RI 38F and G-CY 13E through Cynthia's create wrapper, G-CY flag 130 stays (wrapper %s%s%08X; byte-checked 00615408 / 004B58C0 / 004B59B1, "
+        "no exe byte written); every crash, event, stock, Andrew, Richard 5:3 / stage-5 3BF, 0B / 0D v1 guard stays",
+        RzGhostsAnyTime() ? "Any Time" : "Story (the default)", RzGhostsAnyTime() ? 1 : 0, g_rmCynWhy,
+        g_rmCynWrap ? ": private row at " : ": 13E stays a guard; row ", g_rmCynRowVa);
 }
 static void RmSessionLine(void)  // randomizer.inc RzSessionLine
 {
+    // v3.70 P4: Story Ghosts' counts (the mode now, the lifted guards used, the wrapper's creates)
+    Log("randomizer: monsters session: Story Ghosts appear %s; %d room plan(s) in Any Time; made past a guard only Any Time lifts: "
+        "Cynthia %d, Jasper %d, Richard %d; Cynthia's wrapper %s: %d create(s), flag 13E set for %d, story byte not as before after %d, "
+        "%d faulted; %d Cynthia placement(s) put back (a script word was not stock)", RzGhostsAnyTime() ? "Any Time" : "Story",
+        g_rmAtRooms, g_rmAtMade[16], g_rmAtMade[17], g_rmAtMade[19], g_rmCynWrap ? "in" : "NOT in", g_rmCynCalls, g_rmCynSet,
+        g_rmCynBad, g_rmCynFault, g_rmAtWords);
+    if (g_rmCynBad || g_rmCynFault)
+        LogAnomaly("randomizer", "monsters: Cynthia's create wrapper: %d create(s) left story byte 13D80C7 changed, %d faulted",
+                   g_rmCynBad, g_rmCynFault);
     Log("randomizer: monsters session: %s (seed %lu, Change Each Visit %s): %d room load(s), %d with source placements randomized, "
         "%d placement(s) changed, %d kept their record's type, %d record(s) deleted (+%d with Monsters off); kept as placed: %d for "
         "the bone budget, %d for files, %d without a floor; files loaded %d time(s) (%d KB); %d room load(s) with the cheat "

@@ -351,6 +351,7 @@ static void OlSrcIn(int s, const void **a, const void **b)
     // v3.65 RZ365A: the Randomizer round's rows (W-R's One Weapon Mode and action inputs, W-E's two cheats)
     case OLS_RZ_ONEWPN_I: case OLS_RZ_ONEWPN_S: *a = RzInOneWpn; break;  // one setting, two rows (Item Types, Supply Weights)
     case OLS_RZ_LIMITS_I: case OLS_RZ_LIMITS_S: *a = RzInLimits; break;  // v3.69 P4
+    case OLS_RZ_GHOSTSAPPEAR: *a = RzInGhosts; break;  // v3.70 P4: Story Ghosts > Ghosts Appear
     case OLS_RZ_ROLLNOW: *a = RzInRollNow; break;
     case OLS_RZ_ROLLITEMS: *a = RzInRollItems; break;
     case OLS_RZ_ROLLENEMIES: *a = RzInRollEnemies; break;
@@ -361,6 +362,7 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_CUSTOM: *a = CuRowIn; break;   // v3.68 C YC368: Gameplay > Your Content (modrows.inc; no origin page)
     case OLS_LOGDETAIL: *a = LdRowIn; break;  // v3.68 C LD368: Gameplay > Log Detail (modrows.inc; no origin page)
     case OLS_MOVIES: *a = MvRowIn; break;  // v3.69 P1 I3: Display > Wide Screen > Movies (movies.inc; no origin page)
+    case OLS_PACING: *a = FpcRowIn; break;  // v3.70 P5: Display > Frame Pacing (pacediag.inc; no origin page)
     case OLS_CHEATS: *a = ChRowIn; break;  // v3.69 P5: Gameplay > Your Content > Your Cheats (modrows.inc; no origin page)
     }
 }
@@ -374,12 +376,14 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     switch (s) {
     case OLS_RZ_ONEWPN_I: case OLS_RZ_ONEWPN_S: FillRow(r, RzInOneWpn, RzGetOneWpn, g_olOnOffIds, 2, label, RzDescOneWpn); return 1;
     case OLS_RZ_LIMITS_I: case OLS_RZ_LIMITS_S: FillRow(r, RzInLimits, RzGetLimits, g_rzIdsLimits, 2, label, RzDescLimits); return 1;  // v3.69 P4
+    case OLS_RZ_GHOSTSAPPEAR: FillRow(r, RzInGhosts, RzGetGhosts, g_rzIdsGhosts, 2, label, RzDescGhosts); return 1;  // v3.70 P4
     case OLS_UNBREAK: FillRow(r, UbIn, UbGet, g_olOnOffIds, 2, label, UbDesc); return 1;
     case OLS_DISCARD: FillRow(r, DcIn, DcGet, g_olOnOffIds, 2, label, DcDesc); return 1;
     case OLS_MAPSC: FillRow(r, MpIn, MpGet, g_olOnOffIds, 2, label, MpDesc); return 1;  // v3.66 IN366
     case OLS_CUSTOM: FillRow(r, CuRowIn, CuRowGet, g_olOnOffIds, 2, label, CuRowDesc); return 1;  // v3.68 C YC368
     case OLS_LOGDETAIL: FillRow(r, LdRowIn, LdRowGet, g_mrLdIds, LOG_ROW_N, label, LdRowDesc); return 1;  // v3.68 C LD368
     case OLS_MOVIES: FillRow(r, MvRowIn, MvRowGet, g_mvIds, MV_N, label, MvRowDesc); return 1;  // v3.69 P1 I3
+    case OLS_PACING: FillRow(r, FpcRowIn, FpcRowGet, g_fpcIds, 2, label, FpcRowDesc); return 1;  // v3.70 P5
     case OLS_CHEATS: FillRow(r, ChRowIn, ChRowGet, g_olOnOffIds, 2, label, ChRowDesc); return 1;  // v3.69 P5
     }
     return 0;

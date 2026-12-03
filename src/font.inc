@@ -51,6 +51,8 @@ typedef struct { INT Pitch; void *pBits; } FnLocked;
 #define FN_VA_DIRTY 0x12A1D78   // v3.44 FN344: gText.dirty (byte): 1 = 0x558860 rewrites the page at its next call
 #define FN_SITE 0x5567F0
 
+static char g_fnSrc[MAX_PATH];         // v3.70 MERGE (P2 follow-up 4): the full path of the sheet in use (handshake.inc's menu_font_file)
+static char g_fnLastPath[MAX_PATH];    // v3.70 MERGE: the path FnLoadSheet last accepted
 static char g_fnIni[64];               // [Textures] MenuFont as read (v3.44: then as the row last wrote it)
 static char g_fnStem[32];              // the sheet in use ("" = Stock; v3.44: kept only while g_fnState == 1)
 static char g_fnCustom[32];            // v3.44 FN344: the ini's own sheet at start (the row's Custom value), "" = none
@@ -116,6 +118,7 @@ static int FnLoadSheet(const char *stem, unsigned char **file, FnSheet *sheet)
             Log("font: %s: %s: the next place is tried", CuRel(path), why);
             continue;
         }
+        strcpy_s(g_fnLastPath, sizeof g_fnLastPath, path);  // v3.70 MERGE
         if (layer >= 0) Log("custom: font %s from \"%s\" (%s)", stem, CuLayerLabel(layer), CuRel(path));  // v3.68 B CU368
         return 1;
     }
@@ -296,6 +299,7 @@ static void FontInstall(void)  // DllMain (Init), before the game's code runs
         return;
     }
     strcpy_s(g_fnStem, sizeof g_fnStem, stem);
+    strcpy_s(g_fnSrc, sizeof g_fnSrc, g_fnLastPath);  // v3.70 MERGE
     g_fnState = 1;
     LogV("settings: [Textures] MenuFont %s: fonts\\%s.sh4font (%s, 4x; fonts 0 / 1: %d / %d glyphs), hook 005567F0", g_fnIni,
          g_fnStem, g_fnSheet.name, FnHaveCount(&g_fnSheet.font[0]), FnHaveCount(&g_fnSheet.font[1]));
@@ -355,6 +359,7 @@ static void FnSwitchLive(int v)
     g_fnFile = file;
     g_fnSheet = sheet;  // (its pointers are into file, now g_fnFile)
     strcpy_s(g_fnStem, sizeof g_fnStem, to);
+    strcpy_s(g_fnSrc, sizeof g_fnSrc, g_fnLastPath);  // v3.70 MERGE
     memset((void *)g_fnFontSeen, 0, sizeof g_fnFontSeen);  // the live fonts are checked against the new sheet's CRCs
     memset(g_fnFontOk, 0, sizeof g_fnFontOk);
     memset(g_fnCell, 0xFF, sizeof g_fnCell);  // every HD cell stale

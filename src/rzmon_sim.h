@@ -185,8 +185,14 @@ enum {
                             // en_47dc40.c:350-352): no random Jasper before he has died
     RMF_38F = 1 << 10,      // v3.65 FIX1 R2 G-RI: "Building World Completed" (FD8111 bit 7): no random Richard before his death
     RMF_NAV = 1 << 12,      // G-W: the room has a nav file0 (RmNavRoom: Walter's generic path, room_4f0d60.c:318-372)
-    RMF_WHEELSUB = 1 << 13  // G-WH: [Randomizer] WheelchairSubway=1 (hidden, Q8: Subway rooms 0 / 1 allowed; default 0)
+    RMF_WHEELSUB = 1 << 13, // G-WH: [Randomizer] WheelchairSubway=1 (hidden, Q8: Subway rooms 0 / 1 allowed; default 0)
+    // v3.70 P4 (R1_STORY_GHOSTS.md 5): [Randomizer] StoryGhosts = 1 Any Time lifts ONLY G-JA 236, G-RI 38F (lore
+    // rules) and G-CY 13E when RMF_CYWRAP (v3.70 fix 2, audit D2: G-CY 130 is kept: Cynthia only after event 00A, before 13E) (Cynthia's create wrapper is installed: rzmon.inc RmCynCreate sets 13E for the length
+    // of her own create). Every crash / event / stock rule, Andrew, Richard's 5:3 and stage-5 3BF, 0B / 0D v1 stay.
+    RMF_ANYTIME = 1 << 14,
+    RMF_CYWRAP = 1 << 15
 };
+#define RMF_LIFTS (RMF_ANYTIME | RMF_CYWRAP)  // v3.70 P4: the mode bits (no story flag)
 // why a target is out of a room (the first rule that refused it; the room line names it)
 enum { RMG_OK, RMG_STORY, RMG_STAGE, RMG_STOCK, RMG_LIVE, RMG_BOSS, RMG_PRISON, RMG_CY_FLAG, RMG_CY_ROOM, RMG_AN_FLAG, RMG_AN_2DC,
        RMG_RI_3BF, RMG_RI_ROOM, RMG_W_STAGE, RMG_W_NAV, RMG_WH_PATH, RMG_WH_51E, RMG_WH_SUBWAY,
@@ -255,6 +261,8 @@ static unsigned RmGuardAllowed(int stage, int room, unsigned flags, int difficul
                                int roomBoss, unsigned live, unsigned char *why)
 {
     unsigned m = RM_ALL_TARGETS;
+    const int any = (flags & RMF_ANYTIME) != 0;                        // v3.70 P4: Any Time
+    const int cyWrap = any && (flags & RMF_CYWRAP) != 0;              // v3.70 P4: 13E lifted only through the wrapper
     int t;
     for (t = 0; t < RM_TARGET_N; ++t) {
         const unsigned b = 1u << t;
@@ -270,13 +278,13 @@ static unsigned RmGuardAllowed(int stage, int room, unsigned flags, int difficul
             else if ((RM_GHOST_TARGETS & b) && stage == 4 && (room == 3 || room == 13 || room == 23) && difficulty < 2)
                 w = RMG_PRISON;                                                             // G-N6 (KB 10015)
             else if (b == RM_CYNTHIA_TARGET) {                                              // G-CY
-                if (!(flags & RMF_130) || !(flags & RMF_13E)) w = RMG_CY_FLAG;
+                if (!(flags & RMF_130) || (!(flags & RMF_13E) && !cyWrap)) w = RMG_CY_FLAG;  // v3.70 P4: Any Time lifts 13E only (wrapper); v3.70 fix 2 (audit D2): 130 stays her guard
                 else if (room == 0x14 || (stage == 2 && room == 3)) w = RMG_CY_ROOM;
             } else if (b == RM_ANDREW_TARGET) {                                             // G-AN
                 if (!(flags & RMF_665) || (!(flags & RMF_2E4) && room != 0x28)) w = RMG_AN_FLAG;  // v3.65 FIX1 W-C-001: the create gate (en_478670.c:1558)
                 else if (stage == 4 && !(flags & RMF_2DC)) w = RMG_AN_2DC;
             } else if (b == RM_RICHARD_TARGET) {                                            // G-RI
-                if (!(flags & RMF_38F)) w = RMG_RI_DEAD;                                    // v3.65 FIX1 R2
+                if (!(flags & RMF_38F) && !any) w = RMG_RI_DEAD;                            // v3.65 FIX1 R2  // v3.70 P4: Any Time lifts it
                 else if (stage == 5 && room == 3) w = RMG_RI_ROOM;
                 else if (stage == 5 && !(flags & RMF_3BF)) w = RMG_RI_3BF;
             } else if (b == RM_WALTER_TARGET) {                                             // G-W
@@ -288,13 +296,58 @@ static unsigned RmGuardAllowed(int stage, int room, unsigned flags, int difficul
                 else if (stage == 2 && (room == 0 || room == 1)) w = (flags & RMF_WHEELSUB) ? RMG_OK : RMG_WH_SUBWAY;
                 else w = RMG_WH_PATH;
             } else if (b == RM_JASPER_TARGET) {                                             // G-JA (v3.65 FIX1 R2: was G-N only)
-                if (!(flags & RMF_236)) w = RMG_JA_FLAG;
+                if (!(flags & RMF_236) && !any) w = RMG_JA_FLAG;                            // v3.70 P4: Any Time lifts it
             }
         }
         if (w != RMG_OK) m &= ~b;
         if (why) why[t] = (unsigned char)w;
     }
     return m;
+}
+// v3.70 P4: the targets Any Time lets into (stage, room) that Story would keep out (the same inputs; 0 in Story), and the
+// words of the lifted rule a target passed by (for the "is made" line)
+static unsigned RmAnyTimeLifted(int stage, int room, unsigned flags, int difficulty, unsigned roomTypes, unsigned roomPlaced,
+                                int roomBoss, unsigned live)
+{
+    if (!(flags & RMF_ANYTIME)) return 0;
+    return RmGuardAllowed(stage, room, flags, difficulty, roomTypes, roomPlaced, roomBoss, live, NULL) &
+           ~RmGuardAllowed(stage, room, flags & ~RMF_LIFTS, difficulty, roomTypes, roomPlaced, roomBoss, live, NULL);
+}
+static const char *RmAnyTimeWhy(int t, unsigned flags)
+{
+    if (t == 16) return "story flag 13E clear; her create runs with 13E set";  // v3.70 fix 2 (audit D2): 130 stays a guard, only 13E is lifted
+    if (t == 17) return "story flag 236 clear (before his death)";
+    if (t == 19) return "story flag 38F clear (before his death)";
+    return "?";
+}
+// v3.70 P4 (R1 3 C): Cynthia's private descriptor row (16 bytes in the dll: stock update, RmCynCreate, stock destroy, stock
+// late). The room-script word pair of a placement Refined makes Cynthia (0C v0) in Any Time: command 7 -> 6 and its argument
+// type -> &row. 0 = not installed. Set once at the start (rzmon.inc RmCynInstall), before any room load.
+#define RM_CMD7_WORD 0x00010007u  // command 7, one argument (tag low 16, count high 16)
+#define RM_CMD6_WORD 0x00010006u
+#define RM_CYN_TYPE 0x0C
+static unsigned g_rmCynRowVa, g_rmCynCreateVa;
+// a descriptor's create word -> the type (tab = the 0x17 rows of 0x615348; -1 = none): enemies.inc EnmTypeOfDesc's rule,
+// + Cynthia's wrapper (v3.70 P4)
+static int RmTypeOfCreate(unsigned create, const unsigned *tab)
+{
+    int t;
+    if (create && create == g_rmCynCreateVa) return RM_CYN_TYPE;
+    for (t = 1; t < 0x17; ++t)
+        if (tab[4 * t + 1] == create) return t;
+    return -1;
+}
+// the wrapper's flag rule (on any byte): Begin sets mask if it was clear and returns the old bits of mask; End clears mask
+// again only if Begin set it (other bits untouched; a game write of other bits during the call is kept)
+static unsigned char RmFlagWrapBegin(volatile unsigned char *b, unsigned char mask)
+{
+    const unsigned char old = (unsigned char)(*b & mask);
+    if (old != mask) *b = (unsigned char)(*b | mask);
+    return old;
+}
+static void RmFlagWrapEnd(volatile unsigned char *b, unsigned char mask, unsigned char old)
+{
+    if (old != mask) *b = (unsigned char)(*b & ~(mask & ~old));
 }
 // ---------------------------------------------------------------- v3.65 RZ365C: Walter's nav file (G-W)
 // The room's point files: D_005BE668 = RoomPointList[15] {RoomPointFiles *rooms, int count} in .rdata, RoomPointFiles =
@@ -410,6 +463,7 @@ typedef struct {
 } RmObj;
 static int RmTypeOfRow(unsigned p)  // command 6's row pointer -> the type (-1 = not a row of the table)
 {
+    if (p && p == g_rmCynRowVa) return RM_CYN_TYPE;  // v3.70 P4: Cynthia's private row (a placement Refined made her)
     if (p < RM_TYPE_TAB || (p - RM_TYPE_TAB) % 16u || (p - RM_TYPE_TAB) / 16u >= RM_TYPE_MAX) return -1;
     return (int)((p - RM_TYPE_TAB) / 16u);
 }
@@ -611,6 +665,8 @@ typedef struct {
     int legacy;
     unsigned guarded;           // v3.65 RZ365C: the targets RmGuardAllowed kept out of this room (why[t] says why; logs only)
     unsigned char why[RM_TARGET_N];
+    unsigned lifted;            // v3.70 P4: the targets only Any Time lets in here (RmAnyTimeLifted; logs only)
+    unsigned flags;             // v3.70 P4: the RMF_* the guards read (logs: RmAnyTimeWhy)
 } RmPlanIn;
 typedef char RmPlanQFits[RM_TARGET_N == WT_N_ENEMIES ? 1 : -1];  // v3.65 RZ365C: WtEnemyQ writes WT_N_ENEMIES slots of q
 // the game's record of a placement (the caller reads the 64 records): type -1 = none; here = in this room; ours = Refined
@@ -996,7 +1052,7 @@ static int RmSaveClean(unsigned char *recs, const RmProv *p)
 // ---------------------------------------------------------------- patch-and-restore: one word list per room-script run
 // (rando_sim.h's RzPatchOne / RzRestoreAll; the same levels as the Items' list: push at the run's start, pop in the
 // __finally after the runner, the deepest first)
-#define RM_PATCH_MAX (5 * RM_ROOM_MAX)  // a type word, a mode word and a y word a placement at most  // v3.56 RE356: + x / z (Spawn Site: 5)
+#define RM_PATCH_MAX (6 * RM_ROOM_MAX)  // a type word, a mode word and a y word a placement at most  // v3.56 RE356: + x / z (Spawn Site: 5)  // v3.70 P4: + Cynthia's command word (6)
 typedef struct { RzPatchRec rec[RZ_DEPTH][RM_PATCH_MAX]; int n[RZ_DEPTH]; int depth; } RmPatchStack;
 static int RmStackPush(RmPatchStack *s)
 {

@@ -45,6 +45,14 @@ static void *TestRealloc(void *p, size_t n) { return g_failAlloc ? NULL : reallo
 #define CU_REALLOC TestRealloc
 #include "../src/custom_sim.h"
 #include "../src/custom.inc"
+// v3.70 P2: handshake.inc's hooks are not under test here (test\handshake_test.c: the formats)
+static void HsNotesReset(void) {}
+static void HsNote(const char *kind, int layer, const char *key, const char *path, unsigned long long size, long long mtime, const char *result, const char *detail) { (void)kind; (void)layer; (void)key; (void)path; (void)size; (void)mtime; (void)result; (void)detail; }
+static void HsNoteOffPack(const char *name, const char *why) { (void)name; (void)why; }
+static long long HsUnixOf(const FILETIME *ft) { (void)ft; return 0; }
+static void HsScanDone(void) {}
+static void HsMarkRefused(const char *path, unsigned long long size, long long mtime, const char *why) { (void)path; (void)size; (void)mtime; (void)why; }  // v3.70 MERGE
+static void HsNoteFile(const char *kind, int layer, const char *key, const char *path, const char *result, const char *detail) { (void)kind; (void)layer; (void)key; (void)path; (void)result; (void)detail; }  // v3.70 MERGE
 static void WartCuSync(int quiet) { (void)quiet; ++g_syncs; }
 static int g_fnReloads;  // v3.68 C YC368: font.inc FnCustomChanged (the sheet chosen again after Your Content switched)
 static void FnCustomChanged(void) { ++g_fnReloads; }

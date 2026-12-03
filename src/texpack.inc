@@ -52,6 +52,14 @@
 #include "texpack_core.h"
 #include "texreset_sim.h"  // v3.69.1 TR3691: a replacement followed through the game's moves; slots cleared after a reset release
 
+// v3.70 P1 PK370: the Texture Poke receiver (poke.inc, included at the end of this file): the overlay is preferred at creation
+// and at the Pool=1 refill, every bank texture made is noted in its key table, a swap after a reset is followed.
+static int g_tpkOn;                           // the receiver runs ([Textures] Poke=1, its folder, exclude.txt): keys always hashed
+static int TpkOvGet(TpKey k, const BYTE **buf, TpDds *t);
+static void TpkNoteLive(void *tex, void **pp, DWORD map, TpKey key);
+static void TpkSwapNote(void *old, void *nt);
+static int TpkSourceLoad(TpKey key, BYTE **buf, TpDds *t, char *why, size_t whyN, int *own);
+
 static int g_texPack, g_texLog;              // [Textures] Pack, LogTextures
 static int g_texPool;                        // v3.4.0: [Textures] Pool (1 = DEFAULT-pool replacements; 0 = MANAGED)
 static char g_texFolderIni[MAX_PATH];        // [Textures] Folder (relative to the game folder, or a full path)
@@ -624,17 +632,17 @@ static int TpUpload(void *dev, const BYTE *buf, const TpDds *t, void *dst, char 
 
 // Pool=1 at load: the DEFAULT texture, filled and registered as 0x417480 would (*pp, then the list). Falls back to the
 // MANAGED path (v3.3.5) when a step fails; file problems fail both (as in v3.3.5).
-static int TpReplaceDefault(TpKey key, const DWORD *a, HRESULT *hr, DWORD *bytes, TpDds *t, char *why, size_t whyN)
+// v3.70 P1 PK370: from bytes in memory (buf / *t: the file, or the poke overlay's DDS); buf stays the caller's.
+static int TpReplaceDefaultBuf(TpKey key, const BYTE *buf, const DWORD *a, HRESULT *hr, DWORD *bytes, const TpDds *t, char *why,
+                               size_t whyN)
 {
     void *const dev = (void *)a[0];
     void **const pp = (void **)a[7];
     const DWORD map = a[8] ? TP_MAP_B : TP_MAP_A;
-    BYTE *buf = NULL;
     void *tex = NULL;
     HRESULT h = 0;
     int ok;
     char why2[160];
-    if (!TpLoadFile(key, &buf, t, why, whyN)) return 0;
     why2[0] = 0;
     if (a[4] || a[6] != 1)
         sprintf_s(why2, sizeof why2, "the game asked for usage %lu, pool %lu", a[4], a[6]);
@@ -656,7 +664,6 @@ static int TpReplaceDefault(TpKey key, const DWORD *a, HRESULT *hr, DWORD *bytes
             ++g_tpDefMade;
             if (!tracked) Log("textures: %016I64x: no memory to track the DEFAULT texture; a device reset releases it", key);
             LeaveCriticalSection(&g_tpLock);
-            VirtualFree(buf, 0, MEM_RELEASE);
             return 1;
         }
         sprintf_s(why2, sizeof why2, "the game's list did not take it");
@@ -665,13 +672,21 @@ static int TpReplaceDefault(TpKey key, const DWORD *a, HRESULT *hr, DWORD *bytes
         tex = NULL;
     }
     ok = TpFillManaged(key, buf, t, a, hr, bytes, why, whyN);  // v3.3.5's path
-    VirtualFree(buf, 0, MEM_RELEASE);
     if (ok) {
         EnterCriticalSection(&g_tpLock);
         ++g_tpDefFallback;
         Log("textures: %016I64x: no DEFAULT texture (%s); MANAGED used", key, why2);
         LeaveCriticalSection(&g_tpLock);
     }
+    return ok;
+}
+static int TpReplaceDefault(TpKey key, const DWORD *a, HRESULT *hr, DWORD *bytes, TpDds *t, char *why, size_t whyN)
+{
+    BYTE *buf = NULL;
+    int ok;
+    if (!TpLoadFile(key, &buf, t, why, whyN)) return 0;
+    ok = TpReplaceDefaultBuf(key, buf, a, hr, bytes, t, why, whyN);
+    VirtualFree(buf, 0, MEM_RELEASE);
     return ok;
 }
 
@@ -852,6 +867,7 @@ static void TpSwap(TpDef *e, void *nt)
 {
     TpNode *n = TpMapFind(e->map, e->tex);
     if (n && n->val == e->pp) TpMapErase(e->map, n);
+    TpkSwapNote(e->tex, nt);  // v3.70 P1 PK370: the poke key table follows
     TP_RELEASE(e->tex);
     *e->pp = nt;
     TpMapInsert(e->map, nt, e->pp);
@@ -865,10 +881,11 @@ static int TpToManaged(void *dev, TpDef *e, const BYTE *buf, const TpDds *t)
     TpDds t2;
     char why[160];
     void *nt = NULL;
-    int k = 0;
-    if (!buf && TpLoadFile(e->key, &own, &t2, why, sizeof why)) {
+    int k = 0, mine = 0;
+    if (!buf && TpkSourceLoad(e->key, &own, &t2, why, sizeof why, &mine)) {  // v3.70 P1 PK370: the poke overlay first
         buf = own;
         t = &t2;
+        if (!mine) own = NULL;  // the overlay's bytes: not freed here
     }
     if (buf && (nt = TpFileManaged(dev, buf, t)) != NULL) k = 1;
     else if ((nt = TpStockManaged(dev, (const BYTE *)e->pp - 0x1C)) != NULL) k = 2;
@@ -920,18 +937,18 @@ static void __cdecl TpAfterReset(HRESULT hr)
         BYTE *buf = NULL;
         TpDds t;
         char why[160];
-        int fileOk, same;
+        int fileOk, same, own = 0;
         if (!e->reset) {
             ++i;
             continue;
         }
         e->reset = 0;
         ++n;
-        fileOk = TpLoadFile(e->key, &buf, &t, why, sizeof why);
+        fileOk = TpkSourceLoad(e->key, &buf, &t, why, sizeof why, &own);  // v3.70 P1 PK370: the poke overlay first, else the file
         same = fileOk && t.w == e->w && t.h == e->h && t.fmt == e->fmt && t.levels == e->levels;
         if (same && TpUpload(dev, buf, &t, e->tex, why, sizeof why)) {
             ++refilled;
-            VirtualFree(buf, 0, MEM_RELEASE);
+            if (own) VirtualFree(buf, 0, MEM_RELEASE);
             ++i;
             continue;
         }
@@ -939,7 +956,7 @@ static void __cdecl TpAfterReset(HRESULT hr)
         {
             const TpKey key = e->key;
             const int k = TpToManaged(dev, e, fileOk ? buf : NULL, fileOk ? &t : NULL);  // the file read once, or not at all
-            if (buf) VirtualFree(buf, 0, MEM_RELEASE);
+            if (buf && own) VirtualFree(buf, 0, MEM_RELEASE);  // v3.70 P1 PK370: the overlay's bytes stay
             if (k == 1) ++toFile;
             else if (k == 2) ++toStock;
             else ++blank;
@@ -978,7 +995,8 @@ static __declspec(naked) void hkTexAfterReset(void)  // 0x402E2E; esi = Reset's 
 
 // The five hooks' common part. rec = the texture record, a = 0x417480's nine arguments (a[-1] = the return address).
 // v3.68 FIX1: *cu = 1 when the texture is a custom one (TpCustomCreate tracked it).
-static HRESULT TexCreateBody(const BYTE *rec, DWORD *a, int *replaced, int *cu)
+// v3.70 P1 PK370: *keyOut / *keyed = the texture's key when it was hashed (the poke key table notes it).
+static HRESULT TexCreateBody(const BYTE *rec, DWORD *a, int *replaced, int *cu, TpKey *keyOut, int *keyed)
 {
     const DWORD size0 = *(const DWORD *)(rec + 0x30), off0 = *(const DWORD *)(rec + 0x50);
     TpKey key;
@@ -986,11 +1004,13 @@ static HRESULT TexCreateBody(const BYTE *rec, DWORD *a, int *replaced, int *cu)
     int want = 0, skip, cuSkipLog = 0;  // v3.68 B CU368: + skip, cuSkipLog
     // v3.68 FIX1 (audit R2): the hooks are in for the custom layer only ([Textures] Pack=0, LogTextures=0) and it has
     // nothing to look up now (Your Content Off, or no custom texture / Wide Art file listed): no hash, no lookup, the
-    // game's own call at once.
-    if (!g_texPack && !g_texLog && !(g_cuEnabled && (g_cuList[CU_KIND_TEX].n || g_cuList[CU_KIND_WIDE].n)))
+    // game's own call at once. v3.70 P1 PK370: not while the poke receiver runs (it needs every key).
+    if (!g_texPack && !g_texLog && !g_tpkOn && !(g_cuEnabled && (g_cuList[CU_KIND_TEX].n || g_cuList[CU_KIND_WIDE].n)))
         return TP_CREATE((void *)a[0], a[1], a[2], a[3], a[4], a[5], a[6], (void **)a[7], a[8]);
     if (!size0 || size0 > 0x4000000 || !off0) return TP_CREATE((void *)a[0], a[1], a[2], a[3], a[4], a[5], a[6], (void **)a[7], a[8]);
     key = TpKeyOf(rec + off0, size0);
+    *keyOut = key;
+    *keyed = 1;
     EnterCriticalSection(&g_tpLock);
     if (!g_tpScanned) TpScan();
     ++g_tpCreated;
@@ -1015,6 +1035,34 @@ static HRESULT TexCreateBody(const BYTE *rec, DWORD *a, int *replaced, int *cu)
     if (cuSkipLog)
         Log("custom: %016I64x: its custom files are not used for the texture: the key is in exclude.txt (Playable Eileen writes this "
             "texture live)", key);
+    // v3.70 P1 PK370: a poke of SH4 Texture Studio's live preview first (the session's overlay; never an excluded key), then
+    // the custom layer, [Textures] Folder, stock. Pool=1 makes it DEFAULT as a Folder file (refilled from the overlay after a
+    // reset); a failure falls through to the layers below.
+    if (!skip && g_tpkOn) {
+        const BYTE *ob = NULL;
+        TpDds ot;
+        int have;
+        EnterCriticalSection(&g_tpLock);
+        have = TpkOvGet(key, &ob, &ot);
+        LeaveCriticalSection(&g_tpLock);
+        if (have) {
+            HRESULT hr = 0;
+            DWORD bytes = 0;
+            char why[160];
+            why[0] = 0;
+            if (g_texPool ? TpReplaceDefaultBuf(key, ob, a, &hr, &bytes, &ot, why, sizeof why)
+                          : TpFillManaged(key, ob, &ot, a, &hr, &bytes, why, sizeof why)) {
+                *replaced = 1;
+                CuNoteReplaced(*(void **)a[7], key, (void **)a[7], a[8] ? TP_MAP_B : TP_MAP_A);  // as a Folder replacement (Route C)
+                EnterCriticalSection(&g_tpLock);
+                ++g_tpReplaced;
+                LeaveCriticalSection(&g_tpLock);
+                LogV("texture poke: %016I64x made from the live preview's poke (%ux%u %s)", key, ot.w, ot.h, TpFmtName(ot.fmt));
+                return hr;
+            }
+            Log("texture poke: %016I64x: the poke could not be made at load (%s); the layers below are used", key, why);
+        }
+    }
     // v3.68 B CU368: the custom layer first (custom.inc: the loose files, the packs), then [Textures] Folder, then stock
     if (!skip && g_cuEnabled && (CuHasKey(CU_KIND_TEX, key) || CuHasKey(CU_KIND_WIDE, key))) {
         HRESULT hr = 0;
@@ -1077,8 +1125,11 @@ static HRESULT TexCreateBody(const BYTE *rec, DWORD *a, int *replaced, int *cu)
 }
 static HRESULT __cdecl TexCreate(const BYTE *rec, DWORD *a, int *replaced)
 {
-    int cu = 0;
-    const HRESULT hr = TexCreateBody(rec, a, replaced, &cu);
+    int cu = 0, keyed = 0;
+    TpKey key = 0;
+    const HRESULT hr = TexCreateBody(rec, a, replaced, &cu, &key, &keyed);
+    // v3.70 P1 PK370: the poke key table: every bank texture made (replaced or not), by its key, list and slot
+    if (g_tpkOn && keyed && hr >= 0) TpkNoteLive(*(void **)a[7], (void **)a[7], a[8] ? TP_MAP_B : TP_MAP_A, key);
     // v3.68 FIX1 (D1): a texture made at the address of a tracked custom one: that one was released (one test while none is
     // tracked)
     if (!cu && hr >= 0 && g_cuLive.n) CuBankForget(*(void **)a[7]);
@@ -1178,7 +1229,8 @@ static void TexPackInstall(void)  // DllMain (Init), before the game's code runs
         { 0x402E29, { 0xFF, 0x51, 0x38, 0x8B, 0xF0, 0xE8, 0x9D, 0x02, 0x12, 0x00, 0x48, 0x50 }, 12 },
     };
     int i, n = 0;
-    if (!g_texPack && !g_texLog && !CuTexHooksWanted()) return;  // v3.68 B CU368: + custom textures / Wide Art (also with Pack=0)
+    // v3.68 B CU368: + custom textures / Wide Art (also with Pack=0); v3.70 P1 PK370: + the poke receiver (REFINED_ANSWER 6)
+    if (!g_texPack && !g_texLog && !CuTexHooksWanted() && !g_tpkOn) return;
     InitializeCriticalSection(&g_tpLock);
     if (g_texPool && !g_texPack) g_texPool = 0;
     if (g_texPool) {
@@ -1211,3 +1263,5 @@ static void TexPackInstall(void)  // DllMain (Init), before the game's code runs
         : g_texPool ? "replacement on, pool DEFAULT" : "replacement on, pool MANAGED",
         CuTexHooksWanted() ? "; your own content first (" OWN_DIR "\\custom\\: textures, own-centre pictures at 4:3; MANAGED)" : "");
 }
+
+#include "poke.inc"  // v3.70 P1 PK370: the Texture Poke receiver (SH4 Texture Studio's live preview)

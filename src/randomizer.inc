@@ -62,7 +62,7 @@ static void RzlSessionLine(void);
 static int g_enmInstalled;  // enemies.inc (a tentative definition: the same object): its room-load hook 0x4F0AF8 is in
 // the settings (g_rzSet, g_rzSnap)  // v3.49 RZ349: + RZS_MON  // v3.56 RI356: KEEP -> SPECIALS, PERVISIT -> REROLL
 // v3.65 RZ365R: RZS_SPECIALS retired, RZS_R302 -> RZS_INCL (Include Room Off / On), + RZS_ONEWPN (One Weapon Mode)
-enum { RZS_ITEMS, RZS_INCL, RZS_SEED, RZS_REROLL, RZS_MON, RZS_ONEWPN, RZS_LIMITS, RZS_N };  // v3.69 P4: + RZS_LIMITS (Weapon Limits)
+enum { RZS_ITEMS, RZS_INCL, RZS_SEED, RZS_REROLL, RZS_MON, RZS_ONEWPN, RZS_LIMITS, RZS_GHOSTS, RZS_N };  // v3.70 P4: + RZS_GHOSTS (Story Ghosts' Ghosts Appear)  // v3.69 P4: + RZS_LIMITS (Weapon Limits)
 static volatile LONG g_rzItems = RZ_ITEMS_DEFAULT;  // RZI_OFF / RZI_WORLD / RZI_ALL  // v3.65 RZ365R
 static volatile LONG g_rzIncl = RZ_INCL_DEFAULT;    // v3.65 RZ365R: Include Room 0 / 1 (was g_rzR302, a mode 0..2)
 static volatile LONG g_rzSeed;  // (an unsigned seed; never 0 once read)
@@ -70,6 +70,8 @@ static volatile LONG g_rzReroll = RZ_REROLL_DEFAULT;  // round 2: Change Each Vi
 static volatile LONG g_rzOneWpn = RZ_ONEWPN_DEFAULT;  // v3.65 RZ365R: [Randomizer] OneWeaponWeapons (One Weapon Mode)
 static volatile LONG g_rzLimits = RZ_LIMITS_DEFAULT;   // v3.69 P4: [Randomizer] WeaponLimits Safe (0) / Off (1)
 static int RzLimitsOff(void) { return g_rzLimits ? 1 : 0; }
+static volatile LONG g_rzGhosts = RZ_GHOSTS_DEFAULT;  // v3.70 P4: [Randomizer] StoryGhosts 0 Story / 1 Any Time (rzmon.inc RmGuardFlags)
+static int RzGhostsAnyTime(void) { return g_rzGhosts == 1; }
 // v3.65 RZ365R: the hidden [Randomizer] keys (read at the start and by the poll; never written): RerollSpread (DESIGN 5:
 // the reroll's spread, 1 = the identity, at most WT_SPREAD_MAX), WeaponSpotShare (DESIGN 3: % of the draws at a weapon
 // spot kept to weapons; W-B), Trace (DESIGN 9: per-draw lines at Log level 2), NewGameSeed (0 = a New Game keeps the seed)
@@ -248,12 +250,13 @@ static volatile LONG *RzSetting(int which)
     case RZS_MON: return &g_rzMon;  // v3.49 RZ349
     case RZS_ONEWPN: return &g_rzOneWpn;  // v3.65 RZ365R
     case RZS_LIMITS: return &g_rzLimits;  // v3.69 P4
+    case RZS_GHOSTS: return &g_rzGhosts;  // v3.70 P4
     }
     return &g_rzReroll;  // v3.56 RI356 (was g_rzPerVisit)
 }
 // v3.49 RZ349: + Monsters  // v3.56 RI356: Specials, Reroll (were KeepSpecials, PerVisit)  // v3.56 RE356: Monsters -> Enemies (RzReadKeyMig reads the old key once)
 // v3.65 RZ365R: Specials retired, Room302 -> IncludeRoom, + OneWeaponWeapons (RZS_* order)
-static const char *const kRzKey[RZS_N] = { "Items", "IncludeRoom", "Seed", "Reroll", "Enemies", "OneWeaponWeapons", "WeaponLimits" };
+static const char *const kRzKey[RZS_N] = { "Items", "IncludeRoom", "Seed", "Reroll", "Enemies", "OneWeaponWeapons", "WeaponLimits", "StoryGhosts" };  // v3.70 P4: + StoryGhosts
 static const char *RzSeedStr(unsigned s, char *b, size_t n)
 {
     sprintf_s(b, n, "%lu", (unsigned long)s);
@@ -266,6 +269,7 @@ static const char *RzValName(int which, LONG v, char *b, size_t n)
     if (which == RZS_SEED) return RzSeedStr((unsigned)v, b, n);
     if (which == RZS_MON) return v >= 0 && v < RMM_N ? kRmMonName[v] : "?";  // v3.49 RZ349
     if (which == RZS_LIMITS) return kRzLimitsName[v ? 1 : 0];  // v3.69 P4
+    if (which == RZS_GHOSTS) return kRzGhostsIni[v == 1 ? 1 : 0];  // v3.70 P4: 0 / 1
     return kRzKeepName[v ? 1 : 0];  // v3.65 RZ365R: Include Room, One Weapon Mode
 }
 static int RzWrite(const char *key, const char *val)  // 1 = written
@@ -466,6 +470,7 @@ static void RzReadIni(void)
     g_rzMon = RzReadKeyMig("Enemies", "Monsters", RmMonOfText, RM_MON_DEFAULT, kRmMonName, "Off / Same World / All Worlds");  // v3.49 RZ349  // v3.50 RM350: + All Worlds  // v3.56 RE356: the key Enemies (Monsters read once)
     g_rzOneWpn = RzReadKey("OneWeaponWeapons", RzOnOffOfText, RZ_ONEWPN_DEFAULT, kRzKeepName, "Off / On");  // v3.65 RZ365R (Q6)
     g_rzLimits = RzReadKey("WeaponLimits", RzLimitsOfText, RZ_LIMITS_DEFAULT, kRzLimitsName, "Safe / Off");  // v3.69 P4
+    g_rzGhosts = RzReadKey("StoryGhosts", RzGhostsOfText, RZ_GHOSTS_DEFAULT, kRzGhostsIni, "0 (Story) / 1 (Any Time)");  // v3.70 P4
     RzReadHidden(1);  // v3.65 RZ365R
     IniStr("Randomizer", "Seed", b, sizeof b);
     seed = RzSeedOfText(b);
@@ -495,7 +500,8 @@ static void RzSetLocked(int which, LONG v, const char *why)  // which: RZS_* (Gp
             g_rzUnsaved ? "NOT saved" : "saved");
     else
         Log("randomizer: %s %s (was %s; applies at the next room load%s)", kRzKey[which], val, RzValName(which, was, w, sizeof w),
-            which == RZS_ONEWPN ? " and the next drop; only a One Weapon game reads it" : which == RZS_LIMITS ? " and the next drop (Off: for testing, may crash)" : "");  // v3.65 RZ365R  // v3.69 P4
+            which == RZS_ONEWPN ? " and the next drop; only a One Weapon game reads it" : which == RZS_LIMITS ? " and the next drop (Off: for testing, may crash)" :
+            which == RZS_GHOSTS ? (v == 1 ? "; Any Time: Cynthia, Jasper and Richard before their deaths" : "; Story: each story ghost only after its death") : "");  // v3.70 P4  // v3.65 RZ365R  // v3.69 P4
 }
 // v3.65 RZ365R: a New Game's fresh seed (Q2; DESIGN 1): W-B's RzBeforeScriptC calls this at its top, on the game thread,
 // after worldvisit.inc's WvOnRoomLoad has classified the room load. Only the first room load after a reset (WV_FIRST:
@@ -762,8 +768,8 @@ static void RzSeedOnLoad(unsigned crc, unsigned time, int stage, int room, unsig
 static void RzIniReread(void)  // under GpLock (gameplay.inc GpIniReread)
 {
     // v3.49 RZ349: + RZS_MON  // v3.56 RI356: Specials, Reroll  // v3.65 RZ365R: Include Room, One Weapon Mode (Specials gone)
-    static const int kWhich[6] = { RZS_ITEMS, RZS_INCL, RZS_REROLL, RZS_MON, RZS_ONEWPN, RZS_LIMITS };  // v3.69 P4: + Weapon Limits
-    int (*const parse[6])(const char *) = { RzItemsOfText, RzOnOffOfText, RzRerollOfText, RmMonOfText, RzOnOffOfText, RzLimitsOfText };
+    static const int kWhich[7] = { RZS_ITEMS, RZS_INCL, RZS_REROLL, RZS_MON, RZS_ONEWPN, RZS_LIMITS, RZS_GHOSTS };  // v3.69 P4: + Weapon Limits  // v3.70 P4: + StoryGhosts
+    int (*const parse[7])(const char *) = { RzItemsOfText, RzOnOffOfText, RzRerollOfText, RmMonOfText, RzOnOffOfText, RzLimitsOfText, RzGhostsOfText };
     char b[64], s[16];
     int k, v;
     unsigned seed;
@@ -772,7 +778,7 @@ static void RzIniReread(void)  // under GpLock (gameplay.inc GpIniReread)
     WtIniReread();  // v3.65 RZ365R: the weight lists (their own unsaved / waiting flags)
     RzReadHidden(0);  // v3.65 RZ365R
     if (g_rzUnsaved) return;
-    for (k = 0; k < 6; ++k) {  // v3.49 RZ349: 4 -> 5  // v3.69 P4: 6
+    for (k = 0; k < 7; ++k) {  // v3.49 RZ349: 4 -> 5  // v3.69 P4: 6  // v3.70 P4: 7
         volatile LONG *const t = RzSetting(kWhich[k]);
         GetPrivateProfileStringA("Randomizer", kRzKey[kWhich[k]], "", b, sizeof b, g_iniPath);
         v = parse[k](b);
@@ -819,7 +825,7 @@ static void RzDiscard(void)  // under GpLock (gameplay.inc GpDiscard): "No" at t
 // ---------------------------------------------------------------- the page (OP_RANDO)
 // v3.49 RZ349: 6 entries  // v3.56 RI356: no New Seed row (g_rzRowNew gone); RZS_SEED has no row
 // v3.65 RZ365R: RZS_SEED = the Roll Now row (yellow when the seed changed); g_rzRowRollI / E: the two Roll Weights rows
-static int g_rzRow[RZS_N] = { -1, -1, -1, -1, -1, -1, -1 }, g_rzRowsN, g_rzRowRollI = -1, g_rzRowRollE = -1;
+static int g_rzRow[RZS_N] = { -1, -1, -1, -1, -1, -1, -1, -1 },  /* v3.70 P4: + RZS_GHOSTS */ g_rzRowsN, g_rzRowRollI = -1, g_rzRowRollE = -1;
 static void RzBuzz(void) { ((Fn1)0x56CC40)(0x9C44); }  // the stock "no" sound
 static int RzStep(int which, int count)
 {
@@ -857,6 +863,15 @@ static int __cdecl RzInOneWpn(BYTE *cfg, int count) { (void)cfg; (void)count; re
 static int __cdecl RzInLimits(BYTE *cfg, int count) { (void)cfg; (void)count; return RzStep(RZS_LIMITS, 2); }  // v3.69 P4 (no origin page row: layout.inc builds it)
 static int __cdecl RzGetLimits(void) { return RzLimitsOff(); }
 static int __cdecl RzDescLimits(void) { return PS_WL_ID0 + 2 + RzLimitsOff(); }
+// v3.70 P4: Enemy Types > Story Ghosts > Ghosts Appear (no origin page row: layout.inc OlSrcNew builds it; rzmon.inc RmSgText).
+// Texts MSG_V66 + 128 .. 132 (X-PK's reserved 128 .. 159, never used: 128 Story, 129 Any Time, 130 / 131 their lines)
+#define RM_SG_ID0 (MSG_V66 + 128)
+#define RM_SG_N 5  // v3.70 fix 2 (audit D8): 132 = the Any Time line while Cynthia's wrapper is out
+static DWORD g_rzIdsGhosts[2];  // its two value ids (rzmon.inc RmSgTexts fills them)
+static int __cdecl RzInGhosts(BYTE *cfg, int count) { (void)cfg; (void)count; return RzStep(RZS_GHOSTS, 2); }
+static int __cdecl RzGetGhosts(void) { return RzGhostsAnyTime(); }
+static int g_rmCynWrap;  // rzmon.inc (tentative: read here for the Any Time line)
+static int __cdecl RzDescGhosts(void) { return !RzAvail() ? MSG_RZ0 + RZM_NA : RzGhostsAnyTime() && !g_rmCynWrap ? RM_SG_ID0 + 4 : RM_SG_ID0 + 2 + RzGhostsAnyTime(); }  // v3.70 fix 2 (audit D8): + the line without Cynthia  // v3.70 Codex GH370-003: the row says so when RzStep would refuse the change
 // v3.56 RI356: RzInSeed / RzInNew are gone with their rows (the seed is drawn under the description; [Randomizer] Seed)
 static int __cdecl RzGetItems(void) { return RzItemsMode(); }
 static int __cdecl RzGetIncl(void) { return RzIncludeRoom(); }  // v3.65 RZ365R (was RzGetR302: 0..2)

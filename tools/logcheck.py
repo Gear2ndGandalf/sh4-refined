@@ -592,7 +592,7 @@ LA_ROOM2 = re.compile(r'^omni: lock-on walk: stage (-?\d+) room (-?\d+): (\d+) a
 LA_OWN = re.compile(r'^omni: lock-on walk: an attack.s own motion \(weapon 0x([0-9A-F]{2}), clip state (\d+), a push of ([\d.]+) u')
 # v3.61 CT361: controller hot-plug (padwatch.inc): the install line, the start's pad, a pad opened / opened again / gone /
 # back / ignored / not opened, the ini, a fault
-PW_IN = re.compile(r'^pad watch: (in|off|OFF) \((?:\[Input\] PadHotPlug ([01])|(.*?))\)')
+PW_IN = re.compile(r'^pad watch: (in|off|OFF) \((?:\[Input\] PadHotPlug ([01])(?:, PadWatchThread [01])?|(.*?))\)')
 PW_START = re.compile(r'^pad watch: the game.s pad at its start: (.*?) \((\d+) pad\(s\) in the Raw Input list\)')
 PW_OPEN = re.compile(r'^pad watch: "(.*?)" \(product ([0-9A-F]{8}), (?:no )?vibration\) (opened again|opened) ([\d.]+) s after the '
                      r'change: the game reads it now \((.*?); it read "(.*?)"; list read and pad opened in ([\d.]+) ms\)')
@@ -909,6 +909,18 @@ RZM365_TYPES = re.compile(r"^randomizer: monsters: Enemy Types: (\d+) targets \(
                           r"room \(G-S4\) and never pursue; this room's draw: (legacy \(v3\.64's\)|weighted)$")
 RZM365_NEW = re.compile(r'^randomizer: monsters: room (\d+):(\d+): n(\d+) (.+?) v(\d+) is made (.+?) \(a new Enemy Types target; its '
                         r'guards passed: (.+)\)$')
+# v3.70 P4 (rzmon.inc): a target made past a guard only Any Time lifts; the start's mode line; the session's counts; each
+# wrapped Cynthia create (the story byte before / after)
+RZM370_SG = re.compile(r"^randomizer: monsters(?: session)?: (?:room \d+:\d+: n\d+ .+? v\d+ is made (.+?) \(Any Time: .+; the other "
+                       r"guards passed\)|"
+                       # v3.70 Codex GH370-002: the start and session lines are anchored (a mangled one used to match "Story Ghosts appear.+")
+                       r"Story Ghosts appear: (?:Any Time|Story \(the default\)) \(\[Randomizer\] StoryGhosts [01]\); Any Time lifts only .+? "
+                       r"\(wrapper .+?(?:private row at |13E stays a guard; row )[0-9A-F]{8}; byte-checked 00615408 / 004B58C0 / 004B59B1, "
+                       r"no exe byte written\); every crash, event, stock, Andrew, Richard 5:3 / stage-5 3BF, 0B / 0D v1 guard stays|"
+                       r"Story Ghosts appear (?:Any Time|Story); \d+ room plan\(s\) in Any Time; made past a guard only Any Time lifts: "
+                       r"Cynthia \d+, Jasper \d+, Richard \d+; Cynthia's wrapper (?:in|NOT in): \d+ create\(s\), flag 13E set for \d+, "
+                       r"story byte not as before after \d+, \d+ faulted; \d+ Cynthia placement\(s\) put back \(a script word was not stock\)|"
+                       r"Cynthia's create \(Any Time wrapper\): story byte 13D80C7 .+)$")
 RZM365_DRAW = re.compile(r"^randomizer: monsters: room (\d+):(\d+): draw (none \(no target with a share: as placed\)|legacy \(v3\.64's\)|"
                          r"weighted); the pool's shares: (.*?)(?:; kept out: (.+))?$")
 RZM365_WALTER = re.compile(r'^randomizer: monsters: room (\d+):(\d+): copies stand down: Walter \(G-W5: no copies planned, as in his own '
@@ -5694,6 +5706,11 @@ class Session:
             self.rzm_dead['save_dead'] += int(m.group(1))
             self.rzm_dead['save_lost'] += bool(m.group(2))
             return not m.group(2)
+        m = RZM370_SG.match(msg)  # v3.70 P4: Story Ghosts' Any Time lines (before RZM_LIST: the same room prefix)
+        if m:
+            if m.group(1):
+                self.rzm365_new[m.group(1)] += 1
+            return 'NOT AS BEFORE' not in msg and 'NOT in' not in msg
         m = RZM365_NEW.match(msg)  # v3.65 RZ365C (before RZM_LIST: the same room prefix)
         if m:
             self.rzm365_new[m.group(6)] += 1

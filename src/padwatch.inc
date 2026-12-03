@@ -18,6 +18,25 @@
 // same IDirectInput8 (so GOG's remaps and Refined's own device hooks apply), and swaps +0x00C / +0x290 on the game thread
 // between two polls. The old device and effect are stopped and unacquired, never released (GOG's wrapper threads may still
 // use them; at most PW_MAX_SWAP a session). Keyboard and mouse (+0x004 / +0x008) are never touched.
+//
+// v3.70 P5 (R2_PACING.md section 4): DirectInput's list is read on a worker thread (PwWorker), not on the game thread: in
+// v3.69 each read took 214 - 450 ms while a Bluetooth LE pad dropped out, and two of them froze Room 302 for 383 ms. Why this
+// is safe: the worker makes and uses its OWN IDirectInput8A (DirectInput8Create of the dinput8.dll the game loaded, GOG's, so
+// the list is the one the game would see: the real list forwarded, else GOG's HID pads, else its fixed-GUID "Virtual
+// Gamepad"); that object never leaves the worker thread, and the worker touches no game object. The game's IDirectInput8,
+// its devices and effects stay on the game thread as before: the pad in use is judged (GetDeviceInfo, Poll / GetDeviceState /
+// Acquire), a new pad is opened (CreateDevice by the listed instance GUID through the game's own object, so GOG's remaps and
+// Refined's device hooks apply) and swapped in, all between two polls. Only plain data crosses: the copied DIDEVICEINSTANCEA
+// list, handed over through one job slot (padwatch_sim.h PwJob: interlocked states, one owner at a time; test
+// padwatch_job_test.c). DirectInput objects are not apartment-bound COM objects (DirectInput8Create, no CoCreateInstance),
+// and two of them in one process is ordinary. The game thread never waits for the worker: it reads a finished result or
+// nothing. The schedule is unchanged (the tries 0.3 / 1.2 / 3.5 s after a change, "judge the pad now" when the game comes
+// back to the front): a due try asks the worker; its answer is applied at the next poll after it is ready. A result asked
+// for before a newer change is dropped (that change's tries read again). Fallbacks to v3.69's read on the game thread (each
+// logged with its time): the worker cannot start or make its object (or GOG hands back the game's own object), or the
+// game's object does not know a listed GUID (CreateDevice DIERR_DEVICENOTREG: the game's own list is read once and the
+// decision made again). The worker's object is never released (the process exit ends the thread; no DirectInput call
+// under the loader lock).
 #include "padwatch_sim.h"
 
 #define PW_VT(o, i) ((*(void ***)(o))[i])
@@ -43,6 +62,7 @@ typedef char PwEffectSize[sizeof(PwEffect) == 0x38 ? 1 : -1];
 typedef BOOL(CALLBACK *PwEnumCb)(const PwDevInst *, void *);
 
 static volatile LONG g_pwMode = 1;   // [Input] PadHotPlug
+static int g_pwThread = 1;           // v3.70 fix 2 (audit D6): [Input] PadWatchThread (hidden): 1 = the DirectInput list is read on its own thread, 0 = v3.69's read on the game thread
 static int g_pwReady;                // the game's data checked, the tick hook (OmniSticks) in
 static volatile LONG g_pwFault;      // faulted: off for this session
 static volatile LONG g_pwHint;       // WM_DEVICECHANGE seen (the window thread): poll Raw Input at the next tick
@@ -91,15 +111,30 @@ static int PwRawPads(DWORD *sig)
     return pads;
 }
 
+typedef struct { PwDevInst *a; int n; } PwListBuf;  // v3.70 P5: the list a read fills (the game's g_pwList or the worker's)
 static BOOL CALLBACK PwEnumOne(const PwDevInst *d, void *ref)
 {
-    (void)ref;
-    if (d && g_pwN < PW_MAX_CAND) {
-        memcpy(&g_pwList[g_pwN], d, sizeof g_pwList[0]);
-        g_pwList[g_pwN].tszProductName[259] = 0;
-        ++g_pwN;
+    PwListBuf *const b = (PwListBuf *)ref;
+    if (d && b && b->n < PW_MAX_CAND) {
+        memcpy(&b->a[b->n], d, sizeof b->a[0]);
+        b->a[b->n].tszProductName[259] = 0, b->a[b->n].tszInstanceName[259] = 0;
+        ++b->n;
     }
     return TRUE;  // DIENUM_CONTINUE
+}
+// One read of DirectInput's game-controller list through di (EnumDevices(DI8DEVCLASS_GAMECTRL 4, DIEDFL_ATTACHEDONLY 1)):
+// the count (0 on a failure), *ms its time, *hr its result. The thread that owns di calls it.
+static int PwListRead(void *di, PwDevInst *a, double *ms, HRESULT *hr)
+{
+    PwListBuf b;
+    LARGE_INTEGER q0, q1, qf;
+    b.a = a, b.n = 0;
+    QueryPerformanceCounter(&q0);
+    *hr = ((HRESULT(__stdcall *)(void *, DWORD, PwEnumCb, void *, DWORD))PW_VT(di, 4))(di, 4, PwEnumOne, &b, 1);
+    QueryPerformanceCounter(&q1);
+    QueryPerformanceFrequency(&qf);
+    *ms = qf.QuadPart ? (double)(q1.QuadPart - q0.QuadPart) * 1000.0 / (double)qf.QuadPart : 0.0;
+    return FAILED(*hr) ? 0 : b.n;
 }
 static int PwIsVirtual(const PwDevInst *d) { return !strcmp(d->tszProductName, "Virtual Gamepad") || !strcmp(d->tszInstanceName, "Virtual Gamepad"); }
 static void PwName(const PwDevInst *d, char *out, size_t n)  // printable, at most 47 characters
@@ -185,22 +220,20 @@ static void PwSwap(BYTE *in, void *dev, void *eff)
 
 static const char *const kPwWhy[] = { "kept", "the game had no pad", "the game read GOG's stand-in \"Virtual Gamepad\"",
                                       "the pad in use is gone", "it stopped reading", "gone", "none" };
-// One read of DirectInput's list and its decision (game thread, after the game's poll).
-static void PwCheck(BYTE *in, DWORD now)
+static void PwCheck(BYTE *in, DWORD now);
+// The decision on DirectInput's list (g_pwList / g_pwN, read on the worker or, as in v3.69, on the game thread: onGame);
+// game thread, after the game's poll. ms = the list read's time (the line says where it ran).
+static void PwApply(BYTE *in, DWORD now, double ms, int onGame)
 {
     void *const di = *(void **)in, *const cur = *(void **)(in + 0xC);
     PwDevInst ci;
     PwCand c[PW_MAX_CAND];
     PwCur pc;
     PwAct a;
-    LARGE_INTEGER q0, q1, qf;
     char curName[48] = "none", name[48];
+    const char *const where = onGame ? "on the game thread" : "off the game thread";
     int i, haveCi;
-    double ms;
     if (!di) return;
-    QueryPerformanceCounter(&q0);
-    g_pwN = 0;
-    if (FAILED(((HRESULT(__stdcall *)(void *, DWORD, PwEnumCb, void *, DWORD))PW_VT(di, 4))(di, 4, PwEnumOne, NULL, 1))) g_pwN = 0;
     haveCi = PwCurInfo(cur, &ci);
     if (haveCi) PwName(&ci, curName, sizeof curName);
     pc.kind = !cur ? PWK_NONE : haveCi && PwIsVirtual(&ci) ? PWK_VIRTUAL : PWK_REAL;
@@ -214,9 +247,6 @@ static void PwCheck(BYTE *in, DWORD now)
         if (i < g_pwN) pc.reads = PwReads(cur);
     }
     a = PwDecide(c, g_pwN, pc);
-    QueryPerformanceCounter(&q1);
-    QueryPerformanceFrequency(&qf);
-    ms = qf.QuadPart ? (double)(q1.QuadPart - q0.QuadPart) * 1000.0 / (double)qf.QuadPart : 0.0;
     for (i = 0; i < g_pwN; ++i) {  // a second pad: ignored while one is in use (once per product)
         int k;
         if (c[i].same || c[i].kind != PWK_REAL || (a.act == PWA_SWITCH && a.idx == i)) continue;
@@ -232,8 +262,8 @@ static void PwCheck(BYTE *in, DWORD now)
         if (g_pwGoneSaid && pc.kind == PWK_REAL && pc.reads != 0) {
             g_pwGoneSaid = 0;
             if (LogQuota(&g_pwQ, 40))
-                Log("pad watch: \"%s\" is back %.1f s after the change: the game reads it again (the same device; list read in %.1f ms)",
-                    curName, (now - g_pwSch.t0) / 1000.0, ms);
+                Log("pad watch: \"%s\" is back %.1f s after the change: the game reads it again (the same device; list read in %.1f ms %s)",
+                    curName, (now - g_pwSch.t0) / 1000.0, ms, where);
         }
         if (pc.kind == PWK_REAL && pc.reads != -1) PwSchedEnd(&g_pwSch);
         g_pwUnjudged = pc.kind == PWK_REAL && pc.reads == -1;
@@ -245,7 +275,7 @@ static void PwCheck(BYTE *in, DWORD now)
             ++g_pwGone;
             if (LogQuota(&g_pwQ, 40))
                 Log("pad watch: \"%s\" is gone (unplugged or switched off): no other pad, the game waits for it (keyboard and mouse "
-                    "go on; list read in %.1f ms)", curName, ms);
+                    "go on; list read in %.1f ms %s)", curName, ms, where);
         }
         return;
     }
@@ -264,6 +294,13 @@ static void PwCheck(BYTE *in, DWORD now)
         HRESULT hr;
         PwName(&g_pwList[a.idx], name, sizeof name);
         if (!PwOpen(di, &g_pwList[a.idx].guidInstance, &dev, &eff, &step, &hr)) {
+            if (!onGame && hr == (HRESULT)0x80040154L && !strcmp(step, "CreateDevice")) {  // v3.70 P5: DIERR_DEVICENOTREG: the game's
+                if (LogQuota(&g_pwQ, 40))                                                   // object does not know the worker's GUID
+                    Log("pad watch: \"%s\" is not known to the game's DirectInput (CreateDevice hr 80040154): its own list is read once "
+                        "on the game thread", name);
+                PwCheck(in, now);
+                return;
+            }
             if (LogQuota(&g_pwQ, 40))
                 Log("pad watch: \"%s\" could not be opened (%s hr %08lX): the game keeps \"%s\"", name, step, (DWORD)hr, curName);
             if (LogQuota(&g_pwQA, 8)) LogAnomaly("pad watch", "\"%s\" could not be opened (%s hr %08lX)", name, step, (DWORD)hr);
@@ -276,9 +313,97 @@ static void PwCheck(BYTE *in, DWORD now)
         if (a.why == PWW_GONE_OTHER) ++g_pwGone;
         if (LogQuota(&g_pwQ, 40))
             Log("pad watch: \"%s\" (product %08lX%s) %s %.1f s after the change: the game reads it now (%s; it read \"%s\"; list "
-                "read and pad opened in %.1f ms)", name, g_pwList[a.idx].guidProduct.Data1, eff ? ", vibration" : ", no vibration",
-                a.act == PWA_REOPEN ? "opened again" : "opened", (now - g_pwSch.t0) / 1000.0, kPwWhy[a.why], curName, ms);
+                "read in %.1f ms %s)", name, g_pwList[a.idx].guidProduct.Data1, eff ? ", vibration" : ", no vibration",
+                a.act == PWA_REOPEN ? "opened again" : "opened", (now - g_pwSch.t0) / 1000.0, kPwWhy[a.why], curName, ms, where);
     }
+}
+// v3.69's read on the game thread (the fallbacks): EnumDevices through the game's object, then the decision; a slow read
+// names its cost (R2 section 4: "pad watch: list read took 383 ms on the game thread")
+static void PwCheck(BYTE *in, DWORD now)
+{
+    void *const di = *(void **)in;
+    HRESULT hr;
+    double ms;
+    if (!di) return;
+    g_pwN = PwListRead(di, g_pwList, &ms, &hr);
+    if (ms >= 100.0) {
+        if (LogQuota(&g_pwQ, 40)) Log("pad watch: DirectInput's list read took %.0f ms on the game thread (a frame held that long)", ms);
+        if (LogQuota(&g_pwQA, 8)) LogAnomaly("pad watch", "the list read took %.0f ms on the game thread", ms);
+    }
+    PwApply(in, now, ms, 1);
+}
+
+// v3.70 P5: the worker thread and its own IDirectInput8A (see the header)
+typedef HRESULT(WINAPI *PwDi8Create_t)(HINSTANCE, DWORD, const GUID *, void **, void *);
+static PwJob g_pwJob;
+static PwDevInst g_pwWList[PW_MAX_CAND];  // the worker's result (written while RUNNING, read while DONE)
+static HANDLE g_pwEvt;                    // auto-reset: a request is waiting
+static volatile LONG g_pwWState;          // 0 not started, 1 starting, 2 failed (v3.69's read on the game thread), 3 ready
+static volatile LONG g_pwWHr;             // why it failed
+static void *volatile g_pwGameDi;         // the game's object (only compared with the worker's, never used there)
+static unsigned long g_pwGen;             // + 1 at every schedule start (a change, the first look, back in front)
+static int g_pwWant, g_pwWorkerSaid, g_pwStuckSaid;
+static void PwArm(DWORD t) { PwSchedArm(&g_pwSch, t); ++g_pwGen; }
+static DWORD WINAPI PwWorker(void *unused)
+{
+    static const GUID kIidDi8A = { 0xBF798030, 0x483A, 0x4DA2, { 0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00 } };  // IID_IDirectInput8A
+    const HMODULE m = GetModuleHandleA("dinput8.dll");
+    const PwDi8Create_t make = m ? (PwDi8Create_t)GetProcAddress(m, "DirectInput8Create") : NULL;
+    void *di = NULL;
+    HRESULT hr = E_NOINTERFACE;
+    (void)unused;
+    __try {
+        if (make) hr = make(GetModuleHandleA(NULL), 0x0800, &kIidDi8A, &di, NULL);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        hr = E_UNEXPECTED, di = NULL;
+    }
+    if (FAILED(hr) || !di || di == g_pwGameDi) {
+        InterlockedExchange(&g_pwWHr, FAILED(hr) ? hr : !di ? E_POINTER : E_ACCESSDENIED);
+        InterlockedExchange(&g_pwWState, 2);
+        if (PwJobStart(&g_pwJob)) PwJobFinish(&g_pwJob, -1, 0.0, E_FAIL);  // a request already waiting: answered "no worker"
+        return 0;
+    }
+    InterlockedExchange(&g_pwWState, 3);
+    for (;;) {
+        WaitForSingleObject(g_pwEvt, INFINITE);
+        if (!PwJobStart(&g_pwJob)) continue;
+        __try {
+            double ms;
+            HRESULT rh;
+            const int n = PwListRead(di, g_pwWList, &ms, &rh);
+            PwJobFinish(&g_pwJob, n, ms, rh);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            InterlockedExchange(&g_pwWHr, (LONG)GetExceptionCode());
+            InterlockedExchange(&g_pwWState, 2);
+            PwJobFinish(&g_pwJob, -1, 0.0, E_FAIL);
+            return 0;  // its object is left as it is
+        }
+    }
+}
+// game thread: is the worker there (started at the first need)? 0 = use v3.69's read on the game thread
+static int PwWorkerOk(BYTE *in)
+{
+    LONG st = g_pwWState;
+    if (!g_pwThread) return 0;  // v3.70 fix 2 (audit D6): [Input] PadWatchThread=0: no second DirectInput object, v3.69's read
+    if (st == 0) {
+        HANDLE t;
+        g_pwGameDi = *(void **)in;
+        g_pwEvt = CreateEventA(NULL, FALSE, FALSE, NULL);
+        InterlockedExchange(&g_pwWState, 1);
+        t = g_pwEvt ? CreateThread(NULL, 64 * 1024, PwWorker, NULL, 0, NULL) : NULL;
+        if (!t) {
+            InterlockedExchange(&g_pwWHr, (LONG)GetLastError());
+            InterlockedExchange(&g_pwWState, 2);
+        } else
+            CloseHandle(t);
+        st = g_pwWState;
+    }
+    if (st == 2 && !g_pwWorkerSaid) {
+        g_pwWorkerSaid = 1;
+        Log("pad watch: the list-reading thread could not start or make its DirectInput object (%08lX): DirectInput's list is read "
+            "on the game thread as in v3.69", (DWORD)g_pwWHr);
+    }
+    return st != 2;
 }
 
 // Every game poll (OmniSticks): the Raw Input pad list every 0.5 s (or at a WM_DEVICECHANGE hint), DirectInput's list at
@@ -305,7 +430,7 @@ static void PwGameTick(void)
             g_pwSig = sig, g_pwPads = (DWORD)pads, g_pwSigSet = 1, g_pwPollT = now;
             Log("pad watch: the game's pad at its start: %s%s%s%s (%d pad(s) in the Raw Input list)", cur ? "\"" : "", nm,
                 cur ? "\"" : "", !cur ? "" : have && PwIsVirtual(&d) ? " (GOG's stand-in while no pad was found)" : "", pads);
-            if (pads > 0 && (!cur || (have && PwIsVirtual(&d)))) PwSchedArm(&g_pwSch, now - 300);  // a pad is there already
+            if (pads > 0 && (!cur || (have && PwIsVirtual(&d)))) PwArm(now - 300);  // a pad is there already
         }
         if (PwPollDue(g_pwPollT, now, hint)) {
             DWORD sig;
@@ -316,14 +441,44 @@ static void PwGameTick(void)
                     LogV("pad watch: the Raw Input pad list changed (%lu -> %d pad(s)%s): DirectInput's list is read in 0.3, 1.2 and "
                          "3.5 s", g_pwPads, pads, hint ? ", after WM_DEVICECHANGE" : "");
                 g_pwSig = sig, g_pwPads = (DWORD)pads, g_pwSigSet = 1;
-                PwSchedArm(&g_pwSch, now);
+                PwArm(now);
             }
         }
         if (g_pwUnjudged && g_hwnd && GetForegroundWindow() == g_hwnd) {  // back in front: judge the listed pad now
             g_pwUnjudged = 0;
-            PwSchedArm(&g_pwSch, now - 300);
+            PwArm(now - 300);
         }
-        if (PwSchedDue(&g_pwSch, now)) PwCheck(in, now);
+        if (g_pwWState == 2 && PwJobReclaim(&g_pwJob)) g_pwWant = 1;  // v3.70 P5: the worker died with an ask waiting: run it here
+        {  // v3.70 P5: a finished read (the worker's) first: it frees the slot for the next ask
+            PwJob r;
+            const int k = PwJobPeek(&g_pwJob, g_pwGen, &r);
+            if (k != PWJT_NONE) {
+                if (k == PWJT_OK && r.n >= 0) {
+                    g_pwN = r.n < PW_MAX_CAND ? r.n : PW_MAX_CAND;
+                    memcpy(g_pwList, g_pwWList, (size_t)g_pwN * sizeof g_pwList[0]);
+                }
+                PwJobRelease(&g_pwJob);
+                g_pwStuckSaid = 0;
+                if (r.n < 0) g_pwWant = 1;  // the worker is gone: the try runs on the game thread now
+                else if (k == PWJT_OK) PwApply(in, now, r.ms, 0);
+            }
+        }
+        if (PwSchedDue(&g_pwSch, now)) g_pwWant = 1;
+        if (g_pwWant) {
+            if (!PwWorkerOk(in)) {
+                g_pwWant = 0;
+                PwCheck(in, now);  // v3.69's read on the game thread
+            } else if (PwJobAsk(&g_pwJob, g_pwGen, now)) {
+                g_pwWant = 0;
+                SetEvent(g_pwEvt);
+            }  // else: a read is still out; asked when it is back
+        }
+        if (PwJobBusyMs(&g_pwJob, now) > 10000 && !g_pwStuckSaid) {  // the game never waits; the line says the worker is stuck
+            g_pwStuckSaid = 1;
+            Log("pad watch: DirectInput's list read has run %.1f s on its thread (a driver not answering): the game goes on; the "
+                "pad watch waits for it", PwJobBusyMs(&g_pwJob, now) / 1000.0);
+            if (LogQuota(&g_pwQA, 8)) LogAnomaly("pad watch", "the list read has run over 10 s on its thread");
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         InterlockedExchange(&g_pwFault, 1);
         Log("pad watch: faulted (code %08lX): off for this session (the game keeps the pad it has)", GetExceptionCode());
@@ -338,6 +493,11 @@ static void PwReadIni(void)  // OmReadIni (the start)
     IniStr("Input", "PadHotPlug", buf, sizeof buf);
     g_pwMode = PwParse(buf, &known);
     if (!known && LogQuota(&g_pwQBad, 4)) Log("pad watch: [Input] PadHotPlug=%s is not 0 or 1: 1 (on)", buf);
+    // v3.70 fix 2 (audit D6): hidden [Input] PadWatchThread (default 1; 0 = v3.69's read on the game thread, no worker thread)
+    IniStr("Input", "PadWatchThread", buf, sizeof buf);
+    g_pwThread = buf[0] == '0' && !buf[1] ? 0 : 1;
+    if (buf[0] && strcmp(buf, "0") && strcmp(buf, "1") && LogQuota(&g_pwQBad, 4))
+        Log("pad watch: [Input] PadWatchThread=%s is not 0 or 1: 1 (on)", buf);
 }
 static void PwIniReread(void)  // OmIniReread (SH4Refined.ini changed while the game runs)
 {
@@ -365,10 +525,11 @@ static void PwInstall(void)
     PwSchedInit(&g_pwSch);
     g_pwReady = g_omReady && data;
     if (g_pwReady)
-        Log("pad watch: %s ([Input] PadHotPlug %d): a pad plugged in or switched on while the game runs is opened within about a "
+        Log("pad watch: %s ([Input] PadHotPlug %d, PadWatchThread %d): a pad plugged in or switched on while the game runs is opened within about a "
             "second, as the game's start opens one (the Raw Input pad list every 0.5 s and at WM_DEVICECHANGE, then DirectInput's "
-            "list on the game thread after its poll, 005543C0); the pad in use keeps control; keyboard and mouse untouched",
-            g_pwMode ? "in" : "off", (int)g_pwMode);
+            "list on its own thread (v3.70), the pad opened on the game thread after its poll, 005543C0); the pad in use keeps "
+            "control; keyboard and mouse untouched",
+            g_pwMode ? "in" : "off", (int)g_pwMode, g_pwThread);
     else
         Log("pad watch: OFF (%s): the game's pad from its start only", !g_omReady ? "the omni hook 005543C0 is not in" :
             "the game's joystick data format / force GUID / axis callback are not the stock exe's (another mod?)");

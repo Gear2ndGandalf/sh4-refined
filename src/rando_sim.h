@@ -60,6 +60,27 @@ enum { RZI_OFF, RZI_WORLD, RZI_ALL, RZI_N };  // v3.65 RZ365R: was RZI_SHUFFLE /
 #define RZ_ONEWPN_DEFAULT 0          // v3.65 RZ365R: [Randomizer] OneWeaponWeapons Off
 #define RZ_LIMITS_DEFAULT 0          // v3.69 P4: [Randomizer] WeaponLimits Safe (0) / Off (1)
 static const char *const kRzLimitsName[2] = { "Safe", "Off" };
+// v3.70 P4: [Randomizer] StoryGhosts 0 Story (default) / 1 Any Time (R1_STORY_GHOSTS.md 5); the ini holds 0 / 1, the words
+// Story / Any Time / AnyTime are read too (case-insensitive, trimmed); else -1 (the caller keeps the default and logs)
+#define RZ_GHOSTS_DEFAULT 0
+static const char *const kRzGhostsIni[2] = { "0", "1" };
+static int RzGhostsOfText(const char *s)
+{
+    static const char *const kW[5] = { "0", "1", "Story", "Any Time", "AnyTime" };
+    static const int kV[5] = { 0, 1, 0, 1, 1 };
+    int k, i;
+    while (s && (*s == ' ' || *s == '	')) ++s;
+    for (k = 0; s && k < 5; ++k) {
+        const char *n = kW[k];
+        for (i = 0; n[i] && s[i] && (s[i] | 0x20) == (n[i] | 0x20); ++i) {}
+        if (!n[i]) {
+            const char *e = s + i;
+            while (*e == ' ' || *e == '	') ++e;
+            if (!*e) return kV[k];
+        }
+    }
+    return -1;
+}
 static int RzLimitsOfText(const char *s)  // Safe / Off (case-insensitive, trimmed), else -1 (the caller keeps the default and logs)
 {
     int k, i;

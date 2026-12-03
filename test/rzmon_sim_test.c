@@ -2095,6 +2095,148 @@ static void TestRz365C(void)
     TestRz365Weighted();
 }
 
+// ---------------------------------------------------------------- v3.70 P4: Story Ghosts' Ghosts Appear (R1_STORY_GHOSTS.md 5)
+static unsigned P4Hash(unsigned x)
+{
+    x ^= x >> 16, x *= 0x7FEB352Du, x ^= x >> 15, x *= 0x846CA68Bu, x ^= x >> 16;
+    return x;
+}
+static void P4Raise(volatile unsigned char *b)  // the wrapper's shape (rzmon.inc RmCynCreate) around a create that faults
+{
+    const unsigned char old = RmFlagWrapBegin(b, 0x40);
+    __try {
+        int *volatile z = NULL;
+        CHECK((*b & 0x40) != 0, "P4 wrap: bit 6 set during the call");
+        *z = 1;  // (an access violation: the __finally runs on the way out)
+    } __finally {
+        RmFlagWrapEnd(b, 0x40, old);
+    }
+}
+static void TestStoryGhosts370(void)
+{
+    static const unsigned kFlagBits[11] = { RMF_2D3, RMF_23B, RMF_130, RMF_13E, RMF_665, RMF_2E4, RMF_2DC, RMF_3BF, RMF_51E, RMF_236, RMF_38F };
+    static const int kRooms[] = { 0, 1, 2, 3, 4, 5, 6, 9, 12, 13, 15, 16, 17, 19, 20, 21, 23, 24, 32, 35, 39, 40, 63 };
+    const unsigned keep = RM_ALL_TARGETS & ~(RM_CYNTHIA_TARGET | RM_JASPER_TARGET | RM_RICHARD_TARGET);
+    int stage, ri, fs, bad = 0, n = 0, liftSeen[RM_TARGET_N] = { 0 };
+    // the guard table in both modes: every stage 1..13, 23 rooms (every G-EV / G-N6 / G-CY / G-RI / G-WH room), every subset of
+    // the 11 story flags; nav / WheelchairSubway / difficulty / boss / live / the room's stock placements from a hash
+    for (stage = 1; stage <= 13; ++stage)
+        for (ri = 0; ri < (int)(sizeof kRooms / sizeof kRooms[0]); ++ri)
+            for (fs = 0; fs < 2048; ++fs) {
+                const int room = kRooms[ri];
+                const unsigned h = P4Hash((unsigned)(stage * 100000 + room * 4096 + fs));
+                unsigned f = (h & 1u ? RMF_NAV : 0u) | (h & 2u ? RMF_WHEELSUB : 0u), S, A0, A1, W, L;
+                const int diff = (int)(h >> 2 & 3u), boss = (h >> 4 & 7u) == 0;
+                const unsigned live = (h >> 7 & 7u) == 0 ? (h >> 10) & RM_ALL_TARGETS : 0u;
+                const unsigned types = (h >> 13 & 3u) == 0 ? 1u << (h >> 15 & 0x1Fu) : 0u;
+                const unsigned placed = (h >> 20 & 3u) == 0 ? 1u << (16 + (h >> 22 & 1u)) : 0u;
+                unsigned char ws[RM_TARGET_N], wa[RM_TARGET_N], ww[RM_TARGET_N];
+                int b, t, ok = 1;
+                for (b = 0; b < 11; ++b)
+                    if (fs >> b & 1) f |= kFlagBits[b];
+                S = RmGuardAllowed(stage, room, f, diff, types, placed, boss, live, ws);
+                A0 = RmGuardAllowed(stage, room, f | RMF_ANYTIME, diff, types, placed, boss, live, NULL);
+                A1 = RmGuardAllowed(stage, room, f | RMF_ANYTIME | RMF_CYWRAP, diff, types, placed, boss, live, wa);
+                W = RmGuardAllowed(stage, room, f | RMF_CYWRAP, diff, types, placed, boss, live, ww);
+                L = RmAnyTimeLifted(stage, room, f | RMF_ANYTIME | RMF_CYWRAP, diff, types, placed, boss, live);
+                ++n;
+                ok &= W == S && !memcmp(ws, ww, sizeof ws);                    // the wrapper alone (Story) changes nothing
+                ok &= !(S & ~A0) && !(S & ~A1) && !(A0 & ~A1);                  // Any Time only adds
+                ok &= !((A1 ^ S) & keep) && !((A0 ^ S) & keep);                 // only Cynthia / Jasper / Richard change
+                ok &= (A0 & RM_CYNTHIA_TARGET) ? (f & RMF_13E) != 0 : 1;        // no 13E without the wrapper
+                ok &= (A1 & RM_CYNTHIA_TARGET) ? (f & RMF_130) != 0 : 1;        // v3.70 fix 2 (audit D2): never before event 00A (130)
+                ok &= L == (A1 & ~S);                                            // the lifted set (the "is made" lines)
+                ok &= RmAnyTimeLifted(stage, room, f | RMF_CYWRAP, diff, types, placed, boss, live) == 0;
+                if (A1 & RM_CYNTHIA_TARGET)  // never 2:3, room 0x14, a G-EV room, outside 2..8, with a stock / live Cynthia
+                    ok &= stage >= 2 && stage <= 8 && room != 0x14 && !(stage == 2 && room == 3) && !RmEventHas(16, stage, room) &&
+                          !(live & RM_CYNTHIA_TARGET) && !boss;
+                if (A1 & RM_RICHARD_TARGET)  // never 5:3, never stage 5 before 3BF
+                    ok &= !(stage == 5 && room == 3) && !(stage == 5 && !(f & RMF_3BF)) && !RmEventHas(19, stage, room);
+                for (t = 0; t < RM_TARGET_N; ++t)
+                    if ((A1 & ~S) >> t & 1u) {
+                        ok &= (t == 16 && ws[t] == RMG_CY_FLAG) || (t == 17 && ws[t] == RMG_JA_FLAG) || (t == 19 && ws[t] == RMG_RI_DEAD);
+                        ok &= wa[t] == RMG_OK;
+                        ++liftSeen[t];
+                    } else if (!(A1 >> t & 1u)) {
+                        ok &= wa[t] == ws[t] || (t == 19 && ws[t] == RMG_RI_DEAD) || (t == 16 && ws[t] == RMG_CY_FLAG) ||
+                              (t == 17 && ws[t] == RMG_JA_FLAG);  // (Story's first refusal lifted, a later rule refuses)
+                    }
+                if (!ok && bad++ < 5) CHECK(0, "P4 guards: stage %d room %d flags %04X: S %06X A0 %06X A1 %06X W %06X L %06X", stage, room, f, S, A0, A1, W, L);
+            }
+    CHECK(!bad, "P4 guards: %d of %d cases break a rule", bad, n);
+    CHECK(liftSeen[16] && liftSeen[17] && liftSeen[19] && !liftSeen[18] && !liftSeen[20] && !liftSeen[15],
+          "P4 guards: Any Time lifts Cynthia (%d), Jasper (%d), Richard (%d); never Andrew (%d), Walter (%d), Wheelchair (%d)",
+          liftSeen[16], liftSeen[17], liftSeen[19], liftSeen[18], liftSeen[20], liftSeen[15]);
+    // the kept rules' words are v3.69.1's
+    CHECK(!strcmp(kRmGuardWhy[RMG_CY_FLAG], "G-CY flag 130 / 13E clear") && !strcmp(kRmGuardWhy[RMG_AN_FLAG], "G-AN flag 665 / 2E4 clear") &&
+          !strcmp(kRmGuardWhy[RMG_RI_3BF], "G-RI stage 5 before flag 3BF") && !strcmp(kRmGuardWhy[RMG_RI_ROOM], "G-RI room 5:3") &&
+          !strcmp(kRmGuardWhy[RMG_JA_FLAG], "G-JA flag 236 clear (Jasper's ghost)") && !strcmp(kRmGuardWhy[RMG_RI_DEAD], "G-RI flag 38F clear (before his death)"),
+          "P4 guards: kRmGuardWhy unchanged");
+    // a fixed case: Subway 2:5, no story flag: Story keeps the three out, Any Time + wrapper lets them in, Andrew stays out
+    {
+        const unsigned S = RmGuardAllowed(2, 5, RMF_NAV | RMF_130, 2, 0, 0, 0, 0, NULL), A = RmGuardAllowed(2, 5, RMF_NAV | RMF_130 | RMF_LIFTS, 2, 0, 0, 0, 0, NULL);
+        const unsigned A0 = RmGuardAllowed(2, 5, RMF_NAV | RMF_130 | RMF_ANYTIME, 2, 0, 0, 0, 0, NULL);
+        // v3.70 fix 2 (audit D2): flag 130 clear (before event 00A): Any Time + wrapper still keeps Cynthia out; Jasper and Richard come
+        CHECK(!(RmGuardAllowed(2, 5, RMF_NAV | RMF_LIFTS, 2, 0, 0, 0, 0, NULL) & RM_CYNTHIA_TARGET) &&
+              (RmGuardAllowed(2, 5, RMF_NAV | RMF_LIFTS, 2, 0, 0, 0, 0, NULL) & RM_JASPER_TARGET), "D2: Any Time keeps G-CY 130 (no Cynthia before event 00A)");
+        CHECK(!(S & (RM_CYNTHIA_TARGET | RM_JASPER_TARGET | RM_RICHARD_TARGET | RM_ANDREW_TARGET)) &&
+              (A & (RM_CYNTHIA_TARGET | RM_JASPER_TARGET | RM_RICHARD_TARGET)) == (RM_CYNTHIA_TARGET | RM_JASPER_TARGET | RM_RICHARD_TARGET) &&
+              !(A & RM_ANDREW_TARGET) && !(A0 & RM_CYNTHIA_TARGET) && (A0 & RM_JASPER_TARGET), "P4 guards: 2:5 S %06X A %06X A0 %06X", S, A, A0);
+        CHECK(!strcmp(RmAnyTimeWhy(16, RMF_130), "story flag 13E clear; her create runs with 13E set") && !strcmp(RmAnyTimeWhy(17, 0), "story flag 236 clear (before his death)") &&
+              !strcmp(RmAnyTimeWhy(19, 0), "story flag 38F clear (before his death)"), "P4: the lifted rules' words");
+    }
+    // the wrapper's flag rule on a fake byte
+    {
+        volatile unsigned char b = 0x05;
+        unsigned char o = RmFlagWrapBegin(&b, 0x40);
+        CHECK(o == 0 && b == 0x45, "P4 wrap: clear -> set (%02X, old %02X)", b, o);
+        b |= 0x02;  // the call writes another bit
+        RmFlagWrapEnd(&b, 0x40, o);
+        CHECK(b == 0x07, "P4 wrap: cleared after, other bits kept (%02X)", b);
+        b = 0x41;
+        o = RmFlagWrapBegin(&b, 0x40);
+        CHECK(o == 0x40 && b == 0x41, "P4 wrap: already set: left (%02X)", b);
+        RmFlagWrapEnd(&b, 0x40, o);
+        CHECK(b == 0x41, "P4 wrap: already set: still set after (%02X)", b);
+        b = 0x80;
+        __try {
+            P4Raise(&b);
+            CHECK(0, "P4 wrap: the fault did not reach the handler");
+        } __except (1) {
+        }
+        CHECK(b == 0x80, "P4 wrap: a create that faults leaves the byte as before (%02X)", b);
+    }
+    // the private row and the wrapper map to 0x0C (rzmon_sim.h RmTypeOfRow; enemies.inc EnmTypeOfDesc = RmTypeOfCreate)
+    {
+        const unsigned row = 0x10002000u, create = 0x10001230u;
+        CHECK(RmTypeOfRow(row) == -1 && RmTypeOfRow(RM_TYPE_TAB + 16u * 0x0C) == 0x0C && RmTypeOfRow(RM_TYPE_TAB + 16u * 3) == 3,
+              "P4 rows: not installed");
+        g_rmCynRowVa = row, g_rmCynCreateVa = create;
+        CHECK(RmTypeOfRow(row) == 0x0C && RmTypeOfRow(row + 16u) == -1 && RmTypeOfRow(RM_TYPE_TAB + 16u * 0x0C) == 0x0C, "P4 rows: the private row is 0x0C");
+        if (g_img) {
+            const unsigned *tab = ImgPtr(RM_TYPE_TAB);
+            const unsigned char *head = (const unsigned char *)ImgPtr(0x4B58C0u), *gate = (const unsigned char *)ImgPtr(0x4B59B1u);
+            static const unsigned char kHead[16] = { 0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08, 0x53, 0x56, 0x8B, 0x75, 0x08, 0x57, 0x6A, 0x0C, 0x56, 0xE8 };
+            static const unsigned char kGate[9] = { 0xF6, 0x05, 0xC7, 0x80, 0x3D, 0x01, 0x40, 0x75, 0x0E };
+            int t, uniq = 1;
+            CHECK(RmTypeOfCreate(create, tab) == 0x0C && RmTypeOfCreate(0x4B58C0u, tab) == 0x0C, "P4 rows: RmCynCreate and the stock create are 0x0C");
+            for (t = 1; t < 0x17; ++t) uniq &= RmTypeOfCreate(tab[4 * t + 1], tab) == t || tab[4 * t + 1] == 0;
+            CHECK(uniq, "P4 rows: every stock row's create maps to its own type");
+            CHECK(tab[4 * 0x0C] == 0x4B8700u && tab[4 * 0x0C + 1] == 0x4B58C0u && tab[4 * 0x0C + 2] == 0x4B5D60u && tab[4 * 0x0C + 3] == 0x4B2CE0u,
+                  "P4 install: the stock exe's row 0C is what RmCynInstall checks");
+            CHECK(!memcmp(head, kHead, 16) && !memcmp(gate, kGate, 9), "P4 install: the stock exe's create head and gate are what RmCynInstall checks");
+            g_rmCynCreateVa = 0;
+            CHECK(RmTypeOfCreate(create, tab) == -1, "P4 rows: no wrapper, no 0x0C for its address");
+        }
+        g_rmCynRowVa = 0, g_rmCynCreateVa = 0;
+    }
+    // the ini words and the word stack's room (6 words a placement)
+    CHECK(RzGhostsOfText("0") == 0 && RzGhostsOfText("1") == 1 && RzGhostsOfText(" Any Time ") == 1 && RzGhostsOfText("story") == 0 &&
+          RzGhostsOfText("anytime") == 1 && RzGhostsOfText("2") == -1 && RzGhostsOfText("") == -1 && RzGhostsOfText("Any") == -1 &&
+          RZ_GHOSTS_DEFAULT == 0, "P4: [Randomizer] StoryGhosts words");
+    CHECK(RM_PATCH_MAX >= 6 * RM_ROOM_MAX && RM_CMD7_WORD == 0x00010007u && RM_CMD6_WORD == 0x00010006u, "P4: the stack holds a command word too");
+}
+
 int main(int argc, char **argv)
 {
     const char *exe = argc > 1 ? argv[1] : "sh4.exe";
@@ -2115,6 +2257,7 @@ int main(int argc, char **argv)
     TestDesc();
     TestStack();
     TestRz365C();  // v3.65 RZ365C (its exe parts only with the stock exe)
+    TestStoryGhosts370();  // v3.70 P4 (its exe parts only with the stock exe)
     printf("rzmon_sim_test: %d check(s), %d failure(s)\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

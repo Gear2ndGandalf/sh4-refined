@@ -53,6 +53,12 @@
 #define OLW_DISPLAY_FRAME_RATE_VD_120                "120: experimental; needs a fast PC."  /* Display / Frame Rate / 120 */
 #define OLW_DISPLAY_FRAME_RATE_V_180                 "180"  /* Display / Frame Rate */
 #define OLW_DISPLAY_FRAME_RATE_VD_180                "180: experimental; needs a fast PC."  /* Display / Frame Rate / 180 */
+#define OLW_DISPLAY_FRAME_PACING_L                   "Frame Pacing"  /* Display / Frame Pacing */
+#define OLW_DISPLAY_FRAME_PACING_D                   "Evens out how long each picture stays on screen."  /* Display / Frame Pacing */
+#define OLW_DISPLAY_FRAME_PACING_V_OFF               "Off"  /* Display / Frame Pacing */
+#define OLW_DISPLAY_FRAME_PACING_VD_OFF              "Off: the game's own timing, as before."  /* Display / Frame Pacing / Off */
+#define OLW_DISPLAY_FRAME_PACING_V_EVEN              "Even"  /* Display / Frame Pacing */
+#define OLW_DISPLAY_FRAME_PACING_VD_EVEN             "Even: steadier motion; about 1 ms more input lag."  /* Display / Frame Pacing / Even */
 #define OLW_DISPLAY_WIDE_SCREEN_L                    "Wide Screen"  /* Display / Wide Screen */
 #define OLW_DISPLAY_WIDE_SCREEN_D                    "Cut-scenes, movies and menu sides on wide screens."  /* Display / Wide Screen */
 #define OLW_DISPLAY_RENDERER_L                       "Renderer"  /* Display / Renderer */
@@ -1325,6 +1331,12 @@
 #define OLW_ET_VICTIMS_VICTIM_14_V_0_0               "0.0 %"  /* Enemy Types > Victims / Victim 14 */
 #define OLW_ET_VICTIMS_VICTIM_14_V_0_2               "0.2 %"  /* Enemy Types > Victims / Victim 14 */
 #define OLW_ET_VICTIMS_VICTIM_14_V_100_0             "100.0 %"  /* Enemy Types > Victims / Victim 14 */
+#define OLW_ET_GHOSTS_GHOSTS_APPEAR_L                "Ghosts Appear"  /* Enemy Types > Story Ghosts / Ghosts Appear */
+#define OLW_ET_GHOSTS_GHOSTS_APPEAR_D                "When Cynthia, Jasper and Richard can appear."  /* Enemy Types > Story Ghosts / Ghosts Appear */
+#define OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY          "Story"  /* Enemy Types > Story Ghosts / Ghosts Appear */
+#define OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_STORY         "Story: each one only after their death in the story."  /* Enemy Types > Story Ghosts / Ghosts Appear / Story */
+#define OLW_ET_GHOSTS_GHOSTS_APPEAR_V_ANY_TIME       "Any Time"  /* Enemy Types > Story Ghosts / Ghosts Appear */
+#define OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME      "Any Time: also before they die. Andrew still waits."  /* Enemy Types > Story Ghosts / Ghosts Appear / Any Time */
 #define OLW_ET_GHOSTS_CYNTHIA_L                      "Cynthia"  /* Enemy Types > Story Ghosts / Cynthia */
 #define OLW_ET_GHOSTS_CYNTHIA_D                      "How often it appears. 0 % never."  /* Enemy Types > Story Ghosts / Cynthia */
 #define OLW_ET_GHOSTS_CYNTHIA_V_0_0                  "0.0 %"  /* Enemy Types > Story Ghosts / Cynthia */
@@ -1685,6 +1697,8 @@
 #define OLW_WTW_NOT_LOADED                           "Its model isn't loaded here."  /* v3.65 */
 #define OLW_WTW_NO_TEXT                              "No pickup message for it yet."  /* v3.65 */
 #define OLW_WTW_PIPE                                 "Not before the bathroom pipe."  /* v3.65 */
+#define OLW_DISPLAY_FRAME_PACING_GREY                "Needs a Frame Rate above 30 in true frames."  /* v3.65 */
+#define OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN "Any Time: Jasper and Richard before they die."  /* v3.65 */
 #define OLW_ABOUT_TESTERS                            "Perfect End Strange, Lexzeyfer, Prime, EliParker28."  /* v3.66 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
@@ -1737,6 +1751,12 @@
     X('D', OLW_DISPLAY_FRAME_RATE_VD_120, "OLW_DISPLAY_FRAME_RATE_VD_120") \
     X('V', OLW_DISPLAY_FRAME_RATE_V_180, "OLW_DISPLAY_FRAME_RATE_V_180") \
     X('D', OLW_DISPLAY_FRAME_RATE_VD_180, "OLW_DISPLAY_FRAME_RATE_VD_180") \
+    X('L', OLW_DISPLAY_FRAME_PACING_L, "OLW_DISPLAY_FRAME_PACING_L") \
+    X('D', OLW_DISPLAY_FRAME_PACING_D, "OLW_DISPLAY_FRAME_PACING_D") \
+    X('V', OLW_DISPLAY_FRAME_PACING_V_OFF, "OLW_DISPLAY_FRAME_PACING_V_OFF") \
+    X('D', OLW_DISPLAY_FRAME_PACING_VD_OFF, "OLW_DISPLAY_FRAME_PACING_VD_OFF") \
+    X('V', OLW_DISPLAY_FRAME_PACING_V_EVEN, "OLW_DISPLAY_FRAME_PACING_V_EVEN") \
+    X('D', OLW_DISPLAY_FRAME_PACING_VD_EVEN, "OLW_DISPLAY_FRAME_PACING_VD_EVEN") \
     X('L', OLW_DISPLAY_WIDE_SCREEN_L, "OLW_DISPLAY_WIDE_SCREEN_L") \
     X('D', OLW_DISPLAY_WIDE_SCREEN_D, "OLW_DISPLAY_WIDE_SCREEN_D") \
     X('L', OLW_DISPLAY_RENDERER_L, "OLW_DISPLAY_RENDERER_L") \
@@ -3009,6 +3029,12 @@
     X('V', OLW_ET_VICTIMS_VICTIM_14_V_0_0, "OLW_ET_VICTIMS_VICTIM_14_V_0_0") \
     X('V', OLW_ET_VICTIMS_VICTIM_14_V_0_2, "OLW_ET_VICTIMS_VICTIM_14_V_0_2") \
     X('V', OLW_ET_VICTIMS_VICTIM_14_V_100_0, "OLW_ET_VICTIMS_VICTIM_14_V_100_0") \
+    X('L', OLW_ET_GHOSTS_GHOSTS_APPEAR_L, "OLW_ET_GHOSTS_GHOSTS_APPEAR_L") \
+    X('D', OLW_ET_GHOSTS_GHOSTS_APPEAR_D, "OLW_ET_GHOSTS_GHOSTS_APPEAR_D") \
+    X('V', OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY, "OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY") \
+    X('D', OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_STORY, "OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_STORY") \
+    X('V', OLW_ET_GHOSTS_GHOSTS_APPEAR_V_ANY_TIME, "OLW_ET_GHOSTS_GHOSTS_APPEAR_V_ANY_TIME") \
+    X('D', OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME, "OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME") \
     X('L', OLW_ET_GHOSTS_CYNTHIA_L, "OLW_ET_GHOSTS_CYNTHIA_L") \
     X('D', OLW_ET_GHOSTS_CYNTHIA_D, "OLW_ET_GHOSTS_CYNTHIA_D") \
     X('V', OLW_ET_GHOSTS_CYNTHIA_V_0_0, "OLW_ET_GHOSTS_CYNTHIA_V_0_0") \
@@ -3369,6 +3395,8 @@
     X('D', OLW_WTW_NOT_LOADED, "OLW_WTW_NOT_LOADED") \
     X('D', OLW_WTW_NO_TEXT, "OLW_WTW_NO_TEXT") \
     X('D', OLW_WTW_PIPE, "OLW_WTW_PIPE") \
+    X('D', OLW_DISPLAY_FRAME_PACING_GREY, "OLW_DISPLAY_FRAME_PACING_GREY") \
+    X('D', OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN, "OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN") \
     X('D', OLW_ABOUT_TESTERS, "OLW_ABOUT_TESTERS") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
@@ -3408,6 +3436,7 @@ enum {
     OLM_POWERS_ECHO_DOUBLES,  /* Gameplay > Powers > Echo Doubles: [Gameplay] Echo */
     OLM_SPIRITKEY_DURATION,  /* Powers > Spirit Key > Duration: [Gameplay] SpiritDuration (Off or seconds; another number reads as the nearest) */
     OLM_SPIRITKEY_COOLDOWN,  /* Powers > Spirit Key > Cooldown: [Gameplay] SpiritCooldown (Off or seconds; another number reads as the nearest) */
+    OLM_ET_GHOSTS_GHOSTS_APPEAR,  /* Enemy Types > Story Ghosts > Ghosts Appear: [Randomizer] StoryGhosts */
     OLM_N };
 typedef struct { int map; const char *ini, *show; } OlMapEntry;
 // v3.54 OL34: the plan's pages (id, title, parent id; "" = a top page), its page cycle and every row but Back / Exit
@@ -3469,6 +3498,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Display Mode", 'v', "") \
     X("display", "Monitor", 'v', "") \
     X("display", "Frame Rate", 'v', "") \
+    X("display", "Frame Pacing", 'v', "") \
     X("display", "Wide Screen", 'f', "widescreen") \
     X("display", "Renderer", 'v', "") \
     X("display", "Brightness", 's', "") \
@@ -3677,6 +3707,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("et_victims", "Victim 12", 'v', "") \
     X("et_victims", "Victim 13", 'v', "") \
     X("et_victims", "Victim 14", 'v', "") \
+    X("et_ghosts", "Ghosts Appear", 'v', "") \
     X("et_ghosts", "Cynthia", 'v', "") \
     X("et_ghosts", "Jasper", 'v', "") \
     X("et_ghosts", "Andrew", 'v', "") \
@@ -3743,6 +3774,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_60, OLW_DISPLAY_FRAME_RATE_VD_60) \
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_120, OLW_DISPLAY_FRAME_RATE_VD_120) \
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_180, OLW_DISPLAY_FRAME_RATE_VD_180) \
+    X("display", "Frame Pacing", OLW_DISPLAY_FRAME_PACING_D, OLW_DISPLAY_FRAME_PACING_V_OFF, OLW_DISPLAY_FRAME_PACING_VD_OFF) \
+    X("display", "Frame Pacing", OLW_DISPLAY_FRAME_PACING_D, OLW_DISPLAY_FRAME_PACING_V_EVEN, OLW_DISPLAY_FRAME_PACING_VD_EVEN) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_DIRECT3D_11, OLW_DISPLAY_RENDERER_VD_DIRECT3D_11) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_DIRECT3D_12, OLW_DISPLAY_RENDERER_VD_DIRECT3D_12) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_STOCK, OLW_DISPLAY_RENDERER_VD_STOCK) \
@@ -4046,6 +4079,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("it", "One Weapon Mode", OLW_IT_ONE_WEAPON_MODE_D, OLW_IT_ONE_WEAPON_MODE_V_ON, OLW_IT_ONE_WEAPON_MODE_VD_ON) \
     X("it", "Weapon Limits", OLW_IT_WEAPON_LIMITS_D, OLW_IT_WEAPON_LIMITS_V_SAFE, OLW_IT_WEAPON_LIMITS_VD_SAFE) \
     X("it", "Weapon Limits", OLW_IT_WEAPON_LIMITS_D, OLW_IT_WEAPON_LIMITS_V_OFF, OLW_IT_WEAPON_LIMITS_VD_OFF) \
+    X("et_ghosts", "Ghosts Appear", OLW_ET_GHOSTS_GHOSTS_APPEAR_D, OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY, OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_STORY) \
+    X("et_ghosts", "Ghosts Appear", OLW_ET_GHOSTS_GHOSTS_APPEAR_D, OLW_ET_GHOSTS_GHOSTS_APPEAR_V_ANY_TIME, OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME) \
     X("sw", "One Weapon Mode", OLW_SW_ONE_WEAPON_MODE_D, OLW_SW_ONE_WEAPON_MODE_V_OFF, OLW_SW_ONE_WEAPON_MODE_VD_OFF) \
     X("sw", "One Weapon Mode", OLW_SW_ONE_WEAPON_MODE_D, OLW_SW_ONE_WEAPON_MODE_V_ON, OLW_SW_ONE_WEAPON_MODE_VD_ON) \
     X("sw", "Weapon Limits", OLW_SW_WEAPON_LIMITS_D, OLW_SW_WEAPON_LIMITS_V_SAFE, OLW_SW_WEAPON_LIMITS_VD_SAFE) \
@@ -4341,6 +4376,8 @@ static const OlMapEntry kOlMap[] = {
     { OLM_SPIRITKEY_COOLDOWN, "10", "10 s" },
     { OLM_SPIRITKEY_COOLDOWN, "30", "30 s" },
     { OLM_SPIRITKEY_COOLDOWN, "60", "60 s" },
+    { OLM_ET_GHOSTS_GHOSTS_APPEAR, "0", "Story" },
+    { OLM_ET_GHOSTS_GHOSTS_APPEAR, "1", "Any Time" },
 };
 #define OL_MAP_N ((int)(sizeof kOlMap / sizeof kOlMap[0]))
 static int OlSame(const char *a, const char *b)  // case-blind, as the ini reads (GetPrivateProfileString + _stricmp)

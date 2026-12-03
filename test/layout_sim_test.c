@@ -394,7 +394,7 @@ static const Interim54 kV354[] = {
     { LP_SUBT, { "subtitles/Size", "subtitles/Colour", "subtitles/Edge", "subtitles/Box", "subtitles/Appear", "subtitles/Vanish", "+" } },
     { LP_MENUS, { "pause/Storage Chest", "pause/Save Game", "pause/Load Game", "pause/Quick Save", "pause/Quick Load", "pause/Eileen",
                   "pause/Save Banks", "interface/Menu Font", "interface/Start-Up", "+" } },  // v3.63.3 HW3633: - HUD Width (hidden)  // v3.56 MN356: "pause/Eileen" (was Eileen Outfit)  // v3.63 HW363: + HUD Width
-    { LP_SOUND, { "sound/Stereo Width", "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "display/Wide Screen" /* v3.69: was Cut-scene View, Menu Sides */, "+" }  /* v3.62 MERGE: Wide Sides */  /* v3.64 OL364: Menu Sides */ },  // v3.62 WS362: + Cut-scene Sides  // v3.61 WS361: + Cut-scene View (the Display fallback, as Renderer)  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
+    { LP_SOUND, { "sound/Stereo Width", "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "display/Wide Screen" /* v3.69: was Cut-scene View, Menu Sides */, "display/Frame Pacing" /* v3.70 P5 */, "+" }  /* v3.62 MERGE: Wide Sides */  /* v3.64 OL364: Menu Sides */ },  // v3.62 WS362: + Cut-scene Sides  // v3.61 WS361: + Cut-scene View (the Display fallback, as Renderer)  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
     { LP_EFFECTS, { "effects/Filter", "effects/Filter Strength", "effects/Cut-scene Filter", "effects/Bloom", "effects/Colour Grade",
                     "effects/Otherworld Lens", "effects/Preview", "effects/Film Grain", "effects/Depth of Field", "effects/Shadows", "+" } },  // v3.58 PV358  // v3.64 OL364: OA1-5
     { LP_DOF, { "dof/Depth of Field", "dof/Strength", "+" } },  // v3.58 PV358
@@ -430,7 +430,7 @@ static const Interim54 kV354[] = {
                         "et_monsters/Wheelchair", "et_monsters/Whitestool", "+" } },
     { LP_ET_VICTIMS, { "et_victims/Victim 01", "et_victims/Victim 04", "et_victims/Victim 10", "et_victims/Victim 12", "et_victims/Victim 13",
                        "et_victims/Victim 14", "+" } },
-    { LP_ET_GHOSTS, { "et_ghosts/Cynthia", "et_ghosts/Jasper", "et_ghosts/Andrew", "et_ghosts/Richard", "et_ghosts/Walter", "+" } },
+    { LP_ET_GHOSTS, { "et_ghosts/Ghosts Appear" /* v3.70 P4 */, "et_ghosts/Cynthia", "et_ghosts/Jasper", "et_ghosts/Andrew", "et_ghosts/Richard", "et_ghosts/Walter", "+" } },
     // v3.69: the two new folder pages (the same in both layouts)
     { LP_WIDESCREEN, { "widescreen/Cut-scene View", "widescreen/Movies", "widescreen/Menu Sides", "+" } },
     { LP_YCONTENT, { "ycontent/Your Content", "ycontent/Your Cheats", "+" } },
@@ -514,7 +514,7 @@ static void TestWeights(void)
     // v3.68 C: + Gameplay > Your Content and Log Detail (V365_LAYOUT.md "v3.68 proposal": 38 pages, 291 rows)
     for (lp = 0; lp < LP_MAX; ++lp) rows += OlRowCount(kOlPage[lp].rows, 1);
     // v3.69: + Weapon Limits x2 (W1), Display > Wide Screen (folder, Movies, Back), Gameplay > Your Content (the switch, Your Cheats, Back): 40 pages, 299 rows (the Options Layout session's v369 layout)
-    CHECK(NPP == 40 && rows == 299, "the plan: %d pages, %d rows (want 40 / 299)", NPP, rows);  // v3.66 IN366: 287 -> 288 (+ Controls > Map Shortcut)  // v3.66 MERGE: + PK366's Gameplay > About: 289
+    CHECK(NPP == 40 && rows == 301, "the plan: %d pages, %d rows (want 40 / 301: v3.70 P4 Ghosts Appear + P5 Frame Pacing)", NPP, rows);  // v3.66 IN366: 287 -> 288 (+ Controls > Map Shortcut)  // v3.66 MERGE: + PK366's Gameplay > About: 289
     CHECK(OlRowCount(kOlPage[LP_ET_MONSTERS].rows, 1) == 11 && OlRowCount(kOlPage[LP_COMBAT].rows, 1) == 8 &&
           OlRowCount(kOlPage[LP_ITEMS].rows, 1) == 8 && OlRowCount(kOlPage[LP_RANDO].rows, 1) == 10,
           "Monsters 11, Combat 8, Items 8, Randomizer 10 rows");
@@ -552,19 +552,21 @@ int main(void)
         CHECK(OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->kind == OLK_FOLDER && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->arg == LP_YCONTENT &&
               OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 7) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 7)->src == OLS_LOGDETAIL,
               "v3.68 C: StockMoves=0: the two rows after Randomizer (Blood Colour on Interface)");
-        CHECK(OLS_CHEATS == OLS_N - 1 && OLS_MOVIES == OLS_N - 2 && OLS_LOGDETAIL == OLS_N - 3 && OLS_CUSTOM == OLS_N - 4,
-              "v3.68 C / v3.69 P1, P5: the four sources are the last (Your Content, Log Detail, Movies, Your Cheats)");
+        CHECK(OLS_PACING == OLS_N - 1 && OLS_CHEATS == OLS_N - 2 && OLS_MOVIES == OLS_N - 3 && OLS_LOGDETAIL == OLS_N - 4 && OLS_CUSTOM == OLS_N - 5,
+              "v3.68 C / v3.69 P1, P5 / v3.70 P5: the five sources are the last (Your Content, Log Detail, Movies, Your Cheats, Frame Pacing)");
     }
     {   // v3.69: Gameplay > Your Content is a folder (page 39) holding the switch, Your Cheats and Back; Display > Wide Screen (page 38)
-        const OlRowDef *yc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 7), *ws = OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 5);
+        const OlRowDef *yc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 7), *ws = OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 6);  // v3.70 P5: row 6 (Frame Pacing is row 5)
         CHECK(yc && yc->kind == OLK_FOLDER && yc->arg == LP_YCONTENT && !strcmp(yc->pn, "Your Content"), "v3.69: Gameplay row 8 is the Your Content folder");
         CHECK(OlRowCount(kOlPage[LP_YCONTENT].rows, 1) == 3 && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 0)->src == OLS_CUSTOM &&
               OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 1)->src == OLS_CHEATS && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 2)->kind == OLK_BACK,
               "v3.69: Your Content: the switch, Your Cheats, Back (both layouts)");
         CHECK(OlRowCount(kOlPage[LP_YCONTENT].rows, 0) == 3 && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->kind == OLK_FOLDER,
               "v3.69: StockMoves=0: Your Content is the folder after Randomizer");
-        CHECK(ws && ws->kind == OLK_FOLDER && ws->arg == LP_WIDESCREEN && !strcmp(ws->pn, "Wide Screen") && OlRowCount(kOlPage[LP_DISPLAY].rows, 1) == 10,
-              "v3.69: Display row 6 is the Wide Screen folder (Display 10 rows)");
+        CHECK(ws && ws->kind == OLK_FOLDER && ws->arg == LP_WIDESCREEN && !strcmp(ws->pn, "Wide Screen") && OlRowCount(kOlPage[LP_DISPLAY].rows, 1) == 11,
+              "v3.69 / v3.70 P5: Display row 7 is the Wide Screen folder (Display 11 rows with Frame Pacing)");
+        CHECK(OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 5) && OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 5)->src == OLS_PACING &&
+              OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 4)->src == OLS_FPS, "v3.70 P5: Frame Pacing right under Frame Rate (StockMoves=1)");
         CHECK(OlRowCount(kOlPage[LP_WIDESCREEN].rows, 1) == 4 && OlRowCount(kOlPage[LP_WIDESCREEN].rows, 0) == 4 &&
               OlRowNth(kOlPage[LP_WIDESCREEN].rows, 1, 0)->src == OLS_CUTVIEW && OlRowNth(kOlPage[LP_WIDESCREEN].rows, 1, 1)->src == OLS_MOVIES &&
               OlRowNth(kOlPage[LP_WIDESCREEN].rows, 1, 2)->src == OLS_CUTSIDES && OlRowNth(kOlPage[LP_WIDESCREEN].rows, 1, 3)->kind == OLK_BACK,
@@ -573,7 +575,7 @@ int main(void)
               OlTopOf(LP_WIDESCREEN) == LP_DISPLAY && OlTopOf(LP_YCONTENT) == LP_GAMEPLAY && LP_WIDESCREEN % 3 != LP_DISPLAY % 3 &&
               LP_WIDESCREEN % 3 != LP_SOUND % 3 && LP_YCONTENT % 3 != LP_GAMEPLAY % 3,
               "v3.69: the parents (Wide Screen: Display, or Sound with StockMoves=0) and the slots");
-        CHECK(OlRowCount(kOlPage[LP_SOUND].rows, 1) == 9 && OlRowCount(kOlPage[LP_SOUND].rows, 0) == 8, "v3.69: Sound 9 / 8 rows (no Movies there any more)");
+        CHECK(OlRowCount(kOlPage[LP_SOUND].rows, 1) == 9 && OlRowCount(kOlPage[LP_SOUND].rows, 0) == 9, "v3.69: Sound 9 / 9 rows (no Movies there any more; v3.70 P5: + Frame Pacing with StockMoves=0)");
     }
     TestWeights();  // v3.65 RZ365A
     {   // v3.64 OL364
@@ -591,10 +593,10 @@ int main(void)
         // v3.65 RZ365A: Combat (13) 7 -> 8 (+ Unbreakable), Items (16) 6 -> 8 (+ Discard Broken, Supply Weights >), Randomizer (19)
         // 8 -> 10 (+ Item Types >, Enemy Types >, Roll Now; - Special Items), the 16 new pages 22 .. 37 (the same with StockMoves=0)
         // v3.66 PK366: Gameplay (5) 8 -> 9 (+ About, L365-8); StockMoves=0: 7 -> 8  (v3.66 MERGE: with IN366's Map Shortcut)
-        static const int kPlanN[LP_MAX] = { 10 /* v3.69: Cut-scene View, Menu Sides to Wide Screen, + the folder */, 10 /* v3.66 IN366: + Map Shortcut */, 10, 9, 11, 11 /* v3.66 PK366: 9; v3.68 C: + Your Content, Log Detail */, 8, 8, 5, 4, 5, 8, 9, 8, 3, 6, 8, 7, 7, 10, 4, 7,
-                                            10, 8, 9, 9, 5, 10, 6, 6, 9, 11, 8, 6, 6, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
-        static const int kV354N[LP_MAX] = { 11, 10, 11, 8 /* v3.69: Renderer, Wide Screen (was Renderer, Cut-scene View, Menu Sides) */, 11, 10 /* v3.66 PK366: 8; v3.68 C: + Your Content, Log Detail */, 7, 10, 4, 3, 5, 11 /* v3.66 IN366: Camera + Map Shortcut */, 6, 8, 3, 6, 8, 7, 7, 10, 4, 7,
-                                            10, 8, 9, 9, 5, 10, 6, 6, 9, 11, 8, 6, 6, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
+        static const int kPlanN[LP_MAX] = { 11 /* v3.69: Cut-scene View, Menu Sides to Wide Screen, + the folder; v3.70 P5: + Frame Pacing */, 10 /* v3.66 IN366: + Map Shortcut */, 10, 9, 11, 11 /* v3.66 PK366: 9; v3.68 C: + Your Content, Log Detail */, 8, 8, 5, 4, 5, 8, 9, 8, 3, 6, 8, 7, 7, 10, 4, 7,
+                                            10, 8, 9, 9, 5, 10, 6, 6, 9, 11, 8, 6, 7 /* v3.70 P4: + Ghosts Appear */, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
+        static const int kV354N[LP_MAX] = { 11, 10, 11, 9 /* v3.69: Renderer, Wide Screen (was Renderer, Cut-scene View, Menu Sides); v3.70 P5: + Frame Pacing */, 11, 10 /* v3.66 PK366: 8; v3.68 C: + Your Content, Log Detail */, 7, 10, 4, 3, 5, 11 /* v3.66 IN366: Camera + Map Shortcut */, 6, 8, 3, 6, 8, 7, 7, 10, 4, 7,
+                                            10, 8, 9, 9, 5, 10, 6, 6, 9, 11, 8, 6, 7 /* v3.70 P4: + Ghosts Appear */, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
         for (lp = 0; lp < LP_MAX; ++lp) {
             CHECK(OlRowCount(kOlPage[lp].rows, 1) == kPlanN[lp], "StockMoves=1: page %d has %d rows (PLAN section 5: %d)", lp,
                   OlRowCount(kOlPage[lp].rows, 1), kPlanN[lp]);

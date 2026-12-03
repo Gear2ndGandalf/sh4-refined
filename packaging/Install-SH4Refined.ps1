@@ -39,6 +39,18 @@
     never follows a junction or link: one in SH4Refined\logs\, SH4Refined\custom\, SH4Refined\diag\ (or on the way to
     any file) is left out with a warning, and what it points to is not touched.
 
+    v3.70 TOOLS: when the package holds tools.manifest.csv (and Tools\), the installer also puts SH4 Content Manager
+    (SH4Refined\Content Manager\) and SH4 Texture Studio (SH4Refined\Texture Studio\) in place. Every tool file is
+    checked (size, md5) before anything is changed, and every row of each tool's install.manifest.csv after the copy.
+    Content Manager: app\, the launcher, README.txt and install.manifest.csv are removed and copied new; runtime\ only
+    when its manifest rows changed. Texture Studio: the launcher, README.txt, app\painter, app\runtime, app\tools and
+    the other program files in app\ are replaced. NEVER touched: the Content Manager's data\ and settings.json,
+    SH4Refined\SH4 Content Manager.lnk, SH4Refined\SH4Refined.ini.cmbak, Texture Studio's app\data\. The run is refused
+    while the game, the Content Manager (127.0.0.1:8790..8810) or Texture Studio (127.0.0.1:8310..8329) runs.
+    -Uninstall removes the tools' program files (Recycle Bin), asks (default No) before removing the Content
+    Manager's data\ and settings.json and Texture Studio's app\data\, removes the Content Manager shortcut only when it
+    points to the installed launcher, and leaves SH4Refined.ini.cmbak.
+
 .PARAMETER GameDir
     The Silent Hill 4 folder (the one with SILENT HILL 4.exe). Found automatically when left out.
 .PARAMETER Update
@@ -66,10 +78,20 @@ param(
     [switch]$Uninstall,
     [switch]$NoRenderer,
     [switch]$TidyOldLayout,
+    # v3.70: leave the tools (Content Manager, Texture Studio) alone: neither installed nor uninstalled.
+    [switch]$NoTools,
+    # v3.70: only the tools (install / update, or with -Uninstall remove only them): the game files and SH4Refined's
+    # own manifest are not touched. The mod author's install script uses it; players use the plain install.
+    [switch]$ToolsOnly,
+    # TEST ONLY (hidden): the ports probed for a running Content Manager / Texture Studio (default 8790..8810 / 8310..8329).
+    [Parameter(DontShow = $true)][int[]]$TestCmPorts,
+    [Parameter(DontShow = $true)][int[]]$TestTsPorts,
     # TEST ONLY (hidden): accept this md5 for SILENT HILL 4.exe instead of GOG v7's (a fake game folder).
     [Parameter(DontShow = $true)][string]$TestExeMd5,
     # TEST ONLY (hidden): "recycle" by moving into this folder instead of the Windows Recycle Bin.
     [Parameter(DontShow = $true)][string]$TestRecycleDir,
+    # TEST ONLY (hidden): this run's aside folder is named .sh4r_old_<this> instead of using the process id (collision test).
+    [Parameter(DontShow = $true)][string]$TestAsideTag,
     # TEST ONLY (hidden, needs -TestExeMd5): answer "yes" to every question (the tests run without a console).
     [Parameter(DontShow = $true)][switch]$TestYes
 )
@@ -106,6 +128,23 @@ $DumpRels       = @('SH4Refined\custom_dump', 'SH4Refined\widescreen_dump')
 # v3.68 MERGE: the dll's diagnostic files (InterpDiag: SH4Refined_pacing.csv and the frame dumps; written only when the
 # hidden [Window] InterpDiag asks), protected and asked at -Uninstall like the dumps.
 $DiagRel        = 'SH4Refined\diag'
+# v3.70: the tools shipped with SH4 Refined. Package: Tools\<Src>\... + tools.manifest.csv (tool,path,size,md5; paths
+# relative to the tool folder, backslashes). Installed: SH4Refined\<Dir>\... ; the record of what was installed (unit
+# = a top-level program file or folder of the tool) is SH4Refined\tools.install.csv. UserPaths are the user's own
+# data inside the tool folder: never written, moved or removed except by -Uninstall after a "yes". Deep = a top-level
+# folder whose sub-folders are separate units (Texture Studio's app\: painter, runtime, tools replaced, data kept).
+# Skippable = a unit that is left alone when its install.manifest.csv rows did not change (Content Manager runtime\).
+$ToolsManifestName = 'tools.manifest.csv'
+$ToolsSrcTop       = 'Tools'
+$ToolsRecordRel    = 'SH4Refined\tools.install.csv'
+$ToolDefs = [ordered]@{
+    cm = @{ Key = 'cm'; Name = 'SH4 Content Manager'; Dir = 'Content Manager'; Src = 'Content Manager'
+            UserPaths = @('data', 'settings.json'); Deep = @(); Skippable = @('runtime'); Ports = (8790..8810) }
+    ts = @{ Key = 'ts'; Name = 'SH4 Texture Studio'; Dir = 'Texture Studio'; Src = 'Texture Studio'
+            UserPaths = @('app\data'); Deep = @('app'); Skippable = @(); Ports = (8310..8329) }
+}
+$CmLnkRel   = 'SH4Refined\SH4 Content Manager.lnk'
+$CmBakRel   = 'SH4Refined\SH4Refined.ini.cmbak'
 
 $script:PkgDir   = $PSScriptRoot
 $script:Warnings = New-Object System.Collections.ArrayList
@@ -157,12 +196,15 @@ function New-ParentDir([string]$Path) {
 function Test-Protected([string]$Rel) {
     $r = (@($Rel.ToLowerInvariant().Split('\') | ForEach-Object { $_.TrimEnd('.', ' ') } | Where-Object { $_ -ne '' }) -join '\')
     if ($r -eq 'sh4refined.ini' -or $r -eq 'sh4refined\sh4refined.ini') { return $true }
+    # v3.70: the tools' user data (Content Manager data\ + settings.json + shortcut + ini backup, Texture Studio app\data\)
     foreach ($top in 'save', 'textures', 'logs', 'sh4refined\logs', 'sh4refined\custom', 'sh4refined\custom_dump',
-                     'sh4refined\widescreen_dump', 'sh4refined\diag') {  # v3.68 MERGE: + diag
+                     'sh4refined\widescreen_dump', 'sh4refined\diag', 'sh4refined\content manager\data',
+                     'sh4refined\content manager\settings.json', 'sh4refined\sh4 content manager.lnk',
+                     'sh4refined\sh4refined.ini.cmbak', 'sh4refined\texture studio\app\data') {  # v3.68 MERGE: + diag
         if ($r -eq $top -or $r.StartsWith($top + '\')) { return $true }
     }
     $leaf = [System.IO.Path]::GetFileName($r)
-    if ($leaf -like 'sh4refined_preview_mine*' -or $leaf -like '*.ini') { return $true }
+    if ($leaf -like 'sh4refined_preview_mine*' -or $leaf -like '*.ini' -or $leaf -like '*.cmbak') { return $true }
     return $false
 }
 
@@ -432,11 +474,12 @@ function Assert-Writable {
 }
 
 # Refuses when the game's drive has less than $MinFreeMB free.
-function Assert-FreeSpace {
+function Assert-FreeSpace([long]$ToolBytes = 0) {
     $root = [System.IO.Path]::GetPathRoot($script:Game)
     if ($root -notmatch '^[A-Za-z]:\\$') { Write-Warn "free space not checked ($root is not a drive letter)"; return }
     $free = (New-Object System.IO.DriveInfo($root)).AvailableFreeSpace / 1MB
-    if ($free -lt $MinFreeMB) { throw ("Only {0:N0} MB are free on {1}; the installer needs {2} MB. Nothing changed." -f $free, $root, $MinFreeMB) }
+    $need = $MinFreeMB + [long][Math]::Ceiling(2 * $ToolBytes / 1MB)         # v3.70: a tool update holds the old and the new copy
+    if ($free -lt $need) { throw ("Only {0:N0} MB are free on {1}; the installer needs {2} MB. Nothing changed." -f $free, $root, $need) }
 }
 
 # Finds Playable Eileen and warns when its plugin is older than v1.26.1 (it then reads only the root ini).
@@ -848,9 +891,587 @@ function Assert-NoLinkedTargets($Plan) {
     }
 }
 
+# ---------------------------------------------------------------------------------------------------------------
+# v3.70: the tools (SH4 Content Manager, SH4 Texture Studio)
+# ---------------------------------------------------------------------------------------------------------------
+
+# True for a path inside a tool folder that is the user's own data (never part of a package, never replaced).
+function Test-ToolUserPath([string]$Tool, [string]$Rel) {
+    $r = (@($Rel.ToLowerInvariant().Split('\') | ForEach-Object { $_.TrimEnd('.', ' ') } | Where-Object { $_ -ne '' }) -join '\')
+    foreach ($u in $ToolDefs[$Tool].UserPaths) {
+        if ($r -eq $u -or $r.StartsWith($u + '\')) { return $true }
+    }
+    return $false
+}
+
+# Why a tool-relative path may not be used ('' = it may): same character and segment rules as the game-relative paths
+# (no '~' 8.3 aliases, no '..', no empty / dot / space-ended part), and never the tool's own user data.
+function Get-ToolRelError([string]$Tool, [string]$Rel) {
+    if ([string]::IsNullOrEmpty($Rel)) { return 'empty path' }
+    if ($Rel.IndexOfAny([char[]]'/:~*?"<>|') -ge 0 -or $Rel -match '[\x00-\x1F]') { return 'a character a tool path never has' }
+    if ($Rel.StartsWith('\')) { return 'an absolute path' }
+    foreach ($seg in $Rel.Split('\')) {
+        if ($seg -eq '' -or $seg -eq '.' -or $seg -eq '..' -or $seg.Trim() -ne $seg -or $seg.EndsWith('.') -or $seg.StartsWith('.sh4r_')) {
+            return "a bad path part '$seg'"
+        }
+    }
+    if (Test-ToolUserPath $Tool $Rel) { return 'the user''s own data (never part of a package)' }
+    return ''
+}
+
+# v3.70 Codex PK370-002: why a unit named in tools.install.csv could not have been written by this installer ('' = it could):
+# a unit is a top-level file / folder of the tool, or (Deep folders) a sub-folder / file of one; never a Deep folder
+# itself, and never a path that equals or contains the tool's user data (Texture Studio's app\data lies inside app).
+function Get-ToolUnitShapeError([string]$Tool, [string]$Unit) {
+    $def = $ToolDefs[$Tool]
+    $low = $Unit.ToLowerInvariant()
+    $segs = $low.Split('\')
+    if ($segs.Count -eq 1) {
+        if ($def.Deep -contains $low) { return 'a whole folder that holds the tool''s user data' }
+    } elseif ($segs.Count -eq 2) {
+        if ($def.Deep -notcontains $segs[0]) { return 'not a unit this installer installs' }
+    } else { return 'not a unit this installer installs' }
+    foreach ($u in $def.UserPaths) {
+        if ($low -eq $u -or $u.StartsWith($low + '\') -or $low.StartsWith($u + '\')) { return 'the tool''s user data or a folder that holds it' }
+    }
+    return ''
+}
+
+# The unit a tool file belongs to: a top-level file, a top-level folder, or (Deep folders) a sub-folder / file of it.
+function Get-ToolUnitKey($Def, [string]$Rel) {
+    $segs = $Rel.Split('\')
+    if ($segs.Count -eq 1) { return $Rel }
+    if ($Def.Deep -contains $segs[0].ToLowerInvariant()) {
+        if ($segs.Count -eq 2) { return $Rel }
+        return ($segs[0] + '\' + $segs[1])
+    }
+    return $segs[0]
+}
+
+# Reads a tool's install.manifest.csv ("rel path,bytes,md5", no header, '/' or '\'); returns @{ rel(lower, '\') = @(rel, bytes, md5) }.
+function Read-ToolInstallRows([string]$Path) {
+    $h = @{}
+    foreach ($l in [System.IO.File]::ReadAllLines($Path)) {
+        $line = $l.Trim()
+        if ($line -eq '' -or $line.StartsWith('#')) { continue }
+        $i2 = $line.LastIndexOf(',')
+        $i1 = $line.LastIndexOf(',', [Math]::Max($i2 - 1, 0))
+        if ($i1 -le 0 -or $i2 -le $i1) { throw "$Path has a line that is not 'path,bytes,md5': $line" }
+        $rel = $line.Substring(0, $i1)
+        if ($rel.Length -ge 2 -and $rel.StartsWith('"') -and $rel.EndsWith('"')) { $rel = $rel.Substring(1, $rel.Length - 2).Replace('""', '"') }
+        $rel = $rel.Replace('/', '\')
+        $bytes = $line.Substring($i1 + 1, $i2 - $i1 - 1)
+        $md5 = $line.Substring($i2 + 1).Trim().ToUpperInvariant()
+        if ($bytes -notmatch '^\d+$' -or $md5 -notmatch '^[0-9A-F]{32}$') { throw "$Path has a bad line: $line" }
+        $h[$rel.ToLowerInvariant()] = @($rel, [long]$bytes, $md5)
+    }
+    return $h
+}
+
+# Reads tools.manifest.csv and checks every tool file of the package (path rules, size, md5) and each tool's
+# install.manifest.csv against the files it lists, before anything is changed. Returns one object per tool in the
+# package: Def, Version, Files (Rel, Src, Size, Md5), Units (Key, IsDir, Files, Skip).
+function Read-ToolsPackage {
+    $mf = [System.IO.Path]::Combine($script:PkgDir, $ToolsManifestName)
+    if (-not [System.IO.File]::Exists($mf)) { return @() }
+    if ($NoTools) { Write-Info 'Tools: skipped (-NoTools).'; return @() }
+    $csv = Read-CommentedCsv $mf
+    $files = @{}
+    foreach ($k in $ToolDefs.Keys) { $files[$k] = New-Object System.Collections.ArrayList }
+    $seen = @{}
+    foreach ($r in $csv.Rows) {
+        $cols = @($r.PSObject.Properties | ForEach-Object { $_.Name })
+        if (@('tool', 'path', 'size', 'md5' | Where-Object { $cols -notcontains $_ }).Count) {
+            throw 'the package is damaged: download the zip again. Nothing changed. (tools.manifest.csv has no tool,path,size,md5 columns)'
+        }
+        $k = ([string]$r.tool).ToLowerInvariant()
+        if (-not $ToolDefs.Contains($k)) { throw "the package is damaged: download the zip again. Nothing changed. (tools.manifest.csv: unknown tool '$($r.tool)')" }
+        $why = Get-ToolRelError $k ([string]$r.path)
+        if ($why) { throw "the package is damaged: download the zip again. Nothing changed. (tools.manifest.csv: '$($r.path)': $why)" }
+        if (([string]$r.md5) -notmatch '^[0-9A-Fa-f]{32}$' -or ([string]$r.size) -notmatch '^\d+$') {
+            throw "the package is damaged: download the zip again. Nothing changed. (tools.manifest.csv: bad size or md5 for '$($r.path)')"
+        }
+        $id = $k + '|' + ([string]$r.path).ToLowerInvariant()
+        if ($seen.ContainsKey($id)) { throw "the package is damaged: download the zip again. Nothing changed. (tools.manifest.csv lists '$($r.path)' twice)" }
+        $seen[$id] = $true
+        $src = [System.IO.Path]::Combine([System.IO.Path]::Combine([System.IO.Path]::Combine($script:PkgDir, $ToolsSrcTop), $ToolDefs[$k].Src), [string]$r.path)
+        if (-not [System.IO.File]::Exists($src)) { throw "the package is incomplete: Tools\$($ToolDefs[$k].Src)\$($r.path) is missing. Unpack the whole zip again. Nothing changed." }
+        $len = (New-Object System.IO.FileInfo($src)).Length
+        $md5 = Get-Md5 $src
+        if ($len -ne [long]$r.size -or $md5 -ne ([string]$r.md5).ToUpperInvariant()) {
+            throw "the package is damaged: download the zip again. Nothing changed. (Tools\$($ToolDefs[$k].Src)\$($r.path): md5 $md5, size $len; expected $($r.md5), $($r.size))"
+        }
+        [void]$files[$k].Add([pscustomobject]@{ Rel = [string]$r.path; Src = $src; Size = $len; Md5 = $md5 })
+    }
+    $tools = New-Object System.Collections.ArrayList
+    foreach ($k in $ToolDefs.Keys) {
+        if ($files[$k].Count -eq 0) { continue }
+        $def = $ToolDefs[$k]
+        # the tool's own install.manifest.csv must list exactly the other files of the package, with their size and md5
+        $imf = @($files[$k] | Where-Object { $_.Rel.ToLowerInvariant() -eq 'install.manifest.csv' })
+        if ($imf.Count -ne 1) { throw "the package is damaged: download the zip again. Nothing changed. (Tools\$($def.Src)\install.manifest.csv is missing)" }
+        $rows = Read-ToolInstallRows $imf[0].Src
+        $others = @($files[$k] | Where-Object { $_.Rel.ToLowerInvariant() -ne 'install.manifest.csv' })
+        foreach ($f in $others) {
+            $row = $rows[$f.Rel.ToLowerInvariant()]
+            if (-not $row -or $row[1] -ne $f.Size -or $row[2] -ne $f.Md5) {
+                throw "the package is damaged: download the zip again. Nothing changed. (Tools\$($def.Src)\install.manifest.csv does not list $($f.Rel) with its size and md5)"
+            }
+        }
+        if ($rows.Count -ne $others.Count) { throw "the package is damaged: download the zip again. Nothing changed. (Tools\$($def.Src)\install.manifest.csv lists $($rows.Count) file(s), the package holds $($others.Count))" }
+        $ver = '?'
+        if ($csv.Meta.ContainsKey("${k}_version")) { $ver = $csv.Meta["${k}_version"] }
+        $units = [ordered]@{}
+        foreach ($f in $files[$k]) {
+            $u = Get-ToolUnitKey $def $f.Rel
+            if (-not $units.Contains($u)) { $units[$u] = [pscustomobject]@{ Key = $u; IsDir = $false; Files = (New-Object System.Collections.ArrayList); Skip = $false } }
+            if ($f.Rel.Length -gt $u.Length) { $units[$u].IsDir = $true }
+            [void]$units[$u].Files.Add($f)
+        }
+        [void]$tools.Add([pscustomobject]@{ Key = $k; Def = $def; Version = $ver; Files = $files[$k]; Units = @($units.Values) })
+    }
+    if ($tools.Count -eq 0) { throw 'the package is damaged: download the zip again. Nothing changed. (tools.manifest.csv lists no files)' }
+    Write-Info ("Tools: {0} file(s) of {1} tool(s) checked (size, md5)." -f (@($tools | ForEach-Object { $_.Files.Count } | Measure-Object -Sum).Sum), $tools.Count)
+    return $tools.ToArray()
+}
+
+# The first junction or link inside a folder tree ('' = none); the folder itself included.
+function Find-LinkInTree([string]$Dir) {
+    $stack = New-Object System.Collections.Stack
+    $stack.Push((New-Object System.IO.DirectoryInfo($Dir)))
+    while ($stack.Count -gt 0) {
+        $di = $stack.Pop()
+        if (($di.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { return $di.FullName }
+        foreach ($e in $di.GetFileSystemInfos()) {
+            if (($e.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { return $e.FullName }
+            if ($e -is [System.IO.DirectoryInfo]) { $stack.Push($e) }
+        }
+    }
+    return ''
+}
+
+# Deletes a file or a folder tree, read-only files included (the caller has checked that no link is inside).
+function Remove-TreeForce([string]$Path) {
+    if ([System.IO.Directory]::Exists($Path)) {
+        foreach ($f in [System.IO.Directory]::GetFiles($Path, '*', [System.IO.SearchOption]::AllDirectories)) {
+            [System.IO.File]::SetAttributes($f, [System.IO.FileAttributes]::Normal)
+        }
+        [System.IO.Directory]::Delete($Path, $true)
+    } elseif ([System.IO.File]::Exists($Path)) {
+        [System.IO.File]::SetAttributes($Path, [System.IO.FileAttributes]::Normal)
+        [System.IO.File]::Delete($Path)
+    }
+}
+
+# True when the installed unit equals the package's: every file of it present with its md5, and nothing else inside.
+function Test-UnitUnchanged($Tool, $Unit) {
+    $dir = Get-GamePath "$OwnDirName\$($Tool.Def.Dir)"
+    $imf = [System.IO.Path]::Combine($dir, 'install.manifest.csv')
+    if (-not [System.IO.File]::Exists($imf)) { return $false }
+    try { $old = Read-ToolInstallRows $imf } catch { return $false }
+    foreach ($f in $Unit.Files) {                     # the installed manifest's rows for this unit equal the package's rows
+        $row = $old[$f.Rel.ToLowerInvariant()]
+        if (-not $row -or $row[1] -ne $f.Size -or $row[2] -ne $f.Md5) { return $false }
+        if ((Get-Md5 ([System.IO.Path]::Combine($dir, $f.Rel))) -ne $f.Md5) { return $false }
+    }
+    $prefix = ($Unit.Key + '\').ToLowerInvariant()
+    foreach ($k in $old.Keys) { if ($k.StartsWith($prefix) -and -not ($Unit.Files | Where-Object { $_.Rel.ToLowerInvariant() -eq $k })) { return $false } }
+    $ud = [System.IO.Path]::Combine($dir, $Unit.Key)
+    if (-not [System.IO.Directory]::Exists($ud)) { return $false }
+    return (@([System.IO.Directory]::GetFiles($ud, '*', [System.IO.SearchOption]::AllDirectories)).Count -eq $Unit.Files.Count)
+}
+
+# Works out what the install does with each tool unit (read only), refuses a link on the way, prints the plan.
+function Get-ToolsPlan($Tools) {
+    foreach ($t in $Tools) {
+        $dir = Get-GamePath "$OwnDirName\$($t.Def.Dir)"
+        $lk = Get-LinkOnPath $dir
+        if ($lk) { throw "$($t.Def.Dir) is behind a junction or link ($lk). The installer never writes through one. Nothing changed." }
+        $installed = '(not installed)'
+        $rec = @(Read-ToolsRecord | Where-Object { $_.tool -eq $t.Key })
+        if ($rec.Count) { $installed = "installed: $($rec[0].version)" }
+        Write-Info ("Tool: {0} {1} -> SH4Refined\{2}\ ({3}; user data kept)" -f $t.Def.Name, $t.Version, $t.Def.Dir, $installed)
+        foreach ($u in $t.Units) {
+            $ud = [System.IO.Path]::Combine($dir, $u.Key)
+            $lk = Get-LinkOnPath $ud       # v3.70 Codex PK370-001: every part from the game folder to the unit, not just the tool folder
+            if ($lk) { throw "$($t.Def.Dir)\$($u.Key) is behind a junction or link ($lk). The installer never writes through one. Nothing changed." }
+            if ([System.IO.Directory]::Exists($ud)) {
+                $l2 = Find-LinkInTree $ud
+                if ($l2) { throw "$l2 is a junction or link inside an installed tool: it is not followed and not replaced. Nothing changed." }
+            } elseif ([System.IO.File]::Exists($ud) -and (([System.IO.File]::GetAttributes($ud) -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)) {
+                throw "$ud is a link. Nothing changed."
+            }
+            if ($t.Def.Skippable -contains $u.Key.ToLowerInvariant() -and (Test-UnitUnchanged $t $u)) { $u.Skip = $true }
+            if ($u.Skip) { Write-Info ("  same     {0}\{1} (its manifest rows did not change)" -f $t.Def.Dir, $u.Key) }
+            else {
+                $verb = 'copy   '
+                if ([System.IO.File]::Exists($ud) -or [System.IO.Directory]::Exists($ud)) { $verb = 'replace' }
+                Write-Info ("  {0}  {1}\{2} ({3} file(s))" -f $verb, $t.Def.Dir, $u.Key, $u.Files.Count)
+            }
+        }
+    }
+}
+
+# 0 when nothing answers GET /api/state with a JSON object on these ports of this PC; else the first port that does.
+function Test-ToolAnswering([int[]]$Ports, [string]$Key = '') {
+    foreach ($p in $Ports) {
+        $resp = $null
+        $rd = $null
+        try {
+            $req = [System.Net.HttpWebRequest]::Create("http://127.0.0.1:$p/api/state")
+            $req.Method = 'GET'
+            $req.Proxy = $null
+            $req.Timeout = 2000
+            $req.ReadWriteTimeout = 2000
+            $req.KeepAlive = $false
+            $resp = $req.GetResponse()
+            $rd = New-Object System.IO.StreamReader($resp.GetResponseStream())
+            $body = $rd.ReadToEnd().TrimStart()
+            if ($body.StartsWith('{')) {
+                # v3.70 Codex PK370-006: only a tool's own /api/state counts (CM: app.version; TS: version + instance), not any JSON
+                $j = $null
+                try { $j = $body | ConvertFrom-Json } catch { $j = $null }
+                if ($j) {
+                    $names = @($j.PSObject.Properties | ForEach-Object { $_.Name })
+                    $isCm = ($names -contains 'app') -and $j.app -and (@($j.app.PSObject.Properties | ForEach-Object { $_.Name }) -contains 'version')
+                    $isTs = ($names -contains 'version') -and ($names -contains 'instance')
+                    if (($Key -eq 'cm' -and $isCm) -or ($Key -eq 'ts' -and $isTs) -or (-not $Key -and ($isCm -or $isTs))) { return $p }
+                }
+            }
+        } catch { } finally {
+            if ($rd) { $rd.Dispose() }
+            if ($resp) { $resp.Close() }
+        }
+    }
+    return 0
+}
+
+# Refuses (nothing changed) while one of these tools runs: the Content Manager (8790..8810) or Texture Studio (8310..8329).
+function Assert-ToolsClosed([string[]]$Keys) {
+    foreach ($k in $Keys) {
+        $def = $ToolDefs[$k]
+        $ports = [int[]]$def.Ports
+        if ($k -eq 'cm' -and $TestCmPorts) { $ports = $TestCmPorts }
+        if ($k -eq 'ts' -and $TestTsPorts) { $ports = $TestTsPorts }
+        $p = Test-ToolAnswering $ports $k
+        if ($p) {
+            throw ("$($def.Name) is running (it answers on 127.0.0.1:$p): close it (its console window) first. Nothing changed.")
+        }
+    }
+}
+
+# v3.71 Codex PK370-002 (pass 2): the unit names this installer can generate for a tool = the units of the tool's files in
+# this package's tools.manifest.csv, of the installed tool's own install.manifest.csv, and install.manifest.csv itself
+# (the same Get-ToolUnitKey the install uses). Used by -Uninstall: a recorded unit outside this set is refused.
+function Get-ToolKnownUnits([string]$Key) {
+    $def = $ToolDefs[$Key]
+    $set = @{ 'install.manifest.csv' = $true }
+    $mf = [System.IO.Path]::Combine($script:PkgDir, $ToolsManifestName)
+    if ([System.IO.File]::Exists($mf)) {
+        foreach ($r in (Read-CommentedCsv $mf).Rows) {
+            if (([string]$r.tool).ToLowerInvariant() -ne $Key) { continue }
+            $rel = ([string]$r.path).Replace('/', '\')
+            if ($rel) { $set[(Get-ToolUnitKey $def $rel).ToLowerInvariant()] = $true }
+        }
+    }
+    $imf = [System.IO.Path]::Combine((Get-GamePath "$OwnDirName\$($def.Dir)"), 'install.manifest.csv')
+    if ([System.IO.File]::Exists($imf)) {
+        foreach ($k in (Read-ToolInstallRows $imf).Keys) { $set[(Get-ToolUnitKey $def $k).ToLowerInvariant()] = $true }
+    }
+    return $set
+}
+
+# SH4Refined\tools.install.csv: tool,version,unit,time of every tool unit this installer put in place. Rows are checked.
+# -ForUninstall: every unit must also be one this installer can generate for that tool (Get-ToolKnownUnits), else it throws.
+function Read-ToolsRecord([switch]$ForUninstall) {
+    $p = Get-GamePath $ToolsRecordRel
+    if (-not [System.IO.File]::Exists($p)) { return @() }
+    $rows = @((Read-CommentedCsv $p).Rows)
+    $known = @{}
+    foreach ($r in $rows) {
+        $cols = @($r.PSObject.Properties | ForEach-Object { $_.Name })
+        if (@('tool', 'version', 'unit', 'time' | Where-Object { $cols -notcontains $_ }).Count) { throw "SH4Refined\tools.install.csv has no tool,version,unit,time columns. Nothing changed." }
+        $k = ([string]$r.tool).ToLowerInvariant()
+        if (-not $ToolDefs.Contains($k)) { throw "SH4Refined\tools.install.csv: unknown tool '$($r.tool)'. Nothing changed." }
+        $why = Get-ToolRelError $k ([string]$r.unit)
+        if ($why) { throw "SH4Refined\tools.install.csv: '$($r.unit)': $why. Nothing changed." }
+        $why = Get-ToolUnitShapeError $k ([string]$r.unit)      # v3.70 Codex PK370-002
+        if ($why) { throw "SH4Refined\tools.install.csv: '$($r.unit)': $why. Nothing changed." }
+        if ($ForUninstall) {
+            if (-not $known.ContainsKey($k)) { $known[$k] = Get-ToolKnownUnits $k }
+            if (-not $known[$k].ContainsKey(([string]$r.unit).ToLowerInvariant())) {
+                throw "SH4Refined\tools.install.csv: '$($r.unit)' is not a unit this installer installs for $($ToolDefs[$k].Name): the tool is not uninstalled. Nothing changed."
+            }
+        }
+    }
+    return $rows
+}
+
+# Verifies every row of the installed tool's install.manifest.csv on disk (present, bytes, md5); '' = all fine.
+function Test-ToolInstalled($Tool) {
+    $dir = Get-GamePath "$OwnDirName\$($Tool.Def.Dir)"
+    $imf = [System.IO.Path]::Combine($dir, 'install.manifest.csv')
+    if (-not [System.IO.File]::Exists($imf)) { return 'install.manifest.csv is missing after the copy' }
+    $rows = Read-ToolInstallRows $imf
+    foreach ($k in $rows.Keys) {
+        $row = $rows[$k]
+        $p = [System.IO.Path]::Combine($dir, $row[0])
+        if (-not [System.IO.File]::Exists($p)) { return "$($row[0]) is missing" }
+        if ((New-Object System.IO.FileInfo($p)).Length -ne $row[1]) { return "$($row[0]) has the wrong size" }
+        if ((Get-Md5 $p) -ne $row[2]) { return "$($row[0]) reads back with the wrong md5" }
+    }
+    return ''
+}
+
+# Writes SH4Refined\tools.install.csv (this run's tools over the earlier rows of other tools), read back; the old
+# record is kept in $script:ToolRecordSaved for the rollback.
+function Write-ToolsRecord($Tools) {
+    $p = Get-GamePath $ToolsRecordRel
+    $time = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+    $mine = @($Tools | ForEach-Object { $_.Key })
+    $rows = New-Object System.Collections.ArrayList
+    foreach ($o in @(Read-ToolsRecord)) { if ($mine -notcontains ([string]$o.tool).ToLowerInvariant()) { [void]$rows.Add($o) } }
+    foreach ($t in $Tools) {
+        foreach ($u in $t.Units) {
+            [void]$rows.Add([pscustomobject]@{ tool = $t.Key; version = $t.Version; unit = $u.Key; time = $time })
+        }
+    }
+    $text = "# SH4 Refined tools install record (written by Install-SH4Refined.ps1; -Uninstall reads it).`r`n" +
+            (($rows | ConvertTo-Csv -NoTypeInformation) -join "`r`n") + "`r`n"
+    $tmp = "$p.tmp$PID"
+    try {
+        [System.IO.File]::WriteAllText($tmp, $text, [System.Text.Encoding]::ASCII)
+        if ([System.IO.File]::Exists($p)) { [System.IO.File]::Replace($tmp, $p, [NullString]::Value) } else { [System.IO.File]::Move($tmp, $p) }
+        if ([System.IO.File]::ReadAllText($p, [System.Text.Encoding]::ASCII) -cne $text) { throw 'tools.install.csv reads back wrong' }
+        [void](Read-ToolsRecord)
+    } finally {
+        if ([System.IO.File]::Exists($tmp)) { try { [System.IO.File]::Delete($tmp) } catch { } }
+    }
+}
+
+# Puts the tools in place: per unit the old one is moved aside and the new one copied and read back; then every row of
+# each tool's install.manifest.csv is verified; the record is written. Any failure throws (Undo-Tools puts it all back).
+function Install-Tools($Tools) {
+    $script:ToolUndo = New-Object System.Collections.ArrayList
+    $script:ToolAsides = New-Object System.Collections.ArrayList
+    $script:ToolAsideKeep = @{}
+    $rp = Get-GamePath $ToolsRecordRel
+    $script:ToolRecordHad = [System.IO.File]::Exists($rp)
+    $script:ToolRecordSaved = ''
+    if ($script:ToolRecordHad) {                      # the earlier record, for the rollback
+        $script:ToolRecordSaved = "$rp.before$PID"
+        [System.IO.File]::Copy($rp, $script:ToolRecordSaved, $true)
+    }
+    foreach ($t in $Tools) {
+        $dir = Get-GamePath "$OwnDirName\$($t.Def.Dir)"
+        $created = -not [System.IO.Directory]::Exists($dir)
+        [void][System.IO.Directory]::CreateDirectory($dir)
+        # v3.70 Codex PK370-003: a fresh aside folder made by this run; one that exists already (an interrupted earlier run's
+        # only saved copy) is never reused, moved into or removed
+        $atag = "$PID"; if ($TestAsideTag) { $atag = $TestAsideTag }
+        $aside = ''
+        for ($ai = 0; $ai -lt 1000 -and -not $aside; $ai++) {
+            $sfx = ''; if ($ai) { $sfx = "_$ai" }
+            $cand = [System.IO.Path]::Combine($dir, ".sh4r_old_$atag$sfx")
+            if (-not [System.IO.Directory]::Exists($cand) -and -not [System.IO.File]::Exists($cand)) { $aside = $cand }
+        }
+        if (-not $aside) { throw "$($t.Def.Dir): no free aside folder name. Nothing changed." }
+        [void][System.IO.Directory]::CreateDirectory($aside)
+        [void]$script:ToolAsides.Add($aside)
+        if ($created) { [void]$script:ToolUndo.Add(@{ Dst = $dir; Aside = ''; Kind = 'dir' }) }
+        $n = 0
+        foreach ($u in $t.Units) {
+            if ($u.Skip) { continue }
+            $dst = [System.IO.Path]::Combine($dir, $u.Key)
+            $lk = Get-LinkOnPath $dst       # v3.70 Codex PK370-001: re-checked right before the move / copy
+            if ($lk) { throw "$($t.Def.Dir)\$($u.Key) is behind a junction or link ($lk). Nothing written." }
+            $entry = @{ Dst = $dst; Aside = ''; Kind = 'unit'; Own = $false; Root = $aside }     # Own: Dst holds only this run's copies
+            [void]$script:ToolUndo.Add($entry)
+            if ([System.IO.Directory]::Exists($dst) -or [System.IO.File]::Exists($dst)) {
+                $a = [System.IO.Path]::Combine($aside, $u.Key)
+                New-ParentDir $a
+                if ([System.IO.Directory]::Exists($dst)) { [System.IO.Directory]::Move($dst, $a) } else { [System.IO.File]::Move($dst, $a) }
+                $entry.Aside = $a
+            }
+            $entry.Own = $true
+            foreach ($f in $u.Files) {
+                $d = [System.IO.Path]::Combine($dir, $f.Rel)
+                New-ParentDir $d
+                [System.IO.File]::Copy($f.Src, $d, $false)
+                if ((Get-Md5 $d) -ne $f.Md5) { throw "$($t.Def.Dir)\$($f.Rel) reads back wrong" }
+                $n++
+            }
+        }
+        $bad = Test-ToolInstalled $t
+        if ($bad) { throw "$($t.Def.Name): $bad" }
+        Write-Info ("Installed {0} {1}: {2} file(s) written and read back; install.manifest.csv verified row by row." -f $t.Def.Name, $t.Version, $n)
+    }
+    Write-ToolsRecord $Tools
+    foreach ($a in $script:ToolAsides) {                 # done: the old copies are no longer needed
+        try { Remove-TreeForce $a } catch { Write-Warn "could not remove the old copy $a ($($_.Exception.Message)): delete it by hand" }
+    }
+}
+
+# Undoes Install-Tools: the new units are removed, the old ones moved back, the record put back.
+function Undo-Tools {
+    if (-not (Get-Variable -Name ToolUndo -Scope Script -ErrorAction SilentlyContinue)) { return }
+    for ($i = $script:ToolUndo.Count - 1; $i -ge 0; $i--) {
+        $e = $script:ToolUndo[$i]
+        try {
+            if ($e.Kind -eq 'dir') {
+                if ([System.IO.Directory]::Exists($e.Dst) -and @([System.IO.Directory]::GetFileSystemEntries($e.Dst)).Count -eq 0) { [System.IO.Directory]::Delete($e.Dst, $false) }
+                continue
+            }
+            if (-not $e.Own) { continue }                  # the move aside failed: the old unit is still in place
+            Remove-TreeForce $e.Dst
+            if ($e.Aside -and ([System.IO.Directory]::Exists($e.Aside) -or [System.IO.File]::Exists($e.Aside))) {
+                New-ParentDir $e.Dst
+                if ([System.IO.Directory]::Exists($e.Aside)) { [System.IO.Directory]::Move($e.Aside, $e.Dst) } else { [System.IO.File]::Move($e.Aside, $e.Dst) }
+            }
+            Write-Info "  rolled back: $($e.Dst)"
+        } catch {
+            Write-Warn "rollback of $($e.Dst) failed: $($_.Exception.Message)"
+            if ($e.Root) { $script:ToolAsideKeep[$e.Root] = $true }       # v3.70 Codex PK370-003: the saved old copy stays
+        }
+    }
+    foreach ($a in $script:ToolAsides) {
+        if ($script:ToolAsideKeep.ContainsKey($a)) { Write-Warn "kept the saved old copy $a (a rollback step failed: restore from it by hand)"; continue }
+        try { Remove-TreeForce $a } catch { }
+    }
+    $p = Get-GamePath $ToolsRecordRel
+    try {
+        if ($script:ToolRecordHad -and $script:ToolRecordSaved) { [System.IO.File]::Copy($script:ToolRecordSaved, $p, $true) }
+        elseif (-not $script:ToolRecordHad -and [System.IO.File]::Exists($p)) { [System.IO.File]::Delete($p) }
+    } catch { Write-Warn "rollback of tools.install.csv failed: $($_.Exception.Message)" }
+}
+
+# Sends a folder tree to the Recycle Bin (or, in a test, moves it into -TestRecycleDir). Refused unless it is inside the
+# game folder with no link on the way or inside it.
+function Remove-DirToRecycleBin([string]$Path) {
+    Assert-InGame $Path
+    $l = Find-LinkInTree $Path
+    if ($l) { throw "refused: $l is a junction or link inside $Path (not followed)" }
+    if ($TestRecycleDir) {
+        $rel = $Path.Substring($script:Game.Length).TrimStart('\')
+        $dst = [System.IO.Path]::Combine($TestRecycleDir, "$script:Stamp\$rel")
+        New-ParentDir $dst
+        [System.IO.Directory]::Move($Path, $dst)
+        return
+    }
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($Path, 'OnlyErrorDialogs', 'SendToRecycleBin')
+}
+
+# The target of a .lnk ('' when it cannot be read: not a real shortcut).
+function Get-ShortcutTarget([string]$Path) {
+    try {
+        $sh = New-Object -ComObject WScript.Shell
+        return [string]$sh.CreateShortcut($Path).TargetPath
+    } catch { return '' }
+}
+
+# Uninstall of the tools recorded in SH4Refined\tools.install.csv: program units to the Recycle Bin; the shortcut only
+# when it points to the installed launcher; the user's data (Content Manager data\ + settings.json, Texture Studio
+# app\data\) only after a "yes" (default No); SH4Refined.ini.cmbak never.
+function Invoke-ToolsUninstall($Record) {
+    $failedRows = New-Object System.Collections.ArrayList     # v3.70 Codex PK370-005: rows of units that are still installed
+    foreach ($k in $ToolDefs.Keys) {
+        $def = $ToolDefs[$k]
+        $units = @($Record | Where-Object { ([string]$_.tool).ToLowerInvariant() -eq $k })
+        if ($units.Count -eq 0) { continue }
+        $dir = Get-GamePath "$OwnDirName\$($def.Dir)"
+        foreach ($u in $units) {
+            $p = [System.IO.Path]::Combine($dir, [string]$u.unit)
+            try {
+                if ([System.IO.Directory]::Exists($p)) { Remove-DirToRecycleBin $p }
+                elseif ([System.IO.File]::Exists($p)) { Remove-ToRecycleBin $p }
+            } catch {
+                Write-Warn "could not remove $($def.Dir)\$($u.unit): $($_.Exception.Message)"
+                [void]$failedRows.Add($u)
+            }
+        }
+        # the user's own data: asked, default No
+        foreach ($ud in $def.UserPaths) {
+            $p = [System.IO.Path]::Combine($dir, $ud)
+            if ([System.IO.Directory]::Exists($p)) {
+                $n = @(Get-FilesNoLinks $p).Count
+                if (Read-YesNo ("Remove {0}'s data ({1}\{2}\, {3} file(s)) to the Recycle Bin?" -f $def.Name, $def.Dir, $ud, $n)) {
+                    try { Remove-DirToRecycleBin $p } catch { Write-Warn "could not remove $p : $($_.Exception.Message)" }
+                } else { Write-Info "  kept $($def.Dir)\$ud" }
+            } elseif ([System.IO.File]::Exists($p)) {
+                if (Read-YesNo ("Remove {0}'s {1} to the Recycle Bin?" -f $def.Name, $ud)) {
+                    try { Remove-ToRecycleBin $p } catch { Write-Warn "could not remove $p : $($_.Exception.Message)" }
+                } else { Write-Info "  kept $($def.Dir)\$ud" }
+            }
+        }
+        if ($k -eq 'cm') {
+            $lnk = Get-GamePath $CmLnkRel
+            if ([System.IO.File]::Exists($lnk)) {
+                $tg = Get-ShortcutTarget $lnk
+                $launcher = [System.IO.Path]::Combine($dir, 'Start SH4 Content Manager.cmd')
+                if ($tg -and [string]::Equals($tg, $launcher, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    try { Remove-ToRecycleBin $lnk } catch { Write-Warn "could not remove $lnk : $($_.Exception.Message)" }
+                } else { Write-Info '  kept     SH4 Content Manager.lnk (it does not point to the installed launcher: not ours, left as it is)' }
+            }
+            if ([System.IO.File]::Exists((Get-GamePath $CmBakRel))) { Write-Info '  kept     SH4Refined.ini.cmbak (your settings backup: never touched)' }
+        }
+    }
+    $left = @()
+    foreach ($k in $ToolDefs.Keys) { $left += @("$OwnDirName\$($ToolDefs[$k].Dir)\app", "$OwnDirName\$($ToolDefs[$k].Dir)") }
+    Remove-EmptyDirs $left
+    $rp = Get-GamePath $ToolsRecordRel
+    if ($failedRows.Count -gt 0) {
+        # v3.70 Codex PK370-005: the record keeps the units that could not be removed, so a later -Uninstall can retry them
+        $text = "# SH4 Refined tools install record (written by Install-SH4Refined.ps1; -Uninstall reads it).`r`n" +
+                (($failedRows | ForEach-Object { [pscustomobject]@{ tool = $_.tool; version = $_.version; unit = $_.unit; time = $_.time } } | ConvertTo-Csv -NoTypeInformation) -join "`r`n") + "`r`n"
+        [System.IO.File]::WriteAllText($rp, $text, [System.Text.Encoding]::ASCII)
+        Write-Warn ("{0} tool unit(s) could not be removed and stay listed in SH4Refined\tools.install.csv: close what uses them and run -Uninstall again." -f $failedRows.Count)
+    } elseif ([System.IO.File]::Exists($rp)) { Remove-ToRecycleBin $rp }
+}
+
+# -ToolsOnly: install / update just the tools (one transaction; the game files and SH4Refined\install.manifest.csv stay).
+function Invoke-InstallToolsOnly {
+    $tools = @(Read-ToolsPackage)
+    if ($tools.Count -eq 0) { throw 'this package holds no tools (tools.manifest.csv): nothing to do. Nothing changed.' }
+    Write-Info "Game folder: $script:Game"
+    Write-Info 'Mode: tools only'
+    $tb = [long](@($tools | ForEach-Object { $_.Files } | ForEach-Object { $_.Size } | Measure-Object -Sum).Sum)
+    Assert-FreeSpace $tb
+    Assert-ToolsClosed @($tools | ForEach-Object { $_.Key })
+    Get-ToolsPlan $tools
+    if (-not $PSCmdlet.ShouldProcess($script:Game, ("install {0} tool(s)" -f $tools.Count))) { Write-Info 'WhatIf: nothing changed.'; return }
+    $ConfirmPreference = 'None'
+    [void][System.IO.Directory]::CreateDirectory((Get-GamePath $OwnDirName))
+    try {
+        Install-Tools $tools
+    } catch {
+        Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
+        Undo-Tools
+        throw 'the tools install failed and this run''s changes were undone.'
+    } finally {
+        $rs = Get-Variable -Name ToolRecordSaved -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+        if ($rs -and [System.IO.File]::Exists($rs)) { try { [System.IO.File]::Delete($rs) } catch { } }
+    }
+}
+
+# -ToolsOnly -Uninstall: removes only the tools this installer put in place (data asked, default No).
+function Invoke-UninstallToolsOnly {
+    $trec = @(Read-ToolsRecord -ForUninstall)
+    if ($trec.Count -eq 0) { throw 'SH4Refined\tools.install.csv is missing or empty: this installer did not install tools here, so it removes none. Nothing changed.' }
+    $trKeys = @($trec | ForEach-Object { ([string]$_.tool).ToLowerInvariant() } | Sort-Object -Unique)
+    Assert-ToolsClosed $trKeys
+    foreach ($k in $trKeys) { Write-Info ("  recycle  SH4Refined\{0}\ program files; ask: its data ({1})" -f $ToolDefs[$k].Dir, ($ToolDefs[$k].UserPaths -join ', ')) }
+    if (-not $PSCmdlet.ShouldProcess($script:Game, 'uninstall the tools')) { Write-Info 'WhatIf: nothing changed.'; return }
+    $ConfirmPreference = 'None'
+    Invoke-ToolsUninstall $trec
+    Write-Info 'The tools are uninstalled (your data stays unless you answered y).'
+}
+
 # The whole install / update.
 function Invoke-Install {
+    if ($ToolsOnly) { Invoke-InstallToolsOnly; return }
     $items = @(Read-Payload)
+    $tools = @(Read-ToolsPackage)                    # v3.70: checked (size, md5) before anything is changed
     Read-KnownMd5
     Test-PlayableEileen
     $old = @(Read-InstallManifest)
@@ -860,8 +1481,14 @@ function Invoke-Install {
     $tidy = @(Get-TidyList $plan)
     Show-Plan $plan $tidy $updateRule $TidyOldLayout.IsPresent
     Assert-NoLinkedTargets $plan
+    if ($tools.Count) {
+        $tb = [long](@($tools | ForEach-Object { $_.Files } | ForEach-Object { $_.Size } | Measure-Object -Sum).Sum)
+        Assert-FreeSpace $tb
+        Assert-ToolsClosed @($tools | ForEach-Object { $_.Key })
+        Get-ToolsPlan $tools
+    }
     $work = @($plan | Where-Object { $_.Action -in 'copy', 'replace', 'replace-foreign' })
-    if (-not $PSCmdlet.ShouldProcess($script:Game, ("install SH4 Refined v{0}: {1} file(s) to write" -f $script:PkgVersion, $work.Count))) {
+    if (-not $PSCmdlet.ShouldProcess($script:Game, ("install SH4 Refined v{0}: {1} file(s) to write, {2} tool(s)" -f $script:PkgVersion, $work.Count, $tools.Count))) {
         Show-CustomFolder $false
         Write-Info 'WhatIf: nothing changed.'
         return
@@ -889,13 +1516,17 @@ function Invoke-Install {
         }
         foreach ($s in $work) { Copy-Verified $s }
         Write-InstallManifest $plan $old
+        if ($tools.Count) { Install-Tools $tools }
     } catch {
         Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
+        if ($tools.Count) { Undo-Tools }
         Undo-Copies
         Undo-Manifest $hadManifest $saved
         throw 'the install failed and this run''s copies were undone (backups stay in SH4Refined\original\).'
     } finally {
         if ($saved -and [System.IO.File]::Exists($saved)) { try { [System.IO.File]::Delete($saved) } catch { } }
+        $rs = Get-Variable -Name ToolRecordSaved -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+        if ($rs -and [System.IO.File]::Exists($rs)) { try { [System.IO.File]::Delete($rs) } catch { } }
     }
     Write-Info ("Installed: {0} file(s) written and read back." -f $work.Count)
     if ($script:BackupDir) { Write-Info "Backups of the replaced files: $script:BackupDir" }
@@ -1025,6 +1656,7 @@ function Show-SaveWarning {
 
 # The whole uninstall.
 function Invoke-Uninstall {
+    if ($ToolsOnly) { Invoke-UninstallToolsOnly; return }
     Read-KnownMd5
     $rows = @(Read-InstallManifest)                  # every row checked first: one bad row and nothing changes
     if ($rows.Count -eq 0) {
@@ -1053,6 +1685,17 @@ function Invoke-Uninstall {
     foreach ($r in $keep) { Write-Info "  KEEP     $($r.path) (changed since the install or not SH4 Refined's: left as it is)" }
     $user = Get-UserFiles
     foreach ($k in $user.Keys) { if ($user[$k].Count) { Write-Info ("  ask      {0}: {1} file(s)" -f $k, $user[$k].Count) } }
+    # v3.70: the tools this installer put in place (SH4Refined\tools.install.csv); their user data is asked below
+    $trec = @()
+    if (-not $NoTools) { $trec = @(Read-ToolsRecord -ForUninstall) }
+    $trKeys = @($trec | ForEach-Object { ([string]$_.tool).ToLowerInvariant() } | Sort-Object -Unique)
+    if ($trKeys.Count) {
+        Assert-ToolsClosed $trKeys
+        foreach ($k in $trKeys) {
+            $d = $ToolDefs[$k]
+            Write-Info ("  recycle  SH4Refined\{0}\ program files ({1} unit(s)); ask: its data ({2})" -f $d.Dir, @($trec | Where-Object { ([string]$_.tool).ToLowerInvariant() -eq $k }).Count, ($d.UserPaths -join ', '))
+        }
+    }
     if (-not $PSCmdlet.ShouldProcess($script:Game, 'uninstall SH4 Refined')) { Write-Info 'WhatIf: nothing changed.'; return }
     $ConfirmPreference = 'None'
     $dirs = @{}
@@ -1079,6 +1722,7 @@ function Invoke-Uninstall {
         } else { Write-Info "  kept $k" }
     }
     Remove-EmptyDirs @($dirs.Keys | Where-Object { $_ })
+    if ($trKeys.Count) { Invoke-ToolsUninstall $trec }
     $left = @($keep)
     $mf = Get-GamePath "$OwnDirName\install.manifest.csv"
     if ($left.Count -eq 0) { Remove-ToRecycleBin $mf } else {
@@ -1095,6 +1739,7 @@ function Invoke-Uninstall {
 # ---------------------------------------------------------------------------------------------------------------
 try {
     if ($TestYes -and -not $TestExeMd5) { throw '-TestYes is for the tests only (with -TestExeMd5). Nothing changed.' }
+    if ($NoTools -and $ToolsOnly) { throw '-NoTools and -ToolsOnly together do nothing. Nothing changed.' }
     $script:Game = [System.IO.Path]::GetFullPath((Find-GameDir))
     Assert-GameFolder
     Assert-GameClosed

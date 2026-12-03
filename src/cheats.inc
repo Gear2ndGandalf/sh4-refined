@@ -33,6 +33,7 @@ static int g_cheDead;          // 3 faults: off for the session
 static int g_cheFaults;
 static CheCheat g_cheT[CHE_TOTAL];
 static int g_cheN, g_cheFiles, g_cheRefused;
+static void HsNoteFile(const char *kind, int layer, const char *key, const char *path, const char *result, const char *detail);  // v3.70 MERGE: handshake.inc
 typedef struct { BYTE active, applied; unsigned lastAt; int why, logs; unsigned ovAt; int ovWith; } CheRun;  // v3.69 fix 1 (CHE-002): ovWith = 1 + the earlier cheat this one overlaps (0 = none), ovAt = its destination then
 static CheRun g_cheRun[CHE_TOTAL];
 static int g_cheGen;  // v3.69 fix 2 (audit D2): the restart generation seen (randomizer.inc g_rsGen)
@@ -262,6 +263,7 @@ static void CheReload(const char *why)
             ++files;
             if (r < 0) {
                 Log("cheats: %s: refused: the file is over 64 KB", CuRel(ini));
+                HsNoteFile("cheats", k, "cheats.ini", ini, "refused", "the file is over 64 KB");  // v3.70 MERGE (handshake.inc)
                 hash = (hash ^ (DWORD)k) * 16777619u;
                 ++bad;
                 continue;

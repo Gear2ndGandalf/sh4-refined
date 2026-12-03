@@ -2572,7 +2572,7 @@ static void __cdecl FxAfterPost(void)
     ShFrameEnd();  // v3.40 SH340: the pause picture's frame, the Shadows preview's copies (before g_fxFrame moves on)
     PvFrameEnd();  // v3.56 PV356: the Effects preview's page open / close, its layers at a pause's end (preview.inc)
     PerfFrame(1);  // v3.37 CP337: the performance overlay, over the finished frame (perfhud.inc)
-    PaceDiagFrame();  // v3.69 DF369: the refreshes each picture got (pacediag.inc; a read of DWM's timing, nothing written)
+    PaceDiagFrame();  // v3.70 P5: the pacing diagnostic (the game monitor scanline; reads only) and Frame Pacing Even (a hold, a deadline nudge; pacediag.inc); v3.69 DF369
     if (InterlockedIncrement(&g_fxFrame) == -1) InterlockedExchange(&g_fxFrame, 0);  // FX-002: at the end; never -1 (FX-003)
 }
 static __declspec(naked) void hkFxAfterPost(void)

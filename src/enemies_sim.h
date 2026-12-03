@@ -969,15 +969,29 @@ static int EnmPursuerWhy3(int copy, int ghostId, int victims, int story, int typ
 //          0x2DC clear) plays the "Andrew pinned" event;
 //  RICHARD: types 0F and 11 (the Patient runs the same ScratchThink 0x4BFCB0) into or out of Building World room 5:3 while
 //          0x3BF is clear: 30 s there (while 0x3AE is clear) set 0x3BF and take the ghost out of the room (states 6 / 7).
-enum { ENM_SF_OK, ENM_SF_ANDREW, ENM_SF_RICHARD, ENM_SF_N };
+//  v3.70 fix 2 (Modes audit D1, Any Time): a story ghost lifted before its death flag (Cynthia 0C v0 with 13E or 130 clear, Jasper 0D v0
+//          with 236 clear, Richard 0F with 38F clear) never follows into a room whose events show the real character
+//          (RmEventHas(target, stage, toRoom): evRoomOwn, computed by the caller), nor Cynthia into 2:3 / room 0x14: its own cut-scene
+//          has not played. Story mode: the flags are set there, nothing changes.
+enum { ENM_SF_OK, ENM_SF_ANDREW, ENM_SF_RICHARD, ENM_SF_SCENE, ENM_SF_N };
 static const char *const kEnmStoryFollowWhy[ENM_SF_N] = {
     "", "Andrew in stage 4 before story flag 2DC (a pin there plays his story event)",
-    "room 5:3 before story flag 3BF (30 s there set it: Richard's scripted exit)" };
-static int EnmStoryFollowWhy(int type, int stage, int fromRoom, int toRoom, int flag2DC, int flag3BF)
+    "room 5:3 before story flag 3BF (30 s there set it: Richard's scripted exit)",
+    "its own cut-scene room before its death flag (Any Time: the scene has not played yet)" };
+static int EnmStoryFollowWhy3(int type, int variant, int stage, int fromRoom, int toRoom, int flag2DC, int flag3BF, int flag13E, int flag130,
+                              int flag236, int flag38F, int evRoomOwn)
 {
     if (type == 0x0E && stage == 4 && !flag2DC) return ENM_SF_ANDREW;
     if ((type == 0x0F || type == 0x11) && stage == 5 && !flag3BF && (fromRoom == 3 || toRoom == 3)) return ENM_SF_RICHARD;
+    if (type == 0x0C && variant == 0 && (!flag13E || !flag130) && (evRoomOwn || toRoom == 0x14 || (stage == 2 && toRoom == 3))) return ENM_SF_SCENE;
+    if (type == 0x0D && variant == 0 && !flag236 && evRoomOwn) return ENM_SF_SCENE;
+    if (type == 0x0F && !flag38F && evRoomOwn) return ENM_SF_SCENE;
     return ENM_SF_OK;
+}
+// the v3.69 / v3.37 form (no Any Time reason): every flag set, no event room
+static int EnmStoryFollowWhy(int type, int stage, int fromRoom, int toRoom, int flag2DC, int flag3BF)
+{
+    return EnmStoryFollowWhy3(type, 0, stage, fromRoom, toRoom, flag2DC, flag3BF, 1, 1, 1, 1, 0);
 }
 
 // ---------------------------------------------------------------- no timing rule keeps a follower out (item 4)

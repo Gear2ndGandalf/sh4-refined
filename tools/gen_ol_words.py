@@ -184,6 +184,10 @@ EXTRA365 = [
     # v3.67 WP367 (staging/v367_weapons/RESEARCH.md section 5): the block's last two reasons (MSG_V65 + 30, 31); words for the Options Layout session to confirm
     # v3.68 A368: the Options Layout session's words (its review of v3.67's, 2026-12-02); v3.67 'No pickup text for it yet.' / "Not before Room 302's pipe."
     ('OLW_WTW_NO_TEXT', 'D', 'No pickup message for it yet.'), ('OLW_WTW_PIPE', 'D', 'Not before the bathroom pipe.'),
+    # v3.70 fix 2 (Modes audit D7 / D8): Frame Pacing's grey reason (the row is inert at 30 fps and with FrameMode 1; "Frame Rate" is the row's in-game
+    # name) and Ghosts Appear's Any Time line while Cynthia's create wrapper is out (only Jasper and Richard come before they die)
+    ('OLW_DISPLAY_FRAME_PACING_GREY', 'D', 'Needs a Frame Rate above 30 in true frames.'),
+    ('OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN', 'D', 'Any Time: Jasper and Richard before they die.'),
     # v3.65 FIX3 E1: OLW_RZ_SEED_LINE removed (unused; the line is randomizer.inc's RZ_SEED_LINE_NG)
 ]
 EXTRA += EXTRA365

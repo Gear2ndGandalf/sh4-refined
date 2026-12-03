@@ -115,4 +115,59 @@ static int PwSchedDue(PwSched *s, unsigned long now)  // 1 = read the list now (
 // The Raw Input poll: due every PW_POLL_MS, or at once after a WM_DEVICECHANGE hint.
 static int PwPollDue(unsigned long last, unsigned long now, int hint) { return hint || (long)(now - last) >= PW_POLL_MS; }
 
+// v3.70 P5 (R2_PACING.md section 4: the Room 302 freezes of 383 ms were DirectInput's EnumDevices on the game thread while a
+// Bluetooth LE pad dropped out; each read took 214 - 450 ms): the list is read on a worker thread. The handoff is one job
+// slot that belongs to one side at a time; the result (the list copy, its count and time) is written only by the worker
+// while the slot is RUNNING and read only by the game thread while it is DONE, so the two never touch it at once:
+//   game:   IDLE -> ASKED (PwJobAsk: the request's generation first, then the state)
+//   worker: ASKED -> RUNNING (PwJobStart), reads the list, RUNNING -> DONE (PwJobFinish: a full barrier publishes it)
+//   game:   DONE -> IDLE (PwJobTake: the result copied first, then the slot freed); a result asked for before the latest
+//           change (an older generation) is dropped: that change's own tries read the list again.
+#include <intrin.h>
+#pragma intrinsic(_InterlockedCompareExchange, _InterlockedExchange)
+enum { PWJ_IDLE, PWJ_ASKED, PWJ_RUNNING, PWJ_DONE };
+enum { PWJT_NONE, PWJT_OK, PWJT_STALE };  // PwJobTake: nothing finished / a result for this generation / an older one
+typedef struct {
+    volatile long state;
+    unsigned long askGen, askT;  // written by the game thread before ASKED
+    unsigned long gen;           // the result's generation (the worker copies askGen)
+    int n;                       // the result: how many devices, the read's time and HRESULT
+    double ms;
+    long hr;
+} PwJob;
+static long PwJobState(PwJob *j) { return _InterlockedCompareExchange(&j->state, 0, 0x7FFFFFFF); }  // a read with a barrier
+static int PwJobAsk(PwJob *j, unsigned long gen, unsigned long now)  // game thread: 1 = asked; 0 = the slot is busy
+{
+    if (PwJobState(j) != PWJ_IDLE) return 0;
+    j->askGen = gen, j->askT = now;
+    return _InterlockedCompareExchange(&j->state, PWJ_ASKED, PWJ_IDLE) == PWJ_IDLE;
+}
+static int PwJobStart(PwJob *j)  // worker: 1 = this request is ours to run
+{
+    if (_InterlockedCompareExchange(&j->state, PWJ_RUNNING, PWJ_ASKED) != PWJ_ASKED) return 0;
+    j->gen = j->askGen;
+    return 1;
+}
+static void PwJobFinish(PwJob *j, int n, double ms, long hr)  // worker: the list is in the result buffer
+{
+    j->n = n, j->ms = ms, j->hr = hr;
+    _InterlockedExchange(&j->state, PWJ_DONE);
+}
+// game thread: a finished result (its header in *out; the caller copies its list BEFORE PwJobRelease)
+static int PwJobPeek(PwJob *j, unsigned long curGen, PwJob *out)
+{
+    if (PwJobState(j) != PWJ_DONE) return PWJT_NONE;
+    *out = *j;
+    return out->gen == curGen ? PWJT_OK : PWJT_STALE;
+}
+static void PwJobRelease(PwJob *j) { _InterlockedExchange(&j->state, PWJ_IDLE); }  // game thread, after the copy
+// game thread, only once the worker is known gone: an ask nobody will start is taken back (1 = it was; run it on the game thread)
+static int PwJobReclaim(PwJob *j) { return _InterlockedCompareExchange(&j->state, PWJ_IDLE, PWJ_ASKED) == PWJ_ASKED; }
+// how long the slot has been out (ms; 0 = idle or done): a worker stuck in a driver shows here, the game never waits for it
+static unsigned long PwJobBusyMs(PwJob *j, unsigned long now)
+{
+    const long s = PwJobState(j);
+    return s == PWJ_ASKED || s == PWJ_RUNNING ? now - j->askT : 0;
+}
+
 #endif

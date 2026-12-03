@@ -68,6 +68,12 @@ static int g_cuNameN;
 static int g_tpInstalled;                                      // texpack.inc: the loader hooks are in place (TexPackInstall)
 
 static int CuDumpOn(void) { return g_cuDump && g_cuEnabled; }
+static void HsNotesReset(void);  // v3.70 P2: handshake.inc (the tools handshake: custom_report.txt, refined_session.ini)
+static void HsNote(const char *kind, int layer, const char *key, const char *path, unsigned long long size, long long mtime, const char *result, const char *detail);
+static void HsNoteOffPack(const char *name, const char *why);
+static long long HsUnixOf(const FILETIME *ft);
+static void HsScanDone(void);
+static void HsMarkRefused(const char *path, unsigned long long size, long long mtime, const char *why);  // v3.70 MERGE (P2 follow-up 1)
 static void CheReload(const char *why);  // v3.69 P5: cheats.inc (your data cheats: read again with the layers)
 static void FnCustomChanged(void);  // v3.68 C YC368: font.inc (the sheet in use chosen again after Your Content switched)
 
@@ -263,11 +269,16 @@ static void CuScanKind(CuList *l, int layer, int kind, int quiet)
         const int r = CuKeyOfName(v[i].name, ".dds", &key, stem, sizeof stem);
         if (!CuJoin(path, sizeof path, dir, v[i].name)) {  // v3.68 FIX2 (CU368-PATH-001): a file that cannot be opened by name
             ++g_cuRefusedScan;
+            _snprintf_s(stem, sizeof stem, _TRUNCATE, "%s\\%s", dir, v[i].name);  // v3.70 P2
+            HsNote(kCuKindDir[kind], layer, v[i].name, stem, 0, 0, "refused", "the path is longer than Windows' 260 characters");
             CuLongSkip2(dir, v[i].name);
             continue;
         }
         if (r < 0 || (r == 0 && !CuNameKey(g_cuNames, g_cuNameKeys, g_cuNameN, stem, &key))) {
             ++g_cuIgnored;
+            HsNote(kCuKindDir[kind], layer, v[i].name, path, ((unsigned long long)v[i].fd.nFileSizeHigh << 32) | v[i].fd.nFileSizeLow,
+                   HsUnixOf(&v[i].fd.ftLastWriteTime), "ignored", r < 0 ? "not a .dds file" :
+                   "not named <16 hex digits of the key>[any text].dds or a stock name (shiromemo.dds)");  // v3.70 P2
             if (!quiet && LogQuota(&g_cuLogQ, 60))
                 Log("custom: %s ignored: %s", CuRel(path), r < 0 ? "not a .dds file" :
                     "not named <16 hex digits of the key>[any text].dds or a stock name (shiromemo.dds)");
@@ -275,6 +286,8 @@ static void CuScanKind(CuList *l, int layer, int kind, int quiet)
         }
         if (v[i].fd.nFileSizeHigh || v[i].fd.nFileSizeLow > CU_FILE_BYTES) {
             ++g_cuRefusedScan;
+            HsNote(kCuKindDir[kind], layer, (sprintf_s(stem, sizeof stem, "%016I64x", key), stem), path, ((unsigned long long)v[i].fd.nFileSizeHigh << 32) | v[i].fd.nFileSizeLow,
+                   HsUnixOf(&v[i].fd.ftLastWriteTime), "refused", "over the 32 MB custom limit: the next layer is used");  // v3.70 P2
             if (!quiet && LogQuota(&g_cuLogQ, 60))
                 Log("custom: %s not used: over the %u MB custom limit: the next layer is used", CuRel(path), CU_FILE_BYTES >> 20);
             continue;
@@ -291,6 +304,17 @@ static int CuCountFonts(int layer)
     int n;
     if (!CuJoin(dir, sizeof dir, g_cuLayer[layer].dir, "fonts")) return 0;  // (CuScanKind logged the folder already)
     n = CuDirList(dir, "*.sh4font", 0, &v);
+    {   // v3.70 P2: each font sheet in the report
+        int i;
+        for (i = 0; i < n; ++i) {
+            char stem[MAX_PATH], full[MAX_PATH], *dot;
+            strcpy_s(stem, sizeof stem, v[i].name);
+            if ((dot = strrchr(stem, '.')) != NULL) *dot = 0;
+            if (!CuJoin(full, sizeof full, dir, v[i].name)) continue;
+            HsNote("fonts", layer, stem, full, ((unsigned long long)v[i].fd.nFileSizeHigh << 32) | v[i].fd.nFileSizeLow,
+                   HsUnixOf(&v[i].fd.ftLastWriteTime), "used", "");
+        }
+    }
     free(v);
     return n;
 }
@@ -305,6 +329,7 @@ static int CuScan(CuList out[2], int quiet)
     char (*names)[CU_NAME_MAX];
     int n, i, k, *order, *why, nOrder, packs = 0;
     memset(out, 0, 2 * sizeof out[0]);
+    HsNotesReset();  // v3.70 P2
     g_cuLayerN = 0;
     g_cuFonts = g_cuIgnored = g_cuRefusedScan = g_cuConflicts = 0;
     if (!g_cuEnabled || GetFileAttributesA(g_cuDir) == INVALID_FILE_ATTRIBUTES) return 0;
@@ -340,6 +365,10 @@ static int CuScan(CuList out[2], int quiet)
         if (!quiet && (why[i] == CU_PACK_OFF || why[i] == CU_PACK_TOOMANY || (why[i] == CU_PACK_UNDERSCORE && names[i][1])))
             Log("custom: the pack \"%s\" is off (%s)", names[i], why[i] == CU_PACK_OFF ? "\"-\" in load_order.txt"
                 : why[i] == CU_PACK_TOOMANY ? "more than 31 packs" : "its name starts with \"_\"");
+    for (i = 0; i < n; ++i)  // v3.70 P2: the files of packs that are off are listed as off (the report misses nothing on disk)
+        if (names[i][1] && (why[i] == CU_PACK_OFF || why[i] == CU_PACK_TOOMANY || why[i] == CU_PACK_UNDERSCORE))
+            HsNoteOffPack(names[i], why[i] == CU_PACK_OFF ? "\"-\" in load_order.txt" : why[i] == CU_PACK_TOOMANY ? "more than 31 packs"
+                                                                                       : "its name starts with \"_\"");
     for (k = 0; k < nOrder; ++k) {
         CuLayer *L = &g_cuLayer[g_cuLayerN];
         memset(L, 0, sizeof *L);
@@ -437,6 +466,7 @@ static void CuInit(void)  // DllMain (Init), after ReadIni (MwReadIni sets the W
     g_cuInitDone = 1;
     CuSummary("");
     CheReload(NULL);  // v3.69 P5: the cheats of every layer (cheats.inc)
+    HsScanDone();  // v3.70 P2: custom_report.txt + refined_session.ini
 }
 
 // ---------------------------------------------------------------- lookups (the game thread; the texture loaders under the lock)
@@ -480,6 +510,7 @@ static void CuRefuse(CuFile *f, unsigned bits, const char *what, TpKey key, cons
 {
     if (!f || !CuBadAdds(f->bad, bits)) return;
     f->bad |= (BYTE)bits;
+    HsMarkRefused(f->path, f->size, HsUnixOf(&f->wt), why);  // v3.70 MERGE (P2 follow-up 1): the next report says refused: <why>
     if (LogQuota(&g_cuLogQ, 60))
         Log("custom: %s %s (%016I64x) not used: %s: the next layer is used", what, CuRel(f->path), key, why);
 }
@@ -660,6 +691,7 @@ static void CuRescanNow(void)
               wasOn != g_cuEnabled ? ": [Custom] Enabled changed" : "");
     CuSummary(when);
     CheReload(byRow ? "for Gameplay > Your Content" : "at the Options exit");  // v3.69 P5: the cheats of every layer (cheats.inc)
+    HsScanDone();  // v3.70 P2
     if (wasOn != g_cuEnabled) FnCustomChanged();  // v3.68 C YC368: the font sheet in use from the right place
     if (!g_tpInstalled && g_cuList[CU_KIND_TEX].n + g_cuList[CU_KIND_WIDE].n > 0 && !texBefore)  // v3.68 FIX1 (R8): + Off at the start
         Log("custom: the texture hooks were not installed at this start (%s): custom textures and own-centre pictures at 4:3 need "

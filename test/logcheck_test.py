@@ -3395,6 +3395,25 @@ def test_pk366():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def test_gh370():  # v3.70 Codex GH370-002: the Story Ghosts start / session lines are anchored
+    st = ("randomizer: monsters: Story Ghosts appear: Story (the default) ([Randomizer] StoryGhosts 0); Any Time lifts only G-CY flag 130, "
+          "G-JA 236, G-RI 38F and G-CY 13E through Cynthia's create wrapper (wrapper installed: private row at 01234567; byte-checked "
+          "00615408 / 004B58C0 / 004B59B1, no exe byte written); every crash, event, stock, Andrew, Richard 5:3 / stage-5 3BF, 0B / 0D v1 guard stays")
+    se = ("randomizer: monsters session: Story Ghosts appear Any Time; 3 room plan(s) in Any Time; made past a guard only Any Time lifts: "
+          "Cynthia 1, Jasper 0, Richard 2; Cynthia's wrapper in: 4 create(s), flag 13E set for 4, story byte not as before after 0, "
+          "0 faulted; 0 Cynthia placement(s) put back (a script word was not stock)")
+    check(logcheck.RZM370_SG.match(st) is not None, 'GH370: the real start line matches')
+    check(logcheck.RZM370_SG.match(st.replace('Story (the default)', 'Any Time').replace('StoryGhosts 0', 'StoryGhosts 1')) is not None,
+          'GH370: the start line in Any Time matches')
+    check(logcheck.RZM370_SG.match(se) is not None, 'GH370: the real session line matches')
+    check(logcheck.RZM370_SG.match('randomizer: monsters: Story Ghosts appear: BROKEN') is None, 'GH370: a malformed start line fails')
+    check(logcheck.RZM370_SG.match(st.replace('Story (the default)', 'Sometimes')) is None, 'GH370: a start line with a wrong mode fails')
+    check(logcheck.RZM370_SG.match(st.replace('00615408', '00615409')) is None, 'GH370: a start line with wrong byte-checks fails')
+    check(logcheck.RZM370_SG.match(se.replace('Cynthia 1', 'Cynthia x')) is None, 'GH370: a session line with a bad count fails')
+    check(logcheck.RZM370_SG.match(se.replace('wrapper in:', 'wrapper maybe:')) is None, 'GH370: a session line with a bad wrapper state fails')
+    check(logcheck.RZM370_SG.match(se + ' trailing junk') is None, 'GH370: a session line with trailing junk fails')
+
+
 def main():
     test_pv362()  # v3.62 PV362
     test_gf3633()  # v3.63.3 GF3633
@@ -5309,6 +5328,7 @@ def main():
     test_rz365c()  # v3.65 RZ365C
     test_cs366()  # v3.66 CS366
     test_pk366()  # v3.66 PK366
+    test_gh370()  # v3.70 Codex GH370-002
     print('%d failure(s)' % len(FAILS))
     return 1 if FAILS else 0
 

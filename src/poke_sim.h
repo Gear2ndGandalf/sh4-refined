@@ -1,0 +1,410 @@
+// poke_sim.h: the pure rules of the Texture Poke receiver (poke.inc; SH4 Texture Studio's live preview, protocol 1).
+// v3.70 P1 PK370 (SH4 Refined Session 25, staging\v370\BUILD_PLAN_370.md "P1"): the spec is
+// SH4TextureStudio\docs\TEXTURE_POKE_SPEC.md with staging\texture_poke\REFINED_ANSWER.md's six changes (they win), the
+// 2026-12-01 session record and LIVE_HANDSHAKE_SPEC.md's [Capabilities].
+// No game memory, no D3D, no files here: request.ini's parse, the per-key file checks on bytes already read, the stale-seq
+// rule, the overlay cap, the per-frame budget, the busy rule, the ack text and the probe's choice. Native test:
+// test\poke_test.c (test\build_poke_test.cmd).
+#ifndef POKE_SIM_H
+#define POKE_SIM_H
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include "texpack_core.h"  // TpKey, TpHexKey, TpMd5, TpDdsParse, TP_FMT_*
+
+#define TPK_PROTOCOL 1
+#define TPK_MAX_KEYS 512                  // keys in one request (a whole project of sheets); more: the request is refused
+#define TPK_REQ_MAX_BYTES 65536           // request.ini larger than this: refused (unreadable)
+#define TPK_FRAME_BYTES (32u * 1048576u)  // REFINED_ANSWER 4: about 32 MB of level data a frame ...
+#define TPK_FRAME_US 1500u                // ... or 1.5 ms, whichever comes first; one key is never split
+#define TPK_BUSY_MS 2000u                 // REFINED_ANSWER 5: no final ack within 2 s -> status=pending, pending:busy
+#define TPK_MAXMB_DEF 256
+#define TPK_MAXMB_MIN 8
+#define TPK_MAXMB_MAX 1024
+
+#define TPK_ACT_NONE 0
+#define TPK_ACT_POKE 1
+#define TPK_ACT_REVERT 2
+#define TPK_ACT_REVERT_ALL 3
+
+// per-key results (the ack's words)
+#define TPK_R_QUEUED 0          // accepted, not applied yet (shown as pending:busy in a busy ack)
+#define TPK_R_APPLIED 1
+#define TPK_R_PEND_SIZE 2       // live, another size / format / level count: shows at the next load
+#define TPK_R_PEND_NOTLOADED 3  // no live texture now: the overlay is set, shown the next time the game makes it
+#define TPK_R_PEND_BUSY 4
+#define TPK_R_REF_EXCLUDE 5     // a key of textures\exclude.txt (Playable Eileen writes it live)
+#define TPK_R_REF_FORMAT 6      // a DDS format the loader does not take
+#define TPK_R_REF_MD5 7
+#define TPK_R_REF_BYTES 8       // the file is missing, unreadable or not the size [Files] names
+#define TPK_R_REF_DDS 9         // not a usable DDS (header, size, truncated level 0)
+#define TPK_R_REF_MEMORY 10     // REFINED_ANSWER 3: past PokeMaxMB
+#define TPK_R_REF_KEY 11        // not 16 hex digits
+#define TPK_R_N 12
+
+static const char *TpkResultText(int r)
+{
+    static const char *const k[TPK_R_N] = { "pending:busy", "applied", "pending:size", "pending:notloaded", "pending:busy",
+                                           "refused:exclude", "refused:format", "refused:md5", "refused:bytes", "refused:dds",
+                                           "refused:memory", "refused:key" };
+    return r >= 0 && r < TPK_R_N ? k[r] : "refused:dds";
+}
+static int TpkIsRefused(int r) { return r >= TPK_R_REF_EXCLUDE && r < TPK_R_N; }
+static int TpkIsPending(int r) { return r == TPK_R_QUEUED || r == TPK_R_PEND_SIZE || r == TPK_R_PEND_NOTLOADED || r == TPK_R_PEND_BUSY; }
+
+typedef struct {
+    TpKey key;
+    int valid;                  // 16 hex digits
+    char text[24];              // the key as written (echoed in the ack when not valid)
+    int hasFile;                // a [Files] line for it
+    char md5[33];               // lowercase
+    unsigned __int64 bytes;
+    int result;                 // TPK_R_*
+} TpkKeyReq;
+
+typedef struct {
+    unsigned __int64 seq;
+    int hasSeq;
+    int action;                 // TPK_ACT_*; NONE = unknown / missing
+    int invalid;                // the request itself is invalid: status=refused
+    const char *why;            // ... and why (log words)
+    int n;
+    TpkKeyReq k[TPK_MAX_KEYS];
+} TpkReq;
+
+static void TpkTrim(char **s, char **e)  // [*s, *e) without spaces at either end
+{
+    while (*s < *e && (**s == ' ' || **s == '\t')) ++*s;
+    while (*e > *s && ((*e)[-1] == ' ' || (*e)[-1] == '\t' || (*e)[-1] == '\r')) --*e;
+}
+
+static int TpkIeq(const char *s, const char *e, const char *lit)  // [s, e) == lit, case ignored
+{
+    size_t n = strlen(lit);
+    return (size_t)(e - s) == n && !_strnicmp(s, lit, n);
+}
+
+static int TpkParseU64(const char *s, const char *e, unsigned __int64 *out)  // decimal digits only, no overflow
+{
+    unsigned __int64 v = 0;
+    if (s >= e) return 0;
+    for (; s < e; ++s) {
+        if (*s < '0' || *s > '9') return 0;
+        if (v > (0xFFFFFFFFFFFFFFFFull - (unsigned)(*s - '0')) / 10) return 0;
+        v = v * 10 + (unsigned)(*s - '0');
+    }
+    *out = v;
+    return 1;
+}
+
+static int TpkKeyText(const char *s, const char *e, TpKey *k)  // exactly 16 hex digits
+{
+    return e - s == 16 && TpHexKey(s, k);
+}
+
+static int TpkFind(const TpkReq *r, TpKey k)
+{
+    int i;
+    for (i = 0; i < r->n; ++i)
+        if (r->k[i].valid && r->k[i].key == k) return i;
+    return -1;
+}
+
+// "md5:<32 hex>,bytes:<n>" (parts in any order, spaces allowed). 1 = both found.
+static int TpkParseFileSpec(const char *s, const char *e, char md5[33], unsigned __int64 *bytes)
+{
+    int haveMd5 = 0, haveBytes = 0;
+    while (s < e) {
+        const char *c = s, *p;
+        char *ps, *pe;
+        while (c < e && *c != ',') ++c;
+        ps = (char *)s, pe = (char *)c;
+        TpkTrim(&ps, &pe);
+        for (p = ps; p < pe && *p != ':'; ++p) {}
+        if (p < pe) {
+            char *vs = (char *)p + 1, *ve = pe, *ns = ps, *ne = (char *)p;
+            TpkTrim(&ns, &ne);
+            TpkTrim(&vs, &ve);
+            if (TpkIeq(ns, ne, "md5") && ve - vs == 32) {
+                int i, ok = 1;
+                for (i = 0; i < 32; ++i) {
+                    char ch = vs[i];
+                    if (ch >= 'A' && ch <= 'F') ch = (char)(ch - 'A' + 'a');
+                    if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))) ok = 0;
+                    md5[i] = ch;
+                }
+                md5[32] = 0;
+                haveMd5 = ok;
+            } else if (TpkIeq(ns, ne, "bytes"))
+                haveBytes = TpkParseU64(vs, ve, bytes);
+        }
+        s = c < e ? c + 1 : e;
+    }
+    return haveMd5 && haveBytes;
+}
+
+// request.ini (protocol 1). Never fails on a malformed line: what is missing makes the request invalid or a key refused.
+// After it: every key is TPK_R_QUEUED (to be checked) or TPK_R_REF_KEY.
+static void TpkParseRequest(const char *text, size_t len, TpkReq *r)
+{
+    const char *p = text, *end = text + len, *keysS = NULL, *keysE = NULL;
+    int sect = 0;  // 1 [Request], 2 [Files]
+    memset(r, 0, sizeof *r);
+    r->why = "";
+    if (len >= 3 && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;  // a BOM
+    // pass 1: [Request]
+    while (p < end) {
+        const char *le = p, *eq;
+        char *s, *e;
+        while (le < end && *le != '\n') ++le;
+        s = (char *)p, e = (char *)le;
+        TpkTrim(&s, &e);
+        p = le < end ? le + 1 : end;
+        if (s >= e || *s == ';' || *s == '#') continue;
+        if (*s == '[') {
+            sect = TpkIeq(s, e, "[Request]") ? 1 : TpkIeq(s, e, "[Files]") ? 2 : 0;
+            continue;
+        }
+        for (eq = s; eq < e && *eq != '='; ++eq) {}
+        if (eq >= e) continue;
+        {
+            char *ks = s, *ke = (char *)eq, *vs = (char *)eq + 1, *ve = e, *c;
+            TpkTrim(&ks, &ke);
+            // an inline comment after the value (" ; ..."), as the spec's examples write it
+            for (c = vs; c < ve; ++c)
+                if ((*c == ';' || *c == '#') && (c == vs || c[-1] == ' ' || c[-1] == '\t')) {
+                    ve = c;
+                    break;
+                }
+            TpkTrim(&vs, &ve);
+            if (sect == 1) {
+                if (TpkIeq(ks, ke, "seq")) r->hasSeq = TpkParseU64(vs, ve, &r->seq) && r->seq > 0;
+                else if (TpkIeq(ks, ke, "action"))
+                    r->action = TpkIeq(vs, ve, "poke") ? TPK_ACT_POKE : TpkIeq(vs, ve, "revert") ? TPK_ACT_REVERT
+                              : TpkIeq(vs, ve, "revert_all") ? TPK_ACT_REVERT_ALL : TPK_ACT_NONE;
+                else if (TpkIeq(ks, ke, "keys")) keysS = vs, keysE = ve;
+            }
+        }
+    }
+    if (!r->hasSeq) { r->invalid = 1; r->why = "no seq"; return; }
+    if (r->action == TPK_ACT_NONE) { r->invalid = 1; r->why = "unknown or missing action"; return; }
+    if (r->action == TPK_ACT_REVERT_ALL) return;  // no keys, no files
+    // the keys (duplicates once)
+    while (keysS && keysS < keysE) {
+        const char *c = keysS;
+        char *s, *e;
+        TpKey k = 0;
+        while (c < keysE && *c != ',') ++c;
+        s = (char *)keysS, e = (char *)c;
+        TpkTrim(&s, &e);
+        keysS = c < keysE ? c + 1 : keysE;
+        if (s >= e) continue;
+        if (TpkKeyText(s, e, &k) && TpkFind(r, k) >= 0) continue;
+        if (r->n >= TPK_MAX_KEYS) { r->invalid = 1; r->why = "more keys than one request may hold"; return; }
+        {
+            TpkKeyReq *q = &r->k[r->n++];
+            size_t tn = (size_t)(e - s) < sizeof q->text - 1 ? (size_t)(e - s) : sizeof q->text - 1, i;
+            for (i = 0; i < tn; ++i) q->text[i] = (s[i] > ' ' && s[i] < 127 && s[i] != '=' && s[i] != '[') ? s[i] : '_';
+            q->text[tn] = 0;
+            q->valid = TpkKeyText(s, e, &k);
+            q->key = k;
+            q->result = q->valid ? TPK_R_QUEUED : TPK_R_REF_KEY;
+        }
+    }
+    if (!r->n) { r->invalid = 1; r->why = "no keys"; return; }
+    if (r->action != TPK_ACT_POKE) return;
+    // pass 2: [Files]
+    sect = 0;
+    for (p = text; p < end;) {
+        const char *le = p, *eq;
+        char *s, *e;
+        while (le < end && *le != '\n') ++le;
+        s = (char *)p, e = (char *)le;
+        TpkTrim(&s, &e);
+        p = le < end ? le + 1 : end;
+        if (s >= e || *s == ';' || *s == '#') continue;
+        if (*s == '[') {
+            sect = TpkIeq(s, e, "[Files]") ? 2 : 0;
+            continue;
+        }
+        if (sect != 2) continue;
+        for (eq = s; eq < e && *eq != '='; ++eq) {}
+        if (eq >= e) continue;
+        {
+            char *ks = s, *ke = (char *)eq;
+            TpKey k;
+            int i;
+            TpkTrim(&ks, &ke);
+            if (!TpkKeyText(ks, ke, &k) || (i = TpkFind(r, k)) < 0) continue;
+            r->k[i].hasFile = TpkParseFileSpec(eq + 1, e, r->k[i].md5, &r->k[i].bytes);
+        }
+    }
+}
+
+// 2. REFINED_ANSWER 2: a request.ini left from the last session is taken as handled at start (no ack); only a newer seq counts.
+static int TpkSeqIsNew(unsigned __int64 seq, unsigned __int64 lastHandled) { return seq > lastHandled; }
+
+// 3. One poke key, the file read whole (data, got) or not (data NULL: missing or unreadable). Its checks in the spec's
+//    order: the [Files] line, the size, the md5, the DDS. TPK_R_QUEUED = good (t filled).
+static int TpkCheckFile(const TpkKeyReq *q, const unsigned char *data, size_t got, TpDds *t)
+{
+    TpMd5 m;
+    unsigned char d[16];
+    char hex[33];
+    const char *err;
+    int i;
+    if (!q->hasFile) return TPK_R_REF_MD5;  // nothing to check the file against
+    if (!data || (unsigned __int64)got != q->bytes) return TPK_R_REF_BYTES;
+    TpMd5Init(&m);
+    TpMd5Add(&m, data, got);
+    TpMd5End(&m, d);
+    for (i = 0; i < 16; ++i) sprintf_s(hex + 2 * i, 3, "%02x", d[i]);
+    if (memcmp(hex, q->md5, 32)) return TPK_R_REF_MD5;
+    if ((err = TpDdsParse(data, got, t)) != NULL)
+        return (!strncmp(err, "FourCC", 6) || !strncmp(err, "pixel format", 12) || !strncmp(err, "DXGI", 4)) ? TPK_R_REF_FORMAT
+                                                                                                             : TPK_R_REF_DDS;
+    return TPK_R_QUEUED;
+}
+
+// 4. The overlay cap (REFINED_ANSWER 3), on the projected overlay: what it holds once every queued request is applied. The
+//    watcher keeps it (it is the only one that queues, and the queue applies in order). A newer poke of a key replaces that
+//    key's bytes; a revert frees them; revert_all frees all.
+#define TPK_PROJ_MAX TPK_MAX_KEYS  // = the keys one revert_all can list, so it always empties the overlay
+typedef struct { int n; unsigned __int64 total; TpKey key[TPK_PROJ_MAX]; unsigned __int64 bytes[TPK_PROJ_MAX]; } TpkProj;
+static int TpkProjAt(const TpkProj *p, TpKey k)
+{
+    int i;
+    for (i = 0; i < p->n; ++i)
+        if (p->key[i] == k) return i;
+    return -1;
+}
+// 1 = fits under capMB (and is now counted); 0 = refused:memory (nothing changes)
+static int TpkProjPoke(TpkProj *p, TpKey k, unsigned __int64 bytes, unsigned capMB)
+{
+    const int i = TpkProjAt(p, k);
+    const unsigned __int64 old = i >= 0 ? p->bytes[i] : 0, cap = (unsigned __int64)capMB * 1048576u;
+    if (p->total - old + bytes > cap) return 0;
+    if (i < 0 && p->n >= TPK_PROJ_MAX) return 0;
+    if (i >= 0) p->bytes[i] = bytes;
+    else p->key[p->n] = k, p->bytes[p->n++] = bytes;
+    p->total = p->total - old + bytes;
+    return 1;
+}
+static void TpkProjRevert(TpkProj *p, TpKey k)
+{
+    const int i = TpkProjAt(p, k);
+    if (i < 0) return;
+    p->total -= p->bytes[i];
+    --p->n;
+    p->key[i] = p->key[p->n], p->bytes[i] = p->bytes[p->n];
+}
+static void TpkProjClear(TpkProj *p) { p->n = 0, p->total = 0; }
+// v3.70 Codex PO370-001: the buffers the queued jobs still hold (read from disk, not yet the overlay's) are real memory the projection does
+// not count (it holds the final overlay only); while frame ends stall (a movie) new-seq pokes of one key would pile them up. Held bytes
+// (queued poke files + preloaded revert sources) are capped at PokeMaxMB too, so the peak is the overlay (<= cap) + held (<= cap).
+static int TpkHeldFits(unsigned __int64 held, unsigned __int64 bytes, unsigned capMB) { return held + bytes <= (unsigned __int64)capMB * 1048576u; }
+// v3.70 fix 2 (Codex PO370-001): reserve a file's bytes against the held total BEFORE it is allocated / read; 1 = reserved, 0 = refused
+// (nothing reserved). TpkHeldRelease gives them back on every later failure path. (poke.inc does the same with interlocked adds.)
+static int TpkHeldReserve(unsigned __int64 *held, unsigned __int64 bytes, unsigned capMB)
+{
+    if (!TpkHeldFits(*held, bytes, capMB)) return 0;
+    *held += bytes;
+    return 1;
+}
+static void TpkHeldRelease(unsigned __int64 *held, unsigned __int64 bytes) { *held = *held >= bytes ? *held - bytes : 0; }
+// v3.70 fix 2 (Codex PO370-008): may an accepted revert of `key` (all = revert_all) cancel this queued poke key? Only a key still queued
+// with a buffer, of the same key (or any for revert_all), and never the one the game thread may be applying right now (the head job's
+// nextKey entry: it is picked under the queue lock but applied after it is released; the revert queued behind it undoes it in order).
+static int TpkCancelable(int res, int hasBuf, int sameKey, int all, int inFlight)
+{
+    return res == TPK_R_QUEUED && hasBuf && (sameKey || all) && !inFlight;
+}
+static unsigned TpkMaxMBClamp(int v) { return v < TPK_MAXMB_MIN ? (v <= 0 ? TPK_MAXMB_DEF : TPK_MAXMB_MIN) : v > TPK_MAXMB_MAX ? TPK_MAXMB_MAX : (unsigned)v; }
+
+// 5. The per-frame budget: the first key of a frame always goes (one key is never split, so a key above 32 MB gets a frame of
+//    its own); the next only while both the bytes and the time stay under the budget.
+static int TpkBudgetAllow(int keysThisFrame, unsigned __int64 bytesUsed, unsigned __int64 nextBytes, unsigned usUsed)
+{
+    if (keysThisFrame == 0) return 1;
+    return bytesUsed + nextBytes <= TPK_FRAME_BYTES && usUsed < TPK_FRAME_US;
+}
+
+// 6. The busy ack: once, when an accepted request is still not done TPK_BUSY_MS after it was queued.
+static int TpkBusyDue(unsigned queuedMs, unsigned nowMs, int done, int busyAcked)
+{
+    return !done && !busyAcked && nowMs - queuedMs >= TPK_BUSY_MS;
+}
+
+// 7. The request's status (TEXTURE_POKE_SPEC 3, acknowledgement rules): refused when the request is invalid or, for poke /
+//    revert, no key was accepted; pending when any accepted key is pending; else applied. revert_all is always accepted.
+#define TPK_ST_APPLIED 0
+#define TPK_ST_PENDING 1
+#define TPK_ST_REFUSED 2
+static const char *TpkStatusText(int s) { return s == TPK_ST_APPLIED ? "applied" : s == TPK_ST_PENDING ? "pending" : "refused"; }
+static int TpkStatus(int action, int invalid, const int *res, int n)
+{
+    int i, acc = 0, pend = 0;
+    if (invalid) return TPK_ST_REFUSED;
+    for (i = 0; i < n; ++i) {
+        if (TpkIsRefused(res[i])) continue;
+        ++acc;
+        if (TpkIsPending(res[i])) ++pend;
+    }
+    if (action != TPK_ACT_REVERT_ALL && !acc) return TPK_ST_REFUSED;
+    return pend ? TPK_ST_PENDING : TPK_ST_APPLIED;
+}
+
+// 8. The ack text (_snprintf_s _TRUNCATE: a short buffer gives 0, never the CRT's invalid-parameter abort). busy = the first of two acks: every accepted key not decided yet is pending:busy (the status pending).
+//    keys / res: n entries; text (may be NULL) is written for a key whose valid flag is 0. Returns the length (0 = no room).
+static int TpkAckFormat(char *out, size_t cap, unsigned __int64 seq, int hasSeq, int action, int invalid, unsigned long pid,
+                       const TpKey *keys, const int *valid, const char (*text)[24], const int *res, int n, int busy)
+{
+    int i, o, st;
+    int tmp[TPK_MAX_KEYS];
+    if (n > TPK_MAX_KEYS) n = TPK_MAX_KEYS;
+    for (i = 0; i < n; ++i) tmp[i] = (busy && res[i] == TPK_R_QUEUED) ? TPK_R_PEND_BUSY : res[i];
+    st = TpkStatus(action, invalid, tmp, n);
+    if (hasSeq) o = _snprintf_s(out, cap, _TRUNCATE, "[Ack]\r\nseq=%I64u\r\nstatus=%s\r\npid=%lu\r\n[Keys]\r\n", seq, TpkStatusText(st), pid);
+    else o = _snprintf_s(out, cap, _TRUNCATE, "[Ack]\r\nseq=\r\nstatus=%s\r\npid=%lu\r\n[Keys]\r\n", TpkStatusText(st), pid);
+    if (o < 0 || cap == 0) return 0;
+    for (i = 0; i < n; ++i) {
+        int w;
+        if (valid[i]) w = _snprintf_s(out + o, cap - o, _TRUNCATE, "%016I64x=%s\r\n", keys[i], TpkResultText(tmp[i]));
+        else w = _snprintf_s(out + o, cap - o, _TRUNCATE, "%s=%s\r\n", text ? text[i] : "?", TpkResultText(tmp[i]));
+        if (w < 0) return 0;
+        o += w;
+    }
+    return o;
+}
+
+// 9. Applying one key to one live texture: the poke's level 0 size and format must be the live one's; it may carry more
+//    levels than the live texture (only the live ones are copied), not fewer.
+static int TpkSameShape(unsigned lw, unsigned lh, unsigned lfmt, unsigned llevels, const TpDds *t)
+{
+    return lw == t->w && lh == t->h && lfmt == t->fmt && llevels >= 1 && t->levels >= llevels;
+}
+// A key's result from its live textures: none -> pending:notloaded; every one copied -> applied; else pending:size.
+static int TpkKeyResult(int live, int copied)
+{
+    if (!live) return TPK_R_PEND_NOTLOADED;
+    return copied == live ? TPK_R_APPLIED : TPK_R_PEND_SIZE;
+}
+
+// 10. The [Probe] (BUILD_PLAN_370 P1, the fool-proof test): one live texture, not excluded, of a format the test writes. Score
+//     0 = not eligible. Drawn in the last second first (bound at a frame end), then the larger picture (walls and floors are
+//     the big sheets of a room), then the newer one (the room loaded last).
+static int TpkFmtOk(unsigned fmt)
+{
+    return fmt == TP_FMT_DXT1 || fmt == TP_FMT_DXT3 || fmt == TP_FMT_DXT5 || fmt == TP_FMT_A8R8G8B8 || fmt == TP_FMT_X8R8G8B8;
+}
+static unsigned __int64 TpkProbeScore(int excluded, unsigned fmt, unsigned w, unsigned h, unsigned levels, int drawnLastSecond,
+                                     unsigned madeSeq)
+{
+    unsigned __int64 area;
+    if (excluded || !TpkFmtOk(fmt) || !w || !h || w > 4096 || h > 4096 || !levels) return 0;
+    if ((fmt == TP_FMT_DXT1 || fmt == TP_FMT_DXT3 || fmt == TP_FMT_DXT5) && ((w & 3) || (h & 3))) return 0;  // whole blocks only
+    area = (unsigned __int64)w * h;  // <= 2^24
+    return ((unsigned __int64)(drawnLastSecond ? 1 : 0) << 62) | (area << 32) | (unsigned __int64)madeSeq;
+}
+
+#endif
