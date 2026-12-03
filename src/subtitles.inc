@@ -35,10 +35,14 @@ static int SubStock(void)
 static int SubVerts(void)
 {
     const int *t = (const int *)0x12F6DC0;
-    int l;
-    for (l = 0; l < 2; ++l)
-        if (t[3 * l] == 3) return t[3 * l + 2];
-    return 0x7FFFFFFF;
+    int l, open = 0;
+    // v3.69 I1: 563BA0 zeroes only used / count, the type word stays stale; read `used` like 563BC0 (the list in use with
+    // type 3, else a free list the next quad opens at 0). Before, the first glyph's outline found no list and was dropped.
+    for (l = 0; l < 2; ++l) {
+        if (t[3 * l + 1] && t[3 * l] == 3) return t[3 * l + 2];
+        if (!t[3 * l + 1]) open = 1;
+    }
+    return open ? 0 : 0x7FFFFFFF;
 }
 // v3.23.0 (review SH4-323-06): the vertices an extra copy at queue entry idx may use: the list's room less the stock
 // D1 + D2 quads (12 vertices) of every entry from idx to the end of the queue, so no outline / glitch / ring path (menu

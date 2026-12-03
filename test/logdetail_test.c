@@ -87,9 +87,9 @@ int main(void)
           !strcmp(OlShow(OLM_GAMEPLAY_LOG_DETAIL, "2"), OLW_GAMEPLAY_LOG_DETAIL_V_DETAILED) &&
           !strcmp(OlShow(OLM_GAMEPLAY_LOG_DETAIL, "3"), OLW_GAMEPLAY_LOG_DETAIL_V_EVERY_STEP) &&
           !strcmp(OlShow(OLM_GAMEPLAY_LOG_DETAIL, "4"), OLW_GAMEPLAY_LOG_DETAIL_V_DEEP), "the plan's words in level order");
-    CHECK(strlen(OLW_GAMEPLAY_LOG_DETAIL_VD_EVERY_STEP) < 64 && strlen(OLW_GAMEPLAY_YOUR_CONTENT_VD_ON) < 64 &&
+    CHECK(strlen(OLW_GAMEPLAY_LOG_DETAIL_VD_EVERY_STEP) < 64 && strlen(OLW_YCONTENT_YOUR_CONTENT_VD_ON) < 64 &&
           strlen(OLW_GAMEPLAY_LOG_DETAIL_VD_DETAILED) < 64 && strlen(OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP) < 64 &&
-          strlen(OLW_GAMEPLAY_LOG_DETAIL_VD_NORMAL) < 64 && strlen(OLW_GAMEPLAY_YOUR_CONTENT_VD_OFF) < 64,
+          strlen(OLW_GAMEPLAY_LOG_DETAIL_VD_NORMAL) < 64 && strlen(OLW_YCONTENT_YOUR_CONTENT_VD_OFF) < 64,
           "every value line fits modrows.inc's 64-byte texts");
 
     // the start: Level 2 (Detailed)

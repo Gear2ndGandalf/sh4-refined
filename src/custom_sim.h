@@ -30,8 +30,8 @@
 // v3.68 FIX1 (CU368-003): no cap on one key's files any more (was CU_CAND_MAX 8): every file of a key is a fallback, so the
 // next usable layer is always reached (CuCand, CuKeySig, texpack.inc TpCuNext walk the whole run).
 
-enum { CU_KIND_NONE = -1, CU_KIND_WIDE, CU_KIND_TEX, CU_KIND_FONT, CU_KIND_PRESETS, CU_KIND_PREVIEW, CU_KINDS };
-static const char *const kCuKindDir[CU_KINDS] = { "widescreen", "textures", "fonts", "presets", "preview" };
+enum { CU_KIND_NONE = -1, CU_KIND_WIDE, CU_KIND_TEX, CU_KIND_FONT, CU_KIND_PRESETS, CU_KIND_PREVIEW, CU_KIND_CHEATS /* v3.69 P5: cheats.inc reads custom\cheats\ and <pack>\cheats\ */, CU_KINDS };
+static const char *const kCuKindDir[CU_KINDS] = { "widescreen", "textures", "fonts", "presets", "preview", "cheats" };
 
 static int CuLower(int c) { return c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c; }
 static int CuStrICmp(const char *a, const char *b)  // case-insensitive (ASCII) compare, as _stricmp
@@ -43,7 +43,7 @@ static int CuStrICmp(const char *a, const char *b)  // case-insensitive (ASCII) 
     }
 }
 
-// The kind a folder name reserves (widescreen / textures / fonts / presets / preview), else CU_KIND_NONE (a pack).
+// The kind a folder name reserves (widescreen / textures / fonts / presets / preview / cheats), else CU_KIND_NONE (a pack).
 static int CuKindOf(const char *folder)
 {
     int k;

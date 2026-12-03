@@ -22,6 +22,7 @@ static FrgState g_frg;
 static LARGE_INTEGER g_frgQf, g_frgPrev;
 static int g_frgPrevPlay;                // the previous frame end was a play frame
 static DWORD g_frgRoomKey = 0xFFFFFFFFu;
+static int g_frgPrevGpu;                 // v3.69 DF369: the GPU ladder's level at the last frame end
 static int g_frgPrevBg;                  // the effect budget's level at the last frame end
 static DWORD g_frgShedTick;              // GetTickCount of its last step down (0 = none yet)
 static int g_frgShedSeen;
@@ -97,11 +98,12 @@ static void FrgFrameEnd(void)
     ms = g_frgPrev.QuadPart ? (float)((double)(now.QuadPart - g_frgPrev.QuadPart) * 1000.0 / (double)g_frgQf.QuadPart) : 0.0f;
     g_frgPrev = now;
     lv = BgLevel();
-    if (lv > g_frgPrevBg) {
+    if (lv > g_frgPrevBg || BgGpuLevel() > g_frgPrevGpu) {  // v3.69 DF369: the GPU ladder's steps are shedding too
         g_frgShedTick = GetTickCount();
         g_frgShedSeen = 1;
     }
     g_frgPrevBg = lv;
+    g_frgPrevGpu = BgGpuLevel();
     rate = *(volatile int *)0x5D5248;
     key = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
     if (key != g_frgRoomKey) {  // a room change (or the first frame): a waiting step up is taken here
@@ -130,7 +132,7 @@ static void FrgFrameEnd(void)
         const int skip = phase != s_prevPhase || InterlockedExchange(&g_crCutFrame, 0);
         s_prevPhase = phase;
         g_frgScene = phase != 0;  // v3.59 MERGE
-        play = mode == 6 && (phase == 0 || phase1) && !menu && !g_qsLoading && rate == g_rateNow && !g_inGate && InFront() && !pvCap;
+        play = FrgPlayFrame(1, SkActive(&g_sk)) && mode == 6 && (phase == 0 || phase1) && !menu && !g_qsLoading && rate == g_rateNow && !g_inGate && InFront() && !pvCap;
         if (play && skip) {  // v3.59 FR359: this interval is neither counted nor a break
             g_frgPrevPlay = 0;
             return;

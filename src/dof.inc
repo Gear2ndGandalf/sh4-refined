@@ -104,6 +104,9 @@ static float g_dofCapF;
 static int g_dofModeWas = -1, g_dofWhyWas = -1;  // the preview's last logged mode
 // per room
 static DWORD g_dofRoom = 0xFFFFFFFFu;
+static int GtFadeLiveNow(void);             // v3.69 DF369: teleport.inc (a fade is live this frame)
+static int g_dofGpuNow;                     // v3.69 DF369: the budget's GPU level for this live frame (0 in the pause's preview)
+static unsigned g_dofProbeFadeSkip;         // v3.69 DF369: frames the probe waited for a live Ghost Teleport fade (per room)
 static int g_dofProbeState;                 // 0 pending, 1 on, 2 off in this room
 static unsigned g_dofProbeNext = DOF_PROBE_AFTER;  // v3.45 RB345-01: the eligible frame of the room's next probe try
 static int g_dofProbeTries;                 // v3.45 RB345-01: tries done in this room
@@ -743,14 +746,15 @@ static void DofRoomLine(void)
     DofTallyText(&g_dofTally, 0, why, (int)sizeof why);
     DofTallyText(&g_dofTally, 1, design, (int)sizeof design);
     {   // v3.52 FX352: + the frames drawn with the player close to the camera (after the focus range; only when any)
-        char close[64];
-        close[0] = 0;
+        char close[64], fs[64];
+        close[0] = 0, fs[0] = 0;
+        if (g_dofProbeFadeSkip) sprintf_s(fs, sizeof fs, " (waited %u frame(s) for a teleport fade)", g_dofProbeFadeSkip);
         if (g_dofCloseFoc) sprintf_s(close, sizeof close, " (the player close to the camera in %u frame(s))", g_dofCloseFoc);
         LogV("depth of field: stage %lX room %lX: drawn in %u of %u frames it was asked for (not drawn: %s; the cut-scene's own focus %u); "
-             "skipped by design: %s; focus %.0f .. %.0f%s; ours %.3f ms a frame on average, %.3f at most; %s %s; probe: %s; render targets %.1f MB",
+             "skipped by design: %s; focus %.0f .. %.0f%s; ours %.3f ms a frame on average, %.3f at most; %s %s; probe: %s%s; render targets %.1f MB",
              g_dofRoom >> 16, g_dofRoom & 0xFFFF, g_dofDrawn, g_dofEligible, why, g_dofSceneFoc, design,
              g_dofDrawn ? g_dofFMin : 0.0f, g_dofDrawn ? g_dofFMax : 0.0f, close, g_dofDrawn ? g_dofMs / g_dofDrawn : 0.0, g_dofMsMax,
-             kDofModeName[DofModeGet()], kDofStrName[DofStrGet()], kDofProbeName[g_dofProbeVerdict], DofMb(g_dofVram));
+             kDofModeName[DofModeGet()], kDofStrName[DofStrGet()], kDofProbeName[g_dofProbeVerdict], fs, DofMb(g_dofVram));
     }
     if (!g_dofFirstLogged && g_dofEligible >= DOF_NONE_YET && !g_dofDrawn) {  // v3.61 DF361: never drawn yet: always written
         static volatile LONG s_q;
@@ -783,7 +787,7 @@ static void DofRoomTick(DWORD room)
     g_dofProbeState = g_dofProbeOn && !RbOff() && !g_dofRbBad ? 0 : 1;  // v3.45 RB345: no read back on this backend: on at once, unprobed
     g_dofProbeVerdict = g_dofProbeOn && RbOff() ? DOFP_NOREAD : g_dofProbeOn && g_dofRbBad ? DOFP_BADREAD : DOFP_NONE;  // v3.61 DF361: + BADREAD
     g_dofEligible = g_dofDrawn = g_dofSceneFoc = 0;
-    g_dofCloseFoc = 0, g_dofCloseSeen = 0;  // v3.52 FX352
+    g_dofCloseFoc = 0, g_dofCloseSeen = 0, g_dofProbeFadeSkip = 0;  // v3.52 FX352 / v3.69 DF369
     g_dofProbeNext = DOF_PROBE_AFTER, g_dofProbeTries = 0;  // v3.45 RB345-01
     memset(&g_dofTally, 0, sizeof g_dofTally);
     g_dofMs = 0.0;
@@ -879,6 +883,33 @@ static int DofCalRead(const FxLockRect8 *lr, int read[DOF_CAL_N])
     }
     return DofCalOk(read, g_dofProbeTries);
 }
+// v3.69 DF369 (R4 F4): the probe read back the whole 2560x1440 map (12-16 ms at 2560, 27-32 ms at 5120, once a room) for 576 grid
+// samples, the figure's column and 4 test patches. Now only those pixels are copied (one 1x1 source rectangle each). If the
+// test patches come back wrong that way, the same probe reads the whole map once and rectangles are not used again.
+#define DOF_RECT_MAX 640
+static int g_dofRectOff, g_dofRectsUsed;
+static int DofProbeRects(RECT *r, int max, int w, int h, const float fig[2][2], int figOk, const Viewport8 *vp)
+{
+    int n = 0, gx, gy, k;
+    for (gy = 0; gy < DOF_PROBE_GY; ++gy)
+        for (gx = 0; gx < DOF_PROBE_GX && n < max; ++gx) {
+            const int x = (int)(((float)gx + 0.5f) * (float)w / DOF_PROBE_GX), y = (int)(((float)gy + 0.5f) * (float)h / DOF_PROBE_GY);
+            r[n].left = x, r[n].top = y, r[n].right = x + 1, r[n].bottom = y + 1, ++n;
+        }
+    for (k = 0; k < DOF_CAL_N && n < max; ++k) {
+        const int x = DofCalX(k) + DOF_CAL_PX / 2, y = DOF_CAL_PX / 2;
+        r[n].left = x, r[n].top = y, r[n].right = x + 1, r[n].bottom = y + 1, ++n;
+    }
+    if (figOk)
+        for (k = 0; k < DOF_PROBE_FIG && n < max; ++k) {
+            const float t = (float)k / (float)(DOF_PROBE_FIG - 1);
+            const int x = (int)(fig[0][0] + (fig[1][0] - fig[0][0]) * t), y = (int)(fig[0][1] + (fig[1][1] - fig[0][1]) * t);
+            if (x >= (int)vp->x && y >= (int)vp->y && x < (int)(vp->x + vp->w) && y < (int)(vp->y + vp->h) && x < w && y < h && x >= 0 && y >= 0) {
+                r[n].left = x, r[n].top = y, r[n].right = x + 1, r[n].bottom = y + 1, ++n;
+            }
+        }
+    return n;
+}
 static int DofProbeRun(void *dev, void *ds, int w, int h, float p22, float p32, float F, const float fig[2][2], int figOk,
                        const Viewport8 *vp)
 {
@@ -890,6 +921,9 @@ static int DofProbeRun(void *dev, void *ds, int w, int h, float p22, float p32, 
     int j, verdict = DOFP_NONE, cal = 0, calRead[DOF_CAL_N] = { -1, -1, -1, -1 };  // v3.61 DF361: + the test patches
     float share = 0.0f;
     char codes[64];
+    RECT rr[DOF_RECT_MAX];
+    int nrr = 0, useRects = !g_dofRectOff, rectFault = 0;  // v3.69 fix 1 (R369-DOF-001): rectFault = the rectangle read faulted
+    RbState keepRb;  // v3.69 fix 1 (R369-DOF-001): the read back's try counts before a rectangle try (a rectangle-only failure is not a path's failure)
     if (RbOff()) return DOFP_NOREAD;  // v3.45 RB345: no read back on this backend: no map drawn (the room line says so)
     if (g_dofRbBad) return DOFP_BADREAD;  // v3.61 DF361: the read back gave wrong pixels this session: not probed again
     if (RbUnreliable()) {  // v3.61 MERGE: a pixel check's test patches found it first (post.inc RbMarkUnreliable logged it)
@@ -918,12 +952,35 @@ static int DofProbeRun(void *dev, void *ds, int w, int h, float p22, float p32, 
         return DOFP_NONE;
     }
     cal = DofCalDraw(dev, w, h);  // v3.61 DF361: the read back's test patches (DofCalOk)
+    if (!cal) useRects = 0;  // (the patches are the sample copy's check)
+    if (useRects) nrr = DofProbeRects(rr, DOF_RECT_MAX, w, h, fig, figOk, vp);
+    memset(&in, 0, sizeof in);
+    in.figMin = -1;
+retryRead:
+    verdict = DOFP_NONE;
+    g_dofRectsUsed = useRects;
+    keepRb = g_rb;
     __try {
-        if (!RbBegin(dev, g_dofBand.surf, (UINT)w, (UINT)h, &rb, "the depth probe")) {
+        if (!RbBeginR(dev, g_dofBand.surf, (UINT)w, (UINT)h, &rb, "the depth probe", useRects ? rr : NULL, useRects ? (UINT)nrr : 0u)) {
+            if (useRects) {  // v3.69 fix 1 (R369-DOF-001): the sample-only copy failed: rectangles off for the session, the whole map once
+                g_rb = keepRb;  // (the failed rectangle tries do not count against the paths: the whole-map try below is their real test)
+                useRects = 0;
+                g_dofRectOff = 1;
+                Log("depth of field: the depth probe's sample-only read back (%d source rectangles) failed on this backend: rectangles "
+                    "are off for this session, the whole map is read", nrr);
+                goto retryRead;
+            }
             verdict = DOFP_NOREAD;  // v3.45 RB345: honest: nothing read (RbBegin logged the session's verdict once)
         } else if (cal && !DofCalRead(&rb.lr, calRead)) {  // v3.61 DF361: the read back gave wrong pixels: not trusted
             RbEnd(&rb);
             verdict = DOFP_BADREAD;
+            if (useRects) {  // v3.69 DF369: the sample copy did not read right: the whole map once, rectangles off for the session
+                useRects = 0;
+                g_dofRectOff = 1;
+                Log("depth of field: the depth probe's sample-only read back (%d source rectangles) gave wrong pixels on this backend: "
+                    "the whole map is read, as before v3.69", nrr);
+                goto retryRead;
+            }
         } else {
             int gx, gy, k;
             lr = rb.lr;
@@ -955,6 +1012,19 @@ static int DofProbeRun(void *dev, void *ds, int w, int h, float p22, float p32, 
         } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
         verdict = DOFP_NONE;
+        if (useRects) {  // v3.69 fix 1 (R369-DOF-001): a rectangle read that faulted: rectangles off for the session, the whole map once
+            useRects = 0;
+            g_dofRectOff = 1;
+            rectFault = 1;
+        }
+    }
+    if (rectFault) {
+        Log("depth of field: the depth probe's sample-only read back (%d source rectangles) faulted on this backend: rectangles are off "
+            "for this session, the whole map is read", nrr);
+        rectFault = 0;
+        memset(&in, 0, sizeof in);
+        in.figMin = -1;
+        goto retryRead;
     }
     QueryPerformanceCounter(&t1);
     if (verdict == DOFP_BADREAD && !g_dofRbBad) {  // v3.61 DF361: once a session (no room is probed again)
@@ -977,10 +1047,10 @@ static int DofProbeRun(void *dev, void *ds, int w, int h, float p22, float p32, 
     {
         static volatile LONG s_q;
         if (LogQuota(&s_q, 400))
-            LogV("depth of field: stage %lX room %lX: depth probe (%dx%d, %u samples, %.2f ms, %s%s): codes %s (the largest %.0f %%); her figure "
+            LogV("depth of field: stage %lX room %lX: depth probe (%dx%d, %u samples, %.2f ms, %s%s%s): codes %s (the largest %.0f %%); her figure "
                  "%d sample(s), nearest code %d (her depth %.0f = code %d): %s", g_dofRoom >> 16, g_dofRoom & 0xFFFF, w, h, in.n,
                  g_dofQf.QuadPart ? (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)g_dofQf.QuadPart : 0.0,
-                 rb.path >= 0 ? "read back ok via the " : "no read back", rb.path >= 0 ? kRbPathShort[rb.path] : "",  // v3.45 RB345
+                 rb.path >= 0 ? "read back ok via the " : "no read back", rb.path >= 0 ? kRbPathShort[rb.path] : "", g_dofRectsUsed && rb.path >= 0 ? ", the samples only" : "",  // v3.45 RB345 / v3.69 DF369
                  codes, share * 100.0f, in.figN, in.figMin, F, DofProbeCodeOf(F), kDofProbeName[verdict]);
     }
     return verdict;
@@ -1048,7 +1118,7 @@ static void DofCtxRescue(void *dev, DofCtx *c)
 // (DofStArm) and disarms it after (the last clean). 1 = every draw went through.
 static int DofDrawSides(void *dev, const DofPlanT *pl, int strength, int fromBand, float w, float h, int *draws)
 {
-    const int blend = DofBlend(dev);
+    const int blend = DofBlend(dev) && g_dofGpuNow < BGG_WHOLE;  // v3.69 DF369: GPU level 1: whole levels only
     int sd, ok = DofStencilClean(dev, w, h, -1e9f, 1e9f), done = 0;
     for (sd = 0; sd < DOF_SIDES && ok; ++sd) {
         const DofSideT *s = &pl->side[sd];
@@ -1178,7 +1248,7 @@ static void DofFrame(void *dev)
     const int phase = *(volatile int *)0xFD5C20, capture = *(volatile int *)0x12E3E2C == 1, play = FxGameplay();
     const int mode = DofModeGet(), strength = DofStrGet();
     const DWORD room = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
-    int gate, cap, draw = 0, src = DOFF_NONE, figOk = 0, nSlices = 0, nDraws = 0, why = DOFN_DRAWN, drew = DOFN_NOPLAN;
+    int dfOk, gate, cap, draw = 0, src = DOFF_NONE, figOk = 0, nSlices = 0, nDraws = 0, why = DOFN_DRAWN, drew = DOFN_NOPLAN;
     float F = 0.0f, pw = 0.0f, fig[2][2], dt;
     Viewport8 vp;
     LARGE_INTEGER t0, t1;
@@ -1249,7 +1319,8 @@ static void DofFrame(void *dev)
     }
     if (gate == DOFG_ON) {
         ++g_dofEligible;
-        if (src != DOFF_NONE && g_dofProbeState == 0) {  // the room's probe, after its load settled; nothing drawn until it answered
+        if (src != DOFF_NONE && g_dofProbeState == 0 && GtFadeLiveNow()) ++g_dofProbeFadeSkip;
+        if (src != DOFF_NONE && g_dofProbeState == 0 && !GtFadeLiveNow()) {  // v3.69 DF369: not in a frame with her fade (her figure may be gone); the room's probe, after its load settled; nothing drawn until it answered
             if (g_dofEligible >= g_dofProbeNext && !capture) {  // v3.45 RB345-01: a retry waits DOF_PROBE_AFTER more
                 FxSurfDesc8 d;
                 int v = DOFP_NONE;
@@ -1278,11 +1349,16 @@ static void DofFrame(void *dev)
         if (src != DOFF_NONE) why = g_dofProbeState == 0 ? DOFN_PROBEWAIT : g_dofProbeState == 2 ? DOFN_PROBEOFF : DOFN_DRAWN;
         draw = src != DOFF_NONE && g_dofProbeState == 1;
     }
+    g_dofGpuNow = cap ? 0 : BgGpuLevel();  // v3.69 DF369 (R4 F2): the GPU ladder
+    if (draw && !cap) g_bgGpuDofStamp = g_bgFrameNo;  // (it would draw: the ladder's level 1 .. 3 are useful)
+    if (draw && !cap && g_dofGpuNow >= BGG_OFF) draw = 0, why = DOFN_SHED;
     if (!draw && !cap) {
         if (gate == DOFG_ON) DofNote(why);
         return;
     }
-    if (!DofDrawFrame(dev, draw, cap, F, strength, src == DOFF_CLOSE, &nSlices, &nDraws, &fail, &drew)) {  // v3.52 FX352: + farOnly
+    dfOk = DofDrawFrame(dev, draw, cap, F, strength, src == DOFF_CLOSE || g_dofGpuNow >= BGG_FAR, &nSlices, &nDraws, &fail, &drew);
+    g_dofGpuNow = 0;
+    if (!dfOk) {  // v3.52 FX352: + farOnly
         if (gate == DOFG_ON) DofNote(DOFN_FAILED);
         DofFail(fail ? fail : "a draw failed", E_FAIL);
         return;
@@ -1344,12 +1420,14 @@ static void __cdecl DofFrameC(void)
     BgPop();
     InterlockedExchange(&g_dofIn, 0);
 }
+static void GtLateAfterDof(void);  // v3.69 DF369: teleport.inc
 static __declspec(naked) void hkDofGrid(void)  // 4EFBCA: was `call 55DD80` (no arguments; the caller tests its eax)
 {
     __asm {
         pushad
         pushfd
         call DofFrameC
+        call GtLateAfterDof  // v3.69 DF369: Ghost Teleport's clean fade after the blur and the marks
         popfd
         popad
         jmp dword ptr [g_dofGridFn]

@@ -483,7 +483,9 @@ static void RbLog(int ev, int p, UINT w, UINT h, const char *who)
         break;
     }
 }
-static int RbBegin(void *dev, void *rt, UINT w, UINT h, RbRead *r, const char *who)
+// v3.69 DF369 (R4 F4): rects / nrects = the only parts of rt copied (D3D8 CopyRects' source rectangles, destination at the same
+// place; the rest of the copy is undefined and not read); NULL / 0 = the whole surface
+static int RbBeginR(void *dev, void *rt, UINT w, UINT h, RbRead *r, const char *who, const void *rects, UINT nrects)
 {
     int order[RBP_N], n, i;
     memset(r, 0, sizeof *r);
@@ -503,7 +505,7 @@ static int RbBegin(void *dev, void *rt, UINT w, UINT h, RbRead *r, const char *w
         r->mem = mem;
         if (SUCCEEDED(hr)) {
             step = RBS_COPY;
-            hr = ((FxCopyRects_t)VT(dev, 28))(dev, rt, NULL, 0, r->mem, NULL);
+            hr = ((FxCopyRects_t)VT(dev, 28))(dev, rt, (void *)rects, nrects, r->mem, NULL);
         }
         if (SUCCEEDED(hr)) {
             step = RBS_LOCK;
@@ -526,6 +528,7 @@ static int RbBegin(void *dev, void *rt, UINT w, UINT h, RbRead *r, const char *w
     }
     return 0;
 }
+static int RbBegin(void *dev, void *rt, UINT w, UINT h, RbRead *r, const char *who) { return RbBeginR(dev, rt, w, h, r, who, NULL, 0); }
 // ---------------------------------------------------------------- v3.44 CS344: the pixel check (also shadows.inc's)
 // A fixed test draw through the real shader and constants into a tiny target of ours, read back, so the log shows what
 // reached the pixels, not what the device's constant cache holds (v3.43: c1 read back right, the picture unchanged).
@@ -986,6 +989,7 @@ static int PpPass(int where)
     if (doB && !(FxShader(dev, FXT_PPBRIGHT) && FxShader(dev, FXT_PPMEAN) && FxShader(dev, FXT_PPUP) && FxShader(dev, FXT_PPCOMP)))
         PpFail(PPE_BLOOM, "a pixel shader could not be made", E_FAIL), doB = 0;
     if (doG && !FxShader(dev, FXT_PPGRADE)) PpFail(PPE_GRADE, "its pixel shader could not be made", E_FAIL), doG = 0;
+    if (ls >= PP_LENS_MIN && where == 1) g_bgGpuLensStamp = g_bgFrameNo, ls = BgGpuLevel() >= BGG_LENS ? 0.0f : ls;  // v3.69 DF369: the GPU ladder's level 4 (fix 2: the lens has its own level; was level 3 with depth of field)
     if (ls >= PP_LENS_MIN && !FxShader(dev, FXT_PPLENS)) PpFail(PPE_LENS, "its pixel shader could not be made", E_FAIL), ls = 0.0f;
     if (b) PpNote(PPE_BLOOM, doB ? 1 : PpWith(kPpBloomWith, f) ? 3 : 2, f, where);
     if (g) PpNote(PPE_GRADE, doG ? 1 : PpWith(kPpGradeWith, f) ? 3 : 2, f, where);

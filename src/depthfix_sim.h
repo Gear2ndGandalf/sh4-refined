@@ -48,6 +48,12 @@ static int DfxKind(const void *model, const void *task, const void *her, const v
     return -1;
 }
 
+// v3.69 DF369 (R6 F2): while Ghost Teleport's fade is live (fadeFix 0..128 = her opacity x128; -1 = no fade this frame) and she is
+// under half opacity (< 64, Fade In's rule), her body and weapon are left out of the depth restore: the effects behind her then
+// show through her instead of being cut out of her silhouette. Other bodies (Eileen escort, Cynthia) always stay.
+#define DFX_SEE_FIX 64
+static int DfxLeaveOut(int kind, int fadeFix) { return (kind == DFK_PLAYER || kind == DFK_WEAPON) && fadeFix >= 0 && fadeFix < DFX_SEE_FIX; }
+
 // the once-a-frame gate. who: 0 Death Presence, 1 Echo; look: 0 normal, 1 Thermal, 2 night vision, 3 Spirit Vision.
 // Echo's Spirit Vision draw comes before Spirit Vision's own sprites (calibrated x 1/128, screenfx.inc GvPass): it does
 // not restore there (her soul fire would dim over her body); Death Presence's Spirit Vision draw comes after them.

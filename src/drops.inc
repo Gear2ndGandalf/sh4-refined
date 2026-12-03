@@ -932,16 +932,18 @@ static unsigned DropWtD(int g)
 // v3.67 WP367: never drops is now: no pickup text yet (Pistol, Torch: WTW_NO_TEXT), then no pickup script (noScript =
 // WtMaskNoScript: the hook's weapons it does not answer; WTW_NEVER_DROPS); both at the title too. In a game the Steel Pipe
 // guard comes next (pipeOk 0 = story flag 0x5EB clear: WTW_PIPE), then One Weapon and the rest as before.
-static WtMask DropMaskOf(int inGame, int ownedGuns, WtMask ownedW, WtMask residentW, int weaponsOut, WtMask noScript, int pipeOk,
-                         unsigned char *why)
+// v3.69 P4: + off (Weapon Limits Off) and hookBits (PsHookBits): the no-text / never-drops reasons stay only for a weapon the
+// hook does not answer, the Steel Pipe guard is gone; off = 0 is v3.68's mask bit for bit (DropMaskOf)
+static WtMask DropMaskOfL(int inGame, int ownedGuns, WtMask ownedW, WtMask residentW, int weaponsOut, WtMask noScript, int pipeOk,
+                          unsigned char *why, int off, unsigned long long hookBits)
 {
     WtMask E = WT_ALL(WT_N_SUPPLY);
     const WtMask weapons = WtMaskWeapons();
     if (why) memset(why, 0, WT_N_MAX);
-    WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskNeverDrop() & WtItemMaskOfFlags(WTF_NO_TEXT), WTW_NO_TEXT);  // v3.67 WP367
-    WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskNeverDrop() | noScript, WTW_NEVER_DROPS);                   // v3.67 WP367: + noScript
+    WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskNeverDropL(off, hookBits) & WtMaskNoTextL(off, hookBits), WTW_NO_TEXT);  // v3.67 WP367
+    WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskNeverDropL(off, hookBits) | noScript, WTW_NEVER_DROPS);                   // v3.67 WP367: + noScript
     if (!inGame) return E;
-    WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskPipe(pipeOk), WTW_PIPE);  // v3.67 WP367
+    WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskPipeL(off, pipeOk), WTW_PIPE);  // v3.67 WP367
     WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskOneWeapon(weaponsOut), WTW_ONE_WEAPON);
     WtMaskOut(&E, why, WT_N_SUPPLY, ownedW & weapons, WTW_OWNED);
     if (!(ownedGuns & DROP_NEED_PISTOL)) WtMaskOut(&E, why, WT_N_SUPPLY, WtItemMaskOfFlags(WTF_NEED_PISTOL), WTW_NEED_PISTOL);
@@ -949,17 +951,27 @@ static WtMask DropMaskOf(int inGame, int ownedGuns, WtMask ownedW, WtMask reside
     WtMaskOut(&E, why, WT_N_SUPPLY, weapons & ~residentW, WTW_NOT_LOADED);
     return E;
 }
+static WtMask DropMaskOf(int inGame, int ownedGuns, WtMask ownedW, WtMask residentW, int weaponsOut, WtMask noScript, int pipeOk,
+                         unsigned char *why)
+{
+    return DropMaskOfL(inGame, ownedGuns, ownedW, residentW, weaponsOut, noScript, pipeOk, why, 0, 0);
+}
 // the draw's eligible entries: the menu's set in a game, and on (share > 0). The draw passes in ownedW also the weapons
 // lying now as a drop of ours (DropLyingWeapons): never a second of one weapon while the first lies
 // v3.67 WP367: + noScript (the hook's unanswered weapons) and pipeOk (the Steel Pipe guard), as DropMaskOf
-static WtMask DropEligOf(const unsigned *s, int ownedGuns, WtMask ownedW, WtMask residentW, int weaponsOut, WtMask noScript,
-                         int pipeOk)
+static WtMask DropEligOfL(const unsigned *s, int ownedGuns, WtMask ownedW, WtMask residentW, int weaponsOut, WtMask noScript,
+                          int pipeOk, int off, unsigned long long hookBits)  // v3.69 P4: + Weapon Limits
 {
-    WtMask E = DropMaskOf(1, ownedGuns, ownedW, residentW, weaponsOut, noScript, pipeOk, NULL), on = 0;
+    WtMask E = DropMaskOfL(1, ownedGuns, ownedW, residentW, weaponsOut, noScript, pipeOk, NULL, off, hookBits), on = 0;
     int i;
     for (i = 0; i < WT_N_SUPPLY; ++i)
         if (s[i]) on |= WT_BIT(i);
     return E & on;
+}
+static WtMask DropEligOf(const unsigned *s, int ownedGuns, WtMask ownedW, WtMask residentW, int weaponsOut, WtMask noScript,
+                         int pipeOk)
+{
+    return DropEligOfL(s, ownedGuns, ownedW, residentW, weaponsOut, noScript, pipeOk, 0, 0);
 }
 // the inputs of one decision: s = the stored Supply shares (WtSupplyShares, never rerolled), legacy = WTP_LEGACY
 // (WtLegacySupply: L_supply with ClassTilt 1), tilt = WTP_TILT (ClassTilt 1), owned = the guns (DROP_NEED_* bits, the
@@ -1488,6 +1500,19 @@ static WtMask DropLyingWeapons(void)
 }
 // v3.67 FIX1 (MODES_AUDIT_367 D1): the weapon entries with a static pickup shown in the loaded room (DropStaticWeaponsIn)
 static WtMask DropStaticWeaponsHere(void) { return DropStaticWeaponsIn(*(const BYTE *const volatile *)0x13D8200); }
+// v3.69 P4: Weapon Limits Off's Supply pre-load (randomizer.inc RzSupplyPreload): this weapon has a Supply share, Supply Drops is
+// on and it is not yours (the room load makes its model files resident so the drop's residency test passes)
+static int DropWeaponWanted(int item)
+{
+    unsigned s[WT_N_MAX];
+    int i;
+    if ((int)g_dropLevel <= 0 || (int)g_dropLevel >= DROP_LEVELS) return 0;
+    memset(s, 0, sizeof s);
+    WtSupplyShares(s);
+    for (i = 0; i < WT_N_SUPPLY; ++i)
+        if (kWtSupply[i].item == item) return s[i] != 0;
+    return 0;
+}
 // the Supply Weights rows' eligible set (W-R's WtGreyWhy, the Options menu: DESIGN 7 "Grey rows", DropMaskOf's order).
 // At the title only "never drops". The page itself greys with Supply Drops Off (W-A's DEPS). The answer is kept 100 ms
 // (the rows ask it many times a frame; the residency lookups are game calls), per in-game state.
@@ -1506,9 +1531,9 @@ static void DropMenuMask(WtMask *E, unsigned char *why)
         WtMask owned = 0, resident = 0;
         if (inGame) {
             guns = DropOwnedGuns(), owned = DropOwnedWeapons(), out = RzWeaponsOut(), pipeOk = RzPipeOk();
-            resident = out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDrop() & ~noScript & ~owned);
+            resident = out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDropL(RzLimitsOff(), PsHookBits()) & ~noScript & ~owned);  // v3.69 P4
         }
-        s_E = DropMaskOf(inGame, guns, owned, resident, out, noScript, pipeOk, s_why);
+        s_E = DropMaskOfL(inGame, guns, owned, resident, out, noScript, pipeOk, s_why, RzLimitsOff(), PsHookBits());  // v3.69 P4
         s_have = 1, s_inGame = inGame, s_at = now;
     }
     *E = s_E;
@@ -1551,8 +1576,8 @@ static int DropSupplyDecide(int level, int cls, unsigned roll, int owned, DropWt
         const WtMask ownedW = held | here;                              // (one of each weapon lying at most)
         const WtMask noScript = WtMaskNoScript(PsHookBits());          // v3.67 WP367: the hook's unanswered weapons
         const int out = RzWeaponsOut();
-        in.elig = DropEligOf(s, owned, ownedW, out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDrop() & ~noScript & ~ownedW),
-                             out, noScript, RzPipeOk());  // v3.67 WP367: + no script, the Steel Pipe guard
+        in.elig = DropEligOfL(s, owned, ownedW, out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDropL(RzLimitsOff(), PsHookBits()) & ~noScript & ~ownedW),
+                              out, noScript, RzPipeOk(), RzLimitsOff(), PsHookBits());  // v3.67 WP367: + no script, the Steel Pipe guard  // v3.69 P4: Weapon Limits
         if (here) {  // (said only for a weapon with a share: the others could never be drawn anyway)
             static volatile LONG s_qh;
             char nb[200];
@@ -1908,6 +1933,8 @@ static void DropTickC(void)
     DropOwnedClear(*(volatile int *)0xFD5C20 == 0 && *(volatile int *)0xECB1B4 == 0 && *(volatile int *)0xFD5A74 == 0 &&
                        *(volatile int *)0xFD5AA0 == 0 && !g_qsLoading && rate >= 1 && rate <= 240 && *(void *volatile *)0xFD5BA0,
                    stage, room);
+    // v3.69 fix 2 (WL-P2-002): the two story nets no longer run here (this tick returns at once when Supply Drops failed to install or faulted):
+    // randomizer.inc RzOwnTick runs them from the dispatcher (quicksave.inc), in Weapon Limits Safe and Off
     if (level <= 0 || level >= DROP_LEVELS) {
         if (g_dropWasOn) DropTableReset(&g_dropTab), g_dropWasOn = 0;
         return;

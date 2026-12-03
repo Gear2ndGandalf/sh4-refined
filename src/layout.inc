@@ -112,10 +112,12 @@ OL_OPEN(6) OL_OPEN(7) OL_OPEN(8) OL_OPEN(9) OL_OPEN(10) OL_OPEN(11) OL_OPEN(12) 
 OL_OPEN(17) OL_OPEN(18) OL_OPEN(19) OL_OPEN(20) OL_OPEN(21)  // v3.62 HY362: + 17 (Henry's Body)  // v3.64 OL364: + 20 (Spirit Key)
 OL_OPEN(22) OL_OPEN(23) OL_OPEN(24) OL_OPEN(25) OL_OPEN(26) OL_OPEN(27) OL_OPEN(28) OL_OPEN(29)  // v3.65 RZ365A: L365-0's ids 22 .. 37
 OL_OPEN(30) OL_OPEN(31) OL_OPEN(32) OL_OPEN(33) OL_OPEN(34) OL_OPEN(35) OL_OPEN(36) OL_OPEN(37)
+OL_OPEN(38) OL_OPEN(39)  // v3.69: Display > Wide Screen, Gameplay > Your Content
 static const void *OlOpenFn(int lp)
 {
     static const void *const k365[LP_MAX - 22] = { OlOpen22, OlOpen23, OlOpen24, OlOpen25, OlOpen26, OlOpen27, OlOpen28, OlOpen29,
-                                                   OlOpen30, OlOpen31, OlOpen32, OlOpen33, OlOpen34, OlOpen35, OlOpen36, OlOpen37 };  // v3.65 RZ365A
+                                                   OlOpen30, OlOpen31, OlOpen32, OlOpen33, OlOpen34, OlOpen35, OlOpen36, OlOpen37,
+                                                   OlOpen38, OlOpen39 };  // v3.65 RZ365A  // v3.69: + 38, 39
     if (lp >= 22 && lp < LP_MAX) return k365[lp - 22];  // v3.65 RZ365A
     switch (lp) {
     case 6: return OlOpen6;
@@ -348,6 +350,7 @@ static void OlSrcIn(int s, const void **a, const void **b)
     // v3.63.3 HW3633: OLS_HUDW (HUD Width, hudbox.inc HwIn) removed: the row is hidden
     // v3.65 RZ365A: the Randomizer round's rows (W-R's One Weapon Mode and action inputs, W-E's two cheats)
     case OLS_RZ_ONEWPN_I: case OLS_RZ_ONEWPN_S: *a = RzInOneWpn; break;  // one setting, two rows (Item Types, Supply Weights)
+    case OLS_RZ_LIMITS_I: case OLS_RZ_LIMITS_S: *a = RzInLimits; break;  // v3.69 P4
     case OLS_RZ_ROLLNOW: *a = RzInRollNow; break;
     case OLS_RZ_ROLLITEMS: *a = RzInRollItems; break;
     case OLS_RZ_ROLLENEMIES: *a = RzInRollEnemies; break;
@@ -357,6 +360,8 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_ABOUT: *a = OlAboutIn; break;  // v3.66 PK366: Gameplay > About (an action row that does nothing)
     case OLS_CUSTOM: *a = CuRowIn; break;   // v3.68 C YC368: Gameplay > Your Content (modrows.inc; no origin page)
     case OLS_LOGDETAIL: *a = LdRowIn; break;  // v3.68 C LD368: Gameplay > Log Detail (modrows.inc; no origin page)
+    case OLS_MOVIES: *a = MvRowIn; break;  // v3.69 P1 I3: Display > Wide Screen > Movies (movies.inc; no origin page)
+    case OLS_CHEATS: *a = ChRowIn; break;  // v3.69 P5: Gameplay > Your Content > Your Cheats (modrows.inc; no origin page)
     }
 }
 // v3.65 RZ365A: a value row whose record no origin page holds (yet): built here from its owner's functions, so the row is
@@ -368,11 +373,14 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     const int label = Ol4Add(d->label ? d->label : d->pn);
     switch (s) {
     case OLS_RZ_ONEWPN_I: case OLS_RZ_ONEWPN_S: FillRow(r, RzInOneWpn, RzGetOneWpn, g_olOnOffIds, 2, label, RzDescOneWpn); return 1;
+    case OLS_RZ_LIMITS_I: case OLS_RZ_LIMITS_S: FillRow(r, RzInLimits, RzGetLimits, g_rzIdsLimits, 2, label, RzDescLimits); return 1;  // v3.69 P4
     case OLS_UNBREAK: FillRow(r, UbIn, UbGet, g_olOnOffIds, 2, label, UbDesc); return 1;
     case OLS_DISCARD: FillRow(r, DcIn, DcGet, g_olOnOffIds, 2, label, DcDesc); return 1;
     case OLS_MAPSC: FillRow(r, MpIn, MpGet, g_olOnOffIds, 2, label, MpDesc); return 1;  // v3.66 IN366
     case OLS_CUSTOM: FillRow(r, CuRowIn, CuRowGet, g_olOnOffIds, 2, label, CuRowDesc); return 1;  // v3.68 C YC368
     case OLS_LOGDETAIL: FillRow(r, LdRowIn, LdRowGet, g_mrLdIds, LOG_ROW_N, label, LdRowDesc); return 1;  // v3.68 C LD368
+    case OLS_MOVIES: FillRow(r, MvRowIn, MvRowGet, g_mvIds, MV_N, label, MvRowDesc); return 1;  // v3.69 P1 I3
+    case OLS_CHEATS: FillRow(r, ChRowIn, ChRowGet, g_olOnOffIds, 2, label, ChRowDesc); return 1;  // v3.69 P5
     }
     return 0;
 }
@@ -571,7 +579,7 @@ static void OlLayoutBuild(void)
     OlAboutInit();  // v3.66 PK366: Gameplay > About's line before its row is built
     for (i = 0; i < OL_PAGES; ++i) OlBuildPage(kOlBuildOrder[i], (const DWORD *)(ULONG_PTR)kExitAt);  // v3.58 PV358: OL_PAGES (was LP_MAX - 3)  // v3.64 OL364: LP_MAX (all 22)
     for (lp = LP_N; lp < LP_MAX; ++lp) {  // the tree: a page's parent and the row that opens it (Back lands there)
-        const int par = kOlPage[lp].parent;
+        const int par = OlParent(lp, g_olMoves);  // v3.69: Wide Screen's parent is Sound with StockMoves=0
         int r;
         if (!g_lpCount[lp] || par < 0) continue;
         for (r = 0; r < g_lpCount[par] && r < OL_ROWS; ++r)

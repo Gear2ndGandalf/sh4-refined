@@ -18,6 +18,7 @@
 // after 0.5 s (its quick window: rateguard.inc). The powers drawing come from loghealth.inc (g_bgPwMask: the ledger's
 // draw parts and Ghost Teleport's fade). Hidden [Graphics] EffectBudgetQuick=1 (0 = v3.56's rules).
 #include "budget_sim.h"
+#include "budget_gpu_sim.h"  // v3.69 DF369: the GPU ladder (depth of field, the Otherworld lens) beside the governor
 
 static LARGE_INTEGER g_bgQf;
 static LONGLONG g_bgT0, g_bgAcc[BGC_N];
@@ -69,6 +70,20 @@ static int g_bgRoomMax, g_bgRoomDowns, g_bgRoomUps;
 static unsigned g_bgRoomN, g_bgRoomThin, g_bgRoomLate;
 static double g_bgRoomCost;
 static float g_bgRoomCostMax;
+// v3.69 DF369 (R4 F2): the GPU ladder's runtime. dof.inc / post.inc stamp the frame (g_bgFrameNo) in which they drew; BgFrame steps it.
+static GpuGov g_bgGpu;
+static volatile LONG g_bgGpuLevel;       // what dof.inc / post.inc read (BgGpuLevel)
+static LONG g_bgGpuDofStamp = -100, g_bgGpuLensStamp = -100;
+static int g_bgGpuOn = 1;                // hidden [Graphics] EffectBudgetGpu (0 = v3.68: the guard drops the rate with nothing tried)
+static int g_bgRoomGpuSteps, g_bgRoomGpuKept, g_bgRoomGpuBack;
+static int BgGpuLevel(void) { return g_bgOn && g_bgGpuOn ? (int)g_bgGpuLevel : 0; }
+static unsigned BgGpuUseful(void)
+{
+    unsigned u = 1u;
+    if (g_bgFrameNo - g_bgGpuDofStamp <= 4) u |= 1u << BGG_WHOLE | 1u << BGG_FAR | 1u << BGG_OFF;
+    if (g_bgFrameNo - g_bgGpuLensStamp <= 4) u |= 1u << BGG_LENS;  // v3.69 fix 2 (audit R5): the lens has its own level
+    return u;
+}
 static int BgLevel(void) { return g_bgOn ? (int)g_bgLevel : 0; }
 // v3.56 PW356: the high-rate fallback's state for the effects and the log
 static int g_bgHrOn = 1;                 // hidden [Graphics] EffectBudgetHighRate (0 = v3.55's rules at every rate)
@@ -84,9 +99,9 @@ static const char *const kBgPwName[BG_PW_N] = { "Echo Doubles", "After Shock", "
 static int BgSparkLite(int shadow) { const float k = BgSparkNow(); return k < 0.5f || (k < 0.8f && shadow > 0); }
 // the frame-rate guard (w7 FR356) may lower the logic rate: frames have missed at a high rate for 1 s with nothing left
 // for the budget to shed (or the budget is off)
-static int BgRateMayStepNow(void) { return !g_bgOn || BgRateMayStep(&g_bgGov); }
+static int BgRateMayStepNow(void) { return !g_bgOn || (BgRateMayStep(&g_bgGov) && (!g_bgGpuOn || GpuGovExhausted(&g_bgGpu, BgGpuUseful(), g_bgGov.hr))); }  // v3.69 DF369: + the GPU ladder tried
 // v3.58 GX358: the rate guard's quick window may decide: the budget is on with its quick rules and has nothing left to shed
-static int BgRateQuickNow(void) { return g_bgOn && g_bgGov.quick && BgRateMayStep(&g_bgGov); }
+static int BgRateQuickNow(void) { return g_bgOn && g_bgGov.quick && BgRateMayStep(&g_bgGov) && (!g_bgGpuOn || GpuGovExhausted(&g_bgGpu, BgGpuUseful(), g_bgGov.hr)); }
 static void BgIni(void)
 {
     char buf[32];
@@ -96,6 +111,8 @@ static void BgIni(void)
     g_bgOn = GetPrivateProfileIntA("Graphics", "EffectBudget", 1, g_iniPath) != 0;
     g_bgHrOn = GetPrivateProfileIntA("Graphics", "EffectBudgetHighRate", 1, g_iniPath) != 0;  // v3.56 PW356
     g_bgQuick = GetPrivateProfileIntA("Graphics", "EffectBudgetQuick", 1, g_iniPath) != 0;  // v3.58 GX358
+    g_bgGpuOn = GetPrivateProfileIntA("Graphics", "EffectBudgetGpu", 1, g_iniPath) != 0;  // v3.69 DF369
+    GpuGovReset(&g_bgGpu);
     GetPrivateProfileStringA("Graphics", "EffectBudgetMs", "", buf, sizeof buf, g_iniPath);
     if (buf[0]) {
         const float v = (float)atof(buf);
@@ -120,6 +137,11 @@ static void BgIni(void)
             "at once, the deepest useful level, then a level back each %.1f s the frames hold; frames far over step %.2f s apart; "
             "nothing left to shed for %.1f s lets the frame-rate guard judge its last second; [Graphics] EffectBudgetQuick=%d)",
             g_bgQuick ? "on" : "off: v3.56's rules", BG_PRE_WIN_S, BG_PRE_UP_S, BG_HR_FAST_S, BG_HR_YIELD_FAST_S, g_bgQuick);
+    if (g_bgOn && g_bgHrOn)  // v3.69 DF369
+        Log("budget: GPU ladder %s (v3.69: at a high rate, when frames miss and nothing is left to shed, the settings the ledger cannot "
+            "time are tried before the rate drops, one level at a time, kept when the frames get %.0f %% shorter in %.1f s: 1 %s; 2 %s; "
+            "3 %s; 4 %s; a step goes to the next level that changes something now; [Graphics] EffectBudgetGpu=%d)", g_bgGpuOn ? "on" : "off", 100.0f * BGG_GAIN,
+            BGG_SETTLE_S, kBggText[1], kBggText[2], kBggText[3], kBggText[4], g_bgGpuOn);
     if (!g_bgOn)
         Log("budget: off ([Graphics] EffectBudget=0): v3.34's behaviour (Echo's budget level for the room, After Shock's copy ladder)");
 }
@@ -178,6 +200,23 @@ static void BgFrame(float frameMs, float targetMs, float effMs, int skip, int pl
     }
     before = g_bgGov.level;
     step = BgGovStep(&g_bgGov, frameMs / 1000.0f, frameMs, effMs, targetMs, g_bgT60, BgUseful(hr), skip);
+    if (g_bgGpuOn) {  // v3.69 DF369: the GPU ladder, after the governor (it acts when the governor has nothing left to shed)
+        static volatile LONG s_qG;
+        const int gb = g_bgGpu.level;
+        const int gs = GpuGovStep(&g_bgGpu, frameMs / 1000.0f, frameMs, g_bgGov.frameE, g_bgGov.hr && g_bgGov.yieldT >= BGG_NEED_S,
+                                  g_bgGov.lateE < BG_HR_CALM, BgGpuUseful(), hr, skip);
+        InterlockedExchange(&g_bgGpuLevel, g_bgGpu.level);
+        if (gs > 0) ++g_bgRoomGpuSteps;
+        if (g_bgGpu.verdict == 1) ++g_bgRoomGpuKept;
+        if (g_bgGpu.verdict == 2) ++g_bgRoomGpuBack;
+        if (gs && LogQuota(&s_qG, 300))
+            LogV("budget: GPU level %d -> %d (%s; %.0f %% of frames late, %.2f ms a frame, target %.2f; stage %lX room %lX): %s", gb, g_bgGpu.level,
+                 gs > 0 ? "frames run over with nothing left to shed: a blind try" : g_bgGpu.verdict == 2 ? "taken back: the frames got too little shorter" :
+                 "calm again", 100.0f * g_bgGov.lateE, g_bgGov.frameE, targetMs, room >> 16, room & 0xFFFF, kBggText[gs > 0 ? g_bgGpu.level : gb]);
+        else if (g_bgGpu.verdict == 1 && LogQuota(&s_qG, 300))
+            LogV("budget: GPU level %d is kept: the frames %.0f %% shorter (stage %lX room %lX)", g_bgGpu.level,
+                 100.0f * (g_bgGpu.atFrame > 0.0f ? (g_bgGpu.atFrame - g_bgGov.frameE) / g_bgGpu.atFrame : 0.0f), room >> 16, room & 0xFFFF);
+    }
     if (!skip && targetMs > 1.0f && hr != s_hrSaid) {  // v3.56 PW356: the rules in force (a rate change)
         if ((s_hrSaid >= 0 || hr) && LogQuota(&s_qHr, 40))
             LogV("budget: %.0f fps: %s", 1000.0f / targetMs, hr ? "the high-rate rules (late from 1.06 x the frame, the spark levels, blind steps)"
@@ -239,12 +278,13 @@ static void BgFrame(float frameMs, float targetMs, float effMs, int skip, int pl
 // v3.56 PW356: the room line's high-rate part ("" when the room had no high-rate frame; no parentheses: logcheck.py)
 static const char *BgRoomHrText(void)
 {
-    static char s[128];
+    static char s[256];
     s[0] = 0;
     if (g_bgRoomHr)
         sprintf_s(s, sizeof s, "; high rate: %u frame(s), %d blind step(s), %d kept, %d taken back; the sparks at %.0f %%; %d start step(s), "
-                  "%d quick step(s)", (unsigned)g_bgRoomHr, g_bgRoomBlind, g_bgRoomKept, g_bgRoomBack, 100.0f * g_bgSparkK, g_bgRoomPre,
-                  g_bgRoomQuick);  // v3.58 GX358: + the start and quick steps
+                  "%d quick step(s); GPU level %d, %d step(s), %d kept, %d taken back", (unsigned)g_bgRoomHr, g_bgRoomBlind, g_bgRoomKept,
+                  g_bgRoomBack, 100.0f * g_bgSparkK, g_bgRoomPre, g_bgRoomQuick, g_bgGpu.level, g_bgRoomGpuSteps, g_bgRoomGpuKept,
+                  g_bgRoomGpuBack);  // v3.58 GX358: + the start and quick steps; v3.69: + the GPU ladder
     return s;
 }
 // the room's line (loghealth.inc LhRoomEnd), then the room's numbers start again (the level itself carries on)
@@ -258,6 +298,8 @@ static void BgRoomLog(int stage, int room, float targetMs)
              BgRoomHrText());  // v3.56 PW356: + the high-rate part
     g_bgRoomHr = g_bgRoomBlind = g_bgRoomKept = g_bgRoomBack = 0;  // v3.56 PW356
     g_bgRoomPre = g_bgRoomQuick = 0;  // v3.58 GX358
+    g_bgRoomGpuSteps = g_bgRoomGpuKept = g_bgRoomGpuBack = 0;  // v3.69 DF369
+    GpuGovRoomNew(&g_bgGpu);
     BgGovRoomNew(&g_bgGov);  // v3.56 PW356: a new scene: a blind step may be tried again at once
     g_bgRoomMax = g_bgGov.level;
     g_bgRoomDowns = g_bgRoomUps = 0;

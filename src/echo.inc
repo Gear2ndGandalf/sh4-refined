@@ -2750,8 +2750,10 @@ static void EchoInstall(void)
     g_echoAura = GetPrivateProfileIntA("Gameplay", "EchoAura", 1, g_iniPath) != 0;
     g_echoRim = GetPrivateProfileIntA("Gameplay", "EchoRim", 0, g_iniPath) != 0;  // v3.31 ECHO331: default 0 (the flame's edge)
     g_echoMorphKeep = GetPrivateProfileIntA("Gameplay", "EchoMorphKeep", 1, g_iniPath) != 0;  // v3.31 ECHO331
+    g_echoLate = GetPrivateProfileIntA("Gameplay", "EchoDrawLate", 1, g_iniPath) != 0;  // v3.69 DF369 (hidden; 0 = v3.68's order)
     g_echoInstalled = 1;
     g_echoReady = 1;
+    Log("echo: the shadows draw %s (v3.69: after Death Presence's fog, After Shock's trail and Fade In's portals, so their depth no longer cuts those out of a see-through shadow; [Gameplay] EchoDrawLate=0 = v3.68's place)", g_echoLate ? "late" : "in v3.68's place");
     Log("echo: in (no exe patch: tick 004EF982, scene pass 004EFBFD, models 0052AEB5, override 004292EF / 00429338); %s, %s "
         "shadow(s), damage %.0f %% (each %.0f %%), side %s, colour %d, depth prepass %d, rim %d, aura %d, morph kept %d; v3.32 "
         "flame coat, calm 1.5 x / 45 %%; v3.33 every see-through body keeps its prepass, vision filters see-through 50 / 35 %% (v3.34: Spirit Vision dark specters 62 / 45 %%; "

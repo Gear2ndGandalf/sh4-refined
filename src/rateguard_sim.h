@@ -26,6 +26,7 @@
 #define FRG_HOLD_MAX    3          // missed windows held at most while the effect budget is still shedding
 #define FRG_GRACE_MS    1500.0f    // not measured after a break (a pause, a door, a rate switch, the game out of front)
 #define FRG_HITCH_MS    250.0f     // a frame this long is a hitch: left out
+#define FRG_ROOM_GRACE_MS 3000.0f  // v3.69 DF369 (R4 F3): not measured for this long after a room change (a load, the depth probe, spawns)
 #define FRG_RETRY_MS    600000.0f  // 10 minutes of clean play at the lower rate: the higher one is tried at the next room change
 #define FRG_LOCK_DOWNS  2          // stepped down from a rate this often in a run: it is not tried again
 #define FRG_FAST_MS     1000.0f    // v3.58 GX358: the window while the effect budget has nothing left to shed ...
@@ -193,6 +194,9 @@ static int FrgFrameEx(FrgState *g, float frameMs, int rate, int shedding, int fa
         return FRG_EV_OK;
     }
 }
+// v3.69 DF369 (R4 F3): Spirit Vision's key (10 s, then a cooldown) is temporary: while it runs the frames are not play for the guard
+// (a break each frame, then the usual grace): a 10 s power must not cost 10 minutes at a lower rate
+static int FrgPlayFrame(int play, int spiritKeyActive) { return play && !spiritKeyActive; }
 static int FrgFrame(FrgState *g, float frameMs, int rate, int shedding) { return FrgFrameEx(g, frameMs, rate, shedding, 0); }  // v3.56's call
 
 // A room change: a waiting step up is taken now (1 = the cap changed). The room's first frames are not measured.
@@ -211,6 +215,7 @@ static int FrgRoomChange(FrgState *g)
         g->misses = g->holds = 0;
     }
     FrgBreak(g);
+    g->graceMs = FRG_ROOM_GRACE_MS;  // v3.69 DF369 (R4 F3): 3 s, was the 1.5 s of any break (the Subway's 2:0E drop came 2.6 s after the entry)
     return changed;
 }
 

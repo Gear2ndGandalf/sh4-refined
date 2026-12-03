@@ -4,6 +4,21 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.69.0 (not yet tested in game)
+
+- **Display > Wide Screen:** a new folder holding Cut-scene View, Menu Sides and the new **Movies** row. The game's movies have
+  black bars built into the picture; **Zoom** (the default) scales each movie until its own bars leave the screen, **Full
+  Width** fills the screen's width (top and bottom cut), **Original** is the 4:3 frame as before. The title movie stays 4:3.
+- **Weapon Limits (Safe / Off):** on the Item Types and Supply Weights pages. Safe (default) is as v3.68. Off is for testing and
+  may crash: every weapon, including the Pistol, the Torch and the story weapons, can then be placed and dropped.
+- **Your Cheats:** Gameplay > Your Content is now a folder with the Your Content switch and a new Your Cheats row (Off by
+  default). Cheats you write in `SH4Refined\custom\cheats\cheats.ini` can set or hold values in the game's data. A wrong cheat
+  can corrupt a save, which is why it is Off until you switch it on. The SH4 Content Manager, a separate app, is coming soon.
+- **Fixes from a play test:** the first subtitle letter's outline draws again; Room 302's hole scenes have no black bars at
+  No Bars / Full Width; the ghost scenes' timing at 180 fps matches 30 and 60 fps; the Ghost Teleport fade, the Echo and
+  Grain are drawn after the other effects; at a high frame rate the effect budget sheds Depth of Field levels and the
+  Otherworld lens before the frame-rate guard lowers the rate; ambient props no longer flash once per loop at 60+ fps.
+
 ## v3.68.0 (not yet tested in game)
 
 - **Finer weight rows:** every weight row (Item Types, Enemy Types, Supply Weights) now moves by 0.1 % a tap, so the small

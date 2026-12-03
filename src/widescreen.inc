@@ -107,7 +107,7 @@ static int g_wsFlashIni = 1;                // hidden [Window] CutsceneFlash (Zo
 static volatile LONG g_wsWinStory;          // this camera frame is a window story look without bars (WsBarsOff)
 static int g_wsLeadLast;                    // the last camera frame was a peep lead-in (for its line)
 static DWORD g_wsFlashScene = 0xFFFFFFFFu;  // the scene whose flash line was written
-static volatile LONG g_wsQStory, g_wsQLead, g_wsQFlash;
+static volatile LONG g_wsQStory, g_wsQLead, g_wsQFlash, g_wsQHole;
 // v3.62 WS362: the sides' look and the window's pan
 static int g_wsSides = WS_SIDES_BLACK;     // [Window] CutsceneSides (the row Display > Cut-scene Sides) (v3.63 WS363: Black)
 static int g_wsSidesSnap = WS_SIDES_BLACK;  // v3.63 WS363: Black (was Ambient)
@@ -358,7 +358,21 @@ static void WsCullProj(BYTE *cam, float *out, float div, unsigned *n)
 static void __cdecl WsCullProjRoom(BYTE *cam, float *out, float div) { WsCullProj(cam, out, div, &g_wsShiftRoomN); }      // 0x4229E5
 static void __cdecl WsCullProjShadow(BYTE *cam, float *out, float div) { WsCullProj(cam, out, div, &g_wsShiftShadowN); }  // 0x424AF3
 // CinemaBars (sh4windowmod.c) / WsCinemaBars: no bars in No Bars' / Full Width's crop and in a window story look (v3.66 CS366)
-static int WsBarsOff(void) { return g_wsCutOk && ((g_wsCut != WS_CUT_WIDE && g_wsCrop) || g_wsWinStory); }
+// v3.69 I2: Room 302's hole scenes (record 0x61A38C, update 0x4D2E20) set [0xFD5C60] each update and fade the bars in / out
+// in play (no crop, no story look); read at 0x4EFC56, before 0x4EFC5D clears it. One log line per scene (the flag's edge).
+static int WsHoleBars(void)
+{
+    static int s_hole;
+    const int w = *(volatile int *)0x5D524C, h = *(volatile int *)0x5D5250;
+    const int flag = *(volatile int *)0xFD5C60, story = *(volatile int *)0x10A5850;
+    const int track = flag && !story ? ((int(__cdecl *)(void))0x4F1540)() : 0;  // CutsceneTrackPlayingGet
+    const int off = WsHoleBarsOff(flag, story, track, WsShape(w, h), g_wsCut, g_wsWinBarsOff);
+    if (flag && !story && !track && off != s_hole && LogQuota(&g_wsQHole, 40))
+        Log("widescreen: Room 302 hole scene: %s", off ? "no bars (Cut-scene View)" : "the game's bars");
+    s_hole = flag && !story && !track ? off : 0;
+    return off;
+}
+static int WsBarsOff(void) { return g_wsCutOk && ((g_wsCut != WS_CUT_WIDE && g_wsCrop) || g_wsWinStory || WsHoleBars()); }
 static void __cdecl WsCinemaBars(void)  // 0x4EFC56 without Menus43 (with it: CinemaBars asks WsBarsOff)
 {
     if (!WsBarsOff()) ((void(__cdecl *)(void))0x4F4870)();
@@ -730,11 +744,11 @@ static int __cdecl WsSidesDesc(void)
 }
 static int WsSidesFillRow(DWORD *t, int n)
 {
-    Encode(g_txtWsS[WSS_L], sizeof g_txtWsS[0], OLW_DISPLAY_MENU_SIDES_L);  // v3.62 MERGE: Wide Sides (was Cut-scene Sides)  // v3.64 OL364
-    Encode(g_txtWsS[WSS_V0], sizeof g_txtWsS[0], OLW_DISPLAY_MENU_SIDES_V_WIDE_ART);  // v3.63 WA363: Wide Art (was Ambient)  // v3.64 OL364
-    Encode(g_txtWsS[WSS_V1], sizeof g_txtWsS[0], OLW_DISPLAY_MENU_SIDES_V_BLACK);  // v3.64 OL364
-    Encode(g_txtWsS[WSS_D0], sizeof g_txtWsS[0], OLW_DISPLAY_MENU_SIDES_VD_WIDE_ART);  // v3.63 WA363  // v3.64 OL364
-    Encode(g_txtWsS[WSS_D1], sizeof g_txtWsS[0], OLW_DISPLAY_MENU_SIDES_VD_BLACK);  // v3.64 OL364
+    Encode(g_txtWsS[WSS_L], sizeof g_txtWsS[0], OLW_WIDESCREEN_MENU_SIDES_L);  // v3.62 MERGE: Wide Sides (was Cut-scene Sides)  // v3.64 OL364
+    Encode(g_txtWsS[WSS_V0], sizeof g_txtWsS[0], OLW_WIDESCREEN_MENU_SIDES_V_WIDE_ART);  // v3.63 WA363: Wide Art (was Ambient)  // v3.64 OL364
+    Encode(g_txtWsS[WSS_V1], sizeof g_txtWsS[0], OLW_WIDESCREEN_MENU_SIDES_V_BLACK);  // v3.64 OL364
+    Encode(g_txtWsS[WSS_D0], sizeof g_txtWsS[0], OLW_WIDESCREEN_MENU_SIDES_VD_WIDE_ART);  // v3.63 WA363  // v3.64 OL364
+    Encode(g_txtWsS[WSS_D1], sizeof g_txtWsS[0], OLW_WIDESCREEN_MENU_SIDES_VD_BLACK);  // v3.64 OL364
     Encode(g_txtWsS[WSS_GREY], sizeof g_txtWsS[0], OLW_DISPLAY_MENU_SIDES_GREY);  // v3.64 OL364
     Encode(g_txtWsS[WSS_NA], sizeof g_txtWsS[0], OLW_NA_GAME);
     g_wsSidesIds[0] = MSG_V62 + WSS_V0;  // v3.63 WA363: row value 0 = Wide Art (was WS_SIDES_AMBIENT)
@@ -746,13 +760,13 @@ static int WsSidesFillRow(DWORD *t, int n)
 
 static int WsFillRow(DWORD *t, int n)  // ApplyAspectMenu: after Renderer / Opening; the next free rows (v3.62 WS362: two)
 {
-    Encode(g_txtWs[WSM_L], sizeof g_txtWs[0], OLW_DISPLAY_CUT_SCENE_VIEW_L);
-    Encode(g_txtWs[WSM_V0], sizeof g_txtWs[0], OLW_DISPLAY_CUT_SCENE_VIEW_V_NO_BARS);  // v3.62 WS362: No Bars (was Vanilla Frame)
-    Encode(g_txtWs[WSM_V1], sizeof g_txtWs[0], OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS);  // v3.62 WS362: Black Bars (was Wide + Bars)
-    Encode(g_txtWs[WSM_D0], sizeof g_txtWs[0], OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS);  // v3.62 WS362
-    Encode(g_txtWs[WSM_D1], sizeof g_txtWs[0], OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS);  // v3.62 WS362
-    Encode(g_txtWs[WSM_V2], sizeof g_txtWs[0], OLW_DISPLAY_CUT_SCENE_VIEW_V_FULL_WIDTH);  // v3.66 CS366: Full Width
-    Encode(g_txtWs[WSM_D2], sizeof g_txtWs[0], OLW_DISPLAY_CUT_SCENE_VIEW_VD_FULL_WIDTH);  // v3.66 CS366
+    Encode(g_txtWs[WSM_L], sizeof g_txtWs[0], OLW_WIDESCREEN_CUT_SCENE_VIEW_L);
+    Encode(g_txtWs[WSM_V0], sizeof g_txtWs[0], OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS);  // v3.62 WS362: No Bars (was Vanilla Frame)
+    Encode(g_txtWs[WSM_V1], sizeof g_txtWs[0], OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS);  // v3.62 WS362: Black Bars (was Wide + Bars)
+    Encode(g_txtWs[WSM_D0], sizeof g_txtWs[0], OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_NO_BARS);  // v3.62 WS362
+    Encode(g_txtWs[WSM_D1], sizeof g_txtWs[0], OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_BLACK_BARS);  // v3.62 WS362
+    Encode(g_txtWs[WSM_V2], sizeof g_txtWs[0], OLW_WIDESCREEN_CUT_SCENE_VIEW_V_FULL_WIDTH);  // v3.66 CS366: Full Width
+    Encode(g_txtWs[WSM_D2], sizeof g_txtWs[0], OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_FULL_WIDTH);  // v3.66 CS366
     Encode(g_txtWs[WSM_NA], sizeof g_txtWs[0], OLW_NA_GAME);
     g_wsIds[0] = MSG_V61 + 112 + WSM_V0;
     g_wsIds[1] = MSG_V61 + 112 + WSM_V1;

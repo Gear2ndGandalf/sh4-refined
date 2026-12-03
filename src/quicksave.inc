@@ -468,6 +468,7 @@ static int __cdecl QsTick(void)
     BG_RUN(BGC_T_OTHER, GtTick());    // v3.43 GT343: Ghost Teleport (teleport.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_OTHER, SkFrame());   // v3.62 SK362: the Spirit Vision key (spiritkey.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_DROP, DropTick());   // SUPPLY DROPS (drops.inc; its own __try, fail-closed)
+    BG_RUN(BGC_T_OTHER, RzOwnTick()); // v3.69 fix 2 (WL-P2-002): the game-restart watch and the two story nets, independent of Supply Drops (randomizer.inc; its own __try)
     BG_RUN(BGC_T_OTHER, DcTick());    // v3.65 CH365E: Discard Broken's pending box (discard.inc; its own __try; before 0x4F8BA0 below)
     BG_RUN(BGC_T_OTHER, RgTick());    // v3.47 RG347: Refined's own Regeneration (regen.inc; its own __try, fail-closed)
     BG_RUN(BGC_T_OTHER, PkTick());     // v3.32 PM332: the downed-ghost pickup window (pickup.inc; its own __try, fail-closed)
@@ -507,6 +508,7 @@ static int __cdecl QsTick(void)
             Log("quick %s: faulted (code %08lX at %p)", req == 1 ? "save" : "load", g_qsFaultCode, g_qsFaultAt);
         }
     }
+    BG_RUN(BGC_T_OTHER, CheTick());  // v3.69 P5 / fix 1 (CHE-003): your data cheats (cheats.inc; its own __try): truly LAST (after g_bldTick, g_subTick and the quick save / load step), so a user's cheat is the last writer of its address each tick; only the game's own promotion rule below (a read and its call) follows
     {   // v3.18.0 N5 (RE_menu_polish 1.3 A): the overlay manager's promotion rule, read right before 0x4EF987 calls it
         const int r = ((int(__cdecl *)(void))0x4F8BA0)();
         const int o54 = *(volatile int *)0x107BF54, o58 = *(volatile int *)0x107BF58;

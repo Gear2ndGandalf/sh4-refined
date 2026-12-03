@@ -10,8 +10,9 @@ Outputs (into the given src folder):
 import json, os, sys, struct
 
 S = os.environ.get('SH4_RESEARCH', 'research_src')  # the author's research folder (re_kit\sh4.exe, research\framerate\v5); not in this repository
+# v3.69: SH4_RESEARCH = a folder holding research/framerate/...; SH4_EXE = the stock sh4.exe (re_kit/sh4.exe)
 OUT = sys.argv[1]
-EXE = open(os.path.join(S, 're_kit', 'sh4.exe'), 'rb').read()
+EXE = open(os.environ.get('SH4_EXE') or os.path.join(S, 're_kit', 'sh4.exe'), 'rb').read()
 
 
 def file_off(va):

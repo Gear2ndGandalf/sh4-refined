@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.68.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.69.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.68.0 dll except for its time stamps.
+>   v3.69.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -235,7 +235,7 @@ Runs the game in a real window and keeps it running when you switch away:
   of the menus stay 4:3. Since v1.8 full-screen pictures (the memo reader, the Scrap Book, the item box, the map,
   puzzle close-ups, game over) get black sides instead of the 3D room showing beside them (`MenuPillars`).
   `[Window] Menus43Log=1` writes each new full-width 2D draw into the log once (diagnostic).
-- **Wide menus** (v3.62.0; the user's v3.61 improvement 6; Display > Menu Sides). In a shape wider than 4:3 every
+- **Wide menus** (v3.62.0; the user's v3.61 improvement 6; Display > Wide Screen > Menu Sides). In a shape wider than 4:3 every
   full-screen picture of the game stays undistorted in the middle and its sides are no longer plain black: they show an
   ambient edge, the picture's own outer band mirrored at its edge, stretched over the side and darkened toward the screen
   edge, so the picture seems to continue into the dark (no new content, no hard box edge). This covers memos and letters,
@@ -244,9 +244,9 @@ Runs the game in a real window and keeps it running when you switch away:
   full width (2.4 times at 32:9), now stays 4:3 with the same sides (hidden `[Window] MenuBackdrop=Stretch` = v3.61's
   stretch). Text, the HUD and the menus' cursors stay 4:3 as before. The pause menu, the item ring and the item examine
   screen already show the game full width; peepholes and the door scope keep their black mask (the hole is the view).
-  Display > Menu Sides = Black (`[Window] MenuSides=Black`) brings back the black sides. No exe byte is patched: it runs
+  Display > Wide Screen > Menu Sides = Black (`[Window] MenuSides=Black`) brings back the black sides. No exe byte is patched: it runs
   inside Menus43's sprite (0x565840) and flush (0x564210) hooks; needs MenuPillars=1.
-- **Widescreen cut-scenes: Vanilla Frame** (v3.61.0; Display > Cut-scene View; the user's QA of v3.60, issue 4). The game
+- **Widescreen cut-scenes: Vanilla Frame** (v3.61.0; Display > Wide Screen > Cut-scene View; the user's QA of v3.60, issue 4). The game
   shows its real-time cut-scenes in the 4:3 frame with black bars at the top and bottom (51 + 68 of 448 rows: 73.4 % of the
   height shows, about 1.82:1). At a wider shape v3.60 showed them wider than 4:3, so characters waiting off-frame came into
   view (Jasper beside the cemetery shot), with the bars on. **Vanilla Frame** (default): exactly the picture vanilla shows
@@ -271,7 +271,7 @@ Runs the game in a real window and keeps it running when you switch away:
   bars. **Black Bars** (was "Wide + Bars") is the wider picture with the game's black bars (v3.60's look). The ini words
   are unchanged (Vanilla / Wide).
 - (From v3.63.0 on the row's values are Wide Art / Black; Ambient is hidden and no longer the default.) **Menu Sides**
-  (v3.62.0 as Wide Sides; Display > Menu Sides; QA 7 and improvement 6). One row for the sides beside
+  (v3.62.0 as Wide Sides; Display > Wide Screen > Menu Sides; QA 7 and improvement 6). One row for the sides beside
   every picture narrower than the screen. **Ambient** (v3.62.0's default, hidden since v3.63.0): beside a cut-scene narrower than the screen (21:9 and
   32:9; at 16:9 a scene the game shows without bars) the sides show a soft, dark glow of the picture's own edges: the
   edge mirrored, blurred and darkened toward the screen's edge, moving with the scene, never showing anything beyond the
@@ -1638,6 +1638,128 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## New in v3.69.0
+
+Fixes from a play test, plus two new things: **Weapon Limits** and **your own data cheats**. Two new Options folders:
+**Display > Wide Screen** and **Gameplay > Your Content**. Not yet installed or tested in the game.
+
+### The Options folders
+#### History line
+- v3.69.0 (Options pages): **Display > Wide Screen** holds **Cut-scene View**, the new **Movies** row and **Menu Sides**
+  (Cut-scene View and Menu Sides were Display rows). Display is down to 10 rows. **Gameplay > Your Content** is now a folder: its
+  first row is the **Your Content** switch (the same key as before, `[Custom] Enabled`), then the new **Your Cheats**
+  Off / On (`[Custom] Cheats`, default Off), which is grey with "Needs Your Content on." while Your Content is Off. With the
+  hidden `[Options] StockMoves=0` the Wide Screen folder sits on Sound (Display is full there). Back on both pages says where it goes.
+
+#### Movies (Display > Wide Screen)
+The game's movies are 640 x 480 files with black bars built into the picture (the real picture is about 1.82:1). `[Window] Movies`:
+**Original** (the 4:3 frame in the middle, as v3.68 showed it), **Zoom** (the default: each movie is scaled until its own black
+bars leave the screen, centred on that movie's picture, which does not sit in the middle of the frame in every file; at 16:10 and
+16:9 a little of the sides is cut, at 21:9 and 32:9 the picture keeps its shape with black sides) and **Full Width** (the screen's
+width, top and bottom cut, centred on the picture too). The old words Pillarbox and Fill still work in the ini. The title movie
+stays 4:3 in every value. If the game's code is not the expected one, the row buzzes ("Not available in this game") and the movies
+stay Original.
+
+| Row | Values | ini |
+|---|---|---|
+| Movies | Original, **Zoom**, Full Width | `[Window] Movies` = `Original`, `Zoom`, `FullWidth` |
+| Your Cheats | **Off**, On | `[Custom] Cheats` 0 / 1 |
+
+### Weapon Limits
+`[Randomizer] WeaponLimits` (Gameplay > Randomizer > Item Types and Gameplay > Items > Supply Weights: one setting, a row on
+both pages after One Weapon Mode). **Safe** (the default) is v3.68: only the weapons proven to work are placed and dropped.
+**Off** is for testing and may crash: every weapon can be drawn. What Off does:
+
+- The Pistol and the Torch get a Refined pickup script and two texts, so they can lie at plain spots and drop.
+- The Steel Pipe, Knife, Stun Gun and Spade have their model files loaded at the room load when a draw needs them (a refusal
+  keeps the spot's own item and says why in the log).
+- The weapon spots with a story key (the bathroom's pipe in Room 302, the Pistol, the Forest Torch, Richard's Revolver, the
+  Stun Gun, Spade and Knife spots, the Subway's Steel Pipe) join the Item Types pool with a copy of their record that keeps the
+  key; the bathroom's weapon is reserved in Room 302. These spots only ever get a weapon (never a supply item): when no weapon
+  fits, the spot keeps its own item.
+- Two safety nets set a story flag when a draw made that weapon yours first: 0x5EB (the hole opens) and 0x21D (Walter's
+  ambushes). They run in Safe too, whatever Supply Drops does, and read the bathroom's weapon again after every New Game and load.
+  The Steel Pipe guard of the two pages is gone in Off; owned, One Weapon and Same World rules still apply.
+- Every forced weapon is logged (`weapon limits: ...`). Off lifts the weapon rows' "no pickup message", "too few rooms" and pipe
+  greys, not "Already yours" or One Weapon.
+
+| Row | Values | ini |
+|---|---|---|
+| Weapon Limits (Item Types, Supply Weights) | **Safe**, Off | `[Randomizer] WeaponLimits` = `Safe` / `Off` |
+
+### Your own data cheats (`cheats.ini`)
+A cheat is a few lines in a `cheats.ini`: **where** in the game's data to write, **what**, and **how** (once or held). Put the file in
+`SH4Refined\custom\cheats\cheats.ini` or in a pack, `SH4Refined\custom\<pack>\cheats\cheats.ini` (the pack order is the custom
+layer's; the loose folder is on top; `cheats` is a reserved folder name, not a pack). A cheat runs when its section has `on=1` (by
+hand, or set by the SH4 Content Manager, a separate app, coming soon), **Gameplay > Your Content > Your Cheats** is On (default Off: a cheat can give an
+advantage, and a bad one can corrupt a save) and **Your Content** is On. Either switch Off removes the cheats at the next game tick
+(a freeze stops; a value stays where the cheat left it). The files are read at the start and again at every Options exit and at the
+Your Content switch, with no restart; a changed cheat is removed and logged, an unchanged one keeps running silently.
+
+```ini
+[Cheat.MoreAmmo]              ; Name: 1..32 of A-Z a-z 0-9 _ - . (unique across ALL layers, case-insensitive)
+label=More Ammo               ; optional, <= 18 printable ASCII chars
+desc=Pistol rounds stay at 15. ; optional, <= 52 printable ASCII chars
+kind=freeze                   ; value (written once when it starts) | freeze (written every game tick) | patch (not yet: v3.70)
+type=u16                      ; u8 | u16 | u32 | i32 | f32
+at=0x00A01234                 ; a fixed address in the exe's writable .data / .bss
+; or, instead of at:
+ptr=0x00A00100+0x230+0x10     ; the address of a pointer cell in .data / .bss (a game global; anything else is refused), then 1..5 offsets
+                              ; (all but the last are followed; every step must be inside a game heap or the exe's own data)
+value=15                      ; decimal or 0x hex; f32: 1.5, -2, 1e3
+on=1                          ; 0 | 1, default 0
+```
+
+A comment after a value needs a space or tab before the `;`.
+
+`kind=patch` (with `expect=` and `bytes=`) is parsed and refused in v3.69 ("code patches arrive in v3.70"); so is `when=`. Every
+read and write is guarded; three faults stop all cheats for the session. A pointer chain whose pointer is still null (the room is not
+loaded) waits quietly. The chain's end must be inside one of the game's heaps or the exe's data sections, never code, never a thread's
+stack. Known limit: a block inside a heap that the game has freed since is not recognised (like any memory cheat, a stale pointer
+writes there; a chain is read again every tick). A `value` cheat is written once when it starts and again after every New Game, Load
+Game, Quick Load and Continue (the loaded game replaces the value). A cheat that
+overlaps an earlier one, or repeats a name, is refused; a bad cheat never blocks the others. Limits: 64 KB a file, 64 cheats a file,
+128 in all, a value of 256 bytes at most. The log's `cheats:` lines say what each cheat did and why a refused one was refused, with the
+file, the line and the section. The cheats run last in each game tick, after every Refined write, so a cheat wins over another mod's
+write to the same address (the game's own code after the tick may still change it; a freeze puts it back).
+
+### Fixes and effects from the play test
+#### History line
+- v3.69.0 (subtitles, hole scenes, fps tail): **Subtitle outline:** the first letter's outline no longer draws zero copies (the
+  type-3 list in use is read as the game does). **Room 302's hole scenes:** no bars at No Bars / Full Width (Black Bars / 4:3 keep
+  them; one log line per scene). **fps tail table:** the 180 fps animation timing of the ghost scenes in 6:24 and 8:24 was 6 times
+  off and now matches 30 and 60 fps, and the stage 11 fly-by's fall is right at 180 too.
+- v3.69.0 (render order): **Ghost Teleport:** the fade is drawn after Depth of Field (hidden `[Gameplay] GhostTeleportFadeAfterDof` 0 = v3.68's
+  order), and the DoF probe waits while a fade is live. **Echo:** drawn after Death Presence, After Shock and Fade In (hidden
+  `[Gameplay] EchoDrawLate` 0 = the old place; the floor fog under a shadow's feet now lies under the shadow), and Depth Fix leaves her body
+  out under 50 % opacity. **Grain:** drawn after these effects, before the filter (hidden `[ScreenEffects] NoiseLate` 0 = before).
+- v3.69.0 (frame rate guard): at a high rate the effect budget sheds **Depth of Field levels** (whole levels, far side only, off), then
+  the **Otherworld lens** (its own step, also in a room where Depth of Field is off), before the rate guard lowers the rate, one step
+  at a time, each kept only if frames get at least 3 % shorter
+  (hidden `[Graphics] EffectBudgetGpu` 0 = off). The rate guard holds while Spirit Vision's key runs and for 3 seconds after a room
+  change. The DoF probe reads back only its 576 samples. A pacing diagnostic logs refreshes per picture (`[Log] PaceDiag` 0 = off; one line
+  a room at Log Detail 2, a line a second at 3); nothing is changed in how frames are presented.
+- v3.69.0 (ambient streams): a block pair of an ambient prop stream (gameplay, not story cut-scenes or any other track) whose largest bone move is over
+  40 units, scale step over 0.25 or turn over 30 degrees is held at t = 0 instead of blended, so the props do not flash once per loop at
+  60+ fps. On by default; hidden `[Window] AmbientStreamBlend` 0 = every ambient pair at t = 0 (the stock 30 Hz steps). Every hold is logged
+  (`ambient stream: ...`, Log Detail 2; a summary per room and stream).
+
+#### Settings (hidden keys, ini only; not written)
+| Key | Default | What |
+|---|---|---|
+| `[Window] CutsceneWindowBars` | Off | (v3.66.0) Off = no bars in Room 302's window story looks, and from v3.69.0 in its hole scenes too (at No Bars / Full Width); Game = the game's own bars. |
+| `[Gameplay] GhostTeleportFadeAfterDof` | 1 | The teleport fade after Depth of Field; 0 = v3.68's order. |
+| `[Gameplay] EchoDrawLate` | 1 | Echo bodies after the other effects; 0 = v3.68's place. |
+| `[ScreenEffects] NoiseLate` | 1 | Grain after the effects; 0 = v3.68's place. |
+| `[Graphics] EffectBudgetGpu` | 1 | The GPU shed ladder; 0 = the rate guard alone. |
+| `[Log] PaceDiag` | 1 | The pacing diagnostic lines; 0 = off. |
+| `[Window] AmbientStreamBlend` | 1 | Hold jumping ambient pairs at t = 0; 0 = hold every ambient pair. |
+
+#### Known limits
+- Everything here was built and tested natively only; the game was not run. What only the game shows is listed in `staging/v369/BUILD_NOTES_P1.md` .. `P5.md`.
+- Weapon Limits Off may crash; the Torch is the likeliest cause (its hand and flame models).
+- A cheat that writes the wrong address can corrupt a save: Your Cheats is Off by default.
+
 ## New in v3.68.0
 
 Finer weight steps on the weight rows, your own content in `SH4Refined\custom\`, and two new Gameplay rows (Your
@@ -2047,6 +2169,7 @@ Not yet installed or tested in game.
 | Reroll (Gameplay > Randomizer) | `[Randomizer] Reroll` | Off, By World, By Room | By Room |
 | Roll Now (Gameplay > Randomizer) | `[Randomizer] Seed` (written) | action: a new seed now | - |
 | One Weapon Mode (Item Types, and Items > Supply Weights: one key) | `[Randomizer] OneWeaponWeapons` | Off, On (also 0 / 1, No / Yes) | Off |
+| Weapon Limits (Item Types, and Items > Supply Weights: one key; v3.69, for testing) | `[Randomizer] WeaponLimits` | Safe, Off | Safe |
 | Roll Weights (Item Types, Enemy Types) | the list's section (written) | action: new random weights for the items or enemies that are on | - |
 | the weight rows | `[RandomizerItems]` (34 keys: Drink .. Torch), `[RandomizerEnemies]` (21: Hummer .. Walter), `[SupplyWeights]` (34) | a share in percent, two decimals; any non-negative numbers are ratios (scaled to 100); missing key = its default; all 0 = the defaults | see DESIGN.md section 2 |
 | Unbreakable (Gameplay > Combat) | `[Gameplay] Unbreakable` | Off, On | Off |
@@ -2839,12 +2962,20 @@ v3.51 - v3.53 (the plan's "Today" column, under its old name).
 | Display Mode | **Windowed**, Borderless | [Window] Borderless; cfg+0x22 | Option 4 > Display Mode |
 | Monitor | **Main**, Second, Third, Fourth, Fifth (v3.64.0; was Display 5; the ini keeps the device name) | [Window] Monitor / MonitorName / MonitorPath; cfg+0x23 | Option 4 > Monitor (v3.62.0: always shown, grey with one monitor) |
 | Frame Rate | **30**, 60, 120, 180 | [Window] FrameRate | Option 4 > Frame Rate |
-| Cut-scene View | **No Bars** (ini `Vanilla`), Black Bars (ini `Wide`) | [Window] CutsceneView (Vanilla / Wide) | (new in v3.61.0 as Vanilla Frame / Wide + Bars; with `[Options] StockMoves=0` on Sound, after Renderer) |
-| Menu Sides | **Wide Art** (ini `WideArt`), Black | [Window] MenuSides (v3.63.0: the menus only; cut-scenes keep [Window] CutsceneSides, Black) | (new in v3.62.0 as Wide Sides, renamed Menu Sides in v3.64.0; with `[Options] StockMoves=0` on Sound, after Cut-scene View; v3.63.0 Wide Art, WA363) |
+| Wide Screen > | opens **Display > Wide Screen** (v3.69.0: Cut-scene View, Movies, Menu Sides) | | (new in v3.69.0; with `[Options] StockMoves=0` on Sound, after Renderer) |
 | Renderer | **Direct3D 11**, Direct3D 12, Stock, Custom, Unavailable | dgVoodoo.conf (copied from SH4Refined\dgVoodoo at Exit Yes) | Option 4 > Renderer |
 | Brightness > | the game's screen | cfg+0x10 / +0x15 | Option 1 > Brightness |
 | Gamma > | the game's screen | cfg+0x1C | Option 1 > Gamma |
 | Exit | | | the game's Exit |
+
+#### Display > Wide Screen (v3.69.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Cut-scene View | **No Bars** (ini `Vanilla`), Black Bars (ini `Wide`), Full Width (ini `FullWidth`) | [Window] CutsceneView | Display > Cut-scene View (new in v3.61.0 as Vanilla Frame / Wide + Bars) |
+| Movies | Original, **Zoom**, Full Width | [Window] Movies (Original / Zoom / FullWidth; Pillarbox / Fill read too) | (new in v3.69.0) |
+| Menu Sides | **Wide Art** (ini `WideArt`), Black | [Window] MenuSides (v3.63.0: the menus only; cut-scenes keep [Window] CutsceneSides, Black) | (new in v3.62.0 as Wide Sides, renamed Menu Sides in v3.64.0; with `[Options] StockMoves=0` on Sound, after Cut-scene View; v3.63.0 Wide Art, WA363) |
+| Back | | | |
 
 #### Controls (top page 2)
 
@@ -3022,10 +3153,18 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Powers > | opens **Gameplay > Powers** | | Option 5 > Special |
 | Randomizer > | opens **Gameplay > Randomizer** | | Option 5 > Randomizer |
 | Blood Colour | **Red**, Green, Purple, Yellow, Orange, Pink, Blue, Cyan, White, Black | cfg+0x13 | Option 3 > Blood Colour |
-| Your Content | Off, **On** | [Custom] Enabled | (new in v3.68.0; a hidden key before) |
+| Your Content > | opens **Gameplay > Your Content** (v3.69.0) | | (v3.68.0: the Your Content switch row, now the folder's first row) |
 | Log Detail | Normal, **Detailed**, Every Step, Deep | [Log] Level (1 .. 4) | (new in v3.68.0; a hidden key since v3.33.0) |
 | About | (none: the version and the QA testers) | | (new in v3.66.0) |
 | Exit | | | the game's Exit |
+
+#### Gameplay > Your Content (v3.69.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Your Content | Off, **On** | [Custom] Enabled | Gameplay > Your Content (v3.68.0; a hidden key before) |
+| Your Cheats | **Off**, On (grey "Needs Your Content on." while Your Content is Off) | [Custom] Cheats | (new in v3.69.0) |
+| Back | | | |
 
 #### Gameplay > Player
 
@@ -4302,13 +4441,15 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Window] CutsceneRate` | (absent) 1 | v3.59.0, hidden, FrameMode 0: 1 = story cut-scenes at the gameplay rate (the game's blend of the 30 Hz stream, cuts snapped at 0x5609FB, the stream clock on real time at 0x560A6E); 0 = at 30, as v2.1 - v3.58. FrameMode 1 is unchanged (`SmoothCutscenes` decides). |
 | `[Window] ViewRate` | (absent) 1 | v3.59.0, hidden, FrameMode 0: 1 = Room 302's window, peephole, door-scope and hole views at the gameplay rate (the window view's 48 constants and 6 caves); 0 = at 30. |
 | `[Window] CutsceneCutSnap` / `CutsceneClock` | (absent) 1 / 1 | v3.59.0, hidden diagnostics: 0 turns the camera-cut snap / the real-time stream clock off, and the scenes that need it stay at 30. |
-| `[Window] CutsceneView` | Vanilla | Options: Display > Cut-scene View (v3.61.0; v3.62.0 screen words No Bars / Black Bars). Vanilla (No Bars, was Vanilla Frame) = at a shape wider than 4:3 a real-time cut-scene shows the picture vanilla shows between its black bars (the 4:3 width, 329 of 448 rows), as large as the screen allows, no bars (the sides at 21:9 / 32:9 by Wide Sides); Wide (Black Bars, was Wide + Bars) = v3.60 (wider than 4:3, the game's bars). Also 1 / 0; the screen words (both sets) read too. |
+| `[Window] CutsceneView` | Vanilla | Options: Display > Wide Screen > Cut-scene View (v3.61.0; v3.62.0 screen words No Bars / Black Bars). Vanilla (No Bars, was Vanilla Frame) = at a shape wider than 4:3 a real-time cut-scene shows the picture vanilla shows between its black bars (the 4:3 width, 329 of 448 rows), as large as the screen allows, no bars (the sides at 21:9 / 32:9 by Wide Sides); Wide (Black Bars, was Wide + Bars) = v3.60 (wider than 4:3, the game's bars). Also 1 / 0; the screen words (both sets) read too. |
+| `[Window] Movies` | Zoom | Options: Display > Wide Screen > Movies (v3.69.0): Original (also Pillarbox, 4:3, 0) = the 4:3 frame in the middle; Zoom (1) = the movie files' baked bars leave the screen; FullWidth (also Full Width, Fill, 2) = the screen's width, top and bottom cut. The title movie stays 4:3. |
 | `[Window] CutsceneSides` | Black | The cut-scene sides (v3.62.0; v3.63.0 default Black, no longer written by the Wide Sides row): Black = plain black beside a real-time cut-scene narrower than the screen; Ambient (hidden) = v3.62's mirrored, blurred and darkened edge. Also 1 / 0, On / Off. v3.62's own Ambient moves to Black once (WideSidesV). |
-| `[Window] MenuSides` | WideArt | Options: Display > Menu Sides (v3.62.0 as Wide Sides; v3.64.0 Menu Sides; v3.63.0 WA363): WideArt = each full-screen picture's own wider art from the Wide Art pack (`SH4Refined\widescreen\`), black where a picture has none; Black = plain black sides; Ambient (hidden) = v3.62's mirrored, darkened edge. Also 2 / 0 / 1. Needs MenuPillars=1. v3.62's own Ambient moves to WideArt once (WideSidesV). |
+| `[Window] MenuSides` | WideArt | Options: Display > Wide Screen > Menu Sides (v3.62.0 as Wide Sides; v3.64.0 Menu Sides; v3.63.0 WA363): WideArt = each full-screen picture's own wider art from the Wide Art pack (`SH4Refined\widescreen\`), black where a picture has none; Black = plain black sides; Ambient (hidden) = v3.62's mirrored, darkened edge. Also 2 / 0 / 1. Needs MenuPillars=1. v3.62's own Ambient moves to WideArt once (WideSidesV). |
 | `[Window] HudWidth` | 4:3 | Options: Interface > HUD Width (v3.63.0, HW363): where the health gauge and charge, Room 302's eye and the curse rings sit in wide shapes: 4:3 (the 4:3 middle, as before), 16:9 (the edges of a centred 16:9 box) or Full (the screen's edges). The item belt, text and subtitles stay centred. Also 0 / 1 / 2, 43, 169. Needs Menus43. |
 | `[Window] WideSidesV` | (written) 363 | v3.63.0, hidden marker: written once by v3.63; before it, Ambient in MenuSides / CutsceneSides (v3.62's own default) moves to WideArt / Black with a log line; after it, Ambient is kept. |
 | `[Window] WideArtFolder` | (absent) SH4Refined\widescreen | v3.63.0, hidden (WA363): the Wide Art pack's folder, relative to the game folder or a full path. |
 | `[Custom] Enabled` | 1 | Options: Gameplay > Your Content (v3.68.0): 1 = your own content in `SH4Refined\custom\` wins over SH4 Refined's files and the game's; 0 = none of it is read. The row switches at once (every custom lookup off, the folder read again at the next frame; textures already made stay until the game loads them again); an edit of the file is read again at every Options exit. See "Adding your own content". |
+| `[Custom] Cheats` | 0 | Options: Gameplay > Your Content > Your Cheats (v3.69.0): 1 = the cheats marked `on=1` in `custom\cheats\cheats.ini` (and packs' `cheats\` folders) run; needs Your Content On. See "Your own data cheats". |
 | `[Custom] Dump` / `MaxMB` / `StockSidesUnder` / `Folder` | (absent) 0 / 256 / 1 / SH4Refined\custom | v3.68.0, hidden: the dump to `SH4Refined\custom_dump\`; the custom textures' MB alive at once (16 .. 1024); SH4 Refined's wide sides under a picture replaced through `textures\` (0 = black); another folder. See "Adding your own content". |
 | `[Window] WideArtClip` | (absent) 1 | v3.63.0, hidden (WA363): 1 = while Wide Art shows, the menu is clipped to its 4:3 box (nothing drawn past it shows over the art); 0 = no clip (the fallback if menu text goes missing with Wide Art). |
 | `[Window] MenuBackdrop` | (absent) Sides | v3.62.0, hidden: the title / Options / Button Config background: Sides = 4:3 with MenuSides' sides; Stretch = v3.61's full-width stretch. Also 1 / 0. |
@@ -4593,6 +4734,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
 - v3.68.0 (2026-12-02, main rig, SH4 Refined Session 25; build notes in `staging/v368/MERGE_NOTES_368.md`; **not yet installed or tested in game**): the user's "allow all percentages to scroll by 0.1" and "allow users to easily add their own content". **Weight steps** the 89 weight rows step 0.1 % a tap (10 bp of effective share on whole tenths, the row's reference shares an extra stop, also when a 1 % / 5 % hold step would cross them); the hold by time: 0.1 % steps to 2.4 s, 1 % to 3.6 s, then 5 % (0 -> 100 % in 3.94 s), at most 250 tenths a frame; the grow loop 1000; 1 % a pad press when 0x5542A0 is not stock (the mouse 0.1 %). Stereo Width, Shadow Darkness and Life Steal unchanged. No ini or display change (v3.67 reads every value). **Grey reasons** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe." (plainer words). **Your own content** `SH4Refined\custom\` (loose files + packs, `load_order.txt`, `_` off, `pack.txt`) looked up before the stock Wide Art, `[Textures] Folder` and the fonts; Wide Art locked / fill / own centre (1x, 2x; the own centre also at 4:3 through the texture hooks, now also with `[Textures] Pack=0`), the stock sides under a picture replaced through `textures\` (sprites), the re-read at every Options exit, `[Custom] Enabled` (the Your Content row below) and hidden `Dump / MaxMB / StockSidesUnder / Folder`, the dump to `SH4Refined\custom_dump\`; the installer protects `custom\`, `custom_dump\`, `widescreen_dump\` (and, from the merge, `diag\`), makes `custom\`, ships `custom_example\`; no new exe byte. **Two Gameplay rows** Your Content (Off / On, `[Custom] Enabled`: every custom lookup off at once, the folder read again at the next frame) and Log Detail (Normal / Detailed / Every Step / Deep, `[Log] Level`, at once; `[Log] Keep` stays ini-only) after Blood Colour (Gameplay 11 rows; 38 pages, 291 rows; texts `MSG_V66 + 96 .. 105`); both keys in `kIniKeys`. No new exe site; exports unchanged.
+- v3.69.0 (2026-12-02, main rig, SH4 Refined Session 25; five parts (P1 presentation, P2 render + pacing, P3 ambient blend, P4 weapons, P5 data cheats) on v3.68.0, merged with the Options Layout session's v369 words, `staging/v369/MERGE_NOTES_369.md`; **not yet installed or tested in game**): the user's 2026-12-02 evening play test. **Subtitles** the first letter's outline (SubVerts reads the type-3 list in use). **Room 302** the hole scenes show no bars at No Bars / Full Width. **Movies** a new row Original / Zoom (default) / Full Width in the new folder Display > Wide Screen, with Cut-scene View and Menu Sides (page 38; ini `[Window] Movies`; one exe site 0x412E0F; the title movie stays 4:3). **fps tail table** the 180 fps rows 0x4E17EC / 0x4E5397 (3.4722e-05) and 0x4E743E (-0.0556) fixed. **Render order** the Ghost Teleport fade after Depth of Field, Echo after Death Presence / After Shock / Fade In, grain after the effects, Depth Fix leaves a see-through body out (hidden keys GhostTeleportFadeAfterDof / EchoDrawLate / NoiseLate). **Frame rate guard** a GPU shed ladder (Depth of Field levels, the Otherworld lens) before the rate drops, a hold while Spirit Vision's key runs and 3 s after a room change, the DoF probe reads 576 samples, a pacing diagnostic (`[Log] PaceDiag`). **Ambient streams** the jumping block pairs of ambient props are held at t = 0 (`[Window] AmbientStreamBlend`). **Weapon Limits** Safe / Off on Item Types and Supply Weights (`[Randomizer] WeaponLimits`). **Your cheats** `custom\cheats\cheats.ini` (kinds value / freeze at .data / .bss addresses or checked pointer chains; patch refused until v3.70) and the Gameplay > Your Content folder (page 39) with the Your Content switch and the new Your Cheats row (`[Custom] Cheats`, default Off, grey while Your Content is Off). LP_MAX 38 -> 40; page-title ids MSG_V66 + 124 / 125; no other new text block.
 - v3.52.0 (2026-11-26, main rig, SH4 Refined Session 22; seven sandbox workers (W4 SH352, W7 EP352, W2 HB352, W5 TP352, W6 QL352, W3 FX352, W1 SND352) merged in that order by the merge agent, `staging/v352_feedback/merge352_tools/MERGE_NOTES.md`; md5 9AC9B22AB768C125565D24FB5D985018 (out_v352; merge D270E181, then Codex fix SND352-001; Codex APPROVED on inspection 2); **installed 2026-11-26 12:20**; **user QA 2026-11-26: items 1-5, 8-10 pass** (6 the Otherworld Lens not noticed though the log shows it drawn at 70 %; 7 the turnstile floor shadows are baked into the textures, not a real-time shadow); rollback the author's backup archive): the user's v3.51 QA (`staging/v352_feedback/USER_FEEDBACK_v351.md`). **SH352 Shadows** (D5, D8): the Darkness row runs 25 -> 100 % (Left lighter), the ini unchanged; 4:1F and cut-scene 0x43 have no real-time shadow in the game (0x55F660 sets the darkness to 0); a reason logged for every composite that is not soft. **EP352 Enemy Pursuit** (QA 2): Forgetful's victims' ghosts give up at 1200 u for 3 s, after 8 s, or 3 s out of sight; after the rest a ghost stays calm until it senses you again (Normal 2000 u, Forgetful 1200 u); dives into a wall set back, ghosts never handed to the game by the quick guard. **HB352 Enemy Health Bars** (D1, D2): only for enemies the game draws in this room; a boss's bar at any distance, at the top edge for a tall body. **TP352 Ghost Teleport** (D4): every landing proven by her body and the floor map; freed from a wall after a warp. **QL352 Quick Load from the pause** (Q2): a fade to black inside the pause, the music paused until the loaded room runs (hidden `[ExtraMenu] QuickLoadInPause`). **FX352 Screen Effects** (D3, D6, D7): Depth of Field with a close third-person camera (only Room 302's first-person view and the views of another place skip it); Bloom Off / Low / Medium / High / Ultra, migrated once; the Otherworld Lens at 70 % (hidden `LensBase`). **SND352 Sound** (Q1): Option 1 > Sound Mono / Stereo / Headphones / Surround (`[Sound] Mode`), the Sound page (Stereo Width, Room Reverb, Night Mode), a smooth pan law, the Mono fold, the Options "No" discard fixed; eleven exe sites in four groups. **Merge rule:** the Sound mode keeper waits while Quick Load from the pause holds the sound, and the music comes back through the game's own path (Night Mode and Mono still apply). Text ids: the MSG_V52 block (V52 29907, MSG_END 29971; SND352 V52 + 0 .. 18, the rest unused); exports unchanged (199).
 - v3.51.0 (2026-11-25, main rig, SH4 Refined Session 22; five sandbox workers (W5 MU351, W4 SN351, W1 TP351, W2 EP351, W3 PT351) merged in that order by the merge agent, `staging/v351_feedback/merge351_tools/MERGE_NOTES.md`; md5 F4D0E4860A15A08170F34AE5F6233BB2 (out_v351; merge 850861C1, then Codex fixes TP351-001 / PT351-001 / PT351-002); **installed 2026-11-26 00:31**; **user QA 2026-11-26: items 1-5 pass** (Forgetful victims still hard to shake: v3.52); rollback the author's backup archive): the user's v3.50 QA (`staging/v351_feedback/USER_FEEDBACK_v350.md`). **W5 MU351, the level music in the load list** (QA item 11): the Extra Menu's Storage Chest / Save Game / Load Game no longer bring the level music back (v3.32 - v3.50 called the game's "resume sound" and then its "overlay" pause: full volume for a moment, then 20 %); the pause's own silence goes on (hidden `[ExtraMenu] PauseSound`; `test/pausesound_test.c` 132 checks). **W4 SN351, the first Sniffers** (QA item 4): Subway room 2:2's three event dogs (and their copies) were no source placement; they roll once story flag 130 is set (238 sources, was 235), else stay as placed; a roll of the placement's own type rolls once more (hidden `[Randomizer] MonsterRollAgain`); the native test replays the user's 23 logged rolls exactly (`test/rzmon_sim_test.c` 1 130). **W1 TP351, Ghost Teleport and collision** (QA item 2): never behind an enemy on the other side of collision (a wall, a prop, a turnstile, a ghost in its wall): the next enemy in the cone in the open, else the warp ahead (hidden `GhostTeleportBehindCollision`; `test/gt_sim_test.c` 226). **W2 EP351, Enemy Pursuit inside the room** (QA item 9 failed: v3.50 acted only at doors): chasing monsters give up after 10 / 4 s out of their senses and go back to their own routine by the game's own AI states; victims' ghosts give up when far (2500 / 1500 for 12 / 6 s) or after a 25 / 12 s chase without touching you, then rest 8 / 15 s; one that gave up does not follow through the next door (hidden `PursuitInRoom`; `test/pursuit_room_test.c`). **W3 PT351, the tar portal** (QA item 7): Fade + Portal's portal is the game's own wall portal look (its draws 0x4868B0 / 0x486E80 from Refined's blocks after the game's pass 2, phase 0's step list entry 0x62BC98) with the ghost's own strands; the arriving ghost is held 2.5 s (40 % speed, no grab; hidden `FadeInPortalDraw` / `FadeInHold`; `test/fadein_sim_test.c` 314). **Merge:** a ghost in the tar portal's hold is not judged by Enemy Pursuit (its timers start when the hold ends; it never sets the state of, withdraws the requests of or moves a held ghost; `test/pursuit_room_test.c` TestPortalHold). Text ids: MSG_V51 = MSG_V50 + 64, MSG_END = MSG_V51 + 32 (none used). New exe site: none in code; one data site 0x62BC98 (4 bytes, byte-checked, put back on a failed write; data, so not in SH4WM_Patches, as EntityGate's 0x62BC94 / 0x62BCB0). Exports unchanged (199). No save format change. Tests: 45 native tests, logcheck_test, fontlib_test, check_exports pass; run_tests.py: the known 17 FAIL lines only.
 - v3.50.0 (2026-11-25, main rig, SH4 Refined Session 22; six sandbox workers (W2 RM350, W3 RL350, W6 R302, W1 TP350, W5 EF350, W4 FI350) merged in that order by the merge agent, `staging/v350_feedback/merge350_tools/MERGE_NOTES.md`; md5 B3185A0C0E6BB5AB22C56FD2BC535400 (out_v350; merge E9AA41AB, then Codex fixes TP350-001 / FI350-001); **installed 2026-11-25 18:28; user QA 2026-11-25: items 1-8 and 10 pass, 9 Enemy Pursuit fails (acts only at doors; fixed in v3.51)**): the user's v3.49 QA (`staging/v350_feedback/USER_FEEDBACK_v349.md`). **W2 RM350, Randomizer Monsters** (QA items 4 / 5, "Monster randomizer does not work"; queue "monsters from all worlds"): a game played from saves holds the game's own enemy record of every room the save visited, and v3.49's RZ349-SAVE-001 rule kept every placement with a record SH4 Refined had not written as placed, also a record of the stock monster (the user's log: 7 room loads, 1 of 15 placements changed); now the game's own record of the stock monster in its room is adopted (rolled like a fresh placement, deleted when the roll gives another type, Refined's from then on), records of another type Refined did not write keep RZ349-SAVE-001's protection; new value **All Worlds**; the room line counts the adopted records and why each placement kept its stock type (`test/rzmon_sim_test.c` 1 100 checks). **W3 RL350, Randomizer looks** (QA item 6 "change per room, remove the unlock limiter", item 7): **Eileen Outfit** draws among every companion outfit (no Nurse unlock) and, with Change Each Visit On, again at every room load of her world (at most two rooms in a row alike; the final fight keeps its outfit), through the outfit engine's room-load path; **Ghosts Spots** now shows: v3.49 could swap two victims, moved most 400-600 units, and the game restored a victim from its own record half the time (EnemyGhostReconcile 0x482590); now 800 + away when the room allows, never at another ghost's place, and a standing record of the victim in the room moves with it (pinned / down ones stay) (`test/rzlooks_sim_test.c` 11 101). **W6 R302, Room 302 for Henry and Eileen** (QA item 9): Options > Option 4 > Room 302 (Look Down, Look Up, Look Feel, Walk Speed), taken over from Playable Eileen's Room 302 (its look limits, exact pitch clamp and look easing: sites 0x52DF74 / 0x52DCC6 / 0x52DD14; its walk speed through Movement Speed's own Room 302 operands); inert (rows grey) while Playable Eileen has no SH4PE_Room302Yield export (v1.24.4; PE v1.25.0 accepted `staging/v350_feedback/w6_room302/R302_CONTRACT.md`); new export SH4R_Room302 (@200); seeded from SH4PlayableEileen.ini [Room302] (`test/r302_sim_test.c` 137). **W1 TP350, Ghost Teleport through walls** (QA item 2, A1-A3): the warp ahead looks along her facing and +-10 / +-20 degrees, every 40 u, past the first thing she could not walk straight to, for the nearest standable spot whose floor a route of the room reaches (a flood of the room's floor by the player's own walking rules from its doors and her standing places, built once a room visit: Subway room 2:9's whole map is 2648 cells, 3.8 ms natively); behind the enemy she faces only (inside +-35 degrees), from twice as far (5000 u); the fade-out owns the Action button (v3.49's log: 7 warps called off by an examine); a quota per refusal kind, one line per room visit (`test/gt_sim_test.c` 202). **W5 EF350, Enemies** (C1, C4, C5): Enemies Follow "Victims Only" renamed Victims; Enemy Pursuit Relentless / Normal (default) / Forgetful (enemies lose track of you: out of their senses 10 / 4 s when you leave, downed when you leave, 2 / 1 doors without catching up); followers survive saves and loads (side file save\SH4Refined_follow.dat keyed by the save's enemy block; hooks 0x4FC1A4 / 0x4FC6ED, `[Gameplay] FollowSaveFile`); a load no longer reports a follower that came in after the save as "lost between the rooms" (`test/pursuit_sim_test.c` 88). **W4 FI350, Fade In** (C2, C3): a new Enemies row, `[Gameplay] FadeIn` Off / Fade / Fade + Portal (default): every enemy actor is remembered at its first visible draw of a room visit and one that may fade is drawn by the game's own see-through enemy draw 0x45C880 instead of ModelDraw over 0.8 s (the existing 0x52AEB5 / 0x52AF95 hooks, through a wrapper `ThermDrawFi`; the shadow joins at half in; the arriving victim's placeholder -> ghost take-over keeps the fade); Fade + Portal draws a procedural crimson vortex for each ghost that arrives after the room's first 1.5 s, in the scene pass with the exact depth; never bosses, Wall Men, mm, Wheelchairs, the Patient, Walter, event spawns, dead bodies, cut-scenes or a ghost from the game's own portal (`test/fadein_sim_test.c` 243). The Enemies page: Enemy Copies, Enemies Follow, Enemy Pursuit, Enemy Health Bars, Supply Drops, Revive Enemies, Fade In, Back (8 rows); Option 4 gets the Room 302 folder row (10 rows). Text ids: MSG_V50 = MSG_RZ1 + 32, MSG_END = MSG_V50 + 64 (FI350 V50 + 8 .. 15, EF350 V50 + 16 .. 23, R302 V50 + 32 .. 61; RM350 RZ1 + 5 / + 6). New exe sites: 0x4FC1A4, 0x4FC6ED (5 bytes each, byte-checked, in SH4WM_Patches, on no Playable Eileen hook or cheat table span); R302's three only when Playable Eileen yields. New export SH4R_Room302 (ordinal 200, DATA; 199 exports). No save format change. Tests: 43 native tests, logcheck_test, fontlib_test, check_exports pass; run_tests.py: the known 17 FAIL lines only.

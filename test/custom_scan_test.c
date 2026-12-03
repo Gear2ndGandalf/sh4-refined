@@ -48,6 +48,7 @@ static void *TestRealloc(void *p, size_t n) { return g_failAlloc ? NULL : reallo
 static void WartCuSync(int quiet) { (void)quiet; ++g_syncs; }
 static int g_fnReloads;  // v3.68 C YC368: font.inc FnCustomChanged (the sheet chosen again after Your Content switched)
 static void FnCustomChanged(void) { ++g_fnReloads; }
+static void CheReload(const char *why) { (void)why; }  // v3.69 P5: cheats.inc (its own test: cheats_scan_test.c)
 // v3.68 FIX1 (D1): the game's texture list as the test sees it (texpack.inc TpCuAlive reads the real one)
 static void *g_alive[2048];
 static int g_aliveN;

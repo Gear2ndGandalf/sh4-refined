@@ -366,6 +366,31 @@ static void TestWinStory(void)
           "window story: a bad mode or shape keeps the bars");
 }
 
+// v3.69 I2: Room 302's hole scenes (flag [0xFD5C60] without the window story key and without a story track): no bars at
+// 16:9 / 21:9 / 32:9 in No Bars and Full Width, the game's bars at 4:3, with Black Bars, with barsOff = 0
+static void TestHole(void)
+{
+    int si, m, flag, story, track, off;
+    for (si = 0; si < 4; ++si)
+        for (m = 0; m < WS_CUT_N; ++m)
+            for (flag = 0; flag <= 1; ++flag)
+                for (story = 0; story <= 1; ++story)
+                    for (track = 0; track <= 1; ++track)
+                        for (off = 0; off <= 1; ++off) {
+                            const float g = si == 0 ? 1.0f : (4.0f / 3.0f) * (si == 1 ? 9.0f / 16 : si == 2 ? 9.0f / 21 : 9.0f / 32);
+                            const int got = WsHoleBarsOff(flag, story, track, g, m, off);
+                            const int want = flag && !story && !track && g < 0.999f && m != WS_CUT_WIDE && off;
+                            char what[160];
+                            sprintf(what, "hole shape %.3f mode %d flag %d story %d track %d barsOff %d: %d", g, m, flag, story, track, off, got);
+                            CHECK(got == want, what);
+                        }
+    CHECK(WsHoleBarsOff(1, 0, 0, 0.75f, WS_CUT_VANILLA, 1), "hole: 16:9 No Bars drops the bars");
+    CHECK(!WsHoleBarsOff(1, 0, 0, 0.75f, WS_CUT_WIDE, 1), "hole: Black Bars keeps the bars");
+    CHECK(!WsHoleBarsOff(1, 0, 0, 1.0f, WS_CUT_VANILLA, 1), "hole: 4:3 keeps the bars");
+    CHECK(!WsHoleBarsOff(1, 1, 0, 0.75f, WS_CUT_VANILLA, 1), "hole: the window story look is WsWinStoryBarsOff's");
+    CHECK(!WsHoleBarsOff(1, 0, 0, 0.75f, -1, 1) && !WsHoleBarsOff(1, 0, 0, 0.0f, WS_CUT_VANILLA, 1), "hole: a bad mode or shape keeps the bars");
+}
+
 // the preview sheet's numbers (tools/cs366_preview.py): per shape and Cut-scene View, a bar scene's 3D window in 4:3 NDC
 // rows, the pillars and the flash rect
 static void Dump(void)
@@ -405,6 +430,7 @@ int main(int argc, char **argv)
     TestFlashWide();  // v3.66 FIX1B R1
     TestRoute();
     TestWinStory();
+    TestHole();  // v3.69 I2
     printf("ws365_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -255,8 +255,37 @@ static void TestFinalSpot(void)
     CHECK(Spot(180, 0.2f, 0.5) < l30 * 0.01, "the stock step at 180 arrives 6x as fast (the leftover)");
 }
 
+static void TestRoomGrace(void)  // v3.69 DF369 (R4 F3)
+{
+    FrgState g;
+    int ev, k, down = 0;
+    FrgReset(&g, 180);
+    FrgRoomChange(&g);
+    CHECK(g.graceMs == FRG_ROOM_GRACE_MS && FRG_ROOM_GRACE_MS == 3000.0f, "a room change: 3 s not measured (%.0f)", g.graceMs);
+    // the 2:0E case: slow frames (10.8 ms against 5.56) from the room's first frame; the first 3 s do not count toward a quick step
+    for (k = 0; k < 270; ++k) {  // 2.9 s of 10.8 ms frames
+        ev = FrgFrameEx(&g, 10.8f, 180, 0, 1);
+        down += ev == FRG_EV_DOWN;
+    }
+    CHECK(!down && g.winN == 0, "slow frames inside the room's 3 s: nothing counted, no step (%d, %u counted)", down, g.winN);
+    for (k = 0; k < 400; ++k) down += FrgFrameEx(&g, 10.8f, 180, 0, 1) == FRG_EV_DOWN;
+    CHECK(down == 1, "after the grace a miss still steps down (%d)", down);
+    FrgReset(&g, 180);
+    FrgBreak(&g);
+    CHECK(g.graceMs == FRG_GRACE_MS, "any other break keeps 1.5 s");
+    CHECK(FrgPlayFrame(1, 0) == 1 && FrgPlayFrame(1, 1) == 0 && FrgPlayFrame(0, 0) == 0, "Spirit Vision's key running: not a play frame");
+    // 10 s of Spirit Vision at 180 with slow frames: broken every frame, nothing counted; then the grace
+    FrgReset(&g, 180);
+    down = 0;
+    for (k = 0; k < 1800; ++k) {
+        if (!FrgPlayFrame(1, 1)) FrgBreak(&g);
+        else down += FrgFrameEx(&g, 8.0f, 180, 0, 1) == FRG_EV_DOWN;
+    }
+    CHECK(!down && g.cap == 0, "ten seconds of Spirit Vision cost no rate");
+}
 int main(void)
 {
+    TestRoomGrace();
     TestLadder();
     TestHeld();
     TestSlow();

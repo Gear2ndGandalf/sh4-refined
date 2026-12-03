@@ -741,7 +741,7 @@ RZ_HIDDEN = re.compile(r'^randomizer: hidden keys: RerollSpread (\d+), WeaponSpo
 RZ_NEWGAME = re.compile(r'^randomizer: New Game: a fresh seed (\d+) \(was (\d+); (saved|for this session|NOT saved)\)')
 RZ_RETIRE = re.compile(r'^randomizer: \[Randomizer\] (Specials|KeepSpecials)=(.*?) is retired \(.*\)(: the key removed once|: NOT removed.*)$')
 RZ_ROLL = re.compile(r'^randomizer: \[Randomizer\] Seed was "([^"]*)"(?: \([^)]*\))?: rolled (\d+) (and written|for this session \(not written\))')
-RZ_BADKEY = re.compile(r'^randomizer: \[Randomizer\] (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll|IncludeRoom|OneWeaponWeapons) "([^"]*)" '
+RZ_BADKEY = re.compile(r'^randomizer: \[Randomizer\] (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll|IncludeRoom|OneWeaponWeapons|WeaponLimits) "([^"]*)" '
                        r'(?:\(v3\.55\) )?is not .+?: (?:Specials |Reroll )?(By Room|By World|Same World|All Worlds|\w+) \(the default\)$')  # v3.56 RI356: + the new keys  # v3.65 RZ365R: + IncludeRoom, OneWeaponWeapons, the v3.65 words
 RZ_FIRST = re.compile(r'^randomizer: the first room load through 004F0AF8 \(stage (\d+) room (\d+)\): Items (.+)$')  # v3.65 RZ365B: (.+): Same World / All Worlds
 # v3.58 MN358: a stage without both pickup model files (a story interlude: stage 10 / 11): its pickups are left alone by
@@ -796,12 +796,12 @@ RZ_SESS365 = re.compile(r'^randomizer: session: Items (.+?) \(seed (\d+), Includ
 RZ_ITSESS = re.compile(r'^randomizer: item types session: (\d+) slot\(s\) at room loads \((\d+) by the legacy draw\), (\d+) drawn, '
                        r'(\d+) kept their item \(nothing eligible\); drawn vs asked: (.*)$')
 RZ_LIST = re.compile(r'^randomizer: room (\d+):(\d+): (bit .+)$')
-RZ_SET = re.compile(r'^randomizer: (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll|IncludeRoom|OneWeaponWeapons) '
+RZ_SET = re.compile(r'^randomizer: (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll|IncludeRoom|OneWeaponWeapons|WeaponLimits) '
                     r'(By Room|By World|Same World|All Worlds|\w+) \(was (By Room|By World|Same World|All Worlds|\w+); applies at '
-                    r'the next room load(?: and the next drop; only a One Weapon game reads it)?\)$')  # v3.56 RI356: + Specials, Reroll  # v3.65 RZ365R: + IncludeRoom, OneWeaponWeapons
+                    r'the next room load(?: and the next drop; only a One Weapon game reads it| and the next drop \(Off: for testing, may crash\))?\)$')  # v3.56 RI356: + Specials, Reroll  # v3.65 RZ365R: + IncludeRoom, OneWeaponWeapons
 RZ_SEEDSET = re.compile(r'^randomizer: (New Seed|Seed back to|Roll Now: seed) (\d+) \(was (\d+); (saved|NOT saved); applies at the next room load\)$')  # v3.65 RZ365R: + Roll Now
 RZ_REREAD = re.compile(r'^randomizer: \[Randomizer\] (Items|KeepSpecials|Specials|Room302|PerVisit|Reroll|Seed|IncludeRoom|'
-                       r'OneWeaponWeapons|RerollSpread) read again: (By Room|By World|Same World|All Worlds|\S+)')  # v3.56 RI356: + Specials, Reroll  # v3.65 RZ365R: + IncludeRoom, OneWeaponWeapons, RerollSpread
+                       r'OneWeaponWeapons|WeaponLimits|RerollSpread) read again: (By Room|By World|Same World|All Worlds|\S+)')  # v3.56 RI356: + Specials, Reroll  # v3.65 RZ365R: + IncludeRoom, OneWeaponWeapons, RerollSpread
 RZ_SESS = re.compile(r'^randomizer: session: Items (\w+) \(seed (\d+), (?:Keep Specials|Specials) (On|Off), Room 302(?: Items)? '
                      r'(In|Out|Off|Shuffle|Random), (?:Change Each Visit|Reroll) (On|Off|By Room|By World)\): (\d+) room load\(s\), (\d+) with pickups in the pool, (\d+) pickup\(s\) changed, (\d+) weapon\(s\) '
                      r'placed, (\d+) plan\(s\), (\d+) word\(s\) left as found(.*)$')

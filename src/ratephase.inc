@@ -28,6 +28,7 @@
 // from the two blocks before the cut, cutrate_sim.h CrLeadBlock) and the cut lands at the same stock moment. Same hook,
 // no new site; hidden [Window] CutsceneCutLead=0 brings back v3.59's hold.
 #include "cutrate_sim.h"
+#include "ambblend_sim.h"  // v3.69 P3: the ambient-stream blend hold (R5.md F1-F4)
 #include "wv359_table.h"
 static int g_crCutIni = 1, g_crViewIni = 1, g_crSnapIni = 1, g_crClockIni = 1;  // the hidden keys
 static int g_crInstalled, g_crSnapOk, g_crClockOk, g_wvOk, g_crStreamHooked;
@@ -110,7 +111,7 @@ static const BYTE *CrKeptBefore(const BYTE *player, short cf, short *pf)
 // ---- the camera cut: 0x5609FB (esi = the track player, edi = the next block, [ebp-4] = the current one, [ebp+8] = t)
 // v3.61 FR361: pnext = the hook's saved edi (the pair's second block, pushed by the channel loop at 0x560A53): the lead
 // block replaces it for the old shot's last frame; t is left as it is (v3.59: t = 0, the hold)
-static void __cdecl CrSnapC(const BYTE *player, const BYTE *cur, const BYTE **pnext, float *t)
+static void __cdecl CrSnapCut(const BYTE *player, const BYTE *cur, const BYTE **pnext, float *t)
 {
     const BYTE *next = *pnext;
     if (!g_crSnapOk || *(volatile int *)0x5D5248 <= 30 || !cur || !next) return;
@@ -180,6 +181,90 @@ static void __cdecl CrSnapC(const BYTE *player, const BYTE *cur, const BYTE **pn
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_crMask = 0;
         g_crLeadReady = 0;
+    }
+}
+// ---- v3.69 P3 (R5.md F1-F4): ambient streams (game phase [0xFD5C20] = 0: the looping prop / ghost scene tracks) at N > 30.
+// The pair (cur, next) is blended by t; a bone that snaps back inside one pair (a loop's end) is drawn blended across the
+// in-between pictures and a skinned mesh stretches (the Subway escalator spikes). Each new pair is judged (the largest
+// kind-4 move, kind-10 scale step and kind-1 / 13 turn; ambblend_sim.h) and logged; a pair over AB_MOVE / AB_SCALE / AB_TURN
+// is held at t = 0 (the stock 30 Hz moment). Hidden [Window] AmbientStreamBlend: 1 (default) = this hold, 0 = every ambient pair
+// at t = 0 (the stock 30 Hz steps; the smooth in-between motion of ambient props is lost). Story cut-scenes (phase 1) are
+// untouched. One log line per held pair (quota), a line a second at Log Detail >= 3, a summary per room and stream at 2.
+static int g_abIni = 1;
+static const BYTE *g_abCur, *g_abNext;
+static short g_abCurF, g_abNextF;
+static int g_abHeld, g_abPairs;  // the pair last judged: held?
+static AbRoom g_abRoom;
+static DWORD g_abRoomKey = 0xFFFFFFFFu, g_abSecT;
+static const void *g_abFile;
+static int g_abSecHeld, g_abSecPairs;
+static volatile LONG g_abLogQ;
+static DWORD AbRoomNow(void) { return (*(volatile DWORD *)0xFD5A90 << 8) | (*(volatile DWORD *)0xFD5A94 & 0xFF); }
+static void AbRoomFlush(void)  // the summary of the room and stream left (Log Detail >= 2)
+{
+    if (g_abRoomKey != 0xFFFFFFFFu && g_abRoom.pairs)
+        LogV("ambient stream: room %X:%02X file %p at %d: %d pair(s), largest bone move %.1f u, scale step %.2f, turn %.1f deg; "
+             "pairs over %.0f u: %d, over scale %.2f: %d, over %.0f deg: %d; %d held at t = 0 (%s)",
+             (unsigned)(g_abRoomKey >> 8), (unsigned)(g_abRoomKey & 0xFF), g_abFile, g_rateNow, g_abRoom.pairs, g_abRoom.maxMove,
+             g_abRoom.maxScale, g_abRoom.maxTurn, AB_MOVE, g_abRoom.pairsMove, AB_SCALE, g_abRoom.pairsScale, AB_TURN,
+             g_abRoom.pairsTurn, g_abRoom.heldPairs, g_abIni ? "AmbientStreamBlend=1: holds the jumping pairs" : "AmbientStreamBlend=0: all held");
+    AbRoomReset(&g_abRoom);
+}
+static void AbAmbientC(const BYTE *player, const BYTE *cur, const BYTE **pnext, const BYTE *orig, float *t)
+{
+    const BYTE *next = orig;
+    const short cf = *(const short *)(cur + 2), nf = *(const short *)(next + 2);
+    const void *file = *(const void *const *)(player + 0xD8);
+    const DWORD room = AbRoomNow();
+    if (room != g_abRoomKey || file != g_abFile) {
+        AbRoomFlush();
+        g_abRoomKey = room;
+        g_abFile = file;
+        g_abCur = g_abNext = NULL;
+        g_abSecT = 0;
+    }
+    if (cur != g_abCur || next != g_abNext || cf != g_abCurF || nf != g_abNextF) {
+        AbJudge j;
+        const int size = CrBlockSize(player), version = *(const int *)0x12E7C70;
+        AbJudgeBlocks(player, cur, next, version, size, &j);
+        g_abCur = cur, g_abNext = next, g_abCurF = cf, g_abNextF = nf;
+        g_abHeld = AbHold(&j);
+        AbRoomAdd(&g_abRoom, &j);
+        ++g_abSecPairs;
+        if (g_abHeld) {
+            ++g_abSecHeld;
+            if (LogQuota(&g_abLogQ, 60))
+                LogV("ambient stream: room %X:%02X frame %d -> %d: held at t = 0 (bone move %.1f u, scale step %.2f, turn %.1f deg; "
+                     "%d channel(s) judged; first drawn at t %+.3f; at %d)", (unsigned)(room >> 8), (unsigned)(room & 0xFF), cf, nf,
+                     j.maxMove, j.maxScale, j.maxTurn, j.channels, *t, g_rateNow);
+        }
+    }
+    if (g_logLevel >= 3) {  // a line a second at Log Detail >= 3 (Every Step)
+        const DWORD now = GetTickCount();
+        if (!g_abSecT) g_abSecT = now;
+        else if (now - g_abSecT >= 1000) {
+            LogT("ambient stream: room %X:%02X file %p: %d pair(s) this second, %d held; so far the largest move %.1f u, scale %.2f, "
+                 "turn %.1f deg", (unsigned)(room >> 8), (unsigned)(room & 0xFF), file, g_abSecPairs, g_abSecHeld, g_abRoom.maxMove,
+                 g_abRoom.maxScale, g_abRoom.maxTurn);
+            g_abSecT = now, g_abSecPairs = g_abSecHeld = 0;
+        }
+    }
+    if (AbHoldT(g_abIni, g_abHeld)) {
+        *pnext = orig;  // the camera-cut lead (CrSnapCut) never applies to an ambient pair that is held
+        *t = 0.0f;
+    }
+}
+static void __cdecl CrSnapC(const BYTE *player, const BYTE *cur, const BYTE **pnext, float *t)
+{
+    const BYTE *orig = *pnext;
+    CrSnapCut(player, cur, pnext, t);
+    if (*(volatile int *)0x5D5248 <= 30 || !cur || !orig || cur == orig || *(volatile int *)0xFD5C20 != 0 || !g_crSnapOk) return;
+    // v3.69 fix 2 (AB-001): only the ambient stream (gCutscene.player.track 0x1076CE0 with gCutscene.ambient 0x1077550 set) is judged / held
+    if (!AbIsAmbient(player, (const void *)0x1076CE0, *(volatile int *)0x1077550)) return;
+    __try {
+        AbAmbientC(player, cur, pnext, orig, t);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_abCur = g_abNext = NULL;
     }
 }
 static const DWORD g_crSnapBack = 0x560A01;
@@ -366,6 +451,7 @@ static void CrInstall(void)
     g_crLeadIni = GetPrivateProfileIntA("Window", "CutsceneCutLead", 1, g_iniPath) != 0;  // v3.61 FR361 (hidden)
     g_crFirstIni = GetPrivateProfileIntA("Window", "CutsceneCutFirst", 1, g_iniPath) != 0;  // v3.62 FR362 (hidden)
     g_crRelIni = GetPrivateProfileIntA("Window", "CutsceneCutRel", 1, g_iniPath) != 0;      // v3.62 FR362 (hidden)
+    g_abIni = GetPrivateProfileIntA("Window", "AmbientStreamBlend", 1, g_iniPath) != 0;      // v3.69 P3 (hidden)
     QueryPerformanceFrequency(&g_crQf);
     if (!g_crCutIni && !g_crViewIni) {
         Log("frame rate: cut-scenes and Room 302's views at 30 (hidden [Window] CutsceneRate=0, ViewRate=0)");
@@ -376,6 +462,9 @@ static void CrInstall(void)
         else Log("frame rate: 005609FB is not stock: cut-scenes stay at 30 (their camera cuts would be blended)");
     }
     g_crClockOk = g_crClockIni && g_crStreamHooked && g_crQf.QuadPart != 0;
+    if (g_crSnapOk) Log("frame rate: ambient streams (gameplay props, ghost scenes): %s (v3.69, hidden [Window] AmbientStreamBlend); "
+                        "every pair is judged and logged at Log Detail 2", g_abIni ? "a pair whose bone moves over 40 u, scale over 0.25 or turn over 30 deg is held at t = 0"
+                                                                                  : "every pair at t = 0, the stock 30 Hz steps (AmbientStreamBlend=0)");
     if (g_crClockIni && !g_crClockOk) Log("frame rate: the stream step hook is not in: cut-scenes stay at 30 (their pictures could fall behind the voice)");
     if (g_crViewIni) g_wvOk = CrWvInstall();
     g_crInstalled = 1;
@@ -400,6 +489,10 @@ static void CrFrameEnd(void)
     const int in1 = *(volatile int *)0x1236D4C == 6 && *(volatile int *)0xFD5C20 == 1;
     const DWORD id = *(volatile DWORD *)0x10774B8;  // gCutscene.id (v3.59 FR359-001)
     T60StairsFrameEnd();  // v3.61 FR361: the stairs line's room figures (true60_final.inc)
+    if (g_abRoomKey != 0xFFFFFFFFu && AbRoomNow() != g_abRoomKey) {  // v3.69 P3: the room left: its ambient summary
+        AbRoomFlush();
+        g_abRoomKey = 0xFFFFFFFFu;
+    }
     if (!g_crInstalled) return;
     // v3.59 FR359-001: the known breaks of a playing scene restart the stream clock (no catch-up of that time): the game
     // out of front (Alt+Tab), a quick load, an in-game menu over it, a scene that is not playing (state 3) or another

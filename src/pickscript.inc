@@ -28,6 +28,48 @@ static int g_psReady;                   // the hook is in (the check passed, the
 static int g_psN;                       // answers verified
 static const DWORD g_psBack = PS_BACK;
 
+// ---------------------------------------------------------------- v3.69 P4: Weapon Limits' texts and the Pistol / Torch scripts
+// W1.md sections 3 and 8. MSG_V66 + 116 .. 121 (P4's block): 116 Safe, 117 Off (the row's values), 118 / 119 their lines, 120 the
+// pickup question and 121 the "got it" line of the two Refined scripts (bank 0: hkMsgLookup serves MSG ids of bank 0; the two
+// weapons share one wording: DRAFT, the user's words may replace them). The scripts are the stock shape (BANK 0; ASK a;
+// CALL_ON_SHOW 0x50ABE0; CASE 0 NEXT; CASE 1 STOP; SAY b; GIVE item; STOP; END), 16 static words each in the dll; the game only
+// tests their pointers for non-null (EVENT_PTR) and reads them through the raw pointer.
+#define PS_WL_ID0 (MSG_V66 + 116)
+#define PS_WL_N 6
+static BYTE g_psWlTxt[PS_WL_N][64];
+static unsigned g_psPistolScr[16], g_psTorchScr[16];
+static int g_psRefined;  // the Refined Pistol / Torch answers are in g_psScript
+static const BYTE *PsWlText(int id)
+{
+    const int i = id - PS_WL_ID0;
+    return g_psWlTxt[i >= 0 && i < PS_WL_N ? i : 0];
+}
+static void PsWlTexts(void)
+{
+    Encode(g_psWlTxt[0], 64, OLW_IT_WEAPON_LIMITS_V_SAFE);
+    Encode(g_psWlTxt[1], 64, OLW_IT_WEAPON_LIMITS_V_OFF);
+    Encode(g_psWlTxt[2], 64, OLW_IT_WEAPON_LIMITS_VD_SAFE);
+    Encode(g_psWlTxt[3], 64, OLW_IT_WEAPON_LIMITS_VD_OFF);
+    if (!RzMsgBytes(g_psWlTxt[4], 64, "A weapon lies here. Take it?", 1)) g_psWlTxt[4][0] = 0, g_psWlTxt[4][1] = 0x80, g_psWlTxt[4][2] = g_psWlTxt[4][3] = 0xFF;
+    if (!RzMsgBytes(g_psWlTxt[5], 64, "You got the weapon.", 0)) g_psWlTxt[5][0] = 0, g_psWlTxt[5][1] = 0x80, g_psWlTxt[5][2] = g_psWlTxt[5][3] = 0xFF;
+    g_rzIdsLimits[0] = PS_WL_ID0, g_rzIdsLimits[1] = PS_WL_ID0 + 1;
+}
+// the message hook is Refined's (the same test as discard.inc DcAvail): the two Refined scripts' texts are served
+static int PsMsgHookLive(void)
+{
+    return *(const BYTE *)0x50C440 == 0xE9 && 0x50C440 + 5 + *(const DWORD *)0x50C441 == (DWORD)(ULONG_PTR)hkMsgLookup;
+}
+static void PsRefinedBuild(void)  // PsInstall, before the jump goes live (the Refined answers join g_psScript)
+{
+    RzRefinedScript(g_psPistolScr, PS_WL_ID0 + 4, PS_WL_ID0 + 5, 0x10);
+    RzRefinedScript(g_psTorchScr, PS_WL_ID0 + 4, PS_WL_ID0 + 5, 0x34);
+    g_psRefined = 0;
+    if (!RzRefinedScriptOk(g_psPistolScr, 0x10) || !RzRefinedScriptOk(g_psTorchScr, 0x34)) return;
+    if (!((unsigned)(ULONG_PTR)g_psPistolScr & 0x4FFFFFFFu) || !((unsigned)(ULONG_PTR)g_psTorchScr & 0x4FFFFFFFu)) return;  // EVENT_PTR's null test
+    g_psScript[0x10] = (unsigned)(ULONG_PTR)g_psPistolScr, g_psScript[0x34] = (unsigned)(ULONG_PTR)g_psTorchScr;
+    g_psRefined = 1;
+}
+
 // jmp from 0x4F4790 (the caller's call pushed the return address; [esp + 4] = the item, cdecl). eax = the script.
 static __declspec(naked) void hkPsScript(void)
 {
@@ -47,7 +89,14 @@ static __declspec(naked) void hkPsScript(void)
 }
 
 // the answered weapons as bits (item - 0x10) for weights_sim.h WtMaskNoScript (0 without the hook)
-static unsigned long long PsHookBits(void) { return g_psReady ? RzHookBits(g_psScript) : 0; }
+static unsigned long long PsHookBits(void)
+{
+    unsigned long long b;
+    if (!g_psReady) return 0;
+    b = RzHookBits(g_psScript);
+    if (!PsMsgHookLive()) b &= ~((1ull << (0x10 - 0x10)) | (1ull << (0x34 - 0x10)));  // v3.69 P4: their texts are Refined's
+    return b;
+}
 
 static void PsInstall(void)  // gameplay.inc GameplayInstall, before RzInit
 {
@@ -58,7 +107,8 @@ static void PsInstall(void)  // gameplay.inc GameplayInstall, before RzInit
     GpPatch one;
     int k, o = 0, b = 0;
     memset(g_psScript, 0, sizeof g_psScript);
-    g_psReady = 0, g_psN = 0;
+    g_psReady = 0, g_psN = 0, g_psRefined = 0;
+    PsWlTexts();  // v3.69 P4 (before every early return: the Weapon Limits row's words)
     if (!SiteOk(&kFn)) {
         Log("pickup scripts: 004F4790 (ItemGetPickupScript, 50 bytes) is not the stock code (another mod?): no hook; Richard's "
             "Revolver, the Spade, the Rusty Axe, the Pickaxe and the Chainsaw keep no pickup script (never a drop, never at a "
@@ -83,12 +133,15 @@ static void PsInstall(void)  // gameplay.inc GameplayInstall, before RzInit
         return;
     }
     memcpy(g_psScript, ans, sizeof g_psScript);  // (before the jump goes live)
+    PsRefinedBuild();  // v3.69 P4: + the Pistol and the Torch (their own scripts; used only by Weapon Limits Off)
     GpBranch(&one, 0x4F4790, 0xE9, hkPsScript, 6);  // jmp hkPsScript; nop (mov ecx, [esp+4] and xor eax, eax: 6 bytes)
     g_psReady = GpApplyAll(&one, 1, "pickup scripts");
     if (!g_psReady) memset(g_psScript, 0, sizeof g_psScript);
     Log("pickup scripts: hook %s (004F4790 -> the stock bank-1 script for the ids the table 0062DD18 lacks: %s; every other id "
         "the stock lookup)%s%s", g_psReady ? "in" : "OFF", ok, b ? "; NOT answered (the script is not the stock one): " : "",
         b ? bad : "");
+    Log("pickup scripts: v3.69 Refined scripts for the Pistol and the Torch (Weapon Limits Off only; texts MSG_V66 + 120 / 121): %s",
+        g_psRefined && g_psReady ? "in" : "NOT in (the shape or the pointer check failed)");
 }
 // the session line (randomizer.inc RzSessionLine): the pickups the hook answered, by weapon
 static void PsSessionLine(void)
@@ -103,5 +156,7 @@ static void PsSessionLine(void)
         n += g_psHit[it];
         if (g_psHit[it]) o += sprintf_s(h + o, sizeof h - o, "%s%s %u", o ? ", " : "", RzItemName(it), g_psHit[it]);
     }
+    if (g_psHit[0x10] || g_psHit[0x34])  // v3.69 P4
+        o += sprintf_s(h + o, sizeof h - o, "%sPistol %u, Torch %u", o ? ", " : "", g_psHit[0x10], g_psHit[0x34]), n += g_psHit[0x10] + g_psHit[0x34];
     Log("pickup scripts: session: the hook gave %u pickup(s) their script as they were set up%s%s", n, o ? ": " : "", h);
 }

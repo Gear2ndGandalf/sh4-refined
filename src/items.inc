@@ -739,6 +739,7 @@ static void SpFaultNote(EXCEPTION_POINTERS *e)
 static void SubExitFrame(void);  // subtitles.inc (included later)
 static void HbFrame(void);       // HUD BARS: hudbars.inc (included later)
 static void FiDrawFrame(void);   // v3.50 FI350: fadein.inc (included later): Fade In's clock and blood portals
+static int g_echoLate = 1;  // v3.69 DF369 (R6 F2): hidden [Gameplay] EchoDrawLate (echo.inc): the Echo shadows after Death Presence / After Shock / Fade In
 static void __cdecl SparkleFrame(void)
 {
     static int faults;
@@ -747,10 +748,11 @@ static void __cdecl SparkleFrame(void)
     BG_RUN(BGC_MENU, FovViewPoll());  // v3.3.5: Room 302's window and peephole views keep the game's own angle (sh4windowmod.c)
     BG_RUN(BGC_MENU, QsFrame());      // v3.6.0: quick save / load keys and feedback (quicksave.inc)
     BG_RUN(BGC_WARM, RfWarmFrame());  // v3.35 FX335: the effects made ready at a room's first frame (echo.inc)
-    BG_RUN(BGC_ECHO, EchoDrawFrame());  // v3.30 ECHO: the Echo double, before the fog (its smoke blends over it) and the filter (echo.inc)
+    if (!g_echoLate) BG_RUN(BGC_ECHO, EchoDrawFrame());  // v3.69: (v3.68's place with EchoDrawLate=0)  // v3.30 ECHO: the Echo double, before the fog (its smoke blends over it) and the filter (echo.inc)
     BG_RUN(BGC_DP, DpDrawFrame());  // v3.27.0: the Death Presence fog, before Item Shine and the filter (deathpresence_draw.inc)
     BG_RUN(BGC_AI, AiDrawFrame());  // v3.29 AFTERIMAGE: the after-image trail, after the fog (afterimage.inc)
     BG_RUN(BGC_FX, FiDrawFrame());  // v3.50 FI350: Fade In's blood portals (fadein.inc), before Item Shine and the filter
+    if (g_echoLate) BG_RUN(BGC_ECHO, EchoDrawFrame());  // v3.69 DF369 (R6 F2): see-through shadows after the fog, the trail and the portals: their depth no longer cuts those out of the shadow
     // v3.22.0 (user item 2: the shine was drawn after the filter, unfiltered): Item Shine first, then the filter over it
     if (faults <= 3) {
         BgPush(BGC_ITEMS);  // v3.35 FX335

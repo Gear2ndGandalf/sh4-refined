@@ -485,6 +485,10 @@ static int g_gtLateIn;                            // the 0x4EF905 call is ours (
 static int g_gtLateFaults;                        // faults in the late draw (3: the late path off for this session)
 static const DWORD g_gtModelsFn = 0x52AE50;       // ActorDrawModels: 0x4EF905's own call
 typedef struct { BYTE *model; LONG frame; int fix; } GtLate;
+static volatile LONG g_gtAfterDof = 1;          // v3.69 DF369: hidden [Gameplay] GhostTeleportFadeAfterDof (1 = her fade after depth of field's 0x4EFBCA)
+static LONG g_gtLateDefer = -1;                   // v3.69 DF369: the frame whose fade waits for hkDofGrid (-1 none)
+static LONG g_gtLiveFrame = -1;                   // v3.69 DF369: the last frame a fade was live (her pose built for it)
+static int g_gtDeferN, g_gtDeferDrop, g_gtDeferSaid;  // v3.69 DF369: fades drawn after depth of field / deferred but dropped
 static GtLate g_gtLate[2];                        // this frame's body / weapon (their stock call built the pose, drew nothing)
 static DWORD g_gtNullRs[2][3];                    // the states the pose-only call changes (ZWRITE, COLORWRITE, STENCIL), put back
 static int g_gtNullGot[2];                        //   by its post-draw (bit per state read)
@@ -639,8 +643,20 @@ static void GtLateDrawC(void)
                    g_gtLateFaults >= 3 ? ": one pass in place from now on (this session)" : "");
     }
 }
+static LONG g_gtFixFrame = -1;                    // v3.69 DF369: the frame and opacity (x128) of her last drawn fade step
+static int g_gtFixNow;
+static int GtFadeFixNow(void) { return g_gtFixFrame == g_fxFrame ? g_gtFixNow : -1; }
+static int GtFadeLiveNow(void) { return g_gtLiveFrame == g_fxFrame; }  // v3.69 DF369: a fade is live this frame (dof.inc's probe skips)
 static void __cdecl GtLateDraw(void)  // 0x4EF905's stub, after ActorDrawModels (game thread)
 {
+    if (g_gtAfterDof && g_dofOn && g_fxOn) {  // v3.69 DF369: drawn by hkDofGrid after depth of field (GtLateAfterDof)
+        if (g_gtLateDefer == g_fxFrame) return;  // (a second call in one frame: still waiting)
+        if (g_gtLate[0].model || g_gtLate[1].model) {
+            if (g_gtLateDefer >= 0 && g_gtLateDefer != g_fxFrame) ++g_gtDeferDrop;  // the last deferred one never drew
+            g_gtLateDefer = g_fxFrame;
+            return;
+        }
+    }
     __try {
         GtLateDrawC();
     } __except (GtLateFaultNote(GetExceptionInformation())) {
@@ -648,6 +664,25 @@ static void __cdecl GtLateDraw(void)  // 0x4EF905's stub, after ActorDrawModels 
         g_gtLate[0].model = g_gtLate[1].model = NULL;
         ++g_gtLateFaults;
         LogAnomaly("ghost teleport", "the clean fade faulted after the actor models (code %08lX at %p)%s", g_gtLateFaultCode,
+                   g_gtLateFaultAt, g_gtLateFaults >= 3 ? ": one pass in place from now on (this session)" : "");
+    }
+}
+static void GtLateAfterDof(void)  // v3.69 DF369: hkDofGrid, after depth of field and the item / bar marks (game thread)
+{
+    if (g_gtLateDefer != g_fxFrame) return;
+    g_gtLateDefer = -1;
+    if (!g_gtDeferSaid) {
+        g_gtDeferSaid = 1;
+        Log("ghost teleport: the fade is drawn after depth of field (004EFBCA): the background seen through her is blurred like the rest");
+    }
+    ++g_gtDeferN;
+    __try {
+        GtLateDrawC();
+    } __except (GtLateFaultNote(GetExceptionInformation())) {
+        InterlockedExchangePointer((void *volatile *)&g_fxDipOvr, NULL);
+        g_gtLate[0].model = g_gtLate[1].model = NULL;
+        ++g_gtLateFaults;
+        LogAnomaly("ghost teleport", "the clean fade faulted after depth of field (code %08lX at %p)%s", g_gtLateFaultCode,
                    g_gtLateFaultAt, g_gtLateFaults >= 3 ? ": one pass in place from now on (this session)" : "");
     }
 }
@@ -718,6 +753,7 @@ static void __cdecl GtPreDraw(BYTE *task)  // ActorDrawModels: before her model 
     // v3.58 GT358: Clean: the pose only here (GtOvrNull), her draw after the actor loop (GtLateDraw); else in place
     if (g_gtLate[k].model && g_gtLate[k].frame != g_fxFrame) ++g_gtFrMiss, g_gtLate[k].model = NULL;  // (a late draw never came)
     GtFadePlan(&pl, (int)g_gtFadeDraw, see, GtLateReady(), *(volatile int *)0xFD5C20 == 0, g_fxDipOvr == NULL);
+    g_gtFixFrame = g_fxFrame, g_gtFixNow = pl.fix;  // v3.69 DF369
     if (pl.path == GTD_LATE) {
         BYTE *const r = g_gtRec[k], *const mdl = r ? *(BYTE *const *)(r + 0x14) : NULL;
         if (mdl && InterlockedCompareExchangePointer((void *volatile *)&g_fxDipOvr, (void *)GtOvrNull, NULL) == NULL) {
@@ -726,7 +762,7 @@ static void __cdecl GtPreDraw(BYTE *task)  // ActorDrawModels: before her model 
             g_gtNullGot[k] = 0;
             for (i = 0; i < 3; ++i)
                 if (SUCCEEDED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, kNs[i], &g_gtNullRs[k][i]))) g_gtNullGot[k] |= 1 << i;
-            g_gtLate[k].model = mdl, g_gtLate[k].frame = g_fxFrame, g_gtLate[k].fix = pl.fix;
+            g_gtLate[k].model = mdl, g_gtLate[k].frame = g_fxFrame, g_gtLate[k].fix = pl.fix, g_gtLiveFrame = g_fxFrame;
             g_gtPreOn[k] = 2;
             return;
         }
@@ -2104,6 +2140,7 @@ static int GtReadKeys(void)
     cone = GtConeKey(buf[0] != 0, buf[0] ? (float)atof(buf) : 0.0f);
     thru = GetPrivateProfileIntA("Gameplay", "GhostTeleportThroughWalls", 1, g_iniPath) != 0;
     behind = GetPrivateProfileIntA("Gameplay", "GhostTeleportBehindCollision", 0, g_iniPath) != 0;  // v3.51 TP351 (hidden; 1 = v3.50)
+    g_gtAfterDof = GetPrivateProfileIntA("Gameplay", "GhostTeleportFadeAfterDof", 1, g_iniPath) != 0;  // v3.69 DF369 (hidden; 0 = v3.68's order)
     {   // v3.58 GT358: hidden GhostTeleportFadeDraw 0 Stock (v3.57) / 1 One pass / 2 Clean (default); a word or anything else:
         // Clean (said once a value)
         static char s_bad[32];

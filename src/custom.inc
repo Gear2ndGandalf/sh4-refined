@@ -68,6 +68,7 @@ static int g_cuNameN;
 static int g_tpInstalled;                                      // texpack.inc: the loader hooks are in place (TexPackInstall)
 
 static int CuDumpOn(void) { return g_cuDump && g_cuEnabled; }
+static void CheReload(const char *why);  // v3.69 P5: cheats.inc (your data cheats: read again with the layers)
 static void FnCustomChanged(void);  // v3.68 C YC368: font.inc (the sheet in use chosen again after Your Content switched)
 
 static const char *CuLayerLabel(int layer)  // "your own files" or the pack's name (for the log)
@@ -435,6 +436,7 @@ static void CuInit(void)  // DllMain (Init), after ReadIni (MwReadIni sets the W
     g_cuTexAtStart = g_cuList[CU_KIND_TEX].n + g_cuList[CU_KIND_WIDE].n;
     g_cuInitDone = 1;
     CuSummary("");
+    CheReload(NULL);  // v3.69 P5: the cheats of every layer (cheats.inc)
 }
 
 // ---------------------------------------------------------------- lookups (the game thread; the texture loaders under the lock)
@@ -657,6 +659,7 @@ static void CuRescanNow(void)
     sprintf_s(when, sizeof when, " (re-read %s%s)", byRow ? "for Gameplay > Your Content" : "at the Options exit",  // v3.68 C YC368: + the row
               wasOn != g_cuEnabled ? ": [Custom] Enabled changed" : "");
     CuSummary(when);
+    CheReload(byRow ? "for Gameplay > Your Content" : "at the Options exit");  // v3.69 P5: the cheats of every layer (cheats.inc)
     if (wasOn != g_cuEnabled) FnCustomChanged();  // v3.68 C YC368: the font sheet in use from the right place
     if (!g_tpInstalled && g_cuList[CU_KIND_TEX].n + g_cuList[CU_KIND_WIDE].n > 0 && !texBefore)  // v3.68 FIX1 (R8): + Off at the start
         Log("custom: the texture hooks were not installed at this start (%s): custom textures and own-centre pictures at 4:3 need "

@@ -62,12 +62,14 @@ static void RzlSessionLine(void);
 static int g_enmInstalled;  // enemies.inc (a tentative definition: the same object): its room-load hook 0x4F0AF8 is in
 // the settings (g_rzSet, g_rzSnap)  // v3.49 RZ349: + RZS_MON  // v3.56 RI356: KEEP -> SPECIALS, PERVISIT -> REROLL
 // v3.65 RZ365R: RZS_SPECIALS retired, RZS_R302 -> RZS_INCL (Include Room Off / On), + RZS_ONEWPN (One Weapon Mode)
-enum { RZS_ITEMS, RZS_INCL, RZS_SEED, RZS_REROLL, RZS_MON, RZS_ONEWPN, RZS_N };
+enum { RZS_ITEMS, RZS_INCL, RZS_SEED, RZS_REROLL, RZS_MON, RZS_ONEWPN, RZS_LIMITS, RZS_N };  // v3.69 P4: + RZS_LIMITS (Weapon Limits)
 static volatile LONG g_rzItems = RZ_ITEMS_DEFAULT;  // RZI_OFF / RZI_WORLD / RZI_ALL  // v3.65 RZ365R
 static volatile LONG g_rzIncl = RZ_INCL_DEFAULT;    // v3.65 RZ365R: Include Room 0 / 1 (was g_rzR302, a mode 0..2)
 static volatile LONG g_rzSeed;  // (an unsigned seed; never 0 once read)
 static volatile LONG g_rzReroll = RZ_REROLL_DEFAULT;  // round 2: Change Each Visit  // v3.56 RI356: Reroll By Room / By World (was g_rzPerVisit)  // v3.65 RZ365R: + Off
 static volatile LONG g_rzOneWpn = RZ_ONEWPN_DEFAULT;  // v3.65 RZ365R: [Randomizer] OneWeaponWeapons (One Weapon Mode)
+static volatile LONG g_rzLimits = RZ_LIMITS_DEFAULT;   // v3.69 P4: [Randomizer] WeaponLimits Safe (0) / Off (1)
+static int RzLimitsOff(void) { return g_rzLimits ? 1 : 0; }
 // v3.65 RZ365R: the hidden [Randomizer] keys (read at the start and by the poll; never written): RerollSpread (DESIGN 5:
 // the reroll's spread, 1 = the identity, at most WT_SPREAD_MAX), WeaponSpotShare (DESIGN 3: % of the draws at a weapon
 // spot kept to weapons; W-B), Trace (DESIGN 9: per-draw lines at Log level 2), NewGameSeed (0 = a New Game keeps the seed)
@@ -126,12 +128,14 @@ static int g_rzSelfN = -1, g_rzSelfW;  // the start's scan: plain pickups / weap
 static int g_rzSelfBad;         // world visits whose scripts are not the stock ones (left alone)
 static int g_rzBadSaid[RZ_STAGES][2];
 static int g_rzNoModelsSaid[RZ_STAGES];  // v3.58 MN358: the "not both in the world's file list" line, once per stage a session
+static void RzRefinedHookNow(void);  // v3.69 P4 (below)
 static RzWeapons g_rzWt;        // round 2: the weapons a spot may take (built at the start from every script)
 static int g_rzWtOn;            // the weapon table is built (else the weapon spots stay, no weapon is drawn)
 static int g_rzOwnedOk;         // ItemIsObtained 0x4F69C0 is the stock code (its byte array 0x13D7FF8 is read)
 // the stage in hand: its scans, its plan
 static RzScan g_rzScan[2];
 static int g_rzScanStage = -1, g_rzScanHas1, g_rzVisitOk[2];
+static int g_rzBathPlanOk;  // v3.69 fix 3 (WL-P3-001): the scan in hand was made after the last restart (New Game / load), so its bathroom plan is this game's
 static unsigned char g_rzOut[2][RZ_VMAX], g_rzPool[2][RZ_VMAX];
 static unsigned g_rzRec[2][RZ_VMAX];
 static RzPlanStat g_rzStat[2];
@@ -243,12 +247,13 @@ static volatile LONG *RzSetting(int which)
     case RZS_SEED: return &g_rzSeed;
     case RZS_MON: return &g_rzMon;  // v3.49 RZ349
     case RZS_ONEWPN: return &g_rzOneWpn;  // v3.65 RZ365R
+    case RZS_LIMITS: return &g_rzLimits;  // v3.69 P4
     }
     return &g_rzReroll;  // v3.56 RI356 (was g_rzPerVisit)
 }
 // v3.49 RZ349: + Monsters  // v3.56 RI356: Specials, Reroll (were KeepSpecials, PerVisit)  // v3.56 RE356: Monsters -> Enemies (RzReadKeyMig reads the old key once)
 // v3.65 RZ365R: Specials retired, Room302 -> IncludeRoom, + OneWeaponWeapons (RZS_* order)
-static const char *const kRzKey[RZS_N] = { "Items", "IncludeRoom", "Seed", "Reroll", "Enemies", "OneWeaponWeapons" };
+static const char *const kRzKey[RZS_N] = { "Items", "IncludeRoom", "Seed", "Reroll", "Enemies", "OneWeaponWeapons", "WeaponLimits" };
 static const char *RzSeedStr(unsigned s, char *b, size_t n)
 {
     sprintf_s(b, n, "%lu", (unsigned long)s);
@@ -260,6 +265,7 @@ static const char *RzValName(int which, LONG v, char *b, size_t n)
     if (which == RZS_REROLL) return v >= 0 && v < RZR_N ? kRzRerollName[v] : "?";  // v3.56 RI356
     if (which == RZS_SEED) return RzSeedStr((unsigned)v, b, n);
     if (which == RZS_MON) return v >= 0 && v < RMM_N ? kRmMonName[v] : "?";  // v3.49 RZ349
+    if (which == RZS_LIMITS) return kRzLimitsName[v ? 1 : 0];  // v3.69 P4
     return kRzKeepName[v ? 1 : 0];  // v3.65 RZ365R: Include Room, One Weapon Mode
 }
 static int RzWrite(const char *key, const char *val)  // 1 = written
@@ -459,6 +465,7 @@ static void RzReadIni(void)
     }
     g_rzMon = RzReadKeyMig("Enemies", "Monsters", RmMonOfText, RM_MON_DEFAULT, kRmMonName, "Off / Same World / All Worlds");  // v3.49 RZ349  // v3.50 RM350: + All Worlds  // v3.56 RE356: the key Enemies (Monsters read once)
     g_rzOneWpn = RzReadKey("OneWeaponWeapons", RzOnOffOfText, RZ_ONEWPN_DEFAULT, kRzKeepName, "Off / On");  // v3.65 RZ365R (Q6)
+    g_rzLimits = RzReadKey("WeaponLimits", RzLimitsOfText, RZ_LIMITS_DEFAULT, kRzLimitsName, "Safe / Off");  // v3.69 P4
     RzReadHidden(1);  // v3.65 RZ365R
     IniStr("Randomizer", "Seed", b, sizeof b);
     seed = RzSeedOfText(b);
@@ -488,7 +495,7 @@ static void RzSetLocked(int which, LONG v, const char *why)  // which: RZS_* (Gp
             g_rzUnsaved ? "NOT saved" : "saved");
     else
         Log("randomizer: %s %s (was %s; applies at the next room load%s)", kRzKey[which], val, RzValName(which, was, w, sizeof w),
-            which == RZS_ONEWPN ? " and the next drop; only a One Weapon game reads it" : "");  // v3.65 RZ365R
+            which == RZS_ONEWPN ? " and the next drop; only a One Weapon game reads it" : which == RZS_LIMITS ? " and the next drop (Off: for testing, may crash)" : "");  // v3.65 RZ365R  // v3.69 P4
 }
 // v3.65 RZ365R: a New Game's fresh seed (Q2; DESIGN 1): W-B's RzBeforeScriptC calls this at its top, on the game thread,
 // after worldvisit.inc's WvOnRoomLoad has classified the room load. Only the first room load after a reset (WV_FIRST:
@@ -755,8 +762,8 @@ static void RzSeedOnLoad(unsigned crc, unsigned time, int stage, int room, unsig
 static void RzIniReread(void)  // under GpLock (gameplay.inc GpIniReread)
 {
     // v3.49 RZ349: + RZS_MON  // v3.56 RI356: Specials, Reroll  // v3.65 RZ365R: Include Room, One Weapon Mode (Specials gone)
-    static const int kWhich[5] = { RZS_ITEMS, RZS_INCL, RZS_REROLL, RZS_MON, RZS_ONEWPN };
-    int (*const parse[5])(const char *) = { RzItemsOfText, RzOnOffOfText, RzRerollOfText, RmMonOfText, RzOnOffOfText };
+    static const int kWhich[6] = { RZS_ITEMS, RZS_INCL, RZS_REROLL, RZS_MON, RZS_ONEWPN, RZS_LIMITS };  // v3.69 P4: + Weapon Limits
+    int (*const parse[6])(const char *) = { RzItemsOfText, RzOnOffOfText, RzRerollOfText, RmMonOfText, RzOnOffOfText, RzLimitsOfText };
     char b[64], s[16];
     int k, v;
     unsigned seed;
@@ -765,7 +772,7 @@ static void RzIniReread(void)  // under GpLock (gameplay.inc GpIniReread)
     WtIniReread();  // v3.65 RZ365R: the weight lists (their own unsaved / waiting flags)
     RzReadHidden(0);  // v3.65 RZ365R
     if (g_rzUnsaved) return;
-    for (k = 0; k < 5; ++k) {  // v3.49 RZ349: 4 -> 5
+    for (k = 0; k < 6; ++k) {  // v3.49 RZ349: 4 -> 5  // v3.69 P4: 6
         volatile LONG *const t = RzSetting(kWhich[k]);
         GetPrivateProfileStringA("Randomizer", kRzKey[kWhich[k]], "", b, sizeof b, g_iniPath);
         v = parse[k](b);
@@ -812,12 +819,12 @@ static void RzDiscard(void)  // under GpLock (gameplay.inc GpDiscard): "No" at t
 // ---------------------------------------------------------------- the page (OP_RANDO)
 // v3.49 RZ349: 6 entries  // v3.56 RI356: no New Seed row (g_rzRowNew gone); RZS_SEED has no row
 // v3.65 RZ365R: RZS_SEED = the Roll Now row (yellow when the seed changed); g_rzRowRollI / E: the two Roll Weights rows
-static int g_rzRow[RZS_N] = { -1, -1, -1, -1, -1, -1 }, g_rzRowsN, g_rzRowRollI = -1, g_rzRowRollE = -1;
+static int g_rzRow[RZS_N] = { -1, -1, -1, -1, -1, -1, -1 }, g_rzRowsN, g_rzRowRollI = -1, g_rzRowRollE = -1;
 static void RzBuzz(void) { ((Fn1)0x56CC40)(0x9C44); }  // the stock "no" sound
 static int RzStep(int which, int count)
 {
     int v;
-    if (which != RZS_ONEWPN && !RzAvail()) {  // v3.65 RZ365R: One Weapon Mode also rules the drops (no room-load hook needed)
+    if (which != RZS_ONEWPN && which != RZS_LIMITS && !RzAvail()) {  // v3.65 RZ365R: One Weapon Mode also rules the drops (no room-load hook needed)
         if (((Fn2)0x4F84A0)(0, 0x11) || (((Fn1)0x5542C0)(0) & 0x0C)) RzBuzz();
         return 0;
     }
@@ -847,6 +854,9 @@ static int __cdecl RzInPerVisit(BYTE *cfg, int count)  // round 2  // v3.56 RI35
     return 0;
 }
 static int __cdecl RzInOneWpn(BYTE *cfg, int count) { (void)cfg; (void)count; return RzStep(RZS_ONEWPN, 2); }  // v3.65 RZ365R
+static int __cdecl RzInLimits(BYTE *cfg, int count) { (void)cfg; (void)count; return RzStep(RZS_LIMITS, 2); }  // v3.69 P4 (no origin page row: layout.inc builds it)
+static int __cdecl RzGetLimits(void) { return RzLimitsOff(); }
+static int __cdecl RzDescLimits(void) { return PS_WL_ID0 + 2 + RzLimitsOff(); }
 // v3.56 RI356: RzInSeed / RzInNew are gone with their rows (the seed is drawn under the description; [Randomizer] Seed)
 static int __cdecl RzGetItems(void) { return RzItemsMode(); }
 static int __cdecl RzGetIncl(void) { return RzIncludeRoom(); }  // v3.65 RZ365R (was RzGetR302: 0..2)
@@ -1008,13 +1018,16 @@ static void RzScanStage(int stage)  // (no word of ours is in the scripts now: R
     const unsigned p0 = RzScript(stage, 0), p1 = RzScript(stage, 1);
     int v;
     g_rzScanStage = stage;
+    g_rzBathPlanOk = 1;  // v3.69 fix 3
     g_rzScanHas1 = p1 != p0;
     for (v = 0; v < 1 + g_rzScanHas1; ++v) {
         const unsigned p = v ? p1 : p0;
         int m;
+        g_rzScanKeyed = 1;  // v3.69 P4: the keyed weapon spots too (pooled only in Weapon Limits Off)
         RzScanScript(RzWindow(), p, &g_rzScan[v]);
+        g_rzScanKeyed = 0;
         m = RzStockMatch(stage, v, p, &g_rzScan[v]);
-        g_rzVisitOk[v] = m == 1 || (m < 0 && !g_rzScan[v].n && !g_rzScan[v].bad);  // (not in the table: fine without pickups)
+        g_rzVisitOk[v] = m == 1 || (m < 0 && !(g_rzScan[v].n - g_rzScan[v].nKeyed) && !g_rzScan[v].bad);  // (not in the table: fine without pickups)
         if (!g_rzVisitOk[v] && !g_rzBadSaid[stage][v]++)
             LogAnomaly("randomizer", "stage %d visit %d: the script at %08X is not the stock one (%d plain pickup(s), %d weapon "
                        "spot(s)%s): its pickups are left alone", stage, v, p, g_rzScan[v].nPlain, g_rzScan[v].nWeapon,
@@ -1122,13 +1135,15 @@ static void RzPlanNow(int stage, int mode)
     in.gameMode = RzGameMode();
     in.weaponsOut = RzWeaponsOut();
     in.spotShare = RzSpotShareNow();
-    RzItemMaskWhy(&E, NULL, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, in.owned, in.weaponsOut, RzPipeOk());  // v3.67 WP367: + the Steel Pipe guard
+    in.limitsOff = RzLimitsOff(), in.pipeClear = !RzPipeOk();  // v3.69 P4
+    RzRefinedHookNow();
+    RzItemMaskWhyL(&E, NULL, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, in.owned, in.weaponsOut, RzPipeOk(), in.limitsOff, PsHookBits());  // v3.67 WP367: + the Steel Pipe guard  // v3.69 P4: + Weapon Limits
     in.E = E;
     flags = WtPlanShares(WT_ITEMS, E, RzRoomK(byRoom, stage, 0), g_rzShares);
     g_rzPlanFlags = flags;
     g_rzSharesOn = !(flags & WTP_EMPTY);
     in.e = g_rzSharesOn ? g_rzShares : NULL;
-    in.legacy = g_rzLegacyNow = (flags & WTP_LEGACY) && mode == RZP_ALL;
+    in.legacy = g_rzLegacyNow = (flags & WTP_LEGACY) && mode == RZP_ALL && !in.limitsOff;  // v3.69 P4: Off draws weighted
     g_rzByRoomShares = byRoom && (flags & WTP_REROLLED) && !in.legacy;
     g_rzRoomCtx.E = E, g_rzRoomCtx.byRoom = byRoom;
     if (g_rzByRoomShares) in.roomShares = RzRoomShares, in.ctx = &g_rzRoomCtx;
@@ -1140,7 +1155,7 @@ static void RzPlanNow(int stage, int mode)
     for (i = 0; i < WT_N_ITEMS; ++i) eh = RzHash4(eh, g_rzShares[i], (unsigned)i, 0);
     key = RzHash4(seed, (unsigned)stage, (unsigned)mode | (unsigned)reroll << 4 | (unsigned)in.legacy << 6 |
                   (unsigned)in.weaponsOut << 7 | (unsigned)in.gameMode << 8 | (unsigned)g_rzSharesOn << 12 |
-                  (unsigned)RzIncludeRoomNow() << 13, WvWorld() ^ 0x504C414Eu);
+                  (unsigned)RzIncludeRoomNow() << 13 | (unsigned)in.limitsOff << 14 | (unsigned)in.pipeClear << 15, WvWorld() ^ 0x504C414Eu);
     key = RzHash4(key, (unsigned)E, (unsigned)(E >> 32), eh ^ in.spotShare);
     if (g_rzPlanSaid && key == g_rzPlanKey) return;
     g_rzPlanKey = key, g_rzPlanSaid = 1;
@@ -1155,7 +1170,7 @@ static void RzMenuItemMask(WtMask *E, unsigned char *why)
 {
     const int inGame = RzInGameNow();
     const int worldOn = inGame && RzGetItems() == RZP_WORLD && g_rzScanStage >= 0 && g_rzScanMask != 0;
-    RzItemMaskWhy(E, why, inGame, worldOn, g_rzScanMask, inGame ? RzOwned() : 0, inGame && RzWeaponsOut(), !inGame || RzPipeOk());  // v3.67 WP367
+    RzItemMaskWhyL(E, why, inGame, worldOn, g_rzScanMask, inGame ? RzOwned() : 0, inGame && RzWeaponsOut(), !inGame || RzPipeOk(), RzLimitsOff(), PsHookBits());  // v3.67 WP367  // v3.69 P4
 }
 
 // every item's pickup model must be resident: item_model.bin (0xF000F003; items 1-4, 8-0x0B) and wp_model.bin
@@ -1172,6 +1187,172 @@ static int RzModelsListed(int stage)
     if (!tab || !(l = tab[0])) return 0;
     for (i = 0; i < 80 && l[i] != 0x0FFFFFFF; ++i) a |= l[i] == 0xF000F003u, b |= l[i] == 0xF000F057u;
     return a && b;
+}
+// ---------------------------------------------------------------- v3.69 P4: Weapon Limits Off (W1.md sections 4 .. 6)
+static int EnmResident(DWORD h);                                         // enemies.inc
+static int EnmEnsureFileKeys(const unsigned *keys, int n, int *loadedKb);  // enemies.inc: the follower-file loader (room load only)
+static const char *g_enmFilesWhy;  // enemies.inc (the same object)
+static int DropWeaponWanted(int item);                                   // drops.inc: Supply share > 0, Supply Drops on
+static int g_wlForced[RZ_ITEM_N], g_wlRefused, g_wlNetPipe, g_wlNetTorch, g_wlKbLoaded, g_wlKeyedRecs;
+static volatile LONG g_wlQuota;
+static int g_rzBathItem;  // the weapon the bathroom's slot holds now (RzBeforeScriptC; 0x12 = the stock pipe); v3.69 fix 2: 0 = unknown (a New Game / load clears it; the plan or the bathroom's script fills it)
+// Refined's Pistol / Torch scripts answer only while the message hook is Refined's (their texts come from it)
+static void RzRefinedHookNow(void)
+{
+    const int live = PsMsgHookLive() && g_psReady;
+    g_rzWt.hook[0x10] = (unsigned char)(live && g_psScript[0x10] != 0);
+    g_rzWt.hook[0x34] = (unsigned char)(live && g_psScript[0x34] != 0);
+}
+// the model and texture files of a weapon's pickup made resident for this room: NULL = resident (kb = KB read now), else why not
+static const char *RzLoadWeaponFiles(int item, int *kb)
+{
+    unsigned keys[2];
+    *kb = 0;
+    if (!g_enmInstalled || *(const BYTE *)0x4F4710 != 0x8B || *(const BYTE *)0x4F4750 != 0x8B) return "the file lookups are not the stock code";
+    __try {
+        keys[0] = ((unsigned(__cdecl *)(int))0x4F4710)(item);  // ItemGetModelFile
+        keys[1] = ((unsigned(__cdecl *)(int))0x4F4750)(item);  // ItemGetTextureFile
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return "its file lookup faulted";
+    }
+    if ((keys[0] & 0xF000F000u) != 0xF000F000u || (keys[1] & 0xF000F000u) != 0xF000F000u) return "the item has no model file";
+    __try {
+        if (EnmEnsureFileKeys(keys, 2, kb)) return NULL;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return "the file loader faulted";
+    }
+    return g_enmFilesWhy ? g_enmFilesWhy : "the file loader refused";
+}
+// the keyed copies: a stock keyed record with only its script word changed (the story key, condition and functions kept), kept in
+// the dll; one per (record, script). 0 = none could be made
+static RzKeyedCp g_rzKcp[RZ_KCP_N];  // v3.69 fix 2 (WL-P2-001): rando_sim.h (512 entries, was 24)
+static int g_rzKcpN, g_rzKcpFullSaid;
+static unsigned RzKeyedCopyFor(unsigned stockRec, unsigned script)
+{
+    int i;
+    unsigned a;
+    if (!script || !(script & 0x4FFFFFFFu)) return 0;
+    i = RzKcpFind(g_rzKcp, g_rzKcpN, stockRec, script);
+    if (i >= 0) return (unsigned)(ULONG_PTR)g_rzKcp[i].w;
+    if (g_rzKcpN >= RZ_KCP_N) {  // v3.69 fix 2 (WL-P2-001): never overwritten (a room record may point at a copy); refused and said once
+        if (!g_rzKcpFullSaid++)
+            Log("weapon limits: the keyed record copy table is full (%d entries): further keyed spots keep their stock item", RZ_KCP_N);
+        return 0;
+    }
+    if (stockRec < RZ_DATA_LO || stockRec >= RZ_SCRIPT_HI) return 0;
+    __try {
+        RzKeyedCopyWords((const unsigned *)(ULONG_PTR)stockRec, script, g_rzKcp[g_rzKcpN].w);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+    g_rzKcp[g_rzKcpN].stock = stockRec, g_rzKcp[g_rzKcpN].script = script;
+    a = (unsigned)(ULONG_PTR)g_rzKcp[g_rzKcpN].w;
+    if (!(a & 0x4FFFFFFFu)) return 0;
+    ++g_wlKeyedRecs;
+    return (unsigned)(ULONG_PTR)g_rzKcp[g_rzKcpN++].w;
+}
+// Supply Drops' share for Steel Pipe / Knife / Stun Gun / Spade: their model files resident for the room (the drop's residency
+// test then passes room long); once per room load, before the room's script (RzBeforeScript)
+static void RzSupplyPreload(void)
+{
+    static const unsigned char kItems[4] = { 0x12, 0x13, 0x32, 0x2F };
+    const int stage = (int)*(volatile DWORD *)0xFD5A90;
+    const unsigned long long owned = RzOwned();
+    int k, kb;
+    if (!RzLimitsOff() || !RzInGame() || RzWeaponsOut() || !RzModelsListed(stage)) return;
+    for (k = 0; k < 4; ++k) {
+        const int it = kItems[k];
+        const char *why;
+        if ((owned >> (it - 0x10) & 1u) || !DropWeaponWanted(it)) continue;
+        why = RzLoadWeaponFiles(it, &kb);
+        if (why) {
+            if (LogQuota(&g_wlQuota, 300)) Log("weapon limits: %s not loaded for Supply Drops in %d:%02d: %s", RzItemName(it), stage, (int)*(volatile DWORD *)0xFD5A94, why);
+        } else if (kb) {
+            g_wlKbLoaded += kb;
+            if (LogQuota(&g_wlQuota, 300)) Log("weapon limits: %s model loaded for Supply Drops in %d:%02d (%d KB)", RzItemName(it), stage, (int)*(volatile DWORD *)0xFD5A94, kb);
+        }
+    }
+}
+// the two story nets (rando_sim.h RzStoryNetDecide), on a gameplay tick. v3.69 fix 2 (WL-P2-002 / audit D3): RzOwnTick runs them from the 0x4EF982
+// dispatcher (quicksave.inc) whatever Supply Drops does (was drops.inc DropTickC: a failed Supply Drops install or a fault switched both off), and in
+// Weapon Limits Safe as well as Off (a switch Off -> Safe mid game keeps the nets; in Safe the state is unreachable, so they never fire)
+#include "restart_sim.h"  // v3.69 fix 2: the game-restart watch (test\restart_sim_test.c)
+static int g_qsLoading;  // quicksave.inc (a tentative definition: the same object)
+static volatile LONG g_rsWorldReset;  // set by enemies.inc's world-reset hook (0x419830: New Game, the title's Load)
+static RsWatch g_rsWatch;
+static int g_rsGen;      // +1 at the first gameplay tick after every New Game / Load Game / Quick Load / Continue (cheats.inc re-arms its values on it)
+static int g_rsFault;
+static void RsWorldReset(void) { InterlockedExchange(&g_rsWorldReset, 1); }
+static void RzSetStoryFlag(int n) { *(volatile BYTE *)(ULONG_PTR)(0x13D80A0u + (unsigned)n / 8u) |= (BYTE)(1u << (n & 7)); }
+// what the bathroom's slot holds in this game, from the plan in hand (Room 302 first half's scan): the planned weapon when the slot is pooled
+// and not taken, else its stock pipe; 0 = no plan for Room 302 yet (the bathroom's room script sets g_rzBathItem when it runs)
+static int RzBathFromPlan(void)
+{
+    int v, i;
+    if (g_rzScanStage != RZ_BATH_STAGE || !g_rzBathPlanOk) return 0;  // v3.69 fix 3: never a plan from before the last restart
+    for (v = 0; v < 1 + g_rzScanHas1; ++v) {
+        if (!g_rzVisitOk[v]) continue;
+        for (i = 0; i < g_rzScan[v].n; ++i) {
+            const RzSlot *s = &g_rzScan[v].s[i];
+            if (!RzIsBathSlot(RZ_BATH_STAGE, s)) continue;
+            return RzBathWeapon(s, g_rzPool[v][i], RzSlotTakenAt(RZ_BATH_STAGE, s), g_rzOut[v][i]);
+        }
+    }
+    return 0;
+}
+static void RzNetsTick(int playing, int stage, int room)
+{
+    static unsigned s_n;
+    RzNetIn n;
+    const unsigned char *const f = (const unsigned char *)(ULONG_PTR)0x13D80A0u;
+    int r;
+    if (!playing || !g_rzOwnedOk || (++s_n & 7u) || !RzInGame()) return;
+    n.gameMode = RzGameMode(), n.stage = stage, n.room = room, n.secondHalf = (*(const BYTE *)0x13D812D & 4) != 0;
+    n.f5E9 = WtStoryFlag(f, 0x5E9), n.f5EB = WtStoryFlag(f, WT_FLAG_PIPE), n.f20B = WtStoryFlag(f, 0x20B), n.f21D = WtStoryFlag(f, 0x21D);
+    n.bathItem = g_rzBathItem, n.owned = RzOwned();
+    r = RzStoryNetDecide(&n);
+    if (r & RZ_NET_PIPE) {
+        RzSetStoryFlag(WT_FLAG_PIPE), ++g_wlNetPipe;
+        Log("weapon limits: the bathroom's %s is already yours: story flag 0x5EB set (the hole opens as after the pipe)", RzItemName(g_rzBathItem));
+    }
+    if (r & RZ_NET_TORCH) {
+        RzSetStoryFlag(0x21D), ++g_wlNetTorch;
+        Log("weapon limits: the Torch is already yours: story flag 0x21D set (Walter's ambushes as after the Forest torch)");
+    }
+}
+// the dispatcher tick (quicksave.inc, after Supply Drops, before the cheats): the restart watch, the bathroom's item, the two nets. Its own __try.
+static void RzOwnTick(void)
+{
+    const int rate = *(volatile int *)0x5D5248;
+    const int stage = *(volatile int *)0xFD5A90, room = *(volatile int *)0xFD5A94 & 0xFFFF;
+    const int playing = *(volatile int *)0xFD5C20 == 0 && *(volatile int *)0xECB1B4 == 0 && *(volatile int *)0xFD5A74 == 0 &&
+                        *(volatile int *)0xFD5AA0 == 0 && !g_qsLoading && rate >= 1 && rate <= 240 && *(void *volatile *)0xFD5BA0;
+    if (g_rsFault) return;
+    __try {
+        if (RsStep(&g_rsWatch, *(volatile int *)0xFD5BD0, g_qsLoading || *(volatile int *)0xFD5A74 != 0, InterlockedExchange(&g_rsWorldReset, 0) != 0, playing)) {
+            ++g_rsGen;
+            g_rzBathItem = 0;  // v3.69 fix 2 (audit D3): the old game's bathroom weapon is not this game's
+            g_rzBathPlanOk = 0;  // v3.69 fix 3 (WL-P3-001): nor its plan: unknown until the next scan or the bathroom's script
+            LogV("restart: a New Game / load / quick load / continue: generation %d (the bathroom's weapon is re-read; value cheats are written again)", g_rsGen);
+        }
+        if (playing && !g_rzBathItem) g_rzBathItem = RzBathFromPlan();
+        RzNetsTick(playing, stage, room);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_rsFault = 1;
+        Log("restart watch / story nets: faulted (code %08lX): off for this session", (unsigned long)GetExceptionCode());
+    }
+}
+static void RzLimitsSessionLine(void)
+{
+    char h[300];
+    int i, o = 0;
+    if (!RzLimitsOff() && !g_wlRefused && !g_wlNetPipe && !g_wlNetTorch) return;  // (fix 2: the nets also run in Safe; the line shows when one fired)
+    h[0] = 0;
+    for (i = 0x10; i < RZ_ITEM_N; ++i)
+        if (g_wlForced[i] && o < (int)sizeof h - 40) o += sprintf_s(h + o, sizeof h - o, "%s%s %d", o ? ", " : "", RzItemName(i), g_wlForced[i]);
+    Log("weapon limits: session: Weapon Limits %s; forced placements by weapon: %s; refused %d; keyed record copies %d; model files loaded %d KB; "
+        "nets: bathroom pipe %d, Torch %d", RzLimitsOff() ? "Off" : "Safe", o ? h : "none", g_wlRefused, g_wlKeyedRecs, g_wlKbLoaded,
+        g_wlNetPipe, g_wlNetTorch);
 }
 // ---------------------------------------------------------------- the room load (enemies.inc EnmWrap)
 // v3.48 fix1 RZ-002: the words of this run go into its own level d of the patch stack
@@ -1196,7 +1377,7 @@ static void RzItemsRoomLine(int stage, int room, unsigned rk, int mode, const un
     int i, o = 0, on = 0, nWorld = 0, nOwned = 0, nOne = 0, nNever = 0, nFit = 0, ti[5], nt = 0;
     const unsigned long long owned = RzOwned();
     memset(picked, 0, sizeof picked);
-    RzItemMaskWhy(&E, why, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, owned, RzWeaponsOut(), RzPipeOk());  // v3.67 WP367
+    RzItemMaskWhyL(&E, why, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, owned, RzWeaponsOut(), RzPipeOk(), RzLimitsOff(), PsHookBits());  // v3.67 WP367  // v3.69 P4
     WtGetEffective(WT_ITEMS, WT_ALL(WT_N_ITEMS), all);  // the user's set (every entry eligible): which are on
     for (i = 0; i < WT_N_ITEMS; ++i) {
         if (!all[i]) continue;
@@ -1264,15 +1445,43 @@ static void RzBeforeScriptC(int room, int d)
     list[0] = 0;
     for (i = 0; i < g_rzScan[visit].n; ++i) {
         const RzSlot *s = &g_rzScan[visit].s[i];
-        const int now = g_rzOut[visit][i];
+        int now = g_rzOut[visit][i];
         int k;
+        unsigned keyedRec = 0;  // v3.69 P4: the copy of a keyed slot's record
         if (s->room != room) continue;
+        if (RzIsBathSlot(stage, s)) g_rzBathItem = 0x12;  // (fix 2: set again below from what the slot really holds)
         if (!g_rzPool[visit][i]) {  // v3.65 RZ365B: kept out of the pool (counted for the room's lines)
             if (RzOneChoiceSlot(RzGameMode(), stage, s)) ++oneChoice;
             else if (s->kind == RZK_WEAPON && RzWeaponsOut()) ++spotsKept;
             continue;
         }
         ++pooled;
+        if (RzLimitsOff() && now != s->item && RzIsHenryWeapon(now) && !RzSlotTakenAt(stage, s)) {  // v3.69 P4: Weapon Limits Off
+            int kb = 0;
+            const char *why = g_rzWt.m57[now] ? NULL : RzLoadWeaponFiles(now, &kb);
+            if (!why && s->kind == RZK_KEYED && !(keyedRec = RzKeyedCopyFor(s->rec, g_rzRec[visit][i]))) why = "no record copy could be made";
+            if (why) {  // refused: the slot keeps its stock item and record
+                ++g_wlRefused;
+                if (LogQuota(&g_wlQuota, 300))
+                    Log("weapon limits: %s not placed in %d:%02d bit %d: %s", RzItemName(now), stage, room, s->taken, why);
+                now = g_rzOut[visit][i] = s->item, g_rzRec[visit][i] = s->kind == RZK_KEYED ? 0 : s->rec;
+                keyedRec = 0;
+            } else {
+                ++g_wlForced[now], g_wlKbLoaded += kb;
+                if (LogQuota(&g_wlQuota, 300)) {
+                    char how[64];
+                    if (g_rzWt.m57[now]) how[0] = 0;
+                    else if (kb) sprintf_s(how, sizeof how, ", model loaded (%d KB)", kb);
+                    else sprintf_s(how, sizeof how, ", model resident");
+                    Log("weapon limits: %s at %d:%02d bit %d (stock %s): %s%s", RzItemName(now), stage, room, s->taken, RzItemName(s->item),
+                        s->kind == RZK_KEYED ? "keyed spot, record copy keeps its story key" : s->kind == RZK_WEAPON ? "weapon spot" : "plain spot", how);
+                }
+            }
+        }
+        // v3.69 fix 2 (audit D1): a keyed slot without a record copy keeps its stock item and record (a plan word that is no weapon, or a refused
+        // copy); it is "kept", not another mod's word (no false ANOMALY), and the bathroom's item below is the stock pipe
+        if (s->kind == RZK_KEYED && now != s->item && !keyedRec) now = g_rzOut[visit][i] = s->item, g_rzRec[visit][i] = 0;
+        if (RzIsBathSlot(stage, s) && !RzSlotTakenAt(stage, s)) g_rzBathItem = now;
         weapons += RzIsHenryWeapon(now);
         for (k = 0; k < WT_N_ITEMS; ++k)  // v3.65 RZ365B: the eligible weapons some pooled slot here can take ("fit")
             fitAny[k] |= (kWtItems[k].flags & WTF_WEAPON) && g_rzWtOn && RzWeaponFits(&g_rzWt, kWtItems[k].item, s->kind == RZK_WEAPON);
@@ -1289,9 +1498,13 @@ static void RzBeforeScriptC(int room, int d)
             // shows another; a plain spot has no record word (its item's default script follows the item word)
             if (s->kind == RZK_WEAPON && g_rzRec[visit][i] != s->rec && !RzAddPatch(d, s->recVa, s->rec, g_rzRec[visit][i])) {
                 ++other;
+            } else if (s->kind == RZK_KEYED && !RzAddPatch(d, s->recVa, s->rec, keyedRec)) {  // v3.69 P4 (fix 2: keyedRec is set here)
+                ++other;
+                if (RzIsBathSlot(stage, s) && !RzSlotTakenAt(stage, s)) g_rzBathItem = s->item;  // v3.69 fix 2: the slot kept its stock pipe
             } else if (!RzAddPatch(d, s->va, s->item, (unsigned)now)) {
                 RzStackTrim(&g_rzStack, d, n0);  // (the record word back too)
                 ++other;
+                if (RzIsBathSlot(stage, s) && !RzSlotTakenAt(stage, s)) g_rzBathItem = s->item;  // v3.69 fix 2: the slot kept its stock pipe
             } else {
                 ++changed;
             }
@@ -1340,6 +1553,11 @@ static int __cdecl RzBeforeScript(int room)
         RzNewGameSeed();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         LogAnomaly("randomizer", "the New Game seed faulted (code %08lX): the seed in force stays", GetExceptionCode());
+    }
+    __try {
+        RzSupplyPreload();  // v3.69 P4: Weapon Limits Off: the four weapons' model files for Supply Drops
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        LogAnomaly("randomizer", "the Supply pre-load of Weapon Limits faulted (code %08lX)", GetExceptionCode());
     }
     if (d >= RZ_DEPTH) {
         if (LogQuota(&g_rzQuotaAnom, 20))
@@ -1422,6 +1640,8 @@ static void RzInit(void)  // gameplay.inc GameplayInstall (before the Options ta
     }
     for (i = 0x10; i <= 0x35; ++i) wn += g_rzWtOn && (RzWeaponFits(&g_rzWt, i, 0) || RzWeaponFits(&g_rzWt, i, 1));
     g_rzScanStage = -1;  // (the scans above were only the check)
+    Log("weapon limits: %s%s", RzLimitsOff() ? "Off (testing): Pistol / Torch Refined scripts " : "Safe (the default: only the weapons proven to work)",
+        RzLimitsOff() ? (g_psRefined && g_psReady ? "in, model loading for Steel Pipe / Knife / Stun Gun / Spade, keyed spots pooled, nets for 0x5EB / 0x21D" : "OUT (the hook or the shape check failed: no Pistol / Torch), model loading for Steel Pipe / Knife / Stun Gun / Spade, keyed spots pooled, nets for 0x5EB / 0x21D") : "");
     // v3.65 RZ365R: Items Off / Same World / All Worlds, IncludeRoom, Reroll + Off, OneWeaponWeapons (Specials retired);
     // the hidden keys on a line of their own (tools\logcheck.py RZ_IN365, RZ_HIDDEN)
     Log("randomizer: [Randomizer] Items %s, IncludeRoom %s, Reroll %s, OneWeaponWeapons %s, Seed %lu; self-check: %d plain "
@@ -1440,6 +1660,7 @@ static void RzInit(void)  // gameplay.inc GameplayInstall (before the Options ta
 }
 static void RzSessionLine(void)  // loghealth.inc LhSessionEndC (the session summary)
 {
+    RzLimitsSessionLine();  // v3.69 P4
     char h[900], a[16], b[16];
     unsigned long long sum = 0;
     unsigned char picked[WT_N_ITEMS];

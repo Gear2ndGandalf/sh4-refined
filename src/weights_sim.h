@@ -213,6 +213,30 @@ static WtMask WtMaskNoScript(unsigned long long hookBits)
 // first would hide the bathroom pipe, so the hole never opens (soft-lock): out of both lists (WTW_PIPE) in a game
 static WtMask WtMaskPipe(int pipeOk) { return pipeOk ? 0 : WtItemMaskOfFlags(WTF_PIPE_GUARD); }
 // v3.67 WP367: the story flag n of gStoryFlags (0x13D80A0, 0x140 bytes; the decomp's STORY_FLAG: byte n / 8, bit n & 7)
+// v3.69 P4 (W1 section 9, Weapon Limits Off): the entries whose weapon the Refined / stock pickup hook answers (hookBits: bit
+// item - 0x10, pickscript.inc's PsHookBits); the Off masks drop NO_TEXT / NEVER_DROPS for exactly these
+static WtMask WtMaskAnswered(unsigned long long hookBits)
+{
+    WtMask m = 0;
+    int i;
+    for (i = 0; i < WT_N_ITEMS; ++i)
+        if (kWtItems[i].item >= 0x10 && (hookBits >> (kWtItems[i].item - 0x10) & 1u)) m |= WT_BIT(i);
+    return m;
+}
+// Weapon Limits (off = 1): NEVER_PLACE and the Steel Pipe guard are gone; NO_TEXT / NEVER_DROP stay for a weapon the hook does
+// not answer (a fact, not a limit). off = 0 gives v3.68's masks bit for bit.
+static WtMask WtMaskNeverPlaceL(int off) { return off ? 0 : WtMaskNeverPlace(); }
+static WtMask WtMaskNoTextL(int off, unsigned long long hookBits)
+{
+    const WtMask m = WtMaskNeverPlace() & WtItemMaskOfFlags(WTF_NO_TEXT);
+    return off ? m & ~WtMaskAnswered(hookBits) : m;
+}
+static WtMask WtMaskNeverDropL(int off, unsigned long long hookBits)
+{
+    const WtMask m = WtMaskNeverDrop();
+    return off ? m & ~WtMaskAnswered(hookBits) : m;
+}
+static WtMask WtMaskPipeL(int off, int pipeOk) { return off ? 0 : WtMaskPipe(pipeOk); }
 static int WtStoryFlag(const unsigned char *flags, int n) { return flags && n >= 0 && n < 0x140 * 8 ? (flags[n / 8] >> (n & 7)) & 1 : 0; }
 
 // Enemy Types (DESIGN 1 / 4, V365_LAYOUT L365-3): the ini key, the page group and the one target each entry is (the

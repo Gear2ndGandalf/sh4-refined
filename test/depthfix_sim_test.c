@@ -140,8 +140,16 @@ static void TestGate(void)
           "the collector runs for a few frames after an ask");
     Check(!DfxCollectWanted(11 + DFX_ASK_FRAMES, 10), "and stops when Death Presence / Echo stopped drawing");
 }
+static void TestLeaveOut(void)  // v3.69 DF369
+{
+    Check(!DfxLeaveOut(DFK_PLAYER, -1) && !DfxLeaveOut(DFK_WEAPON, -1), "no fade this frame: her body and weapon restore as before");
+    Check(DfxLeaveOut(DFK_PLAYER, 63) && DfxLeaveOut(DFK_WEAPON, 0) && DfxLeaveOut(DFK_PLAYER, 30), "under half opacity: left out");
+    Check(!DfxLeaveOut(DFK_PLAYER, 64) && !DfxLeaveOut(DFK_PLAYER, 128), "from half opacity up: restored");
+    Check(!DfxLeaveOut(DFK_EILEEN, 10) && !DfxLeaveOut(DFK_CYNTHIA, 10), "the escort bodies always stay");
+}
 int main(void)
 {
+    TestLeaveOut();
     TestTest();
     TestGridDepth();
     TestRestoreRule();

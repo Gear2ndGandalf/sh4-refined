@@ -27,7 +27,7 @@
 
 #define LK_DN 9  // v3.58 PV358: the grey lines (one per dependent row; was 8: + Filter Strength, V53 + 552 was free)
 enum { LK_T0 = 512, LK_R0 = LK_T0 + 24, LK_D0 = LK_R0 + 8, LK_END = LK_D0 + LK_DN };  // MSG_V53 + 512 .. 575 (BRIEF_COMMON: w3's)
-typedef char LkIdsFit[LK_END <= 576 && LP_MAX - 22 <= 16 && LKR_N <= 8 ? 1 : -1];  // v3.65 RZ365A: pages 0 .. 21's titles here (LK_T0 + lp), 22 .. 37's in MSG_V65 + 0 .. 15 (was LP_MAX <= 24)
+typedef char LkIdsFit[LK_END <= 576 && 38 - 22 <= 16 && LP_MAX - 38 <= 2 && LKR_N <= 8 ? 1 : -1];  // v3.69: pages 38 / 39's titles are MSG_V66 + V66_TITLE38 / +1  // v3.65 RZ365A: pages 0 .. 21's titles here (LK_T0 + lp), 22 .. 37's in MSG_V65 + 0 .. 15 (was LP_MAX <= 24)
 typedef char LkBlockFit[MSG_V53 + 576 == MSG_V54 ? 1 : -1];  // the block before v3.54's  // v3.54 OL34
 
 #define LK_STRIP_Y 68         // the strip's top: the title is font 0 at y 36 (0x5259C3), row 0 at y 96
@@ -58,11 +58,15 @@ static volatile LONG g_lkStripGo = -1;  // the top page a click asked for (PageK
 // v3.65 RZ365A: the v3.65 rows' grey line (the cursor row's: only its description is drawn), MSG_V65 + V65_GREY
 static BYTE g_lkGrey65[768];
 // v3.65 RZ365A: a page's "Parent > Page" id: pages 0 .. 21 in the V53 block (LK_T0 + lp), 22 .. 37 in MSG_V65 + 0 .. 15
-static DWORD LkTitleId(int lp) { return lp < 22 ? MSG_V53 + LK_T0 + lp : MSG_V65 + V65_TITLE0 + (lp - 22); }
+static DWORD LkTitleId(int lp) { return lp < 22 ? MSG_V53 + LK_T0 + lp : lp < 38 ? MSG_V65 + V65_TITLE0 + (lp - 22) : MSG_V66 + V66_TITLE38 + (lp - 38); }  // v3.69: 38 / 39 in X-PK's reserved block of MSG_V66
 static const BYTE *LkText(int id)
 {
     const int i = id - MSG_V53;
-    if (id >= MSG_V65 + V65_TITLE0 && id < MSG_V65 + V65_TITLE0 + (LP_MAX - 22)) {  // v3.65 RZ365A: pages 22 .. 37
+    if (id >= MSG_V66 + V66_TITLE38 && id < MSG_V66 + V66_TITLE38 + (LP_MAX - 38)) {  // v3.69: pages 38, 39 (Wide Screen, Your Content)
+        const BYTE *t = g_lkTitle[38 + id - (MSG_V66 + V66_TITLE38)];
+        return t[0] == 0x00 && t[1] == 0x80 ? t : g_lkEmpty;
+    }
+    if (id >= MSG_V65 + V65_TITLE0 && id < MSG_V65 + V65_TITLE0 + (38 - 22)) {  // v3.65 RZ365A: pages 22 .. 37
         const BYTE *t = g_lkTitle[22 + id - (MSG_V65 + V65_TITLE0)];
         return t[0] == 0x00 && t[1] == 0x80 ? t : g_lkEmpty;
     }
@@ -310,10 +314,11 @@ static int __cdecl OlOpen26(BYTE *c, int k);  // Randomizer > Enemy Types
 static int WtRowGrey(int arg);         // wtrows.inc (included by layout.inc, after this file)
 static void WtRowsFrame(int lp);       // wtrows.inc: once a frame, row 0 of the page shown
 static void WtLeave(void);             // wtrows.inc: settle a weight edit (a new Options opening)
-enum { LK65_INCL, LK65_ITYPES, LK65_ETYPES, LK65_SWEIGHTS, LK65_N };
-static const LkInFn kLk65OwnIn[LK65_N] = { RzInR302, OlOpen24, OlOpen26, OlOpen23 };
-static const int kLk65Why[LK65_N] = { WTW_ITEMS_OFF, WTW_ITEMS_OFF, WTW_ENEMIES_OFF, WTW_SUPPLY_OFF };  // weights_sim.h's reasons
-static const char *const kLk65Reason[LK65_N] = { OLW_WTW_ITEMS_OFF, OLW_WTW_ITEMS_OFF, OLW_WTW_ENEMIES_OFF, OLW_WTW_SUPPLY_OFF };
+// v3.69: LK65_CHEATS = Gameplay > Your Content > Your Cheats (modrows.inc ChRowIn), grey "Needs Your Content on." while Your Content is Off (DEPS)
+enum { LK65_INCL, LK65_ITYPES, LK65_ETYPES, LK65_SWEIGHTS, LK65_CHEATS, LK65_N };
+static const LkInFn kLk65OwnIn[LK65_N] = { RzInR302, OlOpen24, OlOpen26, OlOpen23, ChRowIn };
+static const int kLk65Why[LK65_N] = { WTW_ITEMS_OFF, WTW_ITEMS_OFF, WTW_ENEMIES_OFF, WTW_SUPPLY_OFF, 0 };  // weights_sim.h's reasons (Your Cheats: its own text id, CH_GREY_ID)
+static const char *const kLk65Reason[LK65_N] = { OLW_WTW_ITEMS_OFF, OLW_WTW_ITEMS_OFF, OLW_WTW_ENEMIES_OFF, OLW_WTW_SUPPLY_OFF, OLW_YCONTENT_YOUR_CHEATS_GREY };
 static DWORD g_lk65OwnDesc[LK65_N];
 static LONG g_lk65Q[LK65_N];
 static int Lk65On(int k)  // 1 = the row's switch is on (the row is live)
@@ -322,13 +327,14 @@ static int Lk65On(int k)  // 1 = the row's switch is on (the row is live)
     case LK65_INCL: case LK65_ITYPES: return RzGetItems() != 0;  // Items: Same World / All Worlds (row 0 = Off)
     case LK65_ETYPES: return RmGetMon() != 0;                    // Enemies: Same World / All Worlds (row 0 = Off)
     case LK65_SWEIGHTS: return g_gp[GP_DROP] != 0;               // Supply Drops: Rare / Normal / Abundant
+    case LK65_CHEATS: return g_cuEnabled != 0;                   // v3.69: Your Content On
     }
     return 1;
 }
 static int Lk65In(int k, BYTE *cfg, int count)
 {
     if (g_lkOn && !Lk65On(k)) {
-        const int press = k == LK65_INCL ? ((Fn2)0x4F84A0)(0, 0x11) || (((Fn1)0x5542C0)(0) & 0x0C)  // Enter, Left / Right
+        const int press = k == LK65_INCL || k == LK65_CHEATS ? ((Fn2)0x4F84A0)(0, 0x11) || (((Fn1)0x5542C0)(0) & 0x0C)  // Enter, Left / Right
                                          : FcClickOk();  // a folder: Enter, or a click on the row (menuclick.inc)
         if (press) {
             ((Fn1)0x56CC40)(0x9C44);  // the buzzer (as a grey camera row, layout.inc OlCamIn)
@@ -343,14 +349,14 @@ static int Lk65Desc(int k)
     const DWORD own = g_lk65OwnDesc[k];
     const int id = own ? ((LkDescFn)(ULONG_PTR)own)() : 0;
     if (!g_lkOn || Lk65On(k)) return id;
-    return LkGrey65(kLk65Reason[k], (DWORD)id, MSG_V65 + V65_WHY0 + kLk65Why[k] - 1);
+    return LkGrey65(kLk65Reason[k], (DWORD)id, k == LK65_CHEATS ? CH_GREY_ID : MSG_V65 + V65_WHY0 + kLk65Why[k] - 1);
 }
 #define LK65_THUNK(k) \
     static int __cdecl Lk65In##k(BYTE *c, int n) { return Lk65In(k, c, n); } \
     static int __cdecl Lk65Ds##k(void) { return Lk65Desc(k); }
-LK65_THUNK(0) LK65_THUNK(1) LK65_THUNK(2) LK65_THUNK(3)
-static const LkInFn kLk65ThunkIn[LK65_N] = { Lk65In0, Lk65In1, Lk65In2, Lk65In3 };
-static const LkDescFn kLk65ThunkDesc[LK65_N] = { Lk65Ds0, Lk65Ds1, Lk65Ds2, Lk65Ds3 };
+LK65_THUNK(0) LK65_THUNK(1) LK65_THUNK(2) LK65_THUNK(3) LK65_THUNK(4)
+static const LkInFn kLk65ThunkIn[LK65_N] = { Lk65In0, Lk65In1, Lk65In2, Lk65In3, Lk65In4 };
+static const LkDescFn kLk65ThunkDesc[LK65_N] = { Lk65Ds0, Lk65Ds1, Lk65Ds2, Lk65Ds3, Lk65Ds4 };
 static int Lk65OfRow(int page, int row)  // -1 = not one of them (or not decorated)
 {
     const DWORD *r;

@@ -33,7 +33,7 @@ static void TestKinds(void)
     CHECK(CuKindOf("widescreen") == CU_KIND_WIDE, "widescreen");
     CHECK(CuKindOf("TEXTURES") == CU_KIND_TEX, "textures, case ignored");
     CHECK(CuKindOf("Fonts") == CU_KIND_FONT, "fonts");
-    CHECK(CuKindOf("presets") == CU_KIND_PRESETS && CuKindOf("preview") == CU_KIND_PREVIEW, "reserved later kinds");
+    CHECK(CuKindOf("presets") == CU_KIND_PRESETS && CuKindOf("preview") == CU_KIND_PREVIEW && CuKindOf("Cheats") == CU_KIND_CHEATS /* v3.69 P5 */, "reserved later kinds");
     CHECK(CuKindOf("Perfect End Strange Memos") == CU_KIND_NONE, "a pack");
     CHECK(CuKindOf("widescreen2") == CU_KIND_NONE, "not a kind");
     CHECK(CuStrICmp("abc", "ABC") == 0 && CuStrICmp("abc", "abd") < 0 && CuStrICmp("b", "A") > 0, "stricmp");

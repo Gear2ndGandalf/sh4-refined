@@ -84,7 +84,7 @@ static int Renamed(int moves, const char *pp, const char *pn, const char *now)
 static void TestTree(int moves)
 {
     int lp, top, i;
-    CHECK(LP_N == 6 && LP_N % 3 != 1 && LP_MAX == 38, "the cycle: LP_N %d, LP_MAX %d", LP_N, LP_MAX);  // v3.65 RZ365A: 38 (was 22)
+    CHECK(LP_N == 6 && LP_N % 3 != 1 && LP_MAX == 40, "the cycle: LP_N %d, LP_MAX %d", LP_N, LP_MAX);  // v3.69: 40 (+ Wide Screen, Your Content)  // v3.65 RZ365A: 38 (was 22)
     CHECK(NPT == LP_N, "the plan's cycle has %d pages", NPT);
     for (top = 0; top < LP_N && top < NPT; ++top) {
         CHECK(kOlPage[top].parent == -1 && kOlPage[top].plan && !strcmp(kOlPage[top].plan, kPlanTop[top]),
@@ -100,7 +100,9 @@ static void TestTree(int moves)
             { 24, "it", 19 }, { 22, "it_supplies", 24 }, { 25, "it_melee", 24 }, { 29, "it_longclubs", 24 }, { 32, "it_shortclubs", 24 },
             { 35, "it_others", 24 }, { 26, "enemytypes", 19 }, { 31, "et_monsters", 26 }, { 37, "et_victims", 26 }, { 34, "et_ghosts", 26 },
             { 23, "sw", 16 }, { 27, "sw_supplies", 23 }, { 30, "sw_melee", 23 }, { 33, "sw_longclubs", 23 }, { 36, "sw_shortclubs", 23 },
-            { 28, "sw_others", 23 } };
+            { 28, "sw_others", 23 },
+            // v3.69: the Options Layout session's v369 layout (Display > Wide Screen, Gameplay > Your Content)
+            { 38, "widescreen", 0 }, { 39, "ycontent", 5 } };
         for (i = 0; i < (int)(sizeof kIds / sizeof kIds[0]); ++i)
             CHECK(kOlPage[kIds[i].id].plan && !strcmp(kOlPage[kIds[i].id].plan, kIds[i].plan) && kOlPage[kIds[i].id].parent == kIds[i].parent,
                   "page %d is %s under %d (PLAN section 6)", kIds[i].id, kIds[i].plan, kIds[i].parent);
@@ -122,7 +124,7 @@ static void TestTree(int moves)
         }
     }
     for (lp = LP_N; lp < LP_MAX; ++lp) {
-        const int par = kOlPage[lp].parent;
+        const int par = OlParent(lp, moves);  // v3.69: Wide Screen's parent is Sound with StockMoves=0 (the plan's: Display)
         int opens = 0, depth = 0, p = lp, r;
         const OlRowDef *d;
         if (par == -2) continue;
@@ -134,7 +136,7 @@ static void TestTree(int moves)
         CHECK(opens == 1, "moves %d: page %d: %d row(s) of page %d open it", moves, lp, opens, par);
         while (p >= LP_N && depth < 8) p = kOlPage[p].parent, ++depth;
         CHECK(p >= 0 && p < LP_N && depth <= 3 && OlTopOf(lp) == p, "page %d reaches top page %d in %d level(s)", lp, p, depth);  // v3.65 RZ365A: the group pages are 3 hops down
-        CHECK(kPlanPages[PlanPageIx(kOlPage[lp].plan)].parent && LiveOfPlan(kPlanPages[PlanPageIx(kOlPage[lp].plan)].parent) == par,
+        CHECK(kPlanPages[PlanPageIx(kOlPage[lp].plan)].parent && LiveOfPlan(kPlanPages[PlanPageIx(kOlPage[lp].plan)].parent) == kOlPage[lp].parent,
               "page %d's parent %d is the plan's (%s)", lp, par, kPlanPages[PlanPageIx(kOlPage[lp].plan)].parent);
     }
     CHECK(kOlPage[LP_STEER].parent == LP_CAMERA && kOlPage[LP_CAMERA].parent == LP_CONTROLS && OlTopOf(LP_STEER) == LP_CONTROLS,
@@ -146,7 +148,7 @@ static void TestTree(int moves)
         if (!kOlPage[lp].rows) continue;
         for (r = 0; (d = ROW(lp, r)) != 0; ++r)
             if (OlOpensKind(d->kind))
-                CHECK(d->arg >= LP_N && d->arg < LP_MAX && kOlPage[d->arg].parent == lp,
+                CHECK(d->arg >= LP_N && d->arg < LP_MAX && OlParent(d->arg, moves) == lp,
                       "moves %d: page %d row %d opens page %d (a hidden child of this page)", moves, lp, r, d->arg);
     }
     // every plan page has its live page
@@ -179,7 +181,7 @@ static void TestRows(int moves)
         } else {
             char want[64];
             CHECK(last->kind == OLK_BACK && backs == 1 && !exits, "moves %d: page %d ends with its one Back", moves, lp);
-            sprintf(want, "Back to %s.", Leaf(OlTitle(kOlPage[lp].parent, moves)));
+            sprintf(want, "Back to %s.", Leaf(OlTitle(OlParent(lp, moves), moves)));
             CHECK(last->desc && !strcmp(last->desc, want) && last->label && !strcmp(last->label, "Back"),
                   "page %d: its Back says \"%s\" (has \"%s\")", lp, want, last->desc ? last->desc : "-");
         }
@@ -311,7 +313,7 @@ static int TestTitles(int moves)
         CHECK(!strcmp(Leaf(kPlanPages[ix].title), title) || Renamed(moves, kOlPage[lp].plan, "", title),
               "moves %d: page %d: title \"%s\" (the plan: \"%s\")", moves, lp, title, kPlanPages[ix].title);
         if (lp >= LP_N) {
-            sprintf(crumb, "%s > %s", Leaf(OlTitle(kOlPage[lp].parent, moves)), title);
+            sprintf(crumb, "%s > %s", Leaf(OlTitle(OlParent(lp, moves), moves)), title);
             CHECK(strlen(crumb) <= 28, "page %d: \"%s\" within 28", lp, crumb);
         }
         // the texts layout.inc hands out (titles of pages 3+, new rows' labels and lines, the camera's value lines): count them
@@ -392,7 +394,7 @@ static const Interim54 kV354[] = {
     { LP_SUBT, { "subtitles/Size", "subtitles/Colour", "subtitles/Edge", "subtitles/Box", "subtitles/Appear", "subtitles/Vanish", "+" } },
     { LP_MENUS, { "pause/Storage Chest", "pause/Save Game", "pause/Load Game", "pause/Quick Save", "pause/Quick Load", "pause/Eileen",
                   "pause/Save Banks", "interface/Menu Font", "interface/Start-Up", "+" } },  // v3.63.3 HW3633: - HUD Width (hidden)  // v3.56 MN356: "pause/Eileen" (was Eileen Outfit)  // v3.63 HW363: + HUD Width
-    { LP_SOUND, { "sound/Stereo Width", "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "display/Cut-scene View", "display/Menu Sides", "+" }  /* v3.62 MERGE: Wide Sides */  /* v3.64 OL364: Menu Sides */ },  // v3.62 WS362: + Cut-scene Sides  // v3.61 WS361: + Cut-scene View (the Display fallback, as Renderer)  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
+    { LP_SOUND, { "sound/Stereo Width", "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "display/Wide Screen" /* v3.69: was Cut-scene View, Menu Sides */, "+" }  /* v3.62 MERGE: Wide Sides */  /* v3.64 OL364: Menu Sides */ },  // v3.62 WS362: + Cut-scene Sides  // v3.61 WS361: + Cut-scene View (the Display fallback, as Renderer)  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
     { LP_EFFECTS, { "effects/Filter", "effects/Filter Strength", "effects/Cut-scene Filter", "effects/Bloom", "effects/Colour Grade",
                     "effects/Otherworld Lens", "effects/Preview", "effects/Film Grain", "effects/Depth of Field", "effects/Shadows", "+" } },  // v3.58 PV358  // v3.64 OL364: OA1-5
     { LP_DOF, { "dof/Depth of Field", "dof/Strength", "+" } },  // v3.58 PV358
@@ -412,7 +414,7 @@ static const Interim54 kV354[] = {
     { LP_RANDO, { "rando/Item Types", "rando/Items", "rando/Include Room", "rando/Enemy Types", "rando/Enemies", "rando/Spawn Site",
                   "rando/Eileen Outfit", "rando/Reroll", "rando/Roll Now", "+" } },  // v3.65 RZ365A: L365-1  // v3.57 OLP1: Reroll (was Reroll Visits)  // v3.56 RI356: no Seed / New Seed rows; v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
     // v3.65 RZ365A: the new pages are the same in both layouts
-    { LP_IT, { "it/One Weapon Mode", "it/Supplies", "it/Melee", "it/Long Clubs", "it/Short Clubs", "it/Others", "it/Roll Weights", "+" } },
+    { LP_IT, { "it/One Weapon Mode", "it/Weapon Limits" /* v3.69 W1 */, "it/Supplies", "it/Melee", "it/Long Clubs", "it/Short Clubs", "it/Others", "it/Roll Weights", "+" } },
     { LP_IT_SUPPLIES, { "it_supplies/Nutrition Drink", "it_supplies/Ampoule", "it_supplies/Medical Kit", "it_supplies/Pistol Bullets",
                         "it_supplies/Revolver Bullets", "it_supplies/Silver Bullets", "it_supplies/Holy Candle", "it_supplies/Saint Medallion",
                         "it_supplies/Sword of Obedience", "+" } },
@@ -429,7 +431,10 @@ static const Interim54 kV354[] = {
     { LP_ET_VICTIMS, { "et_victims/Victim 01", "et_victims/Victim 04", "et_victims/Victim 10", "et_victims/Victim 12", "et_victims/Victim 13",
                        "et_victims/Victim 14", "+" } },
     { LP_ET_GHOSTS, { "et_ghosts/Cynthia", "et_ghosts/Jasper", "et_ghosts/Andrew", "et_ghosts/Richard", "et_ghosts/Walter", "+" } },
-    { LP_SW, { "sw/One Weapon Mode", "sw/Supplies", "sw/Melee", "sw/Long Clubs", "sw/Short Clubs", "sw/Others", "+" } },
+    // v3.69: the two new folder pages (the same in both layouts)
+    { LP_WIDESCREEN, { "widescreen/Cut-scene View", "widescreen/Movies", "widescreen/Menu Sides", "+" } },
+    { LP_YCONTENT, { "ycontent/Your Content", "ycontent/Your Cheats", "+" } },
+    { LP_SW, { "sw/One Weapon Mode", "sw/Weapon Limits" /* v3.69 W1 */, "sw/Supplies", "sw/Melee", "sw/Long Clubs", "sw/Short Clubs", "sw/Others", "+" } },
     { LP_SW_SUPPLIES, { "sw_supplies/Nutrition Drink", "sw_supplies/Ampoule", "sw_supplies/Medical Kit", "sw_supplies/Pistol Bullets",
                         "sw_supplies/Revolver Bullets", "sw_supplies/Silver Bullets", "sw_supplies/Holy Candle", "sw_supplies/Saint Medallion",
                         "sw_supplies/Sword of Obedience", "+" } },
@@ -460,7 +465,7 @@ static void TestExactV354(void)
         }
     }
     for (lp = 0, i = 0; lp < LP_MAX; ++lp) i += kOlPage[lp].rows != 0;
-    CHECK(pages == i && pages == 38, "v3.54: all %d pages listed (%d)", i, pages);  // v3.65 RZ365A: 38 (+ the 16 L365 pages)  // v3.64 OL364: 22 (+ Spirit Key)  // v3.58 PV358: 20 (+ Depth of Field)  // v3.62 HY362: 21 (+ Henry's Body)
+    CHECK(pages == i && pages == 40, "v3.54: all %d pages listed (%d)", i, pages);  // v3.69: 40 (+ Wide Screen, Your Content)  // v3.65 RZ365A: 38 (+ the 16 L365 pages)  // v3.64 OL364: 22 (+ Spirit Key)  // v3.58 PV358: 20 (+ Depth of Field)  // v3.62 HY362: 21 (+ Henry's Body)
     // the combo row and the fallback names
     CHECK(ROW(LP_INTERFACE, 8)->kind == OLK_COMBO && ROW(LP_INTERFACE, 8)->arg == LP_SUBT, "v3.54: Interface's Subtitles is the combo row");  // v3.64 OL364: row 8 (OA1-5; was 1)
     CHECK(!strcmp(OlTitle(LP_MENUS, 0), "Menus") && !strcmp(OlTitle(LP_MENUS, 1), "Pause Menu"), "the Pause Menu folder: Menus with StockMoves=0");
@@ -508,7 +513,8 @@ static void TestWeights(void)
     // the plan's totals (V365_LAYOUT.md: 38 pages, 289 rows with Back / Exit: v3.66 PK366 + About, L365-8; v3.66 MERGE: + IN366's Map Shortcut) and the counts DESIGN 10 names
     // v3.68 C: + Gameplay > Your Content and Log Detail (V365_LAYOUT.md "v3.68 proposal": 38 pages, 291 rows)
     for (lp = 0; lp < LP_MAX; ++lp) rows += OlRowCount(kOlPage[lp].rows, 1);
-    CHECK(NPP == 38 && rows == 291, "the plan: %d pages, %d rows (want 38 / 291)", NPP, rows);  // v3.66 IN366: 287 -> 288 (+ Controls > Map Shortcut)  // v3.66 MERGE: + PK366's Gameplay > About: 289
+    // v3.69: + Weapon Limits x2 (W1), Display > Wide Screen (folder, Movies, Back), Gameplay > Your Content (the switch, Your Cheats, Back): 40 pages, 299 rows (the Options Layout session's v369 layout)
+    CHECK(NPP == 40 && rows == 299, "the plan: %d pages, %d rows (want 40 / 299)", NPP, rows);  // v3.66 IN366: 287 -> 288 (+ Controls > Map Shortcut)  // v3.66 MERGE: + PK366's Gameplay > About: 289
     CHECK(OlRowCount(kOlPage[LP_ET_MONSTERS].rows, 1) == 11 && OlRowCount(kOlPage[LP_COMBAT].rows, 1) == 8 &&
           OlRowCount(kOlPage[LP_ITEMS].rows, 1) == 8 && OlRowCount(kOlPage[LP_RANDO].rows, 1) == 10,
           "Monsters 11, Combat 8, Items 8, Randomizer 10 rows");
@@ -539,14 +545,35 @@ int main(void)
         // rows value rows built by layout.inc OlSrcNew (no origin page), in both layouts
         const OlRowDef *bc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 6), *yc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 7),
                        *ld = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 8), *ab = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 9);
-        CHECK(bc && bc->src == OLS_BLOOD && yc && yc->src == OLS_CUSTOM && yc->kind == OLK_VALUE && !strcmp(yc->pn, "Your Content") &&
+        CHECK(bc && bc->src == OLS_BLOOD && yc && yc->kind == OLK_FOLDER && yc->arg == LP_YCONTENT && !strcmp(yc->pn, "Your Content") &&  /* v3.69: the folder (was the switch row) */
               ld && ld->src == OLS_LOGDETAIL && ld->kind == OLK_VALUE && !strcmp(ld->pn, "Log Detail") && ab && ab->src == OLS_ABOUT,
               "v3.68 C: Gameplay: Blood Colour, Your Content, Log Detail, About");
         CHECK(OlRowCount(kOlPage[LP_GAMEPLAY].rows, 1) == OL_MAX_ROWS, "v3.68 C: Gameplay holds 11 rows (the maximum)");
-        CHECK(OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->src == OLS_CUSTOM &&
+        CHECK(OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->kind == OLK_FOLDER && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->arg == LP_YCONTENT &&
               OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 7) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 7)->src == OLS_LOGDETAIL,
               "v3.68 C: StockMoves=0: the two rows after Randomizer (Blood Colour on Interface)");
-        CHECK(OLS_LOGDETAIL == OLS_N - 1 && OLS_CUSTOM == OLS_N - 2, "v3.68 C: the two sources are the last");
+        CHECK(OLS_CHEATS == OLS_N - 1 && OLS_MOVIES == OLS_N - 2 && OLS_LOGDETAIL == OLS_N - 3 && OLS_CUSTOM == OLS_N - 4,
+              "v3.68 C / v3.69 P1, P5: the four sources are the last (Your Content, Log Detail, Movies, Your Cheats)");
+    }
+    {   // v3.69: Gameplay > Your Content is a folder (page 39) holding the switch, Your Cheats and Back; Display > Wide Screen (page 38)
+        const OlRowDef *yc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 7), *ws = OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 5);
+        CHECK(yc && yc->kind == OLK_FOLDER && yc->arg == LP_YCONTENT && !strcmp(yc->pn, "Your Content"), "v3.69: Gameplay row 8 is the Your Content folder");
+        CHECK(OlRowCount(kOlPage[LP_YCONTENT].rows, 1) == 3 && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 0)->src == OLS_CUSTOM &&
+              OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 1)->src == OLS_CHEATS && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 2)->kind == OLK_BACK,
+              "v3.69: Your Content: the switch, Your Cheats, Back (both layouts)");
+        CHECK(OlRowCount(kOlPage[LP_YCONTENT].rows, 0) == 3 && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->kind == OLK_FOLDER,
+              "v3.69: StockMoves=0: Your Content is the folder after Randomizer");
+        CHECK(ws && ws->kind == OLK_FOLDER && ws->arg == LP_WIDESCREEN && !strcmp(ws->pn, "Wide Screen") && OlRowCount(kOlPage[LP_DISPLAY].rows, 1) == 10,
+              "v3.69: Display row 6 is the Wide Screen folder (Display 10 rows)");
+        CHECK(OlRowCount(kOlPage[LP_WIDESCREEN].rows, 1) == 4 && OlRowCount(kOlPage[LP_WIDESCREEN].rows, 0) == 4 &&
+              OlRowNth(kOlPage[LP_WIDESCREEN].rows, 1, 0)->src == OLS_CUTVIEW && OlRowNth(kOlPage[LP_WIDESCREEN].rows, 1, 1)->src == OLS_MOVIES &&
+              OlRowNth(kOlPage[LP_WIDESCREEN].rows, 1, 2)->src == OLS_CUTSIDES && OlRowNth(kOlPage[LP_WIDESCREEN].rows, 1, 3)->kind == OLK_BACK,
+              "v3.69: Wide Screen: Cut-scene View, Movies, Menu Sides, Back (both layouts)");
+        CHECK(OlParent(LP_WIDESCREEN, 1) == LP_DISPLAY && OlParent(LP_WIDESCREEN, 0) == LP_SOUND && OlParent(LP_YCONTENT, 0) == LP_GAMEPLAY &&
+              OlTopOf(LP_WIDESCREEN) == LP_DISPLAY && OlTopOf(LP_YCONTENT) == LP_GAMEPLAY && LP_WIDESCREEN % 3 != LP_DISPLAY % 3 &&
+              LP_WIDESCREEN % 3 != LP_SOUND % 3 && LP_YCONTENT % 3 != LP_GAMEPLAY % 3,
+              "v3.69: the parents (Wide Screen: Display, or Sound with StockMoves=0) and the slots");
+        CHECK(OlRowCount(kOlPage[LP_SOUND].rows, 1) == 9 && OlRowCount(kOlPage[LP_SOUND].rows, 0) == 8, "v3.69: Sound 9 / 8 rows (no Movies there any more)");
     }
     TestWeights();  // v3.65 RZ365A
     {   // v3.64 OL364
@@ -564,10 +591,10 @@ int main(void)
         // v3.65 RZ365A: Combat (13) 7 -> 8 (+ Unbreakable), Items (16) 6 -> 8 (+ Discard Broken, Supply Weights >), Randomizer (19)
         // 8 -> 10 (+ Item Types >, Enemy Types >, Roll Now; - Special Items), the 16 new pages 22 .. 37 (the same with StockMoves=0)
         // v3.66 PK366: Gameplay (5) 8 -> 9 (+ About, L365-8); StockMoves=0: 7 -> 8  (v3.66 MERGE: with IN366's Map Shortcut)
-        static const int kPlanN[LP_MAX] = { 11, 10 /* v3.66 IN366: + Map Shortcut */, 10, 9, 11, 11 /* v3.66 PK366: 9; v3.68 C: + Your Content, Log Detail */, 8, 8, 5, 4, 5, 8, 9, 8, 3, 6, 8, 7, 7, 10, 4, 7,
-                                            10, 7, 8, 9, 5, 10, 6, 6, 9, 11, 8, 6, 6, 6, 8, 7 };  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
-        static const int kV354N[LP_MAX] = { 11, 10, 11, 9, 11, 10 /* v3.66 PK366: 8; v3.68 C: + Your Content, Log Detail */, 7, 10, 4, 3, 5, 11 /* v3.66 IN366: Camera + Map Shortcut */, 6, 8, 3, 6, 8, 7, 7, 10, 4, 7,
-                                            10, 7, 8, 9, 5, 10, 6, 6, 9, 11, 8, 6, 6, 6, 8, 7 };  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
+        static const int kPlanN[LP_MAX] = { 10 /* v3.69: Cut-scene View, Menu Sides to Wide Screen, + the folder */, 10 /* v3.66 IN366: + Map Shortcut */, 10, 9, 11, 11 /* v3.66 PK366: 9; v3.68 C: + Your Content, Log Detail */, 8, 8, 5, 4, 5, 8, 9, 8, 3, 6, 8, 7, 7, 10, 4, 7,
+                                            10, 8, 9, 9, 5, 10, 6, 6, 9, 11, 8, 6, 6, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
+        static const int kV354N[LP_MAX] = { 11, 10, 11, 8 /* v3.69: Renderer, Wide Screen (was Renderer, Cut-scene View, Menu Sides) */, 11, 10 /* v3.66 PK366: 8; v3.68 C: + Your Content, Log Detail */, 7, 10, 4, 3, 5, 11 /* v3.66 IN366: Camera + Map Shortcut */, 6, 8, 3, 6, 8, 7, 7, 10, 4, 7,
+                                            10, 8, 9, 9, 5, 10, 6, 6, 9, 11, 8, 6, 6, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
         for (lp = 0; lp < LP_MAX; ++lp) {
             CHECK(OlRowCount(kOlPage[lp].rows, 1) == kPlanN[lp], "StockMoves=1: page %d has %d rows (PLAN section 5: %d)", lp,
                   OlRowCount(kOlPage[lp].rows, 1), kPlanN[lp]);

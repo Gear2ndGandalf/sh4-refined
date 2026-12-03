@@ -746,6 +746,20 @@ static void FxRainDraw(void *dev, float s0, float w, float h, DWORD tick, int pr
 static int GvNoiseOff(void);
 static LONG g_fxNoiseFrame = -1;
 static int FxCutOff(void);
+// v3.69 DF369 (R6 F3): our Noise Type layer (not the stock grid) is drawn at the start of FxSceneFrame instead of at 0x432FBE, so
+// it lies over Echo, the fog, the trail and the shine like over the world. Gameplay only (phase 0, not the capture frame); hidden
+// [ScreenEffects] NoiseLate=0 = v3.68's order.
+static int g_spInstalled;  // items.inc (the same; tentative)
+static int FxGameplay(void);
+static int g_fxNoiseLateKey = -1, g_fxNoisePendLevel;
+static LONG g_fxNoisePendFrame = -1;
+static int g_fxNoiseLateN, g_fxNoiseLateFail;
+static int FxNoiseLateOk(void)
+{
+    if (g_fxNoiseLateKey < 0) g_fxNoiseLateKey = GetPrivateProfileIntA("ScreenEffects", "NoiseLate", 1, g_iniPath) != 0;
+    if (!g_fxNoiseLateKey || !g_spInstalled || *(volatile int *)0xFD5C20 != 0 || !FxGameplay()) return 0;
+    return !(*(volatile int *)0x12E3E2C == 1 && *(volatile int *)0x1236D4C == 6);  // (not the pause's capture frame)
+}
 static int __cdecl NoiseDraw(int type, int level)
 {
     static const int kHalves[4] = { 1, 2, 3, 4 };  // x0.5, x1, x1.5, x2
@@ -758,6 +772,10 @@ static int __cdecl NoiseDraw(int type, int level)
         if (l > 255) l = 255;  // 567040 treats anything above 255 as 255
     }
     if (type == 1 && l > 0) g_fxNoiseFrame = g_fxFrame;  // v3.18.0 N3: grain drawn this frame (no doubled preview)
+    if (type == 1 && g_fxOn && (g_fx[FX_NTYPE] > 0 || g_fx[FX_NCOLOUR] > 0) && !FxCutOff() && l > 0 && FxNoiseLateOk()) {
+        g_fxNoisePendLevel = l, g_fxNoisePendFrame = g_fxFrame;  // v3.69 DF369: drawn by FxNoiseLate (FxSceneFrame)
+        return 0;
+    }
     if (type == 1 && g_fxOn && (g_fx[FX_NTYPE] > 0 || g_fx[FX_NCOLOUR] > 0) && !FxCutOff() && FxNoiseLayer(l, 0))
         return 0;  // E5 / v3.18.0 N1; v3.22.0 G5 (review V322-001): Cut-scenes Off -> the game's grain in cut-scenes
     return ((int(__cdecl *)(int, int))0x567040)(type, l);
@@ -1817,12 +1835,28 @@ static void FxUnpauseNote(void)
 }
 static void TpClockTick(void);  // v3.62 TS362 (Issue 4): the footprints' play clock (below, with the footprints)
 static void SkSceneDraw(void);  // v3.62 SK362: spiritkey.inc (the Spirit Vision key's flash, over the filtered scene)
+static void FxNoiseLate(void)  // v3.69 DF369: the grain deferred by NoiseDraw, before Item Shine's neighbours' filter pass
+{
+    if (g_fxNoisePendFrame != g_fxFrame) {
+        if (g_fxNoisePendFrame >= 0 && g_fxNoisePendFrame != g_fxFrame) ++g_fxNoiseLateFail, g_fxNoisePendFrame = -1;  // never came
+        return;
+    }
+    g_fxNoisePendFrame = -1;
+    __try {
+        if (!FxNoiseLayer(g_fxNoisePendLevel, 0)) ((int(__cdecl *)(int, int))0x567040)(1, g_fxNoisePendLevel);  // (as NoiseDraw's fallback)
+        if (!g_fxNoiseLateN++) Log("screen effects: the Noise Type layer is drawn after Echo, the fog, the trail and the shine (v3.69; [ScreenEffects] NoiseLate=0 = v3.68's order)");
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_fxNoiseLateKey = 0;
+        LogAnomaly("screen effects", "the late grain faulted: back to the grid's place (0x432FBE)");
+    }
+}
 static void FxSceneFrame(void)
 {
     static int s_prev[5] = { -1, -1, -1, -1, -1 }, s_logs;
     const int capture = *(volatile int *)0x12E3E2C == 1 && *(volatile int *)0x1236D4C == 6;
     TpClockTick();  // v3.62 TS362: every frame of the HUD call (play, the pause, menus), before any print is stepped or drawn
     if (!g_fxOn) return;
+    FxNoiseLate();  // v3.69 DF369
     if (g_fx[FX_FILTER] <= 0) {  // no filter: only the clean grabs (PreviewKey; a pause preview is not needed)
         if (capture) g_fxCopyLook = -1, FxCaptureClean(), PvCapture();  // v3.56 PV356: + the look layers (preview.inc)
         else FxPreviewKeyFrame();
@@ -2521,6 +2555,7 @@ static void FxPreviewNoise(void)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }
+static void PaceDiagFrame(void);  // v3.69 DF369: pacediag.inc
 static void PicFrameEnd(void);  // v3.62 DS362: pausepic.inc (a capture's shape; the pause picture's chain in the log)
 static void __cdecl FxAfterPost(void)
 {
@@ -2537,6 +2572,7 @@ static void __cdecl FxAfterPost(void)
     ShFrameEnd();  // v3.40 SH340: the pause picture's frame, the Shadows preview's copies (before g_fxFrame moves on)
     PvFrameEnd();  // v3.56 PV356: the Effects preview's page open / close, its layers at a pause's end (preview.inc)
     PerfFrame(1);  // v3.37 CP337: the performance overlay, over the finished frame (perfhud.inc)
+    PaceDiagFrame();  // v3.69 DF369: the refreshes each picture got (pacediag.inc; a read of DWM's timing, nothing written)
     if (InterlockedIncrement(&g_fxFrame) == -1) InterlockedExchange(&g_fxFrame, 0);  // FX-002: at the end; never -1 (FX-003)
 }
 static __declspec(naked) void hkFxAfterPost(void)

@@ -1442,18 +1442,18 @@ static int EnmLoadedHere(int type, int variant)
 // up as the room loader does. Only from EnmWrap (the room load, before the room's script: no event holds an arena mark,
 // events are off until RoomInitLoad enables them). 1 = all resident; 0 = not (why: the reason for the log).
 static const char *g_enmFilesWhy;
-static int EnmEnsureFiles(int type, int variant, int *loadedKb)
+// v3.69 P4: the type-free part (the loader of Weapon Limits Off's item model files uses it too): the given whole files
+static int EnmEnsureFileKeys(const unsigned *keys, int n, int *loadedKb)
 {
-    unsigned keys[ENM_TYPE_KEYS], miss[ENM_TYPE_KEYS];  // v3.33 REV333-ENM-001 (was 8)
+    unsigned miss[ENM_TYPE_KEYS];  // v3.33 REV333-ENM-001 (was 8)
     const BYTE *const arena = (const BYTE *)0x11B6000;  // gArena: base, cur, end (heap_551e40.c)
     unsigned need = 0, freeB;
-    int n, m = 0, i;
+    int m = 0, i;
     *loadedKb = 0;
     g_enmFilesWhy = "";
     if (g_enmExtraStage != ENM_STAGE || g_enmExtraRoom != ENM_ROOM)
         g_enmExtraN = 0, g_enmExtraStage = ENM_STAGE, g_enmExtraRoom = ENM_ROOM;  // a new room: the old list is parked
-    n = EnmTypeKeys(type, variant, keys, ENM_TYPE_KEYS);
-    if (!n) return g_enmFilesWhy = "the type has no model file", 0;
+    if (n <= 0 || n > ENM_TYPE_KEYS) return g_enmFilesWhy = "no file keys", 0;
     for (i = 0; i < n; ++i)
         if (!EnmResident(keys[i])) {
             const BYTE *ent = ((const BYTE *(__cdecl *)(unsigned))0x573440)(keys[i]);  // FileGetTableEntry
@@ -1490,10 +1490,20 @@ static int EnmEnsureFiles(int type, int variant, int *loadedKb)
     for (i = 0; i < n; ++i)
         if (!EnmResident(keys[i])) {
             if (LogQuota(&g_enmQuotaAnom, 20))
-                LogAnomaly("enemies", "follower files: %08X of type %02X v%d is not resident after its read", keys[i], type, variant);
+                LogAnomaly("enemies", "follower files: %08X is not resident after its read (room %d:%d)", keys[i], ENM_STAGE, ENM_ROOM);
             return g_enmFilesWhy = "a file did not arrive", 0;
         }
     return 1;
+}
+static int EnmEnsureFiles(int type, int variant, int *loadedKb)
+{
+    unsigned keys[ENM_TYPE_KEYS];  // v3.33 REV333-ENM-001 (was 8)
+    int n;
+    *loadedKb = 0;
+    g_enmFilesWhy = "";
+    n = EnmTypeKeys(type, variant, keys, ENM_TYPE_KEYS);
+    if (!n) return g_enmFilesWhy = "the type has no model file", 0;
+    return EnmEnsureFileKeys(keys, n, loadedKb);
 }
 // ---------------------------------------------------------------- v3.61 EF361: a ghost that followed you (efsafe_sim.h)
 // staging/v361_feedback/w5_follow/PLAN.md. QA 17 (the crash at 18:02:55): a tagged ghost comes into a room only with its
@@ -3873,6 +3883,7 @@ static int __cdecl EnmPoolAtReset(int count)
         EnmPursueClear(&g_enmPursue), g_enmHomeN = 0, g_enmLate.on = 0;  // v3.35 GH335
         EnmSeenReset(&g_enmSeen, 0);                                      // v3.38 EN338
         DropWorldReset();  // v3.30 AS330: Supply Drops' roll seed is re-rolled (drops.inc; New Game / load)
+        RsWorldReset();    // v3.69 fix 2: the restart watch (randomizer.inc: the bathroom's weapon is re-read; cheats.inc: value cheats are written again)
         if (n != g_enmPoolNow || n != count) Log("enemies: world reset: bone pool %d records (asked %d)", n, count);
         g_enmPoolNow = n;
     } __except (EXCEPTION_EXECUTE_HANDLER) {

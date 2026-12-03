@@ -508,7 +508,7 @@ static int DofPlanFarOnly(DofPlanT *pl, int strength)
 // gate's by-design skips (paused, Cut-scenes in play, a view of another place, Room 302) are counted apart.
 // v3.52 FX352: DOFN_NEAR ("the player is nearer than 150 (a first-person view)") is gone: a close player is a focus now
 enum { DOFN_DRAWN, DOFN_PHASE, DOFN_CUTMODE, DOFN_VIEW, DOFN_FP, DOFN_SPIRIT, DOFN_FAILED, DOFN_NOTBACK, DOFN_NOVP, DOFN_READ,
-       DOFN_BEHIND, DOFN_OFFSCREEN, DOFN_PROBEWAIT, DOFN_PROBEOFF, DOFN_NOPLAN, DOFN_NOSTATE, DOFN_NODS, DOFN_NORT, DOFN_N };
+       DOFN_BEHIND, DOFN_OFFSCREEN, DOFN_PROBEWAIT, DOFN_PROBEOFF, DOFN_NOPLAN, DOFN_NOSTATE, DOFN_NODS, DOFN_NORT, DOFN_SHED, DOFN_N };  // v3.69 DF369: + SHED (the budget's GPU ladder, level 3)
 #define DOFN_DESIGN_END DOFN_SPIRIT  // DOFN_PHASE .. DOFN_SPIRIT: by design (the gate); after it: a refusal (v3.59 DF359: + SPIRIT)
 static const char *const kDofWhyNot[DOFN_N] = {
     "drawn", "paused or an overlay", "in play (DepthOfField = Cut-scenes)", "a view of another place (peephole or window)",
@@ -517,7 +517,8 @@ static const char *const kDofWhyNot[DOFN_N] = {
     "the player's position could not be projected", "the player is behind the camera or too far",
     "the player is off screen (a cut-scene without its own focus)",
     "the room's depth probe is pending", "the room's depth probe turned it off", "no slice between the near and far planes",
-    "a device state could not be read", "no depth-stencil surface", "our render targets are not ready" };
+    "a device state could not be read", "no depth-stencil surface", "our render targets are not ready",
+    "shed by the effect budget's GPU ladder (the frame rate guard waits for it)" };
 // the gate's verdict as a reason (-1: Off or not in play: not counted)
 static int DofGateWhyNot(int gate)
 {

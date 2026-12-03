@@ -53,20 +53,8 @@
 #define OLW_DISPLAY_FRAME_RATE_VD_120                "120: experimental; needs a fast PC."  /* Display / Frame Rate / 120 */
 #define OLW_DISPLAY_FRAME_RATE_V_180                 "180"  /* Display / Frame Rate */
 #define OLW_DISPLAY_FRAME_RATE_VD_180                "180: experimental; needs a fast PC."  /* Display / Frame Rate / 180 */
-#define OLW_DISPLAY_CUT_SCENE_VIEW_L                 "Cut-scene View"  /* Display / Cut-scene View */
-#define OLW_DISPLAY_CUT_SCENE_VIEW_D                 "How cut-scenes fit a wide screen. 4:3 is unchanged."  /* Display / Cut-scene View */
-#define OLW_DISPLAY_CUT_SCENE_VIEW_V_NO_BARS         "No Bars"  /* Display / Cut-scene View */
-#define OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS        "No Bars: the game's own framing, enlarged."  /* Display / Cut-scene View / No Bars */
-#define OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS      "Black Bars"  /* Display / Cut-scene View */
-#define OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS     "Black Bars: a wider view of the scene."  /* Display / Cut-scene View / Black Bars */
-#define OLW_DISPLAY_CUT_SCENE_VIEW_V_FULL_WIDTH      "Full Width"  /* Display / Cut-scene View */
-#define OLW_DISPLAY_CUT_SCENE_VIEW_VD_FULL_WIDTH     "Full Width: fills the width; top and bottom are cut."  /* Display / Cut-scene View / Full Width */
-#define OLW_DISPLAY_MENU_SIDES_L                     "Menu Sides"  /* Display / Menu Sides */
-#define OLW_DISPLAY_MENU_SIDES_D                     "What fills the sides of menus and pictures."  /* Display / Menu Sides */
-#define OLW_DISPLAY_MENU_SIDES_V_WIDE_ART            "Wide Art"  /* Display / Menu Sides */
-#define OLW_DISPLAY_MENU_SIDES_VD_WIDE_ART           "Wide Art: more of each picture's own art."  /* Display / Menu Sides / Wide Art */
-#define OLW_DISPLAY_MENU_SIDES_V_BLACK               "Black"  /* Display / Menu Sides */
-#define OLW_DISPLAY_MENU_SIDES_VD_BLACK              "Black: plain black beside every picture."  /* Display / Menu Sides / Black */
+#define OLW_DISPLAY_WIDE_SCREEN_L                    "Wide Screen"  /* Display / Wide Screen */
+#define OLW_DISPLAY_WIDE_SCREEN_D                    "Cut-scenes, movies and menu sides on wide screens."  /* Display / Wide Screen */
 #define OLW_DISPLAY_RENDERER_L                       "Renderer"  /* Display / Renderer */
 #define OLW_DISPLAY_RENDERER_D                       "How the game draws. Next start."  /* Display / Renderer */
 #define OLW_DISPLAY_RENDERER_V_DIRECT3D_11           "Direct3D 11"  /* Display / Renderer */
@@ -83,6 +71,28 @@
 #define OLW_DISPLAY_BRIGHTNESS_D                     "Opens the brightness test screen."  /* Display / Brightness */
 #define OLW_DISPLAY_GAMMA_L                          "Gamma"  /* Display / Gamma */
 #define OLW_DISPLAY_GAMMA_D                          "Opens the gamma test screen."  /* Display / Gamma */
+#define OLW_WIDESCREEN_CUT_SCENE_VIEW_L              "Cut-scene View"  /* Display > Wide Screen / Cut-scene View */
+#define OLW_WIDESCREEN_CUT_SCENE_VIEW_D              "How cut-scenes fit a wide screen. 4:3 is unchanged."  /* Display > Wide Screen / Cut-scene View */
+#define OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS      "No Bars"  /* Display > Wide Screen / Cut-scene View */
+#define OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_NO_BARS     "No Bars: the game's own framing, enlarged."  /* Display > Wide Screen / Cut-scene View / No Bars */
+#define OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS   "Black Bars"  /* Display > Wide Screen / Cut-scene View */
+#define OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_BLACK_BARS  "Black Bars: a wider view of the scene."  /* Display > Wide Screen / Cut-scene View / Black Bars */
+#define OLW_WIDESCREEN_CUT_SCENE_VIEW_V_FULL_WIDTH   "Full Width"  /* Display > Wide Screen / Cut-scene View */
+#define OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_FULL_WIDTH  "Full Width: fills the width; top and bottom are cut."  /* Display > Wide Screen / Cut-scene View / Full Width */
+#define OLW_WIDESCREEN_MOVIES_L                      "Movies"  /* Display > Wide Screen / Movies */
+#define OLW_WIDESCREEN_MOVIES_D                      "How the game's movies fit a wide screen."  /* Display > Wide Screen / Movies */
+#define OLW_WIDESCREEN_MOVIES_V_ORIGINAL             "Original"  /* Display > Wide Screen / Movies */
+#define OLW_WIDESCREEN_MOVIES_VD_ORIGINAL            "Original: 4:3 in the middle, as the game shows it."  /* Display > Wide Screen / Movies / Original */
+#define OLW_WIDESCREEN_MOVIES_V_ZOOM                 "Zoom"  /* Display > Wide Screen / Movies */
+#define OLW_WIDESCREEN_MOVIES_VD_ZOOM                "Zoom: drops the movie's own black bars; fills 16:9."  /* Display > Wide Screen / Movies / Zoom */
+#define OLW_WIDESCREEN_MOVIES_V_FULL_WIDTH           "Full Width"  /* Display > Wide Screen / Movies */
+#define OLW_WIDESCREEN_MOVIES_VD_FULL_WIDTH          "Full Width: fills the width; top and bottom are cut."  /* Display > Wide Screen / Movies / Full Width */
+#define OLW_WIDESCREEN_MENU_SIDES_L                  "Menu Sides"  /* Display > Wide Screen / Menu Sides */
+#define OLW_WIDESCREEN_MENU_SIDES_D                  "What fills the sides of menus and pictures."  /* Display > Wide Screen / Menu Sides */
+#define OLW_WIDESCREEN_MENU_SIDES_V_WIDE_ART         "Wide Art"  /* Display > Wide Screen / Menu Sides */
+#define OLW_WIDESCREEN_MENU_SIDES_VD_WIDE_ART        "Wide Art: more of each picture's own art."  /* Display > Wide Screen / Menu Sides / Wide Art */
+#define OLW_WIDESCREEN_MENU_SIDES_V_BLACK            "Black"  /* Display > Wide Screen / Menu Sides */
+#define OLW_WIDESCREEN_MENU_SIDES_VD_BLACK           "Black: plain black beside every picture."  /* Display > Wide Screen / Menu Sides / Black */
 #define OLW_CONTROLS_BUTTONS_L                       "Buttons"  /* Controls / Buttons */
 #define OLW_CONTROLS_BUTTONS_D                       "Keys and pad buttons for every action."  /* Controls / Buttons */
 #define OLW_CONTROLS_DEFAULT_SPEED_L                 "Default Speed"  /* Controls / Default Speed */
@@ -710,11 +720,7 @@
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE            "White"  /* Gameplay / Blood Colour */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK            "Black"  /* Gameplay / Blood Colour */
 #define OLW_GAMEPLAY_YOUR_CONTENT_L                  "Your Content"  /* Gameplay / Your Content */
-#define OLW_GAMEPLAY_YOUR_CONTENT_D                  "Your art, textures and fonts in the custom folder."  /* Gameplay / Your Content */
-#define OLW_GAMEPLAY_YOUR_CONTENT_V_OFF              "Off"  /* Gameplay / Your Content */
-#define OLW_GAMEPLAY_YOUR_CONTENT_VD_OFF             "Off: only Refined's and the game's files."  /* Gameplay / Your Content / Off */
-#define OLW_GAMEPLAY_YOUR_CONTENT_V_ON               "On"  /* Gameplay / Your Content */
-#define OLW_GAMEPLAY_YOUR_CONTENT_VD_ON              "On: your files win over Refined's and the game's."  /* Gameplay / Your Content / On */
+#define OLW_GAMEPLAY_YOUR_CONTENT_D                  "Your own files and cheats, from the custom folder."  /* Gameplay / Your Content */
 #define OLW_GAMEPLAY_LOG_DETAIL_L                    "Log Detail"  /* Gameplay / Log Detail */
 #define OLW_GAMEPLAY_LOG_DETAIL_D                    "How much the log file records, for bug reports."  /* Gameplay / Log Detail */
 #define OLW_GAMEPLAY_LOG_DETAIL_V_NORMAL             "Normal"  /* Gameplay / Log Detail */
@@ -727,6 +733,18 @@
 #define OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP              "Deep: also samples each second; for bug hunts."  /* Gameplay / Log Detail / Deep */
 #define OLW_GAMEPLAY_ABOUT_L                         "About"  /* Gameplay / About */
 #define OLW_GAMEPLAY_ABOUT_D                         "SH4 Refined v3.66.0. Thanks to the QA testers:"  /* Gameplay / About */
+#define OLW_YCONTENT_YOUR_CONTENT_L                  "Your Content"  /* Gameplay > Your Content / Your Content */
+#define OLW_YCONTENT_YOUR_CONTENT_D                  "Your art, textures and fonts in the custom folder."  /* Gameplay > Your Content / Your Content */
+#define OLW_YCONTENT_YOUR_CONTENT_V_OFF              "Off"  /* Gameplay > Your Content / Your Content */
+#define OLW_YCONTENT_YOUR_CONTENT_VD_OFF             "Off: only Refined's and the game's files."  /* Gameplay > Your Content / Your Content / Off */
+#define OLW_YCONTENT_YOUR_CONTENT_V_ON               "On"  /* Gameplay > Your Content / Your Content */
+#define OLW_YCONTENT_YOUR_CONTENT_VD_ON              "On: your files win over Refined's and the game's."  /* Gameplay > Your Content / Your Content / On */
+#define OLW_YCONTENT_YOUR_CHEATS_L                   "Your Cheats"  /* Gameplay > Your Content / Your Cheats */
+#define OLW_YCONTENT_YOUR_CHEATS_D                   "Runs your own cheats marked on in cheats.ini."  /* Gameplay > Your Content / Your Cheats */
+#define OLW_YCONTENT_YOUR_CHEATS_V_OFF               "Off"  /* Gameplay > Your Content / Your Cheats */
+#define OLW_YCONTENT_YOUR_CHEATS_VD_OFF              "Off: none of your cheats run."  /* Gameplay > Your Content / Your Cheats / Off */
+#define OLW_YCONTENT_YOUR_CHEATS_V_ON                "On"  /* Gameplay > Your Content / Your Cheats */
+#define OLW_YCONTENT_YOUR_CHEATS_VD_ON               "On: every cheat you marked on runs."  /* Gameplay > Your Content / Your Cheats / On */
 #define OLW_PLAYER_MOVE_SPEED_L                      "Move Speed"  /* Gameplay > Player / Move Speed */
 #define OLW_PLAYER_MOVE_SPEED_D                      "How fast you walk and run."  /* Gameplay > Player / Move Speed */
 #define OLW_PLAYER_MOVE_SPEED_V_NORMAL               "Normal"  /* Gameplay > Player / Move Speed */
@@ -1031,6 +1049,12 @@
 #define OLW_IT_ONE_WEAPON_MODE_VD_OFF                "Off: One Weapon games get no random weapons."  /* Randomizer > Item Types / One Weapon Mode / Off */
 #define OLW_IT_ONE_WEAPON_MODE_V_ON                  "On"  /* Randomizer > Item Types / One Weapon Mode */
 #define OLW_IT_ONE_WEAPON_MODE_VD_ON                 "On: One Weapon games get random weapons too."  /* Randomizer > Item Types / One Weapon Mode / On */
+#define OLW_IT_WEAPON_LIMITS_L                       "Weapon Limits"  /* Randomizer > Item Types / Weapon Limits */
+#define OLW_IT_WEAPON_LIMITS_D                       "Keeps each weapon to places where it works."  /* Randomizer > Item Types / Weapon Limits */
+#define OLW_IT_WEAPON_LIMITS_V_SAFE                  "Safe"  /* Randomizer > Item Types / Weapon Limits */
+#define OLW_IT_WEAPON_LIMITS_VD_SAFE                 "Safe: only weapons that work where they land."  /* Randomizer > Item Types / Weapon Limits / Safe */
+#define OLW_IT_WEAPON_LIMITS_V_OFF                   "Off"  /* Randomizer > Item Types / Weapon Limits */
+#define OLW_IT_WEAPON_LIMITS_VD_OFF                  "Off: any weapon, anywhere; may crash. Testing only."  /* Randomizer > Item Types / Weapon Limits / Off */
 #define OLW_IT_SUPPLIES_L                            "Supplies"  /* Randomizer > Item Types / Supplies */
 #define OLW_IT_SUPPLIES_D                            "Healing, ammo and special items."  /* Randomizer > Item Types / Supplies */
 #define OLW_IT_MELEE_L                               "Melee"  /* Randomizer > Item Types / Melee */
@@ -1332,6 +1356,12 @@
 #define OLW_SW_ONE_WEAPON_MODE_VD_OFF                "Off: One Weapon games get no random weapons."  /* Items > Supply Weights / One Weapon Mode / Off */
 #define OLW_SW_ONE_WEAPON_MODE_V_ON                  "On"  /* Items > Supply Weights / One Weapon Mode */
 #define OLW_SW_ONE_WEAPON_MODE_VD_ON                 "On: One Weapon games get random weapons too."  /* Items > Supply Weights / One Weapon Mode / On */
+#define OLW_SW_WEAPON_LIMITS_L                       "Weapon Limits"  /* Items > Supply Weights / Weapon Limits */
+#define OLW_SW_WEAPON_LIMITS_D                       "Keeps each weapon to places where it works."  /* Items > Supply Weights / Weapon Limits */
+#define OLW_SW_WEAPON_LIMITS_V_SAFE                  "Safe"  /* Items > Supply Weights / Weapon Limits */
+#define OLW_SW_WEAPON_LIMITS_VD_SAFE                 "Safe: only weapons that work where they land."  /* Items > Supply Weights / Weapon Limits / Safe */
+#define OLW_SW_WEAPON_LIMITS_V_OFF                   "Off"  /* Items > Supply Weights / Weapon Limits */
+#define OLW_SW_WEAPON_LIMITS_VD_OFF                  "Off: any weapon, anywhere; may crash. Testing only."  /* Items > Supply Weights / Weapon Limits / Off */
 #define OLW_SW_SUPPLIES_L                            "Supplies"  /* Items > Supply Weights / Supplies */
 #define OLW_SW_SUPPLIES_D                            "Healing, ammo and special items."  /* Items > Supply Weights / Supplies */
 #define OLW_SW_MELEE_L                               "Melee"  /* Items > Supply Weights / Melee */
@@ -1635,6 +1665,10 @@
 #define OLW_BACK_ENEMY_TYPES                         "Back to Enemy Types."  /* v3.65 */
 #define OLW_BACK_ITEMS                               "Back to Items."  /* v3.65 */
 #define OLW_BACK_SUPPLY_WEIGHTS                      "Back to Supply Weights."  /* v3.65 */
+#define OLW_T_WIDE_SCREEN                            "Wide Screen"  /* v3.65 */
+#define OLW_T_YOUR_CONTENT                           "Your Content"  /* v3.65 */
+#define OLW_BACK_SOUND                               "Back to Sound."  /* v3.65 */
+#define OLW_YCONTENT_YOUR_CHEATS_GREY                "Needs Your Content on."  /* v3.65 */
 #define OLW_WTW_ITEMS_OFF                            "Needs Items on."  /* v3.65 */
 #define OLW_WTW_ENEMIES_OFF                          "Needs Enemies on."  /* v3.65 */
 #define OLW_WTW_SUPPLY_OFF                           "Needs Supply Drops on."  /* v3.65 */
@@ -1703,20 +1737,8 @@
     X('D', OLW_DISPLAY_FRAME_RATE_VD_120, "OLW_DISPLAY_FRAME_RATE_VD_120") \
     X('V', OLW_DISPLAY_FRAME_RATE_V_180, "OLW_DISPLAY_FRAME_RATE_V_180") \
     X('D', OLW_DISPLAY_FRAME_RATE_VD_180, "OLW_DISPLAY_FRAME_RATE_VD_180") \
-    X('L', OLW_DISPLAY_CUT_SCENE_VIEW_L, "OLW_DISPLAY_CUT_SCENE_VIEW_L") \
-    X('D', OLW_DISPLAY_CUT_SCENE_VIEW_D, "OLW_DISPLAY_CUT_SCENE_VIEW_D") \
-    X('V', OLW_DISPLAY_CUT_SCENE_VIEW_V_NO_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_V_NO_BARS") \
-    X('D', OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS") \
-    X('V', OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS") \
-    X('D', OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS, "OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS") \
-    X('V', OLW_DISPLAY_CUT_SCENE_VIEW_V_FULL_WIDTH, "OLW_DISPLAY_CUT_SCENE_VIEW_V_FULL_WIDTH") \
-    X('D', OLW_DISPLAY_CUT_SCENE_VIEW_VD_FULL_WIDTH, "OLW_DISPLAY_CUT_SCENE_VIEW_VD_FULL_WIDTH") \
-    X('L', OLW_DISPLAY_MENU_SIDES_L, "OLW_DISPLAY_MENU_SIDES_L") \
-    X('D', OLW_DISPLAY_MENU_SIDES_D, "OLW_DISPLAY_MENU_SIDES_D") \
-    X('V', OLW_DISPLAY_MENU_SIDES_V_WIDE_ART, "OLW_DISPLAY_MENU_SIDES_V_WIDE_ART") \
-    X('D', OLW_DISPLAY_MENU_SIDES_VD_WIDE_ART, "OLW_DISPLAY_MENU_SIDES_VD_WIDE_ART") \
-    X('V', OLW_DISPLAY_MENU_SIDES_V_BLACK, "OLW_DISPLAY_MENU_SIDES_V_BLACK") \
-    X('D', OLW_DISPLAY_MENU_SIDES_VD_BLACK, "OLW_DISPLAY_MENU_SIDES_VD_BLACK") \
+    X('L', OLW_DISPLAY_WIDE_SCREEN_L, "OLW_DISPLAY_WIDE_SCREEN_L") \
+    X('D', OLW_DISPLAY_WIDE_SCREEN_D, "OLW_DISPLAY_WIDE_SCREEN_D") \
     X('L', OLW_DISPLAY_RENDERER_L, "OLW_DISPLAY_RENDERER_L") \
     X('D', OLW_DISPLAY_RENDERER_D, "OLW_DISPLAY_RENDERER_D") \
     X('V', OLW_DISPLAY_RENDERER_V_DIRECT3D_11, "OLW_DISPLAY_RENDERER_V_DIRECT3D_11") \
@@ -1733,6 +1755,28 @@
     X('D', OLW_DISPLAY_BRIGHTNESS_D, "OLW_DISPLAY_BRIGHTNESS_D") \
     X('L', OLW_DISPLAY_GAMMA_L, "OLW_DISPLAY_GAMMA_L") \
     X('D', OLW_DISPLAY_GAMMA_D, "OLW_DISPLAY_GAMMA_D") \
+    X('L', OLW_WIDESCREEN_CUT_SCENE_VIEW_L, "OLW_WIDESCREEN_CUT_SCENE_VIEW_L") \
+    X('D', OLW_WIDESCREEN_CUT_SCENE_VIEW_D, "OLW_WIDESCREEN_CUT_SCENE_VIEW_D") \
+    X('V', OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS, "OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS") \
+    X('D', OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_NO_BARS, "OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_NO_BARS") \
+    X('V', OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS, "OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS") \
+    X('D', OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_BLACK_BARS, "OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_BLACK_BARS") \
+    X('V', OLW_WIDESCREEN_CUT_SCENE_VIEW_V_FULL_WIDTH, "OLW_WIDESCREEN_CUT_SCENE_VIEW_V_FULL_WIDTH") \
+    X('D', OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_FULL_WIDTH, "OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_FULL_WIDTH") \
+    X('L', OLW_WIDESCREEN_MOVIES_L, "OLW_WIDESCREEN_MOVIES_L") \
+    X('D', OLW_WIDESCREEN_MOVIES_D, "OLW_WIDESCREEN_MOVIES_D") \
+    X('V', OLW_WIDESCREEN_MOVIES_V_ORIGINAL, "OLW_WIDESCREEN_MOVIES_V_ORIGINAL") \
+    X('D', OLW_WIDESCREEN_MOVIES_VD_ORIGINAL, "OLW_WIDESCREEN_MOVIES_VD_ORIGINAL") \
+    X('V', OLW_WIDESCREEN_MOVIES_V_ZOOM, "OLW_WIDESCREEN_MOVIES_V_ZOOM") \
+    X('D', OLW_WIDESCREEN_MOVIES_VD_ZOOM, "OLW_WIDESCREEN_MOVIES_VD_ZOOM") \
+    X('V', OLW_WIDESCREEN_MOVIES_V_FULL_WIDTH, "OLW_WIDESCREEN_MOVIES_V_FULL_WIDTH") \
+    X('D', OLW_WIDESCREEN_MOVIES_VD_FULL_WIDTH, "OLW_WIDESCREEN_MOVIES_VD_FULL_WIDTH") \
+    X('L', OLW_WIDESCREEN_MENU_SIDES_L, "OLW_WIDESCREEN_MENU_SIDES_L") \
+    X('D', OLW_WIDESCREEN_MENU_SIDES_D, "OLW_WIDESCREEN_MENU_SIDES_D") \
+    X('V', OLW_WIDESCREEN_MENU_SIDES_V_WIDE_ART, "OLW_WIDESCREEN_MENU_SIDES_V_WIDE_ART") \
+    X('D', OLW_WIDESCREEN_MENU_SIDES_VD_WIDE_ART, "OLW_WIDESCREEN_MENU_SIDES_VD_WIDE_ART") \
+    X('V', OLW_WIDESCREEN_MENU_SIDES_V_BLACK, "OLW_WIDESCREEN_MENU_SIDES_V_BLACK") \
+    X('D', OLW_WIDESCREEN_MENU_SIDES_VD_BLACK, "OLW_WIDESCREEN_MENU_SIDES_VD_BLACK") \
     X('L', OLW_CONTROLS_BUTTONS_L, "OLW_CONTROLS_BUTTONS_L") \
     X('D', OLW_CONTROLS_BUTTONS_D, "OLW_CONTROLS_BUTTONS_D") \
     X('L', OLW_CONTROLS_DEFAULT_SPEED_L, "OLW_CONTROLS_DEFAULT_SPEED_L") \
@@ -2361,10 +2405,6 @@
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK, "OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK") \
     X('L', OLW_GAMEPLAY_YOUR_CONTENT_L, "OLW_GAMEPLAY_YOUR_CONTENT_L") \
     X('D', OLW_GAMEPLAY_YOUR_CONTENT_D, "OLW_GAMEPLAY_YOUR_CONTENT_D") \
-    X('V', OLW_GAMEPLAY_YOUR_CONTENT_V_OFF, "OLW_GAMEPLAY_YOUR_CONTENT_V_OFF") \
-    X('D', OLW_GAMEPLAY_YOUR_CONTENT_VD_OFF, "OLW_GAMEPLAY_YOUR_CONTENT_VD_OFF") \
-    X('V', OLW_GAMEPLAY_YOUR_CONTENT_V_ON, "OLW_GAMEPLAY_YOUR_CONTENT_V_ON") \
-    X('D', OLW_GAMEPLAY_YOUR_CONTENT_VD_ON, "OLW_GAMEPLAY_YOUR_CONTENT_VD_ON") \
     X('L', OLW_GAMEPLAY_LOG_DETAIL_L, "OLW_GAMEPLAY_LOG_DETAIL_L") \
     X('D', OLW_GAMEPLAY_LOG_DETAIL_D, "OLW_GAMEPLAY_LOG_DETAIL_D") \
     X('V', OLW_GAMEPLAY_LOG_DETAIL_V_NORMAL, "OLW_GAMEPLAY_LOG_DETAIL_V_NORMAL") \
@@ -2377,6 +2417,18 @@
     X('D', OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP, "OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP") \
     X('L', OLW_GAMEPLAY_ABOUT_L, "OLW_GAMEPLAY_ABOUT_L") \
     X('D', OLW_GAMEPLAY_ABOUT_D, "OLW_GAMEPLAY_ABOUT_D") \
+    X('L', OLW_YCONTENT_YOUR_CONTENT_L, "OLW_YCONTENT_YOUR_CONTENT_L") \
+    X('D', OLW_YCONTENT_YOUR_CONTENT_D, "OLW_YCONTENT_YOUR_CONTENT_D") \
+    X('V', OLW_YCONTENT_YOUR_CONTENT_V_OFF, "OLW_YCONTENT_YOUR_CONTENT_V_OFF") \
+    X('D', OLW_YCONTENT_YOUR_CONTENT_VD_OFF, "OLW_YCONTENT_YOUR_CONTENT_VD_OFF") \
+    X('V', OLW_YCONTENT_YOUR_CONTENT_V_ON, "OLW_YCONTENT_YOUR_CONTENT_V_ON") \
+    X('D', OLW_YCONTENT_YOUR_CONTENT_VD_ON, "OLW_YCONTENT_YOUR_CONTENT_VD_ON") \
+    X('L', OLW_YCONTENT_YOUR_CHEATS_L, "OLW_YCONTENT_YOUR_CHEATS_L") \
+    X('D', OLW_YCONTENT_YOUR_CHEATS_D, "OLW_YCONTENT_YOUR_CHEATS_D") \
+    X('V', OLW_YCONTENT_YOUR_CHEATS_V_OFF, "OLW_YCONTENT_YOUR_CHEATS_V_OFF") \
+    X('D', OLW_YCONTENT_YOUR_CHEATS_VD_OFF, "OLW_YCONTENT_YOUR_CHEATS_VD_OFF") \
+    X('V', OLW_YCONTENT_YOUR_CHEATS_V_ON, "OLW_YCONTENT_YOUR_CHEATS_V_ON") \
+    X('D', OLW_YCONTENT_YOUR_CHEATS_VD_ON, "OLW_YCONTENT_YOUR_CHEATS_VD_ON") \
     X('L', OLW_PLAYER_MOVE_SPEED_L, "OLW_PLAYER_MOVE_SPEED_L") \
     X('D', OLW_PLAYER_MOVE_SPEED_D, "OLW_PLAYER_MOVE_SPEED_D") \
     X('V', OLW_PLAYER_MOVE_SPEED_V_NORMAL, "OLW_PLAYER_MOVE_SPEED_V_NORMAL") \
@@ -2681,6 +2733,12 @@
     X('D', OLW_IT_ONE_WEAPON_MODE_VD_OFF, "OLW_IT_ONE_WEAPON_MODE_VD_OFF") \
     X('V', OLW_IT_ONE_WEAPON_MODE_V_ON, "OLW_IT_ONE_WEAPON_MODE_V_ON") \
     X('D', OLW_IT_ONE_WEAPON_MODE_VD_ON, "OLW_IT_ONE_WEAPON_MODE_VD_ON") \
+    X('L', OLW_IT_WEAPON_LIMITS_L, "OLW_IT_WEAPON_LIMITS_L") \
+    X('D', OLW_IT_WEAPON_LIMITS_D, "OLW_IT_WEAPON_LIMITS_D") \
+    X('V', OLW_IT_WEAPON_LIMITS_V_SAFE, "OLW_IT_WEAPON_LIMITS_V_SAFE") \
+    X('D', OLW_IT_WEAPON_LIMITS_VD_SAFE, "OLW_IT_WEAPON_LIMITS_VD_SAFE") \
+    X('V', OLW_IT_WEAPON_LIMITS_V_OFF, "OLW_IT_WEAPON_LIMITS_V_OFF") \
+    X('D', OLW_IT_WEAPON_LIMITS_VD_OFF, "OLW_IT_WEAPON_LIMITS_VD_OFF") \
     X('L', OLW_IT_SUPPLIES_L, "OLW_IT_SUPPLIES_L") \
     X('D', OLW_IT_SUPPLIES_D, "OLW_IT_SUPPLIES_D") \
     X('L', OLW_IT_MELEE_L, "OLW_IT_MELEE_L") \
@@ -2982,6 +3040,12 @@
     X('D', OLW_SW_ONE_WEAPON_MODE_VD_OFF, "OLW_SW_ONE_WEAPON_MODE_VD_OFF") \
     X('V', OLW_SW_ONE_WEAPON_MODE_V_ON, "OLW_SW_ONE_WEAPON_MODE_V_ON") \
     X('D', OLW_SW_ONE_WEAPON_MODE_VD_ON, "OLW_SW_ONE_WEAPON_MODE_VD_ON") \
+    X('L', OLW_SW_WEAPON_LIMITS_L, "OLW_SW_WEAPON_LIMITS_L") \
+    X('D', OLW_SW_WEAPON_LIMITS_D, "OLW_SW_WEAPON_LIMITS_D") \
+    X('V', OLW_SW_WEAPON_LIMITS_V_SAFE, "OLW_SW_WEAPON_LIMITS_V_SAFE") \
+    X('D', OLW_SW_WEAPON_LIMITS_VD_SAFE, "OLW_SW_WEAPON_LIMITS_VD_SAFE") \
+    X('V', OLW_SW_WEAPON_LIMITS_V_OFF, "OLW_SW_WEAPON_LIMITS_V_OFF") \
+    X('D', OLW_SW_WEAPON_LIMITS_VD_OFF, "OLW_SW_WEAPON_LIMITS_VD_OFF") \
     X('L', OLW_SW_SUPPLIES_L, "OLW_SW_SUPPLIES_L") \
     X('D', OLW_SW_SUPPLIES_D, "OLW_SW_SUPPLIES_D") \
     X('L', OLW_SW_MELEE_L, "OLW_SW_MELEE_L") \
@@ -3285,6 +3349,10 @@
     X('D', OLW_BACK_ENEMY_TYPES, "OLW_BACK_ENEMY_TYPES") \
     X('D', OLW_BACK_ITEMS, "OLW_BACK_ITEMS") \
     X('D', OLW_BACK_SUPPLY_WEIGHTS, "OLW_BACK_SUPPLY_WEIGHTS") \
+    X('T', OLW_T_WIDE_SCREEN, "OLW_T_WIDE_SCREEN") \
+    X('T', OLW_T_YOUR_CONTENT, "OLW_T_YOUR_CONTENT") \
+    X('D', OLW_BACK_SOUND, "OLW_BACK_SOUND") \
+    X('D', OLW_YCONTENT_YOUR_CHEATS_GREY, "OLW_YCONTENT_YOUR_CHEATS_GREY") \
     X('D', OLW_WTW_ITEMS_OFF, "OLW_WTW_ITEMS_OFF") \
     X('D', OLW_WTW_ENEMIES_OFF, "OLW_WTW_ENEMIES_OFF") \
     X('D', OLW_WTW_SUPPLY_OFF, "OLW_WTW_SUPPLY_OFF") \
@@ -3307,8 +3375,9 @@
 // own; a value outside a map shows as it is written
 enum {
     OLM_DISPLAY_MONITOR,  /* Display > Monitor: [Window] Monitor / MonitorName / MonitorPath; cfg+0x23 */
-    OLM_DISPLAY_CUT_SCENE_VIEW,  /* Display > Cut-scene View: [Window] CutsceneView (Vanilla, Wide or FullWidth; also 1 / 0) */
-    OLM_DISPLAY_MENU_SIDES,  /* Display > Menu Sides: [Window] MenuSides (WideArt, default, Black, or the hidden Ambient; also 1 / 0; v3.62's Ambient default moves to WideArt once, marker [Window] WideSidesV=363; hidden [Window] WideArtFolder, WideArtClip). [Window] CutsceneSides is read on its own: Black, or the hidden Ambient */
+    OLM_WIDESCREEN_CUT_SCENE_VIEW,  /* Display > Wide Screen > Cut-scene View: [Window] CutsceneView (Vanilla, Wide or FullWidth; also 1 / 0) */
+    OLM_WIDESCREEN_MOVIES,  /* Display > Wide Screen > Movies: [Window] Movies (Original, Zoom, FullWidth; accepted by Session 25) */
+    OLM_WIDESCREEN_MENU_SIDES,  /* Display > Wide Screen > Menu Sides: [Window] MenuSides (WideArt, default, Black, or the hidden Ambient; also 1 / 0; v3.62's Ambient default moves to WideArt once, marker [Window] WideSidesV=363; hidden [Window] WideArtFolder, WideArtClip). [Window] CutsceneSides is read on its own: Black, or the hidden Ambient */
     OLM_CONTROLS_DEFAULT_SPEED,  /* Controls > Default Speed: cfg+0x18 */
     OLM_CAMERA_CAMERA_MODE,  /* Controls > Camera > Camera Mode: [Camera] Enable */
     OLM_ROOM302_INVERT_LOOK,  /* Controls > Room 302 > Invert Look: cfg+0x16 */
@@ -3346,6 +3415,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
 // folder opens, "" for the others), in the plan's order
 #define OL_PLAN_PAGES(X) \
     X("display", "Display", "") \
+    X("widescreen", "Display > Wide Screen", "display") \
     X("controls", "Controls", "") \
     X("camera", "Controls > Camera", "controls") \
     X("steering", "Camera > Steering", "camera") \
@@ -3360,6 +3430,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("grain", "Effects > Film Grain", "effects") \
     X("shadows", "Effects > Shadows", "effects") \
     X("gameplay", "Gameplay", "") \
+    X("ycontent", "Gameplay > Your Content", "gameplay") \
     X("player", "Gameplay > Player", "gameplay") \
     X("combat", "Gameplay > Combat", "gameplay") \
     X("items", "Gameplay > Items", "gameplay") \
@@ -3398,11 +3469,13 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Display Mode", 'v', "") \
     X("display", "Monitor", 'v', "") \
     X("display", "Frame Rate", 'v', "") \
-    X("display", "Cut-scene View", 'v', "") \
-    X("display", "Menu Sides", 'v', "") \
+    X("display", "Wide Screen", 'f', "widescreen") \
     X("display", "Renderer", 'v', "") \
     X("display", "Brightness", 's', "") \
     X("display", "Gamma", 's', "") \
+    X("widescreen", "Cut-scene View", 'v', "") \
+    X("widescreen", "Movies", 'v', "") \
+    X("widescreen", "Menu Sides", 'v', "") \
     X("controls", "Buttons", 's', "") \
     X("controls", "Default Speed", 'v', "") \
     X("controls", "Vibration", 'v', "") \
@@ -3496,9 +3569,11 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("gameplay", "Powers", 'f', "powers") \
     X("gameplay", "Randomizer", 'f', "rando") \
     X("gameplay", "Blood Colour", 'v', "") \
-    X("gameplay", "Your Content", 'v', "") \
+    X("gameplay", "Your Content", 'f', "ycontent") \
     X("gameplay", "Log Detail", 'v', "") \
     X("gameplay", "About", 'a', "") \
+    X("ycontent", "Your Content", 'v', "") \
+    X("ycontent", "Your Cheats", 'v', "") \
     X("player", "Move Speed", 'v', "") \
     X("player", "Regeneration", 'v', "") \
     X("player", "Grab Escape", 'v', "") \
@@ -3541,6 +3616,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("rando", "Reroll", 'v', "") \
     X("rando", "Roll Now", 'a', "") \
     X("it", "One Weapon Mode", 'v', "") \
+    X("it", "Weapon Limits", 'v', "") \
     X("it", "Supplies", 'f', "it_supplies") \
     X("it", "Melee", 'f', "it_melee") \
     X("it", "Long Clubs", 'f', "it_longclubs") \
@@ -3607,6 +3683,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("et_ghosts", "Richard", 'v', "") \
     X("et_ghosts", "Walter", 'v', "") \
     X("sw", "One Weapon Mode", 'v', "") \
+    X("sw", "Weapon Limits", 'v', "") \
     X("sw", "Supplies", 'f', "sw_supplies") \
     X("sw", "Melee", 'f', "sw_melee") \
     X("sw", "Long Clubs", 'f', "sw_longclubs") \
@@ -3666,16 +3743,19 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_60, OLW_DISPLAY_FRAME_RATE_VD_60) \
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_120, OLW_DISPLAY_FRAME_RATE_VD_120) \
     X("display", "Frame Rate", OLW_DISPLAY_FRAME_RATE_D, OLW_DISPLAY_FRAME_RATE_V_180, OLW_DISPLAY_FRAME_RATE_VD_180) \
-    X("display", "Cut-scene View", OLW_DISPLAY_CUT_SCENE_VIEW_D, OLW_DISPLAY_CUT_SCENE_VIEW_V_NO_BARS, OLW_DISPLAY_CUT_SCENE_VIEW_VD_NO_BARS) \
-    X("display", "Cut-scene View", OLW_DISPLAY_CUT_SCENE_VIEW_D, OLW_DISPLAY_CUT_SCENE_VIEW_V_BLACK_BARS, OLW_DISPLAY_CUT_SCENE_VIEW_VD_BLACK_BARS) \
-    X("display", "Cut-scene View", OLW_DISPLAY_CUT_SCENE_VIEW_D, OLW_DISPLAY_CUT_SCENE_VIEW_V_FULL_WIDTH, OLW_DISPLAY_CUT_SCENE_VIEW_VD_FULL_WIDTH) \
-    X("display", "Menu Sides", OLW_DISPLAY_MENU_SIDES_D, OLW_DISPLAY_MENU_SIDES_V_WIDE_ART, OLW_DISPLAY_MENU_SIDES_VD_WIDE_ART) \
-    X("display", "Menu Sides", OLW_DISPLAY_MENU_SIDES_D, OLW_DISPLAY_MENU_SIDES_V_BLACK, OLW_DISPLAY_MENU_SIDES_VD_BLACK) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_DIRECT3D_11, OLW_DISPLAY_RENDERER_VD_DIRECT3D_11) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_DIRECT3D_12, OLW_DISPLAY_RENDERER_VD_DIRECT3D_12) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_STOCK, OLW_DISPLAY_RENDERER_VD_STOCK) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_CUSTOM, OLW_DISPLAY_RENDERER_VD_CUSTOM) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_UNAVAILABLE, OLW_DISPLAY_RENDERER_VD_UNAVAILABLE) \
+    X("widescreen", "Cut-scene View", OLW_WIDESCREEN_CUT_SCENE_VIEW_D, OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS, OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_NO_BARS) \
+    X("widescreen", "Cut-scene View", OLW_WIDESCREEN_CUT_SCENE_VIEW_D, OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS, OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_BLACK_BARS) \
+    X("widescreen", "Cut-scene View", OLW_WIDESCREEN_CUT_SCENE_VIEW_D, OLW_WIDESCREEN_CUT_SCENE_VIEW_V_FULL_WIDTH, OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_FULL_WIDTH) \
+    X("widescreen", "Movies", OLW_WIDESCREEN_MOVIES_D, OLW_WIDESCREEN_MOVIES_V_ORIGINAL, OLW_WIDESCREEN_MOVIES_VD_ORIGINAL) \
+    X("widescreen", "Movies", OLW_WIDESCREEN_MOVIES_D, OLW_WIDESCREEN_MOVIES_V_ZOOM, OLW_WIDESCREEN_MOVIES_VD_ZOOM) \
+    X("widescreen", "Movies", OLW_WIDESCREEN_MOVIES_D, OLW_WIDESCREEN_MOVIES_V_FULL_WIDTH, OLW_WIDESCREEN_MOVIES_VD_FULL_WIDTH) \
+    X("widescreen", "Menu Sides", OLW_WIDESCREEN_MENU_SIDES_D, OLW_WIDESCREEN_MENU_SIDES_V_WIDE_ART, OLW_WIDESCREEN_MENU_SIDES_VD_WIDE_ART) \
+    X("widescreen", "Menu Sides", OLW_WIDESCREEN_MENU_SIDES_D, OLW_WIDESCREEN_MENU_SIDES_V_BLACK, OLW_WIDESCREEN_MENU_SIDES_VD_BLACK) \
     X("controls", "Default Speed", OLW_CONTROLS_DEFAULT_SPEED_D, OLW_CONTROLS_DEFAULT_SPEED_V_WALK, OLW_CONTROLS_DEFAULT_SPEED_VD_WALK) \
     X("controls", "Default Speed", OLW_CONTROLS_DEFAULT_SPEED_D, OLW_CONTROLS_DEFAULT_SPEED_V_RUN, OLW_CONTROLS_DEFAULT_SPEED_VD_RUN) \
     X("controls", "Vibration", OLW_CONTROLS_VIBRATION_D, OLW_CONTROLS_VIBRATION_V_OFF, OLW_CONTROLS_VIBRATION_VD_OFF) \
@@ -3846,12 +3926,14 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("shadows", "Edge", OLW_SHADOWS_EDGE_D, OLW_SHADOWS_EDGE_V_STOCK, OLW_SHADOWS_EDGE_VD_STOCK) \
     X("shadows", "Edge", OLW_SHADOWS_EDGE_D, OLW_SHADOWS_EDGE_V_SOFT, OLW_SHADOWS_EDGE_VD_SOFT) \
     X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_D, OLW_GAMEPLAY_BLOOD_COLOUR_V_RED, OLW_GAMEPLAY_BLOOD_COLOUR_VD_RED) \
-    X("gameplay", "Your Content", OLW_GAMEPLAY_YOUR_CONTENT_D, OLW_GAMEPLAY_YOUR_CONTENT_V_OFF, OLW_GAMEPLAY_YOUR_CONTENT_VD_OFF) \
-    X("gameplay", "Your Content", OLW_GAMEPLAY_YOUR_CONTENT_D, OLW_GAMEPLAY_YOUR_CONTENT_V_ON, OLW_GAMEPLAY_YOUR_CONTENT_VD_ON) \
     X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_NORMAL, OLW_GAMEPLAY_LOG_DETAIL_VD_NORMAL) \
     X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_DETAILED, OLW_GAMEPLAY_LOG_DETAIL_VD_DETAILED) \
     X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_EVERY_STEP, OLW_GAMEPLAY_LOG_DETAIL_VD_EVERY_STEP) \
     X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_DEEP, OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP) \
+    X("ycontent", "Your Content", OLW_YCONTENT_YOUR_CONTENT_D, OLW_YCONTENT_YOUR_CONTENT_V_OFF, OLW_YCONTENT_YOUR_CONTENT_VD_OFF) \
+    X("ycontent", "Your Content", OLW_YCONTENT_YOUR_CONTENT_D, OLW_YCONTENT_YOUR_CONTENT_V_ON, OLW_YCONTENT_YOUR_CONTENT_VD_ON) \
+    X("ycontent", "Your Cheats", OLW_YCONTENT_YOUR_CHEATS_D, OLW_YCONTENT_YOUR_CHEATS_V_OFF, OLW_YCONTENT_YOUR_CHEATS_VD_OFF) \
+    X("ycontent", "Your Cheats", OLW_YCONTENT_YOUR_CHEATS_D, OLW_YCONTENT_YOUR_CHEATS_V_ON, OLW_YCONTENT_YOUR_CHEATS_VD_ON) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_NORMAL, OLW_PLAYER_MOVE_SPEED_VD_NORMAL) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_X1_25, OLW_PLAYER_MOVE_SPEED_VD_X1_25) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_X1_5, OLW_PLAYER_MOVE_SPEED_VD_X1_5) \
@@ -3962,8 +4044,12 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("rando", "Reroll", OLW_RANDO_REROLL_D, OLW_RANDO_REROLL_V_BY_ROOM, OLW_RANDO_REROLL_VD_BY_ROOM) \
     X("it", "One Weapon Mode", OLW_IT_ONE_WEAPON_MODE_D, OLW_IT_ONE_WEAPON_MODE_V_OFF, OLW_IT_ONE_WEAPON_MODE_VD_OFF) \
     X("it", "One Weapon Mode", OLW_IT_ONE_WEAPON_MODE_D, OLW_IT_ONE_WEAPON_MODE_V_ON, OLW_IT_ONE_WEAPON_MODE_VD_ON) \
+    X("it", "Weapon Limits", OLW_IT_WEAPON_LIMITS_D, OLW_IT_WEAPON_LIMITS_V_SAFE, OLW_IT_WEAPON_LIMITS_VD_SAFE) \
+    X("it", "Weapon Limits", OLW_IT_WEAPON_LIMITS_D, OLW_IT_WEAPON_LIMITS_V_OFF, OLW_IT_WEAPON_LIMITS_VD_OFF) \
     X("sw", "One Weapon Mode", OLW_SW_ONE_WEAPON_MODE_D, OLW_SW_ONE_WEAPON_MODE_V_OFF, OLW_SW_ONE_WEAPON_MODE_VD_OFF) \
     X("sw", "One Weapon Mode", OLW_SW_ONE_WEAPON_MODE_D, OLW_SW_ONE_WEAPON_MODE_V_ON, OLW_SW_ONE_WEAPON_MODE_VD_ON) \
+    X("sw", "Weapon Limits", OLW_SW_WEAPON_LIMITS_D, OLW_SW_WEAPON_LIMITS_V_SAFE, OLW_SW_WEAPON_LIMITS_VD_SAFE) \
+    X("sw", "Weapon Limits", OLW_SW_WEAPON_LIMITS_D, OLW_SW_WEAPON_LIMITS_V_OFF, OLW_SW_WEAPON_LIMITS_VD_OFF) \
 
 // v3.64 OL364: the named values (page id, row name, the value's screen word, its line or 0) of the rows whose values
 // have lines only in part, in the plan's order, for src\vlines.inc (a stock word by its place) and test\vlines_test.c
@@ -4188,10 +4274,11 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
 
 static const OlMapEntry kOlMap[] = {
     { OLM_DISPLAY_MONITOR, "Display 5", "Fifth" },
-    { OLM_DISPLAY_CUT_SCENE_VIEW, "Vanilla", "No Bars" },
-    { OLM_DISPLAY_CUT_SCENE_VIEW, "Wide", "Black Bars" },
-    { OLM_DISPLAY_CUT_SCENE_VIEW, "FullWidth", "Full Width" },
-    { OLM_DISPLAY_MENU_SIDES, "WideArt", "Wide Art" },
+    { OLM_WIDESCREEN_CUT_SCENE_VIEW, "Vanilla", "No Bars" },
+    { OLM_WIDESCREEN_CUT_SCENE_VIEW, "Wide", "Black Bars" },
+    { OLM_WIDESCREEN_CUT_SCENE_VIEW, "FullWidth", "Full Width" },
+    { OLM_WIDESCREEN_MOVIES, "FullWidth", "Full Width" },
+    { OLM_WIDESCREEN_MENU_SIDES, "WideArt", "Wide Art" },
     { OLM_CONTROLS_DEFAULT_SPEED, "0", "Walk" },
     { OLM_CONTROLS_DEFAULT_SPEED, "1", "Run" },
     { OLM_CAMERA_CAMERA_MODE, "0", "Game" },

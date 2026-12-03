@@ -172,8 +172,8 @@ static void TestS2(void)
     c.quick = 1;
     v358 = RunCase(&c);
     Say("S2 heavy room at 180, v3.58's quick rules:", &v358);
-    CHECK(v358.cap == 120 && v358.guardAt > 1.5f && v358.guardAt < 3.5f, "the quick window: 180 -> 120 at %.2f s (the room's 1.5 s grace first)", v358.guardAt);
-    CHECK(v358.slowAfterGrace <= 2.0f && v358.slowS < 0.5f * v356.slowS, "slow %.2f s after the grace (v3.56 %.2f s in all)", v358.slowAfterGrace, v356.slowS);
+    CHECK(v358.cap == 120 && v358.guardAt > 3.0f && v358.guardAt < 5.0f, "the quick window: 180 -> 120 at %.2f s (v3.69 DF369: the room's 3 s grace first, was 1.5 s)", v358.guardAt);
+    CHECK(v358.slowAfterGrace <= 3.0f &&  /* v3.69 DF369: the guard waits the room's 3 s grace (was 1.5: <= 2.0) */ v358.slowS < 0.5f * v356.slowS, "slow %.2f s after the grace (v3.56 %.2f s in all)", v358.slowAfterGrace, v356.slowS);
     CHECK(v358.preSteps == 0 && v358.quickSteps >= 2, "no start (After Shock drew before), quick steps %d", v358.quickSteps);
 }
 // a PC that holds 180 with every power: the start step costs nothing but a short thinning, everything comes back

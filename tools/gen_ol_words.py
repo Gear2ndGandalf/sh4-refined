@@ -168,6 +168,9 @@ EXTRA365 = [
     ('OLW_BACK_RANDOMIZER', 'D', 'Back to Randomizer.'), ('OLW_BACK_ITEM_TYPES', 'D', 'Back to Item Types.'),
     ('OLW_BACK_ENEMY_TYPES', 'D', 'Back to Enemy Types.'), ('OLW_BACK_ITEMS', 'D', 'Back to Items.'),
     ('OLW_BACK_SUPPLY_WEIGHTS', 'D', 'Back to Supply Weights.'),
+    # v3.69 (the Options Layout session's v369 layout): the two new folder pages' titles, and Wide Screen's Back line when its folder sits on Sound (StockMoves=0)
+    ('OLW_T_WIDE_SCREEN', 'T', 'Wide Screen'), ('OLW_T_YOUR_CONTENT', 'T', 'Your Content'), ('OLW_BACK_SOUND', 'D', 'Back to Sound.'),
+    ('OLW_YCONTENT_YOUR_CHEATS_GREY', 'D', 'Needs Your Content on.'),  # the DEPS reason of Your Cheats (layout_data.py grey=)
     ('OLW_WTW_ITEMS_OFF', 'D', 'Needs Items on.'), ('OLW_WTW_ENEMIES_OFF', 'D', 'Needs Enemies on.'),
     ('OLW_WTW_SUPPLY_OFF', 'D', 'Needs Supply Drops on.'), ('OLW_WTW_OWNED', 'D', 'Already yours.'),
     ('OLW_WTW_NEVER_LOOSE', 'D', 'Its model is in too few rooms.')  # v3.65 FIX3 F8  # v3.67 WP367: was 'Never found lying around.'  # v3.68 A368: the Options Layout session's words (its review of v3.67's, 2026-12-02); v3.67 'Its model loads in few rooms.'

@@ -56,9 +56,12 @@ enum {
     LP_IT_OTHERS,    // 35 Item Types > Others (slot 2)
     LP_SW_SHORT,     // 36 Supply Weights > Short Clubs (slot 0)
     LP_ET_VICTIMS,   // 37 Enemy Types > Victims (slot 1; the user's Q8)
+    // v3.69 (the Options Layout session's v369 layout, LP_MAX 38 -> 40): the two new folder pages
+    LP_WIDESCREEN,   // 38 Display > Wide Screen (slot 2; Display is slot 0): Cut-scene View, Movies, Menu Sides, Back
+    LP_YCONTENT,     // 39 Gameplay > Your Content (slot 0; Gameplay is slot 2): Your Content, Your Cheats, Back
     LP_MAX };
 #define LP_N 6
-typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 38 ? 1 : -1];  // v3.65 RZ365A: 38 (was 22)
+typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 40 ? 1 : -1];  // v3.69: 40 (was 38; v3.65 RZ365A: 38, was 22)
 #define OL_ROWS 12      // the most rows a page's table holds (the end mark after it)
 #define OL_MAX_ROWS 11  // PLAN section 4: 11 rows at most (pitch 24: the last row ends at y 360, where the description starts)
 // v3.64 OL364: the fixed description getters layout.inc hands out (OlFixDesc: one per distinct line of a folder, a Back or a
@@ -78,8 +81,11 @@ typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 38 ? 1 : -1];  // v3.65 RZ365A
 #define V65_LINE_N 13
 #define V65_GREY 253     // look.inc: the cursor row's grey line (its reason, then its own line); 254, 255 free
 #define V65_OL4X0 256    // 256 .. 319  layout.inc's text pool, continued (OL4_N 192 -> 256)
+// v3.69: pages 38 and 39 (Wide Screen, Your Content) do not fit V65's 16 title ids (22 .. 37): their titles are MSG_V66 + V66_TITLE38 / + 1
+// (X-PK's reserved block, free: P1 112 .. 115, P4 116 .. 121, P5 122 / 123; MSG_END unchanged)
+#define V66_TITLE38 124
 typedef char V65IdsFit[V65_LABEL0 + V65_LABEL_N == V65_VALUE0 && V65_VALUE0 + 89 == V65_LINE0 && V65_LINE0 + V65_LINE_N == V65_GREY &&
-                       V65_GREY < V65_OL4X0 && V65_OL4X0 + 64 == 320 && LP_MAX - 22 <= 16 ? 1 : -1];
+                       V65_GREY < V65_OL4X0 && V65_OL4X0 + 64 == 320 && 38 - 22 <= 16 && LP_MAX - 38 <= 2 && V66_TITLE38 + 2 <= 128 ? 1 : -1];
 
 // ---------------------------------------------------------------- the row kinds
 enum {
@@ -151,7 +157,10 @@ enum {
     OLS_ABOUT,  // v3.66 PK366: Gameplay > About (L365-8, the in-game credits; layout.inc OlAboutIn: an action that does nothing)
     // v3.68 C (the Options Layout session's v3.68 proposal, V365_LAYOUT.md): Gameplay > Your Content ([Custom] Enabled; custom.inc
     // CuSetEnabled) and Log Detail ([Log] Level; logcore.inc LogLevelSet); modrows.inc's handlers, no origin page (OlSrcNew)
+    OLS_RZ_LIMITS_I, OLS_RZ_LIMITS_S,  // v3.69 P4: Randomizer > Item Types / Items > Supply Weights > Weapon Limits (one setting, two rows; no origin page)
     OLS_CUSTOM, OLS_LOGDETAIL,
+    OLS_MOVIES,  // v3.69 P1 I3: Display > Wide Screen > Movies (movies.inc; no origin page, built in OlSrcNew)
+    OLS_CHEATS,  // v3.69 P5: Gameplay > Your Content > Your Cheats ([Custom] Cheats; cheats.inc CheSetEnabled; modrows.inc CheRowIn; no origin page: built by OlSrcNew)
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -195,8 +204,7 @@ static const OlRowDef kOlDisplay[] = {
     OLV(OLS_DISPMODE, "display", "Display Mode"),
     OLV(OLS_MONITOR, "display", "Monitor"),
     OLV(OLS_FPS, "display", "Frame Rate"),
-    OLV_M(OLS_CUTVIEW, "display", "Cut-scene View"),  // v3.61 WS361 (StockMoves=0: on Sound, as Renderer)
-    OLV_M(OLS_CUTSIDES, "display", "Menu Sides"),  // v3.64 OL364: OA1-7 Menu Sides (was Wide Sides)  // v3.62 MERGE: the row is Wide Sides  // v3.62 WS362 (StockMoves=0: on Sound, after Cut-scene View)
+    OLF_M(LP_WIDESCREEN, OLW_DISPLAY_WIDE_SCREEN_L, OLW_DISPLAY_WIDE_SCREEN_D, "display", "Wide Screen"),  // v3.69: the folder holding Cut-scene View, Movies and Menu Sides (Display 10; StockMoves=0: on Sound, as Renderer)
     OLV_M(OLS_RENDERER, "display", "Renderer"),  // v3.55 OL56: back on Display (R5 moved the sound rows off it)
     OLR(OLK_SCREEN, OLS_BRIGHT, 0, 0, 0, "display", "Brightness"),
     OLR(OLK_SCREEN, OLS_GAMMA, 0, 0, 0, "display", "Gamma"),
@@ -299,8 +307,7 @@ static const OlRowDef kOlSound[] = {
     OLV(OLS_SNDDEV, "sound", "Audio Device"),  // v3.60 SD360: Default / the output devices (sndfollow.inc SdvIn)
     OLV_S(OLS_RENDERER, "display", "Renderer"),  // v3.58 PV358: interim (StockMoves=0): PLAN section 4's Display fallback (the sound
                                                  // rows stay: 12 -> 11); Effects holds 11 of its own now, so Renderer comes here (was Effects)
-    OLV_S(OLS_CUTVIEW, "display", "Cut-scene View"),  // v3.61 WS361: interim (StockMoves=0): the Display fallback, as Renderer
-    OLV_S(OLS_CUTSIDES, "display", "Menu Sides"),  // v3.64 OL364: OA1-7  // v3.62 MERGE  // v3.62 WS362: interim (StockMoves=0): the Display fallback, after Cut-scene View
+    OLF_S(LP_WIDESCREEN, OLW_DISPLAY_WIDE_SCREEN_L, OLW_DISPLAY_WIDE_SCREEN_D, "display", "Wide Screen"),  // v3.69: interim (StockMoves=0): the Display fallback, as Renderer (FALLBACK_RELIEF display: Renderer, Wide Screen)  // v3.62 WS362 / v3.61 WS361: was the Cut-scene View and Menu Sides rows
     OL_EXIT, OL_END };
 static const OlRowDef kOlEffects[] = {  // v3.58 PV358: + Filter Strength, Preview; Depth of Field / Blur Strength are the folder Depth of Field >
     // v3.64 OL364: OA1-5 (L1): the Filter row first, Preview after the value rows, the three folders last
@@ -329,10 +336,21 @@ static const OlRowDef kOlGameplay[] = {
     OLF(LP_POWERS, OLW_GAMEPLAY_POWERS_L, OLW_GAMEPLAY_POWERS_D, "gameplay", "Powers"),
     OLF(LP_RANDO, OLW_GAMEPLAY_RANDOMIZER_L, OLW_GAMEPLAY_RANDOMIZER_D, "gameplay", "Randomizer"),
     OLV_M(OLS_BLOOD, "gameplay", "Blood Colour"),  // v3.55 OL56 (R5): the stock Blood Colour record (BldIn, cfg+0x13)
-    OLV(OLS_CUSTOM, "gameplay", "Your Content"),  // v3.68 C YC368: after Blood Colour, before About (Gameplay 11, the maximum)
+    OLF(LP_YCONTENT, OLW_GAMEPLAY_YOUR_CONTENT_L, OLW_GAMEPLAY_YOUR_CONTENT_D, "gameplay", "Your Content"),  // v3.69: the folder (was v3.68 C YC368's switch row): after Blood Colour, before About (Gameplay 11, the maximum)
     OLV(OLS_LOGDETAIL, "gameplay", "Log Detail"),  // v3.68 C LD368: the same (StockMoves=0: 10, Blood Colour on Interface)
     OLA(OLS_ABOUT, OLW_GAMEPLAY_ABOUT_L, g_olAboutDesc, "gameplay", "About"),  // v3.66 PK366: L365-8, last before Exit
     OL_EXIT, OL_END };
+static const OlRowDef kOlWideScreen[] = {  // v3.69: Display > Wide Screen (page 38): how a 4:3 picture meets a wide screen
+    OLV(OLS_CUTVIEW, "widescreen", "Cut-scene View"),  // v3.61 WS361 (widescreen.inc WsIn)
+    OLV(OLS_MOVIES, "widescreen", "Movies"),  // v3.69 P1 I3 (movies.inc MvRowIn; no origin page: built by OlSrcNew)
+    OLV(OLS_CUTSIDES, "widescreen", "Menu Sides"),  // v3.62 WS362 / v3.64 OL364 (widescreen.inc WsSidesIn)
+    OLR_M(OLK_BACK, OLS_NONE, 0, OLW_BACK, OLW_BACK_DISPLAY, 0, 0),
+    OLR_S(OLK_BACK, OLS_NONE, 0, OLW_BACK, OLW_BACK_SOUND, 0, 0),  // StockMoves=0: the folder is on Sound (the Display fallback)
+    OL_END };
+static const OlRowDef kOlYContent[] = {  // v3.69: Gameplay > Your Content (page 39): the custom folder's switch and the data cheats
+    OLV(OLS_CUSTOM, "ycontent", "Your Content"),  // v3.68 C YC368 (modrows.inc CuRowIn)
+    OLV(OLS_CHEATS, "ycontent", "Your Cheats"),  // v3.69 P5 (modrows.inc ChRowIn): greyed "Needs Your Content on." (a DEPS entry; ChRowDesc)
+    OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 static const OlRowDef kOlPlayer[] = {
     OLV(OLS_MOVE, "player", "Move Speed"), OLV(OLS_REGEN, "player", "Regeneration"),  // v3.64 OL364: - Medallion (OA1-4: to Items)
     OLV(OLS_GRAB, "player", "Grab Escape"), OLV(OLS_NOCLIP, "player", "No Clip"), OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
@@ -375,6 +393,7 @@ static const OlRowDef kOlRando[] = {  // v3.56 RI356: no Seed / New Seed rows (t
 // weight row is written by hand here
 static const OlRowDef kOlIt[] = {  // Randomizer > Item Types (L365-2)
     OLV(OLS_RZ_ONEWPN_I, "it", "One Weapon Mode"),
+    OLV(OLS_RZ_LIMITS_I, "it", "Weapon Limits"),  // v3.69 P4
     OLF(LP_IT_SUPPLIES, OLW_IT_SUPPLIES_L, OLW_IT_SUPPLIES_D, "it", "Supplies"),
     OLF(LP_IT_MELEE, OLW_IT_MELEE_L, OLW_IT_MELEE_D, "it", "Melee"),
     OLF(LP_IT_LONG, OLW_IT_LONG_CLUBS_L, OLW_IT_LONG_CLUBS_D, "it", "Long Clubs"),
@@ -398,6 +417,7 @@ static const OlRowDef kOlEtVictims[] = { OL_PLAN_W_ET_VICTIMS(OLWT) OL_BACK(OLW_
 static const OlRowDef kOlEtGhosts[] = { OL_PLAN_W_ET_GHOSTS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };
 static const OlRowDef kOlSw[] = {  // Items > Supply Weights (L365-4; no Roll Weights row: the user)
     OLV(OLS_RZ_ONEWPN_S, "sw", "One Weapon Mode"),
+    OLV(OLS_RZ_LIMITS_S, "sw", "Weapon Limits"),  // v3.69 P4
     OLF(LP_SW_SUPPLIES, OLW_SW_SUPPLIES_L, OLW_SW_SUPPLIES_D, "sw", "Supplies"),
     OLF(LP_SW_MELEE, OLW_SW_MELEE_L, OLW_SW_MELEE_D, "sw", "Melee"),
     OLF(LP_SW_LONG, OLW_SW_LONG_CLUBS_L, OLW_SW_LONG_CLUBS_D, "sw", "Long Clubs"),
@@ -412,8 +432,8 @@ static const OlRowDef kOlSwOthers[] = { OL_PLAN_W_SW_OTHERS(OLWT) OL_BACK(OLW_BA
 
 // the page tree: parent (-1 = a top page; -2 = a free id), the title (a hidden page's leaf: look.inc draws "Parent > Page"),
 // the plan's page id, the rows
-typedef struct { int parent; const char *title, *plan; const OlRowDef *rows; const char *titleStock; } OlPageDef;  // v3.55 OL56: + the
-                                                                                                         // title with StockMoves=0 (0 = the same)
+typedef struct { int parent; const char *title, *plan; const OlRowDef *rows; const char *titleStock; int parentStock; } OlPageDef;  // v3.55 OL56: + the
+                                                                                                         // title with StockMoves=0 (0 = the same)  // v3.69: + the parent with StockMoves=0 (0 = the same; Wide Screen: Sound)
 static const OlPageDef kOlPage[LP_MAX] = {
     { -1, OLW_T_DISPLAY, "display", kOlDisplay },
     { -1, OLW_T_CONTROLS, "controls", kOlControls },
@@ -454,6 +474,9 @@ static const OlPageDef kOlPage[LP_MAX] = {
     { LP_IT, OLW_T_OTHERS, "it_others", kOlItOthers },
     { LP_SW, OLW_T_SHORT_CLUBS, "sw_shortclubs", kOlSwShort },
     { LP_ET, OLW_T_VICTIMS, "et_victims", kOlEtVictims },
+    // v3.69: ids 38, 39
+    { LP_DISPLAY, OLW_T_WIDE_SCREEN, "widescreen", kOlWideScreen, 0, LP_SOUND },  // v3.69: StockMoves=0: its folder row sits on Sound (Display is full there)
+    { LP_GAMEPLAY, OLW_T_YOUR_CONTENT, "ycontent", kOlYContent },
 };
 // the order layout.inc builds the pages in: children before their parents (a folder row needs its page built)
 #define OL_PAGES LP_MAX  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)  // v3.64 OL364: all 22 (20 = Spirit Key)  // v3.65 RZ365A: all 38
@@ -461,7 +484,7 @@ static const int kOlBuildOrder[OL_PAGES] = {
     // v3.65 RZ365A: the group pages, then Item Types / Enemy Types / Supply Weights (before Randomizer and Items)
     LP_IT_SUPPLIES, LP_IT_MELEE, LP_IT_LONG, LP_IT_SHORT, LP_IT_OTHERS, LP_IT, LP_ET_MONSTERS, LP_ET_VICTIMS, LP_ET_GHOSTS, LP_ET,
     LP_SW_SUPPLIES, LP_SW_MELEE, LP_SW_LONG, LP_SW_SHORT, LP_SW_OTHERS, LP_SW,
-    LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
+    LP_WIDESCREEN /* v3.69 */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
                                                LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_SPIRITKEY /* v3.64 OL364 */, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,
                                                LP_INTERFACE, LP_SOUND, LP_EFFECTS, LP_GAMEPLAY };
 
@@ -474,8 +497,7 @@ static const OlInterim kOlInterim[] = {
     { "sound", "Music Volume", "display", "R5 (still BGM Volume: the bar is drawn by its stock label id)" },
     { "sound", "Effects Volume", "display", "R5 (still SE Volume)" },
     { "display", "Renderer", "sound", "PLAN 4 fallback: the sound rows stay on Display and Effects is full, so Renderer goes to Sound" },  // v3.58 PV358: was Effects
-    { "display", "Cut-scene View", "sound", "PLAN 4 fallback: the same as Renderer (Display keeps 11)" },  // v3.61 WS361
-    { "display", "Menu Sides", "sound",  /* v3.64 OL364: OA1-7 Menu Sides */  /* v3.62 MERGE: the row is Wide Sides */ "PLAN 4 fallback: the same as Renderer (Display keeps 11)" },  // v3.62 WS362
+    { "display", "Wide Screen", "sound", "PLAN 4 fallback: the same as Renderer (Display keeps 11; FALLBACK_RELIEF display: Renderer, Wide Screen)" },  // v3.69 (was the Cut-scene View and Menu Sides rows: v3.61 WS361 / v3.62 WS362)
     { "room302", "Head Bob", "controls", "R5 moves the first-person three; until then above Camera" },
     // v3.64 OL364: FALLBACK_RELIEF controls (OA1-1): with the first-person three on Controls it would hold 12, so both FOVs go
     { "controls", "World FOV", "camera", "PLAN 4 fallback: Room 302's three stock rows stay on Controls; both FOV rows to Camera" },
@@ -527,6 +549,11 @@ static const char *OlTitle(int lp, int moves)
 {
     if (lp < 0 || lp >= LP_MAX) return 0;
     return !moves && kOlPage[lp].titleStock ? kOlPage[lp].titleStock : kOlPage[lp].title;
+}
+// v3.69: a page's parent in the layout of moves (Wide Screen: Display, or Sound with StockMoves=0, where Display is full)
+static int OlParent(int lp, int moves)
+{
+    return lp >= 0 && lp < LP_MAX ? (!moves && kOlPage[lp].parentStock ? kOlPage[lp].parentStock : kOlPage[lp].parent) : -1;
 }
 static int OlBlueKind(int kind) { return kind == OLK_SCREEN || kind == OLK_COMBO || kind == OLK_FOLDER; }  // drawn blue
 static int OlOpensKind(int kind) { return kind == OLK_COMBO || kind == OLK_FOLDER; }  // Enter opens page arg

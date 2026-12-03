@@ -73,8 +73,10 @@ static void DfxCollect(const BYTE *task, BYTE *model)
     g_dfx[g_dfxN].kind = kind;
     ++g_dfxN;
 }
+static int GtFadeFixNow(void);  // v3.69 DF369: teleport.inc (-1 = no fade live this frame, else her opacity x128)
 static int DfxStill(const DfxEnt *e)  // still the same body as at 0x52AEB5 (Playable Eileen can switch the player model)
 {
+    if (DfxLeaveOut(e->kind, GtFadeFixNow())) return 0;  // v3.69 DF369: see-through under her fade: effects behind her show through
     switch (e->kind) {
     case DFK_PLAYER: return e->model == *(BYTE *const volatile *)(0x10A0F20 + 0x1B0);
     case DFK_WEAPON: return e->model == *(BYTE *const volatile *)(0x10A0F20 + 0x340) || e->model == DfxPeWeapon();  // v3.31 DEPTH-331-001

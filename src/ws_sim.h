@@ -474,13 +474,24 @@ static int WsPeepLeadIn(unsigned rec, unsigned scene)
 }
 
 // 8. 1: the cinema bars are left out in this frame of Room 302's window look-out. window = the frame is the look-out
-//    (CR_WINDOW), story = a story look runs ([0x10A5850]: only story looks set [0xFD5C60], so only they draw bars),
+//    (CR_WINDOW), story = a story look runs ([0x10A5850]; v3.69: the window look (0x54CC6C) is NOT the only writer of
+//    [0xFD5C60]: Room 302's hole scenes set it too, see WsHoleBarsOff below),
 //    shape = G, mode = Cut-scene View, lookOk = the wide look-out is in, barsOff = hidden [Window] CutsceneWindowBars=Off.
 //    4:3 and Black Bars keep the game's bars.
 static int WsWinStoryBarsOff(int window, int story, float shape, int mode, int lookOk, int barsOff)
 {
     return window && story && shape > 0.05f && shape < 0.999f && mode != WS_CUT_WIDE && mode >= 0 && mode < WS_CUT_N &&
            lookOk && barsOff;
+}
+// 8b. v3.69 I2: the cinema bars are left out in Room 302's hole-appears scenes (record 0x61A38C, update 0x4D2E20: it sets
+//    [0xFD5C60] every update and fades the bars in and out itself, in play, no crop). flag = [0xFD5C60] (the game asks
+//    for bars this frame), story = [0x10A5850] (the window story look: WsWinStoryBarsOff's), track = a story track plays
+//    (CutsceneTrackPlayingGet 0x4F1540: the crop rule owns it), shape = G, mode = Cut-scene View, barsOff = hidden
+//    [Window] CutsceneWindowBars Off (shared with the window look). 4:3 and Black Bars keep the game's bars.
+static int WsHoleBarsOff(int flag, int story, int track, float shape, int mode, int barsOff)
+{
+    return flag && !story && !track && shape > 0.05f && shape < 0.999f && mode != WS_CUT_WIDE && mode >= 0 &&
+           mode < WS_CUT_N && barsOff;
 }
 // hidden [Window] CutsceneWindowBars: Off (default: no bars in a story look) / Game (the game's bars); *known as above
 static int WsWinBarsParse(const char *s, int *known)
