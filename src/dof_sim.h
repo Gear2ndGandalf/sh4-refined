@@ -133,7 +133,33 @@ static const DofRampT kDofRamp[DOFS_N][DOF_SIDES] = {
     /* Ultra (v3.59 DF359) = v3.45 .. v3.58's High, up to an eighth (v3.46: 1.25, 1.6, 2.2 far; 0.7, 0.5 near) */
     { { 12, { 4, 7, 10, 13, 14, 16, 18, 20, 24, 26, 28, 30 } }, { 8, { -8, -11, -14, -17, -20, -23, -26, -29 } } },
 };
-static float DofGridR(int g) { return powf(2.0f, (float)g / (float)DOF_GRID); }  // the ratio w / F of grid g
+static float DofGridR(int g) { return powf(2.0f, (float)g / (float)DOF_GRID); }  // the ratio w / F of grid g (v3.70's rule)
+// v3.70.1 DF3701 (the Wall Boss room, stage 0x0B room 7: a fixed high camera, the focus F ~ 2200 = the player's view depth,
+// right; staging/v3701/research/R3_WALLBOSS_DOF.md): the band was a fixed ratio of F at every focus, so under the game's far,
+// high fixed cameras the room itself (the near walls, the pit, the wall above her) fell outside it, and the four quarter
+// steps of a ramp (a depth ratio of 1.30) landed within a few pixels on the grazing pit wall: hard lines. A real lens focused
+// far keeps a deep range sharp (hyperfocal behaviour); ours now does too, above DOF_F_DEEP: with k = F / DOF_F_DEEP the far
+// slices move out by k and the near slices in by k (the near limit holds at its F = DOF_F_DEEP place: a near room stays
+// sharp), and the grid is stretched around the focus by s = sqrt(k) (at most 1.5), so each ramp's steps spread over s times
+// the depth (a softer transition where the depth runs fast per pixel). DOF_F_DEEP 1500: above the close third-person and the
+// Shoulder cameras (F about 150 .. 1500; the tester's first frames 285 and 1074), below the far fixed shots (the Wall Boss
+// room 2202). F <= DOF_F_DEEP: every slice exactly as v3.70 (k = s = 1: the same float operations, test\dof_sim_test.c
+// TestDeep). The pause's depth map (DofMakeBandList) takes the same rule. Hidden [ScreenEffects] DofDeepFocus=0: v3.70's.
+#define DOF_F_DEEP 1500.0f
+#define DOF_DEEP_SMAX 1.5f
+static int g_dofDeep = 1;  // hidden [ScreenEffects] DofDeepFocus (0: v3.70's rule, the band a fixed ratio of F at every focus)
+static float DofDeepK(float F) { return g_dofDeep && F > DOF_F_DEEP ? F / DOF_F_DEEP : 1.0f; }
+static float DofDeepS(float F)
+{
+    const float k = DofDeepK(F);
+    return k >= DOF_DEEP_SMAX * DOF_DEEP_SMAX ? DOF_DEEP_SMAX : k > 1.0f ? sqrtf(k) : 1.0f;
+}
+// the view depth of grid g for focus F (far g > 0, near g < 0)
+static float DofGridW(float F, int g)
+{
+    const float k = DofDeepK(F), s = DofDeepS(F), r = powf(2.0f, (float)g * s / (float)DOF_GRID);
+    return g > 0 ? F * k * r : g < 0 ? F * r / k : F;
+}
 static int DofRampN(int strength, int side)
 {
     return strength >= 0 && strength < DOFS_N && side >= 0 && side < DOF_SIDES ? kDofRamp[strength][side].n : 0;
@@ -151,7 +177,7 @@ static int DofLevelLo(int q, int blend)
 static float DofSliceW(float F, int strength, int side, int code)
 {
     if (!(F > 0.0f) || !DofCodeQ(strength, side, code)) return 0.0f;
-    return F * DofGridR(kDofRamp[strength][side].g[code - 1]);
+    return DofGridW(F, kDofRamp[strength][side].g[code - 1]);  // v3.70.1 DF3701 (was F * DofGridR(g))
 }
 // the stored depth of view depth w (KB 147: z = P22 + P32 / w)
 static float DofDepthAt(float w, float p22, float p32) { return w > 0.0f ? p22 + p32 / w : 0.0f; }
@@ -322,7 +348,7 @@ static int DofMakeBandList(float F, float p22, float p32, DofSliceList *bl)
     n = DofBandGrid(b);
     if (!(F > 0.0f) || !DofProjOk(p22, p32) || n <= 0) return 0;
     for (u = 0; u < n; ++u) {
-        const float w = F * DofGridR(b[u]);
+        const float w = DofGridW(F, b[u]);  // v3.70.1 DF3701: the far-focus rule, as DofSliceW (was F * DofGridR(g))
         float z = DofDepthAt(w, p22, p32);
         if (!(z > 0.0f)) continue;
         if (z > 1.0f) z = 1.0f;
@@ -498,6 +524,25 @@ static int DofPlanFarOnly(DofPlanT *pl, int strength)
 {
     memset(&pl->side[DOF_NEAR], 0, sizeof pl->side[DOF_NEAR]);
     pl->side[DOF_NEAR].codes = 1u;  // code 0 only (nothing marked)
+    DofPlanSum(strength, pl);
+    return pl->n > 0;
+}
+
+// v3.70.1 DF3701: the GPU ladder's level 1 (budget_gpu_sim.h BGG_HALF; v3.69 drew whole levels there, so every band edge
+// was a hard line, also in front of the Shoulder camera): every other quarter step. Each side keeps its odd codes (the first
+// blur stays a quarter level at the same place) and its last one (the deepest blur stays), so no step is more than half a
+// level and every one is still blended. It saves about half the slices and half the blended draws (TestHalf counts them).
+static int DofPlanHalf(DofPlanT *pl, int strength)
+{
+    int sd, i, m;
+    for (sd = 0; sd < DOF_SIDES; ++sd) {
+        DofSideT *s = &pl->side[sd];
+        for (i = m = 0; i < s->n; ++i)
+            if ((s->s[i].code & 1) || i == s->n - 1) s->s[m++] = s->s[i];
+        s->n = m;
+        s->codes = 1u;
+        for (i = 0; i < m; ++i) s->codes |= 1u << s->s[i].code;
+    }
     DofPlanSum(strength, pl);
     return pl->n > 0;
 }

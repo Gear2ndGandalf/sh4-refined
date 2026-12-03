@@ -194,6 +194,10 @@ EXTRA += EXTRA365
 # v3.66 PK366: Gameplay > About's line 2 (V365_LAYOUT.md L365-8; the user's QA testers)
 EXTRA366 = [('OLW_ABOUT_TESTERS', 'D', 'Perfect End Strange, Lexzeyfer, Prime, EliParker28.')]
 EXTRA += EXTRA366
+# v3.70.1 P3 (staging/options_layout/v3701/WIDESCREEN_WORDS.md "At 4:3"): the grey reason of Display > Wide Screen's three rows
+# (Cutscenes, Movies, Menus) on a screen no wider than 4:3 (replaces Cutscenes' old "4:3 is unchanged.")
+EXTRA3701 = [('OLW_WIDESCREEN_GREY_43', 'D', 'Only for wide screens.')]
+EXTRA += EXTRA3701
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
 # (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'
 # order: test\layout_sim_test.c checks every key against WtKey)
@@ -259,8 +263,9 @@ def main():
     r4 = set(n for n, _, _ in EXTRA34)
     r365 = set(n for n, _, _ in EXTRA365)  # v3.65 RZ365A
     r366 = set(n for n, _, _ in EXTRA366)  # v3.66 PK366
+    r3701 = set(n for n, _, _ in EXTRA3701)  # v3.70.1 P3
     for name, kind, text in EXTRA:
-        add(name, kind, text, 'R4' if name in r4 else 'v3.65' if name in r365 else 'v3.66' if name in r366 else 'R1')  # v3.54 OL34: its own texts say R4  # v3.66 PK366: + v3.66
+        add(name, kind, text, 'R4' if name in r4 else 'v3.65' if name in r365 else 'v3.66' if name in r366 else 'v3.70.1' if name in r3701 else 'R1')  # v3.54 OL34: its own texts say R4  # v3.66 PK366: + v3.66
 
     # v3.65 RZ365A: the weight rows by page, each with its arg, row name (its label), line and ini key
     wpages, wcount = [], dict((k, 0) for k in WEIGHT_SECTIONS)

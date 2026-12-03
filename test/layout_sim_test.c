@@ -395,7 +395,7 @@ static const Interim54 kV354[] = {
     { LP_MENUS, { "pause/Storage Chest", "pause/Save Game", "pause/Load Game", "pause/Quick Save", "pause/Quick Load", "pause/Eileen",
                   "pause/Save Banks", "interface/Menu Font", "interface/Start-Up", "+" } },  // v3.63.3 HW3633: - HUD Width (hidden)  // v3.56 MN356: "pause/Eileen" (was Eileen Outfit)  // v3.63 HW363: + HUD Width
     { LP_SOUND, { "sound/Stereo Width", "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "display/Wide Screen" /* v3.69: was Cut-scene View, Menu Sides */, "display/Frame Pacing" /* v3.70 P5 */, "+" }  /* v3.62 MERGE: Wide Sides */  /* v3.64 OL364: Menu Sides */ },  // v3.62 WS362: + Cut-scene Sides  // v3.61 WS361: + Cut-scene View (the Display fallback, as Renderer)  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
-    { LP_EFFECTS, { "effects/Filter", "effects/Filter Strength", "effects/Cut-scene Filter", "effects/Bloom", "effects/Colour Grade",
+    { LP_EFFECTS, { "effects/Filter", "effects/Filter Strength", "effects/Cutscene Filter", "effects/Bloom", "effects/Colour Grade",
                     "effects/Otherworld Lens", "effects/Preview", "effects/Film Grain", "effects/Depth of Field", "effects/Shadows", "+" } },  // v3.58 PV358  // v3.64 OL364: OA1-5
     { LP_DOF, { "dof/Depth of Field", "dof/Strength", "+" } },  // v3.58 PV358
     { LP_GRAIN, { "grain/Strength", "grain/Grain Type", "grain/Grain Colour", "+" } },
@@ -432,7 +432,7 @@ static const Interim54 kV354[] = {
                        "et_victims/Victim 14", "+" } },
     { LP_ET_GHOSTS, { "et_ghosts/Ghosts Appear" /* v3.70 P4 */, "et_ghosts/Cynthia", "et_ghosts/Jasper", "et_ghosts/Andrew", "et_ghosts/Richard", "et_ghosts/Walter", "+" } },
     // v3.69: the two new folder pages (the same in both layouts)
-    { LP_WIDESCREEN, { "widescreen/Cut-scene View", "widescreen/Movies", "widescreen/Menu Sides", "+" } },
+    { LP_WIDESCREEN, { "widescreen/Cutscenes", "widescreen/Movies", "widescreen/Menus", "+" } },
     { LP_YCONTENT, { "ycontent/Your Content", "ycontent/Your Cheats", "+" } },
     { LP_SW, { "sw/One Weapon Mode", "sw/Weapon Limits" /* v3.69 W1 */, "sw/Supplies", "sw/Melee", "sw/Long Clubs", "sw/Short Clubs", "sw/Others", "+" } },
     { LP_SW_SUPPLIES, { "sw_supplies/Nutrition Drink", "sw_supplies/Ampoule", "sw_supplies/Medical Kit", "sw_supplies/Pistol Bullets",

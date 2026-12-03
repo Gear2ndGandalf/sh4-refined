@@ -316,7 +316,7 @@ static const OlRowDef kOlSound[] = {
     OL_EXIT, OL_END };
 static const OlRowDef kOlEffects[] = {  // v3.58 PV358: + Filter Strength, Preview; Depth of Field / Blur Strength are the folder Depth of Field >
     // v3.64 OL364: OA1-5 (L1): the Filter row first, Preview after the value rows, the three folders last
-    OLV(OLS_FILTER, "effects", "Filter"), OLV(OLS_FSTR, "effects", "Filter Strength"), OLV(OLS_CUT, "effects", "Cut-scene Filter"),
+    OLV(OLS_FILTER, "effects", "Filter"), OLV(OLS_FSTR, "effects", "Filter Strength"), OLV(OLS_CUT, "effects", "Cutscene Filter"),
     OLV(OLS_BLOOM, "effects", "Bloom"), OLV(OLS_GRADE, "effects", "Colour Grade"), OLV(OLS_LENS, "effects", "Otherworld Lens"),
     OLV(OLS_PREVIEW, "effects", "Preview"),  // v3.58 PV358
     OLF(LP_GRAIN, OLW_EFFECTS_FILM_GRAIN_L, OLW_EFFECTS_FILM_GRAIN_D, "effects", "Film Grain"),  // v3.64 OL364: was row 0
@@ -346,9 +346,9 @@ static const OlRowDef kOlGameplay[] = {
     OLA(OLS_ABOUT, OLW_GAMEPLAY_ABOUT_L, g_olAboutDesc, "gameplay", "About"),  // v3.66 PK366: L365-8, last before Exit
     OL_EXIT, OL_END };
 static const OlRowDef kOlWideScreen[] = {  // v3.69: Display > Wide Screen (page 38): how a 4:3 picture meets a wide screen
-    OLV(OLS_CUTVIEW, "widescreen", "Cut-scene View"),  // v3.61 WS361 (widescreen.inc WsIn)
+    OLV(OLS_CUTVIEW, "widescreen", "Cutscenes"),  // v3.61 WS361 (widescreen.inc WsIn)  // v3.70.1 P3: was Cut-scene View
     OLV(OLS_MOVIES, "widescreen", "Movies"),  // v3.69 P1 I3 (movies.inc MvRowIn; no origin page: built by OlSrcNew)
-    OLV(OLS_CUTSIDES, "widescreen", "Menu Sides"),  // v3.62 WS362 / v3.64 OL364 (widescreen.inc WsSidesIn)
+    OLV(OLS_CUTSIDES, "widescreen", "Menus"),  // v3.70.1 P3: was Menu Sides  // v3.62 WS362 / v3.64 OL364 (widescreen.inc WsSidesIn)
     OLR_M(OLK_BACK, OLS_NONE, 0, OLW_BACK, OLW_BACK_DISPLAY, 0, 0),
     OLR_S(OLK_BACK, OLS_NONE, 0, OLW_BACK, OLW_BACK_SOUND, 0, 0),  // StockMoves=0: the folder is on Sound (the Display fallback)
     OL_END };

@@ -3,7 +3,8 @@
 // budget_sim.h's BgGov. At a high rate, when the effect budget has nothing left to shed and frames still miss (BgGov's yieldT),
 // it takes one GPU-side level at a time through a blind step, judged like BgGov's: kept when the frames get 3 % shorter within
 // 1.5 s, else taken back and not tried for 20 s (doubling to 120 s). The rate guard waits while a level is untried or pending
-// (GpuGovExhausted). Levels: 1 depth of field in whole levels (no 25 / 50 / 75 % blend draws), 2 depth of field's far side only,
+// (GpuGovExhausted). Levels: 1 depth of field in half steps (v3.70.1 DF3701: every other quarter step, still blended; v3.69 drew
+// whole levels here, hard band edges), 2 depth of field's far side only (in half steps too),
 // 3 depth of field off, 4 the Otherworld lens off (fix 2, audit R5: with depth of field already off, or never drawing, this step turns the lens off
 // alone: a step goes to the next level that changes something drawn now, so an Otherworld room without depth of field tries level 4 at once).
 // Below a high rate it is always 0 (60 fps frames are pinned already).
@@ -12,9 +13,9 @@
 #define BUDGET_GPU_SIM_H
 #include <string.h>
 
-enum { BGG_FULL, BGG_WHOLE, BGG_FAR, BGG_OFF, BGG_LENS, BGG_N };  // BGG_OFF = depth of field off; BGG_LENS = the Otherworld lens off as well (fix 2)
+enum { BGG_FULL, BGG_HALF, BGG_FAR, BGG_OFF, BGG_LENS, BGG_N };  // BGG_OFF = depth of field off; BGG_LENS = the Otherworld lens off as well (fix 2)
 #define BGG_MAX (BGG_N - 1)
-static const char *const kBggText[BGG_N] = { "GPU settings full", "depth of field in whole levels only (no eased steps)",
+static const char *const kBggText[BGG_N] = { "GPU settings full", "depth of field in half steps (every other eased step)",
                                               "depth of field: the far side only", "depth of field off", "the Otherworld lens off (depth of field off too)" };
 #define BGG_NEED_S    0.25f   // BgGov's yieldT (late with nothing to shed) this long: a GPU step may be tried
 #define BGG_HOLD_S    1.00f   // between two steps

@@ -391,8 +391,8 @@ static int TpkKeyResult(int live, int copied)
 }
 
 // 10. The [Probe] (BUILD_PLAN_370 P1, the fool-proof test): one live texture, not excluded, of a format the test writes. Score
-//     0 = not eligible. Drawn in the last second first (bound at a frame end), then the larger picture (walls and floors are
-//     the big sheets of a room), then the newer one (the room loaded last).
+//     0 = not eligible. v3.70.1: drawn in the last second and 256 .. 1024 px (the larger, then the newer), else the smallest drawn,
+//     else the smallest of the rest (see TpkProbeScore).
 static int TpkFmtOk(unsigned fmt)
 {
     return fmt == TP_FMT_DXT1 || fmt == TP_FMT_DXT3 || fmt == TP_FMT_DXT5 || fmt == TP_FMT_A8R8G8B8 || fmt == TP_FMT_X8R8G8B8;
@@ -404,7 +404,18 @@ static unsigned __int64 TpkProbeScore(int excluded, unsigned fmt, unsigned w, un
     if (excluded || !TpkFmtOk(fmt) || !w || !h || w > 4096 || h > 4096 || !levels) return 0;
     if ((fmt == TP_FMT_DXT1 || fmt == TP_FMT_DXT3 || fmt == TP_FMT_DXT5) && ((w & 3) || (h & 3))) return 0;  // whole blocks only
     area = (unsigned __int64)w * h;  // <= 2^24
-    return ((unsigned __int64)(drawnLastSecond ? 1 : 0) << 62) | (area << 32) | (unsigned __int64)madeSeq;
+    // v3.70.1 P4 (Texture Studio's first live run: a 4096 x 4096 DXT3, 13 levels, not drawn, took ~2 minutes to build): the order is
+    //   tier 3: drawn in the last second, 256 .. 1024 px on the longest side: the larger first (walls and floors are the big sheets
+    //           of a room), then the newer;
+    //   tier 2: any other drawn texture: the smallest first, then the newer;
+    //   tier 1: anything else eligible: the smallest first, then the newer.
+    {
+        const unsigned mx = w > h ? w : h;
+        const int band = mx >= 256 && mx <= 1024;
+        const unsigned __int64 tier = drawnLastSecond ? (band ? 3 : 2) : 1;
+        const unsigned __int64 key = tier == 3 ? area : (0x1000000ULL - area);  // 1 .. 2^24
+        return (tier << 56) | (key << 32) | (unsigned __int64)madeSeq;
+    }
 }
 
 #endif

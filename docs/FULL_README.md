@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.70.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.70.1). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.70.0 dll except for its time stamps.
+>   v3.70.1 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1638,6 +1638,61 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## New in v3.70.1
+
+A fix release: the Room 302 hauntings and Jasper's footsteps at 60 fps and above, gentler depth of field with a far focus,
+clearer Wide Screen settings, the changed-row highlight on every row, and a quicker, safer Live preview test. Not yet tested
+in the game.
+
+### Fixes
+- **Room 302's hauntings at 60 fps and above** (the window, picture, phone, clock, TV, babies, fridge and the other haunting
+  effects) ran faster than at 30. They now step 30 times a second at any frame rate, and the sofa's and the picture's fades
+  follow (hidden `[Window] HauntRate=0` = v3.70).
+- **Jasper's footsteps** in Forest World (first visit) no longer double or triple, or play while he stands, at 60 fps and above.
+- **Depth of field with a far focus** (for example the Wall Boss room in Building World, second visit, with its fixed high
+  camera): above a focus distance of 1500 the sharp area grows with the distance, near and far, so the room around you stays
+  sharp; the blur steps are spread a little wider there. Normal third-person distances are unchanged. When the GPU budget
+  sheds depth of field it now keeps every other eased step (**half steps**) instead of whole levels, so no hard band lines
+  appear. Hidden `[ScreenEffects] DofDeepFocus=0` = v3.70's band rule.
+- **The changed-from-default yellow** now also shows on Movies, Log Detail, Your Content, Your Cheats, Frame Pacing, Weapon
+  Limits and Ghosts Appear.
+
+### Display > Wide Screen (clearer names; the user and the Options Layout session)
+| Row (was) | Values (default in bold) | ini |
+|---|---|---|
+| **Cutscenes** (Cut-scene View) | Original (new) / Zoom (was No Bars) / **Full Width** | `[Window] CutsceneView` = `Original` / `Zoom` / `FullWidth` |
+| **Movies** | Original / Zoom / **Full Width** (was Zoom) | `[Window] Movies` = `Original` / `Zoom` / `FullWidth` |
+| **Menus** (Menu Sides) | Wide Art / Black / **Full Width** (new) | `[Window] MenuSides` = `WideArt` / `Black` / `FullWidth` |
+- **Original** shows the in-game cutscene's 4:3 frame in the middle with the game's own black bars, exactly as the game shows it.
+- **Zoom** is the old No Bars: the game's black bars dropped, the picture filling 16:9 (side bars at 21:9 and 32:9).
+- **Black Bars is gone.** An ini with the old words keeps its look where it still exists: `Vanilla` / `1` reads as Zoom, `Wide`
+  / `0` (Black Bars) reads as Full Width; the ini is rewritten once with the new word.
+- **Menus Full Width** enlarges the title, Options and Button Config backdrop to fill the width (top and bottom cut). Every
+  other menu screen (map, memos, the save / load list, close-ups, the item box, Game Over, results, the opening pictures) keeps
+  Wide Art, because enlarging it would cut its text; the log says so once per picture.
+- **The new defaults apply to new installs only** (and to an ini without the key): a setting you already chose is kept.
+- On a 4:3 screen all three rows are grey ("Only for wide screens."): every value looks like the game there.
+- The menus now spell "cutscene" one way (Cutscene Filter; Depth of Field's value Cutscenes). The ini words do not change.
+
+### Live preview test (`SH4Refined\tools\Test Live Preview.cmd`)
+- It shares `PokeDir\request.lock` with SH4 Texture Studio (1.19.0 and later), so the two never send to the game at the same
+  time. If Texture Studio is sending, the test waits up to 5 seconds, then stops and says so.
+- It starts with a plain "Testing the live preview..." line; the "close Texture Studio first" warning shows only when it
+  really refuses. It picks a small texture that is on screen now (256 to 1024 pixels), says "Building the test texture...",
+  and refuses a texture above 2048 pixels (stand in a lit room and run it again). The whole test takes about 15 seconds
+  (v3.70.0 lost about 40 seconds checking Texture Studio's ports one by one).
+- With `[Textures] PokeSwap=0` (the default), a Live preview texture of a different size waits for the next room load, and
+  so does putting the original back.
+
+### The tools
+- SH4 Texture Studio 1.18.2 and SH4 Content Manager 0.2.1 as in v3.70.0. The installer no longer replaces a **newer** tool
+  you already have with the package's older one: it keeps it and says so (`-ReplaceTools` forces the package's version).
+
+| Hidden ini key | Default | What it does |
+|---|---|---|
+| `[Window] HauntRate` | 1 | v3.70.1, FrameMode 0: 1 = Room 302's haunting tasks step 30 times a second; 0 = v3.70 (every frame). |
+| `[ScreenEffects] DofDeepFocus` | 1 | v3.70.1: 1 = the sharp area grows above a focus of 1500; 0 = v3.70's band rule at every focus. |
+
 ## New in v3.70.0
 
 The tools join the mod: **SH4 Texture Studio** 1.18.2 and **SH4 Content Manager** 0.2.1 ship inside the package, Texture Studio's Live preview has a receiver in
@@ -3025,7 +3080,7 @@ v3.51 - v3.53 (the plan's "Today" column, under its old name).
 | Monitor | **Main**, Second, Third, Fourth, Fifth (v3.64.0; was Display 5; the ini keeps the device name) | [Window] Monitor / MonitorName / MonitorPath; cfg+0x23 | Option 4 > Monitor (v3.62.0: always shown, grey with one monitor) |
 | Frame Rate | **30**, 60, 120, 180 | [Window] FrameRate | Option 4 > Frame Rate |
 | Frame Pacing | **Off**, Even (v3.70.0) | [Window] FramePacing | (new in v3.70.0; Even holds only in play above 30 fps; grey ("Needs a Frame Rate above 30 in true frames.") otherwise) |
-| Wide Screen > | opens **Display > Wide Screen** (v3.69.0: Cut-scene View, Movies, Menu Sides) | | (new in v3.69.0; with `[Options] StockMoves=0` on Sound, after Renderer) |
+| Wide Screen > | opens **Display > Wide Screen** (v3.70.1: Cutscenes, Movies, Menus; v3.69.0: Cut-scene View, Movies, Menu Sides) | | (new in v3.69.0; with `[Options] StockMoves=0` on Sound, after Renderer) |
 | Renderer | **Direct3D 11**, Direct3D 12, Stock, Custom, Unavailable | dgVoodoo.conf (copied from SH4Refined\dgVoodoo at Exit Yes) | Option 4 > Renderer |
 | Brightness > | the game's screen | cfg+0x10 / +0x15 | Option 1 > Brightness |
 | Gamma > | the game's screen | cfg+0x1C | Option 1 > Gamma |
@@ -3035,9 +3090,9 @@ v3.51 - v3.53 (the plan's "Today" column, under its old name).
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
-| Cut-scene View | **No Bars** (ini `Vanilla`), Black Bars (ini `Wide`), Full Width (ini `FullWidth`) | [Window] CutsceneView | Display > Cut-scene View (new in v3.61.0 as Vanilla Frame / Wide + Bars) |
-| Movies | Original, **Zoom**, Full Width | [Window] Movies (Original / Zoom / FullWidth; Pillarbox / Fill read too) | (new in v3.69.0) |
-| Menu Sides | **Wide Art** (ini `WideArt`), Black | [Window] MenuSides (v3.63.0: the menus only; cut-scenes keep [Window] CutsceneSides, Black) | (new in v3.62.0 as Wide Sides, renamed Menu Sides in v3.64.0; with `[Options] StockMoves=0` on Sound, after Cut-scene View; v3.63.0 Wide Art, WA363) |
+| Cutscenes | Original (ini `Original`), Zoom (ini `Zoom`; `Vanilla` read), **Full Width** (ini `FullWidth`; `Wide` read) | [Window] CutsceneView | Display > Cut-scene View (new in v3.61.0 as Vanilla Frame / Wide + Bars) |
+| Movies | Original, Zoom, **Full Width** (v3.70.1; was Zoom) | [Window] Movies (Original / Zoom / FullWidth; Pillarbox / Fill read too) | (new in v3.69.0) |
+| Menus | Wide Art (ini `WideArt`), Black, **Full Width** (ini `FullWidth`, v3.70.1) | [Window] MenuSides (v3.63.0: the menus only; cut-scenes keep [Window] CutsceneSides, Black) | (new in v3.62.0 as Wide Sides, renamed Menu Sides in v3.64.0; with `[Options] StockMoves=0` on Sound, after Cut-scene View; v3.63.0 Wide Art, WA363) |
 | Back | | | |
 
 #### Controls (top page 2)
@@ -4535,6 +4590,7 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Window] CutsceneViewPatch` | (absent) 1 | v3.61.0, hidden: 0 = the cut-scene hooks are not installed (v3.60's look; the Cut-scene View row then buzzes). |
 | `[Window] CutsceneCutLead` | (absent) 1 | v3.61.0, hidden, FrameMode 0: 1 = the old shot moves on up to a camera cut (one 30 Hz step of its own motion); 0 = v3.59 - v3.60's hold. |
 | `[Window] StairsHeightRate` | (absent) 1 | v3.61.0, hidden, FrameMode 0: 1 = the body-height smoother's gain follows the frame rate (exe site 0x530CAA); 0 = v3.60. |
+| `[Window] HauntRate` | (absent) 1 | v3.70.1, hidden, FrameMode 0: 1 = the Room 302 haunting tasks (window, picture, phone, clock, TV, babies, fridge ...) step 30 times a second at any frame rate, with their sofa / picture draw callbacks (exe sites 0x54A6E6, 0x549978, 0x5499A5); 0 = v3.70 (they run every tick, twice as fast at 60). |
 | `Menus43Log` | 0 | Diagnostic (v1.6): the log names each new full-width 2D draw once, with what the mod did with it. |
 | `AspectMenu` | 1 | Aspect Ratio row in Options, six sizes per shape, 3D view from the real size (v1.3). 0 = the stock Options pages: none of Refined's rows or pages; every setting from this ini. |
 | `[Options] Look` | (absent) 1 | v3.53.0, hidden, read only: 0 = v3.52's Options look (no page strip, folder triangles, "Parent > Page" titles or the new grey rows); the words of v3.53 stay. |

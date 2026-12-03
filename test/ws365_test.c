@@ -43,7 +43,7 @@ static const int kSizes[][2] = {
     { 1680, 1050 }, { 1600, 900 }, { 1920, 822 }, { 1360, 768 },                                        // other screens
 };
 #define NSIZES ((int)(sizeof kSizes / sizeof kSizes[0]))
-static const int kModes[3] = { WS_CUT_VANILLA, WS_CUT_WIDE, WS_CUT_FILL };
+static const int kModes[3] = { WS_CUT_VANILLA, WS_CUT_ORIGINAL, WS_CUT_FILL };  // v3.70.1 P3: Original (a crop) in Black Bars' place
 
 static void TestWords(void)
 {
@@ -51,9 +51,9 @@ static void TestWords(void)
         { "FullWidth", WS_CUT_FILL, 1 }, { "fullwidth", WS_CUT_FILL, 1 }, { " FULLWIDTH ", WS_CUT_FILL, 1 },
         { "Full Width", WS_CUT_FILL, 1 }, { "full width\r\n", WS_CUT_FILL, 1 },
         { "Fill", WS_CUT_VANILLA, 1 }, { "Fill Screen", WS_CUT_VANILLA, 1 }, { "No Bars", WS_CUT_VANILLA, 1 },
-        { "Vanilla", WS_CUT_VANILLA, 1 }, { "", WS_CUT_VANILLA, 1 }, { "1", WS_CUT_VANILLA, 1 },
-        { "Wide", WS_CUT_WIDE, 1 }, { "Black Bars", WS_CUT_WIDE, 1 }, { "0", WS_CUT_WIDE, 1 },
-        { "Full", WS_CUT_VANILLA, 0 }, { "Full Widths", WS_CUT_VANILLA, 0 }, { "Width", WS_CUT_VANILLA, 0 }, { "2", WS_CUT_VANILLA, 0 },
+        { "Vanilla", WS_CUT_VANILLA, 1 }, { "", WS_CUT_FILL, 1 }, { "1", WS_CUT_VANILLA, 1 },  // v3.70.1 P3: empty = Full Width
+        { "Wide", WS_CUT_FILL, 1 }, { "Black Bars", WS_CUT_FILL, 1 }, { "0", WS_CUT_FILL, 1 },  // v3.70.1 P3: Black Bars is gone
+        { "Full", WS_CUT_FILL, 0 }, { "Full Widths", WS_CUT_FILL, 0 }, { "Width", WS_CUT_FILL, 0 }, { "2", WS_CUT_FILL, 0 },
     };
     char what[128];
     int i, known;
@@ -62,8 +62,8 @@ static void TestWords(void)
         sprintf(what, "CutsceneView=\"%s\" reads %d (known %d)", k[i].s, v, known);
         CHECK(v == k[i].v && known == k[i].known, what);
     }
-    CHECK(WS_CUT_N == 3 && !strcmp(kWsCutIni[WS_CUT_FILL], "FullWidth") && !strcmp(kWsCutIni[WS_CUT_VANILLA], "Vanilla") &&
-          !strcmp(kWsCutIni[WS_CUT_WIDE], "Wide"), "the ini words: Wide / Vanilla / FullWidth");
+    CHECK(WS_CUT_N == 3 && !strcmp(kWsCutIni[WS_CUT_FILL], "FullWidth") && !strcmp(kWsCutIni[WS_CUT_VANILLA], "Zoom") &&
+          !strcmp(kWsCutIni[WS_CUT_ORIGINAL], "Original"), "the ini words: Original / Zoom / FullWidth (v3.70.1 P3)");
     for (i = 0; i < WS_CUT_N; ++i) CHECK(WsCutParse(kWsCutIni[i], &known) == i && known, "every written word reads back");
     CHECK(WsWinBarsParse("", &known) == 1 && known && WsWinBarsParse("Off", &known) == 1 && known &&
           WsWinBarsParse("game", &known) == 0 && known && WsWinBarsParse("1", &known) == 0 && known &&
@@ -201,7 +201,7 @@ static void TestFlash(void)
                 CHECK2(fabs(r[2] / 512.0f - r[3] / 448.0f) < 1e-5 && r[2] / 512.0f >= 0.999f && r[2] <= 512.0f * S + 1e-3f, what, r[2] / 512.0f, S);
                 sprintf(what, "%dx%d mode %d bars %d: centred across", w, h, mode, bars);
                 CHECK2(fabs(r[0] + 0.5f * r[2] - 256.0f) < 1e-3, what, r[0] + 0.5f * r[2], 256.0);
-                if (mode == WS_CUT_WIDE) {
+                if (0) {  // v3.70.1 P3: Black Bars (no crop) is gone; Original crops: the checks below
                     sprintf(what, "%dx%d Black Bars bars %d: k = S, centred down (the width filled)", w, h, bars);
                     CHECK2(!o.crop && fabs(r[2] / 512.0f - S) < 1e-5 && fabs(r[1] + 0.5f * r[3] - 224.0f) < 1e-3, what, r[2] / 512.0f, S);
                     continue;
@@ -288,7 +288,7 @@ static void TestFlashWide(void)
                     sprintf(what, "%dx%d mode %d bars %d %d/%d: v3.66's first rule refused only a zoom-1 crop at 32:9", w, h, mode, kBars[b][0], kBars[b][1], kBars[b][2]);
                     CHECK2(o.crop && o.zoom == 1.0f && G <= 0.5f && fabs(o.shift) >= 1.0f, what, o.shift, G);
                 }
-                if (mode == WS_CUT_WIDE) {
+                if (0) {  // v3.70.1 P3: Black Bars is gone
                     sprintf(what, "%dx%d Black Bars bars %d %d/%d: k = S, centred (unchanged)", w, h, kBars[b][0], kBars[b][1], kBars[b][2]);
                     CHECK2(!o.crop && fabs(r[2] / 512.0f - S) < 1e-5 && fabs(r[1] + 0.5f * r[3] - 224.0f) < 1e-3, what, r[2] / 512.0f, S);
                     continue;
@@ -339,7 +339,7 @@ static void TestRoute(void)
                     for (art = 0; art <= 1; ++art) {
                         const int ra = WsFlashRoute(kS[si], m, crop, ini, art);
                         sprintf(what, "route S %.3f mode %d crop %d ini %d art %d: ART only Black Bars outside a crop", kS[si], m, crop, ini, art);
-                        CHECK((ra == WS_FLASH_ART) == (art && m == WS_CUT_WIDE && !crop && kS[si] > 1.001f && ini), what);
+                        CHECK((ra == WS_FLASH_ART) == (art && m == WS_CUT_ORIGINAL && !crop && kS[si] > 1.001f && ini), what);
                     }
                 }
     CHECK(WsFlashRoute(1.7777778f, -1, 1, 1, 0) == WS_FLASH_STOCK && WsFlashRoute(1.7777778f, WS_CUT_N, 1, 1, 0) == WS_FLASH_STOCK &&
@@ -358,7 +358,7 @@ static void TestWinStory(void)
                     for (look = 0; look <= 1; ++look)
                         for (off = 0; off <= 1; ++off) {
                             const int got = WsWinStoryBarsOff(win, story, kShape[si], m, look, off);
-                            const int want = win && story && kShape[si] < 0.999f && m != WS_CUT_WIDE && look && off;
+                            const int want = win && story && kShape[si] < 0.999f && m != WS_CUT_ORIGINAL && look && off;  // v3.70.1 P3: Original keeps the bars
                             sprintf(what, "window %d story %d G %.3f mode %d look %d barsOff %d: %d", win, story, kShape[si], m, look, off, got);
                             CHECK(got == want, what);
                         }
@@ -379,13 +379,13 @@ static void TestHole(void)
                         for (off = 0; off <= 1; ++off) {
                             const float g = si == 0 ? 1.0f : (4.0f / 3.0f) * (si == 1 ? 9.0f / 16 : si == 2 ? 9.0f / 21 : 9.0f / 32);
                             const int got = WsHoleBarsOff(flag, story, track, g, m, off);
-                            const int want = flag && !story && !track && g < 0.999f && m != WS_CUT_WIDE && off;
+                            const int want = flag && !story && !track && g < 0.999f && m != WS_CUT_ORIGINAL && off;  // v3.70.1 P3
                             char what[160];
                             sprintf(what, "hole shape %.3f mode %d flag %d story %d track %d barsOff %d: %d", g, m, flag, story, track, off, got);
                             CHECK(got == want, what);
                         }
     CHECK(WsHoleBarsOff(1, 0, 0, 0.75f, WS_CUT_VANILLA, 1), "hole: 16:9 No Bars drops the bars");
-    CHECK(!WsHoleBarsOff(1, 0, 0, 0.75f, WS_CUT_WIDE, 1), "hole: Black Bars keeps the bars");
+    CHECK(!WsHoleBarsOff(1, 0, 0, 0.75f, WS_CUT_ORIGINAL, 1), "hole: Original keeps the bars (v3.70.1 P3; was Black Bars)");
     CHECK(!WsHoleBarsOff(1, 0, 0, 1.0f, WS_CUT_VANILLA, 1), "hole: 4:3 keeps the bars");
     CHECK(!WsHoleBarsOff(1, 1, 0, 0.75f, WS_CUT_VANILLA, 1), "hole: the window story look is WsWinStoryBarsOff's");
     CHECK(!WsHoleBarsOff(1, 0, 0, 0.75f, -1, 1) && !WsHoleBarsOff(1, 0, 0, 0.0f, WS_CUT_VANILLA, 1), "hole: a bad mode or shape keeps the bars");

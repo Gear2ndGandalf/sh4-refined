@@ -38,10 +38,10 @@ int main(void)
     CHECK(MvParse("Pillarbox", &known) == MV_PILLAR && known, "Pillarbox (the older word)");
     CHECK(MvParse("zoom", &known) == MV_ZOOM && known, "zoom (any case)");
     CHECK(MvParse("FILL", &known) == MV_FILL && known, "FILL (the older word)");
-    CHECK(MvParse("", &known) == MV_ZOOM && known, "empty = the default Zoom");
+    CHECK(MvParse("", &known) == MV_FILL && known, "empty = the default Full Width (v3.70.1 P3; was Zoom)");
     CHECK(MvParse("0", &known) == MV_PILLAR && MvParse("1", &known) == MV_ZOOM && MvParse("2", &known) == MV_FILL, "digits");
-    CHECK(MvParse("Wide", &known) == MV_ZOOM && !known, "an unknown word = Zoom, known 0");
-    CHECK(MvParse(NULL, &known) == MV_ZOOM && known, "NULL");
+    CHECK(MvParse("Wide", &known) == MV_FILL && !known, "an unknown word = Full Width, known 0 (v3.70.1 P3)");
+    CHECK(MvParse(NULL, &known) == MV_FILL && known, "NULL (v3.70.1 P3: Full Width)");
     for (m = 0; m < MV_N; ++m) CHECK(MvParse(MvIni(m), &known) == m && known, "MvIni round trip");
     // scale per shape x mode
     for (i = 0; i < 5; ++i) {

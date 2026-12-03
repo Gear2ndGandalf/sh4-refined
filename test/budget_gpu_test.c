@@ -4,8 +4,8 @@
 #include "../src/budget_gpu_sim.h"
 static int g_fail, g_n;
 #define CHECK(c, ...) do { ++g_n; if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
-#define U_ALL (1u | 1u << BGG_WHOLE | 1u << BGG_FAR | 1u << BGG_OFF | 1u << BGG_LENS)
-#define U_DOF (1u | 1u << BGG_WHOLE | 1u << BGG_FAR | 1u << BGG_OFF)  // depth of field draws, no lens
+#define U_ALL (1u | 1u << BGG_HALF | 1u << BGG_FAR | 1u << BGG_OFF | 1u << BGG_LENS)
+#define U_DOF (1u | 1u << BGG_HALF | 1u << BGG_FAR | 1u << BGG_OFF)  // depth of field draws, no lens
 #define U_LENS (1u | 1u << BGG_LENS)                                    // an Otherworld room with depth of field off: only the lens draws
 
 // a 180 fps scene: frameMs per level (the frames get shorter as levels are taken); runs `secs`, feeds need from the first second
@@ -108,7 +108,7 @@ static void TestLensOrder(void)
         g.level = k;
         CHECK(GpuGovExhausted(&g, 1u, 1), "level %d: nothing useful above bit 0: exhausted", k);
     }
-    g.level = BGG_WHOLE;
+    g.level = BGG_HALF;
     CHECK(!GpuGovExhausted(&g, U_LENS, 1) && GpuGovNext(&g, U_LENS) == BGG_LENS && GpuGovNext(&g, U_DOF) == BGG_FAR, "the next useful level above the current");
     g.level = BGG_LENS;
     CHECK(GpuGovExhausted(&g, U_ALL, 1) && GpuGovNext(&g, U_ALL) == 0, "the deepest level: exhausted, no next");

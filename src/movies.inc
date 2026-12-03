@@ -38,7 +38,7 @@ static void MvReadIni(void)
     GetPrivateProfileStringA("Window", "Movies", "", buf, sizeof buf, g_iniPath);
     g_mvMode = MvParse(buf, &known);
     g_mvSnap = g_mvMode;
-    if (!known) Log("movies: [Window] Movies=%s is not Original, Zoom or FullWidth (nor the older Pillarbox / Fill): Zoom", buf);
+    if (!known) Log("movies: [Window] Movies=%s is not Original, Zoom or FullWidth (nor the older Pillarbox / Fill): FullWidth", buf);  // v3.70.1 P3: the default
 }
 static void MvSet(int mode, const char *from)
 {
@@ -58,7 +58,7 @@ static int __cdecl MvRowIn(BYTE *cfg, int count)
     int v;
     (void)cfg;
     (void)count;
-    if (!g_mvOk) {
+    if (!g_mvOk || WsNarrowNow()) {  // v3.70.1 P3: + grey at 4:3 (widescreen.inc)
         ((Fn1)0x56CC40)(0x9C44);  // the buzzer: nothing to change
         return 0;
     }
@@ -77,7 +77,7 @@ static void MvDiscard(void)                                                    /
 }
 static int __cdecl MvRowDesc(void)  // one id, its text rewritten per value (the Options draws one description at a time)
 {
-    Encode(g_txtMv[MVM_D], sizeof g_txtMv[0], !g_mvOk ? OLW_NA_GAME : g_mvMode == MV_PILLAR ? OLW_WIDESCREEN_MOVIES_VD_ORIGINAL :
+    Encode(g_txtMv[MVM_D], sizeof g_txtMv[0], !g_mvOk ? OLW_NA_GAME : WsNarrowNow() ? OLW_WIDESCREEN_GREY_43 : g_mvMode == MV_PILLAR ? OLW_WIDESCREEN_MOVIES_VD_ORIGINAL :
            g_mvMode == MV_FILL ? OLW_WIDESCREEN_MOVIES_VD_FULL_WIDTH : OLW_WIDESCREEN_MOVIES_VD_ZOOM);
     return MV_ID0 + MVM_D;
 }

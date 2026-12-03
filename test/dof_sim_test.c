@@ -225,8 +225,11 @@ static void TestPlan(void)
         DofMakePlan(1000.0f, p22, p32, DOFS_ULTRA, &pl);
         CHECK(pl.n == 20 && pl.maxLevel == 3 && pl.levels == 14u, "Ultra (v3.58's High): 12 + 8 slices, all three levels");
     }
-    {   // a far focus: slices past the far plane are dropped, near ones remain
+    {   // a far focus: slices past the far plane are dropped, near ones remain (v3.70.1 DF3701: these counts are v3.70's rule,
+        // DofDeepFocus=0; the far-focus rule's own: TestDeep)
         DofPlanT pl;
+        const int deepWas = g_dofDeep;
+        g_dofDeep = 0;
         DofMakePlan(20000.0f, p22, p32, DOFS_ULTRA, &pl);
         for (sd = 0; sd < DOF_SIDES; ++sd)
             for (i = 0; i < pl.side[sd].n; ++i) CHECK(pl.side[sd].s[i].w < kF, "no slice past the far plane");
@@ -237,6 +240,7 @@ static void TestPlan(void)
               pl.side[1].n);
         DofMakePlan(20000.0f, p22, p32, DOFS_LOW, &pl);
         CHECK(pl.side[DOF_FAR].n == 1 && pl.side[DOF_NEAR].n == 4, "F 20000 Low: 1 far + 4 near");
+        g_dofDeep = deepWas;
     }
     {
         DofPlanT pl;
@@ -986,6 +990,143 @@ static void TestFormats(void)
     CHECK(!strcmp(DofFmtName(75), "D24S8") && !strcmp(DofFmtName(22), "X8R8G8B8") && !strcmp(DofFmtName(12345), "?"), "names");
 }
 
+// v3.70.1 DF3701 (the Wall Boss room, stage 0x0B room 7, F ~ 2202): a focus farther than DOF_F_DEEP widens the sharp band on
+// both sides and spreads its steps; at or under it every slice is v3.70's, bit for bit; DofDeepFocus=0 is v3.70's everywhere
+static float LegacyW(float F, int s, int sd, int c) { return F * DofGridR(kDofRamp[s][sd].g[c - 1]); }  // v3.70's DofSliceW
+static void TestDeep(void)
+{
+    static const float kTab[] = { 400.0f, 1000.0f, 2200.0f, 3000.0f };
+    const float p22 = P22(), p32 = P32();
+    int s, sd, c, k, bad = 0, badPlan = 0, badBand = 0;
+    CHECK(g_dofDeep == 1, "the far-focus rule is on by default");
+    for (k = 0; k <= 2000; ++k) {  // F 50 .. 1500 (the normal third-person and Shoulder range 150 .. 1500 inside it): v3.70's
+        const float F = k == 2000 ? DOF_F_DEEP : 50.0f * powf(DOF_F_DEEP / 50.0f, (float)k / 2000.0f);
+        DofPlanT a, b;
+        DofSliceList la, lb;
+        for (s = 0; s < DOFS_N; ++s) {
+            for (sd = 0; sd < DOF_SIDES; ++sd)
+                for (c = 1; c <= DofRampN(s, sd); ++c)
+                    if (DofSliceW(F, s, sd, c) != LegacyW(F, s, sd, c)) ++bad;
+            DofMakePlan(F, p22, p32, s, &a);
+            g_dofDeep = 0, DofMakePlan(F, p22, p32, s, &b), g_dofDeep = 1;
+            if (memcmp(&a, &b, sizeof a)) ++badPlan;
+        }
+        DofMakeBandList(F, p22, p32, &la);
+        g_dofDeep = 0, DofMakeBandList(F, p22, p32, &lb), g_dofDeep = 1;
+        if (memcmp(&la, &lb, sizeof la)) ++badBand;
+    }
+    CHECK(!bad && !badPlan && !badBand, "F <= %.0f: every slice, plan and depth map bit-identical to v3.70 (%d %d %d misses)", DOF_F_DEEP, bad,
+          badPlan, badBand);
+    CHECK(DofDeepK(DOF_F_DEEP) == 1.0f && DofDeepS(DOF_F_DEEP) == 1.0f && DofDeepK(0.0f) == 1.0f && DofDeepK(-5.0f) == 1.0f, "k = s = 1 up to it");
+    bad = 0;
+    for (k = 0; k <= 400; ++k) {  // DofDeepFocus=0: v3.70's at every focus
+        const float F = 50.0f * powf(20000.0f / 50.0f, (float)k / 400.0f);
+        g_dofDeep = 0;
+        for (s = 0; s < DOFS_N; ++s)
+            for (sd = 0; sd < DOF_SIDES; ++sd)
+                for (c = 1; c <= DofRampN(s, sd); ++c)
+                    if (DofSliceW(F, s, sd, c) != LegacyW(F, s, sd, c)) ++bad;
+        g_dofDeep = 1;
+    }
+    CHECK(!bad, "DofDeepFocus=0: v3.70's rule at every focus (%d misses)", bad);
+    bad = 0;
+    for (k = 1; k <= 400; ++k) {  // F over DOF_F_DEEP: wider on both sides, the steps spread, every slice still outwards
+        const float F = DOF_F_DEEP * powf(20000.0f / DOF_F_DEEP, (float)k / 400.0f);
+        for (s = 0; s < DOFS_N; ++s)
+            for (sd = 0; sd < DOF_SIDES; ++sd) {
+                const int N = DofRampN(s, sd);
+                for (c = 1; c <= N; ++c) {
+                    const float w = DofSliceW(F, s, sd, c), w0 = LegacyW(F, s, sd, c);
+                    if (sd == DOF_FAR ? !(w > w0 && w > F) : !(w < w0 && w < F && w > 0.0f)) ++bad;
+                    if (c > 1 && (sd == DOF_FAR ? !(w > DofSliceW(F, s, sd, c - 1)) : !(w < DofSliceW(F, s, sd, c - 1)))) ++bad;
+                }
+                {   // the ramp's spread (its last slice over its first) is wider than v3.70's
+                    const float r = DofSliceW(F, s, sd, N) / DofSliceW(F, s, sd, 1), r0 = LegacyW(F, s, sd, N) / LegacyW(F, s, sd, 1);
+                    if (sd == DOF_FAR ? !(r > r0) : !(r < r0)) ++bad;
+                }
+            }
+    }
+    CHECK(!bad, "F > %.0f: the sharp band wider on both sides, its steps spread, still outwards (%d misses)", DOF_F_DEEP, bad);
+    {   // continuous at DOF_F_DEEP (no jump as the focus crosses it)
+        const float a = DofSliceW(DOF_F_DEEP, DOFS_MEDIUM, DOF_FAR, 1), b = DofSliceW(DOF_F_DEEP * 1.001f, DOFS_MEDIUM, DOF_FAR, 1);
+        const float c0 = DofSliceW(DOF_F_DEEP, DOFS_HIGH, DOF_NEAR, 7), c1 = DofSliceW(DOF_F_DEEP * 1.001f, DOFS_HIGH, DOF_NEAR, 7);
+        CHECK(fabsf(b / a - 1.0f) < 0.005f && fabsf(c1 / c0 - 1.0f) < 0.005f, "continuous at %.0f (%.4f %.4f)", DOF_F_DEEP, b / a, c1 / c0);
+    }
+    {   // the Wall Boss room (F 2202): R3's target (Medium's far blur from about 2.5 F, was 1.59 F); the near room sharp from about a
+        // third of F (was 0.56 F); the four steps of a ramp over a depth ratio of 1.37 (was 1.30)
+        const float F = 2202.0f;
+        const float fa = DofSliceW(F, DOFS_MEDIUM, DOF_FAR, 1) / F, ne = DofSliceW(F, DOFS_MEDIUM, DOF_NEAR, 1) / F;
+        const float sp = DofSliceW(F, DOFS_MEDIUM, DOF_FAR, 4) / DofSliceW(F, DOFS_MEDIUM, DOF_FAR, 1);
+        CHECK(fa > 2.45f && fa < 2.75f && ne > 0.30f && ne < 0.37f && sp > 1.35f && sp < 1.40f, "Wall Boss Medium: far %.2f F, near %.2f F, spread %.3f",
+              fa, ne, sp);
+        for (s = 0; s < DOFS_N; ++s)
+            CHECK(DofSliceW(F, s, DOF_NEAR, 1) < 0.7f * LegacyW(F, s, DOF_NEAR, 1) && DofSliceW(F, s, DOF_FAR, 1) > 1.5f * LegacyW(F, s, DOF_FAR, 1),
+                  "Wall Boss %s: both band edges moved well out", kDofStrName[s]);
+    }
+    {   // F 20000 (DOF_F_MAX): the far side past the far plane (a far focus: the distance stays sharp), the near side still drawn
+        DofPlanT pl;
+        for (s = 0; s < DOFS_N; ++s) {
+            CHECK(DofMakePlan(20000.0f, p22, p32, s, &pl) && pl.side[DOF_FAR].n == 0 && pl.side[DOF_NEAR].n == DofRampN(s, DOF_NEAR),
+                  "F 20000 %s: no far slice, every near one (%d + %d)", kDofStrName[s], pl.side[DOF_FAR].n, pl.side[DOF_NEAR].n);
+            for (c = 0; c < pl.side[DOF_NEAR].n; ++c) CHECK(pl.side[DOF_NEAR].s[c].w > 4.0f * kN, "the near slices stay off the near plane");
+        }
+        CHECK(DofDeepS(20000.0f) == DOF_DEEP_SMAX, "the spread is capped");
+    }
+    printf("  far-focus band (sharp from .. to = the first near / far slice; full ramp to = the last ones), v3.70 -> v3.70.1:\n");
+    for (k = 0; k < 4; ++k)
+        for (s = 0; s < DOFS_N; ++s) {
+            const float F = kTab[k];
+            const int nN = DofRampN(s, DOF_NEAR), nF = DofRampN(s, DOF_FAR);
+            printf("    F %5.0f %-6s sharp %5.0f .. %6.0f -> %5.0f .. %6.0f; ramps %5.0f .. %6.0f -> %5.0f .. %6.0f\n", F, kDofStrName[s],
+                   LegacyW(F, s, DOF_NEAR, 1), LegacyW(F, s, DOF_FAR, 1), DofSliceW(F, s, DOF_NEAR, 1), DofSliceW(F, s, DOF_FAR, 1),
+                   LegacyW(F, s, DOF_NEAR, nN), LegacyW(F, s, DOF_FAR, nF), DofSliceW(F, s, DOF_NEAR, nN), DofSliceW(F, s, DOF_FAR, nF));
+        }
+}
+// v3.70.1 DF3701: the GPU ladder's level 1 (BGG_HALF): every other quarter step, still blended: the same first blur at the
+// same depth, the same deepest blur, no step over half a level, fewer draws than the full plan
+static int CodeQ(const DofSideT *t, int s, int sd, float zs) { return DofCodeQ(s, sd, DofEmulateCode(t, sd, zs)); }
+static void TestHalf(void)
+{
+    static const float kFoc[] = { 300.0f, 1000.0f, 2202.0f, 6000.0f };
+    const float p22 = P22(), p32 = P32();
+    int s, f, sd, k;
+    for (s = 0; s < DOFS_N; ++s)
+        for (f = 0; f < 4; ++f)
+            for (k = 0; k < 2; ++k) {  // the full plan; a close player's (the far side only)
+                DofPlanT full, half;
+                int bad = 0, i, comp = 0, compH = 0, compW = 0, n, nH, nW;
+                const float F = kFoc[f];
+                DofMakePlan(F, p22, p32, s, &full);
+                if (k) DofPlanFarOnly(&full, s);
+                half = full;
+                CHECK(DofPlanHalf(&half, s) == (full.n > 0), "a plan stays a plan");
+                for (sd = 0; sd < DOF_SIDES; ++sd) {
+                    const DofSideT *a = &full.side[sd], *b = &half.side[sd];
+                    int prevQ = 0;
+                    if (!a->n) { CHECK(!b->n && b->codes == 1u, "an empty side stays empty"); continue; }
+                    CHECK(b->n >= (a->n + 1) / 2 && b->n <= a->n / 2 + 1 && b->s[0].code == a->s[0].code && b->s[0].w == a->s[0].w &&
+                          b->s[b->n - 1].code == a->s[a->n - 1].code && b->maxQ == a->maxQ,
+                          "%s F %.0f %s: the first and the deepest step kept (%d of %d)", kDofStrName[s], F, kDofSideName[sd], b->n, a->n);
+                    for (i = 0; i <= 600; ++i) {  // along the depth, outwards from the focus
+                        const float w = sd == DOF_FAR ? F * powf(2.0f, (float)i / 100.0f) : F * powf(2.0f, -(float)i / 150.0f);
+                        const float zs = w >= kF ? 0.0f : w <= kN ? 1.0f : p22 + p32 / w;
+                        const int qa = CodeQ(a, s, sd, zs), qb = CodeQ(b, s, sd, zs);
+                        if (qb > qa || qa - qb > 1 || qb < prevQ || qb - prevQ > 2) ++bad;
+                        prevQ = qb;
+                    }
+                    CHECK(!bad, "%s F %.0f %s%s: within a quarter of the full blur, steps of at most a half level (%d misses)", kDofStrName[s], F,
+                          kDofSideName[sd], k ? " (far only)" : "", bad);
+                }
+                n = DofFrameDraws(&full, s, 1, &comp);
+                nH = DofFrameDraws(&half, s, 1, &compH);
+                nW = DofFrameDraws(&full, s, 0, &compW);  // v3.69's level 1: whole levels (hard edges)
+                if (full.n > 2) CHECK(nH < n, "%s F %.0f: fewer draws (%d < %d)", kDofStrName[s], F, nH, n);
+                if (f == 1 && !k)
+                    printf("  GPU ladder level 1 %s (F 1000): full %d draws (%d slices + %d composite), half steps %d (%d + %d), v3.69's whole "
+                           "levels %d (%d + %d)\n", kDofStrName[s], n, full.n, comp, nH, half.n, compH, nW, full.n, compW);
+            }
+}
+
 int main(void)
 {
     TestParse();
@@ -1009,6 +1150,13 @@ int main(void)
     TestReadCheck();  // v3.61 DF361
     TestFpCut();      // v3.61 DF361
     TestFormats();    // v3.61 DF361
+    TestDeep();       // v3.70.1 DF3701
+    TestHalf();       // v3.70.1 DF3701
+    g_dofDeep = 0;    // v3.70.1 DF3701: the plan, band and close tests again with DofDeepFocus=0 (v3.70's rule)
+    TestPlan();
+    TestBand();
+    TestClose();
+    g_dofDeep = 1;
     printf("dof_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

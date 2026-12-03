@@ -16,7 +16,7 @@
 #define SH4_MOVIE_SIM_H
 
 enum { MV_PILLAR = 0, MV_ZOOM = 1, MV_FILL = 2, MV_N = 3 };
-#define MV_DEFAULT MV_ZOOM
+#define MV_DEFAULT MV_FILL  // v3.70.1 P3: Full Width for new installs and an ini without the key (was MV_ZOOM; a stored value is kept)
 // fix 2: the active (picture) rows of each movie file: [top, bottom) of the 480 rows, measured with ffmpeg cropdetect (limit 40) on the
 // 640x480 movie\m_NN.pac files; the union of the full-width samples. m_00 (the title movie) is never scaled. m_06 is a very dark film:
 // its samples never reach full width, the top rows it shows (58) are inside the family's 54, so the m_02 .. m_05 rows are used.

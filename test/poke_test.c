@@ -294,7 +294,21 @@ static void TestProbe(void)
     CHECK(TpkProbeScore(0, TP_FMT_DXT1, 8192, 8, 1, 1, 1) == 0);
     CHECK(drawnSmall > big);  // drawn in the last second first
     CHECK(newer > big);  // same area: the newer
-    CHECK(TpkProbeScore(0, TP_FMT_DXT1, 2048, 1024, 1, 0, 1) > newer);  // the larger
+    CHECK(TpkProbeScore(0, TP_FMT_DXT1, 2048, 1024, 1, 0, 1) < newer);  // v3.70.1: undrawn: the smaller first
+    {   // v3.70.1 P4: the pick order (a drawn 256 .. 1024 texture, else the smallest drawn, else the smallest of the rest)
+        const unsigned __int64 d512 = TpkProbeScore(0, TP_FMT_DXT1, 512, 512, 10, 1, 1), d1024 = TpkProbeScore(0, TP_FMT_DXT1, 1024, 512, 1, 1, 2),
+                               d256 = TpkProbeScore(0, TP_FMT_DXT5, 256, 256, 9, 1, 9), d4096 = TpkProbeScore(0, TP_FMT_DXT3, 4096, 4096, 13, 1, 9),
+                               d64 = TpkProbeScore(0, TP_FMT_DXT1, 64, 64, 1, 1, 1), d2048 = TpkProbeScore(0, TP_FMT_DXT1, 2048, 2048, 1, 1, 1),
+                               u4096 = TpkProbeScore(0, TP_FMT_DXT3, 4096, 4096, 13, 0, 9), u128 = TpkProbeScore(0, TP_FMT_DXT1, 128, 128, 1, 0, 1),
+                               u512 = TpkProbeScore(0, TP_FMT_DXT1, 512, 512, 1, 0, 1);
+        CHECK(d1024 > d512 && d512 > d256);  // in the band: the larger first
+        CHECK(TpkProbeScore(0, TP_FMT_DXT1, 512, 512, 1, 1, 7) > d512);  // same size: the newer
+        CHECK(d256 > d64 && d256 > d2048 && d256 > d4096);  // a band texture beats a tiny or a big drawn one
+        CHECK(d64 > d2048 && d2048 > d4096);  // outside the band: the smallest drawn first
+        CHECK(d4096 > u512 && d4096 > u128 && d64 > u128);  // any drawn beats any undrawn
+        CHECK(u128 > u512 && u512 > u4096);  // undrawn: the smallest first; 4096 x 4096 last
+        CHECK(u4096 != 0 && TpkProbeScore(0, TP_FMT_DXT1, 8192, 8, 1, 1, 1) == 0);  // still eligible, only last
+    }
 }
 
 // poke_test.exe <dir>: the files Test Live Preview.ps1 -SelfTest -FixtureDir <dir> wrote (its own DDS writer and request.ini)

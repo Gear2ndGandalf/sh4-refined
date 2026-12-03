@@ -39,6 +39,12 @@
 #define MW_SIDES_BLACK 0
 #define MW_SIDES_AMBIENT 1
 #define MW_SIDES_WIDEART 2  // v3.63 WA363
+// v3.70.1 P3 (staging/options_layout/v3701/WIDESCREEN_WORDS.md "Menus"; the user, 2026-12-03): Full Width, the new value
+// and the new default ("fullwidth", "full width", "full", "3"; a new install, a missing key or an unknown word): the
+// title / Options / Button Config backdrop (the wobbling grid, pure art: the rows and text are drawn on their own)
+// enlarged to the full width, top and bottom cut (MwFullScale); every other picture keeps Wide Art (MwSidesArt): its
+// text, list, labels or map are part of what it shows. A stored value is kept (no one-time move).
+#define MW_SIDES_FULLWIDTH 3
 static int MwSidesParse(const char *s, int *known)
 {
     int i;
@@ -49,14 +55,20 @@ static int MwSidesParse(const char *s, int *known)
     for (i = 0; i < 15 && s[i] && s[i] != ' ' && s[i] != '\t' && s[i] != ';'; ++i)
         b[i] = (char)(s[i] >= 'A' && s[i] <= 'Z' ? s[i] + 32 : s[i]);
     b[i] = 0;
-    if (!b[0]) return MW_SIDES_WIDEART;  // missing: the default (IniStr appends it) (v3.63 WA363: Wide Art; WS363: Black)
+    if (!b[0]) return MW_SIDES_FULLWIDTH;  // missing: the default (IniStr appends it) (v3.63 WA363: Wide Art; WS363: Black; v3.70.1 P3: Full Width)
     if (!strcmp(b, "ambient") || !strcmp(b, "1")) return MW_SIDES_AMBIENT;
     if (!strcmp(b, "black") || !strcmp(b, "0")) return MW_SIDES_BLACK;
     if (!strcmp(b, "wideart") || !strcmp(b, "wide") || !strcmp(b, "2")) return MW_SIDES_WIDEART;  // v3.63 WA363
+    if (!strcmp(b, "fullwidth") || !strcmp(b, "full") || !strcmp(b, "3")) return MW_SIDES_FULLWIDTH;  // v3.70.1 P3 ("Full Width": its first word)
     *known = 0;
-    return MW_SIDES_WIDEART;  // v3.63 WA363: the default (WS363: Black; v3.62: Ambient)
+    return MW_SIDES_FULLWIDTH;  // v3.63 WA363: the default (WS363: Black; v3.62: Ambient)  // v3.70.1 P3: Full Width
 }
-static const char *const kMwSidesIni[3] = { "Black", "Ambient", "WideArt" };  // v3.63 WA363: + WideArt
+static const char *const kMwSidesIni[4] = { "Black", "Ambient", "WideArt", "FullWidth" };  // v3.63 WA363: + WideArt  // v3.70.1 P3: + FullWidth
+// v3.70.1 P3: the Menus row's order Wide Art (0) / Black (1) / Full Width (2); the hidden Ambient shows as Black
+static int MwSidesRowOf(int sides) { return sides == MW_SIDES_WIDEART ? 0 : sides == MW_SIDES_FULLWIDTH ? 2 : 1; }
+static int MwSidesOfRow(int row) { return row == 0 ? MW_SIDES_WIDEART : row == 2 ? MW_SIDES_FULLWIDTH : MW_SIDES_BLACK; }
+// v3.70.1 P3: 1 = a picture's Wide Art is wanted (Wide Art; Full Width for every picture it does not enlarge)
+static int MwSidesArt(int sides) { return sides == MW_SIDES_WIDEART || sides == MW_SIDES_FULLWIDTH; }
 
 // [Window] MenuBackdrop (hidden): the title / Options / Button Config backdrop. Sides (default): 4:3 with MenuSides' sides;
 // Stretch: v3.61's full-width stretch. 1 / 0 read too. Unknown -> Sides.
@@ -231,6 +243,37 @@ static int MwSidesMigrateTo(int menu) { return menu ? MW_SIDES_WIDEART : MW_SIDE
 // v3.64 WS364 (USER_FEEDBACK_v3633 issue 1): black strips drawn beside the backdrop (MenuSides Black, or WideArt for a
 // picture without its art) arm the 4:3 clip for the rest of the frame, as Wide Art does, so the Options page slide does
 // not show over them. Ambient (v3.62's hidden look) stays as it was: no clip.
-static int MwSidesClipArms(int sides) { return sides == MW_SIDES_BLACK || sides == MW_SIDES_WIDEART; }
+static int MwSidesClipArms(int sides) { return sides == MW_SIDES_BLACK || MwSidesArt(sides); }  // v3.70.1 P3: + Full Width's fallback (Wide Art)
+
+// ---------------------------------------------------------------- v3.70.1 P3: Menus Full Width (the backdrop enlarged)
+// The grid's batch is drawn with Menus43's interface set (the canvas 4:3 in the middle: a unit x lands at native
+// cx + (x - cx) / s). Full Width scales every vertex about the canvas centre (cx, cy) by k = s x (the canvas width /
+// the picture's width, at least 1): the picture's width then spans the screen's (cx -+ hw native) and its height
+// k / s times the canvas height, the top and bottom cut by the screen. One k for x and y: no stretch. Refused (0: the
+// caller falls back to Wide Art) for 4:3, a bad squeeze, or a picture that is not a centred full-canvas backdrop: its
+// width under MW_FULL_MIN_W of the canvas, its centre more than MW_FULL_OFF canvas units off (cx, cy), or k > MW_FULL_MAXK.
+#define MW_FULL_MIN_W 0.90f   // the picture covers at least this share of the canvas width
+#define MW_FULL_OFF 16.0f     // canvas units its centre may lie off the canvas centre (the grid's wobble)
+#define MW_FULL_MAXK 6.0f     // k at most (32:9 is s = 2.37)
+static int MwFullScale(float cx, float cy, float hw, float s, const MwExtent *e, float *k)
+{
+    float w, mx, my;
+    if (!e || !k || !(s > 1.001f) || !(s < 16.0f) || !(hw > 0.0f && hw < 1.0e5f) || !(cy > -1.0e5f && cy < 1.0e5f)) return 0;
+    w = e->x1 - e->x0;
+    if (!(w >= MW_FULL_MIN_W * 2.0f * hw) || !(w < 1.0e5f) || !(e->y1 - e->y0 > 0.0f)) return 0;  // (NaN too)
+    mx = 0.5f * (e->x0 + e->x1) - cx;
+    my = 0.5f * (e->y0 + e->y1) - cy;
+    if (mx > MW_FULL_OFF || mx < -MW_FULL_OFF || my > MW_FULL_OFF || my < -MW_FULL_OFF) return 0;
+    *k = s * (w < 2.0f * hw ? 2.0f * hw / w : 1.0f);
+    return *k <= MW_FULL_MAXK;
+}
+// One vertex (x, y) of the batch scaled about (cx, cy) by k
+static void MwFullVertex(float cx, float cy, float k, float *x, float *y)
+{
+    *x = cx + (*x - cx) * k;
+    *y = cy + (*y - cy) * k;
+}
+// The canvas's vertical centre of a batch space (space 0: the 512 x 448 sprite canvas, 224; space 1: 640 x 480, 240)
+static float MwCanvasCy(int space) { return space == 1 ? 240.0f : 224.0f; }
 
 #endif

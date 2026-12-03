@@ -933,7 +933,7 @@ static WartArt *WartFind(const BYTE *hdr, const BYTE *rec, int sel, const void *
 // ---------------------------------------------------------------- drawing
 static int WartWanted(void)
 {
-    return g_mwSides == MW_SIDES_WIDEART && !g_mwDead && g_menuPillars && g_haveConsts && g_scale2d > 1.001f;
+    return MwSidesArt(g_mwSides) && !g_mwDead && g_menuPillars && g_haveConsts && g_scale2d > 1.001f;  // v3.70.1 P3: + Full Width's pictures that keep Wide Art
 }
 
 static void WartFault(DWORD site)
@@ -1170,6 +1170,7 @@ static int WartPillarSprite(void *obj, int type, DWORD site, int *r)
 {
     WartSprPrep p;
     const int art = WartSpritePrep(obj, type, site, &p);
+    MwFullFallback(site, MwFullWhy(site));  // v3.70.1 P3: Menus Full Width keeps Wide Art for this picture (once per picture)
     if (art && p.a->seeThrough) {
         if (WartFirst(site | 0x20000000u, p.a->m.key))
             Log("menus wide: %s (from %08lX) at %dx%d: Wide Art %016I64x (%s) has see-through sides: no black under them (the "
@@ -1219,6 +1220,20 @@ static void WartBlackArm(DWORD site)
         else
             Log("menus wide: black sides beside %s (from %08lX) at %dx%d: no 4:3 clip ([Window] BlackSidesClip=0): a page "
                 "slide shows over them", MwWhat(site), site, *(int *)0x5D524C, *(int *)0x5D5250);
+    }
+}
+// v3.70.1 P3: Menus Full Width drew the enlarged backdrop (menuwide.inc MwGridFullPost): the same 4:3 clip for the rest of
+// the frame (the page slide cut at the 4:3 box, as beside Wide Art; [Window] BlackSidesClip=0 turns it off too)
+static void WartFullArm(DWORD site)
+{
+    static int s_logged;
+    g_mwBlackFrame = g_wartFrame;
+    if (!s_logged) {
+        s_logged = 1;
+        Log("menus wide: Menus Full Width: after %s (from %08lX) at %dx%d: %s", MwWhat(site), site, *(int *)0x5D524C,
+            *(int *)0x5D5250, !g_mwBlackClipIni ? "no 4:3 clip ([Window] BlackSidesClip=0): a page slide shows over the backdrop"
+            : g_wartClipDead ? "the device refused the clip planes: a page slide shows over the backdrop"
+            : "the 4:3 clip is on for the rest of each such frame (a page slide is cut at the 4:3 box)");
     }
 }
 static int WartClipOn(void)  // 1 = on (WartClipOff restores the device's state)

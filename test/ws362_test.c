@@ -48,10 +48,10 @@ static void TestParse(void)
 {
     int known;
     CHECK(WsCutParse("No Bars", &known) == WS_CUT_VANILLA && known, "CutsceneView: No Bars reads as Vanilla");
-    CHECK(WsCutParse(" black bars ", &known) == WS_CUT_WIDE && known, "CutsceneView: Black Bars reads as Wide");
-    CHECK(WsCutParse("Vanilla Frame", &known) == WS_CUT_VANILLA && known && WsCutParse("Wide + Bars", &known) == WS_CUT_WIDE && known,
+    CHECK(WsCutParse(" black bars ", &known) == WS_CUT_FILL && known, "CutsceneView: Black Bars reads as Full Width (v3.70.1 P3)");
+    CHECK(WsCutParse("Vanilla Frame", &known) == WS_CUT_VANILLA && known && WsCutParse("Wide + Bars", &known) == WS_CUT_FILL && known,
           "CutsceneView: v3.61's screen words still read");
-    CHECK(!strcmp(kWsCutIni[WS_CUT_VANILLA], "Vanilla") && !strcmp(kWsCutIni[WS_CUT_WIDE], "Wide"), "CutsceneView: the ini words stay");
+    CHECK(!strcmp(kWsCutIni[WS_CUT_VANILLA], "Zoom") && !strcmp(kWsCutIni[WS_CUT_ORIGINAL], "Original"), "CutsceneView: the v3.70.1 ini words");
     CHECK(WsSidesParse("", &known) == WS_SIDES_BLACK && known, "CutsceneSides: empty = Black (v3.63 WS363: was Ambient)");
     CHECK(WsSidesParse("Ambient", &known) == WS_SIDES_AMBIENT && known && WsSidesParse("ambient\r\n", &known) == WS_SIDES_AMBIENT && known,
           "CutsceneSides: Ambient");

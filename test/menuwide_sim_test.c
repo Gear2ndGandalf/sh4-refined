@@ -56,10 +56,10 @@ static void TestWords(void)
     Check(MwSidesParse("  BLACK ; old", &k) == MW_SIDES_BLACK && k, "MenuSides=BLACK with a comment");
     Check(MwSidesParse("1", &k) == MW_SIDES_AMBIENT && k, "MenuSides=1");
     Check(MwSidesParse("0", &k) == MW_SIDES_BLACK && k, "MenuSides=0");
-    Check(MwSidesParse("", &k) == MW_SIDES_WIDEART && k, "MenuSides missing = WideArt (v3.63 WA363; WS363: Black; v3.62: Ambient)");
-    Check(MwSidesParse(NULL, &k) == MW_SIDES_WIDEART && k, "MenuSides NULL = WideArt (v3.63 WA363)");
-    Check(MwSidesParse("Blurry", &k) == MW_SIDES_WIDEART && !k, "MenuSides unknown = WideArt, reported (v3.63 WA363)");
-    Check(MwSidesParse("Blackout", &k) == MW_SIDES_WIDEART && !k, "MenuSides=Blackout is not a known word (v3.63 WA363: WideArt, reported)");
+    Check(MwSidesParse("", &k) == MW_SIDES_FULLWIDTH && k, "MenuSides missing = FullWidth (v3.70.1 P3; v3.63 WA363: WideArt; WS363: Black; v3.62: Ambient)");
+    Check(MwSidesParse(NULL, &k) == MW_SIDES_FULLWIDTH && k, "MenuSides NULL = FullWidth (v3.70.1 P3)");
+    Check(MwSidesParse("Blurry", &k) == MW_SIDES_FULLWIDTH && !k, "MenuSides unknown = FullWidth, reported (v3.70.1 P3)");
+    Check(MwSidesParse("Blackout", &k) == MW_SIDES_FULLWIDTH && !k, "MenuSides=Blackout is not a known word (v3.70.1 P3: FullWidth, reported)");
     Check(MwSidesParse("WideArt", &k) == MW_SIDES_WIDEART && k && MwSidesParse("wide ; art", &k) == MW_SIDES_WIDEART && k &&
           MwSidesParse("2", &k) == MW_SIDES_WIDEART && k, "MenuSides=WideArt / wide / 2 (v3.63 WA363)");
     Check(!strcmp(kMwSidesIni[MW_SIDES_AMBIENT], "Ambient") && !strcmp(kMwSidesIni[MW_SIDES_BLACK], "Black") &&

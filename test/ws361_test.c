@@ -48,12 +48,13 @@ static const int kSizes[][2] = {
 static void TestParse(void)
 {
     static const struct { const char *s; int v, known; } k[] = {
-        { "", WS_CUT_VANILLA, 1 }, { "Vanilla", WS_CUT_VANILLA, 1 }, { "vanilla", WS_CUT_VANILLA, 1 }, { " VANILLA ", WS_CUT_VANILLA, 1 },
+        // v3.70.1 P3: empty = Full Width (the new default); Black Bars' words read as Full Width; unknown = Full Width
+        { "", WS_CUT_FILL, 1 }, { "Vanilla", WS_CUT_VANILLA, 1 }, { "vanilla", WS_CUT_VANILLA, 1 }, { " VANILLA ", WS_CUT_VANILLA, 1 },
         { "Vanilla Frame", WS_CUT_VANILLA, 1 }, { "1", WS_CUT_VANILLA, 1 }, { "On", WS_CUT_VANILLA, 1 },
         { "Fill", WS_CUT_VANILLA, 1 }, { "Fill Screen", WS_CUT_VANILLA, 1 },
-        { "Wide", WS_CUT_WIDE, 1 }, { "wide", WS_CUT_WIDE, 1 }, { "0", WS_CUT_WIDE, 1 }, { "Wide + Bars", WS_CUT_WIDE, 1 },
-        { "Off", WS_CUT_WIDE, 1 }, { "Wide\r\n", WS_CUT_WIDE, 1 },
-        { "2", WS_CUT_VANILLA, 0 }, { "Vanil", WS_CUT_VANILLA, 0 }, { "Widescreen", WS_CUT_VANILLA, 0 }, { "Vanilla Frames", WS_CUT_VANILLA, 0 },
+        { "Wide", WS_CUT_FILL, 1 }, { "wide", WS_CUT_FILL, 1 }, { "0", WS_CUT_FILL, 1 }, { "Wide + Bars", WS_CUT_FILL, 1 },
+        { "Off", WS_CUT_FILL, 1 }, { "Wide\r\n", WS_CUT_FILL, 1 },
+        { "2", WS_CUT_FILL, 0 }, { "Vanil", WS_CUT_FILL, 0 }, { "Widescreen", WS_CUT_FILL, 0 }, { "Vanilla Frames", WS_CUT_FILL, 0 },
     };
     int i, known;
     char what[96];
@@ -62,8 +63,8 @@ static void TestParse(void)
         sprintf(what, "CutsceneView=\"%s\" reads %d (known %d)", k[i].s, v, known);
         CHECK(v == k[i].v && known == k[i].known, what);
     }
-    CHECK(WsCutParse(NULL, &known) == WS_CUT_VANILLA && known, "no value: Vanilla");
-    CHECK(!strcmp(kWsCutIni[WS_CUT_VANILLA], "Vanilla") && !strcmp(kWsCutIni[WS_CUT_WIDE], "Wide"), "the ini words are Vanilla / Wide");
+    CHECK(WsCutParse(NULL, &known) == WS_CUT_FILL && known, "no value: Full Width (v3.70.1 P3)");
+    CHECK(!strcmp(kWsCutIni[WS_CUT_VANILLA], "Zoom") && !strcmp(kWsCutIni[WS_CUT_ORIGINAL], "Original"), "the ini words are Zoom / Original (v3.70.1 P3)");
     for (i = 0; i < WS_CUT_N; ++i) CHECK(WsCutParse(kWsCutIni[i], &known) == i && known, "every written word reads back");
     for (i = 0; i < WS_NOBARS_N; ++i) CHECK(WsNoBarsParse(kWsNoBarsIni[i], &known) == i && known, "CutsceneNoBars: every word reads back");
     CHECK(WsNoBarsParse("", &known) == WS_NOBARS_PILLARS && known && WsNoBarsParse("x", &known) == WS_NOBARS_PILLARS && !known,
@@ -153,7 +154,7 @@ static void TestCutCamera(void)
                 WsVanillaPicture(1, WS_BAR_TOP, WS_BAR_BOT, WS_NOBARS_PILLARS, &f, &c);
                 WsCutFrame(G, mode, scene, f, c, &o);
                 sprintf(what, "%dx%d mode %d scene %d: Hor+ (zoom G, no shift, no pillars) unless No Bars / Full Width in a cut-scene", w, h, mode, scene);  // v3.66 CS366
-                if (!(mode != WS_CUT_WIDE && scene && wide))  // v3.66 CS366: Full Width crops too (ws365_test checks its numbers)
+                if (!(scene && wide))  // v3.66 CS366: Full Width crops too (ws365_test checks its numbers)  // v3.70.1 P3: every mode crops in a scene (Original too; ws3701_test)
                     CHECK2(!o.crop && o.zoom == G && o.shift == 0.0f && o.pillar == 0.0f && o.frustum == 1.0f, what, o.zoom, G);
             }
     }

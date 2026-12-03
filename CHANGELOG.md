@@ -4,6 +4,26 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.70.1 (not yet tested in game)
+
+A fix release on v3.70.0.
+
+- **Fixes:** Room 302's haunting update tasks (window, picture, phone, dolls, TV, shadow figure, clock, fridge, wall crack, wall ghost,
+  superintendent, shoes, faucet, sofa and the sofa's and picture's fades) step 30 times a second at 60 / 120 / 180 fps (hidden
+  `[Window] HauntRate=0` = v3.70). Forest World (first visit): Jasper's step sound plays once per step at 60+ fps. Depth of field:
+  above a focus of 1500 the sharp band widens near and far with the distance (the Wall Boss room), and the GPU ladder's level 1 keeps
+  half steps (hidden `[ScreenEffects] DofDeepFocus=0` = v3.70). The changed-from-default yellow now shows on every row with no origin
+  record (Movies, Log Detail, Your Content, Your Cheats, Frame Pacing, Weapon Limits, Ghosts Appear).
+- **Display > Wide Screen:** Cutscenes (was Cut-scene View) is Original (new) / Zoom (was No Bars) / Full Width; Black Bars is removed (old
+  `Wide` / `0` read as Full Width, `Vanilla` / `1` as Zoom; rewritten once). Movies default to Full Width. Menus (was Menu Sides) gains
+  Full Width (the title, Options and Button Config backdrop). New defaults apply to new installs and inis without the key only. All
+  three rows are grey at 4:3.
+- **Test Live Preview** shares `PokeDir\request.lock` with SH4 Texture Studio 1.19.0 and later, shows a small drawn probe, refuses probes
+  above 2048 px and runs in about 15 s (was about 50 s).
+- **The installer keeps a newer installed tool** (Texture Studio, Content Manager) instead of putting the package's older copy over it;
+  `-ReplaceTools` forces the package's version.
+- Unchanged: SH4 Texture Studio 1.18.2 and SH4 Content Manager 0.2.1 in the package.
+
 ## v3.70.0 (not yet tested in game)
 
 - **SH4 Texture Studio and SH4 Content Manager now ship inside the package**, in `SH4Refined\Texture Studio\` and

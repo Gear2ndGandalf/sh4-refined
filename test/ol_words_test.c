@@ -93,7 +93,8 @@ static const char *const kHeadMotion[] = { "Off", "Slight", "On" };             
 static const char *const kFpMove[] = { "Rotate", "Sideways" }, *const kFpCam[] = { "Normal", "Reverse" };
 static const char *const kPcQc[] = { "Off", "1.5x", "2x", "3x" };                                 // playercheats.inc kPcIni[PC_QC]  // v3.57 OLP1
 static const char *const kFxNoise[] = { "Low", "Normal", "High", "Very High" };                  // sh4windowmod.c kFxName[FX_NOISE]  // v3.58 MN358
-static const char *const kWaRowIni[2] = { "WideArt", "Black" };  // v3.63 WA363: the Wide Sides row writes kMwSidesIni[WIDEART / BLACK]
+static const char *const kWaRowIni[3] = { "WideArt", "Black", "FullWidth" };  // v3.70.1 P3: + FullWidth
+static const char *const kDofIni[3] = { "Off", "Cut-scenes", "Always" };  // v3.70.1 P3: dof_sim.h kDofModeName (the screen word is Cutscenes)  // v3.63 WA363: the Wide Sides row writes kMwSidesIni[WIDEART / BLACK]
 static const char *const kMvIni[] = { "Original", "Zoom", "FullWidth" };  // v3.69 P1: movie_sim.h MvIni (the older Pillarbox / Fill are read, never written)
 static const char *const kMonFifth[] = { "Display 5" };  // v3.64 OL364: OA1-7 Fifth (MonLabel(4)'s old word; [Window] Monitor keeps the device name)
 static const MapIni kMapIni[] = {
@@ -123,10 +124,11 @@ static const MapIni kMapIni[] = {
     { OLM_COMBAT_QUICK_CHARGE, kPcQc, 4, "playercheats.inc kPcIni[PC_QC]" },  // v3.57 OLP1: x1.5 / x2 / x3 on screen, 1.5x / 2x / 3x in the ini
     { OLM_ROOM302_INVERT_LOOK, kFpCam, 2, "cfg+0x16 (the game's Normal / Reverse)" },
     { OLM_WIDESCREEN_MOVIES, kMvIni, 3, "movie_sim.h MvIni ([Window] Movies: Original / Zoom / FullWidth)" },  // v3.69 P1 (Display > Wide Screen > Movies)
-    { OLM_WIDESCREEN_CUT_SCENE_VIEW, kWsCutIni, WS_CUT_N, "ws_sim.h kWsCutIni ([Window] CutsceneView)" },  // v3.61 WS361
+    { OLM_WIDESCREEN_CUTSCENES, kWsCutIni, WS_CUT_N, "ws_sim.h kWsCutIni ([Window] CutsceneView)" },  // v3.61 WS361  // v3.70.1 P3: Cutscenes
     { OLM_SPIRITKEY_DURATION, kSkDurIni, 5, "spiritkey_sim.h kSkDurIni ([Gameplay] SpiritDuration)" },  // v3.62 SK362  // v3.64 OL364
     { OLM_SPIRITKEY_COOLDOWN, kSkCoolIni, 5, "spiritkey_sim.h kSkCoolIni ([Gameplay] SpiritCooldown)" },  // v3.62 SK362  // v3.64 OL364
-    { OLM_WIDESCREEN_MENU_SIDES, kWaRowIni, 2, "menuwide_sim.h kMwSidesIni ([Window] MenuSides: the row's WideArt / Black)" },  // v3.63 WA363  // v3.64 OL364
+    { OLM_DOF_DEPTH_OF_FIELD, kDofIni, 3, "dof_sim.h kDofModeName ([ScreenEffects] DepthOfField: Cut-scenes on screen as Cutscenes)" },  // v3.70.1 P3
+    { OLM_WIDESCREEN_MENUS, kWaRowIni, 3, "menuwide_sim.h kMwSidesIni ([Window] MenuSides: the row's WideArt / Black / FullWidth)" },  // v3.70.1 P3: Menus, + FullWidth  // v3.63 WA363  // v3.64 OL364
     { OLM_GAMEPLAY_LOG_DETAIL, kLogLevelIni, LOG_ROW_N, "loglevel_sim.h kLogLevelIni ([Log] Level 1 .. 4: Gameplay > Log Detail)" },  // v3.68 C LD368
 };
 
@@ -227,37 +229,49 @@ static void TestIniWords(void)
               !strcmp(OlIni(OLM_GRAIN_STRENGTH, "ultra"), "Very High") && !strcmp(OlShow(OLM_GRAIN_STRENGTH, "High"), "High"),
               "Film Grain > Strength: Very High stays the ini word (Ultra reads as it)");
     }
-    {   // v3.61 WS361: Display > Cut-scene View: Vanilla / Wide in the ini (ws_sim.h writes them)  // v3.62 WS362: No Bars / Black Bars on screen (were Vanilla Frame / Wide + Bars)
+    {   // v3.70.1 P3: Display > Wide Screen > Cutscenes (was Cut-scene View): Original / Zoom / Full Width, the screen words =
+        // the ini words but Full Width (FullWidth); v3.61's Vanilla / Wide and v3.62's No Bars / Black Bars still read (Zoom /
+        // Full Width) and are rewritten once at the start (ws_sim.h WsCutIniWord)
         int known = 0;
-        CHECK(!strcmp(OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS, "No Bars") && !strcmp(OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS, "Black Bars"),
-              "v3.62: Cut-scene View shows No Bars / Black Bars");
-        CHECK(!strcmp(OlShow(OLM_WIDESCREEN_CUT_SCENE_VIEW, kWsCutIni[WS_CUT_VANILLA]), OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS) &&
-              !strcmp(OlShow(OLM_WIDESCREEN_CUT_SCENE_VIEW, kWsCutIni[WS_CUT_WIDE]), OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS) &&
-              !strcmp(OlIni(OLM_WIDESCREEN_CUT_SCENE_VIEW, OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS), "Vanilla") &&
-              !strcmp(OlIni(OLM_WIDESCREEN_CUT_SCENE_VIEW, OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS), "Wide"),
-              "Cut-scene View: Vanilla / Wide stay the ini words of No Bars / Black Bars (nothing migrates)");
-        CHECK(WsCutParse(OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS, &known) == WS_CUT_VANILLA && known &&
-              WsCutParse(OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS, &known) == WS_CUT_WIDE && known &&
-              WsCutParse("Vanilla Frame", &known) == WS_CUT_VANILLA && known && WsCutParse("Wide + Bars", &known) == WS_CUT_WIDE && known,
-              "Cut-scene View: the screen words read too (also v3.61's)");
+        CHECK(!strcmp(OLW_WIDESCREEN_CUTSCENES_L, "Cutscenes") && !strcmp(OLW_WIDESCREEN_CUTSCENES_V_ORIGINAL, "Original") &&
+              !strcmp(OLW_WIDESCREEN_CUTSCENES_V_ZOOM, "Zoom") && !strcmp(OLW_WIDESCREEN_CUTSCENES_V_FULL_WIDTH, "Full Width"),
+              "v3.70.1: Cutscenes shows Original / Zoom / Full Width");
+        CHECK(!strcmp(OlShow(OLM_WIDESCREEN_CUTSCENES, kWsCutIni[WS_CUT_ORIGINAL]), OLW_WIDESCREEN_CUTSCENES_V_ORIGINAL) &&
+              !strcmp(OlShow(OLM_WIDESCREEN_CUTSCENES, kWsCutIni[WS_CUT_ZOOM]), OLW_WIDESCREEN_CUTSCENES_V_ZOOM) &&
+              !strcmp(OlShow(OLM_WIDESCREEN_CUTSCENES, kWsCutIni[WS_CUT_FILL]), OLW_WIDESCREEN_CUTSCENES_V_FULL_WIDTH) &&
+              !strcmp(OlIni(OLM_WIDESCREEN_CUTSCENES, OLW_WIDESCREEN_CUTSCENES_V_FULL_WIDTH), "FullWidth"),
+              "Cutscenes: Original / Zoom / FullWidth are the ini words of the three values");
+        CHECK(WsCutParse(OLW_WIDESCREEN_CUTSCENES_V_ORIGINAL, &known) == WS_CUT_ORIGINAL && known &&
+              WsCutParse(OLW_WIDESCREEN_CUTSCENES_V_ZOOM, &known) == WS_CUT_ZOOM && known &&
+              WsCutParse(OLW_WIDESCREEN_CUTSCENES_V_FULL_WIDTH, &known) == WS_CUT_FILL && known &&
+              WsCutParse("No Bars", &known) == WS_CUT_ZOOM && known && WsCutParse("Black Bars", &known) == WS_CUT_FILL && known &&
+              WsCutParse("Vanilla Frame", &known) == WS_CUT_ZOOM && known && WsCutParse("Wide + Bars", &known) == WS_CUT_FILL && known,
+              "Cutscenes: the screen words read, and the old ones (No Bars = Zoom, Black Bars = Full Width)");
+        CHECK(!strcmp(OLW_WIDESCREEN_CUTSCENES_VD_ZOOM, OLW_WIDESCREEN_MOVIES_VD_ZOOM) &&
+              !strcmp(OLW_WIDESCREEN_CUTSCENES_VD_ORIGINAL, OLW_WIDESCREEN_MOVIES_VD_ORIGINAL) &&
+              !strcmp(OLW_WIDESCREEN_CUTSCENES_VD_FULL_WIDTH, OLW_WIDESCREEN_MOVIES_VD_FULL_WIDTH) &&
+              !strcmp(OLW_WIDESCREEN_MENUS_VD_FULL_WIDTH, OLW_WIDESCREEN_MOVIES_VD_FULL_WIDTH),
+              "v3.70.1: one meaning, one line: Cutscenes' and Movies' lines are the same, Menus' Full Width too");
+        CHECK(!strcmp(OLW_WIDESCREEN_GREY_43, "Only for wide screens.") && strlen(OLW_WIDESCREEN_GREY_43) <= 52,
+              "v3.70.1: the 4:3 grey reason of the three rows");
     }
     {   // v3.62 WS362: Display > Cut-scene Sides: the screen words are the ini words (Ambient / Black; ws_sim.h writes them)
         int known = 0;
         // v3.62 MERGE: the row is Wide Sides (it writes CutsceneSides and MenuSides: both keys take the same two words)
         // v3.63 WA363: the row is MenuSides only: Wide Art (ini WideArt) / Black; CutsceneSides keeps Black / hidden Ambient
-        CHECK(!strcmp(OLW_WIDESCREEN_MENU_SIDES_V_WIDE_ART, "Wide Art") && !strcmp(kMwSidesIni[MW_SIDES_WIDEART], "WideArt") &&  // v3.64 OL364
-              !strcmp(OLW_WIDESCREEN_MENU_SIDES_V_BLACK, kMwSidesIni[MW_SIDES_BLACK]), "Wide Sides: Wide Art / Black on screen, WideArt / Black in the ini");  // v3.64 OL364
-        CHECK(WsSidesParse(OLW_WIDESCREEN_MENU_SIDES_V_BLACK, &known) == WS_SIDES_BLACK && known &&  // v3.64 OL364
+        CHECK(!strcmp(OLW_WIDESCREEN_MENUS_V_WIDE_ART, "Wide Art") && !strcmp(kMwSidesIni[MW_SIDES_WIDEART], "WideArt") &&  // v3.64 OL364
+              !strcmp(OLW_WIDESCREEN_MENUS_V_BLACK, kMwSidesIni[MW_SIDES_BLACK]), "Wide Sides: Wide Art / Black on screen, WideArt / Black in the ini");  // v3.64 OL364
+        CHECK(WsSidesParse(OLW_WIDESCREEN_MENUS_V_BLACK, &known) == WS_SIDES_BLACK && known &&  // v3.64 OL364
               WsSidesParse("Ambient", &known) == WS_SIDES_AMBIENT && known,
               "Wide Sides: CutsceneSides still reads Black / Ambient");
         CHECK(!strcmp(kMwSidesIni[MW_SIDES_AMBIENT], kWsSidesIni[WS_SIDES_AMBIENT]) &&
               !strcmp(kMwSidesIni[MW_SIDES_BLACK], kWsSidesIni[WS_SIDES_BLACK]) &&
-              MwSidesParse(OLW_WIDESCREEN_MENU_SIDES_V_WIDE_ART, &known) == MW_SIDES_WIDEART && known &&  // v3.64 OL364
+              MwSidesParse(OLW_WIDESCREEN_MENUS_V_WIDE_ART, &known) == MW_SIDES_WIDEART && known &&  // v3.64 OL364
               MwSidesParse(kMwSidesIni[MW_SIDES_WIDEART], &known) == MW_SIDES_WIDEART && known &&
-              MwSidesParse(OLW_WIDESCREEN_MENU_SIDES_V_BLACK, &known) == MW_SIDES_BLACK && known,  // v3.64 OL364
+              MwSidesParse(OLW_WIDESCREEN_MENUS_V_BLACK, &known) == MW_SIDES_BLACK && known,  // v3.64 OL364
               "Wide Sides: MenuSides reads the screen and the ini words (menuwide_sim.h)");
-        CHECK(strlen(OLW_WIDESCREEN_MENU_SIDES_VD_WIDE_ART) <= 52 && strlen(OLW_WIDESCREEN_MENU_SIDES_VD_BLACK) <= 52 &&  // v3.64 OL364
-              strlen(OLW_WIDESCREEN_MENU_SIDES_D) <= 52, "Wide Sides: the lines fit 52 (v3.63 WA363)");  // v3.64 OL364
+        CHECK(strlen(OLW_WIDESCREEN_MENUS_VD_WIDE_ART) <= 52 && strlen(OLW_WIDESCREEN_MENUS_VD_BLACK) <= 52 &&  // v3.64 OL364
+              strlen(OLW_WIDESCREEN_MENUS_D) <= 52, "Wide Sides: the lines fit 52 (v3.63 WA363)");  // v3.64 OL364
         CHECK(strlen(OLW_DISPLAY_MENU_SIDES_GREY) <= 52, "Wide Sides: the grey line fits 52");  // v3.64 OL364
     }
     {   // v3.59 TV359: Effects > Filter shows Thermal Vision; the ini word stays Thermal (sh4windowmod.c kFxName writes it)
@@ -269,10 +283,13 @@ static void TestIniWords(void)
         CHECK(strstr(OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA, "Thermal") == NULL, "Filter Strength > Ultra names no filter by its old name");
     }
     {   // v3.64 OL364: OA1's renames keep every ini word; issue 2 of the v3.63.3 QA (Curse Meter says Eileen)
+        int known = 0;  // v3.70.1 P3
         CHECK(!strcmp(OLW_DISPLAY_MONITOR_V_FIFTH, "Fifth") && !strcmp(OlIni(OLM_DISPLAY_MONITOR, "Fifth"), "Display 5"),
               "Monitor: Fifth on screen (was Display 5)");
-        CHECK(!strcmp(OLW_WIDESCREEN_MENU_SIDES_L, "Menu Sides") && !strcmp(OlIni(OLM_WIDESCREEN_MENU_SIDES, "Wide Art"), "WideArt") &&
-              !strcmp(OlIni(OLM_WIDESCREEN_MENU_SIDES, "Black"), "Black"), "Menu Sides (was Wide Sides): WideArt / Black stay the ini words");
+        CHECK(!strcmp(OLW_WIDESCREEN_MENUS_L, "Menus") && !strcmp(OlIni(OLM_WIDESCREEN_MENUS, "Wide Art"), "WideArt") &&  // v3.70.1 P3: Menus (was Menu Sides)
+              !strcmp(OlIni(OLM_WIDESCREEN_MENUS, "Black"), "Black") && !strcmp(OlIni(OLM_WIDESCREEN_MENUS, "Full Width"), "FullWidth") &&
+              MwSidesParse(OlIni(OLM_WIDESCREEN_MENUS, "Full Width"), &known) == MW_SIDES_FULLWIDTH && known,
+              "Menus (was Menu Sides): WideArt / Black stay the ini words, FullWidth is Full Width's");
         CHECK(!strcmp(OLW_CAMERA_CAMERA_MODE_L, "Camera Mode") && !strcmp(OlIni(OLM_CAMERA_CAMERA_MODE, OLW_CAMERA_CAMERA_MODE_V_GAME), "0") &&
               !strcmp(OlIni(OLM_CAMERA_CAMERA_MODE, OLW_CAMERA_CAMERA_MODE_V_SHOULDER), "1"), "Camera Mode: [Camera] Enable stays 1 / 0");
         CHECK(!strcmp(OLW_HENRYBODY_SHOW_BODY_L, "Show Body") && !strcmp(OLW_CONTROLS_WORLD_FOV_L, "World FOV") &&

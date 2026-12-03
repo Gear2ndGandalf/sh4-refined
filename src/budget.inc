@@ -80,7 +80,7 @@ static int BgGpuLevel(void) { return g_bgOn && g_bgGpuOn ? (int)g_bgGpuLevel : 0
 static unsigned BgGpuUseful(void)
 {
     unsigned u = 1u;
-    if (g_bgFrameNo - g_bgGpuDofStamp <= 4) u |= 1u << BGG_WHOLE | 1u << BGG_FAR | 1u << BGG_OFF;
+    if (g_bgFrameNo - g_bgGpuDofStamp <= 4) u |= 1u << BGG_HALF | 1u << BGG_FAR | 1u << BGG_OFF;
     if (g_bgFrameNo - g_bgGpuLensStamp <= 4) u |= 1u << BGG_LENS;  // v3.69 fix 2 (audit R5): the lens has its own level
     return u;
 }

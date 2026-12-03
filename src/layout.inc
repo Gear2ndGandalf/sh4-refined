@@ -78,6 +78,7 @@ static int Ol4Add(const char *s)  // the id of text s (the same text: the same i
 static DWORD g_olLive[LP_MAX][OL_ROWS * 7 + 1];
 static signed char g_olOp[LP_MAX][OL_ROWS], g_olOr[LP_MAX][OL_ROWS];  // the origin page / row (-1: a new row)
 static BYTE g_olKind[LP_MAX][OL_ROWS], g_olArg[LP_MAX][OL_ROWS];
+static BYTE g_olSrc[LP_MAX][OL_ROWS];  // v3.70.1 P4: the row's source (OLS_*; OLS_NONE for folders / Back / Exit): RowChangedDraw asks OlSrcChanged for a row with no origin
 static int g_olPlaced, g_olMissing, g_olFolders;
 static char g_olMissed[400];
 // v3.55 OL56: the layout ([Options] StockMoves: 1 the plan's places of the stock rows, 0 v3.54's interim places) and why
@@ -388,6 +389,34 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     }
     return 0;
 }
+// v3.70.1 P4 (QUEUE item 6): the yellow mark of a row OlSrcNew built (no origin page row: RowChangedDraw's `op < 0` used to
+// answer 0 for it, so Movies, Log Detail, Your Content, Your Cheats (and Frame Pacing, Weapon Limits, Ghosts Appear) never
+// turned yellow although the exit scan (PadChanged / GpChanged) saw them). The rule is the same as every other row's: the
+// value against the Options-open snapshot of its owner (the snapshots live with the owners; nothing is copied here, so a
+// changed default, e.g. P3's Movies / Menus Full Width, needs no edit here). One case per OlSrcNew case: test\yellow_rows_test.c
+// scans both lists and fails when a built-here source has no answer.
+// Returns -1 = not a built-here source (the caller keeps its answer)
+static int OlSrcChanged(int s)
+{
+    switch (s) {
+    case OLS_RZ_ONEWPN_I: case OLS_RZ_ONEWPN_S: return g_snapOn && g_rzOneWpn != g_rzSnap[RZS_ONEWPN];
+    case OLS_RZ_LIMITS_I: case OLS_RZ_LIMITS_S: return g_snapOn && g_rzLimits != g_rzSnap[RZS_LIMITS];
+    case OLS_RZ_GHOSTSAPPEAR: return g_snapOn && g_rzGhosts != g_rzSnap[RZS_GHOSTS];
+    case OLS_UNBREAK: return UbRowChanged();
+    case OLS_DISCARD: return DcRowChanged();
+    case OLS_MAPSC: return MpChanged();
+    case OLS_CUSTOM: return MrCuChanged();
+    case OLS_LOGDETAIL: return MrLdChanged();
+    case OLS_MOVIES: return MvChanged();
+    case OLS_PACING: return FpcChanged();
+    case OLS_CHEATS: return MrChChanged();
+    }
+    return -1;
+}
+static int OlSrcChangedAt(int page, int row)
+{
+    return (unsigned)page < LP_MAX && (unsigned)row < OL_ROWS ? OlSrcChanged(g_olSrc[page][row]) : -1;
+}
 static const DWORD g_olActIds[2] = { 0, 0 };  // v3.65 RZ365A: an action row's value table (id 0 draws nothing; not look.inc's folder table)
 static int OlFindSrc(int s, int *op, int *orow)  // the origin record of source s (first match over the origin pages)
 {
@@ -510,7 +539,7 @@ static int OlBuildPage(int lp, const DWORD *stockExit)
         VlWrapRow(r, kind, d);  // v3.56 MN356: the plan's value line where the row's code answers the row's line
         r[2] = 0;
         g_olOp[lp][n] = (signed char)op, g_olOr[lp][n] = (signed char)orow;
-        g_olKind[lp][n] = (BYTE)kind, g_olArg[lp][n] = (BYTE)arg;
+        g_olKind[lp][n] = (BYTE)kind, g_olArg[lp][n] = (BYTE)arg, g_olSrc[lp][n] = (BYTE)d->src;  // v3.70.1 P4: + the source
         if (kind != OLK_BACK && kind != OLK_EXIT) ++g_olPlaced;
         ++n;
     }
@@ -579,6 +608,7 @@ static void OlLayoutBuild(void)
         g_lpParent[lp] = -1, g_lpParentRow[lp] = -1;
         memset(g_olOp[lp], -1, sizeof g_olOp[lp]);
         memset(g_olOr[lp], -1, sizeof g_olOr[lp]);
+        memset(g_olSrc[lp], 0, sizeof g_olSrc[lp]);  // v3.70.1 P4 (OLS_NONE is 0)
     }
     OlAboutInit();  // v3.66 PK366: Gameplay > About's line before its row is built
     for (i = 0; i < OL_PAGES; ++i) OlBuildPage(kOlBuildOrder[i], (const DWORD *)(ULONG_PTR)kExitAt);  // v3.58 PV358: OL_PAGES (was LP_MAX - 3)  // v3.64 OL364: LP_MAX (all 22)

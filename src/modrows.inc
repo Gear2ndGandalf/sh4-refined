@@ -103,6 +103,9 @@ static void MrSnapshot(void)
     g_mrSnapCh = g_cheEnabled != 0;  // v3.69 P5
     g_mrSnapLd = g_logLevel;
 }
+static int MrCuChanged(void) { return g_snapOn && (g_cuEnabled != 0) != g_mrSnapCu; }  // v3.70.1 P4: the rows' own yellow (layout.inc OlSrcChanged)
+static int MrChChanged(void) { return g_snapOn && (g_cheEnabled != 0) != g_mrSnapCh; }
+static int MrLdChanged(void) { return g_snapOn && g_logLevel != g_mrSnapLd; }
 static int MrChanged(void) { return g_snapOn && ((g_cuEnabled != 0) != g_mrSnapCu || (g_cheEnabled != 0) != g_mrSnapCh || g_logLevel != g_mrSnapLd); }  // v3.69 P5: + Your Cheats
 static void MrDiscard(void)
 {

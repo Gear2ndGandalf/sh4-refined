@@ -31,9 +31,21 @@
 // w7_wideart/PLAN.md): MenuSides = WideArt (the new default): a picture with Wide Art in the pack (<game>\SH4Refined\
 // widescreen\) is drawn as one wider picture (wideart.inc, included at the end of this file); a picture without it keeps
 // Black's sides above. v3.62's Ambient default moves to WideArt once (MwSidesMigrate; CutsceneSides to Black, as WS363).
+// v3.70.1 P3 (staging/options_layout/v3701/WIDESCREEN_WORDS.md "Menus"; the user, 2026-12-03): [Window] MenuSides =
+// FullWidth, the new value and the new default (new installs, a missing key; a stored value is kept). The title /
+// Options / Button Config backdrop (the wobbling grid, flush return 0x553286: pure art, the Options rows, the title's
+// words and every text are drawn by other batches and sprites, 4:3 as before) is drawn ONCE, enlarged to the full
+// width, top and bottom cut (MwGridFull: its vertices scaled about the canvas centre by menuwide_sim.h MwFullScale for
+// this one flush, then put back; no strips, no Wide Art). The 4:3 clip is armed after it for the rest of the frame
+// (WartFullArm: the Options page slide stays inside the 4:3 box, as beside Wide Art), never for the grid's own layers.
+// Every other picture keeps Wide Art (memos and letters, the Scrap Book, the item box, the map, puzzle close-ups, Game
+// Over, the results, the opening pictures, the save / Load Game screens: their text, list rows, labels or marks lie on
+// the picture or are placed against it, so enlarging it would cut or misplace them): MwFullFallback logs it once per
+// picture. A grid that is refused (not one centred full-canvas picture) falls back to Wide Art too, logged once.
 #include "menuwide_sim.h"
 
-static int g_mwSides = MW_SIDES_WIDEART;  // v3.62 MN362: [Window] MenuSides (v3.63 WS363: Black by default, was Ambient; v3.63 WA363: WideArt)
+static int g_mwSides = MW_SIDES_FULLWIDTH;  // v3.70.1 P3: Full Width by default (was WideArt)
+static void WartFullArm(DWORD site);  // v3.70.1 P3: wideart.inc (the 4:3 clip after the enlarged backdrop)  // v3.62 MN362: [Window] MenuSides (v3.63 WS363: Black by default, was Ambient; v3.63 WA363: WideArt)
 static int g_mwBack = MW_BACK_SIDES;      // v3.62 MN362: [Window] MenuBackdrop (hidden)
 static int g_mwDead;                      // a fault: off for this start
 static volatile LONG g_mwRefusals, g_mwFaultLogs;
@@ -299,6 +311,89 @@ static void MwGridPick(DWORD site, int *world, const MwFlushArgs *fa)
     } else if (!g_mwDead) MwRefuse(site, "the batch is not one plain picture: stretched as before");
 }
 
+// v3.70.1 P3: Menus Full Width's fallback line, once per picture (site): it keeps Wide Art (and black where it has none)
+static void MwFullFallback(DWORD site, const char *why)
+{
+    static DWORD s_done[32];
+    static int s_n;
+    int i;
+    if (g_mwSides != MW_SIDES_FULLWIDTH) return;
+    for (i = 0; i < s_n; ++i)
+        if (s_done[i] == site) return;
+    if (s_n >= (int)(sizeof s_done / sizeof s_done[0])) return;
+    s_done[s_n++] = site;
+    Log("menus wide: Menus Full Width: %s (from %08lX) keeps Wide Art (%s)", MwWhat(site), site, why);
+}
+// v3.70.1 P3: why a picture keeps Wide Art under Menus Full Width (the log line's reason, by kind)
+static const char *MwFullWhy(DWORD site)
+{
+    switch (site) {
+    case 0x51B416: return "the map is the content: its rooms, labels and marks would be cut";
+    case 0x50A2B7: case 0x50A2F3: case 0x520C4E: return "the memo's text lies on the paper; enlarged, lines would be cut";
+    case 0x4CCD2A: case MW_SITE_LOAD: return "the save list's rows are placed against the picture";
+    case 0x4DC7F1: case 0x4DC8AB: case 0x4DC99A: case 0x4E940A: case 0x4E951B: return "a close-up's parts are the puzzle";
+    }
+    return "its text or content lies on the picture; enlarged, it would be cut";
+}
+// v3.70.1 P3: Flush, before Wide Art: the title / Options / Button Config backdrop enlarged to the full width for this
+// one flush (the batch's vertices scaled about the canvas centre; MwGridFullPost puts them back after the flush).
+// 1 = done (*world = 0: the interface set; Flush skips Wide Art, the strips and the 4:3 clip for it).
+static float g_mwFullKeep[4000 * 7];  // the vertices as the game wrote them (one slot, 4000 at most: MwBatchSides' bound)
+static int g_mwFullSlot = -1, g_mwFullN;
+static DWORD g_mwFullSite;
+static int MwGridFull(DWORD site, int *world, const MwFlushArgs *fa)
+{
+    MwExtent e;
+    float cx, hw, cy, k, *v;
+    const BYTE space = (BYTE)fa->mode;
+    int b, used = -1, n = 0, i;
+    if (site != MW_SITE_GRID || g_mwSides != MW_SIDES_FULLWIDTH || !*world || g_mwBack != MW_BACK_SIDES || g_mwDead ||
+        !g_menuPillars || !g_haveConsts || !(g_scale2d > 1.001f) || space > 1)
+        return 0;
+    if (DrawingOffscreen()) return 0;  // a capture: keep the game's own picture
+    for (b = 0; b < BATCH_SLOTS; ++b)  // one picture: exactly one slot in use (as MwBatchSides)
+        if (BATCH_USED(b) && BATCH_COUNT(b)) {
+            if (used >= 0) return MwFullFallback(site, "the backdrop is not one plain picture here"), 0;
+            used = b;
+            n = (int)BATCH_COUNT(b);
+        }
+    if (used < 0 || n < 3 || n > 4000 || BATCH_TYPE(used) > 3) return MwFullFallback(site, "the backdrop is not one plain picture here"), 0;
+    if (!MwBatchExtent(BATCH_VERTS(used), n, 7, &e) ||
+        !MwBatchCentre(space, g_native.c2[0], g_native.c3[0], g_native.c94[0], g_native.c95[0], &cx, &hw))
+        return MwFullFallback(site, "its size or the screen constants are not plausible"), 0;
+    cy = MwCanvasCy(space);
+    if (!MwFullScale(cx, cy, hw, g_scale2d, &e, &k))
+        return MwFullFallback(site, "it is not one centred full-screen picture here"), 0;
+    v = (float *)(0x12F6DE0 + used * 280000);  // BATCH_VERTS(used), writable
+    __try {
+        memcpy(g_mwFullKeep, v, (size_t)n * 7 * sizeof(float));
+        for (i = 0; i < n; ++i) MwFullVertex(cx, cy, k, &v[i * 7], &v[i * 7 + 1]);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        MwFault(site);
+        return 0;
+    }
+    g_mwFullSlot = used, g_mwFullN = n, g_mwFullSite = site;
+    *world = 0;
+    if (MwFirst(site | 0x10000000u))
+        Log("menus wide: Menus Full Width: %s (from %08lX) at %dx%d: enlarged x %.3f about (%.0f, %.0f), the full width, "
+            "%.0f %% of its height shown (top and bottom cut); text and rows stay 4:3", MwWhat(site), site,
+            *(int *)0x5D524C, *(int *)0x5D5250, k, cx, cy, 100.0f * g_scale2d / k);
+    return 1;
+}
+// v3.70.1 P3: after the flush of a backdrop MwGridFull enlarged: its vertices back as the game wrote them, then the 4:3
+// clip for the rest of the frame (the Options page slide), as beside Wide Art
+static void MwGridFullPost(void)
+{
+    if (g_mwFullSlot < 0) return;
+    __try {
+        memcpy((void *)(ULONG_PTR)(0x12F6DE0 + g_mwFullSlot * 280000), g_mwFullKeep, (size_t)g_mwFullN * 7 * sizeof(float));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_mwDead = 1;
+    }
+    g_mwFullSlot = -1;
+    WartFullArm(g_mwFullSite);
+}
+
 // Flush, after BlackSides at a MenuPillars flush site (the Load Game screen): the ambient strips (section 1)
 static void MwPillarFlushSides(DWORD site, const MwFlushArgs *fa)
 {
@@ -341,7 +436,7 @@ static void MwReadIni(void)
     MwSidesMigrate();  // v3.63 WS363: before both keys are read (widescreen.inc reads CutsceneSides later, in WsInstall)
     IniStr("Window", "MenuSides", b, sizeof b);
     g_mwSides = MwSidesParse(b, &known);
-    if (!known) Log("menus wide: [Window] MenuSides=%s is not WideArt, Black or Ambient: WideArt", b);  // v3.63 WS363: Black  // v3.63 WA363: WideArt
+    if (!known) Log("menus wide: [Window] MenuSides=%s is not FullWidth, WideArt, Black or Ambient: FullWidth", b);  // v3.70.1 P3: + FullWidth, the default  // v3.63 WS363: Black  // v3.63 WA363: WideArt
     WartReadIni();  // v3.63 WA363: [Window] WideArtFolder / WideArtClip (hidden)
     if (g_iniFallback) b[0] = 0;
     else GetPrivateProfileStringA("Window", "MenuBackdrop", "", b, sizeof b, g_iniPath);
@@ -359,6 +454,8 @@ static void MwInstallLine(void)
     Log("menus wide: sides beside full-screen pictures: %s ([Window] MenuSides=%s)%s; the title / Options backdrop: %s "
         "([Window] MenuBackdrop=%s)", g_mwSides == MW_SIDES_AMBIENT ? "Ambient (the picture's edge, mirrored and darkened)"
         : g_mwSides == MW_SIDES_WIDEART ? "Wide Art (each picture's own wider art from the pack; black where it has none)"  // v3.63 WA363
+        : g_mwSides == MW_SIDES_FULLWIDTH ? "Full Width (the title / Options / Button Config backdrop enlarged to the full width, "
+          "top and bottom cut; every other picture keeps Wide Art: its text, list, labels or map lie on it)"  // v3.70.1 P3
         : "Black",
         kMwSidesIni[g_mwSides], g_spr40Tramp && g_flushTramp ? "" : " -- not available (sprite draw or flush not hooked)",
         g_mwBack == MW_BACK_SIDES ? "4:3 with these sides" : "stretched to the full width (v3.61)",

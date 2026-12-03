@@ -50,7 +50,15 @@
     -Uninstall removes the tools' program files (Recycle Bin), asks (default No) before removing the Content
     Manager's data\ and settings.json and Texture Studio's app\data\, removes the Content Manager shortcut only when it
     points to the installed launcher, and leaves SH4Refined.ini.cmbak.
+    v3.70.1 NO DOWNGRADE: before a tool is put in place its INSTALLED version is read (Content Manager:
+    SH4Refined\Content Manager\app\server.py APP_VERSION; Texture Studio: SH4Refined\Texture Studio\app\painter\
+    server.py VERSION) and compared (major.minor.patch, as numbers) with the version this package carries. A tool that
+    is NEWER than the package is skipped whole (no file written, its records untouched) with an info line; one whose
+    version cannot be read is kept too. -ReplaceTools overrides both skips.
 
+.PARAMETER ReplaceTools
+    Install the package's tools even when the installed one is newer than the package's, or when its version cannot
+    be read (a downgrade or a forced replace). Program files only: the tools' data is never touched.
 .PARAMETER GameDir
     The Silent Hill 4 folder (the one with SILENT HILL 4.exe). Found automatically when left out.
 .PARAMETER Update
@@ -83,6 +91,8 @@ param(
     # v3.70: only the tools (install / update, or with -Uninstall remove only them): the game files and SH4Refined's
     # own manifest are not touched. The mod author's install script uses it; players use the plain install.
     [switch]$ToolsOnly,
+    # v3.70.1: install the bundled tools even when the installed one is newer (or its version cannot be read).
+    [switch]$ReplaceTools,
     # TEST ONLY (hidden): the ports probed for a running Content Manager / Texture Studio (default 8790..8810 / 8310..8329).
     [Parameter(DontShow = $true)][int[]]$TestCmPorts,
     [Parameter(DontShow = $true)][int[]]$TestTsPorts,
@@ -139,9 +149,11 @@ $ToolsSrcTop       = 'Tools'
 $ToolsRecordRel    = 'SH4Refined\tools.install.csv'
 $ToolDefs = [ordered]@{
     cm = @{ Key = 'cm'; Name = 'SH4 Content Manager'; Dir = 'Content Manager'; Src = 'Content Manager'
-            UserPaths = @('data', 'settings.json'); Deep = @(); Skippable = @('runtime'); Ports = (8790..8810) }
+            UserPaths = @('data', 'settings.json'); Deep = @(); Skippable = @('runtime'); Ports = (8790..8810)
+            VersionRel = 'app\server.py'; VersionRx = '^APP_VERSION = ''(\d+)\.(\d+)\.(\d+)''\r?$' }
     ts = @{ Key = 'ts'; Name = 'SH4 Texture Studio'; Dir = 'Texture Studio'; Src = 'Texture Studio'
-            UserPaths = @('app\data'); Deep = @('app'); Skippable = @(); Ports = (8310..8329) }
+            UserPaths = @('app\data'); Deep = @('app'); Skippable = @(); Ports = (8310..8329)
+            VersionRel = 'app\painter\server.py'; VersionRx = '^VERSION = ''(\d+)\.(\d+)\.(\d+)''\r?$' }
 }
 $CmLnkRel   = 'SH4Refined\SH4 Content Manager.lnk'
 $CmBakRel   = 'SH4Refined\SH4Refined.ini.cmbak'
@@ -1035,6 +1047,85 @@ function Read-ToolsPackage {
     return $tools.ToArray()
 }
 
+# v3.70.1 no-downgrade rule. Reads the installed tool's version from its own source file (Def.VersionRel / VersionRx:
+# one line, multiline regex). Returns @{ State = 'none' | 'unknown' | 'ok'; Ver = @(major, minor, patch); Why = '' }.
+# none = no installed program files (no folder, or a folder that holds only the tool's user data): a normal install.
+function Get-InstalledToolVersion($Def) {
+    $dir = Get-GamePath "$OwnDirName\$($Def.Dir)"
+    if (-not [System.IO.Directory]::Exists($dir)) { return @{ State = 'none'; Ver = $null; Why = '' } }
+    # a junction / link on the way or inside the tool: not read or judged here; Get-ToolsPlan refuses it as before
+    if ((Get-LinkOnPath $dir) -or (Find-LinkInTree $dir)) { return @{ State = 'none'; Ver = $null; Why = '' } }
+    $prog = $false
+    try {
+        foreach ($e in [System.IO.Directory]::GetFileSystemEntries($dir)) {
+            $rel = [System.IO.Path]::GetFileName($e)
+            if ($rel.StartsWith('.sh4r_')) { continue }
+            if (-not (Test-ToolUserPath $Def.Key $rel)) {
+                # a Deep folder (Texture Studio's app\) holds program files only when something besides its user data is in it
+                $isDeepDir = ($Def.Deep -contains $rel.ToLowerInvariant()) -and [System.IO.Directory]::Exists($e)
+                if (-not $isDeepDir) { $prog = $true; break }
+                foreach ($e2 in [System.IO.Directory]::GetFileSystemEntries($e)) {
+                    if (-not (Test-ToolUserPath $Def.Key ($rel + '\' + [System.IO.Path]::GetFileName($e2)))) { $prog = $true; break }
+                }
+                if ($prog) { break }
+            }
+        }
+    } catch { return @{ State = 'unknown'; Ver = $null; Why = "the folder cannot be read ($($_.Exception.Message))" } }
+    if (-not $prog) { return @{ State = 'none'; Ver = $null; Why = '' } }
+    $f = [System.IO.Path]::Combine($dir, $Def.VersionRel)
+    if (-not [System.IO.File]::Exists($f)) { return @{ State = 'unknown'; Ver = $null; Why = "$($Def.VersionRel) is missing" } }
+    try {
+        $text = [System.IO.File]::ReadAllText($f)
+        $m = [regex]::Match($text, $Def.VersionRx, [System.Text.RegularExpressions.RegexOptions]::Multiline)
+        if (-not $m.Success) { return @{ State = 'unknown'; Ver = $null; Why = "$($Def.VersionRel) has no version line" } }
+        return @{ State = 'ok'; Ver = @([long]$m.Groups[1].Value, [long]$m.Groups[2].Value, [long]$m.Groups[3].Value); Why = '' }
+    } catch { return @{ State = 'unknown'; Ver = $null; Why = "$($Def.VersionRel) cannot be read ($($_.Exception.Message))" } }
+}
+
+# -1 / 0 / 1: the three numbers compared as integers (1.9.0 < 1.10.0).
+function Compare-ToolVersion([long[]]$A, [long[]]$B) {
+    for ($i = 0; $i -lt 3; $i++) {
+        if ($A[$i] -lt $B[$i]) { return -1 }
+        if ($A[$i] -gt $B[$i]) { return 1 }
+    }
+    return 0
+}
+
+# v3.70.1: drops from the install the tools that are newer than this package's (or whose installed version cannot be
+# read) unless -ReplaceTools; read only. A dropped tool is not written, and its tools.install.csv rows and the
+# install.manifest.csv rows stay as they are (Write-ToolsRecord keeps the rows of tools not installed this run).
+function Select-ToolsToInstall($Tools) {
+    $keep = New-Object System.Collections.ArrayList
+    foreach ($t in $Tools) {
+        $inst = Get-InstalledToolVersion $t.Def
+        $bm = [regex]::Match([string]$t.Version, '^(\d+)\.(\d+)\.(\d+)$')
+        if ($inst.State -eq 'none') { [void]$keep.Add($t); continue }          # no installed tool: a normal install
+        if ($inst.State -eq 'unknown') {
+            if ($ReplaceTools) {
+                Write-Info ("Tool: {0}: the installed version could not be read ({1}); -ReplaceTools: replaced." -f $t.Def.Name, $inst.Why)
+                [void]$keep.Add($t)
+            } else {
+                Write-Info ("Tool: {0} kept: its installed version could not be read ({1}). Run again with -ReplaceTools to replace it with this package's {2}." -f $t.Def.Name, $inst.Why, $t.Version)
+            }
+            continue
+        }
+        $instText = $inst.Ver -join '.'
+        if (-not $bm.Success) { [void]$keep.Add($t); continue }          # this package's version is unknown: install as before
+        $bv = @([long]$bm.Groups[1].Value, [long]$bm.Groups[2].Value, [long]$bm.Groups[3].Value)
+        if ((Compare-ToolVersion $inst.Ver $bv) -gt 0) {
+            if ($ReplaceTools) {
+                Write-Info ("Tool: {0} {1} is newer than this package's {2}; -ReplaceTools: replaced." -f $t.Def.Name, $instText, $t.Version)
+                [void]$keep.Add($t)
+            } else {
+                Write-Info ("Tool: {0} {1} kept (newer than this package's {2})" -f $t.Def.Name, $instText, $t.Version)
+            }
+            continue
+        }
+        [void]$keep.Add($t)
+    }
+    return $keep.ToArray()
+}
+
 # The first junction or link inside a folder tree ('' = none); the folder itself included.
 function Find-LinkInTree([string]$Dir) {
     $stack = New-Object System.Collections.Stack
@@ -1435,6 +1526,8 @@ function Invoke-InstallToolsOnly {
     if ($tools.Count -eq 0) { throw 'this package holds no tools (tools.manifest.csv): nothing to do. Nothing changed.' }
     Write-Info "Game folder: $script:Game"
     Write-Info 'Mode: tools only'
+    $tools = @(Select-ToolsToInstall $tools)          # v3.70.1: no downgrade
+    if ($tools.Count -eq 0) { Write-Info 'Tools: nothing to install (every tool here is kept).'; return }
     $tb = [long](@($tools | ForEach-Object { $_.Files } | ForEach-Object { $_.Size } | Measure-Object -Sum).Sum)
     Assert-FreeSpace $tb
     Assert-ToolsClosed @($tools | ForEach-Object { $_.Key })
@@ -1472,6 +1565,7 @@ function Invoke-Install {
     if ($ToolsOnly) { Invoke-InstallToolsOnly; return }
     $items = @(Read-Payload)
     $tools = @(Read-ToolsPackage)                    # v3.70: checked (size, md5) before anything is changed
+    $tools = @(Select-ToolsToInstall $tools)         # v3.70.1: no downgrade (a newer installed tool is kept whole)
     Read-KnownMd5
     Test-PlayableEileen
     $old = @(Read-InstallManifest)

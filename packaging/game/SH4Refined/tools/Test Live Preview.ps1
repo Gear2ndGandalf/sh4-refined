@@ -13,6 +13,11 @@ What it does (SH4 Refined's build plan 3.70, P1):
 It writes only inside PokeDir (its <key>.dds, put back as it was afterwards, request.ini and their .tmp files) and that one
 log file. It never touches the game's textures folder or any game file. It will not run while Texture Studio has a preview
 in flight (its request newer than the last ack and under 130 s old).
+v3.70.1: it also holds PokeDir\request.lock (shared with SH4 Texture Studio, agreed 2026-12-03) for the whole test, from before the
+first <key>.dds write to the revert's final ack: opened with share mode none and delete-on-close, never deleted by hand. If Texture
+Studio holds it (a sharing violation) the test waits up to 5 s, then stops with a clear line and never takes it over.
+
+-LockWaitSeconds (default 5): how long a busy PokeDir\request.lock is waited for. -TsPorts: test hook, the ports where a running Texture Studio is looked for (default 8310..8329).
 
 Usage: double-click "Test Live Preview.cmd" in SH4Refined\tools (the game running, a save loaded).
        -SelfTest proves this script against a stand-in receiver in a temporary folder (no game needed).
@@ -23,9 +28,11 @@ param(
     [int]$LookSeconds = 10,
     [int]$FirstAckSeconds = 5,
     [int]$BusyAckSeconds = 125,
+    [int]$LockWaitSeconds = 5,
     [string]$ExpectProcess = "SILENT HILL 4",
     [string]$LogPath = "",
     [switch]$SelfTest,
+    [int[]]$TsPorts = @(),
     [string]$FixtureDir = ""  # with -SelfTest: also writes <dir>\<format>\request.ini + <key>.dds for SH4 Refined's native test (poke_test.exe <dir>)
 )
 
@@ -182,6 +189,27 @@ function Get-TsFlight([string]$reqPath, [string]$ackPath) {
 function Get-TsRunningPort {
     $ports = 8310..8329
     if ($script:LptTsPorts) { $ports = $script:LptTsPorts }
+    # v3.70.1 P4: a closed loopback port takes about 2 s to refuse on Windows, so asking the 20 ports one after the other cost 40 s a scan
+    # (Texture Studio's first live run: about 2 minutes before the texture was built, 40 s in the revert). Connect to all of them at once,
+    # give them 1 s, and ask only the ports that accepted.
+    $pend = @()
+    foreach ($p in $ports) {
+        $c = New-Object Net.Sockets.TcpClient
+        $iar = $null
+        try { $iar = $c.BeginConnect([Net.IPAddress]::Loopback, [int]$p, $null, $null) } catch { }
+        $pend += , @($p, $c, $iar)
+    }
+    $until = (Get-Date).AddMilliseconds(1000)
+    $open = @()
+    foreach ($e in $pend) {
+        if ($null -eq $e[2]) { continue }
+        $ms = [Math]::Max(0, [int](($until - (Get-Date)).TotalMilliseconds))
+        $done = $false
+        try { $done = $e[2].AsyncWaitHandle.WaitOne($ms) } catch { }
+        if ($done) { try { $e[1].EndConnect($e[2]); $open += $e[0] } catch { } }
+    }
+    foreach ($e in $pend) { try { $e[1].Close() } catch { } }
+    $ports = $open
     foreach ($p in $ports) {
         $resp = $null
         $rd = $null
@@ -232,9 +260,38 @@ function Send-RevertRequest([string]$reqPath, [string]$ackPath, [string]$key, [U
     return $seq2
 }
 
+# ---------------------------------------------------------------- the shared request lock (v3.70.1, agreed with SH4 Texture Studio 2026-12-03)
+# PokeDir\request.lock: CreateFile GENERIC_WRITE, share 0, OPEN_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE. The enum values are spelled out: the string
+# form ('OpenOrCreate', 'Write', 'None', 4096, 'DeleteOnClose') binds in PowerShell to the (..., bufferSize, bool useAsync) overload ('DeleteOnClose' -> $true),
+# the file is then NOT deleted on close. The file is never deleted by hand (closing
+# the last handle deletes it, also when this process is killed); a leftover file nobody holds does not block. Held from before the first
+# <key>.dds write until the revert's final ack, so Texture Studio cannot send between the poke and the revert.
+# Returns @{ Stream = <FileStream or $null>; Status = "ok" | "busy" | "error"; Detail = <text> }
+function Open-RequestLock([string]$pokeDir, [int]$busySeconds) {
+    $p = Join-Path $pokeDir "request.lock"
+    $t0 = Get-Date
+    $denied = $null
+    while ($true) {
+        try {
+            $fs = [IO.FileStream]::new($p, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::Write, [IO.FileShare]::None, 4096, [IO.FileOptions]::DeleteOnClose)
+            return @{ Stream = $fs; Status = "ok"; Detail = $p }
+        } catch [IO.IOException] {
+            $code = $_.Exception.HResult -band 0xFFFF
+            if ($code -ne 32 -and $code -ne 33) { return @{ Stream = $null; Status = "error"; Detail = "$p could not be opened: $($_.Exception.Message)" } }  # not a sharing / lock violation
+            if (((Get-Date) - $t0).TotalSeconds -ge $busySeconds) { return @{ Stream = $null; Status = "busy"; Detail = $p } }
+        } catch [UnauthorizedAccessException] {
+            # Windows answers "access denied" for a file another process is deleting right now (its handle just closed): wait a moment, then report plainly
+            if ($null -eq $denied) { $denied = Get-Date }
+            if (((Get-Date) - $denied).TotalSeconds -ge 1.5) { return @{ Stream = $null; Status = "error"; Detail = "$p could not be opened: $($_.Exception.Message)" } }
+        } catch {
+            return @{ Stream = $null; Status = "error"; Detail = "$p could not be opened: $($_.Exception.Message)" }
+        }
+        Start-Sleep -Milliseconds 100
+    }
+}
+
 # ---------------------------------------------------------------- the test
-function Invoke-LiveTest([string]$game, [string]$pokeArg, [string]$logFile, [string]$procName, [int]$look) {
-    Write-Host "Close SH4 Texture Studio first: it shares the poke folder with this test, and the test refuses to run while it is open." -ForegroundColor Yellow
+function Invoke-LiveTest([string]$game, [string]$pokeArg, [string]$logFile, [string]$procName, [int]$look, [int]$lockWaitSeconds = 5) {
     $log = New-Object Collections.Generic.List[string]
     $fails = 0
     $stamp = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
@@ -250,6 +307,7 @@ function Invoke-LiveTest([string]$game, [string]$pokeArg, [string]$logFile, [str
     $reqPath = $null
     $ackPath = $null
     $key = $null
+    $lockStream = $null     # v3.70.1: PokeDir\request.lock, held from before the first write to the end (the finally block disposes it)
     try {
         if ($look -lt 0 -or $look -gt 600) {  # v3.70 Codex PO370-006: before anything is sent (a negative value made Start-Sleep throw after the poke)
             $log.Add("FAIL step 1: -LookSeconds $look is out of range (0 to 600). Nothing was sent.")
@@ -259,8 +317,10 @@ function Invoke-LiveTest([string]$game, [string]$pokeArg, [string]$logFile, [str
         $tsp = Get-TsRunningPort
         if ($tsp) {
             $log.Add("FAIL step 1: SH4 Texture Studio is running (it answers on 127.0.0.1:$tsp). Close SH4 Texture Studio first, then run this test. Nothing was written.")
+            Write-Host "Close SH4 Texture Studio first: it shares the poke folder with this test, and the test refuses to run while it is open." -ForegroundColor Yellow
             return 2
         }
+        Write-Host "Testing the live preview... (Texture Studio is closed: good)"
         # PokeDir: a -PokeDir argument, else SH4Refined.ini [Textures] PokeDir, else Texture Studio's own folder
         $iniPath = $null
         foreach ($p in @((Join-Path $game "SH4Refined\SH4Refined.ini"), (Join-Path $game "SH4Refined.ini"))) {
@@ -309,6 +369,20 @@ function Invoke-LiveTest([string]$game, [string]$pokeArg, [string]$logFile, [str
             return 1
         }
         $log.Add("PASS step 1: the game runs (pid $spid, SH4 Refined $build), heartbeat $age s old")
+        # v3.70.1: the shared lock, before anything is read for the decision to write and held to the end (the finally block)
+        $lk = Open-RequestLock $pd $lockWaitSeconds
+        if ($lk.Status -eq "busy") {
+            $log.Add("FAIL step 1: Texture Studio is sending to the game right now: close its Live view or wait, then run this test again. ($($lk.Detail) is held by another process; nothing was written.)")
+            Write-Host "Texture Studio is sending to the game right now: close its Live view or wait, then run this test again." -ForegroundColor Red
+            return 3
+        }
+        if ($lk.Status -ne "ok") {
+            $log.Add("FAIL step 1: $($lk.Detail). Nothing was written.")
+            Write-Host "FAIL: $($lk.Detail)" -ForegroundColor Red
+            return 1
+        }
+        $lockStream = $lk.Stream
+        $log.Add("PASS step 1b: holding $($lk.Detail) (shared with SH4 Texture Studio) for this test")
         # Texture Studio in flight? (its request newer than the last ack and under 130 s old)
         $reqPath = Join-Path $pd "request.ini"
         $ackPath = Join-Path $pd "ack.ini"
@@ -333,8 +407,14 @@ function Invoke-LiveTest([string]$game, [string]$pokeArg, [string]$logFile, [str
             return 1
         }
         $key = $key.ToLowerInvariant()
+        if ($w -gt 2048 -or $h -gt 2048) {  # v3.70.1: a 4096 x 4096 probe is a 22 MB poke: not a quick test
+            $log.Add("FAIL step 2: the probe texture is too large for a quick test ($w x $h $fmt). Stand in a lit room (Room 302 is best) so a smaller texture is on screen, wait 2 s and run this again. Nothing was written.")
+            Write-Host "The probe texture is too large ($w x $h): stand in a lit room, wait 2 s and run this test again." -ForegroundColor Yellow
+            return 1
+        }
         $log.Add("PASS step 2: probe $key, $w x $h $fmt, $lv level(s), pool $(Get-IniValue $sess 'Probe' 'pool'), drawn $(Get-IniValue $sess 'Probe' 'drawn')")
         # 3. the checkerboard and the request
+        Write-Host "Building the test texture..."
         $dds = New-CheckerDds $w $h $fmt $lv
         $md5 = Get-Md5Hex $dds
         # v3.70 Codex PO370-005: Texture Studio may have written a request since step 1: look again before the shared <key>.dds is replaced,
@@ -429,6 +509,8 @@ function Invoke-LiveTest([string]$game, [string]$pokeArg, [string]$logFile, [str
                 elseif (Test-Path -LiteralPath $ddsPath) { Remove-Item -LiteralPath $ddsPath -Force }
             } catch { $log.Add("note: could not tidy $ddsPath ($($_.Exception.Message))") }
         }
+        # v3.70.1: the lock goes last of the shared-folder work (the dds is put back above); DeleteOnClose removes the file, never by hand
+        if ($lockStream) { try { $lockStream.Dispose() } catch { } ; $lockStream = $null }
         # v3.70 Codex PO370-007: what was proven is the receiver and the apply path (acks); the screen is the user's to confirm
         if ($result -eq 0) { $log.Add("RESULT: PASS - the receiver applied the poke and the revert (both acknowledged). Whether the checkerboard really showed is not checked by this script: if you did not see it, the preview does not work for you yet.") }
         else { $log.Add("RESULT: FAIL - see the FAIL lines above.") }
@@ -451,7 +533,7 @@ function Wait-Ack([string]$ackPath, [UInt64]$seq, [int]$first, [int]$busy, $log)
         if (-not (Test-Path -LiteralPath $ackPath)) { continue }
         try { $a = Read-IniFile $ackPath } catch { continue }
         if ((Get-Seq (Get-IniValue $a "Ack" "seq")) -ne $seq) { continue }
-        $text = ([IO.File]::ReadAllText($ackPath) -replace "`r", "").Trim() -replace "`n", " | "
+        try { $text = ([IO.File]::ReadAllText($ackPath) -replace "`r", "").Trim() -replace "`n", " | " } catch { continue }  # v3.70.1: the receiver may be replacing ack.ini right now
         $st = Get-IniValue $a "Ack" "status"
         $isBusy = $false
         if ($st -eq "pending" -and $a.ContainsKey("keys")) { foreach ($k in @($a["keys"].get_Keys())) { if ($a["keys"][$k] -eq "pending:busy") { $isBusy = $true } } }
@@ -731,10 +813,11 @@ while ((Get-Date) -lt `$end) {
 }
 
 # ---------------------------------------------------------------- main
+if ($TsPorts.Count -gt 0) { $script:LptTsPorts = $TsPorts }  # test hook (v3.70.1 lock harness)
 if ($SelfTest) { exit (Invoke-SelfTest) }
 if (-not $GameDir) { $GameDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }  # <game>\SH4Refined\tools -> <game>
 if (-not $LogPath) { $LogPath = Join-Path $GameDir "SH4Refined\logs\live_preview_test.txt" }
-$rc = Invoke-LiveTest $GameDir $PokeDir $LogPath $ExpectProcess $LookSeconds
+$rc = Invoke-LiveTest $GameDir $PokeDir $LogPath $ExpectProcess $LookSeconds $LockWaitSeconds
 Write-Host ""
 Write-Host "The result is in $LogPath"
 exit $rc

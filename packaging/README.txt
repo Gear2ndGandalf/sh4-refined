@@ -1,4 +1,4 @@
-SH4 Refined v3.70.0 - for Silent Hill 4: The Room, GOG version (v7)
+SH4 Refined v3.70.1 - for Silent Hill 4: The Room, GOG version (v7)
 =======================================================================
 
 INSTALL (5 steps)
@@ -12,6 +12,8 @@ INSTALL (5 steps)
 5. Start the game. The Options are on six pages (Display, Controls, Interface, Sound, Effects, Gameplay).
 
 To update later: unpack the new zip and run its Install-SH4Refined.cmd. Your settings, logs and saves stay.
+If you have a newer SH4 Texture Studio or Content Manager installed than this package carries, the installer keeps yours;
+add -ReplaceTools to force this package's version (your data is never touched either way).
 
 By hand instead: copy everything inside "Game folder files" into the Silent Hill 4 folder (the one with
 SILENT HILL 4.exe). For the renderer, also copy d3d9.dll from "Optional - Renderer (dgVoodoo2)". Copy its
@@ -40,7 +42,7 @@ TROUBLESHOOTING
 - Something looks wrong in game: send SH4Refined\SH4Refined.log with your report. Playable Eileen needs v1.26.1
   or later.
 
-winmm.dll md5: B49B4172DCFB8A8649A78759ABF9945D
+winmm.dll md5: AE40F9C0BCF266B27B697541D92C65B6
 Full instructions: Docs\INSTALL.md. Changes: Docs\CHANGELOG.md. Credits and licenses: Docs\CREDITS.md,
 Docs\THIRD-PARTY-NOTICES.txt.
 

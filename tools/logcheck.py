@@ -1319,9 +1319,9 @@ VW_VIEW = re.compile(r"^window views: Room 302's window view: black sides (\d+) 
 VW_PEEP = re.compile(r"^window views: Water Prison peep: the mask spans x (-?\d+)\.\.(-?\d+) px of (\d+) \(y (-?\d+)\.\.(-?\d+) of (\d+)\); "
                      r"black beyond: (\d+) \| (\d+) px \((\d+) \| (\d+)\)")
 # v3.61 WS361: widescreen cut-scenes (Display > Cut-scene View) and Room 302's wide look-out (widescreen.inc)
-WS_CUT_IN = re.compile(r'^widescreen: cut-scenes: (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars|Full Width) \(\[Window\] CutsceneView=(\w+)\)')  # v3.62 WS362: + the new names  # v3.66 CS366: + Full Width
+WS_CUT_IN = re.compile(r'^widescreen: cut-scenes: (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars|Full Width|Original|Zoom) \(\[Window\] CutsceneView=(\w+)\)')  # v3.62 WS362: + the new names  # v3.66 CS366: + Full Width
 # v3.62 MN362: wide menus (menuwide.inc): the start line, each (picture, size) with sides, each refusal
-MW_IN = re.compile(r"^menus wide: sides beside full-screen pictures: (Ambient|Black|Wide Art)\b.*?\(\[Window\] MenuSides=(\w+)\)(.*?); "  # v3.63 WA363: + Wide Art
+MW_IN = re.compile(r"^menus wide: sides beside full-screen pictures: (Ambient|Black|Wide Art|Full Width)\b.*?\(\[Window\] MenuSides=(\w+)\)(.*?); "  # v3.63 WA363: + Wide Art
                    r"the title / Options backdrop: .*\(\[Window\] MenuBackdrop=(\w+)\)$")
 MW_SEEN = re.compile(r"^menus wide: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): (ambient|black) sides \(([^)]*)\), the edge band")
 MW_REFUSE = re.compile(r"^menus wide: (.+?) \(from ([0-9A-F]{8})\) at (\d+)x(\d+): no ambient sides \((.*)\): ")
@@ -1390,12 +1390,12 @@ WS_AMB_FAIL = re.compile(r"^widescreen: the ambient cut-scene sides were not dra
 WS_SIDES_SET = re.compile(r'^widescreen: (?:Cut-scene|Wide) Sides (Ambient|Black) \(was (Ambient|Black); (.+?)\)')  # v3.62 MERGE: the row is Wide Sides
 WS_LOOK = re.compile(r"^widescreen: Room 302's window view at (\d+)x(\d+): full width, the pan held to \+-([0-9.]+) \(stock \+-1\); "
                      r"black beyond the frame (\d+) \| (\d+) px")
-WS_SET = re.compile(r'^widescreen: Cut-scene View (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars|Full Width) \(was (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars|Full Width); (.+?)\)')  # v3.62 WS362: + the new names  # v3.66 CS366: + Full Width
+WS_SET = re.compile(r'^widescreen: (?:Cut-scene View|Cutscenes) (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars|Full Width|Original|Zoom) \(was (Vanilla Frame|Wide \+ Bars|No Bars|Black Bars|Full Width|Original|Zoom); (.+?)\)')  # v3.70.1 P3: + Cutscenes Original / Zoom  # v3.62 WS362: + the new names  # v3.66 CS366: + Full Width
 # v3.66 CS366: the cut-scene framing of v3.66 (widescreen.inc): its start line, a window story look, a peep lead-in, a flash
 WS66_IN = re.compile(r"^widescreen: cut-scene framing \(v3\.66\): (Full Width|No Bars|Black Bars)\b.*\[Window\] CutsceneWindowBars=(\w+)\).*"
                      r"\[Window\] CutscenePeepLeadIn=(\d)\).*\[Window\] CutsceneFlash=(\w+)\)")
 WS66_STORY = re.compile(r"^widescreen: Room 302 window story look \(key (\w+|\?), record ([0-9A-F]{8})\): (no bars|the game's bars)")
-WS66_LEAD = re.compile(r"^widescreen: peep lead-in scene ([0-9A-F]+) \(record ([0-9A-F]{8})\): framed as a story cut-scene \(Cut-scene View (.+?)\)")
+WS66_LEAD = re.compile(r"^widescreen: peep lead-in scene ([0-9A-F]+) \(record ([0-9A-F]{8})\): framed as a story cut-scene \((?:Cut-scene View|Cutscenes) (.+?)\)")
 WS66_FLASH = re.compile(r"^widescreen: cut-scene ([0-9A-F]+) flash picture fitted to the picture \(x([0-9.]+), rows ([0-9]+) \.\. ([0-9]+); (.+)\)$")
 WS66_CENSUS = re.compile(r"^widescreen: a full-canvas textured sprite from ([0-9A-F]{8}) is drawn 4:3 over a cropped cut-scene")
 # v3.62 SK362: the Spirit Vision key (spiritkey.inc): the first frame's summary, each activation, each end, the refusals
@@ -2929,7 +2929,7 @@ class Session:
                                   'bars' if m.group(3) == 'bars' else 'no bars', m.group(6), int(m.group('px'))))
             if m.group('look') == 'ambient':
                 self.ws_amb_crops += 1
-            if msg.endswith('; Cut-scene View Full Width') or '; Cut-scene View Full Width (' in msg:  # v3.66 CS366
+            if msg.endswith('; Cut-scene View Full Width') or '; Cut-scene View Full Width (' in msg or msg.endswith('; Cutscenes Full Width') or '; Cutscenes Full Width (' in msg:  # v3.66 CS366  # v3.70.1 P3: + Cutscenes
                 self.ws_crop_fill += 1
             return
         m = WS_LOOK.match(msg)

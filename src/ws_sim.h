@@ -61,13 +61,27 @@
 //    unless Black Bars: WsWinStoryBarsOff.
 // 9. The memory flashes (scenes 0x16 / 0x17 / 0x18, the full-canvas demo022_flash sprite drawn from 0x507CF4) are
 //    drawn at the cut-scene picture's own scale: WsFlashRoute / WsFlashRect.
+// v3.70.1 P3 (staging/options_layout/v3701/WIDESCREEN_WORDS.md; the user, 2026-12-03): the row is Cutscenes with the
+// values Original / Zoom / Full Width (default Full Width, ini Original / Zoom / FullWidth):
+// - Zoom = v3.61's No Bars (WS_CUT_VANILLA, the same look; ini Zoom, the old Vanilla / 1 / On / No Bars read as Zoom).
+// - Black Bars (v3.60's Hor+ view with the game's bars) is gone: Wide / 0 / Off / Black Bars read as Full Width.
+// - Original (WS_CUT_ORIGINAL, the old enum slot 0 of Black Bars) is new: the whole 4:3 frame in the middle, the game's
+//   own bars drawn as the game draws them: WsCutFrame's crop with f = 1 in every scene (zoom = G: the 4:3 height over
+//   the screen's height, the 4:3 width between black pillars, shift 0), the bars kept (WsCutKeepsBars). Views (Room
+//   302's window / peephole / hole) stay views with the game's bars, as Black Bars kept them.
+// - The old words are rewritten once to the new ones at the start (WsCutIniWord), the value kept (Wide: Full Width).
+// - At 4:3 (and narrower) the three Wide Screen rows are grey "Only for wide screens." (WsNarrow).
 #ifndef WS_SIM_H
 #define WS_SIM_H
 
 // ---------------------------------------------------------------- 1. the ini values and the cut-scene camera
 // the row's values (row order: No Bars, Black Bars, Full Width); v3.66 CS366: + WS_CUT_FILL
-enum { WS_CUT_WIDE = 0, WS_CUT_VANILLA = 1, WS_CUT_FILL = 2, WS_CUT_N = 3 };
-static const char *const kWsCutIni[WS_CUT_N] = { "Wide", "Vanilla", "FullWidth" };  // the ini words ([Window] CutsceneView)  // v3.66 CS366: + FullWidth
+// v3.70.1 P3: the row's order and ini words are Original (0) / Zoom (1) / Full Width (2) = the enum; Black Bars
+// (WS_CUT_WIDE, slot 0 until v3.70.0) is gone, Original takes its slot; WS_CUT_ZOOM names v3.61's WS_CUT_VANILLA.
+enum { WS_CUT_ORIGINAL = 0, WS_CUT_VANILLA = 1, WS_CUT_FILL = 2, WS_CUT_N = 3 };
+#define WS_CUT_ZOOM WS_CUT_VANILLA
+#define WS_CUT_DEFAULT WS_CUT_FILL  // v3.70.1 P3: a new install and an ini without the key (was Vanilla)
+static const char *const kWsCutIni[WS_CUT_N] = { "Original", "Zoom", "FullWidth" };  // the ini words ([Window] CutsceneView)  // v3.66 CS366: + FullWidth  // v3.70.1 P3: Original, Zoom (were Wide, Vanilla)
 enum { WS_NOBARS_PILLARS = 0, WS_NOBARS_FILL = 1, WS_NOBARS_N = 2 };  // a scene without bars (hidden [Window] CutsceneNoBars)
 static const char *const kWsNoBarsIni[WS_NOBARS_N] = { "Pillars", "Fill" };
 
@@ -83,22 +97,42 @@ static int WsSame(const char *a, const char *b)  // case-blind, leading / traili
     while (a < e && *b && WsLower((unsigned char)*a) == WsLower((unsigned char)*b)) ++a, ++b;
     return a == e && !*b;
 }
-// [Window] CutsceneView: Vanilla / Wide (the row's words), also 1 / 0, the screen words and the first build's Fill;
-// empty = the default (Vanilla). *known = 0 for any other text (read as Vanilla).
-// v3.66 CS366: FullWidth / Full Width = WS_CUT_FILL (Fill and Fill Screen stay Vanilla: old inis keep No Bars)
+// [Window] CutsceneView (v3.70.1 P3): Original / Zoom / FullWidth (the row's ini words, also the screen words);
+// the old words still read: Vanilla, Vanilla Frame, 1, On, Fill, Fill Screen, No Bars = Zoom (v3.61's No Bars look);
+// Wide, 0, Off, Wide + Bars, Black Bars = Full Width (Black Bars is gone, the user's "Omit Wide View", 2026-12-03).
+// Empty (no key) = the default, Full Width. *known = 0 for any other text (read as the default, Full Width).
 static int WsCutParse(const char *s, int *known)
 {
     *known = 1;
-    if (s && (WsSame(s, "FullWidth") || WsSame(s, "Full Width"))) return WS_CUT_FILL;  // v3.66 CS366
-    if (!s || !*s || WsSame(s, "Vanilla") || WsSame(s, "Vanilla Frame") || WsSame(s, "1") || WsSame(s, "On") ||
-        WsSame(s, "Fill") || WsSame(s, "Fill Screen") || WsSame(s, "No Bars"))  // v3.62 WS362: + the new screen word
-        return WS_CUT_VANILLA;
-    if (WsSame(s, "Wide") || WsSame(s, "0") || WsSame(s, "Wide + Bars") || WsSame(s, "Off") ||
-        WsSame(s, "Black Bars"))  // v3.62 WS362: + the new screen word
-        return WS_CUT_WIDE;
+    if (!s || !*s) return WS_CUT_DEFAULT;  // v3.70.1 P3: was Vanilla
+    if (WsSame(s, "Original")) return WS_CUT_ORIGINAL;  // v3.70.1 P3
+    if (WsSame(s, "FullWidth") || WsSame(s, "Full Width")) return WS_CUT_FILL;  // v3.66 CS366
+    if (WsSame(s, "Zoom") || WsSame(s, "Vanilla") || WsSame(s, "Vanilla Frame") || WsSame(s, "1") || WsSame(s, "On") ||
+        WsSame(s, "Fill") || WsSame(s, "Fill Screen") || WsSame(s, "No Bars"))  // v3.62 WS362: + the screen word  // v3.70.1 P3: + Zoom
+        return WS_CUT_ZOOM;
+    if (WsSame(s, "Wide") || WsSame(s, "0") || WsSame(s, "Wide + Bars") || WsSame(s, "Off") || WsSame(s, "Black Bars") ||
+        WsSame(s, "Wide View"))  // v3.70.1 P3: Black Bars is gone: its words read as Full Width
+        return WS_CUT_FILL;
     *known = 0;
-    return WS_CUT_VANILLA;
+    return WS_CUT_DEFAULT;  // v3.70.1 P3: was Vanilla
 }
+// v3.70.1 P3: the word to write back once at the start: NULL = leave the key as it is (missing, already the ini word
+// of its value, or unknown: the unknown text is only logged); else kWsCutIni[value] (an old word: Vanilla -> Zoom,
+// Wide -> FullWidth, Full Width -> FullWidth ...). The value never changes.
+static const char *WsCutIniWord(const char *s)
+{
+    int known, v;
+    if (!s || !*s) return 0;
+    v = WsCutParse(s, &known);
+    if (!known || WsSame(s, kWsCutIni[v])) return 0;
+    return kWsCutIni[v];
+}
+// v3.70.1 P3: 1 = this frame keeps the game's own cinema bars in a crop (Original; Zoom and Full Width leave them out)
+static int WsCutKeepsBars(int mode) { return mode == WS_CUT_ORIGINAL; }
+// v3.70.1 P3: 1 = a w x h game picture is no wider than 4:3 (the three Wide Screen rows are grey: "Only for wide
+// screens."); the same 4:3 test as WsCutFrame's (G = (4/3) H / W >= 0.999); a bad size counts as 4:3.
+static float WsShape(int w, int h);
+static int WsNarrow(int w, int h) { return !(WsShape(w, h) < 0.999f); }
 // hidden [Window] CutsceneNoBars: Pillars (default) / Fill; *known as above
 static int WsNoBarsParse(const char *s, int *known)
 {
@@ -148,8 +182,9 @@ static void WsCutFrame(float shape, int mode, int scene, float f, float c, WsCut
     float h, lim;
     if (!(shape > 0.05f && shape <= 4.0f)) shape = 1.0f;  // (a bad size: the stock 4:3 zoom)
     o->zoom = shape, o->shift = 0.0f, o->frustum = 1.0f, o->pillar = 0.0f, o->crop = 0;
-    if ((mode != WS_CUT_VANILLA && mode != WS_CUT_FILL) || !scene || !(shape < 0.999f)) return;  // play, a view, 4:3, Black Bars: Hor+ as before  // v3.66 CS366: + FILL
+    if (mode < 0 || mode >= WS_CUT_N || !scene || !(shape < 0.999f)) return;  // play, a view, 4:3: Hor+ as before  // v3.66 CS366: + FILL  // v3.70.1 P3: + Original (Black Bars gone)
     if (mode == WS_CUT_FILL) f = 0.0f;  // v3.66 CS366: Full Width fills the width in every scene
+    if (mode == WS_CUT_ORIGINAL) f = 1.0f, c = 0.0f;  // v3.70.1 P3: Original: the whole 4:3 frame (its bars drawn on it) in every scene
     o->crop = 1;
     o->zoom = f > 0.0f && shape / f < 1.0f ? shape / f : 1.0f;      // z = min(1, G / f)
     h = shape / o->zoom;                                             // the height shown, of the 4:3 height (>= f)
@@ -480,7 +515,7 @@ static int WsPeepLeadIn(unsigned rec, unsigned scene)
 //    4:3 and Black Bars keep the game's bars.
 static int WsWinStoryBarsOff(int window, int story, float shape, int mode, int lookOk, int barsOff)
 {
-    return window && story && shape > 0.05f && shape < 0.999f && mode != WS_CUT_WIDE && mode >= 0 && mode < WS_CUT_N &&
+    return window && story && shape > 0.05f && shape < 0.999f && !WsCutKeepsBars(mode) && mode >= 0 && mode < WS_CUT_N &&  // v3.70.1 P3: Original keeps the bars (was Black Bars)
            lookOk && barsOff;
 }
 // 8b. v3.69 I2: the cinema bars are left out in Room 302's hole-appears scenes (record 0x61A38C, update 0x4D2E20: it sets
@@ -490,7 +525,7 @@ static int WsWinStoryBarsOff(int window, int story, float shape, int mode, int l
 //    [Window] CutsceneWindowBars Off (shared with the window look). 4:3 and Black Bars keep the game's bars.
 static int WsHoleBarsOff(int flag, int story, int track, float shape, int mode, int barsOff)
 {
-    return flag && !story && !track && shape > 0.05f && shape < 0.999f && mode != WS_CUT_WIDE && mode >= 0 &&
+    return flag && !story && !track && shape > 0.05f && shape < 0.999f && !WsCutKeepsBars(mode) && mode >= 0 &&  // v3.70.1 P3: Original keeps the bars
            mode < WS_CUT_N && barsOff;
 }
 // hidden [Window] CutsceneWindowBars: Off (default: no bars in a story look) / Game (the game's bars); *known as above
@@ -520,7 +555,7 @@ static int WsFlashParse(const char *s, int *known)
 static int WsFlashRoute(float S, int mode, int crop, int flashIni, int artAllowed)
 {
     if (!(S > 1.001f && S < 16.0f) || !flashIni || mode < 0 || mode >= WS_CUT_N) return WS_FLASH_STOCK;
-    if (artAllowed && mode == WS_CUT_WIDE && !crop) return WS_FLASH_ART;
+    if (artAllowed && mode == WS_CUT_ORIGINAL && !crop) return WS_FLASH_ART;  // v3.70.1 P3: was Black Bars (never reached: artAllowed is 0)
     return WS_FLASH_ZOOM;
 }
 // The zoomed rect (canvas units: x, y, w, h). In a crop (No Bars / Full Width) the flash takes the 3D picture's own

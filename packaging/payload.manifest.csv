@@ -1,9 +1,9 @@
-# version=3.70.0
+# version=3.70.1
 # SH4 Refined package manifest (assemble365.py). path = where the file goes in the game folder; the file sits in
 # "Game folder files\<path>" or, for the root renderer files, "Optional - Renderer (dgVoodoo2)\<path>".
 # role: core / widescreen / renderer (the installer leaves renderer out with -NoRenderer).
 path,md5,size,role
-winmm.dll,B49B4172DCFB8A8649A78759ABF9945D,3141632,core
+winmm.dll,AE40F9C0BCF266B27B697541D92C65B6,3153408,core
 SH4Refined\fonts\CormorantGaramond.OFL.txt,6085761D4B4B031541E48038B5701C6F,4387,core
 SH4Refined\fonts\CormorantGaramond.sh4font,128642C3BBD46C50F320384B32F30964,3168800,core
 SH4Refined\fonts\CrimsonText.OFL.txt,F93D0743509FBFCD16E258691F450A1B,4393,core
@@ -15,7 +15,7 @@ SH4Refined\preview\SH4Refined_preview_stock.heat,D78253C2FB4E78283656BF5F678FF34
 SH4Refined\preview\SH4Refined_preview_stock.spirit,F644757CB7BDB6B73DBEC1F01646209A,64780,core
 SH4Refined\preview\SH4Refined_preview_stock.cold,08BAEA4FFCD106F8D14A6EC6B811442F,10308,core
 SH4Refined\tools\Test Live Preview.cmd,F116841F419D8686E9FBBAD47398F5B6,489,core
-SH4Refined\tools\Test Live Preview.ps1,3B597213FEA7BA5637CE485F47D676FD,44858,core
+SH4Refined\tools\Test Live Preview.ps1,2ECBEE266B7524579F89EEA8668E4C6B,51036,core
 SH4Refined\widescreen\026d01cc2ea7c148.dds,1A5C3F07974C26E82F838B5091F96CAC,2797696,widescreen
 SH4Refined\widescreen\038ac0584929d18d.dds,95E0A5D74EB811C6814866175804EF94,2797696,widescreen
 SH4Refined\widescreen\1246170dd37e9d43.dds,E723E1C1790252AA60AF4B2F8751A998,2797696,widescreen

@@ -46,6 +46,10 @@
 // far side and the near side are marked and composed one after the other (the top stencil bits cleared in between). The
 // pause's depth map holds a strength-free depth index (DofMakeBandList); the page marks any strength from it by alpha
 // tests. Without the blend shader the steps fall back to whole levels (logged once).
+// v3.70.1 DF3701 (the Wall Boss room, stage 0x0B room 7; staging/v3701/research/R3_WALLBOSS_DOF.md): a focus farther than
+// DOF_F_DEEP (1500) widens the sharp band on both sides and spreads its steps (dof_sim.h DofGridW; the pause's depth map the
+// same); the budget's GPU ladder level 1 draws every other quarter step (DofPlanHalf, still blended; v3.69 whole levels: hard
+// band edges). Hidden [ScreenEffects] DofDeepFocus=0: v3.70's band rule.
 // v3.52 FX352 (USER_FEEDBACK_v351 D3: "Depth of Field switches off when the camera is very close"; the log: "the player is
 // nearer than 150 (a first-person view)" in 10639 frames, 7733 of them in one Subway World room): first person is the
 // game's own state only (Room 302's camera: stages 1 / 0x0A, the camera dispatch 0x4FF900; the views of another place:
@@ -116,6 +120,7 @@ static unsigned g_dofEligible, g_dofDrawn, g_dofSceneFoc;
 static unsigned g_dofCloseFoc;              // v3.52 FX352: frames drawn with the player close to the camera (this room)
 static int g_dofCapClose;                   // v3.52 FX352: the pause's copy was taken with a close player (the far side only)
 static int g_dofCloseSeen;                  // v3.52 FX352: this room's first close shot was logged
+static int g_dofDeepSeen;                   // v3.70.1 DF3701: this room's first far-focus frame was logged
 static DofTally g_dofTally;                 // v3.44 DF344: each asked / skipped frame's reason in this room
 static double g_dofMs;
 static float g_dofMsMax, g_dofFMin, g_dofFMax;
@@ -140,7 +145,7 @@ static void DofTexts(void)
     Encode(g_txtDof[DFM_NA], 72, OLW_OFF_SESSION);
     Encode(g_txtDof[DFM_STR_D], 72, OLW_DOF_STRENGTH_D);  // v3.45 QS345  // v3.58 PV358
     for (v = 0; v < DOF_MODE_N; ++v) {
-        Encode(g_txtDof[DFM_V0 + v], 72, kDofModeName[v]);
+        Encode(g_txtDof[DFM_V0 + v], 72, v == 1 ? OLW_DOF_DEPTH_OF_FIELD_V_CUTSCENES : kDofModeName[v]);  // v3.70.1 P3: the screen word Cutscenes (the ini word stays Cut-scenes)
         g_dofModeIds[v] = MSG_DOF0 + DFM_V0 + v;
     }
     for (v = 0; v < DOFS_N; ++v) {
@@ -788,6 +793,7 @@ static void DofRoomTick(DWORD room)
     g_dofProbeVerdict = g_dofProbeOn && RbOff() ? DOFP_NOREAD : g_dofProbeOn && g_dofRbBad ? DOFP_BADREAD : DOFP_NONE;  // v3.61 DF361: + BADREAD
     g_dofEligible = g_dofDrawn = g_dofSceneFoc = 0;
     g_dofCloseFoc = 0, g_dofCloseSeen = 0, g_dofProbeFadeSkip = 0;  // v3.52 FX352 / v3.69 DF369
+    g_dofDeepSeen = 0;  // v3.70.1 DF3701
     g_dofProbeNext = DOF_PROBE_AFTER, g_dofProbeTries = 0;  // v3.45 RB345-01
     memset(&g_dofTally, 0, sizeof g_dofTally);
     g_dofMs = 0.0;
@@ -1118,7 +1124,7 @@ static void DofCtxRescue(void *dev, DofCtx *c)
 // (DofStArm) and disarms it after (the last clean). 1 = every draw went through.
 static int DofDrawSides(void *dev, const DofPlanT *pl, int strength, int fromBand, float w, float h, int *draws)
 {
-    const int blend = DofBlend(dev) && g_dofGpuNow < BGG_WHOLE;  // v3.69 DF369: GPU level 1: whole levels only
+    const int blend = DofBlend(dev);  // v3.70.1 DF3701: the GPU ladder's level 1 is half steps (DofDrawFrame), still blended (v3.69: whole levels)
     int sd, ok = DofStencilClean(dev, w, h, -1e9f, 1e9f), done = 0;
     for (sd = 0; sd < DOF_SIDES && ok; ++sd) {
         const DofSideT *s = &pl->side[sd];
@@ -1178,6 +1184,8 @@ static int DofDrawFrame(void *dev, int draw, int cap, float F, int strength, int
         draw = 0;
     } else if (draw && farOnly && !DofPlanFarOnly(&pl, strength)) {  // v3.52 FX352: nothing beyond her within the far plane
         draw = 0;  // (*drew stays DOFN_NOPLAN: "no slice between the near and far planes"; not an anomaly)
+    } else if (draw && !cap && g_dofGpuNow >= BGG_HALF && !DofPlanHalf(&pl, strength)) {  // v3.70.1 DF3701: the GPU ladder, level 1+
+        draw = 0;  // (never: a side keeps its last slice)
     }
     if (!draw && !cap) return 1;
     if (!DofShader(dev)) return *fail = "the 4-tap shader could not be made", 0;
@@ -1374,6 +1382,15 @@ static void DofFrame(void *dev)
         if (F > g_dofFMax) g_dofFMax = F;
         if (src == DOFF_SCENE) ++g_dofSceneFoc;
         if (src == DOFF_CLOSE) ++g_dofCloseFoc;  // v3.52 FX352
+        if (DofDeepK(F) > 1.0f && !g_dofDeepSeen) {  // v3.70.1 DF3701: the first far-focus frame of a room
+            static volatile LONG s_q;
+            g_dofDeepSeen = 1;
+            if (LogQuota(&s_q, 200))
+                LogV("depth of field: stage %lX room %lX: a far focus (%.0f, over %.0f): the sharp band widened (%s: sharp from %.0f to %.0f, "
+                     "v3.70's rule %.0f to %.0f; its steps spread x%.2f; [ScreenEffects] DofDeepFocus=0 = v3.70's rule)", room >> 16, room & 0xFFFF,
+                     F, DOF_F_DEEP, kDofStrName[strength], DofSliceW(F, strength, DOF_NEAR, 1), DofSliceW(F, strength, DOF_FAR, 1),
+                     F * DofGridR(kDofRamp[strength][DOF_NEAR].g[0]), F * DofGridR(kDofRamp[strength][DOF_FAR].g[0]), DofDeepS(F));
+        }
         if (!g_dofFirstLogged++)
             Log("depth of field: first frame drawn (%s, %s): focus %.0f (%s), %d slice(s), %d blurred band(s), %.2f ms; render targets %.1f MB; %s",
                 kDofModeName[mode], kDofStrName[strength], F, kDofFocusName[src], nSlices, nDraws, ms, DofMb(g_dofVram),
@@ -1777,6 +1794,7 @@ static void DofInstall(void)
     g_dofStr = v;
     g_dofSpiritKeep = GetPrivateProfileIntA("ScreenEffects", "DofSpirit", 0, g_iniPath) != 0;  // v3.59 DF359 (hidden)
     g_dofCutDemo = GetPrivateProfileIntA("ScreenEffects", "DofCutDemo", 0, g_iniPath) != 0;  // v3.64 DP364 (hidden)
+    g_dofDeep = GetPrivateProfileIntA("ScreenEffects", "DofDeepFocus", 1, g_iniPath) != 0;  // v3.70.1 DF3701 (hidden; dof_sim.h)
     g_dofPrevOn = GetPrivateProfileIntA("ScreenEffects", "DofPreview", 1, g_iniPath) != 0;
     g_dofProbeOn = GetPrivateProfileIntA("ScreenEffects", "DofProbe", 1, g_iniPath) != 0;
     g_dofLogN = GetPrivateProfileIntA("ScreenEffects", "DofLog", 0, g_iniPath) ? 120 : 0;
@@ -1817,6 +1835,9 @@ static void DofInstall(void)
     if (g_dofSpiritKeep)  // v3.59 DF359
         Log("depth of field: [ScreenEffects] DofSpirit=1: the blur is drawn under Spirit Vision too (v3.58's order: its edge world "
             "is built from the blurred frame)");
+    if (!g_dofDeep)  // v3.70.1 DF3701
+        Log("depth of field: [ScreenEffects] DofDeepFocus=0: v3.70's band rule (the sharp band a fixed ratio of the focus at every "
+            "distance; the default widens it for a focus farther than %.0f)", DOF_F_DEEP);
     if (g_dofCutDemo)  // v3.64 DP364
         Log("depth of field: [ScreenEffects] DofCutDemo=1: Cut-scenes blurs the preview on Effects > Depth of Field (v3.62's "
             "demonstration; the default shows no blur for Cut-scenes in any preview)");

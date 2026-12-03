@@ -60,7 +60,7 @@
 #define OLW_DISPLAY_FRAME_PACING_V_EVEN              "Even"  /* Display / Frame Pacing */
 #define OLW_DISPLAY_FRAME_PACING_VD_EVEN             "Even: steadier motion; about 1 ms more input lag."  /* Display / Frame Pacing / Even */
 #define OLW_DISPLAY_WIDE_SCREEN_L                    "Wide Screen"  /* Display / Wide Screen */
-#define OLW_DISPLAY_WIDE_SCREEN_D                    "Cut-scenes, movies and menu sides on wide screens."  /* Display / Wide Screen */
+#define OLW_DISPLAY_WIDE_SCREEN_D                    "Cutscenes, movies and menus on wide screens."  /* Display / Wide Screen */
 #define OLW_DISPLAY_RENDERER_L                       "Renderer"  /* Display / Renderer */
 #define OLW_DISPLAY_RENDERER_D                       "How the game draws. Next start."  /* Display / Renderer */
 #define OLW_DISPLAY_RENDERER_V_DIRECT3D_11           "Direct3D 11"  /* Display / Renderer */
@@ -77,28 +77,30 @@
 #define OLW_DISPLAY_BRIGHTNESS_D                     "Opens the brightness test screen."  /* Display / Brightness */
 #define OLW_DISPLAY_GAMMA_L                          "Gamma"  /* Display / Gamma */
 #define OLW_DISPLAY_GAMMA_D                          "Opens the gamma test screen."  /* Display / Gamma */
-#define OLW_WIDESCREEN_CUT_SCENE_VIEW_L              "Cut-scene View"  /* Display > Wide Screen / Cut-scene View */
-#define OLW_WIDESCREEN_CUT_SCENE_VIEW_D              "How cut-scenes fit a wide screen. 4:3 is unchanged."  /* Display > Wide Screen / Cut-scene View */
-#define OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS      "No Bars"  /* Display > Wide Screen / Cut-scene View */
-#define OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_NO_BARS     "No Bars: the game's own framing, enlarged."  /* Display > Wide Screen / Cut-scene View / No Bars */
-#define OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS   "Black Bars"  /* Display > Wide Screen / Cut-scene View */
-#define OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_BLACK_BARS  "Black Bars: a wider view of the scene."  /* Display > Wide Screen / Cut-scene View / Black Bars */
-#define OLW_WIDESCREEN_CUT_SCENE_VIEW_V_FULL_WIDTH   "Full Width"  /* Display > Wide Screen / Cut-scene View */
-#define OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_FULL_WIDTH  "Full Width: fills the width; top and bottom are cut."  /* Display > Wide Screen / Cut-scene View / Full Width */
+#define OLW_WIDESCREEN_CUTSCENES_L                   "Cutscenes"  /* Display > Wide Screen / Cutscenes */
+#define OLW_WIDESCREEN_CUTSCENES_D                   "How in-game cutscenes fit a wide screen."  /* Display > Wide Screen / Cutscenes */
+#define OLW_WIDESCREEN_CUTSCENES_V_ORIGINAL          "Original"  /* Display > Wide Screen / Cutscenes */
+#define OLW_WIDESCREEN_CUTSCENES_VD_ORIGINAL         "Original: 4:3 in the middle, as the game shows it."  /* Display > Wide Screen / Cutscenes / Original */
+#define OLW_WIDESCREEN_CUTSCENES_V_ZOOM              "Zoom"  /* Display > Wide Screen / Cutscenes */
+#define OLW_WIDESCREEN_CUTSCENES_VD_ZOOM             "Zoom: drops the game's black bars; fills 16:9."  /* Display > Wide Screen / Cutscenes / Zoom */
+#define OLW_WIDESCREEN_CUTSCENES_V_FULL_WIDTH        "Full Width"  /* Display > Wide Screen / Cutscenes */
+#define OLW_WIDESCREEN_CUTSCENES_VD_FULL_WIDTH       "Full Width: fills the width; top and bottom are cut."  /* Display > Wide Screen / Cutscenes / Full Width */
 #define OLW_WIDESCREEN_MOVIES_L                      "Movies"  /* Display > Wide Screen / Movies */
-#define OLW_WIDESCREEN_MOVIES_D                      "How the game's movies fit a wide screen."  /* Display > Wide Screen / Movies */
+#define OLW_WIDESCREEN_MOVIES_D                      "How the pre-rendered movies fit a wide screen."  /* Display > Wide Screen / Movies */
 #define OLW_WIDESCREEN_MOVIES_V_ORIGINAL             "Original"  /* Display > Wide Screen / Movies */
 #define OLW_WIDESCREEN_MOVIES_VD_ORIGINAL            "Original: 4:3 in the middle, as the game shows it."  /* Display > Wide Screen / Movies / Original */
 #define OLW_WIDESCREEN_MOVIES_V_ZOOM                 "Zoom"  /* Display > Wide Screen / Movies */
-#define OLW_WIDESCREEN_MOVIES_VD_ZOOM                "Zoom: drops the movie's own black bars; fills 16:9."  /* Display > Wide Screen / Movies / Zoom */
+#define OLW_WIDESCREEN_MOVIES_VD_ZOOM                "Zoom: drops the game's black bars; fills 16:9."  /* Display > Wide Screen / Movies / Zoom */
 #define OLW_WIDESCREEN_MOVIES_V_FULL_WIDTH           "Full Width"  /* Display > Wide Screen / Movies */
 #define OLW_WIDESCREEN_MOVIES_VD_FULL_WIDTH          "Full Width: fills the width; top and bottom are cut."  /* Display > Wide Screen / Movies / Full Width */
-#define OLW_WIDESCREEN_MENU_SIDES_L                  "Menu Sides"  /* Display > Wide Screen / Menu Sides */
-#define OLW_WIDESCREEN_MENU_SIDES_D                  "What fills the sides of menus and pictures."  /* Display > Wide Screen / Menu Sides */
-#define OLW_WIDESCREEN_MENU_SIDES_V_WIDE_ART         "Wide Art"  /* Display > Wide Screen / Menu Sides */
-#define OLW_WIDESCREEN_MENU_SIDES_VD_WIDE_ART        "Wide Art: more of each picture's own art."  /* Display > Wide Screen / Menu Sides / Wide Art */
-#define OLW_WIDESCREEN_MENU_SIDES_V_BLACK            "Black"  /* Display > Wide Screen / Menu Sides */
-#define OLW_WIDESCREEN_MENU_SIDES_VD_BLACK           "Black: plain black beside every picture."  /* Display > Wide Screen / Menu Sides / Black */
+#define OLW_WIDESCREEN_MENUS_L                       "Menus"  /* Display > Wide Screen / Menus */
+#define OLW_WIDESCREEN_MENUS_D                       "How menus, maps and memos fit a wide screen."  /* Display > Wide Screen / Menus */
+#define OLW_WIDESCREEN_MENUS_V_WIDE_ART              "Wide Art"  /* Display > Wide Screen / Menus */
+#define OLW_WIDESCREEN_MENUS_VD_WIDE_ART             "Wide Art: more of each picture's own art."  /* Display > Wide Screen / Menus / Wide Art */
+#define OLW_WIDESCREEN_MENUS_V_BLACK                 "Black"  /* Display > Wide Screen / Menus */
+#define OLW_WIDESCREEN_MENUS_VD_BLACK                "Black: plain black beside every picture."  /* Display > Wide Screen / Menus / Black */
+#define OLW_WIDESCREEN_MENUS_V_FULL_WIDTH            "Full Width"  /* Display > Wide Screen / Menus */
+#define OLW_WIDESCREEN_MENUS_VD_FULL_WIDTH           "Full Width: fills the width; top and bottom are cut."  /* Display > Wide Screen / Menus / Full Width */
 #define OLW_CONTROLS_BUTTONS_L                       "Buttons"  /* Controls / Buttons */
 #define OLW_CONTROLS_BUTTONS_D                       "Keys and pad buttons for every action."  /* Controls / Buttons */
 #define OLW_CONTROLS_DEFAULT_SPEED_L                 "Default Speed"  /* Controls / Default Speed */
@@ -566,12 +568,12 @@
 #define OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH          "High: the filter's full look."  /* Effects / Filter Strength / High */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA          "Ultra"  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA         "Ultra: stronger; heat and ghosts look as at High."  /* Effects / Filter Strength / Ultra */
-#define OLW_EFFECTS_CUT_SCENE_FILTER_L               "Cut-scene Filter"  /* Effects / Cut-scene Filter */
-#define OLW_EFFECTS_CUT_SCENE_FILTER_D               "Filter and Bloom in cut-scenes too."  /* Effects / Cut-scene Filter */
-#define OLW_EFFECTS_CUT_SCENE_FILTER_V_ON            "On"  /* Effects / Cut-scene Filter */
-#define OLW_EFFECTS_CUT_SCENE_FILTER_VD_ON           "On: also in cut-scenes."  /* Effects / Cut-scene Filter / On */
-#define OLW_EFFECTS_CUT_SCENE_FILTER_V_OFF           "Off"  /* Effects / Cut-scene Filter */
-#define OLW_EFFECTS_CUT_SCENE_FILTER_VD_OFF          "Off: only in play."  /* Effects / Cut-scene Filter / Off */
+#define OLW_EFFECTS_CUTSCENE_FILTER_L                "Cutscene Filter"  /* Effects / Cutscene Filter */
+#define OLW_EFFECTS_CUTSCENE_FILTER_D                "Filter and Bloom in cutscenes too."  /* Effects / Cutscene Filter */
+#define OLW_EFFECTS_CUTSCENE_FILTER_V_ON             "On"  /* Effects / Cutscene Filter */
+#define OLW_EFFECTS_CUTSCENE_FILTER_VD_ON            "On: also in cutscenes."  /* Effects / Cutscene Filter / On */
+#define OLW_EFFECTS_CUTSCENE_FILTER_V_OFF            "Off"  /* Effects / Cutscene Filter */
+#define OLW_EFFECTS_CUTSCENE_FILTER_VD_OFF           "Off: only in play."  /* Effects / Cutscene Filter / Off */
 #define OLW_EFFECTS_BLOOM_L                          "Bloom"  /* Effects / Bloom */
 #define OLW_EFFECTS_BLOOM_D                          "Bright lights glow."  /* Effects / Bloom */
 #define OLW_EFFECTS_BLOOM_V_OFF                      "Off"  /* Effects / Bloom */
@@ -620,8 +622,8 @@
 #define OLW_DOF_DEPTH_OF_FIELD_D                     "Blur by distance from you."  /* Effects > Depth of Field / Depth of Field */
 #define OLW_DOF_DEPTH_OF_FIELD_V_OFF                 "Off"  /* Effects > Depth of Field / Depth of Field */
 #define OLW_DOF_DEPTH_OF_FIELD_VD_OFF                "Off: everything stays sharp."  /* Effects > Depth of Field / Depth of Field / Off */
-#define OLW_DOF_DEPTH_OF_FIELD_V_CUT_SCENES          "Cut-scenes"  /* Effects > Depth of Field / Depth of Field */
-#define OLW_DOF_DEPTH_OF_FIELD_VD_CUT_SCENES         "Cut-scenes: not in play or in the preview."  /* Effects > Depth of Field / Depth of Field / Cut-scenes */
+#define OLW_DOF_DEPTH_OF_FIELD_V_CUTSCENES           "Cutscenes"  /* Effects > Depth of Field / Depth of Field */
+#define OLW_DOF_DEPTH_OF_FIELD_VD_CUTSCENES          "Cutscenes: not in play or in the preview."  /* Effects > Depth of Field / Depth of Field / Cutscenes */
 #define OLW_DOF_DEPTH_OF_FIELD_V_ALWAYS              "Always"  /* Effects > Depth of Field / Depth of Field */
 #define OLW_DOF_DEPTH_OF_FIELD_VD_ALWAYS             "Always: in play too."  /* Effects > Depth of Field / Depth of Field / Always */
 #define OLW_DOF_STRENGTH_L                           "Strength"  /* Effects > Depth of Field / Strength */
@@ -1700,6 +1702,7 @@
 #define OLW_DISPLAY_FRAME_PACING_GREY                "Needs a Frame Rate above 30 in true frames."  /* v3.65 */
 #define OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN "Any Time: Jasper and Richard before they die."  /* v3.65 */
 #define OLW_ABOUT_TESTERS                            "Perfect End Strange, Lexzeyfer, Prime, EliParker28."  /* v3.66 */
+#define OLW_WIDESCREEN_GREY_43                       "Only for wide screens."  /* v3.70.1 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -1775,14 +1778,14 @@
     X('D', OLW_DISPLAY_BRIGHTNESS_D, "OLW_DISPLAY_BRIGHTNESS_D") \
     X('L', OLW_DISPLAY_GAMMA_L, "OLW_DISPLAY_GAMMA_L") \
     X('D', OLW_DISPLAY_GAMMA_D, "OLW_DISPLAY_GAMMA_D") \
-    X('L', OLW_WIDESCREEN_CUT_SCENE_VIEW_L, "OLW_WIDESCREEN_CUT_SCENE_VIEW_L") \
-    X('D', OLW_WIDESCREEN_CUT_SCENE_VIEW_D, "OLW_WIDESCREEN_CUT_SCENE_VIEW_D") \
-    X('V', OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS, "OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS") \
-    X('D', OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_NO_BARS, "OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_NO_BARS") \
-    X('V', OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS, "OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS") \
-    X('D', OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_BLACK_BARS, "OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_BLACK_BARS") \
-    X('V', OLW_WIDESCREEN_CUT_SCENE_VIEW_V_FULL_WIDTH, "OLW_WIDESCREEN_CUT_SCENE_VIEW_V_FULL_WIDTH") \
-    X('D', OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_FULL_WIDTH, "OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_FULL_WIDTH") \
+    X('L', OLW_WIDESCREEN_CUTSCENES_L, "OLW_WIDESCREEN_CUTSCENES_L") \
+    X('D', OLW_WIDESCREEN_CUTSCENES_D, "OLW_WIDESCREEN_CUTSCENES_D") \
+    X('V', OLW_WIDESCREEN_CUTSCENES_V_ORIGINAL, "OLW_WIDESCREEN_CUTSCENES_V_ORIGINAL") \
+    X('D', OLW_WIDESCREEN_CUTSCENES_VD_ORIGINAL, "OLW_WIDESCREEN_CUTSCENES_VD_ORIGINAL") \
+    X('V', OLW_WIDESCREEN_CUTSCENES_V_ZOOM, "OLW_WIDESCREEN_CUTSCENES_V_ZOOM") \
+    X('D', OLW_WIDESCREEN_CUTSCENES_VD_ZOOM, "OLW_WIDESCREEN_CUTSCENES_VD_ZOOM") \
+    X('V', OLW_WIDESCREEN_CUTSCENES_V_FULL_WIDTH, "OLW_WIDESCREEN_CUTSCENES_V_FULL_WIDTH") \
+    X('D', OLW_WIDESCREEN_CUTSCENES_VD_FULL_WIDTH, "OLW_WIDESCREEN_CUTSCENES_VD_FULL_WIDTH") \
     X('L', OLW_WIDESCREEN_MOVIES_L, "OLW_WIDESCREEN_MOVIES_L") \
     X('D', OLW_WIDESCREEN_MOVIES_D, "OLW_WIDESCREEN_MOVIES_D") \
     X('V', OLW_WIDESCREEN_MOVIES_V_ORIGINAL, "OLW_WIDESCREEN_MOVIES_V_ORIGINAL") \
@@ -1791,12 +1794,14 @@
     X('D', OLW_WIDESCREEN_MOVIES_VD_ZOOM, "OLW_WIDESCREEN_MOVIES_VD_ZOOM") \
     X('V', OLW_WIDESCREEN_MOVIES_V_FULL_WIDTH, "OLW_WIDESCREEN_MOVIES_V_FULL_WIDTH") \
     X('D', OLW_WIDESCREEN_MOVIES_VD_FULL_WIDTH, "OLW_WIDESCREEN_MOVIES_VD_FULL_WIDTH") \
-    X('L', OLW_WIDESCREEN_MENU_SIDES_L, "OLW_WIDESCREEN_MENU_SIDES_L") \
-    X('D', OLW_WIDESCREEN_MENU_SIDES_D, "OLW_WIDESCREEN_MENU_SIDES_D") \
-    X('V', OLW_WIDESCREEN_MENU_SIDES_V_WIDE_ART, "OLW_WIDESCREEN_MENU_SIDES_V_WIDE_ART") \
-    X('D', OLW_WIDESCREEN_MENU_SIDES_VD_WIDE_ART, "OLW_WIDESCREEN_MENU_SIDES_VD_WIDE_ART") \
-    X('V', OLW_WIDESCREEN_MENU_SIDES_V_BLACK, "OLW_WIDESCREEN_MENU_SIDES_V_BLACK") \
-    X('D', OLW_WIDESCREEN_MENU_SIDES_VD_BLACK, "OLW_WIDESCREEN_MENU_SIDES_VD_BLACK") \
+    X('L', OLW_WIDESCREEN_MENUS_L, "OLW_WIDESCREEN_MENUS_L") \
+    X('D', OLW_WIDESCREEN_MENUS_D, "OLW_WIDESCREEN_MENUS_D") \
+    X('V', OLW_WIDESCREEN_MENUS_V_WIDE_ART, "OLW_WIDESCREEN_MENUS_V_WIDE_ART") \
+    X('D', OLW_WIDESCREEN_MENUS_VD_WIDE_ART, "OLW_WIDESCREEN_MENUS_VD_WIDE_ART") \
+    X('V', OLW_WIDESCREEN_MENUS_V_BLACK, "OLW_WIDESCREEN_MENUS_V_BLACK") \
+    X('D', OLW_WIDESCREEN_MENUS_VD_BLACK, "OLW_WIDESCREEN_MENUS_VD_BLACK") \
+    X('V', OLW_WIDESCREEN_MENUS_V_FULL_WIDTH, "OLW_WIDESCREEN_MENUS_V_FULL_WIDTH") \
+    X('D', OLW_WIDESCREEN_MENUS_VD_FULL_WIDTH, "OLW_WIDESCREEN_MENUS_VD_FULL_WIDTH") \
     X('L', OLW_CONTROLS_BUTTONS_L, "OLW_CONTROLS_BUTTONS_L") \
     X('D', OLW_CONTROLS_BUTTONS_D, "OLW_CONTROLS_BUTTONS_D") \
     X('L', OLW_CONTROLS_DEFAULT_SPEED_L, "OLW_CONTROLS_DEFAULT_SPEED_L") \
@@ -2264,12 +2269,12 @@
     X('D', OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH, "OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH") \
     X('V', OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA, "OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA") \
     X('D', OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA, "OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA") \
-    X('L', OLW_EFFECTS_CUT_SCENE_FILTER_L, "OLW_EFFECTS_CUT_SCENE_FILTER_L") \
-    X('D', OLW_EFFECTS_CUT_SCENE_FILTER_D, "OLW_EFFECTS_CUT_SCENE_FILTER_D") \
-    X('V', OLW_EFFECTS_CUT_SCENE_FILTER_V_ON, "OLW_EFFECTS_CUT_SCENE_FILTER_V_ON") \
-    X('D', OLW_EFFECTS_CUT_SCENE_FILTER_VD_ON, "OLW_EFFECTS_CUT_SCENE_FILTER_VD_ON") \
-    X('V', OLW_EFFECTS_CUT_SCENE_FILTER_V_OFF, "OLW_EFFECTS_CUT_SCENE_FILTER_V_OFF") \
-    X('D', OLW_EFFECTS_CUT_SCENE_FILTER_VD_OFF, "OLW_EFFECTS_CUT_SCENE_FILTER_VD_OFF") \
+    X('L', OLW_EFFECTS_CUTSCENE_FILTER_L, "OLW_EFFECTS_CUTSCENE_FILTER_L") \
+    X('D', OLW_EFFECTS_CUTSCENE_FILTER_D, "OLW_EFFECTS_CUTSCENE_FILTER_D") \
+    X('V', OLW_EFFECTS_CUTSCENE_FILTER_V_ON, "OLW_EFFECTS_CUTSCENE_FILTER_V_ON") \
+    X('D', OLW_EFFECTS_CUTSCENE_FILTER_VD_ON, "OLW_EFFECTS_CUTSCENE_FILTER_VD_ON") \
+    X('V', OLW_EFFECTS_CUTSCENE_FILTER_V_OFF, "OLW_EFFECTS_CUTSCENE_FILTER_V_OFF") \
+    X('D', OLW_EFFECTS_CUTSCENE_FILTER_VD_OFF, "OLW_EFFECTS_CUTSCENE_FILTER_VD_OFF") \
     X('L', OLW_EFFECTS_BLOOM_L, "OLW_EFFECTS_BLOOM_L") \
     X('D', OLW_EFFECTS_BLOOM_D, "OLW_EFFECTS_BLOOM_D") \
     X('V', OLW_EFFECTS_BLOOM_V_OFF, "OLW_EFFECTS_BLOOM_V_OFF") \
@@ -2318,8 +2323,8 @@
     X('D', OLW_DOF_DEPTH_OF_FIELD_D, "OLW_DOF_DEPTH_OF_FIELD_D") \
     X('V', OLW_DOF_DEPTH_OF_FIELD_V_OFF, "OLW_DOF_DEPTH_OF_FIELD_V_OFF") \
     X('D', OLW_DOF_DEPTH_OF_FIELD_VD_OFF, "OLW_DOF_DEPTH_OF_FIELD_VD_OFF") \
-    X('V', OLW_DOF_DEPTH_OF_FIELD_V_CUT_SCENES, "OLW_DOF_DEPTH_OF_FIELD_V_CUT_SCENES") \
-    X('D', OLW_DOF_DEPTH_OF_FIELD_VD_CUT_SCENES, "OLW_DOF_DEPTH_OF_FIELD_VD_CUT_SCENES") \
+    X('V', OLW_DOF_DEPTH_OF_FIELD_V_CUTSCENES, "OLW_DOF_DEPTH_OF_FIELD_V_CUTSCENES") \
+    X('D', OLW_DOF_DEPTH_OF_FIELD_VD_CUTSCENES, "OLW_DOF_DEPTH_OF_FIELD_VD_CUTSCENES") \
     X('V', OLW_DOF_DEPTH_OF_FIELD_V_ALWAYS, "OLW_DOF_DEPTH_OF_FIELD_V_ALWAYS") \
     X('D', OLW_DOF_DEPTH_OF_FIELD_VD_ALWAYS, "OLW_DOF_DEPTH_OF_FIELD_VD_ALWAYS") \
     X('L', OLW_DOF_STRENGTH_L, "OLW_DOF_STRENGTH_L") \
@@ -3398,14 +3403,15 @@
     X('D', OLW_DISPLAY_FRAME_PACING_GREY, "OLW_DISPLAY_FRAME_PACING_GREY") \
     X('D', OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN, "OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN") \
     X('D', OLW_ABOUT_TESTERS, "OLW_ABOUT_TESTERS") \
+    X('D', OLW_WIDESCREEN_GREY_43, "OLW_WIDESCREEN_GREY_43") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
 enum {
     OLM_DISPLAY_MONITOR,  /* Display > Monitor: [Window] Monitor / MonitorName / MonitorPath; cfg+0x23 */
-    OLM_WIDESCREEN_CUT_SCENE_VIEW,  /* Display > Wide Screen > Cut-scene View: [Window] CutsceneView (Vanilla, Wide or FullWidth; also 1 / 0) */
+    OLM_WIDESCREEN_CUTSCENES,  /* Display > Wide Screen > Cutscenes: [Window] CutsceneView (Original, Zoom or FullWidth; the old Vanilla / 1 read as Zoom, Wide / 0 as FullWidth, rewritten once) */
     OLM_WIDESCREEN_MOVIES,  /* Display > Wide Screen > Movies: [Window] Movies (Original, Zoom, FullWidth; accepted by Session 25) */
-    OLM_WIDESCREEN_MENU_SIDES,  /* Display > Wide Screen > Menu Sides: [Window] MenuSides (WideArt, default, Black, or the hidden Ambient; also 1 / 0; v3.62's Ambient default moves to WideArt once, marker [Window] WideSidesV=363; hidden [Window] WideArtFolder, WideArtClip). [Window] CutsceneSides is read on its own: Black, or the hidden Ambient */
+    OLM_WIDESCREEN_MENUS,  /* Display > Wide Screen > Menus: [Window] MenuSides (FullWidth, default, WideArt, Black, or the hidden Ambient; also 1 / 0; hidden [Window] WideArtFolder, WideArtClip). [Window] CutsceneSides is read on its own: Black, or the hidden Ambient */
     OLM_CONTROLS_DEFAULT_SPEED,  /* Controls > Default Speed: cfg+0x18 */
     OLM_CAMERA_CAMERA_MODE,  /* Controls > Camera > Camera Mode: [Camera] Enable */
     OLM_ROOM302_INVERT_LOOK,  /* Controls > Room 302 > Invert Look: cfg+0x16 */
@@ -3424,6 +3430,7 @@ enum {
     OLM_PAUSE_QUICK_LOAD,  /* Interface > Pause Menu > Quick Load: [ExtraMenu] QuickLoad */
     OLM_PAUSE_EILEEN,  /* Interface > Pause Menu > Eileen: [ExtraMenu] Eileen */
     OLM_EFFECTS_FILTER,  /* Effects > Filter: [ScreenEffects] Filter */
+    OLM_DOF_DEPTH_OF_FIELD,  /* Effects > Depth of Field > Depth of Field: [ScreenEffects] DepthOfField */
     OLM_GRAIN_FILM_GRAIN,  /* Effects > Film Grain > Film Grain: cfg+0x14 */
     OLM_GRAIN_STRENGTH,  /* Effects > Film Grain > Strength: [ScreenEffects] NoiseStrength */
     OLM_SHADOWS_SHADOWS,  /* Effects > Shadows > Shadows: cfg+0x19 */
@@ -3503,9 +3510,9 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Renderer", 'v', "") \
     X("display", "Brightness", 's', "") \
     X("display", "Gamma", 's', "") \
-    X("widescreen", "Cut-scene View", 'v', "") \
+    X("widescreen", "Cutscenes", 'v', "") \
     X("widescreen", "Movies", 'v', "") \
-    X("widescreen", "Menu Sides", 'v', "") \
+    X("widescreen", "Menus", 'v', "") \
     X("controls", "Buttons", 's', "") \
     X("controls", "Default Speed", 'v', "") \
     X("controls", "Vibration", 'v', "") \
@@ -3575,7 +3582,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sound", "Audio Device", 'v', "") \
     X("effects", "Filter", 'v', "") \
     X("effects", "Filter Strength", 'v', "") \
-    X("effects", "Cut-scene Filter", 'v', "") \
+    X("effects", "Cutscene Filter", 'v', "") \
     X("effects", "Bloom", 'v', "") \
     X("effects", "Colour Grade", 'v', "") \
     X("effects", "Otherworld Lens", 'v', "") \
@@ -3781,14 +3788,15 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_STOCK, OLW_DISPLAY_RENDERER_VD_STOCK) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_CUSTOM, OLW_DISPLAY_RENDERER_VD_CUSTOM) \
     X("display", "Renderer", OLW_DISPLAY_RENDERER_D, OLW_DISPLAY_RENDERER_V_UNAVAILABLE, OLW_DISPLAY_RENDERER_VD_UNAVAILABLE) \
-    X("widescreen", "Cut-scene View", OLW_WIDESCREEN_CUT_SCENE_VIEW_D, OLW_WIDESCREEN_CUT_SCENE_VIEW_V_NO_BARS, OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_NO_BARS) \
-    X("widescreen", "Cut-scene View", OLW_WIDESCREEN_CUT_SCENE_VIEW_D, OLW_WIDESCREEN_CUT_SCENE_VIEW_V_BLACK_BARS, OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_BLACK_BARS) \
-    X("widescreen", "Cut-scene View", OLW_WIDESCREEN_CUT_SCENE_VIEW_D, OLW_WIDESCREEN_CUT_SCENE_VIEW_V_FULL_WIDTH, OLW_WIDESCREEN_CUT_SCENE_VIEW_VD_FULL_WIDTH) \
+    X("widescreen", "Cutscenes", OLW_WIDESCREEN_CUTSCENES_D, OLW_WIDESCREEN_CUTSCENES_V_ORIGINAL, OLW_WIDESCREEN_CUTSCENES_VD_ORIGINAL) \
+    X("widescreen", "Cutscenes", OLW_WIDESCREEN_CUTSCENES_D, OLW_WIDESCREEN_CUTSCENES_V_ZOOM, OLW_WIDESCREEN_CUTSCENES_VD_ZOOM) \
+    X("widescreen", "Cutscenes", OLW_WIDESCREEN_CUTSCENES_D, OLW_WIDESCREEN_CUTSCENES_V_FULL_WIDTH, OLW_WIDESCREEN_CUTSCENES_VD_FULL_WIDTH) \
     X("widescreen", "Movies", OLW_WIDESCREEN_MOVIES_D, OLW_WIDESCREEN_MOVIES_V_ORIGINAL, OLW_WIDESCREEN_MOVIES_VD_ORIGINAL) \
     X("widescreen", "Movies", OLW_WIDESCREEN_MOVIES_D, OLW_WIDESCREEN_MOVIES_V_ZOOM, OLW_WIDESCREEN_MOVIES_VD_ZOOM) \
     X("widescreen", "Movies", OLW_WIDESCREEN_MOVIES_D, OLW_WIDESCREEN_MOVIES_V_FULL_WIDTH, OLW_WIDESCREEN_MOVIES_VD_FULL_WIDTH) \
-    X("widescreen", "Menu Sides", OLW_WIDESCREEN_MENU_SIDES_D, OLW_WIDESCREEN_MENU_SIDES_V_WIDE_ART, OLW_WIDESCREEN_MENU_SIDES_VD_WIDE_ART) \
-    X("widescreen", "Menu Sides", OLW_WIDESCREEN_MENU_SIDES_D, OLW_WIDESCREEN_MENU_SIDES_V_BLACK, OLW_WIDESCREEN_MENU_SIDES_VD_BLACK) \
+    X("widescreen", "Menus", OLW_WIDESCREEN_MENUS_D, OLW_WIDESCREEN_MENUS_V_WIDE_ART, OLW_WIDESCREEN_MENUS_VD_WIDE_ART) \
+    X("widescreen", "Menus", OLW_WIDESCREEN_MENUS_D, OLW_WIDESCREEN_MENUS_V_BLACK, OLW_WIDESCREEN_MENUS_VD_BLACK) \
+    X("widescreen", "Menus", OLW_WIDESCREEN_MENUS_D, OLW_WIDESCREEN_MENUS_V_FULL_WIDTH, OLW_WIDESCREEN_MENUS_VD_FULL_WIDTH) \
     X("controls", "Default Speed", OLW_CONTROLS_DEFAULT_SPEED_D, OLW_CONTROLS_DEFAULT_SPEED_V_WALK, OLW_CONTROLS_DEFAULT_SPEED_VD_WALK) \
     X("controls", "Default Speed", OLW_CONTROLS_DEFAULT_SPEED_D, OLW_CONTROLS_DEFAULT_SPEED_V_RUN, OLW_CONTROLS_DEFAULT_SPEED_VD_RUN) \
     X("controls", "Vibration", OLW_CONTROLS_VIBRATION_D, OLW_CONTROLS_VIBRATION_V_OFF, OLW_CONTROLS_VIBRATION_VD_OFF) \
@@ -3913,8 +3921,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, OLW_EFFECTS_FILTER_STRENGTH_V_MEDIUM, OLW_EFFECTS_FILTER_STRENGTH_VD_MEDIUM) \
     X("effects", "Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, OLW_EFFECTS_FILTER_STRENGTH_V_HIGH, OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH) \
     X("effects", "Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA, OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA) \
-    X("effects", "Cut-scene Filter", OLW_EFFECTS_CUT_SCENE_FILTER_D, OLW_EFFECTS_CUT_SCENE_FILTER_V_ON, OLW_EFFECTS_CUT_SCENE_FILTER_VD_ON) \
-    X("effects", "Cut-scene Filter", OLW_EFFECTS_CUT_SCENE_FILTER_D, OLW_EFFECTS_CUT_SCENE_FILTER_V_OFF, OLW_EFFECTS_CUT_SCENE_FILTER_VD_OFF) \
+    X("effects", "Cutscene Filter", OLW_EFFECTS_CUTSCENE_FILTER_D, OLW_EFFECTS_CUTSCENE_FILTER_V_ON, OLW_EFFECTS_CUTSCENE_FILTER_VD_ON) \
+    X("effects", "Cutscene Filter", OLW_EFFECTS_CUTSCENE_FILTER_D, OLW_EFFECTS_CUTSCENE_FILTER_V_OFF, OLW_EFFECTS_CUTSCENE_FILTER_VD_OFF) \
     X("effects", "Bloom", OLW_EFFECTS_BLOOM_D, OLW_EFFECTS_BLOOM_V_OFF, OLW_EFFECTS_BLOOM_VD_OFF) \
     X("effects", "Bloom", OLW_EFFECTS_BLOOM_D, OLW_EFFECTS_BLOOM_V_LOW, OLW_EFFECTS_BLOOM_VD_LOW) \
     X("effects", "Bloom", OLW_EFFECTS_BLOOM_D, OLW_EFFECTS_BLOOM_V_MEDIUM, OLW_EFFECTS_BLOOM_VD_MEDIUM) \
@@ -3931,7 +3939,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Preview", OLW_EFFECTS_PREVIEW_D, OLW_EFFECTS_PREVIEW_V_STOCK, OLW_EFFECTS_PREVIEW_VD_STOCK) \
     X("effects", "Preview", OLW_EFFECTS_PREVIEW_D, OLW_EFFECTS_PREVIEW_V_LIVE, OLW_EFFECTS_PREVIEW_VD_LIVE) \
     X("dof", "Depth of Field", OLW_DOF_DEPTH_OF_FIELD_D, OLW_DOF_DEPTH_OF_FIELD_V_OFF, OLW_DOF_DEPTH_OF_FIELD_VD_OFF) \
-    X("dof", "Depth of Field", OLW_DOF_DEPTH_OF_FIELD_D, OLW_DOF_DEPTH_OF_FIELD_V_CUT_SCENES, OLW_DOF_DEPTH_OF_FIELD_VD_CUT_SCENES) \
+    X("dof", "Depth of Field", OLW_DOF_DEPTH_OF_FIELD_D, OLW_DOF_DEPTH_OF_FIELD_V_CUTSCENES, OLW_DOF_DEPTH_OF_FIELD_VD_CUTSCENES) \
     X("dof", "Depth of Field", OLW_DOF_DEPTH_OF_FIELD_D, OLW_DOF_DEPTH_OF_FIELD_V_ALWAYS, OLW_DOF_DEPTH_OF_FIELD_VD_ALWAYS) \
     X("dof", "Strength", OLW_DOF_STRENGTH_D, OLW_DOF_STRENGTH_V_LOW, OLW_DOF_STRENGTH_VD_LOW) \
     X("dof", "Strength", OLW_DOF_STRENGTH_D, OLW_DOF_STRENGTH_V_MEDIUM, OLW_DOF_STRENGTH_VD_MEDIUM) \
@@ -4309,11 +4317,10 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
 
 static const OlMapEntry kOlMap[] = {
     { OLM_DISPLAY_MONITOR, "Display 5", "Fifth" },
-    { OLM_WIDESCREEN_CUT_SCENE_VIEW, "Vanilla", "No Bars" },
-    { OLM_WIDESCREEN_CUT_SCENE_VIEW, "Wide", "Black Bars" },
-    { OLM_WIDESCREEN_CUT_SCENE_VIEW, "FullWidth", "Full Width" },
+    { OLM_WIDESCREEN_CUTSCENES, "FullWidth", "Full Width" },
     { OLM_WIDESCREEN_MOVIES, "FullWidth", "Full Width" },
-    { OLM_WIDESCREEN_MENU_SIDES, "WideArt", "Wide Art" },
+    { OLM_WIDESCREEN_MENUS, "WideArt", "Wide Art" },
+    { OLM_WIDESCREEN_MENUS, "FullWidth", "Full Width" },
     { OLM_CONTROLS_DEFAULT_SPEED, "0", "Walk" },
     { OLM_CONTROLS_DEFAULT_SPEED, "1", "Run" },
     { OLM_CAMERA_CAMERA_MODE, "0", "Game" },
@@ -4347,6 +4354,7 @@ static const OlMapEntry kOlMap[] = {
     { OLM_PAUSE_EILEEN, "1", "Shown" },
     { OLM_EFFECTS_FILTER, "Night Vision Mono", "Night Mono" },
     { OLM_EFFECTS_FILTER, "Thermal", "Thermal Vision" },
+    { OLM_DOF_DEPTH_OF_FIELD, "Cut-scenes", "Cutscenes" },
     { OLM_GRAIN_FILM_GRAIN, "0", "Off" },
     { OLM_GRAIN_FILM_GRAIN, "1", "On" },
     { OLM_GRAIN_STRENGTH, "Very High", "Ultra" },
