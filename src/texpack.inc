@@ -50,6 +50,7 @@
 // (empty). After a FAILED Reset (the game tries again) every DEFAULT replacement is swapped the same way and Pool is off
 // for the rest of the session, in case the wrapper could not let go of one. No record ever points at a released texture.
 #include "texpack_core.h"
+#include "texreset_sim.h"  // v3.69.1 TR3691: a replacement followed through the game's moves; slots cleared after a reset release
 
 static int g_texPack, g_texLog;              // [Textures] Pack, LogTextures
 static int g_texPool;                        // v3.4.0: [Textures] Pool (1 = DEFAULT-pool replacements; 0 = MANAGED)
@@ -460,6 +461,7 @@ typedef struct {
 static TpDef *g_tpDef;
 static int g_tpDefN, g_tpDefCap, g_tpDefAdds;
 static DWORD g_tpDefMade, g_tpDefFallback, g_tpResets;
+static DWORD g_tpDefMoved, g_tpResetNulled;  // v3.69.1 TR3691: slots followed through a move; slots cleared after a reset release
 
 static TpNode *TpMapFind(DWORD map, const void *key)  // read only; NULL = not in the list
 {
@@ -509,11 +511,17 @@ static void TpMapErase(DWORD map, TpNode *n)  // the game's own erase (n must be
 
 // A live entry: still in its list under its slot, the slot still points at it, and (when the wrapper can say) still a
 // DEFAULT texture of its size. The list check comes first, so a released object is never touched.
-static int TpDefLive(const TpDef *e, int askDesc)
+// v3.69.1 TR3691 (crash 2026-12-03 01:07:04): the slot is the list's, not the one at creation: park 0x417330 and unpark
+// 0x416540 move a file's slots in the list (the texture stays alive); v3.4.0 required the creation slot and so let the reset
+// release free a moved replacement while its record still named it. e->pp follows the list (texreset_sim.h TrsLive).
+static int TpDefLive(TpDef *e, int askDesc)
 {
     const TpNode *n = TpMapFind(e->map, e->tex);
     DWORD d[8];
-    if (!n || n->val != e->pp || *e->pp != e->tex) return 0;
+    TrsAddr pp = (TrsAddr)(ULONG_PTR)e->pp;
+    if (!n || !n->val || TrsLive(1, (TrsAddr)(ULONG_PTR)n->val, (TrsAddr)(ULONG_PTR)*n->val, (TrsAddr)(ULONG_PTR)e->tex, &pp) == TRS_DEAD)
+        return 0;
+    if ((void **)(ULONG_PTR)pp != e->pp) e->pp = (void **)(ULONG_PTR)pp, ++g_tpDefMoved;
     if (askDesc && ((TpLevelDescFn)VT(e->tex, 14))(e->tex, 0, d) >= 0 &&
         (d[3] != 0 /* Pool */ || d[2] != 0 /* Usage */ || d[6] != e->w || d[7] != e->h))
         return 0;  // the address now belongs to another texture
@@ -531,7 +539,8 @@ static int TpCuAlive(const CuLiveTex *e)
     int r = 1;
     __try {
         const TpNode *n = TpMapFind((DWORD)e->map, e->tex);
-        r = n && n->val == e->pp && *e->pp == e->tex;
+        TrsAddr pp = (TrsAddr)(ULONG_PTR)e->pp;  // v3.69.1 TR3691: the list's slot, wherever the game moved the file (was n->val == e->pp)
+        r = n && n->val && TrsLive(1, (TrsAddr)(ULONG_PTR)n->val, (TrsAddr)(ULONG_PTR)*n->val, (TrsAddr)(ULONG_PTR)e->tex, &pp) != TRS_DEAD;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         r = 1;
     }
@@ -712,6 +721,99 @@ static void *TpFileManaged(void *dev, const BYTE *buf, const TpDds *t)
     return tex;
 }
 
+// v3.69.1 TR3691: the game's reset release 0x417680 (0x417170 per list: GetLevelDesc, Pool 0 -> Release + erase the node)
+// never clears the slot (the stock game's bank textures are all MANAGED). A DEFAULT replacement we do not hold (untracked:
+// TpDefAdd without memory, a list read that faulted) would leave its record naming a freed object. Before the release each
+// such node is noted (texreset_sim.h TrsNullCandidate: DEFAULT, not held, its slot in the file arena gArena 0x11B6000
+// base / end, a texture record behind it); after it, a slot whose node went and that still names the texture is set to NULL,
+// the game's "not made yet" (made again at its next use, through the hooks). Under g_tpLock; the game's memory under __try.
+// v3.69.1 Codex TR3691-001: room for every node both maps can hold (TrsCollectMap visits at most TRS_NODE_MAX nodes a
+// map: two steps a node), so no eligible texture is ever left unnoted (3 MB of .bss; real maps hold a few thousand)
+#define TRS_NODE_MAX 131072
+#define TRS_CAND_MAX (2 * TRS_NODE_MAX)
+static struct { DWORD map; void *tex; void **slot; } g_trsCand[TRS_CAND_MAX];
+static int g_trsCandN, g_trsCandOver;
+static int TrsHeld(const void *tex)
+{
+    int i;
+    for (i = 0; i < g_tpDefN; ++i)
+        if (g_tpDef[i].tex == tex && g_tpDef[i].held) return 1;
+    return 0;
+}
+static void TrsCollectMap(DWORD map, TrsAddr lo, TrsAddr hi)
+{
+    TpNode *stack[96];
+    TpNode *head, *n;
+    int sp = 0, guard = 0;
+    __try {
+        head = *(TpNode **)(ULONG_PTR)(map + 4);
+        if (!head) return;
+        n = head->p;
+        while ((n && !n->isnil) || sp) {
+            if (++guard > 2 * TRS_NODE_MAX) break;  // v3.69.1 TR3691-001: two steps a node
+            if (n && !n->isnil) {
+                if (sp == 96) break;  // (a red-black tree of 2^48 nodes: never)
+                stack[sp++] = n;
+                n = n->l;
+                continue;
+            }
+            n = stack[--sp];
+            {
+                void *const tex = n->key;
+                void **const slot = n->val;
+                DWORD d[8];
+                const BYTE *rec;
+                int def = 0;
+                if (tex && slot && !TrsHeld(tex)) {
+                    def = ((TpLevelDescFn)VT(tex, 14))(tex, 0, d) >= 0 && d[3] == 0 /* Pool DEFAULT */;
+                    rec = (const BYTE *)slot - 0x1C;
+                    if (def && TrsNullCandidate(1, 0, (TrsAddr)(ULONG_PTR)slot, lo, hi, *(const DWORD *)(rec + 0x20),
+                                                *(const DWORD *)(rec + 0x24), *(const DWORD *)(rec + 0x2C))) {
+                        if (g_trsCandN < TRS_CAND_MAX) {
+                            g_trsCand[g_trsCandN].map = map, g_trsCand[g_trsCandN].tex = tex, g_trsCand[g_trsCandN].slot = slot;
+                            ++g_trsCandN;
+                        } else
+                            ++g_trsCandOver;
+                    }
+                }
+            }
+            n = n->r;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+static void TrsCollect(void)
+{
+    TrsAddr lo = 0, hi = 0;
+    g_trsCandN = g_trsCandOver = 0;
+    __try {
+        lo = (TrsAddr) * (volatile DWORD *)0x11B6000;  // gArena: base, cur, end (heap_551e40.c; enemies.inc EnmEnsureFileKeys)
+        hi = (TrsAddr) * (volatile DWORD *)0x11B6008;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return;
+    }
+    TrsCollectMap(TP_MAP_A, lo, hi);
+    TrsCollectMap(TP_MAP_B, lo, hi);
+}
+static void TrsClear(void)
+{
+    int i, k = 0;
+    for (i = 0; i < g_trsCandN; ++i) {
+        __try {
+            if (TrsShouldNull(TpMapFind(g_trsCand[i].map, g_trsCand[i].tex) != NULL, (TrsAddr)(ULONG_PTR)*g_trsCand[i].slot,
+                              (TrsAddr)(ULONG_PTR)g_trsCand[i].tex))
+                *g_trsCand[i].slot = NULL, ++k;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+    }
+    g_tpResetNulled += (DWORD)k;
+    if (k || g_trsCandOver || g_tpDefMoved)
+        Log("textures: device reset %lu: %d slot(s) of untracked DEFAULT texture(s) the reset released set to none (made again at "
+            "their next draw)%s; %lu replacement(s) followed to where the game moved their files this session",
+            g_tpResets + 1, k, g_trsCandOver ? ", ANOMALY: more noted than the list holds" : "", g_tpDefMoved);
+    g_trsCandN = 0;
+}
+
 // 0x402E17 (was `call 0x417680`, inside the reset 0x402CD0, game thread): one reference of ours on every live DEFAULT
 // replacement over the game's release of its DEFAULT objects, so only their list nodes go.
 static void __cdecl TpBeforeReset(void)
@@ -730,9 +832,11 @@ static void __cdecl TpBeforeReset(void)
         e->reset = 1;
         ++i;
     }
+    TrsCollect();  // v3.69.1 TR3691: the DEFAULT bank textures we do not hold (their slots are cleared after the release)
     LeaveCriticalSection(&g_tpLock);
     ((void(__cdecl *)(void))0x417680)();  // the game: Release + erase every DEFAULT texture / buffer in its lists
     EnterCriticalSection(&g_tpLock);
+    TrsClear();  // v3.69.1 TR3691
     for (i = 0; i < g_tpDefN; ++i) {
         TpDef *e = &g_tpDef[i];
         if (!e->held) continue;
@@ -982,6 +1086,19 @@ static HRESULT __cdecl TexCreate(const BYTE *rec, DWORD *a, int *replaced)
     // a replacement made just now (custom or [Textures] Pack: TexCreateBody / TpCustomCreate noted it) is the new texture's
     // own entry and stays
     if (hr >= 0 && !*replaced) CuReplForget(*(void **)a[7]);
+    // v3.69.1 TR3691: a stock texture made at a released replacement's address is not ours: its entry goes (TpDefLive now
+    // follows the list's slot, so a stale entry must not adopt the new object)
+    if (hr >= 0 && !*replaced && g_tpDefN) {
+        void *const t = *(void **)a[7];
+        int i;
+        EnterCriticalSection(&g_tpLock);
+        for (i = 0; i < g_tpDefN; ++i)
+            if (g_tpDef[i].tex == t && !g_tpDef[i].held) {
+                g_tpDef[i] = g_tpDef[--g_tpDefN];
+                break;
+            }
+        LeaveCriticalSection(&g_tpLock);
+    }
     return hr;
 }
 

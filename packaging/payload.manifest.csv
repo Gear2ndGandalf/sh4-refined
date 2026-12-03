@@ -1,19 +1,19 @@
-# version=3.69.0
+# version=3.69.1
 # SH4 Refined package manifest (assemble365.py). path = where the file goes in the game folder; the file sits in
 # "Game folder files\<path>" or, for the root renderer files, "Optional - Renderer (dgVoodoo2)\<path>".
 # role: core / widescreen / renderer (the installer leaves renderer out with -NoRenderer).
 path,md5,size,role
-winmm.dll,E1462790BE8DC4840B0DE15CCEF4BC53,3075072,core
+winmm.dll,6E51067E36FC74D370E5100397F4BDC9,3078656,core
 SH4Refined\fonts\CormorantGaramond.OFL.txt,6085761D4B4B031541E48038B5701C6F,4387,core
 SH4Refined\fonts\CormorantGaramond.sh4font,128642C3BBD46C50F320384B32F30964,3168800,core
 SH4Refined\fonts\CrimsonText.OFL.txt,F93D0743509FBFCD16E258691F450A1B,4393,core
 SH4Refined\fonts\CrimsonText.sh4font,DB5CCC6117FA1EC11EECA461C5F5C372,3168800,core
 SH4Refined\fonts\EBGaramond.OFL.txt,9166A25D533447579C7C3AF6DC8E0BDB,4398,core
 SH4Refined\fonts\EBGaramond.sh4font,C4CA8E7D1CF5AF61D4886E02266D109F,3168800,core
-SH4Refined\preview\SH4Refined_preview_stock.dds,E1607B03454DB7BDFD7AFAB8EAD87871,3686528,core
-SH4Refined\preview\SH4Refined_preview_stock.heat,633CBB5246A945D8F7760AB92E497349,95504,core
-SH4Refined\preview\SH4Refined_preview_stock.spirit,009F4109B7CBDAB171B0E8EC79BBD4BB,106548,core
-SH4Refined\preview\SH4Refined_preview_stock.cold,9D79E96CC1D1F782DC5B77572AC39AA1,14564,core
+SH4Refined\preview\SH4Refined_preview_stock.dds,78A3A70B8A403D1F6490BE8A7D80B9D1,1843328,core
+SH4Refined\preview\SH4Refined_preview_stock.heat,D78253C2FB4E78283656BF5F678FF345,45656,core
+SH4Refined\preview\SH4Refined_preview_stock.spirit,F644757CB7BDB6B73DBEC1F01646209A,64780,core
+SH4Refined\preview\SH4Refined_preview_stock.cold,08BAEA4FFCD106F8D14A6EC6B811442F,10308,core
 SH4Refined\widescreen\026d01cc2ea7c148.dds,1A5C3F07974C26E82F838B5091F96CAC,2797696,widescreen
 SH4Refined\widescreen\038ac0584929d18d.dds,95E0A5D74EB811C6814866175804EF94,2797696,widescreen
 SH4Refined\widescreen\1246170dd37e9d43.dds,E723E1C1790252AA60AF4B2F8751A998,2797696,widescreen

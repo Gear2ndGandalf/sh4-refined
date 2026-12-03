@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.69.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.69.1). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.69.0 dll except for its time stamps.
+>   v3.69.1 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1637,6 +1637,23 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
   (kept) and a good one is used or made.
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
+
+## New in v3.69.1
+
+A crash fix, and the Effects preview's stock picture is now the user's new one. Not yet installed or tested in the game.
+
+- **Crash fixed:** with `[Textures] Pool=1` (HD replacements in video memory), changing the resolution or display mode during a
+  game could free a replaced texture that the game had moved with its file (for example, the weapon models Weapon Limits Off
+  loads in every room). The game then crashed the next time that model was drawn (a Paper-Cutting Knife pickup in the Subway in the
+  report). SH4 Refined now follows these textures wherever the game moves them and keeps them through a reset. A texture the reset
+  still releases is made again at its next draw.
+- Weapon Limits Off reads each weapon file once per room (it read the Steel Pipe and Knife files twice).
+- The shipped stock picture (`SH4Refined_preview_stock.dds`) is read from `SH4Refined\preview\`, where the package installs
+  it, else from the game folder. The log says which.
+
+#### History line
+- v3.69.1 (crash fix): Pool=1 replacements kept through device resets after the game moved their files (crash 2026-12-03 01:07:04);
+  weapon files read once a room; the stock picture read from `SH4Refined\preview\` first.
 
 ## New in v3.69.0
 

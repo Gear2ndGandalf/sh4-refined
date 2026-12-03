@@ -97,6 +97,7 @@
 //    pvshadow_sim.h PvDofPrevOn); v3.64 DP364: nor on Effects > Depth of Field (QA 12; hidden DofCutDemo=1: v3.62's demo).
 #include "preview_sim.h"
 #include "pvshadow_sim.h"  // v3.62 PV362 (also included by dof.inc: guarded)
+#include "pvship_sim.h"  // v3.69.1 PS3691: where the shipped stock picture is read from (PvShipPathPick)
 
 static int g_pvOn = 1;              // [ScreenEffects] PreviewLayers
 // (v3.58 PV358: g_pvSceneOn is gone: [ScreenEffects] PreviewScene is migrated to Preview, PvInstallModes)
@@ -304,6 +305,22 @@ static void PvGamePath(char *out, size_t n, const char *file)
 {
     if (_snprintf_s(out, n, _TRUNCATE, "%s%s%s", g_dir, g_dir[0] && g_dir[strlen(g_dir) - 1] == '\\' ? "" : "\\", file) < 0) out[0] = 0;
 }
+// v3.69.1 PS3691 (pvship_sim.h): the shipped stock picture is only read: SH4Refined\preview\ (where the package and the
+// installer put it) when it is there, else the game folder when it is there (an older package; a root-layout session),
+// else the package's place (missing: said by PvInstall's line). Which one is logged.
+static void PvShipPathPick(void)
+{
+    char sub[MAX_PATH], root[MAX_PATH];
+    int subOk, w;
+    PvGamePath(root, sizeof root, PV_STOCK_FILE);
+    subOk = _snprintf_s(sub, sizeof sub, _TRUNCATE, "%s%s" OWN_DIR "\\" OWN_PREVIEW "\\" PV_STOCK_FILE, g_dir,
+                        g_dir[0] && g_dir[strlen(g_dir) - 1] == '\\' ? "" : "\\") >= 0;
+    w = PvShipWhere(subOk && OwnIsFile(sub), root[0] && OwnIsFile(root), subOk);
+    strcpy_s(g_pvShipPath, sizeof g_pvShipPath, w == PVSHIP_SUB ? sub : root);
+    Log("screen effects: the shipped stock picture is read from %s (%s)", g_pvShipPath[0] ? g_pvShipPath : "(path too long)",
+        w == PVSHIP_SUB ? (OwnIsFile(sub) ? OWN_DIR "\\" OWN_PREVIEW "\\, where the package puts it" : "missing: " OWN_DIR "\\" OWN_PREVIEW "\\ is where the package puts it")
+                        : (OwnIsFile(root) ? "the game folder: none in " OWN_DIR "\\" OWN_PREVIEW "\\" : "missing; the game folder (the path to " OWN_DIR "\\" OWN_PREVIEW "\\ is too long)"));
+}
 static void PvInstall(void)
 {
     char mineAt[MAX_PATH];  // v3.66 PK366
@@ -311,7 +328,7 @@ static void PvInstall(void)
     // v3.66 PK366: SH4Refined\preview\ (ownfolder.inc OwnPreviewFile), the game folder while a file is only there (an older
     // package's shipped picture, an F7 set that did not move: R2C-PKG-001) and in the root layout. F7's three names follow
     // where the user's set is, so a set never splits across two folders.
-    OwnPreviewFile(g_pvShipPath, sizeof g_pvShipPath, PV_STOCK_FILE);  // v3.58 PV358  // v3.60 PV360: the shipped one (g_pvStockPath: PvStockChoose)
+    PvShipPathPick();  // v3.69.1 PS3691: SH4Refined\preview\ first, then the game folder, in either layout (was OwnPreviewFile)  // v3.58 PV358  // v3.60 PV360: the shipped one (g_pvStockPath: PvStockChoose)
     OwnPreviewFile(mineAt, sizeof mineAt, PV_MINE_FILE);
     if (g_ownLayout && !_strnicmp(mineAt, g_own, strlen(g_own))) {
         OwnPreviewFile(g_pvMinePath, sizeof g_pvMinePath, PV_MINE_FILE);  // (not in the game folder: all three in preview\)

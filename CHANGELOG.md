@@ -4,6 +4,14 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.69.1 (not yet tested in game)
+
+- **Crash fixed:** with HD textures kept in video memory (`[Textures] Pool=1`), changing the resolution or display mode, or
+  alt-tabbing, during a game could crash it the next time a weapon model was drawn. SH4 Refined now keeps those textures
+  through the change.
+- **New stock picture** for the Effects preview (F7).
+- Weapon Limits Off reads each weapon file once per room instead of twice.
+
 ## v3.69.0 (not yet tested in game)
 
 - **Display > Wide Screen:** a new folder holding Cut-scene View, Menu Sides and the new **Movies** row. The game's movies have

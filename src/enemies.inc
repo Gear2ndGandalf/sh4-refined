@@ -1443,17 +1443,25 @@ static int EnmLoadedHere(int type, int variant)
 // events are off until RoomInitLoad enables them). 1 = all resident; 0 = not (why: the reason for the log).
 static const char *g_enmFilesWhy;
 // v3.69 P4: the type-free part (the loader of Weapon Limits Off's item model files uses it too): the given whole files
-static int EnmEnsureFileKeys(const unsigned *keys, int n, int *loadedKb)
+static int EnmEnsureFileKeys(const unsigned *keysIn, int nIn, int *loadedKb)
 {
     unsigned miss[ENM_TYPE_KEYS];  // v3.33 REV333-ENM-001 (was 8)
+    unsigned keys[ENM_TYPE_KEYS];  // v3.69.1 FK3691: the whole files of keysIn, once each
     const BYTE *const arena = (const BYTE *)0x11B6000;  // gArena: base, cur, end (heap_551e40.c)
     unsigned need = 0, freeB;
-    int m = 0, i;
+    int m = 0, i, n = 0;
     *loadedKb = 0;
     g_enmFilesWhy = "";
     if (g_enmExtraStage != ENM_STAGE || g_enmExtraRoom != ENM_ROOM)
         g_enmExtraN = 0, g_enmExtraStage = ENM_STAGE, g_enmExtraRoom = ENM_ROOM;  // a new room: the old list is parked
-    if (n <= 0 || n > ENM_TYPE_KEYS) return g_enmFilesWhy = "no file keys", 0;
+    if (nIn <= 0 || nIn > ENM_TYPE_KEYS) return g_enmFilesWhy = "no file keys", 0;
+    // v3.69.1 FK3691 (crash_0106 dump): a container entry key (0xF001F01C: ItemGetTextureFile of the Knife) is its whole file
+    // (0xF000F01C) for the cache; FileRequestAsync 0x573470 takes ids as given, so v3.69 read a second, never set-up copy of
+    // each weapon file per room under the entry key. Every key becomes its whole key, once (EnmKeyAdd, as EnmTypeKeys does).
+    for (i = 0; i < nIn; ++i) {
+        if (!EnmWholeKey(keysIn[i])) return g_enmFilesWhy = "a file id outside the file table", 0;
+        n = EnmKeyAdd(keys, n, ENM_TYPE_KEYS, keysIn[i]);
+    }
     for (i = 0; i < n; ++i)
         if (!EnmResident(keys[i])) {
             const BYTE *ent = ((const BYTE *(__cdecl *)(unsigned))0x573440)(keys[i]);  // FileGetTableEntry
