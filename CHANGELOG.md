@@ -4,6 +4,24 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.71.0 (not yet tested in game)
+
+A feature release on v3.70.1.
+
+- **Depth of field:** the hard start line of the blur (the Wall Boss room) is gone: each blur step is drawn as 4 dithered sub-slices, so
+  the blur fades in over the depth gap (hidden `[ScreenEffects] DofFeather` = 4; 1 = v3.70.1's hard steps).
+- **Effects > Depth of Field** is now two rows, **In Play** and **In Cutscenes**, each Off / Low / Medium / High / Ultra (`[ScreenEffects]
+  DofPlay`, `DofCutscene`), migrated once from the old keys, which stay in the ini so a rollback to v3.70.1 still reads them. The row
+  words may change.
+- **Live preview:** a big texture from Texture Studio (for example 4096 x 4096) is applied in row bands over several frames, no hitch.
+- **Test Live Preview** stops early, saying so, when Texture Studio has a live preview on the probe texture.
+- **Controller check (log only):** the log lists GOG's `dinput8.dll` and whether `goginput.ini` has a section for each pad, and says to
+  repair the install when not.
+- **Tools in the package:** SH4 Texture Studio 1.19.1 and SH4 Content Manager 0.3.2 (a preview build), each with a Getting started
+  guide installed beside it. The guides lack a few pictures. Tool user data is never touched.
+- Smaller: the developer log checker reports a log with no end line as "still running" / "exit unknown" / "crash" by evidence; handshake
+  files read "unverified" past the 32-sheet font check cap, with the reason.
+
 ## v3.70.1 (not yet tested in game)
 
 A fix release on v3.70.0.

@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.70.1). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.71.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.70.1 dll except for its time stamps.
+>   v3.71.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1638,6 +1638,44 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## New in v3.71.0
+
+A smoother depth-of-field fade, separate Depth of Field settings for play and cutscenes, a Live preview that no longer hitches on big
+textures, a controller check in the log, and newer tools with Getting started guides. Not yet tested in the game.
+
+### Depth of Field
+- **The hard line where the blur starts is gone.** Each blur step is now drawn as 4 sub-steps through a fine 4 x 4 dither, so the
+  blur fades in over the depth instead of starting on one row of pixels (seen in the Wall Boss room, Building World, second visit,
+  with the Game camera). Hidden `[ScreenEffects] DofFeather` = 4 (1 = v3.70.1's hard steps, 2 .. 8). The pause preview keeps hard steps.
+- **In Play and In Cutscenes** (draft words) replace the Depth of Field and Strength rows on Effects > Depth of Field:
+
+| Row | Values (default in bold) | ini |
+|---|---|---|
+| In Play | **Off**, Low, Medium, High, Ultra | `[ScreenEffects] DofPlay` |
+| In Cutscenes | **Off**, Low, Medium, High, Ultra | `[ScreenEffects] DofCutscene` |
+
+  Your old setting is migrated once (Cut-scenes: In Cutscenes only, with your strength; Always: both; Off: both Off). The old
+  `DepthOfField` and `DofStrength` stay in the ini and follow the new rows, so going back to v3.70.1 keeps your look.
+
+### Live preview
+- A big texture from Texture Studio is copied in row bands over several frames (the smallest mip first, the full size last), at most
+  1.5 ms a frame, one texture at a time in request order. The log says how many frames each took.
+- `Test Live Preview.cmd` stops early, saying so, when Texture Studio has a live preview on the probe texture.
+
+### Controller troubleshooting
+- The log (`SH4Refined.log`) now lists GOG's `dinput8.dll` (size, md5, version) and whether `goginput.ini` has a section for each
+  pad (read once, the files are only read). If it says **"GOG's controller layer is not the current one: repair the install (GOG
+  Galaxy > Manage installation > Verify / Repair), then Button Config > Default"**, do that.
+
+### The tools
+- **SH4 Texture Studio 1.19.1** and **SH4 Content Manager 0.3.2** (were 1.18.2 and 0.2.1), each with a **Getting started** guide
+  (`GETTING_STARTED.html`) beside it. The installer installs the guides, replaces them on update and removes them on uninstall. The
+  picture guides may ship without some pictures. A newer tool you already have is kept (`-ReplaceTools` forces the package's).
+
+| Hidden ini key | Default | What it does |
+|---|---|---|
+| `[ScreenEffects] DofFeather` | 4 | v3.71.0: sub-steps a slice in the depth fade (a 4 x 4 dither); 1 = v3.70.1's hard steps; 2 .. 8. |
+
 ## New in v3.70.1
 
 A fix release: the Room 302 hauntings and Jasper's footsteps at 60 fps and above, gentler depth of field with a far focus,
@@ -3237,8 +3275,8 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
-| Depth of Field | **Off**, Cut-scenes, Always | [ScreenEffects] DepthOfField | Effects > Depth of Field (Screen Effects > Depth of Field) |
-| Strength | Low, **Medium**, High, Ultra (v3.59.0) | [ScreenEffects] DofStrength | Effects > Blur Strength (Screen Effects > DoF Strength) |
+| In Play (v3.71.0; was Depth of Field + Strength) | **Off**, Low, Medium, High, Ultra | [ScreenEffects] DofPlay (DepthOfField / DofStrength kept in step) | Effects > Depth of Field (Screen Effects > Depth of Field) |
+| In Cutscenes (v3.71.0) | **Off**, Low, Medium, High, Ultra | [ScreenEffects] DofCutscene (DepthOfField / DofStrength kept in step) | (new) |
 | Back | | | "Back to Effects." |
 
 #### Effects > Film Grain
@@ -4523,6 +4561,7 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[ScreenEffects] DofStrength` | Medium | Options: Effects > Depth of Field > Strength. Low, Medium, High, Ultra (also 0 .. 3). v3.59.0: + Ultra (= v3.58's High); Medium and High a bit gentler (about 76 % / 80 % of v3.58's blur); the stored word is kept as it reads. |
 | `[ScreenEffects] DofStrengthV` | (written by the mod) | v3.59.0 marker: 359. 345 (v3.45 .. v3.58): the value is kept, noted once in the log, and the marker raised to 359. Below 345: the legacy rule. |
 | `[ScreenEffects] DofSpirit` | (absent) 0 | v3.59.0, hidden: 1 = v3.58's order: the blur is drawn under Spirit Vision too (its world built from the blurred frame). 0 = no Depth of Field in a frame Spirit Vision draws. |
+| `[ScreenEffects] DofFeather` | (absent) 4 | v3.71.0, hidden: sub-steps a slice in the depth fade (a 4 x 4 dither over each step's depth gap); 1 = v3.70.1's hard steps; 2 .. 8; the GPU ladder's half-step levels draw 2. |
 | `[ScreenEffects] Bloom` | Off | Options: Effects > Bloom. v3.43.0: Off / Low / High; v3.44.0: + Very High. v3.52.0: Off / Low / Medium / High / Ultra (also 0 - 4), recalibrated; a v3.43 - v3.51 value is migrated once (Low -> Low, High -> Medium, Very High -> High; hidden marker `BloomV=352`, written by Refined). |
 | `[ScreenEffects] LensBase` | (absent) 70 | v3.52.0, hidden: the Otherworld Lens' strength in percent while a haunting is registered in the room (10 - 100; v3.51 used 40). Full strength halfway into an aura either way. |
 | `[Textures] MenuFont` | Stock (EBGaramond for a new install, v3.66.0; an ini that lacks the key keeps Stock) | Options: Interface > Menu Font. v3.43.0: Stock / EBGaramond / CormorantGaramond / CrimsonText (the sheets in `SH4Refined\fonts\`, OFL; the game folder's `fonts\` is still read when a sheet is missing there); v3.44.0: also the Menu Font row on Option 1 (live switch). |

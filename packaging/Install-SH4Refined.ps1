@@ -55,6 +55,11 @@
     server.py VERSION) and compared (major.minor.patch, as numbers) with the version this package carries. A tool that
     is NEWER than the package is skipped whole (no file written, its records untouched) with an info line; one whose
     version cannot be read is kept too. -ReplaceTools overrides both skips.
+    v3.71 PICTURE GUIDES: each tool may carry our own guide files beside its program files (GETTING_STARTED.html,
+    guide.css, img\<name>.png; names A-Za-z0-9_-, html / css up to 1 MB, a picture up to 8 MB; nothing else is accepted
+    there). They are units like the other top-level files: installed, replaced on an update (the whole img\ folder, so a
+    picture the new guide no longer has is removed), recorded in tools.install.csv and removed by -Uninstall. They are
+    not in the tool's own install.manifest.csv. A tool kept by the no-downgrade rule keeps its guide too.
 
 .PARAMETER ReplaceTools
     Install the package's tools even when the installed one is newer than the package's, or when its version cannot
@@ -983,6 +988,24 @@ function Read-ToolInstallRows([string]$Path) {
 # Reads tools.manifest.csv and checks every tool file of the package (path rules, size, md5) and each tool's
 # install.manifest.csv against the files it lists, before anything is changed. Returns one object per tool in the
 # package: Def, Version, Files (Rel, Src, Size, Md5), Units (Key, IsDir, Files, Skip).
+#
+# v3.71 picture guides: a "guide path" is GETTING_STARTED.html, guide.css or anything under img\ (ours, not the tool's).
+# Get-GuideError: '' when the path (+ size) is a guide file we install, else why not; $null when it is not a guide path.
+function Get-GuideError([string]$Rel, [long]$Size) {
+    $low = $Rel.ToLowerInvariant()
+    if ($low -eq 'getting_started.html' -or $low -eq 'guide.css') {
+        if ($Rel -cne 'GETTING_STARTED.html' -and $Rel -cne 'guide.css') { return 'a guide file name must be exactly GETTING_STARTED.html or guide.css' }
+        if ($Size -gt 1048576) { return 'a guide page or style sheet over 1 MB' }
+        return ''
+    }
+    if ($low.StartsWith('img\')) {
+        if ($Rel -cnotmatch '^img\\[A-Za-z0-9_-]{1,64}\.png$') { return 'a guide picture must be img\<A-Za-z0-9_- name>.png (lower-case png)' }
+        if ($Size -gt 8388608) { return 'a guide picture over 8 MB' }
+        return ''
+    }
+    return $null
+}
+
 function Read-ToolsPackage {
     $mf = [System.IO.Path]::Combine($script:PkgDir, $ToolsManifestName)
     if (-not [System.IO.File]::Exists($mf)) { return @() }
@@ -1023,7 +1046,11 @@ function Read-ToolsPackage {
         $imf = @($files[$k] | Where-Object { $_.Rel.ToLowerInvariant() -eq 'install.manifest.csv' })
         if ($imf.Count -ne 1) { throw "the package is damaged: download the zip again. Nothing changed. (Tools\$($def.Src)\install.manifest.csv is missing)" }
         $rows = Read-ToolInstallRows $imf[0].Src
-        $others = @($files[$k] | Where-Object { $_.Rel.ToLowerInvariant() -ne 'install.manifest.csv' })
+        $others = @($files[$k] | Where-Object { $_.Rel.ToLowerInvariant() -ne 'install.manifest.csv' -and $null -eq (Get-GuideError $_.Rel $_.Size) })
+        foreach ($f in $files[$k]) {            # v3.71: a guide path that is not a valid guide file refuses the package
+            $ge = Get-GuideError $f.Rel $f.Size
+            if ($ge) { throw "the package is damaged: download the zip again. Nothing changed. (Tools\$($def.Src)\$($f.Rel): $ge)" }
+        }
         foreach ($f in $others) {
             $row = $rows[$f.Rel.ToLowerInvariant()]
             if (-not $row -or $row[1] -ne $f.Size -or $row[2] -ne $f.Md5) {
@@ -1256,7 +1283,7 @@ function Assert-ToolsClosed([string[]]$Keys) {
 # (the same Get-ToolUnitKey the install uses). Used by -Uninstall: a recorded unit outside this set is refused.
 function Get-ToolKnownUnits([string]$Key) {
     $def = $ToolDefs[$Key]
-    $set = @{ 'install.manifest.csv' = $true }
+    $set = @{ 'install.manifest.csv' = $true; 'getting_started.html' = $true; 'guide.css' = $true; 'img' = $true }   # v3.71: the guide units
     $mf = [System.IO.Path]::Combine($script:PkgDir, $ToolsManifestName)
     if ([System.IO.File]::Exists($mf)) {
         foreach ($r in (Read-CommentedCsv $mf).Rows) {

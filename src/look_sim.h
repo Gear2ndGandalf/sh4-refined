@@ -23,7 +23,7 @@
 enum { LKR_GRAIN, LKR_DOF, LKR_ECHO, LKR_WIDTH, LKR_SHADOW, LKR_CAM, LKR_MARGIN, LKR_FILTER, LKR_N };  // v3.58 PV358: + LKR_FILTER
 static const char *const kLkReason[LKR_N] = {
     "Needs " OLW_L_FILM_GRAIN " on.",  // Grain Strength / Type / Colour (Film Grain = the stock Noise Effect, cfg+0x14)
-    "Needs " OLW_DOF_DEPTH_OF_FIELD_L " on.",  // Blur Strength (was DoF Strength)  // v3.58 PV358: Effects > Depth of Field > Strength
+    "Needs " OLW_EFFECTS_DEPTH_OF_FIELD_L " on.",  // v3.71 DF371: never shown (look.inc LkRuleOn LKR_DOF is always on: In Cutscenes is its own switch)  // Blur Strength (was DoF Strength)  // v3.58 PV358: Effects > Depth of Field > Strength
     "Needs " OLW_POWERS_ECHO_DOUBLES_L " on.",  // Echo Count
     "Needs a " OLW_SOUND_SOUND_MODE_L " other than " OLW_SOUND_SOUND_MODE_V_MONO ".",  // Stereo Width (Stereo, Headphones or Surround)
     "Needs " OLW_L_SHADOWS " on.",  // Shadows > Edge / Darkness (Shadows = the stock Realtime Shadow, cfg+0x19)

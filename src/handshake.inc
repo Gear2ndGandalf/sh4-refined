@@ -7,16 +7,19 @@
 //   at each scan (the game thread, once per scan: a few KB; bounded by HS_REPORT_MAX_LINES and HS_NOTE_MAX).
 // The pure formatting is handshake_sim.h (test\handshake_test.c). Nothing here reads the game thread's state except a few
 // ints (a torn read only shows an older value for 5 s) and the file lists under their own locks. The ini's writers (the game
-// thread at a scan, the watcher) never wait for each other: a busy writer makes the other one skip (the next 5 s tick writes).
+// thread at a scan, the watcher) do not wait for each other's file I/O: a busy writer (g_hsWriting) makes the other one skip (the next 5 s
+// tick writes). v3.71 R05: the only wait is g_hsBusy, a spin for a struct copy (the scan's publish of g_hs; a writer's snapshot of it); the
+// formatting, the write and the rename run outside it. (v3.70 said "never wait" while the watcher held the lock across the write.)
 #include "handshake_sim.h"
-typedef struct { char kind[12], key[40], layer[CU_NAME_MAX], path[MAX_PATH], result[10], detail[160]; unsigned long long size; long long mtime; int layerIdx; } HsNoteRec;
+typedef struct { char kind[12], key[40], layer[CU_NAME_MAX], path[MAX_PATH], result[12], detail[160]; unsigned long long size; long long mtime; int layerIdx; } HsNoteRec;
 static HsNoteRec *g_hsNote;           // this scan's ignored / refused / off / font / long-path files (CuScan fills it)
 static int g_hsNoteN, g_hsNoteLost;
 static HsSession g_hs;                // the last scan's numbers (the game thread writes, the watcher reads)
 static char g_hsKinds[96], g_hsGame[MAX_PATH], g_hsLog[MAX_PATH], g_hsSessionPath[MAX_PATH], g_hsReportPath[MAX_PATH];
 static int g_hsReady, g_hsWrote, g_hsScan;
 static unsigned g_hsLastTick;
-static volatile LONG g_hsBusy;
+static volatile LONG g_hsBusy;         // v3.71 R05: held only for a short copy of g_hs (the game thread's publish, the writers' snapshot): a spin of microseconds
+static volatile LONG g_hsWriting;      // v3.71 R05: one writer at a time (format + write + rename, outside g_hsBusy); a second writer skips, the next tick retries
 // v3.70 MERGE: [Live] poke / dir / receiver read P1's receiver (poke.inc, included from texpack.inc: g_tpkPokeIni = [Textures] Poke,
 // g_tpkOn = the receiver runs, g_tpkDir = its folder); the old g_hsPoke / g_hsReceiver / g_hsPokeDir are gone.
 
@@ -209,7 +212,7 @@ static void HsNoteOffPack(const char *name, const char *why)
 }
 
 // ---------------------------------------------------------------- the files
-static void HsFillSession(HsSession *s)
+static void HsFillSession(HsSession *s, char *mf, size_t mfn, char *mff, size_t mffn)  // inside g_hsBusy: copies only, no I/O
 {
     *s = g_hs;
     s->pid = GetCurrentProcessId();
@@ -220,35 +223,38 @@ static void HsFillSession(HsSession *s)
     s->poke = g_tpkPokeIni;
     s->receiver = g_tpkOn;
     s->pokeDir = g_tpkOn ? g_tpkDir : "";
-    // v3.70 MERGE (P2 follow-up 4): the Menu Font in use (the ini word) and where its sheet comes from (the writers hold g_hsBusy: the statics are safe)
-    {
-        static char mf[64], mff[MAX_PATH];
-        strcpy_s(mf, sizeof mf, g_fnIni[0] ? g_fnIni : "Stock");
-        strcpy_s(mff, sizeof mff, g_fnState == 1 && g_fnSrc[0] ? g_fnSrc : "stock cell");
-        s->menuFont = mf;
-        s->menuFontFile = mff;
-    }
+    // v3.70 MERGE (P2 follow-up 4): the Menu Font in use (the ini word) and where its sheet comes from; v3.71 R05: copied into the
+    // caller's own buffers (the snapshot outlives g_hsBusy, no shared statics)
+    strcpy_s(mf, mfn, g_fnIni[0] ? g_fnIni : "Stock");
+    strcpy_s(mff, mffn, g_fnState == 1 && g_fnSrc[0] ? g_fnSrc : "stock cell");
+    s->menuFont = mf;
+    s->menuFontFile = mff;
 }
 static void HsWriteSession(void)
 {
     char buf[8192];
     HsSession s;
+    char mf[64], mff[MAX_PATH];
     size_t n, ul = 0;
     char *u;
     int wrote;
     if (!g_hsReady || !g_hsSessionPath[0]) return;
-    if (InterlockedExchange(&g_hsBusy, 1)) {  // the other writer is at it: this one is skipped, the next tick retries
+    if (InterlockedExchange(&g_hsWriting, 1)) {  // the other writer is at it: this one is skipped, the next tick retries
         g_hsWrote = 0;
         return;
     }
-    HsFillSession(&s);
+    // v3.71 R05 (Codex Sol audit): snapshot g_hs under the short lock, format and write OUTSIDE it (an antivirus stalling the rename no
+    // longer makes the game thread spin in the scan's publish)
+    while (InterlockedExchange(&g_hsBusy, 1)) Sleep(0);
+    HsFillSession(&s, mf, sizeof mf, mff, sizeof mff);
+    InterlockedExchange(&g_hsBusy, 0);
     n = HsFormatSession(buf, sizeof buf, &s);
     u = n ? HsToUtf8(buf, n, &ul) : NULL;  // v3.70 MERGE (P2 follow-up 3): UTF-8, no BOM
     wrote = n && (u ? HsWriteAtomic(g_hsSessionPath, u, ul) : HsWriteAtomic(g_hsSessionPath, buf, n));
     free(u);
     g_hsWrote = wrote != 0;
     if (wrote) g_hsLastTick = GetTickCount();
-    InterlockedExchange(&g_hsBusy, 0);
+    InterlockedExchange(&g_hsWriting, 0);
 }
 static void HsTick(void)  // the watcher thread, every loop (100 ms): the 5 s heartbeat
 {
@@ -259,7 +265,7 @@ static void HsRemove(void)  // DllMain detach: a clean exit removes the file (a 
     char tmp[MAX_PATH + 8];
     if (!g_hsSessionPath[0]) return;
     g_hsReady = 0;
-    while (InterlockedExchange(&g_hsBusy, 1)) Sleep(1);
+    while (InterlockedExchange(&g_hsWriting, 1)) Sleep(1);  // v3.71 R05: after a write in progress (g_hsReady = 0 stops a new one)
     DeleteFileA(g_hsSessionPath);
     sprintf_s(tmp, sizeof tmp, "%s.tmp", g_hsSessionPath);
     DeleteFileA(tmp);
@@ -294,7 +300,8 @@ static int HsAppend(char **buf, size_t *cap, size_t *n, const char *s, size_t le
 // them: layers in order, a sheet whose size or header check fails is refused (the next place is tried), the first good sheet of
 // a name is used, a good one of the same name in a lower layer is a conflict (lost to the winner's layer).
 // v3.70 Codex HS370-003: at most this many sheets are re-read and CRC-checked a scan (each is FN_FILE_BYTES, ~3 MB, on the game thread);
-// a sheet past it keeps "used" (its size matched; the loader's own check stays the authority at load)
+// a sheet past it is reported "unverified" (v3.71 R04: its size matched, it was not re-read; the reason is in the detail column; the
+// loader's own check stays the authority at load)
 #define HS_FONT_CHECK_MAX 32
 static void HsFontNotes(HsSession *s)
 {
@@ -303,9 +310,10 @@ static void HsFontNotes(HsSession *s)
         HsNoteRec *r = &g_hsNote[i];
         char full[MAX_PATH], why[160];
         const char *bad = NULL;
+        int unver = 0;
         if (strcmp(r->kind, "fonts") || strcmp(r->result, "used")) continue;
         if (r->size != (unsigned long long)FN_FILE_BYTES) bad = "wrong file size";
-        else if (++checked > HS_FONT_CHECK_MAX) { /* v3.70 Codex HS370-003: past the bound the sheet stays "used" (size right; not re-read); conflicts still apply */ }
+        else if (++checked > HS_FONT_CHECK_MAX) unver = 1;  // v3.70 HS370-003 bound; v3.71 R04: past it the sheet is "unverified" (size right; not re-read); conflicts still apply
         else {
             unsigned char *b = (unsigned char *)malloc((size_t)r->size);
             FnSheet sheet;
@@ -331,13 +339,19 @@ static void HsFontNotes(HsSession *s)
         }
         for (j = 0; j < i; ++j) {
             const HsNoteRec *q = &g_hsNote[j];
-            if (!strcmp(q->kind, "fonts") && !strcmp(q->result, "used") && !_stricmp(q->key, r->key)) {
+            if (!strcmp(q->kind, "fonts") && (!strcmp(q->result, "used") || !strcmp(q->result, "unverified")) && !_stricmp(q->key, r->key)) {
                 _snprintf_s(why, sizeof why, _TRUNCATE, "lost to %s", CuLayerLabel(q->layerIdx));
                 HsClean(r->result, sizeof r->result, "conflict");
                 HsClean(r->detail, sizeof r->detail, why);
                 ++s->conflicts;
+                unver = 0;
                 break;
             }
+        }
+        if (unver) {  // v3.71 R04: not "used": nothing re-read this sheet (the cap), so the report does not claim it was checked
+            _snprintf_s(why, sizeof why, _TRUNCATE, "not re-read: past the %d-sheet check cap of one scan (the size matches; the game checks it at load)", HS_FONT_CHECK_MAX);
+            HsClean(r->result, sizeof r->result, "unverified");
+            HsClean(r->detail, sizeof r->detail, why);
         }
     }
 }
@@ -509,11 +523,12 @@ static void HsScanDone(void)
     // v3.70 fix 3 (Codex CF370-002): the memo is never cleared (keyed by path + size + mtime, a refusal stays true until the file
     // changes; clearing it lost refusals marked while this report was written, and showed them as used before the loader retried).
     // Only a full ring loses records, and g_hsRefLost (since the game start) says so in every report.
-    // v3.70 fix 2 (HS370-006, audit D4): g_hs is also copied by the watcher's HsFillSession inside HsWriteSession's g_hsBusy: hold it
+    // v3.70 fix 2 (HS370-006, audit D4): g_hs is also copied by the writers' HsFillSession inside g_hsBusy: hold it (v3.71 R05: that is
+    // a struct copy only; the file I/O of a writer is outside it, so this wait is microseconds, not an antivirus stall)
     while (InterlockedExchange(&g_hsBusy, 1)) Sleep(0);
     g_hs = ns;  // v3.70 MERGE (follow-up 2): the report is on disk; the ini may carry this scan number from now
     InterlockedExchange(&g_hsBusy, 0);
     g_hsReady = 1;
     g_hsWrote = 0;
-    HsWriteSession();  // (busy -> the next tick)
+    HsWriteSession();  // (another writer at it -> skipped, the next tick)
 }

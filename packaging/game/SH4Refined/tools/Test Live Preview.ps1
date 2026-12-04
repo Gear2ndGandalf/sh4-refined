@@ -40,6 +40,7 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 2
 $script:LptFailAfterPoke = $false  # self-test hooks (v3.70 Codex PO370-005 / 006): a forced failure after the poke; code run just before request.ini is published
 $script:LptBeforePublish = $null
+$script:LptDuringLook = $null  # self-test hook (v3.71 R01): code run during the look step
 $script:LptTsPorts = $null  # self-test hook (v3.71 Codex PO370-005 pass 2): the ports where a running Texture Studio is looked for (default 8310..8329)
 
 # ---------------------------------------------------------------- small helpers
@@ -182,6 +183,27 @@ function Get-TsFlight([string]$reqPath, [string]$ackPath) {
     return $r
 }
 
+# v3.71 R08 (Codex Sol audit): does Texture Studio have a LIVE preview on this key? Its last request is a poke of the key, that request was
+# acknowledged as applied for the key, and the acknowledgement is newer than the game process (a restart drops every overlay).
+# Returns "" when not, else a short description.
+function Get-TsKeyLive([string]$reqPath, [string]$ackPath, [string]$key, $gameProc) {
+    try {
+        if (-not (Test-Path -LiteralPath $reqPath) -or -not (Test-Path -LiteralPath $ackPath)) { return "" }
+        $rq = Read-IniFile $reqPath
+        if ((Get-IniValue $rq "Request" "action") -ne "poke") { return "" }
+        $keys = @(((Get-IniValue $rq "Request" "keys") -split "[,; ]+") | ForEach-Object { $_.Trim().ToLowerInvariant() })
+        if ($keys -notcontains $key) { return "" }
+        $seq = Get-Seq (Get-IniValue $rq "Request" "seq")
+        $ak = Read-IniFile $ackPath
+        if ((Get-Seq (Get-IniValue $ak "Ack" "seq")) -ne $seq) { return "" }
+        if ((Get-IniValue $ak "Keys" $key) -ne "applied") { return "" }
+        if ($gameProc) {
+            try { if ((Get-Item -LiteralPath $ackPath).LastWriteTime -lt $gameProc.StartTime) { return "" } } catch { }
+        }
+        return "request seq $seq"
+    } catch { return "" }
+}
+
 # v3.71 Codex PO370-005 (pass 2): is Texture Studio running? Same identity as Install-SH4Refined.ps1 (Test-ToolAnswering): GET /api/state on
 # 127.0.0.1 answers a JSON object with a top-level "version" and "instance". Returns the first port that answers, 0 = none.
 # The protocol has no cross-process lock: this is checked before the test starts and right before each write; a Texture Studio started
@@ -241,8 +263,12 @@ function Get-TsRunningPort {
 
 # The revert request: only while request.ini is still this test's own poke (else a newer Texture Studio request would be replaced).
 # Returns the revert's seq, 0 = not sent.
-function Send-RevertRequest([string]$reqPath, [string]$ackPath, [string]$key, [UInt64]$ourSeq, $log) {
-    $tsp = Get-TsRunningPort
+# v3.71 R01 (Codex Sol audit): while this test holds PokeDir/request.lock (Texture Studio 1.19.0 cannot write meanwhile) the seq check alone
+# decides: a Texture Studio started during the look step must not leave the checkerboard on the probe. The port check stays for a run
+# without the lock.
+function Send-RevertRequest([string]$reqPath, [string]$ackPath, [string]$key, [UInt64]$ourSeq, $log, [bool]$lockHeld = $false) {
+    $tsp = 0
+    if (-not $lockHeld) { $tsp = Get-TsRunningPort }
     if ($tsp) {
         $log.Add("note: SH4 Texture Studio is running now (127.0.0.1:$tsp): no revert sent, so as not to write into its request.ini; its next request governs the overlay")
         return [UInt64]0
@@ -412,6 +438,12 @@ function Invoke-LiveTest([string]$game, [string]$pokeArg, [string]$logFile, [str
             Write-Host "The probe texture is too large ($w x $h): stand in a lit room, wait 2 s and run this test again." -ForegroundColor Yellow
             return 1
         }
+        $live = Get-TsKeyLive $reqPath $ackPath $key $proc
+        if ($live) {
+            $log.Add("FAIL step 2: SH4 Texture Studio has a live preview on the probe key $key ($live, acknowledged as applied). This test would replace it (and its revert puts the original back, not Texture Studio's texture). Stop the preview in Texture Studio (or send its revert), then run this again. Nothing was written.")
+            Write-Host "Texture Studio has a live preview on the probe texture: stop it there first, then run this test again." -ForegroundColor Yellow
+            return 2
+        }
         $log.Add("PASS step 2: probe $key, $w x $h $fmt, $lv level(s), pool $(Get-IniValue $sess 'Probe' 'pool'), drawn $(Get-IniValue $sess 'Probe' 'drawn')")
         # 3. the checkerboard and the request
         Write-Host "Building the test texture..."
@@ -463,6 +495,7 @@ function Invoke-LiveTest([string]$game, [string]$pokeArg, [string]$logFile, [str
                 Write-Host "LOOK AT THE SCREEN NOW: one surface is a magenta and white checkerboard ($look s)." -ForegroundColor Yellow
                 Write-Host ""
                 $log.Add("step 5: told to look at the screen for $look s (a magenta and white checkerboard on one surface); this script cannot see the screen")
+                if ($script:LptDuringLook) { & $script:LptDuringLook }  # self-test hook: something happens while the test shows the checkerboard
                 if ($script:LptFailAfterPoke) { throw "self-test: forced failure after the poke" }  # self-test hook
                 Start-Sleep -Seconds $look
             } else {
@@ -475,7 +508,7 @@ function Invoke-LiveTest([string]$game, [string]$pokeArg, [string]$logFile, [str
         }
         # 6. revert
         $revertSent = $true
-        $seq2 = Send-RevertRequest $reqPath $ackPath $key $ourSeq $log
+        $seq2 = Send-RevertRequest $reqPath $ackPath $key $ourSeq $log ($null -ne $lockStream)
         if ($seq2 -eq 0) { $log.Add("FAIL step 6: the revert was not sent (see the note above): the probe may still show the checkerboard until Texture Studio's next request"); $fails++ }
         else {
         $ack2 = Wait-Ack $ackPath $seq2 $FirstAckSeconds $BusyAckSeconds $log
@@ -494,7 +527,7 @@ function Invoke-LiveTest([string]$game, [string]$pokeArg, [string]$logFile, [str
         if ($pokeSent -and -not $revertSent) {  # v3.70 Codex PO370-006: an exit after the poke was sent: take the overlay back
             $revertSent = $true
             try {
-                $s2 = Send-RevertRequest $reqPath $ackPath $key $ourSeq $log
+                $s2 = Send-RevertRequest $reqPath $ackPath $key $ourSeq $log ($null -ne $lockStream)
                 if ($s2 -ne 0) {
                     $a2 = Wait-Ack $ackPath $s2 $FirstAckSeconds $BusyAckSeconds $log
                     if ($a2 -and (Get-IniValue $a2 "Keys" $key) -eq "applied") { $log.Add("cleanup: revert applied after the failure above") }
@@ -780,6 +813,51 @@ while ((Get-Date) -lt `$end) {
         $t = LogText
         try { if ($script:hookFp -and -not $script:hookFp.HasExited) { $script:hookFp.Kill(); $script:hookFp.WaitForExit(3000) | Out-Null } } catch { }
         Check "Texture Studio started just before the poke -> rc 2, request.ini not replaced, no <key>.dds left" (($r -eq 2) -and ($t -match "started \(127.0.0.1:$tsPort\) just before") -and ([IO.File]::ReadAllText((Join-Path $pd "request.ini")) -eq $req0) -and -not (Test-Path -LiteralPath (Join-Path $pd "28ae5b01237f3457.dds"))) $t
+        # 6f. v3.71 R01: Texture Studio starts DURING the look step (the test holds request.lock): the seq check alone decides -> ONE revert, applied
+        $script:LptTsPorts = @($tsPort)
+        $script:LptDuringLook = { $script:hookFp = Start-FakeTs }
+        $p = Start-Fake "DXT5" 32 32 1 0 0
+        $r = Invoke-LiveTest $game "" $logFile $me 1
+        Stop-Fake $p
+        $script:LptDuringLook = $null
+        $t = LogText
+        try { if ($script:hookFp -and -not $script:hookFp.HasExited) { $script:hookFp.Kill(); $script:hookFp.WaitForExit(3000) | Out-Null } } catch { }
+        $nRev = ([regex]::Matches($t, "PASS step 6: revert applied")).Count
+        Check "Texture Studio started during the look step (lock held) -> one revert sent and applied, rc 0, no 'no revert sent'" (($r -eq 0) -and ($nRev -eq 1) -and ($t -notmatch "no revert sent") -and ($t -match "RESULT: PASS") -and -not (Test-Path -LiteralPath (Join-Path $pd "28ae5b01237f3457.dds"))) $t
+        # 6g. v3.71 R01: a NEWER request.ini appears during the look step (Texture Studio wrote one) -> no revert, its request.ini kept
+        $newSeq = [UInt64][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 9000000
+        $script:LptDuringLook = { [IO.File]::WriteAllText((Join-Path $pd "request.ini"), "[Request]`r`nseq=$newSeq`r`naction=poke`r`nkeys=e07cef893127f481`r`n") }
+        $p = Start-Fake "DXT5" 32 32 1 0 0
+        $r = Invoke-LiveTest $game "" $logFile $me 1
+        Stop-Fake $p
+        $script:LptDuringLook = $null
+        $t = LogText
+        Check "a newer request.ini during the look step -> no revert sent (note), its request.ini kept, rc 1" (($r -eq 1) -and ($t -match "is not this test's poke any more") -and ($t -match "FAIL step 6: the revert was not sent") -and ([IO.File]::ReadAllText((Join-Path $pd "request.ini")) -match "seq=$newSeq")) $t
+        # 6h. v3.71 R08: Texture Studio has a live preview on the probe key (poke applied, acknowledged, newer than the game) -> refused in step 2, nothing written
+        $liveSeq = [UInt64][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 11000000
+        $reqLive = "[Request]`r`nseq=$liveSeq`r`naction=poke`r`nkeys=28ae5b01237f3457`r`n"
+        [IO.File]::WriteAllText((Join-Path $pd "request.ini"), $reqLive)
+        [IO.File]::WriteAllText((Join-Path $pd "ack.ini"), "[Ack]`r`nseq=$liveSeq`r`nstatus=applied`r`n[Keys]`r`n28ae5b01237f3457=applied`r`n")
+        $p = Start-Fake "DXT5" 32 32 1 0 0
+        [IO.File]::WriteAllText((Join-Path $pd "ack.ini"), "[Ack]`r`nseq=$liveSeq`r`nstatus=applied`r`n[Keys]`r`n28ae5b01237f3457=applied`r`n")  # newer than the game process
+        $r = Invoke-LiveTest $game "" $logFile $me 0
+        Stop-Fake $p
+        $t = LogText
+        Check "a live Texture Studio preview on the probe key -> FAIL step 2 (rc 2), request.ini untouched, no <key>.dds" (($r -eq 2) -and ($t -match "FAIL step 2: SH4 Texture Studio has a live preview on the probe key") -and ([IO.File]::ReadAllText((Join-Path $pd "request.ini")) -eq $reqLive) -and -not (Test-Path -LiteralPath (Join-Path $pd "28ae5b01237f3457.dds")) -and ($t -notmatch "step 3: wrote")) $t
+        # 6i. the same ack older than the game process (a game restart dropped the overlay) -> runs
+        $p = Start-Fake "DXT5" 32 32 1 0 0
+        (Get-Item -LiteralPath (Join-Path $pd "ack.ini")).LastWriteTime = (Get-Date).AddHours(-1)
+        $r = Invoke-LiveTest $game "" $logFile $me 0
+        Stop-Fake $p
+        Check "the acknowledgement is older than the game process -> not live, the test runs (rc 0)" (($r -eq 0) -and ((LogText) -match "PASS step 6: revert applied")) (LogText)
+        # 6j. the last request is Texture Studio's revert of the key (or another key's poke) -> not live
+        $revSeq = [UInt64][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 13000000
+        [IO.File]::WriteAllText((Join-Path $pd "request.ini"), "[Request]`r`nseq=$revSeq`r`naction=revert`r`nkeys=28ae5b01237f3457`r`n")
+        $p = Start-Fake "DXT5" 32 32 1 0 0
+        [IO.File]::WriteAllText((Join-Path $pd "ack.ini"), "[Ack]`r`nseq=$revSeq`r`nstatus=applied`r`n[Keys]`r`n28ae5b01237f3457=applied`r`n")
+        $r = Invoke-LiveTest $game "" $logFile $me 0
+        Stop-Fake $p
+        Check "the last request is a revert of the key -> not live, the test runs (rc 0)" (($r -eq 0) -and ((LogText) -match "PASS step 6: revert applied")) (LogText)
         $script:LptTsPorts = @($deadPort)
     }
     # 7. Poke=0 in the ini

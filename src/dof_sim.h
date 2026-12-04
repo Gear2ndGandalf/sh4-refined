@@ -16,6 +16,7 @@
 #define DOF_SIM_H
 #include <math.h>
 #include <string.h>
+#include <stdlib.h>  // v3.71 DF371: abs (DofFeatherWidth)
 
 // ---------------------------------------------------------------- settings
 enum { DOF_OFF, DOF_CUT, DOF_ALWAYS, DOF_MODE_N };
@@ -459,7 +460,7 @@ static float DofFocusStep(float cur, float target, float dt, int snap)
 enum { DOFG_ON, DOFG_OFF, DOFG_NOTPLAY, DOFG_PHASE, DOFG_GAMEPLAY, DOFG_VIEW, DOFG_FP, DOFG_SPIRIT, DOFG_N };  // v3.59 DF359: + SPIRIT
 static const char *const kDofGateWhy[DOFG_N] = {
     "on", "Off", "not in play (menus, FMV, loading)", "paused or an overlay (phase 2+)",
-    "in play (DepthOfField = Cut-scenes)", "a view of another place (peephole, window: the room's geometry is off)",
+    "this phase's row is Off (In Play / In Cutscenes)", "a view of another place (peephole, window: the room's geometry is off)",  // v3.71 DF371 (was "in play (DepthOfField = Cut-scenes)")
     "Room 302's first-person view (no focus)", "Spirit Vision draws this frame (its spirit world from the sharp scene)" };
 // v3.59 DF359 (USER_FEEDBACK_v358: "Depth of Field affects Spirit Vision."): Spirit Vision builds its whole world from the
 // frame at the scene pass 0x4EFBFD (three edge passes: lift, gradient, grade), after this hook's blur; a blurred frame
@@ -547,6 +548,168 @@ static int DofPlanHalf(DofPlanT *pl, int strength)
     return pl->n > 0;
 }
 
+// ---------------------------------------------------------------- v3.71 DF371: the depth feather (QA 3 of v3.70.1)
+// The user (the Wall Boss room, the Game camera, High, focus 2284): "I can see the hard starting blur line ... The Game's
+// camera reveals it clearly above the player." Every slice was one stencil quad at one depth, so the first quarter step
+// began on one pixel row of a wall whose depth runs smoothly up the screen. Now each slice is D sub-quads spread over the
+// step's depth gap, each alpha-tested against a tiled 4 x 4 ordered dither (Bayer rank r, alpha r x 16 + 8): sub-quad j
+// (0 .. D-1, from the focus outwards) writes the code only where alpha < (j + 1) x 256 / D (the last one everywhere: no
+// alpha test), a nested set, so a pixel between sub-depth j and j + 1 carries the code with coverage about (j + 1) / D:
+// the code fades in as a fine dither over depth instead of starting on one row. The sub-depths, in grid units, are
+// g + o x width x ((j + 0.5) / D - 0.5) (o = +1 far, -1 near: outwards), centred on the slice's own g (their mean is g: the
+// band's mean edges stay where they were), width = the smaller gap to the side's previous / next drawn slice (the first:
+// the gap to the next; the last: to the previous; a single slice: DOF_FEATHER_1W), so no sub-zone reaches a neighbour's
+// (each spans (D - 1) / D of half the gap on either side). Through DofGridWf (the far-focus rule as DofGridW) and
+// DofDepthAt. A slice whose zone reaches past the far (or near) plane keeps its one hard quad (its own z, untested: a dropped
+// sub-quad would leave the sky and the far plane with only a part of its code). D = 1: every slice so (v3.70.1 exactly).
+// The composite reads codes and is unchanged (a dithered code boundary = a dithered quarter blend step). Hidden
+// [ScreenEffects] DofFeather = D (1 .. 8, default 4). test\dof_sim_test.c TestFeather.
+#define DOF_FEATHER_MAX 8
+#define DOF_FEATHER_DEF 4
+#define DOF_FEATHER_1W 3.0f      // a side's only slice: its feather's width (grid steps)
+static int DofFeatherClamp(int d) { return d < 1 ? 1 : d > DOF_FEATHER_MAX ? DOF_FEATHER_MAX : d; }
+// the GPU ladder's levels 1 and 2 (budget_gpu_sim.h BGG_HALF / BGG_FAR: half steps) draw at most 2 sub-quads a slice: D 4
+// there would cost more draws than v3.70.1's full plan (High F 1000: 56 against 39; TestFeather prints the counts)
+#define DOF_FEATHER_LADDER 2
+static int DofFeatherLadder(int d, int halfSteps)
+{
+    d = DofFeatherClamp(d);
+    return halfSteps && d > DOF_FEATHER_LADDER ? DOF_FEATHER_LADDER : d;
+}
+static const unsigned char kDofBayer4[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };  // rank of texel (x + 4 y)
+static unsigned DofBayerAlpha(int rank) { return (unsigned)rank * 16u + 8u; }  // the dither texture's alpha
+// sub-quad j's ALPHAREF under ALPHAFUNC LESS (alpha < ref passes); 0 = no alpha test (the last sub-quad: every pixel)
+static unsigned DofFeatherRef(int j, int D) { return j >= D - 1 ? 0u : (unsigned)((j + 1) * 256 / D); }
+static int DofFeatherPass(int rank, int j, int D)
+{
+    const unsigned r = DofFeatherRef(j, D);
+    return !r || DofBayerAlpha(rank) < r;
+}
+// the view depth of a (fractional) grid g on a side, the far-focus rule as DofGridW
+static float DofGridWf(float F, float g, int side)
+{
+    const float k = DofDeepK(F), s = DofDeepS(F), r = powf(2.0f, g * s / (float)DOF_GRID);
+    return side == DOF_FAR ? F * k * r : F * r / k;
+}
+typedef struct { int m; float z[DOF_FEATHER_MAX]; float g[DOF_FEATHER_MAX]; unsigned char j[DOF_FEATHER_MAX]; } DofFeatherSl;
+typedef struct { int D; DofFeatherSl s[DOF_SIDES][DOF_SIDE_N]; } DofFeatherT;  // per side, per drawn slice (DofSideT's order)
+// the feather's width of slice i of a side (grid steps)
+static float DofFeatherWidth(const DofSideT *sd, int i)
+{
+    int a, b;
+    if (sd->n <= 1) return DOF_FEATHER_1W;
+    a = i > 0 ? abs(sd->s[i].g - sd->s[i - 1].g) : 0;
+    b = i < sd->n - 1 ? abs(sd->s[i + 1].g - sd->s[i].g) : 0;
+    return (float)(i == 0 ? b : i == sd->n - 1 ? a : a < b ? a : b);
+}
+// the sub-quads of one side's drawn slices (after DofPlanFarOnly / DofPlanHalf); the count of sub-quads
+static int DofFeatherSide(const DofSideT *sd, int side, float F, float p22, float p32, int D, DofFeatherSl *out)
+{
+    int i, j, total = 0;
+    D = DofFeatherClamp(D);
+    for (i = 0; i < sd->n; ++i) {
+        DofFeatherSl *o = &out[i];
+        const float width = DofFeatherWidth(sd, i), o1 = side == DOF_FAR ? 1.0f : -1.0f;
+        o->m = 0;
+        if (D == 1) {  // v3.70.1's slice, untouched
+            o->z[0] = sd->s[i].z, o->g[0] = (float)sd->s[i].g, o->j[0] = 0, o->m = 1, ++total;
+            continue;
+        }
+        for (j = 0; j < D; ++j) {
+            const float g = (float)sd->s[i].g + o1 * width * (((float)j + 0.5f) / (float)D - 0.5f);
+            const float z = DofDepthAt(DofGridWf(F, g, side), p22, p32);
+            if (z > 0.0f && z < 1.0f) o->z[o->m] = z, o->g[o->m] = g, o->j[o->m] = (unsigned char)j, ++o->m;
+        }
+        if (o->m < D)  // a zone across the far (or near) plane: that slice keeps its hard step (else the sky, at the far plane,
+            o->z[0] = sd->s[i].z, o->g[0] = (float)sd->s[i].g, o->j[0] = (unsigned char)(D - 1), o->m = 1;  // would get a part)
+        total += o->m;
+    }
+    return total;
+}
+static int DofFeatherPlan(const DofPlanT *pl, float F, float p22, float p32, int D, DofFeatherT *ft)
+{
+    int sd, total = 0;
+    memset(ft, 0, sizeof *ft);
+    ft->D = DofFeatherClamp(D);
+    for (sd = 0; sd < DOF_SIDES; ++sd) total += DofFeatherSide(&pl->side[sd], sd, F, p22, p32, ft->D, ft->s[sd]);
+    return total;
+}
+// the code a pixel of dither rank `rank` ends with after one side's feathered marking (the stencil's emulation, for the test)
+static int DofEmulateFeather(const DofSideT *s, const DofFeatherSl *fs, int D, int side, float storedZ, int rank)
+{
+    int i, k, c = 0;
+    for (i = 0; i < s->n; ++i)
+        for (k = 0; k < fs[i].m; ++k)
+            if ((side == DOF_FAR ? fs[i].z[k] > storedZ : fs[i].z[k] < storedZ) && DofFeatherPass(rank, fs[i].j[k], D)) c = s->s[i].code;
+    return c;
+}
+// a frame's draws with the feather (DofFrameDraws' slices replaced by the sub-quads)
+static int DofFrameDrawsF(const DofPlanT *pl, const DofFeatherT *ft, int strength, int blend, int *comp)
+{
+    int sd, i, sub = 0;
+    for (sd = 0; sd < DOF_SIDES; ++sd)
+        for (i = 0; i < pl->side[sd].n; ++i) sub += ft->s[sd][i].m;
+    return DofFrameDraws(pl, strength, blend, comp) - pl->n + sub;
+}
+
+// ---------------------------------------------------------------- v3.71 DF371: In Play / In Cutscenes (Codex Sol I04)
+// Two rows replace Depth of Field (Off / Cut-scenes / Always) + Strength: In Play and In Cutscenes, each Off / Low / Medium
+// / High / Ultra ([ScreenEffects] DofPlay / DofCutscene). A row value v: 0 Off, else the strength v - 1 (DOFS_*).
+// Migration once (the ini has neither key): DepthOfField Off -> both Off; Cut-scenes -> In Cutscenes = DofStrength, In Play
+// Off; Always -> both = DofStrength. The old keys are kept in step for a rollback (DofRowsLegacy): DepthOfField = Always
+// if In Play is on, Cut-scenes if only In Cutscenes is, else Off; DofStrength = In Play's strength if on, else In
+// Cutscenes', else unchanged.
+#define DOF_ROW_N (DOFS_N + 1)
+static const char *const kDofRowName[DOF_ROW_N] = { "Off", "Low", "Medium", "High", "Ultra" };
+static int DofRowOk(int v) { return v >= 0 && v < DOF_ROW_N; }
+static int DofParseRow(const char *s)  // -1 = not a value
+{
+    int v;
+    if (!s || !s[0]) return -1;
+    for (v = 0; v < DOF_ROW_N; ++v)
+        if (DofEqI(s, kDofRowName[v])) return v;
+    if (s[0] >= '0' && s[0] <= '4' && !s[1]) return s[0] - '0';
+    return -1;
+}
+static void DofRowsMigrate(int mode, int strength, int *play, int *cut)
+{
+    const int v = strength >= 0 && strength < DOFS_N ? strength + 1 : DOFS_MEDIUM + 1;
+    *play = mode == DOF_ALWAYS ? v : 0;
+    *cut = mode == DOF_ALWAYS || mode == DOF_CUT ? v : 0;
+}
+static void DofRowsLegacy(int play, int cut, int strWas, int *mode, int *strength)
+{
+    *mode = play > 0 ? DOF_ALWAYS : cut > 0 ? DOF_CUT : DOF_OFF;
+    *strength = play > 0 ? play - 1 : cut > 0 ? cut - 1 : strWas >= 0 && strWas < DOFS_N ? strWas : DOFS_MEDIUM;
+}
+// the row of a game phase (1 = a cut-scene: In Cutscenes; else In Play)
+static int DofPhaseRow(int play, int cut, int phase) { return phase == 1 ? cut : play; }
+// the strength a frame draws with: its phase's row when on, else the other's, else Medium (the pause's copy needs one)
+static int DofPhaseStr(int play, int cut, int phase)
+{
+    const int v = DofPhaseRow(play, cut, phase), o = phase == 1 ? play : cut;
+    return v > 0 && v < DOF_ROW_N ? v - 1 : o > 0 && o < DOF_ROW_N ? o - 1 : DOFS_MEDIUM;
+}
+// the gate from the two rows: DofGate's order, its DOFG_GAMEPLAY now "this phase's row is Off" (play or a cut-scene)
+static int DofGateRows(int play, int cut, int gameplay, int phase, int roomDrawn, int room302)
+{
+    const int on = DofRowOk(play) && DofRowOk(cut) && (play > 0 || cut > 0);
+    int g;
+    if (!on) return DOFG_OFF;
+    g = DofGate(DOF_ALWAYS, gameplay, phase, roomDrawn, room302);
+    if ((g == DOFG_ON || g == DOFG_VIEW || g == DOFG_FP) && !(DofPhaseRow(play, cut, phase) > 0)) return DOFG_GAMEPLAY;
+    return g;
+}
+// the Effects preview's row value (0 = no blur): on Effects > Depth of Field with the cursor on In Cutscenes (row 1), In
+// Cutscenes' (the user sees the row it changes); else In Play's (a still of play). cutDemo (hidden DofCutDemo=1): on that
+// page with In Play Off, In Cutscenes' whatever the cursor.
+static int DofPrevRow(int play, int cut, int dofPage, int cursorRow, int cutDemo)
+{
+    if (!DofRowOk(play) || !DofRowOk(cut)) return 0;
+    if (dofPage && (cursorRow == 1 || (cutDemo && !play))) return cut;
+    return play;
+}
+
 // ---------------------------------------------------------------- v3.44 DF344: why a frame was not drawn
 // v3.43 drew in 0 of 16593 asked frames and said why only once ("focus none"): every frame the effect is asked for now
 // gets one reason, counted per room (the room line lists them), and the first of each kind in a room is logged. The
@@ -556,7 +719,7 @@ enum { DOFN_DRAWN, DOFN_PHASE, DOFN_CUTMODE, DOFN_VIEW, DOFN_FP, DOFN_SPIRIT, DO
        DOFN_BEHIND, DOFN_OFFSCREEN, DOFN_PROBEWAIT, DOFN_PROBEOFF, DOFN_NOPLAN, DOFN_NOSTATE, DOFN_NODS, DOFN_NORT, DOFN_SHED, DOFN_N };  // v3.69 DF369: + SHED (the budget's GPU ladder, level 3)
 #define DOFN_DESIGN_END DOFN_SPIRIT  // DOFN_PHASE .. DOFN_SPIRIT: by design (the gate); after it: a refusal (v3.59 DF359: + SPIRIT)
 static const char *const kDofWhyNot[DOFN_N] = {
-    "drawn", "paused or an overlay", "in play (DepthOfField = Cut-scenes)", "a view of another place (peephole or window)",
+    "drawn", "paused or an overlay", "this phase's row is Off (In Play / In Cutscenes)", "a view of another place (peephole or window)",  // v3.71 DF371
     "Room 302's first-person view", "Spirit Vision (its world stays sharp)",  // v3.59 DF359
     "off this session", "not drawing to the back buffer", "no viewport",
     "the player's position could not be projected", "the player is behind the camera or too far",

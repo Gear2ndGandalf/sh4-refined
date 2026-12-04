@@ -132,7 +132,7 @@ static void TestCompose(void)
     CHECK(LkComposeLine("x", "y", 52, o, 0) == 0, "compose: no buffer");
     {   // every dependent row's w2 lines (look.inc kLkOwnIn order) under each reason: one line of at most 52, the reason first
         static const char *const kOwn[] = {
-            OLW_GRAIN_STRENGTH_D, OLW_GRAIN_GRAIN_TYPE_D, OLW_GRAIN_GRAIN_COLOUR_D, OLW_DOF_STRENGTH_D /* v3.58 PV358 */, OLW_OFF_SESSION,
+            OLW_GRAIN_STRENGTH_D, OLW_GRAIN_GRAIN_TYPE_D, OLW_GRAIN_GRAIN_COLOUR_D, OLW_DOF_IN_CUTSCENES_D /* v3.58 PV358; v3.71 DF371: was Strength's */, OLW_OFF_SESSION,
             OLW_POWERS_ECHO_COUNT_D, OLW_SOUND_STEREO_WIDTH_D, OLW_SOUND_STEREO_WIDTH_VD_100, OLW_SND_WIDTH_STOCK, OLW_NA_SESSION,
             OLW_SHADOWS_EDGE_VD_STOCK, OLW_SHADOWS_EDGE_VD_SOFT, OLW_SHADOWS_DARKNESS_D, OLW_SHD_DARK_NOPREVIEW,
             OLW_STEERING_WALL_MARGIN_D, OLW_EFFECTS_FILTER_STRENGTH_D, OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA,  // v3.58 PV358

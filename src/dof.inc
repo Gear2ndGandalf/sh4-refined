@@ -63,6 +63,16 @@
 // its world is built from the frame at 0x4EFBFD, after this hook; the blurred frame gave faded lines and false contours);
 // the Effects preview follows the page's Filter the same way. Hidden [ScreenEffects] DofSpirit=1: v3.58's order.
 // Plan: staging/v359_feedback/w2_dof/PLAN.md.
+// v3.71 DF371 (staging/v371/BUILD_PLAN_371.md P1; QA 3 of v3.70.1, the Wall Boss room with the Game camera: "the hard
+// starting blur line ... clearly above the player"): the depth feather. DofMark draws each slice as D sub-quads spread over
+// its step's depth gap, each alpha-tested against a 4 x 4 ordered dither (g_dofDither, MANAGED, made once a device, freed
+// with our targets), so a code fades in over depth as a fine dither instead of starting on one pixel row (dof_sim.h
+// DofFeatherPlan, centred on the old slice; D = 1: v3.70.1). Hidden [ScreenEffects] DofFeather (default 4); the GPU
+// ladder's half-step levels draw 2. The composite and the pause's preview (marked from its depth map) are unchanged.
+// And Effects > Depth of Field's rows are In Play and In Cutscenes (Off / Low / Medium / High / Ultra each, [ScreenEffects]
+// DofPlay / DofCutscene; Codex Sol I04), migrated once from DepthOfField + DofStrength, which are kept in step for a
+// rollback (dof_sim.h DofRowsMigrate / DofRowsLegacy); every frame takes its phase's row (DofGateRows, DofPhaseStr), the
+// Effects preview the row under the cursor on that page, else In Play (DofPrevRow).
 #include "dof_sim.h"
 
 typedef HRESULT(STDMETHODCALLTYPE *DofSetRT_t)(void *, void *, void *);
@@ -75,6 +85,13 @@ enum { DOFVT_IMGSURF = 27, DOFVT_COPYRECTS = 28, DOFVT_SETRT = 31, DOFVT_GETRT =
 static volatile LONG g_dofMode = DOF_OFF;   // [ScreenEffects] DepthOfField
 static volatile LONG g_dofStr = DOFS_MEDIUM;  // [ScreenEffects] DofStrength (v3.45 QS345: Medium = v3.44's Low, the default)
 static LONG g_snapDofMode, g_snapDofStr;    // as Options opened
+// v3.71 DF371 (Codex Sol I04): the two rows. g_dofMode / g_dofStr above are now their legacy mirror (DofRowsLegacy: the old
+// keys kept in step for a rollback, the log lines); every reader of the effect takes its phase's row (DofPhaseStr)
+static volatile LONG g_dofPlay, g_dofCut;   // [ScreenEffects] DofPlay / DofCutscene: 0 Off, 1 .. 4 Low .. Ultra (dof_sim.h kDofRowName)
+static LONG g_snapDofPlay, g_snapDofCut;    // as Options opened
+static int g_dofFeather = DOF_FEATHER_DEF;  // v3.71 DF371: hidden [ScreenEffects] DofFeather (1 = v3.70.1's hard steps, 2 .. 8)
+static void *g_dofDither;                   // v3.71 DF371: the 4 x 4 dither (MANAGED A8R8G8B8; made once, freed with our targets)
+static int g_dofDitherBad;                  // v3.71 DF371: it could not be made on this device (the feather off: hard steps)
 static int g_dofPrevOn = 1;                 // hidden [ScreenEffects] DofPreview (0: the page has no preview)
 static int g_dofSpiritKeep;                 // v3.59 DF359: hidden [ScreenEffects] DofSpirit=1: blur before Spirit Vision (v3.58)
 static int g_dofCutDemo;                    // v3.64 DP364: hidden [ScreenEffects] DofCutDemo=1: Cut-scenes blurs the DoF page's preview (v3.62)
@@ -128,9 +145,12 @@ static int g_dofFirstLogged;
 #define DOF_NONE_YET 60  // v3.61 DF361: a room asked this many frames with none drawn yet this session: its line is always written
 
 // ---------------------------------------------------------------- texts and the rows (v3.44 DF344: on the Screen Effects page)
-enum { DFM_MODE_L, DFM_STR_L, DFM_MODE_D, DFM_NA, DFM_STR_D, DFM_V0, DFM_S0 = DFM_V0 + DOF_MODE_N, DFM_N = DFM_S0 + DOFS_N };
+// v3.71 DF371: In Play / In Cutscenes (was DFM_MODE_L, DFM_STR_L, DFM_MODE_D, DFM_NA, DFM_STR_D, DFM_V0 + 3, DFM_S0 + 4): the
+// labels, the session-off line, the five values, the four value lines (Low .. Ultra; Off shows the row's own line,
+// MSG_V53 + OLT_DOF_PLAY_D / OLT_DOF_CUT_D). MSG_DOF0 + 0 .. 11 of DoF's own 32 (no new block: DofText answers them all)
+enum { DFM_PLAY_L, DFM_CUT_L, DFM_NA, DFM_R0, DFM_VD0 = DFM_R0 + DOF_ROW_N, DFM_N = DFM_VD0 + DOF_ROW_N - 1 };
 static BYTE g_txtDof[DFM_N][72];
-static DWORD g_dofModeIds[DOF_MODE_N], g_dofStrIds[DOFS_N];
+static DWORD g_dofRowIds[DOF_ROW_N];
 typedef char DofTextsFit[DFM_N <= MSG_PP0 - MSG_DOF0 ? 1 : -1];  // v3.43: the MSG_DOF0 block (32 ids)
 static const BYTE *DofText(int id)
 {
@@ -138,36 +158,27 @@ static const BYTE *DofText(int id)
 }
 static void DofTexts(void)
 {
+    // v3.71 DF371: the rows' words (layout_data.py's dof page, DRAFT; both rows share the value words and lines)
+    static const char *const kVal[DOF_ROW_N] = { OLW_DOF_IN_PLAY_V_OFF, OLW_DOF_IN_PLAY_V_LOW, OLW_DOF_IN_PLAY_V_MEDIUM,
+                                                 OLW_DOF_IN_PLAY_V_HIGH, OLW_DOF_IN_PLAY_V_ULTRA };
+    static const char *const kLine[DOF_ROW_N - 1] = { OLW_DOF_IN_PLAY_VD_LOW, OLW_DOF_IN_PLAY_VD_MEDIUM, OLW_DOF_IN_PLAY_VD_HIGH,
+                                                      OLW_DOF_IN_PLAY_VD_ULTRA };
     int v;
-    Encode(g_txtDof[DFM_MODE_L], 72, OLW_DOF_DEPTH_OF_FIELD_L);  // v3.53 OL1: the plan's words (DoF Strength -> Blur Strength)  // v3.58 PV358: Effects > Depth of Field's words
-    Encode(g_txtDof[DFM_STR_L], 72, OLW_L_BLUR_STRENGTH);  // v3.58 PV358: the record keeps Blur Strength (its folder row says Strength)
-    Encode(g_txtDof[DFM_MODE_D], 72, OLW_DOF_DEPTH_OF_FIELD_D);  // v3.58 PV358
+    Encode(g_txtDof[DFM_PLAY_L], 72, OLW_DOF_IN_PLAY_L);
+    Encode(g_txtDof[DFM_CUT_L], 72, OLW_DOF_IN_CUTSCENES_L);
     Encode(g_txtDof[DFM_NA], 72, OLW_OFF_SESSION);
-    Encode(g_txtDof[DFM_STR_D], 72, OLW_DOF_STRENGTH_D);  // v3.45 QS345  // v3.58 PV358
-    for (v = 0; v < DOF_MODE_N; ++v) {
-        Encode(g_txtDof[DFM_V0 + v], 72, v == 1 ? OLW_DOF_DEPTH_OF_FIELD_V_CUTSCENES : kDofModeName[v]);  // v3.70.1 P3: the screen word Cutscenes (the ini word stays Cut-scenes)
-        g_dofModeIds[v] = MSG_DOF0 + DFM_V0 + v;
+    for (v = 0; v < DOF_ROW_N; ++v) {
+        Encode(g_txtDof[DFM_R0 + v], 72, kVal[v]);
+        g_dofRowIds[v] = MSG_DOF0 + DFM_R0 + v;
+        if (v) Encode(g_txtDof[DFM_VD0 + v - 1], 72, kLine[v - 1]);
     }
-    for (v = 0; v < DOFS_N; ++v) {
-        Encode(g_txtDof[DFM_S0 + v], 72, kDofStrName[v]);
-        g_dofStrIds[v] = MSG_DOF0 + DFM_S0 + v;
-    }
-}
-static void DofSetMode(int v, int save)
-{
-    if (v < 0 || v >= DOF_MODE_N) return;
-    InterlockedExchange(&g_dofMode, v);
-    if (save && !g_iniFallback) WritePrivateProfileStringA("ScreenEffects", "DepthOfField", kDofModeName[v], g_iniPath);
-    if (g_dofLogN >= 0 && GetPrivateProfileIntA("ScreenEffects", "DofLog", 0, g_iniPath)) g_dofLogN = 120;
-    LogV("depth of field: DepthOfField %s (Strength %s)%s", kDofModeName[v], kDofStrName[(unsigned)g_dofStr < DOFS_N ? (int)g_dofStr : 0],  // v3.45 QS345: was & 1
-         g_dofFailed ? " (off this session: nothing is drawn)" : "");
 }
 static int g_dofStrMarked;  // v3.45 QS345-03: the DofStrengthV marker is on disk (read at the start or written since)
-static void DofSetStr(int v, int save)
+// v3.71 DF371: the legacy DofStrength written (was DofSetStr: the same order and logs)
+static void DofWriteStr(int v)
 {
     if (v < 0 || v >= DOFS_N) return;
-    InterlockedExchange(&g_dofStr, v);
-    if (save && !g_iniFallback) {  // v3.45 RB345-02 / QS345-03: the order by DofStrWriteOrder: whatever fails, the ini left
+    if (!g_iniFallback) {  // v3.45 RB345-02 / QS345-03: the order by DofStrWriteOrder: whatever fails, the ini left
         // on disk reads with the meaning it had (a v3.45 "Low" is never on disk without the marker, nor the marker over a
         // legacy "Low"); a failure keeps the choice for this session and is logged
         static volatile LONG s_q;
@@ -190,43 +201,68 @@ static void DofSetStr(int v, int save)
             Log("depth of field: [ScreenEffects] DofStrength=%s: %s could not be written to SH4Refined.ini (error %lu): it "
                 "applies for this session only", kDofStrName[v], fail, GetLastError());
     }
-    LogV("depth of field: Strength %s (DepthOfField %s)", kDofStrName[v], kDofModeName[(int)g_dofMode % DOF_MODE_N]);
 }
-static int __cdecl DofModeGet(void) { return (int)g_dofMode >= 0 && (int)g_dofMode < DOF_MODE_N ? (int)g_dofMode : 0; }
-static int __cdecl DofStrGet(void) { return (int)g_dofStr >= 0 && (int)g_dofStr < DOFS_N ? (int)g_dofStr : 0; }
-static int __cdecl DofModeIn(BYTE *cfg, int count)
+// v3.71 DF371: a row set (which 0 = In Play, 1 = In Cutscenes); save = written with the legacy keys kept in step
+static void DofSetRow(int which, int v, int save)
 {
-    const int v = StepValue(DofModeGet(), count);
+    int mode, str;
+    if (!DofRowOk(v) || which < 0 || which > 1) return;
+    InterlockedExchange(which ? &g_dofCut : &g_dofPlay, v);
+    DofRowsLegacy((int)g_dofPlay, (int)g_dofCut, (int)g_dofStr, &mode, &str);
+    if (save && !g_iniFallback) {
+        static volatile LONG s_q;
+        if (!WritePrivateProfileStringA("ScreenEffects", which ? "DofCutscene" : "DofPlay", kDofRowName[v], g_iniPath) && LogQuota(&s_q, 5))
+            Log("depth of field: [ScreenEffects] %s=%s could not be written to SH4Refined.ini (error %lu): it applies for this session only",
+                which ? "DofCutscene" : "DofPlay", kDofRowName[v], GetLastError());
+        if (mode != (int)g_dofMode) WritePrivateProfileStringA("ScreenEffects", "DepthOfField", kDofModeName[mode], g_iniPath);
+        if (str != (int)g_dofStr) DofWriteStr(str);
+    }
+    InterlockedExchange(&g_dofMode, mode);
+    InterlockedExchange(&g_dofStr, str);
+    if (g_dofLogN >= 0 && GetPrivateProfileIntA("ScreenEffects", "DofLog", 0, g_iniPath)) g_dofLogN = 120;
+    LogV("depth of field: DepthOfField %s (Strength %s): In Play %s, In Cutscenes %s%s", kDofModeName[mode], kDofStrName[str],  // (logcheck DOF_SET)
+         kDofRowName[(int)g_dofPlay], kDofRowName[(int)g_dofCut], g_dofFailed ? " (off this session: nothing is drawn)" : "");
+}
+// the legacy mirror (the room line, the skip lines: DepthOfField / DofStrength as kept in step for a rollback)
+static int DofModeGet(void) { return (int)g_dofMode >= 0 && (int)g_dofMode < DOF_MODE_N ? (int)g_dofMode : 0; }
+static int DofStrGet(void) { return (int)g_dofStr >= 0 && (int)g_dofStr < DOFS_N ? (int)g_dofStr : 0; }
+static int __cdecl DofPlayGet(void) { return DofRowOk((int)g_dofPlay) ? (int)g_dofPlay : 0; }
+static int __cdecl DofCutGet(void) { return DofRowOk((int)g_dofCut) ? (int)g_dofCut : 0; }
+static int __cdecl DofPlayIn(BYTE *cfg, int count)
+{
+    const int v = StepValue(DofPlayGet(), count);
     (void)cfg;
-    if (v >= 0) DofSetMode(v, 1);
+    if (v >= 0) DofSetRow(0, v, 1);
     return 0;
 }
-static int __cdecl DofStrIn(BYTE *cfg, int count)
+static int __cdecl DofCutIn(BYTE *cfg, int count)
 {
-    const int v = StepValue(DofStrGet(), count);
+    const int v = StepValue(DofCutGet(), count);
     (void)cfg;
-    if (v >= 0) DofSetStr(v, 1);
+    if (v >= 0) DofSetRow(1, v, 1);
     return 0;
 }
 static int DofPreviewable(void) { return g_dofPrevOn && g_fxPrevHook; }  // v3.44 DF344: the Screen Effects page's backdrop hook
-static int __cdecl DofModeDesc(void)  // v3.53 OL1: Cut-scenes / Always have their own lines
+// v3.71 DF371: Off = the row's own line (what it does), Low .. Ultra their value lines (the old Strength lines)
+static int DofRowDesc(int v, int olt)
 {
-    const int v = DofModeGet();
     if (g_dofFailed) return MSG_DOF0 + DFM_NA;
-    return v == 1 ? MSG_V53 + OLT_DOF_VD_CUT : v == 2 ? MSG_V53 + OLT_DOF_VD_ALWAYS : MSG_DOF0 + DFM_MODE_D;
+    return v > 0 && v < DOF_ROW_N ? MSG_DOF0 + DFM_VD0 + v - 1 : MSG_V53 + olt;
 }
-static int __cdecl DofStrDesc(void) { return MSG_DOF0 + (g_dofFailed ? DFM_NA : DFM_STR_D); }
+static int __cdecl DofPlayDesc(void) { return DofRowDesc(DofPlayGet(), OLT_DOF_PLAY_D); }
+static int __cdecl DofCutDesc(void) { return DofRowDesc(DofCutGet(), OLT_DOF_CUT_D); }
 // v3.44 DF344: sh4windowmod.c (the Screen Effects page's table, after the post rows): our two rows at `rows` (7 DWORDs
 // each), the page's row `row0` for the first; returns how many (0: depth of field not installed)
+// v3.71 DF371: In Play, In Cutscenes (layout.inc: OLS_DOF = DofPlayIn, OLS_BLUR = DofCutIn)
 static int DofBuildRows(DWORD *rows, int row0)
 {
     g_dofRows = 0, g_dofRow0 = -1;
     if (!g_dofOn) return 0;
     DofTexts();
-    FillRow(rows, DofModeIn, DofModeGet, g_dofModeIds, DOF_MODE_N, MSG_DOF0 + DFM_MODE_L, DofModeDesc);
-    FillRow(rows + 7, DofStrIn, DofStrGet, g_dofStrIds, DOFS_N, MSG_DOF0 + DFM_STR_L, DofStrDesc);
+    FillRow(rows, DofPlayIn, DofPlayGet, g_dofRowIds, DOF_ROW_N, MSG_DOF0 + DFM_PLAY_L, DofPlayDesc);
+    FillRow(rows + 7, DofCutIn, DofCutGet, g_dofRowIds, DOF_ROW_N, MSG_DOF0 + DFM_CUT_L, DofCutDesc);
     g_dofRows = 1, g_dofRow0 = row0;
-    LogV("depth of field: its rows are on the Screen Effects page (rows %d and %d: Depth of Field, DoF Strength)", row0, row0 + 1);
+    LogV("depth of field: its rows are on the Screen Effects page (rows %d and %d: In Play, In Cutscenes)", row0, row0 + 1);
     return 2;
 }
 // v3.44 DF344: v3.43's separate page is gone (its rows are on Screen Effects; Option 3's Hide Icon is stock again). The
@@ -236,12 +272,12 @@ static void DofRowInstall(DWORD *row) { (void)row; }
 static int DofMenuOn(void) { return 0; }
 static void DofMenuOff(const char *why) { (void)why; }
 static void DofBuildPage(const DWORD *stockRows) { (void)stockRows; }
-static void DofSnapshot(void) { g_snapDofMode = g_dofMode, g_snapDofStr = g_dofStr; }
-static int DofChanged(void) { return g_snapOn && g_dofRows && (g_dofMode != g_snapDofMode || g_dofStr != g_snapDofStr); }
-static int DofRowChanged(int row)  // row 0 = Depth of Field, 1 = DoF Strength
+static void DofSnapshot(void) { g_snapDofPlay = g_dofPlay, g_snapDofCut = g_dofCut; }  // v3.71 DF371: the rows (was mode, strength)
+static int DofChanged(void) { return g_snapOn && g_dofRows && (g_dofPlay != g_snapDofPlay || g_dofCut != g_snapDofCut); }
+static int DofRowChanged(int row)  // row 0 = In Play, 1 = In Cutscenes
 {
     if (!g_snapOn || !g_dofRows) return 0;
-    return row == 0 ? g_dofMode != g_snapDofMode : row == 1 ? g_dofStr != g_snapDofStr : 0;
+    return row == 0 ? g_dofPlay != g_snapDofPlay : row == 1 ? g_dofCut != g_snapDofCut : 0;
 }
 // v3.44 DF344: the Screen Effects page's row `row`: -1 = not one of ours, else 1 changed / 0 not
 static int DofFxRowChanged(int row)
@@ -251,8 +287,8 @@ static int DofFxRowChanged(int row)
 }
 static void DofDiscard(void)
 {
-    if (g_snapOn && g_dofMode != g_snapDofMode) DofSetMode((int)g_snapDofMode, 1);
-    if (g_snapOn && g_dofStr != g_snapDofStr) DofSetStr((int)g_snapDofStr, 1);
+    if (g_snapOn && g_dofPlay != g_snapDofPlay) DofSetRow(0, (int)g_snapDofPlay, 1);
+    if (g_snapOn && g_dofCut != g_snapDofCut) DofSetRow(1, (int)g_snapDofCut, 1);
 }
 
 // ---------------------------------------------------------------- render targets (DEFAULT pool, game thread)
@@ -296,6 +332,7 @@ static void DofFreeAll(const char *why)
     int k, n = (g_dofFull.tex != NULL) + (g_dofUp.tex != NULL) + (g_dofBand.tex != NULL);
     for (k = 1; k <= DOF_LEVELS; ++k) n += g_dofLv[k].tex != NULL, DofRtFree(&g_dofLv[k]);
     DofRtFree(&g_dofFull), DofRtFree(&g_dofUp), DofRtFree(&g_dofBand);
+    if (g_dofDither) ((Release_t)VT(g_dofDither, VT_RELEASE))(g_dofDither), g_dofDither = NULL;  // v3.71 DF371: made again when needed
     g_dofCapOk = g_dofBandOk = g_dofBandCard = 0;
     g_dofCapFrame = -2;
     if (n) LogV("depth of field: %s: %d render target(s) released (%.1f MB)", why, n, DofMb(had));
@@ -304,6 +341,7 @@ static void DofForget(void)
 {
     memset(&g_dofFull, 0, sizeof g_dofFull), memset(g_dofLv, 0, sizeof g_dofLv), memset(&g_dofUp, 0, sizeof g_dofUp);
     memset(&g_dofBand, 0, sizeof g_dofBand);
+    g_dofDither = NULL, g_dofDitherBad = 0;  // v3.71 DF371 (a new device: tried again)
     g_dofVram = 0, g_dofCapOk = g_dofBandOk = g_dofBandCard = 0, g_dofCapFrame = -2;
 }
 static void DofFreeOld(const char *why)  // our targets of an older device: released (guarded: forgotten if already gone)
@@ -602,11 +640,55 @@ static int DofStDisarm(void *dev)  // 1 = clean (or nothing to clean)
     }
     return 0;
 }
+// v3.71 DF371: the depth feather's dither, a 4 x 4 A8R8G8B8 texture in the MANAGED pool (it survives a device reset; made
+// once a device, freed with our targets): alpha = dof_sim.h DofBayerAlpha(rank), colour black. 0 = not there (hard steps).
+static int DofDitherTex(void *dev)
+{
+    void *t = NULL;
+    struct { int pitch; BYTE *bits; } lr;
+    HRESULT hr;
+    int x, y;
+    if (g_dofDither) return 1;
+    if (g_dofDitherBad) return 0;
+    hr = ((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, 4, 4, 1, 0, 21 /*A8R8G8B8*/, 1 /*MANAGED*/, &t);
+    if (SUCCEEDED(hr) && t && FAILED(hr = ((SpLock_t)VT(t, 16))(t, 0, &lr, NULL, 0))) ((Release_t)VT(t, VT_RELEASE))(t), t = NULL;
+    if (FAILED(hr) || !t) {
+        g_dofDitherBad = 1;
+        Log("depth of field: the depth feather's 4 x 4 dither texture could not be made (hr %08lX): hard steps on this device "
+            "(v3.70.1's look)", (unsigned long)hr);
+        return 0;
+    }
+    for (y = 0; y < 4; ++y) {
+        DWORD *row = (DWORD *)(lr.bits + (size_t)y * (size_t)lr.pitch);
+        for (x = 0; x < 4; ++x) row[x] = (DWORD)DofBayerAlpha(kDofBayer4[x + 4 * y]) << 24;
+    }
+    ((SpUnlock_t)VT(t, 17))(t, 0);
+    g_dofDither = t;
+    LogV("depth of field: the depth feather's dither made (4 x 4, managed; %d sub-steps a slice)", g_dofFeather);
+    return 1;
+}
+// v3.71 DF371: a screen quad at depth z whose texture coordinates tile the dither once every 4 pixels (u = x / 4, v = y / 4:
+// pixel p samples texel p mod 4 under point sampling and WRAP)
+static HRESULT DofQuadZT(void *dev, float w, float h, float z)
+{
+    SpVtx q[4];
+    int m;
+    for (m = 0; m < 4; ++m) {
+        const float x = (m & 1) ? w : 0.0f, y = (m & 2) ? h : 0.0f;
+        q[m].x = x - 0.5f, q[m].y = y - 0.5f, q[m].z = z, q[m].rhw = 1.0f, q[m].c = 0;
+        q[m].u = x / 4.0f, q[m].v = y / 4.0f;
+    }
+    return ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 5 /*TRIANGLESTRIP*/, 2, q, sizeof(SpVtx));
+}
 // the slices of one side of a plan into the stencil of the current target (the back buffer and the game's depth)
 // v3.47 DF347: one side at a time (far: ZFUNC GREATER, near: LESS; each side's codes 1..15)
-static int DofMark(void *dev, const DofSideT *pl, int side, float w, float h)
+// v3.71 DF371: fs = the side's feather (dof_sim.h DofFeatherSide; NULL or D 1: v3.70.1's one quad a slice, no alpha test):
+// each slice's sub-quads from the focus outwards, each alpha-tested (LESS) against the dither at its DofFeatherRef (the last
+// one untested). Colour writes stay off (stencil only), as the slices.
+static int DofMark(void *dev, const DofSideT *pl, int side, float w, float h, const DofFeatherSl *fs, int D)
 {
-    int i, ok = 1;
+    int i, k, ok = 1;
+    const int dither = fs && D > 1 && DofDitherTex(dev);
     DofFlatStates(dev);
     DofRs(dev, 168 /*COLORWRITEENABLE*/, 0);
     DofRs(dev, 7 /*ZENABLE*/, 1);
@@ -618,11 +700,27 @@ static int DofMark(void *dev, const DofSideT *pl, int side, float w, float h)
     DofRs(dev, 55 /*STENCILPASS*/, 3 /*REPLACE*/);
     DofRs(dev, 59 /*STENCILWRITEMASK*/, DOF_STENCIL_MASK);
     DofRs(dev, 23 /*ZFUNC*/, side == DOF_NEAR ? 2 /*LESS*/ : 5 /*GREATER*/);  // v3.47 DF347: per side
+    if (dither) {  // v3.71 DF371: stage 0 = the dither's alpha (point, WRAP); the alpha test per sub-quad
+        FxSampler(dev, g_dofDither, 1, 1);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 2 /*SELECTARG1*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 2 /*TEXTURE*/);
+        DofRs(dev, 25 /*ALPHAFUNC*/, 2 /*LESS*/);
+    }
     for (i = 0; i < pl->n && ok; ++i) {
         const DofSlice *s = &pl->s[i];
         DofRs(dev, 57 /*STENCILREF*/, (DWORD)s->code << DOF_STENCIL_SHIFT);
-        ok = SUCCEEDED(DofQuadZ(dev, w, h, s->z, 0, -1e9f, 1e9f));
+        if (!dither) {
+            ok = SUCCEEDED(DofQuadZ(dev, w, h, s->z, 0, -1e9f, 1e9f));
+            continue;
+        }
+        for (k = 0; k < fs[i].m && ok; ++k) {
+            const unsigned ref = DofFeatherRef(fs[i].j[k], D);
+            DofRs(dev, 15 /*ALPHATESTENABLE*/, ref ? 1u : 0u);
+            if (ref) DofRs(dev, 24 /*ALPHAREF*/, ref);
+            ok = SUCCEEDED(DofQuadZT(dev, w, h, fs[i].z[k]));
+        }
     }
+    if (dither) DofRs(dev, 15 /*ALPHATESTENABLE*/, 0);
     return ok;
 }
 // v3.47 DF347: one side's composite (dof_sim.h DofComposeOps) over [cx0, cx1): each whole level opaque from the first
@@ -1122,7 +1220,8 @@ static void DofCtxRescue(void *dev, DofCtx *c)
 // v3.47 DF347: the stencil cleared, then each side of the plan that has slices marked (from the depth, or fromBand: from
 // g_dofBand's index) and composed, the top bits cleared again between the sides. The caller armed the stencil guard
 // (DofStArm) and disarms it after (the last clean). 1 = every draw went through.
-static int DofDrawSides(void *dev, const DofPlanT *pl, int strength, int fromBand, float w, float h, int *draws)
+// v3.71 DF371: ft = the frame's depth feather (NULL: none; the page's preview marks from its depth map)
+static int DofDrawSides(void *dev, const DofPlanT *pl, int strength, int fromBand, float w, float h, int *draws, const DofFeatherT *ft)
 {
     const int blend = DofBlend(dev);  // v3.70.1 DF3701: the GPU ladder's level 1 is half steps (DofDrawFrame), still blended (v3.69: whole levels)
     int sd, ok = DofStencilClean(dev, w, h, -1e9f, 1e9f), done = 0;
@@ -1130,7 +1229,7 @@ static int DofDrawSides(void *dev, const DofPlanT *pl, int strength, int fromBan
         const DofSideT *s = &pl->side[sd];
         if (!s->n) continue;
         if (done++) ok = DofStencilClean(dev, w, h, -1e9f, 1e9f);
-        ok = ok && (fromBand ? DofMarkFromBand(dev, s, sd, w, h, -1e9f, 1e9f) : DofMark(dev, s, sd, w, h)) &&
+        ok = ok && (fromBand ? DofMarkFromBand(dev, s, sd, w, h, -1e9f, 1e9f) : DofMark(dev, s, sd, w, h, ft ? ft->s[sd] : NULL, ft ? ft->D : 1)) &&
              DofCompose(dev, s, strength, sd, blend, w, h, -1e9f, 1e9f, draws);
     }
     return ok;
@@ -1235,9 +1334,11 @@ static int DofDrawFrame(void *dev, int draw, int cap, float F, int strength, int
     if (!DofTargetBack(dev, g_dofCtx.rt, g_dofCtx.ds, &g_dofCtx.sv.vp)) ok = 0;
     if (ok && draw) {
         ((Viewport_t)VT(dev, FXV_SETVP))(dev, &g_dofCtx.sv.vp);
+        static DofFeatherT s_ft;  // v3.71 DF371: the depth feather of this plan (game thread only; ~1 KB, kept off the stack)
         *nSlices = pl.n;
+        DofFeatherPlan(&pl, F, p22, p32, DofFeatherLadder(g_dofFeather, g_dofGpuNow >= BGG_HALF), &s_ft);  // (the ladder's half steps: 2)
         DofStArm(&g_dofCtx.sv.vp, w, h, -1e9f, 1e9f);  // DF343-001: cleaned below on every exit, failures included
-        ok = DofDrawSides(dev, &pl, strength, 0, w, h, nDraws);  // v3.47 DF347: far, then near
+        ok = DofDrawSides(dev, &pl, strength, 0, w, h, nDraws, &s_ft);  // v3.47 DF347: far, then near
         if (!DofStDisarm(dev)) ok = 0;
         if (ok) *drew = DOFN_DRAWN;
     }
@@ -1254,7 +1355,7 @@ static int DofSpiritNow(void)
 static void DofFrame(void *dev)
 {
     const int phase = *(volatile int *)0xFD5C20, capture = *(volatile int *)0x12E3E2C == 1, play = FxGameplay();
-    const int mode = DofModeGet(), strength = DofStrGet();
+    const int rowPlay = DofPlayGet(), rowCut = DofCutGet(), strength = DofPhaseStr(rowPlay, rowCut, phase);  // v3.71 DF371: the phase's row (was mode, strength)
     const DWORD room = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
     int dfOk, gate, cap, draw = 0, src = DOFF_NONE, figOk = 0, nSlices = 0, nDraws = 0, why = DOFN_DRAWN, drew = DOFN_NOPLAN;
     float F = 0.0f, pw = 0.0f, fig[2][2], dt;
@@ -1266,7 +1367,7 @@ static void DofFrame(void *dev)
     dt = g_dofLastT && g_dofQf.QuadPart ? (float)((double)(t0.QuadPart - g_dofLastT) / (double)g_dofQf.QuadPart) : 0.0f;
     g_dofLastT = t0.QuadPart;
     if (capture && play) g_dofCapSeen = g_fxFrame;  // the pause picture's frame: our copies are this pause's only if taken in it
-    gate = DofGate(mode, play, phase, *(volatile int *)0xFD6C78 != 0, DofIsRoom302(room >> 16));
+    gate = DofGateRows(rowPlay, rowCut, play, phase, *(volatile int *)0xFD6C78 != 0, DofIsRoom302(room >> 16));  // v3.71 DF371: the two rows
     gate = DofGateSpirit(gate, gate == DOFG_ON && DofSpiritNow(), g_dofSpiritKeep);  // v3.59 DF359: Spirit Vision stays sharp
     if (gate == DOFG_SPIRIT && !g_dofSpiritSeen) {  // v3.59 DF359: once a session (the room line counts the frames)
         g_dofSpiritSeen = 1;
@@ -1392,9 +1493,12 @@ static void DofFrame(void *dev)
                      F * DofGridR(kDofRamp[strength][DOF_NEAR].g[0]), F * DofGridR(kDofRamp[strength][DOF_FAR].g[0]), DofDeepS(F));
         }
         if (!g_dofFirstLogged++)
-            Log("depth of field: first frame drawn (%s, %s): focus %.0f (%s), %d slice(s), %d blurred band(s), %.2f ms; render targets %.1f MB; %s",
-                kDofModeName[mode], kDofStrName[strength], F, kDofFocusName[src], nSlices, nDraws, ms, DofMb(g_dofVram),
-                g_dofBlendWas > 0 ? "eased in (a quarter level a step)" : "whole levels (no blend shader: not eased in)");  // v3.47 DF347
+            Log("depth of field: first frame drawn (In Play %s / In Cutscenes %s, %s): focus %.0f (%s), %d slice(s), %d blurred band(s), %.2f ms; "
+                "render targets %.1f MB; %s; depth feather %d%s", kDofRowName[rowPlay], kDofRowName[rowCut], kDofStrName[strength], F,
+                kDofFocusName[src], nSlices, nDraws, ms, DofMb(g_dofVram),
+                g_dofBlendWas > 0 ? "eased in (a quarter level a step)" : "whole levels (no blend shader: not eased in)",  // v3.47 DF347
+                g_dofFeather, g_dofFeather <= 1 ? " (hard steps, v3.70.1: [ScreenEffects] DofFeather=1)" : g_dofDitherBad ?
+                " (its dither texture could not be made: hard steps)" : " sub-steps a slice (a 4 x 4 dither)");  // v3.71 DF371
         if (g_dofLogN > 0) {
             --g_dofLogN;
             LogV("depth of field: frame %ld: focus %.0f (%s, target %.0f), %d slice(s), %d band(s), %.3f ms, phase %d", g_fxFrame, F,
@@ -1648,15 +1752,19 @@ static void DofFxPreview(void)
     // is where the user looked each time (the logs: its Cut-scenes line 0x7563 drawn, then "the Screen Effects preview: the
     // paused scene with its depth map"). Cut-scenes now blurs no preview, that page included; hidden DofCutDemo=1: v3.62's.
     const int dofPage = (g_pending >= 0 ? g_pending : g_lpage) == LP_DOF;
-    const int on = g_dofRows && PvDofPrevOn(DofModeGet(), dofPage, g_dofCutDemo);  // v3.64 DP364: + g_dofCutDemo
+    // v3.71 DF371: the row the preview shows (dof_sim.h DofPrevRow): on Effects > Depth of Field with the cursor on In Cutscenes,
+    // In Cutscenes' strength; else In Play's (Off: no blur). Was PvDofPrevOn (Always everywhere; Cut-scenes none).
+    const int prow = g_dofRows ? DofPrevRow(DofPlayGet(), DofCutGet(), dofPage, dofPage ? ActiveCursor() : -1, g_dofCutDemo) : 0;
+    const int on = prow > 0;
     {
         static int s_cutWas = -1;
         static volatile LONG s_q;
-        const int cutOff = g_dofRows && DofModeGet() == DOF_CUT && !on;  // v3.64 DP364 (was: && !dofPage)
+        const int cutOff = g_dofRows && !DofPlayGet() && DofCutGet() && !on;  // v3.64 DP364 (was: && !dofPage)  // v3.71 DF371: In Play Off, In Cutscenes on
         if (cutOff != s_cutWas) {
-            if (cutOff && LogQuota(&s_q, 20))  // v3.64 DP364: the words (was "... over the gameplay picture; the Depth of Field page shows it")
-                LogV("depth of field: the Screen Effects preview: no blur here (Depth of Field Cut-scenes: none in play, so none in "
-                     "the preview, on page %d%s)", g_pending >= 0 ? g_pending : g_lpage, dofPage ? ", Effects > Depth of Field" : "");
+            if (cutOff && LogQuota(&s_q, 20))  // v3.64 DP364: the words  // v3.71 DF371: the rows (logcheck DOF_PVCUT reads both)
+                LogV("depth of field: the Screen Effects preview: no blur here (In Play Off: In Cutscenes %s shows on Effects > Depth of "
+                     "Field with the cursor on its row; on page %d%s)", kDofRowName[DofCutGet()], g_pending >= 0 ? g_pending : g_lpage,
+                     dofPage ? ", Effects > Depth of Field" : "");
             s_cutWas = cutOff;
         }
     }
@@ -1676,7 +1784,7 @@ static void DofFxPreview(void)
     BgPush(BGC_DOF);
     __try {
         FxSurfDesc8 d;
-        const int strength = DofStrGet();
+        const int strength = prow - 1;  // v3.71 DF371: the row's (was DofStrGet)
         if (DofCtxSave(dev, &g_dofPv, 3)) {  // DF343-001b: put back below, or by the handler on a fault; v3.47 DF347: c0..c2
             void *const rt = g_dofPv.rt, *const ds = g_dofPv.ds;
             float w, h;
@@ -1703,7 +1811,7 @@ static void DofFxPreview(void)
                     if (ok) {
                         ((Viewport_t)VT(dev, FXV_SETVP))(dev, &g_dofPv.sv.vp);
                         DofStArm(&g_dofPv.sv.vp, w, h, -1e9f, 1e9f);  // DF343-001: cleaned on every exit
-                        ok = DofDrawSides(dev, &pl, strength, 1, w, h, &draws);  // v3.47 DF347: far, then near
+                        ok = DofDrawSides(dev, &pl, strength, 1, w, h, &draws, NULL);  // v3.47 DF347: far, then near (v3.71: no feather, a known limit)
                         if (!DofStDisarm(dev)) ok = 0;
                     }
                 } else if (!ds) {
@@ -1792,6 +1900,34 @@ static void DofInstall(void)
         }
     }
     g_dofStr = v;
+    {   // v3.71 DF371: In Play / In Cutscenes ([ScreenEffects] DofPlay / DofCutscene). The ini has neither: migrated once from
+        // DepthOfField + DofStrength (dof_sim.h DofRowsMigrate; a new install: both Off), written, logged; the old keys stay
+        // as written (a rollback to v3.70.1 reads them). One key alone: the other from the old keys too.
+        char bp[32], bc[32];
+        int p, c, mp, mc, m, s;
+        // (read directly, not through kIniKeys / IniStr: that would add a missing key as its default before it is migrated)
+        bp[0] = bc[0] = 0;
+        if (!g_iniFallback) {
+            GetPrivateProfileStringA("ScreenEffects", "DofPlay", "", bp, sizeof bp, g_iniPath);
+            GetPrivateProfileStringA("ScreenEffects", "DofCutscene", "", bc, sizeof bc, g_iniPath);
+        }
+        DofRowsMigrate((int)g_dofMode, (int)g_dofStr, &mp, &mc);
+        p = bp[0] ? DofParseRow(bp) : mp, c = bc[0] ? DofParseRow(bc) : mc;
+        if (p < 0) Log("depth of field: [ScreenEffects] DofPlay=%s is not a value (Off, Low, Medium, High, Ultra): Off", bp), p = 0;
+        if (c < 0) Log("depth of field: [ScreenEffects] DofCutscene=%s is not a value (Off, Low, Medium, High, Ultra): Off", bc), c = 0;
+        if (!bp[0] || !bc[0]) {
+            const BOOL okP = g_iniFallback || bp[0] || WritePrivateProfileStringA("ScreenEffects", "DofPlay", kDofRowName[p], g_iniPath);
+            const BOOL okC = g_iniFallback || bc[0] || WritePrivateProfileStringA("ScreenEffects", "DofCutscene", kDofRowName[c], g_iniPath);
+            Log("depth of field: v3.71's rows from DepthOfField %s + DofStrength %s: In Play %s, In Cutscenes %s (%s; the old keys stay "
+                "for a rollback and are kept in step)", kDofModeName[(int)g_dofMode], kDofStrName[(int)g_dofStr], kDofRowName[p],
+                kDofRowName[c], g_iniFallback ? "the ini fallback: not written" : okP && okC ? "written once" :
+                "could not be written to SH4Refined.ini: used for this start, tried again at the next");
+        }
+        g_dofPlay = p, g_dofCut = c;
+        DofRowsLegacy(p, c, (int)g_dofStr, &m, &s);  // the mirror (not written at the start: the keys on disk stay as they are)
+        g_dofMode = m, g_dofStr = s;
+    }
+    g_dofFeather = DofFeatherClamp(GetPrivateProfileIntA("ScreenEffects", "DofFeather", DOF_FEATHER_DEF, g_iniPath));  // v3.71 DF371 (hidden)
     g_dofSpiritKeep = GetPrivateProfileIntA("ScreenEffects", "DofSpirit", 0, g_iniPath) != 0;  // v3.59 DF359 (hidden)
     g_dofCutDemo = GetPrivateProfileIntA("ScreenEffects", "DofCutDemo", 0, g_iniPath) != 0;  // v3.64 DP364 (hidden)
     g_dofDeep = GetPrivateProfileIntA("ScreenEffects", "DofDeepFocus", 1, g_iniPath) != 0;  // v3.70.1 DF3701 (hidden; dof_sim.h)
@@ -1825,7 +1961,8 @@ static void DofInstall(void)
     g_dofOn = 1;
     if ((ULONG_PTR)g_dofM & 15u) LogAnomaly("depth of field", "the matrix buffer %p is not 16-byte aligned: 0x55BF50 will fault", (void *)g_dofM);
     Log("depth of field: hooks in place (the render frame before the light grid 004EFBCA; the device reset 00402E0D chained to %08lX); "
-        "DepthOfField %s, Strength %s; probe %s; preview %s", g_dofResetNext, kDofModeName[(int)g_dofMode], kDofStrName[(int)g_dofStr],
+        "DepthOfField %s, Strength %s; In Play %s, In Cutscenes %s; depth feather %d; probe %s; preview %s", g_dofResetNext,  // v3.71 DF371: + the rows, the feather
+        kDofModeName[(int)g_dofMode], kDofStrName[(int)g_dofStr], kDofRowName[(int)g_dofPlay], kDofRowName[(int)g_dofCut], g_dofFeather,
         g_dofProbeOn ? "on (once per room)" : "off ([ScreenEffects] DofProbe=0)",
         !g_dofPrevOn ? "off ([ScreenEffects] DofPreview=0)" : g_fxPrevHook ? "on (the Screen Effects page, 0x526A53)" : "off (no page backdrop hook)");
     LogV("depth of field: the blur eases in: Low %d far + %d near slices, Medium %d + %d, High %d + %d, Ultra %d + %d (a quarter "
@@ -1835,6 +1972,9 @@ static void DofInstall(void)
     if (g_dofSpiritKeep)  // v3.59 DF359
         Log("depth of field: [ScreenEffects] DofSpirit=1: the blur is drawn under Spirit Vision too (v3.58's order: its edge world "
             "is built from the blurred frame)");
+    if (g_dofFeather != DOF_FEATHER_DEF)  // v3.71 DF371
+        Log("depth of field: [ScreenEffects] DofFeather=%d: %s", g_dofFeather, g_dofFeather <= 1 ?
+            "v3.70.1's hard steps (each slice one stencil quad at one depth)" : "sub-steps a slice in the depth feather (default 4)");
     if (!g_dofDeep)  // v3.70.1 DF3701
         Log("depth of field: [ScreenEffects] DofDeepFocus=0: v3.70's band rule (the sharp band a fixed ratio of the focus at every "
             "distance; the default widens it for a focus farther than %.0f)", DOF_F_DEEP);

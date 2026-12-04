@@ -297,8 +297,8 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_BLOOM: *a = PpIn0; break;
     case OLS_GRADE: *a = PpIn1; break;
     case OLS_LENS: *a = PpIn2; break;
-    case OLS_DOF: *a = DofModeIn; break;
-    case OLS_BLUR: *a = DofStrIn; break;
+    case OLS_DOF: *a = DofPlayIn; break;  // v3.71 DF371: In Play (was DofModeIn)
+    case OLS_BLUR: *a = DofCutIn; break;  // v3.71 DF371: In Cutscenes (was DofStrIn)
     case OLS_NSTR: *a = FxIn0; break;
     case OLS_NTYPE: *a = FxIn1; break;
     case OLS_NCOL: *a = FxIn2; break;

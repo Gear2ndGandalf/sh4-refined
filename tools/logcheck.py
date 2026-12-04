@@ -296,7 +296,7 @@ PV_SDBUILD = re.compile(r"^screen effects: the preview's drawn shadows for (.+?)
                         r"(\d+) bod(?:y|ies), (\d+) casting .*?; shadow (\d+) texels")
 PV_SDWHY = re.compile(r"^screen effects: the preview's drawn shadows over (.+?): (drawn from its heat layer|none(?: drawn)?: (.+?))(?: \(|$)")
 PV_SDOFF = re.compile(r"^screen effects: the preview's drawn shadows could not be drawn 3 times")
-DOF_PVCUT = re.compile(r"^depth of field: the Screen Effects preview: no blur here \(Depth of Field Cut-scenes")
+DOF_PVCUT = re.compile(r"^depth of field: the Screen Effects preview: no blur here \((Depth of Field Cut-scenes|In Play Off)")  # v3.71 DF371: + In Play Off
 PV_F7FAIL = re.compile(r"^screen effects: F7's look layers (faulted|could not be copied)")
 PV_LAY = re.compile(r"^screen effects: the picture's (heat|spirit|cold) layer (.*?): (used|no file|not used: (.+?)) \((?:\d|Thermal|Spirit)")  # v3.61 PV361: + cold
 PV_SHSTOCK = re.compile(r"^screen effects: the Shadows page's preview: Preview (Stock|Live): the still picture alone: (.+?) "
@@ -1527,6 +1527,8 @@ class Session:
         self.files_first = None   # v3.66 PK366: what the first start in SH4Refined\ moved / copied
         self.end = None
         self.end_feats = None
+        self.crash_exc = None     # v3.71 R02: the crash filter's ANOMALY line ("crash: exception ...") = an exception record
+        self.live_ev = None       # v3.71 R02: ('running' | 'unknown', why) evidence from the game folder (set_live), else None
         self.anomalies = OrderedDict()   # kind -> [count, first ts, last ts, example]
         self.faults = OrderedDict()
         self.warnings = OrderedDict()
@@ -6967,6 +6969,8 @@ class Session:
         self.kinds[norm(msg, 70)] += 1
         if msg.startswith('ANOMALY: '):
             body = msg[9:]
+            if body.startswith('crash: exception ') and self.crash_exc is None:  # v3.71 R02
+                self.crash_exc = body[:200]
             m = RZ_NOMODELS.match(body)  # v3.58 MN358: by design (v3.57's ANOMALY form): the randomizer line says it
             if m:
                 if int(m.group(1)) not in self.rz_nomodels:
@@ -8408,8 +8412,13 @@ class Session:
         if self.end:
             say('  end: ' + self.end[:300])
         elif self.header:
-            say('  end: MISSING: the game crashed or was killed before its exit%s' % (
-                ('; crash dump ' + dump) if dump else ''))
+            st, why = self.exit_state(folder)  # v3.71 R02: running / exit unknown / crash, not "crashed" for every log without a trailer
+            if st == 'crash':
+                say('  end: CRASH: no end line, and %s' % why[:300])
+            elif st == 'running':
+                say('  end: still running (%s)' % why[:300])
+            else:
+                say('  end: exit unknown: %s' % why[:300])
         elif dump:
             say('  crash dump near this session: ' + dump)
         # rooms
@@ -9183,6 +9192,66 @@ class Session:
                 say('    %5dx %s' % (n, k))
         return out
 
+    def exit_state(self, folder=None):
+        """v3.71 R02: how the session ended, as (state, why). 'clean' = the end line; 'crash' = no end line AND crash evidence (the crash
+        filter's exception line, a fault watch line no guard of ours caught, the Direct3D stop, or a crash dump of that time); 'running' =
+        no end line and the game folder shows it alive (set_live); else 'unknown' (a cut or copied log, a killed process: no evidence).
+        A log without a session header is '?'."""
+        if self.end:
+            return 'clean', self.end
+        if not self.header:
+            return '?', ''
+        if self.crash_exc:
+            return 'crash', self.crash_exc
+        loose = [x for x in self.fw if not x[7]]  # (ts, code, name, module, offset, thread, kind, guard)
+        if loose:
+            return 'crash', 'fault watch: %s %s at %s+%s [%s]' % (loose[0][1], loose[0][2], loose[0][3], loose[0][4], loose[0][0])
+        if self.fw_stop and self.fw_stop[2] == 'stopped':
+            return 'crash', 'Direct3D work stopped after two faults in a second [%s]' % self.fw_stop[0]
+        dump = self.crash_dump(folder)
+        if dump:
+            return 'crash', 'crash dump ' + dump
+        if self.live_ev:
+            return self.live_ev
+        return 'unknown', 'no end line and no evidence either way (a live session, a copied or cut log, or a killed process)'
+
+    def set_live(self, folder, now=None, pid_alive=None):
+        """v3.71 R02: evidence from SH4Refined\\logs\\refined_session.ini (the tools handshake: pid + heartbeat every 5 s, deleted at a clean
+        exit): a fresh heartbeat (15 s) of a live pid = 'running'; a file left behind with a dead pid = 'unknown' with that reason. Only for
+        the current log (SH4Refined.log); now / pid_alive are test hooks."""
+        self.live_ev = None
+        if not folder or os.path.basename(self.path).lower() != 'sh4refined.log':
+            return
+        ini = None
+        for sub in (os.path.join('SH4Refined', 'logs'), 'logs', ''):
+            p = os.path.join(folder, sub, 'refined_session.ini')
+            if os.path.isfile(p):
+                ini = p
+                break
+        if not ini:
+            return
+        pid = hb = None
+        try:
+            with open(ini, 'r', encoding='utf-8', errors='replace') as fh:
+                for ln in fh:
+                    m = re.match(r'\s*(pid|heartbeat)\s*=\s*(\d+)', ln)
+                    if m:
+                        if m.group(1) == 'pid':
+                            pid = int(m.group(2))
+                        else:
+                            hb = int(m.group(2))
+        except OSError:
+            return
+        if pid is None or hb is None:
+            return
+        import time
+        age = (time.time() if now is None else now) - hb
+        alive = pid_alive(pid) if pid_alive else _pid_alive(pid)
+        if alive and -15 <= age <= 15:
+            self.live_ev = ('running', 'refined_session.ini: pid %d alive, heartbeat %.0f s old' % (pid, age))
+        elif not alive:
+            self.live_ev = ('unknown', 'refined_session.ini was left behind by pid %d, which is gone (killed or crashed; no exception line in the log)' % pid)
+
     def crash_dump(self, folder):
         if not folder or self.t0 is None:
             return None
@@ -9259,7 +9328,8 @@ class Session:
         r['label'], r['variant'], r['api'] = self.renderer()
         e = self.end or ''
         m = END_AFTER.match(e)
-        r['ended'] = (m.group(1) if m else 'yes') if self.end else ('MISSING' if self.header else '?')
+        st = self.exit_state()[0]  # v3.71 R02: 'MISSING' (every log without a trailer was a crash) became crash / running / unknown
+        r['ended'] = (m.group(1) if m else 'yes') if self.end else ({'crash': 'CRASH', 'running': 'running', 'unknown': 'unknown'}.get(st, '?'))
         r['secs'] = (int(m.group(2)) * 3600 + int(m.group(3)) * 60 + int(m.group(4))) if m else self.span
         r['visits'] = int(m.group(5)) if m else len(self.rooms)
         r['rooms'] = int(m.group(6)) if m and m.group(6) else len(set('%s:%s' % (s, x) for s, x, _ in self.rooms))
@@ -9347,7 +9417,7 @@ def compare(sessions):
             rs[-1]['label'][:22], var[:17], api, '%d%s' % (len(rs), '' if wplay >= SHORT_PLAY else '*'), hms(wplay), fr, _f(mean),
             '%s / %s' % (_f(med), _f(p99s[-1] if p99s else None)),
             _f(sum(r['spikes'] for r in rs) * 3600.0 / play if play > 0 else None), sum(r['anomalies'] for r in rs),
-            sum(1 for r in rs if r['ended'] == 'MISSING')))
+            sum(1 for r in rs if r['ended'] == 'CRASH')))
     ranked = [(k, rs) for k, rs in groups.items() if sum(r['wplay'] for r in rs) >= SHORT_PLAY]
     if len(ranked) < 2:
         say('  (fewer than two renderers with %d min of play or more: play a longer session on each to compare)' % (SHORT_PLAY // 60))
@@ -9380,6 +9450,28 @@ def same_file(a, b):
         if os.path.getsize(a) != os.path.getsize(b):
             return False
         return _digest(a) == _digest(b)
+    except OSError:
+        return False
+
+
+def _pid_alive(pid):
+    """v3.71 R02: is this process id alive? (Windows: OpenProcess + GetExitCodeProcess; else os.kill 0)"""
+    if pid <= 0:
+        return False
+    if os.name == 'nt':
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.OpenProcess.restype = ctypes.c_void_p
+        h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return k.GetLastError() == 5  # access denied: it exists
+        code = ctypes.c_ulong(0)
+        ok = k.GetExitCodeProcess(ctypes.c_void_p(h), ctypes.byref(code))
+        k.CloseHandle(ctypes.c_void_p(h))
+        return bool(ok) and code.value == 259  # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+        return True
     except OSError:
         return False
 
@@ -9440,6 +9532,7 @@ def main(argv):
     for p, rep in files:
         s = Session(p)
         s.read()
+        s.set_live(folder)  # v3.71 R02
         sessions.append(s)
         if not only_table and (rep or every):
             print('\n'.join(s.report(full, folder)))

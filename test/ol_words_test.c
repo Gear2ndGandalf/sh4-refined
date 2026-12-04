@@ -94,7 +94,7 @@ static const char *const kFpMove[] = { "Rotate", "Sideways" }, *const kFpCam[] =
 static const char *const kPcQc[] = { "Off", "1.5x", "2x", "3x" };                                 // playercheats.inc kPcIni[PC_QC]  // v3.57 OLP1
 static const char *const kFxNoise[] = { "Low", "Normal", "High", "Very High" };                  // sh4windowmod.c kFxName[FX_NOISE]  // v3.58 MN358
 static const char *const kWaRowIni[3] = { "WideArt", "Black", "FullWidth" };  // v3.70.1 P3: + FullWidth
-static const char *const kDofIni[3] = { "Off", "Cut-scenes", "Always" };  // v3.70.1 P3: dof_sim.h kDofModeName (the screen word is Cutscenes)  // v3.63 WA363: the Wide Sides row writes kMwSidesIni[WIDEART / BLACK]
+// v3.71 DF371: kDofIni gone (its map went with the Depth of Field row)  // v3.63 WA363: the Wide Sides row writes kMwSidesIni[WIDEART / BLACK]
 static const char *const kMvIni[] = { "Original", "Zoom", "FullWidth" };  // v3.69 P1: movie_sim.h MvIni (the older Pillarbox / Fill are read, never written)
 static const char *const kMonFifth[] = { "Display 5" };  // v3.64 OL364: OA1-7 Fifth (MonLabel(4)'s old word; [Window] Monitor keeps the device name)
 static const MapIni kMapIni[] = {
@@ -127,7 +127,7 @@ static const MapIni kMapIni[] = {
     { OLM_WIDESCREEN_CUTSCENES, kWsCutIni, WS_CUT_N, "ws_sim.h kWsCutIni ([Window] CutsceneView)" },  // v3.61 WS361  // v3.70.1 P3: Cutscenes
     { OLM_SPIRITKEY_DURATION, kSkDurIni, 5, "spiritkey_sim.h kSkDurIni ([Gameplay] SpiritDuration)" },  // v3.62 SK362  // v3.64 OL364
     { OLM_SPIRITKEY_COOLDOWN, kSkCoolIni, 5, "spiritkey_sim.h kSkCoolIni ([Gameplay] SpiritCooldown)" },  // v3.62 SK362  // v3.64 OL364
-    { OLM_DOF_DEPTH_OF_FIELD, kDofIni, 3, "dof_sim.h kDofModeName ([ScreenEffects] DepthOfField: Cut-scenes on screen as Cutscenes)" },  // v3.70.1 P3
+    // v3.71 DF371: OLM_DOF_DEPTH_OF_FIELD gone (In Play / In Cutscenes: the screen words are the ini words)
     { OLM_WIDESCREEN_MENUS, kWaRowIni, 3, "menuwide_sim.h kMwSidesIni ([Window] MenuSides: the row's WideArt / Black / FullWidth)" },  // v3.70.1 P3: Menus, + FullWidth  // v3.63 WA363  // v3.64 OL364
     { OLM_GAMEPLAY_LOG_DETAIL, kLogLevelIni, LOG_ROW_N, "loglevel_sim.h kLogLevelIni ([Log] Level 1 .. 4: Gameplay > Log Detail)" },  // v3.68 C LD368
 };

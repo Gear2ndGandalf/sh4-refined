@@ -13,9 +13,10 @@
 //   final one, and a pending:busy one first when a job waits 2 s). It never touches a texture, the overlay or the key table.
 // - The game thread owns the overlay (key -> DDS bytes) and the key table (every bank texture made through the five hooks:
 //   texture, the slot, its list; TexCreate notes it). TpkFrameEnd (FrameEndC 0x415202, after the frame's draws, before
-//   Present) applies queued keys within 32 MB / 1.5 ms a frame (one key never split): the overlay entry set or dropped, then
-//   every live texture of the key that has the poke's size, format and levels gets the levels copied in place (MANAGED:
-//   LockRect / memcpy / UnlockRect; DEFAULT: the SYSTEMMEM staging texture + UpdateTexture of TpUpload).
+//   Present) applies queued keys: the overlay entry set or dropped, then every live texture of the key that has the poke's
+//   size, format and levels gets the levels copied in place. v3.71.0 P2 PS371: one key in flight at a time, copied in row
+//   bands over as many frame ends as it needs, at most 1.5 ms of steps a frame (see "the key in flight" below; was v3.70's
+//   start rule "32 MB / 1.5 ms", one key never split).
 // - v3.69.1's holder tracking is the source of truth: a key's live textures are found through the game's list (TpMapFind) and
 //   the list's slot (texreset_sim.h TrsLive: the slot moves at park / unpark), never through the slot saved at creation; a
 //   slot NULLed after a device reset is dead (made again at its next use, then from the overlay: TexCreateBody prefers it).
@@ -46,7 +47,8 @@ static unsigned __int64 g_tpkOvBytes;
 // ---- the jobs (the watcher makes and frees them; the game thread fills results)
 // v3.70 Codex PO370-003: fbuf / ft / fstate = a revert key's installed <key>.dds, read on the watcher thread (0 = no such file, 1 = loaded,
 // 2 = there but not loaded: past the held-memory cap or unreadable); the frame end only copies it
-typedef struct { TpKey key; int valid; char text[24]; int res; BYTE *buf; DWORD bytes; TpDds t; float ms; char why[96]; BYTE *fbuf; DWORD fbytes; TpDds ft; int fstate; } TpkJobKey;
+// v3.71.0 P2 PS371: frames / steps / worst = the split's record for the log (ms = the key's time over all its frames)
+typedef struct { TpKey key; int valid; char text[24]; int res; BYTE *buf; DWORD bytes; TpDds t; float ms; char why[96]; BYTE *fbuf; DWORD fbytes; TpDds ft; int fstate; unsigned frames, steps; float worst; } TpkJobKey;
 static volatile LONG g_tpkHeld;  // v3.70 Codex PO370-001: bytes of the queued jobs' buffers (poke files, revert sources) not yet freed or the overlay's
 typedef struct TpkJob {
     struct TpkJob *next;
@@ -248,36 +250,6 @@ static int TpkStockDds(const BYTE *rec, TpDds *t)
     return ok;
 }
 
-// Copies buf / t into the live texture e in place (its size, format and levels checked by the caller). 1 = done.
-static int TpkCopyInto(void *dev, TpkLive *e, const BYTE *buf, const TpDds *t, char *why, size_t whyN)
-{
-    TpDds lt = *t;
-    DWORD l, r;
-    int ok = 1;
-    lt.levels = e->levels;  // the live texture's levels (the poke may carry more)
-    __try {
-        if (e->pool == 0) {  // D3DPOOL_DEFAULT: staging + UpdateTexture (TpUpload)
-            ok = TpUpload(dev, buf, &lt, e->tex, why, whyN);
-        } else {
-            for (l = 0; l < lt.levels && ok; ++l) {
-                TpLocked lr;
-                if (((TpLockFn)VT(e->tex, 16))(e->tex, l, &lr, NULL, 0) < 0 || !lr.pBits) {
-                    sprintf_s(why, whyN, "LockRect failed on level %lu", l);
-                    ok = 0;
-                    break;
-                }
-                for (r = 0; r < lt.rows[l]; ++r)
-                    memcpy((BYTE *)lr.pBits + (size_t)r * lr.Pitch, buf + lt.off[l] + (size_t)r * lt.rowBytes[l], lt.rowBytes[l]);
-                ((TpUnlockFn)VT(e->tex, 17))(e->tex, l);
-            }
-        }
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        sprintf_s(why, whyN, "a fault while copying");
-        ok = 0;
-    }
-    return ok;
-}
-
 // The live textures of key k, checked (at most max a call; one bank texture per record: a key may be live in several banks).
 // v3.70 Codex PO370-002: *pos = where the scan goes on (0 = from the start), so a caller visits every match in batches.
 static int TpkLiveOf(TpKey k, TpkLive **out, int max, int *pos)
@@ -299,82 +271,420 @@ static int TpkLiveOf(TpKey k, TpkLive **out, int max, int *pos)
     return n;
 }
 
-// One poke key: the overlay set, then every live texture of its shape gets the bytes. Under g_tpLock.
-static int TpkApplyPoke(void *dev, TpkJobKey *q)
+// ---------------------------------------------------------------- v3.71.0 P2 PS371: the key in flight (game thread only)
+// QUEUE "v3.71.0: the poke receiver splits a big key across frames" (Codex Sol R03 / I03): v3.70 copied a key whole in one frame
+// end (a 22 MB 4096 x 4096 DXT3: 12.82 ms). Now one key at a time is IN FLIGHT: its start step sets / drops the overlay entry and
+// lists its live textures; then each live texture of its shape gets the key in row bands (poke_sim.h TpkBandNext: the smallest
+// mip first, level 0 last), as many bands a frame end as fit in TPK_FRAME_US (TpkStepAllow on the measured rate). The next key
+// (of this job or a later one) starts only when this one is complete, so the queue keeps request order and a revert waits behind
+// its own unfinished poke; the job's ack is written after its last band (TpkPollJobs: done jobs only).
+// Decision (staging\v371\BUILD_NOTES_P2.md): row bands, not stage + swap: TpSwap is used only inside the reset window, holds no
+// guarantee that no other holder (the game's own copies of the pointer, the custom layer's CuLiveTex, the g_tpDef refill list)
+// names the old texture mid-game, and does not exist for MANAGED (Pool=0) textures at all.
+// - MANAGED (Pool=0): LockRect(level, the band's rectangle) + memcpy + UnlockRect (a backend without sub-rectangle locks: the
+//   level locked, only the band's rows written).
+// - DEFAULT (Pool=1): a SYSTEMMEM texture of the live shape (its bytes held against PokeMaxMB: the double memory) gets the band,
+//   then CopyRects puts that band into the live texture's level. A backend whose CopyRects fails: the staging is filled band by
+//   band, then ONE UpdateTexture (logged once; that last step is the backend's cost, not split).
+// - Every step finds its texture again through the key table (texture + the key + its creation number) and TpkLiveCheck (the
+//   list and the slot: v3.69.1's holder rule), never through a pointer kept from an earlier frame. A texture released meanwhile
+//   is made again from the overlay (poke) or the source (revert) at its next use, so it counts as done.
+// - A device reset since the key (re)started (g_tpResets): the key starts again from its first live texture (TpkResetRule; at
+//   most TPK_RESTART_MAX times, then pending:size), the staging copy released (it is SYSTEMMEM: a Reset never waits for it).
+// - The device lost (TestCooperativeLevel): no step that frame.
+#define TPK_INST_MAX 64  // live textures of one key copied (a key is live in a few banks at most); more: pending:size, the rest at the next load
+typedef HRESULT(__stdcall *TpkSurfLevelFn)(void *tex, UINT level, void **surf);
+typedef HRESULT(__stdcall *TpkCopyRectsFn)(void *dev, void *src, const RECT *rects, UINT n, void *dst, const POINT *pts);
+typedef struct {
+    int on;                       // a key is in flight: job->k[job->nextKey] (the job is not done, so TpkPollJobs keeps it)
+    TpkJob *job;
+    TpkJobKey *k;
+    int started;                  // the start step ran (overlay set / dropped, live textures listed)
+    int nInst, inst, instOn, over;
+    struct { void *tex; DWORD madeSeq; } list[TPK_INST_MAX];
+    int live, copied;
+    const BYTE *src;              // poke: the overlay's bytes (stable: only a later key of this key's could free them)
+    TpDds srcT;
+    int haveFile;                 // revert: the job's installed file (q->fbuf), else each record's stock data
+    TpDds t;                      // the current instance's copy: the source's shape, levels = the live texture's
+    TpkCursor cur;
+    int pool0;                    // the current instance is DEFAULT (staging + CopyRects)
+    void *stg;                    // its SYSTEMMEM staging copy ...
+    DWORD stgBytes;               // ... and the bytes held for it in g_tpkHeld
+    int stgWhole;                 // DEFAULT without CopyRects: staging filled whole, then one UpdateTexture
+    DWORD resets;
+    int restarts, slow;
+    unsigned stepBytes;           // the last step's band bytes (0 = not a band: no rate, no slow count)
+    LONG frameNo;                 // g_tpkFrames of the frame it last stepped in
+    unsigned frameUs;             // its time in that frame
+    unsigned frames, steps, totalUs, worstUs;  // the log line: frames used, steps, time, its worst frame
+} TpkFlight;
+static TpkFlight g_tpkFl;
+static unsigned g_tpkRate[2];                  // bytes / us measured: [0] MANAGED (LockRect), [1] DEFAULT (staging + CopyRects)
+static int g_tpkNoCopyRects;                   // CopyRects into a DEFAULT texture failed on this backend: staging + one UpdateTexture
+static volatile LONG g_tpkSplitKeys;           // keys that took more than one frame (the session line)
+static unsigned g_tpkWorstUs, g_tpkWorstStepUs; // the session's worst frame of poke steps, and worst single step
+static unsigned __int64 g_tpkMemHigh;          // the overlay + the held buffers (queued files, revert sources, staging) at most
+
+// v3.71.0 P2 PS371: a reservation against PokeMaxMB from either thread (the watcher's files, the game thread's staging copy):
+// compare-and-swap, so two threads can never both pass the check and overshoot (v3.70 relied on the watcher being the only adder).
+static int TpkHeldTryAdd(unsigned __int64 bytes)
 {
-    TpkLive *lv[32];
-    const BYTE *ob;
-    TpDds t;
-    int n = 0, i, b, pos = 0, copied = 0;
-    TpkOvSet(q->key, q->buf, q->bytes, &q->t);
-    q->buf = NULL;  // the overlay's now
-    InterlockedExchangeAdd(&g_tpkHeld, -(LONG)q->bytes);  // v3.70 Codex PO370-001: no longer a queued buffer
-    TpkOvGet(q->key, &ob, &t);
-    do {  // v3.70 Codex PO370-002: every live instance, 32 a batch (more than 32 used to be left with the old texture yet counted applied)
-        b = TpkLiveOf(q->key, lv, 32, &pos);
-        n += b;
-        for (i = 0; i < b; ++i) {
-            char why[96];
-            why[0] = 0;
-            if (!TpkSameShape(lv[i]->w, lv[i]->h, lv[i]->fmt, lv[i]->levels, &t)) {
-                sprintf_s(q->why, sizeof q->why, "live %lux%lu %s %lu level(s), the poke %ux%u %s %u", lv[i]->w, lv[i]->h,
-                          TpFmtName(lv[i]->fmt), lv[i]->levels, t.w, t.h, TpFmtName(t.fmt), t.levels);
-                continue;
-            }
-            if (TpkCopyInto(dev, lv[i], ob, &t, why, sizeof why)) ++copied;
-            else sprintf_s(q->why, sizeof q->why, "%s", why);
-        }
-    } while (b == 32);
-    return TpkKeyResult(n, copied);
+    for (;;) {
+        const LONG cur = g_tpkHeld;
+        if (cur < 0 || !TpkHeldFits((unsigned __int64)(unsigned)cur, bytes, g_tpkMaxMB)) return 0;
+        if (InterlockedCompareExchange(&g_tpkHeld, cur + (LONG)bytes, cur) == cur) return 1;
+    }
 }
 
-// One revert key: the overlay entry dropped; each live texture gets its installed file or its stock bank data back in place
-// when that has its shape (a custom-layer key shows its file at the next load). Under g_tpLock.
-static int TpkApplyRevert(void *dev, TpkJobKey *q)
+static void TpkFlDropStaging(void)
 {
-    TpkLive *lv[32];
-    int n = 0, i, b, pos = 0, copied = 0, custom, haveFile = 0;
-    char why[160];
-    if (!TpkOvDrop(q->key)) return TPK_R_APPLIED;  // nothing to do
-    b = TpkLiveOf(q->key, lv, 32, &pos);
-    if (!b) return TPK_R_APPLIED;  // the next load uses the source
-    custom = g_cuEnabled && (CuHasKey(CU_KIND_TEX, q->key) || CuHasKey(CU_KIND_WIDE, q->key));
-    if (custom) {
-        sprintf_s(q->why, sizeof q->why, "its custom file shows at the next load");
-        return TPK_R_PEND_SIZE;
+    if (g_tpkFl.stg) {
+        __try {
+            TP_RELEASE(g_tpkFl.stg);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        g_tpkFl.stg = NULL;
     }
-    // v3.70 Codex PO370-003: the installed file was read by the watcher (TpkPreloadRevert): no file access under g_tpLock here.
-    // (The buffer stays the job's: TpkFreeJob frees it.)
+    if (g_tpkFl.stgBytes) {
+        InterlockedExchangeAdd(&g_tpkHeld, -(LONG)g_tpkFl.stgBytes);
+        g_tpkFl.stgBytes = 0;
+    }
+}
+
+static void TpkFlInstEnd(void)
+{
+    TpkFlDropStaging();
+    g_tpkFl.instOn = 0;
+    ++g_tpkFl.inst;
+}
+
+// The key's live textures now (the key table, each checked: TpkLiveOf), from the first; the counts start again.
+static void TpkFlList(void)
+{
+    TpkFlight *const f = &g_tpkFl;
+    TpkLive *lv[32];
+    int b, i, pos = 0;
+    TpkFlDropStaging();
+    f->nInst = f->inst = f->instOn = f->over = f->live = f->copied = 0;
+    do {
+        b = TpkLiveOf(f->k->key, lv, 32, &pos);
+        for (i = 0; i < b; ++i)
+            if (f->nInst < TPK_INST_MAX) f->list[f->nInst].tex = lv[i]->tex, f->list[f->nInst++].madeSeq = lv[i]->madeSeq;
+            else f->over = 1;
+    } while (b == 32);
+}
+
+// Listed instance i, if the game's list still holds it (the same object: texture, key and creation number); its desc refreshed.
+// The pointer is good for this step only (TpkNoteLive may grow the table between frames).
+// NULL with *descFail = 0: not live now (stale / released: skipped); NULL with *descFail = 1: live but its descriptor query failed.
+static TpkLive *TpkFlFind(int i, int *descFail)
+{
+    int x;
+    *descFail = 0;
+    for (x = 0; x < g_tpkLiveN; ++x) {
+        TpkLive *e = &g_tpkLive[x];
+        if (e->tex != g_tpkFl.list[i].tex || e->madeSeq != g_tpkFl.list[i].madeSeq || e->key != g_tpkFl.k->key) continue;
+        if (!TpkLiveCheck(e)) {
+            g_tpkLive[x] = g_tpkLive[--g_tpkLiveN];
+            g_tpkLiveLast = -1;
+            return NULL;
+        }
+        if (!TpkDesc(e->tex, &e->w, &e->h, &e->fmt, &e->levels, &e->pool)) {
+            *descFail = 1;
+            return NULL;
+        }
+        return e;
+    }
+    return NULL;
+}
+
+// The bytes the current instance copies from: the overlay (poke), the job's installed file, or its record's stock data (read
+// again at every step: park / unpark move the record with its slot). NULL = the stock data is not usable now.
+static const BYTE *TpkFlSrc(TpkLive *e)
+{
+    TpDds st;
+    const BYTE *rec;
+    if (g_tpkFl.job->action == TPK_ACT_POKE) return g_tpkFl.src;
+    if (g_tpkFl.haveFile) return g_tpkFl.k->fbuf;
+    rec = (const BYTE *)e->pp - 0x1C;
+    if (!TpkStockDds(rec, &st) || st.w != g_tpkFl.t.w || st.h != g_tpkFl.t.h || st.fmt != g_tpkFl.t.fmt) return NULL;
+    return rec;
+}
+
+// The start step: the overlay entry set (poke) or dropped (revert), the live textures listed. 1 = the key is complete (*res).
+static int TpkFlBegin(int *res)
+{
+    TpkFlight *const f = &g_tpkFl;
+    TpkJobKey *const q = f->k;
+    f->started = 1;
+    f->resets = g_tpResets;
+    if (f->job->action == TPK_ACT_POKE) {
+        TpkOvSet(q->key, q->buf, q->bytes, &q->t);
+        q->buf = NULL;  // the overlay's now
+        InterlockedExchangeAdd(&g_tpkHeld, -(LONG)q->bytes);  // v3.70 Codex PO370-001: no longer a queued buffer
+        if (!TpkOvGet(q->key, &f->src, &f->srcT)) {  // (TpkOvSet refuses only past TPK_PROJ_MAX: the projection prevents it)
+            sprintf_s(q->why, sizeof q->why, "the overlay is full");
+            *res = TPK_R_PEND_SIZE;
+            return 1;
+        }
+        TpkFlList();
+        return 0;
+    }
+    if (!TpkOvDrop(q->key)) {  // nothing to do
+        *res = TPK_R_APPLIED;
+        return 1;
+    }
+    TpkFlList();
+    if (!f->nInst) {  // the next load uses the source
+        *res = TPK_R_APPLIED;
+        return 1;
+    }
+    if (g_cuEnabled && (CuHasKey(CU_KIND_TEX, q->key) || CuHasKey(CU_KIND_WIDE, q->key))) {
+        sprintf_s(q->why, sizeof q->why, "its custom file shows at the next load");
+        *res = TPK_R_PEND_SIZE;
+        return 1;
+    }
+    // v3.70 Codex PO370-003: the installed file was read by the watcher (TpkPreloadRevert): no file access here
+    f->haveFile = 0;
     if (g_texPack && TpIn(g_tpHave, g_tpHaveN, q->key)) {
-        if (q->fstate == 1) haveFile = 1;
+        if (q->fstate == 1) f->haveFile = 1;
         else if (q->fstate == 2) {
             sprintf_s(q->why, sizeof q->why, "the installed file was not read ahead (queue memory cap or a read error): try again");
-            return TPK_R_PEND_SIZE;
+            *res = TPK_R_PEND_SIZE;
+            return 1;
         }
     }
-    do {  // v3.70 Codex PO370-002: every live instance, 32 a batch
-        n += b;
-        for (i = 0; i < b; ++i) {
-            TpDds st;
-            const BYTE *src = NULL;
-            const TpDds *t = NULL;
-            if (haveFile) src = q->fbuf, t = &q->ft;
-            else if (TpkStockDds((const BYTE *)lv[i]->pp - 0x1C, &st)) src = (const BYTE *)lv[i]->pp - 0x1C, t = &st;
-            if (!src) {
-                sprintf_s(q->why, sizeof q->why, "the stock data cannot be copied in place");
-                continue;
-            }
-            if (!TpkSameShape(lv[i]->w, lv[i]->h, lv[i]->fmt, lv[i]->levels, t)) {
-                sprintf_s(q->why, sizeof q->why, "the %s is %ux%u %s, live %lux%lu %s", haveFile ? "installed file" : "stock texture",
-                          t->w, t->h, TpFmtName(t->fmt), lv[i]->w, lv[i]->h, TpFmtName(lv[i]->fmt));
-                continue;
-            }
-            if (TpkCopyInto(dev, lv[i], src, t, why, sizeof why)) ++copied;
-            else sprintf_s(q->why, sizeof q->why, "%s", why);
+    return 0;
+}
+
+// The current instance's turn: its shape checked, for DEFAULT its staging copy made (held against PokeMaxMB).
+static void TpkFlInstBegin(void *dev)
+{
+    TpkFlight *const f = &g_tpkFl;
+    TpkJobKey *const q = f->k;
+    int descFail;
+    TpkLive *const e = TpkFlFind(f->inst, &descFail);
+    TpDds st;
+    const TpDds *t;
+    if (!e) {  // released before its turn: not live now (made again from the overlay / the source)
+        if (descFail) {  // R371-002: still live, its descriptor unreadable: a failed instance (not copied), the key stays pending
+            ++f->live;
+            sprintf_s(q->why, sizeof q->why, "a live texture's descriptor could not be read");
         }
-        b = b == 32 ? TpkLiveOf(q->key, lv, 32, &pos) : 0;
-    } while (b);
-    return copied == n ? TPK_R_APPLIED : TPK_R_PEND_SIZE;
+        ++f->inst;
+        return;
+    }
+    ++f->live;
+    if (f->job->action == TPK_ACT_POKE) t = &f->srcT;
+    else if (f->haveFile) t = &q->ft;
+    else if (TpkStockDds((const BYTE *)e->pp - 0x1C, &st)) t = &st;
+    else {
+        sprintf_s(q->why, sizeof q->why, "the stock data cannot be copied in place");
+        ++f->inst;
+        return;
+    }
+    if (!TpkSameShape(e->w, e->h, e->fmt, e->levels, t)) {
+        if (f->job->action == TPK_ACT_POKE)
+            sprintf_s(q->why, sizeof q->why, "live %lux%lu %s %lu level(s), the poke %ux%u %s %u", e->w, e->h, TpFmtName(e->fmt),
+                      e->levels, t->w, t->h, TpFmtName(t->fmt), t->levels);
+        else
+            sprintf_s(q->why, sizeof q->why, "the %s is %ux%u %s, live %lux%lu %s", f->haveFile ? "installed file" : "stock texture",
+                      t->w, t->h, TpFmtName(t->fmt), e->w, e->h, TpFmtName(e->fmt));
+        ++f->inst;
+        return;
+    }
+    f->t = *t;
+    f->t.levels = e->levels;  // the live texture's levels (the source may carry more)
+    f->pool0 = e->pool == 0;
+    f->stgWhole = 0;
+    if (f->pool0) {
+        DWORD l, bytes = 0;
+        HRESULT h = -1;
+        void *stg = NULL;
+        for (l = 0; l < f->t.levels; ++l) bytes += f->t.size[l];
+        if (!TpkHeldTryAdd(bytes)) {
+            sprintf_s(q->why, sizeof q->why, "no room under PokeMaxMB %u for the %.1f MB staging copy: the next load shows it", g_tpkMaxMB,
+                      (double)bytes / 1048576.0);
+            ++f->inst;
+            return;
+        }
+        f->stgBytes = bytes;
+        __try {
+            h = ((TpDevCreateTexFn)VT(dev, 20))(dev, f->t.w, f->t.h, f->t.levels, 0, f->t.fmt, 2 /* SYSTEMMEM */, &stg);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            h = -1, stg = NULL;
+        }
+        if (h < 0 || !stg) {
+            TpkFlDropStaging();
+            sprintf_s(q->why, sizeof q->why, "staging CreateTexture %ux%u %s (SYSTEMMEM) failed (hr %08lX)", f->t.w, f->t.h,
+                      TpFmtName(f->t.fmt), (DWORD)h);
+            ++f->inst;
+            return;
+        }
+        f->stg = stg;
+        f->stgWhole = g_tpkNoCopyRects != 0;
+    }
+    TpkBandStart(&f->cur, f->t.levels);
+    f->instOn = 1;
+}
+
+// One band into the current instance e (MANAGED: in place; DEFAULT: the staging copy, then CopyRects of the band). 1 = done.
+static int TpkFlBand(void *dev, TpkLive *e, const BYTE *src, const TpkBand *b, char *why, size_t whyN)
+{
+    TpkFlight *const f = &g_tpkFl;
+    void *const dst = f->pool0 ? f->stg : e->tex;
+    const unsigned rb = f->t.rowBytes[b->level];
+    unsigned w, y0, y1, r;
+    RECT rc;
+    POINT pt;
+    TpLocked lr;
+    volatile int locked = 0, ok = 1;
+    TpkBandRect(&f->t, b, &w, &y0, &y1);
+    rc.left = 0, rc.top = (LONG)y0, rc.right = (LONG)w, rc.bottom = (LONG)y1;
+    __try {
+        BYTE *d = NULL;
+        if (((TpLockFn)VT(dst, 16))(dst, b->level, &lr, b->whole ? NULL : &rc, 0) >= 0 && lr.pBits) d = (BYTE *)lr.pBits;
+        else if (!b->whole && ((TpLockFn)VT(dst, 16))(dst, b->level, &lr, NULL, 0) >= 0 && lr.pBits)
+            d = (BYTE *)lr.pBits + (size_t)b->row * lr.Pitch;  // no sub-rectangle lock on this backend: the level, the band's rows only
+        if (!d) {
+            sprintf_s(why, whyN, "LockRect failed on level %d", b->level);
+            return 0;
+        }
+        locked = 1;
+        for (r = 0; r < b->rows; ++r) memcpy(d + (size_t)r * lr.Pitch, src + f->t.off[b->level] + (size_t)(b->row + r) * rb, rb);
+        locked = 0;
+        ((TpUnlockFn)VT(dst, 17))(dst, b->level);
+        if (f->pool0 && !f->stgWhole) {
+            void *ss = NULL, *ds = NULL;
+            HRESULT h = -1;
+            if (((TpkSurfLevelFn)VT(f->stg, 15))(f->stg, b->level, &ss) >= 0 && ss &&
+                ((TpkSurfLevelFn)VT(e->tex, 15))(e->tex, b->level, &ds) >= 0 && ds) {
+                pt.x = 0, pt.y = (LONG)y0;
+                h = ((TpkCopyRectsFn)VT(dev, 28))(dev, ss, b->whole ? NULL : &rc, b->whole ? 0 : 1, ds, b->whole ? NULL : &pt);
+            }
+            if (ss) TP_RELEASE(ss);
+            if (ds) TP_RELEASE(ds);
+            if (h < 0) {  // this backend: the staging is filled whole (every band so far is in it), then one UpdateTexture
+                f->stgWhole = 1;
+                if (!g_tpkNoCopyRects++)
+                    Log("texture poke: CopyRects into a DEFAULT texture failed on this backend (hr %08lX): a Pool=1 texture gets its "
+                        "staging copy filled over frames, then one UpdateTexture (that step is not split; its time is in the key's "
+                        "line)", (DWORD)h);
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (locked) {
+            __try {
+                ((TpUnlockFn)VT(dst, 17))(dst, b->level);
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+            }
+        }
+        sprintf_s(why, whyN, "a fault while copying level %d", b->level);
+        ok = 0;
+    }
+    return ok;
+}
+
+// The result once every listed instance had its turn.
+static int TpkFlResult(void)
+{
+    TpkFlight *const f = &g_tpkFl;
+    if (f->over) {
+        sprintf_s(f->k->why, sizeof f->k->why, "live in more than %d banks: the rest show it at the next load", TPK_INST_MAX);
+        return TPK_R_PEND_SIZE;
+    }
+    if (f->job->action == TPK_ACT_POKE) return TpkKeyResult(f->live, f->copied);
+    return f->copied == f->live ? TPK_R_APPLIED : TPK_R_PEND_SIZE;
+}
+
+// One step of the key in flight (game thread, under g_tpLock, inside Interp_OwnBegin / End). 1 = the key is complete (*res).
+static int TpkFlStep(void *dev, int *res)
+{
+    TpkFlight *const f = &g_tpkFl;
+    TpkJobKey *const q = f->k;
+    TpkLive *e;
+    int descFail;
+    const BYTE *src;
+    TpkBand b;
+    char why[96];
+    f->stepBytes = 0;
+    if (!f->started) return TpkFlBegin(res);
+    switch (TpkResetRule(f->resets, g_tpResets, &f->restarts)) {
+    case 1:  // a device reset since the (re)start: the live textures again from the first
+        f->resets = g_tpResets;
+        Log("texture poke: seq %I64u %016I64x: a device reset during its copy: started again (%d of %d)", f->job->seq, q->key,
+            f->restarts, TPK_RESTART_MAX);
+        TpkFlList();
+        return 0;
+    case 2:
+        TpkFlDropStaging();
+        sprintf_s(q->why, sizeof q->why, "device resets kept interrupting its copy: the next load shows it");
+        *res = TPK_R_PEND_SIZE;
+        return 1;
+    }
+    if (!f->instOn) {
+        if (f->inst >= f->nInst) {
+            *res = TpkFlResult();
+            return 1;
+        }
+        TpkFlInstBegin(dev);
+        return 0;
+    }
+    e = TpkFlFind(f->inst, &descFail);
+    if (!e && descFail) {  // R371-002: live but its descriptor cannot be read: not copied, the key answers pending:size
+        sprintf_s(q->why, sizeof q->why, "a live texture's descriptor could not be read");
+        TpkFlInstEnd();
+        return 0;
+    }
+    if (!e || (f->pool0 ? e->pool != 0 : e->pool == 0)) {  // released meanwhile (made again from the overlay / the source): done
+        ++f->copied;
+        TpkFlInstEnd();
+        return 0;
+    }
+    src = TpkFlSrc(e);
+    if (!src) {
+        sprintf_s(q->why, sizeof q->why, "the stock data cannot be copied in place");
+        TpkFlInstEnd();
+        return 0;
+    }
+    if (!TpkBandNext(&f->t, TpkBandBytes(g_tpkRate[f->pool0], f->slow), &f->cur, &b)) {  // every band is in
+        if (f->pool0 && f->stgWhole) {
+            HRESULT h = -1;
+            __try {
+                h = ((TpDevUpdateTexFn)VT(dev, 29))(dev, f->stg, e->tex);
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                h = -1;
+            }
+            if (h >= 0) ++f->copied;
+            else sprintf_s(q->why, sizeof q->why, "UpdateTexture to the DEFAULT texture failed (hr %08lX)", (DWORD)h);
+        } else
+            ++f->copied;
+        TpkFlInstEnd();
+        return 0;
+    }
+    why[0] = 0;
+    if (!TpkFlBand(dev, e, src, &b, why, sizeof why)) {  // (the bands so far stay; the overlay / source shows whole at the next load)
+        strncpy_s(q->why, sizeof q->why, why, _TRUNCATE);
+        TpkFlInstEnd();
+        return 0;
+    }
+    f->stepBytes = b.bytes;
+    return 0;
+}
+
+// The next step's predicted cost (us) for the frame's budget.
+static unsigned TpkFlPredict(void)
+{
+    const TpkFlight *const f = &g_tpkFl;
+    if (f->on && f->started && f->instOn) {
+        TpkCursor c = f->cur;
+        TpkBand b;
+        if (TpkBandNext(&f->t, TpkBandBytes(g_tpkRate[f->pool0], f->slow), &c, &b)) return TpkStepUs(g_tpkRate[f->pool0], b.bytes);
+        if (f->pool0 && f->stgWhole) return TpkStepUs(g_tpkRate[1], f->stgBytes);  // the one UpdateTexture
+    } else if (f->on && f->started && f->inst < f->nInst)
+        return TpkStepUs(g_tpkRate[1], 65536);  // an instance's turn (a DEFAULT one makes its staging texture)
+    return TPK_STEP_US0;
 }
 
 // ---------------------------------------------------------------- the frame end (game thread)
@@ -473,8 +783,7 @@ static void TpkFrameEnd(void)
     void *const dev = (void *)DEV;
     const DWORD now = GetTickCount();
     LARGE_INTEGER q0, qf, q;
-    unsigned __int64 used = 0;
-    int keys = 0, wake = 0;
+    int steps = 0, wake = 0;
     if (!g_tpkOn || !dev) return;
     InterlockedIncrement(&g_tpkFrames);
     EnterCriticalSection(&g_tpLock);
@@ -492,40 +801,72 @@ static void TpkFrameEnd(void)
     }
     QueryPerformanceFrequency(&qf);
     QueryPerformanceCounter(&q0);
-    for (;;) {
-        TpkJob *j;
-        TpkJobKey *k;
-        unsigned us;
-        int res;  // v3.70 Codex PO370-003: (i went with the revert_all listing)
-        EnterCriticalSection(&g_tpkQLock);
-        j = TpkNextJob();
-        // v3.70 Codex PO370-003: a revert_all's keys are listed by the watcher at receipt (TpkPollRequest, from the projected overlay =
-        // what the overlay holds once every earlier job is applied = what it holds when this job starts), so their installed files
-        // are read there, not here.
-        if (j) j->started = 1;
-        while (j && j->nextKey < j->n && j->k[j->nextKey].res != TPK_R_QUEUED) ++j->nextKey;  // refused at the check
-        if (j && j->nextKey >= j->n) {
-            j->done = 1, wake = 1;
+    for (;;) {  // v3.71.0 P2 PS371: steps of the key in flight (one key at a time, in request order) within TPK_FRAME_US
+        TpkFlight *const f = &g_tpkFl;
+        unsigned us, stepUs;
+        int res = TPK_R_QUEUED, fin;
+        if (!f->on) {  // the next key: the oldest job's next queued key
+            TpkJob *j;
+            EnterCriticalSection(&g_tpkQLock);
+            j = TpkNextJob();
+            // v3.70 Codex PO370-003: a revert_all's keys are listed by the watcher at receipt (TpkPollRequest, from the projected
+            // overlay = what the overlay holds once every earlier job is applied = what it holds when this job starts)
+            if (j) j->started = 1;
+            while (j && j->nextKey < j->n && j->k[j->nextKey].res != TPK_R_QUEUED) ++j->nextKey;  // refused at the check (or dropped)
+            if (j && j->nextKey >= j->n) {
+                j->done = 1, wake = 1;
+                LeaveCriticalSection(&g_tpkQLock);
+                continue;
+            }
+            if (j) {
+                memset(f, 0, sizeof *f);
+                f->on = 1, f->job = j, f->k = &j->k[j->nextKey];  // stays the head job's nextKey until complete (TpkCancelPokes skips it)
+            }
             LeaveCriticalSection(&g_tpkQLock);
-            continue;
+            if (!j) break;
         }
-        LeaveCriticalSection(&g_tpkQLock);
-        if (!j) break;
-        k = &j->k[j->nextKey];
         QueryPerformanceCounter(&q);
         us = (unsigned)((q.QuadPart - q0.QuadPart) * 1000000 / qf.QuadPart);
-        if (!TpkBudgetAllow(keys, used, k->bytes, us)) break;
+        if (!TpkStepAllow(steps, us, TpkFlPredict())) break;
         EnterCriticalSection(&g_tpLock);
-        res = j->action == TPK_ACT_POKE ? TpkApplyPoke(dev, k) : TpkApplyRevert(dev, k);
+        Interp_OwnBegin();  // (our copies are not the frame's draws: interp neither records nor replays them)
+        fin = TpkFlStep(dev, &res);
+        Interp_OwnEnd();
+        {
+            const LONG h = g_tpkHeld;
+            const unsigned __int64 m = (unsigned __int64)(h > 0 ? (unsigned)h : 0u) + g_tpkOvBytes;
+            if (m > g_tpkMemHigh) g_tpkMemHigh = m;
+        }
         LeaveCriticalSection(&g_tpLock);
         QueryPerformanceCounter(&q);
-        ++keys;
-        used += k->bytes;
-        EnterCriticalSection(&g_tpkQLock);
-        k->ms = (float)((double)(q.QuadPart - q0.QuadPart) * 1000.0 / (double)qf.QuadPart) - (float)us / 1000.0f;
-        k->res = res;
-        ++j->nextKey;
-        LeaveCriticalSection(&g_tpkQLock);
+        stepUs = (unsigned)((q.QuadPart - q0.QuadPart) * 1000000 / qf.QuadPart) - us;
+        ++steps;
+        if (stepUs > g_tpkWorstStepUs) g_tpkWorstStepUs = stepUs;
+        if (f->stepBytes) {  // a band: the rate of its pool, and the over-cap count (TpkBandBytes: whole levels after TPK_SLOW_STEPS)
+            g_tpkRate[f->pool0] = TpkRateUpdate(g_tpkRate[f->pool0], f->stepBytes, stepUs);
+            if (stepUs > TPK_FRAME_US && ++f->slow == TPK_SLOW_STEPS)
+                Log("texture poke: seq %I64u %016I64x: %d band(s) above %u us whatever their size (%s): whole levels for the rest of "
+                    "this key", f->job->seq, f->k->key, TPK_SLOW_STEPS, TPK_FRAME_US, f->pool0 ? "DEFAULT" : "MANAGED");
+        }
+        if (f->frameNo != g_tpkFrames) f->frameNo = g_tpkFrames, f->frameUs = 0, ++f->frames;
+        f->frameUs += stepUs, f->totalUs += stepUs;
+        if (f->frameUs > f->worstUs) f->worstUs = f->frameUs;
+        if (fin) {  // complete: the result, the next key (the job is done when its last key is)
+            EnterCriticalSection(&g_tpkQLock);
+            f->k->ms = (float)f->totalUs / 1000.0f, f->k->frames = f->frames, f->k->worst = (float)f->worstUs / 1000.0f;
+            f->k->steps = f->steps + 1;
+            f->k->res = res;
+            ++f->job->nextKey;
+            LeaveCriticalSection(&g_tpkQLock);
+            if (f->frames > 1) InterlockedIncrement(&g_tpkSplitKeys);
+            f->on = 0;
+        } else
+            ++f->steps;
+    }
+    QueryPerformanceCounter(&q);
+    {
+        const unsigned fu = (unsigned)((q.QuadPart - q0.QuadPart) * 1000000 / qf.QuadPart);
+        if (steps && fu > g_tpkWorstUs) g_tpkWorstUs = fu;
     }
     if (wake) SetEvent(g_tpkWake);
 }
@@ -636,8 +977,9 @@ static void TpkLogJob(const TpkJob *j, DWORD now)  // one line per key (the firs
         else ++pe;
         if (i < 20) {
             if (k->valid)
-                Log("texture poke: seq %I64u %s %016I64x: %s (%.2f ms)%s%s", j->seq, TpkActName(j->action), k->key,
-                    TpkResultText(k->res), k->ms, k->why[0] ? ": " : "", k->why);
+                Log("texture poke: seq %I64u %s %016I64x: %s (%.2f ms in %u frame(s), %u step(s), worst frame %.2f ms)%s%s", j->seq,
+                    TpkActName(j->action), k->key, TpkResultText(k->res), k->ms, k->frames, k->steps, k->worst, k->why[0] ? ": " : "",
+                    k->why);  // v3.71.0 P2 PS371: the frames used
             else
                 Log("texture poke: seq %I64u %s \"%s\": %s", j->seq, TpkActName(j->action), k->text, TpkResultText(k->res));
         }
@@ -676,15 +1018,15 @@ static int TpkLoadKey(TpkJobKey *jk, const TpkKeyReq *q)
         sprintf_s(jk->why, sizeof jk->why, "%.1f MB is above PokeMaxMB %u", (double)fs.QuadPart / 1048576.0, g_tpkMaxMB);
         return TPK_R_REF_MEMORY;
     }
-    // v3.70 fix 2 (Codex PO370-001): the file's bytes are reserved against g_tpkHeld BEFORE VirtualAlloc / ReadFile (only this watcher
-    // thread adds, the game thread only subtracts, so check-then-add cannot overshoot); every failure path below gives them back.
-    if (!TpkHeldFits((unsigned __int64)(unsigned)g_tpkHeld, (unsigned __int64)fs.QuadPart, g_tpkMaxMB)) {
+    // v3.70 fix 2 (Codex PO370-001): the file's bytes are reserved against g_tpkHeld BEFORE VirtualAlloc / ReadFile; every failure path
+    // below gives them back. v3.71.0 P2 PS371: the game thread reserves the DEFAULT staging copy too, so the reservation is one
+    // compare-and-swap (TpkHeldTryAdd), not a check then an add.
+    if (!TpkHeldTryAdd((unsigned __int64)fs.QuadPart)) {  // v3.71.0 P2 PS371: compare-and-swap (the game thread reserves staging too)
         CloseHandle(f);
         sprintf_s(jk->why, sizeof jk->why, "the queued pokes already hold %.1f MB (PokeMaxMB %u): no frame end has applied them yet",
                   (double)(unsigned)g_tpkHeld / 1048576.0, g_tpkMaxMB);
         return TPK_R_REF_MEMORY;
     }
-    InterlockedExchangeAdd(&g_tpkHeld, (LONG)fs.QuadPart);
     b = (BYTE *)VirtualAlloc(NULL, (SIZE_T)fs.QuadPart, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (!b) {
         CloseHandle(f);
@@ -725,16 +1067,17 @@ static void TpkPreloadRevert(TpkJobKey *k)
     WIN32_FILE_ATTRIBUTE_DATA fa;
     sprintf_s(path, sizeof path, "%s\\%016I64x.dds", g_texDir, k->key);
     if (!g_texPack || !GetFileAttributesExA(path, GetFileExInfoStandard, &fa)) return;  // no installed file: the stock data
-    if (fa.nFileSizeHigh || !TpkHeldFits((unsigned __int64)(unsigned)g_tpkHeld, fa.nFileSizeLow, g_tpkMaxMB)) {
+    if (fa.nFileSizeHigh || !TpkHeldTryAdd(fa.nFileSizeLow)) {  // v3.71.0 P2 PS371: reserved first (compare-and-swap)
         k->fstate = 2;
         return;
     }
     if (TpLoadFile(k->key, &k->fbuf, &k->ft, why, sizeof why)) {
         k->fbytes = fa.nFileSizeLow;
         k->fstate = 1;
-        InterlockedExchangeAdd(&g_tpkHeld, (LONG)k->fbytes);
-    } else
+    } else {
+        InterlockedExchangeAdd(&g_tpkHeld, -(LONG)fa.nFileSizeLow);
         k->fstate = 2;
+    }
 }
 
 static void TpkFreeJob(TpkJob *j)
@@ -1019,9 +1362,11 @@ static void TpkStart(void)
         return;
     }
     Log("texture poke: receiver on (protocol %d): PokeDir %s%s; %d excluded key(s); overlay cap %u MB (PokeMaxMB); PokeSwap %d (a "
-        "poke of another size answers pending:size%s); applied at the frame end (00415202) within 32 MB / 1.5 ms a frame",
+        "poke of another size answers pending:size%s); applied at the frame end (00415202) in steps of at most %.1f ms a frame: "
+        "one key at a time in request order, a big key in row bands over several frames (the smallest mip first, level 0 last; "
+        "the ack after its last band)",  // v3.71.0 P2 PS371 (Codex Sol R03: v3.70's "32 MB / 1.5 ms a frame" was a start rule)
         TPK_PROTOCOL, g_tpkDir, g_tpkDirSet ? " (PokeDir)" : " (Texture Studio's own)", g_tpkSkipN, g_tpkMaxMB, g_tpkSwap,
-        g_tpkSwap ? ": the swap is not in this build" : "");
+        g_tpkSwap ? ": the swap is not in this build" : "", (double)TPK_FRAME_US / 1000.0);
 }
 
 // LhSessionEndC: the session's line.
@@ -1029,8 +1374,11 @@ static void TpkSessionLine(void)
 {
     if (!g_tpkOn) return;
     Log("texture poke: session: %ld request(s), %ld key(s) applied, %ld pending, %ld refused, %ld busy ack(s); overlay at the end "
-        "%d key(s), %.1f MB (dropped at exit)", g_tpkReqs, g_tpkApplied, g_tpkPending, g_tpkRefused, g_tpkBusy, g_tpkOvN,
-        (double)g_tpkOvBytes / 1048576.0);
+        "%d key(s), %.1f MB (dropped at exit); %ld key(s) split over frames, worst frame of poke steps %.2f ms, worst step %.2f ms, "
+        "memory high water %.1f MB (overlay + queued + staging; PokeMaxMB %u)%s",
+        g_tpkReqs, g_tpkApplied, g_tpkPending, g_tpkRefused, g_tpkBusy, g_tpkOvN, (double)g_tpkOvBytes / 1048576.0, g_tpkSplitKeys,
+        (double)g_tpkWorstUs / 1000.0, (double)g_tpkWorstStepUs / 1000.0, (double)g_tpkMemHigh / 1048576.0, g_tpkMaxMB,
+        g_tpkNoCopyRects ? "; CopyRects into DEFAULT failed on this backend (one UpdateTexture a texture)" : "");  // v3.71.0 P2 PS371 (I03)
 }
 
 // DllMain detach: the session record goes (the watcher stops; at process exit it is gone already).

@@ -324,7 +324,7 @@ static const OlRowDef kOlEffects[] = {  // v3.58 PV358: + Filter Strength, Previ
     OLF(LP_SHADOWS, OLW_EFFECTS_SHADOWS_L, OLW_EFFECTS_SHADOWS_D, "effects", "Shadows"),
     OL_EXIT, OL_END };
 static const OlRowDef kOlDof[] = {  // v3.58 PV358: Effects > Depth of Field (the records keep their ini keys and lines)
-    OLV(OLS_DOF, "dof", "Depth of Field"), OLR(OLK_VALUE, OLS_BLUR, 0, OLW_DOF_STRENGTH_L, 0, "dof", "Strength"),
+    OLV(OLS_DOF, "dof", "In Play"), OLV(OLS_BLUR, "dof", "In Cutscenes"),  // v3.71 DF371: In Play / In Cutscenes (was Depth of Field + Strength)
     OL_BACK(OLW_BACK_EFFECTS), OL_END };
 static const OlRowDef kOlGrain[] = {
     OLR_M(OLK_VALUE, OLS_GRAIN_SW, 0, 0, OLW_GRAIN_FILM_GRAIN_D, "grain", "Film Grain"),  // v3.55 OL56 (R5): the stock Noise Effect switch

@@ -15,8 +15,8 @@
 #define TPK_PROTOCOL 1
 #define TPK_MAX_KEYS 512                  // keys in one request (a whole project of sheets); more: the request is refused
 #define TPK_REQ_MAX_BYTES 65536           // request.ini larger than this: refused (unreadable)
-#define TPK_FRAME_BYTES (32u * 1048576u)  // REFINED_ANSWER 4: about 32 MB of level data a frame ...
-#define TPK_FRAME_US 1500u                // ... or 1.5 ms, whichever comes first; one key is never split
+#define TPK_FRAME_BYTES (32u * 1048576u)  // v3.70 (REFINED_ANSWER 4): the key-start rule TpkBudgetAllow (kept for its test only)
+#define TPK_FRAME_US 1500u                // v3.71.0 P2 PS371: a REAL cap: the steps of one frame stay within 1.5 ms (see section 11)
 #define TPK_BUSY_MS 2000u                 // REFINED_ANSWER 5: no final ack within 2 s -> status=pending, pending:busy
 #define TPK_MAXMB_DEF 256
 #define TPK_MAXMB_MIN 8
@@ -416,6 +416,103 @@ static unsigned __int64 TpkProbeScore(int excluded, unsigned fmt, unsigned w, un
         const unsigned __int64 key = tier == 3 ? area : (0x1000000ULL - area);  // 1 .. 2^24
         return (tier << 56) | (key << 32) | (unsigned __int64)madeSeq;
     }
+}
+
+// 11. v3.71.0 P2 PS371 (QUEUE "v3.71.0: the poke receiver splits a big key across frames"; Codex Sol R03 / I03). v3.70 copied one
+//     key whole in one frame (a 22 MB 4096 x 4096 DXT3 took 12.82 ms). Now a key is copied in STEPS over as many frame ends as it
+//     needs and the steps of one frame stay within TPK_FRAME_US. Decision (staging\v371\BUILD_NOTES_P2.md): row bands into the live
+//     texture, not stage + swap (TpSwap is not provably safe outside the reset window). A step = one band: whole rows (block rows
+//     for DXT) of one level, sized from the measured rate; the levels go from the smallest mip to level 0 (3/4 of the bytes, last).
+//     One key in flight: the next key starts only after the last band of this one; its job's ack follows the last band.
+#define TPK_BAND_FIRST (64u * 1024u)  // a band before any step was measured (64 KB at 50 MB/s = 1.3 ms: under the cap even then)
+#define TPK_BAND_MIN (16u * 1024u)    // a band at least this (one row is always taken: a 4096-wide DXT3 block row is 16 KB)
+#define TPK_BAND_MAX (512u * 1024u)
+#define TPK_BAND_US 400u              // a band is sized to take about this long at the measured rate
+#define TPK_STEP_US0 60u              // a step's fixed cost in the prediction (LockRect / UnlockRect, CopyRects)
+#define TPK_RATE_GUESS 50u            // bytes a microsecond assumed before anything was measured (pessimistic: 50 MB/s)
+#define TPK_SLOW_STEPS 2              // steps of one key above TPK_FRAME_US: the device's cost does not shrink with the band
+#define TPK_RESTART_MAX 3             // device resets during one key: restarted this often, then pending:size
+
+typedef struct { int level; unsigned row; } TpkCursor;               // the next band: its level (down to 0; -1 = done), first row
+typedef struct { int level; unsigned row, rows, bytes, whole; } TpkBand;  // rows [row, row + rows) of level; whole = all of it
+
+static void TpkBandStart(TpkCursor *c, unsigned levels) { c->level = (int)levels - 1, c->row = 0; }
+
+// The band size: rate = bytes a microsecond measured (0 = nothing yet), slow = this key's steps above the cap so far. Past
+// TPK_SLOW_STEPS a step costs more than the cap whatever its size (a backend that uploads a whole level at each unlock): whole levels
+// then (v3.70's cost a level, logged), so the key does not crawl over hundreds of over-cap frames.
+static unsigned TpkBandBytes(unsigned rate, int slow)
+{
+    unsigned __int64 b;
+    if (slow >= TPK_SLOW_STEPS) return 0xFFFFFFFFu;
+    if (!rate) return TPK_BAND_FIRST;
+    b = (unsigned __int64)rate * TPK_BAND_US;
+    return b < TPK_BAND_MIN ? TPK_BAND_MIN : b > TPK_BAND_MAX ? TPK_BAND_MAX : (unsigned)b;
+}
+
+// The next band of t from cursor c (at most bandMax bytes, whole rows, at least one row). 0 = the copy is complete.
+static int TpkBandNext(const TpDds *t, unsigned bandMax, TpkCursor *c, TpkBand *b)
+{
+    while (c->level >= 0) {
+        const int l = c->level;
+        const unsigned rows = l < TP_MAX_LEVELS ? t->rows[l] : 0, rb = l < TP_MAX_LEVELS ? t->rowBytes[l] : 0;
+        unsigned per, n;
+        if (!rows || !rb || c->row >= rows) {
+            --c->level, c->row = 0;
+            continue;
+        }
+        per = bandMax / rb;
+        if (!per) per = 1;
+        n = rows - c->row < per ? rows - c->row : per;
+        b->level = l, b->row = c->row, b->rows = n, b->bytes = n * rb, b->whole = c->row == 0 && n == rows;
+        c->row += n;
+        if (c->row >= rows) --c->level, c->row = 0;
+        return 1;
+    }
+    return 0;
+}
+
+// A band's rectangle in the level's pixels: x 0 .. *w, y *y0 .. *y1 (DXT: block rows x 4, the last clamped to the level's height,
+// as LockRect / CopyRects want for a compressed format). Used only when the band is not the whole level (then no rectangle).
+static void TpkBandRect(const TpDds *t, const TpkBand *b, unsigned *w, unsigned *y0, unsigned *y1)
+{
+    unsigned lw = t->w >> b->level, lh = t->h >> b->level;
+    const unsigned px = t->block ? 4u : 1u;
+    if (!lw) lw = 1;
+    if (!lh) lh = 1;
+    *w = lw, *y0 = b->row * px, *y1 = (b->row + b->rows) * px;
+    if (*y1 > lh) *y1 = lh;
+}
+
+// A step's predicted cost (us) at the measured rate (0: TPK_RATE_GUESS).
+static unsigned TpkStepUs(unsigned rate, unsigned bytes) { return TPK_STEP_US0 + bytes / (rate ? rate : TPK_RATE_GUESS); }
+
+// The rate after a step of bytes that took us: a slower measurement is taken at once, a faster one a quarter at a time.
+static unsigned TpkRateUpdate(unsigned rate, unsigned bytes, unsigned us)
+{
+    unsigned m;
+    if (bytes < 4096) return rate;  // too small to say anything
+    m = bytes / (us ? us : 1);
+    if (!m) m = 1;
+    if (!rate || m < rate) return m;
+    return (unsigned)(((unsigned __int64)rate * 3 + m) / 4);
+}
+
+// May one more step run in this frame? The first always (a band is sized to take TPK_BAND_US); the next only when the time used, the
+// next step's prediction and half of it again as a margin stay within TPK_FRAME_US.
+static int TpkStepAllow(int stepsThisFrame, unsigned usUsed, unsigned predictedUs)
+{
+    if (!stepsThisFrame) return 1;
+    return (unsigned __int64)usUsed + predictedUs + predictedUs / 2 <= TPK_FRAME_US;
+}
+
+// A device reset since the key (re)started (texpack.inc counts them): its live textures may be other objects now (a NULLed slot, a
+// MANAGED copy, a refill from the overlay), so the key starts again from its first instance; after TPK_RESTART_MAX restarts it
+// stops (pending:size: the next load shows the overlay / the source). 0 = go on, 1 = restart, 2 = give up.
+static int TpkResetRule(unsigned resetsAtStart, unsigned resetsNow, int *restarts)
+{
+    if (resetsAtStart == resetsNow) return 0;
+    return ++*restarts > TPK_RESTART_MAX ? 2 : 1;
 }
 
 #endif

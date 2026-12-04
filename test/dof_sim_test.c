@@ -1127,6 +1127,211 @@ static void TestHalf(void)
             }
 }
 
+// v3.71 DF371: the depth feather (QA 3 of v3.70.1: the hard line where the blur starts). D = 1 is v3.70.1 exactly (the same
+// z, no alpha test, the same codes and draws); for D 2 .. 8: the dither's sets nested, every sub-quad in order outwards with
+// no sub-zone crossing a neighbour's, centred on its slice (the sub-depths' mean = the slice's grid), the code monotone in
+// depth for every dither rank, outside the zones the old code at every rank, coverage about (j + 1) / D. Prints the draws
+// per GPU ladder level (budget_gpu_sim.h: 0 full, 1 half steps, 2 far side only in half steps, 3 off).
+static float FzAt(float w, float p22, float p32) { return w >= kF ? 0.0f : w <= kN ? 1.0f : p22 + p32 / w; }
+static void TestFeather(void)
+{
+    static const float kFoc[] = { 300.0f, 1000.0f, 1500.0f, 2202.0f, 2284.0f, 6000.0f, 20000.0f };
+    const float p22 = P22(), p32 = P32();
+    int s, f, v, sd, D, i, k, j, r;
+    {   // the dither: a permutation of 0..15; the sets nested; coverage about (j + 1) / D; the last sub-quad untested
+        unsigned seen = 0;
+        for (r = 0; r < 16; ++r) seen |= 1u << kDofBayer4[r];
+        CHECK(seen == 0xFFFFu, "the 4 x 4 Bayer matrix holds every rank once");
+        for (D = 1; D <= DOF_FEATHER_MAX; ++D)
+            for (j = 0; j < D; ++j) {
+                int cov = 0, nest = 1;
+                for (r = 0; r < 16; ++r) {
+                    cov += DofFeatherPass(r, j, D);
+                    if (j + 1 < D && DofFeatherPass(r, j, D) && !DofFeatherPass(r, j + 1, D)) nest = 0;
+                }
+                CHECK(nest, "D %d: sub-quad %d's pixels are inside sub-quad %d's", D, j, j + 1);
+                CHECK(fabs((double)cov - 16.0 * (j + 1) / D) < 1.0, "D %d: sub-quad %d covers %d of 16 (about %.1f)", D, j, cov, 16.0 * (j + 1) / D);
+                CHECK((DofFeatherRef(j, D) == 0) == (j == D - 1) && DofFeatherRef(j, D) < 256u, "D %d: only the last sub-quad untested", D);
+            }
+        CHECK(DofFeatherLadder(4, 0) == 4 && DofFeatherLadder(4, 1) == 2 && DofFeatherLadder(1, 1) == 1 && DofFeatherLadder(8, 0) == 8 &&
+              DofFeatherLadder(2, 1) == 2 && DofFeatherLadder(0, 0) == 1, "the ladder's half steps: at most 2 sub-quads a slice");
+        CHECK(DofFeatherClamp(0) == 1 && DofFeatherClamp(-5) == 1 && DofFeatherClamp(9) == 8 && DofFeatherClamp(4) == 4, "DofFeather clamped to 1 .. 8");
+    }
+    for (s = 0; s < DOFS_N; ++s)
+        for (f = 0; f < (int)(sizeof kFoc / sizeof kFoc[0]); ++f)
+            for (v = 0; v < 4; ++v) {  // the full plan, far only (a close player / ladder 2), half steps (ladder 1), both (ladder 2)
+                const float F = kFoc[f];
+                DofPlanT pl;
+                DofMakePlan(F, p22, p32, s, &pl);
+                if (v & 1) DofPlanFarOnly(&pl, s);
+                if (v & 2) DofPlanHalf(&pl, s);
+                for (D = 1; D <= DOF_FEATHER_MAX; ++D) {
+                    DofFeatherT ft;
+                    int sub = DofFeatherPlan(&pl, F, p22, p32, D, &ft), cnt = 0, comp1 = 0, comp2 = 0;
+                    for (sd = 0; sd < DOF_SIDES; ++sd)
+                        for (i = 0; i < pl.side[sd].n; ++i) cnt += ft.s[sd][i].m;
+                    CHECK(sub == cnt && ft.D == D, "the sub-quad count");
+                    CHECK(DofFrameDrawsF(&pl, &ft, s, 1, &comp1) == DofFrameDraws(&pl, s, 1, &comp2) - pl.n + sub && comp1 == comp2,
+                          "the draws: the slices replaced by their sub-quads, the composite the same");
+                    for (sd = 0; sd < DOF_SIDES; ++sd) {
+                        const DofSideT *a = &pl.side[sd];
+                        const DofFeatherSl *fs = ft.s[sd];
+                        const float o = sd == DOF_FAR ? 1.0f : -1.0f;
+                        int bad = 0, badMono = 0, badOut = 0, badCentre = 0, badZone = 0;
+                        float prevG = -1e9f, prevZ = sd == DOF_FAR ? 2.0f : -1.0f;
+                        if (!a->n) continue;
+                        if (D == 1) {  // v3.70.1 exactly
+                            for (i = 0; i < a->n; ++i)
+                                if (fs[i].m != 1 || fs[i].z[0] != a->s[i].z || fs[i].j[0] != 0 || DofFeatherRef(fs[i].j[0], 1) != 0u) ++bad;
+                            CHECK(!bad && DofFrameDrawsF(&pl, &ft, s, 1, NULL) == DofFrameDraws(&pl, s, 1, NULL),
+                                  "%s F %.0f v%d %s: D 1 = v3.70.1 (one quad a slice at its own z, untested; the same draws)", kDofStrName[s], F, v,
+                                  kDofSideName[sd]);
+                        }
+                        for (i = 0; i < a->n; ++i) {
+                            const float wdt = DofFeatherWidth(a, i);
+                            double mean = 0.0;
+                            for (k = 0; k < fs[i].m; ++k) {
+                                const float g = o * fs[i].g[k];  // outwards positive
+                                if (!(g > prevG)) ++badZone;  // in order outwards, across the slices too: no zone crosses a neighbour's
+                                if (sd == DOF_FAR ? !(fs[i].z[k] < prevZ) : !(fs[i].z[k] > prevZ)) ++badZone;
+                                if (D > 1 && !(fabsf(fs[i].g[k] - (float)a->s[i].g) < 0.5f * wdt)) ++badZone;  // within half the gap
+                                if (k && fs[i].j[k] <= fs[i].j[k - 1]) ++badZone;
+                                prevG = g, prevZ = fs[i].z[k];
+                                mean += fs[i].g[k];
+                            }
+                            if (D > 1 && fs[i].m == D && fabs(mean / D - a->s[i].g) > 1e-4) ++badCentre;
+                        }
+                        CHECK(!badZone, "%s F %.0f v%d D %d %s: the sub-quads in order outwards, none reaching a neighbour's zone (%d)",
+                              kDofStrName[s], F, v, D, kDofSideName[sd], badZone);
+                        CHECK(!badCentre, "%s F %.0f v%d D %d %s: centred on the old slice (%d)", kDofStrName[s], F, v, D, kDofSideName[sd], badCentre);
+                        {   // along the depth, outwards from the focus: each rank's code never falls; outside the zones, the old code
+                            const float g0 = (float)a->s[0].g - o * 6.0f, g1 = (float)a->s[a->n - 1].g + o * 6.0f;
+                            int prev[16], q;
+                            for (r = 0; r < 16; ++r) prev[r] = 0;
+                            for (q = 0; q <= 4000; ++q) {
+                                const float g = g0 + (g1 - g0) * (float)q / 4000.0f;
+                                const float zs = FzAt(DofGridWf(F, g, sd), p22, p32);
+                                const int old = DofEmulateCode(a, sd, zs);
+                                int inZone = 0, cnt16 = 0;
+                                for (i = 0; i < a->n; ++i)
+                                    if (fabsf(g - (float)a->s[i].g) <= 0.5f * DofFeatherWidth(a, i) + 0.01f) inZone = 1;
+                                for (r = 0; r < 16; ++r) {
+                                    const int c = DofEmulateFeather(a, fs, D, sd, zs, r);
+                                    if (c < prev[r]) ++badMono;
+                                    if ((D == 1 || !inZone) && c != old) ++badOut;
+                                    cnt16 += c >= old;
+                                    prev[r] = c;
+                                }
+                                (void)cnt16;
+                            }
+                        }
+                        CHECK(!badMono, "%s F %.0f v%d D %d %s: every dither rank's code rises with the depth (%d)", kDofStrName[s], F, v, D,
+                              kDofSideName[sd], badMono);
+                        CHECK(!badOut, "%s F %.0f v%d D %d %s: outside the feather zones (and at D 1 everywhere) the old code (%d)",
+                              kDofStrName[s], F, v, D, kDofSideName[sd], badOut);
+                    }
+                }
+            }
+    {   // the first far step of the tester's frame (Wall Boss room, F 2284, High): the code fades in over its zone
+        DofPlanT pl;
+        DofFeatherT ft;
+        const float F = 2284.0f;
+        const DofSideT *a = &pl.side[DOF_FAR];
+        float g, wdt;
+        int lastCov = -1, steps = 0, mono = 1;
+        DofMakePlan(F, p22, p32, DOFS_HIGH, &pl);
+        DofFeatherPlan(&pl, F, p22, p32, DOF_FEATHER_DEF, &ft);
+        wdt = DofFeatherWidth(a, 0);
+        for (g = (float)a->s[0].g - wdt; g <= (float)a->s[0].g + wdt; g += 0.01f) {
+            const float zs = FzAt(DofGridWf(F, g, DOF_FAR), p22, p32);
+            int cov = 0;
+            for (r = 0; r < 16; ++r) cov += DofEmulateFeather(a, ft.s[DOF_FAR], DOF_FEATHER_DEF, DOF_FAR, zs, r) >= a->s[0].code;
+            if (cov < lastCov) mono = 0;
+            if (cov != lastCov) ++steps;
+            lastCov = cov;
+        }
+        CHECK(mono && steps == DOF_FEATHER_DEF + 1 && lastCov == 16,
+              "Wall Boss (F 2284, High): the first far step fades in over %d coverage steps (0 .. 16 of 16) across %.1f grid steps (%d)",
+              DOF_FEATHER_DEF, wdt, steps);
+        printf("  depth feather (Wall Boss F 2284, High, D %d): the first far step from %.0f to %.0f (v3.70.1: one line at %.0f)\n",
+               DOF_FEATHER_DEF, DofGridWf(F, ft.s[DOF_FAR][0].g[0], DOF_FAR), DofGridWf(F, ft.s[DOF_FAR][0].g[ft.s[DOF_FAR][0].m - 1], DOF_FAR),
+               a->s[0].w);
+    }
+    for (s = 0; s < DOFS_N; ++s)  // the draws per GPU ladder level (level 3: none), D 1 (v3.70.1) and the default
+        for (f = 1; f <= 4; f += 3) {
+            const float F = kFoc[f];
+            int lv, n1[3], n4[3];
+            for (lv = 0; lv < 3; ++lv) {
+                DofPlanT pl;
+                DofFeatherT ft;
+                DofMakePlan(F, p22, p32, s, &pl);
+                if (lv == 2) DofPlanFarOnly(&pl, s);
+                if (lv >= 1) DofPlanHalf(&pl, s);
+                DofFeatherPlan(&pl, F, p22, p32, 1, &ft);
+                n1[lv] = DofFrameDrawsF(&pl, &ft, s, 1, NULL);
+                DofFeatherPlan(&pl, F, p22, p32, DofFeatherLadder(DOF_FEATHER_DEF, lv >= 1), &ft);  // as dof.inc DofDrawFrame
+                n4[lv] = DofFrameDrawsF(&pl, &ft, s, 1, NULL);
+                if (lv >= 1) CHECK(n4[lv] < n4[lv - 1] && n4[lv] * 5 <= n1[0] * 6, "%s F %.0f: ladder level %d saves draws (%d < %d) and stays within 20 %% of "
+                                   "v3.70.1's level 0 (%d)", kDofStrName[s], F, lv, n4[lv], n4[lv - 1], n1[0]);
+                CHECK(n4[lv] >= n1[lv] && n4[lv] <= n1[lv] + (DOF_FEATHER_DEF - 1) * pl.n, "the feather adds at most D - 1 draws a slice");
+            }
+            printf("  GPU ladder draws %s F %.0f (v3.70.1 -> v3.71 D %d, levels 1-2 D %d): level 0 %d -> %d, level 1 %d -> %d, level 2 %d -> %d, "
+                   "level 3 0\n", kDofStrName[s], F, DOF_FEATHER_DEF, DOF_FEATHER_LADDER, n1[0], n4[0], n1[1], n4[1], n1[2], n4[2]);
+        }
+}
+// v3.71 DF371: In Play / In Cutscenes: the migration, the legacy keys kept in step, the gate per phase, the preview's row
+static void TestRows(void)
+{
+    int m, s, p, c, g, ph, rd, rm, mode, str, ok;
+    CHECK(DofParseRow("Off") == 0 && DofParseRow("low") == 1 && DofParseRow("MEDIUM") == 2 && DofParseRow("High") == 3 &&
+          DofParseRow("Ultra") == 4 && DofParseRow("0") == 0 && DofParseRow("4") == 4, "the row words");
+    CHECK(DofParseRow("") == -1 && DofParseRow(NULL) == -1 && DofParseRow("5") == -1 && DofParseRow("Always") == -1 &&
+          DofParseRow("Cut-scenes") == -1 && DofParseRow("12") == -1, "not row values");
+    for (m = 0; m < DOF_MODE_N; ++m)
+        for (s = 0; s < DOFS_N; ++s) {
+            DofRowsMigrate(m, s, &p, &c);
+            CHECK(m == DOF_OFF ? p == 0 && c == 0 : m == DOF_CUT ? p == 0 && c == s + 1 : p == s + 1 && c == s + 1,
+                  "migration: DepthOfField %s + %s -> In Play %s, In Cutscenes %s", kDofModeName[m], kDofStrName[s], kDofRowName[p], kDofRowName[c]);
+            DofRowsLegacy(p, c, s, &mode, &str);
+            CHECK(mode == m && str == s, "migration: the old keys read back unchanged (%s %s -> %s %s)", kDofModeName[m], kDofStrName[s],
+                  kDofModeName[mode], kDofStrName[str]);
+            ok = 1;  // the same frames drawn, at the same strength, as v3.70.1's setting
+            for (g = 0; g < 2; ++g)
+                for (ph = 0; ph < 4; ++ph)
+                    for (rd = 0; rd < 2; ++rd)
+                        for (rm = 0; rm < 2; ++rm) {
+                            const int a = DofGate(m, g, ph, rd, rm), b = DofGateRows(p, c, g, ph, rd, rm);
+                            if (a != b || (b == DOFG_ON && DofPhaseStr(p, c, ph) != s)) ok = 0;
+                        }
+            CHECK(ok, "migration: %s %s gates and draws as before", kDofModeName[m], kDofStrName[s]);
+        }
+    DofRowsMigrate(DOF_ALWAYS, -3, &p, &c);
+    CHECK(p == DOFS_MEDIUM + 1 && c == DOFS_MEDIUM + 1, "migration: a bad strength reads as Medium");
+    for (p = 0; p < DOF_ROW_N; ++p)  // the old keys kept in step
+        for (c = 0; c < DOF_ROW_N; ++c)
+            for (s = 0; s < DOFS_N; ++s) {
+                DofRowsLegacy(p, c, s, &mode, &str);
+                CHECK(mode == (p ? DOF_ALWAYS : c ? DOF_CUT : DOF_OFF) && str == (p ? p - 1 : c ? c - 1 : s),
+                      "legacy: In Play %s, In Cutscenes %s -> %s %s", kDofRowName[p], kDofRowName[c], kDofModeName[mode], kDofStrName[str]);
+                for (ph = 0; ph < 2; ++ph) {
+                    const int want = ph == 1 ? c : p, gate = DofGateRows(p, c, 1, ph, 1, 0);
+                    CHECK(gate == (!p && !c ? DOFG_OFF : want ? DOFG_ON : DOFG_GAMEPLAY), "gate: In Play %s, In Cutscenes %s, phase %d -> %d",
+                          kDofRowName[p], kDofRowName[c], ph, gate);
+                    CHECK(!want || DofPhaseStr(p, c, ph) == want - 1, "the strength of the phase's own row");
+                    CHECK(DofPhaseStr(p, c, ph) >= 0 && DofPhaseStr(p, c, ph) < DOFS_N, "always a strength (the pause's copy)");
+                }
+                CHECK(DofGateRows(p, c, 1, 2, 1, 0) == (!p && !c ? DOFG_OFF : DOFG_PHASE), "paused");
+                CHECK(DofGateRows(p, c, 1, 0, 1, 1) == (!p && !c ? DOFG_OFF : !p ? DOFG_GAMEPLAY : DOFG_FP), "Room 302's play");
+                CHECK(DofGateRows(p, c, 1, 0, 0, 0) == (!p && !c ? DOFG_OFF : !p ? DOFG_GAMEPLAY : DOFG_VIEW), "a view of another place");
+                CHECK(DofPrevRow(p, c, 1, 1, 0) == c && DofPrevRow(p, c, 1, 0, 0) == p && DofPrevRow(p, c, 0, 1, 0) == p &&
+                      DofPrevRow(p, c, 0, -1, 1) == p && DofPrevRow(p, c, 1, 0, 1) == (p ? p : c),
+                      "the preview: the row under the cursor on Effects > Depth of Field, else In Play (DofCutDemo: In Cutscenes when In Play is Off)");
+            }
+    CHECK(DofGateRows(5, 0, 1, 0, 1, 0) == DOFG_OFF && DofGateRows(0, -1, 1, 1, 1, 0) == DOFG_OFF && DofPrevRow(9, 2, 1, 1, 0) == 0,
+          "out of range: Off");
+    CHECK(!strcmp(kDofRowName[0], "Off") && !strcmp(kDofRowName[DOF_ROW_N - 1], kDofStrName[DOFS_N - 1]), "the row words are the strengths' + Off");
+}
+
 int main(void)
 {
     TestParse();
@@ -1152,6 +1357,8 @@ int main(void)
     TestFormats();    // v3.61 DF361
     TestDeep();       // v3.70.1 DF3701
     TestHalf();       // v3.70.1 DF3701
+    TestFeather();    // v3.71 DF371
+    TestRows();       // v3.71 DF371
     g_dofDeep = 0;    // v3.70.1 DF3701: the plan, band and close tests again with DofDeepFocus=0 (v3.70's rule)
     TestPlan();
     TestBand();

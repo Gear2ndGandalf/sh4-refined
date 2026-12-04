@@ -187,10 +187,10 @@ enum { LKD_NSTR, LKD_NTYPE, LKD_NCOL, LKD_DOFSTR, LKD_ECHON, LKD_WIDTH, LKD_SHED
 typedef char LkDepsFit[LKD_N <= LK_DN ? 1 : -1];  // one LK_D0 text each  // v3.58 PV358: LK_DN
 typedef int(__cdecl *LkInFn)(BYTE *, int);
 typedef int(__cdecl *LkDescFn)(void);
-static const LkInFn kLkOwnIn[LKD_N] = { FxIn0, FxIn1, FxIn2, DofStrIn, GpInEchoN, SndWidthIn, ShEdgeIn, ShDarkIn, PvFsIn };  // v3.58 PV358: + PvFsIn
+static const LkInFn kLkOwnIn[LKD_N] = { FxIn0, FxIn1, FxIn2, DofCutIn /* v3.71 DF371: In Cutscenes, never grey (LKR_DOF always on) */, GpInEchoN, SndWidthIn, ShEdgeIn, ShDarkIn, PvFsIn };  // v3.58 PV358: + PvFsIn
 static const int kLkRule[LKD_N] = { LKR_GRAIN, LKR_GRAIN, LKR_GRAIN, LKR_DOF, LKR_ECHO, LKR_WIDTH, LKR_SHADOW, LKR_SHADOW, LKR_FILTER };
 static const char *const kLkRowName[LKD_N] = { OLW_L_GRAIN_STRENGTH, OLW_GRAIN_GRAIN_TYPE_L, OLW_GRAIN_GRAIN_COLOUR_L,
-                                               OLW_L_BLUR_STRENGTH /* v3.58 PV358 */, OLW_POWERS_ECHO_COUNT_L, OLW_SOUND_STEREO_WIDTH_L,
+                                               OLW_DOF_IN_CUTSCENES_L /* v3.58 PV358; v3.71 DF371: was Blur Strength */, OLW_POWERS_ECHO_COUNT_L, OLW_SOUND_STEREO_WIDTH_L,
                                                OLW_SHADOWS_EDGE_L, OLW_SHADOWS_DARKNESS_L, OLW_EFFECTS_FILTER_STRENGTH_L };  // v3.53 MERGE: w2 OL1's labels (the log)  // v3.58 PV358: + Filter Strength
 static DWORD g_lkOwnDesc[LKD_N];  // each row's own description getter (from its record)
 static LONG g_lkInertQ[LKD_N];
@@ -199,7 +199,7 @@ static int LkRuleOn(int rule)  // 1 = the switch the rule names is on (the row i
 {
     switch (rule) {
     case LKR_GRAIN: return *(volatile BYTE *)0x1091AE4 != 0;  // cfg+0x14 Noise Effect (0 Off; FxPreviewNoise)
-    case LKR_DOF: return g_dofMode != DOF_OFF;
+    case LKR_DOF: return 1;  // v3.71 DF371: In Cutscenes is its own switch (was: Strength needs Depth of Field on)
     case LKR_ECHO: return g_gp[GP_ECHO] != 0;
     case LKR_WIDTH: return SndModeNow() != SND_MODE_MONO;  // Stereo, Headphones, Surround (DEPS)
     case LKR_SHADOW: return *(volatile BYTE *)0x1091AE9 != 0;  // cfg+0x19 Realtime Shadow (0 Off; stock input 0x524F20 toggles it)

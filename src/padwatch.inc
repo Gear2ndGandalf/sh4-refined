@@ -38,6 +38,7 @@
 // decision made again). The worker's object is never released (the process exit ends the thread; no DirectInput call
 // under the loader lock).
 #include "padwatch_sim.h"
+#include "goginput_sim.h"  // v3.71 P3: GOG controller layer diagnostic (PwGogDiag)
 
 #define PW_VT(o, i) ((*(void ***)(o))[i])
 typedef struct {  // DIDEVICEINSTANCEA (0x244 bytes)
@@ -406,12 +407,122 @@ static int PwWorkerOk(BYTE *in)
     return st != 2;
 }
 
+// v3.71 P3 (the Xbox Series X report, QUEUE): once per session, on its own short-lived thread (never the frame path, never
+// fatal: every read is optional, a failure only shortens the log line), log the dinput8.dll the game loaded (path, size, md5,
+// file version) and whether goginput.ini has a section for each open game pad's VID / PID; when the dll is not GOG's current
+// build or a pad has no section, say what to do. Read-only file access; the pure rules are goginput_sim.h.
+static LONG g_pwGogStarted;
+static DWORD WINAPI PwGogDiag(void *unused)
+{
+    char path[MAX_PATH] = "", md5[33] = "", ver[64] = "unknown", ini[MAX_PATH], *text = NULL;
+    DWORD size = 0, got = 0;
+    int dllRead = 0, dllCur = 0, iniRead = 0, padKnown = 0, padOk = 1, nPads = 0;
+    (void)unused;
+    __try {
+        const HMODULE m = GetModuleHandleA("dinput8.dll");
+        HANDLE h;
+        if (!m || !GetModuleFileNameA(m, path, sizeof path) || strlen(path) >= sizeof path - 1) sprintf_s(path, sizeof path, "%sdinput8.dll", g_dir);
+        h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h != INVALID_HANDLE_VALUE) {
+            static BYTE buf[1 << 16];
+            GgMd5 st;
+            DWORD n, total = 0;
+            GgMd5Init(&st);
+            while (total < (16u << 20) && ReadFile(h, buf, sizeof buf, &n, NULL) && n) GgMd5Add(&st, buf, n), total += n;
+            CloseHandle(h);
+            size = total;
+            GgMd5Hex(&st, md5);
+            dllRead = 1;
+            dllCur = GgDinputCurrent(size, md5);
+        }
+        if (dllRead) {  // the file version (version.dll, loaded here only: not on a frame, not under any lock of ours)
+            const HMODULE v = LoadLibraryA("version.dll");
+            typedef DWORD(WINAPI * Sz_t)(LPCSTR, LPDWORD);
+            typedef BOOL(WINAPI * Gi_t)(LPCSTR, DWORD, DWORD, LPVOID);
+            typedef BOOL(WINAPI * Q_t)(LPCVOID, LPCSTR, LPVOID *, PUINT);
+            const Sz_t fs = v ? (Sz_t)GetProcAddress(v, "GetFileVersionInfoSizeA") : NULL;
+            const Gi_t fg = v ? (Gi_t)GetProcAddress(v, "GetFileVersionInfoA") : NULL;
+            const Q_t fq = v ? (Q_t)GetProcAddress(v, "VerQueryValueA") : NULL;
+            if (fs && fg && fq) {
+                DWORD z = 0;
+                const DWORD n = fs(path, &z);
+                if (n && n < (1u << 20)) {
+                    void *blk = HeapAlloc(GetProcessHeap(), 0, n);
+                    VS_FIXEDFILEINFO *ffi = NULL;
+                    UINT fl = 0;
+                    if (blk && fg(path, 0, n, blk) && fq(blk, "\\", (LPVOID *)&ffi, &fl) && ffi && fl >= sizeof *ffi)
+                        sprintf_s(ver, sizeof ver, "%u.%u.%u.%u", HIWORD(ffi->dwFileVersionMS), LOWORD(ffi->dwFileVersionMS),
+                                  HIWORD(ffi->dwFileVersionLS), LOWORD(ffi->dwFileVersionLS));
+                    if (blk) HeapFree(GetProcessHeap(), 0, blk);
+                }
+            }
+        }
+        sprintf_s(ini, sizeof ini, "%sgoginput.ini", g_dir);
+        h = CreateFileA(ini, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h != INVALID_HANDLE_VALUE) {
+            const DWORD sz = GetFileSize(h, NULL);
+            if (sz != INVALID_FILE_SIZE && sz <= (1u << 20)) {
+                text = (char *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sz + 1);
+                if (text && ReadFile(h, text, sz, &got, NULL)) iniRead = 1, text[got] = 0;
+            }
+            CloseHandle(h);
+        }
+        Log("controller layer: dinput8.dll %s: %lu bytes, md5 %s, version %s%s", path, size, dllRead ? md5 : "unreadable", ver,
+            !dllRead ? "" : dllCur ? " (GOG's current one)" : " (NOT GOG's current build: 608,256 bytes, md5 47f41841...)");
+        {   // each game pad in Raw Input (usage page 1, usage 4 / 5): VID / PID and its goginput.ini section
+            UINT n = 0, i;
+            RAWINPUTDEVICELIST *list = NULL;
+            if (GetRawInputDeviceList(NULL, &n, sizeof(RAWINPUTDEVICELIST)) == 0 && n && n <= 256)
+                list = (RAWINPUTDEVICELIST *)HeapAlloc(GetProcessHeap(), 0, n * sizeof *list);
+            if (list) {
+                n = GetRawInputDeviceList(list, &n, sizeof(RAWINPUTDEVICELIST));
+                for (i = 0; i < n && n != (UINT)-1 && nPads < 8; ++i) {
+                    RID_DEVICE_INFO di;
+                    UINT sz = sizeof di, nsz;
+                    char name[256];
+                    int has, xin;
+                    if (list[i].dwType != RIM_TYPEHID) continue;
+                    memset(&di, 0, sizeof di);
+                    di.cbSize = sizeof di;
+                    if (GetRawInputDeviceInfoA(list[i].hDevice, RIDI_DEVICEINFO, &di, &sz) == (UINT)-1) continue;
+                    if (di.hid.usUsagePage != 1 || (di.hid.usUsage != 4 && di.hid.usUsage != 5)) continue;
+                    name[0] = 0;
+                    nsz = sizeof name;
+                    if (GetRawInputDeviceInfoA(list[i].hDevice, RIDI_DEVICENAME, name, &nsz) == (UINT)-1) name[0] = 0;
+                    name[sizeof name - 1] = 0;
+                    xin = strstr(name, "IG_") != NULL || strstr(name, "ig_") != NULL;
+                    has = iniRead && GgHasPadSection(text, di.hid.dwVendorId, di.hid.dwProductId);
+                    ++nPads;
+                    if (!xin) padKnown = 1, padOk = padOk && has;  // an XInput device is read through XInput, no section needed
+                    Log("controller layer: pad VID %04lX PID %04lX%s: goginput.ini section %s", di.hid.dwVendorId, di.hid.dwProductId,
+                        xin ? " (XInput device)" : "", !iniRead ? "unknown (goginput.ini not readable)" : has ? "found" : "NOT found");
+                }
+                HeapFree(GetProcessHeap(), 0, list);
+            }
+            if (!nPads) Log("controller layer: no game pad in the Raw Input list at the start (goginput.ini %s)", iniRead ? "read" : "not readable");
+        }
+        if (GgNeedsRepair(dllRead, dllCur, padKnown, iniRead, padOk)) Log("controller layer: %s", GG_REPAIR_LINE);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        Log("controller layer: the diagnostic faulted (%08lX): skipped", GetExceptionCode());
+    }
+    if (text) HeapFree(GetProcessHeap(), 0, text);
+    return 0;
+}
+static void PwGogDiagStart(void)  // the game thread, once: only creates the thread
+{
+    HANDLE t;
+    if (InterlockedExchange(&g_pwGogStarted, 1)) return;
+    t = CreateThread(NULL, 128 * 1024, PwGogDiag, NULL, 0, NULL);
+    if (t) CloseHandle(t);
+    else Log("controller layer: the diagnostic thread could not start (%lu): skipped", GetLastError());
+}
 // Every game poll (OmniSticks): the Raw Input pad list every 0.5 s (or at a WM_DEVICECHANGE hint), DirectInput's list at
 // the scheduled tries after a change.
 static void PwGameTick(void)
 {
     BYTE *in;
     DWORD now;
+    if (g_pwReady) PwGogDiagStart();  // v3.71 P3: once, a thread, whatever PadHotPlug says
     if (!g_pwReady || !g_pwMode || g_pwFault) return;
     in = *(BYTE *volatile *)0x6E8EA4;
     if (!in || !*(void **)in || !*(void **)(in + 4)) return;  // the input object is not made yet (no keyboard yet)

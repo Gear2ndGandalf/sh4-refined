@@ -358,6 +358,282 @@ static void TestFixtures(const char *dir)
     }
 }
 
+// ---------------------------------------------------------------- v3.71.0 P2 PS371: the per-frame split (poke_sim.h section 11)
+static TpDds SplitDds(unsigned w, unsigned h, unsigned fmt, unsigned levels)
+{
+    TpDds t;
+    unsigned l, off = 128;
+    memset(&t, 0, sizeof t);
+    t.w = w, t.h = h, t.fmt = fmt, t.levels = levels;
+    t.block = fmt == TP_FMT_DXT1 ? 8 : (fmt == TP_FMT_DXT3 || fmt == TP_FMT_DXT5) ? 16 : 0;
+    for (l = 0; l < levels; ++l) {
+        t.rowBytes[l] = t.block ? ((w + 3) / 4) * t.block : w * 4;
+        t.rows[l] = t.block ? (h + 3) / 4 : h;
+        t.size[l] = t.rowBytes[l] * t.rows[l];
+        t.off[l] = off;
+        off += t.size[l];
+        w = w > 1 ? w / 2 : 1;
+        h = h > 1 ? h / 2 : 1;
+    }
+    return t;
+}
+static unsigned DdsBytes(const TpDds *t)
+{
+    unsigned l, b = 0;
+    for (l = 0; l < t->levels; ++l) b += t->size[l];
+    return b;
+}
+
+static void TestBands(void)
+{
+    const TpDds t = SplitDds(4096, 4096, TP_FMT_DXT3, 13);
+    const unsigned bandMaxes[4] = { TPK_BAND_FIRST, TPK_BAND_MIN, TPK_BAND_MAX, 0xFFFFFFFFu };
+    int m;
+    CHECK(DdsBytes(&t) > 22000000u && DdsBytes(&t) < 23000000u);  // the 22 MB probe of TS Session 9's first live run
+    for (m = 0; m < 4; ++m) {
+        TpkCursor c;
+        TpkBand b;
+        int lastLevel = 99, order = 1, cover = 1, sizeOk = 1, n = 0;
+        unsigned total = 0, rowNext = 0;
+        TpkBandStart(&c, t.levels);
+        while (TpkBandNext(&t, bandMaxes[m], &c, &b)) {
+            ++n;
+            if (b.level != lastLevel) {  // a new level: the previous one complete, this one smaller-numbered (bigger) than it
+                if (lastLevel != 99 && (b.level != lastLevel - 1 || rowNext != t.rows[lastLevel])) order = 0;
+                lastLevel = b.level, rowNext = 0;
+            }
+            if (b.row != rowNext) cover = 0;  // contiguous, no row twice, none skipped
+            rowNext += b.rows;
+            if (b.bytes != b.rows * t.rowBytes[b.level] || (b.rows > 1 && b.bytes > bandMaxes[m])) sizeOk = 0;
+            if (b.whole != (b.row == 0 && b.rows == t.rows[b.level])) sizeOk = 0;
+            total += b.bytes;
+        }
+        CHECK(order && cover && sizeOk);
+        CHECK(lastLevel == 0 && rowNext == t.rows[0]);  // level 0 last, complete
+        CHECK(total == DdsBytes(&t));
+        CHECK(c.level == -1 && !TpkBandNext(&t, bandMaxes[m], &c, &b));
+        if (m == 3) CHECK(n == 13);  // whole levels: one step a level
+        if (m == 2) CHECK(n == 32 + 8 + 2 + 1 + 9);  // level 0: 16 MB / 512 KB = 32, level 1: 8, level 2: 2, level 3: 1, the 9 small ones
+    }
+    {  // the rectangle of a band: block rows x 4, clamped to a level's height
+        TpkBand b;
+        unsigned w, y0, y1;
+        const TpDds a = SplitDds(256, 6, TP_FMT_A8R8G8B8, 1), d = SplitDds(64, 10, TP_FMT_DXT1, 1);
+        b.level = 0, b.row = 2, b.rows = 3, b.bytes = 0, b.whole = 0;
+        TpkBandRect(&a, &b, &w, &y0, &y1);
+        CHECK(w == 256 && y0 == 2 && y1 == 5);
+        b.row = 2, b.rows = 1;  // DXT1 64 x 10: 3 block rows, the last one 2 px high
+        TpkBandRect(&d, &b, &w, &y0, &y1);
+        CHECK(w == 64 && y0 == 8 && y1 == 10);
+    }
+    // band sizes from the rate; whole levels after TPK_SLOW_STEPS over-cap steps
+    CHECK(TpkBandBytes(0, 0) == TPK_BAND_FIRST);
+    CHECK(TpkBandBytes(10, 0) == TPK_BAND_MIN && TpkBandBytes(100000, 0) == TPK_BAND_MAX && TpkBandBytes(1000, 1) == 400000u);
+    CHECK(TpkBandBytes(1000, TPK_SLOW_STEPS) == 0xFFFFFFFFu);
+    CHECK(TpkRateUpdate(0, 400000, 400) == 1000 && TpkRateUpdate(1000, 100000, 1000) == 100);  // slower: at once
+    CHECK(TpkRateUpdate(1000, 200000, 100) == 1250);  // faster: a quarter at a time
+    CHECK(TpkRateUpdate(777, 100, 1) == 777);  // too small to say
+    CHECK(TpkStepAllow(0, 99999, 99999));  // the first step of a frame always
+    CHECK(TpkStepAllow(1, 900, 400) && !TpkStepAllow(1, 901, 400) && TpkStepAllow(3, 1500, 0) && !TpkStepAllow(3, 1501, 0));
+    {
+        int r = 0;
+        CHECK(TpkResetRule(5, 5, &r) == 0 && r == 0);
+        CHECK(TpkResetRule(5, 6, &r) == 1 && TpkResetRule(5, 7, &r) == 1 && TpkResetRule(5, 8, &r) == 1 && r == 3);
+        CHECK(TpkResetRule(5, 9, &r) == 2);
+    }
+}
+
+// The model of poke.inc's frame end (TpkFrameEnd + TpkFlStep): the same rules in the same order, over a simulated machine whose
+// step costs `fix` us + bytes / `rate` bytes a us, times a jitter of up to +jit percent. A queue of jobs, each with keys; one key in
+// flight; a DEFAULT key holds a staging copy against the cap while its bands run; resets at given frames.
+typedef struct { int job, act, id; TpDds t; int def, res, frames, restarts; } SimKey;  // act 1 poke, 2 revert
+typedef struct { int key, level; unsigned row; int frame; } SimOp;
+static SimOp g_ops[20000];
+static int g_opN;
+static unsigned g_worstFrame, g_simHeld, g_simHeldHigh, g_simCap, g_jobDoneFrame[8];
+static unsigned SimCost(unsigned bytes, unsigned fix, unsigned rate, unsigned jit, unsigned *seed)
+{
+    *seed = *seed * 1103515245u + 12345u;
+    return (unsigned)((fix + bytes / rate) * (100u + (*seed >> 16) % (jit + 1)) / 100u);
+}
+// returns the frames run; resetAt[] = frames before whose frame end a device reset happens (0-terminated)
+static int SimRun(SimKey *keys, int nKeys, unsigned fix, unsigned rate, unsigned jit, const int *resetAt, unsigned slowFixed)
+{
+    unsigned rateM[2] = { 0, 0 }, seed = 7, resets = 0;
+    int ki = 0, frame = 0, on = 0, started = 0, slow = 0, inst = 0, restarts = 0, lastFrame = -1, ri = 0, j;
+    unsigned resetsAt = 0, stg = 0;
+    TpkCursor cur;
+    g_opN = 0, g_worstFrame = 0, g_simHeld = 0, g_simHeldHigh = 0;
+    for (j = 0; j < 8; ++j) g_jobDoneFrame[j] = 0;
+    while (ki < nKeys && frame < 100000) {
+        unsigned us = 0;
+        int steps = 0;
+        ++frame;
+        if (resetAt && resetAt[ri] && resetAt[ri] == frame) ++resets, ++ri;
+        for (;;) {
+            SimKey *k;
+            unsigned pred, cost, bytes = 0;
+            TpkBand b;
+            if (ki >= nKeys) break;
+            k = &keys[ki];
+            if (!on) on = 1, started = 0, slow = 0, inst = 0, restarts = 0;
+            // TpkFlPredict
+            if (started && inst == 1) {
+                TpkCursor c = cur;
+                pred = TpkBandNext(&k->t, TpkBandBytes(rateM[k->def], slow), &c, &b) ? TpkStepUs(rateM[k->def], b.bytes) : TPK_STEP_US0;
+            } else if (started && inst == 0)
+                pred = TpkStepUs(rateM[1], 65536);
+            else
+                pred = TPK_STEP_US0;
+            if (!TpkStepAllow(steps, us, pred)) break;
+            // TpkFlStep
+            if (!started) {
+                started = 1, resetsAt = resets, cost = 5;
+            } else {
+                const int rr = TpkResetRule(resetsAt, resets, &restarts);
+                if (rr == 1) {
+                    resetsAt = resets, inst = 0, k->restarts = restarts;
+                    if (stg) g_simHeld -= stg, stg = 0;
+                    cost = 5;
+                } else if (rr == 2) {
+                    if (stg) g_simHeld -= stg, stg = 0;
+                    k->res = TPK_R_PEND_SIZE, cost = 1;
+                    goto complete;
+                } else if (inst == 0) {  // the instance's turn
+                    cost = 20;
+                    if (k->def) {
+                        unsigned __int64 h = g_simHeld;
+                        stg = DdsBytes(&k->t);
+                        if (!TpkHeldReserve(&h, stg, g_simCap / 1048576u)) {
+                            stg = 0, k->res = TPK_R_PEND_SIZE, inst = 2;  // no room: not copied
+                            goto stepped;
+                        }
+                        g_simHeld = (unsigned)h;
+                        if (g_simHeld > g_simHeldHigh) g_simHeldHigh = g_simHeld;
+                    }
+                    TpkBandStart(&cur, k->t.levels), inst = 1;
+                } else if (inst == 1) {
+                    if (!TpkBandNext(&k->t, TpkBandBytes(rateM[k->def], slow), &cur, &b)) {
+                        if (stg) g_simHeld -= stg, stg = 0;
+                        k->res = TPK_R_APPLIED, inst = 2, cost = 1;
+                    } else {
+                        bytes = b.bytes;
+                        cost = slowFixed ? slowFixed : SimCost(b.bytes, fix, rate, jit, &seed);
+                        if (g_opN < 20000) g_ops[g_opN].key = k->id, g_ops[g_opN].level = b.level, g_ops[g_opN].row = b.row, g_ops[g_opN++].frame = frame;
+                    }
+                } else {
+                complete:
+                    cost = cost ? cost : 1;
+                    on = 0;
+                    if (lastFrame != frame) ++k->frames;
+                    if (ki + 1 >= nKeys || keys[ki + 1].job != k->job) g_jobDoneFrame[k->job] = (unsigned)frame;  // the job's ack
+                    ++ki, lastFrame = -1;
+                    us += cost, ++steps;
+                    continue;
+                }
+            }
+        stepped:
+            us += cost, ++steps;
+            if (lastFrame != frame) ++k->frames, lastFrame = frame;
+            if (bytes) {
+                rateM[k->def] = TpkRateUpdate(rateM[k->def], bytes, cost);
+                if (cost > TPK_FRAME_US) ++slow;
+            }
+        }
+        if (us > g_worstFrame) g_worstFrame = us;
+    }
+    return frame;
+}
+
+static void TestSplitModel(void)
+{
+    const TpDds big = SplitDds(4096, 4096, TP_FMT_DXT3, 13), small = SplitDds(512, 512, TP_FMT_DXT1, 10);
+    const unsigned rates[5] = { 60, 200, 1000, 1800, 5000 };  // bytes / us: 60 MB/s .. 5 GB/s (v3.70's 12.82 ms for 22 MB = 1800)
+    int r, d;
+    g_simCap = 256u * 1048576u;
+    for (d = 0; d < 2; ++d)
+        for (r = 0; r < 5; ++r) {
+            SimKey k[1];
+            int frames;
+            memset(k, 0, sizeof k);
+            k[0].t = big, k[0].def = d, k[0].act = 1, k[0].id = 1;
+            frames = SimRun(k, 1, 30, rates[r], 30, NULL, 0);
+            CHECK(g_worstFrame <= TPK_FRAME_US);  // the cap is real in the model: no frame above 1.5 ms (with +30 % jitter)
+            CHECK(k[0].res == TPK_R_APPLIED && k[0].frames > 1);  // the 22 MB key is split
+            CHECK(g_opN > 13 && g_ops[g_opN - 1].level == 0 && g_ops[0].level == 12);  // smallest mip first, level 0 last
+            if (r == 3) printf("split model (%s, 1.8 GB/s): 22 MB DXT3 in %d frame(s), %d band(s), worst frame %u us\n",
+                               d ? "DEFAULT" : "MANAGED", k[0].frames, g_opN, g_worstFrame);
+            (void)frames;
+        }
+    {  // a backend whose every lock costs 2 ms whatever its size: whole levels after two, so the key ends in about 15 frames
+        SimKey k[1];
+        memset(k, 0, sizeof k);
+        k[0].t = big, k[0].id = 1;
+        SimRun(k, 1, 30, 1800, 0, NULL, 2000);
+        CHECK(k[0].res == TPK_R_APPLIED && k[0].frames <= 13 + TPK_SLOW_STEPS + 2);
+    }
+    {  // the queue: job 0 = poke A (22 MB) + poke B (small); job 1 = revert A; job 2 = poke C. One key in flight, request order.
+        SimKey k[4];
+        int i, lastA = -1, firstB = 99999, lastB = -1, firstRevA = 99999, firstC = 99999, inter = 0, cur = 0, seenEnd[8] = { 0 };
+        memset(k, 0, sizeof k);
+        k[0].job = 0, k[0].id = 1, k[0].act = 1, k[0].t = big, k[0].def = 1;
+        k[1].job = 0, k[1].id = 2, k[1].act = 1, k[1].t = small;
+        k[2].job = 1, k[2].id = 3, k[2].act = 2, k[2].t = big, k[2].def = 1;  // the revert of A (copies the source back)
+        k[3].job = 2, k[3].id = 4, k[3].act = 1, k[3].t = small;
+        SimRun(k, 4, 30, 1800, 30, NULL, 0);
+        CHECK(g_worstFrame <= TPK_FRAME_US);
+        for (i = 0; i < g_opN; ++i) {
+            const int id = g_ops[i].key;
+            if (id != cur) {  // a key's ops never interleave with another's: one key in flight
+                if (seenEnd[id]) inter = 1;
+                seenEnd[cur] = 1, cur = id;
+            }
+            if (id == 1) lastA = i;
+            if (id == 2) firstB = i < firstB ? i : firstB, lastB = i;
+            if (id == 3 && i < firstRevA) firstRevA = i;
+            if (id == 4 && i < firstC) firstC = i;
+        }
+        CHECK(!inter);
+        CHECK(lastA < firstB && lastB < firstRevA && firstRevA < firstC);  // request order; the revert waits behind its poke
+        CHECK(g_ops[firstRevA].frame >= g_ops[lastA].frame);
+        CHECK(g_jobDoneFrame[0] >= (unsigned)g_ops[lastB].frame);  // job 0's ack: after its last band (B's, after all of A's)
+        CHECK(g_jobDoneFrame[1] >= (unsigned)g_ops[firstC - 1].frame);  // job 1's (the revert): after its last band
+        CHECK(g_jobDoneFrame[0] <= g_jobDoneFrame[1] && g_jobDoneFrame[1] <= g_jobDoneFrame[2]);
+        CHECK(k[0].res == TPK_R_APPLIED && k[1].res == TPK_R_APPLIED && k[2].res == TPK_R_APPLIED && k[3].res == TPK_R_APPLIED);
+        CHECK(g_simHeld == 0 && g_simHeldHigh == DdsBytes(&big));  // the staging copy counted while it lived, given back after
+    }
+    {  // a device reset mid-split: the key starts again from its first band (the smallest mip), at most TPK_RESTART_MAX times
+        SimKey k[1];
+        const int at1[2] = { 4, 0 }, at4[5] = { 3, 5, 7, 9, 0 };
+        int i, again = 0;
+        memset(k, 0, sizeof k);
+        k[0].t = big, k[0].def = 1, k[0].id = 1;
+        SimRun(k, 1, 30, 1800, 30, at1, 0);
+        for (i = 1; i < g_opN; ++i)
+            if (g_ops[i].frame >= 4 && g_ops[i - 1].frame < 4) again = g_ops[i].level == 12 && g_ops[i].row == 0;
+        CHECK(again && k[0].restarts == 1 && k[0].res == TPK_R_APPLIED && g_simHeld == 0);
+        CHECK(g_ops[g_opN - 1].level == 0 && g_worstFrame <= TPK_FRAME_US);
+        memset(k, 0, sizeof k);
+        k[0].t = big, k[0].def = 1, k[0].id = 1;
+        SimRun(k, 1, 30, 1800, 30, at4, 0);
+        CHECK(k[0].res == TPK_R_PEND_SIZE && g_simHeld == 0);  // the 4th reset: given up, the staging released
+    }
+    {  // the staging copy counts against PokeMaxMB: 16 MB cannot hold a 22 MB staging copy (not copied, pending:size); 32 MB can
+        SimKey k[1];
+        memset(k, 0, sizeof k);
+        k[0].t = big, k[0].def = 1, k[0].id = 1;
+        g_simCap = 16u * 1048576u;
+        SimRun(k, 1, 30, 1800, 30, NULL, 0);
+        CHECK(k[0].res == TPK_R_PEND_SIZE && g_opN == 0 && g_simHeldHigh == 0);
+        memset(k, 0, sizeof k);
+        k[0].t = big, k[0].def = 1, k[0].id = 1;
+        g_simCap = 32u * 1048576u;
+        SimRun(k, 1, 30, 1800, 30, NULL, 0);
+        CHECK(k[0].res == TPK_R_APPLIED && g_simHeldHigh <= g_simCap);
+        g_simCap = 256u * 1048576u;
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1) {
@@ -376,6 +652,8 @@ int main(int argc, char **argv)
     TestAck();
     TestShape();
     TestProbe();
+    TestBands();  // v3.71.0 P2 PS371
+    TestSplitModel();
     printf("poke_test: %d check(s), %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
     }

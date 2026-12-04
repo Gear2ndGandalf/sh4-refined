@@ -618,24 +618,30 @@
 #define OLW_EFFECTS_DEPTH_OF_FIELD_D                 "Blur by distance, and how strong."  /* Effects / Depth of Field */
 #define OLW_EFFECTS_SHADOWS_L                        "Shadows"  /* Effects / Shadows */
 #define OLW_EFFECTS_SHADOWS_D                        "Shadows, their edge and darkness."  /* Effects / Shadows */
-#define OLW_DOF_DEPTH_OF_FIELD_L                     "Depth of Field"  /* Effects > Depth of Field / Depth of Field */
-#define OLW_DOF_DEPTH_OF_FIELD_D                     "Blur by distance from you."  /* Effects > Depth of Field / Depth of Field */
-#define OLW_DOF_DEPTH_OF_FIELD_V_OFF                 "Off"  /* Effects > Depth of Field / Depth of Field */
-#define OLW_DOF_DEPTH_OF_FIELD_VD_OFF                "Off: everything stays sharp."  /* Effects > Depth of Field / Depth of Field / Off */
-#define OLW_DOF_DEPTH_OF_FIELD_V_CUTSCENES           "Cutscenes"  /* Effects > Depth of Field / Depth of Field */
-#define OLW_DOF_DEPTH_OF_FIELD_VD_CUTSCENES          "Cutscenes: not in play or in the preview."  /* Effects > Depth of Field / Depth of Field / Cutscenes */
-#define OLW_DOF_DEPTH_OF_FIELD_V_ALWAYS              "Always"  /* Effects > Depth of Field / Depth of Field */
-#define OLW_DOF_DEPTH_OF_FIELD_VD_ALWAYS             "Always: in play too."  /* Effects > Depth of Field / Depth of Field / Always */
-#define OLW_DOF_STRENGTH_L                           "Strength"  /* Effects > Depth of Field / Strength */
-#define OLW_DOF_STRENGTH_D                           "How strong the blur is."  /* Effects > Depth of Field / Strength */
-#define OLW_DOF_STRENGTH_V_LOW                       "Low"  /* Effects > Depth of Field / Strength */
-#define OLW_DOF_STRENGTH_VD_LOW                      "Low: a gentle blur, far away only."  /* Effects > Depth of Field / Strength / Low */
-#define OLW_DOF_STRENGTH_V_MEDIUM                    "Medium"  /* Effects > Depth of Field / Strength */
-#define OLW_DOF_STRENGTH_VD_MEDIUM                   "Medium: a clear blur behind you."  /* Effects > Depth of Field / Strength / Medium */
-#define OLW_DOF_STRENGTH_V_HIGH                      "High"  /* Effects > Depth of Field / Strength */
-#define OLW_DOF_STRENGTH_VD_HIGH                     "High: a strong blur."  /* Effects > Depth of Field / Strength / High */
-#define OLW_DOF_STRENGTH_V_ULTRA                     "Ultra"  /* Effects > Depth of Field / Strength */
-#define OLW_DOF_STRENGTH_VD_ULTRA                    "Ultra: the strongest blur, near and far."  /* Effects > Depth of Field / Strength / Ultra */
+#define OLW_DOF_IN_PLAY_L                            "In Play"  /* Effects > Depth of Field / In Play */
+#define OLW_DOF_IN_PLAY_D                            "Blur by distance while you play."  /* Effects > Depth of Field / In Play */
+#define OLW_DOF_IN_PLAY_V_OFF                        "Off"  /* Effects > Depth of Field / In Play */
+#define OLW_DOF_IN_PLAY_VD_OFF                       "Off: everything stays sharp."  /* Effects > Depth of Field / In Play / Off */
+#define OLW_DOF_IN_PLAY_V_LOW                        "Low"  /* Effects > Depth of Field / In Play */
+#define OLW_DOF_IN_PLAY_VD_LOW                       "Low: a gentle blur, far away only."  /* Effects > Depth of Field / In Play / Low */
+#define OLW_DOF_IN_PLAY_V_MEDIUM                     "Medium"  /* Effects > Depth of Field / In Play */
+#define OLW_DOF_IN_PLAY_VD_MEDIUM                    "Medium: a clear blur behind you."  /* Effects > Depth of Field / In Play / Medium */
+#define OLW_DOF_IN_PLAY_V_HIGH                       "High"  /* Effects > Depth of Field / In Play */
+#define OLW_DOF_IN_PLAY_VD_HIGH                      "High: a strong blur."  /* Effects > Depth of Field / In Play / High */
+#define OLW_DOF_IN_PLAY_V_ULTRA                      "Ultra"  /* Effects > Depth of Field / In Play */
+#define OLW_DOF_IN_PLAY_VD_ULTRA                     "Ultra: the strongest blur, near and far."  /* Effects > Depth of Field / In Play / Ultra */
+#define OLW_DOF_IN_CUTSCENES_L                       "In Cutscenes"  /* Effects > Depth of Field / In Cutscenes */
+#define OLW_DOF_IN_CUTSCENES_D                       "Blur by distance in cutscenes."  /* Effects > Depth of Field / In Cutscenes */
+#define OLW_DOF_IN_CUTSCENES_V_OFF                   "Off"  /* Effects > Depth of Field / In Cutscenes */
+#define OLW_DOF_IN_CUTSCENES_VD_OFF                  "Off: everything stays sharp."  /* Effects > Depth of Field / In Cutscenes / Off */
+#define OLW_DOF_IN_CUTSCENES_V_LOW                   "Low"  /* Effects > Depth of Field / In Cutscenes */
+#define OLW_DOF_IN_CUTSCENES_VD_LOW                  "Low: a gentle blur, far away only."  /* Effects > Depth of Field / In Cutscenes / Low */
+#define OLW_DOF_IN_CUTSCENES_V_MEDIUM                "Medium"  /* Effects > Depth of Field / In Cutscenes */
+#define OLW_DOF_IN_CUTSCENES_VD_MEDIUM               "Medium: a clear blur behind you."  /* Effects > Depth of Field / In Cutscenes / Medium */
+#define OLW_DOF_IN_CUTSCENES_V_HIGH                  "High"  /* Effects > Depth of Field / In Cutscenes */
+#define OLW_DOF_IN_CUTSCENES_VD_HIGH                 "High: a strong blur."  /* Effects > Depth of Field / In Cutscenes / High */
+#define OLW_DOF_IN_CUTSCENES_V_ULTRA                 "Ultra"  /* Effects > Depth of Field / In Cutscenes */
+#define OLW_DOF_IN_CUTSCENES_VD_ULTRA                "Ultra: the strongest blur, near and far."  /* Effects > Depth of Field / In Cutscenes / Ultra */
 #define OLW_GRAIN_FILM_GRAIN_L                       "Film Grain"  /* Effects > Film Grain / Film Grain */
 #define OLW_GRAIN_FILM_GRAIN_D                       "Grain on or off."  /* Effects > Film Grain / Film Grain */
 #define OLW_GRAIN_FILM_GRAIN_V_OFF                   "Off"  /* Effects > Film Grain / Film Grain */
@@ -2319,24 +2325,30 @@
     X('D', OLW_EFFECTS_DEPTH_OF_FIELD_D, "OLW_EFFECTS_DEPTH_OF_FIELD_D") \
     X('L', OLW_EFFECTS_SHADOWS_L, "OLW_EFFECTS_SHADOWS_L") \
     X('D', OLW_EFFECTS_SHADOWS_D, "OLW_EFFECTS_SHADOWS_D") \
-    X('L', OLW_DOF_DEPTH_OF_FIELD_L, "OLW_DOF_DEPTH_OF_FIELD_L") \
-    X('D', OLW_DOF_DEPTH_OF_FIELD_D, "OLW_DOF_DEPTH_OF_FIELD_D") \
-    X('V', OLW_DOF_DEPTH_OF_FIELD_V_OFF, "OLW_DOF_DEPTH_OF_FIELD_V_OFF") \
-    X('D', OLW_DOF_DEPTH_OF_FIELD_VD_OFF, "OLW_DOF_DEPTH_OF_FIELD_VD_OFF") \
-    X('V', OLW_DOF_DEPTH_OF_FIELD_V_CUTSCENES, "OLW_DOF_DEPTH_OF_FIELD_V_CUTSCENES") \
-    X('D', OLW_DOF_DEPTH_OF_FIELD_VD_CUTSCENES, "OLW_DOF_DEPTH_OF_FIELD_VD_CUTSCENES") \
-    X('V', OLW_DOF_DEPTH_OF_FIELD_V_ALWAYS, "OLW_DOF_DEPTH_OF_FIELD_V_ALWAYS") \
-    X('D', OLW_DOF_DEPTH_OF_FIELD_VD_ALWAYS, "OLW_DOF_DEPTH_OF_FIELD_VD_ALWAYS") \
-    X('L', OLW_DOF_STRENGTH_L, "OLW_DOF_STRENGTH_L") \
-    X('D', OLW_DOF_STRENGTH_D, "OLW_DOF_STRENGTH_D") \
-    X('V', OLW_DOF_STRENGTH_V_LOW, "OLW_DOF_STRENGTH_V_LOW") \
-    X('D', OLW_DOF_STRENGTH_VD_LOW, "OLW_DOF_STRENGTH_VD_LOW") \
-    X('V', OLW_DOF_STRENGTH_V_MEDIUM, "OLW_DOF_STRENGTH_V_MEDIUM") \
-    X('D', OLW_DOF_STRENGTH_VD_MEDIUM, "OLW_DOF_STRENGTH_VD_MEDIUM") \
-    X('V', OLW_DOF_STRENGTH_V_HIGH, "OLW_DOF_STRENGTH_V_HIGH") \
-    X('D', OLW_DOF_STRENGTH_VD_HIGH, "OLW_DOF_STRENGTH_VD_HIGH") \
-    X('V', OLW_DOF_STRENGTH_V_ULTRA, "OLW_DOF_STRENGTH_V_ULTRA") \
-    X('D', OLW_DOF_STRENGTH_VD_ULTRA, "OLW_DOF_STRENGTH_VD_ULTRA") \
+    X('L', OLW_DOF_IN_PLAY_L, "OLW_DOF_IN_PLAY_L") \
+    X('D', OLW_DOF_IN_PLAY_D, "OLW_DOF_IN_PLAY_D") \
+    X('V', OLW_DOF_IN_PLAY_V_OFF, "OLW_DOF_IN_PLAY_V_OFF") \
+    X('D', OLW_DOF_IN_PLAY_VD_OFF, "OLW_DOF_IN_PLAY_VD_OFF") \
+    X('V', OLW_DOF_IN_PLAY_V_LOW, "OLW_DOF_IN_PLAY_V_LOW") \
+    X('D', OLW_DOF_IN_PLAY_VD_LOW, "OLW_DOF_IN_PLAY_VD_LOW") \
+    X('V', OLW_DOF_IN_PLAY_V_MEDIUM, "OLW_DOF_IN_PLAY_V_MEDIUM") \
+    X('D', OLW_DOF_IN_PLAY_VD_MEDIUM, "OLW_DOF_IN_PLAY_VD_MEDIUM") \
+    X('V', OLW_DOF_IN_PLAY_V_HIGH, "OLW_DOF_IN_PLAY_V_HIGH") \
+    X('D', OLW_DOF_IN_PLAY_VD_HIGH, "OLW_DOF_IN_PLAY_VD_HIGH") \
+    X('V', OLW_DOF_IN_PLAY_V_ULTRA, "OLW_DOF_IN_PLAY_V_ULTRA") \
+    X('D', OLW_DOF_IN_PLAY_VD_ULTRA, "OLW_DOF_IN_PLAY_VD_ULTRA") \
+    X('L', OLW_DOF_IN_CUTSCENES_L, "OLW_DOF_IN_CUTSCENES_L") \
+    X('D', OLW_DOF_IN_CUTSCENES_D, "OLW_DOF_IN_CUTSCENES_D") \
+    X('V', OLW_DOF_IN_CUTSCENES_V_OFF, "OLW_DOF_IN_CUTSCENES_V_OFF") \
+    X('D', OLW_DOF_IN_CUTSCENES_VD_OFF, "OLW_DOF_IN_CUTSCENES_VD_OFF") \
+    X('V', OLW_DOF_IN_CUTSCENES_V_LOW, "OLW_DOF_IN_CUTSCENES_V_LOW") \
+    X('D', OLW_DOF_IN_CUTSCENES_VD_LOW, "OLW_DOF_IN_CUTSCENES_VD_LOW") \
+    X('V', OLW_DOF_IN_CUTSCENES_V_MEDIUM, "OLW_DOF_IN_CUTSCENES_V_MEDIUM") \
+    X('D', OLW_DOF_IN_CUTSCENES_VD_MEDIUM, "OLW_DOF_IN_CUTSCENES_VD_MEDIUM") \
+    X('V', OLW_DOF_IN_CUTSCENES_V_HIGH, "OLW_DOF_IN_CUTSCENES_V_HIGH") \
+    X('D', OLW_DOF_IN_CUTSCENES_VD_HIGH, "OLW_DOF_IN_CUTSCENES_VD_HIGH") \
+    X('V', OLW_DOF_IN_CUTSCENES_V_ULTRA, "OLW_DOF_IN_CUTSCENES_V_ULTRA") \
+    X('D', OLW_DOF_IN_CUTSCENES_VD_ULTRA, "OLW_DOF_IN_CUTSCENES_VD_ULTRA") \
     X('L', OLW_GRAIN_FILM_GRAIN_L, "OLW_GRAIN_FILM_GRAIN_L") \
     X('D', OLW_GRAIN_FILM_GRAIN_D, "OLW_GRAIN_FILM_GRAIN_D") \
     X('V', OLW_GRAIN_FILM_GRAIN_V_OFF, "OLW_GRAIN_FILM_GRAIN_V_OFF") \
@@ -3430,7 +3442,6 @@ enum {
     OLM_PAUSE_QUICK_LOAD,  /* Interface > Pause Menu > Quick Load: [ExtraMenu] QuickLoad */
     OLM_PAUSE_EILEEN,  /* Interface > Pause Menu > Eileen: [ExtraMenu] Eileen */
     OLM_EFFECTS_FILTER,  /* Effects > Filter: [ScreenEffects] Filter */
-    OLM_DOF_DEPTH_OF_FIELD,  /* Effects > Depth of Field > Depth of Field: [ScreenEffects] DepthOfField */
     OLM_GRAIN_FILM_GRAIN,  /* Effects > Film Grain > Film Grain: cfg+0x14 */
     OLM_GRAIN_STRENGTH,  /* Effects > Film Grain > Strength: [ScreenEffects] NoiseStrength */
     OLM_SHADOWS_SHADOWS,  /* Effects > Shadows > Shadows: cfg+0x19 */
@@ -3590,8 +3601,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Film Grain", 'f', "grain") \
     X("effects", "Depth of Field", 'f', "dof") \
     X("effects", "Shadows", 'f', "shadows") \
-    X("dof", "Depth of Field", 'v', "") \
-    X("dof", "Strength", 'v', "") \
+    X("dof", "In Play", 'v', "") \
+    X("dof", "In Cutscenes", 'v', "") \
     X("grain", "Film Grain", 'v', "") \
     X("grain", "Strength", 'v', "") \
     X("grain", "Grain Type", 'v', "") \
@@ -3938,13 +3949,16 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Preview", OLW_EFFECTS_PREVIEW_D, OLW_EFFECTS_PREVIEW_V_OFF, OLW_EFFECTS_PREVIEW_VD_OFF) \
     X("effects", "Preview", OLW_EFFECTS_PREVIEW_D, OLW_EFFECTS_PREVIEW_V_STOCK, OLW_EFFECTS_PREVIEW_VD_STOCK) \
     X("effects", "Preview", OLW_EFFECTS_PREVIEW_D, OLW_EFFECTS_PREVIEW_V_LIVE, OLW_EFFECTS_PREVIEW_VD_LIVE) \
-    X("dof", "Depth of Field", OLW_DOF_DEPTH_OF_FIELD_D, OLW_DOF_DEPTH_OF_FIELD_V_OFF, OLW_DOF_DEPTH_OF_FIELD_VD_OFF) \
-    X("dof", "Depth of Field", OLW_DOF_DEPTH_OF_FIELD_D, OLW_DOF_DEPTH_OF_FIELD_V_CUTSCENES, OLW_DOF_DEPTH_OF_FIELD_VD_CUTSCENES) \
-    X("dof", "Depth of Field", OLW_DOF_DEPTH_OF_FIELD_D, OLW_DOF_DEPTH_OF_FIELD_V_ALWAYS, OLW_DOF_DEPTH_OF_FIELD_VD_ALWAYS) \
-    X("dof", "Strength", OLW_DOF_STRENGTH_D, OLW_DOF_STRENGTH_V_LOW, OLW_DOF_STRENGTH_VD_LOW) \
-    X("dof", "Strength", OLW_DOF_STRENGTH_D, OLW_DOF_STRENGTH_V_MEDIUM, OLW_DOF_STRENGTH_VD_MEDIUM) \
-    X("dof", "Strength", OLW_DOF_STRENGTH_D, OLW_DOF_STRENGTH_V_HIGH, OLW_DOF_STRENGTH_VD_HIGH) \
-    X("dof", "Strength", OLW_DOF_STRENGTH_D, OLW_DOF_STRENGTH_V_ULTRA, OLW_DOF_STRENGTH_VD_ULTRA) \
+    X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_OFF, OLW_DOF_IN_PLAY_VD_OFF) \
+    X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_LOW, OLW_DOF_IN_PLAY_VD_LOW) \
+    X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_MEDIUM, OLW_DOF_IN_PLAY_VD_MEDIUM) \
+    X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_HIGH, OLW_DOF_IN_PLAY_VD_HIGH) \
+    X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_ULTRA, OLW_DOF_IN_PLAY_VD_ULTRA) \
+    X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_OFF, OLW_DOF_IN_CUTSCENES_VD_OFF) \
+    X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_LOW, OLW_DOF_IN_CUTSCENES_VD_LOW) \
+    X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_MEDIUM, OLW_DOF_IN_CUTSCENES_VD_MEDIUM) \
+    X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_HIGH, OLW_DOF_IN_CUTSCENES_VD_HIGH) \
+    X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_ULTRA, OLW_DOF_IN_CUTSCENES_VD_ULTRA) \
     X("grain", "Film Grain", OLW_GRAIN_FILM_GRAIN_D, OLW_GRAIN_FILM_GRAIN_V_OFF, OLW_GRAIN_FILM_GRAIN_VD_OFF) \
     X("grain", "Film Grain", OLW_GRAIN_FILM_GRAIN_D, OLW_GRAIN_FILM_GRAIN_V_ON, OLW_GRAIN_FILM_GRAIN_VD_ON) \
     X("grain", "Strength", OLW_GRAIN_STRENGTH_D, OLW_GRAIN_STRENGTH_V_LOW, OLW_GRAIN_STRENGTH_VD_LOW) \
@@ -4354,7 +4368,6 @@ static const OlMapEntry kOlMap[] = {
     { OLM_PAUSE_EILEEN, "1", "Shown" },
     { OLM_EFFECTS_FILTER, "Night Vision Mono", "Night Mono" },
     { OLM_EFFECTS_FILTER, "Thermal", "Thermal Vision" },
-    { OLM_DOF_DEPTH_OF_FIELD, "Cut-scenes", "Cutscenes" },
     { OLM_GRAIN_FILM_GRAIN, "0", "Off" },
     { OLM_GRAIN_FILM_GRAIN, "1", "On" },
     { OLM_GRAIN_STRENGTH, "Very High", "Ultra" },

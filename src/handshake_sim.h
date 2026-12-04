@@ -112,7 +112,7 @@ static size_t HsFormatReportHeader(char *out, size_t cap, const char *version, i
     return n;
 }
 
-// one line (CRLF): kind (widescreen|textures|fonts|cheats) key layer path result (used|duplicate|ignored|refused|conflict|off)
+// one line (CRLF): kind (widescreen|textures|fonts|cheats) key layer path result (used|duplicate|ignored|refused|conflict|off|unverified: v3.71 R04, a font sheet past the check cap, the reason in detail)
 // detail size mtime. layer empty = a loose file. Returns the length, 0 if it did not fit.
 static size_t HsFormatReportLine(char *out, size_t cap, const char *kind, const char *key, const char *layer, const char *path,
                                  const char *result, const char *detail, unsigned long long size, long long mtime)

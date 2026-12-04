@@ -1650,7 +1650,7 @@ V363FT_OFF = """10:00:00.052 widescreen: cut-scene lens shift: Off ([Window] Cut
 """
 
 
-def sess(t0, ver, rend, chain, rooms, end=True, started=None, anomalies=0, perf=None, title=None):
+def sess(t0, ver, rend, chain, rooms, end=True, started=None, anomalies=0, perf=None, title=None, crash=False, fault=False):
     """a synthetic session log: t0 'HH:MM:SS', rend the Renderer start line's why, chain the display chain, rooms
     [(play s, frames, mean, p99, worst, spikes)] in stage 2; title: one more such room first, the title (stage 0)"""
     h, m, s = (int(x) for x in t0.split(':'))
@@ -1677,6 +1677,11 @@ def sess(t0, ver, rend, chain, rooms, end=True, started=None, anomalies=0, perf=
         n, fr, sm, worst, sp, p99 = n + 1, fr + frames, sm + mean * frames, max(worst, w), sp + spk, max(p99, p)
     for i in range(anomalies):
         out.append('%s ANOMALY: frame: a 412 ms freeze in play, stage 2 room %d' % (ts(dt), i))
+    if crash:  # v3.71 R02: the crash filter's line (an exception record)
+        out.append('%s ANOMALY: crash: exception C0000005 at 0041A2B0 (sh4.exe+1A2B0), thread 4242, stage 2 room 3: the game is going down' % ts(dt))
+    if fault:  # v3.71 R02: a fault watch line no guard caught
+        out.append('%s fault watch: C0000005 access violation (read of 00000010) at sh4.exe+0001A2B0 (0041A2B0), the game thread, 12 ms ago: '
+                   "inside the game's code" % ts(dt))
     if perf:
         out.append('%s [v] perf: the last 5 minutes: 300 s, %d frames, %.1f fps on average, the lowest 1%% low %.1f fps (now 58.1, '
                    'p99 17.2 ms), worst frame 41.0 ms, Refined 1.20 ms a frame (17000 ledger frames), address space 812 of 2048 MB '
@@ -1703,6 +1708,73 @@ def put(path, text, mtime):
     os.utime(path, (mtime, mtime))
 
 
+def test_r02():
+    """v3.71 R02 (Codex Sol audit): a log without a trailer is 'running' / 'exit unknown' / 'crash', not always a crash."""
+    import shutil
+    d = tempfile.mkdtemp(prefix='logcheck_r02_')
+    logs = os.path.join(d, 'SH4Refined', 'logs')
+    os.makedirs(logs)
+    rooms = [(100, 6000, 17.0, 30.0, 90.0, 1)]
+
+    def base(**kw):
+        return sess('09:00:00', '3.70.1', R_D3D11, CH_D3D11, rooms, **kw)
+
+    def load(text, name='SH4Refined.log', live=None):
+        p = os.path.join(d, 'SH4Refined', name)
+        with open(p, 'w', encoding='utf-8', newline='\n') as fh:
+            fh.write(text)
+        sx = logcheck.Session(p)
+        sx.read()
+        if live is not None:
+            sx.set_live(d, now=live[0], pid_alive=live[1])
+        return sx, '\n'.join(sx.report(False, d))
+    ini = os.path.join(logs, 'refined_session.ini')
+    now = 1800000000
+    # 1. a clean end line
+    sx, r = load(base())
+    check(sx.exit_state()[0] == 'clean' and 'end: end (process exit)' in r and sx.row()['ended'] == 'process exit', 'v3.71 R02: an end line: clean')
+    # 2. no trailer, no evidence at all (a copied or cut log): exit unknown, not crash
+    sx, r = load(base(end=False), name='copy.log')
+    check(sx.exit_state()[0] == 'unknown' and 'end: exit unknown' in r and 'CRASH' not in r and 'MISSING' not in r and
+          sx.row()['ended'] == 'unknown', 'v3.71 R02: no trailer, no evidence: exit unknown (%r)' % r[-200:])
+    # 3. no trailer, the game folder says it runs (fresh heartbeat, live pid): running
+    with open(ini, 'w') as fh:
+        fh.write('[Session]\npid=4321\nheartbeat=%d\n' % (now - 3))
+    sx, r = load(base(end=False), live=(now, lambda pid: pid == 4321))
+    check(sx.exit_state()[0] == 'running' and 'end: still running' in r and sx.row()['ended'] == 'running',
+          'v3.71 R02: fresh heartbeat + live pid: running (%r)' % r[-200:])
+    # 3b. the same ini, but a copied log (not SH4Refined.log): no claim of running
+    sx, r = load(base(end=False), name='SH4Refined copy.log', live=(now, lambda pid: pid == 4321))
+    check(sx.exit_state()[0] == 'unknown', 'v3.71 R02: the running evidence is for SH4Refined.log only')
+    # 3c. a stale heartbeat with a live pid: not running
+    with open(ini, 'w') as fh:
+        fh.write('[Session]\npid=4321\nheartbeat=%d\n' % (now - 300))
+    sx, r = load(base(end=False), live=(now, lambda pid: True))
+    check(sx.exit_state()[0] == 'unknown', 'v3.71 R02: a stale heartbeat is not running')
+    # 4. a left-behind ini with a dead pid: unknown (killed), says why, still not a crash
+    sx, r = load(base(end=False), live=(now, lambda pid: False))
+    check(sx.exit_state()[0] == 'unknown' and 'left behind' in r and 'CRASH' not in r,
+          'v3.71 R02: dead pid, no exception line: exit unknown with the reason')
+    os.remove(ini)
+    # 5. crash evidence: the crash filter's exception line / a fault watch line no guard caught
+    sx, r = load(base(end=False, crash=True))
+    check(sx.exit_state()[0] == 'crash' and 'end: CRASH' in r and 'exception C0000005' in r and sx.row()['ended'] == 'CRASH',
+          'v3.71 R02: an exception record: crash (%r)' % r[-250:])
+    sx, r = load(base(end=False, fault=True))
+    check(sx.exit_state()[0] == 'crash' and 'fault watch: C0000005' in r, 'v3.71 R02: a fault watch line (no guard caught it): crash')
+    # 5b. crash evidence outranks a fresh heartbeat (a new session's file)
+    with open(ini, 'w') as fh:
+        fh.write('[Session]\npid=4321\nheartbeat=%d\n' % (now - 1))
+    sx, r = load(base(end=False, crash=True), live=(now, lambda pid: True))
+    check(sx.exit_state()[0] == 'crash', 'v3.71 R02: an exception record outranks the heartbeat')
+    # 5c. a fault the Refined guard caught is not a crash
+    caught = base(end=False) + ("09:00:50.000 fault watch: C0000005 access violation (read of 00000010) at sh4.exe+0001A2B0 (0041A2B0), the game "
+                                "thread, 12 ms ago: inside the game's code; Refined's pad guard caught it\n")
+    sx, r = load(caught, name='guarded.log')
+    check(len(sx.fw) == 1 and sx.exit_state()[0] == 'unknown', 'v3.71 R02: a guarded fault alone is not crash evidence (fw %r)' % (sx.fw,))
+    shutil.rmtree(d, ignore_errors=True)
+
+
 def test_compare():
     import contextlib
     import io
@@ -1717,7 +1789,7 @@ def test_compare():
              perf=(59.5, 48.0), title=(60, 1800, 33.4, 35.8, 70.6, 0)), mt(2026, 11, 21, 0, 15, 0))
     put(os.path.join(logs, 'SH4Refined 2026-11-21 0900 v3.39.0.log'),  # a crash: no end line, two ANOMALY lines
         sess('09:00:30', '3.39.0', R_D3D12, CH_D3D12, [(200, 12000, 17.0, 40.0, 300.0, 3), (100, 6000, 18.0, 60.0, 412.0, 1)],
-             end=False, anomalies=2), mt(2026, 11, 21, 9, 6, 0))
+             end=False, anomalies=1, crash=True), mt(2026, 11, 21, 9, 6, 0))
     rot3 = os.path.join(logs, 'SH4Refined 2026-11-22 0724 v3.40.0.log')
     put(rot3, sess('07:24:21', '3.40.0', R_D3D11, CH_D3D11, [(500, 30000, 16.7, 18.0, 36.0, 0), (400, 24000, 16.7, 19.0, 40.0, 0)],
                    started='2026-11-22 07:24:21'), mt(2026, 11, 22, 7, 40, 0))
@@ -1743,7 +1815,7 @@ def test_compare():
           abs(r0['wp99'] - (25.0 * 24000 + 30.0 * 18000) / 42000) < 1e-6 and r0['p99'] == 36.3 and r0['mean'] > 17.5,
           'v3.40: the world numbers leave the title (stage 0, 30 fps) out; "all" keeps it (%r)' % r0)
     r1 = ss[2].row()
-    check(r1['ended'] == 'MISSING' and r1['approx'] and r1['p99'] == 60.0 and r1['spikes'] == 4 and r1['anomalies'] == 2 and
+    check(r1['ended'] == 'CRASH' and r1['approx'] and r1['p99'] == 60.0 and r1['spikes'] == 4 and r1['anomalies'] == 2 and
           r1['api'] == 'D3D12' and abs(r1['mean'] - (17.0 * 12000 + 18.0 * 6000) / 18000) < 1e-6,
           'v3.40: a crash: room lines frame-weighted, p99 the worst room\'s (~), 2 ANOMALY lines, D3D12 (%r)' % r1)
     r2 = ss[0].row()
@@ -1763,7 +1835,7 @@ def test_compare():
     check(len(rows) == 4 and rows[0].startswith('1  ') and '2026-11-20 23:00' in rows[0] and '2026-11-22 08:00' in rows[3],
           'v3.40: the table: 4 sessions, oldest first')
     check(rows[3].startswith('4* ') and not rows[0].startswith('1*'), 'v3.40: a session under 10 min of play is marked *')
-    check('~60.0' in rows[1] and 'MISSING' in rows[1] and rows[1].split()[-2] == '2', 'v3.40: the crash row: ~p99, MISSING, 2 ANOMALY')
+    check('~60.0' in rows[1] and 'CRASH' in rows[1] and rows[1].split()[-2] == '2', 'v3.40: the crash row: ~p99, MISSING, 2 ANOMALY')
     check('1: 59.5 / 48.0' in rows[0], 'v3.40: the perf summary column (count: fps / lowest 1% low)')
     byr = lines[lines.index([l for l in lines if l.startswith('== by renderer')][0]) + 2:]
     d11 = [l for l in byr if 'd3d11_flipdiscard' in l]
@@ -3440,7 +3512,7 @@ def main():
     check(s.version == '3.33.0' and s.level == 2, 'version and log level read')
     check('15a85581' in r and 'Playable Eileen loaded' in r, 'the header lines are shown')
     check('FilterStrength=Medium (hidden key)' in r, 'the settings that are not default are shown')
-    check('end: MISSING' in r, 'a v3.33 log without its end line: MISSING (crash or killed)')
+    check('end: exit unknown' in r and 'MISSING' not in r, 'a v3.33 log without its end line: exit unknown (v3.71 R02: no crash evidence)')
     check('rooms: 3 visits, 3 rooms' in r, 'rooms counted from the room lines')
     check('loads: 1: 23:59:09 2:04 (game time 35272, drops 1/15, pickup free 9/32)' in r, 'the load line: the save\'s drops ledger and pickup pool')
     check('ANOMALY: 5 line(s), 4 kind(s)' in r, 'anomalies counted and grouped by kind (numbers ignored)')
@@ -5325,6 +5397,7 @@ def main():
     test_rz365b()  # v3.65 RZ365B
     test_wp366()  # v3.66 WP366
     test_compare()  # v3.40 LG340
+    test_r02()  # v3.71 R02
     test_rz365c()  # v3.65 RZ365C
     test_cs366()  # v3.66 CS366
     test_pk366()  # v3.66 PK366
