@@ -4,7 +4,7 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
-## v3.72.2 (not yet tested in game)
+## v3.72.2 (tested in game 2026-12-05: the Wall Boss room's depth of field is fixed)
 
 A second fix for the Wall Boss room's depth of field.
 

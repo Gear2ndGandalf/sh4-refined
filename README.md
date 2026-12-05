@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.72.2 (new, not yet tested in game; v3.72.1 was play-tested: the Wall Boss room's depth of field still showed a hard line, fixed here)**
+**Current version: v3.72.2 (tested in game 2026-12-05: the Wall Boss room's depth of field is fixed)**
 
 SH4 Refined is a fan-made enhancement mod for the PC version of **Silent Hill 4: The Room** sold by GOG. It is a
 single `winmm.dll` that the game loads from its own folder, with its other files in one `SH4Refined\` folder beside it:
