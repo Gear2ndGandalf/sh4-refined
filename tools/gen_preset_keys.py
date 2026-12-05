@@ -1,0 +1,309 @@
+r"""v3.73.0 U3 (CONTRACT_P3P4 4.2): writes src\preset_keys.h and src\preset_keys.txt, the whitelist of the ini keys a preset
+may carry, from the `ini=` of every row of staging\options_layout\tools\layout_data.py (read, never edited).
+
+Usage: py -3 tools\gen_preset_keys.py            write both files
+       py -3 tools\gen_preset_keys.py --check    build in memory, check every rule of 4.2 step 7, check that the files on
+                                                 disk are what the build gives; exit 1 on any broken rule
+       py -3 tools\gen_preset_keys.py --layout DIR   read DIR\layout_data.py (as gen_ol_words.py)
+
+An `ini=` text this script cannot parse stops it with the row named (never skipped). The forms it knows:
+  "[Sect] Key"                        one key
+  "[Sect] Key / Key2 / Key3"          several keys of one section (each takes the row's values)
+  "[Sect] Key (note)"                 the parenthesis is dropped (hidden keys, notes); it may carry a numeric range
+                                      ("0-1000 step 25", "0.02-0.3", "0..100, ...") and "also ..." words
+  "A; B", "A + B"                     two pieces, each parsed on its own
+  "cfg+0x.." / "cfg ..."              the game's own config byte: no key
+  "dgVoodoo.conf ..."                 another file: no key
+  "Word" (a bare name after a key)    a key of the previous piece's section (e.g. "+ DeviceName")
+"""
+import os, re, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+OUT_H = os.path.join(ROOT, 'src', 'preset_keys.h')
+OUT_TXT = os.path.join(ROOT, 'src', 'preset_keys.txt')
+SRC = os.path.join(ROOT, 'src')
+
+sys.dont_write_bytecode = True
+
+
+def find_layout():
+    if '--layout' in sys.argv[1:]:
+        i = sys.argv.index('--layout')
+        p = os.path.abspath(sys.argv[i + 1]) if i + 1 < len(sys.argv) else ''
+        if not os.path.isfile(os.path.join(p, 'layout_data.py')):
+            raise SystemExit('--layout: no layout_data.py in %r' % p)
+        return p
+    d = ROOT
+    for _ in range(6):
+        p = os.path.join(d, 'staging', 'options_layout', 'tools')
+        if os.path.isfile(os.path.join(p, 'layout_data.py')):
+            return p
+        d = os.path.dirname(d)
+    raise SystemExit('layout_data.py not found above ' + ROOT)
+
+
+sys.path.insert(0, find_layout())
+import layout_data as LD  # noqa: E402
+
+WEIGHT_SECTIONS = {'randomizeritems', 'randomizerenemies', 'supplyweights'}
+DENY_SECTIONS = {'custom'}
+DENY_KEYS = {('textures', 'folder'), ('window', 'monitor'), ('window', 'monitorname'), ('window', 'monitorpath'),
+             ('sound', 'device'), ('sound', 'devicename')}
+LIVE_SECTIONS = {'items', 'randomizer', 'randomizeritems', 'randomizerenemies', 'supplyweights'}
+LIVE_GAMEPLAY_EXCEPT = {'unbreakable', 'discardbroken'}
+LIVE_KEYS = {('input', 'omnimove'), ('input', 'mapshortcut')}
+PLACEHOLDER = '...'  # a value label that stands for "the steps between", not a value
+
+KEY_RE = re.compile(r'^\[(\w+)\]\s+(\w+)((?:\s*/\s*\w+)*)')
+RANGE_RE = re.compile(r'^\s*(-?\d+(?:\.\d+)?)\s*(?:-|\.\.)\s*(\d+(?:\.\d+)?)')
+ALSO_RE = re.compile(r'\balso\b\s*(?:the words\s*)?([^;]*)')
+BARE_RE = re.compile(r'^\w+$')
+
+
+class GenError(Exception):
+    pass
+
+
+def split_parens(text, where):
+    """(text outside every parenthesis, [the contents of each top-level parenthesis])"""
+    out, inner, depth = [], [], 0
+    cur = []
+    for ch in text:
+        if ch == '(':
+            if depth == 0:
+                cur = []
+            else:
+                cur.append(ch)
+            depth += 1
+        elif ch == ')':
+            if depth == 0:
+                raise GenError('%s: unbalanced ")" in ini=%r' % (where, text))
+            depth -= 1
+            if depth == 0:
+                inner.append(''.join(cur))
+            else:
+                cur.append(ch)
+        elif depth == 0:
+            out.append(ch)
+        else:
+            cur.append(ch)
+    if depth:
+        raise GenError('%s: unbalanced "(" in ini=%r' % (where, text))
+    return ''.join(out), inner
+
+
+def parse_ini(text, where):
+    """-> (keys [(section, key)], parens). Raises GenError on a piece it does not know."""
+    outside, parens = split_parens(text, where)
+    pieces = [p.strip() for p in re.split(r';| \+ ', outside)]
+    keys, last_sect = [], None
+    for p in pieces:
+        if not p:
+            continue
+        m = KEY_RE.match(p)
+        if m:
+            sect = m.group(1)
+            last_sect = sect
+            names = [m.group(2)] + [k.strip() for k in m.group(3).split('/') if k.strip()]
+            for k in names:
+                keys.append((sect, k))
+        elif re.match(r'^cfg\b', p) or re.match(r'^dgVoodoo\.conf', p):
+            continue  # the game's own config byte / another file: never in a preset
+        elif BARE_RE.match(p) and last_sect:
+            keys.append((last_sect, p))
+        else:
+            raise GenError('%s: cannot parse the piece %r of ini=%r' % (where, p, text))
+    return keys, parens
+
+
+def row_rule(row, parens, where):
+    """(rule, words, lo, hi) of one row's values (4.2 step 5)"""
+    for par in parens:
+        m = RANGE_RE.match(par)
+        if m:
+            lo, hi = float(m.group(1)), float(m.group(2))
+            if lo > hi:
+                raise GenError('%s: range %s > %s in %r' % (where, lo, hi, par))
+            dec = '.' in m.group(1) or '.' in m.group(2)  # a decimal bound (the ".." separator is not in a group)
+            return ('PKV_DEC' if dec else 'PKV_INT', None, lo, hi)
+    words = []
+    for v in row['values']:
+        w = (v.get('ini') or v['label']).strip()
+        if w and w != PLACEHOLDER:
+            words.append(w)
+    for par in parens:
+        m = ALSO_RE.search(par)
+        if m:
+            for t in re.split(r'[/,]', m.group(1)):
+                t = t.strip()
+                if t:
+                    words.append(t)
+    seen, uniq = set(), []
+    for w in words:
+        if '|' in w or any(ord(c) < 0x20 or ord(c) > 0x7E for c in w):
+            raise GenError('%s: the word %r cannot be a preset word (| or non-ASCII)' % (where, w))
+        if w.lower() not in seen:
+            seen.add(w.lower())
+            uniq.append(w)
+    return ('PKV_ENUM', '|' + '|'.join(uniq) + '|' if uniq else '', 0.0, 0.0)
+
+
+def build():
+    """-> (rows dict (sect.lower, key.lower) -> record, denied set, notes). Raises GenError."""
+    table, denied, forms = {}, set(), set()
+    for p in LD.PAGES:
+        for r in p['rows']:
+            ini = r.get('ini')
+            if not ini:
+                continue
+            where = 'page %r row %r' % (p['id'], r['name'])
+            keys, parens = parse_ini(ini, where)
+            forms.add(re.sub(r'\[\w+\] \w+', '[S] K', re.sub(r'\([^()]*\)', '(..)', ini))[:70])
+            for (sect, key) in keys:
+                sl, kl = sect.lower(), key.lower()
+                if sl in DENY_SECTIONS or (sl, kl) in DENY_KEYS:
+                    denied.add((sect, key))
+                    continue
+                if sl in WEIGHT_SECTIONS:
+                    rec = ('PKV_WEIGHT', None, 0.0, 0.0)
+                else:
+                    rec = row_rule(r, parens, where)
+                    if rec[0] == 'PKV_ENUM' and not rec[1]:
+                        raise GenError('%s: [%s] %s is an ENUM with no word' % (where, sect, key))
+                k = (sl, kl)
+                if k in table:
+                    if table[k]['rule'] != rec:
+                        raise GenError('%s: [%s] %s listed twice with different rules: %r vs %r'
+                                       % (where, sect, key, table[k]['rule'], rec))
+                    continue
+                table[k] = {'sect': sect, 'key': key, 'rule': rec, 'where': where}
+    return table, denied, forms
+
+
+def chain_text():
+    """the source of GpIniReread's chain: gameplay.inc, items.inc and each file that defines a *IniReread"""
+    names = {'gameplay.inc', 'items.inc'}
+    texts = {}
+    for fn in sorted(os.listdir(SRC)):
+        if fn.endswith('.inc'):
+            with open(os.path.join(SRC, fn), 'r', encoding='utf-8', errors='replace') as f:
+                texts[fn] = f.read()
+            if re.search(r'static\s+void\s+\w+IniReread\s*\(', texts[fn]):
+                names.add(fn)
+    chain = ''.join(texts.get(n, '') for n in sorted(names))
+    wt = os.path.join(SRC, 'weights_sim.h')
+    if os.path.isfile(wt):
+        with open(wt, 'r', encoding='utf-8', errors='replace') as f:
+            chain += f.read()
+    return chain, sorted(names)
+
+
+def is_live(sect, key, chain, moved):
+    sl, kl = sect.lower(), key.lower()
+    live = (sl in LIVE_SECTIONS or (sl == 'gameplay' and kl not in LIVE_GAMEPLAY_EXCEPT) or (sl, kl) in LIVE_KEYS)
+    if not live:
+        return 0
+    probe = '"%s"' % (sect if sl not in WEIGHT_SECTIONS else key)
+    if probe.lower() not in chain.lower():
+        moved.append('[%s] %s (no "%s" in the re-read chain)' % (sect, key, probe.strip('"')))
+        return 0
+    return 1
+
+
+def cstr(s):
+    return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+
+def num(x):
+    s = '%.10g' % x
+    return s
+
+
+def render(table, chain):
+    moved = []
+    ents = sorted(table.values(), key=lambda e: (e['sect'].lower(), e['key'].lower()))
+    lines = []
+    stats = {'live': 0, 'next': 0, 'PKV_ENUM': 0, 'PKV_INT': 0, 'PKV_DEC': 0, 'PKV_WEIGHT': 0}
+    for e in ents:
+        rule, words, lo, hi = e['rule']
+        live = is_live(e['sect'], e['key'], chain, moved)
+        e['live'] = live
+        stats['live' if live else 'next'] += 1
+        stats[rule] += 1
+        lines.append('    { %s, %s, %s, %s, %s, %s, %s },' % (
+            cstr(e['sect']), cstr(e['key']), rule, 'PK_LIVE' if live else 'PK_NEXT_START',
+            cstr(words) if words is not None else '0', num(lo), num(hi)))
+    h = ['// src\\preset_keys.h (generated by tools\\gen_preset_keys.py from staging\\options_layout\\tools\\layout_data.py; do not edit)',
+         '// v3.73.0 U3: the ini keys a preset may carry (CONTRACT_P3P4 4.2). Sorted by section, then key, case ignored.',
+         '#ifndef PRESET_KEYS_H', '#define PRESET_KEYS_H',
+         'typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;',
+         'enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT };',
+         'enum { PK_NEXT_START, PK_LIVE };',
+         '#define PK_N %d' % len(ents),
+         'static const PkKey kPkKeys[PK_N] = {'] + lines + ['};', '#endif', '']
+    txt = ['[%s] %s' % (e['sect'], e['key']) for e in ents]
+    return '\r\n'.join(h), '\r\n'.join(txt) + '\r\n', stats, moved, ents
+
+
+def read_bytes(path):
+    try:
+        with open(path, 'rb') as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def main():
+    check = '--check' in sys.argv[1:]
+    try:
+        table, denied, forms = build()
+        chain, chain_files = chain_text()
+        h, txt, st, moved, ents = render(table, chain)
+        problems = []
+        for e in ents:  # step 7: the rules, checked on what is emitted
+            if (e['sect'].lower() in DENY_SECTIONS) or ((e['sect'].lower(), e['key'].lower()) in DENY_KEYS):
+                problems.append('a denied key is emitted: [%s] %s' % (e['sect'], e['key']))
+            rule, words, lo, hi = e['rule']
+            if rule == 'PKV_ENUM' and not words:
+                problems.append('ENUM with no word: [%s] %s' % (e['sect'], e['key']))
+            if rule in ('PKV_INT', 'PKV_DEC') and lo > hi:
+                problems.append('bad range: [%s] %s' % (e['sect'], e['key']))
+        if len({(e['sect'].lower(), e['key'].lower()) for e in ents}) != len(ents):
+            problems.append('a key is emitted twice')
+        if not ents:
+            problems.append('no key at all')
+    except GenError as ex:
+        print('gen_preset_keys: ' + str(ex))
+        return 1
+    print('keys: %d (live %d, next start %d), denied: %d, enum %d, int %d, dec %d, weight %d' % (
+        len(ents), st['live'], st['next'], len(denied), st['PKV_ENUM'], st['PKV_INT'], st['PKV_DEC'], st['PKV_WEIGHT']))
+    print('denied: ' + ', '.join('[%s] %s' % d for d in sorted(denied, key=lambda d: (d[0].lower(), d[1].lower()))))
+    if moved:
+        print('LIVE moved to next start: ' + '; '.join(moved))
+    if check:
+        if problems:
+            for p in problems:
+                print('FAIL: ' + p)
+            return 1
+        want_h = h.encode('ascii')
+        want_t = txt.encode('ascii')
+        if read_bytes(OUT_H) != want_h or read_bytes(OUT_TXT) != want_t:
+            print('FAIL: src\\preset_keys.h / .txt are not what the layout gives; run tools\\gen_preset_keys.py')
+            return 1
+        print('check: ok')
+        return 0
+    if problems:
+        for p in problems:
+            print('FAIL: ' + p)
+        return 1
+    with open(OUT_H, 'wb') as f:
+        f.write(h.encode('ascii'))
+    with open(OUT_TXT, 'wb') as f:
+        f.write(txt.encode('ascii'))
+    print('wrote %s and %s' % (OUT_H, OUT_TXT))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

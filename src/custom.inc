@@ -35,6 +35,9 @@
 //   Nothing is released while it is bound: a Wide Art texture is bound only inside its own draw call (WartFlushArt /
 //   WartSpriteDraw put the game's texture back), and the re-read runs at the frame end.
 // - The dll only reads custom\: never a write, a move or a delete there. [Custom] Dump=1 writes to custom_dump\.
+#include "packs_sim.h"  // v3.73 U2: the pack table types and the pure pack rules (CONTRACT_P3P4.md 3)
+static CuPackTable g_cuPacks;     // v3.73 U2: every pack folder the last scan saw (readers copy under g_cuLock)
+static CuPackTable g_cuPackScan;  // v3.73 U2: CuScan's own table (game thread only); CuInit / CuRescanNow copy it into g_cuPacks
 static int g_cuEnabled = 1, g_cuDump, g_cuMaxMB = CU_MAXMB_DEF, g_cuSidesUnder = 1;
 static char g_cuFolderIni[MAX_PATH], g_cuDir[MAX_PATH];
 typedef struct { char name[CU_NAME_MAX]; char dir[MAX_PATH]; CuPackInfo info; } CuLayer;
@@ -205,6 +208,57 @@ static int CuReadText(const char *path, char *out, DWORD cap)
     return 1;
 }
 
+// v3.73 U2: a file read whole and RAW (no U8Normalize: every byte is kept), for load_order.txt's flip. Returns 1 = read (*len bytes,
+// buf[*len] = 0); 0 = the file is not there (GetLastError says which); -1 = cap bytes or more (nothing kept); -2 = another failure
+// (GetLastError is set for 0 and -2).
+static int CuReadRaw(const char *path, char *buf, DWORD cap, DWORD *len)
+{
+    HANDLE f;
+    DWORD size, got = 0, err;
+    *len = 0;
+    buf[0] = 0;
+    f = U8CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL);
+    if (f == INVALID_HANDLE_VALUE) {
+        err = GetLastError();
+        SetLastError(err);
+        return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND ? 0 : -2;
+    }
+    size = GetFileSize(f, NULL);
+    if (size == INVALID_FILE_SIZE) {
+        err = GetLastError();
+        CloseHandle(f);
+        SetLastError(err ? err : ERROR_READ_FAULT);
+        return -2;
+    }
+    if (size >= cap) {
+        CloseHandle(f);
+        return -1;
+    }
+    if (size && (!ReadFile(f, buf, size, &got, NULL) || got != size)) {
+        err = GetLastError();
+        CloseHandle(f);
+        SetLastError(err ? err : ERROR_READ_FAULT);
+        return -2;
+    }
+    CloseHandle(f);
+    buf[size] = 0;
+    *len = size;
+    return 1;
+}
+
+// v3.73 U2: one pack's info: pack.ini (the [Pack] section; CuPackIniParse) when the file exists, else pack.txt as before.
+static void CuReadPackInfo(const char *dir, char *text, CuPackInfo *info, CuPackExtra *x)
+{
+    char path[MAX_PATH];
+    if (!CuJoin(path, sizeof path, dir, "pack.ini")) CuLongSkip2(dir, "pack.ini");
+    else if (CuReadText(path, text, 65536)) {
+        CuPackIniParse(text, info, x);
+        return;
+    }
+    if (!CuJoin(path, sizeof path, dir, "pack.txt")) CuLongSkip2(dir, "pack.txt");
+    else if (CuReadText(path, text, 4096)) CuPackTxtParse(text, info);
+}
+
 // ---------------------------------------------------------------- the scan (listings only)
 static int CuListPush(CuList *l, const char *path, int layer, int rank, TpKey key, const WIN32_FIND_DATAW *fd)
 {
@@ -359,7 +413,11 @@ static int CuScan(CuList out[2], int quiet)
     CuOrder *ord;
     char (*names)[CU_NAME_MAX];
     int n, i, k, *order, *why, nOrder, packs = 0;
+    int *aux = NULL, *fileOff, *iniV, *st, *placed, fontsN[CU_LAYER_MAX];  // v3.73 U2: the pack table's per-folder facts
+    CuPackTable *pt = &g_cuPackScan;                                      // v3.73 U2
     memset(out, 0, 2 * sizeof out[0]);
+    memset(pt, 0, sizeof *pt);  // v3.73 U2
+    memset(fontsN, 0, sizeof fontsN);
     HsNotesReset();  // v3.70 P2
     g_cuLayerN = 0;
     g_cuFonts = g_cuIgnored = g_cuRefusedScan = g_cuConflicts = 0;
@@ -374,7 +432,8 @@ static int CuScan(CuList out[2], int quiet)
     names = (char(*)[CU_NAME_MAX])calloc(n ? n : 1, CU_NAME_MAX);
     order = (int *)calloc(n ? n : 1, sizeof *order);
     why = (int *)calloc(n ? n : 1, sizeof *why);
-    if (!ord || !text || !names || !order || !why) {
+    aux = (int *)calloc(4 * (size_t)(n ? n : 1), sizeof *aux);  // v3.73 U2
+    if (!ord || !text || !names || !order || !why || !aux) {
         Log("custom: no memory for the scan: no custom content this time");
         g_cuLayerN = 0;
         goto done;
@@ -394,32 +453,96 @@ static int CuScan(CuList out[2], int quiet)
         }
         strcpy_s(names[i], CU_NAME_MAX, v[i].name);
     }
+    // v3.73 U2: what load_order.txt itself says ("-Name") and what [CustomPacks] says, per folder, BEFORE the keys are applied
+    fileOff = aux, iniV = aux + n, st = aux + 2 * n, placed = aux + 3 * n;
+    for (i = 0; i < n; ++i) {
+        int j;
+        fileOff[i] = 0, iniV[i] = -1, placed[i] = -1;
+        for (j = 0; j < ord->n; ++j)
+            if (!CuStrICmp(ord->name[j], names[i])) {
+                fileOff[i] = ord->off[j];
+                break;
+            }
+    }
+#if CU_PACK_SWITCH == CU_SWITCH_INI  // v3.73 U2: design (a): [CustomPacks] <folder>=0|1 in SH4Refined.ini (CONTRACT 3.3)
+    if (!g_iniFallback) {
+        char *sect = (char *)malloc(32768);
+        char (*ikey)[CU_NAME_MAX] = (char(*)[CU_NAME_MAX])calloc(128, CU_NAME_MAX);
+        int *ival = (int *)calloc(128, sizeof *ival), nk = 0;
+        if (sect && ikey && ival) {
+            const DWORD sl = GetPrivateProfileSectionA("CustomPacks", sect, 32768, g_iniPath);
+            nk = CuPackKeysParse(sect, sl, ikey, ival, 128);
+            for (i = 0; i < n; ++i)
+                for (k = 0; k < nk; ++k)
+                    if (!CuStrICmp(ikey[k], names[i])) {
+                        iniV[i] = ival[k];
+                        break;
+                    }
+            if (nk) {
+                const int ign = CuOrderApplyKeys(ord, ikey, ival, nk);
+                if (!quiet) Log("custom: [CustomPacks] in SH4Refined.ini: %d key(s) read%s", nk, ign ? " (some could not be used: load_order.txt names are full)" : "");
+            }
+        }
+        free(sect), free(ikey), free(ival);
+    }
+#endif
     nOrder = CuOrderPacks(names, n, ord, order, CU_LAYER_MAX - 1, why);
+    for (i = 0; i < n; ++i) {  // v3.73 U2: the state of every pack folder (a kind folder has none), then made to agree with what was placed
+        st[i] = CuPackState(why[i] == CU_PACK_UNDERSCORE, why[i] == CU_PACK_TOOMANY, fileOff[i], iniV[i]);
+        if (why[i] == CU_PACK_OFF && (st[i] == CU_PS_ON || st[i] == CU_PS_ON_INI)) st[i] = CU_PS_OFF_ORDER;
+        else if (why[i] == CU_PACK_USED && (st[i] == CU_PS_OFF_ORDER || st[i] == CU_PS_OFF_INI)) st[i] = fileOff[i] ? CU_PS_ON_INI : CU_PS_ON;
+    }
     for (i = 0; i < n; ++i)
         if (!quiet && (why[i] == CU_PACK_OFF || why[i] == CU_PACK_TOOMANY || (why[i] == CU_PACK_UNDERSCORE && names[i][1])))
-            Log("custom: the pack \"%s\" is off (%s)", names[i], why[i] == CU_PACK_OFF ? "\"-\" in load_order.txt"
+            Log("custom: the pack \"%s\" is off (%s)", names[i], why[i] == CU_PACK_OFF ? (st[i] == CU_PS_OFF_INI ? "[CustomPacks] in SH4Refined.ini" : "\"-\" in load_order.txt")
                 : why[i] == CU_PACK_TOOMANY ? "more than 31 packs" : "its name starts with \"_\"");
+    for (i = 0; i < n; ++i)  // v3.73 U2: on by [CustomPacks] although load_order.txt has "-": a log line only
+        if (!quiet && st[i] == CU_PS_ON_INI) Log("custom: the pack \"%s\" is on ([CustomPacks] in SH4Refined.ini; load_order.txt has \"-\" for it)", names[i]);
     for (i = 0; i < n; ++i)  // v3.70 P2: the files of packs that are off are listed as off (the report misses nothing on disk)
         if (names[i][1] && (why[i] == CU_PACK_OFF || why[i] == CU_PACK_TOOMANY || why[i] == CU_PACK_UNDERSCORE))
-            HsNoteOffPack(names[i], why[i] == CU_PACK_OFF ? "\"-\" in load_order.txt" : why[i] == CU_PACK_TOOMANY ? "more than 31 packs"
-                                                                                       : "its name starts with \"_\"");
+            HsNoteOffPack(names[i], why[i] == CU_PACK_OFF ? (st[i] == CU_PS_OFF_INI ? "off (ini)" : "\"-\" in load_order.txt")  // v3.73 U2: (a)'s reason words
+                                  : why[i] == CU_PACK_TOOMANY ? "more than 31 packs" : "its name starts with \"_\"");
     for (k = 0; k < nOrder; ++k) {
         CuLayer *L = &g_cuLayer[g_cuLayerN];
         memset(L, 0, sizeof *L);
         strcpy_s(L->name, CU_NAME_MAX, names[order[k]]);
         if (!CuJoin(L->dir, MAX_PATH, g_cuDir, names[order[k]])) {  // v3.68 FIX2 (CU368-PATH-001): the pack is skipped
             CuLongSkip2(g_cuDir, names[order[k]]);
+            placed[order[k]] = -2;  // v3.73 U2: not placed, not listed
             continue;
         }
+        placed[order[k]] = g_cuLayerN;  // v3.73 U2: its layer
         ++g_cuLayerN;
-        if (!CuJoin(path, sizeof path, L->dir, "pack.txt")) CuLongSkip2(L->dir, "pack.txt");
-        else if (CuReadText(path, text, 4096)) CuPackTxtParse(text, &L->info);
+        {   // v3.73 U2: pack.ini when it exists, else pack.txt (was: pack.txt only); the row of the table, placed packs in layer order
+            CuPackRow *R = &pt->r[pt->n++];
+            memset(R, 0, sizeof *R);
+            CuReadPackInfo(L->dir, text, &L->info, &R->x);
+            strcpy_s(R->folder, CU_NAME_MAX, names[order[k]]);
+            R->info = L->info;
+            R->state = st[order[k]], R->layer = g_cuLayerN - 1, R->orderOff = fileOff[order[k]];
+        }
         ++packs;
     }
+    for (i = 0; i < n; ++i) {  // v3.73 U2: the other folders (off), A..Z; not the kind folders, not the names refused by U8NameOk
+        CuPackRow *R;
+        char dir[MAX_PATH];
+        if (placed[i] != -1 || why[i] == CU_PACK_KIND || !U8NameOk(v[i].name)) continue;
+        if (pt->n >= CU_PACKROW_MAX) {
+            ++pt->dropped;
+            continue;
+        }
+        R = &pt->r[pt->n++];
+        memset(R, 0, sizeof *R);
+        strcpy_s(R->folder, CU_NAME_MAX, names[i]);
+        R->state = st[i], R->layer = -1, R->orderOff = fileOff[i];
+        if (CuJoin(dir, sizeof dir, g_cuDir, names[i])) CuReadPackInfo(dir, text, &R->info, &R->x);
+        else CuLongSkip2(g_cuDir, names[i]);
+    }
+    if (pt->dropped) Log("custom: %d pack folder(s) past %d are not listed in Options", pt->dropped, CU_PACKROW_MAX);
     for (k = 0; k < g_cuLayerN; ++k) {
         CuScanKind(&out[CU_KIND_WIDE], k, CU_KIND_WIDE, quiet);
         CuScanKind(&out[CU_KIND_TEX], k, CU_KIND_TEX, quiet);
-        g_cuFonts += CuCountFonts(k);
+        g_cuFonts += (fontsN[k] = CuCountFonts(k));
     }
     for (k = 0; k < 2; ++k) {  // the lookup order; one line per conflict and per two files of one key in one layer
         CuList *l = &out[k];
@@ -444,9 +567,18 @@ static int CuScan(CuList out[2], int quiet)
             }
         }
     }
+    {   // v3.73 U2: the placed packs' file and conflict counts (CuLayerCounts needs the sorted lists: above)
+        int lf[CU_LAYER_MAX], lc[CU_LAYER_MAX];
+        memset(lf, 0, sizeof lf), memset(lc, 0, sizeof lc);
+        for (k = 0; k < 2; ++k) CuLayerCounts(out[k].e, out[k].n, g_cuLayerN, lf, lc);
+        for (i = 0; i < pt->n; ++i) {
+            const int L = pt->r[i].layer;
+            if (L > 0 && L < g_cuLayerN) pt->r[i].files = lf[L] + fontsN[L], pt->r[i].conflicts = lc[L];
+        }
+    }
 done:
     if (g_cuTempSkip && !quiet) Log("custom: %d leftover temp name(s) of Content Manager (*.cmtmp, *.cmold, _cmtmp_*) skipped", g_cuTempSkip);  // v3.72 UN372
-    free(v), free(names), free(order), free(why), free(ord), free(text);
+    free(v), free(names), free(order), free(why), free(ord), free(text), free(aux);  // v3.73 U2: + aux
     return packs;
 }
 
@@ -496,10 +628,14 @@ static void CuInit(void)  // DllMain (Init), after ReadIni (MwReadIni sets the W
     CuReadIni();
     CuReadNames();
     CuScan(g_cuList, 0);
+    memcpy(&g_cuPacks, &g_cuPackScan, sizeof g_cuPacks);  // v3.73 U2 (no thread but this one yet)
     g_cuScanOn = g_cuOnAtStart = g_cuEnabled;  // v3.68 C YC368; v3.68 FIX1 (R8): + at the start
     g_cuTexAtStart = g_cuList[CU_KIND_TEX].n + g_cuList[CU_KIND_WIDE].n;
     g_cuInitDone = 1;
     CuSummary("");
+#ifdef V373_IFACE_H  // v3.73 U2: (the slots are not bound yet: this only writes the log line of a table past 15 packs)
+    PkRebindShown();
+#endif
     CheReload(NULL);  // v3.69 P5: the cheats of every layer (cheats.inc)
     HsScanDone();  // v3.70 P2: custom_report.txt + refined_session.ini
 }
@@ -716,6 +852,7 @@ static void CuRescanNow(void)
     EnterCriticalSection(&g_cuLock);
     memcpy(old, g_cuList, sizeof old);
     memcpy(g_cuList, fresh, sizeof fresh);
+    memcpy(&g_cuPacks, &g_cuPackScan, sizeof g_cuPacks);  // v3.73 U2: the pack table swapped with the lists
     CuBankSweepLocked();  // v3.68 FIX1 (CU368-001 / D1): the textures still alive stay counted (was: the count zeroed)
     LeaveCriticalSection(&g_cuLock);
     CuListFree(&old[0]);
@@ -727,6 +864,9 @@ static void CuRescanNow(void)
     CuSummary(when);
     CheReload(byRow ? "for Gameplay > Your Content" : "at the Options exit");  // v3.69 P5: the cheats of every layer (cheats.inc)
     HsScanDone();  // v3.70 P2
+#ifdef V373_IFACE_H  // v3.73 U2 (custom_scan_test.c includes custom.inc without the interface)
+    PkRebindShown();  // the bound pack rows' value / grey / line by key (packrows.inc)
+#endif
     if (wasOn != g_cuEnabled) FnCustomChanged();  // v3.68 C YC368: the font sheet in use from the right place
     if (!g_tpInstalled && g_cuList[CU_KIND_TEX].n + g_cuList[CU_KIND_WIDE].n > 0 && !texBefore)  // v3.68 FIX1 (R8): + Off at the start
         Log("custom: the texture hooks were not installed at this start (%s): custom textures and own-centre pictures at 4:3 need "

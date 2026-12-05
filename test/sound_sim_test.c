@@ -683,8 +683,120 @@ static void TestBgSession(void)
            recovered);
 }
 
+// v3.73 P1: Voice Volume (sound_sim.h SndVoiceDb / SndIsVoiceEntry / the slot -> entry map)
+static void MakeTable(SndPackEnt *e, int count, unsigned first)  // contiguous like sound.pac: offset[i + 1] = offset[i] + size[i]
+{
+    unsigned off = first;
+    int i;
+    for (i = 0; i < count; ++i) {
+        e[i].offset = off;
+        e[i].size = 0x1000u + (unsigned)(i * 37 % 211) * 0x10u;
+        e[i].loop = 0x2C;
+        off += e[i].size;
+    }
+}
+static void TestVoice(void)
+{
+    static SndPackEnt e[SND_PACK_ENTRIES], mus[6];
+    static SndVoiceMap m;
+    int pct, dB, prev, i, n, k;
+    // SndVoiceDb: 100 = exact identity for every dB (also outside -10000 .. 0), 0 = silence, 50 % = dB - 602
+    for (dB = -12000; dB <= 500; dB += 7) CHECK(SndVoiceDb(dB, 100) == dB, "100 %% changed %d to %d", dB, SndVoiceDb(dB, 100));
+    CHECK(SndVoiceDb(0, 101) == 0 && SndVoiceDb(-1234, 250) == -1234, "above 100 %% is the identity");
+    for (dB = -10000; dB <= 0; dB += 50) CHECK(SndVoiceDb(dB, 0) == SND_VOL_MIN, "0 %% gave %d", SndVoiceDb(dB, 0));
+    CHECK(SndVoiceDb(-300, -5) == SND_VOL_MIN, "a negative percent is silence");
+    CHECK(SndVoiceDb(0, 50) == -602 && SndVoiceDb(-1000, 50) == -1602 && SndVoiceDb(-6000, 50) == -6602, "50 %% is dB - 602");
+    CHECK(SndVoiceDb(0, 10) == -2000 && SndVoiceDb(0, 1) == -4000, "10 %% = -20 dB, 1 %% = -40 dB");
+    // the table is the formula, rounded half up
+    CHECK(kSndVoiceOff[0] == SND_VOL_MIN && kSndVoiceOff[100] == 0, "table ends %d / %d", kSndVoiceOff[0], kSndVoiceOff[100]);
+    for (pct = 1; pct <= 100; ++pct) {
+        const int want = (int)floor(2000.0 * log10(pct / 100.0) + 0.5);
+        CHECK(kSndVoiceOff[pct] == want, "table[%d] = %d, the formula %d", pct, kSndVoiceOff[pct], want);
+    }
+    // monotonic over 0 .. 100 for a few starting levels; clamped at both ends
+    for (dB = -10000; dB <= 0; dB += 500) {
+        for (pct = 1, prev = SndVoiceDb(dB, 0); pct <= 100; ++pct) {
+            const int o = SndVoiceDb(dB, pct);
+            CHECK(o >= prev && o <= 0 && o >= SND_VOL_MIN && o <= dB, "dB %d at %d %%: %d after %d", dB, pct, o, prev);
+            prev = o;
+        }
+    }
+    CHECK(SndVoiceDb(-9990, 50) == SND_VOL_MIN, "the low end clamps at -10000 (%d)", SndVoiceDb(-9990, 50));
+    CHECK(SndVoiceDb(-10000, 99) == SND_VOL_MIN && SndVoiceDb(0, 99) == -9, "99 %%: %d / %d", SndVoiceDb(-10000, 99), SndVoiceDb(0, 99));
+    CHECK(SndVoiceDb(300, 95) == 0, "the top clamps at 0 (%d)", SndVoiceDb(300, 95));
+    // the voice list: sorted, unique, inside the pack's entry count; SndIsVoiceEntry agrees with it
+    CHECK(SND_VOICE_ENTRIES_N >= 20, "only %d voice entries", SND_VOICE_ENTRIES_N);
+    for (i = 0; i < SND_VOICE_ENTRIES_N; ++i) {
+        CHECK(kSndVoiceEntries[i] < SND_PACK_ENTRIES, "voice entry %d is outside the pack (%d entries)", kSndVoiceEntries[i], SND_PACK_ENTRIES);
+        if (i) CHECK(kSndVoiceEntries[i] > kSndVoiceEntries[i - 1], "voice list not sorted / unique at %d: %d after %d", i, kSndVoiceEntries[i], kSndVoiceEntries[i - 1]);
+        CHECK(SndIsVoiceEntry(kSndVoiceEntries[i]) == 1, "entry %d is listed but SndIsVoiceEntry says no", kSndVoiceEntries[i]);
+    }
+    for (i = -3, n = 0; i < SND_PACK_ENTRIES + 3; ++i) n += SndIsVoiceEntry(i);
+    CHECK(n == SND_VOICE_ENTRIES_N, "SndIsVoiceEntry counts %d, the list has %d", n, SND_VOICE_ENTRIES_N);
+    CHECK(SndIsVoiceEntry(228) == 0 && SndIsVoiceEntry(274) == 0 && SndIsVoiceEntry(105) == 0 && SndIsVoiceEntry(-1) == 0 &&
+          SndIsVoiceEntry(355) == 0 && SndIsVoiceEntry(65535) == 0, "a non-voice entry counted");
+    CHECK(SndIsVoiceEntry(0) && SndIsVoiceEntry(331) && SndIsVoiceEntry(332) && SndIsVoiceEntry(257) && SndIsVoiceEntry(86), "known voices missing");
+    // the reverse lookup over a synthetic pack table
+    MakeTable(e, SND_PACK_ENTRIES, 0x10AC);
+    MakeTable(mus, 6, 0x50000000u);  // seq*.pac offsets: far from sound.pac's
+    n = SndVoiceBuild(&m, e, SND_PACK_ENTRIES);
+    CHECK(n == SND_VOICE_ENTRIES_N && m.n == n && m.dropped == 0, "built %d of %d (dropped %d)", n, SND_VOICE_ENTRIES_N, m.dropped);
+    for (i = 0; i < SND_PACK_ENTRIES; ++i) {  // hit for every voice, miss for every other entry
+        const int r = SndVoiceLookup(&m, e[i].offset + e[i].size, e[i].offset + e[i].loop, NULL, 0);
+        CHECK(r == (SndIsVoiceEntry(i) ? i : -1), "entry %d: lookup %d", i, r);
+    }
+    CHECK(SndVoiceLookup(&m, e[40].offset + e[40].size, e[40].offset + e[40].loop + 4, NULL, 0) == -1, "a different loopStart is another sound");
+    CHECK(SndVoiceLookup(&m, e[40].offset + e[40].size + 1, e[40].offset + e[40].loop, NULL, 0) == -1, "a different end is another sound");
+    CHECK(SndVoiceLookup(&m, 0, 0, NULL, 0) == -1 && SndVoiceLookup(NULL, 1, 2, NULL, 0) == -1, "unknown slot / no map");
+    // a zero-size entry: never tagged, and it takes no neighbour's key (its end = the previous entry's end)
+    e[41].size = 0;
+    for (i = 42; i < SND_PACK_ENTRIES; ++i) e[i].offset = e[i - 1].offset + e[i - 1].size;  // keep the table contiguous
+    n = SndVoiceBuild(&m, e, SND_PACK_ENTRIES);
+    CHECK(n == SND_VOICE_ENTRIES_N - 1 && m.dropped == 0, "a zero-size voice entry: %d mapped, %d dropped", n, m.dropped);
+    CHECK(SndVoiceLookup(&m, e[41].offset, e[41].offset + e[41].loop, NULL, 0) == -1, "a zero-size entry was tagged");
+    CHECK(SndVoiceLookup(&m, e[40].offset + e[40].size, e[40].offset + e[40].loop, NULL, 0) == 40, "the entry before a zero-size one still hits");
+    e[41].size = 0x1100;  // restore
+    MakeTable(e, SND_PACK_ENTRIES, 0x10AC);
+    // two sounds with the same (end, loopStart): neither is tagged (the voice is left out, the other is no voice anyway)
+    e[100] = e[40];
+    n = SndVoiceBuild(&m, e, SND_PACK_ENTRIES);
+    CHECK(n == SND_VOICE_ENTRIES_N - 1 && m.dropped == 1, "a duplicate key: %d mapped, %d dropped", n, m.dropped);
+    CHECK(SndVoiceLookup(&m, e[40].offset + e[40].size, e[40].offset + e[40].loop, NULL, 0) == -1, "an ambiguous slot was tagged");
+    MakeTable(e, SND_PACK_ENTRIES, 0x10AC);
+    // a pack table that is not the 355-entry one, or none: nothing mapped
+    CHECK(SndVoiceBuild(&m, e, 0) == 0 && SndVoiceBuild(&m, NULL, SND_PACK_ENTRIES) == 0 && SndVoiceBuild(&m, e, SND_PACK_ENTRIES + 1) == 0, "bad tables map nothing");
+    CHECK(SndVoiceBuild(&m, e, 100) == 0 || SndVoiceBuild(&m, e, 100) < SND_VOICE_ENTRIES_N, "a short table maps only what it holds");
+    SndVoiceBuild(&m, e, 100);
+    for (i = 0; i < m.n; ++i) CHECK(m.entry[i] < 100, "short table: entry %d mapped", m.entry[i]);
+    // a music slot is excluded: its (end, loopStart) is a pair of the open seq*.pac table, even when it equals a voice's
+    SndVoiceBuild(&m, e, SND_PACK_ENTRIES);
+    mus[2].offset = e[40].offset, mus[2].size = e[40].size, mus[2].loop = e[40].loop;  // a music pair that collides with voice 40
+    CHECK(SndVoiceLookup(&m, e[40].offset + e[40].size, e[40].offset + e[40].loop, mus, 6) == -1, "a music slot was tagged as a voice");
+    CHECK(SndVoiceLookup(&m, e[66].offset + e[66].size, e[66].offset + e[66].loop, mus, 6) == 66, "another voice with a music table open");
+    mus[2].size = 0;  // an empty music record matches nothing
+    CHECK(SndVoiceLookup(&m, e[40].offset + e[40].size, e[40].offset + e[40].loop, mus, 6) == 40, "an empty music record excluded a voice");
+    // the fingerprint follows the table
+    {
+        const unsigned f0 = SndPackFinger(e, SND_PACK_ENTRIES);
+        CHECK(m.fp == f0, "the map's fingerprint");
+        e[7].size += 4;
+        CHECK(SndPackFinger(e, SND_PACK_ENTRIES) != f0, "the fingerprint ignored a changed size");
+        e[7].size -= 4;
+        CHECK(SndPackFinger(e, SND_PACK_ENTRIES) == f0, "the fingerprint is not stable");
+    }
+    // SndVoiceApply: 100 % never reads the slot (a NULL map and garbage offsets still give the volume back), others scale voices only
+    CHECK(SndVoiceApply(NULL, -1234, 100, 1, 2, NULL, 0) == -1234 && SndVoiceApply(&m, -777, 100, e[40].offset + e[40].size, e[40].offset + e[40].loop, mus, 6) == -777,
+          "100 %% changed a volume");
+    for (k = 0; k < SND_PACK_ENTRIES; ++k)
+        for (pct = 0; pct <= 100; pct += 25) {
+            const int o = SndVoiceApply(&m, -1500, pct, e[k].offset + e[k].size, e[k].offset + e[k].loop, mus, 6);
+            CHECK(o == (SndIsVoiceEntry(k) && pct < 100 ? SndVoiceDb(-1500, pct) : -1500), "entry %d at %d %%: %d", k, pct, o);
+        }
+}
+
 int main(void)
 {
+    TestVoice();  // v3.73 P1
     TestSd356();  // v3.56 SD356
     TestZero();       // v3.58 SD358
     TestBgSession();  // v3.58 SD358  // v3.58 SD358-001: + identities, kills, the Volume Mixer  // v3.58 SD358-002: + disk failures  // v3.58 SD358-003: + pending / confirmed entries

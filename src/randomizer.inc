@@ -134,6 +134,8 @@ static void RzRefinedHookNow(void);  // v3.69 P4 (below)
 static RzWeapons g_rzWt;        // round 2: the weapons a spot may take (built at the start from every script)
 static int g_rzWtOn;            // the weapon table is built (else the weapon spots stay, no weapon is drawn)
 static int g_rzOwnedOk;         // ItemIsObtained 0x4F69C0 is the stock code (its byte array 0x13D7FF8 is read)
+// v3.73 P2: the answered weapons for the Weapon Limits masks (weights_sim.h WtHookBitsL: Safe counts the Torch only while its net runs)
+static unsigned long long PsHookBitsL(int off) { return WtHookBitsL(off, PsHookBits(), g_rzOwnedOk); }
 // the stage in hand: its scans, its plan
 static RzScan g_rzScan[2];
 static int g_rzScanStage = -1, g_rzScanHas1, g_rzVisitOk[2];
@@ -1152,7 +1154,7 @@ static void RzPlanNow(int stage, int mode)
     in.spotShare = RzSpotShareNow();
     in.limitsOff = RzLimitsOff(), in.pipeClear = !RzPipeOk();  // v3.69 P4
     RzRefinedHookNow();
-    RzItemMaskWhyL(&E, NULL, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, in.owned, in.weaponsOut, RzPipeOk(), in.limitsOff, PsHookBits());  // v3.67 WP367: + the Steel Pipe guard  // v3.69 P4: + Weapon Limits
+    RzItemMaskWhyL(&E, NULL, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, in.owned, in.weaponsOut, RzPipeOk(), in.limitsOff, PsHookBitsL(in.limitsOff));  // v3.67 WP367: + the Steel Pipe guard  // v3.69 P4: + Weapon Limits
     in.E = E;
     flags = WtPlanShares(WT_ITEMS, E, RzRoomK(byRoom, stage, 0), g_rzShares);
     g_rzPlanFlags = flags;
@@ -1185,7 +1187,7 @@ static void RzMenuItemMask(WtMask *E, unsigned char *why)
 {
     const int inGame = RzInGameNow();
     const int worldOn = inGame && RzGetItems() == RZP_WORLD && g_rzScanStage >= 0 && g_rzScanMask != 0;
-    RzItemMaskWhyL(E, why, inGame, worldOn, g_rzScanMask, inGame ? RzOwned() : 0, inGame && RzWeaponsOut(), !inGame || RzPipeOk(), RzLimitsOff(), PsHookBits());  // v3.67 WP367  // v3.69 P4
+    RzItemMaskWhyL(E, why, inGame, worldOn, g_rzScanMask, inGame ? RzOwned() : 0, inGame && RzWeaponsOut(), !inGame || RzPipeOk(), RzLimitsOff(), PsHookBitsL(RzLimitsOff()));  // v3.67 WP367  // v3.69 P4
 }
 
 // every item's pickup model must be resident: item_model.bin (0xF000F003; items 1-4, 8-0x0B) and wp_model.bin
@@ -1392,7 +1394,7 @@ static void RzItemsRoomLine(int stage, int room, unsigned rk, int mode, const un
     int i, o = 0, on = 0, nWorld = 0, nOwned = 0, nOne = 0, nNever = 0, nFit = 0, ti[5], nt = 0;
     const unsigned long long owned = RzOwned();
     memset(picked, 0, sizeof picked);
-    RzItemMaskWhyL(&E, why, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, owned, RzWeaponsOut(), RzPipeOk(), RzLimitsOff(), PsHookBits());  // v3.67 WP367  // v3.69 P4
+    RzItemMaskWhyL(&E, why, 1, mode == RZP_WORLD && g_rzScanMask != 0, g_rzScanMask, owned, RzWeaponsOut(), RzPipeOk(), RzLimitsOff(), PsHookBitsL(RzLimitsOff()));  // v3.67 WP367  // v3.69 P4
     WtGetEffective(WT_ITEMS, WT_ALL(WT_N_ITEMS), all);  // the user's set (every entry eligible): which are on
     for (i = 0; i < WT_N_ITEMS; ++i) {
         if (!all[i]) continue;

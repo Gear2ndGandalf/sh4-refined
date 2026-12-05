@@ -434,4 +434,124 @@ static int SndSessMayMute(int recorded) { return recorded != 0; }
 // (the next focus change, the 2 s re-sweep behind other windows, a Volume Mixer change); a whole write clears it
 static int SndMarkDirty(int wrote) { return !wrote; }
 
+// ---------------------------------------------------------------- v3.73 P1: Voice Volume (Sound > Voice Volume, [Sound] VoiceVolume)
+// Scales the volume of the in-game VOICES (the sound.pac entries of voice_entries.h) at the same stubs as Night Mode (SetVolumePan
+// 0x4090A6, SetVolume3D 0x409285), after it; effects, music and the demo streams are not touched.
+// Which sound a slot plays: SndPack (0xEC5560) slot i = +0x10F8 + i * 0x40; Play2D 0x409530 / Play3D 0x409A30 store, before they call
+// SetVolumePan / SetVolume3D, slot +0x2C = entries[e].loop + entries[e].offset (loopStart) and slot +0x30 = entries[e].size +
+// entries[e].offset (end) (SH4Decomp src/sound/sndpack_4089e0.cpp, include/snd_pack.h; the exe's stores at 0x409783 / 0x409798
+// are [ebp+0x1124] / [ebp+0x1128] = slot +0x2C / +0x30). So (end, loopStart) names the entry. PlayMusic 0x40A080 stores the same
+// two fields from music[n] (the seq*.pac table at SndPack +0x10A4, 6 entries), so a slot whose pair is also a music pair is music.
+#include "voice_entries.h"
+#define SND_VOICE_STEP 5        // the row: 0, 5, .., 100 %
+#define SND_PACK_ENTRIES 355    // sound.pac's entry count (SndPack +0x1FF8)
+#define SND_PACK_SLOTS 60       // SndPack's playing slots
+typedef struct { unsigned offset, size, loop; } SndPackEnt;  // one 12-byte entry of an SDPA table (SH4Decomp SndPacSound)
+// round(2000 log10(pct / 100)) in hundredths of a dB for pct 0 .. 100 (pct 0: DSBVOLUME_MIN); the table is written out so the
+// volume hooks (which hold x87 state) do no floating-point work; test\sound_sim_test.c checks it against the formula
+static const short kSndVoiceOff[101] = {
+    -10000, -4000, -3398, -3046, -2796, -2602, -2444, -2310, -2194, -2092,
+    -2000, -1917, -1842, -1772, -1708, -1648, -1592, -1539, -1489, -1442,
+    -1398, -1356, -1315, -1277, -1240, -1204, -1170, -1137, -1106, -1075,
+    -1046, -1017, -990, -963, -937, -912, -887, -864, -840, -818,
+    -796, -774, -754, -733, -713, -694, -674, -656, -638, -620,
+    -602, -585, -568, -551, -535, -519, -504, -488, -473, -458,
+    -444, -429, -415, -401, -388, -374, -361, -348, -335, -322,
+    -310, -297, -285, -273, -262, -250, -238, -227, -216, -205,
+    -194, -183, -172, -162, -151, -141, -131, -121, -111, -101,
+    -92, -82, -72, -63, -54, -45, -35, -26, -18, -9,
+    0,
+};
+// the volume (DirectSound hundredths of a dB, -10000 .. 0) of a voice at pct %: 100 = unchanged (exact), 0 = silent
+static int SndVoiceDb(int dB, int pct)
+{
+    int o;
+    if (pct >= 100) return dB;
+    if (pct <= 0) return SND_VOL_MIN;
+    o = dB + kSndVoiceOff[pct];
+    if (o > 0) o = 0;
+    if (o < SND_VOL_MIN) o = SND_VOL_MIN;
+    return o;
+}
+// 1 = a sound.pac voice entry (voice_entries.h: sorted, so a binary search)
+static int SndIsVoiceEntry(int entry)
+{
+    int lo = 0, hi = SND_VOICE_ENTRIES_N - 1;
+    if (entry < 0) return 0;
+    while (lo <= hi) {
+        const int mid = (lo + hi) / 2;
+        if (kSndVoiceEntries[mid] == entry) return 1;
+        if (kSndVoiceEntries[mid] < entry) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return 0;
+}
+// the reverse lookup "slot's (end, loopStart) -> entry", only for the voice entries (built from the pack's own table)
+typedef struct {
+    unsigned end[SND_VOICE_ENTRIES_N], ls[SND_VOICE_ENTRIES_N];
+    unsigned short entry[SND_VOICE_ENTRIES_N];
+    int n;        // voice entries in the map
+    int dropped;  // voice entries left out: another entry has the same (end, loopStart)
+    unsigned fp;  // SndPackFinger of the table it was built from
+} SndVoiceMap;
+// a fingerprint of the first count entries of a table (the map is built again when it changes)
+static unsigned SndPackFinger(const SndPackEnt *e, int count)
+{
+    unsigned h = 2166136261u;
+    int i;
+    for (i = 0; e && i < count; ++i) {
+        h = (h ^ e[i].offset) * 16777619u;
+        h = (h ^ e[i].size) * 16777619u;
+        h = (h ^ e[i].loop) * 16777619u;
+    }
+    return h;
+}
+// builds the map from a pack table of count entries; an entry that is not in the pack, has no size, wraps, or shares its
+// (end, loopStart) with another sound of the pack is left out (never tagged: no change for it). Returns the voices mapped.
+static int SndVoiceBuild(SndVoiceMap *m, const SndPackEnt *e, int count)
+{
+    int i, j;
+    memset(m, 0, sizeof *m);
+    if (!e || count <= 0 || count > SND_PACK_ENTRIES) return 0;
+    m->fp = SndPackFinger(e, count);
+    for (i = 0; i < SND_VOICE_ENTRIES_N; ++i) {
+        const int v = kSndVoiceEntries[i];
+        unsigned end, ls;
+        int dup = 0;
+        if (v >= count || e[v].size == 0) continue;
+        end = e[v].offset + e[v].size;
+        ls = e[v].offset + e[v].loop;
+        if (end < e[v].offset || ls < e[v].offset) continue;
+        for (j = 0; j < count && !dup; ++j)
+            if (j != v && e[j].size && e[j].offset + e[j].size == end && e[j].offset + e[j].loop == ls) dup = 1;
+        if (dup) {
+            ++m->dropped;
+            continue;
+        }
+        m->end[m->n] = end, m->ls[m->n] = ls, m->entry[m->n] = (unsigned short)v;
+        ++m->n;
+    }
+    return m->n;
+}
+// the voice entry a slot plays (its end and loopStart fields), or -1: not a voice, unknown, or a music slot (its pair is also
+// a pair of the open seq*.pac table music[musicN])
+static int SndVoiceLookup(const SndVoiceMap *m, unsigned end, unsigned ls, const SndPackEnt *music, int musicN)
+{
+    int i, k;
+    if (!m) return -1;
+    for (i = 0; i < m->n; ++i) {
+        if (m->end[i] != end || m->ls[i] != ls) continue;
+        for (k = 0; music && k < musicN; ++k)
+            if (music[k].size && music[k].offset + music[k].size == end && music[k].offset + music[k].loop == ls) return -1;
+        return m->entry[i];
+    }
+    return -1;
+}
+// what the volume hooks do: pct 100 (or any sound that is not a voice) gives the volume back as it came
+static int SndVoiceApply(const SndVoiceMap *m, int dB, int pct, unsigned end, unsigned ls, const SndPackEnt *music, int musicN)
+{
+    if (pct >= 100) return dB;
+    return SndVoiceLookup(m, end, ls, music, musicN) < 0 ? dB : SndVoiceDb(dB, pct);
+}
+
 #endif

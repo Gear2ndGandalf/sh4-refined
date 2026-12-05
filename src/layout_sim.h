@@ -58,17 +58,22 @@ enum {
     LP_ET_VICTIMS,   // 37 Enemy Types > Victims (slot 1; the user's Q8)
     // v3.69 (the Options Layout session's v369 layout, LP_MAX 38 -> 40): the two new folder pages
     LP_WIDESCREEN,   // 38 Display > Wide Screen (slot 2; Display is slot 0): Cut-scene View, Movies, Menu Sides, Back
-    LP_YCONTENT,     // 39 Gameplay > Your Content (slot 0; Gameplay is slot 2): Your Content, Your Cheats, Back
+    LP_YCONTENT,     // 39 Gameplay > Your Content (slot 0; Gameplay is slot 2): Your Content, Your Cheats, packs 1-5, More Packs, Presets, Reload Now, Back
+    // v3.73 P3 / P4 (CONTRACT_P3P4.md 1.1, LP_MAX 40 -> 43): the dynamic pages (dynrows.inc)
+    LP_YC_MORE,      // 40 Your Content > More Packs (slot 1; Your Content is slot 0): packs 6-15, Back
+    LP_PRESETS,      // 41 Your Content > Presets (slot 2; Your Content is slot 0): Undo Last Preset, Save as Preset, presets 1-7, More Presets, Back
+    LP_PRESETS_MORE, // 42 Presets > More Presets (slot 0; Presets is slot 2): presets 8-17, Back
     LP_MAX };
 #define LP_N 6
-typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 40 ? 1 : -1];  // v3.69: 40 (was 38; v3.65 RZ365A: 38, was 22)
+typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 43 ? 1 : -1];  // v3.73: 43 (+ More Packs, Presets, More Presets)  // v3.69: 40 (was 38; v3.65 RZ365A: 38, was 22)
 #define OL_ROWS 12      // the most rows a page's table holds (the end mark after it)
 #define OL_MAX_ROWS 11  // PLAN section 4: 11 rows at most (pitch 24: the last row ends at y 360, where the description starts)
 // v3.64 OL364: the fixed description getters layout.inc hands out (OlFixDesc: one per distinct line of a folder, a Back or a
 // value row with a line of its own; test\layout_sim_test.c counts each layout's lines): 25 with StockMoves=1 now (+ the
 // Spirit Key folder's line and "Back to Powers."), so 24 -> 32
 // v3.65 RZ365A: + the new folders', action rows' and Back rows' lines (test\layout_sim_test.c: 47 of both layouts): 32 -> 56
-#define OL_FIX_N 56
+// v3.73 P3 / P4: + the dynamic pages' folder and Back lines (test\layout_sim_test.c: 57 of both layouts): 56 -> 64
+#define OL_FIX_N 64
 
 // v3.65 RZ365A: W-A's texts in the MSG_V65 block (DESIGN 8; offsets from MSG_V65; sh4windowmod.c MsgText routes them). The
 // block's other owners: W-R 32 .. 79, W-B 80 .. 85, W-C 86 .. 90, W-D 91 .. 95, W-E 320 .. 335 (Unbreakable, Discard Broken)
@@ -85,7 +90,21 @@ typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 40 ? 1 : -1];  // v3.69: 40 (w
 // (X-PK's reserved block, free: P1 112 .. 115, P4 116 .. 121, P5 122 / 123; MSG_END unchanged)
 #define V66_TITLE38 124
 typedef char V65IdsFit[V65_LABEL0 + V65_LABEL_N == V65_VALUE0 && V65_VALUE0 + 89 == V65_LINE0 && V65_LINE0 + V65_LINE_N == V65_GREY &&
-                       V65_GREY < V65_OL4X0 && V65_OL4X0 + 64 == 320 && 38 - 22 <= 16 && LP_MAX - 38 <= 2 && V66_TITLE38 + 2 <= 128 ? 1 : -1];
+                       V65_GREY < V65_OL4X0 && V65_OL4X0 + 64 == 320 && 38 - 22 <= 16 && LP_MAX == 43 && V66_TITLE38 + 2 <= 128 ? 1 : -1];  // v3.73: LP_MAX 43 (was LP_MAX - 38 <= 2):
+// pages 38 / 39 keep MSG_V66 + 124 / 125; pages 40 .. 42's titles are MSG_V73 + DY_TITLE40 + 0 .. 2 (dynrows.inc)
+// v3.73 (CONTRACT_P3P4.md 1.2 item 11): the V66 title range is PINNED to pages 38 / 39 (offsets 124, 125). It must never
+// follow LP_MAX: with 43 it would take 126 (modrows.inc CH_GREY_ID, Your Cheats' grey line), 127 and 128 (rzmon.inc's first
+// text, Ghosts Appear). look.inc LkText and sh4windowmod.c MsgText both ask OlV66TitleLp; test\layout_sim_test.c checks it
+#define V66_TITLE_END (V66_TITLE38 + 2)
+static int OlV66TitleLp(int k) { return k >= V66_TITLE38 && k < V66_TITLE_END ? 38 + (k - V66_TITLE38) : -1; }  // MSG_V66 + k: a title's page, or -1
+// v3.73 P3 / P4 (CONTRACT_P3P4.md 1.4): the MSG_V73 block (128 ids; sh4windowmod.c's enum MSG_V73 = MSG_V66 + 160), by offset
+#define DY_LABEL0 0     // 0 .. 34     the label of dynamic slot k (dynrows.inc g_dyTxt[k][0])
+#define DY_LINE0 35     // 35 .. 69    the line of dynamic slot k (g_dyTxt[k][1])
+#define DY_VFOLDER 70   // 70          the value word "Off (folder)"
+#define DY_TITLE40 71   // 71 .. 73    "Parent > Page" of pages 40, 41, 42 (look.inc)
+#define V73_N 128       // 74 .. 127 free (reserved for v3.74.0's pack settings pages)
+typedef char V73IdsFit[DY_LINE0 == DY_LABEL0 + 35 && DY_VFOLDER == DY_LINE0 + 35 && DY_TITLE40 == DY_VFOLDER + 1 &&
+                       DY_TITLE40 + (LP_MAX - 40) <= V73_N ? 1 : -1];
 
 // ---------------------------------------------------------------- the row kinds
 enum {
@@ -102,7 +121,10 @@ enum {
     // a share "21.2 %"; built new, no origin record) and an action row (value-less, Enter acts: Roll Now, Roll Weights; its
     // input the source's function, built new; no folder triangle)
     OLK_WEIGHT,
-    OLK_ACTION
+    OLK_ACTION,
+    // v3.73 P3 / P4 (CONTRACT_P3P4.md 1.3): a dynamic row: its label, value and line come from dynrows.inc; arg = its dynamic
+    // slot 0 .. DY_N - 1 (35). Drawn white with no triangle (not an OlBlueKind); the page is recomposed at Options open
+    OLK_DYN
 };
 // the camera's rows (camera.inc CAMR_*, checked equal in layout.inc)
 #define OL_CAM_ENABLE   0
@@ -135,6 +157,7 @@ enum {
     OLS_WIDTH, OLS_REVERB, OLS_NIGHT,
     OLS_SNDBG,  // v3.56 SD356: Sound > Background
     OLS_SNDDEV,  // v3.60 SD360: Sound > Audio Device (sndfollow.inc SdvIn)
+    OLS_VOICE,  // v3.73 P1: Sound > Voice Volume (sound.inc SndVoiceIn)
     // Effects (the Screen Effects page, the Shadows page)
     OLS_FILTER, OLS_CUT, OLS_BLOOM, OLS_GRADE, OLS_LENS, OLS_DOF, OLS_BLUR, OLS_NSTR, OLS_NTYPE, OLS_NCOL, OLS_SHEDGE, OLS_SHDARK,
     OLS_FSTR, OLS_PREVIEW,  // v3.58 PV358: Effects > Filter Strength, Preview (preview.inc PvFsIn / PvModeIn)
@@ -197,6 +220,10 @@ typedef struct {
 // page id and row name; its label is the row name, its line the plan's; layout.inc gives them their MSG_V65 ids, not the pool's)
 #define OLA(src, label, desc, pp, pn) OLR(OLK_ACTION, src, 0, label, desc, pp, pn)
 #define OLWT(arg, pp, pn, line, sect, key) OLR(OLK_WEIGHT, OLS_NONE, arg, 0, line, pp, pn),
+// v3.73 (CONTRACT_P3P4.md 1.3): a dynamic row (slot = its dynamic slot; no source: each source stays placed once)
+#define OLDYN(slot, pp, pn) OLR(OLK_DYN, OLS_NONE, slot, 0, 0, pp, pn)
+#define DY_N 35  // the dynamic slots (dynrows.inc's table: 0 .. 4 packs 1-5, 5 Reload Now, 6 .. 15 packs 6-15, 16 Undo, 17 Save,
+                 // 18 .. 24 presets 1-7, 25 .. 34 presets 8-17)
 // v3.66 PK366: Gameplay > About's line: the plan's line 1 with the build's version, then the testers (about_sim.h
 // AboutBuild; layout.inc OlAboutInit fills it before the rows are built). Until then: the plan's line 1.
 static char g_olAboutDesc[160] = OLW_GAMEPLAY_ABOUT_D;
@@ -306,6 +333,7 @@ static const OlRowDef kOlSound[] = {
     OLV(OLS_WIDTH, "sound", "Stereo Width"),  // v3.64 OL364: OA1-6 under Sound Mode (it greys with Mono; a live page's order is free: the stock records keep their origin row)
     OLR_M(OLK_VALUE, OLS_BGM, 0, OLW_SOUND_MUSIC_VOLUME_L, 0, "sound", "Music Volume"),      // the stock BGM Volume record: its bar
     OLR_M(OLK_VALUE, OLS_SE, 0, OLW_SOUND_EFFECTS_VOLUME_L, 0, "sound", "Effects Volume"),  // by its input (0x525672, volbar_sim.h)
+    OLV(OLS_VOICE, "sound", "Voice Volume"),  // v3.73 P1: after Effects Volume (sound.inc SndVoiceIn)
     OLV(OLS_REVERB, "sound", "Room Reverb"), OLV(OLS_NIGHT, "sound", "Night Mode"),  // v3.64 OL364: - Stereo Width (OA1-6)
     OLV(OLS_SNDBG, "sound", "Background"),  // v3.56 SD356: Mute / Play (sound.inc SndBgIn)
     OLV(OLS_SNDDEV, "sound", "Audio Device"),  // v3.60 SD360: Default / the output devices (sndfollow.inc SdvIn)
@@ -355,7 +383,32 @@ static const OlRowDef kOlWideScreen[] = {  // v3.69: Display > Wide Screen (page
 static const OlRowDef kOlYContent[] = {  // v3.69: Gameplay > Your Content (page 39): the custom folder's switch and the data cheats
     OLV(OLS_CUSTOM, "ycontent", "Your Content"),  // v3.68 C YC368 (modrows.inc CuRowIn)
     OLV(OLS_CHEATS, "ycontent", "Your Cheats"),  // v3.69 P5 (modrows.inc ChRowIn): greyed "Needs Your Content on." (a DEPS entry; ChRowDesc)
+    // v3.73 P3 / P4 (CONTRACT_P3P4.md 1.3): packs 1-5 (dynamic slots 0 .. 4), the More Packs / Presets folders, Reload Now (slot 5)
+    OLDYN(0, "ycontent", "Pack 1"), OLDYN(1, "ycontent", "Pack 2"), OLDYN(2, "ycontent", "Pack 3"),
+    OLDYN(3, "ycontent", "Pack 4"), OLDYN(4, "ycontent", "Pack 5"),
+    OLF(LP_YC_MORE, OLW_YCONTENT_MORE_PACKS_L, OLW_YCONTENT_MORE_PACKS_D, "ycontent", "More Packs"),
+    OLF(LP_PRESETS, OLW_YCONTENT_PRESETS_L, OLW_YCONTENT_PRESETS_D, "ycontent", "Presets"),
+    OLDYN(5, "ycontent", "Reload Now"),
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
+static const OlRowDef kOlYcMore[] = {  // v3.73 P3: Your Content > More Packs (page 40): packs 6-15 (dynamic slots 6 .. 15)
+    OLDYN(6, "ycontent_more", "Pack 6"), OLDYN(7, "ycontent_more", "Pack 7"), OLDYN(8, "ycontent_more", "Pack 8"),
+    OLDYN(9, "ycontent_more", "Pack 9"), OLDYN(10, "ycontent_more", "Pack 10"), OLDYN(11, "ycontent_more", "Pack 11"),
+    OLDYN(12, "ycontent_more", "Pack 12"), OLDYN(13, "ycontent_more", "Pack 13"), OLDYN(14, "ycontent_more", "Pack 14"),
+    OLDYN(15, "ycontent_more", "Pack 15"),
+    OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
+static const OlRowDef kOlPresets[] = {  // v3.73 P4: Your Content > Presets (page 41): Undo (slot 16), Save (17), presets 1-7 (18 .. 24)
+    OLDYN(16, "presets", "Undo Last Preset"), OLDYN(17, "presets", "Save as Preset"),
+    OLDYN(18, "presets", "Preset 1"), OLDYN(19, "presets", "Preset 2"), OLDYN(20, "presets", "Preset 3"),
+    OLDYN(21, "presets", "Preset 4"), OLDYN(22, "presets", "Preset 5"), OLDYN(23, "presets", "Preset 6"),
+    OLDYN(24, "presets", "Preset 7"),
+    OLF(LP_PRESETS_MORE, OLW_PRESETS_MORE_PRESETS_L, OLW_PRESETS_MORE_PRESETS_D, "presets", "More Presets"),
+    OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
+static const OlRowDef kOlPresetsMore[] = {  // v3.73 P4: Presets > More Presets (page 42): presets 8-17 (dynamic slots 25 .. 34)
+    OLDYN(25, "presets_more", "Preset 8"), OLDYN(26, "presets_more", "Preset 9"), OLDYN(27, "presets_more", "Preset 10"),
+    OLDYN(28, "presets_more", "Preset 11"), OLDYN(29, "presets_more", "Preset 12"), OLDYN(30, "presets_more", "Preset 13"),
+    OLDYN(31, "presets_more", "Preset 14"), OLDYN(32, "presets_more", "Preset 15"), OLDYN(33, "presets_more", "Preset 16"),
+    OLDYN(34, "presets_more", "Preset 17"),
+    OL_BACK(OLW_BACK_PRESETS), OL_END };
 static const OlRowDef kOlPlayer[] = {
     OLV(OLS_MOVE, "player", "Move Speed"), OLV(OLS_REGEN, "player", "Regeneration"),  // v3.64 OL364: - Medallion (OA1-4: to Items)
     OLV(OLS_GRAB, "player", "Grab Escape"), OLV(OLS_NOCLIP, "player", "No Clip"), OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
@@ -483,6 +536,10 @@ static const OlPageDef kOlPage[LP_MAX] = {
     // v3.69: ids 38, 39
     { LP_DISPLAY, OLW_T_WIDE_SCREEN, "widescreen", kOlWideScreen, 0, LP_SOUND },  // v3.69: StockMoves=0: its folder row sits on Sound (Display is full there)
     { LP_GAMEPLAY, OLW_T_YOUR_CONTENT, "ycontent", kOlYContent },
+    // v3.73 P3 / P4: ids 40 .. 42 (the dynamic pages)
+    { LP_YCONTENT, OLW_T_MORE_PACKS, "ycontent_more", kOlYcMore },
+    { LP_YCONTENT, OLW_T_PRESETS, "presets", kOlPresets },
+    { LP_PRESETS, OLW_T_MORE_PRESETS, "presets_more", kOlPresetsMore },
 };
 // the order layout.inc builds the pages in: children before their parents (a folder row needs its page built)
 #define OL_PAGES LP_MAX  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)  // v3.64 OL364: all 22 (20 = Spirit Key)  // v3.65 RZ365A: all 38
@@ -490,7 +547,7 @@ static const int kOlBuildOrder[OL_PAGES] = {
     // v3.65 RZ365A: the group pages, then Item Types / Enemy Types / Supply Weights (before Randomizer and Items)
     LP_IT_SUPPLIES, LP_IT_MELEE, LP_IT_LONG, LP_IT_SHORT, LP_IT_OTHERS, LP_IT, LP_ET_MONSTERS, LP_ET_VICTIMS, LP_ET_GHOSTS, LP_ET,
     LP_SW_SUPPLIES, LP_SW_MELEE, LP_SW_LONG, LP_SW_SHORT, LP_SW_OTHERS, LP_SW,
-    LP_WIDESCREEN /* v3.69 */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
+    LP_WIDESCREEN /* v3.69 */, LP_YC_MORE, LP_PRESETS_MORE, LP_PRESETS /* v3.73 */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
                                                LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_SPIRITKEY /* v3.64 OL364 */, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,
                                                LP_INTERFACE, LP_SOUND, LP_EFFECTS, LP_GAMEPLAY };
 

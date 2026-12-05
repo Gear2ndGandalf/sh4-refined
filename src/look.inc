@@ -27,7 +27,7 @@
 
 #define LK_DN 9  // v3.58 PV358: the grey lines (one per dependent row; was 8: + Filter Strength, V53 + 552 was free)
 enum { LK_T0 = 512, LK_R0 = LK_T0 + 24, LK_D0 = LK_R0 + 8, LK_END = LK_D0 + LK_DN };  // MSG_V53 + 512 .. 575 (BRIEF_COMMON: w3's)
-typedef char LkIdsFit[LK_END <= 576 && 38 - 22 <= 16 && LP_MAX - 38 <= 2 && LKR_N <= 8 ? 1 : -1];  // v3.69: pages 38 / 39's titles are MSG_V66 + V66_TITLE38 / +1  // v3.65 RZ365A: pages 0 .. 21's titles here (LK_T0 + lp), 22 .. 37's in MSG_V65 + 0 .. 15 (was LP_MAX <= 24)
+typedef char LkIdsFit[LK_END <= 576 && 38 - 22 <= 16 && LP_MAX == 43 && LKR_N <= 8 ? 1 : -1];  // v3.73: LP_MAX 43 (was LP_MAX - 38 <= 2): pages 40 .. 42's titles are MSG_V73 + DY_TITLE40 + 0 .. 2  // v3.69: pages 38 / 39's titles are MSG_V66 + V66_TITLE38 / +1  // v3.65 RZ365A: pages 0 .. 21's titles here (LK_T0 + lp), 22 .. 37's in MSG_V65 + 0 .. 15 (was LP_MAX <= 24)
 typedef char LkBlockFit[MSG_V53 + 576 == MSG_V54 ? 1 : -1];  // the block before v3.54's  // v3.54 OL34
 
 #define LK_STRIP_Y 68         // the strip's top: the title is font 0 at y 36 (0x5259C3), row 0 at y 96
@@ -58,12 +58,17 @@ static volatile LONG g_lkStripGo = -1;  // the top page a click asked for (PageK
 // v3.65 RZ365A: the v3.65 rows' grey line (the cursor row's: only its description is drawn), MSG_V65 + V65_GREY
 static BYTE g_lkGrey65[768];
 // v3.65 RZ365A: a page's "Parent > Page" id: pages 0 .. 21 in the V53 block (LK_T0 + lp), 22 .. 37 in MSG_V65 + 0 .. 15
-static DWORD LkTitleId(int lp) { return lp < 22 ? MSG_V53 + LK_T0 + lp : lp < 38 ? MSG_V65 + V65_TITLE0 + (lp - 22) : MSG_V66 + V66_TITLE38 + (lp - 38); }  // v3.69: 38 / 39 in X-PK's reserved block of MSG_V66
+static DWORD LkTitleId(int lp) { return lp < 22 ? MSG_V53 + LK_T0 + lp : lp < 38 ? MSG_V65 + V65_TITLE0 + (lp - 22) : lp < 40 ? MSG_V66 + V66_TITLE38 + (lp - 38) :
+                                        MSG_V73 + DY_TITLE40 + (lp - 40); }  // v3.69: 38 / 39 in X-PK's reserved block of MSG_V66  // v3.73: 40 .. 42 in MSG_V73
 static const BYTE *LkText(int id)
 {
     const int i = id - MSG_V53;
-    if (id >= MSG_V66 + V66_TITLE38 && id < MSG_V66 + V66_TITLE38 + (LP_MAX - 38)) {  // v3.69: pages 38, 39 (Wide Screen, Your Content)
-        const BYTE *t = g_lkTitle[38 + id - (MSG_V66 + V66_TITLE38)];
+    if (id >= MSG_V66 && id < MSG_V66 + 128 && OlV66TitleLp(id - MSG_V66) >= 0) {  // v3.69: pages 38, 39 (Wide Screen, Your Content)
+        const BYTE *t = g_lkTitle[OlV66TitleLp(id - MSG_V66)];  // v3.73: the range pinned (V66_TITLE_END; was + (LP_MAX - 38): 126 / 128 safe)
+        return t[0] == 0x00 && t[1] == 0x80 ? t : g_lkEmpty;
+    }
+    if (id >= MSG_V73 + DY_TITLE40 && id < MSG_V73 + DY_TITLE40 + (LP_MAX - 40)) {  // v3.73 P3 / P4: pages 40 .. 42
+        const BYTE *t = g_lkTitle[40 + id - (MSG_V73 + DY_TITLE40)];
         return t[0] == 0x00 && t[1] == 0x80 ? t : g_lkEmpty;
     }
     if (id >= MSG_V65 + V65_TITLE0 && id < MSG_V65 + V65_TITLE0 + (38 - 22)) {  // v3.65 RZ365A: pages 22 .. 37
@@ -373,7 +378,11 @@ static int Lk65RowGrey(int page, int row)  // LkRowGrey: a v3.65 DEPS row whose 
     int op, orow, arg;
     const int k = Lk65OfRow(page, row);
     if (k >= 0) return !Lk65On(k);
-    return OlRowAt(page, row, &op, &orow, &arg) == OLK_WEIGHT && WtRowGrey(arg);
+    switch (OlRowAt(page, row, &op, &orow, &arg)) {
+    case OLK_WEIGHT: return WtRowGrey(arg);
+    case OLK_DYN: return DyRowGrey(arg);  // v3.73 P3 / P4 (CONTRACT_P3P4.md 2.1 step 5): the provider's grey (an "Off (folder)" pack)
+    }
+    return 0;
 }
 
 // ---------------------------------------------------------------- the records of a page (LoadSlot, ResetPages)

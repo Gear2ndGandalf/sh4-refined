@@ -223,18 +223,29 @@ static WtMask WtMaskAnswered(unsigned long long hookBits)
         if (kWtItems[i].item >= 0x10 && (hookBits >> (kWtItems[i].item - 0x10) & 1u)) m |= WT_BIT(i);
     return m;
 }
+// v3.73 P2: the answered weapons as the masks below see them. Off: exactly hookBits (v3.72.2). Safe: the Torch (item 0x34, bit 0x24)
+// counts as answered only while its story net can run (torchNetOk = g_rzOwnedOk; RzNetsTick sets flag 0x21D): the Torch's
+// pickup is story-safe only with it. Callers pass PsHookBitsL(off).
+static unsigned long long WtHookBitsL(int off, unsigned long long hookBits, int torchNetOk)
+{
+    return off || torchNetOk ? hookBits : hookBits & ~(1ull << (0x34 - 0x10));
+}
 // Weapon Limits (off = 1): NEVER_PLACE and the Steel Pipe guard are gone; NO_TEXT / NEVER_DROP stay for a weapon the hook does
-// not answer (a fact, not a limit). off = 0 gives v3.68's masks bit for bit.
-static WtMask WtMaskNeverPlaceL(int off) { return off ? 0 : WtMaskNeverPlace(); }
+// not answer (a fact, not a limit). v3.73 P2: Safe drops NO_TEXT / NEVER_DROP (and NEVER_PLACE for a NO_TEXT weapon) for an
+// answered weapon too (Pistol; the Torch with its net, WtHookBitsL); every other Safe limit is v3.68's. hookBits 0: v3.68's masks.
+static WtMask WtMaskNeverPlaceL(int off, unsigned long long hookBits)
+{
+    return off ? 0 : WtMaskNeverPlace() & ~(WtItemMaskOfFlags(WTF_NO_TEXT) & WtMaskAnswered(hookBits));
+}
 static WtMask WtMaskNoTextL(int off, unsigned long long hookBits)
 {
-    const WtMask m = WtMaskNeverPlace() & WtItemMaskOfFlags(WTF_NO_TEXT);
-    return off ? m & ~WtMaskAnswered(hookBits) : m;
+    (void)off;
+    return (WtMaskNeverPlace() & WtItemMaskOfFlags(WTF_NO_TEXT)) & ~WtMaskAnswered(hookBits);
 }
 static WtMask WtMaskNeverDropL(int off, unsigned long long hookBits)
 {
-    const WtMask m = WtMaskNeverDrop();
-    return off ? m & ~WtMaskAnswered(hookBits) : m;
+    (void)off;
+    return WtMaskNeverDrop() & ~WtMaskAnswered(hookBits);
 }
 static WtMask WtMaskPipeL(int off, int pipeOk) { return off ? 0 : WtMaskPipe(pipeOk); }
 static int WtStoryFlag(const unsigned char *flags, int n) { return flags && n >= 0 && n < 0x140 * 8 ? (flags[n / 8] >> (n & 7)) & 1 : 0; }

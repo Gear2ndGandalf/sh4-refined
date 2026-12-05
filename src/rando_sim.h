@@ -1051,7 +1051,7 @@ static void RzItemMaskWhyL(WtMask *E, unsigned char *why, int inGame, int worldO
     if (why) memset(why, 0, WT_N_MAX);
     if (inGame) WtMaskOut(E, why, WT_N_ITEMS, WtMaskPipeL(off, pipeOk), WTW_PIPE);  // v3.67 WP367
     WtMaskOut(E, why, WT_N_ITEMS, WtMaskNoTextL(off, hookBits), WTW_NO_TEXT);  // v3.67 WP367
-    WtMaskOut(E, why, WT_N_ITEMS, WtMaskNeverPlaceL(off), WTW_NEVER_LOOSE);
+    WtMaskOut(E, why, WT_N_ITEMS, WtMaskNeverPlaceL(off, hookBits), WTW_NEVER_LOOSE);
     if (!inGame) return;
     WtMaskOut(E, why, WT_N_ITEMS, WtMaskOneWeapon(weaponsOut), WTW_ONE_WEAPON);
     WtMaskOut(E, why, WT_N_ITEMS, WtItemMaskOwned(owned), WTW_OWNED);
@@ -1326,6 +1326,9 @@ static int RzRefinedScriptOk(const unsigned *p, int item)
         if (p[i] != want[i]) return 0;
     return 1;
 }
+// v3.73 P2: the pickup question / "got it" line of a Refined weapon script as offsets in the MSG_V66 block (pickscript.inc: the
+// Pistol's 120 / 121 inside P4's block 116 .. 121, the Torch's 133 / 134, free ids of X-PK's reserved run); item 0x10 / 0x34
+static int RzWlPickK(int item, int say) { return item == 0x34 ? 133 + (say != 0) : 120 + (say != 0); }
 // message bytes (sh4windowmod.c Encode's byte mode, discard_sim.h DcAskBytes): 00 80, the characters (space 0, else 0x100 - c),
 // then FFF7 (the Yes / No page, default Yes) when yn, then FFFF. Returns the bytes written, 0 = does not fit
 static int RzMsgBytes(unsigned char *out, int n, const char *s, int yn)

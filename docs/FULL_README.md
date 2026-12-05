@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.72.2). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.73.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.72.2 dll except for its time stamps.
+>   v3.73.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1637,6 +1637,37 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
   (kept) and a good one is used or made.
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
+
+## New in v3.73.0
+
+Four additions: a Voice Volume row, own pickup texts for the Pistol and the Torch, switches for your content packs, and presets.
+Not yet tested in the game.
+
+- **Voice Volume (Options > Sound).** A new row after Effects Volume, 0 to 100 %, steps of 5, default 100 %. It lowers the voices
+  of Henry and Eileen in play (Playable Eileen on or off); cut-scenes, music, footsteps, doors, hits, monsters and the ambience stay
+  as they are. At 100 % the voices play as in v3.72.2. With Night Mode on, the voice is lowered after Night Mode. "No" at the
+  Options exit puts the value back. An ini value that is not a number from 0 to 100 gives 100.
+- **Pickup texts for the Pistol and the Torch.** Both now have their own pickup question ("There's a pistol here. Take it?",
+  "There's a torch here. Take it?", then "You got the Pistol." / "You got the Torch."; the wording is a draft). With Weapon Limits
+  on Safe their rows in Item Types and Supply Weights are no longer grey, so they can be given a share (both start at 0 %).
+  Safe clears the Torch only where Refined's own safety net runs; where it does not, the Torch row stays grey with "No pickup
+  message for it yet." Weapon Limits Off works as in v3.72.2.
+- **Pack rows (Options > Gameplay > Your Content).** Each pack in the custom folder gets a row, On or Off, with a help line (the
+  pack's description, else its version, author, file count and conflicts). Five packs are shown on the page, the rest on a
+  "More Packs" page (15 in all). A folder whose name starts with `_` shows "Off (folder)" and cannot be switched. **Reload Now**
+  reads the folder again without a restart. With Your Content Off the pack rows are grey. A switched row is yellow and is asked
+  about at the Options exit like other changed rows; "No" switches it back. The switch writes On / Off into `custom\load_order.txt`
+  (a "-Name" line = off), the same file SH4 Content Manager uses.
+- **Presets (Options > Gameplay > Your Content > Presets).** Pick a preset to load its settings into `SH4Refined.ini`: what can
+  change live does at once, the rest at the next start; the help line says how many. **Undo Last Preset** puts back what the last
+  loaded preset changed (only one step; loading another preset replaces it). **Save as Preset** saves the current settings as
+  "My preset N" in `SH4Refined\presets\`. Presets are `.ini` files from that folder and, with Your Content On, from `custom\presets\`
+  and each pack's `presets\` folder; 17 are listed, more than 7 go on a "More Presets" page. Sound device and window monitor are
+  never part of a preset.
+
+| Ini key | Default | What it does |
+|---|---|---|
+| `[Sound] VoiceVolume` | 100 | v3.73.0: the volume of Henry's and Eileen's voices in play, 0 to 100 %, written by the Voice Volume row in steps of 5. 100 = as v3.72.2. |
 
 ## New in v3.72.2
 

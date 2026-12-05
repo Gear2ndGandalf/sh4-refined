@@ -52,8 +52,79 @@ static void TestLimitsText(void)
         CHECK(RzMsgBytes(b, 64, "x", 0) == 5 && b[3] == 0xFF && b[4] == 0xFF && !RzMsgBytes(b, 6, "abcd", 0), "message bytes: no page marker for a plain line; too long = 0");
     }
 }
+// v3.73 P2: the v3.72.2 mask functions (reference copy; weights_v367_ref.c's way)
+static WtMask RefNeverPlaceL(int off) { return off ? 0 : WtMaskNeverPlace(); }
+static WtMask RefNoTextL(int off, unsigned long long h)
+{
+    const WtMask m = WtMaskNeverPlace() & WtItemMaskOfFlags(WTF_NO_TEXT);
+    return off ? m & ~WtMaskAnswered(h) : m;
+}
+static WtMask RefNeverDropL(int off, unsigned long long h)
+{
+    const WtMask m = WtMaskNeverDrop();
+    return off ? m & ~WtMaskAnswered(h) : m;
+}
+static void TestP2Masks(void)
+{
+    const WtMask bp = WT_BIT(WtItemIndex(0x10)), bt = WT_BIT(WtItemIndex(0x34));
+    static const unsigned long long kOther[3] = { 0, 0x7FFFFFFFFFull & ~(1ull | 1ull << 0x24), 1ull << 2 };
+    int off, pa, ta, net, o, bad = 0, nm = 0;
+    for (off = 0; off < 2; ++off) for (pa = 0; pa < 2; ++pa) for (ta = 0; ta < 2; ++ta) for (net = 0; net < 2; ++net) for (o = 0; o < 3; ++o) {
+        const unsigned long long h = kOther[o] | (pa ? 1ull : 0) | (ta ? 1ull << 0x24 : 0);
+        const unsigned long long hb = WtHookBitsL(off, h, net);
+        const WtMask n[3] = { WtMaskNoTextL(off, hb), WtMaskNeverPlaceL(off, hb), WtMaskNeverDropL(off, hb) };
+        const WtMask r[3] = { RefNoTextL(off, h), RefNeverPlaceL(off), RefNeverDropL(off, h) };
+        const int pAns = pa, tAns = ta && (off || net);  // Safe: the Torch only with its net
+        int k;
+        ++nm;
+        for (k = 0; k < 3; ++k) {
+            if (off || (!pa && !ta)) { bad += n[k] != r[k]; continue; }  // Off: v3.72.2 for every input; nothing answered: v3.72.2
+            bad += ((n[k] ^ r[k]) & ~(bp | bt)) != 0;  // no other item's bit changes
+            bad += (r[k] & bp) && (pAns ? (n[k] & bp) != 0 : (n[k] & bp) == 0);
+            bad += (r[k] & bt) && (tAns ? (n[k] & bt) != 0 : (n[k] & bt) == 0);
+            bad += !(r[k] & bp) && (n[k] & bp);
+            bad += !(r[k] & bt) && (n[k] & bt);
+        }
+        if (!off && pa) bad += ((n[0] | n[1] | n[2]) & bp) != 0;
+        if (!off && ta && net) bad += ((n[0] | n[1] | n[2]) & bt) != 0;
+        if (!off && ta && !net) bad += !(n[0] & bt) || !(n[1] & bt) || !(n[2] & bt);
+    }
+    CHECK(!bad && nm == 48, "P2 masks: Off = v3.72.2; Safe = v3.72.2 with nothing answered; an answered Pistol (the Torch with its net) leaves NO_TEXT / NEVER_PLACE / NEVER_DROP, no other bit moves (%d bad, %d)", bad, nm);
+    {   // the other Safe limits stay: the Pipe guard, the few-rooms weapons, no hook = v3.72.2
+        const unsigned long long all = 0x7FFFFFFFFFull;
+        const WtMask few = WT_BIT(WtItemIndex(0x13)) | WT_BIT(WtItemIndex(0x32)) | WT_BIT(WtItemIndex(0x2F)) | WT_BIT(WtItemIndex(0x12));
+        WtMask e;
+        unsigned char why[WT_N_MAX];
+        RzItemMaskWhyL(&e, why, 1, 0, 0, 0, 0, 0, 0, all);
+        CHECK(why[WtItemIndex(0x12)] == WTW_PIPE && why[WtItemIndex(0x13)] == WTW_NEVER_LOOSE && !(e & few) && !why[WtItemIndex(0x10)] && !why[WtItemIndex(0x34)],
+              "P2 Safe with every answer: the Steel Pipe guard and the few-rooms weapons stay, the Pistol / Torch are eligible");
+        RzItemMaskWhyL(&e, why, 1, 0, 0, 0, 0, 1, 0, WtHookBitsL(0, all, 0));
+        CHECK(!(e & bt) && why[WtItemIndex(0x34)] == WTW_NO_TEXT && (e & bp), "P2 Safe, Torch net off: the Torch stays 'No pickup message', the Pistol is eligible");
+        RzItemMaskWhyL(&e, why, 1, 0, 0, 0, 0, 1, 0, 0);
+        CHECK(!(e & bp) && why[WtItemIndex(0x10)] == WTW_NO_TEXT && why[WtItemIndex(0x34)] == WTW_NO_TEXT, "P2 Safe, the message hook not Refined's: both stay 'No pickup message'");
+    }
+}
+static void TestP2Texts(void)
+{
+    static const char *const kT[4] = { "There's a pistol here. Take it?", "You got the Pistol.", "There's a torch here. Take it?", "You got the Torch." };
+    unsigned char b[64];
+    int i, ok = 1;
+    for (i = 0; i < 4; ++i) ok &= RzMsgBytes(b, 64, kT[i], !(i & 1)) > 0 && b[0] == 0 && b[1] == 0x80;
+    CHECK(ok, "P2: the four pickup texts encode into the 64-byte buffer");
+    CHECK(RzWlPickK(0x10, 0) == 120 && RzWlPickK(0x10, 1) == 121 && RzWlPickK(0x34, 0) == 133 && RzWlPickK(0x34, 1) == 134,
+          "P2: the Pistol's pair is 120 / 121, the Torch's 133 / 134 (each its own pair)");
+    {   // the scripts point at their own pair
+        unsigned sp[16], st[16];
+        RzRefinedScript(sp, 1000 + RzWlPickK(0x10, 0), 1000 + RzWlPickK(0x10, 1), 0x10);
+        RzRefinedScript(st, 1000 + RzWlPickK(0x34, 0), 1000 + RzWlPickK(0x34, 1), 0x34);
+        CHECK(RzRefinedScriptOk(sp, 0x10) && RzRefinedScriptOk(st, 0x34) && sp[3] == 1120u && sp[11] == 1121u && st[3] == 1133u && st[11] == 1134u,
+              "P2: the Pistol and the Torch script each point at their own question / got-it ids");
+    }
+}
 static void TestLimitsMasks(void)
 {
+    TestP2Masks();
+    TestP2Texts();
     static const unsigned long long kHooks[3] = { 0, 1ull | 1ull << 0x24, 0x7FFFFFFFFFull };
     int a, b, c, d, k, bad = 0;
     for (a = 0; a < 2; ++a) for (b = 0; b < 2; ++b) for (c = 0; c < 2; ++c) for (d = 0; d < 3; ++d) for (k = 0; k < 3; ++k) {
@@ -62,9 +133,15 @@ static void TestLimitsMasks(void)
         const unsigned long long own = d == 0 ? 0 : d == 1 ? 0x4000 : 1ull << 5;
         RzItemMaskWhy(&e1, w1, a, b, d == 2 ? 0xFFFF : WT_ALL(WT_N_ITEMS), own, c, k & 1);
         RzItemMaskWhyL(&e2, w2, a, b, d == 2 ? 0xFFFF : WT_ALL(WT_N_ITEMS), own, c, k & 1, 0, kHooks[k]);
-        bad += e1 != e2 || memcmp(w1, w2, WT_N_MAX);
+        if (k == 0) bad += e1 != e2 || memcmp(w1, w2, WT_N_MAX);  // v3.73 P2: no answer = v3.68 bit for bit
+        else {  // an answered Pistol / Torch may change; no other item's bit or reason does
+            const int ip = WtItemIndex(0x10), it = WtItemIndex(0x34);
+            int i;
+            bad += ((e1 ^ e2) & ~(WT_BIT(ip) | WT_BIT(it))) != 0;
+            for (i = 0; i < WT_N_ITEMS; ++i) if (i != ip && i != it) bad += w1[i] != w2[i];
+        }
     }
-    CHECK(!bad, "Safe: RzItemMaskWhyL(off 0) = RzItemMaskWhy for every input and every hook set (%d differ)", bad);
+    CHECK(!bad, "Safe: RzItemMaskWhyL(off 0) = RzItemMaskWhy (v3.68) with no answer; with answers only the Pistol / Torch differ (%d differ)", bad);
     {   // Item Types, Off
         WtMask e, base, sp, kn, pi, to, st;
         unsigned char why[WT_N_MAX];
@@ -94,7 +171,7 @@ static void TestLimitsMasks(void)
         int x, y, z, bad2 = 0;
         for (x = 0; x < 2; ++x) for (y = 0; y < 2; ++y) for (z = 0; z < 4; ++z) {
             s1 = DropMaskOf(x, 3, z == 1 ? 0xF0 : 0, z == 2 ? WtMaskWeapons() : 0, y, none, z & 1, w1);
-            s2 = DropMaskOfL(x, 3, z == 1 ? 0xF0 : 0, z == 2 ? WtMaskWeapons() : 0, y, none, z & 1, w2, 0, 0x7FFFFFFFFFull);
+            s2 = DropMaskOfL(x, 3, z == 1 ? 0xF0 : 0, z == 2 ? WtMaskWeapons() : 0, y, none, z & 1, w2, 0, 0);  // v3.73 P2: no answer
             bad2 += s1 != s2 || memcmp(w1, w2, WT_N_MAX);
         }
         CHECK(!bad2, "Supply Safe: DropMaskOfL(off 0) = DropMaskOf (%d differ)", bad2);

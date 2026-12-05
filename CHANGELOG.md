@@ -4,6 +4,25 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.73.0 (not yet tested in game)
+
+Four additions: a voice volume, pickup texts for two weapons, switches for your content packs, and presets.
+
+- **Voice Volume:** a new row on Options > Sound, after Effects Volume, 0 to 100 % in steps of 5 (default 100 %). It lowers the
+  voices of Henry and Eileen in play; cut-scenes, music and the other sounds stay as they are. At 100 % nothing changes.
+- **Pickup texts for the Pistol and the Torch:** both now ask "Take it?" and say "You got ..." like the other weapons (the wording
+  is a draft). With Weapon Limits on Safe, their rows in Item Types and Supply Weights are no longer grey; they start at 0 %.
+  The Torch stays grey where Refined's safety net does not run.
+- **Your content packs:** Options > Gameplay > Your Content now lists each pack with an On / Off row and a help line (five on the
+  page, the rest on a More Packs page). Reload Now reads the folder again without a restart. A switched pack is marked yellow and
+  asked about when you leave Options; "No" puts it back. The switch is kept in `custom\load_order.txt` (a "-Name" line = off).
+- **Presets:** Your Content > Presets loads a set of settings from a file in one press. Undo Last Preset puts back what the last
+  load changed, and Save as Preset stores your current settings as "My preset N". Settings that cannot change while playing apply
+  at the next start; the help line says how many. The sound device and the window monitor are never part of a preset.
+- **New ini key:** `[Sound] VoiceVolume` (default 100).
+- **Tools in the package:** SH4 Texture Studio 1.19.2 (was 1.19.1) and SH4 Content Manager 0.5.0; both picture guides have new
+  pictures for their first steps.
+
 ## v3.72.2 (tested in game 2026-12-05: the Wall Boss room's depth of field is fixed)
 
 A second fix for the Wall Boss room's depth of field.

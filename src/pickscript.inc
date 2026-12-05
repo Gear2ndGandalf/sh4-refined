@@ -30,19 +30,23 @@ static const DWORD g_psBack = PS_BACK;
 
 // ---------------------------------------------------------------- v3.69 P4: Weapon Limits' texts and the Pistol / Torch scripts
 // W1.md sections 3 and 8. MSG_V66 + 116 .. 121 (P4's block): 116 Safe, 117 Off (the row's values), 118 / 119 their lines, 120 the
-// pickup question and 121 the "got it" line of the two Refined scripts (bank 0: hkMsgLookup serves MSG ids of bank 0; the two
-// weapons share one wording: DRAFT, the user's words may replace them). The scripts are the stock shape (BANK 0; ASK a;
+// pickup question and 121 the "got it" line of the two Refined scripts (bank 0: hkMsgLookup serves MSG ids of bank 0; v3.73 P2: 120 / 121 are the
+// Pistol's pair, the Torch's is MSG_V66 + 133 / 134: DRAFT wording, the user's words may replace them). The scripts are the stock shape (BANK 0; ASK a;
 // CALL_ON_SHOW 0x50ABE0; CASE 0 NEXT; CASE 1 STOP; SAY b; GIVE item; STOP; END), 16 static words each in the dll; the game only
 // tests their pointers for non-null (EVENT_PTR) and reads them through the raw pointer.
 #define PS_WL_ID0 (MSG_V66 + 116)
 #define PS_WL_N 6
-static BYTE g_psWlTxt[PS_WL_N][64];
+// v3.73 P2: the Torch's own pair (the Pistol keeps 120 / 121): MSG_V66 + 133 / 134 (X-PK's reserved 132 .. 159 run: 128 .. 132 are rzmon.inc's,
+// 152 .. 159 pacediag.inc's, 133 .. 151 used by nobody; 122 .. 127 are modrows.inc's, so the P4 block has no room after 121)
+#define PS_WL2_ID0 (MSG_V66 + RzWlPickK(0x34, 0))
+#define PS_WL2_N 2
+static BYTE g_psWlTxt[PS_WL_N + PS_WL2_N][64];
 static unsigned g_psPistolScr[16], g_psTorchScr[16];
 static int g_psRefined;  // the Refined Pistol / Torch answers are in g_psScript
 static const BYTE *PsWlText(int id)
 {
-    const int i = id - PS_WL_ID0;
-    return g_psWlTxt[i >= 0 && i < PS_WL_N ? i : 0];
+    const int i = id - PS_WL_ID0, j = id - PS_WL2_ID0;
+    return g_psWlTxt[i >= 0 && i < PS_WL_N ? i : j >= 0 && j < PS_WL2_N ? PS_WL_N + j : 0];
 }
 static void PsWlTexts(void)
 {
@@ -50,8 +54,10 @@ static void PsWlTexts(void)
     Encode(g_psWlTxt[1], 64, OLW_IT_WEAPON_LIMITS_V_OFF);
     Encode(g_psWlTxt[2], 64, OLW_IT_WEAPON_LIMITS_VD_SAFE);
     Encode(g_psWlTxt[3], 64, OLW_IT_WEAPON_LIMITS_VD_OFF);
-    if (!RzMsgBytes(g_psWlTxt[4], 64, "A weapon lies here. Take it?", 1)) g_psWlTxt[4][0] = 0, g_psWlTxt[4][1] = 0x80, g_psWlTxt[4][2] = g_psWlTxt[4][3] = 0xFF;
-    if (!RzMsgBytes(g_psWlTxt[5], 64, "You got the weapon.", 0)) g_psWlTxt[5][0] = 0, g_psWlTxt[5][1] = 0x80, g_psWlTxt[5][2] = g_psWlTxt[5][3] = 0xFF;
+    if (!RzMsgBytes(g_psWlTxt[4], 64, "There's a pistol here. Take it?", 1)) g_psWlTxt[4][0] = 0, g_psWlTxt[4][1] = 0x80, g_psWlTxt[4][2] = g_psWlTxt[4][3] = 0xFF;
+    if (!RzMsgBytes(g_psWlTxt[5], 64, "You got the Pistol.", 0)) g_psWlTxt[5][0] = 0, g_psWlTxt[5][1] = 0x80, g_psWlTxt[5][2] = g_psWlTxt[5][3] = 0xFF;
+    if (!RzMsgBytes(g_psWlTxt[6], 64, "There's a torch here. Take it?", 1)) g_psWlTxt[6][0] = 0, g_psWlTxt[6][1] = 0x80, g_psWlTxt[6][2] = g_psWlTxt[6][3] = 0xFF;
+    if (!RzMsgBytes(g_psWlTxt[7], 64, "You got the Torch.", 0)) g_psWlTxt[7][0] = 0, g_psWlTxt[7][1] = 0x80, g_psWlTxt[7][2] = g_psWlTxt[7][3] = 0xFF;
     g_rzIdsLimits[0] = PS_WL_ID0, g_rzIdsLimits[1] = PS_WL_ID0 + 1;
 }
 // the message hook is Refined's (the same test as discard.inc DcAvail): the two Refined scripts' texts are served
@@ -61,8 +67,8 @@ static int PsMsgHookLive(void)
 }
 static void PsRefinedBuild(void)  // PsInstall, before the jump goes live (the Refined answers join g_psScript)
 {
-    RzRefinedScript(g_psPistolScr, PS_WL_ID0 + 4, PS_WL_ID0 + 5, 0x10);
-    RzRefinedScript(g_psTorchScr, PS_WL_ID0 + 4, PS_WL_ID0 + 5, 0x34);
+    RzRefinedScript(g_psPistolScr, MSG_V66 + RzWlPickK(0x10, 0), MSG_V66 + RzWlPickK(0x10, 1), 0x10);
+    RzRefinedScript(g_psTorchScr, MSG_V66 + RzWlPickK(0x34, 0), MSG_V66 + RzWlPickK(0x34, 1), 0x34);  // v3.73 P2: its own pair
     g_psRefined = 0;
     if (!RzRefinedScriptOk(g_psPistolScr, 0x10) || !RzRefinedScriptOk(g_psTorchScr, 0x34)) return;
     if (!((unsigned)(ULONG_PTR)g_psPistolScr & 0x4FFFFFFFu) || !((unsigned)(ULONG_PTR)g_psTorchScr & 0x4FFFFFFFu)) return;  // EVENT_PTR's null test

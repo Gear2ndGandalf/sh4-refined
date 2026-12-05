@@ -59,6 +59,7 @@ static int __cdecl RzGetLimits(void);                 // 0 Safe / 1 Off
 static int __cdecl RzDescLimits(void);                // its value line's text id (MSG_V66 + 118 / 119)
 static DWORD g_rzIdsLimits[2];                        // its two value ids (MSG_V66 + 116 / 117; randomizer.inc fills them)
 static int RzLimitsOff(void);                         // [Randomizer] WeaponLimits Off (randomizer.inc)
+static unsigned long long PsHookBitsL(int off);       // v3.73 P2: PsHookBits for the masks (Safe: the Torch only while its net runs)
 static unsigned long long PsHookBits(void);           // pickscript.inc: the answered weapons (bit item - 0x10), the Refined Pistol / Torch ones only while the message hook is Refined's
 static int __cdecl RzInRollNow(BYTE *cfg, int count);      // the action rows (value-less)
 static int __cdecl RzInRollItems(BYTE *cfg, int count);

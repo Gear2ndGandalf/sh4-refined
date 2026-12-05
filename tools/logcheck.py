@@ -321,12 +321,12 @@ MU_EVENTS = (('opened from the pause', 'from the pause'), ('opened from play', '
 SND_IN = re.compile(r'^sound: in: pan law (Smooth|Stock|NOT IN)[^,]*, volume hooks (in|NOT IN) \(Night Mode\), Room Reverb (in|NOT IN)'
                     r'[^,]*, Mono fold (in|NOT IN|off)(?: \(MonoFold=0\))? \(streams\) / (in|NOT IN|off) \(music\)')
 SND_START = re.compile(r"^sound: Mode (\w+) \(the game's Sound (\d+), engine (-?\d+)\), pan law (.+?), Stereo Width (\d+) %, "
-                       r"Headphones floor -(\d+) dB, Room Reverb (On|Off) \(([^)]*)\), Night Mode (\w+), Voice volume not in this "
-                       r"build, Mono fold (on|off); speakers (.+)$")
+                       r"Headphones floor -(\d+) dB, Room Reverb (On|Off) \(([^)]*)\), Night Mode (\w+), Voice volume (?:not in this "
+                       r"build|\d+ %(?: \(no volume hook: no effect\))?), Mono fold (on|off); speakers (.+)$")  # v3.73 P1: Voice volume N %
 SND_FIRST = re.compile(r"^sound: first start: \[Sound\] Mode=(\w+), from the save's Option 1 Sound (-?\d+)")
 SND_BADMODE = re.compile(r'^sound: \[Sound\] Mode="(.*)" is not a mode .*?: (\w+), from the save')
 SND_DIFF = re.compile(r"^sound: the save's Sound (-?\d+) .*? differs from \[Sound\] Mode=(\w+)")
-SND_CHANGE = re.compile(r'^sound: (Mode|Stereo Width|Room Reverb|Night Mode|Background) (\S+) -> (\S+?)(?: %)? \(([^)]*)\)')  # v3.56 SD356: + Background
+SND_CHANGE = re.compile(r'^sound: (Mode|Stereo Width|Room Reverb|Night Mode|Background|Voice Volume) (\S+) -> (\S+?)(?: %)? \(([^)]*)\)')  # v3.56 SD356: + Background
 SND_BYTEFIX = re.compile(r"^sound: the Options block's Sound came in as (-?\d+)")
 SND_ENGFIX = re.compile(r'^sound: the engine was told Sound (-?\d+) but the Options say (\d+)')
 SND_DISC = re.compile(r'^sound: Options discarded: the engine back to Sound (\d+) \(it kept (-?\d+)')

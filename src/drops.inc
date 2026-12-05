@@ -1531,9 +1531,9 @@ static void DropMenuMask(WtMask *E, unsigned char *why)
         WtMask owned = 0, resident = 0;
         if (inGame) {
             guns = DropOwnedGuns(), owned = DropOwnedWeapons(), out = RzWeaponsOut(), pipeOk = RzPipeOk();
-            resident = out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDropL(RzLimitsOff(), PsHookBits()) & ~noScript & ~owned);  // v3.69 P4
+            resident = out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDropL(RzLimitsOff(), PsHookBitsL(RzLimitsOff())) & ~noScript & ~owned);  // v3.69 P4
         }
-        s_E = DropMaskOfL(inGame, guns, owned, resident, out, noScript, pipeOk, s_why, RzLimitsOff(), PsHookBits());  // v3.69 P4
+        s_E = DropMaskOfL(inGame, guns, owned, resident, out, noScript, pipeOk, s_why, RzLimitsOff(), PsHookBitsL(RzLimitsOff()));  // v3.69 P4
         s_have = 1, s_inGame = inGame, s_at = now;
     }
     *E = s_E;
@@ -1576,8 +1576,8 @@ static int DropSupplyDecide(int level, int cls, unsigned roll, int owned, DropWt
         const WtMask ownedW = held | here;                              // (one of each weapon lying at most)
         const WtMask noScript = WtMaskNoScript(PsHookBits());          // v3.67 WP367: the hook's unanswered weapons
         const int out = RzWeaponsOut();
-        in.elig = DropEligOfL(s, owned, ownedW, out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDropL(RzLimitsOff(), PsHookBits()) & ~noScript & ~ownedW),
-                              out, noScript, RzPipeOk(), RzLimitsOff(), PsHookBits());  // v3.67 WP367: + no script, the Steel Pipe guard  // v3.69 P4: Weapon Limits
+        in.elig = DropEligOfL(s, owned, ownedW, out ? 0 : DropResidentWeapons(WtMaskWeapons() & ~WtMaskNeverDropL(RzLimitsOff(), PsHookBitsL(RzLimitsOff())) & ~noScript & ~ownedW),
+                              out, noScript, RzPipeOk(), RzLimitsOff(), PsHookBitsL(RzLimitsOff()));  // v3.67 WP367: + no script, the Steel Pipe guard  // v3.69 P4: Weapon Limits
         if (here) {  // (said only for a weapon with a share: the others could never be drawn anyway)
             static volatile LONG s_qh;
             char nb[200];

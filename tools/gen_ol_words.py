@@ -198,11 +198,17 @@ EXTRA += EXTRA366
 # (Cutscenes, Movies, Menus) on a screen no wider than 4:3 (replaces Cutscenes' old "4:3 is unchanged.")
 EXTRA3701 = [('OLW_WIDESCREEN_GREY_43', 'D', 'Only for wide screens.')]
 EXTRA += EXTRA3701
+# v3.73 P3 / P4 (CONTRACT_P3P4.md 1.5): the three new pages' titles (look.inc draws "Parent > Page") and their Back lines
+EXTRA373 = [('OLW_T_MORE_PACKS', 'T', 'More Packs'), ('OLW_T_PRESETS', 'T', 'Presets'), ('OLW_T_MORE_PRESETS', 'T', 'More Presets'),
+            ('OLW_BACK_YOUR_CONTENT', 'D', 'Back to Your Content.'), ('OLW_BACK_PRESETS', 'D', 'Back to Presets.'),
+            ('OLW_DY_OFF_FOLDER', 'L', 'Off (folder)')]  # dynrows.inc: an underscore pack folder's value (MSG_V73 + DY_VFOLDER; kind L, not V: its line is the provider's, test/vlines_test.c; the value limit 13 is checked in dynrows.inc)
+EXTRA += EXTRA373
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
 # (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'
 # order: test\layout_sim_test.c checks every key against WtKey)
 WEIGHT_SECTIONS = {'RandomizerItems': 0, 'RandomizerEnemies': 34, 'SupplyWeights': 55}
-KIND_CHAR = {'value': 'v', 'bar': 'b', 'folder': 'f', 'combo': 'c', 'screen': 's', 'action': 'a', 'info': 'i'}
+KIND_CHAR = {'value': 'v', 'bar': 'b', 'folder': 'f', 'combo': 'c', 'screen': 's', 'action': 'a', 'info': 'i',
+             'dynamic': 'd'}  # v3.73: a dynamic row (layout_sim.h OLK_DYN; dynrows.inc fills its words)
 
 
 def ident(s):

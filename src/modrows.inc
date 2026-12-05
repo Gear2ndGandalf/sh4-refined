@@ -102,14 +102,16 @@ static void MrSnapshot(void)
     g_mrSnapCu = g_cuEnabled != 0;
     g_mrSnapCh = g_cheEnabled != 0;  // v3.69 P5
     g_mrSnapLd = g_logLevel;
+    PkSnapshot();  // v3.73 P3: each listed pack's state by name (v373_iface.h; packrows.inc)
 }
 static int MrCuChanged(void) { return g_snapOn && (g_cuEnabled != 0) != g_mrSnapCu; }  // v3.70.1 P4: the rows' own yellow (layout.inc OlSrcChanged)
 static int MrChChanged(void) { return g_snapOn && (g_cheEnabled != 0) != g_mrSnapCh; }
 static int MrLdChanged(void) { return g_snapOn && g_logLevel != g_mrSnapLd; }
-static int MrChanged(void) { return g_snapOn && ((g_cuEnabled != 0) != g_mrSnapCu || (g_cheEnabled != 0) != g_mrSnapCh || g_logLevel != g_mrSnapLd); }  // v3.69 P5: + Your Cheats
+static int MrChanged(void) { return g_snapOn && ((g_cuEnabled != 0) != g_mrSnapCu || (g_cheEnabled != 0) != g_mrSnapCh || g_logLevel != g_mrSnapLd || PkChanged()); }  // v3.69 P5: + Your Cheats  // v3.73 P3: + the pack rows (CONTRACT 2.1 step 5)
 static void MrDiscard(void)
 {
     if (!g_snapOn) return;
+    PkDiscard();  // v3.73 P3: the packs switched back (packrows.inc)  // v3.73 LIVE FIX: before Your Content's own switch
     CuSetEnabled(g_mrSnapCu, "Options: No at the exit");
     CheSetEnabled(g_mrSnapCh, "Options: No at the exit");  // v3.69 P5
     LogLevelSet(g_mrSnapLd, "Options: No at the exit");

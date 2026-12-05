@@ -34,7 +34,7 @@ typedef char OlCamRowsMatch[OL_CAM_ENABLE == CAMR_ENABLE && OL_CAM_DIST == CAMR_
                             OL_CAM_TILTSPD == CAMR_TILTSPD && OL_CAM_INVX == CAMR_INVX && OL_CAM_INVY == CAMR_INVY &&
                             OL_CAM_WALL == CAMR_WALL && OL_CAM_MARGIN == CAMR_MARGIN && OL_CAM_FIXED == CAMR_FIXED &&
                             OL_CAM_N == CAMR_N ? 1 : -1];
-typedef char OlIdsFit[LP_MAX <= 40 && OL_ROWS <= 16 && WT_ARG_N <= 255 ? 1 : -1];  // look.inc's per-page arrays hold LP_MAX; BYTE kinds / args  // v3.65 RZ365A: 24 -> 40 (LP_MAX 38; a weight row's arg is a BYTE)
+typedef char OlIdsFit[LP_MAX <= 43 && OL_ROWS <= 16 && WT_ARG_N <= 255 ? 1 : -1];  // look.inc's per-page arrays hold LP_MAX; BYTE kinds / args  // v3.65 RZ365A: 24 -> 40 (LP_MAX 38; a weight row's arg is a BYTE)  // v3.73: 43 (the dynamic pages 40 .. 42)
 
 // ---------------------------------------------------------------- the text block MSG_V54 + 0 .. 127 (handed out in order)
 // v3.55 OL56: + MSG_V55 + 0 .. 63 (MSG_V55 = MSG_V54 + 128: one pool of 192 ids handed out in order; the test counts each
@@ -73,6 +73,7 @@ static int Ol4Add(const char *s)  // the id of text s (the same text: the same i
 
 #include "vlines.inc"  // v3.56 MN356: every value its own line (VlWrapRow / VlBuilt)
 #include "wtrows.inc"  // v3.65 RZ365A: the weight rows (WtRowFill, the thunks, the hold repeat, the texts)
+#include "dynrows.inc"  // v3.73 P3 / P4 (CONTRACT_P3P4.md 2.1): the dynamic rows (DyRowFill, the 35 thunk sets, the texts)
 
 // ---------------------------------------------------------------- the per-row tables of the live pages
 static DWORD g_olLive[LP_MAX][OL_ROWS * 7 + 1];
@@ -114,11 +115,12 @@ OL_OPEN(17) OL_OPEN(18) OL_OPEN(19) OL_OPEN(20) OL_OPEN(21)  // v3.62 HY362: + 1
 OL_OPEN(22) OL_OPEN(23) OL_OPEN(24) OL_OPEN(25) OL_OPEN(26) OL_OPEN(27) OL_OPEN(28) OL_OPEN(29)  // v3.65 RZ365A: L365-0's ids 22 .. 37
 OL_OPEN(30) OL_OPEN(31) OL_OPEN(32) OL_OPEN(33) OL_OPEN(34) OL_OPEN(35) OL_OPEN(36) OL_OPEN(37)
 OL_OPEN(38) OL_OPEN(39)  // v3.69: Display > Wide Screen, Gameplay > Your Content
+OL_OPEN(40) OL_OPEN(41) OL_OPEN(42)  // v3.73 P3 / P4: More Packs, Presets, More Presets
 static const void *OlOpenFn(int lp)
 {
     static const void *const k365[LP_MAX - 22] = { OlOpen22, OlOpen23, OlOpen24, OlOpen25, OlOpen26, OlOpen27, OlOpen28, OlOpen29,
                                                    OlOpen30, OlOpen31, OlOpen32, OlOpen33, OlOpen34, OlOpen35, OlOpen36, OlOpen37,
-                                                   OlOpen38, OlOpen39 };  // v3.65 RZ365A  // v3.69: + 38, 39
+                                                   OlOpen38, OlOpen39, OlOpen40, OlOpen41, OlOpen42 };  // v3.65 RZ365A  // v3.69: + 38, 39  // v3.73: + 40 .. 42
     if (lp >= 22 && lp < LP_MAX) return k365[lp - 22];  // v3.65 RZ365A
     switch (lp) {
     case 6: return OlOpen6;
@@ -149,11 +151,13 @@ OL_FD(12) OL_FD(13) OL_FD(14) OL_FD(15) OL_FD(16) OL_FD(17) OL_FD(18) OL_FD(19) 
 OL_FD(24) OL_FD(25) OL_FD(26) OL_FD(27) OL_FD(28) OL_FD(29) OL_FD(30) OL_FD(31)  // v3.64 OL364
 OL_FD(32) OL_FD(33) OL_FD(34) OL_FD(35) OL_FD(36) OL_FD(37) OL_FD(38) OL_FD(39) OL_FD(40) OL_FD(41) OL_FD(42) OL_FD(43)  // v3.65 RZ365A
 OL_FD(44) OL_FD(45) OL_FD(46) OL_FD(47) OL_FD(48) OL_FD(49) OL_FD(50) OL_FD(51) OL_FD(52) OL_FD(53) OL_FD(54) OL_FD(55)
+OL_FD(56) OL_FD(57) OL_FD(58) OL_FD(59) OL_FD(60) OL_FD(61) OL_FD(62) OL_FD(63)  // v3.73: OL_FIX_N 56 -> 64 (57 lines with the dynamic pages)
 static const void *const kOlFd[OL_FIX_N] = { OlFd0, OlFd1, OlFd2, OlFd3, OlFd4, OlFd5, OlFd6, OlFd7, OlFd8, OlFd9, OlFd10, OlFd11,
                                              OlFd12, OlFd13, OlFd14, OlFd15, OlFd16, OlFd17, OlFd18, OlFd19, OlFd20, OlFd21, OlFd22, OlFd23,
                                              OlFd24, OlFd25, OlFd26, OlFd27, OlFd28, OlFd29, OlFd30, OlFd31,  // v3.64 OL364
                                              OlFd32, OlFd33, OlFd34, OlFd35, OlFd36, OlFd37, OlFd38, OlFd39, OlFd40, OlFd41, OlFd42, OlFd43,
-                                             OlFd44, OlFd45, OlFd46, OlFd47, OlFd48, OlFd49, OlFd50, OlFd51, OlFd52, OlFd53, OlFd54, OlFd55 };  // v3.65 RZ365A
+                                             OlFd44, OlFd45, OlFd46, OlFd47, OlFd48, OlFd49, OlFd50, OlFd51, OlFd52, OlFd53, OlFd54, OlFd55,  // v3.65 RZ365A
+                                             OlFd56, OlFd57, OlFd58, OlFd59, OlFd60, OlFd61, OlFd62, OlFd63 };  // v3.73
 typedef char OlFixFits[sizeof kOlFd / sizeof kOlFd[0] == OL_FIX_N ? 1 : -1];  // v3.64 OL364: one thunk per id
 static const void *OlFixDesc(const char *s)  // a description getter that answers the text s
 {
@@ -292,6 +296,7 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_NIGHT: *a = SndNightIn; break;
     case OLS_SNDBG: *a = SndBgIn; break;  // v3.56 SD356
     case OLS_SNDDEV: *a = SdvIn; break;  // v3.60 SD360: Sound > Audio Device (sndfollow.inc)
+    case OLS_VOICE: *a = SndVoiceIn; break;  // v3.73 P1: Sound > Voice Volume (sound.inc)
     case OLS_FILTER: *a = FxIn3; break;
     case OLS_CUT: *a = FxIn4; break;
     case OLS_BLOOM: *a = PpIn0; break;
@@ -415,7 +420,9 @@ static int OlSrcChanged(int s)
 }
 static int OlSrcChangedAt(int page, int row)
 {
-    return (unsigned)page < LP_MAX && (unsigned)row < OL_ROWS ? OlSrcChanged(g_olSrc[page][row]) : -1;
+    if ((unsigned)page >= LP_MAX || (unsigned)row >= OL_ROWS) return -1;
+    if (g_olKind[page][row] == OLK_DYN) return DyRowChanged(g_olArg[page][row]);  // v3.73 P3 / P4: the provider's yellow (CONTRACT 2.1 step 5)
+    return OlSrcChanged(g_olSrc[page][row]);
 }
 static const DWORD g_olActIds[2] = { 0, 0 };  // v3.65 RZ365A: an action row's value table (id 0 draws nothing; not look.inc's folder table)
 static int OlFindSrc(int s, int *op, int *orow)  // the origin record of source s (first match over the origin pages)
@@ -514,6 +521,12 @@ static int OlBuildPage(int lp, const DWORD *stockExit)
                 continue;
             }
             break;
+        case OLK_DYN:  // v3.73 P3 / P4 (CONTRACT_P3P4.md 2.1 step 1): a dynamic slot's record (dynrows.inc), always built (the template)
+            if (!DyRowFill(r, d)) {
+                OlMiss(lp, d, "not a dynamic row");
+                continue;
+            }
+            break;
         case OLK_ACTION: {  // v3.65 RZ365A: value-less, Enter acts (its owner's input); white, no triangle (OlBlueKind)
             const void *a, *b;
             OlSrcIn(d->src, &a, &b);
@@ -581,6 +594,71 @@ static void VbInstall(void)
     LogAnomaly("options", "layout: writing 0x525672 failed (%s): rolled back; Music / Effects Volume keep the names BGM / SE Volume",
                memcmp(at, kSite.stock, VB_LEN) ? "the stock bytes did not come back either" : "the stock bytes are back");
 }
+// ---------------------------------------------------------------- v3.73 P3 / P4: the dynamic pages (CONTRACT_P3P4.md 2.1 steps 2 - 4)
+// The template of each page 39 .. 42: its rows as OlLayoutBuild built them (every dynamic slot, the More / Presets folders)
+typedef struct {
+    DWORD rec[OL_ROWS * 7];
+    BYTE kind[OL_ROWS], arg[OL_ROWS], src[OL_ROWS];
+    signed char op[OL_ROWS], orow[OL_ROWS];
+    int n;
+} OlDyTpl;
+static OlDyTpl g_olTpl[LP_PRESETS_MORE - LP_YCONTENT + 1];
+typedef char OlDyTplFits[sizeof g_olTpl / sizeof g_olTpl[0] == 4 && LP_YC_MORE == LP_YCONTENT + 1 && LP_PRESETS == LP_YCONTENT + 2 &&
+                         LP_PRESETS_MORE == LP_YCONTENT + 3 ? 1 : -1];
+static int g_olTplOk;
+static void OlDyTplSave(void)  // the end of OlLayoutBuild (after the tree)
+{
+    int k;
+    for (k = 0; k < 4; ++k) {
+        const int lp = LP_YCONTENT + k, n = g_lpCount[lp] > 0 && g_lpCount[lp] < OL_ROWS ? g_lpCount[lp] : 0;
+        OlDyTpl *const tp = &g_olTpl[k];
+        tp->n = n;
+        if (!n) continue;
+        memcpy(tp->rec, g_olLive[lp], 7 * 4 * n);
+        memcpy(tp->kind, g_olKind[lp], n), memcpy(tp->arg, g_olArg[lp], n), memcpy(tp->src, g_olSrc[lp], n);
+        memcpy(tp->op, g_olOp[lp], n), memcpy(tp->orow, g_olOr[lp], n);
+    }
+    g_olTplOk = 1;
+}
+// Recompose page lp (39 .. 42; anything else returns) from its template: the providers bind their slots first, then a row is
+// kept when it is not a dynamic row or a folder, a folder to 41 always, to 40 / 42 when PkShownMore / PsShownMore, a dynamic
+// row when its slot is shown. Run only where the page is not on screen (ResetPages; SubScreen before LoadSlot, screen black):
+// a page's row count never changes while it is shown. Each child page's parent row follows its folder (-1 when left out:
+// the page is then unreachable, its g_lpParent kept)
+static void OlDyRefill(int lp)
+{
+    OlDyTpl *tp;
+    DWORD *const t = (unsigned)lp < LP_MAX ? g_olLive[lp] : NULL;
+    int i, n = 0, c;
+    if (!g_olOn || !g_olTplOk || lp < LP_YCONTENT || lp > LP_PRESETS_MORE) return;
+    tp = &g_olTpl[lp - LP_YCONTENT];
+    if (tp->n <= 0) return;  // (the page was not built: its folder is left out, nothing opens it)
+    if (lp <= LP_YC_MORE) PkBindPage(lp);
+    else PsBindPage(lp);
+    for (c = LP_YC_MORE; c <= LP_PRESETS_MORE; ++c)
+        if (g_lpParent[c] == lp) g_lpParentRow[c] = -1;
+    for (i = 0; i < tp->n && n < OL_ROWS - 1; ++i) {
+        const int kind = tp->kind[i], arg = tp->arg[i];
+        const int keep = kind == OLK_DYN ? arg < DY_N && g_dy[arg].shown
+                       : kind == OLK_FOLDER ? (arg == LP_YC_MORE ? PkShownMore() : arg == LP_PRESETS_MORE ? PsShownMore() : 1)
+                       : 1;
+        if (!keep) continue;
+        memcpy(t + 7 * n, tp->rec + 7 * i, 7 * 4);
+        g_olKind[lp][n] = (BYTE)kind, g_olArg[lp][n] = (BYTE)arg, g_olSrc[lp][n] = tp->src[i];
+        g_olOp[lp][n] = tp->op[i], g_olOr[lp][n] = tp->orow[i];
+        if (kind == OLK_FOLDER && arg >= LP_YC_MORE && arg <= LP_PRESETS_MORE && g_lpParent[arg] == lp) g_lpParentRow[arg] = n;
+        ++n;
+    }
+    t[7 * n] = 0;
+    g_lpTable[lp] = t;
+    g_lpCount[lp] = n;
+    if (g_lcursor[lp] >= n) g_lcursor[lp] = n - 1;
+    if (g_lcursor[lp] < 0) g_lcursor[lp] = 0;
+    {
+        static LONG s_q;
+        if (LogQuota(&s_q, 64)) LogV("options layout: page %d (%s) recomposed: %d of %d rows", lp, kOlPage[lp].title, n, tp->n);
+    }
+}
 // ApplyAspectMenu, after every install that reads or changes the origin pages (OlStockRows last)
 static void OlLayoutBuild(void)
 {
@@ -603,6 +681,7 @@ static void OlLayoutBuild(void)
     g_olOnOffIds[0] = MSG_GP0 + GPM_V0 + GP_OHK * GP_VMAX + 0;  // v3.65 RZ365A: Off / On (One-Hit Kill's value texts)
     g_olOnOffIds[1] = MSG_GP0 + GPM_V0 + GP_OHK * GP_VMAX + 1;
     WtTexts();  // v3.65 RZ365A: the weight rows' grey reasons
+    DyInit(g_olOnOffIds);  // v3.73 P3 / P4: the dynamic slots' roles and value tables (pack rows: Off / On)
     for (lp = 0; lp < LP_MAX; ++lp) {
         g_lpTable[lp] = NULL, g_lpCount[lp] = 0, g_lpTitle[lp] = 0;
         g_lpParent[lp] = -1, g_lpParentRow[lp] = -1;
@@ -626,6 +705,7 @@ static void OlLayoutBuild(void)
             g_lpCount[lp] = 0, g_lpTable[lp] = NULL;
         }
     }
+    OlDyTplSave();  // v3.73 P3 / P4: pages 39 .. 42 as built (every slot, both folders) are the templates OlDyRefill composes from
     for (lp = 0; lp < LP_MAX; ++lp) {
         if (g_lpCount[lp] > OL_MAX_ROWS) ++over;
         if (g_lpCount[lp]) ++pages;
@@ -644,6 +724,8 @@ static void OlLayoutBuild(void)
         "%d rows placed, %d folder rows, %d left out%s%s; %d of %d texts%s",  // (tools\logcheck.py LYL_IN reads this line: its end stays)
         g_olMoves ? "on" : "off", g_olMovesWhy, pages, OlTitle(LP_MENUS, g_olMoves), g_olPlaced, g_olFolders, g_olMissing,
         g_olMissing ? ": " : "", g_olMissed, g_ol4Used, OL4_N, over || g_ol4Full || g_wtLineFull ? " (OVER A LIMIT)" : "");
+    Log("options layout: v3.73 dynamic rows: %d of %d slots built; pages 39 .. 42 recomposed at each opening (packs %s, presets %s)",
+        g_dyRowsBuilt, DY_N, V373_HAVE_PACKS ? "in" : "not in this build", V373_HAVE_PRESETS ? "in" : "not in this build");
     Log("options layout: v3.65 weight rows: %d of %d built (Item Types 34, Enemy Types 21, Supply Weights 34), %d of %d lines; the "
         "hold repeat by the row input, the row draw if that stops", g_wtRowsBuilt, WT_ARG_N, g_wtLineN, V65_LINE_N);  // v3.65 RZ365A
     if (over || g_ol4Full || g_wtLineFull)

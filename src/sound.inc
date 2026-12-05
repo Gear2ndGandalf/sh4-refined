@@ -18,7 +18,10 @@
 //   0x41464B) read g_sndCpuClass instead: 2 = the game's own Waves Reverb on 3D buffers and the area presets (On, after a
 //   probe buffer with the reverb was made at the first frame), 0 = Off. The render read 0x4030B2 stays the game's.
 // - Night Mode: range compression of the volume the game sets at its three SetVolume calls (sound_sim.h SndNightDb).
-// - Voice volume (in-game voices) is planned, not built (PLAN.md: tag Play2D / Play3D slots by sound.pac voice entries).
+// - v3.73 P1: Voice Volume (Sound > Voice Volume, [Sound] VoiceVolume 0..100, default 100): the in-game voices (the sound.pac
+//   entries of voice_entries.h) are lowered by dB' = dB + 2000 log10(pct / 100) at the same two stubs, after Night Mode. The
+//   slot is told by its end / loopStart offsets (sound_sim.h SndVoiceMap, built from the pack's table at the first frame): no new
+//   patch site. At 100 the volume path returns before it reads anything (bit-identical to v3.72.2).
 // Sites (all byte-checked, all or nothing per group with rollback, listed in SH4WM_Patches; none is one of Playable Eileen's
 // 14 sound sites, which sit at the functions' entries: these are inside the bodies past PE's resume points; no cheat-table
 // aob / assert touches them, ct_conflicts.py --span):
@@ -119,6 +122,10 @@ static volatile LONG g_sndMode = -1;   // SND_MODE_*; -1 = not known before the 
 static int g_sndMigrate;               // 1 = [Sound] Mode missing (or a new ini): from the save's byte at the first frame; 2 = not a mode
 static char g_sndModeRaw[64];          // the ini's Mode text when it was not a mode
 static volatile LONG g_sndWidth = 100, g_sndReverb = 1, g_sndNight;
+static volatile LONG g_sndVoice = 100;  // v3.73 P1: [Sound] VoiceVolume, percent of the voices' own volume
+static SndVoiceMap g_sndVmA, g_sndVmB;  // v3.73 P1: the slot -> voice entry map (two copies: the hooks read one while the other is built)
+static const SndVoiceMap *volatile g_sndVmap;  // the live one (NULL until the first build)
+static int g_sndVmInfo, g_sndVmTick;            // v3.73 P1: the first build is logged; frames since the last table check
 static int g_sndLawStock;              // hidden [Sound] PanLaw=Stock
 static int g_sndFloor = SND_FLOOR_DEF; // hidden [Sound] HeadphonesFloor, in hundredths of a dB
 static int g_sndMonoFold = 1;          // hidden [Sound] MonoFold
@@ -130,14 +137,14 @@ static const int *volatile g_sndPan2D = g_sndPanA, *volatile g_sndPanStr = g_snd
 static int g_sndStarted;               // the first frame's work is done
 static int g_sndTickOff;               // the frame-end work faulted: off for this session
 static DWORD g_sndMinuteAt;
-static LONG g_snapSndMode = -1, g_snapSndWidth, g_snapSndReverb, g_snapSndNight;
+static LONG g_snapSndMode = -1, g_snapSndWidth, g_snapSndReverb, g_snapSndNight, g_snapSndVoice;  // v3.73 P1: + Voice Volume
 static int g_sndRowOn, g_sndMenu, g_sndPageBuilt;
-static DWORD g_rowsSnd[6 * 7 + 1];     // the Sound page: Stereo Width, Room Reverb, Night Mode, Background, Audio Device, Back  // v3.56 SD356: + Background  // v3.60 SD360: + Audio Device
+static DWORD g_rowsSnd[7 * 7 + 1];     // the Sound page: Stereo Width, Room Reverb, Night Mode, Background, Audio Device, Voice Volume, Back  // v3.56 SD356: + Background  // v3.60 SD360: + Audio Device  // v3.73 P1: + Voice Volume
 static DWORD g_rowsSnd1[8 * 7];        // Option 1's own copy when the Menu Font row did not make one (7 rows + the end mark)
-static DWORD g_sndModeIds[SND_MODE_N], g_sndWidthIds[11], g_sndRevIds[2], g_sndNightIds[SND_NIGHT_N];
+static DWORD g_sndModeIds[SND_MODE_N], g_sndWidthIds[11], g_sndRevIds[2], g_sndNightIds[SND_NIGHT_N], g_sndVoiceIds[100 / SND_VOICE_STEP + 1];
 // counters (the hooks may run on any thread the game's sound code runs on: interlocked)
 enum { SNC_V2D, SNC_V3D, SNC_VSTR, SNC_NIGHT, SNC_P2D, SNC_P2D_ONE, SNC_P2D_STOCKONE, SNC_PSTR, SNC_PSTR_ONE,
-       SNC_PSTR_STOCKONE, SNC_MUSICFOLD, SNC_Z2D, SNC_Z3D, SNC_ZSTR, SNC_N };  // v3.58 SD358: + the volumes made silent
+       SNC_PSTR_STOCKONE, SNC_MUSICFOLD, SNC_Z2D, SNC_Z3D, SNC_ZSTR, SNC_VOICE, SNC_N };  // v3.58 SD358: + the volumes made silent  // v3.73 P1: + the voice volumes lowered
 static volatile LONG g_sndC[SNC_N];
 static volatile LONG g_sndMonoBlocks;  // stereo stream blocks folded (the 0x40AB4A stub)
 // the unfolded copy of the seq*.pac music (made at the first fold of a load)
@@ -187,7 +194,7 @@ static int g_sdCsOk;                        // g_sdCs is initialised (SdStart)
 // ---------------------------------------------------------------- texts (MSG_V52 + 0 .. 23: SND352's ids)
 enum { SNDM_T, SNDM_L_WIDTH, SNDM_L_REV, SNDM_L_NIGHT, SNDM_L_BACK, SNDM_D_MODE, SNDM_D_WIDTH, SNDM_D_REV, SNDM_D_NIGHT,
        SNDM_D_BACK, SNDM_V_MODE0, SNDM_V_OFF = SNDM_V_MODE0 + SND_MODE_N, SNDM_V_ON, SNDM_V_LOW, SNDM_V_HIGH, SNDM_V_WIDTH,
-       SNDM_N };  // 19 of 24 (V52 + 19 .. 23 kept for the Voice row: label, description, value)
+       SNDM_L_VOICE, SNDM_D_VOICE, SNDM_V_VOICE, SNDM_N };  // 22 of 24 (V52 + 19 .. 21: the Voice Volume row's label, description, value; 22 and 23 still free)  // v3.73 P1
 typedef char SndTextsFit[SNDM_N <= 24 ? 1 : -1];
 static BYTE g_txtSnd[SNDM_N][192];
 static const BYTE *SndText(int id)
@@ -229,6 +236,9 @@ static void SndTextsDynamic(void)  // the texts that follow the settings (one id
     else d = g_sndReverb ? OLW_SOUND_ROOM_REVERB_VD_ON : OLW_SOUND_ROOM_REVERB_VD_OFF;
     Encode(g_txtSnd[SNDM_D_REV], sizeof g_txtSnd[0], d);
     Encode(g_txtSnd[SNDM_D_NIGHT], sizeof g_txtSnd[0], !g_sndVolOn ? OLW_NA_SESSION : kNightD[(unsigned)g_sndNight < SND_NIGHT_N ? (int)g_sndNight : 0]);
+    sprintf_s(t, sizeof t, "%d %%", (int)g_sndVoice);  // v3.73 P1: Voice Volume (one text: the current value, as Stereo Width)
+    Encode(g_txtSnd[SNDM_V_VOICE], sizeof g_txtSnd[0], t);
+    Encode(g_txtSnd[SNDM_D_VOICE], sizeof g_txtSnd[0], !g_sndVolOn ? OLW_NA_SESSION : g_sndVoice >= 100 ? OLW_SOUND_VOICE_VOLUME_VD_100 : OLW_SOUND_VOICE_VOLUME_D);
     Encode(g_txtSd[SDM_D_BG], sizeof g_txtSd[0], !g_sndBgOn ? OLW_NA_SESSION : g_sndBg ? OLW_SOUND_BACKGROUND_VD_PLAY
                                                                                        : OLW_SOUND_BACKGROUND_VD_MUTE);  // v3.56 SD356
 }
@@ -241,6 +251,7 @@ static void SndTexts(void)
     Encode(g_txtSnd[SNDM_L_WIDTH], sizeof g_txtSnd[0], OLW_SOUND_STEREO_WIDTH_L);
     Encode(g_txtSnd[SNDM_L_REV], sizeof g_txtSnd[0], OLW_SOUND_ROOM_REVERB_L);
     Encode(g_txtSnd[SNDM_L_NIGHT], sizeof g_txtSnd[0], OLW_SOUND_NIGHT_MODE_L);
+    Encode(g_txtSnd[SNDM_L_VOICE], sizeof g_txtSnd[0], OLW_SOUND_VOICE_VOLUME_L);  // v3.73 P1
     Encode(g_txtSnd[SNDM_L_BACK], sizeof g_txtSnd[0], OLW_BACK);
     Encode(g_txtSnd[SNDM_D_BACK], sizeof g_txtSnd[0], OLW_BACK_DISPLAY);  // v3.53 OL1: was "Back to Option 1."
     for (k = 0; k < SND_MODE_N; ++k) {
@@ -254,6 +265,7 @@ static void SndTexts(void)
     for (k = 0; k < 11; ++k) g_sndWidthIds[k] = MSG_V52 + SNDM_V_WIDTH;  // one text: the current width (SndTextsDynamic)
     g_sndRevIds[0] = MSG_V52 + SNDM_V_OFF, g_sndRevIds[1] = MSG_V52 + SNDM_V_ON;
     g_sndNightIds[0] = MSG_V52 + SNDM_V_OFF, g_sndNightIds[1] = MSG_V52 + SNDM_V_LOW, g_sndNightIds[2] = MSG_V52 + SNDM_V_HIGH;
+    for (k = 0; k <= 100 / SND_VOICE_STEP; ++k) g_sndVoiceIds[k] = MSG_V52 + SNDM_V_VOICE;  // v3.73 P1: one text: the current volume (SndTextsDynamic)
     Encode(g_txtSd[SDM_L_BG], sizeof g_txtSd[0], OLW_SOUND_BACKGROUND_L);  // v3.56 SD356
     Encode(g_txtSd[SDM_V_MUTE], sizeof g_txtSd[0], OLW_SOUND_BACKGROUND_V_MUTE);
     Encode(g_txtSd[SDM_V_PLAY], sizeof g_txtSd[0], OLW_SOUND_BACKGROUND_V_PLAY);
@@ -304,24 +316,45 @@ static int SndVolAdj(int db)
     if (o != db) InterlockedIncrement(&g_sndC[SNC_NIGHT]);
     return o;
 }
+// v3.73 P1: Voice Volume, after Night Mode. slot = the SndPack slot (SetVolumePan / SetVolume3D's first argument, 0 .. 59); the sound
+// it plays is told by its end (+0x30) and loopStart (+0x2C) offsets (sound_sim.h SndVoiceMap); the open seq*.pac table (SndPack
+// +0x10A4, 6 entries) tells a music slot. Unknown, out of range or not a voice: the volume as it came. At 100 % nothing is read.
+static int SndVoiceAdj(int db, unsigned slot)
+{
+    const SndVoiceMap *m;
+    int o;
+    if (g_sndVoice >= 100) return db;  // the safety property: v3.72.2's path, bit for bit
+    m = g_sndVmap;
+    if (!m || m->n <= 0 || slot >= SND_PACK_SLOTS) return db;
+    __try {
+        const BYTE *const s = SND_PACK + 0x10F8 + slot * 0x40;
+        o = SndVoiceApply(m, db, (int)g_sndVoice, *(const unsigned *)(s + 0x30), *(const unsigned *)(s + 0x2C),
+                          (const SndPackEnt *)(SND_PACK + 0x10A4), 6);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return db;
+    }
+    if (o != db) InterlockedIncrement(&g_sndC[SNC_VOICE]);
+    return o;
+}
 // v3.58 SD358: raw = the level SetVolumePan was given ([esp+10h] at 0x4090A6), db = after the game's attenuation
-static int __cdecl SndVol2DC(int db, int raw)
+// v3.73 P1: slot = SetVolumePan's slot argument ([esp+0Ch] at the site)
+static int __cdecl SndVol2DC(int db, int raw, unsigned slot)
 {
     InterlockedIncrement(&g_sndC[SNC_V2D]);
     if (g_sndZeroOn && g_sndZero2DOk && SndZero2D(raw, db) != db) {  // the game's 0: silence (not its -60 dB floor)
         InterlockedIncrement(&g_sndC[SNC_Z2D]);
         return SND_VOL_MIN;
     }
-    return SndVolAdj(db);
+    return SndVoiceAdj(SndVolAdj(db), slot);
 }
-static int __cdecl SndVol3DC(int db)
+static int __cdecl SndVol3DC(int db, unsigned slot)  // v3.73 P1: slot = SetVolume3D's slot argument ([esp+0Ch] at 0x409285)
 {
     InterlockedIncrement(&g_sndC[SNC_V3D]);
     if (g_sndZeroOn && SndZero3D(db) != db) {  // v3.58 SD358
         InterlockedIncrement(&g_sndC[SNC_Z3D]);
         return SND_VOL_MIN;
     }
-    return SndVolAdj(db);
+    return SndVoiceAdj(SndVolAdj(db), slot);
 }
 // v3.58 SD358: ch = the channel (SndVoice + r * 0x1AC0C8: +0x12C010 its level, after the 0x2774 fade), self = the SndVoice
 static int __cdecl SndVolStrC(int db, const BYTE *ch, const BYTE *self)
@@ -368,13 +401,15 @@ static __declspec(naked) void hkSndPanStr(void)  // 40B617 (call): eax = panL in
 }
 static __declspec(naked) void hkSndVol2D(void)  // 4090A6 (call): was push eax; push ecx; call [edx+3Ch] (SetVolume)
 {   // v3.58 SD358: + the level SetVolumePan was given: [esp+10h] at the site, [esp+1Ch] here (the return address, ecx, edx)
+    // v3.73 P1: + its slot: [esp+0Ch] at the site, [esp+18h] here (then [esp+20h] for the level, after the slot's push)
     __asm {
         push ecx
         push edx
-        push dword ptr [esp + 1Ch]
+        push dword ptr [esp + 18h]
+        push dword ptr [esp + 20h]
         push eax
         call SndVol2DC
-        add esp, 8
+        add esp, 0Ch
         pop edx
         pop ecx
         push eax
@@ -384,13 +419,14 @@ static __declspec(naked) void hkSndVol2D(void)  // 4090A6 (call): was push eax; 
     }
 }
 static __declspec(naked) void hkSndVol3D(void)  // 409285 (call): was push eax; push esi; call [edi+3Ch]
-{
+{   // v3.73 P1: + the slot (SetVolume3D's first argument): [esp+0Ch] at the site, [esp+18h] here (after the return address, ecx, edx)
     __asm {
         push ecx
         push edx
+        push dword ptr [esp + 18h]
         push eax
         call SndVol3DC
-        add esp, 4
+        add esp, 8
         pop edx
         pop ecx
         push eax
@@ -630,6 +666,42 @@ static void SndSetNight(int n, const char *why)
     SndIniWrite("NightMode", kSndNightName[n], "Night Mode");
     Log("sound: Night Mode %s -> %s (%s)%s", kSndNightName[was], kSndNightName[n], why, g_sndVolOn ? "" : " (no volume hook: no effect)");
 }
+// v3.73 P1: Voice Volume (acts at once: the next volume the stubs see; a voice that is already playing keeps its level until the
+// game sets its volume again, as with Night Mode)
+static void SndSetVoice(int v, const char *why)
+{
+    const int was = (int)g_sndVoice;
+    char t[16];
+    if (v < 0 || v > 100) return;
+    InterlockedExchange(&g_sndVoice, v);
+    SndTextsDynamic();
+    if (was == v) return;
+    sprintf_s(t, sizeof t, "%d", v);
+    SndIniWrite("VoiceVolume", t, "Voice Volume");
+    Log("sound: Voice Volume %d -> %d %% (%s)%s", was, v, why, g_sndVolOn ? "" : " (no volume hook: no effect)");
+}
+// the voices' slot map: built from the pack's own table (SndPack +0x0, 355 entries) at the first frame, again when the table's
+// fingerprint changes (checked about once a second); the hooks read the live copy only. Frame-end work (inside its __try).
+static void SndVoiceMapTick(int force)
+{
+    const SndPackEnt *const tab = (const SndPackEnt *)SND_PACK;
+    SndVoiceMap *t;
+    unsigned fp;
+    int n;
+    if (!g_sndVolOn) return;
+    if (!force && ++g_sndVmTick < 60) return;
+    g_sndVmTick = 0;
+    if (*(volatile int *)(SND_PACK + 0x1FF8) != SND_PACK_ENTRIES) return;  // the pack is not the 355-entry sound.pac (yet)
+    fp = SndPackFinger(tab, SND_PACK_ENTRIES);
+    if (g_sndVmap && g_sndVmap->fp == fp) return;
+    t = g_sndVmap == &g_sndVmA ? &g_sndVmB : &g_sndVmA;
+    n = SndVoiceBuild(t, tab, SND_PACK_ENTRIES);
+    InterlockedExchangePointer((PVOID volatile *)&g_sndVmap, t);
+    if (!g_sndVmInfo || t->dropped)
+        Log("sound: Voice Volume: %d of %d voice entries found in sound.pac's table (%d left out: same offsets as another sound), "
+            "table %08X; Voice Volume %d %%", n, SND_VOICE_ENTRIES_N, t->dropped, fp, (int)g_sndVoice);
+    g_sndVmInfo = 1;
+}
 // v3.56 SD356: Background. The flags' second byte at the four buffer sites (one byte each: a single store, so the game's
 // sound code, on the game thread, sees the old or the new flags, never a mix); Poke listed the sites at the install.
 // v3.56 MERGE (Codex SD356-001): all four or none. A site that cannot be made writable rolls back the ones already
@@ -764,6 +836,9 @@ static void SndReadIni(void)
     IniStr("Sound", "NightMode", t, sizeof t);
     if ((v = SndParseNight(t)) < 0) Log("sound: [Sound] NightMode=\"%s\" is not Off / Low / High: Off", t), v = 0;
     g_sndNight = v;
+    IniStr("Sound", "VoiceVolume", t, sizeof t);  // v3.73 P1: 0 .. 100, as Width (a number, "%" allowed)
+    if ((v = SndParseWidth(t)) < 0) Log("sound: [Sound] VoiceVolume=\"%s\" is not 0 to 100: 100", t), v = 100;
+    g_sndVoice = v;
     GetPrivateProfileStringA("Sound", "PanLaw", "Smooth", t, sizeof t, g_iniPath);  // hidden
     g_sndLawStock = !_stricmp(t, "Stock");
     if (!g_sndLawStock && _stricmp(t, "Smooth")) Log("sound: [Sound] PanLaw=\"%s\" is not Smooth / Stock: Smooth", t);
@@ -2352,11 +2427,11 @@ static void SndFirstFrame(void)
     SndRevApply();
     SndTextsDynamic();
     Log("sound: Mode %s (the game's Sound %d, engine %d), pan law %s, Stereo Width %d %%, Headphones floor -%d dB, Room Reverb %s "
-        "(%s), Night Mode %s, Voice volume not in this build, Mono fold %s; speakers %s",
+        "(%s), Night Mode %s, Voice volume %d %%%s, Mono fold %s; speakers %s",  // v3.73 P1
         kSndModeName[SndModeNow()], SND_BYTE, SND_STATE, g_sndPanOn ? "Smooth" : g_sndLawStock ? "Stock" : "Stock (no hook)",
         (int)g_sndWidth, g_sndFloor / 100, g_sndReverb ? "On" : "Off",
         !g_sndRevOn ? "not installed" : g_sndRevProbe == 1 ? "probe ok" : "PROBE FAILED: none", kSndNightName[g_sndNight],
-        g_sndMonoOn || g_sndMusicOn ? "on" : "off", spk);
+        (int)g_sndVoice, g_sndVolOn ? "" : " (no volume hook: no effect)", g_sndMonoOn || g_sndMusicOn ? "on" : "off", spk);
     if (p3[0]) LogV("sound: reverb probe: %s; %s", p3, p2);
     g_sndMinuteAt = GetTickCount();
     SndKeepStart(ds);  // v3.56 SD356: the keep-awake buffer
@@ -2376,6 +2451,8 @@ static void SndMinute(void)
          "Mode %s, engine %d",
          c[SNC_V2D], c[SNC_V3D], c[SNC_VSTR], kSndNightName[g_sndNight], c[SNC_NIGHT], c[SNC_P2D], c[SNC_P2D_ONE], c[SNC_P2D_STOCKONE],
          c[SNC_PSTR], c[SNC_PSTR_ONE], c[SNC_PSTR_STOCKONE], mono, c[SNC_MUSICFOLD], kSndModeName[SndModeNow()], SND_STATE);
+    if (c[SNC_VOICE])  // v3.73 P1
+        LogV("sound: minute: Voice Volume %d %%: %ld voice volume(s) lowered", (int)g_sndVoice, c[SNC_VOICE]);
     if (c[SNC_Z2D] || c[SNC_Z3D] || c[SNC_ZSTR])  // v3.58 SD358
         LogV("sound: minute: volume 0: %ld 2D, %ld 3D, %ld stream volume(s) set to silence (the game's own 0; it gives DirectSound -60 dB)",
              c[SNC_Z2D], c[SNC_Z3D], c[SNC_ZSTR]);
@@ -2389,7 +2466,9 @@ static void SndFrameTick(void)
         if (!g_sndStarted) {
             g_sndStarted = 1;
             SndFirstFrame();
+            SndVoiceMapTick(1);  // v3.73 P1: the voice entries' slot map (sound.pac's table is read by then)
         }
+        SndVoiceMapTick(0);  // v3.73 P1: again when the table changed (checked about once a second)
         b = SND_BYTE;
         if (!g_sndRowOn && b != SndModeByte(SndModeNow()) && b >= 0 && b <= 2) {
             SndSetMode(SndModeFromByte(b, SndModeNow()), "the game's own Sound row");  // no Refined row: the byte decides
@@ -2498,6 +2577,16 @@ static int __cdecl SndNightIn(BYTE *cfg, int count)
     return 0;
 }
 static int __cdecl SndNightDesc(void) { return MSG_V52 + SNDM_D_NIGHT; }
+static int __cdecl SndVoiceGet(void) { return ((int)g_sndVoice + SND_VOICE_STEP / 2) / SND_VOICE_STEP; }  // v3.73 P1: Voice Volume, 0 .. 20 steps of 5 %
+static int __cdecl SndVoiceIn(BYTE *cfg, int count)
+{
+    const int v = StepValue(SndVoiceGet(), 100 / SND_VOICE_STEP + 1);
+    (void)cfg;
+    (void)count;
+    if (v >= 0) SndSetVoice(v * SND_VOICE_STEP, "Options");
+    return 0;
+}
+static int __cdecl SndVoiceDesc(void) { return MSG_V52 + SNDM_D_VOICE; }
 static int __cdecl SndBgGet(void) { return g_sndBg ? 1 : 0; }  // v3.56 SD356: Background (inert without its sites)
 static int __cdecl SndBgIn(BYTE *cfg, int count)
 {
@@ -2527,13 +2616,14 @@ static void SndBuildPage(const DWORD *stockRows)
     FillRow(g_rowsSnd + 14, SndNightIn, SndNightGet, g_sndNightIds, SND_NIGHT_N, MSG_V52 + SNDM_L_NIGHT, SndNightDesc);
     FillRow(g_rowsSnd + 21, SndBgIn, SndBgGet, g_sndBgIds, SND_BG_N, SDM_BASE + SDM_L_BG, SndBgDesc);  // v3.56 SD356: row 3
     FillRow(g_rowsSnd + 28, SdvIn, SdvGet, g_sdvIds, SDV_MAX, SDVM_BASE + SDVM_L, SdvDesc);  // v3.60 SD360: row 4 Audio Device
-    memcpy(g_rowsSnd + 35, stockRows + 6 * 7, 7 * 4);  // v3.56 SD356: Back is row 4 (was 3)  // v3.60 SD360: row 5
-    g_rowsSnd[35 + 0] = (DWORD)(ULONG_PTR)SndBackIn;
-    g_rowsSnd[35 + 5] = MSG_V52 + SNDM_L_BACK;
-    g_rowsSnd[35 + 6] = (DWORD)(ULONG_PTR)SndBackDesc;
-    g_rowsSnd[42] = 0;
+    FillRow(g_rowsSnd + 35, SndVoiceIn, SndVoiceGet, g_sndVoiceIds, 100 / SND_VOICE_STEP + 1, MSG_V52 + SNDM_L_VOICE, SndVoiceDesc);  // v3.73 P1: row 5 Voice Volume
+    memcpy(g_rowsSnd + 42, stockRows + 6 * 7, 7 * 4);  // v3.56 SD356: Back is row 4 (was 3)  // v3.60 SD360: row 5  // v3.73 P1: row 6
+    g_rowsSnd[42 + 0] = (DWORD)(ULONG_PTR)SndBackIn;
+    g_rowsSnd[42 + 5] = MSG_V52 + SNDM_L_BACK;
+    g_rowsSnd[42 + 6] = (DWORD)(ULONG_PTR)SndBackDesc;
+    g_rowsSnd[49] = 0;
     g_opTable[OP_SND] = g_rowsSnd;
-    g_opCount[OP_SND] = 6;  // v3.60 SD360: 5 -> 6
+    g_opCount[OP_SND] = 7;  // v3.60 SD360: 5 -> 6  // v3.73 P1: 7
     g_opTitle[OP_SND] = MSG_V52 + SNDM_T;
     g_sndPageBuilt = 1;
 }
@@ -2578,12 +2668,13 @@ static void SndSnapshot(void)
 {
     g_snapSndMode = SndModeGet(), g_snapSndWidth = g_sndWidth, g_snapSndReverb = g_sndReverb, g_snapSndNight = g_sndNight;
     g_snapSndBg = g_sndBg;  // v3.56 SD356
+    g_snapSndVoice = g_sndVoice;  // v3.73 P1
     SdvSnapshot();  // v3.60 SD360
 }
 static int SndChanged(void)
 {
     return g_snapOn && g_sndRowOn && (SndModeGet() != g_snapSndMode || g_sndWidth != g_snapSndWidth || g_sndReverb != g_snapSndReverb ||
-                                      g_sndNight != g_snapSndNight || g_sndBg != g_snapSndBg || SdvChanged());  // v3.56 SD356: + Background  // v3.60 SD360: + Audio Device
+                                      g_sndNight != g_snapSndNight || g_sndBg != g_snapSndBg || g_sndVoice != g_snapSndVoice || SdvChanged());  // v3.56 SD356: + Background  // v3.60 SD360: + Audio Device  // v3.73 P1: + Voice Volume
 }
 static int SndRowChanged(int row)  // Option 1's row 5; -1 = not ours
 {
@@ -2594,7 +2685,7 @@ static int SndPageRowChanged(int row)
 {
     if (!g_snapOn) return 0;
     return row == 0 ? g_sndWidth != g_snapSndWidth : row == 1 ? g_sndReverb != g_snapSndReverb : row == 2 ? g_sndNight != g_snapSndNight
-         : row == 3 ? g_sndBg != g_snapSndBg : row == 4 ? SdvChanged() : 0;  // v3.56 SD356: row 3 Background  // v3.60 SD360: row 4 Audio Device
+         : row == 3 ? g_sndBg != g_snapSndBg : row == 4 ? SdvChanged() : row == 5 ? g_sndVoice != g_snapSndVoice : 0;  // v3.56 SD356: row 3 Background  // v3.60 SD360: row 4 Audio Device  // v3.73 P1: row 5 Voice Volume
 }
 // DiscardOwn ("No" at "Do you want to change the options?", after the game copied its backup back and ran 0x524320, which
 // does not apply Sound): the rows back to how Options opened, and the engine to the Sound byte the backup holds
@@ -2606,6 +2697,7 @@ static void SndDiscard(void)
     if (g_sndReverb != g_snapSndReverb) SndSetReverb((int)g_snapSndReverb, "Options discarded");
     if (g_sndNight != g_snapSndNight) SndSetNight((int)g_snapSndNight, "Options discarded");
     if (g_sndBg != g_snapSndBg) SndSetBg((int)g_snapSndBg, "Options discarded");  // v3.56 SD356
+    if (g_sndVoice != g_snapSndVoice) SndSetVoice((int)g_snapSndVoice, "Options discarded");  // v3.73 P1
     SdvDiscard();  // v3.60 SD360: Audio Device back (the sound moves back too)
     if (SND_BYTE <= 2 && SND_CACHE != SND_BYTE) {
         Log("sound: Options discarded: the engine back to Sound %d (it kept %d, the last value passed over)", SND_BYTE, SND_CACHE);
