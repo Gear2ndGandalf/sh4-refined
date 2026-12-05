@@ -16,7 +16,7 @@
 #define TPK_MAX_KEYS 512                  // keys in one request (a whole project of sheets); more: the request is refused
 #define TPK_REQ_MAX_BYTES 65536           // request.ini larger than this: refused (unreadable)
 #define TPK_FRAME_BYTES (32u * 1048576u)  // v3.70 (REFINED_ANSWER 4): the key-start rule TpkBudgetAllow (kept for its test only)
-#define TPK_FRAME_US 1500u                // v3.71.0 P2 PS371: a REAL cap: the steps of one frame stay within 1.5 ms (see section 11)
+#define TPK_FRAME_US 1500u                // v3.71.0 P2 PS371: a step TARGET, not a hard cap (v3.72 ST372, Codex N03: the first step of a frame is always admitted and the DEFAULT-pool fallback's one UpdateTexture is not split; poke.inc logs the measured worst step and the first-step overrun): further steps of a frame stay within 1.5 ms (see section 11)
 #define TPK_BUSY_MS 2000u                 // REFINED_ANSWER 5: no final ack within 2 s -> status=pending, pending:busy
 #define TPK_MAXMB_DEF 256
 #define TPK_MAXMB_MIN 8

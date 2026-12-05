@@ -47,6 +47,7 @@ static const char *MwWhat(DWORD site) { (void)site; return "test"; }
 static int g_failAlloc;
 static void *TestRealloc(void *p, size_t n) { return g_failAlloc ? NULL : realloc(p, n); }
 #define CU_REALLOC TestRealloc
+#include "../src/u8path.inc"  // v3.72 MERGE: custom.inc / cheats.inc open by UTF-8 path (UN372)
 #include "../src/custom_sim.h"
 #include "../src/custom.inc"
 // v3.70 P2: handshake.inc's hooks are not under test here (test\handshake_test.c: the formats)

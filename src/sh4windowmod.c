@@ -113,7 +113,7 @@
 // Dump / MaxMB / StockSidesUnder / Folder, the re-read at every Options exit; no exe byte of its own (the 5 texture sites
 // are [Textures] Pack's, now also installed for custom content)
 #ifndef SH4WM_VERSION  // a test build may name itself (cl /DSH4WM_VERSION=...)
-#define SH4WM_VERSION "3.71.0"  // v3.71 MERGE: 3.71.0 (four parts by staging/v371/BUILD_PLAN_371.md: P1 the depth-of-field feather (QA 3: the hard blur start line) and the In Play / In Cutscenes rows; P2 the poke receiver splits a big key across frames; P3 the controller layer diagnostic, handshake R04 / R05; P4 packaging)  // v3.70.1 MERGE: 3.70.1 (four parts merged by staging/v3701/MERGE_NOTES_3701.md: P1 the Room 302 hauntings and Jasper's steps at 30 Hz steps, P2 the far-focus depth of field and the GPU ladder's half steps, P3 Display > Wide Screen Cutscenes / Movies / Menus, P4 the changed-row yellow and Test Live Preview's request.lock)  // v3.70 MERGE: 3.70.0 (five parts merged by staging/v370/MERGE_NOTES_370.md: P1 the Texture Poke receiver (poke.inc, protocol 1), P2 the tools handshake (handshake.inc: logs/refined_session.ini, logs/custom_report.txt), P3 tooling (no dll change), P4 Story Ghosts Ghosts Appear Story / Any Time, P5 Frame Pacing Even, the pacing diagnostic, the pad watch off the game thread)  // v3.69.1 CR3691: 3.69.1 (the crash of 2026-12-03 01:07:04, staging/v369_qa/crash_0106/TRIAGE.md: [Textures] Pool=1 replacements followed through the game's file moves and their slots cleared after a reset release (texpack.inc, texreset_sim.h); EnmEnsureFileKeys reads whole files once (enemies.inc); the shipped stock picture read from SH4Refined/preview/ first (preview.inc, pvship_sim.h); staging/v3691/BUILD_NOTES_3691.md)  // v3.69 MERGE: 3.69.0 (the user's 2026-12-02 evening play test + the research notes staging/v369_qa/research, five parts merged by staging/v369/MERGE_NOTES_369.md: P1 first-letter subtitle outline, Room 302 hole-scene bars, Movies Original / Zoom / Full Width (default Zoom), the fps tail-table 180 rows; P2 the teleport fade after depth of field, see-through bodies and effects order, grain after the effects, the GPU shed ladder before the rate guard, the DoF probe's 576 samples, a pacing diagnostic; P3 the ambient stream blend; P4 Weapon Limits Safe / Off; P5 your data cheats (cheats.ini, Your Cheats); the Options Layout session's v369 words and the two folder pages Display > Wide Screen (38) and Gameplay > Your Content (39), LP_MAX 40)  // v3.68 A: 3.68.0 (part A, staging\v368\STEP01_DESIGN.md + the Codex design review W01: the 89 weight rows step 0.1 % a tap, the hold speeds up by time (0.1 % to 2.4 s, 1 % to 3.6 s, then 5 %), the edit grid on whole tenths with the reference as a stop, the per-frame cap 250 tenths, the grow loop 1000; 1 % a pad press without 0x5542A0; Stereo Width / Shadow Darkness / Life Steal unchanged; no ini or display change; the Options Layout session's three grey reasons (WTW_NO_TEXT / NEVER_LOOSE / PIPE); sandbox build, BUILD_NOTES_A.md)  // v3.67 WP367: 3.67.0 (the user, 2026-12-02: weapons locked in Item Types and Supply Weights; staging\v367_weapons\RESEARCH.md step 1 + 2: pickscript.inc's ItemGetPickupScript hook 0x4F4790 answers the Revolver, Spade, Rusty Axe, Pickaxe and Chainsaw with their own stock scripts (they drop and lie at plain spots; the Spade drops where its model is loaded), the Steel Pipe guard (story flag 0x5EB), clearer grey reasons (MSG_V65 + 30 / 31); sandbox build, BUILD_NOTES.md)  // v3.66 MERGE: 3.66.0 (round 2 of the v3.65 proposals, the follow-up designs staging\v365_next\<theme>\DESIGN.md: CO366 the companions' collision at 60+ fps (the shove threshold and ramps x 30 / N, the gated push carried; 8 sites, hidden CompanionShoveRate / CompanionPushCarry); CS366 Cut-scene View Full Width, Room 302's story looks without bars, the peep lead-ins, the memory flashes zoomed (SpriteDraw40's flash route); WP366 the Water Prison's round peep hole, the Quick Save / Load guard after a Yes / No message, the bloom sky guard, Wide Art's DXT originals / see-through sides / pinned arts / census dump (WartPillarSprite in SpriteDraw40); IN366 Button Config's live bindings, the menu guard and repair, the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut; 5 sites); PK366 the SH4Refined\ folder, [Log] Level 3 / 4, Gameplay > About, the new-user defaults (OmniMove On, CurseMeter Companion, MenuFont EBGaramond); MERGE one MSG_V66 block (V65 + 336, END V66 + 160; X-IN 64..95 the only ids used), both new layout sources, the bindings' session line)  // v3.65 FIX4: (R365-F23-001 a list save binds its slot's seed only once its image is written: staged at the catalog write 0x4FBDC0, kept when the save menu's result word 0x13D1A80 says written (>= 0), dropped when it failed (< 0); Quick Save binds after its file write)  // v3.65 FIX2: (fix round 2 after Codex pass 2: R365P2A-WR-001 the seed of each save per save slot (rando_sim.h RzSdKey.where: the list slot + Save Banks bank at the catalog write 0x4FBDC0, Quick Save's qs slot; a load asks its slot, checked against the catalog / named by Quick Load, then the image; seeds file v2, v1 read); CH365E-DISCARD-001 Yes on a stack takes one (0x516E30 -> 0x4F5D90 count - 1, proven by the real chain) and the belt is rebuilt (0x514C40) so its count shows)  // v3.65 FIX1: (fix round 1 after Codex pass 1 and the modes / cut-scenes audit: W-C-001 Andrew in room 0x28 by the game's create gate (665 and 2E4 or room 0x28); W-C-002 the nav headers by length + MD5 (no stock bytes in the dll); P1C-DISCARD-001 proven (page 2 is swapped into the 10 pockets) + a flip drops the request; R1 game mode 2 = All Weapons: the Subway row and Room 302's refills never pooled; R2 G-EV no random story ghost / Walter in a room whose events show the real one; R3 G-S7 never two of one kind in a room; R4 a seed per save (save\SH4Refined_seeds.dat, hidden SaveSeed); the New Game seed before the early returns; the README tables)  // v3.65 MERGE: 3.65.0 (round 1 of the v3.65 proposals, the Randomizer restructure, staging\v365_rando\DESIGN.md r4: PHASE0 the frozen interfaces (weights_sim.h, v365_iface.h); RZ365R the settings (Items Off / Same World / All Worlds, Include Room, Reroll + Off, Roll Now, a seed per New Game, One Weapon Mode) and the weight store (wtstore.inc: [RandomizerItems] / [RandomizerEnemies] / [SupplyWeights], Roll Weights); RZ365D Supply Weights and weapon drops (drops.inc); RZ365B Item Types in the item draw; RZ365C Enemy Types and the story-ghost / Walter / Wheelchair guards; CH365E Unbreakable (0x4F6B0A) and Discard Broken (0x5304BB / 0x53046B); RZ365A the menu (38 pages, weight / action rows, grey reasons); MERGE one MSG_V65 block (V64 + 112, END V65 + 336), the stubs / COMPAT / stand-ins deleted, one "in a game" rule, the session lines, the two grey reasons' words)  // v3.64 MERGE: 3.64.0 (the v3.63.3 QA round, seven parts: CP364 pinned ghost copies come back pinned after a Quick Save / Load and wait while all 64 enemy records are in use (hidden [Gameplay] PinnedCopiesLoad), story ghosts' copies really randomized (GcPlan no longer tests the manager before the room script); DP364 DoF Cut-scenes blurs no Options preview (hidden [ScreenEffects] DofCutDemo); HS364 the stock exe bytes in the source and the dll replaced by length + MD5 checks (stockhash_sim.h, Site md5); OL364 Options pass 2 + audit 1 (page 20 Powers > Spirit Key, both FOVs on Controls, Camera Mode, Show Body, Menu Sides, Monitor Fifth; the Curse Meter says Eileen); WS364 the sliding Options pages clipped beside black sides too (hidden [Window] BlackSidesClip); SN364 the Sniffer Dog at 60 / 120 / 180 (0x48DA6D / 0x48D3FA / 0x48D40A / 0x48EED3 / 0x4901B0 / 0x49241C; hidden [Window] DogRate), the dog watch (hidden [Gameplay] DogWatch) and a dog follower's own yaw (hidden FollowFaceDog); OC364 the Shoulder camera passes the Water Prison's invisible outer wall in 4:1F (hidden [Camera] OpenAir); MERGE one MSG_V64 block (V63 + 112, END V64 + 112; no id used), DP364's Cut-scenes line over pass 2's D5)  // v3.64 FIX1: (fix round 1 after Codex's inspection and the modes audit: OC364-001 the open-air pass only through the walkway edge's own planes (vertical, 2552 u from the tower's axis, met from inside: railings and real walls hold); R6 the player gate 2600 at the foot's ground (no zoom jump where the walkway meets it); R1 the Sniffer Dog's bark rolls 0x48DE3A / 0x48DEA3 / 0x48DEE0 and state 13's 0x48FE31 follow the rate (moduli by DogRand's real chances; with DogRate, all or none); R4 GcPlan leaves the room's followers their 16 files / 30 MB (else a copy keeps its original's type))  // v3.63.3 MERGE: 3.63.3 (the v3.63.2 QA: WP3633 the window street's reach as 4:3 (0x54BDAA; hidden WindowViewReach), HW3633 the HUD Width row hidden (HudWidth 4:3, reset once), RD3633 the radio's stream clock at the frame rate (0x410937; hidden StreamClockRate), GF3633 a ghost never arrives without its files (hidden [Gameplay] GhostArriveFiles), SI3633 Specials -> Special Items); v3.63.2 LW363: 3.63.2 (Lock-On Walk smooth for Henry: no second 30 / rate on the ready-stance step the frame-rate table already scaled); v3.63.1 WF363: 3.63.1 (Wide Art drawn at last: a picture's pixels are found through its bank record, not the header's +0xC); v3.63 MERGE: 3.63.0 (the v3.62 QA round, a bug-fix round in seven parts: FT363 bodies no longer sunk in No Bars cut-scenes (0x4229E5 / 0x424AF3 through Refined: the camera's lens shift for rooms, props and shadows; hidden CutsceneShift) and the frustum widened to the drawn view outside crops (hidden FrustumWide); ES363 the escalator: the same cause, no code; HB363 Henry's Room 302 body no longer hidden while walking (a 4-entry camera push ring); WP363 Room 302's window Stretch Panes (hidden WindowViewPan=Stretch, the new default); HW363 Interface > HUD Width (4:3 / 16:9 / Full; the HUD hook calls the game's HUD; MSG_V63 + 80 .. 87); WS363 the menus' sides measured in the flush's own space (no more "right only"), CutsceneSides Black; WA363 Wide Art for the menus' pictures (SH4Refined\widescreen\, Wide Sides = Wide Art / Black; hidden WideArtClip / WideArtFolder); MERGE one MSG_V63 block (+ 112), one migration (v3.62's automatic Ambient: MenuSides -> WideArt, CutsceneSides -> Black, marker WideSidesV=363), the fade-in same-enemy line's own LogQuota); v3.62 MERGE: 3.62.0 (the v3.61 QA round, twelve parts: DS362 the monitor list follows monitors plugged in or out (WM_DISPLAYCHANGE / WM_DEVICECHANGE + a 1 s check; the Monitor row always there, grey with one), the pause picture keeps its shape (hidden PauseShapeFix), the session end line at WM_CLOSE / WM_ENDSESSION; FR362 cut-scene camera changes at 60 / 120 / 180 (512 channels, the pair from its first picture, the relative hold; hidden CutsceneCutFirst / CutsceneCutRel), Henry on stairs at 120 / 180 (0x534E78, hidden StairsRunRate); TS362 Thermal prints behind see-through models and paused with the game (hidden ThermalPrintSeeThrough / ThermalPrintPause); HB362 enemy bars behind the player and the companions (stencil 0x40 / 0x20 / 0x10 at 0x4EFBCA; hidden BarBodies); PV362 the preview picture's drawn shadows ("PVSH"), DoF Cut-scenes no blur on the Effects pages; SK362 the Spirit Vision key (Gameplay > Powers: Spirit Key / Duration / Cooldown; MSG_V62 + 144 .. 159); AI362 followers face you, the wander watch and unstick, five per-tick rolls follow the rate (0x49AAC1 / 0x4B093F / 0x4B0A1F / 0x4CACF3 / 0x4CAD3A; hidden RateRolls); EN362 pinned copies stay pinned (save\SH4Refined_pins.dat; hidden PinnedCopiesStay), ghosts' copies draw their types (hidden GhostCopies); HY362 Henry's first-person body in Room 302 (Controls > Room 302 > Henry's Body; export SH4R_Room302Body @201; ten sites only without Playable Eileen); MN362 wide menus (ambient sides, the title / Options backdrop 4:3; hidden MenuBackdrop); WS362 ambient cut-scene sides, Cut-scene View No Bars / Black Bars, the window look-out at the full pan (hidden WindowViewPan; MSG_V62 + 0 .. 6); HL362 the Saint Medallion's ward and the Holy Candle's mist under Spirit Vision, the candle hot under Thermal (hidden HolyLook / HolyHeat); MERGE one MSG_V62 block, one Display row Wide Sides for both sides (CutsceneSides + MenuSides), kIniKeys + CutsceneSides); v3.61 MERGE: 3.61.0 (the v3.60 QA round, ten parts: SD361 Background Mute follows the device, the follow in 0.5 s, the device opened off the game thread (hidden FrontUnmuteAll / FollowOpenThread, FollowSettle 500); R3361 Refined's first-person redraws fold the head as Playable Eileen's HideHead; FR361 the cut lead through 0x5609FB (hidden CutsceneCutLead), the stairs gain 0x530CAA (hidden StairsHeightRate), the Typewriter paced by the line's time; CT361 controller hot-plug ([Input] PadHotPlug), Lock-On Walk judges each attack; EF361 a ghost let in needs its files (the 18:03 crash), a following downed ghost gets up (hidden FollowDownWait); GX361 Ghost Teleport down over an edge (hidden GhostTeleportEdge), Spirit Vision's filled portal (FadeInSpiritLook 1 / 2 / 0), the hauntings' hearts filled (hidden SpiritHeartFill); TS361 Thermal prints from a run-time atlas under the limb that is down (hidden ThermalPrintShapes / ThermalPrintAnchor), no doubly filtered unpause frame; DF361 a still picture's depth from its heat layer, the probe's read-back test patches; PV361 the shipped preview set with its .cold layer, Thermal hides the preview's ghosts, F7 says Shadows Off; WS361 Display > Cut-scene View (Vanilla Frame / Wide + Bars; 0x4EF867 / 0x4EF7E7 / 0x41D111 / 0x4EFC65, 0x4EFC56 without Menus43; MSG_V61 + 112 .. 117), Room 302's window look-out full width (0x54BC13 / 0x54BB0B, hidden WindowViewWide); MERGE one MSG_V61 block, the pixel checks' read-back test (post.inc RbTpCheck)); v3.60 MERGE: 3.60.0 (the v3.59 QA round, ten parts: PV360 F7 makes your own preview picture SH4Refined_preview_mine.dds / .heat / .spirit (put in place on release; held 2 s = the shipped picture back; v3.59's F7 set copied once, marker PreviewMineV=360; MSG_V58 + 29 .. 31); FQ360 no Filter on the Game Over / results / end-save screens (hidden GameOverFilter), the special filters never below High (hidden FilterStrengthFloor; V60 + 16), Item Shine through see-through models (stencil bit 0x80 at DoF's hook 0x4EFBCA, cleared at the HUD call; hidden ShineSeeThrough); TS360 footprints 12 s, ring 256, prints by type from the bones, the heat redraw on the drawn pose (hidden ThermalPoseKeep), the Conjoined Bodies' metal faintly warm (hidden ThermalBossMetal), its soul fire on bone 10, Spirit Vision's count line bounded per room; HB360 taller, creepier enemy bars with a look per special filter (hidden BarLook); EN360 a pinned ghost's files at the room load, the arm guard 0x482A38 (hidden GhostArmGuard), the bank texture lock guard 0x42AB31 / 0x42AC84 / 0x42AD51 + unlocks (texlock.inc, hidden TextureLockGuard); FI360 Spirit Vision's portal gate, the arriving victim's legs settle, the game's portal textures checked (0x42AAC8); GT360 Ghost Teleport onto the stairs (hidden GhostTeleportStairs); CT360 Lock-On Walk while attacking (0x534C2A, hidden LockOnWalkAttacks); SD360 the sound follows the device, Sound > Audio Device (0x40C10C DirectSoundCreate8; hidden FollowDevice / FollowSettle / AudioDevice; V60 + 128 .. 139); EF360 followers keep their places through a load, the door chase by distance (five hidden Follow* keys); MERGE one MSG_V60 block); v3.59 MERGE: 3.59.0 (the v3.58 QA round, ten parts: PV359 F7 saves the heat / spirit layers with its picture (stamped), the Effects pages lay a picture's layers under Thermal / Spirit Vision, the Shadows page shows a still picture alone; DF359 Depth of Field Ultra (= v3.58 High), Medium / High gentler, no blur in a frame Spirit Vision draws (hidden DofSpirit, marker DofStrengthV=359); TV359 Thermal Vision (ini word Thermal; a named 14-character value), walls hide heat (light grid 0x4EFBDC with the no-depth-write byte; hidden ThermalTrueDepth), boot / heel footprints; FT359 the enemy bars' looks per special filter, no victim bar under Thermal Vision, spirit-blue soul fire in Ghost Teleport's fade (hidden FilterThemes); EN359 bars above each type's head, Walter's long down keeps his bars, the Sword's pinned ghost stays (site 0x465123, hidden PinnedGhostsStay), randomized followers survive a Quick Load; FI359 Reveal Method's portal on the floor, the victim out at its height, spirit-blue tar portals (hidden FadeInSpiritLook); GT359 Ghost Teleport across heights (hidden GhostTeleportHeight 1700); FR359 cut-scenes and Room 302's views at the gameplay rate (cut snap 0x5609FB, the stream clock 0x560A6E, 48 window-view rows + 6 caves; hidden CutsceneRate / ViewRate); CT359 Lock-On Walk (0x534C23, Gameplay > Combat) and the latch release (0x502794, hidden OmniLatch); SD359 the lost-device guard (0x40A1DE / 0x40A797, 0x409691 / 0x409BC5 unless Playable Eileen guards them; hidden LostDeviceGuard), the fault watch (hidden [Log] FaultWhere) and the Direct3D stop (hidden D3DFaultStop); MERGE one Thermal Vision hide rule (ThermHidesCls / ThermHidesBody), the budget's quick go-ahead only in gameplay, OmniLatch read directly, kIniKeys + LockOnWalk; one MSG_V59 block, CT359 V59 + 128 .. 131); v3.58 MERGE: 3.58.0 (the v3.57 QA round, eight parts: SD358 Music / Effects Volume 0 silent (the game's -60 dB floor; the stream 0x2774 kept at its set level, site 0x40B2E7; hidden [Sound] ZeroSilent), Background Mute through the game's Windows sound sessions (hidden SessionMute, the marker file SH4Refined.muted, WM_CLOSE unmutes first); GX358 Shadows Off as the game's Off (the Shadows page preview and Echo's ground discs follow it), the effect budget's quick rules when two powers start at a high rate (hidden [Graphics] EffectBudgetQuick), the rate guard's 1 s window while the budget has nothing left to shed; GT358 Ghost Teleport's clean fade (her body after the actor models, a depth pre-pass and pixel shader 5, site 0x4EF905; Thermal / Spirit Vision fade with her; hidden GhostTeleportFadeDraw); FI358 Reveal Method's portal bigger from more pieces, sticky tar strands about 3 s (hidden FadeInStrandSeconds / FadeInPortalPieces / FadeInStrands); EN358 the randomizer's victims follow through doors, no bar before the game draws an enemy, bars fade with the body, Walter downed keeps his bar + a revive bar; RZ358 Reroll never brings the dead back (Enemies Return alone decides), Extra Enemies' copies drawn by the randomizer (hidden CopyRecordGuard); PV358 Effects > Preview Off / Stock / Live (the stock picture a file, SH4Refined_preview_stock.dds), Filter Strength Low / Medium / High / Ultra, the Depth of Field > folder (Effects 11 rows), the preview's heat bodies write depth; MN358 one value box per page (both arrows still for every value, the bar arrows 0x5256B6 / 0x5256E2, the pause Camera page's ">"; hidden [Options] ValueBox), Reveal Method, Ultra, the Extra Enemies and Item Stacks lines; MERGE GvOverride keeps PV358's depth write and GT358's pre-pass, FiInit keeps FI358's keys and MN358's label; one MSG_V58 block, PV358 V58 + 16 .. 28); v3.57 OLP1: 3.57.0 (the Options Layout session's pass 1: 48 rows re-worded, Turn or Strafe, Reroll, Quick Charge x1.5 / x2 / x3 (the ini words unchanged), 16 EXTRA texts, the Player folder row's own line)  // v3.56 MERGE: 3.56.0 (SD356 Sound: Background Mute / Play (the buffers' global focus, four one-byte sites), an inaudible keep-awake tone, a device watch that says when a restart is needed; FR356 the final room's contraption and spear spot follow the frame rate (three sites), the rate guard 180 -> 120 -> 60 when the play frames run late (hidden [Window] RateGuard); PW356 After Shock dims the copies over her in the Shoulder camera (hidden AfterImageOtsFade 30), the effect budget's high-rate fallback (two spark levels first: v3.55's levels 1 - 9 are 3 - 11; hidden EffectBudgetHighRate); PV356 the Effects page's preview: the pause keeps Thermal's heat and Spirit Vision's ghosts, Refined's own scene with no paused game ([ScreenEffects] PreviewScene, PreviewLayers); MN356 a click opens a folder row (hidden [Options] FolderClick), every value its own line (vlines.inc), the pause row Eileen, each pause row drawn once (hidden [ExtraMenu] StockShadow); RI356 the Randomizer: Specials (turned round), Room 302 Items Off / Shuffle / Random, Reroll Visits By Room / By World, no Seed / New Seed rows (the seed in small type), no "Next room."; ER356 Enemies Return Off / By Room / By World (the Tremer site 0x48ACE5, hidden ReturnTremers); RE356 Enemies Off / Same World / All Worlds (+ the victims' ghosts), Spawn Site Off / On; MERGE ONE world-visit rule (worldvisit_sim.h: the game's own load signal, gEnemyManager.stage -2 after a save's apply, ER356's kinds + RI356's visit serials, one WvOnRoomLoad in EnmWrap; Spawn Site on RzVisitSalt), the rate guard waits for the budget only while it can still shed (BgRateMayStepNow), a pause capture is no late frame for either (PvCapNew), the page strip shares the folder click's refusal (FcBusy); the MSG_V56 block, MN356 V56 + 0 .. 15, SD356 + 112 .. 115); v3.55 OL56: 3.55.0 (the Options layout, rounds R5 + R6: the stock rows on their plan pages (the sound three on Sound, Music / Effects Volume by name through the one exe patch 0x525672 (the bar test by the record's input), Invert Look / Head Bob / Left / Right in Controls > Room 302, the Subtitles / Film Grain / Shadows switches row 0 of their folders (pure folders), Blood Colour on Gameplay; Renderer back on Display, Menu Font / Start-Up on Interface, Interface > Pause Menu again; every page at the plan's count, 10 rows at most); hidden [Options] StockMoves=0 = v3.54's interim layout; the pause Extra Menu's Eileen Outfit and its Camera page in the Options names; one text block MSG_V55; no ini key or written value changes)  // v3.54 OL34: 3.54.0 (the Options layout, rounds R3 + R4: the six pages Display, Controls, Interface, Sound, Effects, Gameplay and their folders (PLAN section 6's ids, LP_MAX 22, a third level Controls > Camera > Steering); Option 5 = Gameplay with Player / Combat / Items / Enemies / Powers / Randomizer; Option 4's rows on Display / Controls > Camera / Room 302; Option 6 = Interface > Menus with Menu Font and Start-Up; Screen Effects = the top page Effects with Film Grain > and Shadows >; v3.52's Sound page = top page 3; the stock rows stay on their stock pages until R5 (PLAN section 4's fallbacks: 11 rows at most); every row keeps its record, ini key and words; one text block MSG_V54; no new exe site)  // // v3.53 MERGE: 3.53.0 (the Options layout, rounds R1 + R2: OL1 every Options label, value and description in the plan's words on the rows where they are (ol_words.h from layout_data.py; stock rows renamed through Refined's copies of their records, BGM / SE Volume keep their labels; page titles are plain names; no ini key or word changes); OL2 the look: a page strip under the title, a blue triangle on folder rows, "Parent > Page" titles on hidden pages, the dependent rows grey and inert while their switch is off with the reason first, the glyph lines (hidden [Options] Look); MERGE the grey line is one line of at most 52 characters (the reason, then the row's own line, else the reason alone), the reasons and crumbs read OL1's names, titles are taken whole, value-less rows are not measured; one MSG_V53 block, OL1 V53 + 0 .. 89 / 400 .. 409 / 420, OL2 + 512 .. 551; no new exe site); v3.52 MERGE: 3.52.0 (SH352 Shadows: the Darkness row 25 -> 100 % (Left lighter), a reason logged for every composite that is not soft (4:1F and cut-scene 0x43 have no real-time shadow in the game); EP352 Enemy Pursuit: Forgetful's victims' ghosts give up at 1200 u / 3 s, after 8 s or 3 s out of sight, both levels keep a ghost calm after its rest and set its dives back; HB352 Enemy Health Bars only for enemies the game draws in the room, a boss's bar at any distance; TP352 Ghost Teleport: every landing proven by her body and the floor map, freed from a wall after a warp; QL352 the Extra Menu's Quick Load inside the pause (hidden [ExtraMenu] QuickLoadInPause); FX352 Depth of Field with a close camera, Bloom Off / Low / Medium / High / Ultra (migrated once), the Otherworld Lens at 70 % (hidden LensBase); SND352 Sound: Mono / Stereo / Headphones / Surround, the Sound page (Stereo Width, Room Reverb, Night Mode), eleven exe sites; MERGE the sound keeper waits while Quick Load from the pause holds the sound (sound_sim.h SndKeepStep); the MSG_V52 block, SND352 V52 + 0 .. 18); v3.51 MERGE: 3.51.0 (MU351 the level music stays paused in the Extra Menu's Storage Chest / Save Game / Load Game (hidden [ExtraMenu] PauseSound); SN351 Randomizer Monsters: the Subway's first Sniffer Dogs (room 2:2's event dogs) roll once story flag 130 is set, a roll of the own type rolls once more (hidden [Randomizer] MonsterRollAgain); TP351 Ghost Teleport never behind an enemy on the other side of collision (hidden GhostTeleportBehindCollision); EP351 Enemy Pursuit inside the room: monsters give up after 10 / 4 s unsensed, victims' ghosts when far or after a long chase, then rest (hidden PursuitInRoom); PT351 Fade + Portal's tar portal: the game's own wall-portal draws and the ghost's own strands (data site 0x62BC98), the arriving ghost held 2.5 s (hidden FadeInPortalDraw / FadeInHold); MERGE a ghost in the tar portal's hold is not judged by Enemy Pursuit (its timers start when the hold ends); the MSG_V51 text block, none used); v3.50 MERGE: 3.50.0 (RM350 Randomizer Monsters: a save's own stock records are adopted and rolled (This World now works in a save-based game) + the All Worlds value; RL350 Eileen Outfit: every companion outfit, a draw per room load (at most two rooms alike, the final fight keeps its outfit), Ghosts Spots 800 + away, never at another ghost's place, their records moved with them; R302 Room 302's look / walk rows for Henry and Eileen (Option 4 > Room 302, export SH4R_Room302 @200; the hand-over with Playable Eileen: inert until PE v1.25.0 yields, its look sites 0x52DF74 / 0x52DCC6 / 0x52DD14 only then); TP350 Ghost Teleport behind the enemy she faces only, from 5000, and ahead through walls onto reachable floor; EF350 Enemies Follow "Victims" (was Victims Only), Enemy Pursuit Relentless / Normal / Forgetful, the followers kept across a save / load (side file; 0x4FC1A4 / 0x4FC6ED); FI350 Fade In: monsters and victims fade in over 0.8 s, arriving ghosts from a blood portal; the MSG_V50 text block); v3.49 MERGE: 3.49.0 (GT349 Ghost Teleport held = continuous warps after each fade-in, no cooldown, never across or into a walk-in event zone, no warp at a door / room change / fade / script; SH349 Shadow Darkness on the Tremers' wall shadows ([Shadows] TremerShadows, hook 0x45F4CA); SB349 the save / load list's highlight bar in the game's blue ([SaveBanks] ListBar, 11 bytes at 0x56FDCF) + the pointer kept on the Bank row; LK349 [Input] OmniLook: Room 302's analog right-stick look; EF349 Enemies Follow Victims Only (values 0 Off / 1 Monsters / 2 Victims Only / 3 Monsters + Victims); RZ349 Randomizer Monsters Off / This Room / This World + the save filter 0x465468; RZ349L Randomizer Eileen Outfit (companion) and Ghosts Spots; the MSG_RZ1 text block); v3.48 MERGE: 3.48.0 (OM348 Option 2's row is Omni-Directional Movement Off / On, On = v3.47's Analog, Direction removed and migrated to On; SB348 the save list's Bank row: Left / Right 1 bank, Q / E and the shoulders 10 banks (round 2: not the triggers), the mouse held on an arrow repeats, one log line per settled change; RZ348 the Randomizer folder on Option 5: Seed, New Seed, Items Off / Shuffle / Random, Keep Specials, Room 302; round 2: weapons in the pool, the pickup looks like its new item, Change Each Visit); v3.47 MERGE: 3.47.0 (PX347 the pixel checks read each cell at its centre + the source, DF347 the depth of field eases in, SB347 the save list's Bank row in the Menu Font + clickable arrows, CT347 Stick Movement on Option 2 (Control) + SH4R_StickAmount export 199 + the focus-loss line, RG347 Refined's own Regeneration); v3.46 OM346 (Stick Movement: 360-degree / analog left stick); v3.45 MERGE (QS345 the player texts + DoF Low / Medium / High + items log once, RB345 a read back that works under dgVoodoo2); v3.44 MERGE (CS344 shader forms + pixel check + Bloom Very High, DF344 DoF alignment + Screen Effects rows + lighter panels, GT344 Run+Action / Richard fade / forward warp, FN344 Menu Font row + 16-bit renderer removed); v3.43 MERGE: 3.43.0 (SH343 shadow c1 read-back + Darkness 40 / 25 %, GT343 Ghost Teleport, QC343 Quick Charge (replaces Tireless; export 198), DF343 Depth of Field, PP343 Bloom / Colour Grading / Otherworld Lens, FN343 HD menu font); v3.42 MERGE (EG342 2D pixel alignment + edge quads, SM342 Room 302 DP off / Curse Meter Off-On / shadow Darkness / peep gate); v3.41 MERGE: 3.41.0 (SH341 one Soft + pause picture on the GPU, EN341 ghost copies, VW341 window views / edges, DP341 Death Presence gate); v3.40 MERGE: 3.40.0 (SH340 shadows + LG340 logs); v3.39 PR339: 3.39.0; v3.39 PR339 (Presentation clean-up, Renderer, Opening, F7 preview); v3.38.1 HF3381: 3.38.1; v3.38.1 HF3381 (the curse meter fades under Hide Gauge: no wake on a drift); v3.38 MERGE: 3.38.0 (HB338 + EN338 + DR338; v3.37 MERGE: 3.37.0, MN337 + INV337 + CP337; v3.36.1 TL3361: 3.36.1; v3.36 MERGE: 3.36.0; v3.35.1 HF3351: 3.35.1; v3.35 W0: 3.35.0; v3.34 PEC334: 3.34.0; v3.33 LOG333: 3.33.0; v3.32 MERGE: 3.32.0; v3.31 MERGE: 3.31.0; v3.30 MERGE: 3.30.0; v3.29 merge: was still "3.27.2" in v3.28.0)
+#define SH4WM_VERSION "3.72.0"  // v3.72 MERGE: 3.72.0 (parts by staging/v372/BUILD_PLAN_372.md: P1 DoF no-depth holes stay sharp in closed rooms (DH372) + the Wall Boss early-exit guard (WB372); P2 Frame Pacing row grey, far tab slide, Effects preview fade; P3 start marker + Init guard (ST372), Codex N01-N03; P3b UTF-8 / W-API custom names (UN372))  // v3.71 MERGE: 3.71.0 (four parts by staging/v371/BUILD_PLAN_371.md: P1 the depth-of-field feather (QA 3: the hard blur start line) and the In Play / In Cutscenes rows; P2 the poke receiver splits a big key across frames; P3 the controller layer diagnostic, handshake R04 / R05; P4 packaging)  // v3.70.1 MERGE: 3.70.1 (four parts merged by staging/v3701/MERGE_NOTES_3701.md: P1 the Room 302 hauntings and Jasper's steps at 30 Hz steps, P2 the far-focus depth of field and the GPU ladder's half steps, P3 Display > Wide Screen Cutscenes / Movies / Menus, P4 the changed-row yellow and Test Live Preview's request.lock)  // v3.70 MERGE: 3.70.0 (five parts merged by staging/v370/MERGE_NOTES_370.md: P1 the Texture Poke receiver (poke.inc, protocol 1), P2 the tools handshake (handshake.inc: logs/refined_session.ini, logs/custom_report.txt), P3 tooling (no dll change), P4 Story Ghosts Ghosts Appear Story / Any Time, P5 Frame Pacing Even, the pacing diagnostic, the pad watch off the game thread)  // v3.69.1 CR3691: 3.69.1 (the crash of 2026-12-03 01:07:04, staging/v369_qa/crash_0106/TRIAGE.md: [Textures] Pool=1 replacements followed through the game's file moves and their slots cleared after a reset release (texpack.inc, texreset_sim.h); EnmEnsureFileKeys reads whole files once (enemies.inc); the shipped stock picture read from SH4Refined/preview/ first (preview.inc, pvship_sim.h); staging/v3691/BUILD_NOTES_3691.md)  // v3.69 MERGE: 3.69.0 (the user's 2026-12-02 evening play test + the research notes staging/v369_qa/research, five parts merged by staging/v369/MERGE_NOTES_369.md: P1 first-letter subtitle outline, Room 302 hole-scene bars, Movies Original / Zoom / Full Width (default Zoom), the fps tail-table 180 rows; P2 the teleport fade after depth of field, see-through bodies and effects order, grain after the effects, the GPU shed ladder before the rate guard, the DoF probe's 576 samples, a pacing diagnostic; P3 the ambient stream blend; P4 Weapon Limits Safe / Off; P5 your data cheats (cheats.ini, Your Cheats); the Options Layout session's v369 words and the two folder pages Display > Wide Screen (38) and Gameplay > Your Content (39), LP_MAX 40)  // v3.68 A: 3.68.0 (part A, staging\v368\STEP01_DESIGN.md + the Codex design review W01: the 89 weight rows step 0.1 % a tap, the hold speeds up by time (0.1 % to 2.4 s, 1 % to 3.6 s, then 5 %), the edit grid on whole tenths with the reference as a stop, the per-frame cap 250 tenths, the grow loop 1000; 1 % a pad press without 0x5542A0; Stereo Width / Shadow Darkness / Life Steal unchanged; no ini or display change; the Options Layout session's three grey reasons (WTW_NO_TEXT / NEVER_LOOSE / PIPE); sandbox build, BUILD_NOTES_A.md)  // v3.67 WP367: 3.67.0 (the user, 2026-12-02: weapons locked in Item Types and Supply Weights; staging\v367_weapons\RESEARCH.md step 1 + 2: pickscript.inc's ItemGetPickupScript hook 0x4F4790 answers the Revolver, Spade, Rusty Axe, Pickaxe and Chainsaw with their own stock scripts (they drop and lie at plain spots; the Spade drops where its model is loaded), the Steel Pipe guard (story flag 0x5EB), clearer grey reasons (MSG_V65 + 30 / 31); sandbox build, BUILD_NOTES.md)  // v3.66 MERGE: 3.66.0 (round 2 of the v3.65 proposals, the follow-up designs staging\v365_next\<theme>\DESIGN.md: CO366 the companions' collision at 60+ fps (the shove threshold and ramps x 30 / N, the gated push carried; 8 sites, hidden CompanionShoveRate / CompanionPushCarry); CS366 Cut-scene View Full Width, Room 302's story looks without bars, the peep lead-ins, the memory flashes zoomed (SpriteDraw40's flash route); WP366 the Water Prison's round peep hole, the Quick Save / Load guard after a Yes / No message, the bloom sky guard, Wide Art's DXT originals / see-through sides / pinned arts / census dump (WartPillarSprite in SpriteDraw40); IN366 Button Config's live bindings, the menu guard and repair, the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut; 5 sites); PK366 the SH4Refined\ folder, [Log] Level 3 / 4, Gameplay > About, the new-user defaults (OmniMove On, CurseMeter Companion, MenuFont EBGaramond); MERGE one MSG_V66 block (V65 + 336, END V66 + 160; X-IN 64..95 the only ids used), both new layout sources, the bindings' session line)  // v3.65 FIX4: (R365-F23-001 a list save binds its slot's seed only once its image is written: staged at the catalog write 0x4FBDC0, kept when the save menu's result word 0x13D1A80 says written (>= 0), dropped when it failed (< 0); Quick Save binds after its file write)  // v3.65 FIX2: (fix round 2 after Codex pass 2: R365P2A-WR-001 the seed of each save per save slot (rando_sim.h RzSdKey.where: the list slot + Save Banks bank at the catalog write 0x4FBDC0, Quick Save's qs slot; a load asks its slot, checked against the catalog / named by Quick Load, then the image; seeds file v2, v1 read); CH365E-DISCARD-001 Yes on a stack takes one (0x516E30 -> 0x4F5D90 count - 1, proven by the real chain) and the belt is rebuilt (0x514C40) so its count shows)  // v3.65 FIX1: (fix round 1 after Codex pass 1 and the modes / cut-scenes audit: W-C-001 Andrew in room 0x28 by the game's create gate (665 and 2E4 or room 0x28); W-C-002 the nav headers by length + MD5 (no stock bytes in the dll); P1C-DISCARD-001 proven (page 2 is swapped into the 10 pockets) + a flip drops the request; R1 game mode 2 = All Weapons: the Subway row and Room 302's refills never pooled; R2 G-EV no random story ghost / Walter in a room whose events show the real one; R3 G-S7 never two of one kind in a room; R4 a seed per save (save\SH4Refined_seeds.dat, hidden SaveSeed); the New Game seed before the early returns; the README tables)  // v3.65 MERGE: 3.65.0 (round 1 of the v3.65 proposals, the Randomizer restructure, staging\v365_rando\DESIGN.md r4: PHASE0 the frozen interfaces (weights_sim.h, v365_iface.h); RZ365R the settings (Items Off / Same World / All Worlds, Include Room, Reroll + Off, Roll Now, a seed per New Game, One Weapon Mode) and the weight store (wtstore.inc: [RandomizerItems] / [RandomizerEnemies] / [SupplyWeights], Roll Weights); RZ365D Supply Weights and weapon drops (drops.inc); RZ365B Item Types in the item draw; RZ365C Enemy Types and the story-ghost / Walter / Wheelchair guards; CH365E Unbreakable (0x4F6B0A) and Discard Broken (0x5304BB / 0x53046B); RZ365A the menu (38 pages, weight / action rows, grey reasons); MERGE one MSG_V65 block (V64 + 112, END V65 + 336), the stubs / COMPAT / stand-ins deleted, one "in a game" rule, the session lines, the two grey reasons' words)  // v3.64 MERGE: 3.64.0 (the v3.63.3 QA round, seven parts: CP364 pinned ghost copies come back pinned after a Quick Save / Load and wait while all 64 enemy records are in use (hidden [Gameplay] PinnedCopiesLoad), story ghosts' copies really randomized (GcPlan no longer tests the manager before the room script); DP364 DoF Cut-scenes blurs no Options preview (hidden [ScreenEffects] DofCutDemo); HS364 the stock exe bytes in the source and the dll replaced by length + MD5 checks (stockhash_sim.h, Site md5); OL364 Options pass 2 + audit 1 (page 20 Powers > Spirit Key, both FOVs on Controls, Camera Mode, Show Body, Menu Sides, Monitor Fifth; the Curse Meter says Eileen); WS364 the sliding Options pages clipped beside black sides too (hidden [Window] BlackSidesClip); SN364 the Sniffer Dog at 60 / 120 / 180 (0x48DA6D / 0x48D3FA / 0x48D40A / 0x48EED3 / 0x4901B0 / 0x49241C; hidden [Window] DogRate), the dog watch (hidden [Gameplay] DogWatch) and a dog follower's own yaw (hidden FollowFaceDog); OC364 the Shoulder camera passes the Water Prison's invisible outer wall in 4:1F (hidden [Camera] OpenAir); MERGE one MSG_V64 block (V63 + 112, END V64 + 112; no id used), DP364's Cut-scenes line over pass 2's D5)  // v3.64 FIX1: (fix round 1 after Codex's inspection and the modes audit: OC364-001 the open-air pass only through the walkway edge's own planes (vertical, 2552 u from the tower's axis, met from inside: railings and real walls hold); R6 the player gate 2600 at the foot's ground (no zoom jump where the walkway meets it); R1 the Sniffer Dog's bark rolls 0x48DE3A / 0x48DEA3 / 0x48DEE0 and state 13's 0x48FE31 follow the rate (moduli by DogRand's real chances; with DogRate, all or none); R4 GcPlan leaves the room's followers their 16 files / 30 MB (else a copy keeps its original's type))  // v3.63.3 MERGE: 3.63.3 (the v3.63.2 QA: WP3633 the window street's reach as 4:3 (0x54BDAA; hidden WindowViewReach), HW3633 the HUD Width row hidden (HudWidth 4:3, reset once), RD3633 the radio's stream clock at the frame rate (0x410937; hidden StreamClockRate), GF3633 a ghost never arrives without its files (hidden [Gameplay] GhostArriveFiles), SI3633 Specials -> Special Items); v3.63.2 LW363: 3.63.2 (Lock-On Walk smooth for Henry: no second 30 / rate on the ready-stance step the frame-rate table already scaled); v3.63.1 WF363: 3.63.1 (Wide Art drawn at last: a picture's pixels are found through its bank record, not the header's +0xC); v3.63 MERGE: 3.63.0 (the v3.62 QA round, a bug-fix round in seven parts: FT363 bodies no longer sunk in No Bars cut-scenes (0x4229E5 / 0x424AF3 through Refined: the camera's lens shift for rooms, props and shadows; hidden CutsceneShift) and the frustum widened to the drawn view outside crops (hidden FrustumWide); ES363 the escalator: the same cause, no code; HB363 Henry's Room 302 body no longer hidden while walking (a 4-entry camera push ring); WP363 Room 302's window Stretch Panes (hidden WindowViewPan=Stretch, the new default); HW363 Interface > HUD Width (4:3 / 16:9 / Full; the HUD hook calls the game's HUD; MSG_V63 + 80 .. 87); WS363 the menus' sides measured in the flush's own space (no more "right only"), CutsceneSides Black; WA363 Wide Art for the menus' pictures (SH4Refined\widescreen\, Wide Sides = Wide Art / Black; hidden WideArtClip / WideArtFolder); MERGE one MSG_V63 block (+ 112), one migration (v3.62's automatic Ambient: MenuSides -> WideArt, CutsceneSides -> Black, marker WideSidesV=363), the fade-in same-enemy line's own LogQuota); v3.62 MERGE: 3.62.0 (the v3.61 QA round, twelve parts: DS362 the monitor list follows monitors plugged in or out (WM_DISPLAYCHANGE / WM_DEVICECHANGE + a 1 s check; the Monitor row always there, grey with one), the pause picture keeps its shape (hidden PauseShapeFix), the session end line at WM_CLOSE / WM_ENDSESSION; FR362 cut-scene camera changes at 60 / 120 / 180 (512 channels, the pair from its first picture, the relative hold; hidden CutsceneCutFirst / CutsceneCutRel), Henry on stairs at 120 / 180 (0x534E78, hidden StairsRunRate); TS362 Thermal prints behind see-through models and paused with the game (hidden ThermalPrintSeeThrough / ThermalPrintPause); HB362 enemy bars behind the player and the companions (stencil 0x40 / 0x20 / 0x10 at 0x4EFBCA; hidden BarBodies); PV362 the preview picture's drawn shadows ("PVSH"), DoF Cut-scenes no blur on the Effects pages; SK362 the Spirit Vision key (Gameplay > Powers: Spirit Key / Duration / Cooldown; MSG_V62 + 144 .. 159); AI362 followers face you, the wander watch and unstick, five per-tick rolls follow the rate (0x49AAC1 / 0x4B093F / 0x4B0A1F / 0x4CACF3 / 0x4CAD3A; hidden RateRolls); EN362 pinned copies stay pinned (save\SH4Refined_pins.dat; hidden PinnedCopiesStay), ghosts' copies draw their types (hidden GhostCopies); HY362 Henry's first-person body in Room 302 (Controls > Room 302 > Henry's Body; export SH4R_Room302Body @201; ten sites only without Playable Eileen); MN362 wide menus (ambient sides, the title / Options backdrop 4:3; hidden MenuBackdrop); WS362 ambient cut-scene sides, Cut-scene View No Bars / Black Bars, the window look-out at the full pan (hidden WindowViewPan; MSG_V62 + 0 .. 6); HL362 the Saint Medallion's ward and the Holy Candle's mist under Spirit Vision, the candle hot under Thermal (hidden HolyLook / HolyHeat); MERGE one MSG_V62 block, one Display row Wide Sides for both sides (CutsceneSides + MenuSides), kIniKeys + CutsceneSides); v3.61 MERGE: 3.61.0 (the v3.60 QA round, ten parts: SD361 Background Mute follows the device, the follow in 0.5 s, the device opened off the game thread (hidden FrontUnmuteAll / FollowOpenThread, FollowSettle 500); R3361 Refined's first-person redraws fold the head as Playable Eileen's HideHead; FR361 the cut lead through 0x5609FB (hidden CutsceneCutLead), the stairs gain 0x530CAA (hidden StairsHeightRate), the Typewriter paced by the line's time; CT361 controller hot-plug ([Input] PadHotPlug), Lock-On Walk judges each attack; EF361 a ghost let in needs its files (the 18:03 crash), a following downed ghost gets up (hidden FollowDownWait); GX361 Ghost Teleport down over an edge (hidden GhostTeleportEdge), Spirit Vision's filled portal (FadeInSpiritLook 1 / 2 / 0), the hauntings' hearts filled (hidden SpiritHeartFill); TS361 Thermal prints from a run-time atlas under the limb that is down (hidden ThermalPrintShapes / ThermalPrintAnchor), no doubly filtered unpause frame; DF361 a still picture's depth from its heat layer, the probe's read-back test patches; PV361 the shipped preview set with its .cold layer, Thermal hides the preview's ghosts, F7 says Shadows Off; WS361 Display > Cut-scene View (Vanilla Frame / Wide + Bars; 0x4EF867 / 0x4EF7E7 / 0x41D111 / 0x4EFC65, 0x4EFC56 without Menus43; MSG_V61 + 112 .. 117), Room 302's window look-out full width (0x54BC13 / 0x54BB0B, hidden WindowViewWide); MERGE one MSG_V61 block, the pixel checks' read-back test (post.inc RbTpCheck)); v3.60 MERGE: 3.60.0 (the v3.59 QA round, ten parts: PV360 F7 makes your own preview picture SH4Refined_preview_mine.dds / .heat / .spirit (put in place on release; held 2 s = the shipped picture back; v3.59's F7 set copied once, marker PreviewMineV=360; MSG_V58 + 29 .. 31); FQ360 no Filter on the Game Over / results / end-save screens (hidden GameOverFilter), the special filters never below High (hidden FilterStrengthFloor; V60 + 16), Item Shine through see-through models (stencil bit 0x80 at DoF's hook 0x4EFBCA, cleared at the HUD call; hidden ShineSeeThrough); TS360 footprints 12 s, ring 256, prints by type from the bones, the heat redraw on the drawn pose (hidden ThermalPoseKeep), the Conjoined Bodies' metal faintly warm (hidden ThermalBossMetal), its soul fire on bone 10, Spirit Vision's count line bounded per room; HB360 taller, creepier enemy bars with a look per special filter (hidden BarLook); EN360 a pinned ghost's files at the room load, the arm guard 0x482A38 (hidden GhostArmGuard), the bank texture lock guard 0x42AB31 / 0x42AC84 / 0x42AD51 + unlocks (texlock.inc, hidden TextureLockGuard); FI360 Spirit Vision's portal gate, the arriving victim's legs settle, the game's portal textures checked (0x42AAC8); GT360 Ghost Teleport onto the stairs (hidden GhostTeleportStairs); CT360 Lock-On Walk while attacking (0x534C2A, hidden LockOnWalkAttacks); SD360 the sound follows the device, Sound > Audio Device (0x40C10C DirectSoundCreate8; hidden FollowDevice / FollowSettle / AudioDevice; V60 + 128 .. 139); EF360 followers keep their places through a load, the door chase by distance (five hidden Follow* keys); MERGE one MSG_V60 block); v3.59 MERGE: 3.59.0 (the v3.58 QA round, ten parts: PV359 F7 saves the heat / spirit layers with its picture (stamped), the Effects pages lay a picture's layers under Thermal / Spirit Vision, the Shadows page shows a still picture alone; DF359 Depth of Field Ultra (= v3.58 High), Medium / High gentler, no blur in a frame Spirit Vision draws (hidden DofSpirit, marker DofStrengthV=359); TV359 Thermal Vision (ini word Thermal; a named 14-character value), walls hide heat (light grid 0x4EFBDC with the no-depth-write byte; hidden ThermalTrueDepth), boot / heel footprints; FT359 the enemy bars' looks per special filter, no victim bar under Thermal Vision, spirit-blue soul fire in Ghost Teleport's fade (hidden FilterThemes); EN359 bars above each type's head, Walter's long down keeps his bars, the Sword's pinned ghost stays (site 0x465123, hidden PinnedGhostsStay), randomized followers survive a Quick Load; FI359 Reveal Method's portal on the floor, the victim out at its height, spirit-blue tar portals (hidden FadeInSpiritLook); GT359 Ghost Teleport across heights (hidden GhostTeleportHeight 1700); FR359 cut-scenes and Room 302's views at the gameplay rate (cut snap 0x5609FB, the stream clock 0x560A6E, 48 window-view rows + 6 caves; hidden CutsceneRate / ViewRate); CT359 Lock-On Walk (0x534C23, Gameplay > Combat) and the latch release (0x502794, hidden OmniLatch); SD359 the lost-device guard (0x40A1DE / 0x40A797, 0x409691 / 0x409BC5 unless Playable Eileen guards them; hidden LostDeviceGuard), the fault watch (hidden [Log] FaultWhere) and the Direct3D stop (hidden D3DFaultStop); MERGE one Thermal Vision hide rule (ThermHidesCls / ThermHidesBody), the budget's quick go-ahead only in gameplay, OmniLatch read directly, kIniKeys + LockOnWalk; one MSG_V59 block, CT359 V59 + 128 .. 131); v3.58 MERGE: 3.58.0 (the v3.57 QA round, eight parts: SD358 Music / Effects Volume 0 silent (the game's -60 dB floor; the stream 0x2774 kept at its set level, site 0x40B2E7; hidden [Sound] ZeroSilent), Background Mute through the game's Windows sound sessions (hidden SessionMute, the marker file SH4Refined.muted, WM_CLOSE unmutes first); GX358 Shadows Off as the game's Off (the Shadows page preview and Echo's ground discs follow it), the effect budget's quick rules when two powers start at a high rate (hidden [Graphics] EffectBudgetQuick), the rate guard's 1 s window while the budget has nothing left to shed; GT358 Ghost Teleport's clean fade (her body after the actor models, a depth pre-pass and pixel shader 5, site 0x4EF905; Thermal / Spirit Vision fade with her; hidden GhostTeleportFadeDraw); FI358 Reveal Method's portal bigger from more pieces, sticky tar strands about 3 s (hidden FadeInStrandSeconds / FadeInPortalPieces / FadeInStrands); EN358 the randomizer's victims follow through doors, no bar before the game draws an enemy, bars fade with the body, Walter downed keeps his bar + a revive bar; RZ358 Reroll never brings the dead back (Enemies Return alone decides), Extra Enemies' copies drawn by the randomizer (hidden CopyRecordGuard); PV358 Effects > Preview Off / Stock / Live (the stock picture a file, SH4Refined_preview_stock.dds), Filter Strength Low / Medium / High / Ultra, the Depth of Field > folder (Effects 11 rows), the preview's heat bodies write depth; MN358 one value box per page (both arrows still for every value, the bar arrows 0x5256B6 / 0x5256E2, the pause Camera page's ">"; hidden [Options] ValueBox), Reveal Method, Ultra, the Extra Enemies and Item Stacks lines; MERGE GvOverride keeps PV358's depth write and GT358's pre-pass, FiInit keeps FI358's keys and MN358's label; one MSG_V58 block, PV358 V58 + 16 .. 28); v3.57 OLP1: 3.57.0 (the Options Layout session's pass 1: 48 rows re-worded, Turn or Strafe, Reroll, Quick Charge x1.5 / x2 / x3 (the ini words unchanged), 16 EXTRA texts, the Player folder row's own line)  // v3.56 MERGE: 3.56.0 (SD356 Sound: Background Mute / Play (the buffers' global focus, four one-byte sites), an inaudible keep-awake tone, a device watch that says when a restart is needed; FR356 the final room's contraption and spear spot follow the frame rate (three sites), the rate guard 180 -> 120 -> 60 when the play frames run late (hidden [Window] RateGuard); PW356 After Shock dims the copies over her in the Shoulder camera (hidden AfterImageOtsFade 30), the effect budget's high-rate fallback (two spark levels first: v3.55's levels 1 - 9 are 3 - 11; hidden EffectBudgetHighRate); PV356 the Effects page's preview: the pause keeps Thermal's heat and Spirit Vision's ghosts, Refined's own scene with no paused game ([ScreenEffects] PreviewScene, PreviewLayers); MN356 a click opens a folder row (hidden [Options] FolderClick), every value its own line (vlines.inc), the pause row Eileen, each pause row drawn once (hidden [ExtraMenu] StockShadow); RI356 the Randomizer: Specials (turned round), Room 302 Items Off / Shuffle / Random, Reroll Visits By Room / By World, no Seed / New Seed rows (the seed in small type), no "Next room."; ER356 Enemies Return Off / By Room / By World (the Tremer site 0x48ACE5, hidden ReturnTremers); RE356 Enemies Off / Same World / All Worlds (+ the victims' ghosts), Spawn Site Off / On; MERGE ONE world-visit rule (worldvisit_sim.h: the game's own load signal, gEnemyManager.stage -2 after a save's apply, ER356's kinds + RI356's visit serials, one WvOnRoomLoad in EnmWrap; Spawn Site on RzVisitSalt), the rate guard waits for the budget only while it can still shed (BgRateMayStepNow), a pause capture is no late frame for either (PvCapNew), the page strip shares the folder click's refusal (FcBusy); the MSG_V56 block, MN356 V56 + 0 .. 15, SD356 + 112 .. 115); v3.55 OL56: 3.55.0 (the Options layout, rounds R5 + R6: the stock rows on their plan pages (the sound three on Sound, Music / Effects Volume by name through the one exe patch 0x525672 (the bar test by the record's input), Invert Look / Head Bob / Left / Right in Controls > Room 302, the Subtitles / Film Grain / Shadows switches row 0 of their folders (pure folders), Blood Colour on Gameplay; Renderer back on Display, Menu Font / Start-Up on Interface, Interface > Pause Menu again; every page at the plan's count, 10 rows at most); hidden [Options] StockMoves=0 = v3.54's interim layout; the pause Extra Menu's Eileen Outfit and its Camera page in the Options names; one text block MSG_V55; no ini key or written value changes)  // v3.54 OL34: 3.54.0 (the Options layout, rounds R3 + R4: the six pages Display, Controls, Interface, Sound, Effects, Gameplay and their folders (PLAN section 6's ids, LP_MAX 22, a third level Controls > Camera > Steering); Option 5 = Gameplay with Player / Combat / Items / Enemies / Powers / Randomizer; Option 4's rows on Display / Controls > Camera / Room 302; Option 6 = Interface > Menus with Menu Font and Start-Up; Screen Effects = the top page Effects with Film Grain > and Shadows >; v3.52's Sound page = top page 3; the stock rows stay on their stock pages until R5 (PLAN section 4's fallbacks: 11 rows at most); every row keeps its record, ini key and words; one text block MSG_V54; no new exe site)  // // v3.53 MERGE: 3.53.0 (the Options layout, rounds R1 + R2: OL1 every Options label, value and description in the plan's words on the rows where they are (ol_words.h from layout_data.py; stock rows renamed through Refined's copies of their records, BGM / SE Volume keep their labels; page titles are plain names; no ini key or word changes); OL2 the look: a page strip under the title, a blue triangle on folder rows, "Parent > Page" titles on hidden pages, the dependent rows grey and inert while their switch is off with the reason first, the glyph lines (hidden [Options] Look); MERGE the grey line is one line of at most 52 characters (the reason, then the row's own line, else the reason alone), the reasons and crumbs read OL1's names, titles are taken whole, value-less rows are not measured; one MSG_V53 block, OL1 V53 + 0 .. 89 / 400 .. 409 / 420, OL2 + 512 .. 551; no new exe site); v3.52 MERGE: 3.52.0 (SH352 Shadows: the Darkness row 25 -> 100 % (Left lighter), a reason logged for every composite that is not soft (4:1F and cut-scene 0x43 have no real-time shadow in the game); EP352 Enemy Pursuit: Forgetful's victims' ghosts give up at 1200 u / 3 s, after 8 s or 3 s out of sight, both levels keep a ghost calm after its rest and set its dives back; HB352 Enemy Health Bars only for enemies the game draws in the room, a boss's bar at any distance; TP352 Ghost Teleport: every landing proven by her body and the floor map, freed from a wall after a warp; QL352 the Extra Menu's Quick Load inside the pause (hidden [ExtraMenu] QuickLoadInPause); FX352 Depth of Field with a close camera, Bloom Off / Low / Medium / High / Ultra (migrated once), the Otherworld Lens at 70 % (hidden LensBase); SND352 Sound: Mono / Stereo / Headphones / Surround, the Sound page (Stereo Width, Room Reverb, Night Mode), eleven exe sites; MERGE the sound keeper waits while Quick Load from the pause holds the sound (sound_sim.h SndKeepStep); the MSG_V52 block, SND352 V52 + 0 .. 18); v3.51 MERGE: 3.51.0 (MU351 the level music stays paused in the Extra Menu's Storage Chest / Save Game / Load Game (hidden [ExtraMenu] PauseSound); SN351 Randomizer Monsters: the Subway's first Sniffer Dogs (room 2:2's event dogs) roll once story flag 130 is set, a roll of the own type rolls once more (hidden [Randomizer] MonsterRollAgain); TP351 Ghost Teleport never behind an enemy on the other side of collision (hidden GhostTeleportBehindCollision); EP351 Enemy Pursuit inside the room: monsters give up after 10 / 4 s unsensed, victims' ghosts when far or after a long chase, then rest (hidden PursuitInRoom); PT351 Fade + Portal's tar portal: the game's own wall-portal draws and the ghost's own strands (data site 0x62BC98), the arriving ghost held 2.5 s (hidden FadeInPortalDraw / FadeInHold); MERGE a ghost in the tar portal's hold is not judged by Enemy Pursuit (its timers start when the hold ends); the MSG_V51 text block, none used); v3.50 MERGE: 3.50.0 (RM350 Randomizer Monsters: a save's own stock records are adopted and rolled (This World now works in a save-based game) + the All Worlds value; RL350 Eileen Outfit: every companion outfit, a draw per room load (at most two rooms alike, the final fight keeps its outfit), Ghosts Spots 800 + away, never at another ghost's place, their records moved with them; R302 Room 302's look / walk rows for Henry and Eileen (Option 4 > Room 302, export SH4R_Room302 @200; the hand-over with Playable Eileen: inert until PE v1.25.0 yields, its look sites 0x52DF74 / 0x52DCC6 / 0x52DD14 only then); TP350 Ghost Teleport behind the enemy she faces only, from 5000, and ahead through walls onto reachable floor; EF350 Enemies Follow "Victims" (was Victims Only), Enemy Pursuit Relentless / Normal / Forgetful, the followers kept across a save / load (side file; 0x4FC1A4 / 0x4FC6ED); FI350 Fade In: monsters and victims fade in over 0.8 s, arriving ghosts from a blood portal; the MSG_V50 text block); v3.49 MERGE: 3.49.0 (GT349 Ghost Teleport held = continuous warps after each fade-in, no cooldown, never across or into a walk-in event zone, no warp at a door / room change / fade / script; SH349 Shadow Darkness on the Tremers' wall shadows ([Shadows] TremerShadows, hook 0x45F4CA); SB349 the save / load list's highlight bar in the game's blue ([SaveBanks] ListBar, 11 bytes at 0x56FDCF) + the pointer kept on the Bank row; LK349 [Input] OmniLook: Room 302's analog right-stick look; EF349 Enemies Follow Victims Only (values 0 Off / 1 Monsters / 2 Victims Only / 3 Monsters + Victims); RZ349 Randomizer Monsters Off / This Room / This World + the save filter 0x465468; RZ349L Randomizer Eileen Outfit (companion) and Ghosts Spots; the MSG_RZ1 text block); v3.48 MERGE: 3.48.0 (OM348 Option 2's row is Omni-Directional Movement Off / On, On = v3.47's Analog, Direction removed and migrated to On; SB348 the save list's Bank row: Left / Right 1 bank, Q / E and the shoulders 10 banks (round 2: not the triggers), the mouse held on an arrow repeats, one log line per settled change; RZ348 the Randomizer folder on Option 5: Seed, New Seed, Items Off / Shuffle / Random, Keep Specials, Room 302; round 2: weapons in the pool, the pickup looks like its new item, Change Each Visit); v3.47 MERGE: 3.47.0 (PX347 the pixel checks read each cell at its centre + the source, DF347 the depth of field eases in, SB347 the save list's Bank row in the Menu Font + clickable arrows, CT347 Stick Movement on Option 2 (Control) + SH4R_StickAmount export 199 + the focus-loss line, RG347 Refined's own Regeneration); v3.46 OM346 (Stick Movement: 360-degree / analog left stick); v3.45 MERGE (QS345 the player texts + DoF Low / Medium / High + items log once, RB345 a read back that works under dgVoodoo2); v3.44 MERGE (CS344 shader forms + pixel check + Bloom Very High, DF344 DoF alignment + Screen Effects rows + lighter panels, GT344 Run+Action / Richard fade / forward warp, FN344 Menu Font row + 16-bit renderer removed); v3.43 MERGE: 3.43.0 (SH343 shadow c1 read-back + Darkness 40 / 25 %, GT343 Ghost Teleport, QC343 Quick Charge (replaces Tireless; export 198), DF343 Depth of Field, PP343 Bloom / Colour Grading / Otherworld Lens, FN343 HD menu font); v3.42 MERGE (EG342 2D pixel alignment + edge quads, SM342 Room 302 DP off / Curse Meter Off-On / shadow Darkness / peep gate); v3.41 MERGE: 3.41.0 (SH341 one Soft + pause picture on the GPU, EN341 ghost copies, VW341 window views / edges, DP341 Death Presence gate); v3.40 MERGE: 3.40.0 (SH340 shadows + LG340 logs); v3.39 PR339: 3.39.0; v3.39 PR339 (Presentation clean-up, Renderer, Opening, F7 preview); v3.38.1 HF3381: 3.38.1; v3.38.1 HF3381 (the curse meter fades under Hide Gauge: no wake on a drift); v3.38 MERGE: 3.38.0 (HB338 + EN338 + DR338; v3.37 MERGE: 3.37.0, MN337 + INV337 + CP337; v3.36.1 TL3361: 3.36.1; v3.36 MERGE: 3.36.0; v3.35.1 HF3351: 3.35.1; v3.35 W0: 3.35.0; v3.34 PEC334: 3.34.0; v3.33 LOG333: 3.33.0; v3.32 MERGE: 3.32.0; v3.31 MERGE: 3.31.0; v3.30 MERGE: 3.30.0; v3.29 merge: was still "3.27.2" in v3.28.0)
 #endif
 
 static HMODULE g_self;
@@ -266,6 +266,24 @@ static void ListPatch(DWORD va, DWORD len)
         SH4WM_Patches.count = n + 1;
     }
     InterlockedExchange(&s_lock, 0);
+}
+
+// v3.72 FIX (R372-001): the init journal and the patch gate (initjournal_sim.h; test\initjournal_test.c). Every write into
+// the exe / a module image / an IAT / a vtable that this dll makes under VirtualProtect first calls PatchGate: 0 = Init
+// faulted (the caller skips its write, as on a VirtualProtect failure); 1 = go ahead, the bytes about to be overwritten
+// copied into g_ij first while g_initJournalOn (set by DllMain right before Init, cleared when Init returns normally).
+// The rows that stay writable for later re-writes (the tail's and the window view's RT_I32 / RT_F32 rows, the Sniffer
+// Dog's moduli) are recorded whole when they are made writable, before any byte of them changes. A fault in Init: DllMain
+// sets g_initFaulted first, then InitRollback restores the journal in reverse order. Single-threaded while it records:
+// the threads Init starts cannot run before DllMain returns (their start waits for the loader lock DllMain holds).
+// Not covered: interp.c's SetVtbl (another file; reached only through the Direct3D hooks Init installs, rolled back).
+#include "initjournal_sim.h"
+static IjJournal g_ij;
+static volatile LONG g_initJournalOn;    // 1 = Init runs: the gate records
+static volatile LONG g_initFaulted;      // 1 = Init faulted: nothing else of the mod runs, the gate refuses every write (DllMain's detach skips its cleanup)  // v3.72 FIX (R372-001): moved up from the ST372 block
+static int PatchGate(void *p, DWORD len)
+{
+    return IjGate(&g_initFaulted, &g_initJournalOn, &g_ij, p, (unsigned)len);
 }
 
 // ================================================================ settings (SH4Refined.ini)
@@ -3349,6 +3367,7 @@ static __declspec(naked) void hkMouseCol(void)  // 525CE3: was `cmp byte ptr [10
     }
 }
 static int g_pending = -1;  // the target of the slide that runs (declared above, v3.22.0)
+static int g_pendingSlot = -1;  // v3.72 STRIP: the slot that slide fills (SlideCommit tested g_pending % 3; a spare slot now, LkSlideSlot)
 static int g_pagesOn;
 
 static void SetLogicalPage(int lp)  // the one place both identities change (review OPT-PAGE-003)
@@ -3431,7 +3450,7 @@ static void __cdecl ResetPages(void)
     }
     LkReset();  // v3.53 OL2: a new opening (the strip's names, the glyph lines' page state)
     for (p = 0; p < LP_MAX; ++p) g_lcursor[p] = 0;
-    g_pending = -1;
+    g_pending = g_pendingSlot = -1;  // v3.72 STRIP: + the slot
     g_subReq = 0;
     InterlockedExchange(&g_fxStamp, -1);                     // v3.15.0 (FX-003): no stale preview stamp
     SetLogicalPage(0);
@@ -3540,23 +3559,27 @@ static __declspec(naked) void hkInitPages(void)
 
 // 525B7A: a page arrow or pad bit 1000h / 4000h. Stock: target = FC -/+ 1 wrapping over 0..2, [obj+104] = +1 / -1.
 static int g_stripSlide = -1;  // v3.55 OL56: the top page the strip's click slides to (PageKeyFade; another slot than the one shown)
+static int LkSlideSlot(int lp, int shown);  // v3.72 STRIP: look_sim.h (the page's own slot, or a spare one when that is on screen)
 static void __cdecl PageSwitch(BYTE *obj, int next)
 {
     const int from = *(int *)(obj + 0xFC);
     int lp = g_lpage >= LP_N && g_lpage < LP_MAX && g_lpParent[g_lpage] >= 0 ? g_lpParent[g_lpage] :  // v3.25.0  // v3.54 OL34: LP_SUB / LP_FX's own codes are gone
              next ? (g_lpage + 1) % LP_N : (g_lpage + LP_N - 1) % LP_N, slot;
-    if (g_stripSlide >= 0 && g_stripSlide < LP_N && g_lpage < LP_N && g_stripSlide % 3 != g_lpage % 3) {  // v3.55 OL56: the click's page
+    if (g_stripSlide >= 0 && g_stripSlide < LP_N && g_lpage < LP_N && g_stripSlide != g_lpage) {  // v3.55 OL56: the click's page  // v3.72 STRIP: any other top page (was: another slot only)
         lp = g_stripSlide;
         next = lp > g_lpage;  // the slide's direction: toward the name's side of the strip
     }
     g_stripSlide = -1;
-    slot = lp % 3;  // v3.13.0; v3.15.0: the Screen Effects page too
+    // v3.13.0; v3.15.0: the Screen Effects page too. v3.72 STRIP: lp % 3, or a spare slot when that one is on screen (a page 3
+    // away by the strip; then the next keys too, the page shown sitting in a spare slot): the slide never refills the slot shown
+    slot = LkSlideSlot(lp, from);
     if ((unsigned)from < 3) g_lcursor[g_lpage] = (short)((int(__cdecl *)(void *))0x552470)(obj + 0x38 * from);
     if (g_lpage >= LP_N && g_lpage < LP_MAX && g_lpParent[g_lpage] >= 0) g_lcursor[g_lpParent[g_lpage]] = g_lpParentRow[g_lpage];
     LoadSlot(slot, lp);
     *(int *)(obj + 0x100) = slot;
     *(int *)(obj + 0x104) = next ? -1 : 1;
     g_pending = lp;
+    g_pendingSlot = slot;  // v3.72 STRIP
 }
 // v3.16.0 (RE_fade 3): Cancel or a page key on a hidden page = Back with the fade (as Button Config). 1 = asked for (the
 // caller makes 525AA0 return 5: row code 4 -> fade out -> SubScreen -> fade in on Option 3).
@@ -3620,7 +3643,7 @@ static int __cdecl SubScreen(BYTE *cfg)
     *(int *)(obj + 0xF8) = 0;   // no slide
     *(int *)(obj + 0x118) = 0;
     *(int *)(ULONG_PTR)(0x1092238 + 4 * slot) = g_lcursor[lp];  // the per-slot cursor the stock mode-2 code sets (0x5262BA)
-    g_pending = -1;
+    g_pending = g_pendingSlot = -1;  // v3.72 STRIP: + the slot
     SetLogicalPage(lp);
     return 1;
 }
@@ -3679,9 +3702,9 @@ static __declspec(naked) void hkPageSwitch(void)  // ebp menu object, esi pad bi
 static void __cdecl SlideCommit(const BYTE *obj)
 {
     const int slot = *(const int *)(obj + 0x100);
-    if (g_pending >= 0 && g_pending % 3 == slot) SetLogicalPage(g_pending);
+    if (g_pending >= 0 && g_pendingSlot == slot) SetLogicalPage(g_pending);  // v3.72 STRIP: the slot PageSwitch filled (was g_pending % 3)
     else SetLogicalPage((unsigned)slot < 3 ? slot : 0);  // mode 2 (stock page of that slot) or a slide we did not start
-    g_pending = -1;
+    g_pending = g_pendingSlot = -1;
 }
 static const DWORD g_backCommit = 0x52643F;
 static __declspec(naked) void hkSlideCommit(void)
@@ -3712,7 +3735,7 @@ static void __cdecl Mode2Slide(int slot, BYTE *obj)
         Log("options: page slide mode 2 seen (to slot %d): loading its stock page", slot);
     }
     LoadSlot(slot, slot);
-    g_pending = slot;
+    g_pending = g_pendingSlot = slot;  // v3.72 STRIP: + the slot
 }
 static const DWORD g_backMode2 = 0x5262B8;
 static __declspec(naked) void hkMode2(void)
@@ -3885,6 +3908,10 @@ static int Poke(DWORD va, const void *bytes, int len)
     DWORD old;
     if (!VirtualProtect(p, len, PAGE_EXECUTE_READWRITE, &old)) {
         InterlockedIncrement(&g_lhPokeFails);  // v3.33 LOG333 (W7)
+        return 0;
+    }
+    if (!PatchGate(p, (DWORD)len)) {  // v3.72 FIX (R372-001): Init faulted: no write (as a VirtualProtect failure)
+        VirtualProtect(p, len, old, &old);
         return 0;
     }
     memcpy(p, bytes, len);
@@ -5882,6 +5909,7 @@ static void RateWrite(DWORD va, const void *bytes, int len)
     BYTE *p = (BYTE *)(ULONG_PTR)va;
     DWORD old;
     if (!VirtualProtect(p, len, PAGE_EXECUTE_READWRITE, &old)) return;
+    if (!PatchGate(p, (DWORD)len)) { VirtualProtect(p, len, old, &old); return; }  // v3.72 FIX (R372-001)
     memcpy(p, bytes, len);
     VirtualProtect(p, len, old, &old);
     FlushInstructionCache(GetCurrentProcess(), p, len);
@@ -7426,7 +7454,8 @@ static void TailInstall(void)
                 continue;
             }
         } else {  // written again at every switch: the page stays writable
-            if (!VirtualProtect((void *)(ULONG_PTR)e->va, e->len, PAGE_EXECUTE_READWRITE, &old)) {
+            if (!VirtualProtect((void *)(ULONG_PTR)e->va, e->len, PAGE_EXECUTE_READWRITE, &old)
+                || !PatchGate((void *)(ULONG_PTR)e->va, e->len)) {  // v3.72 FIX (R372-001): recorded whole before its first re-write; refused = never written (the page may stay writable, its bytes stock)
                 g_tailOk[i] = 0;  // review L1: never written then
                 ++bad;
                 continue;
@@ -7436,7 +7465,8 @@ static void TailInstall(void)
         ++ok;
     }
     for (i = 0; i < NTAILRAW; ++i)
-        if (g_tailRawOk[i] && !VirtualProtect((void *)(ULONG_PTR)kTailRaw[i].va, kTailRaw[i].len, PAGE_EXECUTE_READWRITE, &old))
+        if (g_tailRawOk[i] && (!VirtualProtect((void *)(ULONG_PTR)kTailRaw[i].va, kTailRaw[i].len, PAGE_EXECUTE_READWRITE, &old)
+                               || !PatchGate((void *)(ULONG_PTR)kTailRaw[i].va, kTailRaw[i].len)))  // v3.72 FIX (R372-001)
             g_tailRawOk[0] = g_tailRawOk[NTAILRAW - 1] = 0;  // the pair goes together
     for (i = 0; i < NTAILRAW; ++i)
         if (g_tailRawOk[0] && g_tailRawOk[NTAILRAW - 1]) ListPatch(kTailRaw[i].va, kTailRaw[i].len);
@@ -7631,7 +7661,7 @@ static void SetVtbl(void **slot, void *fn)
 {
     DWORD old;
     if (VirtualProtect(slot, sizeof(void *), PAGE_READWRITE, &old)) {
-        *slot = fn;
+        if (PatchGate(slot, sizeof(void *))) *slot = fn;  // v3.72 FIX (R372-001): refused = the slot stays as it is
         VirtualProtect(slot, sizeof(void *), old, &old);
     }
 }
@@ -7703,14 +7733,16 @@ static void ApplyExeFixes(void)
         if (!memcmp(p, f->fixed, f->len)) {
             Log("exe fix %s: already applied (exe file or another mod), left alone", f->name);
         } else if (!memcmp(p, f->stock, f->len)) {
-            if (VirtualProtect(p, f->len, PAGE_EXECUTE_READWRITE, &old)) {
+            if (!VirtualProtect(p, f->len, PAGE_EXECUTE_READWRITE, &old)) {
+                Log("exe fix %s: VirtualProtect failed (error %lu)", f->name, GetLastError());
+            } else if (!PatchGate(p, f->len)) {  // v3.72 FIX (R372-001): Init faulted: no write
+                VirtualProtect(p, f->len, old, &old);
+            } else {
                 memcpy(p, f->fixed, f->len);
                 VirtualProtect(p, f->len, old, &old);
                 FlushInstructionCache(GetCurrentProcess(), p, f->len);
                 ListPatch(f->va, f->len);
                 Log("exe fix %s: applied in memory at %08lX", f->name, f->va);
-            } else {
-                Log("exe fix %s: VirtualProtect failed (error %lu)", f->name, GetLastError());
             }
         } else {
             Log("exe fix %s: unexpected bytes %02X %02X %02X %02X at %08lX, left alone", f->name, p[0], p[1], p[2], p[3], f->va);
@@ -8338,7 +8370,8 @@ static void PatchVtbl(VtOrig *t, void *obj, int idx, void *hook)
             MemoryBarrier();
             t[i].vtbl = vtbl;  // published before the hook can be reached
             if (VirtualProtect(&vtbl[idx], sizeof(void *), PAGE_READWRITE, &old)) {
-                vtbl[idx] = hook;
+                if (PatchGate(&vtbl[idx], sizeof(void *)))  // v3.72 FIX (R372-001): refused = this vtable stays unhooked (its row in t is harmless: the hook is not reachable through it)
+                    vtbl[idx] = hook;
                 VirtualProtect(&vtbl[idx], sizeof(void *), old, &old);
             }
         }
@@ -8531,6 +8564,10 @@ static int PatchIat(HMODULE mod, const char *dll, const char *func, void *hook, 
             if ((void *)t->u1.Function == target) {  // byte check: the slot still holds the real function
                 DWORD old;
                 if (!VirtualProtect(&t->u1.Function, sizeof(void *), PAGE_READWRITE, &old)) continue;
+                if (!PatchGate(&t->u1.Function, sizeof(void *))) {  // v3.72 FIX (R372-001): Init faulted: the slot stays
+                    VirtualProtect(&t->u1.Function, sizeof(void *), old, &old);
+                    continue;
+                }
                 t->u1.Function = (DWORD_PTR)hook;
                 VirtualProtect(&t->u1.Function, sizeof(void *), old, &old);
                 if (mod == g_exe) ListPatch((DWORD)(ULONG_PTR)&t->u1.Function, sizeof(void *));
@@ -8845,6 +8882,7 @@ static void EchoDrawFrame(void); // v3.30 ECHO, echo.inc (its draw: the HUD hook
 static void EnmTick(void);        // v3.31 ENEMIES, enemies.inc (Enemy Copies / Enemies Follow: the 0x4EF982 dispatcher runs it)
 static int GtFadeFixNow(void);     // v3.69 DF369 (teleport.inc: her fade's opacity this frame, -1 none)
 static void GtTick(void);         // v3.43 GT343, teleport.inc (Ghost Teleport: the 0x4EF982 dispatcher runs it)
+static void WbTick(void);         // v3.72 WB372, wallboss.inc (the Wall Boss fight may not be skipped: the 0x4EF982 dispatcher runs it)
 static void PkTick(void);         // v3.32 PM332, pickup.inc (a dropped item under a downed ghost: the 0x4EF982 dispatcher runs it)
 static void PpTick(void);         // v3.35 PK335, pickpool.inc (the pickup pool's per-room line: the 0x4EF982 dispatcher runs it)
 static void PoolsTick(void);      // v3.36 TP336, pools.inc (the task / IK pools' live use: the 0x4EF982 dispatcher runs it)
@@ -8882,6 +8920,7 @@ static void RfWarmFrame(void);   // v3.35 FX335: echo.inc (every effect made rea
 #include "enemies.inc"  // v3.31 ENEMIES Enemy Copies, Enemies Follow (special-mod round 5)
 #include "rzlooks.inc"  // v3.49 RZ349L: Randomizer > Eileen Outfit / Ghosts (after eileenoutfit.inc and enemies.inc: their engine and spot test)
 #include "teleport.inc"  // v3.43 GT343: Ghost Teleport (after deathpresence.inc / echo.inc / enemies.inc: their helpers)
+#include "wallboss.inc"  // v3.72 WB372: the Wall Boss fight may not be skipped (after quicksave.inc: g_qsLoading; Site / SiteOk)
 #include "spiritkey.inc"  // v3.62 SK362: the Spirit Vision key (after teleport.inc; before look.inc / layout.inc, which ask its rows)
 #include "spawnsite.inc"  // v3.56 RE356: Randomizer > Spawn Site (after teleport.inc: its floor map and queries; before rzmon.inc, which calls it)
 #include "bodymask.inc"  // v3.62 HB362: the bodies in front of the enemy bars (marks at 0x4EFBCA; before hudbars.inc, its consumer)
@@ -8984,14 +9023,203 @@ static void VibInstall(void)
         g_vibTest ? "; test rumble on F10" : "");
 }
 
+// v3.72 ST372: a tester's game stopped at start with 0xc0000142 (STATUS_DLL_INIT_FAILED): a DLL whose DllMain faults (or
+// aborts) under the loader lock gives exactly that, and nothing was left to read. Three things now: (1) winmm_start.txt,
+// a tiny marker written with wide-char file calls only (no CRT, no new import) BEFORE Init: "attach reached" + version,
+// ACP, the exe path's length / non-ASCII state and the Windows version; "init done" (or "init faulted <code> at <addr>")
+// after it, so the next report says how far this dll got; (2) Init runs inside __try / __except: a fault leaves the mod
+// inert from then on (DllMain still returns TRUE, the winmm exports still forward); (3) the CRT's invalid-parameter handler
+// (sprintf_s / strcpy_s on a too-long path abort the process by default) now returns the error code instead, and the
+// narrow (ACP) copies of the paths are checked.
+// v3.72 FIX (R372-001): a fault in Init is now rolled back: every write Init made into the exe / module images / IATs /
+// vtables went through PatchGate, which kept the bytes it overwrote in the init journal (g_ij, next to SH4WM_Patches);
+// DllMain's __except sets g_initFaulted first (the gate refuses every later write), then InitRollback writes the journal
+// back in reverse order (also a half-done Install's sites) and notes "rollback: <n> range(s) restored" (or "rollback:
+// incomplete (journal full | fault | protect failed)") in the marker; SH4WM_Patches.count goes back to 0 after a complete
+// rollback (Playable Eileen reads that list). Not undone: plain data writes Init made without VirtualProtect (its own
+// globals, the exe's writable .data rows), and the threads Init may have started keep running (accepted): the window
+// watcher (Watch, WindowInit), VibHookRetry (VibInstall), GpIniThread / BldSanitizeThread (BldFallbackStart), the live
+// preview's TpkWatch (TpkStart); none of them can patch any more (the gate), and they
+// run only after DllMain returns (their start waits for the loader lock).
+// (g_initFaulted is declared with the gate, above Poke)  // v3.72 FIX (R372-001)
+static volatile LONG g_invalidN;         // calls of the CRT's invalid-parameter handler (a too-long path ...): in the marker
+static DWORD g_faultCode;
+static void *g_faultAddr;
+static WCHAR g_mkPath[1100];             // the marker file (wide); empty = none could be made
+static char g_mkPathA[1100];             // the same for the log line (ACP, '?' for what it cannot hold)
+static UINT g_mkAcp;
+static int g_mkAscii = 1;                // the exe's path is pure ASCII
+static int g_mkNarrowBad;                // 1 = the path has characters the ACP cannot hold (the A calls see '?'); 2 = too long for MAX_PATH
+
+static void __cdecl SilentInvalid(const wchar_t *e, const wchar_t *f, const wchar_t *fl, unsigned line, uintptr_t r)
+{
+    InterlockedIncrement(&g_invalidN);  // (the CRT then returns its error code: sprintf_s < 0, strcpy_s = EINVAL, the buffer emptied)
+}
+
+static void MkWrite(const char *text, int truncate)  // wide-char file calls only; best effort
+{
+    HANDLE h;
+    DWORD w;
+    if (!g_mkPath[0]) return;
+    h = CreateFileW(g_mkPath, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, truncate ? CREATE_ALWAYS : OPEN_ALWAYS,
+                    FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    if (!truncate) SetFilePointer(h, 0, NULL, FILE_END);
+    WriteFile(h, text, (DWORD)lstrlenA(text), &w, NULL);
+    CloseHandle(h);
+}
+
+static void MkStart(void)
+{
+    static WCHAR exeW[1100], selfW[1100];
+    static char text[1024], ver[96];
+    WCHAR *slash;
+    DWORD n, nSelf, i, len;
+    int used = 0, nonAscii = 0;
+    HANDLE h;
+    typedef LONG (WINAPI *RtlGetVersionFn)(OSVERSIONINFOW *);
+    RtlGetVersionFn rgv;
+    OSVERSIONINFOW vi;
+    HMODULE nt;
+    g_mkAcp = GetACP();
+    n = GetModuleFileNameW(NULL, exeW, 1090);
+    nSelf = GetModuleFileNameW(g_self, selfW, 1090);
+    if (n == 0 || n >= 1090) exeW[0] = 0;
+    for (i = 0; exeW[i]; ++i) if (exeW[i] > 127) nonAscii = 1;
+    g_mkAscii = !nonAscii;
+    // the A copies Init works with: MAX_PATH, the ACP; this dll's own folder is the one that matters (g_dir)
+    if (nSelf == 0 || nSelf >= MAX_PATH) g_mkNarrowBad = 2;
+    else {
+        char tmp[MAX_PATH * 2];
+        BOOL u = FALSE;
+        if (!WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, selfW, -1, tmp, sizeof tmp, NULL, &u) || u) g_mkNarrowBad = 1;
+    }
+    (void)used;
+    // the marker's place: <exe folder>\SH4Refined\ (made if missing; Init's own folder code finds it there), else the temp folder
+    for (i = 0; i < 2; ++i) {
+        if (i == 0) {
+            lstrcpynW(g_mkPath, exeW, 1000);
+            slash = g_mkPath;
+            for (len = 0; g_mkPath[len]; ++len) if (g_mkPath[len] == L'\\') slash = g_mkPath + len;
+            if (!exeW[0] || *slash != L'\\') { g_mkPath[0] = 0; continue; }
+            slash[1] = 0;
+            lstrcatW(g_mkPath, L"SH4Refined");
+            CreateDirectoryW(g_mkPath, NULL);  // (exists already after the first start)
+            lstrcatW(g_mkPath, L"\\winmm_start.txt");
+        } else {
+            len = GetTempPathW(1000, g_mkPath);
+            if (!len || len >= 1000) { g_mkPath[0] = 0; break; }
+            lstrcatW(g_mkPath, L"winmm_start.txt");
+        }
+        h = CreateFileW(g_mkPath, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); break; }
+        g_mkPath[0] = 0;
+    }
+    if (g_mkPath[0] && !WideCharToMultiByte(CP_ACP, 0, g_mkPath, -1, g_mkPathA, sizeof g_mkPathA, NULL, NULL)) g_mkPathA[0] = 0;
+    memset(&vi, 0, sizeof vi);
+    vi.dwOSVersionInfoSize = sizeof vi;
+    nt = GetModuleHandleW(L"ntdll.dll");
+    rgv = nt ? (RtlGetVersionFn)GetProcAddress(nt, "RtlGetVersion") : NULL;
+    if (rgv && rgv(&vi) == 0) wsprintfA(ver, "%lu.%lu build %lu", vi.dwMajorVersion, vi.dwMinorVersion, vi.dwBuildNumber);
+    else lstrcpyA(ver, "unknown");
+    wsprintfA(text, "attach reached\r\nversion: %s\r\nACP: %u\r\nexe path length: %lu\r\nexe path ASCII: %s\r\nthis dll path: %s\r\n"
+              "Windows: %s\r\n", SH4WM_VERSION, g_mkAcp, n, nonAscii ? "no" : "yes",
+              g_mkNarrowBad == 2 ? "too long for the A buffers (the mod stays inactive)" :
+              g_mkNarrowBad == 1 ? "has characters the ANSI code page cannot hold (file names may fail; the mod keeps going)" :
+              "fits the ANSI code page", ver);
+    MkWrite(text, 1);
+}
+
+static int MkFilter(EXCEPTION_POINTERS *ep)
+{
+    g_faultCode = ep->ExceptionRecord->ExceptionCode;
+    g_faultAddr = ep->ExceptionRecord->ExceptionAddress;
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+static void MkNote(const char *text) { __try { MkWrite(text, 0); } __except (EXCEPTION_EXECUTE_HANDLER) { } }
+
+// v3.72 FIX (R372-001): writes one journal range back (the rollback's writer; IjRestore calls it the last range first)
+static int IjWriteLive(void *dst, const void *src, unsigned len)
+{
+    DWORD old;
+    if (!VirtualProtect(dst, len, PAGE_EXECUTE_READWRITE, &old)) return 0;
+    memcpy(dst, src, len);
+    VirtualProtect(dst, len, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), dst, len);
+    return 1;
+}
+
+// v3.72 FIX (R372-001): DllMain's __except, after g_initFaulted = 1: the init journal back in reverse order, the result in
+// the marker ("rollback: <n> range(s) restored" / "rollback: incomplete (...)"); SH4WM_Patches emptied after a complete one
+static void InitRollback(void)
+{
+    char msg[160];
+    unsigned n = 0;
+    int failed = 0, faulted = 0;
+    g_initJournalOn = 0;
+    __try {
+        n = IjRestore(&g_ij, IjWriteLive, &failed);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        faulted = 1;
+    }
+    if (faulted) wsprintfA(msg, "rollback: incomplete (fault)\r\nrollback ranges: %u of %u\r\n", n, g_ij.n);
+    else if (g_ij.overflow) wsprintfA(msg, "rollback: incomplete (journal full)\r\nrollback ranges: %u of %u\r\n", n, g_ij.n);
+    else if (failed) wsprintfA(msg, "rollback: incomplete (protect failed)\r\nrollback ranges: %u of %u\r\n", n, g_ij.n);
+    else {
+        wsprintfA(msg, "rollback: %u range(s) restored\r\n", n);
+        SH4WM_Patches.count = 0;  // nothing of this dll is left in the image (Playable Eileen / the cheat table read the list)
+    }
+    MkNote(msg);
+}
+
+// v3.72 ST372: the stages that read the user's content folders (the custom\ scan, the Menu Font sheet) each get their own guard: a fault
+// there (a file name, a pack or a sheet nobody foresaw) switches that feature off and is logged; the rest of the mod still starts.
+// (The scan still runs in Init, before the exe's first tick: the texture hooks are chosen from its result. It reads names, sizes, times
+// and the small text files load_order.txt / pack.txt / manifest.tsv / cheats.ini; no picture is opened at start: the DDS headers are
+// read at the first load, on the game thread.)
+static void CuInitGuarded(void)
+{
+    __try {
+        CuInit();
+    } __except (MkFilter(GetExceptionInformation())) {
+        char msg[120];
+        g_cuEnabled = 0;  // custom content off this session (the lists may be half made: nothing reads them with it off)
+        g_cuTexAtStart = 0;
+        wsprintfA(msg, "custom content faulted at start 0x%08lX at 0x%08lX: off this session\r\n", g_faultCode, (DWORD)(ULONG_PTR)g_faultAddr);
+        MkNote(msg);
+        Log("ANOMALY: custom: the start-up scan faulted (%08lX at %p): custom content is off this session", g_faultCode, g_faultAddr);
+    }
+}
+static void FontInstallGuarded(void)
+{
+    __try {
+        FontInstall();
+    } __except (MkFilter(GetExceptionInformation())) {
+        char msg[120];
+        wsprintfA(msg, "menu font faulted at start 0x%08lX at 0x%08lX: stock font\r\n", g_faultCode, (DWORD)(ULONG_PTR)g_faultAddr);
+        MkNote(msg);
+        Log("ANOMALY: font: the start-up load faulted (%08lX at %p): the stock font this session", g_faultCode, g_faultAddr);
+    }
+}
+
 static void Init(void)
 {
     char path[MAX_PATH], exe[MAX_PATH], *slash, *name, mx[64];
     const char *other;
-    GetModuleFileNameA(g_self, g_dir, MAX_PATH);
+    {   // v3.72 ST372: a path of MAX_PATH or more is cut by the A call: the mod would work in the wrong folder (and a later
+        // sprintf_s on it aborts): stay inactive (forwarding only) and say so in the marker
+        DWORD gn = GetModuleFileNameA(g_self, g_dir, MAX_PATH);
+        if (gn == 0 || gn >= MAX_PATH - 1) {
+            g_dir[0] = 0;
+            MkNote("not active: this dll's path does not fit the A buffers (MAX_PATH); winmm calls are still forwarded\r\n");
+            return;
+        }
+    }
     slash = strrchr(g_dir, '\\');
     if (slash) slash[1] = 0;
     GetModuleFileNameA(NULL, exe, MAX_PATH);
+    exe[MAX_PATH - 1] = 0;  // v3.72 ST372: (a cut path has no terminator on older Windows)
     name = strrchr(exe, '\\');
     name = name ? name + 1 : exe;
     if (_stricmp(name, "SILENT HILL 4.exe")) return;  // any other program in the folder: forwarding only, no files
@@ -9013,14 +9241,18 @@ static void Init(void)
         LogRotate(g_own, LrKeep(GetPrivateProfileIntA("Log", "Keep", LR_KEEP_DEFAULT, g_iniPath)), rot, sizeof rot, rotAnom,
                   sizeof rotAnom);  // v3.40 LG340: copies SH4Refined.prev.log / .log into logs\ (the rename below as before)  // v3.66 PK366: g_own
         RenameOldFiles(g_own, names, sizeof names);  // v3.66 PK366: g_own (the game folder's v2.1 names: OldNamesMove above)
-        sprintf_s(path, sizeof path, "%s" SH4R_LOG, g_own);  // v3.66 PK366: g_own
-        g_log = _fsopen(path, "w", _SH_DENYNO);  // readable while the game runs
+        // v3.72 ST372: _snprintf_s TRUNCATE (a root-layout folder of ~250 characters made the sprintf_s abort the process)
+        if (_snprintf_s(path, sizeof path, _TRUNCATE, "%s" SH4R_LOG, g_own) < 0) path[0] = 0;  // v3.66 PK366: g_own
+        g_log = path[0] ? _fsopen(path, "w", _SH_DENYNO) : NULL;  // readable while the game runs
         if (!g_log && g_ownLayout) {  // v3.66 PK366: (the probe passed, so not expected) the game folder's log rather than none
-            sprintf_s(path, sizeof path, "%s" SH4R_LOG, g_dir);
-            g_log = _fsopen(path, "w", _SH_DENYNO);
+            if (_snprintf_s(path, sizeof path, _TRUNCATE, "%s" SH4R_LOG, g_dir) < 0) path[0] = 0;  // v3.72 ST372
+            g_log = path[0] ? _fsopen(path, "w", _SH_DENYNO) : NULL;
             OwnNote(ownAnom, sizeof ownAnom, SH4R_LOG " could not be opened in " OWN_DIR "\\: written in the game folder");
         }
         Log("SH4 Refined v%s loading (winmm.dll proxy, game base %p)", SH4WM_VERSION, GetModuleHandleA(NULL));
+        // v3.72 ST372: where the start marker is (the report to send with this log), the ACP and the path's character set
+        Log("start: marker %s, ACP %u, path ASCII %s%s", g_mkPathA[0] ? g_mkPathA : "(none could be written)", g_mkAcp,
+            g_mkAscii ? "yes" : "no", g_mkNarrowBad == 1 ? " (this dll's path is not representable in the ACP: file names may fail)" : "");
         g_logLevel = LogLevelClamp(GetPrivateProfileIntA("Log", "Level", LOG_LEVEL_DEFAULT, g_iniPath));  // v3.33 LOG333  // v3.66 PK366: 1 .. 4
         Log("log: level %d (%s; [Log] Level 1 normal, 2 verbose, 3 trace = every decision, 4 deep = + per-second samples)%s; grep "
             "\"ANOMALY:\" for states a feature should never reach", g_logLevel, LogLevelName(g_logLevel),
@@ -9076,13 +9308,13 @@ static void Init(void)
     }
     if (g_exe == (HMODULE)0x400000) ApplySaveTitles();  // v3.5.2
     if (g_exe == (HMODULE)0x400000) ApplyD3DMonitor();  // v1.7
-    if (g_exe == (HMODULE)0x400000) CuInit();  // v3.68 B CU368: SH4Refined\custom\ (after ReadIni: the Wide Art folder; before TexPackInstall)
+    if (g_exe == (HMODULE)0x400000) CuInitGuarded();  // v3.72 ST372: own guard  // v3.68 B CU368: SH4Refined\custom\ (after ReadIni: the Wide Art folder; before TexPackInstall)
     TexPackReadIni();  // [Textures] (off by default)
     if (g_exe == (HMODULE)0x400000) TpkReadIni();  // v3.70 P1 PK370: [Textures] Poke / PokeDir (before TexPackInstall: the hooks hash every key for it)
     if (g_exe == (HMODULE)0x400000) TexPackInstall();
     if (g_exe == (HMODULE)0x400000) TpkStart();  // v3.70 P1 PK370: the watcher thread (files only), when the hooks are in
     if (g_exe == (HMODULE)0x400000) TexLockInstall();  // v3.60 EN360: after TexPackInstall (its create sites 0x42AB0B / 0x42AC62 / 0x42AD2D are other bytes)
-    if (g_exe == (HMODULE)0x400000) FontInstall();  // v3.43 FN343: [Textures] MenuFont (Stock = nothing installed)
+    if (g_exe == (HMODULE)0x400000) FontInstallGuarded();  // v3.72 ST372: own guard  // v3.43 FN343: [Textures] MenuFont (Stock = nothing installed)
     if (g_exe == (HMODULE)0x400000) SparkleInstall();  // v3.3
     if (g_exe == (HMODULE)0x400000) ScreenFxReport();  // v3.16.0: the scene filter needs SparkleInstall's HUD hook
     // v3.18.0 (review SEFX3-001): the 0x4EF982 dispatcher also without Quick Save / the Extra Menu (the pause filter's
@@ -9120,8 +9352,28 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     if (reason == DLL_PROCESS_ATTACH) {
         g_self = inst;
         DisableThreadLibraryCalls(inst);
-        Init();
+        _set_invalid_parameter_handler(SilentInvalid);  // v3.72 ST372: sprintf_s / strcpy_s errors return, never abort (static CRT: this dll's only)
+        __try { MkStart(); } __except (EXCEPTION_EXECUTE_HANDLER) { }  // v3.72 ST372: the marker never stops the start
+        g_initJournalOn = 1;  // v3.72 FIX (R372-001): PatchGate records every write Init makes
+        __try {
+            Init();
+        } __except (MkFilter(GetExceptionInformation())) {  // v3.72 ST372: a fault here = 0xc0000142 for the game: stay inert instead
+            char msg[160];
+            g_initFaulted = 1;  // v3.72 FIX (R372-001): FIRST: the gate refuses every later write
+            wsprintfA(msg, "init faulted 0x%08lX at 0x%08lX\r\n", g_faultCode, (DWORD)(ULONG_PTR)g_faultAddr);
+            MkNote(msg);
+            InitRollback();  // v3.72 FIX (R372-001): the journal back, "rollback: ..." in the marker
+            return TRUE;
+        }
+        g_initJournalOn = 0;  // v3.72 FIX (R372-001)
+        {
+            char msg[200];
+            wsprintfA(msg, "init done\r\ninvalid-parameter calls: %ld\r\ninit journal: %u range(s), %u byte(s)%s\r\n", (long)g_invalidN,
+                      g_ij.n, g_ij.used, g_ij.overflow ? ", full (a rollback would be incomplete)" : "");  // v3.72 FIX (R372-001): the journal's real size
+            MkNote(msg);
+        }
     } else if (reason == DLL_PROCESS_DETACH) {
+        if (g_initFaulted) return TRUE;  // v3.72 ST372: the mod never finished starting: nothing of it to clean up
         TpkStop();  // v3.70 P1 PK370: the live preview's session.ini goes (the watcher stops)
         HsRemove();  // v3.70 P2: a clean exit removes logs\refined_session.ini
         FiUninstall();  // v3.51 PT351-001 (Codex): the step list's entry 0x62BC98 back to stock before the code is unmapped

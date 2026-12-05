@@ -1775,6 +1775,48 @@ def test_r02():
     shutil.rmtree(d, ignore_errors=True)
 
 
+def test_n02():
+    """v3.72 ST372 (Codex N02): a crash dump counts by full date + time and per log folder; the D3D guard stop is its own state."""
+    import shutil
+    import time
+    d1, d2 = tempfile.mkdtemp(prefix='logcheck_n02a_'), tempfile.mkdtemp(prefix='logcheck_n02b_')
+    rooms = [(100, 6000, 17.0, 30.0, 90.0, 1)]
+    start = '2026-12-03 09:00:00'
+    t_start = time.mktime(time.strptime(start, '%Y-%m-%d %H:%M:%S'))
+
+    def log_in(d, text):
+        p = os.path.join(d, 'SH4Refined.log')
+        put(p, text, t_start + 400)
+        sx = logcheck.Session(p)
+        sx.read()
+        sx.folder = d
+        return sx
+    text = sess('09:00:00', '3.71.0', R_D3D11, CH_D3D11, rooms, end=False, started=start)
+    # 1. a dump of the day before at the same clock time: not this session's
+    put(os.path.join(d1, 'SH4Refined.crash.dmp'), 'x', t_start - 86400 + 60)
+    sx = log_in(d1, text)
+    check(sx.crash_dump() is None and sx.exit_state()[0] == 'unknown' and sx.row()['ended'] == 'unknown',
+          'v3.72 N02: another day\'s dump at the same time of day is not attributed (%r)' % (sx.exit_state(),))
+    # 2. a dump inside the session: crash, the same in the detailed report and the table row; a second folder without one stays unknown
+    put(os.path.join(d1, 'SH4Refined.crash.dmp'), 'x', t_start + 200)
+    sx = log_in(d1, text)
+    sy = log_in(d2, text)
+    r = '\n'.join(sx.report(False, d1))
+    check(sx.exit_state()[0] == 'crash' and 'end: CRASH' in r and sx.row()['ended'] == 'CRASH', 'v3.72 N02: a dump in the session: crash in report and row')
+    check(sy.exit_state()[0] == 'unknown' and sy.row()['ended'] == 'unknown', 'v3.72 N02: the other folder\'s log does not take the first folder\'s dump')
+    # 3. the guarded Direct3D stop is its own state, in both views; a heartbeat-free copy still says so
+    stop = text + '09:05:00.000 direct3d: two faults within a second in the render work (the last 0040A2B0 at d3d9.dll+1234): Refined\'s Direct3D work stops now\n'
+    sz = log_in(d2, stop)
+    rz = '\n'.join(sz.report(False, d2))
+    check(sz.fw_stop is not None and sz.exit_state()[0] == 'd3d_stop' and 'Direct3D guard stop' in rz and sz.row()['ended'] == 'D3D stop',
+          'v3.72 N02: the guard stop is its own state (%r / %r)' % (sz.exit_state(), sz.fw_stop))
+    # 4. a real dump of this session outranks the guard stop
+    sw = log_in(d1, stop)
+    check(sw.exit_state()[0] == 'crash', 'v3.72 N02: a dump of this session still means crash')
+    shutil.rmtree(d1, ignore_errors=True)
+    shutil.rmtree(d2, ignore_errors=True)
+
+
 def test_compare():
     import contextlib
     import io
@@ -5398,6 +5440,7 @@ def main():
     test_wp366()  # v3.66 WP366
     test_compare()  # v3.40 LG340
     test_r02()  # v3.71 R02
+    test_n02()  # v3.72 ST372
     test_rz365c()  # v3.65 RZ365C
     test_cs366()  # v3.66 CS366
     test_pk366()  # v3.66 PK366

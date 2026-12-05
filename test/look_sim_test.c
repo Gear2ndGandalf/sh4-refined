@@ -219,18 +219,37 @@ static void TestStripClick(void)
                 CHECK(r1 == LK_GO_NONE && r0 == LK_GO_NONE, "route %d -> %d: none", cur, t);
                 continue;
             }
-            if (cur < 6 && t % 3 != cur % 3) {
+            if (cur < 6) {  // v3.72 STRIP: every top-to-top click slides (the same slot too: a spare slot, LkSlideSlot)
                 CHECK(r1 == LK_GO_SLIDE && r0 == LK_GO_SLIDE, "route %d -> %d: the slide (slot %d -> %d)", cur, t, cur % 3, t % 3);
                 ++slides;
             } else {
                 CHECK(r1 == LK_GO_FADE && r0 == LK_GO_NONE, "route %d -> %d: the fade (or nothing without it)", cur, t);
                 ++fades;
             }
-            if (r1 == LK_GO_SLIDE) CHECK(t % 3 != cur % 3, "route %d -> %d: a slide never refills the slot on screen", cur, t);
+            if (r1 == LK_GO_SLIDE) {  // v3.72 STRIP: from any slot cur may be shown in, the slide fills another one
+                int sh;
+                for (sh = 0; sh < 3; ++sh) CHECK(LkSlideSlot(t, sh) != sh && LkSlideSlot(t, sh) >= 0 && LkSlideSlot(t, sh) < 3,
+                                                 "route %d -> %d: a slide never refills the slot on screen (%d)", cur, t, sh);
+            }
         }
     }
-    CHECK(LkStripRoute(0, 3, 6, 1) == LK_GO_FADE && LkStripRoute(1, 4, 6, 1) == LK_GO_FADE && LkStripRoute(2, 5, 6, 1) == LK_GO_FADE,
-          "route: Display -> Sound, Controls -> Effects, Interface -> Gameplay share a slot: the fade");
+    CHECK(LkStripRoute(0, 3, 6, 1) == LK_GO_SLIDE && LkStripRoute(1, 4, 6, 1) == LK_GO_SLIDE && LkStripRoute(2, 5, 6, 1) == LK_GO_SLIDE &&
+          LkStripRoute(3, 0, 6, 0) == LK_GO_SLIDE, "route: Display -> Sound, Controls -> Effects, Interface -> Gameplay share a slot: a slide (v3.72 STRIP, was the fade)");
+    CHECK(LkSlideSlot(3, 0) == 1 && LkSlideSlot(3, 1) == 0 && LkSlideSlot(3, 2) == 0 && LkSlideSlot(5, 2) == 0 && LkSlideSlot(4, 1) == 2 &&
+          LkSlideSlot(4, -1) == 1 && LkSlideSlot(4, 7) == 1, "slide slot: the own slot unless on screen, then the next");
+    {   // v3.72 STRIP: a walk of strip clicks and page keys from Display in slot 0: the slot on screen never refills
+        static const int path[] = { 3, 0, 4, 1, 5, 2, 3, 4, 5, 0, 3, 3, 2, 5, 1, 4, 0 };
+        int shown = 0, lp = 0, k, ok = 1;
+        for (k = 0; k < (int)(sizeof path / sizeof path[0]); ++k) {
+            const int to = path[k];
+            int s;
+            if (to == lp) continue;
+            s = LkSlideSlot(to, shown);
+            if (s == shown) ok = 0;
+            shown = s, lp = to;
+        }
+        CHECK(ok, "slide slot: a walk never refills the slot shown");
+    }
     CHECK(LkStripRoute(0, 1, 6, 1) == LK_GO_SLIDE && LkStripRoute(0, 5, 6, 1) == LK_GO_SLIDE && LkStripRoute(3, 2, 6, 1) == LK_GO_SLIDE,
           "route: the others slide");
     CHECK(LkStripRoute(21, 1, 6, 1) == LK_GO_FADE && LkStripRoute(21, 0, 6, 1) == LK_GO_FADE, "route: from Steering (hidden): the fade");

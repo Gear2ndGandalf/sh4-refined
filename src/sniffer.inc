@@ -112,7 +112,8 @@ static void SnRateInstall(void)
     // v3.64 FIX1 R1: the rolls' moduli are written again at every rate switch (SnRateWrite): their imm32 stays writable, as
     // the tail's RT_I32 rows (TailInstall), listed once; they hold the stock m until the first write
     for (i = 0; calls == SN_NTURN && i < SN_NROLL; ++i) {
-        if (!VirtualProtect((void *)(ULONG_PTR)(kSnRoll[i].va + 1), 4, PAGE_EXECUTE_READWRITE, &old)) break;
+        if (!VirtualProtect((void *)(ULONG_PTR)(kSnRoll[i].va + 1), 4, PAGE_EXECUTE_READWRITE, &old)
+            || !PatchGate((void *)(ULONG_PTR)(kSnRoll[i].va + 1), 4)) break;  // v3.72 FIX (R372-001): recorded whole before its first re-write
         ListPatch(kSnRoll[i].va + 1, 4);
         ++rolls;
     }

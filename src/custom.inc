@@ -91,10 +91,12 @@ static const char *CuStockName(TpKey key)  // the stock manifest's name of a key
     return "";
 }
 
+static char g_dirU[MAX_PATH];  // v3.72 UN372: the folder of this dll as UTF-8 (every custom\ path is UTF-8: u8path.inc); ends with a backslash
 static const char *CuRel(const char *path)  // a path shown from the game folder when it is inside it
 {
-    const size_t n = strlen(g_dir);
-    return n && !_strnicmp(path, g_dir, n) ? path + n : path;
+    const char *g = g_dirU[0] ? g_dirU : g_dir;  // v3.72 UN372
+    const size_t n = strlen(g);
+    return n && !_strnicmp(path, g, n) ? path + n : path;
 }
 
 // v3.68 FIX2 (CU368-PATH-001): every path here lives in a MAX_PATH (260) buffer and is opened with the ANSI calls. A path
@@ -135,6 +137,18 @@ static void CuLongSkip2(const char *dir, const char *name)  // the folder (shown
 // ---------------------------------------------------------------- settings
 static void CuReadIni(void)
 {
+    {   // v3.72 UN372: this dll's folder as UTF-8 (the custom\ paths are built from it; the W APIs open them)
+        WCHAR w[MAX_PATH];
+        const DWORD wn = g_self ? GetModuleFileNameW(g_self, w, MAX_PATH) : 0;
+        char *sl;
+        g_dirU[0] = 0;
+        if (wn && wn < MAX_PATH && U8FromW(w, -1, g_dirU, sizeof g_dirU) && (sl = strrchr(g_dirU, '\\')) != NULL) sl[1] = 0;
+        else {
+            g_dirU[0] = 0;
+            strcpy_s(g_dirU, sizeof g_dirU, g_dir);
+            U8Normalize(g_dirU, sizeof g_dirU);
+        }
+    }
     if (!g_cuRowKeep)  // v3.68 C YC368: the row's unsaved value stands
         g_cuEnabled = g_iniFallback ? 1 : GetPrivateProfileIntA("Custom", "Enabled", 1, g_iniPath) != 0;
     g_cuDump = g_iniFallback ? 0 : GetPrivateProfileIntA("Custom", "Dump", 0, g_iniPath) != 0;
@@ -142,14 +156,15 @@ static void CuReadIni(void)
     g_cuSidesUnder = g_iniFallback ? 1 : GetPrivateProfileIntA("Custom", "StockSidesUnder", 1, g_iniPath) != 0;
     if (g_iniFallback) g_cuFolderIni[0] = 0;
     else GetPrivateProfileStringA("Custom", "Folder", "", g_cuFolderIni, sizeof g_cuFolderIni, g_iniPath);
+    U8Normalize(g_cuFolderIni, sizeof g_cuFolderIni);  // v3.72 UN372: the ini's UTF-8 (or ACP) value as UTF-8
     if (!g_cuFolderIni[0]) strcpy_s(g_cuFolderIni, sizeof g_cuFolderIni, OWN_DIR "\\custom");
     if (g_cuFolderIni[1] == ':' || (g_cuFolderIni[0] == '\\' && g_cuFolderIni[1] == '\\'))
         strcpy_s(g_cuDir, sizeof g_cuDir, g_cuFolderIni);
-    else if (strlen(g_dir) + strlen(g_cuFolderIni) >= sizeof g_cuDir) {  // v3.68 FIX2 (CU368-PATH-001)
+    else if (strlen(g_dirU) + strlen(g_cuFolderIni) >= sizeof g_cuDir) {  // v3.68 FIX2 (CU368-PATH-001); v3.72 UN372: UTF-8 bytes
         g_cuDir[0] = 0;
         CuLongSkip(g_cuFolderIni);
     } else
-        sprintf_s(g_cuDir, sizeof g_cuDir, "%s%s", g_dir, g_cuFolderIni);  // g_dir ends with a backslash
+        sprintf_s(g_cuDir, sizeof g_cuDir, "%s%s", g_dirU, g_cuFolderIni);  // g_dirU ends with a backslash
     {
         size_t n = strlen(g_cuDir);
         while (n && (g_cuDir[n - 1] == '\\' || g_cuDir[n - 1] == '/')) g_cuDir[--n] = 0;
@@ -175,20 +190,23 @@ static void CuReadNames(void)  // the stock Wide Art manifest's names ("shiromem
 }
 
 // A small text file read whole (load_order.txt, pack.txt): at most cap - 1 bytes; 1 = read.
+// v3.72 UN372: opened by its UTF-8 path with CreateFileW; the text is UTF-8 (Content Manager writes UTF-8 without a BOM; a BOM is
+// skipped by the parsers); a file that is not valid UTF-8 is taken as the ACP and turned into UTF-8 here (U8Normalize).
 static int CuReadText(const char *path, char *out, DWORD cap)
 {
-    HANDLE f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    HANDLE f = U8CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING, 0);
     DWORD got = 0;
     out[0] = 0;
     if (f == INVALID_HANDLE_VALUE) return 0;
     if (!ReadFile(f, out, cap - 1, &got, NULL)) got = 0;
     CloseHandle(f);
     out[got] = 0;
+    if (got) U8Normalize(out, cap);  // v3.72 UN372
     return 1;
 }
 
 // ---------------------------------------------------------------- the scan (listings only)
-static int CuListPush(CuList *l, const char *path, int layer, int rank, TpKey key, const WIN32_FIND_DATAA *fd)
+static int CuListPush(CuList *l, const char *path, int layer, int rank, TpKey key, const WIN32_FIND_DATAW *fd)
 {
     if (l->n == l->cap) {
         const int nc = l->cap ? l->cap * 2 : 64;
@@ -216,12 +234,16 @@ static void CuListFree(CuList *l)
     memset(l, 0, sizeof *l);
 }
 
-typedef struct { char name[MAX_PATH]; WIN32_FIND_DATAA fd; } CuDirEnt;
-// The entries of dir matching pat (files or folders), sorted A..Z (case ignored). Returns the count (*out: malloc'd).
+// v3.72 UN372: the names are UTF-8 (made from FindFirstFileW's UTF-16: a Cyrillic folder is itself, never cp1251 or '?').
+typedef struct { char name[MAX_PATH]; WIN32_FIND_DATAW fd; } CuDirEnt;
+static int g_cuTempSkip;  // v3.72 UN372: Content Manager's leftovers (*.cmtmp, *.cmold, _cmtmp_*) skipped in this scan (one line at its end)
+// The entries of dir matching pat (files or folders), sorted A..Z (case ignored; ASCII folded). Returns the count (*out: malloc'd).
+// A name that is not valid UTF-16 or does not fit is skipped with a (bounded) line; a temp name is skipped without one.
 static int CuDirList(const char *dir, const char *pat, int folders, CuDirEnt **out)
 {
     char p[MAX_PATH];
-    WIN32_FIND_DATAA fd;
+    WCHAR wp[MAX_PATH];
+    WIN32_FIND_DATAW fd;
     HANDLE h;
     CuDirEnt *v = NULL;
     int n = 0, cap = 0, i, j;
@@ -230,18 +252,27 @@ static int CuDirList(const char *dir, const char *pat, int folders, CuDirEnt **o
         CuLongSkip(CuRel(dir));
         return 0;
     }
-    if ((h = FindFirstFileA(p, &fd)) == INVALID_HANDLE_VALUE) return 0;
+    if (!U8W(p, wp, MAX_PATH) || (h = FindFirstFileW(wp, &fd)) == INVALID_HANDLE_VALUE) return 0;
     do {
         const int isDir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        if (isDir != folders || !strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+        char nm[MAX_PATH];
+        if (isDir != folders || !wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+        if (!U8FromW(fd.cFileName, -1, nm, sizeof nm)) {  // v3.72 UN372: never a fault, never a different name
+            if (LogQuota(&g_cuLogQ, 60)) Log("custom: %s: a name that is too long or not valid Unicode is skipped", CuRel(dir));
+            continue;
+        }
+        if (U8IsTempName(nm)) {  // v3.72 UN372: Content Manager's swap files and temp folder
+            ++g_cuTempSkip;
+            continue;
+        }
         if (n == cap) {
             CuDirEnt *nv = (CuDirEnt *)realloc(v, (cap = cap ? cap * 2 : 32) * sizeof *v);
             if (!nv) break;
             v = nv;
         }
-        strcpy_s(v[n].name, MAX_PATH, fd.cFileName);
+        strcpy_s(v[n].name, MAX_PATH, nm);
         v[n++].fd = fd;
-    } while (FindNextFileA(h, &fd) && n < 65536);
+    } while (FindNextFileW(h, &fd) && n < 65536);
     FindClose(h);
     for (i = 1; i < n; ++i)
         for (j = i; j > 0 && CuStrICmp(v[j - 1].name, v[j].name) > 0; --j) {
@@ -266,7 +297,7 @@ static void CuScanKind(CuList *l, int layer, int kind, int quiet)
     n = CuDirList(dir, "*", 0, &v);
     for (i = 0; i < n; ++i) {
         TpKey key;
-        const int r = CuKeyOfName(v[i].name, ".dds", &key, stem, sizeof stem);
+        const int r = CuKeyOfName(v[i].name, ".dds", &key, stem, sizeof stem);  // v3.72 UN372: UTF-8 names from the W scan ('?' cannot occur)
         if (!CuJoin(path, sizeof path, dir, v[i].name)) {  // v3.68 FIX2 (CU368-PATH-001): a file that cannot be opened by name
             ++g_cuRefusedScan;
             _snprintf_s(stem, sizeof stem, _TRUNCATE, "%s\\%s", dir, v[i].name);  // v3.70 P2
@@ -332,7 +363,8 @@ static int CuScan(CuList out[2], int quiet)
     HsNotesReset();  // v3.70 P2
     g_cuLayerN = 0;
     g_cuFonts = g_cuIgnored = g_cuRefusedScan = g_cuConflicts = 0;
-    if (!g_cuEnabled || GetFileAttributesA(g_cuDir) == INVALID_FILE_ATTRIBUTES) return 0;
+    g_cuTempSkip = 0;  // v3.72 UN372
+    if (!g_cuEnabled || U8GetAttr(g_cuDir) == INVALID_FILE_ATTRIBUTES) return 0;
     memset(&g_cuLayer[0], 0, sizeof g_cuLayer[0]);
     strcpy_s(g_cuLayer[0].dir, MAX_PATH, g_cuDir);
     g_cuLayerN = 1;
@@ -353,9 +385,11 @@ static int CuScan(CuList out[2], int quiet)
         if (!quiet) Log("custom: load_order.txt: %d line(s) used%s", ord->n, bad ? " (some lines too long or past 64: not used)" : "");
     }
     for (i = 0; i < n; ++i) {
-        if (strlen(v[i].name) >= CU_NAME_MAX) {
-            strcpy_s(names[i], CU_NAME_MAX, "_");  // (an off name: a folder name that long is not read)
-            if (!quiet) Log("custom: the folder \"%s\" is not read: its name is longer than %d characters", v[i].name, CU_NAME_MAX - 1);
+        // v3.72 UN372 (was ST372's '?' rule): the names are UTF-8 from FindFirstFileW; a pack folder name is at most 64 UTF-8 bytes
+        // (the manager writes 63; an old zip import 64): a longer one is not read, never cut into a different name
+        if (!U8NameOk(v[i].name)) {
+            strcpy_s(names[i], CU_NAME_MAX, "_");  // (an off name)
+            if (!quiet) Log("custom: the folder \"%s\" is not read: its name is longer than %d bytes (UTF-8) or has characters a folder name cannot have", v[i].name, U8_NAME_BYTES);
             continue;
         }
         strcpy_s(names[i], CU_NAME_MAX, v[i].name);
@@ -411,6 +445,7 @@ static int CuScan(CuList out[2], int quiet)
         }
     }
 done:
+    if (g_cuTempSkip && !quiet) Log("custom: %d leftover temp name(s) of Content Manager (*.cmtmp, *.cmold, _cmtmp_*) skipped", g_cuTempSkip);  // v3.72 UN372
     free(v), free(names), free(order), free(why), free(ord), free(text);
     return packs;
 }
@@ -741,9 +776,9 @@ static int CuFontPath(int k, const char *stem, char *path, size_t n, int *layer)
         return 1;
     }
     k -= cu;
-    if (k == 0) sprintf_s(path, n, "%s" OWN_DIR "\\fonts\\%s.sh4font", g_dir, stem);
-    else if (k == 1) sprintf_s(path, n, "%sfonts\\%s.sh4font", g_dir, stem);
-    else return 0;
+    if (k == 0 || k == 1) {  // v3.72 UN372: UTF-8 (g_dirU); a path that does not fit is not opened (never cut into another name)
+        if (_snprintf_s(path, n, _TRUNCATE, k == 0 ? "%s" OWN_DIR "\\fonts\\%s.sh4font" : "%sfonts\\%s.sh4font", g_dirU, stem) < 0) path[0] = 0;
+    } else return 0;
     return 1;
 }
 

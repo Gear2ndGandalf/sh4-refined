@@ -15,7 +15,7 @@
 //   texture, the slot, its list; TexCreate notes it). TpkFrameEnd (FrameEndC 0x415202, after the frame's draws, before
 //   Present) applies queued keys: the overlay entry set or dropped, then every live texture of the key that has the poke's
 //   size, format and levels gets the levels copied in place. v3.71.0 P2 PS371: one key in flight at a time, copied in row
-//   bands over as many frame ends as it needs, at most 1.5 ms of steps a frame (see "the key in flight" below; was v3.70's
+//   bands over as many frame ends as it needs, a 1.5 ms step TARGET a frame (v3.72 ST372, Codex N03: not a hard cap: the first step of a frame always runs; see "the key in flight" below; was v3.70's
 //   start rule "32 MB / 1.5 ms", one key never split).
 // - v3.69.1's holder tracking is the source of truth: a key's live textures are found through the game's list (TpMapFind) and
 //   the list's slot (texreset_sim.h TrsLive: the slot moves at park / unpark), never through the slot saved at creation; a
@@ -43,6 +43,21 @@ typedef struct { TpKey key; BYTE *buf; DWORD bytes; TpDds t; } TpkOv;
 static TpkOv g_tpkOv[TPK_PROJ_MAX];             // the watcher's projection keeps it at TPK_PROJ_MAX keys
 static int g_tpkOvN;
 static unsigned __int64 g_tpkOvBytes;
+// v3.72 ST372 (Codex N01): the overlay's keys for session.ini's [Overlay] (Test Live Preview.ps1 reads it: a probe key that an older
+// request or a deferred key still holds must not be taken over). A copy for the watcher thread, made at every change of the overlay
+// (game thread, under g_tpLock) and read by TpkWriteSession; its own spin flag (a leaf lock, taken inside nothing else).
+#define TPK_OVSNAP 24
+static TpKey g_tpkOvSnap[TPK_OVSNAP];
+static int g_tpkOvSnapN;      // the overlay's key count (may exceed TPK_OVSNAP: the list is then cut)
+static volatile LONG g_tpkOvSnapLock;
+static void TpkOvSnapshot(void)
+{
+    int i;
+    while (InterlockedExchange(&g_tpkOvSnapLock, 1)) Sleep(0);
+    g_tpkOvSnapN = g_tpkOvN;
+    for (i = 0; i < g_tpkOvN && i < TPK_OVSNAP; ++i) g_tpkOvSnap[i] = g_tpkOv[i].key;
+    InterlockedExchange(&g_tpkOvSnapLock, 0);
+}
 
 // ---- the jobs (the watcher makes and frees them; the game thread fills results)
 // v3.70 Codex PO370-003: fbuf / ft / fstate = a revert key's installed <key>.dds, read on the watcher thread (0 = no such file, 1 = loaded,
@@ -196,6 +211,7 @@ static void TpkOvSet(TpKey k, BYTE *buf, DWORD bytes, const TpDds *t)  // takes 
     }
     g_tpkOv[i].key = k, g_tpkOv[i].buf = buf, g_tpkOv[i].bytes = bytes, g_tpkOv[i].t = *t;
     g_tpkOvBytes += bytes;
+    TpkOvSnapshot();  // v3.72 ST372 (Codex N01)
 }
 static int TpkOvDrop(TpKey k)  // 1 = it had an entry
 {
@@ -204,6 +220,7 @@ static int TpkOvDrop(TpKey k)  // 1 = it had an entry
     VirtualFree(g_tpkOv[i].buf, 0, MEM_RELEASE);
     g_tpkOvBytes -= g_tpkOv[i].bytes;
     g_tpkOv[i] = g_tpkOv[--g_tpkOvN];
+    TpkOvSnapshot();  // v3.72 ST372 (Codex N01)
     return 1;
 }
 
@@ -323,6 +340,7 @@ static TpkFlight g_tpkFl;
 static unsigned g_tpkRate[2];                  // bytes / us measured: [0] MANAGED (LockRect), [1] DEFAULT (staging + CopyRects)
 static int g_tpkNoCopyRects;                   // CopyRects into a DEFAULT texture failed on this backend: staging + one UpdateTexture
 static volatile LONG g_tpkSplitKeys;           // keys that took more than one frame (the session line)
+static unsigned g_tpkFirstOverUs;  // v3.72 ST372 (Codex N03): the most a frame's FIRST step (always admitted) went past TPK_FRAME_US
 static unsigned g_tpkWorstUs, g_tpkWorstStepUs; // the session's worst frame of poke steps, and worst single step
 static unsigned __int64 g_tpkMemHigh;          // the overlay + the held buffers (queued files, revert sources, staging) at most
 
@@ -842,6 +860,8 @@ static void TpkFrameEnd(void)
         stepUs = (unsigned)((q.QuadPart - q0.QuadPart) * 1000000 / qf.QuadPart) - us;
         ++steps;
         if (stepUs > g_tpkWorstStepUs) g_tpkWorstStepUs = stepUs;
+        // v3.72 ST372 (Codex N03): the first step of a frame is admitted whatever the target, so the target is not a cap: its overrun is measured
+        if (!steps && stepUs > TPK_FRAME_US && stepUs - TPK_FRAME_US > g_tpkFirstOverUs) g_tpkFirstOverUs = stepUs - TPK_FRAME_US;
         if (f->stepBytes) {  // a band: the rate of its pool, and the over-cap count (TpkBandBytes: whole levels after TPK_SLOW_STEPS)
             g_tpkRate[f->pool0] = TpkRateUpdate(g_tpkRate[f->pool0], f->stepBytes, stepUs);
             if (stepUs > TPK_FRAME_US && ++f->slow == TPK_SLOW_STEPS)
@@ -907,7 +927,7 @@ static int TpkWriteFile(const char *name, const char *text, int len)  // .tmp + 
 
 static void TpkWriteSession(void)
 {
-    char s[1600];
+    char s[2400];  // v3.72 ST372: 1600 + the [Overlay] section (24 keys)
     char game[MAX_PATH];
     int o;
     size_t gl;
@@ -929,6 +949,16 @@ static void TpkWriteSession(void)
     else
         o += sprintf_s(s + o, sizeof s - o, "key=\r\nwhy=no bank texture is live yet: load a save\r\n");
     LeaveCriticalSection(&g_tpkQLock);
+    {   // v3.72 ST372 (Codex N01): the keys the overlay holds now (resident or waiting for the texture to load): count, then up to 24
+        int i, n;
+        while (InterlockedExchange(&g_tpkOvSnapLock, 1)) Sleep(0);
+        n = g_tpkOvSnapN;
+        o += sprintf_s(s + o, sizeof s - o, "\r\n[Overlay]\r\ncount=%d\r\nkeys=", n);
+        for (i = 0; i < n && i < TPK_OVSNAP; ++i)
+            o += sprintf_s(s + o, sizeof s - o, "%s%016I64x", i ? "," : "", g_tpkOvSnap[i]);
+        o += sprintf_s(s + o, sizeof s - o, "\r\n");
+        InterlockedExchange(&g_tpkOvSnapLock, 0);
+    }
     TpkWriteFile("session.ini", s, o);
 }
 
@@ -1362,7 +1392,7 @@ static void TpkStart(void)
         return;
     }
     Log("texture poke: receiver on (protocol %d): PokeDir %s%s; %d excluded key(s); overlay cap %u MB (PokeMaxMB); PokeSwap %d (a "
-        "poke of another size answers pending:size%s); applied at the frame end (00415202) in steps of at most %.1f ms a frame: "
+        "poke of another size answers pending:size%s); applied at the frame end (00415202) with a step target of %.1f ms a frame (a target, not a cap: a frame's first step always runs and one UpdateTexture is not split; the session line gives the measured worst step and the first-step overrun): "
         "one key at a time in request order, a big key in row bands over several frames (the smallest mip first, level 0 last; "
         "the ack after its last band)",  // v3.71.0 P2 PS371 (Codex Sol R03: v3.70's "32 MB / 1.5 ms a frame" was a start rule)
         TPK_PROTOCOL, g_tpkDir, g_tpkDirSet ? " (PokeDir)" : " (Texture Studio's own)", g_tpkSkipN, g_tpkMaxMB, g_tpkSwap,
@@ -1374,10 +1404,10 @@ static void TpkSessionLine(void)
 {
     if (!g_tpkOn) return;
     Log("texture poke: session: %ld request(s), %ld key(s) applied, %ld pending, %ld refused, %ld busy ack(s); overlay at the end "
-        "%d key(s), %.1f MB (dropped at exit); %ld key(s) split over frames, worst frame of poke steps %.2f ms, worst step %.2f ms, "
+        "%d key(s), %.1f MB (dropped at exit); %ld key(s) split over frames, worst frame of poke steps %.2f ms, worst step %.2f ms (target %.1f ms; a frame's first step overran it by at most %.2f ms), "
         "memory high water %.1f MB (overlay + queued + staging; PokeMaxMB %u)%s",
         g_tpkReqs, g_tpkApplied, g_tpkPending, g_tpkRefused, g_tpkBusy, g_tpkOvN, (double)g_tpkOvBytes / 1048576.0, g_tpkSplitKeys,
-        (double)g_tpkWorstUs / 1000.0, (double)g_tpkWorstStepUs / 1000.0, (double)g_tpkMemHigh / 1048576.0, g_tpkMaxMB,
+        (double)g_tpkWorstUs / 1000.0, (double)g_tpkWorstStepUs / 1000.0, (double)TPK_FRAME_US / 1000.0, (double)g_tpkFirstOverUs / 1000.0, (double)g_tpkMemHigh / 1048576.0, g_tpkMaxMB,
         g_tpkNoCopyRects ? "; CopyRects into DEFAULT failed on this backend (one UpdateTexture a texture)" : "");  // v3.71.0 P2 PS371 (I03)
 }
 

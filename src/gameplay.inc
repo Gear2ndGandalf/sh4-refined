@@ -60,6 +60,8 @@ static int GtRowChanged(void);
 static void GtDiscard(void);
 static void GtIniReread(void);
 static void GtReadIni(void);
+static void WbReadIni(void);    // v3.72 WB372 (wallboss.inc: hidden [Gameplay] WallBossGuard)
+static void WbIniReread(void);  // v3.72 WB372
 static void GtTexts(void);
 static void GtFillRow(DWORD *r);
 static void GtInstall(void);
@@ -928,6 +930,7 @@ static void GpIniReread(void)
     NcIniReread();  // v3.32 NC332
     InvIniReread();  // v3.37 INV337
     GtIniReread();  // v3.43 GT343
+    WbIniReread();  // v3.72 WB372
     SkIniReread();  // v3.62 SK362: [Gameplay] SpiritKey / SpiritDuration / SpiritCooldown
     OmIniReread();  // v3.46 OM346: [Input] OmniMove / OmniDeadZone (the same file)
     RgIniReread();  // v3.47 RG347: [Gameplay] Regen / RegenDelay
@@ -985,6 +988,7 @@ static void GpReadIni(void)
     PcReadIni();  // PLAYER PACK
     NcReadIni();  // v3.32 NC332
     GtReadIni();  // v3.43 GT343
+    WbReadIni();  // v3.72 WB372: hidden [Gameplay] WallBossGuard
     SkReadIni();  // v3.62 SK362
     OmReadIni();  // v3.46 OM346
     EfReadIni();  // v3.50 EF350

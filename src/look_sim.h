@@ -205,15 +205,27 @@ static int LkStripHit(const float *x, const float *w, int n, float y, float h, f
     return -1;
 }
 // how a click on top page t is reached from page cur (pages 0 .. nTop - 1 are the cycle; cur >= nTop is a hidden page):
-// the slide when cur is a top page and t lives in another slot (slot = id mod 3: the slide refills the target slot, which
-// must not be the one on screen); else the fade route (SubScreen loads any page while the screen is black: from a hidden
-// page, or to the top page in the same slot); none for the page shown, a bad id, or no fade route
+// the slide when cur is a top page; else the fade route (SubScreen loads any page while the screen is black: from a hidden
+// page); none for the page shown, a bad id, or no fade route
+// v3.72 STRIP: a top page 3 away (the same stock slot, id mod 3) took the fade, the black dip of a sub-menu (the user: "clicking
+// a tab 3 tabs away fades to black and back as if entering a sub-menu"); every top-to-top click slides now: PageSwitch fills a
+// spare slot when the target's own slot is the one on screen (LkSlideSlot)
 enum { LK_GO_NONE, LK_GO_SLIDE, LK_GO_FADE };
 static int LkStripRoute(int cur, int t, int nTop, int fadeOn)
 {
     if (t < 0 || t >= nTop || t == cur || cur < 0) return LK_GO_NONE;
-    if (cur < nTop && t % 3 != cur % 3) return LK_GO_SLIDE;
+    if (cur < nTop) return LK_GO_SLIDE;  // v3.72 STRIP: was `&& t % 3 != cur % 3` (the same slot faded)
     return fadeOn ? LK_GO_FADE : LK_GO_NONE;
+}
+// v3.72 STRIP: the physical slot (0 .. 2) a slide to page lp fills while slot `shown` is on screen: the page's own slot
+// (lp mod 3, as every page used to live in) unless that is the one on screen, then the next one (the slide refills the
+// target slot, which must never be the one shown). shown outside 0 .. 2: the own slot. The pages' slots are free otherwise
+// (g_slotPage says which page each slot holds; SubScreen's black-screen loads keep lp mod 3)
+static int LkSlideSlot(int lp, int shown)
+{
+    const int own = lp >= 0 ? lp % 3 : 0;
+    if ((unsigned)shown >= 3u || own != shown) return own;
+    return (shown + 1) % 3;
 }
 
 #endif

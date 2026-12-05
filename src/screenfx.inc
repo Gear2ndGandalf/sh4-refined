@@ -343,6 +343,8 @@ static void PvBeforeReset(void);                       // shadows.inc ShBeforeRe
 static int g_pvColl;                                   // GvNote: the preview's own collection logs no "collected" line
 // v3.58 PV358: [ScreenEffects] Preview / FilterStrength (preview.inc)
 static int PvBackPick(void *dev, void **tex, UINT *pw, UINT *ph, int *pause);  // FxBackdropC: by Preview (was PvBackPick(dev))
+static int PvBackPickMode(void *dev, int mode, void **tex, UINT *pw, UINT *ph, int *pause);  // v3.72 PVF: by a given Preview value
+static int PvModeNow(void);                            // v3.72 PVF: the Preview value now
 static int PvPreviewOff(void);                         // Preview Off: no backdrop on the Effects pages (shadows.inc ShMode too)
 static void PvOffNote(int lp);                         // FxBackdropC: the page opened with Preview Off (logged once an opening)
 static int PvWriteRefused(const char *path, int f7);   // FxPrevWrite: never the preview's own files (v3.60 PV360: was PvIsStockPath)
@@ -2083,6 +2085,93 @@ static __declspec(naked) void hkFxCopyDraw(void)  // 55AE31 / 55AE44: was `call 
     }
 }
 
+// v3.72 PVF (the user: "Effects page: fade the Stock and Live previews in and out of transparency" instead of popping in):
+// the picture (the pause's, the stock one, PreviewImage) has an alpha that moves over [ScreenEffects] PreviewFade ms (hidden
+// key, default 250; 0 = v3.71's pop) of real time (QueryPerformanceCounter: the same at any frame rate), toward 1 while the
+// page shows it and toward 0 otherwise (pvfade_sim.h). While it is not 1 FxBackdropC leaves g_fxPrevDrew 0 (the hook draws
+// the stock hallway, or FxBackdropC the scene) and FxBackdropLate blends the picture over it (SRCALPHA, the vertex diffuse's
+// alpha); the layers over the picture (PvColdOver, PvShadowOver, DofFxPreview, PpPreview, PvPageDraw) wait until it is 1
+// (g_fxFading). A new picture (Stock <-> Live, Preview Off, the scene) waits until the old one has faded out (picked again
+// by its own Preview value, PvBackPickMode). Leaving the page by a slide to another top page: the picture fades out over that
+// page's hallway (the hook runs on every Options page); to a folder page, with a filter on, or Options closed: at once
+#include "pvfade_sim.h"
+static PvFade g_pvFade = { 0.0f, PVF_NONE, 0 };
+static int g_fxLate;                     // FxBackdropLate blends g_fxLateTex this frame at g_fxLateA
+static void *g_fxLateTex;
+static UINT g_fxLateW, g_fxLateH;
+static float g_fxLateA;
+static int g_fxFading;                   // the picture is not opaque this frame: the layers over it wait (FxBackdropFilter)
+static int g_pvFadeMs = -2;              // [ScreenEffects] PreviewFade (-2: not read yet)
+static LARGE_INTEGER g_pvFadeT;
+static float PvFadeDurNow(void)
+{
+    static LARGE_INTEGER s_qf;
+    if (g_pvFadeMs == -2) {
+        g_pvFadeMs = g_iniFallback ? 250 : (int)GetPrivateProfileIntA("ScreenEffects", "PreviewFade", 250, g_iniPath);
+        if (!QueryPerformanceFrequency(&s_qf) || !s_qf.QuadPart) g_pvFadeMs = 0;  // (no real-time clock: the pop)
+        Log("screen effects: the Effects page's preview picture fades over %d ms ([ScreenEffects] PreviewFade; 0 = no fade)",
+            (int)(PvFadeDur(g_pvFadeMs) * 1000.0f + 0.5f));
+    }
+    return PvFadeDur(g_pvFadeMs);
+}
+static float PvFadeDt(void)  // real seconds since the last Options page frame; -1 after a gap (a fresh start)
+{
+    static LARGE_INTEGER s_qf;
+    LARGE_INTEGER now;
+    double dt;
+    if (!s_qf.QuadPart && (!QueryPerformanceFrequency(&s_qf) || !s_qf.QuadPart)) return -1.0f;
+    QueryPerformanceCounter(&now);
+    dt = g_pvFadeT.QuadPart ? (double)(now.QuadPart - g_pvFadeT.QuadPart) / (double)s_qf.QuadPart : -1.0;
+    g_pvFadeT = now;
+    return dt < 0.0 || dt > PVF_GAP ? -1.0f : (float)dt;
+}
+// the old picture (the one fading out), picked again by its own Preview value; gone (a pause ended): nothing to fade
+static void FxLateOld(void *dev)
+{
+    void *tex = NULL;
+    UINT pw = 0, ph = 0;
+    int pause = 0;
+    if (PvBackPickMode(dev, g_pvFade.mode, &tex, &pw, &ph, &pause) == g_pvFade.shown && tex && pw && ph)
+        g_fxLate = 1, g_fxLateTex = tex, g_fxLateW = pw, g_fxLateH = ph, g_fxLateA = g_pvFade.a;
+    else
+        PvFadeReset(&g_pvFade);
+}
+// hkFxPageFrame, after the hallway (or FxBackdropC's scene): the picture while it fades, blended by its alpha
+static void __cdecl FxBackdropLate(void)
+{
+    void *dev = DEV;
+    FxSaved sv;
+    float w, h, a, b, u0 = 0, v0 = 0, u1 = 1, v1 = 1;
+    if (!g_fxLate) return;
+    g_fxLate = 0;
+    if (!dev || !g_fxLateTex || !g_fxLateW || !g_fxLateH || !(g_fxLateA > 0.0f)) return;
+    __try {
+        if (!FxSave(dev, &sv, 0)) return;
+        FxBase(dev);
+        w = FxW();
+        h = FxH();
+        a = w / h;
+        b = (float)g_fxLateW / (float)g_fxLateH;
+        if (b > a) u0 = 0.5f - 0.5f * a / b, u1 = 1.0f - u0;  // aspect-filled as FxBackdropC
+        else v0 = 0.5f - 0.5f * b / a, v1 = 1.0f - v0;
+        ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
+        ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 27 /*ALPHABLENDENABLE*/, 1);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 2 /*TEXTURE*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 2 /*SELECTARG1*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 0 /*DIFFUSE*/);
+        FxSampler(dev, g_fxLateTex, 0, 0);
+        FxRect(dev, (DWORD)PvFadeDiffuse(g_fxLateA), 0, 0, w, h, u0, v0, u1, v1);
+        FxRestore(dev, &sv);  // (every state set above is in kFxRs / kFxTss: put back as it was)
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        static int s_logged;
+        if (!s_logged++) Log("screen effects: the preview picture's fade draw faulted (logged once)");
+    }
+}
+
 // 0x526A53 (the Options page frame, before its frame widget and rows): the picture behind the Screen Effects page
 static void __cdecl FxBackdropC(void)
 {
@@ -2091,9 +2180,13 @@ static void __cdecl FxBackdropC(void)
     float w, h, a, b, u0 = 0, v0 = 0, u1 = 1, v1 = 1;
     int pause = 0;  // v3.44 DF344
     int coldBack = PVB_STOCK;  // v3.61 PV361: the backdrop drawn (PvColdOver)
+    const float fdt = PvFadeDt(), fdur = PvFadeDurNow();  // v3.72 PVF
     g_fxPrevDrew = 0;
     g_fxPrevPause = 0;
+    g_fxLate = g_fxFading = 0;  // v3.72 PVF
+    if (fdt < 0.0f) PvFadeReset(&g_pvFade);  // v3.72 PVF: Options opened again (or the hook was away): a picture fades in from 0
     if (ShPageShown()) {  // v3.40 SH340: the Shadows page's backdrop (the paused scene without its shadow, or preview.dds)
+        PvFadeReset(&g_pvFade);  // v3.72 PVF: its own backdrop (no fade); back on Effects the picture fades in again
         if (PvPreviewOff()) PvOffNote(LP_SHADOWS);  // v3.58 PV358: Preview Off (ShMode answers none: the game's background)
         __try {
             g_fxPrevDrew = dev ? ShBackdrop(dev) : 0;
@@ -2102,7 +2195,27 @@ static void __cdecl FxBackdropC(void)
         }
         return;
     }
-    if (!g_fxOn || !FxPageShown() || !dev) return;
+    if (!g_fxOn || !dev) {
+        PvFadeReset(&g_pvFade);  // v3.72 PVF
+        return;
+    }
+    if (!FxPageShown()) {  // v3.72 PVF: the page left by a slide to a top page: the picture fades out over its hallway
+        if (g_pvFade.shown >= 0 && fdur > 0.0f && g_lpage >= 0 && g_lpage < LP_N && FxCurLook() <= 0) {
+            PvFadeStep(&g_pvFade, PVF_NONE, g_pvFade.mode, fdt, fdur);
+            __try {
+                if (g_pvFade.shown >= 0 && FxOnBackBuffer(dev)) {
+                    FxDeviceCheck(dev);
+                    FxLateOld(dev);
+                }
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                PvFadeReset(&g_pvFade);
+                g_fxLate = 0;
+            }
+        } else {
+            PvFadeReset(&g_pvFade);  // a folder page, a filter on (it would pop off the fading picture), or no fade
+        }
+        return;
+    }
     __try {
         if (!FxOnBackBuffer(dev)) return;
         FxDeviceCheck(dev);
@@ -2112,6 +2225,14 @@ static void __cdecl FxBackdropC(void)
             // backdrop (the game's own background), Stock the stock picture (the title menu and a pause), Live a pause's own
             // picture (v3.22.0), else the stock picture, else PreviewImage; the scene without a picture (v3.56 PV356)
             const int back = PvBackPick(dev, &tex, &pw, &ph, &pause);
+            // v3.72 PVF: the picture this frame asks for, and the fade toward it (out of an old one first)
+            const int want = (back == PVB_PAUSE || back == PVB_STOCKPIC || back == PVB_PICTURE) && tex && pw && ph ? back : PVF_NONE;
+            PvFadeStep(&g_pvFade, want, PvModeNow(), fdt, fdur);
+            if (g_pvFade.shown >= 0 && !PvFadeFull(&g_pvFade, want)) {  // not opaque: blended after the hallway / the scene
+                g_fxFading = 1;
+                if (g_pvFade.shown == want) g_fxLate = 1, g_fxLateTex = tex, g_fxLateW = pw, g_fxLateH = ph, g_fxLateA = g_pvFade.a;
+                else FxLateOld(dev);
+            }
             PvBackNote(back);  // v3.56 PV356: what this frame's backdrop is (the layer over it follows it)
             coldBack = back;  // v3.61 PV361
             if (back == PVB_OFF) {
@@ -2127,6 +2248,7 @@ static void __cdecl FxBackdropC(void)
                 PvBackNote(PVB_STOCK);
                 return;
             }
+            if (g_fxFading) return;  // v3.72 PVF: the picture comes in FxBackdropLate (g_fxPrevDrew 0: the hallway first)
             if (!FxSave(dev, &sv, 0)) return;
             FxBase(dev);
             w = FxW();
@@ -2280,11 +2402,13 @@ static void __cdecl FxBackdropFilter(void)
     }
     if (!g_fxOn || !FxPageShown() || !DEV) return;
     if (PvPreviewOff()) return;  // v3.58 PV358: Preview Off: the game's own background, nothing of ours over it (no filter, no panels)
-    DofFxPreview();  // v3.44 DF344: the depth of field first (in play it runs before every other effect too)
-    PpPreview();  // v3.43 PP343: bloom / grading / lens (the lens at full strength) before the noise and the filter
+    if (!g_fxFading) {  // v3.72 PVF: the picture's own layers wait until it is opaque (they do not pop on a half-transparent picture)
+        DofFxPreview();  // v3.44 DF344: the depth of field first (in play it runs before every other effect too)
+        PpPreview();  // v3.43 PP343: bloom / grading / lens (the lens at full strength) before the noise and the filter
+    }
     FxPreviewNoise();
     FxPass(0);
-    PvPageDraw(0);  // v3.56 PV356 (issue 2, improvement 19): Thermal's heat / Spirit Vision's ghosts and fires over it (preview.inc)
+    if (!g_fxFading) PvPageDraw(0);  // v3.56 PV356 (issue 2, improvement 19): Thermal's heat / Spirit Vision's ghosts and fires over it (preview.inc)  // v3.72 PVF: once opaque
     FxPanels();  // v3.22.0 (item 16)
     if (!s_logged++) Log("screen effects: the Screen Effects preview filter runs under the page text (0x526A53, %s)",
                          g_fxPrevDrew ? "preview picture" : "the stock hallway");
@@ -2304,6 +2428,7 @@ static __declspec(naked) void hkFxPageFrame(void)
     drew:
         pushad
         pushfd
+        call FxBackdropLate      // v3.72 PVF: the fading picture over the hallway (or the scene) just drawn
         call FxBackdropFilter
         popfd
         popad

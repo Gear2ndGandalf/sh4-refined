@@ -132,6 +132,10 @@ static int g_dofProbeState;                 // 0 pending, 1 on, 2 off in this ro
 static unsigned g_dofProbeNext = DOF_PROBE_AFTER;  // v3.45 RB345-01: the eligible frame of the room's next probe try
 static int g_dofProbeTries;                 // v3.45 RB345-01: tries done in this room
 static int g_dofProbeVerdict = DOFP_NONE;
+// v3.72 DH372: the room's probe histogram (dof_sim.h DofHolesSharp: pixels with no scene depth sharp in a closed room)
+static unsigned g_dofHoleHist[DOF_PROBE_N + 1], g_dofHoleN;
+static int g_dofHoleProbed;                 // the histogram is this room's good read (0: unprobed: the holes sharp)
+static int g_dofHoles = DOF_HOLES_DEF;      // hidden [ScreenEffects] DofHoles (0 v3.71, 1 Auto, 2 always sharp)
 static int g_dofRbBad;                      // v3.61 DF361: the probe's read back gave wrong pixels this session (DOFP_BADREAD)
 static unsigned g_dofEligible, g_dofDrawn, g_dofSceneFoc;
 static unsigned g_dofCloseFoc;              // v3.52 FX352: frames drawn with the player close to the camera (this room)
@@ -685,7 +689,10 @@ static HRESULT DofQuadZT(void *dev, float w, float h, float z)
 // v3.71 DF371: fs = the side's feather (dof_sim.h DofFeatherSide; NULL or D 1: v3.70.1's one quad a slice, no alpha test):
 // each slice's sub-quads from the focus outwards, each alpha-tested (LESS) against the dither at its DofFeatherRef (the last
 // one untested). Colour writes stay off (stencil only), as the slices.
-static int DofMark(void *dev, const DofSideT *pl, int side, float w, float h, const DofFeatherSl *fs, int D)
+// v3.72 DH372: holeZ in (0, 1) (the far side only; 0 = none): one more quad at the depth of view DOF_HOLE_W, ZFUNC GREATER,
+// stencil REPLACE with ref 0, after the slices and with the alpha test off: the pixels with no scene depth (behind every
+// slice) get code 0 = sharp (dof_sim.h DofHolesSharp says when). Real depth beyond DOF_HOLE_W gets it too (a closed room has none).
+static int DofMark(void *dev, const DofSideT *pl, int side, float w, float h, const DofFeatherSl *fs, int D, float holeZ)
 {
     int i, k, ok = 1;
     const int dither = fs && D > 1 && DofDitherTex(dev);
@@ -721,6 +728,11 @@ static int DofMark(void *dev, const DofSideT *pl, int side, float w, float h, co
         }
     }
     if (dither) DofRs(dev, 15 /*ALPHATESTENABLE*/, 0);
+    if (ok && side == DOF_FAR && holeZ > 0.0f && holeZ < 1.0f) {  // v3.72 DH372: the holes' quad (ZFUNC is GREATER for the far side)
+        DofRs(dev, 15 /*ALPHATESTENABLE*/, 0);
+        DofRs(dev, 57 /*STENCILREF*/, 0);
+        ok = SUCCEEDED(DofQuadZ(dev, w, h, holeZ, 0, -1e9f, 1e9f));
+    }
     return ok;
 }
 // v3.47 DF347: one side's composite (dof_sim.h DofComposeOps) over [cx0, cx1): each whole level opaque from the first
@@ -765,7 +777,9 @@ static int DofCompose(void *dev, const DofSideT *sd, int strength, int side, int
 }
 // a depth map of slices (far-type, near to far) into g_dofBand with the game's depth buffer: alpha = the code x unit
 // (v3.47 DF347: a slice list; the probe's codes x 16, the pause's band index x DOF_BAND_UNIT)
-static int DofBandDraw(void *dev, const DofSlice *sl, int nsl, unsigned unit, void *ds, float w, float h)
+// v3.72 DH372: holeZ in (0, 1) (the pause's map only; 0 = none): one last quad there with alpha holeA (the focus's index,
+// dof_sim.h DofBandFocusIdx): the pixels with no scene depth are marked sharp from the map, as DofMark's hole quad does live
+static int DofBandDraw(void *dev, const DofSlice *sl, int nsl, unsigned unit, void *ds, float w, float h, float holeZ, unsigned holeA)
 {
     int i, ok;
     if (!ds || FAILED(((DofSetRT_t)VT(dev, DOFVT_SETRT))(dev, g_dofBand.surf, ds))) return 0;
@@ -785,6 +799,8 @@ static int DofBandDraw(void *dev, const DofSlice *sl, int nsl, unsigned unit, vo
         const unsigned a = (unsigned)s->code * unit;
         ok = SUCCEEDED(DofQuadZ(dev, w, h, s->z, (DWORD)(a > 255u ? 255u : a) << 24, -1e9f, 1e9f));
     }
+    if (ok && holeZ > 0.0f && holeZ < 1.0f)  // v3.72 DH372
+        ok = SUCCEEDED(DofQuadZ(dev, w, h, holeZ, (DWORD)(holeA > 255u ? 255u : holeA) << 24, -1e9f, 1e9f));
     return ok;
 }
 // the card's sample depth (the floor plane) into g_dofBand, no depth buffer
@@ -839,6 +855,7 @@ static void DofFail(const char *why, HRESULT hr)
     g_dofFailed = 1;
     Log("depth of field: off for this session: %s (hr %08lX): nothing is drawn from now on", why, (unsigned long)hr);
 }
+static void DofHolesText(char *b, int n);  // v3.72 DH372 (below DofDrawFrame's helpers)
 // v3.44 DF344: the room line lists every reason a frame was not drawn (and the by-design skips apart)
 static void DofRoomLine(void)
 {
@@ -849,15 +866,16 @@ static void DofRoomLine(void)
     DofTallyText(&g_dofTally, 0, why, (int)sizeof why);
     DofTallyText(&g_dofTally, 1, design, (int)sizeof design);
     {   // v3.52 FX352: + the frames drawn with the player close to the camera (after the focus range; only when any)
-        char close[64], fs[64];
+        char close[64], fs[64], holes[96];
         close[0] = 0, fs[0] = 0;
+        DofHolesText(holes, (int)sizeof holes);  // v3.72 DH372
         if (g_dofProbeFadeSkip) sprintf_s(fs, sizeof fs, " (waited %u frame(s) for a teleport fade)", g_dofProbeFadeSkip);
         if (g_dofCloseFoc) sprintf_s(close, sizeof close, " (the player close to the camera in %u frame(s))", g_dofCloseFoc);
         LogV("depth of field: stage %lX room %lX: drawn in %u of %u frames it was asked for (not drawn: %s; the cut-scene's own focus %u); "
-             "skipped by design: %s; focus %.0f .. %.0f%s; ours %.3f ms a frame on average, %.3f at most; %s %s; probe: %s%s; render targets %.1f MB",
+             "skipped by design: %s; focus %.0f .. %.0f%s; ours %.3f ms a frame on average, %.3f at most; %s %s; probe: %s%s%s; render targets %.1f MB",
              g_dofRoom >> 16, g_dofRoom & 0xFFFF, g_dofDrawn, g_dofEligible, why, g_dofSceneFoc, design,
              g_dofDrawn ? g_dofFMin : 0.0f, g_dofDrawn ? g_dofFMax : 0.0f, close, g_dofDrawn ? g_dofMs / g_dofDrawn : 0.0, g_dofMsMax,
-             kDofModeName[DofModeGet()], kDofStrName[DofStrGet()], kDofProbeName[g_dofProbeVerdict], fs, DofMb(g_dofVram));
+             kDofModeName[DofModeGet()], kDofStrName[DofStrGet()], kDofProbeName[g_dofProbeVerdict], fs, holes, DofMb(g_dofVram));
     }
     if (!g_dofFirstLogged && g_dofEligible >= DOF_NONE_YET && !g_dofDrawn) {  // v3.61 DF361: never drawn yet: always written
         static volatile LONG s_q;
@@ -892,6 +910,7 @@ static void DofRoomTick(DWORD room)
     g_dofEligible = g_dofDrawn = g_dofSceneFoc = 0;
     g_dofCloseFoc = 0, g_dofCloseSeen = 0, g_dofProbeFadeSkip = 0;  // v3.52 FX352 / v3.69 DF369
     g_dofDeepSeen = 0;  // v3.70.1 DF3701
+    memset(g_dofHoleHist, 0, sizeof g_dofHoleHist), g_dofHoleN = 0, g_dofHoleProbed = 0;  // v3.72 DH372: per room
     g_dofProbeNext = DOF_PROBE_AFTER, g_dofProbeTries = 0;  // v3.45 RB345-01
     memset(&g_dofTally, 0, sizeof g_dofTally);
     g_dofMs = 0.0;
@@ -1050,7 +1069,7 @@ static int DofProbeRun(void *dev, void *ds, int w, int h, float p22, float p32, 
     }
     if (!pl.n || !DofRtMake(dev, &g_dofBand, w, h, 21, "the depth map")) return DOFP_NONE;
     g_dofBandOk = g_dofBandCard = 0;  // (the pause's depth map, if any, is gone)
-    if (!DofBandDraw(dev, pl.s, pl.n, 16u, ds, (float)w, (float)h)) {  // (alpha = code x 16, read back / 16)
+    if (!DofBandDraw(dev, pl.s, pl.n, 16u, ds, (float)w, (float)h, 0.0f, 0u)) {  // (v3.72 DH372: the probe maps the holes as they are)  // (alpha = code x 16, read back / 16)
         static int s_logged;
         if (!s_logged++) Log("depth of field: the depth probe could not draw with the game's depth buffer (multisampled?): every room on");
         return DOFP_NONE;
@@ -1107,6 +1126,10 @@ retryRead:
                 }
             RbEnd(&rb);
             verdict = DofProbeVerdict(&in, F, &share);
+            if (verdict == DOFP_OK || verdict == DOFP_FLAT || verdict == DOFP_PLAYER) {  // v3.72 DH372: a good read: the room's histogram
+                memcpy(g_dofHoleHist, in.hist, sizeof g_dofHoleHist);
+                g_dofHoleN = in.n, g_dofHoleProbed = 1;
+            }
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         if (rb.owned) Interp_OwnEnd();
@@ -1150,12 +1173,14 @@ retryRead:
     }
     {
         static volatile LONG s_q;
+        char holes[96];  // v3.72 DH372
+        DofHolesText(holes, (int)sizeof holes);
         if (LogQuota(&s_q, 400))
             LogV("depth of field: stage %lX room %lX: depth probe (%dx%d, %u samples, %.2f ms, %s%s%s): codes %s (the largest %.0f %%); her figure "
-                 "%d sample(s), nearest code %d (her depth %.0f = code %d): %s", g_dofRoom >> 16, g_dofRoom & 0xFFFF, w, h, in.n,
+                 "%d sample(s), nearest code %d (her depth %.0f = code %d): %s%s", g_dofRoom >> 16, g_dofRoom & 0xFFFF, w, h, in.n,
                  g_dofQf.QuadPart ? (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)g_dofQf.QuadPart : 0.0,
                  rb.path >= 0 ? "read back ok via the " : "no read back", rb.path >= 0 ? kRbPathShort[rb.path] : "", g_dofRectsUsed && rb.path >= 0 ? ", the samples only" : "",  // v3.45 RB345 / v3.69 DF369
-                 codes, share * 100.0f, in.figN, in.figMin, F, DofProbeCodeOf(F), kDofProbeName[verdict]);
+                 codes, share * 100.0f, in.figN, in.figMin, F, DofProbeCodeOf(F), kDofProbeName[verdict], holes);
     }
     return verdict;
 }
@@ -1221,7 +1246,9 @@ static void DofCtxRescue(void *dev, DofCtx *c)
 // g_dofBand's index) and composed, the top bits cleared again between the sides. The caller armed the stencil guard
 // (DofStArm) and disarms it after (the last clean). 1 = every draw went through.
 // v3.71 DF371: ft = the frame's depth feather (NULL: none; the page's preview marks from its depth map)
-static int DofDrawSides(void *dev, const DofPlanT *pl, int strength, int fromBand, float w, float h, int *draws, const DofFeatherT *ft)
+// v3.72 DH372: holeZ = the far side's hole quad (DofMark; 0 = none; the page's preview has it in its map: DofBandDraw)
+static int DofDrawSides(void *dev, const DofPlanT *pl, int strength, int fromBand, float w, float h, int *draws, const DofFeatherT *ft,
+                        float holeZ)
 {
     const int blend = DofBlend(dev);  // v3.70.1 DF3701: the GPU ladder's level 1 is half steps (DofDrawFrame), still blended (v3.69: whole levels)
     int sd, ok = DofStencilClean(dev, w, h, -1e9f, 1e9f), done = 0;
@@ -1229,7 +1256,7 @@ static int DofDrawSides(void *dev, const DofPlanT *pl, int strength, int fromBan
         const DofSideT *s = &pl->side[sd];
         if (!s->n) continue;
         if (done++) ok = DofStencilClean(dev, w, h, -1e9f, 1e9f);
-        ok = ok && (fromBand ? DofMarkFromBand(dev, s, sd, w, h, -1e9f, 1e9f) : DofMark(dev, s, sd, w, h, ft ? ft->s[sd] : NULL, ft ? ft->D : 1)) &&
+        ok = ok && (fromBand ? DofMarkFromBand(dev, s, sd, w, h, -1e9f, 1e9f) : DofMark(dev, s, sd, w, h, ft ? ft->s[sd] : NULL, ft ? ft->D : 1, holeZ)) &&
              DofCompose(dev, s, strength, sd, blend, w, h, -1e9f, 1e9f, draws);
     }
     return ok;
@@ -1259,6 +1286,27 @@ static int DofSurfaces(void *dev, const FxSurfDesc8 *d, void *ds, const char **f
     return g_dofSurfOk;
 }
 // v3.44 DF344: *drew = DOFN_DRAWN when the depth of field was drawn, else the reason (each early exit used to be silent)
+// v3.72 DH372: the far side's hole quad depth for this room (DofMark / the pause's map): DOF_HOLE_W's depth when the room's
+// rule (dof_sim.h DofHolesSharp) makes the pixels with no scene depth sharp and that depth is inside (0, 1); else 0 (none)
+static float DofHoleZ(float p22, float p32)
+{
+    float z;
+    if (!DofHolesSharp(g_dofHoleHist, g_dofHoleProbed, g_dofHoles)) return 0.0f;
+    z = DofDepthAt(DOF_HOLE_W, p22, p32);
+    return z > 0.0f && z < 1.0f ? z : 0.0f;
+}
+// v3.72 DH372: "no-depth pixels N %: sharp (a closed room)" (the probe line and the room line; "" when the room has none)
+static void DofHolesText(char *b, int n)
+{
+    const int why = DofHolesWhy(g_dofHoleHist, g_dofHoleProbed, g_dofHoles);
+    b[0] = 0;
+    if (g_dofHoleProbed && g_dofHoleN && g_dofHoleHist[DOF_PROBE_N])
+        sprintf_s(b, (size_t)n, "; no-depth pixels %.0f %%: %s", 100.0 * g_dofHoleHist[DOF_PROBE_N] / g_dofHoleN, kDofHolesWhy[why]);
+    else if (!g_dofHoleProbed && g_dofHoles == 1)
+        sprintf_s(b, (size_t)n, "; no-depth pixels (if any): %s", kDofHolesWhy[why]);
+    else if (g_dofHoles != 1)
+        sprintf_s(b, (size_t)n, "; no-depth pixels: %s", kDofHolesWhy[why]);
+}
 // v3.52 FX352: farOnly = the player is close to the camera (DOFF_CLOSE): the plan's near side is dropped (DofPlanFarOnly)
 static int DofDrawFrame(void *dev, int draw, int cap, float F, int strength, int farOnly, int *nSlices, int *nDraws, const char **fail,
                         int *drew)
@@ -1266,7 +1314,7 @@ static int DofDrawFrame(void *dev, int draw, int cap, float F, int strength, int
     FxSurfDesc8 d;
     DofPlanT pl;
     DofSliceList all;  // v3.47 DF347: the pause's depth map (the band grid), was High's plan
-    float p22, p32, w, h;
+    float p22, p32, w, h, holeZ;
     int ok = 1;
     *fail = NULL;
     *drew = DOFN_NOPLAN;
@@ -1275,6 +1323,7 @@ static int DofDrawFrame(void *dev, int draw, int cap, float F, int strength, int
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         p22 = p32 = 0.0f;
     }
+    holeZ = DofHoleZ(p22, p32);  // v3.72 DH372: the room's rule (0: the holes stay blurred, or the depth is out of range)
     // (no plan: `draw` is this function's copy; the caller's stays 1 and tallies *drew = DOFN_NOPLAN, set above, on both the
     // early return below and the capture path: DofFrame's DofNote(draw ? drew : why). Codex inspection 4, DF344-TALLY-1)
     if (draw && !DofMakePlan(F, p22, p32, strength, &pl)) {
@@ -1325,7 +1374,7 @@ static int DofDrawFrame(void *dev, int draw, int cap, float F, int strength, int
         g_dofCapOk = 1, g_dofCapFrame = g_fxFrame, g_dofCapF = F, g_dofBandOk = g_dofBandCard = 0;
         g_dofCapClose = farOnly;  // v3.52 FX352: the page's preview of this pause drops the near side too
         if (F > 0.0f && DofMakeBandList(F, p22, p32, &all) && DofRtMake(dev, &g_dofBand, (int)d.w, (int)d.h, 21, "the depth map") &&
-            DofBandDraw(dev, all.s, all.n, DOF_BAND_UNIT, g_dofCtx.ds, w, h))  // v3.47 DF347: the band grid's index x 8
+            DofBandDraw(dev, all.s, all.n, DOF_BAND_UNIT, g_dofCtx.ds, w, h, holeZ, DofBandAlpha(DofBandFocusIdx())))  // v3.47 DF347: the band grid's index x 8 (v3.72 DH372: + the holes at the focus's index)
             g_dofBandOk = 1, g_dofBandW = (int)d.w, g_dofBandH = (int)d.h;
         LogV("depth of field: the paused scene kept for the Screen Effects preview: %dx%d copy + blur levels%s (focus %.0f%s, frame %ld)", (int)d.w,
              (int)d.h, g_dofBandOk ? " + its depth map" : " (no depth map: the page shows preview.dds with a sample depth)", F,
@@ -1338,7 +1387,7 @@ static int DofDrawFrame(void *dev, int draw, int cap, float F, int strength, int
         *nSlices = pl.n;
         DofFeatherPlan(&pl, F, p22, p32, DofFeatherLadder(g_dofFeather, g_dofGpuNow >= BGG_HALF), &s_ft);  // (the ladder's half steps: 2)
         DofStArm(&g_dofCtx.sv.vp, w, h, -1e9f, 1e9f);  // DF343-001: cleaned below on every exit, failures included
-        ok = DofDrawSides(dev, &pl, strength, 0, w, h, nDraws, &s_ft);  // v3.47 DF347: far, then near
+        ok = DofDrawSides(dev, &pl, strength, 0, w, h, nDraws, &s_ft, holeZ);  // v3.47 DF347: far, then near (v3.72 DH372: + the holes)
         if (!DofStDisarm(dev)) ok = 0;
         if (ok) *drew = DOFN_DRAWN;
     }
@@ -1811,7 +1860,7 @@ static void DofFxPreview(void)
                     if (ok) {
                         ((Viewport_t)VT(dev, FXV_SETVP))(dev, &g_dofPv.sv.vp);
                         DofStArm(&g_dofPv.sv.vp, w, h, -1e9f, 1e9f);  // DF343-001: cleaned on every exit
-                        ok = DofDrawSides(dev, &pl, strength, 1, w, h, &draws, NULL);  // v3.47 DF347: far, then near (v3.71: no feather, a known limit)
+                        ok = DofDrawSides(dev, &pl, strength, 1, w, h, &draws, NULL, 0.0f);  // (v3.72 DH372: the holes are in the map)  // v3.47 DF347: far, then near (v3.71: no feather, a known limit)
                         if (!DofStDisarm(dev)) ok = 0;
                     }
                 } else if (!ds) {
@@ -1931,6 +1980,7 @@ static void DofInstall(void)
     g_dofSpiritKeep = GetPrivateProfileIntA("ScreenEffects", "DofSpirit", 0, g_iniPath) != 0;  // v3.59 DF359 (hidden)
     g_dofCutDemo = GetPrivateProfileIntA("ScreenEffects", "DofCutDemo", 0, g_iniPath) != 0;  // v3.64 DP364 (hidden)
     g_dofDeep = GetPrivateProfileIntA("ScreenEffects", "DofDeepFocus", 1, g_iniPath) != 0;  // v3.70.1 DF3701 (hidden; dof_sim.h)
+    g_dofHoles = DofHolesMode(GetPrivateProfileIntA("ScreenEffects", "DofHoles", DOF_HOLES_DEF, g_iniPath));  // v3.72 DH372 (hidden; dof_sim.h DofHolesSharp)
     g_dofPrevOn = GetPrivateProfileIntA("ScreenEffects", "DofPreview", 1, g_iniPath) != 0;
     g_dofProbeOn = GetPrivateProfileIntA("ScreenEffects", "DofProbe", 1, g_iniPath) != 0;
     g_dofLogN = GetPrivateProfileIntA("ScreenEffects", "DofLog", 0, g_iniPath) ? 120 : 0;

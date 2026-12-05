@@ -17,6 +17,8 @@
 
 #include <stddef.h>
 #include <string.h>
+#include "u8name_sim.h"  // v3.72 UN372: U8Valid / U8CutPartial (a font stem may be UTF-8)
+#define FN_STEM_MAX 96  // v3.72 UN372: a font stem as bytes (1..31 characters; Cyrillic 2 bytes each, plus margin); was 32
 
 #define FN_SCALE 4
 #define FN_PAGE 512                          // the stock page (texels)
@@ -204,6 +206,8 @@ static void FnFillStockCell(unsigned int *dst, int pitch, const unsigned char *p
 
 // The ini value -> a file name stem: letters, digits, '_' and '-' kept, spaces dropped; "", "0", "Stock", "Off" and
 // "Default" (any case) = stock (returns 0). Anything else that leaves no usable stem is stock too.
+// v3.72 UN372: a stem may hold UTF-8 letters (a Russian font name; 1..31 characters = at most FN_STEM_MAX - 1 bytes); path
+// characters, dots and anything below 0x80 that is not a letter, digit, "_" or "-" still make it no name.
 static int FnIniName(const char *v, char *stem, size_t n)
 {
     size_t k = 0;
@@ -212,12 +216,15 @@ static int FnIniName(const char *v, char *stem, size_t n)
     if (!v) return 0;
     for (; *v && k + 1 < n; ++v) {
         const char c = *v;
-        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-')
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || (unsigned char)c >= 0x80)
             stem[k++] = c;
         else if (c != ' ')
             return stem[0] = 0, 0;  // path characters, dots, anything else: not a font name
     }
     stem[k] = 0;
+    k = U8CutPartial(stem, k);  // v3.72 UN372: the cut never leaves half a character
+    stem[k] = 0;
+    if (!U8Valid(stem, k)) return stem[0] = 0, 0;  // (bytes that are not UTF-8: not a font name)
     if (!k || !_stricmp(stem, "0") || !_stricmp(stem, "Stock") || !_stricmp(stem, "Off") || !_stricmp(stem, "Default"))
         return stem[0] = 0, 0;
     return 1;
@@ -236,7 +243,7 @@ static const char *const kFnRowLabel[FN_ROW_N] = { "Stock", "EB Garamond", "Corm
 // spaces dropped: "EB Garamond" is EBGaramond), FN_ROW_CUSTOM = another sheet (its stem in stem, n bytes; "" otherwise).
 static int FnRowOfIni(const char *v, char *stem, size_t n)
 {
-    char st[32];
+    char st[FN_STEM_MAX];
     int i;
     if (n) stem[0] = 0;
     if (!FnIniName(v, st, sizeof st)) return 0;
@@ -245,6 +252,8 @@ static int FnRowOfIni(const char *v, char *stem, size_t n)
     if (n) {
         size_t k;
         for (k = 0; st[k] && k + 1 < n; ++k) stem[k] = st[k];
+        stem[k] = 0;
+        k = U8CutPartial(stem, k);
         stem[k] = 0;
     }
     return FN_ROW_CUSTOM;

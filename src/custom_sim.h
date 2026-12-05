@@ -21,7 +21,7 @@
 #include <stdlib.h>  // v3.68 FIX1: realloc / free (CuLiveSet)
 
 #define CU_LAYER_MAX 32                // layers (the loose files + 31 packs); the rest of the packs are not read (logged)
-#define CU_NAME_MAX 64                 // a pack folder name (longer: not read, logged)
+#define CU_NAME_MAX 65                 // a pack folder name: 64 UTF-8 bytes + the terminator (v3.72 UN372: was 64; longer: not read, logged)
 #define CU_ORDER_MAX 64                // load_order.txt lines used
 #define CU_FILE_BYTES (32u << 20)      // a custom file at most (32 MB)
 #define CU_SCALE_MAX 2                 // custom Wide Art: 1x or 2x
@@ -178,7 +178,10 @@ static void CuPackTxtParse(const char *text, CuPackInfo *p)
             vn = CuTrim(t + at + 1, n - at - 1, &v);
             dst = k == 0 ? p->name : k == 1 ? p->author : k == 2 ? p->version : k == 3 ? p->url : p->desc;
             cap = k == 0 || k == 1 ? sizeof p->name : k == 2 ? sizeof p->version : sizeof p->url;
-            if (vn >= cap) vn = cap - 1;
+            if (vn >= cap) {  // v3.72 UN372: never cut a UTF-8 sequence (v[vn] = the first byte left out)
+                vn = cap - 1;
+                while (vn && ((unsigned char)v[vn] & 0xC0) == 0x80) --vn;
+            }
             for (i = 0; i < vn; ++i) dst[i] = (v[i] == '\t' || (unsigned char)v[i] < 32) ? ' ' : v[i];
             dst[vn] = 0;
             break;

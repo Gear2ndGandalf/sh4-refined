@@ -1528,6 +1528,7 @@ class Session:
         self.end = None
         self.end_feats = None
         self.crash_exc = None     # v3.71 R02: the crash filter's ANOMALY line ("crash: exception ...") = an exception record
+        self.folder = None        # v3.72 ST372 (Codex N02): THIS log's own game folder (main sets it per log), never another log's
         self.live_ev = None       # v3.71 R02: ('running' | 'unknown', why) evidence from the game folder (set_live), else None
         self.anomalies = OrderedDict()   # kind -> [count, first ts, last ts, example]
         self.faults = OrderedDict()
@@ -8412,9 +8413,11 @@ class Session:
         if self.end:
             say('  end: ' + self.end[:300])
         elif self.header:
-            st, why = self.exit_state(folder)  # v3.71 R02: running / exit unknown / crash, not "crashed" for every log without a trailer
+            st, why = self.exit_state(folder or self.folder)  # v3.71 R02  # v3.72 ST372: the log's own folder: running / exit unknown / crash, not "crashed" for every log without a trailer
             if st == 'crash':
                 say('  end: CRASH: no end line, and %s' % why[:300])
+            elif st == 'd3d_stop':
+                say('  end: Direct3D guard stop (not a crash by itself): %s' % why[:300])  # v3.72 ST372 (Codex N02)
             elif st == 'running':
                 say('  end: still running (%s)' % why[:300])
             else:
@@ -9206,11 +9209,13 @@ class Session:
         loose = [x for x in self.fw if not x[7]]  # (ts, code, name, module, offset, thread, kind, guard)
         if loose:
             return 'crash', 'fault watch: %s %s at %s+%s [%s]' % (loose[0][1], loose[0][2], loose[0][3], loose[0][4], loose[0][0])
-        if self.fw_stop and self.fw_stop[2] == 'stopped':
-            return 'crash', 'Direct3D work stopped after two faults in a second [%s]' % self.fw_stop[0]
         dump = self.crash_dump(folder)
         if dump:
             return 'crash', 'crash dump ' + dump
+        # v3.72 ST372 (Codex N02): the guarded Direct3D stop is the render work stopping, not the process ending: its own state
+        # (a crash line, a loose fault or a dump of this session above still win)
+        if self.fw_stop and self.fw_stop[2] == 'stopped':
+            return 'd3d_stop', 'Direct3D work stopped after two faults in a second [%s]; the process itself ended without evidence of a crash' % self.fw_stop[0]
         if self.live_ev:
             return self.live_ev
         return 'unknown', 'no end line and no evidence either way (a live session, a copied or cut log, or a killed process)'
@@ -9252,19 +9257,26 @@ class Session:
         elif not alive:
             self.live_ev = ('unknown', 'refined_session.ini was left behind by pid %d, which is gone (killed or crashed; no exception line in the log)' % pid)
 
-    def crash_dump(self, folder):
+    def crash_dump(self, folder=None):
+        """v3.72 ST372 (Codex N02): a dump counts only when its full date + time lies in this session's window (the start from
+        start_dt(), to the last log line + 120 s): another day's dump at the same clock time no longer matches. The folder is this
+        log's own (self.folder) unless given."""
+        folder = folder or self.folder
         if not folder or self.t0 is None:
             return None
+        lo = self.start_dt()
+        if lo is None:
+            return None
+        lo = lo.timestamp() - 5
+        hi = lo + 5 + self.span + 120
         for d in DUMPS:
-            p = os.path.join(folder, d)
-            if os.path.exists(p):
-                import time
-                lt = time.localtime(os.path.getmtime(p))
-                t = lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec
-                lo, hi = self.t0 % 86400, (self.t0 + self.span) % 86400
-                inside = lo <= t <= hi + 120 if lo <= hi else (t >= lo or t <= hi + 120)
-                if inside and time.time() - os.path.getmtime(p) < 3 * 86400:
-                    return '%s (%s)' % (d, time.strftime('%Y-%m-%d %H:%M:%S', lt))
+            for sub in ('', 'SH4Refined'):
+                p = os.path.join(folder, sub, d)
+                if os.path.exists(p):
+                    import time
+                    mt = os.path.getmtime(p)
+                    if lo <= mt <= hi:
+                        return '%s (%s)' % (d, time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(mt)))
         return None
 
 
@@ -9329,7 +9341,7 @@ class Session:
         e = self.end or ''
         m = END_AFTER.match(e)
         st = self.exit_state()[0]  # v3.71 R02: 'MISSING' (every log without a trailer was a crash) became crash / running / unknown
-        r['ended'] = (m.group(1) if m else 'yes') if self.end else ({'crash': 'CRASH', 'running': 'running', 'unknown': 'unknown'}.get(st, '?'))
+        r['ended'] = (m.group(1) if m else 'yes') if self.end else ({'crash': 'CRASH', 'running': 'running', 'unknown': 'unknown', 'd3d_stop': 'D3D stop'}.get(st, '?'))  # v3.72 ST372: + D3D stop
         r['secs'] = (int(m.group(2)) * 3600 + int(m.group(3)) * 60 + int(m.group(4))) if m else self.span
         r['visits'] = int(m.group(5)) if m else len(self.rooms)
         r['rooms'] = int(m.group(6)) if m and m.group(6) else len(set('%s:%s' % (s, x) for s, x, _ in self.rooms))
@@ -9511,6 +9523,7 @@ def main(argv):
     every = '--all' in argv
     args = [a for a in argv if a not in ('--full', '--table', '--all')]
     files, folder = [], None  # (path, report it)
+    folders = {}  # v3.72 ST372 (Codex N02): each log's own game folder (was: the one folder of the last argument for every log)
     if not args:
         args = [GAME_DIR]
     for a in args:
@@ -9519,9 +9532,16 @@ def main(argv):
             for i, p in enumerate(folder_logs(a)):  # a report for this session and the one before (--all: every one)
                 if not any(same_file(p, f) for f, _ in files):
                     files.append((p, i < 2))
+                    folders[p] = a
         elif os.path.exists(a):
             if not any(same_file(a, f) for f, _ in files):
                 files.append((a, True))
+                fd = os.path.dirname(os.path.abspath(a))
+                if os.path.basename(fd).lower() == 'sh4refined':  # <game>/SH4Refined/SH4Refined.log: the game folder is the parent
+                    fd = os.path.dirname(fd)
+                elif os.path.basename(fd).lower() == 'logs' and os.path.basename(os.path.dirname(fd)).lower() == 'sh4refined':
+                    fd = os.path.dirname(os.path.dirname(fd))
+                folders[a] = fd
             folder = folder or os.path.dirname(os.path.abspath(a))
         else:
             print('not found: ' + a)
@@ -9532,10 +9552,11 @@ def main(argv):
     for p, rep in files:
         s = Session(p)
         s.read()
-        s.set_live(folder)  # v3.71 R02
+        s.folder = folders.get(p) or folder  # v3.72 ST372 (Codex N02)
+        s.set_live(s.folder)  # v3.71 R02
         sessions.append(s)
         if not only_table and (rep or every):
-            print('\n'.join(s.report(full, folder)))
+            print('\n'.join(s.report(full, s.folder)))
     if len(sessions) > 1 or only_table:
         print('\n'.join(compare(sessions)))
     return 0

@@ -210,7 +210,7 @@ static const CheMem kCheMem = { CheMemRead, CheMemWritable, NULL };
 // ---------------------------------------------------------------- the files
 static int CheReadFile(const char *path, char *out, DWORD cap, DWORD *got)  // 1 = read, 0 = none, -1 = over the cap
 {
-    HANDLE f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE f = U8CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL);  // v3.72 UN372: a pack folder may be Cyrillic
     DWORD size, n = 0;
     *got = 0;
     if (f == INVALID_HANDLE_VALUE) return 0;

@@ -25,6 +25,7 @@
 // MANAGED texture (it survives device resets as the game's own MANAGED textures do). At most WART_LIVE_MAX are alive; one
 // not drawn for WART_IDLE_MS is released at a frame end. A texture of an old device is dropped, never touched.
 #include "wideart_sim.h"
+#include "u8path.inc"  // v3.72 UN372: UTF-8 paths for custom\ (U8CreateFile, U8W, U8FromW; before custom.inc / texpack.inc / font.inc / cheats.inc / handshake.inc)
 #include "custom_sim.h"  // v3.68 B CU368: the user content layer (custom.inc, included below after WartArtOf)
 
 // WART_LIVE_MAX (6) and WART_GAME_SLOTS (3): wideart_sim.h (v3.66 audit R6: moved there for the test)
@@ -292,7 +293,7 @@ static DWORD WINAPI WartReadThread(LPVOID p)  // reads <key>.dds whole; WART_REA
     BYTE *buf = NULL;
     strcpy_s(path, sizeof path, a->path);  // v3.68 B CU368: the file WartStartRead picked (custom or stock)
     a->readHard = 0;  // v3.68 FIX1 (D2)
-    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    f = U8CreateFile(path, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN);  // v3.72 UN372: a custom path is UTF-8
     if (f == INVALID_HANDLE_VALUE) sprintf_s(a->why, sizeof a->why, "cannot open the file (error %lu)", GetLastError());
     else if (!GetFileSizeEx(f, &fs) || fs.QuadPart < 128 || fs.QuadPart > (a->custom ? (LONGLONG)CU_FILE_BYTES : 0x4000000)) {
         sprintf_s(a->why, sizeof a->why, a->custom ? "file size out of range (the custom limit is 32 MB)" : "file size out of range");

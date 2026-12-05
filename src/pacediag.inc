@@ -398,7 +398,17 @@ static int __cdecl FpcRowIn(BYTE *cfg, int count)
 }
 // v3.70 fix 2 (audit D7): the row can do something only in play above 30 fps with FrameMode 0 (Even holds nothing otherwise: pacediag
 // FpcFrame's ok); look.inc LK65_PACING greys the row with a reason while this is 0
-static int FpcRowLive(void) { return !g_frameMode && *(volatile int *)0x5D5248 > 30; }
+// v3.72 FPR: the row asked the rate in force ([0x5D5248]), but the Governor holds 30 while any menu shows (Options too), so the
+// row was always grey where it is seen; it now asks the rate play will run at: the chosen rate under the monitor cap and the
+// rate guard's step down, built as Governor builds `want` before its menu / cut-scene override
+static int FpcPlayRate(void)
+{
+    int want = (int)g_fpsUser;
+    if (g_fpsCap && want > g_fpsCap) want = g_fpsCap;
+    if (g_frgCap && want > (int)g_frgCap) want = (int)g_frgCap;
+    return want;
+}
+static int FpcRowLive(void) { return !g_frameMode && FpcPlayRate() > 30; }
 static int __cdecl FpcRowGet(void) { FpcIniOnce(); return (int)g_fpcMode; }
 static int __cdecl FpcRowDesc(void)
 {

@@ -422,7 +422,8 @@ static int CrWvInstall(void)
             g_wvSlot30[i] = g_wvSlot[i] = **(const float *const *)(ULONG_PTR)(e->va + e->off);
             if (!Poke(e->va + e->off, &to, 4)) break;
         } else {  // written again at every switch: the page stays writable
-            if (!VirtualProtect((void *)(ULONG_PTR)e->va, e->len, PAGE_EXECUTE_READWRITE, &old)) break;
+            if (!VirtualProtect((void *)(ULONG_PTR)e->va, e->len, PAGE_EXECUTE_READWRITE, &old)
+                || !PatchGate((void *)(ULONG_PTR)e->va, e->len)) break;  // v3.72 FIX (R372-001): recorded whole before its first re-write
             if (e->va < 0x5B7000) ListPatch(e->va, e->len);
         }
     }

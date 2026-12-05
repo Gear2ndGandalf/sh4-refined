@@ -580,6 +580,8 @@ static void LkGlyphNote(int measured)
 // page change branch 0x525B7A = hkPageSwitch) when the cursor is on another page's name of the strip shown at rest and that
 // page can be reached (LkStripRoute). hkPageSwitch's PageKeyFade then slides there (another slot) or fades there (REQ_JUMP:
 // from a hidden page, or to the top page in the same slot). No exe site of its own; only while the strip is drawn (Look=1).
+// v3.72 STRIP: a top page in the same slot slides too (PageSwitch fills a spare slot, look_sim.h LkSlideSlot); the fade is
+// left for a click from a hidden page (a folder page: its own fade, as Back).
 static const char *FcBusy(void);  // v3.56 MERGE: menuclick.inc (MN356): the one mid-slide / fade / waiting-click refusal
 static int LkStripClick(DWORD ret)
 {

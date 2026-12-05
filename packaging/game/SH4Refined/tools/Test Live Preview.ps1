@@ -204,6 +204,20 @@ function Get-TsKeyLive([string]$reqPath, [string]$ackPath, [string]$key, $gamePr
     } catch { return "" }
 }
 
+# v3.72 ST372 (Codex N01): the protocol keeps only the LATEST request and ack, so Get-TsKeyLive cannot see an older overlay (apply A, apply
+# B: A is still resident) or a deferred key that loaded later. SH4 Refined 3.72 lists what its overlay holds in session.ini ([Overlay]
+# count= / keys=, up to 24, refreshed every 2 s). Returns "" = the probe key is not in the overlay; else a plain reason to stop:
+# the key is held, or the list cannot be trusted (an older SH4 Refined has no [Overlay]; more keys than the list shows).
+function Get-OverlayHold($sess, [string]$key) {
+    $cnt = Get-IniValue $sess "Overlay" "count"
+    if ($null -eq $cnt -or "$cnt" -eq "") { return "this SH4 Refined does not list its overlay keys (session.ini has no [Overlay]), so an older preview on the probe key cannot be ruled out" }
+    $n = [int](Get-Seq $cnt)
+    $ks = @(((Get-IniValue $sess "Overlay" "keys") -split "[,; ]+") | Where-Object { $_ } | ForEach-Object { $_.Trim().ToLowerInvariant() })
+    if ($ks -contains $key) { return "the game's overlay already holds a texture for the probe key (an earlier or deferred preview, $n key(s) in the overlay)" }
+    if ($n -gt $ks.Count) { return "the game's overlay holds $n key(s) and session.ini lists only $($ks.Count): the probe key cannot be ruled out" }
+    return ""
+}
+
 # v3.71 Codex PO370-005 (pass 2): is Texture Studio running? Same identity as Install-SH4Refined.ps1 (Test-ToolAnswering): GET /api/state on
 # 127.0.0.1 answers a JSON object with a top-level "version" and "instance". Returns the first port that answers, 0 = none.
 # The protocol has no cross-process lock: this is checked before the test starts and right before each write; a Texture Studio started
@@ -439,6 +453,14 @@ function Invoke-LiveTest([string]$game, [string]$pokeArg, [string]$logFile, [str
             return 1
         }
         $live = Get-TsKeyLive $reqPath $ackPath $key $proc
+        if (-not $live) {  # v3.72 ST372 (Codex N01): the older overlay keys too (session.ini [Overlay]); not provable = stop with the reason
+            $hold = Get-OverlayHold $sess $key
+            if ($hold) {
+                $log.Add("FAIL step 2: $hold. Nothing was written (this test would replace that texture, and its revert puts the original back, not the preview). Stop the preview in Texture Studio (revert all), re-enter the room and run this again.")
+                Write-Host "Not safe to test: $hold." -ForegroundColor Yellow
+                return 2
+            }
+        }
         if ($live) {
             $log.Add("FAIL step 2: SH4 Texture Studio has a live preview on the probe key $key ($live, acknowledged as applied). This test would replace it (and its revert puts the original back, not Texture Studio's texture). Stop the preview in Texture Studio (or send its revert), then run this again. Nothing was written.")
             Write-Host "Texture Studio has a live preview on the probe texture: stop it there first, then run this test again." -ForegroundColor Yellow
@@ -593,7 +615,9 @@ function W([string]$name, [string]$text) {
     [IO.File]::WriteAllText($t, $text)
     if (Test-Path $p) { [IO.File]::Replace($t, $p, [NullString]::Value) } else { [IO.File]::Move($t, $p) }
 }
-function Beat { W "session.ini" ("[Session]`r`nprotocol=1`r`ngame=x`r`npid=$PID`r`nheartbeat=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + $Heartbeat)`r`nbuild=3.70.0`r`n`r`n[Capabilities]`r`nactions=poke,revert,revert_all`r`n`r`n[Probe]`r`nkey=$key`r`nwidth=$W`r`nheight=$H`r`nformat=$Format`r`nlevels=$Levels`r`npool=DEFAULT`r`ndrawn=1`r`n") }
+# v3.72 ST372 (Codex N01): $env:LPT_FAKE_OVERLAY = the stand-in's [Overlay] keys (comma list; "old" = no [Overlay] section, like SH4 Refined 3.71)
+function OverlayText { $o = $env:LPT_FAKE_OVERLAY; if ($o -eq "old") { return "" }; $ks = @($o -split "," | Where-Object { $_ }); return "`r`n[Overlay]`r`ncount=$($ks.Count)`r`nkeys=$($ks -join ',')`r`n" }
+function Beat { W "session.ini" ("[Session]`r`nprotocol=1`r`ngame=x`r`npid=$PID`r`nheartbeat=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + $Heartbeat)`r`nbuild=3.70.0`r`n`r`n[Capabilities]`r`nactions=poke,revert,revert_all`r`n`r`n[Probe]`r`nkey=$key`r`nwidth=$W`r`nheight=$H`r`nformat=$Format`r`nlevels=$Levels`r`npool=DEFAULT`r`ndrawn=1`r`n" + (OverlayText)) }
 function Expect([string]$fmt, [int]$w, [int]$h, [int]$lv) {
     $blk = 0; if ($fmt -eq "DXT1") { $blk = 8 } elseif ($fmt -eq "DXT3" -or $fmt -eq "DXT5") { $blk = 16 }
     $n = 128
@@ -850,6 +874,27 @@ while ((Get-Date) -lt `$end) {
         $r = Invoke-LiveTest $game "" $logFile $me 0
         Stop-Fake $p
         Check "the acknowledgement is older than the game process -> not live, the test runs (rc 0)" (($r -eq 0) -and ((LogText) -match "PASS step 6: revert applied")) (LogText)
+        # 6i2. v3.72 ST372 (Codex N01): an OLDER overlay (A applied, then B: the latest request names only B) holds the probe key -> refused, nothing written;
+        # an overlay without the probe key -> runs; a receiver that does not list its overlay (3.71) -> refused with that reason
+        $reqBefore = [IO.File]::ReadAllText((Join-Path $pd "request.ini"))
+        $env:LPT_FAKE_OVERLAY = "e07cef893127f481,28ae5b01237f3457"
+        $p = Start-Fake "DXT5" 32 32 1 0 0
+        $r = Invoke-LiveTest $game "" $logFile $me 0
+        Stop-Fake $p
+        $t = LogText
+        Check "an older overlay holds the probe key -> FAIL step 2 (rc 2), request.ini untouched" (($r -eq 2) -and ($t -match "overlay already holds a texture for the probe key") -and ([IO.File]::ReadAllText((Join-Path $pd "request.ini")) -eq $reqBefore)) $t
+        $env:LPT_FAKE_OVERLAY = "old"
+        $p = Start-Fake "DXT5" 32 32 1 0 0
+        $r = Invoke-LiveTest $game "" $logFile $me 0
+        Stop-Fake $p
+        $t = LogText
+        Check "no [Overlay] in session.ini (older Refined) -> FAIL step 2 (rc 2) with the reason" (($r -eq 2) -and ($t -match "does not list its overlay keys")) $t
+        $env:LPT_FAKE_OVERLAY = "e07cef893127f481"
+        $p = Start-Fake "DXT5" 32 32 1 0 0
+        $r = Invoke-LiveTest $game "" $logFile $me 0
+        Stop-Fake $p
+        Check "an overlay without the probe key -> the test runs (rc 0)" (($r -eq 0) -and ((LogText) -match "PASS step 6: revert applied")) (LogText)
+        $env:LPT_FAKE_OVERLAY = $null
         # 6j. the last request is Texture Studio's revert of the key (or another key's poke) -> not live
         $revSeq = [UInt64][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 13000000
         [IO.File]::WriteAllText((Join-Path $pd "request.ini"), "[Request]`r`nseq=$revSeq`r`naction=revert`r`nkeys=28ae5b01237f3457`r`n")

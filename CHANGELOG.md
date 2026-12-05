@@ -4,6 +4,30 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.72.0 (not yet tested in game)
+
+A fix release on v3.71.0.
+
+- **Your content stopped the game from starting (error 0xc0000142):** in v3.70.0 to v3.71.0 any file in `SH4Refined\custom\`
+  (for example a title picture added with Content Manager) made the start-up scan that writes `logs\custom_report.txt` read
+  past its list (a loop count used before it was set), and Windows stopped the game with 0xc0000142. Fixed, with a test.
+- **Wall Boss (Building World, second visit):** at 60 fps and more the fight could be skipped: the room's frame count reached its
+  "no enemy near" check during the entrance movie and opened the exit at once. The count is now held until the real head dies, and a
+  save made after such a skip (exit open, head alive) is repaired when you enter the room (hidden `[Gameplay] WallBossGuard` = 1).
+- **Depth of field:** no hard blur line on the Wall Boss room's drapes any more: in a closed room, pixels with no depth (the wall above
+  the drapes) stay sharp; rooms with open sky keep their blurred sky (hidden `[ScreenEffects] DofHoles` = 1, 0 = v3.71.0).
+- **Start-up:** if Refined's own start-up faults, the game now still starts (Refined undoes its changes and stays out of the way)
+  instead of stopping with error 0xc0000142; `SH4Refined\winmm_start.txt` says how far it got. The README has a troubleshooting
+  list for 0xc0000142, and the installer warns when the 32-bit Visual C++ runtime that GOG's `d3d8.dll` needs is missing.
+- **Your content with non-English names:** pack folders, `load_order.txt`, font names and `[Textures] MenuFont` written in UTF-8 (for
+  example Cyrillic names made by Content Manager) are read correctly on every Windows language.
+- **Options:** Display > Frame Pacing is no longer always grey; a click on a tab three places away slides like a near one instead of
+  fading to black; Effects previews fade in and out (hidden `[ScreenEffects] PreviewFade` = 250 ms, 0 = pop).
+- **Tools in the package:** SH4 Content Manager 0.5.0 (a preview build: a "Game start check" on its Home page, and "Add a picture" offers trim / scale / cut / add rows for a size the game would refuse) and SH4 Texture
+  Studio 1.19.1. Tool user data is never touched.
+- Smaller: Test Live Preview refuses to test over a texture that has a live preview; the developer log checker finds crash dumps by
+  date and time.
+
 ## v3.71.0 (not yet tested in game)
 
 A feature release on v3.70.1.

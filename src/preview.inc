@@ -1766,14 +1766,15 @@ static const char *PvBackName(int back)
 }
 // FxBackdropC: what the page shows (PVB_*) and its picture (the pause's, the stock one or PreviewImage); each file is
 // loaded only when it decides (preview_sim.h PvBackNeeds*). v3.58 PV358: by Preview (v3.56: PreviewScene, no pause)
-static int PvBackPick(void *dev, void **tex, UINT *pw, UINT *ph, int *pause)
+// v3.72 PVF: by a given Preview value (PvBackPickMode): the picture fade's fade-out picks the old value's picture again
+static int PvBackPickMode(void *dev, int mode, void **tex, UINT *pw, UINT *ph, int *pause)
 {
     PvBackIn in;
     void *pt = NULL, *st = NULL, *it = NULL;
     int back;
     memset(&in, 0, sizeof in);
     *tex = NULL, *pw = *ph = 0, *pause = 0;
-    in.mode = g_pvMode;
+    in.mode = mode;  // v3.72 PVF (was g_pvMode)
     in.sceneOk = !g_pvSceneFails;
     if (PvBackNeedsPause(in.mode) && (pt = FxPauseTex(dev)) != NULL) in.pausePic = 1;  // v3.22.0: the paused scene (Live)
     if (PvBackNeedsStock(in.mode, in.pausePic) && (st = PvStockLoad(dev)) != NULL) in.stockOk = 1;
@@ -1784,6 +1785,8 @@ static int PvBackPick(void *dev, void **tex, UINT *pw, UINT *ph, int *pause)
     else if (back == PVB_PICTURE) *tex = it, *pw = g_fxPrevW, *ph = g_fxPrevH;
     return back;
 }
+static int PvBackPick(void *dev, void **tex, UINT *pw, UINT *ph, int *pause) { return PvBackPickMode(dev, g_pvMode, tex, pw, ph, pause); }
+static int PvModeNow(void) { return g_pvMode; }  // v3.72 PVF: screenfx.inc (the fade remembers the value its picture came from)
 // v3.58 PV358: an Effects page (or Shadows) opened with Preview Off: one line an opening of that page
 static void PvOffNote(int lp)
 {

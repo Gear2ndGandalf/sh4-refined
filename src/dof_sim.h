@@ -369,6 +369,14 @@ static int DofBandTest(int side, int g, unsigned *ref)
     if (side == DOF_FAR) return *ref = DofBandAlpha(u + 1) - DOF_BAND_UNIT / 2u, DOFA_GREATEREQUAL;
     return *ref = DofBandAlpha(u) + DOF_BAND_UNIT / 2u, DOFA_LESSEQUAL;
 }
+// v3.72 DH372: the focus's index in the map (the grid slices nearer than the focus: g < 0). A pixel with this alpha gets
+// code 0 on both sides (sharp): the pause's map gives it to the pixels with no scene depth when the room's rule says so.
+static int DofBandFocusIdx(void)
+{
+    int b[DOF_BAND_MAX], n = DofBandGrid(b), i, k = 0;
+    for (i = 0; i < n; ++i) k += b[i] < 0;
+    return k;
+}
 static int DofBandEmulate(const DofSideT *s, int side, unsigned alpha)  // the code the map marks (the test)
 {
     int i, c = 0;
@@ -912,6 +920,34 @@ static int DofProbeVerdict(const DofProbeIn *in, float F, float *share)
     if (in->figN > 0 && in->figMin >= 0 && F > 0.0f && in->figMin > exp + 1) return DOFP_PLAYER;
     return DOFP_OK;
 }
+// v3.72 DH372 (the Wall Boss DoF line): pixels with no scene depth (drawn with Z-write off, like the wall above the Wall
+// Boss's drapes: the probe's code 8, behind its 30000 slice) were marked by the far side as "behind every slice" = the
+// strongest blur, so the blur ended hard on the silhouette of whatever wrote depth in front of them. The rule per room,
+// from the probe's histogram: holes and no real depth beyond 7000 (codes 6 and 7 empty) = a closed room: the holes are
+// walls: sharp (dof.inc DofMark's last quad gives them code 0). Real depth beyond 7000 = open air: the holes are sky:
+// blurred as v3.71. Unprobed (probe off / no read back / a bad read): sharp. mode = hidden [ScreenEffects] DofHoles:
+// 0 = never sharp (v3.71), 1 = Auto (default), 2 = always sharp.
+#define DOF_HOLE_W 30000.0f      // the hole quad's view depth: the probe's last slice (kDofProbeW[DOF_PROBE_N - 1])
+#define DOF_HOLES_DEF 1
+enum { DOFH_OFF, DOFH_ON, DOFH_UNPROBED, DOFH_WALL, DOFH_SKY, DOFH_NONE, DOFH_N };
+static const char *const kDofHolesWhy[DOFH_N] = {
+    "blurred (DofHoles=0, v3.71)", "sharp (DofHoles=2)", "sharp (the room was not probed)", "sharp (a closed room)",
+    "blurred (open air)", "none"
+};
+static int DofHolesWhy(const unsigned hist[DOF_PROBE_N + 1], int probed, int mode)
+{
+    if (mode <= 0) return DOFH_OFF;
+    if (mode >= 2) return DOFH_ON;
+    if (!probed || !hist) return DOFH_UNPROBED;
+    if (hist[6] + hist[7] > 0) return DOFH_SKY;
+    return hist[DOF_PROBE_N] > 0 ? DOFH_WALL : DOFH_NONE;  // (no holes: the quad passes nowhere real; drawn all the same)
+}
+static int DofHolesSharp(const unsigned hist[DOF_PROBE_N + 1], int probed, int mode)
+{
+    const int w = DofHolesWhy(hist, probed, mode);
+    return w == DOFH_ON || w == DOFH_UNPROBED || w == DOFH_WALL || w == DOFH_NONE;
+}
+static int DofHolesMode(int v) { return v < 0 ? 0 : v > 2 ? 2 : v; }
 
 // ---------------------------------------------------------------- the page's preview
 // The split view: left of the line the scene as it is, right of it with the chosen depth of field. From a gameplay pause:

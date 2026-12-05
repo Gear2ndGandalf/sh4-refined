@@ -14,6 +14,7 @@
 // ---- the dll's parts custom.inc uses (stubs)
 #define OWN_DIR "SH4Refined"
 static char g_dir[MAX_PATH], g_iniPath[MAX_PATH], g_wartDir[MAX_PATH];
+static HMODULE g_self;  // v3.72 UN372: NULL here: custom.inc takes g_dir (the test root) as the folder
 static int g_iniFallback;
 static DWORD g_wartFrame;
 static char g_logBuf[1 << 16];
@@ -43,6 +44,7 @@ static const char *MwWhat(DWORD site) { (void)site; return "test"; }
 static int g_failAlloc;
 static void *TestRealloc(void *p, size_t n) { return g_failAlloc ? NULL : realloc(p, n); }
 #define CU_REALLOC TestRealloc
+#include "../src/u8path.inc"  // v3.72 UN372
 #include "../src/custom_sim.h"
 #include "../src/custom.inc"
 // v3.70 P2: handshake.inc's hooks are not under test here (test\handshake_test.c: the formats)
@@ -107,6 +109,39 @@ static void Put(const char *rel, const char *text, DWORD extra)  // a file (text
     DWORD w;
     sprintf_s(p, sizeof p, "%s%s", g_root, rel);
     f = CreateFileA(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) {
+        printf("cannot write %s\n", p);
+        return;
+    }
+    WriteFile(f, text, (DWORD)strlen(text), &w, NULL);
+    if (extra) {
+        SetFilePointer(f, (LONG)extra, NULL, FILE_CURRENT);
+        SetEndOfFile(f);
+    }
+    CloseHandle(f);
+}
+
+static void MkU(const char *rel)  // v3.72 UN372: a folder (and its parents) by a UTF-8 relative path
+{
+    WCHAR w[MAX_PATH], *s;
+    char p[MAX_PATH];
+    sprintf_s(p, sizeof p, "%s%s", g_root, rel);
+    if (!U8W(p, w, MAX_PATH)) return;
+    for (s = w + strlen(g_root); *s; ++s)
+        if (*s == L'\\') {
+            *s = 0;
+            CreateDirectoryW(w, NULL);
+            *s = L'\\';
+        }
+    CreateDirectoryW(w, NULL);
+}
+static void PutU(const char *rel, const char *text, DWORD extra)  // a file by a UTF-8 relative path
+{
+    char p[MAX_PATH];
+    HANDLE f;
+    DWORD w;
+    sprintf_s(p, sizeof p, "%s%s", g_root, rel);
+    f = U8CreateFile(p, GENERIC_WRITE, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL);
     if (f == INVALID_HANDLE_VALUE) {
         printf("cannot write %s\n", p);
         return;
@@ -632,6 +667,65 @@ int main(void)
     // nothing was ever written in custom\ by the dll
     Snap(cudir, &sum1, &n1);
     CHECK(sum1 == sum0 && n1 == n0, "custom\\ unchanged by the scans (%d files)", n1);
+
+    // ---- v3.72 UN372: Content Manager's UTF-8 names (a Russian pack, 63 / 64 / 65-byte names, load_order.txt UTF-8 + CRLF, temp names)
+    {
+        WCHAR ru[] = L"\x041f\x0430\x043a \x0440\x0443\x0441\x0441\x043a\x0438\x0439";  // "Pak russkiy" in Cyrillic
+        WCHAR w63[40], w64[40];
+        char a[MAX_PATH], b63[80], b64[80], b65[80], lo[1024], rel[MAX_PATH];
+        int i;
+        for (i = 0; i < 31; ++i) w63[i] = (WCHAR)(0x0430 + i % 26);
+        w63[31] = L'x', w63[32] = 0;                                   // 31 x 2 + 1 = 63 bytes
+        for (i = 0; i < 32; ++i) w64[i] = (WCHAR)(0x0430 + i % 26), w64[32] = 0;  // 32 x 2 = 64 bytes
+        U8FromW(ru, -1, a, sizeof a);
+        U8FromW(w63, -1, b63, sizeof b63);
+        U8FromW(w64, -1, b64, sizeof b64);
+        memset(b65, 'q', 65), b65[65] = 0;
+        CHECK(strlen(b63) == 63 && strlen(b64) == 64, "name sizes %d / %d", (int)strlen(b63), (int)strlen(b64));
+        Mk("cyr");
+        sprintf_s(rel, sizeof rel, "cyr\\%s\\widescreen", a), MkU(rel);
+        sprintf_s(rel, sizeof rel, "cyr\\%s\\fonts", a), MkU(rel);
+        sprintf_s(rel, sizeof rel, "cyr\\%s\\widescreen\\5b12cc95feadefc9 %s.dds", a, a), PutU(rel, "DDS ru", 10);
+        sprintf_s(rel, sizeof rel, "cyr\\%s\\widescreen\\446280f9c1ab8428.dds.cmtmp", a), PutU(rel, "tmp", 0);
+        sprintf_s(rel, sizeof rel, "cyr\\%s\\fonts\\%s.sh4font", a, a), PutU(rel, "f", 0);
+        sprintf_s(rel, sizeof rel, "cyr\\%s\\pack.txt", a), PutU(rel, "name=Pack\nauthor=\xD0\x98\xD0\xB2\xD0\xB0\xD0\xBD\n", 0);
+        sprintf_s(rel, sizeof rel, "cyr\\%s\\widescreen", b63), MkU(rel);
+        sprintf_s(rel, sizeof rel, "cyr\\%s\\widescreen\\446280f9c1ab8428.dds", b63), PutU(rel, "DDS b63", 10);
+        sprintf_s(rel, sizeof rel, "cyr\\%s\\widescreen", b64), MkU(rel);
+        sprintf_s(rel, sizeof rel, "cyr\\%s\\widescreen\\446280f9c1ab8428.dds", b64), PutU(rel, "DDS b64", 10);
+        sprintf_s(rel, sizeof rel, "cyr\\%s\\widescreen", b65), MkU(rel);
+        sprintf_s(rel, sizeof rel, "cyr\\%s\\widescreen\\446280f9c1ab8428.dds", b65), PutU(rel, "DDS b65", 10);
+        MkU("cyr\\_cmtmp_0a1b2c\\widescreen");
+        PutU("cyr\\_cmtmp_0a1b2c\\widescreen\\446280f9c1ab8428.dds", "DDS tmp", 10);
+        sprintf_s(lo, sizeof lo, "%s\r\n-%s\r\n%s\r\n", b64, b63, a);  // UTF-8, no BOM, CRLF
+        PutU("cyr\\load_order.txt", lo, 0);
+        sprintf_s(tmp, sizeof tmp, "[Custom]\nEnabled=1\nFolder=%scyr\n", g_root);
+        Put("SH4Refined\\SH4Refined.ini", tmp, 0);
+        g_logLen = 0, g_logBuf[0] = 0;
+        CuRereadAsk();
+        CuRescanNow();
+        CHECK(g_cuLayerN == 3, "own files + 64-byte pack + Russian pack (63-byte is off, 65-byte not read, _cmtmp_ skipped): %d\n%s", g_cuLayerN, g_logBuf);
+        CHECK(g_cuLayerN == 3 && !strcmp(g_cuLayer[1].name, b64) && !strcmp(g_cuLayer[2].name, a), "load_order.txt (UTF-8, CRLF) names the packs");
+        {   // a loud scan (the start's): the 65-byte folder and the temp names get their lines
+            CuList tl[2];
+            g_logLen = 0, g_logBuf[0] = 0;
+            CuScan(tl, 0);
+            CuListFree(&tl[0]);
+            CuListFree(&tl[1]);
+        }
+        CHECK(Has("longer than 64 bytes") && Has("leftover temp name"), "65-byte folder logged, temp name line:\n%s", g_logBuf);
+        CHECK(!strchr(g_logBuf, '?'), "no '?' in the log");
+        {
+            const CuFile *f = CuCand(CU_KIND_WIDE, SHIRO, 0);
+            HANDLE h = f ? U8CreateFile(f->path, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL) : INVALID_HANDLE_VALUE;
+            CHECK(f && f->layer == 2 && strstr(f->path, a) != NULL, "the picture of the Russian pack with a Russian file name is listed");
+            CHECK(h != INVALID_HANDLE_VALUE, "... and opens by its UTF-8 path (CreateFileW), error %lu", GetLastError());
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        }
+        CHECK(CuLayerOf(CU_KIND_WIDE, BARMEM, 0) == 1 && !CuCand(CU_KIND_WIDE, BARMEM, 1), "barmem: the 64-byte pack only (63 off, 65 / _cmtmp_ not read, .cmtmp file skipped)");
+        CHECK(!strcmp(g_cuLayer[2].info.author, "\xD0\x98\xD0\xB2\xD0\xB0\xD0\xBD"), "pack.txt UTF-8 author kept");
+        CHECK(g_cuFonts == 1 && CuFontPath(2, "x", path, sizeof path, &layer) && layer == 2 && strstr(path, a), "font place in the Russian pack");
+    }
     Wipe(g_root);
     printf("custom_scan_test: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;

@@ -53,9 +53,9 @@ typedef struct { INT Pitch; void *pBits; } FnLocked;
 
 static char g_fnSrc[MAX_PATH];         // v3.70 MERGE (P2 follow-up 4): the full path of the sheet in use (handshake.inc's menu_font_file)
 static char g_fnLastPath[MAX_PATH];    // v3.70 MERGE: the path FnLoadSheet last accepted
-static char g_fnIni[64];               // [Textures] MenuFont as read (v3.44: then as the row last wrote it)
-static char g_fnStem[32];              // the sheet in use ("" = Stock; v3.44: kept only while g_fnState == 1)
-static char g_fnCustom[32];            // v3.44 FN344: the ini's own sheet at start (the row's Custom value), "" = none
+static char g_fnIni[128];               // [Textures] MenuFont as read (v3.44: then as the row last wrote it)
+static char g_fnStem[FN_STEM_MAX];              // the sheet in use ("" = Stock; v3.44: kept only while g_fnState == 1)
+static char g_fnCustom[FN_STEM_MAX];            // v3.44 FN344: the ini's own sheet at start (the row's Custom value), "" = none
 static unsigned char *g_fnFile;        // the .sh4font image (VirtualAlloc)
 static FnSheet g_fnSheet;
 static FnRewrite_t g_fnTramp;
@@ -95,7 +95,7 @@ static int FnLoadSheet(const char *stem, unsigned char **file, FnSheet *sheet)
     int k, layer, found = 0;
     *file = NULL;
     for (k = 0; CuFontPath(k, stem, path, sizeof path, &layer); ++k) {
-        f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        f = U8CreateFile(path, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL);  // v3.72 UN372: UTF-8 path (a Russian pack / font name)
         if (f == INVALID_HANDLE_VALUE) continue;
         ++found;
         LogV("font: the sheet %s", CuRel(path));  // v3.66 PK366: which folder
@@ -281,13 +281,14 @@ static void FnReadIni(void)
     if (g_fnRead) return;
     g_fnRead = 1;
     IniStr("Textures", "MenuFont", g_fnIni, sizeof g_fnIni);
+    U8Normalize(g_fnIni, sizeof g_fnIni);  // v3.72 UN372: the ini is UTF-8 without a BOM (the A read gives its raw bytes): kept as UTF-8, an ACP value turned into UTF-8
     g_fnSel = FnRowOfIni(g_fnIni, g_fnCustom, sizeof g_fnCustom);
     g_fnRowN = g_fnCustom[0] ? FN_ROW_MAX : FN_ROW_N;
 }
 
 static void FontInstall(void)  // DllMain (Init), before the game's code runs
 {
-    char stem[32];
+    char stem[FN_STEM_MAX];
     FnReadIni();
     if (!FnIniName(g_fnIni, stem, sizeof stem)) {
         Log("settings: [Textures] MenuFont %s: the stock font", g_fnIni[0] ? g_fnIni : "Stock");

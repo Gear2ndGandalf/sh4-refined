@@ -186,7 +186,7 @@ static int TpLoadPath(const char *path, LONGLONG cap, int swz, BYTE **out, TpDds
     DWORD got = 0;
     const char *err;
     if (hard) *hard = 0;
-    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    f = U8CreateFile(path, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN);  // v3.72 UN372: a custom path is UTF-8
     if (f == INVALID_HANDLE_VALUE) {
         sprintf_s(why, whyN, "cannot open the file (error %lu)", GetLastError());
         return 0;

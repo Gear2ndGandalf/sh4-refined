@@ -644,6 +644,7 @@ static int SndBgPut(BYTE *p, BYTE b)
     int ok;
     if (*p == b) return 1;
     if (!VirtualProtect(p, 1, PAGE_EXECUTE_READWRITE, &old)) return 0;
+    if (!PatchGate(p, 1)) { VirtualProtect(p, 1, old, &back); return 0; }  // v3.72 FIX (R372-001): Init faulted: no write
     *(volatile BYTE *)p = b;
     ok = VirtualProtect(p, 1, old, &back) != 0;
     FlushInstructionCache(GetCurrentProcess(), p, 1);

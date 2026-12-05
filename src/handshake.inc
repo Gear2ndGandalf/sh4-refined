@@ -97,7 +97,7 @@ static void HsNoteFile(const char *kind, int layer, const char *key, const char 
     WIN32_FILE_ATTRIBUTE_DATA a;
     unsigned long long sz = 0;
     long long mt = 0;
-    if (GetFileAttributesExA(path, GetFileExInfoStandard, &a)) {
+    if (U8GetAttrEx(path, &a)) {  // v3.72 UN372
         sz = ((unsigned long long)a.nFileSizeHigh << 32) | a.nFileSizeLow;
         mt = HsUnixOf(&a.ftLastWriteTime);
     }
@@ -321,7 +321,7 @@ static void HsFontNotes(HsSession *s)
             DWORD got = 0;
             if (r->path[1] == ':' || (r->path[0] == '\\' && r->path[1] == '\\')) strcpy_s(full, sizeof full, r->path);
             else if (!CuJoin(full, sizeof full, g_cuDir, r->path)) full[0] = 0;
-            h = b && full[0] ? CreateFileA(full, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL) : INVALID_HANDLE_VALUE;
+            h = b && full[0] ? U8CreateFile(full, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL) : INVALID_HANDLE_VALUE;  // v3.72 UN372
             if (h == INVALID_HANDLE_VALUE) bad = "could not be read";
             else {
                 if (!ReadFile(h, b, (DWORD)r->size, &got, NULL) || got != (DWORD)r->size) bad = "could not be read";
@@ -412,12 +412,16 @@ static void HsScanDone(void)
     s->wideKeys = s->texKeys = 0;
     for (k = 0; k < 2; ++k) {
         const CuList *l = &g_cuList[k];
-        int count, same, layers;
-        for (i = 0; i < l->n; i = CuRunInfo(l->e, l->n, i, &count, &same, &layers)) {
+        int count, same, layers, next;
+        // v3.72 FIX (HS372, the 0xc0000142 start crash): the run is measured BEFORE the body; the old loop called CuRunInfo only in
+        // its step, so the first run's count was uninitialized and the body read past the list (an access violation in DllMain
+        // as soon as custom\ held one picture or texture; v3.70.0 .. v3.71.0)
+        for (i = 0; i < l->n; i = next) {
             int j;
             // v3.70 MERGE: the winner is the first file the loaders did not refuse (follow-up 1: CuRefuse's mark, kept by HsMarkRefused)
             int win = -1;
             char why[160];
+            next = CuRunInfo(l->e, l->n, i, &count, &same, &layers);
             for (j = i; j < i + count && win < 0; ++j) {
                 const CuFile *f = &l->f[l->e[j].file];
                 if (!HsRefusedWhy(f->path, f->size, HsUnixOf(&f->wt), why, sizeof why)) win = j;
@@ -477,7 +481,7 @@ static void HsScanDone(void)
                 lastLayer = c->layer;
                 mt = 0;
                 sz = 0;
-                if (CuJoin(path, sizeof path, g_cuLayer[c->layer].dir, "cheats\\cheats.ini") && GetFileAttributesExA(path, GetFileExInfoStandard, &a)) {
+                if (CuJoin(path, sizeof path, g_cuLayer[c->layer].dir, "cheats\\cheats.ini") && U8GetAttrEx(path, &a)) {  // v3.72 UN372
                     mt = HsUnixOf(&a.ftLastWriteTime);
                     sz = ((unsigned long long)a.nFileSizeHigh << 32) | a.nFileSizeLow;
                 }

@@ -1332,6 +1332,37 @@ static void TestRows(void)
     CHECK(!strcmp(kDofRowName[0], "Off") && !strcmp(kDofRowName[DOF_ROW_N - 1], kDofStrName[DOFS_N - 1]), "the row words are the strengths' + Off");
 }
 
+// v3.72 DH372: the pixels with no scene depth (DofHolesSharp) and the pause map's focus index (DofBandFocusIdx)
+static void TestHoles(void)
+{
+    static const unsigned wall[DOF_PROBE_N + 1] = { 0, 0, 220, 147, 81, 0, 0, 0, 128 };   // the Wall Boss room (stage B room 7)
+    static const unsigned sky[DOF_PROBE_N + 1] = { 0, 10, 120, 147, 81, 40, 30, 20, 128 };  // an outdoor one (real depth past 7000)
+    static const unsigned sky7[DOF_PROBE_N + 1] = { 0, 10, 120, 147, 81, 40, 0, 1, 50 };    // one sample past 14000 is enough
+    static const unsigned none[DOF_PROBE_N + 1] = { 0, 10, 300, 147, 81, 38, 0, 0, 0 };     // a closed room without holes
+    int m, s, sd, k;
+    CHECK(DOF_HOLE_W == kDofProbeW[DOF_PROBE_N - 1], "the hole quad sits at the probe's last slice");
+    CHECK(DofHolesSharp(wall, 1, 1) && DofHolesWhy(wall, 1, 1) == DOFH_WALL, "the Wall Boss room: sharp (a closed room)");
+    CHECK(!DofHolesSharp(sky, 1, 1) && DofHolesWhy(sky, 1, 1) == DOFH_SKY, "outdoors: blurred (open air)");
+    CHECK(!DofHolesSharp(sky7, 1, 1), "outdoors, code 7 only: blurred");
+    CHECK(DofHolesSharp(none, 1, 1) && DofHolesWhy(none, 1, 1) == DOFH_NONE, "no holes: nothing to change");
+    CHECK(DofHolesSharp(wall, 0, 1) && DofHolesSharp(sky, 0, 1) && DofHolesSharp(NULL, 0, 1) && DofHolesWhy(sky, 0, 1) == DOFH_UNPROBED,
+          "unprobed (probe off / no read back / a bad read): sharp");
+    for (m = 0; m < 2; ++m) {
+        CHECK(!DofHolesSharp(m ? wall : sky, 1, 0) && !DofHolesSharp(wall, 0, 0), "mode 0: never sharp (v3.71)");
+        CHECK(DofHolesSharp(m ? wall : sky, 1, 2) && DofHolesSharp(sky, 0, 2), "mode 2: always sharp");
+    }
+    CHECK(DofHolesMode(-3) == 0 && DofHolesMode(1) == 1 && DofHolesMode(9) == 2 && DOF_HOLES_DEF == 1, "the key's range, Auto by default");
+    for (k = 0; k < DOFH_N; ++k) CHECK(kDofHolesWhy[k] && kDofHolesWhy[k][0], "a text per reason");
+    // the pause's map: a pixel at the focus's index gets code 0 on both sides at every strength (sharp)
+    k = DofBandFocusIdx();
+    CHECK(k > 0 && DofBandAlpha(k) <= 255u, "the focus index fits (%d)", k);
+    for (s = 0; s < DOFS_N; ++s)
+        for (sd = 0; sd < DOF_SIDES; ++sd) {
+            DofPlanT pl;
+            DofPlanCodes(s, &pl);
+            CHECK(DofBandEmulate(&pl.side[sd], sd, DofBandAlpha(k)) == 0, "strength %d side %d: the focus index is sharp", s, sd);
+        }
+}
 int main(void)
 {
     TestParse();
@@ -1359,6 +1390,7 @@ int main(void)
     TestHalf();       // v3.70.1 DF3701
     TestFeather();    // v3.71 DF371
     TestRows();       // v3.71 DF371
+    TestHoles();      // v3.72 DH372
     g_dofDeep = 0;    // v3.70.1 DF3701: the plan, band and close tests again with DofDeepFocus=0 (v3.70's rule)
     TestPlan();
     TestBand();

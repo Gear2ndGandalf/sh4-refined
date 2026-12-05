@@ -60,6 +60,8 @@
     there). They are units like the other top-level files: installed, replaced on an update (the whole img\ folder, so a
     picture the new guide no longer has is removed), recorded in tools.install.csv and removed by -Uninstall. They are
     not in the tool's own install.manifest.csv. A tool kept by the no-downgrade rule keeps its guide too.
+    v3.72 VC++ RUNTIME: when the 32-bit Microsoft Visual C++ 2015-2022 Redistributable (msvcp140.dll / vcruntime140.dll in
+    SysWOW64, or System32 on 32-bit Windows) is missing, the installer WARNS (GOG's d3d8.dll needs it) and goes on.
 
 .PARAMETER ReplaceTools
     Install the package's tools even when the installed one is newer than the package's, or when its version cannot
@@ -108,7 +110,9 @@ param(
     # TEST ONLY (hidden): this run's aside folder is named .sh4r_old_<this> instead of using the process id (collision test).
     [Parameter(DontShow = $true)][string]$TestAsideTag,
     # TEST ONLY (hidden, needs -TestExeMd5): answer "yes" to every question (the tests run without a console).
-    [Parameter(DontShow = $true)][switch]$TestYes
+    [Parameter(DontShow = $true)][switch]$TestYes,
+    # TEST ONLY (hidden): the folder holding msvcp140.dll / vcruntime140.dll for the VC++ runtime warning (a fixture) instead of SysWOW64 / System32.
+    [Parameter(DontShow = $true)][string]$TestSystemDir
 )
 
 Set-StrictMode -Version 2.0
@@ -183,6 +187,22 @@ function Write-Info([string]$Text) { Write-Host $Text }
 function Write-Warn([string]$Text) {
     [void]$script:Warnings.Add($Text)
     Write-Host ('WARNING: ' + $Text) -ForegroundColor Yellow
+}
+
+# v3.72: GOG's d3d8.dll needs the 32-bit "Microsoft Visual C++ 2015-2022 Redistributable (x86)" (also on 64-bit Windows).
+# A missing runtime only WARNS (the install goes on); the 32-bit runtime lives in SysWOW64 on 64-bit Windows, else in System32.
+function Test-VcRuntime {
+    try {
+        $dir = $TestSystemDir
+        if (-not $dir) {
+            $win = $env:WINDIR; if (-not $win) { $win = 'C:\Windows' }
+            $dir = if ([Environment]::Is64BitOperatingSystem) { Join-Path $win 'SysWOW64' } else { Join-Path $win 'System32' }
+        }
+        $miss = @('msvcp140.dll', 'vcruntime140.dll' | Where-Object { -not [System.IO.File]::Exists((Join-Path $dir $_)) })
+        if ($miss.Count) {
+            Write-Warn ('The Microsoft Visual C++ 2015-2022 Redistributable (x86) looks missing ({0} not found in {1}). GOG''s d3d8.dll needs it (the 32-bit one, even on 64-bit Windows); without it the game may not start. Get it from https://aka.ms/vs/17/release/vc_redist.x86.exe . The install goes on.' -f ($miss -join ', '), $dir)
+        }
+    } catch { }
 }
 
 # The md5 of a file as upper-case hex, or '' when it does not exist. (.NET, not Get-FileHash: in Windows
@@ -1864,6 +1884,7 @@ try {
     $script:Game = [System.IO.Path]::GetFullPath((Find-GameDir))
     Assert-GameFolder
     Assert-GameClosed
+    if (-not $Uninstall) { Test-VcRuntime }      # v3.72: warning only
     Assert-Writable                              # a delete-on-close test file; skipped under -WhatIf (nothing created)
     if ($Uninstall) {
         Invoke-Uninstall

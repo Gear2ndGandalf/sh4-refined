@@ -73,6 +73,7 @@ static int InvPoke(DWORD va, const BYTE *b, int len, BYTE *listed)
     BYTE *p = (BYTE *)(ULONG_PTR)va;
     DWORD old;
     if (!VirtualProtect(p, len, PAGE_EXECUTE_READWRITE, &old)) return 0;
+    if (!PatchGate(p, (DWORD)len)) { VirtualProtect(p, len, old, &old); return 0; }  // v3.72 FIX (R372-001): Init faulted: no write
     memcpy(p, b, len);
     VirtualProtect(p, len, old, &old);
     FlushInstructionCache(GetCurrentProcess(), p, len);

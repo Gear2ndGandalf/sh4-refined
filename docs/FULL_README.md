@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.71.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.72.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.71.0 dll except for its time stamps.
+>   v3.72.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1637,6 +1637,53 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
   (kept) and a good one is used or made.
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
+
+## New in v3.72.0
+
+Custom content no longer stops the game from starting (0xc0000142), the Wall Boss fight can no longer be skipped at 60 fps and more, no hard blur line over the Wall Boss room's drapes, a start-up
+that survives its own faults (error 0xc0000142), custom content with non-English names, and three Options fixes. Not yet tested in
+the game.
+
+### Fixes
+- **Your content stopped the game from starting (error 0xc0000142).** In v3.70.0 to v3.71.0 any file in `SH4Refined\custom\`
+  (a picture in `custom\widescreen`, a texture, a pack) made the start-up scan that writes `logs\custom_report.txt` use a loop
+  count before it was set; it read past its list and faulted while Windows was still loading the game, which shows as
+  0xc0000142. Fixed (with a test that runs the real scan on such files). On v3.70 / v3.71, set `[Custom] Enabled=0` or move the
+  files out of `custom\` until you update.
+- **Wall Boss (Building World, second visit): the fight could be skipped.** The room counts frames and, at frame 30, opens the
+  exit when no enemy is in reach. At 60 fps and more frame 30 came during the entrance movie, before the heads count as enemies,
+  so the exit opened at once. Refined now holds that count until the real head is killed; the exit then opens as before. A save
+  made after such a skip (exit open, head alive) is repaired when you enter the room: the exit locks until the fight is won.
+  Hidden `[Gameplay] WallBossGuard` = 1 (0 = off).
+- **Depth of Field: the hard line over the Wall Boss room's drapes.** The wall above the drapes writes no depth, so it was blurred
+  as if it were far away. In a closed room such pixels now stay sharp; rooms with open sky keep their blurred sky. Hidden
+  `[ScreenEffects] DofHoles` = 1 Auto (0 = v3.71.0, 2 = always sharp).
+- **Display > Frame Pacing was always grey.** The row looked at the rate in force, which is 30 in every menu; it now looks at the
+  rate play will run at.
+- **Options tab strip: a tab three places away faded to black.** Every click on another top page now slides like a near one.
+- **Effects previews fade** in and out over 0.25 s instead of popping. Hidden `[ScreenEffects] PreviewFade` = 250 (ms; 0 = pop).
+- **Custom content with Cyrillic or other non-English names** (pack folders, `load_order.txt`, font names, `[Textures] MenuFont`
+  written by Content Manager in UTF-8) is now read correctly on every Windows language. Names of up to 64 bytes; Content Manager's
+  temporary files (`*.cmtmp`, `_cmtmp_*`) are skipped.
+
+| Hidden ini key | Default | What it does |
+|---|---|---|
+| `[Gameplay] WallBossGuard` | 1 | v3.72.0: holds the Wall Boss room's frame count until the real head dies; repairs a skipped fight's save. 0 = off. |
+| `[ScreenEffects] DofHoles` | 1 | v3.72.0: pixels without depth in a closed room stay sharp (1 Auto); 0 = v3.71.0; 2 = always sharp. |
+| `[ScreenEffects] PreviewFade` | 250 | v3.72.0: the Effects preview fade time in ms; 0 = pop. |
+
+### Troubleshooting: the game does not start (error 0xc0000142)
+The game closes at once with "The application was unable to start correctly (0xc0000142)". Try, in this order:
+1. Install the **Microsoft Visual C++ 2015-2022 Redistributable (x86)** (the 32-bit one, even on 64-bit Windows). GOG's `d3d8.dll` needs it.
+2. Start without Refined: rename `winmm.dll` in the game folder (for example to `winmm.dll.off`). If the game starts, Refined is involved; if not, the cause is elsewhere.
+3. Start without dgVoodoo: move `d3d9.dll` and `dgVoodoo.conf` out of the game folder.
+4. Check the install path: a very long path, or one with letters your Windows language cannot show, is a known trouble. Try the game in a short folder such as `C:\Games\SH4`.
+5. If it still fails, send `SH4Refined\winmm_start.txt` (it says how far Refined got: "attach reached", then "init done" or "init faulted ...") and `SH4Refined\SH4Refined.log` if it exists. When the folder is not writable, the same file is `winmm_start.txt` in your temp folder (`%TEMP%`).
+Refined now keeps going (forwarding only, no changes to the game) when its own start-up faults, and the log's first lines say where the marker is, the ANSI code page and whether the path is plain ASCII.
+
+### Live preview diagnostic
+- `Test Live Preview.cmd` reads the overlay keys the game lists in `session.ini` (`[Overlay]`) and stops, saying why, when the probe texture already holds an earlier or deferred preview.
+- The log's start line now says the 1.5 ms is a step target: the first step of a frame always runs, and the measured worst step and the first-step overrun are in the session line.
 
 ## New in v3.71.0
 
