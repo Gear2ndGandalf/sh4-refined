@@ -4,6 +4,17 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.72.1 (not yet tested in game)
+
+A fix for v3.72.0.
+
+- **Depth of field in the Wall Boss room:** parts of the room's walls have no depth; v3.72.0 kept them sharp, which left the hard
+  line inverted over the shoulder and no blur on them from the game's high camera. In a closed room they now take the depth of the
+  room's walls, so they blur like the drapes beside them in every camera (hidden `[ScreenEffects] DofHoles` = 1; 2 = v3.72.0's
+  always sharp, 0 = v3.71.0).
+- **Installer:** the `winmm.dll` of v3.71.0 and v3.72.0 is known as SH4 Refined's own again (the dll is release-only since
+  v3.66, so the known list missed builds made outside the old build folders; an update from them kept it as another mod's file).
+
 ## v3.72.0 (not yet tested in game)
 
 A fix release on v3.71.0.

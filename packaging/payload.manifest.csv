@@ -1,9 +1,9 @@
-# version=3.72.0
+# version=3.72.1
 # SH4 Refined package manifest (assemble365.py). path = where the file goes in the game folder; the file sits in
 # "Game folder files\<path>" or, for the root renderer files, "Optional - Renderer (dgVoodoo2)\<path>".
 # role: core / widescreen / renderer (the installer leaves renderer out with -NoRenderer).
 path,md5,size,role
-winmm.dll,2D3DC44B7C227CE8FB86907567223C78,3186176,core
+winmm.dll,4DF1EA9333BB9DBD09CDD53F1C2B4362,3187200,core
 SH4Refined\fonts\CormorantGaramond.OFL.txt,6085761D4B4B031541E48038B5701C6F,4387,core
 SH4Refined\fonts\CormorantGaramond.sh4font,128642C3BBD46C50F320384B32F30964,3168800,core
 SH4Refined\fonts\CrimsonText.OFL.txt,F93D0743509FBFCD16E258691F450A1B,4393,core

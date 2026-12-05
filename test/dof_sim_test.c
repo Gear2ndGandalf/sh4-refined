@@ -1363,6 +1363,60 @@ static void TestHoles(void)
             CHECK(DofBandEmulate(&pl.side[sd], sd, DofBandAlpha(k)) == 0, "strength %d side %d: the focus index is sharp", s, sd);
         }
 }
+// v3.72.1 DH3721: the holes of a closed room take the walls' depth (DofHoleWallW), live (DofHoleCode) and in the pause's map
+// (DofBandHoleAlpha) alike
+static void TestHoleWall(void)
+{
+    // the tester's v3.72.0 probe of the Wall Boss room (over the shoulder, focus 391): codes 0 109 109 255 40 0 0 0 63
+    static const unsigned wb[DOF_PROBE_N + 1] = { 0, 109, 109, 255, 40, 0, 0, 0, 63 };
+    static const unsigned stray[DOF_PROBE_N + 1] = { 0, 109, 109, 255, 40, 1, 0, 0, 63 };  // one stray sample in code 5
+    static const unsigned near0[DOF_PROBE_N + 1] = { 500, 0, 0, 0, 0, 0, 0, 0, 20 };       // nothing real beyond 150
+    static const unsigned only5[DOF_PROBE_N + 1] = { 0, 0, 0, 0, 0, 3, 0, 0, 20 };         // few samples, all in code 5
+    static const float kFoc[] = { 250.0f, 391.0f, 800.0f, 1643.0f, 2139.0f, 4000.0f };
+    const float p22 = P22(), p32 = P32(), mid4 = sqrtf(1800.0f * 3500.0f);
+    int s, f, j, bad = 0, sharpIn = 0;
+    // the game's depth runs backwards (z = P22 + P32 / w, P22 < 0: near 1, far towards 0; KB 147), so a pixel with no scene depth
+    // is behind every slice at the low end and a far-side quad (ZFUNC GREATER: the quad's z > the stored z) reaches it: the hole
+    // quad at DOF_HOLE_W passes exactly the holes and real depth beyond DOF_HOLE_W (v3.72.0's QA showed it changing them)
+    CHECK(DofDepthAt(DOF_HOLE_W, p22, p32) < DofDepthAt(150.0f, p22, p32) && DofDepthAt(DOF_HOLE_W, p22, p32) > 0.0f &&
+          DofDepthAt(DOF_HOLE_W, p22, p32) < 1.0f, "the hole quad's z is inside (0, 1) and below every nearer slice's (reversed depth)");
+    CHECK(DofHolesWhy(wb, 1, 1) == DOFH_WALL, "the tester's probe: a closed room");
+    CHECK(fabsf(DofHoleWallW(wb, 391.0f, 391.0f) - mid4) < 1.0f, "at the probe's focus: code 4's middle (%.0f)", DofHoleWallW(wb, 391.0f, 391.0f));
+    CHECK(fabsf(DofHoleWallW(wb, 391.0f, 2139.0f) - (mid4 + 1748.0f)) < 1.0f, "the game's camera (focus 2139): moved out by 1748");
+    CHECK(fabsf(DofHoleWallW(wb, 391.0f, 250.0f) - (mid4 - 141.0f)) < 1.0f, "her close to the camera (focus 250): moved in");
+    CHECK(fabsf(DofHoleWallW(stray, 391.0f, 391.0f) - mid4) < 1.0f, "a stray sample under 2 %% does not move the walls");
+    CHECK(fabsf(DofHoleWallW(only5, 0.0f, 391.0f) - sqrtf(3500.0f * 7000.0f)) < 1.0f, "few samples: the farthest one with any");
+    CHECK(DofHoleWallW(near0, 391.0f, 391.0f) == 0.0f && DofHoleWallW(NULL, 391.0f, 391.0f) == 0.0f, "no estimate: 0 (sharp)");
+    CHECK(DofHoleWallW(wb, 5000.0f, 100.0f) == 900.0f, "clamped below at half the band's near slice");
+    CHECK(DofHoleWallW(wb, 1.0f, 1.0e6f) == 0.9f * DOF_HOLE_W, "clamped below the hole quad");
+    CHECK(DofHoleCode(NULL, 2000.0f) == 0, "no side: 0");
+    for (s = 0; s < DOFS_N; ++s)
+        for (f = 0; f < (int)(sizeof kFoc / sizeof kFoc[0]); ++f) {
+            DofPlanT pl;
+            const float F = kFoc[f];
+            const DofSideT *fs = &pl.side[DOF_FAR];
+            if (!DofMakePlan(F, p22, p32, s, &pl)) continue;
+            if (DofHoleCode(fs, 0.0f) != 0 || DofHoleCode(fs, 0.5f * F) != 0) ++bad;  // no estimate / a wall nearer than her: sharp
+            if (DofBandHoleAlpha(F, 0.0f) != DofBandAlpha(DofBandFocusIdx()) || DofBandHoleAlpha(F, 0.5f * F) != DofBandAlpha(DofBandFocusIdx())) ++bad;
+            for (j = 0; j < fs->n; ++j) {  // a wall half-way between two of the far side's slices (and past the last one)
+                const float wl = j + 1 < fs->n ? sqrtf(fs->s[j].w * fs->s[j + 1].w) : fs->s[j].w * 1.5f;
+                const int live = DofHoleCode(fs, wl), map = DofBandEmulate(fs, DOF_FAR, DofBandHoleAlpha(F, wl));
+                if (live != fs->s[j].code || map != live) {
+                    if (++bad < 6) printf("  F %.0f %s slice %d (w %.0f): wall %.0f live %d map %d (want %d)\n", F, kDofStrName[s], j,
+                                          fs->s[j].w, wl, live, map, fs->s[j].code);
+                }
+            }
+            if (DofHoleCode(fs, DofHoleWallW(wb, 391.0f, F)) == 0) ++sharpIn;
+        }
+    for (f = 0; f < (int)(sizeof kFoc / sizeof kFoc[0]); ++f) {  // (information) High: the Wall Boss walls' code per focus
+        DofPlanT pl;
+        if (!DofMakePlan(kFoc[f], p22, p32, DOFS_HIGH, &pl)) continue;
+        printf("  Wall Boss holes (High, focus %.0f): walls at %.0f -> far code %d of %d slices\n", kFoc[f], DofHoleWallW(wb, 391.0f, kFoc[f]),
+               DofHoleCode(&pl.side[DOF_FAR], DofHoleWallW(wb, 391.0f, kFoc[f])), pl.side[DOF_FAR].n);
+    }
+    CHECK(!bad, "live and map give a wall the far side's code of its depth (%d wrong)", bad);
+    CHECK(sharpIn < DOFS_N * (int)(sizeof kFoc / sizeof kFoc[0]), "the Wall Boss walls are not sharp at every focus (%d sharp)", sharpIn);
+}
 int main(void)
 {
     TestParse();
@@ -1391,6 +1445,7 @@ int main(void)
     TestFeather();    // v3.71 DF371
     TestRows();       // v3.71 DF371
     TestHoles();      // v3.72 DH372
+    TestHoleWall();   // v3.72.1 DH3721
     g_dofDeep = 0;    // v3.70.1 DF3701: the plan, band and close tests again with DofDeepFocus=0 (v3.70's rule)
     TestPlan();
     TestBand();

@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.72.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.72.1). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.72.0 dll except for its time stamps.
+>   v3.72.1 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1638,6 +1638,18 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## New in v3.72.1
+
+A fix for v3.72.0's depth of field in the Wall Boss room. Not yet tested in the game.
+
+- **Depth of field in the Wall Boss room (Building World, second visit).** Parts of that room's walls are drawn without depth.
+  v3.71.0 blurred them as far as possible, v3.72.0 kept them sharp; both left a hard line in some camera: over the shoulder the
+  real drapes round them are far and blurred (v3.72.0's sharp walls stood out), from the game's high camera the walls stayed sharp
+  among blurred drapes. In a closed room these pixels now take the depth of the room's walls (the farthest real depth the room's
+  probe measured, moved with the camera's distance to the player), so they blur like the drapes beside them in every camera. The
+  log's room line says `no-depth pixels N %: as the room's walls (a closed room; v3.72.1), depth D at focus F`.
+  `[ScreenEffects] DofHoles` = 1 Auto (0 = v3.71.0's strongest blur, 2 = always sharp as v3.72.0).
+
 ## New in v3.72.0
 
 Custom content no longer stops the game from starting (0xc0000142), the Wall Boss fight can no longer be skipped at 60 fps and more, no hard blur line over the Wall Boss room's drapes, a start-up
@@ -1669,7 +1681,7 @@ the game.
 | Hidden ini key | Default | What it does |
 |---|---|---|
 | `[Gameplay] WallBossGuard` | 1 | v3.72.0: holds the Wall Boss room's frame count until the real head dies; repairs a skipped fight's save. 0 = off. |
-| `[ScreenEffects] DofHoles` | 1 | v3.72.0: pixels without depth in a closed room stay sharp (1 Auto); 0 = v3.71.0; 2 = always sharp. |
+| `[ScreenEffects] DofHoles` | 1 | v3.72.1: pixels without depth in a closed room take the walls' depth (1 Auto); 0 = v3.71.0 (strongest blur); 2 = always sharp (v3.72.0). |
 | `[ScreenEffects] PreviewFade` | 250 | v3.72.0: the Effects preview fade time in ms; 0 = pop. |
 
 ### Troubleshooting: the game does not start (error 0xc0000142)

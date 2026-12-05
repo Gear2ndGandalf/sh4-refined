@@ -926,12 +926,13 @@ static int DofProbeVerdict(const DofProbeIn *in, float F, float *share)
 // from the probe's histogram: holes and no real depth beyond 7000 (codes 6 and 7 empty) = a closed room: the holes are
 // walls: sharp (dof.inc DofMark's last quad gives them code 0). Real depth beyond 7000 = open air: the holes are sky:
 // blurred as v3.71. Unprobed (probe off / no read back / a bad read): sharp. mode = hidden [ScreenEffects] DofHoles:
-// 0 = never sharp (v3.71), 1 = Auto (default), 2 = always sharp.
+// 0 = never sharp (v3.71), 1 = Auto (default), 2 = always sharp. v3.72.1 DH3721: in a closed room Auto gives the holes the walls' depth (DofHoleWallW below),
+// no longer code 0.
 #define DOF_HOLE_W 30000.0f      // the hole quad's view depth: the probe's last slice (kDofProbeW[DOF_PROBE_N - 1])
 #define DOF_HOLES_DEF 1
 enum { DOFH_OFF, DOFH_ON, DOFH_UNPROBED, DOFH_WALL, DOFH_SKY, DOFH_NONE, DOFH_N };
 static const char *const kDofHolesWhy[DOFH_N] = {
-    "blurred (DofHoles=0, v3.71)", "sharp (DofHoles=2)", "sharp (the room was not probed)", "sharp (a closed room)",
+    "blurred (DofHoles=0, v3.71)", "sharp (DofHoles=2)", "sharp (the room was not probed)", "as the room's walls (a closed room; v3.72.1)",
     "blurred (open air)", "none"
 };
 static int DofHolesWhy(const unsigned hist[DOF_PROBE_N + 1], int probed, int mode)
@@ -948,6 +949,56 @@ static int DofHolesSharp(const unsigned hist[DOF_PROBE_N + 1], int probed, int m
     return w == DOFH_ON || w == DOFH_UNPROBED || w == DOFH_WALL || w == DOFH_NONE;
 }
 static int DofHolesMode(int v) { return v < 0 ? 0 : v > 2 ? 2 : v; }
+// v3.72.1 DH3721 (the tester's over-the-shoulder and game-camera shots of the Wall Boss room): v3.72.0 gave the holes of a
+// closed room code 0 (sharp). Seen over the shoulder the real drapes round them are far and blurred, so the hard line came back
+// inverted; from the game's high camera the holes stayed sharp among blurred drapes ("no depth of field in parts of the room").
+// The holes are walls, so in Auto (DOFH_WALL) they now take the depth of the room's walls: the probe's farthest real band (the
+// farthest code 1..7 holding at least DOF_HOLE_SHARE % of the real samples; else the farthest one with any), at the geometric
+// middle of its two slices, moved by the change of the focus since the probe (Fp, the focus then; F, now: the camera's distance
+// to the player, over the shoulder or the game's camera). Clamped to [half the band's near slice, 0.9 x DOF_HOLE_W].
+// 0 = no estimate (no real sample beyond 150 view units): the holes stay sharp, as v3.72.0.
+#define DOF_HOLE_SHARE 2u  // %
+static float DofHoleWallW(const unsigned hist[DOF_PROBE_N + 1], float Fp, float F)
+{
+    unsigned real = 0;
+    int c, cmax = 0, cany = 0;
+    float lo, hi, w;
+    if (!hist) return 0.0f;
+    for (c = 0; c < DOF_PROBE_N; ++c) real += hist[c];
+    for (c = 1; c < DOF_PROBE_N; ++c) {
+        if (!hist[c]) continue;
+        cany = c;
+        if (hist[c] * 100u >= real * DOF_HOLE_SHARE) cmax = c;
+    }
+    if (!cmax) cmax = cany;
+    if (!cmax) return 0.0f;
+    lo = kDofProbeW[cmax - 1], hi = kDofProbeW[cmax];
+    w = sqrtf(lo * hi);
+    if (Fp > 0.0f && F > 0.0f) w += F - Fp;
+    if (w < 0.5f * lo) w = 0.5f * lo;
+    if (w > 0.9f * DOF_HOLE_W) w = 0.9f * DOF_HOLE_W;
+    return w;
+}
+// v3.72.1 DH3721: the far side's code for a pixel at view depth wallW (the last slice, from the focus outwards, it lies behind;
+// 0 = in the sharp band or no estimate): DofMark's hole quad writes it
+static int DofHoleCode(const DofSideT *fs, float wallW)  // (fs: "far" is a windows.h macro)
+{
+    int i, c = 0;
+    if (!fs || !(wallW > 0.0f)) return 0;
+    for (i = 0; i < fs->n; ++i)
+        if (fs->s[i].w < wallW) c = fs->s[i].code;
+    return c;
+}
+// v3.72.1 DH3721: the pause map's alpha for the holes: the band grid's slices a pixel at wallW lies behind, never fewer than the
+// focus's index (a wall nearer than the focus is sharp, never the near side's blur); wallW 0 = the focus's index (sharp)
+static unsigned DofBandHoleAlpha(float F, float wallW)
+{
+    int b[DOF_BAND_MAX], n = DofBandGrid(b), u, k = DofBandFocusIdx();
+    if (wallW > 0.0f && F > 0.0f)
+        for (u = 0; u < n; ++u)
+            if (u + 1 > k && DofGridW(F, b[u]) < wallW) k = u + 1;
+    return DofBandAlpha(k);
+}
 
 // ---------------------------------------------------------------- the page's preview
 // The split view: left of the line the scene as it is, right of it with the chosen depth of field. From a gameplay pause:
