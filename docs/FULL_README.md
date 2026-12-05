@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.72.1). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.72.2). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.72.1 dll except for its time stamps.
+>   v3.72.2 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1637,6 +1637,33 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
   (kept) and a good one is used or made.
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
+
+## New in v3.72.2
+
+The Wall Boss room's walls get their own depth for the depth of field. Not yet tested in the game.
+
+- **Depth of field in the Wall Boss room (Building World, second visit).** The walls above the drapes still stayed sharp beside
+  blurred drapes in v3.72.1: the game draws them without depth, and v3.72.1 gave all such pixels one depth for the whole room,
+  which cannot stand for walls from near to far. Refined now keeps the room's no-depth part of the scene as the game draws it and
+  draws it once more, depth only, before the depth of field marks the picture, so every wall pixel gets its own depth and blurs
+  as far as it really is. Only pixels that had no depth at all get one (glass or gauze in front of real geometry does not), the
+  game's picture is not changed, and rooms with open sky are left alone. A fault turns this off for the session (one log line)
+  and v3.72.1's room depth carries on. The log says `the walls' depth fill draws` once per room (and, with verbose logging,
+  `no-depth pixels N % -> M % with the walls' own depth`).
+- **A room is "open air" only with real distance in view.** Since v3.71 one single sample beyond 7000 units in the room's entry
+  check (576 samples) made a room "open air", and its no-depth pixels then took the strongest blur: the hard line at the top of
+  the Wall Boss room's drapes, which came and went with the view the room was entered with. A room now counts as open air only
+  when at least 2 % of the samples lie that far. In the logs kept from earlier versions (520 entry checks, 80 rooms) this changes
+  63 checks: 40 had no pixel without depth (nothing to see), 23 are closed rooms that now get their walls' depth (the Wall Boss
+  room among them); the two rooms with real distance stay open air.
+- The fill also runs in a closed room whose entry view showed no pixel without depth, so walls that come into view at the next
+  turn are covered too.
+
+| Hidden ini key | Default | What it does |
+|---|---|---|
+| `[ScreenEffects] DofHoleFill` | 1 | v3.72.2: the walls' own depth. 1 = Auto (closed rooms); 2 = every probed room with pixels without depth; 0 = off (v3.72.1; the exe is not patched: needs a restart to turn on again). |
+| `[ScreenEffects] DofHoleFillRef` | 64 | v3.72.2: 1 .. 255, the alpha a texel needs to give its depth (higher = soft edges left out). Read again at every Options exit. |
+| `[ScreenEffects] DofView` | 0 | v3.72.2, a test aid: 1 = the depth of field's steps as colours over the picture (far blue -> red, near green); 2 = the pixels without depth in magenta, those the walls' depth reached in cyan (the blur is not drawn). One log line a second while on. Read again at every Options exit. |
 
 ## New in v3.72.1
 
@@ -4621,6 +4648,9 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[ScreenEffects] DofStrengthV` | (written by the mod) | v3.59.0 marker: 359. 345 (v3.45 .. v3.58): the value is kept, noted once in the log, and the marker raised to 359. Below 345: the legacy rule. |
 | `[ScreenEffects] DofSpirit` | (absent) 0 | v3.59.0, hidden: 1 = v3.58's order: the blur is drawn under Spirit Vision too (its world built from the blurred frame). 0 = no Depth of Field in a frame Spirit Vision draws. |
 | `[ScreenEffects] DofFeather` | (absent) 4 | v3.71.0, hidden: sub-steps a slice in the depth fade (a 4 x 4 dither over each step's depth gap); 1 = v3.70.1's hard steps; 2 .. 8; the GPU ladder's half-step levels draw 2. |
+| `[ScreenEffects] DofHoleFill` | (absent) 1 | v3.72.2, hidden: the walls' own depth (the no-depth list of the room drawn again depth-only before the marking, exe site 0x422CF0, byte-checked); 1 = Auto (closed rooms), 2 = every probed room with holes, 0 = off (v3.72.1, not patched). |
+| `[ScreenEffects] DofHoleFillRef` | (absent) 64 | v3.72.2, hidden: 1 .. 255, the redraw's alpha test (GREATEREQUAL). |
+| `[ScreenEffects] DofView` | (absent) 0 | v3.72.2, hidden test aid: 1 = the stencil codes as colours, 2 = the no-depth masks before / after the fill (no blur); a log line a second. |
 | `[ScreenEffects] Bloom` | Off | Options: Effects > Bloom. v3.43.0: Off / Low / High; v3.44.0: + Very High. v3.52.0: Off / Low / Medium / High / Ultra (also 0 - 4), recalibrated; a v3.43 - v3.51 value is migrated once (Low -> Low, High -> Medium, Very High -> High; hidden marker `BloomV=352`, written by Refined). |
 | `[ScreenEffects] LensBase` | (absent) 70 | v3.52.0, hidden: the Otherworld Lens' strength in percent while a haunting is registered in the room (10 - 100; v3.51 used 40). Full strength halfway into an aura either way. |
 | `[Textures] MenuFont` | Stock (EBGaramond for a new install, v3.66.0; an ini that lacks the key keeps Stock) | Options: Interface > Menu Font. v3.43.0: Stock / EBGaramond / CormorantGaramond / CrimsonText (the sheets in `SH4Refined\fonts\`, OFL; the game folder's `fonts\` is still read when a sheet is missing there); v3.44.0: also the Menu Font row on Option 1 (live switch). |

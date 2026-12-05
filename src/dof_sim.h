@@ -935,12 +935,21 @@ static const char *const kDofHolesWhy[DOFH_N] = {
     "blurred (DofHoles=0, v3.71)", "sharp (DofHoles=2)", "sharp (the room was not probed)", "as the room's walls (a closed room; v3.72.1)",
     "blurred (open air)", "none"
 };
+#define DOF_SKY_SHARE 2u  // % of all samples (v3.72.2 DH3722)
 static int DofHolesWhy(const unsigned hist[DOF_PROBE_N + 1], int probed, int mode)
 {
     if (mode <= 0) return DOFH_OFF;
     if (mode >= 2) return DOFH_ON;
     if (!probed || !hist) return DOFH_UNPROBED;
-    if (hist[6] + hist[7] > 0) return DOFH_SKY;
+    // v3.72.2 DH3722: open air needs real depth beyond 7000 in DOF_SKY_SHARE % of the samples. v3.72.0's "any sample" called
+    // the Wall Boss room open air on one live entry (codes 17 31 122 145 84 2 1 1 173: 2 of 576 in codes 6 / 7, the multisampled
+    // edge between a wall and a no-depth pixel resolving to a code in between), so the holes fell back to v3.71's strongest blur
+    {
+        unsigned n = 0;
+        int c;
+        for (c = 0; c <= DOF_PROBE_N; ++c) n += hist[c];
+        if (hist[6] + hist[7] > 0 && (hist[6] + hist[7]) * 100u >= n * DOF_SKY_SHARE) return DOFH_SKY;
+    }
     return hist[DOF_PROBE_N] > 0 ? DOFH_WALL : DOFH_NONE;  // (no holes: the quad passes nowhere real; drawn all the same)
 }
 static int DofHolesSharp(const unsigned hist[DOF_PROBE_N + 1], int probed, int mode)
@@ -998,6 +1007,67 @@ static unsigned DofBandHoleAlpha(float F, float wallW)
         for (u = 0; u < n; ++u)
             if (u + 1 > k && DofGridW(F, b[u]) < wallW) k = u + 1;
     return DofBandAlpha(k);
+}
+
+// v3.72.2 DH3722 (the QA of v3.72.1: the Wall Boss room's walls above the drapes still sharp beside blurred drapes; one scalar
+// cannot stand for walls from 300 to 2700 units): the walls get their own depth. The room / extra models' list 1 (drawn by the
+// game with ZWRITEENABLE 0) is captured at 0x422CF0 and drawn again depth-only at 0x4EFBCA, before the marking, only over the
+// pixels that have no scene depth (dof.inc DofHfRun). These are its pure rules.
+// The fill runs when: [ScreenEffects] DofHoleFill is 1 (Auto: the room's rule is "a closed room", DOFH_WALL) or 2 (every probed
+// room with holes); the site is in; no fault this session; the room's FIRST probe is done (it must see the room unfilled);
+// depth of field draws this frame; and the capture is from this frame and this room (fresh).
+#define DOF_HF_DEF 1         // hidden [ScreenEffects] DofHoleFill: 0 off (v3.72.1), 1 Auto, 2 every probed room with holes
+#define DOF_HF_REF_DEF 64    // hidden [ScreenEffects] DofHoleFillRef: the redraw's alpha test (GREATEREQUAL), 1 .. 255
+enum { DOFHF_FILL, DOFHF_OFF, DOFHF_NOSITE, DOFHF_FAULT, DOFHF_UNPROBED, DOFHF_RULE, DOFHF_NOHOLES, DOFHF_NODRAW, DOFHF_STALE, DOFHF_N };
+static const char *const kDofHfWhy[DOFHF_N] = {
+    "on", "off (DofHoleFill=0)", "off (the site 00422CF0 is not ours)", "off (it faulted this session)",
+    "off (the room's first probe is not done)", "off (not a closed room)", "off (the room has no holes)",
+    "off (depth of field does not draw this frame)", "off (no capture from this frame and room)"
+};
+static int DofHoleFillMode(int v) { return v < 0 ? 0 : v > 2 ? 2 : v; }
+static int DofHoleFillRef(int v) { return v < 1 ? 1 : v > 255 ? 255 : v; }
+// holesWhy = DofHolesWhy of the room's first probe; holes = its no-depth samples (hist[DOF_PROBE_N])
+static int DofHoleFillWhy(int mode, int site, int faulted, int probed, int holesWhy, unsigned holes, int willDraw, int fresh)
+{
+    if (mode <= 0) return DOFHF_OFF;
+    if (!site) return DOFHF_NOSITE;
+    if (faulted) return DOFHF_FAULT;
+    if (!probed) return DOFHF_UNPROBED;  // (the first probe must see the room unfilled)
+    // (a closed room whose entry view showed no hole is filled too: its no-depth walls can come into view at the next turn; the
+    // first live runs entered the Wall Boss room with 7 % .. 35 % of the view without depth, so 0 % is one camera angle away)
+    if (mode == 1 && holesWhy != DOFH_WALL && holesWhy != DOFH_NONE) return DOFHF_RULE;
+    if (mode >= 2 && !holes) return DOFHF_NOHOLES;
+    if (!willDraw) return DOFHF_NODRAW;
+    if (!fresh) return DOFHF_STALE;
+    return DOFHF_FILL;
+}
+// a capture is fresh when it was taken after the last frame hook (the same sequence number: the hook and a device reset step
+// it), in this room, of a list that has parts. An in-between picture without the room's draw, a room change or a reset = stale.
+static int DofHfFresh(long capSeq, long nowSeq, unsigned long capRoom, unsigned long room, const void *first)
+{
+    return first != 0 && capSeq == nowSeq && capRoom == room;
+}
+// the stencil markers of the fill pass, in depth of field's own bits (DOF_STENCIL_MASK; cleared before the marking, which
+// starts from zero): M1 = no scene depth before the fill; the check after it inverts our bits where the fill wrote depth
+// (STENCILZFAIL INVERT), so M2 = M1 ^ 0xF
+#define DOF_HF_M1 0x1u
+#define DOF_HF_M2 (DOF_HF_M1 ^ 0xFu)
+// hidden [ScreenEffects] DofView (a test aid, off by default): 1 = each stencil code after the marking as a flat colour, 2 =
+// the no-depth pixels before the fill (magenta where they stay without depth, cyan where the fill wrote depth)
+static int DofViewMode(int v) { return v < 0 ? 0 : v > 2 ? 2 : v; }
+#define DOF_VIEW_A 0xA0000000u        // the tints' alpha (blended over the scene)
+#define DOF_VIEW_HOLE 0xA0FF00FFu     // DofView 2: no depth, before and after the fill
+#define DOF_VIEW_FILLED 0xA000FFFFu   // DofView 2: no depth before the fill, written by it
+// DofView 1: code 0 untinted (0); far codes blue (the weakest) -> red (the strongest, maxCode); near codes green, brighter
+// the stronger
+static unsigned long DofViewColor(int side, int code, int maxCode)
+{
+    unsigned t;
+    if (code <= 0) return 0;
+    if (maxCode < code) maxCode = code;
+    t = (unsigned)(255 * code / maxCode);
+    if (side == DOF_NEAR) return DOF_VIEW_A | (64u + t * 191u / 255u) << 8;
+    return DOF_VIEW_A | t << 16 | (255u - t);
 }
 
 // ---------------------------------------------------------------- the page's preview

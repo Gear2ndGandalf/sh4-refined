@@ -4,7 +4,22 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
-## v3.72.1 (not yet tested in game)
+## v3.72.2 (not yet tested in game)
+
+A second fix for the Wall Boss room's depth of field.
+
+- **Depth of field in the Wall Boss room:** the walls above the drapes kept a hard blur line in v3.72.1. The game draws those
+  walls without depth, and one depth for the whole room cannot stand for walls from near to far. Refined now draws the room's
+  no-depth part of the scene once more, depth only, before the depth of field marks the picture, so every wall pixel gets its own
+  depth and blurs as far as it really is. The game's picture is not changed; a fault turns this off for the session and v3.72.1's
+  room depth carries on (hidden `[ScreenEffects] DofHoleFill` = 1; 0 = off, as v3.72.1; 2 = every room with pixels without
+  depth).
+- **A room is "open air" only with real distance in view:** since v3.71.0 one single far sample in the room's entry check made a
+  room "open air", and its no-depth pixels then took the strongest blur: the hard line, which came and went with the view the
+  room was entered with. A room now counts as open air only when at least 2 % of the samples lie that far.
+- **Test aid:** hidden `[ScreenEffects] DofView` = 1 shows the blur steps as colours, 2 the pixels without depth.
+
+## v3.72.1 (play-tested: the Wall Boss room's hard line stayed; fixed in v3.72.2)
 
 A fix for v3.72.0.
 

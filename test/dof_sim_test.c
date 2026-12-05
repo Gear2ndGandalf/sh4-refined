@@ -1337,13 +1337,19 @@ static void TestHoles(void)
 {
     static const unsigned wall[DOF_PROBE_N + 1] = { 0, 0, 220, 147, 81, 0, 0, 0, 128 };   // the Wall Boss room (stage B room 7)
     static const unsigned sky[DOF_PROBE_N + 1] = { 0, 10, 120, 147, 81, 40, 30, 20, 128 };  // an outdoor one (real depth past 7000)
-    static const unsigned sky7[DOF_PROBE_N + 1] = { 0, 10, 120, 147, 81, 40, 0, 1, 50 };    // one sample past 14000 is enough
+    static const unsigned sky7[DOF_PROBE_N + 1] = { 0, 10, 120, 147, 81, 40, 0, 1, 50 };    // v3.72.2: one stray sample past 14000 is an edge, not open air
     static const unsigned none[DOF_PROBE_N + 1] = { 0, 10, 300, 147, 81, 38, 0, 0, 0 };     // a closed room without holes
     int m, s, sd, k;
     CHECK(DOF_HOLE_W == kDofProbeW[DOF_PROBE_N - 1], "the hole quad sits at the probe's last slice");
     CHECK(DofHolesSharp(wall, 1, 1) && DofHolesWhy(wall, 1, 1) == DOFH_WALL, "the Wall Boss room: sharp (a closed room)");
     CHECK(!DofHolesSharp(sky, 1, 1) && DofHolesWhy(sky, 1, 1) == DOFH_SKY, "outdoors: blurred (open air)");
-    CHECK(!DofHolesSharp(sky7, 1, 1), "outdoors, code 7 only: blurred");
+    CHECK(DofHolesWhy(sky7, 1, 1) == DOFH_WALL, "one stray sample past 14000: still a closed room (v3.72.2)");
+    {   // v3.72.2 DH3722: the live entry probe that v3.72.1's rule called open air (2 of 576 samples in codes 6 / 7)
+        static const unsigned live[DOF_PROBE_N + 1] = { 17, 31, 122, 145, 84, 2, 1, 1, 173 };
+        static const unsigned sky2[DOF_PROBE_N + 1] = { 0, 10, 120, 147, 81, 40, 6, 6, 166 };  // 12 of 576 = 2 %: open air
+        CHECK(DofHolesWhy(live, 1, 1) == DOFH_WALL, "the Wall Boss room with stray far samples: a closed room");
+        CHECK(DofHolesWhy(sky2, 1, 1) == DOFH_SKY, "2 %% of the samples beyond 7000: open air");
+    }
     CHECK(DofHolesSharp(none, 1, 1) && DofHolesWhy(none, 1, 1) == DOFH_NONE, "no holes: nothing to change");
     CHECK(DofHolesSharp(wall, 0, 1) && DofHolesSharp(sky, 0, 1) && DofHolesSharp(NULL, 0, 1) && DofHolesWhy(sky, 0, 1) == DOFH_UNPROBED,
           "unprobed (probe off / no read back / a bad read): sharp");
@@ -1417,6 +1423,63 @@ static void TestHoleWall(void)
     CHECK(!bad, "live and map give a wall the far side's code of its depth (%d wrong)", bad);
     CHECK(sharpIn < DOFS_N * (int)(sizeof kFoc / sizeof kFoc[0]), "the Wall Boss walls are not sharp at every focus (%d sharp)", sharpIn);
 }
+// v3.72.2 DH3722: when the walls' depth fill runs (DofHoleFillWhy, DofHfFresh), the ini clamps and DofView's colours
+static void TestHoleFill(void)
+{
+    static const unsigned wb[DOF_PROBE_N + 1] = { 0, 109, 109, 255, 40, 0, 0, 0, 63 };   // the Wall Boss room: a closed room
+    static const unsigned sky[DOF_PROBE_N + 1] = { 0, 109, 109, 255, 40, 0, 29, 0, 63 }; // real depth beyond 7000 in over 2 % of the samples: open air
+    static const unsigned none[DOF_PROBE_N + 1] = { 0, 109, 109, 255, 40, 0, 0, 0, 0 };  // no holes
+    const int wWall = DofHolesWhy(wb, 1, 1), wSky = DofHolesWhy(sky, 1, 1), wNone = DofHolesWhy(none, 1, 1);
+    int m, c, prevR = -1, prevB = 256, prevG = -1;
+    CHECK(wWall == DOFH_WALL && wSky == DOFH_SKY && wNone == DOFH_NONE, "the holes' rules: %d %d %d", wWall, wSky, wNone);
+    // the ini
+    CHECK(DofHoleFillMode(-1) == 0 && DofHoleFillMode(0) == 0 && DofHoleFillMode(1) == 1 && DofHoleFillMode(2) == 2 &&
+          DofHoleFillMode(9) == 2, "DofHoleFill clamps to 0 .. 2");
+    CHECK(DofHoleFillRef(0) == 1 && DofHoleFillRef(-5) == 1 && DofHoleFillRef(1) == 1 && DofHoleFillRef(64) == 64 &&
+          DofHoleFillRef(255) == 255 && DofHoleFillRef(300) == 255, "DofHoleFillRef clamps to 1 .. 255");
+    CHECK(DofHoleFillMode(DOF_HF_DEF) == 1 && DofHoleFillRef(DOF_HF_REF_DEF) == 64, "the defaults: Auto, 64");
+    CHECK(DofViewMode(-1) == 0 && DofViewMode(0) == 0 && DofViewMode(1) == 1 && DofViewMode(2) == 2 && DofViewMode(3) == 2,
+          "DofView clamps to 0 .. 2");
+    // the rule: Auto fills a closed room only, 2 every probed room with holes
+    CHECK(DofHoleFillWhy(1, 1, 0, 1, wWall, wb[DOF_PROBE_N], 1, 1) == DOFHF_FILL, "Auto: a closed room, fresh, drawn: filled");
+    CHECK(DofHoleFillWhy(1, 1, 0, 1, wSky, sky[DOF_PROBE_N], 1, 1) == DOFHF_RULE, "Auto: open air is not filled (the sky keeps no depth)");
+    CHECK(DofHoleFillWhy(1, 1, 0, 1, wNone, 0, 1, 1) == DOFHF_FILL, "Auto: a closed room with no hole in the entry view: filled (the walls can turn into view)");
+    CHECK(DofHoleFillWhy(2, 1, 0, 1, wSky, sky[DOF_PROBE_N], 1, 1) == DOFHF_FILL, "2: open air with holes is filled too");
+    CHECK(DofHoleFillWhy(2, 1, 0, 1, wNone, 0, 1, 1) == DOFHF_NOHOLES, "2: a room without holes is not");
+    CHECK(DofHoleFillWhy(1, 1, 0, 1, DofHolesWhy(wb, 1, 0), wb[DOF_PROBE_N], 1, 1) == DOFHF_RULE &&
+          DofHoleFillWhy(1, 1, 0, 1, DofHolesWhy(wb, 1, 2), wb[DOF_PROBE_N], 1, 1) == DOFHF_RULE,
+          "Auto follows DofHoles' Auto rule: DofHoles 0 / 2 never give a closed room");
+    for (m = 0; m <= 2; ++m) {  // never before the room's first probe; every gate refuses on its own
+        CHECK(DofHoleFillWhy(m, 1, 0, 0, DOFH_UNPROBED, 0, 1, 1) == (m ? DOFHF_UNPROBED : DOFHF_OFF), "mode %d: unprobed: no fill", m);
+        CHECK(DofHoleFillWhy(m, 0, 0, 1, wWall, wb[DOF_PROBE_N], 1, 1) == (m ? DOFHF_NOSITE : DOFHF_OFF), "mode %d: no site", m);
+        CHECK(DofHoleFillWhy(m, 1, 1, 1, wWall, wb[DOF_PROBE_N], 1, 1) == (m ? DOFHF_FAULT : DOFHF_OFF), "mode %d: faulted", m);
+        CHECK(DofHoleFillWhy(m, 1, 0, 1, wWall, wb[DOF_PROBE_N], 0, 1) == (m ? DOFHF_NODRAW : DOFHF_OFF), "mode %d: not drawn", m);
+        CHECK(DofHoleFillWhy(m, 1, 0, 1, wWall, wb[DOF_PROBE_N], 1, 0) == (m ? DOFHF_STALE : DOFHF_OFF), "mode %d: stale", m);
+    }
+    for (c = 0; c < DOFHF_N; ++c) CHECK(kDofHfWhy[c] && kDofHfWhy[c][0], "every reason has a text (%d)", c);
+    // a capture is fresh only from this frame (sequence) and this room, with a list
+    CHECK(DofHfFresh(5, 5, 0xB0007ul, 0xB0007ul, wb), "same sequence and room: fresh");
+    CHECK(!DofHfFresh(4, 5, 0xB0007ul, 0xB0007ul, wb), "an older sequence (a picture without the room's draw, a reset): stale");
+    CHECK(!DofHfFresh(5, 5, 0xB0006ul, 0xB0007ul, wb), "another room: stale");
+    CHECK(!DofHfFresh(5, 5, 0xB0007ul, 0xB0007ul, NULL), "no list: stale");
+    // the markers: in depth of field's four bits, distinct, M2 = M1 inverted (STENCILZFAIL INVERT under the write mask)
+    CHECK(DOF_HF_M1 && DOF_HF_M2 && DOF_HF_M1 != DOF_HF_M2 && DOF_HF_M1 <= 15u && DOF_HF_M2 <= 15u &&
+          (((~(DOF_HF_M1 << DOF_STENCIL_SHIFT)) & DOF_STENCIL_MASK) >> DOF_STENCIL_SHIFT) == DOF_HF_M2, "the fill's stencil markers");
+    // DofView 1's colours: code 0 untinted; far blue -> red with the code, near green brighter with the code; all blended
+    CHECK(DofViewColor(DOF_FAR, 0, 15) == 0 && DofViewColor(DOF_NEAR, 0, 15) == 0, "code 0: untinted");
+    CHECK(DofViewColor(DOF_FAR, 15, 15) == 0xA0FF0000ul, "the strongest far code: red");
+    CHECK(DofViewColor(DOF_FAR, 20, 15) == 0xA0FF0000ul, "a code over the side's last: red (clamped)");
+    for (c = 1; c <= 15; ++c) {
+        const unsigned long f = DofViewColor(DOF_FAR, c, 15), n = DofViewColor(DOF_NEAR, c, 15);
+        const int r = (int)(f >> 16 & 255u), g = (int)(f >> 8 & 255u), b = (int)(f & 255u), gn = (int)(n >> 8 & 255u);
+        CHECK((f & 0xFF000000ul) == DOF_VIEW_A && (n & 0xFF000000ul) == DOF_VIEW_A, "code %d: blended", c);
+        CHECK(g == 0 && r + b == 255 && r > prevR && b < prevB, "far code %d: from blue to red (%d %d %d)", c, r, g, b);
+        CHECK((n & 0xFF00FFul) == 0 && gn > prevG && gn >= 64, "near code %d: green, brighter (%d)", c, gn);
+        prevR = r, prevB = b, prevG = gn;
+    }
+    CHECK(DofViewColor(DOF_FAR, 1, 15) != DOF_VIEW_HOLE && DofViewColor(DOF_FAR, 1, 15) != DOF_VIEW_FILLED &&
+          DOF_VIEW_HOLE != DOF_VIEW_FILLED, "DofView 2's two colours stand apart");
+}
 int main(void)
 {
     TestParse();
@@ -1446,6 +1509,7 @@ int main(void)
     TestRows();       // v3.71 DF371
     TestHoles();      // v3.72 DH372
     TestHoleWall();   // v3.72.1 DH3721
+    TestHoleFill();   // v3.72.2 DH3722
     g_dofDeep = 0;    // v3.70.1 DF3701: the plan, band and close tests again with DofDeepFocus=0 (v3.70's rule)
     TestPlan();
     TestBand();

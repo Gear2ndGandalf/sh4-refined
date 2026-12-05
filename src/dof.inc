@@ -137,6 +137,17 @@ static unsigned g_dofHoleHist[DOF_PROBE_N + 1], g_dofHoleN;
 static int g_dofHoleProbed;                 // the histogram is this room's good read (0: unprobed: the holes sharp)
 static float g_dofHoleF;                    // v3.72.1 DH3721: the focus at that read (dof_sim.h DofHoleWallW)
 static int g_dofHoles = DOF_HOLES_DEF;      // hidden [ScreenEffects] DofHoles (0 v3.71, 1 Auto, 2 always sharp)
+// v3.72.2 DH3722: the walls' own depth (dof_sim.h DofHoleFillWhy; the capture hook, the fill and the view below DofHolesText)
+static int g_dofHoleFill = DOF_HF_DEF;      // hidden [ScreenEffects] DofHoleFill (0 off = v3.72.1, 1 Auto, 2 every probed room with holes)
+static int g_dofHoleFillRef = DOF_HF_REF_DEF;  // hidden [ScreenEffects] DofHoleFillRef (the redraw's alpha test reference)
+static int g_dofView;                       // hidden [ScreenEffects] DofView (0 off, 1 the codes, 2 the fill's masks; a test aid)
+static float g_dofViewHoleW;                // DofView's log line: this frame's holeW and the hole quad's code (-1: not marked)
+static int g_dofViewHoleCode = -1;
+static volatile LONG g_dofHfSeq = 1;        // stepped after every frame hook and at a device reset: a capture is this frame's when equal
+static volatile LONG g_dofHfWant;           // the frame hook asks the next room draw for a capture (DoF on, the fill not off)
+static int g_dofHfSite, g_dofHfFault;       // 00422CF0 is ours; the fill faulted (off for the session)
+static int g_dofHfReprobe;                  // per room: the first filled frame's re-probe (0 pending, 1 done)
+static unsigned g_dofHfFilled;              // per room: frames filled
 static int g_dofRbBad;                      // v3.61 DF361: the probe's read back gave wrong pixels this session (DOFP_BADREAD)
 static unsigned g_dofEligible, g_dofDrawn, g_dofSceneFoc;
 static unsigned g_dofCloseFoc;              // v3.52 FX352: frames drawn with the player close to the camera (this room)
@@ -364,6 +375,7 @@ static void *g_dofSurfDev;  // v3.61 V361-002: declared here (DofSurfaces' cache
 static void __cdecl DofBeforeReset(void)
 {
     g_dofSurfDev = NULL;  // v3.61 V361-002: a Reset may keep the device pointer but change the back-buffer / depth-stencil formats: check them again
+    InterlockedIncrement(&g_dofHfSeq);  // v3.72.2 DH3722: a capture taken before a reset is never filled (its mesh buffers may be gone)
     __try {
         if (g_dofDev == DEV) DofFreeAll("device reset");
         else DofFreeOld("device reset (targets of an older device)");
@@ -778,6 +790,34 @@ static int DofCompose(void *dev, const DofSideT *sd, int strength, int side, int
     DofRs(dev, 27 /*ALPHABLENDENABLE*/, 0);
     return ok;
 }
+// v3.72.2 DH3722: DofView 1 (a test aid, hidden [ScreenEffects] DofView): one side's codes as flat colours over the picture
+// (dof_sim.h DofViewColor: far blue -> red, near green; code 0 untinted), each over the pixels the marking gave that code
+// (STENCILFUNC EQUAL on our bits only); drawn right after the side's composite, before the bits are cleared. 1 = drawn.
+static int DofViewTint(void *dev, const DofSideT *s, int side, float w, float h)
+{
+    int i, j, maxCode = 0, ok = 1;
+    for (i = 0; i < s->n; ++i)
+        if (s->s[i].code > maxCode) maxCode = s->s[i].code;
+    DofFlatStates(dev);
+    DofRs(dev, 168 /*COLORWRITEENABLE*/, 7);
+    DofRs(dev, 27 /*ALPHABLENDENABLE*/, 1);
+    DofRs(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
+    DofRs(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
+    DofRs(dev, 52 /*STENCILENABLE*/, 1);
+    DofRs(dev, 56 /*STENCILFUNC*/, 3 /*EQUAL*/);
+    DofRs(dev, 58 /*STENCILMASK*/, DOF_STENCIL_MASK);
+    DofRs(dev, 59 /*STENCILWRITEMASK*/, 0);
+    DofRs(dev, 53 /*STENCILFAIL*/, 1), DofRs(dev, 54, 1), DofRs(dev, 55, 1);  // KEEP
+    for (i = 0; i < s->n && ok; ++i) {
+        const int code = s->s[i].code;
+        for (j = 0; j < i && s->s[j].code != code; ++j) {}
+        if (j < i || code <= 0) continue;  // (each code once)
+        DofRs(dev, 57 /*STENCILREF*/, (DWORD)code << DOF_STENCIL_SHIFT);
+        ok = SUCCEEDED(DofQuadZ(dev, w, h, 0.0f, (DWORD)DofViewColor(side, code, maxCode), -1e9f, 1e9f));
+    }
+    DofRs(dev, 27 /*ALPHABLENDENABLE*/, 0);
+    return ok;
+}
 // a depth map of slices (far-type, near to far) into g_dofBand with the game's depth buffer: alpha = the code x unit
 // (v3.47 DF347: a slice list; the probe's codes x 16, the pause's band index x DOF_BAND_UNIT)
 // v3.72 DH372: holeZ in (0, 1) (the pause's map only; 0 = none): one last quad there with alpha holeA (the focus's index,
@@ -913,6 +953,7 @@ static void DofRoomTick(DWORD room)
     g_dofEligible = g_dofDrawn = g_dofSceneFoc = 0;
     g_dofCloseFoc = 0, g_dofCloseSeen = 0, g_dofProbeFadeSkip = 0;  // v3.52 FX352 / v3.69 DF369
     g_dofDeepSeen = 0;  // v3.70.1 DF3701
+    g_dofHfReprobe = 0, g_dofHfFilled = 0;  // v3.72.2 DH3722
     memset(g_dofHoleHist, 0, sizeof g_dofHoleHist), g_dofHoleN = 0, g_dofHoleProbed = 0, g_dofHoleF = 0.0f;  // v3.72 DH372: per room (v3.72.1: + the focus)
     g_dofProbeNext = DOF_PROBE_AFTER, g_dofProbeTries = 0;  // v3.45 RB345-01
     memset(&g_dofTally, 0, sizeof g_dofTally);
@@ -1261,6 +1302,7 @@ static int DofDrawSides(void *dev, const DofPlanT *pl, int strength, int fromBan
         if (done++) ok = DofStencilClean(dev, w, h, -1e9f, 1e9f);
         ok = ok && (fromBand ? DofMarkFromBand(dev, s, sd, w, h, -1e9f, 1e9f) : DofMark(dev, s, sd, w, h, ft ? ft->s[sd] : NULL, ft ? ft->D : 1, holeZ, holeW)) &&
              DofCompose(dev, s, strength, sd, blend, w, h, -1e9f, 1e9f, draws);
+        if (ok && g_dofView == 1 && !fromBand) ok = DofViewTint(dev, s, sd, w, h);  // v3.72.2 DH3722: the live frame only
     }
     return ok;
 }
@@ -1321,6 +1363,399 @@ static void DofHolesText(char *b, int n)
     else if (g_dofHoles != 1)
         sprintf_s(b, (size_t)n, "; no-depth pixels: %s", kDofHolesWhy[why]);
 }
+// ---------------------------------------------------------------- v3.72.2 DH3722: the walls' own depth (variant B)
+// The QA of v3.72.1 (the Wall Boss room, stage 0x0B room 7): the walls above the drapes stay sharp beside blurred drapes. They
+// write no depth: the map renderer draws a model's part list 1 with ZWRITEENABLE 0 (0x42268E in 0x422660; research:
+// staging/v3722/RESEARCH_HOLES.md), and v3.72.1 gave every such pixel ONE view depth per room (DofHoleWallW), which cannot
+// stand for walls from 300 to 2700 units. Here the room's and the extra model's list 1 are drawn again, depth only, before the
+// marking, so each wall pixel gets its own depth. The game's picture is not changed:
+// * the capture: 0x422CF0 `call 424830` (room / extra list 1, from 0x422C50 only) -> hkMapList1: the stock call first, then
+//   (only when the frame hook asked: DoF draws, DofHoleFill not 0) the list's first part, a copy of the renderer state
+//   0xED83D0 (0x470 bytes), the stage-5 skip byte 0xED8840, the viewport and the depth surface, stamped with g_dofHfSeq;
+// * the fill (DofHfRun, in the frame hook 0x4EFBCA before DofDrawFrame: the marking and the pause's depth map both see it;
+//   never before the room's first probe): our stencil bits mark the pixels with no scene depth (the hole quad at
+//   DOF_HOLE_W, ZFUNC GREATER: SH4's depth runs backwards, near 1, far towards 0, a no-depth pixel holds the far end), then
+//   the snapshot goes into 0xED83D0, 0x424820 uploads its constants and 0x424830 draws each captured list with ZFUNC
+//   GEQUAL, ZWRITE on, colour off, the alpha test at DofHoleFillRef and STENCILFUNC EQUAL that mark (glass or gauze in
+//   front of real geometry never gets depth); then the game's memory and every device state the per-part loop touches go
+//   back. A fault turns the fill off for the session; v3.72.1's scalar (DofHoleWallW, the hole quad) carries on for every
+//   pixel still without depth.
+typedef void(__cdecl *DofMapList_t)(void *first);
+typedef void(__cdecl *DofMapSetup_t)(void);
+typedef HRESULT(STDMETHODCALLTYPE *DofGetIdx_t)(void *, void **, UINT *);
+typedef HRESULT(STDMETHODCALLTYPE *DofSetIdx_t)(void *, void *, UINT);
+enum { DOFVT_SETIDX = 85, DOFVT_GETIDX = 86 };
+#define DOF_HF_STATE 0xED83D0u  // SgEmState (SH4Decomp include/sg_em.h), 0x470 bytes
+#define DOF_HF_STATE_N 0x470
+#define DOF_HF_GLOB 0xF28DA0u   // the map drawer's statics 0xF28DA0 .. 0xF28F50: its matrices, the matrix cache 0xF28E20, the part's
+#define DOF_HF_GLOB_N 0x1B0     // GS registers 0xF28E28, the selected lights 0xF28EE0 (SH4Decomp src/model/sgmap_423210.c)
+#define DOF_HF_PRIM 0x5D5280u   // RenderSetGsPrim's primitive type
+#define DOF_HF_SKIP 0xED8840u   // 0x422C50's part skip of two stage-5 rooms (set around list 1, 0 after it)
+#define DOF_HF_VSC 96           // the vertex shader constants put back (the per-part loop writes c4 .. c7, c11 .. and its lights)
+#define DOF_HF_Q1_CAP 24
+static __declspec(align(16)) BYTE g_dofHfSnap[2][DOF_HF_STATE_N];
+static __declspec(align(16)) BYTE g_dofHfLive[DOF_HF_STATE_N];
+static BYTE g_dofHfGlob[DOF_HF_GLOB_N];
+typedef struct { void *first, *ds; LONG seq; DWORD room; int parts, skip; Viewport8 vp; } DofHfCap;
+static DofHfCap g_dofHfCap[2];              // [0] the room model (0xFD6C50), [1] the extra model (0xFD6C64)
+static DWORD g_dofHfQ1Room = 0xFFFFFFFFu;   // Q1: the room whose list 1 was logged, per model (bit 0 room, bit 1 extra)
+static int g_dofHfQ1Mask;
+static int g_dofHfWhy = DOFHF_OFF, g_dofHfParts;  // this frame's (DofView's line; the re-probe)
+static DWORD g_dofViewT;
+
+// Q1 of the research (log level [v], once per room and model): the part counts of the three lists and list 1's parts
+static void DofHfQ1(int k, const BYTE *data, const BYTE *first, DWORD room)
+{
+    int i, n[3];
+    const BYTE *p = first;
+    for (i = 0; i < 3; ++i) {
+        const int o = *(const int *)(data + 8 + 4 * i);
+        n[i] = o ? *(const int *)(data + o) : 0;
+    }
+    LogV("depth of field: stage %lX room %lX: Q1 the %s model %p: lists 0 / 1 / 2: %d / %d / %d part(s)%s", room >> 16, room & 0xFFFF,
+         k ? "extra" : "room", (const void *)data, n[0], n[1], n[2], n[1] > DOF_HF_Q1_CAP ? " (list 1: the first 24 below)" : "");
+    for (i = 0; p && i < DOF_HF_Q1_CAP && i < n[1]; ++i) {
+        const BYTE *regs = p + *(const int *)(p + 4);
+        const int box = *(const int *)(p + 0x14), next = *(const int *)p;
+        char b[112];
+        if (box) {
+            const float *f = (const float *)(p + box);
+            sprintf_s(b, sizeof b, "box (%.0f %.0f %.0f) - (%.0f %.0f %.0f)", f[0], f[1], f[2], f[4], f[5], f[6]);
+        } else {
+            strcpy_s(b, sizeof b, "no box (always drawn)");
+        }
+        LogV("depth of field: Q1 the %s model's list 1 part %d: alpha %08lX prim %08lX cull %u tex %d bank %d mtx %d, %s",
+             k ? "extra" : "room", i + 1, *(const DWORD *)(regs + 0x34), *(const DWORD *)(regs + 0x38), (unsigned)p[0x1A],
+             (int)*(const short *)(p + 0x0C), (int)*(const short *)(p + 0x0E), (int)*(const short *)(p + 0x18), b);
+        p = next ? p + next : NULL;
+    }
+}
+static void DofHfCapture(void *first)
+{
+    const DWORD room = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
+    void *dev = DEV, *ds = NULL;
+    const BYTE *data = NULL;
+    int k, o = 0;
+    for (k = 0; k < 2; ++k) {  // which model: its list 1's first part (the research: data + part_ofs[1] + offset)
+        data = *(const BYTE *const *)(ULONG_PTR)(0xFD6C50u + 0x14u * (unsigned)k + 0x0Cu);
+        if (!data || *(const DWORD *)data != 0xFC030001u || !(o = *(const int *)(data + 0x0C))) continue;
+        if (data + o + *(const int *)(data + o + 4) == (const BYTE *)first) break;
+    }
+    if (k >= 2) {
+        static volatile LONG s_q;
+        if (LogQuota(&s_q, 3)) LogAnomaly("depth of field", "00422CF0 drew a list 1 that is neither the room's nor the extra model's: not captured");
+        return;
+    }
+    {
+        DofHfCap *c = &g_dofHfCap[k];
+        c->first = NULL;  // (not valid while it is written)
+        if (!dev || FAILED(((Viewport_t)VT(dev, FXV_GETVP))(dev, &c->vp))) return;
+        if (SUCCEEDED(((GetSurf_t)VT(dev, DOFVT_GETDS))(dev, &ds)) && ds) ((Release_t)VT(ds, VT_RELEASE))(ds);  // (compared only)
+        memcpy(g_dofHfSnap[k], (const void *)(ULONG_PTR)DOF_HF_STATE, DOF_HF_STATE_N);
+        c->ds = ds, c->skip = *(volatile BYTE *)DOF_HF_SKIP, c->parts = *(const int *)(data + o), c->room = room;
+        c->seq = g_dofHfSeq, c->first = first;
+    }
+    if (room != g_dofHfQ1Room) g_dofHfQ1Room = room, g_dofHfQ1Mask = 0;
+    if (!(g_dofHfQ1Mask & 1 << k)) {
+        g_dofHfQ1Mask |= 1 << k;
+        DofHfQ1(k, data, (const BYTE *)first, room);
+    }
+}
+static void __cdecl hkMapList1(void *first)  // 422CF0: was `call 424830` (cdecl, one argument; the caller pops it)
+{
+    ((DofMapList_t)0x424830)(first);  // the stock draw, unchanged (outside our __try: its own faults stay the game's)
+    if (!g_dofHfWant) return;
+    __try {
+        DofHfCapture(first);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_dofHfFault = 1, g_dofHfWant = 0;
+        Log("depth of field: the walls' depth capture (00422CF0) faulted: the fill is off for this session (v3.72.1's walls' depth goes on)");
+    }
+}
+
+// the device states the game's per-part loop changes that FxSave / DofSaveRs do not keep: SHADEMODE and FOGTABLEMODE
+// (RenderSetGsPrim), stream 1 (the lit parts' normals), the index buffer, the vertex shader constants
+static const DWORD kDofHfRs[] = { 9 /*SHADEMODE*/, 35 /*FOGTABLEMODE*/ };
+typedef struct { DWORD rs[2]; void *vb1, *ib; UINT st1, base; float vsc[DOF_HF_VSC][4]; int held; } DofHfDev;
+static DofHfDev g_dofHfDev;
+static int DofHfDevSave(void *dev, DofHfDev *s)
+{
+    int i, bad = 0;
+    memset(s, 0, sizeof *s);
+    for (i = 0; i < 2; ++i)
+        if (FAILED(((SpGetRS_t)VT(dev, SPV_GETRS))(dev, kDofHfRs[i], &s->rs[i]))) bad = 1;
+    if (FAILED(((SpGetStream_t)VT(dev, SPV_GETSTREAM))(dev, 1, &s->vb1, &s->st1))) s->vb1 = NULL, bad = 1;  // AddRef'd
+    if (FAILED(((DofGetIdx_t)VT(dev, DOFVT_GETIDX))(dev, &s->ib, &s->base))) s->ib = NULL, bad = 1;      // AddRef'd
+    if (FAILED(((FxPsc_t)VT(dev, FXV_GETVSC))(dev, 0, s->vsc, DOF_HF_VSC))) bad = 1;
+    if (bad) {
+        static int s_logged;
+        if (s->vb1) ((Release_t)VT(s->vb1, VT_RELEASE))(s->vb1);
+        if (s->ib) ((Release_t)VT(s->ib, VT_RELEASE))(s->ib);
+        if (!s_logged++) Log("depth of field: the walls' depth fill: a device query failed (stream 1, indices or vertex shader constants): not filled (logged once)");
+        return 0;
+    }
+    return s->held = 1;
+}
+static void DofHfDevRestore(void *dev, DofHfDev *s)
+{
+    int i;
+    if (!s->held) return;
+    s->held = 0;  // (once, even if a step below faults)
+    ((FxPsc_t)VT(dev, FXV_SETVSC))(dev, 0, s->vsc, DOF_HF_VSC);
+    ((DofSetIdx_t)VT(dev, DOFVT_SETIDX))(dev, s->ib, s->base);
+    ((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 1, s->vb1, s->st1);
+    for (i = 0; i < 2; ++i) ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, kDofHfRs[i], s->rs[i]);
+    if (s->vb1) ((Release_t)VT(s->vb1, VT_RELEASE))(s->vb1);
+    if (s->ib) ((Release_t)VT(s->ib, VT_RELEASE))(s->ib);
+}
+// the game's memory the redraw changes: the renderer state, the map drawer's statics, the primitive type, the skip byte
+static int g_dofHfGameHeld, g_dofHfLivePrim;
+static BYTE g_dofHfLiveSkip;
+static void DofHfGameSave(void)
+{
+    memcpy(g_dofHfLive, (const void *)(ULONG_PTR)DOF_HF_STATE, DOF_HF_STATE_N);
+    memcpy(g_dofHfGlob, (const void *)(ULONG_PTR)DOF_HF_GLOB, DOF_HF_GLOB_N);
+    g_dofHfLivePrim = *(volatile int *)DOF_HF_PRIM, g_dofHfLiveSkip = *(volatile BYTE *)DOF_HF_SKIP;
+    g_dofHfGameHeld = 1;
+}
+static void DofHfGameRestore(void)
+{
+    if (!g_dofHfGameHeld) return;
+    g_dofHfGameHeld = 0;
+    memcpy((void *)(ULONG_PTR)DOF_HF_STATE, g_dofHfLive, DOF_HF_STATE_N);
+    memcpy((void *)(ULONG_PTR)DOF_HF_GLOB, g_dofHfGlob, DOF_HF_GLOB_N);
+    *(volatile int *)DOF_HF_PRIM = g_dofHfLivePrim, *(volatile BYTE *)DOF_HF_SKIP = g_dofHfLiveSkip;
+}
+// one marking quad at the hole depth z: our bits get `ref` where the stencil test (func, against fref) and the depth test pass
+// (zfail: the op where the depth test fails)
+static int DofHfMarkQuad(void *dev, float w, float h, float z, DWORD func, DWORD fref, DWORD pass, DWORD zfail)
+{
+    DofFlatStates(dev);
+    DofRs(dev, 168 /*COLORWRITEENABLE*/, 0);
+    DofRs(dev, 7 /*ZENABLE*/, 1);
+    DofRs(dev, 14 /*ZWRITEENABLE*/, 0);
+    DofRs(dev, 23 /*ZFUNC*/, 5 /*GREATER*/);  // the far side's test: the stored depth lies behind z
+    DofRs(dev, 52 /*STENCILENABLE*/, 1);
+    DofRs(dev, 56 /*STENCILFUNC*/, func);
+    DofRs(dev, 57 /*STENCILREF*/, fref << DOF_STENCIL_SHIFT);
+    DofRs(dev, 58 /*STENCILMASK*/, DOF_STENCIL_MASK);
+    DofRs(dev, 59 /*STENCILWRITEMASK*/, DOF_STENCIL_MASK);
+    DofRs(dev, 53 /*STENCILFAIL*/, 1 /*KEEP*/);
+    DofRs(dev, 54 /*STENCILZFAIL*/, zfail);
+    DofRs(dev, 55 /*STENCILPASS*/, pass);
+    return SUCCEEDED(DofQuadZ(dev, w, h, z, 0, -1e9f, 1e9f));
+}
+// the pass (g_dofCtx saved by the caller: the back buffer and the game's depth-stencil bound). fill = draw the captured lists
+// (else DofView 2's masks only). 1 = every draw went through; *faulted = the game's draw faulted.
+static int DofHfPass(void *dev, DWORD room, int fill, int *faulted)
+{
+    FxSurfDesc8 d;
+    Viewport8 vp;
+    float w, h, z;
+    int k, ok, fault = 0;
+    const float p22 = *(volatile float *)(0x12E3ED0 + 4 * 10), p32 = *(volatile float *)(0x12E3ED0 + 4 * 14);
+    *faulted = 0;
+    if (!g_dofCtx.rt || !g_dofCtx.ds || FAILED(((FxGetDesc_t)VT(g_dofCtx.rt, 8))(g_dofCtx.rt, &d)) || d.w < 64 || d.h < 64) return 0;
+    z = DofDepthAt(DOF_HOLE_W, p22, p32);
+    if (!(z > 0.0f && z < 1.0f)) return 0;
+    w = (float)d.w, h = (float)d.h;
+    vp = g_dofCtx.sv.vp;  // the game's viewport at 0x4EFBCA; the redraw takes each capture's own (the room draw's)
+    for (k = 0; k < 2; ++k)
+        if (DofHfFresh(g_dofHfCap[k].seq, g_dofHfSeq, g_dofHfCap[k].room, room, g_dofHfCap[k].first)) {
+            vp = g_dofHfCap[k].vp;
+            break;
+        }
+    ((Viewport_t)VT(dev, FXV_SETVP))(dev, &vp);
+    DofStArm(&vp, w, h, -1e9f, 1e9f);  // DF343-001: our bits cleared on every exit below (and by the fault handlers)
+    ok = DofStencilClean(dev, w, h, -1e9f, 1e9f) &&  // (the marking starts from zero: DofDrawSides clears them again anyway)
+         DofHfMarkQuad(dev, w, h, z, 8 /*ALWAYS*/, DOF_HF_M1, 3 /*REPLACE*/, 1 /*KEEP*/);  // M1 = no scene depth
+    if (ok && fill && DofHfDevSave(dev, &g_dofHfDev)) {
+        FxBase(dev);  // (stage 1 off, no wrap, cull none; the game's loop sets stage 0, cull, blend, fog, shade per part)
+        ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);  // the map path sets no pixel shader: the fixed stages give the texel's alpha
+        DofRs(dev, 7 /*ZENABLE*/, 1);
+        DofRs(dev, 23 /*ZFUNC*/, 7 /*GREATEREQUAL*/);  // reversed depth: nearer = greater (the game's own list-0 test)
+        DofRs(dev, 14 /*ZWRITEENABLE*/, 1);
+        DofRs(dev, 168 /*COLORWRITEENABLE*/, 0);
+        DofRs(dev, 15 /*ALPHATESTENABLE*/, 1);
+        DofRs(dev, 25 /*ALPHAFUNC*/, 7 /*GREATEREQUAL*/);
+        DofRs(dev, 24 /*ALPHAREF*/, (DWORD)g_dofHoleFillRef);
+        DofRs(dev, 52 /*STENCILENABLE*/, 1);
+        DofRs(dev, 56 /*STENCILFUNC*/, 3 /*EQUAL*/);
+        DofRs(dev, 57 /*STENCILREF*/, DOF_HF_M1 << DOF_STENCIL_SHIFT);
+        DofRs(dev, 58 /*STENCILMASK*/, DOF_STENCIL_MASK);
+        DofRs(dev, 59 /*STENCILWRITEMASK*/, 0);  // (the nearest layer wins by depth, not the first drawn)
+        DofRs(dev, 53 /*STENCILFAIL*/, 1), DofRs(dev, 54, 1), DofRs(dev, 55, 1);  // KEEP
+        DofHfGameSave();
+        __try {
+            for (k = 0; k < 2; ++k) {
+                const DofHfCap *c = &g_dofHfCap[k];
+                if (!DofHfFresh(c->seq, g_dofHfSeq, c->room, room, c->first)) continue;
+                if (c->ds != g_dofCtx.ds) {  // (the room drawn into another depth surface: not ours to fill; pointer identity
+                    static volatile LONG s_q;  // as FxOnBackBuffer's)
+                    if (LogQuota(&s_q, 3))
+                        LogAnomaly("depth of field", "the walls' depth fill: the %s model's list 1 was drawn with depth surface %p, "
+                                   "the frame hook has %p: not filled", k ? "extra" : "room", c->ds, g_dofCtx.ds);
+                    continue;
+                }
+                memcpy((void *)(ULONG_PTR)DOF_HF_STATE, g_dofHfSnap[k], DOF_HF_STATE_N);
+                *(volatile BYTE *)DOF_HF_SKIP = (BYTE)c->skip;
+                ((Viewport_t)VT(dev, FXV_SETVP))(dev, (Viewport8 *)&c->vp);  // (Viewport_t takes a non-const pointer)
+                ((DofMapSetup_t)0x424820)();      // the list's constants from the snapshot, the matrix cache reset
+                ((DofMapList_t)0x424830)(c->first);  // the game's own loop: textures, buffers, shaders, cull, its frustum cull
+                g_dofHfParts += c->parts;
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            fault = 1;
+        }
+        DofHfGameRestore();
+        DofHfDevRestore(dev, &g_dofHfDev);
+        ((Viewport_t)VT(dev, FXV_SETVP))(dev, &vp);
+    }
+    if (ok && g_dofView == 2) {  // DofView 2: M1 pixels the fill wrote depth to become M2 (their depth now fails the hole test)
+        ok = DofHfMarkQuad(dev, w, h, z, 3 /*EQUAL*/, DOF_HF_M1, 1 /*KEEP*/, 6 /*INVERT*/);
+        if (ok) {
+            DofFlatStates(dev);
+            DofRs(dev, 168 /*COLORWRITEENABLE*/, 7);
+            DofRs(dev, 27 /*ALPHABLENDENABLE*/, 1);
+            DofRs(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
+            DofRs(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
+            DofRs(dev, 52 /*STENCILENABLE*/, 1);
+            DofRs(dev, 56 /*STENCILFUNC*/, 3 /*EQUAL*/);
+            DofRs(dev, 58 /*STENCILMASK*/, DOF_STENCIL_MASK);
+            DofRs(dev, 59 /*STENCILWRITEMASK*/, 0);
+            DofRs(dev, 53 /*STENCILFAIL*/, 1), DofRs(dev, 54, 1), DofRs(dev, 55, 1);  // KEEP
+            DofRs(dev, 57 /*STENCILREF*/, DOF_HF_M1 << DOF_STENCIL_SHIFT);
+            ok = SUCCEEDED(DofQuadZ(dev, w, h, 0.0f, DOF_VIEW_HOLE, -1e9f, 1e9f));
+            DofRs(dev, 57 /*STENCILREF*/, DOF_HF_M2 << DOF_STENCIL_SHIFT);
+            ok = ok && SUCCEEDED(DofQuadZ(dev, w, h, 0.0f, DOF_VIEW_FILLED, -1e9f, 1e9f));
+            DofRs(dev, 27 /*ALPHABLENDENABLE*/, 0);
+        }
+    }
+    if (!DofStDisarm(dev)) ok = 0;  // our bits back to zero (the marking expects them so)
+    *faulted = fault;
+    return ok;
+}
+// the frame hook's step, before DofDrawFrame (draw / cap: depth of field draws / the pause's copy is taken this frame)
+static void DofHfRun(void *dev, DWORD room, int draw, int cap)
+{
+    const int holesWhy = DofHolesWhy(g_dofHoleHist, g_dofHoleProbed, g_dofHoles);
+    int k, fresh = 0, fill, ok = 1, faulted = 0, rescued = 0;
+    for (k = 0; k < 2; ++k) fresh |= DofHfFresh(g_dofHfCap[k].seq, g_dofHfSeq, g_dofHfCap[k].room, room, g_dofHfCap[k].first);
+    g_dofHfWhy = DofHoleFillWhy(g_dofHoleFill, g_dofHfSite, g_dofHfFault, g_dofHoleProbed, holesWhy, g_dofHoleHist[DOF_PROBE_N],
+                                draw || cap, fresh);
+    g_dofHfParts = 0, g_dofViewHoleW = 0.0f, g_dofViewHoleCode = -1;
+    fill = g_dofHfWhy == DOFHF_FILL;
+    if (!fill && !(g_dofView == 2 && draw)) return;
+    if (!DofCtxSave(dev, &g_dofCtx, 0)) return;  // (a failed query: skipped; FxSave logged it once)
+    __try {
+        ok = DofHfPass(dev, room, fill, &faulted);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        faulted = 1;
+        __try {
+            DofHfGameRestore();
+            DofHfDevRestore(dev, &g_dofHfDev);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        DofCtxRescue(dev, &g_dofCtx);  // (the stencil cleanup, the states, the target)
+        rescued = 1;
+    }
+    if (!rescued) DofCtxRestore(dev);
+    if (faulted) {
+        g_dofHfFault = 1, g_dofHfWant = 0, g_dofHfParts = 0;
+        Log("depth of field: stage %lX room %lX: the walls' depth fill faulted: off for this session (v3.72.1's walls' depth goes on)",
+            room >> 16, room & 0xFFFF);
+    } else if (!ok) {
+        static volatile LONG s_q;
+        if (LogQuota(&s_q, 3)) LogAnomaly("depth of field", "the walls' depth fill: a draw failed (this frame without it)");
+    } else if (fill && g_dofHfParts && !g_dofHfFilled++) {
+        static volatile LONG s_q;
+        if (LogQuota(&s_q, 200))
+            Log("depth of field: stage %lX room %lX: the walls' depth fill draws (%s, list 1: %d part(s), alpha ref %d)", room >> 16,
+                 room & 0xFFFF, g_dofHoleFill >= 2 ? "DofHoleFill=2" : "a closed room", g_dofHfParts, g_dofHoleFillRef);
+    }
+}
+// after a room's first filled frame: one more probe (the first one's cost), only for the log line; the room's rule keeps the
+// first probe (its histogram is put back)
+static void DofHfReprobe(void *dev, DWORD room, float F, const float fig[2][2], int figOk, const Viewport8 *vp)
+{
+    unsigned hist[DOF_PROBE_N + 1], n = g_dofHoleN, nNew;
+    const int probed = g_dofHoleProbed;
+    const float f0 = g_dofHoleF;
+    FxSurfDesc8 d;
+    double before, after = -1.0;
+    g_dofHfReprobe = 1;
+    memcpy(hist, g_dofHoleHist, sizeof hist);
+    before = n ? 100.0 * hist[DOF_PROBE_N] / n : 0.0;
+    g_dofHoleProbed = 0;
+    if (DofCtxSave(dev, &g_dofCtx, 0)) {
+        const float p22 = *(volatile float *)(0x12E3ED0 + 4 * 10), p32 = *(volatile float *)(0x12E3ED0 + 4 * 14);
+        if (g_dofCtx.rt && g_dofCtx.ds && SUCCEEDED(((FxGetDesc_t)VT(g_dofCtx.rt, 8))(g_dofCtx.rt, &d)))
+            DofProbeRun(dev, g_dofCtx.ds, (int)d.w, (int)d.h, p22, p32, F, fig, figOk, vp);
+        DofCtxRestore(dev);
+    }
+    nNew = g_dofHoleN;
+    if (g_dofHoleProbed && nNew) after = 100.0 * g_dofHoleHist[DOF_PROBE_N] / nNew;
+    memcpy(g_dofHoleHist, hist, sizeof hist), g_dofHoleN = n, g_dofHoleProbed = probed, g_dofHoleF = f0;  // the first probe's
+    if (after >= 0.0)
+        Log("depth of field: stage %lX room %lX: no-depth pixels %.0f %% -> %.0f %% with the walls' own depth (list 1: %d part(s); "
+            "the room's rule keeps the first probe)", room >> 16, room & 0xFFFF, before, after, g_dofHfParts);
+    else
+        Log("depth of field: stage %lX room %lX: the re-probe with the walls' own depth read nothing (no-depth pixels %.0f %% before it; "
+            "not tried again in this room)", room >> 16, room & 0xFFFF, before);
+}
+// hidden [ScreenEffects] DofHoleFill / DofHoleFillRef / DofView: at the start and at every Options exit (SetResIndex)
+static void DofHfReadIni(int start)
+{
+    const int f = DofHoleFillMode(GetPrivateProfileIntA("ScreenEffects", "DofHoleFill", DOF_HF_DEF, g_iniPath));
+    const int r = DofHoleFillRef(GetPrivateProfileIntA("ScreenEffects", "DofHoleFillRef", DOF_HF_REF_DEF, g_iniPath));
+    const int v = DofViewMode(GetPrivateProfileIntA("ScreenEffects", "DofView", 0, g_iniPath));
+    if (!start && f == g_dofHoleFill && r == g_dofHoleFillRef && v == g_dofView) return;
+    g_dofHoleFill = f, g_dofHoleFillRef = r, g_dofView = v;
+    if (!start || f != DOF_HF_DEF || r != DOF_HF_REF_DEF || v)
+        Log("depth of field: [ScreenEffects] DofHoleFill=%d (%s), DofHoleFillRef=%d, DofView=%d (%s)%s", f,
+            f == 0 ? "off: v3.72.1's walls' depth" : f == 1 ? "Auto: closed rooms" : "every probed room with holes", r, v,
+            v == 1 ? "the stencil codes as colours" : v == 2 ? "the no-depth masks; the blur is not drawn" : "off",
+            start ? "" : " (read again at the Options exit)");
+}
+static void DofViewReread(void) { if (g_dofOn) DofHfReadIni(0); }
+// DofView's line, at most once a second while it is on
+static void DofViewLog(DWORD room, float F, int farOnly)
+{
+    const DWORD t = GetTickCount();
+    char code[24];
+    if (!g_dofView || t - g_dofViewT < 1000u) return;
+    g_dofViewT = t;
+    if (g_dofViewHoleCode >= 0) sprintf_s(code, sizeof code, "%d", g_dofViewHoleCode);
+    else strcpy_s(code, sizeof code, g_dofView == 2 ? "not marked" : "none");
+    Log("depth of field: DofView %d: stage %lX room %lX: focus %.0f, %s; holeW %.0f, hole code %s; fill %s; list 1: %d part(s) drawn",
+        g_dofView, room >> 16, room & 0xFFFF, F, farOnly ? "the far side only" : "both sides", g_dofViewHoleW, code,
+        kDofHfWhy[g_dofHfWhy], g_dofHfParts);
+}
+// the site (DofInstall, after the frame hook is in): byte-checked, refused on a mismatch (v3.72.1's behaviour)
+static void DofHfInstall(void)
+{
+    static const Site kList1 = { 0x422CF0, { 0xE8, 0x3B, 0x1B, 0x00, 0x00, 0x83, 0xC4, 0x04 }, 8 };  // call 424830; add esp,4
+    static const Site kSetup = { 0x424820, { 0xE8, 0x6B, 0xF8, 0xFF, 0xFF, 0xC7, 0x05, 0x20, 0x8E, 0xF2, 0x00 }, 11 };  // call 424090; mov [F28E20],
+    static const Site kDraw = { 0x424830, { 0x55, 0x8B, 0xEC, 0x53, 0x8B, 0x5D, 0x08, 0x56 }, 8 };  // push ebp; mov ebp,esp; push ebx; mov ebx,[ebp+8]
+    if (!g_dofHoleFill) {
+        Log("depth of field: [ScreenEffects] DofHoleFill=0: the walls' depth fill is off (v3.72.1; 00422CF0 not patched; a restart "
+            "is needed to turn it on)");
+        return;
+    }
+    if (!SiteOk(&kList1) || !SiteOk(&kSetup) || !SiteOk(&kDraw)) {
+        Log("depth of field: %s is not stock (another mod?): no walls' depth fill (v3.72.1's walls' depth)", !SiteOk(&kList1) ?
+            "the room list 1 call 00422CF0" : !SiteOk(&kSetup) ? "the list setup 00424820" : "the list draw 00424830");
+        return;
+    }
+    if (!PokeBranch(0x422CF0, 0xE8, (const void *)hkMapList1, 5)) {
+        Log("depth of field: 00422CF0 could not be written: no walls' depth fill (v3.72.1's walls' depth)");
+        return;
+    }
+    g_dofHfSite = 1;
+    Log("depth of field: the walls' depth fill: 00422CF0 hooked (the room and extra models' list 1, drawn without depth, captured "
+        "and drawn again depth-only before the marking); DofHoleFill=%d, alpha ref %d", g_dofHoleFill, g_dofHoleFillRef);
+}
+
 // v3.52 FX352: farOnly = the player is close to the camera (DOFF_CLOSE): the plan's near side is dropped (DofPlanFarOnly)
 static int DofDrawFrame(void *dev, int draw, int cap, float F, int strength, int farOnly, int *nSlices, int *nDraws, const char **fail,
                         int *drew)
@@ -1402,6 +1837,7 @@ static int DofDrawFrame(void *dev, int draw, int cap, float F, int strength, int
         *nSlices = pl.n;
         DofFeatherPlan(&pl, F, p22, p32, DofFeatherLadder(g_dofFeather, g_dofGpuNow >= BGG_HALF), &s_ft);  // (the ladder's half steps: 2)
         DofStArm(&g_dofCtx.sv.vp, w, h, -1e9f, 1e9f);  // DF343-001: cleaned below on every exit, failures included
+        g_dofViewHoleW = holeW, g_dofViewHoleCode = holeZ > 0.0f ? DofHoleCode(&pl.side[DOF_FAR], holeW) : -1;  // v3.72.2 DH3722: DofView's line
         ok = DofDrawSides(dev, &pl, strength, 0, w, h, nDraws, &s_ft, holeZ, holeW);  // v3.47 DF347: far, then near (v3.72 DH372: + the holes)
         if (!DofStDisarm(dev)) ok = 0;
         if (ok) *drew = DOFN_DRAWN;
@@ -1439,6 +1875,8 @@ static void DofFrame(void *dev)
             "sharp; the room line counts these frames as \"%s\"; [ScreenEffects] DofSpirit=1 blurs first, as v3.58)", kDofWhyNot[DOFN_SPIRIT]);
     }
     cap =capture && play && (phase == 0 || phase == 1) && g_dofRows && DofPreviewable() && g_dofCapFrame != g_fxFrame;
+    // v3.72.2 DH3722: the next room draw keeps its list 1 for the fill only while depth of field is asked for (one frame late)
+    g_dofHfWant = g_dofHfSite && g_dofHoleFill && !g_dofHfFault && !g_dofFailed && (gate == DOFG_ON || cap);
     if (play) DofRoomTick(room);
     if (gate == DOFG_OFF && !cap) {  // Off: our targets go when the address space runs low (else kept for the next use)
         if ((g_dofFull.tex || g_dofBand.tex) && !FxPageShown() && phase != 2 && DofVaMarginMb() < DOF_KEEP_MARGIN_MB) {
@@ -1529,7 +1967,19 @@ static void DofFrame(void *dev)
         if (gate == DOFG_ON) DofNote(why);
         return;
     }
+    // v3.72.2 DH3722: the walls' own depth first, so the marking and the pause's depth map both see it; after the room's first
+    // filled frame one more probe for the log; DofView 2 shows its masks on the unblurred picture (a test aid: not tallied)
+    DofHfRun(dev, room, draw, cap);
+    // (the re-probe only with verbose logging on: the first live run measured it at 52 ms on a room's first entry, 12 ms after)
+    if (g_logLevel >= 2 && g_dofHfWhy == DOFHF_FILL && g_dofHfParts && !g_dofHfFault && !g_dofHfReprobe && !capture && draw)
+        DofHfReprobe(dev, room, F, (const float(*)[2])fig, figOk, &vp);
+    if (g_dofView == 2 && !cap) {
+        g_dofGpuNow = 0;
+        DofViewLog(room, F, src == DOFF_CLOSE);
+        return;
+    }
     dfOk = DofDrawFrame(dev, draw, cap, F, strength, src == DOFF_CLOSE || g_dofGpuNow >= BGG_FAR, &nSlices, &nDraws, &fail, &drew);
+    DofViewLog(room, F, src == DOFF_CLOSE || g_dofGpuNow >= BGG_FAR);  // v3.72.2 DH3722 (DofView on: once a second)
     g_dofGpuNow = 0;
     if (!dfOk) {  // v3.52 FX352: + farOnly
         if (gate == DOFG_ON) DofNote(DOFN_FAILED);
@@ -1589,6 +2039,7 @@ static void __cdecl DofFrameC(void)
         DofFail("a fault inside the frame", E_FAIL);
     }
     BgPop();
+    InterlockedIncrement(&g_dofHfSeq);  // v3.72.2 DH3722: the captures of this frame are used up (an in-between picture: stale)
     BgPush(BGC_ITEMS);  // v3.60 FQ360: Item Shine's see-through marks, here before the light grid (items.inc SpMarkFrame)
     __try {
         SpMarkFrame(dev);
@@ -1996,6 +2447,7 @@ static void DofInstall(void)
     g_dofCutDemo = GetPrivateProfileIntA("ScreenEffects", "DofCutDemo", 0, g_iniPath) != 0;  // v3.64 DP364 (hidden)
     g_dofDeep = GetPrivateProfileIntA("ScreenEffects", "DofDeepFocus", 1, g_iniPath) != 0;  // v3.70.1 DF3701 (hidden; dof_sim.h)
     g_dofHoles = DofHolesMode(GetPrivateProfileIntA("ScreenEffects", "DofHoles", DOF_HOLES_DEF, g_iniPath));  // v3.72 DH372 (hidden; dof_sim.h DofHolesSharp)
+    DofHfReadIni(1);  // v3.72.2 DH3722: DofHoleFill, DofHoleFillRef, DofView (hidden; read again at every Options exit)
     g_dofPrevOn = GetPrivateProfileIntA("ScreenEffects", "DofPreview", 1, g_iniPath) != 0;
     g_dofProbeOn = GetPrivateProfileIntA("ScreenEffects", "DofProbe", 1, g_iniPath) != 0;
     g_dofLogN = GetPrivateProfileIntA("ScreenEffects", "DofLog", 0, g_iniPath) ? 120 : 0;
@@ -2024,6 +2476,7 @@ static void DofInstall(void)
         return;
     }
     g_dofOn = 1;
+    DofHfInstall();  // v3.72.2 DH3722: the walls' depth capture (its own byte checks; refused alone, depth of field stays)
     if ((ULONG_PTR)g_dofM & 15u) LogAnomaly("depth of field", "the matrix buffer %p is not 16-byte aligned: 0x55BF50 will fault", (void *)g_dofM);
     Log("depth of field: hooks in place (the render frame before the light grid 004EFBCA; the device reset 00402E0D chained to %08lX); "
         "DepthOfField %s, Strength %s; In Play %s, In Cutscenes %s; depth feather %d; probe %s; preview %s", g_dofResetNext,  // v3.71 DF371: + the rows, the feather
