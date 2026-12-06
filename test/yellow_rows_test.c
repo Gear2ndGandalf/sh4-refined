@@ -100,7 +100,7 @@ int main(void)
     char *bNew = Body(lay, "static int OlSrcNew("), *bChg = Body(lay, "static int OlSrcChanged("), *bIn = Body(lay, "static void OlSrcIn(");
     Set sNew = { {{0}}, 0 }, sChg = { {{0}}, 0 }, sIn = { {{0}}, 0 }, sVal = { {{0}}, 0 };
     int i, n;
-    const char *must[4] = { "OLS_MOVIES", "OLS_LOGDETAIL", "OLS_CUSTOM", "OLS_CHEATS" };
+    const char *must[2] = { "OLS_MOVIES", "OLS_LOGDETAIL" };  // v3.74 PACKS374: OLS_CUSTOM / OLS_CHEATS retired (no row)
     Cases(bNew, &sNew), Cases(bChg, &sChg), Cases(bIn, &sIn), ValueSrcs(sim, &sVal);
     printf("value sources %d, OlSrcIn %d, OlSrcNew %d, OlSrcChanged %d\n", sVal.c, sIn.c, sNew.c, sChg.c);
     CHECK(sVal.c > 50, "only %d value sources found (the scan is broken)", sVal.c);
@@ -114,7 +114,7 @@ int main(void)
             CHECK(LineWith(bChg, label, "Snap", "Changed"), "%s: OlSrcChanged's case does not test a snapshot", sNew.n[i]);
     }
     for (i = 0; i < sChg.c; ++i) CHECK(Has(&sNew, sChg.n[i]), "%s: OlSrcChanged case without an OlSrcNew source (dead)", sChg.n[i]);
-    for (n = 0; n < 4; ++n)
+    for (n = 0; n < 2; ++n)
         CHECK(Has(&sVal, must[n]) && Has(&sNew, must[n]) && Has(&sChg, must[n]), "%s: a named row must be a value row built here and answered", must[n]);
     {
         char *rc = Body(win, "static int __cdecl RowChangedDraw(");

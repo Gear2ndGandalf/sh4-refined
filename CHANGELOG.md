@@ -4,6 +4,33 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.74.0 (not yet tested in game)
+
+Your Content becomes Custom Content with one active pack, Voice Volume is fixed and drawn as a bar, and the depth of field
+keeps its focus round the player when the camera is far away.
+
+- **Custom Content (Options > Gameplay):** the page is now three rows. **Packs** chooses the one active pack (Off or a pack's
+  name; a switch reloads at once). **Cheats** opens the active pack's cheats, each On or Off. **Back** leaves. Gone from the
+  game: Your Content, Your Cheats, the per-pack On / Off rows, More Packs, Presets and Reload Now. Only the active pack loads:
+  its pictures, textures, fonts and cheats.
+- **Pack settings:** a pack may carry a `settings.ini` (the old preset format). Choosing the pack applies those Options
+  settings; choosing another pack or Off puts your own values back first. Packs take over the job of presets.
+- **Your loose files on the first start:** until a pack has been chosen once, the loose files in `custom\` keep loading as in
+  v3.73.0, so a working setup is not lost. After the first choice (Off included) only the active pack loads. SH4 Content Manager
+  0.7.1 offers "Make a pack from my loose files" for this.
+- **Voice Volume fixed:** some voice lines ignored the row in v3.73.0 (the game sets their volume at a second place); they now
+  follow it. The row is drawn as a bar like Music and Effects Volume, in steps of 10 %.
+- **Focus Radius (depth of field):** with a far camera the blur is now measured from the player instead of the camera's focus
+  depth alone, so the player and what is close to them stay sharp. On by default; `[ScreenEffects] DofRadius=0` turns it off.
+  No Options row yet. Not used with the Shoulder camera.
+- **Live preview (SH4 Texture Studio):** a texture shared by several maps now shows the painted version after the next room
+  load instead of waiting for a restart.
+- **New ini keys:** `[Content] Pack` (the active pack's folder name; empty = Off), `[ScreenEffects] DofRadius` (default 1),
+  `DofRadiusInner` / `DofRadiusOuter` (0 = the Normal preset). `[Custom] Enabled` and `[Custom] Cheats` are no longer read.
+- **Tools in the package:** SH4 Texture Studio 1.19.4 (was 1.19.2) and SH4 Content Manager 0.7.1 (was 0.5.0: packs you can
+  build from your pictures, fonts, textures, cheats and settings). `SH4Refined\tools\preset_keys.txt` lists the settings a pack
+  may carry.
+
 ## v3.73.0 (not yet tested in game)
 
 Four additions: a voice volume, pickup texts for two weapons, switches for your content packs, and presets.

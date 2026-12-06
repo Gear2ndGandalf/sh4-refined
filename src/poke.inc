@@ -21,7 +21,11 @@
 //   the list's slot (texreset_sim.h TrsLive: the slot moves at park / unpark), never through the slot saved at creation; a
 //   slot NULLed after a device reset is dead (made again at its next use, then from the overlay: TexCreateBody prefers it).
 //   The Pool=1 refill after a reset prefers the overlay (TpAfterReset / TpToManaged through TpkSourceLoad).
+// - v3.74.0 RM374: a key that ended pending:size is released and made again at the next room load when the game kept its
+//   texture loaded (a sheet shared by several maps): TpkRemakeSweep below, poke_sim.h rule 12, hidden [Textures] PokeRemake.
 #include "poke_sim.h"
+
+static int EnmRoomHookIn(void);  // enemies.inc: the room load hook 0x4F0AF8 is in (it calls TpkRoomLoad)
 
 static int g_tpkSwap;                         // [Textures] PokeSwap (hidden): read and logged; the swap is not built (resize=0)
 static unsigned g_tpkMaxMB = TPK_MAXMB_DEF;    // [Textures] PokeMaxMB (hidden)
@@ -77,6 +81,11 @@ static struct { int have; TpKey key; DWORD w, h, fmt, levels, pool; int drawn, l
 static DWORD g_tpkProbeTick, g_tpkDrawSample;
 // the session's counts
 static volatile LONG g_tpkReqs, g_tpkApplied, g_tpkPending, g_tpkRefused, g_tpkBusy, g_tpkFrames;
+// v3.74.0 RM374: the remake set (poke_sim.h rule 12; game thread, under g_tpLock) and the room load's mark (TpkRoomLoad, game thread)
+static TpkRemake g_tpkRemake;
+static int g_tpkRemakeOn = 1;                  // [Textures] PokeRemake (hidden, default 1; 0 = v3.73.0: a shared sheet waits for a restart)
+static int g_tpkRoomMark, g_tpkRoomSeen, g_tpkRemakeFullLogged;
+static volatile LONG g_tpkRemade, g_tpkRemakeLoads;  // the session line: textures released for a remake, room loads that released any
 
 static DWORD TpkUnixNow(void)
 {
@@ -795,6 +804,92 @@ static void TpkCancelPokes(TpKey key, int all)
     if (n) Log("texture poke: %d queued poke key(s) dropped by a later %s", n, all ? "revert_all" : "revert");
 }
 
+// ---------------------------------------------------------------- v3.74.0 RM374: the remake at a room load (poke_sim.h rule 12)
+// 0x4F0AF8 (enemies.inc EnmWrap, RoomInitLoad): a room load happened; the next frame end runs the sweep.
+static void TpkRoomLoad(void)
+{
+    if (!g_tpkOn) return;
+    g_tpkRoomSeen = 1;
+    if (g_tpkRemakeOn) g_tpkRoomMark = 1;
+}
+
+// One live texture given back as the game's own release does it (0x417170 / 0x4172C0: Release + erase; texreset_sim.h rule 3: a
+// NULL slot is "not created yet", every reader makes the texture again at its next use, through the hooks). Only while the
+// game's list holds it under a slot that names it (TpkLiveCheck just said so). Our own tables forget it: the Pool=1 refill list
+// here, the custom layer's live set and Route C in TpkFrameEnd once g_tpLock is left (they have their own lock). 1 = released.
+static int TpkRetire(TpkLive *e)
+{
+    void *const tex = e->tex;
+    int ok = 0, i;
+    __try {
+        TpNode *n = TpMapFind(e->map, tex);
+        if (n && n->val && *n->val == tex) {
+            void **const slot = n->val;
+            TpMapErase(e->map, n);
+            *slot = NULL;
+            TP_RELEASE(tex);
+            ok = 1;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        ok = 0;
+    }
+    if (!ok) return 0;
+    for (i = 0; i < g_tpDefN;)
+        if (g_tpDef[i].tex == tex) g_tpDef[i] = g_tpDef[--g_tpDefN];
+        else ++i;
+    return 1;
+}
+
+// The first frame end after a room load (game thread, under g_tpLock, the device not lost): every key still pending gets its
+// stale live textures released; the entry goes (what is made from now on comes through the hooks). The key in flight keeps its
+// entry: its result decides when its copy ends.
+#define TPK_GONE_MAX 256  // textures released at one room load (more: their keys keep their entry for the next room load)
+static void *g_tpkGone[TPK_GONE_MAX];
+static int g_tpkGoneN;
+static void TpkRemakeSweep(void)
+{
+    char names[8 * 18 + 8];
+    int i, x, keys = 0, tex = 0, failed = 0, o = 0;
+    names[0] = 0;
+    for (i = 0; i < g_tpkRemake.n;) {
+        const TpKey key = g_tpkRemake.key[i];
+        const unsigned seq = g_tpkRemake.seq[i];
+        int hit = 0, cut = 0, bad = 0;
+        if (g_tpkFl.on && g_tpkFl.k->key == key) { ++i; continue; }
+        for (x = 0; x < g_tpkLiveN;) {
+            TpkLive *e = &g_tpkLive[x];
+            if (e->key != key || !TpkRemakeDue(seq, e->madeSeq)) { ++x; continue; }
+            if (!TpkLiveCheck(e)) {  // released by the game meanwhile: gone from the table
+                g_tpkLive[x] = g_tpkLive[--g_tpkLiveN];
+                continue;
+            }
+            if (g_tpkGoneN >= TPK_GONE_MAX) { cut = 1; break; }
+            if (!TpkRetire(e)) { ++failed, ++bad, ++x; continue; }
+            g_tpkGone[g_tpkGoneN++] = e->tex;
+            g_tpkLive[x] = g_tpkLive[--g_tpkLiveN];
+            ++hit;
+        }
+        g_tpkLiveLast = -1;
+        if (hit) {
+            if (keys < 8) o += sprintf_s(names + o, sizeof names - o, "%s%016I64x", keys ? ", " : "", key);
+            ++keys, tex += hit;
+        }
+        if (cut || bad) ++i;  // the rest of this key at the next room load (Codex RM374-001: also a texture that could not be released)
+        else TpkRemakeDrop(&g_tpkRemake, i);  // (the last entry is now at i)
+    }
+    if (failed) {  // Codex RM374-001: the entry stays, so the line is said at most three times a session
+        static int s_said;
+        if (s_said >= 3) failed = 0;
+        else ++s_said;
+    }
+    if (!keys && !failed) return;
+    InterlockedExchangeAdd(&g_tpkRemade, tex);
+    InterlockedIncrement(&g_tpkRemakeLoads);
+    Log("texture poke: %d key(s) still pending after this room load: %s%s: %d live texture(s) the game kept loaded released, made "
+        "again at their next draw (from the poke, or from the layers below after a revert)%s", keys, names, keys > 8 ? ", ..." : "",
+        tex, failed ? "; ANOMALY: some could not be released (tried again at the next room load)" : "");
+}
+
 // FrameEndC (0x415202): the probe, then the queued keys within the frame's budget.
 static void TpkFrameEnd(void)
 {
@@ -811,11 +906,24 @@ static void TpkFrameEnd(void)
         TpkProbeUpdate(now);
     }
     LeaveCriticalSection(&g_tpLock);
-    if (!g_tpkJobs) return;
+    if (!g_tpkJobs && !g_tpkRoomMark) return;
     __try {
         if (((HRESULT(__stdcall *)(void *))VT(dev, 3))(dev) != 0) return;  // TestCooperativeLevel: the device is lost now
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return;
+    }
+    if (g_tpkRoomMark) {  // v3.74.0 RM374: the first frame end after a room load (kept while the device is lost)
+        g_tpkRoomMark = 0;
+        EnterCriticalSection(&g_tpLock);
+        g_tpkGoneN = 0;
+        if (g_tpkRemake.n) TpkRemakeSweep();
+        LeaveCriticalSection(&g_tpLock);
+        while (g_tpkGoneN) {  // the custom layer's live set (its bytes back) and Route C forget the released ones (own lock)
+            void *const t = g_tpkGone[--g_tpkGoneN];
+            if (g_cuLive.n) CuBankForget(t);
+            CuReplForget(t);
+        }
+        if (!g_tpkJobs) return;
     }
     QueryPerformanceFrequency(&qf);
     QueryPerformanceCounter(&q0);
@@ -879,6 +987,15 @@ static void TpkFrameEnd(void)
             ++f->job->nextKey;
             LeaveCriticalSection(&g_tpkQLock);
             if (f->frames > 1) InterlockedIncrement(&g_tpkSplitKeys);
+            if (g_tpkRemakeOn) {  // v3.74.0 RM374: pending:size -> released and made again at the next room load (poke_sim.h rule 12)
+                int full;
+                EnterCriticalSection(&g_tpLock);
+                full = TpkRemakeNote(&g_tpkRemake, f->k->key, res, g_tpkMadeSeq) < 0;
+                LeaveCriticalSection(&g_tpLock);
+                if (full && !g_tpkRemakeFullLogged++)
+                    Log("texture poke: more than %d keys wait for a room load: the further ones show after a game restart if the "
+                        "game keeps their texture loaded", TPK_REMAKE_MAX);
+            }
             f->on = 0;
         } else
             ++f->steps;
@@ -937,8 +1054,8 @@ static void TpkWriteSession(void)
     o = sprintf_s(s, sizeof s,
                   "[Session]\r\nprotocol=%d\r\ngame=%s\r\npid=%lu\r\nheartbeat=%lu\r\nbuild=%s\r\n\r\n"
                   "[Capabilities]\r\nactions=poke,revert,revert_all\r\nformats=DXT1,DXT3,DXT5,A8R8G8B8,X8R8G8B8\r\nmax_mb=%u\r\n"
-                  "resize=0\r\nwhy=\r\n\r\n[Probe]\r\n",
-                  TPK_PROTOCOL, game, GetCurrentProcessId(), TpkUnixNow(), SH4WM_VERSION, g_tpkMaxMB);
+                  "resize=0\r\nremake=%d\r\nwhy=\r\n\r\n[Probe]\r\n",  // v3.74.0 RM374: remake=1: a pending:size key shows at the next room load also when the game keeps its texture loaded
+                  TPK_PROTOCOL, game, GetCurrentProcessId(), TpkUnixNow(), SH4WM_VERSION, g_tpkMaxMB, g_tpkRemakeOn && EnmRoomHookIn());
     EnterCriticalSection(&g_tpkQLock);
     if (g_tpkProbe.have)
         o += sprintf_s(s + o, sizeof s - o, "key=%016I64x\r\nwidth=%lu\r\nheight=%lu\r\nformat=%s\r\nlevels=%lu\r\npool=%s\r\n"
@@ -1323,6 +1440,7 @@ static void TpkReadIni(void)
     IniStr("Textures", "PokeDir", dir, sizeof dir);
     g_tpkMaxMB = TpkMaxMBClamp(g_iniFallback ? TPK_MAXMB_DEF : (int)GetPrivateProfileIntA("Textures", "PokeMaxMB", TPK_MAXMB_DEF, g_iniPath));
     g_tpkSwap = g_iniFallback ? 0 : GetPrivateProfileIntA("Textures", "PokeSwap", 0, g_iniPath) == 1;
+    g_tpkRemakeOn = g_iniFallback ? 1 : GetPrivateProfileIntA("Textures", "PokeRemake", 1, g_iniPath) != 0;  // v3.74.0 RM374 (hidden)
     if (!poke) {
         Log("texture poke: [Textures] Poke=0: SH4 Texture Studio's live preview is off (no thread, no file access)");
         return;
@@ -1394,9 +1512,19 @@ static void TpkStart(void)
     Log("texture poke: receiver on (protocol %d): PokeDir %s%s; %d excluded key(s); overlay cap %u MB (PokeMaxMB); PokeSwap %d (a "
         "poke of another size answers pending:size%s); applied at the frame end (00415202) with a step target of %.1f ms a frame (a target, not a cap: a frame's first step always runs and one UpdateTexture is not split; the session line gives the measured worst step and the first-step overrun): "
         "one key at a time in request order, a big key in row bands over several frames (the smallest mip first, level 0 last; "
-        "the ack after its last band)",  // v3.71.0 P2 PS371 (Codex Sol R03: v3.70's "32 MB / 1.5 ms a frame" was a start rule)
+        "the ack after its last band); PokeRemake %d (a key still pending:size after a room load, because the game keeps its "
+        "texture loaded, has that texture released there and made again from the poke%s)",  // v3.71.0 P2 PS371 (Codex Sol R03: v3.70's "32 MB / 1.5 ms a frame" was a start rule); v3.74.0 RM374
         TPK_PROTOCOL, g_tpkDir, g_tpkDirSet ? " (PokeDir)" : " (Texture Studio's own)", g_tpkSkipN, g_tpkMaxMB, g_tpkSwap,
-        g_tpkSwap ? ": the swap is not in this build" : "", (double)TPK_FRAME_US / 1000.0);
+        g_tpkSwap ? ": the swap is not in this build" : "", (double)TPK_FRAME_US / 1000.0, g_tpkRemakeOn,
+        g_tpkRemakeOn ? "" : ": off");
+}
+
+// Init, after EnemiesInstall (the room load hook 0x4F0AF8 is its): without the hook no room load is seen.
+static void TpkRemakeCheck(void)
+{
+    if (g_tpkOn && g_tpkRemakeOn && !EnmRoomHookIn())
+        Log("texture poke: PokeRemake is NOT active: the room load hook 004F0AF8 is not in (session.ini says remake=0; a sheet the "
+            "game keeps loaded shows a poke of another size after Install and a game restart)");
 }
 
 // LhSessionEndC: the session's line.
@@ -1405,10 +1533,12 @@ static void TpkSessionLine(void)
     if (!g_tpkOn) return;
     Log("texture poke: session: %ld request(s), %ld key(s) applied, %ld pending, %ld refused, %ld busy ack(s); overlay at the end "
         "%d key(s), %.1f MB (dropped at exit); %ld key(s) split over frames, worst frame of poke steps %.2f ms, worst step %.2f ms (target %.1f ms; a frame's first step overran it by at most %.2f ms), "
-        "memory high water %.1f MB (overlay + queued + staging; PokeMaxMB %u)%s",
+        "memory high water %.1f MB (overlay + queued + staging; PokeMaxMB %u)%s; %ld texture(s) the game kept loaded released for a "
+        "remake at %ld room load(s), %d key(s) still waiting for one",
         g_tpkReqs, g_tpkApplied, g_tpkPending, g_tpkRefused, g_tpkBusy, g_tpkOvN, (double)g_tpkOvBytes / 1048576.0, g_tpkSplitKeys,
         (double)g_tpkWorstUs / 1000.0, (double)g_tpkWorstStepUs / 1000.0, (double)TPK_FRAME_US / 1000.0, (double)g_tpkFirstOverUs / 1000.0, (double)g_tpkMemHigh / 1048576.0, g_tpkMaxMB,
-        g_tpkNoCopyRects ? "; CopyRects into DEFAULT failed on this backend (one UpdateTexture a texture)" : "");  // v3.71.0 P2 PS371 (I03)
+        g_tpkNoCopyRects ? "; CopyRects into DEFAULT failed on this backend (one UpdateTexture a texture)" : "", g_tpkRemade,
+        g_tpkRemakeLoads, g_tpkRemake.n);  // v3.71.0 P2 PS371 (I03); v3.74.0 RM374
 }
 
 // DllMain detach: the session record goes (the watcher stops; at process exit it is gone already).

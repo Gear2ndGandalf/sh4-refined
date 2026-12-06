@@ -22,6 +22,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT_H = os.path.join(ROOT, 'src', 'preset_keys.h')
 OUT_TXT = os.path.join(ROOT, 'src', 'preset_keys.txt')
+# v3.74 PACKS374 (PACKS374_SPEC.md Amendment A3): the package's whitelist for Content Manager: the same lines with # notes on top
+OUT_TOOLS = os.path.join(ROOT, 'tools', 'preset_keys.txt')
+TOOLS_HEAD = ('# SH4 Refined: the Options settings a pack\'s settings.ini (and a preset file) may carry, one "[Section] Key" per line.\r\n'
+              '# Generated from the game\'s own key table (tools\\gen_preset_keys.py; test\\preset_sim_test.c checks they agree).\r\n'
+              '# Any other key in settings.ini is skipped (window size / monitor, key binds, save banks and the log are never applied).\r\n')
 SRC = os.path.join(ROOT, 'src')
 
 sys.dont_write_bytecode = True
@@ -254,6 +259,11 @@ def read_bytes(path):
         return None
 
 
+def tools_text(txt):  # v3.74 PACKS374 (A3): tools\preset_keys.txt (CRLF, as the package's text files)
+    lines = [l for l in txt.replace('\r\n', '\n').split('\n') if l]
+    return (TOOLS_HEAD + ''.join(l + '\r\n' for l in lines)).encode('ascii')
+
+
 def main():
     check = '--check' in sys.argv[1:]
     try:
@@ -288,7 +298,7 @@ def main():
             return 1
         want_h = h.encode('ascii')
         want_t = txt.encode('ascii')
-        if read_bytes(OUT_H) != want_h or read_bytes(OUT_TXT) != want_t:
+        if read_bytes(OUT_H) != want_h or read_bytes(OUT_TXT) != want_t or read_bytes(OUT_TOOLS) != tools_text(txt):
             print('FAIL: src\\preset_keys.h / .txt are not what the layout gives; run tools\\gen_preset_keys.py')
             return 1
         print('check: ok')
@@ -301,6 +311,8 @@ def main():
         f.write(h.encode('ascii'))
     with open(OUT_TXT, 'wb') as f:
         f.write(txt.encode('ascii'))
+    with open(OUT_TOOLS, 'wb') as f:  # v3.74 PACKS374 (A3)
+        f.write(tools_text(txt))
     print('wrote %s and %s' % (OUT_H, OUT_TXT))
     return 0
 

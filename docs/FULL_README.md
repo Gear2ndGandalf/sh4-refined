@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.73.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.74.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.73.0 dll except for its time stamps.
+>   v3.74.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1637,6 +1637,42 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
   (kept) and a good one is used or made.
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
+
+## New in v3.74.0
+
+Your Content becomes Custom Content with one active pack, Voice Volume is fixed and drawn as a bar, and the depth of field
+keeps its focus round the player when the camera is far away.
+
+- **Custom Content (Options > Gameplay):** the page is now three rows. **Packs** chooses the one active pack (Off or a pack's
+  name; a switch reloads at once). **Cheats** opens the active pack's cheats, each On or Off. **Back** leaves. Gone from the
+  game: Your Content, Your Cheats, the per-pack On / Off rows, More Packs, Presets and Reload Now. Only the active pack loads:
+  its pictures, textures, fonts and cheats.
+- **Pack settings:** a pack may carry a `settings.ini` (the old preset format). Choosing the pack applies those Options
+  settings; choosing another pack or Off puts your own values back first. Packs take over the job of presets.
+- **Your loose files on the first start:** until a pack has been chosen once, the loose files in `custom\` keep loading as in
+  v3.73.0, so a working setup is not lost. After the first choice (Off included) only the active pack loads. SH4 Content Manager
+  0.7.1 offers "Make a pack from my loose files" for this.
+- **Voice Volume fixed:** some voice lines ignored the row in v3.73.0 (the game sets their volume at a second place); they now
+  follow it. The row is drawn as a bar like Music and Effects Volume, in steps of 10 %.
+- **Focus Radius (depth of field):** with a far camera the blur is now measured from the player instead of the camera's focus
+  depth alone, so the player and what is close to them stay sharp. On by default; `[ScreenEffects] DofRadius=0` turns it off.
+  No Options row yet. Not used with the Shoulder camera.
+- **Live preview (SH4 Texture Studio):** a texture shared by several maps now shows the painted version after the next room
+  load instead of waiting for a restart.
+- **New ini keys:** `[Content] Pack` (the active pack's folder name; empty = Off), `[ScreenEffects] DofRadius` (default 1),
+  `DofRadiusInner` / `DofRadiusOuter` (0 = the Normal preset). `[Custom] Enabled` and `[Custom] Cheats` are no longer read.
+- **Tools in the package:** SH4 Texture Studio 1.19.4 (was 1.19.2) and SH4 Content Manager 0.7.1 (was 0.5.0: packs you can
+  build from your pictures, fonts, textures, cheats and settings). `SH4Refined\tools\preset_keys.txt` lists the settings a pack
+  may carry.
+
+| Ini key | Default | What it does |
+|---|---|---|
+| `[Content] Pack` | (missing) | v3.74.0: the folder name of the active pack in `SH4Refined\custom\` (case ignored). Empty = Off. While the key is missing, the loose files load as in v3.73.0 and the first pack that was on in `load_order.txt` is active. Written by the Packs row (Options left with Yes) and by SH4 Content Manager. |
+| `[ScreenEffects] DofRadius` | 1 | v3.74.0, hidden: 1 = with a far camera the depth of field is measured from the player (the Focus Radius); 0 = the depth rule alone, as v3.73.0. |
+| `[ScreenEffects] DofRadiusInner` / `DofRadiusOuter` | 0 | v3.74.0, hidden: the sharp radius and the radius of the deepest blur; 0 = the Normal preset (130 / 420). |
+| `[Textures] PokeRemake` | 1 | v3.74.0, hidden: 1 = a live-preview texture the game keeps loaded is made again after a room load; 0 = as v3.73.0 (it waits for a restart). |
+| `[Sound] VoiceTrace` | 0 | v3.74.0, hidden diagnostic: 1 = one log line per voice clip and place where Voice Volume is applied. |
+| `[Custom] Enabled`, `[Custom] Cheats` | - | No longer read from v3.74.0 (their rows are gone); left in the ini untouched. |
 
 ## New in v3.73.0
 

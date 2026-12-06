@@ -271,6 +271,59 @@ int main(void)
         CHECK(CheRearmDue(1, &seen) && seen == 1 && !CheRearmDue(1, &seen), "moved: due once");
         CHECK(CheRearmDue(5, &seen) && seen == 5, "several restarts between two looks: due once, the latest seen");
     }
+    {   // v3.74 MENU374B: CheSetOnText (the pack page's cheat rows write only the cheat's own on= value)
+        static char o[CHE_FILE_MAX + 64];
+        size_t n = 0;
+        int r;
+        const char *t;
+#define SETON(txt, nm, v) (n = 0, r = CheSetOnText(txt, strlen(txt), nm, v, o, sizeof o, &n), o[r == CHE_SET_WRITE ? n : 0] = 0, r)
+        // CRLF, comments, two cheats: only B's value changes
+        t = "; my cheats\r\n[Cheat.A]\r\nkind=freeze\r\ntype=u16\r\nat=0xA01234\r\nvalue=15\r\non=1\r\n\r\n# B\r\n[Cheat.B]\r\nlabel=Bee\r\nkind=value\r\ntype=u8\r\nat=0xA01300\r\nvalue=1\r\non=0   ; off for now\r\n";
+        CHECK(SETON(t, "B", 1) == CHE_SET_WRITE && n == strlen(t) && !strcmp(o, "; my cheats\r\n[Cheat.A]\r\nkind=freeze\r\ntype=u16\r\nat=0xA01234\r\nvalue=15\r\non=1\r\n\r\n# B\r\n[Cheat.B]\r\nlabel=Bee\r\nkind=value\r\ntype=u8\r\nat=0xA01300\r\nvalue=1\r\non=1   ; off for now\r\n"),
+              "CRLF + comments: one byte changed (%s)", o);
+        Reset();
+        Parse(o, 0);
+        CHECK(Find("A") && Find("A")->on == 1 && Find("B") && Find("B")->on == 1 && St("B") == CHE_OK, "the new text parses: B on");
+        CHECK(SETON(t, "a", 0) == CHE_SET_WRITE && strstr(o, "value=15\r\non=0\r\n") && strstr(o, "on=0   ; off for now") && n == strlen(t), "the name's case is ignored; A off");
+        CHECK(SETON(t, "A", 1) == CHE_SET_SAME && n == 0, "already on: nothing to write");
+        CHECK(SETON(t, "B", 0) == CHE_SET_SAME, "already off: nothing to write");
+        CHECK(SETON(t, "C", 1) == CHE_SET_NONE, "no such cheat");
+        CHECK(SETON("; [Cheat.A]\non=0\n", "A", 1) == CHE_SET_NONE, "a section in a comment is not the cheat");
+        // LF, a missing final newline
+        t = "[Cheat.A]\nkind=freeze\ntype=u16\nat=0xA01234\nvalue=15\non=0";
+        CHECK(SETON(t, "A", 1) == CHE_SET_WRITE && !strcmp(o, "[Cheat.A]\nkind=freeze\ntype=u16\nat=0xA01234\nvalue=15\non=1"), "LF, no final newline kept (%s)", o);
+        // the key's case, blanks around '=', a comment after the value, an empty value, a bad value
+        CHECK(SETON("[Cheat.A]\r\n  ON = 0 ; c\r\n", "A", 1) == CHE_SET_WRITE && !strcmp(o, "[Cheat.A]\r\n  ON = 1 ; c\r\n"), "ON = 0 ; c -> ON = 1 ; c (%s)", o);
+        CHECK(SETON("[Cheat.A]\non=\n", "A", 1) == CHE_SET_WRITE && !strcmp(o, "[Cheat.A]\non=1\n"), "an empty value gets the digit (%s)", o);
+        CHECK(SETON("[Cheat.A]\non=yes\t\n", "A", 0) == CHE_SET_WRITE && !strcmp(o, "[Cheat.A]\non=0\t\n"), "a refused value is replaced, its blanks kept (%s)", o);
+        CHECK(SETON("[Cheat.A]\nonx=0\nonly=1\n", "A", 0) == CHE_SET_SAME, "onx= / only= are not on=: no on= line, off already");
+        // two on= lines: the last (CheParse's) is the one changed
+        CHECK(SETON("[Cheat.A]\non=1\non=0\n", "A", 1) == CHE_SET_WRITE && !strcmp(o, "[Cheat.A]\non=1\non=1\n"), "the last on= line (%s)", o);
+        // a second section of the same name (refused by CheParse) is never touched
+        CHECK(SETON("[Cheat.A]\non=0\n[Cheat.A]\non=0\n", "A", 1) == CHE_SET_WRITE && !strcmp(o, "[Cheat.A]\non=1\n[Cheat.A]\non=0\n"), "the first section only (%s)", o);
+        // no on= line: inserted after the header with its line ending; an on= in the next section is not the cheat's
+        t = "[Cheat.A]\r\nkind=freeze\r\ntype=u16\r\nat=0xA01234\r\nvalue=15\r\n[Other]\r\non=0\r\n";
+        CHECK(SETON(t, "A", 1) == CHE_SET_WRITE && !strcmp(o, "[Cheat.A]\r\non=1\r\nkind=freeze\r\ntype=u16\r\nat=0xA01234\r\nvalue=15\r\n[Other]\r\non=0\r\n"), "inserted, CRLF (%s)", o);
+        Reset();
+        Parse(o, 0);
+        CHECK(Find("A") && Find("A")->on == 1 && St("A") == CHE_OK, "the inserted line parses: A on");
+        CHECK(SETON("[Cheat.A]\nkind=value\n", "A", 1) == CHE_SET_WRITE && !strcmp(o, "[Cheat.A]\non=1\nkind=value\n"), "inserted, LF (%s)", o);
+        CHECK(SETON("x=1\r\n[Cheat.A]", "A", 1) == CHE_SET_WRITE && !strcmp(o, "x=1\r\n[Cheat.A]\r\non=1"), "a header that ends the file: the file's line ending, no final newline (%s)", o);
+        CHECK(SETON("[Cheat.A]", "A", 1) == CHE_SET_WRITE && !strcmp(o, "[Cheat.A]\r\non=1"), "a one-line file: CRLF (%s)", o);
+        CHECK(SETON("x=1\n[Cheat.A]\r", "A", 1) == CHE_SET_WRITE && !strcmp(o, "x=1\n[Cheat.A]\r\non=1"), "a header ending in CR at the end: its CR + LF (%s)", o);
+        CHECK(SETON("[Cheat.A]\nkind=value\n", "A", 0) == CHE_SET_SAME, "off with no on= line: already off");
+        // a BOM is kept
+        CHECK(SETON("\xEF\xBB\xBF[Cheat.A]\non=0\n", "A", 1) == CHE_SET_WRITE && !strcmp(o, "\xEF\xBB\xBF[Cheat.A]\non=1\n"), "the BOM kept");
+        // refusals
+        n = 0;
+        CHECK(CheSetOnText("[Cheat.A]\non=0\n", 15, "A", 1, o, 14, &n) == CHE_SET_BIG && n == 0, "over cap: refused");
+        CHECK(CheSetOnText("[Cheat.A]\non=0\n", 15, "A", 1, o, 15, &n) == CHE_SET_WRITE && n == 15, "exactly the room: written");
+        CHECK(CheSetOnText("[Cheat.A]\n", 10, "A", 1, o, 14, &n) == CHE_SET_BIG, "an insert past cap: refused");
+        CHECK(CheSetOnText("[Cheat.A]\0on=0\n", 15, "A", 1, o, sizeof o, &n) == CHE_SET_BAD, "a NUL byte: refused");
+        CHECK(SETON("[Cheat.A b]\non=0\n", "A b", 1) == CHE_SET_BAD, "a name CheParse never accepts: refused");
+        CHECK(SETON("[Cheat.A]\non=0\n", "", 1) == CHE_SET_BAD, "an empty name: refused");
+#undef SETON
+    }
     printf("cheats_sim_test: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

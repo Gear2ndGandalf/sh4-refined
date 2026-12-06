@@ -45,11 +45,8 @@ static void MrTexts(void)
     static const char *const kLine[LOG_ROW_N] = { OLW_GAMEPLAY_LOG_DETAIL_VD_NORMAL, OLW_GAMEPLAY_LOG_DETAIL_VD_DETAILED,
                                                    OLW_GAMEPLAY_LOG_DETAIL_VD_EVERY_STEP, OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP };
     int v;
-    Encode(g_txtMr[MRM_CU_D0], sizeof g_txtMr[0], OLW_YCONTENT_YOUR_CONTENT_VD_OFF);
-    Encode(g_txtMr[MRM_CU_D1], sizeof g_txtMr[0], OLW_YCONTENT_YOUR_CONTENT_VD_ON);
-    Encode(g_txtCh[CHM_D0], sizeof g_txtCh[0], OLW_YCONTENT_YOUR_CHEATS_VD_OFF);  // v3.69 P5
-    Encode(g_txtCh[CHM_D1], sizeof g_txtCh[0], OLW_YCONTENT_YOUR_CHEATS_VD_ON);
-    Encode(g_txtCh[CHM_GREY], sizeof g_txtCh[0], OLW_YCONTENT_YOUR_CHEATS_GREY);  // v3.69
+    // v3.74 PACKS374: the Your Content / Your Cheats rows are gone (no page holds them); their texts stay empty
+    (void)g_txtCh;
     for (v = 0; v < LOG_ROW_N; ++v) {
         Encode(g_txtMr[MRM_LD_V0 + v], sizeof g_txtMr[0], kWord[v]);
         Encode(g_txtMr[MRM_LD_D0 + v], sizeof g_txtMr[0], kLine[v]);
@@ -76,6 +73,9 @@ static int __cdecl ChRowIn(BYTE *cfg, int count)
     int v;
     (void)cfg;
     (void)count;
+    // v3.74 MENU374B: combo-shaped. Enter or a click on the label opens "your own files"' cheats (page 43) when
+    // custom\cheats\cheats.ini lists one; else Enter switches the row as before (the arrows / value column always switch it)
+    if (g_subScreenOn && FcComboOk() && CpHasCheats("")) return CpOpen(LP_YC_PACK, -1, "");
     v = StepValue(g_cheEnabled != 0, 2);
     if (v >= 0) CheSetEnabled(v, "Options");
     return 0;
@@ -102,24 +102,25 @@ static void MrSnapshot(void)
     g_mrSnapCu = g_cuEnabled != 0;
     g_mrSnapCh = g_cheEnabled != 0;  // v3.69 P5
     g_mrSnapLd = g_logLevel;
-    PkSnapshot();  // v3.73 P3: each listed pack's state by name (v373_iface.h; packrows.inc)
+    PkSnapshot();  // v3.73 P3  // v3.74 PACKS374: the active pack and whether [Content] Pack existed (packrows.inc)
+    CpSnapshot();  // v3.74 MENU374B: no cheat switched from a pack page yet (packrows.inc)
 }
 static int MrCuChanged(void) { return g_snapOn && (g_cuEnabled != 0) != g_mrSnapCu; }  // v3.70.1 P4: the rows' own yellow (layout.inc OlSrcChanged)
 static int MrChChanged(void) { return g_snapOn && (g_cheEnabled != 0) != g_mrSnapCh; }
 static int MrLdChanged(void) { return g_snapOn && g_logLevel != g_mrSnapLd; }
-static int MrChanged(void) { return g_snapOn && ((g_cuEnabled != 0) != g_mrSnapCu || (g_cheEnabled != 0) != g_mrSnapCh || g_logLevel != g_mrSnapLd || PkChanged()); }  // v3.69 P5: + Your Cheats  // v3.73 P3: + the pack rows (CONTRACT 2.1 step 5)
+static int MrChanged(void) { return g_snapOn && (g_logLevel != g_mrSnapLd || PkChanged() || CpChanged()); }  // v3.74 PACKS374: Your Content / Your Cheats are gone (A5: their keys are ignored)  // v3.74 MENU374B: + the cheats switched on a pack page  // v3.69 P5: + Your Cheats  // v3.73 P3: + the pack rows (CONTRACT 2.1 step 5)
 static void MrDiscard(void)
 {
     if (!g_snapOn) return;
-    PkDiscard();  // v3.73 P3: the packs switched back (packrows.inc)  // v3.73 LIVE FIX: before Your Content's own switch
-    CuSetEnabled(g_mrSnapCu, "Options: No at the exit");
-    CheSetEnabled(g_mrSnapCh, "Options: No at the exit");  // v3.69 P5
+    PkDiscard();  // v3.74 PACKS374: the pack of the Options' open again, with its settings (packrows.inc)
+    CpDiscard();  // v3.74 MENU374B: each cheat switched on a pack page: its on= line back (packrows.inc)
+    // v3.74 PACKS374: no CuSetEnabled / CheSetEnabled here: [Custom] Enabled / Cheats are left in the ini untouched (A5)
     LogLevelSet(g_mrSnapLd, "Options: No at the exit");
 }
 
 static void MrInstall(void)  // Init (DllMain), before the Options tables are built
 {
     MrTexts();
-    LogV("options: Gameplay > Your Content ([Custom] Enabled %d) and Log Detail ([Log] Level %d): live rows, texts MSG_V66 + 96 .. %d",
-         g_cuEnabled != 0, g_logLevel, 96 + MRM_N - 1);
+    LogV("options: Gameplay > Custom Content (the pack in use: %s) and Log Detail ([Log] Level %d): live rows, texts MSG_V66 + 96 .. %d",
+         g_cuActive[0] ? g_cuActive : "none", g_logLevel, 96 + MRM_N - 1);
 }

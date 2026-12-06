@@ -160,10 +160,48 @@ static void TestExe(void)
     free(img);
 }
 
+// v3.74 BARS374: the percent <-> segment rule of Refined's volume rows (Voice Volume) and the stub with g_vbExtraIn set
+static void TestSegments(void)
+{
+    int p, s, prev = -1;
+    CHECK(VB_SEGS == 10, "the stock gauge has 10 segments (0x523880: cmp esi,0Ah)");
+    for (s = 0; s <= VB_SEGS; ++s) {
+        CHECK(VbPctOfSeg(s) == s * 10, "segment %d -> %d %%", s, VbPctOfSeg(s));
+        CHECK(VbSegOfPct(VbPctOfSeg(s)) == s, "segment %d round trip", s);
+    }
+    CHECK(VbPctOfSeg(-1) == 0 && VbPctOfSeg(11) == 100, "segments clamp");
+    for (p = -5; p <= 105; ++p) {
+        const int g = VbSegOfPct(p), q = p < 0 ? 0 : p > 100 ? 100 : p;
+        int d = VbPctOfSeg(g) - q;
+        if (d < 0) d = -d;
+        CHECK(g >= 0 && g <= VB_SEGS && d <= 5, "%d %% -> segment %d (%d %%): the nearest", p, g, VbPctOfSeg(g));
+        CHECK(g >= prev, "%d %%: monotonic", p);
+        prev = g;
+    }
+    CHECK(VbSegOfPct(95) == 10 && VbSegOfPct(94) == 9 && VbSegOfPct(5) == 1 && VbSegOfPct(4) == 0 && VbSegOfPct(55) == 6,
+          "halves round up: 95 -> 10, 5 -> 1, 55 -> 6");
+    CHECK(VbSegStep(0, 1) == -1 && VbSegStep(10, 0) == -1, "the ends clamp: no change (as 0x524C00)");
+    CHECK(VbSegStep(0, 0) == 1 && VbSegStep(10, 1) == 9 && VbSegStep(5, 1) == 4 && VbSegStep(5, 0) == 6, "one segment a step");
+    CHECK(VbSegStep(VbSegOfPct(95), 1) == 9 && VbPctOfSeg(VbSegStep(VbSegOfPct(95), 1)) == 90, "95 %%: Left -> 90 %%");
+    CHECK(VbSegStep(VbSegOfPct(95), 0) == -1, "95 %%: Right at the full bar: no change, 95 %% kept");
+    CHECK(VbSegStep(-3, 0) == 1 && VbSegStep(14, 1) == 9, "an out-of-range segment clamps first");
+    {
+        const unsigned long voice = 0x10012340;
+        CHECK(!VbBarRule(voice, 0x157) && !Bar(voice, 0x157), "g_vbExtraIn 0: the Voice row draws its text");
+        CHECK(!VbBarRule(0, 0x157) && !Bar(0, 0x157), "g_vbExtraIn 0: an input 0 is not a bar");
+        g_vbExtraIn = voice;
+        CHECK(VbBarRule(voice, 0x157) && Bar(voice, 0x157) && Bar(voice, 0x24), "g_vbExtraIn set: the Voice row is a bar, any label");
+        CHECK(!Bar(voice + 1, 0x157) && !Bar(0, 0x157) && Bar(VB_IN_BGM, 0x157) && Bar(0x524B60, 0x25) && !Bar(0x524B60, 0x27),
+              "g_vbExtraIn set: other records as before");
+        g_vbExtraIn = 0;
+    }
+}
+
 int main(void)
 {
     TestStub();
     TestBytes();
+    TestSegments();
     TestExe();
     printf("%s: %d checks, %d failed\n", g_fail ? "FAILED" : "OK", g_n, g_fail);
     return g_fail ? 1 : 0;

@@ -573,4 +573,106 @@ static void CheDescribe(const CheCheat *c, char *out, size_t cap)
         else _snprintf_che(out, cap, "[Cheat.%s] %s %s %s = %u", c->name, CheKindName(c->kind), CheTypeName(c->type), a, u);
     }
 }
+
+// ---------------------------------------------------------------- v3.74 MENU374B: a cheat switched from the Options (its on= line)
+// The pack page's cheat rows (packrows.inc) write the cheat's own on= key in its cheats.ini, nothing else: CheSetOnText makes the
+// new file text from the old one. The lines are read exactly as CheParse reads them (split at '\n', trimmed, ';' / '#' lines
+// and "; text" after whitespace are comments, a line starting with '[' ends a section). The FIRST [Cheat.<name>] section (case
+// ignored, as CheParse's duplicate rule: a later one is refused) is the cheat; in it the LAST on= line is the one CheParse keeps,
+// and only its value (the characters between the '=' plus its blanks and the comment / blanks / line end) becomes "0" or "1".
+// Every other byte is kept: BOM, comments, order, CRLF / LF, a missing final newline. A section without an on= line gets
+// "on=<d>" as the line right after its header, with the header's own line ending (a header that ends the file: the file's
+// first line ending, else CRLF; the file still has no final newline). Off for a cheat with no on= line is already true.
+// CHE_SET_WRITE: out / *outLen hold the new text; CHE_SET_SAME: the file already says it (nothing to write); CHE_SET_NONE: no
+// such cheat; CHE_SET_BIG: over CHE_FILE_MAX or over cap; CHE_SET_BAD: a NUL byte in the text or a name CheParse never accepts.
+enum { CHE_SET_BAD = -3, CHE_SET_BIG = -2, CHE_SET_NONE = -1, CHE_SET_WRITE = 1, CHE_SET_SAME = 2 };
+static int CheIsBlank(char c) { return c == ' ' || c == '\t' || c == '\r'; }
+static int CheSetOnText(const char *text, size_t len, const char *name, int on, char *out, size_t cap, size_t *outLen)
+{
+    size_t i = 0, hdrNext = 0, hdrEnd = 0, vs = 0, ve = 0, nl = name ? strlen(name) : 0;
+    int inSect = 0, found = 0, haveOn = 0;
+    const char dg = on ? '1' : '0';
+    *outLen = 0;
+    if (!text || !name || nl < 1 || nl > 32 || !CheNameOk(name)) return CHE_SET_BAD;
+    if (len > CHE_FILE_MAX) return CHE_SET_BIG;
+    if (len && memchr(text, 0, len)) return CHE_SET_BAD;
+    if (len >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF) i = 3;
+    while (i < len) {
+        size_t ls = i, le, a, b, c;
+        const char *eq;
+        while (i < len && text[i] != '\n') ++i;
+        le = i;
+        if (i < len) ++i;  // past the '\n'
+        a = ls, b = le;
+        while (a < b && CheIsBlank(text[a])) ++a;
+        while (b > a && CheIsBlank(text[b - 1])) --b;
+        if (a == b || text[a] == ';' || text[a] == '#') continue;
+        for (c = a + 1; c < b; ++c)  // a comment: ";" after whitespace
+            if (text[c] == ';' && (text[c - 1] == ' ' || text[c - 1] == '\t')) {
+                b = c;
+                break;
+            }
+        while (b > a && CheIsBlank(text[b - 1])) --b;
+        if (text[a] == '[') {
+            const char *close;
+            if (inSect) break;  // the cheat's section ends here
+            if (found) continue;  // (a second section of the same name: CheParse refuses it)
+            close = (const char *)memchr(text + a, ']', b - a);
+            if (close && (size_t)(close - text) >= a + 7 && !_strnicmp_che(text + a + 1, "Cheat.", 6) &&
+                (size_t)(close - text) - (a + 7) == nl && !_strnicmp_che(text + a + 7, name, nl)) {
+                inSect = found = 1;
+                hdrEnd = le, hdrNext = i;
+            }
+            continue;
+        }
+        if (!inSect) continue;
+        eq = (const char *)memchr(text + a, '=', b - a);
+        if (!eq) continue;
+        {
+            size_t k0 = a, k1 = (size_t)(eq - text);
+            while (k1 > k0 && CheIsBlank(text[k1 - 1])) --k1;
+            if (k1 - k0 != 2 || CheLower((unsigned char)text[k0]) != 'o' || CheLower((unsigned char)text[k0 + 1]) != 'n') continue;
+        }
+        vs = (size_t)(eq - text) + 1;
+        while (vs < b && CheIsBlank(text[vs])) ++vs;
+        ve = b < vs ? vs : b;
+        haveOn = 1;  // (the last on= line of the section wins, as in CheParse)
+    }
+    if (!found) return CHE_SET_NONE;
+    if (haveOn) {
+        if (ve - vs == 1 && text[vs] == dg) return CHE_SET_SAME;
+        if (len - (ve - vs) + 1 > cap) return CHE_SET_BIG;
+        memcpy(out, text, vs);
+        out[vs] = dg;
+        memcpy(out + vs + 1, text + ve, len - ve);
+        *outLen = len - (ve - vs) + 1;
+        return CHE_SET_WRITE;
+    }
+    if (!on) return CHE_SET_SAME;  // no on= line: the cheat is off already
+    {
+        char ins[8];
+        size_t n = 0, at;
+        if (hdrNext > hdrEnd) {  // the header's line has its '\n': "on=1" + the same line ending, right after it
+            at = hdrNext;
+            ins[n++] = 'o', ins[n++] = 'n', ins[n++] = '=', ins[n++] = dg;
+            if (hdrEnd > 0 && text[hdrEnd - 1] == '\r') ins[n++] = '\r';
+            ins[n++] = '\n';
+        } else {  // the header ends the file: a line ending, then "on=1" (still no final newline)
+            const char *f = len ? (const char *)memchr(text, '\n', len) : NULL;
+            at = len;
+            if (len && text[len - 1] == '\r') ins[n++] = '\n';
+            else {
+                if (!f || (f > text && f[-1] == '\r')) ins[n++] = '\r';
+                ins[n++] = '\n';
+            }
+            ins[n++] = 'o', ins[n++] = 'n', ins[n++] = '=', ins[n++] = dg;
+        }
+        if (len + n > cap) return CHE_SET_BIG;
+        memcpy(out, text, at);
+        memcpy(out + at, ins, n);
+        memcpy(out + at + n, text + at, len - at);
+        *outLen = len + n;
+        return CHE_SET_WRITE;
+    }
+}
 #endif

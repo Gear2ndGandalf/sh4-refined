@@ -448,6 +448,35 @@ static void TestTable(void)
     }
 }
 
+#ifdef PS_GEN
+// v3.74 PACKS374 (PACKS374_SPEC.md Amendment A3): tools\preset_keys.txt (the package's whitelist) agrees with the table: every
+// line that is not a # note or blank is "[Section] Key" of kPkKeys, in its order, all PK_N of them
+static void TestKeysTxt(void)
+{
+    FILE *f = fopen("..\\tools\\preset_keys.txt", "rb");
+    char line[256], want[256];
+    int n = 0, bad = 0, notes = 0;
+    CHECK(f != NULL, "tools/preset_keys.txt opens");
+    if (!f) return;
+    while (fgets(line, sizeof line, f)) {
+        size_t l = strlen(line);
+        while (l && (line[l - 1] == '\n' || line[l - 1] == '\r')) line[--l] = 0;
+        if (!l) continue;
+        if (line[0] == '#') {
+            ++notes;
+            continue;
+        }
+        if (n < PK_N) {
+            sprintf_s(want, sizeof want, "[%s] %s", kPkKeys[n].sect, kPkKeys[n].key);
+            if (strcmp(line, want) && ++bad <= 5) printf("preset_keys.txt line %d: \"%s\", the table: \"%s\"\n", n + 1, line, want);
+        }
+        ++n;
+    }
+    fclose(f);
+    CHECK(n == PK_N && !bad && notes >= 1, "tools/preset_keys.txt: %d keys (table %d), %d differ, %d notes", n, PK_N, bad, notes);
+}
+#endif
+
 int main(void)
 {
     TestStem();
@@ -458,6 +487,9 @@ int main(void)
     TestFreeN();
     TestLine();
     TestTable();
+#ifdef PS_GEN
+    TestKeysTxt();  // v3.74 PACKS374 (A3)
+#endif
 #ifdef PS_GEN
     printf("preset_sim_test: %d checks, %d failed\n", g_checks, g_fails);
 #else

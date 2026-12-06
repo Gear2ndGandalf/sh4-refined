@@ -443,7 +443,7 @@ static int SndMarkDirty(int wrote) { return !wrote; }
 // are [ebp+0x1124] / [ebp+0x1128] = slot +0x2C / +0x30). So (end, loopStart) names the entry. PlayMusic 0x40A080 stores the same
 // two fields from music[n] (the seq*.pac table at SndPack +0x10A4, 6 entries), so a slot whose pair is also a music pair is music.
 #include "voice_entries.h"
-#define SND_VOICE_STEP 5        // the row: 0, 5, .., 100 %
+#define SND_VOICE_STEP 10       // the row: 0, 10, .., 100 % (v3.74 BARS374: one stock bar segment, volbar_sim.h VB_SEGS; was 5)
 #define SND_PACK_ENTRIES 355    // sound.pac's entry count (SndPack +0x1FF8)
 #define SND_PACK_SLOTS 60       // SndPack's playing slots
 typedef struct { unsigned offset, size, loop; } SndPackEnt;  // one 12-byte entry of an SDPA table (SH4Decomp SndPacSound)
@@ -552,6 +552,19 @@ static int SndVoiceApply(const SndVoiceMap *m, int dB, int pct, unsigned end, un
 {
     if (pct >= 100) return dB;
     return SndVoiceLookup(m, end, ls, music, musicN) < 0 ? dB : SndVoiceDb(dB, pct);
+}
+// v3.74 VO374: Play3D 0x409A30 inlines SetVolume3D: the FIRST volume of every 3D sound goes to DirectSound at 0x40A01F (push eax;
+// push esi; call [edi+3Ch]) and never passes the hooked 0x409285 (the only call of SetVolume3D 0x409230 is Set3D 0x4092AE, the later
+// updates). In Surround (the game's Sound 2) SoundPlayRequest 0x412360 sends the player's sounds (class 1) to SoundMixerPlay 0x4119A0
+// -> Play3D, so her voices kept their stock level. At 0x40A01F ebx = the SndPack (0x409A41 mov ebx,ecx) and ebp = ebx + slot * 0x40
+// (0x409A6E lea ebp,[eax+ebx]): the slot is (ebp - ebx) / 0x40. Not a slot boundary inside the 60 slots: SND_PACK_SLOTS (the voice
+// rule then gives the volume back as it came).
+enum { SND_VSITE_2D, SND_VSITE_3D, SND_VSITE_PLAY3D, SND_VSITE_N };  // which volume site told the slot (the hidden trace names it)
+static unsigned SndSlotOfBase(unsigned base, unsigned pack)
+{
+    const unsigned d = base - pack;
+    if (base < pack || (d & 0x3Fu) || d / 0x40u >= SND_PACK_SLOTS) return SND_PACK_SLOTS;
+    return d / 0x40u;
 }
 
 #endif

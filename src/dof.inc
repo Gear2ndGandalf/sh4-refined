@@ -73,6 +73,12 @@
 // DofPlay / DofCutscene; Codex Sol I04), migrated once from DepthOfField + DofStrength, which are kept in step for a
 // rollback (dof_sim.h DofRowsMigrate / DofRowsLegacy); every frame takes its phase's row (DofGateRows, DofPhaseStr), the
 // Effects preview the row under the cursor on that page, else In Play (DofPrevRow).
+// v3.74 FR374 (staging/QUEUE.md "a focus radius round the player"; a hidden prototype, default off): [ScreenEffects]
+// DofRadius=1 blurs by the distance from HER in the scene when the camera is far (dof_sim.h DofRadWeight / DofRadEase: the focus
+// beyond DOF_RAD_F0 .. F1, eased in time; not the Shoulder camera, not in cut-scenes): nested spheres round her body's centre
+// mark the stencil codes (DofRadMark: each sphere whole, ZFUNC GREATER, INVERT under a write mask: SH4's depth runs backwards,
+// near 1, far towards 0), then both sides' slices raise codes over them and one composite draws all (DofDrawSides' radius
+// branch). DofRadiusInner / DofRadiusOuter (0 = the Normal preset). DofRadius=0: every draw and state as v3.73.
 #include "dof_sim.h"
 
 typedef HRESULT(STDMETHODCALLTYPE *DofSetRT_t)(void *, void *, void *);
@@ -154,6 +160,17 @@ static unsigned g_dofCloseFoc;              // v3.52 FX352: frames drawn with th
 static int g_dofCapClose;                   // v3.52 FX352: the pause's copy was taken with a close player (the far side only)
 static int g_dofCloseSeen;                  // v3.52 FX352: this room's first close shot was logged
 static int g_dofDeepSeen;                   // v3.70.1 DF3701: this room's first far-focus frame was logged
+// v3.74 FR374: the "Around Player" focus radius (hidden prototype; dof_sim.h DofRadPlan; the marking DofRadMark)
+static int g_dofRad;                        // hidden [ScreenEffects] DofRadius (0 = v3.73's path exactly, 1 the radius rule with far cameras)
+static int g_dofRadInKey, g_dofRadOutKey;   // hidden DofRadiusInner / DofRadiusOuter as read (0 = the Normal preset's)
+static float g_dofRadIn = 130.0f, g_dofRadOut = 420.0f;  // the radii in use (DofRadPick)
+static float g_dofRadT;                     // the eased weight (0 the depth rule .. 1 the radius rule)
+static int g_dofRadSnap = 1;                // the weight snaps at the next frame (a new room, the first frame)
+static float g_dofRadNow;                   // this frame's weight for DofDrawFrame (0: the pause's capture, the preview, DofRadius=0)
+static int g_dofRadSph = -1;                // spheres drawn in the last frame (-1 none: the depth rule alone)
+static int g_dofRadSeen;                    // this room's first frame with the radius rule was logged
+static float g_dofCtr[3];                   // her body's centre this frame (DofPlayer: half her figure above her feet)
+static int g_dofCtrOk;
 static DofTally g_dofTally;                 // v3.44 DF344: each asked / skipped frame's reason in this room
 static double g_dofMs;
 static float g_dofMsMax, g_dofFMin, g_dofFMax;
@@ -707,7 +724,12 @@ static HRESULT DofQuadZT(void *dev, float w, float h, float z)
 // slice) get code 0 = sharp (dof_sim.h DofHolesSharp says when). Real depth beyond DOF_HOLE_W gets it too (a closed room has none).
 // v3.72.1 DH3721: holeW = the walls' view depth (dof_sim.h DofHoleWallW; 0 = sharp, as v3.72.0): the hole quad writes the code a
 // pixel at that depth gets (DofHoleCode), so the holes blur as the drapes beside them in every camera.
-static int DofMark(void *dev, const DofSideT *pl, int side, float w, float h, const DofFeatherSl *fs, int D, float holeZ, float holeW)
+// v3.74 FR374: raise = the radius frame (DofDrawSides with spheres): the stencil already holds the radius codes, each slice only
+// raises a code (STENCILFUNC GREATER: ref > stored, on our four bits: STENCILMASK), so a pixel keeps the larger of the radius
+// code and the depth code (dof_sim.h DofEmulateRaise); a slice whose code is 0 is not drawn; the hole quad still overrides
+// (STENCILFUNC ALWAYS: the holes keep today's code). raise 0: every call exactly as v3.73.
+static int DofMark(void *dev, const DofSideT *pl, int side, float w, float h, const DofFeatherSl *fs, int D, float holeZ, float holeW,
+                   int raise)
 {
     int i, k, ok = 1;
     const int dither = fs && D > 1 && DofDitherTex(dev);
@@ -716,7 +738,8 @@ static int DofMark(void *dev, const DofSideT *pl, int side, float w, float h, co
     DofRs(dev, 7 /*ZENABLE*/, 1);
     DofRs(dev, 14 /*ZWRITEENABLE*/, 0);
     DofRs(dev, 52 /*STENCILENABLE*/, 1);
-    DofRs(dev, 56 /*STENCILFUNC*/, 8 /*ALWAYS*/);
+    DofRs(dev, 56 /*STENCILFUNC*/, raise ? 5 /*GREATER*/ : 8 /*ALWAYS*/);
+    if (raise) DofRs(dev, 58 /*STENCILMASK*/, DOF_STENCIL_MASK);  // v3.74 FR374 (the game's low bits out of the test)
     DofRs(dev, 53 /*STENCILFAIL*/, 1 /*KEEP*/);
     DofRs(dev, 54 /*STENCILZFAIL*/, 1 /*KEEP*/);
     DofRs(dev, 55 /*STENCILPASS*/, 3 /*REPLACE*/);
@@ -730,6 +753,7 @@ static int DofMark(void *dev, const DofSideT *pl, int side, float w, float h, co
     }
     for (i = 0; i < pl->n && ok; ++i) {
         const DofSlice *s = &pl->s[i];
+        if (raise && s->code <= 0) continue;  // v3.74 FR374 (raising to 0 changes nothing)
         DofRs(dev, 57 /*STENCILREF*/, (DWORD)s->code << DOF_STENCIL_SHIFT);
         if (!dither) {
             ok = SUCCEEDED(DofQuadZ(dev, w, h, s->z, 0, -1e9f, 1e9f));
@@ -745,6 +769,7 @@ static int DofMark(void *dev, const DofSideT *pl, int side, float w, float h, co
     if (dither) DofRs(dev, 15 /*ALPHATESTENABLE*/, 0);
     if (ok && side == DOF_FAR && holeZ > 0.0f && holeZ < 1.0f) {  // v3.72 DH372: the holes' quad (ZFUNC is GREATER for the far side)
         DofRs(dev, 15 /*ALPHATESTENABLE*/, 0);
+        if (raise) DofRs(dev, 56 /*STENCILFUNC*/, 8 /*ALWAYS*/);  // v3.74 FR374: the holes' code overrides, as today
         DofRs(dev, 57 /*STENCILREF*/, (DWORD)DofHoleCode(pl, holeW) << DOF_STENCIL_SHIFT);  // v3.72.1 DH3721 (was 0)
         ok = SUCCEEDED(DofQuadZ(dev, w, h, holeZ, 0, -1e9f, 1e9f));
     }
@@ -793,11 +818,13 @@ static int DofCompose(void *dev, const DofSideT *sd, int strength, int side, int
 // v3.72.2 DH3722: DofView 1 (a test aid, hidden [ScreenEffects] DofView): one side's codes as flat colours over the picture
 // (dof_sim.h DofViewColor: far blue -> red, near green; code 0 untinted), each over the pixels the marking gave that code
 // (STENCILFUNC EQUAL on our bits only); drawn right after the side's composite, before the bits are cleared. 1 = drawn.
+// v3.74 FR374: the codes from the side's mask (was its slices: the same codes in the same rising order for a depth side, whose
+// mask is exactly its slices' codes; the radius frame's codes have no slice of their own)
 static int DofViewTint(void *dev, const DofSideT *s, int side, float w, float h)
 {
-    int i, j, maxCode = 0, ok = 1;
-    for (i = 0; i < s->n; ++i)
-        if (s->s[i].code > maxCode) maxCode = s->s[i].code;
+    int code, maxCode = 0, ok = 1;
+    for (code = 1; code <= DOF_SIDE_N; ++code)
+        if (s->codes >> code & 1u) maxCode = code;
     DofFlatStates(dev);
     DofRs(dev, 168 /*COLORWRITEENABLE*/, 7);
     DofRs(dev, 27 /*ALPHABLENDENABLE*/, 1);
@@ -808,10 +835,8 @@ static int DofViewTint(void *dev, const DofSideT *s, int side, float w, float h)
     DofRs(dev, 58 /*STENCILMASK*/, DOF_STENCIL_MASK);
     DofRs(dev, 59 /*STENCILWRITEMASK*/, 0);
     DofRs(dev, 53 /*STENCILFAIL*/, 1), DofRs(dev, 54, 1), DofRs(dev, 55, 1);  // KEEP
-    for (i = 0; i < s->n && ok; ++i) {
-        const int code = s->s[i].code;
-        for (j = 0; j < i && s->s[j].code != code; ++j) {}
-        if (j < i || code <= 0) continue;  // (each code once)
+    for (code = 1; code <= DOF_SIDE_N && ok; ++code) {
+        if (!(s->codes >> code & 1u)) continue;  // (each code once)
         DofRs(dev, 57 /*STENCILREF*/, (DWORD)code << DOF_STENCIL_SHIFT);
         ok = SUCCEEDED(DofQuadZ(dev, w, h, 0.0f, (DWORD)DofViewColor(side, code, maxCode), -1e9f, 1e9f));
     }
@@ -953,6 +978,7 @@ static void DofRoomTick(DWORD room)
     g_dofEligible = g_dofDrawn = g_dofSceneFoc = 0;
     g_dofCloseFoc = 0, g_dofCloseSeen = 0, g_dofProbeFadeSkip = 0;  // v3.52 FX352 / v3.69 DF369
     g_dofDeepSeen = 0;  // v3.70.1 DF3701
+    g_dofRadSeen = 0, g_dofRadSnap = 1;  // v3.74 FR374: the weight snaps with the focus
     g_dofHfReprobe = 0, g_dofHfFilled = 0;  // v3.72.2 DH3722
     memset(g_dofHoleHist, 0, sizeof g_dofHoleHist), g_dofHoleN = 0, g_dofHoleProbed = 0, g_dofHoleF = 0.0f;  // v3.72 DH372: per room (v3.72.1: + the focus)
     g_dofProbeNext = DOF_PROBE_AFTER, g_dofProbeTries = 0;  // v3.45 RB345-01
@@ -996,6 +1022,7 @@ static int DofPlayer(const Viewport8 *vp, float *w, float fig[2][2], int *figOk)
     float p[3], h[4], a[4], b[4];
     *figOk = 0;
     *w = 0.0f;
+    g_dofCtrOk = 0;  // v3.74 FR374
     __try {
         memcpy(p, (const void *)0x10A0F60, 12);
         ((void(__cdecl *)(float *))0x55BF50)(g_dofM);
@@ -1009,6 +1036,7 @@ static int DofPlayer(const Viewport8 *vp, float *w, float fig[2][2], int *figOk)
     DofXform(p, h);
     if (!_finite(h[3])) return 0;
     *w = h[3];
+    if (g_dofRad) g_dofCtr[0] = p[0], g_dofCtr[1] = p[1], g_dofCtr[2] = p[2], g_dofCtrOk = 1;  // v3.74 FR374 (her feet until the figure says which way is up)
     {   // her figure: the feet and DOF_FIG_H along the vertical, whichever side projects above the feet (sign-agnostic)
         float q[3] = { p[0], p[1] - DOF_FIG_H, p[2] }, r[3] = { p[0], p[1] + DOF_FIG_H, p[2] };
         float fx, fy, ax, ay, bx, by;
@@ -1020,6 +1048,7 @@ static int DofPlayer(const Viewport8 *vp, float *w, float fig[2][2], int *figOk)
                 fig[0][0] = fx, fig[0][1] = fy;
                 fig[1][0] = useA ? ax : bx, fig[1][1] = useA ? ay : by;
                 *figOk = 1;
+                if (g_dofRad) g_dofCtr[1] = p[1] + (useA ? -0.5f : 0.5f) * DOF_FIG_H;  // v3.74 FR374: her body's centre
             }
         }
     }
@@ -1286,21 +1315,147 @@ static void DofCtxRescue(void *dev, DofCtx *c)
     }
     g_dofSt.dirty = 0;
 }
+// ---------------------------------------------------------------- v3.74 FR374: the focus radius's spheres (dof_sim.h DofRadPlan)
+// A unit sphere of DOF_RAD_ST stacks (pole to pole) and DOF_RAD_SL slices: a closed convex mesh of DOF_RAD_NT triangles (a fan at
+// each pole, bands between), every vertex shared exactly, so the fill rule gives each pixel inside its outline one front and one
+// back fragment. Projected on the CPU every frame through this frame's world -> GS matrix g_dofM (DofPlayer's 0x55BF50 result,
+// the one the focus uses: no new game call) and drawn as pretransformed vertices: x y by DofScreenPt (the figure's mapping), z =
+// P22 + P32 / w (DofDepthAt; SH4's depth runs BACKWARDS: near = 1, far towards 0), rhw = 1 / w. A flat facet's z is linear in
+// 1 / w, which is linear across the screen, so the rasteriser's z is the facet's own depth. 8 x 16: 224 triangles, a facet at
+// most 2 % of the radius inside the sphere.
+#define DOF_RAD_ST 8
+#define DOF_RAD_SL 16
+#define DOF_RAD_NV (2 + (DOF_RAD_ST - 1) * DOF_RAD_SL)
+#define DOF_RAD_NT (2 * DOF_RAD_SL * (DOF_RAD_ST - 1))
+static float g_dofRadDir[DOF_RAD_NV][3];  // the unit sphere's vertices
+static WORD g_dofRadIdx[DOF_RAD_NT * 3];  // its triangles (winding unused: CULLMODE NONE, FxBase's)
+static int g_dofRadMesh;
+static float g_dofRadHu[DOF_RAD_NV][4];   // this frame: each direction through g_dofM's linear part (a vertex: hc + r x hu)
+static float g_dofRadHc[4];               // her centre through g_dofM
+static float g_dofRadP22, g_dofRadP32;
+static Viewport8 g_dofRadVp;
+static SpVtx g_dofRadV[DOF_RAD_NT * 3];   // one sphere's triangle list (game thread only)
+static void DofRadMeshMake(void)
+{
+    int i, j, n = 0, t = 0;
+    if (g_dofRadMesh) return;
+    g_dofRadDir[0][0] = 0.0f, g_dofRadDir[0][1] = 1.0f, g_dofRadDir[0][2] = 0.0f, n = 1;
+    for (i = 1; i < DOF_RAD_ST; ++i)
+        for (j = 0; j < DOF_RAD_SL; ++j, ++n) {
+            const float th = 3.14159265f * (float)i / (float)DOF_RAD_ST, ph = 6.28318531f * (float)j / (float)DOF_RAD_SL;
+            g_dofRadDir[n][0] = sinf(th) * cosf(ph), g_dofRadDir[n][1] = cosf(th), g_dofRadDir[n][2] = sinf(th) * sinf(ph);
+        }
+    g_dofRadDir[n][0] = 0.0f, g_dofRadDir[n][1] = -1.0f, g_dofRadDir[n][2] = 0.0f;  // n = DOF_RAD_NV - 1
+#define DOF_RAD_RING(i, j) (WORD)(1 + ((i) - 1) * DOF_RAD_SL + (j) % DOF_RAD_SL)
+    for (j = 0; j < DOF_RAD_SL; ++j) {
+        g_dofRadIdx[t++] = 0, g_dofRadIdx[t++] = DOF_RAD_RING(1, j + 1), g_dofRadIdx[t++] = DOF_RAD_RING(1, j);
+        g_dofRadIdx[t++] = DOF_RAD_NV - 1, g_dofRadIdx[t++] = DOF_RAD_RING(DOF_RAD_ST - 1, j), g_dofRadIdx[t++] = DOF_RAD_RING(DOF_RAD_ST - 1, j + 1);
+        for (i = 1; i < DOF_RAD_ST - 1; ++i) {
+            g_dofRadIdx[t++] = DOF_RAD_RING(i, j), g_dofRadIdx[t++] = DOF_RAD_RING(i, j + 1), g_dofRadIdx[t++] = DOF_RAD_RING(i + 1, j);
+            g_dofRadIdx[t++] = DOF_RAD_RING(i + 1, j), g_dofRadIdx[t++] = DOF_RAD_RING(i, j + 1), g_dofRadIdx[t++] = DOF_RAD_RING(i + 1, j + 1);
+        }
+    }
+#undef DOF_RAD_RING
+    g_dofRadMesh = t == DOF_RAD_NT * 3;
+}
+// this frame's projection of the unit sphere round her centre; 1 = every vertex of the largest sphere (rMax) lies beyond the near
+// plane with a margin (a smaller sphere's lie between them and her centre: w is linear), else 0 (the depth rule alone this frame)
+static int DofRadPrep(const Viewport8 *vp, float p22, float p32, float rMax)
+{
+    float minW = 1e30f, wNear;
+    int k, j;
+    DofRadMeshMake();
+    if (!g_dofRadMesh || !g_dofCtrOk || !DofProjOk(p22, p32) || !(rMax > 0.0f)) return 0;
+    DofXform(g_dofCtr, g_dofRadHc);
+    for (k = 0; k < DOF_RAD_NV; ++k) {
+        for (j = 0; j < 4; ++j)
+            g_dofRadHu[k][j] = g_dofRadDir[k][0] * g_dofM[j] + g_dofRadDir[k][1] * g_dofM[4 + j] + g_dofRadDir[k][2] * g_dofM[8 + j];
+        if (g_dofRadHu[k][3] < minW) minW = g_dofRadHu[k][3];
+    }
+    wNear = p32 / (1.0f - p22);  // the view depth where z = P22 + P32 / w reaches 1 (the near plane)
+    if (!_finite(g_dofRadHc[3]) || !_finite(minW) || !(g_dofRadHc[3] + rMax * minW > wNear * 1.05f + 1.0f)) return 0;
+    g_dofRadVp = *vp, g_dofRadP22 = p22, g_dofRadP32 = p32;
+    return 1;
+}
+// sphere r's triangle list into g_dofRadV; 0 = a vertex did not project (not drawn)
+static int DofRadSphere(float r)
+{
+    SpVtx v[DOF_RAD_NV];
+    int k;
+    for (k = 0; k < DOF_RAD_NV; ++k) {
+        float hh[4], x, y, z;
+        int j;
+        for (j = 0; j < 4; ++j) hh[j] = g_dofRadHc[j] + r * g_dofRadHu[k][j];
+        if (!DofScreenPt(hh, &g_dofRadVp, &x, &y)) return 0;
+        z = DofDepthAt(hh[3], g_dofRadP22, g_dofRadP32);  // backwards: nearer = larger z
+        if (!(z < 1.0f)) return 0;                         // (DofRadPrep keeps every vertex beyond the near plane)
+        v[k].x = x - 0.5f, v[k].y = y - 0.5f, v[k].z = z > 0.0f ? z : 0.0f, v[k].rhw = 1.0f / hh[3], v[k].c = 0, v[k].u = v[k].v = 0.0f;
+        // (beyond the far plane: z 0, never nearer than any scene depth, as the clipped surface would be)
+    }
+    for (k = 0; k < DOF_RAD_NT * 3; ++k) g_dofRadV[k] = v[g_dofRadIdx[k]];
+    return 1;
+}
+// the radius codes into our four stencil bits of the current target (the back buffer and the game's depth): the outermost code
+// everywhere (REPLACE, no depth test), then each sphere whole in one draw, ZFUNC GREATER (its surface NEARER than the scene:
+// SH4's backwards depth), STENCILPASS INVERT under the write mask (its outside code XOR its inside code): a scene point between
+// the front and back faces is inverted once, one in front of the sphere never, one behind it twice (dof_sim.h DofRadEmulate).
+// Colour and depth writes off. Every state here is one FxSave / DofSaveRs puts back (CULLMODE stays FxBase's NONE).
+static int DofRadMark(void *dev, const DofRadT *rt, float w, float h)
+{
+    int i, ok;
+    DofFlatStates(dev);
+    DofRs(dev, 168 /*COLORWRITEENABLE*/, 0);
+    DofRs(dev, 7 /*ZENABLE*/, 1);
+    DofRs(dev, 14 /*ZWRITEENABLE*/, 0);
+    DofRs(dev, 23 /*ZFUNC*/, 8 /*ALWAYS*/);
+    DofRs(dev, 52 /*STENCILENABLE*/, 1);
+    DofRs(dev, 56 /*STENCILFUNC*/, 8 /*ALWAYS*/);
+    DofRs(dev, 53 /*STENCILFAIL*/, 1 /*KEEP*/);
+    DofRs(dev, 54 /*STENCILZFAIL*/, 1 /*KEEP*/);
+    DofRs(dev, 55 /*STENCILPASS*/, 3 /*REPLACE*/);
+    DofRs(dev, 59 /*STENCILWRITEMASK*/, DOF_STENCIL_MASK);
+    DofRs(dev, 57 /*STENCILREF*/, (DWORD)rt->top << DOF_STENCIL_SHIFT);
+    ok = SUCCEEDED(DofQuadZ(dev, w, h, 0.0f, 0, -1e9f, 1e9f));
+    DofRs(dev, 23 /*ZFUNC*/, 5 /*GREATER*/);  // the sphere's surface nearer than the scene (backwards depth)
+    DofRs(dev, 55 /*STENCILPASS*/, 6 /*INVERT*/);
+    for (i = 0; i < rt->n && ok; ++i) {
+        if (!rt->mask[i] || !DofRadSphere(rt->r[i])) continue;  // (a sphere that did not project: this frame's codes coarser there)
+        DofRs(dev, 59 /*STENCILWRITEMASK*/, (DWORD)rt->mask[i] << DOF_STENCIL_SHIFT);
+        ok = SUCCEEDED(((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, DOF_RAD_NT, g_dofRadV, sizeof(SpVtx)));
+    }
+    DofRs(dev, 55 /*STENCILPASS*/, 3 /*REPLACE*/);
+    DofRs(dev, 59 /*STENCILWRITEMASK*/, DOF_STENCIL_MASK);
+    return ok;
+}
 // v3.47 DF347: the stencil cleared, then each side of the plan that has slices marked (from the depth, or fromBand: from
 // g_dofBand's index) and composed, the top bits cleared again between the sides. The caller armed the stencil guard
 // (DofStArm) and disarms it after (the last clean). 1 = every draw went through.
 // v3.71 DF371: ft = the frame's depth feather (NULL: none; the page's preview marks from its depth map)
 // v3.72 DH372: holeZ = the far side's hole quad (DofMark; 0 = none; the page's preview has it in its map: DofBandDraw)
+// v3.74 FR374: rad = the radius frame's spheres (NULL: v3.73's two passes exactly): one pass instead, the radius codes, the near
+// slices and the far slices (each raising a code: DofMark raise), then one composite with the far side's ops over every code
+// (dof_sim.h DofRadSide: both sides' codes are quarter levels on one scale), DofView's tint the same
 static int DofDrawSides(void *dev, const DofPlanT *pl, int strength, int fromBand, float w, float h, int *draws, const DofFeatherT *ft,
-                        float holeZ, float holeW)  // v3.72.1 DH3721: + holeW (DofMark)
+                        float holeZ, float holeW, const DofRadT *rad)  // v3.72.1 DH3721: + holeW (DofMark)
 {
     const int blend = DofBlend(dev);  // v3.70.1 DF3701: the GPU ladder's level 1 is half steps (DofDrawFrame), still blended (v3.69: whole levels)
     int sd, ok = DofStencilClean(dev, w, h, -1e9f, 1e9f), done = 0;
+    if (rad && !fromBand) {  // v3.74 FR374
+        DofSideT all;
+        DofRadSide(pl, rad, &all);
+        ok = ok && DofRadMark(dev, rad, w, h);
+        if (ok && pl->side[DOF_NEAR].n)
+            ok = DofMark(dev, &pl->side[DOF_NEAR], DOF_NEAR, w, h, ft ? ft->s[DOF_NEAR] : NULL, ft ? ft->D : 1, 0.0f, 0.0f, 1);
+        ok = ok && DofMark(dev, &pl->side[DOF_FAR], DOF_FAR, w, h, ft ? ft->s[DOF_FAR] : NULL, ft ? ft->D : 1, holeZ, holeW, 1);
+        ok = ok && DofCompose(dev, &all, strength, DOF_FAR, blend, w, h, -1e9f, 1e9f, draws);
+        if (ok && g_dofView == 1) ok = DofViewTint(dev, &all, DOF_FAR, w, h);
+        return ok;
+    }
     for (sd = 0; sd < DOF_SIDES && ok; ++sd) {
         const DofSideT *s = &pl->side[sd];
         if (!s->n) continue;
         if (done++) ok = DofStencilClean(dev, w, h, -1e9f, 1e9f);
-        ok = ok && (fromBand ? DofMarkFromBand(dev, s, sd, w, h, -1e9f, 1e9f) : DofMark(dev, s, sd, w, h, ft ? ft->s[sd] : NULL, ft ? ft->D : 1, holeZ, holeW)) &&
+        ok = ok && (fromBand ? DofMarkFromBand(dev, s, sd, w, h, -1e9f, 1e9f) : DofMark(dev, s, sd, w, h, ft ? ft->s[sd] : NULL, ft ? ft->D : 1, holeZ, holeW, 0)) &&
              DofCompose(dev, s, strength, sd, blend, w, h, -1e9f, 1e9f, draws);
         if (ok && g_dofView == 1 && !fromBand) ok = DofViewTint(dev, s, sd, w, h);  // v3.72.2 DH3722: the live frame only
     }
@@ -1717,7 +1872,24 @@ static void DofHfReadIni(int start)
             v == 1 ? "the stencil codes as colours" : v == 2 ? "the no-depth masks; the blur is not drawn" : "off",
             start ? "" : " (read again at the Options exit)");
 }
-static void DofViewReread(void) { if (g_dofOn) DofHfReadIni(0); }
+// v3.74 FR374: hidden [ScreenEffects] DofRadius (0 / 1; v3.74.0 release: default 1, the user's choice 2026-12-06), DofRadiusInner, DofRadiusOuter (0 = the Normal preset's); one line at
+// the start, read again at every Options exit (a changed value: one more line; the weight snaps)
+static void DofRadReadIni(int start)
+{
+    const int on = GetPrivateProfileIntA("ScreenEffects", "DofRadius", 1, g_iniPath) != 0;
+    const int ki = GetPrivateProfileIntA("ScreenEffects", "DofRadiusInner", 0, g_iniPath);
+    const int ko = GetPrivateProfileIntA("ScreenEffects", "DofRadiusOuter", 0, g_iniPath);
+    if (!start && on == g_dofRad && ki == g_dofRadInKey && ko == g_dofRadOutKey) return;
+    g_dofRadInKey = ki, g_dofRadOutKey = ko;
+    DofRadPick(ki, ko, &g_dofRadIn, &g_dofRadOut);
+    g_dofRadT = 0.0f, g_dofRadSnap = 1, g_dofCtrOk = 0;
+    g_dofRad = on;
+    Log("depth of field: [ScreenEffects] DofRadius=%d, DofRadiusInner=%d, DofRadiusOuter=%d: %s (sharp within %.0f of her centre, the "
+        "deepest blur from %.0f%s; with the focus beyond %.0f, faded in from %.0f; not with the Shoulder camera)%s", on, ki, ko,
+        on ? "the focus radius round the player (v3.74.0: on by default, a hidden key)" : "off: the depth rule alone (v3.73)", g_dofRadIn, g_dofRadOut,
+        ki <= 0 && ko <= 0 ? ": the Normal preset" : "", DOF_RAD_F1, DOF_RAD_F0, start ? "" : " (read again at the Options exit)");
+}
+static void DofViewReread(void) { if (g_dofOn) DofHfReadIni(0), DofRadReadIni(0); }
 // DofView's line, at most once a second while it is on
 static void DofViewLog(DWORD room, float F, int farOnly)
 {
@@ -1836,9 +2008,22 @@ static int DofDrawFrame(void *dev, int draw, int cap, float F, int strength, int
         static DofFeatherT s_ft;  // v3.71 DF371: the depth feather of this plan (game thread only; ~1 KB, kept off the stack)
         *nSlices = pl.n;
         DofFeatherPlan(&pl, F, p22, p32, DofFeatherLadder(g_dofFeather, g_dofGpuNow >= BGG_HALF), &s_ft);  // (the ladder's half steps: 2)
+        // v3.74 FR374: the radius frame when DofFrame gave a weight (DofRadius=1, a far camera) and the spheres project; else v3.73's
+        int radOn = 0;
+        static DofRadT s_rad;
+        if (g_dofRadNow > 0.0f && !farOnly && DofRadPlan(g_dofRadNow, strength, g_dofRadIn, g_dofRadOut, &s_rad)) {
+            radOn = DofRadPrep(&g_dofCtx.sv.vp, p22, p32, s_rad.r[0]);
+            if (!radOn) {
+                static volatile LONG s_q;
+                if (LogQuota(&s_q, 5))
+                    LogV("depth of field: the focus radius's spheres could not be projected (her centre at view depth %.0f, the outer radius "
+                         "%.0f, or no centre this frame): the depth rule alone this frame", g_dofRadHc[3], s_rad.r[0]);
+            }
+        }
+        g_dofRadSph = radOn ? s_rad.n : -1;
         DofStArm(&g_dofCtx.sv.vp, w, h, -1e9f, 1e9f);  // DF343-001: cleaned below on every exit, failures included
         g_dofViewHoleW = holeW, g_dofViewHoleCode = holeZ > 0.0f ? DofHoleCode(&pl.side[DOF_FAR], holeW) : -1;  // v3.72.2 DH3722: DofView's line
-        ok = DofDrawSides(dev, &pl, strength, 0, w, h, nDraws, &s_ft, holeZ, holeW);  // v3.47 DF347: far, then near (v3.72 DH372: + the holes)
+        ok = DofDrawSides(dev, &pl, strength, 0, w, h, nDraws, &s_ft, holeZ, holeW, radOn ? &s_rad : NULL);  // v3.47 DF347: far, then near (v3.72 DH372: + the holes)
         if (!DofStDisarm(dev)) ok = 0;
         if (ok) *drew = DOFN_DRAWN;
     }
@@ -1960,6 +2145,11 @@ static void DofFrame(void *dev)
         if (src != DOFF_NONE) why = g_dofProbeState == 0 ? DOFN_PROBEWAIT : g_dofProbeState == 2 ? DOFN_PROBEOFF : DOFN_DRAWN;
         draw = src != DOFF_NONE && g_dofProbeState == 1;
     }
+    if (g_dofRad) {  // v3.74 FR374: the radius rule's weight: far cameras only (the player the focus, in play, not the Shoulder camera)
+        const float tgt = src == DOFF_PLAYER && phase == 0 && g_dofCtrOk && !CamOtsDriving() ? DofRadWeight(F) : 0.0f;
+        g_dofRadT = DofRadEase(g_dofRadT, tgt, dt, g_dofRadSnap);
+        g_dofRadSnap = 0;
+    }
     g_dofGpuNow = cap ? 0 : BgGpuLevel();  // v3.69 DF369 (R4 F2): the GPU ladder
     if (draw && !cap) g_bgGpuDofStamp = g_bgFrameNo;  // (it would draw: the ladder's level 1 .. 3 are useful)
     if (draw && !cap && g_dofGpuNow >= BGG_OFF) draw = 0, why = DOFN_SHED;
@@ -1978,7 +2168,10 @@ static void DofFrame(void *dev)
         DofViewLog(room, F, src == DOFF_CLOSE);
         return;
     }
+    g_dofRadNow = g_dofRad ? g_dofRadT : 0.0f;  // v3.74 FR374 (DofDrawFrame's live draw only; 0: v3.73's path)
+    g_dofRadSph = -1;
     dfOk = DofDrawFrame(dev, draw, cap, F, strength, src == DOFF_CLOSE || g_dofGpuNow >= BGG_FAR, &nSlices, &nDraws, &fail, &drew);
+    g_dofRadNow = 0.0f;
     DofViewLog(room, F, src == DOFF_CLOSE || g_dofGpuNow >= BGG_FAR);  // v3.72.2 DH3722 (DofView on: once a second)
     g_dofGpuNow = 0;
     if (!dfOk) {  // v3.52 FX352: + farOnly
@@ -2005,6 +2198,14 @@ static void DofFrame(void *dev)
                      "v3.70's rule %.0f to %.0f; its steps spread x%.2f; [ScreenEffects] DofDeepFocus=0 = v3.70's rule)", room >> 16, room & 0xFFFF,
                      F, DOF_F_DEEP, kDofStrName[strength], DofSliceW(F, strength, DOF_NEAR, 1), DofSliceW(F, strength, DOF_FAR, 1),
                      F * DofGridR(kDofRamp[strength][DOF_NEAR].g[0]), F * DofGridR(kDofRamp[strength][DOF_FAR].g[0]), DofDeepS(F));
+        }
+        if (g_dofRadSph > 0 && !g_dofRadSeen) {  // v3.74 FR374: the radius rule's first frame in a room
+            static volatile LONG s_q;
+            g_dofRadSeen = 1;
+            if (LogQuota(&s_q, 200))
+                LogV("depth of field: stage %lX room %lX: the focus radius is active (focus %.0f, weight %.2f; sharp within %.0f of her "
+                     "centre, the deepest blur from %.0f; %d sphere(s), %s; [ScreenEffects] DofRadius=0 = the depth rule alone)", room >> 16,
+                     room & 0xFFFF, F, g_dofRadT, g_dofRadIn, g_dofRadOut, g_dofRadSph, kDofStrName[strength]);
         }
         if (!g_dofFirstLogged++)
             Log("depth of field: first frame drawn (In Play %s / In Cutscenes %s, %s): focus %.0f (%s), %d slice(s), %d blurred band(s), %.2f ms; "
@@ -2326,7 +2527,7 @@ static void DofFxPreview(void)
                     if (ok) {
                         ((Viewport_t)VT(dev, FXV_SETVP))(dev, &g_dofPv.sv.vp);
                         DofStArm(&g_dofPv.sv.vp, w, h, -1e9f, 1e9f);  // DF343-001: cleaned on every exit
-                        ok = DofDrawSides(dev, &pl, strength, 1, w, h, &draws, NULL, 0.0f, 0.0f);  // (v3.72 DH372: the holes are in the map)  // v3.47 DF347: far, then near (v3.71: no feather, a known limit)
+                        ok = DofDrawSides(dev, &pl, strength, 1, w, h, &draws, NULL, 0.0f, 0.0f, NULL);  // (v3.74 FR374: no radius in the preview)  // (v3.72 DH372: the holes are in the map)  // v3.47 DF347: far, then near (v3.71: no feather, a known limit)
                         if (!DofStDisarm(dev)) ok = 0;
                     }
                 } else if (!ds) {
@@ -2448,6 +2649,7 @@ static void DofInstall(void)
     g_dofDeep = GetPrivateProfileIntA("ScreenEffects", "DofDeepFocus", 1, g_iniPath) != 0;  // v3.70.1 DF3701 (hidden; dof_sim.h)
     g_dofHoles = DofHolesMode(GetPrivateProfileIntA("ScreenEffects", "DofHoles", DOF_HOLES_DEF, g_iniPath));  // v3.72 DH372 (hidden; dof_sim.h DofHolesSharp)
     DofHfReadIni(1);  // v3.72.2 DH3722: DofHoleFill, DofHoleFillRef, DofView (hidden; read again at every Options exit)
+    DofRadReadIni(1);  // v3.74 FR374: DofRadius, DofRadiusInner, DofRadiusOuter (hidden; read again at every Options exit)
     g_dofPrevOn = GetPrivateProfileIntA("ScreenEffects", "DofPreview", 1, g_iniPath) != 0;
     g_dofProbeOn = GetPrivateProfileIntA("ScreenEffects", "DofProbe", 1, g_iniPath) != 0;
     g_dofLogN = GetPrivateProfileIntA("ScreenEffects", "DofLog", 0, g_iniPath) ? 120 : 0;

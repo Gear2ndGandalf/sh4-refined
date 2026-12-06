@@ -55,6 +55,21 @@ static int FcClass(int lp, int row)
     int op, orow, arg;
     const int kind = OlRowAt(lp, row, &op, &orow, &arg);
     if (kind == OLK_FOLDER || kind == OLK_SCREEN || kind == OLK_BACK) return FC_C_ROW;
+    // v3.74 MENU374 item 4 ("The mouse cannot click on Reload Now"): a value-less action row (OLK_ACTION: Roll Now, Roll Weights;
+    // a dynrows.inc action slot: Reload Now, Undo Last Preset, Save as Preset, a preset) draws no value, so a click on its label
+    // never reached its input (folderclick_sim.h cause 1). Its input already takes Enter or a click (FcClickOk), as a folder's:
+    // it clicks as a folder-kind row. A pack slot is a value row (stock arrows / value column), as before.
+    if (kind == OLK_ACTION) return FC_C_ROW;
+    // v3.74 MENU374B: a pack row is combo-shaped (its arrows / value column switch it; a click on its label opens the pack's page,
+    // packrows.inc PkRowInput through FcComboOk), and so is Your Cheats (modrows.inc ChRowIn). The pack page's switch and cheat
+    // rows (DYR_PACKSW / DYR_CHEAT) are plain value rows: the stock arrows / value column only.
+    if (kind == OLK_DYN) {
+        const int role = (unsigned)arg < DY_N ? g_dy[arg].role : DYR_NONE;
+        if (role == DYR_PACK) return FC_C_LABEL;
+        if (role == DYR_CHFOLDER) return FC_C_ROW;  // v3.74 PACKS374: the Cheats folder row: the whole row opens (as a folder)
+        return role != DYR_NONE && role != DYR_PACKSW && role != DYR_CHEAT && role != DYR_PACKS ? FC_C_ROW : FC_C_NONE;  // v3.74 PACKS374: Packs is a plain value row
+    }
+    if (kind == OLK_VALUE && (unsigned)lp < LP_MAX && (unsigned)row < OL_ROWS && g_olSrc[lp][row] == OLS_CHEATS) return FC_C_LABEL;
     if (kind == OLK_COMBO) return FC_C_LABEL;
     return FC_C_NONE;
 }

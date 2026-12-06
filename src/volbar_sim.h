@@ -20,11 +20,44 @@
 #define VB_IN_SE 0x524CD0u    // 0x524CD0: SE Volume's input (cfg+0x0E)
 static const unsigned char kVbStock[VB_LEN] = { 0x8B, 0x41, 0x14, 0x83, 0xF8, 0x25 };
 
-// the record (7 dwords: +0 input, +0x14 label id) draws as a bar: by its input (the two stock volume rows), or by the
-// stock label ids as the game's own test (RowValWidths and look.inc's glyph count ask this too: a bar has no value text)
+// v3.74 BARS374: Refined's own volume rows draw the same stock gauge. The game's bar (0x5238F0 -> 0x523880, called at
+// 0x52569E with ebx = the record's getter value) draws 10 segments, the first ebx of them lit; the arrows at x - 20 / x + 100.
+// So a Refined volume row's getter answers the lit segment count 0 .. VB_SEGS and its input steps one segment, clamped at
+// both ends as the stock BGM / SE inputs (0x524C00: dec / inc of cfg+0x0D, no change and no sound at 0 / 10; sound 0x9C45).
+// The ini value stays a percent: shown as the nearest segment, rewritten only when the row is changed.
+// g_vbExtraIn: the input of the one Refined volume row (Sound > Voice Volume, sound.inc SndVoiceIn), set by layout.inc
+// VbInstall only once the 0x525672 stub is in (without it the row keeps its percent text, as BGM / SE keep their labels).
+#define VB_SEGS 10
+static unsigned long g_vbExtraIn;
+// percent (0 .. 100, clamped) -> the nearest segment 0 .. VB_SEGS (a half rounds up: 5 % lights one, 95 % all ten)
+static int VbSegOfPct(int pct)
+{
+    if (pct <= 0) return 0;
+    if (pct >= 100) return VB_SEGS;
+    return (pct * VB_SEGS + 50) / 100;
+}
+// segment 0 .. VB_SEGS (clamped) -> percent, evenly (10 % each)
+static int VbPctOfSeg(int seg)
+{
+    if (seg <= 0) return 0;
+    if (seg >= VB_SEGS) return 100;
+    return seg * 100 / VB_SEGS;
+}
+// one step of the gauge as the stock inputs do it: left (1) or right (0) from seg; -1 = no change (already at that end)
+static int VbSegStep(int seg, int left)
+{
+    if (seg < 0) seg = 0;
+    if (seg > VB_SEGS) seg = VB_SEGS;
+    if (left) return seg > 0 ? seg - 1 : -1;
+    return seg < VB_SEGS ? seg + 1 : -1;
+}
+
+// the record (7 dwords: +0 input, +0x14 label id) draws as a bar: by its input (the two stock volume rows, + v3.74 BARS374
+// the Refined volume row once its input is set), or by the stock label ids as the game's own test (RowValWidths and
+// look.inc's glyph count ask this too: a bar has no value text)
 static int VbBarRule(unsigned long input, unsigned long label)
 {
-    return input == VB_IN_BGM || input == VB_IN_SE || label == 0x25 || label == 0x26;
+    return input == VB_IN_BGM || input == VB_IN_SE || (g_vbExtraIn && input == g_vbExtraIn) || label == 0x25 || label == 0x26;
 }
 // the 6 bytes written at va: E8 rel32 (to the stub) + one nop
 static void VbPatchBytes(unsigned long va, unsigned long to, unsigned char out[VB_LEN])
@@ -48,6 +81,11 @@ static __declspec(naked) void VbLabelCmp(void)
         je bar
         cmp eax, 524CD0h         // SE Volume's input
         je bar
+        cmp g_vbExtraIn, 0       // v3.74 BARS374: the Refined volume row's input (0: none)
+        je bylabel
+        cmp eax, g_vbExtraIn
+        je bar
+    bylabel:
         mov eax, [ecx + 14h]     // the stolen bytes: the label id
         cmp eax, 25h
         ret

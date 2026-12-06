@@ -1480,6 +1480,176 @@ static void TestHoleFill(void)
     CHECK(DofViewColor(DOF_FAR, 1, 15) != DOF_VIEW_HOLE && DofViewColor(DOF_FAR, 1, 15) != DOF_VIEW_FILLED &&
           DOF_VIEW_HOLE != DOF_VIEW_FILLED, "DofView 2's two colours stand apart");
 }
+// v3.74 FR374: the "Around Player" focus radius: presets and ini values, the weight by focus and its ease, the spheres'
+// radii and codes, the stencil emulation of the sphere marking (SH4's backwards depth) against the distance rule, and the
+// radius frame's one pass against today's two
+static void TestRadius(void)
+{
+    const float p22 = P22(), p32 = P32();
+    float ri, ro, prev, t;
+    int s, i, k, bad;
+    // presets: ordered, every inner radius covers her figure from her centre, every outer beyond the inner by the gap
+    for (i = 0; i < DOFRP_N; ++i) {
+        CHECK(kDofRadPreset[i][0] >= DOF_RAD_BODY * 0.5f + 10.0f && kDofRadPreset[i][1] >= kDofRadPreset[i][0] + DOF_RAD_GAP &&
+              kDofRadPreset[i][1] <= DOF_RAD_MAX, "preset %s: %.0f / %.0f", kDofRadPresetName[i], kDofRadPreset[i][0], kDofRadPreset[i][1]);
+        if (i) CHECK(kDofRadPreset[i][0] > kDofRadPreset[i - 1][0] && kDofRadPreset[i][1] > kDofRadPreset[i - 1][1], "preset %s wider", kDofRadPresetName[i]);
+    }
+    DofRadPick(0, 0, &ri, &ro);
+    CHECK(ri == kDofRadPreset[DOFRP_NORMAL][0] && ro == kDofRadPreset[DOFRP_NORMAL][1], "0 / 0: the Normal preset (%.0f %.0f)", ri, ro);
+    DofRadPick(-5, 0, &ri, &ro);
+    CHECK(ri == kDofRadPreset[DOFRP_NORMAL][0] && ro == kDofRadPreset[DOFRP_NORMAL][1], "a negative value: the preset");
+    DofRadPick(10, 20, &ri, &ro);
+    CHECK(ri == DOF_RAD_MIN && ro == DOF_RAD_MIN + DOF_RAD_GAP, "too small: clamped (%.0f %.0f)", ri, ro);
+    DofRadPick(9000, 100, &ri, &ro);
+    CHECK(ri == DOF_RAD_MAX - DOF_RAD_GAP && ro == DOF_RAD_MAX, "too large: clamped (%.0f %.0f)", ri, ro);
+    DofRadPick(980, 0, &ri, &ro);
+    CHECK(ri == 980.0f && ro == 1030.0f, "inner alone near the preset's outer: the outer moves out by the gap (%.0f %.0f)", ri, ro);
+    DofRadPick(250, 1200, &ri, &ro);
+    CHECK(ri == 250.0f && ro == 1200.0f, "both given: used");
+    // the weight: the depth rule below DOF_RAD_F0, the radius rule from DOF_RAD_F1, centred on the wide band's threshold
+    CHECK(DOF_RAD_F0 < DOF_F_DEEP && DOF_RAD_F1 > DOF_F_DEEP && fabsf((DOF_RAD_F0 + DOF_RAD_F1) * 0.5f - DOF_F_DEEP) < 1.0f,
+          "the cross-over is centred on DOF_F_DEEP");
+    CHECK(DofRadWeight(300.0f) == 0.0f && DofRadWeight(DOF_RAD_F0) == 0.0f && DofRadWeight(DOF_RAD_F1) == 1.0f &&
+          DofRadWeight(2400.0f) == 1.0f && DofRadWeight(sqrtf(-1.0f)) == 0.0f && DofRadWeight(0.0f) == 0.0f, "the weight's ends");
+    CHECK(fabsf(DofRadWeight(DOF_F_DEEP) - 0.5f) < 1e-4f, "half at DOF_F_DEEP (%.4f)", DofRadWeight(DOF_F_DEEP));
+    for (prev = -1.0f, bad = 0, t = 1000.0f; t <= 2000.0f; t += 5.0f) {
+        const float v = DofRadWeight(t);
+        if (v < prev || v < 0.0f || v > 1.0f) ++bad;
+        prev = v;
+    }
+    CHECK(!bad, "the weight rises with the focus, within 0..1 (%d bad)", bad);
+    // the ease: a camera cut that snaps the focus fades the rule in about a second, never past its target
+    CHECK(DofRadEase(0.3f, 1.0f, 0.016f, 1) == 1.0f && DofRadEase(sqrtf(-1.0f), 0.7f, 0.016f, 0) == 0.7f &&
+          DofRadEase(0.5f, 1.0f, -1.0f, 0) == 1.0f && DofRadEase(0.4f, 0.4f, 0.016f, 0) == 0.4f, "snap / NaN / no time / at target");
+    CHECK(DofRadEase(0.5f, 0.5f, 0.0f, 0) == 0.5f && DofRadEase(0.5f, 2.0f, 0.0f, 0) == 0.5f && DofRadEase(0.5f, 2.0f, 0.0f, 1) == 1.0f,
+          "no time passed: unchanged; the target clamped to 1");
+    {
+        float v = 0.0f, last = 0.0f;
+        int f, up = 1, at = -1;
+        for (f = 0; f < 240; ++f) {
+            v = DofRadEase(v, 1.0f, 1.0f / 60.0f, 0);
+            if (v < last || v > 1.0f) up = 0;
+            if (v == 1.0f && at < 0) at = f;
+            last = v;
+        }
+        CHECK(up && at > 6 && at < 120, "0 -> 1 at 60 fps: rising, never over, whole after %d frames (a fade, not a pop)", at);
+        CHECK(DofRadEase(0.0f, 1.0f, 1.0f / 60.0f, 0) < 0.1f, "the first frame after a cut moves less than a tenth");
+    }
+    for (s = 0; s < DOFS_N; ++s) {
+        const int n = DofRampN(s, DOF_FAR);
+        DofRadT rt;
+        DofRadPick(0, 0, &ri, &ro);
+        // the near side's codes are all far codes too (the radius frame's one composite takes the far side's ops)
+        CHECK(DofRampN(s, DOF_NEAR) <= n && n < DOF_SIDE_N, "%s: near codes %d <= far codes %d < 15", kDofStrName[s], DofRampN(s, DOF_NEAR), n);
+        // the radii: inner at the first step, outer at the last, rising as the ramp
+        CHECK(DofRadR(ri, ro, s, 1) == ri && DofRadR(ri, ro, s, n) == ro, "%s: inner / outer at the ends", kDofStrName[s]);
+        for (k = 2; k <= n; ++k) CHECK(DofRadR(ri, ro, s, k) > DofRadR(ri, ro, s, k - 1), "%s: radius %d beyond %d", kDofStrName[s], k, k - 1);
+        // the plan at t = 0: nothing; at t = 1: one sphere a code, outermost first
+        CHECK(!DofRadPlan(0.0f, s, ri, ro, &rt) && rt.n == 0 && rt.top == 0 && rt.codes == 1u, "%s: t 0: nothing to mark", kDofStrName[s]);
+        CHECK(DofRadPlan(1.0f, s, ri, ro, &rt) && rt.top == n && rt.n == n, "%s: t 1: top %d, %d spheres", kDofStrName[s], rt.top, rt.n);
+        for (i = 0, bad = 0; i < rt.n; ++i) {
+            if (rt.out[i] != n - i || rt.mask[i] != ((n - i) ^ (n - i - 1)) || (i && !(rt.r[i] < rt.r[i - 1]))) ++bad;
+            if (!(rt.codes >> rt.out[i] & 1u) || DofCodeQ(s, DOF_FAR, rt.out[i]) != rt.out[i]) ++bad;
+        }
+        CHECK(!bad && rt.r[0] == ro && rt.r[rt.n - 1] == ri, "%s: t 1: codes n .. 1, masks, radii outer .. inner (%d bad)", kDofStrName[s], bad);
+        for (t = 0.05f; t <= 1.001f; t += 0.05f) {
+            int x;
+            DofRadPlan(t, s, ri, ro, &rt);
+            for (x = rt.top, i = 0; i < rt.n; ++i) x ^= rt.mask[i];
+            CHECK(x == 0 && rt.top == DofRadCodeT(t, n), "%s: t %.2f: the masks telescope to the sharp code 0 (left %d)", kDofStrName[s], t, x);
+        }
+        // the stencil emulation against the distance rule: rays parallel to the view axis at lateral offsets b from her centre
+        // (view depth wc), the scene at view depth w on the ray: distance sqrt(b^2 + (w - wc)^2); sphere r meets the ray at
+        // wc -+ sqrt(r^2 - b^2) when b < r. Points within 1 unit of a radius are skipped (the boundary is either side).
+        {
+            static const float kT[] = { 0.3f, 0.6f, 1.0f }, kB[] = { 0.0f, 120.0f, 400.0f, 900.0f, 1600.0f };
+            const float wc = 1700.0f;
+            int ti, bi, n1 = 0, wrong = 0, usual = 0;
+            for (ti = 0; ti < 3; ++ti) {
+                DofRadPlan(kT[ti], s, ri, ro, &rt);
+                for (bi = 0; bi < 5; ++bi) {
+                    float fz[DOF_SIDE_N], bz[DOF_SIDE_N], w;
+                    int hit[DOF_SIDE_N];
+                    const float b = kB[bi];
+                    for (i = 0; i < rt.n; ++i) {
+                        const float hh = b < rt.r[i] ? sqrtf(rt.r[i] * rt.r[i] - b * b) : 0.0f;
+                        hit[i] = b < rt.r[i];
+                        fz[i] = DofDepthAt(wc - hh, p22, p32), bz[i] = DofDepthAt(wc + hh, p22, p32);
+                    }
+                    for (w = 150.0f; w < 6000.0f; w += 7.0f) {
+                        const float d = sqrtf(b * b + (w - wc) * (w - wc)), z = DofDepthAt(w, p22, p32);
+                        int near = 0, got, want;
+                        for (k = 1; k <= n; ++k) if (fabsf(d - DofRadR(ri, ro, s, k)) < 1.0f) near = 1;
+                        if (near) continue;
+                        got = DofRadEmulate(&rt, z, fz, bz, hit), want = DofRadCodeAt(d, kT[ti], ri, ro, s);
+                        ++n1;
+                        if (got != want) ++wrong;
+                        {   // the same marking with the usual 0-near test (LESS): the parity counts the surfaces on ONE side of
+                            // the scene point, and a point inside has one on each side, so it is the same away from equality
+                            int c = rt.top;
+                            for (i = 0; i < rt.n; ++i)
+                                if (hit[i] && (((fz[i] < z) + (bz[i] < z)) & 1)) c ^= rt.mask[i];
+                            if (c != got) ++usual;
+                        }
+                    }
+                }
+            }
+            CHECK(n1 > 1000 && !wrong, "%s: the sphere marking gives the distance rule's code (%d of %d points wrong)", kDofStrName[s], wrong, n1);
+            CHECK(!usual, "%s: the sphere parity does not depend on the depth direction (%d differ)", kDofStrName[s], usual);
+            {   // where the direction does matter: the slices (DofEmulateRaise: far ZFUNC GREATER = the scene farther than the slice)
+                DofPlanT pl;
+                if (DofMakePlan(1714.0f, p22, p32, s, &pl) && pl.side[DOF_FAR].n) {
+                    const float zBeyond = DofDepthAt(pl.side[DOF_FAR].s[pl.side[DOF_FAR].n - 1].w * 1.5f, p22, p32);
+                    CHECK(zBeyond < pl.side[DOF_FAR].s[0].z && DofEmulateRaise(&pl.side[DOF_FAR], DOF_FAR, zBeyond, 0) == pl.side[DOF_FAR].s[pl.side[DOF_FAR].n - 1].code &&
+                          DofEmulateRaise(&pl.side[DOF_FAR], DOF_FAR, DofDepthAt(1714.0f, p22, p32), 0) == 0,
+                          "%s: backwards depth: farther = smaller z; the far slices raise only what lies beyond them", kDofStrName[s]);
+                }
+            }
+            // her own pixels: sharp at every weight (inside the inner sphere)
+            DofRadPlan(1.0f, s, ri, ro, &rt);
+            {
+                float fz[DOF_SIDE_N], bz[DOF_SIDE_N];
+                int hit[DOF_SIDE_N];
+                for (i = 0; i < rt.n; ++i) hit[i] = 1, fz[i] = DofDepthAt(wc - rt.r[i], p22, p32), bz[i] = DofDepthAt(wc + rt.r[i], p22, p32);
+                CHECK(DofRadEmulate(&rt, DofDepthAt(wc, p22, p32), fz, bz, hit) == 0 &&
+                      DofRadEmulate(&rt, DofDepthAt(wc + DOF_RAD_BODY * 0.5f, p22, p32), fz, bz, hit) == 0, "%s: her centre and her edge sharp", kDofStrName[s]);
+                CHECK(DofRadEmulate(&rt, 0.0f, fz, bz, hit) == rt.top, "%s: the far plane (behind every sphere): the outermost code", kDofStrName[s]);
+            }
+        }
+        // the radius frame (one pass: radius, near slices raised, far slices raised) against today's two passes
+        {
+            DofPlanT pl;
+            DofSideT all;
+            static const float kF[] = { 1400.0f, 1714.0f, 2400.0f };
+            int fi, j, diff = 0, notMax = 0, notIn = 0;
+            for (fi = 0; fi < 3; ++fi) {
+                if (!DofMakePlan(kF[fi], p22, p32, s, &pl)) continue;
+                for (j = 0; j < 400; ++j) {
+                    const float w = 60.0f * powf(1.012f, (float)j), z = DofDepthAt(w, p22, p32);
+                    const int fc = DofEmulateCode(&pl.side[DOF_FAR], DOF_FAR, z), nc = DofEmulateCode(&pl.side[DOF_NEAR], DOF_NEAR, z);
+                    const int one = DofEmulateRaise(&pl.side[DOF_FAR], DOF_FAR, z, DofEmulateRaise(&pl.side[DOF_NEAR], DOF_NEAR, z, 0));
+                    if ((fc && nc) || one != (fc ? fc : nc)) ++diff;  // disjoint sides: the one pass at top 0 is today's
+                    {
+                        int rc;
+                        for (rc = 0; rc <= n; ++rc) {  // any radius code under it: the result is the larger
+                            const int r2 = DofEmulateRaise(&pl.side[DOF_FAR], DOF_FAR, z, DofEmulateRaise(&pl.side[DOF_NEAR], DOF_NEAR, z, rc));
+                            if (r2 != (rc > one ? rc : one)) ++notMax;
+                        }
+                    }
+                }
+                DofRadPlan(1.0f, s, ri, ro, &rt);
+                DofRadSide(&pl, &rt, &all);
+                for (k = 1; k <= DOF_SIDE_N; ++k)
+                    if ((all.codes >> k & 1u) && DofCodeQ(s, DOF_FAR, k) != k) ++notIn;
+                CHECK(all.n == pl.side[DOF_FAR].n && (all.codes & pl.side[DOF_NEAR].codes) == pl.side[DOF_NEAR].codes &&
+                      (all.codes & rt.codes) == rt.codes, "%s focus %.0f: the one composite has every code", kDofStrName[s], kF[fi]);
+            }
+            CHECK(!diff, "%s: the one pass without radius codes = today's two passes (%d differ)", kDofStrName[s], diff);
+            CHECK(!notMax, "%s: the raised slices keep the larger of the radius code and the depth code (%d not)", kDofStrName[s], notMax);
+            CHECK(!notIn, "%s: every code of the one composite is a far code (%d not)", kDofStrName[s], notIn);
+        }
+    }
+}
 int main(void)
 {
     TestParse();
@@ -1510,10 +1680,12 @@ int main(void)
     TestHoles();      // v3.72 DH372
     TestHoleWall();   // v3.72.1 DH3721
     TestHoleFill();   // v3.72.2 DH3722
-    g_dofDeep = 0;    // v3.70.1 DF3701: the plan, band and close tests again with DofDeepFocus=0 (v3.70's rule)
+    TestRadius();     // v3.74 FR374
+    g_dofDeep = 0;   // v3.70.1 DF3701: the plan, band and close tests again with DofDeepFocus=0 (v3.70's rule)
     TestPlan();
     TestBand();
     TestClose();
+    TestRadius();     // v3.74 FR374: its own rule (the one-pass check runs on v3.70's band)
     g_dofDeep = 1;
     printf("dof_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;

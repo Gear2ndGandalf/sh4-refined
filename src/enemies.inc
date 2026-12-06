@@ -3761,8 +3761,10 @@ static void EnmLoadWatch(const char *where)
 }
 // ---------------------------------------------------------------- the hooks
 // 0x4F0AF8: was `call 52CA00` (SceneRoomScriptRun) in RoomInitLoad, after the arrival position (0x4F0620)
+static int EnmRoomHookIn(void) { return g_enmInstalled; }  // v3.74.0 RM374 (poke.inc)
 static void __cdecl EnmWrap(int room)
 {
+    TpkRoomLoad();  // v3.74.0 RM374: the poke receiver's remake of textures the game keeps loaded (poke.inc; a flag only)
     int wv = WV_FIRST;  // v3.56 MERGE (RI356 + ER356): the world-visit rule first, ONE call per room load (worldvisit.inc: every
     __try {             // reader of the visit comes after it); its kind for Enemies Return, read before 0x52CA00 resets its source
         wv = WvOnRoomLoad(room);

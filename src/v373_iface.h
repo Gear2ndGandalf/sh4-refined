@@ -21,7 +21,10 @@
 #endif
 
 // ---------------------------------------------------------------- the slots (layout_sim.h DY_N 35, OLDYN rows)
-enum { DYR_NONE, DYR_PACK, DYR_RELOAD, DYR_UNDO, DYR_SAVE, DYR_PRESET };
+enum { DYR_NONE, DYR_PACK, DYR_RELOAD, DYR_UNDO, DYR_SAVE, DYR_PRESET,
+       DYR_PACKSW, DYR_CHEAT,
+       DYR_PACKS, DYR_CHFOLDER };  // v3.74 PACKS374: page 39's Packs row (slot 0, a value row whose value is the pack's name) and the
+                                  // Cheats folder row (slot 1, action-shaped, drawn blue). DYR_PACK .. DYR_PRESET and DYR_PACKSW: no slot has them now  // v3.74 MENU374B: pages 43 / 44: the pack's switch (slot 35), its cheats (36 .. 44): On / Off value rows
 #define DY_KEY_MAX 65  // = custom_sim.h CU_NAME_MAX (checked in dynrows.inc): a pack folder name, or a preset's "<root>|<stem>"
 typedef struct {
     int role, shown, value, grey, yellow;  // role: DYR_* (fixed per slot, dynrows.inc); value: the getter's answer; grey / yellow: the provider's
@@ -37,6 +40,8 @@ static DWORD g_dyValIds[DY_N][2];
 static void DySetText(int slot, const char *label, const char *line);  // label and line: sanitised to ASCII, cut to 18 / 52, Encode
 static void DySetLine(int slot, const char *line);                     // the line alone (the same rules)
 static void DyPackValIds(int slot, int folderOff);                     // a pack slot's values: 1 = "Off (folder)" both, 0 = Off / On
+static void DyBlankVal(int slot);                                      // v3.74 MENU374B: a value slot draws no value (the "N more" row)
+static void DySetPacksValue(const char *name);                         // v3.74 PACKS374: the Packs row's value (ASCII, cut to 24 with "...")
 static int DyRowGrey(int slot);     // g_dy[slot].grey (look.inc Lk65RowGrey)
 static int DyRowChanged(int slot);  // g_dy[slot].yellow (layout.inc OlSrcChangedAt)
 static const BYTE *DyText(int id);  // MsgText: MSG_V73 + 0 .. DY_TITLE40 - 1
@@ -51,21 +56,38 @@ static void OlDyRefill(int lp);     // layout.inc: recompose page lp (39 .. 42) 
 // PkRebindShown: the end of custom.inc CuRescanNow (U2's call): the bound slots' value / grey / line by key, never a row count.
 static void PkBindPage(int lp);
 static int PkShownMore(void);
-static int PkRowInput(int slot);
-static int PkReloadInput(int slot);
+static int PkPacksInput(int slot);   // v3.74 PACKS374: the Packs row (was PkRowInput / PkReloadInput)
+static int PkCheatsInput(int slot);  // v3.74 PACKS374: the Cheats folder row
 static void PkSnapshot(void);
 static int PkChanged(void);
 static void PkDiscard(void);
 static void PkRebindShown(void);
+// v3.74 MENU374B (NOTES_MENU374.md Part C item 2; packrows.inc): a pack's page with its cheats, pages 43 / 44, slots 35 .. 44.
+// CpOpen: a pack row's / Your Cheats' Enter or label click when its cheats.ini lists a cheat (asks the page, returns the row
+// code). CpBindPage(43 / 44): layout.inc OlDyRefill. CpOpener(lp): the slot that opened lp (-1 = Your Cheats, -2 = none).
+// CpRowInput: the slots' input. CpSnapshot / CpChanged / CpDiscard: modrows.inc MrSnapshot / MrChanged / MrDiscard.
+static int CpHasCheats(const char *folder);
+static int CpOpen(int lp, int from, const char *folder);
+static void CpBindPage(int lp);
+static int CpOpener(int lp);
+static int CpRowInput(int slot);
+static void CpSnapshot(void);
+static int CpChanged(void);
+static void CpDiscard(void);
+static void CpRefresh(void);
+
+// v3.74 PACKS374 (presets.inc): a pack's settings.ini against presets_undo.ini's record (Amendment A1): the same = nothing; else
+// the undo file's values back, then the active pack's settings applied and recorded. At the start (custom.inc, first re-read)
+// and at every switch of the Packs row (packrows.inc PkPacksApply).
+static void PsPackSync(const char *why);
 
 // ---------------------------------------------------------------- P4: presets (presets.inc, U5)
 // PsBindPage(41): slots 16 (Undo Last Preset), 17 (Save as Preset), 18 .. 24 (presets 1-7); PsBindPage(42): 25 .. 34
 // (presets 8-17). PsShownMore: 1 = page 42 has rows. The three inputs run only on a confirmed press (as PkReloadInput).
-static void PsBindPage(int lp);
-static int PsShownMore(void);
-static int PsLoadInput(int slot);
-static int PsUndoInput(int slot);
-static int PsSaveInput(int slot);
+// v3.74 PACKS374: the Presets page is gone (Undo / Save / the preset rows / Delete): no provider function is left here
+// v3.74 MENU374B (NOTES_MENU374.md Part C item 3): PsArmInput: dynrows.inc DyRowInput on a preset row before its confirm test (1 =
+// taken: keyboard Right armed a delete of your own preset, Enter / a click on the armed row deleted it, another key disarmed, or a
+// refusal); PsArmFrame: look.inc once a frame (the cursor off the armed row, or another page, disarms)
 
 // ---------------------------------------------------------------- the stubs (until each provider lands)
 static void DyHideSlots(int lo, int hi)  // slots lo .. hi: not shown, unbound
@@ -79,19 +101,10 @@ static void DyHideSlots(int lo, int hi)  // slots lo .. hi: not shown, unbound
 #if !V373_HAVE_PACKS
 static void PkBindPage(int lp) { if (lp == 39) DyHideSlots(0, 5); else if (lp == 40) DyHideSlots(6, 15); }  // v3.73 U6 STUB (owner U2)
 static int PkShownMore(void) { return 0; }                                                                  // v3.73 U6 STUB (owner U2)
-static int PkRowInput(int slot) { (void)slot; return 0; }                                                   // v3.73 U6 STUB (owner U2)
-static int PkReloadInput(int slot) { (void)slot; return 0; }                                                // v3.73 U6 STUB (owner U2)
 static void PkSnapshot(void) {}                                                                             // v3.73 U6 STUB (owner U2)
 static int PkChanged(void) { return 0; }                                                                    // v3.73 U6 STUB (owner U2)
 static void PkDiscard(void) {}                                                                              // v3.73 U6 STUB (owner U2)
 static void PkRebindShown(void) {}                                                                          // v3.73 U6 STUB (owner U2)
-#endif
-#if !V373_HAVE_PRESETS
-static void PsBindPage(int lp) { if (lp == 41) DyHideSlots(16, 24); else if (lp == 42) DyHideSlots(25, 34); }  // v3.73 U6 STUB (owner U5)
-static int PsShownMore(void) { return 0; }                                                                    // v3.73 U6 STUB (owner U5)
-static int PsLoadInput(int slot) { (void)slot; return 0; }                                                    // v3.73 U6 STUB (owner U5)
-static int PsUndoInput(int slot) { (void)slot; return 0; }                                                    // v3.73 U6 STUB (owner U5)
-static int PsSaveInput(int slot) { (void)slot; return 0; }                                                    // v3.73 U6 STUB (owner U5)
 #endif
 
 #endif

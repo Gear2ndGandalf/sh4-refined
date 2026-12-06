@@ -319,21 +319,38 @@ static int SndVolAdj(int db)
 // v3.73 P1: Voice Volume, after Night Mode. slot = the SndPack slot (SetVolumePan / SetVolume3D's first argument, 0 .. 59); the sound
 // it plays is told by its end (+0x30) and loopStart (+0x2C) offsets (sound_sim.h SndVoiceMap); the open seq*.pac table (SndPack
 // +0x10A4, 6 entries) tells a music slot. Unknown, out of range or not a voice: the volume as it came. At 100 % nothing is read.
-static int SndVoiceAdj(int db, unsigned slot)
+static int g_sndVoiceTrace;       // v3.74.0 VT374: hidden [Sound] VoiceTrace=1 (the first 300 volume calls below 100 %, integers only: the hooks hold x87 state)
+static volatile LONG g_sndVoiceTraceN;
+static const char *const kSndVsiteName[SND_VSITE_N] = { "2D 004090A6", "3D set 00409285", "Play3D first 0040A01F" };  // v3.74 VO374
+static int SndVoiceAdj(int db, unsigned slot, int site)
 {
     const SndVoiceMap *m;
     int o;
+    unsigned tEnd = 0, tLs = 0;
     if (g_sndVoice >= 100) return db;  // the safety property: v3.72.2's path, bit for bit
     m = g_sndVmap;
     if (!m || m->n <= 0 || slot >= SND_PACK_SLOTS) return db;
     __try {
         const BYTE *const s = SND_PACK + 0x10F8 + slot * 0x40;
+        tEnd = *(const unsigned *)(s + 0x30), tLs = *(const unsigned *)(s + 0x2C);
         o = SndVoiceApply(m, db, (int)g_sndVoice, *(const unsigned *)(s + 0x30), *(const unsigned *)(s + 0x2C),
                           (const SndPackEnt *)(SND_PACK + 0x10A4), 6);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return db;
     }
     if (o != db) InterlockedIncrement(&g_sndC[SNC_VOICE]);
+    if (g_sndVoiceTrace) {  // v3.74.0 VT374: each clip (end, loopStart) ONCE PER SITE, up to 300 lines (the first run's 300 calls were all ambience)
+        static unsigned seen[300][3];  // v3.74 VO374: + the site
+        LONG i, n = g_sndVoiceTraceN;
+        if (n > 300) n = 300;
+        for (i = 0; i < n; ++i) if (seen[i][0] == tEnd && seen[i][1] == tLs && seen[i][2] == (unsigned)site) break;
+        if (i == n && n < 300 && (i = InterlockedIncrement(&g_sndVoiceTraceN)) <= 300) {
+            seen[i - 1][0] = tEnd, seen[i - 1][1] = tLs, seen[i - 1][2] = (unsigned)site;
+                Log("sound: voice trace: clip %ld: slot %u end %08X loopStart %08X -> entry %d; dB %d -> %d; site %s; caller %08lX", (long)i, slot, tEnd, tLs,
+            SndVoiceLookup(m, tEnd, tLs, (const SndPackEnt *)(SND_PACK + 0x10A4), 6), db, o,
+            (unsigned)site < SND_VSITE_N ? kSndVsiteName[site] : "?", (unsigned long)(ULONG_PTR)_ReturnAddress());
+        }
+    }
     return o;
 }
 // v3.58 SD358: raw = the level SetVolumePan was given ([esp+10h] at 0x4090A6), db = after the game's attenuation
@@ -345,7 +362,7 @@ static int __cdecl SndVol2DC(int db, int raw, unsigned slot)
         InterlockedIncrement(&g_sndC[SNC_Z2D]);
         return SND_VOL_MIN;
     }
-    return SndVoiceAdj(SndVolAdj(db), slot);
+    return SndVoiceAdj(SndVolAdj(db), slot, SND_VSITE_2D);
 }
 static int __cdecl SndVol3DC(int db, unsigned slot)  // v3.73 P1: slot = SetVolume3D's slot argument ([esp+0Ch] at 0x409285)
 {
@@ -354,7 +371,15 @@ static int __cdecl SndVol3DC(int db, unsigned slot)  // v3.73 P1: slot = SetVolu
         InterlockedIncrement(&g_sndC[SNC_Z3D]);
         return SND_VOL_MIN;
     }
-    return SndVoiceAdj(SndVolAdj(db), slot);
+    return SndVoiceAdj(SndVolAdj(db), slot, SND_VSITE_3D);
+}
+// v3.74 VO374: Play3D's first volume (0x40A01F; sound_sim.h SndSlotOfBase): base = ebp (the slot's base), pack = ebx (the SndPack).
+// Voice Volume only: Night Mode and Volume 0 = silent never touched this site and still do not; at 100 % SndVoiceAdj's first line
+// gives the volume back unread (v3.72.2's level, bit for bit).
+static unsigned g_sndVolP3DOn;
+static int __cdecl SndVolP3DC(int db, unsigned base, unsigned pack)
+{
+    return SndVoiceAdj(db, SndSlotOfBase(base, pack), SND_VSITE_PLAY3D);
 }
 // v3.58 SD358: ch = the channel (SndVoice + r * 0x1AC0C8: +0x12C010 its level, after the 0x2774 fade), self = the SndVoice
 static int __cdecl SndVolStrC(int db, const BYTE *ch, const BYTE *self)
@@ -427,6 +452,24 @@ static __declspec(naked) void hkSndVol3D(void)  // 409285 (call): was push eax; 
         push eax
         call SndVol3DC
         add esp, 8
+        pop edx
+        pop ecx
+        push eax
+        push esi
+        call dword ptr [edi + 3Ch]
+        ret
+    }
+}
+static __declspec(naked) void hkSndVolP3D(void)  // v3.74 VO374: 40A01F (call): was push eax; push esi; call [edi+3Ch] (Play3D's inlined SetVolume3D)
+{
+    __asm {
+        push ecx
+        push edx
+        push ebx
+        push ebp
+        push eax
+        call SndVolP3DC
+        add esp, 0Ch
         pop edx
         pop ecx
         push eax
@@ -836,6 +879,7 @@ static void SndReadIni(void)
     IniStr("Sound", "NightMode", t, sizeof t);
     if ((v = SndParseNight(t)) < 0) Log("sound: [Sound] NightMode=\"%s\" is not Off / Low / High: Off", t), v = 0;
     g_sndNight = v;
+    g_sndVoiceTrace = g_iniFallback ? 0 : GetPrivateProfileIntA("Sound", "VoiceTrace", 0, g_iniPath) == 1;  // v3.74.0 VT374 (hidden)
     IniStr("Sound", "VoiceVolume", t, sizeof t);  // v3.73 P1: 0 .. 100, as Width (a number, "%" allowed)
     if ((v = SndParseWidth(t)) < 0) Log("sound: [Sound] VoiceVolume=\"%s\" is not 0 to 100: 100", t), v = 100;
     g_sndVoice = v;
@@ -1094,6 +1138,19 @@ static void SndInstall(void)
     SndCall(&p[1], 0x409285, 0xE8, hkSndVol3D, 5, kVolEsi);
     SndCall(&p[2], 0x40B5E7, 0xE8, hkSndVolStr, 5, kVolEcx);
     g_sndVolOn = SndApplySet(p, 3, "volume (004090A6 / 00409285 / 0040B5E7)");
+    if (g_sndVolOn) {  // v3.74 VO374: Play3D's first volume for Voice Volume (the stub reads ebp / ebx: what sets them is checked, never written)
+        static const Site kP3D[3] = {
+            { 0x409A41, { 0x8B, 0xD9 }, 2 },                                // mov ebx,ecx (the SndPack)
+            { 0x409A6E, { 0x8D, 0x2C, 0x18 }, 3 },                          // lea ebp,[eax+ebx] (the slot's base)
+            { 0x40A008, { 0x8B, 0xB5, 0xFC, 0x10, 0x00, 0x00 }, 6 },        // mov esi,[ebp+10FCh] (the slot's buffer, pushed at the site)
+        };
+        if (SiteOk(&kP3D[0]) && SiteOk(&kP3D[1]) && SiteOk(&kP3D[2])) {
+            SndCall(&p[0], 0x40A01F, 0xE8, hkSndVolP3D, 5, kVolEsi);
+            g_sndVolP3DOn = (unsigned)SndApplySet(p, 1, "Voice Volume: Play3D's first volume (0040A01F)");
+        }
+        Log("sound: Voice Volume: Play3D's first volume (0040A01F, every 3D sound and in Surround the player's voices) %s",
+            g_sndVolP3DOn ? "in" : "NOT IN (Play3D is not the GOG v7 code): a 3D voice keeps its level until the game sets it again");
+    }
     if (g_sndVolOn && g_sndZeroOn) {  // v3.58 SD358: Volume 0 = silent (the hooks above; what they read is checked here)
         static const Site kZero2D = { 0x40908E, { 0xEB, 0x04, 0x8B, 0x44, 0x24, 0x10, 0x8B, 0x4C, 0x24, 0x0C, 0xC1, 0xE1, 0x06, 0x8D, 0xB4,
                                                   0x39, 0xFC, 0x10, 0x00, 0x00, 0x8B, 0x0E, 0x8B, 0x11 }, 24 };  // to 0x4090A6: raw = [esp+10h]
@@ -2577,13 +2634,23 @@ static int __cdecl SndNightIn(BYTE *cfg, int count)
     return 0;
 }
 static int __cdecl SndNightDesc(void) { return MSG_V52 + SNDM_D_NIGHT; }
-static int __cdecl SndVoiceGet(void) { return ((int)g_sndVoice + SND_VOICE_STEP / 2) / SND_VOICE_STEP; }  // v3.73 P1: Voice Volume, 0 .. 20 steps of 5 %
+// v3.74 BARS374: Voice Volume is the stock gauge (volbar_sim.h): the getter answers the lit segments 0 .. 10 (the nearest to
+// the percent; a percent off the segments is shown so and kept until the row changes), the input steps one segment clamped
+// at both ends with the stock bar's sound (0x524C00's gate and 0x9C45); without the 0x525672 stub the ids show the percent.
+static int __cdecl SndVoiceGet(void) { return VbSegOfPct((int)g_sndVoice); }  // v3.73 P1: Voice Volume  // v3.74 BARS374: 0 .. 10 segments (was 0 .. 20 steps of 5 %)
 static int __cdecl SndVoiceIn(BYTE *cfg, int count)
 {
-    const int v = StepValue(SndVoiceGet(), 100 / SND_VOICE_STEP + 1);
+    int pad = ((Fn1)0x5542C0)(0), left, v;
     (void)cfg;
     (void)count;
-    if (v >= 0) SndSetVoice(v * SND_VOICE_STEP, "Options");
+    if (!((Fn2)0x4F84A0)(0, 0x11) && !(*(int *)0x1092214 && ((Fn0)0x405490)()) &&
+        !(*(int *)0x1092218 && ((Fn0)0x405490)()) && !(pad & 0x0C))
+        return 0;  // (StepValue's gate: no Left / Right this frame)
+    left = (pad & 4) || (*(int *)0x1092214 && ((Fn0)0x405490)());
+    v = VbSegStep(SndVoiceGet(), left);
+    if (v < 0) return 0;  // already at that end: no change, no sound (as the stock bar)
+    ((Fn1)0x56CC40)(0x9C45);  // the stock bar's step sound (0x524CBC)
+    SndSetVoice(VbPctOfSeg(v), "Options");
     return 0;
 }
 static int __cdecl SndVoiceDesc(void) { return MSG_V52 + SNDM_D_VOICE; }

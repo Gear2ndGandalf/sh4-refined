@@ -634,6 +634,149 @@ static void TestSplitModel(void)
     }
 }
 
+// v3.74.0 RM374 (poke_sim.h rule 12): the remake set, and a model of the receiver around it: a key table of live textures
+// (key, creation number, size), a poke that copies in place only at the live size, a room load that makes the room's own
+// textures again (through the "create hook": from the overlay) but keeps the shared ones, then the sweep.
+typedef struct { TpKey key; unsigned madeSeq, size; int shared, live; } RmTex;
+static RmTex g_rmT[1024];
+static int g_rmN;
+static unsigned g_rmSeq;
+static TpkRemake g_rm;
+static struct { TpKey key; unsigned size; } g_rmOv[16];
+static int g_rmOvN;
+static unsigned RmStock(TpKey k) { (void)k; return 512; }
+static unsigned RmLayerSize(TpKey k)  // what the create hook makes now: the overlay's size, else stock
+{
+    int i;
+    for (i = 0; i < g_rmOvN; ++i)
+        if (g_rmOv[i].key == k) return g_rmOv[i].size;
+    return RmStock(k);
+}
+static void RmMake(TpKey k, int shared)
+{
+    RmTex *t = &g_rmT[g_rmN++];
+    t->key = k, t->shared = shared, t->live = 1, t->madeSeq = ++g_rmSeq, t->size = RmLayerSize(k);
+}
+static int RmPoke(TpKey k, unsigned size)  // the result of the key's copy
+{
+    int i, live = 0, copied = 0, res;
+    for (i = 0; i < g_rmOvN && g_rmOv[i].key != k; ++i) {}
+    if (i == g_rmOvN) ++g_rmOvN;
+    g_rmOv[i].key = k, g_rmOv[i].size = size;
+    for (i = 0; i < g_rmN; ++i)
+        if (g_rmT[i].live && g_rmT[i].key == k) ++live, copied += g_rmT[i].size == size;
+    res = TpkKeyResult(live, copied);
+    TpkRemakeNote(&g_rm, k, res, g_rmSeq);
+    return res;
+}
+static int RmRevert(TpKey k)
+{
+    int i, live = 0, copied = 0, res;
+    for (i = 0; i < g_rmOvN && g_rmOv[i].key != k; ++i) {}
+    if (i < g_rmOvN) g_rmOv[i] = g_rmOv[--g_rmOvN];
+    for (i = 0; i < g_rmN; ++i)
+        if (g_rmT[i].live && g_rmT[i].key == k) ++live, copied += g_rmT[i].size == RmStock(k);
+    res = !live ? TPK_R_APPLIED : copied == live ? TPK_R_APPLIED : TPK_R_PEND_SIZE;
+    TpkRemakeNote(&g_rm, k, res, g_rmSeq);
+    return res;
+}
+// A room load: the room's own textures are released and made again; the shared ones stay. remake = the v3.74.0 sweep runs.
+// Returns the textures the sweep released (each is made again at its next draw: modelled at once).
+static int RmRoomLoad(int remake)
+{
+    int i, n = g_rmN, released = 0;
+    for (i = 0; i < n; ++i)
+        if (g_rmT[i].live && !g_rmT[i].shared) {
+            g_rmT[i].live = 0;
+            RmMake(g_rmT[i].key, 0);
+        }
+    if (!remake) return 0;
+    while (g_rm.n) {
+        const TpKey k = g_rm.key[0];
+        const unsigned seq = g_rm.seq[0];
+        n = g_rmN;
+        for (i = 0; i < n; ++i)
+            if (g_rmT[i].live && g_rmT[i].key == k && TpkRemakeDue(seq, g_rmT[i].madeSeq)) {
+                g_rmT[i].live = 0, ++released;
+                RmMake(k, g_rmT[i].shared);
+            }
+        TpkRemakeDrop(&g_rm, 0);
+    }
+    return released;
+}
+static int RmShown(unsigned size)  // every live texture has this size
+{
+    int i;
+    for (i = 0; i < g_rmN; ++i)
+        if (g_rmT[i].live && g_rmT[i].size != size) return 0;
+    return 1;
+}
+static void RmReset(void)
+{
+    memset(g_rmT, 0, sizeof g_rmT), memset(&g_rm, 0, sizeof g_rm), memset(g_rmOv, 0, sizeof g_rmOv);
+    g_rmN = g_rmOvN = 0, g_rmSeq = 0;
+}
+static void TestRemake(void)
+{
+    static TpkRemake s;
+    int i, pass;
+    // the set
+    memset(&s, 0, sizeof s);
+    CHECK(TpkRemakeAt(&s, 5) < 0);
+    CHECK(TpkRemakeNote(&s, 5, TPK_R_PEND_SIZE, 10) == 1 && s.n == 1 && s.seq[0] == 10);
+    CHECK(TpkRemakeNote(&s, 5, TPK_R_PEND_SIZE, 14) == 1 && s.n == 1 && s.seq[0] == 14);  // a later poke: the newer number
+    CHECK(TpkRemakeNote(&s, 5, TPK_R_REF_MD5, 20) == 1 && s.n == 1 && s.seq[0] == 14);    // a refusal changes nothing
+    CHECK(TpkRemakeNote(&s, 6, TPK_R_REF_DDS, 20) == 0 && s.n == 1);
+    CHECK(TpkRemakeNote(&s, 6, TPK_R_PEND_SIZE, 21) == 1 && s.n == 2);
+    CHECK(TpkRemakeNote(&s, 5, TPK_R_APPLIED, 22) == 0 && s.n == 1 && s.key[0] == 6 && s.seq[0] == 21);  // applied: no entry
+    CHECK(TpkRemakeNote(&s, 6, TPK_R_PEND_NOTLOADED, 23) == 0 && s.n == 0);                              // not loaded: no entry
+    CHECK(TpkRemakeNote(&s, 7, TPK_R_APPLIED, 23) == 0 && s.n == 0);
+    TpkRemakeDrop(&s, 0), TpkRemakeDrop(&s, -1);
+    CHECK(s.n == 0);
+    CHECK(TpkRemakeDue(10, 10) && TpkRemakeDue(10, 3) && !TpkRemakeDue(10, 11));
+    for (i = 0; i < TPK_REMAKE_MAX; ++i) CHECK(TpkRemakeNote(&s, 1000 + i, TPK_R_PEND_SIZE, 1) == 1);
+    CHECK(TpkRemakeNote(&s, 5, TPK_R_PEND_SIZE, 1) == -1 && s.n == TPK_REMAKE_MAX);          // full: refused, logged by the caller
+    CHECK(TpkRemakeNote(&s, 1000, TPK_R_PEND_SIZE, 9) == 1 && s.n == TPK_REMAKE_MAX);        // a key it holds still updates
+    CHECK(TpkRemakeNote(&s, 1001, TPK_R_APPLIED, 9) == 0 && s.n == TPK_REMAKE_MAX - 1);
+    CHECK(TpkRemakeNote(&s, 5, TPK_R_PEND_SIZE, 1) == 1 && s.n == TPK_REMAKE_MAX);
+    // the case of 2026-12-05 (sb01): nine sheets live at 512, seven the room's own, two shared by seven banks; all poked at 2048
+    for (pass = 0; pass < 2; ++pass) {  // 0 = v3.73.0 (no sweep), 1 = v3.74.0
+        int rel[3];
+        RmReset();
+        for (i = 0; i < 9; ++i) RmMake(100 + i, i >= 7);
+        for (i = 0; i < 9; ++i) CHECK(RmPoke(100 + i, 2048) == TPK_R_PEND_SIZE);
+        CHECK(g_rm.n == 9 && !RmShown(2048));
+        for (i = 0; i < 3; ++i) rel[i] = RmRoomLoad(pass);
+        if (!pass) {
+            CHECK(!RmShown(2048));  // the bug: the two shared sheets stay 512 over three room loads
+            CHECK(rel[0] == 0 && g_rm.n == 9);
+        } else {
+            CHECK(RmShown(2048));
+            CHECK(rel[0] == 2 && rel[1] == 0 && rel[2] == 0 && g_rm.n == 0);  // only the two the game kept; nothing released twice
+            // a second poke of the same size now copies in place: applied, no entry
+            for (i = 0; i < 9; ++i) CHECK(RmPoke(100 + i, 2048) == TPK_R_APPLIED);
+            CHECK(g_rm.n == 0 && RmRoomLoad(1) == 0);
+            // the revert: stock is 512, live 2048: pending:size, shown at the next room load, shared ones too
+            for (i = 0; i < 9; ++i) CHECK(RmRevert(100 + i) == TPK_R_PEND_SIZE);
+            CHECK(g_rm.n == 9 && RmRoomLoad(1) == 2 && RmShown(512) && g_rm.n == 0);
+            // a poke at the stock size: in place at once, nothing waits
+            CHECK(RmPoke(100, 512) == TPK_R_APPLIED && g_rm.n == 0);
+            // poke 2048 (pending), then a poke 512 before any room load: applied, the entry goes, nothing released at the load
+            CHECK(RmPoke(108, 2048) == TPK_R_PEND_SIZE && g_rm.n == 1);
+            CHECK(RmPoke(108, 512) == TPK_R_APPLIED && g_rm.n == 0 && RmRoomLoad(1) == 0);
+        }
+    }
+    {  // a key live in two banks at two sizes (one already the poke's): pending:size; both are released (the copied one is made again
+       // with the same content), both then have the poke's size
+        RmReset();
+        RmMake(7, 1);
+        g_rmT[0].size = 2048;
+        RmMake(7, 1);
+        CHECK(RmPoke(7, 2048) == TPK_R_PEND_SIZE);
+        CHECK(RmRoomLoad(1) == 2 && RmShown(2048) && RmRoomLoad(1) == 0);
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1) {
@@ -654,6 +797,7 @@ int main(int argc, char **argv)
     TestProbe();
     TestBands();  // v3.71.0 P2 PS371
     TestSplitModel();
+    TestRemake();  // v3.74.0 RM374
     printf("poke_test: %d check(s), %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
     }

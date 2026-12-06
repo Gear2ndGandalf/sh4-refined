@@ -27,7 +27,7 @@
 
 #define LK_DN 9  // v3.58 PV358: the grey lines (one per dependent row; was 8: + Filter Strength, V53 + 552 was free)
 enum { LK_T0 = 512, LK_R0 = LK_T0 + 24, LK_D0 = LK_R0 + 8, LK_END = LK_D0 + LK_DN };  // MSG_V53 + 512 .. 575 (BRIEF_COMMON: w3's)
-typedef char LkIdsFit[LK_END <= 576 && 38 - 22 <= 16 && LP_MAX == 43 && LKR_N <= 8 ? 1 : -1];  // v3.73: LP_MAX 43 (was LP_MAX - 38 <= 2): pages 40 .. 42's titles are MSG_V73 + DY_TITLE40 + 0 .. 2  // v3.69: pages 38 / 39's titles are MSG_V66 + V66_TITLE38 / +1  // v3.65 RZ365A: pages 0 .. 21's titles here (LK_T0 + lp), 22 .. 37's in MSG_V65 + 0 .. 15 (was LP_MAX <= 24)
+typedef char LkIdsFit[LK_END <= 576 && 38 - 22 <= 16 && LP_MAX == 45 && LKR_N <= 8 ? 1 : -1];  // v3.74 MENU374B: 45 (pages 43 / 44's titles: MSG_V73 + DY_TITLE40 + 3 / 4)  // v3.73: LP_MAX 43 (was LP_MAX - 38 <= 2): pages 40 .. 42's titles are MSG_V73 + DY_TITLE40 + 0 .. 2  // v3.69: pages 38 / 39's titles are MSG_V66 + V66_TITLE38 / +1  // v3.65 RZ365A: pages 0 .. 21's titles here (LK_T0 + lp), 22 .. 37's in MSG_V65 + 0 .. 15 (was LP_MAX <= 24)
 typedef char LkBlockFit[MSG_V53 + 576 == MSG_V54 ? 1 : -1];  // the block before v3.54's  // v3.54 OL34
 
 #define LK_STRIP_Y 68         // the strip's top: the title is font 0 at y 36 (0x5259C3), row 0 at y 96

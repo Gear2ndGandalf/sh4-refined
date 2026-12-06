@@ -792,6 +792,18 @@ static void TestVoice(void)
             const int o = SndVoiceApply(&m, -1500, pct, e[k].offset + e[k].size, e[k].offset + e[k].loop, mus, 6);
             CHECK(o == (SndIsVoiceEntry(k) && pct < 100 ? SndVoiceDb(-1500, pct) : -1500), "entry %d at %d %%: %d", k, pct, o);
         }
+    // v3.74 VO374: Play3D's first volume (0x40A01F): the slot from ebp - ebx (ebp = ebx + slot * 0x40), anything else out of range
+    {
+        const unsigned pack = 0xEC5560u;
+        unsigned s;
+        for (s = 0; s < SND_PACK_SLOTS; ++s) CHECK(SndSlotOfBase(pack + s * 0x40u, pack) == s, "slot %u not found from its base", s);
+        CHECK(SndSlotOfBase(pack + SND_PACK_SLOTS * 0x40u, pack) == SND_PACK_SLOTS, "a base past the last slot gave a slot");
+        CHECK(SndSlotOfBase(pack + 0x41u, pack) == SND_PACK_SLOTS && SndSlotOfBase(pack + 0x10F8u, pack) == SND_PACK_SLOTS,
+              "a base off a slot boundary gave a slot");
+        CHECK(SndSlotOfBase(pack - 0x40u, pack) == SND_PACK_SLOTS && SndSlotOfBase(0, pack) == SND_PACK_SLOTS, "a base below the pack gave a slot");
+        CHECK(SndSlotOfBase(0xFFFFFFC0u, 0xFFFFFF80u) == 1 && SndSlotOfBase(0x40u, 0xFFFFFFC0u) == SND_PACK_SLOTS, "wrap at the top of memory");
+        CHECK(SND_VSITE_2D == 0 && SND_VSITE_3D == 1 && SND_VSITE_PLAY3D == 2 && SND_VSITE_N == 3, "the trace's site ids");
+    }
 }
 
 int main(void)

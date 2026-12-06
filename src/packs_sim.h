@@ -19,6 +19,7 @@ typedef struct {
     int state, layer;          // layer: 1.. for a placed pack, -1 off
     int files, conflicts;      // placed packs only
     int orderOff;              // a "-Name" line is in load_order.txt (for the switch rules)
+    int offer;                 // v3.74 PACKS374: the place in the Packs row's cycle (custom.inc CuScan: the old load order), -1 = not offered
 } CuPackRow;
 typedef struct { CuPackRow r[CU_PACKROW_MAX]; int n, dropped; } CuPackTable;
 
@@ -463,6 +464,150 @@ static int CuPackLine(const CuPackInfo *p, int state, int files, int conflicts, 
     memcpy(out, line, (size_t)w);
     out[w] = 0;
     return w;
+}
+
+// ================================================================ v3.74 PACKS374: one active pack (staging/v374/PACKS374_SPEC.md)
+// The Packs row's cycle: names = the folders of custom\ (any order); orderText = load_order.txt (NULL = none). out = indices
+// into names: the listed packs (no "-Name") in the file's order, then the unlisted A..Z; kind folders and "_" names are not
+// offered, a "-Name" pack is not offered. At most max (the scan's CU_LAYER_MAX - 1). The same rule as custom.inc CuScan's.
+static int PkCycleOrder(char (*names)[CU_NAME_MAX], int n, const char *orderText, int *out, int max)
+{
+    static CuOrder o;
+    int why[256];
+    if (n > 256) n = 256;
+    if (n < 0) n = 0;
+    memset(&o, 0, sizeof o);
+    if (orderText) CuOrderParse(orderText, &o);
+    return CuOrderPacks(names, n, &o, out, max, why);
+}
+
+// The active pack: keySet = [Content] Pack exists in the ini; value = its value; folders = the pack folders that exist (n);
+// firstOn = the index (into folders) of the first pack that was on in the old load order (-1 = none). Returns the index into
+// folders of the active pack, -1 = Off. *how: one of PK_ACT_* (the log line).
+enum { PK_ACT_OFF, PK_ACT_KEY, PK_ACT_GONE, PK_ACT_MIGRATE, PK_ACT_MIGRATE_NONE };
+static int PkActiveChoice(int keySet, const char *value, const char *const *folders, int n, int firstOn, int *how)
+{
+    int i, h;
+    if (!keySet) {  // v3.74.0's first start (A2, the soft cut): the first pack that was on
+        h = firstOn >= 0 && firstOn < n ? PK_ACT_MIGRATE : PK_ACT_MIGRATE_NONE;
+        if (how) *how = h;
+        return h == PK_ACT_MIGRATE ? firstOn : -1;
+    }
+    if (!value || !value[0]) {
+        if (how) *how = PK_ACT_OFF;
+        return -1;
+    }
+    for (i = 0; i < n; ++i)
+        if (folders[i] && !CuStrICmp(folders[i], value)) {
+            if (how) *how = PK_ACT_KEY;
+            return i;
+        }
+    if (how) *how = PK_ACT_GONE;
+    return -1;
+}
+
+// The settings at a start or a switch (A1): the undo file's record (recPack / recMd5; hasUndo = the file exists, a file with no
+// Pack= line is an old preset's undo and records no pack) against the active pack (actPack "" = Off) and the md5 of its
+// settings.ini (actMd5 "" = no file). PK_SYNC_NONE: the same (nothing done); else the bits: undo first, then apply.
+#define PK_SYNC_NONE 0
+#define PK_SYNC_UNDO 1
+#define PK_SYNC_APPLY 2
+static int PkSyncAction(int hasUndo, const char *recPack, const char *recMd5, const char *actPack, const char *actMd5)
+{
+    const int rec = hasUndo && recPack && recPack[0];
+    const int want = actPack && actPack[0] && actMd5 && actMd5[0];
+    if (rec && want && !CuStrICmp(recPack, actPack) && recMd5 && !CuStrICmp(recMd5, actMd5)) return PK_SYNC_NONE;
+    if (!rec && !want) return PK_SYNC_NONE;
+    return (rec ? PK_SYNC_UNDO : 0) | (want ? PK_SYNC_APPLY : 0);
+}
+
+static void PkTrimIn(char *s)  // blanks off both ends, in place
+{
+    size_t n = strlen(s), i = 0;
+    while (n && (s[n - 1] == ' ' || s[n - 1] == '	')) s[--n] = 0;
+    while (s[i] == ' ' || s[i] == '	') ++i;
+    if (i) memmove(s, s + i, n - i + 1);
+}
+// The record lines of presets_undo.ini ([PresetUndo] Pack= / Md5=, written after Preset=). Returns 1 = a Pack= line found.
+static int PkUndoRecord(const char *text, char *pack, size_t packCap, char *md5, size_t md5Cap)
+{
+    const char *s = text;
+    int inSect = 0, found = 0;
+    if (pack && packCap) pack[0] = 0;
+    if (md5 && md5Cap) md5[0] = 0;
+    if (!s) return 0;
+    if ((unsigned char)s[0] == 0xEF && (unsigned char)s[1] == 0xBB && (unsigned char)s[2] == 0xBF) s += 3;
+    while (*s) {
+        const char *e = s, *eq;
+        char line[160];
+        size_t n;
+        while (*e && *e != '\n' && *e != '\r') ++e;
+        n = (size_t)(e - s) < sizeof line - 1 ? (size_t)(e - s) : sizeof line - 1;
+        memcpy(line, s, n), line[n] = 0;
+        s = e;
+        while (*s == '\r' || *s == '\n') ++s;
+        PkTrimIn(line);
+        if (line[0] == '[') {
+            inSect = !CuStrICmp(line, "[PresetUndo]");
+            continue;
+        }
+        if (!inSect || !(eq = strchr(line, '='))) continue;
+        line[eq - line] = 0;
+        {
+            char *v = line + (eq - line) + 1;
+            PkTrimIn(line);
+            PkTrimIn(v);
+            if (!CuStrICmp(line, "Pack") && pack && packCap && strlen(v) < packCap) strcpy_s(pack, packCap, v), found = 1;
+            else if (!CuStrICmp(line, "Md5") && md5 && md5Cap && strlen(v) < md5Cap) strcpy_s(md5, md5Cap, v);
+        }
+    }
+    return found;
+}
+
+// MD5 (RFC 1321) of a buffer as 32 lower-case hex digits (out >= 33): the record of a pack's settings.ini
+static void PkMd5Hex(const unsigned char *data, size_t len, char *out)
+{
+    static const unsigned int K[64] = {
+        0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501, 0x698098d8, 0x8b44f7af,
+        0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821, 0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa,
+        0xd62f105d, 0x02441453, 0xd8a1e681, 0xe7d3fbc8, 0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed, 0xa9e3e905, 0xfcefa3f8,
+        0x676f02d9, 0x8d2a4c8a, 0xfffa3942, 0x8771f681, 0x6d9d6122, 0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70,
+        0x289b7ec6, 0xeaa127fa, 0xd4ef3085, 0x04881d05, 0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665, 0xf4292244, 0x432aff97,
+        0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1, 0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1,
+        0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391 };
+    static const unsigned char R[64] = { 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+        5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21 };
+    unsigned int h[4] = { 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476 };
+    unsigned char tail[128];
+    const unsigned long long bits = (unsigned long long)len * 8;
+    const size_t full = len / 64 * 64, rem = len - full, tn = rem < 56 ? 64 : 128;
+    size_t off;
+    int i;
+    memset(tail, 0, sizeof tail);
+    if (rem) memcpy(tail, data + full, rem);
+    tail[rem] = 0x80;
+    for (i = 0; i < 8; ++i) tail[tn - 8 + i] = (unsigned char)(bits >> (8 * i));
+    for (off = 0; off < full + tn; off += 64) {
+        const unsigned char *blk = off < full ? data + off : tail + (off - full);
+        unsigned int w[16], a, b, c, d;
+        for (i = 0; i < 16; ++i) w[i] = blk[4 * i] | (unsigned)blk[4 * i + 1] << 8 | (unsigned)blk[4 * i + 2] << 16 | (unsigned)blk[4 * i + 3] << 24;
+        a = h[0], b = h[1], c = h[2], d = h[3];
+        for (i = 0; i < 64; ++i) {
+            unsigned int f, t;
+            int g;
+            if (i < 16) f = (b & c) | (~b & d), g = i;
+            else if (i < 32) f = (d & b) | (~d & c), g = (5 * i + 1) & 15;
+            else if (i < 48) f = b ^ c ^ d, g = (3 * i + 5) & 15;
+            else f = c ^ (b | ~d), g = (7 * i) & 15;
+            t = d, d = c, c = b;
+            f += a + K[i] + w[g];
+            b += (f << R[i]) | (f >> (32 - R[i]));
+            a = t;
+        }
+        h[0] += a, h[1] += b, h[2] += c, h[3] += d;
+    }
+    for (i = 0; i < 16; ++i) sprintf_s(out + 2 * i, 3, "%02x", (h[i / 4] >> (8 * (i % 4))) & 0xFF);
+    out[32] = 0;
 }
 
 #endif  // PACKS_SIM_H

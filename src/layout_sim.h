@@ -63,9 +63,13 @@ enum {
     LP_YC_MORE,      // 40 Your Content > More Packs (slot 1; Your Content is slot 0): packs 6-15, Back
     LP_PRESETS,      // 41 Your Content > Presets (slot 2; Your Content is slot 0): Undo Last Preset, Save as Preset, presets 1-7, More Presets, Back
     LP_PRESETS_MORE, // 42 Presets > More Presets (slot 0; Presets is slot 2): presets 8-17, Back
+    // v3.74 MENU374B (NOTES_MENU374.md Part C item 2, LP_MAX 43 -> 45): a pack's own page with its cheats (dynamic slots 35 .. 44,
+    // shared: the two pages are never on screen together). No folder row opens them: a pack row / Your Cheats does (OlDynOpened)
+    LP_YC_PACK,      // 43 Your Content > <pack> (slot 1; Your Content is slot 0): opened by packs 1-5 and Your Cheats
+    LP_YC_PACK2,     // 44 More Packs > <pack> (slot 2; More Packs is slot 1): opened by packs 6-15
     LP_MAX };
 #define LP_N 6
-typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 43 ? 1 : -1];  // v3.73: 43 (+ More Packs, Presets, More Presets)  // v3.69: 40 (was 38; v3.65 RZ365A: 38, was 22)
+typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 45 ? 1 : -1];  // v3.74 MENU374B: 45 (+ the two pack pages)  // v3.73: 43 (+ More Packs, Presets, More Presets)  // v3.69: 40 (was 38; v3.65 RZ365A: 38, was 22)
 #define OL_ROWS 12      // the most rows a page's table holds (the end mark after it)
 #define OL_MAX_ROWS 11  // PLAN section 4: 11 rows at most (pitch 24: the last row ends at y 360, where the description starts)
 // v3.64 OL364: the fixed description getters layout.inc hands out (OlFixDesc: one per distinct line of a folder, a Back or a
@@ -90,7 +94,7 @@ typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 43 ? 1 : -1];  // v3.73: 43 (+
 // (X-PK's reserved block, free: P1 112 .. 115, P4 116 .. 121, P5 122 / 123; MSG_END unchanged)
 #define V66_TITLE38 124
 typedef char V65IdsFit[V65_LABEL0 + V65_LABEL_N == V65_VALUE0 && V65_VALUE0 + 89 == V65_LINE0 && V65_LINE0 + V65_LINE_N == V65_GREY &&
-                       V65_GREY < V65_OL4X0 && V65_OL4X0 + 64 == 320 && 38 - 22 <= 16 && LP_MAX == 43 && V66_TITLE38 + 2 <= 128 ? 1 : -1];  // v3.73: LP_MAX 43 (was LP_MAX - 38 <= 2):
+                       V65_GREY < V65_OL4X0 && V65_OL4X0 + 64 == 320 && 38 - 22 <= 16 && LP_MAX == 45 && V66_TITLE38 + 2 <= 128 ? 1 : -1];  // v3.73: LP_MAX 43 (was LP_MAX - 38 <= 2):
 // pages 38 / 39 keep MSG_V66 + 124 / 125; pages 40 .. 42's titles are MSG_V73 + DY_TITLE40 + 0 .. 2 (dynrows.inc)
 // v3.73 (CONTRACT_P3P4.md 1.2 item 11): the V66 title range is PINNED to pages 38 / 39 (offsets 124, 125). It must never
 // follow LP_MAX: with 43 it would take 126 (modrows.inc CH_GREY_ID, Your Cheats' grey line), 127 and 128 (rzmon.inc's first
@@ -102,9 +106,18 @@ static int OlV66TitleLp(int k) { return k >= V66_TITLE38 && k < V66_TITLE_END ? 
 #define DY_LINE0 35     // 35 .. 69    the line of dynamic slot k (g_dyTxt[k][1])
 #define DY_VFOLDER 70   // 70          the value word "Off (folder)"
 #define DY_TITLE40 71   // 71 .. 73    "Parent > Page" of pages 40, 41, 42 (look.inc)
-#define V73_N 128       // 74 .. 127 free (reserved for v3.74.0's pack settings pages)
-typedef char V73IdsFit[DY_LINE0 == DY_LABEL0 + 35 && DY_VFOLDER == DY_LINE0 + 35 && DY_TITLE40 == DY_VFOLDER + 1 &&
-                       DY_TITLE40 + (LP_MAX - 40) <= V73_N ? 1 : -1];
+#define V73_N 128       // 98 .. 127 free
+// v3.74 MENU374B (NOTES_MENU374.md Part C item 2): titles 74 / 75 (pages 43 / 44: DY_TITLE40 + 3 / + 4), then a second run of
+// slot texts for slots 35 .. 44 (the first run 0 .. 69 cannot grow in place: 70 .. 73 are taken), and two fixed words
+#define DY_N0 35        //             the first run's slots (0 .. 34)
+#define DY_LABEL1 76    // 76 .. 85    the label of dynamic slot 35 + j
+#define DY_LINE1 86     // 86 .. 95    the line of dynamic slot 35 + j
+#define DY_CHGREY 96    // 96          "Needs Your Cheats on." (packrows.inc: a cheat row's grey reason)
+#define DY_MORE 97      // 97          "N more: switch them in Content Manager." (the words; the row's own line carries N)
+#define DY_END1 98      //             the end of the v3.74 run (sh4windowmod.c MsgText: DyText answers 76 .. 97)
+typedef char V73IdsFit[DY_LINE0 == DY_LABEL0 + DY_N0 && DY_VFOLDER == DY_LINE0 + DY_N0 && DY_TITLE40 == DY_VFOLDER + 1 &&
+                       DY_TITLE40 + (LP_MAX - 40) == DY_LABEL1 && DY_LINE1 == DY_LABEL1 + 10 && DY_CHGREY == DY_LINE1 + 10 &&
+                       DY_MORE == DY_CHGREY + 1 && DY_END1 == DY_MORE + 1 && DY_END1 <= V73_N ? 1 : -1];
 
 // ---------------------------------------------------------------- the row kinds
 enum {
@@ -222,8 +235,8 @@ typedef struct {
 #define OLWT(arg, pp, pn, line, sect, key) OLR(OLK_WEIGHT, OLS_NONE, arg, 0, line, pp, pn),
 // v3.73 (CONTRACT_P3P4.md 1.3): a dynamic row (slot = its dynamic slot; no source: each source stays placed once)
 #define OLDYN(slot, pp, pn) OLR(OLK_DYN, OLS_NONE, slot, 0, 0, pp, pn)
-#define DY_N 35  // the dynamic slots (dynrows.inc's table: 0 .. 4 packs 1-5, 5 Reload Now, 6 .. 15 packs 6-15, 16 Undo, 17 Save,
-                 // 18 .. 24 presets 1-7, 25 .. 34 presets 8-17)
+#define DY_N 45  // the dynamic slots (dynrows.inc's table: 0 .. 4 packs 1-5, 5 Reload Now, 6 .. 15 packs 6-15, 16 Undo, 17 Save,
+                 // 18 .. 24 presets 1-7, 25 .. 34 presets 8-17; v3.74 MENU374B: 35 the pack's switch, 36 .. 44 cheats 1-9: pages 43 / 44)
 // v3.66 PK366: Gameplay > About's line: the plan's line 1 with the build's version, then the testers (about_sim.h
 // AboutBuild; layout.inc OlAboutInit fills it before the rows are built). Until then: the plan's line 1.
 static char g_olAboutDesc[160] = OLW_GAMEPLAY_ABOUT_D;
@@ -369,7 +382,7 @@ static const OlRowDef kOlGameplay[] = {
     OLF(LP_POWERS, OLW_GAMEPLAY_POWERS_L, OLW_GAMEPLAY_POWERS_D, "gameplay", "Powers"),
     OLF(LP_RANDO, OLW_GAMEPLAY_RANDOMIZER_L, OLW_GAMEPLAY_RANDOMIZER_D, "gameplay", "Randomizer"),
     OLV_M(OLS_BLOOD, "gameplay", "Blood Colour"),  // v3.55 OL56 (R5): the stock Blood Colour record (BldIn, cfg+0x13)
-    OLF(LP_YCONTENT, OLW_GAMEPLAY_YOUR_CONTENT_L, OLW_GAMEPLAY_YOUR_CONTENT_D, "gameplay", "Your Content"),  // v3.69: the folder (was v3.68 C YC368's switch row): after Blood Colour, before About (Gameplay 11, the maximum)
+    OLF(LP_YCONTENT, OLW_GAMEPLAY_CUSTOM_CONTENT_L, OLW_GAMEPLAY_CUSTOM_CONTENT_D, "gameplay", "Custom Content"),  // v3.74 PACKS374: renamed (was Your Content)  // v3.69: the folder (was v3.68 C YC368's switch row): after Blood Colour, before About (Gameplay 11, the maximum)
     OLV(OLS_LOGDETAIL, "gameplay", "Log Detail"),  // v3.68 C LD368: the same (StockMoves=0: 10, Blood Colour on Interface)
     OLA(OLS_ABOUT, OLW_GAMEPLAY_ABOUT_L, g_olAboutDesc, "gameplay", "About"),  // v3.66 PK366: L365-8, last before Exit
     OL_EXIT, OL_END };
@@ -380,35 +393,21 @@ static const OlRowDef kOlWideScreen[] = {  // v3.69: Display > Wide Screen (page
     OLR_M(OLK_BACK, OLS_NONE, 0, OLW_BACK, OLW_BACK_DISPLAY, 0, 0),
     OLR_S(OLK_BACK, OLS_NONE, 0, OLW_BACK, OLW_BACK_SOUND, 0, 0),  // StockMoves=0: the folder is on Sound (the Display fallback)
     OL_END };
-static const OlRowDef kOlYContent[] = {  // v3.69: Gameplay > Your Content (page 39): the custom folder's switch and the data cheats
-    OLV(OLS_CUSTOM, "ycontent", "Your Content"),  // v3.68 C YC368 (modrows.inc CuRowIn)
-    OLV(OLS_CHEATS, "ycontent", "Your Cheats"),  // v3.69 P5 (modrows.inc ChRowIn): greyed "Needs Your Content on." (a DEPS entry; ChRowDesc)
-    // v3.73 P3 / P4 (CONTRACT_P3P4.md 1.3): packs 1-5 (dynamic slots 0 .. 4), the More Packs / Presets folders, Reload Now (slot 5)
-    OLDYN(0, "ycontent", "Pack 1"), OLDYN(1, "ycontent", "Pack 2"), OLDYN(2, "ycontent", "Pack 3"),
-    OLDYN(3, "ycontent", "Pack 4"), OLDYN(4, "ycontent", "Pack 5"),
-    OLF(LP_YC_MORE, OLW_YCONTENT_MORE_PACKS_L, OLW_YCONTENT_MORE_PACKS_D, "ycontent", "More Packs"),
-    OLF(LP_PRESETS, OLW_YCONTENT_PRESETS_L, OLW_YCONTENT_PRESETS_D, "ycontent", "Presets"),
-    OLDYN(5, "ycontent", "Reload Now"),
+static const OlRowDef kOlYContent[] = {  // v3.69: Gameplay > Your Content (page 39)  // v3.74 PACKS374: Gameplay > Custom Content
+    // v3.74 PACKS374 (staging/v374/PACKS374_SPEC.md): Packs (dynamic slot 0: Off / each pack, packrows.inc PkPacksInput) and
+    // Cheats (slot 1: drawn blue as a folder, opens page 43 bound to the active pack). Gone: Your Content, Your Cheats, the
+    // pack rows, More Packs, Presets, Reload Now
+    OLDYN(0, "ycontent", "Packs"), OLDYN(1, "ycontent", "Cheats"),
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
-static const OlRowDef kOlYcMore[] = {  // v3.73 P3: Your Content > More Packs (page 40): packs 6-15 (dynamic slots 6 .. 15)
-    OLDYN(6, "ycontent_more", "Pack 6"), OLDYN(7, "ycontent_more", "Pack 7"), OLDYN(8, "ycontent_more", "Pack 8"),
-    OLDYN(9, "ycontent_more", "Pack 9"), OLDYN(10, "ycontent_more", "Pack 10"), OLDYN(11, "ycontent_more", "Pack 11"),
-    OLDYN(12, "ycontent_more", "Pack 12"), OLDYN(13, "ycontent_more", "Pack 13"), OLDYN(14, "ycontent_more", "Pack 14"),
-    OLDYN(15, "ycontent_more", "Pack 15"),
-    OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
-static const OlRowDef kOlPresets[] = {  // v3.73 P4: Your Content > Presets (page 41): Undo (slot 16), Save (17), presets 1-7 (18 .. 24)
-    OLDYN(16, "presets", "Undo Last Preset"), OLDYN(17, "presets", "Save as Preset"),
-    OLDYN(18, "presets", "Preset 1"), OLDYN(19, "presets", "Preset 2"), OLDYN(20, "presets", "Preset 3"),
-    OLDYN(21, "presets", "Preset 4"), OLDYN(22, "presets", "Preset 5"), OLDYN(23, "presets", "Preset 6"),
-    OLDYN(24, "presets", "Preset 7"),
-    OLF(LP_PRESETS_MORE, OLW_PRESETS_MORE_PRESETS_L, OLW_PRESETS_MORE_PRESETS_D, "presets", "More Presets"),
-    OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
-static const OlRowDef kOlPresetsMore[] = {  // v3.73 P4: Presets > More Presets (page 42): presets 8-17 (dynamic slots 25 .. 34)
-    OLDYN(25, "presets_more", "Preset 8"), OLDYN(26, "presets_more", "Preset 9"), OLDYN(27, "presets_more", "Preset 10"),
-    OLDYN(28, "presets_more", "Preset 11"), OLDYN(29, "presets_more", "Preset 12"), OLDYN(30, "presets_more", "Preset 13"),
-    OLDYN(31, "presets_more", "Preset 14"), OLDYN(32, "presets_more", "Preset 15"), OLDYN(33, "presets_more", "Preset 16"),
-    OLDYN(34, "presets_more", "Preset 17"),
-    OL_BACK(OLW_BACK_PRESETS), OL_END };
+// v3.74 PACKS374: pages 40, 41, 42 and 44 are UNUSED (their ids stay so no other page is renumbered): no row opens them
+// (OlUnusedPage), each holds only its Back row
+static const OlRowDef kOlYcMore[] = { OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
+static const OlRowDef kOlPresets[] = { OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
+static const OlRowDef kOlPresetsMore[] = { OL_BACK(OLW_BACK_PRESETS), OL_END };
+// v3.74 MENU374B: a pack's page (43): cheats 1-9 (slots 36 .. 44)  // v3.74 PACKS374: the active pack's; no "This Pack" row (slot 35 unused)
+#define OL_PACK_ROWS(pp) OLDYN(36, pp, "Cheat 1"), OLDYN(37, pp, "Cheat 2"), OLDYN(38, pp, "Cheat 3"),     OLDYN(39, pp, "Cheat 4"), OLDYN(40, pp, "Cheat 5"), OLDYN(41, pp, "Cheat 6"), OLDYN(42, pp, "Cheat 7"), OLDYN(43, pp, "Cheat 8"),     OLDYN(44, pp, "Cheat 9")
+static const OlRowDef kOlPack[] = { OL_PACK_ROWS("pack"), OL_BACK(OLW_BACK_YOUR_CONTENT), OL_END };
+static const OlRowDef kOlPackMore[] = { OL_BACK(OLW_BACK_MORE_PACKS), OL_END };
 static const OlRowDef kOlPlayer[] = {
     OLV(OLS_MOVE, "player", "Move Speed"), OLV(OLS_REGEN, "player", "Regeneration"),  // v3.64 OL364: - Medallion (OA1-4: to Items)
     OLV(OLS_GRAB, "player", "Grab Escape"), OLV(OLS_NOCLIP, "player", "No Clip"), OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
@@ -540,14 +539,22 @@ static const OlPageDef kOlPage[LP_MAX] = {
     { LP_YCONTENT, OLW_T_MORE_PACKS, "ycontent_more", kOlYcMore },
     { LP_YCONTENT, OLW_T_PRESETS, "presets", kOlPresets },
     { LP_PRESETS, OLW_T_MORE_PRESETS, "presets_more", kOlPresetsMore },
+    // v3.74 MENU374B: ids 43, 44 (a pack's cheats; the title's leaf is the pack's name at run time: packrows.inc)
+    { LP_YCONTENT, OLW_T_CHEATS, "pack", kOlPack },
+    { LP_YC_MORE, OLW_T_CHEATS, "pack_more", kOlPackMore },
 };
+// v3.74 MENU374B: the pages opened by a dynamic row (a pack row, Your Cheats) instead of a folder row: their parent row is the
+// row that opened them (set at each opening), and no row of the parent names them
+static int OlDynOpened(int lp) { return lp == LP_YC_PACK; }  // v3.74 PACKS374: 43 only (opened by the Cheats row, a dynamic slot)
+// v3.74 PACKS374: the unused page ids (no row opens them; only their Back row)
+static int OlUnusedPage(int lp) { return lp == LP_YC_MORE || lp == LP_PRESETS || lp == LP_PRESETS_MORE || lp == LP_YC_PACK2; }
 // the order layout.inc builds the pages in: children before their parents (a folder row needs its page built)
 #define OL_PAGES LP_MAX  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)  // v3.64 OL364: all 22 (20 = Spirit Key)  // v3.65 RZ365A: all 38
 static const int kOlBuildOrder[OL_PAGES] = {
     // v3.65 RZ365A: the group pages, then Item Types / Enemy Types / Supply Weights (before Randomizer and Items)
     LP_IT_SUPPLIES, LP_IT_MELEE, LP_IT_LONG, LP_IT_SHORT, LP_IT_OTHERS, LP_IT, LP_ET_MONSTERS, LP_ET_VICTIMS, LP_ET_GHOSTS, LP_ET,
     LP_SW_SUPPLIES, LP_SW_MELEE, LP_SW_LONG, LP_SW_SHORT, LP_SW_OTHERS, LP_SW,
-    LP_WIDESCREEN /* v3.69 */, LP_YC_MORE, LP_PRESETS_MORE, LP_PRESETS /* v3.73 */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
+    LP_WIDESCREEN /* v3.69 */, LP_YC_PACK2, LP_YC_PACK /* v3.74 */, LP_YC_MORE, LP_PRESETS_MORE, LP_PRESETS /* v3.73 */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
                                                LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_SPIRITKEY /* v3.64 OL364 */, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,
                                                LP_INTERFACE, LP_SOUND, LP_EFFECTS, LP_GAMEPLAY };
 

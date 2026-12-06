@@ -515,4 +515,54 @@ static int TpkResetRule(unsigned resetsAtStart, unsigned resetsNow, int *restart
     return ++*restarts > TPK_RESTART_MAX ? 2 : 1;
 }
 
+// 12. v3.74.0 RM374: a key that ended pending:size (poke or revert) is shown "at the next load" only if the game makes its texture
+//     again then. A sheet that several maps of a world share stays loaded across room loads (the subway's f4767ad675a0a7de and
+//     5bbc5bc0b1a9429e, 2026-12-05: made once at 14:13:21, never again in three room loads), so the create hook never saw it and
+//     the poke showed only after Install and a restart. The remake set: every key whose last result was pending:size, with the
+//     key table's creation number at that moment. At the first frame end after a room load every live texture of such a key made
+//     at or before that number is released the way the game's own release does it (list node erased, slot NULL = "not created
+//     yet", texreset_sim.h rule 3), so its next use makes it again through the hooks: from the overlay (poke) or the layers
+//     below (revert). A texture made after the number already went through the hooks and is never released again by this entry.
+#define TPK_REMAKE_MAX 1024
+typedef struct {
+    TpKey key[TPK_REMAKE_MAX];
+    unsigned seq[TPK_REMAKE_MAX];
+    int n;
+} TpkRemake;
+static int TpkRemakeAt(const TpkRemake *s, TpKey k)
+{
+    int i;
+    for (i = 0; i < s->n; ++i)
+        if (s->key[i] == k) return i;
+    return -1;
+}
+static void TpkRemakeDrop(TpkRemake *s, int i)
+{
+    if (i < 0 || i >= s->n) return;
+    --s->n;
+    s->key[i] = s->key[s->n], s->seq[i] = s->seq[s->n];
+}
+// A key's result as its copy ended (the key in flight, complete). pending:size: the entry is set (madeSeqNow = the newest creation
+// number so far). applied / pending:notloaded: every live texture has the key's content, or none is live: no entry. Any other
+// result (a refusal: the overlay did not change) leaves the set as it is. 1 = an entry is set, 0 = none, -1 = the set is full
+// (the key shows after a game restart, as before v3.74.0).
+static int TpkRemakeNote(TpkRemake *s, TpKey k, int res, unsigned madeSeqNow)
+{
+    const int i = TpkRemakeAt(s, k);
+    if (res == TPK_R_APPLIED || res == TPK_R_PEND_NOTLOADED) {
+        TpkRemakeDrop(s, i);
+        return 0;
+    }
+    if (res != TPK_R_PEND_SIZE) return i >= 0;
+    if (i >= 0) {
+        s->seq[i] = madeSeqNow;
+        return 1;
+    }
+    if (s->n >= TPK_REMAKE_MAX) return -1;
+    s->key[s->n] = k, s->seq[s->n++] = madeSeqNow;
+    return 1;
+}
+// Is a live texture (its creation number) one the entry releases? Only those that were alive when the key ended pending.
+static int TpkRemakeDue(unsigned entrySeq, unsigned madeSeq) { return madeSeq <= entrySeq; }
+
 #endif

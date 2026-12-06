@@ -1116,4 +1116,146 @@ static unsigned DofChainBytes(int w, int h)  // full copy + half + quarter + eig
     return 4u * ((unsigned)w * (unsigned)h + (unsigned)DofLevelDim(w, 1) * (unsigned)DofLevelDim(h, 1) +
                  2u * (unsigned)DofLevelDim(w, 2) * (unsigned)DofLevelDim(h, 2) + (unsigned)DofLevelDim(w, 3) * (unsigned)DofLevelDim(h, 3));
 }
+
+// ---------------------------------------------------------------- v3.74 FR374: "Around Player" focus radius (hidden prototype)
+// The user (the Wall Boss room from the game's camera): a far camera puts the focus far (1714), the sharp band is a wide
+// band of camera depth, so nearly the whole room is sharp and a wall far from her but at her camera depth can never blur.
+// The radius rule blurs by the distance from HER in the 3D scene instead: sharp inside an inner radius round her body, then
+// one code per step out to an outer radius (the far side's own steps: as many, spaced as its ramp, blended the same way by
+// the composite), the far side's deepest blur beyond. Hidden [ScreenEffects] DofRadius=1, DofRadiusInner / DofRadiusOuter
+// (0 = the Normal preset). It applies with a far camera only: the weight t (0..1) rises over DOF_RAD_F0 .. DOF_RAD_F1 of the
+// focus (centred on DOF_F_DEEP, the wide band's own threshold) and follows that in time (DOF_RAD_TAU), so a camera cut that
+// snaps the focus fades the rule in or out instead of popping; near cameras and the Shoulder camera keep the depth rule.
+// A pixel's code is max(the depth rule's code, round(t x the radius code)): t = 0 is today's rule exactly, t = 1 the radius
+// rule (the depth rule then only adds blur beyond its own wide band, where the pixel is far from her anyway), every step
+// in between blurs at least as much as the depth rule alone (no dip while it fades). Both sides' depth codes are quarter
+// levels on one scale (DofCodeQ), so the radius frame marks the near side, the far side and the radius into one stencil
+// and composes once with the far side's ops (every near code is also a far code: DofRampN near <= far at every strength).
+// The marking (dof.inc DofRadMark): nested spheres round her body's centre, each drawn whole (front and back faces, one
+// draw) with ZFUNC GREATER and STENCILPASS INVERT under a write mask. SH4's depth runs BACKWARDS: z = P22 + P32 / w with
+// P22 < 0, near = 1, far towards 0, so ZFUNC GREATER passes where the sphere's surface is NEARER than the scene. A scene
+// point between a sphere's front and back faces has exactly one of the two surfaces in front of it (one INVERT); a point in
+// front of the sphere none, behind it both (two INVERTs: unchanged). Starting from the outermost code everywhere, sphere k
+// inverts the bits (code outside k) ^ (code inside k), so a pixel inside spheres K..n ends with the code of the smallest one
+// it is in (the XOR telescopes: DofRadEmulate). No temporary code, no order between the spheres, the game's low stencil bits
+// never written (the write mask). (The parity itself would come out the same with LESS: it counts the surfaces on one side of
+// the scene point and an inside point has one on each side; TestRadius checks it. The direction matters for the vertices'
+// z, which must be DofDepthAt's, and for the raised slices: far ZFUNC GREATER = the scene beyond the slice.)
+#define DOF_RAD_F0 1350.0f       // the focus where the radius rule starts to fade in
+#define DOF_RAD_F1 1650.0f       // ... and where it is whole
+#define DOF_RAD_TAU 0.25f        // s: the weight follows its target (as the focus: DOF_F_TAU)
+#define DOF_RAD_MIN 50.0f        // the smallest radius an ini value may give
+#define DOF_RAD_MAX 6000.0f      // the largest
+#define DOF_RAD_GAP 50.0f        // the outer radius is at least this beyond the inner
+#define DOF_RAD_BODY 170.0f      // her figure's height (dof.inc DOF_FIG_H): every preset's inner radius covers it from her centre
+enum { DOFRP_NARROW, DOFRP_NORMAL, DOFRP_WIDE, DOFRP_N };
+static const char *const kDofRadPresetName[DOFRP_N] = { "Narrow", "Normal", "Wide" };
+// (inner, outer) in world units from her body's centre (half her height above her feet); Normal is the estimate the live
+// shots replace: sharp about 1.8 body heights round her, the deepest blur 6 heights out (the Wall Boss room's walkway and the
+// pit wall next to her soft, the far walls and the wall by the camera fully blurred)
+static const float kDofRadPreset[DOFRP_N][2] = { { 100.0f, 300.0f }, { 130.0f, 420.0f }, { 200.0f, 700.0f } };  // v3.74 FR374b: the user, live 2026-12-05 at 300 / 1000: "a lot more narrow"
+// the radii from the two ini values (0 or less: the Normal preset's); clamped to [DOF_RAD_MIN, DOF_RAD_MAX], outer >= inner + gap
+static void DofRadPick(int inner, int outer, float *ri, float *ro)
+{
+    float a = inner > 0 ? (float)inner : kDofRadPreset[DOFRP_NORMAL][0], b = outer > 0 ? (float)outer : kDofRadPreset[DOFRP_NORMAL][1];
+    a = a < DOF_RAD_MIN ? DOF_RAD_MIN : a > DOF_RAD_MAX - DOF_RAD_GAP ? DOF_RAD_MAX - DOF_RAD_GAP : a;
+    b = b > DOF_RAD_MAX ? DOF_RAD_MAX : b;
+    if (b < a + DOF_RAD_GAP) b = a + DOF_RAD_GAP;
+    *ri = a, *ro = b;
+}
+// the weight's target for focus F: 0 up to DOF_RAD_F0, 1 from DOF_RAD_F1, a smoothstep between (NaN: 0)
+static float DofRadWeight(float F)
+{
+    float x;
+    if (!(F > DOF_RAD_F0)) return 0.0f;
+    if (F >= DOF_RAD_F1) return 1.0f;
+    x = (F - DOF_RAD_F0) / (DOF_RAD_F1 - DOF_RAD_F0);
+    return x * x * (3.0f - 2.0f * x);
+}
+// the weight one frame on (dt s): snap = a new room (the focus snaps too) or the first frame; within 0.002 it lands
+static float DofRadEase(float cur, float target, float dt, int snap)
+{
+    float a, v;
+    target = target > 1.0f ? 1.0f : target > 0.0f ? target : 0.0f;
+    if (snap || !(cur >= 0.0f && cur <= 1.0f) || !(dt >= 0.0f)) return target;
+    if (dt > 1.0f) dt = 1.0f;
+    a = 1.0f - expf(-dt / DOF_RAD_TAU);
+    v = cur + (target - cur) * a;
+    return fabsf(v - target) < 0.002f ? target : v;
+}
+// sphere k's radius (k = 1 .. the far side's code count n at this strength): inner at k = 1, outer at k = n, between them
+// spaced as the far ramp's grid steps (the same steps in the same proportions as the depth rule's slices)
+static float DofRadR(float ri, float ro, int strength, int k)
+{
+    const int n = DofRampN(strength, DOF_FAR);
+    int g0, gn;
+    if (n < 1 || k < 1) return ri;
+    if (k > n) k = n;
+    g0 = kDofRamp[strength][DOF_FAR].g[0], gn = kDofRamp[strength][DOF_FAR].g[n - 1];
+    return gn > g0 ? ri + (ro - ri) * (float)(kDofRamp[strength][DOF_FAR].g[k - 1] - g0) / (float)(gn - g0) : ri;
+}
+// code k (quarter levels) at weight t: round(t x k)
+static int DofRadCodeT(float t, int k)
+{
+    const int c = (int)(t * (float)k + 0.5f);
+    return k <= 0 || !(t > 0.0f) ? 0 : c > k ? k : c;
+}
+// the radius code of a point at distance d from her centre (the reference DofRadEmulate must reach): the spheres it is not
+// inside (d >= r), at weight t
+static int DofRadCodeAt(float d, float t, float ri, float ro, int strength)
+{
+    int k, m = 0;
+    for (k = 1; k <= DofRampN(strength, DOF_FAR); ++k)
+        if (d >= DofRadR(ri, ro, strength, k)) m = k;
+    return DofRadCodeT(t, m);
+}
+// a frame's spheres, outermost first: sphere i of radius r[i] inverts the code bits mask[i] (its outside code out[i] XOR its
+// inside code); top = the outermost code (written everywhere first); codes = bit c set for every code the marking can leave
+typedef struct { int n, top; unsigned codes; float r[DOF_SIDE_N]; unsigned char out[DOF_SIDE_N], mask[DOF_SIDE_N]; } DofRadT;
+// 1 = something to mark (t > 0 and the top code > 0); spheres whose two codes are equal at this t are left out
+static int DofRadPlan(float t, int strength, float ri, float ro, DofRadT *rt)
+{
+    int k;
+    const int n = DofRampN(strength, DOF_FAR);
+    memset(rt, 0, sizeof *rt);
+    rt->codes = 1u;
+    if (!(t > 0.0f) || n < 1) return 0;
+    if (t > 1.0f) t = 1.0f;
+    rt->top = DofRadCodeT(t, n);
+    for (k = n; k >= 1; --k) {
+        const int out = DofRadCodeT(t, k), in = DofRadCodeT(t, k - 1);
+        if (out == in) continue;
+        rt->r[rt->n] = DofRadR(ri, ro, strength, k);
+        rt->out[rt->n] = (unsigned char)out, rt->mask[rt->n] = (unsigned char)(out ^ in);
+        rt->codes |= 1u << out;
+        ++rt->n;
+    }
+    return rt->top > 0;
+}
+// the stencil emulation of DofRadMark for one pixel (for the test): the top code, then each sphere the pixel's ray hits
+// (hit[i]) with its front / back depths fz[i] / bz[i] at that pixel: ZFUNC GREATER (SH4's backwards depth: the sphere's
+// surface nearer than the scene) per face, INVERT under mask[i] per pass
+static int DofRadEmulate(const DofRadT *rt, float storedZ, const float *fz, const float *bz, const int *hit)
+{
+    int i, c = rt->top;
+    for (i = 0; i < rt->n; ++i)
+        if (hit[i] && (((fz[i] > storedZ) + (bz[i] > storedZ)) & 1)) c ^= rt->mask[i];
+    return c;
+}
+// one side's depth slices in the radius frame (dof.inc DofMark, raise): STENCILFUNC GREATER (ref > stored, our bits only),
+// REPLACE: each passed slice only raises the code (far ZFUNC GREATER, near LESS, as DofEmulateCode)
+static int DofEmulateRaise(const DofSideT *s, int side, float storedZ, int c)
+{
+    int i;
+    for (i = 0; i < s->n; ++i)
+        if ((side == DOF_FAR ? s->s[i].z > storedZ : s->s[i].z < storedZ) && s->s[i].code > c) c = s->s[i].code;
+    return c;
+}
+// the radius frame's one composite: the far side's slices with every near code and every radius code added (the far side's
+// ops: DofComposeOps(out, strength, DOF_FAR, ...)); the slices are the far side's (the hole code reads them)
+static void DofRadSide(const DofPlanT *pl, const DofRadT *rt, DofSideT *out)
+{
+    *out = pl->side[DOF_FAR];
+    out->codes |= pl->side[DOF_NEAR].codes | rt->codes;
+}
 #endif

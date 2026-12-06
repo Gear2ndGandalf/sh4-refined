@@ -512,10 +512,7 @@
 #define OLW_SOUND_EFFECTS_VOLUME_D                   "Sound effects volume."  /* Sound / Effects Volume */
 #define OLW_SOUND_VOICE_VOLUME_L                     "Voice Volume"  /* Sound / Voice Volume */
 #define OLW_SOUND_VOICE_VOLUME_D                     "Henry's and Eileen's voices in play, not cut-scenes."  /* Sound / Voice Volume */
-#define OLW_SOUND_VOICE_VOLUME_V_100                 "100 %"  /* Sound / Voice Volume */
 #define OLW_SOUND_VOICE_VOLUME_VD_100                "100 %: voices as the game plays them."  /* Sound / Voice Volume / 100 % */
-#define OLW_SOUND_VOICE_VOLUME_V_95                  "95 %"  /* Sound / Voice Volume */
-#define OLW_SOUND_VOICE_VOLUME_V_0                   "0 %"  /* Sound / Voice Volume */
 #define OLW_SOUND_ROOM_REVERB_L                      "Room Reverb"  /* Sound / Room Reverb */
 #define OLW_SOUND_ROOM_REVERB_D                      "The game's own room echo, off in the PC port."  /* Sound / Room Reverb */
 #define OLW_SOUND_ROOM_REVERB_V_OFF                  "Off"  /* Sound / Room Reverb */
@@ -739,8 +736,8 @@
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN             "Cyan"  /* Gameplay / Blood Colour */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE            "White"  /* Gameplay / Blood Colour */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK            "Black"  /* Gameplay / Blood Colour */
-#define OLW_GAMEPLAY_YOUR_CONTENT_L                  "Your Content"  /* Gameplay / Your Content */
-#define OLW_GAMEPLAY_YOUR_CONTENT_D                  "Your own files and cheats, from the custom folder."  /* Gameplay / Your Content */
+#define OLW_GAMEPLAY_CUSTOM_CONTENT_L                "Custom Content"  /* Gameplay / Custom Content */
+#define OLW_GAMEPLAY_CUSTOM_CONTENT_D                "Your packs from Content Manager, and their cheats."  /* Gameplay / Custom Content */
 #define OLW_GAMEPLAY_LOG_DETAIL_L                    "Log Detail"  /* Gameplay / Log Detail */
 #define OLW_GAMEPLAY_LOG_DETAIL_D                    "How much the log file records, for bug reports."  /* Gameplay / Log Detail */
 #define OLW_GAMEPLAY_LOG_DETAIL_V_NORMAL             "Normal"  /* Gameplay / Log Detail */
@@ -753,94 +750,28 @@
 #define OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP              "Deep: also samples each second; for bug hunts."  /* Gameplay / Log Detail / Deep */
 #define OLW_GAMEPLAY_ABOUT_L                         "About"  /* Gameplay / About */
 #define OLW_GAMEPLAY_ABOUT_D                         "SH4 Refined v3.66.0. Thanks to the QA testers:"  /* Gameplay / About */
-#define OLW_YCONTENT_YOUR_CONTENT_L                  "Your Content"  /* Gameplay > Your Content / Your Content */
-#define OLW_YCONTENT_YOUR_CONTENT_D                  "Your art, textures and fonts in the custom folder."  /* Gameplay > Your Content / Your Content */
-#define OLW_YCONTENT_YOUR_CONTENT_V_OFF              "Off"  /* Gameplay > Your Content / Your Content */
-#define OLW_YCONTENT_YOUR_CONTENT_VD_OFF             "Off: only Refined's and the game's files."  /* Gameplay > Your Content / Your Content / Off */
-#define OLW_YCONTENT_YOUR_CONTENT_V_ON               "On"  /* Gameplay > Your Content / Your Content */
-#define OLW_YCONTENT_YOUR_CONTENT_VD_ON              "On: your files win over Refined's and the game's."  /* Gameplay > Your Content / Your Content / On */
-#define OLW_YCONTENT_YOUR_CHEATS_L                   "Your Cheats"  /* Gameplay > Your Content / Your Cheats */
-#define OLW_YCONTENT_YOUR_CHEATS_D                   "Runs your own cheats marked on in cheats.ini."  /* Gameplay > Your Content / Your Cheats */
-#define OLW_YCONTENT_YOUR_CHEATS_V_OFF               "Off"  /* Gameplay > Your Content / Your Cheats */
-#define OLW_YCONTENT_YOUR_CHEATS_VD_OFF              "Off: none of your cheats run."  /* Gameplay > Your Content / Your Cheats / Off */
-#define OLW_YCONTENT_YOUR_CHEATS_V_ON                "On"  /* Gameplay > Your Content / Your Cheats */
-#define OLW_YCONTENT_YOUR_CHEATS_VD_ON               "On: every cheat you marked on runs."  /* Gameplay > Your Content / Your Cheats / On */
-#define OLW_YCONTENT_PACK_1_L                        "Pack 1"  /* Gameplay > Your Content / Pack 1 */
-#define OLW_YCONTENT_PACK_1_D                        "A pack in custom\\: On or Off."  /* Gameplay > Your Content / Pack 1 */
-#define OLW_YCONTENT_PACK_2_L                        "Pack 2"  /* Gameplay > Your Content / Pack 2 */
-#define OLW_YCONTENT_PACK_2_D                        "A pack in custom\\: On or Off."  /* Gameplay > Your Content / Pack 2 */
-#define OLW_YCONTENT_PACK_3_L                        "Pack 3"  /* Gameplay > Your Content / Pack 3 */
-#define OLW_YCONTENT_PACK_3_D                        "A pack in custom\\: On or Off."  /* Gameplay > Your Content / Pack 3 */
-#define OLW_YCONTENT_PACK_4_L                        "Pack 4"  /* Gameplay > Your Content / Pack 4 */
-#define OLW_YCONTENT_PACK_4_D                        "A pack in custom\\: On or Off."  /* Gameplay > Your Content / Pack 4 */
-#define OLW_YCONTENT_PACK_5_L                        "Pack 5"  /* Gameplay > Your Content / Pack 5 */
-#define OLW_YCONTENT_PACK_5_D                        "A pack in custom\\: On or Off."  /* Gameplay > Your Content / Pack 5 */
-#define OLW_YCONTENT_MORE_PACKS_L                    "More Packs"  /* Gameplay > Your Content / More Packs */
-#define OLW_YCONTENT_MORE_PACKS_D                    "The packs past the first five."  /* Gameplay > Your Content / More Packs */
-#define OLW_YCONTENT_PRESETS_L                       "Presets"  /* Gameplay > Your Content / Presets */
-#define OLW_YCONTENT_PRESETS_D                       "Load, save or undo a set of settings."  /* Gameplay > Your Content / Presets */
-#define OLW_YCONTENT_RELOAD_NOW_L                    "Reload Now"  /* Gameplay > Your Content / Reload Now */
-#define OLW_YCONTENT_RELOAD_NOW_D                    "Read the custom folder again now."  /* Gameplay > Your Content / Reload Now */
-#define OLW_YCONTENT_MORE_PACK_6_L                   "Pack 6"  /* Your Content > More Packs / Pack 6 */
-#define OLW_YCONTENT_MORE_PACK_6_D                   "A pack in custom\\: On or Off."  /* Your Content > More Packs / Pack 6 */
-#define OLW_YCONTENT_MORE_PACK_7_L                   "Pack 7"  /* Your Content > More Packs / Pack 7 */
-#define OLW_YCONTENT_MORE_PACK_7_D                   "A pack in custom\\: On or Off."  /* Your Content > More Packs / Pack 7 */
-#define OLW_YCONTENT_MORE_PACK_8_L                   "Pack 8"  /* Your Content > More Packs / Pack 8 */
-#define OLW_YCONTENT_MORE_PACK_8_D                   "A pack in custom\\: On or Off."  /* Your Content > More Packs / Pack 8 */
-#define OLW_YCONTENT_MORE_PACK_9_L                   "Pack 9"  /* Your Content > More Packs / Pack 9 */
-#define OLW_YCONTENT_MORE_PACK_9_D                   "A pack in custom\\: On or Off."  /* Your Content > More Packs / Pack 9 */
-#define OLW_YCONTENT_MORE_PACK_10_L                  "Pack 10"  /* Your Content > More Packs / Pack 10 */
-#define OLW_YCONTENT_MORE_PACK_10_D                  "A pack in custom\\: On or Off."  /* Your Content > More Packs / Pack 10 */
-#define OLW_YCONTENT_MORE_PACK_11_L                  "Pack 11"  /* Your Content > More Packs / Pack 11 */
-#define OLW_YCONTENT_MORE_PACK_11_D                  "A pack in custom\\: On or Off."  /* Your Content > More Packs / Pack 11 */
-#define OLW_YCONTENT_MORE_PACK_12_L                  "Pack 12"  /* Your Content > More Packs / Pack 12 */
-#define OLW_YCONTENT_MORE_PACK_12_D                  "A pack in custom\\: On or Off."  /* Your Content > More Packs / Pack 12 */
-#define OLW_YCONTENT_MORE_PACK_13_L                  "Pack 13"  /* Your Content > More Packs / Pack 13 */
-#define OLW_YCONTENT_MORE_PACK_13_D                  "A pack in custom\\: On or Off."  /* Your Content > More Packs / Pack 13 */
-#define OLW_YCONTENT_MORE_PACK_14_L                  "Pack 14"  /* Your Content > More Packs / Pack 14 */
-#define OLW_YCONTENT_MORE_PACK_14_D                  "A pack in custom\\: On or Off."  /* Your Content > More Packs / Pack 14 */
-#define OLW_YCONTENT_MORE_PACK_15_L                  "Pack 15"  /* Your Content > More Packs / Pack 15 */
-#define OLW_YCONTENT_MORE_PACK_15_D                  "A pack in custom\\: On or Off."  /* Your Content > More Packs / Pack 15 */
-#define OLW_PRESETS_UNDO_LAST_PRESET_L               "Undo Last Preset"  /* Your Content > Presets / Undo Last Preset */
-#define OLW_PRESETS_UNDO_LAST_PRESET_D               "Put back the settings before the last preset."  /* Your Content > Presets / Undo Last Preset */
-#define OLW_PRESETS_SAVE_AS_PRESET_L                 "Save as Preset"  /* Your Content > Presets / Save as Preset */
-#define OLW_PRESETS_SAVE_AS_PRESET_D                 "Save the settings now as a new preset."  /* Your Content > Presets / Save as Preset */
-#define OLW_PRESETS_PRESET_1_L                       "Preset 1"  /* Your Content > Presets / Preset 1 */
-#define OLW_PRESETS_PRESET_1_D                       "A preset: Enter loads it."  /* Your Content > Presets / Preset 1 */
-#define OLW_PRESETS_PRESET_2_L                       "Preset 2"  /* Your Content > Presets / Preset 2 */
-#define OLW_PRESETS_PRESET_2_D                       "A preset: Enter loads it."  /* Your Content > Presets / Preset 2 */
-#define OLW_PRESETS_PRESET_3_L                       "Preset 3"  /* Your Content > Presets / Preset 3 */
-#define OLW_PRESETS_PRESET_3_D                       "A preset: Enter loads it."  /* Your Content > Presets / Preset 3 */
-#define OLW_PRESETS_PRESET_4_L                       "Preset 4"  /* Your Content > Presets / Preset 4 */
-#define OLW_PRESETS_PRESET_4_D                       "A preset: Enter loads it."  /* Your Content > Presets / Preset 4 */
-#define OLW_PRESETS_PRESET_5_L                       "Preset 5"  /* Your Content > Presets / Preset 5 */
-#define OLW_PRESETS_PRESET_5_D                       "A preset: Enter loads it."  /* Your Content > Presets / Preset 5 */
-#define OLW_PRESETS_PRESET_6_L                       "Preset 6"  /* Your Content > Presets / Preset 6 */
-#define OLW_PRESETS_PRESET_6_D                       "A preset: Enter loads it."  /* Your Content > Presets / Preset 6 */
-#define OLW_PRESETS_PRESET_7_L                       "Preset 7"  /* Your Content > Presets / Preset 7 */
-#define OLW_PRESETS_PRESET_7_D                       "A preset: Enter loads it."  /* Your Content > Presets / Preset 7 */
-#define OLW_PRESETS_MORE_PRESETS_L                   "More Presets"  /* Your Content > Presets / More Presets */
-#define OLW_PRESETS_MORE_PRESETS_D                   "The presets past the first seven."  /* Your Content > Presets / More Presets */
-#define OLW_PRESETS_MORE_PRESET_8_L                  "Preset 8"  /* Presets > More Presets / Preset 8 */
-#define OLW_PRESETS_MORE_PRESET_8_D                  "A preset: Enter loads it."  /* Presets > More Presets / Preset 8 */
-#define OLW_PRESETS_MORE_PRESET_9_L                  "Preset 9"  /* Presets > More Presets / Preset 9 */
-#define OLW_PRESETS_MORE_PRESET_9_D                  "A preset: Enter loads it."  /* Presets > More Presets / Preset 9 */
-#define OLW_PRESETS_MORE_PRESET_10_L                 "Preset 10"  /* Presets > More Presets / Preset 10 */
-#define OLW_PRESETS_MORE_PRESET_10_D                 "A preset: Enter loads it."  /* Presets > More Presets / Preset 10 */
-#define OLW_PRESETS_MORE_PRESET_11_L                 "Preset 11"  /* Presets > More Presets / Preset 11 */
-#define OLW_PRESETS_MORE_PRESET_11_D                 "A preset: Enter loads it."  /* Presets > More Presets / Preset 11 */
-#define OLW_PRESETS_MORE_PRESET_12_L                 "Preset 12"  /* Presets > More Presets / Preset 12 */
-#define OLW_PRESETS_MORE_PRESET_12_D                 "A preset: Enter loads it."  /* Presets > More Presets / Preset 12 */
-#define OLW_PRESETS_MORE_PRESET_13_L                 "Preset 13"  /* Presets > More Presets / Preset 13 */
-#define OLW_PRESETS_MORE_PRESET_13_D                 "A preset: Enter loads it."  /* Presets > More Presets / Preset 13 */
-#define OLW_PRESETS_MORE_PRESET_14_L                 "Preset 14"  /* Presets > More Presets / Preset 14 */
-#define OLW_PRESETS_MORE_PRESET_14_D                 "A preset: Enter loads it."  /* Presets > More Presets / Preset 14 */
-#define OLW_PRESETS_MORE_PRESET_15_L                 "Preset 15"  /* Presets > More Presets / Preset 15 */
-#define OLW_PRESETS_MORE_PRESET_15_D                 "A preset: Enter loads it."  /* Presets > More Presets / Preset 15 */
-#define OLW_PRESETS_MORE_PRESET_16_L                 "Preset 16"  /* Presets > More Presets / Preset 16 */
-#define OLW_PRESETS_MORE_PRESET_16_D                 "A preset: Enter loads it."  /* Presets > More Presets / Preset 16 */
-#define OLW_PRESETS_MORE_PRESET_17_L                 "Preset 17"  /* Presets > More Presets / Preset 17 */
-#define OLW_PRESETS_MORE_PRESET_17_D                 "A preset: Enter loads it."  /* Presets > More Presets / Preset 17 */
+#define OLW_YCONTENT_PACKS_L                         "Packs"  /* Gameplay > Custom Content / Packs */
+#define OLW_YCONTENT_PACKS_D                         "The pack in use: only its files and cheats load."  /* Gameplay > Custom Content / Packs */
+#define OLW_YCONTENT_CHEATS_L                        "Cheats"  /* Gameplay > Custom Content / Cheats */
+#define OLW_YCONTENT_CHEATS_D                        "The cheats of the pack in use."  /* Gameplay > Custom Content / Cheats */
+#define OLW_PACK_CHEAT_1_L                           "Cheat 1"  /* Custom Content > Cheats / Cheat 1 */
+#define OLW_PACK_CHEAT_1_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 1 */
+#define OLW_PACK_CHEAT_2_L                           "Cheat 2"  /* Custom Content > Cheats / Cheat 2 */
+#define OLW_PACK_CHEAT_2_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 2 */
+#define OLW_PACK_CHEAT_3_L                           "Cheat 3"  /* Custom Content > Cheats / Cheat 3 */
+#define OLW_PACK_CHEAT_3_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 3 */
+#define OLW_PACK_CHEAT_4_L                           "Cheat 4"  /* Custom Content > Cheats / Cheat 4 */
+#define OLW_PACK_CHEAT_4_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 4 */
+#define OLW_PACK_CHEAT_5_L                           "Cheat 5"  /* Custom Content > Cheats / Cheat 5 */
+#define OLW_PACK_CHEAT_5_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 5 */
+#define OLW_PACK_CHEAT_6_L                           "Cheat 6"  /* Custom Content > Cheats / Cheat 6 */
+#define OLW_PACK_CHEAT_6_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 6 */
+#define OLW_PACK_CHEAT_7_L                           "Cheat 7"  /* Custom Content > Cheats / Cheat 7 */
+#define OLW_PACK_CHEAT_7_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 7 */
+#define OLW_PACK_CHEAT_8_L                           "Cheat 8"  /* Custom Content > Cheats / Cheat 8 */
+#define OLW_PACK_CHEAT_8_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 8 */
+#define OLW_PACK_CHEAT_9_L                           "Cheat 9"  /* Custom Content > Cheats / Cheat 9 */
+#define OLW_PACK_CHEAT_9_D                           "A cheat of the pack: On or Off (its on= line)."  /* Custom Content > Cheats / Cheat 9 */
 #define OLW_PLAYER_MOVE_SPEED_L                      "Move Speed"  /* Gameplay > Player / Move Speed */
 #define OLW_PLAYER_MOVE_SPEED_D                      "How fast you walk and run."  /* Gameplay > Player / Move Speed */
 #define OLW_PLAYER_MOVE_SPEED_V_NORMAL               "Normal"  /* Gameplay > Player / Move Speed */
@@ -1768,7 +1699,7 @@
 #define OLW_BACK_ITEMS                               "Back to Items."  /* v3.65 */
 #define OLW_BACK_SUPPLY_WEIGHTS                      "Back to Supply Weights."  /* v3.65 */
 #define OLW_T_WIDE_SCREEN                            "Wide Screen"  /* v3.65 */
-#define OLW_T_YOUR_CONTENT                           "Your Content"  /* v3.65 */
+#define OLW_T_YOUR_CONTENT                           "Custom Content"  /* v3.65 */
 #define OLW_BACK_SOUND                               "Back to Sound."  /* v3.65 */
 #define OLW_YCONTENT_YOUR_CHEATS_GREY                "Needs Your Content on."  /* v3.65 */
 #define OLW_WTW_ITEMS_OFF                            "Needs Items on."  /* v3.65 */
@@ -1794,9 +1725,11 @@
 #define OLW_T_MORE_PACKS                             "More Packs"  /* R1 */
 #define OLW_T_PRESETS                                "Presets"  /* R1 */
 #define OLW_T_MORE_PRESETS                           "More Presets"  /* R1 */
-#define OLW_BACK_YOUR_CONTENT                        "Back to Your Content."  /* R1 */
+#define OLW_BACK_YOUR_CONTENT                        "Back to Custom Content."  /* R1 */
 #define OLW_BACK_PRESETS                             "Back to Presets."  /* R1 */
 #define OLW_DY_OFF_FOLDER                            "Off (folder)"  /* R1 */
+#define OLW_T_CHEATS                                 "Cheats"  /* R1 */
+#define OLW_BACK_MORE_PACKS                          "Back to More Packs."  /* R1 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -2307,10 +2240,7 @@
     X('D', OLW_SOUND_EFFECTS_VOLUME_D, "OLW_SOUND_EFFECTS_VOLUME_D") \
     X('L', OLW_SOUND_VOICE_VOLUME_L, "OLW_SOUND_VOICE_VOLUME_L") \
     X('D', OLW_SOUND_VOICE_VOLUME_D, "OLW_SOUND_VOICE_VOLUME_D") \
-    X('V', OLW_SOUND_VOICE_VOLUME_V_100, "OLW_SOUND_VOICE_VOLUME_V_100") \
     X('D', OLW_SOUND_VOICE_VOLUME_VD_100, "OLW_SOUND_VOICE_VOLUME_VD_100") \
-    X('V', OLW_SOUND_VOICE_VOLUME_V_95, "OLW_SOUND_VOICE_VOLUME_V_95") \
-    X('V', OLW_SOUND_VOICE_VOLUME_V_0, "OLW_SOUND_VOICE_VOLUME_V_0") \
     X('L', OLW_SOUND_ROOM_REVERB_L, "OLW_SOUND_ROOM_REVERB_L") \
     X('D', OLW_SOUND_ROOM_REVERB_D, "OLW_SOUND_ROOM_REVERB_D") \
     X('V', OLW_SOUND_ROOM_REVERB_V_OFF, "OLW_SOUND_ROOM_REVERB_V_OFF") \
@@ -2534,8 +2464,8 @@
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN, "OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE, "OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE") \
     X('V', OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK, "OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK") \
-    X('L', OLW_GAMEPLAY_YOUR_CONTENT_L, "OLW_GAMEPLAY_YOUR_CONTENT_L") \
-    X('D', OLW_GAMEPLAY_YOUR_CONTENT_D, "OLW_GAMEPLAY_YOUR_CONTENT_D") \
+    X('L', OLW_GAMEPLAY_CUSTOM_CONTENT_L, "OLW_GAMEPLAY_CUSTOM_CONTENT_L") \
+    X('D', OLW_GAMEPLAY_CUSTOM_CONTENT_D, "OLW_GAMEPLAY_CUSTOM_CONTENT_D") \
     X('L', OLW_GAMEPLAY_LOG_DETAIL_L, "OLW_GAMEPLAY_LOG_DETAIL_L") \
     X('D', OLW_GAMEPLAY_LOG_DETAIL_D, "OLW_GAMEPLAY_LOG_DETAIL_D") \
     X('V', OLW_GAMEPLAY_LOG_DETAIL_V_NORMAL, "OLW_GAMEPLAY_LOG_DETAIL_V_NORMAL") \
@@ -2548,94 +2478,28 @@
     X('D', OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP, "OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP") \
     X('L', OLW_GAMEPLAY_ABOUT_L, "OLW_GAMEPLAY_ABOUT_L") \
     X('D', OLW_GAMEPLAY_ABOUT_D, "OLW_GAMEPLAY_ABOUT_D") \
-    X('L', OLW_YCONTENT_YOUR_CONTENT_L, "OLW_YCONTENT_YOUR_CONTENT_L") \
-    X('D', OLW_YCONTENT_YOUR_CONTENT_D, "OLW_YCONTENT_YOUR_CONTENT_D") \
-    X('V', OLW_YCONTENT_YOUR_CONTENT_V_OFF, "OLW_YCONTENT_YOUR_CONTENT_V_OFF") \
-    X('D', OLW_YCONTENT_YOUR_CONTENT_VD_OFF, "OLW_YCONTENT_YOUR_CONTENT_VD_OFF") \
-    X('V', OLW_YCONTENT_YOUR_CONTENT_V_ON, "OLW_YCONTENT_YOUR_CONTENT_V_ON") \
-    X('D', OLW_YCONTENT_YOUR_CONTENT_VD_ON, "OLW_YCONTENT_YOUR_CONTENT_VD_ON") \
-    X('L', OLW_YCONTENT_YOUR_CHEATS_L, "OLW_YCONTENT_YOUR_CHEATS_L") \
-    X('D', OLW_YCONTENT_YOUR_CHEATS_D, "OLW_YCONTENT_YOUR_CHEATS_D") \
-    X('V', OLW_YCONTENT_YOUR_CHEATS_V_OFF, "OLW_YCONTENT_YOUR_CHEATS_V_OFF") \
-    X('D', OLW_YCONTENT_YOUR_CHEATS_VD_OFF, "OLW_YCONTENT_YOUR_CHEATS_VD_OFF") \
-    X('V', OLW_YCONTENT_YOUR_CHEATS_V_ON, "OLW_YCONTENT_YOUR_CHEATS_V_ON") \
-    X('D', OLW_YCONTENT_YOUR_CHEATS_VD_ON, "OLW_YCONTENT_YOUR_CHEATS_VD_ON") \
-    X('L', OLW_YCONTENT_PACK_1_L, "OLW_YCONTENT_PACK_1_L") \
-    X('D', OLW_YCONTENT_PACK_1_D, "OLW_YCONTENT_PACK_1_D") \
-    X('L', OLW_YCONTENT_PACK_2_L, "OLW_YCONTENT_PACK_2_L") \
-    X('D', OLW_YCONTENT_PACK_2_D, "OLW_YCONTENT_PACK_2_D") \
-    X('L', OLW_YCONTENT_PACK_3_L, "OLW_YCONTENT_PACK_3_L") \
-    X('D', OLW_YCONTENT_PACK_3_D, "OLW_YCONTENT_PACK_3_D") \
-    X('L', OLW_YCONTENT_PACK_4_L, "OLW_YCONTENT_PACK_4_L") \
-    X('D', OLW_YCONTENT_PACK_4_D, "OLW_YCONTENT_PACK_4_D") \
-    X('L', OLW_YCONTENT_PACK_5_L, "OLW_YCONTENT_PACK_5_L") \
-    X('D', OLW_YCONTENT_PACK_5_D, "OLW_YCONTENT_PACK_5_D") \
-    X('L', OLW_YCONTENT_MORE_PACKS_L, "OLW_YCONTENT_MORE_PACKS_L") \
-    X('D', OLW_YCONTENT_MORE_PACKS_D, "OLW_YCONTENT_MORE_PACKS_D") \
-    X('L', OLW_YCONTENT_PRESETS_L, "OLW_YCONTENT_PRESETS_L") \
-    X('D', OLW_YCONTENT_PRESETS_D, "OLW_YCONTENT_PRESETS_D") \
-    X('L', OLW_YCONTENT_RELOAD_NOW_L, "OLW_YCONTENT_RELOAD_NOW_L") \
-    X('D', OLW_YCONTENT_RELOAD_NOW_D, "OLW_YCONTENT_RELOAD_NOW_D") \
-    X('L', OLW_YCONTENT_MORE_PACK_6_L, "OLW_YCONTENT_MORE_PACK_6_L") \
-    X('D', OLW_YCONTENT_MORE_PACK_6_D, "OLW_YCONTENT_MORE_PACK_6_D") \
-    X('L', OLW_YCONTENT_MORE_PACK_7_L, "OLW_YCONTENT_MORE_PACK_7_L") \
-    X('D', OLW_YCONTENT_MORE_PACK_7_D, "OLW_YCONTENT_MORE_PACK_7_D") \
-    X('L', OLW_YCONTENT_MORE_PACK_8_L, "OLW_YCONTENT_MORE_PACK_8_L") \
-    X('D', OLW_YCONTENT_MORE_PACK_8_D, "OLW_YCONTENT_MORE_PACK_8_D") \
-    X('L', OLW_YCONTENT_MORE_PACK_9_L, "OLW_YCONTENT_MORE_PACK_9_L") \
-    X('D', OLW_YCONTENT_MORE_PACK_9_D, "OLW_YCONTENT_MORE_PACK_9_D") \
-    X('L', OLW_YCONTENT_MORE_PACK_10_L, "OLW_YCONTENT_MORE_PACK_10_L") \
-    X('D', OLW_YCONTENT_MORE_PACK_10_D, "OLW_YCONTENT_MORE_PACK_10_D") \
-    X('L', OLW_YCONTENT_MORE_PACK_11_L, "OLW_YCONTENT_MORE_PACK_11_L") \
-    X('D', OLW_YCONTENT_MORE_PACK_11_D, "OLW_YCONTENT_MORE_PACK_11_D") \
-    X('L', OLW_YCONTENT_MORE_PACK_12_L, "OLW_YCONTENT_MORE_PACK_12_L") \
-    X('D', OLW_YCONTENT_MORE_PACK_12_D, "OLW_YCONTENT_MORE_PACK_12_D") \
-    X('L', OLW_YCONTENT_MORE_PACK_13_L, "OLW_YCONTENT_MORE_PACK_13_L") \
-    X('D', OLW_YCONTENT_MORE_PACK_13_D, "OLW_YCONTENT_MORE_PACK_13_D") \
-    X('L', OLW_YCONTENT_MORE_PACK_14_L, "OLW_YCONTENT_MORE_PACK_14_L") \
-    X('D', OLW_YCONTENT_MORE_PACK_14_D, "OLW_YCONTENT_MORE_PACK_14_D") \
-    X('L', OLW_YCONTENT_MORE_PACK_15_L, "OLW_YCONTENT_MORE_PACK_15_L") \
-    X('D', OLW_YCONTENT_MORE_PACK_15_D, "OLW_YCONTENT_MORE_PACK_15_D") \
-    X('L', OLW_PRESETS_UNDO_LAST_PRESET_L, "OLW_PRESETS_UNDO_LAST_PRESET_L") \
-    X('D', OLW_PRESETS_UNDO_LAST_PRESET_D, "OLW_PRESETS_UNDO_LAST_PRESET_D") \
-    X('L', OLW_PRESETS_SAVE_AS_PRESET_L, "OLW_PRESETS_SAVE_AS_PRESET_L") \
-    X('D', OLW_PRESETS_SAVE_AS_PRESET_D, "OLW_PRESETS_SAVE_AS_PRESET_D") \
-    X('L', OLW_PRESETS_PRESET_1_L, "OLW_PRESETS_PRESET_1_L") \
-    X('D', OLW_PRESETS_PRESET_1_D, "OLW_PRESETS_PRESET_1_D") \
-    X('L', OLW_PRESETS_PRESET_2_L, "OLW_PRESETS_PRESET_2_L") \
-    X('D', OLW_PRESETS_PRESET_2_D, "OLW_PRESETS_PRESET_2_D") \
-    X('L', OLW_PRESETS_PRESET_3_L, "OLW_PRESETS_PRESET_3_L") \
-    X('D', OLW_PRESETS_PRESET_3_D, "OLW_PRESETS_PRESET_3_D") \
-    X('L', OLW_PRESETS_PRESET_4_L, "OLW_PRESETS_PRESET_4_L") \
-    X('D', OLW_PRESETS_PRESET_4_D, "OLW_PRESETS_PRESET_4_D") \
-    X('L', OLW_PRESETS_PRESET_5_L, "OLW_PRESETS_PRESET_5_L") \
-    X('D', OLW_PRESETS_PRESET_5_D, "OLW_PRESETS_PRESET_5_D") \
-    X('L', OLW_PRESETS_PRESET_6_L, "OLW_PRESETS_PRESET_6_L") \
-    X('D', OLW_PRESETS_PRESET_6_D, "OLW_PRESETS_PRESET_6_D") \
-    X('L', OLW_PRESETS_PRESET_7_L, "OLW_PRESETS_PRESET_7_L") \
-    X('D', OLW_PRESETS_PRESET_7_D, "OLW_PRESETS_PRESET_7_D") \
-    X('L', OLW_PRESETS_MORE_PRESETS_L, "OLW_PRESETS_MORE_PRESETS_L") \
-    X('D', OLW_PRESETS_MORE_PRESETS_D, "OLW_PRESETS_MORE_PRESETS_D") \
-    X('L', OLW_PRESETS_MORE_PRESET_8_L, "OLW_PRESETS_MORE_PRESET_8_L") \
-    X('D', OLW_PRESETS_MORE_PRESET_8_D, "OLW_PRESETS_MORE_PRESET_8_D") \
-    X('L', OLW_PRESETS_MORE_PRESET_9_L, "OLW_PRESETS_MORE_PRESET_9_L") \
-    X('D', OLW_PRESETS_MORE_PRESET_9_D, "OLW_PRESETS_MORE_PRESET_9_D") \
-    X('L', OLW_PRESETS_MORE_PRESET_10_L, "OLW_PRESETS_MORE_PRESET_10_L") \
-    X('D', OLW_PRESETS_MORE_PRESET_10_D, "OLW_PRESETS_MORE_PRESET_10_D") \
-    X('L', OLW_PRESETS_MORE_PRESET_11_L, "OLW_PRESETS_MORE_PRESET_11_L") \
-    X('D', OLW_PRESETS_MORE_PRESET_11_D, "OLW_PRESETS_MORE_PRESET_11_D") \
-    X('L', OLW_PRESETS_MORE_PRESET_12_L, "OLW_PRESETS_MORE_PRESET_12_L") \
-    X('D', OLW_PRESETS_MORE_PRESET_12_D, "OLW_PRESETS_MORE_PRESET_12_D") \
-    X('L', OLW_PRESETS_MORE_PRESET_13_L, "OLW_PRESETS_MORE_PRESET_13_L") \
-    X('D', OLW_PRESETS_MORE_PRESET_13_D, "OLW_PRESETS_MORE_PRESET_13_D") \
-    X('L', OLW_PRESETS_MORE_PRESET_14_L, "OLW_PRESETS_MORE_PRESET_14_L") \
-    X('D', OLW_PRESETS_MORE_PRESET_14_D, "OLW_PRESETS_MORE_PRESET_14_D") \
-    X('L', OLW_PRESETS_MORE_PRESET_15_L, "OLW_PRESETS_MORE_PRESET_15_L") \
-    X('D', OLW_PRESETS_MORE_PRESET_15_D, "OLW_PRESETS_MORE_PRESET_15_D") \
-    X('L', OLW_PRESETS_MORE_PRESET_16_L, "OLW_PRESETS_MORE_PRESET_16_L") \
-    X('D', OLW_PRESETS_MORE_PRESET_16_D, "OLW_PRESETS_MORE_PRESET_16_D") \
-    X('L', OLW_PRESETS_MORE_PRESET_17_L, "OLW_PRESETS_MORE_PRESET_17_L") \
-    X('D', OLW_PRESETS_MORE_PRESET_17_D, "OLW_PRESETS_MORE_PRESET_17_D") \
+    X('L', OLW_YCONTENT_PACKS_L, "OLW_YCONTENT_PACKS_L") \
+    X('D', OLW_YCONTENT_PACKS_D, "OLW_YCONTENT_PACKS_D") \
+    X('L', OLW_YCONTENT_CHEATS_L, "OLW_YCONTENT_CHEATS_L") \
+    X('D', OLW_YCONTENT_CHEATS_D, "OLW_YCONTENT_CHEATS_D") \
+    X('L', OLW_PACK_CHEAT_1_L, "OLW_PACK_CHEAT_1_L") \
+    X('D', OLW_PACK_CHEAT_1_D, "OLW_PACK_CHEAT_1_D") \
+    X('L', OLW_PACK_CHEAT_2_L, "OLW_PACK_CHEAT_2_L") \
+    X('D', OLW_PACK_CHEAT_2_D, "OLW_PACK_CHEAT_2_D") \
+    X('L', OLW_PACK_CHEAT_3_L, "OLW_PACK_CHEAT_3_L") \
+    X('D', OLW_PACK_CHEAT_3_D, "OLW_PACK_CHEAT_3_D") \
+    X('L', OLW_PACK_CHEAT_4_L, "OLW_PACK_CHEAT_4_L") \
+    X('D', OLW_PACK_CHEAT_4_D, "OLW_PACK_CHEAT_4_D") \
+    X('L', OLW_PACK_CHEAT_5_L, "OLW_PACK_CHEAT_5_L") \
+    X('D', OLW_PACK_CHEAT_5_D, "OLW_PACK_CHEAT_5_D") \
+    X('L', OLW_PACK_CHEAT_6_L, "OLW_PACK_CHEAT_6_L") \
+    X('D', OLW_PACK_CHEAT_6_D, "OLW_PACK_CHEAT_6_D") \
+    X('L', OLW_PACK_CHEAT_7_L, "OLW_PACK_CHEAT_7_L") \
+    X('D', OLW_PACK_CHEAT_7_D, "OLW_PACK_CHEAT_7_D") \
+    X('L', OLW_PACK_CHEAT_8_L, "OLW_PACK_CHEAT_8_L") \
+    X('D', OLW_PACK_CHEAT_8_D, "OLW_PACK_CHEAT_8_D") \
+    X('L', OLW_PACK_CHEAT_9_L, "OLW_PACK_CHEAT_9_L") \
+    X('D', OLW_PACK_CHEAT_9_D, "OLW_PACK_CHEAT_9_D") \
     X('L', OLW_PLAYER_MOVE_SPEED_L, "OLW_PLAYER_MOVE_SPEED_L") \
     X('D', OLW_PLAYER_MOVE_SPEED_D, "OLW_PLAYER_MOVE_SPEED_D") \
     X('V', OLW_PLAYER_MOVE_SPEED_V_NORMAL, "OLW_PLAYER_MOVE_SPEED_V_NORMAL") \
@@ -3592,6 +3456,8 @@
     X('D', OLW_BACK_YOUR_CONTENT, "OLW_BACK_YOUR_CONTENT") \
     X('D', OLW_BACK_PRESETS, "OLW_BACK_PRESETS") \
     X('L', OLW_DY_OFF_FOLDER, "OLW_DY_OFF_FOLDER") \
+    X('T', OLW_T_CHEATS, "OLW_T_CHEATS") \
+    X('D', OLW_BACK_MORE_PACKS, "OLW_BACK_MORE_PACKS") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
@@ -3653,9 +3519,11 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("grain", "Effects > Film Grain", "effects") \
     X("shadows", "Effects > Shadows", "effects") \
     X("gameplay", "Gameplay", "") \
-    X("ycontent", "Gameplay > Your Content", "gameplay") \
-    X("ycontent_more", "Your Content > More Packs", "ycontent") \
-    X("presets", "Your Content > Presets", "ycontent") \
+    X("ycontent", "Gameplay > Custom Content", "gameplay") \
+    X("ycontent_more", "Custom Content > More Packs", "ycontent") \
+    X("pack", "Custom Content > Cheats", "ycontent") \
+    X("pack_more", "More Packs > Cheats", "ycontent_more") \
+    X("presets", "Custom Content > Presets", "ycontent") \
     X("presets_more", "Presets > More Presets", "presets") \
     X("player", "Gameplay > Player", "gameplay") \
     X("combat", "Gameplay > Combat", "gameplay") \
@@ -3766,7 +3634,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sound", "Stereo Width", 'v', "") \
     X("sound", "Music Volume", 'b', "") \
     X("sound", "Effects Volume", 'b', "") \
-    X("sound", "Voice Volume", 'v', "") \
+    X("sound", "Voice Volume", 'b', "") \
     X("sound", "Room Reverb", 'v', "") \
     X("sound", "Night Mode", 'v', "") \
     X("sound", "Background", 'v', "") \
@@ -3797,49 +3665,20 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("gameplay", "Powers", 'f', "powers") \
     X("gameplay", "Randomizer", 'f', "rando") \
     X("gameplay", "Blood Colour", 'v', "") \
-    X("gameplay", "Your Content", 'f', "ycontent") \
+    X("gameplay", "Custom Content", 'f', "ycontent") \
     X("gameplay", "Log Detail", 'v', "") \
     X("gameplay", "About", 'a', "") \
-    X("ycontent", "Your Content", 'v', "") \
-    X("ycontent", "Your Cheats", 'v', "") \
-    X("ycontent", "Pack 1", 'd', "") \
-    X("ycontent", "Pack 2", 'd', "") \
-    X("ycontent", "Pack 3", 'd', "") \
-    X("ycontent", "Pack 4", 'd', "") \
-    X("ycontent", "Pack 5", 'd', "") \
-    X("ycontent", "More Packs", 'f', "ycontent_more") \
-    X("ycontent", "Presets", 'f', "presets") \
-    X("ycontent", "Reload Now", 'd', "") \
-    X("ycontent_more", "Pack 6", 'd', "") \
-    X("ycontent_more", "Pack 7", 'd', "") \
-    X("ycontent_more", "Pack 8", 'd', "") \
-    X("ycontent_more", "Pack 9", 'd', "") \
-    X("ycontent_more", "Pack 10", 'd', "") \
-    X("ycontent_more", "Pack 11", 'd', "") \
-    X("ycontent_more", "Pack 12", 'd', "") \
-    X("ycontent_more", "Pack 13", 'd', "") \
-    X("ycontent_more", "Pack 14", 'd', "") \
-    X("ycontent_more", "Pack 15", 'd', "") \
-    X("presets", "Undo Last Preset", 'd', "") \
-    X("presets", "Save as Preset", 'd', "") \
-    X("presets", "Preset 1", 'd', "") \
-    X("presets", "Preset 2", 'd', "") \
-    X("presets", "Preset 3", 'd', "") \
-    X("presets", "Preset 4", 'd', "") \
-    X("presets", "Preset 5", 'd', "") \
-    X("presets", "Preset 6", 'd', "") \
-    X("presets", "Preset 7", 'd', "") \
-    X("presets", "More Presets", 'f', "presets_more") \
-    X("presets_more", "Preset 8", 'd', "") \
-    X("presets_more", "Preset 9", 'd', "") \
-    X("presets_more", "Preset 10", 'd', "") \
-    X("presets_more", "Preset 11", 'd', "") \
-    X("presets_more", "Preset 12", 'd', "") \
-    X("presets_more", "Preset 13", 'd', "") \
-    X("presets_more", "Preset 14", 'd', "") \
-    X("presets_more", "Preset 15", 'd', "") \
-    X("presets_more", "Preset 16", 'd', "") \
-    X("presets_more", "Preset 17", 'd', "") \
+    X("ycontent", "Packs", 'd', "") \
+    X("ycontent", "Cheats", 'd', "") \
+    X("pack", "Cheat 1", 'd', "") \
+    X("pack", "Cheat 2", 'd', "") \
+    X("pack", "Cheat 3", 'd', "") \
+    X("pack", "Cheat 4", 'd', "") \
+    X("pack", "Cheat 5", 'd', "") \
+    X("pack", "Cheat 6", 'd', "") \
+    X("pack", "Cheat 7", 'd', "") \
+    X("pack", "Cheat 8", 'd', "") \
+    X("pack", "Cheat 9", 'd', "") \
     X("player", "Move Speed", 'v', "") \
     X("player", "Regeneration", 'v', "") \
     X("player", "Grab Escape", 'v', "") \
@@ -4127,7 +3966,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sound", "Sound Mode", OLW_SOUND_SOUND_MODE_D, OLW_SOUND_SOUND_MODE_V_HEADPHONES, OLW_SOUND_SOUND_MODE_VD_HEADPHONES) \
     X("sound", "Sound Mode", OLW_SOUND_SOUND_MODE_D, OLW_SOUND_SOUND_MODE_V_SURROUND, OLW_SOUND_SOUND_MODE_VD_SURROUND) \
     X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_D, OLW_SOUND_STEREO_WIDTH_V_100, OLW_SOUND_STEREO_WIDTH_VD_100) \
-    X("sound", "Voice Volume", OLW_SOUND_VOICE_VOLUME_D, OLW_SOUND_VOICE_VOLUME_V_100, OLW_SOUND_VOICE_VOLUME_VD_100) \
     X("sound", "Room Reverb", OLW_SOUND_ROOM_REVERB_D, OLW_SOUND_ROOM_REVERB_V_OFF, OLW_SOUND_ROOM_REVERB_VD_OFF) \
     X("sound", "Room Reverb", OLW_SOUND_ROOM_REVERB_D, OLW_SOUND_ROOM_REVERB_V_ON, OLW_SOUND_ROOM_REVERB_VD_ON) \
     X("sound", "Night Mode", OLW_SOUND_NIGHT_MODE_D, OLW_SOUND_NIGHT_MODE_V_OFF, OLW_SOUND_NIGHT_MODE_VD_OFF) \
@@ -4204,10 +4042,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_DETAILED, OLW_GAMEPLAY_LOG_DETAIL_VD_DETAILED) \
     X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_EVERY_STEP, OLW_GAMEPLAY_LOG_DETAIL_VD_EVERY_STEP) \
     X("gameplay", "Log Detail", OLW_GAMEPLAY_LOG_DETAIL_D, OLW_GAMEPLAY_LOG_DETAIL_V_DEEP, OLW_GAMEPLAY_LOG_DETAIL_VD_DEEP) \
-    X("ycontent", "Your Content", OLW_YCONTENT_YOUR_CONTENT_D, OLW_YCONTENT_YOUR_CONTENT_V_OFF, OLW_YCONTENT_YOUR_CONTENT_VD_OFF) \
-    X("ycontent", "Your Content", OLW_YCONTENT_YOUR_CONTENT_D, OLW_YCONTENT_YOUR_CONTENT_V_ON, OLW_YCONTENT_YOUR_CONTENT_VD_ON) \
-    X("ycontent", "Your Cheats", OLW_YCONTENT_YOUR_CHEATS_D, OLW_YCONTENT_YOUR_CHEATS_V_OFF, OLW_YCONTENT_YOUR_CHEATS_VD_OFF) \
-    X("ycontent", "Your Cheats", OLW_YCONTENT_YOUR_CHEATS_D, OLW_YCONTENT_YOUR_CHEATS_V_ON, OLW_YCONTENT_YOUR_CHEATS_VD_ON) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_NORMAL, OLW_PLAYER_MOVE_SPEED_VD_NORMAL) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_X1_25, OLW_PLAYER_MOVE_SPEED_VD_X1_25) \
     X("player", "Move Speed", OLW_PLAYER_MOVE_SPEED_D, OLW_PLAYER_MOVE_SPEED_V_X1_5, OLW_PLAYER_MOVE_SPEED_VD_X1_5) \
@@ -4397,9 +4231,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_V_100, OLW_SOUND_STEREO_WIDTH_VD_100) \
     X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_V_90, 0) \
     X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_V_0, 0) \
-    X("sound", "Voice Volume", OLW_SOUND_VOICE_VOLUME_V_100, OLW_SOUND_VOICE_VOLUME_VD_100) \
-    X("sound", "Voice Volume", OLW_SOUND_VOICE_VOLUME_V_95, 0) \
-    X("sound", "Voice Volume", OLW_SOUND_VOICE_VOLUME_V_0, 0) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_STOCK, OLW_GRAIN_GRAIN_COLOUR_VD_STOCK) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_MONO, OLW_GRAIN_GRAIN_COLOUR_VD_MONO) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_FULL_COLOUR, OLW_GRAIN_GRAIN_COLOUR_VD_FULL_COLOUR) \

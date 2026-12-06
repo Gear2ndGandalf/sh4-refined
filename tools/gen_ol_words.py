@@ -169,7 +169,7 @@ EXTRA365 = [
     ('OLW_BACK_ENEMY_TYPES', 'D', 'Back to Enemy Types.'), ('OLW_BACK_ITEMS', 'D', 'Back to Items.'),
     ('OLW_BACK_SUPPLY_WEIGHTS', 'D', 'Back to Supply Weights.'),
     # v3.69 (the Options Layout session's v369 layout): the two new folder pages' titles, and Wide Screen's Back line when its folder sits on Sound (StockMoves=0)
-    ('OLW_T_WIDE_SCREEN', 'T', 'Wide Screen'), ('OLW_T_YOUR_CONTENT', 'T', 'Your Content'), ('OLW_BACK_SOUND', 'D', 'Back to Sound.'),
+    ('OLW_T_WIDE_SCREEN', 'T', 'Wide Screen'), ('OLW_T_YOUR_CONTENT', 'T', 'Custom Content'), ('OLW_BACK_SOUND', 'D', 'Back to Sound.'),
     ('OLW_YCONTENT_YOUR_CHEATS_GREY', 'D', 'Needs Your Content on.'),  # the DEPS reason of Your Cheats (layout_data.py grey=)
     ('OLW_WTW_ITEMS_OFF', 'D', 'Needs Items on.'), ('OLW_WTW_ENEMIES_OFF', 'D', 'Needs Enemies on.'),
     ('OLW_WTW_SUPPLY_OFF', 'D', 'Needs Supply Drops on.'), ('OLW_WTW_OWNED', 'D', 'Already yours.'),
@@ -200,9 +200,12 @@ EXTRA3701 = [('OLW_WIDESCREEN_GREY_43', 'D', 'Only for wide screens.')]
 EXTRA += EXTRA3701
 # v3.73 P3 / P4 (CONTRACT_P3P4.md 1.5): the three new pages' titles (look.inc draws "Parent > Page") and their Back lines
 EXTRA373 = [('OLW_T_MORE_PACKS', 'T', 'More Packs'), ('OLW_T_PRESETS', 'T', 'Presets'), ('OLW_T_MORE_PRESETS', 'T', 'More Presets'),
-            ('OLW_BACK_YOUR_CONTENT', 'D', 'Back to Your Content.'), ('OLW_BACK_PRESETS', 'D', 'Back to Presets.'),
+            ('OLW_BACK_YOUR_CONTENT', 'D', 'Back to Custom Content.'), ('OLW_BACK_PRESETS', 'D', 'Back to Presets.'),
             ('OLW_DY_OFF_FOLDER', 'L', 'Off (folder)')]  # dynrows.inc: an underscore pack folder's value (MSG_V73 + DY_VFOLDER; kind L, not V: its line is the provider's, test/vlines_test.c; the value limit 13 is checked in dynrows.inc)
 EXTRA += EXTRA373
+# v3.74 MENU374B: the pack pages' leaf title (replaced by the pack's name at run time) and page 44's Back line
+EXTRA374 = [('OLW_T_CHEATS', 'T', 'Cheats'), ('OLW_BACK_MORE_PACKS', 'D', 'Back to More Packs.')]
+EXTRA += EXTRA374
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
 # (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'
 # order: test\layout_sim_test.c checks every key against WtKey)

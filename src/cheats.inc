@@ -247,13 +247,13 @@ static void CheReload(const char *why)
     if (g_exe != (HMODULE)0x400000 || g_cheDead) return;
     if (!g_cuInitDone && !why) return;
     if (!g_cheRowKeep)
-        g_cheEnabled = g_iniFallback ? 0 : GetPrivateProfileIntA("Custom", "Cheats", 0, g_iniPath) != 0;
+        g_cheEnabled = 1;  // v3.74 PACKS374 (A5): [Custom] Cheats is ignored (left in the ini): the active pack's cheats marked on run
 #ifndef CHE_NO_SECTIONS  // (test\cheats_scan_test.c sets its own ranges)
     CheReadSections();
 #endif
     memset(nt, 0, sizeof nt);
     if (g_cuEnabled && g_cuLayerN) {
-        for (k = 0; k < g_cuLayerN; ++k) {
+        for (k = g_cuLooseOff ? 1 : 0; k < g_cuLayerN; ++k) {  // v3.74 PACKS374: not the loose cheats.ini once [Content] Pack exists
             char dir[MAX_PATH];
             DWORD got = 0;
             int r, added;

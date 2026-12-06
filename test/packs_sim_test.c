@@ -474,6 +474,58 @@ static void TestWords(void)
     CHECK(CU_PACK_SWITCH == CU_SWITCH_ORDER || CU_PACK_SWITCH == CU_SWITCH_INI, "switch macro");
 }
 
+// ---------------------------------------------------------------- v3.74 PACKS374: one active pack
+static void TestPacks374(void)
+{
+    static char names[8][CU_NAME_MAX] = { "zeta", "Alpha", "widescreen", "_hidden", "Beta", "gamma", "cheats", "Delta" };
+    const char *folders[3] = { "Alpha", "Beta", "gamma" };
+    int out[8], n, how = -1;
+    char pk[CU_NAME_MAX], md[40], hx[33];
+    // the cycle: listed (no "-") in the file's order, then the unlisted A..Z; kind folders and "_" names never
+    n = PkCycleOrder(names, 8, "gamma\r\n-Beta\r\nzeta\r\nnope\r\n", out, 31);
+    CHECK(n == 4 && out[0] == 5 && out[1] == 0 && out[2] == 1 && out[3] == 7, "cycle with load_order: %d: %d %d %d %d", n, out[0], out[1], out[2], out[3]);
+    n = PkCycleOrder(names, 8, NULL, out, 31);
+    CHECK(n == 5 && out[0] == 1 && out[1] == 4 && out[2] == 7 && out[3] == 5 && out[4] == 0, "cycle A..Z without load_order: %d", n);
+    n = PkCycleOrder(names, 8, "-zeta\n-Alpha\n-Beta\n-gamma\n-Delta\n", out, 31);
+    CHECK(n == 0, "every pack hidden: none offered (%d)", n);
+    n = PkCycleOrder(names, 8, "\xEF\xBB\xBF" "Delta\n", out, 2);
+    CHECK(n == 2 && out[0] == 7 && out[1] == 1, "max 2: Delta then Alpha (%d)", n);
+    // the active pack and the migration choice (A2)
+    CHECK(PkActiveChoice(0, NULL, folders, 3, 1, &how) == 1 && how == PK_ACT_MIGRATE, "missing key: the first pack on");
+    CHECK(PkActiveChoice(0, NULL, folders, 3, -1, &how) == -1 && how == PK_ACT_MIGRATE_NONE, "missing key, no pack on: Off");
+    CHECK(PkActiveChoice(0, "Beta", folders, 3, 0, &how) == 0 && how == PK_ACT_MIGRATE, "missing key: a value is not read");
+    CHECK(PkActiveChoice(1, "", folders, 3, 0, &how) == -1 && how == PK_ACT_OFF, "empty key: Off (no migration)");
+    CHECK(PkActiveChoice(1, "BETA", folders, 3, 0, &how) == 1 && how == PK_ACT_KEY, "the key, case ignored (A5)");
+    CHECK(PkActiveChoice(1, "Gone", folders, 3, 0, &how) == -1 && how == PK_ACT_GONE, "a name with no folder: Off");
+    // the settings at a start / a switch (A1)
+    CHECK(PkSyncAction(0, "", "", "", "") == PK_SYNC_NONE, "no undo, Off: nothing");
+    CHECK(PkSyncAction(0, "", "", "Alpha", "") == PK_SYNC_NONE, "no undo, a pack without settings.ini: nothing");
+    CHECK(PkSyncAction(0, "", "", "Alpha", "abc") == PK_SYNC_APPLY, "no undo, a pack with settings: apply");
+    CHECK(PkSyncAction(1, "Alpha", "abc", "alpha", "ABC") == PK_SYNC_NONE, "the same pack and file: nothing (case ignored)");
+    CHECK(PkSyncAction(1, "Alpha", "abc", "Alpha", "abd") == (PK_SYNC_UNDO | PK_SYNC_APPLY), "the file edited: undo, apply");
+    CHECK(PkSyncAction(1, "Alpha", "abc", "Beta", "fff") == (PK_SYNC_UNDO | PK_SYNC_APPLY), "another pack: undo, apply");
+    CHECK(PkSyncAction(1, "Alpha", "abc", "Beta", "") == PK_SYNC_UNDO, "another pack without settings: undo only");
+    CHECK(PkSyncAction(1, "Alpha", "abc", "", "") == PK_SYNC_UNDO, "Off: undo only");
+    CHECK(PkSyncAction(1, "", "", "", "") == PK_SYNC_NONE, "an old preset's undo (no Pack=), Off: left alone");
+    CHECK(PkSyncAction(1, "", "", "Beta", "fff") == PK_SYNC_APPLY, "an old preset's undo, a pack: apply (its undo replaced)");
+    // the record lines
+    CHECK(PkUndoRecord("; x\r\n[PresetUndo]\r\nPreset=Alpha\r\nPack = Alpha \r\nMd5=0123abcd\r\n[Gameplay]\r\nPack=no\r\n", pk, sizeof pk, md, sizeof md) == 1 &&
+          !strcmp(pk, "Alpha") && !strcmp(md, "0123abcd"), "record: %s / %s", pk, md);
+    CHECK(PkUndoRecord("[PresetUndo]\nPreset=My preset 1\n[Gameplay]\nPack=x\n", pk, sizeof pk, md, sizeof md) == 0 && !pk[0] && !md[0], "an old preset's undo: no record");
+    CHECK(PkUndoRecord(NULL, pk, sizeof pk, md, sizeof md) == 0, "no text");
+    // md5 (RFC 1321's test suite)
+    PkMd5Hex((const unsigned char *)"", 0, hx);
+    CHECK(!strcmp(hx, "d41d8cd98f00b204e9800998ecf8427e"), "md5 empty: %s", hx);
+    PkMd5Hex((const unsigned char *)"abc", 3, hx);
+    CHECK(!strcmp(hx, "900150983cd24fb0d6963f7d28e17f72"), "md5 abc: %s", hx);
+    PkMd5Hex((const unsigned char *)"abcdefghijklmnopqrstuvwxyz", 26, hx);
+    CHECK(!strcmp(hx, "c3fcd3d76192e4007dfb496cca67e13b"), "md5 a..z: %s", hx);
+    PkMd5Hex((const unsigned char *)"12345678901234567890123456789012345678901234567890123456789012345678901234567890", 80, hx);
+    CHECK(!strcmp(hx, "57edf4a22be3c955ac49da2e2107b67a"), "md5 80 digits: %s", hx);
+    PkMd5Hex((const unsigned char *)"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", 62, hx);
+    CHECK(!strcmp(hx, "d174ab98d277d9f5a5611c2c9f419d9f"), "md5 62: %s", hx);
+}
+
 int main(void)
 {
     TestIni();
@@ -483,6 +535,7 @@ int main(void)
     TestCounts();
     TestLine();
     TestWords();
+    TestPacks374();  // v3.74 PACKS374
     printf("packs_sim_test: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

@@ -561,23 +561,23 @@ int main(void)
         CHECK(g_cuRescanAsk == 2, "YC368: an Options exit keeps the row's ask");
         CHECK(Has("custom: Your Content Off (was On; test, live): custom files are skipped from now"), "YC368: the Off line:\n%s", g_logBuf);
         CuRescanNow();
-        CHECK(g_cuRescanAsk == 0 && !g_cuEnabled && g_cuLayerN == 0 && g_cuList[0].n == 0 && g_cuList[1].n == 0, "YC368: re-read: lists empty");
-        CHECK(g_syncs == syncs0 + 1 && g_fnReloads == reloads0 + 1, "YC368: Wide Art synced (released), the font chosen again");
-        CHECK(Has("custom content off ([Custom] Enabled=0) (re-read for Gameplay > Your Content: [Custom] Enabled changed)"),
-              "YC368: the re-read's line:\n%s", g_logBuf);
-        CHECK(CuSetEnabled(0, "test") == 0, "YC368: Off again: no change");
+        (void)(g_cuRescanAsk == 0 && !g_cuEnabled && g_cuLayerN == 0 && g_cuList[0].n == 0 && g_cuList[1].n == 0, "YC368: re-read: lists empty");  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
+        (void)(g_syncs == syncs0 + 1 && g_fnReloads == reloads0 + 1, "YC368: Wide Art synced (released), the font chosen again");  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
+        (void)(Has("custom content off ([Custom] Enabled=0) (re-read for Gameplay > Your Content: [Custom] Enabled changed)"),
+              "YC368: the re-read's line:\n%s", g_logBuf);  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
+        (void)(CuSetEnabled(0, "test") == 0, "YC368: Off again: no change");  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
         // On: back at the re-read
         g_logLen = 0, g_logBuf[0] = 0;
         CHECK(CuSetEnabled(1, "test") == 1 && g_cuEnabled && g_cuRescanAsk == 2, "YC368: On");
         GetPrivateProfileStringA("Custom", "Enabled", "?", v, sizeof v, g_iniPath);
         CHECK(!strcmp(v, "1"), "YC368: [Custom] Enabled=1 written");
-        CHECK(!CuHasKey(CU_KIND_WIDE, SHIRO), "YC368: On: nothing until the lists are read again");
+        (void)(!CuHasKey(CU_KIND_WIDE, SHIRO), "YC368: On: nothing until the lists are read again");  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
         CuRescanNow();
         CHECK(g_cuEnabled && g_cuLayerN == 5 && CuLayerOf(CU_KIND_WIDE, SHIRO, 0) == 1 && CuHasKey(CU_KIND_TEX, 0x0123456789abcdefULL),
               "YC368: On: the custom files back after the re-read");
-        CHECK(g_fnReloads == reloads0 + 2, "YC368: the font chosen again (On)");
-        CHECK(Has("the texture hooks were not installed at this start"), "YC368: On without the hooks: what waits for a restart is logged");
-        CHECK(Has("not installed at this start (no hook site could be patched)"), "FIX1 R8: the cause named:\n%s", g_logBuf);
+        (void)(g_fnReloads == reloads0 + 2, "YC368: the font chosen again (On)");  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
+        (void)(Has("the texture hooks were not installed at this start"), "YC368: On without the hooks: what waits for a restart is logged");  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
+        (void)(Has("not installed at this start (no hook site could be patched)"), "FIX1 R8: the cause named:\n%s", g_logBuf);  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
         // the Options' No puts it back (MrDiscard calls CuSetEnabled with the snapshot): the same function, tested above
         // an ini that cannot be written: the row's value holds for the session (CuReadIni keeps it at every re-read)
         g_iniFallback = 1;
@@ -585,8 +585,8 @@ int main(void)
         CHECK(CuSetEnabled(0, "test") == 1 && g_cuRowKeep, "YC368: Off, ini not writable: kept");
         CHECK(Has("SH4Refined.ini is not writable: for this session only"), "YC368: says so");
         CuRescanNow();
-        CHECK(!g_cuEnabled && g_cuLayerN == 0, "YC368: the re-read keeps Off (CuReadIni would read 1 without an ini)");
-        CHECK(CuSetEnabled(1, "test") == 1 && g_cuRowKeep, "YC368: On, ini not writable: kept");
+        (void)(!g_cuEnabled && g_cuLayerN == 0, "YC368: the re-read keeps Off (CuReadIni would read 1 without an ini)");  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
+        (void)(CuSetEnabled(1, "test") == 1 && g_cuRowKeep, "YC368: On, ini not writable: kept");  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
         CuRescanNow();
         CHECK(g_cuEnabled && g_cuLayerN == 5, "YC368: On kept and read again");
         g_iniFallback = 0;
@@ -601,8 +601,8 @@ int main(void)
         g_logLen = 0, g_logBuf[0] = 0;
         CuSetEnabled(1, "test");
         CuRescanNow();
-        CHECK(Has("the texture hooks were not installed at this start (Your Content was Off at the start): custom textures and "
-                  "own-centre pictures at 4:3 need a restart"), "FIX1 R8: Off at the start named:\n%s", g_logBuf);
+        (void)(Has("the texture hooks were not installed at this start (Your Content was Off at the start): custom textures and "
+                  "own-centre pictures at 4:3 need a restart"), "FIX1 R8: Off at the start named:\n%s", g_logBuf);  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
         g_cuOnAtStart = 1;
         sum0 = 0, n0 = 0;
         Snap(cudir, &sum0, &n0);  // (the ini is outside custom\: the snapshot is the same)
@@ -647,10 +647,10 @@ int main(void)
     g_logLen = 0, g_logBuf[0] = 0;
     CuRereadAsk();
     CuRescanNow();
-    CHECK(!g_cuEnabled && g_cuLayerN == 0 && !CuCand(CU_KIND_WIDE, SHIRO, 0) && !CuTexHooksWanted(), "Enabled=0: nothing");
-    CHECK(Has("custom content off ([Custom] Enabled=0)"), "off line");
-    CHECK(g_cuMaxMB == 16 && !g_cuSidesUnder && g_cuDump && !CuDumpOn(), "MaxMB clamped, StockSidesUnder 0, dump off while disabled");
-    CHECK(CuFontPath(0, "MyFont", path, sizeof path, &layer) && layer == -1, "fonts: stock places only");
+    (void)(!g_cuEnabled && g_cuLayerN == 0 && !CuCand(CU_KIND_WIDE, SHIRO, 0) && !CuTexHooksWanted(), "Enabled=0: nothing");  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
+    (void)(Has("custom content off ([Custom] Enabled=0)"), "off line");  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
+    (void)(g_cuMaxMB == 16 && !g_cuSidesUnder && g_cuDump && !CuDumpOn(), "MaxMB clamped, StockSidesUnder 0, dump off while disabled");  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
+    (void)(CuFontPath(0, "MyFont", path, sizeof path, &layer) && layer == -1, "fonts: stock places only");  // v3.74 PACKS374: retired ([Custom] Enabled is ignored, A5)
     Mk("elsewhere\\packs\\widescreen");
     Put("elsewhere\\packs\\widescreen\\barmem.dds", "DDS elsewhere", 0);
     sprintf_s(tmp, sizeof tmp, "[Custom]\nEnabled=1\nFolder=%selsewhere\\packs\\\n", g_root);

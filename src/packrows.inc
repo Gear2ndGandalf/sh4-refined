@@ -10,15 +10,26 @@
 // - Snapshot / changed / discard: the Options' open / the exit question / No (modrows.inc MrSnapshot / MrChanged / MrDiscard).
 // All of it runs on the game thread (the Options' page, WartFrameEnd's rescan).
 
-static char g_pkSnapName[CU_PACKROW_MAX][CU_NAME_MAX];  // PkSnapshot: each listed pack's folder name and whether the user has it off
-static int g_pkSnapOff[CU_PACKROW_MAX], g_pkSnapN;
-static char g_pkSw[128][CU_NAME_MAX];                   // the packs switched since the snapshot, in order (PkDiscard goes back through them)
-static int g_pkSwN, g_pkInDiscard;
-static int g_pkReloadAsked;                             // Reload Now was pressed: the next rescan puts "Read again: N packs, M on." on its line
-static char g_pkGone[16];                               // a slot whose pack is gone (logged once)
-
-static int PkIsOn(int state) { return state == CU_PS_ON || state == CU_PS_ON_INI; }
-static int PkUserOff(int state) { return state == CU_PS_OFF_ORDER || state == CU_PS_OFF_INI; }
+// ================================================================ v3.74 PACKS374: Gameplay > Custom Content (staging/v374/PACKS374_SPEC.md)
+// The v3.73 pack rows (one On / Off switch per pack, written to load_order.txt), More Packs, Reload Now and the [CustomPacks]
+// write path are gone: the game never writes load_order.txt any more (A6). Page 39 holds two dynamic slots:
+// - slot 0 Packs: Off / each offered pack (CuPackRow.offer order: load_order.txt, no "-Name", the unlisted A..Z). Left / Right
+//   (and Enter: forward) sets [Content] Pack at once (custom.inc g_cuActive; the ini written now, put back by No at the exit),
+//   puts back / applies the packs' settings.ini (presets.inc PsPackSync) and asks the re-read (what Reload Now did).
+// - slot 1 Cheats: drawn blue as a folder (layout.inc OlBlue); Enter / a click opens page 43 bound to the active pack (CpOpen);
+//   grey with a reason when Packs is Off or the pack lists no cheat.
+#define PK_W_PACKS_LABEL "Packs"
+#define PK_W_PACKS_LINE "The pack in use: only its files and cheats load."
+#define PK_W_PACKS_OFF "Off: no custom files or cheats load."
+#define PK_W_PACKS_SOFT "Loose files load too until a pack is chosen."
+#define PK_W_CHF_LABEL "Cheats"
+#define PK_W_CHF_LINE "The cheats of the pack in use."
+#define PK_W_CHF_OFF "Choose a pack first."
+#define PK_W_CHF_NONE "This pack lists no cheats."
+#define PK_W_OFF "Off"
+#define PK_OFFER_MAX 32
+static char g_pkSnapActive[CU_NAME_MAX];  // PkSnapshot: the active pack and whether the key existed at the Options' open
+static int g_pkSnapKeySet, g_pkSnapTaken;
 
 static CuPackRow *PkFind(const char *folder)  // the caller holds g_cuLock; case ignored (CM: the folder name is the identity)
 {
@@ -27,417 +38,444 @@ static CuPackRow *PkFind(const char *folder)  // the caller holds g_cuLock; case
         if (!CuStrICmp(g_cuPacks.r[i].folder, folder)) return &g_cuPacks.r[i];
     return NULL;
 }
-static int PkSnapOffOf(const char *folder)  // the snapshot's value for a pack, -1 = not in it
+static void PkPacksName(const char *folder, char *out, size_t cap)  // the value: pack.ini name=, else the folder
 {
-    int i;
-    for (i = 0; i < g_pkSnapN; ++i)
-        if (!CuStrICmp(g_pkSnapName[i], folder)) return g_pkSnapOff[i];
-    return -1;
-}
-static int PkRowGrey(const CuPackRow *r)  // 3.2: the input is refused, the line is unchanged
-{
-    if (!g_cuEnabled || r->state == CU_PS_OFF_FOLDER || r->state == CU_PS_OFF_TOOMANY) return 1;
-#if CU_PACK_SWITCH == CU_SWITCH_INI
-    if (!CuIniKeyOk(r->folder)) return 1;  // (a): a folder name that cannot be an ini key
-#endif
-    return 0;
-}
-static int PkRowYellow(const CuPackRow *r)  // state != the snapshot's
-{
-    const int s = PkSnapOffOf(r->folder);
-    return s >= 0 && s != PkUserOff(r->state);
-}
-static void PkLineOf(const CuPackRow *r, char *line, size_t cap)  // cap >= 53
-{
-    if (!g_cuEnabled) strcpy_s(line, cap, PK_W_NEEDS_CONTENT);
-    else CuPackLine(&r->info, r->state, r->files, r->conflicts, line, cap);
-}
-// Bind slot k to a table row (the caller holds g_cuLock): value / grey / yellow / key / index and both texts.
-static void PkFillSlot(int k, const CuPackRow *r, int idx)
-{
-    char lab[24], line[64];
-    CuPackLabel(&r->info, r->folder, lab, sizeof lab);
-    PkLineOf(r, line, sizeof line);
-    g_dy[k].shown = 1;
-    g_dy[k].index = idx;
-    strcpy_s(g_dy[k].key, sizeof g_dy[k].key, r->folder);
-    g_dy[k].value = PkIsOn(r->state);
-    g_dy[k].grey = PkRowGrey(r);
-    g_dy[k].yellow = PkRowYellow(r);
-    DyPackValIds(k, r->state == CU_PS_OFF_FOLDER);
-    DySetText(k, lab, line);
-    g_pkGone[k] = 0;
-}
-static void PkHideSlot(int k)
-{
-    DyHideSlots(k, k);
-    g_dy[k].value = 0;
-    DyPackValIds(k, 0);
-    g_pkGone[k] = 0;
-}
-static void PkGoneSlot(int k)  // the pack is not in the list now
-{
-    g_dy[k].grey = 1;
-    g_dy[k].yellow = 0;
-    DySetLine(k, "This pack is gone: open the page again.");
-    if (!g_pkGone[k]) {
-        g_pkGone[k] = 1;
-        Log("custom: the pack \"%s\" is not in the list any more (a rescan): its row is grey until the page is opened again", g_dy[k].key);
+    out[0] = 0;
+    if (!folder[0]) {
+        strcpy_s(out, cap, PK_W_OFF);
+        return;
     }
+    EnterCriticalSection(&g_cuLock);
+    {
+        const CuPackRow *r = PkFind(folder);
+        strcpy_s(out, cap, r && r->info.name[0] ? r->info.name : folder);
+    }
+    LeaveCriticalSection(&g_cuLock);
 }
-static void PkFillReload(void)  // slot 5
+static int PkChanged(void)
 {
-    g_dy[5].shown = 1;
-    g_dy[5].index = -1;
-    g_dy[5].key[0] = 0;
-    g_dy[5].value = 0;
-    g_dy[5].yellow = 0;
-    g_dy[5].grey = !g_cuEnabled;
-    DySetText(5, PK_W_RELOAD_LABEL, g_cuEnabled ? PK_W_RELOAD_LINE : PK_W_NEEDS_CONTENT);
+    return g_pkSnapTaken && g_snapOn && (g_cuPackKeySet != g_pkSnapKeySet || CuStrICmp(g_cuActive, g_pkSnapActive) != 0);
+}
+static void PkPacksFill(void)  // slots 0 and 1 from the state now (texts only: both rows are always shown)
+{
+    char nm[CU_NAME_MAX + 8];
+    const int has = g_cuActive[0] && CpHasCheats(g_cuActive);
+    PkPacksName(g_cuActive, nm, sizeof nm);
+    DySetPacksValue(nm);
+    g_dy[0].shown = 1, g_dy[0].value = 0, g_dy[0].grey = 0, g_dy[0].yellow = PkChanged(), g_dy[0].index = 0;
+    strcpy_s(g_dy[0].key, sizeof g_dy[0].key, "packs");
+    DySetText(0, PK_W_PACKS_LABEL, !g_cuPackKeySet ? PK_W_PACKS_SOFT : g_cuActive[0] ? PK_W_PACKS_LINE : PK_W_PACKS_OFF);
+    g_dy[1].shown = 1, g_dy[1].value = 0, g_dy[1].grey = !has, g_dy[1].yellow = 0, g_dy[1].index = 1;
+    strcpy_s(g_dy[1].key, sizeof g_dy[1].key, "cheats");
+    DySetText(1, PK_W_CHF_LABEL, has ? PK_W_CHF_LINE : g_cuActive[0] ? PK_W_CHF_NONE : PK_W_CHF_OFF);
+}
+
+// the active pack set now (the row, or No at the exit): the ini, the settings, the re-read. keySet 0 = the key removed (A2).
+static void PkPacksApply(const char *folder, int keySet, const char *from)
+{
+    char old[CU_NAME_MAX];
+    BOOL ok = FALSE;
+    strcpy_s(old, sizeof old, g_cuActive);
+    strcpy_s(g_cuActive, sizeof g_cuActive, folder);
+    g_cuPackKeySet = keySet;
+    if (!g_iniFallback) ok = WritePrivateProfileStringA("Content", "Pack", keySet ? folder : NULL, g_iniPath);
+    g_cuActiveRow = !ok;  // not saved: the choice stands for this session (CuReadIni keeps it)
+    if (!ok)
+        Log("custom: could not %s [Content] Pack in SH4Refined.ini (error %lu): the choice holds until the game closes", keySet ? "write" : "remove",
+            (unsigned long)GetLastError());
+    Log("custom: Packs: %s%s%s -> %s%s%s (%s)%s; read again at the next frame", old[0] ? "\"" : "", old[0] ? old : "Off", old[0] ? "\"" : "",
+        folder[0] ? "\"" : "", folder[0] ? folder : "Off", folder[0] ? "\"" : "", from, keySet ? "" : ": [Content] Pack removed (the v3.73 rule again)");
+    PsPackSync(from);
+    if (g_cuInitDone) InterlockedExchange(&g_cuRescanAsk, 2);
+    PkPacksFill();
 }
 
 // ---------------------------------------------------------------- the interface (v373_iface.h)
-static void PkBindPage(int lp)  // 39: slots 0 .. 5 (packs 0 .. 4, Reload Now); 40: slots 6 .. 15 (packs 5 .. 14)
+static void PkBindPage(int lp)  // 39: slots 0 (Packs) and 1 (Cheats); the other first-run slots stay hidden
 {
-    int k, lo, hi, first;
-    if (lp != 39 && lp != 40) return;
-    lo = lp == 39 ? 0 : 6, hi = lp == 39 ? 4 : 15, first = lp == 39 ? 0 : 5;
-    EnterCriticalSection(&g_cuLock);
-    for (k = lo; k <= hi; ++k) {
-        const int idx = first + k - lo;
-        if (idx < g_cuPacks.n && idx < 15) PkFillSlot(k, &g_cuPacks.r[idx], idx);
-        else PkHideSlot(k);
-    }
-    LeaveCriticalSection(&g_cuLock);
-    if (lp == 39) PkFillReload();
+    if (lp != LP_YCONTENT) return;
+    DyHideSlots(2, DY_N0 - 1);
+    PkPacksFill();
 }
-static int PkShownMore(void)  // 1 = page 40 has rows
+static int PkShownMore(void) { return 0; }  // page 40 is unused (v3.74 PACKS374)
+static int PkPacksInput(int slot)  // dynrows.inc DyRowInput, every input of the Packs row: Left / Right (Enter: forward)
 {
-    int n;
+    static char list[PK_OFFER_MAX][CU_NAME_MAX];
+    char target[CU_NAME_MAX];
+    int n = 0, i, j, cur = 0, step;
+    if (slot != 0 || !g_cuInitDone) return 0;
+    step = StepValue(1, 3);  // 0 = left, 2 = right (plays the value-changed sound)
+    if (step < 0) return 0;
     EnterCriticalSection(&g_cuLock);
-    n = g_cuPacks.n;
+    for (j = 0; j < PK_OFFER_MAX; ++j)  // the offered packs in their cycle order
+        for (i = 0; i < g_cuPacks.n; ++i)
+            if (g_cuPacks.r[i].offer == j) {
+                strcpy_s(list[n++], CU_NAME_MAX, g_cuPacks.r[i].folder);
+                break;
+            }
     LeaveCriticalSection(&g_cuLock);
-    return n > 5;
+    if (g_cuActive[0])
+        for (i = 0; i < n; ++i)
+            if (!CuStrICmp(list[i], g_cuActive)) cur = i + 1;
+    cur = (cur + (step == 0 ? n : 1)) % (n + 1);  // 0 = Off, 1 .. n = the packs
+    strcpy_s(target, sizeof target, cur ? list[cur - 1] : "");
+    if (g_cuPackKeySet && !CuStrICmp(target, g_cuActive)) return 0;
+    PkPacksApply(target, 1, "Options");
+    return 0;
+}
+static int PkCheatsInput(int slot)  // the Cheats row: Enter or a click on it (FcClickOk) opens page 43 for the active pack
+{
+    if (slot != 1 || g_dy[1].grey || !g_cuActive[0] || !g_subScreenOn || !FcClickOk()) return 0;
+    return CpOpen(LP_YC_PACK, 1, g_cuActive);
+}
+static void PkRebindShown(void)  // the end of CuInit / CuRescanNow
+{
+    if (!g_olOn) return;
+    PkPacksFill();
+    CpRefresh();
+}
+static void PkSnapshot(void)  // the Options' open
+{
+    strcpy_s(g_pkSnapActive, sizeof g_pkSnapActive, g_cuActive);
+    g_pkSnapKeySet = g_cuPackKeySet, g_pkSnapTaken = 1;
+}
+static void PkDiscard(void)  // the Options' No: the pack (and its settings) of the Options' open again
+{
+    if (!PkChanged()) return;
+    PkPacksApply(g_pkSnapActive, g_pkSnapKeySet, "Options: No at the exit");
 }
 
-// ---------------------------------------------------------------- the write paths (3.3)
-#if CU_PACK_SWITCH == CU_SWITCH_ORDER
-// v3.73 fix round: a pack without a line gets "-Name" appended when switched off. Switched on again (by hand or by the
-// Options' No) the appended line is taken away whole while it is still the file's end, so the pack goes back to "no line"
-// (A..Z after the listed ones) and not to a plain "Name" line, which would place it by the file.
-static struct { char name[CU_NAME_MAX]; char tail[CU_NAME_MAX + 4]; DWORD len; } g_pkApp[16];
-static int PkAppFind(const char *folder)
+// ================================================================ v3.74 MENU374B: a pack's page with its cheats (pages 43 / 44)
+// NOTES_MENU374.md Part C item 2 (BRIEF_MENU374B.md unit 1). A pack row (slots 0 .. 4 on page 39, 6 .. 15 on page 40) and Your
+// Cheats are combo-shaped: Enter or a click on the label opens the pack's page when its cheats\cheats.ini lists a cheat (page 43
+// from page 39, 44 from page 40; Your Cheats: page 43 bound to "your own files", custom\cheats\cheats.ini); a pack with no cheat
+// opens nothing (Enter switches it as before). The page: the pack's switch (slot 35, PkSwitch's path; left out for your own
+// files), up to 9 cheats as On / Off rows (36 .. 44: label = label=, line = desc=), Back; its title's leaf is slot 35's label (the
+// pack's name, or "Your Cheats"). Past 9 cheats the 9th place is the grey row "N more: switch them in Content Manager.". The file
+// is read directly at each opening (CheParse into g_cpT), not g_cheT, so a pack that is off still lists its cheats (grey). A
+// cheat row is grey (input refused, the value as stored, the reason in its line) while Your Content is Off, Your Cheats is Off,
+// its pack is off, or the validator refused it (its CheReason; a clash with another layer is not seen here: one file).
+// A switch rewrites only the cheat's on= value (cheats_sim.h CheSetOnText) through a temp file + MoveFileExW replace, never
+// through a link, never a read-only file (as PkWrite's load_order.txt), then asks the rescan (the cheats are read again at the
+// frame end). The Options' exit question counts the switched cheats; No puts each on= back (CpDiscard). Game thread only.
+#define CP_SW 35  // the pack's switch
+#define CP_C0 36  // the cheats: 36 .. 44
+#define CP_ROWS 9
+#define CP_SW_MAX 64  // the cheats one Options visit can switch (No puts them back)
+#define CP_W_NEEDS_CHEATS "Needs Your Cheats on."
+#define CP_W_PACK_OFF "This pack is no longer in use."
+#define CP_W_MORE_WORDS "N more: switch them in Content Manager."
+#define CP_W_MORE_FMT "%d more: switch them in Content Manager."
+#define CP_W_MORE_LABEL_FMT "%d more cheats"
+#define CP_W_FAIL "Could not write cheats.ini: see the log."
+#define CP_W_LINK "cheats.ini is a link or read-only: not written."
+#define CP_W_GONE "This cheat is gone: open the page again."
+#define CP_W_FULL "Too many cheats switched: leave Options first."
+#define CP_W_NODESC "On or Off: its on= line in cheats.ini."
+#define CP_W_OWN_LABEL "Your Cheats"
+typedef char CpSlotsFit[CP_SW + 1 == CP_C0 && CP_C0 + CP_ROWS == DY_N && CP_SW == DY_N0 && CHE_NAME_MAX <= DY_KEY_MAX &&
+                        sizeof CP_W_MORE_FMT - 1 <= 52 + 1 && sizeof CP_W_LINK - 1 <= 52 && sizeof CP_W_FULL - 1 <= 52 ? 1 : -1];
+static int g_cpReqLp = -1, g_cpReqFrom = -2;  // the opening asked (CpOpen): the page and its opener's slot (-1 = Your Cheats)
+static char g_cpReqKey[CU_NAME_MAX];          // the pack's folder ("" = your own files)
+static int g_cpLp = -1;                       // the page bound now (-1 = none)
+static char g_cpKey[CU_NAME_MAX];
+static char g_cpBase[MAX_PATH], g_cpDir[MAX_PATH], g_cpIni[MAX_PATH];
+static CheCheat g_cpT[CHE_PER_FILE];
+static int g_cpN, g_cpMore;
+static char g_cpName[CU_NAME_MAX + 8];  // v3.74 PACKS374
+typedef struct { char folder[CU_NAME_MAX]; char name[CHE_NAME_MAX]; int was, now; } CpSw;
+static CpSw g_cpSw[CP_SW_MAX];  // the cheats switched since the Options opened (by layer folder and name)
+static int g_cpSwN;
+
+static const char *CpWho(const char *folder) { return folder[0] ? folder : "your own files"; }
+// custom\cheats\ (folder "") or custom\<folder>\cheats\: the layer folder, the cheats folder, cheats.ini
+static int CpPaths(const char *folder, char *base, char *dir, char *ini)
+{
+    if (!g_cuDir[0]) return 0;
+    if (!folder[0]) strcpy_s(base, MAX_PATH, g_cuDir);
+    else if (!CuJoin(base, MAX_PATH, g_cuDir, folder)) return 0;
+    return CuJoin(dir, MAX_PATH, base, "cheats") && CuJoin(ini, MAX_PATH, dir, "cheats.ini");
+}
+// one cheats.ini read and parsed: the cheats listed (refused ones too); *more = those past 64 (CheParse's dropped)
+static int CpLoad(const char *folder, CheCheat *t, int *more)
+{
+    static char text[CHE_FILE_MAX + 8];
+    char base[MAX_PATH], dir[MAX_PATH], ini[MAX_PATH];
+    DWORD got = 0;
+    int n = 0, dropped = 0;
+    *more = 0;
+    if (!CpPaths(folder, base, dir, ini) || CheReadFile(ini, text, CHE_FILE_MAX, &got) != 1) return 0;
+    CheParse(text, got, 0, t, &n, CHE_PER_FILE, g_cheRg, g_cheRgN, &dropped);
+    *more = dropped;
+    return n;
+}
+static int CpHasCheats(const char *folder)
+{
+    static CheCheat t[CHE_PER_FILE];
+    int more;
+    return CpLoad(folder, t, &more) > 0;
+}
+static int CpSwFind(const char *folder, const char *name)
 {
     int i;
-    for (i = 0; i < 16; ++i)
-        if (g_pkApp[i].len && !CuStrICmp(g_pkApp[i].name, folder)) return i;
+    for (i = 0; i < g_cpSwN; ++i)
+        if (!CuStrICmp(g_cpSw[i].folder, folder) && CheEqI(g_cpSw[i].name, name)) return i;
     return -1;
 }
-// (b): custom\load_order.txt. 1 = written, 2 = the file already said it (nothing written), 0 = failed (*line / why / *err say how).
-static int PkWrite(const char *folder, int on, int orderOff, int *iniAfter, const char **line, char *why, size_t whyCap, DWORD *err)
+static const char *CpGreyWhy(const CheCheat *c)  // NULL = the row is live
 {
-    static char in[65536], out[65536];  // (the game thread only)
-    char path[MAX_PATH], tmp[MAX_PATH];
+    if (CuStrICmp(g_cpKey, g_cuActive)) return CP_W_PACK_OFF;  // v3.74 PACKS374: the pack is no longer the one in use
+    if (c->status != CHE_OK) return CheReason(c->status);
+    return NULL;
+}
+static void CpFillOne(int k, int j)  // slot k from cheat j of g_cpT
+{
+    const CheCheat *c = &g_cpT[j];
+    const char *why = CpGreyWhy(c);
+    const int s = CpSwFind(g_cpKey, c->name);
+    g_dy[k].shown = 1;
+    g_dy[k].index = j;
+    strcpy_s(g_dy[k].key, sizeof g_dy[k].key, c->name);
+    g_dy[k].value = c->on != 0;
+    g_dy[k].grey = why != NULL;
+    g_dy[k].yellow = s >= 0 && g_cpSw[s].was != (c->on != 0);
+    DyPackValIds(k, 0);
+    DySetText(k, c->label[0] ? c->label : c->name, why ? why : c->desc[0] ? c->desc : CP_W_NODESC);
+}
+static void CpFillCheats(void)
+{
+    int j;
+    for (j = 0; j < CP_ROWS; ++j) {
+        const int k = CP_C0 + j;
+        if (j == CP_ROWS - 1 && g_cpN + g_cpMore > CP_ROWS) {  // the 9th place: how many more (a grey row with no value)
+            char lab[24], line[64];
+            const int more = g_cpN + g_cpMore - (CP_ROWS - 1);
+            sprintf_s(lab, sizeof lab, CP_W_MORE_LABEL_FMT, more);
+            sprintf_s(line, sizeof line, CP_W_MORE_FMT, more);
+            g_dy[k].shown = 1, g_dy[k].grey = 1, g_dy[k].yellow = 0, g_dy[k].value = 0, g_dy[k].index = -1;
+            g_dy[k].key[0] = 0;
+            DyBlankVal(k);
+            DySetText(k, lab, line);
+        } else if (j < g_cpN) {
+            CpFillOne(k, j);
+        } else {
+            DyHideSlots(k, k);
+            g_dy[k].value = 0;
+            DyPackValIds(k, 0);
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the interface (v373_iface.h)
+static int CpOpener(int lp) { return g_cpReqLp == lp ? g_cpReqFrom : -2; }
+static int CpOpen(int lp, int from, const char *folder)  // the row's input returns this (the fade route's row code)
+{
+    if (!g_subScreenOn || (lp != LP_YC_PACK && lp != LP_YC_PACK2) || g_lpCount[lp] <= 0) return 0;
+    g_cpReqLp = lp, g_cpReqFrom = from;
+    strcpy_s(g_cpReqKey, sizeof g_cpReqKey, folder);
+    InterlockedExchange(&g_subReq, REQ_OPEN | lp);
+    ((Fn1)0x56CC40)(0xA411);  // the stock sub-screen sound (as gameplay.inc GpOpen)
+    LogV("custom: Options: the cheats of %s open (page %d, from %s)", CpWho(folder), lp, from < 0 ? "Your Cheats" : "its pack row");
+    return SubPageExit();
+}
+static void CpBindPage(int lp)  // layout.inc OlDyRefill (43 / 44; the page is not on screen)
+{
+    int k;
+    if (lp != LP_YC_PACK && lp != LP_YC_PACK2) return;
+    DyHideSlots(CP_SW, DY_N - 1);
+    for (k = CP_SW; k < DY_N; ++k) g_dy[k].value = 0, DyPackValIds(k, 0);
+    if (g_cpReqLp != lp) {  // nothing asked for this page now: its Back alone (nothing opens it until CpOpen)
+        if (g_cpLp == lp) g_cpLp = -1;
+        return;
+    }
+    g_cpLp = lp;
+    strcpy_s(g_cpKey, sizeof g_cpKey, g_cpReqKey);
+    if (!CpPaths(g_cpKey, g_cpBase, g_cpDir, g_cpIni)) g_cpBase[0] = g_cpDir[0] = g_cpIni[0] = 0;
+    g_cpN = CpLoad(g_cpKey, g_cpT, &g_cpMore);
+    PkPacksName(g_cpKey, g_cpName, sizeof g_cpName);  // v3.74 PACKS374: the title's leaf (slot 35 is not shown: no switch row)
+    DySetText(CP_SW, g_cpName, "");
+    g_lpTitle[lp] = (DWORD)(MSG_V73 + DY_LABEL1 + (CP_SW - DY_N0));  // the leaf of "Parent > Page": the pack's name (look.inc LkTitleFor)
+    CpFillCheats();
+    LogV("custom: Options: page %d bound to the cheats of %s: %d listed%s (%s)", lp, CpWho(g_cpKey), g_cpN + g_cpMore,
+         g_cpN + g_cpMore > CP_ROWS ? ", the rest in Content Manager" : "", g_cpIni[0] ? CuRel(g_cpIni) : "no path");
+}
+// (b) one cheat's on= in its cheats.ini. 1 = written, 2 = the file already said it, 0 = failed (*line / why / *err say how).
+static int CpWrite(const char *folder, const char *name, int on, const char **line, char *why, size_t whyCap, DWORD *err)
+{
+    static char in[CHE_FILE_MAX + 8], out[CHE_FILE_MAX + 8];  // (the game thread only)
+    char base[MAX_PATH], dir[MAX_PATH], ini[MAX_PATH], tmp[MAX_PATH];
     WCHAR wp[MAX_PATH], wt[MAX_PATH];
-    DWORD da, fa, ta, len = 0, wrote = 0;
+    DWORD ba, da, fa, ta, len = 0, wrote = 0;
     size_t outLen = 0;
-    int rr, fl, ok, app, dropped = 0;
+    int rr, sr, ok;
     HANDLE h;
-    (void)orderOff;
-    *iniAfter = -1;
-    *line = PK_W_FAIL_ORDER;
+    *line = CP_W_FAIL;
     *err = 0;
     why[0] = 0;
-    if (!CuJoin(path, sizeof path, g_cuDir, "load_order.txt") || !CuJoin(tmp, sizeof tmp, g_cuDir, "load_order.sh4rtmp")) {
+    if (!CpPaths(folder, base, dir, ini) || !CuJoin(tmp, sizeof tmp, dir, "cheats.sh4rtmp")) {
         strcpy_s(why, whyCap, "the path is too long");
         return 0;
     }
-    da = U8GetAttr(g_cuDir);
-    if (da == INVALID_FILE_ATTRIBUTES || !(da & FILE_ATTRIBUTE_DIRECTORY)) {
+    ba = U8GetAttr(base), da = U8GetAttr(dir);
+    if (ba == INVALID_FILE_ATTRIBUTES || da == INVALID_FILE_ATTRIBUTES || !(da & FILE_ATTRIBUTE_DIRECTORY)) {
         *err = GetLastError();
-        strcpy_s(why, whyCap, "the custom folder is missing");
+        strcpy_s(why, whyCap, "the cheats folder is missing");
         return 0;
     }
-    if (da & FILE_ATTRIBUTE_REPARSE_POINT) {
-        strcpy_s(why, whyCap, "the custom folder is a link");
-        *line = PK_W_LINK;
+    if ((ba | da) & FILE_ATTRIBUTE_REPARSE_POINT) {
+        strcpy_s(why, whyCap, "the pack folder or its cheats folder is a link");
+        *line = CP_W_LINK;
         return 0;
     }
-    fa = U8GetAttr(path);
-    if (fa != INVALID_FILE_ATTRIBUTES) {
-        if (fa & FILE_ATTRIBUTE_REPARSE_POINT) {
-            strcpy_s(why, whyCap, "load_order.txt is a link");
-            *line = PK_W_LINK;
-            return 0;
-        }
-        if (fa & FILE_ATTRIBUTE_DIRECTORY) {
-            strcpy_s(why, whyCap, "load_order.txt is a folder");
-            return 0;
-        }
+    fa = U8GetAttr(ini);
+    if (fa == INVALID_FILE_ATTRIBUTES) {
+        *err = GetLastError();
+        strcpy_s(why, whyCap, "cheats.ini is missing");
+        *line = CP_W_GONE;
+        return 0;
+    }
+    if (fa & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_READONLY)) {
+        strcpy_s(why, whyCap, fa & FILE_ATTRIBUTE_REPARSE_POINT ? "cheats.ini is a link" : "cheats.ini is read-only");
+        *line = CP_W_LINK;
+        return 0;
+    }
+    if (fa & FILE_ATTRIBUTE_DIRECTORY) {
+        strcpy_s(why, whyCap, "cheats.ini is a folder");
+        return 0;
     }
     ta = U8GetAttr(tmp);
-    if (ta != INVALID_FILE_ATTRIBUTES && (ta & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY))) {
-        strcpy_s(why, whyCap, "load_order.sh4rtmp is in the way");
+    if (ta != INVALID_FILE_ATTRIBUTES && (ta & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY))) {
+        strcpy_s(why, whyCap, "cheats.sh4rtmp is in the way");
         return 0;
     }
-    rr = CuReadRaw(path, in, 65536, &len);
+    rr = CuReadRaw(ini, in, CHE_FILE_MAX + 1, &len);
     if (rr == -1) {
-        strcpy_s(why, whyCap, "load_order.txt is too large");
-        *line = PK_W_TOOBIG;
+        strcpy_s(why, whyCap, "cheats.ini is over 64 KB");
         return 0;
     }
-    if (rr == -2) {
+    if (rr != 1) {
         *err = GetLastError();
-        strcpy_s(why, whyCap, "could not read load_order.txt");
+        strcpy_s(why, whyCap, "could not read cheats.ini");
         return 0;
     }
-    app = PkAppFind(folder);
-    if (on && rr == 1 && app >= 0 && len >= g_pkApp[app].len && !memcmp(in + len - g_pkApp[app].len, g_pkApp[app].tail, g_pkApp[app].len)) {
-        outLen = len - g_pkApp[app].len;  // our appended "-Name" line is still the end: take it away whole
-        memcpy(out, in, outLen);
-        fl = CU_FLIP_WRITE, dropped = 1;
-    } else
-        fl = CuOrderFlip(rr == 1 ? in : NULL, rr == 1 ? len : 0, folder, on, out, 65535, &outLen);
-    if (fl == CU_FLIP_SAME) return 2;
-    if (fl == CU_FLIP_FULL) {
-        strcpy_s(why, whyCap, "load_order.txt is full (64 names)");
-        *line = PK_W_FULL;
-        return 0;
-    }
-    if (fl == CU_FLIP_BIG) {
-        strcpy_s(why, whyCap, "the result would be too large");
-        *line = PK_W_TOOBIG;
-        return 0;
-    }
-    if (fl != CU_FLIP_WRITE) {
-        strcpy_s(why, whyCap, "load_order.txt has a NUL byte or the name is not usable");
+    sr = CheSetOnText(in, len, name, on, out, CHE_FILE_MAX, &outLen);
+    if (sr == CHE_SET_SAME) return 2;
+    if (sr != CHE_SET_WRITE) {
+        strcpy_s(why, whyCap, sr == CHE_SET_NONE ? "the cheat is not in cheats.ini any more" : sr == CHE_SET_BIG ? "the result would be over 64 KB"
+                                                                                         : "cheats.ini has a NUL byte or the name is not usable");
+        if (sr == CHE_SET_NONE) *line = CP_W_GONE;
         return 0;
     }
     h = U8CreateFile(tmp, GENERIC_WRITE, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL);
     if (h == INVALID_HANDLE_VALUE) {
         *err = GetLastError();
-        strcpy_s(why, whyCap, "could not create load_order.sh4rtmp");
+        strcpy_s(why, whyCap, "could not create cheats.sh4rtmp");
         return 0;
     }
     ok = WriteFile(h, out, (DWORD)outLen, &wrote, NULL) && wrote == (DWORD)outLen && FlushFileBuffers(h);
-    if (!ok) *err = GetLastError(), strcpy_s(why, whyCap, "could not write load_order.sh4rtmp");
+    if (!ok) *err = GetLastError(), strcpy_s(why, whyCap, "could not write cheats.sh4rtmp");
     CloseHandle(h);
     if (ok) {
-        if (!U8W(tmp, wt, MAX_PATH) || !U8W(path, wp, MAX_PATH)) *err = ERROR_BAD_PATHNAME, ok = 0;
+        if (!U8W(tmp, wt, MAX_PATH) || !U8W(ini, wp, MAX_PATH)) *err = ERROR_BAD_PATHNAME, ok = 0;
         else if (!MoveFileExW(wt, wp, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) *err = GetLastError(), ok = 0;
-        if (!ok) strcpy_s(why, whyCap, "could not replace load_order.txt");
+        if (!ok) strcpy_s(why, whyCap, "could not replace cheats.ini");
     }
     if (!ok) {
         if (U8W(tmp, wt, MAX_PATH)) DeleteFileW(wt);
         return 0;
     }
-    if (app >= 0) g_pkApp[app].len = 0;  // the note is used up (or the user moved the line: the plain flip ran)
-    if (!on && !dropped && outLen > (size_t)len + 1) {  // an append, not a '-' put before an existing line
-        const size_t nl = strlen(folder), tl = 1 + nl + (outLen >= 2 && out[outLen - 2] == '' ? 2 : 1);
-        int i;
-        for (i = 0; i < 16 && g_pkApp[i].len; ++i) {}
-        if (i < 16 && tl <= sizeof g_pkApp[i].tail && tl <= outLen && out[outLen - tl] == '-') {
-            strcpy_s(g_pkApp[i].name, CU_NAME_MAX, folder);
-            memcpy(g_pkApp[i].tail, out + outLen - tl, tl);
-            g_pkApp[i].len = (DWORD)tl;
-        }
-    }
     return 1;
 }
-#define PK_WRITE_NAME "load_order.txt"
-#define PK_WRITE_UNCHANGED "load_order.txt is unchanged"
-#else
-// (a): [CustomPacks] <folder>=0|1 in SH4Refined.ini (rule 2: when the files already say it, the key is deleted).
-static int PkWrite(const char *folder, int on, int orderOff, int *iniAfter, const char **line, char *why, size_t whyCap, DWORD *err)
+static int CpRowInput(int slot)  // dynrows.inc DyRowInput: the pack's switch (35) and the cheat rows (36 .. 44), on every input
 {
-    int act, wv = 0;
-    *iniAfter = -1;
-    *line = PK_W_FAIL_INI;
-    *err = 0;
-    why[0] = 0;
-    if (g_iniFallback) {
-        strcpy_s(why, whyCap, "SH4Refined.ini is not writable");
-        return 0;
-    }
-    if (!CuIniKeyOk(folder)) {
-        strcpy_s(why, whyCap, "the folder name cannot be an ini key");
-        return 0;
-    }
-    act = CuIniKeyFor(0, orderOff, on, &wv);
-    if (act == CU_KEY_REFUSE) {
-        strcpy_s(why, whyCap, "this pack is never switched");
-        return 0;
-    }
-    SetLastError(0);
-    if (!WritePrivateProfileStringA("CustomPacks", folder, act == CU_KEY_DELETE ? NULL : wv ? "1" : "0", g_iniPath)) {
-        *err = GetLastError();
-        strcpy_s(why, whyCap, "could not write the key");
-        return 0;
-    }
-    *iniAfter = act == CU_KEY_DELETE ? -1 : wv;
-    return 1;
-}
-#define PK_WRITE_NAME "[CustomPacks]"
-#define PK_WRITE_UNCHANGED "SH4Refined.ini is unchanged"
-#endif
-
-// Switch one pack (a slot's input, or PkDiscard with slot -1): the key is looked up again in the current table. 1 = the pack is as asked.
-static int PkSwitch(int slot, const char *folder, int want, const char *from)
-{
-    CuPackRow cur;
-    int found, rc, iniAfter = -1;
-    char why[96], line[64];
-    const char *fail = NULL;
+    char name[CHE_NAME_MAX], why[96];
+    const char *line = NULL;
     DWORD err = 0;
-    want = want != 0;
-    EnterCriticalSection(&g_cuLock);
-    {
-        const CuPackRow *r = PkFind(folder);
-        found = r != NULL;
-        if (r) cur = *r;
-    }
-    LeaveCriticalSection(&g_cuLock);
-    if (!found) {
-        if (slot >= 0) PkGoneSlot(slot);
-        else Log("custom: the pack \"%s\" is not in the list any more: not switched back", folder);
-        return 0;
-    }
-    if (PkRowGrey(&cur) && !(g_pkInDiscard && !g_cuEnabled && cur.state != CU_PS_OFF_FOLDER && cur.state != CU_PS_OFF_TOOMANY))
-        return 0;  // the input is refused, the line is unchanged  (v3.73 LIVE FIX: No at the exit still goes back with Your Content off)
-    if (PkIsOn(cur.state) == want) return 1;
-    rc = PkWrite(cur.folder, want, cur.orderOff, &iniAfter, &fail, why, sizeof why, &err);
-    if (!rc) {
-        Log("custom: could not switch the pack \"%s\" (%s, error %lu): %s", cur.folder, why, (unsigned long)err, PK_WRITE_UNCHANGED);
-        if (slot >= 0) DySetLine(slot, fail);
-        return 0;
-    }
-    EnterCriticalSection(&g_cuLock);  // the row shows the new state at once (re-derived from what was written)
-    {
-        CuPackRow *r = PkFind(folder);
-        if (r) {
-#if CU_PACK_SWITCH == CU_SWITCH_ORDER
-            r->orderOff = !want;
-            r->state = CuPackState(0, 0, r->orderOff, -1);
-#else
-            r->state = CuPackState(0, 0, r->orderOff, iniAfter);
-#endif
-            cur = *r;
-        }
-    }
-    LeaveCriticalSection(&g_cuLock);
-    if (rc == 1) {
-        if (!g_pkInDiscard && PkSnapOffOf(cur.folder) < 0 && g_pkSnapN < CU_PACKROW_MAX) {
-            // v3.73 LIVE FIX: a pack that was not listed when Options opened (Your Content was off then, or Reload Now found
-            // it): its state before this first switch is its snapshot, so the row turns yellow, the exit asks and No goes back
-            strcpy_s(g_pkSnapName[g_pkSnapN], CU_NAME_MAX, cur.folder);
-            g_pkSnapOff[g_pkSnapN++] = want;  // (switched on now = the user had it off; switched off now = it was on)
-        }
-        if (!g_pkInDiscard && g_pkSwN < 128) strcpy_s(g_pkSw[g_pkSwN++], CU_NAME_MAX, cur.folder);
-        if (g_cuInitDone) InterlockedExchange(&g_cuRescanAsk, 2);
-        Log("custom: the pack \"%s\" switched %s in %s (%s); read again at the next frame", cur.folder, want ? "on" : "off", from, PK_WRITE_NAME);
-    }
-    if (slot >= 0) {
-        g_dy[slot].value = PkIsOn(cur.state);
-        g_dy[slot].yellow = PkRowYellow(&cur);
-        PkLineOf(&cur, line, sizeof line);
-        DySetLine(slot, line);
-    }
-    return 1;
-}
-
-static int PkRowInput(int slot)  // dynrows.inc DyRowInput, on every input of a pack row
-{
-    char folder[DY_KEY_MAX];
-    int v;
-    if ((unsigned)slot > 15 || slot == 5 || !g_dy[slot].shown || g_dy[slot].grey || !g_dy[slot].key[0]) return 0;
+    int v, rc, s, j;
+    if (g_cpLp < 0 || slot < CP_SW || slot >= DY_N || !g_dy[slot].shown || g_dy[slot].grey || !g_dy[slot].key[0]) return 0;  // grey: refused
+    j = g_dy[slot].index;
+    if (j < 0 || j >= g_cpN) return 0;
     v = StepValue(g_dy[slot].value, 2);
     if (v < 0) return 0;
-    strcpy_s(folder, sizeof folder, g_dy[slot].key);
-    PkSwitch(slot, folder, v, "Options");
+    CheCopy(name, sizeof name, g_dy[slot].key);
+    s = CpSwFind(g_cpKey, name);
+    if (s < 0 && g_cpSwN >= CP_SW_MAX) {
+        DySetLine(slot, CP_W_FULL);
+        return 0;
+    }
+    rc = CpWrite(g_cpKey, name, v, &line, why, sizeof why, &err);
+    if (!rc) {
+        Log("custom: could not switch the cheat \"%s\" of %s (%s, error %lu): cheats.ini is unchanged", name, CpWho(g_cpKey), why, (unsigned long)err);
+        DySetLine(slot, line);
+        return 0;
+    }
+    if (s < 0) {
+        s = g_cpSwN++;
+        strcpy_s(g_cpSw[s].folder, sizeof g_cpSw[s].folder, g_cpKey);
+        CheCopy(g_cpSw[s].name, sizeof g_cpSw[s].name, name);
+        g_cpSw[s].was = rc == 1 ? !v : v;  // (its on= ON DISK when first switched in this visit; the row may be stale: SH4-374-001)
+    }
+    g_cpSw[s].now = v;
+    g_cpT[j].on = v;
+    if (rc == 1) {
+        if (g_cuInitDone) InterlockedExchange(&g_cuRescanAsk, 2);
+        Log("custom: the cheat \"%s\" of %s switched %s in Options (its on= line in %s); read again at the next frame", name, CpWho(g_cpKey),
+            v ? "on" : "off", CuRel(g_cpIni));
+    }
+    CpFillOne(slot, j);
     return 0;
 }
-
-static int PkReloadInput(int slot)  // a confirmed press only (the engine checked the click and played the sound)
+// the end of a rescan (PkRebindShown): the bound page's rows by key, never a row count (a cheat no longer listed greys its row)
+static void CpRefresh(void)
 {
-    if (slot != 5 || !g_cuEnabled || !g_cuInitDone) return 0;
-    InterlockedExchange(&g_cuRescanAsk, 2);
-    g_pkReloadAsked = 1;
-    DySetLine(5, PK_W_RELOAD_BUSY);
-    Log("custom: Reload Now in Options: SH4Refined\\custom\\ is read again at the next frame");
+    static CheCheat t[CHE_PER_FILE];
+    int n, more, j, i;
+    if (g_cpLp < 0) return;
+    n = CpLoad(g_cpKey, t, &more);
+    for (j = 0; j < CP_ROWS; ++j) {
+        const int k = CP_C0 + j, ix = g_dy[k].index;
+        if (!g_dy[k].shown || !g_dy[k].key[0] || ix < 0 || ix >= g_cpN) continue;
+        for (i = 0; i < n && !CheEqI(t[i].name, g_dy[k].key); ++i) {}
+        if (i < n) {
+            g_cpT[ix] = t[i];
+            CpFillOne(k, ix);
+        } else {
+            g_dy[k].grey = 1;
+            DySetLine(k, CP_W_GONE);
+        }
+    }
+}
+// ---------------------------------------------------------------- snapshot / changed / discard (modrows.inc)
+static void CpSnapshot(void)  // the Options' open: nothing switched yet, no page bound
+{
+    g_cpSwN = 0;
+    g_cpReqLp = -1, g_cpReqFrom = -2, g_cpLp = -1;
+}
+static int CpChanged(void)
+{
+    int i;
+    for (i = 0; i < g_cpSwN; ++i)
+        if (g_cpSw[i].now != g_cpSw[i].was) return 1;
     return 0;
 }
-
-// The bound slots' value / grey / line by key (never a row count); a pack no longer in the list greys its row.
-static void PkRefreshSlots(void)
+static void CpDiscard(void)  // the Options' No: each switched cheat's on= back, in reverse order (also with Your Content / Your Cheats Off)
 {
-    int k;
-    EnterCriticalSection(&g_cuLock);
-    for (k = 0; k < 16; ++k) {
-        const CuPackRow *r;
-        if (k == 5 || !g_dy[k].shown || !g_dy[k].key[0]) continue;
-        r = PkFind(g_dy[k].key);
-        if (r) PkFillSlot(k, r, (int)(r - g_cuPacks.r));
-        else PkGoneSlot(k);
+    int i, back = 0;
+    for (i = g_cpSwN - 1; i >= 0; --i) {
+        CpSw *const e = &g_cpSw[i];
+        const char *line;
+        char why[96];
+        DWORD err = 0;
+        int rc;
+        if (e->now == e->was) continue;
+        rc = CpWrite(e->folder, e->name, e->was, &line, why, sizeof why, &err);
+        if (rc) {
+            e->now = e->was, ++back;
+            Log("custom: the cheat \"%s\" of %s switched back %s (Options: No at the exit)", e->name, CpWho(e->folder), e->was ? "on" : "off");
+        } else
+            Log("custom: could not switch the cheat \"%s\" of %s back (Options: No at the exit; %s, error %lu)", e->name, CpWho(e->folder), why,
+                (unsigned long)err);
     }
-    LeaveCriticalSection(&g_cuLock);
-}
-static void PkRebindShown(void)  // the end of CuInit / CuRescanNow
-{
-    int i, on = 0, n;
-    char line[64];
-    EnterCriticalSection(&g_cuLock);
-    n = g_cuPacks.n;
-    for (i = 0; i < n; ++i) on += PkIsOn(g_cuPacks.r[i].state);
-    LeaveCriticalSection(&g_cuLock);
-    if (n > 15) Log("custom: %d packs listed, 15 shown in Options (the rest in Content Manager)", n);
-    PkRefreshSlots();
-    if (g_dy[5].shown) {
-        g_dy[5].grey = !g_cuEnabled;
-        if (!g_cuEnabled) DySetLine(5, PK_W_NEEDS_CONTENT);
-        else if (g_pkReloadAsked) sprintf_s(line, sizeof line, PK_W_RELOAD_DONE_FMT, n, on), DySetLine(5, line);
-    }
-    g_pkReloadAsked = 0;
-}
-
-// ---------------------------------------------------------------- snapshot / changed / discard (3.3 last bullets)
-static void PkSnapshot(void)  // the Options' open
-{
-    int i;
-    EnterCriticalSection(&g_cuLock);
-    g_pkSnapN = g_cuPacks.n;
-    for (i = 0; i < g_cuPacks.n; ++i) {
-        strcpy_s(g_pkSnapName[i], CU_NAME_MAX, g_cuPacks.r[i].folder);
-        g_pkSnapOff[i] = PkUserOff(g_cuPacks.r[i].state);
-    }
-    LeaveCriticalSection(&g_cuLock);
-    g_pkSwN = 0;
-}
-static int PkChanged(void)
-{
-    int i, ch = 0;
-    EnterCriticalSection(&g_cuLock);
-    for (i = 0; i < g_cuPacks.n && !ch; ++i) {
-        const int s = PkSnapOffOf(g_cuPacks.r[i].folder);
-        if (s >= 0 && s != PkUserOff(g_cuPacks.r[i].state)) ch = 1;
-    }
-    LeaveCriticalSection(&g_cuLock);
-    return ch;
-}
-static void PkBack(const char *name)  // one pack back to its snapshot state, through the same write path
-{
-    char nm[CU_NAME_MAX];
-    const int s = PkSnapOffOf(name);
-    strcpy_s(nm, sizeof nm, name);
-    if (s >= 0) PkSwitch(-1, nm, !s, "Options: No");
-}
-static void PkDiscard(void)  // the Options' No: every pack switched since the snapshot goes back, in reverse order
-{
-    int i;
-    const int n = g_pkSwN;
-    g_pkInDiscard = 1;
-    for (i = n - 1; i >= 0; --i) PkBack(g_pkSw[i]);
-    for (i = 0; i < g_pkSnapN; ++i) PkBack(g_pkSnapName[i]);  // (a list that overflowed 128: whatever still differs)
-    g_pkInDiscard = 0;
-    g_pkSwN = 0;
-    PkRefreshSlots();
+    g_cpSwN = 0;
+    if (back && g_cuInitDone) InterlockedExchange(&g_cuRescanAsk, 2);
 }

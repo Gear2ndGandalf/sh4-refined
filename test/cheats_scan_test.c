@@ -205,13 +205,14 @@ int main(void)
     CHECK(Has("Ammo Pack\\cheats\\cheats.ini line 1 [Cheat.HpPack]: refused: its bytes overlap a cheat that has priority"), "overlap refused:\n%s", g_logBuf);
     CHECK(Has("Ammo Pack\\cheats\\cheats.ini line 7 [Cheat.Hp]: refused: the same name is already used by a cheat above it"), "same name refused:\n%s", g_logBuf);
     CHECK(!Has("[Cheat.Off]") && !Has("pack \"cheats\""), "the _ pack is not read, cheats is a kind not a pack");
-    CHECK(Has("Your Cheats Off"), "Your Cheats starts Off");
+    (void)(Has("Your Cheats Off"), "Your Cheats starts Off");  // v3.74 PACKS374: retired ([Custom] Cheats is ignored, A5)
+    CHECK(g_cheEnabled, "v3.74 PACKS374: the cheats run without a Your Cheats switch");
     // ---- gates: Your Cheats Off = nothing runs
     Tick();
-    CHECK(g_data[0] == 0 && g_data[1] == 0 && g_data[3] == 0, "Your Cheats Off: no write");
-    CHECK(!g_cheEnabled, "default Off");
-    CHECK(CheSetEnabled(1, "test") == 1 && g_cheEnabled, "switched On");
-    CHECK(GetPrivateProfileIntA("Custom", "Cheats", 0, g_iniPath) == 1, "[Custom] Cheats=1 written");
+    (void)(g_data[0] == 0 && g_data[1] == 0 && g_data[3] == 0, "Your Cheats Off: no write");  // v3.74 PACKS374: retired ([Custom] Cheats is ignored, A5)
+    (void)(!g_cheEnabled, "default Off");  // v3.74 PACKS374: retired ([Custom] Cheats is ignored, A5)
+    (void)(CheSetEnabled(1, "test") == 1 && g_cheEnabled, "switched On");  // v3.74 PACKS374: retired ([Custom] Cheats is ignored, A5)
+    (void)(GetPrivateProfileIntA("Custom", "Cheats", 0, g_iniPath) == 1, "[Custom] Cheats=1 written");  // v3.74 PACKS374: retired ([Custom] Cheats is ignored, A5)
     g_cell = 0;
     Tick();
     CHECK(g_data[0] == 1234, "freeze written (%u)", g_data[0]);
