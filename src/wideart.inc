@@ -105,7 +105,22 @@ static void WartReadIni(void)  // MwReadIni
 {
     if (g_iniFallback) g_wartFolderIni[0] = 0;
     else GetPrivateProfileStringA("Window", "WideArtFolder", "", g_wartFolderIni, sizeof g_wartFolderIni, g_iniPath);
-    if (!g_wartFolderIni[0]) strcpy_s(g_wartFolderIni, sizeof g_wartFolderIni, "SH4Refined\\widescreen");
+    if (g_wartFolderIni[0]) {  // REV376 LAY-376-01: the OLD default written out by hand ("SH4Refined\widescreen") whose folder is gone
+        char t[MAX_PATH], full[MAX_PATH];  // (the installer tidied it into data\widescreen) means the default again
+        size_t n;
+        strcpy_s(t, sizeof t, g_wartFolderIni);
+        for (n = strlen(t); n && (t[n - 1] == '\\' || t[n - 1] == '/'); ) t[--n] = 0;
+        for (n = 0; t[n]; n++) if (t[n] == '/') t[n] = '\\';
+        if (!_stricmp(t, "SH4Refined\\widescreen")) {
+            sprintf_s(full, sizeof full, "%s%s", g_dir, t);
+            if (GetFileAttributesA(full) == INVALID_FILE_ATTRIBUTES) g_wartFolderIni[0] = 0;
+        }
+    }
+    if (!g_wartFolderIni[0]) {  // v3.76 L2: the DEFAULT is the first place that is a folder (data\widescreen, then widescreen), else the new one
+        char dflt[MAX_PATH];
+        OwnFindShipDir(OWNP_WIDE, NULL, dflt, sizeof dflt);  // (shipped: <game>\SH4Refined\ in either layout)
+        strcpy_s(g_wartFolderIni, sizeof g_wartFolderIni, OwnRel(dflt, g_dir));  // (relative to the game folder, as the ini's own form)
+    }
     if (g_wartFolderIni[1] == ':' || (g_wartFolderIni[0] == '\\' && g_wartFolderIni[1] == '\\'))
         strcpy_s(g_wartDir, sizeof g_wartDir, g_wartFolderIni);
     else
@@ -777,16 +792,9 @@ static DWORD WINAPI WartDumpThread(LPVOID p)
 // 1 = the folder is there (made at the first dump)
 static int WartDumpDir(void)
 {
-    char d[MAX_PATH];
     if (g_wartDumpDirOk) return g_wartDumpDirOk > 0;
-    sprintf_s(d, sizeof d, "%sSH4Refined", g_dir);  // g_dir ends with a backslash
-    CreateDirectoryA(d, NULL);
-    sprintf_s(g_wartDumpDir, sizeof g_wartDumpDir, "%sSH4Refined\\widescreen_dump", g_dir);
-    CreateDirectoryA(g_wartDumpDir, NULL);
-    {
-        const DWORD at = GetFileAttributesA(g_wartDumpDir);
-        g_wartDumpDirOk = at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY) ? 1 : -1;
-    }
+    // v3.76 L2: SH4Refined\logs\widescreen_dump\ (made with logs\), or the old SH4Refined\widescreen_dump\ when only that one exists
+    g_wartDumpDirOk = OwnWriteDir(OWNP_WIDE_DUMP, g_wartDumpDir, sizeof g_wartDumpDir) ? 1 : -1;
     if (g_wartDumpDirOk > 0) InitializeCriticalSection(&g_wartDumpCs), InitializeCriticalSection(&g_wartKeyCs);
     Log("wide art: dump: %s %s", g_wartDumpDir, g_wartDumpDirOk > 0 ? "(each picture without Wide Art once, with dump.tsv)" : "could not be made: no dump");
     return g_wartDumpDirOk > 0;

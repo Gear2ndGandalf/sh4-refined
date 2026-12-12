@@ -1,48 +1,68 @@
-SH4 Refined v3.75.0 - for Silent Hill 4: The Room, GOG version (v7)
+SH4 Refined v3.76.0 - for Silent Hill 4: The Room, GOG version (v7)
 =======================================================================
 
 INSTALL (5 steps)
 1. Close the game.
-2. Unpack this whole zip anywhere (for example your Downloads folder). Keep the folders together.
-3. Double-click Install-SH4Refined.cmd. It finds the game, checks every file, backs up anything it replaces
-   (to SH4Refined\original\ in the game folder) and copies SH4 Refined in. Two options, typed in a command prompt:
-   - Install-SH4Refined.cmd -WhatIf       shows what it would do and changes nothing.
-   - Install-SH4Refined.cmd -NoRenderer   installs without the optional dgVoodoo2 renderer.
+2. Unpack this whole zip anywhere (for example your Downloads folder). Keep "files" beside the installer.
+3. Double-click Install SH4 Refined.cmd. It finds the game, checks every file, backs up anything it replaces
+   (to SH4Refined\data\install\original\ in the game folder) and copies SH4 Refined in. Two options, typed in a
+   command prompt:
+   - Install SH4 Refined.cmd -WhatIf       shows what it would do and changes nothing.
+   - Install SH4 Refined.cmd -NoRenderer   installs without the optional dgVoodoo2 renderer.
 4. Read what it prints at the end (any warning, and where your settings and log are), then press a key.
 5. Start the game. The Options are on six pages (Display, Controls, Interface, Sound, Effects, Gameplay).
 
-To update later: unpack the new zip and run its Install-SH4Refined.cmd. Your settings, logs and saves stay.
+To update later: run SH4Refined\Tools\Update SH4 Refined.cmd in the game folder (it asks GitHub for the newest
+release, checks the download and runs its installer), or unpack the new zip and run its Install SH4 Refined.cmd.
+Your settings, logs and saves stay.
+Coming from v3.75 or older: SH4 Refined's folder is tidied into six items (your settings, the Content Manager
+shortcut, custom\, Tools\, data\, logs\). Nothing of yours is deleted or replaced; what moved is listed in
+SH4Refined\data\install\layout.txt.
 If you have a newer SH4 Texture Studio or Content Manager installed than this package carries, the installer keeps yours;
 add -ReplaceTools to force this package's version (your data is never touched either way).
 
-By hand instead: copy everything inside "Game folder files" into the Silent Hill 4 folder (the one with
-SILENT HILL 4.exe). For the renderer, also copy d3d9.dll from "Optional - Renderer (dgVoodoo2)". Copy its
+By hand instead: copy everything inside files\"Game folder files" into the Silent Hill 4 folder (the one with
+SILENT HILL 4.exe). For the renderer, also copy d3d9.dll from files\"Optional - Renderer (dgVoodoo2)". Copy its
 dgVoodoo.conf only if the game folder has none: if there is one already, keep yours (do not overwrite it; it holds
 your renderer choice). The renderer works with either.
 
-To remove SH4 Refined: Install-SH4Refined.cmd -Uninstall (your saves are never touched; it puts back any file it
-replaced, such as another mod's winmm.dll or d3d9.dll). Removing it by hand instead: delete winmm.dll, copy back
-what SH4Refined\original\ holds (the files the installer replaced), and only then delete the SH4Refined folder.
+To remove SH4 Refined: run SH4Refined\Tools\Uninstall SH4 Refined.cmd in the game folder (your saves are never
+touched; it puts back any file it replaced, such as another mod's winmm.dll or d3d9.dll). Removing it by hand
+instead: delete winmm.dll, copy back what SH4Refined\data\install\original\ holds (the files the installer
+replaced), and only then delete the SH4Refined folder.
 
 WHERE YOUR FILES ARE NOW
-- Settings: SH4Refined\SH4Refined.ini     Log: SH4Refined\SH4Refined.log (older logs in SH4Refined\logs\)
+- Settings: SH4Refined\SH4Refined.ini     Log: SH4Refined\logs\SH4Refined.log (older logs beside it)
 - Coming from v3.65 or older: the first start copies your old SH4Refined.ini from the game folder into
   SH4Refined\ once. The old file is kept but no longer read: edit the one in SH4Refined\.
-- Your F7 preview pictures move to SH4Refined\preview\. Your saves stay in save\.
+- Your F7 preview pictures move to SH4Refined\custom\preview\. Your saves stay in save\.
+- The tools are in SH4Refined\Tools\ (SH4 Content Manager, SH4 Texture Studio); the shortcut
+  "SH4 Content Manager" in SH4Refined\ opens the first.
 
 YOUR OWN CONTENT
 Put your own pictures, textures, fonts and packs in SH4Refined\custom\ (the installer makes that folder). They
 always win over SH4 Refined's own files. Updates never touch that folder, and -Uninstall sends what is in it to
-the Recycle Bin only if you answer yes. The step-by-step how-to is in SH4Refined\custom_example\README.txt.
+the Recycle Bin only if you answer yes. The step-by-step how-to is in SH4Refined\data\custom_example\README.txt.
 
 TROUBLESHOOTING
-- "needs administrator rights": the game folder is write-protected (for example under Program Files). Run the
-  .cmd from an administrator command prompt, or copy the files by hand. The installer never elevates itself.
+- "needs administrator rights": the game folder is write-protected (for example under Program Files). The
+  installer asks whether to start again as administrator; answer yes, or copy the files by hand.
 - "SILENT HILL 4.exe has md5 ...": SH4 Refined works only with the GOG version (v7) of the game.
-- Something looks wrong in game: send SH4Refined\SH4Refined.log with your report. Playable Eileen needs v1.26.1
+- Something looks wrong in game: send SH4Refined\logs\SH4Refined.log with your report. Playable Eileen needs v1.26.1
   or later.
 
-winmm.dll md5: E4CFE9E67E7EAA9510FACB6960573A68
+IS THIS FILE SAFE?
+winmm.dll is a file that Windows' own sound system also has. The game looks for a file of that name in its own folder
+first and loads it, so a mod can sit there: SH4 Refined's winmm.dll passes every Windows sound call on to the real
+one and adds the mod on top. Some antivirus programs warn about any such "stand-in" dll, because malware uses the same
+trick, and an unsigned mod file can look the same to them. To check your download: the SHA-256 of the zip is on the
+release page and in SHA256SUMS.txt. Compute yours with one PowerShell line and compare:
+    Get-FileHash <path to the zip> -Algorithm SHA256
+The same hash means your copy is identical to the published one. It cannot prove who published it: nothing can
+prove where a file came from without a signature. The source and the other versions are on the releases page:
+https://github.com/Gear2ndGandalf/sh4-refined/releases
+
+winmm.dll md5: 0DE93C6B44AB1FB1B3C5EAA1406BCA22
 Full instructions: Docs\INSTALL.md. Changes: Docs\CHANGELOG.md. Credits and licenses: Docs\CREDITS.md,
 Docs\THIRD-PARTY-NOTICES.txt.
 

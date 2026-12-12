@@ -381,7 +381,7 @@ static void HsScanDone(void)
         sprintf_s(g_hsReportPath, sizeof g_hsReportPath, "%s\\custom_report.txt", logs);
         strcpy_s(g_hsGame, sizeof g_hsGame, g_dir);
         while (g_hsGame[0] && g_hsGame[strlen(g_hsGame) - 1] == '\\') g_hsGame[strlen(g_hsGame) - 1] = 0;
-        sprintf_s(g_hsLog, sizeof g_hsLog, "%s" SH4R_LOG, g_own);
+        if (!g_hsLog[0]) sprintf_s(g_hsLog, sizeof g_hsLog, "%s" SH4R_LOG, g_own);  // v3.76 L1: Init sets it to the file it opened (logs\SH4Refined.log, else the old places)
         g_hsKinds[0] = 0;
         for (k = 0; k < CU_KINDS; ++k) {
             if (k) strcat_s(g_hsKinds, sizeof g_hsKinds, ",");

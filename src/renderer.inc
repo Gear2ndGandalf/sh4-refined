@@ -36,14 +36,35 @@ static void RdPath(const char *dir, const char *rel, char *out, size_t n)
 // v3.66 PK366: the variants' folder: the package's SH4Refined\dgVoodoo\ when it holds a manifest.csv, else v3.39 .. v3.65's
 // dgVoodoo_variants\ (an older package). Chosen by every RdLoad (RdApply always follows one). dgVoodoo.conf, .conf.new and
 // d3d9.dll stay in the game folder (dgVoodoo2 reads them there).
-#define RD_VAR_NEW "SH4Refined\\dgVoodoo"
+// v3.76 L2: three places now (the path table's OWNP_DGV: SH4Refined\data\dgVoodoo, SH4Refined\dgVoodoo, dgVoodoo_variants), chosen
+// as before by where manifest.csv is (new first); none = the last, dgVoodoo_variants, as before. g_rdVar is the chosen place
+// relative to the game folder.
+#include "ownpath_sim.h"
+#define RD_VAR_NEW "SH4Refined\\dgVoodoo"  // (v3.66 .. v3.75's folder; tests name the places they build)
 #define RD_VAR_OLD "dgVoodoo_variants"
-static const char *g_rdVar = RD_VAR_OLD;
-static void RdVarChoose(const char *dir)
+#define RD_VAR_L2 "SH4Refined\\data\\dgVoodoo"
+static char g_rdVarBuf[64] = RD_VAR_OLD;
+static const char *g_rdVar = g_rdVarBuf;
+static const char *g_rdVarDir;  // the game folder RdVarChoose is asking about (for rdHasFile)
+static int RdHasFile(const char *rel)
 {
     char path[MAX_PATH];
-    RdPath(dir, RD_VAR_NEW "\\manifest.csv", path, sizeof path);
-    g_rdVar = GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES ? RD_VAR_NEW : RD_VAR_OLD;
+    RdPath(g_rdVarDir, rel, path, sizeof path);
+    return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
+}
+static void RdVarChoose(const char *dir)
+{
+    char m[80];
+    int k;
+    g_rdVarDir = dir;
+    k = OwnPathPickRel(OWNP_DGV, "manifest.csv", "SH4Refined\\", g_rdVarBuf, sizeof g_rdVarBuf, RdHasFile);
+    if (k < 0) strcpy_s(g_rdVarBuf, sizeof g_rdVarBuf, RD_VAR_OLD);
+#ifdef OWN_HAVE_OLDSEEN
+    _snprintf_s(m, sizeof m, _TRUNCATE, "%s\\manifest.csv", g_rdVarBuf);
+    if (k >= 1 && RdHasFile(m)) OwnNoteOld(OWNP_DGV);  // (found at an old place)
+#else
+    (void)m;
+#endif
 }
 // The whole file into buf (cap bytes): 1 read, 0 missing / unreadable, -1 larger than cap
 static int RdReadAll(const char *path, BYTE *buf, DWORD cap, DWORD *len)

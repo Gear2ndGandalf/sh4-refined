@@ -100,6 +100,7 @@ static void LrListDir(const char *logs, LrList *l)
     if (h == INVALID_HANDLE_VALUE) return;
     do {
         if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+        if (!_stricmp(fd.cFileName, "SH4Refined.log") || !_stricmp(fd.cFileName, "SH4Refined.prev.log")) continue;  // v3.76 L1: the live log and its .prev live here now (not "foreign")
         if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || !LrParseName(fd.cFileName, NULL)) { ++l->foreign; continue; }
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_READONLY) { ++l->pinned; continue; }
         // v3.40 REV340 (LG340-002): its first line must be an SH4 Refined log's, else it is not ours (never deleted)
@@ -197,7 +198,11 @@ static void LogRotate(const char *dir, int keep, char *note, size_t noteSize, ch
         return;
     }
     LrListDir(logs, &g_lrList);
-    r = LrArchive(dir, logs, SH4R_PREV, note, noteSize, anom, anomSize);
+    r = LrArchive(logs, logs, SH4R_PREV, note, noteSize, anom, anomSize);  // v3.76 L1: layout 2's place first (logs\SH4Refined.prev.log / .log)
+    g_lrCopied += r > 0; g_lrFailed += r < 0;
+    r = LrArchive(logs, logs, SH4R_LOG, note, noteSize, anom, anomSize);
+    g_lrCopied += r > 0; g_lrFailed += r < 0;
+    r = LrArchive(dir, logs, SH4R_PREV, note, noteSize, anom, anomSize);  // the old place (<own>\; v3.75 and older)
     g_lrCopied += r > 0; g_lrFailed += r < 0;
     r = LrArchive(dir, logs, SH4R_LOG, note, noteSize, anom, anomSize);
     g_lrCopied += r > 0; g_lrFailed += r < 0;

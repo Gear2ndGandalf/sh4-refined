@@ -7,7 +7,7 @@
 // The lists: the writable root <dll folder>SH4Refined\presets\ (root 0), then, only while Your Content is On, custom\presets\
 // (root 1) and each placed pack's <pack>\presets\ (root = layer + 1, layer 1.. = g_cuLayer index). A slot is bound to the key
 // "<root>|<stem>"; every input lists the folders again and looks the key up (a preset renamed meanwhile: "gone").
-// Files: SH4Refined\presets_undo.ini (outside presets\, never listed) is written by temp + replace before the first ini key
+// Files: SH4Refined\data\presets_undo.ini (v3.76: was SH4Refined\presets_undo.ini, still read when only it exists; outside presets\, never listed) is written by temp + replace before the first ini key
 // of a load; a saved preset is written by temp + rename WITHOUT replace. Never through a link (reparse point) or a folder.
 // The engine (dynrows.inc DyRowInput) has already checked the click and played the confirm sound for the three inputs.
 #include "preset_sim.h"
@@ -22,9 +22,38 @@ static char g_psCurV[PK_N][256];
 // ---------------------------------------------------------------- paths
 static const char *PsBase(void) { return g_dirU[0] ? g_dirU : g_dir; }  // ends with a backslash
 static int PsOwnDir(char *out, size_t cap) { return _snprintf_s(out, cap, _TRUNCATE, "%s" OWN_DIR, PsBase()) > 0; }
+// v3.76 L3 (path table OWNP_PRESETS_UNDO): place k of the undo record (0 = data\presets_undo.ini, 1 = the v3.75 place
+// SH4Refined\presets_undo.ini) in this site's own string kind (PsBase: UTF-8). tmp = the temp file BESIDE that place.
+static int PsUndoPlace(char *out, size_t cap, int tmp, int k)
+{
+    const char *rel = kOwnItems[OWNP_PRESETS_UNDO].place[k].rel;
+    char *sl;
+    if (!rel || _snprintf_s(out, cap, _TRUNCATE, "%s" OWN_DIR "\\%s", PsBase(), rel) <= 0) return 0;
+    if (!tmp) return 1;
+    sl = strrchr(out, '\\');
+    return sl && _snprintf_s(sl + 1, cap - (size_t)(sl + 1 - out), _TRUNCATE, "%s", PS_UNDO_TMP) > 0;
+}
+// The READ path: the new place, else the old one when only it has the file (v3.75 -> v3.76 before the start-up move did it, or a
+// move that was refused). Writes always go to place 0 (PsUndoPlace(.., 0, 0)); tmp = its temp.
 static int PsUndoPath(char *out, size_t cap, int tmp)
 {
-    return _snprintf_s(out, cap, _TRUNCATE, "%s" OWN_DIR "\\%s", PsBase(), tmp ? PS_UNDO_TMP : PS_UNDO_NAME) > 0;
+    char o[MAX_PATH];
+    if (tmp) return PsUndoPlace(out, cap, 1, 0);
+    if (!PsUndoPlace(out, cap, 0, 0)) return 0;
+    if (U8GetAttr(out) == INVALID_FILE_ATTRIBUTES && PsUndoPlace(o, sizeof o, 0, 1) && U8GetAttr(o) != INVALID_FILE_ATTRIBUTES) {
+        strcpy_s(out, cap, o);
+        OwnNoteOld(OWNP_PRESETS_UNDO);
+    }
+    return 1;
+}
+// The old copy after the new place was written or deleted: it is stale (the new record replaces it) and would be read again
+// once the new one is deleted. The mod's own record file, as OwnMutedOldDrop does for the marker.
+static void PsUndoOldDrop(void)
+{
+    char o[MAX_PATH];
+    WCHAR w[MAX_PATH];
+    if (PsUndoPlace(o, sizeof o, 0, 1) && U8GetAttr(o) != INVALID_FILE_ATTRIBUTES && U8W(o, w, MAX_PATH) && !DeleteFileW(w))
+        Log("presets: could not delete the old %s (error %lu)", CuRel(o), (unsigned long)GetLastError());
 }
 
 // ---------------------------------------------------------------- file writing (section 5)
@@ -89,6 +118,14 @@ static int PsEnsureDir(const char *dir)
         return 0;
     }
     return 1;
+}
+// v3.76 L3: the folder that holds file path (data\ for the undo record) exists (made when missing, never through a link)
+static int PsEnsureParent(const char *path)
+{
+    char d[MAX_PATH], *sl;
+    if (strcpy_s(d, sizeof d, path) || !(sl = strrchr(d, '\\'))) return 0;
+    *sl = 0;
+    return PsEnsureDir(d);
 }
 
 // ---------------------------------------------------------------- 4.4: what a preset load / undo calls
@@ -162,6 +199,7 @@ static int PsUndoApply(const char *pack, const char *why)  // 1 = every value ba
         return 0;
     }
     if (U8W(p, w, MAX_PATH) && !DeleteFileW(w)) Log("presets: could not delete %s (error %lu)", CuRel(p), (unsigned long)GetLastError());
+    else PsUndoOldDrop();  // v3.76 L3: (the old copy would be read again now that the new one is gone)
     Log("presets: the settings of the pack \"%s\" put back (%s): %d back, %d at the next start%s%s", pack, why, nLive, nNext,
         waits[0] ? "; waiting for a restart:" : "", waits);
     return 1;
@@ -187,11 +225,14 @@ static void PsPackApply(const char *folder, const char *md5, const char *why)  /
     }
     _snprintf_s(stem, sizeof stem, _TRUNCATE, "%s\r\nPack=%s\r\nMd5=%s", folder, folder, md5);  // the record lines (PkUndoRecord)
     ul = PsUndoText(&g_psPf, cur, stem, g_psUndoBuf, sizeof g_psUndoBuf);
-    if (ul < 0 || !PsOwnDir(undoP, sizeof undoP) || !PsEnsureDir(undoP) || !PsUndoPath(undoP, sizeof undoP, 0) ||
-        !PsUndoPath(undoT, sizeof undoT, 1) || PsWriteFile(undoP, undoT, g_psUndoBuf, (DWORD)ul, 1) != 1) {
+    // v3.76 L3: the record is written at its NEW place data\ (made here, never through a link), its temp beside it
+    if (ul < 0 || !PsOwnDir(undoP, sizeof undoP) || !PsEnsureDir(undoP) || !PsUndoPlace(undoP, sizeof undoP, 0, 0) ||
+        !PsUndoPlace(undoT, sizeof undoT, 1, 0) || !PsEnsureParent(undoP) ||
+        PsWriteFile(undoP, undoT, g_psUndoBuf, (DWORD)ul, 1) != 1) {
         Log("presets: the settings of the pack \"%s\" not applied: the undo file could not be written%s", folder, ul < 0 ? " (a value could not be kept)" : "");
         return;
     }
+    PsUndoOldDrop();
     for (i = 0; i < g_psPf.n; ++i) {
         const PkKey *k = &kPkKeys[g_psPf.e[i].pk];
         if (!WritePrivateProfileStringA(k->sect, k->key, g_psPf.e[i].value, g_iniPath)) {

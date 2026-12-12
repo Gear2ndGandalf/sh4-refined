@@ -1725,7 +1725,7 @@ static int SdKeepCompact(void)  // the entries done (used) dropped; how many
 // start); it is written before each mute and removed when nothing is named. Windows keeps a session's mute across starts: the
 // next start unmutes exactly the sessions named there that are still muted. A file of its own, not an ini key (the ini is not
 // rewritten at every Alt+Tab, never from this thread).
-static void SdMarkerPath(char *out, size_t n) { OwnMutedPath(out, n); }  // v3.66 PK366: SH4Refined\ (ownfolder.inc; was the game folder)
+static void SdMarkerPath(char *out, size_t n) { OwnMutedPath(out, n); }  // v3.66 PK366: SH4Refined\ (ownfolder.inc; was the game folder)  // v3.76 L1: the WRITE place (data\SH4Refined.muted); SdMarkerRead reads where it is (OwnMutedReadPath)
 // v3.58 SD358-002 (Codex): every write is checked whole (sound_sim.h SndMarkWriteOk); 1 = all of it went out
 static int SdWriteAll(HANDLE f, const void *p, DWORD n)
 {
@@ -1765,7 +1765,7 @@ static int SdMarkerWriteNow(void)
     for (k = 0; k < g_sdMutedN; ++k) n += SndMarkKeep((int)g_sdHeld[k].touched);
     SdMarkerPath(path, sizeof path);
     if (!n && !g_sdKeepN) {
-        if (DeleteFileA(path) || GetLastError() == ERROR_FILE_NOT_FOUND) return 1;
+        if (DeleteFileA(path) || GetLastError() == ERROR_FILE_NOT_FOUND) { OwnMutedOldDrop(); return 1; }  // v3.76 L1: the old copies it replaces go too
         if (LogQuota(&s_q, 3)) Log("sound: background: %s could not be deleted (error %lu)", path, GetLastError());
         return 0;
     }
@@ -1787,7 +1787,7 @@ static int SdMarkerWriteNow(void)
     } else {
         err = GetLastError();
     }
-    if (SndMarkCommit(opened, ok, flushed, closed, replaced)) return 1;
+    if (SndMarkCommit(opened, ok, flushed, closed, replaced)) { OwnMutedOldDrop(); return 1; }  // v3.76 L1: the new marker names everything still to do: no stale old one
     if (opened) DeleteFileA(tmp);  // the old SH4Refined.muted is untouched
     if (LogQuota(&s_q, 3))
         Log("sound: background: SH4Refined.muted could not be written (%s failed, error %lu): the old one is kept; a sound session it "
@@ -1810,7 +1810,7 @@ static int SdMarkerRead(SdMark *m, int max, int *dropped)
     int n = 0;
     const unsigned long now = SdNow();
     *dropped = 0;
-    SdMarkerPath(path, sizeof path);
+    OwnMutedReadPath(path, sizeof path);  // v3.76 L1: data\, then SH4Refined\, then the game folder's (where it is); the next write goes to data\ (new place)
     f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (f == INVALID_HANDLE_VALUE) return -1;
     size = GetFileSize(f, NULL);

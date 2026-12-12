@@ -25,7 +25,7 @@ Thank you to the players who tested SH4 Refined and sent their reports: **Perfec
   button glyphs in Button Config (`src\glyphs_data.h`, made by `tools\gen_glyphs.py`).
 - **The EB Garamond Project Authors**, **the Cormorant Project Authors** and **the Crimson Text Project Authors**, the
   three menu fonts (SIL Open Font License 1.1), taken from the [Google Fonts](https://github.com/google/fonts)
-  repository (`third_party\fonts\`, sheets in `packaging\game\SH4Refined\fonts\`).
+  repository (`third_party\fonts\`, sheets in `packaging\game\SH4Refined\data\fonts\`).
 
 ## Code and ideas this mod builds on
 

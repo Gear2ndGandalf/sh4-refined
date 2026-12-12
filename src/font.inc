@@ -124,8 +124,8 @@ static int FnLoadSheet(const char *stem, unsigned char **file, FnSheet *sheet)
     }
     if (found) Log("font: [Textures] MenuFont %s: no usable %s.sh4font (above): the stock font", g_fnIni, stem);  // v3.68 B CU368
     else
-        Log("font: [Textures] MenuFont %s: %s.sh4font is in none of SH4Refined\\custom\\ (your own content), SH4Refined\\fonts\\ "
-            "and fonts\\: the stock font", g_fnIni, stem);  // v3.68 B CU368: + custom (v3.66 PK366: both folders)
+        Log("font: [Textures] MenuFont %s: %s.sh4font is in none of SH4Refined\\custom\\ (your own content), SH4Refined\\data\\fonts\\, "
+            "SH4Refined\\fonts\\ and fonts\\: the stock font"  /* v3.76 L2: + data\\fonts */, g_fnIni, stem);  // v3.68 B CU368: + custom (v3.66 PK366: both folders)
     return 0;
 }
 

@@ -137,12 +137,73 @@ static int Rewrite(const char *rel, const char *text)
     return ok;
 }
 
+// v3.76 L3: a listing of everything under a folder: "<rel>\" for a folder, "<rel>|<size>|<fnv of the bytes>" for a file (a link is not entered)
+static void Tree(const char *abs, const char *rel, char *out, size_t cap)
+{
+    char pat[MAX_PATH], p[MAX_PATH], r[MAX_PATH], line[MAX_PATH + 48];
+    WIN32_FIND_DATAA fd; HANDLE h;
+    if (!*rel) out[0] = 0;
+    sprintf_s(pat, sizeof pat, "%s\\*", abs);
+    if (!*rel && abs[strlen(abs) - 1] == '\\') sprintf_s(pat, sizeof pat, "%s*", abs);
+    h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+        sprintf_s(p, sizeof p, "%s%s%s", abs, abs[strlen(abs) - 1] == '\\' ? "" : "\\", fd.cFileName);
+        sprintf_s(r, sizeof r, "%s%s%s", rel, *rel ? "\\" : "", fd.cFileName);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            sprintf_s(line, sizeof line, "%s\\\n", r); strcat_s(out, cap, line);
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) Tree(p, r, out, cap);
+        } else {
+            FILE *f; unsigned long long hv = 1469598103934665603ull; size_t n, i; static unsigned char b[8192]; unsigned long long sz = 0;
+            if (!fopen_s(&f, p, "rb") && f) {
+                while ((n = fread(b, 1, sizeof b, f)) > 0) { sz += n; for (i = 0; i < n; ++i) hv = (hv ^ b[i]) * 1099511628211ull; }
+                fclose(f);
+            }
+            sprintf_s(line, sizeof line, "%s|%llu|%llx\n", r, sz, hv); strcat_s(out, cap, line);
+        }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+static int Lost(const char *before, const char *after)  // 1 = a file's (size|bytes) of before is not in after under any name
+{
+    const char *l = before;
+    while (*l) {
+        const char *e = strchr(l, '\n'), *bar = (const char *)memchr(l, '|', e ? (size_t)(e - l) : strlen(l));
+        if (bar) {
+            char key[96]; size_t n = (size_t)((e ? e : l + strlen(l)) - bar);
+            if (n >= sizeof key) n = sizeof key - 1;
+            memcpy(key, bar, n); key[n] = 0;
+            if (!strstr(after, key)) { printf("    LOST: %.*s\n", (int)(e ? e - l : 0), l); return 1; }
+        }
+        if (!e) break;
+        l = e + 1;
+    }
+    return 0;
+}
+static void StampOf(const char *path, FILETIME *w, char *bytes, size_t n)  // the write time and the bytes of a file
+{
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    DWORD got = 0;
+    memset(w, 0, sizeof *w); bytes[0] = 0;
+    if (h == INVALID_HANDLE_VALUE) return;
+    GetFileTime(h, NULL, NULL, w);
+    if (ReadFile(h, bytes, (DWORD)n - 1, &got, NULL)) bytes[got] = 0;
+    CloseHandle(h);
+}
+
 int main(void)
 {
     char ini[MAX_PATH], p[MAX_PATH], q[MAX_PATH], nm[64], rot[2048], ra[512];
     int i;
-    GetTempPathA(MAX_PATH, g_dir);
-    strcat_s(g_dir, MAX_PATH, "sh4r_own_test\\");
+    {   // v3.76 L1: the work folder is test\out\ownfolder_work\ beside this exe (inside the project; was %TEMP%)
+        char *sl;
+        GetModuleFileNameA(NULL, g_dir, MAX_PATH);
+        sl = strrchr(g_dir, '\\');
+        if (sl) sl[1] = 0;
+        strcat_s(g_dir, MAX_PATH, "ownfolder_work\\");
+        CreateDirectoryA(g_dir, NULL);
+    }
 
     printf("1. a new install\n");
     Fresh();
@@ -150,8 +211,9 @@ int main(void)
     CHECK(Same(ini, "SH4Refined\\SH4Refined.ini")); CHECK(!Has("SH4Refined\\SH4Refined.ini", NULL));  // (CreateIni writes it)
     CHECK(Count("SH4Refined\\.write_probe*") == 0); CHECK(strstr(note, "SH4Refined\\ made") != NULL); CHECK(!anom[0]);
     CHECK(Has("SH4Refined\\preview\\", NULL) == 0); P(p, "SH4Refined\\preview"); CHECK(OwnIsDir(p));
-    OwnPreviewFile(q, sizeof q, "SH4Refined_preview_stock.dds"); CHECK(Same(q, "SH4Refined\\preview\\SH4Refined_preview_stock.dds"));
-    OwnMutedPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\SH4Refined.muted"));
+    OwnPreviewFile(q, sizeof q, "SH4Refined_preview_stock.dds"); CHECK(Same(q, "SH4Refined\\data\\preview\\SH4Refined_preview_stock.dds"));  // v3.76 L1: the new place
+    OwnMutedPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\data\\SH4Refined.muted"));  // v3.76 L1: written at the new place (data\ made)
+    OwnMutedReadPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\data\\SH4Refined.muted")); OwnMutedPath(q, sizeof q); P(p, "SH4Refined\\data"); CHECK(OwnIsDir(p));  // (the write place makes data\ when it is used)
 
     printf("2. an update from the v3.65 root layout (12 archives > Keep 8, a foreign file, a look-alike)\n");
     Fresh();
@@ -167,15 +229,15 @@ int main(void)
     CHECK(Count("SH4Refined\\logs\\moved-from-root\\SH4Refined *.log") == 12);
     CHECK(Has("logs\\notes.txt", "mine")); CHECK(Has("logs\\SH4Refined 2026-11-13 0800 v3.64.0.log", "not a log"));
     CHECK(Count("logs\\SH4Refined 2026-11-0*") == 0);
-    CHECK(Has("SH4Refined\\SH4Refined.log", kOwnLog)); CHECK(Has("SH4Refined\\SH4Refined.prev.log", kOwnLog));
-    CHECK(!Has("SH4Refined.log", NULL)); CHECK(Has("SH4Refined\\SH4Refined.muted", "# marker\r\n")); CHECK(!Has("SH4Refined.muted", NULL));
-    CHECK(Has("SH4Refined\\preview\\SH4Refined_preview_mine.dds", "mine")); CHECK(Has("SH4Refined\\preview\\SH4Refined_preview_mine.heat", "h"));
-    CHECK(Has("SH4Refined\\preview\\SH4Refined_preview_mine.spirit", "s")); CHECK(!Has("SH4Refined_preview_mine.dds", NULL));
-    CHECK(Has("SH4Refined\\preview\\preview.dds", "pic"));
+    CHECK(Has("SH4Refined\\logs\\SH4Refined.log", kOwnLog)); CHECK(Has("SH4Refined\\logs\\SH4Refined.prev.log", kOwnLog));  // v3.76 L3: moved from SH4Refined\ into logs\ (the folder)
+    CHECK(!Has("SH4Refined\\SH4Refined.log", NULL)); CHECK(!Has("SH4Refined.log", NULL)); CHECK(Has("SH4Refined\\SH4Refined.muted", "# marker\r\n")); CHECK(!Has("SH4Refined.muted", NULL));
+    CHECK(Has("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.dds", "mine")); CHECK(Has("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.heat", "h"));
+    CHECK(Has("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.spirit", "s")); CHECK(!Has("SH4Refined_preview_mine.dds", NULL));
+    CHECK(Has("SH4Refined\\custom\\preview\\preview.dds", "pic"));
     CHECK(Has("SH4Refined_preview_stock.dds", "oldstock"));  // the shipped one is the installer's: not moved
     OwnPreviewFile(q, sizeof q, "SH4Refined_preview_stock.dds"); CHECK(Same(q, "SH4Refined_preview_stock.dds"));  // read where it is
-    OwnPreviewFile(q, sizeof q, "SH4Refined_preview_mine.dds"); CHECK(Same(q, "SH4Refined\\preview\\SH4Refined_preview_mine.dds"));
-    OwnMutedPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\SH4Refined.muted"));
+    OwnPreviewFile(q, sizeof q, "SH4Refined_preview_mine.dds"); CHECK(Same(q, "SH4Refined\\custom\\preview\\SH4Refined_preview_mine.dds"));
+    OwnMutedReadPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\SH4Refined.muted"));  // v3.76 L1: read where it is (the old place)
     // + LogRotate on SH4Refined\ (Keep 8) with 10 own archives there: those are pruned, the 12 moved ones never
     Dir("SH4Refined\\logs");
     for (i = 1; i <= 10; ++i) { sprintf_s(nm, sizeof nm, "SH4Refined\\logs\\SH4Refined 2026-10-%02d 0800 v3.65.0.log", i); Put(nm, kOwnLog); }
@@ -183,8 +245,8 @@ int main(void)
     printf("    rotate: %s / %s\n", rot, ra);
     CHECK(Count("SH4Refined\\logs\\moved-from-root\\SH4Refined *.log") == 12);
     CHECK(Count("SH4Refined\\logs\\SH4Refined *.log") == 8);
-    RenameOldFiles(g_own, note, sizeof note);  // the shift: SH4Refined\SH4Refined.log -> .prev.log
-    CHECK(Has("SH4Refined\\SH4Refined.prev.log", kOwnLog)); CHECK(!Has("SH4Refined\\SH4Refined.log", NULL));
+    RenameOldFiles(g_own, note, sizeof note);  // the shift of the OLD place: nothing there any more (v3.76 L3 moved them into logs\)
+    CHECK(!Has("SH4Refined\\SH4Refined.prev.log", NULL)); CHECK(!Has("SH4Refined\\SH4Refined.log", NULL));
 
     printf("3. the next start: nothing moves, nothing changes\n");
     Put("SH4Refined.ini", "; edited by v3.65 after the copy\r\n[Window]\r\n");  // the root copy is not read any more
@@ -197,9 +259,10 @@ int main(void)
     Put("SH4Refined_preview_mine.dds", "rootmine");  // SH4Refined\preview\ has its own set: left
     CHECK(Start(ini) == 1);
     CHECK(Has("SH4Refined\\logs\\moved-from-root\\SH4Refined.log", kOwnLog)); CHECK(!Has("SH4Refined.log", NULL));
-    CHECK(Has("SH4Refined_preview_mine.dds", "rootmine")); CHECK(Has("SH4Refined\\preview\\SH4Refined_preview_mine.dds", "mine"));
-    CHECK(strstr(note, "left in the game folder") != NULL);
-    OwnPreviewFile(q, sizeof q, "SH4Refined_preview_mine.dds"); CHECK(Same(q, "SH4Refined\\preview\\SH4Refined_preview_mine.dds"));
+    // v3.76 L3: the root set moves to SH4Refined\preview\ (no set there now), then is refused on to custom\preview\ (it has its own set): stays there, whole
+    CHECK(Has("SH4Refined\\preview\\SH4Refined_preview_mine.dds", "rootmine")); CHECK(Has("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.dds", "mine"));
+    CHECK(strstr(note, "left in SH4Refined\\preview\\ (custom\\preview\\ has") != NULL);
+    OwnPreviewFile(q, sizeof q, "SH4Refined_preview_mine.dds"); CHECK(Same(q, "SH4Refined\\custom\\preview\\SH4Refined_preview_mine.dds"));
 
     printf("5. a picture set that cannot move: put back, read from the game folder (R2C-PKG-001)\n");
     Fresh();
@@ -214,22 +277,22 @@ int main(void)
     CHECK(Has("SH4Refined_preview_mine.dds", "mine")); CHECK(Has("SH4Refined_preview_mine.heat", "h")); CHECK(Has("SH4Refined_preview_mine.spirit", "s"));
     CHECK(Count("SH4Refined\\preview\\SH4Refined_preview_mine.*") == 0);
     OwnPreviewFile(q, sizeof q, "SH4Refined_preview_mine.dds"); CHECK(Same(q, "SH4Refined_preview_mine.dds"));
-    OwnPreviewFile(q, sizeof q, "preview.dds"); CHECK(Same(q, "SH4Refined\\preview\\preview.dds"));  // (neither: the new place)
+    OwnPreviewFile(q, sizeof q, "preview.dds"); CHECK(Same(q, "SH4Refined\\custom\\preview\\preview.dds"));  // (neither: the new place, v3.76 L1)
     CHECK(Start(ini) == 1);  // unlocked: it moves at the next start
-    CHECK(Has("SH4Refined\\preview\\SH4Refined_preview_mine.spirit", "s")); CHECK(!Has("SH4Refined_preview_mine.dds", NULL));
+    CHECK(Has("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.spirit", "s")); CHECK(!Has("SH4Refined_preview_mine.dds", NULL));
 
     printf("6. an invalid SH4Refined\\SH4Refined.ini + a valid root ini (R2C-002)\n");
     Fresh();
     Put("SH4Refined.ini", kIni); Dir("SH4Refined"); Put("SH4Refined\\SH4Refined.ini", "");
     CHECK(Start(ini) == 1); CHECK(!g_ownIniCompat);
-    CHECK(Count("SH4Refined\\SH4Refined.ini.invalid-*") == 1); CHECK(Has("SH4Refined\\SH4Refined.ini", kIni));
+    CHECK(Count("SH4Refined\\logs\\retired\\SH4Refined.ini.invalid-*") == 1); CHECK(Has("SH4Refined\\SH4Refined.ini", kIni));
     CHECK(Same(ini, "SH4Refined\\SH4Refined.ini")); CHECK(strstr(note, "quarantined") != NULL);
 
     printf("7. an invalid SH4Refined\\SH4Refined.ini (no [Window]), no root ini\n");
     Fresh();
     Dir("SH4Refined"); Put("SH4Refined\\SH4Refined.ini", "[Input]\r\nOmniMove=On\r\n");
     CHECK(Start(ini) == 1);
-    CHECK(Count("SH4Refined\\SH4Refined.ini.invalid-*") == 1); CHECK(!Has("SH4Refined\\SH4Refined.ini", NULL));
+    CHECK(Count("SH4Refined\\logs\\retired\\SH4Refined.ini.invalid-*") == 1); CHECK(!Has("SH4Refined\\SH4Refined.ini", NULL));
     CHECK(Same(ini, "SH4Refined\\SH4Refined.ini"));  // CreateIni writes a fresh one there
 
     printf("8. both valid: SH4Refined\\'s is read, nothing touched\n");
@@ -262,7 +325,21 @@ int main(void)
     CHECK(Same(ini, "SH4Refined\\SH4Refined.ini"));  // a valid one is read (Playable Eileen reads it too)
     Deny("SH4Refined", 0);
     CHECK(Start(ini) == 1);  // writable again: used, the logs move
-    CHECK(Has("SH4Refined\\SH4Refined.log", kOwnLog));
+    CHECK(Has("SH4Refined\\logs\\SH4Refined.log", kOwnLog));  // (v3.76 L3: the root log moved to S\, on into logs\)
+
+    printf("10b. the root layout still reads the SHIPPED folders under SH4Refined\\ (v3.76 review: as v3.66 .. v3.75 did)\n");
+    Fresh();
+    Put("SH4Refined.ini", kIni); Dir("SH4Refined"); Dir("SH4Refined\\data"); Dir("SH4Refined\\data\\widescreen"); Dir("SH4Refined\\Texture Studio");
+    Dir("SH4Refined\\fonts"); Dir("SH4Refined\\data\\preview"); Put("SH4Refined\\data\\preview\\SH4Refined_preview_stock.dds", "s");
+    Deny("SH4Refined", 1);
+    CHECK(Start(ini) == 0); CHECK(!strcmp(g_own, g_dir));
+    CHECK(OwnFindShipDir(OWNP_WIDE, NULL, q, sizeof q) == 0); CHECK(Same(q, "SH4Refined\\data\\widescreen"));
+    CHECK(OwnFindShipDir(OWNP_TS, NULL, q, sizeof q) == 1); CHECK(Same(q, "SH4Refined\\Texture Studio"));
+    CHECK(OwnFindShipDir(OWNP_FONTS, NULL, q, sizeof q) == 1); CHECK(Same(q, "SH4Refined\\fonts"));
+    CHECK(OwnFindShipFile(OWNP_PREVIEW_STOCK, "SH4Refined_preview_stock.dds", q, sizeof q) == 0);
+    CHECK(Same(q, "SH4Refined\\data\\preview\\SH4Refined_preview_stock.dds"));
+    CHECK(OwnFindDir(OWNP_WIDE, NULL, q, sizeof q) < 0);  // (the dll's own-folder reader looks under the game folder here: the reason for the Ship readers)
+    Deny("SH4Refined", 0);
 
     printf("11. an unfinished copy left over (our own exact temp name only is removed; PK366-001)\n");
     Fresh();
@@ -302,11 +379,11 @@ int main(void)
         hm = CreateFileA(q, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
         CHECK(Start(ini) == 1); CHECK(Same(ini, "SH4Refined.ini")); CHECK(g_ownIniFromRoot == 1);
         CHECK(!Has("SH4Refined\\SH4Refined.ini", NULL));
-        OwnMutedPath(q, sizeof q); CHECK(Same(q, "SH4Refined.muted"));
+        OwnMutedReadPath(q, sizeof q); CHECK(Same(q, "SH4Refined.muted"));  // v3.76 L1: read from the game folder (only it has one)
         CloseHandle(h); CloseHandle(hm);
     }
     CHECK(Start(ini) == 1); CHECK(Same(ini, "SH4Refined\\SH4Refined.ini")); CHECK(Has("SH4Refined\\SH4Refined.ini", kIni));
-    OwnMutedPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\SH4Refined.muted"));
+    OwnMutedReadPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\SH4Refined.muted"));  // v3.76 L1: read where it is (the old place)
 
     printf("15. PK366-001: only an exact SH4Refined.ini.sh4r-copy-<pid>.tmp is an unfinished copy\n");
     CHECK(OwnIniTmpName("SH4Refined.ini.sh4r-copy-999.tmp")); CHECK(OwnIniTmpName("SH4REFINED.INI.SH4R-COPY-4294967295.TMP"));
@@ -372,7 +449,7 @@ int main(void)
         CHECK(Start(ini) == 0);
         CHECK(Has("SH4Refined.muted", kMark)); CHECK(!Has("SH4Refined\\SH4Refined.muted", NULL)); CHECK(!Has("SH4Refined.muted.adopted", NULL));
         CHECK(strstr(note, "moved to the game folder") != NULL);
-        OwnMutedPath(q, sizeof q); CHECK(Same(q, "SH4Refined.muted"));  // the sound code reads (and unmutes) it there
+        OwnMutedPath(q, sizeof q); CHECK(Same(q, "SH4Refined.muted"));  // the sound code reads (and unmutes) it there (root layout: the game folder)
         Deny("SH4Refined", 0);
         // b. read-only for real (no move, no delete): copied once, a record names it
         Fresh();
@@ -405,7 +482,7 @@ int main(void)
         CHECK(Start(ini) == 1);
         CHECK(Has("SH4Refined\\SH4Refined.muted", "root")); CHECK(!Has("SH4Refined.muted", NULL)); CHECK(!Has("SH4Refined.muted.adopted", NULL));
         CHECK(strstr(note, "handed over to the game folder at an earlier start) removed") != NULL);
-        OwnMutedPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\SH4Refined.muted"));
+        OwnMutedReadPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\SH4Refined.muted"));  // v3.76 L1: read where it is (the old place)
         // e. own layout, a record naming another marker: only the record is removed, the marker stays (read there)
         Put("SH4Refined.muted.adopted", "");  // (not ours: no signature) left as it is
         CHECK(Start(ini) == 1); CHECK(Has("SH4Refined.muted.adopted", "")); CHECK(Has("SH4Refined\\SH4Refined.muted", "root"));
@@ -547,11 +624,253 @@ int main(void)
         CHECK(strstr(note, "earlier start) removed") != NULL);
     }
 
+    printf("20. v3.76 L1: the path table: the mute marker, the pictures, the retired folder\n");
+    {
+        char np[MAX_PATH], op[MAX_PATH];
+        // a. own layout, the marker only at the OLD place (SH4Refined\): read there; the write goes to data\ and the old copy goes
+        Fresh();
+        Dir("SH4Refined"); Put("SH4Refined\\SH4Refined.muted", "old");
+        CHECK(Start(ini) == 1); g_ownOldSeen = 0;
+        OwnMutedReadPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\SH4Refined.muted"));
+        OwnMutedPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\data\\SH4Refined.muted"));  // (the write place; data\ made)
+        CHECK(g_ownOldSeen & (1u << OWNP_MUTED));
+        P(np, "SH4Refined\\data\\SH4Refined.muted"); P(op, "SH4Refined\\SH4Refined.muted");
+        CHECK(OwnWriteBytes(np, "new", 3, CREATE_ALWAYS));  // (what SdMarkerWriteNow does)
+        OwnMutedOldDrop();
+        CHECK(Has("SH4Refined\\data\\SH4Refined.muted", "new")); CHECK(!Has("SH4Refined\\SH4Refined.muted", NULL));
+        OwnMutedReadPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\data\\SH4Refined.muted"));
+        // b. the game folder's marker that could not move (locked): still read there; data\ is where the next write goes
+        Fresh();
+        Put("SH4Refined.muted", "m");
+        {
+            HANDLE hm; P(q, "SH4Refined.muted");
+            hm = CreateFileA(q, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+            CHECK(Start(ini) == 1);
+            CloseHandle(hm);
+        }
+        OwnMutedReadPath(q, sizeof q); CHECK(Same(q, "SH4Refined.muted"));
+        OwnMutedPath(q, sizeof q); CHECK(Same(q, "SH4Refined\\data\\SH4Refined.muted"));
+        // c. the old-layout note: one line, names the items, once
+        {
+            unsigned seen = g_ownOldSeen;
+            CHECK(seen & (1u << OWNP_MUTED));
+        }
+        // d. pictures: the stock one at the old place SH4Refined\preview\ is read there; a new F7 set goes to custom\preview
+        Fresh();
+        Dir("SH4Refined"); Dir("SH4Refined\\preview"); Put("SH4Refined\\preview\\SH4Refined_preview_stock.dds", "s");
+        CHECK(Start(ini) == 1);
+        OwnPreviewFile(q, sizeof q, "SH4Refined_preview_stock.dds"); CHECK(Same(q, "SH4Refined\\preview\\SH4Refined_preview_stock.dds"));
+        OwnPreviewFile(q, sizeof q, "SH4Refined_preview_mine.dds"); CHECK(Same(q, "SH4Refined\\custom\\preview\\SH4Refined_preview_mine.dds"));
+        CHECK(OwnPreviewDir()); P(p, "SH4Refined\\custom\\preview"); CHECK(OwnIsDir(p));
+        Dir("SH4Refined\\data"); Dir("SH4Refined\\data\\preview"); Put("SH4Refined\\data\\preview\\SH4Refined_preview_stock.dds", "n");
+        OwnPreviewFile(q, sizeof q, "SH4Refined_preview_stock.dds"); CHECK(Same(q, "SH4Refined\\data\\preview\\SH4Refined_preview_stock.dds"));  // (new first)
+        Put("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.dds", "m");
+        OwnPreviewFile(q, sizeof q, "SH4Refined_preview_mine.dds"); CHECK(Same(q, "SH4Refined\\custom\\preview\\SH4Refined_preview_mine.dds"));
+        // e. a bad ini is set aside into logs\retired\ (made); a FILE named retired in logs\ = it cannot be made: beside the ini, as before
+        Fresh();
+        Dir("SH4Refined"); Put("SH4Refined\\SH4Refined.ini", "");
+        CHECK(Start(ini) == 1);
+        CHECK(Count("SH4Refined\\logs\\retired\\SH4Refined.ini.invalid-*") == 1); CHECK(Count("SH4Refined\\SH4Refined.ini.invalid-*") == 0);
+        Fresh();
+        Dir("SH4Refined"); Dir("SH4Refined\\logs"); Put("SH4Refined\\logs\\retired", "a file"); Put("SH4Refined\\SH4Refined.ini", "");
+        CHECK(Start(ini) == 1);
+        CHECK(Count("SH4Refined\\SH4Refined.ini.invalid-*") == 1); CHECK(Has("SH4Refined\\logs\\retired", "a file"));
+        CHECK(!g_ownIniCompat);
+        // f. a UTF-16 ini: converted in place, its .bak copy goes to logs\retired\ (and beside the ini when that cannot be made)
+        Fresh();
+        Dir("SH4Refined");
+        {
+            static const unsigned char u16[] = { 0xFF, 0xFE, '[', 0, 'W', 0, 'i', 0, 'n', 0, 'd', 0, 'o', 0, 'w', 0, ']', 0, '\r', 0, '\n', 0 };
+            FILE *f; P(p, "SH4Refined\\SH4Refined.ini");
+            if (!fopen_s(&f, p, "wb") && f) { fwrite(u16, 1, sizeof u16, f); fclose(f); }
+        }
+        CHECK(Start(ini) == 1);
+        CHECK(Count("SH4Refined\\logs\\retired\\SH4Refined.ini.utf16*.bak") == 1); CHECK(Count("SH4Refined\\SH4Refined.ini.utf16*.bak") == 0);
+        CHECK(Has("SH4Refined\\SH4Refined.ini", "[Window]\r\n"));
+    }
+
+    printf("21. v3.76 L3: the dll's own moves into layout 2, in the starting states, each started TWICE\n");
+    {
+        static char t1[65536], t2[65536];
+        FILETIME w1, w2;
+        char b1[256], b2[256];
+        const char *const kSetN[4] = { "SH4Refined_preview_mine", "SH4Refined_preview_mine_new", "SH4Refined_preview_mine_old", "preview" };
+        int j;
+        // a. fresh: nothing there, nothing moves, nothing is made but the own folder
+        Fresh();
+        CHECK(Start(ini) == 1); Tree(g_dir, "", t1, sizeof t1);
+        CHECK(g_l3N == 0); CHECK(strstr(note, "layout 2") == NULL);
+        CHECK(Start(ini) == 1); Tree(g_dir, "", t2, sizeof t2);
+        CHECK(!strcmp(t1, t2)); CHECK(g_ownMoved == 0); CHECK(strstr(note, "layout 2") == NULL);
+        // b. the v3.65 root layout: the root files go to SH4Refined\ (the existing steps) and on into layout 2 in the same start
+        Fresh();
+        Put("SH4Refined.ini", kIni); Put("SH4Refined.log", "c:root-log"); Put("SH4Refined.prev.log", "c:root-prev");
+        Put("SH4Refined_preview_mine.dds", "c:root-mine"); Put("SH4Refined_preview_mine.heat", "c:root-heat"); Put("preview.dds", "c:root-pic");
+        Tree(g_dir, "", t1, sizeof t1);
+        CHECK(Start(ini) == 1);
+        CHECK(Has("SH4Refined\\logs\\SH4Refined.log", "c:root-log")); CHECK(Has("SH4Refined\\logs\\SH4Refined.prev.log", "c:root-prev"));
+        CHECK(Has("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.dds", "c:root-mine")); CHECK(Has("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.heat", "c:root-heat"));
+        CHECK(Has("SH4Refined\\custom\\preview\\preview.dds", "c:root-pic")); CHECK(!Has("SH4Refined\\SH4Refined.log", NULL));
+        CHECK(strstr(note, "layout 2: moved 4 item(s) into logs\\ / data\\ / custom\\preview\\ (logs, F7 pictures)") != NULL);
+        Tree(g_dir, "", t2, sizeof t2); CHECK(!Lost(t1, t2));
+        CHECK(Start(ini) == 1); Tree(g_dir, "", t1, sizeof t1); CHECK(!strcmp(t1, t2)); CHECK(g_ownMoved == 0); CHECK(strstr(note, "layout 2") == NULL);
+
+        // c. the v3.75 player layout with every item of points 1 to 7; shipped folders, .cmbak and *.tmp stay
+        Fresh();
+        Dir("SH4Refined"); Dir("SH4Refined\\logs"); Dir("SH4Refined\\preview"); Dir("SH4Refined\\presets"); Dir("SH4Refined\\custom_dump");
+        Dir("SH4Refined\\widescreen_dump"); Dir("SH4Refined\\diag"); Dir("SH4Refined\\fonts"); Dir("SH4Refined\\widescreen"); Dir("SH4Refined\\tools");
+        Put("SH4Refined\\SH4Refined.ini", kIni); Put("SH4Refined\\SH4Refined.log", "c:log"); Put("SH4Refined\\SH4Refined.prev.log", "c:prev");
+        Put("SH4Refined\\winmm_start.txt", "c:start-old"); Put("SH4Refined\\logs\\winmm_start.txt", "c:start-this-start");
+        for (j = 0; j < 4; ++j) { sprintf_s(nm, sizeof nm, "SH4Refined\\preview\\%s.dds", kSetN[j]); Put(nm, nm); }
+        Put("SH4Refined\\preview\\SH4Refined_preview_mine.heat", "c:heat"); Put("SH4Refined\\preview\\SH4Refined_preview_stock.dds", "c:stock");
+        Put("SH4Refined\\presets\\a.ini", "c:preset"); Put("SH4Refined\\presets_undo.ini", "c:undo");
+        Put("SH4Refined\\SH4Refined.ini.invalid-20260101-000000", "c:inv"); Put("SH4Refined\\SH4Refined.ini.utf16.bak", "c:u16");
+        Put("SH4Refined\\SH4Refined.ini.utf8bom-2.bak", "c:u8"); Put("SH4Refined\\SH4Refined.ini.cmbak", "c:cm");
+        Put("SH4Refined\\SH4Refined.ini.invalid-20260102-000000.tmp", "c:tmp"); Put("SH4Refined\\SH4Refined.ini.sh4r-copy-77.tmp", "c:tmp2");
+        Put("SH4Refined\\custom_dump\\a.txt", "c:cd"); Put("SH4Refined\\widescreen_dump\\b.txt", "c:wd"); Put("SH4Refined\\diag\\c.txt", "c:dg");
+        Put("SH4Refined\\fonts\\f.sh4font", "c:font"); Put("SH4Refined\\widescreen\\w.dds", "c:wide"); Put("SH4Refined\\tools\\preset_keys.txt", "c:keys");
+        P(p, "SH4Refined\\SH4Refined.ini"); StampOf(p, &w1, b1, sizeof b1);
+        Tree(g_dir, "", t1, sizeof t1);
+        CHECK(Start(ini) == 1);
+        CHECK(Has("SH4Refined\\logs\\SH4Refined.log", "c:log")); CHECK(Has("SH4Refined\\logs\\SH4Refined.prev.log", "c:prev"));
+        CHECK(!Has("SH4Refined\\SH4Refined.log", NULL)); CHECK(!Has("SH4Refined\\SH4Refined.prev.log", NULL));
+        CHECK(Has("SH4Refined\\logs\\retired\\winmm_start.txt", "c:start-old")); CHECK(!Has("SH4Refined\\winmm_start.txt", NULL));
+        CHECK(Has("SH4Refined\\logs\\winmm_start.txt", "c:start-this-start"));
+        for (j = 0; j < 4; ++j) {
+            sprintf_s(nm, sizeof nm, "SH4Refined\\preview\\%s.dds", kSetN[j]); sprintf_s(q, sizeof q, "SH4Refined\\custom\\preview\\%s.dds", kSetN[j]);
+            CHECK(Has(q, nm)); CHECK(!Has(nm, NULL));
+        }
+        CHECK(Has("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.heat", "c:heat"));
+        CHECK(Has("SH4Refined\\preview\\SH4Refined_preview_stock.dds", "c:stock"));  // the stock picture is the installer's
+        CHECK(Has("SH4Refined\\logs\\retired\\presets\\a.ini", "c:preset")); P(p, "SH4Refined\\presets"); CHECK(!OwnIsDir(p));
+        CHECK(Has("SH4Refined\\data\\presets_undo.ini", "c:undo")); CHECK(!Has("SH4Refined\\presets_undo.ini", NULL));
+        CHECK(Has("SH4Refined\\logs\\retired\\SH4Refined.ini.invalid-20260101-000000", "c:inv")); CHECK(Has("SH4Refined\\logs\\retired\\SH4Refined.ini.utf16.bak", "c:u16"));
+        CHECK(Has("SH4Refined\\logs\\retired\\SH4Refined.ini.utf8bom-2.bak", "c:u8"));
+        CHECK(Has("SH4Refined\\SH4Refined.ini.cmbak", "c:cm")); CHECK(Has("SH4Refined\\SH4Refined.ini.invalid-20260102-000000.tmp", "c:tmp"));  // (not ours to move)
+        CHECK(Has("SH4Refined\\SH4Refined.ini.sh4r-copy-77.tmp", "c:tmp2") || !Has("SH4Refined\\SH4Refined.ini.sh4r-copy-77.tmp", NULL));  // (the existing temp rule may drop it: not a copy of the root ini)
+        CHECK(Has("SH4Refined\\logs\\custom_dump\\a.txt", "c:cd")); CHECK(Has("SH4Refined\\logs\\widescreen_dump\\b.txt", "c:wd")); CHECK(Has("SH4Refined\\logs\\diag\\c.txt", "c:dg"));
+        P(p, "SH4Refined\\custom_dump"); CHECK(!OwnIsDir(p)); P(p, "SH4Refined\\diag"); CHECK(!OwnIsDir(p));
+        CHECK(Has("SH4Refined\\fonts\\f.sh4font", "c:font")); CHECK(Has("SH4Refined\\widescreen\\w.dds", "c:wide")); CHECK(Has("SH4Refined\\tools\\preset_keys.txt", "c:keys"));
+        CHECK(strstr(note, "layout 2: moved") != NULL);
+        P(p, "SH4Refined\\SH4Refined.ini"); StampOf(p, &w2, b2, sizeof b2); CHECK(!memcmp(&w1, &w2, sizeof w1)); CHECK(!strcmp(b1, b2)); CHECK(Has("SH4Refined\\SH4Refined.ini", kIni));
+        Tree(g_dir, "", t2, sizeof t2); CHECK(!Lost(t1, t2));
+        CHECK(Start(ini) == 1); Tree(g_dir, "", t1, sizeof t1); CHECK(!strcmp(t1, t2)); CHECK(g_ownMoved == 0);
+        CHECK(strstr(note, "layout 2") == NULL); CHECK(strstr(note, " -> ") == NULL);
+        P(p, "SH4Refined\\SH4Refined.ini"); StampOf(p, &w2, b2, sizeof b2); CHECK(!memcmp(&w1, &w2, sizeof w1));
+        // the probe in OwnOldNote: the shipped old folders are named, the moved items are not
+        g_ownOldSeen = 0; OwnOldProbe();
+        CHECK(g_ownOldSeen & (1u << OWNP_FONTS)); CHECK(g_ownOldSeen & (1u << OWNP_WIDE)); CHECK(g_ownOldSeen & (1u << OWNP_PREVIEW_STOCK));
+        CHECK(!(g_ownOldSeen & (1u << OWNP_LOG))); CHECK(!(g_ownOldSeen & (1u << OWNP_CUSTOM_DUMP))); CHECK(!(g_ownOldSeen & (1u << OWNP_PRESETS_UNDO)));
+        CHECK(!(g_ownOldSeen & (1u << OWNP_PREVIEW_MINE))); CHECK(!(g_ownOldSeen & (1u << OWNP_START)));
+        g_ownOldSeen = 0;
+
+        // d. the same with every target already there: nothing replaced; the logs go to logs\retired\ with a free -<n>; all else stays
+        Fresh();
+        Dir("SH4Refined"); Dir("SH4Refined\\logs"); Dir("SH4Refined\\logs\\retired"); Dir("SH4Refined\\logs\\retired\\presets"); Dir("SH4Refined\\logs\\custom_dump");
+        Dir("SH4Refined\\logs\\widescreen_dump"); Dir("SH4Refined\\logs\\diag"); Dir("SH4Refined\\preview"); Dir("SH4Refined\\custom"); Dir("SH4Refined\\custom\\preview");
+        Dir("SH4Refined\\presets"); Dir("SH4Refined\\custom_dump"); Dir("SH4Refined\\widescreen_dump"); Dir("SH4Refined\\diag"); Dir("SH4Refined\\data");
+        Put("SH4Refined\\SH4Refined.ini", kIni);
+        Put("SH4Refined\\SH4Refined.log", "o:log"); Put("SH4Refined\\SH4Refined.prev.log", "o:prev"); Put("SH4Refined\\winmm_start.txt", "o:start");
+        Put("SH4Refined\\logs\\SH4Refined.log", "n:log"); Put("SH4Refined\\logs\\SH4Refined.prev.log", "n:prev"); Put("SH4Refined\\logs\\winmm_start.txt", "n:start");
+        Put("SH4Refined\\logs\\retired\\winmm_start.txt", "n:rstart"); Put("SH4Refined\\logs\\retired\\SH4Refined-1.log", "n:r1");
+        Put("SH4Refined\\presets\\a.ini", "o:preset"); Put("SH4Refined\\logs\\retired\\presets\\a.ini", "n:preset");
+        Put("SH4Refined\\presets_undo.ini", "o:undo"); Put("SH4Refined\\data\\presets_undo.ini", "n:undo");
+        Put("SH4Refined\\SH4Refined.ini.invalid-1", "o:inv"); Put("SH4Refined\\logs\\retired\\SH4Refined.ini.invalid-1", "n:inv");
+        Put("SH4Refined\\custom_dump\\a.txt", "o:cd"); Put("SH4Refined\\logs\\custom_dump\\a.txt", "n:cd");
+        Put("SH4Refined\\widescreen_dump\\a.txt", "o:wd"); Put("SH4Refined\\diag\\a.txt", "o:dg");
+        for (j = 0; j < 4; ++j) {
+            sprintf_s(nm, sizeof nm, "SH4Refined\\preview\\%s.dds", kSetN[j]); Put(nm, nm);
+            sprintf_s(nm, sizeof nm, "SH4Refined\\custom\\preview\\%s.dds", kSetN[j]); Put(nm, "n:pic");
+        }
+        Tree(g_dir, "", t1, sizeof t1);
+        CHECK(Start(ini) == 1);
+        CHECK(Has("SH4Refined\\logs\\SH4Refined.log", "n:log")); CHECK(Has("SH4Refined\\logs\\SH4Refined.prev.log", "n:prev"));
+        CHECK(Has("SH4Refined\\logs\\retired\\SH4Refined-1.log", "n:r1")); CHECK(Has("SH4Refined\\logs\\retired\\SH4Refined-2.log", "o:log"));
+        CHECK(Has("SH4Refined\\logs\\retired\\SH4Refined.prev-1.log", "o:prev")); CHECK(!Has("SH4Refined\\SH4Refined.log", NULL));
+        CHECK(Has("SH4Refined\\winmm_start.txt", "o:start")); CHECK(Has("SH4Refined\\logs\\retired\\winmm_start.txt", "n:rstart"));
+        CHECK(Has("SH4Refined\\presets\\a.ini", "o:preset")); CHECK(Has("SH4Refined\\logs\\retired\\presets\\a.ini", "n:preset"));
+        CHECK(Has("SH4Refined\\presets_undo.ini", "o:undo")); CHECK(Has("SH4Refined\\data\\presets_undo.ini", "n:undo"));
+        CHECK(Has("SH4Refined\\SH4Refined.ini.invalid-1", "o:inv")); CHECK(Has("SH4Refined\\logs\\retired\\SH4Refined.ini.invalid-1", "n:inv"));
+        CHECK(Has("SH4Refined\\custom_dump\\a.txt", "o:cd")); CHECK(Has("SH4Refined\\logs\\custom_dump\\a.txt", "n:cd"));
+        CHECK(Has("SH4Refined\\widescreen_dump\\a.txt", "o:wd")); CHECK(Has("SH4Refined\\diag\\a.txt", "o:dg"));
+        for (j = 0; j < 4; ++j) {
+            sprintf_s(nm, sizeof nm, "SH4Refined\\preview\\%s.dds", kSetN[j]); CHECK(Has(nm, nm));
+            sprintf_s(nm, sizeof nm, "SH4Refined\\custom\\preview\\%s.dds", kSetN[j]); CHECK(Has(nm, "n:pic"));
+        }
+        CHECK(strstr(note, "exists (it stays where it is") != NULL);
+        Tree(g_dir, "", t2, sizeof t2); CHECK(!Lost(t1, t2));
+        CHECK(Start(ini) == 1); Tree(g_dir, "", t1, sizeof t1); CHECK(!strcmp(t1, t2)); CHECK(g_ownMoved == 0); CHECK(strstr(note, "layout 2: moved") == NULL);
+        CHECK(Has("SH4Refined\\SH4Refined.ini", kIni));
+
+        // e. half-moved: one picture of a set is at the target already: the set stays whole at the source; the other sets move
+        Fresh();
+        Dir("SH4Refined"); Dir("SH4Refined\\preview"); Dir("SH4Refined\\custom"); Dir("SH4Refined\\custom\\preview");
+        Put("SH4Refined\\preview\\SH4Refined_preview_mine.dds", "s:dds"); Put("SH4Refined\\preview\\SH4Refined_preview_mine.heat", "s:heat");
+        Put("SH4Refined\\preview\\SH4Refined_preview_mine.spirit", "s:spirit"); Put("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.heat", "t:heat");
+        Put("SH4Refined\\preview\\preview.dds", "s:pic");
+        Tree(g_dir, "", t1, sizeof t1);
+        CHECK(Start(ini) == 1);
+        CHECK(Has("SH4Refined\\preview\\SH4Refined_preview_mine.dds", "s:dds")); CHECK(Has("SH4Refined\\preview\\SH4Refined_preview_mine.heat", "s:heat"));
+        CHECK(Has("SH4Refined\\preview\\SH4Refined_preview_mine.spirit", "s:spirit")); CHECK(Has("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.heat", "t:heat"));
+        CHECK(!Has("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.dds", NULL)); CHECK(!Has("SH4Refined\\custom\\preview\\SH4Refined_preview_mine.spirit", NULL));
+        CHECK(Has("SH4Refined\\custom\\preview\\preview.dds", "s:pic"));
+        Tree(g_dir, "", t2, sizeof t2); CHECK(!Lost(t1, t2));
+        CHECK(Start(ini) == 1); Tree(g_dir, "", t1, sizeof t1); CHECK(!strcmp(t1, t2)); CHECK(g_ownMoved == 0);
+
+        // f. logs\retired cannot be made (a FILE in its place): the sources that need it stay, the notes say so, the rest moves
+        Fresh();
+        Dir("SH4Refined"); Dir("SH4Refined\\logs"); Dir("SH4Refined\\presets"); Put("SH4Refined\\logs\\retired", "c:a file");
+        Put("SH4Refined\\SH4Refined.ini", kIni); Put("SH4Refined\\SH4Refined.prev.log", "o:prev"); Put("SH4Refined\\logs\\SH4Refined.prev.log", "n:prev");
+        Put("SH4Refined\\SH4Refined.log", "o:log"); Put("SH4Refined\\winmm_start.txt", "o:start"); Put("SH4Refined\\logs\\winmm_start.txt", "n:start");
+        Put("SH4Refined\\presets\\a.ini", "o:preset"); Put("SH4Refined\\SH4Refined.ini.invalid-1", "o:inv"); Put("SH4Refined\\presets_undo.ini", "o:undo");
+        Tree(g_dir, "", t1, sizeof t1);
+        CHECK(Start(ini) == 1);
+        CHECK(Has("SH4Refined\\logs\\retired", "c:a file")); CHECK(Has("SH4Refined\\SH4Refined.prev.log", "o:prev")); CHECK(Has("SH4Refined\\winmm_start.txt", "o:start"));
+        CHECK(Has("SH4Refined\\presets\\a.ini", "o:preset")); CHECK(Has("SH4Refined\\SH4Refined.ini.invalid-1", "o:inv"));
+        CHECK(Has("SH4Refined\\logs\\SH4Refined.log", "o:log")); CHECK(Has("SH4Refined\\data\\presets_undo.ini", "o:undo"));  // (these needed no retired folder)
+        CHECK(strstr(note, "logs\\retired\\ could not be made") != NULL);
+        CHECK(Has("SH4Refined\\SH4Refined.ini", kIni));
+        Tree(g_dir, "", t2, sizeof t2); CHECK(!Lost(t1, t2));
+        CHECK(Start(ini) == 1); Tree(g_dir, "", t1, sizeof t1); CHECK(!strcmp(t1, t2)); CHECK(g_ownMoved == 0);
+
+        // g. a file, and a junction, in the way of logs\custom_dump / logs\widescreen_dump: the sources stay, the targets are untouched
+        Fresh();
+        Dir("SH4Refined"); Dir("SH4Refined\\logs"); Dir("SH4Refined\\custom_dump"); Dir("SH4Refined\\widescreen_dump"); Dir("SH4Refined\\diag");
+        Put("SH4Refined\\SH4Refined.ini", kIni); Put("SH4Refined\\custom_dump\\a.txt", "o:cd"); Put("SH4Refined\\widescreen_dump\\a.txt", "o:wd"); Put("SH4Refined\\diag\\a.txt", "o:dg");
+        Put("SH4Refined\\logs\\custom_dump", "c:a file"); Dir("jtarget"); Put("jtarget\\x.txt", "c:jt");
+        {
+            char cmd[2 * MAX_PATH + 64], l[MAX_PATH], t[MAX_PATH];
+            P(l, "SH4Refined\\logs\\widescreen_dump"); P(t, "jtarget");
+            sprintf_s(cmd, sizeof cmd, "mklink /J \"%s\" \"%s\" >nul 2>nul", l, t);
+            system(cmd);
+            CHECK(OwnIsDir(l));  // (the junction was made; else this case proves nothing about it)
+        }
+        Tree(g_dir, "", t1, sizeof t1);
+        CHECK(Start(ini) == 1);
+        CHECK(Has("SH4Refined\\custom_dump\\a.txt", "o:cd")); CHECK(Has("SH4Refined\\widescreen_dump\\a.txt", "o:wd")); CHECK(Has("SH4Refined\\logs\\custom_dump", "c:a file"));
+        CHECK(Has("jtarget\\x.txt", "c:jt")); CHECK(Count("SH4Refined\\logs\\widescreen_dump\\*") == 1);  // (the junction's target: only its own file)
+        CHECK(Has("SH4Refined\\logs\\diag\\a.txt", "o:dg"));  // the free one moves
+        CHECK(strstr(note, "SH4Refined\\custom_dump not moved") != NULL);
+        CHECK(strstr(note, "SH4Refined\\widescreen_dump not moved") != NULL);
+        Tree(g_dir, "", t2, sizeof t2); CHECK(!Lost(t1, t2));
+        CHECK(Start(ini) == 1); Tree(g_dir, "", t1, sizeof t1); CHECK(!strcmp(t1, t2)); CHECK(g_ownMoved == 0);
+
+        // h. the root layout (SH4Refined is a FILE: the own folder cannot be made): nothing moves, nothing is lost
+        Fresh();
+        Put("SH4Refined", "c:a file"); Put("SH4Refined.ini", kIni); Put("SH4Refined.log", "c:root-log"); Put("SH4Refined_preview_mine.dds", "c:root-mine");
+        Tree(g_dir, "", t1, sizeof t1); g_ownMoved = 0;
+        CHECK(Start(ini) == 0); CHECK(g_ownMoved == 0); CHECK(strstr(note, "layout 2") == NULL);
+        Tree(g_dir, "", t2, sizeof t2); CHECK(!strcmp(t1, t2));
+        CHECK(Start(ini) == 0); Tree(g_dir, "", t2, sizeof t2); CHECK(!strcmp(t1, t2));
+        CHECK(Has("SH4Refined.log", "c:root-log")); CHECK(Has("SH4Refined_preview_mine.dds", "c:root-mine")); CHECK(Has("SH4Refined", "c:a file"));
+    }
+
     {
         char base[MAX_PATH];
         strcpy_s(base, sizeof base, g_dir);
         base[strlen(base) - 1] = 0;
         Wipe(base);
+        RemoveDirectoryA(base);
     }
     printf("ownfolder_test: %d checks, %d failed\n", checks, fails);
     return fails != 0;

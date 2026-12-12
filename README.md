@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.75.0 (new, not yet tested in game; the last tested version is v3.72.2)**
+**Current version: v3.76.0 (new, not yet tested in game; the last tested version is v3.72.2)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -39,11 +39,11 @@ Every option is described in the [full README](docs/FULL_README.md).
 
 1. Close the game. Download the zip from the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases)
    and unpack all of it.
-2. Double-click `Install-SH4Refined.cmd`. It finds the game and backs up anything it replaces.
+2. Open the `SH4Refined-v<version>` folder and double-click `Install SH4 Refined.cmd`. It finds the game and backs up anything it replaces.
 3. Start the game and open Options.
 
-To update, do the same with the new zip. Your settings and saves stay. To remove the mod, run
-`Install-SH4Refined.cmd -Uninstall`. Installing by hand and the file list: [docs/INSTALL.md](docs/INSTALL.md).
+To update, do the same with the new zip, or run `SH4Refined\Tools\Update SH4 Refined.cmd` in the game folder. Your
+settings and saves stay. To remove the mod, run `SH4Refined\Tools\Uninstall SH4 Refined.cmd` in the game folder. Installing by hand and the file list: [docs/INSTALL.md](docs/INSTALL.md).
 
 **You need** Silent Hill 4: The Room from GOG (the December 2025 build) and Windows 10 or 11. Other versions of the
 game are not supported: the mod checks the game first and leaves a feature off when something differs. The included
@@ -52,20 +52,21 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.75.0** is a round of fixes after a full check of v3.74.0.
+**v3.76.0** tidies the mod's folder and makes installing and updating easier.
 
-- Roll Now and a seed you change in the ini now stay in effect when you load a save.
-- More enemies roll: the Subway's first Sniffer Dogs, and the Hummers and Tremers that hang on walls.
-- Several crashes and hangs are fixed.
-- The settings file forgives small mistakes, and custom cheats can only touch the game's own memory.
+- `SH4Refined\` in the game folder now holds six items: your settings, the Content Manager shortcut, `custom\`, `Tools\`, `data\` and `logs\`.
+- The installer moves an older install into the new places for you. Your settings, saves and custom content are kept.
+- Both tools (SH4 Content Manager and SH4 Texture Studio) now sit in `SH4Refined\Tools\`.
+- New: `Update SH4 Refined.cmd` in `SH4Refined\Tools\` fetches and installs the latest release.
+- The game still finds files at the old places, so nothing has to be moved by hand.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).
 
 ## Good to know
 
-- Settings are in `SH4Refined\SH4Refined.ini`. The log is `SH4Refined\SH4Refined.log`. Your saves stay in `save\`.
-- Custom content: the how-to is `SH4Refined\custom_example\README.txt` in the zip. Choose a pack under
+- Settings are in `SH4Refined\SH4Refined.ini`. The log is `SH4Refined\logs\SH4Refined.log`. Your saves stay in `save\`.
+- Custom content: the how-to is `SH4Refined\data\custom_example\README.txt` in the zip. Choose a pack under
   Options > Gameplay > Custom Content.
 - SH4 Refined works with or without the separate Playable Eileen mod.
 - Building it yourself: Visual Studio 2022 with the C++ desktop tools, then `build.cmd`. Notes are in the
@@ -87,5 +88,5 @@ The full list is in [CREDITS.md](CREDITS.md).
 SH4 Refined's own code and files are [MIT](LICENSE). Third-party files keep their own licences
 ([THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)). Silent Hill is a trademark of Konami. The only pictures from the
 game in this repository are the author's screenshot used as the backdrop of the Effects pages
-(`packaging\game\SH4Refined\preview\`; the picture under What it does is made from it) and the Wide Art pack (`packaging\game\SH4Refined\widescreen\`), which holds 45
+(`packaging\game\SH4Refined\data\preview\`; the picture under What it does is made from it) and the Wide Art pack (`packaging\game\SH4Refined\data\widescreen\`), which holds 45
 of the game's full-screen pictures widened for wide screens.

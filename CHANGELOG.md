@@ -4,6 +4,94 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.76.0 (new, not yet tested in game)
+
+A tidy-up of the folders. Everything SH4 Refined keeps next to the game now sits in six items inside `SH4Refined\`, and the
+game still finds your files at the old places, so nothing has to be moved by hand.
+
+**The folders (layout 2)**
+
+- `SH4Refined\` holds six items: `SH4Refined.ini`, `SH4 Content Manager.lnk`, `custom\`, `Tools\`, `data\`, `logs\`.
+- `logs\`: every log, report and dump: `SH4Refined.log`, `SH4Refined.prev.log`, `winmm_start.txt`, `custom_dump\`,
+  `widescreen_dump\`, `diag\`, and `retired\` (the settings-file copies the game put aside, and the old `presets\`).
+- `data\`: what the mod ships or records and you never open: `widescreen\` (the stock wide art), `fonts\`, `dgVoodoo\`,
+  `preview\` (the stock preview picture), `custom_example\`, `preset_keys.txt`, `SH4Refined.muted`, `presets_undo.ini`,
+  and `install\` (the installer's records and its backups).
+- `custom\preview\`: your F7 preview pictures.
+- `Tools\`: SH4 Content Manager, SH4 Texture Studio, Test Live Preview, Update SH4 Refined, Uninstall SH4 Refined.
+- The game reads the new place first and the old place second, so an older install, or a copy made by hand, works as it is.
+  The log says once: "old layout files found: run the installer to tidy them".
+- The game moves its own old files at the first start: logs, `winmm_start.txt`, settings-file copies and `presets\`, F7
+  pictures, `presets_undo.ini`, the dump and diag folders. Nothing is replaced or deleted; when a file of the same name is
+  already at the new place, the old one stays where it is and is still read.
+- Fix in the root layout: when `SH4Refined\` cannot be written the game still reads the shipped fonts, wide art, stock
+  preview picture and Texture Studio folder from it.
+- Going back to v3.75.0: settings, `custom\`, saves and session logs are found as before. Fonts, stock wide art, renderer
+  variants and the stock preview are not at the old places, so v3.75.0 uses the default font, stretches the menu pictures,
+  greys the Renderer row and draws no stock preview (no crash; the v3.75.0 installer puts its copies back). The tools under
+  `Tools\` run, but the live preview needs `[Textures] PokeDir` set, or the tool moved back. Uninstall v3.76.0 first for a clean go back.
+
+**Installer and updater**
+
+- The installer moves the shipped folders and the two tool folders to the places above, tidies the old copies in the game
+  folder (to the Recycle Bin, only files it knows), and writes a record `SH4Refined\data\install\layout.txt`.
+- It points the Content Manager shortcut and the desktop Texture Studio shortcut at the tools' new place.
+- `Update SH4 Refined.cmd` and `Uninstall SH4 Refined.cmd` sit in `SH4Refined\Tools\`.
+- A tool folder moves into `Tools\` only after its new build (Content Manager 0.8.0, Texture Studio 1.19.5) is installed and
+  checked, never while the tool runs and never over a folder that is already there.
+- Files from before v3.66 in the game folder and a root `SH4Refined.ini` are not deleted: after a yes / no question the
+  installer moves them into `SH4Refined\data\install\original\`.
+- The release has two zips: the full package, and `SH4Refined-v3.76.0-core.zip` without the two tools (for the updater,
+  from v3.75.0 on).
+- An old `WideArtFolder=SH4Refined\widescreen` in the settings whose folder is gone now means the default folder.
+
+**Words**
+
+- README: every place name follows the new layout; one paragraph "Folders since v3.76.0"; one sentence in the History.
+  Older "New in v3.xx" and History entries keep the places of their own version.
+- The ini file's comments (Menu Sides / Wide Art, Preview Image, Preview, Texture Poke, Menu Font) name the new places.
+  Keys, defaults and value lists are unchanged.
+
+### Technical list
+
+**L1: reading and writing the places**
+
+- Files: `ownpath_sim.h` (new), `ownfolder.inc`, `sh4windowmod.c`, `file_names.inc`, `logrotate.inc`, `handshake.inc`,
+  `sound.inc`, `preview.inc`; tests `test\ownpath_test.c` (new), `test\build_ownpath_test.cmd` (new), `test\ownfolder_test.c`,
+  `test\build_ownfolder_test.cmd` (comment).
+- Functions: `OwnFind(id, leaf, out, n)` (new place first, old second; sets a bit in `g_ownOldSeen`), `OwnPathNew` (writes),
+  `OwnRetiredFile(path, out, n)` (names in `logs\retired\`), `OwnMutedOldDrop` and `RenameLogNew` (the only delete / rename
+  added: the mute marker's own old copy, the log's own rotation), `LrArchive(dir, logs, ...)` (the source folder is `dir`;
+  LogRotate's `dir` stays `g_own`).
+
+**L2: the readers of the shipped items and the dumps**
+
+- Files: `ownpath_sim.h`, `ownfolder.inc`, `custom.inc`, `wideart.inc`, `renderer.inc`, `poke.inc`, `font.inc`,
+  `sh4windowmod.c` (diag only); tests `ownpath_test.c` (section 8, +27 checks), `custom_scan_test.c`, `cheats_scan_test.c`,
+  `hsscan_test.c`.
+- Functions: `OwnNoteOld(id)`, `OwnFindDir`, `OwnWriteDir` (after `OwnFind`); `OWN_HAVE_OLDSEEN` lets `renderer.inc` (also built
+  alone by `rend_test`) note an old place; `OwnPathPickRel` for the dgVoodoo places; the wide art default, the poke default
+  (`Tools\Texture Studio` when it exists, else `Texture Studio`) and the three dump folders go through the table.
+- Correction to the plan: `presets_undo.ini` is alive (the pack start-sync in `presets.inc` reads and writes it), so it goes to `data\`.
+
+**L3: the moves**
+
+- `OwnL3Layout2` (per-start statics `g_l3N`, `g_l3Names`, `g_l3Ret`, reset there) moves the dll's own old files at the first
+  start; `OwnOldNote` probes by itself, so lazy sites need no extra call. `ownfolder_test` builds with the `Log`, `LogV`,
+  `LogAnomaly`, `g_dir` stubs.
+
+**Docs unit**
+
+- `README.md`, the ini template's words in `src\sh4windowmod.c` (rows MenuSides, PreviewImage, Preview, PokeDir, MenuFont and
+  the stock-picture line). No key, default or value list changed.
+
+### Not tested in game
+
+- Everything above: the dll's tests ran on fake folders only. Open live checks: a fresh install (`logs\` made, `custom_dump\`
+  and `widescreen_dump\` under `logs\`); the v3.75 layout (fonts, wide art, Renderer row, live preview, one "old layout
+  files found" line); the read-only `SH4Refined\` case; the move of the F7 pictures and the logs at the first start; the
+  Content Manager and Texture Studio builds that read both layouts.
+
 ## v3.75.0 (new, not yet tested in game)
 
 A round of fixes after a full audit of v3.74.0: the Randomizer keeps your seed over a load and rolls more enemies, a number

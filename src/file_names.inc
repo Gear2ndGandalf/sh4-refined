@@ -73,6 +73,18 @@ static void RenameOldFiles(const char *dir, char *note, size_t noteSize)
     OldNamesMove(dir, dir, note, noteSize);  // v3.66 PK366: (Init moves the game folder's into SH4Refined\ first)
 }
 
+// v3.76 L1: the same rotation at layout 2's new place: logDir (<own>\logs\) SH4Refined.log becomes SH4Refined.prev.log there (LogRotate
+// has archived both first). Nothing when logDir is own (logs\ could not be made: RenameOldFiles did it in own). Nothing is deleted
+// but the prev log it replaces (as RenameOldFiles).
+static void RenameLogNew(const char *logDir, const char *own)
+{
+    char log[MAX_PATH], prev[MAX_PATH];
+    if (!_stricmp(logDir, own)) return;
+    sprintf_s(log, sizeof log, "%s" SH4R_LOG, logDir);
+    sprintf_s(prev, sizeof prev, "%s" SH4R_PREV, logDir);
+    if (NamesExist(log)) MoveFileExA(log, prev, MOVEFILE_REPLACE_EXISTING);
+}
+
 // The settings file to read: SH4Refined.ini, or SH4WindowMod.ini when the rename above failed and only it exists.
 static void SettingsPath(const char *dir, char *out, size_t size)
 {

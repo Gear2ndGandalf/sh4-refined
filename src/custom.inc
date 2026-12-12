@@ -667,7 +667,7 @@ static void CuSummary(const char *when)
         return;
     }
     if (!g_cuLayerN) {
-        Log("custom: %s is missing: nothing to load (your own content goes there: SH4Refined\\custom_example\\README.txt)%s",
+        Log("custom: %s is missing: nothing to load (your own content goes there: SH4Refined\\data\\custom_example\\README.txt)%s",
             CuRel(g_cuDir), when);
         return;
     }
@@ -687,7 +687,7 @@ static void CuSummary(const char *when)
         "sheet(s); %d file(s) ignored, %d refused (above); %d conflict(s)%s; limits: %u MB a file, Wide Art 1x / 2x, [Custom] MaxMB "
         "%d; dump %s%s", CuRel(g_cuDir), g_cuLayerN - 1, packs[0] ? " (" : "", packs, packs[0] ? ")" : "", wk, g_cuList[0].n, tk,
         g_cuList[1].n, g_cuFonts, g_cuIgnored, g_cuRefusedScan, g_cuConflicts, g_cuConflicts ? " (above)" : "", CU_FILE_BYTES >> 20,
-        g_cuMaxMB, g_cuDump ? "ON ([Custom] Dump=1: SH4Refined\\custom_dump\\)" : "off", when);
+        g_cuMaxMB, g_cuDump ? "ON ([Custom] Dump=1: SH4Refined\\logs\\custom_dump\\)"  /* v3.76 L2 */ : "off", when);
     for (i = 1; i < g_cuLayerN; ++i)
         if (g_cuLayer[i].info.desc[0] || g_cuLayer[i].info.url[0])
             LogV("custom: pack \"%s\": %s%s%s", g_cuLayer[i].name, g_cuLayer[i].info.desc, g_cuLayer[i].info.url[0] ? " -- " : "",
@@ -1013,10 +1013,29 @@ static int CuFontPath(int k, const char *stem, char *path, size_t n, int *layer)
         return 1;
     }
     k -= cu;
-    if (k == 0 || k == 1) {  // v3.72 UN372: UTF-8 (g_dirU); a path that does not fit is not opened (never cut into another name)
-        if (_snprintf_s(path, n, _TRUNCATE, k == 0 ? "%s" OWN_DIR "\\fonts\\%s.sh4font" : "%sfonts\\%s.sh4font", g_dirU, stem) < 0) path[0] = 0;
-    } else return 0;
-    return 1;
+    {   // v3.76 L2: the stock places come from the path table (OWNP_FONTS: data\fonts, fonts, <game>\fonts), built here in UTF-8 (g_dirU)
+        // because the table's own builders are ANSI and the font name / game folder may not be. A place that is the same path as an
+        // earlier one (root layout) is skipped. v3.72 UN372: a path that does not fit is not opened (never cut into another name).
+        const OwnItem *it = &kOwnItems[OWNP_FONTS];
+        const char *const gu = g_dirU[0] ? g_dirU : g_dir;
+        char seen[4][MAX_PATH];
+        int p, ns = 0;
+        for (p = 0; p < 4 && it->place[p].rel; ++p) {
+            int fit, dup = 0, j;
+            const char *own = it->place[p].root == 'G' ? "" : OWN_DIR "\\";  // (shipped: under SH4Refined\ in either layout, as before v3.76)
+            fit = _snprintf_s(seen[ns], MAX_PATH, _TRUNCATE, "%s%s%s%s%s.sh4font", gu, own, it->place[p].rel, it->place[p].rel[0] ? "\\" : "", stem) >= 0;
+            if (fit)
+                for (j = 0; j < ns; ++j)
+                    if (OwnPathSame(seen[j], seen[ns])) { dup = 1; break; }
+            if (dup) continue;
+            if (ns++ != k) continue;
+            if (!fit || strlen(seen[ns - 1]) + 1 > n) { path[0] = 0; return 1; }
+            strcpy_s(path, n, seen[ns - 1]);
+            if (p >= 1 && U8GetAttr(path) != INVALID_FILE_ATTRIBUTES) OwnNoteOld(OWNP_FONTS);  // an old place that really holds it
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // ---------------------------------------------------------------- [Custom] Dump=1 (custom_dump\)
@@ -1142,16 +1161,9 @@ out:
 
 static int CuDumpDirMake(void)  // 1 = SH4Refined\custom_dump\ is there (made at the first dump)
 {
-    char d[MAX_PATH];
     if (g_cuDumpDirOk) return g_cuDumpDirOk > 0;
-    sprintf_s(d, sizeof d, "%s" OWN_DIR, g_dir);
-    CreateDirectoryA(d, NULL);
-    sprintf_s(g_cuDumpDir, sizeof g_cuDumpDir, "%s" OWN_DIR "\\custom_dump", g_dir);
-    CreateDirectoryA(g_cuDumpDir, NULL);
-    {
-        const DWORD at = GetFileAttributesA(g_cuDumpDir);
-        g_cuDumpDirOk = at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY) ? 1 : -1;
-    }
+    // v3.76 L2: SH4Refined\logs\custom_dump\ (made with logs\), or the old SH4Refined\custom_dump\ when only that one exists
+    g_cuDumpDirOk = OwnWriteDir(OWNP_CUSTOM_DUMP, g_cuDumpDir, sizeof g_cuDumpDir) ? 1 : -1;
     if (g_cuDumpDirOk > 0) InitializeCriticalSection(&g_cuDumpCs);
     Log("custom: dump: %s %s", CuRel(g_cuDumpDir), g_cuDumpDirOk > 0 ? "(each full-screen picture once a start: original, template, "
         "the stock wide picture, index.tsv; set [Custom] Dump=0 again when done)" : "could not be made: no dump");

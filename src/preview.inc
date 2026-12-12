@@ -310,16 +310,13 @@ static void PvGamePath(char *out, size_t n, const char *file)
 // else the package's place (missing: said by PvInstall's line). Which one is logged.
 static void PvShipPathPick(void)
 {
-    char sub[MAX_PATH], root[MAX_PATH];
-    int subOk, w;
-    PvGamePath(root, sizeof root, PV_STOCK_FILE);
-    subOk = _snprintf_s(sub, sizeof sub, _TRUNCATE, "%s%s" OWN_DIR "\\" OWN_PREVIEW "\\" PV_STOCK_FILE, g_dir,
-                        g_dir[0] && g_dir[strlen(g_dir) - 1] == '\\' ? "" : "\\") >= 0;
-    w = PvShipWhere(subOk && OwnIsFile(sub), root[0] && OwnIsFile(root), subOk);
-    strcpy_s(g_pvShipPath, sizeof g_pvShipPath, w == PVSHIP_SUB ? sub : root);
+    // v3.76 L1: through the path table (OWNP_PREVIEW_STOCK: data\preview\, then preview\, then the game folder), the same function
+    // as every other picture (OwnPreviewFile); the root layout reads the game folder's, as before.
+    char path[MAX_PATH];
+    OwnFindShipFile(OWNP_PREVIEW_STOCK, PV_STOCK_FILE, path, sizeof path);  // (review: the shipped picture is under <game>\SH4Refined\ in either layout, v3.69.1 PS3691)
+    strcpy_s(g_pvShipPath, sizeof g_pvShipPath, path);
     Log("screen effects: the shipped stock picture is read from %s (%s)", g_pvShipPath[0] ? g_pvShipPath : "(path too long)",
-        w == PVSHIP_SUB ? (OwnIsFile(sub) ? OWN_DIR "\\" OWN_PREVIEW "\\, where the package puts it" : "missing: " OWN_DIR "\\" OWN_PREVIEW "\\ is where the package puts it")
-                        : (OwnIsFile(root) ? "the game folder: none in " OWN_DIR "\\" OWN_PREVIEW "\\" : "missing; the game folder (the path to " OWN_DIR "\\" OWN_PREVIEW "\\ is too long)"));
+        !path[0] ? "the path is too long" : OwnIsFile(path) ? "found" : "missing: the package puts it in " OWN_DIR "\\data\\preview\\");
 }
 static void PvInstall(void)
 {
@@ -331,9 +328,17 @@ static void PvInstall(void)
     PvShipPathPick();  // v3.69.1 PS3691: SH4Refined\preview\ first, then the game folder, in either layout (was OwnPreviewFile)  // v3.58 PV358  // v3.60 PV360: the shipped one (g_pvStockPath: PvStockChoose)
     OwnPreviewFile(mineAt, sizeof mineAt, PV_MINE_FILE);
     if (g_ownLayout && !_strnicmp(mineAt, g_own, strlen(g_own))) {
-        OwnPreviewFile(g_pvMinePath, sizeof g_pvMinePath, PV_MINE_FILE);  // (not in the game folder: all three in preview\)
-        if (_snprintf_s(g_pvMineNewPath, sizeof g_pvMineNewPath, _TRUNCATE, "%s" OWN_PREVIEW "\\" PV_MINE_NEW_FILE, g_own) < 0) g_pvMineNewPath[0] = 0;
-        if (_snprintf_s(g_pvMineOldPath, sizeof g_pvMineOldPath, _TRUNCATE, "%s" OWN_PREVIEW "\\" PV_MINE_OLD_FILE, g_own) < 0) g_pvMineOldPath[0] = 0;
+        // v3.76 L1: the F7 set is in custom\preview\ (new, or nowhere yet) or in SH4Refined\preview\ (old): all three names follow the
+        // set's own folder, so a set never splits; a new one is made in custom\preview\ (OwnPreviewDir)
+        char *cut;
+        OwnPreviewDir();
+        strcpy_s(g_pvMinePath, sizeof g_pvMinePath, mineAt);
+        cut = strrchr(mineAt, '\\');
+        if (cut && (size_t)(cut - mineAt) + 1 + sizeof PV_MINE_OLD_FILE < sizeof mineAt) {
+            cut[1] = 0;
+            if (_snprintf_s(g_pvMineNewPath, sizeof g_pvMineNewPath, _TRUNCATE, "%s" PV_MINE_NEW_FILE, mineAt) < 0) g_pvMineNewPath[0] = 0;
+            if (_snprintf_s(g_pvMineOldPath, sizeof g_pvMineOldPath, _TRUNCATE, "%s" PV_MINE_OLD_FILE, mineAt) < 0) g_pvMineOldPath[0] = 0;
+        } else g_pvMineNewPath[0] = g_pvMineOldPath[0] = 0;
     } else {
         PvGamePath(g_pvMinePath, sizeof g_pvMinePath, PV_MINE_FILE);  // v3.60 PV360: the user's set and F7's two working names
         PvGamePath(g_pvMineNewPath, sizeof g_pvMineNewPath, PV_MINE_NEW_FILE);

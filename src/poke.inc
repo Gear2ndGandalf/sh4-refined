@@ -1451,7 +1451,9 @@ static void TpkReadIni(void)
         while (n && (dir[n - 1] == '\\' || dir[n - 1] == '/' || dir[n - 1] == ' ')) dir[--n] = 0;
     }
     g_tpkDirSet = dir[0] != 0;
-    sprintf_s(ts, sizeof ts, "%s" OWN_DIR "\\Texture Studio", g_dir);  // g_dir ends with a backslash
+    // v3.76 L2: Texture Studio's folder = Tools\Texture Studio when it exists, else the old SH4Refined\Texture Studio (neither: the new
+    // name, which U8GetAttr below then finds missing = no default, as before). Same ANSI game path as before (g_dir).
+    OwnFindShipDir(OWNP_TS, NULL, ts, sizeof ts);  // (<game>\SH4Refined\ in either layout, as before)
     if (g_tpkDirSet) {
         if (dir[1] == ':' || (dir[0] == '\\' && dir[1] == '\\')) strcpy_s(g_tpkDir, sizeof g_tpkDir, dir);
         else U8JoinDir(g_tpkDir, sizeof g_tpkDir, g_dir, dir);  // v3.75 E3-08: one UTF-8 path
@@ -1461,7 +1463,7 @@ static void TpkReadIni(void)
         }
     } else {
         if (U8GetAttr(ts) == INVALID_FILE_ATTRIBUTES) {
-            Log("texture poke: SH4 Texture Studio is not installed (no " OWN_DIR "\\Texture Studio\\) and PokeDir is empty: the live "
+            Log("texture poke: SH4 Texture Studio is not installed (no " OWN_DIR "\\Tools\\Texture Studio\\ and no " OWN_DIR "\\Texture Studio\\) and PokeDir is empty: the live "
                 "preview is off");
             return;
         }

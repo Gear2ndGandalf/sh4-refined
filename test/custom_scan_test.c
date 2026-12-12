@@ -16,6 +16,11 @@
 static char g_dir[MAX_PATH], g_iniPath[MAX_PATH], g_wartDir[MAX_PATH];
 static HMODULE g_self;  // v3.72 UN372: NULL here: custom.inc takes g_dir (the test root) as the folder
 static int g_iniFallback;
+#include "../src/ownpath_sim.h"  // v3.76 L2: the path table (custom.inc's stock font places)
+static char g_ownBuf[MAX_PATH];
+static const char *g_own = g_ownBuf;
+static void OwnNoteOld(int id) { (void)id; }
+static int OwnWriteDir(int id, char *out, size_t n) { (void)id, (void)out, (void)n; return 0; }
 static DWORD g_wartFrame;
 static char g_logBuf[1 << 16];
 static size_t g_logLen;
@@ -208,6 +213,7 @@ int main(void)
     Wipe(g_root);
     CreateDirectoryA(g_root, NULL);
     strcpy_s(g_dir, sizeof g_dir, g_root);
+    sprintf_s(g_ownBuf, sizeof g_ownBuf, "%sSH4Refined\\", g_root);
     sprintf_s(g_iniPath, sizeof g_iniPath, "%sSH4Refined\\SH4Refined.ini", g_root);
     sprintf_s(g_wartDir, sizeof g_wartDir, "%sSH4Refined\\widescreen", g_root);
     sprintf_s(cudir, sizeof cudir, "%sSH4Refined\\custom", g_root);
@@ -270,7 +276,8 @@ int main(void)
     CHECK(CuFontPath(k++, "MyFont", path, sizeof path, &layer) && layer == 1 && strstr(path, "Perfect End Strange Memos\\fonts\\"), "font 1");
     CHECK(CuFontPath(k++, "MyFont", path, sizeof path, &layer) && layer == 2, "font 2");
     CHECK(CuFontPath(k++, "MyFont", path, sizeof path, &layer) && layer == 3, "font 3");
-    CHECK(CuFontPath(k++, "MyFont", path, sizeof path, &layer) && layer == -1 && strstr(path, "SH4Refined\\fonts\\MyFont"), "stock fonts");
+    CHECK(CuFontPath(k++, "MyFont", path, sizeof path, &layer) && layer == -1 && strstr(path, "SH4Refined\\data\\fonts\\MyFont"), "stock fonts (v3.76 data\\fonts)");
+    CHECK(CuFontPath(k++, "MyFont", path, sizeof path, &layer) && layer == -1 && strstr(path, "SH4Refined\\fonts\\MyFont"), "stock fonts (the old SH4Refined\\fonts)");
     CHECK(CuFontPath(k++, "MyFont", path, sizeof path, &layer) && layer == -1 && !strstr(path, "SH4Refined"), "game fonts\\");
     CHECK(!CuFontPath(k, "MyFont", path, sizeof path, &layer), "no more");
     // a bad file falls through: the next one is the PES file
@@ -551,7 +558,7 @@ int main(void)
               !CuCand(CU_KIND_TEX, 0x0123456789abcdefULL, 0) && CuLayerOf(CU_KIND_WIDE, BARMEM, 0) == -1 && CuWideSig(SHIRO) == CU_SIG_BASE,
               "YC368: Off: every custom lookup answers none at once (the lists are still the old ones: %d Wide Art)", g_cuList[0].n);
         CHECK(g_cuList[0].n > 0, "YC368: (the lists themselves wait for the re-read)");
-        CHECK(CuFontPath(0, "MyFont", path, sizeof path, &layer) && layer == -1 && strstr(path, "SH4Refined\\fonts\\MyFont"),
+        CHECK(CuFontPath(0, "MyFont", path, sizeof path, &layer) && layer == -1 && strstr(path, "SH4Refined\\data\\fonts\\MyFont"),
               "YC368: Off: fonts from the stock places only");
         CHECK(!CuDumpOn(), "YC368: Off: no dump");
         GetPrivateProfileStringA("Custom", "Enabled", "?", v, sizeof v, g_iniPath);

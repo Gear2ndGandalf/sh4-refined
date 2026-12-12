@@ -20,6 +20,9 @@ static HMODULE g_self;
 static char g_dir[MAX_PATH], g_iniPath[MAX_PATH], g_wartDir[MAX_PATH], g_ownBuf[MAX_PATH];
 static const char *g_own = g_ownBuf;
 static int g_iniFallback;
+#include "../src/ownpath_sim.h"  // v3.76 L2: the path table (custom.inc's stock font places)
+static void OwnNoteOld(int id) { (void)id; }
+static int OwnWriteDir(int id, char *out, size_t n) { (void)id, (void)out, (void)n; return 0; }
 static DWORD g_wartFrame;
 static char g_logBuf[1 << 16];
 static size_t g_logLen;

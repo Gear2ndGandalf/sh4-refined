@@ -26,6 +26,7 @@
 //     would read different files: a reported compatibility failure (g_ownIniCompat, one ANOMALY line; Codex R2C-PKG-003).
 // sh4windowmod.c includes this after file_names.inc and logrotate_sim.h; test\ownfolder_test.c tests it on a scratch folder.
 #include "u8enc_sim.h"  // v3.75 B3-10: IniEncKind / IniEncToUtf8 (UTF-16 and BOM inis)
+#include "ownpath_sim.h"  // v3.76 L1: the path table of layout 2 (new place, then the old places in read order)
 #define OWN_DIR "SH4Refined"
 #define OWN_MUTED "SH4Refined.muted"
 #define OWN_PREVIEW "preview"
@@ -75,6 +76,121 @@ static const char *OwnRel(const char *path, const char *dir)  // path shown rela
 {
     const size_t n = strlen(dir);
     return !_strnicmp(path, dir, n) ? path + n : path;
+}
+
+// v3.76 L1: the path table's readers. g_ownOldSeen has bit (1 << id) for every item that was found at an OLD place (a v3.75 or
+// older layout, or a hand-copied install): OwnOldNote says so once, after start-up. The dll only reads those places; the
+// installer (and later units' moves) tidy them. exists = a file or a folder.
+static unsigned g_ownOldSeen;
+static int OwnExistsAny(const char *p) { return GetFileAttributesA(p) != INVALID_FILE_ATTRIBUTES; }
+static int OwnFind(int id, const char *leaf, char *out, size_t n)
+{
+    const int k = OwnPathFind(id, leaf, g_dir, g_own, out, n, OwnExistsAny);
+    if (k >= 1) g_ownOldSeen |= 1u << id;
+    return k;
+}
+#define OWN_HAVE_OLDSEEN 1  // (renderer.inc is also built alone by test\rend_test.c: it notes only when this is defined)
+static void OwnNoteOld(int id) { g_ownOldSeen |= 1u << id; }
+// v3.76 L2: like OwnFind, but a folder item counts only where it is a FOLDER (a stray file named like the place is not one).
+static int OwnFindDir(int id, const char *leaf, char *out, size_t n)
+{
+    const int k = OwnPathFind(id, leaf, g_dir, g_own, out, n, OwnIsDir);
+    if (k >= 1) g_ownOldSeen |= 1u << id;
+    return k;
+}
+// v3.76 (review): SHIPPED items (fonts, the stock wide art, the stock preview picture, Texture Studio) are read under <game>\SH4Refined\
+// in EITHER layout: in the root layout (g_own == g_dir: SH4Refined\ is there but cannot be written, or is no folder) the package's files
+// are still where the installer put them, as v3.66 .. v3.75 read them. OwnShip fills that folder with a trailing backslash (g_own when
+// it does not fit; built at each call: no shared buffer between threads). The dll's own written files keep g_own.
+static const char *OwnShip(char *ship, size_t n)
+{
+    if (_snprintf_s(ship, n, _TRUNCATE, "%s" OWN_DIR "\\", g_dir) < 0) strcpy_s(ship, n, g_own);
+    return ship;
+}
+static int OwnFindShipDir(int id, const char *leaf, char *out, size_t n)  // a shipped FOLDER item: new place, then the old ones
+{
+    char ship[MAX_PATH];
+    const int k = OwnPathFind(id, leaf, g_dir, OwnShip(ship, sizeof ship), out, n, OwnIsDir);
+    if (k >= 1) g_ownOldSeen |= 1u << id;
+    return k;
+}
+static int OwnFindShipFile(int id, const char *leaf, char *out, size_t n)  // a file inside a shipped folder item
+{
+    char ship[MAX_PATH];
+    const int k = OwnPathFind(id, leaf, g_dir, OwnShip(ship, sizeof ship), out, n, OwnIsFile);
+    if (k >= 1) g_ownOldSeen |= 1u << id;
+    return k;
+}
+// v3.76 L2: the folder a hidden writer (dump, diag) writes into: out = the folder (no trailing backslash), 1 = it is there.
+// Where the OLD folder exists and the new one does not, that one is used (no split dump: counted as old-seen). Else the new place is
+// made (every missing level under the own folder: logs\ first); when that fails the old place is tried (one log note).
+static int OwnWriteDir(int id, char *out, size_t n)
+{
+    char old[MAX_PATH], *p;
+    const size_t lo = strlen(g_own);
+    if (OwnFindDir(id, NULL, out, n) >= 0) return 1;
+    if (!out[0]) return 0;
+    for (p = out + lo; *p; ++p)
+        if (*p == '\\') {
+            *p = 0;
+            CreateDirectoryA(out, NULL);  // (an existing level is fine; the last one is checked below)
+            *p = '\\';
+        }
+    if (OwnMakeDir(out)) return 1;
+    Log("files: %s could not be made (error %lu): the old place is used", out, GetLastError());
+    if (OwnPathAt(id, 1, g_dir, g_own, old, sizeof old) && strlen(old) < n && OwnMakeDir(old)) {
+        strcpy_s(out, n, old);
+        OwnNoteOld(id);
+        return 1;
+    }
+    return 0;
+}
+// v3.76 L3: fonts, dgVoodoo, the dumps and the pictures are resolved lazily (after the note): at the point of the note their old
+// places are probed here (existence only, nothing is opened or made), so the one line names every item still read from an old place.
+static void OwnOldProbe(void)
+{
+    char p[MAX_PATH];
+    static const int kShip[] = { OWNP_FONTS, OWNP_WIDE, OWNP_DGV, OWNP_TS };  // (shipped: under <game>\SH4Refined\ in either layout)
+    static const int kDirs[] = { OWNP_CUSTOM_DUMP, OWNP_WIDE_DUMP, OWNP_DIAG };
+    static const int kFiles[] = { OWNP_LOG, OWNP_PREVLOG, OWNP_START, OWNP_MUTED, OWNP_PRESETS_UNDO };
+    int i;
+    for (i = 0; i < (int)(sizeof kShip / sizeof kShip[0]); ++i) OwnFindShipDir(kShip[i], NULL, p, sizeof p);
+    for (i = 0; i < (int)(sizeof kDirs / sizeof kDirs[0]); ++i) OwnFindDir(kDirs[i], NULL, p, sizeof p);
+    for (i = 0; i < (int)(sizeof kFiles / sizeof kFiles[0]); ++i) OwnFind(kFiles[i], NULL, p, sizeof p);
+    // (a picture folder's last place is the game folder itself, which always exists: they are asked by a picture's name)
+    OwnFindShipFile(OWNP_PREVIEW_STOCK, "SH4Refined_preview_stock.dds", p, sizeof p);
+    OwnFind(OWNP_PREVIEW_MINE, "SH4Refined_preview_mine.dds", p, sizeof p);
+    OwnFind(OWNP_PREVIEW_MINE, "preview.dds", p, sizeof p);
+}
+static void OwnOldNote(void)  // once, after start-up: ONE line when anything was found at an old place
+{
+    char names[256] = "";
+    int id;
+    OwnOldProbe();
+    if (!g_ownOldSeen) return;
+    for (id = 0; id < OWNP_N; ++id)
+        if (g_ownOldSeen & (1u << id)) {
+            if (names[0]) strcat_s(names, sizeof names, ", ");
+            strcat_s(names, sizeof names, kOwnNames[id]);
+        }
+    Log("files: old layout files found (%s): run the installer once to tidy them; they are read where they are", names);
+    g_ownOldSeen = 0;
+}
+// v3.76 L1: the retired folder (S\logs\retired, made when needed: logs\ first) for a quarantined or converted ini copy: out =
+// <retired>\<the file's own name>. 0 = it could not be made, or the root layout (out = path unchanged: beside the ini, as before v3.76).
+static int OwnRetiredFile(const char *path, char *out, size_t n)
+{
+    char d[MAX_PATH];
+    const char *name = strrchr(path, '\\');
+    name = name ? name + 1 : path;
+    if (g_ownLayout && OwnPathNew(OWNP_RETIRED, g_dir, g_own, d, sizeof d)) {
+        char logs[MAX_PATH];
+        strcpy_s(logs, sizeof logs, d);
+        *strrchr(logs, '\\') = 0;  // (S\logs: the parent of retired)
+        if (OwnMakeDir(logs) && OwnMakeDir(d) && sprintf_s(out, n, "%s\\%s", d, name) > 0) return 1;
+    }
+    strcpy_s(out, n, path);
+    return 0;
 }
 
 // The write probe: 1 = a file could be made, written, closed and deleted in folder (ends without a backslash).
@@ -200,7 +316,7 @@ static size_t OwnIniRecode(const char *path, char *buf, size_t got)
     static char snap[OWN_INI_READ_MAX + 1], chk[OWN_INI_READ_MAX + 2];  // v3.75 SH4-375-103: the snapshot and the read-backs
     const int kind = IniEncKind((const unsigned char *)buf, got);
     const size_t n = IniEncToUtf8(kind, (const unsigned char *)buf, got, cv, sizeof cv);
-    char bak[MAX_PATH + 24], tmp[MAX_PATH + 16];
+    char bak[MAX_PATH + 24], tmp[MAX_PATH + 16], bakBase[MAX_PATH];
     const char *why = "";
     size_t i, r;
     int ok = 0, k;
@@ -212,13 +328,14 @@ static size_t OwnIniRecode(const char *path, char *buf, size_t got)
     else return got;
     if (got >= OWN_INI_READ_MAX) return n;  // (cut by the read cap: not the whole file, never rewritten)
     if (sprintf_s(tmp, sizeof tmp, "%s.sh4r-enc-%lu.tmp", path, GetCurrentProcessId()) < 0) return n;
+    OwnRetiredFile(path, bakBase, sizeof bakBase);  // v3.76 L1: the backup goes to logs\retired\ (beside the ini when that cannot be made)
     // v3.75 SH4-375-103: (1) buf was read once = the snapshot. (2) the backup: a free name gets the snapshot; an existing one
     // with the same bytes is used; a different one is kept and the next free numbered name (.1 .. .9) is tried
     bak[0] = 0;
     for (k = 0; k <= 9 && !bak[0]; ++k) {
         char cand[MAX_PATH + 24];
         const char *ext = kind == INIENC_U8BOM ? "utf8bom" : "utf16";
-        if (k ? sprintf_s(cand, sizeof cand, "%s.%s.%d.bak", path, ext, k) < 0 : sprintf_s(cand, sizeof cand, "%s.%s.bak", path, ext) < 0) return n;
+        if (k ? sprintf_s(cand, sizeof cand, "%s.%s.%d.bak", bakBase, ext, k) < 0 : sprintf_s(cand, sizeof cand, "%s.%s.bak", bakBase, ext) < 0) return n;
         if (GetFileAttributesA(cand) == INVALID_FILE_ATTRIBUTES) {
             if (!OwnWriteBytes(cand, snap, got, CREATE_NEW)) { why = "the backup could not be written"; goto fail; }
             memcpy(bak, cand, strlen(cand) + 1);
@@ -490,7 +607,7 @@ static void OwnMutedAdoptDone(const char *dir, const char *own, char *note, size
 // valid: renamed aside, no replace. 1 = nothing to do or set aside; 0 = it could not be set aside (g_ownIniCompat).
 static int OwnIniQuarantine(const char *dir, char *note, size_t nn, char *anom, size_t an)
 {
-    char sub[MAX_PATH], to[MAX_PATH + 48];
+    char sub[MAX_PATH], to[MAX_PATH + 48], aside[MAX_PATH];
     SYSTEMTIME t;
     DWORD err = 0;
     int k;
@@ -502,8 +619,9 @@ static int OwnIniQuarantine(const char *dir, char *note, size_t nn, char *anom, 
         if (st != OWNI_BAD) return 1;
     }
     GetLocalTime(&t);
+    OwnRetiredFile(sub, aside, sizeof aside);  // v3.76 L1: set aside into logs\retired\ (beside the ini when that cannot be made)
     for (k = 1; k <= 9; ++k) {
-        sprintf_s(to, sizeof to, "%s.invalid-%04u%02u%02u-%02u%02u%02u%s", sub, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
+        sprintf_s(to, sizeof to, "%s.invalid-%04u%02u%02u-%02u%02u%02u%s", aside, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
                   t.wSecond, k == 1 ? "" : k == 2 ? "-2" : k == 3 ? "-3" : k == 4 ? "-4" : k == 5 ? "-5" : k == 6 ? "-6" :
                   k == 7 ? "-7" : k == 8 ? "-8" : "-9");
         if (OwnMove(sub, to)) {
@@ -659,24 +777,26 @@ static void OwnMigrateLog(const char *dir, const char *own, const char *name, ch
 
 // A picture set <stem>.dds / .heat / .spirit / .cold into SH4Refined\preview\: all or none (put back on a failure), never
 // over a file of the same name there.
-static void OwnMigrateSet(const char *dir, const char *own, const char *stem, char *note, size_t nn)
+// v3.76 L3: the one rule (all or none, no replace, put back on a failure) for a set moving srcBase -> dstBase (both end with a
+// backslash); srcLabel / dstLabel only word the notes. Returns the number of files moved (0 = none, nothing changed).
+static int OwnMoveSet(const char *srcBase, const char *dstBase, const char *stem, const char *srcLabel, const char *dstLabel,
+                      char *note, size_t nn)
 {
     static const char *const kExt[4] = { ".dds", ".heat", ".spirit", ".cold" };
     char src[4][MAX_PATH], dst[4][MAX_PATH];
     int have[4], moved[4] = { 0, 0, 0, 0 }, k, n = 0;
     DWORD err = 0;
     for (k = 0; k < 4; ++k) {
-        if (sprintf_s(src[k], MAX_PATH, "%s%s%s", dir, stem, kExt[k]) < 0 ||
-            sprintf_s(dst[k], MAX_PATH, "%s" OWN_PREVIEW "\\%s%s", own, stem, kExt[k]) < 0) return;
+        if (sprintf_s(src[k], MAX_PATH, "%s%s%s", srcBase, stem, kExt[k]) < 0 ||
+            sprintf_s(dst[k], MAX_PATH, "%s%s%s", dstBase, stem, kExt[k]) < 0) return 0;
         have[k] = OwnIsFile(src[k]);
         n += have[k];
         if (have[k] && GetFileAttributesA(dst[k]) != INVALID_FILE_ATTRIBUTES) {
-            OwnNote(note, nn, "%s.* left in the game folder (" OWN_DIR "\\" OWN_PREVIEW "\\ has %s%s: that one is used)", stem,
-                    stem, kExt[k]);
-            return;
+            OwnNote(note, nn, "%s.* left in %s (%s has %s%s: that one is used)", stem, srcLabel, dstLabel, stem, kExt[k]);
+            return 0;
         }
     }
-    if (!n) return;
+    if (!n) return 0;
     for (k = 0; k < 4; ++k) {
         if (!have[k]) continue;
         if (!OwnMove(src[k], dst[k])) {
@@ -684,14 +804,22 @@ static void OwnMigrateSet(const char *dir, const char *own, const char *stem, ch
             err = GetLastError();
             for (j = 0; j < k; ++j)
                 if (moved[j] && !OwnMove(dst[j], src[j]))
-                    OwnNote(note, nn, "%s%s could not be put back (error %lu): it is in " OWN_DIR "\\" OWN_PREVIEW "\\", stem, kExt[j],
-                            GetLastError());
-            OwnNote(note, nn, "%s.* left in the game folder (%s%s could not be moved, error %lu; read from there)", stem, stem,
+                    OwnNote(note, nn, "%s%s could not be put back (error %lu): it is in %s", stem, kExt[j], GetLastError(), dstLabel);
+            OwnNote(note, nn, "%s.* left in %s (%s%s could not be moved, error %lu; read from there)", stem, srcLabel, stem,
                     kExt[k], err);
-            return;
+            return 0;
         }
         moved[k] = 1;
     }
+    return n;
+}
+static void OwnMigrateSet(const char *dir, const char *own, const char *stem, char *note, size_t nn)
+{
+    char base[MAX_PATH];
+    int n;
+    if (sprintf_s(base, sizeof base, "%s" OWN_PREVIEW "\\", own) < 0) return;
+    n = OwnMoveSet(dir, base, stem, "the game folder", OWN_DIR "\\" OWN_PREVIEW "\\", note, nn);
+    if (!n) return;
     g_ownMoved += n;
     OwnNote(note, nn, "%s.* (%d file(s)) -> " OWN_DIR "\\" OWN_PREVIEW "\\", stem, n);
 }
@@ -803,6 +931,196 @@ static void OwnMigrateIni(const char *dir, const char *own, char *note, size_t n
             "no longer read)");
 }
 
+// ---------------------------------------------------------------- v3.76 L3: what the dll writes moves into layout 2
+// Only files and folders the dll itself made (logs, the start marker, the F7 pictures, the dead presets folder, the undo record,
+// ini copies, the dump folders); never a shipped folder, an installer record or a tool's folder (the installer moves those).
+// Every move: no replace (a target that exists = the source stays, one note), never delete, never across volumes (a rename).
+static int g_l3Ret;  // logs\retired: 0 = not tried yet in this start, 1 = there, -1 = could not be made (said once)
+static int g_l3N;    // items moved by these steps in this start (the summary line)
+static char g_l3Names[256];
+static void OwnL3Count(const char *what)
+{
+    ++g_l3N;
+    ++g_ownMoved;
+    if (!strstr(g_l3Names, what) && strlen(g_l3Names) + strlen(what) + 3 < sizeof g_l3Names) {
+        if (g_l3Names[0]) strcat_s(g_l3Names, sizeof g_l3Names, ", ");
+        strcat_s(g_l3Names, sizeof g_l3Names, what);
+    }
+}
+static int OwnL3Parents(const char *own, const char *path)  // 1 = every folder above path (below own) is there, made when missing
+{
+    char t[MAX_PATH], *p;
+    if (strlen(path) >= sizeof t || _strnicmp(path, own, strlen(own))) return 0;
+    strcpy_s(t, sizeof t, path);
+    for (p = t + strlen(own); *p; ++p)
+        if (*p == '\\') {
+            *p = 0;
+            if (!OwnMakeDir(t)) return 0;
+            *p = '\\';
+        }
+    return 1;
+}
+static int OwnL3Retired(const char *dir, const char *own, char *out, size_t n, char *note, size_t nn)  // out = S\logs\retired
+{
+    if (!OwnPathNew(OWNP_RETIRED, dir, own, out, n)) return 0;
+    if (!g_l3Ret) {
+        g_l3Ret = OwnL3Parents(own, out) && OwnMakeDir(out) ? 1 : -1;
+        if (g_l3Ret < 0)
+            OwnNote(note, nn, "logs\\retired\\ could not be made (a file or a link in the way, or no write right): the old log, marker "
+                    "and ini copies stay where they are");
+    }
+    return g_l3Ret > 0;
+}
+// src -> dst without replace; what = the summary's name. 1 = moved. A target that exists, or a move that fails, is one note.
+static int OwnL3Move(const char *dir, const char *src, const char *dst, const char *what, char *note, size_t nn)
+{
+    DWORD err;
+    if (OwnExistsAny(dst)) {
+        OwnNote(note, nn, "%s not moved: %s exists (it stays where it is and is read there)", OwnRel(src, dir), OwnRel(dst, dir));
+        return 0;
+    }
+    if (OwnMove(src, dst)) {
+        OwnL3Count(what);
+        return 1;
+    }
+    err = GetLastError();
+    OwnNote(note, nn, "%s not moved to %s (error %lu): it stays where it is", OwnRel(src, dir), OwnRel(dst, dir), err);
+    return 0;
+}
+// 1 .. 3: item id's OLD place S\<name> (place 1) -> its new place; the parents are made. what = summary name.
+static int OwnL3Item(const char *dir, const char *own, int id, const char *what, char *note, size_t nn)
+{
+    char src[MAX_PATH], dst[MAX_PATH];
+    if (!OwnPathAt(id, 1, dir, own, src, sizeof src) || !OwnPathNew(id, dir, own, dst, sizeof dst)) return 0;
+    if (kOwnItems[id].isDir ? !OwnIsDir(src) : !OwnIsFile(src)) return 0;
+    if (OwnExistsAny(dst)) return OwnL3Move(dir, src, dst, what, note, nn);  // (the note says why)
+    if (!OwnL3Parents(own, dst)) {
+        OwnNote(note, nn, "%s not moved: a folder above %s could not be made (a file or a link in the way, or no write right)",
+                OwnRel(src, dir), OwnRel(dst, dir));
+        return 0;
+    }
+    return OwnL3Move(dir, src, dst, what, note, nn);
+}
+// 1: SH4Refined.log / .prev.log left in SH4Refined\ by v3.75 and older -> logs\ (same name) when the log there does not exist yet at
+// this moment, else logs\retired\ as <stem>-<n>.log (the first n that is free). This runs inside OwnMigrate, BEFORE LogRotate and
+// before the new log is opened (sh4windowmod.c Init): a log moved to logs\ is then archived by LogRotate like any other.
+static void OwnL3Logs(const char *dir, const char *own, char *note, size_t nn)
+{
+    static const int kId[2] = { OWNP_PREVLOG, OWNP_LOG };
+    static const char *const kFmt[2] = { "%s\\SH4Refined.prev-%d.log", "%s\\SH4Refined-%d.log" };
+    int i;
+    for (i = 0; i < 2; ++i) {
+        char src[MAX_PATH], dst[MAX_PATH], ret[MAX_PATH], alt[MAX_PATH];
+        int k;
+        if (!OwnPathAt(kId[i], 1, dir, own, src, sizeof src) || !OwnIsFile(src)) continue;
+        if (!OwnPathNew(kId[i], dir, own, dst, sizeof dst)) continue;
+        if (!OwnExistsAny(dst)) { OwnL3Item(dir, own, kId[i], "logs", note, nn); continue; }
+        if (!OwnL3Retired(dir, own, ret, sizeof ret, note, nn)) continue;
+        for (k = 1; k < 1000; ++k) {
+            if (sprintf_s(alt, sizeof alt, kFmt[i], ret, k) < 0) break;
+            if (OwnExistsAny(alt)) continue;
+            OwnL3Move(dir, src, alt, "logs", note, nn);
+            break;
+        }
+    }
+}
+// 6: one of the dll's own ini copies left beside the ini: SH4Refined.ini.invalid-*, .utf16*.bak, .utf8bom*.bak. Never the ini
+// itself, never *.cmbak (the Content Manager's) and never a *.tmp.
+static int OwnL3IsIniCopy(const char *name)
+{
+    static const char kIni[] = SH4R_INI ".";
+    const size_t l = strlen(name);
+    const int tmp = l >= 4 && !_stricmp(name + l - 4, ".tmp"), cm = l >= 6 && !_stricmp(name + l - 6, ".cmbak"), bak = l >= 4 && !_stricmp(name + l - 4, ".bak");
+    if (_strnicmp(name, kIni, sizeof kIni - 1) || tmp || cm) return 0;
+    name += sizeof kIni - 1;
+    if (!_strnicmp(name, "invalid-", 8)) return 1;
+    return (!_strnicmp(name, "utf16", 5) || !_strnicmp(name, "utf8bom", 7)) && bak;
+}
+static void OwnL3IniCopies(const char *dir, const char *own, char *note, size_t nn)
+{
+    char pat[MAX_PATH], ret[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], first[LR_NAME_MAX] = "";
+    WIN32_FIND_DATAA fd;
+    HANDLE h;
+    int refused = 0;
+    if (sprintf_s(pat, sizeof pat, "%s" SH4R_INI ".*", own) < 0) return;
+    h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || !OwnL3IsIniCopy(fd.cFileName)) continue;
+        if (!OwnL3Retired(dir, own, ret, sizeof ret, note, nn)) break;
+        if (sprintf_s(src, sizeof src, "%s%s", own, fd.cFileName) < 0 || sprintf_s(dst, sizeof dst, "%s\\%s", ret, fd.cFileName) < 0) continue;
+        if (OwnExistsAny(dst) || !OwnMove(src, dst)) {
+            if (!refused++) strncpy_s(first, sizeof first, fd.cFileName, _TRUNCATE);
+            continue;
+        }
+        OwnL3Count("ini copies");
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    if (refused) OwnNote(note, nn, "%d ini copy file(s) left beside the ini (%s%s: a same name in logs\\retired\\, or locked)", refused, first, refused > 1 ? ", ..." : "");
+}
+// 3: the F7 picture sets in SH4Refined\preview\ -> custom\preview\ by OwnMoveSet (all or none per set). The stock pictures stay
+// (the installer moves them). custom\preview\ is a folder name the content scan reserves (custom_sim.h kCuKindDir) and only the
+// widescreen / textures / fonts kinds are scanned (custom.inc CuScanKind, handshake.inc): nothing there is read as content.
+static void OwnL3Sets(const char *dir, const char *own, char *note, size_t nn)
+{
+    static const char *const kSets[4] = { "SH4Refined_preview_mine", "SH4Refined_preview_mine_new", "SH4Refined_preview_mine_old",
+                                          "preview" };
+    static const char *const kExt[4] = { ".dds", ".heat", ".spirit", ".cold" };
+    char from[MAX_PATH], to[MAX_PATH], f[MAX_PATH];
+    int k, e, any = 0, made = 0;
+    if (!OwnPathAt(OWNP_PREVIEW_MINE, 1, dir, own, from, sizeof from) || !OwnPathNew(OWNP_PREVIEW_MINE, dir, own, to, sizeof to)) return;
+    if (OwnPathSame(from, to)) return;
+    strcat_s(from, sizeof from, "\\");
+    strcat_s(to, sizeof to, "\\");
+    for (k = 0; k < 4; ++k)
+        for (e = 0; e < 4; ++e)
+            if (sprintf_s(f, sizeof f, "%s%s%s", from, kSets[k], kExt[e]) > 0 && OwnIsFile(f)) any = 1;
+    if (!any) return;
+    {
+        char t[MAX_PATH];
+        strcpy_s(t, sizeof t, to);
+        t[strlen(t) - 1] = 0;
+        made = OwnL3Parents(own, t) && OwnMakeDir(t);
+        if (!made) {
+            OwnNote(note, nn, "custom\\preview\\ could not be made (a file or a link in the way, or no write right): the F7 pictures "
+                    "stay in " OWN_DIR "\\" OWN_PREVIEW "\\");
+            return;
+        }
+    }
+    for (k = 0; k < 4; ++k) {
+        const int n = OwnMoveSet(from, to, kSets[k], OWN_DIR "\\" OWN_PREVIEW "\\", "custom\\preview\\", note, nn);
+        if (!n) continue;
+        OwnL3Count("F7 pictures");  // (one item per set; g_ownMoved counts its files, as the existing steps do)
+        g_ownMoved += n - 1;
+        OwnNote(note, nn, "%s.* (%d file(s)) -> custom\\preview\\", kSets[k], n);
+    }
+}
+static void OwnL3Layout2(const char *dir, const char *own, char *note, size_t nn)
+{
+    char ret[MAX_PATH], src[MAX_PATH], dst[MAX_PATH];
+    static const int kDump[3] = { OWNP_CUSTOM_DUMP, OWNP_WIDE_DUMP, OWNP_DIAG };
+    int i;
+    g_l3Ret = g_l3N = 0;
+    g_l3Names[0] = 0;
+    OwnL3Logs(dir, own, note, nn);  // 1
+    // 2: winmm_start.txt at the old place -> logs\retired\. Only when this start's marker is at its new place already (Init's
+    // winmm_start wrote logs\winmm_start.txt first): else the old file may be this start's own marker (logs\ not writable).
+    if (OwnPathAt(OWNP_START, 1, dir, own, src, sizeof src) && OwnIsFile(src) && OwnPathNew(OWNP_START, dir, own, dst, sizeof dst) &&
+        OwnIsFile(dst) && OwnL3Retired(dir, own, ret, sizeof ret, note, nn)) {
+        char to[MAX_PATH];
+        if (sprintf_s(to, sizeof to, "%s\\winmm_start.txt", ret) > 0) OwnL3Move(dir, src, to, "winmm_start.txt", note, nn);
+    }
+    OwnL3Sets(dir, own, note, nn);  // 3
+    if (sprintf_s(src, sizeof src, "%spresets", own) > 0 && OwnIsDir(src) &&  // 4: the dead presets folder, one rename
+        OwnL3Retired(dir, own, ret, sizeof ret, note, nn) && sprintf_s(dst, sizeof dst, "%s\\presets", ret) > 0)
+        OwnL3Move(dir, src, dst, "presets", note, nn);
+    OwnL3Item(dir, own, OWNP_PRESETS_UNDO, "presets_undo.ini", note, nn);  // 5
+    OwnL3IniCopies(dir, own, note, nn);  // 6
+    for (i = 0; i < 3; ++i) OwnL3Item(dir, own, kDump[i], kOwnNames[kDump[i]], note, nn);  // 7
+    if (g_l3N)  // 9
+        OwnNote(note, nn, "layout 2: moved %d item(s) into logs\\ / data\\ / custom\\preview\\ (%s)", g_l3N, g_l3Names);
+}
+
 // Everything above, in order, own layout only. dir: the game folder; own: SH4Refined\ (both end with a backslash).
 static void OwnMigrate(const char *dir, const char *own, char *note, size_t nn)
 {
@@ -823,31 +1141,65 @@ static void OwnMigrate(const char *dir, const char *own, char *note, size_t nn)
         OwnNote(note, nn, OWN_DIR "\\" OWN_PREVIEW "\\ could not be made (error %lu): the pictures stay in the game folder",
                 GetLastError());
     OwnMigrateIni(dir, own, note, nn);
+    OwnL3Layout2(dir, own, note, nn);  // v3.76 L3: then what the dll wrote at the v3.75 places moves on into layout 2
 }
 
 // ---------------------------------------------------------------- the readers' paths (after Init)
-// SH4Refined.muted: SH4Refined\ (own layout), unless the game folder's could not be moved there (it is still to be read).
-// The root layout: the game folder's only, the one the sound code can write (a marker SH4Refined\ holds was handed over to it
-// at Init: OwnMutedAdopt, PK366-003).
-static void OwnMutedPath(char *out, size_t n)
+// SH4Refined.muted (v3.76 L1, path table OWNP_MUTED). Own layout: the marker is READ where it is (data\, then SH4Refined\, then the
+// game folder's when only it has one: a v3.66 file that could not move) and WRITTEN at the new place data\SH4Refined.muted (made
+// when needed; when data\ cannot be made the marker stays where it is, as before v3.76). The root layout: the game folder's only,
+// the one the sound code can write (a marker SH4Refined\ holds was handed over to it at Init: OwnMutedAdopt, PK366-003).
+static void OwnMutedReadPath(char *out, size_t n)
 {
-    char root[MAX_PATH], sub[MAX_PATH];
+    char root[MAX_PATH];
     sprintf_s(root, sizeof root, "%s" OWN_MUTED, g_dir);
-    sprintf_s(sub, sizeof sub, "%s" OWN_MUTED, g_own);
-    strcpy_s(out, n, g_ownLayout && !(OwnIsFile(root) && !OwnIsFile(sub)) ? sub : root);
+    if (!g_ownLayout) { strcpy_s(out, n, root); return; }
+    OwnFind(OWNP_MUTED, NULL, out, n);  // (found: where it is; nowhere: the new place)
 }
-// A preview picture by its bare name: SH4Refined\preview\<file> in the own layout, unless only the game folder has it (a
-// set that did not move, the shipped files of an older package: R2C-PKG-001); the game folder in the root layout. "" =
-// too long.
+static void OwnMutedPath(char *out, size_t n)  // where the marker is written (and read back at this start's end)
+{
+    char sub[MAX_PATH], data[MAX_PATH];
+    OwnMutedReadPath(out, n);
+    if (!g_ownLayout) return;
+    if (!OwnPathNew(OWNP_MUTED, g_dir, g_own, sub, sizeof sub)) return;
+    sprintf_s(data, sizeof data, "%sdata", g_own);
+    if (OwnMakeDir(data)) strcpy_s(out, n, sub);  // the write goes to the new place, an old marker found elsewhere or not (the read finds it there next)
+}
+// After a marker was written (or removed) at the new place: the OLD copies it replaces (SH4Refined\SH4Refined.muted; the game
+// folder's only when SH4Refined\ is in use) are removed, so the next start does not read stale entries. The marker is the mod's
+// own file and the new one names every entry still to do.
+static void OwnMutedOldDrop(void)
+{
+    char sub[MAX_PATH], now[MAX_PATH], old[MAX_PATH];
+    int k;
+    if (!g_ownLayout) return;
+    OwnMutedPath(now, sizeof now);
+    if (!OwnPathNew(OWNP_MUTED, g_dir, g_own, sub, sizeof sub) || _stricmp(now, sub)) return;  // (data\ not in use: nothing replaced)
+    for (k = 1; k <= 2; ++k)
+        if (OwnPathAt(OWNP_MUTED, k, g_dir, g_own, old, sizeof old) && OwnIsFile(old) && _stricmp(old, sub)) DeleteFileA(old);
+}
+// A preview picture by its bare name (v3.76 L1, path table OWNP_PREVIEW_STOCK for the shipped SH4Refined_preview_stock.*, else
+// OWNP_PREVIEW_MINE for the F7 pictures and preview.dds): own layout: where the file is (new place, then SH4Refined\preview\, then
+// the game folder: R2C-PKG-001), else the new place (a file the dll writes goes there; the caller makes the folder: OwnPreviewDir).
+// The root layout: the game folder, as before. "" = too long.
+static int OwnPreviewItem(const char *file) { return !_strnicmp(file, "SH4Refined_preview_stock", 24) ? OWNP_PREVIEW_STOCK : OWNP_PREVIEW_MINE; }
 static void OwnPreviewFile(char *out, size_t n, const char *file)
 {
-    char root[MAX_PATH], sub[MAX_PATH];
+    char root[MAX_PATH];
     out[0] = 0;
     if (_snprintf_s(root, sizeof root, _TRUNCATE, "%s%s", g_dir, file) < 0) return;
     if (!g_ownLayout) {
         strcpy_s(out, n, root);
         return;
     }
-    if (_snprintf_s(sub, sizeof sub, _TRUNCATE, "%s" OWN_PREVIEW "\\%s", g_own, file) < 0) return;
-    strcpy_s(out, n, OwnIsFile(root) && !OwnIsFile(sub) ? root : sub);
+    OwnFind(OwnPreviewItem(file), file, out, n);
+}
+// the folder an F7 picture is written into when it is made new: custom\preview\ (and custom\ first); 1 = it is there
+static int OwnPreviewDir(void)
+{
+    char d[MAX_PATH], c[MAX_PATH];
+    if (!g_ownLayout || !OwnPathNew(OWNP_PREVIEW_MINE, g_dir, g_own, d, sizeof d)) return 0;
+    strcpy_s(c, sizeof c, d);
+    *strrchr(c, '\\') = 0;
+    return OwnMakeDir(c) && OwnMakeDir(d);
 }

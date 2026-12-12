@@ -88,7 +88,8 @@
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [string]$GameDir,
+    # the first plain argument is the game folder (or SILENT HILL 4.exe): drop either on Install-SH4Refined.cmd
+    [Parameter(Position = 0)][string]$GameDir,
     [switch]$Update,
     [switch]$Uninstall,
     [switch]$NoRenderer,
@@ -103,6 +104,10 @@ param(
     # TEST ONLY (hidden): the ports probed for a running Content Manager / Texture Studio (default 8790..8810 / 8310..8329).
     [Parameter(DontShow = $true)][int[]]$TestCmPorts,
     [Parameter(DontShow = $true)][int[]]$TestTsPorts,
+    # TEST ONLY (hidden, v3.76 F3a): the ports probed for a running tool instead of the real ones, for both tools. With -TestExeMd5
+    # and none given nothing is probed (a test never depends on the tool servers running on this PC). -TestCmPorts / -TestTsPorts
+    # still override it for their own tool.
+    [Parameter(DontShow = $true)][int[]]$TestToolPorts,
     # TEST ONLY (hidden): accept this md5 for SILENT HILL 4.exe instead of GOG v7's (a fake game folder).
     [Parameter(DontShow = $true)][string]$TestExeMd5,
     # TEST ONLY (hidden): "recycle" by moving into this folder instead of the Windows Recycle Bin.
@@ -112,11 +117,56 @@ param(
     # TEST ONLY (hidden, needs -TestExeMd5): answer "yes" to every question (the tests run without a console).
     [Parameter(DontShow = $true)][switch]$TestYes,
     # TEST ONLY (hidden): the folder holding msvcp140.dll / vcruntime140.dll for the VC++ runtime warning (a fixture) instead of SysWOW64 / System32.
-    [Parameter(DontShow = $true)][string]$TestSystemDir
+    [Parameter(DontShow = $true)][string]$TestSystemDir,
+    # TEST ONLY (hidden): these folders stand for the drive roots of the game scan, and the registry and the default GOG
+    # folder are not looked at.
+    [Parameter(DontShow = $true)][string[]]$TestSearchRoots,
+    # TEST ONLY (hidden, needs -TestExeMd5): the number typed when several games were found.
+    [Parameter(DontShow = $true)][int]$TestPick,
+    # TEST ONLY (hidden): extra known exe builds, each "<md5>=<name>".
+    [Parameter(DontShow = $true)][string[]]$TestKnownBuild,
+    # v3.76 (I5, hidden): the restarted-as-administrator copy of this run (waits for a key at the end).
+    [Parameter(DontShow = $true)][switch]$ElevatedChild,
+    # TEST ONLY (hidden): instead of starting the elevated copy, write the command line it WOULD start into this file; exit 0.
+    # The "restart as administrator" question is asked even under -NonInteractive then.
+    [Parameter(DontShow = $true)][string]$TestElevate,
+    # TEST ONLY (hidden): the write test reports "not writable".
+    [Parameter(DontShow = $true)][switch]$TestNotWritable,
+    # TEST ONLY (hidden): 'yes' / 'no' instead of asking Windows whether this run is elevated.
+    [Parameter(DontShow = $true)][string]$TestIsAdmin,
+    # TEST ONLY (hidden, needs -TestExeMd5): the number chosen in the "run again later" menu (I7).
+    [Parameter(DontShow = $true)][int]$TestMenu,
+    # TEST ONLY (hidden): instead of starting the game, the Content Manager or the browser, write what WOULD be started
+    # ("game|cm|url<TAB>target") into this file. With -TestExeMd5 and no -TestStart the end questions are not asked at all.
+    [Parameter(DontShow = $true)][string]$TestStart,
+    # TEST ONLY (hidden): the folder that stands for the desktop (the desktop shortcut question is only asked then, under -TestExeMd5).
+    [Parameter(DontShow = $true)][string]$TestDesktop,
+    # TEST ONLY (hidden, needs -TestStart): the answers to the end questions in order, e.g. "y,n,n" (missing = n).
+    [Parameter(DontShow = $true)][string]$TestAnswers
 )
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
+
+# v3.76 (I8): everything the run prints is also kept, and written to SH4Refined\logs\install-<time>.txt at the end
+# (the console then ends with a short summary). This shadows the cmdlet inside the script.
+$script:Report = New-Object System.Collections.ArrayList
+function Write-Host {
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0, ValueFromRemainingArguments = $true)][object[]]$Object,
+        [switch]$NoNewline,
+        [object]$Separator = ' ',
+        [System.ConsoleColor]$ForegroundColor,
+        [System.ConsoleColor]$BackgroundColor
+    )
+    $t = ''
+    if ($null -ne $Object) { $t = (@($Object | ForEach-Object { [string]$_ }) -join [string]$Separator) }
+    [void]$script:Report.Add($t)
+    Microsoft.PowerShell.Utility\Write-Host @PSBoundParameters
+}
+$script:Bound = @{}
+foreach ($k in $PSBoundParameters.Keys) { $script:Bound[$k] = $PSBoundParameters[$k] }   # v3.76: for the elevated restart
 
 # ---------------------------------------------------------------------------------------------------------------
 # Constants
@@ -126,14 +176,21 @@ $GogRegKey      = 'HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games\1141086411'
 $GogDefaultDir  = 'C:\Program Files (x86)\GOG Galaxy\Games\Silent Hill 4'
 $ExeName        = 'SILENT HILL 4.exe'
 $ExeMd5GogV7    = '15A85581ECA3D0664089C440B0ACADA1'
+# Known SILENT HILL 4.exe builds (md5 -> name). An md5 shorter than 32 hex digits is a prefix (all the notes have of it).
+# The first row is the only supported build. Sources: SH4_MODDING_KNOWLEDGE.md (GOG v7 md5 15a85581eca3...; a tester's exe
+# of the same size, md5 59cb9956..., "an older GOG build: 14 small differences from GOG v7").
+$KnownExeBuilds = @(
+    @{ Md5 = '15A85581ECA3D0664089C440B0ACADA1'; Name = 'GOG Silent Hill 4, version 7 (2.0.0.7)' }
+    @{ Md5 = '59CB9956'; Name = 'an older GOG build of Silent Hill 4 (before version 7)' }
+)
 $MinFreeMB      = 250
 $OwnDirName     = 'SH4Refined'
 $PeMinVersion   = [version]'1.26.1'
 $GameFolderSrc  = @('Game folder files', 'game')                         # zip name, then the repo's packaging\ name
 $RendererSrc    = @('Optional - Renderer (dgVoodoo2)', 'renderer')
 $KeepIfPresent  = @('dgVoodoo.conf')                                     # the user's renderer choice: never replaced
-$OldLayoutDirs  = @{ 'fonts' = 'SH4Refined\fonts'; 'dgVoodoo_variants' = 'SH4Refined\dgVoodoo' }
-$OldLayoutStock = 'SH4Refined_preview_stock.*'                           # root -> SH4Refined\preview\
+$OldLayoutDirs  = @{ 'fonts' = 'SH4Refined\data\fonts'; 'dgVoodoo_variants' = 'SH4Refined\data\dgVoodoo' }   # v3.76 layout 2: root -> data\
+$OldLayoutStock = 'SH4Refined_preview_stock.*'                           # root -> SH4Refined\data\preview\
 # install.manifest.csv statuses: ours = installed by SH4 Refined (-Uninstall recycles it while its md5 matches);
 # replaced = there before, backed up and replaced (-Uninstall puts it back); kept = there before and left as it was
 # (a dgVoodoo.conf the player already had; -Uninstall leaves it).
@@ -143,10 +200,11 @@ $ManifestStatuses = @('ours', 'replaced', 'kept')
 # picture dumps (written for the player to paint; never touched either). All are protected (Test-Protected).
 $CustomRel      = 'SH4Refined\custom'
 $CustomKinds    = @('widescreen', 'textures', 'fonts', 'presets', 'preview')
-$DumpRels       = @('SH4Refined\custom_dump', 'SH4Refined\widescreen_dump')
+$DumpRels       = @('SH4Refined\custom_dump', 'SH4Refined\widescreen_dump', 'SH4Refined\logs\custom_dump', 'SH4Refined\logs\widescreen_dump')   # old + new places (layout 2)
 # v3.68 MERGE: the dll's diagnostic files (InterpDiag: SH4Refined_pacing.csv and the frame dumps; written only when the
 # hidden [Window] InterpDiag asks), protected and asked at -Uninstall like the dumps.
 $DiagRel        = 'SH4Refined\diag'
+$DiagRels       = @('SH4Refined\diag', 'SH4Refined\logs\diag')                  # old + new place
 # v3.70: the tools shipped with SH4 Refined. Package: Tools\<Src>\... + tools.manifest.csv (tool,path,size,md5; paths
 # relative to the tool folder, backslashes). Installed: SH4Refined\<Dir>\... ; the record of what was installed (unit
 # = a top-level program file or folder of the tool) is SH4Refined\tools.install.csv. UserPaths are the user's own
@@ -155,7 +213,16 @@ $DiagRel        = 'SH4Refined\diag'
 # Skippable = a unit that is left alone when its install.manifest.csv rows did not change (Content Manager runtime\).
 $ToolsManifestName = 'tools.manifest.csv'
 $ToolsSrcTop       = 'Tools'
-$ToolsRecordRel    = 'SH4Refined\tools.install.csv'
+# v3.76 layout 2 (staging\v376\LAYOUT2_SPEC.md): the installer's own records and the tool folders have an OLD and a NEW place.
+# Nothing below names them except Get-OwnRel / Get-ToolDirRel (the ONE place that answers "where is item X now"; F3b adds the moves).
+$ToolsRecordNewRel = 'SH4Refined\data\install\tools.install.csv'
+$ToolsRecordOldRel = 'SH4Refined\tools.install.csv'
+$ManifestNewRel    = 'SH4Refined\data\install\install.manifest.csv'
+$ManifestOldRel    = 'SH4Refined\install.manifest.csv'
+$OriginalNewRel    = 'SH4Refined\data\install\original'
+$OriginalOldRel    = 'SH4Refined\original'
+$ToolsHomeNewRel   = 'SH4Refined\Tools'                                   # S\tools and S\Tools are one folder on Windows
+$ToolsHomeOldRel   = 'SH4Refined'                                         # the old place of a tool folder: S\<Dir>
 $ToolDefs = [ordered]@{
     cm = @{ Key = 'cm'; Name = 'SH4 Content Manager'; Dir = 'Content Manager'; Src = 'Content Manager'
             UserPaths = @('data', 'settings.json'); Deep = @(); Skippable = @('runtime'); Ports = (8790..8810)
@@ -166,8 +233,27 @@ $ToolDefs = [ordered]@{
 }
 $CmLnkRel   = 'SH4Refined\SH4 Content Manager.lnk'
 $CmBakRel   = 'SH4Refined\SH4Refined.ini.cmbak'
+# v3.76: the installed helper files. ToolsDirRel is the ONE place that names the folder of the launchers (a later release
+# may move it: the .cmd files find the kept installer from it). The kept installer copy sits beside install.manifest.csv.
+$ToolsDirRel      = 'SH4Refined\Tools'
+$ToolsDirOldRel   = 'SH4Refined\tools'
+$KeptInstallerRel = 'SH4Refined\data\install\Install-SH4Refined.ps1'
+$KeptInstallerOldRel = 'SH4Refined\Install-SH4Refined.ps1'
+$CmLauncherName   = 'Start SH4 Content Manager.cmd'
+$VcRedistUrl      = 'https://aka.ms/vs/17/release/vc_redist.x86.exe'
+$ReleasesUrl      = 'https://github.com/Gear2ndGandalf/sh4-refined/releases'
+$script:AnswerQueue = New-Object System.Collections.ArrayList
+if ($TestAnswers) { foreach ($a in $TestAnswers.Split(',')) { [void]$script:AnswerQueue.Add($a.Trim()) } }
+$script:Installed  = $false
+$script:CmInstalled = $false
 
 $script:PkgDir   = $PSScriptRoot
+# v3.76 (I6): in the new package layout the installer sits in files\ and the root holds only the .cmd and README.txt;
+# PkgRoot is then that root (the "downloaded from the Internet" mark is removed there too). Flat layout: the same folder.
+$script:PkgRoot  = $PSScriptRoot
+if ((Split-Path -Leaf $PSScriptRoot) -eq 'files' -and [System.IO.File]::Exists([System.IO.Path]::Combine((Split-Path -Parent $PSScriptRoot), 'Install SH4 Refined.cmd'))) {
+    $script:PkgRoot = Split-Path -Parent $PSScriptRoot
+}
 $script:Warnings = New-Object System.Collections.ArrayList
 $script:Stamp    = Get-Date -Format 'yyyyMMdd-HHmmss'
 $script:BackupDir = $null
@@ -201,8 +287,34 @@ function Test-VcRuntime {
         $miss = @('msvcp140.dll', 'vcruntime140.dll' | Where-Object { -not [System.IO.File]::Exists((Join-Path $dir $_)) })
         if ($miss.Count) {
             Write-Warn ('The Microsoft Visual C++ 2015-2022 Redistributable (x86) looks missing ({0} not found in {1}). GOG''s d3d8.dll needs it (the 32-bit one, even on 64-bit Windows); without it the game may not start. Get it from https://aka.ms/vs/17/release/vc_redist.x86.exe . The install goes on.' -f ($miss -join ', '), $dir)
+            if (Read-EndAnswer 'Open Microsoft''s download page now?') { Invoke-Start 'url' $VcRedistUrl '' }   # v3.76 (I9)
         }
     } catch { }
+}
+
+# v3.76: a question at the end of a run (or the VC++ page question): "no" without asking when nobody can be asked
+# (-NonInteractive, no console). Tests: -TestYes answers yes, -TestAnswers one answer per question; under -TestExeMd5
+# without -TestStart nothing is asked (a test run never starts anything).
+function Read-EndAnswer([string]$Question) {
+    if ($TestExeMd5 -and -not $TestStart) { return $false }
+    if ($TestAnswers) {
+        $a = ''
+        if ($script:AnswerQueue.Count) { $a = [string]$script:AnswerQueue[0]; $script:AnswerQueue.RemoveAt(0) }
+        $yes = ($a -match '^(y|yes)$')
+        Write-Info ("$Question [y/N] -> " + $(if ($yes) { 'Y' } else { 'N' }) + ' (test mode)')
+        return $yes
+    }
+    if ($TestYes) { return (Read-YesNo $Question) }
+    if (Test-NoConsole) { return $false }
+    return (Read-YesNo $Question)
+}
+
+# v3.76: starts a program, a file or a web page; with -TestStart it only writes "kind<TAB>target" into that file.
+function Invoke-Start([string]$Kind, [string]$Target, [string]$WorkDir) {
+    if ($TestStart) { [System.IO.File]::AppendAllText($TestStart, "$Kind`t$Target`r`n", [System.Text.Encoding]::ASCII); return }
+    try {
+        if ($WorkDir) { Start-Process -FilePath $Target -WorkingDirectory $WorkDir } else { Start-Process -FilePath $Target }
+    } catch { Write-Warn "could not start $Target ($($_.Exception.Message))" }
 }
 
 # The md5 of a file as upper-case hex, or '' when it does not exist. (.NET, not Get-FileHash: in Windows
@@ -224,6 +336,62 @@ function New-ParentDir([string]$Path) {
     if (-not [System.IO.Directory]::Exists($parent)) { [void][System.IO.Directory]::CreateDirectory($parent) }
 }
 
+# ---- v3.76 layout 2: "where is item X now" -------------------------------------------------------------------------------
+function Test-OwnFile([string]$Rel) { return [System.IO.File]::Exists((Get-GamePath $Rel)) }
+function Test-OwnDir([string]$Rel) { return [System.IO.Directory]::Exists((Get-GamePath $Rel)) }
+
+# True when the install's records are at the OLD places only (an install made by v3.70 .. v3.75 that was not moved yet).
+function Test-OldLayoutInstall {
+    if ((Test-OwnFile $ManifestNewRel) -or (Test-OwnFile $ToolsRecordNewRel)) { return $false }
+    return ((Test-OwnFile $ManifestOldRel) -or (Test-OwnFile $ToolsRecordOldRel))
+}
+
+# The game-relative place of one of the installer's own items, NOW: a record is read at the new place first, then the old;
+# a new record is written where the other one is (an old-layout install keeps its records where they are; only a fresh
+# install uses the new places throughout). Items: manifest, toolsrec, original (backups folder), kept (the installer copy),
+# toolsdir (the helper .cmd files). F3b's moves change this function and nothing else.
+function Get-OwnRel([string]$Item) {
+    switch ($Item) {
+        'manifest' {
+            if (Test-OwnFile $ManifestNewRel) { return $ManifestNewRel }
+            if ((Test-OwnFile $ManifestOldRel) -or (Test-OldLayoutInstall)) { return $ManifestOldRel }
+            return $ManifestNewRel
+        }
+        'toolsrec' {
+            if (Test-OwnFile $ToolsRecordNewRel) { return $ToolsRecordNewRel }
+            if ((Test-OwnFile $ToolsRecordOldRel) -or (Test-OldLayoutInstall)) { return $ToolsRecordOldRel }
+            return $ToolsRecordNewRel
+        }
+        'original' {
+            if (Test-OwnDir $OriginalNewRel) { return $OriginalNewRel }
+            if (Test-OldLayoutInstall) { return $OriginalOldRel }
+            return $OriginalNewRel
+        }
+        'kept'     { if (Test-OldLayoutInstall) { return $KeptInstallerOldRel } return $KeptInstallerRel }
+        'toolsdir' { if (Test-OldLayoutInstall) { return $ToolsDirOldRel } return $ToolsDirRel }
+    }
+    throw "Get-OwnRel: unknown item '$Item'"
+}
+function Get-OwnPath([string]$Item) { return (Get-GamePath (Get-OwnRel $Item)) }
+
+# The game-relative folder of a tool: S\Tools\<Dir> when it exists, else S\<Dir> when it exists, else the new place.
+function Get-ToolDirRel($Def) {
+    $new = "$ToolsHomeNewRel\$($Def.Dir)"
+    if (Test-OwnDir $new) { return $new }
+    $old = "$ToolsHomeOldRel\$($Def.Dir)"
+    if (Test-OwnDir $old) { return $old }
+    return $new
+}
+function Get-ToolDir($Def) { return (Get-GamePath (Get-ToolDirRel $Def)) }
+function Get-CmLauncherRel { return ((Get-ToolDirRel $ToolDefs['cm']) + '\' + $CmLauncherName) }
+
+# The relative path from a folder (game-relative) to a file (game-relative): "..\data\install\x.ps1".
+function Get-RelFromTo([string]$FromDir, [string]$ToFile) {
+    $f = @($FromDir.Split('\')); $t = @($ToFile.Split('\')); $i = 0
+    while ($i -lt $f.Count -and $i -lt ($t.Count - 1) -and $f[$i] -ieq $t[$i]) { $i++ }
+    return (('..\' * ($f.Count - $i)) + (($t[$i..($t.Count - 1)]) -join '\'))
+}
+
 # True for paths the installer must never write, move or remove on its own (the user's data): the settings, logs,
 # save\, textures\, the preview pictures (*mine*), and (v3.68) SH4Refined\custom\ (the player's own content: the dll
 # only reads it), SH4Refined\custom_dump\ and SH4Refined\widescreen_dump\ (the dll's picture dumps for the player to
@@ -237,12 +405,56 @@ function Test-Protected([string]$Rel) {
     foreach ($top in 'save', 'textures', 'logs', 'sh4refined\logs', 'sh4refined\custom', 'sh4refined\custom_dump',
                      'sh4refined\widescreen_dump', 'sh4refined\diag', 'sh4refined\content manager\data',
                      'sh4refined\content manager\settings.json', 'sh4refined\sh4 content manager.lnk',
-                     'sh4refined\sh4refined.ini.cmbak', 'sh4refined\texture studio\app\data') {  # v3.68 MERGE: + diag
+                     'sh4refined\sh4refined.ini.cmbak', 'sh4refined\texture studio\app\data',  # v3.68 MERGE: + diag
+                     # v3.76 layout 2: the new places of the same items (the old ones above stay protected) + the dll's state in data\
+                     'sh4refined\tools\content manager\data', 'sh4refined\tools\content manager\settings.json',
+                     'sh4refined\tools\texture studio\app\data', 'sh4refined\logs\custom_dump', 'sh4refined\logs\widescreen_dump',
+                     'sh4refined\logs\diag', 'sh4refined\data\sh4refined.muted', 'sh4refined\data\presets_undo.ini',
+                     'sh4refined\sh4refined.muted', 'sh4refined\presets_undo.ini', 'sh4refined\custom\preview') {
         if ($r -eq $top -or $r.StartsWith($top + '\')) { return $true }
     }
     $leaf = [System.IO.Path]::GetFileName($r)
     if ($leaf -like 'sh4refined_preview_mine*' -or $leaf -like '*.ini' -or $leaf -like '*.cmbak') { return $true }
     return $false
+}
+
+# True when no one can be asked (redirected input, no user session, -NonInteractive).
+function Test-NoConsole {
+    return ([Console]::IsInputRedirected -or -not [Environment]::UserInteractive -or
+            ([Environment]::GetCommandLineArgs() -contains '-NonInteractive'))
+}
+
+# v3.76 (run from inside the zip): the package files (payload.manifest.csv) must be beside the installer.
+function Assert-PackageBeside {
+    if ([System.IO.File]::Exists([System.IO.Path]::Combine($script:PkgDir, 'payload.manifest.csv'))) { return }
+    Write-Host 'Right-click the zip, choose Extract All, then run Install-SH4Refined.cmd from the extracted folder.' -ForegroundColor Red
+    if (-not $env:SH4R_FROM_CMD -and -not (Test-NoConsole)) {      # the .cmd pauses itself
+        Write-Host 'Press any key to close.'
+        try { [void][Console]::ReadKey($true) } catch { }
+    }
+    exit 3
+}
+
+# v3.76: removes the "downloaded from the Internet" mark (Zone.Identifier) from the files of the package folder only
+# (never through a junction or link). Errors are ignored. Under -WhatIf nothing is changed.
+function Unblock-PackageFiles {
+    if ($WhatIfPreference) { Write-Info 'WhatIf: the "downloaded from the Internet" mark of the package files is left as it is.'; return }
+    try {
+        $n = 0
+        $stack = New-Object System.Collections.Generic.Stack[string]
+        $stack.Push($script:PkgRoot)
+        while ($stack.Count) {
+            foreach ($e in @(Get-ChildItem -LiteralPath $stack.Pop() -Force -ErrorAction SilentlyContinue)) {
+                if ($e.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }
+                if ($e.PSIsContainer) { $stack.Push($e.FullName); continue }
+                if (Get-Item -LiteralPath $e.FullName -Stream 'Zone.Identifier' -ErrorAction SilentlyContinue) {
+                    Unblock-File -LiteralPath $e.FullName -ErrorAction SilentlyContinue
+                    $n++
+                }
+            }
+        }
+        if ($n) { Write-Info "Removed the 'downloaded from the Internet' mark from $n package file(s)." }
+    } catch { }
 }
 
 # Asks a yes / no question; "no" when there is no console to ask (redirected input, -NonInteractive).
@@ -251,7 +463,7 @@ function Read-YesNo([string]$Question) {
         Write-Info "$Question [y/N] -> Y (test mode)"
         return $true
     }
-    if ([Console]::IsInputRedirected -or -not [Environment]::UserInteractive) {
+    if (Test-NoConsole) {                       # v3.76: also -NonInteractive (Read-Host would only fail there)
         Write-Info "$Question [y/N] -> N (no console input)"
         return $false
     }
@@ -303,12 +515,13 @@ function Get-ManifestPathError([string]$Rel, [switch]$Backup) {
     }
     $root = $script:Game.TrimEnd('\') + '\'
     if ($Backup) {
-        if (-not $Rel.ToLowerInvariant().StartsWith('original\')) { return 'a backup outside SH4Refined\original\' }
+        $bl = $Rel.ToLowerInvariant()
+        if (-not ($bl.StartsWith('original\') -or $bl.StartsWith('data\install\original\'))) { return 'a backup outside SH4Refined\original\ or SH4Refined\data\install\original\' }
         $want = "$OwnDirName\$Rel"
     } else {
         $low = $Rel.ToLowerInvariant()
         if (Test-Protected $Rel) { return 'a protected file (settings, logs, save\, textures\, your preview pictures, your own content, the picture dumps or the diagnostic files)' }
-        if ($low.StartsWith('sh4refined\original\') -or $low -eq 'sh4refined\install.manifest.csv') { return 'the installer''s own backups or manifest' }
+        if ($low.StartsWith('sh4refined\original\') -or $low.StartsWith('sh4refined\data\install\original\') -or $low -eq 'sh4refined\install.manifest.csv' -or $low -eq 'sh4refined\data\install\install.manifest.csv') { return 'the installer''s own backups or manifest' }
         $want = $Rel
     }
     try { $full = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($root, $want)) } catch { return 'not a valid path' }
@@ -406,26 +619,135 @@ function Get-FilesNoLinks([string]$Dir) {
 # The game folder
 # ---------------------------------------------------------------------------------------------------------------
 
-# Finds the game folder: -GameDir, the GOG registry entry, the default GOG folder, then a folder picker.
+# A registry value, or '' when the key has none (strict mode: a missing property would throw).
+function Get-RegText($Key, [string]$Name) {
+    $p = $Key.PSObject.Properties[$Name]
+    if ($p -and $p.Value) { return [string]$p.Value }
+    return ''
+}
+
+# The folders GOG's entries in Windows name: the game's own key, then its uninstall entry (InstallLocation, or the
+# folder of the uninstaller).
+function Get-RegistryGameDirs {
+    $out = New-Object System.Collections.ArrayList
+    try {
+        $reg = Get-ItemProperty -LiteralPath $GogRegKey -Name 'path' -ErrorAction SilentlyContinue
+        if ($reg) { $t = Get-RegText $reg 'path'; if ($t) { [void]$out.Add($t.TrimEnd('\')) } }
+        foreach ($root in @('HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')) {
+            foreach ($k in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+                $p = Get-ItemProperty -LiteralPath $k.PSPath -ErrorAction SilentlyContinue
+                if (-not $p) { continue }
+                if (-not ($k.PSChildName -like "*$GogId*" -or (Get-RegText $p 'DisplayName') -like 'Silent Hill 4*')) { continue }
+                $t = Get-RegText $p 'InstallLocation'
+                if ($t) { [void]$out.Add($t.Trim('"').TrimEnd('\')) }
+                $u = (Get-RegText $p 'UninstallString').Trim('"')
+                if ($u -match '^(.*)\\[^\\]*$') { [void]$out.Add($Matches[1].Trim('"')) }
+            }
+        }
+    } catch { }
+    return @($out | Where-Object { $_ } | Select-Object -Unique)
+}
+
+# The usual game folders of each fixed drive (or of each -TestSearchRoots folder): the exe at depth 1 or 2 below
+# \GOG Games\, \Games\, GOG Galaxy's and Steam's library folders. Returns the folders holding SILENT HILL 4.exe.
+function Find-GameDirsOnDisk {
+    $roots = @()
+    if ($TestSearchRoots) { $roots = @($TestSearchRoots) }
+    else {
+        foreach ($d in [System.IO.DriveInfo]::GetDrives()) {
+            try { if ($d.DriveType -eq 'Fixed' -and $d.IsReady) { $roots += $d.RootDirectory.FullName } } catch { }
+        }
+    }
+    $bases = @('GOG Games', 'Games', 'Program Files (x86)\GOG Galaxy\Games', 'Program Files (x86)\Steam\steamapps\common')
+    $found = New-Object System.Collections.ArrayList
+    $subs = {
+        param([string]$Dir)
+        $r = @()
+        try {
+            foreach ($x in [System.IO.Directory]::GetDirectories($Dir)) {
+                if (-not ([System.IO.File]::GetAttributes($x) -band [System.IO.FileAttributes]::ReparsePoint)) { $r += $x }
+            }
+        } catch { }
+        return $r
+    }
+    foreach ($root in $roots) {
+        foreach ($b in $bases) {
+            $base = [System.IO.Path]::Combine($root, $b)
+            if (-not [System.IO.Directory]::Exists($base)) { continue }
+            foreach ($d1 in (& $subs $base)) {
+                foreach ($c in (@($d1) + @(& $subs $d1))) {
+                    if ([System.IO.File]::Exists([System.IO.Path]::Combine($c, $ExeName)) -and $found -notcontains $c) { [void]$found.Add($c) }
+                }
+            }
+        }
+    }
+    return @($found | Sort-Object)
+}
+
+# Several games found: a numbered list (path, supported build or not); the user types the number.
+function Select-GameDir([string[]]$Dirs) {
+    $want = $ExeMd5GogV7
+    if ($TestExeMd5) { $want = $TestExeMd5.ToUpperInvariant() }
+    Write-Info 'Silent Hill 4 was found in more than one place:'
+    for ($i = 0; $i -lt $Dirs.Count; $i++) {
+        $tag = 'not the supported build'
+        if ((Get-Md5 (Join-Path $Dirs[$i] $ExeName)) -eq $want) { $tag = 'supported build: GOG v7' }
+        Write-Info ('  {0}) {1}   [{2}]' -f ($i + 1), $Dirs[$i], $tag)
+    }
+    if ($TestPick) { $a = [string]$TestPick }
+    elseif (Test-NoConsole) {
+        Write-Info 'No console to ask: none taken.'
+        throw 'Several copies of Silent Hill 4 were found and none was chosen: give the folder with -GameDir "<folder>" (or drop it on Install-SH4Refined.cmd). Nothing changed.'
+    } else {
+        try { $a = Read-Host 'Type the number of the game to use (or press Enter to stop)' } catch { $a = '' }
+    }
+    $n = 0
+    if (-not ([int]::TryParse(([string]$a).Trim(), [ref]$n)) -or $n -lt 1 -or $n -gt $Dirs.Count) { throw 'No valid number chosen: nothing changed.' }
+    return $Dirs[$n - 1]
+}
+
+# Finds the game folder: -GameDir (or the first plain argument: a folder, or the exe itself), GOG's entries in Windows
+# (its game key, its uninstall entry), GOG's default folder, a scan of the usual game folders of each fixed drive (a
+# list to choose from when there are several), then a folder picker.
 function Find-GameDir {
     if ($GameDir -and $GameDir.Contains('"')) {
         throw ('The -GameDir folder has a " in it. A backslash just before the closing quote (as in "D:\Games\Silent ' +
                'Hill 4\") hides the quote and every option after it: leave out the last backslash. Nothing changed.')
     }
-    if ($GameDir) { return $GameDir.TrimEnd('\') }
-    $reg = Get-ItemProperty -LiteralPath $GogRegKey -Name 'path' -ErrorAction SilentlyContinue
-    if ($reg -and $reg.path -and (Test-Path -LiteralPath (Join-Path $reg.path $ExeName))) {
-        Write-Info "Found the game through GOG's entry in Windows."
-        return $reg.path.TrimEnd('\')
+    if ($GameDir) {
+        $g = $GameDir.TrimEnd('\')
+        if ([System.IO.File]::Exists($g)) { $g = [System.IO.Path]::GetDirectoryName($g) }     # the exe was given
+        return $g
     }
-    if (Test-Path -LiteralPath (Join-Path $GogDefaultDir $ExeName)) { return $GogDefaultDir }
-    if ([Console]::IsInputRedirected) { throw 'Silent Hill 4 was not found: give its folder with -GameDir "<folder>".' }
+    if (-not $TestSearchRoots) {
+        foreach ($d in (Get-RegistryGameDirs)) {
+            if (Test-Path -LiteralPath (Join-Path $d $ExeName)) {
+                Write-Info "Found the game through GOG's entry in Windows."
+                return $d
+            }
+        }
+        if (Test-Path -LiteralPath (Join-Path $GogDefaultDir $ExeName)) { return $GogDefaultDir }
+    }
+    $hits = @(Find-GameDirsOnDisk)
+    if ($hits.Count -eq 1) { Write-Info "Found the game in $($hits[0])"; return $hits[0] }
+    if ($hits.Count -gt 1) { return (Select-GameDir $hits) }
+    if (Test-NoConsole) { throw 'Silent Hill 4 was not found: give its folder with -GameDir "<folder>" (or drop the folder on Install-SH4Refined.cmd).' }
     Write-Info 'Silent Hill 4 was not found automatically: choose its folder (the one with SILENT HILL 4.exe).'
     Add-Type -AssemblyName System.Windows.Forms
     $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
     $dlg.Description = 'Choose the Silent Hill 4 folder (the one with SILENT HILL 4.exe)'
     if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { throw 'No folder chosen: nothing changed.' }
     return $dlg.SelectedPath.TrimEnd('\')
+}
+
+# The name of a known exe build ('' when the md5 is not in the table; -TestKnownBuild adds rows "<md5>=<name>").
+function Get-ExeBuildName([string]$Md5) {
+    $rows = @($KnownExeBuilds)
+    foreach ($t in @($TestKnownBuild)) {
+        if ($t -and $t -match '^([0-9A-Fa-f]+)=(.+)$') { $rows += @{ Md5 = $Matches[1].ToUpperInvariant(); Name = $Matches[2] } }
+    }
+    foreach ($r in $rows) { if ($Md5.StartsWith($r.Md5)) { return $r.Name } }
+    return ''
 }
 
 # Checks that the folder holds the GOG v7 game.
@@ -436,7 +758,16 @@ function Assert-GameFolder {
     if ($TestExeMd5) { $want = $TestExeMd5.ToUpperInvariant(); Write-Warn "TEST MODE: the exe md5 is checked against $want" }
     $have = Get-Md5 $exe
     if ($have -ne $want) {
-        throw "$ExeName has md5 $have, not GOG v7's ($ExeMd5GogV7). SH4 Refined needs the GOG version (v7): nothing changed."
+        $name = Get-ExeBuildName $have
+        if ($name) { $what = "This is $name." }
+        else {
+            $ver = ''; try { $ver = (Get-Item -LiteralPath $exe).VersionInfo.FileVersion } catch { }
+            if (-not $ver) { $ver = 'none' }
+            $what = "This is an unknown build (md5 $have, file version $ver, $((Get-Item -LiteralPath $exe).Length) bytes)."
+        }
+        throw ("$what SH4 Refined needs the GOG release, version 7 (2.0.0.7).  It is not GOG v7 (md5 $ExeMd5GogV7).  " +
+               "What to do: install Silent Hill 4 from GOG (version 7; GOG Galaxy updates it) and run this again with that game folder, " +
+               "or give the right folder with -GameDir. Nothing changed.")
     }
     if (-not [System.IO.File]::Exists((Get-GamePath "goggame-$GogId.info"))) {
         throw "goggame-$GogId.info is missing: SH4 Refined needs the GOG version of Silent Hill 4. Nothing changed."
@@ -455,7 +786,68 @@ function Assert-GameClosed {
     }
 }
 
-# Refuses when the folder (and SH4Refined\ if it exists) cannot be written. Never asks for administrator rights.
+# v3.76 (I5): true when this run has administrator rights.
+function Test-Elevated {
+    if ($TestIsAdmin) { return ($TestIsAdmin -eq 'yes') }
+    try {
+        $p = New-Object System.Security.Principal.WindowsPrincipal([System.Security.Principal.WindowsIdentity]::GetCurrent())
+        return $p.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
+    } catch { return $false }
+}
+
+# v3.76 (I5): one argument as the command line of the restarted copy needs it (quoted; a trailing backslash doubled).
+function ConvertTo-ArgText([string]$Text) {
+    if ($Text -eq '' -or $Text -match '[\s"]') { return ('"' + ($Text -replace '(\\+)$', '$1$1') + '"') }
+    return $Text
+}
+
+# v3.76 (I5): the arguments of this run for the elevated copy: the same ones plus the game folder (and a mode chosen in
+# the menu); the hidden test switches that only steer the elevation are left out.
+function Get-ElevatedArgs {
+    $skip = @('GameDir', 'TestElevate', 'TestNotWritable', 'TestIsAdmin', 'ElevatedChild', 'Update', 'Uninstall')
+    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (ConvertTo-ArgText (Join-Path $script:PkgDir 'Install-SH4Refined.ps1')),
+           '-GameDir', (ConvertTo-ArgText $script:Game))
+    foreach ($k in $script:Bound.Keys) {
+        if ($skip -contains $k) { continue }
+        $v = $script:Bound[$k]
+        if ($v -is [System.Management.Automation.SwitchParameter]) { if ($v.IsPresent) { $a += "-$k" }; continue }
+        $a += "-$k"
+        $a += (@($v) | ForEach-Object { ConvertTo-ArgText ([string]$_) }) -join ','
+    }
+    if ($Update.IsPresent) { $a += '-Update' }
+    if ($Uninstall.IsPresent) { $a += '-Uninstall' }
+    $a += '-ElevatedChild'
+    return $a
+}
+
+# v3.76 (I5): the game folder is not writable. Not elevated and a console to ask: asks once and, on yes, restarts this
+# installer with administrator rights (same arguments plus -GameDir) and exits with its code. Returns (the caller then
+# refuses) when elevated already, when nobody can be asked, or on "no".
+function Invoke-ElevatedRestart {
+    if (Test-Elevated) { return }
+    if ((Test-NoConsole) -and -not $TestElevate) { return }
+    if (-not (Read-YesNo 'The game folder needs administrator rights. Restart the installer as administrator?')) { return }
+    $argv = Get-ElevatedArgs
+    $line = 'powershell.exe ' + ($argv -join ' ')
+    if ($TestElevate) {
+        [System.IO.File]::WriteAllText($TestElevate, $line + "`r`n", [System.Text.Encoding]::ASCII)
+        Write-Info "TEST MODE: the elevated command line was written to $TestElevate"
+        exit 0
+    }
+    try {
+        $p = Start-Process -FilePath 'powershell.exe' -ArgumentList $argv -Verb RunAs -Wait -PassThru
+    } catch {
+        throw "The administrator window was not started ($($_.Exception.Message)). Nothing changed."
+    }
+    $code = $null
+    try { $code = $p.ExitCode } catch { }
+    if ($null -eq $code) { Write-Info 'A second window (administrator) continues the installation.'; exit 0 }
+    Write-Info "The administrator window finished (exit code $code)."
+    exit ([int]$code)
+}
+
+# Refuses when the folder (and SH4Refined\ if it exists) cannot be written. Since v3.76 it offers to restart as
+# administrator first (Invoke-ElevatedRestart).
 # The test file .sh4r_install_probe<n>.tmp is made new (CreateNew: never over an existing file of that name; a taken
 # name is skipped) and delete-on-close (Windows removes it when the handle closes, even if the run is stopped); a
 # second handle must be allowed to delete it (the install replaces and removes files). The finally block closes both
@@ -473,6 +865,7 @@ function Assert-Writable {
         $fs = $null
         $fs2 = $null
         try {
+            if ($TestNotWritable) { throw 'test mode: the folder is reported as not writable' }
             for ($i = 0; $i -lt 20 -and -not $fs; $i++) {
                 $name = '.sh4r_install_probe.tmp'
                 if ($i) { $name = ".sh4r_install_probe$i.tmp" }
@@ -496,9 +889,10 @@ function Assert-Writable {
         } catch {
             $msg = $_.Exception.Message
             if ($_.Exception.InnerException) { $msg = $_.Exception.InnerException.Message }
-            throw ("The folder '$d' is not writable: the installer needs administrator rights there. It never asks " +
-                   "for them itself: run Install-SH4Refined.cmd from an administrator command prompt, or copy the files " +
-                   "by hand (README.txt). Nothing changed. ($msg)")
+            Invoke-ElevatedRestart                                     # exits when it restarts as administrator
+            throw ("The folder '$d' is not writable: the installer needs administrator rights there. To run it as " +
+                   "administrator by hand: right-click Command Prompt (or Windows PowerShell), choose Run as administrator, " +
+                   "and start the installer .cmd from there. Or copy the files by hand (README.txt). Nothing changed. ($msg)")
         } finally {
             if ($fs2) { $fs2.Dispose() }
             if ($fs) { $fs.Dispose() }                                     # delete-on-close removes the test file
@@ -576,11 +970,38 @@ function Read-Payload {
         if ($len -ne [long]$r.size -or $md5 -ne $r.md5.ToUpperInvariant()) {
             throw "the package is damaged: download the zip again. Nothing changed. ($($r.path): md5 $md5, size $len; expected $($r.md5), $($r.size))"
         }
-        [void]$items.Add([pscustomobject]@{ Rel = $r.path; Md5 = $md5; Role = $r.role; Src = $src })
+        [void]$items.Add([pscustomobject]@{ Rel = $r.path; Md5 = $md5; Role = $r.role; Src = $src; Text = '' })
     }
     if ($items.Count -eq 0) { throw 'the package is damaged: download the zip again. Nothing changed. (payload.manifest.csv lists no files)' }
     Write-Info ("Package v{0}: {1} file(s) checked (md5)." -f $script:PkgVersion, $items.Count)
     return $items
+}
+
+# v3.76: the helper files of an install, as payload-like items (so the manifest lists them and -Uninstall removes them):
+# a COPY of this installer in SH4Refined\ (it runs -Uninstall from there) and two launchers in $ToolsDirRel.
+function Get-HelperItems {
+    $tdir = Get-OwnRel 'toolsdir'; $keptRel = Get-OwnRel 'kept'      # an old-layout install keeps its helpers at the old places
+    $kept = '%~dp0' + (Get-RelFromTo $tdir $keptRel)                 # from the launcher's folder to the kept installer
+    $uninst = "@echo off`r`n" +
+        "rem Uninstalls SH4 Refined with the copy of the installer kept in the SH4Refined folder (written by the installer).`r`n" +
+        "if not exist `"$kept`" (`r`n" +
+        "  echo The installer copy is missing. Unpack the SH4 Refined zip again and run its Install SH4 Refined.cmd, then choose Uninstall.`r`n" +
+        "  pause`r`n  exit /b 1`r`n)`r`n" +
+        "powershell -NoProfile -ExecutionPolicy Bypass -File `"$kept`" -Uninstall & pause & exit /b`r`n"
+    $upd = "@echo off`r`n" +
+        "rem Updates SH4 Refined (written by the installer).`r`n" +
+        "if exist `"%~dp0Update-SH4Refined.ps1`" (`r`n" +
+        "  powershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0Update-SH4Refined.ps1`" %*`r`n" +
+        ") else (`r`n" +
+        "  echo Update-SH4Refined.ps1 is not here. Download the newest SH4 Refined from $ReleasesUrl and run its Install SH4 Refined.cmd.`r`n)`r`n" +
+        "pause`r`n"
+    $list = New-Object System.Collections.ArrayList
+    foreach ($h in @(@("$tdir\Uninstall SH4 Refined.cmd", $uninst), @("$tdir\Update SH4 Refined.cmd", $upd))) {
+        $md5 = ([System.BitConverter]::ToString([System.Security.Cryptography.MD5]::Create().ComputeHash([System.Text.Encoding]::ASCII.GetBytes($h[1])))).Replace('-', '')
+        [void]$list.Add([pscustomobject]@{ Rel = $h[0]; Md5 = $md5; Role = 'helper'; Src = ''; Text = $h[1] })
+    }
+    [void]$list.Add([pscustomobject]@{ Rel = $keptRel; Md5 = (Get-Md5 $PSCommandPath); Role = 'helper'; Src = $PSCommandPath; Text = '' })
+    return $list
 }
 
 # Reads known_md5.csv (path, md5, source): every md5 SH4 Refined ever shipped, by file name.
@@ -609,7 +1030,7 @@ function Test-KnownMd5([string]$Rel, [string]$Md5) {
 # Every row is checked (Assert-InstallManifest): one bad row and the run stops before any change.
 function Read-InstallManifest([string]$Path) {
     $p = $Path
-    if (-not $p) { $p = Get-GamePath "$OwnDirName\install.manifest.csv" }
+    if (-not $p) { $p = Get-OwnPath 'manifest' }
     if (-not [System.IO.File]::Exists($p)) { return @() }
     $rows = @((Read-CommentedCsv $p).Rows)
     Assert-InstallManifest $rows "SH4Refined\install.manifest.csv"
@@ -627,7 +1048,7 @@ function Get-InstallPlan($Items, [bool]$UpdateRule) {
         if ($cur -eq '')              { $act = 'copy' }
         elseif ($cur -eq $it.Md5)     { $act = 'same' }
         elseif ($KeepIfPresent -contains [System.IO.Path]::GetFileName($it.Rel)) { $act = 'keep' }
-        elseif ($known)               { $act = 'replace' }
+        elseif ($known -or $it.Role -eq 'helper') { $act = 'replace' }      # v3.76: the helper files are ours: always replaced
         elseif ($UpdateRule)          { $act = 'skip' }
         else                          { $act = 'replace-foreign' }
         [void]$plan.Add([pscustomobject]@{ Item = $it; Action = $act; Cur = $cur; Known = $known; Backup = '' })
@@ -656,7 +1077,7 @@ function Get-TidyList($Plan) {
     }
     foreach ($f in [System.IO.Directory]::GetFiles($script:Game, $OldLayoutStock)) {
         $leaf = [System.IO.Path]::GetFileName($f)
-        [void]$cands.Add(@($leaf, "SH4Refined\preview\$leaf"))
+        [void]$cands.Add(@($leaf, "SH4Refined\data\preview\$leaf"))
     }
     foreach ($c in $cands) {
         if ((Test-Protected $c[0]) -or (Test-Protected $c[1])) { continue }    # v3.68 guard: never the user's data
@@ -671,6 +1092,16 @@ function Get-TidyList($Plan) {
         if (-not $newExists) { continue }                                       # the old copy is still the only one
         [void]$list.Add([pscustomobject]@{ Rel = $c[0]; Md5 = $md5; NewRel = $c[1] })
     }
+    # v3.76 F3b rule 5: the root SH4Refined.ini goes only when S\SH4Refined.ini exists, is not empty and has a [section] line, AND an
+    # installed Texture Studio (if any) is >= 1.19.5 after this run (older ones read the root ini only). Moved like the others.
+    $rootIni = Get-GamePath 'SH4Refined.ini'; $ownIni = Get-GamePath "$OwnDirName\SH4Refined.ini"
+    if ([System.IO.File]::Exists($rootIni) -and [System.IO.File]::Exists($ownIni) -and -not (Get-LinkOnPath $rootIni) -and -not (Get-LinkOnPath $ownIni)) {
+        $okIni = $false
+        try { $okIni = ((New-Object System.IO.FileInfo($ownIni)).Length -gt 0) -and ([System.IO.File]::ReadAllText($ownIni) -match '(?m)^\s*\[[^\]\r\n]+\]') } catch { }
+        $tsOk = -not $script:TsVerUnknown      # REV376 INS-376-02: Texture Studio is there but its version cannot be read = keep the root ini
+        if ($script:TsVerAfter) { $tsOk = ((Compare-ToolVersion ([long[]]$script:TsVerAfter) ([long[]]$ToolLayout2Min['ts'])) -ge 0) }
+        if ($okIni -and $tsOk) { [void]$list.Add([pscustomobject]@{ Rel = 'SH4Refined.ini'; Md5 = (Get-Md5 $rootIni); NewRel = "$OwnDirName\SH4Refined.ini" }) }
+    }
     foreach ($l in $skipped) { Write-Warn "tidy: left out $l (a junction or link; not followed, nothing under it is moved)" }
     return $list
 }
@@ -684,7 +1115,7 @@ function Show-Plan($Plan, $Tidy, [bool]$UpdateRule, [bool]$DoTidy) {
     $groups = $Plan | Group-Object Action
     foreach ($g in $groups) { Write-Info ("  {0,-16} {1} file(s)" -f $g.Name, $g.Count) }
     $wide = @($Plan | Where-Object { $_.Item.Role -eq 'widescreen' -and $_.Action -eq 'copy' })
-    if ($wide.Count) { Write-Info ("  copy     SH4Refined\widescreen\ ({0} Wide Art file(s))" -f $wide.Count) }
+    if ($wide.Count) { Write-Info ("  copy     {0}\ ({1} Wide Art file(s))" -f (([System.IO.Path]::GetDirectoryName($wide[0].Item.Rel))), $wide.Count) }
     foreach ($p in $Plan) {
         if ($p.Item.Role -eq 'widescreen' -and $p.Action -eq 'copy') { continue }
         switch ($p.Action) {
@@ -697,11 +1128,11 @@ function Show-Plan($Plan, $Tidy, [bool]$UpdateRule, [bool]$DoTidy) {
     }
     if ($Tidy.Count -gt 0) {
         $verb = 'found (left where they are; -TidyOldLayout moves them)'
-        if ($DoTidy) { $verb = 'to move into SH4Refined\original\<time>\root\' }
+        if ($DoTidy) { $verb = ("to move into " + (Get-OwnRel 'original') + "\<time>\root\") }
         Write-Info ("Old copies of SH4 Refined's files in the game folder: {0} {1}" -f $Tidy.Count, $verb)
-        foreach ($t in $Tidy) { Write-Info "  move     $($t.Rel) -> SH4Refined\original\<time>\root\$($t.Rel)" }
+        foreach ($t in $Tidy) { Write-Info "  move     $($t.Rel) -> $(Get-OwnRel 'original')\<time>\root\$($t.Rel)" }
     }
-    $bak = "SH4Refined\original\<date-time>\"
+    $bak = (Get-OwnRel 'original') + "\<date-time>\"
     foreach ($p in $Plan) {
         $rel = $p.Item.Rel
         if ($p.Action -eq 'replace-foreign') {
@@ -734,7 +1165,7 @@ function Show-Plan($Plan, $Tidy, [bool]$UpdateRule, [bool]$DoTidy) {
 function New-BackupDir {
     if ($script:BackupDir) { return $script:BackupDir }
     for ($i = 0; $i -lt 5; $i++) {
-        $d = Get-GamePath "$OwnDirName\original\$script:Stamp"
+        $d = Get-GamePath ((Get-OwnRel 'original') + "\$script:Stamp")
         if (-not [System.IO.Directory]::Exists($d)) {
             [void][System.IO.Directory]::CreateDirectory($d)
             $script:BackupDir = $d
@@ -756,7 +1187,7 @@ function Backup-GameFile([string]$Rel, [string]$Sub) {
     New-ParentDir $dst
     [System.IO.File]::Copy((Get-GamePath $Rel), $dst, $false)
     if ((Get-Md5 $dst) -ne (Get-Md5 (Get-GamePath $Rel))) { throw "the backup of $Rel reads back wrong" }
-    return "original\$script:Stamp\$rel2"
+    return ((Get-OwnRel 'original').Substring($OwnDirName.Length + 1) + "\$script:Stamp\$rel2")      # relative to SH4Refined\
 }
 
 # Copies one payload file into the game folder and reads it back; remembers it for a rollback.
@@ -764,7 +1195,8 @@ function Copy-Verified($Step) {
     $dst = Get-GamePath $Step.Item.Rel
     New-ParentDir $dst
     [void]$script:Done.Add($Step)                     # remembered first: a half-written file is undone too
-    [System.IO.File]::Copy($Step.Item.Src, $dst, $true)
+    if ($Step.Item.Text) { [System.IO.File]::WriteAllText($dst, $Step.Item.Text, [System.Text.Encoding]::ASCII) }
+    else { [System.IO.File]::Copy($Step.Item.Src, $dst, $true) }
     $got = Get-Md5 $dst
     if ($got -ne $Step.Item.Md5) { throw "$($Step.Item.Rel) reads back as $got, not $($Step.Item.Md5)" }
 }
@@ -799,7 +1231,11 @@ function Invoke-Tidy($Tidy) {
             $n++
         } catch { Write-Warn "could not move $($t.Rel): $($_.Exception.Message) (left in place)" }
     }
-    if ($n) { Write-Info "Moved $n old copy(ies) into SH4Refined\original\$script:Stamp\root\ (empty old folders are left)." }
+    if ($n) { Write-Info "Moved $n old copy(ies) into $((Get-OwnRel 'original'))\$script:Stamp\root\ (empty old folders are left)." }
+    try {       # v3.76 F3b: an EMPTY G\logs (before v3.66) goes; anything in it stays
+        $gl = Get-GamePath 'logs'
+        if ($n -and [System.IO.Directory]::Exists($gl) -and -not (Get-LinkOnPath $gl) -and @([System.IO.Directory]::GetFileSystemEntries($gl)).Count -eq 0) { [System.IO.Directory]::Delete($gl, $false) }
+    } catch { }
 }
 
 # Writes SH4Refined\install.manifest.csv: this run's rows over the earlier ones (earlier "replaced" rows stay).
@@ -829,7 +1265,8 @@ function Write-InstallManifest($Plan, $Old) {
         $rows["$low|ours"] = [pscustomobject]@{
             path = $p.Item.Rel; md5 = $p.Item.Md5; status = 'ours'; version = $script:PkgVersion; time = $time; backup = $p.Backup }
     }
-    $mf = Get-GamePath "$OwnDirName\install.manifest.csv"
+    $mf = Get-OwnPath 'manifest'
+    New-ParentDir $mf
     $text = "# SH4 Refined install manifest (written by Install-SH4Refined.ps1; -Uninstall reads it). ours = installed by`r`n" +
             "# SH4 Refined; replaced = a file that was there before (its backup is under SH4Refined\original\); kept = a`r`n" +
             "# file that was there before and was left as it is (-Uninstall leaves it too).`r`n" +
@@ -850,7 +1287,7 @@ function Write-InstallManifest($Plan, $Old) {
 # Puts the install manifest back as it was before this run ($Had = there was one; $Saved = its copy, '' = no copy:
 # then the copy itself failed before anything was changed).
 function Undo-Manifest([bool]$Had, [string]$Saved) {
-    $mf = Get-GamePath "$OwnDirName\install.manifest.csv"
+    $mf = Get-OwnPath 'manifest'
     try {
         if ($Had) {
             if ($Saved -and (Get-Md5 $mf) -ne (Get-Md5 $Saved)) {
@@ -862,6 +1299,29 @@ function Undo-Manifest([bool]$Had, [string]$Saved) {
             Write-Info '  rolled back: SH4Refined\install.manifest.csv (removed again)'
         }
     } catch { Write-Warn "rollback of SH4Refined\install.manifest.csv failed: $($_.Exception.Message)" }
+}
+
+# v3.76 F3a: S\tools and S\Tools are one folder on Windows; when it exists with another case than "Tools" it is renamed through
+# a temporary name. A failure is ignored: nothing depends on the case. It is written to the report only, not to the console.
+function Set-ToolsFolderCase {
+    try {
+        $own = Get-GamePath $OwnDirName
+        if (-not [System.IO.Directory]::Exists($own)) { return }
+        foreach ($d in @([System.IO.Directory]::GetDirectories($own))) {
+            $n = [System.IO.Path]::GetFileName($d)
+            if ($n -ieq 'Tools' -and $n -cne 'Tools') {
+                $lk = Get-LinkOnPath $d
+                if ($lk) { throw "a junction or link on the way ($lk)" }
+                $tmpd = Join-Path $own ("Tools.sh4r_case$PID")
+                if ([System.IO.Directory]::Exists($tmpd) -or [System.IO.File]::Exists($tmpd)) { throw "$tmpd exists" }
+                [System.IO.Directory]::Move($d, $tmpd)
+                try { [System.IO.Directory]::Move($tmpd, (Join-Path $own 'Tools')) }
+                catch { try { [System.IO.Directory]::Move($tmpd, $d) } catch { }; throw }
+            }
+        }
+    } catch {
+        [void]$script:Report.Add("note: could not change the case of the Tools folder ($($_.Exception.Message)); it works as it is.")
+    }
 }
 
 # Says where the settings and the log are.
@@ -917,7 +1377,7 @@ function Show-CustomFolder([bool]$Create) {
 function Assert-NoLinkedTargets($Plan) {
     $bad = New-Object System.Collections.ArrayList
     $rels = @($Plan | Where-Object { $_.Action -ne 'skip' } | ForEach-Object { $_.Item.Rel }) +
-            @("$OwnDirName\original\x", "$OwnDirName\install.manifest.csv")
+            @(((Get-OwnRel 'original') + '\x'), (Get-OwnRel 'manifest'))
     foreach ($rel in $rels) {
         $l = Get-LinkOnPath (Get-GamePath $rel)
         if ($l -and -not $bad.Contains($l)) { [void]$bad.Add($l) }
@@ -1098,7 +1558,7 @@ function Read-ToolsPackage {
 # one line, multiline regex). Returns @{ State = 'none' | 'unknown' | 'ok'; Ver = @(major, minor, patch); Why = '' }.
 # none = no installed program files (no folder, or a folder that holds only the tool's user data): a normal install.
 function Get-InstalledToolVersion($Def) {
-    $dir = Get-GamePath "$OwnDirName\$($Def.Dir)"
+    $dir = Get-ToolDir $Def
     if (-not [System.IO.Directory]::Exists($dir)) { return @{ State = 'none'; Ver = $null; Why = '' } }
     # a junction / link on the way or inside the tool: not read or judged here; Get-ToolsPlan refuses it as before
     if ((Get-LinkOnPath $dir) -or (Find-LinkInTree $dir)) { return @{ State = 'none'; Ver = $null; Why = '' } }
@@ -1203,7 +1663,7 @@ function Remove-TreeForce([string]$Path) {
 
 # True when the installed unit equals the package's: every file of it present with its md5, and nothing else inside.
 function Test-UnitUnchanged($Tool, $Unit) {
-    $dir = Get-GamePath "$OwnDirName\$($Tool.Def.Dir)"
+    $dir = Get-ToolDir $Tool.Def
     $imf = [System.IO.Path]::Combine($dir, 'install.manifest.csv')
     if (-not [System.IO.File]::Exists($imf)) { return $false }
     try { $old = Read-ToolInstallRows $imf } catch { return $false }
@@ -1222,13 +1682,13 @@ function Test-UnitUnchanged($Tool, $Unit) {
 # Works out what the install does with each tool unit (read only), refuses a link on the way, prints the plan.
 function Get-ToolsPlan($Tools) {
     foreach ($t in $Tools) {
-        $dir = Get-GamePath "$OwnDirName\$($t.Def.Dir)"
+        $dir = Get-ToolDir $t.Def
         $lk = Get-LinkOnPath $dir
         if ($lk) { throw "$($t.Def.Dir) is behind a junction or link ($lk). The installer never writes through one. Nothing changed." }
         $installed = '(not installed)'
         $rec = @(Read-ToolsRecord | Where-Object { $_.tool -eq $t.Key })
         if ($rec.Count) { $installed = "installed: $($rec[0].version)" }
-        Write-Info ("Tool: {0} {1} -> SH4Refined\{2}\ ({3}; user data kept)" -f $t.Def.Name, $t.Version, $t.Def.Dir, $installed)
+        Write-Info ("Tool: {0} {1} -> {2}\ ({3}; user data kept)" -f $t.Def.Name, $t.Version, (Get-ToolDirRel $t.Def), $installed)
         foreach ($u in $t.Units) {
             $ud = [System.IO.Path]::Combine($dir, $u.Key)
             $lk = Get-LinkOnPath $ud       # v3.70 Codex PK370-001: every part from the game folder to the unit, not just the tool folder
@@ -1289,9 +1749,11 @@ function Assert-ToolsClosed([string[]]$Keys) {
     foreach ($k in $Keys) {
         $def = $ToolDefs[$k]
         $ports = [int[]]$def.Ports
+        if ($TestExeMd5) { $ports = @(); if ($TestToolPorts) { $ports = $TestToolPorts } }   # F3a: a test never probes the real ports
         if ($k -eq 'cm' -and $TestCmPorts) { $ports = $TestCmPorts }
         if ($k -eq 'ts' -and $TestTsPorts) { $ports = $TestTsPorts }
-        $p = Test-ToolAnswering $ports $k
+        $p = 0
+        if (@($ports).Count) { $p = Test-ToolAnswering ([int[]]$ports) $k }
         if ($p) {
             throw ("$($def.Name) is running (it answers on 127.0.0.1:$p): close it (its console window) first. Nothing changed.")
         }
@@ -1312,7 +1774,7 @@ function Get-ToolKnownUnits([string]$Key) {
             if ($rel) { $set[(Get-ToolUnitKey $def $rel).ToLowerInvariant()] = $true }
         }
     }
-    $imf = [System.IO.Path]::Combine((Get-GamePath "$OwnDirName\$($def.Dir)"), 'install.manifest.csv')
+    $imf = [System.IO.Path]::Combine((Get-ToolDir $def), 'install.manifest.csv')
     if ([System.IO.File]::Exists($imf)) {
         foreach ($k in (Read-ToolInstallRows $imf).Keys) { $set[(Get-ToolUnitKey $def $k).ToLowerInvariant()] = $true }
     }
@@ -1322,7 +1784,7 @@ function Get-ToolKnownUnits([string]$Key) {
 # SH4Refined\tools.install.csv: tool,version,unit,time of every tool unit this installer put in place. Rows are checked.
 # -ForUninstall: every unit must also be one this installer can generate for that tool (Get-ToolKnownUnits), else it throws.
 function Read-ToolsRecord([switch]$ForUninstall) {
-    $p = Get-GamePath $ToolsRecordRel
+    $p = Get-OwnPath 'toolsrec'
     if (-not [System.IO.File]::Exists($p)) { return @() }
     $rows = @((Read-CommentedCsv $p).Rows)
     $known = @{}
@@ -1347,7 +1809,7 @@ function Read-ToolsRecord([switch]$ForUninstall) {
 
 # Verifies every row of the installed tool's install.manifest.csv on disk (present, bytes, md5); '' = all fine.
 function Test-ToolInstalled($Tool) {
-    $dir = Get-GamePath "$OwnDirName\$($Tool.Def.Dir)"
+    $dir = Get-ToolDir $Tool.Def
     $imf = [System.IO.Path]::Combine($dir, 'install.manifest.csv')
     if (-not [System.IO.File]::Exists($imf)) { return 'install.manifest.csv is missing after the copy' }
     $rows = Read-ToolInstallRows $imf
@@ -1364,7 +1826,7 @@ function Test-ToolInstalled($Tool) {
 # Writes SH4Refined\tools.install.csv (this run's tools over the earlier rows of other tools), read back; the old
 # record is kept in $script:ToolRecordSaved for the rollback.
 function Write-ToolsRecord($Tools) {
-    $p = Get-GamePath $ToolsRecordRel
+    $p = Get-OwnPath 'toolsrec'
     $time = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
     $mine = @($Tools | ForEach-Object { $_.Key })
     $rows = New-Object System.Collections.ArrayList
@@ -1374,8 +1836,15 @@ function Write-ToolsRecord($Tools) {
             [void]$rows.Add([pscustomobject]@{ tool = $t.Key; version = $t.Version; unit = $u.Key; time = $time })
         }
     }
+    # F3a: a second run changes nothing: the record is left as it is when no tool row changed (only its time column would)
+    if ([System.IO.File]::Exists($p)) {
+        $oldKeys = @(@(Read-ToolsRecord) | ForEach-Object { ("{0}|{1}|{2}" -f ([string]$_.tool).ToLowerInvariant(), $_.version, ([string]$_.unit).ToLowerInvariant()) } | Sort-Object)
+        $newKeys = @($rows | ForEach-Object { ("{0}|{1}|{2}" -f ([string]$_.tool).ToLowerInvariant(), $_.version, ([string]$_.unit).ToLowerInvariant()) } | Sort-Object)
+        if ($oldKeys.Count -eq $newKeys.Count -and (($oldKeys -join "`n") -ceq ($newKeys -join "`n"))) { return }
+    }
     $text = "# SH4 Refined tools install record (written by Install-SH4Refined.ps1; -Uninstall reads it).`r`n" +
             (($rows | ConvertTo-Csv -NoTypeInformation) -join "`r`n") + "`r`n"
+    New-ParentDir $p
     $tmp = "$p.tmp$PID"
     try {
         [System.IO.File]::WriteAllText($tmp, $text, [System.Text.Encoding]::ASCII)
@@ -1393,7 +1862,7 @@ function Install-Tools($Tools) {
     $script:ToolUndo = New-Object System.Collections.ArrayList
     $script:ToolAsides = New-Object System.Collections.ArrayList
     $script:ToolAsideKeep = @{}
-    $rp = Get-GamePath $ToolsRecordRel
+    $rp = Get-OwnPath 'toolsrec'
     $script:ToolRecordHad = [System.IO.File]::Exists($rp)
     $script:ToolRecordSaved = ''
     if ($script:ToolRecordHad) {                      # the earlier record, for the rollback
@@ -1401,7 +1870,7 @@ function Install-Tools($Tools) {
         [System.IO.File]::Copy($rp, $script:ToolRecordSaved, $true)
     }
     foreach ($t in $Tools) {
-        $dir = Get-GamePath "$OwnDirName\$($t.Def.Dir)"
+        $dir = Get-ToolDir $t.Def
         $created = -not [System.IO.Directory]::Exists($dir)
         [void][System.IO.Directory]::CreateDirectory($dir)
         # v3.70 Codex PK370-003: a fresh aside folder made by this run; one that exists already (an interrupted earlier run's
@@ -1476,7 +1945,7 @@ function Undo-Tools {
         if ($script:ToolAsideKeep.ContainsKey($a)) { Write-Warn "kept the saved old copy $a (a rollback step failed: restore from it by hand)"; continue }
         try { Remove-TreeForce $a } catch { }
     }
-    $p = Get-GamePath $ToolsRecordRel
+    $p = Get-OwnPath 'toolsrec'
     try {
         if ($script:ToolRecordHad -and $script:ToolRecordSaved) { [System.IO.File]::Copy($script:ToolRecordSaved, $p, $true) }
         elseif (-not $script:ToolRecordHad -and [System.IO.File]::Exists($p)) { [System.IO.File]::Delete($p) }
@@ -1513,11 +1982,13 @@ function Get-ShortcutTarget([string]$Path) {
 # app\data\) only after a "yes" (default No); SH4Refined.ini.cmbak never.
 function Invoke-ToolsUninstall($Record) {
     $failedRows = New-Object System.Collections.ArrayList     # v3.70 Codex PK370-005: rows of units that are still installed
+    $toolRels = @{}                                            # F3a: where each tool folder was (it may be gone, or empty, afterwards)
+    foreach ($k in $ToolDefs.Keys) { $toolRels[$k] = Get-ToolDirRel $ToolDefs[$k] }
     foreach ($k in $ToolDefs.Keys) {
         $def = $ToolDefs[$k]
         $units = @($Record | Where-Object { ([string]$_.tool).ToLowerInvariant() -eq $k })
         if ($units.Count -eq 0) { continue }
-        $dir = Get-GamePath "$OwnDirName\$($def.Dir)"
+        $dir = Get-ToolDir $def
         foreach ($u in $units) {
             $p = [System.IO.Path]::Combine($dir, [string]$u.unit)
             try {
@@ -1555,9 +2026,10 @@ function Invoke-ToolsUninstall($Record) {
         }
     }
     $left = @()
-    foreach ($k in $ToolDefs.Keys) { $left += @("$OwnDirName\$($ToolDefs[$k].Dir)\app", "$OwnDirName\$($ToolDefs[$k].Dir)") }
+    foreach ($k in $ToolDefs.Keys) { $left += @("$($toolRels[$k])\app", $toolRels[$k]) }
+    $left += $ToolsHomeNewRel                                  # S\Tools itself, when nothing else is in it
     Remove-EmptyDirs $left
-    $rp = Get-GamePath $ToolsRecordRel
+    $rp = Get-OwnPath 'toolsrec'
     if ($failedRows.Count -gt 0) {
         # v3.70 Codex PK370-005: the record keeps the units that could not be removed, so a later -Uninstall can retry them
         $text = "# SH4 Refined tools install record (written by Install-SH4Refined.ps1; -Uninstall reads it).`r`n" +
@@ -1611,6 +2083,7 @@ function Invoke-UninstallToolsOnly {
 function Invoke-Install {
     if ($ToolsOnly) { Invoke-InstallToolsOnly; return }
     $items = @(Read-Payload)
+    $items += @(Get-HelperItems)                     # v3.76: the kept installer copy + the two launchers (manifest rows)
     $tools = @(Read-ToolsPackage)                    # v3.70: checked (size, md5) before anything is changed
     $tools = @(Select-ToolsToInstall $tools)         # v3.70.1: no downgrade (a newer installed tool is kept whole)
     Read-KnownMd5
@@ -1619,6 +2092,11 @@ function Invoke-Install {
     $rootDll = Get-Md5 (Get-GamePath 'winmm.dll')
     $updateRule = $Update.IsPresent -or ($old.Count -gt 0) -or ($rootDll -ne '' -and (Test-KnownMd5 'winmm.dll' $rootDll))
     $plan = @(Get-InstallPlan $items $updateRule)
+    $script:TsVerAfter = $null; $script:TsVerUnknown = $false
+    $tsPkg = @($tools | Where-Object { $_.Key -eq 'ts' })
+    if ($tsPkg.Count) { $m = [regex]::Match([string]$tsPkg[0].Version, '^(\d+)\.(\d+)\.(\d+)$'); if ($m.Success) { $script:TsVerAfter = @([long]$m.Groups[1].Value, [long]$m.Groups[2].Value, [long]$m.Groups[3].Value) } }
+    else { $ti = Get-InstalledToolVersion $ToolDefs['ts']; if ($ti.State -eq 'ok') { $script:TsVerAfter = $ti.Ver } elseif ($ti.State -ne 'none') { $script:TsVerUnknown = $true } }
+    if ($tsPkg.Count -and -not $script:TsVerAfter) { $script:TsVerUnknown = $true }   # REV376 INS-376-02: a version that cannot be judged keeps the root ini
     $tidy = @(Get-TidyList $plan)
     Show-Plan $plan $tidy $updateRule $TidyOldLayout.IsPresent
     Assert-NoLinkedTargets $plan
@@ -1641,9 +2119,10 @@ function Invoke-Install {
     }
     [void][System.IO.Directory]::CreateDirectory((Get-GamePath $OwnDirName))
     $script:Done = New-Object System.Collections.ArrayList
+    $script:ToolsHomeMade = -not (Test-OwnDir $ToolsHomeNewRel)
     # One transaction: backups, copies and the install manifest. A failure in any of them undoes this run's copies and
     # puts the earlier manifest back, so -Uninstall always finds a manifest that matches the files.
-    $mf = Get-GamePath "$OwnDirName\install.manifest.csv"
+    $mf = Get-OwnPath 'manifest'
     $hadManifest = [System.IO.File]::Exists($mf)
     $saved = ''
     try {
@@ -1662,8 +2141,9 @@ function Invoke-Install {
         Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
         if ($tools.Count) { Undo-Tools }
         Undo-Copies
+        Remove-MadeEmptyToolsHome
         Undo-Manifest $hadManifest $saved
-        throw 'the install failed and this run''s copies were undone (backups stay in SH4Refined\original\).'
+        throw ('the install failed and this run''s copies were undone (backups stay in ' + (Get-OwnRel 'original') + '\).')
     } finally {
         if ($saved -and [System.IO.File]::Exists($saved)) { try { [System.IO.File]::Delete($saved) } catch { } }
         $rs = Get-Variable -Name ToolRecordSaved -Scope Script -ValueOnly -ErrorAction SilentlyContinue
@@ -1671,10 +2151,286 @@ function Invoke-Install {
     }
     Write-Info ("Installed: {0} file(s) written and read back." -f $work.Count)
     if ($script:BackupDir) { Write-Info "Backups of the replaced files: $script:BackupDir" }
-    Write-Info "Wrote SH4Refined\install.manifest.csv (read back)."
+    Write-Info "Wrote $(Get-OwnRel 'manifest') (read back)."
     if ($doTidy -and $tidy.Count -gt 0) { Invoke-Tidy $tidy }
     Show-CustomFolder $true
     Show-Locations
+    Invoke-Layout2Moves                    # v3.76 F3b: an existing install moves into layout 2 (never under -WhatIf: returned above)
+    Set-ToolsFolderCase
+    $script:Installed = $true
+    $script:CmInstalled = (@($tools | Where-Object { $_.Key -eq 'cm' }).Count -gt 0)
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# v3.76 F3b: the moves of an existing install into layout 2 (LAYOUT2_SPEC.md section 2/3). Every move is a rename on one volume,
+# never over an existing target, never through a link; a failure is one report line and the old place keeps working. Nothing is
+# copied, merged or deleted (shipped leftovers go to the Recycle Bin). Runs after this run's files are installed and verified.
+# ---------------------------------------------------------------------------------------------------------------
+# Tool builds that read BOTH layouts: a tool folder moves into Tools\ only when its installed version after this run is >= this.
+$ToolLayout2Min = @{ cm = @(0, 8, 0); ts = @(1, 19, 5) }
+# old shipped folders (under SH4Refined\) -> their new place (under SH4Refined\)
+$OldShippedMap = @(@('fonts', 'data\fonts'), @('widescreen', 'data\widescreen'), @('dgVoodoo', 'data\dgVoodoo'), @('custom_example', 'data\custom_example'))
+
+# manifest paths (lower case) of the shipped files at their OLD places
+$OldShippedRowRx = '^sh4refined\\((fonts|widescreen|dgvoodoo|custom_example)\\|preview\\sh4refined_preview_stock\.|tools\\preset_keys\.txt$)'
+
+function Add-LayoutLine([string]$Kind, [string]$OldRel, [string]$NewRel, [string]$Why) {
+    [void]$script:LayoutLines.Add(("{0}`t{1}`t{2}`t{3}" -f $Kind, $OldRel, $NewRel, $Why))
+    Write-Info ("layout: {0,-7} {1} -> {2} ({3})" -f $Kind, $OldRel, $NewRel, $Why)
+}
+
+# One rename (file or folder) from an old place to the new one. $true = moved. Nothing to move = silent $false.
+function Move-OwnItem([string]$OldRel, [string]$NewRel, [switch]$Dir) {
+    $old = Get-GamePath $OldRel; $new = Get-GamePath $NewRel
+    if ($Dir) { $has = [System.IO.Directory]::Exists($old) } else { $has = [System.IO.File]::Exists($old) }
+    if (-not $has) { return $false }
+    if ([System.IO.File]::Exists($new) -or [System.IO.Directory]::Exists($new)) {
+        Add-LayoutLine 'kept' $OldRel $NewRel 'a second copy, not touched'
+        return $false
+    }
+    $lk = Get-LinkOnPath $old
+    if (-not $lk) { $lk = Get-LinkOnPath $new }
+    if ($lk) { Add-LayoutLine 'refused' $OldRel $NewRel "a junction or link on the way ($lk): left out"; return $false }
+    try {
+        New-ParentDir $new
+        if ($Dir) { [System.IO.Directory]::Move($old, $new) } else { [System.IO.File]::Move($old, $new) }
+        Add-LayoutLine 'moved' $OldRel $NewRel 'renamed'
+        return $true
+    } catch {
+        $why = $_.Exception.Message
+        if ($why -match 'device|volume') { $why = "not the same volume ($why)" }
+        Add-LayoutLine 'refused' $OldRel $NewRel "$why; the old place keeps working"
+        return $false
+    }
+}
+
+# Rule 1: shipped files left at the old places go to the Recycle Bin when they are SH4 Refined's (ours row with the same md5, or a
+# known md5) AND the new copy exists; anything else stays. Returns the manifest paths (lower case) that were recycled.
+function Invoke-ShippedLeftovers {
+    $dropped = New-Object System.Collections.ArrayList
+    $ours = @{}
+    foreach ($r in @(Read-InstallManifest)) { if ($r.status -eq 'ours') { $ours[([string]$r.path).ToLowerInvariant()] = ([string]$r.md5).ToUpperInvariant() } }
+    $pairs = New-Object System.Collections.ArrayList
+    $dirsToTry = New-Object System.Collections.ArrayList
+    foreach ($m in $OldShippedMap) {
+        $od = Get-GamePath "$OwnDirName\$($m[0])"
+        if (-not [System.IO.Directory]::Exists($od)) { continue }
+        $lk = Get-LinkOnPath $od
+        if ($lk) { Add-LayoutLine 'refused' "$OwnDirName\$($m[0])" "$OwnDirName\$($m[1])" "a junction or link on the way ($lk): not entered"; continue }
+        foreach ($f in @(Get-FilesNoLinks $od)) {
+            $sub = $f.Substring($od.Length).TrimStart('\')
+            [void]$pairs.Add(@("$OwnDirName\$($m[0])\$sub", "$OwnDirName\$($m[1])\$sub"))
+        }
+        foreach ($d in @([System.IO.Directory]::GetDirectories($od, '*', [System.IO.SearchOption]::AllDirectories))) { [void]$dirsToTry.Add($d.Substring($script:Game.Length).TrimStart('\')) }
+        [void]$dirsToTry.Add("$OwnDirName\$($m[0])")
+    }
+    $pv = Get-GamePath "$OwnDirName\preview"
+    if ([System.IO.Directory]::Exists($pv) -and -not (Get-LinkOnPath $pv)) {
+        foreach ($f in @([System.IO.Directory]::GetFiles($pv, 'SH4Refined_preview_stock.*'))) {
+            $leaf = [System.IO.Path]::GetFileName($f)
+            [void]$pairs.Add(@("$OwnDirName\preview\$leaf", "$OwnDirName\data\preview\$leaf"))
+        }
+        [void]$dirsToTry.Add("$OwnDirName\preview")
+    }
+    $pk = Get-GamePath "$OwnDirName\tools\preset_keys.txt"
+    if ([System.IO.File]::Exists($pk)) { [void]$pairs.Add(@("$OwnDirName\tools\preset_keys.txt", "$OwnDirName\data\preset_keys.txt")) }
+    foreach ($p in $pairs) {
+        $full = Get-GamePath $p[0]
+        $lk = Get-LinkOnPath $full
+        if (-not $lk) { $lk = Get-LinkOnPath (Get-GamePath $p[1]) }
+        if ($lk) { Add-LayoutLine 'refused' $p[0] $p[1] "a junction or link on the way ($lk): left out"; continue }
+        if (-not [System.IO.File]::Exists((Get-GamePath $p[1]))) { Add-LayoutLine 'kept' $p[0] $p[1] 'no copy at the new place: the old one stays'; continue }
+        $md5 = Get-Md5 $full
+        $isOurs = ($ours.ContainsKey($p[0].ToLowerInvariant()) -and $ours[$p[0].ToLowerInvariant()] -eq $md5) -or (Test-KnownMd5 $p[0] $md5)
+        if (-not $isOurs -or (Test-Protected $p[0])) {
+            Add-LayoutLine 'kept' $p[0] $p[1] 'kept (not SH4 Refined''s or changed)'
+            # REV376 UPD-376-02: a changed old-place file is the player's now: its "ours" row goes (no package carries that path any
+            # more, so the updater's -Repair could never put it right); the file stays where it is
+            if ($ours.ContainsKey($p[0].ToLowerInvariant())) { [void]$dropped.Add($p[0].ToLowerInvariant()) }
+            continue
+        }
+        try {
+            Remove-ToRecycleBin $full
+            [void]$dropped.Add($p[0].ToLowerInvariant())
+            Add-LayoutLine 'moved' $p[0] 'Recycle Bin' 'an old copy; the new place has the file'
+        } catch { Add-LayoutLine 'refused' $p[0] $p[1] "$($_.Exception.Message); the old place keeps working" }
+    }
+    Remove-EmptyDirs @($dirsToTry)
+    return $dropped
+}
+
+# Rules 2 + the manifest follow-up. $Dropped = manifest paths recycled by rule 1.
+function Invoke-RecordMoves($Dropped) {
+    $man = Move-OwnItem $ManifestOldRel $ManifestNewRel
+    $trc = Move-OwnItem $ToolsRecordOldRel $ToolsRecordNewRel
+    $kpt = Move-OwnItem $KeptInstallerOldRel $KeptInstallerRel
+    $org = Move-OwnItem $OriginalOldRel $OriginalNewRel -Dir
+    # REV376 INS-376-03: the rows are put right from what is on disk, at EVERY run, so a run that stopped between the renames and
+    # the manifest write is repaired by the next one: a backup path is rewritten when the backup is only at the new place, and the
+    # old kept copy's row goes when that file is gone and the new copy exists.
+    $own = Get-GamePath $OwnDirName
+    $keptGone = (-not [System.IO.File]::Exists((Get-GamePath $KeptInstallerOldRel))) -and [System.IO.File]::Exists((Get-GamePath $KeptInstallerRel))
+    $all = @(Read-InstallManifest)
+    $repair = $false
+    foreach ($r in $all) {
+        $b = [string]$r.backup
+        if ($b.ToLowerInvariant().StartsWith('original\') -and -not [System.IO.File]::Exists((Join-Path $own $b)) -and [System.IO.File]::Exists((Join-Path $own ('data\install\' + $b)))) { $repair = $true; break }
+        if ($keptGone -and ([string]$r.path).ToLowerInvariant() -eq $KeptInstallerOldRel.ToLowerInvariant()) { $repair = $true; break }
+    }
+    # REV376 UPD-376-02: an "ours" row of an OLD shipped place whose file is gone (recycled by a run that stopped) goes too
+    $gone = New-Object System.Collections.ArrayList
+    foreach ($r in $all) {
+        $low = ([string]$r.path).ToLowerInvariant()
+        if ($r.status -eq 'ours' -and $low -match $OldShippedRowRx -and -not [System.IO.File]::Exists((Get-GamePath ([string]$r.path)))) { [void]$gone.Add($low) }
+    }
+    $Dropped = @($Dropped) + @($gone)
+    if (-not ($man -or $kpt -or $org -or $Dropped.Count -or $repair)) { return }
+    $rows = New-Object System.Collections.ArrayList
+    foreach ($r in $all) {
+        $low = ([string]$r.path).ToLowerInvariant()
+        if ($Dropped -contains $low) { continue }
+        if ($keptGone -and $low -eq $KeptInstallerOldRel.ToLowerInvariant()) { continue }     # the helper plan writes the new row
+        $b = [string]$r.backup
+        if ($b.ToLowerInvariant().StartsWith('original\') -and -not [System.IO.File]::Exists((Join-Path $own $b)) -and [System.IO.File]::Exists((Join-Path $own ('data\install\' + $b)))) { $r.backup = 'data\install\' + $b }
+        [void]$rows.Add($r)
+    }
+    # the helper files are regenerated for the records' new place (the uninstall .cmd names the kept copy's way), then the manifest is rewritten
+    $plan = @(Get-InstallPlan @(Get-HelperItems) $true)
+    foreach ($s in @($plan | Where-Object { $_.Action -in 'copy', 'replace' })) { Copy-Verified $s }
+    Write-InstallManifest $plan @($rows)
+}
+
+# Rule 3 (+ the order of the tools): the two tool folders, one rename each. Returns the keys that moved.
+function Invoke-ToolFolderMoves {
+    $moved = New-Object System.Collections.ArrayList
+    foreach ($k in $ToolDefs.Keys) {
+        $def = $ToolDefs[$k]
+        $oldRel = "$ToolsHomeOldRel\$($def.Dir)"; $newRel = "$ToolsHomeNewRel\$($def.Dir)"
+        if (-not (Test-OwnDir $oldRel)) { continue }
+        if (Test-OwnDir $newRel) { Add-LayoutLine 'kept' $oldRel $newRel 'kept: a second copy, not touched (the Tools\ one is the installed one)'; continue }
+        $inst = Get-InstalledToolVersion $def
+        if ($inst.State -ne 'ok') { Add-LayoutLine 'kept' $oldRel $newRel "kept where it is: its installed version cannot be judged ($($inst.State) $($inst.Why))"; continue }
+        if ((Compare-ToolVersion ([long[]]$inst.Ver) ([long[]]$ToolLayout2Min[$k])) -lt 0) {
+            Add-LayoutLine 'kept' $oldRel $newRel ("kept where it is: version {0} is not a both-layout build (needs {1} or newer)" -f ($inst.Ver -join '.'), ($ToolLayout2Min[$k] -join '.'))
+            continue
+        }
+        try { Assert-ToolsClosed @($k) } catch { Add-LayoutLine 'kept' $oldRel $newRel "kept where it is: $($def.Name) answers on its port (close it, then run the installer again)"; continue }
+        if (Move-OwnItem $oldRel $newRel -Dir) { [void]$moved.Add($k) }
+    }
+    return $moved
+}
+
+# Rule 4: the two shortcuts, only when the old target was exactly this game folder's old launcher and the tool is at the new place.
+function Update-ToolShortcuts {
+    $items = @(
+        @{ Key = 'cm'; Lnk = (Get-GamePath $CmLnkRel); Launcher = 'Start SH4 Content Manager.cmd'; Dir = 'Content Manager' }
+        @{ Key = 'ts'; Lnk = ''; Launcher = 'Start SH4 Texture Studio.cmd'; Dir = 'Texture Studio' }
+    )
+    $desk = $TestDesktop
+    if (-not $desk -and -not $TestExeMd5) { $desk = [Environment]::GetFolderPath('Desktop') }
+    foreach ($i in $items) {
+        $lnk = $i.Lnk
+        if ($i.Key -eq 'ts') { if ($desk) { $lnk = Join-Path $desk 'SH4 Texture Studio.lnk' } }
+        if (-not $lnk -or -not [System.IO.File]::Exists($lnk)) { continue }
+        $oldL = Get-GamePath "$ToolsHomeOldRel\$($i.Dir)\$($i.Launcher)"
+        $newL = Get-GamePath "$ToolsHomeNewRel\$($i.Dir)\$($i.Launcher)"
+        $tg = Get-ShortcutTarget $lnk
+        if ($tg -and ($tg -ieq $oldL) -and [System.IO.File]::Exists($newL) -and -not (Test-OwnDir "$ToolsHomeOldRel\$($i.Dir)")) {
+            try {
+                $sh = New-Object -ComObject WScript.Shell
+                $s = $sh.CreateShortcut($lnk)
+                $s.TargetPath = $newL
+                $s.WorkingDirectory = [System.IO.Path]::GetDirectoryName($newL)
+                $s.Save()
+                Add-LayoutLine 'moved' $oldL $newL "shortcut $lnk retargeted"
+            } catch { Add-LayoutLine 'refused' $oldL $newL "shortcut $lnk could not be changed ($($_.Exception.Message))" }
+        } elseif ($tg) {
+            Add-LayoutLine 'kept' $lnk $newL 'shortcut left as it is (its target is not this game folder''s old launcher, or the tool did not move)'
+        }
+    }
+}
+
+# data\install\layout.txt: layout=2, the date, one line per item; rewritten whole at each run; no program decides anything from it.
+function Write-LayoutFile {
+    $p = Get-GamePath "$OwnDirName\data\install\layout.txt"
+    $lk = Get-LinkOnPath $p
+    if ($lk) { Write-Info "layout.txt not written: a junction or link on the way ($lk)"; return }
+    New-ParentDir $p
+    $text = "layout=2`r`n" + (Get-Date -Format 'yyyy-MM-dd') + "`r`n" + (($script:LayoutLines.ToArray()) -join "`r`n")
+    if ($script:LayoutLines.Count) { $text += "`r`n" }
+    [System.IO.File]::WriteAllText($p, $text, [System.Text.Encoding]::ASCII)
+}
+
+function Invoke-Layout2Moves {
+    $script:LayoutLines = New-Object System.Collections.ArrayList
+    if (Test-OldLayoutInstall) { Write-Info 'Folder layout: moving what sits at an old place to its new place (SH4Refined\data\, logs\, Tools\). Nothing is replaced.' }
+    $dropped = @()
+    try { $dropped = @(Invoke-ShippedLeftovers) } catch { Write-Info "layout: the shipped leftovers step stopped: $($_.Exception.Message) (nothing is lost)" }
+    try { Invoke-RecordMoves $dropped } catch { Write-Info "layout: the records step stopped: $($_.Exception.Message) (the old places keep working)" }
+    try { [void](Invoke-ToolFolderMoves) } catch { Write-Info "layout: the tool folder step stopped: $($_.Exception.Message) (the old places keep working)" }
+    try { Update-ToolShortcuts } catch { Write-Info "layout: the shortcut step stopped: $($_.Exception.Message)" }
+    try { Write-LayoutFile } catch { Write-Info "layout.txt not written: $($_.Exception.Message)" }
+}
+
+# F3b: Undo-Tools leaves nothing behind: an empty S\Tools made by this run goes again (after Undo-Copies removed the helpers).
+function Remove-MadeEmptyToolsHome {
+    try {
+        $d = Get-GamePath $ToolsHomeNewRel
+        if ($script:ToolsHomeMade -and [System.IO.Directory]::Exists($d) -and -not (Get-LinkOnPath $d) -and @([System.IO.Directory]::GetFileSystemEntries($d)).Count -eq 0) { [System.IO.Directory]::Delete($d, $false) }
+    } catch { }
+}
+
+# v3.76 (I8): writes the whole run's text to SH4Refined\logs\install-<yyyy-MM-dd-HHmm>.txt; returns the path ('' = not saved).
+function Save-InstallReport {
+    try {
+        $dir = Get-GamePath "$OwnDirName\logs"
+        $lk = Get-LinkOnPath $dir
+        if ($lk) { throw "a junction or link on the way ($lk)" }
+        [void][System.IO.Directory]::CreateDirectory($dir)
+        $base = Join-Path $dir ('install-' + (Get-Date -Format 'yyyy-MM-dd-HHmm'))
+        $path = "$base.txt"
+        for ($i = 2; [System.IO.File]::Exists($path) -and $i -lt 100; $i++) { $path = "$base-$i.txt" }
+        $text = "SH4 Refined install report ($((Get-Date).ToString('yyyy-MM-dd HH:mm')))`r`n" + (($script:Report.ToArray()) -join "`r`n") + "`r`n"
+        [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))
+        return $path
+    } catch {
+        Write-Warn "the report could not be saved ($($_.Exception.Message))"
+        return ''
+    }
+}
+
+# v3.76 (I8): the short end of an install: at most five lines, then the questions (default No, none without a console).
+function Show-InstallEnd {
+    $report = Save-InstallReport
+    $ini = Get-GamePath "$OwnDirName\SH4Refined.ini"
+    Write-Host ''
+    Write-Host "SH4 Refined v$script:PkgVersion is installed."
+    Write-Host "Settings file: $ini (made at the first game start)."
+    Write-Host 'In the game: open Options from the menu; SH4 Refined''s settings are on its six pages (Display, Controls, Interface, Sound, Effects, Gameplay).'
+    Write-Host 'To undo: run the installer again and choose Uninstall.'
+    if ($report) { Write-Host "Copy the report: $report" } else { Write-Host 'The full report could not be saved (see the warning above).' }
+    if (Read-EndAnswer 'Start the game now?') { Invoke-Start 'game' (Get-GamePath $ExeName) $script:Game }
+    $cm = Get-GamePath (Get-CmLauncherRel)
+    if ($script:CmInstalled -and [System.IO.File]::Exists($cm)) {
+        if (Read-EndAnswer 'Open the Content Manager?') { Invoke-Start 'cm' $cm ([System.IO.Path]::GetDirectoryName($cm)) }
+        if (-not ($TestExeMd5 -and -not $TestDesktop) -and (Read-EndAnswer 'Put a shortcut to the Content Manager on your desktop?')) { New-DesktopShortcut $cm }
+    }
+}
+
+# v3.76: SH4 Content Manager.lnk on the desktop (-TestDesktop in tests); never replaces one that is there.
+function New-DesktopShortcut([string]$Launcher) {
+    try {
+        $dir = $TestDesktop
+        if (-not $dir) { $dir = [Environment]::GetFolderPath('Desktop') }
+        $lnk = Join-Path $dir 'SH4 Content Manager.lnk'
+        if ([System.IO.File]::Exists($lnk)) { Write-Info "There is a SH4 Content Manager shortcut on the desktop already: left as it is."; return }
+        $sh = New-Object -ComObject WScript.Shell
+        $s = $sh.CreateShortcut($lnk)
+        $s.TargetPath = $Launcher
+        $s.WorkingDirectory = [System.IO.Path]::GetDirectoryName($Launcher)
+        $s.Save()
+        Write-Info "Made the desktop shortcut: $lnk (delete it by hand when you uninstall)."
+    } catch { Write-Warn "could not make the desktop shortcut ($($_.Exception.Message))" }
 }
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1735,9 +2491,11 @@ function Get-UserFiles {
             foreach ($f in @(Get-FilesNoLinks $d)) { $found[$dumps] += , @($f, $d) }
         }
     }
-    $dg = Get-GamePath $DiagRel  # v3.68 MERGE: walked the same way (a junction in it is left out with a warning)
-    if ([System.IO.Directory]::Exists($dg)) {
-        foreach ($f in @(Get-FilesNoLinks $dg)) { $found[$diag] += , @($f, $dg) }
+    foreach ($rel in $DiagRels) {        # v3.68 MERGE: walked the same way (a junction in it is left out with a warning); v3.76: old + new place
+        $dg = Get-GamePath $rel
+        if ([System.IO.Directory]::Exists($dg)) {
+            foreach ($f in @(Get-FilesNoLinks $dg)) { $found[$diag] += , @($f, $dg) }
+        }
     }
     foreach ($p in @((Get-GamePath 'SH4Refined.ini'), [System.IO.Path]::Combine($own, 'SH4Refined.ini'))) {
         if ([System.IO.File]::Exists($p)) { $found['your settings (SH4Refined.ini)'] += , @($p, $script:Game) }
@@ -1749,7 +2507,13 @@ function Get-UserFiles {
         }
     }
     if ([System.IO.Directory]::Exists($logDir)) {
-        foreach ($f in @(Get-FilesNoLinks $logDir)) { $found['the logs'] += , @($f, $logDir) }
+        # v3.76: the dumps and diag now live inside logs\ and are asked with their own question (not twice)
+        $sub = @($DumpRels + $DiagRels | ForEach-Object { (Get-GamePath $_).TrimEnd('\') + '\' })
+        foreach ($f in @(Get-FilesNoLinks $logDir)) {
+            $in = $false
+            foreach ($s in $sub) { if ($f.StartsWith($s, [System.StringComparison]::OrdinalIgnoreCase)) { $in = $true } }
+            if (-not $in) { $found['the logs'] += , @($f, $logDir) }
+        }
     }
     foreach ($d in $script:Game, [System.IO.Path]::Combine($own, 'preview')) {
         if ([System.IO.Directory]::Exists($d)) {
@@ -1817,10 +2581,10 @@ function Invoke-Uninstall {
     $restore = @($rows | Where-Object { $_.status -eq 'replaced' })
     $found = @($rows | Where-Object { $_.status -eq 'kept' -and [System.IO.File]::Exists((Get-GamePath $_.path)) })
     Write-Info "Game folder: $script:Game"
-    Write-Info ("Uninstall: {0} file(s) to the Recycle Bin, {1} file(s) to put back from SH4Refined\original\." -f $remove.Count, $restore.Count)
-    $wide = @($remove | Where-Object { $_.path -like 'SH4Refined\widescreen\*' })
-    if ($wide.Count) { Write-Info ("  recycle  SH4Refined\widescreen\ ({0} Wide Art file(s))" -f $wide.Count) }
-    foreach ($r in $remove) { if ($r.path -notlike 'SH4Refined\widescreen\*') { Write-Info "  recycle  $($r.path)" } }
+    Write-Info ("Uninstall: {0} file(s) to the Recycle Bin, {1} file(s) to put back from {2}\." -f $remove.Count, $restore.Count, (Get-OwnRel 'original'))
+    $wide = @($remove | Where-Object { $_.path -like 'SH4Refined\widescreen\*' -or $_.path -like 'SH4Refined\data\widescreen\*' })
+    if ($wide.Count) { Write-Info ("  recycle  SH4Refined\...\widescreen\ ({0} Wide Art file(s))" -f $wide.Count) }
+    foreach ($r in $remove) { if ($r.path -notlike 'SH4Refined\widescreen\*' -and $r.path -notlike 'SH4Refined\data\widescreen\*') { Write-Info "  recycle  $($r.path)" } }
     foreach ($r in $restore) { Write-Info "  restore  $($r.path) (from SH4Refined\$($r.backup))" }
     foreach ($r in $found) { Write-Info "  keep     $($r.path) (it was there before SH4 Refined was installed: yours, left as it is)" }
     foreach ($r in $keep) { Write-Info "  KEEP     $($r.path) (changed since the install or not SH4 Refined's: left as it is)" }
@@ -1837,11 +2601,22 @@ function Invoke-Uninstall {
             Write-Info ("  recycle  SH4Refined\{0}\ program files ({1} unit(s)); ask: its data ({2})" -f $d.Dir, @($trec | Where-Object { ([string]$_.tool).ToLowerInvariant() -eq $k }).Count, ($d.UserPaths -join ', '))
         }
     }
+    # v3.76 layout 2: the mod's own state in data\ (not player content): recycled without a question
+    $ownState = @('SH4Refined\data\SH4Refined.muted', 'SH4Refined\data\presets_undo.ini' | Where-Object { Test-OwnFile $_ })
+    foreach ($s in $ownState) { Write-Info "  recycle  $s (the mod's own state)" }
     if (-not $PSCmdlet.ShouldProcess($script:Game, 'uninstall SH4 Refined')) { Write-Info 'WhatIf: nothing changed.'; return }
     $ConfirmPreference = 'None'
     $dirs = @{}
+    foreach ($s in $ownState) {
+        try { Remove-ToRecycleBin (Get-GamePath $s); $dirs['SH4Refined\data'] = $true }
+        catch { Write-Warn "could not remove ${s}: $($_.Exception.Message)" }
+    }
     foreach ($r in $remove) {
-        try { Remove-ToRecycleBin (Get-GamePath $r.path); $dirs[[System.IO.Path]::GetDirectoryName($r.path)] = $true }
+        try {
+            Remove-ToRecycleBin (Get-GamePath $r.path)
+            $dd = [System.IO.Path]::GetDirectoryName($r.path)
+            while ($dd) { $dirs[$dd] = $true; $dd = [System.IO.Path]::GetDirectoryName($dd) }     # every folder up to the game folder, when empty
+        }
         catch { Write-Warn "could not remove $($r.path): $($_.Exception.Message)"; [void]$keep.Add($r) }
     }
     foreach ($r in $restore) {
@@ -1865,14 +2640,78 @@ function Invoke-Uninstall {
     Remove-EmptyDirs @($dirs.Keys | Where-Object { $_ })
     if ($trKeys.Count) { Invoke-ToolsUninstall $trec }
     $left = @($keep)
-    $mf = Get-GamePath "$OwnDirName\install.manifest.csv"
+    $mf = Get-OwnPath 'manifest'
     if ($left.Count -eq 0) { Remove-ToRecycleBin $mf } else {
         $text = "# SH4 Refined install manifest: the rows left after an uninstall (files changed since the install).`r`n" +
                 (($left | ConvertTo-Csv -NoTypeInformation) -join "`r`n") + "`r`n"
         [System.IO.File]::WriteAllText($mf, $text, [System.Text.Encoding]::ASCII)
     }
+    try { if (Test-OwnFile 'SH4Refined\data\install\layout.txt') { Remove-ToRecycleBin (Get-GamePath "$OwnDirName\data\install\layout.txt") } } catch { }   # F3b: the report of the moves goes with the install
+    Remove-EmptyDirs @('SH4Refined\data\install', 'SH4Refined\data', $ToolsHomeNewRel)     # layout 2: nothing of the install is left behind
     Show-SaveWarning
-    Write-Info 'SH4 Refined is uninstalled. Backups stay in SH4Refined\original\ (yours to keep or delete).'
+    Write-Info ('SH4 Refined is uninstalled. Backups stay in ' + (Get-OwnRel 'original') + '\ (yours to keep or delete).')
+}
+
+# v3.76 (I7): the package's version (payload.manifest.csv "# version=").
+function Get-PackageVersion {
+    $mf = [System.IO.Path]::Combine($script:PkgDir, 'payload.manifest.csv')
+    $csv = Read-CommentedCsv $mf
+    if ($csv.Meta.ContainsKey('version')) { return [string]$csv.Meta['version'] }
+    return '?'
+}
+
+# v3.76 (I7): the version SH4 Refined is installed with: the highest version among the manifest's "ours" rows ('' = unknown).
+function Get-InstalledVersion($Rows) {
+    $best = $null; $bestText = ''
+    foreach ($r in $Rows) {
+        if ($r.status -ne 'ours' -or -not $r.version) { continue }
+        $v = $null
+        if ([version]::TryParse([string]$r.version, [ref]$v) -and ($null -eq $best -or $v -gt $best)) { $best = $v; $bestText = [string]$r.version }
+    }
+    return $bestText
+}
+
+# v3.76 (I7): SH4 Refined is installed already and no mode was asked for: a small menu. Returns 'cancel' or 'go' (the
+# chosen mode is then set: -Update, -Uninstall or -WhatIf, and the existing code runs). No menu with no console
+# (-NonInteractive, redirected input): today's behaviour.
+function Invoke-RunAgainMenu {
+    if ($Update.IsPresent -or $Uninstall.IsPresent -or $ToolsOnly.IsPresent -or $WhatIfPreference) { return 'go' }
+    if (-not $TestMenu -and (Test-NoConsole)) { return 'go' }
+    $rows = @()
+    try { $rows = @(Read-InstallManifest) } catch { return 'go' }                 # a bad manifest: the normal code reports it
+    if ($rows.Count -eq 0) { return 'go' }
+    $pkg = Get-PackageVersion
+    $inst = Get-InstalledVersion $rows
+    $cmp = 1                                                                     # package newer (or a version we cannot compare)
+    $pv = $null; $iv = $null
+    if ([version]::TryParse($pkg, [ref]$pv) -and [version]::TryParse($inst, [ref]$iv)) { $cmp = $pv.CompareTo($iv) }
+    $instText = $inst; if (-not $instText) { $instText = 'an unknown version' } else { $instText = "v$inst" }
+    Write-Info "SH4 Refined ($instText) is already installed in $script:Game. This package is v$pkg."
+    $offer = @{}
+    $parts = @()
+    if ($cmp -gt 0) { $offer['1'] = 'update'; $parts += "[1] Update to v$pkg" }
+    if ($cmp -eq 0) { $offer['1'] = 'update'; $parts += "[1] Update to v$pkg"; $offer['2'] = 'update'; $parts += "[2] Repair (reinstall v$inst)" }
+    if ($cmp -lt 0) { Write-Info "This package (v$pkg) is OLDER than the installed SH4 Refined ($instText): no downgrade is offered." }
+    $offer['3'] = 'uninstall'; $parts += '[3] Uninstall'
+    $offer['4'] = 'check'; $parts += '[4] Check only'
+    Write-Info (($parts -join '  ') + '  [Enter] Cancel')
+    if ($TestMenu) { $a = [string]$TestMenu }
+    else { try { $a = Read-Host 'Your choice' } catch { $a = '' } }
+    $a = ([string]$a).Trim()
+    if (-not $offer.ContainsKey($a)) { Write-Info 'Cancelled: nothing changed.'; return 'cancel' }
+    switch ($offer[$a]) {
+        'update'    { $script:Update = [System.Management.Automation.SwitchParameter]::Present }
+        'uninstall' { $script:Uninstall = [System.Management.Automation.SwitchParameter]::Present }
+        'check'     { $script:WhatIfPreference = $true }
+    }
+    return 'go'
+}
+
+# v3.76 (I5): the restarted-as-administrator copy waits for a key at the end, so its window can be read.
+function Wait-ChildKey {
+    if (-not $ElevatedChild -or (Test-NoConsole)) { return }
+    Write-Host 'Press any key to close.'
+    try { [void][Console]::ReadKey($true) } catch { }
 }
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1881,9 +2720,29 @@ function Invoke-Uninstall {
 try {
     if ($TestYes -and -not $TestExeMd5) { throw '-TestYes is for the tests only (with -TestExeMd5). Nothing changed.' }
     if ($NoTools -and $ToolsOnly) { throw '-NoTools and -ToolsOnly together do nothing. Nothing changed.' }
+    # v3.76: the copy of this installer kept in SH4Refined\ (beside install.manifest.csv, no package beside it) only uninstalls
+    # F3a: the copy sits in SH4Refined\ (old places) or in SH4Refined\data\install\ (layout 2, three levels below the game folder)
+    $keptDepth = 0
+    $keptUp = $PSScriptRoot
+    if ((Split-Path -Leaf $keptUp) -eq 'install' -and (Split-Path -Leaf (Split-Path -Parent $keptUp)) -eq 'data' -and
+        (Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $keptUp))) -eq $OwnDirName) { $keptDepth = 3 }
+    elseif ((Split-Path -Leaf $keptUp) -eq $OwnDirName) { $keptDepth = 1 }
+    $kept = ($keptDepth -gt 0 -and
+             -not [System.IO.File]::Exists([System.IO.Path]::Combine($PSScriptRoot, 'payload.manifest.csv')) -and
+             [System.IO.File]::Exists([System.IO.Path]::Combine($PSScriptRoot, 'install.manifest.csv')))
+    if ($kept) {
+        if (-not $Uninstall) { throw 'This copy of the installer only uninstalls (run it with -Uninstall). To install or update, unpack the SH4 Refined zip and run its Install SH4 Refined.cmd. Nothing changed.' }
+        if (-not $GameDir) { $g0 = $PSScriptRoot; for ($i = 0; $i -lt $keptDepth; $i++) { $g0 = Split-Path -Parent $g0 }; $GameDir = $g0 }
+    } else {
+        Assert-PackageBeside                     # v3.76: run from inside the zip: exit 3
+        Unblock-PackageFiles                     # v3.76: the "downloaded from the Internet" mark; nothing under -WhatIf
+    }
+    if ($TestPick -and -not $TestExeMd5) { throw '-TestPick is for the tests only (with -TestExeMd5). Nothing changed.' }
+    if ($TestMenu -and -not $TestExeMd5) { throw '-TestMenu is for the tests only (with -TestExeMd5). Nothing changed.' }
     $script:Game = [System.IO.Path]::GetFullPath((Find-GameDir))
     Assert-GameFolder
     Assert-GameClosed
+    if ((Invoke-RunAgainMenu) -eq 'cancel') { Wait-ChildKey; exit 0 }    # v3.76 (I7)
     if (-not $Uninstall) { Test-VcRuntime }      # v3.72: warning only
     Assert-Writable                              # a delete-on-close test file; skipped under -WhatIf (nothing created)
     if ($Uninstall) {
@@ -1897,8 +2756,11 @@ try {
         Write-Host ("{0} warning(s):" -f $script:Warnings.Count) -ForegroundColor Yellow
         foreach ($w in $script:Warnings) { Write-Host "  $w" -ForegroundColor Yellow }
     }
+    if ($script:Installed) { Show-InstallEnd }   # v3.76 (I8)
+    Wait-ChildKey
     exit 0
 } catch {
     Write-Host ("ERROR: " + $_.Exception.Message) -ForegroundColor Red
+    Wait-ChildKey
     exit 1
 }

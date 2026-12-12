@@ -19,6 +19,11 @@ static HMODULE g_exe = (HMODULE)0x400000;  // (cheats.inc checks it: the game ex
 static HMODULE g_self;  // v3.69 fix 1 (CHE-001): Refined's own dll (cheats.inc CheDeny); NULL until the test sets it
 static char g_dir[MAX_PATH], g_iniPath[MAX_PATH], g_wartDir[MAX_PATH];
 static int g_iniFallback;
+#include "../src/ownpath_sim.h"  // v3.76 L2: the path table (custom.inc's stock font places)
+static char g_ownBuf[MAX_PATH];
+static const char *g_own = g_ownBuf;
+static void OwnNoteOld(int id) { (void)id; }
+static int OwnWriteDir(int id, char *out, size_t n) { (void)id, (void)out, (void)n; return 0; }
 static DWORD g_wartFrame;
 static char g_logBuf[1 << 16];
 static size_t g_logLen;
@@ -165,6 +170,7 @@ int main(void)
     Wipe(g_root);
     CreateDirectoryA(g_root, NULL);
     strcpy_s(g_dir, sizeof g_dir, g_root);
+    sprintf_s(g_ownBuf, sizeof g_ownBuf, "%sSH4Refined\\", g_root);
     sprintf_s(g_iniPath, sizeof g_iniPath, "%sSH4Refined\\SH4Refined.ini", g_root);
     Mk("SH4Refined\\custom\\cheats");
     Mk("SH4Refined\\custom\\Ammo Pack\\cheats");
