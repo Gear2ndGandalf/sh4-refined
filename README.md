@@ -28,6 +28,11 @@ It is one `winmm.dll` and one `SH4Refined\` folder in the game folder. The game'
 - **Quality of life.** Quick Save and Quick Load, up to 99 save banks, a pause menu with the item box.
 - **Your own content.** Put your own pictures, textures and fonts in `SH4Refined\custom\`.
 
+<p align="center"><img src="docs/images/screen_effects.png" alt="One scene with no filter, Night Vision, Thermal and Spirit Vision" width="100%"></p>
+
+The same moment with no filter, Night Vision, Thermal and Spirit Vision. The ghost gives no heat, so Thermal does not
+show it.
+
 Every option is described in the [full README](docs/FULL_README.md).
 
 ## Install
@@ -82,5 +87,5 @@ The full list is in [CREDITS.md](CREDITS.md).
 SH4 Refined's own code and files are [MIT](LICENSE). Third-party files keep their own licences
 ([THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)). Silent Hill is a trademark of Konami. The only pictures from the
 game in this repository are the author's screenshot used as the backdrop of the Effects pages
-(`packaging\game\SH4Refined\preview\`) and the Wide Art pack (`packaging\game\SH4Refined\widescreen\`), which holds 45
+(`packaging\game\SH4Refined\preview\`; the picture under What it does is made from it) and the Wide Art pack (`packaging\game\SH4Refined\widescreen\`), which holds 45
 of the game's full-screen pictures widened for wide screens.
