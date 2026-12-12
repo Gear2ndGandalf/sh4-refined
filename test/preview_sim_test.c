@@ -374,6 +374,19 @@ static void TestStrength358(void)
           "High / Ultra: no copy, nothing laid back (High draws exactly v3.57's frame)");
     CHECK(fabsf(PvFsMixAlpha(PVS_LOW) - 0.65f) < 1e-6f && fabsf(PvFsMixAlpha(PVS_MEDIUM) - 0.35f) < 1e-6f, "Low lays 65 %%, Medium 35 %% of the plain picture back");
     CHECK(PvFsNeedsCopy(PVS_LOW, 1) && PvFsNeedsCopy(PVS_MEDIUM, 1) && !PvFsNeedsCopy(PVS_LOW, 0), "a copy only with a filter on");
+    {   // v3.75 E3-04: three failures IN A ROW latch High; a success (or a device Reset) starts the count again
+        int n = 0, i;
+        for (i = 0; i < 2; ++i) n = PvFsFailStep(n, 0);
+        CHECK(n == 2 && !PvFsLatched(n), "two failed copies do not latch");
+        n = PvFsFailStep(n, 1);
+        CHECK(n == 0, "a good copy resets the count");
+        for (i = 0; i < 2; ++i) n = PvFsFailStep(n, 0);
+        n = PvFsFailStep(n, 1);
+        for (i = 0; i < 2; ++i) n = PvFsFailStep(n, 0);
+        CHECK(!PvFsLatched(n), "2 + good + 2 failures over a session do not latch (was: 4 of a session)");
+        n = PvFsFailStep(n, 0);
+        CHECK(PvFsLatched(n), "three in a row latch");
+    }
     CHECK(kPvFsK[PVS_HIGH] == 1.0f && kPvFsK[PVS_LOW] < kPvFsK[PVS_MEDIUM] && kPvFsK[PVS_MEDIUM] < 1.0f && kPvFsK[PVS_ULTRA] > 1.0f, "the strengths rise");
     for (r = 0; r < 12; ++r)
         for (v = 0; v < PVS_N; ++v) {

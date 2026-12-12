@@ -290,7 +290,9 @@ static void TestRules(void)
     CHECK(SsMonKeep(0x02, 0, 0, 0, 0x02, 0, 0) == SSK_MOVE && SsMonKeep(0x0A, 7, 1, 0, 0x0A, 0, 0) == SSK_EVENT &&
           SsMonKeep(0x0A, 7, 1, 1, 0x0A, 0, 0) == SSK_MOVE && SsMonKeep(0x09, 0x3010, 0, 0, 0x09, 0, 0) == SSK_TREMERBOX &&
           SsMonKeep(0x09, 0x3010, 0, 0, 0x08, 0, 0) == SSK_MOVE && SsMonKeep(0x09, 0x0010, 0, 0, 0x09, 0, 0) == SSK_MOVE &&
-          SsMonKeep(0x02, 0, 0, 0, 0x0B, 1, 0) == SSK_BOSS && SsMonKeep(0x02, 0, 0, 0, 0x02, 0, 1) == SSK_AWAY,
+          SsMonKeep(0x02, 0, 0, 0, 0x0B, 1, 0) == SSK_BOSS && SsMonKeep(0x02, 0, 0, 0, 0x02, 0, 1) == SSK_AWAY &&
+          SsMonKeep(0x03, 0x0060, 0, 0, 0x03, 0, 0) == SSK_HANG && SsMonKeep(0x03, 0x0060, 0, 0, 0x02, 0, 0) == SSK_MOVE &&
+          SsMonKeep(0x09, 0x0140, 0, 0, 0x09, 0, 0) == SSK_HANG && SsMonKeep(0x03, 0x0000, 0, 0, 0x03, 0, 0) == SSK_MOVE,  // v3.75 R2
           "kept as placed: an event dog before its release, a Tremer in its room box that stays a Tremer, a boss room, one recorded "
           "in another room (not made here); else it moves");
     CHECK(SsRecStanding(1) && SsRecStanding(8) && !SsRecStanding(0) && !SsRecStanding(9) && !SsRecStanding(0x0A) && !SsRecStanding(0x0B) &&
@@ -298,7 +300,7 @@ static void TestRules(void)
     CHECK(RzgOfText("Spots") == RZG_SPOTS && RzgOfText("On") == RZG_SPOTS && RzgOfText(" on ") == RZG_SPOTS && RzgOfText("Off") == RZG_OFF &&
           RzgOfText("1") == 1 && RzgOfText("0") == 0 && RzgOfText("Rooms") == -1 && !strcmp(kRzgName[1], "On") && !strcmp(kRzgName[0], "Off") &&
           RZG_DEFAULT == RZG_SPOTS, "Spawn Site Off / On (default On); the old Ghosts Spots reads as On");
-    CHECK(SSW_N == 10 && !kSsWhy[SSW_OK][0] && kSsWhy[SSW_DOOR][0] && SSK_N == 5 && kSsKeep[SSK_AWAY][0], "the reasons' names");
+    CHECK(SSW_N == 10 && !kSsWhy[SSW_OK][0] && kSsWhy[SSW_DOOR][0] && SSK_N == 6 && kSsKeep[SSK_AWAY][0] && kSsKeep[SSK_HANG][0], "the reasons' names");
 }
 
 int main(void)

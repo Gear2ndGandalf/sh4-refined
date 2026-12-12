@@ -57,6 +57,7 @@ typedef struct {
 typedef struct { CuFile *f; CuEnt *e; int n, cap; } CuList;   // e sorted (key, layer, A..Z); e[i].file indexes f
 static CuList g_cuList[2];                                      // CU_KIND_WIDE, CU_KIND_TEX
 static int g_cuFonts, g_cuIgnored, g_cuRefusedScan, g_cuConflicts, g_cuInitDone, g_cuTexAtStart;
+static int g_cuInitFailed;  // v3.75 B3-03: the start-up guard caught a fault (CuInitFailLatch): custom content off for the session
 static volatile LONG g_cuRescanAsk, g_cuLogQ;  // v3.68 C YC368: the ask is 1 (an Options exit / load) or 2 (the Your Content row)
 static int g_cuRowKeep;  // v3.68 C YC368: the row's value could not be saved in the ini: CuReadIni keeps it (until saved or set again)
 static int g_cuScanOn = 1;  // v3.68 C YC368: [Custom] Enabled as the lists were last made (CuScan)
@@ -163,7 +164,7 @@ static void CuReadIni(void)
             U8Normalize(g_dirU, sizeof g_dirU);
         }
     }
-    g_cuEnabled = 1;  // v3.74 PACKS374 (A5): [Custom] Enabled is ignored (left in the ini; the row is gone)
+    g_cuEnabled = !g_cuInitFailed;  // v3.74 PACKS374 (A5): [Custom] Enabled is ignored (left in the ini; the row is gone); v3.75 B3-03: off after a start-up fault
     if (!g_cuActiveRow) {  // v3.74 PACKS374: [Content] Pack ("\x01" = the key is missing)
         char v[CU_NAME_MAX + 8];
         if (g_iniFallback) v[0] = '\x01', v[1] = 0;
@@ -715,6 +716,17 @@ static void CuInit(void)  // DllMain (Init), after ReadIni (MwReadIni sets the W
     InterlockedExchange(&g_cuRescanAsk, 1);
     HsScanDone();  // v3.70 P2: custom_report.txt + refined_session.ini
 }
+// v3.75 B3-03: CuInitGuarded's __except (DllMain, nothing else runs yet): a fault after g_cuInitDone = 1 (CuSummary, CheReload,
+// HsScanDone) left the re-read asked, and the first frame end (or Options exit) ran CuRescanNow unguarded on the game thread with
+// CuReadIni switching custom content back on. Latched now: off for the session, the pending re-read cancelled, none asked or run
+// again (CuRereadAsk, CuRescanNow, CuSetEnabled check the latch).
+static void CuInitFailLatch(void)
+{
+    g_cuInitFailed = 1;
+    g_cuEnabled = 0;  // (the lists may be half made: nothing reads them with it off)
+    g_cuTexAtStart = 0;
+    InterlockedExchange(&g_cuRescanAsk, 0);
+}
 
 // ---------------------------------------------------------------- lookups (the game thread; the texture loaders under the lock)
 // The k-th file of key in kind's list (the lookup order), NULL = none. Caller holds g_cuLock or is the game thread.
@@ -911,7 +923,7 @@ static int CuReplacedTex(const void *tex, TpKey key)
 // ---------------------------------------------------------------- the re-read (Options exit)
 static void CuRereadAsk(void)  // SetResIndex (game thread): every Options exit after the start
 {
-    if (g_cuInitDone) InterlockedCompareExchange(&g_cuRescanAsk, 1, 0);  // v3.68 C YC368: a row's ask (2) is kept
+    if (g_cuInitDone && !g_cuInitFailed) InterlockedCompareExchange(&g_cuRescanAsk, 1, 0);  // v3.68 C YC368: a row's ask (2) is kept; v3.75 B3-03: none after a start-up fault
 }
 
 static void WartCuSync(int quiet);  // wideart.inc's part (below)
@@ -923,6 +935,7 @@ static void CuRescanNow(void)
     const int byRow = InterlockedExchange(&g_cuRescanAsk, 0) == 2;  // v3.68 C YC368
     const int wasOn = g_cuScanOn;  // v3.68 C YC368: the state the lists were made with (the row may have switched since)
     char when[96];
+    if (g_cuInitFailed) return;  // v3.75 B3-03: off for the session after a start-up fault (the ask, from any row, is taken above)
     CuReadIni();
     CuScan(fresh, 1);
     EnterCriticalSection(&g_cuLock);
@@ -965,7 +978,7 @@ static int CuSetEnabled(int on, const char *from)
     const int was = g_cuEnabled != 0;
     int saved = 0;
     on = on != 0;
-    if (on == was) return 0;
+    if (on == was || g_cuInitFailed) return 0;  // v3.75 B3-03: stays off after a start-up fault
     g_cuEnabled = on;
     if (!g_iniFallback) saved = WritePrivateProfileStringA("Custom", "Enabled", on ? "1" : "0", g_iniPath) != 0;
     g_cuRowKeep = !saved;

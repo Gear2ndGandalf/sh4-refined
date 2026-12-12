@@ -635,4 +635,8 @@ static int OlTopOf(int lp)
     for (i = 0; i < 4 && lp >= LP_N && lp < LP_MAX; ++i) lp = kOlPage[lp].parent;
     return lp >= 0 && lp < LP_N ? lp : -1;
 }
+// v3.75 Z (V-D1-N01 / D1-03): a grey row's buzzer is once per PRESS. The page input calls a row's input every frame while Left / Right
+// is held (options_523080.c:1846), so a row must not buzz on the call, only on the press signals StepValue reads: confirm
+// (0x4F84A0), a click, or the pad's Left / Right press bits (0x5542C0 & 0x0C: one per press, not per frame).
+static int OlGreyBuzz(int grey, int confirm, int click, int padBits) { return grey && (confirm || click || (padBits & 0x0C)); }
 #endif

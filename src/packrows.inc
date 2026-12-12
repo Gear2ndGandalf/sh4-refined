@@ -117,7 +117,8 @@ static int PkPacksInput(int slot)  // dynrows.inc DyRowInput, every input of the
     if (g_cuActive[0])
         for (i = 0; i < n; ++i)
             if (!CuStrICmp(list[i], g_cuActive)) cur = i + 1;
-    cur = (cur + (step == 0 ? n : 1)) % (n + 1);  // 0 = Off, 1 .. n = the packs
+    cur = PkStepIndex(n, cur, step);  // 0 = Off, 1 .. n = the packs; v3.75 A2-08: -1 with none offered = change nothing
+    if (cur < 0) return 0;
     strcpy_s(target, sizeof target, cur ? list[cur - 1] : "");
     if (g_cuPackKeySet && !CuStrICmp(target, g_cuActive)) return 0;
     PkPacksApply(target, 1, "Options");

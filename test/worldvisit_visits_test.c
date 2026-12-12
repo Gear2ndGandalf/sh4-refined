@@ -90,18 +90,21 @@ static void TestLoads(void)
     CHECK(f == (WVF_LOAD | WVF_RESUMED) && s.world == wA && s.stage == 2, "a save of world A loaded in world B: A's last visit");
     f = Room(2, 6);
     CHECK(f == WVF_ROOM_ENTRY && s.world == wA, "a door after it: the same visit of A");
-    // a save of a world never visited this session (after a restart): visit 0, the same for every load
+    // a save of a world never visited this session (after a restart): v3.75 R1 (U-2): a visit of its own (was visit 0,
+    // "the seed's own" = the Reroll Off key for the whole stay); loading it again resumes it
     Apply();
     f = Room(5, 2);
-    CHECK(f == (WVF_LOAD | WVF_UNKNOWN) && s.world == 0 && s.stage == 5, "a world never visited: the seed's own (0)");
+    CHECK(f == (WVF_LOAD | WVF_UNKNOWN) && s.world != 0 && s.world != wA && s.world != wB && s.stage == 5 && s.last[5] == s.world,
+          "a world never visited: a visit of its own (not 0)");
+    wB = s.world;
     Apply();
     f = Room(5, 2);
-    CHECK(f == WVF_LOAD && s.world == 0, "loading it again: still 0, never a fresh draw");
+    CHECK(f == WVF_LOAD && s.world == wB, "loading it again: the same visit, never a fresh draw");
     f = Room(5, 3);
-    CHECK(f == WVF_ROOM_ENTRY && s.world == 0 && WvRoomOf(&s, 5, 3) == 1, "a door in it: a room entry, still the seed's own visit");
+    CHECK(f == WVF_ROOM_ENTRY && s.world == wB && WvRoomOf(&s, 5, 3) == 1, "a door in it: a room entry, the same visit");
     f = Room(1, 3);
     f = Room(5, 2);
-    CHECK((f & WVF_WORLD_ENTRY) && s.world != 0 && s.last[5] == s.world, "entering it through the hole: a real visit");
+    CHECK((f & WVF_WORLD_ENTRY) && s.world != 0 && s.world != wB && s.last[5] == s.world, "entering it through the hole: a new visit");
     CHECK(s.loads == 5 && s.resumes == 1 && s.unknowns == 1, "the load counts (%u, %u, %u)", s.loads, s.resumes, s.unknowns);
 }
 
@@ -147,6 +150,65 @@ static void TestSerials(void)
     CHECK(s.salt != 0, "a 0 salt is replaced");
     CHECK(WvVisitStep(&s, WV_STAGES, 1, 0) == WVF_IGNORED && WvVisitStep(&s, 1, WV_ROOMS, 0) == WVF_IGNORED &&
           WvVisitStep(&s, -1, 1, 0) == WVF_IGNORED && WvRoomOf(&s, 99, 1) == 0, "out of range: ignored");
+}
+
+// v3.75 R1 (U-2; the user: "By World should change when we enter the hole and come back as traversing between worlds
+// (current world vs room302)"): the four cases of By World's visit, as the game runs them (the hole is stage 10 in the
+// logs: 3 -> 10 -> 1 (Room 302) -> 10 -> 3); salt = the world visit (rando_sim.h RzVisitSaltOf RZR_WORLD).
+static void TestV375(void)
+{
+    int f;
+    unsigned w1, w2, w302, wA, wB, wL;
+    // (1) world -> hole -> Room 302 -> hole -> the same world: a new visit (a new salt), the room counts go on
+    Init(375);
+    Room(1, 3);
+    Room(10, 2);
+    Room(3, 1);
+    Room(3, 2);
+    w1 = s.world;
+    Room(10, 2);  // the world's hole
+    Room(1, 2);   // Room 302
+    w302 = s.world;
+    Room(1, 3);   // a door inside Room 302: the same visit of it
+    CHECK(s.world == w302 && s.last[3] == w1, "(1) Room 302's own stage leaves the world's last visit alone");
+    Room(10, 2);
+    f = Room(3, 1);
+    w2 = s.world;
+    CHECK((f & WVF_WORLD_ENTRY) && w2 && w2 != w1 && w2 != w302 && s.last[3] == w2 && WvRoomOf(&s, 3, 1) == 2,
+          "(1) back through the hole into the same world: a new visit (%08X, was %08X)", w2, w1);
+    // (3) a load (or Quick Load) into the world being visited: the visit in force goes on, no new draw from a retry
+    Apply();
+    f = Room(3, 2);
+    CHECK(f == WVF_LOAD && s.world == w2 && WvRoomOf(&s, 3, 2) == 1, "(3) a Quick Load in the world in progress: its visit goes on");
+    Apply();
+    f = Room(3, 1);
+    CHECK(f == WVF_LOAD && s.world == w2, "(3) a retry again: still its visit");
+    // a death's Continue through the title's reset (a world reset, then the load): the stage's last visit comes back
+    WvVisitsReset(&s);
+    g_mgr = WV_MGR_RESET;
+    Apply();
+    f = Room(3, 1);
+    CHECK((f & WVF_LOAD) && (f & WVF_RESUMED) && s.world == w2, "(3) the title's Load of the world in progress: its visit");
+    // (2) a load into a world not entered this session: a visit of its own, never 0; the next load of it resumes it
+    Apply();
+    f = Room(6, 4);
+    wL = s.world;
+    CHECK((f & WVF_LOAD) && (f & WVF_UNKNOWN) && wL != 0 && wL != w2 && wL != w302, "(2) a load into a new world: a visit of its own (%08X)", wL);
+    Apply();
+    f = Room(6, 4);
+    CHECK(f == WVF_LOAD && s.world == wL, "(2) then a retry: the same visit");
+    Init(376);  // another session (another session salt): its own visit differs
+    Apply();
+    Room(6, 4);
+    CHECK(s.world != 0 && s.world != wL, "(2) another session's load of it: another visit");
+    // (4) world A -> Room 302 -> world B: a new visit, as before
+    Init(377);
+    Room(2, 1);
+    wA = s.world;
+    Room(1, 3);
+    f = Room(4, 1);
+    wB = s.world;
+    CHECK((f & WVF_WORLD_ENTRY) && wB && wB != wA && s.last[2] == wA, "(4) world A -> Room 302 -> world B: a new visit");
 }
 
 // v3.56 MERGE: the two parts are one rule: on any stream of room loads and applies, a load is WV_LOAD and WVF_LOAD at
@@ -196,6 +258,7 @@ int main(void)
     TestLoads();
     TestReset();
     TestSerials();
+    TestV375();  // v3.75 R1
     TestBoth();
     printf("worldvisit_visits_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;

@@ -912,14 +912,15 @@ static void GpLegacyValue(int k, char *buf, size_t n)
 static void GpIniReread(void)
 {
     char buf[32];
-    int k, v;
+    int k, v, ok;
     if (g_iniFallback) return;
     GpLock();
     for (k = 0; k < GP_N; ++k) {
         if (!kGpIniKey[k] || g_gpUnsaved[k]) continue;  // REV-325-013: an unsaved menu value is not undone by the file
         GetPrivateProfileStringA("Gameplay", kGpIniKey[k], kGpName[k][g_gp[k]], buf, sizeof buf, g_iniPath);
         GpLegacyValue(k, buf, sizeof buf);  // v3.30 MERGE: AS330 After-image On, ECHO330 old Echo names
-        for (v = kGpCount[k] - 1; v > 0 && _stricmp(buf, kGpName[k][v]); --v) {}
+        v = IvWord(buf, kGpName[k], kGpCount[k], g_gp[k], 0, &ok);  // v3.75 IV375 A2-04: an unknown / empty value keeps the current one
+        if (!ok) IniNotUnderstood("Gameplay", kGpIniKey[k], buf, kGpName[k][g_gp[k]]);
         if (v == g_gp[k]) continue;
         InterlockedExchange(&g_gp[k], v);
         g_snapGp[k] = v;
@@ -958,15 +959,16 @@ static void GpIniPoll(void)
 static void GpReadIni(void)
 {
     char buf[32];
-    int k, v;
+    int k, v, ok;
     for (k = 0; k < GP_N; ++k) {
         int erLegacy = 0;  // v3.56 ER356
         if (!kGpIniKey[k]) continue;
         IniStr("Gameplay", kGpIniKey[k], buf, sizeof buf);
         if (k == GP_REVIVE) ErParse(buf, &erLegacy);  // v3.56 ER356: v3.30 - v3.55's EnemyRevive=On
         GpLegacyValue(k, buf, sizeof buf);  // v3.30 MERGE: AS330 After-image On, ECHO330 old Echo names
-        for (v = kGpCount[k] - 1; v > 0 && _stricmp(buf, kGpName[k][v]); --v) {}
-        g_gp[k] = v;  // unknown text = the first value (Normal / Off)
+        v = IvWord(buf, kGpName[k], kGpCount[k], g_gp[k], 0, &ok);  // v3.75 IV375 A2-04: unknown / empty = the default (the first value), logged once
+        if (!ok) IniNotUnderstood("Gameplay", kGpIniKey[k], buf, kGpName[k][g_gp[k]]);
+        g_gp[k] = v;
         GpApply(k, v);
         if (erLegacy) {  // v3.56 ER356: migrated once (the file says By Room from then on; under the ini fallback read only)
             const int ok = !g_iniFallback && WritePrivateProfileStringA("Gameplay", kGpIniKey[k], kGpName[k][v], g_iniPath);

@@ -221,6 +221,19 @@ int main(void)
         CHECK(!CheHeapDue(12999, 5000, 3) && CheHeapDue(13000, 5000, 3) && !CheHeapDue(12999, 5000, 9) && CheHeapDue(13000, 5000, 9), "refresh: never longer than 8 s");
         CHECK(!CheHeapDue(1, 0xFFFFFFF0u, 0) && CheHeapDue(1000, 0xFFFFFFF0u, 0), "refresh: the tick count wrapping is handled (unsigned difference)");
     }
+    // v3.75 SH4-375-101: a tick's heap-walk budget shared among the chain cheats still to run (what one leaves passes on; never past the budget)
+    {
+        unsigned walked = 0, s;
+        int left;
+        CHECK(CheWalkShare(2048, 0, 2) == 1024 && CheWalkShare(2048, 1024, 1) == 1024 && CheWalkShare(2048, 100, 1) == 1948, "share: equal, the unused part passes on");
+        CHECK(CheWalkShare(2048, 2048, 1) == 0 && CheWalkShare(2048, 3000, 1) == 0 && CheWalkShare(2048, 0, 0) == 2048 && CheWalkShare(2048, 10, -1) == 2038, "share: nothing past the budget");
+        for (left = 7; left >= 1; --left) {  // every cheat uses its whole share (stale pointers): the tick still ends within the budget
+            s = CheWalkShare(CHE_WALK_TICK, walked, left);
+            CHECK(s >= CHE_WALK_TICK / 8, "share: each of 7 cheats gets at least an eighth (%u)", s);
+            walked += s;
+        }
+        CHECK(walked <= CHE_WALK_TICK, "share: 7 cheats together walk at most the budget (%u)", walked);
+    }
     // the resolver with a step outside writable game memory: a pointer cell the chain reads must itself be writable
     memset(g_mem, 0, sizeof g_mem);
     {

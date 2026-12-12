@@ -215,6 +215,17 @@ static int RzNewGameDue(int firstKind, int enabled, long long n, long long *last
     *last = n;
     return 1;
 }
+// v3.75 R1 (U-2; the user: "Let Roll Now and the Reroll rows win over a loaded save."): the seed pin, hidden [Randomizer]
+// SeedPinned (written with the seed). Roll Now and a Seed changed by hand in the ini while the game runs (RzIniReread: it
+// differs from the seed in force, which is what the dll last wrote) pin the seed; a New Game's fresh seed unpins it; a load
+// leaves the pin as it is. While pinned a load keeps the seed in force (the save takes it at its next save); not pinned =
+// v3.74: the save's kept seed comes back. saved 0 = no seed kept for that save: the seed in force stays.
+enum { RZ_PIN_ROLL_NOW, RZ_PIN_HAND_SEED, RZ_PIN_NEW_GAME, RZ_PIN_LOAD };
+static int RzSeedPinAfter(int pinned, int event)
+{
+    return event == RZ_PIN_ROLL_NOW || event == RZ_PIN_HAND_SEED ? 1 : event == RZ_PIN_NEW_GAME ? 0 : pinned != 0;
+}
+static unsigned RzSeedOfLoad(unsigned inForce, unsigned saved, int pinned) { return pinned || !saved ? inForce : saved; }
 // v3.65 FIX1 R4: the seed each save was made with (randomizer.inc RzSeedOnSave / RzSeedOnLoad; the side file
 // save\SH4Refined_seeds.dat). Keyed as the followers' / pins' side files (enmfollow.inc EfKeyOf: the CRC-32 of the image's
 // enemy block, its game time, stage and room), RZ_SD_N entries, the oldest goes; the same key is one entry (the newest

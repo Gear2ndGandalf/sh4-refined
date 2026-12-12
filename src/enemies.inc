@@ -445,7 +445,7 @@ static void EnmFailNow(const char *where)
     }
     g_enmQN = g_enmGhostTagN = g_enmPurN = 0;
     EnmPursueClear(&g_enmPursue), g_enmLate.on = 0;  // v3.35 GH335
-    Log("enemies: %s faulted (code %08lX at %p): Enemy Copies and Enemies Follow are off for this session (the room "
+    Log("enemies: %s faulted (code %08lX at %p): Enemy Copies, Enemies Follow, Enemy Pursuit, the wander watch and the dog watch are off for this session (the room "
         "loads, the kill count and the record clean-up stay stock-safe)", where, g_enmFaultCode, g_enmFaultAt);
 }
 static int EnmCopiesLive(void) { return g_enmInstalled && !g_enmFail && g_enmCopies > 0 && g_enmCopies <= ENM_COPY_MAXK; }
@@ -4083,15 +4083,28 @@ static void EnmReadIni(void)  // the ini-only keys (not written into SH4Refined.
     int v;
     if (g_iniFallback) return;
     GetPrivateProfileStringA("Gameplay", "BonePool", "Auto", b, sizeof b, g_iniPath);
-    g_enmPoolSetting = !_stricmp(b, "Auto") || !b[0] ? ENM_POOL_AUTO : atoi(b) <= 0 ? 0 : atoi(b);
+    {   // v3.75 IV375 D3-03: Auto or a number (0 / negative = the stock pool); "Autoo" or another word keeps Auto, logged once
+        int n;
+        if (!b[0] || !_stricmp(b, "Auto")) g_enmPoolSetting = ENM_POOL_AUTO;
+        else if (IvNumber(b, &n)) g_enmPoolSetting = n <= 0 ? 0 : n;
+        else IniNotUnderstood("Gameplay", "BonePool", b, "Auto");
+    }
     v = (int)GetPrivateProfileIntA("Gameplay", "FollowMax", ENM_FOLLOW_DEFAULT, g_iniPath);  // v3.34 EN334: 6 (was 3), 1..8; v3.38 EN338: 32, 1..32
     g_enmFollowMax = EnmFollowMaxIni(v);
     GetPrivateProfileStringA("Gameplay", "FollowDelay", "3", b, sizeof b, g_iniPath);
-    f = atof(b);
-    g_enmFollowDelay = (float)(f < 0.0 ? 0.0 : f > 30.0 ? 30.0 : f);
+    {   // v3.75 IV375 D3-03: a non-number keeps the default 3 s (was 0), logged once
+        int ok;
+        f = IvDouble(b, 0.0, 30.0, 3.0, &ok);
+        if (!ok) IniNotUnderstood("Gameplay", "FollowDelay", b, "3");
+        g_enmFollowDelay = (float)f;
+    }
     GetPrivateProfileStringA("Gameplay", "FollowRange", "800", b, sizeof b, g_iniPath);
-    f = atof(b);
-    g_enmFollowRange = (float)(f < 200.0 ? 200.0 : f > 3000.0 ? 3000.0 : f);
+    {   // v3.75 IV375 D3-03: a non-number keeps the default 800 (was 200), logged once
+        int ok;
+        f = IvDouble(b, 200.0, 3000.0, 800.0, &ok);
+        if (!ok) IniNotUnderstood("Gameplay", "FollowRange", b, "800");
+        g_enmFollowRange = (float)f;
+    }
     g_enmStoryOn = GetPrivateProfileIntA("Gameplay", "CopyStoryGhosts", 1, g_iniPath) != 0;  // v3.31 EN331
     g_enmCopyDogs = GetPrivateProfileIntA("Gameplay", "CopyEventDogs", 1, g_iniPath) != 0;     // v3.33 EN333
     g_enmLoadFiles = GetPrivateProfileIntA("Gameplay", "FollowLoadFiles", 1, g_iniPath) != 0;  // v3.33 EN333
@@ -4101,7 +4114,12 @@ static void EnmReadIni(void)  // the ini-only keys (not written into SH4Refined.
     g_enmVictimRange = EnmVictimRangeIni(atof(b));
     // v3.38 EN338: FollowKeepDoors missing / "Always" / negative = the whole world visit (was 3); 0 = no pursuit; 1..32 doors
     GetPrivateProfileStringA("Gameplay", "FollowKeepDoors", "Always", b, sizeof b, g_iniPath);
-    g_enmKeepDoors = !b[0] || !_stricmp(b, "Always") ? ENM_KEEP_ALWAYS : EnmKeepDoorsIni2(atoi(b));
+    {   // v3.75 IV375 D3-02: "Alwys" / any word kept 0 doors (a pursuer lost at the first door away); now it keeps Always, logged once
+        int n;
+        if (!b[0] || !_stricmp(b, "Always")) g_enmKeepDoors = ENM_KEEP_ALWAYS;
+        else if (IvNumber(b, &n)) g_enmKeepDoors = EnmKeepDoorsIni2(n);
+        else IniNotUnderstood("Gameplay", "FollowKeepDoors", b, "Always");
+    }
     g_enmLateCopies = GetPrivateProfileIntA("Gameplay", "LateCopies", 1, g_iniPath) != 0;
     g_enmCdKeepOn = GetPrivateProfileIntA("Gameplay", "DownKeep", ENM_DOWNKEEP_DEFAULT, g_iniPath) != 0;  // v3.38 EN338: default 0 (vanilla)
     g_enmStoryFollow = GetPrivateProfileIntA("Gameplay", "FollowStoryGhosts", 1, g_iniPath) != 0;       // v3.38 EN338 (hidden)

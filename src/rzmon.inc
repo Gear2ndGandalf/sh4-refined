@@ -67,6 +67,10 @@ static int g_rmAdopted, g_rmAdoptChanged, g_rmRollStock, g_rmSame, g_rmAway, g_r
 static int g_rmRollAgain = 1;        // v3.51 SN351: [Randomizer] MonsterRollAgain (hidden, ini only; 0 = v3.50's roll)
 static int g_rmSelfEv = -1;          // v3.51 SN351: event dogs among the start's sources
 static int g_rmAgain, g_rmEvPlanned, g_rmEvAsleep;  // v3.51 SN351: the session: rolled again, event dogs planned / kept asleep
+// v3.75 R2 (U-1 / U-4, the user's trial: "Try to randomize event enemies and enemies that hang too"): hidden [Randomizer]
+// EventDogs (1: Subway room 2:2's event dogs roll before story flag 0x130 too; 0 = v3.74) and Hanging (1: Hummers and Tremers on
+// a wall or ceiling are sources, rzmon_sim.h RmHangMode; 0 = v3.74), read at the start; the session's early event dogs
+static int g_rmEventDogs = 1, g_rmHanging = 1, g_rmEvEarly, g_rmSelfHang;
 static unsigned g_rmStorySaid[RZ_STAGES];  // v3.56 RE356: the story rule's line said (bit: which flags were set)
 // v3.58 RZ358: the dead kept dead (the session): bodies kept as they died, kill bits kept, bodies whose placement stayed
 // empty for a run (their type could not be made / Enemies Off), bodies lost (no kill index), bodies kept dead in saves
@@ -159,7 +163,7 @@ static void RmScanStage(int stage)  // (no word of ours is in the scripts now: R
     memset(g_rmCopyT, 0, sizeof g_rmCopyT), g_rmCopyRoom = -1;                   // v3.58 RZ358: and the copies'
     for (v = 0; v < 1 + g_rmScanHas1; ++v) {
         int m;
-        RmScanScript(RzWindow(), v ? p1 : p0, stage, &g_rmScan[v]);
+        RmScanScript2(RzWindow(), v ? p1 : p0, stage, g_rmHanging, &g_rmScan[v]);  // v3.75 R2: + Hanging
         m = RmStockMatch(stage, v, v ? p1 : p0, &g_rmScan[v]);
         g_rmVisitOk[v] = m == 1 || (m < 0 && !g_rmScan[v].n && !g_rmScan[v].bad);
         g_rmTypes |= g_rmScan[v].types;
@@ -994,6 +998,7 @@ static void RmFillIn(RmPlanIn *in, int stage, int half, int room, int mode, unsi
         if (EnmLoadedHere(kRmTargets[i].type, kRmTargets[i].variant)) in->resident |= 1u << i;
     in->freeBones = *(volatile const int *)0xED73E4, in->totalBones = *(volatile const int *)0xED73EC;
     in->released = ENM_DOGS_AWAKE, in->rollAgain = g_rmRollAgain;  // v3.51 SN351 (story flag 0x130: enemies.inc)
+    in->eventRoll = g_rmEventDogs;  // v3.75 R2 (U-1)
     // v3.65 RZ365C: the shares of the pool (effective over the pool's entries, rerolled By World / By Room: W-R), by target
     fl = WtPlanShares(WT_ENEMIES, WtEnemyMaskOfTargets(RmPool(in)),
                       WtRerollK(RzRerollNow() == RZR_ROOM, stage, room, RzVisitSalt(stage, room)), e);
@@ -1066,6 +1071,27 @@ static void RmDrawSay(int stage, int room, const RmPlanIn *in, const RmScan *sc,
              !pool ? "none (no target with a share: as placed)" : in->legacy ? "legacy (v3.64's)" : "weighted", oq ? qs : "none",
              og ? "; kept out: " : "", gs);
 }
+// v3.75 R2 (U-4): the floor under a hanging spot (a wall or a ceiling): EnmSpotTest's walker recipe (free point 0x46F700,
+// EnemyFloorRayCheck 0x459490, the floor's room test 0x458F00, the line of sight 0x454000) from a point RM_HANG_UNDER under the
+// spot (a ceiling's own point lies in it, and EnmSpotTest's chest-height sight line starts above it), a floor at most
+// RM_HANG_DROP below (EnmSpotTest's 400 is a copy's step; a tree or a ceiling is higher). 1 = *y is the floor's height
+#define RM_HANG_UNDER 30.0f
+#define RM_HANG_DROP 1500.0f
+static int RmHangFloor(const float *pos, float *y)
+{
+    __declspec(align(16)) float p[4], b[4];
+    __declspec(align(16)) EnmFloorHit hit;
+    memset(&hit, 0, sizeof hit);
+    p[0] = pos[0], p[1] = pos[1] + RM_HANG_UNDER, p[2] = pos[2], p[3] = 1.0f;  // (y grows downward)
+    if (!EnmFinite3(p) || !((int(__cdecl *)(float *))0x46F700)(p)) return 0;  // inside geometry
+    if (((int(__cdecl *)(EnmFloorHit *, float *))0x459490)(&hit, p) != 1) return 0;
+    if (!_finite(hit.pos[1]) || hit.pos[1] < p[1] - 1.0f || hit.pos[1] > p[1] + RM_HANG_DROP) return 0;
+    if (((int(__cdecl *)(float *, float *, float, float))0x458F00)(hit.pos, hit.normal, 60.0f, 1.0f) != 2) return 0;
+    b[0] = hit.pos[0], b[1] = hit.pos[1] - 100.0f, b[2] = hit.pos[2], b[3] = 1.0f;
+    if (((int(__cdecl *)(void *, float *, float *))0x454000)(NULL, p, b) != 0) return 0;  // a wall between
+    *y = hit.pos[1];
+    return 1;
+}
 static void RmBeforeScriptC(int room, int d)
 {
     const int stage = ENM_STAGE, half = ENM_HALF() ? 1 : 0, mode = (int)g_rzMon;
@@ -1105,7 +1131,14 @@ static void RmBeforeScriptC(int room, int d)
     if (!g_rmVisitOk[vis]) return;
     for (i = 0; i < g_rmScan[vis].n && m < RM_ROOM_MAX; ++i)
         if (g_rmScan[vis].s[i].room == room) idx[m++] = i;  // (script order: the scan walks a room's objects in order)
-    if (!m) return;
+    if (!m) {  // v3.75 R2 (U-4): a room with enemy placements but no source says why they stay (was silent)
+        char why[200];
+        const int n = RmLeftSay(&g_rmScan[vis], room, why, sizeof why);
+        if (n && LogQuota(&g_rmQuotaRoom, 4000))
+            Log("randomizer: monsters: room %d:%d (script half %d): no placement to randomize: %d enemy placement(s) left as placed (%s; "
+                "Hanging %d, EventDogs %d)", stage, room, vis, n, why, g_rmHanging, g_rmEventDogs);
+        return;
+    }
     ct = RmCtOn();
     if (ct != g_rmCt) {
         if (ct || g_rmCt > 0)
@@ -1153,7 +1186,10 @@ static void RmBeforeScriptC(int room, int d)
         // awake after the script: planned as v3.57)
         if (EnmKillTest(stage, s->kill) && !RmHeldForRun(stage, s->kill)) killedM |= 1u << k;
         floorOk[k] = 0, floorY[k] = s->pos[1];
-        if (RmIsFlyer(s->type)) {
+        if (s->hang) {  // v3.75 R2 (U-4): a hanging spot: the floor under it (RmHangFloor), else a walker keeps it as placed
+            float y;
+            if (RmHangFloor(s->pos, &y)) floorOk[k] = 1, floorY[k] = y;
+        } else if (RmIsFlyer(s->type)) {
             float base[3], cand[3];
             memcpy(base, s->pos, 12), memcpy(cand, s->pos, 12);
             if (EnmFinite3(base) && EnmSpotTest(base, cand, 0, 0.0f) == ENM_SPOT_OK && _finite(cand[1])) floorOk[k] = 1, floorY[k] = cand[1];
@@ -1209,7 +1245,8 @@ static void RmBeforeScriptC(int room, int d)
             float want[3];
             int ok = 1;
             memcpy(want, sited[k] ? site[k] : s->pos, 12);
-            if (!sited[k] && ch && RmIsFlyer(s->type) && !RmIsFlyer(p->type)) want[1] = floorY[k];  // a walker at a Hummer's spot
+            if (!sited[k] && ch && p->type != s->type && RmHighSpot(s->type, s->mw) && !RmIsFlyer(p->type))
+                want[1] = floorY[k];  // a walker at a Hummer's spot  // v3.75 R2: or a hanging one's (the same type keeps its turn)
             if (ch && mw != s->mw) ok = RmStackAdd(&g_rmStack, d, (unsigned *)(ULONG_PTR)s->modeVa, s->mw, mw);
             if (ok) ok = RmPosWords(d, s, want);
             if (ok && ch) {
@@ -1284,7 +1321,8 @@ static void RmBeforeScriptC(int room, int d)
     g_rmKeptFloor += st.floor, g_rmFileTypes += loaded, g_rmFileKb += kb, g_rmLeft += other, g_rmDrops += drops;
     g_rmAdopted += st.adopted, g_rmAdoptChanged += st.adoptChanged, g_rmRollStock += st.rollStock, g_rmSame += st.same;  // v3.50 RM350
     g_rmAway += st.away, g_rmNone += st.none;
-    g_rmAgain += st.again, g_rmEvPlanned += st.eventPlanned, g_rmEvAsleep += st.event;  // v3.51 SN351
+    g_rmAgain += st.again, g_rmEvPlanned += in.released ? st.eventPlanned : 0, g_rmEvAsleep += st.event;  // v3.51 SN351
+    g_rmEvEarly += in.released ? 0 : st.eventPlanned;  // v3.75 R2: EventDogs 1, before their cut-scene
     g_rmDeadKept += st.dead, g_rmKilledKept += st.killed;  // v3.58 RZ358 (RmKeepDeadRun counts the empty / lost ones)
     if (LogQuota(&g_rmQuotaRoom, 4000)) {
         char by[300], tail[260];  // v3.51 SN351: + tail (only when a placement rolled again or the room has event dogs)  // v3.58 RZ358: 260 (+ the dead)
@@ -1293,7 +1331,8 @@ static void RmBeforeScriptC(int room, int d)
         if (st.again) e += sprintf_s(tail + e, sizeof tail - e, "; rolled again for their own type: %d", st.again);
         if (st.event + st.eventPlanned)
             e += sprintf_s(tail + e, sizeof tail - e, "; event dogs: %d, story flag 130 %s", st.event + st.eventPlanned,
-                           in.released ? "set (rolled as the others)" : "clear (kept as placed for their event)");
+                           in.released ? "set (rolled as the others)" : in.eventRoll ? "clear (rolled before their cut-scene: "
+                           "EventDogs 1)" : "clear (kept as placed for their event)");  // v3.75 R2
         if (st.dead + st.killed + lostN)  // v3.58 RZ358: the reroll never brings the dead back (Enemies Return decides)
             e += sprintf_s(tail + e, sizeof tail - e, "; the dead stay dead: %d bod%s as %s died (%d empty here), %d by a kill "
                            "bit%s", st.dead, st.dead == 1 ? "y" : "ies", st.dead == 1 ? "it" : "they", hidN, st.killed,
@@ -1303,7 +1342,7 @@ static void RmBeforeScriptC(int room, int d)
             for (k = 0; k < m; ++k) c += pick[k].type == t;
             if (c) b += sprintf_s(by + b, sizeof by - b, "%s%s %d", b ? ", " : "", RmTypeName(t), c);
         }
-        Log("randomizer: monsters: room %d:%d (visit %d, #%u): %d of %d placement(s) changed (%s): %s; %d kept their record's type, "
+        Log("randomizer: monsters: room %d:%d (script half %d, #%u): %d of %d placement(s) changed (%s): %s; %d kept their record's type, "
             "%d record(s) deleted; kept as placed: %d for the bone budget, %d for files, %d without a floor%s; files loaded for %d "
             "type(s) (%d KB); the game's own records: %d adopted (%d made as another type); stock type kept: %d rolled it, %d by a "
             "stock record, %d recorded elsewhere, %d for another writer's record, %d with no target%s", stage, room, vis, in.visit,
@@ -1508,6 +1547,8 @@ static void RmInit(void)  // randomizer.inc RzInit (GameplayInstall: before the 
     if (!g_iniFallback) g_rmSaveIni = GetPrivateProfileIntA("Randomizer", "MonsterSaveFilter", 1, g_iniPath) != 0;  // (hidden)
     if (!g_iniFallback) g_rmRollAgain = GetPrivateProfileIntA("Randomizer", "MonsterRollAgain", 1, g_iniPath) != 0;  // v3.51 SN351 (hidden)
     if (!g_iniFallback) g_gcIni = GetPrivateProfileIntA("Randomizer", "GhostCopies", 1, g_iniPath) != 0;  // v3.62 EN362 (hidden)
+    if (!g_iniFallback) g_rmEventDogs = GetPrivateProfileIntA("Randomizer", "EventDogs", 1, g_iniPath) != 0;  // v3.75 R2 (hidden)
+    if (!g_iniFallback) g_rmHanging = GetPrivateProfileIntA("Randomizer", "Hanging", 1, g_iniPath) != 0;      // v3.75 R2 (hidden)
     g_rmSelfEv = 0;  // v3.51 SN351
     __try {
         for (stage = 0; stage < RZ_STAGES; ++stage)
@@ -1517,9 +1558,9 @@ static void RmInit(void)  // randomizer.inc RzInit (GameplayInstall: before the 
                 for (k = 0; k < scripts; ++k) dup |= seen[k] == p;
                 if (dup) continue;
                 seen[scripts++] = p;
-                RmScanScript(RzWindow(), p, stage, &s_sc);
-                total += s_sc.n, kind2 += s_sc.kind2;
-                g_rmSelfEv += s_sc.events;  // v3.51 SN351
+                RmScanScript2(RzWindow(), p, stage, g_rmHanging, &s_sc);  // v3.75 R2: + Hanging (counted apart)
+                total += s_sc.n - s_sc.hangs, kind2 += s_sc.kind2;
+                g_rmSelfEv += s_sc.events, g_rmSelfHang += s_sc.hangs;  // v3.51 SN351  // v3.75 R2
                 m = RmStockMatch(stage, v, p, &s_sc);
                 if (m == 0 || (m < 0 && (s_sc.n || s_sc.bad))) ++g_rmSelfBad;
             }
@@ -1546,10 +1587,19 @@ static void RmInit(void)  // randomizer.inc RzInit (GameplayInstall: before the 
             "are left alone)" : ": the stock scripts", t, g_rmSaveSite ? "in" : !g_rmSaveIni ? "off ([Randomizer] MonsterSaveFilter=0)"
             : "NOT in (unexpected bytes: a save may hold randomized monsters)");
     }
-    if (g_rmSelfN >= 0)  // v3.51 SN351
+    if (g_rmSelfN >= 0) {  // v3.51 SN351  // v3.75 R2: + EventDogs, + the Hanging line
         Log("randomizer: monsters: %d of the source placements are event Sniffer Dogs (spawn mode 6 / 7, stock: Subway room 2:2's "
-            "%d): rolled once story flag 130 is set (their cut-scene is over), else as placed; a roll of the placement's own type "
-            "rolls once more: %s ([Randomizer] MonsterRollAgain)", g_rmSelfEv, RM_STOCK_EVENTS, g_rmRollAgain ? "On" : "Off");
+            "%d): %s; a roll of the placement's own type rolls once more: %s ([Randomizer] MonsterRollAgain)", g_rmSelfEv,
+            RM_STOCK_EVENTS, g_rmEventDogs ? "rolled at every room load, before their cut-scene too ([Randomizer] EventDogs 1: a "
+            "Sniffer Dog drawn sleeps until story flag 130 as placed, another type is awake)" : "rolled once story flag 130 is set "
+            "(their cut-scene is over), else as placed", g_rmRollAgain ? "On" : "Off");
+        if (g_rmHanging)
+            Log("randomizer: monsters: [Randomizer] Hanging 1: %d Hummers and Tremers on a wall or ceiling are source placements too "
+                "(stock %d, not in the count above): one drawn as its own type keeps its spot, a flyer keeps the spot, any other "
+                "stands on the floor under it or stays as placed when there is none", g_rmSelfHang, RM_STOCK_HANGS);
+        else
+            Log("randomizer: monsters: [Randomizer] Hanging 0: Hummers and Tremers on a wall or ceiling stay as placed");
+    }
     // v3.70 P4: the mode at the start (tools: "Story Ghosts appear")
     Log("randomizer: monsters: Story Ghosts appear: %s ([Randomizer] StoryGhosts %d); Any Time lifts only G-JA 236, "
         "G-RI 38F and G-CY 13E through Cynthia's create wrapper, G-CY flag 130 stays (wrapper %s%s%08X; byte-checked 00615408 / 004B58C0 / 004B59B1, "
@@ -1568,11 +1618,11 @@ static void RmSessionLine(void)  // randomizer.inc RzSessionLine
     if (g_rmCynBad || g_rmCynFault)
         LogAnomaly("randomizer", "monsters: Cynthia's create wrapper: %d create(s) left story byte 13D80C7 changed, %d faulted",
                    g_rmCynBad, g_rmCynFault);
-    Log("randomizer: monsters session: %s (seed %lu, Change Each Visit %s): %d room load(s), %d with source placements randomized, "
+    Log("randomizer: monsters session: %s (seed %lu, Reroll %s): %d room load(s), %d with source placements randomized, "
         "%d placement(s) changed, %d kept their record's type, %d record(s) deleted (+%d with Monsters off); kept as placed: %d for "
         "the bone budget, %d for files, %d without a floor; files loaded %d time(s) (%d KB); %d room load(s) with the cheat "
         "table's Enemy Randomizer on; %d save(s), %d record(s) left out; %d word(s) left as found%s",
-        kRmMonName[g_rzMon >= 0 && g_rzMon < RMM_N ? g_rzMon : 0], (unsigned long)(unsigned)g_rzSeed, kRzKeepName[RZ_PERVISIT_ON() ? 1 : 0] /* v3.56 RI356: On = Reroll By Room */,
+        kRmMonName[g_rzMon >= 0 && g_rzMon < RMM_N ? g_rzMon : 0], (unsigned long)(unsigned)g_rzSeed, kRzRerollName[RzRerollNow()] /* v3.75 R1: Reroll's own name (was "Change Each Visit Off" for By World) */,
         g_rmLoads, g_rmRooms, g_rmChanged, g_rmSticky, g_rmDrops, g_rmOffDrops, g_rmKeptBones, g_rmKeptFiles, g_rmKeptFloor,
         g_rmFileTypes, g_rmFileKb, g_rmCtLoads, g_rmSaves, g_rmSaveCleaned, g_rmLeft,
         g_rmFail ? "; FAULTED (off)" : !g_enmInstalled ? "; no room-load hook (off)" : "");
@@ -1583,7 +1633,10 @@ static void RmSessionLine(void)  // randomizer.inc RzSessionLine
     if (g_rmRooms)  // v3.51 SN351
         Log("randomizer: monsters session: %d placement(s) rolled again for their own type (MonsterRollAgain %s); event dogs: %d "
             "planned with story flag 130 set, %d kept as placed for their event (flag clear)", g_rmAgain, g_rmRollAgain ? "On" : "Off",
-            g_rmEvPlanned, g_rmEvAsleep);
+            g_rmEvPlanned, g_rmEvAsleep);  // v3.75 R2: the early ones on a line of their own (below)
+    if (g_rmRooms && g_rmEvEarly)  // v3.75 R2
+        Log("randomizer: monsters session: event dogs: %d planned before their cut-scene (story flag 130 clear; [Randomizer] EventDogs 1)",
+            g_rmEvEarly);
     if (g_rmRooms || g_rmSaveDead || g_rmDeadHidden)  // v3.58 RZ358
         Log("randomizer: monsters session: the dead stay dead: %d bod%s kept as they died, %d kept by a kill bit, %d kept with "
             "their placement empty for a room's build (type not makeable / Enemies Off), %d lost (no kill index); saves: %d "

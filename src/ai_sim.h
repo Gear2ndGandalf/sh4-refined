@@ -188,6 +188,17 @@ static float AiFlicker(double t, int k)
     if (AiRnd01((AiU32)(long long)floor(t / 0.05) * 0x85EBCA6Bu ^ (kk + 0x51u)) < 0.06f) v *= 1.5f;
     return v;
 }
+// v3.75 E1-01: a stunned body's shock strength 0..1 at `age` of its `span` (s), flick = AiFlicker (0.8 .. 1.5): it fades
+// over the span and flickers between 55 and 100 %; 0 outside it. The same in every look (the glow x 0.35, Thermal's
+// white-hot surge's opacity, Spirit Vision's light: afterimage.inc AiRedraw)
+static float AiShockEnv(float age, float span, float flick)
+{
+    float f = 0.55f + 0.45f * (flick - 0.8f) / 0.7f;
+    if (!(span > 0.0f) || age < 0.0f || age >= span) return 0.0f;
+    if (f < 0.0f) f = 0.0f;
+    if (f > 1.0f) f = 1.0f;
+    return (1.0f - age / span) * f;
+}
 
 // ---- contact: an enemy centre c (its work position) of radius rType against a capsule a-b of radius rCap.
 // Horizontal distance from c to the segment's ground projection < rCap + rType, and c's height within AI_DY of the

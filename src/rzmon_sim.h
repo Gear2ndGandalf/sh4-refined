@@ -61,6 +61,7 @@
 // as a copy; Walter only where the room has a nav file (RmNavRoom).
 #ifndef RZMON_SIM_H
 #define RZMON_SIM_H
+#include <stdio.h>  // v3.75 R2: _snprintf_s (RmLeftSay)
 #include "rando_sim.h"
 #include "enemies_sim.h"
 #include "weights_sim.h"  // v3.65 RZ365C: WtPick, WtEnemyQ, kWtEnemies (the entry -> target map), kWtLEnemy
@@ -423,6 +424,20 @@ static int RmEventDogMode(int type, unsigned mw)
     if (type != 0x0A || mw > 0xFFFFu || ((mw & 0xFu) != 6 && (mw & 0xFu) != 7)) return 0;
     return (mw & 0xF0u) <= 0x10u && !((mw >> 12) & 0xFu);
 }
+// v3.75 R2 (U-4): a hanging placement ([Randomizer] Hanging=1: RmScan.hangOk): a Hummer or a Tremer turned onto a wall or a
+// ceiling (bits 4-7 0x20..0x60, the turns of 0x45DBC0; the Hummer's create 0x4742F0 gives them AI 2 / 1, the Tremer's
+// 0x48B940 turns its body by them), spawn mode 0, bits 12-15 only the Tremer's room box. Another type gets the plain mode
+// word (RmModeWord) and stands on the floor under the spot (RmHighSpot, RMW_FLOOR); a Hummer or Tremer drawn for its own
+// type keeps its whole word. Left out: the Gum Heads' 0x70 (no turn of 0x45DBC0: a behaviour of the type's own, unproven
+// for another type) and the Hummers past their stat rows (v1: RmSourceVariantOk, as every source)
+static int RmHangMode(int type, unsigned mw)
+{
+    const unsigned turn = mw & 0xF0u;
+    if ((type != 0x03 && type != 0x09) || mw > 0xFFFFu || (mw & 0xFu) || turn < 0x20u || turn > 0x60u) return 0;
+    return type == 0x09 || !((mw >> 12) & 0xFu);
+}
+// v3.75 R2: a spot above the floor: a Hummer's (it flies) or a hanging one's; a walker drawn there needs the floor under it
+static int RmHighSpot(int type, unsigned mw) { return RmIsFlyer(type) || (mw & 0xF0u) > 0x10u; }
 // the mode word a placement gets: the same type keeps its own bits (another variant only); another type gets spawn mode 0,
 // upright, its variant and nothing of the old type's own bits (the twin's Enemy Randomizer does the same)
 static unsigned RmModeWord(int stockType, unsigned stockMw, int type, int variant)
@@ -442,10 +457,19 @@ typedef struct {
     unsigned char type, variant;   // the stock type and variant
     unsigned char event;           // v3.51 SN351: an event dog (RmEventDogMode): rolled only once story flag 0x130 is set
     short kill;                    // v3.58 RZ358: its kill index (commands 0x10 / 0x2A, ObjInfo +0x20; 0 = none)
+    unsigned char hang;            // v3.75 R2: a hanging placement (RmHangMode), a source only with RmScan.hangOk
 } RmSlot;
+// v3.75 R2: why a room's enemy placement is no source (RmWhyNot; the room line of a room without one): a type never changed,
+// an event / boss spawn mode, on a wall or ceiling, a story flag or id override, a variant past the stat rows, the rest
+enum { RML_SRC, RML_TYPE, RML_EVENT, RML_HANG, RML_STORY, RML_VARIANT, RML_OTHER, RML_N };
+static const char *const kRmLeftWhy[RML_N] = { "", "not a type that changes", "an event or boss spawn", "on a wall or ceiling",
+                                               "a story flag or id", "a variant past the stat rows", "other" };
 typedef struct {
     int n, kind2, overflow, bad, rooms, roomMax;
     int events;                           // v3.51 SN351: source placements that are event dogs (RmSlot.event)
+    int hangOk;                           // v3.75 R2: input ([Randomizer] Hanging): hanging placements are sources (kept by RmScanScript)
+    int hangs;                            // v3.75 R2: source placements that hang (RmSlot.hang; not in the stock table's counts)
+    unsigned char roomLeft[RZ_ROOMS][RML_N];  // v3.75 R2: the room's enemy placements that are no source, by RmWhyNot
     unsigned roomStart[RZ_ROOMS];         // gRoomScripts' value for the room (0 = none)
     int roomCost[RZ_ROOMS];               // the stock bone estimate of the room's kind-2 placements (RmPlaceCost)
     unsigned char roomBoss[RZ_ROOMS];     // a boss placement: Walter 0x10, the Wall Man boss (type 5, spawn mode 8)
@@ -470,14 +494,31 @@ static int RmTypeOfRow(unsigned p)  // command 6's row pointer -> the type (-1 =
 // a source placement (tools/rzmon_scan.py why_not ''): kind 2; one command 7 and no 2-6 / 0x0A; a source type at a source
 // variant; one mode word with RmModeOk (a Gum Head with an item excluded); no id override; no story flag; difficulty mask
 // 0x1F or none; one position; stage 2..8. v3.51 SN351: + an event dog's mode word (RmEventDogMode)
-static int RmIsSource(const RmObj *o, int stage)
+// v3.75 R2: hang = [Randomizer] Hanging: + a hanging placement's mode word (RmHangMode)
+static int RmIsSource2(const RmObj *o, int stage, int hang)
 {
     const int v = (int)(o->mw >> 8 & 0xFu);
     if (o->kind != 2 || o->tcmds != 1 || o->cmd6 || o->cmd0a || o->funcs) return 0;
     if (!RmIsSourceType(o->type) || stage < 2 || stage > 8) return 0;
-    if (o->modes != 1 || !(RmModeOk(o->type, o->mw) || RmEventDogMode(o->type, o->mw)) || !RmSourceVariantOk(o->type, v)) return 0;
+    if (o->modes != 1 || !(RmModeOk(o->type, o->mw) || RmEventDogMode(o->type, o->mw) || (hang && RmHangMode(o->type, o->mw))) ||
+        !RmSourceVariantOk(o->type, v))
+        return 0;
     if (o->overs || o->flags || o->posN != 1) return 0;
     return o->diffs == 0 || (o->diffs == 1 && o->diff == 0x1Fu);
+}
+static int RmIsSource(const RmObj *o, int stage) { return RmIsSource2(o, stage, 0); }
+// v3.75 R2: why a kind-2 object is no source (tools/rzmon_scan.py why_not's order, its reasons grouped: RML_*); RML_SRC = a source
+static int RmWhyNot(const RmObj *o, int stage, int hang)
+{
+    const unsigned mw = o->mw;
+    if (RmIsSource2(o, stage, hang)) return RML_SRC;
+    if (o->tcmds != 1 || o->cmd6 || o->funcs || o->cmd0a || !RmIsSourceType(o->type) || stage < 2 || stage > 8) return RML_TYPE;
+    if (o->modes != 1) return RML_OTHER;
+    if (((mw & 0xFu) || mw > 0xFFFFu) && !RmEventDogMode(o->type, mw)) return RML_EVENT;
+    if ((mw & 0xF0u) > 0x10u && !(hang && RmHangMode(o->type, mw))) return RML_HANG;
+    if (o->overs || o->flags) return RML_STORY;
+    if (!RmSourceVariantOk(o->type, (int)(mw >> 8 & 0xFu))) return RML_VARIANT;
+    return RML_OTHER;
 }
 static void RmObjFlush(const RmObj *o, int stage, int room, int n, RmScan *out)
 {
@@ -488,7 +529,11 @@ static void RmObjFlush(const RmObj *o, int stage, int room, int n, RmScan *out)
     if (o->type == 0x10 || (o->type == 0x05 && (o->mw & 0xFu) == 8)) out->roomBoss[room] = 1;
     if (o->type >= 0 && o->type < 32) out->types |= 1u << o->type, out->roomTypes[room] |= 1u << o->type;  // v3.65 RZ365C: + the room's
     if ((t = RmTargetIndex(o->type, (int)(o->mw >> 8 & 0xFu))) >= 0) out->placed |= 1u << t, out->roomPlaced[room] |= 1u << t;  // v3.65 RZ365C: + the room's
-    if (!RmIsSource(o, stage)) return;
+    if (!RmIsSource2(o, stage, out->hangOk)) {  // v3.75 R2: + Hanging; the room's left-alone counts
+        const int w = RmWhyNot(o, stage, out->hangOk);
+        if (out->roomLeft[room][w] < 255) ++out->roomLeft[room][w];
+        return;
+    }
     if (out->n >= RM_VMAX || out->roomN[room] >= RM_ROOM_MAX) {
         out->overflow = 1;
         return;
@@ -501,7 +546,8 @@ static void RmObjFlush(const RmObj *o, int stage, int room, int n, RmScan *out)
         s->type = (unsigned char)o->type, s->variant = (unsigned char)(o->mw >> 8 & 0xFu);
         s->event = (unsigned char)RmEventDogMode(o->type, o->mw);  // v3.51 SN351
         s->kill = (short)(o->kill <= 0x7FFFu ? o->kill : 0);      // v3.58 RZ358
-        out->events += s->event;
+        s->hang = (unsigned char)(!s->event && !RmModeOk(o->type, o->mw) && RmHangMode(o->type, o->mw));  // v3.75 R2
+        out->events += s->event, out->hangs += s->hang;
         if (++out->roomN[room] > out->roomMax) out->roomMax = out->roomN[room];
     }
 }
@@ -563,12 +609,14 @@ static void RmScanRoom(const RzWin *w, unsigned p, int stage, int room, RmScan *
     }
     RmObjFlush(&o, stage, room, n, out);
 }
-// a stage's script from its start (0x6553A4[stage] / 0x6553D8[stage]). 1 = read
-static int RmScanScript(const RzWin *w, unsigned script, int stage, RmScan *out)
+// a stage's script from its start (0x6553A4[stage] / 0x6553D8[stage]). 1 = read. v3.75 R2: hang = [Randomizer] Hanging
+// (RmScan.hangOk: hanging placements are sources too); RmScanScript = without them (v3.74)
+static int RmScanScript2(const RzWin *w, unsigned script, int stage, int hang, RmScan *out)
 {
     unsigned p = script, wd, room;
     int guard = 0, r;
     memset(out, 0, sizeof *out);
+    out->hangOk = hang != 0;
     for (;;) {
         if (++guard > RZ_GUARD || !RzRd(w, p, &wd)) return out->bad = 1, 0;
         if (wd == 0xF0F0F0F0u) break;
@@ -582,6 +630,25 @@ static int RmScanScript(const RzWin *w, unsigned script, int stage, RmScan *out)
     for (r = 0; r < RZ_ROOMS; ++r)
         if (out->roomStart[r]) RmScanRoom(w, out->roomStart[r], stage, r, out);
     return !out->bad;
+}
+static int RmScanScript(const RzWin *w, unsigned script, int stage, RmScan *out) { return RmScanScript2(w, script, stage, 0, out); }
+// v3.75 R2 (U-4): a room's enemy placements that are no source, by reason ("7 on a wall or ceiling, 1 an event or boss
+// spawn"): the count (0 = the room has none), the list in buf
+static int RmLeftSay(const RmScan *sc, int room, char *buf, int size)
+{
+    int w, n = 0, o = 0;
+    if (size > 0) buf[0] = 0;
+    if (!sc || room <= 0 || room >= RZ_ROOMS) return 0;
+    for (w = 1; w < RML_N; ++w) {
+        const int c = sc->roomLeft[room][w];
+        if (!c) continue;
+        n += c;
+        if (o < size - 48) {
+            const int k = _snprintf_s(buf + o, (size_t)(size - o), _TRUNCATE, "%s%d %s", o ? ", " : "", c, kRmLeftWhy[w]);
+            o = k < 0 ? size - 1 : o + k;
+        }
+    }
+    return n;
 }
 // the slot of (room, n) in a scan, -1 = not a source placement
 static int RmSlotOf(const RmScan *sc, int room, int n)
@@ -617,7 +684,20 @@ static const RmVisitCount kRmStock[] = {
 #define RM_STOCK_KIND2 783
 #define RM_STOCK_TOTAL 238   // v3.51 SN351: + the 3 event dogs (v3.50: 235)
 #define RM_STOCK_EVENTS 3    // v3.51 SN351: of them event dogs (Subway room 2:2)
-// 1 = the scan of (stage, visit) gives the stock counts and script start; 0 = not; -1 = not in the table
+// v3.75 R2: the hanging placements that are sources with Hanging=1 (RmHangMode; not in kRmStock's counts): Forest 1st half 12
+// Hummers (mode 0060), Water Prison 38 / 29 Tremers, Building 31 / 19 Tremers, Apartment 7 Hummers (0040)
+typedef struct { int stage, visit, n; } RmHangCount;
+static const RmHangCount kRmStockHang[] = { { 3, 0, 12 }, { 4, 0, 38 }, { 4, 1, 29 }, { 5, 0, 31 }, { 5, 1, 19 }, { 6, 0, 7 } };
+#define RM_STOCK_HANGS 136
+static int RmStockHangs(int stage, int visit)
+{
+    int i;
+    for (i = 0; i < (int)(sizeof kRmStockHang / sizeof kRmStockHang[0]); ++i)
+        if (kRmStockHang[i].stage == stage && kRmStockHang[i].visit == visit) return kRmStockHang[i].n;
+    return 0;
+}
+// 1 = the scan of (stage, visit) gives the stock counts and script start; 0 = not; -1 = not in the table. v3.75 R2: the hanging
+// sources (Hanging=1) are counted apart (kRmStockHang)
 static int RmStockMatch(int stage, int visit, unsigned script, const RmScan *sc)
 {
     int i, k, j;
@@ -625,12 +705,13 @@ static int RmStockMatch(int stage, int visit, unsigned script, const RmScan *sc)
         const RmVisitCount *v = &kRmStock[i];
         unsigned char c[6];
         if (v->stage != stage || v->visit != visit) continue;
-        if (v->script != script || sc->bad || sc->overflow || sc->kind2 != v->kind2 || sc->n != v->n) return 0;
+        if (v->script != script || sc->bad || sc->overflow || sc->kind2 != v->kind2 || sc->n - sc->hangs != v->n) return 0;
         if (sc->events != (stage == 2 && visit == 0 ? RM_STOCK_EVENTS : 0)) return 0;  // v3.51 SN351: only room 2:2's event dogs
+        if (sc->hangs != (sc->hangOk ? RmStockHangs(stage, visit) : 0)) return 0;          // v3.75 R2
         memset(c, 0, sizeof c);
         for (k = 0; k < sc->n; ++k)
             for (j = 0; j < 6; ++j)
-                if (sc->s[k].type == kRmCntType[j]) ++c[j];
+                if (sc->s[k].type == kRmCntType[j] && !sc->s[k].hang) ++c[j];
         return memcmp(c, v->cnt, sizeof c) == 0;
     }
     return -1;
@@ -667,6 +748,7 @@ typedef struct {
     unsigned char why[RM_TARGET_N];
     unsigned lifted;            // v3.70 P4: the targets only Any Time lets in here (RmAnyTimeLifted; logs only)
     unsigned flags;             // v3.70 P4: the RMF_* the guards read (logs: RmAnyTimeWhy)
+    int eventRoll;              // v3.75 R2 (U-1): [Randomizer] EventDogs=1: the event dogs roll before story flag 0x130 too
 } RmPlanIn;
 typedef char RmPlanQFits[RM_TARGET_N == WT_N_ENEMIES ? 1 : -1];  // v3.65 RZ365C: WtEnemyQ writes WT_N_ENEMIES slots of q
 // the game's record of a placement (the caller reads the 64 records): type -1 = none; here = in this room; ours = Refined
@@ -718,7 +800,7 @@ static int RmDrawTarget(unsigned pool, const unsigned *q, unsigned key, int lega
     return WtPick(w, RM_TARGET_N, key);
 }
 // the room's slots idx[0..m) (script order), their records rec[k] and floor answers floorOk[k] (1 = a walker may stand at
-// a flyer's spot: only asked for Hummer sources); out[k] the picks. The rules, in order:
+// a flyer's spot: only asked for Hummer sources; v3.75 R2: and hanging ones, RmHighSpot); out[k] the picks. The rules, in order:
 // 0. (v3.49 fix2 RZ349-SAVE-001) a record Refined did not make (not `ours`: another writer, or the game's own from before
 //    Refined planned the room) keeps the placement as placed and is never deleted (RMW_OTHER when its type is not the
 //    stock one, RMW_AWAY when it is the stock one in another room); only Refined's own records follow rules 1 and 5.
@@ -795,7 +877,11 @@ static void RmPlanRoom(const RmPlanIn *in, const RmScan *sc, const int *idx, int
             p.adopt = 0, p.why = RMW_KILLED;
         } else if (dead) {  // v3.58 RZ358: its body lies here: the type it died as (the reroll never brings it back)
             p.adopt = 0, p.type = (unsigned char)r->type, p.variant = (unsigned char)r->variant, p.why = RMW_DEAD;
-        } else if (s->event && !in->released) {  // v3.51 SN351: an event dog before its release: as placed (its events read it)
+        } else if (s->event && !in->released && !in->eventRoll) {  // v3.51 SN351: an event dog before its release: as placed
+            // v3.75 R2 (U-1): eventRoll: rolled as the others. Its events read nothing of it (00A: EventPlayCutsceneInit /
+            // EventCutscene04Update / 0x4EE110 play cut-scene 4 and set flag 0x130, 04A: CynthiaJoin; en_48bdb0.c: only the dog's
+            // own task 0x492C00 waits for the flag): a Sniffer Dog drawn keeps mode 6 / 7 (asleep as placed), another type is
+            // made awake with the plain mode word (RmModeWord)
             p.adopt = 0, p.why = RMW_EVENT;
         } else if (r->type >= 0 && !r->ours && !p.adopt) {  // v3.49 fix2: not Refined's record: as placed, the record kept
             p.why = rStock ? RMW_AWAY : RMW_OTHER;   // v3.50 RM350: the stock one elsewhere = recorded elsewhere (was SAME)
@@ -817,7 +903,9 @@ static void RmPlanRoom(const RmPlanIn *in, const RmScan *sc, const int *idx, int
                 p.type = kRmTargets[t].type, p.variant = kRmTargets[t].variant, p.why = RMW_ROLL;
             }
         }
-        if (p.why != RMW_DEAD && (p.type != s->type || p.variant != s->variant) && RmIsFlyer(s->type) && !RmIsFlyer(p.type) &&
+        // v3.75 R2: a Hummer's spot or a hanging one's (RmHighSpot; another type than the stock one: the stock type keeps its
+        // whole mode word, the turn too); for a Hummer the same rule as before (a walker is never a Hummer)
+        if (p.why != RMW_DEAD && p.type != s->type && RmHighSpot(s->type, s->mw) && !RmIsFlyer(p.type) &&
             !(floorOk && floorOk[k]))  // v3.58 RZ358: (a body lies where it died)
             p.type = s->type, p.variant = s->variant, p.why = RMW_FLOOR;
         delta = RmPlaceCost(p.type) - RmPlaceCost(s->type);

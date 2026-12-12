@@ -155,10 +155,12 @@ static LONG g_aiHerFrame = -1, g_aiVpStamp = -1;
 static Viewport8 g_aiVp;
 static int g_aiVpOk;
 
+static void AiMotesClear(void);  // v3.75 E1-07: below, beside the motes
 static void AiClearFx(void)
 {
     memset(g_aiZap, 0, sizeof g_aiZap);
     memset(g_aiShock, 0, sizeof g_aiShock);
+    AiMotesClear();  // v3.75 E1-07: the sparks too: Off stops g_aiClock, so motes alive at Off drew again at the next On
 }
 static void AiFailNow(const char *where, DWORD code, const void *at)
 {
@@ -431,6 +433,11 @@ typedef struct { float p[3], v[3], size; double t0; float life; } AiMote;
 static AiMote g_aiMote[AI_MOTE_N];
 static int g_aiMoteNext;
 static float g_aiMoteAcc;
+static void AiMotesClear(void)  // v3.75 E1-07: AiClearFx (Off, a new room, a fault): no spark outlives the trail
+{
+    memset(g_aiMote, 0, sizeof g_aiMote);
+    g_aiMoteAcc = 0.0f;
+}
 static double g_aiLastFrameClock;
 static int g_aiSlow;                 // consecutive frames over AI_MS_CAP
 static float g_aiMsMax;              // the slowest frame of ours this room (scene + post-filter part)
@@ -856,28 +863,45 @@ static int AiRedraw(void *dev, FxSaved *sv, const Viewport8 *vp, int look, int *
             }
             ++drawn;
         }
-    if (!g_aiFail && look != 1 && look != 3 && !g_aiWarmNow) {  // the blue shock on stunned bodies (their own pose; not on ghosts in Thermal / SV)
+    // v3.75 E1-01 (the standing rule: a look under every special filter): the shock on stunned bodies in every look. Thermal
+    // (look 1, after ThHeatPass): a white-hot surge blended over the body in the heat pass, as the copies' heat; Spirit
+    // Vision (look 3, after GvPass: AiPostDraw): its pale spirit light, as the copies'. v3.74 drew neither.
+    if (!g_aiFail && !g_aiWarmNow) {  // the shock on stunned bodies (their own pose)
         SmoothApply();  // EntitySmooth: on the smoothed pose, as the stock draw
         for (i = 0; i < AI_SHOCK_N && !g_aiFail; ++i) {
             const AiShock *s = &g_aiShock[i];
             const float span = (float)(s->until - s->t0), age = (float)(g_aiClock - s->t0);
+            const float env = s->warm ? 0.0f : AiShockEnv(age, span, AiFlicker(g_aiClock * 1.25, 50 + i));  // v3.35 FX335: a warm-up shock draws no light
             int q;
             if (!s->task || s->stamp != g_fxFrame || !(span > 0.0f) || age < 0.0f || age >= span) continue;
-            AiGlowConsts(kAiShockCol, s->warm ? 0.0f : 0.35f * (1.0f - age / span) * (0.55f + 0.45f * (AiFlicker(g_aiClock * 1.25, 50 + i) - 0.8f) / 0.7f) *
-                                          (look == 2 ? AI_NV_K : 1.0f));  // v3.35 FX335: a warm-up shock draws no light
+            if (look == 1) {  // v3.75 E1-01: Thermal: white-hot (heat 1), translucent
+                ThConsts(1.0f);
+                g_thC[5][3] = 0.8f * env;
+                g_thPs = g_fxPs[FXT_HEAT];
+                g_thOpaque = 0;
+                g_thBiasOn = 0;
+            } else {
+                AiGlowConsts(look == 3 ? kAiColSv : kAiShockCol, 0.35f * env * (look == 2 ? AI_NV_K : 1.0f));
+            }
             for (q = 0; q < s->nm; ++q) {
                 __try {
-                    g_aiZ = 1;
-                    InterlockedExchange(&g_gvGlow, 1);
+                    if (look == 1) {
+                        InterlockedExchange(&g_thMode, 1);
+                    } else {
+                        g_aiZ = 1;
+                        InterlockedExchange(&g_gvGlow, 1);
+                    }
                     ((void(__cdecl *)(void *))(ULONG_PTR)g_fnModel)(s->model[q]);
                     ++*bodies;
                 } __except (GvFaultNote(GetExceptionInformation()), EXCEPTION_EXECUTE_HANDLER) {
                     InterlockedExchange(&g_gvGlow, 0);
+                    InterlockedExchange(&g_thMode, 0);  // v3.75 E1-01
                     g_aiZ = 0;
                     AiFailNow("a shock redraw", g_gvFaultCode, g_gvFaultAt);
                     break;
                 }
                 InterlockedExchange(&g_gvGlow, 0);
+                InterlockedExchange(&g_thMode, 0);  // v3.75 E1-01
                 g_aiZ = 0;
             }
         }
@@ -1186,6 +1210,18 @@ static void AiSparks(void *dev, const Viewport8 *vp, int look)
             }
             DpSlAdd(z->b, 26.0f, 0.0f, DPT_SMOKE, DPS_SOFT, 1, kAiShockCol, 0.45f * k, 0.0f, 0, 2, 0.0f);  // a flash at the enemy
         }
+    if (look == 1)  // v3.75 E1-01: Thermal (no ribbons, no additive light): the zap as white-hot points, a hot flash at the enemy
+        for (i = 0; i < AI_ZAP_N; ++i) {
+            const AiZap *z = &g_aiZap[i];
+            const float age = (float)(now - z->t0);
+            float za[3], sh[3];
+            int q;
+            if (!(z->t0 > 0.0) || age < 0.0f || age > AI_ZAP_S) continue;
+            AiFanVec(z->a, sh);
+            for (q = 0; q < 3; ++q) za[q] = z->a[q] + sh[q];
+            AiHotArc(za, z->b, AiHash(z->seed ^ e40 * 0x9E3779B9u), sqrtf(1.0f - age / AI_ZAP_S));
+            DpSlAdd(z->b, 10.0f, 0.0f, DPT_SMOKE, DPS_SOFT, 0, kAiHotCol, 0.6f * sqrtf(1.0f - age / AI_ZAP_S), 1.5f * g_svUnit, 0, 2, 0.0f);
+        }
     AiAura(look);     // v3.32 AS332 (replaces v3.29's idle hand crackle)
     AiStreaks(look);  // v3.32 AS332
     for (e = 0; e < g_aiEchoN; ++e) {
@@ -1206,7 +1242,7 @@ static void AiSparks(void *dev, const Viewport8 *vp, int look)
             AiArc(a, b, 5, 0.28f, h, 0.75f, 0.95f * rel, arc);
         }
     }
-    if (look != 1) {
+    {   // v3.75 E1-01: Thermal too (white-hot points: AiHotArc)
         const float ph = (float)(now / 0.08 - floor(now / 0.08));
         const int every = BgSparkNow() < 0.5f ? 2 : 1;  // v3.56 PW356: every other link of the chain at the spark share 35 %
         for (e = 0; e + 1 < g_aiEchoN && ph < 0.75f; e += every) {  // the chain: one arc between consecutive echoes every 80 ms
@@ -1214,8 +1250,9 @@ static void AiSparks(void *dev, const Viewport8 *vp, int look)
             const int b = (int)(h % (AiU32)HB_N);
             const float rel = (g_aiEcho[e].gain < g_aiEcho[e + 1].gain ? g_aiEcho[e].gain : g_aiEcho[e + 1].gain) / AI_G0;
             if (rel < 0.05f) continue;
-            AiArc(AiBone((const float(*)[16])g_aiEchoMtx[e], b), AiBone((const float(*)[16])g_aiEchoMtx[e + 1], b), 7, 0.15f, h, 0.6f,
-                  0.75f * rel, arc);
+            if (look == 1) AiHotArc(AiBone((const float(*)[16])g_aiEchoMtx[e], b), AiBone((const float(*)[16])g_aiEchoMtx[e + 1], b), h, 0.75f * rel);
+            else AiArc(AiBone((const float(*)[16])g_aiEchoMtx[e], b), AiBone((const float(*)[16])g_aiEchoMtx[e + 1], b), 7, 0.15f, h, 0.6f,
+                       0.75f * rel, arc);
         }
     }
     for (i = 0; i < AI_MOTE_N; ++i) {  // the motes: straight flights, fading (Thermal: white-hot, premultiplied)

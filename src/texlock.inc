@@ -13,6 +13,7 @@
 // of them (ct_conflicts.py --span, 2026-11-28).
 static int g_tlIni = 1, g_tlOn;
 static volatile DWORD g_tlNeed;      // the level's byte count ([edi-20h] at the lock call; the game thread only)
+static BYTE *volatile g_tlSrc;       // v3.75 E3-11: the copy's source ([edi] + ebx: the level's bytes in the bank; same moment)
 static BYTE *g_tlScratch;
 static DWORD g_tlScratchN;
 static LONG g_tlFails, g_tlNoTex, g_tlTooBig;
@@ -36,6 +37,7 @@ static BYTE *TlScratch(DWORD need)  // a block of at least need bytes (kept for 
 static HRESULT __cdecl TlLock(void *tex, int level, TlLockedRect *lr, const RECT *rc, DWORD flags)
 {
     const DWORD need = g_tlNeed;
+    BYTE *const src = g_tlSrc;
     HRESULT hr = E_FAIL;
     BYTE *s;
     if (tex) {
@@ -54,8 +56,18 @@ static HRESULT __cdecl TlLock(void *tex, int level, TlLockedRect *lr, const RECT
     if (LogQuota(&g_tlQuota, 3))
         LogAnomaly("textures", "a bank texture %s (hr %08lX, level %d, %lu bytes): the display device may be lost (a monitor unplugged?); "
                    "%s", tex ? "could not be locked" : "was not created", (unsigned long)hr, level, (unsigned long)need,
-                   s ? "its level is copied into a scratch block (the picture stays empty)" : "NO scratch block for it: the game's copy goes on");
-    if (s && lr) lr->pBits = s, lr->Pitch = (INT)(need < 0x7FFFFFFFu ? need : 0x7FFFFFFFu);
+                   s ? "its level is copied into a scratch block (the picture stays empty)"
+                     : "no scratch block for it: the level is copied onto its own bytes in the bank (nothing changes; the picture stays empty)");
+    // v3.75 E3-11: with no scratch block (VirtualAlloc failed: address-space pressure, or past TL_SCRATCH_MAX) the copy used to
+    // go through the failed lock's garbage pointer (the 2026-11-28 crash again). It now gets the copy's own source as its target:
+    // RenderCopyFast 0x404A00 copies forward (rep movsb / movsd, movq / movntq per 64 bytes), so each byte is written with the
+    // value already there; the source is `need` bytes of the bank's level that the game reads anyway, in the writable bank block
+    // (the same block takes the texture pointer at [ebx+1Ch]). Every lock that returns here leaves pBits valid for `need` bytes.
+    if (lr) {
+        if (s) lr->pBits = s;
+        else lr->pBits = src;
+        lr->Pitch = (INT)(need < 0x7FFFFFFFu ? need : 0x7FFFFFFFu);
+    }
     return hr;
 }
 static __declspec(naked) void hkTlLock(void)  // at the three `call 415E70`: the caller's edi = &record.offset[i]
@@ -63,6 +75,9 @@ static __declspec(naked) void hkTlLock(void)  // at the three `call 415E70`: the
     __asm {
         mov eax, [edi - 20h]         // the level's byte count (the copy's length, read again by the caller)
         mov g_tlNeed, eax
+        mov eax, [edi]               // v3.75 E3-11: the copy's source, as the caller makes it (mov edx,[edi]; add edx,ebx)
+        add eax, ebx
+        mov g_tlSrc, eax
         jmp TlLock                   // (cdecl: the caller's five arguments and its return address stay as they are)
     }
 }

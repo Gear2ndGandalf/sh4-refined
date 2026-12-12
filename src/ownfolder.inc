@@ -25,6 +25,7 @@
 //     (SH4Refined.ini.invalid-<yyyymmdd-hhmmss>, never replaced). When that rename fails, Refined and Playable Eileen
 //     would read different files: a reported compatibility failure (g_ownIniCompat, one ANOMALY line; Codex R2C-PKG-003).
 // sh4windowmod.c includes this after file_names.inc and logrotate_sim.h; test\ownfolder_test.c tests it on a scratch folder.
+#include "u8enc_sim.h"  // v3.75 B3-10: IniEncKind / IniEncToUtf8 (UTF-16 and BOM inis)
 #define OWN_DIR "SH4Refined"
 #define OWN_MUTED "SH4Refined.muted"
 #define OWN_PREVIEW "preview"
@@ -161,6 +162,93 @@ static int OwnDirInit(const char *dir, char *own, size_t n, char *note, size_t n
 // the migration use); OWNI_BAD = readable but empty or without [Window] (or a folder of that name); OWNI_LOCKED = there but
 // cannot be opened now (never quarantined, never replaced by a fresh one); OWNI_NONE = not there.
 enum { OWNI_NONE, OWNI_VALID, OWNI_BAD, OWNI_LOCKED };
+// v3.75 B3-10: an ini saved by Notepad as "Unicode" (UTF-16 LE / BE, BOM) or "UTF-8 with BOM" is read as what it holds: converted
+// ONCE to UTF-8 without BOM (what the dll's own writer makes and GetPrivateProfileStringA reads), in place, after a copy
+// SH4Refined.ini.utf16.bak (.utf8bom.bak) beside it, and noted in g_ownIniEnc (one line, flushed by OwnIniEncNote). Only a file that
+// holds [Window] after the conversion is rewritten (binary garbage that starts like a BOM stays as it is and is BAD as before).
+// buf (got bytes, read from path) becomes the converted text; returns its length (the original length when nothing was converted).
+static char g_ownIniEnc[320];
+// v3.75 SH4-375-103: test hook (NULL in the dll): stage 1 = after the backup is written, 2 = before the ini is re-read for the replace
+static void (*g_ownIniHook)(int stage, const char *path);
+// the file's bytes into out (cap bytes at most): its length, or (size_t)-1 when it cannot be read whole
+static size_t OwnReadBytes(const char *path, char *out, size_t cap)
+{
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+    DWORD got = 0;
+    int ok;
+    if (h == INVALID_HANDLE_VALUE) return (size_t)-1;
+    ok = ReadFile(h, out, (DWORD)cap, &got, NULL);
+    CloseHandle(h);
+    return ok ? got : (size_t)-1;
+}
+// data into path (disposition CREATE_NEW / CREATE_ALWAYS), flushed to disk; 1 on success (a failed write leaves no half file)
+static int OwnWriteBytes(const char *path, const char *data, size_t n, DWORD disp)
+{
+    DWORD put = 0;
+    int ok;
+    HANDLE h = CreateFileA(path, GENERIC_WRITE, 0, NULL, disp, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    ok = WriteFile(h, data, (DWORD)n, &put, NULL) && put == (DWORD)n && FlushFileBuffers(h);
+    CloseHandle(h);
+    if (!ok) DeleteFileA(path);
+    return ok;
+}
+static size_t OwnIniRecode(const char *path, char *buf, size_t got)
+{
+    static char cv[OWN_INI_READ_MAX * 3 / 2 + 8];
+    static char snap[OWN_INI_READ_MAX + 1], chk[OWN_INI_READ_MAX + 2];  // v3.75 SH4-375-103: the snapshot and the read-backs
+    const int kind = IniEncKind((const unsigned char *)buf, got);
+    const size_t n = IniEncToUtf8(kind, (const unsigned char *)buf, got, cv, sizeof cv);
+    char bak[MAX_PATH + 24], tmp[MAX_PATH + 16];
+    const char *why = "";
+    size_t i, r;
+    int ok = 0, k;
+    if (n == (size_t)-1) return got;
+    for (i = 0; i + 8 <= n; ++i)
+        if (cv[i] == '[' && !_strnicmp(cv + i, "[Window]", 8)) { ok = 1; break; }
+    if (!ok) return got;
+    if (n <= OWN_INI_READ_MAX) { memcpy(snap, buf, got); memcpy(buf, cv, n); }  // the scan sees the converted text even if the file cannot be rewritten
+    else return got;
+    if (got >= OWN_INI_READ_MAX) return n;  // (cut by the read cap: not the whole file, never rewritten)
+    if (sprintf_s(tmp, sizeof tmp, "%s.sh4r-enc-%lu.tmp", path, GetCurrentProcessId()) < 0) return n;
+    // v3.75 SH4-375-103: (1) buf was read once = the snapshot. (2) the backup: a free name gets the snapshot; an existing one
+    // with the same bytes is used; a different one is kept and the next free numbered name (.1 .. .9) is tried
+    bak[0] = 0;
+    for (k = 0; k <= 9 && !bak[0]; ++k) {
+        char cand[MAX_PATH + 24];
+        const char *ext = kind == INIENC_U8BOM ? "utf8bom" : "utf16";
+        if (k ? sprintf_s(cand, sizeof cand, "%s.%s.%d.bak", path, ext, k) < 0 : sprintf_s(cand, sizeof cand, "%s.%s.bak", path, ext) < 0) return n;
+        if (GetFileAttributesA(cand) == INVALID_FILE_ATTRIBUTES) {
+            if (!OwnWriteBytes(cand, snap, got, CREATE_NEW)) { why = "the backup could not be written"; goto fail; }
+            memcpy(bak, cand, strlen(cand) + 1);
+        } else if ((r = OwnReadBytes(cand, chk, got + 1)) == got && !memcmp(chk, snap, got))
+            memcpy(bak, cand, strlen(cand) + 1);
+    }
+    if (!bak[0]) { why = "all ten backup names hold other files"; goto fail; }
+    if (g_ownIniHook) g_ownIniHook(1, bak);
+    // (3) the backup read back, byte for byte
+    if ((r = OwnReadBytes(bak, chk, got + 1)) != got || memcmp(chk, snap, got)) { why = "the backup did not read back the same"; goto fail; }
+    // (4) the ini itself must still be what was read
+    if (g_ownIniHook) g_ownIniHook(2, path);
+    if ((r = OwnReadBytes(path, chk, got + 1)) != got || memcmp(chk, snap, got)) { why = "the file changed meanwhile"; goto fail; }
+    // (5) the converted text beside it, flushed, then swapped in atomically (never truncated in place)
+    if (!OwnWriteBytes(tmp, cv, n, CREATE_ALWAYS)) { why = "the temporary file could not be written"; goto fail; }
+    if (!MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { why = "the file could not be replaced (read-only?)"; goto fail; }
+    sprintf_s(g_ownIniEnc, sizeof g_ownIniEnc, "%s was saved as %s: converted to UTF-8 (the original is kept as %s)", path,
+              kind == INIENC_U16LE ? "UTF-16 LE" : kind == INIENC_U16BE ? "UTF-16 BE" : "UTF-8 with a BOM", bak);
+    return n;
+fail:
+    DeleteFileA(tmp);
+    sprintf_s(g_ownIniEnc, sizeof g_ownIniEnc, "%s was saved as %s and is read as it is, not converted: %s", path,
+              kind == INIENC_U16LE ? "UTF-16 LE" : kind == INIENC_U16BE ? "UTF-16 BE" : "UTF-8 with a BOM", why);
+    return n;
+}
+static void OwnIniEncNote(char *note, size_t nn)
+{
+    if (g_ownIniEnc[0]) OwnNote(note, nn, "%s", g_ownIniEnc);
+    g_ownIniEnc[0] = 0;
+}
 static int OwnIniState(const char *path)
 {
     static char buf[OWN_INI_READ_MAX + 1];
@@ -177,6 +265,7 @@ static int OwnIniState(const char *path)
         return OWNI_LOCKED;
     }
     CloseHandle(h);
+    if (IniEncKind((const unsigned char *)buf, got)) got = OwnIniRecode(path, buf, got);  // v3.75 B3-10: UTF-16 / UTF-8 BOM
     for (i = 0; i + 8 <= got; ++i)  // "[Window]" at a line start (spaces before it allowed, as GetPrivateProfile reads it)
         if (buf[i] == '[' && !_strnicmp(buf + i, "[Window]", 8)) {
             DWORD j = i;
@@ -407,7 +496,11 @@ static int OwnIniQuarantine(const char *dir, char *note, size_t nn, char *anom, 
     int k;
     g_ownIniCompat = 0;
     if (sprintf_s(sub, sizeof sub, "%s" OWN_DIR "\\" SH4R_INI, dir) < 0) return 1;
-    if (OwnIniState(sub) != OWNI_BAD) return 1;  // none, valid, or locked now (a lock is never taken for a bad file)
+    {   // none, valid, or locked now (a lock is never taken for a bad file)
+        const int st = OwnIniState(sub);
+        OwnIniEncNote(note, nn);  // v3.75 B3-10
+        if (st != OWNI_BAD) return 1;
+    }
     GetLocalTime(&t);
     for (k = 1; k <= 9; ++k) {
         sprintf_s(to, sizeof to, "%s.invalid-%04u%02u%02u-%02u%02u%02u%s", sub, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
@@ -444,6 +537,7 @@ static void OwnSettingsPath(const char *dir, int layout, char *out, size_t n, ch
     sprintf_s(root, sizeof root, "%s" SH4R_INI, dir);
     sprintf_s(old, sizeof old, "%s" SH4R_OLD_INI, dir);
     s = OwnIniState(sub);
+    OwnIniEncNote(note, nn);  // v3.75 B3-10
     if (s == OWNI_VALID) {
         strcpy_s(out, n, sub);
         if (!layout) OwnNote(note, nn, "settings read from " OWN_DIR "\\" SH4R_INI " (as Playable Eileen does), though the folder "
@@ -455,6 +549,7 @@ static void OwnSettingsPath(const char *dir, int layout, char *out, size_t n, ch
                 "this start", GetLastError());
     if (layout && s == OWNI_NONE) {
         r = OwnIniState(root);
+        OwnIniEncNote(note, nn);  // v3.75 B3-10
         if (r == OWNI_VALID || r == OWNI_LOCKED) {  // (a locked one is never replaced by a fresh file: v3.65 read it as well)
             strcpy_s(out, n, root);
             g_ownIniFromRoot = 1;

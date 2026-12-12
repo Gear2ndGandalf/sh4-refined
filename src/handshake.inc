@@ -161,20 +161,22 @@ static int HsRefusedLostNow(void)
     return n;
 }
 
-// v3.70 MERGE (P2 follow-up 3): the INI and the report are UTF-8 without a BOM (the paths are in the ANSI code page inside the dll).
+// v3.70 MERGE (P2 follow-up 3): the INI and the report are UTF-8 without a BOM (the game folder's paths are in the ANSI code page inside the dll; the custom\ names are UTF-8: v3.75 B3-08).
 // Returns a malloc'd copy (*len bytes), NULL = the conversion failed (the caller writes the ANSI text then).
 static char *HsToUtf8(const char *buf, size_t n, size_t *len)
 {
-    const int wl = MultiByteToWideChar(CP_ACP, 0, buf, (int)n, NULL, 0);
-    wchar_t *w = wl > 0 ? (wchar_t *)malloc((size_t)wl * sizeof(wchar_t)) : NULL;
-    const int ul = w && MultiByteToWideChar(CP_ACP, 0, buf, (int)n, w, wl) ? WideCharToMultiByte(CP_UTF8, 0, w, wl, NULL, 0, NULL, NULL) : 0;
-    char *u = ul > 0 ? (char *)malloc((size_t)ul) : NULL;
-    if (u && WideCharToMultiByte(CP_UTF8, 0, w, wl, u, ul, NULL, NULL) != ul) {
+    // v3.75 B3-08: the text mixes ACP bytes (g_hsGame, from the A APIs) with UTF-8 (pack and file names from custom\): a plain
+    // ACP -> UTF-8 pass double-encoded the names. U8MixedFromAcp keeps every valid UTF-8 sequence and reads only the other
+    // high bytes as the ACP.
+    char *u = (char *)malloc(n * 3 + 4);
+    size_t r;
+    if (!u) return NULL;
+    r = U8MixedFromAcp(buf, n, u, n * 3 + 4);
+    if (r == (size_t)-1) {
         free(u);
-        u = NULL;
+        return NULL;
     }
-    free(w);
-    if (u) *len = (size_t)ul;
+    *len = r;
     return u;
 }
 // a pack that is off (its name starts with "_", "-Name" in load_order.txt, or past 31): every file in it is listed as off
@@ -260,12 +262,16 @@ static void HsTick(void)  // the watcher thread, every loop (100 ms): the 5 s he
 {
     if (g_hsReady && HsHeartbeatDue(GetTickCount(), g_hsLastTick, g_hsWrote)) HsWriteSession();
 }
-static void HsRemove(void)  // DllMain detach: a clean exit removes the file (a crash leaves it: its pid is dead)
+static void HsRemove(int processExit)  // DllMain detach: a clean exit removes the file (a crash leaves it: its pid is dead)
 {
     char tmp[MAX_PATH + 8];
+    DWORD t0;
     if (!g_hsSessionPath[0]) return;
     g_hsReady = 0;
-    while (InterlockedExchange(&g_hsWriting, 1)) Sleep(1);  // v3.71 R05: after a write in progress (g_hsReady = 0 stops a new one)
+    t0 = GetTickCount();
+    // v3.71 R05: after a write in progress (g_hsReady = 0 stops a new one); v3.75 B3-04: bounded (HsRemoveMayWait): at process
+    // exit no wait (a writer killed mid-write never clears the flag: the exit hung here), at an unload 2 s at most
+    while (InterlockedExchange(&g_hsWriting, 1) && HsRemoveMayWait(processExit, (unsigned)(GetTickCount() - t0))) Sleep(1);
     DeleteFileA(g_hsSessionPath);
     sprintf_s(tmp, sizeof tmp, "%s.tmp", g_hsSessionPath);
     DeleteFileA(tmp);

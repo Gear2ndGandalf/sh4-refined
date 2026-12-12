@@ -850,6 +850,25 @@ int main(void)
         sprintf(b, "flicker: range %.3f .. %.3f, cracks in %.1f %% of the 50 ms windows (6 %% asked), deterministic", lo, hi, 100.0 * cracks / n);
         Check(!bad && lo >= 0.8f && hi <= 1.5f && cracks > n * 0.04 && cracks < n * 0.08, b);
     }
+    {   // v3.75 E1-01: the stunned body's shock strength (every look: the glow, Thermal's heat surge, Spirit Vision's light)
+        double t;
+        int bad = 0, falls = 1;
+        float lo = 9.0f, hi = 0.0f;
+        for (t = 0.0; t < 50.0; t += 0.01) {
+            const float f = AiFlicker(t * 1.25, 53), age = (float)fmod(t, 2.5);
+            const float e = AiShockEnv(age, 2.0f, f);
+            if (!(e >= 0.0f && e <= 1.0f)) ++bad;
+            if (age >= 2.0f && e != 0.0f) ++bad;  // over: nothing
+            if (age < 2.0f) {
+                if (e < lo) lo = e;
+                if (e > hi) hi = e;
+                if (AiShockEnv(age + 0.1f, 2.0f, f) > e) falls = 0;  // the same flicker: it only fades
+            }
+        }
+        sprintf(b, "shock strength: %.3f .. %.3f while it lasts, 0 after; fades with age", lo, hi);
+        Check(!bad && falls && hi > 0.9f && lo >= 0.0f && AiShockEnv(-0.1f, 2.0f, 1.0f) == 0.0f && AiShockEnv(0.5f, 0.0f, 1.0f) == 0.0f &&
+                  AiShockEnv(0.0f, 2.0f, 0.8f) > 0.5f, b);
+    }
     // ---- 3. contact
     {
         const float a[3] = { 0.0f, -10.0f, 0.0f }, bb[3] = { 0.0f, -90.0f, 100.0f };  // a leg from the foot up to the hip

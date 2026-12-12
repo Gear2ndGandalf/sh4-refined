@@ -1336,7 +1336,8 @@ static void ShPreviewDraw(void)
     void *dev = DEV;
     int why, mode, w, h, edge = ShEdgeGet(), ok = 1;
     DWORD tf;
-    if (!dev || !FxOnBackBuffer(dev)) return;
+    static int s_off;  // v3.75 C3-06 / G2-N02: a fault turns the page's preview off for the session (was: tried every frame)
+    if (!dev || s_off || !FxOnBackBuffer(dev)) return;
     mode = ShMode(&why);
     if (mode != SHP_SCENE || PvShStillDrew()) {  // v3.59 PV359: the split only over a live paused game (was: also the figure's card)
         if (PvShStillDrew()) {  // v3.59 PV359: a still picture alone, with the text panels
@@ -1368,6 +1369,9 @@ static void ShPreviewDraw(void)
         else w = (int)FxW(), h = (int)FxH(), tf = g_shLastTf ? g_shLastTf : 0x32000000u;  // stage 1's darkness until one is seen
         split = (float)(w / 2);
         if (!offHere && w >= 2 * SH_RT_MIN && h >= 2 * SH_RT_MIN && FxSave(dev, &sv, 3)) {  // v3.58 GX358: + !offHere
+          // v3.75 C3-06 / G2-N02: a fault while our target is set lands here, so the restore and the two releases below run
+          // on every exit (an AddRef'd back buffer / depth surface left would fail the next device Reset)
+          __try {
             if (FAILED(((GetSurf_t)VT(dev, VT_GETRT))(dev, &rt))) rt = NULL;
             if (FAILED(((GetSurf_t)VT(dev, SHV_GETDS))(dev, &ds))) ds = NULL;
             if (rt && (mode == SHP_SCENE ? g_shMaskRt.tex != NULL : ShCardMask(dev, w, h, tf, rt, ds, &sv.vp))) {
@@ -1389,6 +1393,10 @@ static void ShPreviewDraw(void)
                 }
                 ShSplitLine(dev, split, (float)h);
             }
+          } __except (EXCEPTION_EXECUTE_HANDLER) {
+            s_off = 1, ok = 1;  // (logged below, not as "could not draw")
+            LogAnomaly("shadows", "the Shadows page's preview faulted: off for this session (the page keeps working)");
+          }
             FxRestore(dev, &sv);
             ((Viewport_t)VT(dev, FXV_SETVP))(dev, &sv.vp);
             if (rt) ((Release_t)VT(rt, VT_RELEASE))(rt);
@@ -1400,8 +1408,8 @@ static void ShPreviewDraw(void)
         }
         ShPanels(dev);  // the text panels (v3.59 PV359: ShPanels, the same draws)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        static int s_logged;
-        if (!s_logged++) LogAnomaly("shadows", "the Shadows page's preview faulted (logged once)");
+        if (!s_off) LogAnomaly("shadows", "the Shadows page's preview faulted: off for this session (the page keeps working)");
+        s_off = 1;  // v3.75 C3-06 / G2-N02 (was: logged once, tried again every frame)
     }
     BgPop();
 }
@@ -1511,6 +1519,12 @@ static void *ShPauseTex(void *dev, LONG seq, UINT *w, UINT *h)
 }
 
 // ---------------------------------------------------------------- install (Init, before the Options tables)
+// v3.75 C3-08 / E3-03: one line naming every feature the missing composite hooks take with them (the log used to name only Shadow Edge)
+static void ShLostLog(void)
+{
+    Log("shadows: with the composite hooks missing these are lost: Shadow Edge, Shadow Darkness (the real-time shadows and the Tremers' wall "
+        "shadows) and Filter Strength Low / Medium (the filter draws as High)");
+}
 static void ShadowsInstall(void)
 {
     static const Site kDraw = { 0x55FE3C, { 0x6A, 0x04, 0x6A, 0x00, 0x6A, 0x04, 0x50, 0xFF, 0x91, 0x18, 0x01, 0x00, 0x00 }, 13 };
@@ -1546,16 +1560,19 @@ static void ShadowsInstall(void)
     if (!SiteOk(&kDraw) || !SiteOk(&kReset) || !SiteOk(&kRet)) {
         Log("shadows: %s is not stock (another mod?): no Shadow Edge (the game's own shadows; [Shadows] Edge=%s not used)",
             !SiteOk(&kDraw) ? "the composite draw 0055FE3C" : "the device reset 00402E0C", kShEdgeName[v]);
+        ShLostLog();
         return;
     }
     if (!PokeBranch(0x55FE43, 0xE8, (const void *)ShDrawHook, 6)) {
         Log("shadows: 0055FE43 could not be written: no Shadow Edge");
+        ShLostLog();
         return;
     }
     if (!PokeBranch(0x402E0D, 0xE8, (const void *)hkShBeforeReset, 5)) {
         Poke(0x55FE43, kStockDraw, 6);  // all or nothing
         Log("shadows: 00402E0D could not be written: no Shadow Edge (0055FE43 put back%s)",
             memcmp((const void *)0x55FE43, kStockDraw, 6) ? ": FAILED, the draw forwards unchanged" : "");
+        ShLostLog();
         return;
     }
     g_shOn = 1;

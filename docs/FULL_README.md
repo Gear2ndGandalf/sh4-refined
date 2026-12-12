@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.74.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.75.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.74.0 dll except for its time stamps.
+>   v3.75.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1638,6 +1638,89 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## New in v3.75.0 (not yet tested in game)
+
+A round of fixes after a full audit of v3.74.0: the Randomizer keeps your seed over a load and rolls more enemies, a number
+of crashes and hangs are closed, the settings file is read more kindly, data cheats are held to the game's own memory, and
+the words in the README, the ini file and the Options menu match what the game does.
+
+**Enemy Randomizer (a trial: new in this version, each part can be turned off)**
+
+- **Roll Now and a Seed you set win over a loaded save.** Until now loading a save brought back the seed it was saved with.
+  Roll Now, or a Seed you change in the ini while the game runs, now pins the seed: a load keeps it (the save takes it at its
+  next save) until a New Game rolls a fresh one. Hidden key `[Randomizer] SeedPinned` (0 = as v3.74.0).
+- **By World changes when you come back from a load.** A load into a world you have not visited since the game started now
+  begins a visit of its own, so By World draws anew there (it kept the seed's own draw before and looked dead). Every entry
+  into a world is a visit, through the hole and back too. A retry in the same world (Quick Load, Continue) still never draws again.
+- **The Subway's first three Sniffer Dogs and the hanging Hummers and Tremers now roll too.** The dogs roll at every room
+  load and before their cut-scene (one drawn as a Sniffer Dog sleeps until the cut-scene as placed, any other type is made
+  awake). Hummers and Tremers on a wall, tree or ceiling roll as well: one drawn as its own type keeps its spot, a Hummer drawn
+  for a Tremer flies at the spot, any other type stands on the floor under it, or the placement stays as placed when no floor is
+  found. Hidden keys `[Randomizer] EventDogs` and `Hanging` (1 each; 0 = as v3.74.0). Still never changed: story, boss and event
+  monsters, the story ghosts, Walter, Wall Men, Wheelchairs and the Patient.
+
+**Fixes that prevent crashes or hangs**
+
+- A fault while Custom Content starts up now keeps it off for the whole session; before, an Options exit or a pack row could
+  switch it back on and run the faulty code again.
+- Turning Menu Aspect off (`[Window] AspectMenu=0`), or one Options site failing, no longer takes four unrelated features down with it.
+- The Shadows page's preview, when it faults, switches itself off for the session instead of leaking a reference every frame.
+  With the Shadows hooks not installed, the drawn-shadow preview no longer builds a mask it cannot use. Texture Pool 1 under dgVoodoo2
+  and an overlay buffer used past its lock are closed.
+- A controller change no longer freezes Room 302 for a moment: the key `[Input] PadWatchThread` is now really written to a new ini and read.
+- Bloom, Colour Grading and the Otherworld Lens are no longer drawn on the Game Over and results screens.
+
+**Fixes**
+
+- After Shock now has its look under Thermal and Spirit Vision (the stun and the copies), and stale sparks no longer show when it
+  is switched Off then On.
+- Switching the pause menu's Dress / Nurse no longer changes the cut-scene outfit setting; only Outfit changes.
+- A grey Options row buzzes once per press instead of on every frame you hold the button.
+- Frame Rate: a value that is not 30, 60, 120 or 180 (90, 45, a word) now runs at 30 and is logged once (it ran 60 before).
+- Shadow Edge, Shadow Darkness and the Filter Strength rows are named in the log when the shadow hooks are lost.
+- The voice list knows voice 274; Vsync follows dgVoodoo2's own setting: `[DirectX] ForceVerticalSync` (hidden) overrides it.
+
+**Settings file**
+
+- **Tolerant values.** A misspelt or empty value in a switch, number or word key (`EnemyFollow=Onn`, `Regen=`, `FollowKeepDoors=Alwys`)
+  now keeps the current value and is logged once ("ini: [Section] Key=value not understood; keeping ...") instead of switching
+  something off or on by accident. Yes / No / True / False are accepted wherever On / Off is. A `; comment` after a value is
+  ignored (`Key=Off ; my note`), and a number followed by letters reads its digits (`30fps` = 30).
+- **UTF-16 and UTF-8 with BOM.** An `SH4Refined.ini` saved as UTF-16 or UTF-8 with a BOM (Notepad can do this) is converted to
+  plain UTF-8 at the start; the original is kept as `SH4Refined.ini.utf16.bak` (`.utf8bom.bak`). The backup is read back before
+  the file is replaced, an older backup with other contents is kept (the new one is numbered, `.utf16.1.bak`), and when anything
+  fails the file stays as it is and the log says why. Folders with non-English names
+  in `[Textures] Folder` and `PokeDir` work.
+- **`[Input] PadWatchThread`** (hidden, 1) is written into a new ini; 0 reads the controller list on the game thread.
+- **Hidden keys list.** The README's Settings section now ends with a list of every hidden key the game reads that had no line before
+  (section, key, default, one sentence); they have no Options row. New ini files no longer get `[Custom] Enabled` and `[Custom] Cheats`
+  (nothing has read them since v3.74.0; an existing ini keeps them untouched).
+
+**Custom content**
+
+- **Pack rules.** Stepping the Packs row when no pack is on offer no longer writes a value into the ini.
+- **Data cheats are held to the game's own memory.** A `ptr=` chain cheat may now only step through, and end in, the exe's data or the
+  inside of a live block of the game's own heap. Refused from now on, each logged once per cheat with the reason: another heap, a
+  freed block, a heap header, bytes past a block's end, the game's 64 MB arena, a thread's stack, Refined's own memory. Fixed
+  addresses (`at=`) in the exe's data work as before. A pack author can no longer aim a cheat at memory the game does not own.
+  **A limit:** the check walks at most 1024 entries of the game's heap per game tick (all chain cheats together), so a pointer-chain
+  cheat whose block lies deeper in the heap than that does not apply; the log says so once. No shipped pack uses such a chain.
+
+**Words**
+
+- The ini file's help texts, the README and the Options texts name the pages as they are now (Gameplay > Powers, Controls > Camera, Interface > Start-Up ...), not the old
+  "Option 4 / 5 / 6" pages. README defaults agree with the ini file: Movies, Cut-scene View and Menu Sides are FullWidth, Randomizer Items is Same World, Follow Max is 1 to 32 (32), Curse Meter is Off or
+  Companion, Supply Drops is Off / Rare / Normal / Abundant, HUD Width is a hidden key. The README no longer contradicts itself on Your Cheats.
+- Two audit scripts now gate a release: `tools\audit_keys.py --gate` and `tools\audit_rows.py --gate`.
+
+**For modders**
+
+- Findings fixed: B3-03, B3-01, B3-10, E3-08, B3-08, B2-01, B2-02, B2-04..B2-10, F-07 / A3-03 (data-cheat targets), C2-02, E1-01, E1-07, A2-04, A3-01, A1-02, B2-06, C2-01, D1-02, D5-05,
+  D5-07, C3-08, E3-02..E3-04, D4-08, B3-06, A2-08; Randomizer: U-1 (EventDogs), U-2 (SeedPinned), U-4 (Hanging), the By World visit rule.
+- New hidden keys: `[Randomizer] SeedPinned`, `EventDogs`, `Hanging`. `[Input] PadWatchThread` is now in the settings table. Removed from a new
+  ini: `[Custom] Enabled`, `[Custom] Cheats`.
+- `tools\audit_keys.py --gate` also fails on a key read but documented nowhere, a key documented but never read, and a key written but never read.
+
 ## New in v3.74.0
 
 Your Content becomes Custom Content with one active pack, Voice Volume is fixed and drawn as a bar, and the depth of field
@@ -1970,8 +2053,8 @@ stay Original.
 
 | Row | Values | ini |
 |---|---|---|
-| Movies | Original, **Zoom**, Full Width | `[Window] Movies` = `Original`, `Zoom`, `FullWidth` |
-| Your Cheats | **Off**, On | `[Custom] Cheats` 0 / 1 |
+| Movies | Original, Zoom, **Full Width** | `[Window] Movies` = `Original`, `Zoom`, `FullWidth` |
+| Your Cheats (gone in v3.74.0) | - | `[Custom] Cheats` (no longer read) |
 
 ### Weapon Limits
 `[Randomizer] WeaponLimits` (Gameplay > Randomizer > Item Types and Gameplay > Items > Supply Weights: one setting, a row on
@@ -1999,8 +2082,8 @@ both pages after One Weapon Mode). **Safe** (the default) is v3.68: only the wea
 A cheat is a few lines in a `cheats.ini`: **where** in the game's data to write, **what**, and **how** (once or held). Put the file in
 `SH4Refined\custom\cheats\cheats.ini` or in a pack, `SH4Refined\custom\<pack>\cheats\cheats.ini` (the pack order is the custom
 layer's; the loose folder is on top; `cheats` is a reserved folder name, not a pack). A cheat runs when its section has `on=1` (by
-hand, or set by the SH4 Content Manager, a separate app, coming soon), **Gameplay > Your Content > Your Cheats** is On (default Off: a cheat can give an
-advantage, and a bad one can corrupt a save) and **Your Content** is On. Either switch Off removes the cheats at the next game tick
+hand, or set by the SH4 Content Manager, a separate app, coming soon), it is On in **Gameplay > Custom Content > Cheats** (v3.74.0: the Your Cheats and Your Content switches are gone; a cheat can give an
+advantage, and a bad one can corrupt a save). Switching it Off removes the cheats at the next game tick
 (a freeze stops; a value stays where the cheat left it). The files are read at the start and again at every Options exit and at the
 Your Content switch, with no restart; a changed cheat is removed and logged, an unchanged one keeps running silently.
 
@@ -2023,8 +2106,8 @@ A comment after a value needs a space or tab before the `;`.
 `kind=patch` (with `expect=` and `bytes=`) is parsed and refused (code patches are not available yet; v3.70 still refuses them); so is `when=`. Every
 read and write is guarded; three faults stop all cheats for the session. A pointer chain whose pointer is still null (the room is not
 loaded) waits quietly. The chain's end must be inside one of the game's heaps or the exe's data sections, never code, never a thread's
-stack. Known limit: a block inside a heap that the game has freed since is not recognised (like any memory cheat, a stale pointer
-writes there; a chain is read again every tick). A `value` cheat is written once when it starts and again after every New Game, Load
+stack. v3.75.0: a chain's steps and its end may be in the exe's data or inside a live block of the game's own heap only; another heap, a freed block,
+a heap header, bytes past a block's end and the game's 64 MB arena are refused, each logged once per cheat with the reason (a chain is read again every tick). The live-block check walks at most 1024 entries of the game's heap per tick, all chains together: a chain whose block lies deeper than that is not written (logged once). A `value` cheat is written once when it starts and again after every New Game, Load
 Game, Quick Load and Continue (the loaded game replaces the value). A cheat that
 overlaps an earlier one, or repeats a name, is refused; a bad cheat never blocks the others. Limits: 64 KB a file, 64 cheats a file,
 128 in all, a value of 256 bytes at most. The log's `cheats:` lines say what each cheat did and why a refused one was refused, with the
@@ -2066,7 +2149,7 @@ write to the same address (the game's own code after the tick may still change i
 #### Known limits
 - Everything here was built and tested natively only; the game was not run. What only the game shows is listed in `staging/v369/BUILD_NOTES_P1.md` .. `P5.md`.
 - Weapon Limits Off may crash; the Torch is the likeliest cause (its hand and flame models).
-- A cheat that writes the wrong address can corrupt a save: Your Cheats is Off by default.
+- A cheat that writes the wrong address can corrupt a save: no cheat runs unless you set it On (`on=1` in cheats.ini or the active pack's Cheats page).
 
 ## New in v3.68.0
 
@@ -3162,7 +3245,7 @@ post for that frame. Hidden `[Window] WindowViewPan` = Stretch (new default) / F
 
 | Section | Key | Values | Default | What |
 |---|---|---|---|---|
-| [Window] | HudWidth | 4:3, 16:9, Full (also 0 / 1 / 2, 43, 169) | 4:3 | Options > Interface > HUD Width: where the HUD's side pieces sit in shapes wider than 4:3. An unknown word reads as 4:3 (logged). A missing key is added as 4:3. |
+| [Window] | HudWidth | 4:3, 16:9, Full (also 0 / 1 / 2, 43, 169) | 4:3 | Options > Interface > HUD Width: where the HUD's side pieces sit in shapes wider than 4:3. An unknown word reads as 4:3 (logged). The row is gone since v3.63.3: the key is hidden and not added. |
 
 #### Known limits
 
@@ -3192,7 +3275,7 @@ post for that frame. Hidden `[Window] WindowViewPan` = Stretch (new default) / F
 
 | Key | Values | Default |
 |---|---|---|
-| `[Window] MenuSides` | `Black` / `Ambient` (hidden: v3.62's mirrored, darkened edge); `0` / `1` read too | **Black** (was Ambient) |
+| `[Window] MenuSides` | `Black` / `Ambient` (hidden: v3.62's mirrored, darkened edge); `0` / `1` read too | **Black** (was Ambient; v3.70.1: FullWidth) |
 | `[Window] CutsceneSides` | `Black` / `Ambient` (hidden: v3.62's mirrored, blurred, darkened edge); `0` / `1`, `Off` / `On` read too | **Black** (was Ambient) |
 | `[Window] WideSidesV` | hidden marker, written `363` once: before it, `Ambient` in either key (v3.62 wrote it itself) becomes `Black` with a log line; after it, `Ambient` is kept | (written by v3.63) |
 
@@ -3224,7 +3307,7 @@ Unchanged: hidden `[Window] MenuBackdrop` (Sides / Stretch), `[Window] MenuPilla
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
-| `[Window] MenuSides` | `WideArt`, `Black` (also `Ambient`, hidden; `2` / `0` / `1`) | `WideArt` | Options > Display > Wide Sides. v3.62's own `Ambient` moves to `WideArt` once (marker `[Window] WideSidesV=363`). |
+| `[Window] MenuSides` | `WideArt`, `Black` (also `Ambient`, hidden; `2` / `0` / `1`) | `WideArt` (v3.70.1: FullWidth) | Options > Display > Wide Sides. v3.62's own `Ambient` moves to `WideArt` once (marker `[Window] WideSidesV=363`). |
 | `[Window] CutsceneSides` | `Black` (also `Ambient`, hidden) | `Black` | No longer written by the Wide Sides row: cut-scenes stay black. |
 | `[Window] WideArtFolder` (hidden) | a folder, relative to the game folder or a full path | `SH4Refined\widescreen` | Where the Wide Art pack is read from. |
 | `[Window] WideArtClip` (hidden) | `1` / `0` | `1` | The 4:3 clip of the menu while Wide Art shows. |
@@ -3361,7 +3444,7 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Item Icons | Always (ini `Off`), **Auto Hide** (ini `On`) | cfg+0x0A | Option 3 > Hide Icon |
 | Enemy Health | **Off**, Target (ini `Locked Target`), All Near | [Gameplay] EnemyHealthBars | Option 5 > Enemies > Enemy Health Bars |
 | Curse Meter | **Off**, On | [Gameplay] CurseMeter (On = Companion) | Option 5 > Curse Meter |
-| HUD Width | **4:3**, 16:9, Full | [Window] HudWidth | (new in v3.63.0, HW363; with `[Options] StockMoves=0` in Menus after Start-Up) |
+| HUD Width | **4:3**, 16:9, Full | [Window] HudWidth | (new in v3.63.0, HW363; the row is gone since v3.63.3; with `[Options] StockMoves=0` in Menus after Start-Up) |
 | Menu Font | **Stock**, EB Garamond, Cormorant (ini `CormorantGaramond`), Crimson (ini `CrimsonText`), Custom | [Textures] MenuFont | Option 1 > Menu Font |
 | Start-Up | Full, **Skip Logos**, Fast | [Window] Opening | Option 4 > Opening |
 | Subtitles > | opens **Interface > Subtitles** | | Option 3 > Subtitles (+ Enter: Subtitle Style) (v3.64.0: moved down, after Start-Up) |
@@ -3472,7 +3555,7 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Row | Values | ini / save | Was |
 |---|---|---|---|
 | Your Content | Off, **On** | [Custom] Enabled | Gameplay > Your Content (v3.68.0; a hidden key before) |
-| Your Cheats | **Off**, On (grey "Needs Your Content on." while Your Content is Off) | [Custom] Cheats | (new in v3.69.0) |
+| Your Cheats (gone since v3.74.0: the active pack's cheats are On / Off on Custom Content > Cheats) | - | [Custom] Cheats (no longer read) | (new in v3.69.0) |
 | Back | | | |
 
 #### Gameplay > Player
@@ -4634,6 +4717,11 @@ The in-game Options menu wins: every setting it shows is written to this file th
 Monitor when you leave Options with Yes), and "No" writes the old value back. The file is read when the game starts;
 only `[Items]` is read again while the game runs, and only an edit you make to the file yourself changes anything then.
 
+v3.75.0: a value the game does not understand (a misspelt word, an empty value) keeps the current value and is logged once
+(`ini: [Section] Key=value not understood; keeping ...`); Yes / No / True / False read as On / Off. A UTF-16 or UTF-8-with-BOM
+`SH4Refined.ini` (Notepad can save one) is converted to plain UTF-8 at the start; the original stays as
+`SH4Refined.ini.utf16.bak` (`.utf8bom.bak`) and the log says so.
+
 | Key | Default | Meaning |
 |---|---|---|
 | `[Window] Enable` | 1 | Windowed mode. 0 = the game keeps its own window (as GOG's dxcfg.ini sets it up). |
@@ -4664,7 +4752,7 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Gameplay] CopyRecordGuard` | (absent) 1 | v3.58.0, hidden: Extra Enemies' copies and the 64 enemy records. 1 = copies only while the room's exit keeps every real record of this world (an old world's left-over record may go, the game's own first choice); 2 = only while it needs no real record at all (free slots only); 0 = as v3.57 (no test). Any other value: 1. |
 | `[Gameplay] PinnedGhostsStay` | (absent) 1 | v3.59.0, hidden: 1 = a ghost pinned by the Sword in a room the game's ghost rule refuses is made pinned there again (site 0x465123, byte-checked, rollback); 0 = the game's own gate. |
 | `[Gameplay] GhostArmGuard` | (absent) 1 | v3.60.0, hidden: 1 = exe site 0x482A38 (GhostArmUpdate's pinned branch, byte-checked): a pinned ghost's arm hold without an IK handle is let go, never read; 0 = stock. (`PinnedGhostsStay=0` also turns off v3.60's room-load file pass for pinned ghosts and the ledger copies made pinned.) |
-| `[Gameplay] EnemyFollow` | Off | Options: Gameplay > Enemies > Door Chase. v3.29.0 (was Option 5 > Enemies): Off, Monsters, Victims (v3.49.0 as Victims Only; v3.50.0: renamed, `Victims Only` still reads, logged once) or Monsters + Victims follow you through doors. Victims: the victim ghosts (the story ghosts too while `FollowStoryGhosts` is 1, their copies while `FollowCopies` is 1) follow, no monster or monster copy does; the old values read as before. Hidden: `FollowMax` 1-8 (6; v3.34.0, was 1-3 (3)), `FollowCopies` 1 (v3.34.0: copies follow too; 0 = v3.33), `FollowDelay` seconds 0-30 (3), `FollowRange` units 200-3000 (800). |
+| `[Gameplay] EnemyFollow` | Off | Options: Gameplay > Enemies > Door Chase. v3.29.0 (was Option 5 > Enemies): Off, Monsters, Victims (v3.49.0 as Victims Only; v3.50.0: renamed, `Victims Only` still reads, logged once) or Monsters + Victims follow you through doors. Victims: the victim ghosts (the story ghosts too while `FollowStoryGhosts` is 1, their copies while `FollowCopies` is 1) follow, no monster or monster copy does; the old values read as before. Hidden: `FollowMax` 1-32 (32; v3.34.0 raised it from 1-3 (3) to 1-8 (6), later to 32), `FollowCopies` 1 (v3.34.0: copies follow too; 0 = v3.33), `FollowDelay` seconds 0-30 (3), `FollowRange` units 200-3000 (800). |
 | `[Gameplay] EnemyPursuit` | Normal | Options: Gameplay > Enemies > Pursuit. v3.50.0 (was Option 5 > Enemies > Enemy Pursuit): Relentless (v3.49: once spotted, followed through every door), Normal (a monster follows through a door only if it sensed you in the last 10 s; a downed pursuer stays; 2 doors without catching up and it stays) or Forgetful (4 s, 1 door). Ghosts sense you through walls; a downed ghost stays behind. |
 | `[Gameplay] FollowSaveFile` | (absent) 1 | v3.50.0, hidden: 1 = the followers survive a save and its load (side file `save\SH4Refined_follow.dat`, the last 64 saves with followers; hooks 0x4FC1A4 / 0x4FC6ED); 0 = both hooks stay stock (followers are not kept across saves). |
 | `[Gameplay] FollowSenseRange` | (absent) 2500 | v3.60.0, hidden: the door chase's sense range for monsters in units (distance across the floor + `FollowHeightWeight` x the height difference), Normal; x1.6 Relentless, x0.72 Forgetful; 500 .. 20000; 0 = no range (v3.59). Another floor never follows (not ghosts). |
@@ -4685,7 +4773,7 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Gameplay] PinnedCopiesStay` | (absent) 1 | v3.62.0, hidden: 1 = Sword-pinned ghost copies stay pinned (without their original in the room, across a world change, and a save's load through `save\SH4Refined_pins.dat`); 0 = v3.61 (no side file). |
 | `[Gameplay] PursuitInRoom` | (absent) 1 | v3.51.0, hidden: 1 = Enemy Pursuit Normal / Forgetful also acts inside the room (monsters give up after 10 / 4 s unsensed; victims' ghosts when far 2500 / 1200 u for 12 / 3 s or after a 25 / 8 s chase without touching you, Forgetful also 3 s out of their sight; rest 8 / 15 s, then calm until they sense you again within 2000 / 1200 u, v3.52); 0 = v3.50: the door rules only. |
 | `[Gameplay] EnemyHealthBars` | Off | Options: Interface > Enemy Health. v3.29.0 (was Option 5 > Enemies): Off, Locked Target (your target and monsters hurt in the last 4 s) or All Near (also every monster within 1500 units). |
-| `[Gameplay] SupplyDrops` | Off | Options: Gameplay > Items > Supply Drops. v3.29.0 (was Option 5 > Enemies): Off, Normal (about 1 kill in 8) or Generous (about 1 in 4): items left by killed monsters; rare items from the four named ghosts and the stalker Walter. The drop counter is kept in the save. Hidden `SupplyDropsSeed=Fixed` (v3.30.0): v3.29's fixed rolls per kill instead of a new seed each load. |
+| `[Gameplay] SupplyDrops` | Off | Options: Gameplay > Items > Supply Drops. v3.29.0 (was Option 5 > Enemies): Off, Rare, Normal or Abundant (Generous reads as Abundant): items left by killed monsters; rare items from the four named ghosts and the stalker Walter. Drops lying in the world fade after 120 s; a save keeps up to 32 drop records (the game's first, then our newest). Hidden `SupplyDropsSeed=Fixed` (v3.30.0): v3.29's fixed rolls per kill instead of a new seed each load. |
 | `[Gameplay] EnemyRevive` | Off | Options: Gameplay > Enemies > Enemies Return. `Off` / `By Room` / `By World` (v3.56.0; was Off / On: v3.30 - v3.55's `On` reads as `By Room` and is written back once, logged). By Room = a room's killed monsters and copies stand again each time you enter it; By World = they stay dead for the world visit and stand again when you enter the world again. A load is never a room change or a world entry. Hidden: `ReviveEventDogs` 1 (v3.34.0: a story room's released event dogs, e.g. Subway 2:2 after their event, revive awake; 0 = v3.33); `ReturnTremers` 1 (v3.56.0: By World keeps a killed Tremer's body, exe site 0x48ACE5; 0 = the site stays stock and Tremers keep the game's coin flip). |
 | `[Gameplay] FadeIn` | Fade + Portal | Options: Gameplay > Enemies > Reveal Method (v3.58.0; was Fade In). v3.50.0 (was Option 5 > Enemies > Fade In): Off, Fade or Fade + Portal (the screen shows Off / Fade In / Portal; also read: Fade In, Portal, On / 1 = Fade + Portal, 0 = Off; an unknown text is read as Fade + Portal and logged). Fade: a monster or victim seen for the first time in a room visit fades in over `FadeInSeconds`, drawn by the game's see-through enemy draw 0x45C880 (no exe patch). Fade + Portal: a ghost arriving after the room's first 1.5 s also gets a portal behind it (v3.50.0 a blood-red vortex; v3.51.0 it tears free of a tar portal: the game's own wall portal look, drips and strands; held 2.5 s, no grab meanwhile). Read again while the game runs. Hidden: `FadeInSeconds` 0.8 (0.2 to 3). |
 | `[Gameplay] FadeInPortalDraw` | (absent) Auto | v3.51.0, hidden: Auto = the game's own wall-portal draw when its textures are loaded, else Refined's own tar portal; Refined = always Refined's own; Vortex = v3.50's blood-red vortex and no hold (also read: Game / 1, Own / 2, 0 / Blood). An unknown text reads as Auto (logged). |
@@ -4724,15 +4812,15 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Gameplay] LifeSteal` | Off | Options: Gameplay > Combat > Life Steal. v3.29.0 (was Option 5 > Player): Off, 5 or 10 (% of your damage to monsters, at most 10 % of max health a hit; not ghosts, Walter or the Wall boss). |
 | `[Gameplay] Regen` | Off | Options: Gameplay > Player > Regeneration. v3.47.0 (was Option 5 > Player > Regeneration): Off, x1, x1.25 or x2 (15 / 18.75 / 30 % of max health a minute after RegenDelay s unhurt, up to full; On reads as x1, anything else as Off). Henry, and Playable Eileen while her own regeneration is off; grey Off while hers is on. The first start of v3.47 copies Playable Eileen's `[Defense] Regen` / `RegenRate` (a standard rate; else Off). Applies at once, also when edited while the game runs. |
 | `[Gameplay] RegenDelay` | 30 | v3.47.0, no Options row: seconds without healing after any damage, 10 to 120. The first start of v3.47 copies Playable Eileen's `[Defense] RegenDelay`. |
-| `[Gameplay] CurseMeter` | Off (Companion for a new install, v3.66.0; an ini that lacks the key keeps Off) | Options: Interface > Curse Meter. v3.29.0 (was Option 5 > Player): Off, On (Playable Eileen's own curse when it is loaded, else companion Eileen's) or Companion (always companion Eileen's). |
-| `[Randomizer] Items` | Random | Options: Gameplay > Randomizer > Items. v3.48.0 (was Option 5 > Randomizer > Items): Off, Shuffle or Random (or 0, 1, 2): the item and weapon pickups' mode. Read again while the game runs (an edit applies at the next door); an unknown value is read as the default and logged. |
+| `[Gameplay] CurseMeter` | Off (Companion for a new install, v3.66.0; an ini that lacks the key keeps Off) | Options: Interface > Curse Meter. v3.29.0 (was Option 5 > Player): Off or Companion (companion Eileen's curse ring). Older values: On and Player read as Off, Both as Companion (since v3.42; Playable Eileen's own ring is drawn by her own pause menu). |
+| `[Randomizer] Items` | Same World | Options: Gameplay > Randomizer > Items. v3.48.0 (was Option 5 > Randomizer > Items); v3.65.0: Off, Same World or All Worlds (or 0, 1, 2; v3.64's Shuffle reads as Same World, Random as All Worlds): the item and weapon pickups' mode. Read again while the game runs (an edit applies at the next door); an unknown value is read as the default and logged. |
 | `[Randomizer] Specials` | (retired) | v3.65.0: gone. Holy Candles, Saint Medallions and Swords of Obedience are Item Types weights; the key (and v3.55's `KeepSpecials`) is read once, logged and removed. Key items never move. |
 | `[Randomizer] IncludeRoom` | On | Options: Gameplay > Randomizer > Include Room (v3.65.0; was Room 302 Items, `[Randomizer] Room302` Off / Shuffle / Random, read once: Off / Out / No / 0 -> Off, the others -> On, the old key removed): Off / On (or 0 / 1, No / Yes): On = Room 302's own pickups are drawn with the Items mode; grey and acting Off while Items is Off. In All Weapons games Room 302's refill pickups stay as the game has them. |
-| `[Randomizer] Enemies` | Same World | Options: Gameplay > Randomizer > Enemies. v3.56.0 (was `[Randomizer] Monsters`, read once, written as Enemies and the old key removed, one log line; its This Room and This World read as Same World): Off, Same World, All Worlds (or 0, 2, 3; World, All): each monster of a room's script rolls its own type among the monster types and victims' ghosts of this world (or this room's loaded ones), or of every world (their files loaded at the room load). The game's own records of stock monsters (a save's) roll too. Read again while the game runs; an unknown value is read as the default and logged; Seed and the Reroll row are shared with the items. Hidden `MonsterSaveFilter` 1, `MonsterRollAgain` 1 (unchanged). |
+| `[Randomizer] Enemies` | Same World | Options: Gameplay > Randomizer > Enemies. v3.56.0 (was `[Randomizer] Monsters`, read once, written as Enemies and the old key removed, one log line; its This Room and This World read as Same World): Off, Same World, All Worlds (or 0, 2, 3; World, All): each monster of a room's script rolls its own type among the monster types and victims' ghosts of this world (or this room's loaded ones), or of every world (their files loaded at the room load). The game's own records of stock monsters (a save's) roll too. Read again while the game runs; an unknown value is read as the default and logged; Seed and the Reroll row are shared with the items. Hidden `MonsterSaveFilter` 1, `MonsterRollAgain` 1 (unchanged). v3.75.0: the Subway's first three Sniffer Dogs (room 2:2, the cut-scene dogs) roll at every room load and before their cut-scene (drawn as a Sniffer Dog one sleeps until the cut-scene as placed, any other type is made awake; hidden `EventDogs` 1, 0 = v3.74.0: only once story flag 130 is set), and Hummers and Tremers on a wall, tree or ceiling roll too (hidden `Hanging` 1, 0 = they stay as placed): one drawn as its own type keeps its spot, a Hummer drawn for a Tremer flies at the spot, any other type stands on the floor under it, or the placement stays when no floor is found. Both are read at the start. Still never changed: story, boss and event monsters, the story ghosts, Walter, Wall Men, Wheelchairs, mm and the Patient. |
 | `[Randomizer] EileenOutfit` | Random | Options: Gameplay > Randomizer > Eileen Outfit. v3.49.0, v3.50.0 (was Option 5 > Randomizer > Eileen Outfit): Off / Random (or 0 / 1); Random: companion Eileen wears Dress or Nurse (every outfit, no unlock), a new draw at every room load of her world with Reroll By Room (one per world visit with By World; v3.56.0); the final fight keeps its outfit; an Extra Menu choice holds until the next world visit; Off puts `[EileenOutfit] Outfit` back. With Playable Eileen only the companion changes. |
 | `[Randomizer] SpawnSite` | On | Options: Gameplay > Randomizer > Spawn Site. v3.56.0 (was `[Randomizer] Ghosts` Off / Spots, read once, written as SpawnSite, Spots = On, the old key removed): Off / On (or 0 / 1, Spots): every monster and victim ghost of a room starts at a random site of the room (monsters on floor you can walk to, 800 from where you come in, 400 from a door; ghosts anywhere in the room's box, 600 from you and from another ghost); their records in the room move with them, a downed or pinned one stays. |
-| `[Randomizer] Reroll` | By Room | Options: Gameplay > Randomizer > Reroll. v3.56.0 (was `PerVisit`: On -> By Room, Off -> By World, read once); v3.65.0: Off, By World, By Room. Off = one draw per seed, with your weights exactly; By World / By Room = new weights around yours (0 % stays 0 %) and a new draw each world visit / each room entry (items, Enemies' types, Spawn Site's sites). A Quick Load or a loaded save is never a visit: it never rerolls. |
-| `[Randomizer] Seed` | 0 | v3.48.0: the seed every choice comes from (1 .. 4294967295): the same seed gives the same items; 0 or missing: a new one is rolled at the next start and written. Shown in small type under the Randomizer page's description. v3.65.0: Options > Gameplay > Randomizer > Roll Now writes a new one; every New Game rolls a fresh one at its first room load (never a load; hidden `NewGameSeed=0` keeps the file's seed and turns the per-save seeds off); each save keeps its seed in `save\SH4Refined_seeds.dat` (the last 256 saves, also per save slot and bank or Quick Save slot) and loading that save (Load, Continue, Quick Load) puts it back and writes it here (a save without an entry keeps the seed in force; hidden `SaveSeed=0` = neither; hidden `NewGameSeed=0` also turns the per-save seeds off). |
+| `[Randomizer] Reroll` | By Room | Options: Gameplay > Randomizer > Reroll. v3.56.0 (was `PerVisit`: On -> By Room, Off -> By World, read once); v3.65.0: Off, By World, By Room. Off = one draw per seed, with your weights exactly; By World / By Room = new weights around yours (0 % stays 0 %) and a new draw each world visit / each room entry (items, Enemies' types, Spawn Site's sites). v3.75.0: every entry into a world is a visit (through the hole and back too), and a load into a world not visited since the game started begins a visit of its own, so By World draws anew there; a retry (Quick Load, Continue, a load in the world you are in) never draws again. |
+| `[Randomizer] Seed` | 0 | v3.48.0: the seed every choice comes from (1 .. 4294967295): the same seed gives the same items; 0 or missing: a new one is rolled at the next start and written. Shown in small type under the Randomizer page's description. v3.65.0: Options > Gameplay > Randomizer > Roll Now writes a new one; every New Game rolls a fresh one at its first room load (never a load; hidden `NewGameSeed=0` keeps the file's seed and turns the per-save seeds off); each save keeps its seed in `save\SH4Refined_seeds.dat` (the last 256 saves, also per save slot and bank or Quick Save slot) and loading that save (Load, Continue, Quick Load) puts it back and writes it here (a save without an entry keeps the seed in force; hidden `SaveSeed=0` = neither; hidden `NewGameSeed=0` also turns the per-save seeds off). v3.75.0: Roll Now, or a Seed you change in the ini while the game runs, pins the seed: a load then keeps the seed in force instead of the save's (the loaded save takes it at its next save) until a New Game rolls a fresh one; hidden `SeedPinned` (0; Refined writes it: 1 = pinned, 0 = a load brings back the save's seed as in v3.74.0). A Seed edited while the game is closed does not pin; write `SeedPinned=1` in the same edit. |
 | `[Randomizer] OneWeaponWeapons` | Off | Options: Gameplay > Randomizer > Item Types > One Weapon Mode and Gameplay > Items > Supply Weights > One Weapon Mode (one key, two rows; v3.65.0): Off / On (or 0 / 1, No / Yes). Only a One Weapon game reads it: Off = no weapon is drawn or dropped and weapon spots keep the game's weapon; On = weapons are drawn and dropped as in other games. The Subway's one-choice weapon row is never drawn in One Weapon and All Weapons games. |
 | `[RandomizerItems]` Drink .. Torch | (the shipped shares) | Options: Gameplay > Randomizer > Item Types > (5 groups). v3.65.0: 34 keys, one per item and weapon (Drink, Ampoule, Kit, PistolAmmo, RevolverAmmo, SilverAmmo, Candle, Medallion, Sword, SteelPipe, Knife, Bat, WineBottle, Spade, Axe, Pickaxe, Chainsaw, Driver, Wood3, Iron3 .. Iron9, PitchingWedge, SandWedge, Putter, Pistol, Revolver, StunGun, BugSpray, Torch), the share in percent (two decimals; any non-negative numbers read as ratios; all 0 = the defaults). Written once an edit settles (half a second) and when Options closes; Roll Weights writes new ones. Shipped: v3.64's Random mix (Drink, Pistol and Revolver Bullets 21.2 % each, Kit 13.1 %, Candle 6.5 %, Ampoule / Silver Bullets / Medallion / Sword 3.1 %, each placeable weapon 0.2 %). |
 | `[RandomizerEnemies]` Hummer .. Walter | (the shipped shares) | Options: Gameplay > Randomizer > Enemy Types > Monsters / Victims / Story Ghosts. v3.65.0: 21 keys (Hummer, SnifferDog, SnifferDog2, TwinVictim, TwinVictim2, GumHead, GumHead2, Tremer, Wheelchair, Whitestool, Victim01, 04, 10, 12, 13, 14, Cynthia, Jasper, Andrew, Richard, Walter), as above. Shipped: each monster about 6.5 %, the Wheelchair 1.2 % (grey and 0 % until the hidden `WheelchairSubway=1`), each victim 6.0 %, each story ghost and Walter 0.8 %. The six risky types only where the game allows them (story flags, their worlds, never where the story shows the real one, one of a kind in a room). |
@@ -4744,7 +4832,7 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Items] ShineMemos` / `ShineRange` / `ShineThroughWalls` | 1 / 3000 / 0 | v3.3: memos shine too; how far (game units, 500-20000); 1 = also through walls. |
 | `[Items] ShineBodies` / `ShineDepthTest` / `ShineEvery` / `ShineFor` | 1 / 0 / 7 / 2 | v3.3.3: characters in front hide the shine (v3.3.5: companions too); v3.3.2's depth-buffer test (experimental, it hid everything); seconds between an item's flashes; how long a flash lasts. |
 | `[Textures] Pool` | 0 | v3.4.0: where `[Textures] Pack` replacements are kept. 0 = MANAGED, as before (Direct3D 9 keeps a system-memory copy of each one inside the game's 2 GB address space). 1 = DEFAULT: video memory only, uploaded through a temporary staging texture; after a device reset (resolution / display mode / aspect change, a lost device) each one is filled again from its .dds. Anything that fails falls back to MANAGED. Read at game start. |
-| `FrameRate` | 30 | Options: Display > Frame Rate. The gameplay rate, 30 or 60 (v3.31.0: 120 / 180 only with the hidden `[Window] HighFrameRates=1`; a saved 120 / 180 then runs as 60) (was Option 4 > Frame Rate, applied when gameplay resumes). v2.1 FrameMode 1: the DISPLAY rate (in-between pictures, capped at the monitor refresh); the logic stays 30. FrameMode 0: the v2.0 logic-rate engine (front end, menus and v2.1 cutscenes at 30; 168 per-tick constants, animations, fades, springs and the entity gate follow the rate). |
+| `FrameRate` | 30 | Options: Display > Frame Rate. The gameplay rate, 30 or 60 (v3.31.0: 120 / 180 only with the hidden `[Window] HighFrameRates=1`; a saved 120 / 180 then runs as 60; v3.75.0: any other value, 90 or 45 or a word, runs at 30 and is logged once) (was Option 4 > Frame Rate, applied when gameplay resumes). v2.1 FrameMode 1: the DISPLAY rate (in-between pictures, capped at the monitor refresh); the logic stays 30. FrameMode 0: the v2.0 logic-rate engine (front end, menus and v2.1 cutscenes at 30; 168 per-tick constants, animations, fades, springs and the entity gate follow the rate). |
 | `FrameMode` | 0 | v3.0 default 0 = true frame rate (the logic runs at FrameRate; tables + hooks of research `framerate/v5/`). 1 = v2.1 frame interpolation (`interp.c`, research `framerate/v3/interpolation.md`): the game runs at its own 30, each frame's D3D8 calls are recorded and replayed with blended vertex-shader constants. |
 | `InterpAutoLower` | 1 | v2.1, FrameMode 1: lower the display rate when the game's own ticks stretch (retried after 1-8 min). 0 = never. |
 | `InterpCullMargin` / `InterpPacing` / `InterpMatrixRule` / `InterpDiag` | 25 / 1 / 1 / 0 | v2.2, not written to the default ini: view-culling margin in percent (0 = off); 0 = the v2.1 spacing rule; 0 = the v2.1 per-row jump rule; 1 = pacing file + frame dumps, 2 = frame dumps on Ctrl+F12 (`interp_diag.inc`). |
@@ -4755,15 +4843,15 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Window] CutsceneRate` | (absent) 1 | v3.59.0, hidden, FrameMode 0: 1 = story cut-scenes at the gameplay rate (the game's blend of the 30 Hz stream, cuts snapped at 0x5609FB, the stream clock on real time at 0x560A6E); 0 = at 30, as v2.1 - v3.58. FrameMode 1 is unchanged (`SmoothCutscenes` decides). |
 | `[Window] ViewRate` | (absent) 1 | v3.59.0, hidden, FrameMode 0: 1 = Room 302's window, peephole, door-scope and hole views at the gameplay rate (the window view's 48 constants and 6 caves); 0 = at 30. |
 | `[Window] CutsceneCutSnap` / `CutsceneClock` | (absent) 1 / 1 | v3.59.0, hidden diagnostics: 0 turns the camera-cut snap / the real-time stream clock off, and the scenes that need it stay at 30. |
-| `[Window] CutsceneView` | Vanilla | Options: Display > Wide Screen > Cut-scene View (v3.61.0; v3.62.0 screen words No Bars / Black Bars). Vanilla (No Bars, was Vanilla Frame) = at a shape wider than 4:3 a real-time cut-scene shows the picture vanilla shows between its black bars (the 4:3 width, 329 of 448 rows), as large as the screen allows, no bars (the sides at 21:9 / 32:9 by Wide Sides); Wide (Black Bars, was Wide + Bars) = v3.60 (wider than 4:3, the game's bars). Also 1 / 0; the screen words (both sets) read too. |
-| `[Window] Movies` | Zoom | Options: Display > Wide Screen > Movies (v3.69.0): Original (also Pillarbox, 4:3, 0) = the 4:3 frame in the middle; Zoom (1) = the movie files' baked bars leave the screen; FullWidth (also Full Width, Fill, 2) = the screen's width, top and bottom cut. The title movie stays 4:3. |
+| `[Window] CutsceneView` | FullWidth | Options: Display > Wide Screen > Cut-scene View (v3.61.0; v3.62.0 screen words No Bars / Black Bars). Vanilla (No Bars, was Vanilla Frame) = at a shape wider than 4:3 a real-time cut-scene shows the picture vanilla shows between its black bars (the 4:3 width, 329 of 448 rows), as large as the screen allows, no bars (the sides at 21:9 / 32:9 by Wide Sides); Wide (Black Bars, was Wide + Bars) = v3.60 (wider than 4:3, the game's bars). Also 1 / 0; the screen words (both sets) read too. |
+| `[Window] Movies` | FullWidth | Options: Display > Wide Screen > Movies (v3.69.0): Original (also Pillarbox, 4:3, 0) = the 4:3 frame in the middle; Zoom (1) = the movie files' baked bars leave the screen; FullWidth (also Full Width, Fill, 2) = the screen's width, top and bottom cut. The title movie stays 4:3. |
 | `[Window] CutsceneSides` | Black | The cut-scene sides (v3.62.0; v3.63.0 default Black, no longer written by the Wide Sides row): Black = plain black beside a real-time cut-scene narrower than the screen; Ambient (hidden) = v3.62's mirrored, blurred and darkened edge. Also 1 / 0, On / Off. v3.62's own Ambient moves to Black once (WideSidesV). |
-| `[Window] MenuSides` | WideArt | Options: Display > Wide Screen > Menu Sides (v3.62.0 as Wide Sides; v3.64.0 Menu Sides; v3.63.0 WA363): WideArt = each full-screen picture's own wider art from the Wide Art pack (`SH4Refined\widescreen\`), black where a picture has none; Black = plain black sides; Ambient (hidden) = v3.62's mirrored, darkened edge. Also 2 / 0 / 1. Needs MenuPillars=1. v3.62's own Ambient moves to WideArt once (WideSidesV). |
-| `[Window] HudWidth` | 4:3 | Options: Interface > HUD Width (v3.63.0, HW363): where the health gauge and charge, Room 302's eye and the curse rings sit in wide shapes: 4:3 (the 4:3 middle, as before), 16:9 (the edges of a centred 16:9 box) or Full (the screen's edges). The item belt, text and subtitles stay centred. Also 0 / 1 / 2, 43, 169. Needs Menus43. |
+| `[Window] MenuSides` | FullWidth | Options: Display > Wide Screen > Menu Sides (v3.62.0 as Wide Sides; v3.64.0 Menu Sides; v3.63.0 WA363): FullWidth (the default of a new ini; v3.70.1) = the title / Options / Button Config backdrop enlarged to the full width, top and bottom cut, every other picture as WideArt; WideArt = each full-screen picture's own wider art from the Wide Art pack (`SH4Refined\widescreen\`), black where a picture has none; Black = plain black sides; Ambient (hidden) = v3.62's mirrored, darkened edge. Also 2 / 0 / 1. Needs MenuPillars=1. v3.62's own Ambient moves to WideArt once (WideSidesV). |
+| `[Window] HudWidth` | 4:3 | Hidden since v3.63.3 (the Options row Interface > HUD Width is gone; the key is not added to a new ini) (v3.63.0, HW363): where the health gauge and charge, Room 302's eye and the curse rings sit in wide shapes: 4:3 (the 4:3 middle, as before), 16:9 (the edges of a centred 16:9 box) or Full (the screen's edges). The item belt, text and subtitles stay centred. Also 0 / 1 / 2, 43, 169. Needs Menus43. |
 | `[Window] WideSidesV` | (written) 363 | v3.63.0, hidden marker: written once by v3.63; before it, Ambient in MenuSides / CutsceneSides (v3.62's own default) moves to WideArt / Black with a log line; after it, Ambient is kept. |
 | `[Window] WideArtFolder` | (absent) SH4Refined\widescreen | v3.63.0, hidden (WA363): the Wide Art pack's folder, relative to the game folder or a full path. |
 | `[Custom] Enabled` | 1 | Options: Gameplay > Your Content (v3.68.0): 1 = your own content in `SH4Refined\custom\` wins over SH4 Refined's files and the game's; 0 = none of it is read. The row switches at once (every custom lookup off, the folder read again at the next frame; textures already made stay until the game loads them again); an edit of the file is read again at every Options exit. See "Adding your own content". |
-| `[Custom] Cheats` | 0 | Options: Gameplay > Your Content > Your Cheats (v3.69.0): 1 = the cheats marked `on=1` in `custom\cheats\cheats.ini` (and packs' `cheats\` folders) run; needs Your Content On. See "Your own data cheats". |
+| `[Custom] Cheats` | (retired) | v3.74.0: no longer read; the Your Cheats row is gone (a cheat runs when it is On in the active pack's Cheats page). A new ini no longer gets the key; an existing one keeps it untouched. See "Your own data cheats". |
 | `[Custom] Dump` / `MaxMB` / `StockSidesUnder` / `Folder` | (absent) 0 / 256 / 1 / SH4Refined\custom | v3.68.0, hidden: the dump to `SH4Refined\custom_dump\`; the custom textures' MB alive at once (16 .. 1024); SH4 Refined's wide sides under a picture replaced through `textures\` (0 = black); another folder. See "Adding your own content". |
 | `[Window] FramePacing` | Off | Options: Display > Frame Pacing (v3.70.0): 0 / Off = the game's own timing; 1 / Even (also On) = each picture is held so it stays on screen the same number of refreshes. Works only in play above 30 fps with true frames; anything else is read as Off (the log says so). Hidden fine-tuning: `PacingPhaseMs` (3.0), `PacingNudgeUs` (50), `PacingMarginUs` (250), `PacingLock` (1). |
 | `[Randomizer] StoryGhosts` | 0 | Options: Enemy Types > Story Ghosts > Ghosts Appear (v3.70.0): 0 / Story = Cynthia, Jasper and Richard only after their story death; 1 / Any Time = also before it. Andrew never. Read at the start, by the ini poll and by the row; applies at the next room load. |
@@ -4905,6 +4993,37 @@ only `[Items]` is read again while the game runs, and only an edit you make to t
 | `[Input] OmniLook` | Room302 | v3.49.0, no Options row: the right stick's look while Omni-Directional Movement is On: `Room302` (Room 302's first-person view turns with the stick's push, any angle), `All` (every stage), `Off` (the game's 8-way look); also 0 / 1 / 2. Needs the look on the right stick (or the sticks swapped). Applies at once (also edited while the game runs). |
 | `[Input] OmniLatch` | (absent) 1 | v3.59.0, hidden: 1 = with Omni-Directional Movement On or the Shoulder camera's view, the game's control-direction latch (0x502040, call 0x502794) lets go at 15 degrees of stick (or a push from centre, or a let-go), and under the Shoulder camera the stock rig's look rate no longer latches; 0 (also Off / Stock) = the game's own latch (its episodes still logged at level 2). Read again while the game runs. |
 | `[Graphics] TextureLockGuard` | (absent) 1 | v3.60.0, hidden: 1 = the three bank texture loaders' lock calls (0x42AB31 / 0x42AC84 / 0x42AD51) and their unlocks (0x42AB4E / 0x42ACA1 / 0x42AD6E, byte-checked, all or nothing): a failed lock (a lost display device: a monitor unplugged) gets a scratch block instead of a write through a garbage pointer; 0 = stock. |
+| `[Camera] Distance` / `Side` / `Height` / `TiltDown` | 800 / 0 / 330 / 17 | The shoulder camera (Options > Controls > Camera; the pause menu's Extra Menu > Camera sets them): how far behind (0 - 2000), the sideways offset (-500 - 500), the height (0 - 600) and the start tilt in degrees. |
+| `[Camera] FixedCameras` | 0 | 1 = the game's fixed room camera zones take the view; 0 keeps the shoulder camera. |
+| `[Camera] TurnSpeed` / `TiltSpeed` | 0.1 / 0.1 | How fast the camera keys or the right stick turn / tilt the view (0 - 1). |
+| `[Camera] InvertX` / `InvertY` | 0 / 0 | 1 = turns / tilts the other way. |
+| `[Camera] WallZoom` / `WallMargin` | 1 / 50 | 1 = the camera moves in instead of going through walls; the distance it keeps from walls (0 - 200). |
+| `[Camera] Smoothing` / `ZoomIn` / `ZoomOut` / `StairSmoothing` / `CeilingLimit` / `Follow` / `Fov` | 0.2 / 0.25 / 0.06 / 0.25 / 450 / 0 / 63 | How fast the view follows a turn (0.01 - 1); how fast it moves in / back out near a wall (0 - 1); the stair height smoothing (0 off, 0.15 heavy, 0.4 light); the highest camera point near walls (0 = no limit); 1 = the view turns with the player; the field of view (20 - 120; any other value except 0 reads as 63; 0 = the game's). |
+| `[Gameplay] StackableItems` | Off | Options: Gameplay > Items > Item Stacks: the same items stack on the toolbelt, up to 99 an entry. Needs the stack guards (hidden `StackGuards`). |
+
+### Hidden keys (no Options row; most are not written to a new ini)
+
+Every key the game reads that is named nowhere else in this file. Edit them by hand; the defaults apply when a key is missing.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `[ScreenEffects] DofLog` | 0 | 1 = the depth of field logs up to 120 lines of detail. |
+| `[ScreenEffects] DofPreview` | 1 | 0 = the Depth of Field page shows no preview. |
+| `[ScreenEffects] PostEffects` | 1 | 0 = no Bloom, Colour Grading or Otherworld Lens rows and no draws. |
+| `[ScreenEffects] LensAlways` / `LensOtherworld` | 0 / 0 | Tests: 1 = the Otherworld Lens everywhere / also faintly in every Otherworld stage. |
+| `[ScreenEffects] PanelShade` | 30 | The shade behind the Screen Effects text in percent (0 = none, at most 80). |
+| `[Gameplay] GhostDrops` / `AnyKills` / `DropAge` | 1 / 1 / 1 | Supply Drops: 0 = ghosts never roll a drop / only your own kills roll / drops never fade. |
+| `[Gameplay] EchoAura` / `EchoMorphKeep` | 1 / 1 | Echo Doubles: 0 = no flame, eyes, smoke and ground-shadow sprites / a redraw does not keep the game's face morph. |
+| `[Gameplay] FollowKeepDoors` | Always | Enemies Follow: how many doors a pursuer keeps following (Always or 0 - 32). |
+| `[Gameplay] FollowRangeVictims` | 1500 | Read and logged, no effect since v3.38 (every ghost in the room follows). |
+| `[Gameplay] LateCopies` | 1 | 1 = victims that come in later get copies beside them. |
+| `[Gameplay] StackGuards` | 1 | 0 = the three stack guards stay out and Stackable Items is unavailable. |
+| `[Gameplay] GhostTeleportSound` | 1 | 0 = the Ghost Teleport warp is silent. |
+| `[Items] SparkleMemos` / `SparkleThroughWalls` | - | Old names (v3.3): read once, taken over by `ShineMemos` / `ShineThroughWalls` and removed. |
+| `[Randomizer] SeedPinned` | 0 | 1 = a load keeps the seed in force instead of the save's seed. Refined writes it (Roll Now, a Seed changed while the game runs: 1; a New Game's fresh seed: 0). |
+| `[Randomizer] EventDogs` / `Hanging` | 1 / 1 | 0 = v3.74.0: the Subway's first Sniffer Dogs roll only after their cut-scene / hanging Hummers and Tremers do not roll. Read at the start. |
+
+`[Input] PadWatchThread` (1; 0 = the controller list is read on the game thread) is in the table above.
 
 `SH4Refined\SH4Refined.log` (previous run: `SH4Refined\SH4Refined.prev.log`; older sessions in `SH4Refined\logs\`) says what was applied.
 

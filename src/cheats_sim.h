@@ -18,6 +18,7 @@
 //                        final address) must land in committed writable memory that is MEM_PRIVATE or the exe's own writable
 //                        sections: never another module's image, never mapped memory, never a thread's stack, never Refined's own
 //                        dll (CheTargetOk, the run time's CheMemWritable in cheats.inc); a step that fails waits (logged once).
+//                        v3.75 F-07: MEM_PRIVATE means a LIVE block of the game's own CRT heap only (no freed block, no other heap).
 //   value=15             decimal or 0x hex (floats: 1.5); must fit the type
 //   on=1                 0 / 1, default 0: the cheat runs only with on=1 (and Your Cheats On, Your Content On)
 //   when=...             reserved (pack menus, v3.70): a cheat that has it is refused in v3.69
@@ -489,10 +490,21 @@ static int CheHeapDue(unsigned now, unsigned last, int useless)
     const unsigned wait = 1000u << (useless < 0 ? 0 : useless > 3 ? 3 : useless);
     return !last || now - last >= wait;
 }
+// v3.75 SH4-375-101: the live-block check (cheats.inc CheLiveBlock) walks the game's heap from its start under the heap's lock; a stale pointer used
+// to walk all of it on every tick. Now a tick walks at most CHE_WALK_TICK entries over all chain cheats together (test\cheats_scan_test measures
+// the worst of three full walks of a 32 000-entry heap with the low-fragmentation front end: about 70 ns an entry, so at most about 0.07 ms a tick);
+// a target not confirmed within its share waits (no write) for that tick.
+#define CHE_WALK_TICK 1024u
+// the entries the next chain cheat may walk this tick: an equal share of what is left among the chain cheats still to run (left, this one
+// included); what one leaves unused passes on, so a stale pointer early in the list cannot starve the cheats after it
+static unsigned CheWalkShare(unsigned budget, unsigned walked, int left)
+{
+    return walked >= budget ? 0 : left < 1 ? budget - walked : (budget - walked) / (unsigned)left;
+}
 // v3.69 fix 2 (CHE-004): MEM_PRIVATE is allowed only inside a committed range of one of the process's heaps (heap[]: the regions and the large busy
 // blocks HeapWalk lists, cheats.inc CheHeapRefresh): so no thread stack, no VirtualAlloc'd buffer (a driver's, the game's own pools outside a heap)
-// is ever written. The liveness of a block inside the heap is NOT checked (a known limit, as with any memory cheat: a stale pointer into the heap
-// writes there; a chain is resolved again every tick).
+// is ever written. v3.75 F-07: the run time passes heap[] = the one live block of the game's CRT heap that holds [va, va + len) (cheats.inc
+// CheLiveBlock), so a freed block, another heap or a heap header never reaches here as allowed; CHE_HEAP_MAX / BIG and CheHeapDue are unused since.
 static int CheTargetOk(int memType, unsigned va, unsigned len, const CheRange *exe, int nExe, const CheRange *deny, int nDeny, const CheRange *heap, int nHeap)
 {
     const unsigned end = va + len;

@@ -733,9 +733,10 @@ static void TestVoice(void)
     }
     for (i = -3, n = 0; i < SND_PACK_ENTRIES + 3; ++i) n += SndIsVoiceEntry(i);
     CHECK(n == SND_VOICE_ENTRIES_N, "SndIsVoiceEntry counts %d, the list has %d", n, SND_VOICE_ENTRIES_N);
-    CHECK(SndIsVoiceEntry(228) == 0 && SndIsVoiceEntry(274) == 0 && SndIsVoiceEntry(105) == 0 && SndIsVoiceEntry(-1) == 0 &&
+    CHECK(SndIsVoiceEntry(228) == 0 && SndIsVoiceEntry(105) == 0 && SndIsVoiceEntry(-1) == 0 &&
           SndIsVoiceEntry(355) == 0 && SndIsVoiceEntry(65535) == 0, "a non-voice entry counted");
     CHECK(SndIsVoiceEntry(0) && SndIsVoiceEntry(331) && SndIsVoiceEntry(332) && SndIsVoiceEntry(257) && SndIsVoiceEntry(86), "known voices missing");
+    CHECK(SndIsVoiceEntry(274), "v3.75 D4-08: entry 274 (Playable Eileen's 0x9CC3 voice in her pack) is not a voice");
     // the reverse lookup over a synthetic pack table
     MakeTable(e, SND_PACK_ENTRIES, 0x10AC);
     MakeTable(mus, 6, 0x50000000u);  // seq*.pac offsets: far from sound.pac's

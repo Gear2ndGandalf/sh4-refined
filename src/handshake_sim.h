@@ -48,6 +48,15 @@ static int HsHeartbeatDue(unsigned now, unsigned last, int written)
     return !written || (unsigned)(now - last) >= HS_HEARTBEAT_MS;
 }
 
+// v3.75 B3-04: may HsRemove (DllMain detach) still wait for a write in progress (g_hsWriting)? Never at process exit (the
+// other threads are gone: a flag still set belongs to a writer that died mid-write and is never cleared); at an unload
+// (FreeLibrary) at most HS_REMOVE_WAIT_MS (waited = GetTickCount difference, wrap-safe), then the file is removed anyway.
+#define HS_REMOVE_WAIT_MS 2000u
+static int HsRemoveMayWait(int processExit, unsigned waited)
+{
+    return !processExit && waited < HS_REMOVE_WAIT_MS;
+}
+
 // The reader's rule: the game runs when the pid lives and the heartbeat is at most HS_STALE_S old.
 static int HsGameRunning(long long heartbeat, long long now, int pidAlive)
 {

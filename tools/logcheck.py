@@ -827,9 +827,9 @@ RZ_SEEDLINE = re.compile(r"^randomizer: the seed (\d+) is drawn under the page's
 WV_WORLD = re.compile(r'^visits: world visit ([0-9A-F]{8}) begins: stage (\d+) entered \(room (\d+); world entry (\d+) of this '
                       r'session(, after a New Game / title load)?\)$')
 WV_LOAD = re.compile(r"^visits: room (\d+):(\d+) after a load \((.+?)\): no room or world entry; world visit ([0-9A-F]{8}) "
-                     r"(resumed|= the seed's own|goes on).*\(room entries (\d+)\)$")
+                     r"(resumed|= the seed's own|begins|goes on).*\(room entries (\d+)\)$")  # v3.75 R1: + begins
 WV_SESS = re.compile(r"^visits: session: (\d+) room entr(?:y|ies), (\d+) world visit\(s\), (\d+) load\(s\) \((\d+) resumed a "
-                     r"stage's visit, (\d+) the seed's own\), (\d+) world reset\(s\), (\d+) room load\(s\) ignored \(room 0\)$")
+                     r"stage's visit, (\d+) (?:the seed's own|began one of their own)\), (\d+) world reset\(s\), (\d+) room load\(s\) ignored \(room 0\)$")  # v3.75 R1
 # v3.49 RZ349: the Randomizer's Monsters (rzmon.inc)
 RZM_VAL = r'(Off|This Room|This World|Same World|All Worlds)'  # v3.50 RM350: + All Worlds  # v3.56 RE356: + Same World
 RZM_IN = re.compile(r'^randomizer: \[Randomizer\] (?:Monsters|Enemies) ' + RZM_VAL + r'; self-check: (-?\d+) source placement\(s\) of (\d+) enemy '
@@ -861,7 +861,7 @@ RZM_OFFDROP = re.compile(r'^randomizer: monsters: room (\d+):(\d+): (\d+) record
 RZM_LEFT = re.compile(r'^randomizer: monsters: room (\d+):(\d+) left as placed \((.+)\)$')
 RZM_FILES = re.compile(r"^randomizer: monsters: room (\d+):(\d+): (.+?)'s files could not be loaded \((.*)\): its placements stay as placed$")
 RZM_SILENT = re.compile(r"^randomizer: monsters: (.+?) is no monster of stage (\d+)'s scripts: its sounds may be missing there \(allowed\)$")
-RZM_ROOM = re.compile(r"^randomizer: monsters: room (\d+):(\d+) \(visit (\d), #(\d+)\): (\d+) of (\d+) placement\(s\) changed \((This Room|"
+RZM_ROOM = re.compile(r"^randomizer: monsters: room (\d+):(\d+) \((?:visit|script half) (\d), #(\d+)\): (\d+) of (\d+) placement\(s\) changed \((This Room|"
                       r"This World|Same World|All Worlds)\): (.*?); (\d+) kept their record's type, (\d+) record\(s\) deleted; kept as placed: (\d+) for the "
                       r"bone budget, (\d+) for files, (\d+) without a floor(; some words[^;]*)?; files loaded for (\d+) type\(s\) \((\d+) KB\)"
                       # v3.50 RM350: + the game's own records adopted and why the stock type was kept (v3.49 lines end before it)
@@ -869,7 +869,7 @@ RZM_ROOM = re.compile(r"^randomizer: monsters: room (\d+):(\d+) \(visit (\d), #(
                       r"by a stock record, (\d+) recorded elsewhere, (\d+) for another writer's record, (\d+) with no target)?"
                       # v3.51 SN351: + the second roll and the event dogs (only when there are any)
                       r"(?:; rolled again for their own type: (\d+))?(?:; event dogs: (\d+), story flag 130 (set|clear) \((?:rolled as "
-                      r"the others|kept as placed for their event)\))?"
+                      r"the others|kept as placed for their event|rolled before their cut-scene: EventDogs 1)\))?"  # v3.75 R2: + EventDogs 1
                       # v3.58 RZ358: + the dead kept dead (only when there are any)
                       r"(?:; the dead stay dead: (\d+) bod(?:y|ies) as (?:it|they) died \((\d+) empty here\), (\d+) by a kill bit"
                       r"(, SOME BACK: no kill index)?)?$")
@@ -895,7 +895,9 @@ ENM_CPRECV = re.compile(r"^enemies: copies: the enemy records are full for this 
                         r'real enemies to write\): no copy is made')
 # v3.51 SN351: the event dogs and the second roll at the start, and the session's counts
 RZM_EVIN = re.compile(r"^randomizer: monsters: (\d+) of the source placements are event Sniffer Dogs \(spawn mode 6 / 7, stock: Subway "
-                      r"room 2:2's (\d+)\): rolled once story flag 130 is set \(their cut-scene is over\), else as placed; a roll of the "
+                      r"room 2:2's (\d+)\): (?:rolled once story flag 130 is set \(their cut-scene is over\), else as placed|rolled "
+                      r"at every room load, before their cut-scene too \(\[Randomizer\] EventDogs 1: [^)]*\))"  # v3.75 R2
+                      r"; a roll of the "
                       r"placement's own type rolls once more: (On|Off) \(\[Randomizer\] MonsterRollAgain\)$")
 RZM_SESS4 = re.compile(r"^randomizer: monsters session: (\d+) placement\(s\) rolled again for their own type \(MonsterRollAgain "
                        r"(On|Off)\); event dogs: (\d+) planned with story flag 130 set, (\d+) kept as placed for their event \(flag "
@@ -941,7 +943,7 @@ RZM_OTHER = re.compile(r"^randomizer: monsters: room (\d+):(\d+): (\d+) record\(
                        r"\(another writer\): those placements stay as placed, the records are kept$")
 RZM_SESS2 = re.compile(r"^randomizer: monsters session: (\d+) placement\(s\) left as placed for a record Refined did not make "
                        r"\(another writer\); (\d+) placement\(s\) of Refined's \((\d+) full\)$")
-RZM_SESS = re.compile(r"^randomizer: monsters session: " + RZM_VAL + r" \(seed (\d+), Change Each Visit (On|Off)\): (\d+) room load\(s\), "
+RZM_SESS = re.compile(r"^randomizer: monsters session: " + RZM_VAL + r" \(seed (\d+), (?:Change Each Visit|Reroll) (On|Off|By World|By Room)\): (\d+) room load\(s\), "
                       r"(\d+) with source placements randomized, (\d+) placement\(s\) changed, (\d+) kept their record's type, (\d+) "
                       r"record\(s\) deleted \(\+(\d+) with Monsters off\); kept as placed: (\d+) for the bone budget, (\d+) for files, "
                       r"(\d+) without a floor; files loaded (\d+) time\(s\) \((\d+) KB\); (\d+) room load\(s\) with the cheat table's "

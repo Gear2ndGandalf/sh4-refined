@@ -104,6 +104,20 @@ static void TestRules(void)
     CHECK(!RzNewGameDue(0, 1, 11, &last) && last == 10, "a room change / a load (not WV_FIRST) never rolls");
     CHECK(RzNewGameDue(1, 1, 30, &last) && last == 30, "the next New Game rolls again");
     CHECK(!RzNewGameDue(1, 0, 40, &last) && last == 30, "hidden NewGameSeed=0: never");
+    // v3.75 R1 (U-2; the user: "Let Roll Now and the Reroll rows win over a loaded save."): the seed pin
+    {
+        int pin = 0;
+        CHECK(RzSeedOfLoad(111u, 222u, pin) == 222u, "not pinned: a load puts the save's seed back (v3.74)");
+        pin = RzSeedPinAfter(pin, RZ_PIN_ROLL_NOW);
+        CHECK(pin == 1 && RzSeedOfLoad(111u, 222u, pin) == 111u, "Roll Now pins: a load keeps the seed in force");
+        pin = RzSeedPinAfter(pin, RZ_PIN_LOAD);
+        CHECK(pin == 1 && RzSeedOfLoad(111u, 333u, pin) == 111u, "a load leaves the pin: the next load keeps it too");
+        pin = RzSeedPinAfter(pin, RZ_PIN_NEW_GAME);
+        CHECK(pin == 0 && RzSeedOfLoad(444u, 222u, pin) == 222u, "a New Game's fresh seed clears the pin");
+        pin = RzSeedPinAfter(pin, RZ_PIN_HAND_SEED);
+        CHECK(pin == 1 && RzSeedOfLoad(555u, 222u, pin) == 555u, "a Seed changed by hand in the ini pins too");
+        CHECK(RzSeedOfLoad(555u, 0u, 0) == 555u && RzSeedPinAfter(0, RZ_PIN_LOAD) == 0, "no seed kept for the save: the seed stays");
+    }
     // hidden number keys
     CHECK(RzIntOfText("3", 1, 100, 3, &bad) == 3 && !bad && RzIntOfText(" 100 ", 1, 100, 3, &bad) == 100 && !bad, "numbers");
     CHECK(RzIntOfText("0", 1, 100, 3, &bad) == 3 && bad && RzIntOfText("101", 1, 100, 3, &bad) == 3 && bad &&

@@ -5,7 +5,8 @@
 // Sources: [R] staging\research_sound\REPORT.md section 3, row "Voice volume" (line 165); [K] the knowledge base
 // SH4_MODDING_KNOWLEDGE.md section 32 (the sound id -> entry map: "Player voices", "Eileen's vanilla voices");
 // [C] SH4PlayableEileen\staging\s41_voice\data\catalog_eileen.md (one row per voice entry, with the calling code).
-// Playable Eileen's [Voice] pools rewrite catalog records (0x6019D0), not pack entries, so this list still holds with her mod.
+// Playable Eileen's [Voice] pools rewrite catalog records (0x6019D0); her s41 pack also replaces entry 274 (listed, v3.75 D4-08).
+// Her other clips sit in the entries above.
 // Not voices (left out on purpose): 228 (0xF03C, a Twin Victim sound), 105 / 87 / 45 (her weapon whooshes and rattle),
 // every footstep, hit, door, ambient and monster sound.
 #ifndef VOICE_ENTRIES_H
@@ -37,6 +38,7 @@ static const unsigned short kSndVoiceEntries[] = {
     96,   // E 0x9CC4 breath (0x448540)  [R][C]
     106,  // E 0x9CC8 tiny breath / click (possession opener)  [R][C]
     257,  // E 0xC4E4 long scream (Apartment World event 0x4E1EB0)  [R][K][C]
+    274,  // P 0x9CC3 Playable Eileen's voice (her s41 sound.pac replaces this entry; her [Voice] pools play it)  [K 9418-9421] v3.75 D4-08
     331,  // P 0xA813 held grab voice, looping (grab types 2-5)  [R][K]
     332,  // P 0xA814 held grab voice, looping (ghost / victim touch grab)  [R][K]
 };

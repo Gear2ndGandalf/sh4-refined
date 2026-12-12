@@ -1,6 +1,8 @@
 r"""v3.53 OL1 (SH4 Refined, Options layout round R1): writes src\ol_words.h, every Options text of the new layout.
 
-The texts come from the plan's data, staging\options_layout\tools\layout_data.py (PLAN.md section 5), byte for byte;
+The texts come from the plan's data, staging\options_layout\tools\layout_data.py (PLAN.md section 5), byte for byte.
+v3.75 D: the layout data of record is THIS tree's staging\options_layout\tools\layout_data.py (45 pages, 316 rows in v3.75.0), not the
+v3.62 plan file of the same name in the audit's tree (22 pages);
 EXTRA below adds the R1 texts the plan leaves to the build (page titles before the moves, the combo rows' Enter part,
 the Back lines of today's parents, the shortened state lines). The header holds:
   - one #define per text (OLW_<PAGE>_<ROW>_L label, _D row line, _V_<VALUE> value, _VD_<VALUE> value line);

@@ -726,6 +726,25 @@ int main(void)
         CHECK(!strcmp(g_cuLayer[2].info.author, "\xD0\x98\xD0\xB2\xD0\xB0\xD0\xBD"), "pack.txt UTF-8 author kept");
         CHECK(g_cuFonts == 1 && CuFontPath(2, "x", path, sizeof path, &layer) && layer == 2 && strstr(path, a), "font place in the Russian pack");
     }
+
+    // ---- v3.75 B3-03: a fault caught by the start-up guard after the re-read was asked (CuInit's end: CheReload / HsScanDone)
+    // latches custom content off for the session: the ask is cancelled and no later path (Options exit, a pack row, the Your
+    // Content row, the frame end's re-read with its CuReadIni) switches it on again. (Last: the latch is for the session.)
+    {
+        const int layersBefore = g_cuLayerN;
+        InterlockedExchange(&g_cuRescanAsk, 1);  // as CuInit leaves it just before HsScanDone
+        CuInitFailLatch();                        // CuInitGuarded's __except
+        CHECK(!g_cuEnabled && g_cuRescanAsk == 0 && !g_cuTexAtStart, "B3-03: off, the pending re-read cancelled");
+        CuRereadAsk();
+        CHECK(g_cuRescanAsk == 0, "B3-03: an Options exit asks no re-read");
+        CHECK(CuSetEnabled(1, "test") == 0 && !g_cuEnabled, "B3-03: the Your Content row cannot switch it on");
+        InterlockedExchange(&g_cuRescanAsk, 2);   // a pack row's ask (packrows.inc)
+        g_logLen = 0, g_logBuf[0] = 0;
+        CuRescanNow();
+        CHECK(!g_cuEnabled && g_cuRescanAsk == 0 && g_cuLayerN == layersBefore && !g_logLen, "B3-03: the frame end's re-read does nothing:\n%s", g_logBuf);
+        CuReadIni();
+        CHECK(!g_cuEnabled && !CuCand(CU_KIND_WIDE, SHIRO, 0) && !CuTexHooksWanted(), "B3-03: an ini re-read keeps it off");
+    }
     Wipe(g_root);
     printf("custom_scan_test: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;

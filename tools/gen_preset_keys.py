@@ -52,8 +52,8 @@ sys.path.insert(0, find_layout())
 import layout_data as LD  # noqa: E402
 
 WEIGHT_SECTIONS = {'randomizeritems', 'randomizerenemies', 'supplyweights'}
-DENY_SECTIONS = {'custom'}
-DENY_KEYS = {('textures', 'folder'), ('window', 'monitor'), ('window', 'monitorname'), ('window', 'monitorpath'),
+DENY_SECTIONS = {'custom', 'savebanks'}  # v3.75 B1-02: save banks (kept equal to preset_sim.h PsDenied)
+DENY_KEYS = {('log', 'level'), ('textures', 'folder'), ('window', 'monitor'), ('window', 'monitorname'), ('window', 'monitorpath'),
              ('sound', 'device'), ('sound', 'devicename')}
 LIVE_SECTIONS = {'items', 'randomizer', 'randomizeritems', 'randomizerenemies', 'supplyweights'}
 LIVE_GAMEPLAY_EXCEPT = {'unbreakable', 'discardbroken'}
@@ -64,6 +64,46 @@ KEY_RE = re.compile(r'^\[(\w+)\]\s+(\w+)((?:\s*/\s*\w+)*)')
 RANGE_RE = re.compile(r'^\s*(-?\d+(?:\.\d+)?)\s*(?:-|\.\.)\s*(\d+(?:\.\d+)?)')
 ALSO_RE = re.compile(r'\balso\b\s*(?:the words\s*)?([^;]*)')
 BARE_RE = re.compile(r'^\w+$')
+ALIAS_RE = re.compile(r'^\s*(\w+)\s*=\s*(\w+)\s*$')  # v3.75 D5-02
+# v3.75 B1-03: kIniKeys (sh4windowmod.c) is the dll's own table of the ini's keys; its help text holds the range the dll reads
+INIKEY_RE = re.compile(r'^\s*\{\s*"(\w+)",\s*"(\w+)",\s*"[^"]*",\s*"((?:[^"\\]|\\.)*)"', re.M)
+INIRANGE_RE = re.compile(r'(-?\d+(?:\.\d+)?) to (-?\d+(?:\.\d+)?)')
+NUMLIST_KEYS = {('room302', 'walkspeed')}  # an ENUM row whose ini takes every step of a list the help text names
+
+
+def ini_help():
+    """{(section.lower, key.lower): help text} of kIniKeys; {} when the source is not found"""
+    try:
+        with open(os.path.join(ROOT, 'src', 'sh4windowmod.c'), 'r', encoding='utf-8', errors='replace') as f:
+            text = f.read()
+    except OSError:
+        return {}
+    i = text.find('kIniKeys[] = {')
+    return {(m.group(1).lower(), m.group(2).lower()): m.group(3) for m in INIKEY_RE.finditer(text, max(i, 0))}
+
+
+def ini_rule(sect, key, rec, helps, where):
+    """v3.75 B1-03: the rule of the ini's own table (range / word list) in place of the menu's narrower one"""
+    h = helps.get((sect.lower(), key.lower()))
+    if h is None:
+        return rec
+    rule, words, lo, hi = rec
+    if rule in ('PKV_INT', 'PKV_DEC'):
+        m = INIRANGE_RE.search(h)
+        if m:
+            lo, hi = float(m.group(1)), float(m.group(2))
+            if lo > hi:
+                raise GenError('%s: ini range %s > %s in %r' % (where, lo, hi, h))
+        return (rule, words, lo, hi)
+    if (sect.lower(), key.lower()) in NUMLIST_KEYS and rule == 'PKV_ENUM':
+        seg = h.split(':', 1)[-1].split('. First start')[0]
+        nums = re.findall(r'\d+(?:\.\d+)?', seg)
+        if len(nums) < 4:
+            raise GenError('%s: no number list in the ini help %r' % (where, h))
+        have = set(w.lower() for w in words.strip('|').split('|'))
+        words = words + ''.join(n + '|' for n in nums if n.lower() not in have)
+        return (rule, words, lo, hi)
+    return rec
 
 
 class GenError(Exception):
@@ -144,6 +184,10 @@ def row_rule(row, parens, where):
                 t = t.strip()
                 if t:
                     words.append(t)
+    for par in parens:  # v3.75 D5-02: "(On = Companion)": the row's word On is written to the ini as Companion
+        m = ALIAS_RE.match(par)
+        if m:
+            words = [m.group(2) if w.lower() == m.group(1).lower() else w for w in words]
     seen, uniq = set(), []
     for w in words:
         if '|' in w or any(ord(c) < 0x20 or ord(c) > 0x7E for c in w):
@@ -157,6 +201,7 @@ def row_rule(row, parens, where):
 def build():
     """-> (rows dict (sect.lower, key.lower) -> record, denied set, notes). Raises GenError."""
     table, denied, forms = {}, set(), set()
+    helps = ini_help()
     for p in LD.PAGES:
         for r in p['rows']:
             ini = r.get('ini')
@@ -173,7 +218,7 @@ def build():
                 if sl in WEIGHT_SECTIONS:
                     rec = ('PKV_WEIGHT', None, 0.0, 0.0)
                 else:
-                    rec = row_rule(r, parens, where)
+                    rec = ini_rule(sect, key, row_rule(r, parens, where), helps, where)
                     if rec[0] == 'PKV_ENUM' and not rec[1]:
                         raise GenError('%s: [%s] %s is an ENUM with no word' % (where, sect, key))
                 k = (sl, kl)

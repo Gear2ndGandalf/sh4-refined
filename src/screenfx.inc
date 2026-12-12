@@ -2578,7 +2578,10 @@ static DWORD *FxGrabClean(UINT *pow, UINT *poh, UINT *pw, UINT *ph)
 static void FxPrevSaved(void)          // the file changed: the page loads it again
 {
     g_fxPrevFailed = 0;
-    g_fxPrevTex = NULL;  // (a MANAGED texture of the old picture is left to the device; one per save)
+    // v3.75 C2-08: the old picture's MANAGED texture released (was: left to the device, one per F7 save after the page was
+    // seen); game thread (FxCaptureClean), and only this device's (an older device's went with it, as FxPrevLoad)
+    if (g_fxPrevTex && g_fxPrevDev == DEV) ((Release_t)VT(g_fxPrevTex, VT_RELEASE))(g_fxPrevTex);
+    g_fxPrevTex = NULL;
 }
 // the capture frame (0x4EFBFD, phase 0 / 1, before the filter): the auto-capture (once a session, only without a file),
 // the pause picture (with a filter chosen: the Screen Effects page from this pause shows the scene under it) and an
@@ -6274,18 +6277,10 @@ static int GvPass(void *dev, int where)  // v3.22.0: 1 = the edge world was draw
 static void FxTypeList(const char *key, BYTE *set, int on)  // "0B, 0C" (hex, 01..12)
 {
     char buf[64];
-    const char *p = buf;
     IniStr("ScreenEffects", key, buf, sizeof buf);
-    while (*p) {
-        char *end;
-        const long v = strtol(p, &end, 16);
-        if (end == p) {
-            ++p;
-            continue;
-        }
-        if (v >= 1 && v <= 0x12) set[v] = (BYTE)on;
-        p = end;
-    }
+    // v3.75 IV375 C2-01: whole hex tokens only ("none" / "off" read the letters inside the word as 0E / 0F); a word is
+    // ignored and said once, the other tokens stand
+    if (IvHexList(buf, set, on, 1, 0x12)) IniNotUnderstood("ScreenEffects", key, buf, "the numbers in it");
 }
 static int FxPatchGroup(const char *what, const DWORD *va, const BYTE (*stock)[5], const void *const *to, int n)
 {

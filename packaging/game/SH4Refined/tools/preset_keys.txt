@@ -54,7 +54,6 @@
 [Input] OmniMove
 [Input] Vibration
 [Items] Shine
-[Log] Level
 [Randomizer] EileenOutfit
 [Randomizer] Enemies
 [Randomizer] IncludeRoom
@@ -129,7 +128,6 @@
 [Room302] LookFeel
 [Room302] LookUpLimit
 [Room302] WalkSpeed
-[SaveBanks] Enabled
 [ScreenEffects] Bloom
 [ScreenEffects] Cutscenes
 [ScreenEffects] DofCutscene

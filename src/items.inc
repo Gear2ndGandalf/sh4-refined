@@ -244,16 +244,16 @@ static void SpReadIni(void)
 {
     char b[32];
     ShineMigrate();  // v3.3.5: an old Sparkle* key typed in while the game runs is taken over too
-    g_sparkleOn = GetPrivateProfileIntA("Items", "Shine", 1, g_iniPath) ? 1 : 0;
-    g_spMemos = GetPrivateProfileIntA("Items", "ShineMemos", 1, g_iniPath) ? 1 : 0;
-    g_spRange = GetPrivateProfileIntA("Items", "ShineRange", 3000, g_iniPath);
+    g_sparkleOn = IniFlag("Items", "Shine", 1);
+    g_spMemos = IniFlag("Items", "ShineMemos", 1);
+    g_spRange = IniNum("Items", "ShineRange", 3000, 500, 20000);
     if (g_spRange < 500) g_spRange = 500;
     if (g_spRange > 20000) g_spRange = 20000;
-    g_spWalls = GetPrivateProfileIntA("Items", "ShineThroughWalls", 0, g_iniPath) ? 1 : 0;
-    g_spDepth = GetPrivateProfileIntA("Items", "ShineDepthTest", 0, g_iniPath) ? 1 : 0;
-    g_spBodies = GetPrivateProfileIntA("Items", "ShineBodies", 1, g_iniPath) ? 1 : 0;
-    g_spDowned = GetPrivateProfileIntA("Items", "ShineThroughDowned", 1, g_iniPath) ? 1 : 0;  // v3.32 DHS332
-    g_spSee = GetPrivateProfileIntA("Items", "ShineSeeThrough", 1, g_iniPath) ? 1 : 0;  // v3.60 FQ360
+    g_spWalls = IniFlag("Items", "ShineThroughWalls", 0);
+    g_spDepth = IniFlag("Items", "ShineDepthTest", 0);
+    g_spBodies = IniFlag("Items", "ShineBodies", 1);
+    g_spDowned = IniFlag("Items", "ShineThroughDowned", 1);  // v3.32 DHS332
+    g_spSee = IniFlag("Items", "ShineSeeThrough", 1);  // v3.60 FQ360
     GetPrivateProfileStringA("Items", "ShineEvery", "7", b, sizeof b, g_iniPath);
     g_spEvery = (float)atof(b);
     GetPrivateProfileStringA("Items", "ShineFor", "2", b, sizeof b, g_iniPath);
@@ -802,9 +802,12 @@ static void SparkleInstall(void)
             "Room 302 view guard for FOV First Person", p[0], p[1], p[2], p[3], p[4]);
         return;
     }
-    PokeBranch(0x4EFBFD, 0xE8, hkHudSparkle, 5);
-    g_spDowned = GetPrivateProfileIntA("Items", "ShineThroughDowned", 1, g_iniPath) ? 1 : 0;  // v3.32 DHS332
-    g_spSee = GetPrivateProfileIntA("Items", "ShineSeeThrough", 1, g_iniPath) ? 1 : 0;  // v3.60 FQ360
+    if (!PokeBranch(0x4EFBFD, 0xE8, hkHudSparkle, 5)) {  // v3.75 (A3-03): installed only when the write took (a failed Poke writes nothing: the stock call stays)
+        Log("items: 004EFBFD (the HUD call) could not be written: no item shine, and no Room 302 view guard for FOV First Person");
+        return;
+    }
+    g_spDowned = IniFlag("Items", "ShineThroughDowned", 1);  // v3.32 DHS332
+    g_spSee = IniFlag("Items", "ShineSeeThrough", 1);  // v3.60 FQ360
     g_spInstalled = 1;
     Log("items: item shine %s (memos %d, range %d, through walls %d, bodies %d incl. companions, depth test %d, a %.1f s "
         "flash every %.1f s; kept through pickups, frozen while paused); HUD call 004EFBFD hooked (also the Room 302 "

@@ -1015,6 +1015,10 @@ static int PpSceneGate(void)  // gameplay, real-time cut-scenes (the page's Cut-
 {
     const int phase = *(volatile int *)0xFD5C20;
     if (!FxGameplay()) return 0;
+    // v3.75 C2-02: not at the end of a session (Game Over, the results, the end save: fq_sim.h FqEndScreen), as the
+    // Filter since v3.60 (FxSceneGate); the HUD hook runs there with phase 0 / 1. Not FxEndScreen: its GameOverFilter
+    // key is the Filter's (as TpClockTick). Play, the pause and cut-scenes are unchanged (step 1).
+    if (FqEndScreen(*(volatile int *)0x1236D4C, *(volatile int *)0x1236D50, *(volatile int *)0x1236D54)) return 0;
     if (phase == 0) return 1;
     if (phase == 1) return !FxCutOff();
     if (phase != 2 || *(volatile int *)0x12E3E2C == 2) return 0;  // a menu over the frozen copy: it has them already
@@ -1068,6 +1072,9 @@ static void PpScene(int capture)
     if (!g_ppOn) return;
     PpLensFrame();
     if (capture) g_ppCopyKey = PpKeyNow();
+    // v3.75 C2-07: Bloom Off frees its DEFAULT targets here, at the next scene frame (game thread; PpSet may run on the ini
+    // watcher's thread, so not there). Was: kept until the next device reset (6.3 MB at 3440x1440).
+    if (!g_pp[PPE_BLOOM] && g_ppVram) PpFreeOld("bloom off");
     if (g_ppDead || (!g_pp[PPE_BLOOM] && !g_pp[PPE_GRADE] && !g_pp[PPE_LENS]) || !PpSceneGate()) return;
     BG_RUN(BGC_POST, PpPass(1));
 }

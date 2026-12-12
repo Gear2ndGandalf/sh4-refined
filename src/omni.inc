@@ -134,7 +134,8 @@ static void OmBindNow(int bind, const unsigned p[4])
     memcpy(g_omBindPads, p, sizeof g_omBindPads);
     Log("omni: bindings: TurnRight %04X, TurnLeft %04X, MoveForward %04X, MoveBackward %04X = %s%s", p[0] & 0xFFFF,
         p[1] & 0xFFFF, p[2] & 0xFFFF, p[3] & 0xFFFF, kOmBindName[bind],
-        bind == OMB_OTHER ? ": Omni-Directional Movement does nothing until movement is on a stick (the left stick, or the sticks swapped)" :  // v3.48 OM348: the name
+        bind == OMB_OTHER ? ": Omni-Directional Movement and OmniLook do nothing until movement is on a stick (the left stick, or the sticks swapped; OmniLook stays the game's 8-way look)" :  // v3.75 D1-04: OmniLook named too
+        // (was: Movement only; OmTickBody returns before OmReadDevice, so OmniLook never reads the stick either)  // v3.48 OM348: the name
         bind == OMB_SWAPPED ? " (the raw axes from GetDeviceState only)" : "");
 }
 static void OmCheckLog(int r)

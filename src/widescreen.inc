@@ -682,8 +682,7 @@ static int __cdecl WsIn(BYTE *cfg, int count)
     (void)cfg;
     (void)count;
     if (!g_wsCutOk || WsNarrowNow()) {  // v3.70.1 P3: + grey at 4:3
-        ((Fn1)0x56CC40)(0x9C44);  // the buzzer: nothing to change
-        return 0;
+        return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold  // the buzzer: nothing to change
     }
     v = StepValue(WsRowOf(g_wsCut), WS_CUT_N);
     if (v >= 0) WsSet(WsModeOf(v), "Options");
@@ -762,8 +761,7 @@ static int __cdecl WsSidesIn(BYTE *cfg, int count)
     (void)cfg;
     (void)count;
     if (WsSidesGrey() || WsNarrowNow()) {  // v3.70.1 P3: + grey at 4:3
-        ((Fn1)0x56CC40)(0x9C44);  // the buzzer: the menu hooks are not in (v3.63 WA363; WS363: always)
-        return 0;
+        return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold  // the buzzer: the menu hooks are not in (v3.63 WA363; WS363: always)
     }
     v = StepValue(WsSidesRow(), WS_MENUS_N);  // v3.63 WA363: the row's order: Wide Art, Black  // v3.70.1 P3: + Full Width
     if (v >= 0) WsMenuSidesSet(MwSidesOfRow(v), "Options");

@@ -130,15 +130,25 @@ static void TestKeyRules(void)
     }
     if ((k = Find("Camera", "Distance") >= 0 ? &kPkKeys[Find("Camera", "Distance")] : NULL) != NULL) {
         CHECK(k->rule == PKV_INT, "Distance is INT");
-        CHECK(PsValueOk(k, "0") && PsValueOk(k, "1000") && PsValueOk(k, "800"), "int: lo, hi, inside");
-        CHECK(!PsValueOk(k, "-1") && !PsValueOk(k, "1001"), "int: below, above");
+        CHECK(PsValueOk(k, "0") && PsValueOk(k, "800"), "int: lo, inside");
+        CHECK(!PsValueOk(k, "-1"), "int: below");
+#ifdef PS_GEN  // v3.75 B1-03: the generated table has the ini's own range, 0 to 2000
+        CHECK(PsValueOk(k, "2000") && !PsValueOk(k, "2001"), "int: hi, above (the ini's range)");
+#else
+        CHECK(PsValueOk(k, "1000") && !PsValueOk(k, "1001"), "int: hi, above");
+#endif
         CHECK(!PsValueOk(k, "1.5") && !PsValueOk(k, "abc") && !PsValueOk(k, ""), "int: 1.5, word, empty");
         CHECK(Chk("Camera", "Distance", "1.5") == PK_SKIP_VALUE, "1.5 for an INT -> VALUE");
     }
     if (Find("Camera", "TurnSpeed") >= 0) {
         const PkKey *d = &kPkKeys[Find("Camera", "TurnSpeed")];
-        CHECK(PsValueOk(d, "0.02") && PsValueOk(d, "0.3") && PsValueOk(d, "0.1") && PsValueOk(d, "0.30"), "dec: lo, hi, inside");
-        CHECK(!PsValueOk(d, "0.01") && !PsValueOk(d, "0.31") && !PsValueOk(d, "1") && !PsValueOk(d, "x") && !PsValueOk(d, "0."), "dec: below, above, junk");
+        CHECK(PsValueOk(d, "0.02") && PsValueOk(d, "0.1"), "dec: lo, inside");
+        CHECK(!PsValueOk(d, "x") && !PsValueOk(d, "0."), "dec: junk");
+#ifdef PS_GEN  // v3.75 B1-03: the ini's own range, 0 to 1
+        CHECK(PsValueOk(d, "1") && PsValueOk(d, "0.30") && !PsValueOk(d, "1.01") && !PsValueOk(d, "-0.1"), "dec: hi, above (the ini's range)");
+#else
+        CHECK(PsValueOk(d, "0.3") && PsValueOk(d, "0.30") && !PsValueOk(d, "0.01") && !PsValueOk(d, "0.31") && !PsValueOk(d, "1"), "dec: hi, below, above");
+#endif
     }
     if (Find("RandomizerItems", "Hammer") >= 0) {
         CHECK(Chk("RandomizerItems", "Hammer", "12.5") == PK_OK && Chk("RandomizerItems", "Hammer", "0") == PK_OK, "weight 12.5");
@@ -444,6 +454,17 @@ static void TestTable(void)
         CHECK(Chk("Custom", "Enabled", "1") == PK_SKIP_DENIED && Chk("Window", "MonitorPath", "x") == PK_SKIP_DENIED &&
                   Chk("Textures", "Folder", "x") == PK_SKIP_DENIED && Chk("Sound", "DeviceName", "x") == PK_SKIP_DENIED, "denied keys through the table");
         CHECK(Chk("Gameplay", "MoveSpeed", "x1.5") == PK_OK && Chk("Camera", "Distance", "1.5") == PK_SKIP_VALUE, "real keys: MoveSpeed, Distance");
+        // v3.75 B1-02: a pack (or preset) cannot switch Save Banks or the log level
+        CHECK(Chk("SaveBanks", "Enabled", "On") == PK_SKIP_DENIED && Chk("Log", "Level", "4") == PK_SKIP_DENIED &&
+                  Find("SaveBanks", "Enabled") < 0 && Find("Log", "Level") < 0, "Save Banks and Log Level are denied, not in the table");
+        // v3.75 D5-02: Curse Meter takes the ini's words (Off / Companion); On reads as Off in the dll
+        CHECK(Chk("Gameplay", "CurseMeter", "Companion") == PK_OK && Chk("Gameplay", "CurseMeter", "Off") == PK_OK &&
+                  Chk("Gameplay", "CurseMeter", "On") == PK_SKIP_VALUE, "Curse Meter: Off / Companion, not On");
+        // v3.75 B1-03: the ini's own ranges (kIniKeys help), not the menu's
+        CHECK(Chk("Camera", "Height", "500") == PK_OK && Chk("Camera", "Height", "601") == PK_SKIP_VALUE &&
+                  Chk("Camera", "Distance", "1500") == PK_OK && Chk("Camera", "TiltDown", "-30") == PK_OK &&
+                  Chk("Camera", "TurnSpeed", "0.5") == PK_OK && Chk("Room302", "WalkSpeed", "0.9") == PK_OK &&
+                  Chk("Room302", "WalkSpeed", "Game") == PK_OK, "camera and walk ranges are the ini's");
 #endif
     }
 }

@@ -581,6 +581,17 @@ static void TestWeights(void)
     printf("weight rows: %d (args 0..%d), the plan %d pages / %d rows\n", NPW, WT_ARG_N - 1, NPP, rows);
 }
 
+// v3.75 Z: a grey row buzzes once per press (V-D1-N01 / D1-03): the page input calls the row every frame of a hold, so the buzz asks the
+// press edge (confirm, click, pad Left / Right press bits), never the row call itself.
+static void TestGreyBuzz(void)
+{
+    CHECK(OlGreyBuzz(1, 0, 0, 0) == 0, "grey, held (no press edge): no buzz");
+    CHECK(OlGreyBuzz(1, 0, 0, 0x03) == 0, "grey, non-direction pad bits: no buzz");
+    CHECK(OlGreyBuzz(1, 1, 0, 0) == 1 && OlGreyBuzz(1, 0, 1, 0) == 1, "grey, confirm / click press: one buzz");
+    CHECK(OlGreyBuzz(1, 0, 0, 4) == 1 && OlGreyBuzz(1, 0, 0, 8) == 1, "grey, Left / Right press: one buzz");
+    CHECK(OlGreyBuzz(0, 1, 1, 0x0C) == 0, "not grey: never the grey buzz");
+}
+
 int main(void)
 {
     int lp, moves, t[2];
@@ -588,6 +599,7 @@ int main(void)
         TestTree(moves);
         TestRows(moves);
         TestDyn(moves);  // v3.73
+        TestGreyBuzz();  // v3.75 Z
         TestPlacement(moves);
         t[moves] = TestTitles(moves);
         for (lp = 0; lp < LP_MAX; ++lp)

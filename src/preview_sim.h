@@ -306,6 +306,10 @@ typedef struct { int fam; float mix, con, bri, px, vig, scan, mask, grain, flick
 static float PvFsMixAlpha(int v) { return v == PVS_LOW || v == PVS_MEDIUM ? 1.0f - kPvFsK[v] : 0.0f; }
 // does this strength need the plain copy before the filter? (Low / Medium, a filter on)
 static int PvFsNeedsCopy(int v, int filterOn) { return filterOn && PvFsMixAlpha(v) > 0.0f; }
+// v3.75 E3-04: the failed-copy counter: three failures IN A ROW latch Low / Medium to High (a good copy or a device Reset starts again)
+#define PV_FS_LATCH 3
+static int PvFsFailStep(int fails, int ok) { return ok ? 0 : fails + 1; }
+static int PvFsLatched(int fails) { return fails >= PV_FS_LATCH; }
 static float PvFsCap1(float x) { return x > 1.0f ? 1.0f : x; }
 // Ultra: the look's amounts x k from neutral (1 = changed); every other strength: untouched (0)
 static int PvFsLook(PvFsLookV *L, int v)

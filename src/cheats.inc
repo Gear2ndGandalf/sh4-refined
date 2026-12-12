@@ -12,6 +12,7 @@
 //   step (each pointer cell read, and the final address) must be committed writable MEM_PRIVATE memory or the exe's own writable
 //   sections: never another module's image, never MEM_MAPPED, never inside a thread's stack (the calling thread's StackLimit ..
 //   StackBase and the game thread's, remembered at its first tick), never inside Refined's own dll image (CheMemWritable, CheDeny).
+//   v3.75 F-07: MEM_PRIVATE only inside a LIVE block of the game's own CRT heap (CheLiveBlock), checked under that heap's lock.
 //   kind=patch (code bytes) is parsed and checked, then refused: v3.70.
 // - When it runs: its section says on=1 (written by hand or by the SH4 Content Manager; there are no per-cheat rows yet) AND
 //   Gameplay > Your Cheats is On (default Off; [Custom] Cheats) AND Your Content is On. Off anywhere = removed at the next
@@ -34,7 +35,7 @@ static int g_cheFaults;
 static CheCheat g_cheT[CHE_TOTAL];
 static int g_cheN, g_cheFiles, g_cheRefused;
 static void HsNoteFile(const char *kind, int layer, const char *key, const char *path, const char *result, const char *detail);  // v3.70 MERGE: handshake.inc
-typedef struct { BYTE active, applied; unsigned lastAt; int why, logs; unsigned ovAt; int ovWith; } CheRun;  // v3.69 fix 1 (CHE-002): ovWith = 1 + the earlier cheat this one overlaps (0 = none), ovAt = its destination then
+typedef struct { BYTE active, applied, refLog; unsigned lastAt; int why, logs; unsigned ovAt; int ovWith; } CheRun;  // v3.75 F-07: refLog = its refused write was logged  // v3.69 fix 1 (CHE-002): ovWith = 1 + the earlier cheat this one overlaps (0 = none), ovAt = its destination then
 static CheRun g_cheRun[CHE_TOTAL];
 static int g_cheGen;  // v3.69 fix 2 (audit D2): the restart generation seen (randomizer.inc g_rsGen)
 static CheRange g_cheRg[16];
@@ -120,89 +121,136 @@ static void CheDeny(CheRange *d, int *n)
     d[*n].lo = (unsigned)(ULONG_PTR)tib->StackLimit, d[*n].hi = (unsigned)(ULONG_PTR)tib->StackBase, ++*n;
     if (g_cheMainStack.hi > g_cheMainStack.lo) d[(*n)++] = g_cheMainStack;
 }
-// v3.69 fix 2 (CHE-004): the process heaps' committed ranges (HeapWalk over GetProcessHeaps: every PROCESS_HEAP_REGION's committed bytes and every
-// large busy block), kept in g_cheHeap and built again at most once a second, and only after a miss (CheHeapDue: the wait grows while the misses go
-// on). Game thread only (CheTick, under g_cheLock). Heap blocks are not checked for liveness (the documented limit); thread stacks and other
-// VirtualAlloc'd memory are outside every heap, so they are never targets.
-static CheRange g_cheHeap[CHE_HEAP_MAX];
-static int g_cheHeapN, g_cheHeapFull, g_cheHeapUseless, g_cheHeapRefreshes;
-static DWORD g_cheHeapT;
-static void CheHeapRefresh(void)
+// v3.75 F-07: private memory is a cheat's target only inside a LIVE (busy) block of the GAME's CRT heap, all of [va, va + len) within the block's
+// data. v3.69 fix 2 took any committed byte of ANY process heap (freed blocks, heap headers, other modules' heaps, Refined's own): a stale or
+// chosen chain in a shared pack's cheats.ini could write there. The game's CRT heap: the exe's static CRT (LIBCMT, multithreaded: __mtinitlocks)
+// creates it in __heap_init 0x57C0F5 (HeapCreate, serialized) and keeps the handle in _crtheap [0x13DC53C]; the exe's malloc goes there on any
+// NT system (__active_heap [0x13DC540] = 1). The handle is used only once it is one of GetProcessHeaps (never HeapLock a stray value). The block
+// is found by HeapWalk under HeapLock; CheTickBody holds that lock over a chain cheat's whole resolve and write (g_cheLocked), so no game thread
+// can free a block between its check and the write. No allocation and no logging while the lock is held. The game's 1 MB system heap
+// (0x10A5FE0) is in the exe's .bss (allowed as exe data); its 64 MB arena (VirtualAlloc) is in no heap and stays refused, as in v3.69.
+#ifndef CHE_CRT_HEAP_CELL
+#define CHE_CRT_HEAP_CELL 0x013DC53Cu  // _crtheap (the store at 0x57C10E)
+#endif
+static unsigned g_cheCrtCell = CHE_CRT_HEAP_CELL;  // (test\cheats_scan_test.c points it at its own cell)
+static HANDLE g_cheCrt;      // the game's CRT heap once confirmed
+static HANDLE g_cheLocked;   // the game's CRT heap while CheTickBody holds its lock
+static unsigned g_cheWalkMax;  // the most entries one walk visited (the cost, in the "writing to" line)
+static unsigned g_cheWalkCap = 0xFFFFFFFFu;  // v3.75 SH4-375-101: the entries the check under way may still walk (CheTickBody: the cheat's share of the tick)
+static unsigned g_cheWalkTick;  // v3.75 SH4-375-101: the entries walked this tick, all chain cheats together (at most CHE_WALK_TICK)
+enum { CHEN_OK, CHEN_PAGE, CHEN_NOHEAP, CHEN_NOTLIVE, CHEN_DENY, CHEN_IMAGE, CHEN_MAPPED, CHEN_BUDGET };
+static int g_cheNo;          // why the last CheMemWritable said no (CHEN_*), g_cheNoAt where
+static unsigned g_cheNoAt;
+static const char *CheNoWhy(int n)
 {
-    static CheRange t[CHE_HEAP_MAX];
-    HANDLE hs[64];
-    DWORD nh = GetProcessHeaps(64, hs), h;
-    int n = 0, full = 0;
-    if (nh > 64) nh = 64;
-    for (h = 0; h < nh && !full; ++h) {
-        PROCESS_HEAP_ENTRY e;
-        if (!hs[h] || !HeapLock(hs[h])) continue;
-        memset(&e, 0, sizeof e);
-        __try {  // (no allocation and no logging while the heap is locked)
-            while (HeapWalk(hs[h], &e)) {
-                unsigned lo = 0, hi = 0;
-                if (e.wFlags & PROCESS_HEAP_REGION) {
-                    lo = (unsigned)(ULONG_PTR)e.Region.lpFirstBlock, hi = lo + e.Region.dwCommittedSize;
-                } else if ((e.wFlags & PROCESS_HEAP_ENTRY_BUSY) && e.cbData >= CHE_HEAP_BIG) {
-                    lo = (unsigned)(ULONG_PTR)e.lpData, hi = lo + e.cbData;
-                }
-                if (hi <= lo) continue;
-                if (n >= CHE_HEAP_MAX) {
-                    full = 1;
-                    break;
-                }
-                t[n].lo = lo, t[n].hi = hi, ++n;
-            }
-        } __except (EXCEPTION_EXECUTE_HANDLER) {
-        }
-        HeapUnlock(hs[h]);
-    }
-    memcpy(g_cheHeap, t, (size_t)n * sizeof t[0]);
-    g_cheHeapN = n;
-    g_cheHeapFull = full;
-    ++g_cheHeapRefreshes;
+    return n == CHEN_PAGE ? "the memory there is not committed writable data (code, read-only, reserved or free)"
+         : n == CHEN_NOHEAP ? "the game's heap is not known yet, so no heap address is allowed"
+         : n == CHEN_NOTLIVE ? "it is not inside a live block of the game's heap (a freed block, past a block's end, a heap header, or another heap)"
+         : n == CHEN_DENY ? "it is a thread's stack or SH4 Refined's own memory"
+         : n == CHEN_IMAGE ? "it is in a module image but not the exe's writable data (code, or another dll)"
+         : n == CHEN_MAPPED ? "it is mapped or other non-game memory"
+         : n == CHEN_BUDGET ? "it was not found in the first entries of the game's heap that one tick may check (a block that deep, or a stale pointer): the cheat waits" : "ok";
 }
-// 1 = [va, va + len) lies inside one committed heap range (the list as it is; built once, then again on a miss when CheHeapDue)
-static int CheInHeap(unsigned va, unsigned len)
+static HANDLE CheCrtHeap(void)  // the game's CRT heap, or NULL (not created yet / the cell holds no heap of this process)
 {
-    DWORD now;
-    if (CheInRanges(g_cheHeap, g_cheHeapN, va, len)) {
-        g_cheHeapUseless = 0;
-        return 1;
+    static unsigned s_badLogged;
+    HANDLE hs[64], h = NULL;
+    DWORD nh, i;
+    unsigned v;
+    if (g_cheCrt) return g_cheCrt;
+    if (!CheQuery(g_cheCrtCell, 4, PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY, NULL)) return NULL;
+    v = *(volatile const unsigned *)(ULONG_PTR)g_cheCrtCell;
+    if (!v) return NULL;  // (the CRT has not started yet)
+    nh = GetProcessHeaps(64, hs);
+    if (nh > 64) nh = 64;
+    for (i = 0; i < nh; ++i)
+        if ((unsigned)(ULONG_PTR)hs[i] == v) h = hs[i];
+    if (!h) {
+        if (s_badLogged != v && !g_cheLocked) {
+            s_badLogged = v;
+            Log("cheats: the game's heap handle %08X (at %08X) is not one of the process's heaps: no pointer chain may end in heap memory", v, g_cheCrtCell);
+        }
+        return NULL;
     }
-    now = GetTickCount();
-    if (!now) now = 1;
-    if (!CheHeapDue(now, g_cheHeapT, g_cheHeapUseless)) return 0;
-    g_cheHeapT = now;
-    CheHeapRefresh();
-    if (CheInRanges(g_cheHeap, g_cheHeapN, va, len)) {
-        g_cheHeapUseless = 0;
-        return 1;
+    g_cheCrt = h;
+    return h;
+}
+// 1 = [va, va + len) lies inside the data of one busy block of the game's CRT heap (locks the heap itself unless CheTickBody holds it).
+// v3.75 SH4-375-101: walks at most g_cheWalkCap entries (CHEN_BUDGET past it: no write this tick). Always from the heap's start, in one lock hold:
+// no Win32 call re-confirms a remembered block in O(1) safely (HeapValidate / HeapSize on a block freed since can break into a debugger or report
+// heap corruption; HeapWalk resumed from an entry kept across an unlock reads a header that may be freed, merged or reused since), so the steady
+// case costs the block's place in the walk, never more than the cheat's share.
+static int CheLiveBlock(unsigned va, unsigned len)
+{
+    HANDLE h = CheCrtHeap();
+    PROCESS_HEAP_ENTRY e;
+    int found = 0, own = 0, capped = 0;
+    unsigned n = 0;
+    if (!h) {
+        g_cheNo = CHEN_NOHEAP;
+        return 0;
     }
-    if (g_cheHeapUseless < 3) ++g_cheHeapUseless;
-    return 0;
+    if (g_cheLocked != h) {
+        if (!HeapLock(h)) return g_cheNo = CHEN_NOHEAP, 0;
+        own = 1;
+    }
+    memset(&e, 0, sizeof e);
+    __try {
+        for (;;) {
+            unsigned lo, hi;
+            if (n >= g_cheWalkCap) {  // v3.75 SH4-375-101: the share is used up: the cheat waits for this tick
+                capped = 1;
+                break;
+            }
+            if (!HeapWalk(h, &e)) break;
+            ++n;
+            if (!(e.wFlags & PROCESS_HEAP_ENTRY_BUSY) || (e.wFlags & (PROCESS_HEAP_REGION | PROCESS_HEAP_UNCOMMITTED_RANGE))) continue;
+            lo = (unsigned)(ULONG_PTR)e.lpData, hi = lo + e.cbData;
+            if (hi > lo && va >= lo && va + len <= hi && va + len > va) {
+                found = 1;
+                break;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        found = 0;
+    }
+    if (own) HeapUnlock(h);
+    if (n > g_cheWalkMax) g_cheWalkMax = n;
+    g_cheWalkCap -= n, g_cheWalkTick += n;  // (n <= the cap)
+    if (!found) g_cheNo = capped ? CHEN_BUDGET : CHEN_NOTLIVE;
+    return found;
 }
 static int CheClass(DWORD type) { return type == MEM_PRIVATE ? CHEM_PRIVATE : type == MEM_IMAGE ? CHEM_IMAGE : type == MEM_MAPPED ? CHEM_MAPPED : CHEM_OTHER; }
-static int CheMemWritable(void *ctx, unsigned va, unsigned len)  // writable game data only (cheats_sim.h CheTargetOk): the exe's data sections or the process heaps (v3.69 fix 2)
+static int CheMemWritable(void *ctx, unsigned va, unsigned len)  // writable game data only (cheats_sim.h CheTargetOk): the exe's data sections or a live block of the game's heap (v3.75 F-07)
 {
     CheRange deny[4];
     int nDeny;
     unsigned p = va;
     const unsigned end = va + len;
     (void)ctx;
+    g_cheNo = CHEN_PAGE, g_cheNoAt = va;
     if (!len || end < va) return 0;
     CheDeny(deny, &nDeny);
     while (p < end) {  // every region the bytes touch must be fine (the type of each, not only the first)
         MEMORY_BASIC_INFORMATION mbi;
         unsigned rend;
+        CheRange blk;
+        int cls;
+        g_cheNo = CHEN_PAGE;
         if (!VirtualQuery((LPCVOID)(ULONG_PTR)p, &mbi, sizeof mbi) || mbi.State != MEM_COMMIT) return 0;
         if ((mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mbi.Protect & (PAGE_READWRITE | PAGE_WRITECOPY))) return 0;  // (no executable page, no read-only page)
         rend = (unsigned)((ULONG_PTR)mbi.BaseAddress + mbi.RegionSize);
         if (!rend || rend > end) rend = end;
-        if (mbi.Type == MEM_PRIVATE && !CheInHeap(p, rend - p)) return 0;  // v3.69 fix 2 (CHE-004): private memory only inside a process heap
-        if (!CheTargetOk(CheClass(mbi.Type), p, rend - p, g_cheRg, g_cheRgN, deny, nDeny, g_cheHeap, g_cheHeapN)) return 0;
+        cls = CheClass(mbi.Type);
+        blk.lo = p, blk.hi = rend;  // v3.75 F-07: private memory only inside a live block of the game's heap (CheLiveBlock: all of [p, rend) in one block)
+        if (cls == CHEM_PRIVATE && !CheLiveBlock(p, rend - p)) return 0;
+        if (!CheTargetOk(cls, p, rend - p, g_cheRg, g_cheRgN, deny, nDeny, &blk, 1)) {
+            g_cheNo = cls == CHEM_PRIVATE ? CHEN_DENY : cls == CHEM_IMAGE ? (CheInRanges(g_cheRg, g_cheRgN, p, rend - p) ? CHEN_DENY : CHEN_IMAGE) : CHEN_MAPPED;
+            return 0;
+        }
         p = rend;
     }
+    g_cheNo = CHEN_OK;
     return 1;
 }
 static const CheMem kCheMem = { CheMemRead, CheMemWritable, NULL };
@@ -347,6 +395,7 @@ static void CheTickBody(void)
     int i;
     CheRange dest[CHE_TOTAL];  // v3.69 fix 1 (CHE-002): this tick's resolved destinations, in the layers' order
     unsigned char live[CHE_TOTAL];
+    int ptrLeft = 0;  // v3.75 SH4-375-101: the chain cheats still to run this tick
     if (!g_cheLockOk) return;
     if (g_cheMainStack.hi <= g_cheMainStack.lo) {  // the game thread's stack, remembered once (the dispatcher's thread)
         const NT_TIB *tib = (const NT_TIB *)NtCurrentTeb();
@@ -360,6 +409,9 @@ static void CheTickBody(void)
             if (g_cheRun[i].active && g_cheRun[i].applied && g_cheT[i].kind == CHEK_VALUE) g_cheRun[i].applied = 0, ++again;
         if (again) Log("cheats: %d value cheat(s) written again after a New Game / load / quick load / continue (the loaded game replaced the value)", again);
     }
+    g_cheWalkTick = 0;  // v3.75 SH4-375-101: the chain cheats that may walk the game's heap this tick share CHE_WALK_TICK entries
+    for (i = 0; i < g_cheN; ++i)
+        if (want && g_cheT[i].status == CHE_OK && g_cheT[i].on && g_cheT[i].usePtr && (g_cheT[i].kind == CHEK_FREEZE || (g_cheT[i].kind == CHEK_VALUE && !g_cheRun[i].applied))) ++ptrLeft;
     for (i = 0; i < g_cheN; ++i) {
         CheCheat *c = &g_cheT[i];
         CheRun *r = &g_cheRun[i];
@@ -385,13 +437,20 @@ static void CheTickBody(void)
             dest[i].lo = r->lastAt, dest[i].hi = r->lastAt + (unsigned)c->size, live[i] = 1;
             continue;
         }
+        g_cheWalkCap = c->usePtr ? CheWalkShare(CHE_WALK_TICK, g_cheWalkTick, ptrLeft--) : 0;  // v3.75 SH4-375-101: its share of the tick's walk (a fixed address walks nothing)
+        if (c->usePtr) {  // v3.75 F-07: the game's heap locked over the chain's checks, reads and the write (a block cannot be freed in between)
+            HANDLE hl = CheCrtHeap();
+            if (hl && HeapLock(hl)) g_cheLocked = hl;
+        }
         __try {
             res = CheResolve(c, &kCheMem, &at);
             if (res == CHER_OK) {
                 clash = CheDestClash(dest, live, i, at, (unsigned)c->size);  // v3.69 fix 1 (CHE-002): checked before the write
                 if (!clash && memcmp((const void *)(ULONG_PTR)at, c->bytes, (size_t)c->size)) memcpy((void *)(ULONG_PTR)at, c->bytes, (size_t)c->size);
             }
+            if (g_cheLocked) HeapUnlock(g_cheLocked), g_cheLocked = NULL;
         } __except (EXCEPTION_EXECUTE_HANDLER) {
+            if (g_cheLocked) HeapUnlock(g_cheLocked), g_cheLocked = NULL;  // v3.75 F-07: (before any log)
             CheDesc(c, d, sizeof d);
             Log("cheats: %s faulted (code %08lX): stopped", d, (unsigned long)GetExceptionCode());
             c->on = 0;  // (until the next read of the file)
@@ -403,7 +462,12 @@ static void CheTickBody(void)
             continue;
         }
         if (res != CHER_OK) {
-            if (r->why != res + 1 && r->logs < 6) {  // a refusal of the moment, once per reason (a chain waiting for a room is normal)
+            if (res == CHER_NOT_WRITABLE && !r->refLog) {  // v3.75 F-07: a refused write: once per cheat (while it stays on), with the rule that refused it
+                r->refLog = 1;
+                CheDesc(c, d, sizeof d);
+                Log("cheats: %s (%s): a write was refused at 0x%08X: %s; checked again every tick, not logged again", d, CheLayerName(c->layer), g_cheNoAt,
+                    CheNoWhy(g_cheNo));
+            } else if (r->why != res + 1 && r->logs < 6 && res != CHER_NOT_WRITABLE) {  // a refusal of the moment, once per reason (a chain waiting for a room is normal)
                 ++r->logs;
                 CheDesc(c, d, sizeof d);
                 LogV("cheats: %s waits: %s", d, CheResolveWhy(res));
@@ -434,11 +498,15 @@ static void CheTickBody(void)
         if (r->lastAt != at && r->logs < 12) {
             ++r->logs;
             CheDesc(c, d, sizeof d);
-            Log("cheats: %s: writing to 0x%08X", d, at);
+            if (c->usePtr && g_cheWalkMax)  // v3.75 F-07: the cost of the live-block check (heap entries one walk visited, at most)
+                Log("cheats: %s: writing to 0x%08X (the game's heap: up to %u entries walked per check)", d, at, g_cheWalkMax);
+            else
+                Log("cheats: %s: writing to 0x%08X", d, at);
         }
         r->lastAt = at;
         r->applied = 1;
     }
+    g_cheWalkCap = 0xFFFFFFFFu;  // v3.75 SH4-375-101: (no limit outside a tick)
     LeaveCriticalSection(&g_cheLock);
 }
 static void CheTick(void)  // its own __try: a fault here is a bug in the lock or the table, never the game's

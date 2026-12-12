@@ -1219,6 +1219,153 @@ static void TestEventDogs(void)
         printf("\n");
     }
 }
+// v3.75 R2 (U-1 / U-4): [Randomizer] EventDogs and Hanging; the room line of a room without a source placement
+static RmScan g_hs[RZ_STAGES][2];  // the stock scripts scanned with Hanging=1
+static void TestR2(void)
+{
+    static RmScan h0;
+    RzWin w = ExeWin();
+    int stage, v, k, scripts = 0, hangs = 0, left0 = 0, left1 = 0, var1 = 0, okSame = 1, okHang = 1, okKill = 1, okLeft = 1, roomMax = 0;
+    unsigned seen[RZ_STAGES * 2];
+    char buf[200];
+    // Hanging 0: the scan (and so every plan) is v3.74's byte for byte; Hanging 1: the stock table still matches
+    for (stage = 0; stage < RZ_STAGES; ++stage)
+        for (v = 0; v < 1 + g_has1[stage]; ++v) {
+            const unsigned p = Script(stage, v);
+            RmScan *h = &g_hs[stage][v];
+            int r, dup = 0, m;
+            RmScanScript2(&w, p, stage, 0, &h0);
+            okSame &= !memcmp(&h0, &g_sc[stage][v], sizeof h0);
+            CHECK(RmScanScript2(&w, p, stage, 1, h) && !h->overflow && h->hangOk, "v3.75 R2: stage %d visit %d scanned with Hanging", stage, v);
+            m = RmStockMatch(stage, v, p, h);
+            CHECK(m == 1 || (m < 0 && !h->n), "v3.75 R2: stage %d visit %d: the stock table with Hanging=1 (%d; %d sources, %d hanging)",
+                  stage, v, m, h->n, h->hangs);
+            CHECK(h->hangs == RmStockHangs(stage, v) && h->n - h->hangs == g_sc[stage][v].n, "v3.75 R2: %d:%d: %d hanging sources", stage,
+                  v, h->hangs);
+            if (h->roomMax > roomMax) roomMax = h->roomMax;
+            for (k = 0; k < h->n; ++k) {
+                const RmSlot *s = &h->s[k];
+                if (!s->hang) continue;
+                okHang &= (s->type == 3 || s->type == 9) && RmHangMode(s->type, s->mw) && !RmModeOk(s->type, s->mw) && !s->event &&
+                          RmSourceVariantOk(s->type, s->variant) && RmHighSpot(s->type, s->mw);
+                okKill &= s->kill > 0;  // (the dead stay dead: RmDeadFallback's RMD_HIDE)
+            }
+            for (k = 0; k < scripts; ++k) dup |= seen[k] == p;
+            if (dup) continue;
+            seen[scripts++] = p;
+            hangs += h->hangs;
+            for (r = 1; r < RZ_ROOMS; ++r) {
+                int n0 = 0, n1 = 0, j;
+                for (j = 1; j < RML_N; ++j) n0 += g_sc[stage][v].roomLeft[r][j], n1 += h->roomLeft[r][j];
+                left0 += g_sc[stage][v].roomLeft[r][RML_HANG], left1 += h->roomLeft[r][RML_HANG], var1 += h->roomLeft[r][RML_VARIANT];
+                for (j = 0; j < h->n; ++j) n1 += h->s[j].room == r;
+                for (j = 0; j < g_sc[stage][v].n; ++j) n0 += g_sc[stage][v].s[j].room == r;
+                okLeft &= n0 == n1;  // every kind-2 object of the room is a source or counted once
+            }
+            okLeft &= h->kind2 == g_sc[stage][v].kind2;
+        }
+    CHECK(okSame, "v3.75 R2: Hanging=0 scans exactly as v3.74 (RmScanScript)");
+    CHECK(hangs == RM_STOCK_HANGS && hangs == 136, "v3.75 R2: 136 hanging sources (Hummers 12 + 7, Tremers 117): %d", hangs);
+    CHECK(okHang && okKill, "v3.75 R2: every hanging source is a Hummer / Tremer on a wall or ceiling with a kill index");
+    CHECK(roomMax <= RM_ROOM_MAX && roomMax == 30, "v3.75 R2: at most %d sources in one room with Hanging (RM_ROOM_MAX %d)", roomMax, RM_ROOM_MAX);
+    CHECK(okLeft && left0 == 192 && left1 == 8, "v3.75 R2: left alone 'on a wall or ceiling': %d (Hanging 0: tools/rzmon_scan.py's 192), "
+          "%d (Hanging 1: the Gum Heads' 0x70)", left0, left1);
+    printf("  v3.75 R2: Hanging=1: %d hanging sources; %d placement(s) left 'a variant past the stat rows' (the Hummers v1 too)\n", hangs, var1);
+    {   // the room line of a room without a source: Forest 1st half room 3 (7 Hummers on the trees: 4 v0, 3 v1)
+        const int n0 = RmLeftSay(&g_sc[3][0], 3, buf, sizeof buf);
+        int m0 = 0, m1 = 0;
+        for (k = 0; k < g_sc[3][0].n; ++k) m0 += g_sc[3][0].s[k].room == 3;
+        for (k = 0; k < g_hs[3][0].n; ++k) m1 += g_hs[3][0].s[k].room == 3;
+        CHECK(!m0 && g_sc[3][0].roomLeft[3][RML_HANG] == 7 && n0 >= 7 && strstr(buf, "7 on a wall or ceiling"),
+              "v3.75 R2: Forest room 3:3, Hanging 0: no source; %d left: %s", n0, buf);
+        printf("  v3.75 R2: room 3:3 (Hanging 0): %d left alone: %s\n", n0, buf);
+        RmLeftSay(&g_hs[3][0], 3, buf, sizeof buf);
+        CHECK(m1 == 4 && !g_hs[3][0].roomLeft[3][RML_HANG] && g_hs[3][0].roomLeft[3][RML_VARIANT] == 3 && strstr(buf, "3 a variant past"),
+              "v3.75 R2: room 3:3, Hanging 1: 4 sources, the 3 Hummers v1 left (%s)", buf);
+        CHECK(RmLeftSay(&g_sc[3][0], 0, buf, sizeof buf) == 0 && !buf[0], "v3.75 R2: no room 0");
+    }
+    {   // a hanging Hummer (Forest 3:3, mode 0060): a walker with a floor under it, none without one (kept), a Hummer keeps its word
+        const RmScan *sc = &g_hs[3][0];
+        int idx[RM_ROOM_MAX], m = RoomIdx(sc, 3, idx), seed, walk = 0, hum = 0, okNo = 1, okWord = 1;
+        RmRec rec[RM_ROOM_MAX];
+        RmPick p[RM_ROOM_MAX];
+        RmPlanStat st;
+        unsigned char yes[RM_ROOM_MAX], no[RM_ROOM_MAX];
+        memset(yes, 1, sizeof yes), memset(no, 0, sizeof no);
+        for (seed = 1; seed <= 200 && m == 4; ++seed) {
+            RmPlanIn in = In(RMM_ALL, (unsigned)seed * 2654435761u, 3, 0, 3, 0, RM_MON_TARGETS, RM_MON_TARGETS);
+            NoRecs(rec, m);
+            RmPlanRoom(&in, sc, idx, m, rec, yes, p, &st);
+            for (k = 0; k < m; ++k) {
+                const RmSlot *s = &sc->s[idx[k]];
+                const unsigned mw = RmModeWord(s->type, s->mw, p[k].type, p[k].variant);
+                okWord &= s->hang && s->mw == 0x0060 && (p[k].type == 3 ? mw == 0x0060 : mw == (unsigned)p[k].variant << 8);
+                walk += !RmIsFlyer(p[k].type) && p[k].why == RMW_ROLL, hum += p[k].type == 3;
+            }
+            RmPlanRoom(&in, sc, idx, m, rec, no, p, &st);
+            for (k = 0; k < m; ++k) okNo &= p[k].type == 3 && !p[k].variant && (p[k].why == RMW_FLOOR || p[k].why == RMW_ROLL);
+            okNo &= !st.changed && st.floor > 0;
+        }
+        CHECK(m == 4 && walk > 400 && hum > 0 && okWord, "v3.75 R2: hanging Hummers with a floor under them: %d walkers, %d Hummers "
+              "(a Hummer keeps mode 0060, another type the plain word)", walk, hum);
+        CHECK(m == 4 && okNo, "v3.75 R2: no floor under them: every one stays a Hummer as placed (RMW_FLOOR)");
+    }
+    {   // a hanging Tremer (Water Prison): a Tremer drawn keeps its turn (no floor needed), another type needs the floor
+        const RmScan *sc = &g_hs[4][0];
+        int room, tre = 0, oth = 0, okT = 1;
+        for (room = 1; room < RZ_ROOMS; ++room) {
+            int idx[RM_ROOM_MAX], m = RoomIdx(sc, room, idx), seed;
+            RmRec rec[RM_ROOM_MAX];
+            RmPick p[RM_ROOM_MAX];
+            RmPlanStat st;
+            unsigned char no[RM_ROOM_MAX];
+            memset(no, 0, sizeof no);
+            for (seed = 1; seed <= 20 && m; ++seed) {
+                RmPlanIn in = In(RMM_ALL, (unsigned)seed * 97u, 4, 0, room, 0, RM_MON_TARGETS, RM_MON_TARGETS);
+                NoRecs(rec, m);
+                RmPlanRoom(&in, sc, idx, m, rec, no, p, &st);
+                for (k = 0; k < m; ++k) {
+                    const RmSlot *s = &sc->s[idx[k]];
+                    if (!s->hang || s->type != 9) continue;
+                    if (p[k].type == 9) ++tre, okT &= (RmModeWord(9, s->mw, 9, p[k].variant) & 0xF0u) == (s->mw & 0xF0u);
+                    else ++oth, okT &= RmIsFlyer(p[k].type);  // no floor: only a flyer leaves the stock type
+                }
+            }
+        }
+        CHECK(tre > 0 && okT, "v3.75 R2: hanging Tremers without a floor: %d stay Tremers (their turn kept), %d became Hummers", tre, oth);
+    }
+    {   // the event dogs: EventDogs=1 rolls them before story flag 0x130 too (the same draw as after it); 0 = v3.74 (as placed)
+        const RmScan *sc = &g_sc[2][0];
+        int idx[RM_ROOM_MAX], m = RoomIdx(sc, 2, idx), seed, changed = 0, plans = 0, okOld = 1, okNew = 1, okWord = 1;
+        RmRec rec[RM_ROOM_MAX];
+        RmPick p[RM_ROOM_MAX], q[RM_ROOM_MAX];
+        RmPlanStat st;
+        unsigned char yes[RM_ROOM_MAX];
+        memset(yes, 1, sizeof yes);
+        for (seed = 1; seed <= 300 && m == 3; ++seed) {
+            RmPlanIn in = In(RMM_ALL, (unsigned)seed * 2654435761u, 2, 0, 2, 0, RM_MON_TARGETS, RM_MON_TARGETS);
+            NoRecs(rec, m);
+            RmPlanRoom(&in, sc, idx, m, rec, yes, p, &st);  // EventDogs 0 (the field's default), flag clear: v3.74
+            for (k = 0; k < m; ++k) okOld &= p[k].why == RMW_EVENT && p[k].type == 0x0A && !p[k].variant;
+            in.eventRoll = 1;
+            RmPlanRoom(&in, sc, idx, m, rec, yes, p, &st);  // EventDogs 1, flag clear
+            okNew &= !st.event && st.eventPlanned == 3;
+            in.released = 1;
+            RmPlanRoom(&in, sc, idx, m, rec, yes, q, &st);  // EventDogs 1, flag set: the same draw
+            for (k = 0; k < m; ++k) {
+                const RmSlot *s = &sc->s[idx[k]];
+                const unsigned mw = RmModeWord(s->type, s->mw, p[k].type, p[k].variant);
+                okNew &= p[k].why != RMW_EVENT && p[k].type == q[k].type && p[k].variant == q[k].variant;
+                okWord &= p[k].type == 0x0A ? (mw & 0xFu) == (s->mw & 0xFu) && RmEventDogMode(0x0A, mw) : mw == (unsigned)p[k].variant << 8;
+                changed += p[k].type != 0x0A || p[k].variant, ++plans;
+            }
+        }
+        CHECK(m == 3 && okOld, "v3.75 R2: EventDogs 0: the event dogs stay as placed before flag 130 (v3.74)");
+        CHECK(m == 3 && okNew && changed * 10 > plans * 7, "v3.75 R2: EventDogs 1: rolled before flag 130 too, the same draw as after it "
+              "(%d of %d changed)", changed, plans);
+        CHECK(okWord, "v3.75 R2: a Sniffer Dog drawn keeps its spawn mode 6 / 7 (asleep for the cut-scene), another type the plain word");
+    }
+}
 static void TestRollAgain(void)
 {
     // the user's v3.50 log (21:07 - 21:33; seed 1398963150, All Worlds, Change Each Visit On, Gum Heads in): every roll of
@@ -2252,6 +2399,7 @@ int main(int argc, char **argv)
         TestEventDogs();      // v3.51 SN351
         TestRollAgain();      // v3.51 SN351
         TestRz358();          // v3.58 RZ358
+        TestR2();             // v3.75 R2
     }
     TestMadeUp();
     TestDesc();

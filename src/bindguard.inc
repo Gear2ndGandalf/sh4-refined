@@ -332,14 +332,21 @@ static void BgMenuTick(void)  // OmniSticks, after the stock 0x553D20 and PwGame
 }
 
 // ---------------------------------------------------------------- the ini, the install, the session line
-static int BgReadKey(const char *key, int was)  // 0 / 1 (also Off / On); anything else = 1 (logged)
+// v3.75 IV375 D1-02: one reader at the start and live: any switch word (On / Off / 1 / 0 / Yes / No / True / False); an empty or
+// unknown value keeps `was` (at start the default 1) and is logged once (it read as Off at the start, On live before)
+static int BgParse(const char *key, const char *buf, int was)
+{
+    int ok;
+    const int v = IvSwitch(buf, was, &ok);
+    if (!ok) IniNotUnderstood("Input", key, buf, was ? "1 (on)" : "0 (off)");
+    return v;
+}
+static int BgReadKey(const char *key, int was)  // 0 / 1 (also Off / On / Yes / No / True / False)
 {
     char buf[32];
     if (g_iniFallback) IniStr("Input", key, buf, sizeof buf);
     else GetPrivateProfileStringA("Input", key, was ? "1" : "0", buf, sizeof buf, g_iniPath);
-    if (!strcmp(buf, "0") || !_stricmp(buf, "Off")) return 0;
-    if (strcmp(buf, "1") && _stricmp(buf, "On") && LogQuota(&g_bgQBad, 4)) Log("bindings: [Input] %s=%s is not 0 or 1: 1 (on)", key, buf);
-    return 1;
+    return BgParse(key, buf, was);
 }
 static void BgIniReread(void)  // OmIniReread (SH4Refined.ini changed while the game runs)
 {
@@ -377,8 +384,13 @@ static int BgTablesCheck(void)
 static void BgInstall(void)  // Init, after ButtonConfigInstall (and after OmInstall: BgMenuTick runs from OmniSticks)
 {
     static const Site kCall = { 0x526C93, { 0x68, 0xD0, 0x1A, 0x09, 0x01, 0xE8, 0x93, 0x1B, 0xFF, 0xFF }, 10 };  // push 01091AD0; call 518830
-    g_bgLive = IniInt("Input", "LiveBindings") != 0;
-    g_bgGuard = IniInt("Input", "MenuGuard") != 0;
+    {
+        char buf[32];
+        IniStr("Input", "LiveBindings", buf, sizeof buf);  // (IniStr adds a missing key with its default, as IniInt did)
+        g_bgLive = BgParse("LiveBindings", buf, 1);
+        IniStr("Input", "MenuGuard", buf, sizeof buf);
+        g_bgGuard = BgParse("MenuGuard", buf, 1);
+    }
     g_bgTablesOk = BgTablesCheck();
     if (!g_bgTablesOk) {
         Log("bindings: the exe's input name / code tables (005FF3D0, 005FF440, 005FF4B0, 005FF6F0) are not the stock ones: no live "

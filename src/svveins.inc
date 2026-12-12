@@ -1551,12 +1551,14 @@ static int SvVeinsDraw(void *dev)
         ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 171 /*BLENDOP*/, layer == 1 || layer == 4 ? 4 /*MAX*/ : 1 /*ADD*/);
         for (i = 0; i < g_svvStrN; ++i) {
             const SvvStr *s = &g_svvStr[i];
-            const int cnt = s->rows * s->K, base = g_svvDn;
+            const int cnt = s->rows * s->K;
+            int base;
             if (s->layer != layer) continue;
             if (g_svvDn + cnt > SVV_DV || g_svvIn + (s->rows - 1) * (s->K - 1) * 6 > SVV_DI) {
                 drawn += SvvFlush(dev);
-                if (cnt > SVV_DV) continue;
+                if (cnt > SVV_DV || (s->rows - 1) * (s->K - 1) * 6 > SVV_DI) continue;  // v3.75 E2-01: + a strip whose indices alone pass g_svvDi
             }
+            base = g_svvDn;  // v3.75 E2-01: read after the flush (it resets g_svvDn): the strip's indices start at its own vertices
             for (r = 0; r < cnt; ++r) {
                 const GvVtx *a = &g_svvPv[s->first + r];
                 GvVtx *o = &g_svvDv[g_svvDn + r];

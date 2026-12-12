@@ -1026,19 +1026,19 @@ static int TpkWriteFile(const char *name, const char *text, int len)  // .tmp + 
     int i;
     TpkPath(path, sizeof path, name);
     sprintf_s(tmp, sizeof tmp, "%s.tmp", path);
-    f = CreateFileA(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    f = U8CreateFile(tmp, GENERIC_WRITE, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL);  // v3.75 E3-08: g_tpkDir may be UTF-8
     if (f == INVALID_HANDLE_VALUE) return 0;
     WriteFile(f, text, (DWORD)len, &put, NULL);
     CloseHandle(f);
     if (put != (DWORD)len) {
-        DeleteFileA(tmp);
+        U8DeleteFile(tmp);
         return 0;
     }
     for (i = 0; i < 10; ++i) {  // a reader may hold the old file a moment
-        if (MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING)) return 1;
+        if (U8MoveFileEx(tmp, path, MOVEFILE_REPLACE_EXISTING)) return 1;
         Sleep(20);
     }
-    DeleteFileA(tmp);
+    U8DeleteFile(tmp);
     return 0;
 }
 
@@ -1149,8 +1149,8 @@ static int TpkLoadKey(TpkJobKey *jk, const TpkKeyReq *q)
     int r;
     if (!q->hasFile) return TPK_R_REF_MD5;
     sprintf_s(path, sizeof path, "%s\\%016I64x.dds", g_tpkDir, q->key);
-    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
-                    FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    f = U8CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, OPEN_EXISTING,
+                    FILE_FLAG_SEQUENTIAL_SCAN);
     if (f == INVALID_HANDLE_VALUE) {
         sprintf_s(jk->why, sizeof jk->why, "cannot open %016I64x.dds (error %lu)", q->key, GetLastError());
         return TPK_R_REF_BYTES;
@@ -1213,7 +1213,7 @@ static void TpkPreloadRevert(TpkJobKey *k)
     char path[MAX_PATH], why[96];
     WIN32_FILE_ATTRIBUTE_DATA fa;
     sprintf_s(path, sizeof path, "%s\\%016I64x.dds", g_texDir, k->key);
-    if (!g_texPack || !GetFileAttributesExA(path, GetFileExInfoStandard, &fa)) return;  // no installed file: the stock data
+    if (!g_texPack || !U8GetAttrEx(path, &fa)) return;  // no installed file: the stock data
     if (fa.nFileSizeHigh || !TpkHeldTryAdd(fa.nFileSizeLow)) {  // v3.71.0 P2 PS371: reserved first (compare-and-swap)
         k->fstate = 2;
         return;
@@ -1254,9 +1254,9 @@ static void TpkPollRequest(DWORD now)
     TpkJob *j;
     int i, acc = 0;
     TpkPath(path, sizeof path, "request.ini");
-    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &fa)) return;
+    if (!U8GetAttrEx(path, &fa)) return;
     if (!CompareFileTime(&fa.ftLastWriteTime, &g_tpkReqTime) && fa.nFileSizeLow == g_tpkReqSize) return;
-    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    f = U8CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, OPEN_EXISTING, 0);
     if (f == INVALID_HANDLE_VALUE) return;  // (being replaced: the next poll)
     if (fa.nFileSizeHigh || fa.nFileSizeLow > TPK_REQ_MAX_BYTES) got = 0;
     else if (!ReadFile(f, text, TPK_REQ_MAX_BYTES, &got, NULL)) got = 0;
@@ -1382,10 +1382,10 @@ static DWORD WINAPI TpkWatch(void *unused)
     {
         WIN32_FILE_ATTRIBUTE_DATA fa;
         TpkPath(path, sizeof path, "request.ini");
-        if (GetFileAttributesExA(path, GetFileExInfoStandard, &fa)) {
+        if (U8GetAttrEx(path, &fa)) {
             static char text[TPK_REQ_MAX_BYTES + 1];
-            HANDLE f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                                   OPEN_EXISTING, 0, NULL);
+            HANDLE f = U8CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                   OPEN_EXISTING, 0);
             DWORD got = 0;
             if (f != INVALID_HANDLE_VALUE) {
                 if (!fa.nFileSizeHigh && fa.nFileSizeLow <= TPK_REQ_MAX_BYTES && !ReadFile(f, text, TPK_REQ_MAX_BYTES, &got, NULL))
@@ -1410,7 +1410,7 @@ static DWORD WINAPI TpkWatch(void *unused)
         WaitForSingleObject(g_tpkWake, 250);
     }
     TpkPath(path, sizeof path, "session.ini");
-    DeleteFileA(path);
+    U8DeleteFile(path);
     return 0;
 }
 
@@ -1423,11 +1423,11 @@ static int TpkMkDirs(const char *base, const char *rel)  // base exists; makes b
     for (i = bl + 1; p[i]; ++i)
         if (p[i] == '\\') {
             p[i] = 0;
-            CreateDirectoryA(p, NULL);
+            U8CreateDir(p);
             p[i] = '\\';
         }
-    CreateDirectoryA(p, NULL);
-    return GetFileAttributesA(p) != INVALID_FILE_ATTRIBUTES;
+    U8CreateDir(p);
+    return U8GetAttr(p) != INVALID_FILE_ATTRIBUTES;
 }
 
 // Init, after TexPackReadIni (g_texDir) and before TexPackInstall (which installs the five hooks for the key table too).
@@ -1438,6 +1438,7 @@ static void TpkReadIni(void)
     g_tpkOn = 0;
     g_tpkPokeIni = poke != 0;
     IniStr("Textures", "PokeDir", dir, sizeof dir);
+    U8Normalize(dir, sizeof dir);  // v3.75 E3-08: UTF-8 (valid UTF-8 as it is, else the ACP turned into UTF-8)
     g_tpkMaxMB = TpkMaxMBClamp(g_iniFallback ? TPK_MAXMB_DEF : (int)GetPrivateProfileIntA("Textures", "PokeMaxMB", TPK_MAXMB_DEF, g_iniPath));
     g_tpkSwap = g_iniFallback ? 0 : GetPrivateProfileIntA("Textures", "PokeSwap", 0, g_iniPath) == 1;
     g_tpkRemakeOn = g_iniFallback ? 1 : GetPrivateProfileIntA("Textures", "PokeRemake", 1, g_iniPath) != 0;  // v3.74.0 RM374 (hidden)
@@ -1453,13 +1454,13 @@ static void TpkReadIni(void)
     sprintf_s(ts, sizeof ts, "%s" OWN_DIR "\\Texture Studio", g_dir);  // g_dir ends with a backslash
     if (g_tpkDirSet) {
         if (dir[1] == ':' || (dir[0] == '\\' && dir[1] == '\\')) strcpy_s(g_tpkDir, sizeof g_tpkDir, dir);
-        else sprintf_s(g_tpkDir, sizeof g_tpkDir, "%s%s", g_dir, dir);
-        if (GetFileAttributesA(g_tpkDir) == INVALID_FILE_ATTRIBUTES) {
+        else U8JoinDir(g_tpkDir, sizeof g_tpkDir, g_dir, dir);  // v3.75 E3-08: one UTF-8 path
+        if (U8GetAttr(g_tpkDir) == INVALID_FILE_ATTRIBUTES) {
             Log("texture poke: PokeDir \"%s\" does not exist: the live preview is off (Texture Studio makes it; start it once)", g_tpkDir);
             return;
         }
     } else {
-        if (GetFileAttributesA(ts) == INVALID_FILE_ATTRIBUTES) {
+        if (U8GetAttr(ts) == INVALID_FILE_ATTRIBUTES) {
             Log("texture poke: SH4 Texture Studio is not installed (no " OWN_DIR "\\Texture Studio\\) and PokeDir is empty: the live "
                 "preview is off");
             return;
@@ -1475,7 +1476,7 @@ static void TpkReadIni(void)
         FILE *f = NULL;
         char line[256];
         int cap = 0;
-        if (fopen_s(&f, ex, "r") || !f) {
+        if (U8Fopen(&f, ex, L"r") || !f) {
             Log("texture poke: no exclude.txt in %s: the live preview stays off (it would not protect Playable Eileen's live "
                 "textures); SH4 Refined's installer puts it there", g_texDir);
             return;
@@ -1549,5 +1550,5 @@ static void TpkStop(void)
     InterlockedExchange(&g_tpkStop, 1);
     if (g_tpkWake) SetEvent(g_tpkWake);
     TpkPath(path, sizeof path, "session.ini");
-    DeleteFileA(path);
+    U8DeleteFile(path);
 }

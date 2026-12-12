@@ -61,7 +61,8 @@ static int WvOnRoomLoad(int room)
         if (LogQuota(&g_wvQuotaLoad, 400))
             Log("visits: room %d:%d after a load (%s): no room or world entry; world visit %08X %s (room entries %u)", stage, room,
                 "a save applied: the enemy manager's stage -2", g_wvVis.world, (f & WVF_RESUMED) ? "resumed (this stage's last visit this session)" :
-                (f & WVF_UNKNOWN) ? "= the seed's own (no visit of this stage this session)" : "goes on", WvRoomOf(&g_wvVis, stage, room));
+                (f & WVF_UNKNOWN) ? "begins (a visit of its own: no visit of this stage this session)" /* v3.75 R1 (was the seed's own, 0) */ :
+                "goes on", WvRoomOf(&g_wvVis, stage, room));
     }
     if (kind == WV_OUT && WvIsWorld(prev) && LogQuota(&g_wvQuota, 400))
         LogV("world visit: left world %d for stage %d room %d", prev, stage, room);
@@ -69,7 +70,7 @@ static int WvOnRoomLoad(int room)
 }
 static void WvSessionLine(void)  // randomizer.inc RzSessionLine
 {
-    Log("visits: session: %u room entr%s, %u world visit(s), %u load(s) (%u resumed a stage's visit, %u the seed's own), %u world "
+    Log("visits: session: %u room entr%s, %u world visit(s), %u load(s) (%u resumed a stage's visit, %u began one of their own), %u world "  // v3.75 R1
         "reset(s), %u room load(s) ignored (room 0)", g_wvVis.entries, g_wvVis.entries == 1 ? "y" : "ies", g_wvVis.worldEntries,
         g_wvVis.loads, g_wvVis.resumes, g_wvVis.unknowns, g_wvVis.resets, g_wvVis.ignored);
 }

@@ -179,9 +179,10 @@ static void RgReadIni(void)
         g_rgDelay = keepD;  // v3.47 RG347 inspection 2: as above
     } else {
         IniStr("Gameplay", "RegenDelay", buf, sizeof buf);
-        d = RgClampDelay(atoi(buf));
-        if (d != atoi(buf)) Log("regeneration: [Gameplay] RegenDelay=%s is kept within 10-120 s: %d", buf, d);
-        g_rgDelay = d;
+        d = IvInt(buf, INT_MIN, INT_MAX, RG_DELAY_DEF, &known);  // v3.75 IV375 A1-02: empty / not a number = the default 30 (as the re-read), logged once
+        if (!known) IniNotUnderstood("Gameplay", "RegenDelay", buf, "30");
+        else if (RgClampDelay(d) != d) Log("regeneration: [Gameplay] RegenDelay=%s is kept within 10-120 s: %d", buf, RgClampDelay(d));
+        g_rgDelay = RgClampDelay(d);
     }
 }
 static void RgInit(void)  // GameplayInstall (GpReadIni / GpTexts): before the Options tables
@@ -248,8 +249,10 @@ static void RgIniReread(void)  // GpIniReread: SH4Refined.ini changed (an edit o
     char buf[64];
     int v, known, d;
     if (g_iniFallback) return;
-    GetPrivateProfileStringA("Gameplay", "RegenDelay", "", buf, sizeof buf, g_iniPath);
-    d = buf[0] ? RgClampDelay(atoi(buf)) : RG_DELAY_DEF;  // v3.47 RG347 inspection 1: a deleted / empty key = the default
+    GetPrivateProfileStringA("Gameplay", "RegenDelay", "\x01", buf, sizeof buf, g_iniPath);
+    d = buf[0] == '\x01' ? RG_DELAY_DEF : IvInt(buf, INT_MIN, INT_MAX, (int)g_rgDelay, &known);  // v3.47 RG347 inspection 1: a deleted key = the default; v3.75 IV375 A1-02: an empty / unknown value keeps the current one
+    if (buf[0] != '\x01' && !known) IniNotUnderstood("Gameplay", "RegenDelay", buf, "the current value");
+    d = RgClampDelay(d);
     if (d != g_rgDelay) {
         Log("regeneration: [Gameplay] RegenDelay read again: %d s (was %ld s)", d, g_rgDelay);
         InterlockedExchange(&g_rgDelay, d);

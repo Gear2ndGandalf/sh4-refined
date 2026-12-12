@@ -123,14 +123,12 @@ static void MpTexts(void)
     Encode(g_txtMp[MPM_SCRAP], sizeof g_txtMp[0], "To Scrap Book");
     Encode(g_txtMp[MPM_TOMAP], sizeof g_txtMp[0], "To Map");
 }
-static int MpReadKey(const char *buf)  // 0 / 1 (also Off / On); else 1 (logged once per word)
+static int MpReadKey(const char *buf, int cur)  // v3.75 IV375 D5-05: On / Off / 1 / 0 / Yes / No / True / False; else keeps cur (the default 1 at start), logged once
 {
-    static char s_last[32] = "\x01";
-    const int off = !strcmp(buf, "0") || !_stricmp(buf, "Off");
-    if (!off && strcmp(buf, "1") && _stricmp(buf, "On") && strcmp(buf, s_last) && LogQuota(&g_mpQBad, 4))
-        Log("map prompts: [Input] MapShortcut=%s is not 0 or 1: 1 (on)", buf);
-    strcpy_s(s_last, sizeof s_last, buf);
-    return !off;
+    int ok;
+    const int v = IvSwitch(buf, cur, &ok);
+    if (!ok) IniNotUnderstood("Input", "MapShortcut", buf, cur ? "1 (on)" : "0 (off)");
+    return v;
 }
 static void MpSetLocked(int v, const char *from)  // under GpLock
 {
@@ -153,8 +151,7 @@ static int __cdecl MpIn(BYTE *cfg, int count)
     (void)cfg;
     (void)count;
     if (!g_mpReady) {
-        ((Fn1)0x56CC40)(0x9C44);  // the buzzer: nothing to change
-        return 0;
+        return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold  // the buzzer: nothing to change
     }
     GpLock();
     v = StepValue(g_mpOn != 0, 2);
@@ -176,7 +173,7 @@ static void MpIniReread(void)  // OmIniReread (under GpLock)
     int v;
     if (g_iniFallback || g_mpUnsaved) return;  // the menu's value stands until it is saved or set again
     GetPrivateProfileStringA("Input", "MapShortcut", kMpName[g_mpOn != 0], buf, sizeof buf, g_iniPath);
-    v = MpReadKey(buf);
+    v = MpReadKey(buf, g_mpOn != 0);
     if (v == (g_mpOn != 0)) return;
     Log("map prompts: [Input] MapShortcut read again: %d (was %d)", v, g_mpOn != 0);
     InterlockedExchange(&g_mpOn, v);
@@ -199,7 +196,7 @@ static void MpInstall(void)  // Init, after BgInstall
     GpPatch set[4];
     MpTexts();
     IniStr("Input", "MapShortcut", buf, sizeof buf);
-    g_mpOn = MpReadKey(buf);
+    g_mpOn = MpReadKey(buf, 1);
     g_mpSnap = g_mpOn;
     if (!SiteOk(&kZoom) || !SiteOk(&kScrap) || !SiteOk(&kLink) || !SiteOk(&kToMap) || !SiteOk(&kFlag) || !SiteOk(&kFade) ||
         *(volatile const DWORD *)0x1090888) {

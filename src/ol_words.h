@@ -1061,15 +1061,15 @@
 #define OLW_RANDO_EILEEN_OUTFIT_V_RANDOM             "Random"  /* Gameplay > Randomizer / Eileen Outfit */
 #define OLW_RANDO_EILEEN_OUTFIT_VD_RANDOM            "Random: Dress or Nurse, new with each draw."  /* Gameplay > Randomizer / Eileen Outfit / Random */
 #define OLW_RANDO_REROLL_L                           "Reroll"  /* Gameplay > Randomizer / Reroll */
-#define OLW_RANDO_REROLL_D                           "When to draw again. Loading a save never does."  /* Gameplay > Randomizer / Reroll */
+#define OLW_RANDO_REROLL_D                           "When to draw again. Retrying a load never does."  /* Gameplay > Randomizer / Reroll */
 #define OLW_RANDO_REROLL_V_OFF                       "Off"  /* Gameplay > Randomizer / Reroll */
 #define OLW_RANDO_REROLL_VD_OFF                      "Off: one draw, with your weights exactly."  /* Gameplay > Randomizer / Reroll / Off */
 #define OLW_RANDO_REROLL_V_BY_WORLD                  "By World"  /* Gameplay > Randomizer / Reroll */
-#define OLW_RANDO_REROLL_VD_BY_WORLD                 "By World: new weights and a new draw each world."  /* Gameplay > Randomizer / Reroll / By World */
+#define OLW_RANDO_REROLL_VD_BY_WORLD                 "By World: new weights and draw each world entry."  /* Gameplay > Randomizer / Reroll / By World */
 #define OLW_RANDO_REROLL_V_BY_ROOM                   "By Room"  /* Gameplay > Randomizer / Reroll */
 #define OLW_RANDO_REROLL_VD_BY_ROOM                  "By Room: new weights and a new draw each room."  /* Gameplay > Randomizer / Reroll / By Room */
 #define OLW_RANDO_ROLL_NOW_L                         "Roll Now"  /* Gameplay > Randomizer / Roll Now */
-#define OLW_RANDO_ROLL_NOW_D                         "A new seed now; each New Game gets one too."  /* Gameplay > Randomizer / Roll Now */
+#define OLW_RANDO_ROLL_NOW_D                         "A new seed now; loads keep it until a New Game."  /* Gameplay > Randomizer / Roll Now */
 #define OLW_IT_ONE_WEAPON_MODE_L                     "One Weapon Mode"  /* Randomizer > Item Types / One Weapon Mode */
 #define OLW_IT_ONE_WEAPON_MODE_D                     "Random weapons in One Weapon games."  /* Randomizer > Item Types / One Weapon Mode */
 #define OLW_IT_ONE_WEAPON_MODE_V_OFF                 "Off"  /* Randomizer > Item Types / One Weapon Mode */

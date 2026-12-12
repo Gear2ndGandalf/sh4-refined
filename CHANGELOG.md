@@ -4,6 +4,89 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.75.0 (new, not yet tested in game)
+
+A round of fixes after a full audit of v3.74.0: the Randomizer keeps your seed over a load and rolls more enemies, a number
+of crashes and hangs are closed, the settings file is read more kindly, data cheats are held to the game's own memory, and
+the words in the README, the ini file and the Options menu match what the game does.
+
+**Enemy Randomizer (a trial: new in this version, each part can be turned off)**
+
+- **Roll Now and a Seed you set win over a loaded save.** Until now loading a save brought back the seed it was saved with.
+  Roll Now, or a Seed you change in the ini while the game runs, now pins the seed: a load keeps it (the save takes it at its
+  next save) until a New Game rolls a fresh one. Hidden key `[Randomizer] SeedPinned` (0 = as v3.74.0).
+- **By World changes when you come back from a load.** A load into a world you have not visited since the game started now
+  begins a visit of its own, so By World draws anew there (it kept the seed's own draw before and looked dead). Every entry
+  into a world is a visit, through the hole and back too. A retry in the same world (Quick Load, Continue) still never draws again.
+- **The Subway's first three Sniffer Dogs and the hanging Hummers and Tremers now roll too.** The dogs roll at every room
+  load and before their cut-scene (one drawn as a Sniffer Dog sleeps until the cut-scene as placed, any other type is made
+  awake). Hummers and Tremers on a wall, tree or ceiling roll as well: one drawn as its own type keeps its spot, a Hummer drawn
+  for a Tremer flies at the spot, any other type stands on the floor under it, or the placement stays as placed when no floor is
+  found. Hidden keys `[Randomizer] EventDogs` and `Hanging` (1 each; 0 = as v3.74.0). Still never changed: story, boss and event
+  monsters, the story ghosts, Walter, Wall Men, Wheelchairs and the Patient.
+
+**Fixes that prevent crashes or hangs**
+
+- A fault while Custom Content starts up now keeps it off for the whole session; before, an Options exit or a pack row could
+  switch it back on and run the faulty code again.
+- Turning Menu Aspect off (`[Window] AspectMenu=0`), or one Options site failing, no longer takes four unrelated features down with it.
+- The Shadows page's preview, when it faults, switches itself off for the session instead of leaking a reference every frame.
+  With the Shadows hooks not installed, the drawn-shadow preview no longer builds a mask it cannot use. Texture Pool 1 under dgVoodoo2
+  and an overlay buffer used past its lock are closed.
+- A controller change no longer freezes Room 302 for a moment: the key `[Input] PadWatchThread` is now really written to a new ini and read.
+- Bloom, Colour Grading and the Otherworld Lens are no longer drawn on the Game Over and results screens.
+
+**Fixes**
+
+- After Shock now has its look under Thermal and Spirit Vision (the stun and the copies), and stale sparks no longer show when it
+  is switched Off then On.
+- Switching the pause menu's Dress / Nurse no longer changes the cut-scene outfit setting; only Outfit changes.
+- A grey Options row buzzes once per press instead of on every frame you hold the button.
+- Frame Rate: a value that is not 30, 60, 120 or 180 (90, 45, a word) now runs at 30 and is logged once (it ran 60 before).
+- Shadow Edge, Shadow Darkness and the Filter Strength rows are named in the log when the shadow hooks are lost.
+- The voice list knows voice 274; Vsync follows dgVoodoo2's own setting: `[DirectX] ForceVerticalSync` (hidden) overrides it.
+
+**Settings file**
+
+- **Tolerant values.** A misspelt or empty value in a switch, number or word key (`EnemyFollow=Onn`, `Regen=`, `FollowKeepDoors=Alwys`)
+  now keeps the current value and is logged once ("ini: [Section] Key=value not understood; keeping ...") instead of switching
+  something off or on by accident. Yes / No / True / False are accepted wherever On / Off is. A `; comment` after a value is
+  ignored (`Key=Off ; my note`), and a number followed by letters reads its digits (`30fps` = 30).
+- **UTF-16 and UTF-8 with BOM.** An `SH4Refined.ini` saved as UTF-16 or UTF-8 with a BOM (Notepad can do this) is converted to
+  plain UTF-8 at the start; the original is kept as `SH4Refined.ini.utf16.bak` (`.utf8bom.bak`). The backup is read back before
+  the file is replaced, an older backup with other contents is kept (the new one is numbered, `.utf16.1.bak`), and when anything
+  fails the file stays as it is and the log says why. Folders with non-English names
+  in `[Textures] Folder` and `PokeDir` work.
+- **`[Input] PadWatchThread`** (hidden, 1) is written into a new ini; 0 reads the controller list on the game thread.
+- **Hidden keys list.** The README's Settings section now ends with a list of every hidden key the game reads that had no line before
+  (section, key, default, one sentence); they have no Options row. New ini files no longer get `[Custom] Enabled` and `[Custom] Cheats`
+  (nothing has read them since v3.74.0; an existing ini keeps them untouched).
+
+**Custom content**
+
+- **Pack rules.** Stepping the Packs row when no pack is on offer no longer writes a value into the ini.
+- **Data cheats are held to the game's own memory.** A `ptr=` chain cheat may now only step through, and end in, the exe's data or the
+  inside of a live block of the game's own heap. Refused from now on, each logged once per cheat with the reason: another heap, a
+  freed block, a heap header, bytes past a block's end, the game's 64 MB arena, a thread's stack, Refined's own memory. Fixed
+  addresses (`at=`) in the exe's data work as before. A pack author can no longer aim a cheat at memory the game does not own.
+  **A limit:** the check walks at most 1024 entries of the game's heap per game tick (all chain cheats together), so a pointer-chain
+  cheat whose block lies deeper in the heap than that does not apply; the log says so once. No shipped pack uses such a chain.
+
+**Words**
+
+- The ini file's help texts, the README and the Options texts name the pages as they are now (Gameplay > Powers, Controls > Camera, Interface > Start-Up ...), not the old
+  "Option 4 / 5 / 6" pages. README defaults agree with the ini file: Movies, Cut-scene View and Menu Sides are FullWidth, Randomizer Items is Same World, Follow Max is 1 to 32 (32), Curse Meter is Off or
+  Companion, Supply Drops is Off / Rare / Normal / Abundant, HUD Width is a hidden key. The README no longer contradicts itself on Your Cheats.
+- Two audit scripts now gate a release: `tools\audit_keys.py --gate` and `tools\audit_rows.py --gate`.
+
+**For modders**
+
+- Findings fixed: B3-03, B3-01, B3-10, E3-08, B3-08, B2-01, B2-02, B2-04..B2-10, F-07 / A3-03 (data-cheat targets), C2-02, E1-01, E1-07, A2-04, A3-01, A1-02, B2-06, C2-01, D1-02, D5-05,
+  D5-07, C3-08, E3-02..E3-04, D4-08, B3-06, A2-08; Randomizer: U-1 (EventDogs), U-2 (SeedPinned), U-4 (Hanging), the By World visit rule.
+- New hidden keys: `[Randomizer] SeedPinned`, `EventDogs`, `Hanging`. `[Input] PadWatchThread` is now in the settings table. Removed from a new
+  ini: `[Custom] Enabled`, `[Custom] Cheats`.
+- `tools\audit_keys.py --gate` also fails on a key read but documented nowhere, a key documented but never read, and a key written but never read.
+
 ## v3.74.0 (not yet tested in game)
 
 Your Content becomes Custom Content with one active pack, Voice Volume is fixed and drawn as a bar, and the depth of field

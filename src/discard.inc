@@ -135,8 +135,7 @@ static int __cdecl DcIn(BYTE *cfg, int count)
     (void)cfg;
     (void)count;
     if (!DcAvail()) {
-        ((Fn1)0x56CC40)(0x9C44);  // the buzzer: nothing to change
-        return 0;
+        return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold  // the buzzer: nothing to change
     }
     GpLock();
     v = StepValue(g_dcOn != 0, 2);

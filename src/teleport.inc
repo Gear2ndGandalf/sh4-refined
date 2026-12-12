@@ -2082,8 +2082,7 @@ static int __cdecl GtIn(BYTE *cfg, int count)
     (void)cfg;
     (void)count;
     if (!GtAvail()) {
-        ((Fn1)0x56CC40)(0x9C44);
-        return 0;
+        return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold
     }
     GpLock();
     v = StepValue((int)g_gtSet, 2);
@@ -2135,12 +2134,12 @@ static int GtReadKeys(void)
     cool = GtCoolKey(buf[0] != 0, buf[0] ? (float)atof(buf) : 0.0f);
     GetPrivateProfileStringA("Gameplay", "GhostTeleportForward", "", buf, sizeof buf, g_iniPath);
     fwd = GtFwdKey(buf[0] != 0, buf[0] ? (float)atof(buf) : 0.0f);
-    snd = GetPrivateProfileIntA("Gameplay", "GhostTeleportSound", 1, g_iniPath) != 0;
+    snd = IniFlag("Gameplay", "GhostTeleportSound", 1);
     GetPrivateProfileStringA("Gameplay", "GhostTeleportCone", "", buf, sizeof buf, g_iniPath);  // v3.50 TP350
     cone = GtConeKey(buf[0] != 0, buf[0] ? (float)atof(buf) : 0.0f);
-    thru = GetPrivateProfileIntA("Gameplay", "GhostTeleportThroughWalls", 1, g_iniPath) != 0;
-    behind = GetPrivateProfileIntA("Gameplay", "GhostTeleportBehindCollision", 0, g_iniPath) != 0;  // v3.51 TP351 (hidden; 1 = v3.50)
-    g_gtAfterDof = GetPrivateProfileIntA("Gameplay", "GhostTeleportFadeAfterDof", 1, g_iniPath) != 0;  // v3.69 DF369 (hidden; 0 = v3.68's order)
+    thru = IniFlag("Gameplay", "GhostTeleportThroughWalls", 1);
+    behind = IniFlag("Gameplay", "GhostTeleportBehindCollision", 0);  // v3.51 TP351 (hidden; 1 = v3.50)
+    g_gtAfterDof = IniFlag("Gameplay", "GhostTeleportFadeAfterDof", 1);  // v3.69 DF369 (hidden; 0 = v3.68's order)
     {   // v3.58 GT358: hidden GhostTeleportFadeDraw 0 Stock (v3.57) / 1 One pass / 2 Clean (default); a word or anything else:
         // Clean (said once a value)
         static char s_bad[32];

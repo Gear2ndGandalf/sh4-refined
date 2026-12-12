@@ -116,29 +116,30 @@ static int TpPush(TpKey **v, int *n, int *cap, TpKey k)
 static void TpScan(void)  // first texture load (game thread): which <key>.dds files exist, which keys are excluded
 {
     char pat[MAX_PATH], line[256];
-    WIN32_FIND_DATAA fd;
+    WIN32_FIND_DATAW fd;
+    char nm[MAX_PATH];  // v3.75 E3-08: the folder may be UTF-8 (W enumeration)
     HANDLE h;
     FILE *f = NULL;
     int cap = 0, odd = 0;
     g_tpScanned = 1;
     sprintf_s(pat, sizeof pat, "%s\\*.dds", g_texDir);
-    h = FindFirstFileA(pat, &fd);
+    h = U8FindFirst(pat, &fd);
     if (h != INVALID_HANDLE_VALUE) {
         do {
             TpKey k;
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            if (strlen(fd.cFileName) != 20 || _stricmp(fd.cFileName + 16, ".dds") || !TpHexKey(fd.cFileName, &k)) {
+            if (!U8FromW(fd.cFileName, -1, nm, sizeof nm) || strlen(nm) != 20 || _stricmp(nm + 16, ".dds") || !TpHexKey(nm, &k)) {
                 ++odd;
                 continue;
             }
             TpPush(&g_tpHave, &g_tpHaveN, &cap, k);
-        } while (FindNextFileA(h, &fd));
+        } while (FindNextFileW(h, &fd));
         FindClose(h);
     }
     if (g_tpHaveN) qsort(g_tpHave, g_tpHaveN, sizeof *g_tpHave, TpKeyCmp);
     sprintf_s(pat, sizeof pat, "%s\\exclude.txt", g_texDir);
     cap = 0;
-    if (!fopen_s(&f, pat, "r") && f) {
+    if (!U8Fopen(&f, pat, L"r") && f) {
         while (fgets(line, sizeof line, f)) {
             const char *s = line;
             TpKey k;
@@ -150,7 +151,7 @@ static void TpScan(void)  // first texture load (game thread): which <key>.dds f
     }
     if (g_texPack)
         Log("textures: %d replacement file(s) in %s%s, %d excluded key(s)%s%s", g_tpHaveN, g_texDir,
-            GetFileAttributesA(g_texDir) == INVALID_FILE_ATTRIBUTES ? " (the folder is missing)" : "", g_tpSkipN,
+            U8GetAttr(g_texDir) == INVALID_FILE_ATTRIBUTES ? " (the folder is missing)" : "", g_tpSkipN,
             g_tpSkipN ? "" : " (no exclude.txt: Playable Eileen's live textures are not protected)",
             odd ? "; other .dds names ignored (a replacement is named <16 hex digits>.dds)" : "");
 }
@@ -1044,6 +1045,10 @@ static HRESULT TexCreateBody(const BYTE *rec, DWORD *a, int *replaced, int *cu, 
         int have;
         EnterCriticalSection(&g_tpLock);
         have = TpkOvGet(key, &ob, &ot);
+        // v3.75 F-08: ob stays valid past the lock: the only frees of overlay bytes (TpkOvSet / TpkOvDrop, from TpkFrameEnd
+        // at FrameEndC 0x415202) run on the game's main thread, as this hook does (the five texture-create sites; the game
+        // makes every Direct3D call there), and neither TpReplaceDefaultBuf nor TpFillManaged can reach a frame end.
+        // A free from any other thread would need the bytes held (copied or counted) across the create.
         LeaveCriticalSection(&g_tpLock);
         if (have) {
             HRESULT hr = 0;
@@ -1201,11 +1206,12 @@ static void TexPackReadIni(void)
     g_texLog = IniInt("Textures", "LogTextures") ? 1 : 0;
     g_texPool = IniInt("Textures", "Pool") == 1 ? 1 : 0;  // v3.4.0
     IniStr("Textures", "Folder", g_texFolderIni, sizeof g_texFolderIni);
+    U8Normalize(g_texFolderIni, sizeof g_texFolderIni);  // v3.75 E3-08: UTF-8 (an ACP value turned into UTF-8)
     if (!g_texFolderIni[0]) strcpy_s(g_texFolderIni, sizeof g_texFolderIni, "textures");
     if (g_texFolderIni[1] == ':' || (g_texFolderIni[0] == '\\' && g_texFolderIni[1] == '\\'))
         strcpy_s(g_texDir, sizeof g_texDir, g_texFolderIni);
     else
-        sprintf_s(g_texDir, sizeof g_texDir, "%s%s", g_dir, g_texFolderIni);  // g_dir ends with a backslash
+        U8JoinDir(g_texDir, sizeof g_texDir, g_dir, g_texFolderIni);  // g_dir ends with a backslash; v3.75 E3-08: one UTF-8 path
     {
         size_t n = strlen(g_texDir);
         while (n && (g_texDir[n - 1] == '\\' || g_texDir[n - 1] == '/')) g_texDir[--n] = 0;
@@ -1233,6 +1239,15 @@ static void TexPackInstall(void)  // DllMain (Init), before the game's code runs
     if (!g_texPack && !g_texLog && !CuTexHooksWanted() && !g_tpkOn) return;
     InitializeCriticalSection(&g_tpLock);
     if (g_texPool && !g_texPack) g_texPool = 0;
+    if (g_texPool) {  // v3.75 G2-N05: Pool=1 holds DEFAULT textures across a Reset, verified only on GOG's wrapper over the
+        char d9[MAX_PATH];  // system d3d9; dgVoodoo2 (a d3d9.dll in the game folder, as loghealth.inc / perfhud.inc tell it) is not
+        sprintf_s(d9, sizeof d9, "%sd3d9.dll", g_dir);
+        if (GetFileAttributesA(d9) != INVALID_FILE_ATTRIBUTES) {
+            Log("textures: [Textures] Pool=1 is ignored with dgVoodoo2 (d3d9.dll in the game folder): replacements stay MANAGED, so "
+                "a device reset cannot fail on them");
+            g_texPool = 0;
+        }
+    }
     if (g_texPool) {
         if (!SiteOk(&kReset[0]) || !SiteOk(&kReset[1])) {
             Log("textures: the device reset code 00402E12 / 00402E29 is not stock: Pool=1 cannot keep DEFAULT textures "

@@ -490,6 +490,9 @@ static void TestPacks374(void)
     CHECK(n == 0, "every pack hidden: none offered (%d)", n);
     n = PkCycleOrder(names, 8, "\xEF\xBB\xBF" "Delta\n", out, 2);
     CHECK(n == 2 && out[0] == 7 && out[1] == 1, "max 2: Delta then Alpha (%d)", n);
+    // v3.75 A2-08: the Packs row with no pack offered changes nothing (-1); else 0 = Off, 1 .. n = the packs, Left wraps to the last
+    CHECK(PkStepIndex(0, 0, 0) == -1 && PkStepIndex(0, 0, 2) == -1, "no pack offered: Left / Right change nothing");
+    CHECK(PkStepIndex(3, 0, 2) == 1 && PkStepIndex(3, 3, 2) == 0 && PkStepIndex(3, 0, 0) == 3 && PkStepIndex(3, 2, 0) == 1, "the cycle of 3 packs");
     // the active pack and the migration choice (A2)
     CHECK(PkActiveChoice(0, NULL, folders, 3, 1, &how) == 1 && how == PK_ACT_MIGRATE, "missing key: the first pack on");
     CHECK(PkActiveChoice(0, NULL, folders, 3, -1, &how) == -1 && how == PK_ACT_MIGRATE_NONE, "missing key, no pack on: Off");

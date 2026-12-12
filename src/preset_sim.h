@@ -149,6 +149,7 @@ static int PsValueOk(const PkKey *k, const char *v)
 static int PsDenied(const char *sect, const char *key)  // the machine and folder settings (kept equal to the generator's)
 {
     if (!PsICmp(sect, "Custom")) return 1;
+    if (!PsICmp(sect, "SaveBanks") || (!PsICmp(sect, "Log") && !PsICmp(key, "Level"))) return 1;  // v3.75 B1-02 (the spec: not in a pack)
     if (!PsICmp(sect, "Textures") && !PsICmp(key, "Folder")) return 1;
     if (!PsICmp(sect, "Window") && (!PsICmp(key, "Monitor") || !PsICmp(key, "MonitorName") || !PsICmp(key, "MonitorPath"))) return 1;
     if (!PsICmp(sect, "Sound") && (!PsICmp(key, "Device") || !PsICmp(key, "DeviceName"))) return 1;

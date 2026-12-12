@@ -11,7 +11,7 @@
 // 0x4F0AF8 in RoomInitLoad), before anything that reads the visit (Enemies Return's ErAtRoomLoad, the Randomizer's
 // RzBeforeScript). Readers after it, on the game thread:
 //   WvKind()             this room load's kind: WV_FIRST / WV_LOAD / WV_ROOM / WV_ENTRY / WV_OUT (part 1)
-//   WvWorld()            the world visit in force (0 = "the seed's own": no stage change seen into this stage this session)
+//   WvWorld()            the world visit in force (0 = none: before the first real room load or after a world reset)
 //   WvStageNow()         its stage (-1 = none)
 //   WvRoomCount(s, r)    room r of stage s: its room entries this session (0 = none yet)
 //   WvLast()             this room load's WVF_* flags (part 2)
@@ -34,8 +34,9 @@
 //  - Room 0 and stages / rooms out of range: never the real room. What it saw (a load, an entry) is held for the next real
 //    room load (part 1's pending; part 2 ignores the room).
 //  - A save of another stage loaded (part 2): that stage's last visit this session comes back (WVF_RESUMED); a stage with
-//    no visit this session yet (a restart, then a load) gets visit 0, "the seed's own" (WVF_UNKNOWN): every load of every
-//    save there gets the same one, never a fresh draw.
+//    no visit this session yet (a restart, then a load) starts a visit of its own (WVF_UNKNOWN; a serial like an entry's,
+//    not a world entry: no entry is counted), and later loads there resume it. v3.75 R1 (U-2): was visit 0, "the seed's
+//    own" = Reroll Off's key until the next stage change, which made By World look dead after every restart.
 //
 // The load signal (the merge's choice: the game's own, ER356's): gEnemyManager.stage 0xFD0BA4 read BEFORE the room's
 // script (EnmWrap, ahead of the re-aimed call 0x52CA00): -2 = a save image was applied since the last room init. Proven
@@ -54,7 +55,7 @@
 // image) each mark a load that goes through that same apply: they add no case, and are left out (no cross-check either:
 // the image match could also see a door into the image's room before any room frame ran).
 // Saves: nothing of this goes into a save or a side file; the counts live in memory only (after a restart a loaded save
-// shows "the seed's own" visit until the next stage change, part 2; part 1 needs none: a load is WV_LOAD).
+// starts a visit of its own, part 2, v3.75 R1; part 1 needs none: a load is WV_LOAD).
 #ifndef WORLDVISIT_SIM_H
 #define WORLDVISIT_SIM_H
 #include <string.h>
@@ -126,7 +127,7 @@ enum {
     WVF_WORLD_ENTRY = 4,   // a new visit began (with WVF_ROOM_ENTRY): a stage change that is not a load
     WVF_LOAD = 8,          // the room load of a load: no count moved
     WVF_RESUMED = 16,      // (with WVF_LOAD) another stage's last visit of this session came back
-    WVF_UNKNOWN = 32,      // (with WVF_LOAD) another stage, no visit this session yet: visit 0
+    WVF_UNKNOWN = 32,      // (with WVF_LOAD) another stage, no visit this session yet: a visit of its own begins (v3.75 R1; was visit 0)
     WVF_RESET_SEEN = 64    // a world reset came before this room load
 };
 typedef struct {
@@ -188,7 +189,11 @@ static int WvVisitStep(WvVisits *s, int stage, int room, int isLoad)
             s->stage = stage;
             s->world = s->last[stage];
             if (s->world) f |= WVF_RESUMED, ++s->resumes;
-            else f |= WVF_UNKNOWN, ++s->unknowns;
+            else {  // v3.75 R1 (U-2): a visit of its own (was visit 0 = the Reroll Off key for the whole stay: By World looked dead)
+                s->worlds = WvNext(s->worlds);
+                s->world = s->last[stage] = WvSerial(s->salt, s->worlds);
+                f |= WVF_UNKNOWN, ++s->unknowns;
+            }
         }
     } else {
         f |= WVF_ROOM_ENTRY;

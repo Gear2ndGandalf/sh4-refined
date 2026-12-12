@@ -38,6 +38,8 @@
 //     OneWeaponWeapons Off / On; hidden RerollSpread (3), WeaponSpotShare (50), Trace (0), NewGameSeed (1).
 //   - Roll Now: a new base seed at once (ini, log, the seed line), drawn from at the next room load. A New Game rolls a
 //     fresh seed at its first room load (RzNewGameSeed; never a load); the seed line "Seed n, new each New Game".
+//     v3.75 R1: Roll Now (and a Seed set by hand while the game runs) pins the seed (hidden SeedPinned 1): a load keeps it
+//     until a New Game's fresh seed (SeedPinned 0); unpinned, a load brings back the save's seed (RzSeedOnLoad).
 //   - The weights (Item Types, Enemy Types, Supply Weights): wtstore.inc (included below).
 //   - Getters for the other workers: RzRerollNow, RzVisitSalt (Off -> 0), RzGameMode, RzWeaponsOut, RzNewGameSeed,
 //     RzItemsMode, RzIncludeRoom, RzRerollSpread, RzWeaponSpotShare, RzTrace (v365_iface.h has the frozen ones).
@@ -79,6 +81,9 @@ static unsigned g_rzSpread = WT_SPREAD_DEFAULT;
 static int g_rzSpotShare = 50, g_rzTrace, g_rzNgSeed = 1;
 static long long g_rzNgLast = -1;  // v3.65 RZ365R: the room load (worldvisit.inc's counter) whose New Game seed was rolled
 static int g_rzNgRolls, g_rzRollNows;
+// v3.75 R1 (U-2): hidden [Randomizer] SeedPinned (0 / 1, written with the seed; rando_sim.h RzSeedPinAfter): 1 = a load keeps
+// the seed in force (Roll Now or a Seed set by hand in the ini while the game runs); a New Game's fresh seed writes 0
+static volatile LONG g_rzSeedPin;
 static volatile LONG g_rzQuotaMode;
 // v3.56 RI356: the visit salt of a room's draw for the other randomizer rows (rzmon.inc, rzlooks.inc): By Room = the room's
 // entries, By World = the world visit (worldvisit.inc; 0 = the seed's own)
@@ -281,6 +286,16 @@ static int RzWrite(const char *key, const char *val)  // 1 = written
     Log("randomizer: [Randomizer] %s %s applies now but could not be saved in SH4Refined.ini (error %lu)", key, val, GetLastError());
     return 0;
 }
+static void RzSeedPinSet(int event)  // v3.75 R1: RZ_PIN_* (GpLock held); written next to the seed
+{
+    const LONG v = (LONG)RzSeedPinAfter((int)g_rzSeedPin, event);
+    InterlockedExchange(&g_rzSeedPin, v);
+    if (v && g_rzUnsaved) {  // v3.75 (SH4-375-001): the seed itself was not saved: a saved pin would pin the OLD seed after a restart
+        Log("randomizer: the seed is pinned for this session only (its number could not be saved in SH4Refined.ini)");
+        return;
+    }
+    RzWrite("SeedPinned", v ? "1" : "0");  // (a failed write is logged by RzWrite; the pin then holds for this session)
+}
 static unsigned RzNewSeed(unsigned prev)
 {
     LARGE_INTEGER q;
@@ -429,7 +444,7 @@ static void RzRetireSpecials(void)
         }
     }
 }
-// v3.65 RZ365R: the hidden keys (never written; read at the start and by the poll)
+// v3.65 RZ365R: the hidden keys (never written; read at the start and by the poll)  // v3.75 R1: + SeedPinned (the dll writes it with the seed)
 static void RzReadHidden(int start)
 {
     char b[64];
@@ -450,6 +465,10 @@ static void RzReadHidden(int start)
         g_rzNgSeed = v;
         RzSeedLabel();
     }
+    v = RzReadRaw("SeedPinned", b, sizeof b) ? RzIntOfText(b, 0, 1, 0, &bad) : (bad = 0, 0);  // v3.75 R1 (written by the dll too)
+    if (bad && start) Log("randomizer: [Randomizer] SeedPinned \"%s\" is not 0 or 1: 0 (a load brings back the save's seed)", b);
+    if (v != (int)g_rzSeedPin && !start) Log("randomizer: [Randomizer] SeedPinned read again: %d", v);
+    InterlockedExchange(&g_rzSeedPin, (LONG)v);
 }
 static void RzReadIni(void)
 {
@@ -524,6 +543,7 @@ static int RzNewGameSeed(void)
         char s[16];
         const int ok = RzWrite("Seed", RzSeedStr(seed, s, sizeof s));
         if (ok) g_rzUnsaved = 0;
+        RzSeedPinSet(RZ_PIN_NEW_GAME);  // v3.75 R1 (U-2): a New Game's seed is not pinned (SeedPinned=0)
         ++g_rzNgRolls;
         Log("randomizer: New Game: a fresh seed %lu (was %lu; %s): this game's draws come from it (stage %d room %d)",
             (unsigned long)seed, (unsigned long)was, ok ? "saved" : g_iniFallback ? "for this session" : "NOT saved",
@@ -550,6 +570,7 @@ static RzSdStore g_rzSd;
 static int g_rzSdRead, g_rzSdFails, g_rzSdOff = -1;  // (-1: SaveSeed not read yet)
 static char g_rzSdPath[MAX_PATH], g_rzSdTmp[MAX_PATH];
 static LONG g_rzSdSaves, g_rzSdBack, g_rzSdSame, g_rzSdNone;
+static LONG g_rzSdPinned;  // v3.75 R1 (U-2): loads that kept a pinned seed
 static LONG g_rzSdSlots, g_rzSdFell;  // v3.65 FIX2 R365P2A-WR-001: binds to a slot; loads the snapshot entry answered
 static volatile LONG g_rzSdQuota;
 static RzSdKey g_rzSdLast;            // v3.65 FIX2 R365P2A-WR-001: the last snapshot's key (where 0)
@@ -746,8 +767,14 @@ static void RzSeedOnLoad(unsigned crc, unsigned time, int stage, int room, unsig
     if (fell) InterlockedIncrement(&g_rzSdFell);
     sprintf_s(from, sizeof from, "%s%s", k.where ? w : "the game's snapshot", fell ? ": none kept for the slot, the image's" : "");
     g_rzSd.e[i].stamp = ++g_rzSd.stamp;  // (the newest again in memory)
-    seed = g_rzSd.e[i].seed;
     was = (unsigned)g_rzSeed;
+    seed = RzSeedOfLoad(was, g_rzSd.e[i].seed, (int)g_rzSeedPin);  // v3.75 R1 (U-2): pinned = the seed in force stays
+    if (seed == was && g_rzSd.e[i].seed != was) {  // (pinned: the ini is not rewritten; RzSeedOnSave keeps g_rzSeed at the next save)
+        InterlockedIncrement(&g_rzSdPinned);
+        Log("randomizer: a load: seed %lu kept (pinned by Roll Now or a Seed set by hand; this save had %lu; it takes %lu at its next "
+            "save) (stage %d room %d; %s)", (unsigned long)was, (unsigned long)g_rzSd.e[i].seed, (unsigned long)was, stage, room, from);
+        return;
+    }
     if (seed == was) {
         InterlockedIncrement(&g_rzSdSame);
         if (LogQuota(&g_rzSdQuota, 300)) LogV("randomizer: a load: this save's seed %lu is the seed in force", (unsigned long)seed);
@@ -797,7 +824,11 @@ static void RzIniReread(void)  // under GpLock (gameplay.inc GpIniReread)
         InterlockedExchange(&g_rzSeed, (LONG)seed);
         g_rzSnap[RZS_SEED] = (LONG)seed;
         RzSeedLabel();
-        Log("randomizer: [Randomizer] Seed read again: %lu (applies at the next room load)", (unsigned long)seed);
+        // v3.75 R1 (U-2): a Seed set by hand while the game runs pins it like Roll Now (the seed in force is what the dll last
+        // wrote, so a difference is the player's own; an edit made while the game is closed cannot be told apart: SeedPinned=1 by hand)
+        RzSeedPinSet(RZ_PIN_HAND_SEED);
+        Log("randomizer: [Randomizer] Seed read again: %lu (applies at the next room load; pinned: a load keeps it until a New Game)",
+            (unsigned long)seed);
     }
 }
 static void RzSnapshot(void)
@@ -899,6 +930,7 @@ static int __cdecl RzInRollNow(BYTE *cfg, int count)
     }
     GpLock();
     RzSetLocked(RZS_SEED, (LONG)RzNewSeed((unsigned)g_rzSeed), "Roll Now: seed");  // (the number, the ini and the log at once)
+    RzSeedPinSet(RZ_PIN_ROLL_NOW);  // v3.75 R1 (U-2): a load keeps it until a New Game
     ++g_rzRollNows;
     GpUnlock();
     ((Fn1)0x56CC40)(0x9C43);  // the stock "value changed" sound
@@ -1671,8 +1703,9 @@ static void RzInit(void)  // gameplay.inc GameplayInstall (before the Options ta
         g_rzOwnedOk ? "" : " (ItemIsObtained 004F69C0 is not the stock code: Random may draw weapons you own; they do not show)");
     Log("randomizer: hidden keys: RerollSpread %u, WeaponSpotShare %d, Trace %d, NewGameSeed %d (a New Game %s); the game "
         "mode is read in a game only (0x13D1AA0 while 0x1236D4C is 6; One Weapon games keep weapons out while "
-        "OneWeaponWeapons is Off)", g_rzSpread, g_rzSpotShare, g_rzTrace, g_rzNgSeed,
-        g_rzNgSeed ? "rolls a fresh seed at its first room load; a load never does" : "keeps the seed");  // v3.65 RZ365R
+        "OneWeaponWeapons is Off); SeedPinned %d (%s)", g_rzSpread, g_rzSpotShare, g_rzTrace, g_rzNgSeed,
+        g_rzNgSeed ? "rolls a fresh seed at its first room load; a load never does" : "keeps the seed",  // v3.65 RZ365R
+        (int)g_rzSeedPin, g_rzSeedPin ? "a load keeps the seed in force until a New Game" : "a load brings back the save's seed");  // v3.75 R1
     RmInit();  // v3.49 RZ349: the Monsters' texts, self-check and save filter
 }
 static void RzSessionLine(void)  // loghealth.inc LhSessionEndC (the session summary)

@@ -426,6 +426,7 @@ static void PvFreeAll(const char *why)
 // shadows.inc ShBeforeReset (0x402E0D, before the game's Reset): ours go too (DEFAULT pool); an older device's: guarded
 static void PvBeforeReset(void)
 {
+    g_pvFsFails = 0;  // v3.75 E3-04: a device Reset starts the run of failed Filter Strength copies again
     __try {
         PvFreeAll(g_pvDev == DEV ? "device reset" : "device reset (targets of an older device)");
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -1966,6 +1967,9 @@ static int PvSdDraw(void *dev, UINT pw, UINT ph, DWORD tf)
     if (w < 2 * SH_RT_MIN || h < 2 * SH_RT_MIN || !FxSave(dev, &sv, 3)) return 0;
     if (b > a) u0 = 0.5f - 0.5f * a / b, u1 = 1.0f - u0;  // aspect-filled as FxBackdropC / FxDrawPic draw the picture
     else v0 = 0.5f - 0.5f * b / a, v1 = 1.0f - v0;
+  // v3.75 G2-N04: a fault here was caught by PvShadowOver, past the restore and the two releases below; now they run on
+  // every exit (an AddRef'd back buffer / depth surface left would fail the next device Reset)
+  __try {
     if (FAILED(((GetSurf_t)VT(dev, VT_GETRT))(dev, &rt))) rt = NULL;
     if (FAILED(((GetSurf_t)VT(dev, SHV_GETDS))(dev, &ds))) ds = NULL;
     if (rt && PvRtMake(dev, &g_pvSdMask, w, h, 21 /*A8R8G8B8*/, "drawn shadows' mask", &made) && ShTarget(dev, &g_pvSdMask, ds)) {
@@ -2004,6 +2008,10 @@ static int PvSdDraw(void *dev, UINT pw, UINT ph, DWORD tf)
     } else if (rt) {
         ShTargetBack(dev, rt, ds, &sv.vp);  // (ShTarget failed: the game's target and viewport stay set)
     }
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    ok = 0, g_pvSdOff = 1;  // (as PvShadowOver's own handler)
+    LogAnomaly("screen effects", "the preview's drawn shadows faulted: off for this session");
+  }
     FxRestore(dev, &sv);
     ((Viewport_t)VT(dev, FXV_SETVP))(dev, &sv.vp);
     if (rt) ((Release_t)VT(rt, VT_RELEASE))(rt);
@@ -2032,21 +2040,23 @@ static void PvShadowOver(int back)
             PvSdBuild(dev, path, pw, ph);
         }
         casters = g_pvSd.info.lit > 0 ? g_pvSd.casters : 0;
-        failed = g_pvSdOff || (casters > 0 && !g_pvSd.tex);
+        // v3.75 G2-N01: + !g_shOn: the mask target is DEFAULT pool and its only release before a Reset (PvBeforeReset) is
+        // called from shadows.inc's reset hook, which is in only with g_shOn; without it the mask is never made
+        failed = g_pvSdOff || !g_shOn || (casters > 0 && !g_pvSd.tex);
         memOk = g_pvSdMask.tex != NULL || ShKeepTargets(ShVaMarginMb());
         why = PvsdWhy(failed, ShRealOn(), g_pvSd.rec, g_pvSd.layerOk, casters, memOk);
         if (why == PVSDW_DRAW) {
             if (PvSdDraw(dev, pw, ph, PvsdTf(g_shLastTf))) {
                 g_pvSdDrew = g_fxFrame, g_pvSdFails = 0;
-            } else if (++g_pvSdFails >= 3) {
+            } else if (!g_pvSdOff && ++g_pvSdFails >= 3) {  // v3.75 G2-N04: + !g_pvSdOff (a fault already said so)
                 g_pvSdOff = 1;
                 Log("screen effects: the preview's drawn shadows could not be drawn 3 times in a row: off for this session");
             }
         }
         if (why != g_pvSdWhyWas && LogQuota(&g_pvQSd, 40))
-            Log("screen effects: the preview's drawn shadows over %s: %s%s", PvBackName(back), kPvsdWhy[why], why != PVSDW_DRAW ? "" :
-                g_shOn ? " (Effects > Shadows: Edge and Darkness as in play, live; the light above and behind the camera)" :
-                " (the game's own edge, 100 %: SH4 Refined's shadow hooks are not in)");
+            Log("screen effects: the preview's drawn shadows over %s: %s%s", PvBackName(back), kPvsdWhy[why], why == PVSDW_DRAW ?
+                " (Effects > Shadows: Edge and Darkness as in play, live; the light above and behind the camera)" :
+                why == PVSDW_FAILED && !g_shOn ? " (SH4 Refined's shadow hooks are not in: no drawn shadows without them)" : "");  // v3.75 G2-N01
         g_pvSdWhyWas = why;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_pvSdOff = 1;
@@ -2279,7 +2289,7 @@ static void PvFsGrab(void *dev, int f)
     void *rt = NULL;
     FxSurfDesc8 d;
     int made = 0, ok = 0;
-    if (!(PvFsNeedsCopy(PvFsFor(f), f > 0) || SkWantsCopy(f)) || g_pvFsFails >= 3 || !dev) return;  // v3.62 SK362: + the key's drain  // v3.60 FQ360: the strength in use
+    if (!(PvFsNeedsCopy(PvFsFor(f), f > 0) || SkWantsCopy(f)) || PvFsLatched(g_pvFsFails) || !dev) return;  // v3.62 SK362: + the key's drain  // v3.60 FQ360: the strength in use
     if (!g_shOn) return;  // (no device-reset hook: a DEFAULT-pool target of ours would fail the game's Reset; the filter shows at High)
     __try {
         PvDevCheck(dev);
@@ -2289,14 +2299,21 @@ static void PvFsGrab(void *dev, int f)
                 SUCCEEDED(((FxCopyRects_t)VT(dev, SHV_COPYRECTS))(dev, rt, NULL, 0, g_pvFsRt.surf, NULL)))
                 ok = 1;
             ((Release_t)VT(rt, VT_RELEASE))(rt);
+            rt = NULL;  // v3.75 G2-N03: released (the handler below releases it otherwise)
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         ok = 0;
+        if (rt) ((Release_t)VT(rt, VT_RELEASE))(rt);  // v3.75 G2-N03: was left AddRef'd (a back-buffer reference fails a Reset)
     }
     g_pvFsArmed = ok ? g_fxFrame : -1;
-    if (!ok && ++g_pvFsFails && LogQuota(&g_pvFsQ, 4))
-        Log("screen effects: Filter Strength %s: the plain picture could not be copied (%d of 3%s): this frame shows the filter at High",
-            kPvFsName[PvFsFor(f)], g_pvFsFails, g_pvFsFails >= 3 ? "; High for the rest of the session" : "");  // v3.60 FQ360
+    if (!ok) {
+        g_pvFsFails = PvFsFailStep(g_pvFsFails, 0);  // v3.75 E3-04: in a row (PvFsMix's good draw and a device Reset start again)
+        if (LogQuota(&g_pvFsQ, 4))
+            Log("screen effects: Filter Strength %s: the plain picture could not be copied (%d of 3%s): this frame shows the filter at High",
+                kPvFsName[PvFsFor(f)], g_pvFsFails, g_pvFsFails >= 3 ? "; High for the rest of the session" : "");  // v3.60 FQ360
+        else if (g_pvFsFails == PV_FS_LATCH)
+            Log("screen effects: Filter Strength: %d plain copies failed in a row: Low / Medium draw as High until the next start", PV_FS_LATCH);
+    }
 }
 // FxPass after its overlays / GvPass after its edge world (before the hot bodies, the ghosts and the fires): the plain
 // picture of this frame back over the filter at 1 - k
@@ -2318,8 +2335,9 @@ static void PvFsMix(void *dev)
         FxSampler(dev, g_pvFsRt.tex, 0, 1);  // (point: the copy is the frame's own size)
         PvBlend(dev, 5 /*SRCALPHA*/, 6 /*INVSRCALPHA*/);
         FxRect(dev, (DWORD)(a * 255.0f + 0.5f) << 24 | 0x00FFFFFFu, 0, 0, FxW(), FxH(), 0, 0, 1, 1);
+        g_pvFsFails = PvFsFailStep(g_pvFsFails, 1);  // v3.75 E3-04: a whole good frame (copy and mix) ends the run of failures
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        if (++g_pvFsFails >= 3 && LogQuota(&g_pvFsQ, 4))
+        if ((g_pvFsFails = PvFsFailStep(g_pvFsFails, 0)) >= 3 && LogQuota(&g_pvFsQ, 4))
             LogAnomaly("screen effects", "Filter Strength's mix faulted: High for the rest of the session");
     }
     FxRestore(dev, &sv);

@@ -481,6 +481,14 @@ static int PkCycleOrder(char (*names)[CU_NAME_MAX], int n, const char *orderText
     return CuOrderPacks(names, n, &o, out, max, why);
 }
 
+// v3.75 A2-08: where the Packs row goes on Left (step 0) / Right: cur 0 = Off, 1 .. n = the offered packs. -1 = nothing to choose
+// (no pack offered): the row changes nothing and writes nothing (it used to write "Pack=" and switch the loose files off).
+static int PkStepIndex(int n, int cur, int step)
+{
+    if (n <= 0) return -1;
+    return (cur + (step == 0 ? n : 1)) % (n + 1);
+}
+
 // The active pack: keySet = [Content] Pack exists in the ini; value = its value; folders = the pack folders that exist (n);
 // firstOn = the index (into folders) of the first pack that was on in the old load order (-1 = none). Returns the index into
 // folders of the active pack, -1 = Off. *how: one of PK_ACT_* (the log line).

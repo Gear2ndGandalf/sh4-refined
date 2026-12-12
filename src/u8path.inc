@@ -5,6 +5,7 @@
 // valid UTF-8 (a path the ANSI APIs gave: the game folder) is taken as the ACP, so stock paths keep working through the same
 // helpers. Pure rules: u8name_sim.h (test\u8name_test.c). Included before texpack.inc (it opens the files).
 #include "u8name_sim.h"
+#include "u8enc_sim.h"  // v3.75 B3-08: U8MixedFromAcp (handshake.inc)
 
 // 1 = w holds the UTF-16 of s (UTF-8, else the ACP); 0 = no (too long for cap, empty).
 static int U8W(const char *s, WCHAR *w, int cap)
@@ -84,4 +85,43 @@ static BOOL U8GetAttrEx(const char *path, WIN32_FILE_ATTRIBUTE_DATA *a)
     WCHAR w[MAX_PATH];
     if (!U8W(path, w, MAX_PATH)) return FALSE;
     return GetFileAttributesExW(w, GetFileExInfoStandard, a);
+}
+
+// v3.75 E3-08: [Textures] Folder / PokeDir (and the paths made from them) are UTF-8 strings too; every call on them is a W call.
+// base = the game folder from the A APIs (the ACP) + rel = the ini's value: one UTF-8 path (a mixed string would be neither).
+static void U8JoinDir(char *out, size_t cap, const char *base, const char *rel)
+{
+    char b[MAX_PATH];
+    strcpy_s(b, sizeof b, base);
+    U8Normalize(b, sizeof b);
+    sprintf_s(out, cap, "%s%s", b, rel);
+}
+static HANDLE U8FindFirst(const char *pat, WIN32_FIND_DATAW *fd)
+{
+    WCHAR w[MAX_PATH];
+    if (!U8W(pat, w, MAX_PATH)) return INVALID_HANDLE_VALUE;
+    return FindFirstFileW(w, fd);
+}
+static BOOL U8DeleteFile(const char *path)
+{
+    WCHAR w[MAX_PATH];
+    return U8W(path, w, MAX_PATH) && DeleteFileW(w);
+}
+static BOOL U8MoveFileEx(const char *from, const char *to, DWORD flags)
+{
+    WCHAR a[MAX_PATH], b[MAX_PATH];
+    return U8W(from, a, MAX_PATH) && U8W(to, b, MAX_PATH) && MoveFileExW(a, b, flags);
+}
+static BOOL U8CreateDir(const char *path)
+{
+    WCHAR w[MAX_PATH];
+    return U8W(path, w, MAX_PATH) && CreateDirectoryW(w, NULL);
+}
+// fopen_s on a UTF-8 path (mode: "r" / "rb"); 0 = opened
+static int U8Fopen(FILE **f, const char *path, const WCHAR *mode)
+{
+    WCHAR w[MAX_PATH];
+    *f = NULL;
+    if (!U8W(path, w, MAX_PATH)) return 1;
+    return _wfopen_s(f, w, mode);
 }

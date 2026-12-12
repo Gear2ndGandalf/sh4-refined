@@ -81,6 +81,20 @@ int main(void)
     CHECK(n > 0 && strstr(line, "fonts\tmy font \t\tfonts\\my font.sh4font\tused\t\t10\t5\r\n") == line);
     // too long for the buffer: 0
     CHECK(HsFormatReportLine(line, 20, "textures", "k", "", "p", "used", "", 1, 1) == 0);
+    // v3.75 B3-04: HsRemove's wait on a writer flag that is never cleared (a writer killed mid-write) ends: at process exit at
+    // once, at an unload after HS_REMOVE_WAIT_MS (HsRemove's loop, with a fake clock of 1 ms a poll; the tick count wraps)
+    {
+        int exitMode;
+        for (exitMode = 0; exitMode < 2; ++exitMode) {
+            const unsigned t0 = 0xFFFFFF00u;  // GetTickCount near its wrap
+            unsigned now = t0, polls = 0;
+            volatile long writing = 1;        // set by the dead writer, never cleared
+            while ((writing ? 1 : (writing = 1, 0)) && HsRemoveMayWait(exitMode, now - t0) && polls < 100000u) ++now, ++polls;
+            CHECK(exitMode ? polls == 0 : polls == HS_REMOVE_WAIT_MS);
+        }
+        CHECK(HsRemoveMayWait(0, 0) && HsRemoveMayWait(0, HS_REMOVE_WAIT_MS - 1) && !HsRemoveMayWait(0, HS_REMOVE_WAIT_MS));
+        CHECK(!HsRemoveMayWait(1, 0));
+    }
     printf("handshake_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -196,15 +196,17 @@ static int SsGhostPick(const SsGhostIn *in, SsFloorFn floorAt, SsTestFn test, vo
 // a monster source keeps its place: an event dog before its release (its scene reads it), a Tremer with its room box
 // (mode bits 12-15: its clamp 0x488DE0 would pull it back into the box) that stays a Tremer, a boss room, a placement
 // whose record is in another room (not made here: the spawn gate's 5). 0 = it may move
-enum { SSK_MOVE, SSK_EVENT, SSK_TREMERBOX, SSK_BOSS, SSK_AWAY, SSK_N };
+// v3.75 R2: + a hanging placement (Hanging=1: mode bits 4-7 above 0x10) that stays its own type: its word keeps the turn
+enum { SSK_MOVE, SSK_EVENT, SSK_TREMERBOX, SSK_BOSS, SSK_AWAY, SSK_HANG, SSK_N };
 static const char *const kSsKeep[SSK_N] = { "", "asleep for its event", "a Tremer kept in its room box", "a boss room",
-                                            "recorded in another room" };
+                                            "recorded in another room", "hanging on its wall or ceiling" };
 static int SsMonKeep(int stockType, unsigned stockMw, int event, int released, int pickType, int bossRoom, int away)
 {
     if (bossRoom) return SSK_BOSS;
     if (away) return SSK_AWAY;
     if (event && !released) return SSK_EVENT;
     if (stockType == 0x09 && pickType == 0x09 && ((stockMw >> 12) & 0xFu)) return SSK_TREMERBOX;
+    if (pickType == stockType && (stockMw & 0xF0u) > 0x10u) return SSK_HANG;  // v3.75 R2
     return SSK_MOVE;
 }
 // a monster record's state the site may move it in (a standing one: not down 9, not HP 0 0x0A, not dead 0x0B, not removed

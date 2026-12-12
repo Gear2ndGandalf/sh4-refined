@@ -5,18 +5,18 @@
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
 enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 199
+#define PK_N 197
 static const PkKey kPkKeys[PK_N] = {
-    { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 1000 },
+    { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
     { "Camera", "FixedCameras", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
-    { "Camera", "Height", PKV_INT, PK_NEXT_START, 0, 150, 400 },
+    { "Camera", "Height", PKV_INT, PK_NEXT_START, 0, 0, 600 },
     { "Camera", "InvertX", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "Camera", "InvertY", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "Camera", "Side", PKV_ENUM, PK_NEXT_START, "|Left 150|Left 25|Centre|Right 25|Right 150|", 0, 0 },
-    { "Camera", "TiltDown", PKV_INT, PK_NEXT_START, 0, 0, 40 },
-    { "Camera", "TiltSpeed", PKV_DEC, PK_NEXT_START, 0, 0.02, 0.3 },
-    { "Camera", "TurnSpeed", PKV_DEC, PK_NEXT_START, 0, 0.02, 0.3 },
+    { "Camera", "TiltDown", PKV_INT, PK_NEXT_START, 0, -68, 68 },
+    { "Camera", "TiltSpeed", PKV_DEC, PK_NEXT_START, 0, 0, 1 },
+    { "Camera", "TurnSpeed", PKV_DEC, PK_NEXT_START, 0, 0, 1 },
     { "Camera", "WallMargin", PKV_INT, PK_NEXT_START, 0, 0, 200 },
     { "Camera", "WallZoom", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "ExtraMenu", "Chest", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -27,7 +27,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "ExtraMenu", "Save", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
     { "Gameplay", "AfterImage", PKV_ENUM, PK_LIVE, "|Off|Short|Medium|Long|", 0, 0 },
     { "Gameplay", "AmmoSaver", PKV_ENUM, PK_LIVE, "|Normal|Saver|Endless|", 0, 0 },
-    { "Gameplay", "CurseMeter", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
+    { "Gameplay", "CurseMeter", PKV_ENUM, PK_LIVE, "|Off|Companion|", 0, 0 },
     { "Gameplay", "DarkPact", PKV_ENUM, PK_LIVE, "|Off|Pact|Blood|", 0, 0 },
     { "Gameplay", "DeathPresence", PKV_ENUM, PK_LIVE, "|Off|Weak|Strong|", 0, 0 },
     { "Gameplay", "DiscardBroken", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
@@ -60,7 +60,6 @@ static const PkKey kPkKeys[PK_N] = {
     { "Input", "OmniMove", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
     { "Input", "Vibration", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|", 0, 0 },
     { "Items", "Shine", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
-    { "Log", "Level", PKV_ENUM, PK_NEXT_START, "|1|2|3|4|", 0, 0 },
     { "Randomizer", "EileenOutfit", PKV_ENUM, PK_LIVE, "|Off|Random|", 0, 0 },
     { "Randomizer", "Enemies", PKV_ENUM, PK_LIVE, "|Off|Same World|All Worlds|", 0, 0 },
     { "Randomizer", "IncludeRoom", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
@@ -134,8 +133,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "Room302", "LookDownLimit", PKV_ENUM, PK_NEXT_START, "|Game|60|65|70|75|80|85|", 0, 0 },
     { "Room302", "LookFeel", PKV_ENUM, PK_NEXT_START, "|Off|0.5|1|1.5|2|", 0, 0 },
     { "Room302", "LookUpLimit", PKV_ENUM, PK_NEXT_START, "|Game|35|45|60|70|80|85|", 0, 0 },
-    { "Room302", "WalkSpeed", PKV_ENUM, PK_NEXT_START, "|0.5|0.65|Game|1.2|", 0, 0 },
-    { "SaveBanks", "Enabled", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
+    { "Room302", "WalkSpeed", PKV_ENUM, PK_NEXT_START, "|0.5|0.65|Game|1.2|0.55|0.6|0.7|0.75|0.8|0.9|1|1.1|", 0, 0 },
     { "ScreenEffects", "Bloom", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|", 0, 0 },
     { "ScreenEffects", "Cutscenes", PKV_ENUM, PK_NEXT_START, "|On|Off|", 0, 0 },
     { "ScreenEffects", "DofCutscene", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|", 0, 0 },

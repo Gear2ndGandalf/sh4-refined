@@ -587,8 +587,7 @@ static int __cdecl LwIn(BYTE *cfg, int count)
     (void)cfg;
     (void)count;
     if (!g_lwReady) {
-        ((Fn1)0x56CC40)(0x9C44);  // the buzzer: nothing to change
-        return 0;
+        return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold  // the buzzer: nothing to change
     }
     GpLock();
     v = StepValue((int)g_lwMode == LW_OFF ? 0 : 1, LW_MODES);

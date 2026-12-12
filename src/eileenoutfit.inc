@@ -361,13 +361,13 @@ static int __cdecl eo_menu_go_c(void)
 }
 
 // eo_menu_set(choice): -1 Default, 0 Dress, 1 Nurse (clamped); always allowed, only stores the choice. Dress / Nurse
-// also switch "Cutscene Outfit" on (eo_eink 0 -> 1; 2 is kept). Returns the stored value.
+// no longer switch "Cutscene Outfit" on (v3.75 E3-02: that flip lived for the session only and was never saved, so the
+// same Outfit looked different after a restart; [EileenOutfit] Cutscenes in the ini stays the truth). Returns the stored value.
 static int __cdecl eo_menu_set_c(int v)
 {
     if (v > 1) v = 1;
     if (v < -1) v = -1;
     eo_outfit = v;
-    if (v >= 0 && !eo_eink) eo_eink = 1;
     __try {
         EoSaveOutfit();
     } __except (EoFault(GetExceptionInformation(), "eo_menu_set")) {

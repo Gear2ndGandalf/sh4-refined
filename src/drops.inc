@@ -2046,9 +2046,9 @@ static void DropsInstall(void)
     DropCopyLedgerReset(&g_dropCopyL);  // v3.32 DHS332
     DropLivesReset(&g_dropLives);       // v3.33 EN333
     DropGhostDownsReset(&g_dropGhostD);  // v3.35 GH335
-    g_dropGhostDrops = GetPrivateProfileIntA("Gameplay", "GhostDrops", 1, g_iniPath) ? 1 : 0;  // (hidden)
-    g_dropAnyKills = GetPrivateProfileIntA("Gameplay", "AnyKills", 1, g_iniPath) ? 1 : 0;      // (hidden)
-    g_dropAgeOn = GetPrivateProfileIntA("Gameplay", "DropAge", 1, g_iniPath) ? 1 : 0;          // (hidden)
+    g_dropGhostDrops = IniFlag("Gameplay", "GhostDrops", 1);  // (hidden)
+    g_dropAnyKills = IniFlag("Gameplay", "AnyKills", 1);      // (hidden)
+    g_dropAgeOn = IniFlag("Gameplay", "DropAge", 1);          // (hidden)
     Log("supply drops: v3.38: ghosts %s; %s kills roll; drops %s (lying caps %d anywhere / %d a room, %d records kept free; "
         "a pickup or a fade frees its place at once; the same for every level)",  // v3.37 MN337: the caps 10 / 4 -> 64 / 10; v3.38 DR338: v3.38, the levels
         g_dropGhostDrops ? "drop (every full down rolls the ghost class's full chance, no falloff)" : "never drop (GhostDrops=0)",  // v3.38 DR338c
@@ -2094,7 +2094,7 @@ static void DropsInstall(void)
         Log("supply drops: the pickup pool holds %d records: at most %d drops lie at once (the 16 kept free come first; "
             "[Gameplay] PickupPool=128 allows %d)", DROP_REC_N, DROP_REC_N - kDropRates[DROP_NORMAL].minFree > 0 ? DROP_REC_N - kDropRates[DROP_NORMAL].minFree : 0,
             kDropRates[DROP_NORMAL].lyingCap);
-    g_dropCopyDrops = GetPrivateProfileIntA("Gameplay", "CopyDrops", 1, g_iniPath) ? 1 : 0;  // (hidden; 0 = v3.31's rule)
+    g_dropCopyDrops = IniFlag("Gameplay", "CopyDrops", 1);  // (hidden; 0 = v3.31's rule)
     Log("supply drops: Enemy Copies' copies %s", g_dropCopyDrops ? "drop like their type (own keys, a session budget of the "
                                                                     "level's x the copies per original; nothing saved)"
                                                                   : "never drop (CopyDrops=0: v3.31)");

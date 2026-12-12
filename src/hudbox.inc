@@ -178,8 +178,7 @@ static int __cdecl HwIn(BYTE *cfg, int count)
     (void)cfg;
     (void)count;
     if (HwGrey()) {
-        ((Fn1)0x56CC40)(0x9C44);  // the buzzer: Menus43's sprite draw is not hooked (nothing could move)
-        return 0;
+        return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold  // the buzzer: Menus43's sprite draw is not hooked (nothing could move)
     }
     v = StepValue(g_hudW, HW_N);  // the row's order is the enum's (4:3, 16:9, Full)
     if (v >= 0) HwSet(v, "Options");

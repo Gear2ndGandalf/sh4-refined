@@ -2480,7 +2480,10 @@ static int EchoDrawAll(void *dev, const FxSaved *game, int look)
     if (ok) EchoOpCheck(look);  // v3.33 ECHO333
     if (!ok) {
         ++g_echoDrawFaults;
-        Log("echo: a redraw faulted (code %08lX at %p)%s", g_echoFaultCode, g_echoFaultAt, g_echoDrawFaults >= 3 ? "; off for this session" : "");
+        if (g_echoFaultCode)  // v3.75 D (E1-02): a missing shader is no fault (code 0): say what it is
+            Log("echo: a redraw faulted (code %08lX at %p)%s", g_echoFaultCode, g_echoFaultAt, g_echoDrawFaults >= 3 ? "; off for this session" : "");
+        else
+            Log("echo: a redraw did not draw (no fault; a shader could not be made or a draw call failed)%s", g_echoDrawFaults >= 3 ? "; off for this session" : "");
         if (g_echoDrawFaults >= 3) EchoFailNow("the redraw");
         return 0;
     }

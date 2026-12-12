@@ -4,6 +4,7 @@
 // VirtualAlloc'd block (the "heap"), the chain waiting while a pointer is null or unreadable, refusals logged, the overlap
 // rule across layers, the re-read (an unchanged cheat keeps running, a changed one is removed and starts again), and
 // that nothing is ever written inside custom\. build: test\build_cheats_scan_test.cmd.
+// v3.75 F-07: the "heap" is a HeapCreate'd stand-in for the game's CRT heap (g_cheCrtCell); private memory elsewhere is refused.
 #define CHE_NO_SECTIONS
 #include <windows.h>
 #include <stdio.h>
@@ -147,6 +148,8 @@ static void Wipe(const char *dir)
 
 static unsigned g_data[64];         // the "exe data section" (this exe's own writable image data)
 static unsigned g_cell;             // a pointer cell in it (the chain's base)
+static HANDLE g_crtHeap;            // v3.75 F-07: the "game's CRT heap" (cheats.inc g_cheCrtCell points at this cell, as at the exe's _crtheap)
+#define VA(p) ((unsigned)(ULONG_PTR)(p))
 static void Tick(void) { CheTick(); }
 static void CheckNo(const char *what) { (void)what; }
 
@@ -167,7 +170,13 @@ int main(void)
     Mk("SH4Refined\\custom\\Ammo Pack\\cheats");
     Mk("SH4Refined\\custom\\_Off Pack\\cheats");
     Mk("SH4Refined\\custom\\No Cheats Pack\\widescreen");
-    heap = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 0x1000);  // v3.69 fix 2 (CHE-004): the chain's target is a real process-heap block now
+    g_crtHeap = HeapCreate(0, 0, 0);  // v3.75 F-07: chains may only end in a live block of the game's CRT heap
+    {
+        ULONG lfh = 2;  // (the low-fragmentation front end, as Windows turns it on for a busy heap)
+        HeapSetInformation(g_crtHeap, HeapCompatibilityInformation, &lfh, sizeof lfh);
+    }
+    g_cheCrtCell = VA(&g_crtHeap);
+    heap = (BYTE *)HeapAlloc(g_crtHeap, HEAP_ZERO_MEMORY, 0x1000);  // v3.69 fix 2 (CHE-004): the chain's target is a real heap block  // v3.75 F-07: of the game's CRT heap
     CHECK(heap != NULL, "HeapAlloc");
     hp = (unsigned *)heap;
     g_cheRg[0].lo = (unsigned)(ULONG_PTR)g_data;
@@ -318,38 +327,66 @@ int main(void)
         CHECK(CheMemWritable(NULL, (unsigned)(ULONG_PTR)&stackBuf[4], 4) == 0, "this thread's stack is refused (private memory, but a stack)");
         CHECK(view && CheMemWritable(NULL, (unsigned)(ULONG_PTR)view, 4) == 0, "a mapped view is refused");
         CHECK(ntW && CheMemWritable(NULL, ntW, 4) == 0, "another module's writable image page is refused (ntdll %08X)", ntW);
-        {   // v3.69 fix 2 (CHE-004): private memory outside every heap (a VirtualAlloc'd page, its own thread's stack) is refused; a new heap block is found by a refresh
+        {   // v3.75 F-07: private memory only inside a LIVE block of the game's CRT heap: no other heap, no freed block, no byte past a block
             BYTE *vblock = (BYTE *)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
             HANDLE h2 = HeapCreate(0, 0, 0);
-            BYTE *b2;
-            int r0 = g_cheHeapRefreshes, r1, i;
-            CHECK(vblock != NULL && CheMemWritable(NULL, (unsigned)(ULONG_PTR)vblock, 4) == 0, "a VirtualAlloc'd private page outside every heap is refused");
-            CHECK(CheMemWritable(NULL, (unsigned)(ULONG_PTR)vblock + 0xFFE, 4) == 0, "bytes running past the committed page are refused");
-            r1 = g_cheHeapRefreshes;
-            for (i = 0; i < 50; ++i) CheMemWritable(NULL, (unsigned)(ULONG_PTR)vblock, 4);
-            CHECK(g_cheHeapRefreshes == r1, "repeated misses within the wait do not walk the heaps again (%d -> %d)", r1, g_cheHeapRefreshes);
-            CHECK(g_cheHeapRefreshes >= 1 && g_cheHeapN > 0 && r0 >= 0, "the heap list was built (%d range(s), %d refresh(es))", g_cheHeapN, g_cheHeapRefreshes);
-            // a block in a heap created after the list was built: found after a refresh (the wait is over), not before
-            b2 = h2 ? (BYTE *)HeapAlloc(h2, HEAP_ZERO_MEMORY, 0x100) : NULL;
-            CHECK(b2 != NULL, "HeapCreate / HeapAlloc");
-            if (b2) {
-                const int before = CheMemWritable(NULL, (unsigned)(ULONG_PTR)b2, 4);
-                g_cheHeapT = GetTickCount() - 8100;  // (the wait of the useless refreshes is over: 8 s)
-                CHECK(CheMemWritable(NULL, (unsigned)(ULONG_PTR)b2, 4) == 1, "a block of a heap made later is allowed after a refresh (before: %d)", before);
-                CHECK(g_cheHeapRefreshes > r1, "(by a refresh)");
-                HeapFree(h2, 0, b2);
-            }
+            BYTE *b2 = h2 ? (BYTE *)HeapAlloc(h2, HEAP_ZERO_MEMORY, 0x100) : NULL;
+            BYTE *pd = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 0x100);
+            BYTE *own = (BYTE *)malloc(0x100);  // (this exe's own CRT heap plays Refined's)
+            BYTE *live = (BYTE *)HeapAlloc(g_crtHeap, HEAP_ZERO_MEMORY, 0x100);
+            BYTE *gone = (BYTE *)HeapAlloc(g_crtHeap, HEAP_ZERO_MEMORY, 0x100);
+            BYTE *sm[64];  // (not "small": a macro of the Windows headers)
+            int i;
+            CHECK(vblock != NULL && CheMemWritable(NULL, VA(vblock), 4) == 0, "a VirtualAlloc'd private page outside every heap is refused");
+            CHECK(CheMemWritable(NULL, VA(vblock) + 0xFFE, 4) == 0, "bytes running past the committed page are refused");
+            CHECK(b2 != NULL && CheMemWritable(NULL, VA(b2), 4) == 0, "a live block of another heap is refused");
+            CHECK(pd != NULL && CheMemWritable(NULL, VA(pd), 4) == 0, "a live block of the process heap is refused");
+            CHECK(own != NULL && CheMemWritable(NULL, VA(own), 4) == 0, "a block of Refined's own CRT heap is refused");
+            CHECK(live != NULL && CheMemWritable(NULL, VA(live), 4) == 1 && CheMemWritable(NULL, VA(live) + 0xFC, 4) == 1, "a live block of the game's heap is allowed, to its last bytes");
+            CHECK(CheMemWritable(NULL, VA(live) + 0x100, 4) == 0 && CheMemWritable(NULL, VA(live) + 0xFE, 4) == 0 && CheMemWritable(NULL, VA(live) - 4, 4) == 0,
+                  "an address just past a live block, running past its end, or in its header is refused");
+            CHECK(gone != NULL && CheMemWritable(NULL, VA(gone), 4) == 1, "(the block before it is freed)");
+            HeapFree(g_crtHeap, 0, gone);
+            CHECK(CheMemWritable(NULL, VA(gone), 4) == 0 && CheMemWritable(NULL, VA(gone) + 0x10, 4) == 0, "a freed block of the game's heap is refused");
+            for (i = 0; i < 64; ++i) sm[i] = (BYTE *)HeapAlloc(g_crtHeap, HEAP_ZERO_MEMORY, 0x30);  // (enough of one size for the low-fragmentation front end)
+            HeapFree(g_crtHeap, 0, sm[40]);
+            CHECK(sm[41] && CheMemWritable(NULL, VA(sm[41]), 4) == 1, "a live small block (low-fragmentation heap) is allowed");
+            CHECK(CheMemWritable(NULL, VA(sm[40]), 4) == 0, "a freed small block (low-fragmentation heap) is refused");
+            for (i = 0; i < 64; ++i)
+                if (i != 40 && sm[i]) HeapFree(g_crtHeap, 0, sm[i]);
+            CHECK(CheMemWritable(NULL, VA(&main), 4) == 0, "the code section is refused");
+            if (live) HeapFree(g_crtHeap, 0, live);
+            if (own) free(own);
+            if (pd) HeapFree(GetProcessHeap(), 0, pd);
             if (h2) HeapDestroy(h2);
             if (vblock) VirtualFree(vblock, 0, MEM_RELEASE);
         }
-        {   // a large heap block (over the walk's "big" size) is listed on its own
-            BYTE *big = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 0x300000);
-            CHECK(big != NULL, "HeapAlloc 3 MB");
+        {   // a large block of the game's heap (the heap VirtualAllocs it apart) is allowed to its end; one of the process heap is not
+            BYTE *big = (BYTE *)HeapAlloc(g_crtHeap, HEAP_ZERO_MEMORY, 0x300000);
+            BYTE *big2 = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 0x300000);
+            CHECK(big != NULL && big2 != NULL, "HeapAlloc 3 MB");
             if (big) {
-                g_cheHeapT = GetTickCount() - 8100;
-                CHECK(CheMemWritable(NULL, (unsigned)(ULONG_PTR)big + 0x2FF000, 4) == 1, "a 3 MB heap block (a large busy block) is allowed at its end");
-                HeapFree(GetProcessHeap(), 0, big);
+                CHECK(CheMemWritable(NULL, VA(big) + 0x2FFFFC, 4) == 1, "a 3 MB block of the game's heap is allowed at its end");
+                CHECK(CheMemWritable(NULL, VA(big) + 0x300000, 4) == 0, "(not past it)");
+                HeapFree(g_crtHeap, 0, big);
+                CHECK(CheMemWritable(NULL, VA(big), 4) == 0, "a freed 3 MB block is refused");
             }
+            if (big2) {
+                CHECK(CheMemWritable(NULL, VA(big2) + 0x1000, 4) == 0, "a 3 MB block of the process heap is refused");
+                HeapFree(GetProcessHeap(), 0, big2);
+            }
+        }
+        {   // the game's heap cell not set (the CRT not started yet) or not a heap: no heap address at all
+            const unsigned was = g_cheCrtCell;
+            static HANDLE s_bad = (HANDLE)0x12345678;
+            static HANDLE s_none;
+            HANDLE keep = g_cheCrt;
+            g_cheCrt = NULL, g_cheCrtCell = VA(&s_none);
+            CHECK(CheMemWritable(NULL, VA(heap), 4) == 0, "no game heap yet: a heap block is refused");
+            g_cheCrtCell = VA(&s_bad);
+            CHECK(CheMemWritable(NULL, VA(heap), 4) == 0 && Has("is not one of the process's heaps"), "a cell that holds no heap: refused, logged");
+            g_cheCrtCell = was, g_cheCrt = keep;
+            CHECK(CheMemWritable(NULL, VA(heap), 4) == 1, "(back)");
         }
         g_self = GetModuleHandleA(NULL);  // now the test exe plays "Refined's own dll": its sections are refused although they are in the ranges
         CHECK(CheMemWritable(NULL, (unsigned)(ULONG_PTR)&g_data[5], 4) == 0, "Refined's own dll image is refused");
@@ -390,6 +427,132 @@ int main(void)
         CHECK(g_data[12] == 222 && g_data[10] == 111 && Has("no longer overlaps [Cheat.Fixed]"), "no overlap any more: both write (%u %u)", g_data[10], g_data[12]);
         g_cell = (unsigned)(ULONG_PTR)heap;
     }
+    // ---- v3.75 F-07: a two-hop chain: every hop is checked BEFORE it is read; a refused write is logged once per cheat, with the reason
+    {
+        char f[1024];
+        unsigned *A = (unsigned *)HeapAlloc(g_crtHeap, HEAP_ZERO_MEMORY, 0x40), *L = (unsigned *)HeapAlloc(g_crtHeap, HEAP_ZERO_MEMORY, 0x40);
+        HANDLE h3 = HeapCreate(0, 0, 0);
+        unsigned *O = h3 ? (unsigned *)HeapAlloc(h3, HEAP_ZERO_MEMORY, 0x40) : NULL;
+        int refused, faults = g_cheFaults;
+        CHECK(A && L && O, "blocks");
+        sprintf_s(f, sizeof f, "[Cheat.Two]\nkind=freeze\ntype=u32\nptr=0x%X+0x0+0x10\nvalue=4242\non=1\n", VA(&g_data[20]));
+        Put("SH4Refined\\custom\\cheats\\cheats.ini", f, 0);
+        g_cuRescanAsk = 1;
+        CuRescanNow();
+        if (A && L && O) {
+            g_data[20] = VA(A), A[0] = VA(L);
+            Tick();
+            CHECK(L[4] == 4242, "two hops through live blocks of the game's heap: written (%u)", L[4]);
+            L[4] = 0;
+            g_data[20] = VA(O), O[0] = VA(L);  // the hop's cell is in another heap: refused before it is read
+            Tick();
+            CHECK(L[4] == 0, "a hop through another heap's block writes nothing");
+            CHECK(Count("[Cheat.Two] freeze u32 ptr") >= 1 && Has("(your own files): a write was refused at 0x") && Has("not inside a live block of the game's heap"),
+                  "the refusal is logged with its reason:\n%s", g_logBuf);
+            refused = Count("a write was refused at 0x");
+            g_data[20] = VA(L) + 0x40;  // just past a live block
+            Tick();
+            g_data[20] = VA(A) - 0x10;  // into a block's header
+            Tick();
+            HeapFree(g_crtHeap, 0, A);  // a stale pointer: the block was freed
+            g_data[20] = VA(A);
+            Tick();
+            g_data[20] = 0x20000000u;  // a wild pointer (no memory there)
+            Tick();
+            g_data[20] = VA(&g_data[40]);  // the end lands in the exe's data: allowed (g_data[40] = 0 -> the second hop is null: waits)
+            g_data[40] = 0;
+            Tick();
+            CHECK(Has("[Cheat.Two] freeze u32 ptr") && Has("waits: a pointer in the chain is null"), "a null hop waits");
+            g_data[40] = VA(L);
+            Tick();
+            CHECK(L[4] == 4242, "back to a live block: written again (%u)", L[4]);
+            CHECK(Count("a write was refused at 0x") == refused, "logged once per cheat, not per refusal (%d -> %d)", refused, Count("a write was refused at 0x"));
+            CHECK(g_cheFaults == faults && !Has("faulted"), "no fault on the way");
+            g_data[20] = 0;
+            Tick();
+        }
+        if (L) HeapFree(g_crtHeap, 0, L);
+        if (h3) HeapDestroy(h3);
+    }
+    // ---- v3.75 SH4-375-101: the live-block walk is bounded per tick (CHE_WALK_TICK entries over all chain cheats together, counted in g_cheWalkTick)
+    {
+        enum { NB = 30000 };
+        static void *many[NB];
+        char f[1024];
+        unsigned *X = (unsigned *)HeapAlloc(g_crtHeap, HEAP_ZERO_MEMORY, 0x200), *deep, *vpage;
+        unsigned posX = 0, posDeep = 0, n = 0, worst = 0, refused, t;
+        double nsEach = 0;
+        int j;
+        for (j = 0; j < NB; ++j) many[j] = HeapAlloc(g_crtHeap, HEAP_ZERO_MEMORY, 16 + (unsigned)(j * 37) % 400);
+        for (j = 0; j < NB - 1; j += 4) HeapFree(g_crtHeap, 0, many[j]), many[j] = NULL;  // (holes: free entries are walked too)
+        deep = (unsigned *)many[NB - 1];
+        vpage = (unsigned *)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);  // private, committed, in no heap: a stale target
+        CHECK(X && deep && vpage, "many blocks");
+        for (t = 0; t < 3; ++t) {  // the cost of one entry (the worst of three full walks), for the budget's estimate
+            PROCESS_HEAP_ENTRY e;
+            LARGE_INTEGER q0, q1, fq;
+            double ns;
+            memset(&e, 0, sizeof e), n = 0;
+            HeapLock(g_crtHeap);
+            QueryPerformanceCounter(&q0);
+            while (HeapWalk(g_crtHeap, &e)) {
+                ++n;
+                if (e.lpData == X && !posX) posX = n;
+                if (e.lpData == deep && !posDeep) posDeep = n;
+            }
+            QueryPerformanceCounter(&q1);
+            HeapUnlock(g_crtHeap);
+            QueryPerformanceFrequency(&fq);
+            ns = (double)(q1.QuadPart - q0.QuadPart) * 1e9 / (double)fq.QuadPart / (n ? n : 1);
+            if (ns > nsEach) nsEach = ns;
+        }
+        printf("heap walk: %u entries, %.1f ns each (worst of 3): a tick's budget of %u entries = %.1f us\n", n, nsEach, CHE_WALK_TICK, nsEach * CHE_WALK_TICK / 1000.0);
+        CHECK(nsEach * CHE_WALK_TICK < 100000.0, "a tick's budget costs well under 0.2 ms here (%.1f us)", nsEach * CHE_WALK_TICK / 1000.0);
+        CHECK(n > 4 * CHE_WALK_TICK && posX && posX < CHE_WALK_TICK / 4 && posDeep > CHE_WALK_TICK, "(setup: %u entries, the live target at %u, the deep one at %u)", n, posX, posDeep);
+        sprintf_s(f, sizeof f, "[Cheat.Stale]\nkind=freeze\ntype=u32\nptr=0x%X+0x0\nvalue=4242\non=1\n[Cheat.Live]\nkind=freeze\ntype=u32\nptr=0x%X+0x10\nvalue=4343\non=1\n",
+                  VA(&g_data[22]), VA(&g_data[23]));
+        Put("SH4Refined\\custom\\cheats\\cheats.ini", f, 0);
+        g_cuRescanAsk = 1;
+        CuRescanNow();
+        if (X && deep && vpage) {
+            const int faults = g_cheFaults;
+            refused = Count("a write was refused at 0x");
+            g_data[22] = VA(vpage), g_data[23] = VA(X);  // a stale pointer first (it walks to its share), the live block after it
+            Tick();
+            CHECK(g_cheWalkTick <= CHE_WALK_TICK, "one tick walks at most the budget (%u)", g_cheWalkTick);
+            CHECK(X[4] == 4343, "a live target is found in the first tick, a stale cheat before it does not starve it (%u)", X[4]);
+            CHECK(vpage[0] == 0, "the stale target is not written");
+            for (t = 0; t < 6; ++t) {
+                Tick();
+                if (g_cheWalkTick > worst) worst = g_cheWalkTick;
+            }
+            CHECK(worst <= CHE_WALK_TICK && vpage[0] == 0, "every tick stays within the budget (%u of %u)", worst, CHE_WALK_TICK);
+            CHECK(Count("a write was refused at 0x") == refused + 1 && Has("[Cheat.Stale] freeze u32 ptr"), "the stale cheat is logged once, not per tick:\n%s", g_logBuf);
+            g_data[22] = 0;  // (the stale cheat waits on a null pointer: no walk)
+            X[4] = 0;
+            Tick();
+            CHECK(X[4] == 4343 && g_cheWalkTick <= posX + 1, "the steady case walks only up to its block (%u, the block at %u)", g_cheWalkTick, posX);
+            deep[4] = 0;
+            g_data[23] = VA(deep);  // live, but deeper than a tick may walk: waits, never written, logged once
+            for (t = 0; t < 4; ++t) Tick();
+            CHECK(deep[4] == 0 && g_cheWalkTick <= CHE_WALK_TICK, "a live block past the budget waits (%u walked)", g_cheWalkTick);
+            CHECK(Count("a write was refused at 0x") == refused + 2 && Has("not found in the first entries of the game's heap"), "logged once with the reason:\n%s", g_logBuf);
+            g_data[23] = VA(X);
+            X[4] = 0;
+            Tick();
+            CHECK(X[4] == 4343, "back on the live block");
+            X[4] = 0;
+            HeapFree(g_crtHeap, 0, X);  // freed between two ticks: refused at the next tick, before any write
+            Tick();
+            CHECK(X[4] != 4343, "a block freed between two ticks is not written at the next tick");
+            CHECK(g_cheFaults == faults && !Has("faulted"), "no fault on the way");
+            g_data[22] = 0, g_data[23] = 0;
+            Tick();
+        }
+        for (j = 0; j < NB; ++j)
+            if (many[j]) HeapFree(g_crtHeap, 0, many[j]);
+        if (vpage) VirtualFree(vpage, 0, MEM_RELEASE);
+    }
     // a file past 64 KB is refused
     {
         static char big[70000];
@@ -421,7 +584,8 @@ int main(void)
     CheReload("test");
     CHECK(g_cheN == k, "dead: no reload");
     (void)CheckNo;
-    HeapFree(GetProcessHeap(), 0, heap);
+    HeapFree(g_crtHeap, 0, heap);
+    HeapDestroy(g_crtHeap);
     Wipe(g_root);
     printf("cheats_scan_test: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;

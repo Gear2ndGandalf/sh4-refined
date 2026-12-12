@@ -99,8 +99,7 @@ static int __cdecl UbIn(BYTE *cfg, int count)
     (void)cfg;
     (void)count;
     if (!g_ubReady) {
-        ((Fn1)0x56CC40)(0x9C44);  // the buzzer: nothing to change
-        return 0;
+        return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold  // the buzzer: nothing to change
     }
     GpLock();
     v = StepValue(g_ubOn != 0, 2);

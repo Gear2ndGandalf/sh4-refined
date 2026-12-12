@@ -252,12 +252,13 @@ static void HbDiscard(void)
     for (k = 0; k < HB_K_N; ++k)
         if (g_hb[k] != g_hbSnap[k]) HbSetLocked(k, g_hbSnap[k]);
 }
-static int HbParse(int k, const char *s)  // unknown text = Off
+static int HbParse(int k, const char *s, int cur)  // v3.75 IV375 D5-07: unknown / empty text keeps cur (logged once); "Target" (the row's word) reads as Locked Target
 {
-    int v;
+    int v, ok;
     if (k == HB_K_CURSE) return HbCmvParse(s, NULL);  // v3.42 SM342: Off / On (old On / Player -> Off, Companion / Both -> On)
-    for (v = kHbCount[k] - 1; v > 0 && _stricmp(s, kHbName[k][v]); --v) {}  // v3.32 DHS332: per row
-    if (!v && !_stricmp(s, kHbShown[k][1])) v = 1;  // v3.37 MN337: "Player" (the menu's name) reads as On too
+    if (IvEq(s, OLW_INTERFACE_ENEMY_HEALTH_V_TARGET)) s = kHbName[k][1];  // the row shows "Target" (OlShow); only "Locked Target" parsed
+    v = IvWord(s, kHbName[k], kHbCount[k], cur, 0, &ok);  // v3.32 DHS332: per row
+    if (!ok) IniNotUnderstood("Gameplay", kHbIniKey[k], s, kHbName[k][cur]);
     return v;
 }
 static void HbIniReread(void)  // gameplay.inc GpIniReread (the ini changed on disk; under the lock)
@@ -268,7 +269,7 @@ static void HbIniReread(void)  // gameplay.inc GpIniReread (the ini changed on d
     for (k = 0; k < HB_K_N; ++k) {
         if (g_hbUnsaved[k]) continue;
         GetPrivateProfileStringA("Gameplay", kHbIniKey[k], kHbName[k][g_hb[k]], buf, sizeof buf, g_iniPath);
-        v = HbParse(k, buf);
+        v = HbParse(k, buf, g_hb[k]);
         if (v == g_hb[k]) continue;
         InterlockedExchange(&g_hb[k], v);
         g_hbSnap[k] = v;
@@ -281,7 +282,7 @@ static void HbInit(void)  // gameplay.inc GameplayInstall (Init, before the Opti
     int k, v;
     for (k = 0; k < HB_K_N; ++k) {
         IniStr("Gameplay", kHbIniKey[k], buf, sizeof buf);
-        g_hb[k] = HbParse(k, buf);
+        g_hb[k] = HbParse(k, buf, 0);
         if (k == HB_K_CURSE) {  // v3.42 SM342: an old value read another way (the ini keeps it until the row is changed)
             int old = 0;
             HbCmvParse(buf, &old);

@@ -433,8 +433,7 @@ static int SkStepRow(int k)
 {
     int v;
     if (!SkAvail()) {
-        ((Fn1)0x56CC40)(0x9C44);  // the buzzer: nothing to change
-        return 0;
+        return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold  // the buzzer: nothing to change
     }
     if (k && !g_skVal[0]) {  // grey while Spirit Key is Off (look.inc LkRowGrey asks SkLkGrey): the key does nothing
         if ((((Fn2)0x4F84A0)(0, 0x11) || (((int(__cdecl *)(int))0x5542C0)(0) & 0xC)) && LogQuota(&g_skQIn, 200))

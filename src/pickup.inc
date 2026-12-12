@@ -150,7 +150,7 @@ static void PickupInstall(void)
         { 0x55AE60, { 0xDB, 0x05, 0x48, 0x52, 0x5D, 0x00 }, 6 },                           // SystemGetFrameTime
     };
     int i;
-    g_pkOn = GetPrivateProfileIntA("Gameplay", "DownedPickup", 1, g_iniPath) != 0;
+    g_pkOn = IniFlag("Gameplay", "DownedPickup", 1);
     if (!g_pkOn) {
         Log("downed pickup: off ([Gameplay] DownedPickup=0): attacks on a downed ghost keep the stock priority");
         return;

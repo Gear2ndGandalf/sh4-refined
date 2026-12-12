@@ -410,8 +410,7 @@ static int InvInput(int which)
 {
     int v;
     if (!g_invReady || !(which ? g_invStOk : g_invTbOk)) {
-        ((Fn1)0x56CC40)(0x9C44);
-        return 0;
+        return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold
     }
     GpLock();
     v = StepValue((int)(which ? g_invStSet : g_invTbSet), 2);
@@ -457,14 +456,21 @@ static void InvTexts(void)
     Encode(g_txtInv[INVM_STD1], 64, OLW_ITEMS_ITEM_STACKS_VD_ON);
     Encode(g_txtInv[INVM_NA], 64, OLW_NA_GAME);
 }
-static int InvParse(const char *s) { return !_stricmp(s, "On") || !strcmp(s, "1"); }
+// v3.75 IV375 A3-01: any switch word reads (On / Off / 1 / 0 / Yes / No / True / False); an empty or unknown value keeps cur (logged once)
+static int InvParse(const char *key, const char *s, int cur)
+{
+    int ok;
+    const int v = IvSwitch(s, cur, &ok);
+    if (!ok) IniNotUnderstood("Gameplay", key, s, cur ? "On" : "Off");
+    return v;
+}
 static void InvReadIni(void)
 {
     char buf[32];
     IniStr("Gameplay", "ExtendedToolbelt", buf, sizeof buf);
-    g_invTbSet = InvParse(buf);
+    g_invTbSet = InvParse("ExtendedToolbelt", buf, 0);
     IniStr("Gameplay", "StackableItems", buf, sizeof buf);
-    g_invStSet = InvParse(buf);
+    g_invStSet = InvParse("StackableItems", buf, 0);
 }
 static void InvIniReread(void)  // under GpLock (GpIniReread)
 {
@@ -476,7 +482,7 @@ static void InvIniReread(void)  // under GpLock (GpIniReread)
         volatile LONG *set = k ? &g_invStSet : &g_invTbSet;
         if (k ? g_invStUnsaved : g_invTbUnsaved) continue;
         GetPrivateProfileStringA("Gameplay", kKey[k], kInvName[*set ? 1 : 0], buf, sizeof buf, g_iniPath);
-        v = InvParse(buf);
+        v = InvParse(kKey[k], buf, (int)*set);
         if (v == (int)*set) continue;
         InterlockedExchange(set, v);  // applied at the next idle tick (Off: the same move as the row; refused = stays on)
         if (k) g_invStSnap = v;
@@ -525,7 +531,7 @@ static void InvInstall(void)
     }
     g_invTbOk = tb;
     // hidden key [Gameplay] StackGuards=0: the three guards stay out (the game's code; Stackable Items then unavailable)
-    if (gd && !g_iniFallback && !GetPrivateProfileIntA("Gameplay", "StackGuards", 1, g_iniPath)) {
+    if (gd && !g_iniFallback && !IniFlag("Gameplay", "StackGuards", 1)) {  // v3.75 IV375 A3-02: StackGuards=On keeps the guards in
         gd = 0, off = 1;
         Log("stackable items: [Gameplay] StackGuards=0 (hidden key): the stack guards stay out and Stackable Items is unavailable");
     }

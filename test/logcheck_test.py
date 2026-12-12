@@ -3528,7 +3528,22 @@ def test_gh370():  # v3.70 Codex GH370-002: the Story Ghosts start / session lin
     check(logcheck.RZM370_SG.match(se + ' trailing junk') is None, 'GH370: a session line with trailing junk fails')
 
 
+def test_r2_375():  # v3.75 R2: EventDogs 1's start line and room tail (rzmon.inc), EventDogs 0 = v3.74's
+    ev0 = SN351_EVIN % (3, 'On')
+    ev1 = ev0.replace("rolled once story flag 130 is set (their cut-scene is over), else as placed",
+                      "rolled at every room load, before their cut-scene too ([Randomizer] EventDogs 1: a Sniffer Dog drawn sleeps "
+                      "until story flag 130 as placed, another type is awake)")
+    check(ev1 != ev0 and logcheck.RZM_EVIN.match(ev0) is not None and logcheck.RZM_EVIN.match(ev1) is not None,
+          'R2 375: the event dogs start line, EventDogs 0 and 1')
+    room = (SN351_ROOM % (2, 1, 3, 3, 'Whitestool 1, Sniffer Dog 2', 0, 0, 0, 0, 0, 0, 0, 0) +
+            '; event dogs: 3, story flag 130 clear (rolled before their cut-scene: EventDogs 1)')
+    m = logcheck.RZM_ROOM.match(room)
+    check(m is not None and 'clear' in m.groups(), 'R2 375: the room line of EventDogs 1 before the cut-scene')
+    check(logcheck.RZM_ROOM.match(room.replace('EventDogs 1)', 'EventDogs 2)')) is None, 'R2 375: a wrong tail fails')
+
+
 def main():
+    test_r2_375()  # v3.75 R2
     test_pv362()  # v3.62 PV362
     test_gf3633()  # v3.63.3 GF3633
     test_ef361()  # v3.61 EF361

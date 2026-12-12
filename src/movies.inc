@@ -59,8 +59,7 @@ static int __cdecl MvRowIn(BYTE *cfg, int count)
     (void)cfg;
     (void)count;
     if (!g_mvOk || WsNarrowNow()) {  // v3.70.1 P3: + grey at 4:3 (widescreen.inc)
-        ((Fn1)0x56CC40)(0x9C44);  // the buzzer: nothing to change
-        return 0;
+        return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold  // the buzzer: nothing to change
     }
     v = StepValue(g_mvMode, MV_N);
     if (v >= 0) MvSet(v, "Options");
