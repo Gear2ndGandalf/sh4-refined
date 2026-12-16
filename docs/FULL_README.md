@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.76.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.77.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.76.0 dll except for its time stamps.
+>   v3.77.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -75,7 +75,7 @@ Runs the game in a real window and keeps it running when you switch away:
     and value turn grey). The strip, like every menu text, has a drop shadow: it costs about twice its letters of the
     game's 800 menu glyphs a frame (about 106 with these names: 53 letters).
 - **Six themed Options pages** (v3.54.0, rounds R3 + R4 of the Options layout plan). The cycle is Display, Controls, Interface, Sound, Effects, Gameplay; every other setting sits one or two folders deep (Gameplay > Player / Combat / Items / Enemies / Powers / Randomizer, Gameplay > Powers > Spirit Key, Controls > Camera > Steering, Controls > Room 302, Interface > Subtitles / Menus, Effects > Film Grain / Shadows). The pause camera's settings are in Options too (Controls > Camera). v3.55.0 moved the game's own rows too. See "Options pages (v3.55.0)" below.
-- **Every Options row on its own page** (v3.55.0, rounds R5 + R6): the game's own rows moved to their themed pages: Sound Mode, Music Volume and Effects Volume to Sound, Invert Look / Head Bob / Left / Right to Controls > Room 302, the Subtitles, Film Grain and Shadows switches into their folders (which only open now), Blood Colour to Gameplay; Renderer, Menu Font, Start-Up and Interface > Pause Menu are back where the plan has them; a click on a name in the page strip opens that page; the pause Extra Menu says Eileen Outfit and its Camera page uses the Options names.
+- **Every Options row on its own page** (v3.55.0, rounds R5 + R6): the game's own rows moved to their themed pages: Sound Mode, Music Volume and SFX Volume to Sound, Invert Look / Head Bob / Left / Right to Controls > Room 302, the Subtitles, Film Grain and Shadows switches into their folders (which only open now), Blood Colour to Gameplay; Renderer, Menu Font, Start-Up and Interface > Pause Menu are back where the plan has them; a click on a name in the page strip opens that page; the pause Extra Menu says Eileen Outfit and its Camera page uses the Options names.
 - **Folders open on a click, every value its own line, a clean pause list** (v3.56.0): a mouse click anywhere on a
   folder row (its name, its blue triangle) opens it, whatever row the cursor is on (it opened only on Enter before);
   every setting's value now has its own line under the rows (Supply Drops Off no longer says "Kills sometimes leave an
@@ -163,7 +163,7 @@ Runs the game in a real window and keeps it running when you switch away:
     other windows, and the keep-awake tone stops there. A wireless headset that sleeps on silence may take a moment to
     wake when you come back under Mute (Mute is real silence, the keep-awake tone included); Play keeps it awake. Hidden
     `[Sound] SessionMute=0` = v3.56's Mute.
-  - **Music Volume / Effects Volume 0 is silent** (v3.58.0). The game itself never set a sound below -60 dB (its own 0 was
+  - **Music Volume / SFX Volume 0 is silent** (v3.58.0). The game itself never set a sound below -60 dB (its own 0 was
     -60 dB, and Night Mode lifted that to -40 dB): every 2D sound, the music, every stream and 3D sound set to 0 is now
     silent (Room 302's stream that faded itself back up from 0 too: exe site 0x40B2E7). Every other level is the game's own.
     A pause's silence is real silence too. Hidden `[Sound] ZeroSilent=0` = the game's -60 dB.
@@ -1064,8 +1064,8 @@ Runs the game in a real window and keeps it running when you switch away:
   light, some sliding down at random angles in jerks and leaving thin water trails that break into beads), Noise Colour (Stock, Mono, Full Colour, Red, Green, Blue, Amber,
   Sepia: combines with every type) and Filter; the grain and the filter preview live on that page, over your own
   `SH4Refined\custom\preview\preview.dds` picture if there is one (the first pause in gameplay saves one automatically; nothing is shipped).
-  Filters: None, CRT, Vivid, Sepia, Old Film (animated: flicker, scratches, dust, burns; v3.23.0: the picture no longer
-  shakes), Night Vision (green, soft
+  Filters: None, CRT, Vivid, Sepia, Old Film (animated: sparse dust and scratches, burnt edges, a slow soft brightness drift; v3.23.0: the picture no longer
+  shakes; v3.77.0: no more brightness flicker), Night Vision (green, soft
   corners, lights flare), Night Vision Mono (greyscale, lights flare), Thermal Vision (named Thermal before v3.59.0; v3.22.0: a cold world of navy, blue and
   cyan where lamps are never hot, and every living body (you, your companions, enemies, the trapped Cynthia behind the
   Subway train door) glowing red, orange, yellow and white over it, with warm fading footprints; v3.23.0: bodies are
@@ -1230,9 +1230,9 @@ Runs the game in a real window and keeps it running when you switch away:
   pause taken under Thermal has no ghosts in its Spirit Vision preview (Thermal hid them from that frame).
 - **Preview Off / Stock / Live** (v3.58.0; Options > Effects > Preview). What the Effects pages (Effects, Film Grain >,
   Depth of Field >, Shadows >) show behind them:
-  - **Off**: no preview at all; the game's own menu background, as on any stock page (also no split preview on the
-    Shadows page). The filters still apply in play.
-  - **Stock**: always the stock picture, on the title menu and in a pause (a pause shows the picture, not the paused
+  - **Off**: no preview at all; a plain black background on every preview page (v3.77.0; before, the game's own menu
+    background; also no split preview on the Shadows page). The filters still apply in play.
+  - **Stock** (shown as **On** since v3.77.0; the ini still writes `Stock` and reads `On` too): always the stock picture, on the title menu and in a pause (a pause shows the picture, not the paused
     scene). The filter is drawn over the picture: Thermal shows its cold heat palette over the whole picture and Spirit
     Vision its edge world (a picture holds no bodies to heat and no ghosts to glow).
   - **Live** (default): the stock picture on the title menu; in a pause the paused scene with Thermal's hot bodies and
@@ -1314,7 +1314,7 @@ Runs the game in a real window and keeps it running when you switch away:
 - **Depth of Field in the preview** (v3.62.0; QA 16). With Depth of Field = Cut-scenes the Effects and Film Grain pages
   show no blur on the gameplay picture (play has none); the Depth of Field page still demonstrates it ("Cut-scenes: only in
   cut-scenes; shown here as one.").
-- **The Shadows page shows a still picture alone** (v3.59.0): whenever its backdrop is a still picture (Preview Stock
+- **The Shadows page shows a still picture alone** (v3.59.0): whenever its backdrop is a still picture (Preview On (Stock)
   anywhere; Preview Live at the title menu, or in a pause whose frame drew no shadow) the page shows that picture alone,
   as the Effects page picks it (no split line, no drawn figure; v3.58 drew a figure's split shadow over the picture's
   Eileen). The split demonstration (the game's own shadow left of the line, the chosen Edge / Darkness right) stays over a
@@ -1324,7 +1324,7 @@ Runs the game in a real window and keeps it running when you switch away:
   picture of the same frame back over the filter (35 % / 65 % of the filter's change); Thermal's hot bodies and Spirit
   Vision's ghosts, auras, portals and soul fires are drawn after that at full strength, so both stay readable at Low.
   Ultra takes each look's own amounts 1.35 times further (saturation, contrast, brightness, the tone, CRT's fringe,
-  scanlines and grille, vignettes, grain, Old Film's flicker, Vivid's sharpening, Night Vision's bloom); Thermal and
+  scanlines and grille, vignettes, grain, Old Film's brightness drift, Vivid's sharpening, Night Vision's bloom); Thermal and
   Spirit Vision are already the whole picture and draw as High. The Effects page's preview shows it live.
 - **Effects > Depth of Field >** (v3.58.0): Depth of Field and its strength moved into a folder (rows Depth of Field,
   Strength), as Film Grain > and Shadows >, with the preview behind it. The Effects page now holds 11 rows: Film Grain >,
@@ -1740,7 +1740,7 @@ keeps its focus round the player when the camera is far away.
   v3.73.0, so a working setup is not lost. After the first choice (Off included) only the active pack loads. SH4 Content Manager
   0.7.1 offers "Make a pack from my loose files" for this.
 - **Voice Volume fixed:** some voice lines ignored the row in v3.73.0 (the game sets their volume at a second place); they now
-  follow it. The row is drawn as a bar like Music and Effects Volume, in steps of 10 %.
+  follow it. The row is drawn as a bar like Music and SFX Volume, in steps of 10 %.
 - **Focus Radius (depth of field):** with a far camera the blur is now measured from the player instead of the camera's focus
   depth alone, so the player and what is close to them stay sharp. On by default; `[ScreenEffects] DofRadius=0` turns it off.
   No Options row yet. Not used with the Shoulder camera.
@@ -1766,7 +1766,7 @@ keeps its focus round the player when the camera is far away.
 Four additions: a Voice Volume row, own pickup texts for the Pistol and the Torch, switches for your content packs, and presets.
 Not yet tested in the game.
 
-- **Voice Volume (Options > Sound).** A new row after Effects Volume, 0 to 100 %, steps of 5, default 100 %. It lowers the voices
+- **Voice Volume (Options > Sound).** A new row after SFX Volume, 0 to 100 %, steps of 5, default 100 %. Hold Left or Right to repeat (v3.77.0), like Music and SFX Volume. It lowers the voices
   of Henry and Eileen in play (Playable Eileen on or off); cut-scenes, music, footsteps, doors, hits, monsters and the ambience stay
   as they are. At 100 % the voices play as in v3.72.2. With Night Mode on, the voice is lowered after Night Mode. "No" at the
   Options exit puts the value back. An ini value that is not a number from 0 to 100 gives 100.
@@ -1812,11 +1812,16 @@ The Wall Boss room's walls get their own depth for the depth of field. Not yet t
   room among them); the two rooms with real distance stay open air.
 - The fill also runs in a closed room whose entry view showed no pixel without depth, so walls that come into view at the next
   turn are covered too.
+- **Depth of Field on other graphics cards** (v3.77.0): on graphics cards whose read back gives zeros (seen on NVIDIA under
+  dgVoodoo2 Direct3D 11), the Wall Boss room (One Truth) now gets the walls' own depth again, so the high walls above the
+  drapes blur with the room instead of staying sharp. Other cards and other rooms are unchanged. Hidden key `DofHoleFillUnprobed`
+  (below) turns this off.
 
 | Hidden ini key | Default | What it does |
 |---|---|---|
 | `[ScreenEffects] DofHoleFill` | 1 | v3.72.2: the walls' own depth. 1 = Auto (closed rooms); 2 = every probed room with pixels without depth; 0 = off (v3.72.1; the exe is not patched: needs a restart to turn on again). |
 | `[ScreenEffects] DofHoleFillRef` | 64 | v3.72.2: 1 .. 255, the alpha a texel needs to give its depth (higher = soft edges left out). Read again at every Options exit. |
+| `[ScreenEffects] DofHoleFillUnprobed` | 1 | v3.77.0: when the graphics card's read back cannot be trusted (some NVIDIA cards under dgVoodoo2's Direct3D 11 return zeros, so rooms are drawn without the depth check), the walls' own depth is still drawn in the Wall Boss room ("One Truth"), a room known to need it. 0 = as v3.76.0 (no walls' depth without the check). Read again at every Options exit. |
 | `[ScreenEffects] DofView` | 0 | v3.72.2, a test aid: 1 = the depth of field's steps as colours over the picture (far blue -> red, near green); 2 = the pixels without depth in magenta, those the walls' depth reached in cyan (the blur is not drawn). One log line a second while on. Read again at every Options exit. |
 
 ## New in v3.72.1
@@ -1854,7 +1859,7 @@ the game.
 - **Display > Frame Pacing was always grey.** The row looked at the rate in force, which is 30 in every menu; it now looks at the
   rate play will run at.
 - **Options tab strip: a tab three places away faded to black.** Every click on another top page now slides like a near one.
-- **Effects previews fade** in and out over 0.25 s instead of popping. Hidden `[ScreenEffects] PreviewFade` = 250 (ms; 0 = pop).
+- **Effects previews fade** in and out over 0.25 s instead of popping. Hidden `[ScreenEffects] PreviewFade` = 250 (ms; 0 = pop). v3.77.0: the leave-fade also runs with a filter on (Night Vision, Night Mono, Thermal and Spirit Vision still switch at once), and switching Preview between Off, On and Live is instant.
 - **Custom content with Cyrillic or other non-English names** (pack folders, `load_order.txt`, font names, `[Textures] MenuFont`
   written by Content Manager in UTF-8) is now read correctly on every Windows language. Names of up to 64 bytes; Content Manager's
   temporary files (`*.cmtmp`, `_cmtmp_*`) are skipped.
@@ -3358,8 +3363,8 @@ v3.51 - v3.53 (the plan's "Today" column, under its old name).
 | Monitor | **Main**, Second, Third, Fourth, Fifth (v3.64.0; was Display 5; the ini keeps the device name) | [Window] Monitor / MonitorName / MonitorPath; cfg+0x23 | Option 4 > Monitor (v3.62.0: always shown, grey with one monitor) |
 | Frame Rate | **30**, 60, 120, 180 | [Window] FrameRate | Option 4 > Frame Rate |
 | Frame Pacing | **Off**, Even (v3.70.0) | [Window] FramePacing | (new in v3.70.0; Even holds only in play above 30 fps; grey ("Needs a Frame Rate above 30 in true frames.") otherwise) |
-| Wide Screen > | opens **Display > Wide Screen** (v3.70.1: Cutscenes, Movies, Menus; v3.69.0: Cut-scene View, Movies, Menu Sides) | | (new in v3.69.0; with `[Options] StockMoves=0` on Sound, after Renderer) |
 | Renderer | **Direct3D 11**, Direct3D 12, Stock, Custom, Unavailable | dgVoodoo.conf (copied from SH4Refined\data\dgVoodoo at Exit Yes) | Option 4 > Renderer |
+| Wide Screen > | opens **Display > Wide Screen** (v3.70.1: Cutscenes, Movies, Menus; v3.69.0: Cut-scene View, Movies, Menu Sides) | | (new in v3.69.0; with `[Options] StockMoves=0` on Sound, after Renderer) |
 | Brightness > | the game's screen | cfg+0x10 / +0x15 | Option 1 > Brightness |
 | Gamma > | the game's screen | cfg+0x1C | Option 1 > Gamma |
 | Exit | | | the game's Exit |
@@ -3377,12 +3382,12 @@ v3.51 - v3.53 (the plan's "Today" column, under its old name).
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
-| Buttons > | the game's screen |  | Option 2 > Button Config |
 | Default Speed | **Walk** (ini `0`), Run (ini `1`) | cfg+0x18 | Option 2 > Default Control |
 | Vibration | Off, **Low**, Medium, High | cfg+0x0B + [Input] Vibration | Option 2 > Vibration |
 | Analog Movement | **Off**, On | [Input] OmniMove | Option 2 > Omni-Directional Movement |
 | World FOV | **Default**, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120 | [Window] FOV (0 = Default) | Option 4 > 3rd Person FOV (v3.64.0: was Controls > Camera > Field of View) |
 | Room 302 FOV | **Default**, 100, 105, 110, 115, 120 | [Window] FOVFirstPerson | Option 4 > 1st Person FOV (v3.64.0: was Controls > Room 302 > Field of View) |
+| Buttons > | the game's screen |  | Option 2 > Button Config |
 | Camera > | opens **Controls > Camera** | | Option 6 > Camera + pause Extra Menu > Camera |
 | Room 302 > | opens **Controls > Room 302** | | Option 4 > Room 302 + Option 2 first-person rows |
 | Exit | | | the game's Exit |
@@ -3488,7 +3493,7 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Sound Mode | Mono, **Stereo**, Headphones, Surround | cfg+0x0C (stock 0/1/2) + [Sound] Mode | Option 1 > Sound (+ v3.52's mode) |
 | Stereo Width | **100 %**, 90 %, ..., 0 % | [Sound] Width (0..100, steps of 10) | v3.52 Option 1 > Sound > Stereo Width (v3.64.0: now under Sound Mode) |
 | Music Volume | **10** | cfg+0x0D | Option 1 > BGM Volume |
-| Effects Volume | **10** | cfg+0x0E | Option 1 > SE Volume |
+| SFX Volume | **10** | cfg+0x0E | Option 1 > SE Volume |
 | Room Reverb | Off, **On** | [Sound] Reverb | v3.52 Option 1 > Sound > Room Reverb |
 | Night Mode | **Off**, Low, High | [Sound] NightMode | v3.52 Option 1 > Sound > Night Mode |
 | Background | **Mute**, Play | [Sound] Background | (new in v3.56.0) |
@@ -3505,7 +3510,7 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Bloom | **Off**, Low, Medium, High, Ultra | [ScreenEffects] Bloom | Screen Effects > Bloom |
 | Colour Grade | **Off**, PS2, Otherworld, Apartment, Bleach | [ScreenEffects] Grading | Screen Effects > Colour Grading |
 | Otherworld Lens | **Off**, On | [ScreenEffects] Lens | Screen Effects > Otherworld Lens |
-| Preview | Off, Stock, **Live** | [ScreenEffects] Preview | (new in v3.58.0; v3.56's hidden PreviewScene) |
+| Preview | Off, On (ini `Stock`), **Live** | [ScreenEffects] Preview | (new in v3.58.0; v3.56's hidden PreviewScene) |
 | Film Grain > | opens **Effects > Film Grain** | | Option 3 > Noise Effect (+ Enter: Screen Effects rows 0-2) (v3.64.0: moved down, after Preview) |
 | Depth of Field > | opens **Effects > Depth of Field** | | v3.58.0 (was the rows Depth of Field and Blur Strength) |
 | Shadows > | opens **Effects > Shadows** | | Option 3 > Realtime Shadow (+ Enter: Shadows page) |
@@ -3548,8 +3553,8 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Enemies > | opens **Gameplay > Enemies** | | Option 5 > Enemies |
 | Powers > | opens **Gameplay > Powers** | | Option 5 > Special |
 | Randomizer > | opens **Gameplay > Randomizer** | | Option 5 > Randomizer |
-| Blood Colour | **Red**, Green, Purple, Yellow, Orange, Pink, Blue, Cyan, White, Black | cfg+0x13 | Option 3 > Blood Colour |
 | Your Content > | opens **Gameplay > Your Content** (v3.69.0) | | (v3.68.0: the Your Content switch row, now the folder's first row) |
+| Blood Colour | **Red**, Green, Purple, Yellow, Orange, Pink, Blue, Cyan, White, Black | cfg+0x13 | Option 3 > Blood Colour |
 | Log Detail | Normal, **Detailed**, Every Step, Deep | [Log] Level (1 .. 4) | (new in v3.68.0; a hidden key since v3.33.0) |
 | About | (none: the version and the QA testers) | | (new in v3.66.0) |
 | Exit | | | the game's Exit |
@@ -3593,9 +3598,9 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Toolbelt | **10 Items** (ini `Off`), 20 Items (ini `On`) | [Gameplay] ExtendedToolbelt | Option 5 > Extended Toolbelt |
 | Item Stacks | **Off**, On | [Gameplay] StackableItems | Option 5 > Stackable Items |
 | Discard Broken | Off, **On** | [Gameplay] DiscardBroken | (new in v3.65.0) |
-| Supply Weights > | opens **Gameplay > Items > Supply Weights** |  | (new in v3.65.0) |
 | Supply Drops | **Off**, Rare, Normal, Abundant | [Gameplay] SupplyDrops | Option 5 > Enemies > Supply Drops |
 | Medallion | **Normal**, x2, x3, x4 | [Gameplay] MedallionDurability | Option 5 > Player > Medallion Durability (v3.64.0: was Gameplay > Player) |
+| Supply Weights > | opens **Gameplay > Items > Supply Weights** |  | (new in v3.65.0) |
 | Back | | | "Back to Gameplay." |
 
 #### Gameplay > Items > Supply Weights (v3.65.0)
@@ -3710,14 +3715,14 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
-| Item Types > | opens **Gameplay > Randomizer > Item Types** |  | (new in v3.65.0) |
 | Items | Off, **Same World**, All Worlds | [Randomizer] Items | Randomizer > Items (v3.48 - v3.64: Off / Shuffle / Random) |
 | Include Room | Off, **On** | [Randomizer] IncludeRoom (was Room302: Off / Out / No / 0 -> Off, the others -> On, read once) | Room 302 Items (v3.56 - v3.64: Off / Shuffle / Random) |
-| Enemy Types > | opens **Gameplay > Randomizer > Enemy Types** |  | (new in v3.65.0) |
 | Enemies | Off, **Same World**, All Worlds | [Randomizer] Enemies | Randomizer > Monsters (v3.56.0: renamed; This Room gone) |
 | Spawn Site | Off, **On** | [Randomizer] SpawnSite | Randomizer > Ghosts (v3.56.0: renamed; Spots = On; monsters too) |
 | Eileen Outfit | Off, **Random** | [Randomizer] EileenOutfit | Randomizer > Eileen Outfit |
 | Reroll | Off, By World, **By Room** | [Randomizer] Reroll (was PerVisit: On -> By Room, Off -> By World, migrated once) | Randomizer > Change Each Visit (v3.56 - v3.64: By Room / By World) |
+| Item Types > | opens **Gameplay > Randomizer > Item Types** |  | (new in v3.65.0) |
+| Enemy Types > | opens **Gameplay > Randomizer > Enemy Types** |  | (new in v3.65.0) |
 | Roll Now | (action) A new seed now; each New Game gets one too. |  | (new in v3.65.0) |
 | Back | | | "Back to Gameplay." |
 
@@ -3869,7 +3874,7 @@ device name, Camera Mode's ini words stay 0 / 1, MenuSides stays WideArt / Black
 | Gameplay > Powers > Spirit Key, Spirit Duration, Spirit Cooldown | **Gameplay > Powers > Spirit Key >** (a folder) with **Spirit Key, Duration, Cooldown**, Back to Powers. |
 | Interface: Subtitles > (second row) | **Subtitles >** after Start-Up, next to Pause Menu > |
 | Effects: Film Grain > (first row), Depth of Field >, Shadows > before Filter | **Effects starts with Filter**; Preview, then **Film Grain >, Depth of Field >, Shadows >** |
-| Sound: Stereo Width after Effects Volume | **Stereo Width** under Sound Mode |
+| Sound: Stereo Width after SFX Volume | **Stereo Width** under Sound Mode |
 | Interface > Curse Meter, On | "On: a ring shows Eileen's curse." (was "her") |
 | Subtitles > Colour, Effects > Film Grain > Grain Colour, Gameplay > Blood Colour | the plain colours show the row's line (no line of their own) |
 
@@ -3941,7 +3946,7 @@ Every row: where it was before the plan (Option N > Row, v3.51 - v3.53), where v
 | Option 6 > Save Banks | the same | **Interface > Pause Menu > Save Banks** |
 | Option 1 > Sound (+ v3.52's mode) | Display > Sound Mode | **Sound > Sound Mode** |
 | Option 1 > BGM Volume | Display > BGM Volume | **Sound > Music Volume** |
-| Option 1 > SE Volume | Display > SE Volume | **Sound > Effects Volume** |
+| Option 1 > SE Volume | Display > SE Volume | **Sound > SFX Volume** |
 | v3.52 Option 1 > Sound > Stereo Width | the same | **Sound > Stereo Width** |
 | v3.52 Option 1 > Sound > Room Reverb | the same | **Sound > Room Reverb** |
 | v3.52 Option 1 > Sound > Night Mode | the same | **Sound > Night Mode** |
@@ -4039,7 +4044,7 @@ one thing).
 | Gameplay > Combat > Quick Charge | Off / 1.5x / 2x / 3x | Off / **x1.5** / **x2** / **x3** (as Move Speed, Medallion, Regeneration) | `[Gameplay] QuickCharge` Off / 1.5x / 2x / 3x (unchanged) |
 | Gameplay > Randomizer | Reroll Visits (By Room / By World) | **Reroll** (By Room / By World); line "When to draw again. Loading a save never does." | `[Randomizer] Reroll` (unchanged) |
 | Gameplay > Player (folder) | "Speed, healing, escapes, damage and ammo." (the old Option 5 folder record) | "Speed, healing and escapes." (Combat has its own folder) | - |
-| Display > Frame Rate > 120 / 180 | "shown only with HighFrameRates=1." | "120: experimental; needs a fast PC." / "180: ..." | - |
+| Display > Frame Rate > 120 / 180 | "shown only with HighFrameRates=1." (v3.77.0: offered by default; HighFrameRates=0 hides them) | "120: experimental; needs a fast PC." / "180: ..." | - |
 | state lines | "Not available ... (see SH4Refined.log)." | "Not available ... . See SH4Refined.log." (16 such lines, the Filter's F-key sentence " Press F7 in play for a new preview.") | - |
 
 ### Old name -> new name (v3.62.0)
@@ -4114,7 +4119,7 @@ rows move into a new folder.
 | Effects | Blur Strength | Effects > Depth of Field > **Strength** (line "How strong the blur is."; values and their lines unchanged) | `[ScreenEffects] DofStrength` (unchanged) |
 | Effects | (none) | **Depth of Field >** (a folder row: "Blur by distance, and how strong.") | - |
 | Effects | (none) | **Filter Strength** (Low / Medium / High / Ultra) | `[ScreenEffects] FilterStrength` (new, + the marker `FilterStrengthV`) |
-| Effects | (none) | **Preview** (Off / Stock / Live) | `[ScreenEffects] Preview` (new) |
+| Effects | (none) | **Preview** (Off / On / Live; ini Stock) | `[ScreenEffects] Preview` (new) |
 | hidden | `[ScreenEffects] PreviewScene` | `[ScreenEffects] Preview` (migrated once) | Scene / Picture -> Live |
 
 With the hidden `[Options] StockMoves=0` (v3.54's interim layout) Renderer now sits on the Sound page instead of Effects
@@ -4426,7 +4431,7 @@ layout plan's copy of these changes: `staging/v358_feedback/merge358_tools/LAYOU
 ### Known limits (v3.55.0)
 
 - Not yet installed or tested in game.
-- Music Volume / Effects Volume: their bars are drawn by their record through one patch of the game's row draw
+- Music Volume / SFX Volume: their bars are drawn by their record through one patch of the game's row draw
   (0x525672, 6 bytes, byte-checked). If another mod changed those bytes, the two rows keep the names BGM Volume /
   SE Volume (still on Sound, still bars) and the log says why.
 - The Subtitles, Film Grain and Shadows switches (row 0 of their folders) also flip on Enter, as the game's own
@@ -4809,6 +4814,7 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[ScreenEffects] DofFeather` | (absent) 4 | v3.71.0, hidden: sub-steps a slice in the depth fade (a 4 x 4 dither over each step's depth gap); 1 = v3.70.1's hard steps; 2 .. 8; the GPU ladder's half-step levels draw 2. |
 | `[ScreenEffects] DofHoleFill` | (absent) 1 | v3.72.2, hidden: the walls' own depth (the no-depth list of the room drawn again depth-only before the marking, exe site 0x422CF0, byte-checked); 1 = Auto (closed rooms), 2 = every probed room with holes, 0 = off (v3.72.1, not patched). |
 | `[ScreenEffects] DofHoleFillRef` | (absent) 64 | v3.72.2, hidden: 1 .. 255, the redraw's alpha test (GREATEREQUAL). |
+| `[ScreenEffects] DofHoleFillUnprobed` | (absent) 1 | v3.77.0, hidden: the Wall Boss room's walls' depth is drawn even when the graphics card's read back cannot be trusted (NVIDIA under dgVoodoo2 Direct3D 11 can return zeros); 0 = as v3.76.0. Read again at every Options exit. |
 | `[ScreenEffects] DofView` | (absent) 0 | v3.72.2, hidden test aid: 1 = the stencil codes as colours, 2 = the no-depth masks before / after the fill (no blur); a log line a second. |
 | `[ScreenEffects] Bloom` | Off | Options: Effects > Bloom. v3.43.0: Off / Low / High; v3.44.0: + Very High. v3.52.0: Off / Low / Medium / High / Ultra (also 0 - 4), recalibrated; a v3.43 - v3.51 value is migrated once (Low -> Low, High -> Medium, Very High -> High; hidden marker `BloomV=352`, written by Refined). |
 | `[ScreenEffects] LensBase` | (absent) 70 | v3.52.0, hidden: the Otherworld Lens' strength in percent while a haunting is registered in the room (10 - 100; v3.51 used 40). Full strength halfway into an aura either way. |
@@ -4836,7 +4842,8 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[Items] ShineMemos` / `ShineRange` / `ShineThroughWalls` | 1 / 3000 / 0 | v3.3: memos shine too; how far (game units, 500-20000); 1 = also through walls. |
 | `[Items] ShineBodies` / `ShineDepthTest` / `ShineEvery` / `ShineFor` | 1 / 0 / 7 / 2 | v3.3.3: characters in front hide the shine (v3.3.5: companions too); v3.3.2's depth-buffer test (experimental, it hid everything); seconds between an item's flashes; how long a flash lasts. |
 | `[Textures] Pool` | 0 | v3.4.0: where `[Textures] Pack` replacements are kept. 0 = MANAGED, as before (Direct3D 9 keeps a system-memory copy of each one inside the game's 2 GB address space). 1 = DEFAULT: video memory only, uploaded through a temporary staging texture; after a device reset (resolution / display mode / aspect change, a lost device) each one is filled again from its .dds. Anything that fails falls back to MANAGED. Read at game start. |
-| `FrameRate` | 30 | Options: Display > Frame Rate. The gameplay rate, 30 or 60 (v3.31.0: 120 / 180 only with the hidden `[Window] HighFrameRates=1`; a saved 120 / 180 then runs as 60; v3.75.0: any other value, 90 or 45 or a word, runs at 30 and is logged once) (was Option 4 > Frame Rate, applied when gameplay resumes). v2.1 FrameMode 1: the DISPLAY rate (in-between pictures, capped at the monitor refresh); the logic stays 30. FrameMode 0: the v2.0 logic-rate engine (front end, menus and v2.1 cutscenes at 30; 168 per-tick constants, animations, fades, springs and the entity gate follow the rate). |
+| `FrameRate` | 30 | Options: Display > Frame Rate. The gameplay rate, 30, 60, 120 or 180 (v3.31.0: 120 / 180 only with the hidden `[Window] HighFrameRates=1`; v3.77.0: offered by default, see `HighFrameRates`; with `HighFrameRates=0` a saved 120 / 180 runs as 60; v3.75.0: any other value, 90 or 45 or a word, runs at 30 and is logged once) (was Option 4 > Frame Rate, applied when gameplay resumes). v2.1 FrameMode 1: the DISPLAY rate (in-between pictures, capped at the monitor refresh); the logic stays 30. FrameMode 0: the v2.0 logic-rate engine (front end, menus and v2.1 cutscenes at 30; 168 per-tick constants, animations, fades, springs and the entity gate follow the rate). |
+| `HighFrameRates` | 1 | v3.77.0: 1 (the default) = Options > Display > Frame Rate also offers 120 and 180 (experimental: they need a fast PC); 0 hides them (a saved FrameRate of 120 or 180 then runs as 60). The default rate stays 30. A missing key is added as 1; an explicit 0 stays 0. |
 | `FrameMode` | 0 | v3.0 default 0 = true frame rate (the logic runs at FrameRate; tables + hooks of research `framerate/v5/`). 1 = v2.1 frame interpolation (`interp.c`, research `framerate/v3/interpolation.md`): the game runs at its own 30, each frame's D3D8 calls are recorded and replayed with blended vertex-shader constants. |
 | `InterpAutoLower` | 1 | v2.1, FrameMode 1: lower the display rate when the game's own ticks stretch (retried after 1-8 min). 0 = never. |
 | `InterpCullMargin` / `InterpPacing` / `InterpMatrixRule` / `InterpDiag` | 25 / 1 / 1 / 0 | v2.2, not written to the default ini: view-culling margin in percent (0 = off); 0 = the v2.1 spacing rule; 0 = the v2.1 per-row jump rule; 1 = pacing file + frame dumps, 2 = frame dumps on Ctrl+F12 (`interp_diag.inc`). |
@@ -4969,7 +4976,7 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[ScreenEffects] SoulNone` | 06 | v3.22.0: enemy types (hex) without a soul fire in Spirit Vision (06 = Wheelchair); the ghosts 0B-0F never have one. Read at start. |
 | `[ScreenEffects] PreviewKey` | F7 | v3.60.0: makes the current clean gameplay frame **your own preview picture** `SH4Refined_preview_mine.dds` (+ `.heat` / `.spirit`) in `SH4Refined\custom\preview\`, put in place when the key is let go (the shot waits as `SH4Refined_preview_mine_new.*`); held 2 s: your set is moved aside (`_mine_old.*`) and the shipped picture shows again. F7 no longer writes PreviewImage. v3.59.0: also saves `<picture>.heat` and `<picture>.spirit` beside the picture (Thermal Vision's hot bodies and Spirit Vision's flames for the Effects page), taken one frame after the press. v3.22.0: a key (F1-F12 or a virtual-key number) that saves the current clean gameplay frame (the stock save sound confirms it). None = off. v3.39.0: F7 is the default (was None) for an ini without the key; a `PreviewKey=None` already in the ini stays None (write F7 there to use the key). F7: no key of Refined, Playable Eileen or the cheat table; F8 sits next to Quick Load's F9. The Filter row's description names the key where F7 changes what the page shows. F7 never writes the shipped stock picture `SH4Refined_preview_stock.dds`. v3.61.0: also `SH4Refined_preview_mine.cold` (the ghosts filled in, for Thermal Vision's preview) when a ghost is in view; the notice says "(Shadows Off)" when the game's real-time shadows were off for the shot. |
 | `[ScreenEffects] PreviewMineV` | (written once) 360 | v3.60.0, hidden marker: v3.59's F7 set in PreviewImage was looked at (and copied to your set `SH4Refined_preview_mine.*`, if it was one). Delete it to run the copy again (only while you have no set). |
-| `[ScreenEffects] Preview` | Live | Options: Effects > Preview. v3.58.0: Off, Stock, Live (also 0 / 1 / 2): what the Effects pages (Effects, Film Grain, Depth of Field, Shadows) show behind them. Off = nothing (the game's own menu background; no split preview on the Shadows page); Stock = "the stock picture", also in a pause; Live = the stock picture on the title menu, the paused scene with its heat and spirit layers in a pause. v3.60.0: "the stock picture" is your own F7 picture `SH4Refined_preview_mine.dds` while it is usable, else the shipped `SH4Refined_preview_stock.dds` (a file in `SH4Refined\data\preview\` since v3.76.0, in `SH4Refined\preview\` from v3.66.0, the game folder before; never in the dll, never written by the game). Without either: Live shows PreviewImage on the title menu, else SH4 Refined's own scene; Stock the scene (one log line). |
+| `[ScreenEffects] Preview` | Live | Options: Effects > Preview. v3.58.0: Off, Stock, Live (also 0 / 1 / 2); v3.77.0: Stock is shown as On, the ini still writes Stock and reads On too: what the Effects pages (Effects, Film Grain, Depth of Field, Shadows) show behind them. Off = nothing (v3.77.0: a plain black background; before, the game's own menu background; no split preview on the Shadows page); Stock = "the stock picture", also in a pause; Live = the stock picture on the title menu, the paused scene with its heat and spirit layers in a pause. v3.60.0: "the stock picture" is your own F7 picture `SH4Refined_preview_mine.dds` while it is usable, else the shipped `SH4Refined_preview_stock.dds` (a file in `SH4Refined\data\preview\` since v3.76.0, in `SH4Refined\preview\` from v3.66.0, the game folder before; never in the dll, never written by the game). Without either: Live shows PreviewImage on the title menu, else SH4 Refined's own scene; Stock the scene (one log line). |
 | `[ScreenEffects] PreviewScene` | - | Removed in v3.58.0: an ini with `PreviewScene` (Scene or Picture) and no `Preview` gets `Preview=Live` once and the old key is removed (logged: `PreviewScene=... is now Preview=Live`). v3.56.0 - v3.57.0: what the Effects page shows with no paused game (the title menu): Scene = SH4 Refined's own room with a figure and a ghost, made for every filter (Thermal's heat and footprints, Spirit Vision's ghost glow and soul fire); Picture = PreviewImage first (as before v3.56.0), then the scene. While it is Scene the Filter row's description no longer names the PreviewKey (F7 still saves PreviewImage: Picture and the Shadows page use it). |
 | `[ScreenEffects] PreviewLayers` | 1 | v3.59.0: 0 also keeps F7 from saving layers (the picture alone, as v3.58). v3.56.0: 1 = every pause keeps Thermal's hot bodies and Spirit Vision's ghosts, soul fires and haunting auras for the Effects page opened from it (two render targets of the screen's size, 28 MB at 2560x1440, kept between pauses like the Shadows page's); 0 = off (the page shows their palette / edge world only, as before v3.56.0). v3.61.0: 0 also means a pause keeps no ghosts for Thermal's preview (a picture's `.cold` file still works). |
 | `[ScreenEffects] ThermalDepthBias` | (absent) 0.3 | v3.24.0, hidden key: how much nearer (per mille, 0..1; 0 = off) Thermal's heat colours are drawn, so they never lose a near-tie with the body's own surface (cold / hot flicker). Higher values may let a body show through a surface right in front of it. v3.29.0: also applied to c12, the clip-z row of the skinned shader family (bodies; c9 is the rigid family's), and values up to 10 are accepted as a logged test value. |
@@ -5178,6 +5185,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
 - v3.68.0 (2026-12-02, main rig, SH4 Refined Session 25; build notes in `staging/v368/MERGE_NOTES_368.md`; **not yet installed or tested in game**): the user's "allow all percentages to scroll by 0.1" and "allow users to easily add their own content". **Weight steps** the 89 weight rows step 0.1 % a tap (10 bp of effective share on whole tenths, the row's reference shares an extra stop, also when a 1 % / 5 % hold step would cross them); the hold by time: 0.1 % steps to 2.4 s, 1 % to 3.6 s, then 5 % (0 -> 100 % in 3.94 s), at most 250 tenths a frame; the grow loop 1000; 1 % a pad press when 0x5542A0 is not stock (the mouse 0.1 %). Stereo Width, Shadow Darkness and Life Steal unchanged. No ini or display change (v3.67 reads every value). **Grey reasons** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe." (plainer words). **Your own content** `SH4Refined\custom\` (loose files + packs, `load_order.txt`, `_` off, `pack.txt`) looked up before the stock Wide Art, `[Textures] Folder` and the fonts; Wide Art locked / fill / own centre (1x, 2x; the own centre also at 4:3 through the texture hooks, now also with `[Textures] Pack=0`), the stock sides under a picture replaced through `textures\` (sprites), the re-read at every Options exit, `[Custom] Enabled` (the Your Content row below) and hidden `Dump / MaxMB / StockSidesUnder / Folder`, the dump to `SH4Refined\custom_dump\`; the installer protects `custom\`, `custom_dump\`, `widescreen_dump\` (and, from the merge, `diag\`), makes `custom\`, ships `custom_example\`; no new exe byte. **Two Gameplay rows** Your Content (Off / On, `[Custom] Enabled`: every custom lookup off at once, the folder read again at the next frame) and Log Detail (Normal / Detailed / Every Step / Deep, `[Log] Level`, at once; `[Log] Keep` stays ini-only) after Blood Colour (Gameplay 11 rows; 38 pages, 291 rows; texts `MSG_V66 + 96 .. 105`); both keys in `kIniKeys`. No new exe site; exports unchanged.
+- v3.77.0 (2026-12-16; new, not yet tested in game; the last tested version is v3.72.2): Options: every page keeps its blue folders in one block, Effects Volume is now SFX Volume, Voice Volume repeats when held, Preview is Off (plain black) / On / Live and switches at once, the preview leave-fade also runs with a filter, 120 and 180 fps are offered by default (`HighFrameRates`), Old Film is calmer, Depth of Field gets the Wall Boss room's walls' depth on NVIDIA under dgVoodoo2 (`DofHoleFillUnprobed`), a Twin Victim diagnostic log line, and a progress bar in the installer.
 - v3.76.0 (2026-12-12; new, not yet tested in game; the last tested version is v3.72.2): the folders of `SH4Refined\` are six items (settings, the Content Manager shortcut, `custom\`, `Tools\`, `data\`, `logs\`), see "Folders since v3.76.0".
 - v3.70.0 (2026-12-03, Texture Poke receiver, tools handshake files, Ghosts Appear, Frame Pacing, pad watch off the game thread; not yet tested in game):
   `[Textures] Poke` / `PokeDir` (Texture Studio's Live preview), `logs\refined_session.ini` and `logs\custom_report.txt` for the tools,

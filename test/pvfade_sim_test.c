@@ -92,6 +92,31 @@ int main(void)
     PvFadeReset(&f);
     PvFadeStep(&f, PVF_NONE, 0, 1.0f / 60.0f, 0.25f);
     CHECK(f.shown == PVF_NONE && f.a == 0.0f, "none: none");
+    // v3.77 SW377: a Preview value switch is instant; a fresh visit fades in; the same value with another picture fades; leaving fades
+    PvFadeReset(&f);
+    CHECK(f.lastMode == -1 && !PvFadeValueSwitch(&f, 4, 1) && f.shown == PVF_NONE, "switch: a fresh page visit is no switch (the fade-in from 0)");
+    Run(&f, 4, 1, 1.0f / 60.0f, 0.25f, NULL);
+    CHECK(PvFadeFull(&f, 4) && !PvFadeValueSwitch(&f, 4, 1), "switch: the same value, same picture: nothing");
+    CHECK(!PvFadeValueSwitch(&f, 0, 1) && f.shown == 4, "switch: the same value, another picture (a pause under Live): no pop, v3.72 fade");
+    PvFadeStep(&f, 0, 1, 1.0f / 60.0f, 0.25f);
+    CHECK(f.shown == 4 && f.a < 1.0f, "switch: that picture still fades out first");
+    PvFadeReset(&f);
+    PvFadeValueSwitch(&f, 4, 1);
+    Run(&f, 4, 1, 1.0f / 60.0f, 0.25f, NULL);
+    CHECK(PvFadeValueSwitch(&f, 0, 2) && f.shown == 0 && f.mode == 2 && f.a == 1.0f && PvFadeFull(&f, 0), "switch: Stock -> Live: the new picture at once");
+    CHECK(PvFadeValueSwitch(&f, PVF_NONE, 0) && f.shown == PVF_NONE && f.a == 0.0f, "switch: picture -> Off: none at once");
+    CHECK(PvFadeValueSwitch(&f, 4, 1) && PvFadeFull(&f, 4), "switch: Off -> picture: in at once (no fade-in from 0)");
+    PvFadeValueSwitch(&f, 4, 1);
+    PvFadeStep(&f, 4, 1, 1.0f / 60.0f, 0.25f);
+    PvFadeStep(&f, PVF_NONE, 1, 1.0f / 60.0f, 0.25f);
+    CHECK(f.shown == 4 && f.a < 1.0f && f.a > 0.9f, "switch: leaving the page after a switch still fades out (%.3f)", f.a);
+    PvFadeValueSwitch(&f, 4, 1);  // (a switched picture was caught mid-fade: the new one is full at once)
+    f.a = 0.4f;
+    CHECK(PvFadeValueSwitch(&f, 0, 2) && f.a == 1.0f, "switch: a half-faded picture is replaced at full alpha");
+    PvFadeReset(&f);
+    PvFadeValueSwitch(&f, 4, 1);
+    PvFadeStep(&f, 4, 1, 1.0f / 60.0f, 0.0f);
+    CHECK(PvFadeValueSwitch(&f, 0, 2) && PvFadeFull(&f, 0), "switch: PreviewFade 0 too");
     // the diffuse and the ini value
     CHECK(PvFadeDiffuse(1.0f) == 0xFFFFFFFFul && PvFadeDiffuse(0.0f) == 0x00FFFFFFul && PvFadeDiffuse(0.5f) == 0x80FFFFFFul &&
           PvFadeDiffuse(-3.0f) == 0x00FFFFFFul && PvFadeDiffuse(7.0f) == 0xFFFFFFFFul, "diffuse");

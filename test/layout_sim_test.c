@@ -425,9 +425,9 @@ static void TestExactPlan(void)
 typedef struct { int lp; const char *rows[12]; } Interim54;
 static const Interim54 kV354[] = {
     { LP_DISPLAY, { "display/Resolution", "display/Aspect Ratio", "display/Display Mode", "display/Monitor", "display/Frame Rate",
-                    "display/Brightness", "display/Gamma", "sound/Sound Mode", "sound/Music Volume", "sound/Effects Volume", "+" } },
-    { LP_CONTROLS, { "controls/Buttons", "controls/Default Speed", "controls/Vibration", "controls/Analog Movement", "room302/Head Bob",
-                     "room302/Turn or Strafe", "room302/Invert Look", "controls/Camera", "controls/Room 302", "+" } },  // v3.57 OLP1: Turn or Strafe (was Left / Right)
+                    "display/Brightness", "display/Gamma", "sound/Sound Mode", "sound/Music Volume", "sound/SFX Volume", "+" } },
+    { LP_CONTROLS, { "controls/Default Speed", "controls/Vibration", "controls/Analog Movement", "room302/Head Bob",
+                     "room302/Turn or Strafe", "room302/Invert Look", "controls/Buttons" /* v3.77 BLUE377: one blue block */, "controls/Camera", "controls/Room 302", "+" } },  // v3.57 OLP1: Turn or Strafe (was Left / Right)
     { LP_CAMERA, { "controls/World FOV", "controls/Room 302 FOV", "controls/Map Shortcut" /* v3.66 IN366 */, "camera/Camera Mode", "camera/Distance", "camera/Side", "camera/Height",
                    "camera/Tilt Down", "camera/Fixed Angles", "camera/Steering", "+" } },  // v3.64 OL364: OA1-1's fallback (both FOVs here), OA1-2 Camera Mode
     { LP_STEER, { "steering/Turn Speed", "steering/Tilt Speed", "steering/Invert Turn", "steering/Invert Tilt", "steering/Wall Zoom",
@@ -454,13 +454,13 @@ static const Interim54 kV354[] = {
     { LP_COMBAT, { "combat/One-Hit Kill", "combat/Dark Pact", "combat/Quick Charge", "combat/Life Steal", "combat/Ammo Saver",
                    "combat/Unbreakable" /* v3.65 RZ365A */, "combat/Lock-On Walk", "+" } },  // v3.59 CT359: + Lock-On Walk
     { LP_ITEMS, { "items/Item Shine", "items/Toolbelt", "items/Item Stacks", "items/Discard Broken" /* v3.65 RZ365A */,
-                  "items/Supply Weights" /* v3.65 RZ365A */, "items/Supply Drops", "items/Medallion", "+" } },  // v3.64 OL364: + Medallion (OA1-4)
+                  "items/Supply Drops", "items/Medallion", "items/Supply Weights" /* v3.65 RZ365A; v3.77 BLUE377: after the value rows */, "+" } },  // v3.64 OL364: + Medallion (OA1-4)
     { LP_ENEMIES, { "enemies/Extra Enemies", "enemies/Door Chase", "enemies/Pursuit", "enemies/Enemies Return", "enemies/Reveal Method", "+" } },  // v3.58 MN358: Reveal Method (was Fade In)
     { LP_POWERS, { "powers/Death Presence", "powers/After Shock", "powers/Echo Doubles", "powers/Echo Count", "powers/Ghost Teleport",
                    "powers/Spirit Key", "+" } },  // v3.62 SK362: + the Spirit Vision key's rows  // v3.64 OL364: the folder Spirit Key > (OA1-3)
     { LP_SPIRITKEY, { "spiritkey/Spirit Key", "spiritkey/Duration", "spiritkey/Cooldown", "+" } },  // v3.64 OL364: OA1-3
-    { LP_RANDO, { "rando/Item Types", "rando/Items", "rando/Include Room", "rando/Enemy Types", "rando/Enemies", "rando/Spawn Site",
-                  "rando/Eileen Outfit", "rando/Reroll", "rando/Roll Now", "+" } },  // v3.65 RZ365A: L365-1  // v3.57 OLP1: Reroll (was Reroll Visits)  // v3.56 RI356: no Seed / New Seed rows; v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
+    { LP_RANDO, { "rando/Items", "rando/Include Room", "rando/Enemies", "rando/Spawn Site",
+                  "rando/Eileen Outfit", "rando/Reroll", "rando/Item Types", "rando/Enemy Types" /* v3.77 BLUE377: one blue block */, "rando/Roll Now", "+" } },  // v3.65 RZ365A: L365-1  // v3.57 OLP1: Reroll (was Reroll Visits)  // v3.56 RI356: no Seed / New Seed rows; v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
     // v3.65 RZ365A: the new pages are the same in both layouts
     { LP_IT, { "it/One Weapon Mode", "it/Weapon Limits" /* v3.69 W1 */, "it/Supplies", "it/Melee", "it/Long Clubs", "it/Short Clubs", "it/Others", "it/Roll Weights", "+" } },
     { LP_IT_SUPPLIES, { "it_supplies/Nutrition Drink", "it_supplies/Ampoule", "it_supplies/Medical Kit", "it_supplies/Pistol Bullets",
@@ -611,7 +611,7 @@ int main(void)
     TestExactV354();
     {   // v3.68 C: Gameplay > Blood Colour, Your Content, Log Detail, About, Exit (StockMoves=1: 11 rows, the maximum); both new
         // rows value rows built by layout.inc OlSrcNew (no origin page), in both layouts
-        const OlRowDef *bc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 6), *yc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 7),
+        const OlRowDef *bc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 7), *yc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 6),  /* v3.77 BLUE377: Custom Content (6) before Blood Colour (7) */
                        *ld = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 8), *ab = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 9);
         CHECK(bc && bc->src == OLS_BLOOD && yc && yc->kind == OLK_FOLDER && yc->arg == LP_YCONTENT && !strcmp(yc->pn, "Custom Content") &&  /* v3.69: the folder (was the switch row) */
               ld && ld->src == OLS_LOGDETAIL && ld->kind == OLK_VALUE && !strcmp(ld->pn, "Log Detail") && ab && ab->src == OLS_ABOUT,
@@ -624,7 +624,7 @@ int main(void)
               "v3.68 C / v3.69 P1, P5 / v3.70 P5: the five sources are the last (Your Content, Log Detail, Movies, Your Cheats, Frame Pacing)");
     }
     {   // v3.69: Gameplay > Your Content is a folder (page 39) holding the switch, Your Cheats and Back; Display > Wide Screen (page 38)
-        const OlRowDef *yc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 7), *ws = OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 6);  // v3.70 P5: row 6 (Frame Pacing is row 5)
+        const OlRowDef *yc = OlRowNth(kOlPage[LP_GAMEPLAY].rows, 1, 6), *ws = OlRowNth(kOlPage[LP_DISPLAY].rows, 1, 7);  /* v3.77 BLUE377: Wide Screen after Renderer */  // v3.70 P5: row 6 (Frame Pacing is row 5)
         CHECK(yc && yc->kind == OLK_FOLDER && yc->arg == LP_YCONTENT && !strcmp(yc->pn, "Custom Content"), "v3.69: Gameplay row 8 is the Your Content folder");
         CHECK(OlRowCount(kOlPage[LP_YCONTENT].rows, 1) == 3 && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 0)->kind == OLK_DYN && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 0)->arg == 0 &&
               OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 1)->kind == OLK_DYN && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 1)->arg == 1 && OlRowNth(kOlPage[LP_YCONTENT].rows, 1, 2)->kind == OLK_BACK,  // v3.74 PACKS374

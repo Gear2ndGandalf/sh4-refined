@@ -132,13 +132,13 @@ EXTRA34 = [
     ('OLW_SHADOWS_SWITCH_D', 'D', 'Real-time shadows. Settings: Effects > Shadows.'),
     ('OLW_T_DOF', 'T', 'Depth of Field'),
     ('OLW_L_BLUR_STRENGTH', 'L', 'Blur Strength'),  # v3.58 PV358: the record's own label (the layout calls it Strength in its folder)  # v3.58 PV358: Effects > Depth of Field (the folder's page title, the leaf)
-    ('OLW_PV_STOCK_NOFILE', 'D', "Stock: no picture file; Refined's own scene."),  # v3.58 PV358: Preview Stock without the file
+    ('OLW_PV_STOCK_NOFILE', 'D', "On: no picture file; Refined's own scene."),  # v3.58 PV358: Preview Stock without the file
     ('OLW_FS_FLOOR_HIGH', 'D', 'High: special filters use High or Ultra.'),  # v3.60 FQ360: Filter Strength's High under a special filter
     # v3.60 PV360: Preview's lines that say which picture Stock shows (preview.inc PvModeLines; %d = the PreviewKey's number)
-    ('OLW_PV_STOCK_MINE', 'D', 'Stock: your picture; hold F%d for the shipped one.'),  # v3.60 PV360
-    ('OLW_PV_STOCK_MINE_NOKEY', 'D', 'Stock: your own picture, also in a pause.'),  # v3.60 PV360: PreviewKey=None
-    ('OLW_PV_STOCK_SHIPPED', 'D', 'Stock: the shipped picture; press F%d for yours.'),  # v3.60 PV360
-    ('OLW_PV_STOCK_SHIPPED_NOKEY', 'D', 'Stock: the shipped picture, also in a pause.'),  # v3.60 PV360: PreviewKey=None
+    ('OLW_PV_STOCK_MINE', 'D', 'On: your picture; hold F%d for the shipped one.'),  # v3.60 PV360
+    ('OLW_PV_STOCK_MINE_NOKEY', 'D', 'On: your own picture, also in a pause.'),  # v3.60 PV360: PreviewKey=None
+    ('OLW_PV_STOCK_SHIPPED', 'D', 'On: the shipped picture; press F%d for yours.'),  # v3.60 PV360
+    ('OLW_PV_STOCK_SHIPPED_NOKEY', 'D', 'On: the shipped picture, also in a pause.'),  # v3.60 PV360: PreviewKey=None
     ('OLW_PV_LIVE_MINE', 'D', 'Live: your picture; a pause shows its scene.'),  # v3.60 PV360: Live with your picture
     ('OLW_MON_ONE', 'D', 'Only one monitor is connected now.'),  # v3.62 DS362: Display > Monitor, grey (monwatch.inc)
     # v3.62 SK362: the Spirit Key's On line by the key in use (spiritkey.inc SkTextOn; %s = SpiritKeyBind, 3 characters at

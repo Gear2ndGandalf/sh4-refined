@@ -4,6 +4,117 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.77.0 (new, not yet tested in game; the last tested version is v3.72.2)
+
+Options tidy-ups, a calmer Old Film, depth of field for one room on NVIDIA cards, a diagnostic for the stretched Twin
+Victims, and a progress bar in the installer.
+
+## What changed for a player
+
+**Fixes**
+
+- Depth of Field: on graphics cards whose read back gives zeros (seen on NVIDIA under dgVoodoo2 Direct3D 11), the Wall Boss
+  room (One Truth) now gets the walls' own depth again. The high walls above the drapes blur with the room instead of
+  staying sharp. Other cards and other rooms are unchanged. Hidden key `[ScreenEffects] DofHoleFillUnprobed` (default 1; 0 = as v3.76.0).
+- Sound > Voice Volume: hold Left or Right to repeat, like Music and SFX Volume.
+- The stretched Twin Victims some players saw in the Subway men's restroom: the cause is NOT found. By the author's decision
+  nothing gates enemies (no guard on Twin Victims, in any room). Only a diagnostic log line was added (see Log).
+
+**Options**
+
+- Every Options page keeps its blue folders together in one block. Rows that moved: Display (Wide Screen after Renderer, then
+  Brightness, Gamma), Controls (Buttons, Camera, Room 302 at the end), Gameplay (Custom Content right after Randomizer),
+  Items (Supply Weights last), Randomizer (Item Types and Enemy Types after Reroll).
+- Effects Volume is now called SFX Volume.
+- Display > Frame Rate offers 120 and 180 by default (`[Window] HighFrameRates` = 1; 0 hides them). The default rate stays 30.
+- Effects > Preview: Off, On, Live. "On" was called "Stock" (the ini still writes `Stock` and reads `On` too).
+  Off now shows a plain black background on every preview page (it showed the game's menu background). Switching between
+  the three values is instant.
+- The preview picture now fades away when you leave the page also with a filter on (Night Vision, Night Mono, Thermal and
+  Spirit Vision still switch at once).
+
+**Effects**
+
+- Old Film is calmer: the brightness no longer flickers 30 times a second, it drifts slowly (a cycle of about a second,
+  about 0.6 %). Thinner grain, fewer and fainter dust specks, hairs and scratches. Tone and burnt edges are unchanged.
+  There is no hidden key to get the old flicker back.
+
+**Installer**
+
+- One progress bar line while it checks and copies files (dark red bar, percentage, what it is doing). Off when the
+  window is narrow, the output is redirected, or `SH4R_NOBAR` is set. The layout step prints one summary line; the full
+  list stays in the report and in `SH4Refined\data\install\layout.txt`.
+
+**Log**
+
+- At Log Level 2 or higher (Gameplay > Log Detail) each Twin Victim seen in Subway room 2:3 writes one diagnostic line
+  (variant, skeleton and animation state, bone pool, bodies in the room). No gameplay change.
+- At Log Level 3 the Depth of Field radius marking writes one line per room ("the focus radius's marking: ...").
+
+## Technical list
+
+**M-build (Options, sandbox sb0)**
+
+- `screenfx.inc` `FxBackdropC`: leave branch fades with plain filters (new `g_fxLeaving` keeps `FxBackdropFilter` over the
+  fading picture); the four special filters (`PvPageDraw` layers wait for an opaque picture) still pop. New `FxBlackBackdrop`
+  (PvBlack quad) for Preview Off on the Effects pages and the Shadows page. `pvfade_sim.h` `PvFadeValueSwitch` + `lastMode`.
+- `preview.inc` / `preview_sim.h`: "On" screen word; `PvParseMode` also reads `On`; the writer stays `Stock`.
+- `sound.inc` `SndVoiceIn`: `0x5542C0` -> `0x4F85A0` (InputMenuKeyRepeat).
+- `layout_data.py` (staging\options_layout\tools), `layout_sim.h`, `ol_words.h` (generated), `gen_ol_words.py`: row order,
+  SFX Volume, Preview words, Old Film line "Old Film: faded, burnt edges, dust and scratches."
+- `sh4windowmod.c`: macro `OLW_SOUND_SFX_VOLUME_D`; `kIniKeys` rows `FrameRate` (text), new `HighFrameRates` (default 1, read by
+  `IniInt`, no `kIniNewUser` row), `Preview` (text). Keys: `[Window] HighFrameRates`, `[ScreenEffects] Preview`.
+- Tests: layout 7605, ol_words 47829, preview_sim, pvfade, volbar, sound, inikeys, inival and others: all 0 failed.
+- Log texts that say "Effects Volume" were left (log-check tests match them).
+
+**F-build (Old Film)**
+
+- `screenfx.inc`: `OLDF_FLICKER` 0.035 -> 0.006, new `OLDF_FLICKER_HZ` 1.2, `OLDF_GRAIN` 0.12 -> 0.08, `OLDF_SPECKS` 0.90 -> 0.65,
+  `OLDF_DUST_MAX` 3 -> 1, `OLDF_HAIR_P` 0.10 -> 0.03, `OLDF_SCRATCH_P` 0.18 -> 0.05; `FxConsts` uses `OfDrift`.
+- New `oldfilm_sim.h` (`OfDrift`, smoothstep value noise), `test\oldfilm_test.c`, `test\build_oldfilm_test.cmd`
+  (7 checks, 0 fails); `preview_sim_test.c` look row updated.
+
+**D-build (Depth of Field)**
+
+- `dof_sim.h`: `DOF_HF_UNPROBED_DEF`, `DofHfKnownClosed`, `DofHfUnprobedOk`, `DofHoleFillWhy` (new last argument).
+- `dof.inc`: `g_dofHfUnprobed`, `DofHfRun`, `DofHfUnprobedReadIni` (read at start and at every Options exit), `DofRadMark`
+  diagnostics, the verbose marking line. Key `[ScreenEffects] DofHoleFillUnprobed` (hidden, default 1).
+- `test\dof_sim_test.c`: old calls with `, 0`, new cases.
+
+**T-build (Twin Victim diagnostic)**
+
+- `enemies.inc`: `EnmTwinDiag` (one call in `EnmTickC`'s play block for stage 2, room 3). Reads only; quota 200 lines.
+  The hidden key `NakedTwinGuard` and its guards were removed again; rolls, pools, draws and door behaviour are as v3.76.0.
+
+**I-build (installer)**
+
+- `Install-SH4Refined.ps1`: bar functions (`Get-BarEnv`, `Test-BarOn`, `Get-BarFrame`, `Show-Bar`, `Hide-Bar`), bar calls in the
+  package checks, tool copy, game-file copy and uninstall loops; `Add-LayoutLine` adds to the report only; one layout summary line.
+  New `test_progress377.ps1` (30 passed). `README.txt` of the installer: one paragraph about the bar.
+
+**Docs (this unit)**
+
+- `README.md`: Options page tables (Display, Controls, Gameplay, Items, Randomizer), Preview values, Voice Volume, SFX Volume,
+  Old Film, Frame Rate and the new `HighFrameRates` row, the `DofHoleFillUnprobed` rows, a history sentence for v3.77.0.
+  The ini texts in `sh4windowmod.c` were checked and read well: no change.
+
+## Not tested in game
+
+- Leave fade with Vivid / Sepia / Old Film / CRT on: the picture fades over about 250 ms with the filter look held; with the
+  four special filters the pop remains.
+- Voice Volume: hold Left / Right: first step, short pause, then fast steps. Ends: no sound.
+- Preview Off on Effects, Film Grain, Depth of Field and Shadows: plain black, no hallway; leaving returns the hallway.
+- In a pause with Live: switching Preview Off / On / Live changes at once; opening still fades in, leaving still fades out.
+- Display, Controls, Gameplay, Items, Randomizer: the blue rows form one block; the cursor and Back return to the right row.
+- Delete `HighFrameRates` from the ini: it comes back as 1; Frame Rate shows 30 / 60 / 120 / 180, default 30.
+- Depth of Field (NVIDIA laptop, Log Level 3): at the Wall Boss fight the high walls above the drapes blur with the room;
+  the log has "the walls' depth fill draws (unprobed ...)". With `DofView=1` the figures are untinted and the walls red;
+  `DofView=2` shows mostly cyan above the drapes.
+- Old Film: the look (it may read as Sepia with burnt corners), at Medium, High and Ultra, in play and in the preview.
+- Installer progress bar in a real console (conhost, Windows Terminal): colours, block glyphs, in-place redraw, blank-out
+  before a text line. The installer's v3.76.0 test suite showed 3 failures only because the game was running; a re-run with the game closed is open.
+- The Twin Victim diagnostic needs a capture of the stretched model and the Level 3 log, if it happens again.
+
 ## v3.76.0 (new, not yet tested in game)
 
 A tidy-up of the folders. Everything SH4 Refined keeps next to the game now sits in six items inside `SH4Refined\`, and the

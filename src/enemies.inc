@@ -178,6 +178,7 @@ static int g_enmSaveSite;                       // 0x465438 is in (the save skip
 // v3.33 EN333 (staging/v333_feedback/w6_enemies/PLAN.md)
 static int g_enmCopyDogs = 1;                   // [Gameplay] CopyEventDogs (ini only): the event dogs (mode 3 / 6 / 7) are copied
 static int g_enmLoadFiles = 1;                  // [Gameplay] FollowLoadFiles (ini only): a follower's missing files are loaded
+static void EnmTwinDiag(void);                // v3.77 T-build: the Twin Victim diagnostic for Subway 2:3 (below, before EnmTick)
 static int g_enmFileFns;                        // the file functions it calls are the stock ones (checked at install)
 #define ENM_EXTRA_MAX 16
 static unsigned g_enmExtra[ENM_EXTRA_MAX];      // whole-file keys Refined loaded for this room (followers, wanderers)
@@ -4021,6 +4022,7 @@ static void EnmTickC(void)
         ++g_enmCdTick;  // (every dispatcher tick: the countdown watch compares consecutive ticks only)
         if (play && g_enmCdKeepOn) EnmCdWatch();
         if (play && g_enmLate.on) EnmLateTick();
+        if (play && stage == 2 && ENM_ROOM == 3) EnmTwinDiag();  // v3.77 T-build
     }
     {   // v3.51 EP351: Enemy Pursuit inside the room (normal play, any Enemies Follow value)
         if (*(volatile int *)0xFD5C20 == 0 && *(volatile int *)0xECB1B4 == 0 && *(void *volatile *)0xFD5BA0 &&
@@ -4058,6 +4060,59 @@ static void EnmTickC(void)
     EnmTakePursuers(pp);
     if (g_enmQN && g_enmDoorSet) EnmFollowArrivals(pp);
     if (g_enmArrivedN) EnmWatchArrived();  // v3.33 EN333
+}
+// v3.77 T-build (NOTES_T section 6, item 4): the diagnostic for the stretched Twin Victim of Subway 2:3. One verbose line per
+// Twin Victim body (either variant) that stands in room 2:3: spawned by a script, made as a copy, or come through the door.
+// Its variant, the model's skeleton (the bone count EnmModelBones reads, the model / instance pointers), the animation block
+// ([work+0x58], include/anim_chara.h AnimChara: AnimInit has run when its clip is set; "frame" is the frame before the last
+// AnimStepUpdate, so 0 can mean "no step yet" or "frame 0"), the bone pool and the bodies in the room. Reads only; its own
+// __try (a fault here must not switch the enemy feature off). Game thread, from EnmTickC's play block.
+static unsigned g_enmTwinDiagSerial;
+static const BYTE *g_enmTwinDiag[32];
+static int g_enmTwinDiagN;
+static volatile LONG g_enmQuotaTwinDiag;
+static int EnmPtrOk(const void *p) { return (ULONG_PTR)p >= 0x10000 && (ULONG_PTR)p < 0x7FFF0000; }
+static void EnmTwinDiag(void)
+{
+    const BYTE *t = NULL;
+    int n = 0, bodies = 0, twins = 0, i;
+    if (g_logLevel < 2) return;
+    if (g_enmTwinDiagSerial != (unsigned)g_enmDoorSerial) g_enmTwinDiagSerial = (unsigned)g_enmDoorSerial, g_enmTwinDiagN = 0;
+    __try {
+        while ((t = ENM_NEXT(t)) != NULL && n++ < 96) {
+            const BYTE *w = EnmWork(t);
+            ++bodies;
+            if (w && *(const int *)(w + 0x20) == 0x08) ++twins;
+        }
+        if (!twins) return;
+        t = NULL, n = 0;
+        while ((t = ENM_NEXT(t)) != NULL && n++ < 96) {
+            const BYTE *w = EnmWork(t), *m, *inst, *chara;
+            unsigned mw, id;
+            int seen = 0, how, bones;
+            if (!w || *(const int *)(w + 0x20) != 0x08) continue;
+            for (i = 0; i < g_enmTwinDiagN; ++i) seen |= g_enmTwinDiag[i] == t;
+            if (seen || g_enmTwinDiagN >= 32) continue;
+            g_enmTwinDiag[g_enmTwinDiagN++] = t;
+            mw = EnmModeWord(t);
+            id = ENM_ID(t);
+            m = *(const BYTE *const *)(w + 0x30);
+            inst = EnmPtrOk(m) ? *(const BYTE *const *)(m + 0xB4) : NULL;
+            bones = EnmPtrOk(inst) ? *(const int *)(inst + 0x0C) : -1;
+            chara = *(const BYTE *const *)(w + 0x58);
+            how = EnmIsCopyId(id) ? 1 : EnmPursueFind(&g_enmPursue, id) != NULL ? 2 : 0;
+            if (LogQuota(&g_enmQuotaTwinDiag, 200))
+                LogV("enemies: Twin Victim %08X in room %d:%d (%s; variant %d): bones %d, model %s, skeleton instance %s, "
+                     "animation block %s (clip %s, frame before last step %d, cross-fade %s), bone pool free %d of %d, %d bodies in the "
+                     "room (%d Twin Victims)", id, ENM_STAGE, ENM_ROOM,
+                     how == 1 ? "an Enemy Copy" : how == 2 ? "a follower" : "a placement", mw == 0xFFFFFFFFu ? -1 : (int)(mw >> 8 & 0xF),
+                     bones, EnmPtrOk(m) ? "ok" : "BAD", EnmPtrOk(inst) ? "ok" : "BAD",
+                     EnmPtrOk(chara) ? "ok" : "BAD", EnmPtrOk(chara) && EnmPtrOk(*(const void *const *)(chara + 8)) ? "set" : "NONE",
+                     EnmPtrOk(chara) ? *(const int *)(chara + 0x10) : -1, EnmPtrOk(chara) && *(const void *const *)chara ? "running" : "none",
+                     *(volatile const int *)0xED73E4, *(volatile const int *)0xED73EC, bodies, twins);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
 }
 static void EnmTick(void)  // quicksave.inc QsTick
 {

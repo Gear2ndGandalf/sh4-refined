@@ -58,7 +58,7 @@
 #define SEPIA_CON          1.04f
 #define SEPIA_BRI          0.01f
 #define SEPIA_VIG          0.30f
-// --- Old Film (animated per 30 Hz tick): sepia-grey tone, flicker, gate weave, scratches / dust / hair, edge burn, grain
+// --- Old Film (animated per 30 Hz tick): sepia-grey tone, a slow brightness drift (v3.77.0: no per-tick flicker), gate weave, scratches / dust / hair, edge burn, grain
 #define OLDF_TINT_R 1.06f
 #define OLDF_TINT_G 0.96f
 #define OLDF_TINT_B 0.82f
@@ -68,15 +68,16 @@
 #define OLDF_MIX           0.92f
 #define OLDF_CON           1.12f
 #define OLDF_BRI           0.02f
-#define OLDF_FLICKER       0.035f  // +- brightness per tick
+#define OLDF_FLICKER       0.006f  // v3.77.0: +- amplitude of the SLOW brightness drift (OfDrift); was 0.035f, a new random value every tick
+#define OLDF_FLICKER_HZ    1.2f    // v3.77.0: the drift's lattice rate (value noise per second); new
 #define OLDF_WEAVE_PX      0.6f    // +- frame jitter per tick (vertical half of it); v3.23.0 (user item 10): not used by
                                    // Old Film any more (the look table gives it weave 0: no shake)
-#define OLDF_GRAIN         0.12f
+#define OLDF_GRAIN         0.08f   // v3.77.0: was 0.12f
 #define OLDF_BURN          0.62f   // edge burn / heavy vignette
-#define OLDF_SPECKS        0.90f   // artifact strength
-#define OLDF_DUST_MAX      3       // dust / white specks born per tick at most
-#define OLDF_HAIR_P        0.10f   // chance per tick of a hair
-#define OLDF_SCRATCH_P     0.18f   // chance per tick of a vertical scratch
+#define OLDF_SPECKS        0.65f   // artifact strength; v3.77.0: was 0.90f
+#define OLDF_DUST_MAX      1       // dust / white specks born per tick at most; v3.77.0: was 3
+#define OLDF_HAIR_P        0.03f   // chance per tick of a hair; v3.77.0: was 0.10f
+#define OLDF_SCRATCH_P     0.05f   // chance per tick of a vertical scratch; v3.77.0: was 0.18f
 // --- Noir: luma, a shadow lift x' = x + LIFT x (1 - x), an S-curve y = x' + CURVE d - 4 CURVE d^3 (d = x' - 0.5), grain, vignette
 #define NOIR_GAIN          1.0f
 #define NOIR_LIFT          0.55f   // 0..1
@@ -345,6 +346,8 @@ static int g_pvColl;                                   // GvNote: the preview's 
 static int PvBackPick(void *dev, void **tex, UINT *pw, UINT *ph, int *pause);  // FxBackdropC: by Preview (was PvBackPick(dev))
 static int PvBackPickMode(void *dev, int mode, void **tex, UINT *pw, UINT *ph, int *pause);  // v3.72 PVF: by a given Preview value
 static int PvModeNow(void);                            // v3.72 PVF: the Preview value now
+static void PvBlack(void *dev, float w, float h);      // v3.77 BLK377: Preview Off: a plain black backdrop (preview.inc)
+static int PvFsSpecial(int f);                         // v3.77 LVF377: the four special filters pop at once on a leave (preview.inc)
 static int PvPreviewOff(void);                         // Preview Off: no backdrop on the Effects pages (shadows.inc ShMode too)
 static void PvOffNote(int lp);                         // FxBackdropC: the page opened with Preview Off (logged once an opening)
 static int PvWriteRefused(const char *path, int f7);   // FxPrevWrite: never the preview's own files (v3.60 PV360: was PvIsStockPath)
@@ -605,6 +608,7 @@ static const DWORD kPsPpComp[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2), PS_T
 // GRADE: v3.44 CS344: post_sim.h's kPpGradePs (proven forms only: v3.43's `mad r0, 1-r1, c4, r0` was dropped silently by
 // GOG's translator, the frame came through unchanged); post_sim.h is pure (included again by post.inc: guarded)
 #include "post_sim.h"  // v3.44 CS344
+#include "oldfilm_sim.h"  // v3.77.0: OfDrift, Old Film's slow brightness drift (pure; test\oldfilm_test.c)
 #include "preview_sim.h"  // v3.56 PV356: the Effects preview's rules (PVB_* for FxBackdropC; preview.inc draws)
 #define kPsPpGrade kPpGradePs  // v3.44 CS344
 // LENS: t0 / t1 / t2 = the frame at the red / green / blue warped coordinates; c0..c2 the channel masks
@@ -1398,7 +1402,9 @@ static void FxConsts(const FxLook *L, DWORD tick, float c[FX_NPSC][4])
     memset(c, 0, sizeof(float) * FX_NPSC * 4);
     switch (L->tech) {
     case FXT_TONE: {
-        const float fl = L->flicker > 0.0f ? (FxRnd(tick * 0x51ED27u + 11u) - 0.5f) * 2.0f * L->flicker : 0.0f;
+        // v3.77.0: was (FxRnd(tick * 0x51ED27u + 11u) - 0.5f) * 2 * flicker: a new random brightness every tick (30 Hz pulse). Now a slow,
+        // smooth drift, a pure function of the tick (no rand state: the paused / stock preview shows the same calm look).
+        const float fl = L->flicker > 0.0f ? OfDrift(tick, OLDF_FLICKER_HZ, FxRnd) * L->flicker : 0.0f;
         FxC(c, 0, lr, lg, lb, 0);
         FxC(c, 1, L->tint[0] * 0.5f, L->tint[1] * 0.5f, L->tint[2] * 0.5f, 0);
         FxC(c, 2, L->warm[0], L->warm[1], L->warm[2], 0);
@@ -2093,7 +2099,9 @@ static __declspec(naked) void hkFxCopyDraw(void)  // 55AE31 / 55AE44: was `call 
 // alpha); the layers over the picture (PvColdOver, PvShadowOver, DofFxPreview, PpPreview, PvPageDraw) wait until it is 1
 // (g_fxFading). A new picture (Stock <-> Live, Preview Off, the scene) waits until the old one has faded out (picked again
 // by its own Preview value, PvBackPickMode). Leaving the page by a slide to another top page: the picture fades out over that
-// page's hallway (the hook runs on every Options page); to a folder page, with a filter on, or Options closed: at once
+// page's hallway (the hook runs on every Options page); to a folder page, with a special filter on, or Options closed: at once
+// (v3.77 LVF377: a plain filter (CRT, Vivid, Sepia, Old Film ...) now fades too: it stays over the fading picture and the new
+// page's hallway until the picture is gone; v3.77 SW377: switching the Preview value is instant (PvFadeValueSwitch))
 #include "pvfade_sim.h"
 static PvFade g_pvFade = { 0.0f, PVF_NONE, 0 };
 static int g_fxLate;                     // FxBackdropLate blends g_fxLateTex this frame at g_fxLateA
@@ -2101,6 +2109,7 @@ static void *g_fxLateTex;
 static UINT g_fxLateW, g_fxLateH;
 static float g_fxLateA;
 static int g_fxFading;                   // the picture is not opaque this frame: the layers over it wait (FxBackdropFilter)
+static int g_fxLeaving;                  // v3.77 LVF377: the page was left this frame and its picture fades out: the plain filter stays over it
 static int g_pvFadeMs = -2;              // [ScreenEffects] PreviewFade (-2: not read yet)
 static LARGE_INTEGER g_pvFadeT;
 static float PvFadeDurNow(void)
@@ -2135,6 +2144,28 @@ static void FxLateOld(void *dev)
         g_fxLate = 1, g_fxLateTex = tex, g_fxLateW = pw, g_fxLateH = ph, g_fxLateA = g_pvFade.a;
     else
         PvFadeReset(&g_pvFade);
+}
+// v3.77 BLK377: Preview Off: the whole page backdrop plain black (one quad, as the title scene's black); 1 = drawn (the hook skips 0x524010)
+static int FxBlackBackdrop(void *dev)
+{
+    FxSaved sv;
+    volatile int saved = 0;  // (review SH4R-377-001: a fault inside PvBlack must not leave its render state behind)
+    if (!dev || !FxOnBackBuffer(dev)) return 0;
+    __try {
+        if (!FxSave(dev, &sv, 0)) return 0;
+        saved = 1;
+        PvBlack(dev, FxW(), FxH());
+        saved = 0;
+        FxRestore(dev, &sv);
+        return 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        static int s_logged;
+        if (!s_logged++) Log("screen effects: the black backdrop draw faulted (logged once)");
+        if (saved) {
+            __try { FxRestore(dev, &sv); } __except (EXCEPTION_EXECUTE_HANDLER) { }
+        }
+        return 0;
+    }
 }
 // hkFxPageFrame, after the hallway (or FxBackdropC's scene): the picture while it fades, blended by its alpha
 static void __cdecl FxBackdropLate(void)
@@ -2183,16 +2214,17 @@ static void __cdecl FxBackdropC(void)
     const float fdt = PvFadeDt(), fdur = PvFadeDurNow();  // v3.72 PVF
     g_fxPrevDrew = 0;
     g_fxPrevPause = 0;
-    g_fxLate = g_fxFading = 0;  // v3.72 PVF
+    g_fxLate = g_fxFading = g_fxLeaving = 0;  // v3.72 PVF  // v3.77 LVF377
     if (fdt < 0.0f) PvFadeReset(&g_pvFade);  // v3.72 PVF: Options opened again (or the hook was away): a picture fades in from 0
     if (ShPageShown()) {  // v3.40 SH340: the Shadows page's backdrop (the paused scene without its shadow, or preview.dds)
         PvFadeReset(&g_pvFade);  // v3.72 PVF: its own backdrop (no fade); back on Effects the picture fades in again
-        if (PvPreviewOff()) PvOffNote(LP_SHADOWS);  // v3.58 PV358: Preview Off (ShMode answers none: the game's background)
+        if (PvPreviewOff()) PvOffNote(LP_SHADOWS);  // v3.58 PV358: Preview Off (ShMode answers none)
         __try {
             g_fxPrevDrew = dev ? ShBackdrop(dev) : 0;
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             g_fxPrevDrew = 0;
         }
+        if (!g_fxPrevDrew && dev && PvPreviewOff()) g_fxPrevDrew = FxBlackBackdrop(dev);  // v3.77 BLK377: Off: plain black (was the game's background)
         return;
     }
     if (!g_fxOn || !dev) {
@@ -2200,19 +2232,21 @@ static void __cdecl FxBackdropC(void)
         return;
     }
     if (!FxPageShown()) {  // v3.72 PVF: the page left by a slide to a top page: the picture fades out over its hallway
-        if (g_pvFade.shown >= 0 && fdur > 0.0f && g_lpage >= 0 && g_lpage < LP_N && FxCurLook() <= 0) {
+        if (g_pvFade.shown >= 0 && fdur > 0.0f && g_lpage >= 0 && g_lpage < LP_N && (FxCurLook() <= 0 || !PvFsSpecial(FxCurLook()))) {  // v3.77 LVF377: a plain filter fades too (the special four pop: their layers wait for an opaque picture)
             PvFadeStep(&g_pvFade, PVF_NONE, g_pvFade.mode, fdt, fdur);
             __try {
                 if (g_pvFade.shown >= 0 && FxOnBackBuffer(dev)) {
                     FxDeviceCheck(dev);
                     FxLateOld(dev);
+                    if (g_fxLate && FxCurLook() > 0) g_fxLeaving = g_fxFading = 1;  // v3.77 LVF377: FxBackdropFilter keeps the plain filter over the fading picture
                 }
             } __except (EXCEPTION_EXECUTE_HANDLER) {
                 PvFadeReset(&g_pvFade);
                 g_fxLate = 0;
+                g_fxLeaving = 0;
             }
         } else {
-            PvFadeReset(&g_pvFade);  // a folder page, a filter on (it would pop off the fading picture), or no fade
+            PvFadeReset(&g_pvFade);  // a folder page, a special filter on (its layers would pop off the fading picture), or no fade
         }
         return;
     }
@@ -2227,6 +2261,7 @@ static void __cdecl FxBackdropC(void)
             const int back = PvBackPick(dev, &tex, &pw, &ph, &pause);
             // v3.72 PVF: the picture this frame asks for, and the fade toward it (out of an old one first)
             const int want = (back == PVB_PAUSE || back == PVB_STOCKPIC || back == PVB_PICTURE) && tex && pw && ph ? back : PVF_NONE;
+            PvFadeValueSwitch(&g_pvFade, want, PvModeNow());  // v3.77 SW377: another Preview value: the picture (or none) changes at once
             PvFadeStep(&g_pvFade, want, PvModeNow(), fdt, fdur);
             if (g_pvFade.shown >= 0 && !PvFadeFull(&g_pvFade, want)) {  // not opaque: blended after the hallway / the scene
                 g_fxFading = 1;
@@ -2237,7 +2272,8 @@ static void __cdecl FxBackdropC(void)
             coldBack = back;  // v3.61 PV361
             if (back == PVB_OFF) {
                 PvOffNote(g_lpage);
-                return;  // (g_fxPrevDrew 0: 0x524010 draws the game's own background; FxBackdropFilter adds nothing)
+                g_fxPrevDrew = FxBlackBackdrop(dev);  // v3.77 BLK377: Off: a plain black backdrop (the hook skips 0x524010); FxBackdropFilter adds nothing
+                return;
             }
             if (back == PVB_SCENE) {
                 if (PvSceneDraw(dev)) g_fxPrevDrew = 1;
@@ -2400,7 +2436,7 @@ static void __cdecl FxBackdropFilter(void)
         ShPreviewDraw();
         return;
     }
-    if (!g_fxOn || !FxPageShown() || !DEV) return;
+    if (!g_fxOn || !(FxPageShown() || g_fxLeaving) || !DEV) return;  // v3.77 LVF377: + the frames a left page's picture fades out
     if (PvPreviewOff()) return;  // v3.58 PV358: Preview Off: the game's own background, nothing of ours over it (no filter, no panels)
     if (!g_fxFading) {  // v3.72 PVF: the picture's own layers wait until it is opaque (they do not pop on a half-transparent picture)
         DofFxPreview();  // v3.44 DF344: the depth of field first (in play it runs before every other effect too)
@@ -2409,7 +2445,7 @@ static void __cdecl FxBackdropFilter(void)
     FxPreviewNoise();
     FxPass(0);
     if (!g_fxFading) PvPageDraw(0);  // v3.56 PV356 (issue 2, improvement 19): Thermal's heat / Spirit Vision's ghosts and fires over it (preview.inc)  // v3.72 PVF: once opaque
-    FxPanels();  // v3.22.0 (item 16)
+    if (FxPageShown()) FxPanels();  // v3.22.0 (item 16)  // v3.77 LVF377: not on the page being left
     if (!s_logged++) Log("screen effects: the Screen Effects preview filter runs under the page text (0x526A53, %s)",
                          g_fxPrevDrew ? "preview picture" : "the stock hallway");
 }

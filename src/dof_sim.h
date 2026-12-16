@@ -1026,17 +1026,44 @@ static const char *const kDofHfWhy[DOFHF_N] = {
 };
 static int DofHoleFillMode(int v) { return v < 0 ? 0 : v > 2 ? 2 : v; }
 static int DofHoleFillRef(int v) { return v < 1 ? 1 : v > 255 ? 255 : v; }
+// v3.77 DU377 (staging\v377\NOTES_D_BUILD.md; the NVIDIA laptop's log: dgVoodoo2 Direct3D 11, its read back returns zeros, so
+// every room is drawn unprobed (v3.61 DF361) and the fill below, which waits for the room's first probe, never ran in the Wall
+// Boss room: its no-depth walls fell back to v3.72.0's "sharp (not probed)"). When the session's read back is not trusted (none,
+// or wrong pixels) the fill runs WITHOUT a probe, but only in a room the working path is known to fill as a closed room: the list
+// below (stage 0x0B room 7, the Wall Boss / "One Truth" room: filled as a closed room in every AMD log, 5 % .. 40 % no-depth
+// pixels -> 0 %). A probed room, or a session whose read back works, keeps the rule above exactly. Hidden [ScreenEffects]
+// DofHoleFillUnprobed: 1 (default) on, 0 = v3.76's rule (no fill without a probe).
+#define DOF_HF_UNPROBED_DEF 1
+static int DofHfKnownClosed(unsigned long room)  // room = stage << 16 | room (dof.inc's room key)
+{
+    static const unsigned long kRoom[] = { 0xB0007ul };  // the Wall Boss room (v3.72.2's room)
+    int i;
+    for (i = 0; i < (int)(sizeof kRoom / sizeof kRoom[0]); ++i)
+        if (room == kRoom[i]) return 1;
+    return 0;
+}
+// key = DofHoleFillUnprobed; rbUntrusted = the probe is on and the session's read back is off or gave wrong pixels
+static int DofHfUnprobedOk(int key, int rbUntrusted, unsigned long room)
+{
+    return key && rbUntrusted && DofHfKnownClosed(room);
+}
 // holesWhy = DofHolesWhy of the room's first probe; holes = its no-depth samples (hist[DOF_PROBE_N])
-static int DofHoleFillWhy(int mode, int site, int faulted, int probed, int holesWhy, unsigned holes, int willDraw, int fresh)
+// v3.77 DU377: unprobedOk = DofHfUnprobedOk (0: v3.76's rule exactly)
+static int DofHoleFillWhy(int mode, int site, int faulted, int probed, int holesWhy, unsigned holes, int willDraw, int fresh,
+                          int unprobedOk)
 {
     if (mode <= 0) return DOFHF_OFF;
     if (!site) return DOFHF_NOSITE;
     if (faulted) return DOFHF_FAULT;
-    if (!probed) return DOFHF_UNPROBED;  // (the first probe must see the room unfilled)
-    // (a closed room whose entry view showed no hole is filled too: its no-depth walls can come into view at the next turn; the
-    // first live runs entered the Wall Boss room with 7 % .. 35 % of the view without depth, so 0 % is one camera angle away)
-    if (mode == 1 && holesWhy != DOFH_WALL && holesWhy != DOFH_NONE) return DOFHF_RULE;
-    if (mode >= 2 && !holes) return DOFHF_NOHOLES;
+    if (!probed) {
+        if (!unprobedOk) return DOFHF_UNPROBED;  // (the first probe must see the room unfilled)
+        // v3.77 DU377: no probe will come (the read back is not trusted) and the room is a known closed room: its rule is known
+    } else {
+        // (a closed room whose entry view showed no hole is filled too: its no-depth walls can come into view at the next turn; the
+        // first live runs entered the Wall Boss room with 7 % .. 35 % of the view without depth, so 0 % is one camera angle away)
+        if (mode == 1 && holesWhy != DOFH_WALL && holesWhy != DOFH_NONE) return DOFHF_RULE;
+        if (mode >= 2 && !holes) return DOFHF_NOHOLES;
+    }
     if (!willDraw) return DOFHF_NODRAW;
     if (!fresh) return DOFHF_STALE;
     return DOFHF_FILL;

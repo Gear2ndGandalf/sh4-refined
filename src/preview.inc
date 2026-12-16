@@ -2379,8 +2379,8 @@ static void PvTexts(void)
     Encode(g_fqTxt[FQX_FS_FLOOR], 128, OLW_FS_FLOOR_HIGH);  // v3.60 FQ360
     static const char *const kFs[PVS_N] = { OLW_EFFECTS_FILTER_STRENGTH_V_LOW, OLW_EFFECTS_FILTER_STRENGTH_V_MEDIUM,
                                             OLW_EFFECTS_FILTER_STRENGTH_V_HIGH, OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA };
-    static const char *const kMode[PVM_N] = { OLW_EFFECTS_PREVIEW_V_OFF, OLW_EFFECTS_PREVIEW_V_STOCK, OLW_EFFECTS_PREVIEW_V_LIVE };
-    typedef char PvWordsAreIni[PVS_N == 4 && PVM_N == 3 ? 1 : -1];  // (the screen words are the ini words: preview_sim_test checks)
+    static const char *const kMode[PVM_N] = { OLW_EFFECTS_PREVIEW_V_OFF, OLW_EFFECTS_PREVIEW_V_ON, OLW_EFFECTS_PREVIEW_V_LIVE };  // v3.77 ON377: the screen word is "On"; the ini word stays Stock (kPvModeName)
+    typedef char PvWordsAreIni[PVS_N == 4 && PVM_N == 3 ? 1 : -1];  // (the screen words are the ini words except the middle one: it shows "On", the ini writes and reads "Stock" and also reads "On")
     int v;
     Encode(g_pvTxt[PVX_FS_L], 128, OLW_EFFECTS_FILTER_STRENGTH_L);
     Encode(g_pvTxt[PVX_FS_D], 128, OLW_EFFECTS_FILTER_STRENGTH_D);

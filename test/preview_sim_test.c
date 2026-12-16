@@ -321,6 +321,8 @@ static void TestIni358(void)
     for (i = 0; i < PVM_N; ++i) CHECK(PvParseMode(kPvModeName[i], &k) == i && k, "Preview %s reads", kPvModeName[i]);
     CHECK(PvParseMode("live", &k) == PVM_LIVE && k && PvParseMode("OFF", &k) == PVM_OFF && k && PvParseMode("1", &k) == PVM_STOCK && k,
           "case-blind, digits");
+    CHECK(PvParseMode("On", &k) == PVM_STOCK && k && PvParseMode("on", &k) == PVM_STOCK && k && !strcmp(kPvModeName[PVM_STOCK], "Stock"),
+          "v3.77 ON377: the screen word On reads as Stock; the ini word stays Stock");
     CHECK(PvParseMode("Scene", &k) == PVM_LIVE && !k && PvParseMode("", &k) == PVM_LIVE && !k && PvParseMode(NULL, &k) == PVM_LIVE && !k &&
           PvParseMode("3", &k) == PVM_LIVE && !k, "not a value: Live, flagged");
     CHECK(PvModeIni(NULL, NULL, &v) == PVI_MISSING && v == PVM_LIVE, "both missing: Live, added");
@@ -346,7 +348,7 @@ static void TestStrength358(void)
     // the looks of screenfx.inc's kFxLook (mix, con, bri, px, vig, scan, mask, grain, flicker), by family
     static const PvFsLookV kL[] = {
         { PVT_CRT, -0.12f, 1.06f, 0.03f, 1.0f, 0.30f, 0.30f, 0.18f, 0, 0 }, { PVT_VIVID, -0.85f, 1.15f, 0, 1.0f, 0, 0, 0, 0, 0 },
-        { PVT_TONE, 0.88f, 1.04f, 0.01f, 0, 0.30f, 0, 0, 0, 0 }, { PVT_TONE, 0.92f, 1.12f, 0.02f, 0, 0.62f, 0, 0, 0.12f, 0.035f },
+        { PVT_TONE, 0.88f, 1.04f, 0.01f, 0, 0.30f, 0, 0, 0, 0 }, { PVT_TONE, 0.92f, 1.12f, 0.02f, 0, 0.62f, 0, 0, 0.08f /*v3.77.0: was 0.12f*/, 0.006f /*v3.77.0: was 0.035f*/ },
         { PVT_NV, 1, 1, 0, 2.5f, 0.40f, 0, 0, 0.22f, 0 }, { PVT_TONE, 1, 1.06f, 0.02f, 0, 0.30f, 0, 0, 0.12f, 0 },
         { PVT_THERMAL, 1, 1, 0, 0, 0, 0, 0, 0, 0 }, { PVT_GHOST, 1, 1, 0, 1.5f, 0, 0, 0, 0, 0 }, { PVT_OTHER, 0, 1, 0, 0, 0.45f, 0, 0, 0, 0 } };
     int i, v, r;

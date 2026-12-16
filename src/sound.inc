@@ -2640,7 +2640,7 @@ static int __cdecl SndNightDesc(void) { return MSG_V52 + SNDM_D_NIGHT; }
 static int __cdecl SndVoiceGet(void) { return VbSegOfPct((int)g_sndVoice); }  // v3.73 P1: Voice Volume  // v3.74 BARS374: 0 .. 10 segments (was 0 .. 20 steps of 5 %)
 static int __cdecl SndVoiceIn(BYTE *cfg, int count)
 {
-    int pad = ((Fn1)0x5542C0)(0), left, v;
+    int pad = ((Fn1)0x4F85A0)(0), left, v;  // v3.77 VVR377: InputMenuKeyRepeat (the stock bars' call, every frame): a held Left / Right repeats (a first step, 16 calls, then every second call); was 0x5542C0 (new presses only)
     (void)cfg;
     (void)count;
     if (!((Fn2)0x4F84A0)(0, 0x11) && !(*(int *)0x1092214 && ((Fn0)0x405490)()) &&

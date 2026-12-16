@@ -15,6 +15,7 @@ typedef struct {
     float a;      // the shown picture's alpha
     int shown;    // the picture shown (PVF_NONE: none)
     int mode;     // the Preview value it was picked with (the fade-out picks the old picture again by it)
+    int lastMode; // v3.77 SW377: the Preview value of the last frame the page was shown (-1: a fresh page visit)
 } PvFade;
 
 static void PvFadeReset(PvFade *f)
@@ -22,6 +23,7 @@ static void PvFadeReset(PvFade *f)
     f->a = 0.0f;
     f->shown = PVF_NONE;
     f->mode = 0;
+    f->lastMode = -1;
 }
 // one frame: want = the picture the page asks for now (PVF_NONE: none), picked with Preview value wantMode
 static void PvFadeStep(PvFade *f, int want, int wantMode, float dt, float dur)
@@ -57,6 +59,22 @@ static void PvFadeStep(PvFade *f, int want, int wantMode, float dt, float dur)
     f->mode = wantMode;  // (the same picture by another value, e.g. Live without a pause = Stock's picture: no fade)
     f->a += step;
     if (f->a > 1.0f) f->a = 1.0f;
+}
+// v3.77 SW377 (the user: switching between the Preview values should be instant; leaving the page still fades): called each
+// frame the page is shown, before PvFadeStep, with the picture the page asks for now (want) and its Preview value. A frame whose
+// value differs from the last frame's shows the new picture (or none) at once; the same value with another picture (a pause
+// starting or ending under Live), a fresh page visit (lastMode -1: the fade-in from 0) and the page left (not called) keep
+// the v3.72 fades. Returns 1 when it switched.
+static int PvFadeValueSwitch(PvFade *f, int want, int wantMode)
+{
+    const int sw = f->lastMode >= 0 && f->lastMode != wantMode;
+    f->lastMode = wantMode;
+    if (!sw) return 0;
+    if (want < 0) want = PVF_NONE;
+    f->shown = want;
+    f->mode = wantMode;
+    f->a = want >= 0 ? 1.0f : 0.0f;
+    return 1;
 }
 // the picture is drawn opaque, as v3.71 (the hallway skipped, the layers over it)
 static int PvFadeFull(const PvFade *f, int want) { return f->shown >= 0 && f->shown == want && f->a >= 1.0f; }

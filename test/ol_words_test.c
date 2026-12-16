@@ -23,6 +23,7 @@
 #include "../src/look_sim.h"       // v3.65 RZ365A: LkComposeLine (the v3.65 grey lines: a reason, then the row's line)
 #include "../src/weights_sim.h"    // v3.65 RZ365A: WTW_* (the grey reasons' order), WT_ARG_N
 #include "../src/loglevel_sim.h"   // v3.68 C LD368: kLogLevelIni (the [Log] Level words Gameplay > Log Detail writes), LOG_ROW_N
+#include "../src/preview_sim.h"    // v3.77 ON377: kPvModeName (the [ScreenEffects] Preview words the code writes: Off / Stock / Live; the row shows Stock as On)
 
 static int g_fail, g_n;
 #define CHECK(c, ...) do { ++g_n; if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -130,6 +131,7 @@ static const MapIni kMapIni[] = {
     // v3.71 DF371: OLM_DOF_DEPTH_OF_FIELD gone (In Play / In Cutscenes: the screen words are the ini words)
     { OLM_WIDESCREEN_MENUS, kWaRowIni, 3, "menuwide_sim.h kMwSidesIni ([Window] MenuSides: the row's WideArt / Black / FullWidth)" },  // v3.70.1 P3: Menus, + FullWidth  // v3.63 WA363  // v3.64 OL364
     { OLM_GAMEPLAY_LOG_DETAIL, kLogLevelIni, LOG_ROW_N, "loglevel_sim.h kLogLevelIni ([Log] Level 1 .. 4: Gameplay > Log Detail)" },  // v3.68 C LD368
+    { OLM_EFFECTS_PREVIEW, kPvModeName, PVM_N, "preview_sim.h kPvModeName ([ScreenEffects] Preview: Off / Stock / Live; Stock shows as On)" },  // v3.77 ON377
 };
 
 static void TestMaps(void)

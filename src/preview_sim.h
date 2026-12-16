@@ -243,6 +243,7 @@ static int PvParseMode(const char *s, int *known)
     if (s && s[0])
         for (v = 0; v < PVM_N; ++v)
             if (!_stricmp(s, kPvModeName[v]) || (s[0] == '0' + v && !s[1])) return v;
+    if (s && !_stricmp(s, "On")) return PVM_STOCK;  // v3.77 ON377: the screen word of Stock (the ini keeps writing Stock)
     *known = 0;
     return PVM_DEFAULT;
 }

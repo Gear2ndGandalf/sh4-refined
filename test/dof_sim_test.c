@@ -1441,22 +1441,72 @@ static void TestHoleFill(void)
     CHECK(DofViewMode(-1) == 0 && DofViewMode(0) == 0 && DofViewMode(1) == 1 && DofViewMode(2) == 2 && DofViewMode(3) == 2,
           "DofView clamps to 0 .. 2");
     // the rule: Auto fills a closed room only, 2 every probed room with holes
-    CHECK(DofHoleFillWhy(1, 1, 0, 1, wWall, wb[DOF_PROBE_N], 1, 1) == DOFHF_FILL, "Auto: a closed room, fresh, drawn: filled");
-    CHECK(DofHoleFillWhy(1, 1, 0, 1, wSky, sky[DOF_PROBE_N], 1, 1) == DOFHF_RULE, "Auto: open air is not filled (the sky keeps no depth)");
-    CHECK(DofHoleFillWhy(1, 1, 0, 1, wNone, 0, 1, 1) == DOFHF_FILL, "Auto: a closed room with no hole in the entry view: filled (the walls can turn into view)");
-    CHECK(DofHoleFillWhy(2, 1, 0, 1, wSky, sky[DOF_PROBE_N], 1, 1) == DOFHF_FILL, "2: open air with holes is filled too");
-    CHECK(DofHoleFillWhy(2, 1, 0, 1, wNone, 0, 1, 1) == DOFHF_NOHOLES, "2: a room without holes is not");
-    CHECK(DofHoleFillWhy(1, 1, 0, 1, DofHolesWhy(wb, 1, 0), wb[DOF_PROBE_N], 1, 1) == DOFHF_RULE &&
-          DofHoleFillWhy(1, 1, 0, 1, DofHolesWhy(wb, 1, 2), wb[DOF_PROBE_N], 1, 1) == DOFHF_RULE,
+    CHECK(DofHoleFillWhy(1, 1, 0, 1, wWall, wb[DOF_PROBE_N], 1, 1, 0) == DOFHF_FILL, "Auto: a closed room, fresh, drawn: filled");
+    CHECK(DofHoleFillWhy(1, 1, 0, 1, wSky, sky[DOF_PROBE_N], 1, 1, 0) == DOFHF_RULE, "Auto: open air is not filled (the sky keeps no depth)");
+    CHECK(DofHoleFillWhy(1, 1, 0, 1, wNone, 0, 1, 1, 0) == DOFHF_FILL, "Auto: a closed room with no hole in the entry view: filled (the walls can turn into view)");
+    CHECK(DofHoleFillWhy(2, 1, 0, 1, wSky, sky[DOF_PROBE_N], 1, 1, 0) == DOFHF_FILL, "2: open air with holes is filled too");
+    CHECK(DofHoleFillWhy(2, 1, 0, 1, wNone, 0, 1, 1, 0) == DOFHF_NOHOLES, "2: a room without holes is not");
+    CHECK(DofHoleFillWhy(1, 1, 0, 1, DofHolesWhy(wb, 1, 0), wb[DOF_PROBE_N], 1, 1, 0) == DOFHF_RULE &&
+          DofHoleFillWhy(1, 1, 0, 1, DofHolesWhy(wb, 1, 2), wb[DOF_PROBE_N], 1, 1, 0) == DOFHF_RULE,
           "Auto follows DofHoles' Auto rule: DofHoles 0 / 2 never give a closed room");
     for (m = 0; m <= 2; ++m) {  // never before the room's first probe; every gate refuses on its own
-        CHECK(DofHoleFillWhy(m, 1, 0, 0, DOFH_UNPROBED, 0, 1, 1) == (m ? DOFHF_UNPROBED : DOFHF_OFF), "mode %d: unprobed: no fill", m);
-        CHECK(DofHoleFillWhy(m, 0, 0, 1, wWall, wb[DOF_PROBE_N], 1, 1) == (m ? DOFHF_NOSITE : DOFHF_OFF), "mode %d: no site", m);
-        CHECK(DofHoleFillWhy(m, 1, 1, 1, wWall, wb[DOF_PROBE_N], 1, 1) == (m ? DOFHF_FAULT : DOFHF_OFF), "mode %d: faulted", m);
-        CHECK(DofHoleFillWhy(m, 1, 0, 1, wWall, wb[DOF_PROBE_N], 0, 1) == (m ? DOFHF_NODRAW : DOFHF_OFF), "mode %d: not drawn", m);
-        CHECK(DofHoleFillWhy(m, 1, 0, 1, wWall, wb[DOF_PROBE_N], 1, 0) == (m ? DOFHF_STALE : DOFHF_OFF), "mode %d: stale", m);
+        CHECK(DofHoleFillWhy(m, 1, 0, 0, DOFH_UNPROBED, 0, 1, 1, 0) == (m ? DOFHF_UNPROBED : DOFHF_OFF), "mode %d: unprobed: no fill", m);
+        CHECK(DofHoleFillWhy(m, 0, 0, 1, wWall, wb[DOF_PROBE_N], 1, 1, 0) == (m ? DOFHF_NOSITE : DOFHF_OFF), "mode %d: no site", m);
+        CHECK(DofHoleFillWhy(m, 1, 1, 1, wWall, wb[DOF_PROBE_N], 1, 1, 0) == (m ? DOFHF_FAULT : DOFHF_OFF), "mode %d: faulted", m);
+        CHECK(DofHoleFillWhy(m, 1, 0, 1, wWall, wb[DOF_PROBE_N], 0, 1, 0) == (m ? DOFHF_NODRAW : DOFHF_OFF), "mode %d: not drawn", m);
+        CHECK(DofHoleFillWhy(m, 1, 0, 1, wWall, wb[DOF_PROBE_N], 1, 0, 0) == (m ? DOFHF_STALE : DOFHF_OFF), "mode %d: stale", m);
     }
     for (c = 0; c < DOFHF_N; ++c) CHECK(kDofHfWhy[c] && kDofHfWhy[c][0], "every reason has a text (%d)", c);
+    // v3.77 DU377: the fill without a probe (the read back not trusted, a known closed room, DofHoleFillUnprobed)
+    {
+        static const unsigned long kRooms[] = { 0xB0007ul, 0xB0006ul, 0x70007ul, 0x20001ul, 0x5001Bul, 0ul, 0xFFFFFFFFul };
+        static const int kWhy[] = { DOFH_OFF, DOFH_ON, DOFH_UNPROBED, DOFH_WALL, DOFH_SKY, DOFH_NONE };
+        int site, flt, pr, w, hl, wd, fr, key, r, same = 1, probedSame = 1, n = 0;
+        CHECK(DofHfKnownClosed(0xB0007ul) && !DofHfKnownClosed(0xB0006ul) && !DofHfKnownClosed(0x70007ul) && !DofHfKnownClosed(0x7000Bul) &&
+              !DofHfKnownClosed(0ul) && !DofHfKnownClosed(0xFFFFFFFFul), "the known closed rooms: the Wall Boss room (stage B room 7) only");
+        CHECK(DOF_HF_UNPROBED_DEF == 1, "DofHoleFillUnprobed: on by default");
+        CHECK(DofHfUnprobedOk(1, 1, 0xB0007ul) && !DofHfUnprobedOk(0, 1, 0xB0007ul) && !DofHfUnprobedOk(1, 0, 0xB0007ul) &&
+              !DofHfUnprobedOk(1, 1, 0xB0006ul), "unprobed OK only with the key, the read back untrusted and the known room");
+        // a trusted read back (rbUntrusted 0): every input gives v3.76's answer, whatever the key and the room
+        for (m = 0; m <= 2; ++m)
+            for (site = 0; site <= 1; ++site)
+                for (flt = 0; flt <= 1; ++flt)
+                    for (pr = 0; pr <= 1; ++pr)
+                        for (w = 0; w < (int)(sizeof kWhy / sizeof kWhy[0]); ++w)
+                            for (hl = 0; hl <= 1; ++hl)
+                                for (wd = 0; wd <= 1; ++wd)
+                                    for (fr = 0; fr <= 1; ++fr)
+                                        for (key = 0; key <= 1; ++key)
+                                            for (r = 0; r < (int)(sizeof kRooms / sizeof kRooms[0]); ++r) {
+                                                const unsigned h = hl ? 63u : 0u;
+                                                const int old = DofHoleFillWhy(m, site, flt, pr, kWhy[w], h, wd, fr, 0);
+                                                if (DofHoleFillWhy(m, site, flt, pr, kWhy[w], h, wd, fr, DofHfUnprobedOk(key, 0, kRooms[r])) != old)
+                                                    same = 0;
+                                                // a probed room: the new argument never matters (even untrusted, even the known room)
+                                                if (pr && DofHoleFillWhy(m, site, flt, pr, kWhy[w], h, wd, fr, 1) != old) probedSame = 0;
+                                                ++n;
+                                            }
+        CHECK(same, "a trusted read back: all %d cases as v3.76", n);
+        CHECK(probedSame, "a probed room: unchanged by the unprobed rule");
+        // the read back not trusted, the known room, the key on: filled without a probe (Auto and 2), the other gates unchanged
+        for (m = 0; m <= 2; ++m) {
+            const int ok = DofHfUnprobedOk(1, 1, 0xB0007ul);
+            CHECK(DofHoleFillWhy(m, 1, 0, 0, DOFH_UNPROBED, 0, 1, 1, ok) == (m ? DOFHF_FILL : DOFHF_OFF), "untrusted, the Wall Boss room, mode %d: %s", m,
+                  m ? "filled" : "off");
+            CHECK(DofHoleFillWhy(m, 0, 0, 0, DOFH_UNPROBED, 0, 1, 1, ok) == (m ? DOFHF_NOSITE : DOFHF_OFF), "untrusted, mode %d: no site", m);
+            CHECK(DofHoleFillWhy(m, 1, 1, 0, DOFH_UNPROBED, 0, 1, 1, ok) == (m ? DOFHF_FAULT : DOFHF_OFF), "untrusted, mode %d: faulted", m);
+            CHECK(DofHoleFillWhy(m, 1, 0, 0, DOFH_UNPROBED, 0, 0, 1, ok) == (m ? DOFHF_NODRAW : DOFHF_OFF), "untrusted, mode %d: not drawn", m);
+            CHECK(DofHoleFillWhy(m, 1, 0, 0, DOFH_UNPROBED, 0, 1, 0, ok) == (m ? DOFHF_STALE : DOFHF_OFF), "untrusted, mode %d: stale", m);
+            // the read back not trusted, another room: no fill (as v3.76)
+            CHECK(DofHoleFillWhy(m, 1, 0, 0, DOFH_UNPROBED, 0, 1, 1, DofHfUnprobedOk(1, 1, 0xB0006ul)) == (m ? DOFHF_UNPROBED : DOFHF_OFF),
+                  "untrusted, another room, mode %d: no fill", m);
+            CHECK(DofHoleFillWhy(m, 1, 0, 0, DOFH_UNPROBED, 0, 1, 1, DofHfUnprobedOk(1, 1, 0x20001ul)) == (m ? DOFHF_UNPROBED : DOFHF_OFF),
+                  "untrusted, a closed room not on the list, mode %d: no fill", m);
+            // the key off: v3.76's rule (no fill without a probe)
+            CHECK(DofHoleFillWhy(m, 1, 0, 0, DOFH_UNPROBED, 0, 1, 1, DofHfUnprobedOk(0, 1, 0xB0007ul)) == (m ? DOFHF_UNPROBED : DOFHF_OFF),
+                  "DofHoleFillUnprobed=0, mode %d: no fill", m);
+        }
+    }
     // a capture is fresh only from this frame (sequence) and this room, with a list
     CHECK(DofHfFresh(5, 5, 0xB0007ul, 0xB0007ul, wb), "same sequence and room: fresh");
     CHECK(!DofHfFresh(4, 5, 0xB0007ul, 0xB0007ul, wb), "an older sequence (a picture without the room's draw, a reset): stale");

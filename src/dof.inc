@@ -155,6 +155,8 @@ static int g_dofHfSite, g_dofHfFault;       // 00422CF0 is ours; the fill faulte
 static int g_dofHfReprobe;                  // per room: the first filled frame's re-probe (0 pending, 1 done)
 static unsigned g_dofHfFilled;              // per room: frames filled
 static int g_dofRbBad;                      // v3.61 DF361: the probe's read back gave wrong pixels this session (DOFP_BADREAD)
+static int g_dofHfUnprobed = DOF_HF_UNPROBED_DEF;  // v3.77 DU377: hidden [ScreenEffects] DofHoleFillUnprobed (dof_sim.h DofHfUnprobedOk)
+static int g_dofHfUnprobedNow;              // v3.77 DU377: this frame's fill decision took the unprobed branch
 static unsigned g_dofEligible, g_dofDrawn, g_dofSceneFoc;
 static unsigned g_dofCloseFoc;              // v3.52 FX352: frames drawn with the player close to the camera (this room)
 static int g_dofCapClose;                   // v3.52 FX352: the pause's copy was taken with a close player (the far side only)
@@ -169,6 +171,10 @@ static int g_dofRadSnap = 1;                // the weight snaps at the next fram
 static float g_dofRadNow;                   // this frame's weight for DofDrawFrame (0: the pause's capture, the preview, DofRadius=0)
 static int g_dofRadSph = -1;                // spheres drawn in the last frame (-1 none: the depth rule alone)
 static int g_dofRadSeen;                    // this room's first frame with the radius rule was logged
+// v3.77 DU377: the radius marking's facts for that first frame's diagnostic line (recorded only while g_dofRadSeen is 0)
+static HRESULT g_dofRadHr[DOF_SIDE_N];      // each sphere's draw result (S_FALSE: not projected, not drawn)
+static int g_dofRadTop, g_dofRadDrawnN;     // the outermost code written everywhere; spheres drawn
+static float g_dofRadBox[6];                // sphere 1 (outermost): screen x0 x1 y0 y1, z min max (backwards: max = nearest)
 static float g_dofCtr[3];                   // her body's centre this frame (DofPlayer: half her figure above her feet)
 static int g_dofCtrOk;
 static DofTally g_dofTally;                 // v3.44 DF344: each asked / skipped frame's reason in this room
@@ -1418,10 +1424,34 @@ static int DofRadMark(void *dev, const DofRadT *rt, float w, float h)
     ok = SUCCEEDED(DofQuadZ(dev, w, h, 0.0f, 0, -1e9f, 1e9f));
     DofRs(dev, 23 /*ZFUNC*/, 5 /*GREATER*/);  // the sphere's surface nearer than the scene (backwards depth)
     DofRs(dev, 55 /*STENCILPASS*/, 6 /*INVERT*/);
+    if (!g_dofRadSeen) {  // v3.77 DU377: the diagnostic line's facts (the room's first radius frame only)
+        g_dofRadTop = rt->top, g_dofRadDrawnN = 0;
+        for (i = 0; i < DOF_SIDE_N; ++i) g_dofRadHr[i] = S_FALSE;
+        memset(g_dofRadBox, 0, sizeof g_dofRadBox);
+    }
     for (i = 0; i < rt->n && ok; ++i) {
+        HRESULT hr;
         if (!rt->mask[i] || !DofRadSphere(rt->r[i])) continue;  // (a sphere that did not project: this frame's codes coarser there)
         DofRs(dev, 59 /*STENCILWRITEMASK*/, (DWORD)rt->mask[i] << DOF_STENCIL_SHIFT);
-        ok = SUCCEEDED(((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, DOF_RAD_NT, g_dofRadV, sizeof(SpVtx)));
+        hr = ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, DOF_RAD_NT, g_dofRadV, sizeof(SpVtx));
+        ok = SUCCEEDED(hr);
+        if (!g_dofRadSeen && i < DOF_SIDE_N) {  // v3.77 DU377
+            g_dofRadHr[i] = hr, ++g_dofRadDrawnN;
+            if (g_dofRadDrawnN == 1) {  // the first sphere drawn (the outermost that projected): its screen box and z range
+                int k;
+                float *b = g_dofRadBox;
+                b[0] = b[2] = b[4] = 1e30f, b[1] = b[3] = b[5] = -1e30f;
+                for (k = 0; k < DOF_RAD_NT * 3; ++k) {
+                    const SpVtx *v = &g_dofRadV[k];
+                    if (v->x < b[0]) b[0] = v->x;
+                    if (v->x > b[1]) b[1] = v->x;
+                    if (v->y < b[2]) b[2] = v->y;
+                    if (v->y > b[3]) b[3] = v->y;
+                    if (v->z < b[4]) b[4] = v->z;
+                    if (v->z > b[5]) b[5] = v->z;
+                }
+            }
+        }
     }
     DofRs(dev, 55 /*STENCILPASS*/, 3 /*REPLACE*/);
     DofRs(dev, 59 /*STENCILWRITEMASK*/, DOF_STENCIL_MASK);
@@ -1795,9 +1825,14 @@ static void DofHfRun(void *dev, DWORD room, int draw, int cap)
 {
     const int holesWhy = DofHolesWhy(g_dofHoleHist, g_dofHoleProbed, g_dofHoles);
     int k, fresh = 0, fill, ok = 1, faulted = 0, rescued = 0;
+    // v3.77 DU377: an unprobed room may be filled only while the session's read back is not trusted (no probe will come) and the
+    // room is a known closed room (dof_sim.h DofHfUnprobedOk); a working read back gives 0 here: v3.76's rule exactly
+    const int unprobedOk = !g_dofHoleProbed &&
+                           DofHfUnprobedOk(g_dofHfUnprobed, g_dofProbeOn && (RbOff() || g_dofRbBad || RbUnreliable()), (unsigned long)room);
     for (k = 0; k < 2; ++k) fresh |= DofHfFresh(g_dofHfCap[k].seq, g_dofHfSeq, g_dofHfCap[k].room, room, g_dofHfCap[k].first);
     g_dofHfWhy = DofHoleFillWhy(g_dofHoleFill, g_dofHfSite, g_dofHfFault, g_dofHoleProbed, holesWhy, g_dofHoleHist[DOF_PROBE_N],
-                                draw || cap, fresh);
+                                draw || cap, fresh, unprobedOk);
+    g_dofHfUnprobedNow = unprobedOk && g_dofHfWhy == DOFHF_FILL;
     g_dofHfParts = 0, g_dofViewHoleW = 0.0f, g_dofViewHoleCode = -1;
     fill = g_dofHfWhy == DOFHF_FILL;
     if (!fill && !(g_dofView == 2 && draw)) return;
@@ -1826,7 +1861,9 @@ static void DofHfRun(void *dev, DWORD room, int draw, int cap)
         static volatile LONG s_q;
         if (LogQuota(&s_q, 200))
             Log("depth of field: stage %lX room %lX: the walls' depth fill draws (%s, list 1: %d part(s), alpha ref %d)", room >> 16,
-                 room & 0xFFFF, g_dofHoleFill >= 2 ? "DofHoleFill=2" : "a closed room", g_dofHfParts, g_dofHoleFillRef);
+                 room & 0xFFFF, g_dofHfUnprobedNow ? "unprobed: a known closed room, the read back is not trusted; "  // v3.77 DU377
+                 "[ScreenEffects] DofHoleFillUnprobed=0 = v3.76" : g_dofHoleFill >= 2 ? "DofHoleFill=2" : "a closed room", g_dofHfParts,
+                 g_dofHoleFillRef);
     }
 }
 // after a room's first filled frame: one more probe (the first one's cost), only for the log line; the room's rule keeps the
@@ -1872,6 +1909,18 @@ static void DofHfReadIni(int start)
             v == 1 ? "the stencil codes as colours" : v == 2 ? "the no-depth masks; the blur is not drawn" : "off",
             start ? "" : " (read again at the Options exit)");
 }
+// v3.77 DU377: hidden [ScreenEffects] DofHoleFillUnprobed (0 / 1, default 1): at the start and at every Options exit; a line
+// only when it is off or changed (the default writes nothing: the log of a working backend stays as v3.76's)
+static void DofHfUnprobedReadIni(int start)
+{
+    const int u = GetPrivateProfileIntA("ScreenEffects", "DofHoleFillUnprobed", DOF_HF_UNPROBED_DEF, g_iniPath) != 0;
+    if (!start && u == g_dofHfUnprobed) return;
+    g_dofHfUnprobed = u;
+    if (!start || u != DOF_HF_UNPROBED_DEF)
+        Log("depth of field: [ScreenEffects] DofHoleFillUnprobed=%d (%s)%s", u,
+            u ? "with the read back not trusted, the walls' depth fill runs without a probe in a known closed room" :
+            "off: no walls' depth fill without a probe (v3.76)", start ? "" : " (read again at the Options exit)");
+}
 // v3.74 FR374: hidden [ScreenEffects] DofRadius (0 / 1; v3.74.0 release: default 1, the user's choice 2026-12-06), DofRadiusInner, DofRadiusOuter (0 = the Normal preset's); one line at
 // the start, read again at every Options exit (a changed value: one more line; the weight snaps)
 static void DofRadReadIni(int start)
@@ -1889,7 +1938,7 @@ static void DofRadReadIni(int start)
         on ? "the focus radius round the player (v3.74.0: on by default, a hidden key)" : "off: the depth rule alone (v3.73)", g_dofRadIn, g_dofRadOut,
         ki <= 0 && ko <= 0 ? ": the Normal preset" : "", DOF_RAD_F1, DOF_RAD_F0, start ? "" : " (read again at the Options exit)");
 }
-static void DofViewReread(void) { if (g_dofOn) DofHfReadIni(0), DofRadReadIni(0); }
+static void DofViewReread(void) { if (g_dofOn) DofHfReadIni(0), DofHfUnprobedReadIni(0), DofRadReadIni(0); }  // v3.77 DU377: + DofHoleFillUnprobed
 // DofView's line, at most once a second while it is on
 static void DofViewLog(DWORD room, float F, int farOnly)
 {
@@ -2161,7 +2210,8 @@ static void DofFrame(void *dev)
     // filled frame one more probe for the log; DofView 2 shows its masks on the unblurred picture (a test aid: not tallied)
     DofHfRun(dev, room, draw, cap);
     // (the re-probe only with verbose logging on: the first live run measured it at 52 ms on a room's first entry, 12 ms after)
-    if (g_logLevel >= 2 && g_dofHfWhy == DOFHF_FILL && g_dofHfParts && !g_dofHfFault && !g_dofHfReprobe && !capture && draw)
+    // (v3.77 DU377: + the room probed: an unprobed fill has no read back to re-probe with; a probed room is the only one that filled before)
+    if (g_logLevel >= 2 && g_dofHfWhy == DOFHF_FILL && g_dofHfParts && !g_dofHfFault && !g_dofHfReprobe && !capture && draw && g_dofHoleProbed)
         DofHfReprobe(dev, room, F, (const float(*)[2])fig, figOk, &vp);
     if (g_dofView == 2 && !cap) {
         g_dofGpuNow = 0;
@@ -2206,6 +2256,29 @@ static void DofFrame(void *dev)
                 LogV("depth of field: stage %lX room %lX: the focus radius is active (focus %.0f, weight %.2f; sharp within %.0f of her "
                      "centre, the deepest blur from %.0f; %d sphere(s), %s; [ScreenEffects] DofRadius=0 = the depth rule alone)", room >> 16,
                      room & 0xFFFF, F, g_dofRadT, g_dofRadIn, g_dofRadOut, g_dofRadSph, kDofStrName[strength]);
+            // v3.77 DU377 (staging\v377\NOTES_D_BUILD.md): the same frame's marking facts, verbose, once per room: did each sphere
+            // draw, where the outermost one landed against her centre's depth, the read back and the walls' fill. No read back of
+            // the stencil (none is trusted on the backend this is for): DofView=1 is the proof the spheres marked.
+            static volatile LONG s_q2;
+            if (LogQuota(&s_q2, 200)) {
+                char hrs[160];
+                int i, bad = 0;
+                size_t k = 0;
+                hrs[0] = 0;
+                for (i = 0; i < DOF_SIDE_N && k + 12 < sizeof hrs; ++i)
+                    if (g_dofRadHr[i] != S_FALSE && g_dofRadHr[i] != S_OK) {
+                        sprintf_s(hrs + k, sizeof hrs - k, " %d:%08lX", i + 1, (unsigned long)g_dofRadHr[i]);
+                        k = strlen(hrs), ++bad;
+                    }
+                LogV("depth of field: stage %lX room %lX: the focus radius's marking: top code %d everywhere, then %d sphere(s) drawn (%s%s); "
+                     "the outermost drawn at screen x %.0f .. %.0f, y %.0f .. %.0f, z %.6f .. %.6f, her centre at view depth %.0f, z %.6f "
+                     "(it should lie inside the z range); hole code %d at holeW %.0f; read back %s; the walls' fill %s%s, list 1: %d part(s)",
+                     room >> 16, room & 0xFFFF, g_dofRadTop, g_dofRadDrawnN, bad ? "failed:" : "every draw S_OK", hrs, g_dofRadBox[0],
+                     g_dofRadBox[1], g_dofRadBox[2], g_dofRadBox[3], g_dofRadBox[4], g_dofRadBox[5], g_dofRadHc[3],
+                     DofDepthAt(g_dofRadHc[3], g_dofRadP22, g_dofRadP32), g_dofViewHoleCode, g_dofViewHoleW,
+                     RbOff() ? "none (unprobed)" : g_dofRbBad || RbUnreliable() ? "not trusted (unprobed)" : "trusted",
+                     kDofHfWhy[g_dofHfWhy], g_dofHfUnprobedNow ? " (unprobed: DofHoleFillUnprobed)" : "", g_dofHfParts);
+            }
         }
         if (!g_dofFirstLogged++)
             Log("depth of field: first frame drawn (In Play %s / In Cutscenes %s, %s): focus %.0f (%s), %d slice(s), %d blurred band(s), %.2f ms; "
@@ -2649,6 +2722,7 @@ static void DofInstall(void)
     g_dofDeep = GetPrivateProfileIntA("ScreenEffects", "DofDeepFocus", 1, g_iniPath) != 0;  // v3.70.1 DF3701 (hidden; dof_sim.h)
     g_dofHoles = DofHolesMode(GetPrivateProfileIntA("ScreenEffects", "DofHoles", DOF_HOLES_DEF, g_iniPath));  // v3.72 DH372 (hidden; dof_sim.h DofHolesSharp)
     DofHfReadIni(1);  // v3.72.2 DH3722: DofHoleFill, DofHoleFillRef, DofView (hidden; read again at every Options exit)
+    DofHfUnprobedReadIni(1);  // v3.77 DU377: DofHoleFillUnprobed (hidden; read again at every Options exit)
     DofRadReadIni(1);  // v3.74 FR374: DofRadius, DofRadiusInner, DofRadiusOuter (hidden; read again at every Options exit)
     g_dofPrevOn = GetPrivateProfileIntA("ScreenEffects", "DofPreview", 1, g_iniPath) != 0;
     g_dofProbeOn = GetPrivateProfileIntA("ScreenEffects", "DofProbe", 1, g_iniPath) != 0;

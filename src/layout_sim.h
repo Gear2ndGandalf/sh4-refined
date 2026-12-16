@@ -248,16 +248,15 @@ static const OlRowDef kOlDisplay[] = {
     OLV(OLS_MONITOR, "display", "Monitor"),
     OLV(OLS_FPS, "display", "Frame Rate"),
     OLV_M(OLS_PACING, "display", "Frame Pacing"),  // v3.70 P5 (Display 11; StockMoves=0: on Sound, as Renderer)
+    OLV_M(OLS_RENDERER, "display", "Renderer"),  // v3.77 BLUE377: before the blue folders (one block: Wide Screen, Brightness, Gamma)  // v3.55 OL56: back on Display (R5 moved the sound rows off it)
     OLF_M(LP_WIDESCREEN, OLW_DISPLAY_WIDE_SCREEN_L, OLW_DISPLAY_WIDE_SCREEN_D, "display", "Wide Screen"),  // v3.69: the folder holding Cut-scene View, Movies and Menu Sides (Display 10; StockMoves=0: on Sound, as Renderer)
-    OLV_M(OLS_RENDERER, "display", "Renderer"),  // v3.55 OL56: back on Display (R5 moved the sound rows off it)
     OLR(OLK_SCREEN, OLS_BRIGHT, 0, 0, 0, "display", "Brightness"),
     OLR(OLK_SCREEN, OLS_GAMMA, 0, 0, 0, "display", "Gamma"),
     OLV_S(OLS_SNDMODE, "sound", "Sound Mode"),  // interim (StockMoves=0): value-only, no Enter
     OLV_S(OLS_BGM, "sound", "Music Volume"),     // interim (StockMoves=0): still "BGM Volume" (the bar is drawn by label id 0x25)
-    OLV_S(OLS_SE, "sound", "Effects Volume"),    // interim (StockMoves=0): still "SE Volume" (0x26)
+    OLV_S(OLS_SE, "sound", "SFX Volume"),    // interim (StockMoves=0): still "SE Volume" (0x26)
     OL_EXIT, OL_END };
 static const OlRowDef kOlControls[] = {
-    OLR(OLK_SCREEN, OLS_BUTTONS, 0, 0, 0, "controls", "Buttons"),
     OLV(OLS_DEFSPEED, "controls", "Default Speed"),
     OLV(OLS_VIB, "controls", "Vibration"),
     OLV(OLS_OMNI, "controls", "Analog Movement"),
@@ -267,11 +266,12 @@ static const OlRowDef kOlControls[] = {
     // v3.64 OL364: OA1-1 both FOV rows on Controls, side by side, above their folders (StockMoves=0: on Camera, FALLBACK_RELIEF)
     OLR_M(OLK_VALUE, OLS_FOV, 0, OLW_CONTROLS_WORLD_FOV_L, 0, "controls", "World FOV"),  // v3.64 OL364
     OLR_M(OLK_VALUE, OLS_FOVFP, 0, OLW_CONTROLS_ROOM_302_FOV_L, 0, "controls", "Room 302 FOV"),  // v3.64 OL364
+    OLV_M(OLS_MAPSC, "controls", "Map Shortcut"),  // v3.66 IN366: (StockMoves=0: on Camera, FALLBACK_RELIEF)  // v3.77 BLUE377: above the blue folders (was the last row)
+    OLR(OLK_SCREEN, OLS_BUTTONS, 0, 0, 0, "controls", "Buttons"),  // v3.77 BLUE377: with Camera and Room 302 as one blue block (was row 0)
     OLF(LP_CAMERA, OLW_CONTROLS_CAMERA_L, OLW_CONTROLS_CAMERA_D, "controls", "Camera"),
     OLF_S(LP_R302, OLW_CONTROLS_ROOM_302_L, 0, "controls", "Room 302"),  // (its line: room302.inc R3DescFolder, Playable Eileen's)
     OLF_M(LP_R302, OLW_CONTROLS_ROOM_302_L, OLW_CONTROLS_ROOM_302_D, "controls", "Room 302"),  // v3.55 OL56: the plan's line (the folder
                                                                                               // holds rows Playable Eileen never owns now)
-    OLV_M(OLS_MAPSC, "controls", "Map Shortcut"),  // v3.66 IN366: the last row before Exit (10 rows; StockMoves=0: on Camera, FALLBACK_RELIEF)
     OL_EXIT, OL_END };
 static const OlRowDef kOlCamera[] = {
     // v3.64 OL364: OA1-1's fallback (StockMoves=0: Room 302's three stock rows stay on Controls): both FOV rows here, together
@@ -345,8 +345,8 @@ static const OlRowDef kOlSound[] = {
     OLV_M(OLS_SNDMODE, "sound", "Sound Mode"),  // v3.55 OL56 (R5): the stock Sound record (SndRowIn, cfg+0x0C), value-only
     OLV(OLS_WIDTH, "sound", "Stereo Width"),  // v3.64 OL364: OA1-6 under Sound Mode (it greys with Mono; a live page's order is free: the stock records keep their origin row)
     OLR_M(OLK_VALUE, OLS_BGM, 0, OLW_SOUND_MUSIC_VOLUME_L, 0, "sound", "Music Volume"),      // the stock BGM Volume record: its bar
-    OLR_M(OLK_VALUE, OLS_SE, 0, OLW_SOUND_EFFECTS_VOLUME_L, 0, "sound", "Effects Volume"),  // by its input (0x525672, volbar_sim.h)
-    OLV(OLS_VOICE, "sound", "Voice Volume"),  // v3.73 P1: after Effects Volume (sound.inc SndVoiceIn)
+    OLR_M(OLK_VALUE, OLS_SE, 0, OLW_SOUND_SFX_VOLUME_L, 0, "sound", "SFX Volume"),  // by its input (0x525672, volbar_sim.h)
+    OLV(OLS_VOICE, "sound", "Voice Volume"),  // v3.73 P1: after SFX Volume (sound.inc SndVoiceIn)
     OLV(OLS_REVERB, "sound", "Room Reverb"), OLV(OLS_NIGHT, "sound", "Night Mode"),  // v3.64 OL364: - Stereo Width (OA1-6)
     OLV(OLS_SNDBG, "sound", "Background"),  // v3.56 SD356: Mute / Play (sound.inc SndBgIn)
     OLV(OLS_SNDDEV, "sound", "Audio Device"),  // v3.60 SD360: Default / the output devices (sndfollow.inc SdvIn)
@@ -381,8 +381,8 @@ static const OlRowDef kOlGameplay[] = {
     OLF(LP_ENEMIES, OLW_GAMEPLAY_ENEMIES_L, OLW_GAMEPLAY_ENEMIES_D, "gameplay", "Enemies"),
     OLF(LP_POWERS, OLW_GAMEPLAY_POWERS_L, OLW_GAMEPLAY_POWERS_D, "gameplay", "Powers"),
     OLF(LP_RANDO, OLW_GAMEPLAY_RANDOMIZER_L, OLW_GAMEPLAY_RANDOMIZER_D, "gameplay", "Randomizer"),
-    OLV_M(OLS_BLOOD, "gameplay", "Blood Colour"),  // v3.55 OL56 (R5): the stock Blood Colour record (BldIn, cfg+0x13)
     OLF(LP_YCONTENT, OLW_GAMEPLAY_CUSTOM_CONTENT_L, OLW_GAMEPLAY_CUSTOM_CONTENT_D, "gameplay", "Custom Content"),  // v3.74 PACKS374: renamed (was Your Content)  // v3.69: the folder (was v3.68 C YC368's switch row): after Blood Colour, before About (Gameplay 11, the maximum)
+    OLV_M(OLS_BLOOD, "gameplay", "Blood Colour"),  // v3.55 OL56 (R5): the stock Blood Colour record (BldIn, cfg+0x13)
     OLV(OLS_LOGDETAIL, "gameplay", "Log Detail"),  // v3.68 C LD368: the same (StockMoves=0: 10, Blood Colour on Interface)
     OLA(OLS_ABOUT, OLW_GAMEPLAY_ABOUT_L, g_olAboutDesc, "gameplay", "About"),  // v3.66 PK366: L365-8, last before Exit
     OL_EXIT, OL_END };
@@ -420,9 +420,9 @@ static const OlRowDef kOlCombat[] = {
 static const OlRowDef kOlItems[] = {
     OLV(OLS_SHINE, "items", "Item Shine"), OLV(OLS_TOOLBELT, "items", "Toolbelt"), OLV(OLS_STACKS, "items", "Item Stacks"),
     OLV(OLS_DISCARD, "items", "Discard Broken"),  // v3.65 RZ365A: L365-7 (W-E's record on the Special origin page)
-    OLF(LP_SW, OLW_ITEMS_SUPPLY_WEIGHTS_L, OLW_ITEMS_SUPPLY_WEIGHTS_D, "items", "Supply Weights"),  // v3.65 RZ365A: L365-4
     OLV(OLS_DROPS, "items", "Supply Drops"),
     OLV(OLS_MED, "items", "Medallion"),  // v3.64 OL364: OA1-4 (was Gameplay > Player; the record stays on the Player origin page)
+    OLF(LP_SW, OLW_ITEMS_SUPPLY_WEIGHTS_L, OLW_ITEMS_SUPPLY_WEIGHTS_D, "items", "Supply Weights"),  // v3.65 RZ365A: L365-4; v3.77 BLUE377: after the value rows (one blue block)
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 static const OlRowDef kOlEnemies[] = {
     OLV(OLS_COPIES, "enemies", "Extra Enemies"), OLV(OLS_FOLLOW, "enemies", "Door Chase"), OLV(OLS_PURSUIT, "enemies", "Pursuit"),
@@ -436,13 +436,13 @@ static const OlRowDef kOlSpiritKey[] = {  // v3.64 OL364: OA1-3 Powers > Spirit 
     OLV(OLS_SPKEY, "spiritkey", "Spirit Key"), OLV(OLS_SPDUR, "spiritkey", "Duration"), OLV(OLS_SPCOOL, "spiritkey", "Cooldown"),  // v3.62 SK362
     OL_BACK(OLW_BACK_POWERS), OL_END };
 static const OlRowDef kOlRando[] = {  // v3.56 RI356: no Seed / New Seed rows (the seed is drawn under the line)  // v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
-    // v3.65 RZ365A (L365-1): Item Types > above Items and Enemy Types > above Enemies (the L1 exception), Special Items retired,
+    // v3.65 RZ365A (L365-1): Item Types and Enemy Types (v3.77: one blue block after the value rows), Special Items retired,
     // Room 302 Items -> Include Room (the same record, W-R's), Roll Now before Back (10 rows)
-    OLF(LP_IT, OLW_RANDO_ITEM_TYPES_L, OLW_RANDO_ITEM_TYPES_D, "rando", "Item Types"),
     OLV(OLS_RZ_ITEMS, "rando", "Items"), OLV(OLS_RZ_R302, "rando", "Include Room"),
-    OLF(LP_ET, OLW_RANDO_ENEMY_TYPES_L, OLW_RANDO_ENEMY_TYPES_D, "rando", "Enemy Types"),
     OLV(OLS_RZ_MON, "rando", "Enemies"), OLV(OLS_RZ_GHOSTS, "rando", "Spawn Site"), OLV(OLS_RZ_OUTFIT, "rando", "Eileen Outfit"),
     OLV(OLS_RZ_PERVISIT, "rando", "Reroll"),  // v3.57 OLP1: the plan's name (was Reroll Visits)
+    OLF(LP_IT, OLW_RANDO_ITEM_TYPES_L, OLW_RANDO_ITEM_TYPES_D, "rando", "Item Types"),  // v3.77 BLUE377: Item Types and Enemy Types are one blue block after the value rows
+    OLF(LP_ET, OLW_RANDO_ENEMY_TYPES_L, OLW_RANDO_ENEMY_TYPES_D, "rando", "Enemy Types"),
     OLA(OLS_RZ_ROLLNOW, OLW_RANDO_ROLL_NOW_L, OLW_RANDO_ROLL_NOW_D, "rando", "Roll Now"),  // v3.65 RZ365A
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 // ---------------------------------------------------------------- v3.65 RZ365A: Item Types, Enemy Types, Supply Weights
@@ -565,7 +565,7 @@ typedef struct { const char *pp, *pn, *now, *why; } OlInterim;
 static const OlInterim kOlInterim[] = {
     { "sound", "Sound Mode", "display", "R5 moves the stock Sound row; until then value-only on Display (no Enter)" },
     { "sound", "Music Volume", "display", "R5 (still BGM Volume: the bar is drawn by its stock label id)" },
-    { "sound", "Effects Volume", "display", "R5 (still SE Volume)" },
+    { "sound", "SFX Volume", "display", "R5 (still SE Volume)" },
     { "display", "Renderer", "sound", "PLAN 4 fallback: the sound rows stay on Display and Effects is full, so Renderer goes to Sound" },  // v3.58 PV358: was Effects
     { "display", "Frame Pacing", "sound", "PLAN 4 fallback: the same as Renderer (v3.70 P5; FALLBACK_RELIEF display: Renderer, Wide Screen, Frame Pacing)" },
     { "display", "Wide Screen", "sound", "PLAN 4 fallback: the same as Renderer (Display keeps 11; FALLBACK_RELIEF display: Renderer, Wide Screen)" },  // v3.69 (was the Cut-scene View and Menu Sides rows: v3.61 WS361 / v3.62 WS362)

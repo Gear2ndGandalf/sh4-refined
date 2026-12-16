@@ -151,6 +151,13 @@ $ErrorActionPreference = 'Stop'
 # v3.76 (I8): everything the run prints is also kept, and written to SH4Refined\logs\install-<time>.txt at the end
 # (the console then ends with a short summary). This shadows the cmdlet inside the script.
 $script:Report = New-Object System.Collections.ArrayList
+# v3.77 (I): the progress bar's state (see Show-Bar). BarState 0 = not decided yet, 1 = on, -1 = off (no console, or it failed once).
+$script:BarState = 0
+$script:BarDrawn = $false
+$script:BarLen = 0
+$script:BarClock = $null
+$script:BarLastMs = -1000
+$script:BarUnicode = $false
 function Write-Host {
     [CmdletBinding()]
     param(
@@ -160,6 +167,7 @@ function Write-Host {
         [System.ConsoleColor]$ForegroundColor,
         [System.ConsoleColor]$BackgroundColor
     )
+    if ($script:BarDrawn) { Hide-Bar }              # a line of text never lands on top of the bar
     $t = ''
     if ($null -ne $Object) { $t = (@($Object | ForEach-Object { [string]$_ }) -join [string]$Separator) }
     [void]$script:Report.Add($t)
@@ -422,6 +430,107 @@ function Test-Protected([string]$Rel) {
 function Test-NoConsole {
     return ([Console]::IsInputRedirected -or -not [Environment]::UserInteractive -or
             ([Environment]::GetCommandLineArgs() -contains '-NonInteractive'))
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# v3.77 (I): a one-line progress bar for the slow steps (md5 checks, copies), so the window does not look frozen.
+# It is drawn only in a real console (never when output is redirected or no one can be asked), redrawn in place with a
+# carriage return at most ten times a second, and switched off for the rest of the run at the first console error.
+# Rust-red fill on dark grey (Silent Hill 4's Room 302); '#' and '-' when the console cannot show block characters.
+# ---------------------------------------------------------------------------------------------------------------
+
+# The console's width and whether its output encoding can show the two block characters.
+function Get-BarEnv {
+    $uni = $false
+    try {
+        $enc = [Console]::OutputEncoding
+        $s = ([string][char]0x2588) + ([string][char]0x2591)
+        $uni = ($enc.GetString($enc.GetBytes($s)) -ceq $s)
+    } catch { $uni = $false }
+    return @{ Width = [int][Console]::WindowWidth; Unicode = $uni; Redirected = [Console]::IsOutputRedirected }
+}
+
+# Writes one piece of the bar (the only place that touches the console; not the report).
+function Write-BarText([string]$Text, [string]$Color) {
+    Microsoft.PowerShell.Utility\Write-Host $Text -NoNewline -ForegroundColor $Color
+}
+
+# Decided once: is there a real console to draw in?
+function Test-BarOn {
+    if ($script:BarState -ne 0) { return ($script:BarState -gt 0) }
+    $script:BarState = -1
+    try {
+        if ($env:SH4R_NOBAR) { return $false }
+        if (Test-NoConsole) { return $false }
+        $e = Get-BarEnv
+        if ($e.Redirected) { return $false }
+        if ($e.Width -lt 30) { return $false }
+        $script:BarUnicode = [bool]$e.Unicode
+        $script:BarClock = [System.Diagnostics.Stopwatch]::StartNew()
+        $script:BarState = 1
+    } catch { $script:BarState = -1 }
+    return ($script:BarState -gt 0)
+}
+
+# The pieces of one frame, in order: @{ T = text; C = colour }. Never longer than Width - 1 characters.
+function Get-BarParts([string]$Phase, [long]$Done, [long]$Total, [int]$Width, [bool]$Unicode) {
+    if ($Total -lt 1) { $Total = 1; $Done = 0 }
+    if ($Done -lt 0) { $Done = 0 }
+    if ($Done -gt $Total) { $Done = $Total }
+    $ci = [System.Globalization.CultureInfo]::InvariantCulture
+    $pct = [int][math]::Floor(100.0 * $Done / $Total)
+    $label = '{0} {1} / {2}' -f $Phase, $Done.ToString('N0', $ci), $Total.ToString('N0', $ci)
+    $inner = 24
+    $max = $Width - 1
+    while ($inner -gt 10 -and (2 + 1 + $inner + 2 + 4 + 2 + $label.Length) -gt $max) { $inner-- }
+    $room = $max - (2 + 1 + $inner + 2 + 4 + 2)
+    if ($room -lt 0) { $room = 0 }
+    if ($label.Length -gt $room) { $label = $label.Substring(0, $room) }
+    $fill = [int][math]::Floor([double]$inner * $Done / $Total)
+    $fc = '#'; $rc = '-'
+    if ($Unicode) { $fc = [string][char]0x2588; $rc = [string][char]0x2591 }
+    return @(
+        @{ T = '  ['; C = 'DarkGray' },
+        @{ T = ($fc * $fill); C = 'DarkRed' },
+        @{ T = ($rc * ($inner - $fill)); C = 'DarkGray' },
+        @{ T = '] '; C = 'DarkGray' },
+        @{ T = ('{0,3}%' -f $pct); C = 'Gray' },
+        @{ T = ('  ' + $label); C = 'Gray' }
+    )
+}
+
+# The plain text of a frame (what the console shows, without colours).
+function Get-BarFrame([string]$Phase, [long]$Done, [long]$Total, [int]$Width, [bool]$Unicode) {
+    return (@(Get-BarParts $Phase $Done $Total $Width $Unicode | ForEach-Object { $_.T }) -join '')
+}
+
+# Draws (or redraws in place) the bar. Draws nothing without a console; at most about ten frames a second.
+function Show-Bar([string]$Phase, [long]$Done, [long]$Total) {
+    if (-not (Test-BarOn)) { return }
+    try {
+        $ms = $script:BarClock.ElapsedMilliseconds
+        if ($script:BarDrawn -and ($ms - $script:BarLastMs) -lt 100) { return }
+        $script:BarLastMs = $ms
+        $e = Get-BarEnv
+        $parts = @(Get-BarParts $Phase $Done $Total $e.Width $script:BarUnicode)
+        $len = 0
+        foreach ($p in $parts) { $len += $p.T.Length }
+        Write-BarText "`r" 'Gray'
+        foreach ($p in $parts) { if ($p.T.Length) { Write-BarText $p.T $p.C } }
+        if ($script:BarLen -gt $len) { Write-BarText (' ' * ($script:BarLen - $len)) 'Gray'; Write-BarText (("`b") * ($script:BarLen - $len)) 'Gray' }
+        $script:BarLen = $len
+        $script:BarDrawn = $true
+    } catch { $script:BarState = -1; $script:BarDrawn = $false }
+}
+
+# Wipes the bar line (the cursor goes back to its start), so the next line of text starts clean.
+function Hide-Bar {
+    if (-not $script:BarDrawn) { return }
+    $script:BarDrawn = $false
+    try {
+        Write-BarText ("`r" + (' ' * $script:BarLen) + "`r") 'Gray'
+    } catch { $script:BarState = -1 }
+    $script:BarLen = 0
 }
 
 # v3.76 (run from inside the zip): the package files (payload.manifest.csv) must be beside the installer.
@@ -957,7 +1066,9 @@ function Read-Payload {
     $script:PkgVersion = '?'
     if ($csv.Meta.ContainsKey('version')) { $script:PkgVersion = $csv.Meta['version'] }
     $items = New-Object System.Collections.ArrayList
+    $bn = 0; $bt = @($csv.Rows).Count
     foreach ($r in $csv.Rows) {
+        Show-Bar 'checking the package' $bn $bt; $bn++
         Assert-SafeRel $r.path
         if ($r.role -notin 'core', 'renderer', 'widescreen') {
             throw "the package is damaged: download the zip again. Nothing changed. (payload.manifest.csv: unknown role '$($r.role)' for $($r.path))"
@@ -972,6 +1083,7 @@ function Read-Payload {
         }
         [void]$items.Add([pscustomobject]@{ Rel = $r.path; Md5 = $md5; Role = $r.role; Src = $src; Text = '' })
     }
+    Hide-Bar
     if ($items.Count -eq 0) { throw 'the package is damaged: download the zip again. Nothing changed. (payload.manifest.csv lists no files)' }
     Write-Info ("Package v{0}: {1} file(s) checked (md5)." -f $script:PkgVersion, $items.Count)
     return $items
@@ -1494,7 +1606,9 @@ function Read-ToolsPackage {
     $files = @{}
     foreach ($k in $ToolDefs.Keys) { $files[$k] = New-Object System.Collections.ArrayList }
     $seen = @{}
+    $bn = 0; $bt = @($csv.Rows).Count
     foreach ($r in $csv.Rows) {
+        Show-Bar 'checking the tools' $bn $bt; $bn++
         $cols = @($r.PSObject.Properties | ForEach-Object { $_.Name })
         if (@('tool', 'path', 'size', 'md5' | Where-Object { $cols -notcontains $_ }).Count) {
             throw 'the package is damaged: download the zip again. Nothing changed. (tools.manifest.csv has no tool,path,size,md5 columns)'
@@ -1518,6 +1632,7 @@ function Read-ToolsPackage {
         }
         [void]$files[$k].Add([pscustomobject]@{ Rel = [string]$r.path; Src = $src; Size = $len; Md5 = $md5 })
     }
+    Hide-Bar
     $tools = New-Object System.Collections.ArrayList
     foreach ($k in $ToolDefs.Keys) {
         if ($files[$k].Count -eq 0) { continue }
@@ -1667,11 +1782,14 @@ function Test-UnitUnchanged($Tool, $Unit) {
     $imf = [System.IO.Path]::Combine($dir, 'install.manifest.csv')
     if (-not [System.IO.File]::Exists($imf)) { return $false }
     try { $old = Read-ToolInstallRows $imf } catch { return $false }
+    $bn = 0; $bt = @($Unit.Files).Count
     foreach ($f in $Unit.Files) {                     # the installed manifest's rows for this unit equal the package's rows
+        Show-Bar 'comparing the installed tool' $bn $bt; $bn++
         $row = $old[$f.Rel.ToLowerInvariant()]
         if (-not $row -or $row[1] -ne $f.Size -or $row[2] -ne $f.Md5) { return $false }
         if ((Get-Md5 ([System.IO.Path]::Combine($dir, $f.Rel))) -ne $f.Md5) { return $false }
     }
+    Hide-Bar
     $prefix = ($Unit.Key + '\').ToLowerInvariant()
     foreach ($k in $old.Keys) { if ($k.StartsWith($prefix) -and -not ($Unit.Files | Where-Object { $_.Rel.ToLowerInvariant() -eq $k })) { return $false } }
     $ud = [System.IO.Path]::Combine($dir, $Unit.Key)
@@ -1813,13 +1931,16 @@ function Test-ToolInstalled($Tool) {
     $imf = [System.IO.Path]::Combine($dir, 'install.manifest.csv')
     if (-not [System.IO.File]::Exists($imf)) { return 'install.manifest.csv is missing after the copy' }
     $rows = Read-ToolInstallRows $imf
+    $bn = 0; $bt = $rows.Count
     foreach ($k in $rows.Keys) {
+        Show-Bar 'checking what was copied' $bn $bt; $bn++
         $row = $rows[$k]
         $p = [System.IO.Path]::Combine($dir, $row[0])
         if (-not [System.IO.File]::Exists($p)) { return "$($row[0]) is missing" }
         if ((New-Object System.IO.FileInfo($p)).Length -ne $row[1]) { return "$($row[0]) has the wrong size" }
         if ((Get-Md5 $p) -ne $row[2]) { return "$($row[0]) reads back with the wrong md5" }
     }
+    Hide-Bar
     return ''
 }
 
@@ -1869,6 +1990,8 @@ function Install-Tools($Tools) {
         $script:ToolRecordSaved = "$rp.before$PID"
         [System.IO.File]::Copy($rp, $script:ToolRecordSaved, $true)
     }
+    $bn = 0; $bt = 0
+    foreach ($t in $Tools) { foreach ($u in $t.Units) { if (-not $u.Skip) { $bt += @($u.Files).Count } } }
     foreach ($t in $Tools) {
         $dir = Get-ToolDir $t.Def
         $created = -not [System.IO.Directory]::Exists($dir)
@@ -1902,6 +2025,7 @@ function Install-Tools($Tools) {
             }
             $entry.Own = $true
             foreach ($f in $u.Files) {
+                Show-Bar 'copying the tools' $bn $bt; $bn++
                 $d = [System.IO.Path]::Combine($dir, $f.Rel)
                 New-ParentDir $d
                 [System.IO.File]::Copy($f.Src, $d, $false)
@@ -1909,6 +2033,7 @@ function Install-Tools($Tools) {
                 $n++
             }
         }
+        Hide-Bar
         $bad = Test-ToolInstalled $t
         if ($bad) { throw "$($t.Def.Name): $bad" }
         Write-Info ("Installed {0} {1}: {2} file(s) written and read back; install.manifest.csv verified row by row." -f $t.Def.Name, $t.Version, $n)
@@ -2134,7 +2259,9 @@ function Invoke-Install {
         foreach ($s in $work) {
             if ($s.Action -ne 'copy') { $s.Backup = Backup-GameFile $s.Item.Rel '' }
         }
-        foreach ($s in $work) { Copy-Verified $s }
+        $bn = 0; $bt = @($work).Count
+        foreach ($s in $work) { Show-Bar 'installing the files' $bn $bt; $bn++; Copy-Verified $s }
+        Hide-Bar
         Write-InstallManifest $plan $old
         if ($tools.Count) { Install-Tools $tools }
     } catch {
@@ -2176,7 +2303,9 @@ $OldShippedRowRx = '^sh4refined\\((fonts|widescreen|dgvoodoo|custom_example)\\|p
 
 function Add-LayoutLine([string]$Kind, [string]$OldRel, [string]$NewRel, [string]$Why) {
     [void]$script:LayoutLines.Add(("{0}`t{1}`t{2}`t{3}" -f $Kind, $OldRel, $NewRel, $Why))
-    Write-Info ("layout: {0,-7} {1} -> {2} ({3})" -f $Kind, $OldRel, $NewRel, $Why)
+    # v3.77: the per-item line goes to the report only (logs\install-<time>.txt, as before); the console gets one count line
+    # at the end of the step (Invoke-Layout2Moves). layout.txt is unchanged.
+    [void]$script:Report.Add(("layout: {0,-7} {1} -> {2} ({3})" -f $Kind, $OldRel, $NewRel, $Why))
 }
 
 # One rename (file or folder) from an old place to the new one. $true = moved. Nothing to move = silent $false.
@@ -2370,6 +2499,11 @@ function Invoke-Layout2Moves {
     try { [void](Invoke-ToolFolderMoves) } catch { Write-Info "layout: the tool folder step stopped: $($_.Exception.Message) (the old places keep working)" }
     try { Update-ToolShortcuts } catch { Write-Info "layout: the shortcut step stopped: $($_.Exception.Message)" }
     try { Write-LayoutFile } catch { Write-Info "layout.txt not written: $($_.Exception.Message)" }
+    if ($script:LayoutLines.Count) {                 # v3.77: one line for the console instead of one per item
+        $kinds = @($script:LayoutLines | ForEach-Object { ([string]$_).Split("`t")[0] })
+        $parts = @($kinds | Group-Object | Sort-Object Name | ForEach-Object { '{0} {1}' -f $_.Count, $_.Name })
+        Write-Info ("layout: {0} item(s) ({1}); the full list is in the report and in SH4Refined\data\install\layout.txt." -f $script:LayoutLines.Count, ($parts -join ', '))
+    }
 }
 
 # F3b: Undo-Tools leaves nothing behind: an empty S\Tools made by this run goes again (after Undo-Copies removed the helpers).
@@ -2570,7 +2704,10 @@ function Invoke-Uninstall {
     }
     $remove = New-Object System.Collections.ArrayList
     $keep = New-Object System.Collections.ArrayList
-    foreach ($r in @($rows | Where-Object { $_.status -eq 'ours' })) {
+    $ours = @($rows | Where-Object { $_.status -eq 'ours' })
+    $bn = 0; $bt = $ours.Count
+    foreach ($r in $ours) {
+        Show-Bar 'checking the installed files' $bn $bt; $bn++
         $cur = Get-Md5 (Get-GamePath $r.path)
         $leaf = [System.IO.Path]::GetFileName($r.path)
         $match = ($cur -ne '' -and ($cur -eq $r.md5.ToUpperInvariant() -or
@@ -2578,6 +2715,7 @@ function Invoke-Uninstall {
         if ($cur -eq '') { continue }
         if ($match -and -not (Test-Protected $r.path)) { [void]$remove.Add($r) } else { [void]$keep.Add($r) }
     }
+    Hide-Bar
     $restore = @($rows | Where-Object { $_.status -eq 'replaced' })
     $found = @($rows | Where-Object { $_.status -eq 'kept' -and [System.IO.File]::Exists((Get-GamePath $_.path)) })
     Write-Info "Game folder: $script:Game"
@@ -2611,7 +2749,9 @@ function Invoke-Uninstall {
         try { Remove-ToRecycleBin (Get-GamePath $s); $dirs['SH4Refined\data'] = $true }
         catch { Write-Warn "could not remove ${s}: $($_.Exception.Message)" }
     }
+    $bn = 0; $bt = @($remove).Count
     foreach ($r in $remove) {
+        Show-Bar 'removing the files' $bn $bt; $bn++
         try {
             Remove-ToRecycleBin (Get-GamePath $r.path)
             $dd = [System.IO.Path]::GetDirectoryName($r.path)
@@ -2619,6 +2759,7 @@ function Invoke-Uninstall {
         }
         catch { Write-Warn "could not remove $($r.path): $($_.Exception.Message)"; [void]$keep.Add($r) }
     }
+    Hide-Bar
     foreach ($r in $restore) {
         $dst = Get-GamePath $r.path
         $bak = Get-GamePath "$OwnDirName\$($r.backup)"

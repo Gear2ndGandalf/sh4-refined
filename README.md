@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.76.0 (new, not yet tested in game; the last tested version is v3.72.2)**
+**Current version: v3.77.0 (new, not yet tested in game; the last tested version is v3.72.2)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.76.0** tidies the mod's folder and makes installing and updating easier.
+**v3.77.0** fixes Depth of Field in one room on some graphics cards and tidies the Options menu.
 
-- `SH4Refined\` in the game folder now holds six items: your settings, the Content Manager shortcut, `custom\`, `Tools\`, `data\` and `logs\`.
-- The installer moves an older install into the new places for you. Your settings, saves and custom content are kept.
-- Both tools (SH4 Content Manager and SH4 Texture Studio) now sit in `SH4Refined\Tools\`.
-- New: `Update SH4 Refined.cmd` in `SH4Refined\Tools\` fetches and installs the latest release.
-- The game still finds files at the old places, so nothing has to be moved by hand.
+- Depth of Field: on cards whose read back fails (seen on NVIDIA under dgVoodoo2 Direct3D 11) the Wall Boss room's high walls blur with the room again.
+- Options: every page keeps its blue folders together; 120 and 180 fps are offered in Frame Rate; Effects Volume is now SFX Volume; Voice Volume repeats while you hold Left or Right.
+- Effects preview: Off / On / Live. Off is plain black, switching is instant, and leaving the page fades also with a filter on.
+- Old Film is remade: a slow, calm flicker and less dust, grain and scratches.
+- The installer shows a progress bar.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).
