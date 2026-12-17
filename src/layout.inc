@@ -34,7 +34,7 @@ typedef char OlCamRowsMatch[OL_CAM_ENABLE == CAMR_ENABLE && OL_CAM_DIST == CAMR_
                             OL_CAM_TILTSPD == CAMR_TILTSPD && OL_CAM_INVX == CAMR_INVX && OL_CAM_INVY == CAMR_INVY &&
                             OL_CAM_WALL == CAMR_WALL && OL_CAM_MARGIN == CAMR_MARGIN && OL_CAM_FIXED == CAMR_FIXED &&
                             OL_CAM_N == CAMR_N ? 1 : -1];
-typedef char OlIdsFit[LP_MAX <= 45 && OL_ROWS <= 16 && WT_ARG_N <= 255 ? 1 : -1];  // look.inc's per-page arrays hold LP_MAX; BYTE kinds / args  // v3.65 RZ365A: 24 -> 40 (LP_MAX 38; a weight row's arg is a BYTE)  // v3.73: 43 (the dynamic pages 40 .. 42)
+typedef char OlIdsFit[LP_MAX <= 50 && OL_ROWS <= 16 && WT_ARG_N <= 255 ? 1 : -1];  // look.inc's per-page arrays hold LP_MAX; BYTE kinds / args  // v3.65 RZ365A: 24 -> 40 (LP_MAX 38; a weight row's arg is a BYTE)  // v3.73: 43 (the dynamic pages 40 .. 42)
 
 // ---------------------------------------------------------------- the text block MSG_V54 + 0 .. 127 (handed out in order)
 // v3.55 OL56: + MSG_V55 + 0 .. 63 (MSG_V55 = MSG_V54 + 128: one pool of 192 ids handed out in order; the test counts each
@@ -119,12 +119,14 @@ OL_OPEN(22) OL_OPEN(23) OL_OPEN(24) OL_OPEN(25) OL_OPEN(26) OL_OPEN(27) OL_OPEN(
 OL_OPEN(30) OL_OPEN(31) OL_OPEN(32) OL_OPEN(33) OL_OPEN(34) OL_OPEN(35) OL_OPEN(36) OL_OPEN(37)
 OL_OPEN(38) OL_OPEN(39)  // v3.69: Display > Wide Screen, Gameplay > Your Content
 OL_OPEN(40) OL_OPEN(41) OL_OPEN(42)  // v3.73 P3 / P4: More Packs, Presets, More Presets
+OL_OPEN(45) OL_OPEN(46) OL_OPEN(47) OL_OPEN(48) OL_OPEN(49)  // v3.78 CH378b: + Item Spawns (47), Fine Tune (48), Enemy Spawns (49); v3.78 CH378: Randomizer > Chances, Chances > Enemy Drops, Enemy Drops > Fine Tune
 OL_OPEN(43) OL_OPEN(44)  // v3.74 MENU374B: the pack pages (no folder row uses them: a pack row / Your Cheats opens them, packrows.inc CpOpen)
 static const void *OlOpenFn(int lp)
 {
     static const void *const k365[] = { OlOpen22, OlOpen23, OlOpen24, OlOpen25, OlOpen26, OlOpen27, OlOpen28, OlOpen29,
                                                    OlOpen30, OlOpen31, OlOpen32, OlOpen33, OlOpen34, OlOpen35, OlOpen36, OlOpen37,
-                                                   OlOpen38, OlOpen39, OlOpen40, OlOpen41, OlOpen42, OlOpen43, OlOpen44 };  // v3.74: + 43, 44
+                                                   OlOpen38, OlOpen39, OlOpen40, OlOpen41, OlOpen42, OlOpen43, OlOpen44,
+                                                   OlOpen45, OlOpen46, OlOpen47, OlOpen48, OlOpen49 };  // v3.74: + 43, 44
     typedef char OlOpenFits[sizeof k365 / sizeof k365[0] == LP_MAX - 22 ? 1 : -1];  // v3.74 MENU374B: one thunk per id 22 .. LP_MAX - 1 (unsized: a short list is a compile error)  // v3.65 RZ365A  // v3.69: + 38, 39  // v3.73: + 40 .. 42
     if (lp >= 22 && lp < LP_MAX) return k365[lp - 22];  // v3.65 RZ365A
     switch (lp) {
@@ -428,6 +430,7 @@ static int OlSrcChangedAt(int page, int row)
     return OlSrcChanged(g_olSrc[page][row]);
 }
 static const DWORD g_olActIds[2] = { 0, 0 };  // v3.65 RZ365A: an action row's value table (id 0 draws nothing; not look.inc's folder table)
+#include "chances.inc"  // v3.78 CH378: the Chances pages' rows (CnRowFill, the thunks, the value texts, the graph call)
 static int OlFindSrc(int s, int *op, int *orow)  // the origin record of source s (first match over the origin pages)
 {
     const void *a, *b;
@@ -507,7 +510,14 @@ static int OlBuildPage(int lp, const DWORD *stockExit)
             }
             FillRow(r, OlOpenFn(arg), (const void *)0x51EB10, (const DWORD *)0x654C54, 1, Ol4Add(d->label),
                     d->desc ? OlFixDesc(d->desc) : (const void *)R3DescFolder);  // (a copy of Button Config's shape: value-less, "Press")
+            if (arg == LP_FINETUNE) r[6] = (DWORD)(ULONG_PTR)CnDsFine;  // v3.78 CH378: its line says how many items are set by hand
             ++g_olFolders;
+            break;
+        case OLK_CHANCE:  // v3.78 CH378: a Chances row (chances.inc)
+            if (!CnRowFill(r, d, g_olActIds)) {
+                OlMiss(lp, d, "not a Chances row");
+                continue;
+            }
             break;
         case OLK_CAM:
             if (arg <= OL_CAM_ENABLE || arg >= OL_CAM_N || g_camN[arg] <= 0) {
@@ -610,7 +620,7 @@ typedef struct {
 static OlDyTpl g_olTpl[LP_YC_PACK2 - LP_YCONTENT + 1];  // v3.74 MENU374B: 6 (+ the pack pages 43 / 44)
 typedef char OlDyTplFits[sizeof g_olTpl / sizeof g_olTpl[0] == 6 && LP_YC_MORE == LP_YCONTENT + 1 && LP_PRESETS == LP_YCONTENT + 2 &&
                          LP_PRESETS_MORE == LP_YCONTENT + 3 && LP_YC_PACK == LP_YCONTENT + 4 && LP_YC_PACK2 == LP_YCONTENT + 5 &&
-                         LP_YC_PACK2 + 1 == LP_MAX ? 1 : -1];
+                         LP_YC_PACK2 + 1 == LP_V74_END ? 1 : -1];  // v3.78 CH378: LP_V74_END (LP_MAX is 48)
 static int g_olTplOk;
 static void OlDyTplSave(void)  // the end of OlLayoutBuild (after the tree)
 {
@@ -705,6 +715,7 @@ static void OlLayoutBuild(void)
     g_olOnOffIds[0] = MSG_GP0 + GPM_V0 + GP_OHK * GP_VMAX + 0;  // v3.65 RZ365A: Off / On (One-Hit Kill's value texts)
     g_olOnOffIds[1] = MSG_GP0 + GPM_V0 + GP_OHK * GP_VMAX + 1;
     WtTexts();  // v3.65 RZ365A: the weight rows' grey reasons
+    CnTexts();  // v3.78 CH378: Enemy Drops' grey reason
     DyInit(g_olOnOffIds);  // v3.73 P3 / P4: the dynamic slots' roles and value tables (pack rows: Off / On)
     for (lp = 0; lp < LP_MAX; ++lp) {
         g_lpTable[lp] = NULL, g_lpCount[lp] = 0, g_lpTitle[lp] = 0;

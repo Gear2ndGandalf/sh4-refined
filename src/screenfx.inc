@@ -2429,6 +2429,7 @@ static void FxPanels(void)
     FxRestore(dev, &sv);
 }
 static void DofFxPreview(void);  // v3.44 DF344: dof.inc (included after this file)
+static void __cdecl GraphDrawC(void);  // v3.78 GR378: graph.inc (included after this file)
 static void __cdecl FxBackdropFilter(void)
 {
     static int s_logged;
@@ -2466,6 +2467,7 @@ static __declspec(naked) void hkFxPageFrame(void)
         pushfd
         call FxBackdropLate      // v3.72 PVF: the fading picture over the hallway (or the scene) just drawn
         call FxBackdropFilter
+        call GraphDrawC          // v3.78 GR378: the Chances pages' graph (graph.inc), after the panels
         popfd
         popad
         ret

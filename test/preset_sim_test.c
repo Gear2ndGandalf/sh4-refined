@@ -9,7 +9,7 @@
 #ifndef PS_GEN
 #define PK_FIXTURE
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
-enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT };
+enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
 #define PK_N 6
 static const PkKey kPkKeys[PK_N] = {
@@ -301,6 +301,8 @@ static void TestSave(void)
             sprintf_s(store[i], sizeof store[i], "%.*s", (int)(e - w), w);
         } else if (k->rule == PKV_WEIGHT) {
             sprintf_s(store[i], sizeof store[i], "12.5");
+        } else if (k->rule == PKV_DROPROW) {  // v3.78 DT378
+            sprintf_s(store[i], sizeof store[i], "11.45, 0.5, 0.05");
         } else if (k->rule == PKV_INT) {
             sprintf_s(store[i], sizeof store[i], "%d", (int)k->lo);
         } else {
@@ -436,6 +438,8 @@ static void TestTable(void)
             CHECK(PsValueOk(k, buf), "[%s] %s: lo passes", k->sect, k->key);
             sprintf_s(buf, sizeof buf, k->rule == PKV_INT ? "%.0f" : "%g", k->hi);
             CHECK(PsValueOk(k, buf), "[%s] %s: hi passes", k->sect, k->key);
+        } else if (k->rule == PKV_DROPROW) {  // v3.78 DT378
+            CHECK(!_stricmp(k->sect, "DropTable") && PsValueOk(k, "11.45, 0.5, 0.05") && !PsValueOk(k, "abc") && !PsValueOk(k, "1, 2"), "[%s] %s: a drop row", k->sect, k->key);
         } else {
             CHECK(k->rule == PKV_WEIGHT && PsValueOk(k, "12.5") && !PsValueOk(k, "abc"), "[%s] %s: a weight", k->sect, k->key);
         }
@@ -498,6 +502,82 @@ static void TestKeysTxt(void)
 }
 #endif
 
+// v3.78 DT378: [DropTable] rows are a key rule (PKV_DROPROW); [DropFine] is sparse: one whole-section rule (PsFile.dropSeen / fine)
+static int FineHas(const PsFile *f, const char *line)
+{
+    const char *p;
+    for (p = f->fine; *p; p += strlen(p) + 1)
+        if (!strcmp(p, line)) return 1;
+    return 0;
+}
+static void TestDropFine(void)
+{
+    static PsFile f, g;
+    static const char kBoth[] = "[Preset]\r\nDescription=x\r\n[DropTable]\r\nHummer=11.45, 0.5, 0.05\r\n[DropFine]\r\nhummer.drink = 6\r\nWalter.Sword=2.5\r\n"
+                                "Foo.Bar=1\r\nHummer.Pistol=3\r\nHummer.Drink=7\r\nHummer.Kit=abc\r\n";
+    static const char kNone[] = "[Camera]\r\nDistance=500\r\n";
+    static const char kEmpty[] = "[DropFine]\r\n; none\r\n";
+    static const char kBadRow[] = "[DropTable]\r\nHummer=1,2\r\n";
+    static const char kOldUndo[] = "[PresetUndo]\r\nPreset=x\r\n[Camera]\r\nDistance=500\r\n";
+    static char buf[PS_FILE_MAX / 4];
+    Skips sk;
+    const char *cur[PK_N];
+    int pk = 24, n, i;
+    memset(&sk, 0, sizeof sk);
+    n = PsParse(kBoth, sizeof kBoth - 1, &f, OnSkip, &sk);
+#ifdef PS_GEN  // (the fixture table has no [DropTable] key: the generated one has the 26)
+    CHECK(n == 1 && f.dropSeen && Find("DropTable", "Hummer") >= 0 && f.e[0].pk == Find("DropTable", "Hummer"), "[DropTable] Hummer is a key of the preset (n=%d)", n);
+#else
+    CHECK(f.dropSeen, "a [DropTable] / [DropFine] section is seen (n=%d)", n);
+#endif
+    CHECK(f.fineN == 2 && FineHas(&f, "Hummer.Drink=6") && FineHas(&f, "Walter.Sword=2.5") && !FineHas(&f, "Hummer.Drink=7"),
+          "[DropFine]: two cells kept (canonical names, the first of a repeat counts), %d", f.fineN);
+    CHECK(sk.n >= 4, "[DropFine]: an unknown key, a never-drop item, a repeat and a bad value are skipped (%d skipped)", sk.n);
+#ifdef PS_GEN
+    CHECK(PsKeyCheck("DropTable", "Hummer", "11.45, 0.5, 0.05", &pk) == PK_OK && PsKeyCheck("DropTable", "Hummer", "1, 2", &pk) == PK_SKIP_VALUE &&
+              PsKeyCheck("DropTable", "Hummer", "101, 0, 0", &pk) == PK_SKIP_VALUE && PsKeyCheck("DropTable", "Hummer", "60, 50, 40", &pk) == PK_OK &&
+              PsKeyCheck("DropTable", "Nobody", "1, 2, 3", &pk) == PK_SKIP_KEY,
+          "the DropTable value rule: three numbers, 0 to 100 each (a sum over 100 loads, scaled)");
+    for (i = 0, pk = 0; i < PK_N; ++i)
+        if (!_stricmp(kPkKeys[i].sect, "DropTable")) ++pk;
+    CHECK(pk == 26 && Find("DropTable", "Patient") >= 0 && Find("DropTable", "Wheelchair2") >= 0 && Find("DropTable", "Whitestool") >= 0, "the table lists the 26 [DropTable] keys (%d)", pk);
+#endif
+    PsParse(kNone, sizeof kNone - 1, &g, NULL, NULL);
+    CHECK(!g.dropSeen && g.fineN == 0, "a file with neither section leaves [DropFine] alone");
+    PsParse(kEmpty, sizeof kEmpty - 1, &g, NULL, NULL);
+    CHECK(g.dropSeen && g.fineN == 0 && !g.fine[0], "an empty [DropFine] section replaces the player's by nothing");
+    memset(&sk, 0, sizeof sk);
+    PsParse(kBadRow, sizeof kBadRow - 1, &g, OnSkip, &sk);
+#ifdef PS_GEN
+    CHECK(g.dropSeen && g.n == 0 && sk.n == 1 && sk.why[0] == PK_SKIP_VALUE, "a bad [DropTable] row is skipped (its default stays) but the file still replaces [DropFine]");
+#else
+    CHECK(g.dropSeen && g.n == 0, "a [DropTable] section with no known key still replaces [DropFine]");
+#endif
+    // the undo record: the player's cells come back
+    for (i = 0; i < PK_N; ++i) cur[i] = NULL;
+    cur[0] = "11";
+    n = PsUndoTextF(&f, cur, "x", "Andrew.Kit=1.5\0Cynthia.Drink=4\0", buf, sizeof buf);
+    CHECK(n > 0 && strstr(buf, "[PresetUndoFine]") != NULL, "the undo record of a file with [DropTable] / [DropFine] holds a [PresetUndoFine] section");
+    PsUndoParse(buf, (size_t)n, &g, NULL, &i, NULL, 0);
+    CHECK(g.dropSeen && g.fineN == 2 && FineHas(&g, "Andrew.Kit=1.5") && FineHas(&g, "Cynthia.Drink=4"), "undo parse: the two old cells come back (%d)", g.fineN);
+    n = PsUndoTextF(&f, cur, "x", NULL, buf, sizeof buf);
+    PsUndoParse(buf, (size_t)n, &g, NULL, &i, NULL, 0);
+    CHECK(n > 0 && g.dropSeen && g.fineN == 0, "the player had no [DropFine]: undo puts back an empty one (removes it)");
+    PsParse(kNone, sizeof kNone - 1, &g, NULL, NULL);
+    n = PsUndoTextF(&g, cur, "x", "Andrew.Kit=1.5\0", buf, sizeof buf);
+    CHECK(n > 0 && !strstr(buf, "PresetUndoFine"), "a file with neither section writes no [PresetUndoFine]: undo leaves [DropFine] alone");
+    PsUndoParse(buf, (size_t)n, &g, NULL, &i, NULL, 0);
+    CHECK(!g.dropSeen, "... and its parse says so");
+    PsUndoParse(kOldUndo, sizeof kOldUndo - 1, &g, NULL, &i, NULL, 0);
+    CHECK(!g.dropSeen && g.fineN == 0, "an undo file of an older build has no fine part");
+    {
+        static const char kSect[] = "hummer.drink=6\0Hummer.Pistol=1\0X.Y=2\0Walter.Kit = 0.5\0\0";
+        char out[200];
+        n = PsFineFilter(kSect, sizeof kSect - 1, out, sizeof out);
+        CHECK(n == 2 && !strcmp(out, "Hummer.Drink=6") && !strcmp(out + 15, "Walter.Kit=0.5") && !out[15 + 15], "PsFineFilter keeps the valid cells in canonical form (%d)", n);
+    }
+}
+
 int main(void)
 {
     TestStem();
@@ -508,6 +588,7 @@ int main(void)
     TestFreeN();
     TestLine();
     TestTable();
+    TestDropFine();  // v3.78 DT378
 #ifdef PS_GEN
     TestKeysTxt();  // v3.74 PACKS374 (A3)
 #endif

@@ -1,0 +1,585 @@
+// v3.78 GR378: native test of src/graph_sim.h (the five graph styles as geometry; staging\v378\BRIEF_S2A_GRAPH.md).
+// 1. Every style x n (0, 1, 3, 21, 34, 64) x rest (none / 12) x sel (none, first, middle, last, n, -5, 9999) x scale 1..3:
+//    every vertex and label inside the rectangle, clockwise triangles, counts within the caps, only the panel is translucent.
+// 2. Areas: Strip's segment widths and Pie's angles sum to the whole and are proportional to the values (1 px / 0.5 deg);
+//    Bars' heights are proportional (a non-zero bar is at least 2 px tall); Tiles: a tiny value differs from zero, brighter
+//    = more, the matrix counts, the picked row / cell frames.
+// 3. Caps: tiny caps (overflow flagged, nothing written past them: canaries), the worst case (26 x 34 tiles, a 64-slice
+//    pie) fits GR_MAX_TRI / GR_MAX_LABEL, absurd input (NaN, inf, negative, 1e300, n = 1000, rows = 100, a NaN / negative /
+//    tiny rectangle) gives a valid graph.
+// 4. The format helpers: GrFormatPct, GrFormatOdds.
+// Build and run: test\build_graph_test.cmd (cl /O2 x86, as build.cmd).
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include "../src/graph_sim.h"
+
+static int g_fail, g_checks;
+#define CHECK(c) do { ++g_checks; if (!(c)) { ++g_fail; if (g_fail <= 40) printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
+
+static GrTri g_tri[GR_MAX_TRI + 8];
+static GrLabel g_lab[GR_MAX_LABEL + 8];
+static GrOut g_o;
+static GrIn g_in;
+
+static const char *kNames[GR_MAX_IN] = {
+    "Nutrition Drink", "Ampoule", "Portable Medical Kit", "Pistol Bullets", "Revolver Bullets", "Silver Bullets", "Holy Candle",
+    "Saint Medallion", "Sword of Obedience", "Steel Pipe", "Paper-Cutting Knife", "Aluminium Bat", "Wine Bottle", "Spade",
+    "Rusty Axe", "Pickaxe of Despair", "Chainsaw", "Driver", "3-Wood", "3-Iron", "4-Iron", "5-Iron", "6-Iron", "7-Iron", "8-Iron",
+    "9-Iron", "Pitching Wedge", "Sand Wedge", "Putter", "Pistol", "Richard's Revolver", "Stun Gun", "Bug Spray", "Torch",
+    "A very long name that cannot possibly fit in any rectangle of the graph", "x", "", "Y", "Z", "n40", "n41", "n42", "n43", "n44",
+    "n45", "n46", "n47", "n48", "n49", "n50", "n51", "n52", "n53", "n54", "n55", "n56", "n57", "n58", "n59", "n60", "n61", "n62", "n63"
+};
+
+static void Fill(GrIn *in, int style, int n, double rest, int sel, int u, float x, float y, float w, float h)
+{
+    int i;
+    memset(in, 0, sizeof *in);
+    in->style = style, in->n = n, in->sel = sel, in->rest = rest, in->scale = u;
+    in->x = x, in->y = y, in->w = w, in->h = h;
+    in->title = "Hummer: any item 12 %";
+    in->groupName[0] = "Common", in->groupName[1] = "Uncommon", in->groupName[2] = "Rare", in->groupName[3] = "Weapons";
+    for (i = 0; i < n && i < GR_MAX_IN; ++i) {
+        in->e[i].v = i % 7 == 6 ? 0.0 : 0.0125 * (double)(1 + (i * 37) % 97);   // a spread from 0.0125 up, some zeros
+        in->e[i].group = i % 4;
+        in->e[i].flags = (i % 5 == 4 ? GR_DIM : 0u) | (i % 6 == 3 ? GR_HAND : 0u);
+        in->e[i].name = kNames[i];
+    }
+    in->selRow = in->selCol = -1;
+}
+static void Run(const GrIn *in)
+{
+    g_o.tri = g_tri, g_o.triCap = GR_MAX_TRI, g_o.lab = g_lab, g_o.labCap = GR_MAX_LABEL;
+    GrBuild(in, &g_o);
+}
+static float Cross(const GrTri *t) { return (t->x[1] - t->x[0]) * (t->y[2] - t->y[0]) - (t->y[1] - t->y[0]) * (t->x[2] - t->x[0]); }
+static double Area(const GrTri *t) { return 0.5 * fabs((double)Cross(t)); }
+
+// the generic invariants of the last Run
+static void Invariants(const GrIn *in)
+{
+    const float e = 0.01f;
+    int i, k;
+    const float rx0 = in->x, ry0 = in->y, rx1 = in->x + in->w, ry1 = in->y + in->h;
+    CHECK(g_o.nTri >= 0 && g_o.nTri <= GR_MAX_TRI);
+    CHECK(g_o.nLab >= 0 && g_o.nLab <= GR_MAX_LABEL);
+    CHECK(!g_o.overflow);
+    for (i = 0; i < g_o.nTri; ++i) {
+        const GrTri *t = &g_tri[i];
+        for (k = 0; k < 3; ++k) {
+            CHECK(t->x[k] >= rx0 - e && t->x[k] <= rx1 + e && t->y[k] >= ry0 - e && t->y[k] <= ry1 + e);
+            CHECK(t->x[k] == t->x[k] && t->y[k] == t->y[k]);
+        }
+        CHECK(Cross(t) >= -0.01f);                                   // clockwise (y down)
+        CHECK(i < 2 ? 1 : (t->c >> 24) == 0xFFu);                    // only the panel is translucent
+        CHECK(i >= 2 || (t->c >> 24) != 0xFFu);
+    }
+    for (i = 0; i < g_o.nLab; ++i) {
+        const GrLabel *l = &g_lab[i];
+        const float w = (float)((int)strlen(l->text) * PERF_ADV * l->scale - l->scale), h = (float)(7 * l->scale);
+        CHECK(strlen(l->text) >= 1 && strlen(l->text) <= GR_LABEL_CHARS);
+        CHECK(l->scale >= 1 && l->scale <= 3);
+        CHECK(l->x >= rx0 - e && l->x + w <= rx1 + e && l->y >= ry0 - e && l->y + h <= ry1 + e);
+        CHECK((l->c >> 24) == 0xFFu);
+    }
+}
+
+static double Sane(double v) { return !(v > 0.0) ? 0.0 : v; }
+
+static void SweepStyles(void)
+{
+    static const int ns[] = { 0, 1, 3, 21, 34, 64 };
+    static const double rests[] = { 0.0, 12.0 };
+    static const float rects[][4] = { { 0, 0, 300, 240 }, { 17, 9, 170, 250 }, { 100, 50, 560, 230 }, { 5, 5, 90, 70 }, { 36, 246, 440, 176 },
+                                        { 36, 256, 440, 160 }, { 36, 244, 440, 172 }, { 36, 212, 440, 204 } /* v3.78 CH378b: the Chances pages' real rectangles (Enemy Drops 160, 172, Fine Tune and the two spawn pages 204) */ };
+    int s, ni, ri, ci, ui, si;
+    for (s = 0; s < GR_STYLES; ++s)
+        for (ni = 0; ni < 6; ++ni)
+            for (ri = 0; ri < 2; ++ri)
+                for (ci = 0; ci < 5; ++ci)
+                    for (ui = 1; ui <= 3; ++ui) {
+                        const int n = ns[ni];
+                        const int sels[7] = { -1, 0, n / 2, n - 1, n, -5, 9999 };
+                        for (si = 0; si < 7; ++si) {
+                            Fill(&g_in, s, n, rests[ri], sels[si], ui, rects[ci][0], rects[ci][1], rects[ci][2], rects[ci][3]);
+                            Run(&g_in);
+                            Invariants(&g_in);
+                            if (n == 0) {
+                                CHECK(g_o.empty);
+                                if (rects[ci][2] > 100) {
+                                    int found = 0, q;
+                                    for (q = 0; q < g_o.nLab; ++q) found |= !strncmp(g_lab[q].text, "NOT", 3);
+                                    CHECK(found);
+                                }
+                            }
+                        }
+                    }
+}
+
+// Strip: widths sum to the plot width and follow the values; area of the tagged triangles / height = the width
+static void StripAreas(void)
+{
+    static const int ns[] = { 1, 3, 21, 34, 64 };
+    int ni, ri, i;
+    for (ni = 0; ni < 5; ++ni)
+        for (ri = 0; ri < 2; ++ri) {
+            const int n = ns[ni];
+            double sum = 0.0, rest = ri ? 88.0 : 0.0, wsum = 0.0, tot;
+            double area[GR_MAX_IN + 1];
+            int k;
+            Fill(&g_in, GR_STRIP, n, rest, n / 2, 1, 0, 0, 300, 240);
+            Run(&g_in);
+            Invariants(&g_in);
+            for (i = 0; i < n; ++i) sum += Sane(g_in.e[i].v);
+            tot = sum + rest;
+            memset(area, 0, sizeof area);
+            for (k = 0; k < g_o.nTri; ++k)
+                if (g_tri[k].ent >= 0 && g_tri[k].ent <= n) area[g_tri[k].ent] += Area(&g_tri[k]);
+            for (i = 0; i <= n; ++i) {
+                const double v = i < n ? Sane(g_in.e[i].v) : rest;
+                const double want = v / tot * (g_o.px1 - g_o.px0), h = g_o.ent[i].y1 - g_o.ent[i].y0;
+                const double got = h > 0.0 ? area[i] / h : 0.0;
+                CHECK(fabs(got - want) <= 1.0);
+                CHECK(fabs((double)(g_o.ent[i].x1 - g_o.ent[i].x0) - want) <= 1.0);
+                wsum += got;
+            }
+            CHECK(fabs(wsum - (double)(g_o.px1 - g_o.px0)) <= 1.0);
+            CHECK(fabs(g_o.total - tot) < 1e-9);
+        }
+}
+
+// Pie: the fan's angle per entry (from its own apex) follows the value / total * 360; all sum to 360
+static void PieAngles(void)
+{
+    static const int ns[] = { 1, 3, 21, 34, 64 };
+    int ni, ri, i, k;
+    for (ni = 0; ni < 5; ++ni)
+        for (ri = 0; ri < 2; ++ri)
+            for (k = 0; k < 3; ++k) {
+                const int n = ns[ni];
+                double sum = 0.0, rest = ri ? 88.0 : 0.0, tot, deg[GR_MAX_IN + 1], dsum = 0.0, ev;
+                Fill(&g_in, GR_PIE, n, rest, k == 0 ? -1 : k == 1 ? 0 : n - 1, 1, 0, 0, 300, 240);
+                Run(&g_in);
+                Invariants(&g_in);
+                for (i = 0; i < n; ++i) sum += Sane(g_in.e[i].v);
+                tot = sum + rest;
+                memset(deg, 0, sizeof deg);
+                for (i = 0; i < g_o.nTri; ++i) {
+                    const GrTri *t = &g_tri[i];
+                    double a1, a2;
+                    if (t->ent < 0 || t->ent > n) continue;
+                    a1 = atan2((double)(t->x[1] - t->x[0]), -(double)(t->y[1] - t->y[0]));
+                    a2 = atan2((double)(t->x[2] - t->x[0]), -(double)(t->y[2] - t->y[0]));
+                    a2 -= a1;
+                    if (a2 < -3.2) a2 += 6.2831853;
+                    if (a2 > 3.2) a2 -= 6.2831853;
+                    deg[t->ent] += a2 * 57.29578;
+                }
+                for (i = 0; i <= n; ++i) {
+                    const double v = i < n ? Sane(g_in.e[i].v) : rest;
+                    CHECK(fabs(deg[i] - v / tot * 360.0) <= 0.5);
+                    CHECK(fabs((double)(g_o.ent[i].a1 - g_o.ent[i].a0) * 57.29578 - v / tot * 360.0) <= 0.5);
+                    dsum += deg[i];
+                }
+                CHECK(fabs(dsum - 360.0) <= 0.5);
+                // starts at 12 o'clock, clockwise: the first drawn entry's first angle is 0
+                ev = g_o.ent[0].a0;
+                CHECK(fabs(ev) < 1e-6);
+                CHECK(g_o.nTri <= 96 + 70 + 2);   // a smooth arc: about 96 steps + one per slice at most
+            }
+}
+
+// Bars: heights proportional to value / largest; a non-zero bar at least 2 tall; the hand-set dot and the marker exist
+static void BarHeights(void)
+{
+    static const int ns[] = { 1, 3, 21, 34, 64 };
+    int ni, i;
+    for (ni = 0; ni < 5; ++ni) {
+        const int n = ns[ni];
+        double mx = 0.0;
+        Fill(&g_in, GR_BARS, n, 0.0, n / 2, 1, 0, 0, 300, 240);
+        Run(&g_in);
+        Invariants(&g_in);
+        for (i = 0; i < n; ++i)
+            if (Sane(g_in.e[i].v) > mx) mx = Sane(g_in.e[i].v);
+        CHECK(g_o.barH > 10.0f);
+        for (i = 0; i < n; ++i) {
+            const double v = Sane(g_in.e[i].v), want = v / mx * g_o.barH, got = g_o.ent[i].y1 - g_o.ent[i].y0;
+            if (v == 0.0) CHECK(got == 0.0);
+            else if (want >= 2.0) CHECK(fabs(got - want) <= 0.5);
+            else CHECK(fabs(got - 2.0) < 1e-3);
+        }
+        // the tallest reaches barH
+        {
+            double top = 0.0;
+            for (i = 0; i < n; ++i) if (g_o.ent[i].y1 - g_o.ent[i].y0 > top) top = g_o.ent[i].y1 - g_o.ent[i].y0;
+            CHECK(fabs(top - g_o.barH) < 0.01);
+        }
+    }
+    // dim = a third, the picked brighter than its twin, equal bars: same colour unless picked / dim
+    {
+        GrIn in;
+        int k, dimC = 0, normC = 0, pickC = 0;
+        Fill(&in, GR_BARS, 3, 0.0, 1, 1, 0, 0, 300, 240);
+        in.e[0].v = in.e[1].v = in.e[2].v = 5.0;
+        in.e[0].group = in.e[1].group = in.e[2].group = 0;
+        in.e[0].flags = 0, in.e[1].flags = 0, in.e[2].flags = GR_DIM | GR_HAND;
+        Run(&in);
+        for (k = 0; k < g_o.nTri; ++k) {
+            if (g_tri[k].ent == 0) normC = (int)(g_tri[k].c >> 16 & 255u);
+            if (g_tri[k].ent == 1) pickC = (int)(g_tri[k].c >> 16 & 255u);
+            if (g_tri[k].ent == 2) dimC = (int)(g_tri[k].c >> 16 & 255u);
+        }
+        CHECK(pickC > normC && normC > dimC && dimC > 0);
+        CHECK(abs(dimC * 3 - normC) <= 3);
+    }
+}
+
+// Tiles
+static void Tiles(void)
+{
+    GrIn in;
+    int i, k, cnt;
+    // list mode: n tiles, the tiny value differs from zero, brighter = more
+    Fill(&in, GR_TILES, 34, 0.0, 5, 1, 0, 0, 300, 240);
+    for (i = 0; i < 34; ++i) in.e[i].v = i == 0 ? 0.0 : i == 1 ? 0.0125 : i == 2 ? 0.1 : i == 3 ? 1.0 : 3.8, in.e[i].group = 0, in.e[i].flags = 0;
+    in.sel = -1;
+    Run(&in);
+    Invariants(&in);
+    {
+        unsigned c[5];
+        int got = 0;
+        for (k = 0; k < g_o.nTri; ++k)
+            if (g_tri[k].ent >= 0 && g_tri[k].ent < 5 && !(got & 1 << g_tri[k].ent)) c[g_tri[k].ent] = g_tri[k].c, got |= 1 << g_tri[k].ent;
+        CHECK(got == 31);
+        CHECK((c[1] & 0xFFFFFF) != (c[0] & 0xFFFFFF));
+        CHECK((c[1] >> 16 & 255) > (c[0] >> 16 & 255) && (c[2] >> 16 & 255) > (c[1] >> 16 & 255));
+        CHECK((c[3] >> 16 & 255) > (c[2] >> 16 & 255) && (c[4] >> 16 & 255) > (c[3] >> 16 & 255));
+    }
+    for (cnt = 0, k = 0; k < g_o.nTri; ++k) cnt += g_tri[k].ent >= 0;
+    CHECK(cnt == 34 * 2);
+    CHECK(g_o.cols * g_o.rowsShown >= 34 && g_o.cols * g_o.rowsShown < 34 + g_o.cols);
+    // a picked tile gets a frame (decoration quads) and a brighter fill
+    {
+        const int base = g_o.nTri;
+        in.sel = 3;
+        Run(&in);
+        CHECK(g_o.nTri == base + 8);   // 4 frame quads
+    }
+    // matrix 21 x 34
+    memset(&in, 0, sizeof in);
+    Fill(&in, GR_TILES, 34, 0.0, -1, 1, 0, 0, 560, 230);
+    in.rows = 21, in.cols = 34, in.selRow = 3, in.selCol = 7;
+    for (i = 0; i < 21; ++i) {
+        static char names[21][16];
+        sprintf_s(names[i], sizeof names[i], "Enemy %d", i);
+        in.rowName[i] = names[i];
+        for (k = 0; k < 34; ++k) in.m[i][k] = i == 9 ? 0.0 : k < 3 ? 3.8 : k < 9 ? 0.3 : k < 12 ? 0.0125 : 0.0;
+    }
+    Run(&in);
+    Invariants(&in);
+    CHECK(g_o.cols == 34 && g_o.rowsShown == 21);
+    CHECK(g_o.nTri == 2 + 21 * 34 * 2 + 8 + 8);   // panel + cells + the row frame + the cell frame
+    CHECK(g_o.nLab >= 21 && g_o.nLab <= GR_MAX_LABEL);
+    {   // the picked cell's line keeps its numbers whatever the names (the NAMES are cut)
+        int q, ok = 0;
+        for (q = 0; q < g_o.nLab; ++q)
+            if (strstr(g_lab[q].text, " / ") && strstr(g_lab[q].text, " %  1 in ")) ok = 1;
+        CHECK(ok);
+    }
+    // the wide panel 440 x 176 (scale 1): all 21 rows named, the cell line keeps its numbers, the caps hold
+    Fill(&in, GR_TILES, 34, 0.0, -1, 1, 36, 246, 440, 176);
+    in.rows = 21, in.cols = 34, in.selRow = 5, in.selCol = 2;
+    for (i = 0; i < 21; ++i) {
+        static const char *nm[21] = { "Hummer", "Sniffer Dog", "Tough Sniffer Dog", "Twin Victim", "Tough Twin Victim", "Gum Head", "Thief Gum Head",
+                                      "Tremer", "Wheelchair", "Whitestool", "Victim 01", "Victim 04", "Victim 10", "Victim 12", "Victim 13",
+                                      "Victim 14", "Cynthia", "Jasper", "Andrew", "Richard", "Walter" };
+        in.rowName[i] = nm[i];
+        for (k = 0; k < 34; ++k) in.m[i][k] = k < 3 ? 3.8 : 0.0125;
+    }
+    Run(&in);
+    Invariants(&in);
+    {
+        int q, names = 0, ok = 0;
+        for (q = 0; q < g_o.nLab; ++q) {
+            if (strstr(g_lab[q].text, " %  1 in ")) ok = 1;
+            else if (g_lab[q].x < in.x + 8.0f && g_lab[q].y > g_o.py0 - 1.0f && g_lab[q].y < g_o.py1) ++names;
+        }
+        CHECK(names == 21 && ok);
+        CHECK(g_o.cols == 34 && g_o.rowsShown == 21);
+    }
+    // the worst case
+    memset(&in, 0, sizeof in);
+    Fill(&in, GR_TILES, 34, 12.0, -1, 3, 0, 0, 900, 700);
+    in.rows = 26, in.cols = 34, in.selRow = 25, in.selCol = 33;
+    for (i = 0; i < 26; ++i) {
+        in.rowName[i] = "Some long enemy name that is cut";
+        for (k = 0; k < 34; ++k) in.m[i][k] = 0.01 * (double)(1 + i * k);
+    }
+    Run(&in);
+    Invariants(&in);
+    CHECK(g_o.nTri <= GR_MAX_TRI && g_o.nTri >= 884 * 2);
+    // a 64-slice pie
+    Fill(&in, GR_PIE, 64, 12.0, 20, 1, 0, 0, 300, 240);
+    Run(&in);
+    Invariants(&in);
+    CHECK(g_o.nTri <= GR_MAX_TRI);
+}
+
+// caps and absurd input
+static void Caps(void)
+{
+    static GrTri tri[40];
+    static GrLabel lab[10];
+    static const int canary = 0x5A5A5A5A;
+    GrOut o;
+    GrIn in;
+    int s, i;
+    for (s = 0; s < GR_STYLES; ++s) {
+        int caps[4][2] = { { 0, 0 }, { 1, 1 }, { 10, 2 }, { 36, 9 } };
+        int c;
+        for (c = 0; c < 4; ++c) {
+            memset(tri, 0x5A, sizeof tri), memset(lab, 0x5A, sizeof lab);
+            Fill(&in, s, 34, 12.0, 4, 2, 0, 0, 300, 240);
+            memset(&o, 0, sizeof o);
+            o.tri = tri, o.triCap = caps[c][0], o.lab = lab, o.labCap = caps[c][1];
+            GrBuild(&in, &o);
+            CHECK(o.nTri <= caps[c][0] && o.nLab <= caps[c][1]);
+            if (c < 3) CHECK(o.overflow);
+            for (i = caps[c][0]; i < 40; ++i) CHECK(memcmp(&((int *)tri)[i * (int)sizeof(GrTri) / 4], &canary, 4) == 0);
+            for (i = caps[c][1]; i < 10; ++i) CHECK(memcmp(&((int *)lab)[i * (int)sizeof(GrLabel) / 4], &canary, 4) == 0);
+        }
+    }
+    // NaN / inf / negative / huge
+    for (s = 0; s < GR_STYLES; ++s) {
+        Fill(&in, s, 40, 1e300, 3, 1, 0, 0, 300, 240);
+        in.n = 1000;
+        for (i = 0; i < 64; ++i) in.e[i].v = i % 5 == 0 ? NAN : i % 5 == 1 ? -3.0 : i % 5 == 2 ? INFINITY : i % 5 == 3 ? 1e300 : 2.0, in.e[i].group = i - 20;
+        in.rest = NAN;
+        Run(&in);
+        Invariants(&in);
+        in.rest = INFINITY;
+        Run(&in);
+        Invariants(&in);
+        Fill(&in, s, 5, -4.0, 2, 1, 0, 0, 300, 240);
+        for (i = 0; i < 5; ++i) in.e[i].v = i == 0 ? NAN : -1.0;
+        Run(&in);
+        Invariants(&in);
+        CHECK(g_o.empty);
+        Fill(&in, s, 5, 0.0, 2, 1, 0, 0, 300, 240);
+        for (i = 0; i < 5; ++i) in.e[i].v = 0.0;
+        Run(&in);
+        Invariants(&in);
+        CHECK(g_o.empty);
+        in.rest = 100.0;   // v3.78 GR378-R1: every value 0 with a rest: still no geometry path, the rest as one text line
+        Run(&in);
+        Invariants(&in);
+        CHECK(g_o.empty);
+        in.restName = NULL;
+        Run(&in);
+        Invariants(&in);
+        CHECK(g_o.empty);
+        in.rest = 0.0;
+        in.n = -3;
+        Run(&in);
+        Invariants(&in);
+        in.n = 5, in.scale = 99;
+        Run(&in);
+        Invariants(&in);
+        in.scale = -2;
+        Run(&in);
+        Invariants(&in);
+        in.style = 77;
+        Run(&in);
+        Invariants(&in);
+        // matrix, absurd
+        Fill(&in, GR_TILES, 34, 0.0, -1, 2, 0, 0, 300, 240);
+        in.rows = 100, in.cols = 100, in.selRow = 99, in.selCol = 99;
+        for (i = 0; i < 26; ++i) {
+            int k;
+            for (k = 0; k < 34; ++k) in.m[i][k] = k % 3 == 0 ? NAN : -1.0 * k;
+        }
+        Run(&in);
+        Invariants(&in);
+        CHECK(g_o.empty);
+        // rectangles: NaN, negative, zero, tiny, huge
+        {
+            static const float bad[][4] = { { 0, 0, NAN, 10 }, { NAN, 0, 100, 100 }, { 0, 0, -50, 40 }, { 0, 0, 0, 0 }, { 0, 0, 5, 5 },
+                                            { 0, 0, 29, 25 }, { -100, -100, 40, 40 }, { 0, 0, 1e30f, 1e30f }, { 1e30f, 0, 100, 100 } };
+            int b;
+            for (b = 0; b < 9; ++b) {
+                Fill(&in, s, 21, 12.0, 2, 3, bad[b][0], bad[b][1], bad[b][2], bad[b][3]);
+                g_o.tri = g_tri, g_o.triCap = GR_MAX_TRI, g_o.lab = g_lab, g_o.labCap = GR_MAX_LABEL;
+                GrBuild(&in, &g_o);
+                CHECK(g_o.nTri >= 0 && g_o.nTri <= GR_MAX_TRI && g_o.nLab >= 0 && g_o.nLab <= GR_MAX_LABEL);
+                for (i = 0; i < g_o.nTri; ++i) CHECK(g_tri[i].x[0] == g_tri[i].x[0] && g_tri[i].y[2] == g_tri[i].y[2]);
+                if (b < 4) CHECK(g_o.nTri == 0);
+            }
+        }
+    }
+    // a NULL input / arrays: nothing happens
+    memset(&o, 0, sizeof o);
+    GrBuild(NULL, &o);
+    CHECK(o.nTri == 0);
+    Fill(&in, GR_BARS, 3, 0.0, 1, 1, 0, 0, 300, 240);
+    GrBuild(&in, &o);
+    CHECK(o.nTri == 0 && o.nLab == 0);
+}
+
+// names: cut with "..", NULL / empty / lower case, the picked line, texts
+static void Labels(void)
+{
+    GrIn in;
+    int i, found;
+    char b[GR_LABEL_CHARS + 1];
+    CHECK(GrFit(b, "Paper-Cutting Knife", 12) == 12 && !strcmp(b, "Paper-Cutt.."));
+    CHECK(GrFit(b, "Torch", 12) == 5 && !strcmp(b, "Torch"));
+    CHECK(GrFit(b, "Sword of Obedience", 8) == 7 && !strcmp(b, "Sword.."));   // the space before ".." goes
+    CHECK(GrFit(b, "ABCDEFGH", 3) == 3 && !strcmp(b, "ABC"));
+    CHECK(GrFit(b, NULL, 5) == 0 && b[0] == 0);
+    CHECK(GrFit(b, "AB", 0) == 0);
+    CHECK(GrCharsFor(1, 11.0f) == 2 && GrCharsFor(1, 4.0f) == 0 && GrCharsFor(2, 34.0f) == 3);
+    Fill(&in, GR_BARS, 34, 0.0, 12, 1, 0, 0, 300, 240);
+    Run(&in);
+    found = 0;
+    for (i = 0; i < g_o.nLab; ++i) found |= strstr(g_lab[i].text, "Wine Bottle") != NULL && strstr(g_lab[i].text, "1 in ") != NULL;
+    CHECK(found);
+    Fill(&in, GR_BARS, 34, 0.0, 34 - 1, 1, 0, 0, 120, 100);   // a name wider than the box
+    in.e[33].name = "Pickaxe of Despair with a very long name";
+    Run(&in);
+    Invariants(&in);
+    found = 0;
+    for (i = 0; i < g_o.nLab; ++i) found |= strstr(g_lab[i].text, "..") != NULL;
+    CHECK(found);
+    Fill(&in, GR_ODDS, 34, 12.0, 20, 1, 0, 0, 300, 240);
+    Run(&in);
+    Invariants(&in);
+    {
+        int lines = 0, bright = 0;
+        for (i = 0; i < g_o.nLab; ++i) {
+            if (strstr(g_lab[i].text, " %")) ++lines;
+            if (g_lab[i].c == GR_PICK && strstr(g_lab[i].text, kNames[20])) ++bright;
+        }
+        CHECK(lines >= GR_ODDS_LINES + 1);   // the 8 entries + the rest line + the picked line at the bottom
+        CHECK(bright >= 1);
+    }
+}
+
+static void Formats(void)
+{
+    char b[48];
+    struct { double v; const char *s; } p[] = {
+        { 11.45, "11.45 %" }, { 0.5, "0.5 %" }, { 0.013, "0.013 %" }, { 0.0125, "0.013 %" }, { 12.0, "12 %" }, { 100.0, "100 %" },
+        { 3.8167, "3.82 %" }, { 0.05, "0.05 %" }, { 0.3333, "0.33 %" }, { 0.0005, "0.0005 %" }, { 0.0, "0 %" }, { -1.0, "0 %" },
+        { NAN, "0 %" }, { 1e-9, "0 %" }, { 88.0, "88 %" }, { 2.5, "2.5 %" }, { 0.1, "0.1 %" }, { 0.001, "0.001 %" }, { 99.999, "100 %" }
+    };
+    struct { double v; const char *s; } q[] = {
+        { 12.0, "1 in 8" }, { 3.8167, "1 in 26" }, { 100.0, "1 in 1" }, { 0.0125, "1 in 8000" }, { 0.0, "never" }, { -2.0, "never" },
+        { NAN, "never" }, { 50.0, "1 in 2" }, { 1e-9, "never" }, { 0.5, "1 in 200" }, { 150.0, "1 in 1" }, { 0.00000101, "1 in 99009901" }
+    };
+    int i;
+    for (i = 0; i < (int)(sizeof p / sizeof p[0]); ++i) {
+        GrFormatPct(p[i].v, b, sizeof b);
+        if (strcmp(b, p[i].s)) printf("pct %g: got '%s' want '%s'\n", p[i].v, b, p[i].s);
+        CHECK(!strcmp(b, p[i].s));
+    }
+    for (i = 0; i < (int)(sizeof q / sizeof q[0]); ++i) {
+        GrFormatOdds(q[i].v, b, sizeof b);
+        if (strcmp(b, q[i].s)) printf("odds %g: got '%s' want '%s'\n", q[i].v, b, q[i].s);
+        CHECK(!strcmp(b, q[i].s));
+    }
+    GrFormatPct(11.45, b, 4);   // a small buffer: cut, never a write past it
+    CHECK(strlen(b) <= 3);
+    GrFormatOdds(12.0, b, 3);
+    CHECK(strlen(b) <= 2);
+    GrFormatPct(1.0, b, 0);
+    GrFormatOdds(1.0, b, 0);
+}
+
+// v3.78 GR378 (S2b): GrToPixels (canvas units -> back buffer pixels, text rectangles snapped to whole pixels)
+static GrVtx g_vtx[GR_MAX_VTX + 8];
+static void Pixels(void)
+{
+    static const GrMap maps[5] = { { 0.0f, 0.0f, 2.41f, 2.41f }, { 240.0f, 0.0f, 2.8125f, 2.4107f }, { 0.0f, 0.0f, 1.25f, 1.0714f },
+                                   { 160.0f, 0.0f, 1.0f, 1.0f }, { 1000.0f, 5.0f, 5.0f, 4.82f } };
+    static const float rc[3][4] = { { 36, 246, 440, 176 }, { 0, 0, 300, 240 }, { 20, 100, 170, 250 } };
+    static const GrMap bad[6] = { { 0, 0, 0, 1 }, { 0, 0, 1, -1 }, { 0, 0, (float)NAN, 1 }, { (float)NAN, 0, 1, 1 }, { 0, 0, 1e9f, 1 }, { 1e9f, 0, 1, 1 } };
+    int st, r, k, i, mi, cap;
+    GrVtx canary;
+    memset(&canary, 0xA5, sizeof canary);
+    CHECK(PerfGlyphOf('\'') != NULL);
+    CHECK(PerfGlyphOf('A') != NULL);
+    for (st = 0; st < GR_STYLES; ++st)
+        for (r = 0; r < 3; ++r)
+            for (mi = 0; mi < 5; ++mi) {
+                int n, nt;
+                Fill(&g_in, st, st == 3 ? 12 : 34, st == 1 ? 12.0 : 0.0, 30, 1, rc[r][0], rc[r][1], rc[r][2], rc[r][3]);
+                Run(&g_in);
+                memset(g_vtx, 0xA5, sizeof g_vtx);
+                n = GrToPixels(&g_o, &maps[mi], g_vtx, GR_MAX_VTX, NULL);
+                nt = g_o.nTri * 3;
+                CHECK(n >= nt && n <= GR_MAX_VTX && n % 3 == 0);
+                CHECK(memcmp(&g_vtx[GR_MAX_VTX], &canary, sizeof canary) == 0);   // nothing past the cap
+                for (i = 0; i < n; ++i) {
+                    const float x = g_vtx[i].x + 0.5f, y = g_vtx[i].y + 0.5f;
+                    CHECK(x == x && y == y && g_vtx[i].rhw == 1.0f && g_vtx[i].z == 0.0f);
+                    CHECK(x >= maps[mi].ox + rc[r][0] * maps[mi].sx - 1.0f && x <= maps[mi].ox + (rc[r][0] + rc[r][2]) * maps[mi].sx + 3.0f);
+                    CHECK(y >= maps[mi].oy + rc[r][1] * maps[mi].sy - 1.0f && y <= maps[mi].oy + (rc[r][1] + rc[r][3]) * maps[mi].sy + 3.0f);
+                    if (i >= nt) CHECK(x == floorf(x) && y == floorf(y));          // text rectangles: whole-pixel edges
+                }
+                for (i = nt; i + 6 <= n; i += 6) {                                 // each rectangle: two triangles, >= 1 px, clockwise
+                    CHECK(g_vtx[i + 1].x - g_vtx[i].x >= 1.0f && g_vtx[i + 2].y - g_vtx[i + 1].y >= 1.0f);
+                    CHECK(g_vtx[i].c == g_vtx[i + 5].c && (g_vtx[i].c >> 24) == 0xFFu);
+                }
+            }
+    // a cap: never a write past it, a whole number of triangles, the loss counted
+    Fill(&g_in, GR_BARS, 34, 0.0, 3, 1, 36, 246, 440, 176);
+    Run(&g_in);
+    for (cap = 0; cap <= 40; ++cap) {
+        int lost = 0, n;
+        memset(g_vtx, 0xA5, sizeof g_vtx);
+        n = GrToPixels(&g_o, &maps[0], g_vtx, cap, &lost);
+        CHECK(n >= 0 && n <= cap && n % 3 == 0);
+        CHECK(cap < 6 ? n == 0 : 1);
+        CHECK(memcmp(&g_vtx[cap], &canary, sizeof canary) == 0);
+        CHECK(cap < 6 || lost > 0);
+    }
+    for (k = 0; k < 6; ++k) CHECK(GrToPixels(&g_o, &bad[k], g_vtx, GR_MAX_VTX, NULL) == 0);
+    CHECK(GrToPixels(NULL, &maps[0], g_vtx, 100, NULL) == 0);
+    CHECK(GrToPixels(&g_o, NULL, g_vtx, 100, NULL) == 0);
+    CHECK(GrToPixels(&g_o, &maps[0], NULL, 100, NULL) == 0);
+    {   // the worst case (the 26 x 34 matrix, the biggest label count) fits the vertex list
+        static GrIn mx;
+        int rr, cc, n, lost = 0;
+        memset(&mx, 0, sizeof mx);
+        mx.style = GR_TILES, mx.scale = 1, mx.x = 0, mx.y = 0, mx.w = 500, mx.h = 230, mx.rows = 26, mx.cols = 34, mx.selRow = 3, mx.selCol = 5, mx.n = 34;
+        mx.title = "Enemy Drops: the whole table";
+        for (cc = 0; cc < 34; ++cc) mx.e[cc].name = kNames[cc], mx.e[cc].group = cc % 4;
+        for (rr = 0; rr < 26; ++rr) {
+            mx.rowName[rr] = "Tough Sniffer Dog";
+            for (cc = 0; cc < 34; ++cc) mx.m[rr][cc] = 0.01 * (double)(1 + (rr * 7 + cc * 3) % 40);
+        }
+        Run(&mx);
+        n = GrToPixels(&g_o, &maps[0], g_vtx, GR_MAX_VTX, &lost);
+        CHECK(n > 0 && lost == 0 && n % 3 == 0);
+        printf("graph pixels: the 26 x 34 matrix = %d of %d vertices\n", n, GR_MAX_VTX);
+    }
+}
+
+int main(void)
+{
+    SweepStyles();
+    StripAreas();
+    PieAngles();
+    BarHeights();
+    Tiles();
+    Caps();
+    Labels();
+    Formats();
+    Pixels();
+    printf("graph_sim_test: %d checks, %d failed; GR_MAX_TRI %d GR_MAX_LABEL %d, sizeof GrIn %d GrOut %d\n", g_checks, g_fail, GR_MAX_TRI,
+           GR_MAX_LABEL, (int)sizeof(GrIn), (int)sizeof(GrOut));
+    printf("%s\n", g_fail ? "FAILED" : "all passed");
+    return g_fail ? 1 : 0;
+}

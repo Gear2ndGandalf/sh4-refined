@@ -4,6 +4,104 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.78.0 (new, not yet tested in game; the last tested version is v3.72.2)
+
+The Randomizer gets its own chance pages: what each enemy drops can be set per enemy, and even per item, the item and enemy
+shares can be moved in whole groups, every table can be seen as a graph in five styles, and four presets load a whole
+randomizer setup in one go.
+
+## What changed for a player
+
+**Enemy drops (Gameplay > Randomizer > Chances > Enemy Drops)**
+
+- Every enemy of the Enemy Types list has its own drop row: the chance per kill of a common, an uncommon and a rare item (on
+  Supply Drops Normal; Rare halves the numbers, Abundant doubles them). The rows start at exactly what the game used before
+  (weak monsters 11.45 / 0.5 / 0.05 %, strong monsters 9.9 / 2 / 0.1 %, victims' ghosts 7.75 / 4 / 0.25 %, the named ghosts
+  5 / 4 / 3 %, Walter 7 / 4 / 1 %). The page shows the enemy's "any item" chance and "1 kill in N". Whitestool never dies, so its
+  numbers are greyed.
+- An enemy's total cannot pass 100 %; the page stops there. After the Abundant factor the total is held to 100 % again.
+- Five enemies that drop but are not in the Enemy Types list (Wall Man and its two stronger kinds, the second Wheelchair, the
+  Patient) have rows in the ini only.
+
+**Fine Tune (Enemy Drops > Fine Tune)**
+
+- For one enemy any single item can be set by hand to a chance per kill (0.01 % steps). That item has exactly that chance; every other
+  item keeps what the three numbers and Supply Weights give it, so setting one item moves nothing else. Items you set carry a star.
+  "Follow Group" gives an item back to its group, "Reset This Enemy" clears the enemy's numbers and all its items.
+- Pistol and Torch cannot drop (no pickup text yet); they are greyed with the reason.
+
+**Chances pages and share rows (Gameplay > Randomizer > Chances)**
+
+- A new Chances folder on the Randomizer page. Its share rows move a whole group in 0.5 % steps and refit the others by their own
+  ratios: Ghost Share (Victims + Story Ghosts of Enemy Types), Healing Share (Drink + Ampoule + Kit), Ammo Share (the three ammo types)
+  and Weapon Share (the 25 weapons). They edit the same records as the Item Types and Enemy Types pages, so both always agree.
+- Item Spawns and Enemy Spawns pages show what a pickup spot or a monster becomes in the same picker-plus-graph shape.
+- A Preset row loads one of the four built-in presets below: Left / Right picks the name, Enter asks "Press Enter again", a second
+  Enter within six seconds loads it. Leaving the row or picking another name drops the question.
+
+**Five graph styles**
+
+- Every Chances table page can draw its numbers as Bars, Pie, Strip, Tiles or Odds (a text list: "Nutrition Drink 3.82 %  1 in 26").
+  On Enemy Drops, Tiles shows the whole table at once: 21 enemies by 34 items. Hand-set items carry a dot; items that cannot drop are
+  dimmed. Each page remembers its own style.
+- The graph uses no text from the game's text queue, so the rows and descriptions keep all their room. It keeps its colours under
+  Thermal, Spirit, Night Vision and Night Mono. If the graph ever fails to draw it switches itself off for the session and the page
+  still works as rows.
+
+**Four built-in presets**
+
+Each preset sets every randomizer setting and nothing else (not the seed, the graph styles or Eileen's outfit): Items, Include Room,
+Enemies, Spawn Site, Reroll, Weapon Limits, One Weapon Mode, Ghosts Appear, Supply Drops, Extra Enemies, Enemies Return, the three
+weight lists and the whole drop table. Loading one replaces the other's settings completely and clears your hand-set drop items.
+
+| Preset | What it does |
+|---|---|
+| Classic | everything at the shipped default (Supply Drops Off) |
+| Scarce | Supply Drops Rare; every enemy's common number x0.6; nothing else changed from Classic |
+| Brutal | Enemies All Worlds; the ghost share of Enemy Types raised to 50 %; Extra Enemies x2; Enemies Return By Room; Supply Drops Rare |
+| Generous | Supply Drops Abundant; every enemy's rare number x2 and uncommon x1.5; the healing share of Item Types x1.5 |
+
+The presets are built into the mod: no files are added to the game folder. The values a load replaced are kept in
+`SH4Refined\data\presets_undo.ini`. To share your own drop design, put it in a pack's `settings.ini`.
+
+**New ini sections and keys**
+
+- `[DropTable]`: one key per enemy (`Hummer = 11.45, 0.5, 0.05`): common, uncommon, rare in percent, up to three decimals, 0 to 100.
+  A row over 100 % in total is scaled down to 100 % and logged once; a bad row keeps its default. The five extra rows
+  (`WallMan`, `WallMan2`, `WallMan3`, `Wheelchair2`, `Patient`) are written only when you change them.
+- `[DropFine]`: `<Enemy>.<Item> = percent` (for example `Hummer.Drink = 6`), only for hand-set items.
+- `[Randomizer] GraphDrops`, `GraphItems`, `GraphEnemies`: Bars, Pie, Strip, Tiles or Odds (default Bars).
+- Presets and packs carry `[DropTable]` and `[DropFine]`; a file with either section replaces your whole `[DropFine]`.
+
+## What stays the same
+
+- An unedited drop table drops exactly as v3.77.1 did: same chances, same items, same draws for the same seed (tested for all 26 rows,
+  three levels, both Supply Weights modes). Supply Weights, ClassTilt, the lying caps (64 anywhere, 10 a room) and the 2-minute fade
+  are unchanged. The sixteen weight pages stay as they were.
+- A story ghost the Randomizer turned into another type still rolls the ghost class of v3.77.1, whatever the table says.
+
+## Technical list
+
+- `droptable_sim.h` (pure): the 26 rows, 34 cells, the class defaults, `DtMasses` (the arithmetic `DropWtMasses` always had, now shared),
+  `DtNominal` / `DtNominalRaw`, parse and format of both sections, the edit clamp. `dtstore.inc`: ini read, poll and whole-section
+  write (500 ms settle), Options snapshot / discard. `drops.inc`: kill -> row (`DtRowOf`), `DropDecideFine` (a row with cells), the log
+  names the row and its chances when edited (default rows log as before).
+- `chances_sim.h` / `chances.inc`: share rows (`CnGroupStep`), pickers and number steps, the graph input. `graph_sim.h` / `graph.inc`:
+  the five styles' geometry (pure) and the draw (untextured quads and triangles, the device state saved and restored, its own 5 x 7
+  pixel font, a fault disables the graph for the session).
+- Presets: `preset_sim.h` / `presets.inc` read `[DropFine]` as a whole section (`PsFile.fine`, undo through `[PresetUndoFine]`);
+  223 preset keys (197 + the 26 drop rows). The four presets are generated by `test\presetgen_test.c` from the real headers into `src\chances_presets.h`.
+- Layout: three new pages for Chances, Enemy Drops and Fine Tune (and two more for the spawn pages), the Randomizer page at 11 rows.
+- Tests: `droptable_test`, `chances_test`, `graph_sim_test`, `presetgen_test` and additions to `preset_sim_test`, `layout_sim_test`.
+- For the SH4 Content Manager: `cm\RANDOMIZER_MODEL.md` and `cm\drop_vectors.json` (77 cases) describe the format and the arithmetic.
+
+## Not tested in game
+
+- Everything above: the ini write and read of the two new sections and the poll, the preset load / undo of `[DropFine]`, the Chances
+  pages (row steps, descriptions at their lower position, mouse), all five graph styles on every aspect ratio and under the special
+  filters, the share rows against the weight pages, and the drop rates over a play-through (Supply Drops Rare / Normal / Abundant
+  against the numbers on the page). Log: "supply drops: ... fine tune N" in the session line.
+
 ## v3.77.1 (new, not yet tested in game; the last tested version is v3.72.2)
 
 Two small changes on top of v3.77.0: the Roll Weights rows are gone, and the over-the-shoulder camera is no longer held

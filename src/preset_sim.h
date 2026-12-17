@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "weights_sim.h"
+#include "droptable_sim.h"  // v3.78 DT378: the [DropTable] row rule and the [DropFine] cell keys
 #ifndef PK_FIXTURE
 #include "preset_keys.h"
 #endif
@@ -24,7 +25,12 @@
 enum { PK_OK, PK_RESERVED, PK_SKIP_SECTION, PK_SKIP_KEY, PK_SKIP_DENIED, PK_SKIP_VALUE, PK_SKIP_LONG, PK_SKIP_DUP };
 
 typedef struct { int pk; char value[PS_VALUE_MAX + 1]; } PsEntry;
-typedef struct { PsEntry e[PK_N]; int n, skipped; char desc[128], author[64]; } PsFile;
+// v3.78 DT378: [DropFine] is sparse (an Enemy.Item key only where an item is set by hand), so it cannot be a fixed key list: a
+// preset file (or a pack's settings.ini, or an undo record) that has a [DropTable] or a [DropFine] section replaces the whole
+// [DropFine] of the player by the file's (dropSeen = 1; fine = its valid "Enemy.Item=value" lines as "key=value\0 ... \0", possibly
+// none); a file with neither leaves it alone. "Undo Last Preset" brings the old one back (PsUndoTextF / the [PresetUndoFine] section).
+#define PS_FINE_MAX 24576
+typedef struct { PsEntry e[PK_N]; int n, skipped; char desc[128], author[64]; int dropSeen, fineLen, fineN; char fine[PS_FINE_MAX]; } PsFile;
 typedef void (*PsSkipFn)(void *ctx, int why, const char *sect, const char *key);
 
 // ---------------------------------------------------------------- small helpers
@@ -127,6 +133,11 @@ static int PsValueOk(const PkKey *k, const char *v)
     case PKV_WEIGHT: {
         unsigned long long x;
         return WtNumOfText(v, &x) == 1;
+    }
+    case PKV_DROPROW: {  // v3.78 DT378: "common, uncommon, rare" (droptable_sim.h DtParseRow)
+        unsigned n[3];
+        int sc;
+        return DtParseRow(v, n, &sc);
     }
     case PKV_INT:
         if (!PsIsInt(v, 9)) return 0;
@@ -263,6 +274,28 @@ static void PsFileInit(PsFile *f)
     f->skipped = 0;
     f->desc[0] = 0;
     f->author[0] = 0;
+    f->dropSeen = f->fineLen = f->fineN = 0;
+    f->fine[0] = f->fine[1] = 0;
+}
+// v3.78 DT378: add one "Enemy.Item=value" line to the file's [DropFine] (canonical text: the table's own key names and shortest
+// number; a repeated key keeps the first). 1 = added, 0 = not a cell / repeated / no room.
+static int PsFineAdd(PsFile *f, const char *key, const char *val)
+{
+    int row, item, v;
+    char line[96], num[24];
+    const char *p;
+    size_t n;
+    if (!DtCellKey(key, &row, &item) || !DtParseCell(val, &v)) return 0;
+    DtFormatCell(v, num, sizeof num);
+    n = (size_t)sprintf_s(line, sizeof line, "%s.%s=%s", DtRowKey(row), DtItemKey(item), num);
+    for (p = f->fine; *p; p += strlen(p) + 1)
+        if (!strncmp(p, line, (size_t)(strchr(line, '=') - line + 1))) return 0;
+    if ((size_t)f->fineLen + n + 2 > sizeof f->fine) return 0;
+    memcpy(f->fine + f->fineLen, line, n + 1);
+    f->fineLen += (int)n + 1;
+    f->fine[f->fineLen] = 0;
+    ++f->fineN;
+    return 1;
 }
 static int PsHave(const PsFile *f, int pk)
 {
@@ -291,6 +324,7 @@ static int PsParse(const char *text, size_t len, PsFile *out, PsSkipFn onSkip, v
         int kind = PsClassify(line, sect, sizeof sect, &key, &val), why, pk = -1;
         if (kind == 1) {
             haveSect = 1;
+            if (!PsICmp(sect, "DropTable") || !PsICmp(sect, "DropFine")) out->dropSeen = 1;  // v3.78 DT378
             continue;
         }
         if (kind != 2) continue;
@@ -305,6 +339,13 @@ static int PsParse(const char *text, size_t len, PsFile *out, PsSkipFn onSkip, v
         }
         if (strlen(key) > 63) {
             PsSkip(out, onSkip, ctx, PK_SKIP_KEY, sect, "(long key)");
+            continue;
+        }
+        if (!PsICmp(sect, "DropFine")) {  // v3.78 DT378: the sparse section
+            int r2, i2, v2;
+            if (!DtCellKey(key, &r2, &i2)) PsSkip(out, onSkip, ctx, PK_SKIP_KEY, sect, key);
+            else if (!DtParseCell(val, &v2) || (kWtItems[i2].flags & WTF_NEVER_DROP)) PsSkip(out, onSkip, ctx, PK_SKIP_VALUE, sect, key);
+            else if (!PsFineAdd(out, key, val)) PsSkip(out, onSkip, ctx, PK_SKIP_DUP, sect, key);
             continue;
         }
         why = PsKeyCheck(sect, key, val, &pk);
@@ -355,6 +396,46 @@ static int PsUndoText(const PsFile *pf, const char *const *cur, const char *stem
     }
     return (int)pos;
 }
+// v3.78 DT378: the valid cells of a [DropFine] section text (GetPrivateProfileSectionA's buffer) as "Enemy.Item=value\0 ... \0": what
+// the undo record keeps of the player's own section. Returns the number of cells; out is always a well-formed list (cap >= 2).
+static int PsFineFilter(const char *sect, unsigned len, char *out, size_t cap)
+{
+    const char *p, *end = sect ? sect + len : NULL;
+    size_t pos = 0;
+    int n = 0;
+    out[0] = out[1] = 0;
+    for (p = sect; p && p < end && *p; p += strlen(p) + 1) {
+        const char *eq = strchr(p, '=');
+        char k[64], num[24], line[96];
+        size_t kl;
+        int row, item, v, ll;
+        if (*p == ';' || *p == '#' || !eq) continue;
+        kl = (size_t)(eq - p);
+        if (kl >= sizeof k) continue;
+        memcpy(k, p, kl), k[kl] = 0;
+        if (!DtCellKey(k, &row, &item) || !DtParseCell(eq + 1, &v) || (kWtItems[item].flags & WTF_NEVER_DROP)) continue;
+        DtFormatCell(v, num, sizeof num);
+        ll = sprintf_s(line, sizeof line, "%s.%s=%s", DtRowKey(row), DtItemKey(item), num);
+        if (pos + (size_t)ll + 2 > cap) break;
+        memcpy(out + pos, line, (size_t)ll + 1), pos += (size_t)ll + 1, out[pos] = 0, ++n;
+    }
+    return n;
+}
+// v3.78 DT378: PsUndoText plus the player's [DropFine] before the load (curFine = "key=value\0 ... \0", NULL = none) when the file
+// carries a [DropTable] / [DropFine] section (pf->dropSeen): a [PresetUndoFine] section with its cells (empty = it had none).
+static int PsUndoTextF(const PsFile *pf, const char *const *cur, const char *stem, const char *curFine, char *out, size_t cap)
+{
+    int n = PsUndoText(pf, cur, stem, out, cap);
+    size_t pos;
+    const char *p;
+    if (n < 0 || !pf->dropSeen) return n;
+    pos = (size_t)n;
+    if (!PsAppend(out, cap, &pos, "[PresetUndoFine]\r\n")) return -1;
+    for (p = curFine; p && *p; p += strlen(p) + 1) {
+        if (!PsAppend(out, cap, &pos, p) || !PsAppend(out, cap, &pos, "\r\n")) return -1;
+    }
+    return (int)pos;
+}
 // vals = the keys with a value to put back; missing[] = kPkKeys indices to delete (room for PK_N). Returns vals->n.
 static int PsUndoParse(const char *text, size_t len, PsFile *vals, int *missing, int *nMissing, char *stem, size_t stemCap)
 {
@@ -370,10 +451,13 @@ static int PsUndoParse(const char *text, size_t len, PsFile *vals, int *missing,
         int kind = PsClassify(line, sect, sizeof sect, &key, &val), pk = -1;
         if (kind == 1) {
             haveSect = 1;
+            if (!PsICmp(sect, "PresetUndoFine")) vals->dropSeen = 1;  // v3.78 DT378
             continue;
         }
         if (kind != 2 || !haveSect) continue;
-        if (!PsICmp(sect, "PresetUndo")) {
+        if (!PsICmp(sect, "PresetUndoFine")) {  // v3.78 DT378: the player's old [DropFine] cells
+            PsFineAdd(vals, key, val);
+        } else if (!PsICmp(sect, "PresetUndo")) {
             if (!PsICmp(key, "Preset") && stem && stemCap) PsCopyAscii(stem, stemCap, val);
         } else if (!PsICmp(sect, "PresetUndoMissing")) {
             char *dot = strchr(key, '.');

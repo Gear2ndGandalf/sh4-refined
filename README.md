@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.77.1 (new, not yet tested in game; the last tested version is v3.72.2)**
+**Current version: v3.78.0 (new, not yet tested in game; the last tested version is v3.72.2)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,10 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.77.1** is a small update to v3.77.0.
+**v3.78.0** gives the Randomizer its own Chances pages.
 
-- Over-the-shoulder camera: in the Wall Boss room the camera is no longer pulled in by an invisible wall over the pit.
-- Randomizer: the Roll Weights rows are gone from Item Types and Enemy Types, so tuned weights cannot be overwritten by accident.
+- Enemy Drops: every enemy has its own drop chances (common, uncommon, rare), starting at exactly what the game used before.
+- Fine Tune: for one enemy, any single item can be set to its own chance per kill without moving the others.
+- Share rows move a whole group at once (ghosts, healing, ammo, weapons) and refit the rest.
+- Every table can be seen as a graph under the rows, in five styles: Bars, Pie, Strip, Tiles and an Odds list.
+- Four built-in presets load a whole randomizer setup in one go: Classic, Scarce, Brutal and Generous.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

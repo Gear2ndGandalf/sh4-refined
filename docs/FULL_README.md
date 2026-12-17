@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.77.1). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.78.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.77.1 dll except for its time stamps.
+>   v3.78.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1638,6 +1638,11 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## New in v3.78.0 (not yet tested in game)
+
+Every enemy has its own drop table with a fine tune per item, and the new Gameplay > Randomizer > Chances pages edit the shares and drops
+with five graph styles (Bars, Pie, Strip, Tiles, Odds) and four ready-made presets (Classic, Scarce, Brutal, Generous).
+
 ## Folders since v3.76.0 (new, not yet tested in game; the last tested version is v3.72.2)
 
 `SH4Refined\` in the game folder now holds six items: `SH4Refined.ini` (your settings), `SH4 Content Manager.lnk` (the way into the Content Manager), `custom\` (your packs, pictures, fonts and cheats, and `custom\preview\` for your F7 pictures), `Tools\` (SH4 Content Manager, SH4 Texture Studio, Test Live Preview, Update and Uninstall), `data\` (what the mod ships or records and you never open: the wide art, fonts, renderer variants, the stock preview picture, `custom_example\`, `preset_keys.txt`, the mute marker and `install\` with the installer's records) and `logs\` (every log, report and dump, and `logs\retired\` for files the mod put aside). The game reads the old places too (the new place first) and writes the log line "old layout files found: run the installer to tidy them" once. The installer tidies an older install: it moves the shipped folders and the two tools, and the game itself moves its logs, mute marker, F7 pictures and dumps; nothing is overwritten or deleted, and a file that cannot be moved stays where it is and is still read. When `SH4Refined\` cannot be written, the game still reads the shipped fonts, wide art, stock preview picture and Texture Studio folder from it. Going back to v3.75.0: your settings, `custom\`, saves and session logs are found as before; the fonts, stock wide art, renderer variants and stock preview picture are not at the old places, so v3.75.0 uses the default font, stretches the menu pictures, greys the Renderer row and draws no stock preview (nothing crashes; run the v3.75.0 installer to put its own copies back); the tools under `Tools\` run, but the live preview needs `[Textures] PokeDir` set to the Texture Studio folder, or the tool moved back; and the v3.75.0 installer treats the folder as hand-installed, so uninstall v3.76.0 first for a clean go back.
@@ -2570,6 +2575,9 @@ Not yet installed or tested in game.
 | Roll Now (Gameplay > Randomizer) | `[Randomizer] Seed` (written) | action: a new seed now | - |
 | One Weapon Mode (Item Types, and Items > Supply Weights: one key) | `[Randomizer] OneWeaponWeapons` | Off, On (also 0 / 1, No / Yes) | Off |
 | Weapon Limits (Item Types, and Items > Supply Weights: one key; v3.69, for testing) | `[Randomizer] WeaponLimits` | Safe, Off | Safe |
+| Graph (Chances > Enemy Drops; Fine Tune uses it too; v3.78) | `[Randomizer] GraphDrops` | Bars, Pie, Strip, Tiles, Odds | Bars |
+| Graph (Chances > Item Spawns; v3.78) | `[Randomizer] GraphItems` | Bars, Pie, Strip, Tiles, Odds | Bars |
+| Graph (Chances > Enemy Spawns; v3.78) | `[Randomizer] GraphEnemies` | Bars, Pie, Strip, Tiles, Odds | Bars |
 | the weight rows | `[RandomizerItems]` (34 keys: Drink .. Torch), `[RandomizerEnemies]` (21: Hummer .. Walter), `[SupplyWeights]` (34) | a share in percent, two decimals; any non-negative numbers are ratios (scaled to 100); missing key = its default; all 0 = the defaults | see DESIGN.md section 2 |
 | Unbreakable (Gameplay > Combat) | `[Gameplay] Unbreakable` | Off, On | Off |
 | Discard Broken (Gameplay > Items) | `[Gameplay] DiscardBroken` | Off, On | On |
@@ -2609,6 +2617,8 @@ ClassTilt=1` (0: one draw over the whole list instead of v3.64's classes; kept w
 |---|---|---|---|
 | `[SupplyWeights]` Drink .. Torch (34) | a share in percent each (ratios allowed) | v3.64's mix (Drink, Pistol, Revolver Bullets 31.81 % each; Kit 2.78; Candle 1.39; Medallion, Ampoule, Silver Bullets, Sword 0.10; weapons 0) | Stored and written by the menu. Never rerolled. |
 | `[SupplyWeights] ClassTilt` (hidden) | 1 / 0 | 1 | 1 = the group by the foe's class first, then the item; 0 = one draw over the whole list for every foe. |
+| `[DropTable]` Hummer .. Walter (21) and WallMan, WallMan2, WallMan3, Wheelchair2, Patient (5) | three numbers, `common, uncommon, rare`, each 0 to 100 (a percent, up to three decimals; `,` or `;` between them) | the table of v3.77.1: Hummer, Sniffer Dog, Tremer, Wheelchair, Wall Man `11.45, 0.5, 0.05`; Twin Victim, Gum Head, tough Wall Man `9.9, 2, 0.1`; the six Victims and the Patient `7.75, 4, 0.25`; Cynthia, Jasper, Andrew, Richard `5, 4, 3`; Walter `7, 4, 1`; Whitestool `0, 0, 0` | One row per enemy: its chance per kill (or full ghost down) of a common, an uncommon and a rare item on Supply Drops Normal (Rare halves, Abundant doubles them). Supply Weights choose the item inside the group as before. A row that adds up to more than 100 is scaled down to 100 (said once in the log); a row that is not three numbers keeps its default (said once). The five rows after Walter are not on any page: they are read from the file only and written only when changed. A row equal to its default and Supply Weights at their defaults draw exactly as v3.77.1. Read at start and when the ini changes. |
+| `[DropFine]` `<Enemy>.<Item>` (sparse, up to 34 per enemy) | one number 0 to 100 (a percent per kill on Normal, up to three decimals) | no keys | Optional: sets one item's chance for one enemy by hand, for example `Hummer.Drink = 6`. Every other item of that enemy keeps what its three numbers and Supply Weights give it, so only that item and the enemy's total change; the total never goes above 100 (everything is scaled down). Enemy names are the `[DropTable]` keys, item names the `[SupplyWeights]` keys. Items that never drop (Pistol, Torch) ignore a value. A preset or pack file that has a `[DropTable]` or a `[DropFine]` section replaces the whole `[DropFine]` (an empty one removes it); a file with neither leaves it alone; Undo Last Preset brings it back. |
 
 #### Known limits
 
@@ -2732,6 +2742,10 @@ No new ini key. The rows this page set places, and the key each one writes:
 | Gameplay > Randomizer | Item Types > / Enemy Types > | (folders) |
 | Gameplay > Randomizer | Include Room | `[Randomizer] IncludeRoom` |
 | Gameplay > Randomizer | Roll Now | `[Randomizer] Seed` |
+| Gameplay > Randomizer | Chances > | (folder; v3.78) |
+| Randomizer > Chances > Enemy Drops | Graph | `[Randomizer] GraphDrops` (v3.78) |
+| Randomizer > Chances > Item Spawns | Graph | `[Randomizer] GraphItems` (v3.78) |
+| Randomizer > Chances > Enemy Spawns | Graph | `[Randomizer] GraphEnemies` (v3.78) |
 | Randomizer > Item Types, Items > Supply Weights | One Weapon Mode | `[Randomizer] OneWeaponWeapons` (one key, two rows) |
 | Item Types > (5 groups) | 34 weights | `[RandomizerItems] Drink ... Torch` |
 | Enemy Types > (3 groups) | 21 weights | `[RandomizerEnemies] Hummer ... Walter` |
@@ -3722,6 +3736,7 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Reroll | Off, By World, **By Room** | [Randomizer] Reroll (was PerVisit: On -> By Room, Off -> By World, migrated once) | Randomizer > Change Each Visit (v3.56 - v3.64: By Room / By World) |
 | Item Types > | opens **Gameplay > Randomizer > Item Types** |  | (new in v3.65.0) |
 | Enemy Types > | opens **Gameplay > Randomizer > Enemy Types** |  | (new in v3.65.0) |
+| Chances > | opens **Gameplay > Randomizer > Chances** (how likely each drop is) |  | (new in v3.78.0) |
 | Roll Now | (action) A new seed now; each New Game gets one too. |  | (new in v3.65.0) |
 | Back | | | "Back to Gameplay." |
 
@@ -3811,6 +3826,74 @@ The seed is drawn in small type under the page's description (`[Randomizer] Seed
 | Victims > | opens **Gameplay > Randomizer > Enemy Types > Victims** |  | (new in v3.65.0) |
 | Story Ghosts > | opens **Gameplay > Randomizer > Enemy Types > Story Ghosts** |  | (new in v3.65.0) |
 | Back | | | "Back to Randomizer." |
+
+#### Gameplay > Randomizer > Chances (v3.78.0)
+
+The four share rows are the same records as the weight pages (they move a group of the Item Types / Enemy Types lists, so both
+pages always show the same numbers). The Preset row loads one of four built-in presets (Classic, Scarce, Brutal,
+Generous; each sets every randomizer setting and nothing else): Left / Right picks the name, Enter arms the row (its help line says
+so), Enter again within six seconds loads it. The values that can change live do at once, the rest at the next start; the previous values
+are kept in `SH4Refined\data\presets_undo.ini`. To share your own drop design, put it in a pack's `settings.ini`, which can carry
+`[DropTable]` and `[DropFine]` (the pack's settings load as before).
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Preset | Classic, Scarce, Brutal, Generous; Enter, then Enter again, loads the built-in preset | (not stored: the row keeps the last name for this visit) | (new in v3.78.0) |
+| Ghost Share | 0.0 % .. 100.0 %, Left / Right 0.5 % (hold: faster) | the Victims and Story Ghosts keys of `[RandomizerEnemies]` | (new in v3.78.0) |
+| Healing Share | the same | Drink + Ampoule + Kit of `[RandomizerItems]` | (new in v3.78.0) |
+| Ammo Share | the same | PistolAmmo + RevolverAmmo + SilverAmmo of `[RandomizerItems]` | (new in v3.78.0) |
+| Weapon Share | the same | the 25 weapons of `[RandomizerItems]` | (new in v3.78.0) |
+| Enemy Drops > | opens **Gameplay > Randomizer > Chances > Enemy Drops** |  | (new in v3.78.0) |
+| Item Spawns > | opens **Gameplay > Randomizer > Chances > Item Spawns** |  | (new in v3.78.0) |
+| Enemy Spawns > | opens **Gameplay > Randomizer > Chances > Enemy Spawns** |  | (new in v3.78.0) |
+| Back | | | "Back to Randomizer." |
+
+#### Gameplay > Randomizer > Chances > Enemy Drops (v3.78.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Enemy | the 21 Enemy Types in their order (wraps) | (not stored) | (new in v3.78.0) |
+| Common | 0 .. 100 %, 0.05 % steps (hold: faster); grey for Whitestool ("Never dies.") | `[DropTable]` | (new in v3.78.0) |
+| Uncommon | the same | `[DropTable]` | (new in v3.78.0) |
+| Rare | the same | `[DropTable]` | (new in v3.78.0) |
+| Fine Tune > | opens **Enemy Drops > Fine Tune**; its line says how many items this enemy has set by hand |  | (new in v3.78.0) |
+| Graph | **Bars**, Pie, Strip, Tiles, Odds | `[Randomizer] GraphDrops` | (new in v3.78.0) |
+| Back | | | "Back to Chances." |
+
+#### Gameplay > Randomizer > Chances > Item Spawns (v3.78.0)
+
+The Share row is the same record as the item's row on Item Types (0.1 % steps, hold = faster, the others refit, the same grey reasons).
+The graph below the rows shows the 34 shares, grouped as the five Item Types pages; entries greyed in the menu are drawn dim.
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Item | the 34 items in the Item Types order (wraps) | (not stored) | (new in v3.78.0) |
+| Share | the picked item's share of the list, 0.1 % steps | `[RandomizerItems]` | (new in v3.78.0) |
+| Graph | **Bars**, Pie, Strip, Tiles, Odds | `[Randomizer] GraphItems` | (new in v3.78.0) |
+| Reset This Page | (action) Item Types back to its default shares | `[RandomizerItems]` | (new in v3.78.0) |
+| Back | | | "Back to Chances." |
+
+#### Gameplay > Randomizer > Chances > Enemy Spawns (v3.78.0)
+
+The same for the 21 Enemy Types (grouped Monsters, Victims, Story Ghosts).
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Enemy | the 21 Enemy Types in their order (wraps) | (not stored) | (new in v3.78.0) |
+| Share | the picked enemy's share of the list, 0.1 % steps | `[RandomizerEnemies]` | (new in v3.78.0) |
+| Graph | **Bars**, Pie, Strip, Tiles, Odds | `[Randomizer] GraphEnemies` | (new in v3.78.0) |
+| Reset This Page | (action) Enemy Types back to its default shares | `[RandomizerEnemies]` | (new in v3.78.0) |
+| Back | | | "Back to Chances." |
+
+#### Gameplay > Randomizer > Chances > Enemy Drops > Fine Tune (v3.78.0)
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Item | the 34 items in the Supply Weights order (wraps) | (not stored) | (new in v3.78.0) |
+| Chance | the item's chance per kill on Normal, 0.01 % steps; `*` = set by hand; grey for items that never drop | `[DropFine]` | (new in v3.78.0) |
+| Follow Group | (action) clears the hand-set chance of this item |  | (new in v3.78.0) |
+| Reset This Enemy | (action) the default numbers and no hand-set chances for this enemy | `[DropTable]`, `[DropFine]` | (new in v3.78.0) |
+| Back | | | "Back to Enemy Drops." |
 
 #### Gameplay > Randomizer > Enemy Types > Monsters (v3.65.0)
 

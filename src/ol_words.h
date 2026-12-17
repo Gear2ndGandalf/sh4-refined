@@ -1068,6 +1068,8 @@
 #define OLW_RANDO_ITEM_TYPES_D                       "How often each item is drawn."  /* Gameplay > Randomizer / Item Types */
 #define OLW_RANDO_ENEMY_TYPES_L                      "Enemy Types"  /* Gameplay > Randomizer / Enemy Types */
 #define OLW_RANDO_ENEMY_TYPES_D                      "How often each enemy is drawn."  /* Gameplay > Randomizer / Enemy Types */
+#define OLW_RANDO_CHANCES_L                          "Chances"  /* Gameplay > Randomizer / Chances */
+#define OLW_RANDO_CHANCES_D                          "How likely each drop and spawn is."  /* Gameplay > Randomizer / Chances */
 #define OLW_RANDO_ROLL_NOW_L                         "Roll Now"  /* Gameplay > Randomizer / Roll Now */
 #define OLW_RANDO_ROLL_NOW_D                         "A new seed now; loads keep it until a New Game."  /* Gameplay > Randomizer / Roll Now */
 #define OLW_IT_ONE_WEAPON_MODE_L                     "One Weapon Mode"  /* Randomizer > Item Types / One Weapon Mode */
@@ -1571,6 +1573,96 @@
 #define OLW_SW_OTHERS_TORCH_V_0_0                    "0.0 %"  /* Supply Weights > Others / Torch */
 #define OLW_SW_OTHERS_TORCH_V_0_2                    "0.2 %"  /* Supply Weights > Others / Torch */
 #define OLW_SW_OTHERS_TORCH_V_100_0                  "100.0 %"  /* Supply Weights > Others / Torch */
+#define OLW_CHANCES_PRESET_L                         "Preset"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_D                         "Enter loads it. Enter again to confirm."  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_V_CLASSIC                 "Classic"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_CLASSIC                "Classic: every number at its default."  /* Randomizer > Chances / Preset / Classic */
+#define OLW_CHANCES_PRESET_V_SCARCE                  "Scarce"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_SCARCE                 "Scarce: fewer pickups, fewer drops."  /* Randomizer > Chances / Preset / Scarce */
+#define OLW_CHANCES_PRESET_V_BRUTAL                  "Brutal"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_BRUTAL                 "Brutal: more ghosts, harder worlds."  /* Randomizer > Chances / Preset / Brutal */
+#define OLW_CHANCES_PRESET_V_GENEROUS                "Generous"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_GENEROUS               "Generous: more drops and supplies."  /* Randomizer > Chances / Preset / Generous */
+#define OLW_CHANCES_GHOST_SHARE_L                    "Ghost Share"  /* Randomizer > Chances / Ghost Share */
+#define OLW_CHANCES_GHOST_SHARE_D                    "Victims and Story Ghosts together."  /* Randomizer > Chances / Ghost Share */
+#define OLW_CHANCES_HEALING_SHARE_L                  "Healing Share"  /* Randomizer > Chances / Healing Share */
+#define OLW_CHANCES_HEALING_SHARE_D                  "Drink, Ampoule and Medical Kit together."  /* Randomizer > Chances / Healing Share */
+#define OLW_CHANCES_AMMO_SHARE_L                     "Ammo Share"  /* Randomizer > Chances / Ammo Share */
+#define OLW_CHANCES_AMMO_SHARE_D                     "The three kinds of bullets together."  /* Randomizer > Chances / Ammo Share */
+#define OLW_CHANCES_WEAPON_SHARE_L                   "Weapon Share"  /* Randomizer > Chances / Weapon Share */
+#define OLW_CHANCES_WEAPON_SHARE_D                   "All 25 weapons together."  /* Randomizer > Chances / Weapon Share */
+#define OLW_CHANCES_ENEMY_DROPS_L                    "Enemy Drops"  /* Randomizer > Chances / Enemy Drops */
+#define OLW_CHANCES_ENEMY_DROPS_D                    "What each enemy drops."  /* Randomizer > Chances / Enemy Drops */
+#define OLW_CHANCES_ITEM_SPAWNS_L                    "Item Spawns"  /* Randomizer > Chances / Item Spawns */
+#define OLW_CHANCES_ITEM_SPAWNS_D                    "What a pickup spot becomes."  /* Randomizer > Chances / Item Spawns */
+#define OLW_CHANCES_ENEMY_SPAWNS_L                   "Enemy Spawns"  /* Randomizer > Chances / Enemy Spawns */
+#define OLW_CHANCES_ENEMY_SPAWNS_D                   "What a monster becomes."  /* Randomizer > Chances / Enemy Spawns */
+#define OLW_DROPS_ENEMY_L                            "Enemy"  /* Chances > Enemy Drops / Enemy */
+#define OLW_DROPS_ENEMY_D                            "The enemy whose drops you edit."  /* Chances > Enemy Drops / Enemy */
+#define OLW_DROPS_COMMON_L                           "Common"  /* Chances > Enemy Drops / Common */
+#define OLW_DROPS_COMMON_D                           "Its chance of a common drop per kill."  /* Chances > Enemy Drops / Common */
+#define OLW_DROPS_UNCOMMON_L                         "Uncommon"  /* Chances > Enemy Drops / Uncommon */
+#define OLW_DROPS_UNCOMMON_D                         "Its chance of an uncommon drop per kill."  /* Chances > Enemy Drops / Uncommon */
+#define OLW_DROPS_RARE_L                             "Rare"  /* Chances > Enemy Drops / Rare */
+#define OLW_DROPS_RARE_D                             "Its chance of a rare drop per kill."  /* Chances > Enemy Drops / Rare */
+#define OLW_DROPS_FINE_TUNE_L                        "Fine Tune"  /* Chances > Enemy Drops / Fine Tune */
+#define OLW_DROPS_FINE_TUNE_D                        "Set single items by hand for this enemy."  /* Chances > Enemy Drops / Fine Tune */
+#define OLW_DROPS_GRAPH_L                            "Graph"  /* Chances > Enemy Drops / Graph */
+#define OLW_DROPS_GRAPH_D                            "How the drops are drawn."  /* Chances > Enemy Drops / Graph */
+#define OLW_DROPS_GRAPH_V_BARS                       "Bars"  /* Chances > Enemy Drops / Graph */
+#define OLW_DROPS_GRAPH_VD_BARS                      "Bars: one bar for each item."  /* Chances > Enemy Drops / Graph / Bars */
+#define OLW_DROPS_GRAPH_V_PIE                        "Pie"  /* Chances > Enemy Drops / Graph */
+#define OLW_DROPS_GRAPH_VD_PIE                       "Pie: slices of the enemy's drops."  /* Chances > Enemy Drops / Graph / Pie */
+#define OLW_DROPS_GRAPH_V_STRIP                      "Strip"  /* Chances > Enemy Drops / Graph */
+#define OLW_DROPS_GRAPH_VD_STRIP                     "Strip: the drops in one long strip."  /* Chances > Enemy Drops / Graph / Strip */
+#define OLW_DROPS_GRAPH_V_TILES                      "Tiles"  /* Chances > Enemy Drops / Graph */
+#define OLW_DROPS_GRAPH_VD_TILES                     "Tiles: every enemy and item as a grid."  /* Chances > Enemy Drops / Graph / Tiles */
+#define OLW_DROPS_GRAPH_V_ODDS                       "Odds"  /* Chances > Enemy Drops / Graph */
+#define OLW_DROPS_GRAPH_VD_ODDS                      "Odds: a list of one kill in N."  /* Chances > Enemy Drops / Graph / Odds */
+#define OLW_FINETUNE_ITEM_L                          "Item"  /* Enemy Drops > Fine Tune / Item */
+#define OLW_FINETUNE_ITEM_D                          "The item whose chance you set."  /* Enemy Drops > Fine Tune / Item */
+#define OLW_FINETUNE_CHANCE_L                        "Chance"  /* Enemy Drops > Fine Tune / Chance */
+#define OLW_FINETUNE_CHANCE_D                        "Its chance per kill on Normal. * = set by hand."  /* Enemy Drops > Fine Tune / Chance */
+#define OLW_FINETUNE_FOLLOW_GROUP_L                  "Follow Group"  /* Enemy Drops > Fine Tune / Follow Group */
+#define OLW_FINETUNE_FOLLOW_GROUP_D                  "Clear the hand-set chance of this item."  /* Enemy Drops > Fine Tune / Follow Group */
+#define OLW_FINETUNE_RESET_THIS_ENEMY_L              "Reset This Enemy"  /* Enemy Drops > Fine Tune / Reset This Enemy */
+#define OLW_FINETUNE_RESET_THIS_ENEMY_D              "Back to the default numbers and no cells."  /* Enemy Drops > Fine Tune / Reset This Enemy */
+#define OLW_ITEMSPAWNS_ITEM_L                        "Item"  /* Chances > Item Spawns / Item */
+#define OLW_ITEMSPAWNS_ITEM_D                        "The item whose share you edit."  /* Chances > Item Spawns / Item */
+#define OLW_ITEMSPAWNS_SHARE_L                       "Share"  /* Chances > Item Spawns / Share */
+#define OLW_ITEMSPAWNS_SHARE_D                       "Its share of every item the game picks."  /* Chances > Item Spawns / Share */
+#define OLW_ITEMSPAWNS_GRAPH_L                       "Graph"  /* Chances > Item Spawns / Graph */
+#define OLW_ITEMSPAWNS_GRAPH_D                       "How the shares are drawn."  /* Chances > Item Spawns / Graph */
+#define OLW_ITEMSPAWNS_GRAPH_V_BARS                  "Bars"  /* Chances > Item Spawns / Graph */
+#define OLW_ITEMSPAWNS_GRAPH_VD_BARS                 "Bars: one bar for each item."  /* Chances > Item Spawns / Graph / Bars */
+#define OLW_ITEMSPAWNS_GRAPH_V_PIE                   "Pie"  /* Chances > Item Spawns / Graph */
+#define OLW_ITEMSPAWNS_GRAPH_VD_PIE                  "Pie: slices of the list."  /* Chances > Item Spawns / Graph / Pie */
+#define OLW_ITEMSPAWNS_GRAPH_V_STRIP                 "Strip"  /* Chances > Item Spawns / Graph */
+#define OLW_ITEMSPAWNS_GRAPH_VD_STRIP                "Strip: the shares in one long strip."  /* Chances > Item Spawns / Graph / Strip */
+#define OLW_ITEMSPAWNS_GRAPH_V_TILES                 "Tiles"  /* Chances > Item Spawns / Graph */
+#define OLW_ITEMSPAWNS_GRAPH_VD_TILES                "Tiles: one tile for each item."  /* Chances > Item Spawns / Graph / Tiles */
+#define OLW_ITEMSPAWNS_GRAPH_V_ODDS                  "Odds"  /* Chances > Item Spawns / Graph */
+#define OLW_ITEMSPAWNS_GRAPH_VD_ODDS                 "Odds: a list of one pick in N."  /* Chances > Item Spawns / Graph / Odds */
+#define OLW_ITEMSPAWNS_RESET_THIS_PAGE_L             "Reset This Page"  /* Chances > Item Spawns / Reset This Page */
+#define OLW_ITEMSPAWNS_RESET_THIS_PAGE_D             "Back to the default shares."  /* Chances > Item Spawns / Reset This Page */
+#define OLW_ENEMYSPAWNS_ENEMY_L                      "Enemy"  /* Chances > Enemy Spawns / Enemy */
+#define OLW_ENEMYSPAWNS_ENEMY_D                      "The enemy whose share you edit."  /* Chances > Enemy Spawns / Enemy */
+#define OLW_ENEMYSPAWNS_SHARE_L                      "Share"  /* Chances > Enemy Spawns / Share */
+#define OLW_ENEMYSPAWNS_SHARE_D                      "Its share of every enemy the game picks."  /* Chances > Enemy Spawns / Share */
+#define OLW_ENEMYSPAWNS_GRAPH_L                      "Graph"  /* Chances > Enemy Spawns / Graph */
+#define OLW_ENEMYSPAWNS_GRAPH_D                      "How the shares are drawn."  /* Chances > Enemy Spawns / Graph */
+#define OLW_ENEMYSPAWNS_GRAPH_V_BARS                 "Bars"  /* Chances > Enemy Spawns / Graph */
+#define OLW_ENEMYSPAWNS_GRAPH_VD_BARS                "Bars: one bar for each enemy."  /* Chances > Enemy Spawns / Graph / Bars */
+#define OLW_ENEMYSPAWNS_GRAPH_V_PIE                  "Pie"  /* Chances > Enemy Spawns / Graph */
+#define OLW_ENEMYSPAWNS_GRAPH_VD_PIE                 "Pie: slices of the list."  /* Chances > Enemy Spawns / Graph / Pie */
+#define OLW_ENEMYSPAWNS_GRAPH_V_STRIP                "Strip"  /* Chances > Enemy Spawns / Graph */
+#define OLW_ENEMYSPAWNS_GRAPH_VD_STRIP               "Strip: the shares in one long strip."  /* Chances > Enemy Spawns / Graph / Strip */
+#define OLW_ENEMYSPAWNS_GRAPH_V_TILES                "Tiles"  /* Chances > Enemy Spawns / Graph */
+#define OLW_ENEMYSPAWNS_GRAPH_VD_TILES               "Tiles: one tile for each enemy."  /* Chances > Enemy Spawns / Graph / Tiles */
+#define OLW_ENEMYSPAWNS_GRAPH_V_ODDS                 "Odds"  /* Chances > Enemy Spawns / Graph */
+#define OLW_ENEMYSPAWNS_GRAPH_VD_ODDS                "Odds: a list of one pick in N."  /* Chances > Enemy Spawns / Graph / Odds */
+#define OLW_ENEMYSPAWNS_RESET_THIS_PAGE_L            "Reset This Page"  /* Chances > Enemy Spawns / Reset This Page */
+#define OLW_ENEMYSPAWNS_RESET_THIS_PAGE_D            "Back to the default shares."  /* Chances > Enemy Spawns / Reset This Page */
 #define OLW_T_DISPLAY                                "Display"  /* R1 */
 #define OLW_T_CONTROLS                               "Controls"  /* R1 */
 #define OLW_T_INTERFACE                              "Interface"  /* R1 */
@@ -1726,6 +1818,14 @@
 #define OLW_DY_OFF_FOLDER                            "Off (folder)"  /* R1 */
 #define OLW_T_CHEATS                                 "Cheats"  /* R1 */
 #define OLW_BACK_MORE_PACKS                          "Back to More Packs."  /* R1 */
+#define OLW_T_CHANCES                                "Chances"  /* R1 */
+#define OLW_T_ITEM_SPAWNS                            "Item Spawns"  /* R1 */
+#define OLW_T_ENEMY_SPAWNS                           "Enemy Spawns"  /* R1 */
+#define OLW_T_ENEMY_DROPS                            "Enemy Drops"  /* R1 */
+#define OLW_T_FINE_TUNE                              "Fine Tune"  /* R1 */
+#define OLW_BACK_CHANCES                             "Back to Chances."  /* R1 */
+#define OLW_BACK_ENEMY_DROPS                         "Back to Enemy Drops."  /* R1 */
+#define OLW_DROPS_COMMON_GREY                        "Never dies."  /* R1 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -2792,6 +2892,8 @@
     X('D', OLW_RANDO_ITEM_TYPES_D, "OLW_RANDO_ITEM_TYPES_D") \
     X('L', OLW_RANDO_ENEMY_TYPES_L, "OLW_RANDO_ENEMY_TYPES_L") \
     X('D', OLW_RANDO_ENEMY_TYPES_D, "OLW_RANDO_ENEMY_TYPES_D") \
+    X('L', OLW_RANDO_CHANCES_L, "OLW_RANDO_CHANCES_L") \
+    X('D', OLW_RANDO_CHANCES_D, "OLW_RANDO_CHANCES_D") \
     X('L', OLW_RANDO_ROLL_NOW_L, "OLW_RANDO_ROLL_NOW_L") \
     X('D', OLW_RANDO_ROLL_NOW_D, "OLW_RANDO_ROLL_NOW_D") \
     X('L', OLW_IT_ONE_WEAPON_MODE_L, "OLW_IT_ONE_WEAPON_MODE_L") \
@@ -3295,6 +3397,96 @@
     X('V', OLW_SW_OTHERS_TORCH_V_0_0, "OLW_SW_OTHERS_TORCH_V_0_0") \
     X('V', OLW_SW_OTHERS_TORCH_V_0_2, "OLW_SW_OTHERS_TORCH_V_0_2") \
     X('V', OLW_SW_OTHERS_TORCH_V_100_0, "OLW_SW_OTHERS_TORCH_V_100_0") \
+    X('L', OLW_CHANCES_PRESET_L, "OLW_CHANCES_PRESET_L") \
+    X('D', OLW_CHANCES_PRESET_D, "OLW_CHANCES_PRESET_D") \
+    X('V', OLW_CHANCES_PRESET_V_CLASSIC, "OLW_CHANCES_PRESET_V_CLASSIC") \
+    X('D', OLW_CHANCES_PRESET_VD_CLASSIC, "OLW_CHANCES_PRESET_VD_CLASSIC") \
+    X('V', OLW_CHANCES_PRESET_V_SCARCE, "OLW_CHANCES_PRESET_V_SCARCE") \
+    X('D', OLW_CHANCES_PRESET_VD_SCARCE, "OLW_CHANCES_PRESET_VD_SCARCE") \
+    X('V', OLW_CHANCES_PRESET_V_BRUTAL, "OLW_CHANCES_PRESET_V_BRUTAL") \
+    X('D', OLW_CHANCES_PRESET_VD_BRUTAL, "OLW_CHANCES_PRESET_VD_BRUTAL") \
+    X('V', OLW_CHANCES_PRESET_V_GENEROUS, "OLW_CHANCES_PRESET_V_GENEROUS") \
+    X('D', OLW_CHANCES_PRESET_VD_GENEROUS, "OLW_CHANCES_PRESET_VD_GENEROUS") \
+    X('L', OLW_CHANCES_GHOST_SHARE_L, "OLW_CHANCES_GHOST_SHARE_L") \
+    X('D', OLW_CHANCES_GHOST_SHARE_D, "OLW_CHANCES_GHOST_SHARE_D") \
+    X('L', OLW_CHANCES_HEALING_SHARE_L, "OLW_CHANCES_HEALING_SHARE_L") \
+    X('D', OLW_CHANCES_HEALING_SHARE_D, "OLW_CHANCES_HEALING_SHARE_D") \
+    X('L', OLW_CHANCES_AMMO_SHARE_L, "OLW_CHANCES_AMMO_SHARE_L") \
+    X('D', OLW_CHANCES_AMMO_SHARE_D, "OLW_CHANCES_AMMO_SHARE_D") \
+    X('L', OLW_CHANCES_WEAPON_SHARE_L, "OLW_CHANCES_WEAPON_SHARE_L") \
+    X('D', OLW_CHANCES_WEAPON_SHARE_D, "OLW_CHANCES_WEAPON_SHARE_D") \
+    X('L', OLW_CHANCES_ENEMY_DROPS_L, "OLW_CHANCES_ENEMY_DROPS_L") \
+    X('D', OLW_CHANCES_ENEMY_DROPS_D, "OLW_CHANCES_ENEMY_DROPS_D") \
+    X('L', OLW_CHANCES_ITEM_SPAWNS_L, "OLW_CHANCES_ITEM_SPAWNS_L") \
+    X('D', OLW_CHANCES_ITEM_SPAWNS_D, "OLW_CHANCES_ITEM_SPAWNS_D") \
+    X('L', OLW_CHANCES_ENEMY_SPAWNS_L, "OLW_CHANCES_ENEMY_SPAWNS_L") \
+    X('D', OLW_CHANCES_ENEMY_SPAWNS_D, "OLW_CHANCES_ENEMY_SPAWNS_D") \
+    X('L', OLW_DROPS_ENEMY_L, "OLW_DROPS_ENEMY_L") \
+    X('D', OLW_DROPS_ENEMY_D, "OLW_DROPS_ENEMY_D") \
+    X('L', OLW_DROPS_COMMON_L, "OLW_DROPS_COMMON_L") \
+    X('D', OLW_DROPS_COMMON_D, "OLW_DROPS_COMMON_D") \
+    X('L', OLW_DROPS_UNCOMMON_L, "OLW_DROPS_UNCOMMON_L") \
+    X('D', OLW_DROPS_UNCOMMON_D, "OLW_DROPS_UNCOMMON_D") \
+    X('L', OLW_DROPS_RARE_L, "OLW_DROPS_RARE_L") \
+    X('D', OLW_DROPS_RARE_D, "OLW_DROPS_RARE_D") \
+    X('L', OLW_DROPS_FINE_TUNE_L, "OLW_DROPS_FINE_TUNE_L") \
+    X('D', OLW_DROPS_FINE_TUNE_D, "OLW_DROPS_FINE_TUNE_D") \
+    X('L', OLW_DROPS_GRAPH_L, "OLW_DROPS_GRAPH_L") \
+    X('D', OLW_DROPS_GRAPH_D, "OLW_DROPS_GRAPH_D") \
+    X('V', OLW_DROPS_GRAPH_V_BARS, "OLW_DROPS_GRAPH_V_BARS") \
+    X('D', OLW_DROPS_GRAPH_VD_BARS, "OLW_DROPS_GRAPH_VD_BARS") \
+    X('V', OLW_DROPS_GRAPH_V_PIE, "OLW_DROPS_GRAPH_V_PIE") \
+    X('D', OLW_DROPS_GRAPH_VD_PIE, "OLW_DROPS_GRAPH_VD_PIE") \
+    X('V', OLW_DROPS_GRAPH_V_STRIP, "OLW_DROPS_GRAPH_V_STRIP") \
+    X('D', OLW_DROPS_GRAPH_VD_STRIP, "OLW_DROPS_GRAPH_VD_STRIP") \
+    X('V', OLW_DROPS_GRAPH_V_TILES, "OLW_DROPS_GRAPH_V_TILES") \
+    X('D', OLW_DROPS_GRAPH_VD_TILES, "OLW_DROPS_GRAPH_VD_TILES") \
+    X('V', OLW_DROPS_GRAPH_V_ODDS, "OLW_DROPS_GRAPH_V_ODDS") \
+    X('D', OLW_DROPS_GRAPH_VD_ODDS, "OLW_DROPS_GRAPH_VD_ODDS") \
+    X('L', OLW_FINETUNE_ITEM_L, "OLW_FINETUNE_ITEM_L") \
+    X('D', OLW_FINETUNE_ITEM_D, "OLW_FINETUNE_ITEM_D") \
+    X('L', OLW_FINETUNE_CHANCE_L, "OLW_FINETUNE_CHANCE_L") \
+    X('D', OLW_FINETUNE_CHANCE_D, "OLW_FINETUNE_CHANCE_D") \
+    X('L', OLW_FINETUNE_FOLLOW_GROUP_L, "OLW_FINETUNE_FOLLOW_GROUP_L") \
+    X('D', OLW_FINETUNE_FOLLOW_GROUP_D, "OLW_FINETUNE_FOLLOW_GROUP_D") \
+    X('L', OLW_FINETUNE_RESET_THIS_ENEMY_L, "OLW_FINETUNE_RESET_THIS_ENEMY_L") \
+    X('D', OLW_FINETUNE_RESET_THIS_ENEMY_D, "OLW_FINETUNE_RESET_THIS_ENEMY_D") \
+    X('L', OLW_ITEMSPAWNS_ITEM_L, "OLW_ITEMSPAWNS_ITEM_L") \
+    X('D', OLW_ITEMSPAWNS_ITEM_D, "OLW_ITEMSPAWNS_ITEM_D") \
+    X('L', OLW_ITEMSPAWNS_SHARE_L, "OLW_ITEMSPAWNS_SHARE_L") \
+    X('D', OLW_ITEMSPAWNS_SHARE_D, "OLW_ITEMSPAWNS_SHARE_D") \
+    X('L', OLW_ITEMSPAWNS_GRAPH_L, "OLW_ITEMSPAWNS_GRAPH_L") \
+    X('D', OLW_ITEMSPAWNS_GRAPH_D, "OLW_ITEMSPAWNS_GRAPH_D") \
+    X('V', OLW_ITEMSPAWNS_GRAPH_V_BARS, "OLW_ITEMSPAWNS_GRAPH_V_BARS") \
+    X('D', OLW_ITEMSPAWNS_GRAPH_VD_BARS, "OLW_ITEMSPAWNS_GRAPH_VD_BARS") \
+    X('V', OLW_ITEMSPAWNS_GRAPH_V_PIE, "OLW_ITEMSPAWNS_GRAPH_V_PIE") \
+    X('D', OLW_ITEMSPAWNS_GRAPH_VD_PIE, "OLW_ITEMSPAWNS_GRAPH_VD_PIE") \
+    X('V', OLW_ITEMSPAWNS_GRAPH_V_STRIP, "OLW_ITEMSPAWNS_GRAPH_V_STRIP") \
+    X('D', OLW_ITEMSPAWNS_GRAPH_VD_STRIP, "OLW_ITEMSPAWNS_GRAPH_VD_STRIP") \
+    X('V', OLW_ITEMSPAWNS_GRAPH_V_TILES, "OLW_ITEMSPAWNS_GRAPH_V_TILES") \
+    X('D', OLW_ITEMSPAWNS_GRAPH_VD_TILES, "OLW_ITEMSPAWNS_GRAPH_VD_TILES") \
+    X('V', OLW_ITEMSPAWNS_GRAPH_V_ODDS, "OLW_ITEMSPAWNS_GRAPH_V_ODDS") \
+    X('D', OLW_ITEMSPAWNS_GRAPH_VD_ODDS, "OLW_ITEMSPAWNS_GRAPH_VD_ODDS") \
+    X('L', OLW_ITEMSPAWNS_RESET_THIS_PAGE_L, "OLW_ITEMSPAWNS_RESET_THIS_PAGE_L") \
+    X('D', OLW_ITEMSPAWNS_RESET_THIS_PAGE_D, "OLW_ITEMSPAWNS_RESET_THIS_PAGE_D") \
+    X('L', OLW_ENEMYSPAWNS_ENEMY_L, "OLW_ENEMYSPAWNS_ENEMY_L") \
+    X('D', OLW_ENEMYSPAWNS_ENEMY_D, "OLW_ENEMYSPAWNS_ENEMY_D") \
+    X('L', OLW_ENEMYSPAWNS_SHARE_L, "OLW_ENEMYSPAWNS_SHARE_L") \
+    X('D', OLW_ENEMYSPAWNS_SHARE_D, "OLW_ENEMYSPAWNS_SHARE_D") \
+    X('L', OLW_ENEMYSPAWNS_GRAPH_L, "OLW_ENEMYSPAWNS_GRAPH_L") \
+    X('D', OLW_ENEMYSPAWNS_GRAPH_D, "OLW_ENEMYSPAWNS_GRAPH_D") \
+    X('V', OLW_ENEMYSPAWNS_GRAPH_V_BARS, "OLW_ENEMYSPAWNS_GRAPH_V_BARS") \
+    X('D', OLW_ENEMYSPAWNS_GRAPH_VD_BARS, "OLW_ENEMYSPAWNS_GRAPH_VD_BARS") \
+    X('V', OLW_ENEMYSPAWNS_GRAPH_V_PIE, "OLW_ENEMYSPAWNS_GRAPH_V_PIE") \
+    X('D', OLW_ENEMYSPAWNS_GRAPH_VD_PIE, "OLW_ENEMYSPAWNS_GRAPH_VD_PIE") \
+    X('V', OLW_ENEMYSPAWNS_GRAPH_V_STRIP, "OLW_ENEMYSPAWNS_GRAPH_V_STRIP") \
+    X('D', OLW_ENEMYSPAWNS_GRAPH_VD_STRIP, "OLW_ENEMYSPAWNS_GRAPH_VD_STRIP") \
+    X('V', OLW_ENEMYSPAWNS_GRAPH_V_TILES, "OLW_ENEMYSPAWNS_GRAPH_V_TILES") \
+    X('D', OLW_ENEMYSPAWNS_GRAPH_VD_TILES, "OLW_ENEMYSPAWNS_GRAPH_VD_TILES") \
+    X('V', OLW_ENEMYSPAWNS_GRAPH_V_ODDS, "OLW_ENEMYSPAWNS_GRAPH_V_ODDS") \
+    X('D', OLW_ENEMYSPAWNS_GRAPH_VD_ODDS, "OLW_ENEMYSPAWNS_GRAPH_VD_ODDS") \
+    X('L', OLW_ENEMYSPAWNS_RESET_THIS_PAGE_L, "OLW_ENEMYSPAWNS_RESET_THIS_PAGE_L") \
+    X('D', OLW_ENEMYSPAWNS_RESET_THIS_PAGE_D, "OLW_ENEMYSPAWNS_RESET_THIS_PAGE_D") \
     X('T', OLW_T_DISPLAY, "OLW_T_DISPLAY") \
     X('T', OLW_T_CONTROLS, "OLW_T_CONTROLS") \
     X('T', OLW_T_INTERFACE, "OLW_T_INTERFACE") \
@@ -3450,6 +3642,14 @@
     X('L', OLW_DY_OFF_FOLDER, "OLW_DY_OFF_FOLDER") \
     X('T', OLW_T_CHEATS, "OLW_T_CHEATS") \
     X('D', OLW_BACK_MORE_PACKS, "OLW_BACK_MORE_PACKS") \
+    X('T', OLW_T_CHANCES, "OLW_T_CHANCES") \
+    X('T', OLW_T_ITEM_SPAWNS, "OLW_T_ITEM_SPAWNS") \
+    X('T', OLW_T_ENEMY_SPAWNS, "OLW_T_ENEMY_SPAWNS") \
+    X('T', OLW_T_ENEMY_DROPS, "OLW_T_ENEMY_DROPS") \
+    X('T', OLW_T_FINE_TUNE, "OLW_T_FINE_TUNE") \
+    X('D', OLW_BACK_CHANCES, "OLW_BACK_CHANCES") \
+    X('D', OLW_BACK_ENEMY_DROPS, "OLW_BACK_ENEMY_DROPS") \
+    X('D', OLW_DROPS_COMMON_GREY, "OLW_DROPS_COMMON_GREY") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
@@ -3541,6 +3741,11 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sw_longclubs", "Supply Weights > Long Clubs", "sw") \
     X("sw_shortclubs", "Supply Weights > Short Clubs", "sw") \
     X("sw_others", "Supply Weights > Others", "sw") \
+    X("chances", "Randomizer > Chances", "rando") \
+    X("drops", "Chances > Enemy Drops", "chances") \
+    X("finetune", "Enemy Drops > Fine Tune", "drops") \
+    X("itemspawns", "Chances > Item Spawns", "chances") \
+    X("enemyspawns", "Chances > Enemy Spawns", "chances") \
 
 #define OL_PLAN_TOP(X) \
     X("display") \
@@ -3712,6 +3917,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("rando", "Reroll", 'v', "") \
     X("rando", "Item Types", 'f', "it") \
     X("rando", "Enemy Types", 'f', "enemytypes") \
+    X("rando", "Chances", 'f', "chances") \
     X("rando", "Roll Now", 'a', "") \
     X("it", "One Weapon Mode", 'v', "") \
     X("it", "Weapon Limits", 'v', "") \
@@ -3820,6 +4026,32 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sw_others", "Stun Gun", 'v', "") \
     X("sw_others", "Bug Spray", 'v', "") \
     X("sw_others", "Torch", 'v', "") \
+    X("chances", "Preset", 'v', "") \
+    X("chances", "Ghost Share", 'v', "") \
+    X("chances", "Healing Share", 'v', "") \
+    X("chances", "Ammo Share", 'v', "") \
+    X("chances", "Weapon Share", 'v', "") \
+    X("chances", "Enemy Drops", 'f', "drops") \
+    X("chances", "Item Spawns", 'f', "itemspawns") \
+    X("chances", "Enemy Spawns", 'f', "enemyspawns") \
+    X("drops", "Enemy", 'v', "") \
+    X("drops", "Common", 'v', "") \
+    X("drops", "Uncommon", 'v', "") \
+    X("drops", "Rare", 'v', "") \
+    X("drops", "Fine Tune", 'f', "finetune") \
+    X("drops", "Graph", 'v', "") \
+    X("finetune", "Item", 'v', "") \
+    X("finetune", "Chance", 'v', "") \
+    X("finetune", "Follow Group", 'a', "") \
+    X("finetune", "Reset This Enemy", 'a', "") \
+    X("itemspawns", "Item", 'v', "") \
+    X("itemspawns", "Share", 'v', "") \
+    X("itemspawns", "Graph", 'v', "") \
+    X("itemspawns", "Reset This Page", 'a', "") \
+    X("enemyspawns", "Enemy", 'v', "") \
+    X("enemyspawns", "Share", 'v', "") \
+    X("enemyspawns", "Graph", 'v', "") \
+    X("enemyspawns", "Reset This Page", 'a', "") \
 
 // v3.56 MN356: the value lines by row (page id, row name, the row's line, the value's screen word, the value's line), for
 // src\vlines.inc (a value whose row code still answers the row's line gets its own) and test\vlines_test.c
@@ -4151,6 +4383,25 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sw", "One Weapon Mode", OLW_SW_ONE_WEAPON_MODE_D, OLW_SW_ONE_WEAPON_MODE_V_ON, OLW_SW_ONE_WEAPON_MODE_VD_ON) \
     X("sw", "Weapon Limits", OLW_SW_WEAPON_LIMITS_D, OLW_SW_WEAPON_LIMITS_V_SAFE, OLW_SW_WEAPON_LIMITS_VD_SAFE) \
     X("sw", "Weapon Limits", OLW_SW_WEAPON_LIMITS_D, OLW_SW_WEAPON_LIMITS_V_OFF, OLW_SW_WEAPON_LIMITS_VD_OFF) \
+    X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_CLASSIC, OLW_CHANCES_PRESET_VD_CLASSIC) \
+    X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_SCARCE, OLW_CHANCES_PRESET_VD_SCARCE) \
+    X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_BRUTAL, OLW_CHANCES_PRESET_VD_BRUTAL) \
+    X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_GENEROUS, OLW_CHANCES_PRESET_VD_GENEROUS) \
+    X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_BARS, OLW_DROPS_GRAPH_VD_BARS) \
+    X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_PIE, OLW_DROPS_GRAPH_VD_PIE) \
+    X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_STRIP, OLW_DROPS_GRAPH_VD_STRIP) \
+    X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_TILES, OLW_DROPS_GRAPH_VD_TILES) \
+    X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_ODDS, OLW_DROPS_GRAPH_VD_ODDS) \
+    X("itemspawns", "Graph", OLW_ITEMSPAWNS_GRAPH_D, OLW_ITEMSPAWNS_GRAPH_V_BARS, OLW_ITEMSPAWNS_GRAPH_VD_BARS) \
+    X("itemspawns", "Graph", OLW_ITEMSPAWNS_GRAPH_D, OLW_ITEMSPAWNS_GRAPH_V_PIE, OLW_ITEMSPAWNS_GRAPH_VD_PIE) \
+    X("itemspawns", "Graph", OLW_ITEMSPAWNS_GRAPH_D, OLW_ITEMSPAWNS_GRAPH_V_STRIP, OLW_ITEMSPAWNS_GRAPH_VD_STRIP) \
+    X("itemspawns", "Graph", OLW_ITEMSPAWNS_GRAPH_D, OLW_ITEMSPAWNS_GRAPH_V_TILES, OLW_ITEMSPAWNS_GRAPH_VD_TILES) \
+    X("itemspawns", "Graph", OLW_ITEMSPAWNS_GRAPH_D, OLW_ITEMSPAWNS_GRAPH_V_ODDS, OLW_ITEMSPAWNS_GRAPH_VD_ODDS) \
+    X("enemyspawns", "Graph", OLW_ENEMYSPAWNS_GRAPH_D, OLW_ENEMYSPAWNS_GRAPH_V_BARS, OLW_ENEMYSPAWNS_GRAPH_VD_BARS) \
+    X("enemyspawns", "Graph", OLW_ENEMYSPAWNS_GRAPH_D, OLW_ENEMYSPAWNS_GRAPH_V_PIE, OLW_ENEMYSPAWNS_GRAPH_VD_PIE) \
+    X("enemyspawns", "Graph", OLW_ENEMYSPAWNS_GRAPH_D, OLW_ENEMYSPAWNS_GRAPH_V_STRIP, OLW_ENEMYSPAWNS_GRAPH_VD_STRIP) \
+    X("enemyspawns", "Graph", OLW_ENEMYSPAWNS_GRAPH_D, OLW_ENEMYSPAWNS_GRAPH_V_TILES, OLW_ENEMYSPAWNS_GRAPH_VD_TILES) \
+    X("enemyspawns", "Graph", OLW_ENEMYSPAWNS_GRAPH_D, OLW_ENEMYSPAWNS_GRAPH_V_ODDS, OLW_ENEMYSPAWNS_GRAPH_VD_ODDS) \
 
 // v3.64 OL364: the named values (page id, row name, the value's screen word, its line or 0) of the rows whose values
 // have lines only in part, in the plan's order, for src\vlines.inc (a stock word by its place) and test\vlines_test.c

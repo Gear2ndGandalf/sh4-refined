@@ -85,7 +85,7 @@ static int Renamed(int moves, const char *pp, const char *pn, const char *now)
 static void TestTree(int moves)
 {
     int lp, top, i;
-    CHECK(LP_N == 6 && LP_N % 3 != 1 && LP_MAX == 45, "the cycle: LP_N %d, LP_MAX %d", LP_N, LP_MAX);  // v3.73: 43 (+ More Packs, Presets, More Presets)  // v3.69: 40 (+ Wide Screen, Your Content)  // v3.65 RZ365A: 38 (was 22)
+    CHECK(LP_N == 6 && LP_N % 3 != 1 && LP_MAX == 50, "the cycle: LP_N %d, LP_MAX %d", LP_N, LP_MAX);  // v3.73: 43 (+ More Packs, Presets, More Presets)  // v3.69: 40 (+ Wide Screen, Your Content)  // v3.65 RZ365A: 38 (was 22)
     CHECK(NPT == LP_N, "the plan's cycle has %d pages", NPT);
     for (top = 0; top < LP_N && top < NPT; ++top) {
         CHECK(kOlPage[top].parent == -1 && kOlPage[top].plan && !strcmp(kOlPage[top].plan, kPlanTop[top]),
@@ -107,7 +107,9 @@ static void TestTree(int moves)
             // v3.73 P3 / P4 (CONTRACT_P3P4.md 1.1): the dynamic pages
             { 40, "ycontent_more", 39 }, { 41, "presets", 39 }, { 42, "presets_more", 41 },
             // v3.74 MENU374B: a pack's cheats (opened by the pack rows / Your Cheats, no folder row)
-            { 43, "pack", 39 }, { 44, "pack_more", 40 } };
+            { 43, "pack", 39 }, { 44, "pack_more", 40 },
+            // v3.78 CH378: the Chances pages
+            { 45, "chances", 19 }, { 46, "drops", 45 }, { 47, "itemspawns", 45 }, { 48, "finetune", 46 }, { 49, "enemyspawns", 45 } };
         for (i = 0; i < (int)(sizeof kIds / sizeof kIds[0]); ++i)
             CHECK(kOlPage[kIds[i].id].plan && !strcmp(kOlPage[kIds[i].id].plan, kIds[i].plan) && kOlPage[kIds[i].id].parent == kIds[i].parent,
                   "page %d is %s under %d (PLAN section 6)", kIds[i].id, kIds[i].plan, kIds[i].parent);
@@ -140,7 +142,7 @@ static void TestTree(int moves)
             if (OlOpensKind(d->kind) && d->arg == lp) ++opens;
         CHECK(opens == (OlDynOpened(lp) || OlUnusedPage(lp) ? 0 : 1), "moves %d: page %d: %d row(s) of page %d open it", moves, lp, opens, par);  // v3.74 MENU374B: 43 / 44 by a dynamic row
         while (p >= LP_N && depth < 8) p = kOlPage[p].parent, ++depth;
-        CHECK(p >= 0 && p < LP_N && depth <= 3 && OlTopOf(lp) == p, "page %d reaches top page %d in %d level(s)", lp, p, depth);  // v3.65 RZ365A: the group pages are 3 hops down
+        CHECK(p >= 0 && p < LP_N && depth <= 4 && OlTopOf(lp) == p, "page %d reaches top page %d in %d level(s)", lp, p, depth);  // v3.65 RZ365A: the group pages are 3 hops down
         CHECK(kPlanPages[PlanPageIx(kOlPage[lp].plan)].parent && LiveOfPlan(kPlanPages[PlanPageIx(kOlPage[lp].plan)].parent) == kOlPage[lp].parent,
               "page %d's parent %d is the plan's (%s)", lp, par, kPlanPages[PlanPageIx(kOlPage[lp].plan)].parent);
     }
@@ -170,10 +172,10 @@ static void TestRows(int moves)
         n = OlRowCount(kOlPage[lp].rows, moves);
         CHECK((n >= 2 || (n == 1 && OlUnusedPage(lp))) && n <= OL_MAX_ROWS && n < OL_ROWS, "moves %d: page %d (%s): %d rows", moves, lp, kOlPage[lp].title, n);
         if (moves)  // v3.55 OL56: PLAN section 5's counts (10 rows at most: pitch 26)  // v3.58 PV358: Effects 11 (the session's decision)
-            CHECK(n <= 10 || ((lp == LP_EFFECTS || lp == LP_DISPLAY || lp == LP_ET_MONSTERS /* v3.65 RZ365A: L365-3 */ || lp == LP_GAMEPLAY /* v3.68 C: + Your Content, Log Detail (the v3.68 proposal: Gameplay 11, the maximum) */ || OL_DYN_PAGE(lp) /* v3.73 */) && n == OL_MAX_ROWS),  // v3.63.3 HW3633: Interface back to 10 (HUD Width hidden)  // v3.62 WS362: + Display 11 (Cut-scene Sides; the pitch Effects' 11 already uses)  // v3.63 HW363: + Interface 11 (HUD Width)
+            CHECK(n <= 10 || ((lp == LP_EFFECTS || lp == LP_DISPLAY || lp == LP_ET_MONSTERS /* v3.65 RZ365A: L365-3 */ || lp == LP_GAMEPLAY /* v3.68 C: + Your Content, Log Detail (the v3.68 proposal: Gameplay 11, the maximum) */ || OL_DYN_PAGE(lp) /* v3.73 */ || lp == LP_RANDO /* v3.78 CH378: + Chances */) && n == OL_MAX_ROWS),  // v3.63.3 HW3633: Interface back to 10 (HUD Width hidden)  // v3.62 WS362: + Display 11 (Cut-scene Sides; the pitch Effects' 11 already uses)  // v3.63 HW363: + Interface 11 (HUD Width)
                   "moves 1: page %d (%s): %d rows (the plan's ceiling is 10; Effects, Display, Monsters and Gameplay 11)", lp, kOlPage[lp].title, n);
         else
-            CHECK(n <= 10 || lp == LP_DISPLAY || lp == LP_INTERFACE || lp == LP_EFFECTS || lp == LP_ET_MONSTERS /* v3.65 RZ365A */ || lp == LP_CAMERA /* v3.66 IN366: + Map Shortcut (FALLBACK_RELIEF with the FOVs) */ || OL_DYN_PAGE(lp) /* v3.73 */,  // v3.63.3 HW3633: Menus back to 10 (HUD Width hidden)  // v3.63 HW363: + Menus (HUD Width, the Interface fallback)
+            CHECK(n <= 10 || lp == LP_DISPLAY || lp == LP_INTERFACE || lp == LP_EFFECTS || lp == LP_ET_MONSTERS /* v3.65 RZ365A */ || lp == LP_CAMERA /* v3.66 IN366: + Map Shortcut (FALLBACK_RELIEF with the FOVs) */ || OL_DYN_PAGE(lp) /* v3.73 */ || lp == LP_RANDO /* v3.78 CH378 */,  // v3.63.3 HW3633: Menus back to 10 (HUD Width hidden)  // v3.63 HW363: + Menus (HUD Width, the Interface fallback)
                   "moves 0: page %d: 11 rows only where PLAN section 4's fallbacks put them (Display, Interface, Effects)", lp);
         CHECK(OlLastRowEnd(n) <= 360, "page %d: the last row ends at y %d (the description starts at 360)", lp, OlLastRowEnd(n));
         for (r = 0; r < n; ++r) {
@@ -241,7 +243,7 @@ static int FixLines(void)
             if (!kOlPage[lp].rows) continue;
             for (r = 0; (d = ROW(lp, r)) != 0; ++r) {
                 int dup = 0;
-                if (!d->desc || d->kind == OLK_CAM || d->kind == OLK_WEIGHT) continue;  // (a camera row's line goes through Ol4Add alone; v3.65 RZ365A: a weight row's has its own id)
+                if (!d->desc || d->kind == OLK_CAM || d->kind == OLK_WEIGHT || d->kind == OLK_CHANCE /* v3.78 CH378: its line goes through Ol4Add */) continue;  // (a camera row's line goes through Ol4Add alone; v3.65 RZ365A: a weight row's has its own id)
                 for (i = 0; i < n; ++i) dup |= !strcmp(seen[i], d->desc);
                 if (!dup && n < 80) seen[n++] = d->desc;
             }
@@ -339,9 +341,9 @@ static void TestDyn(int moves)
           V66_TITLE_END - 1);
     // pages 40 .. 44's titles in MSG_V73 (offsets 71 .. 75); v3.74 MENU374B: the second run (labels 76 .. 85, lines 86 .. 95 of
     // slots 35 .. 44), 96 / 97 the cheat rows' words, 98 .. 127 free
-    CHECK(DY_TITLE40 == 71 && DY_TITLE40 + (LP_MAX - 40) == 76 && DY_LINE0 == DY_LABEL0 + DY_N0 && DY_VFOLDER == DY_LINE0 + DY_N0 && V73_N == 128 &&
+    CHECK(DY_TITLE40 == 71 && DY_TITLE40 + (LP_V74_END - 40) == 76 && DY_LINE0 == DY_LABEL0 + DY_N0 && DY_VFOLDER == DY_LINE0 + DY_N0 && V73_N == 128 &&
           DY_LABEL1 == 76 && DY_LINE1 == 86 && DY_CHGREY == 96 && DY_MORE == 97 && DY_END1 == 98 && DY_N0 + 10 == DY_N,
-          "MSG_V73: labels 0 .. 34, lines 35 .. 69, Off (folder) 70, titles 71 .. %d, labels 76 .. 85, lines 86 .. 95, 96, 97", DY_TITLE40 + LP_MAX - 40 - 1);
+          "MSG_V73: labels 0 .. 34, lines 35 .. 69, Off (folder) 70, titles 71 .. %d, labels 76 .. 85, lines 86 .. 95, 96, 97", DY_TITLE40 + LP_V74_END - 40 - 1);
 }
 
 static int TestTitles(int moves)
@@ -404,9 +406,9 @@ static void TestExactPlan(void)
                   d && d->pn ? d->pn : "-");
             if (d) {
                 const int kindOk = pk == 'f' ? d->kind == OLK_FOLDER : pk == 's' ? d->kind == OLK_SCREEN :
-                                   pk == 'a' ? d->kind == OLK_ACTION :  // v3.65 RZ365A
+                                   pk == 'a' ? (d->kind == OLK_ACTION || d->kind == OLK_CHANCE /* v3.78 CH378 */) :  // v3.65 RZ365A
                                    pk == 'd' ? d->kind == OLK_DYN :  // v3.73
-                                   (d->kind == OLK_VALUE || d->kind == OLK_CAM || d->kind == OLK_CAMSW || d->kind == OLK_WEIGHT);
+                                   (d->kind == OLK_VALUE || d->kind == OLK_CAM || d->kind == OLK_CAMSW || d->kind == OLK_WEIGHT || d->kind == OLK_CHANCE /* v3.78 CH378 */);
                 CHECK(kindOk, "exact: %s row %d (%s): kind %d for the plan's '%c'", kPlanPages[p].id, r, kPlanRows[i].name, d->kind, pk);
                 if (pk == 'f')
                     CHECK(d->arg < LP_MAX && kOlPage[d->arg].plan && !strcmp(kOlPage[d->arg].plan, kPlanRows[i].opens),
@@ -460,7 +462,7 @@ static const Interim54 kV354[] = {
                    "powers/Spirit Key", "+" } },  // v3.62 SK362: + the Spirit Vision key's rows  // v3.64 OL364: the folder Spirit Key > (OA1-3)
     { LP_SPIRITKEY, { "spiritkey/Spirit Key", "spiritkey/Duration", "spiritkey/Cooldown", "+" } },  // v3.64 OL364: OA1-3
     { LP_RANDO, { "rando/Items", "rando/Include Room", "rando/Enemies", "rando/Spawn Site",
-                  "rando/Eileen Outfit", "rando/Reroll", "rando/Item Types", "rando/Enemy Types" /* v3.77 BLUE377: one blue block */, "rando/Roll Now", "+" } },  // v3.65 RZ365A: L365-1  // v3.57 OLP1: Reroll (was Reroll Visits)  // v3.56 RI356: no Seed / New Seed rows; v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
+                  "rando/Eileen Outfit", "rando/Reroll", "rando/Item Types", "rando/Enemy Types" /* v3.77 BLUE377: one blue block */, "rando/Chances" /* v3.78 CH378 */, "rando/Roll Now", "+" } },  // v3.65 RZ365A: L365-1  // v3.57 OLP1: Reroll (was Reroll Visits)  // v3.56 RI356: no Seed / New Seed rows; v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
     // v3.65 RZ365A: the new pages are the same in both layouts
     { LP_IT, { "it/One Weapon Mode", "it/Weapon Limits" /* v3.69 W1 */, "it/Supplies", "it/Melee", "it/Long Clubs", "it/Short Clubs", "it/Others", "+" } },
     { LP_IT_SUPPLIES, { "it_supplies/Nutrition Drink", "it_supplies/Ampoule", "it_supplies/Medical Kit", "it_supplies/Pistol Bullets",
@@ -483,6 +485,11 @@ static const Interim54 kV354[] = {
     { LP_WIDESCREEN, { "widescreen/Cutscenes", "widescreen/Movies", "widescreen/Menus", "+" } },
     { LP_YCONTENT, { "ycontent/Packs", "ycontent/Cheats", "+" } },  // v3.74 PACKS374: Custom Content (dynamic rows)
     // v3.74 PACKS374: 40, 41, 42 and 44 unused (only their Back row)
+    { LP_CHANCES, { "chances/Preset", "chances/Ghost Share", "chances/Healing Share", "chances/Ammo Share", "chances/Weapon Share", "chances/Enemy Drops", "chances/Item Spawns", "chances/Enemy Spawns", "+" } },  // v3.78 CH378
+    { LP_DROPS, { "drops/Enemy", "drops/Common", "drops/Uncommon", "drops/Rare", "drops/Fine Tune", "drops/Graph", "+" } },
+    { LP_ITEMSP, { "itemspawns/Item", "itemspawns/Share", "itemspawns/Graph", "itemspawns/Reset This Page", "+" } },  // v3.78 CH378b
+    { LP_ENEMYSP, { "enemyspawns/Enemy", "enemyspawns/Share", "enemyspawns/Graph", "enemyspawns/Reset This Page", "+" } },
+    { LP_FINETUNE, { "finetune/Item", "finetune/Chance", "finetune/Follow Group", "finetune/Reset This Enemy", "+" } },
     { LP_YC_MORE, { "+" } },
     { LP_PRESETS, { "+" } },
     { LP_PRESETS_MORE, { "+" } },
@@ -520,7 +527,7 @@ static void TestExactV354(void)
         }
     }
     for (lp = 0, i = 0; lp < LP_MAX; ++lp) i += kOlPage[lp].rows != 0;
-    CHECK(pages == i && pages == 45, "v3.54: all %d pages listed (%d)", i, pages);  // v3.74 MENU374B: 45 (+ the two pack pages)  // v3.73: 43 (+ the three dynamic pages)  // v3.69: 40 (+ Wide Screen, Your Content)  // v3.65 RZ365A: 38 (+ the 16 L365 pages)  // v3.64 OL364: 22 (+ Spirit Key)  // v3.58 PV358: 20 (+ Depth of Field)  // v3.62 HY362: 21 (+ Henry's Body)
+    CHECK(pages == i && pages == 50, "v3.54: all %d pages listed (%d)", i, pages);  // v3.74 MENU374B: 45 (+ the two pack pages)  // v3.73: 43 (+ the three dynamic pages)  // v3.69: 40 (+ Wide Screen, Your Content)  // v3.65 RZ365A: 38 (+ the 16 L365 pages)  // v3.64 OL364: 22 (+ Spirit Key)  // v3.58 PV358: 20 (+ Depth of Field)  // v3.62 HY362: 21 (+ Henry's Body)
     // the combo row and the fallback names
     CHECK(ROW(LP_INTERFACE, 8)->kind == OLK_COMBO && ROW(LP_INTERFACE, 8)->arg == LP_SUBT, "v3.54: Interface's Subtitles is the combo row");  // v3.64 OL364: row 8 (OA1-5; was 1)
     CHECK(!strcmp(OlTitle(LP_MENUS, 0), "Menus") && !strcmp(OlTitle(LP_MENUS, 1), "Pause Menu"), "the Pause Menu folder: Menus with StockMoves=0");
@@ -569,10 +576,10 @@ static void TestWeights(void)
     // v3.68 C: + Gameplay > Your Content and Log Detail (V365_LAYOUT.md "v3.68 proposal": 38 pages, 291 rows)
     for (lp = 0; lp < LP_MAX; ++lp) rows += OlRowCount(kOlPage[lp].rows, 1);
     // v3.69: + Weapon Limits x2 (W1), Display > Wide Screen (folder, Movies, Back), Gameplay > Your Content (the switch, Your Cheats, Back): 40 pages, 299 rows (the Options Layout session's v369 layout)
-    CHECK(NPP == 45 && rows == 302 + 8 + 33 + 22 - 49 - 2 /* v3.77.1: - 2 Roll Weights rows */ /* v3.74 PACKS374: 39 11 -> 3, 40 .. 42 / 44 11 -> 1, 43 11 -> 10 */, "the plan: %d pages, %d rows (want 45 / 365: v3.74 MENU374B: + two pack pages of 11; v3.70 P4 Ghosts Appear + P5 Frame Pacing + v3.73 P1 Voice Volume; v3.73 P3 / P4: Your Content 3 -> 11, + three pages of 11)", NPP, rows);  // v3.66 IN366: 287 -> 288 (+ Controls > Map Shortcut)  // v3.66 MERGE: + PK366's Gameplay > About: 289
+    CHECK(NPP == 50 && rows == 302 + 8 + 33 + 22 - 49 - 2 + 32 /* v3.78 CH378b: + Preset, two folders, Item Spawns 5, Enemy Spawns 5: 19 -> 32 */ /* v3.78 CH378: Chances, Chances 6, Enemy Drops 7, Fine Tune 5 */ /* v3.77.1: - 2 Roll Weights rows */ /* v3.74 PACKS374: 39 11 -> 3, 40 .. 42 / 44 11 -> 1, 43 11 -> 10 */, "the plan: %d pages, %d rows (want 45 / 365: v3.74 MENU374B: + two pack pages of 11; v3.70 P4 Ghosts Appear + P5 Frame Pacing + v3.73 P1 Voice Volume; v3.73 P3 / P4: Your Content 3 -> 11, + three pages of 11)", NPP, rows);  // v3.66 IN366: 287 -> 288 (+ Controls > Map Shortcut)  // v3.66 MERGE: + PK366's Gameplay > About: 289
     CHECK(OlRowCount(kOlPage[LP_ET_MONSTERS].rows, 1) == 11 && OlRowCount(kOlPage[LP_COMBAT].rows, 1) == 8 &&
-          OlRowCount(kOlPage[LP_ITEMS].rows, 1) == 8 && OlRowCount(kOlPage[LP_RANDO].rows, 1) == 10,
-          "Monsters 11, Combat 8, Items 8, Randomizer 10 rows");
+          OlRowCount(kOlPage[LP_ITEMS].rows, 1) == 8 && OlRowCount(kOlPage[LP_RANDO].rows, 1) == 11,
+          "Monsters 11, Combat 8, Items 8, Randomizer 11 rows");
     for (lp = LP_N; lp < LP_MAX; ++lp) {  // the walk to the top (look.inc LkTopOf, layout_sim.h OlTopOf): 4 hops allowed
         CHECK(OlTopOf(lp) >= 0, "page %d reaches a top page within 4 hops", lp);
     }
@@ -661,10 +668,10 @@ int main(void)
         // v3.65 RZ365A: Combat (13) 7 -> 8 (+ Unbreakable), Items (16) 6 -> 8 (+ Discard Broken, Supply Weights >), Randomizer (19)
         // 8 -> 10 (+ Item Types >, Enemy Types >, Roll Now; - Special Items), the 16 new pages 22 .. 37 (the same with StockMoves=0)
         // v3.66 PK366: Gameplay (5) 8 -> 9 (+ About, L365-8); StockMoves=0: 7 -> 8  (v3.66 MERGE: with IN366's Map Shortcut)
-        static const int kPlanN[LP_MAX] = { 11 /* v3.69: Cut-scene View, Menu Sides to Wide Screen, + the folder; v3.70 P5: + Frame Pacing */, 10 /* v3.66 IN366: + Map Shortcut */, 10, 10 /* v3.73 P1: Sound + Voice Volume */, 11, 11 /* v3.66 PK366: 9; v3.68 C: + Your Content, Log Detail */, 8, 8, 5, 4, 5, 8, 9, 8, 3, 6, 8, 7, 7, 10, 4, 7,
-                                            10, 8, 8, 9, 4, 10, 6, 6, 9, 11, 8, 6, 7 /* v3.70 P4: + Ghosts Appear */, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 1, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
-        static const int kV354N[LP_MAX] = { 11, 10, 11, 10 /* v3.69: Renderer, Wide Screen (was Renderer, Cut-scene View, Menu Sides); v3.70 P5: + Frame Pacing; v3.73 P1: + Voice Volume */, 11, 10 /* v3.66 PK366: 8; v3.68 C: + Your Content, Log Detail */, 7, 10, 4, 3, 5, 11 /* v3.66 IN366: Camera + Map Shortcut */, 6, 8, 3, 6, 8, 7, 7, 10, 4, 7,
-                                            10, 8, 8, 9, 4, 10, 6, 6, 9, 11, 8, 6, 7 /* v3.70 P4: + Ghosts Appear */, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 1, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
+        static const int kPlanN[LP_MAX] = { 11 /* v3.69: Cut-scene View, Menu Sides to Wide Screen, + the folder; v3.70 P5: + Frame Pacing */, 10 /* v3.66 IN366: + Map Shortcut */, 10, 10 /* v3.73 P1: Sound + Voice Volume */, 11, 11 /* v3.66 PK366: 9; v3.68 C: + Your Content, Log Detail */, 8, 8, 5, 4, 5, 8, 9, 8, 3, 6, 8, 7, 7, 11, 4, 7,
+                                            10, 8, 8, 9, 4, 10, 6, 6, 9, 11, 8, 6, 7 /* v3.70 P4: + Ghosts Appear */, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 1, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ , 9 /* v3.78 CH378b: Preset, 4 shares, 3 folders, Back */, 7 /* v3.78 CH378 */, 5 /* v3.78 CH378b: Item Spawns */, 5 /* v3.78 CH378: Fine Tune (48) */, 5 /* v3.78 CH378b: Enemy Spawns */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
+        static const int kV354N[LP_MAX] = { 11, 10, 11, 10 /* v3.69: Renderer, Wide Screen (was Renderer, Cut-scene View, Menu Sides); v3.70 P5: + Frame Pacing; v3.73 P1: + Voice Volume */, 11, 10 /* v3.66 PK366: 8; v3.68 C: + Your Content, Log Detail */, 7, 10, 4, 3, 5, 11 /* v3.66 IN366: Camera + Map Shortcut */, 6, 8, 3, 6, 8, 7, 7, 11, 4, 7,
+                                            10, 8, 8, 9, 4, 10, 6, 6, 9, 11, 8, 6, 7 /* v3.70 P4: + Ghosts Appear */, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 1, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ , 9 /* v3.78 CH378b: Preset, 4 shares, 3 folders, Back */, 7 /* v3.78 CH378 */, 5 /* v3.78 CH378b: Item Spawns */, 5 /* v3.78 CH378: Fine Tune (48) */, 5 /* v3.78 CH378b: Enemy Spawns */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
         for (lp = 0; lp < LP_MAX; ++lp) {
             CHECK(OlRowCount(kOlPage[lp].rows, 1) == kPlanN[lp], "StockMoves=1: page %d has %d rows (PLAN section 5: %d)", lp,
                   OlRowCount(kOlPage[lp].rows, 1), kPlanN[lp]);

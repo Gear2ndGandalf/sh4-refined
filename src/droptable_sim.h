@@ -1,0 +1,560 @@
+// v3.78 DT378 (staging\v378\PLAN_RANDOMIZER_378.md sections 3 and 4): the drop table, pure (no game memory).
+// One row per enemy: the chances of the three groups (common / uncommon / rare) per kill on Supply Drops Normal, in
+// thousandths of a percent (0 .. 100000), and 34 optional hand-set cells (one item's chance per kill on Normal; -1 = the
+// item follows the three numbers and Supply Weights). 26 rows: the 21 Enemy Types entries (kWtEnemies order), then five that
+// only the ini names (WallMan, WallMan2, WallMan3, Wheelchair2, Patient). The defaults are v3.77.1's class table
+// (drops.inc kDropClassNormal; test\droptable_test.c checks the two agree).
+// The model: a row's numbers (times the level factor) are the group chances of v3.65's weighted draw (DtMasses: the same
+// arithmetic DropWtMasses always had; drops.inc calls it); a hand-set cell replaces ITS item's chance and moves nothing else
+// (DtNominal); the sum over the items is the enemy's "any item" chance, never above 1.0.
+// Included by drops.inc and by the store (dtstore.inc); needs weights_sim.h (kWtItems, kWtEnemies, WtSectFind, WtLineKey).
+#ifndef DROPTABLE_SIM_H
+#define DROPTABLE_SIM_H
+#include <stdio.h>
+#include <string.h>
+#include "weights_sim.h"
+
+#define DT_ROWS 26
+#define DT_ROWS_PAGE 21        // the rows the menu shows (Enemy Types)
+#define DT_CELLS WT_N_ITEMS    // 34 items (Supply Weights order)
+#define DT_MAX 100000          // 100 % in thousandths of a percent
+enum { DTG_COMMON, DTG_UNCOMMON, DTG_RARE, DTG_N };  // = drops.inc DRG_*, weights_sim.h WTD_*
+enum { DTK_WEAK, DTK_STRONG, DTK_GHOST, DTK_NAMED, DTK_WALTER, DTK_N, DTK_NONE = DTK_N };  // = drops.inc DRC_* (+ none)
+enum { DTR_WALLMAN = 21, DTR_WALLMAN2, DTR_WALLMAN3, DTR_WHEELCHAIR2, DTR_PATIENT };
+enum { DTR_CYNTHIA = 16, DTR_WALTER = 20 };
+
+// v3.38 DR338c's class table in thousandths of a percent (weak 11.45 / 0.5 / 0.05 %, ...)
+static const unsigned kDtClassNum[DTK_N][DTG_N] = {
+    { 11450, 500, 50 }, { 9900, 2000, 100 }, { 7750, 4000, 250 }, { 5000, 4000, 3000 }, { 7000, 4000, 1000 },
+};
+static const unsigned char kDtRowClass[DT_ROWS] = {
+    DTK_WEAK, DTK_WEAK, DTK_WEAK, DTK_STRONG, DTK_STRONG, DTK_STRONG, DTK_STRONG, DTK_WEAK, DTK_WEAK, DTK_NONE,  // Hummer .. Whitestool
+    DTK_GHOST, DTK_GHOST, DTK_GHOST, DTK_GHOST, DTK_GHOST, DTK_GHOST,                                          // Victim01 .. Victim14
+    DTK_NAMED, DTK_NAMED, DTK_NAMED, DTK_NAMED, DTK_WALTER,                                                    // Cynthia .. Richard, Walter
+    DTK_WEAK, DTK_STRONG, DTK_STRONG, DTK_WEAK, DTK_GHOST,                                                     // WallMan, 2, 3, Wheelchair2, Patient
+};
+typedef struct { const char *key; unsigned char type, variant; } DtExtraRow;
+static const DtExtraRow kDtExtra[DT_ROWS - DT_ROWS_PAGE] = {
+    { "WallMan", 5, 0 }, { "WallMan2", 5, 1 }, { "WallMan3", 5, 2 }, { "Wheelchair2", 6, 1 }, { "Patient", 0x11, 0 },
+};
+static const char *DtRowKey(int row)
+{
+    if (row < 0 || row >= DT_ROWS) return NULL;
+    return row < DT_ROWS_PAGE ? kWtEnemies[row].key : kDtExtra[row - DT_ROWS_PAGE].key;
+}
+static const char *DtItemKey(int item) { return item >= 0 && item < DT_CELLS ? kWtItems[item].key : NULL; }
+static unsigned DtDefaultNum(int row, int g)
+{
+    if (row < 0 || row >= DT_ROWS || g < 0 || g >= DTG_N || kDtRowClass[row] == DTK_NONE) return 0;
+    return kDtClassNum[kDtRowClass[row]][g];
+}
+// a stored number as the float chance on Normal (division of two exact floats: the nearest float of the decimal, as the
+// literals of kDropClassNormal)
+static float DtChanceF(unsigned v) { return (float)v / 100000.0f; }
+
+typedef struct {
+    unsigned num[DT_ROWS][DTG_N];
+    int cell[DT_ROWS][DT_CELLS];  // -1 = follows
+    int dirty;                    // a change waits to be written
+} DtTable;
+static void DtInit(DtTable *t)
+{
+    int r, g, i;
+    memset(t, 0, sizeof *t);
+    for (r = 0; r < DT_ROWS; ++r) {
+        for (g = 0; g < DTG_N; ++g) t->num[r][g] = DtDefaultNum(r, g);
+        for (i = 0; i < DT_CELLS; ++i) t->cell[r][i] = -1;
+    }
+}
+static int DtNumsDefault(const DtTable *t, int row)
+{
+    int g;
+    for (g = 0; g < DTG_N; ++g)
+        if (t->num[row][g] != DtDefaultNum(row, g)) return 0;
+    return 1;
+}
+static int DtRowIsDefault(const DtTable *t, int row)
+{
+    int i;
+    if (row < 0 || row >= DT_ROWS) return 1;
+    if (!DtNumsDefault(t, row)) return 0;
+    for (i = 0; i < DT_CELLS; ++i)
+        if (t->cell[row][i] >= 0) return 0;
+    return 1;
+}
+static int DtRowHasCells(const DtTable *t, int row)
+{
+    int i;
+    for (i = 0; row >= 0 && row < DT_ROWS && i < DT_CELLS; ++i)
+        if (t->cell[row][i] >= 0) return 1;
+    return 0;
+}
+static int DtCellCount(const DtTable *t, int row)
+{
+    int i, n = 0;
+    for (i = 0; row >= 0 && row < DT_ROWS && i < DT_CELLS; ++i) n += t->cell[row][i] >= 0;
+    return n;
+}
+static int DtSameData(const DtTable *a, const DtTable *b) { return !memcmp(a->num, b->num, sizeof a->num) && !memcmp(a->cell, b->cell, sizeof a->cell); }
+static int DtAllDefault(const DtTable *t)
+{
+    int r;
+    for (r = 0; r < DT_ROWS; ++r)
+        if (!DtRowIsDefault(t, r)) return 0;
+    return 1;
+}
+
+// ---------------------------------------------------------------- which row a roll uses
+// type / variant: the being as DropOnEvent sees it; ident: the top-level identity (drops.inc DI_*: 0 Cynthia .. 3 Richard,
+// 4 Walter; -1 none); ghost: a ghost's full down (not a named one). -1 = no row: the caller keeps today's class rule.
+// A named ghost and Walter by `ident` (rows 16 .. 20; a copy of one carries its ident too). A ghost by (type, variant) among
+// the six Victim entries; type 0x11 = the Patient. A mortal monster by (type, variant) among the monster rows. A story ghost
+// the Randomizer retyped (ident -1, a ghost, type 0x0C v0 / 0x0D v0 / 0x0E / 0x0F: DropKindOf3) rolls the ghosts' class today
+// and is named by no Victim row, so it has no row (-1): its roll is today's, whatever the table says.
+static int DtRowOf(int type, int variant, int ident, int ghost)
+{
+    int i;
+    if (ident >= 0 && ident <= 4) return DTR_CYNTHIA + ident;
+    if (ghost) {
+        if (type == 0x11) return DTR_PATIENT;
+        for (i = 10; i < 16; ++i)
+            if (kWtEnemies[i].type == type && kWtEnemies[i].variant == variant) return i;
+        return -1;
+    }
+    for (i = 0; i < 10; ++i)
+        if (kWtEnemies[i].type == type && kWtEnemies[i].variant == variant) return i;
+    for (i = 0; i < DT_ROWS - DT_ROWS_PAGE; ++i)
+        if (kDtExtra[i].type == type && kDtExtra[i].variant == variant && kDtExtra[i].type != 0x11) return DT_ROWS_PAGE + i;
+    return -1;
+}
+static int DtRowFind(const char *name, size_t n)  // by key, case ignored; -1 = none
+{
+    int r;
+    for (r = 0; r < DT_ROWS; ++r) {
+        const char *k = DtRowKey(r);
+        size_t i;
+        for (i = 0; i < n && k[i]; ++i) {
+            char a = name[i], b = k[i];
+            if (a >= 'A' && a <= 'Z') a = (char)(a - 'A' + 'a');
+            if (b >= 'A' && b <= 'Z') b = (char)(b - 'A' + 'a');
+            if (a != b) break;
+        }
+        if (i == n && !k[i]) return r;
+    }
+    return -1;
+}
+static int DtItemFind(const char *name, size_t n)
+{
+    int r;
+    for (r = 0; r < DT_CELLS; ++r) {
+        const char *k = kWtItems[r].key;
+        size_t i;
+        for (i = 0; i < n && k[i]; ++i) {
+            char a = name[i], b = k[i];
+            if (a >= 'A' && a <= 'Z') a = (char)(a - 'A' + 'a');
+            if (b >= 'A' && b <= 'Z') b = (char)(b - 'A' + 'a');
+            if (a != b) break;
+        }
+        if (i == n && !k[i]) return r;
+    }
+    return -1;
+}
+
+// ---------------------------------------------------------------- the weighted masses (drops.inc DropWtMasses calls this)
+// ch = the chances of a roll after the level factor (common, uncommon, rare; floats as DropClassChance gives them); s = the
+// Supply shares (34, basis points). m[0..2] = the three supply bands' masses, m[3] = the weapons'. Returns T = r + n + c.
+static unsigned DtBandD(int g)  // L_supply's sum over a band (test-pinned in drops_test)
+{
+    unsigned d = 0;
+    int i;
+    for (i = 0; i < WT_N_SUPPLY; ++i)
+        if (kWtItems[i].drop == g) d += kWtLSupply[i];
+    return d;
+}
+static float DtMasses(const float *ch, const unsigned *s, double *m)
+{
+    const float r = ch[DTG_RARE], n = ch[DTG_UNCOMMON], c = ch[DTG_COMMON], T = r + n + c;
+    unsigned W[DTG_N + 1] = { 0, 0, 0, 0 };
+    double k[DTG_N], sum = 0.0;
+    int i, g;
+    for (i = 0; i < WT_N_SUPPLY; ++i) W[kWtItems[i].drop] += s[i];
+    m[DTG_N] = (double)T * (W[DTG_N] < WT_TOTAL ? W[DTG_N] : WT_TOTAL) / (double)WT_TOTAL;
+    for (g = 0; g < DTG_N; ++g) {
+        const unsigned d = DtBandD(g);
+        k[g] = d ? (double)ch[g] * W[g] / d : 0.0;
+        sum += k[g];
+    }
+    for (g = 0; g < DTG_N; ++g) m[g] = sum > 0.0 ? ((double)T - m[DTG_N]) * k[g] / sum : 0.0;
+    return T;
+}
+
+// ---------------------------------------------------------------- the nominal chances
+// Every item eligible (except the ones that never drop: WTF_NEVER_DROP). mult = the level factor (kDropRates.mult: Rare 0.5,
+// Normal 1, Abundant 2). ClassTilt 1 (tilt): the item's share of ALL its band's entries that can ever drop, of the band's
+// mass (DtMasses with the row's three chances); ClassTilt 0: T x share / 10000. A hand-set cell replaces its item's
+// value by cell x mult; nothing else moves. p[34] (doubles). DtNominalRaw returns the sum as it is; DtNominal scales
+// everything down to sum 1.0 when it is above (the roll cannot pass 100 %) and returns the sum ("any item").
+static double DtNominalRaw(const DtTable *t, float mult, int row, const unsigned *s, int tilt, double *p)
+{
+    double sum = 0.0;
+    int i;
+    for (i = 0; i < DT_CELLS; ++i) p[i] = 0.0;
+    if (row < 0 || row >= DT_ROWS) return 0.0;
+    {
+        float ch[DTG_N], T;
+        double m[DTG_N + 1], band[DTG_N + 1] = { 0, 0, 0, 0 };
+        int g;
+        for (g = 0; g < DTG_N; ++g) ch[g] = DtChanceF(t->num[row][g]) * mult;
+        T = DtMasses(ch, s, m);
+        for (i = 0; i < DT_CELLS; ++i)
+            if (!(kWtItems[i].flags & WTF_NEVER_DROP)) band[kWtItems[i].drop] += s[i];
+        for (i = 0; i < DT_CELLS; ++i) {
+            const int b = kWtItems[i].drop;
+            if (kWtItems[i].flags & WTF_NEVER_DROP) continue;
+            if (tilt) p[i] = band[b] > 0.0 ? m[b] * s[i] / band[b] : 0.0;
+            else p[i] = (double)T * s[i] / (double)WT_TOTAL;
+        }
+    }
+    for (i = 0; i < DT_CELLS; ++i) {
+        if (t->cell[row][i] >= 0 && !(kWtItems[i].flags & WTF_NEVER_DROP)) p[i] = (double)t->cell[row][i] / 100000.0 * (double)mult;
+        sum += p[i];
+    }
+    return sum;
+}
+static double DtNominal(const DtTable *t, float mult, int row, const unsigned *s, int tilt, double *p)
+{
+    double sum = DtNominalRaw(t, mult, row, s, tilt, p);
+    int i;
+    if (sum > 1.0) {
+        for (i = 0; i < DT_CELLS; ++i) p[i] /= sum;
+        sum = 1.0;
+    }
+    return sum;
+}
+
+// ---------------------------------------------------------------- numbers: parse and format
+// A number of 0 .. 100 with up to three decimals, in thousandths. Spaces / tabs are ignored; no sign, no exponent.
+static int DtNumOf(const char *s, unsigned *out)
+{
+    unsigned whole = 0, frac = 0, scale = 100, nd = 0, nf = 0;
+    if (!*s) return 0;
+    for (; *s >= '0' && *s <= '9'; ++s) {
+        if (++nd > 3) return 0;
+        whole = whole * 10u + (unsigned)(*s - '0');
+    }
+    if (*s == '.') {
+        for (++s; *s >= '0' && *s <= '9'; ++s) {
+            if (++nf > 3) return 0;
+            frac += (unsigned)(*s - '0') * scale;
+            scale /= 10u;
+        }
+        if (!nf) return 0;
+    }
+    if (*s || !nd) return 0;
+    if (whole * 1000u + frac > (unsigned)DT_MAX) return 0;
+    *out = whole * 1000u + frac;
+    return 1;
+}
+static int DtSqueeze(const char *s, char *b, size_t cap)  // s without spaces / tabs / CR / LF; 0 = too long
+{
+    size_t n = 0;
+    for (; *s; ++s) {
+        if (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') continue;
+        if (n + 1 >= cap) return 0;
+        b[n++] = *s;
+    }
+    b[n] = 0;
+    return 1;
+}
+// "11.45, 0.5, 0.05": three numbers split by ',' or ';'. 1 = ok (out = the numbers; *scaled = 1 when their sum was above 100 %
+// and they were scaled down to 100 %); 0 = bad (fewer or more than three, text, a negative, NaN, over 100: the caller keeps the default)
+static int DtParseRow(const char *text, unsigned *out, int *scaled)
+{
+    char b[96], tok[3][32];
+    int n = 0, k, ok = 1;
+    unsigned v[3];
+    size_t i, a = 0;
+    if (scaled) *scaled = 0;
+    if (!text || !DtSqueeze(text, b, sizeof b)) return 0;
+    for (i = 0;; ++i) {
+        if (b[i] == ',' || b[i] == ';' || !b[i]) {
+            if (n >= 3 || i - a >= sizeof tok[0]) return 0;
+            memcpy(tok[n], b + a, i - a), tok[n][i - a] = 0;
+            ++n, a = i + 1;
+            if (!b[i]) break;
+        }
+    }
+    if (n != 3) return 0;
+    for (k = 0; k < 3; ++k) ok &= DtNumOf(tok[k], &v[k]);
+    if (!ok) return 0;
+    {
+        const unsigned long long sum = (unsigned long long)v[0] + v[1] + v[2];
+        if (sum > (unsigned long long)DT_MAX) {
+            for (k = 0; k < 3; ++k) v[k] = (unsigned)((unsigned long long)v[k] * DT_MAX / sum);
+            if (scaled) *scaled = 1;
+        }
+    }
+    for (k = 0; k < 3; ++k) out[k] = v[k];
+    return 1;
+}
+static int DtParseCell(const char *text, int *out)  // one number 0 .. 100 (thousandths); 0 = bad
+{
+    char b[48];
+    unsigned v;
+    if (!text || !DtSqueeze(text, b, sizeof b) || !DtNumOf(b, &v)) return 0;
+    *out = (int)v;
+    return 1;
+}
+// "Hummer.Drink" (case ignored, spaces around the key ignored): 1 and the row / the item
+static int DtCellKey(const char *key, int *row, int *item)
+{
+    char b[96];
+    const char *dot;
+    if (!key || !DtSqueeze(key, b, sizeof b) || !(dot = strchr(b, '.'))) return 0;
+    *row = DtRowFind(b, (size_t)(dot - b));
+    *item = DtItemFind(dot + 1, strlen(dot + 1));
+    return *row >= 0 && *item >= 0;
+}
+static int DtFormatNum(unsigned v, char *b, size_t cap)  // the shortest decimal form: 11.45, 0.5, 3, 0.05
+{
+    char t[24];
+    int n;
+    if (v % 1000u) {
+        n = sprintf_s(t, sizeof t, "%u.%03u", v / 1000u, v % 1000u);
+        while (n > 0 && t[n - 1] == '0') t[--n] = 0;
+    } else {
+        n = sprintf_s(t, sizeof t, "%u", v / 1000u);
+    }
+    if ((size_t)n + 1 > cap) return 0;
+    memcpy(b, t, (size_t)n + 1);
+    return n;
+}
+static int DtFormatRow(const unsigned *num, char *b, size_t cap)  // "11.45, 0.5, 0.05"
+{
+    char x[3][24];
+    int k;
+    for (k = 0; k < 3; ++k)
+        if (!DtFormatNum(num[k], x[k], sizeof x[k])) return 0;
+    return sprintf_s(b, cap, "%s, %s, %s", x[0], x[1], x[2]);
+}
+static int DtFormatCell(int v, char *b, size_t cap) { return v < 0 ? 0 : DtFormatNum((unsigned)v, b, cap); }
+
+// ---------------------------------------------------------------- the two ini sections
+// sect / len: GetPrivateProfileSectionA's buffer ("key=value\0 ... \0"). A missing key / section = the default.
+typedef struct {
+    unsigned bad, scaled;      // rows (bits) whose text was not a row / was scaled down to 100 %
+    int badCells, unknownT, unknownF;
+    char firstBadCell[64], firstUnknown[64];
+} DtParseInfo;
+static void DtParseSections(DtTable *t, const char *sT, unsigned lT, const char *sF, unsigned lF, DtParseInfo *info)
+{
+    DtParseInfo dummy;
+    const char *p, *end;
+    int r;
+    if (!info) info = &dummy;
+    memset(info, 0, sizeof *info);
+    DtInit(t);
+    for (r = 0; r < DT_ROWS; ++r) {
+        const char *v = WtSectFind(sT, lT, DtRowKey(r));
+        unsigned n[3];
+        int sc;
+        if (!v) continue;
+        if (!DtParseRow(v, n, &sc)) {
+            info->bad |= 1u << r;
+            continue;
+        }
+        memcpy(t->num[r], n, sizeof n);
+        if (sc) info->scaled |= 1u << r;
+    }
+    for (p = sT, end = sT ? sT + lT : NULL; p && p < end && *p; p += strlen(p) + 1) {
+        const char *eq = strchr(p, '=');
+        int known = *p == ';' || *p == '#' || !eq;
+        if (!known) {
+            char k[64];
+            size_t kl = (size_t)(eq - p);
+            if (kl >= sizeof k) kl = sizeof k - 1;
+            memcpy(k, p, kl), k[kl] = 0;
+            {
+                char sq[64];
+                known = DtSqueeze(k, sq, sizeof sq) && DtRowFind(sq, strlen(sq)) >= 0;
+                if (!known && !info->unknownT++ && !info->firstUnknown[0]) strcpy_s(info->firstUnknown, sizeof info->firstUnknown, sq);
+            }
+        }
+    }
+    for (p = sF, end = sF ? sF + lF : NULL; p && p < end && *p; p += strlen(p) + 1) {
+        const char *eq = strchr(p, '=');
+        char k[64];
+        size_t kl;
+        int row, item, v;
+        if (*p == ';' || *p == '#' || !eq) continue;
+        kl = (size_t)(eq - p);
+        if (kl >= sizeof k) kl = sizeof k - 1;
+        memcpy(k, p, kl), k[kl] = 0;
+        if (!DtCellKey(k, &row, &item)) {
+            if (!info->unknownF++ && !info->firstUnknown[0]) strcpy_s(info->firstUnknown, sizeof info->firstUnknown, k);
+            continue;
+        }
+        if (t->cell[row][item] >= 0) continue;  // (the first of a repeated key counts)
+        if ((kWtItems[item].flags & WTF_NEVER_DROP) || !DtParseCell(eq + 1, &v)) {  // v3.78 V378-002: a never-drop item has no cell (DtSetCell refuses it too)
+            if (!info->badCells++) strcpy_s(info->firstBadCell, sizeof info->firstBadCell, p);
+            continue;
+        }
+        t->cell[row][item] = v;
+    }
+}
+// [DropTable] text for WritePrivateProfileSectionA: a note, the 21 page rows always, the five ini-only rows only when they
+// differ from the default. keepUnknown / keepLen: the old section's lines with a key of no row, kept as they were. 0 = does not fit.
+static unsigned DtFormatTableSect(const DtTable *t, const char *old, unsigned oldLen, char *buf, unsigned size)
+{
+    static const char kNote[] = "; chance per kill on Supply Drops Normal, in percent: common, uncommon, rare";
+    unsigned o = 0;
+    int r;
+    const char *p, *end;
+    if (sizeof kNote + 1u > size) return 0;
+    memcpy(buf, kNote, sizeof kNote), o = (unsigned)sizeof kNote;
+    for (r = 0; r < DT_ROWS; ++r) {
+        char v[80];
+        const char *key = DtRowKey(r);
+        int vl;
+        unsigned kl = (unsigned)strlen(key);
+        if (r >= DT_ROWS_PAGE && DtNumsDefault(t, r)) continue;
+        vl = DtFormatRow(t->num[r], v, sizeof v);
+        if (vl <= 0 || o + kl + 1u + (unsigned)vl + 2u > size) return 0;
+        memcpy(buf + o, key, kl), o += kl;
+        buf[o++] = '=';
+        memcpy(buf + o, v, (size_t)vl), o += (unsigned)vl;
+        buf[o++] = 0;
+    }
+    for (p = old, end = old ? old + oldLen : NULL; p && p < end && *p; p += strlen(p) + 1) {
+        const char *eq = strchr(p, '=');
+        char k[64], sq[64];
+        size_t kl;
+        if (*p == ';' || *p == '#' || !eq) continue;
+        kl = (size_t)(eq - p);
+        if (kl >= sizeof k) kl = sizeof k - 1;
+        memcpy(k, p, kl), k[kl] = 0;
+        if (DtSqueeze(k, sq, sizeof sq) && DtRowFind(sq, strlen(sq)) >= 0) continue;
+        if (o + (unsigned)strlen(p) + 2u > size) return 0;
+        memcpy(buf + o, p, strlen(p) + 1), o += (unsigned)strlen(p) + 1u;
+    }
+    if (o + 1u > size) return 0;
+    buf[o] = 0;
+    return o;
+}
+// [DropFine]: only the hand-set cells (an empty table: just the note), then the old section's unknown lines kept
+static unsigned DtFormatFineSect(const DtTable *t, const char *old, unsigned oldLen, char *buf, unsigned size)
+{
+    static const char kNote[] = "; optional: one item's chance per kill for one enemy, in percent (Supply Drops Normal); Enemy.Item = value";
+    unsigned o = 0;
+    int r, i;
+    const char *p, *end;
+    if (sizeof kNote + 1u > size) return 0;
+    memcpy(buf, kNote, sizeof kNote), o = (unsigned)sizeof kNote;
+    for (r = 0; r < DT_ROWS; ++r)
+        for (i = 0; i < DT_CELLS; ++i) {
+            char v[24], line[96];
+            int n;
+            if (t->cell[r][i] < 0) continue;
+            DtFormatCell(t->cell[r][i], v, sizeof v);
+            n = sprintf_s(line, sizeof line, "%s.%s=%s", DtRowKey(r), DtItemKey(i), v);
+            if (n <= 0 || o + (unsigned)n + 2u > size) return 0;
+            memcpy(buf + o, line, (size_t)n + 1), o += (unsigned)n + 1u;
+        }
+    for (p = old, end = old ? old + oldLen : NULL; p && p < end && *p; p += strlen(p) + 1) {
+        const char *eq = strchr(p, '=');
+        char k[64];
+        size_t kl;
+        int row, item;
+        if (*p == ';' || *p == '#' || !eq) continue;
+        kl = (size_t)(eq - p);
+        if (kl >= sizeof k) kl = sizeof k - 1;
+        memcpy(k, p, kl), k[kl] = 0;
+        if (DtCellKey(k, &row, &item)) continue;
+        if (o + (unsigned)strlen(p) + 2u > size) return 0;
+        memcpy(buf + o, p, strlen(p) + 1), o += (unsigned)strlen(p) + 1u;
+    }
+    if (o + 1u > size) return 0;
+    buf[o] = 0;
+    return o;
+}
+
+// ---------------------------------------------------------------- the edit API (for the pages of stage 3)
+// Every call works on the Normal level (mult 1) and the shares / ClassTilt the caller passes (the stored Supply Weights).
+// A number or a cell is clamped so the enemy's "any item" chance (DtNominalRaw) stays at or below 100 %; the call returns
+// the value stored. `dirty` is set when something changed.
+static double DtAnyItemNormal(const DtTable *t, int row, const unsigned *s, int tilt)
+{
+    double p[DT_CELLS];
+    return DtNominal(t, 1.0f, row, s, tilt, p);
+}
+static int DtFits(const DtTable *t, int row, const unsigned *s, int tilt)
+{
+    double p[DT_CELLS];
+    return DtNominalRaw(t, 1.0f, row, s, tilt, p) <= 1.0 + 1e-9;
+}
+static int DtGetNum(const DtTable *t, int row, int g) { return row >= 0 && row < DT_ROWS && g >= 0 && g < DTG_N ? (int)t->num[row][g] : -1; }
+static int DtGetCell(const DtTable *t, int row, int item) { return row >= 0 && row < DT_ROWS && item >= 0 && item < DT_CELLS ? t->cell[row][item] : -1; }
+static int DtSetNum(DtTable *t, int row, int g, int value, const unsigned *s, int tilt)  // -1 = bad row / group
+{
+    DtTable w;
+    int lo = 0, hi;
+    if (row < 0 || row >= DT_ROWS || g < 0 || g >= DTG_N) return -1;
+    if (value < 0) value = 0;
+    if (value > DT_MAX) value = DT_MAX;
+    w = *t;
+    w.num[row][g] = (unsigned)value;
+    if (!DtFits(&w, row, s, tilt)) {  // the largest value that fits (the sum grows with the value)
+        hi = value;
+        while (lo < hi) {
+            const int mid = (lo + hi + 1) / 2;
+            w.num[row][g] = (unsigned)mid;
+            if (DtFits(&w, row, s, tilt)) lo = mid;
+            else hi = mid - 1;
+        }
+        value = lo;
+    }
+    if (t->num[row][g] != (unsigned)value) t->num[row][g] = (unsigned)value, t->dirty = 1;
+    return value;
+}
+static int DtSetCell(DtTable *t, int row, int item, int value, const unsigned *s, int tilt)  // -1 = bad / never drops
+{
+    DtTable w;
+    int lo = 0, hi;
+    if (row < 0 || row >= DT_ROWS || item < 0 || item >= DT_CELLS || (kWtItems[item].flags & WTF_NEVER_DROP)) return -1;
+    if (value < 0) value = 0;
+    if (value > DT_MAX) value = DT_MAX;
+    w = *t;
+    w.cell[row][item] = value;
+    if (!DtFits(&w, row, s, tilt)) {
+        hi = value;
+        while (lo < hi) {
+            const int mid = (lo + hi + 1) / 2;
+            w.cell[row][item] = mid;
+            if (DtFits(&w, row, s, tilt)) lo = mid;
+            else hi = mid - 1;
+        }
+        value = lo;
+    }
+    if (t->cell[row][item] != value) t->cell[row][item] = value, t->dirty = 1;
+    return value;
+}
+static void DtClearCell(DtTable *t, int row, int item)
+{
+    if (row < 0 || row >= DT_ROWS || item < 0 || item >= DT_CELLS || t->cell[row][item] < 0) return;
+    t->cell[row][item] = -1, t->dirty = 1;
+}
+static void DtResetRow(DtTable *t, int row)  // numbers to the default, every cell cleared
+{
+    int g, i;
+    if (row < 0 || row >= DT_ROWS || DtRowIsDefault(t, row)) return;
+    for (g = 0; g < DTG_N; ++g) t->num[row][g] = DtDefaultNum(row, g);
+    for (i = 0; i < DT_CELLS; ++i) t->cell[row][i] = -1;
+    t->dirty = 1;
+}
+static void DtResetAll(DtTable *t)
+{
+    int r;
+    for (r = 0; r < DT_ROWS; ++r) DtResetRow(t, r);
+}
+// "changed since the default" per row is !DtRowIsDefault; the page's "since Options opened" mark is a memcmp of two tables
+#endif

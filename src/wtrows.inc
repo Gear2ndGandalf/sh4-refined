@@ -202,12 +202,14 @@ static int WtRowInput(int arg)  // the row's input (the page input calls the cur
 }
 // look.inc LkRowDraw: row 0 of the page shown, once a frame (xoff 0: not sliding). The cursor off a weight row settles the
 // edit; a weight row whose input did not run for three draws in a row is stepped from here (the fallback, logged once)
+static int CnShareWtArg(int arg);  // chances.inc (v3.78 CH378b): the weight row arg a spawn page's Share row edits (-1 = not one)
 static void WtRowsFrame(int lp)
 {
-    int op, orow, arg, kind;
+    int op, orow, arg, kind, wa;
     const LONG ran = InterlockedExchange(&g_whInRan, 0);
     if (!g_olOn || lp != g_lpage) return;
     kind = OlRowAt(lp, ActiveCursor(), &op, &orow, &arg);
+    if (kind == OLK_CHANCE && (wa = CnShareWtArg(arg)) >= 0) kind = OLK_WEIGHT, arg = wa;  // v3.78 CH378b: a spawn page's Share row is a weight row
     if (kind != OLK_WEIGHT) {
         g_whMiss = 0;
         if (g_wh.arg >= 0) WtLeave();

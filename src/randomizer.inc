@@ -440,6 +440,8 @@ static void RzRetireSpecials(void)
     }
 }
 // v3.65 RZ365R: the hidden keys (never written; read at the start and by the poll)  // v3.75 R1: + SeedPinned (the dll writes it with the seed)
+static void CnReadIni(void);  // chances.inc (v3.78 CH378)
+static void CnLeave(void);    // chances.inc (v3.78 CH378)
 static void RzReadHidden(int start)
 {
     char b[64];
@@ -464,6 +466,7 @@ static void RzReadHidden(int start)
     if (bad && start) Log("randomizer: [Randomizer] SeedPinned \"%s\" is not 0 or 1: 0 (a load brings back the save's seed)", b);
     if (v != (int)g_rzSeedPin && !start) Log("randomizer: [Randomizer] SeedPinned read again: %d", v);
     InterlockedExchange(&g_rzSeedPin, (LONG)v);
+    CnReadIni();  // v3.78 CH378: [Randomizer] GraphDrops (chances.inc)
 }
 static void RzReadIni(void)
 {
@@ -836,6 +839,7 @@ static void RzSnapshot(void)
 static int RzChanged(void)
 {
     int k;
+    CnLeave();  // v3.78 CH378: Options is closing (the exit scan): the Chances graph goes off, the hold is forgotten
     for (k = 0; k < RZS_N; ++k)
         if (*RzSetting(k) != g_rzSnap[k]) return 1;
     if (WtChanged()) return 1;  // v3.65 RZ365R

@@ -31,6 +31,8 @@ static int g_wtUser[WT_LISTS];                 // the section held the user's va
 static volatile LONG g_wtSerial[WT_LISTS];     // + 1 at every change of a list (the shown cache)
 static int g_wtTilt = 1, g_wtTiltKeep;         // [SupplyWeights] ClassTilt (hidden, 1; kept in the section when present)
 static int g_wtFallbackSaid;
+static void DtReadIni(void), DtIniReread(void), DtSnapshotOpen(void), DtDiscard(void), DtFlushLocked(int force), DtSessionLine(void);  // v3.78 DT378 (dtstore.inc, included at the end)
+static int DtChanged(void);
 static unsigned g_wtEdits[WT_LISTS], g_wtWrites[WT_LISTS], g_wtWriteFails[WT_LISTS];
 static WtTally g_wtTally[WT_LISTS];            // the plans' draws this session (WtNoteDraw)
 static volatile LONG g_wtQuotaMask;
@@ -74,6 +76,7 @@ static void WtFlushLocked(int force)
     int list;
     for (list = 0; list < WT_LISTS; ++list)
         if (g_wtDirty[list] && (force || (LONG)(now - g_wtDue[list]) >= 0)) WtWriteLocked(list, "an edit settled");
+    DtFlushLocked(force);  // v3.78 DT378: the drop table's own waiting edit
 }
 static void WtFlush(int force)
 {
@@ -176,6 +179,7 @@ static void WtReadIni(int itemsMode, int rerollOn, unsigned spread)  // randomiz
     WtTiltRead(1);
     for (list = 0; list < WT_LISTS; ++list) WtReadList(list, 1);
     for (list = 0; list < WT_LISTS; ++list) WtStartLine(list, itemsMode, rerollOn, spread);
+    DtReadIni();  // v3.78 DT378: [DropTable] / [DropFine] (dtstore.inc)
 }
 static void WtIniReread(void)  // randomizer.inc RzIniReread (the ini poll, GpLock held): an outside edit
 {
@@ -187,12 +191,14 @@ static void WtIniReread(void)  // randomizer.inc RzIniReread (the ini poll, GpLo
         if (g_wtDirty[list] || g_wtUnsaved[list]) continue;  // (an edit of ours waits / could not be saved: not undone)
         if (WtReadList(list, 0)) memcpy(g_wtSnap[list], g_wtS[list], sizeof g_wtSnap[list]);  // (also the snapshot, as RzIniReread)
     }
+    DtIniReread();  // v3.78 DT378: the drop table (its own unsaved / waiting flags)
 }
 static void WtSnapshot(void)  // randomizer.inc RzSnapshot (Options opens)
 {
     GpLock();
     WtFlushLocked(1);
     memcpy(g_wtSnap, g_wtS, sizeof g_wtSnap);
+    DtSnapshotOpen();  // v3.78 DT378
     g_wtRefList = -1, g_wtRefI = -1;
     GpUnlock();
 }
@@ -202,6 +208,7 @@ static int WtChanged(void)  // randomizer.inc RzChanged (the exit's change scan 
     int list, c = 0;
     WtFlush(1);  // (Options is closing: the waiting edit is written now; "No" then writes the snapshot back)
     for (list = 0; list < WT_LISTS; ++list) c |= WtListChanged(list);
+    c |= DtChanged();  // v3.78 DT378
     return c;
 }
 static void WtDiscard(void)  // randomizer.inc RzDiscard (GpLock held): "No" at the exit puts the snapshot back
@@ -213,6 +220,7 @@ static void WtDiscard(void)  // randomizer.inc RzDiscard (GpLock held): "No" at 
         WtChangedLocked(list);
         WtWriteLocked(list, "back to the values Options opened with");
     }
+    DtDiscard();  // v3.78 DT378: the drop table too
     WtFlushLocked(1);  // (an edit that came back to the snapshot's values still waits: written now)
 }
 
@@ -279,6 +287,7 @@ static void WtSessionLine(void)  // randomizer.inc RzSessionLine (the session su
         Log("weights: session: %s: %u edit(s), %u write(s)%s; drawn by weight: %s", kWtListName[list],
             g_wtEdits[list], g_wtWrites[list], g_wtWriteFails[list] ? " (SOME NOT SAVED)" : "", t);
     }
+    DtSessionLine();  // v3.78 DT378
 }
 
 // ---------------------------------------------------------------- for the menu (v365_iface.h; the Options thread)
@@ -382,3 +391,5 @@ static int WtRowChanged(int list, int i)
     if (!g_snapOn || !WtListOk(list) || i < 0 || i >= WtListN(list)) return 0;
     return g_wtS[list][i] != g_wtSnap[list][i];
 }
+
+#include "dtstore.inc"  // v3.78 DT378: the drop table store ([DropTable] / [DropFine]; after the weight store: it reads WtSupplyShares)

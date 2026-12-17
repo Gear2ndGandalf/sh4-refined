@@ -55,7 +55,7 @@ WEIGHT_SECTIONS = {'randomizeritems', 'randomizerenemies', 'supplyweights'}
 DENY_SECTIONS = {'custom', 'savebanks'}  # v3.75 B1-02: save banks (kept equal to preset_sim.h PsDenied)
 DENY_KEYS = {('log', 'level'), ('textures', 'folder'), ('window', 'monitor'), ('window', 'monitorname'), ('window', 'monitorpath'),
              ('sound', 'device'), ('sound', 'devicename')}
-LIVE_SECTIONS = {'items', 'randomizer', 'randomizeritems', 'randomizerenemies', 'supplyweights'}
+LIVE_SECTIONS = {'items', 'randomizer', 'randomizeritems', 'randomizerenemies', 'supplyweights', 'droptable'}
 LIVE_GAMEPLAY_EXCEPT = {'unbreakable', 'discardbroken'}
 LIVE_KEYS = {('input', 'omnimove'), ('input', 'mapshortcut')}
 PLACEHOLDER = '...'  # a value label that stands for "the steps between", not a value
@@ -228,7 +228,25 @@ def build():
                                        % (where, sect, key, table[k]['rule'], rec))
                     continue
                 table[k] = {'sect': sect, 'key': key, 'rule': rec, 'where': where}
+    # v3.78 DT378: the 26 [DropTable] keys (no Options row yet: stage 3 adds the pages, whose rows then list the same keys)
+    for key in drop_keys():
+        table.setdefault(('droptable', key.lower()), {'sect': 'DropTable', 'key': key, 'rule': ('PKV_DROPROW', None, 0.0, 0.0), 'where': 'droptable_sim.h'})
     return table, denied, forms
+
+
+def drop_keys():
+    """the 26 enemy keys of the drop table: the 21 Enemy Types keys (weights_sim.h kWtEnemies) + kDtExtra (droptable_sim.h)"""
+    with open(os.path.join(SRC, 'weights_sim.h'), 'r', encoding='utf-8', errors='replace') as f:
+        w = f.read()
+    with open(os.path.join(SRC, 'droptable_sim.h'), 'r', encoding='utf-8', errors='replace') as f:
+        d = f.read()
+    a = w[w.index('kWtEnemies[WT_N_ENEMIES] = {'):]
+    keys = re.findall(r'\{\s*"(\w+)"\s*,\s*WTEG_', a[:a.index('};')])
+    b = d[d.index('kDtExtra['):]
+    keys += re.findall(r'\{\s*"(\w+)"\s*,\s*\d', b[:b.index('};')])
+    if len(keys) != 26:
+        raise GenError('the drop table keys: %d found, 26 expected' % len(keys))
+    return keys
 
 
 def chain_text():
@@ -274,7 +292,7 @@ def render(table, chain):
     moved = []
     ents = sorted(table.values(), key=lambda e: (e['sect'].lower(), e['key'].lower()))
     lines = []
-    stats = {'live': 0, 'next': 0, 'PKV_ENUM': 0, 'PKV_INT': 0, 'PKV_DEC': 0, 'PKV_WEIGHT': 0}
+    stats = {'live': 0, 'next': 0, 'PKV_ENUM': 0, 'PKV_INT': 0, 'PKV_DEC': 0, 'PKV_WEIGHT': 0, 'PKV_DROPROW': 0}
     for e in ents:
         rule, words, lo, hi = e['rule']
         live = is_live(e['sect'], e['key'], chain, moved)
@@ -288,7 +306,7 @@ def render(table, chain):
          '// v3.73.0 U3: the ini keys a preset may carry (CONTRACT_P3P4 4.2). Sorted by section, then key, case ignored.',
          '#ifndef PRESET_KEYS_H', '#define PRESET_KEYS_H',
          'typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;',
-         'enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT };',
+         'enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };',
          'enum { PK_NEXT_START, PK_LIVE };',
          '#define PK_N %d' % len(ents),
          'static const PkKey kPkKeys[PK_N] = {'] + lines + ['};', '#endif', '']
@@ -331,8 +349,8 @@ def main():
     except GenError as ex:
         print('gen_preset_keys: ' + str(ex))
         return 1
-    print('keys: %d (live %d, next start %d), denied: %d, enum %d, int %d, dec %d, weight %d' % (
-        len(ents), st['live'], st['next'], len(denied), st['PKV_ENUM'], st['PKV_INT'], st['PKV_DEC'], st['PKV_WEIGHT']))
+    print('keys: %d (live %d, next start %d), denied: %d, enum %d, int %d, dec %d, weight %d, droprow %d' % (
+        len(ents), st['live'], st['next'], len(denied), st['PKV_ENUM'], st['PKV_INT'], st['PKV_DEC'], st['PKV_WEIGHT'], st['PKV_DROPROW']))
     print('denied: ' + ', '.join('[%s] %s' % d for d in sorted(denied, key=lambda d: (d[0].lower(), d[1].lower()))))
     if moved:
         print('LIVE moved to next start: ' + '; '.join(moved))

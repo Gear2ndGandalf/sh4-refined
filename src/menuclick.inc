@@ -60,6 +60,7 @@ static int FcClass(int lp, int row)
     // never reached its input (folderclick_sim.h cause 1). Its input already takes Enter or a click (FcClickOk), as a folder's:
     // it clicks as a folder-kind row. A pack slot is a value row (stock arrows / value column), as before.
     if (kind == OLK_ACTION) return FC_C_ROW;
+    if (kind == OLK_CHANCE) return arg == CNR_FOLLOW || arg == CNR_RESET || arg == CNR_ISRESET || arg == CNR_ESRESET ? FC_C_ROW : arg == CNR_PRESET ? FC_C_LABEL : FC_C_NONE;  // v3.78 CH378b: + the two Reset This Page actions; the Preset picker's label click is its Enter  // v3.78 CH378: the two actions click as folders; the pickers and numbers are value rows
     // v3.74 MENU374B: a pack row is combo-shaped (its arrows / value column switch it; a click on its label opens the pack's page,
     // packrows.inc PkRowInput through FcComboOk), and so is Your Cheats (modrows.inc ChRowIn). The pack page's switch and cheat
     // rows (DYR_PACKSW / DYR_CHEAT) are plain value rows: the stock arrows / value column only.

@@ -29,10 +29,13 @@ static float DescRowsBottom(void)
         if ((unsigned)p < 3) n = *(const int *)(ULONG_PTR)(0x655040 + 4 * p);
     }
     if (n < 1 || n > 32) n = 7;
-    return 96.0f + (float)(SlotRowStep(n) * (n - 1)) + 30.0f;
+    return 96.0f + (float)((OlTablePage(g_lpage) ? 22 : SlotRowStep(n)) * (n - 1)) + 30.0f;  // v3.78 CH378: the Chances table pages' pitch
 }
 // Nothing of the description below this: the canvas bottom, or on the Subtitle Style page the top of its preview line
 // (subtitles.inc SubPreview: font 0, bottom at y 424, up to 1.3 x 30 px with the Huge size, and its box).
+// v3.78 CH378: the Chances table pages (Enemy Drops, Fine Tune) draw the graph under their rows, so their description sits one line
+// lower (OL_TABLE_DESC_SHIFT: y 420, one line; the canvas ends at 448)
+static int DescShift(void) { return g_olOn && OlTablePage(g_lpage) ? OL_TABLE_DESC_SHIFT : 0; }
 static float DescFloor(void)
 {
     if (g_lpage == LP_SUBT && g_subOn) return 376.0f;  // v3.54 OL34: Interface > Subtitles
@@ -62,7 +65,7 @@ static const BYTE *DescPlanFor(int bank, int id, int which, DfPlan *p)
     b.maxW = DESC_RIGHT - DESC_X;
     b.spacing = DescSpacingNow();
     b.minSpacing = b.spacing < 1.0f ? b.spacing : 1.0f;
-    b.y = DESC_Y;
+    b.y = DESC_Y + (float)DescShift();
     b.rowsBottom = DescRowsBottom();
     b.floorY = DescFloor();
     b.lineH = lh * (448.0f / 480.0f);  // the layout's line pitch is in 480-high units
@@ -81,6 +84,7 @@ static int DescDraw(int bank, int id, int x, int y, int shadow)
     const BYTE *alt = NULL;
     DfPlan p;
     int r, dy;
+    const int sh = DescShift();  // v3.78 CH378
     p.mode = DF_PASS;
     if (!g_descOn || bank < 0) return draw(bank, id, x, y);
     __try {
@@ -91,19 +95,19 @@ static int DescDraw(int bank, int id, int x, int y, int shadow)
         p.mode = DF_PASS, alt = NULL;
     }
     if (p.mode <= DF_SAME) {
-        if (!shadow) g_descPage = g_lpage, g_descTop = DESC_Y, g_descBottom = DESC_Y + g_descLineH, g_descRight = DESC_X + p.wAfter;
-        return draw(bank, id, x, y);
+        if (!shadow) g_descPage = g_lpage, g_descTop = DESC_Y + (float)sh, g_descBottom = DESC_Y + (float)sh + g_descLineH, g_descRight = DESC_X + p.wAfter;
+        return draw(bank, id, x, y + sh);
     }
     dy = (int)floor(p.dy + 0.5f);
     if (p.spacing != sp0) *(volatile float *)0x1261C20 = p.spacing;
-    r = alt ? draw(-1, (int)(ULONG_PTR)alt, x, y + dy) : draw(bank, id, x, y + dy);
+    r = alt ? draw(-1, (int)(ULONG_PTR)alt, x, y + sh + dy) : draw(bank, id, x, y + sh + dy);
     if (p.spacing != sp0) *(volatile float *)0x1261C20 = sp0;
     if (!shadow) {
         static DWORD s_seen[48];
         static int s_n;
         int i;
         g_descPage = g_lpage;
-        g_descTop = DESC_Y + (float)dy;
+        g_descTop = DESC_Y + (float)(sh + dy);
         g_descBottom = g_descTop + (float)p.lines * g_descLineH;
         g_descRight = DESC_X + p.wAfter;
         for (i = 0; i < s_n && s_seen[i] != (DWORD)id; ++i) {}

@@ -208,6 +208,11 @@ EXTRA += EXTRA373
 # v3.74 MENU374B: the pack pages' leaf title (replaced by the pack's name at run time) and page 44's Back line
 EXTRA374 = [('OLW_T_CHEATS', 'T', 'Cheats'), ('OLW_BACK_MORE_PACKS', 'D', 'Back to More Packs.')]
 EXTRA += EXTRA374
+# v3.78 CH378: the three Chances pages' titles (look.inc draws "Parent > Page"), their Back lines and Enemy Drops' grey reason
+EXTRA378 = [('OLW_T_CHANCES', 'T', 'Chances'), ('OLW_T_ITEM_SPAWNS', 'T', 'Item Spawns'), ('OLW_T_ENEMY_SPAWNS', 'T', 'Enemy Spawns'), ('OLW_T_ENEMY_DROPS', 'T', 'Enemy Drops'), ('OLW_T_FINE_TUNE', 'T', 'Fine Tune'),
+            ('OLW_BACK_CHANCES', 'D', 'Back to Chances.'), ('OLW_BACK_ENEMY_DROPS', 'D', 'Back to Enemy Drops.'),
+            ('OLW_DROPS_COMMON_GREY', 'D', 'Never dies.')]
+EXTRA += EXTRA378
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
 # (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'
 # order: test\layout_sim_test.c checks every key against WtKey)

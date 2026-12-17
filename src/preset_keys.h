@@ -3,9 +3,9 @@
 #ifndef PRESET_KEYS_H
 #define PRESET_KEYS_H
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
-enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT };
+enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 197
+#define PK_N 223
 static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -19,6 +19,32 @@ static const PkKey kPkKeys[PK_N] = {
     { "Camera", "TurnSpeed", PKV_DEC, PK_NEXT_START, 0, 0, 1 },
     { "Camera", "WallMargin", PKV_INT, PK_NEXT_START, 0, 0, 200 },
     { "Camera", "WallZoom", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
+    { "DropTable", "Andrew", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Cynthia", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "GumHead", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "GumHead2", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Hummer", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Jasper", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Patient", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Richard", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "SnifferDog", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "SnifferDog2", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Tremer", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "TwinVictim", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "TwinVictim2", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Victim01", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Victim04", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Victim10", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Victim12", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Victim13", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Victim14", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "WallMan", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "WallMan2", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "WallMan3", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Walter", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Wheelchair", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Wheelchair2", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
+    { "DropTable", "Whitestool", PKV_DROPROW, PK_LIVE, 0, 0, 0 },
     { "ExtraMenu", "Chest", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
     { "ExtraMenu", "Eileen", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
     { "ExtraMenu", "Load", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },

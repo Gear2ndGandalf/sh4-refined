@@ -117,6 +117,7 @@
 // ---------------------------------------------------------------- pure part (no game memory)
 #include "enemies_sim.h"  // v3.32 DHS332: EnmIsCopyId (the copy ids; include-guarded, already in when enemies.inc is)
 #include "weights_sim.h"  // v3.65 RZ365D: the Supply Weights entries, L_supply, WtMask, the WTW_* grey reasons (include-guarded)
+#include "droptable_sim.h"  // v3.78 DT378: the drop table rows, DtMasses, DtNominal (include-guarded; pure)
 // v3.38 DR338: 0 Off, 1 Rare, 2 Normal, 3 Abundant (v3.37: 0 Off, 1 Normal, 2 Generous; the ini keeps the name, never
 // the number, so the new order changes no saved setting). The Options row's values (gameplay.inc kGpName[GP_DROP]) are
 // these names in this order (DropsInstall checks it).
@@ -906,6 +907,10 @@ static int DropRecOurs(const unsigned char *r)
 #define DRW_N (DRG_N + 1)
 typedef char DropWtGroupsFit[WTD_COMMON == 0 && WTD_UNCOMMON == 1 && WTD_RARE == 2 && WTD_WEAPON == 3 && WTD_N == 4 &&
                              DRG_COMMON == 0 && DRG_UNCOMMON == 1 && DRG_RARE == 2 && DRG_N == 3 && WT_N_SUPPLY <= 64 ? 1 : -1];
+typedef char DtClassesFit[DTK_WEAK == 0 && DRC_WEAK == 0 && DTK_STRONG == 1 && DRC_STRONG == 1 && DTK_GHOST == 2 && DRC_GHOST == 2 &&
+                         DTK_NAMED == 3 && DRC_NAMED == 3 && DTK_WALTER == 4 && DRC_WALTER == 4 && DTK_N == 5 && DRC_N == 5 &&
+                         DTG_COMMON == 0 && DRG_COMMON == 0 && DTG_UNCOMMON == 1 && DRG_UNCOMMON == 1 && DTG_RARE == 2 && DRG_RARE == 2 &&
+                         DTG_N == 3 && DRG_N == 3 ? 1 : -1];  // v3.78 DT378: droptable_sim.h's class and group numbers are drops.inc's
 static const char *const kDropBandName[DRW_N] = { "common", "uncommon", "rare", "weapons" };
 // stage 2's draws: v3.64's group salts (DropDecideClass: rare 5, uncommon 2, common 6) and 13 for the weapons; 14 redraws
 // a group without an eligible item; 15 is ClassTilt 0's one-stage item draw (DESIGN 7 names no salt for it)
@@ -977,7 +982,7 @@ static WtMask DropEligOf(const unsigned *s, int ownedGuns, WtMask ownedW, WtMask
 // (WtLegacySupply: L_supply with ClassTilt 1), tilt = WTP_TILT (ClassTilt 1), owned = the guns (DROP_NEED_* bits, the
 // legacy path's), elig = DropEligOf (unused on the legacy path)
 typedef struct { const unsigned *s; int legacy, tilt, owned; WtMask elig; } DropWtIn;
-enum { DWP_LEGACY, DWP_TILT, DWP_FLAT };            // the path: v3.64's draw, the two-stage draw, ClassTilt 0's one stage
+enum { DWP_LEGACY, DWP_TILT, DWP_FLAT, DWP_FINE };  // the path: v3.64's draw, the two-stage draw, ClassTilt 0's one stage, v3.78's fine tune
 enum { DWO_BAD, DWO_LOST, DWO_ITEM, DWO_NONE };     // bad level / class, the roll missed, an item, nothing eligible
 typedef struct {
     int path, outcome;
@@ -990,20 +995,10 @@ typedef struct {
 // ALL its items, eligible or not). With L_supply: W_g = D_g, no weapons: m_g = chance_g, v3.64's bands. Returns T.
 static float DropWtMasses(int level, int cls, const unsigned *s, double *m)
 {
-    const float r = DropClassChance(level, cls, DRG_RARE), n = DropClassChance(level, cls, DRG_UNCOMMON),
-                c = DropClassChance(level, cls, DRG_COMMON), T = r + n + c;  // (as DropDecideClass's last threshold)
-    unsigned W[DRW_N] = { 0, 0, 0, 0 };
-    double k[DRG_N], sum = 0.0;
-    int i, g;
-    for (i = 0; i < WT_N_SUPPLY; ++i) W[kWtSupply[i].drop] += s[i];
-    m[DRG_WEAPON] = (double)T * (W[DRG_WEAPON] < WT_TOTAL ? W[DRG_WEAPON] : WT_TOTAL) / (double)WT_TOTAL;
-    for (g = 0; g < DRG_N; ++g) {
-        const unsigned d = DropWtD(g);
-        k[g] = d ? (double)DropClassChance(level, cls, g) * W[g] / d : 0.0;
-        sum += k[g];
-    }
-    for (g = 0; g < DRG_N; ++g) m[g] = sum > 0.0 ? ((double)T - m[DRG_WEAPON]) * k[g] / sum : 0.0;
-    return T;
+    float ch[DRG_N];  // v3.78 DT378: the arithmetic moved to droptable_sim.h DtMasses (the same operations, the row's chances may replace the class's)
+    int g;
+    for (g = 0; g < DRG_N; ++g) ch[g] = DropClassChance(level, cls, g);
+    return DtMasses(ch, s, m);
 }
 // the band of x in [0, total of m) in v3.64's order; with rounding past the end, the last band with a mass; -1 = none
 static int DropWtBand(const double *m, double x, WtMask bands)
@@ -1050,16 +1045,18 @@ static WtMask DropWtBandsElig(const unsigned *s, WtMask elig)
 // The item of a kill / a down under Supply Weights, 0 = none (DESIGN 7). The legacy path is v3.64's DropDecideClass
 // verbatim. The weighted path draws whether anything drops with the same u (draw 12) against the same T, so the drop
 // chance never changes; only "nothing eligible" (every eligible entry at 0 %) lowers it, by the user's own weights.
-static int DropDecideW(int level, int cls, unsigned key, const DropWtIn *in, DropWtOut *o)
+// v3.78 DT378: ch (NULL = the class's) = the three chances of the roll after the level factor (common, uncommon, rare): a drop
+// table row's numbers; the legacy branch (v3.64's draw) only ever runs with ch NULL
+static int DropDecideWC(int level, int cls, const float *ch, unsigned key, const DropWtIn *in, DropWtOut *o)
 {
     double m[DRW_N];
     float u, T;
     int band, e;
     memset(o, 0, sizeof *o);
     o->band = o->from = o->entry = -1;
-    o->path = in->legacy ? DWP_LEGACY : in->tilt ? DWP_TILT : DWP_FLAT;
+    o->path = in->legacy && !ch ? DWP_LEGACY : in->tilt ? DWP_TILT : DWP_FLAT;
     if (level <= 0 || level >= DROP_LEVELS || cls < 0 || cls >= DRC_N) return 0;
-    if (in->legacy) {
+    if (in->legacy && !ch) {
         const int item = DropDecideClass(level, cls, key, in->owned);
         o->outcome = item ? DWO_ITEM : DWO_LOST;
         o->band = item ? DropGroupOf(item) : -1;
@@ -1067,7 +1064,8 @@ static int DropDecideW(int level, int cls, unsigned key, const DropWtIn *in, Dro
         return item;
     }
     u = DropU01(key, 12);
-    T = DropWtMasses(level, cls, in->s, m);
+    if (ch) T = DtMasses(ch, in->s, m);
+    else T = DropWtMasses(level, cls, in->s, m);
     if (!(u < T)) {
         o->outcome = DWO_LOST;
         return 0;
@@ -1107,6 +1105,88 @@ static int DropDecideW(int level, int cls, unsigned key, const DropWtIn *in, Dro
     }
     o->outcome = DWO_ITEM, o->entry = e, o->share = in->s[e];
     return kWtSupply[e].item;
+}
+static int DropDecideW(int level, int cls, unsigned key, const DropWtIn *in, DropWtOut *o)
+{
+    return DropDecideWC(level, cls, NULL, key, in, o);
+}
+// v3.78 DT378 (PLAN 3.3): the fine path: a drop table row with at least one hand-set cell. p = DtNominal (the cells replace
+// their items' chances, nothing else moves; the sum is the roll's chance, at most 1); one uniform draw (key draw 12) below the
+// sum = a drop; the band by the bands' sums of p in v3.64's order (rare, uncommon, common, weapons); a band with no eligible
+// item is redrawn among the bands that have one (salt 14, as the weighted path); the item among the band's eligible entries in
+// proportion to p (the band's salt). Nothing eligible at all = no drop.
+static int DropDecideFine(int level, const DtTable *tb, int row, unsigned key, const DropWtIn *in, DropWtOut *o)
+{
+    double p[DT_CELLS], bs[DRW_N] = { 0, 0, 0, 0 }, sum, tot = 0.0, x, acc = 0.0;
+    WtMask ok = 0;
+    float u;
+    int i, band, e = -1, n = 0;
+    memset(o, 0, sizeof *o);
+    o->band = o->from = o->entry = -1;
+    o->path = DWP_FINE;
+    if (level <= 0 || level >= DROP_LEVELS) return 0;
+    sum = DtNominal(tb, kDropRates[level].mult, row, in->s, in->tilt != 0, p);
+    u = DropU01(key, 12);
+    if (!(u < sum)) {
+        o->outcome = DWO_LOST;
+        return 0;
+    }
+    for (i = 0; i < DT_CELLS; ++i) {
+        bs[kWtItems[i].drop] += p[i];
+        if (p[i] > 0.0 && (in->elig >> i & 1u)) ok |= WT_BIT(kWtItems[i].drop);
+    }
+    band = DropWtBand(bs, (double)u, WT_ALL(DRW_N));
+    if (band < 0 || !(ok >> band & 1u)) {
+        double s2 = 0.0;
+        int g;
+        for (g = 0; g < DRW_N; ++g)
+            if ((ok >> g & 1u) && bs[g] > 0.0) s2 += bs[g];
+        o->from = band;
+        if (!(s2 > 0.0)) {
+            o->outcome = DWO_NONE;
+            return 0;
+        }
+        band = DropWtBand(bs, (double)DropU01(key, DROP_SALT_REDRAW) * s2, ok);
+        if (band < 0) {
+            o->outcome = DWO_NONE;
+            return 0;
+        }
+    }
+    o->band = band;
+    for (i = 0; i < DT_CELLS; ++i)
+        if (kWtItems[i].drop == band && p[i] > 0.0 && (in->elig >> i & 1u)) tot += p[i], ++n;
+    if (!(tot > 0.0)) {  // (cannot happen: the band holds an eligible entry)
+        o->outcome = DWO_NONE;
+        return 0;
+    }
+    x = (double)DropU01(key, kDropBandSalt[band]) * tot;
+    for (i = 0; i < DT_CELLS; ++i) {
+        if (kWtItems[i].drop != band || !(p[i] > 0.0) || !(in->elig >> i & 1u)) continue;
+        acc += p[i];
+        e = i;
+        if (x < acc) break;
+    }
+    o->outcome = DWO_ITEM, o->entry = e, o->nElig = n;
+    o->share = (unsigned)(p[e] * 1000000.0 + 0.5), o->total = (unsigned)(tot * 1000000.0 + 0.5);
+    return kWtItems[e].item;
+}
+// v3.78 DT378: the roll of a row. The row is the one DtRowOf named (row -1, no table, or a row equal to its default: today's
+// code, DropDecideW, untouched: v3.77.1's draws exactly). An edited row: the weighted path with the row's three numbers in place
+// of the class's (legacy Supply Weights then run as the two-stage draw with ClassTilt 1: the caller gives `in` its eligibility); a row with a
+// hand-set cell: the fine path.
+static int DropDecideRow(int level, int cls, const DtTable *tb, int row, unsigned key, const DropWtIn *in, DropWtOut *o)
+{
+    DropWtIn w;
+    float ch[DRG_N];
+    int g;
+    if (!tb || row < 0 || row >= DT_ROWS || DtRowIsDefault(tb, row) || level <= 0 || level >= DROP_LEVELS)
+        return DropDecideW(level, cls, key, in, o);
+    w = *in;
+    if (w.legacy) w.tilt = 1;
+    w.legacy = 0;
+    if (DtRowHasCells(tb, row)) return DropDecideFine(level, tb, row, key, &w, o);
+    for (g = 0; g < DRG_N; ++g) ch[g] = DtChanceF(tb->num[row][g]) * kDropRates[level].mult;
+    return DropDecideWC(level, cls, ch, key, &w, o);
 }
 // v3.65 RZ365D: a lying weapon drop of ours whose weapon is owned now (DropOwnedClear ends it). Only our 'SD' records
 // (DropRecOurs; never W-E's 'PD' ones, never the game's own); obtained = the game's byte array 0x13D7FF8 (index = item)
@@ -1540,7 +1620,7 @@ static void DropMenuMask(WtMask *E, unsigned char *why)
     if (why) memcpy(why, s_why, WT_N_MAX);
 }
 // the session's draws (DropSessionLine): per entry, and the paths
-static unsigned g_dropWtDrawn[WT_N_SUPPLY], g_dropWtPath[3], g_dropWtNone, g_dropWtRedrawn;
+static unsigned g_dropWtDrawn[WT_N_SUPPLY], g_dropWtPath[4], g_dropWtNone, g_dropWtRedrawn;
 static int g_dropWtSaidFlags = -1;
 static unsigned g_dropWtSaidSum;
 // the shares and the path now, said once and again whenever they change (the menu, an ini re-read)
@@ -1561,16 +1641,17 @@ static void DropWtStateLog(int flags, const unsigned *s)
         flags & WTP_TILT ? 1 : 0, o ? b : "(none on)");
 }
 // the item of this roll (DropDecideW with the shares and the eligibility now); 0 = none, *o says why
-static int DropSupplyDecide(int level, int cls, unsigned roll, int owned, DropWtOut *o)
+static int DropSupplyDecide(int level, int cls, const DtTable *tb, int row, unsigned roll, int owned, DropWtOut *o)  // v3.78 DT378: + the drop table row (row -1 / default = v3.77.1's draw)
 {
     unsigned s[WT_N_MAX];
     DropWtIn in;
-    int flags, item;
+    int flags, item, rowOn;
     memset(s, 0, sizeof s);
     flags = WtSupplyShares(s);
     DropWtStateLog(flags, s);
     in.s = s, in.legacy = (flags & WTP_LEGACY) != 0, in.tilt = (flags & WTP_TILT) != 0, in.owned = owned, in.elig = 0;
-    if (!in.legacy) {
+    rowOn = tb && row >= 0 && !DtRowIsDefault(tb, row);  // v3.78 DT378: an edited row never takes v3.64's draw
+    if (!in.legacy || rowOn) {
         // v3.67 FIX1 (MODES_AUDIT_367 D1): + the weapons with a static pickup shown in this room (never a drop beside it)
         const WtMask held = DropOwnedWeapons() | DropLyingWeapons(), here = DropStaticWeaponsHere() & ~held;
         const WtMask ownedW = held | here;                              // (one of each weapon lying at most)
@@ -1589,7 +1670,7 @@ static int DropSupplyDecide(int level, int cls, unsigned roll, int owned, DropWt
                 LogV("supply drops: %s not drawn in this room: a pickup of it lies here (no second copy beside it)", nb);
         }
     }
-    item = DropDecideW(level, cls, roll, &in, o);
+    item = DropDecideRow(level, cls, tb, row, roll, &in, o);  // v3.78 DT378 (DropDecideW for a row equal to its default)
     if (o->outcome != DWO_BAD) ++g_dropWtPath[o->path];
     if (o->outcome == DWO_NONE) ++g_dropWtNone;
     if (o->outcome == DWO_ITEM) {
@@ -1599,7 +1680,7 @@ static int DropSupplyDecide(int level, int cls, unsigned roll, int owned, DropWt
     return item;
 }
 // the weighted draw's line for a drop (the design's "class c, group g (redrawn from ...), share x % of n eligible")
-static void DropWtSay(const DropWtOut *o, int cls)
+static void DropWtSay(const DropWtOut *o, const char *cname)  // v3.78 DT378: cname = the class, or the drop table row's key
 {
     char from[80];
     from[0] = 0;
@@ -1607,8 +1688,8 @@ static void DropWtSay(const DropWtOut *o, int cls)
     if (o->path == DWP_TILT && o->from >= 0 && o->from < DRW_N)  // (DESIGN 9: "redrawn from weapons: none eligible / One Weapon")
         sprintf_s(from, sizeof from, " (redrawn from %s: %s)", kDropBandName[o->from],
                   o->from == DRG_WEAPON && RzWeaponsOut() ? "One Weapon" : "none eligible");
-    LogV("supply drops: Supply Weights drew %s: class %s, group %s%s, its share %.1f %% of %d eligible there",
-         DropItemName(kWtSupply[o->entry].item), cls >= 0 && cls < DRC_N ? kDropClassName[cls] : "?",
+    LogV("supply drops: Supply Weights drew %s: %s %s, group %s%s, its share %.1f %% of %d eligible there",
+         DropItemName(kWtSupply[o->entry].item), o->path == DWP_FINE ? "fine tune of" : "class", cname,
          o->path == DWP_FLAT ? "any (ClassTilt 0)" : kDropBandName[o->band >= 0 && o->band < DRW_N ? o->band : 0], from,
          o->total ? 100.0 * o->share / o->total : 0.0, o->nElig);
 }
@@ -1623,8 +1704,8 @@ static void DropSessionLine(void)
     for (i = 0; i < WT_N_SUPPLY && o < (int)sizeof b - 40; ++i)
         if (g_dropWtDrawn[i]) o += sprintf_s(b + o, sizeof b - o, "%s%s %u", o ? ", " : "", kWtSupply[i].key, g_dropWtDrawn[i]);
     Log("session: supply drops drew %u item(s) (rolls by v3.64's draw %u, weighted %u, ClassTilt 0 %u; %u redrawn to another "
-        "group, %u with nothing eligible): %s", n, g_dropWtPath[DWP_LEGACY], g_dropWtPath[DWP_TILT], g_dropWtPath[DWP_FLAT],
-        g_dropWtRedrawn, g_dropWtNone, o ? b : "none");
+        "group, %u with nothing eligible; fine tune %u): %s", n, g_dropWtPath[DWP_LEGACY], g_dropWtPath[DWP_TILT], g_dropWtPath[DWP_FLAT],
+        g_dropWtRedrawn, g_dropWtNone, g_dropWtPath[DWP_FINE], o ? b : "none");
 }
 // a lying weapon drop of ours is ended once its weapon is owned (DESIGN 7; only DropRecOurs records: DropWeaponStale).
 // Gameplay ticks only. v3.67 FIX2 (Codex WP367-001): no 300 rule any more: in the loaded room it waits only while the
@@ -1694,14 +1775,31 @@ static void DropOnEvent(const BYTE *t, const BYTE *w, int type, int variant, int
                           ? DropGhostDownNext(&g_dropGhostD, stage, visit, DropGhostBeingKey(copy, ident, id))
                           : -1;
     const int cls = DropClassOfTier(tier, ident);  // v3.38 DR338c: one roll by class
+    // v3.78 DT378: the drop table row of this being (-1 = none: today's class rule); a row equal to its default rolls exactly as
+    // its class did (DropDecideRow), an edited one uses its own numbers: the logs then name the row and give its chances
+    const int row = tier == DRT_NONE || cls < 0 ? -1 : DtRowOf(type, variant, ident, ghost);
+    const DtTable *const tb = row >= 0 ? DtDrawSnap() : NULL;
+    const int rowOn = tb && !DtRowIsDefault(tb, row);
+    const float lvMult = level > 0 && level < DROP_LEVELS ? kDropRates[level].mult : 0.0f;
+    const float rc0 = rowOn ? DtChanceF(tb->num[row][DRG_COMMON]) * lvMult : DropClassChance(level, cls, DRG_COMMON),
+                rc1 = rowOn ? DtChanceF(tb->num[row][DRG_UNCOMMON]) * lvMult : DropClassChance(level, cls, DRG_UNCOMMON),
+                rc2 = rowOn ? DtChanceF(tb->num[row][DRG_RARE]) * lvMult : DropClassChance(level, cls, DRG_RARE);
+    const float anyC = rc0 + rc1 + rc2;  // (DropClassAny's own sum, in its order)
+    const char *const cname = rowOn ? DtRowKey(row) : cls >= 0 ? kDropClassName[cls] : "?";
     DropWtOut wo = { DWP_LEGACY, DWO_BAD, -1, -1, -1, 0, 0, 0 };  // v3.65 RZ365D: Supply Weights (v3.64's DropDecideClass when the shares are L_supply with ClassTilt 1)
-    const int item = tier == DRT_NONE || cls < 0 ? 0 : DropSupplyDecide(level, cls, roll, owned, &wo);
+    const int item = tier == DRT_NONE || cls < 0 ? 0 : DropSupplyDecide(level, cls, tb, row, roll, owned, &wo);
     DropRecView v[DROP_REC_MAX];  // v3.35 PK335
     int recycle, maxSeq, recI = -1, model, tex, ok;
     float pos[3], yaw;
     (void)t;
     (void)hp;
     if (tier == DRT_NONE || cls < 0) return;
+    if (row >= 0 && !rowOn && (int)kDtRowClass[row] != DTK_NONE && (int)kDtRowClass[row] != cls) {  // v3.78 DT378: the game's gauge says another class than the row's default: today's class rolls
+        static volatile LONG s_qrc;
+        if (LogQuota(&s_qrc, 5))
+            LogAnomaly("supply drops", "type %02X/%d rolls the %s class but its drop table row %s defaults to the %s class (the roll keeps the gauge's class)",
+                       type, variant, kDropClassName[cls], DtRowKey(row), kDropClassName[kDtRowClass[row]]);
+    }
     ++g_dropRoomT.kills, g_dropRoomT.copies += copy != 0;  // v3.33 EN333: the room's tally
     if (!item && wo.outcome == DWO_NONE) {  // v3.65 RZ365D: the roll won but no entry is eligible (the user's own weights)
         static volatile LONG s_q;
@@ -1709,7 +1807,7 @@ static void DropOnEvent(const BYTE *t, const BYTE *w, int type, int variant, int
         if (LogQuota(&s_q, 100))
             Log("supply drops: no drop: the roll won (%.4f < %.4f, the %s class) but nothing is eligible: every entry of Supply "
                 "Weights that could drop now (a gun for its ammo, a weapon not yours, loaded here, not out in One Weapon games) "
-                "is at 0 %%", DropU01(roll, 12), DropClassAny(level, cls), kDropClassName[cls]);
+                "is at 0 %%", DropU01(roll, 12), anyC, cname);
         return;
     }
     if (!item) {
@@ -1722,9 +1820,8 @@ static void DropOnEvent(const BYTE *t, const BYTE *w, int type, int variant, int
             else sprintf_s(dn, sizeof dn, "life %d", life);
             LogV("supply drops: no drop: %s%s %02X/%d (%s) in room %d:%d, %s: roll %.4f >= %.4f (the %s chance at %s: rare %.4f, "
                  "uncommon %.4f, common %.4f); key %08X", copy ? "a copy of " : "", ident >= 0 ? kDropIdentName[ident] : gdown >= 0 ? "ghost" : "type",
-                 type, variant, kDropTierName[tier], stage, room, dn, DropU01(roll, 12), DropClassAny(level, cls), kDropClassName[cls],
-                 kGpName[GP_DROP][level], DropClassChance(level, cls, DRG_RARE), DropClassChance(level, cls, DRG_UNCOMMON),
-                 DropClassChance(level, cls, DRG_COMMON), key);
+                 type, variant, kDropTierName[tier], stage, room, dn, DropU01(roll, 12), anyC, cname,
+                 kGpName[GP_DROP][level], rc2, rc1, rc0, key);
         }
         return;
     }
@@ -1801,7 +1898,7 @@ static void DropOnEvent(const BYTE *t, const BYTE *w, int type, int variant, int
         *(short *)(r + 2) = 0;
         *(unsigned *)(r + 0x74) = 0;
     }
-    DropWtSay(&wo, cls);  // v3.65 RZ365D: the weighted draw's own line (verbose; none on v3.64's draw)
+    DropWtSay(&wo, cname);  // v3.65 RZ365D: the weighted draw's own line (verbose; none on v3.64's draw)
     if (copy) {  // v3.32 DHS332: the session ledger only (nothing saved changes for a copy)
         DropCopyCommit(&g_dropCopyL, tier);
         ++g_dropCopyN;
@@ -1809,11 +1906,11 @@ static void DropOnEvent(const BYTE *t, const BYTE *w, int type, int variant, int
             Log("supply drops: %s from a copy of %s %02X/%d (copy %08X, its down %d this world visit, %s of the ghost chance %.4f) in "
                 "stage %d room %d at %.0f %.0f %.0f (record %d; it fades in %.0f s)", DropItemName(item),
                 ident >= 0 ? kDropIdentName[ident] : "ghost", type, variant, id, gdown + 1, kDropGroupName[DropGroupOf(item) >= 0 ? DropGroupOf(item) : 0],
-                DropClassAny(level, cls), stage, room, pos[0], pos[1], pos[2], recI, DROP_AGE_S);  // v3.38 DR338c
+                anyC, stage, room, pos[0], pos[1], pos[2], recI, DROP_AGE_S);  // v3.38 DR338c
         else if (ident >= 0)
             Log("supply drops: %s from a copy of %s (copy %08X, stage %d, visit %d, copy down %d; %s, the %s class) at %.0f %.0f %.0f (record %d)",
                 DropItemName(item), kDropIdentName[ident], id, stage, visit, g_dropCopyL.downs - 1,
-                kDropGroupName[DropGroupOf(item) >= 0 ? DropGroupOf(item) : 0], kDropClassName[cls], pos[0], pos[1], pos[2], recI);  // v3.38 DR338c
+                kDropGroupName[DropGroupOf(item) >= 0 ? DropGroupOf(item) : 0], cname, pos[0], pos[1], pos[2], recI);  // v3.38 DR338c
         else
             Log("supply drops: %s from a copy of type %02X/%d (%s, copy %08X, life %d) in stage %d room %d (record %d; copies this "
                 "world visit: %d / %d; %d copy drops this session)", DropItemName(item), type, variant, kDropTierName[tier], id,
@@ -1827,12 +1924,12 @@ static void DropOnEvent(const BYTE *t, const BYTE *w, int type, int variant, int
     if (tier == DRT_GHOST)  // v3.35 GH335
         Log("supply drops: %s from %s %02X/%d (char %08X, its down %d this world visit, %s of the ghost chance %.4f) in stage %d room "
             "%d at %.0f %.0f %.0f (record %d; it fades in %.0f s)", DropItemName(item), ident >= 0 ? kDropIdentName[ident] : "ghost",
-            type, variant, id, gdown + 1, kDropGroupName[DropGroupOf(item) >= 0 ? DropGroupOf(item) : 0], DropClassAny(level, cls),
+            type, variant, id, gdown + 1, kDropGroupName[DropGroupOf(item) >= 0 ? DropGroupOf(item) : 0], anyC,
             stage, room, pos[0], pos[1], pos[2], recI, DROP_AGE_S);  // v3.38 DR338c
     else if (ident >= 0)
         Log("supply drops: %s from %s (stage %d, visit %d, top-level down %d; %s, the %s class) at %.0f %.0f %.0f (record %d)", DropItemName(item),
             kDropIdentName[ident], stage, visit, (L->b[0] + 255) & 0xFF, kDropGroupName[DropGroupOf(item) >= 0 ? DropGroupOf(item) : 0],
-            kDropClassName[cls], pos[0], pos[1], pos[2], recI);  // v3.38 DR338c
+            cname, pos[0], pos[1], pos[2], recI);  // v3.38 DR338c
     else
         Log("supply drops: %s from type %02X/%d (%s, gauge %.1f, char %08X, life %d) in stage %d room %d (record %d; world visit "
             "%d: %d / %d)", DropItemName(item), type, variant, kDropTierName[tier], g_dropG[type][variant], id, life, stage, room,

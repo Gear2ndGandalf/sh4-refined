@@ -27,7 +27,7 @@
 
 #define LK_DN 9  // v3.58 PV358: the grey lines (one per dependent row; was 8: + Filter Strength, V53 + 552 was free)
 enum { LK_T0 = 512, LK_R0 = LK_T0 + 24, LK_D0 = LK_R0 + 8, LK_END = LK_D0 + LK_DN };  // MSG_V53 + 512 .. 575 (BRIEF_COMMON: w3's)
-typedef char LkIdsFit[LK_END <= 576 && 38 - 22 <= 16 && LP_MAX == 45 && LKR_N <= 8 ? 1 : -1];  // v3.74 MENU374B: 45 (pages 43 / 44's titles: MSG_V73 + DY_TITLE40 + 3 / 4)  // v3.73: LP_MAX 43 (was LP_MAX - 38 <= 2): pages 40 .. 42's titles are MSG_V73 + DY_TITLE40 + 0 .. 2  // v3.69: pages 38 / 39's titles are MSG_V66 + V66_TITLE38 / +1  // v3.65 RZ365A: pages 0 .. 21's titles here (LK_T0 + lp), 22 .. 37's in MSG_V65 + 0 .. 15 (was LP_MAX <= 24)
+typedef char LkIdsFit[LK_END <= 576 && 38 - 22 <= 16 && LP_MAX == 50 && LKR_N <= 8 ? 1 : -1];  // v3.74 MENU374B: 45 (pages 43 / 44's titles: MSG_V73 + DY_TITLE40 + 3 / 4)  // v3.73: LP_MAX 43 (was LP_MAX - 38 <= 2): pages 40 .. 42's titles are MSG_V73 + DY_TITLE40 + 0 .. 2  // v3.69: pages 38 / 39's titles are MSG_V66 + V66_TITLE38 / +1  // v3.65 RZ365A: pages 0 .. 21's titles here (LK_T0 + lp), 22 .. 37's in MSG_V65 + 0 .. 15 (was LP_MAX <= 24)
 typedef char LkBlockFit[MSG_V53 + 576 == MSG_V54 ? 1 : -1];  // the block before v3.54's  // v3.54 OL34
 
 #define LK_STRIP_Y 68         // the strip's top: the title is font 0 at y 36 (0x5259C3), row 0 at y 96
@@ -59,7 +59,7 @@ static volatile LONG g_lkStripGo = -1;  // the top page a click asked for (PageK
 static BYTE g_lkGrey65[768];
 // v3.65 RZ365A: a page's "Parent > Page" id: pages 0 .. 21 in the V53 block (LK_T0 + lp), 22 .. 37 in MSG_V65 + 0 .. 15
 static DWORD LkTitleId(int lp) { return lp < 22 ? MSG_V53 + LK_T0 + lp : lp < 38 ? MSG_V65 + V65_TITLE0 + (lp - 22) : lp < 40 ? MSG_V66 + V66_TITLE38 + (lp - 38) :
-                                        MSG_V73 + DY_TITLE40 + (lp - 40); }  // v3.69: 38 / 39 in X-PK's reserved block of MSG_V66  // v3.73: 40 .. 42 in MSG_V73
+                                        lp < LP_V74_END ? MSG_V73 + DY_TITLE40 + (lp - 40) : MSG_V73 + CnTitleOff(lp); }  // v3.78 CH378: 45 .. 47 in MSG_V73 + CN_TITLE0  // v3.69: 38 / 39 in X-PK's reserved block of MSG_V66  // v3.73: 40 .. 42 in MSG_V73
 static const BYTE *LkText(int id)
 {
     const int i = id - MSG_V53;
@@ -67,7 +67,11 @@ static const BYTE *LkText(int id)
         const BYTE *t = g_lkTitle[OlV66TitleLp(id - MSG_V66)];  // v3.73: the range pinned (V66_TITLE_END; was + (LP_MAX - 38): 126 / 128 safe)
         return t[0] == 0x00 && t[1] == 0x80 ? t : g_lkEmpty;
     }
-    if (id >= MSG_V73 + DY_TITLE40 && id < MSG_V73 + DY_TITLE40 + (LP_MAX - 40)) {  // v3.73 P3 / P4: pages 40 .. 42
+    if (id >= MSG_V73 && id < MSG_V73 + V73_N && CnTitleLp(id - MSG_V73) >= 0) {  // v3.78 CH378: pages 45 .. 49 (CN_TITLE0 / CN_TITLE1)
+        const BYTE *t = g_lkTitle[CnTitleLp(id - MSG_V73)];
+        return t[0] == 0x00 && t[1] == 0x80 ? t : g_lkEmpty;
+    }
+    if (id >= MSG_V73 + DY_TITLE40 && id < MSG_V73 + DY_TITLE40 + (LP_V74_END - 40)) {  // v3.73 P3 / P4: pages 40 .. 42
         const BYTE *t = g_lkTitle[40 + id - (MSG_V73 + DY_TITLE40)];
         return t[0] == 0x00 && t[1] == 0x80 ? t : g_lkEmpty;
     }
@@ -318,6 +322,9 @@ static int __cdecl OlOpen24(BYTE *c, int k);  // Randomizer > Item Types
 static int __cdecl OlOpen26(BYTE *c, int k);  // Randomizer > Enemy Types
 static int WtRowGrey(int arg);         // wtrows.inc (included by layout.inc, after this file)
 static void WtRowsFrame(int lp);       // wtrows.inc: once a frame, row 0 of the page shown
+static int CnRowGrey(int arg);         // chances.inc (v3.78 CH378)
+static void CnFrame(int lp);           // chances.inc: once a frame, row 0 of the page shown (the graph)
+static void CnLeave(void);             // chances.inc: a new Options opening
 static void WtLeave(void);             // wtrows.inc: settle a weight edit (a new Options opening)
 // v3.69: LK65_CHEATS = Gameplay > Your Content > Your Cheats (modrows.inc ChRowIn), grey "Needs Your Content on." while Your Content is Off (DEPS)
 enum { LK65_INCL, LK65_ITYPES, LK65_ETYPES, LK65_SWEIGHTS, LK65_CHEATS, LK65_PACING, LK65_N };  // v3.70 fix 2 (audit D7): LK65_PACING = Display > Frame Pacing (pacediag.inc), grey at 30 fps / FrameMode 1
@@ -380,6 +387,7 @@ static int Lk65RowGrey(int page, int row)  // LkRowGrey: a v3.65 DEPS row whose 
     if (k >= 0) return !Lk65On(k);
     switch (OlRowAt(page, row, &op, &orow, &arg)) {
     case OLK_WEIGHT: return WtRowGrey(arg);
+    case OLK_CHANCE: return CnRowGrey(arg);  // v3.78 CH378
     case OLK_DYN: return DyRowGrey(arg);  // v3.73 P3 / P4 (CONTRACT_P3P4.md 2.1 step 5): the provider's grey (an "Off (folder)" pack)
     }
     return 0;
@@ -497,6 +505,7 @@ static void LkRowDraw(int row, int slot, const BYTE *obj, int xoff)
     if (row == 0 && xoff == 0 && (unsigned)slot < 3 && slot == *(volatile int *)0x1091B1C) {  // v3.65 RZ365A: once a frame, the page shown
         __try {
             WtRowsFrame(g_slotPage[slot]);  // (also with [Options] Look=0: the weight rows' settle and the hold's fallback)
+            CnFrame(g_slotPage[slot]);      // v3.78 CH378: the Chances graph (off the table pages: off)
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             static LONG s_f;
             if (LogQuota(&s_f, 3)) LogAnomaly("options", "the weight rows' frame step faulted (page %d)", g_slotPage[slot]);
@@ -627,6 +636,7 @@ static void LkReset(void)  // ResetPages (523E4B): a new Options opening
     g_lkLastLp = -1, g_lkStable = 0;
     for (p = 0; p < 3; ++p) g_lkTitleShown[p] = g_lpTitle[p];  // the stock pages in their own slots (no LoadSlot)
     WtLeave();  // v3.65 RZ365A: a weight edit left open by the last opening settles (W-R writes it)
+    CnLeave();  // v3.78 CH378: the Chances rows' hold and the graph
 }
 static void LkInstall(void)  // InstallPages, after the pages are in
 {

@@ -1,0 +1,178 @@
+// v3.78 GR378: prints the geometry of src/graph_sim.h for the real default tables as plain text (tools\render_graph.py draws it).
+// graph_dump [textScale]   (default 1; the panel is 300 x 240 units, the matrix 560 x 230, the compact one 170 x 250)
+//   FONT <char code> <7 row bytes>      the 5 x 7 font of perfhud_sim.h, once
+//   CASE <sheet> <style name> <w> <h>   a graph starts (coordinates are local to its panel: 0, 0 = its top-left)
+//   T x0 y0 x1 y1 x2 y2 AARRGGBB        a triangle
+//   L x y scale AARRGGBB text           a label (top-left, perfhud font pixels x scale)
+//   END
+// Build: test\build_graph_dump.cmd (x86 /O2, as the tests).
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "../src/weights_sim.h"
+#include "../src/graph_sim.h"
+
+// the full item names of drops.inc DropItemName (copied, the file is not included), in kWtItems order
+static const char *const kItemName[WT_N_ITEMS] = {
+    "Nutrition Drink", "Ampoule", "Portable Medical Kit", "Pistol Bullets", "Revolver Bullets", "Silver Bullets", "Holy Candle",
+    "Saint Medallion", "Sword of Obedience", "Steel Pipe", "Paper-Cutting Knife", "Aluminium Bat", "Wine Bottle", "Spade", "Rusty Axe",
+    "Pickaxe of Despair", "Chainsaw", "Driver", "3-Wood", "3-Iron", "4-Iron", "5-Iron", "6-Iron", "7-Iron", "8-Iron", "9-Iron",
+    "Pitching Wedge", "Sand Wedge", "Putter", "Pistol", "Richard's Revolver", "Stun Gun", "Bug Spray", "Torch"
+};
+// the Enemy Types row labels of the Options (ol_words.h OLW_ET_*_L), in kWtEnemies order
+static const char *const kEnemyName[WT_N_ENEMIES] = {
+    "Hummer", "Sniffer Dog", "Tough Sniffer Dog", "Twin Victim", "Tough Twin Victim", "Gum Head", "Thief Gum Head", "Tremer",
+    "Wheelchair", "Whitestool", "Victim 01", "Victim 04", "Victim 10", "Victim 12", "Victim 13", "Victim 14", "Cynthia", "Jasper",
+    "Andrew", "Richard", "Walter"
+};
+static const char *const kStyleName[GR_STYLES] = { "bars", "pie", "strip", "tiles", "odds" };
+
+static GrTri g_tri[GR_MAX_TRI];
+static GrLabel g_lab[GR_MAX_LABEL];
+static GrOut g_o;
+static GrIn g_in;
+static int g_scale = 1;
+
+static void Emit(const char *sheet, const GrIn *in)
+{
+    int i;
+    g_o.tri = g_tri, g_o.triCap = GR_MAX_TRI, g_o.lab = g_lab, g_o.labCap = GR_MAX_LABEL;
+    GrBuild(in, &g_o);
+    printf("CASE %s %s %d %d\n", sheet, kStyleName[in->style], (int)in->w, (int)in->h);
+    for (i = 0; i < g_o.nTri; ++i)
+        printf("T %.2f %.2f %.2f %.2f %.2f %.2f %08X\n", g_tri[i].x[0], g_tri[i].y[0], g_tri[i].x[1], g_tri[i].y[1], g_tri[i].x[2],
+               g_tri[i].y[2], g_tri[i].c);
+    for (i = 0; i < g_o.nLab; ++i) printf("L %.2f %.2f %d %08X %s\n", g_lab[i].x, g_lab[i].y, g_lab[i].scale, g_lab[i].c, g_lab[i].text);
+    printf("END %d tri %d lab%s\n", g_o.nTri, g_o.nLab, g_o.overflow ? " OVERFLOW" : "");
+}
+
+// v3.78 GR378 (S2b): "graph_dump 1 snap" prints only the Walter wide panel as the game draws it: GrToPixels at the 1080p
+// factor 2.41 (text rectangles snapped to whole pixels), as T lines in pixels (+0.5: Direct3D 9's pixel centres are the
+// integers, the renderer's are the half integers) after a SNAP line that gives the factor.
+static GrVtx g_snapV[GR_MAX_VTX];
+static void EmitSnap(const char *sheet, const GrIn *in, float f)
+{
+    GrMap m;
+    int i, n, lost = 0;
+    m.ox = m.oy = 0.0f, m.sx = m.sy = f;
+    g_o.tri = g_tri, g_o.triCap = GR_MAX_TRI, g_o.lab = g_lab, g_o.labCap = GR_MAX_LABEL;
+    GrBuild(in, &g_o);
+    n = GrToPixels(&g_o, &m, g_snapV, GR_MAX_VTX, &lost);
+    printf("CASE %s %s %d %d\nSNAP %.4f\n", sheet, kStyleName[in->style], (int)in->w, (int)in->h, f);
+    for (i = 0; i + 3 <= n; i += 3)
+        printf("T %.2f %.2f %.2f %.2f %.2f %.2f %08X\n", g_snapV[i].x + 0.5f, g_snapV[i].y + 0.5f, g_snapV[i + 1].x + 0.5f, g_snapV[i + 1].y + 0.5f,
+               g_snapV[i + 2].x + 0.5f, g_snapV[i + 2].y + 0.5f, g_snapV[i].c);
+    printf("END %d vertices (%d tri + text) lost %d\n", n, g_o.nTri, lost);
+}
+
+// the drop classes of the plan's section 3.2 (percent: common, uncommon, rare) of the 21 enemy rows
+static void ClassOf(int e, double *c, double *u, double *r)
+{
+    if (e == 9) *c = *u = *r = 0.0;                                   // Whitestool: never dies
+    else if (e == 0 || e == 1 || e == 2 || e == 7 || e == 8) *c = 11.45, *u = 0.5, *r = 0.05;   // weak
+    else if (e >= 3 && e <= 6) *c = 9.9, *u = 2.0, *r = 0.1;          // strong
+    else if (e >= 10 && e <= 15) *c = 7.75, *u = 4.0, *r = 0.25;      // ghost
+    else if (e >= 16 && e <= 19) *c = 5.0, *u = 4.0, *r = 3.0;        // named ghost
+    else *c = 7.0, *u = 4.0, *r = 1.0;                                // Walter
+}
+// one enemy's 34 item values (percent per kill) from its class: common / 3 each, Kit 2/3 + Candle 1/3 of uncommon, rare / 4 each
+static void DropRow(double c, double u, double r, double *v)
+{
+    int i;
+    for (i = 0; i < WT_N_ITEMS; ++i) v[i] = 0.0;
+    v[0] = v[3] = v[4] = c / 3.0;     // Drink, Pistol Bullets, Revolver Bullets
+    v[2] = u * 2.0 / 3.0, v[6] = u / 3.0;   // Kit, Candle
+    v[1] = v[5] = v[7] = v[8] = r / 4.0;    // Ampoule, Silver Bullets, Medallion, Sword
+}
+static void DropSet(GrIn *in, const char *title, const double *v, double rest, int sel)
+{
+    int i;
+    memset(in, 0, sizeof *in);
+    in->n = WT_N_ITEMS, in->sel = sel, in->rest = rest, in->title = title, in->scale = g_scale;
+    in->groupName[0] = "Common", in->groupName[1] = "Uncommon", in->groupName[2] = "Rare", in->groupName[3] = "Weapons";
+    in->restName = "No Drop";
+    in->selRow = in->selCol = -1;
+    for (i = 0; i < WT_N_ITEMS; ++i) {
+        in->e[i].v = v[i], in->e[i].group = kWtItems[i].drop, in->e[i].name = kItemName[i];
+        if (kWtItems[i].flags & WTF_NEVER_DROP) in->e[i].flags |= GR_DIM;   // Pistol, Torch: no pickup text yet
+    }
+}
+static void Sheet(const char *sheet, const GrIn *base, float w, float h)
+{
+    int s;
+    for (s = 0; s < GR_STYLES; ++s) {
+        g_in = *base;
+        g_in.style = s, g_in.x = 0.0f, g_in.y = 0.0f, g_in.w = w, g_in.h = h;
+        Emit(sheet, &g_in);
+    }
+}
+
+int main(int argc, char **argv)
+{
+    static GrIn hum, wal, itm, enm, mtx;
+    double v[WT_N_ITEMS], c, u, r;
+    int i, k;
+    if (argc > 1) g_scale = atoi(argv[1]);
+    if (g_scale < 1 || g_scale > 3) g_scale = 1;
+    for (i = 0; i < PERF_GLYPHS; ++i) {
+        printf("FONT %d", (int)(unsigned char)kPerfFont[i].c);
+        for (k = 0; k < 7; ++k) printf(" %d", (int)kPerfFont[i].row[k]);
+        printf("\n");
+    }
+    // Hummer (weak): 12 % in all, picked Portable Medical Kit
+    ClassOf(0, &c, &u, &r);
+    DropRow(c, u, r, v);
+    DropSet(&hum, "Hummer: any item 12 %", v, 88.0, 2);
+    // Walter: 7 / 4 / 1 and the Sword of Obedience set by hand to 2.5 %
+    ClassOf(20, &c, &u, &r);
+    DropRow(c, u, r, v);
+    v[8] = 2.5;
+    DropSet(&wal, "Walter: any item 14.25 %", v, 100.0 - (7.0 + 4.0 + 0.75 + 2.5), 8);
+    wal.e[8].flags |= GR_HAND;
+    // Item Spawns: kWtLItems (basis points of the list) as percent
+    memset(&itm, 0, sizeof itm);
+    itm.n = WT_N_ITEMS, itm.sel = 12, itm.title = "Item Spawns: what a pickup spot becomes", itm.scale = g_scale;
+    itm.groupName[0] = "Supplies", itm.groupName[1] = "Melee", itm.groupName[2] = "Long", itm.groupName[3] = "Short", itm.groupName[4] = "Other";
+    itm.selRow = itm.selCol = -1;
+    for (i = 0; i < WT_N_ITEMS; ++i) {
+        itm.e[i].v = (double)kWtLItems[i] / 100.0, itm.e[i].group = kWtItems[i].group, itm.e[i].name = kItemName[i];
+        if (kWtItems[i].flags & WTF_NEVER_PLACE) itm.e[i].flags |= GR_DIM;   // cannot appear in a pickup spot
+    }
+    // Enemy Spawns: kWtDefEnemies
+    memset(&enm, 0, sizeof enm);
+    enm.n = WT_N_ENEMIES, enm.sel = 5, enm.title = "Enemy Spawns: what a monster becomes", enm.scale = g_scale;
+    enm.groupName[0] = "Monsters", enm.groupName[1] = "Victims", enm.groupName[2] = "Story Ghosts";
+    enm.selRow = enm.selCol = -1;
+    for (i = 0; i < WT_N_ENEMIES; ++i) enm.e[i].v = (double)kWtDefEnemies[i] / 100.0, enm.e[i].group = kWtEnemies[i].group, enm.e[i].name = kEnemyName[i];
+    if (argc > 2 && !strcmp(argv[2], "snap")) {
+        for (i = 0; i < GR_STYLES; ++i) {
+            g_in = wal;
+            g_in.style = i, g_in.x = g_in.y = 0.0f, g_in.w = 440.0f, g_in.h = 176.0f;
+            EmitSnap("snap_drops_walter", &g_in, 2.41f);
+        }
+        return 0;
+    }
+    Sheet("drops_hummer", &hum, 300.0f, 240.0f);
+    Sheet("drops_walter", &wal, 300.0f, 240.0f);
+    Sheet("item_spawns", &itm, 300.0f, 240.0f);
+    Sheet("enemy_spawns", &enm, 300.0f, 240.0f);
+    Sheet("wide_drops_hummer", &hum, 440.0f, 176.0f);   // the wide panel under the rows
+    Sheet("wide_drops_walter", &wal, 440.0f, 176.0f);
+    Sheet("wide_item_spawns", &itm, 440.0f, 176.0f);
+    Sheet("wide_enemy_spawns", &enm, 440.0f, 176.0f);
+    Sheet("compact_hummer", &hum, 170.0f, 250.0f);   // the width that is left beside the rows at 4:3
+    // the matrix: 21 enemies x 34 items, the default table
+    DropSet(&mtx, "Enemy Drops: the whole table", v, 0.0, -1);
+    mtx.style = GR_TILES, mtx.x = 0.0f, mtx.y = 0.0f, mtx.w = 560.0f, mtx.h = 230.0f;
+    mtx.rows = WT_N_ENEMIES, mtx.cols = WT_N_ITEMS, mtx.selRow = 5, mtx.selCol = 2;
+    for (i = 0; i < WT_N_ENEMIES; ++i) {
+        mtx.rowName[i] = kEnemyName[i];
+        ClassOf(i, &c, &u, &r);
+        DropRow(c, u, r, v);
+        for (k = 0; k < WT_N_ITEMS; ++k) mtx.m[i][k] = v[k];
+    }
+    Emit("tiles_matrix", &mtx);
+    mtx.w = 440.0f, mtx.h = 176.0f;   // the wide panel: names shortened by the cut, row pitch 7 units
+    Emit("wide_tiles_matrix", &mtx);
+    return 0;
+}

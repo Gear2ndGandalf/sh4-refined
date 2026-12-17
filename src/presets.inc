@@ -16,7 +16,8 @@
 #define PS_UNDO_TMP "presets_undo.sh4rtmp"
 static char g_psText[PS_FILE_MAX + 2];
 static PsFile g_psPf;
-static char g_psUndoBuf[40000];
+static char g_psCurFine[PS_FINE_MAX];  // v3.78 DT378: the player's [DropFine] before a load (PsFineFilter), for the undo record
+static char g_psUndoBuf[72000];  // v3.78 DT378: + the [PresetUndoFine] cells (was 40000)
 static char g_psOutBuf[PS_FILE_MAX];
 static char g_psCurV[PK_N][256];
 // ---------------------------------------------------------------- paths
@@ -129,6 +130,18 @@ static int PsEnsureParent(const char *path)
 }
 
 // ---------------------------------------------------------------- 4.4: what a preset load / undo calls
+// v3.78 DT378: the player's whole [DropFine] read for the undo record, and a section put in its place (an empty list deletes it)
+static void PsFineRead(void)
+{
+    static char sect[PS_FINE_MAX];
+    DWORD len = GetPrivateProfileSectionA("DropFine", sect, sizeof sect, g_iniPath);
+    PsFineFilter(len ? sect : NULL, len, g_psCurFine, sizeof g_psCurFine);
+}
+static int PsFineWrite(const char *list)  // 1 = written
+{
+    if (!list[0]) return WritePrivateProfileStringA("DropFine", NULL, NULL, g_iniPath) != 0;
+    return WritePrivateProfileSectionA("DropFine", list, g_iniPath) != 0;
+}
 static void PsApplyLive(void)
 {
     WIN32_FILE_ATTRIBUTE_DATA a;
@@ -177,6 +190,7 @@ static int PsUndoApply(const char *pack, const char *why)  // 1 = every value ba
         return 0;
     }
     PsUndoParse(g_psText, strlen(g_psText), &g_psPf, missing, &nm, stem, sizeof stem);
+    DtPresetPrepare();  // v3.78 V378-001: a waiting drop table edit is written before the undo values go back over it
     for (i = 0; i < g_psPf.n; ++i) {
         const PkKey *k = &kPkKeys[g_psPf.e[i].pk];
         if (!WritePrivateProfileStringA(k->sect, k->key, g_psPf.e[i].value, g_iniPath)) {
@@ -193,6 +207,10 @@ static int PsUndoApply(const char *pack, const char *why)  // 1 = every value ba
         } else if (k->live) ++nLive;
         else ++nNext, PsWaitAdd(waits, sizeof waits, k->sect);
     }
+    if (g_psPf.dropSeen && !PsFineWrite(g_psPf.fine)) {  // v3.78 DT378: the old [DropFine] back
+        ++nFail;
+        Log("presets: could not put [DropFine] back (error %lu)", (unsigned long)GetLastError());
+    }
     PsApplyLive();
     if (nFail) {
         Log("presets: the settings of the pack \"%s\" put back with %d error(s) (%s): %s kept", pack, nFail, why, PS_UNDO_NAME);
@@ -204,33 +222,44 @@ static int PsUndoApply(const char *pack, const char *why)  // 1 = every value ba
         waits[0] ? "; waiting for a restart:" : "", waits);
     return 1;
 }
-static void PsPackApply(const char *folder, const char *md5, const char *why)  // the active pack's settings.ini, recorded
+// v3.78 PRE378 (the Chances hub's Preset row): the apply body of a pack's settings.ini, shared with a preset file. set = the file,
+// lab = its name (the log lines, the skipped keys), what = `the pack "X"` / `the preset "X"`, stem = the undo record's name lines
+// (a pack: its Pack= / Md5= lines; a preset: none, so PsPackSync never undoes it), stemBad = the record's lines after a partly applied
+// pack (NULL = none). Returns 1 = applied, 0 = the file is not there, -1 = not applied.
+static int PsApplyCore(const char *set, const char *lab, const char *what, const char *stem, const char *stemBad, const char *why,
+                       const char *mem, unsigned memLen)  // mem != NULL: the text is built in (no file read)
 {
-    char dir[MAX_PATH], set[MAX_PATH], undoP[MAX_PATH], undoT[MAX_PATH], stem[2 * CU_NAME_MAX + 64], waits[400] = "";
+    char undoP[MAX_PATH], undoT[MAX_PATH], waits[400] = "";
     const char *cur[PK_N];
     DWORD got = 0;
-    int i, ul, nLive = 0, nNext = 0, nFail = 0;
+    int i, ul, nLive = 0, nNext = 0, nFail = 0, rr;
     PsSkipCtx ctx;
-    if (!CuJoin(dir, sizeof dir, g_cuDir, folder) || !CuJoin(set, sizeof set, dir, "settings.ini") || CuReadRaw(set, g_psText, PS_FILE_MAX + 1, &got) != 1) {
-        Log("presets: the settings of the pack \"%s\" could not be read: not applied", folder);
-        return;
+    if (mem) {  // v3.78 PRE378b: an embedded preset (chances_presets.h)
+        if (memLen >= PS_FILE_MAX) return -1;
+        memcpy(g_psText, mem, memLen), g_psText[memLen] = 0, got = memLen, rr = 1;
+    } else rr = CuReadRaw(set, g_psText, PS_FILE_MAX + 1, &got);
+    if (rr == 0) return 0;
+    if (rr != 1) {
+        Log("presets: the settings of %s could not be read: not applied", what);
+        return -1;
     }
-    ctx.stem = folder, ctx.n = 0;
+    ctx.stem = lab, ctx.n = 0;
     PsParse(g_psText, got, &g_psPf, PsOnSkip, &ctx);
-    if (ctx.n > 16) Log("presets: \"%s\": %d more keys skipped", folder, ctx.n - 16);
+    if (ctx.n > 16) Log("presets: \"%s\": %d more keys skipped", lab, ctx.n - 16);
     for (i = 0; i < g_psPf.n; ++i) {
         const PkKey *k = &kPkKeys[g_psPf.e[i].pk];
         GetPrivateProfileStringA(k->sect, k->key, "\x01", g_psCurV[i], sizeof g_psCurV[i], g_iniPath);
         cur[i] = g_psCurV[i][0] == '\x01' && !g_psCurV[i][1] ? NULL : g_psCurV[i];
     }
-    _snprintf_s(stem, sizeof stem, _TRUNCATE, "%s\r\nPack=%s\r\nMd5=%s", folder, folder, md5);  // the record lines (PkUndoRecord)
-    ul = PsUndoText(&g_psPf, cur, stem, g_psUndoBuf, sizeof g_psUndoBuf);
+    DtPresetPrepare();  // v3.78 V378-001: a waiting drop table edit is written first (the undo record and the reread see it)
+    if (g_psPf.dropSeen) PsFineRead();  // v3.78 DT378: the player's [DropFine] goes into the undo record too
+    ul = PsUndoTextF(&g_psPf, cur, stem, g_psPf.dropSeen ? g_psCurFine : NULL, g_psUndoBuf, sizeof g_psUndoBuf);
     // v3.76 L3: the record is written at its NEW place data\ (made here, never through a link), its temp beside it
     if (ul < 0 || !PsOwnDir(undoP, sizeof undoP) || !PsEnsureDir(undoP) || !PsUndoPlace(undoP, sizeof undoP, 0, 0) ||
         !PsUndoPlace(undoT, sizeof undoT, 1, 0) || !PsEnsureParent(undoP) ||
         PsWriteFile(undoP, undoT, g_psUndoBuf, (DWORD)ul, 1) != 1) {
-        Log("presets: the settings of the pack \"%s\" not applied: the undo file could not be written%s", folder, ul < 0 ? " (a value could not be kept)" : "");
-        return;
+        Log("presets: the settings of %s not applied: the undo file could not be written%s", what, ul < 0 ? " (a value could not be kept)" : "");
+        return -1;
     }
     PsUndoOldDrop();
     for (i = 0; i < g_psPf.n; ++i) {
@@ -241,15 +270,43 @@ static void PsPackApply(const char *folder, const char *md5, const char *why)  /
         } else if (k->live) ++nLive;
         else ++nNext, PsWaitAdd(waits, sizeof waits, k->sect);
     }
-    if (nFail) {  // SH4-374-002 (b3): a partly applied pack is not recorded as applied: the next sync puts back and applies again
-        _snprintf_s(stem, sizeof stem, _TRUNCATE, "%s\r\nPack=%s\r\nMd5=incomplete", folder, folder);
-        ul = PsUndoText(&g_psPf, cur, stem, g_psUndoBuf, sizeof g_psUndoBuf);
+    if (g_psPf.dropSeen && !PsFineWrite(g_psPf.fine)) {  // v3.78 DT378: the file's [DropFine] replaces the player's (empty = removed)
+        ++nFail;
+        Log("presets: could not write [DropFine] (error %lu)", (unsigned long)GetLastError());
+    }
+    if (nFail && stemBad) {  // SH4-374-002 (b3): a partly applied pack is not recorded as applied: the next sync puts back and applies again
+        ul = PsUndoTextF(&g_psPf, cur, stemBad, g_psPf.dropSeen ? g_psCurFine : NULL, g_psUndoBuf, sizeof g_psUndoBuf);
         if (ul < 0 || PsWriteFile(undoP, undoT, g_psUndoBuf, (DWORD)ul, 1) != 1)
-            Log("presets: %d setting(s) of the pack \"%s\" not written and the undo record could not be marked: they are not retried", nFail, folder);
+            Log("presets: %d setting(s) of %s not written and the undo record could not be marked: they are not retried", nFail, what);
     }
     PsApplyLive();
-    Log("presets: the settings of the pack \"%s\" applied (%s): %d set (%d at the next start), %d skipped%s%s", folder, why, nLive + nNext, nNext,
+    Log("presets: the settings of %s applied (%s): %d set (%d at the next start), %d skipped%s%s", what, why, nLive + nNext, nNext,
         g_psPf.skipped + nFail, waits[0] ? "; waiting for a restart:" : "", waits);
+    return nFail ? -1 : 1;
+}
+static void PsPackApply(const char *folder, const char *md5, const char *why)  // the active pack's settings.ini, recorded
+{
+    char dir[MAX_PATH], set[MAX_PATH], stem[2 * CU_NAME_MAX + 64], bad[2 * CU_NAME_MAX + 64], what[CU_NAME_MAX + 24];
+    if (!CuJoin(dir, sizeof dir, g_cuDir, folder) || !CuJoin(set, sizeof set, dir, "settings.ini")) {
+        Log("presets: the settings of the pack \"%s\" could not be read: not applied", folder);
+        return;
+    }
+    _snprintf_s(what, sizeof what, _TRUNCATE, "the pack \"%s\"", folder);
+    _snprintf_s(stem, sizeof stem, _TRUNCATE, "%s\r\nPack=%s\r\nMd5=%s", folder, folder, md5);  // the record lines (PkUndoRecord)
+    _snprintf_s(bad, sizeof bad, _TRUNCATE, "%s\r\nPack=%s\r\nMd5=incomplete", folder, folder);
+    if (PsApplyCore(set, folder, what, stem, bad, why, NULL, 0) == 0) Log("presets: the settings of the pack \"%s\" could not be read: not applied", folder);
+}
+// v3.78 PRE378b: the Chances hub's Preset row. The four presets (Classic, Scarce, Brutal, Generous) are built into the dll
+// (chances_presets.h, generated by test\presetgen_test.c: the same text a settings.ini carries). Applied by PsApplyCore: the pack
+// loader's parser, key table and whole-section rules ([DropTable] / [DropFine]). The undo record is written as for a pack, but with
+// no Pack= line: PsPackSync never undoes it. 1 = applied, -1 = not applied (a bad index, no ini, an undo file or a write failed).
+#include "chances_presets.h"
+static int PsLoadPreset(int idx)
+{
+    char what[64];
+    if (idx < 0 || idx >= 4 || g_iniFallback) return -1;
+    _snprintf_s(what, sizeof what, _TRUNCATE, "the preset \"%s\"", kCnPresets[idx].name);
+    return PsApplyCore(NULL, kCnPresets[idx].name, what, kCnPresets[idx].name, NULL, "the Chances page", kCnPresets[idx].text, kCnPresets[idx].length) > 0 ? 1 : -1;
 }
 static void PsPackSync(const char *why)
 {

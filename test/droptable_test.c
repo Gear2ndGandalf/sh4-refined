@@ -1,0 +1,585 @@
+// v3.78 DT378: native test of src\droptable_sim.h and the new draw of src\drops.inc (DropDecideRow). Build and run:
+// test\build_droptable_test.cmd. Gates: the shipped table = v3.77.1's draws (legacy path 1 against DropDecideClass, weighted path 2
+// against a verbatim copy of v3.77.1's weighted code kept below as Ref*), parse / format, DtRowOf, DtNominal, the fine path's
+// frequencies, the edit API's clamp, the two ini sections.
+#define _CRT_SECURE_NO_WARNINGS
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#define DROP_PURE_ONLY
+#include "../src/drops.inc"
+
+static int g_fail, g_n;
+static void Check(int ok, const char *what)
+{
+    ++g_n;
+    if (!ok) ++g_fail, printf("FAIL  %s\n", what);
+}
+static void Say(const char *what, int ok) { printf("%s  %s\n", ok ? "ok  " : "FAIL", what); if (!ok) ++g_fail; }
+
+// ---- v3.77.1's weighted code, verbatim (the masses with the class's chances, the draw), as the reference of path 2
+static float RefMasses(int level, int cls, const unsigned *s, double *m)
+{
+    const float r = DropClassChance(level, cls, DRG_RARE), n = DropClassChance(level, cls, DRG_UNCOMMON),
+                c = DropClassChance(level, cls, DRG_COMMON), T = r + n + c;
+    unsigned W[DRW_N] = { 0, 0, 0, 0 };
+    double k[DRG_N], sum = 0.0;
+    int i, g;
+    for (i = 0; i < WT_N_SUPPLY; ++i) W[kWtSupply[i].drop] += s[i];
+    m[DRG_WEAPON] = (double)T * (W[DRG_WEAPON] < WT_TOTAL ? W[DRG_WEAPON] : WT_TOTAL) / (double)WT_TOTAL;
+    for (g = 0; g < DRG_N; ++g) {
+        const unsigned d = DropWtD(g);
+        k[g] = d ? (double)DropClassChance(level, cls, g) * W[g] / d : 0.0;
+        sum += k[g];
+    }
+    for (g = 0; g < DRG_N; ++g) m[g] = sum > 0.0 ? ((double)T - m[DRG_WEAPON]) * k[g] / sum : 0.0;
+    return T;
+}
+// ch: NULL = the class's chances; else the row's (for the edited-row reference)
+static int RefDecideW(int level, int cls, const float *ch, unsigned key, const DropWtIn *in, int forceW)
+{
+    double m[DRW_N];
+    float u, T;
+    int band, e, nE;
+    unsigned tot;
+    if (level <= 0 || level >= DROP_LEVELS || cls < 0 || cls >= DRC_N) return 0;
+    if (in->legacy && !forceW) return DropDecideClass(level, cls, key, in->owned);
+    u = DropU01(key, 12);
+    if (ch) {
+        float cc[3] = { ch[0], ch[1], ch[2] };
+        T = DtMasses(cc, in->s, m);  // (the arithmetic of RefMasses with the row's chances)
+    } else {
+        T = RefMasses(level, cls, in->s, m);
+    }
+    if (!(u < T)) return 0;
+    if (!in->tilt) {
+        e = DropWtPickIn(in->s, in->elig, -1, DropU01(key, DROP_SALT_FLAT), &nE, &tot);
+        return e < 0 ? 0 : kWtSupply[e].item;
+    }
+    band = DropWtBand(m, (double)u, WT_ALL(DRW_N));
+    if (band < 0 || !(DropWtBandsElig(in->s, in->elig) >> band & 1u)) {
+        const WtMask ok = DropWtBandsElig(in->s, in->elig);
+        double sum = 0.0;
+        int g;
+        for (g = 0; g < DRW_N; ++g)
+            if ((ok >> g & 1u) && m[g] > 0.0) sum += m[g];
+        if (!(sum > 0.0)) return 0;
+        band = DropWtBand(m, (double)DropU01(key, DROP_SALT_REDRAW) * sum, ok);
+        if (band < 0) return 0;
+    }
+    e = DropWtPickIn(in->s, in->elig, band, DropU01(key, kDropBandSalt[band]), &nE, &tot);
+    return e < 0 ? 0 : kWtSupply[e].item;
+}
+
+static unsigned KeyOf(int i, int salt) { return DropHash4((unsigned)i, 0x77u + (unsigned)salt, 0xD7u, 0x3Au); }
+static WtMask EligAll(void) { return WT_ALL(WT_N_SUPPLY) & ~WtItemMaskOfFlags(WTF_NEVER_DROP); }
+static void ShareSets(unsigned legacy[WT_N_MAX], unsigned custom[WT_N_MAX])
+{
+    int i, w = 0;
+    for (i = 0; i < WT_N_MAX; ++i) legacy[i] = kWtLSupply[i], custom[i] = 0;
+    for (i = 0; i < WT_N_SUPPLY; ++i)
+        if (!(kWtItems[i].flags & WTF_WEAPON)) custom[i] = kWtLSupply[i] / 2u;
+    for (i = 0; i < WT_N_SUPPLY; ++i)
+        if (kWtItems[i].flags & WTF_WEAPON) custom[i] = 200u, ++w;
+    (void)w;
+}
+
+static void TestDefaults(void)
+{
+    int k, g, r, ok = 1;
+    for (k = 0; k < DTK_N; ++k)
+        for (g = 0; g < DTG_N; ++g) ok &= DtChanceF(kDtClassNum[k][g]) == kDropClassNormal[k][g];
+    Say("the default numbers are kDropClassNormal bit for bit (5 classes x 3)", ok);
+    ok = DTK_WEAK == 0 && DRC_WEAK == 0 && DTK_STRONG == 1 && DRC_STRONG == 1 && DTK_GHOST == 2 && DRC_GHOST == 2 && DTK_NAMED == 3 && DRC_NAMED == 3 &&
+         DTK_WALTER == 4 && DRC_WALTER == 4 && DTG_COMMON == 0 && DRG_COMMON == 0 && DTG_UNCOMMON == 1 && DRG_UNCOMMON == 1 && DTG_RARE == 2 && DRG_RARE == 2;
+    Say("DTK_* / DTG_* are DRC_* / DRG_* (also a compile-time check in drops.inc)", ok);
+    {
+        static const char *const want[DT_ROWS] = { "Hummer", "SnifferDog", "SnifferDog2", "TwinVictim", "TwinVictim2", "GumHead", "GumHead2",
+            "Tremer", "Wheelchair", "Whitestool", "Victim01", "Victim04", "Victim10", "Victim12", "Victim13", "Victim14", "Cynthia",
+            "Jasper", "Andrew", "Richard", "Walter", "WallMan", "WallMan2", "WallMan3", "Wheelchair2", "Patient" };
+        ok = DT_ROWS == 26;
+        for (r = 0; r < DT_ROWS; ++r) ok &= !strcmp(DtRowKey(r), want[r]);
+        Say("26 rows: the 21 Enemy Types keys, then WallMan, WallMan2, WallMan3, Wheelchair2, Patient", ok);
+    }
+    {
+        DtTable t;
+        DtInit(&t);
+        ok = DtAllDefault(&t) && !t.dirty;
+        for (r = 0; r < DT_ROWS; ++r) {
+            const int c = kDtRowClass[r];
+            const float any = c == DTK_NONE ? 0.0f : DtChanceF(t.num[r][0]) + DtChanceF(t.num[r][1]) + DtChanceF(t.num[r][2]);
+            ok &= c == DTK_NONE ? (any == 0.0f) : (fabs(any - 0.12f) < 1e-6);
+        }
+        Say("a fresh table is all default and every row but Whitestool totals 12 % on Normal", ok);
+    }
+}
+static void TestParse(void)
+{
+    unsigned n[3];
+    int sc, i, ok, v;
+    static const char *const kGood[] = { "11.45, 0.5, 0.05", "0,0,0", "100;0;0", " 5 , 4 ; 3 ", "9.9,2,0.1", "0.001,0.002,0.003", "33.333,33.333,33.334" };
+    static const char *const kBad[] = { "11.45, 0.5", "1,2,3,4", "a,b,c", "-1,2,3", "1,2,", ",1,2", "1,,2", "101,0,0", "1.0005,1,1", "nan,1,1", "1e1,1,1",
+        "", "1 2 3", "+1,2,3", "1.,2,3", ".5,1,1", "1,2,3x", "0x10,1,1", "1,2;3;4" };
+    char b[96];
+    for (i = 0; i < (int)(sizeof kGood / sizeof kGood[0]); ++i) {
+        ok = DtParseRow(kGood[i], n, &sc);
+        Check(ok, kGood[i]);
+        if (ok) {
+            unsigned m[3];
+            DtFormatRow(n, b, sizeof b);
+            Check(DtParseRow(b, m, &sc) && !memcmp(n, m, sizeof n) && !sc, "format then parse is the same row");
+        }
+    }
+    for (i = 0; i < (int)(sizeof kBad / sizeof kBad[0]); ++i) Check(!DtParseRow(kBad[i], n, &sc), kBad[i]);
+    ok = DtParseRow("11.45, 0.5, 0.05", n, &sc) && n[0] == 11450 && n[1] == 500 && n[2] == 50 && !sc;
+    DtFormatRow(n, b, sizeof b);
+    ok &= !strcmp(b, "11.45, 0.5, 0.05");
+    Say("the shipped row text round trips to itself", ok);
+    ok = DtParseRow("60, 50, 40", n, &sc) && sc && n[0] + n[1] + n[2] <= 100000 && n[0] + n[1] + n[2] >= 99997 && n[0] > n[1] && n[1] > n[2];
+    Say("a row above 100 % is scaled to 100 % (flag set, ratios kept)", ok);
+    ok = DtParseRow("100, 100, 100", n, &sc) && sc && n[0] == 33333 && n[1] == 33333;
+    Say("100 / 100 / 100 scales to thirds", ok);
+    ok = DtParseCell("6", &v) && v == 6000 && DtParseCell(" 0.0125 ", &v) == 0 && DtParseCell("0.01", &v) && v == 10 && DtParseCell("100", &v) && v == 100000 &&
+         !DtParseCell("100.001", &v) && !DtParseCell("-1", &v) && !DtParseCell("", &v) && !DtParseCell("1,2", &v) && !DtParseCell("abc", &v);
+    Say("DtParseCell: one number 0 .. 100, three decimals", ok);
+    {
+        int r, it;
+        ok = DtCellKey("Hummer.Drink", &r, &it) && r == 0 && it == 0 && DtCellKey(" walter . sword ", &r, &it) && r == 20 && kWtItems[it].item == 0x05 &&
+             DtCellKey("PATIENT.Iron9", &r, &it) && r == 25 && !DtCellKey("Hummer", &r, &it) && !DtCellKey("Nobody.Drink", &r, &it) && !DtCellKey("Hummer.Nothing", &r, &it);
+        Say("DtCellKey: <Enemy>.<Item>, case ignored, both names from the tables", ok);
+    }
+    for (i = 0, ok = 1; i < 100000; i += 7) {
+        char t[24];
+        unsigned x;
+        DtFormatNum((unsigned)i, t, sizeof t);
+        ok &= DtNumOf(t, &x) && x == (unsigned)i;
+    }
+    Say("DtFormatNum: the shortest form round-trips for every 7th value of 0 .. 100000 (14286 values)", ok);
+}
+static void TestRowOf(void)
+{
+    int r, ok = 1, i;
+    for (r = 0; r < 10; ++r) ok &= DtRowOf(kWtEnemies[r].type, kWtEnemies[r].variant, -1, 0) == r;
+    Say("DtRowOf: the ten monster entries by (type, variant)", ok);
+    for (r = 10; r < 16; ++r) ok &= DtRowOf(kWtEnemies[r].type, kWtEnemies[r].variant, -1, 1) == r;
+    Say("DtRowOf: the six Victims as ghosts", ok);
+    for (i = 0, ok = 1; i < 5; ++i) ok &= DtRowOf(0x0C + i, 0, i, 0) == 16 + i && DtRowOf(0x0C, 1, i, 1) == 16 + i;
+    Say("DtRowOf: a named ghost / Walter by ident (a copy carries the ident too)", ok);
+    ok = DtRowOf(5, 0, -1, 0) == DTR_WALLMAN && DtRowOf(5, 1, -1, 0) == DTR_WALLMAN2 && DtRowOf(5, 2, -1, 0) == DTR_WALLMAN3 &&
+         DtRowOf(6, 1, -1, 0) == DTR_WHEELCHAIR2 && DtRowOf(0x11, 0, -1, 1) == DTR_PATIENT && DtRowOf(0x11, 3, -1, 1) == DTR_PATIENT;
+    Say("DtRowOf: Wall Man x3, the second Wheelchair and the Patient", ok);
+    ok = DtRowOf(3, 1, -1, 0) == -1 && DtRowOf(0x0A, 2, -1, 0) == -1 && DtRowOf(4, 0, -1, 0) == -1 && DtRowOf(0x10, 0, -1, 0) == -1 &&
+         DtRowOf(0x0B, 5, -1, 1) == -1 && DtRowOf(0x0C, 0, -1, 1) == -1 && DtRowOf(0x0D, 0, -1, 1) == -1 && DtRowOf(0x0E, 0, -1, 1) == -1 &&
+         DtRowOf(0x0F, 0, -1, 1) == -1 && DtRowOf(0x11, 0, -1, 0) == -1 && DtRowOf(-1, 0, -1, 0) == -1;
+    Say("DtRowOf: misses give -1 (an unknown variant, a retyped story ghost with no ident, the Patient as a non-ghost)", ok);
+    ok = DtRowOf(0x0B, 1, -1, 1) == 13 && DtRowOf(0x0D, 1, -1, 1) == 11 && DtRowOf(0x0C, 1, -1, 1) == 14;
+    Say("DtRowOf: Victim12 = 0B/1, Victim04 = 0D/1, Victim13 = 0C/1", ok);
+}
+static void TestDefaultTable(void)
+{
+    unsigned legacy[WT_N_MAX], custom[WT_N_MAX];
+    DtTable tb;
+    long long n1 = 0, bad1 = 0, n2 = 0, bad2 = 0, n3 = 0, bad3 = 0;
+    int row, level, owned, i;
+    ShareSets(legacy, custom);
+    DtInit(&tb);
+    for (row = 0; row < DT_ROWS; ++row) {
+        const int cls = kDtRowClass[row] == DTK_NONE ? DRC_WEAK : (int)kDtRowClass[row];
+        for (level = 1; level <= 3; ++level)
+            for (owned = 0; owned <= 3; ++owned)
+                for (i = 0; i < 2000; ++i) {
+                    const unsigned key = KeyOf(i, row * 4 + owned);
+                    DropWtIn in;
+                    DropWtOut o;
+                    int a, b;
+                    memset(&in, 0, sizeof in);
+                    // path 1: legacy supply
+                    in.s = legacy, in.legacy = 1, in.tilt = 1, in.owned = owned, in.elig = 0;
+                    a = DropDecideRow(level, cls, &tb, row, key, &in, &o);
+                    b = DropDecideClass(level, cls, key, owned);
+                    ++n1, bad1 += a != b;
+                    // path 2: a non-legacy weight set (weapons on), the weighted draw (ClassTilt 1) and ClassTilt 0
+                    in.s = custom, in.legacy = 0, in.tilt = 1, in.owned = owned;
+                    in.elig = EligAll() & ~((owned & DROP_NEED_PISTOL) ? 0 : WtItemMaskOfFlags(WTF_NEED_PISTOL)) &
+                              ~((owned & DROP_NEED_REVOLVER) ? 0 : WtItemMaskOfFlags(WTF_NEED_REVOLVER));
+                    a = DropDecideRow(level, cls, &tb, row, key, &in, &o);
+                    b = RefDecideW(level, cls, NULL, key, &in, 0);
+                    ++n2, bad2 += a != b;
+                    in.tilt = 0;
+                    a = DropDecideRow(level, cls, &tb, row, key, &in, &o);
+                    b = RefDecideW(level, cls, NULL, key, &in, 0);
+                    ++n3, bad3 += a != b;
+                }
+    }
+    printf("      path 1: %lld decisions, %lld differ; path 2 (ClassTilt 1): %lld, %lld differ; path 2 (ClassTilt 0): %lld, %lld differ\n", n1, bad1, n2, bad2, n3, bad3);
+    Say("default table, legacy weights: every decision = DropDecideClass (26 rows x 3 levels x 4 gun masks x 2000 keys)", bad1 == 0 && n1 >= 26 * 3 * 4 * 2000);
+    Say("default table, custom weights (ClassTilt 1): every decision = v3.77.1's weighted code", bad2 == 0);
+    Say("default table, custom weights (ClassTilt 0): every decision = v3.77.1's weighted code", bad3 == 0);
+}
+static void TestEditedRow(void)  // path 2 with a changed row = the weighted code with the row's chances
+{
+    unsigned legacy[WT_N_MAX], custom[WT_N_MAX];
+    DtTable tb;
+    long long n = 0, bad = 0, hits = 0;
+    int level, i, tilt, leg;
+    ShareSets(legacy, custom);
+    DtInit(&tb);
+    tb.num[0][0] = 20000, tb.num[0][1] = 3000, tb.num[0][2] = 700;  // Hummer
+    for (level = 1; level <= 3; ++level)
+        for (leg = 0; leg < 2; ++leg)
+            for (tilt = 0; tilt < 2; ++tilt)
+                for (i = 0; i < 6000; ++i) {
+                    const unsigned key = KeyOf(i, 99);
+                    DropWtIn in;
+                    DropWtOut o;
+                    float ch[3];
+                    int a, b;
+                    memset(&in, 0, sizeof in);
+                    in.s = leg ? legacy : custom, in.legacy = leg, in.tilt = leg ? 1 : tilt, in.owned = 3, in.elig = EligAll();
+                    ch[0] = DtChanceF(20000) * kDropRates[level].mult, ch[1] = DtChanceF(3000) * kDropRates[level].mult, ch[2] = DtChanceF(700) * kDropRates[level].mult;
+                    a = DropDecideRow(level, DRC_WEAK, &tb, 0, key, &in, &o);
+                    b = RefDecideW(level, DRC_WEAK, ch, key, &in, 1);
+                    ++n, bad += a != b, hits += a != 0;
+                }
+    printf("      edited row: %lld decisions, %lld differ, %lld drops\n", n, bad, hits);
+    Say("an edited row = the weighted draw with the row's three chances (legacy weights too: the two-stage draw)", bad == 0 && hits > 1000);
+}
+// 3 sigma for the "any item" total; 4 sigma for each of the 34 items (about 200 item comparisons run: at 3 sigma one would fail by
+// chance in most runs, whatever the keys)
+static int ZOkS(double f, double p, double n, double sig) { const double sd = sqrt(p * (1.0 - p) / n); return p <= 0.0 ? f == 0.0 : fabs(f - p) <= sig * sd + 1e-12; }
+static int ZOk(double f, double p, double n) { return ZOkS(f, p, n, 3.0); }
+static int ZOk4(double f, double p, double n) { return ZOkS(f, p, n, 4.0); }
+static void TestNominal(void)
+{
+    unsigned legacy[WT_N_MAX], custom[WT_N_MAX];
+    const unsigned *sets[2];
+    DtTable tb;
+    double p[DT_CELLS], p2[DT_CELLS], sum, sum2;
+    int si, row, i, ok;
+    ShareSets(legacy, custom);
+    sets[0] = legacy, sets[1] = custom;
+    DtInit(&tb);
+    // 1. no cell: the sum is T x (the share of what can drop) and the items follow the shares; scaled to 1 when above
+    for (si = 0, ok = 1; si < 2; ++si)
+        for (row = 0; row < DT_ROWS; ++row) {
+            sum = DtNominal(&tb, 1.0f, row, sets[si], 1, p);
+            ok &= row == 9 ? sum == 0.0 : fabs(sum - 0.12) < 1e-6;
+            for (i = 0; i < DT_CELLS; ++i) ok &= p[i] >= 0.0 && (!(kWtItems[i].flags & WTF_NEVER_DROP) || p[i] == 0.0);
+        }
+    Say("DtNominal without a cell: every row's sum is its three numbers' total (12 %; Whitestool 0), never-drop items 0", ok);
+    // legacy shares: the closed form of v3.64 (Drink = c/3, Kit = u 2/3, Candle = u/3, Medallion = r/4 ...)
+    sum = DtNominal(&tb, 1.0f, 0, legacy, 1, p);
+    ok = fabs(p[WtItemIndex(0x09)] - 0.1145 / 3.0) < 1e-7 && fabs(p[WtItemIndex(0x0B)] - 0.005 * 2.0 / 3.0) < 1e-7 && fabs(p[WtItemIndex(0x08)] - 0.0005 / 4.0) < 1e-7;
+    Say("DtNominal with the legacy shares gives v3.64's closed form (Drink 1/3 of common, Kit 2/3 of uncommon, Medallion 1/4 of rare)", ok);
+    // 2. one cell changes only that item and the sum
+    for (si = 0, ok = 1; si < 2; ++si) {
+        sum = DtNominal(&tb, 1.0f, 3, sets[si], 1, p);
+        for (i = 0; i < DT_CELLS; ++i) {
+            DtTable w = tb;
+            int j;
+            if (kWtItems[i].flags & WTF_NEVER_DROP) continue;
+            w.cell[3][i] = 4000;  // 4 %
+            sum2 = DtNominal(&w, 1.0f, 3, sets[si], 1, p2);
+            for (j = 0; j < DT_CELLS; ++j) ok &= j == i ? fabs(p2[j] - 0.04) < 1e-12 : p2[j] == p[j];
+            ok &= fabs(sum2 - (sum - p[i] + 0.04)) < 1e-12;
+        }
+    }
+    Say("one hand-set cell changes only its item and the sum (every item, both weight sets)", ok);
+    {
+        DtTable w = tb;
+        w.cell[3][WtItemIndex(0x01)] = 1;
+        w.cell[3][WtItemIndex(0x01)] = 5000;
+        sum2 = DtNominal(&w, 2.0f, 3, legacy, 1, p2);
+        sum = DtNominal(&tb, 2.0f, 3, legacy, 1, p);
+        Say("a cell is multiplied by the level factor (Abundant x2: 5 % -> 10 %)", fabs(p2[WtItemIndex(0x01)] - 0.10) < 1e-12 && fabs(sum2 - (sum - p[WtItemIndex(0x01)] + 0.10)) < 1e-12);
+    }
+    {
+        DtTable w = tb;
+        for (i = 0; i < DT_CELLS; ++i) w.cell[0][i] = 100000;
+        sum = DtNominal(&w, 2.0f, 0, custom, 1, p);
+        for (i = 0, sum2 = 0.0; i < DT_CELLS; ++i) sum2 += p[i];
+        Say("the sum never passes 1.0 (every cell at 100 %, Abundant): scaled down to exactly 1", sum == 1.0 && fabs(sum2 - 1.0) < 1e-12);
+        w = tb;
+        w.cell[0][0] = 100000;
+        w.cell[0][WtItemIndex(0x0B)] = 100000;
+        {
+            const double raw = DtNominalRaw(&w, 1.0f, 0, legacy, 1, p2);
+            sum = DtNominal(&w, 1.0f, 0, legacy, 1, p);
+            Say("two cells at 100 % scale everything down by the raw sum (the cells equal, the sum exactly 1)", raw > 2.0 && fabs(p[0] - 1.0 / raw) < 1e-12 && p[0] == p[WtItemIndex(0x0B)] && sum == 1.0);
+        }
+    }
+    {
+        DtTable w = tb;
+        w.cell[0][0] = 7000;  // never-drop cells are 0 whatever they say
+        w.cell[0][WtItemIndex(0x10)] = 50000;  // Pistol (never drops)
+        sum = DtNominal(&w, 1.0f, 0, custom, 1, p);
+        Say("a never-drop item stays 0 whatever its cell says", p[WtItemIndex(0x10)] == 0.0 && p[WtItemIndex(0x34)] == 0.0);
+    }
+    // 3. the weighted path's frequencies against p (no cell), 200000 keys, everything eligible
+    for (si = 0; si < 2; ++si) {
+        long long cnt[DT_CELLS], any = 0;
+        const int N = 200000, rows[3] = { 0, 3, 16 };
+        int ri;
+        for (ri = 0; ri < 3; ++ri) {
+            DropWtIn in;
+            DropWtOut o;
+            memset(cnt, 0, sizeof cnt), any = 0;
+            memset(&in, 0, sizeof in);
+            in.s = sets[si], in.legacy = 0, in.tilt = 1, in.owned = 3, in.elig = EligAll();
+            sum = DtNominal(&tb, 1.0f, rows[ri], sets[si], 1, p);
+            for (i = 0; i < N; ++i) {
+                const int it = DropDecideRow(DROP_NORMAL, (int)kDtRowClass[rows[ri]], &tb, rows[ri], KeyOf(i, 1005 + ri + 10 * si), &in, &o);
+                if (it) ++cnt[WtItemIndex(it)], ++any;
+            }
+            for (i = 0, ok = 1; i < DT_CELLS; ++i) {
+                const int z = ZOk4((double)cnt[i] / N, p[i], N);
+                if (!z) printf("      item %s: %.5f vs p %.5f\n", kWtItems[i].key, (double)cnt[i] / N, p[i]);
+                ok &= z;
+            }
+            ok &= ZOk((double)any / N, sum, N);
+            { char w[300]; sprintf(w, "weighted path frequencies match DtNominal within 3 sigma (any) / 4 sigma (each item) (set %d, row %s, any %.4f vs %.4f)", si, DtRowKey(rows[ri]), (double)any / N, sum); Say(w, ok); }
+        }
+    }
+}
+static void TestFine(void)
+{
+    unsigned legacy[WT_N_MAX], custom[WT_N_MAX];
+    const unsigned *sets[2];
+    int si, i, ok, ri;
+    ShareSets(legacy, custom);
+    sets[0] = legacy, sets[1] = custom;
+    for (si = 0; si < 2; ++si)
+        for (ri = 0; ri < 2; ++ri) {
+            DtTable tb;
+            DropWtIn in;
+            DropWtOut o;
+            long long cnt[DT_CELLS], any = 0;
+            double p[DT_CELLS], sum;
+            const int N = 200000, row = ri ? 16 : 0;
+            DtInit(&tb);
+            tb.cell[row][WtItemIndex(0x09)] = 6000;   // Drink 6 %
+            tb.cell[row][WtItemIndex(0x05)] = 2500;   // Sword 2.5 %
+            tb.cell[row][WtItemIndex(0x14)] = 1000;   // Bat 1 % (a weapon cell)
+            sum = DtNominal(&tb, 1.0f, row, sets[si], 1, p);
+            memset(&in, 0, sizeof in);
+            in.s = sets[si], in.legacy = si == 0, in.tilt = 1, in.owned = 3, in.elig = EligAll();
+            memset(cnt, 0, sizeof cnt);
+            for (i = 0; i < N; ++i) {
+                const int it = DropDecideRow(DROP_NORMAL, DRC_WEAK, &tb, row, KeyOf(i, 31 + ri), &in, &o);
+                if (it) ++cnt[WtItemIndex(it)], ++any;
+                if (i == 0) Check(o.path == DWP_FINE, "the path is DWP_FINE");
+            }
+            for (i = 0, ok = 1; i < DT_CELLS; ++i) ok &= ZOk4((double)cnt[i] / N, p[i], N);
+            ok &= ZOk((double)any / N, sum, N);
+            { char w[300]; sprintf(w, "fine path frequencies match p within 3 sigma (any) / 4 sigma (each item) (weights %s, row %s; any %.4f vs %.4f; Drink %.4f vs %.4f)", si ? "custom" : "legacy", DtRowKey(row), (double)any / N, sum, (double)cnt[0] / N, p[0]); Say(w, ok); }
+            // one item ineligible (the Kit, a common-less case): its chance goes to its band's others, the total stays
+            in.elig = EligAll() & ~WT_BIT(WtItemIndex(0x0B));
+            memset(cnt, 0, sizeof cnt), any = 0;
+            for (i = 0; i < N; ++i) {
+                const int it = DropDecideRow(DROP_NORMAL, DRC_WEAK, &tb, row, KeyOf(i, 31 + ri), &in, &o);
+                if (it) ++cnt[WtItemIndex(it)], ++any;
+            }
+            ok = cnt[WtItemIndex(0x0B)] == 0 && ZOk((double)any / N, sum, N);
+            { char w[300]; sprintf(w, "fine path with the Kit ineligible keeps the total (any %.4f vs %.4f) and never drops the Kit", (double)any / N, sum); Say(w, ok); }
+            // a whole band ineligible (all the uncommon: Kit, Candle): redrawn among the others, total kept
+            in.elig = EligAll() & ~(WT_BIT(WtItemIndex(0x0B)) | WT_BIT(WtItemIndex(0x04)));
+            memset(cnt, 0, sizeof cnt), any = 0;
+            for (i = 0; i < N; ++i) {
+                const int it = DropDecideRow(DROP_NORMAL, DRC_WEAK, &tb, row, KeyOf(i, 31 + ri), &in, &o);
+                if (it) ++cnt[WtItemIndex(it)], ++any;
+            }
+            ok = cnt[WtItemIndex(0x0B)] == 0 && cnt[WtItemIndex(0x04)] == 0 && ZOk((double)any / N, sum, N);
+            { char w[300]; sprintf(w, "fine path with the whole uncommon band ineligible redraws the band and keeps the total (any %.4f vs %.4f)", (double)any / N, sum); Say(w, ok); }
+            // nothing eligible at all: no drop, outcome NONE when the roll wins
+            in.elig = 0;
+            {
+                int none = 0, drops = 0;
+                for (i = 0; i < 20000; ++i) {
+                    drops += DropDecideRow(DROP_NORMAL, DRC_WEAK, &tb, row, KeyOf(i, 31), &in, &o) != 0;
+                    none += o.outcome == DWO_NONE;
+                }
+                Say("fine path with nothing eligible: no drop, 'nothing eligible' when the roll wins", drops == 0 && none > 500);
+            }
+        }
+    {   // the Supply Drops Off / bad level
+        DtTable tb;
+        DropWtIn in;
+        DropWtOut o;
+        DtInit(&tb);
+        tb.cell[0][0] = 5000;
+        memset(&in, 0, sizeof in);
+        in.s = legacy, in.legacy = 1, in.tilt = 1, in.elig = EligAll();
+        Say("fine path: level Off gives no drop", DropDecideRow(DROP_OFF, DRC_WEAK, &tb, 0, 12345u, &in, &o) == 0);
+    }
+}
+static void TestEditApi(void)
+{
+    unsigned legacy[WT_N_MAX], custom[WT_N_MAX];
+    DtTable t;
+    int v, ok, i;
+    double p[DT_CELLS];
+    ShareSets(legacy, custom);
+    DtInit(&t);
+    v = DtSetNum(&t, 0, DTG_COMMON, 50000, legacy, 1);
+    Say("a number up to 100 % is stored when the total fits (Hummer common 50 %)", v == 50000 && t.dirty && t.num[0][0] == 50000);
+    v = DtSetNum(&t, 0, DTG_COMMON, 100000, legacy, 1);
+    ok = DtFits(&t, 0, legacy, 1) && DtAnyItemNormal(&t, 0, legacy, 1) <= 1.0 + 1e-9 && v == t.num[0][0] && v >= 99000 && v < 100000;
+    Say("a number past the room left is clamped to the largest that fits (the row's total stays <= 100 %)", ok);
+    {
+        DtTable w = t;
+        w.num[0][0] = (unsigned)v + 1u;
+        Say("... and one more thousandth would not fit", !DtFits(&w, 0, legacy, 1));
+    }
+    v = DtSetNum(&t, 0, DTG_RARE, 5000, legacy, 1);
+    Say("a number when the row is full is clamped to what is left", DtFits(&t, 0, legacy, 1) && v < 5000);
+    DtInit(&t);
+    v = DtSetCell(&t, 3, WtItemIndex(0x09), 100000, custom, 1);
+    ok = v > 0 && v <= 100000 && DtFits(&t, 3, custom, 1);
+    {
+        DtTable w = t;
+        w.cell[3][WtItemIndex(0x09)] = v + 1;
+        ok &= v == 100000 || !DtFits(&w, 3, custom, 1);
+    }
+    Say("a cell at 100 % is stored (or clamped to the largest that fits)", ok);
+    v = DtSetCell(&t, 3, WtItemIndex(0x01), 100000, custom, 1);
+    ok = DtFits(&t, 3, custom, 1) && v >= 0 && v <= 100000;
+    DtNominalRaw(&t, 1.0f, 3, custom, 1, p);
+    {
+        double s = 0.0;
+        for (i = 0; i < DT_CELLS; ++i) s += p[i];
+        ok &= s <= 1.0 + 1e-9;
+    }
+    Say("a second cell is clamped so that the total stays <= 100 %", ok);
+    Say("a never-drop item takes no cell; a bad row / item is refused", DtSetCell(&t, 3, WtItemIndex(0x10), 100, custom, 1) == -1 && DtSetCell(&t, 99, 0, 1, custom, 1) == -1 && DtSetNum(&t, 0, 7, 1, custom, 1) == -1);
+    DtInit(&t);
+    DtSetCell(&t, 5, 2, 1000, legacy, 1);
+    t.dirty = 0;
+    DtClearCell(&t, 5, 2);
+    ok = t.cell[5][2] == -1 && t.dirty && DtRowIsDefault(&t, 5);
+    t.dirty = 0;
+    DtClearCell(&t, 5, 2);
+    Say("clear a cell: back to default, dirty; clearing a clear cell changes nothing", ok && !t.dirty);
+    DtSetNum(&t, 5, 0, 1234, legacy, 1);
+    DtSetCell(&t, 5, 3, 500, legacy, 1);
+    DtSetNum(&t, 7, 2, 77, legacy, 1);
+    ok = !DtRowIsDefault(&t, 5) && !DtRowIsDefault(&t, 7) && DtCellCount(&t, 5) == 1;
+    t.dirty = 0;
+    DtResetRow(&t, 5);
+    Say("reset a row: numbers to default and cells cleared, the other row kept", ok && DtRowIsDefault(&t, 5) && !DtRowIsDefault(&t, 7) && t.dirty);
+    t.dirty = 0;
+    DtResetRow(&t, 5);
+    Say("resetting a default row is not a change", !t.dirty);
+    DtResetAll(&t);
+    Say("reset everything", DtAllDefault(&t) && t.dirty);
+}
+static int HasLine(const char *b, const char *text)
+{
+    for (; *b; b += strlen(b) + 1)
+        if (!strcmp(b, text)) return 1;
+    return 0;
+}
+static unsigned Lines(const char *b)  // lines that are not notes
+{
+    unsigned n = 0;
+    for (; *b; b += strlen(b) + 1) n += *b != ';';
+    return n;
+}
+static void TestSections(void)
+{
+    static char sT[8192], sF[40960], oT[4096], oF[4096];
+    unsigned legacy[WT_N_MAX], custom[WT_N_MAX], lenT, lenF, n;
+    DtTable t, u;
+    DtParseInfo info;
+    int ok, i;
+    ShareSets(legacy, custom);
+    DtInit(&t);
+    lenT = DtFormatTableSect(&t, NULL, 0, sT, sizeof sT);
+    lenF = DtFormatFineSect(&t, NULL, 0, sF, sizeof sF);
+    Say("an untouched table writes the 21 page rows and no ini-only row; [DropFine] writes no key", lenT > 0 && Lines(sT) == 21 && lenF > 0 && Lines(sF) == 0);
+    ok = HasLine(sT, "Hummer=11.45, 0.5, 0.05") && HasLine(sT, "Cynthia=5, 4, 3") && HasLine(sT, "Walter=7, 4, 1");
+    Say("the 21 keys read as the plan's section 4 shows them", ok);
+    DtSetNum(&t, DTR_PATIENT, DTG_COMMON, 8000, legacy, 1);
+    DtSetNum(&t, 0, DTG_COMMON, 5123, legacy, 1);
+    DtSetNum(&t, 16, DTG_RARE, 100000, legacy, 1);
+    DtSetCell(&t, 0, WtItemIndex(0x09), 6000, legacy, 1);
+    DtSetCell(&t, 20, WtItemIndex(0x05), 2500, legacy, 1);
+    DtSetCell(&t, 25, WtItemIndex(0x14), 12, legacy, 1);
+    lenT = DtFormatTableSect(&t, NULL, 0, sT, sizeof sT);
+    lenF = DtFormatFineSect(&t, NULL, 0, sF, sizeof sF);
+    Say("an edited table writes the Patient row too and only the hand-set cells", lenT > 0 && Lines(sT) == 22 && lenF > 0 && Lines(sF) == 3);
+    DtParseSections(&u, sT, lenT, sF, lenF, &info);
+    ok = DtSameData(&t, &u) && !info.bad && !info.scaled && !info.badCells && !info.unknownT && !info.unknownF;
+    Say("write then read gives the same table (numbers and cells), nothing flagged", ok);
+    {
+        static const char kT[] = "; note\0hummer = 11.45,0.5;0.05\0Jasper=60, 50, 40\0Andrew=1,2\0Foo=1\0Walter=7, 4, 1\0\0";
+        static const char kF[] = "Hummer.Drink = 6\0hummer.drink=7\0Hummer.Nothing=3\0Walter.Sword=abc\0Walter.Kit=2.5\0Bar=1\0\0";
+        DtParseSections(&u, kT, (unsigned)sizeof kT - 1, kF, (unsigned)sizeof kF - 1, &info);
+        ok = info.bad == 1u << 18 && info.scaled == 1u << 17 && u.num[17][0] > u.num[17][1] && u.num[18][0] == DtDefaultNum(18, 0) && info.unknownT == 1 &&
+             info.unknownF == 2 && info.badCells == 1 && u.cell[0][0] == 6000 && u.cell[20][WtItemIndex(0x0B)] == 2500 && u.cell[20][WtItemIndex(0x05)] == -1;
+        Say("a bad row = its default (flagged), a row over 100 % scaled (flagged), unknown keys counted, the first of a repeated cell counts", ok);
+        memcpy(oT, kT, sizeof kT);
+        n = DtFormatTableSect(&u, oT, (unsigned)sizeof kT - 1, sT, sizeof sT);
+        ok = n > 0 && HasLine(sT, "Foo=1") && !HasLine(sT, "Andrew=1,2") && HasLine(sT, "Andrew=5, 4, 3") ;
+        memcpy(oF, kF, sizeof kF);
+        n = DtFormatFineSect(&u, oF, (unsigned)sizeof kF - 1, sF, sizeof sF);
+        {
+            const char *q;
+            int bar = 0, nothing = 0, drink = 0;
+            for (q = sF; *q; q += strlen(q) + 1) bar += !strncmp(q, "Bar=1", 5), nothing += !strncmp(q, "Hummer.Nothing=3", 16), drink += !strncmp(q, "Hummer.Drink=6", 14);
+            ok &= n > 0 && bar == 1 && nothing == 1 && drink == 1;
+        }
+        Say("a write keeps the unknown lines of the old sections and drops nothing else", ok);
+    }
+    DtParseSections(&u, NULL, 0, NULL, 0, &info);
+    Say("a missing section = the defaults", DtAllDefault(&u) && !info.bad);
+    ok = 1;
+    for (i = 0; i < DT_ROWS; ++i) ok &= DtRowIsDefault(&u, i);
+    Say("every row default after reading nothing", ok);
+}
+static void TestLogHealth(void)
+{
+    // DtMonsterFloor needs the store (not in this build); the rule it follows is checked on the pure numbers
+    DtTable t;
+    int i, ok = 1;
+    DtInit(&t);
+    for (i = 0; i < 9; ++i) ok &= i == 9 || t.num[i][0] + t.num[i][1] + t.num[i][2] == 12000u || i == 9;
+    Say("every monster row of the shipped table sums to 12 % (the no-drop check's floor stays kDropRates.common)", ok);
+}
+
+// v3.78 V378-002: a [DropFine] line for an item that never drops (Pistol, Torch) is an invalid cell like DtSetCell's: unset, counted bad
+static void TestNeverDropParse(void)
+{
+    static const char kF[] = "Hummer.Pistol=5\0Hummer.Torch=1\0Hummer.Drink=6\0";
+    DtTable u;
+    DtParseInfo info;
+    int r, i, n = 0, ok, ip = -1, it = -1;
+    unsigned s[WT_N_MAX];
+    DtCellKey("Hummer.Pistol", &r, &ip);
+    DtCellKey("Hummer.Torch", &r, &it);
+    ok = ip >= 0 && it >= 0 && (kWtItems[ip].flags & WTF_NEVER_DROP) && (kWtItems[it].flags & WTF_NEVER_DROP);
+    memset(s, 0, sizeof s);
+    DtInit(&u);
+    ok &= DtSetCell(&u, 0, ip, 5000, s, 0) == -1;
+    Say("the Pistol and the Torch are never-drop items and DtSetCell refuses them", ok);
+    DtParseSections(&u, NULL, 0, kF, (unsigned)sizeof kF - 1, &info);
+    for (i = 0; i < DT_CELLS; ++i) n += u.cell[0][i] >= 0;
+    Say("[DropFine] Pistol / Torch lines: no cell set, two invalid, the Drink cell (6) kept",
+        u.cell[0][ip] < 0 && u.cell[0][it] < 0 && info.badCells == 2 && n == 1 && DtCellCount(&u, 0) == 1 && !info.unknownF);
+}
+int main(void)
+{
+    TestDefaults();
+    TestParse();
+    TestRowOf();
+    TestDefaultTable();
+    TestEditedRow();
+    TestNominal();
+    TestFine();
+    TestEditApi();
+    TestSections();
+    TestNeverDropParse();
+    TestLogHealth();
+    printf("\n%d checks, %d failed\n", g_n, g_fail);
+    return g_fail ? 1 : 0;
+}

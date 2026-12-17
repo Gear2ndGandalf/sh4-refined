@@ -965,14 +965,16 @@ static void LhRoomEnd(LARGE_INTEGER now)
                 g_lhDropFlagged = 0;
             } else if (!r302) {
                 g_lhDropKills += (int)(kills > 0 && kills < 50 ? kills : 0) + (int)(copyKills > 0 && copyKills < 50 ? copyKills : 0);
+                // v3.78 DT378: the floor is the drop table's smallest monster chance (the shipped table: kDropRates[].common as before; 0 = no check)
                 if (!g_lhDropFlagged && g_dropLevel > 0 && g_dropLevel < DROP_LEVELS &&
-                    LhDropsSuspicious(g_lhDropKills, 0, kDropRates[g_dropLevel].common)) {
+                    DtMonsterFloor(kDropRates[g_dropLevel].mult, kDropRates[g_dropLevel].common) > 0.0f &&
+                    LhDropsSuspicious(g_lhDropKills, 0, DtMonsterFloor(kDropRates[g_dropLevel].mult, kDropRates[g_dropLevel].common))) {
                     g_lhDropFlagged = 1;
                     LogAnomaly("supply drops", "%d monster kills since the last drop at %s (each at least %.0f %%: under 1 %% "
                                                "chance of none) and no drop; this world visit's ledger %d of %d (stage %X): no "
                                                "'supply drops:' roll lines = the kills were not seen; 'supply drops: no drop:' "
                                                "lines name each cause (roll, budget, pool, model)",  // v3.33 MERGE: W6's wording
-                               g_lhDropKills, LhGpName(GP_DROP, g_dropLevel), kDropRates[g_dropLevel].common * 100.0f, here,
+                               g_lhDropKills, LhGpName(GP_DROP, g_dropLevel), DtMonsterFloor(kDropRates[g_dropLevel].mult, kDropRates[g_dropLevel].common) * 100.0f, here,
                                budget, stage);
                 }
             }
