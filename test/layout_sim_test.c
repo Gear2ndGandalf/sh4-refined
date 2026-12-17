@@ -20,7 +20,7 @@
 //    each id's slot apart from its parent's, the group pages the fourth level), the plan's totals (38 pages, 287 rows),
 //    Monsters 11 rows (the page maximum), Combat 8, Items 8, Randomizer 10; every weight row's arg (weights_sim.h WT_ARG_*)
 //    once, its ini key the entry's (WtKey), Supply Weights' labels the Item Types' ones (they share the label ids); the
-//    action rows (Roll Now, both Roll Weights) and both One Weapon Mode rows placed once; the pool, the fixed lines.
+//    action row (Roll Now; v3.77.1: no Roll Weights rows) and both One Weapon Mode rows placed once; the pool, the fixed lines.
 // Usage: out\layout_sim_test.exe
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
@@ -462,7 +462,7 @@ static const Interim54 kV354[] = {
     { LP_RANDO, { "rando/Items", "rando/Include Room", "rando/Enemies", "rando/Spawn Site",
                   "rando/Eileen Outfit", "rando/Reroll", "rando/Item Types", "rando/Enemy Types" /* v3.77 BLUE377: one blue block */, "rando/Roll Now", "+" } },  // v3.65 RZ365A: L365-1  // v3.57 OLP1: Reroll (was Reroll Visits)  // v3.56 RI356: no Seed / New Seed rows; v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
     // v3.65 RZ365A: the new pages are the same in both layouts
-    { LP_IT, { "it/One Weapon Mode", "it/Weapon Limits" /* v3.69 W1 */, "it/Supplies", "it/Melee", "it/Long Clubs", "it/Short Clubs", "it/Others", "it/Roll Weights", "+" } },
+    { LP_IT, { "it/One Weapon Mode", "it/Weapon Limits" /* v3.69 W1 */, "it/Supplies", "it/Melee", "it/Long Clubs", "it/Short Clubs", "it/Others", "+" } },
     { LP_IT_SUPPLIES, { "it_supplies/Nutrition Drink", "it_supplies/Ampoule", "it_supplies/Medical Kit", "it_supplies/Pistol Bullets",
                         "it_supplies/Revolver Bullets", "it_supplies/Silver Bullets", "it_supplies/Holy Candle", "it_supplies/Saint Medallion",
                         "it_supplies/Sword of Obedience", "+" } },
@@ -472,7 +472,7 @@ static const Interim54 kV354[] = {
     { LP_IT_SHORT, { "it_shortclubs/6-Iron", "it_shortclubs/7-Iron", "it_shortclubs/8-Iron", "it_shortclubs/9-Iron",
                      "it_shortclubs/Pitching Wedge", "it_shortclubs/Sand Wedge", "it_shortclubs/Putter", "+" } },
     { LP_IT_OTHERS, { "it_others/Pistol", "it_others/Richard's Revolver", "it_others/Stun Gun", "it_others/Bug Spray", "it_others/Torch", "+" } },
-    { LP_ET, { "enemytypes/Monsters", "enemytypes/Victims", "enemytypes/Story Ghosts", "enemytypes/Roll Weights", "+" } },
+    { LP_ET, { "enemytypes/Monsters", "enemytypes/Victims", "enemytypes/Story Ghosts", "+" } },
     { LP_ET_MONSTERS, { "et_monsters/Hummer", "et_monsters/Sniffer Dog", "et_monsters/Tough Sniffer Dog", "et_monsters/Twin Victim",
                         "et_monsters/Tough Twin Victim", "et_monsters/Gum Head", "et_monsters/Thief Gum Head", "et_monsters/Tremer",
                         "et_monsters/Wheelchair", "et_monsters/Whitestool", "+" } },
@@ -569,7 +569,7 @@ static void TestWeights(void)
     // v3.68 C: + Gameplay > Your Content and Log Detail (V365_LAYOUT.md "v3.68 proposal": 38 pages, 291 rows)
     for (lp = 0; lp < LP_MAX; ++lp) rows += OlRowCount(kOlPage[lp].rows, 1);
     // v3.69: + Weapon Limits x2 (W1), Display > Wide Screen (folder, Movies, Back), Gameplay > Your Content (the switch, Your Cheats, Back): 40 pages, 299 rows (the Options Layout session's v369 layout)
-    CHECK(NPP == 45 && rows == 302 + 8 + 33 + 22 - 49 /* v3.74 PACKS374: 39 11 -> 3, 40 .. 42 / 44 11 -> 1, 43 11 -> 10 */, "the plan: %d pages, %d rows (want 45 / 365: v3.74 MENU374B: + two pack pages of 11; v3.70 P4 Ghosts Appear + P5 Frame Pacing + v3.73 P1 Voice Volume; v3.73 P3 / P4: Your Content 3 -> 11, + three pages of 11)", NPP, rows);  // v3.66 IN366: 287 -> 288 (+ Controls > Map Shortcut)  // v3.66 MERGE: + PK366's Gameplay > About: 289
+    CHECK(NPP == 45 && rows == 302 + 8 + 33 + 22 - 49 - 2 /* v3.77.1: - 2 Roll Weights rows */ /* v3.74 PACKS374: 39 11 -> 3, 40 .. 42 / 44 11 -> 1, 43 11 -> 10 */, "the plan: %d pages, %d rows (want 45 / 365: v3.74 MENU374B: + two pack pages of 11; v3.70 P4 Ghosts Appear + P5 Frame Pacing + v3.73 P1 Voice Volume; v3.73 P3 / P4: Your Content 3 -> 11, + three pages of 11)", NPP, rows);  // v3.66 IN366: 287 -> 288 (+ Controls > Map Shortcut)  // v3.66 MERGE: + PK366's Gameplay > About: 289
     CHECK(OlRowCount(kOlPage[LP_ET_MONSTERS].rows, 1) == 11 && OlRowCount(kOlPage[LP_COMBAT].rows, 1) == 8 &&
           OlRowCount(kOlPage[LP_ITEMS].rows, 1) == 8 && OlRowCount(kOlPage[LP_RANDO].rows, 1) == 10,
           "Monsters 11, Combat 8, Items 8, Randomizer 10 rows");
@@ -662,9 +662,9 @@ int main(void)
         // 8 -> 10 (+ Item Types >, Enemy Types >, Roll Now; - Special Items), the 16 new pages 22 .. 37 (the same with StockMoves=0)
         // v3.66 PK366: Gameplay (5) 8 -> 9 (+ About, L365-8); StockMoves=0: 7 -> 8  (v3.66 MERGE: with IN366's Map Shortcut)
         static const int kPlanN[LP_MAX] = { 11 /* v3.69: Cut-scene View, Menu Sides to Wide Screen, + the folder; v3.70 P5: + Frame Pacing */, 10 /* v3.66 IN366: + Map Shortcut */, 10, 10 /* v3.73 P1: Sound + Voice Volume */, 11, 11 /* v3.66 PK366: 9; v3.68 C: + Your Content, Log Detail */, 8, 8, 5, 4, 5, 8, 9, 8, 3, 6, 8, 7, 7, 10, 4, 7,
-                                            10, 8, 9, 9, 5, 10, 6, 6, 9, 11, 8, 6, 7 /* v3.70 P4: + Ghosts Appear */, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 1, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
+                                            10, 8, 8, 9, 4, 10, 6, 6, 9, 11, 8, 6, 7 /* v3.70 P4: + Ghosts Appear */, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 1, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
         static const int kV354N[LP_MAX] = { 11, 10, 11, 10 /* v3.69: Renderer, Wide Screen (was Renderer, Cut-scene View, Menu Sides); v3.70 P5: + Frame Pacing; v3.73 P1: + Voice Volume */, 11, 10 /* v3.66 PK366: 8; v3.68 C: + Your Content, Log Detail */, 7, 10, 4, 3, 5, 11 /* v3.66 IN366: Camera + Map Shortcut */, 6, 8, 3, 6, 8, 7, 7, 10, 4, 7,
-                                            10, 8, 9, 9, 5, 10, 6, 6, 9, 11, 8, 6, 7 /* v3.70 P4: + Ghosts Appear */, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 1, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
+                                            10, 8, 8, 9, 4, 10, 6, 6, 9, 11, 8, 6, 7 /* v3.70 P4: + Ghosts Appear */, 6, 8, 7, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 1, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
         for (lp = 0; lp < LP_MAX; ++lp) {
             CHECK(OlRowCount(kOlPage[lp].rows, 1) == kPlanN[lp], "StockMoves=1: page %d has %d rows (PLAN section 5: %d)", lp,
                   OlRowCount(kOlPage[lp].rows, 1), kPlanN[lp]);

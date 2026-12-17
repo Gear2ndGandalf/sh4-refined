@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.77.0 (new, not yet tested in game; the last tested version is v3.72.2)**
+**Current version: v3.77.1 (new, not yet tested in game; the last tested version is v3.72.2)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,10 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.77.0** fixes Depth of Field in one room on some graphics cards and tidies the Options menu.
+**v3.77.1** is a small update to v3.77.0.
 
-- Depth of Field: on cards whose read back fails (seen on NVIDIA under dgVoodoo2 Direct3D 11) the Wall Boss room's high walls blur with the room again.
-- Options: every page keeps its blue folders together; 120 and 180 fps are offered in Frame Rate; Effects Volume is now SFX Volume; Voice Volume repeats while you hold Left or Right.
-- Effects preview: Off / On / Live. Off is plain black, switching is instant, and leaving the page fades also with a filter on.
-- Old Film is remade: a slow, calm flicker and less dust, grain and scratches.
-- The installer shows a progress bar.
+- Over-the-shoulder camera: in the Wall Boss room the camera is no longer pulled in by an invisible wall over the pit.
+- Randomizer: the Roll Weights rows are gone from Item Types and Enemy Types, so tuned weights cannot be overwritten by accident.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

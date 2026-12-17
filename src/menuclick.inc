@@ -55,7 +55,7 @@ static int FcClass(int lp, int row)
     int op, orow, arg;
     const int kind = OlRowAt(lp, row, &op, &orow, &arg);
     if (kind == OLK_FOLDER || kind == OLK_SCREEN || kind == OLK_BACK) return FC_C_ROW;
-    // v3.74 MENU374 item 4 ("The mouse cannot click on Reload Now"): a value-less action row (OLK_ACTION: Roll Now, Roll Weights;
+    // v3.74 MENU374 item 4 ("The mouse cannot click on Reload Now"): a value-less action row (OLK_ACTION: Roll Now;
     // a dynrows.inc action slot: Reload Now, Undo Last Preset, Save as Preset, a preset) draws no value, so a click on its label
     // never reached its input (folderclick_sim.h cause 1). Its input already takes Enter or a click (FcClickOk), as a folder's:
     // it clicks as a folder-kind row. A pack slot is a value row (stock arrows / value column), as before.

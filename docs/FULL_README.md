@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.77.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.77.1). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.77.0 dll except for its time stamps.
+>   v3.77.1 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -2557,8 +2557,8 @@ Not yet installed or tested in game.
   Weapon game keeps weapons out of the item draw and the drops); Roll Now (a new seed at once) and a fresh seed at every
   New Game (never at a load); the seed line reads "Seed n, new each New Game". The weights of Item Types, Enemy Types
   and Supply Weights are kept in `[RandomizerItems]`, `[RandomizerEnemies]`, `[SupplyWeights]` (one key per entry, the
-  share in percent; any other numbers are read as ratios), written once when an edit settles; Roll Weights draws new
-  weights for the items or enemies that are on.
+  share in percent; any other numbers are read as ratios), written once when an edit settles. (The Roll Weights rows of v3.65 to v3.77.0 were removed in v3.77.1: a
+  careful set of shares could be lost by one press.)
 
 #### Settings rows
 
@@ -2570,7 +2570,6 @@ Not yet installed or tested in game.
 | Roll Now (Gameplay > Randomizer) | `[Randomizer] Seed` (written) | action: a new seed now | - |
 | One Weapon Mode (Item Types, and Items > Supply Weights: one key) | `[Randomizer] OneWeaponWeapons` | Off, On (also 0 / 1, No / Yes) | Off |
 | Weapon Limits (Item Types, and Items > Supply Weights: one key; v3.69, for testing) | `[Randomizer] WeaponLimits` | Safe, Off | Safe |
-| Roll Weights (Item Types, Enemy Types) | the list's section (written) | action: new random weights for the items or enemies that are on | - |
 | the weight rows | `[RandomizerItems]` (34 keys: Drink .. Torch), `[RandomizerEnemies]` (21: Hummer .. Walter), `[SupplyWeights]` (34) | a share in percent, two decimals; any non-negative numbers are ratios (scaled to 100); missing key = its default; all 0 = the defaults | see DESIGN.md section 2 |
 | Unbreakable (Gameplay > Combat) | `[Gameplay] Unbreakable` | Off, On | Off |
 | Discard Broken (Gameplay > Items) | `[Gameplay] DiscardBroken` | Off, On | On |
@@ -2737,7 +2736,6 @@ No new ini key. The rows this page set places, and the key each one writes:
 | Item Types > (5 groups) | 34 weights | `[RandomizerItems] Drink ... Torch` |
 | Enemy Types > (3 groups) | 21 weights | `[RandomizerEnemies] Hummer ... Walter` |
 | Supply Weights > (5 groups) | 34 weights | `[SupplyWeights] Drink ... Torch` |
-| Item Types, Enemy Types | Roll Weights | (action) |
 | Gameplay > Combat | Unbreakable | `[Gameplay] Unbreakable` |
 | Gameplay > Items | Discard Broken | `[Gameplay] DiscardBroken` |
 
@@ -2750,7 +2748,7 @@ Hidden: none new. `[Options] Look=0` keeps the weight rows' hold repeat and sett
 - Holding Left / Right speeds up only where the game's held-direction call is the game's or Playable Eileen's (as the
   pause Extra Menu's camera rows); otherwise each press steps once. The mouse repeats while its left button is held on
   the cursor row's arrow.
-- Roll Now and Roll Weights act on Enter; a click on their label does nothing (they are not folder rows).
+- Roll Now acts on Enter; a click on their label does nothing (they are not folder rows).
 
 ### Menu text and grey reasons
 
@@ -2950,6 +2948,7 @@ No row changes. One hidden ini key (not written to the ini):
 | Section | Key | Values | Default |
 |---|---|---|---|
 | [Camera] | OpenAir | 1 = the Water Prison's outside (4:1F) lets the eye pass its invisible edge wall; 0 = walls hold it everywhere (v3.63.3) | 1 |
+| [Camera] | PitPass | v3.77.1: 1 = the Wall Boss room (11:7) lets the over-the-shoulder eye pass the pit's invisible block (it is cast again from where it leaves the block, so the outer walls still hold it); 0 = as v3.77.0 | 1 |
 
 #### The rooms
 - Stage 4 room 0x1F (`data\mz31.bin`): the Water Prison's outside, the outer stairs and walkway round the tower. The
@@ -3738,7 +3737,6 @@ The seed is drawn in small type under the page's description (`[Randomizer] Seed
 | Long Clubs > | opens **Gameplay > Randomizer > Item Types > Long Clubs** |  | (new in v3.65.0) |
 | Short Clubs > | opens **Gameplay > Randomizer > Item Types > Short Clubs** |  | (new in v3.65.0) |
 | Others > | opens **Gameplay > Randomizer > Item Types > Others** |  | (new in v3.65.0) |
-| Roll Weights | (action) New random weights for the items that are on. |  | (new in v3.65.0) |
 | Back | | | "Back to Randomizer." |
 
 #### Gameplay > Randomizer > Item Types > Supplies (v3.65.0)
@@ -3812,7 +3810,6 @@ The seed is drawn in small type under the page's description (`[Randomizer] Seed
 | Monsters > | opens **Gameplay > Randomizer > Enemy Types > Monsters** |  | (new in v3.65.0) |
 | Victims > | opens **Gameplay > Randomizer > Enemy Types > Victims** |  | (new in v3.65.0) |
 | Story Ghosts > | opens **Gameplay > Randomizer > Enemy Types > Story Ghosts** |  | (new in v3.65.0) |
-| Roll Weights | (action) New random weights for the enemies that are on. |  | (new in v3.65.0) |
 | Back | | | "Back to Randomizer." |
 
 #### Gameplay > Randomizer > Enemy Types > Monsters (v3.65.0)
@@ -4832,7 +4829,7 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[Randomizer] Reroll` | By Room | Options: Gameplay > Randomizer > Reroll. v3.56.0 (was `PerVisit`: On -> By Room, Off -> By World, read once); v3.65.0: Off, By World, By Room. Off = one draw per seed, with your weights exactly; By World / By Room = new weights around yours (0 % stays 0 %) and a new draw each world visit / each room entry (items, Enemies' types, Spawn Site's sites). v3.75.0: every entry into a world is a visit (through the hole and back too), and a load into a world not visited since the game started begins a visit of its own, so By World draws anew there; a retry (Quick Load, Continue, a load in the world you are in) never draws again. |
 | `[Randomizer] Seed` | 0 | v3.48.0: the seed every choice comes from (1 .. 4294967295): the same seed gives the same items; 0 or missing: a new one is rolled at the next start and written. Shown in small type under the Randomizer page's description. v3.65.0: Options > Gameplay > Randomizer > Roll Now writes a new one; every New Game rolls a fresh one at its first room load (never a load; hidden `NewGameSeed=0` keeps the file's seed and turns the per-save seeds off); each save keeps its seed in `save\SH4Refined_seeds.dat` (the last 256 saves, also per save slot and bank or Quick Save slot) and loading that save (Load, Continue, Quick Load) puts it back and writes it here (a save without an entry keeps the seed in force; hidden `SaveSeed=0` = neither; hidden `NewGameSeed=0` also turns the per-save seeds off). v3.75.0: Roll Now, or a Seed you change in the ini while the game runs, pins the seed: a load then keeps the seed in force instead of the save's (the loaded save takes it at its next save) until a New Game rolls a fresh one; hidden `SeedPinned` (0; Refined writes it: 1 = pinned, 0 = a load brings back the save's seed as in v3.74.0). A Seed edited while the game is closed does not pin; write `SeedPinned=1` in the same edit. |
 | `[Randomizer] OneWeaponWeapons` | Off | Options: Gameplay > Randomizer > Item Types > One Weapon Mode and Gameplay > Items > Supply Weights > One Weapon Mode (one key, two rows; v3.65.0): Off / On (or 0 / 1, No / Yes). Only a One Weapon game reads it: Off = no weapon is drawn or dropped and weapon spots keep the game's weapon; On = weapons are drawn and dropped as in other games. The Subway's one-choice weapon row is never drawn in One Weapon and All Weapons games. |
-| `[RandomizerItems]` Drink .. Torch | (the shipped shares) | Options: Gameplay > Randomizer > Item Types > (5 groups). v3.65.0: 34 keys, one per item and weapon (Drink, Ampoule, Kit, PistolAmmo, RevolverAmmo, SilverAmmo, Candle, Medallion, Sword, SteelPipe, Knife, Bat, WineBottle, Spade, Axe, Pickaxe, Chainsaw, Driver, Wood3, Iron3 .. Iron9, PitchingWedge, SandWedge, Putter, Pistol, Revolver, StunGun, BugSpray, Torch), the share in percent (two decimals; any non-negative numbers read as ratios; all 0 = the defaults). Written once an edit settles (half a second) and when Options closes; Roll Weights writes new ones. Shipped: v3.64's Random mix (Drink, Pistol and Revolver Bullets 21.2 % each, Kit 13.1 %, Candle 6.5 %, Ampoule / Silver Bullets / Medallion / Sword 3.1 %, each placeable weapon 0.2 %). |
+| `[RandomizerItems]` Drink .. Torch | (the shipped shares) | Options: Gameplay > Randomizer > Item Types > (5 groups). v3.65.0: 34 keys, one per item and weapon (Drink, Ampoule, Kit, PistolAmmo, RevolverAmmo, SilverAmmo, Candle, Medallion, Sword, SteelPipe, Knife, Bat, WineBottle, Spade, Axe, Pickaxe, Chainsaw, Driver, Wood3, Iron3 .. Iron9, PitchingWedge, SandWedge, Putter, Pistol, Revolver, StunGun, BugSpray, Torch), the share in percent (two decimals; any non-negative numbers read as ratios; all 0 = the defaults). Written once an edit settles (half a second) and when Options closes. Shipped: v3.64's Random mix (Drink, Pistol and Revolver Bullets 21.2 % each, Kit 13.1 %, Candle 6.5 %, Ampoule / Silver Bullets / Medallion / Sword 3.1 %, each placeable weapon 0.2 %). |
 | `[RandomizerEnemies]` Hummer .. Walter | (the shipped shares) | Options: Gameplay > Randomizer > Enemy Types > Monsters / Victims / Story Ghosts. v3.65.0: 21 keys (Hummer, SnifferDog, SnifferDog2, TwinVictim, TwinVictim2, GumHead, GumHead2, Tremer, Wheelchair, Whitestool, Victim01, 04, 10, 12, 13, 14, Cynthia, Jasper, Andrew, Richard, Walter), as above. Shipped: each monster about 6.5 %, the Wheelchair 1.2 % (grey and 0 % until the hidden `WheelchairSubway=1`), each victim 6.0 %, each story ghost and Walter 0.8 %. The six risky types only where the game allows them (story flags, their worlds, never where the story shows the real one, one of a kind in a room). |
 | `[SupplyWeights]` Drink .. Torch | (the shipped shares) | Options: Gameplay > Items > Supply Weights > (5 groups). v3.65.0: the same 34 keys as `[RandomizerItems]`: what a Supply Drop gives (how often something drops is Supply Drops'). Shipped: v3.64's mix (Drink, Pistol and Revolver Bullets 31.8 % each, Kit 2.8 %, Candle 1.4 %, the four rare 0.1 %, weapons 0). Never rerolled. Hidden `ClassTilt=1` (0: one draw over the whole list for every foe). |
 | `[Gameplay] Unbreakable` | Off | Options: Gameplay > Combat > Unbreakable (v3.65.0): Off / On (or 0 / 1, No / Yes): On = the Wine Bottle and the golf clubs never wear or break (a club already broken stays broken; the Saint Medallion still wears). |
@@ -5185,6 +5182,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
 - v3.68.0 (2026-12-02, main rig, SH4 Refined Session 25; build notes in `staging/v368/MERGE_NOTES_368.md`; **not yet installed or tested in game**): the user's "allow all percentages to scroll by 0.1" and "allow users to easily add their own content". **Weight steps** the 89 weight rows step 0.1 % a tap (10 bp of effective share on whole tenths, the row's reference shares an extra stop, also when a 1 % / 5 % hold step would cross them); the hold by time: 0.1 % steps to 2.4 s, 1 % to 3.6 s, then 5 % (0 -> 100 % in 3.94 s), at most 250 tenths a frame; the grow loop 1000; 1 % a pad press when 0x5542A0 is not stock (the mouse 0.1 %). Stereo Width, Shadow Darkness and Life Steal unchanged. No ini or display change (v3.67 reads every value). **Grey reasons** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe." (plainer words). **Your own content** `SH4Refined\custom\` (loose files + packs, `load_order.txt`, `_` off, `pack.txt`) looked up before the stock Wide Art, `[Textures] Folder` and the fonts; Wide Art locked / fill / own centre (1x, 2x; the own centre also at 4:3 through the texture hooks, now also with `[Textures] Pack=0`), the stock sides under a picture replaced through `textures\` (sprites), the re-read at every Options exit, `[Custom] Enabled` (the Your Content row below) and hidden `Dump / MaxMB / StockSidesUnder / Folder`, the dump to `SH4Refined\custom_dump\`; the installer protects `custom\`, `custom_dump\`, `widescreen_dump\` (and, from the merge, `diag\`), makes `custom\`, ships `custom_example\`; no new exe byte. **Two Gameplay rows** Your Content (Off / On, `[Custom] Enabled`: every custom lookup off at once, the folder read again at the next frame) and Log Detail (Normal / Detailed / Every Step / Deep, `[Log] Level`, at once; `[Log] Keep` stays ini-only) after Blood Colour (Gameplay 11 rows; 38 pages, 291 rows; texts `MSG_V66 + 96 .. 105`); both keys in `kIniKeys`. No new exe site; exports unchanged.
+- v3.77.1 (2026-12-16; new, not yet tested in game; the last tested version is v3.72.2): the two Roll Weights rows (Randomizer > Item Types, Enemy Types) are removed, and in the Wall Boss room the over-the-shoulder camera is no longer held by the pit's invisible block (hidden `[Camera] PitPass`, 1; 0 = as v3.77.0).
 - v3.77.0 (2026-12-16; new, not yet tested in game; the last tested version is v3.72.2): Options: every page keeps its blue folders in one block, Effects Volume is now SFX Volume, Voice Volume repeats when held, Preview is Off (plain black) / On / Live and switches at once, the preview leave-fade also runs with a filter, 120 and 180 fps are offered by default (`HighFrameRates`), Old Film is calmer, Depth of Field gets the Wall Boss room's walls' depth on NVIDIA under dgVoodoo2 (`DofHoleFillUnprobed`), a Twin Victim diagnostic log line, and a progress bar in the installer.
 - v3.76.0 (2026-12-12; new, not yet tested in game; the last tested version is v3.72.2): the folders of `SH4Refined\` are six items (settings, the Content Manager shortcut, `custom\`, `Tools\`, `data\`, `logs\`), see "Folders since v3.76.0".
 - v3.70.0 (2026-12-03, Texture Poke receiver, tools handshake files, Ghosts Appear, Frame Pacing, pad watch off the game thread; not yet tested in game):

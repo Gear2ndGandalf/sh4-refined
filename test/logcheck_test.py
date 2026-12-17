@@ -2239,7 +2239,7 @@ V365RZ = """10:00:00.040 randomizer: [Randomizer] Items=Shuffle (v3.64) is Items
 10:01:06.000 ANOMALY: weights: Enemy Types: the menu's eligible test faulted (code C0000005): every row shown live
 10:02:00.000 randomizer: [Randomizer] IncludeRoom read again: On (applies at the next room load)
 10:09:00.000 weights: session: Item Types: 0 edit(s), 1 Roll Weights, 1 write(s); drawn by weight: 40 draw(s): Drink 9 (22.5 % drawn, 21.2 % expected)
-10:09:00.001 weights: session: Supply Weights: 3 edit(s), 0 Roll Weights, 1 write(s) (SOME NOT SAVED); drawn by weight: 0 draw(s)
+10:09:00.001 weights: session: Supply Weights: 3 edit(s), 1 write(s) (SOME NOT SAVED); drawn by weight: 0 draw(s)
 """
 
 

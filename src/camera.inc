@@ -232,6 +232,25 @@ static void CamReadOpenAir(int atInit)
     InterlockedExchange(&g_camOpenAir, on);
 }
 
+// v3.77.1 PIT: hidden [Camera] PitPass (not written to the ini, not in the menu, not imported from Playable Eileen):
+// 1 (default; missing or anything but 0) = in the Wall Boss room (stage 0x0B room 7) the eye passes the pit's invisible
+// block (its four faces; camera_sim.h CamPitFace / CamPitRule: the ray is cast again from where it leaves the block, so the
+// outer walls still hold the eye); 0 = as v3.77.0.
+static volatile LONG g_camPitPass = 1;
+static void CamReadPitPass(int atInit)
+{
+    char buf[16];
+    LONG on = 1;
+    if (!g_iniFallback && GetPrivateProfileStringA("Camera", "PitPass", "", buf, sizeof buf, g_iniPath) && atoi(buf) == 0 &&
+        buf[0] == '0')
+        on = 0;
+    if (atInit || on != g_camPitPass)
+        LogV("camera: [Camera] PitPass %ld (hidden): %s", on, on ? "the Wall Boss room (11:7): the eye passes the pit's invisible block "
+             "(x -481 .. 638, z -632 .. 1594) and is cast again from where it leaves it; the outer walls, floors and CeilingLimit still hold it"
+             : "off: the block holds the eye there as in v3.77.0");
+    InterlockedExchange(&g_camPitPass, on);
+}
+
 // [Camera] of SH4Refined.ini: at Init through IniStr (a missing key is added with its default); later straight reads
 // (an edit outside the game: the Options snapshot follows it, so "No" at the exit never undoes it, as [Gameplay])
 static void CamReadIni(int atInit)
@@ -256,6 +275,7 @@ static void CamReadIni(int atInit)
     }
     if (atInit || outside) CamApply(atInit ? "SH4Refined.ini" : "SH4Refined.ini edited");
     CamReadOpenAir(atInit);  // v3.64 OC364
+    CamReadPitPass(atInit);  // v3.77.1 PIT
 }
 
 // One key from the menu: saved at once (the value applies at once either way)
@@ -407,14 +427,30 @@ static void CamReadPeEnable(void)
 
 // ---------------------------------------------------------------- the camera (game thread)
 // v3.64 OC364: ctx = CamOaCtx (open air: on in the Water Prison's outside with OpenAir 1; the player; rays let through)
-typedef struct { int on; const float *pos; int passed; } CamOaCtx;
+// v3.77.1 PIT: pitOn = the Wall Boss room with PitPass 1 and the player outside the block; pitPassed / pitHeld = rays freed /
+// kept by camera_sim.h CamPitRule this frame
+typedef struct { int on; const float *pos; int passed; int pitOn, pitPassed, pitHeld; } CamOaCtx;
+static int CamGameQuery(void *ctx, const float *seg, float *plane)  // the game's 0x561CD0 as a CamRayFn
+{
+    int r;
+    (void)ctx;
+    memcpy(g_camSeg, seg, sizeof g_camSeg);
+    r = ((int(__cdecl *)(float *, float *))0x561CD0)(g_camSeg, g_camPlane);
+    memcpy(plane, g_camPlane, sizeof g_camPlane);
+    return r;
+}
 static int CamRayGame(void *ctx, const float *seg, float *plane)
 {
     CamOaCtx *const oa = (CamOaCtx *)ctx;
     int r;
-    memcpy(g_camSeg, seg, sizeof g_camSeg);
-    r = ((int(__cdecl *)(float *, float *))0x561CD0)(g_camSeg, g_camPlane);
-    memcpy(plane, g_camPlane, sizeof g_camPlane);
+    r = CamGameQuery(NULL, seg, plane);
+    if (r && oa && oa->pitOn) {  // v3.77.1 PIT: the pit's invisible block: pass its face and cast again from where the ray leaves it
+        int how;
+        r = CamPitRule(CamGameQuery, NULL, seg, r, plane, &how);
+        if (how == CAMP_HOLD) ++oa->pitHeld;
+        else if (how != CAMP_NONE) ++oa->pitPassed;
+        return r;
+    }
     if (r && oa && oa->on && CamOpenAirPass(oa->pos, g_camSeg, g_camPlane)) {  // v3.64 OC364: the invisible edge: no wall
         ++oa->passed;
         return 0;
@@ -448,10 +484,15 @@ static const float *CamFrame(const float *m, DWORD stage)
     CamOaCtx oa;  // v3.64 OC364
     static unsigned s_oaColl;
     static int s_oaSaid;
-    static volatile LONG s_qo;
+    static volatile LONG s_qo, s_qp;
+    static unsigned s_pitColl;
+    static int s_pitSaid;
+    static unsigned s_pitRays, s_pitHeld, s_pitFrames;
     oa.on = g_camOpenAir && CamOpenAirRoom(stage, *(volatile const DWORD *)0xFD5A94);  // 0xFD5A94: the room number
     oa.pos = pos;
     oa.passed = 0;
+    oa.pitOn = g_camPitPass && CamPitRoom(stage, *(volatile const DWORD *)0xFD5A94) && !CamPitIn(pos[0], pos[2]);  // v3.77.1 PIT: (the player in the block, which should never happen: off)
+    oa.pitPassed = oa.pitHeld = 0;
     if (!CamLook(s, &g_cam, facing, lx, ly, rk)) {
         if (LogQuota(&s_qa, 20))
             LogAnomaly("camera", "non-finite angles (facing %g, look %g %g, yaw %g pitch %g): restarted behind the player",
@@ -497,6 +538,25 @@ static const float *CamFrame(const float *m, DWORD stage)
                  "wall (its own planes, %.0f u from the tower's axis; the player %.0f u) into the open air ([Camera] OpenAir 1)",
                  stage, *(volatile const DWORD *)0xFD5A94 & 0xFFFF, 2552.1,  // v3.64 FIX1 OC364-001: the edge's planes (was CAM_OA_EDGE)
                  sqrtf((pos[0] - CAM_OA_CX) * (pos[0] - CAM_OA_CX) + (pos[2] - CAM_OA_CZ) * (pos[2] - CAM_OA_CZ)));
+    }
+    // v3.77.1 PIT: once a room visit (a new collision file) the first pass is logged, and the visit's totals when it ends
+    if (coll != s_pitColl) {
+        if (s_pitRays && LogQuota(&s_qp, 60))
+            LogV("camera: pit pass: the visit ended: %u ray(s) passed the pit's block in %u frame(s), %u kept by it", s_pitRays,
+                 s_pitFrames, s_pitHeld);
+        s_pitColl = coll, s_pitSaid = 0, s_pitRays = s_pitFrames = s_pitHeld = 0;
+    }
+    if (oa.pitPassed || oa.pitHeld) {
+        s_pitRays += (unsigned)oa.pitPassed;
+        s_pitHeld += (unsigned)oa.pitHeld;
+        if (oa.pitPassed) ++s_pitFrames;
+    }
+    if (oa.pitPassed && !s_pitSaid) {
+        s_pitSaid = 1;
+        if (LogQuota(&s_qp, 60))
+            LogV("camera: pit pass: stage %lu room %lX (the Wall Boss room): the eye passes the pit's invisible block (the ray is "
+                 "cast again from where it leaves it; the player %.0f %.0f) ([Camera] PitPass 1)",
+                 stage, *(volatile const DWORD *)0xFD5A94 & 0xFFFF, pos[0], pos[2]);
     }
     CamMode(flags & CAMF_FP ? CAMM_FP : CAMM_OTS, m, stage);
     InterlockedExchange(&g_camShownTick, (LONG)GetTickCount());

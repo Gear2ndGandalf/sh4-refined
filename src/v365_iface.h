@@ -49,7 +49,6 @@ static int WtShown(int list, int i);       // the shown tenths 0..1000 (one deci
 static int WtEdit(int list, int i, int points);  // a step of `points` on entry i -> WTE_*; points 0 = the hold ended (v3.68 A368: in tenths of a percent);
                                                   // i -1 = the cursor left the row / page / Options (settle, forget the ref; list -1 = all)
 static int WtGreyWhy(int list, int i);     // WTW_* (0 = live): RzMenuItemMask / RmMenuEnemyMask / DropMenuMask + the DEPS
-static int WtRoll(int list);               // Roll Weights (WT_ITEMS / WT_ENEMIES): 1 = rolled, 0 = refused
 static int WtRowChanged(int list, int i);  // the yellow mark: s[i] differs from the Options-open snapshot
 static int __cdecl RzInOneWpn(BYTE *cfg, int count);  // One Weapon Mode (both rows: OLS_RZ_ONEWPN_I / _S)
 static int __cdecl RzGetOneWpn(void);                 // 0 Off / 1 On
@@ -62,8 +61,6 @@ static int RzLimitsOff(void);                         // [Randomizer] WeaponLimi
 static unsigned long long PsHookBitsL(int off);       // v3.73 P2: PsHookBits for the masks (Safe: the Torch only while its net runs)
 static unsigned long long PsHookBits(void);           // pickscript.inc: the answered weapons (bit item - 0x10), the Refined Pistol / Torch ones only while the message hook is Refined's
 static int __cdecl RzInRollNow(BYTE *cfg, int count);      // the action rows (value-less)
-static int __cdecl RzInRollItems(BYTE *cfg, int count);
-static int __cdecl RzInRollEnemies(BYTE *cfg, int count);
 // v3.65 MERGE: the phase-0 stubs of this section are deleted (every V365_HAVE_* is 1: one real body per interface)
 
 // =================================================================================== W-B (Item Types draw)

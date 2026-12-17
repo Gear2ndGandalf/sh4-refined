@@ -31,7 +31,7 @@
 //   - The page: Item Types > (layout), Items Off / Same World / All Worlds, Include Room Off / On, Enemy Types >
 //     (layout), Enemies, Spawn Site, Eileen Outfit, Reroll Off / By World / By Room, Roll Now, Back. Its origin table
 //     (OP_RANDO, built here) also holds the rows the layout places on the weight pages: One Weapon Mode (Item Types and
-//     Supply Weights: one row, two sources) and the two Roll Weights rows (Item Types, Enemy Types).
+//     Supply Weights: one row, two sources) (v3.77.1: the two Roll Weights rows were removed).
 //   - [Randomizer] Items Off / Same World / All Worlds (v3.64's Shuffle -> Same World, Random -> All Worlds, rewritten
 //     once); IncludeRoom Off / On (v3.64's Room302 read once: Off -> Off, Shuffle / Random -> On; the key removed);
 //     Specials / KeepSpecials retired (read once, logged, removed); Reroll + Off (By Room stays the default); new
@@ -171,8 +171,7 @@ typedef char RzTextsFit[RZM_N <= 28 && RZM_N <= MSG_RZ1 - MSG_RZ0 ? 1 : -1];  //
 // sandbox names the block's start itself (For the merge: RZ_V65 -> MSG_V65 once W-A's enum line is in).
 #define RZ_V65 MSG_V65  // v3.65 MERGE: W-A's enum line is in (the same value, MSG_V64 + 112)
 #define RZ_V65_BASE (RZ_V65 + 32)
-enum { RZV_OW_L, RZV_OW_D, RZV_OW_V0, RZV_OW_D0 = RZV_OW_V0 + 2, RZV_RN_L = RZV_OW_D0 + 2, RZV_RN_D, RZV_RI_L, RZV_RI_D,
-       RZV_RE_L, RZV_RE_D, RZV_N };
+enum { RZV_OW_L, RZV_OW_D, RZV_OW_V0, RZV_OW_D0 = RZV_OW_V0 + 2, RZV_RN_L = RZV_OW_D0 + 2, RZV_RN_D, RZV_N };
 typedef char RzV65Fits[RZV_N <= 48 ? 1 : -1];  // W-R's 48 ids (V65 + 32 .. 79)
 // v3.65 MERGE: W-R's fallbacks of the v3.65 layout's words are deleted: the regenerated ol_words.h defines every one (the same words, checked)
 #define RZ_SEED_LINE_NG "Seed %lu, new each New Game"  // v3.65 RZ365R: DESIGN 1 (Q2); without the hidden NewGameSeed: "Seed %lu"
@@ -226,7 +225,7 @@ static void RzTexts(void)
     Encode(g_txtRz[RZM_DP0 + 0], 64, OLW_RANDO_REROLL_VD_OFF);       // v3.65 RZ365R: Off (row 0)
     Encode(g_txtRz[RZM_DP0 + 1], 64, OLW_RANDO_REROLL_VD_BY_WORLD);  // v3.49 RZ349: items and monsters  // v3.57 OLP1: the id
     Encode(g_txtRz[RZM_DP0 + 2], 64, OLW_RANDO_REROLL_VD_BY_ROOM);   // v3.57 OLP1: the id (was _REROLL_VISITS_)
-    // v3.65 RZ365R: One Weapon Mode, Roll Now, the two Roll Weights rows (MSG_V65 + 32 ..)
+    // v3.65 RZ365R: One Weapon Mode, Roll Now (MSG_V65 + 32 ..; v3.77.1: no Roll Weights texts)
     Encode(g_txtRzV[RZV_OW_L], 64, OLW_IT_ONE_WEAPON_MODE_L);
     Encode(g_txtRzV[RZV_OW_D], 64, OLW_IT_ONE_WEAPON_MODE_D);
     for (k = 0; k < 2; ++k) {
@@ -237,10 +236,6 @@ static void RzTexts(void)
     Encode(g_txtRzV[RZV_OW_D0 + 1], 64, OLW_IT_ONE_WEAPON_MODE_VD_ON);
     Encode(g_txtRzV[RZV_RN_L], 64, OLW_RANDO_ROLL_NOW_L);
     Encode(g_txtRzV[RZV_RN_D], 64, OLW_RANDO_ROLL_NOW_D);
-    Encode(g_txtRzV[RZV_RI_L], 64, OLW_IT_ROLL_WEIGHTS_L);
-    Encode(g_txtRzV[RZV_RI_D], 64, OLW_IT_ROLL_WEIGHTS_D);
-    Encode(g_txtRzV[RZV_RE_L], 64, OLW_ENEMYTYPES_ROLL_WEIGHTS_L);
-    Encode(g_txtRzV[RZV_RE_D], 64, OLW_ENEMYTYPES_ROLL_WEIGHTS_D);
     RzlTexts();  // v3.49 RZ349L
 }
 
@@ -857,8 +852,8 @@ static void RzDiscard(void)  // under GpLock (gameplay.inc GpDiscard): "No" at t
 
 // ---------------------------------------------------------------- the page (OP_RANDO)
 // v3.49 RZ349: 6 entries  // v3.56 RI356: no New Seed row (g_rzRowNew gone); RZS_SEED has no row
-// v3.65 RZ365R: RZS_SEED = the Roll Now row (yellow when the seed changed); g_rzRowRollI / E: the two Roll Weights rows
-static int g_rzRow[RZS_N] = { -1, -1, -1, -1, -1, -1, -1, -1 },  /* v3.70 P4: + RZS_GHOSTS */ g_rzRowsN, g_rzRowRollI = -1, g_rzRowRollE = -1;
+// v3.65 RZ365R: RZS_SEED = the Roll Now row (yellow when the seed changed); (v3.77.1: the Roll Weights rows are removed)
+static int g_rzRow[RZS_N] = { -1, -1, -1, -1, -1, -1, -1, -1 },  /* v3.70 P4: + RZS_GHOSTS */ g_rzRowsN;
 static void RzBuzz(void) { ((Fn1)0x56CC40)(0x9C44); }  // the stock "no" sound
 static int RzStep(int which, int count)
 {
@@ -916,9 +911,7 @@ static int __cdecl RzDescReroll(void) { return MSG_RZ0 + (!RzAvail() ? RZM_NA : 
 static int __cdecl RzDescOneWpn(void) { return RZ_V65_BASE + RZV_OW_D0 + RzGetOneWpn(); }  // v3.65 RZ365R (never "not available")
 static int __cdecl RzDescFolder(void) { return MSG_RZ0 + RZM_DF; }
 static int __cdecl RzDescRollNow(void) { return RzAvail() ? RZ_V65_BASE + RZV_RN_D : MSG_RZ0 + RZM_NA; }  // v3.65 RZ365R
-static int __cdecl RzDescRollItems(void) { return RZ_V65_BASE + RZV_RI_D; }
-static int __cdecl RzDescRollEnemies(void) { return RZ_V65_BASE + RZV_RE_D; }
-// v3.65 RZ365R: the action rows (value-less; Enter or a click, as a folder row): Roll Now, Roll Weights x 2
+// v3.65 RZ365R: the action row (value-less; Enter or a click, as a folder row): Roll Now (v3.77.1: the two Roll Weights rows are gone)
 static int __cdecl RzInRollNow(BYTE *cfg, int count)
 {
     (void)cfg;
@@ -936,25 +929,16 @@ static int __cdecl RzInRollNow(BYTE *cfg, int count)
     ((Fn1)0x56CC40)(0x9C43);  // the stock "value changed" sound
     return 0;
 }
-static int RzRollList(int list)
-{
-    if (!FcClickOk()) return 0;
-    if (WtRoll(list)) ((Fn1)0x56CC40)(0x9C43);
-    else RzBuzz();
-    return 0;
-}
-static int __cdecl RzInRollItems(BYTE *cfg, int count) { (void)cfg; (void)count; return RzRollList(WT_ITEMS); }
-static int __cdecl RzInRollEnemies(BYTE *cfg, int count) { (void)cfg; (void)count; return RzRollList(WT_ENEMIES); }
 static int __cdecl RzFolderIn(BYTE *cfg, int count) { (void)cfg; (void)count; return GpOpen(LP_RANDO); }  // v3.54 OL34: the new id
 // Option 5's folder row (gameplay.inc GpBuildPages, under Special) and the page: Items, Keep Specials, Room 302, Change
 // Each Visit, (v3.49 MERGE: Monsters, Eileen Outfit, Ghosts,) Seed, New Seed, Back. bcRow = Option 2's Button Config record (value-less rows: the Seed shows its number in
 // the label). v3.56 RI356: Items, Specials, Room 302 Items, Reroll Visits, Monsters, Eileen Outfit, Ghosts, Back (no Seed,
 // no New Seed; layout.inc places them in the plan's order).
-// v3.65 RZ365R: Items, Include Room, Enemies, Spawn Site, Eileen Outfit, Reroll, Roll Now, One Weapon Mode, Roll Weights
-// (Item Types), Roll Weights (Enemy Types), Back: 10 rows + Back, the page maximum (layout.inc places each where the
-// layout says: the last three on Item Types / Supply Weights / Enemy Types; the action rows are Button Config's
+// v3.65 RZ365R: Items, Include Room, Enemies, Spawn Site, Eileen Outfit, Reroll, Roll Now, One Weapon Mode, Back: 8 rows +
+// Back since v3.77.1 (10 before the two Roll Weights rows went), the page maximum (layout.inc places each where the
+// layout says: the last two on Item Types / Supply Weights; the action row is Button Config's
 // value-less record, as a folder row)
-#define RZ_ROWS_MAX 10
+#define RZ_ROWS_MAX 8
 typedef char RzRowsFit[(RZ_ROWS_MAX + 1) * 7 + 1 <= sizeof g_rowsRando / sizeof g_rowsRando[0] && RZ_ROWS_MAX + 1 <= OL_MAX_ROWS ? 1 : -1];  // v3.65 RZ365R
 static void RzFolderRow(DWORD *r, const DWORD *bcRow) { GpFolderRow(r, bcRow, RzFolderIn, MSG_RZ0 + RZM_R, RzDescFolder); }
 static void RzBuildPage(const DWORD *stockRows, const DWORD *bcRow, DWORD *t, int parentRow)
@@ -973,10 +957,6 @@ static void RzBuildPage(const DWORD *stockRows, const DWORD *bcRow, DWORD *t, in
     GpFolderRow(t + 7 * n++, bcRow, RzInRollNow, RZ_V65_BASE + RZV_RN_L, RzDescRollNow);
     g_rzRow[RZS_ONEWPN] = n;  // v3.65 RZ365R: One Weapon Mode (the layout shows it on Item Types and on Supply Weights)
     FillRow(t + 7 * n++, RzInOneWpn, RzGetOneWpn, g_rzIdsOneWpn, 2, RZ_V65_BASE + RZV_OW_L, RzDescOneWpn);
-    g_rzRowRollI = n;  // v3.65 RZ365R: Roll Weights (Item Types)
-    GpFolderRow(t + 7 * n++, bcRow, RzInRollItems, RZ_V65_BASE + RZV_RI_L, RzDescRollItems);
-    g_rzRowRollE = n;  // v3.65 RZ365R: Roll Weights (Enemy Types)
-    GpFolderRow(t + 7 * n++, bcRow, RzInRollEnemies, RZ_V65_BASE + RZV_RE_L, RzDescRollEnemies);
     if (n > RZ_ROWS_MAX) LogAnomaly("randomizer", "the Randomizer's origin page has %d rows (at most %d)", n, RZ_ROWS_MAX);
     g_rzRowsN = n;
     GpBackRow(t, n, stockRows);
@@ -992,8 +972,6 @@ static int RzRowChanged(int row)  // the yellow mark (gameplay.inc GpRowChanged,
     if (!g_snapOn || row < 0) return 0;
     for (k = 0; k < RZS_N; ++k)
         if (row == g_rzRow[k]) return *RzSetting(k) != g_rzSnap[k];
-    if (row == g_rzRowRollI) return WtListChanged(WT_ITEMS);    // v3.65 RZ365R: the list's weights differ from the snapshot
-    if (row == g_rzRowRollE) return WtListChanged(WT_ENEMIES);
     return RzlRowChanged(row);  // v3.49 RZ349L (was 0)
 }
 

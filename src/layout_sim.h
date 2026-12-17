@@ -131,7 +131,7 @@ enum {
     OLK_BACK,    // the last row of a hidden page
     OLK_EXIT,    // the last row of a top page (the game's Exit)
     // v3.65 RZ365A (DESIGN 8): a weight row (arg = weights_sim.h WT_ARG_*: its list and entry; wtrows.inc's thunks, its value
-    // a share "21.2 %"; built new, no origin record) and an action row (value-less, Enter acts: Roll Now, Roll Weights; its
+    // a share "21.2 %"; built new, no origin record) and an action row (value-less, Enter acts: Roll Now; its
     // input the source's function, built new; no folder triangle)
     OLK_WEIGHT,
     OLK_ACTION,
@@ -186,9 +186,9 @@ enum {
     OLS_HB_BODY, OLS_HB_HEAD, OLS_HB_EYE, OLS_HB_BACK, OLS_HB_DOWN, OLS_HB_NEAR,  // v3.62 HY362: Henry's Body (hbody.inc HyIn0 .. 5, on OP_R302)
     // v3.63.3 HW3633: OLS_HUDW (v3.63 HW363, the last source) removed: HUD Width is hidden, every source must be placed once
     // v3.65 RZ365A: One Weapon Mode on Item Types and on Supply Weights (one setting, two rows: W-R's RzInOneWpn), the action
-    // rows (W-R's RzInRollNow / RzInRollItems / RzInRollEnemies), Combat > Unbreakable (W-E's UbIn) and Items > Discard Broken
+    // rows (W-R's RzInRollNow; v3.77.1: the two Roll Weights rows are gone), Combat > Unbreakable (W-E's UbIn) and Items > Discard Broken
     // (W-E's DcIn; DISCARD_DESIGN.md 9, was OLS_PUTDOWN)
-    OLS_RZ_ONEWPN_I, OLS_RZ_ONEWPN_S, OLS_RZ_ROLLNOW, OLS_RZ_ROLLITEMS, OLS_RZ_ROLLENEMIES, OLS_UNBREAK, OLS_DISCARD,
+    OLS_RZ_ONEWPN_I, OLS_RZ_ONEWPN_S, OLS_RZ_ROLLNOW, OLS_UNBREAK, OLS_DISCARD,
     OLS_MAPSC,  // v3.66 IN366: Controls > Map Shortcut (mapprompt.inc MpIn; no origin page: built by layout.inc OlSrcNew)
     OLS_ABOUT,  // v3.66 PK366: Gameplay > About (L365-8, the in-game credits; layout.inc OlAboutIn: an action that does nothing)
     // v3.68 C (the Options Layout session's v3.68 proposal, V365_LAYOUT.md): Gameplay > Your Content ([Custom] Enabled; custom.inc
@@ -456,7 +456,6 @@ static const OlRowDef kOlIt[] = {  // Randomizer > Item Types (L365-2)
     OLF(LP_IT_LONG, OLW_IT_LONG_CLUBS_L, OLW_IT_LONG_CLUBS_D, "it", "Long Clubs"),
     OLF(LP_IT_SHORT, OLW_IT_SHORT_CLUBS_L, OLW_IT_SHORT_CLUBS_D, "it", "Short Clubs"),
     OLF(LP_IT_OTHERS, OLW_IT_OTHERS_L, OLW_IT_OTHERS_D, "it", "Others"),
-    OLA(OLS_RZ_ROLLITEMS, OLW_IT_ROLL_WEIGHTS_L, OLW_IT_ROLL_WEIGHTS_D, "it", "Roll Weights"),
     OL_BACK(OLW_BACK_RANDOMIZER), OL_END };
 static const OlRowDef kOlItSupplies[] = { OL_PLAN_W_IT_SUPPLIES(OLWT) OL_BACK(OLW_BACK_ITEM_TYPES), OL_END };
 static const OlRowDef kOlItMelee[] = { OL_PLAN_W_IT_MELEE(OLWT) OL_BACK(OLW_BACK_ITEM_TYPES), OL_END };
@@ -467,13 +466,12 @@ static const OlRowDef kOlEt[] = {  // Randomizer > Enemy Types (L365-3)
     OLF(LP_ET_MONSTERS, OLW_ENEMYTYPES_MONSTERS_L, OLW_ENEMYTYPES_MONSTERS_D, "enemytypes", "Monsters"),
     OLF(LP_ET_VICTIMS, OLW_ENEMYTYPES_VICTIMS_L, OLW_ENEMYTYPES_VICTIMS_D, "enemytypes", "Victims"),
     OLF(LP_ET_GHOSTS, OLW_ENEMYTYPES_STORY_GHOSTS_L, OLW_ENEMYTYPES_STORY_GHOSTS_D, "enemytypes", "Story Ghosts"),
-    OLA(OLS_RZ_ROLLENEMIES, OLW_ENEMYTYPES_ROLL_WEIGHTS_L, OLW_ENEMYTYPES_ROLL_WEIGHTS_D, "enemytypes", "Roll Weights"),
     OL_BACK(OLW_BACK_RANDOMIZER), OL_END };
 static const OlRowDef kOlEtMonsters[] = { OL_PLAN_W_ET_MONSTERS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };  // 11 rows: the page maximum
 static const OlRowDef kOlEtVictims[] = { OL_PLAN_W_ET_VICTIMS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };
 static const OlRowDef kOlEtGhosts[] = { OLV(OLS_RZ_GHOSTSAPPEAR, "et_ghosts", "Ghosts Appear"),  // v3.70 P4 (the first row)
                                         OL_PLAN_W_ET_GHOSTS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };
-static const OlRowDef kOlSw[] = {  // Items > Supply Weights (L365-4; no Roll Weights row: the user)
+static const OlRowDef kOlSw[] = {  // Items > Supply Weights (L365-4; no Roll Weights row: the user; none on Item Types / Enemy Types either since v3.77.1)
     OLV(OLS_RZ_ONEWPN_S, "sw", "One Weapon Mode"),
     OLV(OLS_RZ_LIMITS_S, "sw", "Weapon Limits"),  // v3.69 P4
     OLF(LP_SW_SUPPLIES, OLW_SW_SUPPLIES_L, OLW_SW_SUPPLIES_D, "sw", "Supplies"),

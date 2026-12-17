@@ -7,12 +7,12 @@
 //     Victims, SnifferDog / TwinVictim / GumHead without their "2" key split EXACTLY) and, when a pre-release key was
 //     split or renamed, written back once (the migration, one log line per split);
 //   - written as ONE WritePrivateProfileSectionA per list when an edit settles (WT_SETTLE_MS after the last step, or at
-//     once when the cursor leaves the row / Options closes, at Roll Weights and at "No" on the way out); the section
+//     once when the cursor leaves the row / Options closes, and at "No" on the way out); the section
 //     starts with a ';' note and keeps the hidden [SupplyWeights] ClassTilt;
 //   - re-read by the ini poll (RzIniReread) unless an edit waits or the last write failed.
 // For the plans (game thread): WtPlanShares (effective over the caller's E, then Reroll's second layer), WtGetEffective,
-// WtSupplyShares. For the menu (W-A's weight rows): WtShown / WtEdit / WtGreyWhy / WtRoll / WtRowChanged. Logs: the start
-// lines (each list: whose values, legacy draw or not, the top shares), every write (what changed), Roll Weights, the
+// WtSupplyShares. For the menu (W-A's weight rows): WtShown / WtEdit / WtGreyWhy / WtRowChanged. Logs: the start
+// lines (each list: whose values, legacy draw or not, the top shares), every write (what changed), the
 // session tally (WtNoteDraw from the plans, WtSessionLine). Included by randomizer.inc after its settings.
 #include "wtstore_sim.h"
 
@@ -31,7 +31,7 @@ static int g_wtUser[WT_LISTS];                 // the section held the user's va
 static volatile LONG g_wtSerial[WT_LISTS];     // + 1 at every change of a list (the shown cache)
 static int g_wtTilt = 1, g_wtTiltKeep;         // [SupplyWeights] ClassTilt (hidden, 1; kept in the section when present)
 static int g_wtFallbackSaid;
-static unsigned g_wtEdits[WT_LISTS], g_wtRolls[WT_LISTS], g_wtWrites[WT_LISTS], g_wtWriteFails[WT_LISTS];
+static unsigned g_wtEdits[WT_LISTS], g_wtWrites[WT_LISTS], g_wtWriteFails[WT_LISTS];
 static WtTally g_wtTally[WT_LISTS];            // the plans' draws this session (WtNoteDraw)
 static volatile LONG g_wtQuotaMask;
 typedef struct { LONG serial; DWORD ms; int ok; WtMask E; unsigned char why[WT_N_MAX]; unsigned t[WT_N_MAX]; } WtShownCache;
@@ -276,8 +276,8 @@ static void WtSessionLine(void)  // randomizer.inc RzSessionLine (the session su
     char t[600];
     for (list = 0; list < WT_LISTS; ++list) {
         WtTallyText(list, &g_wtTally[list], 8, t, sizeof t);
-        Log("weights: session: %s: %u edit(s), %u Roll Weights, %u write(s)%s; drawn by weight: %s", kWtListName[list],
-            g_wtEdits[list], g_wtRolls[list], g_wtWrites[list], g_wtWriteFails[list] ? " (SOME NOT SAVED)" : "", t);
+        Log("weights: session: %s: %u edit(s), %u write(s)%s; drawn by weight: %s", kWtListName[list],
+            g_wtEdits[list], g_wtWrites[list], g_wtWriteFails[list] ? " (SOME NOT SAVED)" : "", t);
     }
 }
 
@@ -376,31 +376,6 @@ static int WtEdit(int list, int i, int points)  // v3.68 A368: `points` are tent
     }
     GpUnlock();
     return r;
-}
-static int WtRoll(int list)  // Roll Weights (DESIGN 6): Item Types and Enemy Types only
-{
-    const int n = WtListN(list);
-    LARGE_INTEGER q;
-    unsigned long long entropy;
-    int m;
-    char top[300];
-    if (list != WT_ITEMS && list != WT_ENEMIES) return 0;
-    QueryPerformanceCounter(&q);
-    entropy = (unsigned long long)q.QuadPart ^ ((unsigned long long)GetTickCount() << 32) ^
-              ((unsigned long long)GetCurrentThreadId() * 0x9E3779B97F4A7C15ull);
-    GpLock();
-    m = WtRollWeights(g_wtS[list], n, entropy);
-    if (m) {
-        WtChangedLocked(list);
-        g_wtUser[list] = 1;
-        ++g_wtRolls[list];
-        WtTopText(list, g_wtS[list], 6, top, sizeof top);
-        Log("weights: Roll Weights: %s rolled over its %d entr%s that are on (entropy %016llX; zeros stay zero): %s",
-            kWtListName[list], m, m == 1 ? "y" : "ies", entropy, top);
-        WtWriteLocked(list, "Roll Weights");
-    }
-    GpUnlock();
-    return m ? 1 : 0;
 }
 static int WtRowChanged(int list, int i)
 {

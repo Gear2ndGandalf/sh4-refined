@@ -1092,8 +1092,6 @@
 #define OLW_IT_SHORT_CLUBS_D                         "6 to 9 Irons, wedges and the putter."  /* Randomizer > Item Types / Short Clubs */
 #define OLW_IT_OTHERS_L                              "Others"  /* Randomizer > Item Types / Others */
 #define OLW_IT_OTHERS_D                              "Pistol, Revolver, Stun Gun, Bug Spray, Torch."  /* Randomizer > Item Types / Others */
-#define OLW_IT_ROLL_WEIGHTS_L                        "Roll Weights"  /* Randomizer > Item Types / Roll Weights */
-#define OLW_IT_ROLL_WEIGHTS_D                        "New random weights for the items that are on."  /* Randomizer > Item Types / Roll Weights */
 #define OLW_IT_SUPPLIES_NUTRITION_DRINK_L            "Nutrition Drink"  /* Item Types > Supplies / Nutrition Drink */
 #define OLW_IT_SUPPLIES_NUTRITION_DRINK_D            "How often it is drawn. 0 % never."  /* Item Types > Supplies / Nutrition Drink */
 #define OLW_IT_SUPPLIES_NUTRITION_DRINK_V_0_0        "0.0 %"  /* Item Types > Supplies / Nutrition Drink */
@@ -1270,8 +1268,6 @@
 #define OLW_ENEMYTYPES_VICTIMS_D                     "The ghosts of Walter's nameless victims."  /* Randomizer > Enemy Types / Victims */
 #define OLW_ENEMYTYPES_STORY_GHOSTS_L                "Story Ghosts"  /* Randomizer > Enemy Types / Story Ghosts */
 #define OLW_ENEMYTYPES_STORY_GHOSTS_D                "Cynthia, Jasper, Andrew, Richard and Walter."  /* Randomizer > Enemy Types / Story Ghosts */
-#define OLW_ENEMYTYPES_ROLL_WEIGHTS_L                "Roll Weights"  /* Randomizer > Enemy Types / Roll Weights */
-#define OLW_ENEMYTYPES_ROLL_WEIGHTS_D                "New random weights for the enemies that are on."  /* Randomizer > Enemy Types / Roll Weights */
 #define OLW_ET_MONSTERS_HUMMER_L                     "Hummer"  /* Enemy Types > Monsters / Hummer */
 #define OLW_ET_MONSTERS_HUMMER_D                     "How often it appears. 0 % never."  /* Enemy Types > Monsters / Hummer */
 #define OLW_ET_MONSTERS_HUMMER_V_0_0                 "0.0 %"  /* Enemy Types > Monsters / Hummer */
@@ -2820,8 +2816,6 @@
     X('D', OLW_IT_SHORT_CLUBS_D, "OLW_IT_SHORT_CLUBS_D") \
     X('L', OLW_IT_OTHERS_L, "OLW_IT_OTHERS_L") \
     X('D', OLW_IT_OTHERS_D, "OLW_IT_OTHERS_D") \
-    X('L', OLW_IT_ROLL_WEIGHTS_L, "OLW_IT_ROLL_WEIGHTS_L") \
-    X('D', OLW_IT_ROLL_WEIGHTS_D, "OLW_IT_ROLL_WEIGHTS_D") \
     X('L', OLW_IT_SUPPLIES_NUTRITION_DRINK_L, "OLW_IT_SUPPLIES_NUTRITION_DRINK_L") \
     X('D', OLW_IT_SUPPLIES_NUTRITION_DRINK_D, "OLW_IT_SUPPLIES_NUTRITION_DRINK_D") \
     X('V', OLW_IT_SUPPLIES_NUTRITION_DRINK_V_0_0, "OLW_IT_SUPPLIES_NUTRITION_DRINK_V_0_0") \
@@ -2998,8 +2992,6 @@
     X('D', OLW_ENEMYTYPES_VICTIMS_D, "OLW_ENEMYTYPES_VICTIMS_D") \
     X('L', OLW_ENEMYTYPES_STORY_GHOSTS_L, "OLW_ENEMYTYPES_STORY_GHOSTS_L") \
     X('D', OLW_ENEMYTYPES_STORY_GHOSTS_D, "OLW_ENEMYTYPES_STORY_GHOSTS_D") \
-    X('L', OLW_ENEMYTYPES_ROLL_WEIGHTS_L, "OLW_ENEMYTYPES_ROLL_WEIGHTS_L") \
-    X('D', OLW_ENEMYTYPES_ROLL_WEIGHTS_D, "OLW_ENEMYTYPES_ROLL_WEIGHTS_D") \
     X('L', OLW_ET_MONSTERS_HUMMER_L, "OLW_ET_MONSTERS_HUMMER_L") \
     X('D', OLW_ET_MONSTERS_HUMMER_D, "OLW_ET_MONSTERS_HUMMER_D") \
     X('V', OLW_ET_MONSTERS_HUMMER_V_0_0, "OLW_ET_MONSTERS_HUMMER_V_0_0") \
@@ -3728,7 +3720,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("it", "Long Clubs", 'f', "it_longclubs") \
     X("it", "Short Clubs", 'f', "it_shortclubs") \
     X("it", "Others", 'f', "it_others") \
-    X("it", "Roll Weights", 'a', "") \
     X("it_supplies", "Nutrition Drink", 'v', "") \
     X("it_supplies", "Ampoule", 'v', "") \
     X("it_supplies", "Medical Kit", 'v', "") \
@@ -3766,7 +3757,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("enemytypes", "Monsters", 'f', "et_monsters") \
     X("enemytypes", "Victims", 'f', "et_victims") \
     X("enemytypes", "Story Ghosts", 'f', "et_ghosts") \
-    X("enemytypes", "Roll Weights", 'a', "") \
     X("et_monsters", "Hummer", 'v', "") \
     X("et_monsters", "Sniffer Dog", 'v', "") \
     X("et_monsters", "Tough Sniffer Dog", 'v', "") \

@@ -820,7 +820,7 @@ WT_ROLL = re.compile(r'^weights: Roll Weights: (Item Types|Enemy Types) rolled o
 WT_SPLIT = re.compile(r'^weights: \[RandomizerEnemies\] (Mush|Victims|SnifferDog|TwinVictim|GumHead)\b')
 WT_READBAD = re.compile(r'^weights: \[(\w+)\] (not a number|a value over|every share is 0|\d+ line\(s\) with a key of no entry)')
 WT_REREAD = re.compile(r'^weights: \[(\w+)\] read again')
-WT_SESS = re.compile(r'^weights: session: (Item Types|Enemy Types|Supply Weights): (\d+) edit\(s\), (\d+) Roll Weights, (\d+) '
+WT_SESS = re.compile(r'^weights: session: (Item Types|Enemy Types|Supply Weights): (\d+) edit\(s\), (?:(\d+) Roll Weights, )?(\d+) '  # v3.77.1: the count is gone (older logs have it)
                      r'write\(s\)( \(SOME NOT SAVED\))?; drawn by weight: (\d+) draw\(s\)')
 RZ_SEEDLINE = re.compile(r"^randomizer: the seed (\d+) is drawn under the page's description \(x (-?\d+), y (-?\d+), (\d+) "
                          r"glyph\(s\), (the smaller size|full size: .*)\)$")
@@ -6135,7 +6135,7 @@ class Session:
             return True
         m = WT_SESS.match(msg)
         if m:
-            self.wt_sess.append((m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)), bool(m.group(5)), int(m.group(6))))
+            self.wt_sess.append((m.group(1), int(m.group(2)), int(m.group(3) or 0), int(m.group(4)), bool(m.group(5)), int(m.group(6))))
             return True
         return msg.startswith(('weights: SH4Refined.ini cannot be written', 'weights: [', 'weights: Roll Weights'))
 

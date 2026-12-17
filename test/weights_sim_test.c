@@ -850,43 +850,6 @@ static void TestReroll(void)
           "WtRerollKey: seed and list");
 }
 
-// ---------------------------------------------------------------- Roll Weights
-static void TestRoll(void)
-{
-    unsigned s[64], a[64], b[64];
-    double mean = 0.0;
-    int k, i, m;
-    for (k = 0; k < 20000; ++k) {
-        const int n = WtListN((int)(Rnd() % 3u));
-        const unsigned long long ent = ((unsigned long long)Rnd() << 32) | Rnd();
-        int ok = 1;
-        RandStore(s, n, (int)(Rnd() % 95u));
-        memcpy(a, s, sizeof(unsigned) * (size_t)n);
-        memcpy(b, s, sizeof(unsigned) * (size_t)n);
-        m = WtRollWeights(a, n, ent);
-        WtRollWeights(b, n, ent);
-        for (i = 0; i < n; ++i)
-            if (!s[i] != !a[i]) ok = 0;
-        CHECK(ok && m > 0 && Sum(a, n) == 10000u && Eq(a, b, n), "roll %d", k);
-        if (!ok) break;
-    }
-    // Dirichlet(1) mean 1 / m, and a single entry takes all
-    for (k = 0; k < 4000; ++k) {
-        memcpy(s, kWtDefEnemies, sizeof kWtDefEnemies);
-        WtRollWeights(s, 21, (unsigned long long)k * 0x9E3779B97F4A7C15ull);
-        mean += s[0];
-    }
-    mean /= 4000.0;
-    CHECK(fabs(mean - 10000.0 / 21.0) < 30.0, "mean share 1 / 21 (%.1f)", mean);
-    memset(s, 0, sizeof s), s[4] = 10000;
-    CHECK(WtRollWeights(s, 21, 99) == 1 && s[4] == 10000, "one on: 100 %%");
-    memset(s, 0, sizeof s);
-    CHECK(!WtRollWeights(s, 21, 99) && !Sum(s, 21), "none on: unchanged");
-    memcpy(a, kWtDefEnemies, sizeof kWtDefEnemies), memcpy(b, kWtDefEnemies, sizeof kWtDefEnemies);
-    WtRollWeights(a, 21, 1), WtRollWeights(b, 21, 2);
-    CHECK(!Eq(a, b, 21), "another entropy, another set");
-}
-
 // ---------------------------------------------------------------- parse / format
 static void TestParse(void)
 {
@@ -1233,7 +1196,6 @@ int main(void)
     TestPick();
     TestLegacy();
     TestReroll();
-    TestRoll();
     TestParse();
     TestRep();
     TestMasks();

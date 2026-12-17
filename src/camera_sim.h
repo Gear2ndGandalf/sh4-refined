@@ -254,6 +254,110 @@ static int CamOpenAirPass(const float *player, const float *seg, const float *pl
     return ax > 0.0f ? st > 0.0f : st < 0.0f;  // (NaN: 0)
 }
 
+// ---------------------------------------------------------------- v3.77.1 PIT: the Wall Boss room's invisible block
+// The user (v3.77.0 QA): "disable the wall boss inner room's wall margin for the OTS camera. The hole restricts the camera
+// from zooming out from the player because of that invisible wall." Stage 0x0B room 7's collision (st07.bin entry 2) holds a
+// solid block with no model over the pit: x -481.0 .. 638.4, z -631.6 .. 1593.8, floor to ceiling (staging\v378\cam\NOTES_CAM.md;
+// the stage -> file mapping is by geometry, not seen in the game). Its four faces are exactly vertical planes
+// (n(1,0,0) w -638.4, n(-1,0,0) w -481.0, n(0,0,-1) w -631.6, n(0,0,1) w -1593.8; solid where n.p + w < 0). A pure pass
+// is not enough (the game returns ONE plane: the eye would fly on through the outer walls, 90 % of the freed views), so the
+// caller (camera.inc CamRayGame) passes the face AND casts again from the point where the ray leaves the block (CamPitExit).
+#define CAM_PIT_STAGE 0x0Bu
+#define CAM_PIT_ROOM 7u
+#define CAM_PIT_X0 -481.0f   // the block: x from, to
+#define CAM_PIT_X1 638.4f
+#define CAM_PIT_Z0 -631.6f   // z from, to
+#define CAM_PIT_Z1 1593.8f
+#define CAM_PIT_TOL 2.0f     // a face plane lies within this of the block's face (u)
+#define CAM_PIT_VERT 0.02f   // vertical: |ny| under 2 % of |n| (the faces' own: 0; a 3 deg tilt is 5 %)
+#define CAM_PIT_AXIS 0.02f   // axis aligned: the other horizontal component under 2 % of |n| (a 3 deg yaw is 5 %)
+#define CAM_PIT_STEP 1.0f    // the second cast starts this far past the exit point (u)
+static int CamPitRoom(unsigned stage, unsigned room) { return stage == CAM_PIT_STAGE && (room & 0xFFFFu) == CAM_PIT_ROOM; }
+// 1 = (x, z) lies inside the block (NaN: 0)
+static int CamPitIn(float x, float z) { return x >= CAM_PIT_X0 && x <= CAM_PIT_X1 && z >= CAM_PIT_Z0 && z <= CAM_PIT_Z1; }
+// 1 = plane (nx ny nz w) is one of the block's four faces (either sign of the stored normal; NaN: 0)
+static int CamPitFace(const float *plane)
+{
+    const float nn = plane[0] * plane[0] + plane[1] * plane[1] + plane[2] * plane[2];
+    float p;
+    if (!(nn > 0.0f) || !(plane[1] * plane[1] < CAM_PIT_VERT * CAM_PIT_VERT * nn)) return 0;  // not vertical, NaN
+    if (plane[2] * plane[2] < CAM_PIT_AXIS * CAM_PIT_AXIS * nn) {  // normal along x: the plane x = -w / nx
+        p = -plane[3] / plane[0];
+        return fabsf(p - CAM_PIT_X0) <= CAM_PIT_TOL || fabsf(p - CAM_PIT_X1) <= CAM_PIT_TOL;
+    }
+    if (plane[0] * plane[0] < CAM_PIT_AXIS * CAM_PIT_AXIS * nn) {  // normal along z: the plane z = -w / nz
+        p = -plane[3] / plane[2];
+        return fabsf(p - CAM_PIT_Z0) <= CAM_PIT_TOL || fabsf(p - CAM_PIT_Z1) <= CAM_PIT_TOL;
+    }
+    return 0;
+}
+// seg = the ray (from x y z 1, to x y z 1). Slab test against the block in x and z (it spans every height). 1 and *out (x y z 1)
+// = the point CAM_PIT_STEP past where the ray leaves the block, when it leaves before its end (a start inside counts);
+// 0 when the ray never enters the block, ends inside it (or within CAM_PIT_STEP of its face), is degenerate or has NaN.
+static int CamPitExit(const float *seg, float *out)
+{
+    const float d[3] = { seg[4] - seg[0], seg[5] - seg[1], seg[6] - seg[2] };
+    const float a[2] = { seg[0], seg[2] }, dd[2] = { d[0], d[2] };
+    const float lo[2] = { CAM_PIT_X0, CAM_PIT_Z0 }, hi[2] = { CAM_PIT_X1, CAM_PIT_Z1 };
+    const float len2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+    float tin = -1e30f, tout = 1e30f, len, te;
+    int k;
+    if (!(len2 > 1e-6f) || !(len2 < 1e30f) || !(fabsf(seg[0]) < 1e15f) || !(fabsf(seg[1]) < 1e15f) || !(fabsf(seg[2]) < 1e15f))
+        return 0;
+    for (k = 0; k < 2; ++k) {
+        if (dd[k] == 0.0f) {
+            if (!(a[k] >= lo[k] && a[k] <= hi[k])) return 0;  // parallel to the slab and outside it
+        } else {
+            float t1 = (lo[k] - a[k]) / dd[k], t2 = (hi[k] - a[k]) / dd[k];
+            if (t1 > t2) { const float t = t1; t1 = t2; t2 = t; }
+            if (t1 > tin) tin = t1;
+            if (t2 < tout) tout = t2;
+        }
+    }
+    if (!(tin <= tout) || !(tin <= 1.0f) || !(tout >= 0.0f) || !(tout < 1.0f)) return 0;  // misses, behind, or leaves at / after the end
+    len = sqrtf(len2);
+    te = tout * len + CAM_PIT_STEP;  // the distance along the ray of the second cast's start
+    if (!(te < len)) return 0;       // (within a step of the end: the end is, for this purpose, inside)
+    out[0] = seg[0] + d[0] / len * te;
+    out[1] = seg[1] + d[1] / len * te;
+    out[2] = seg[2] + d[2] / len * te;
+    out[3] = 1.0f;
+    return 1;
+}
+
+// The rule over one ray (camera.inc CamRayGame: `q` = the game's query 0x561CD0 as a CamRayFn). seg / r / plane = the first query's
+// ray, result and plane; on return r / plane are the ray's final answer and *how says what happened:
+// CAMP_NONE (not a pit face: untouched), CAMP_RECAST (a second query from the exit point answered), CAMP_INSIDE (the ray ends in
+// the block: no wall), CAMP_HOLD (kept the first hit: the second plane is a pit face again, or the ray does not leave the block).
+// At most 2 queries a ray.
+#define CAMP_NONE 0
+#define CAMP_RECAST 1
+#define CAMP_INSIDE 2
+#define CAMP_HOLD 3
+static int CamPitRule(CamRayFn q, void *qctx, const float *seg, int r, float *plane, int *how)
+{
+    float from[4], seg2[8], plane2[4];
+    int r2, k;
+    *how = CAMP_NONE;
+    if (!r || !CamPitFace(plane)) return r;
+    if (!CamPitExit(seg, from)) {
+        // ends inside (or within a step + the tolerance past the far face: no room for a second cast): no wall; never enters: the hit holds
+        const float m = CAM_PIT_STEP + CAM_PIT_TOL;
+        const int in = seg[4] >= CAM_PIT_X0 - m && seg[4] <= CAM_PIT_X1 + m && seg[6] >= CAM_PIT_Z0 - m && seg[6] <= CAM_PIT_Z1 + m;
+        *how = in ? CAMP_INSIDE : CAMP_HOLD;
+        return *how == CAMP_INSIDE ? 0 : r;
+    }
+    for (k = 0; k < 4; ++k) seg2[k] = from[k], seg2[4 + k] = seg[4 + k];
+    r2 = q ? q(qctx, seg2, plane2) : 0;
+    if (r2 && CamPitFace(plane2)) {
+        *how = CAMP_HOLD;
+        return r;
+    }
+    *how = CAMP_RECAST;
+    if (r2) memcpy(plane, plane2, sizeof plane2);
+    return r2;
+}
+
 #define CAMF_WALL 1   // the wall zoom holds the eye in (more than 1 unit short of the wanted distance)
 #define CAMF_FP 2     // first person (the eye closer than CAM_WALL_MIN to the shoulder point)
 #define CAMF_FIXED 4  // no wall zoom this frame (WallZoom off, Distance 0, or no room collision loaded)

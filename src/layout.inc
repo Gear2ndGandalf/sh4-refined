@@ -364,8 +364,6 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_RZ_LIMITS_I: case OLS_RZ_LIMITS_S: *a = RzInLimits; break;  // v3.69 P4
     case OLS_RZ_GHOSTSAPPEAR: *a = RzInGhosts; break;  // v3.70 P4: Story Ghosts > Ghosts Appear
     case OLS_RZ_ROLLNOW: *a = RzInRollNow; break;
-    case OLS_RZ_ROLLITEMS: *a = RzInRollItems; break;
-    case OLS_RZ_ROLLENEMIES: *a = RzInRollEnemies; break;
     case OLS_UNBREAK: *a = UbIn; break;   // Gameplay > Combat > Unbreakable (unbreakable.inc, the Special origin page)
     case OLS_DISCARD: *a = DcIn; break;   // Gameplay > Items > Discard Broken (discard.inc, the Special origin page)
     case OLS_MAPSC: *a = MpIn; break;     // v3.66 IN366: Controls > Map Shortcut (mapprompt.inc; no origin page)

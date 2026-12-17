@@ -291,9 +291,14 @@ static void TestIni(void)
         int j;
         unsigned long long ent = 0x9E3779B97F4A7C15ull * (unsigned)(i + 1);
         memcpy(s, WtDefaults(list), sizeof(unsigned) * (size_t)n);
-        if (list == WT_SUPPLY) for (j = 9; j < n; ++j) s[j] = 0;  // (Roll Weights keeps zeros: give Supply some on entries)
+        if (list == WT_SUPPLY) for (j = 9; j < n; ++j) s[j] = 0;  // (zeros stay zero: give Supply some on entries)
         if (list == WT_SUPPLY) s[9] = 5, s[0] -= 5;
-        WtRollWeights(s, n, ent);
+        {   // v3.77.1: a varied vector over the on entries (WtRollWeights is gone with the Roll Weights rows)
+            unsigned long long w[64];
+            unsigned out[64];
+            for (j = 0; j < n; ++j) w[j] = s[j] ? 1000ull + WtHash4((unsigned)ent, (unsigned)(ent >> 32), (unsigned)j, 0x524F4C4Cu) % 100000u : 0ull;
+            if (WtApportion64(WT_TOTAL, w, n, out)) memcpy(s, out, sizeof(unsigned) * (size_t)n);
+        }
         blen = WtSectBuild(list, s, 1, 0, buf, sizeof buf);
         CHECK(blen && WritePrivateProfileSectionA(kWtSect[list], buf, path), "vector %d written", i);
         len = GetPrivateProfileSectionA(kWtSect[list], sect, sizeof sect, path);

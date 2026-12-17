@@ -4,6 +4,60 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.77.1 (new, not yet tested in game; the last tested version is v3.72.2)
+
+Two small changes on top of v3.77.0: the Roll Weights rows are gone, and the over-the-shoulder camera is no longer held
+back by the invisible block over the pit in the Wall Boss room.
+
+## What changed for a player
+
+**Options**
+
+- Randomizer > Item Types and Randomizer > Enemy Types no longer have a "Roll Weights" row. One press could replace a
+  carefully set list of shares with random ones. Roll Now (the seed) and Reroll stay as they were. Your shares in
+  `[RandomizerItems]`, `[RandomizerEnemies]` and `[SupplyWeights]` are untouched; edit them in the weight rows or the ini.
+
+**Camera**
+
+- Wall Boss room (One Truth): the over-the-shoulder camera can zoom out from you across the pit. An invisible, model-less
+  block over the hole used to hold the eye in. The eye now passes that block and is still held by the room's real walls,
+  floor and ceiling. Other rooms are unchanged. Hidden key `[Camera] PitPass` (default 1; 0 = as v3.77.0; not written to the
+  ini, not in the menu). Playable Eileen's own camera is not touched.
+
+## Technical list
+
+**Roll Weights removed**
+
+- `randomizer.inc`: the two action rows, `RzRollList`, `RzInRollItems` / `RzInRollEnemies`, their descriptions and texts
+  (`RZV_RI_*`, `RZV_RE_*`), `g_rzRowRollI` / `g_rzRowRollE` and their yellow-mark test; `RZ_ROWS_MAX` 10 -> 8.
+- `layout_sim.h` / `layout.inc`: `OLS_RZ_ROLLITEMS`, `OLS_RZ_ROLLENEMIES` and their rows and input cases.
+- `layout_data.py` (staging\options_layout\tools): both rows and the `roll` argument of `WEIGHTS`; `ol_words.h` regenerated
+  with `gen_ol_words.py` (316 -> 314 rows, 4 texts and 2 word pairs less); PLAN.md and mockup.html regenerated.
+- `wtstore.inc`: `WtRoll`, `g_wtRolls`; the session log line "weights: session: ..." loses its "N Roll Weights" count.
+  `weights_sim.h`: `WtRollWeights` removed (nothing else used it).
+- `v365_iface.h`, `menuclick.inc`: declarations and comments.
+- `tools\logcheck.py`: the session line's Roll Weights count is optional (older logs still read); `test\logcheck_test.py`.
+- Tests: `weights_sim_test.c` (`TestRoll` removed), `rzset_test.c` (vectors no longer made with `WtRollWeights`),
+  `layout_sim_test.c` (the two rows out of the expected pages).
+
+**Camera pit block**
+
+- `camera_sim.h`: `CAM_PIT_*`, `CamPitRoom`, `CamPitIn`, `CamPitFace`, `CamPitExit`, `CamPitRule` (the whole rule over a ray,
+  at most 2 queries).
+- `camera.inc`: `CamGameQuery`, `CamRayGame` (pit branch), `CamFrame` (context, once-a-visit log lines), hidden key read
+  `CamReadPitPass` (at start and at every ini read), log lines "camera: pit pass: ...".
+- `test\camera_sim_test.c`: `TestPit` (faces with both signs, outer box, a face moved 3 u or tilted 3 deg, wrong room,
+  exits that cross / end inside / miss / start inside, NaN, the whole eye with the pass on and off).
+
+## Not tested in game
+
+- Wall Boss room, over-the-shoulder camera: stand on the ring, turn the camera across the pit; the eye should zoom out
+  past the hole (not stop at about 200 u) and never end up outside the room's walls. The room's collision file was
+  matched by geometry (stage 0x0B room 7 = st07.bin), not seen in the game.
+- Log (Log Level 2 or 3): "camera: [Camera] PitPass 1 (hidden)" at the start, "camera: pit pass: ..." once the first
+  time the rule frees a ray, and a total when the visit ends.
+- Randomizer > Item Types and Enemy Types: no Roll Weights row; the page's rows, Back and the cursor return are right.
+
 ## v3.77.0 (new, not yet tested in game; the last tested version is v3.72.2)
 
 Options tidy-ups, a calmer Old Film, depth of field for one room on NVIDIA cards, a diagnostic for the stretched Twin

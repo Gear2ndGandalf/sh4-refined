@@ -579,36 +579,6 @@ static void WtReroll(const unsigned *e, int n, unsigned key, unsigned spread, un
     WtApportionMin1(WT_TOTAL, w, n, out);
 }
 
-// ---------------------------------------------------------------- Roll Weights (DESIGN 6)
-// Dirichlet(1) over the on entries (sorted uniform cuts from the entropy), each >= 1 bp, sum 10000; zeros stay zero.
-// Returns the count rolled (0 = none on: s unchanged).
-static int WtRollWeights(unsigned *s, int n, unsigned long long entropy)
-{
-    unsigned cut[64];
-    unsigned long long gap[64];
-    unsigned part[64];
-    int idx[64], m = 0, i, j, k;
-    if (n <= 0 || n > 64) return 0;
-    for (i = 0; i < n; ++i)
-        if (s[i]) idx[m++] = i;
-    if (!m) return 0;
-    for (k = 0; k < m - 1; ++k) cut[k] = WtHash4((unsigned)entropy, (unsigned)(entropy >> 32), (unsigned)k, 0x524F4C4Cu);
-    for (k = 1; k < m - 1; ++k) {  // insertion sort
-        const unsigned v = cut[k];
-        for (j = k; j > 0 && cut[j - 1] > v; --j) cut[j] = cut[j - 1];
-        cut[j] = v;
-    }
-    for (k = 0; k < m; ++k) {
-        const unsigned long long lo = k ? cut[k - 1] : 0, hi = k < m - 1 ? cut[k] : 0x100000000ull;
-        gap[k] = hi - lo;
-    }
-    if (!WtApportion64(WT_TOTAL - (unsigned)m, gap, m, part))  // (all cuts equal and m == 1: one entry)
-        for (k = 0; k < m; ++k) part[k] = k ? 0 : WT_TOTAL - (unsigned)m;
-    for (i = 0; i < n; ++i) s[i] = 0;
-    for (k = 0; k < m; ++k) s[idx[k]] = part[k] + 1u;
-    return m;
-}
-
 // ---------------------------------------------------------------- the edit (DESIGN 2 "Edit", r1 section 2; v3.68 A368 the 0.1 % grid)
 // One step of `tenths` (signed; v3.68 A368: one tenth = WT_STEP_BP = 10 bp of effective share, was one point = 100 bp) on
 // entry i, in place on s. ref = s as it was when the cursor came to this row. v3.68 A368 (staging\v368\STEP01_DESIGN.md

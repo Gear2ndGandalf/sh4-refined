@@ -11,6 +11,8 @@
 // 6. v3.64 OC364: open air in the Water Prison's outside (CamOpenAirRoom / CamOpenAirPass with planes of the room's own
 //    collision, the whole eye with and without it) and CAMF_CEIL (the log's CeilingLimit note). v3.64 FIX1: only the edge's
 //    own planes pass (two real walls v3.64.0 let through hold), from the axis's side, the player gate 2600.
+// 7. v3.77.1 PIT: the Wall Boss room's invisible block (CamPitRoom / CamPitFace / CamPitExit / CamPitRule: the four faces with either
+//    sign, the outer box and a moved or tilted face do not, rays that cross / end inside / miss / start inside, NaN, the whole eye).
 // Build and run: test\build_cam_test.cmd (cl /O2 x86, as build.cmd).
 #include <stdio.h>
 #include <stdlib.h>
@@ -236,7 +238,7 @@ static void Rot(float *m, float pitch, float yaw)
 }
 // The collision query: walls as planes n.x + d = 0 (n unit). Returns the nearest plane the segment moves toward and
 // comes within 300 of at its end (enough for OtsRay's margin logic), as 0x561CD0 returns the closest plane.
-typedef struct { int n; float p[4][4]; } Walls;
+typedef struct { int n; float p[8][4]; } Walls;  // v3.77.1: 8 (the pit test: four faces and the outer box)
 static int RayWalls(void *ctx, const float *seg, float *plane)
 {
     const Walls *w = (const Walls *)ctx;
@@ -797,6 +799,238 @@ static void TestOpenAir(void)
     }
 }
 
+// ---------------------------------------------------------------- v3.77.1 PIT: the Wall Boss room's invisible block
+static const float kPitFaces[4][4] = { { 1.0f, 0.0f, 0.0f, -638.4f }, { -1.0f, 0.0f, 0.0f, -481.0f },
+                                       { 0.0f, 0.0f, -1.0f, -631.6f }, { 0.0f, 0.0f, 1.0f, -1593.8f } };
+static const float kPitOuter[4][4] = { { 1.0f, 0.0f, 0.0f, 784.7f }, { -1.0f, 0.0f, 0.0f, -940.0f },   // x -784.7 / 940.0
+                                       { 0.0f, 0.0f, 1.0f, 930.0f }, { 0.0f, 0.0f, -1.0f, -1861.3f } };  // z -930.0 / 1861.3
+typedef struct { const float *planes[4]; int n, calls; float lastFrom[4]; } PitQ;  // a scripted query: answers in order
+static int PitScripted(void *ctx, const float *seg, float *plane)
+{
+    PitQ *q = (PitQ *)ctx;
+    if (q->calls < 4) memcpy(q->lastFrom, seg, sizeof q->lastFrom);
+    if (q->calls >= q->n || !q->planes[q->calls]) {
+        ++q->calls;
+        return 0;
+    }
+    memcpy(plane, q->planes[q->calls++], 4 * sizeof(float));
+    return 1;
+}
+typedef struct { Walls w; int calls; } PitW;  // the test walls, counting the queries
+static int PitWalls(void *ctx, const float *seg, float *plane)
+{
+    PitW *pw = (PitW *)ctx;
+    ++pw->calls;
+    return RayWalls(&pw->w, seg, plane);
+}
+typedef struct { PitW *pw; int on, passed, held; } PitRayCtx;  // camera.inc CamRayGame's pit branch over the test walls
+static int PitRay(void *ctx, const float *seg, float *plane)
+{
+    PitRayCtx *o = (PitRayCtx *)ctx;
+    int r = PitWalls(o->pw, seg, plane), how;
+    if (r && o->on) {
+        r = CamPitRule(PitWalls, o->pw, seg, r, plane, &how);
+        if (how == CAMP_HOLD) ++o->held;
+        else if (how != CAMP_NONE) ++o->passed;
+    }
+    return r;
+}
+static void TestPit(void)
+{
+    char msg[200];
+    const float nan_ = (float)atof("nan");
+    float pl[4], out[4], seg[8];
+    int i, k, ok;
+    Check(CamPitRoom(0x0B, 7) && CamPitRoom(0x0B, 0x10007), "pit: stage 0x0B room 7 (the low word)");
+    Check(!CamPitRoom(0x0B, 6) && !CamPitRoom(0x0B, 8) && !CamPitRoom(0x0A, 7) && !CamPitRoom(4, 7) && !CamPitRoom(7, 0x0B),
+          "pit: no other room (0x0B:6, 0x0B:8, 0x0A:7, 4:7, 7:0x0B)");
+    ok = 1;
+    for (i = 0; i < 4; ++i) {
+        ok &= CamPitFace(kPitFaces[i]);
+        for (k = 0; k < 4; ++k) pl[k] = -kPitFaces[i][k];
+        ok &= CamPitFace(pl);  // either sign of the stored normal
+    }
+    Check(ok, "pit: each of the four faces passes, with either sign of the stored normal");
+    ok = 1;
+    for (i = 0; i < 4; ++i) {
+        ok &= !CamPitFace(kPitOuter[i]);
+        for (k = 0; k < 4; ++k) pl[k] = -kPitOuter[i][k];
+        ok &= !CamPitFace(pl);
+    }
+    Check(ok, "pit: the outer box planes (x -784.7 / 940.0, z -930.0 / 1861.3) never pass");
+    for (i = 0; i < 4; ++i) {  // 1.9 u off passes, 3 u off does not, both ways
+        const int alongX = kPitFaces[i][0] != 0.0f;
+        const float nrm = alongX ? kPitFaces[i][0] : kPitFaces[i][2];
+        for (k = 0; k < 4; ++k) pl[k] = kPitFaces[i][k];
+        pl[3] = kPitFaces[i][3] + nrm * 1.9f;
+        ok = CamPitFace(pl);
+        pl[3] = kPitFaces[i][3] - nrm * 1.9f;
+        ok &= CamPitFace(pl);
+        sprintf_s(msg, sizeof msg, "pit: face %d moved 1.9 u (inside the 2 u tolerance) still passes", i);
+        Check(ok, msg);
+        pl[3] = kPitFaces[i][3] + nrm * 3.0f;
+        ok = !CamPitFace(pl);
+        pl[3] = kPitFaces[i][3] - nrm * 3.0f;
+        ok &= !CamPitFace(pl);
+        sprintf_s(msg, sizeof msg, "pit: face %d moved 3 u does not pass", i);
+        Check(ok, msg);
+        for (k = 0; k < 4; ++k) pl[k] = kPitFaces[i][k];
+        pl[1] = 0.0523f;  // a 3 deg tilt out of the vertical
+        sprintf_s(msg, sizeof msg, "pit: face %d tilted 3 deg (out of the vertical) does not pass", i);
+        Check(!CamPitFace(pl), msg);
+        for (k = 0; k < 4; ++k) pl[k] = kPitFaces[i][k];
+        pl[alongX ? 2 : 0] = 0.0523f * nrm;  // a 3 deg yaw
+        sprintf_s(msg, sizeof msg, "pit: face %d turned 3 deg (not axis aligned) does not pass", i);
+        Check(!CamPitFace(pl), msg);
+    }
+    pl[0] = 0.0f; pl[1] = -1.0f; pl[2] = 0.0f; pl[3] = -638.4f;
+    Check(!CamPitFace(pl), "pit: a floor or ceiling plane never passes");
+    pl[0] = 0.7071f; pl[1] = 0.0f; pl[2] = 0.7071f; pl[3] = -638.4f * 0.7071f;
+    Check(!CamPitFace(pl), "pit: a diagonal vertical plane never passes");
+    pl[0] = 0.0f; pl[1] = 0.0f; pl[2] = 0.0f; pl[3] = 0.0f;
+    Check(!CamPitFace(pl), "pit: a zero plane never passes");
+    for (k = 0; k < 4; ++k) {
+        memcpy(pl, kPitFaces[0], sizeof pl);
+        pl[k] = nan_;
+        sprintf_s(msg, sizeof msg, "pit: a plane with NaN in component %d never passes", k);
+        Check(!CamPitFace(pl), msg);
+    }
+    Check(CamPitIn(0.0f, 0.0f) && CamPitIn(-481.0f, -631.6f) && !CamPitIn(700.0f, 0.0f) && !CamPitIn(0.0f, 1600.0f) && !CamPitIn(nan_, 0.0f) &&
+              !CamPitIn(0.0f, nan_), "pit: CamPitIn (the block, its corner, outside, NaN)");
+
+    // CamPitExit: crosses, ends inside, misses, starts inside, NaN
+    {
+        const float cross[8] = { 1000.0f, 50.0f, 500.0f, 1.0f, -1000.0f, 50.0f, 500.0f, 1.0f };
+        Check(CamPitExit(cross, out) && fabsf(out[0] - (-482.0f)) < 0.01f && fabsf(out[1] - 50.0f) < 0.01f && fabsf(out[2] - 500.0f) < 0.01f &&
+                  out[3] == 1.0f, "pit exit: a ray across the block leaves at x -481, the point 1 u further (-482)");
+    }
+    {
+        const float dz[8] = { 0.0f, 0.0f, 2000.0f, 1.0f, 0.0f, 0.0f, -1000.0f, 1.0f };  // along -z: enters at 1593.8, leaves at -631.6
+        Check(CamPitExit(dz, out) && fabsf(out[2] - (-632.6f)) < 0.01f && fabsf(out[0]) < 0.01f, "pit exit: along z the exit is z -631.6 less 1 u");
+    }
+    {
+        const float diag[8] = { 800.0f, 0.0f, 800.0f, 1.0f, -800.0f, 100.0f, -800.0f, 1.0f };  // a diagonal with a drop
+        const float inv = 1.0f / sqrtf(1600.0f * 1600.0f * 2.0f + 100.0f * 100.0f);
+        const float len = sqrtf(1600.0f * 1600.0f * 2.0f + 100.0f * 100.0f);
+        float tx = (-481.0f - 800.0f) / -1600.0f;  // x = -481 reached at t; z = -481 too, inside z -631.6: the x slab ends it
+        float te = tx * len + 1.0f;
+        (void)inv;
+        Check(CamPitExit(diag, out) && fabsf(out[0] - (800.0f - 1600.0f * te / len)) < 0.01f && fabsf(out[1] - 100.0f * te / len) < 0.01f &&
+                  out[3] == 1.0f, "pit exit: a diagonal ray with a drop (the point is on the ray, 1 u past the face)");
+    }
+    {
+        const float inside[8] = { 1000.0f, 0.0f, 500.0f, 1.0f, 0.0f, 0.0f, 500.0f, 1.0f };
+        Check(!CamPitExit(inside, out), "pit exit: a ray that ends inside the block: none");
+        Check(CamPitExit((const float[8]){ 1000.0f, 0.0f, 500.0f, 1.0f, -481.0f - 1.5f, 0.0f, 500.0f, 1.0f }, out),
+              "pit exit: ends 1.5 u past the face: the point 1 u past it is before the end");
+        Check(!CamPitExit((const float[8]){ 1000.0f, 0.0f, 500.0f, 1.0f, -481.0f - 0.5f, 0.0f, 500.0f, 1.0f }, out),
+              "pit exit: ends 0.5 u past the face (within the step): none");
+        Check(!CamPitExit((const float[8]){ 1000.0f, 0.0f, -1000.0f, 1.0f, -1000.0f, 0.0f, -1000.0f, 1.0f }, out), "pit exit: a ray that misses (z -1000): none");
+        Check(!CamPitExit((const float[8]){ 1000.0f, 0.0f, 500.0f, 1.0f, 700.0f, 0.0f, 500.0f, 1.0f }, out), "pit exit: stops short of the block: none");
+        Check(!CamPitExit((const float[8]){ -700.0f, 0.0f, 500.0f, 1.0f, -1000.0f, 0.0f, 500.0f, 1.0f }, out), "pit exit: the block lies behind the ray: none");
+        Check(!CamPitExit((const float[8]){ 1000.0f, 0.0f, 500.0f, 1.0f, 1000.0f, 0.0f, -500.0f, 1.0f }, out), "pit exit: parallel to a slab outside it (x 1000): none");
+        Check(!CamPitExit((const float[8]){ 100.0f, 0.0f, 100.0f, 1.0f, 100.0f, 0.0f, 100.0f, 1.0f }, out), "pit exit: a zero-length ray: none");
+        Check(!CamPitExit((const float[8]){ 100.0f, 0.0f, 100.0f, 1.0f, 100.0f, 500.0f, 100.0f, 1.0f }, out), "pit exit: straight down inside the block: none (ends inside)");
+        Check(CamPitExit((const float[8]){ 0.0f, 0.0f, 0.0f, 1.0f, 1000.0f, 0.0f, 0.0f, 1.0f }, out) && fabsf(out[0] - 639.4f) < 0.01f,
+              "pit exit: a ray that starts inside the block leaves at x 638.4 (the point 639.4)");
+    }
+    for (k = 0; k < 8; ++k) {
+        memcpy(seg, (const float[8]){ 1000.0f, 0.0f, 500.0f, 1.0f, -1000.0f, 0.0f, 500.0f, 1.0f }, sizeof seg);
+        if (k == 3 || k == 7) continue;
+        seg[k] = nan_;
+        sprintf_s(msg, sizeof msg, "pit exit: NaN in component %d: none", k);
+        Check(!CamPitExit(seg, out), msg);
+    }
+    {
+        float inf_[8] = { 1000.0f, 0.0f, 500.0f, 1.0f, -1000.0f, 0.0f, 500.0f, 1.0f };
+        inf_[4] = -(float)HUGE_VAL;
+        Check(!CamPitExit(inf_, out), "pit exit: an infinite end: none");
+    }
+
+    // CamPitRule: the whole rule over scripted and real-ish walls
+    {
+        static const float segA[8] = { 850.0f, 0.0f, 480.0f, 1.0f, -700.0f, 0.0f, 480.0f, 1.0f };  // across the pit, ends before the outer wall
+        PitQ q;
+        float plane[4];
+        int how, r;
+        memset(&q, 0, sizeof q);
+        q.n = 1;
+        q.planes[0] = kPitOuter[0];  // the second query answers the outer wall x -784.7
+        memcpy(plane, kPitFaces[0], sizeof plane);
+        r = CamPitRule(PitScripted, &q, segA, 1, plane, &how);
+        Check(r == 1 && how == CAMP_RECAST && q.calls == 1 && !memcmp(plane, kPitOuter[0], sizeof plane) &&
+                  fabsf(q.lastFrom[0] - (-482.0f)) < 0.01f && fabsf(q.lastFrom[2] - 480.0f) < 0.01f,
+              "pit rule: a pit face -> one more query from 1 u past the exit point; its plane is the answer");
+        memset(&q, 0, sizeof q);
+        memcpy(plane, kPitFaces[0], sizeof plane);
+        r = CamPitRule(PitScripted, &q, segA, 1, plane, &how);
+        Check(r == 0 && how == CAMP_RECAST && q.calls == 1, "pit rule: the second query finds nothing: no wall");
+        memset(&q, 0, sizeof q);
+        q.n = 1;
+        q.planes[0] = kPitFaces[1];
+        memcpy(plane, kPitFaces[0], sizeof plane);
+        r = CamPitRule(PitScripted, &q, segA, 1, plane, &how);
+        Check(r == 1 && how == CAMP_HOLD && q.calls == 1 && !memcmp(plane, kPitFaces[0], sizeof plane),
+              "pit rule: the second plane is a pit face again: the first hit holds, no third query");
+        memset(&q, 0, sizeof q);
+        memcpy(plane, kPitOuter[0], sizeof plane);
+        r = CamPitRule(PitScripted, &q, segA, 1, plane, &how);
+        Check(r == 1 && how == CAMP_NONE && q.calls == 0 && !memcmp(plane, kPitOuter[0], sizeof plane), "pit rule: an outer wall: untouched, no query");
+        r = CamPitRule(PitScripted, &q, segA, 0, plane, &how);
+        Check(r == 0 && how == CAMP_NONE && q.calls == 0, "pit rule: no wall to begin with: none, no query");
+        {
+            static const float segIn[8] = { 850.0f, 0.0f, 480.0f, 1.0f, 100.0f, 0.0f, 480.0f, 1.0f };  // ends inside the block
+            memcpy(plane, kPitFaces[0], sizeof plane);
+            r = CamPitRule(PitScripted, &q, segIn, 1, plane, &how);
+            Check(r == 0 && how == CAMP_INSIDE && q.calls == 0, "pit rule: the ray ends inside the block: no wall, no second query");
+        }
+        {
+            static const float segOut[8] = { 850.0f, 0.0f, 480.0f, 1.0f, 800.0f, 0.0f, 480.0f, 1.0f };  // never enters (the plane met is a mismatch)
+            memcpy(plane, kPitFaces[0], sizeof plane);
+            r = CamPitRule(PitScripted, &q, segOut, 1, plane, &how);
+            Check(r == 1 && how == CAMP_HOLD && q.calls == 0, "pit rule: a ray that never enters the block: the hit holds");
+        }
+    }
+    // the whole eye over the real-ish walls: the four faces and the outer box
+    for (i = 0; i < 4; ++i) {
+        static const float pos[3] = { 850.0f, 319.0f, 480.0f };  // on the east ring; the eye goes west, across the pit
+        CamCfg c;
+        CamState s;
+        PitW pw;
+        PitRayCtx o;
+        float m[16], eye[3], got;
+        int f;
+        const int on = i & 1, far = i >> 1;
+        Cfg(&c, 0);
+        c.height = 300.0f;
+        c.margin = 30.0f;
+        c.ceil = 450.0f;
+        c.dist = far ? 1700.0f : 800.0f;
+        memset(&s, 0, sizeof s);
+        memset(&pw, 0, sizeof pw);
+        pw.w.n = 8;
+        for (k = 0; k < 4; ++k) {
+            memcpy(pw.w.p[k], kPitFaces[k], sizeof pw.w.p[k]);
+            memcpy(pw.w.p[4 + k], kPitOuter[k], sizeof pw.w.p[4 + k]);
+        }
+        o.pw = &pw; o.on = on; o.passed = o.held = 0;
+        Rot(m, 0.0f, atan2f(1.0f, -0.0f));  // the eye behind her, to -x (as TestOpenAir's atan2(-dx, -dz) with dx -1, dz 0)
+        if (!CamEye(&s, &c, m, m + 8, pos, pos[1], 1u, 1, 1.0f, PitRay, &o, eye, &f)) {
+            Check(0, "pit: the eye is finite");
+            continue;
+        }
+        got = sqrtf((eye[0] - pos[0]) * (eye[0] - pos[0]) + (eye[2] - pos[2]) * (eye[2] - pos[2]));
+        sprintf_s(msg, sizeof msg, "pit %s, boom %.0f: the eye %.0f u west of her (x %.0f; flags %d, passed %d, held %d, queries %d)", on ? "on" : "off",
+                  c.dist, got, eye[0], f, o.passed, o.held, pw.calls);
+        if (!on)
+            Check(got > 100.0f && got < 215.0f && (f & CAMF_WALL) && !o.passed && eye[0] > 638.4f, msg);  // held at the east face (a = 211.6)
+        else if (!far)
+            Check(got > 799.0f && !(f & CAMF_WALL) && o.passed > 0 && !o.held, msg);  // the eye over the pit, no wall
+        else
+            Check(got > 1500.0f && got < 1635.0f && (f & CAMF_WALL) && o.passed > 0 && eye[0] > -784.7f, msg);  // past the block, held by the outer wall
+    }
+}
+
 int main(void)
 {
     TestLoadSame();
@@ -806,6 +1040,7 @@ int main(void)
     TestDefer();
     TestSteps();
     TestOpenAir();  // v3.64 OC364
+    TestPit();      // v3.77.1 PIT
     printf("%s: %d passed, %d failed\n", g_fail ? "FAIL" : "ALL OK", g_ok, g_fail);
     return g_fail ? 1 : 0;
 }
