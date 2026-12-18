@@ -63,9 +63,9 @@ static void MakePreset(int k, Preset *p)
     int r, i;
     memset(p, 0, sizeof *p);
     p->items = "Same World", p->includeRoom = "On", p->enemies = "Same World", p->spawnSite = "On", p->reroll = "By Room";
-    p->weaponLimits = "Safe", p->storyGhosts = "0", p->oneWeapon = "Off";
+    p->weaponLimits = "Off", p->storyGhosts = "0", p->oneWeapon = "Off";
     p->supply = "Off", p->copies = "Off", p->revive = "Off";
-    memcpy(p->sI, kWtLItems, sizeof p->sI), memcpy(p->sE, kWtDefEnemies, sizeof p->sE), memcpy(p->sS, kWtLSupply, sizeof p->sS);
+    memcpy(p->sI, kWtDefItems, sizeof p->sI), memcpy(p->sE, kWtDefEnemies, sizeof p->sE), memcpy(p->sS, kWtDefSupply, sizeof p->sS);
     DtInit(&p->dt);
     p->desc = "Today's defaults: every table at its shipped value.";
     if (k == 1) {  // Scarce
@@ -134,7 +134,7 @@ static int FileText(const Preset *p, const char *name, char *out, size_t cap)
     int k;
     const char *last = NULL;
     char v[96], line[256];
-    sprintf(line, "; SH4 Refined preset %s (v3.78): every randomizer setting, and nothing else (not the seed, not the graph styles).\r\n", name);
+    sprintf(line, "; SH4 Refined preset %s (v3.79): every randomizer setting, and nothing else (not the seed, not the graph styles).\r\n", name);
     if (!PsAppend(out, cap, &pos, line)) return -1;
     if (!PsAppend(out, cap, &pos, "; Built into the game: Gameplay > Randomizer > Chances > Preset. A pack's settings.ini can carry the same sections.\r\n"))
         return -1;
@@ -242,12 +242,14 @@ static void CheckParsed(const Preset *p, const char *name, const char *text, siz
     printf("%s: %d keys parsed, 0 skipped, lists 10000, rows <= 100 %%, group fit miss %u bp\n", name, g_pf.n, p->residual);
 }
 // the settings the files claim as the shipped defaults, against the live source's key table
+// v3.79 E1: the new-install defaults changed (Randomizer all Off, Supply Drops Normal, Enemies Return By World); the four presets are
+// designs and keep their own values (Classic = v3.78's defaults), so this list holds the table's new defaults, not the presets'
 static void CheckDefaultsAgainstSource(void)
 {
     static const char *const kDef[][3] = {
-        { "Gameplay", "SupplyDrops", "Off" }, { "Gameplay", "EnemyCopies", "Off" }, { "Gameplay", "EnemyRevive", "Off" },
-        { "Randomizer", "Items", "Same World" }, { "Randomizer", "IncludeRoom", "On" }, { "Randomizer", "Enemies", "Same World" },
-        { "Randomizer", "SpawnSite", "On" }, { "Randomizer", "Reroll", "By Room" }, { "Randomizer", "WeaponLimits", "Safe" },
+        { "Gameplay", "SupplyDrops", "Normal" }, { "Gameplay", "EnemyCopies", "Off" }, { "Gameplay", "EnemyRevive", "By World" },
+        { "Randomizer", "Items", "Off" }, { "Randomizer", "IncludeRoom", "Off" }, { "Randomizer", "Enemies", "Off" },
+        { "Randomizer", "SpawnSite", "Off" }, { "Randomizer", "Reroll", "Off" }, { "Randomizer", "WeaponLimits", "Off" },
         { "Randomizer", "StoryGhosts", "0" }, { "Randomizer", "OneWeaponWeapons", "Off" } };
     static char buf[3 << 20];
     FILE *f = fopen("..\\src\\sh4windowmod.c", "rb");
@@ -272,13 +274,13 @@ static void CheckRelations(const Preset *p4)
     const Preset *c = &p4[0], *s = &p4[1], *b = &p4[2], *g = &p4[3];
     const WtMask heal = CnGroupMask(CNG_HEAL), ammo = CnGroupMask(CNG_AMMO), ghost = CnGroupMask(CNG_GHOST);
     int r;
-    CHECK(DtAllDefault(&c->dt) && !memcmp(c->sI, kWtLItems, sizeof c->sI) && !memcmp(c->sE, kWtDefEnemies, sizeof c->sE) && !memcmp(c->sS, kWtLSupply, sizeof c->sS));
+    CHECK(DtAllDefault(&c->dt) && !memcmp(c->sI, kWtDefItems, sizeof c->sI) && !memcmp(c->sE, kWtDefEnemies, sizeof c->sE) && !memcmp(c->sS, kWtDefSupply, sizeof c->sS));
     CHECK(!strcmp(c->supply, "Off") && !strcmp(s->supply, "Rare") && !strcmp(b->supply, "Rare") && !strcmp(g->supply, "Abundant"));
     CHECK(!strcmp(b->enemies, "All Worlds") && !strcmp(b->copies, "x2") && !strcmp(b->revive, "By Room") && !strcmp(s->enemies, "Same World"));
     CHECK(GroupBp(b->sE, WT_N_ENEMIES, ghost) + 1u >= BRUTAL_GHOST_BP && GroupBp(b->sE, WT_N_ENEMIES, ghost) <= BRUTAL_GHOST_BP + 1u);
     CHECK(GroupBp(g->sI, WT_N_ITEMS, heal) + 1u >= GroupBp(c->sI, WT_N_ITEMS, heal) * 3u / 2u && GroupBp(g->sI, WT_N_ITEMS, heal) <= GroupBp(c->sI, WT_N_ITEMS, heal) * 3u / 2u + 1u);
-    CHECK(!memcmp(s->sI, kWtLItems, sizeof s->sI) && b->residual <= 1 && g->residual <= 1);
-    CHECK(!memcmp(b->sI, kWtLItems, sizeof b->sI) && !memcmp(s->sE, kWtDefEnemies, sizeof s->sE) && !memcmp(g->sE, kWtDefEnemies, sizeof g->sE));
+    CHECK(!memcmp(s->sI, kWtDefItems, sizeof s->sI) && b->residual <= 1 && g->residual <= 1);
+    CHECK(!memcmp(b->sI, kWtDefItems, sizeof b->sI) && !memcmp(s->sE, kWtDefEnemies, sizeof s->sE) && !memcmp(g->sE, kWtDefEnemies, sizeof g->sE));
     for (r = 0; r < DT_ROWS_PAGE; ++r) {
         CHECK(s->dt.num[r][DTG_COMMON] * 10u == c->dt.num[r][DTG_COMMON] * 6u);  // x0.6 exactly (the defaults are multiples of 50)
         CHECK(s->dt.num[r][DTG_UNCOMMON] == c->dt.num[r][DTG_UNCOMMON] && s->dt.num[r][DTG_RARE] == c->dt.num[r][DTG_RARE]);
@@ -342,7 +344,7 @@ static void WriteVectors(const char *path)
         ++g_fail;
         return;
     }
-    memcpy(sDef, kWtLSupply, sizeof sDef);
+    memcpy(sDef, kWtDefSupply, sizeof sDef);
     // other Supply Weights
     memset(w, 0, sizeof w);
     w[0] = 50, w[1] = 30, w[2] = 20;  // healing only
@@ -350,16 +352,16 @@ static void WriteVectors(const char *path)
     memset(w, 0, sizeof w);
     w[0] = 40, w[DtItemFind("Sword", 5)] = 20, w[DtItemFind("Chainsaw", 8)] = 15, w[DtItemFind("Putter", 6)] = 15, w[DtItemFind("Kit", 3)] = 10;  // weapons 30 %
     WtApportion(WT_TOTAL, w, DT_CELLS, sWeap);
-    memcpy(w, kWtLSupply, sizeof w);
+    memcpy(w, kWtDefSupply, sizeof w);
     for (i = 0; i < DT_CELLS; ++i)
         if (kWtItems[i].drop == WTD_RARE) w[i] = 0;
     WtApportion(WT_TOTAL, w, DT_CELLS, sNoRare);  // an empty rare band
     memset(w, 0, sizeof w);
-    w[0] = 30, w[3] = 20, w[DtItemFind("Pistol", 6)] = 25, w[DtItemFind("Torch", 5)] = 25, w[DtItemFind("Bat", 3)] = 0;  // never-drop items hold shares
+    w[0] = 30, w[3] = 20, w[DtItemFind("Pistol", 6)] = 25, w[DtItemFind("Torch", 5)] = 25, w[DtItemFind("Bat", 3)] = 0;  // v3.79 R3: Pistol and Torch hold shares (they drop like any other item)
     WtApportion(WT_TOTAL, w, DT_CELLS, sNever);
     for (i = 0; i < DT_CELLS; ++i) w[i] = 1u + Rnd() % 97u;
     WtApportion(WT_TOTAL, w, DT_CELLS, sRand);
-    fprintf(f, "{\n  \"format\": \"SH4 Refined v3.78 drop vectors\",\n  \"generatedBy\": \"test/presetgen_test.c (the real droptable_sim.h DtNominal)\",\n");
+    fprintf(f, "{\n  \"format\": \"SH4 Refined v3.79 drop vectors\",\n  \"generatedBy\": \"test/presetgen_test.c (the real droptable_sim.h DtNominal)\",\n");
     fprintf(f, "  \"notes\": [\n    \"numbers and cells are thousandths of a percent (11450 = 11.45 %%); supply is the 34 Supply Weights shares in basis points (10000 = 100 %%), item order below.\",\n");
     fprintf(f, "    \"chances[i] is the chance per kill of item i as a fraction 0..1 (Supply Drops at the case's level), any = their sum (the any-item total), rawAny = the sum before the 100 %% clamp.\",\n");
     fprintf(f, "    \"The game computes the three group chances and the band masses in 32-bit floats (DtMasses): reproduce with Math.fround or accept a relative error of 1e-6.\"\n  ],\n");
@@ -369,8 +371,8 @@ static void WriteVectors(const char *path)
                 r < DT_ROWS_PAGE ? "true" : "false", kClassName[kDtRowClass[r]], DtDefaultNum(r, 0), DtDefaultNum(r, 1), DtDefaultNum(r, 2));
     fprintf(f, "\n  ],\n  \"items\": [\n");
     for (i = 0; i < DT_CELLS; ++i)
-        fprintf(f, "%s    { \"key\": \"%s\", \"index\": %d, \"band\": \"%s\", \"neverDrop\": %s, \"defaultSupplyShare\": %u }", i ? ",\n" : "", DtItemKey(i), i,
-                kBandName[kWtItems[i].drop], (kWtItems[i].flags & WTF_NEVER_DROP) ? "true" : "false", kWtLSupply[i]);
+        fprintf(f, "%s    { \"key\": \"%s\", \"index\": %d, \"band\": \"%s\", \"neverDrop\": %s, \"defaultSupplyShare\": %u, \"bandModelShare\": %u }", i ? ",\n" : "", DtItemKey(i), i,
+                kBandName[kWtItems[i].drop], "false" /* v3.79 R3: no item never drops in the table (the field stays for older readers) */, kWtDefSupply[i], kWtLSupply[i]);
     fprintf(f, "\n  ],\n  \"cases\": [\n");
     // 1. the default row of every one of the 26 rows, Normal, defaults
     DtInit(&t);
@@ -434,7 +436,7 @@ static void WriteVectors(const char *path)
     // 5. non-default Supply Weights, both ClassTilts
     {
         const unsigned *sv[5] = { sHeal, sWeap, sNoRare, sNever, sRand };
-        static const char *const kSn[5] = { "healing only", "weapons 30 %", "no rare items", "never-drop items hold shares", "random shares" };
+        static const char *const kSn[5] = { "healing only", "weapons 30 %", "no rare items", "Pistol and Torch hold shares", "random shares" };
         for (n = 0; n < 5; ++n)
             for (tilt = 1; tilt >= 0; --tilt) {
                 r = DtRowFind(n & 1 ? "Walter" : "Hummer", n & 1 ? 6 : 6);
@@ -460,7 +462,6 @@ static void WriteVectors(const char *path)
         SetNums(&t, r, a, b, c);
         for (k = 0; k < (int)(Rnd() % 4u); ++k) {
             const int it = (int)(Rnd() % DT_CELLS);
-            if (kWtItems[it].flags & WTF_NEVER_DROP) continue;
             t.cell[r][it] = (int)(Rnd() % 20000u);
         }
         lv = n % 3, tilt = (n & 4) ? 0 : 1;
@@ -479,7 +480,7 @@ static int HeaderText(char (*text)[8192], const int *len, char *out, size_t cap)
     size_t n = 0;
     int k, i;
     n += (size_t)sprintf(out + n, "// chances_presets.h: GENERATED by test\\presetgen_test.c (run it with a folder argument), do not edit.\n"
-                                  "// The four built-in presets of Options > Gameplay > Randomizer > Chances > Preset: byte-identical to staging\\v378\\presets\\*.ini.\n");
+                                  "// The four built-in presets of Options > Gameplay > Randomizer > Chances > Preset: byte-identical to staging\\v379\\presets\\*.ini.\n");
     for (k = 0; k < 4; ++k) {
         n += (size_t)sprintf(out + n, "static const char kCnPresetText%d[] =\n", k);
         for (i = 0; i < len[k]; ) {

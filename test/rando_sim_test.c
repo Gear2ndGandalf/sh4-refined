@@ -89,8 +89,8 @@ static void TestTexts(void)
     CHECK(RzSeedOfText("1") == 1u && RzSeedOfText(" 4294967295 ") == 4294967295u && RzSeedOfText("4294967296") == 0 &&
           RzSeedOfText("0") == 0 && RzSeedOfText("") == 0 && RzSeedOfText("12a") == 0 && RzSeedOfText("-5") == 0 &&
           RzSeedOfText("00000000123") == 0 && RzSeedOfText("0000000123") == 123u && RzSeedOfText(NULL) == 0, "Seed texts");
-    CHECK(RZ_ITEMS_DEFAULT == RZI_WORLD && RZ_INCL_DEFAULT == 1 && RZ_ONEWPN_DEFAULT == 0 && RZ_REROLL_DEFAULT == RZR_ROOM,
-          "the user's defaults: Same World (Q1), Include Room On, One Weapon Mode Off (Q6), Reroll By Room");  // v3.56 RI356  // v3.65 RZ365R (W-R: the settings part's defaults; test\rzset_test.c has the rest)
+    CHECK(RZ_ITEMS_DEFAULT == RZI_OFF && RZ_INCL_DEFAULT == 0 && RZ_ONEWPN_DEFAULT == 0 && RZ_REROLL_DEFAULT == RZR_OFF,
+          "the defaults (v3.79 E1): Items Off, Include Room Off, One Weapon Mode Off (Q6), Reroll Off");  // v3.56 RI356  // v3.65 RZ365R (W-R: the settings part's defaults; test\rzset_test.c has the rest)
     {
         unsigned a = RzSeedRoll(1, 2, 3), b = RzSeedRoll(1, 2, 4);
         CHECK(a && b && a != b && RzSeedRoll(0, 0, 0) != 0, "seed rolls (never 0)");

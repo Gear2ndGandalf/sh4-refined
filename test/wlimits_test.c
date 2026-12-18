@@ -27,8 +27,8 @@ static void TestLimitsText(void)
     int i;
     CHECK(RzLimitsOfText("Safe") == 0 && RzLimitsOfText("Off") == 1 && RzLimitsOfText(" off ") == 1 && RzLimitsOfText("SAFE") == 0 &&
           RzLimitsOfText("") == -1 && RzLimitsOfText("On") == -1 && RzLimitsOfText("Safer") == -1 && RzLimitsOfText("Of") == -1 && RzLimitsOfText(NULL) == -1,
-          "WeaponLimits parses Safe / Off (case, spaces), junk reads -1 (the default Safe, logged)");
-    CHECK(RZ_LIMITS_DEFAULT == 0 && !strcmp(kRzLimitsName[0], "Safe") && !strcmp(kRzLimitsName[1], "Off"), "the default is Safe");
+          "WeaponLimits parses Safe / Off (case, spaces), junk reads -1 (the default Off, logged)");
+    CHECK(RZ_LIMITS_DEFAULT == 1 && !strcmp(kRzLimitsName[0], "Safe") && !strcmp(kRzLimitsName[1], "Off"), "the default is Off (v3.79 R4)");
     RzKeyedCopyWords(st, 0x1234560u, o);
     for (i = 0; i < 11; ++i) CHECK(i == 7 ? o[i] == 0x1234560u : o[i] == st[i], "keyed copy word %d (only the script word changes)", i);
     RzRefinedScript(s, 7, 8, 0x10);
@@ -90,6 +90,16 @@ static void TestP2Masks(void)
         if (!off && ta && !net) bad += !(n[0] & bt) || !(n[1] & bt) || !(n[2] & bt);
     }
     CHECK(!bad && nm == 48, "P2 masks: Off = v3.72.2; Safe = v3.72.2 with nothing answered; an answered Pistol (the Torch with its net) leaves NO_TEXT / NEVER_PLACE / NEVER_DROP, no other bit moves (%d bad, %d)", bad, nm);
+    {   // v3.79 R5: an owned golf club stays available to spawns; an owned Bat / Wine Bottle does not
+        const unsigned long long own = (1ull << (0x15 - 0x10)) | (1ull << (0x2B - 0x10)) | (1ull << (0x14 - 0x10)) | (1ull << (0x2D - 0x10));
+        WtMask e;
+        unsigned char why[WT_N_MAX];
+        RzItemMaskWhyL(&e, why, 1, 0, 0, own, 0, 1, 1, 0x7FFFFFFFFFull);
+        CHECK(why[WtItemIndex(0x15)] != WTW_OWNED && why[WtItemIndex(0x2B)] != WTW_OWNED && why[WtItemIndex(0x14)] == WTW_OWNED && why[WtItemIndex(0x2D)] == WTW_OWNED,
+              "R5: an owned Driver / Putter is not 'Already yours'; the Bat and the Wine Bottle are");
+        CHECK(!RzOwnedBlocks(0x15, own) && RzOwnedBlocks(0x14, own) && RzOwnedBlocks(0x2D, own) && !RzOwnedBlocks(0x17, own) && !RzOwnedBlocks(0x15, 0),
+              "R5: RzOwnedBlocks (the placement test) skips a club");
+    }
     {   // the other Safe limits stay: the Pipe guard, the few-rooms weapons, no hook = v3.72.2
         const unsigned long long all = 0x7FFFFFFFFFull;
         const WtMask few = WT_BIT(WtItemIndex(0x13)) | WT_BIT(WtItemIndex(0x32)) | WT_BIT(WtItemIndex(0x2F)) | WT_BIT(WtItemIndex(0x12));

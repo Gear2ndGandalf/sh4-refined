@@ -299,7 +299,7 @@ static void TestRules(void)
           !SsRecStanding(0x10) && !SsRecStanding(0x12), "a record moves with its site only while it stands");
     CHECK(RzgOfText("Spots") == RZG_SPOTS && RzgOfText("On") == RZG_SPOTS && RzgOfText(" on ") == RZG_SPOTS && RzgOfText("Off") == RZG_OFF &&
           RzgOfText("1") == 1 && RzgOfText("0") == 0 && RzgOfText("Rooms") == -1 && !strcmp(kRzgName[1], "On") && !strcmp(kRzgName[0], "Off") &&
-          RZG_DEFAULT == RZG_SPOTS, "Spawn Site Off / On (default On); the old Ghosts Spots reads as On");
+          RZG_DEFAULT == RZG_OFF, "Spawn Site Off / On (default Off since v3.79 E1); the old Ghosts Spots reads as On");
     CHECK(SSW_N == 10 && !kSsWhy[SSW_OK][0] && kSsWhy[SSW_DOOR][0] && SSK_N == 6 && kSsKeep[SSK_AWAY][0] && kSsKeep[SSK_HANG][0], "the reasons' names");
 }
 

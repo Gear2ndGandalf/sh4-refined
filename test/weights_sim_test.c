@@ -180,8 +180,26 @@ static void TestVectors(void)
     }
     for (i = 0, g = 0; i < WT_N_ENEMIES; ++i) g += kWtEnemies[i].group == WTEG_MONSTERS ? kWtDefEnemies[i] : 0;
     CHECK(g == 6000u, "monsters 6000");
-    CHECK(WtDefaults(WT_ITEMS) == kWtLItems && WtDefaults(WT_SUPPLY) == kWtLSupply && WtDefaults(WT_ENEMIES) == kWtDefEnemies &&
+    CHECK(WtDefaults(WT_ITEMS) == kWtDefItems && WtDefaults(WT_SUPPLY) == kWtDefSupply && WtDefaults(WT_ENEMIES) == kWtDefEnemies &&
           !WtDefaults(WT_LISTS), "WtDefaults");
+    {   // v3.79 R7: the new weapon defaults. Item Types: 13 non-club weapons 100, 12 clubs 25 (weapons 1600); Supply: 417 / 42 (weapons 5925); both 10000
+        unsigned tot[2] = { 0, 0 }, wp[2] = { 0, 0 };
+        int j;
+        for (i = 0; i < WT_N_ITEMS; ++i) {
+            const int club = (kWtItems[i].flags & WTF_BREAKABLE) != 0, weapon = (kWtItems[i].flags & WTF_WEAPON) != 0;
+            tot[0] += kWtDefItems[i], tot[1] += kWtDefSupply[i];
+            if (weapon) wp[0] += kWtDefItems[i], wp[1] += kWtDefSupply[i];
+            CHECK(!weapon || (kWtDefItems[i] == (club ? 25u : 100u) && kWtDefSupply[i] == (club ? 42u : 417u)), "weapon default %s", kWtItems[i].key);
+        }
+        CHECK(tot[0] == 10000u && tot[1] == 10000u && wp[0] == 1600u && wp[1] == 5925u, "default lists: sums %u %u, weapons %u %u", tot[0], tot[1], wp[0], wp[1]);
+        {   // the nine other entries are L_items' / L_supply's own, WtApportion'd to what the weapons leave
+            unsigned a[9], b[9];
+            WtApportion(8400u, kWtLItems, 9, a), WtApportion(4075u, kWtLSupply, 9, b);
+            for (j = 0; j < 9; ++j) CHECK(a[j] == kWtDefItems[j] && b[j] == kWtDefSupply[j], "non-weapon default %d", j);
+        }
+        CHECK(!WtLegacyItems(kWtDefItems, WT_RZI_ALL, 0, 0) && WtLegacyItems(kWtLItems, WT_RZI_ALL, 0, 0), "legacy placement draw: only the v3.64 list");
+        CHECK(!WtLegacySupply(kWtDefSupply, 1) && WtLegacySupply(kWtLSupply, 1), "legacy drops: only the v3.64 list");
+    }
 }
 
 // ---------------------------------------------------------------- shown values (Q7) with and without the Wheelchair
@@ -882,7 +900,7 @@ static void TestParse(void)
     // no section, an empty one
     CHECK(!WtParse(WT_ENEMIES, NULL, 0, s, &inf) && Eq(s, kWtDefEnemies, 21) && !inf.allZero, "no section: defaults");
     len = Sect(sect, sizeof sect, "; a comment|Unknown=3");
-    CHECK(!WtParse(WT_ITEMS, sect, len, s, &inf) && Eq(s, kWtLItems, 34) && inf.unknown == 1 && !inf.allZero, "no entry key: defaults");
+    CHECK(!WtParse(WT_ITEMS, sect, len, s, &inf) && Eq(s, kWtDefItems, 34) && inf.unknown == 1 && !inf.allZero, "no entry key: defaults");
     // round trip for random stores of every list, and the defaults
     for (k = 0; k < 3000; ++k) {
         unsigned o;
@@ -909,7 +927,7 @@ static void TestParse(void)
         int i;
         for (i = 0; i < 34; ++i) o += (unsigned)sprintf_s(sect + o, sizeof sect - o, "%s=0", kWtItems[i].key) + 1u;
         sect[o] = 0;
-        CHECK(!WtParse(WT_SUPPLY, sect, o, s, &inf) && Eq(s, kWtLSupply, 34) && inf.allZero, "a zero section: defaults");
+        CHECK(!WtParse(WT_SUPPLY, sect, o, s, &inf) && Eq(s, kWtDefSupply, 34) && inf.allZero, "a zero section: defaults");
     }
     // a missing key = its default ratio among the given ones
     len = Sect(sect, sizeof sect, "Hummer=0");

@@ -72,7 +72,7 @@ enum { RMM_OFF, RMM_ROOM, RMM_WORLD, RMM_ALL, RMM_N };  // v3.50 RM350: + RMM_AL
 // the host's default (the user's answers, 2026-11-25: a mix per enemy, any strength): This World
 // v3.56 RE356: the row is Enemies, Off / Same World / All Worlds (the user's v3.55 improvement 14: "This Room" goes). RMM_ROOM
 // stays only inside the planner (its tests); no row value and no ini text reaches it: an old "This Room" reads as Same World.
-#define RM_MON_DEFAULT RMM_WORLD
+#define RM_MON_DEFAULT RMM_OFF  // v3.79 E1: Off for a new install (was Same World)
 static const char *const kRmMonName[RMM_N] = { "Off", "This Room", "Same World", "All Worlds" };  // v3.50 RM350: + All Worlds  // v3.56 RE356: This World -> Same World
 #define RM_ROW_N 3  // v3.56 RE356: the row's values: Off / Same World / All Worlds
 static const int kRmRowMode[RM_ROW_N] = { RMM_OFF, RMM_WORLD, RMM_ALL };

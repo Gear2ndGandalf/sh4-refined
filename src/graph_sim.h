@@ -747,6 +747,21 @@ static void GrPutVtx(GrVtx *v, float x, float y, unsigned c)
 {
     v->x = x, v->y = y, v->z = 0.0f, v->rhw = 1.0f, v->c = c, v->u = v->v = 0.0f;
 }
+// v3.79 R2: the graph belongs to the page it was built for and fades with it. GrShown: drawn only while it is on AND the page shown is the page
+// it was set for (grLp < 0 = never set). GrFadeA256: the alpha factor (0 .. 256) from the game's global fade level ([0x137F98C], 0 = clear,
+// 0x80 = black; out of range clamps). GrScaleAlpha: dst = src with the alpha byte of the colour times a256 / 256 (a256 >= 256: a copy).
+static int GrShown(int on, int grLp, int curLp) { return on && grLp >= 0 && grLp == curLp; }
+static int GrFadeA256(int level) { return level <= 0 ? 256 : level >= 0x80 ? 0 : (0x80 - level) * 2; }
+static void GrScaleAlpha(GrVtx *dst, const GrVtx *src, int n, int a256)
+{
+    int i;
+    if (a256 < 0) a256 = 0;
+    for (i = 0; i < n; ++i) {
+        const unsigned a = src[i].c >> 24;
+        dst[i] = src[i];
+        if (a256 < 256) dst[i].c = (src[i].c & 0x00FFFFFFu) | ((((unsigned)a * (unsigned)a256 + 128u) >> 8) << 24);
+    }
+}
 static int GrToPixels(const GrOut *o, const GrMap *m, GrVtx *out, int cap, int *dropped)
 {
     static PerfRect rc[1024];

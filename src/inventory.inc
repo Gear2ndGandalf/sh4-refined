@@ -470,7 +470,7 @@ static void InvReadIni(void)
     IniStr("Gameplay", "ExtendedToolbelt", buf, sizeof buf);
     g_invTbSet = InvParse("ExtendedToolbelt", buf, 0);
     IniStr("Gameplay", "StackableItems", buf, sizeof buf);
-    g_invStSet = InvParse("StackableItems", buf, 0);
+    g_invStSet = InvParse("StackableItems", buf, 1);  // v3.79 E1: On for a new install (an unknown text reads as the default)
 }
 static void InvIniReread(void)  // under GpLock (GpIniReread)
 {

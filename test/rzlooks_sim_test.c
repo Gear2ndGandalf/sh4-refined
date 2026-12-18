@@ -73,7 +73,7 @@ static void TestTexts(void)
           "EileenOutfit texts");
     CHECK(RzgOfText("Off") == RZG_OFF && RzgOfText("SPOTS") == RZG_SPOTS && RzgOfText("1") == 1 && RzgOfText("no") == 0 &&
           RzgOfText("Rooms") == -1 && RzgOfText("Spot") == -1 && RzgOfText(NULL) == -1, "Ghosts texts");
-    CHECK(RZO_DEFAULT == RZO_RANDOM && RZG_DEFAULT == RZG_SPOTS, "the spec's defaults: EileenOutfit Random, Ghosts Spots");
+    CHECK(RZO_DEFAULT == RZO_OFF && RZG_DEFAULT == RZG_OFF, "the defaults (v3.79 E1): EileenOutfit Off, Spawn Site Off");
     CHECK(!strcmp(kRzoName[RzoOfText(kRzoName[1])], "Random") && !strcmp(kRzgName[RzgOfText(kRzgName[1])], "On") &&
           RzoOfText(kRzoName[0]) == 0 && RzgOfText(kRzgName[0]) == 0 && !strcmp(kRzgName[RzgOfText("Spots")], "On"),
           "the names read back (v3.56 RE356: Spawn Site Off / On; the old Spots reads as On)");

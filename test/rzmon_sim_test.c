@@ -86,7 +86,7 @@ static void TestTexts(void)
           RmMonOfText("3") == RMM_ALL && RMM_N == 4 && !strcmp(kRmMonName[RMM_ALL], "All Worlds") &&
           !strcmp(kRmMonName[RMM_WORLD], "Same World") && RMM_OFF == 0 && RMM_ROOM == 1 && RMM_WORLD == 2,
           "v3.50 RM350: All Worlds (3 / All); v3.56 RE356: This World is named Same World, the numbers unchanged");
-    CHECK(RM_MON_DEFAULT == RMM_WORLD, "the host's default: Same World (was This World)");
+    CHECK(RM_MON_DEFAULT == RMM_OFF, "the default (v3.79 E1): Enemies Off (was Same World)");
     CHECK(RM_ROW_N == 3 && kRmRowMode[0] == RMM_OFF && kRmRowMode[1] == RMM_WORLD && kRmRowMode[2] == RMM_ALL && RmRowOfMode(RMM_OFF) == 0 &&
           RmRowOfMode(RMM_ROOM) == 1 && RmRowOfMode(RMM_WORLD) == 1 && RmRowOfMode(RMM_ALL) == 2 && RmRowOfMode(9) == 0,
           "v3.56 RE356: the row's three values and their modes (This Room never on the row)");

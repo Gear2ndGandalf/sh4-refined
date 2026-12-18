@@ -111,6 +111,7 @@ enum { WTD_COMMON, WTD_UNCOMMON, WTD_RARE, WTD_WEAPON, WTD_N };  // drops.inc DR
 #define WTF_HOOK_SCRIPT 0x80  // v3.67 WP367: its pickup script is the hook's (Revolver, Spade, Rusty Axe, Pickaxe, Chainsaw)
 #define WTF_NO_TEXT 0x100     // v3.67 WP367: no pickup text for it yet (Pistol, Torch: WTW_NO_TEXT in both lists)
 #define WTF_PIPE_GUARD 0x200  // v3.67 WP367: never while story flag 0x5EB is clear (Steel Pipe: the Room 302 hole soft-lock)
+#define WTF_BREAKABLE 0x400   // v3.79 R5: a golf club (breaks into the next id: ItemPocketBreak): owning it does not take it out of drops and spawns
 #define WT_FLAG_PIPE 0x5EB    // v3.67 WP367: story flag 0x5EB, set by Room 302's bathroom pipe (key 6; 0x4F7A90 in mode 1)
 typedef struct { const char *key; unsigned char item, group, drop; unsigned short flags; } WtItemEntry;
 static const WtItemEntry kWtItems[WT_N_ITEMS] = {
@@ -131,18 +132,18 @@ static const WtItemEntry kWtItems[WT_N_ITEMS] = {
     { "Axe", 0x30, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_HOOK_SCRIPT },       // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
     { "Pickaxe", 0x31, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_HOOK_SCRIPT },   // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
     { "Chainsaw", 0x35, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_HOOK_SCRIPT },  // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
-    { "Driver", 0x15, WTG_LONG, WTD_WEAPON, WTF_WEAPON },
-    { "Wood3", 0x17, WTG_LONG, WTD_WEAPON, WTF_WEAPON },
-    { "Iron3", 0x19, WTG_LONG, WTD_WEAPON, WTF_WEAPON },
-    { "Iron4", 0x1B, WTG_LONG, WTD_WEAPON, WTF_WEAPON },
-    { "Iron5", 0x1D, WTG_LONG, WTD_WEAPON, WTF_WEAPON },
-    { "Iron6", 0x1F, WTG_SHORT, WTD_WEAPON, WTF_WEAPON },
-    { "Iron7", 0x21, WTG_SHORT, WTD_WEAPON, WTF_WEAPON },
-    { "Iron8", 0x23, WTG_SHORT, WTD_WEAPON, WTF_WEAPON },
-    { "Iron9", 0x25, WTG_SHORT, WTD_WEAPON, WTF_WEAPON },
-    { "PitchingWedge", 0x27, WTG_SHORT, WTD_WEAPON, WTF_WEAPON },
-    { "SandWedge", 0x29, WTG_SHORT, WTD_WEAPON, WTF_WEAPON },
-    { "Putter", 0x2B, WTG_SHORT, WTD_WEAPON, WTF_WEAPON },
+    { "Driver", 0x15, WTG_LONG, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Wood3", 0x17, WTG_LONG, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron3", 0x19, WTG_LONG, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron4", 0x1B, WTG_LONG, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron5", 0x1D, WTG_LONG, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron6", 0x1F, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron7", 0x21, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron8", 0x23, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron9", 0x25, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
+    { "PitchingWedge", 0x27, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
+    { "SandWedge", 0x29, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Putter", 0x2B, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
     { "Pistol", 0x10, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP | WTF_NO_TEXT },  // v3.67 WP367
     { "Revolver", 0x11, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_HOOK_SCRIPT },  // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
     { "StunGun", 0x32, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED },
@@ -192,7 +193,8 @@ static WtMask WtItemMaskOwned(unsigned long long ownedBits)
     WtMask m = 0;
     int i;
     for (i = 0; i < WT_N_ITEMS; ++i)
-        if ((kWtItems[i].flags & WTF_WEAPON) && kWtItems[i].item >= 0x10 && (ownedBits >> (kWtItems[i].item - 0x10) & 1u))
+        if ((kWtItems[i].flags & WTF_WEAPON) && !(kWtItems[i].flags & WTF_BREAKABLE) && kWtItems[i].item >= 0x10 &&  // v3.79 R5: a club stays available
+            (ownedBits >> (kWtItems[i].item - 0x10) & 1u))
             m |= WT_BIT(i);
     return m;
 }
@@ -325,6 +327,24 @@ static const unsigned kWtLSupply[WT_N_SUPPLY] = {
     0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0,
 };
+// v3.79 R7: the DEFAULTS of Item Types and Supply Weights (kWtLItems / kWtLSupply above stay as the v3.64 vectors: the legacy draws
+// and their tests compare against those exact lists). Item Types: each of the 13 weapons that are not golf clubs 100 bp (1.00 %), each
+// of the 12 clubs 25 bp (0.25 %), weapons 1600 bp; the other nine WtApportion(8400) of L_items' own nine. Supply Weights: each non-club
+// weapon 417 bp (0.50 % per kill on a 12 % row), each club 42 bp (0.05 % per kill), weapons 5925 bp; the other nine WtApportion(4075) of L_supply's.
+static const unsigned kWtDefItems[WT_N_ITEMS] = {
+    1860, 276, 1145, 1859, 1859, 276, 573, 276, 276,  // Drink, Ampoule, Kit, Pistol / Revolver / Silver, Candle, Medallion, Sword
+    100, 100, 100, 100, 100, 100, 100, 100,           // Steel Pipe, Knife, Bat, Wine Bottle, Spade, Axe, Pickaxe, Chainsaw
+    25, 25, 25, 25, 25,                               // Driver, 3-Wood, 3 / 4 / 5-Iron
+    25, 25, 25, 25, 25, 25, 25,                       // 6 / 7 / 8 / 9-Iron, Pitching / Sand Wedge, Putter
+    100, 100, 100, 100, 100,                          // Pistol, Revolver, Stun Gun, Bug Spray, Torch
+};
+static const unsigned kWtDefSupply[WT_N_SUPPLY] = {
+    1296, 4, 114, 1296, 1296, 4, 57, 4, 4,
+    417, 417, 417, 417, 417, 417, 417, 417,
+    42, 42, 42, 42, 42,
+    42, 42, 42, 42, 42, 42, 42,
+    417, 417, 417, 417, 417,
+};
 // L_enemy (r3): v3.64's 15 targets alike (ratio 1 each in kWtEnemies order, ties to the lower index): ten 667, five
 // 666, the six new 0. A compatibility vector only, never the default.
 static const unsigned kWtLEnemy[WT_N_ENEMIES] = {
@@ -341,7 +361,7 @@ static const unsigned kWtDefEnemies[WT_N_ENEMIES] = {
 };
 static const unsigned *WtDefaults(int list)
 {
-    return list == WT_ITEMS ? kWtLItems : list == WT_ENEMIES ? kWtDefEnemies : list == WT_SUPPLY ? kWtLSupply : NULL;
+    return list == WT_ITEMS ? kWtDefItems : list == WT_ENEMIES ? kWtDefEnemies : list == WT_SUPPLY ? kWtDefSupply : NULL;  // v3.79 R7: new weapon defaults
 }
 
 // ---------------------------------------------------------------- hashes (RzHash4's mixing and salt, rando_sim.h:150)

@@ -4,6 +4,29 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.79.0 (new, not yet tested in game; the last tested version is v3.72.2)
+
+Fixes from the first live look at the Chances pages, new defaults for a new install, and stronger low Bloom levels.
+
+- Chances: Left now lowers the Common, Uncommon and Rare chances and the Fine Tune cells (it only buzzed before); holding Left repeats and speeds up like Right, and the weapon / group share rows step the same both ways.
+- Chances: the graph under Enemy Drops, Item Spawns and Enemy Spawns now belongs to its page. It fades in and out with the page and no longer shows over the Chances page while that fades in.
+- Pistol and Torch now take part in enemy drops like every other item: their Fine Tune cells can be edited, are no longer greyed, are saved and loaded, and show in the graph like the rest. (A drop is still skipped when the game cannot show a pickup message for it.)
+- Weapon Limits now starts at Off for a new install, so every weapon, including the Steel Pipe, Cutter Knife, Spade and Stun Gun, can be placed and dropped. The row stays; Safe is still there.
+- Golf clubs you already own stay available to enemy drops and item spawns (they break); other weapons you own still stay out.
+- New default weapon shares. Item Spawns: 1.00 % for each weapon that is not a golf club, 0.25 % for each golf club (16 % of the list in all). Enemy Drops: each weapon that is not a golf club drops on 0.5 % of kills from a default enemy, each golf club on 0.05 % (any weapon on about 7.1 % of kills). The other items shrink to make room.
+- The four built-in presets (Classic, Scarce, Brutal, Generous) start from these defaults and carry Weapon Limits Off.
+- The six victim ghosts show their first names in the menus and graphs: Jimmy (Victim 01), Steve (04), Eric (10), Peter (12), Sharon (13), Toby (14). Their ini keys do not change.
+- New defaults for a new install (an existing SH4Refined.ini keeps every value it has; nothing is migrated):
+  - Randomizer: Items Same World -> Off, Include Room On -> Off, Enemies Same World -> Off, Spawn Site On -> Off, Eileen Outfit Random -> Off, Reroll By Room -> Off.
+  - Items: Item Shine On -> Off, Item Stacks Off -> On, Supply Drops Off -> Normal.
+  - Enemies: Door Chase Off -> Both, Enemies Return Off -> By World.
+  - Powers: Spirit Key On -> Off (every other power was already Off).
+  - Unchanged because they already match: Move Speed Normal, Regeneration Off, No Clip Off, One-Hit Kill Off, Dark Pact Off, Quick Charge Off, Life Steal Off, Unbreakable Off, Lock-On Walk On, Toolbelt 10 Items, Discard Broken On, Medallion Normal, Extra Enemies Off, Pursuit Normal, Reveal Method Portal.
+- Two value words renamed: Grab Escape "Stock" is now "Normal" and Ammo Saver "Normal" is now "Off". An ini that says Stock or Normal still works.
+- Texts: Unbreakable and Discard Broken now say "clubs" / "a club"; Effects > Filter Strength > Ultra now says it goes beyond High.
+- Depth of Field: High is now about half way between Medium and Ultra (it was nearly as strong as Ultra). Low, Medium and Ultra are unchanged.
+- Bloom: Low, Medium and High glow more, rising toward the unchanged Ultra (Low about half of Ultra's glow, Medium 0.6, High 0.8), at the same cost.
+
 ## v3.78.0 (new, not yet tested in game; the last tested version is v3.72.2)
 
 The Randomizer gets its own chance pages: what each enemy drops can be set per enemy, and even per item, the item and enemy

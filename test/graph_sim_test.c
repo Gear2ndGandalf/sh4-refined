@@ -567,6 +567,30 @@ static void Pixels(void)
     }
 }
 
+// v3.79 R2: the graph's page gate and the fade's alpha factor
+static void PageGate(void)
+{
+    GrVtx a[4], b[4];
+    int i;
+    CHECK(GrShown(1, 5, 5) && !GrShown(0, 5, 5));                 // on, own page
+    CHECK(!GrShown(1, 5, 4) && !GrShown(1, 5, -1));                 // another page (the parent while it fades in)
+    CHECK(!GrShown(1, -1, -1) && !GrShown(1, -1, 5));               // never set
+    CHECK(GrFadeA256(0) == 256 && GrFadeA256(-9) == 256 && GrFadeA256(0x80) == 0 && GrFadeA256(0x400) == 0);
+    CHECK(GrFadeA256(0x40) == 128 && GrFadeA256(8) == 240 && GrFadeA256(0x7F) == 2);
+    for (i = 0; i < 0x81; ++i) CHECK(GrFadeA256(i) >= 0 && GrFadeA256(i) <= 256 && (i == 0 || GrFadeA256(i) <= GrFadeA256(i - 1)));
+    memset(a, 0, sizeof a);
+    for (i = 0; i < 4; ++i) a[i].c = (i == 0 ? 0xC0u : i == 1 ? 0xFFu : i == 2 ? 0x01u : 0u) << 24 | 0x123456u, a[i].x = (float)i;
+    GrScaleAlpha(b, a, 4, 256);
+    CHECK(!memcmp(a, b, sizeof a));                                // clear: a copy
+    GrScaleAlpha(b, a, 4, 128);
+    CHECK((b[0].c >> 24) == 0x60 && (b[1].c >> 24) == 0x80 && (b[2].c >> 24) == 1 && (b[3].c >> 24) == 0);
+    CHECK((b[0].c & 0xFFFFFF) == 0x123456u && b[2].x == 2.0f);       // colour and position untouched
+    GrScaleAlpha(b, a, 4, 0);
+    CHECK((b[0].c >> 24) == 0 && (b[1].c >> 24) == 0);
+    GrScaleAlpha(b, a, 4, -5);
+    CHECK((b[1].c >> 24) == 0);
+}
+
 int main(void)
 {
     SweepStyles();
@@ -578,6 +602,7 @@ int main(void)
     Labels();
     Formats();
     Pixels();
+    PageGate();
     printf("graph_sim_test: %d checks, %d failed; GR_MAX_TRI %d GR_MAX_LABEL %d, sizeof GrIn %d GrOut %d\n", g_checks, g_fail, GR_MAX_TRI,
            GR_MAX_LABEL, (int)sizeof(GrIn), (int)sizeof(GrOut));
     printf("%s\n", g_fail ? "FAILED" : "all passed");

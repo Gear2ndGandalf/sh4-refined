@@ -147,7 +147,21 @@ static void TestBright(void)
     for (b = PPB_MED; b < PPB_N; ++b) {  // v3.52 FX352 (USER_FEEDBACK_v351 D7): each step clearly stronger
         const PpBloomLook *L = &kPpBloom[b], *P = &kPpBloom[b - 1];
         CHECK(L->th < P->th && L->up >= P->up && L->k >= P->k && L->gain >= P->gain, "level %d: more light, wider, no weaker", b);
-        CHECK(e[b] >= 1.3f * e[b - 1], "level %d's glow %.3f is at least 1.3x the one below (%.3f)", b, e[b], e[b - 1]);
+        CHECK(e[b] >= 1.2f * e[b - 1], "level %d's glow %.3f is at least 1.2x the one below (%.3f)", b, e[b], e[b - 1]);  // v3.79 E5: was 1.3x (Low / Medium / High rise toward the unchanged Ultra)
+    }
+    // v3.79 E5 (the user: Low and Medium "almost nonexistent"): Low's glow is at least 0.45 of Ultra's, Medium's and High's follow
+    CHECK(e[PPB_LOW] >= 0.45f * e[PPB_ULTRA], "Low's glow %.3f is at least 0.45 of Ultra's (%.3f): %.2f", e[PPB_LOW], e[PPB_ULTRA], e[PPB_LOW] / e[PPB_ULTRA]);
+    CHECK(e[PPB_MED] >= 0.55f * e[PPB_ULTRA] && e[PPB_HIGH] >= 0.75f * e[PPB_ULTRA] && e[PPB_HIGH] < e[PPB_ULTRA], "Medium %.2f and High %.2f of Ultra's glow (at least 0.55 / 0.75, High below Ultra)",
+          e[PPB_MED] / e[PPB_ULTRA], e[PPB_HIGH] / e[PPB_ULTRA]);
+    {   // no level adds more light than Ultra at any brightness, so none clips harder (the composite is a screen blend of k x the bright pass)
+        const PpBloomLook *U = &kPpBloom[PPB_ULTRA];
+        int worse = 0, i;
+        for (b = PPB_LOW; b < PPB_ULTRA; ++b)
+            for (i = 0; i <= 100; ++i) {
+                const float m = (float)i / 100.0f;
+                if (kPpBloom[b].k * PpBright(&kPpBloom[b], m) > U->k * PpBright(U, m) + 1e-6f) ++worse;
+            }
+        CHECK(worse == 0, "no level adds more glow than Ultra at any brightness (%d misses)", worse);
     }
     {   // v3.51's looks (post_sim.h before v3.52) for the migration's promise
         static const PpBloomLook kOld[3] = { { 0.62f, 3.0f, 0.90f, 0.80f }, { 0.52f, 2.6f, 1.00f, 0.85f }, { 0.41f, 3.5f, 1.00f, 0.90f } };

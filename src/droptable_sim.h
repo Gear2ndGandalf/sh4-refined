@@ -189,7 +189,7 @@ static float DtMasses(const float *ch, const unsigned *s, double *m)
 }
 
 // ---------------------------------------------------------------- the nominal chances
-// Every item eligible (except the ones that never drop: WTF_NEVER_DROP). mult = the level factor (kDropRates.mult: Rare 0.5,
+// Every item eligible (v3.79 R3: Pistol and Torch too; the runtime mask in drops.inc keeps an unanswered one out of a roll). mult = the level factor (kDropRates.mult: Rare 0.5,
 // Normal 1, Abundant 2). ClassTilt 1 (tilt): the item's share of ALL its band's entries that can ever drop, of the band's
 // mass (DtMasses with the row's three chances); ClassTilt 0: T x share / 10000. A hand-set cell replaces its item's
 // value by cell x mult; nothing else moves. p[34] (doubles). DtNominalRaw returns the sum as it is; DtNominal scales
@@ -207,16 +207,15 @@ static double DtNominalRaw(const DtTable *t, float mult, int row, const unsigned
         for (g = 0; g < DTG_N; ++g) ch[g] = DtChanceF(t->num[row][g]) * mult;
         T = DtMasses(ch, s, m);
         for (i = 0; i < DT_CELLS; ++i)
-            if (!(kWtItems[i].flags & WTF_NEVER_DROP)) band[kWtItems[i].drop] += s[i];
+            band[kWtItems[i].drop] += s[i];  // v3.79 R3: every item (was: not the never-drop ones)
         for (i = 0; i < DT_CELLS; ++i) {
             const int b = kWtItems[i].drop;
-            if (kWtItems[i].flags & WTF_NEVER_DROP) continue;
             if (tilt) p[i] = band[b] > 0.0 ? m[b] * s[i] / band[b] : 0.0;
             else p[i] = (double)T * s[i] / (double)WT_TOTAL;
         }
     }
     for (i = 0; i < DT_CELLS; ++i) {
-        if (t->cell[row][i] >= 0 && !(kWtItems[i].flags & WTF_NEVER_DROP)) p[i] = (double)t->cell[row][i] / 100000.0 * (double)mult;
+        if (t->cell[row][i] >= 0) p[i] = (double)t->cell[row][i] / 100000.0 * (double)mult;
         sum += p[i];
     }
     return sum;
@@ -395,7 +394,7 @@ static void DtParseSections(DtTable *t, const char *sT, unsigned lT, const char 
             continue;
         }
         if (t->cell[row][item] >= 0) continue;  // (the first of a repeated key counts)
-        if ((kWtItems[item].flags & WTF_NEVER_DROP) || !DtParseCell(eq + 1, &v)) {  // v3.78 V378-002: a never-drop item has no cell (DtSetCell refuses it too)
+        if (!DtParseCell(eq + 1, &v)) {  // v3.79 R3: Pistol and Torch cells are read like any other (v3.78 V378-002 refused them)
             if (!info->badCells++) strcpy_s(info->firstBadCell, sizeof info->firstBadCell, p);
             continue;
         }
@@ -516,11 +515,11 @@ static int DtSetNum(DtTable *t, int row, int g, int value, const unsigned *s, in
     if (t->num[row][g] != (unsigned)value) t->num[row][g] = (unsigned)value, t->dirty = 1;
     return value;
 }
-static int DtSetCell(DtTable *t, int row, int item, int value, const unsigned *s, int tilt)  // -1 = bad / never drops
+static int DtSetCell(DtTable *t, int row, int item, int value, const unsigned *s, int tilt)  // -1 = bad
 {
     DtTable w;
     int lo = 0, hi;
-    if (row < 0 || row >= DT_ROWS || item < 0 || item >= DT_CELLS || (kWtItems[item].flags & WTF_NEVER_DROP)) return -1;
+    if (row < 0 || row >= DT_ROWS || item < 0 || item >= DT_CELLS) return -1;
     if (value < 0) value = 0;
     if (value > DT_MAX) value = DT_MAX;
     w = *t;

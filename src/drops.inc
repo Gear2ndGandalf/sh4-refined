@@ -1195,7 +1195,7 @@ static int DropWeaponStale(const unsigned char *r, const unsigned char *obtained
     int i;
     if (!DropRecOurs(r)) return 0;
     i = WtItemIndex(*(const int *)(r + 0x38));
-    return i >= 0 && (kWtItems[i].flags & WTF_WEAPON) && obtained[kWtItems[i].item];
+    return i >= 0 && (kWtItems[i].flags & WTF_WEAPON) && !(kWtItems[i].flags & WTF_BREAKABLE) && obtained[kWtItems[i].item];  // v3.79 R5: not for a club
 }
 // v3.67 FIX1 (MODES_AUDIT_367 D1): the weapon entries that have a STATIC pickup shown in the loaded room. A static copy
 // hides once its weapon is owned (EventObjectIsEnabled 0x4CF120, evobj_4cf010.c:148-155), a run-time one never does
@@ -1554,7 +1554,7 @@ static WtMask DropOwnedWeapons(void)  // the weapon entries whose weapon was obt
     WtMask m = 0;
     int i;
     for (i = 0; i < WT_N_SUPPLY; ++i)
-        if ((kWtSupply[i].flags & WTF_WEAPON) && obtained[kWtSupply[i].item]) m |= WT_BIT(i);
+        if ((kWtSupply[i].flags & WTF_WEAPON) && !(kWtSupply[i].flags & WTF_BREAKABLE) && obtained[kWtSupply[i].item]) m |= WT_BIT(i);  // v3.79 R5: a club (it breaks) stays available
     return m;
 }
 // the weapon entries whose model is resident now; only those still in `want` are asked (never-drops, owned and One

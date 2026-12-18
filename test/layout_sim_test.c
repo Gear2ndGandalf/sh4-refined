@@ -478,8 +478,8 @@ static const Interim54 kV354[] = {
     { LP_ET_MONSTERS, { "et_monsters/Hummer", "et_monsters/Sniffer Dog", "et_monsters/Tough Sniffer Dog", "et_monsters/Twin Victim",
                         "et_monsters/Tough Twin Victim", "et_monsters/Gum Head", "et_monsters/Thief Gum Head", "et_monsters/Tremer",
                         "et_monsters/Wheelchair", "et_monsters/Whitestool", "+" } },
-    { LP_ET_VICTIMS, { "et_victims/Victim 01", "et_victims/Victim 04", "et_victims/Victim 10", "et_victims/Victim 12", "et_victims/Victim 13",
-                       "et_victims/Victim 14", "+" } },
+    { LP_ET_VICTIMS, { "et_victims/Jimmy", "et_victims/Steve", "et_victims/Eric", "et_victims/Peter", "et_victims/Sharon",
+                       "et_victims/Toby", "+" } },
     { LP_ET_GHOSTS, { "et_ghosts/Ghosts Appear" /* v3.70 P4 */, "et_ghosts/Cynthia", "et_ghosts/Jasper", "et_ghosts/Andrew", "et_ghosts/Richard", "et_ghosts/Walter", "+" } },
     // v3.69: the two new folder pages (the same in both layouts)
     { LP_WIDESCREEN, { "widescreen/Cutscenes", "widescreen/Movies", "widescreen/Menus", "+" } },

@@ -34,8 +34,8 @@
 enum { RZO_OFF, RZO_RANDOM, RZO_N };  // [Randomizer] EileenOutfit
 enum { RZG_OFF, RZG_SPOTS, RZG_N };   // [Randomizer] Ghosts
 // the user's spec (USER_FEEDBACK_v348 D): EileenOutfit Random, Ghosts Spots
-#define RZO_DEFAULT RZO_RANDOM
-#define RZG_DEFAULT RZG_SPOTS
+#define RZO_DEFAULT RZO_OFF  // v3.79 E1: Off for a new install (was Random)
+#define RZG_DEFAULT RZG_OFF  // v3.79 E1: Off for a new install (was On)
 static const char *const kRzoName[RZO_N] = { "Off", "Random" };
 static const char *const kRzgName[RZG_N] = { "Off", "On" };  // v3.56 RE356: Spawn Site Off / On (was Ghosts Off / Spots)
 static int RzoOfText(const char *s)  // Off / Random (and 0 / 1, On / Off, Yes / No); -1 = anything else

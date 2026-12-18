@@ -73,8 +73,8 @@ static void TestWords(void)
           !strcmp(kRzRerollName[kRzRerollRow[2]], "By Room"), "the Reroll row's order is the layout's");
     for (k = 0; k < RZR_N; ++k) CHECK(RzRerollRowOf(kRzRerollRow[k]) == k, "row %d round trip", k);
     // the defaults (the user's Q1 / Q6; Codex L365-02)
-    CHECK(RZ_ITEMS_DEFAULT == RZI_WORLD && RZ_INCL_DEFAULT == 1 && RZ_REROLL_DEFAULT == RZR_ROOM && RZ_ONEWPN_DEFAULT == 0,
-          "defaults: Same World, Include Room On, Reroll By Room, One Weapon Mode Off");
+    CHECK(RZ_ITEMS_DEFAULT == RZI_OFF && RZ_INCL_DEFAULT == 0 && RZ_REROLL_DEFAULT == RZR_OFF && RZ_ONEWPN_DEFAULT == 0,
+          "defaults (v3.79 E1): Items Off, Include Room Off, Reroll Off, One Weapon Mode Off");
     // v3.55 / v3.56 readers still answer (the migrations of older files)
     CHECK(RzRerollOfPerVisit(1) == RZR_ROOM && RzRerollOfPerVisit(0) == RZR_WORLD, "v3.55 PerVisit");
 }
@@ -192,7 +192,7 @@ static void TestTexts(void)
     memset(e, 0, sizeof e);
     WtTopText(WT_ENEMIES, e, 2, out, sizeof out);
     CHECK(!strcmp(out, "none on"), "none on");
-    CHECK(WtVecKind(WT_ITEMS, kWtLItems) == 1 && WtVecKind(WT_SUPPLY, kWtLSupply) == 1 && WtVecKind(WT_ENEMIES, kWtDefEnemies) == 1 &&
+    CHECK(WtVecKind(WT_ITEMS, kWtDefItems) == 1 && WtVecKind(WT_SUPPLY, kWtDefSupply) == 1 && WtVecKind(WT_ENEMIES, kWtDefEnemies) == 1 &&
           WtVecKind(WT_ENEMIES, kWtLEnemy) == 2 && WtVecKind(WT_ITEMS, b) == 0, "the named vectors");
     // the tally
     memset(&t, 0, sizeof t);
@@ -284,7 +284,7 @@ static void TestIni(void)
     CHECK(GetPrivateProfileIntA("Next", "keep", 0, path) == 1, "[Next] still read");
     // no section at all: the defaults, silently
     CHECK(GetPrivateProfileSectionA("Nothing", sect, sizeof sect, path) == 0 && WtParse(WT_ITEMS, NULL, 0, s, &info) == 0 &&
-          !memcmp(s, kWtLItems, sizeof kWtLItems) && !info.allZero, "no section: the defaults");
+          !memcmp(s, kWtDefItems, sizeof kWtDefItems) && !info.allZero, "no section: the defaults");
     // every edit-like vector of 10000 written and read back exactly (all three lists, many vectors)
     for (i = 0; i < 60; ++i) {
         const int list = i % 3, n = WtListN(list);

@@ -55,10 +55,10 @@ enum { RZI_OFF, RZI_WORLD, RZI_ALL, RZI_N };  // v3.65 RZ365R: was RZI_SHUFFLE /
 //   On / Off: On = By Room; Off, one fixed draw a seed, is folded into By World). Each old value is read once and migrated.
 // v3.65 RZ365R: the user's Q1 (2026-12-01): Items Same World; Include Room On (v3.64's Room 302 Items Random); Reroll By
 //   Room (Codex L365-02: the default stays, Off is new and only set by choice); One Weapon Mode Off (Q6: weapons stay out)
-#define RZ_ITEMS_DEFAULT RZI_WORLD   // v3.65 RZ365R: Same World (was RZI_RANDOM)
-#define RZ_INCL_DEFAULT 1            // v3.65 RZ365R: [Randomizer] IncludeRoom On
+#define RZ_ITEMS_DEFAULT RZI_OFF     // v3.79 E1: Off for a new install (was Same World, v3.65 RZ365R)
+#define RZ_INCL_DEFAULT 0            // v3.79 E1: [Randomizer] IncludeRoom Off for a new install (was On)
 #define RZ_ONEWPN_DEFAULT 0          // v3.65 RZ365R: [Randomizer] OneWeaponWeapons Off
-#define RZ_LIMITS_DEFAULT 0          // v3.69 P4: [Randomizer] WeaponLimits Safe (0) / Off (1)
+#define RZ_LIMITS_DEFAULT 1          // v3.69 P4: [Randomizer] WeaponLimits Safe (0) / Off (1)  // v3.79 R4: Off for a new install (was Safe)
 static const char *const kRzLimitsName[2] = { "Safe", "Off" };
 // v3.70 P4: [Randomizer] StoryGhosts 0 Story (default) / 1 Any Time (R1_STORY_GHOSTS.md 5); the ini holds 0 / 1, the words
 // Story / Any Time / AnyTime are read too (case-insensitive, trimmed); else -1 (the caller keeps the default and logs)
@@ -97,7 +97,7 @@ static int RzLimitsOfText(const char *s)  // Safe / Off (case-insensitive, trimm
     return -1;
 }
 enum { RZR_ROOM, RZR_WORLD, RZR_OFF, RZR_N };  // v3.56 RI356: Reroll Visits By Room / By World  // v3.65 RZ365R: + Off (2)
-#define RZ_REROLL_DEFAULT RZR_ROOM   // v3.56 RI356 (v3.55's PerVisit On)
+#define RZ_REROLL_DEFAULT RZR_OFF    // v3.79 E1: Off for a new install (was By Room, v3.56 RI356)
 static const char *const kRzItemsName[RZI_N] = { "Off", "Same World", "All Worlds" };  // v3.65 RZ365R: the ini words (were Shuffle / Random)
 static const char *const kRzKeepName[2] = { "Off", "On" };  // (every On / Off value: Include Room, One Weapon Mode; Monsters' and the looks' logs)
 // v3.56 RI356's Room302 words: v3.65 RZ365R: no longer a setting (RzInclOfRoom302 migrates the key); kept for RzR302Parse,
@@ -1131,6 +1131,12 @@ static void RzPlanLegacy(const RzPlanIn *in, int stage, const RzScan *v, const i
 // draw is among the eligible weapons only (if any: Q4, a weapon spot stays a weapon about half the time); else among all
 // of w. P(entry) = w / sum w (WtPick: the excluded entries' share goes to the others by their own ratios). Returns the
 // item, 0 = nothing eligible fits (the slot keeps its stock item).
+// v3.79 R5: an owned weapon is out of the draw, except a golf club (WTF_BREAKABLE: it breaks, so owning one does not take it away)
+static int RzOwnedBlocks(int item, unsigned long long owned)
+{
+    const int i = WtItemIndex(item);
+    return item >= 0x10 && (owned >> (item - 0x10) & 1u) && !(i >= 0 && (kWtItems[i].flags & WTF_BREAKABLE));
+}
 static int RzPickEntry(const RzPlanIn *in, const unsigned *e, unsigned k, int wspot, unsigned long long used, int *spotWpn)
 {
     unsigned w[WT_N_ITEMS], ww[WT_N_ITEMS];
@@ -1140,7 +1146,7 @@ static int RzPickEntry(const RzPlanIn *in, const unsigned *e, unsigned k, int ws
         const int item = kWtItems[i].item, weapon = (kWtItems[i].flags & WTF_WEAPON) != 0;
         int ok = e && e[i] && (in->E >> i & 1u);
         if (ok && weapon)
-            ok = in->wt && !in->weaponsOut && RzWeaponFitsL(in->wt, item, wspot, in->limitsOff) && !(in->owned >> (item - 0x10) & 1u) &&
+            ok = in->wt && !in->weaponsOut && RzWeaponFitsL(in->wt, item, wspot, in->limitsOff) && !RzOwnedBlocks(item, in->owned) &&
                  !(used >> (item - 0x10) & 1u);
         else if (ok)
             ok = RzIsConsumable(item);

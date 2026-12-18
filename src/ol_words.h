@@ -570,7 +570,7 @@
 #define OLW_EFFECTS_FILTER_STRENGTH_V_HIGH           "High"  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH          "High: the filter's full look."  /* Effects / Filter Strength / High */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA          "Ultra"  /* Effects / Filter Strength */
-#define OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA         "Ultra: stronger; heat and ghosts look as at High."  /* Effects / Filter Strength / Ultra */
+#define OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA         "Ultra: goes beyond High, the strongest look."  /* Effects / Filter Strength / Ultra */
 #define OLW_EFFECTS_CUTSCENE_FILTER_L                "Cutscene Filter"  /* Effects / Cutscene Filter */
 #define OLW_EFFECTS_CUTSCENE_FILTER_D                "Filter and Bloom in cutscenes too."  /* Effects / Cutscene Filter */
 #define OLW_EFFECTS_CUTSCENE_FILTER_V_ON             "On"  /* Effects / Cutscene Filter */
@@ -794,8 +794,8 @@
 #define OLW_PLAYER_REGENERATION_VD_X2                "x2: twice as fast as x1."  /* Gameplay > Player / Regeneration / x2 */
 #define OLW_PLAYER_GRAB_ESCAPE_L                     "Grab Escape"  /* Gameplay > Player / Grab Escape */
 #define OLW_PLAYER_GRAB_ESCAPE_D                     "Break free of grabs sooner."  /* Gameplay > Player / Grab Escape */
-#define OLW_PLAYER_GRAB_ESCAPE_V_STOCK               "Stock"  /* Gameplay > Player / Grab Escape */
-#define OLW_PLAYER_GRAB_ESCAPE_VD_STOCK              "Stock: the game's own struggle."  /* Gameplay > Player / Grab Escape / Stock */
+#define OLW_PLAYER_GRAB_ESCAPE_V_NORMAL              "Normal"  /* Gameplay > Player / Grab Escape */
+#define OLW_PLAYER_GRAB_ESCAPE_VD_NORMAL             "Normal: the game's own struggle."  /* Gameplay > Player / Grab Escape / Normal */
 #define OLW_PLAYER_GRAB_ESCAPE_V_QUICK               "Quick"  /* Gameplay > Player / Grab Escape */
 #define OLW_PLAYER_GRAB_ESCAPE_VD_QUICK              "Quick: free in half the time."  /* Gameplay > Player / Grab Escape / Quick */
 #define OLW_PLAYER_GRAB_ESCAPE_V_INSTANT             "Instant"  /* Gameplay > Player / Grab Escape */
@@ -842,8 +842,8 @@
 #define OLW_COMBAT_LIFE_STEAL_VD_10                  "10 %: you heal 10 % of the damage you deal."  /* Gameplay > Combat / Life Steal / 10 % */
 #define OLW_COMBAT_AMMO_SAVER_L                      "Ammo Saver"  /* Gameplay > Combat / Ammo Saver */
 #define OLW_COMBAT_AMMO_SAVER_D                      "Spares pistol and revolver rounds."  /* Gameplay > Combat / Ammo Saver */
-#define OLW_COMBAT_AMMO_SAVER_V_NORMAL               "Normal"  /* Gameplay > Combat / Ammo Saver */
-#define OLW_COMBAT_AMMO_SAVER_VD_NORMAL              "Normal: every shot uses a round."  /* Gameplay > Combat / Ammo Saver / Normal */
+#define OLW_COMBAT_AMMO_SAVER_V_OFF                  "Off"  /* Gameplay > Combat / Ammo Saver */
+#define OLW_COMBAT_AMMO_SAVER_VD_OFF                 "Off: every shot uses a round."  /* Gameplay > Combat / Ammo Saver / Off */
 #define OLW_COMBAT_AMMO_SAVER_V_SAVER                "Saver"  /* Gameplay > Combat / Ammo Saver */
 #define OLW_COMBAT_AMMO_SAVER_VD_SAVER               "Saver: every other shot is free."  /* Gameplay > Combat / Ammo Saver / Saver */
 #define OLW_COMBAT_AMMO_SAVER_V_ENDLESS              "Endless"  /* Gameplay > Combat / Ammo Saver */
@@ -851,9 +851,9 @@
 #define OLW_COMBAT_UNBREAKABLE_L                     "Unbreakable"  /* Gameplay > Combat / Unbreakable */
 #define OLW_COMBAT_UNBREAKABLE_D                     "Wine Bottle and golf clubs never break."  /* Gameplay > Combat / Unbreakable */
 #define OLW_COMBAT_UNBREAKABLE_V_OFF                 "Off"  /* Gameplay > Combat / Unbreakable */
-#define OLW_COMBAT_UNBREAKABLE_VD_OFF                "Off: they wear and break, as in the game."  /* Gameplay > Combat / Unbreakable / Off */
+#define OLW_COMBAT_UNBREAKABLE_VD_OFF                "Off: clubs wear and break, as in the game."  /* Gameplay > Combat / Unbreakable / Off */
 #define OLW_COMBAT_UNBREAKABLE_V_ON                  "On"  /* Gameplay > Combat / Unbreakable */
-#define OLW_COMBAT_UNBREAKABLE_VD_ON                 "On: they never wear or break."  /* Gameplay > Combat / Unbreakable / On */
+#define OLW_COMBAT_UNBREAKABLE_VD_ON                 "On: clubs never wear or break."  /* Gameplay > Combat / Unbreakable / On */
 #define OLW_COMBAT_LOCK_ON_WALK_L                    "Lock-On Walk"  /* Gameplay > Combat / Lock-On Walk */
 #define OLW_COMBAT_LOCK_ON_WALK_D                    "Walk with your weapon raised, even while attacking."  /* Gameplay > Combat / Lock-On Walk */
 #define OLW_COMBAT_LOCK_ON_WALK_V_OFF                "Off"  /* Gameplay > Combat / Lock-On Walk */
@@ -883,7 +883,7 @@
 #define OLW_ITEMS_DISCARD_BROKEN_V_OFF               "Off"  /* Gameplay > Items / Discard Broken */
 #define OLW_ITEMS_DISCARD_BROKEN_VD_OFF              "Off: broken clubs stay, as in the game."  /* Gameplay > Items / Discard Broken / Off */
 #define OLW_ITEMS_DISCARD_BROKEN_V_ON                "On"  /* Gameplay > Items / Discard Broken */
-#define OLW_ITEMS_DISCARD_BROKEN_VD_ON               "On: using one asks to discard it."  /* Gameplay > Items / Discard Broken / On */
+#define OLW_ITEMS_DISCARD_BROKEN_VD_ON               "On: using a club asks to discard it."  /* Gameplay > Items / Discard Broken / On */
 #define OLW_ITEMS_SUPPLY_DROPS_L                     "Supply Drops"  /* Gameplay > Items / Supply Drops */
 #define OLW_ITEMS_SUPPLY_DROPS_D                     "Kills sometimes leave an item."  /* Gameplay > Items / Supply Drops */
 #define OLW_ITEMS_SUPPLY_DROPS_V_OFF                 "Off"  /* Gameplay > Items / Supply Drops */
@@ -1320,36 +1320,36 @@
 #define OLW_ET_MONSTERS_WHITESTOOL_V_0_0             "0.0 %"  /* Enemy Types > Monsters / Whitestool */
 #define OLW_ET_MONSTERS_WHITESTOOL_V_0_2             "0.2 %"  /* Enemy Types > Monsters / Whitestool */
 #define OLW_ET_MONSTERS_WHITESTOOL_V_100_0           "100.0 %"  /* Enemy Types > Monsters / Whitestool */
-#define OLW_ET_VICTIMS_VICTIM_01_L                   "Victim 01"  /* Enemy Types > Victims / Victim 01 */
-#define OLW_ET_VICTIMS_VICTIM_01_D                   "Bald, in dark clothes. How often he appears."  /* Enemy Types > Victims / Victim 01 */
-#define OLW_ET_VICTIMS_VICTIM_01_V_0_0               "0.0 %"  /* Enemy Types > Victims / Victim 01 */
-#define OLW_ET_VICTIMS_VICTIM_01_V_0_2               "0.2 %"  /* Enemy Types > Victims / Victim 01 */
-#define OLW_ET_VICTIMS_VICTIM_01_V_100_0             "100.0 %"  /* Enemy Types > Victims / Victim 01 */
-#define OLW_ET_VICTIMS_VICTIM_04_L                   "Victim 04"  /* Enemy Types > Victims / Victim 04 */
-#define OLW_ET_VICTIMS_VICTIM_04_D                   "Old man in overalls. How often he appears."  /* Enemy Types > Victims / Victim 04 */
-#define OLW_ET_VICTIMS_VICTIM_04_V_0_0               "0.0 %"  /* Enemy Types > Victims / Victim 04 */
-#define OLW_ET_VICTIMS_VICTIM_04_V_0_2               "0.2 %"  /* Enemy Types > Victims / Victim 04 */
-#define OLW_ET_VICTIMS_VICTIM_04_V_100_0             "100.0 %"  /* Enemy Types > Victims / Victim 04 */
-#define OLW_ET_VICTIMS_VICTIM_10_L                   "Victim 10"  /* Enemy Types > Victims / Victim 10 */
-#define OLW_ET_VICTIMS_VICTIM_10_D                   "A sword through him. How often he appears."  /* Enemy Types > Victims / Victim 10 */
-#define OLW_ET_VICTIMS_VICTIM_10_V_0_0               "0.0 %"  /* Enemy Types > Victims / Victim 10 */
-#define OLW_ET_VICTIMS_VICTIM_10_V_0_2               "0.2 %"  /* Enemy Types > Victims / Victim 10 */
-#define OLW_ET_VICTIMS_VICTIM_10_V_100_0             "100.0 %"  /* Enemy Types > Victims / Victim 10 */
-#define OLW_ET_VICTIMS_VICTIM_12_L                   "Victim 12"  /* Enemy Types > Victims / Victim 12 */
-#define OLW_ET_VICTIMS_VICTIM_12_D                   "Beanie, sports jacket. How often he appears."  /* Enemy Types > Victims / Victim 12 */
-#define OLW_ET_VICTIMS_VICTIM_12_V_0_0               "0.0 %"  /* Enemy Types > Victims / Victim 12 */
-#define OLW_ET_VICTIMS_VICTIM_12_V_0_2               "0.2 %"  /* Enemy Types > Victims / Victim 12 */
-#define OLW_ET_VICTIMS_VICTIM_12_V_100_0             "100.0 %"  /* Enemy Types > Victims / Victim 12 */
-#define OLW_ET_VICTIMS_VICTIM_13_L                   "Victim 13"  /* Enemy Types > Victims / Victim 13 */
-#define OLW_ET_VICTIMS_VICTIM_13_D                   "Woman in a hat. How often she appears."  /* Enemy Types > Victims / Victim 13 */
-#define OLW_ET_VICTIMS_VICTIM_13_V_0_0               "0.0 %"  /* Enemy Types > Victims / Victim 13 */
-#define OLW_ET_VICTIMS_VICTIM_13_V_0_2               "0.2 %"  /* Enemy Types > Victims / Victim 13 */
-#define OLW_ET_VICTIMS_VICTIM_13_V_100_0             "100.0 %"  /* Enemy Types > Victims / Victim 13 */
-#define OLW_ET_VICTIMS_VICTIM_14_L                   "Victim 14"  /* Enemy Types > Victims / Victim 14 */
-#define OLW_ET_VICTIMS_VICTIM_14_D                   "Red shirt, black vest. How often he appears."  /* Enemy Types > Victims / Victim 14 */
-#define OLW_ET_VICTIMS_VICTIM_14_V_0_0               "0.0 %"  /* Enemy Types > Victims / Victim 14 */
-#define OLW_ET_VICTIMS_VICTIM_14_V_0_2               "0.2 %"  /* Enemy Types > Victims / Victim 14 */
-#define OLW_ET_VICTIMS_VICTIM_14_V_100_0             "100.0 %"  /* Enemy Types > Victims / Victim 14 */
+#define OLW_ET_VICTIMS_JIMMY_L                       "Jimmy"  /* Enemy Types > Victims / Jimmy */
+#define OLW_ET_VICTIMS_JIMMY_D                       "Jimmy Stone, Victim 01. How often he appears."  /* Enemy Types > Victims / Jimmy */
+#define OLW_ET_VICTIMS_JIMMY_V_0_0                   "0.0 %"  /* Enemy Types > Victims / Jimmy */
+#define OLW_ET_VICTIMS_JIMMY_V_0_2                   "0.2 %"  /* Enemy Types > Victims / Jimmy */
+#define OLW_ET_VICTIMS_JIMMY_V_100_0                 "100.0 %"  /* Enemy Types > Victims / Jimmy */
+#define OLW_ET_VICTIMS_STEVE_L                       "Steve"  /* Enemy Types > Victims / Steve */
+#define OLW_ET_VICTIMS_STEVE_D                       "Steve Garland, Victim 04. How often he appears."  /* Enemy Types > Victims / Steve */
+#define OLW_ET_VICTIMS_STEVE_V_0_0                   "0.0 %"  /* Enemy Types > Victims / Steve */
+#define OLW_ET_VICTIMS_STEVE_V_0_2                   "0.2 %"  /* Enemy Types > Victims / Steve */
+#define OLW_ET_VICTIMS_STEVE_V_100_0                 "100.0 %"  /* Enemy Types > Victims / Steve */
+#define OLW_ET_VICTIMS_ERIC_L                        "Eric"  /* Enemy Types > Victims / Eric */
+#define OLW_ET_VICTIMS_ERIC_D                        "Eric Walsh, Victim 10. How often he appears."  /* Enemy Types > Victims / Eric */
+#define OLW_ET_VICTIMS_ERIC_V_0_0                    "0.0 %"  /* Enemy Types > Victims / Eric */
+#define OLW_ET_VICTIMS_ERIC_V_0_2                    "0.2 %"  /* Enemy Types > Victims / Eric */
+#define OLW_ET_VICTIMS_ERIC_V_100_0                  "100.0 %"  /* Enemy Types > Victims / Eric */
+#define OLW_ET_VICTIMS_PETER_L                       "Peter"  /* Enemy Types > Victims / Peter */
+#define OLW_ET_VICTIMS_PETER_D                       "Peter Walls, Victim 12. How often he appears."  /* Enemy Types > Victims / Peter */
+#define OLW_ET_VICTIMS_PETER_V_0_0                   "0.0 %"  /* Enemy Types > Victims / Peter */
+#define OLW_ET_VICTIMS_PETER_V_0_2                   "0.2 %"  /* Enemy Types > Victims / Peter */
+#define OLW_ET_VICTIMS_PETER_V_100_0                 "100.0 %"  /* Enemy Types > Victims / Peter */
+#define OLW_ET_VICTIMS_SHARON_L                      "Sharon"  /* Enemy Types > Victims / Sharon */
+#define OLW_ET_VICTIMS_SHARON_D                      "Sharon Blake, Victim 13. How often she appears."  /* Enemy Types > Victims / Sharon */
+#define OLW_ET_VICTIMS_SHARON_V_0_0                  "0.0 %"  /* Enemy Types > Victims / Sharon */
+#define OLW_ET_VICTIMS_SHARON_V_0_2                  "0.2 %"  /* Enemy Types > Victims / Sharon */
+#define OLW_ET_VICTIMS_SHARON_V_100_0                "100.0 %"  /* Enemy Types > Victims / Sharon */
+#define OLW_ET_VICTIMS_TOBY_L                        "Toby"  /* Enemy Types > Victims / Toby */
+#define OLW_ET_VICTIMS_TOBY_D                        "Toby Archbolt, Victim 14. How often he appears."  /* Enemy Types > Victims / Toby */
+#define OLW_ET_VICTIMS_TOBY_V_0_0                    "0.0 %"  /* Enemy Types > Victims / Toby */
+#define OLW_ET_VICTIMS_TOBY_V_0_2                    "0.2 %"  /* Enemy Types > Victims / Toby */
+#define OLW_ET_VICTIMS_TOBY_V_100_0                  "100.0 %"  /* Enemy Types > Victims / Toby */
 #define OLW_ET_GHOSTS_GHOSTS_APPEAR_L                "Ghosts Appear"  /* Enemy Types > Story Ghosts / Ghosts Appear */
 #define OLW_ET_GHOSTS_GHOSTS_APPEAR_D                "When Cynthia, Jasper and Richard can appear."  /* Enemy Types > Story Ghosts / Ghosts Appear */
 #define OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY          "Story"  /* Enemy Types > Story Ghosts / Ghosts Appear */
@@ -2618,8 +2618,8 @@
     X('D', OLW_PLAYER_REGENERATION_VD_X2, "OLW_PLAYER_REGENERATION_VD_X2") \
     X('L', OLW_PLAYER_GRAB_ESCAPE_L, "OLW_PLAYER_GRAB_ESCAPE_L") \
     X('D', OLW_PLAYER_GRAB_ESCAPE_D, "OLW_PLAYER_GRAB_ESCAPE_D") \
-    X('V', OLW_PLAYER_GRAB_ESCAPE_V_STOCK, "OLW_PLAYER_GRAB_ESCAPE_V_STOCK") \
-    X('D', OLW_PLAYER_GRAB_ESCAPE_VD_STOCK, "OLW_PLAYER_GRAB_ESCAPE_VD_STOCK") \
+    X('V', OLW_PLAYER_GRAB_ESCAPE_V_NORMAL, "OLW_PLAYER_GRAB_ESCAPE_V_NORMAL") \
+    X('D', OLW_PLAYER_GRAB_ESCAPE_VD_NORMAL, "OLW_PLAYER_GRAB_ESCAPE_VD_NORMAL") \
     X('V', OLW_PLAYER_GRAB_ESCAPE_V_QUICK, "OLW_PLAYER_GRAB_ESCAPE_V_QUICK") \
     X('D', OLW_PLAYER_GRAB_ESCAPE_VD_QUICK, "OLW_PLAYER_GRAB_ESCAPE_VD_QUICK") \
     X('V', OLW_PLAYER_GRAB_ESCAPE_V_INSTANT, "OLW_PLAYER_GRAB_ESCAPE_V_INSTANT") \
@@ -2666,8 +2666,8 @@
     X('D', OLW_COMBAT_LIFE_STEAL_VD_10, "OLW_COMBAT_LIFE_STEAL_VD_10") \
     X('L', OLW_COMBAT_AMMO_SAVER_L, "OLW_COMBAT_AMMO_SAVER_L") \
     X('D', OLW_COMBAT_AMMO_SAVER_D, "OLW_COMBAT_AMMO_SAVER_D") \
-    X('V', OLW_COMBAT_AMMO_SAVER_V_NORMAL, "OLW_COMBAT_AMMO_SAVER_V_NORMAL") \
-    X('D', OLW_COMBAT_AMMO_SAVER_VD_NORMAL, "OLW_COMBAT_AMMO_SAVER_VD_NORMAL") \
+    X('V', OLW_COMBAT_AMMO_SAVER_V_OFF, "OLW_COMBAT_AMMO_SAVER_V_OFF") \
+    X('D', OLW_COMBAT_AMMO_SAVER_VD_OFF, "OLW_COMBAT_AMMO_SAVER_VD_OFF") \
     X('V', OLW_COMBAT_AMMO_SAVER_V_SAVER, "OLW_COMBAT_AMMO_SAVER_V_SAVER") \
     X('D', OLW_COMBAT_AMMO_SAVER_VD_SAVER, "OLW_COMBAT_AMMO_SAVER_VD_SAVER") \
     X('V', OLW_COMBAT_AMMO_SAVER_V_ENDLESS, "OLW_COMBAT_AMMO_SAVER_V_ENDLESS") \
@@ -3144,36 +3144,36 @@
     X('V', OLW_ET_MONSTERS_WHITESTOOL_V_0_0, "OLW_ET_MONSTERS_WHITESTOOL_V_0_0") \
     X('V', OLW_ET_MONSTERS_WHITESTOOL_V_0_2, "OLW_ET_MONSTERS_WHITESTOOL_V_0_2") \
     X('V', OLW_ET_MONSTERS_WHITESTOOL_V_100_0, "OLW_ET_MONSTERS_WHITESTOOL_V_100_0") \
-    X('L', OLW_ET_VICTIMS_VICTIM_01_L, "OLW_ET_VICTIMS_VICTIM_01_L") \
-    X('D', OLW_ET_VICTIMS_VICTIM_01_D, "OLW_ET_VICTIMS_VICTIM_01_D") \
-    X('V', OLW_ET_VICTIMS_VICTIM_01_V_0_0, "OLW_ET_VICTIMS_VICTIM_01_V_0_0") \
-    X('V', OLW_ET_VICTIMS_VICTIM_01_V_0_2, "OLW_ET_VICTIMS_VICTIM_01_V_0_2") \
-    X('V', OLW_ET_VICTIMS_VICTIM_01_V_100_0, "OLW_ET_VICTIMS_VICTIM_01_V_100_0") \
-    X('L', OLW_ET_VICTIMS_VICTIM_04_L, "OLW_ET_VICTIMS_VICTIM_04_L") \
-    X('D', OLW_ET_VICTIMS_VICTIM_04_D, "OLW_ET_VICTIMS_VICTIM_04_D") \
-    X('V', OLW_ET_VICTIMS_VICTIM_04_V_0_0, "OLW_ET_VICTIMS_VICTIM_04_V_0_0") \
-    X('V', OLW_ET_VICTIMS_VICTIM_04_V_0_2, "OLW_ET_VICTIMS_VICTIM_04_V_0_2") \
-    X('V', OLW_ET_VICTIMS_VICTIM_04_V_100_0, "OLW_ET_VICTIMS_VICTIM_04_V_100_0") \
-    X('L', OLW_ET_VICTIMS_VICTIM_10_L, "OLW_ET_VICTIMS_VICTIM_10_L") \
-    X('D', OLW_ET_VICTIMS_VICTIM_10_D, "OLW_ET_VICTIMS_VICTIM_10_D") \
-    X('V', OLW_ET_VICTIMS_VICTIM_10_V_0_0, "OLW_ET_VICTIMS_VICTIM_10_V_0_0") \
-    X('V', OLW_ET_VICTIMS_VICTIM_10_V_0_2, "OLW_ET_VICTIMS_VICTIM_10_V_0_2") \
-    X('V', OLW_ET_VICTIMS_VICTIM_10_V_100_0, "OLW_ET_VICTIMS_VICTIM_10_V_100_0") \
-    X('L', OLW_ET_VICTIMS_VICTIM_12_L, "OLW_ET_VICTIMS_VICTIM_12_L") \
-    X('D', OLW_ET_VICTIMS_VICTIM_12_D, "OLW_ET_VICTIMS_VICTIM_12_D") \
-    X('V', OLW_ET_VICTIMS_VICTIM_12_V_0_0, "OLW_ET_VICTIMS_VICTIM_12_V_0_0") \
-    X('V', OLW_ET_VICTIMS_VICTIM_12_V_0_2, "OLW_ET_VICTIMS_VICTIM_12_V_0_2") \
-    X('V', OLW_ET_VICTIMS_VICTIM_12_V_100_0, "OLW_ET_VICTIMS_VICTIM_12_V_100_0") \
-    X('L', OLW_ET_VICTIMS_VICTIM_13_L, "OLW_ET_VICTIMS_VICTIM_13_L") \
-    X('D', OLW_ET_VICTIMS_VICTIM_13_D, "OLW_ET_VICTIMS_VICTIM_13_D") \
-    X('V', OLW_ET_VICTIMS_VICTIM_13_V_0_0, "OLW_ET_VICTIMS_VICTIM_13_V_0_0") \
-    X('V', OLW_ET_VICTIMS_VICTIM_13_V_0_2, "OLW_ET_VICTIMS_VICTIM_13_V_0_2") \
-    X('V', OLW_ET_VICTIMS_VICTIM_13_V_100_0, "OLW_ET_VICTIMS_VICTIM_13_V_100_0") \
-    X('L', OLW_ET_VICTIMS_VICTIM_14_L, "OLW_ET_VICTIMS_VICTIM_14_L") \
-    X('D', OLW_ET_VICTIMS_VICTIM_14_D, "OLW_ET_VICTIMS_VICTIM_14_D") \
-    X('V', OLW_ET_VICTIMS_VICTIM_14_V_0_0, "OLW_ET_VICTIMS_VICTIM_14_V_0_0") \
-    X('V', OLW_ET_VICTIMS_VICTIM_14_V_0_2, "OLW_ET_VICTIMS_VICTIM_14_V_0_2") \
-    X('V', OLW_ET_VICTIMS_VICTIM_14_V_100_0, "OLW_ET_VICTIMS_VICTIM_14_V_100_0") \
+    X('L', OLW_ET_VICTIMS_JIMMY_L, "OLW_ET_VICTIMS_JIMMY_L") \
+    X('D', OLW_ET_VICTIMS_JIMMY_D, "OLW_ET_VICTIMS_JIMMY_D") \
+    X('V', OLW_ET_VICTIMS_JIMMY_V_0_0, "OLW_ET_VICTIMS_JIMMY_V_0_0") \
+    X('V', OLW_ET_VICTIMS_JIMMY_V_0_2, "OLW_ET_VICTIMS_JIMMY_V_0_2") \
+    X('V', OLW_ET_VICTIMS_JIMMY_V_100_0, "OLW_ET_VICTIMS_JIMMY_V_100_0") \
+    X('L', OLW_ET_VICTIMS_STEVE_L, "OLW_ET_VICTIMS_STEVE_L") \
+    X('D', OLW_ET_VICTIMS_STEVE_D, "OLW_ET_VICTIMS_STEVE_D") \
+    X('V', OLW_ET_VICTIMS_STEVE_V_0_0, "OLW_ET_VICTIMS_STEVE_V_0_0") \
+    X('V', OLW_ET_VICTIMS_STEVE_V_0_2, "OLW_ET_VICTIMS_STEVE_V_0_2") \
+    X('V', OLW_ET_VICTIMS_STEVE_V_100_0, "OLW_ET_VICTIMS_STEVE_V_100_0") \
+    X('L', OLW_ET_VICTIMS_ERIC_L, "OLW_ET_VICTIMS_ERIC_L") \
+    X('D', OLW_ET_VICTIMS_ERIC_D, "OLW_ET_VICTIMS_ERIC_D") \
+    X('V', OLW_ET_VICTIMS_ERIC_V_0_0, "OLW_ET_VICTIMS_ERIC_V_0_0") \
+    X('V', OLW_ET_VICTIMS_ERIC_V_0_2, "OLW_ET_VICTIMS_ERIC_V_0_2") \
+    X('V', OLW_ET_VICTIMS_ERIC_V_100_0, "OLW_ET_VICTIMS_ERIC_V_100_0") \
+    X('L', OLW_ET_VICTIMS_PETER_L, "OLW_ET_VICTIMS_PETER_L") \
+    X('D', OLW_ET_VICTIMS_PETER_D, "OLW_ET_VICTIMS_PETER_D") \
+    X('V', OLW_ET_VICTIMS_PETER_V_0_0, "OLW_ET_VICTIMS_PETER_V_0_0") \
+    X('V', OLW_ET_VICTIMS_PETER_V_0_2, "OLW_ET_VICTIMS_PETER_V_0_2") \
+    X('V', OLW_ET_VICTIMS_PETER_V_100_0, "OLW_ET_VICTIMS_PETER_V_100_0") \
+    X('L', OLW_ET_VICTIMS_SHARON_L, "OLW_ET_VICTIMS_SHARON_L") \
+    X('D', OLW_ET_VICTIMS_SHARON_D, "OLW_ET_VICTIMS_SHARON_D") \
+    X('V', OLW_ET_VICTIMS_SHARON_V_0_0, "OLW_ET_VICTIMS_SHARON_V_0_0") \
+    X('V', OLW_ET_VICTIMS_SHARON_V_0_2, "OLW_ET_VICTIMS_SHARON_V_0_2") \
+    X('V', OLW_ET_VICTIMS_SHARON_V_100_0, "OLW_ET_VICTIMS_SHARON_V_100_0") \
+    X('L', OLW_ET_VICTIMS_TOBY_L, "OLW_ET_VICTIMS_TOBY_L") \
+    X('D', OLW_ET_VICTIMS_TOBY_D, "OLW_ET_VICTIMS_TOBY_D") \
+    X('V', OLW_ET_VICTIMS_TOBY_V_0_0, "OLW_ET_VICTIMS_TOBY_V_0_0") \
+    X('V', OLW_ET_VICTIMS_TOBY_V_0_2, "OLW_ET_VICTIMS_TOBY_V_0_2") \
+    X('V', OLW_ET_VICTIMS_TOBY_V_100_0, "OLW_ET_VICTIMS_TOBY_V_100_0") \
     X('L', OLW_ET_GHOSTS_GHOSTS_APPEAR_L, "OLW_ET_GHOSTS_GHOSTS_APPEAR_L") \
     X('D', OLW_ET_GHOSTS_GHOSTS_APPEAR_D, "OLW_ET_GHOSTS_GHOSTS_APPEAR_D") \
     X('V', OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY, "OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY") \
@@ -3973,12 +3973,12 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("et_monsters", "Tremer", 'v', "") \
     X("et_monsters", "Wheelchair", 'v', "") \
     X("et_monsters", "Whitestool", 'v', "") \
-    X("et_victims", "Victim 01", 'v', "") \
-    X("et_victims", "Victim 04", 'v', "") \
-    X("et_victims", "Victim 10", 'v', "") \
-    X("et_victims", "Victim 12", 'v', "") \
-    X("et_victims", "Victim 13", 'v', "") \
-    X("et_victims", "Victim 14", 'v', "") \
+    X("et_victims", "Jimmy", 'v', "") \
+    X("et_victims", "Steve", 'v', "") \
+    X("et_victims", "Eric", 'v', "") \
+    X("et_victims", "Peter", 'v', "") \
+    X("et_victims", "Sharon", 'v', "") \
+    X("et_victims", "Toby", 'v', "") \
     X("et_ghosts", "Ghosts Appear", 'v', "") \
     X("et_ghosts", "Cynthia", 'v', "") \
     X("et_ghosts", "Jasper", 'v', "") \
@@ -4273,7 +4273,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("player", "Regeneration", OLW_PLAYER_REGENERATION_D, OLW_PLAYER_REGENERATION_V_X1, OLW_PLAYER_REGENERATION_VD_X1) \
     X("player", "Regeneration", OLW_PLAYER_REGENERATION_D, OLW_PLAYER_REGENERATION_V_X1_25, OLW_PLAYER_REGENERATION_VD_X1_25) \
     X("player", "Regeneration", OLW_PLAYER_REGENERATION_D, OLW_PLAYER_REGENERATION_V_X2, OLW_PLAYER_REGENERATION_VD_X2) \
-    X("player", "Grab Escape", OLW_PLAYER_GRAB_ESCAPE_D, OLW_PLAYER_GRAB_ESCAPE_V_STOCK, OLW_PLAYER_GRAB_ESCAPE_VD_STOCK) \
+    X("player", "Grab Escape", OLW_PLAYER_GRAB_ESCAPE_D, OLW_PLAYER_GRAB_ESCAPE_V_NORMAL, OLW_PLAYER_GRAB_ESCAPE_VD_NORMAL) \
     X("player", "Grab Escape", OLW_PLAYER_GRAB_ESCAPE_D, OLW_PLAYER_GRAB_ESCAPE_V_QUICK, OLW_PLAYER_GRAB_ESCAPE_VD_QUICK) \
     X("player", "Grab Escape", OLW_PLAYER_GRAB_ESCAPE_D, OLW_PLAYER_GRAB_ESCAPE_V_INSTANT, OLW_PLAYER_GRAB_ESCAPE_VD_INSTANT) \
     X("player", "No Clip", OLW_PLAYER_NO_CLIP_D, OLW_PLAYER_NO_CLIP_V_OFF, OLW_PLAYER_NO_CLIP_VD_OFF) \
@@ -4291,7 +4291,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("combat", "Life Steal", OLW_COMBAT_LIFE_STEAL_D, OLW_COMBAT_LIFE_STEAL_V_OFF, OLW_COMBAT_LIFE_STEAL_VD_OFF) \
     X("combat", "Life Steal", OLW_COMBAT_LIFE_STEAL_D, OLW_COMBAT_LIFE_STEAL_V_5, OLW_COMBAT_LIFE_STEAL_VD_5) \
     X("combat", "Life Steal", OLW_COMBAT_LIFE_STEAL_D, OLW_COMBAT_LIFE_STEAL_V_10, OLW_COMBAT_LIFE_STEAL_VD_10) \
-    X("combat", "Ammo Saver", OLW_COMBAT_AMMO_SAVER_D, OLW_COMBAT_AMMO_SAVER_V_NORMAL, OLW_COMBAT_AMMO_SAVER_VD_NORMAL) \
+    X("combat", "Ammo Saver", OLW_COMBAT_AMMO_SAVER_D, OLW_COMBAT_AMMO_SAVER_V_OFF, OLW_COMBAT_AMMO_SAVER_VD_OFF) \
     X("combat", "Ammo Saver", OLW_COMBAT_AMMO_SAVER_D, OLW_COMBAT_AMMO_SAVER_V_SAVER, OLW_COMBAT_AMMO_SAVER_VD_SAVER) \
     X("combat", "Ammo Saver", OLW_COMBAT_AMMO_SAVER_D, OLW_COMBAT_AMMO_SAVER_V_ENDLESS, OLW_COMBAT_AMMO_SAVER_VD_ENDLESS) \
     X("combat", "Unbreakable", OLW_COMBAT_UNBREAKABLE_D, OLW_COMBAT_UNBREAKABLE_V_OFF, OLW_COMBAT_UNBREAKABLE_VD_OFF) \
@@ -4551,12 +4551,12 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X(43, "et_monsters", "Whitestool", "How often it appears. 0 % never.", "RandomizerEnemies", "Whitestool") \
 
 #define OL_PLAN_W_ET_VICTIMS(X) \
-    X(44, "et_victims", "Victim 01", "Bald, in dark clothes. How often he appears.", "RandomizerEnemies", "Victim01") \
-    X(45, "et_victims", "Victim 04", "Old man in overalls. How often he appears.", "RandomizerEnemies", "Victim04") \
-    X(46, "et_victims", "Victim 10", "A sword through him. How often he appears.", "RandomizerEnemies", "Victim10") \
-    X(47, "et_victims", "Victim 12", "Beanie, sports jacket. How often he appears.", "RandomizerEnemies", "Victim12") \
-    X(48, "et_victims", "Victim 13", "Woman in a hat. How often she appears.", "RandomizerEnemies", "Victim13") \
-    X(49, "et_victims", "Victim 14", "Red shirt, black vest. How often he appears.", "RandomizerEnemies", "Victim14") \
+    X(44, "et_victims", "Jimmy", "Jimmy Stone, Victim 01. How often he appears.", "RandomizerEnemies", "Victim01") \
+    X(45, "et_victims", "Steve", "Steve Garland, Victim 04. How often he appears.", "RandomizerEnemies", "Victim04") \
+    X(46, "et_victims", "Eric", "Eric Walsh, Victim 10. How often he appears.", "RandomizerEnemies", "Victim10") \
+    X(47, "et_victims", "Peter", "Peter Walls, Victim 12. How often he appears.", "RandomizerEnemies", "Victim12") \
+    X(48, "et_victims", "Sharon", "Sharon Blake, Victim 13. How often she appears.", "RandomizerEnemies", "Victim13") \
+    X(49, "et_victims", "Toby", "Toby Archbolt, Victim 14. How often he appears.", "RandomizerEnemies", "Victim14") \
 
 #define OL_PLAN_W_ET_GHOSTS(X) \
     X(50, "et_ghosts", "Cynthia", "How often it appears. 0 % never.", "RandomizerEnemies", "Cynthia") \

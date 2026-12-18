@@ -38,14 +38,14 @@ static const int kPcCount[PC_COUNT] = { 3, 3, 3, 4, 3 };  // v3.43 QC343: Quick 
 typedef char PcQcIs3[PC_QC == 3 && PC_VMAX == 4 ? 1 : -1];  // v3.43 QC343 (PcTexts checks that only this row has a 4th)
 static const char *const kPcIniKey[PC_COUNT] = { "AmmoSaver", "DarkPact", "GrabBreaker", "QuickCharge", "LifeSteal" };  // v3.43 QC343
 static const char *const kPcIni[PC_COUNT][PC_VMAX] = {  // the ini's texts
-    { "Normal", "Saver", "Endless" }, { "Off", "Pact", "Blood" }, { "Stock", "Quick", "Instant" },
+    { "Off", "Saver", "Endless" }, { "Off", "Pact", "Blood" }, { "Normal", "Quick", "Instant" },  // v3.79 E2: Ammo Saver Off (was Normal), Grab Escape Normal (was Stock)
     { "Off", "1.5x", "2x", "3x" },  // v3.43 QC343
     { "Off", "5", "10" } };
 // v3.53 OL1: the plan's words (Grab Breaker -> Grab Escape; Quick Charge / Life Steal: the row line for every value)
 static const char *const kPcName[PC_COUNT][PC_VMAX] = {  // the row's values (8 characters at most: no arrow shift)
-    { OLW_COMBAT_AMMO_SAVER_V_NORMAL, OLW_COMBAT_AMMO_SAVER_V_SAVER, OLW_COMBAT_AMMO_SAVER_V_ENDLESS },
+    { OLW_COMBAT_AMMO_SAVER_V_OFF, OLW_COMBAT_AMMO_SAVER_V_SAVER, OLW_COMBAT_AMMO_SAVER_V_ENDLESS },
     { OLW_COMBAT_DARK_PACT_V_OFF, OLW_COMBAT_DARK_PACT_V_PACT, OLW_COMBAT_DARK_PACT_V_BLOOD },
-    { OLW_PLAYER_GRAB_ESCAPE_V_STOCK, OLW_PLAYER_GRAB_ESCAPE_V_QUICK, OLW_PLAYER_GRAB_ESCAPE_V_INSTANT },
+    { OLW_PLAYER_GRAB_ESCAPE_V_NORMAL, OLW_PLAYER_GRAB_ESCAPE_V_QUICK, OLW_PLAYER_GRAB_ESCAPE_V_INSTANT },
     { OLW_COMBAT_QUICK_CHARGE_V_OFF, OLW_COMBAT_QUICK_CHARGE_V_X1_5, OLW_COMBAT_QUICK_CHARGE_V_X2, OLW_COMBAT_QUICK_CHARGE_V_X3 },  // v3.43 QC343  // v3.57 OLP1: x1.5 / x2 / x3 on screen (kPcIni keeps 1.5x / 2x / 3x)
     { OLW_COMBAT_LIFE_STEAL_V_OFF, OLW_COMBAT_LIFE_STEAL_V_5, OLW_COMBAT_LIFE_STEAL_V_10 } };
 static const char *const kPcLabel[PC_COUNT] = { OLW_COMBAT_AMMO_SAVER_L, OLW_COMBAT_DARK_PACT_L, OLW_PLAYER_GRAB_ESCAPE_L,
@@ -56,7 +56,7 @@ static const char *const kPcDescTxt[PC_COUNT] = {  // every value without its ow
 static const char *const kPcValDesc[PC_COUNT][PC_VMAX] = {  // v3.53 OL1: value 0 may have its own line too (Grab Escape's Stock)
     { NULL, OLW_COMBAT_AMMO_SAVER_VD_SAVER, OLW_COMBAT_AMMO_SAVER_VD_ENDLESS },
     { NULL, OLW_COMBAT_DARK_PACT_VD_PACT, OLW_COMBAT_DARK_PACT_VD_BLOOD },
-    { OLW_PLAYER_GRAB_ESCAPE_VD_STOCK, OLW_PLAYER_GRAB_ESCAPE_VD_QUICK, OLW_PLAYER_GRAB_ESCAPE_VD_INSTANT },
+    { OLW_PLAYER_GRAB_ESCAPE_VD_NORMAL, OLW_PLAYER_GRAB_ESCAPE_VD_QUICK, OLW_PLAYER_GRAB_ESCAPE_VD_INSTANT },
     { NULL, NULL, NULL, NULL },  // v3.43 QC343
     { NULL, NULL, NULL } };
 
@@ -172,6 +172,7 @@ static int PcParse(int k, const char *buf)  // unknown text = the first value
 {
     int v;
     if (k == PC_QC) return (v = PcQcAlias(buf)) > 0 ? v : 0;  // v3.43 QC343: Off / 1.5x / 2x / 3x (and x1.5 / 150 ...)
+    if (PcOldWord(k, buf) == 0) return 0;  // v3.79 E2: v3.78's Normal (Ammo Saver) / Stock (Grab Escape)
     for (v = kPcCount[k] - 1; v > 0 && _stricmp(buf, kPcIni[k][v]); --v) {}
     return v;
 }

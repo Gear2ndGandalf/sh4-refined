@@ -23,7 +23,7 @@ static const char *const kCnItemName[WT_N_ITEMS] = {
     "Pitching Wedge", "Sand Wedge", "Putter", "Pistol", "Richard's Revolver", "Stun Gun", "Bug Spray", "Torch" };
 static const char *const kCnEnemyName[WT_N_ENEMIES] = {
     "Hummer", "Sniffer Dog", "Tough Sniffer Dog", "Twin Victim", "Tough Twin Victim", "Gum Head", "Thief Gum Head", "Tremer",
-    "Wheelchair", "Whitestool", "Victim 01", "Victim 04", "Victim 10", "Victim 12", "Victim 13", "Victim 14", "Cynthia", "Jasper",
+    "Wheelchair", "Whitestool", "Jimmy", "Steve", "Eric", "Peter", "Sharon", "Toby", "Cynthia"  /* v3.79 R6: Victim 01 / 04 / 10 / 12 / 13 / 14 */, "Jasper",
     "Andrew", "Richard", "Walter" };
 static const char *const kCnBandName[4] = { "Common", "Uncommon", "Rare", "Weapons" };
 
@@ -116,6 +116,12 @@ static int CnStepVal(int cur, int dir, int ticks, int unit)
     else v = (((long)cur + unit - 1) / unit - ticks) * unit;
     return v < 0 ? 0 : v > DT_MAX ? DT_MAX : (int)v;
 }
+// v3.79 R1: the key -> step decision of the number rows. WtRepStep returns a SIGNED count of tenths (Left = negative), CnStepVal wants the
+// direction in `dir` and a MAGNITUDE in `ticks`; passing the signed count on made Left a no-op (buzzer). CnTicks is the magnitude; CnStepSigned
+// is what CnStep does for a number row (cur -> the next value), CnShareBp the signed basis points of one group-share step.
+static int CnTicks(int pts) { return pts < 0 ? -pts : pts; }
+static int CnStepSigned(int cur, int dir, int pts, int unit) { return CnStepVal(cur, dir, CnTicks(pts), unit); }
+static int CnShareBp(int dir, int pts) { return dir * CN_SHARE_BP * (CnTicks(pts) >= 50 ? 5 : 1); }
 // "11.45 %" / "6.00 % *" (two decimals; thousandths of a percent in)
 static void CnFmtPct(int v, int star, char *buf, size_t n)
 {
@@ -131,11 +137,10 @@ static void CnFmtPct(int v, int star, char *buf, size_t n)
 #define CN_PRESET_GAP_MS 250u
 static int CnPresetArmFrame(int arm, unsigned now, unsigned lastSeen) { return now - lastSeen >= CN_PRESET_GAP_MS ? -1 : arm; }
 static int CnPresetEnterAct(int arm, int preset, int msLeft) { return arm == preset && msLeft > 0; }
-static int CnItemNever(int item) { return item >= 0 && item < WT_N_ITEMS && (kWtItems[item].flags & WTF_NEVER_DROP) != 0; }
 
 // ---------------------------------------------------------------- the graph's input
 // The picked enemy's 34 item chances on Normal (DtNominal at mult 1, every item eligible): groups = the drop bands, GR_HAND on
-// hand-set cells, GR_DIM on never-drop items, rest = no item, title "<Enemy>: any item 12 %  1 in 8". style Tiles = the matrix
+// hand-set cells, rest = no item, title "<Enemy>: any item 12 %  1 in 8". style Tiles = the matrix
 // of the 21 enemies x 34 items with the picked enemy's row (and the picked item's column when sel >= 0) lit.
 // x, y, w, h = the rectangle in canvas units. title = a caller buffer that stays valid (static).
 static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, const unsigned *s, int tilt, float x, float y, float w,
@@ -153,7 +158,7 @@ static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, 
     for (i = 0; i < DT_CELLS; ++i) {
         g->e[i].v = p[i] * 100.0;
         g->e[i].group = kWtItems[i].drop;
-        g->e[i].flags = (t->cell[row][i] >= 0 ? GR_HAND : 0u) | ((kWtItems[i].flags & WTF_NEVER_DROP) ? GR_DIM : 0u);
+        g->e[i].flags = (t->cell[row][i] >= 0 ? GR_HAND : 0u);  // v3.79 R3: no GR_DIM for Pistol / Torch any more
         g->e[i].name = kCnItemName[i];
     }
     g->sel = -1;

@@ -439,7 +439,9 @@ static const char *const kGpDescTxt[GP_N] = { OLW_PLAYER_MOVE_SPEED_D, OLW_ITEMS
 static const float kMoveK[4] = { 1.0f, 1.25f, 1.5f, 2.0f };
 static const float kMedK[4] = { 1.0f, 2.0f, 3.0f, 4.0f };
 static const char *const kRegenRate[4] = { NULL, "15", "18.75", "30" };  // Playable Eileen [Defense] RegenRate
-static volatile LONG g_gp[GP_N];
+// v3.79 E1: the new-install defaults that are not the first value: Door Chase Monsters + Victims (3), Supply Drops Normal (2),
+// Enemies Return By World (2). An unknown or empty ini text reads as the value held here (GpReadIni's IvWord).
+static volatile LONG g_gp[GP_N] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 2 };
 static LONG g_snapGp[GP_N];
 static volatile float g_moveK = 1.0f, g_medK = 1.0f;  // read by the hooks
 static float g_r302Walk = 10.5f;                      // Room 302 walk (the two fmul operands read it): 10.5 x Movement Speed

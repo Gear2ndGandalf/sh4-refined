@@ -22,7 +22,7 @@ static const char *const kItemName[WT_N_ITEMS] = {
 // the Enemy Types row labels of the Options (ol_words.h OLW_ET_*_L), in kWtEnemies order
 static const char *const kEnemyName[WT_N_ENEMIES] = {
     "Hummer", "Sniffer Dog", "Tough Sniffer Dog", "Twin Victim", "Tough Twin Victim", "Gum Head", "Thief Gum Head", "Tremer",
-    "Wheelchair", "Whitestool", "Victim 01", "Victim 04", "Victim 10", "Victim 12", "Victim 13", "Victim 14", "Cynthia", "Jasper",
+    "Wheelchair", "Whitestool", "Jimmy", "Steve", "Eric", "Peter", "Sharon", "Toby", "Cynthia", "Jasper",
     "Andrew", "Richard", "Walter"
 };
 static const char *const kStyleName[GR_STYLES] = { "bars", "pie", "strip", "tiles", "odds" };
@@ -94,7 +94,6 @@ static void DropSet(GrIn *in, const char *title, const double *v, double rest, i
     in->selRow = in->selCol = -1;
     for (i = 0; i < WT_N_ITEMS; ++i) {
         in->e[i].v = v[i], in->e[i].group = kWtItems[i].drop, in->e[i].name = kItemName[i];
-        if (kWtItems[i].flags & WTF_NEVER_DROP) in->e[i].flags |= GR_DIM;   // Pistol, Torch: no pickup text yet
     }
 }
 static void Sheet(const char *sheet, const GrIn *base, float w, float h)
@@ -129,13 +128,13 @@ int main(int argc, char **argv)
     v[8] = 2.5;
     DropSet(&wal, "Walter: any item 14.25 %", v, 100.0 - (7.0 + 4.0 + 0.75 + 2.5), 8);
     wal.e[8].flags |= GR_HAND;
-    // Item Spawns: kWtLItems (basis points of the list) as percent
+    // Item Spawns: kWtDefItems (basis points of the list) as percent
     memset(&itm, 0, sizeof itm);
     itm.n = WT_N_ITEMS, itm.sel = 12, itm.title = "Item Spawns: what a pickup spot becomes", itm.scale = g_scale;
     itm.groupName[0] = "Supplies", itm.groupName[1] = "Melee", itm.groupName[2] = "Long", itm.groupName[3] = "Short", itm.groupName[4] = "Other";
     itm.selRow = itm.selCol = -1;
     for (i = 0; i < WT_N_ITEMS; ++i) {
-        itm.e[i].v = (double)kWtLItems[i] / 100.0, itm.e[i].group = kWtItems[i].group, itm.e[i].name = kItemName[i];
+        itm.e[i].v = (double)kWtDefItems[i] / 100.0, itm.e[i].group = kWtItems[i].group, itm.e[i].name = kItemName[i];
         if (kWtItems[i].flags & WTF_NEVER_PLACE) itm.e[i].flags |= GR_DIM;   // cannot appear in a pickup spot
     }
     // Enemy Spawns: kWtDefEnemies

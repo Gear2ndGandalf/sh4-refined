@@ -149,7 +149,6 @@ static void TestSteps(void)
         CnFmtPct(100000, 0, b, sizeof b); CHECK(!strcmp(b, "100.00 %"));
         CnFmtPct(12, 0, b, sizeof b); CHECK(!strcmp(b, "0.01 %"));
     }
-    CHECK(CnItemNever(29) && CnItemNever(33) && !CnItemNever(0) && !CnItemNever(-1) && !CnItemNever(34));
 }
 static void TestGraph(void)
 {
@@ -169,7 +168,7 @@ static void TestGraph(void)
     for (i = 0; i < 34; ++i) {
         CHECK(fabs(g.e[i].v - p[i] * 100.0) < 1e-9 && g.e[i].group == kWtItems[i].drop && g.e[i].name == kCnItemName[i]);
         CHECK(!(g.e[i].flags & GR_HAND));
-        CHECK(((g.e[i].flags & GR_DIM) != 0) == ((kWtItems[i].flags & WTF_NEVER_DROP) != 0));
+        CHECK(!(g.e[i].flags & GR_DIM));  // v3.79 R3: Pistol and Torch are lit like the rest
     }
     CHECK(g.groupName[0] && !strcmp(g.groupName[3], "Weapons"));
     // a hand-set cell: marked, and the total moves only by that item
@@ -283,11 +282,81 @@ static void TestPresetArm(void)
     PmEnter(&m, t);
     CHECK(m.arm == 2 && m.loads == 3);                       // the 6 s over: arms again
 }
+// v3.79 R1: the glue of CnRowInput / CnStep as the page runs it: key -> WtRepStep (signed) -> WtPressTenths -> the value. -DOLD models v3.78
+// (the signed count handed to CnStepVal as the ticks), which must fail these checks.
+static int KeyStep(int cur, int dir, int pts, int unit)
+{
+#ifdef OLD
+    return CnStepVal(cur, dir, pts, unit);
+#else
+    return CnStepSigned(cur, dir, pts, unit);
+#endif
+}
+// one frame of the page: held / press as WtHeldDir / WtPressDir give them; byMouse 0, held keys known (WtHeldOk 1)
+static int PageFrame(WtRep *r, int cur, int held, int press, unsigned now, int unit)
+{
+    int pts = WtRepStep(r, held, press, now), dir;
+    if (!pts) return cur;
+    if (!held) pts *= WtPressTenths(1, 0);
+    dir = held ? held : press;
+    return KeyStep(cur, dir, pts, unit);
+}
+static void TestKeys(void)
+{
+    WtRep r;
+    unsigned t;
+    int v, i;
+    WtRepReset(&r);
+    CHECK(WtRepStep(&r, -1, -1, 1000u) < 0);                                   // the signed contract: Left is negative
+    WtRepReset(&r);
+    CHECK(PageFrame(&r, 11500, 0, -1, 1000u, CN_NUM_STEP) == 11450);           // a lone Left press lowers one step (0.05 %)
+    WtRepReset(&r);
+    CHECK(PageFrame(&r, 11500, 0, 1, 1000u, CN_NUM_STEP) == 11550);            // Right raises
+    WtRepReset(&r);
+    CHECK(PageFrame(&r, 0, 0, -1, 1000u, CN_NUM_STEP) == 0);                   // zero floor
+    WtRepReset(&r);
+    CHECK(PageFrame(&r, 100000, 0, 1, 1000u, CN_NUM_STEP) == 100000);          // the DT_MAX end
+    WtRepReset(&r);
+    CHECK(PageFrame(&r, 100000, 0, -1, 1000u, CN_NUM_STEP) == 99950);
+    WtRepReset(&r);
+    CHECK(PageFrame(&r, 12, 0, -1, 1000u, CN_CELL_STEP) == 10);                // Fine Tune cell, 0.01 %
+    WtRepReset(&r);
+    CHECK(PageFrame(&r, 5, 0, -1, 1000u, CN_CELL_STEP) == 0);
+    // a hold: Left and Right move the same distance, mirrored
+    {
+        int up = 20000, dn = 20000;
+        WtRep ru, rd;
+        WtRepReset(&ru), WtRepReset(&rd);
+        for (t = 1000u, i = 0; i < 200; ++i, t += 16u) {
+            up = PageFrame(&ru, up, 1, i == 0 ? 1 : 0, t, CN_NUM_STEP);
+            dn = PageFrame(&rd, dn, -1, i == 0 ? -1 : 0, t, CN_NUM_STEP);
+        }
+        CHECK(up > 20000 && dn < 20000 && up - 20000 == 20000 - dn);
+    }
+    // a short hold (3 frames, 48 ms): the first frame steps once; Left lowers
+    WtRepReset(&r);
+    v = 11500;
+    for (t = 1000u, i = 0; i < 3; ++i, t += 16u) v = PageFrame(&r, v, -1, i == 0 ? -1 : 0, t, CN_NUM_STEP);
+    CHECK(v == 11450);
+    // a long hold reaches zero and stays there; the up hold reaches the cap
+    WtRepReset(&r);
+    v = 2000;
+    for (t = 1000u, i = 0; i < 2000; ++i, t += 16u) v = PageFrame(&r, v, -1, i == 0 ? -1 : 0, t, CN_NUM_STEP);
+    CHECK(v == 0);
+    WtRepReset(&r);
+    v = 98000;
+    for (t = 1000u, i = 0; i < 2000; ++i, t += 16u) v = PageFrame(&r, v, 1, i == 0 ? 1 : 0, t, CN_NUM_STEP);
+    CHECK(v == 100000);
+    // the group share rows: the 0.5 % step has the sign of the key, the hold's fast phase (>= 50 tenths) 2.5 % either way
+    CHECK(CnShareBp(1, 1) == 50 && CnShareBp(-1, -1) == -50 && CnShareBp(1, 60) == 250 && CnShareBp(-1, -60) == -250);
+    CHECK(CnTicks(-7) == 7 && CnTicks(7) == 7 && CnTicks(0) == 0);
+}
 int main(void)
 {
     TestNames();
     TestGroup();
     TestSteps();
+    TestKeys();
     TestSpawnGraph();
     TestGraph();
     TestPresetArm();

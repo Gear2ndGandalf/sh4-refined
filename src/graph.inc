@@ -18,14 +18,16 @@ static GrOut g_grOut;
 static GrVtx g_grV[GR_MAX_VTX];     // the pixel vertices (kept between frames)
 static int g_grNv;                  // vertices in g_grV
 static int g_grOn;                  // GraphSet called, GraphOff not since
+static int g_grLp = -1;             // v3.79 R2: the logical page the graph was set for (drawn only while that page is shown)
 static int g_grDirty;               // the GrIn changed: rebuild
 static int g_grDead;                // a fault: off for the session
 static float g_grKey[3];            // the mapping the list was built for: back buffer w, h and the 2D squeeze
 static int g_grFrames;              // frames drawn (the log line)
 
-static void GraphSet(const GrIn *in)
+static void GraphSet(const GrIn *in, int lp)
 {
     if (!in || g_grDead) return;
+    g_grLp = lp;  // v3.79 R2
     if (!g_grOn || memcmp(&g_grIn, in, sizeof g_grIn) != 0) {
         memcpy(&g_grIn, in, sizeof g_grIn);
         g_grDirty = 1;
@@ -35,6 +37,7 @@ static void GraphSet(const GrIn *in)
 static void GraphOff(void)
 {
     g_grOn = 0;
+    g_grLp = -1;  // v3.79 R2
 }
 
 // the canvas -> pixel map of FxPanel: x = w/2 + (cx - 256) * w / (512 S), y = cy * h / 448
@@ -54,8 +57,9 @@ static void GraphDraw(void)
     static int s_logged;
     GrMap map;
     FxSaved sv;
-    int faulted = 0, b;
-    if (!g_grOn || g_grDead || !dev || !GraphMap(&map, W, H, S)) return;
+    int faulted = 0, b, a256;
+    static GrVtx s_fv[GR_BATCH_VTX];  // v3.79 R2: one batch with the fade applied
+    if (!GrShown(g_grOn, g_grLp, g_lpage) || g_grDead || !dev || !GraphMap(&map, W, H, S)) return;  // v3.79 R2: the page it was built for
     if (*(volatile int *)0x12E3E2C == 1) return;  // the pause picture is copied now: not drawn into it (as PerfDrawC)
     if (g_grDirty || g_grKey[0] != W || g_grKey[1] != H || g_grKey[2] != S) {
         int lost = 0;
@@ -73,6 +77,8 @@ static void GraphDraw(void)
                  g_grIn.style, g_grOut.nTri, g_grOut.nLab, g_grNv, g_grIn.x, g_grIn.y, g_grIn.w, g_grIn.h, map.ox + g_grIn.x * map.sx,
                  map.oy + g_grIn.y * map.sy, g_grIn.w * map.sx, g_grIn.h * map.sy, W, H);
     }
+    a256 = GrFadeA256(*(volatile int *)0x137F98C);  // v3.79 R2: the page fades in and out with the game's global fade ([0x137F98C], 0 .. 0x80)
+    if (a256 <= 0) return;
     if (g_grNv < 3 || !FxOnBackBuffer(dev) || !FxSave(dev, &sv, 0)) return;
     __try {
         FxBase(dev);
@@ -88,7 +94,9 @@ static void GraphDraw(void)
         ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
         for (b = 0; b < g_grNv; b += GR_BATCH_VTX) {
             const int n = g_grNv - b < GR_BATCH_VTX ? g_grNv - b : GR_BATCH_VTX;
-            ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(n / 3), &g_grV[b], sizeof(SpVtx));
+            const GrVtx *src = &g_grV[b];
+            if (a256 < 256) GrScaleAlpha(s_fv, src, n, a256), src = s_fv;  // v3.79 R2
+            ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(n / 3), src, sizeof(SpVtx));
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         faulted = 1;
@@ -112,6 +120,6 @@ static void __cdecl GraphDrawC(void)
         GraphDraw();
     } __except (EXCEPTION_EXECUTE_HANDLER) {  // the setup above the guarded draw (the build, the device query)
         if (!g_grDead) LogAnomaly("graph", "the graph set-up faulted: no graph for the rest of the session");
-        g_grDead = 1, g_grOn = 0;
+        g_grDead = 1, g_grOn = 0, g_grLp = -1;
     }
 }

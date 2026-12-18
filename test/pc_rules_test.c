@@ -191,6 +191,12 @@ int main(void)
         ok = PcQcAlias("On") < 0 && PcQcAlias("") < 0 && PcQcAlias(NULL) < 0 && PcQcAlias("4x") < 0 && PcQcAlias("1.5 x") < 0;
         Check(ok, "quick charge ini: unknown texts (Tireless's On, empty, 4x) are not values (read as Off)");
     }
+    // ---- v3.79 E2: the renamed first values (the old ini words still read)
+    Check(PcOldWord(PC_AMMO, "Normal") == 0 && PcOldWord(PC_AMMO, "normal") == 0 && PcOldWord(PC_GRAB, "Stock") == 0 &&
+          PcOldWord(PC_GRAB, "STOCK") == 0, "renames: Ammo Saver Normal and Grab Escape Stock are retired words for value 0");
+    Check(PcOldWord(PC_AMMO, "Off") < 0 && PcOldWord(PC_AMMO, "Saver") < 0 && PcOldWord(PC_GRAB, "Normal") < 0 &&
+          PcOldWord(PC_GRAB, "Quick") < 0 && PcOldWord(PC_PACT, "Normal") < 0 && PcOldWord(PC_GRAB, "Normal ") < 0 &&
+          PcOldWord(PC_AMMO, NULL) < 0, "renames: the new words and other rows are not retired words");
     // ---- Life Steal
     {
         Check(PcStealHeal(0, 50.0f, 100.0f, 50.0f, 100.0f) == 0.0f, "steal Off: no heal");

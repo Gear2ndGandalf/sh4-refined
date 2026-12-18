@@ -62,6 +62,16 @@ static int PcQcAlias(const char *s)
     return -1;
 }
 
+// v3.79 E2: the first values were renamed: Ammo Saver Normal -> Off, Grab Escape Stock -> Normal (the ini writes the new word).
+// The old word still reads as value 0 (an ini of v3.78 or older); -1 = not a retired word.
+static int PcOldWord(int k, const char *s)
+{
+    if (!s) return -1;
+    if (k == PC_AMMO && !_stricmp(s, "Normal")) return 0;
+    if (k == PC_GRAB && !_stricmp(s, "Stock")) return 0;
+    return -1;
+}
+
 // Life Steal: 0 Off, 1 5 %, 2 10 % of the damage dealt to a monster, counted only up to the HP it had (a corpse or a
 // one-hit kill heals no more than the monster's life), at most 10 % of her max health a hit, never past her max
 static float PcStealPct(int v) { return v == 1 ? 0.05f : v == 2 ? 0.10f : 0.0f; }

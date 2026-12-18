@@ -123,7 +123,7 @@ static int DtReadLocked(int start)
         nCells += DtCellCount(&nt, r);
     }
     if (info.badCells && !g_dtSaidCell++)
-        Log("drop table: [DropFine] %d cell(s) are not a number of 0 to 100 or name an item that never drops (their item follows the three numbers), the first: %s", info.badCells, info.firstBadCell);
+        Log("drop table: [DropFine] %d cell(s) are not a number of 0 to 100 (their item follows the three numbers), the first: %s", info.badCells, info.firstBadCell);
     if ((info.unknownT || info.unknownF) && !g_dtSaidUnknown++)
         Log("drop table: %d key(s) of no enemy / no enemy.item in [DropTable] / [DropFine]: ignored and left in the file (the first: %s)",
             info.unknownT + info.unknownF, info.firstUnknown);
@@ -250,7 +250,7 @@ static int DtEditNum(int row, int g, int value)  // thousandths of a percent; re
     GpUnlock();
     return r;
 }
-static int DtEditCell(int row, int item, int value)  // returns the value stored (-1 = bad / never drops)
+static int DtEditCell(int row, int item, int value)  // returns the value stored (-1 = bad)
 {
     unsigned s[WT_N_MAX];
     int flags, r;

@@ -344,7 +344,7 @@ static int PsParse(const char *text, size_t len, PsFile *out, PsSkipFn onSkip, v
         if (!PsICmp(sect, "DropFine")) {  // v3.78 DT378: the sparse section
             int r2, i2, v2;
             if (!DtCellKey(key, &r2, &i2)) PsSkip(out, onSkip, ctx, PK_SKIP_KEY, sect, key);
-            else if (!DtParseCell(val, &v2) || (kWtItems[i2].flags & WTF_NEVER_DROP)) PsSkip(out, onSkip, ctx, PK_SKIP_VALUE, sect, key);
+            else if (!DtParseCell(val, &v2)) PsSkip(out, onSkip, ctx, PK_SKIP_VALUE, sect, key);
             else if (!PsFineAdd(out, key, val)) PsSkip(out, onSkip, ctx, PK_SKIP_DUP, sect, key);
             continue;
         }
@@ -413,7 +413,7 @@ static int PsFineFilter(const char *sect, unsigned len, char *out, size_t cap)
         kl = (size_t)(eq - p);
         if (kl >= sizeof k) continue;
         memcpy(k, p, kl), k[kl] = 0;
-        if (!DtCellKey(k, &row, &item) || !DtParseCell(eq + 1, &v) || (kWtItems[item].flags & WTF_NEVER_DROP)) continue;
+        if (!DtCellKey(k, &row, &item) || !DtParseCell(eq + 1, &v)) continue;
         DtFormatCell(v, num, sizeof num);
         ll = sprintf_s(line, sizeof line, "%s.%s=%s", DtRowKey(row), DtItemKey(item), num);
         if (pos + (size_t)ll + 2 > cap) break;

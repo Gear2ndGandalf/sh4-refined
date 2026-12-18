@@ -244,7 +244,7 @@ static void SpReadIni(void)
 {
     char b[32];
     ShineMigrate();  // v3.3.5: an old Sparkle* key typed in while the game runs is taken over too
-    g_sparkleOn = IniFlag("Items", "Shine", 1);
+    g_sparkleOn = IniFlag("Items", "Shine", 0);  // v3.79 E1: Off for a new install (was 1)
     g_spMemos = IniFlag("Items", "ShineMemos", 1);
     g_spRange = IniNum("Items", "ShineRange", 3000, 500, 20000);
     if (g_spRange < 500) g_spRange = 500;

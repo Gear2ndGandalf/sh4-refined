@@ -1298,6 +1298,23 @@ static void TestWeights365(void)
         ok &= DropRecOurs(g_rec);                     // blinking off: still ours (v3.64)
         WMakeRec(0x15, DROP_MAGIC, 1);
         ok &= DropRecOurs(g_rec) && !DropWeaponStale(g_rec, obtained);  // a weapon not owned stays
+        obtained[0x15] = 1;                                              // v3.79 R5: an owned golf club (Driver) is not stale; the Bat (0x14, owned above) still is
+        ok &= DropRecOurs(g_rec) && !DropWeaponStale(g_rec, obtained);
+        WMakeRec(0x14, DROP_MAGIC, 1);
+        ok &= DropWeaponStale(g_rec, obtained);
+        {   // the menu / draw mask: an owned club stays eligible, an owned Bat and the Wine Bottle are out
+            const int ic = WtItemIndex(0x15), ib = WtItemIndex(0x14), iw = WtItemIndex(0x2D);
+            WtMask owned = 0, E;
+            unsigned char why[WT_N_MAX];
+            int k, nb = 0;
+            for (k = 0; k < WT_N_SUPPLY; ++k) nb += (kWtSupply[k].flags & WTF_BREAKABLE) != 0;
+            ok &= nb == 12 && ic >= 0 && ib >= 0 && iw >= 0 && (kWtSupply[ic].flags & WTF_BREAKABLE) && !(kWtSupply[iw].flags & WTF_BREAKABLE) &&
+                  !(kWtSupply[ib].flags & WTF_BREAKABLE);
+            owned = WT_BIT(ib) | WT_BIT(iw);
+            E = DropMaskOfL(1, 0, owned, WT_ALL(WT_N_SUPPLY), 0, 0, 1, why, 1, 0x7FFFFFFFFFull);
+            ok &= !(E >> ib & 1u) && why[ib] == WTW_OWNED && !(E >> iw & 1u);
+            ok &= (E >> ic & 1u) && !why[ic];
+        }
         WMakeRec(0x09, DROP_MAGIC, 1);
         ok &= DropRecOurs(g_rec) && !DropWeaponStale(g_rec, obtained);  // a supply drop: never cleared by ownership
         WMakeRec(0x14, 0x5044u, 1);

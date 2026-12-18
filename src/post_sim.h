@@ -89,9 +89,9 @@ typedef struct { float th, gain, k, up; } PpBloomLook;
 // so a constant stays inside ps.1.1's -1..1 up to k = 2; gain / 4 <= 1 as before (the bright pass's c2).
 static const PpBloomLook kPpBloom[PPB_N] = {
     { 1.0f, 0.0f, 0.0f, 0.0f },
-    { 0.46f, 3.2f, 0.95f, 0.86f },   // Low: lamps, windows and flames glow softly (about v3.51's High and a half)
-    { 0.38f, 3.6f, 1.00f, 0.89f },   // Medium: a clear glow (about v3.51's Very High; v3.51's High is migrated here)
-    { 0.32f, 4.0f, 1.20f, 0.92f },   // High: strong and wide (v3.51's Very High is migrated here: 1.6x its glow)
+    { 0.42f, 3.6f, 1.10f, 0.88f },   // Low: lamps, windows and flames glow softly (about v3.51's High and a half)  // v3.79 E5: was 0.46, 3.2, 0.95, 0.86 (the user: Low and Medium almost nonexistent): about half of Ultra's glow
+    { 0.37f, 3.8f, 1.20f, 0.90f },   // Medium: a clear glow (about v3.51's Very High; v3.51's High is migrated here)  // v3.79 E5: was 0.38, 3.6, 1.00, 0.89: about 0.6 of Ultra
+    { 0.31f, 4.0f, 1.40f, 0.92f },   // High: strong and wide (v3.51's Very High is migrated here: 1.6x its glow)  // v3.79 E5: was 0.32, 4.0, 1.20, 0.92: about 0.8 of Ultra
     { 0.26f, 4.0f, 1.60f, 0.94f },   // Ultra: a dreamy haze around every light (the dark quarter of the picture never glows)
 };
 // v3.52 FX352: the one-time migration of a v3.43 .. v3.51 Bloom value. Without the hidden [ScreenEffects] BloomV marker

@@ -12,7 +12,7 @@
 // it shows changed, GraphOff off those pages (graph.inc). Their row step is 22 (SlotRowStep's 12-row pitch) and their description
 // sits lower (descfit.inc DescShift).
 #include "graph_sim.h"
-static void GraphSet(const GrIn *in);  // v3.78 GR378: graph.inc (included after screenfx.inc: its device helpers)
+static void GraphSet(const GrIn *in, int lp);  // v3.78 GR378: graph.inc (included after screenfx.inc: its device helpers)
 static void GraphOff(void);
 #include "chances_sim.h"
 
@@ -98,9 +98,7 @@ static const BYTE *CnText(int id)  // MsgText: MSG_V73 + CN_VAL0 .. CN_END - 1 (
                 _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnItemName[g_cnItem]);
             } else if (r == CNR_CHANCE) {
                 DtMenuTable(&t);
-                if (CnItemNever(g_cnItem)) {
-                    CnFmtPct(0, 0, b, sizeof b);
-                } else if (t.cell[g_cnEnemy][g_cnItem] >= 0) {
+                if (t.cell[g_cnEnemy][g_cnItem] >= 0) {
                     CnFmtPct(t.cell[g_cnEnemy][g_cnItem], 1, b, sizeof b);
                 } else {
                     double p[DT_CELLS];
@@ -143,7 +141,6 @@ static int CnRowGreyWhy(int arg)  // 0 = live; WTW_* (a weight reason) or -1 = "
     if (arg == CNR_ISSHARE) return WtGreyWhy(WT_ITEMS, g_cnIs);  // v3.78 CH378b: the weight row's own reasons
     if (arg == CNR_ESSHARE) return WtGreyWhy(WT_ENEMIES, g_cnEs);
     if (arg >= CNR_COMMON && arg <= CNR_RARE && g_cnEnemy == CN_WHITESTOOL) return -1;
-    if (arg == CNR_CHANCE && CnItemNever(g_cnItem)) return WTW_NEVER_DROPS;
     return 0;
 }
 static int CnRowGrey(int arg) { return CnRowGreyWhy(arg) != 0; }
@@ -275,7 +272,7 @@ static int CnStep(int arg, int dir, int pts)
         const int n = WtListN(list);
         int r;
         GpLock();
-        r = CnGroupStep(g_wtS[list], n, E, CnGroupMask(arg), dir * CN_SHARE_BP * (pts >= 50 ? 5 : 1));
+        r = CnGroupStep(g_wtS[list], n, E, CnGroupMask(arg), CnShareBp(dir, pts));
         if (r == WTE_MOVED) {
             InterlockedIncrement(&g_wtSerial[list]);
             g_wtDirty[list] = 1;
@@ -321,7 +318,7 @@ static int CnStep(int arg, int dir, int pts)
     case CNR_RARE:
         DtMenuTable(&t);
         cur = (int)t.num[row][arg - CNR_COMMON];
-        nv = CnStepVal(cur, dir, pts, CN_NUM_STEP);
+        nv = CnStepSigned(cur, dir, pts, CN_NUM_STEP);  // v3.79 R1: pts is signed (Left < 0)
         if (nv == cur) return 0;
         got = DtEditNum(row, arg - CNR_COMMON, nv);  // the stored value comes back: the edit stops where the total would pass 100 %
         return got >= 0 && got != cur;
@@ -335,7 +332,7 @@ static int CnStep(int arg, int dir, int pts)
             DtNominal(&t, 1.0f, row, s, (fl & WTP_TILT) != 0, p);
             cur = (int)(p[g_cnItem] * 100000.0 + 0.5) / CN_CELL_STEP * CN_CELL_STEP;
         }
-        nv = CnStepVal(cur, dir, pts, CN_CELL_STEP);
+        nv = CnStepSigned(cur, dir, pts, CN_CELL_STEP);  // v3.79 R1
         if (nv == cur && t.cell[row][g_cnItem] >= 0) return 0;
         got = DtEditCell(row, g_cnItem, nv);
         return got >= 0 && got != t.cell[row][g_cnItem];
@@ -347,7 +344,7 @@ static void CnLeave(void)  // the cursor left the row / Options opened again: fo
 {
     g_cnh.arg = -1, g_cnh.stopDir = 0;
     WtRepReset(&g_cnh.rep);
-    if (g_cnGraphOn) GraphOff();
+    GraphOff();  // v3.79 R2: always (Options closing or opening: no graph, whatever g_cnGraphOn says)
     g_cnGraphOn = 0;
     memset(&g_cnSig, 0, sizeof g_cnSig);
     g_cnSig.lp = -1;
@@ -426,7 +423,7 @@ static int CnRowInput(int arg)  // the page input calls the cursor row's input e
             g_cnh.soundMs = now;
         }
         if (LogQuota(&g_cnQ, 60)) LogV("chances: row %d (%s%s%s): %+d step(s)%s", arg, g_cnEnemy < WT_N_ENEMIES ? kCnEnemyName[g_cnEnemy] : "?",
-                                       arg == CNR_CHANCE ? " / " : "", arg == CNR_CHANCE ? kCnItemName[g_cnItem] : "", dir * pts, held ? " (held)" : "");
+                                       arg == CNR_CHANCE ? " / " : "", arg == CNR_CHANCE ? kCnItemName[g_cnItem] : "", dir * CnTicks(pts), held ? " (held)" : "");
     } else {
         CnBuzz();  // the end of the range (or the 100 % clamp): once, then the repeat waits until the key is let go
         g_cnh.stopDir = held;
@@ -458,7 +455,7 @@ static void CnFrame(int lp)
         c = WtCacheGet(list);
         _snprintf_s(stitle[list == WT_ENEMIES], sizeof stitle[0], _TRUNCATE, "%s", list == WT_ENEMIES ? "Enemy Spawns" : "Item Spawns");
         CnFillSpawnGraph(&sg, list, c->t, c->E, pick, st, CN_GRAPH_X, y, CN_GRAPH_W, CN_GRAPH_BOTTOM - y, stitle[list == WT_ENEMIES]);
-        GraphSet(&sg);
+        GraphSet(&sg, lp);
         g_cnGraphOn = 1;
         g_cnSig.lp = -1;
         return;
@@ -479,7 +476,7 @@ static void CnFrame(int lp)
     fl = WtSupplyShares(s);
     CnFillGraph(&gi, &t, g_cnEnemy, now.item, (unsigned)g_cnStyle < GR_STYLES ? (int)g_cnStyle : GR_BARS, s, (fl & WTP_TILT) != 0, CN_GRAPH_X, y,
                 CN_GRAPH_W, CN_GRAPH_BOTTOM - y, title, sizeof title);
-    GraphSet(&gi);
+    GraphSet(&gi, lp);
     g_cnGraphOn = 1;
     g_cnSig = now;
 }

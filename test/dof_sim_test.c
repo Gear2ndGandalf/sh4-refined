@@ -220,8 +220,8 @@ static void TestPlan(void)
         DofMakePlan(1000.0f, p22, p32, DOFS_LOW, &pl);
         CHECK(pl.side[DOF_FAR].n == 4 && pl.side[DOF_NEAR].n == 4 && pl.maxLevel == 1 && pl.levels == 2u, "Low: half size only");
         DofMakePlan(1000.0f, p22, p32, DOFS_HIGH, &pl);
-        CHECK(pl.n == 18 && pl.maxLevel == 3 && pl.levels == 14u && pl.side[DOF_FAR].maxQ == 11 && pl.side[DOF_NEAR].maxQ == 7,
-              "v3.59 DF359 High: 11 + 7 slices, the eighth blended in at 75 %%");
+        CHECK(pl.n == 16 && pl.maxLevel == 3 && pl.levels == 14u && pl.side[DOF_FAR].maxQ == 10 && pl.side[DOF_NEAR].maxQ == 6,
+              "v3.79 E4 High: 10 + 6 slices (was 11 + 7), the eighth blended in at 50 %%");
         DofMakePlan(1000.0f, p22, p32, DOFS_ULTRA, &pl);
         CHECK(pl.n == 20 && pl.maxLevel == 3 && pl.levels == 14u, "Ultra (v3.58's High): 12 + 8 slices, all three levels");
     }
@@ -236,7 +236,7 @@ static void TestPlan(void)
         CHECK(pl.side[DOF_FAR].n == 8 && pl.side[DOF_NEAR].n == 8, "F 20000 Ultra: 8 far (up to 2^(20/24)) + 8 near (%d %d)", pl.side[0].n,
               pl.side[1].n);
         DofMakePlan(20000.0f, p22, p32, DOFS_HIGH, &pl);
-        CHECK(pl.side[DOF_FAR].n == 7 && pl.side[DOF_NEAR].n == 7, "F 20000 High: 7 far (up to 2^(22/24)) + 7 near (%d %d)", pl.side[0].n,
+        CHECK(pl.side[DOF_FAR].n == 5 && pl.side[DOF_NEAR].n == 6, "F 20000 High (v3.79 E4): 5 far (up to 2^(22/24)) + 6 near (%d %d)", pl.side[0].n,
               pl.side[1].n);
         DofMakePlan(20000.0f, p22, p32, DOFS_LOW, &pl);
         CHECK(pl.side[DOF_FAR].n == 1 && pl.side[DOF_NEAR].n == 4, "F 20000 Low: 1 far + 4 near");
@@ -531,7 +531,7 @@ static float Width(const DofRampT r[DOF_SIDES], float *maxR)
 static void TestStrength(void)
 {
     int sd, c, s;
-    float m0, m1, wl, wm0, wm1, wh0, wh1, wu;
+    float m0, m1, mu, wl, wm0, wm1, wh0, wh1, wu;
     for (sd = 0; sd < DOF_SIDES; ++sd) {
         CHECK(kDofRamp[DOFS_ULTRA][sd].n == kV358[2][sd].n, "Ultra %s: v3.58's High's slice count", kDofSideName[sd]);
         for (c = 0; c < kV358[2][sd].n; ++c) CHECK(kDofRamp[DOFS_ULTRA][sd].g[c] == kV358[2][sd].g[c], "Ultra = v3.58's High, slice %d", c);
@@ -544,9 +544,12 @@ static void TestStrength(void)
     CHECK(m1 < m0 && m1 >= 1.5f - 1e-6f, "Medium's widest blur %.2f (v3.58 %.2f)", m1, m0);
     CHECK(wm1 > wl, "Medium still more than Low (%.3f / %.3f)", wm1, wl);
     wh0 = Width(kV358[2], &m0), wh1 = Width(kDofRamp[DOFS_HIGH], &m1);
-    CHECK(wh1 < wh0 && wh1 / wh0 > 0.75f && wh1 / wh0 < 0.85f, "High a bit gentler: %.0f %% of v3.58's width (%.3f / %.3f)", 100.0f * wh1 / wh0, wh1, wh0);
-    CHECK(m1 < m0 && m1 > 3.0f, "High's widest blur %.2f (v3.58 %.2f)", m1, m0);
-    wu = Width(kDofRamp[DOFS_ULTRA], &m1);
+    // v3.79 E4 (the user: "High is about as strong as Ultra"): High lies half way between Medium and Ultra, by this width
+    wu = Width(kDofRamp[DOFS_ULTRA], &mu);
+    CHECK(wh1 < wh0 && wh1 > wm1 && wh1 < wu, "High between Medium and Ultra (%.3f < %.3f < %.3f)", wm1, wh1, wu);
+    CHECK((wh1 - wm1) / (wu - wm1) >= 0.40f && (wh1 - wm1) / (wu - wm1) <= 0.60f, "High's blur width is %.0f %% of the way from Medium to Ultra (40 to 60 %%)",
+          100.0f * (wh1 - wm1) / (wu - wm1));
+    CHECK(m1 > 1.5f && m1 < mu, "High's widest blur %.2f between Medium's 1.5 and Ultra's %.2f", m1, mu);
     CHECK(fabsf(wu - wh0) < 1e-5f && wh1 > wm0, "Ultra = v3.58's High (%.3f); the new High still above v3.58's Medium", wu);
     printf("  strength widths: Low %.3f, Medium %.3f (v3.58 %.3f, %.0f %%), High %.3f (v3.58 %.3f, %.0f %%), Ultra %.3f\n", wl, wm1, wm0,
            100.0f * wm1 / wm0, wh1, wh0, 100.0f * wh1 / wh0, wu);
@@ -1049,7 +1052,7 @@ static void TestDeep(void)
     CHECK(!bad, "F > %.0f: the sharp band wider on both sides, its steps spread, still outwards (%d misses)", DOF_F_DEEP, bad);
     {   // continuous at DOF_F_DEEP (no jump as the focus crosses it)
         const float a = DofSliceW(DOF_F_DEEP, DOFS_MEDIUM, DOF_FAR, 1), b = DofSliceW(DOF_F_DEEP * 1.001f, DOFS_MEDIUM, DOF_FAR, 1);
-        const float c0 = DofSliceW(DOF_F_DEEP, DOFS_HIGH, DOF_NEAR, 7), c1 = DofSliceW(DOF_F_DEEP * 1.001f, DOFS_HIGH, DOF_NEAR, 7);
+        const float c0 = DofSliceW(DOF_F_DEEP, DOFS_HIGH, DOF_NEAR, 6), c1 = DofSliceW(DOF_F_DEEP * 1.001f, DOFS_HIGH, DOF_NEAR, 6);
         CHECK(fabsf(b / a - 1.0f) < 0.005f && fabsf(c1 / c0 - 1.0f) < 0.005f, "continuous at %.0f (%.4f %.4f)", DOF_F_DEEP, b / a, c1 / c0);
     }
     {   // the Wall Boss room (F 2202): R3's target (Medium's far blur from about 2.5 F, was 1.59 F); the near room sharp from about a

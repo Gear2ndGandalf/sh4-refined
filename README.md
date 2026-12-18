@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.78.0 (new, not yet tested in game; the last tested version is v3.72.2)**
+**Current version: v3.79.0 (new, not yet tested in game; the last tested version is v3.72.2)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.78.0** gives the Randomizer its own Chances pages.
+**v3.79.0** fixes the Chances pages after their first live look and sets calmer defaults for a new install.
 
-- Enemy Drops: every enemy has its own drop chances (common, uncommon, rare), starting at exactly what the game used before.
-- Fine Tune: for one enemy, any single item can be set to its own chance per kill without moving the others.
-- Share rows move a whole group at once (ghosts, healing, ammo, weapons) and refit the rest.
-- Every table can be seen as a graph under the rows, in five styles: Bars, Pie, Strip, Tiles and an Odds list.
-- Four built-in presets load a whole randomizer setup in one go: Classic, Scarce, Brutal and Generous.
+- Chances: Left now lowers a chance, the graph fades with its page, and Pistol and Torch take part in enemy drops.
+- Every weapon can be placed and dropped on a new install; golf clubs you own stay available because they break.
+- New default weapon chances, and the six victim ghosts show their first names.
+- A new install starts with the Randomizer and the stronger gameplay changes off; an existing ini keeps its values.
+- Bloom is stronger at Low, Medium and High, and Depth of Field High sits halfway between Medium and Ultra.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

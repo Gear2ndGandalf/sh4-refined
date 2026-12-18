@@ -73,7 +73,7 @@ static int RefDecideW(int level, int cls, const float *ch, unsigned key, const D
 }
 
 static unsigned KeyOf(int i, int salt) { return DropHash4((unsigned)i, 0x77u + (unsigned)salt, 0xD7u, 0x3Au); }
-static WtMask EligAll(void) { return WT_ALL(WT_N_SUPPLY) & ~WtItemMaskOfFlags(WTF_NEVER_DROP); }
+static WtMask EligAll(void) { return WT_ALL(WT_N_SUPPLY); }  // v3.79 R3: Pistol and Torch too
 static void ShareSets(unsigned legacy[WT_N_MAX], unsigned custom[WT_N_MAX])
 {
     int i, w = 0;
@@ -265,9 +265,9 @@ static void TestNominal(void)
         for (row = 0; row < DT_ROWS; ++row) {
             sum = DtNominal(&tb, 1.0f, row, sets[si], 1, p);
             ok &= row == 9 ? sum == 0.0 : fabs(sum - 0.12) < 1e-6;
-            for (i = 0; i < DT_CELLS; ++i) ok &= p[i] >= 0.0 && (!(kWtItems[i].flags & WTF_NEVER_DROP) || p[i] == 0.0);
+            for (i = 0; i < DT_CELLS; ++i) ok &= p[i] >= 0.0;
         }
-    Say("DtNominal without a cell: every row's sum is its three numbers' total (12 %; Whitestool 0), never-drop items 0", ok);
+    Say("DtNominal without a cell: every row's sum is its three numbers' total (12 %; Whitestool 0)", ok);
     // legacy shares: the closed form of v3.64 (Drink = c/3, Kit = u 2/3, Candle = u/3, Medallion = r/4 ...)
     sum = DtNominal(&tb, 1.0f, 0, legacy, 1, p);
     ok = fabs(p[WtItemIndex(0x09)] - 0.1145 / 3.0) < 1e-7 && fabs(p[WtItemIndex(0x0B)] - 0.005 * 2.0 / 3.0) < 1e-7 && fabs(p[WtItemIndex(0x08)] - 0.0005 / 4.0) < 1e-7;
@@ -278,7 +278,6 @@ static void TestNominal(void)
         for (i = 0; i < DT_CELLS; ++i) {
             DtTable w = tb;
             int j;
-            if (kWtItems[i].flags & WTF_NEVER_DROP) continue;
             w.cell[3][i] = 4000;  // 4 %
             sum2 = DtNominal(&w, 1.0f, 3, sets[si], 1, p2);
             for (j = 0; j < DT_CELLS; ++j) ok &= j == i ? fabs(p2[j] - 0.04) < 1e-12 : p2[j] == p[j];
@@ -311,10 +310,10 @@ static void TestNominal(void)
     }
     {
         DtTable w = tb;
-        w.cell[0][0] = 7000;  // never-drop cells are 0 whatever they say
-        w.cell[0][WtItemIndex(0x10)] = 50000;  // Pistol (never drops)
+        w.cell[0][WtItemIndex(0x10)] = 50000;  // v3.79 R3: Pistol (and the Torch) count like every other item
+        w.cell[0][WtItemIndex(0x34)] = 2000;
         sum = DtNominal(&w, 1.0f, 0, custom, 1, p);
-        Say("a never-drop item stays 0 whatever its cell says", p[WtItemIndex(0x10)] == 0.0 && p[WtItemIndex(0x34)] == 0.0);
+        Say("a Pistol / Torch cell counts like any other (v3.79 R3)", fabs(p[WtItemIndex(0x10)] - 0.5) < 1e-12 && fabs(p[WtItemIndex(0x34)] - 0.02) < 1e-12 && sum <= 1.0);
     }
     // 3. the weighted path's frequencies against p (no cell), 200000 keys, everything eligible
     for (si = 0; si < 2; ++si) {
@@ -451,7 +450,7 @@ static void TestEditApi(void)
         ok &= s <= 1.0 + 1e-9;
     }
     Say("a second cell is clamped so that the total stays <= 100 %", ok);
-    Say("a never-drop item takes no cell; a bad row / item is refused", DtSetCell(&t, 3, WtItemIndex(0x10), 100, custom, 1) == -1 && DtSetCell(&t, 99, 0, 1, custom, 1) == -1 && DtSetNum(&t, 0, 7, 1, custom, 1) == -1);
+    Say("a Pistol cell is taken (v3.79 R3); a bad row / item is refused", DtSetCell(&t, 3, WtItemIndex(0x10), 100, custom, 1) == 100 && DtSetCell(&t, 3, WtItemIndex(0x34), 100, custom, 1) == 100 && DtSetCell(&t, 99, 0, 1, custom, 1) == -1 && DtSetNum(&t, 0, 7, 1, custom, 1) == -1);
     DtInit(&t);
     DtSetCell(&t, 5, 2, 1000, legacy, 1);
     t.dirty = 0;
@@ -547,7 +546,7 @@ static void TestLogHealth(void)
     Say("every monster row of the shipped table sums to 12 % (the no-drop check's floor stays kDropRates.common)", ok);
 }
 
-// v3.78 V378-002: a [DropFine] line for an item that never drops (Pistol, Torch) is an invalid cell like DtSetCell's: unset, counted bad
+// v3.79 R3 (reverses v3.78 V378-002): a [DropFine] line for the Pistol or the Torch is a cell like any other
 static void TestNeverDropParse(void)
 {
     static const char kF[] = "Hummer.Pistol=5\0Hummer.Torch=1\0Hummer.Drink=6\0";
@@ -557,15 +556,16 @@ static void TestNeverDropParse(void)
     unsigned s[WT_N_MAX];
     DtCellKey("Hummer.Pistol", &r, &ip);
     DtCellKey("Hummer.Torch", &r, &it);
-    ok = ip >= 0 && it >= 0 && (kWtItems[ip].flags & WTF_NEVER_DROP) && (kWtItems[it].flags & WTF_NEVER_DROP);
+    ok = ip >= 0 && it >= 0 && (kWtItems[ip].flags & WTF_NEVER_DROP) && (kWtItems[it].flags & WTF_NEVER_DROP);  // the flag stays (drops.inc's runtime rule)
     memset(s, 0, sizeof s);
     DtInit(&u);
-    ok &= DtSetCell(&u, 0, ip, 5000, s, 0) == -1;
-    Say("the Pistol and the Torch are never-drop items and DtSetCell refuses them", ok);
+    ok &= DtSetCell(&u, 0, ip, 5000, s, 0) == 5000;
+    Say("the Pistol and the Torch keep WTF_NEVER_DROP (the runtime rule) and DtSetCell takes their cells", ok);
+    DtInit(&u);
     DtParseSections(&u, NULL, 0, kF, (unsigned)sizeof kF - 1, &info);
     for (i = 0; i < DT_CELLS; ++i) n += u.cell[0][i] >= 0;
-    Say("[DropFine] Pistol / Torch lines: no cell set, two invalid, the Drink cell (6) kept",
-        u.cell[0][ip] < 0 && u.cell[0][it] < 0 && info.badCells == 2 && n == 1 && DtCellCount(&u, 0) == 1 && !info.unknownF);
+    Say("[DropFine] Pistol / Torch lines: both cells set (5 %, 1 %) with the Drink cell (6), none bad",
+        u.cell[0][ip] == 5000 && u.cell[0][it] == 1000 && info.badCells == 0 && n == 3 && DtCellCount(&u, 0) == 3 && !info.unknownF);
 }
 int main(void)
 {

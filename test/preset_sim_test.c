@@ -530,9 +530,9 @@ static void TestDropFine(void)
 #else
     CHECK(f.dropSeen, "a [DropTable] / [DropFine] section is seen (n=%d)", n);
 #endif
-    CHECK(f.fineN == 2 && FineHas(&f, "Hummer.Drink=6") && FineHas(&f, "Walter.Sword=2.5") && !FineHas(&f, "Hummer.Drink=7"),
-          "[DropFine]: two cells kept (canonical names, the first of a repeat counts), %d", f.fineN);
-    CHECK(sk.n >= 4, "[DropFine]: an unknown key, a never-drop item, a repeat and a bad value are skipped (%d skipped)", sk.n);
+    CHECK(f.fineN == 3 && FineHas(&f, "Hummer.Drink=6") && FineHas(&f, "Walter.Sword=2.5") && FineHas(&f, "Hummer.Pistol=3") && !FineHas(&f, "Hummer.Drink=7"),
+          "[DropFine]: three cells kept (canonical names, the first of a repeat counts; a Pistol cell is kept since v3.79 R3), %d", f.fineN);
+    CHECK(sk.n >= 3, "[DropFine]: an unknown key, a repeat and a bad value are skipped (%d skipped)", sk.n);
 #ifdef PS_GEN
     CHECK(PsKeyCheck("DropTable", "Hummer", "11.45, 0.5, 0.05", &pk) == PK_OK && PsKeyCheck("DropTable", "Hummer", "1, 2", &pk) == PK_SKIP_VALUE &&
               PsKeyCheck("DropTable", "Hummer", "101, 0, 0", &pk) == PK_SKIP_VALUE && PsKeyCheck("DropTable", "Hummer", "60, 50, 40", &pk) == PK_OK &&
@@ -574,7 +574,7 @@ static void TestDropFine(void)
         static const char kSect[] = "hummer.drink=6\0Hummer.Pistol=1\0X.Y=2\0Walter.Kit = 0.5\0\0";
         char out[200];
         n = PsFineFilter(kSect, sizeof kSect - 1, out, sizeof out);
-        CHECK(n == 2 && !strcmp(out, "Hummer.Drink=6") && !strcmp(out + 15, "Walter.Kit=0.5") && !out[15 + 15], "PsFineFilter keeps the valid cells in canonical form (%d)", n);
+        CHECK(n == 3 && !strcmp(out, "Hummer.Drink=6") && !strcmp(out + 15, "Hummer.Pistol=1") && !strcmp(out + 31, "Walter.Kit=0.5") && !out[31 + 15], "PsFineFilter keeps the valid cells in canonical form (%d)", n);
     }
 }
 

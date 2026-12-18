@@ -29,7 +29,7 @@
 #define SK_ROWS 3
 static const char *const kSkIniKey[SK_ROWS] = { "SpiritKey", "SpiritDuration", "SpiritCooldown" };
 static const int kSkCount[SK_ROWS] = { 2, 5, 5 };
-#define SK_SET_DEF 1   // On
+#define SK_SET_DEF 0   // Off  // v3.79 E1: Off for a new install (was On)
 #define SK_DUR_DEF 3   // 30 s
 #define SK_COOL_DEF 2  // 10 s
 static volatile LONG g_skVal[SK_ROWS] = { SK_SET_DEF, SK_DUR_DEF, SK_COOL_DEF };
