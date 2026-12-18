@@ -375,6 +375,10 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_MOVIES: *a = MvRowIn; break;  // v3.69 P1 I3: Display > Wide Screen > Movies (movies.inc; no origin page)
     case OLS_PACING: *a = FpcRowIn; break;  // v3.70 P5: Display > Frame Pacing (pacediag.inc; no origin page)
     case OLS_CHEATS: *a = ChRowIn; break;  // v3.69 P5: Gameplay > Your Content > Your Cheats (modrows.inc; no origin page)
+    case OLS_FOG: *a = FogIn0; break;      // v3.80 E4: Effects > Depth of Field > Fog .. Fog Scatter (dof.inc; no origin page)
+    case OLS_FOGDEN: *a = FogIn1; break;
+    case OLS_FOGCOL: *a = FogIn2; break;
+    case OLS_FOGSCAT: *a = FogIn3; break;
     }
 }
 // v3.65 RZ365A: a value row whose record no origin page holds (yet): built here from its owner's functions, so the row is
@@ -396,6 +400,7 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_MOVIES: FillRow(r, MvRowIn, MvRowGet, g_mvIds, MV_N, label, MvRowDesc); return 1;  // v3.69 P1 I3
     case OLS_PACING: FillRow(r, FpcRowIn, FpcRowGet, g_fpcIds, 2, label, FpcRowDesc); return 1;  // v3.70 P5
     case OLS_CHEATS: FillRow(r, ChRowIn, ChRowGet, g_olOnOffIds, 2, label, ChRowDesc); return 1;  // v3.69 P5
+    case OLS_FOG: case OLS_FOGDEN: case OLS_FOGCOL: case OLS_FOGSCAT: FogFillRow(s - OLS_FOG, r, label); return 1;  // v3.80 E4 (dof.inc)
     }
     return 0;
 }
@@ -420,6 +425,7 @@ static int OlSrcChanged(int s)
     case OLS_MOVIES: return MvChanged();
     case OLS_PACING: return FpcChanged();
     case OLS_CHEATS: return MrChChanged();
+    case OLS_FOG: case OLS_FOGDEN: case OLS_FOGCOL: case OLS_FOGSCAT: return FogRowChanged(s - OLS_FOG);  // v3.80 E4
     }
     return -1;
 }

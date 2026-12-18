@@ -22,6 +22,11 @@
 // Thermal or Spirit Vision; the lens not under Spirit Vision (post_sim.h kPp*With; the row's description says so).
 // Lens: the game's haunting step's sums (0x10A3318 registered strength, 0x10A3320 the same weighted by nearness): a
 // slight chromatic fringe and a breathing edge warp, fading in near ghosts and hauntings (Room 302's included).
+// v3.80 E5 (the user: "visually nonexistent" in play; the haunting sums stayed 0 in every log): the lens follows the
+// nearest actor ghost drawn this frame (lensghost.inc LnCollect): a bulge centred on its screen point, a red / blue split
+// and a vignette (FXX_VIG overlay) that tightens, all growing as it nears (post_sim.h LnCurve: 1500 -> 300 units); play
+// only (phase 0); also under Spirit Vision (D14: the bulge only); the page preview runs the same curve over a simulated
+// approach. Same place in the pass, same GPU ladder level (BGG_LENS), same failure handling.
 // Failures turn the effect off for the session (logged); a fault turns all three off. Cost: the ledger's "post effects".
 // v3.44 CS344 (USER_FEEDBACK_v343 items 5 / 6): Bloom Very High (about 1.6x High); the grade rebuilt without the `1-x`
 // source modifier (post_sim.h's note: GOG's translator drew v3.43's as if no shader were set: the frame unchanged); the
@@ -46,15 +51,13 @@ static int g_ppOn;                       // the rows and the draws (PostEffects 
 static int g_ppResetHook;                // 0x402DF4 is ours: bloom's render targets can be kept
 static int g_ppFailed[PPE_N];            // off for this session
 static int g_ppDead;                     // a fault: all three off for this session
-static int g_ppLensAlways, g_ppLensOw;   // hidden [ScreenEffects] LensAlways / LensOtherworld
+static int g_ppLensAlways;               // hidden [ScreenEffects] LensAlways (v3.80 E5: full in play; LensOtherworld retired)
 static float g_ppLensS, g_ppLensTarget, g_ppLensT = -1.0f;  // the lens' strength now, its target, the last update (s)
-static float g_ppLensBase = PP_LENS_BASE;  // v3.52 FX352: hidden [ScreenEffects] LensBase (%)
-static PpLensRoom g_ppLensRoom;            // v3.52 FX352: this room's lens time (the room line)
 static DWORD g_ppLensRoomKey = 0xFFFFFFFFu;
 static volatile LONG g_ppLensRoomQ;
 static int g_ppCopyKey = -1;             // PpKey of the settings when the pause copy was taken (-1: none yet)
 static int g_ppState[PPE_N] = { -1, -1, -1 }, g_ppStateF[PPE_N] = { -1, -1, -1 };  // the last state logged (and its filter)
-static volatile LONG g_ppLogQ, g_ppLensQ, g_ppNanQ;
+static volatile LONG g_ppLogQ, g_ppLensQ;
 typedef struct { void *tex, *surf; int w, h; } PpRt;
 static PpRt g_ppRt[PPR_N];               // L1 .. L4, X (FRAME / BACK unused)
 static void *g_ppDev;
@@ -63,6 +66,14 @@ static int g_ppPlanOk, g_ppRtFails, g_ppDrawFails[PPE_N], g_ppDsMode;
 static unsigned g_ppVram;
 static const DWORD g_fnPpResetNext = 0x4432F0;
 static int g_pxOn = 1;                   // v3.44 CS344: hidden [ScreenEffects] PixelCheck (also shadows.inc's)
+// v3.80 E5: the lens near a ghost (post_sim.h Ln*; the collector lensghost.inc)
+typedef char LnFilterIds[(LN_F_NV == FXF_NV && LN_F_NVMONO == FXF_NVMONO && LN_F_THERMAL == FXF_THERMAL && LN_F_GHOST == FXF_GHOST) ? 1 : -1];
+typedef char LnMeshFits[(LN_GX >= 16 && LN_GX <= 64 && LN_GY >= 10 && LN_GY <= 40) ? 1 : -1];
+static float g_lnCu = 0.5f, g_lnCv = 0.5f, g_lnCk = 1.0f;  // the drawn centre (0..1 of the frame) and bulge kept, eased
+static float g_lnDist = -1.0f;            // this frame's nearest ghost (-1: none), for the logs
+static LnRoom g_lnRoom;                   // this room's lens time (the room line)
+typedef struct { float s, u, v, k; int filter; } LnArgs;  // one lens draw: strength, centre, bulge kept, the filter
+#include "lensghost.inc"
 
 // ---------------------------------------------------------------- texts (the MSG_PP0 block) and the rows
 enum { PPM_BLOOM_L, PPM_GRADE_L, PPM_LENS_L, PPM_BLOOM_D, PPM_GRADE_D, PPM_LENS_D, PPM_NA_D, PPM_BLOOM_FD, PPM_GRADE_FD,
@@ -401,34 +412,46 @@ static int PpBloomChain(void *dev, void *frame, const PpBloomLook *L, const PpPl
     PpTex4(dev, NULL);
     return 1;
 }
-// the lens: the frame copy through a 16 x 10 mesh, the three channels from their own warped coordinates
-static HRESULT PpLensDraw(void *dev, void *frame, float s, float w, float h)
+// the lens: the frame copy through a 40 x 24 mesh, the three channels from their own warped coordinates
+// v3.80 E5: the bulge at the ghost's point (a->u, a->v), the red / blue split toward it, then the FXX_VIG overlay
+// tightened with the strength (post_sim.h LnWarp / LnAmounts / LnVigAt). The caller (PpDraw) set FxBase (every stage
+// CLAMP, LINEAR) inside its FxSave; PpCleanup puts every state back. A missing vignette texture: the lens without it.
+static HRESULT PpLensDraw(void *dev, void *frame, const LnArgs *a, float w, float h)
 {
-    FxVtx4 v[2 * (PP_LENS_GX + 1)];
-    const float aspect = w / h, t = FxSecs();
-    float k[3];
+    FxVtx4 v[2 * (LN_GX + 1)];
+    const float aspect = w / h;
+    const LnAmt am = LnAmounts(a->s, FxSecs(), a->k, LnLookFor(a->filter));
     int i, j, c, r, n;
     HRESULT hr = S_OK;
-    for (c = 0; c < 3; ++c) k[c] = PpLensK(s, t, c);
     ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);
     ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[FXT_PPLENS]);
     PpPsc(dev, 0, 1.0f, 0.0f, 0.0f, 0.0f);
     PpPsc(dev, 1, 0.0f, 1.0f, 0.0f, 0.0f);
     PpPsc(dev, 2, 0.0f, 0.0f, 1.0f, 0.0f);
     for (c = 0; c < 3; ++c) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)c, frame);
-    for (j = 0; j < PP_LENS_GY && SUCCEEDED(hr); ++j) {
+    for (j = 0; j < LN_GY && SUCCEEDED(hr); ++j) {
         n = 0;
-        for (i = 0; i <= PP_LENS_GX; ++i)
+        for (i = 0; i <= LN_GX; ++i)
             for (r = 0; r < 2; ++r) {
-                const float u = (float)i / (float)PP_LENS_GX, vv = (float)(j + r) / (float)PP_LENS_GY;
+                const float u = (float)i / (float)LN_GX, vv = (float)(j + r) / (float)LN_GY;
                 FxVtx4 *p = &v[n++];
                 p->x = u * w - 0.5f, p->y = vv * h - 0.5f, p->z = 0.0f, p->rhw = 1.0f, p->c = 0xFFFFFFFFu;
-                for (c = 0; c < 3; ++c) PpLensUv(u, vv, aspect, k[c], &p->t[c][0], &p->t[c][1]);
+                for (c = 0; c < 3; ++c) LnWarp(u, vv, a->u, a->v, aspect, am.bulge, am.split, c, &p->t[c][0], &p->t[c][1]);
                 p->t[3][0] = p->t[1][0], p->t[3][1] = p->t[1][1];
             }
         hr = ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 5 /*TRIANGLESTRIP*/, (UINT)(n - 2), v, sizeof(FxVtx4));
     }
     for (c = 0; c < 3; ++c) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)c, NULL);
+    if (SUCCEEDED(hr) && am.vigA >= 0.004f) {  // the vignette: 2x modulate (screenfx.inc's overlay states), its ring tightened
+        void *vig = FxTexture(dev, FXX_VIG);    // (made once per device; a failure is logged there once: no vignette)
+        if (vig) {
+            const float lo = 0.5f - 0.5f * am.vigM, hi = 0.5f + 0.5f * am.vigM;
+            FxOverlayStates(dev);
+            FxSampler(dev, vig, 0, 0);  // CLAMP: outside the texture its dark rim
+            FxRect(dev, FxAlpha(am.vigA), 0, 0, w, h, lo, lo, hi, hi);
+            ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, NULL);
+        }
+    }
     return hr;
 }
 // ---------------------------------------------------------------- v3.45 RB345: the GPU -> CPU read back (post_sim.h RbOrder)
@@ -834,13 +857,14 @@ static void PpCleanup(void)
     }
 }
 // One pass: the effects asked (each already checked), every state put back (PpCleanup). 1 = something was drawn.
-static int PpDraw(void *dev, int bloom, int grade, float lensS, const PpBloomLook *bl)  // v3.66 WP366: + bl (the sky guard's look)
+static int PpDraw(void *dev, int bloom, int grade, const LnArgs *ln, const PpBloomLook *bl)  // v3.66 WP366: + bl (the sky guard's look); v3.80 E5: ln (was the lens' strength)
 {
     PpCtx *cx = &g_ppCtx;
     void *frame = NULL;
     const float w = FxW(), h = FxH();
     const PpPlan *pl = NULL;
     int drew = 0, chain = 0;
+    float lensS = ln->s;
     HRESULT hr;
     PpCleanup();  // (nothing armed: a no-op; a leftover would be put back first)
     cx->dev = dev, cx->rt = cx->ds = NULL, cx->offRt = 0;
@@ -907,7 +931,7 @@ static int PpDraw(void *dev, int bloom, int grade, float lensS, const PpBloomLoo
         void *f2;
         FxBase(dev);
         if ((f2 = PpFrame()) != NULL) {  // the frame with the bloom and the grade
-            hr = PpLensDraw(dev, f2, lensS, w, h);
+            hr = PpLensDraw(dev, f2, ln, w, h);  // v3.80 E5: + the centre, the filter
             if (FAILED(hr)) {
                 if (++g_ppDrawFails[PPE_LENS] >= 3) PpFail(PPE_LENS, "its draws failed 3 times", hr);
             } else {
@@ -978,6 +1002,7 @@ static int PpPass(int where)
     const int f = PpFilterNow(), b = PpGet(PPE_BLOOM), g = PpGet(PPE_GRADE), l = PpGet(PPE_LENS);
     int doB, doG, k;
     float ls;
+    LnArgs ln;       // v3.80 E5: the lens drawn (strength, centre, filter)
     PpBloomLook bl;  // v3.66 WP366: the look drawn (the sky guard's)
     if (!g_ppOn || g_ppDead || (!b && !g && !l)) return 0;
     if (!dev || !*(void *volatile *)0x13DC3A0 || !FxOnBackBuffer(dev)) return 0;
@@ -985,7 +1010,9 @@ static int PpPass(int where)
     PpDeviceCheck(dev);
     doB = b && g_ppResetHook && !g_ppFailed[PPE_BLOOM] && PpWith(kPpBloomWith, f);
     doG = g && !g_ppFailed[PPE_GRADE] && PpWith(kPpGradeWith, f);
-    ls = l && !g_ppFailed[PPE_LENS] && PpWith(kPpLensWith, f) ? (where == 0 ? 1.0f : g_ppLensS) : 0.0f;
+    // v3.80 E5: the page preview runs the in-game curve over a simulated distance cycle (post_sim.h LnPreviewS), its centre a
+    // fixed point of the picture; the scene and the paused scene the eased strength and the ghost's eased centre
+    ls = l && !g_ppFailed[PPE_LENS] && PpWith(kPpLensWith, f) ? (where == 0 ? LnPreviewS(FxSecs()) : g_ppLensS) : 0.0f;
     if (doB && !(FxShader(dev, FXT_PPBRIGHT) && FxShader(dev, FXT_PPMEAN) && FxShader(dev, FXT_PPUP) && FxShader(dev, FXT_PPCOMP)))
         PpFail(PPE_BLOOM, "a pixel shader could not be made", E_FAIL), doB = 0;
     if (doG && !FxShader(dev, FXT_PPGRADE)) PpFail(PPE_GRADE, "its pixel shader could not be made", E_FAIL), doG = 0;
@@ -999,7 +1026,10 @@ static int PpPass(int where)
     if (doB) PpSkyLook(where, &bl);  // v3.66 WP366
     else bl = kPpBloom[g_pp[PPE_BLOOM]];
     __try {
-        return PpDraw(dev, doB, doG, ls, &bl);  // v3.66 WP366: + the guarded look
+        ln.s = ls, ln.filter = f;
+        if (where == 0) ln.u = LN_PV_U, ln.v = LN_PV_V, ln.k = 1.0f;
+        else ln.u = g_lnCu, ln.v = g_lnCv, ln.k = g_lnCk;
+        return PpDraw(dev, doB, doG, &ln, &bl);  // v3.66 WP366: + the guarded look; v3.80 E5: the lens' arguments
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         PpCleanup();  // v3.43 REV343 PP343-001: the render target, viewport, states and references put back first
         g_ppDead = 1;
@@ -1026,44 +1056,52 @@ static int PpSceneGate(void)  // gameplay, real-time cut-scenes (the page's Cut-
                                                *(volatile DWORD *)0x107BF5C == DcAskFrameAddr());  // v3.65 CH365E: + Discard Broken's box (discard.inc)
 }
 // v3.52 FX352: a room's lens line (when it shows, how strong): at a room change, for a room where it showed at all
+// v3.80 E5: + the nearest ghost's distance and the seconds a ghost was drawn (the live check that the driver works)
 static void PpLensRoomLine(void)
 {
-    const PpLensRoom *r = &g_ppLensRoom;
-    if (g_ppLensRoomKey != 0xFFFFFFFFu && r->shown > 0.0f && LogQuota(&g_ppLensRoomQ, 300))
-        LogV("post effects: the Otherworld lens in stage %lX room %lX: shown %.0f of %.0f s (%.0f %%), at most %.0f %% strength (haunting "
-             "strength up to %.2f, nearness up to %.2f; the base %.0f %%)", g_ppLensRoomKey >> 16, g_ppLensRoomKey & 0xFFFF, r->shown, r->secs,
-             r->secs > 0.0f ? 100.0f * r->shown / r->secs : 0.0f, r->maxS * 100.0f, r->maxSum, r->maxNear, g_ppLensBase * 100.0f);
+    const LnRoom *r = &g_lnRoom;
+    if (g_ppLensRoomKey != 0xFFFFFFFFu && (r->shown > 0.0f || r->ghostS > 0.0f) && LogQuota(&g_ppLensRoomQ, 300))
+        LogV("post effects: the Otherworld lens in stage %lX room %lX: shown %.0f of %.0f s (%.0f %%), at most %.0f %% strength (nearest "
+             "ghost %.0f units, a ghost drawn %.0f s; full at %.0f, none beyond %.0f)", g_ppLensRoomKey >> 16, g_ppLensRoomKey & 0xFFFF,
+             r->shown, r->secs, r->secs > 0.0f ? 100.0f * r->shown / r->secs : 0.0f, r->maxS * 100.0f, r->minD, r->ghostS, LN_NEAR, LN_FAR);
 }
+// v3.80 E5: the strength from the nearest ghost drawn this frame (lensghost.inc; post_sim.h LnTarget / LnCurve), eased by
+// PpLensStep; in play only (phase 0: a cut-scene, the pause or a menu fades it out); the centre at the ghost's screen point
+// (LnProject), eased (LnEase); no ghost: the centre stays where it was while the lens fades out.
 static void PpLensFrame(void)
 {
     const float now = FxSecs();
     const float dt = g_ppLensT < 0.0f ? 0.0f : now - g_ppLensT;
-    float sum = 0.0f, fall = 0.0f, target = 0.0f;
-    int stage = 0;
+    const int phase = *(volatile int *)0xFD5C20;
+    const int play = g_pp[PPE_LENS] == PPL_ON && FxGameplay() && phase == 0;
+    float target, d = -1.0f, u, v, k;
+    int have;
     g_ppLensT = now;
-    if (g_pp[PPE_LENS] == PPL_ON && FxGameplay()) {
-        sum = *(volatile float *)0x10A3318;   // the haunting step's registered strength sum (0 = none this frame)
-        fall = *(volatile float *)0x10A3320;  // ... weighted by (1 - distance / radius) at the player
-        stage = *(volatile int *)0xFD5A90;
-        if (!_finite(sum) || !_finite(fall)) {
-            if (LogQuota(&g_ppNanQ, 3)) LogAnomaly("post", "the haunting sums are not numbers (%g, %g): the lens ignores them", sum, fall);
-            sum = fall = 0.0f;
-        }
-        target = PpLensTargetB(sum, fall, stage, g_ppLensOw, g_ppLensAlways, g_ppLensBase);  // v3.52 FX352: the base (LensBase)
-    }
+    have = play && LnGhostNow(&d);
+    if (!have) d = -1.0f;
+    target = LnTarget(play, have, d, g_ppLensAlways);
     if ((target > 0.0f) != (g_ppLensTarget > 0.0f) && LogQuota(&g_ppLensQ, 300))
-        LogV("post effects: the Otherworld lens fades %s (stage %X room %X; haunting strength %.2f, nearness %.2f: %.0f %%)",
-             target > 0.0f ? "in" : "out", stage, *(volatile int *)0xFD5A94, sum, sum > 0.0f ? fall / sum : 0.0f, target * 100.0f);
+        LogV("post effects: the Otherworld lens fades %s (stage %X room %X; nearest ghost %.0f units, type %02X: %.0f %%%s)",
+             target > 0.0f ? "in" : "out", *(volatile int *)0xFD5A90, *(volatile int *)0xFD5A94, d, have ? g_lnType : 0, target * 100.0f,
+             play ? "" : phase != 0 ? "; not in play" : "");
     g_ppLensTarget = target;
     g_ppLensS = PpLensStep(g_ppLensS, target, dt);
-    if (g_pp[PPE_LENS] == PPL_ON && FxGameplay() && *(volatile int *)0xFD5C20 != 2) {  // v3.52 FX352: the room's lens time (not paused)
+    g_lnDist = d;
+    if (have && LnGhostCentre(&u, &v, &k)) {
+        g_lnCu = LnEase(g_lnCu, u, dt), g_lnCv = LnEase(g_lnCv, v, dt), g_lnCk = LnEase(g_lnCk, k, dt);
+    } else if (play && g_ppLensAlways) {  // LensAlways without a ghost: the middle
+        g_lnCu = LnEase(g_lnCu, 0.5f, dt), g_lnCv = LnEase(g_lnCv, 0.5f, dt), g_lnCk = LnEase(g_lnCk, 1.0f, dt);
+    }
+    if (!(g_lnCu >= 0.0f && g_lnCu <= 1.0f && g_lnCv >= 0.0f && g_lnCv <= 1.0f && g_lnCk >= 0.0f && g_lnCk <= 1.0f))
+        g_lnCu = g_lnCv = 0.5f, g_lnCk = LN_OFF_K;  // (never expected: LnProject keeps them inside)
+    if (g_pp[PPE_LENS] == PPL_ON && FxGameplay() && phase != 2) {  // v3.52 FX352: the room's lens time (not paused)
         const DWORD key = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
         if (key != g_ppLensRoomKey) {
             PpLensRoomLine();
-            memset(&g_ppLensRoom, 0, sizeof g_ppLensRoom);
+            memset(&g_lnRoom, 0, sizeof g_lnRoom);
             g_ppLensRoomKey = key;
         }
-        PpLensRoomAdd(&g_ppLensRoom, dt, target, g_ppLensS, sum, sum > 0.0f ? fall / sum : 0.0f);
+        LnRoomAdd(&g_lnRoom, dt, target, g_ppLensS, d);
     }
 }
 // FxSceneFrame, every scene frame (before the filter); capture = the frame whose copy becomes the pause picture
@@ -1121,12 +1159,11 @@ static void PpInstall(void)
                     fail ? fail : kPpName[PPE_BLOOM][v], fail ? "" : g_ppBloomMarked ? " (marker BloomV=" PP_BLOOM_VER_S ")" : " (the marker not yet)");
         }
     }
-    {   // v3.52 FX352: hidden LensBase (percent): the lens' strength while a haunting is registered (70; v3.51: 40)
-        int ok;
-        const int pct = GetPrivateProfileIntA("ScreenEffects", "LensBase", (int)(PP_LENS_BASE * 100.0f + 0.5f), g_iniPath);
-        g_ppLensBase = PpLensBaseParse(pct, &ok);
-        if (!ok) Log("post effects: [ScreenEffects] LensBase=%d is not 10..100: %.0f", pct, PP_LENS_BASE * 100.0f);
-    }
+    // v3.80 E5: hidden LensBase (v3.52) and LensOtherworld (v3.43) drove the haunting lens; the lens now follows the nearest
+    // ghost: a key still in the ini is left as it is (never rewritten) and only noted
+    if (GetPrivateProfileIntA("ScreenEffects", "LensBase", -1, g_iniPath) != -1 ||
+        GetPrivateProfileIntA("ScreenEffects", "LensOtherworld", -1, g_iniPath) != -1)
+        Log("post effects: [ScreenEffects] LensBase / LensOtherworld are not used since v3.80 (the lens follows the nearest ghost)");
     g_pxOn = GetPrivateProfileIntA("ScreenEffects", "PixelCheck", 1, g_iniPath) != 0;
     RfShaderLint();  // v3.44 CS344 / CS344-LINT-1: every Refined pixel shader (screen, shadows, depth of field): dof.inc
     if (!GetPrivateProfileIntA("ScreenEffects", "PostEffects", 1, g_iniPath)) {
@@ -1136,7 +1173,6 @@ static void PpInstall(void)
     g_ppSkyOn = GetPrivateProfileIntA("ScreenEffects", "BloomSkyGuard", 1, g_iniPath) != 0;  // v3.66 WP366 (hidden)
     if (!g_ppSkyOn) Log("post effects: [ScreenEffects] BloomSkyGuard=0: bloom glows over bright skies as in v3.65");
     g_ppLensAlways = GetPrivateProfileIntA("ScreenEffects", "LensAlways", 0, g_iniPath) != 0;
-    g_ppLensOw = GetPrivateProfileIntA("ScreenEffects", "LensOtherworld", 0, g_iniPath) != 0;
     for (k = 1; k < PPG_N; ++k) {  // every preset's constants inside ps.1.1's -1..1 (a test checks it too)
         float c[6][4];
         if (!PpGradeConsts(&kPpGrade[k], c)) Log("post effects: the %s grade has a constant outside -1..1 (clamped by the card)", kPpName[PPE_GRADE][k]);
@@ -1146,8 +1182,7 @@ static void PpInstall(void)
              "released before a reset); Colour Grading and the Otherworld Lens work");
     g_ppOn = 1;
     Log("post effects: in place (drawn in the scene pass before the filter; device reset 00402DF4 %s); Bloom %s, Colour Grading %s, "
-        "Otherworld Lens %s%s%s (the lens at %.0f %% while a ghost or haunting is in the room, full halfway into its aura)",
+        "Otherworld Lens %s%s (v3.80: a bulge at the nearest ghost from %.0f units, full at %.0f)",
         g_ppResetHook ? "hooked" : "NOT hooked", kPpName[0][g_pp[0]], kPpName[1][g_pp[1]],
-        kPpName[2][g_pp[2]], g_ppLensAlways ? " (LensAlways=1: the lens everywhere, a test)" : "",
-        g_ppLensOw ? " (LensOtherworld=1: also faintly in every Otherworld stage)" : "", g_ppLensBase * 100.0f);  // v3.52 FX352: + the base
+        kPpName[2][g_pp[2]], g_ppLensAlways ? " (LensAlways=1: full everywhere in play, a test)" : "", LN_FAR, LN_NEAR);  // v3.80 E5
 }

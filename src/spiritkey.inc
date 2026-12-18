@@ -28,8 +28,10 @@
 
 #define SK_ROWS 3
 static const char *const kSkIniKey[SK_ROWS] = { "SpiritKey", "SpiritDuration", "SpiritCooldown" };
-static const int kSkCount[SK_ROWS] = { 2, 5, 5 };
-#define SK_SET_DEF 0   // Off  // v3.79 E1: Off for a new install (was On)
+static const int kSkCount[SK_ROWS] = { SKV_N, 5, 5 };  // v3.80 E1: Toggle Vision Off / Night Vision / Night Mono / Thermal Vision / Spirit Vision
+typedef char SkTargetsFit[FXF_NV == 5 && FXF_NVMONO == 6 && FXF_THERMAL == 7 && FXF_GHOST == 8 ? 1 : -1];  // spiritkey_sim.h kSkTargetFx
+static int g_skTgt;                      // v3.80 E1: the Filter this activation switches to (fixed at the press; 0 = none)
+#define SK_SET_DEF 0  // Off  // v3.79 E1: Off for a new install (was On)
 #define SK_DUR_DEF 3   // 30 s
 #define SK_COOL_DEF 2  // 10 s
 static volatile LONG g_skVal[SK_ROWS] = { SK_SET_DEF, SK_DUR_DEF, SK_COOL_DEF };
@@ -56,6 +58,7 @@ static void SkTextOn(void);              // the rows' part below: the Spirit Key
 
 static int SkAvail(void) { return g_skReadsOk && g_qsTickOn && g_fxOn; }  // the tick and the scene pass are in
 static const char *SkFilterName(int f) { return (unsigned)f < FX_FILTERS ? kFxName[FX_FILTER][f] : "?"; }
+static int SkTarget(void) { return SkTargetOf((int)g_skVal[0]); }  // v3.80 E1: the chosen vision's Filter (0 = Off)
 static int SkLookOf(int f)
 {
     return f == FXF_NV ? SKL_NV : f == FXF_NVMONO ? SKL_MONO : f == FXF_THERMAL ? SKL_THERMAL : f == FXF_GHOST ? SKL_SPIRIT : SKL_PLAIN;
@@ -81,7 +84,7 @@ static const char *SkNotLive(void)
 static const char *SkForceWhy(void)
 {
     const int mode = *(volatile int *)0x1236D4C, state = *(volatile int *)0x1236D54;
-    if (!g_skVal[0]) return "Spirit Key Off";
+    if (!g_skVal[0]) return "Toggle Vision Off";
     if (!SkAvail()) return "the scene pass is not in";
     if (mode != 6) return "the title menu";
     if (state == 2) return "the end of a session (Game Over, the results)";
@@ -90,7 +93,7 @@ static const char *SkForceWhy(void)
     if (*(volatile int *)0xFD5A74) return "a save load";  // v3.62 V362-003 (Codex SK362-001): startMode, set until the loaded save is applied
     if (*(volatile int *)0xECB1B4) return "a movie";       // v3.62 V362-003 (a stage change 0xFD5AA0 is play: the clock only pauses there)
     if (*(volatile int *)0xFD5C20 == 1) return "a cut-scene";
-    if (g_sk.spirit && g_fx[FX_FILTER] != FXF_GHOST) return "the Filter was changed";
+    if (g_sk.spirit && g_fx[FX_FILTER] != g_skTgt) return "the Filter was changed";  // v3.80 E1: for every target
     return NULL;
 }
 
@@ -98,15 +101,15 @@ static const char *SkForceWhy(void)
 static void SkSwitch(int toSpirit)
 {
     const int now = (int)g_fx[FX_FILTER];
-    if (toSpirit) {
+    if (toSpirit) {  // (to the vision: the Filter fixed at the press, g_skTgt)
         g_skUser = now;
-        InterlockedExchange(&g_fx[FX_FILTER], FXF_GHOST);
+        InterlockedExchange(&g_fx[FX_FILTER], g_skTgt);
         return;
     }
-    if (g_skUser >= 0 && g_skUser < FX_FILTERS && now == FXF_GHOST) {
+    if (g_skUser >= 0 && g_skUser < FX_FILTERS && now == g_skTgt) {
         InterlockedExchange(&g_fx[FX_FILTER], g_skUser);
     } else if (g_skUser >= 0 && LogQuota(&g_skQFix, 5)) {  // (Options changed it: the user's new choice stays)
-        Log("spirit key: the Filter is %s now (not Spirit Vision): kept (your Filter was %s)", SkFilterName(now), SkFilterName(g_skUser));
+        Log("toggle vision: the Filter is %s now (not %s): kept (your Filter was %s)", SkFilterName(now), SkFilterName(g_skTgt), SkFilterName(g_skUser));
     }
     g_skUser = -1;
 }
@@ -114,20 +117,21 @@ static void SkActs(int a, const char *forceWhy)
 {
     if (a & SKA_STARTED) {
         g_skFrom = (int)g_fx[FX_FILTER];
+        g_skTgt = SkTarget();  // v3.80 E1: fixed for this activation (a later row change ends it)
         ++g_skOns;
         if (LogQuota(&g_skQ, 300))
-            Log("spirit key: on (%ld this session) from %s: the flash in (%.2f s, Spirit Vision at its peak, %.2f s); Duration %s, "
-                "Cooldown %s", g_skOns, SkFilterName(g_skFrom), SK_T_TOTAL, SK_T_RISE, kSkDurIni[g_skVal[1]], kSkCoolIni[g_skVal[2]]);
+            Log("toggle vision: on (%ld this session) from %s: the flash in (%.2f s, %s at its peak, %.2f s); Duration %s, "
+                "Cooldown %s", g_skOns, SkFilterName(g_skFrom), SK_T_TOTAL, SkFilterName(g_skTgt), SK_T_RISE, kSkDurIni[g_skVal[1]], kSkCoolIni[g_skVal[2]]);
     }
     if (a & SKA_TO_SPIRIT) SkSwitch(1);
     if (a & SKA_PRESSED_OUT) g_skOutWhy = "pressed again";
     if (a & SKA_TIMED_OUT) g_skOutWhy = "Duration ran out";
     if (a & SKA_TO_USER) SkSwitch(0);
     if ((a & SKA_ENDED) && LogQuota(&g_skQ, 300))
-        Log("spirit key: off (%s%s): the Filter is %s again; %s", (a & SKA_FORCED) ? "at once, no flash: " : "",
+        Log("toggle vision: off (%s%s): the Filter is %s again; %s", (a & SKA_FORCED) ? "at once, no flash: " : "",
             (a & SKA_FORCED) ? (forceWhy ? forceWhy : "?") : g_skOutWhy, SkFilterName((int)g_fx[FX_FILTER]),
             g_sk.st == SKS_COOL ? "the cooldown starts" : "ready again");
-    if ((a & SKA_READY) && !(a & SKA_ENDED)) LogV("spirit key: the cooldown is over: ready");
+    if ((a & SKA_READY) && !(a & SKA_ENDED)) LogV("toggle vision: the cooldown is over: ready");
 }
 // The end now, without a flash (Options opening, the row Off, the ini): the Filter back before anything reads it
 static void SkEndNow(const char *why)
@@ -169,13 +173,13 @@ static void SkKeyCheck(int force)
     if (taken != g_skKeyTaken) {
         SkKeyName(g_skVk, name, sizeof name);
         if (taken == -2)
-            Log("spirit key: the key %s is one of Refined's or the cheat table's keys (F5 / F6 / F7 / F9 / F12, the tests' F10 / F11): "
+            Log("toggle vision: the key %s is one of Refined's or the cheat table's keys (F5 / F6 / F7 / F9 / F12, the tests' F10 / F11): "
                 "not used (both strafe buttons %s)", name, g_skPadOn ? "still work" : "are off too: [Gameplay] SpiritKeyPad=0");
         else if (taken >= 0)
-            Log("spirit key: the key %s is bound to the game's %s (Buttons): not used while it is (both strafe buttons %s)", name,
+            Log("toggle vision: the key %s is bound to the game's %s (Buttons): not used while it is (both strafe buttons %s)", name,
                 kSkEntry[taken], g_skPadOn ? "still work" : "are off too: [Gameplay] SpiritKeyPad=0");
         else if (g_skKeyTaken != -1)
-            Log("spirit key: the key %s is free again: used", name);
+            Log("toggle vision: the key %s is free again: used", name);
         g_skKeyTaken = taken;
         SkTextOn();  // (the Spirit Key row's On line names the key only while it is used)
     }
@@ -204,7 +208,7 @@ static void SkSay(void)  // the first frame's summary (everything is installed b
     char name[8];
     g_skSaid = 1;
     SkKeyName(g_skVk, name, sizeof name);
-    Log("spirit key: %s; [Gameplay] SpiritKey %s, Duration %s, Cooldown %s; the key %s%s, both strafe buttons (MoveLeft + MoveRight, "
+    Log("toggle vision: %s; [Gameplay] SpiritKey %s, Duration %s, Cooldown %s; the key %s%s, both strafe buttons (MoveLeft + MoveRight, "
         "masks %08lX / %08lX) within %d ms %s; the flash %.2f s in, %.2f s out, the drain from Filter Strength's plain copy",
         SkAvail() ? "ready" : !g_skReadsOk ? "OFF (a read site is not the game's code)" : !g_qsTickOn ? "OFF (the 004EF982 tick is not in)" :
         "OFF (the scene pass 004EFBFD is not in)", kSkSetIni[g_skVal[0]], kSkDurIni[g_skVal[1]], kSkCoolIni[g_skVal[2]],
@@ -238,12 +242,14 @@ static void SkFrameC(void)
     force = SkForceWhy();
     if (press && !g_skVal[0]) press = 0;
     if (press && notLive) {
-        if (LogQuota(&g_skQRef, 40)) LogV("spirit key: a press in %s: nothing (only in play)", notLive);
+        if (LogQuota(&g_skQRef, 40)) LogV("toggle vision: a press in %s: nothing (only in play)", notLive);
         press = 0;
     }
-    if (press && g_sk.st == SKS_IDLE && g_fx[FX_FILTER] == FXF_GHOST) {  // (the user's own Filter is Spirit Vision already)
-        if (LogQuota(&g_skQRef, 40)) LogV("spirit key: a press: your Filter is Spirit Vision already: nothing");
-        QsSay("Spirit Vision is your Filter", 0);
+    if (press && g_sk.st == SKS_IDLE && SkTarget() && g_fx[FX_FILTER] == SkTarget()) {  // (the user's own Filter is the vision already)
+        char own[48];
+        SkOwnText(own, sizeof own, (int)g_skVal[0]);
+        if (LogQuota(&g_skQRef, 40)) LogV("toggle vision: a press: your Filter is %s already: nothing", kSkShow[g_skVal[0]]);
+        QsSay(own, 0);
         press = 0;
     }
     a = SkStep(&g_sk, dt, notLive == NULL, press, force != NULL, (float)kSkDurS[g_skVal[1]], (float)kSkCoolS[g_skVal[2]]);
@@ -252,9 +258,9 @@ static void SkFrameC(void)
         char msg[48];
         const int left = (int)ceilf(g_sk.cool);
         ++g_skRefusals;
-        sprintf_s(msg, sizeof msg, "Spirit Vision rests: %d s", left < 1 ? 1 : left);
+        SkRestText(msg, sizeof msg, left);
         QsSay(msg, 0);
-        if (LogQuota(&g_skQRef, 40)) LogV("spirit key: a press while cooling down (%.1f s left; %ld refused this session)", g_sk.cool, g_skRefusals);
+        if (LogQuota(&g_skQRef, 40)) LogV("toggle vision: a press while cooling down (%.1f s left; %ld refused this session)", g_sk.cool, g_skRefusals);
     }
     if (!notLive && dt > 0.0f) g_skSecs += dt < SK_DT_MAX ? dt : SK_DT_MAX;
 }
@@ -308,7 +314,7 @@ static void SkDrawC(void *dev, int ph, float u, int in)
     const int look = SkLookOf(in ? g_skFrom : (g_skUser >= 0 ? g_skUser : (int)g_fx[FX_FILTER]));
     float wc[3], rc[3];
     int k, j;
-    SkFlashRgb(ph, u, in, look, wc);
+    SkFlashRgbV(ph, u, in, look, SkLookOf(g_skTgt), wc);  // v3.80 E1: the chosen vision's light
     SkRingRgb(wc, rc);
     FxBase(dev);
     ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
@@ -358,57 +364,67 @@ static float SkDrainNow(void)
     float u;
     int in;
     const int ph = SkPhase(&g_sk, &u, &in);
-    if (!g_skReadsOk || !g_sk.spirit || g_fx[FX_FILTER] != FXF_GHOST || SkNotLive()) return 0.0f;
+    if (!g_skReadsOk || !g_sk.spirit || g_skTgt != FXF_GHOST || g_fx[FX_FILTER] != FXF_GHOST || SkNotLive()) return 0.0f;  // v3.80 E1: Spirit Vision only
     return SkMixA(ph, u, in);
 }
 static int SkWantsCopy(int f) { return f == FXF_GHOST && SkDrainNow() > 0.0f; }  // PvFsGrab: copy the plain frame this frame
 static float SkMixAlpha(float a) { const float m = SkDrainNow(); return m > a ? m : a; }  // PvFsMix: the larger of the two
-static int SkKeepCopy(void) { return g_sk.st == SKS_IN; }  // PvFrameEnd: keep the copy through the flash in (then released)
+static int SkKeepCopy(void) { return g_sk.st == SKS_IN && g_skTgt == FXF_GHOST; }  // PvFrameEnd: keep the copy through the flash in (then released); Spirit Vision only
 
 // ---------------------------------------------------------------- the rows (Gameplay > Powers; the Special origin page)
-enum { SKM_KEY_L, SKM_DUR_L, SKM_COOL_L, SKM_DUR_D, SKM_COOL_D, SKM_V_OFF, SKM_V_ON, SKM_V_5, SKM_V_10, SKM_V_20, SKM_V_30,
+enum { SKM_KEY_L, SKM_DUR_L, SKM_COOL_L, SKM_DUR_D, SKM_COOL_D, SKM_V_OFF, SKM_V_5, SKM_V_10, SKM_V_20, SKM_V_30,
        SKM_V_60, SKM_KEY_OFF, SKM_KEY_ON, SKM_GREY, SKM_NA, SKM_N };  // MSG_V62 + 144 .. 159 (BRIEF_COMMON: w10's ids)
 typedef char SkTextsFit[SKM_N <= 16 ? 1 : -1];
+// v3.80 E1: the four visions' value words, MSG_V65 + 151 .. 154 (IDS_380: E1's range 151 .. 170; sh4windowmod.c MsgText routes them here)
+#define SK_V65_V0 151
+#define SK_V65_N 4
 static BYTE g_txtSk[SKM_N][96];
+static BYTE g_txtSkV[SK_V65_N][32];
 static DWORD g_skIds[SK_ROWS][5];
 static int g_skRow[SK_ROWS] = { -1, -1, -1 };  // their rows on the Special origin page (gameplay.inc GpBuildPages)
 static volatile LONG g_skQIn;
 static const BYTE *SkText(int id)
 {
-    const int i = id - (MSG_V62 + 144);
+    const int i = id - (MSG_V62 + 144), j = id - (MSG_V65 + SK_V65_V0);
+    if (j >= 0 && j < SK_V65_N) return g_txtSkV[j];
     return g_txtSk[i >= 0 && i < SKM_N ? i : SKM_NA];
 }
-static void SkTextOn(void)  // the On line names the key in use
+static void SkTextOn(void)  // the On line names the vision and the key in use (v3.80 E1: "<Vision>: G, or both strafe buttons together.")
 {
     char d[96], name[8];
+    const char *const vis = kSkShow[g_skVal[0] > 0 && g_skVal[0] < SKV_N ? g_skVal[0] : SKV_SPIRIT];
     SkKeyName(g_skVk, name, sizeof name);
-    if (name[0] && g_skKeyTaken == -1 && g_skPadOn) sprintf_s(d, sizeof d, OLW_SK_ON_KEYPAD, name);
-    else if (name[0] && g_skKeyTaken == -1) sprintf_s(d, sizeof d, OLW_SK_ON_KEY, name);
-    else if (g_skPadOn) strcpy_s(d, sizeof d, OLW_SK_ON_PAD);
-    else strcpy_s(d, sizeof d, OLW_SK_ON_NONE);
+    if (name[0] && g_skKeyTaken == -1 && g_skPadOn) sprintf_s(d, sizeof d, OLW_SK_ON_KEYPAD, vis, name);
+    else if (name[0] && g_skKeyTaken == -1) sprintf_s(d, sizeof d, OLW_SK_ON_KEY, vis, name);
+    else if (g_skPadOn) sprintf_s(d, sizeof d, OLW_SK_ON_PAD, vis);
+    else sprintf_s(d, sizeof d, OLW_SK_ON_NONE, vis);
     Encode(g_txtSk[SKM_KEY_ON], sizeof g_txtSk[0], d);
 }
 static void SkTexts(void)  // gameplay.inc GpTexts (before the Options tables)
 {
     static const int kDurV[5] = { SKM_V_OFF, SKM_V_10, SKM_V_20, SKM_V_30, SKM_V_60 }, kCoolV[5] = { SKM_V_OFF, SKM_V_5, SKM_V_10, SKM_V_30, SKM_V_60 };
     int v;
-    Encode(g_txtSk[SKM_KEY_L], sizeof g_txtSk[0], OLW_SPIRITKEY_SPIRIT_KEY_L);  // v3.64 OL364
-    Encode(g_txtSk[SKM_DUR_L], sizeof g_txtSk[0], OLW_SPIRITKEY_DURATION_L);  // v3.64 OL364
-    Encode(g_txtSk[SKM_COOL_L], sizeof g_txtSk[0], OLW_SPIRITKEY_COOLDOWN_L);  // v3.64 OL364
-    Encode(g_txtSk[SKM_DUR_D], sizeof g_txtSk[0], OLW_SPIRITKEY_DURATION_D);  // v3.64 OL364
-    Encode(g_txtSk[SKM_COOL_D], sizeof g_txtSk[0], OLW_SPIRITKEY_COOLDOWN_D);  // v3.64 OL364
-    Encode(g_txtSk[SKM_V_OFF], sizeof g_txtSk[0], OLW_SPIRITKEY_SPIRIT_KEY_V_OFF);  // v3.64 OL364
-    Encode(g_txtSk[SKM_V_ON], sizeof g_txtSk[0], OLW_SPIRITKEY_SPIRIT_KEY_V_ON);  // v3.64 OL364
-    Encode(g_txtSk[SKM_V_5], sizeof g_txtSk[0], OLW_SPIRITKEY_COOLDOWN_V_5_S);  // v3.64 OL364
-    Encode(g_txtSk[SKM_V_10], sizeof g_txtSk[0], OLW_SPIRITKEY_DURATION_V_10_S);  // v3.64 OL364
-    Encode(g_txtSk[SKM_V_20], sizeof g_txtSk[0], OLW_SPIRITKEY_DURATION_V_20_S);  // v3.64 OL364
-    Encode(g_txtSk[SKM_V_30], sizeof g_txtSk[0], OLW_SPIRITKEY_DURATION_V_30_S);  // v3.64 OL364
-    Encode(g_txtSk[SKM_V_60], sizeof g_txtSk[0], OLW_SPIRITKEY_DURATION_V_60_S);  // v3.64 OL364
-    Encode(g_txtSk[SKM_KEY_OFF], sizeof g_txtSk[0], OLW_SPIRITKEY_SPIRIT_KEY_VD_OFF);  // v3.64 OL364
+    Encode(g_txtSk[SKM_KEY_L], sizeof g_txtSk[0], OLW_EFFECTS_TOGGLE_VISION_L);  // v3.64 OL364
+    Encode(g_txtSk[SKM_DUR_L], sizeof g_txtSk[0], OLW_SETUP_VISION_DURATION_L);  // v3.64 OL364
+    Encode(g_txtSk[SKM_COOL_L], sizeof g_txtSk[0], OLW_SETUP_VISION_COOLDOWN_L);  // v3.64 OL364
+    Encode(g_txtSk[SKM_DUR_D], sizeof g_txtSk[0], OLW_SETUP_VISION_DURATION_D);  // v3.64 OL364
+    Encode(g_txtSk[SKM_COOL_D], sizeof g_txtSk[0], OLW_SETUP_VISION_COOLDOWN_D);  // v3.64 OL364
+    Encode(g_txtSk[SKM_V_OFF], sizeof g_txtSk[0], OLW_EFFECTS_TOGGLE_VISION_V_OFF);  // v3.64 OL364
+    Encode(g_txtSkV[0], sizeof g_txtSkV[0], OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_VISION);  // v3.80 E1
+    Encode(g_txtSkV[1], sizeof g_txtSkV[0], OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_MONO);
+    Encode(g_txtSkV[2], sizeof g_txtSkV[0], OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION);
+    Encode(g_txtSkV[3], sizeof g_txtSkV[0], OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION);
+    Encode(g_txtSk[SKM_V_5], sizeof g_txtSk[0], OLW_SETUP_VISION_COOLDOWN_V_5_S);  // v3.64 OL364
+    Encode(g_txtSk[SKM_V_10], sizeof g_txtSk[0], OLW_SETUP_VISION_DURATION_V_10_S);  // v3.64 OL364
+    Encode(g_txtSk[SKM_V_20], sizeof g_txtSk[0], OLW_SETUP_VISION_DURATION_V_20_S);  // v3.64 OL364
+    Encode(g_txtSk[SKM_V_30], sizeof g_txtSk[0], OLW_SETUP_VISION_DURATION_V_30_S);  // v3.64 OL364
+    Encode(g_txtSk[SKM_V_60], sizeof g_txtSk[0], OLW_SETUP_VISION_DURATION_V_60_S);  // v3.64 OL364
+    Encode(g_txtSk[SKM_KEY_OFF], sizeof g_txtSk[0], OLW_EFFECTS_TOGGLE_VISION_VD_OFF);  // v3.64 OL364
     Encode(g_txtSk[SKM_GREY], sizeof g_txtSk[0], OLW_SK_NEEDS_KEY);
     Encode(g_txtSk[SKM_NA], sizeof g_txtSk[0], OLW_NA_GAME);
     SkTextOn();
-    g_skIds[0][0] = MSG_V62 + 144 + SKM_V_OFF, g_skIds[0][1] = MSG_V62 + 144 + SKM_V_ON;
+    g_skIds[0][0] = MSG_V62 + 144 + SKM_V_OFF;
+    for (v = 1; v < SKV_N; ++v) g_skIds[0][v] = MSG_V65 + SK_V65_V0 + v - 1;
     for (v = 0; v < 5; ++v) g_skIds[1][v] = MSG_V62 + 144 + kDurV[v], g_skIds[2][v] = MSG_V62 + 144 + kCoolV[v];
 }
 static void SkSetLocked(int k, int v, const char *from)  // (under GpLock where the callers hold it; the game thread)
@@ -420,14 +436,17 @@ static void SkSetLocked(int k, int v, const char *from)  // (under GpLock where 
     if (!g_iniFallback && !WritePrivateProfileStringA("Gameplay", kSkIniKey[k], k == 0 ? kSkSetIni[v] : k == 1 ? kSkDurIni[v] : kSkCoolIni[v],
                                                       g_iniPath)) {
         g_skUnsaved[k] = 1;
-        Log("spirit key: [Gameplay] %s %s (was %s; %s) applies now but could not be saved in SH4Refined.ini (error %lu)", kSkIniKey[k],
+        Log("toggle vision: [Gameplay] %s %s (was %s; %s) applies now but could not be saved in SH4Refined.ini (error %lu)", kSkIniKey[k],
             k == 0 ? kSkSetIni[v] : k == 1 ? kSkDurIni[v] : kSkCoolIni[v], k == 0 ? kSkSetIni[was] : k == 1 ? kSkDurIni[was] : kSkCoolIni[was],
             from, GetLastError());
     } else if (LogQuota(&g_skQIn, 200)) {
-        Log("spirit key: [Gameplay] %s %s (was %s; %s)", kSkIniKey[k], k == 0 ? kSkSetIni[v] : k == 1 ? kSkDurIni[v] : kSkCoolIni[v],
+        Log("toggle vision: [Gameplay] %s %s (was %s; %s)", kSkIniKey[k], k == 0 ? kSkSetIni[v] : k == 1 ? kSkDurIni[v] : kSkCoolIni[v],
             k == 0 ? kSkSetIni[was] : k == 1 ? kSkDurIni[was] : kSkCoolIni[was], from);
     }
-    if (k == 0 && !v) SkEndNow("Spirit Key Off");
+    if (k == 0 && v != was) {  // v3.80 E1: another vision (or Off) ends the running one at once
+        SkEndNow(v ? "Toggle Vision changed" : "Toggle Vision Off");
+        SkTextOn();
+    }
 }
 static int SkStepRow(int k)
 {
@@ -435,9 +454,9 @@ static int SkStepRow(int k)
     if (!SkAvail()) {
         return GreyRowBuzz();  // v3.75 Z: once per press, not every frame of a hold  // the buzzer: nothing to change
     }
-    if (k && !g_skVal[0]) {  // grey while Spirit Key is Off (look.inc LkRowGrey asks SkLkGrey): the key does nothing
+    if (k && !g_skVal[0]) {  // grey while Toggle Vision is Off (look.inc LkRowGrey asks SkLkGrey): the key does nothing
         if ((((Fn2)0x4F84A0)(0, 0x11) || (((int(__cdecl *)(int))0x5542C0)(0) & 0xC)) && LogQuota(&g_skQIn, 200))
-            LogV("spirit key: %s is grey (Spirit Key Off): the key did nothing", kSkIniKey[k]);
+            LogV("toggle vision: %s is grey (Toggle Vision Off): the key did nothing", kSkIniKey[k]);
         return 0;
     }
     v = StepValue((int)g_skVal[k], kSkCount[k]);
@@ -509,9 +528,9 @@ static int SkLkGrey(int page, int row)
 // ---------------------------------------------------------------- the ini (gameplay.inc GpReadIni / GpIniReread)
 static int SkParse(int k, const char *buf, int *known)
 {
-    if (k == 0) {
-        *known = !_stricmp(buf, "On") || !_stricmp(buf, "Off") || !strcmp(buf, "1") || !strcmp(buf, "0");
-        return *known ? (!_stricmp(buf, "On") || !strcmp(buf, "1")) : SK_SET_DEF;
+    if (k == 0) {  // v3.80 E1: Off / Night Vision / Night Vision Mono / Thermal / Spirit Vision; the old On / 1 = Spirit Vision (the ini is not rewritten)
+        const int v = SkVisionParse(buf, known);
+        return *known ? v : SK_SET_DEF;
     }
     return k == 1 ? SkSecsParse(buf, kSkDurS, 5, SK_DUR_DEF, known) : SkSecsParse(buf, kSkCoolS, 5, SK_COOL_DEF, known);
 }
@@ -521,11 +540,11 @@ static void SkReadHidden(void)
     int vk, ok;
     GetPrivateProfileStringA("Gameplay", "SpiritKeyBind", "G", buf, sizeof buf, g_iniPath);
     ok = SkKeyParse(buf, 'G', &vk);
-    if (!ok) Log("spirit key: [Gameplay] SpiritKeyBind=%s is not F1-F12, A-Z, 0-9 or None: G", buf);
-    if (vk != g_skVk && g_skSaid) Log("spirit key: [Gameplay] SpiritKeyBind read again: %s", buf);
+    if (!ok) Log("toggle vision: [Gameplay] SpiritKeyBind=%s is not F1-F12, A-Z, 0-9 or None: G", buf);
+    if (vk != g_skVk && g_skSaid) Log("toggle vision: [Gameplay] SpiritKeyBind read again: %s", buf);
     g_skVk = vk;
     vk = GetPrivateProfileIntA("Gameplay", "SpiritKeyPad", 1, g_iniPath) != 0;
-    if (vk != g_skPadOn && g_skSaid) Log("spirit key: [Gameplay] SpiritKeyPad read again: %d", vk);
+    if (vk != g_skPadOn && g_skSaid) Log("toggle vision: [Gameplay] SpiritKeyPad read again: %d", vk);
     g_skPadOn = vk;
     SkKeyCheck(1);
     SkTextOn();
@@ -539,10 +558,11 @@ static void SkReadIni(void)
         g_skVal[k] = SkParse(k, buf, &known);
         g_skSnap[k] = g_skVal[k];
         if (!known)
-            Log("spirit key: [Gameplay] %s=%s is not one of its values: %s", kSkIniKey[k], buf,
+            Log("toggle vision: [Gameplay] %s=%s is not one of its values: %s", kSkIniKey[k], buf,
                 k == 0 ? kSkSetIni[g_skVal[k]] : k == 1 ? kSkDurIni[g_skVal[k]] : kSkCoolIni[g_skVal[k]]);
     }
     if (!g_iniFallback) SkReadHidden();
+    SkTextOn();
 }
 static void SkIniReread(void)  // under GpLock
 {
@@ -557,8 +577,11 @@ static void SkIniReread(void)  // under GpLock
         if (v == (int)g_skVal[k]) continue;
         InterlockedExchange(&g_skVal[k], v);
         g_skSnap[k] = v;
-        Log("spirit key: [Gameplay] %s read again: %s", kSkIniKey[k], k == 0 ? kSkSetIni[v] : k == 1 ? kSkDurIni[v] : kSkCoolIni[v]);
-        if (k == 0 && !v) SkEndNow("[Gameplay] SpiritKey Off");
+        Log("toggle vision: [Gameplay] %s read again: %s", kSkIniKey[k], k == 0 ? kSkSetIni[v] : k == 1 ? kSkDurIni[v] : kSkCoolIni[v]);
+        if (k == 0) {  // v3.80 E1: any change of the vision ends the running one
+            SkEndNow(v ? "[Gameplay] SpiritKey changed" : "[Gameplay] SpiritKey Off");
+            SkTextOn();
+        }
     }
     SkReadHidden();
 }
@@ -572,7 +595,7 @@ static void SkInstall(void)  // gameplay.inc GameplayInstall (after the ini read
     int i, ok = 1;
     for (i = 0; i < (int)(sizeof kRead / sizeof kRead[0]); ++i)
         if (!SiteOk(&kRead[i])) {
-            Log("spirit key: %08lX is not the game's code (another mod?): the key does nothing", kRead[i].va);
+            Log("toggle vision: %08lX is not the game's code (another mod?): the key does nothing", kRead[i].va);
             ok = 0;
         }
     SkReset(&g_sk);

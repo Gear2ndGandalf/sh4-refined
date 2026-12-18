@@ -31,7 +31,8 @@ static int g_wtUser[WT_LISTS];                 // the section held the user's va
 static volatile LONG g_wtSerial[WT_LISTS];     // + 1 at every change of a list (the shown cache)
 static int g_wtTilt = 1, g_wtTiltKeep;         // [SupplyWeights] ClassTilt (hidden, 1; kept in the section when present)
 static int g_wtFallbackSaid;
-static void DtReadIni(void), DtIniReread(void), DtSnapshotOpen(void), DtDiscard(void), DtFlushLocked(int force), DtSessionLine(void);  // v3.78 DT378 (dtstore.inc, included at the end)
+static void DtReadIni(void), DtIniReread(void), DtSnapshotOpen(void), DtDiscard(void), DtFlushLocked(int force), DtSessionLine(void);
+static int DtAllocIsDefault(void);  // v3.80 G1 (dtstore.inc): the stored rarity allocation is the default  // v3.78 DT378 (dtstore.inc, included at the end)
 static int DtChanged(void);
 static unsigned g_wtEdits[WT_LISTS], g_wtWrites[WT_LISTS], g_wtWriteFails[WT_LISTS];
 static WtTally g_wtTally[WT_LISTS];            // the plans' draws this session (WtNoteDraw)
@@ -168,7 +169,7 @@ static void WtStartLine(int list, int itemsMode, int rerollOn, unsigned spread)
                  scales && (WtAllOnEqual(g_wtS[list], n) || !memcmp(g_wtS[list], kWtLEnemy, sizeof kWtLEnemy)) ?
                  "no: Reroll scales the weights (RerollSpread 1 keeps them)" : "no: the shares are not all equal (nor L_enemy)";
     else
-        legacy = WtLegacySupply(g_wtS[list], g_wtTilt) ? "yes (v3.64's drops)" : g_wtTilt != 1 ? "no: ClassTilt 0" :
+        legacy = WtLegacySupply(g_wtS[list], g_wtTilt) ? (DtAllocIsDefault() ? "yes (v3.64's drops)" : "no: items moved to another rarity") : g_wtTilt != 1 ? "no: ClassTilt 0" :
                  "no: not v3.64's shares";
     Log("weights: %s [%s]: %s; legacy draw %s; top: %s", kWtListName[list], kWtSect[list], kWtVecKindName[WtVecKind(list, g_wtS[list])],
         legacy, top);
@@ -268,7 +269,7 @@ static int WtSupplyShares(unsigned *out)
     memcpy(out, g_wtS[WT_SUPPLY], sizeof(unsigned) * WT_N_SUPPLY);
     tilt = g_wtTilt;
     GpUnlock();
-    return (WtLegacySupply(out, tilt) ? WTP_LEGACY : 0) | (tilt == 1 ? WTP_TILT : 0);
+    return (WtLegacySupply(out, tilt) && DtAllocIsDefault() ? WTP_LEGACY : 0) | (tilt == 1 ? WTP_TILT : 0);  // v3.80 G1: + the default allocation
 }
 // the session tally (not frozen; for W-B / W-C / W-D's draws): entry i was drawn from the effective shares e (bp)
 static void WtNoteDraw(int list, int i, const unsigned *e)

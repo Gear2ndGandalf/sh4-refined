@@ -16,6 +16,7 @@
 #define DT_SETTLE_MS 500u
 #define DT_SECT_T_BYTES 4096        // 26 lines of about 40 bytes
 #define DT_SECT_F_BYTES 40960       // up to 26 x 34 cells of about 24 bytes
+#define DT_SECT_R_BYTES 4096        // v3.80 G1: [DropRarity], at most 34 lines of about 30 bytes
 static DtTable g_dtT;               // stored (GpLock)
 static DtTable g_dtSnap;            // as Options opened (the yellow mark, "No" at the exit)
 static DtTable g_dtFile;            // as last read from / written to the file
@@ -24,7 +25,7 @@ static int g_dtUnsaved, g_dtUser, g_dtFallbackSaid;
 static DWORD g_dtDue;
 static volatile LONG g_dtSerial;
 static unsigned g_dtEdits, g_dtWrites, g_dtWriteFails, g_dtSaidBad, g_dtSaidScaled;
-static int g_dtSaidUnknown, g_dtSaidCell;
+static int g_dtSaidUnknown, g_dtSaidCell, g_dtSaidRar;
 
 static void DtChangedLocked(void) { InterlockedIncrement(&g_dtSerial); }
 
@@ -34,7 +35,7 @@ static int DtWriteLocked(const char *why)  // 1 = written (or nothing to write)
     static char old[DT_SECT_F_BYTES], buf[DT_SECT_F_BYTES];
     DWORD lenT = 0, lenF = 0;
     unsigned len;
-    int numsChanged, cellsChanged, ok = 1;
+    int numsChanged, cellsChanged, rarChanged, ok = 1;
     if (g_iniFallback) {
         if (!g_dtFallbackSaid++) Log("drop table: SH4Refined.ini cannot be written: the drop table applies for this session only");
         g_dtT.dirty = 0;
@@ -44,6 +45,7 @@ static int DtWriteLocked(const char *why)  // 1 = written (or nothing to write)
     g_dtT.dirty = 0;
     numsChanged = memcmp(g_dtT.num, g_dtFile.num, sizeof g_dtT.num) != 0;
     cellsChanged = memcmp(g_dtT.cell, g_dtFile.cell, sizeof g_dtT.cell) != 0;
+    rarChanged = memcmp(g_dtT.rar, g_dtFile.rar, sizeof g_dtT.rar) != 0;  // v3.80 G1
     lenT = GetPrivateProfileSectionA("DropTable", old, DT_SECT_T_BYTES, g_iniPath);
     if (numsChanged || !lenT) {  // (a missing section is written too: the user sees the 21 keys)
         len = DtFormatTableSect(&g_dtT, lenT ? old : NULL, lenT, buf, sizeof buf);
@@ -62,6 +64,16 @@ static int DtWriteLocked(const char *why)  // 1 = written (or nothing to write)
                 len ? GetLastError() : 0ul, len ? "the file" : "the section text did not fit");
         }
     }
+    if (ok && rarChanged) {  // v3.80 G1: only the non-default lines are written (a missing line = the item's default)
+        static char oldR[DT_SECT_R_BYTES], bufR[DT_SECT_R_BYTES];
+        const DWORD lenR = GetPrivateProfileSectionA("DropRarity", oldR, sizeof oldR, g_iniPath);
+        len = DtFormatRaritySect(&g_dtT, lenR ? oldR : NULL, lenR, bufR, sizeof bufR);
+        if (!len || !WritePrivateProfileSectionA("DropRarity", bufR, g_iniPath)) {
+            ok = 0;
+            Log("drop table: [DropRarity] (%s) applies now but could not be saved in SH4Refined.ini (error %lu; %s)", why,
+                len ? GetLastError() : 0ul, len ? "the file" : "the section text did not fit");
+        }
+    }
     if (!ok) {
         g_dtUnsaved = 1;
         ++g_dtWriteFails;
@@ -69,7 +81,7 @@ static int DtWriteLocked(const char *why)  // 1 = written (or nothing to write)
     }
     g_dtUnsaved = 0;
     ++g_dtWrites;
-    Log("drop table: written (%s): %s%s", why, numsChanged ? "[DropTable] " : "", cellsChanged ? "[DropFine] " : "");
+    Log("drop table: written (%s): %s%s%s", why, numsChanged ? "[DropTable] " : "", cellsChanged ? "[DropFine] " : "", rarChanged ? "[DropRarity] " : "");
     g_dtFile = g_dtT;
     g_dtFile.dirty = 0;
     return 1;
@@ -94,24 +106,28 @@ static void DtRowText(const DtTable *t, int r, char *b, size_t cap)
 // one read of both sections; start = said in full, else only when the values changed. Returns 1 when the stored table changed.
 static int DtReadLocked(int start)
 {
-    static char sT[DT_SECT_T_BYTES], sF[DT_SECT_F_BYTES];
+    static char sT[DT_SECT_T_BYTES], sF[DT_SECT_F_BYTES], sR[DT_SECT_R_BYTES];
     DtTable nt;
     DtParseInfo info;
-    DWORD lenT = 0, lenF = 0;
-    int changed, r, nCells = 0, nRows = 0;
+    DtRarInfo rinfo;
+    DWORD lenT = 0, lenF = 0, lenR = 0;
+    int changed, r, i, nCells = 0, nRows = 0, nRar = 0;
     if (!g_iniFallback) {
         lenT = GetPrivateProfileSectionA("DropTable", sT, sizeof sT, g_iniPath);
         lenF = GetPrivateProfileSectionA("DropFine", sF, sizeof sF, g_iniPath);
+        lenR = GetPrivateProfileSectionA("DropRarity", sR, sizeof sR, g_iniPath);
     }
     if (lenT >= sizeof sT - 2) LogAnomaly("drop table", "[DropTable] is longer than %u bytes: the rest of it is not read", (unsigned)sizeof sT);
     if (lenF >= sizeof sF - 2) LogAnomaly("drop table", "[DropFine] is longer than %u bytes: the rest of it is not read", (unsigned)sizeof sF);
     DtParseSections(&nt, lenT ? sT : NULL, lenT, lenF ? sF : NULL, lenF, &info);
+    DtParseRarity(&nt, lenR ? sR : NULL, lenR, &rinfo);  // v3.80 G1
+    for (i = 0; i < DT_CELLS; ++i) nRar += nt.rar[i] != kWtItems[i].drop;
     changed = !DtSameData(&nt, &g_dtT);
     for (r = 0; r < DT_ROWS; ++r) {
         if (info.bad >> r & 1u && !(g_dtSaidBad >> r & 1u)) {
             const char *v = WtSectFind(sT, lenT, DtRowKey(r));
             g_dtSaidBad |= 1u << r;
-            Log("drop table: [DropTable] %s = \"%.60s\" is not three numbers of 0 to 100 (common, uncommon, rare): its default", DtRowKey(r), v ? v : "");
+            Log("drop table: [DropTable] %s = \"%.60s\" is not three or five numbers of 0 to 100 (common, uncommon, rare, legendary, mythic): its default", DtRowKey(r), v ? v : "");
         }
         if (info.scaled >> r & 1u && !(g_dtSaidScaled >> r & 1u)) {
             char b[80];
@@ -124,6 +140,9 @@ static int DtReadLocked(int start)
     }
     if (info.badCells && !g_dtSaidCell++)
         Log("drop table: [DropFine] %d cell(s) are not a number of 0 to 100 (their item follows the three numbers), the first: %s", info.badCells, info.firstBadCell);
+    if ((rinfo.bad || rinfo.unknown) && !g_dtSaidRar++)
+        Log("drop table: [DropRarity] %d line(s) with a rarity that is no word (Common, Uncommon, Rare, Legendary, Mythic, Weapon) or a supply given Weapon: its default (the first: %s); %d line(s) of no item ignored",
+            rinfo.bad, rinfo.firstBad, rinfo.unknown);
     if ((info.unknownT || info.unknownF) && !g_dtSaidUnknown++)
         Log("drop table: %d key(s) of no enemy / no enemy.item in [DropTable] / [DropFine]: ignored and left in the file (the first: %s)",
             info.unknownT + info.unknownF, info.firstUnknown);
@@ -131,13 +150,13 @@ static int DtReadLocked(int start)
     nt.dirty = 0;
     g_dtT = nt;
     g_dtFile = nt;
-    g_dtUser = nRows || nCells;
+    g_dtUser = nRows || nCells || nRar;
     DtChangedLocked();
     if (start) {
         int cellRows = 0;
         for (r = 0; r < DT_ROWS; ++r) cellRows += DtRowHasCells(&nt, r);
-        Log("drop table: %s: %d row(s) differ from the defaults, %d hand-set cell(s) in %d row(s)", g_dtUser ? "your table" : "the defaults",
-            nRows, nCells, cellRows);
+        Log("drop table: %s: %d row(s) differ from the defaults, %d hand-set cell(s) in %d row(s), %d item(s) in another rarity", g_dtUser ? "your table" : "the defaults",
+            nRows, nCells, cellRows, nRar);
     } else {
         Log("drop table: read again (an edit of the file): %d row(s) differ from the defaults, %d hand-set cell(s)", nRows, nCells);
     }
@@ -249,6 +268,30 @@ static int DtEditNum(int row, int g, int value)  // thousandths of a percent; re
     if (g_dtT.dirty) DtEditCommon();
     GpUnlock();
     return r;
+}
+static int DtAllocIsDefault(void)  // v3.80 G1: no item sits in another rarity (v3.64's draw may run)
+{
+    int r;
+    GpLock();
+    r = WtRarIsDefault(g_dtT.rar);
+    GpUnlock();
+    return r;
+}
+static int DtEditRar(int item, int g)  // v3.80 G1: the rarity of an item (WTD_*); returns the value stored (-1 = bad, a supply given Weapon)
+{
+    int r;
+    GpLock();
+    r = DtSetRar(&g_dtT, item, g);
+    if (g_dtT.dirty) DtEditCommon();
+    GpUnlock();
+    return r;
+}
+static void DtEditResetRar(void)
+{
+    GpLock();
+    DtResetRar(&g_dtT);
+    if (g_dtT.dirty) DtEditCommon();
+    GpUnlock();
 }
 static int DtEditCell(int row, int item, int value)  // returns the value stored (-1 = bad)
 {

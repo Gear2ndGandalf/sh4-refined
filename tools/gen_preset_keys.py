@@ -55,15 +55,26 @@ WEIGHT_SECTIONS = {'randomizeritems', 'randomizerenemies', 'supplyweights'}
 DENY_SECTIONS = {'custom', 'savebanks'}  # v3.75 B1-02: save banks (kept equal to preset_sim.h PsDenied)
 DENY_KEYS = {('log', 'level'), ('textures', 'folder'), ('window', 'monitor'), ('window', 'monitorname'), ('window', 'monitorpath'),
              ('sound', 'device'), ('sound', 'devicename')}
-LIVE_SECTIONS = {'items', 'randomizer', 'randomizeritems', 'randomizerenemies', 'supplyweights', 'droptable'}
+# v3.80 L0: the four graph-style keys are the player's own view: a preset or pack never carries them (LAYOUT_380 section 4; v3.79's list
+# had none), so the rows that own them (Enemy Drops, Item Rarity, Item Spawns, Enemy Spawns) do not whitelist them
+SKIP_KEYS = {('randomizer', 'graphdrops'), ('randomizer', 'graphrarity'), ('randomizer', 'graphitems'), ('randomizer', 'graphenemies')}
+LIVE_SECTIONS = {'items', 'randomizer', 'randomizeritems', 'randomizerenemies', 'supplyweights', 'droptable', 'droprarity'}
 LIVE_GAMEPLAY_EXCEPT = {'unbreakable', 'discardbroken'}
 LIVE_KEYS = {('input', 'omnimove'), ('input', 'mapshortcut')}
 PLACEHOLDER = '...'  # a value label that stands for "the steps between", not a value
+# v3.80 L0: words an older ini, preset or pack may still carry; they stay readable although the menu no longer shows them
+# (v3.79 renamed Ammo Saver Normal -> Off and Grab Escape Stock -> Normal; v3.80 Toggle Vision reads the old On / 1 as Spirit Vision)
+KEEP_WORDS = {('gameplay', 'ammosaver'): ['Normal'], ('gameplay', 'grabbreaker'): ['Stock'], ('gameplay', 'spiritkey'): ['On', '1']}
+# v3.80 L0: [DropRarity] <Item> (LAYOUT_380 3.4): one line per item, sparse; a weapon may also say Weapon (the By Share value)
+DROPRARITY_WORDS = '|Common|Uncommon|Rare|Legendary|Mythic|Weapon|'
 
 KEY_RE = re.compile(r'^\[(\w+)\]\s+(\w+)((?:\s*/\s*\w+)*)')
 RANGE_RE = re.compile(r'^\s*(-?\d+(?:\.\d+)?)\s*(?:-|\.\.)\s*(\d+(?:\.\d+)?)')
 ALSO_RE = re.compile(r'\balso\b\s*(?:the words\s*)?([^;]*)')
 BARE_RE = re.compile(r'^\w+$')
+# v3.80 L0: a piece that names a section and no key ("[SupplyWeights] <Item>", "[DropFine] <Enemy>.<Item>", or "[S]" with the
+# keys in a note): the keys of such a section come from the tables (list_keys), not from the row text
+PLACE_RE = re.compile(r'^\[(\w+)\](?:\s+<[^<>]*>(?:\.<[^<>]*>)?)?$')
 ALIAS_RE = re.compile(r'^\s*(\w+)\s*=\s*(\w+)\s*$')  # v3.75 D5-02
 # v3.75 B1-03: kIniKeys (sh4windowmod.c) is the dll's own table of the ini's keys; its help text holds the range the dll reads
 INIKEY_RE = re.compile(r'^\s*\{\s*"(\w+)",\s*"(\w+)",\s*"[^"]*",\s*"((?:[^"\\]|\\.)*)"', re.M)
@@ -140,6 +151,8 @@ def split_parens(text, where):
 
 def parse_ini(text, where):
     """-> (keys [(section, key)], parens). Raises GenError on a piece it does not know."""
+    if text.strip().startswith('(not stored)'):  # v3.80 L0: a picker row (Enemy, Item, Rarity, Preset): nothing in the ini
+        return [], []
     outside, parens = split_parens(text, where)
     pieces = [p.strip() for p in re.split(r';| \+ ', outside)]
     keys, last_sect = [], None
@@ -147,6 +160,10 @@ def parse_ini(text, where):
         if not p:
             continue
         m = KEY_RE.match(p)
+        if not m and PLACE_RE.match(p):
+            last_sect = PLACE_RE.match(p).group(1)
+            keys.append((last_sect, None))  # v3.80 L0: placeholder, skipped by build()
+            continue
         if m:
             sect = m.group(1)
             last_sect = sect
@@ -211,7 +228,11 @@ def build():
             keys, parens = parse_ini(ini, where)
             forms.add(re.sub(r'\[\w+\] \w+', '[S] K', re.sub(r'\([^()]*\)', '(..)', ini))[:70])
             for (sect, key) in keys:
+                if key is None:
+                    continue  # v3.80 L0: "[Sect] <Item>": the section's keys come from list_keys()
                 sl, kl = sect.lower(), key.lower()
+                if (sl, kl) in SKIP_KEYS:
+                    continue
                 if sl in DENY_SECTIONS or (sl, kl) in DENY_KEYS:
                     denied.add((sect, key))
                     continue
@@ -221,6 +242,9 @@ def build():
                     rec = ini_rule(sect, key, row_rule(r, parens, where), helps, where)
                     if rec[0] == 'PKV_ENUM' and not rec[1]:
                         raise GenError('%s: [%s] %s is an ENUM with no word' % (where, sect, key))
+                    for kw in KEEP_WORDS.get((sl, kl), []):  # v3.80 L0: an older word stays readable
+                        if rec[0] == 'PKV_ENUM' and ('|' + kw.lower() + '|') not in rec[1].lower():
+                            rec = (rec[0], rec[1] + kw + '|', rec[2], rec[3])
                 k = (sl, kl)
                 if k in table:
                     if table[k]['rule'] != rec:
@@ -228,10 +252,46 @@ def build():
                                        % (where, sect, key, table[k]['rule'], rec))
                     continue
                 table[k] = {'sect': sect, 'key': key, 'rule': rec, 'where': where}
+    # v3.80 L0: the three weight sections have no key text in the rows any more (Item Spawns / Enemy Spawns / Item Rarity edit
+    # records through a picker): their keys are the tables' own, as before (21 + 34 + 34)
+    for sect, key in list_keys():
+        table.setdefault((sect.lower(), key.lower()), {'sect': sect, 'key': key, 'rule': ('PKV_WEIGHT', None, 0.0, 0.0), 'where': 'weights_sim.h'})
+    for key in item_keys():  # v3.80 L0: [DropRarity] <Item>, 34 keys, sparse
+        table.setdefault(('droprarity', key.lower()), {'sect': 'DropRarity', 'key': key, 'rule': ('PKV_ENUM', DROPRARITY_WORDS, 0.0, 0.0), 'where': 'weights_sim.h'})
     # v3.78 DT378: the 26 [DropTable] keys (no Options row yet: stage 3 adds the pages, whose rows then list the same keys)
     for key in drop_keys():
         table.setdefault(('droptable', key.lower()), {'sect': 'DropTable', 'key': key, 'rule': ('PKV_DROPROW', None, 0.0, 0.0), 'where': 'droptable_sim.h'})
     return table, denied, forms
+
+
+def weights_text():
+    with open(os.path.join(SRC, 'weights_sim.h'), 'r', encoding='utf-8', errors='replace') as f:
+        return f.read()
+
+
+def item_keys():
+    """the 34 item keys of kWtItems (Item Spawns, Item Rarity)"""
+    w = weights_text()
+    a = w[w.index('kWtItems[WT_N_ITEMS] = {'):]
+    keys = re.findall(r'\{\s*"(\w+)"\s*,\s*0x', a[:a.index('};')])
+    if len(keys) != 34:
+        raise GenError('the item keys: %d found, 34 expected' % len(keys))
+    return keys
+
+
+def enemy_keys():
+    w = weights_text()
+    a = w[w.index('kWtEnemies[WT_N_ENEMIES] = {'):]
+    keys = re.findall(r'\{\s*"(\w+)"\s*,\s*WTEG_', a[:a.index('};')])
+    if len(keys) != 21:
+        raise GenError('the enemy keys: %d found, 21 expected' % len(keys))
+    return keys
+
+
+def list_keys():
+    """[(section, key)] of the three weight sections: 34 [RandomizerItems], 21 [RandomizerEnemies], 34 [SupplyWeights]"""
+    return ([('RandomizerItems', k) for k in item_keys()] + [('RandomizerEnemies', k) for k in enemy_keys()] +
+            [('SupplyWeights', k) for k in item_keys()])
 
 
 def drop_keys():

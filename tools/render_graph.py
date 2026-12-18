@@ -11,6 +11,10 @@ v3.78 S2b: `out\\graph_dump.exe 1 snap > snap.txt` then the same command writes 
 wide panel (440 x 176 units) drawn as the game does at 1080p (factor 2.41, GrToPixels: font pixels as rectangles snapped to
 whole pixels), one picture pixel = one screen pixel.
 
+v3.80 G3, table mode: `out\\graph_dump.exe 1 table > table.txt` then the same command draws the preset overview (graph_sim.h GR_TABLE) in
+its states (g3_before, g3_armed, g3_after, g3_classic, g3_brutal, g3_generous, g3_old_keys): one picture each (472 x 182 units at the zoom),
+and g3_all.png with all of them one under the other, each with its caption.
+
 OUTDIR gets one contact sheet per table (drops_hummer.png, drops_walter.png, item_spawns.png, enemy_spawns.png,
 compact_hummer.png: the five styles, each panel at zoom x its size) and tiles_matrix.png. --parts also writes every
 panel alone (<sheet>_<style>.png), for looking at one style closely.
@@ -22,7 +26,7 @@ import zlib
 
 BG = (46, 42, 54)       # stand-in for the menu backdrop under the panel
 SHEET_BG = (20, 20, 26)
-ORDER = ["bars", "pie", "strip", "tiles", "odds"]
+ORDER = ["bars", "pie", "strip", "tiles", "odds", "table"]
 
 
 class Canvas:
@@ -174,7 +178,7 @@ def main():
         if len(imgs) == 1:
             sheet = imgs[0]
         else:   # 3 panels a row (compact ones: all in one row), a caption over each
-            per = 5 if cs[0]["w"] < 200 else 1 if cs[0]["w"] == 440 else 3
+            per = 5 if cs[0]["w"] < 200 else 1 if cs[0]["w"] == 440 or cs[0]["style"] == "table" else 3
             if cs[0]["snap"]:
                 per = 2   # v3.78 S2b: the snapped panels are 1061 x 425 px: two columns   # compact: a row; wide (440 x 176): stacked
             m, cap = 14, 22
@@ -187,6 +191,17 @@ def main():
                 sheet.blit(im, ox, oy + cap)
         sheet.png(os.path.join(a[1], name + ".png"))
         print("%s.png %dx%d (%s)" % (name, sheet.w, sheet.h, ", ".join(c["end"] for c in cs)[:120]))
+    tbl = [c for c in cases if c["style"] == "table"]   # v3.80 G3: every table state on one sheet
+    if len(tbl) > 1:
+        m, cap = 14, 22
+        pw, ph = int(tbl[0]["w"] * zoom), int(tbl[0]["h"] * zoom)
+        sheet = Canvas(m * 2 + pw, m + len(tbl) * (ph + cap + m), SHEET_BG)
+        for i, c in enumerate(tbl):
+            oy = m + i * (ph + cap + m)
+            sheet.text(font, c["sheet"].replace("_", " "), m, oy, 3, (200, 200, 120))
+            sheet.blit(render(font, c, zoom), m, oy + cap)
+        sheet.png(os.path.join(a[1], "g3_all.png"))
+        print("g3_all.png %dx%d" % (sheet.w, sheet.h))
     return 0
 
 

@@ -59,7 +59,7 @@ enum {
     WTW_NONE,          // eligible (no grey)
     WTW_ITEMS_OFF,     // 16 "Needs Items on."
     WTW_ENEMIES_OFF,   // 17 "Needs Enemies on."
-    WTW_SUPPLY_OFF,    // 18 "Needs Supply Drops on."
+    WTW_SUPPLY_OFF,    // 18 "Needs Drop Rate on." (v3.80 G2)
     WTW_OWNED,         // 19 "Already yours."
     WTW_NEVER_LOOSE,   // 20 "Its model is in too few rooms." (v3.68 A368 words; Item Types: never placeable; v3.67 WP367: Steel Pipe, Knife,
                        //    Stun Gun, Spade, the never-placeable entries left once WTW_NO_TEXT takes the Pistol and the Torch)
@@ -94,7 +94,8 @@ static void WtMaskOut(WtMask *E, unsigned char *whyOut, int n, WtMask out, int w
 // group pages Supplies / Melee / Long Clubs / Short Clubs / Others), the ini key, the item id, the page group, Supply
 // Drops' rarity group (DESIGN 7: D_g) and the facts of DESIGN 0 (fits.py, ItemGetPickupScript 0x62DD18, drops.inc).
 enum { WTG_SUPPLIES, WTG_MELEE, WTG_LONG, WTG_SHORT, WTG_OTHERS, WTG_N };
-enum { WTD_COMMON, WTD_UNCOMMON, WTD_RARE, WTD_WEAPON, WTD_N };  // drops.inc DRG_COMMON / UNCOMMON / RARE + weapons
+// v3.80 G1: five rarities (Common .. Mythic) and the weapons; kWtItems[].drop is the DEFAULT allocation, the stored one is DtTable.rar (droptable_sim.h)
+enum { WTD_COMMON, WTD_UNCOMMON, WTD_RARE, WTD_LEGENDARY, WTD_MYTHIC, WTD_WEAPON, WTD_N };  // drops.inc DRG_* + weapons
 // v3.67 WP367 (staging\v367_weapons\RESEARCH.md section 5, step 1): Refined's ItemGetPickupScript hook (pickscript.inc)
 // answers the ids the stock table 0x62DD18 lacks for five weapons with their own stock bank-1 scripts: Revolver,
 // Rusty Axe, Pickaxe and Chainsaw lose WTF_SPOT_ONLY / WTF_NEVER_DROP (plain spots and drops; wp_model.bin), the Spade
@@ -170,14 +171,24 @@ static WtMask WtItemMaskOfFlags(unsigned flags)  // every entry with any of thes
 #define WtMaskWeapons() WtItemMaskOfFlags(WTF_WEAPON)
 #define WtMaskNeverPlace() WtItemMaskOfFlags(WTF_NEVER_PLACE)
 #define WtMaskNeverDrop() WtItemMaskOfFlags(WTF_NEVER_DROP)
-static WtMask WtMaskDropGroup(int drop)  // Supply Drops' group (WTD_*)
+// v3.80 G1: the allocation of the entries to the rarities. rar = NULL: the defaults (kWtItems[].drop); else rar[i] for entry i.
+static int DtRar(const unsigned char *rar, int i) { return rar ? rar[i] : kWtItems[i].drop; }
+static int WtRarIsDefault(const unsigned char *rar)
+{
+    int i;
+    for (i = 0; rar && i < WT_N_ITEMS; ++i)
+        if (rar[i] != kWtItems[i].drop) return 0;
+    return 1;
+}
+static WtMask WtMaskDropGroupRar(const unsigned char *rar, int drop)  // v3.80 G1: Supply Drops' group (WTD_*) under an allocation
 {
     WtMask m = 0;
     int i;
     for (i = 0; i < WT_N_ITEMS; ++i)
-        if (kWtItems[i].drop == drop) m |= WT_BIT(i);
+        if (DtRar(rar, i) == drop) m |= WT_BIT(i);
     return m;
 }
+static WtMask WtMaskDropGroup(int drop) { return WtMaskDropGroupRar(NULL, drop); }  // the default allocation
 // Same World: the entries whose item is in a world's stock set (the item ids of its plain pickups and weapon spots)
 static WtMask WtItemMaskOfItems(const unsigned char *items, int cnt)
 {
@@ -530,6 +541,8 @@ static int WtLegacySupply(const unsigned *s, int classTilt)  // s[34]; ClassTilt
 {
     return classTilt == 1 && !memcmp(s, kWtLSupply, sizeof kWtLSupply);
 }
+// v3.80 G1: v3.64's draw also needs the default allocation (a moved item changes which band it is in)
+static int WtLegacySupplyRar(const unsigned *s, int classTilt, const unsigned char *rar) { return WtLegacySupply(s, classTilt) && WtRarIsDefault(rar); }
 
 // ---------------------------------------------------------------- the reroll (DESIGN 5)
 // rerollScales: Reroll By World / By Room with RerollSpread != 1 (Off never scales; Spread 1 is the identity)

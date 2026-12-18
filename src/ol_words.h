@@ -543,14 +543,24 @@
 #define OLW_EFFECTS_FILTER_D                         "A look for the whole scene."  /* Effects / Filter */
 #define OLW_EFFECTS_FILTER_V_NONE                    "None"  /* Effects / Filter */
 #define OLW_EFFECTS_FILTER_VD_NONE                   "None: the game's own picture."  /* Effects / Filter / None */
-#define OLW_EFFECTS_FILTER_V_CRT                     "CRT"  /* Effects / Filter */
-#define OLW_EFFECTS_FILTER_VD_CRT                    "CRT: an old TV's lines and glow."  /* Effects / Filter / CRT */
 #define OLW_EFFECTS_FILTER_V_VIVID                   "Vivid"  /* Effects / Filter */
 #define OLW_EFFECTS_FILTER_VD_VIVID                  "Vivid: richer colours."  /* Effects / Filter / Vivid */
+#define OLW_EFFECTS_FILTER_V_VIGNETTE                "Vignette"  /* Effects / Filter */
+#define OLW_EFFECTS_FILTER_VD_VIGNETTE               "Vignette: darker corners."  /* Effects / Filter / Vignette */
 #define OLW_EFFECTS_FILTER_V_SEPIA                   "Sepia"  /* Effects / Filter */
 #define OLW_EFFECTS_FILTER_VD_SEPIA                  "Sepia: brown old-photo tones."  /* Effects / Filter / Sepia */
+#define OLW_EFFECTS_FILTER_V_RED_REMAINS             "Red Remains"  /* Effects / Filter */
+#define OLW_EFFECTS_FILTER_VD_RED_REMAINS            "Red Remains: a grey world where only red stays."  /* Effects / Filter / Red Remains */
+#define OLW_EFFECTS_FILTER_V_INFRARED_FILM           "Infrared Film"  /* Effects / Filter */
+#define OLW_EFFECTS_FILTER_VD_INFRARED_FILM          "Infrared Film: pale leaves, dark skies, teal shade."  /* Effects / Filter / Infrared Film */
+#define OLW_EFFECTS_FILTER_V_CRT                     "CRT"  /* Effects / Filter */
+#define OLW_EFFECTS_FILTER_VD_CRT                    "CRT: an old TV's lines and glow."  /* Effects / Filter / CRT */
 #define OLW_EFFECTS_FILTER_V_OLD_FILM                "Old Film"  /* Effects / Filter */
 #define OLW_EFFECTS_FILTER_VD_OLD_FILM               "Old Film: faded, burnt edges, dust and scratches."  /* Effects / Filter / Old Film */
+#define OLW_EFFECTS_FILTER_V_RUST                    "Rust"  /* Effects / Filter */
+#define OLW_EFFECTS_FILTER_VD_RUST                   "Rust: rust and old blood gather in the dark."  /* Effects / Filter / Rust */
+#define OLW_EFFECTS_FILTER_V_MEMO_SKETCH             "Memo Sketch"  /* Effects / Filter */
+#define OLW_EFFECTS_FILTER_VD_MEMO_SKETCH            "Memo Sketch: ink lines on old paper."  /* Effects / Filter / Memo Sketch */
 #define OLW_EFFECTS_FILTER_V_NIGHT_VISION            "Night Vision"  /* Effects / Filter */
 #define OLW_EFFECTS_FILTER_VD_NIGHT_VISION           "Night Vision: a green light amplifier."  /* Effects / Filter / Night Vision */
 #define OLW_EFFECTS_FILTER_V_NIGHT_MONO              "Night Mono"  /* Effects / Filter */
@@ -559,8 +569,6 @@
 #define OLW_EFFECTS_FILTER_VD_THERMAL_VISION         "Thermal Vision: a heat camera."  /* Effects / Filter / Thermal Vision */
 #define OLW_EFFECTS_FILTER_V_SPIRIT_VISION           "Spirit Vision"  /* Effects / Filter */
 #define OLW_EFFECTS_FILTER_VD_SPIRIT_VISION          "Spirit Vision: the unseen made visible."  /* Effects / Filter / Spirit Vision */
-#define OLW_EFFECTS_FILTER_V_VIGNETTE                "Vignette"  /* Effects / Filter */
-#define OLW_EFFECTS_FILTER_VD_VIGNETTE               "Vignette: darker corners."  /* Effects / Filter / Vignette */
 #define OLW_EFFECTS_FILTER_STRENGTH_L                "Filter Strength"  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_D                "How far the filter takes the picture."  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_LOW            "Low"  /* Effects / Filter Strength */
@@ -571,12 +579,18 @@
 #define OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH          "High: the filter's full look."  /* Effects / Filter Strength / High */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA          "Ultra"  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA         "Ultra: goes beyond High, the strongest look."  /* Effects / Filter Strength / Ultra */
-#define OLW_EFFECTS_CUTSCENE_FILTER_L                "Cutscene Filter"  /* Effects / Cutscene Filter */
-#define OLW_EFFECTS_CUTSCENE_FILTER_D                "Filter and Bloom in cutscenes too."  /* Effects / Cutscene Filter */
-#define OLW_EFFECTS_CUTSCENE_FILTER_V_ON             "On"  /* Effects / Cutscene Filter */
-#define OLW_EFFECTS_CUTSCENE_FILTER_VD_ON            "On: also in cutscenes."  /* Effects / Cutscene Filter / On */
-#define OLW_EFFECTS_CUTSCENE_FILTER_V_OFF            "Off"  /* Effects / Cutscene Filter */
-#define OLW_EFFECTS_CUTSCENE_FILTER_VD_OFF           "Off: only in play."  /* Effects / Cutscene Filter / Off */
+#define OLW_EFFECTS_TOGGLE_VISION_L                  "Toggle Vision"  /* Effects / Toggle Vision */
+#define OLW_EFFECTS_TOGGLE_VISION_D                  "A key switches to a special vision and back."  /* Effects / Toggle Vision */
+#define OLW_EFFECTS_TOGGLE_VISION_V_OFF              "Off"  /* Effects / Toggle Vision */
+#define OLW_EFFECTS_TOGGLE_VISION_VD_OFF             "Off: no key."  /* Effects / Toggle Vision / Off */
+#define OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_VISION     "Night Vision"  /* Effects / Toggle Vision */
+#define OLW_EFFECTS_TOGGLE_VISION_VD_NIGHT_VISION    "Night Vision: G, or both strafe buttons together."  /* Effects / Toggle Vision / Night Vision */
+#define OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_MONO       "Night Mono"  /* Effects / Toggle Vision */
+#define OLW_EFFECTS_TOGGLE_VISION_VD_NIGHT_MONO      "Night Mono: G, or both strafe buttons together."  /* Effects / Toggle Vision / Night Mono */
+#define OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION   "Thermal Vision"  /* Effects / Toggle Vision */
+#define OLW_EFFECTS_TOGGLE_VISION_VD_THERMAL_VISION  "Thermal Vision: G, or both strafe buttons together."  /* Effects / Toggle Vision / Thermal Vision */
+#define OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION    "Spirit Vision"  /* Effects / Toggle Vision */
+#define OLW_EFFECTS_TOGGLE_VISION_VD_SPIRIT_VISION   "Spirit Vision: G, or both strafe buttons together."  /* Effects / Toggle Vision / Spirit Vision */
 #define OLW_EFFECTS_BLOOM_L                          "Bloom"  /* Effects / Bloom */
 #define OLW_EFFECTS_BLOOM_D                          "Bright lights glow."  /* Effects / Bloom */
 #define OLW_EFFECTS_BLOOM_V_OFF                      "Off"  /* Effects / Bloom */
@@ -602,25 +616,57 @@
 #define OLW_EFFECTS_COLOUR_GRADE_V_BLEACH            "Bleach"  /* Effects / Colour Grade */
 #define OLW_EFFECTS_COLOUR_GRADE_VD_BLEACH           "Bleach: hard and pale."  /* Effects / Colour Grade / Bleach */
 #define OLW_EFFECTS_OTHERWORLD_LENS_L                "Otherworld Lens"  /* Effects / Otherworld Lens */
-#define OLW_EFFECTS_OTHERWORLD_LENS_D                "Near ghosts: a warp and colour fringe."  /* Effects / Otherworld Lens */
+#define OLW_EFFECTS_OTHERWORLD_LENS_D                "Near a ghost the picture bulges and darkens."  /* Effects / Otherworld Lens */
 #define OLW_EFFECTS_OTHERWORLD_LENS_V_OFF            "Off"  /* Effects / Otherworld Lens */
 #define OLW_EFFECTS_OTHERWORLD_LENS_VD_OFF           "Off: no lens."  /* Effects / Otherworld Lens / Off */
 #define OLW_EFFECTS_OTHERWORLD_LENS_V_ON             "On"  /* Effects / Otherworld Lens */
-#define OLW_EFFECTS_OTHERWORLD_LENS_VD_ON            "On: shows near ghosts and hauntings."  /* Effects / Otherworld Lens / On */
-#define OLW_EFFECTS_PREVIEW_L                        "Preview"  /* Effects / Preview */
-#define OLW_EFFECTS_PREVIEW_D                        "What these pages show behind them."  /* Effects / Preview */
-#define OLW_EFFECTS_PREVIEW_V_OFF                    "Off"  /* Effects / Preview */
-#define OLW_EFFECTS_PREVIEW_VD_OFF                   "Off: no preview; a plain black background."  /* Effects / Preview / Off */
-#define OLW_EFFECTS_PREVIEW_V_ON                     "On"  /* Effects / Preview */
-#define OLW_EFFECTS_PREVIEW_VD_ON                    "On: your F7 picture, else the shipped one."  /* Effects / Preview / On */
-#define OLW_EFFECTS_PREVIEW_V_LIVE                   "Live"  /* Effects / Preview */
-#define OLW_EFFECTS_PREVIEW_VD_LIVE                  "Live: the stock picture; a pause shows its scene."  /* Effects / Preview / Live */
+#define OLW_EFFECTS_OTHERWORLD_LENS_VD_ON            "On: it grows as a ghost comes closer."  /* Effects / Otherworld Lens / On */
 #define OLW_EFFECTS_FILM_GRAIN_L                     "Film Grain"  /* Effects / Film Grain */
 #define OLW_EFFECTS_FILM_GRAIN_D                     "Grain over the picture."  /* Effects / Film Grain */
 #define OLW_EFFECTS_DEPTH_OF_FIELD_L                 "Depth of Field"  /* Effects / Depth of Field */
-#define OLW_EFFECTS_DEPTH_OF_FIELD_D                 "Blur by distance, and how strong."  /* Effects / Depth of Field */
+#define OLW_EFFECTS_DEPTH_OF_FIELD_D                 "Blur by distance, and a distance fog."  /* Effects / Depth of Field */
 #define OLW_EFFECTS_SHADOWS_L                        "Shadows"  /* Effects / Shadows */
 #define OLW_EFFECTS_SHADOWS_D                        "Shadows, their edge and darkness."  /* Effects / Shadows */
+#define OLW_EFFECTS_SETUP_L                          "Setup"  /* Effects / Setup */
+#define OLW_EFFECTS_SETUP_D                          "Vision key timers, cutscenes and the preview."  /* Effects / Setup */
+#define OLW_SETUP_VISION_DURATION_L                  "Vision Duration"  /* Effects > Setup / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_D                  "How long the key's vision lasts."  /* Effects > Setup / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_V_OFF              "Off"  /* Effects > Setup / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_VD_OFF             "Off: until you press the key again."  /* Effects > Setup / Vision Duration / Off */
+#define OLW_SETUP_VISION_DURATION_V_10_S             "10 s"  /* Effects > Setup / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_VD_10_S            "10 s: then back to your Filter."  /* Effects > Setup / Vision Duration / 10 s */
+#define OLW_SETUP_VISION_DURATION_V_20_S             "20 s"  /* Effects > Setup / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_VD_20_S            "20 s: then back to your Filter."  /* Effects > Setup / Vision Duration / 20 s */
+#define OLW_SETUP_VISION_DURATION_V_30_S             "30 s"  /* Effects > Setup / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_VD_30_S            "30 s: then back to your Filter."  /* Effects > Setup / Vision Duration / 30 s */
+#define OLW_SETUP_VISION_DURATION_V_60_S             "60 s"  /* Effects > Setup / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_VD_60_S            "60 s: then back to your Filter."  /* Effects > Setup / Vision Duration / 60 s */
+#define OLW_SETUP_VISION_COOLDOWN_L                  "Vision Cooldown"  /* Effects > Setup / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_D                  "Rest before the key works again."  /* Effects > Setup / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_V_OFF              "Off"  /* Effects > Setup / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_VD_OFF             "Off: the key works again at once."  /* Effects > Setup / Vision Cooldown / Off */
+#define OLW_SETUP_VISION_COOLDOWN_V_5_S              "5 s"  /* Effects > Setup / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_VD_5_S             "5 s: from when the vision ends."  /* Effects > Setup / Vision Cooldown / 5 s */
+#define OLW_SETUP_VISION_COOLDOWN_V_10_S             "10 s"  /* Effects > Setup / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_VD_10_S            "10 s: from when the vision ends."  /* Effects > Setup / Vision Cooldown / 10 s */
+#define OLW_SETUP_VISION_COOLDOWN_V_30_S             "30 s"  /* Effects > Setup / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_VD_30_S            "30 s: from when the vision ends."  /* Effects > Setup / Vision Cooldown / 30 s */
+#define OLW_SETUP_VISION_COOLDOWN_V_60_S             "60 s"  /* Effects > Setup / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_VD_60_S            "60 s: from when the vision ends."  /* Effects > Setup / Vision Cooldown / 60 s */
+#define OLW_SETUP_CUTSCENE_FILTER_L                  "Cutscene Filter"  /* Effects > Setup / Cutscene Filter */
+#define OLW_SETUP_CUTSCENE_FILTER_D                  "Filter and Bloom in cutscenes too."  /* Effects > Setup / Cutscene Filter */
+#define OLW_SETUP_CUTSCENE_FILTER_V_ON               "On"  /* Effects > Setup / Cutscene Filter */
+#define OLW_SETUP_CUTSCENE_FILTER_VD_ON              "On: also in cutscenes."  /* Effects > Setup / Cutscene Filter / On */
+#define OLW_SETUP_CUTSCENE_FILTER_V_OFF              "Off"  /* Effects > Setup / Cutscene Filter */
+#define OLW_SETUP_CUTSCENE_FILTER_VD_OFF             "Off: only in play."  /* Effects > Setup / Cutscene Filter / Off */
+#define OLW_SETUP_PREVIEW_L                          "Preview"  /* Effects > Setup / Preview */
+#define OLW_SETUP_PREVIEW_D                          "What the Effects pages show behind them."  /* Effects > Setup / Preview */
+#define OLW_SETUP_PREVIEW_V_OFF                      "Off"  /* Effects > Setup / Preview */
+#define OLW_SETUP_PREVIEW_VD_OFF                     "Off: no preview; a plain black background."  /* Effects > Setup / Preview / Off */
+#define OLW_SETUP_PREVIEW_V_ON                       "On"  /* Effects > Setup / Preview */
+#define OLW_SETUP_PREVIEW_VD_ON                      "On: your F7 picture, else the shipped one."  /* Effects > Setup / Preview / On */
+#define OLW_SETUP_PREVIEW_V_LIVE                     "Live"  /* Effects > Setup / Preview */
+#define OLW_SETUP_PREVIEW_VD_LIVE                    "Live: the stock picture; a pause shows its scene."  /* Effects > Setup / Preview / Live */
 #define OLW_DOF_IN_PLAY_L                            "In Play"  /* Effects > Depth of Field / In Play */
 #define OLW_DOF_IN_PLAY_D                            "Blur by distance while you play."  /* Effects > Depth of Field / In Play */
 #define OLW_DOF_IN_PLAY_V_OFF                        "Off"  /* Effects > Depth of Field / In Play */
@@ -645,6 +691,45 @@
 #define OLW_DOF_IN_CUTSCENES_VD_HIGH                 "High: a strong blur."  /* Effects > Depth of Field / In Cutscenes / High */
 #define OLW_DOF_IN_CUTSCENES_V_ULTRA                 "Ultra"  /* Effects > Depth of Field / In Cutscenes */
 #define OLW_DOF_IN_CUTSCENES_VD_ULTRA                "Ultra: the strongest blur, near and far."  /* Effects > Depth of Field / In Cutscenes / Ultra */
+#define OLW_DOF_FOG_L                                "Fog"  /* Effects > Depth of Field / Fog */
+#define OLW_DOF_FOG_D                                "A haze that hides what is far away."  /* Effects > Depth of Field / Fog */
+#define OLW_DOF_FOG_V_OFF                            "Off"  /* Effects > Depth of Field / Fog */
+#define OLW_DOF_FOG_VD_OFF                           "Off: no fog."  /* Effects > Depth of Field / Fog / Off */
+#define OLW_DOF_FOG_V_LOW                            "Low"  /* Effects > Depth of Field / Fog */
+#define OLW_DOF_FOG_VD_LOW                           "Low: a light haze in the distance."  /* Effects > Depth of Field / Fog / Low */
+#define OLW_DOF_FOG_V_MEDIUM                         "Medium"  /* Effects > Depth of Field / Fog */
+#define OLW_DOF_FOG_VD_MEDIUM                        "Medium: far things fade by half."  /* Effects > Depth of Field / Fog / Medium */
+#define OLW_DOF_FOG_V_HIGH                           "High"  /* Effects > Depth of Field / Fog */
+#define OLW_DOF_FOG_VD_HIGH                          "High: far things almost vanish."  /* Effects > Depth of Field / Fog / High */
+#define OLW_DOF_FOG_V_ULTRA                          "Ultra"  /* Effects > Depth of Field / Fog */
+#define OLW_DOF_FOG_VD_ULTRA                         "Ultra: you cannot see the end of a corridor."  /* Effects > Depth of Field / Fog / Ultra */
+#define OLW_DOF_FOG_DENSITY_L                        "Fog Density"  /* Effects > Depth of Field / Fog Density */
+#define OLW_DOF_FOG_DENSITY_D                        "How near the fog begins."  /* Effects > Depth of Field / Fog Density */
+#define OLW_DOF_FOG_DENSITY_V_LOW                    "Low"  /* Effects > Depth of Field / Fog Density */
+#define OLW_DOF_FOG_DENSITY_VD_LOW                   "Low: it begins far away."  /* Effects > Depth of Field / Fog Density / Low */
+#define OLW_DOF_FOG_DENSITY_V_MEDIUM                 "Medium"  /* Effects > Depth of Field / Fog Density */
+#define OLW_DOF_FOG_DENSITY_VD_MEDIUM                "Medium: it begins at the middle distance."  /* Effects > Depth of Field / Fog Density / Medium */
+#define OLW_DOF_FOG_DENSITY_V_HIGH                   "High"  /* Effects > Depth of Field / Fog Density */
+#define OLW_DOF_FOG_DENSITY_VD_HIGH                  "High: it closes in round you."  /* Effects > Depth of Field / Fog Density / High */
+#define OLW_DOF_FOG_COLOUR_L                         "Fog Colour"  /* Effects > Depth of Field / Fog Colour */
+#define OLW_DOF_FOG_COLOUR_D                         "The fog's colour."  /* Effects > Depth of Field / Fog Colour */
+#define OLW_DOF_FOG_COLOUR_V_WORLD                   "World"  /* Effects > Depth of Field / Fog Colour */
+#define OLW_DOF_FOG_COLOUR_VD_WORLD                  "World: each world's own tint."  /* Effects > Depth of Field / Fog Colour / World */
+#define OLW_DOF_FOG_COLOUR_V_GREY                    "Grey"  /* Effects > Depth of Field / Fog Colour */
+#define OLW_DOF_FOG_COLOUR_V_WHITE                   "White"  /* Effects > Depth of Field / Fog Colour */
+#define OLW_DOF_FOG_COLOUR_V_BLACK                   "Black"  /* Effects > Depth of Field / Fog Colour */
+#define OLW_DOF_FOG_COLOUR_V_BROWN                   "Brown"  /* Effects > Depth of Field / Fog Colour */
+#define OLW_DOF_FOG_COLOUR_V_GREEN                   "Green"  /* Effects > Depth of Field / Fog Colour */
+#define OLW_DOF_FOG_COLOUR_V_BLUE                    "Blue"  /* Effects > Depth of Field / Fog Colour */
+#define OLW_DOF_FOG_COLOUR_V_RED                     "Red"  /* Effects > Depth of Field / Fog Colour */
+#define OLW_DOF_FOG_SCATTER_L                        "Fog Scatter"  /* Effects > Depth of Field / Fog Scatter */
+#define OLW_DOF_FOG_SCATTER_D                        "Lights glow into the fog."  /* Effects > Depth of Field / Fog Scatter */
+#define OLW_DOF_FOG_SCATTER_V_OFF                    "Off"  /* Effects > Depth of Field / Fog Scatter */
+#define OLW_DOF_FOG_SCATTER_VD_OFF                   "Off: a flat fog."  /* Effects > Depth of Field / Fog Scatter / Off */
+#define OLW_DOF_FOG_SCATTER_V_LOW                    "Low"  /* Effects > Depth of Field / Fog Scatter */
+#define OLW_DOF_FOG_SCATTER_VD_LOW                   "Low: lamps glow a little into the fog."  /* Effects > Depth of Field / Fog Scatter / Low */
+#define OLW_DOF_FOG_SCATTER_V_HIGH                   "High"  /* Effects > Depth of Field / Fog Scatter */
+#define OLW_DOF_FOG_SCATTER_VD_HIGH                  "High: every light spreads into the fog."  /* Effects > Depth of Field / Fog Scatter / High */
 #define OLW_GRAIN_FILM_GRAIN_L                       "Film Grain"  /* Effects > Film Grain / Film Grain */
 #define OLW_GRAIN_FILM_GRAIN_D                       "Grain on or off."  /* Effects > Film Grain / Film Grain */
 #define OLW_GRAIN_FILM_GRAIN_V_OFF                   "Off"  /* Effects > Film Grain / Film Grain */
@@ -714,15 +799,15 @@
 #define OLW_GAMEPLAY_PLAYER_L                        "Player"  /* Gameplay / Player */
 #define OLW_GAMEPLAY_PLAYER_D                        "Speed, healing, escapes and No Clip."  /* Gameplay / Player */
 #define OLW_GAMEPLAY_COMBAT_L                        "Combat"  /* Gameplay / Combat */
-#define OLW_GAMEPLAY_COMBAT_D                        "Damage, charge, ammo and weapon wear."  /* Gameplay / Combat */
+#define OLW_GAMEPLAY_COMBAT_D                        "Damage, charge, ammo, wear and the Medallion."  /* Gameplay / Combat */
 #define OLW_GAMEPLAY_ITEMS_L                         "Items"  /* Gameplay / Items */
-#define OLW_GAMEPLAY_ITEMS_D                         "Shine, belt, stacks, discards, drops and Medallion."  /* Gameplay / Items */
+#define OLW_GAMEPLAY_ITEMS_D                         "Shine, belt, stacks and discards."  /* Gameplay / Items */
 #define OLW_GAMEPLAY_ENEMIES_L                       "Enemies"  /* Gameplay / Enemies */
 #define OLW_GAMEPLAY_ENEMIES_D                       "How many, how they chase, when they return."  /* Gameplay / Enemies */
 #define OLW_GAMEPLAY_POWERS_L                        "Powers"  /* Gameplay / Powers */
-#define OLW_GAMEPLAY_POWERS_D                        "Fog, trails, doubles, warps and Spirit Key."  /* Gameplay / Powers */
+#define OLW_GAMEPLAY_POWERS_D                        "Fog, trails, doubles and warps."  /* Gameplay / Powers */
 #define OLW_GAMEPLAY_RANDOMIZER_L                    "Randomizer"  /* Gameplay / Randomizer */
-#define OLW_GAMEPLAY_RANDOMIZER_D                    "Randomize items, enemies and Eileen's outfit."  /* Gameplay / Randomizer */
+#define OLW_GAMEPLAY_RANDOMIZER_D                    "Random items and enemies; drop and spawn chances."  /* Gameplay / Randomizer */
 #define OLW_GAMEPLAY_CUSTOM_CONTENT_L                "Custom Content"  /* Gameplay / Custom Content */
 #define OLW_GAMEPLAY_CUSTOM_CONTENT_D                "Your packs from Content Manager, and their cheats."  /* Gameplay / Custom Content */
 #define OLW_GAMEPLAY_BLOOD_COLOUR_L                  "Blood Colour"  /* Gameplay / Blood Colour */
@@ -854,6 +939,16 @@
 #define OLW_COMBAT_UNBREAKABLE_VD_OFF                "Off: clubs wear and break, as in the game."  /* Gameplay > Combat / Unbreakable / Off */
 #define OLW_COMBAT_UNBREAKABLE_V_ON                  "On"  /* Gameplay > Combat / Unbreakable */
 #define OLW_COMBAT_UNBREAKABLE_VD_ON                 "On: clubs never wear or break."  /* Gameplay > Combat / Unbreakable / On */
+#define OLW_COMBAT_MEDALLION_L                       "Medallion"  /* Gameplay > Combat / Medallion */
+#define OLW_COMBAT_MEDALLION_D                       "How long the Saint Medallion lasts."  /* Gameplay > Combat / Medallion */
+#define OLW_COMBAT_MEDALLION_V_NORMAL                "Normal"  /* Gameplay > Combat / Medallion */
+#define OLW_COMBAT_MEDALLION_VD_NORMAL               "Normal: it wears as in the game."  /* Gameplay > Combat / Medallion / Normal */
+#define OLW_COMBAT_MEDALLION_V_X2                    "x2"  /* Gameplay > Combat / Medallion */
+#define OLW_COMBAT_MEDALLION_VD_X2                   "x2: lasts twice as long."  /* Gameplay > Combat / Medallion / x2 */
+#define OLW_COMBAT_MEDALLION_V_X3                    "x3"  /* Gameplay > Combat / Medallion */
+#define OLW_COMBAT_MEDALLION_VD_X3                   "x3: lasts three times as long."  /* Gameplay > Combat / Medallion / x3 */
+#define OLW_COMBAT_MEDALLION_V_X4                    "x4"  /* Gameplay > Combat / Medallion */
+#define OLW_COMBAT_MEDALLION_VD_X4                   "x4: lasts four times as long."  /* Gameplay > Combat / Medallion / x4 */
 #define OLW_COMBAT_LOCK_ON_WALK_L                    "Lock-On Walk"  /* Gameplay > Combat / Lock-On Walk */
 #define OLW_COMBAT_LOCK_ON_WALK_D                    "Walk with your weapon raised, even while attacking."  /* Gameplay > Combat / Lock-On Walk */
 #define OLW_COMBAT_LOCK_ON_WALK_V_OFF                "Off"  /* Gameplay > Combat / Lock-On Walk */
@@ -884,28 +979,6 @@
 #define OLW_ITEMS_DISCARD_BROKEN_VD_OFF              "Off: broken clubs stay, as in the game."  /* Gameplay > Items / Discard Broken / Off */
 #define OLW_ITEMS_DISCARD_BROKEN_V_ON                "On"  /* Gameplay > Items / Discard Broken */
 #define OLW_ITEMS_DISCARD_BROKEN_VD_ON               "On: using a club asks to discard it."  /* Gameplay > Items / Discard Broken / On */
-#define OLW_ITEMS_SUPPLY_DROPS_L                     "Supply Drops"  /* Gameplay > Items / Supply Drops */
-#define OLW_ITEMS_SUPPLY_DROPS_D                     "Kills sometimes leave an item."  /* Gameplay > Items / Supply Drops */
-#define OLW_ITEMS_SUPPLY_DROPS_V_OFF                 "Off"  /* Gameplay > Items / Supply Drops */
-#define OLW_ITEMS_SUPPLY_DROPS_VD_OFF                "Off: kills leave nothing, as in the game."  /* Gameplay > Items / Supply Drops / Off */
-#define OLW_ITEMS_SUPPLY_DROPS_V_RARE                "Rare"  /* Gameplay > Items / Supply Drops */
-#define OLW_ITEMS_SUPPLY_DROPS_VD_RARE               "Rare: about 1 kill in 16."  /* Gameplay > Items / Supply Drops / Rare */
-#define OLW_ITEMS_SUPPLY_DROPS_V_NORMAL              "Normal"  /* Gameplay > Items / Supply Drops */
-#define OLW_ITEMS_SUPPLY_DROPS_VD_NORMAL             "Normal: about 1 kill in 8."  /* Gameplay > Items / Supply Drops / Normal */
-#define OLW_ITEMS_SUPPLY_DROPS_V_ABUNDANT            "Abundant"  /* Gameplay > Items / Supply Drops */
-#define OLW_ITEMS_SUPPLY_DROPS_VD_ABUNDANT           "Abundant: about 1 kill in 4."  /* Gameplay > Items / Supply Drops / Abundant */
-#define OLW_ITEMS_MEDALLION_L                        "Medallion"  /* Gameplay > Items / Medallion */
-#define OLW_ITEMS_MEDALLION_D                        "How long the Saint Medallion lasts."  /* Gameplay > Items / Medallion */
-#define OLW_ITEMS_MEDALLION_V_NORMAL                 "Normal"  /* Gameplay > Items / Medallion */
-#define OLW_ITEMS_MEDALLION_VD_NORMAL                "Normal: it wears as in the game."  /* Gameplay > Items / Medallion / Normal */
-#define OLW_ITEMS_MEDALLION_V_X2                     "x2"  /* Gameplay > Items / Medallion */
-#define OLW_ITEMS_MEDALLION_VD_X2                    "x2: lasts twice as long."  /* Gameplay > Items / Medallion / x2 */
-#define OLW_ITEMS_MEDALLION_V_X3                     "x3"  /* Gameplay > Items / Medallion */
-#define OLW_ITEMS_MEDALLION_VD_X3                    "x3: lasts three times as long."  /* Gameplay > Items / Medallion / x3 */
-#define OLW_ITEMS_MEDALLION_V_X4                     "x4"  /* Gameplay > Items / Medallion */
-#define OLW_ITEMS_MEDALLION_VD_X4                    "x4: lasts four times as long."  /* Gameplay > Items / Medallion / x4 */
-#define OLW_ITEMS_SUPPLY_WEIGHTS_L                   "Supply Weights"  /* Gameplay > Items / Supply Weights */
-#define OLW_ITEMS_SUPPLY_WEIGHTS_D                   "How often each item drops."  /* Gameplay > Items / Supply Weights */
 #define OLW_ENEMIES_EXTRA_ENEMIES_L                  "Extra Enemies"  /* Gameplay > Enemies / Extra Enemies */
 #define OLW_ENEMIES_EXTRA_ENEMIES_D                  "More of every monster and ghost."  /* Gameplay > Enemies / Extra Enemies */
 #define OLW_ENEMIES_EXTRA_ENEMIES_V_OFF              "Off"  /* Gameplay > Enemies / Extra Enemies */
@@ -990,38 +1063,6 @@
 #define OLW_POWERS_GHOST_TELEPORT_VD_OFF             "Off: no warp."  /* Gameplay > Powers / Ghost Teleport / Off */
 #define OLW_POWERS_GHOST_TELEPORT_V_ON               "On"  /* Gameplay > Powers / Ghost Teleport */
 #define OLW_POWERS_GHOST_TELEPORT_VD_ON              "On: behind the enemy you face, or ahead."  /* Gameplay > Powers / Ghost Teleport / On */
-#define OLW_POWERS_SPIRIT_KEY_L                      "Spirit Key"  /* Gameplay > Powers / Spirit Key */
-#define OLW_POWERS_SPIRIT_KEY_D                      "A key into Spirit Vision, and its timers."  /* Gameplay > Powers / Spirit Key */
-#define OLW_SPIRITKEY_SPIRIT_KEY_L                   "Spirit Key"  /* Powers > Spirit Key / Spirit Key */
-#define OLW_SPIRITKEY_SPIRIT_KEY_D                   "A key flashes you into Spirit Vision and back."  /* Powers > Spirit Key / Spirit Key */
-#define OLW_SPIRITKEY_SPIRIT_KEY_V_OFF               "Off"  /* Powers > Spirit Key / Spirit Key */
-#define OLW_SPIRITKEY_SPIRIT_KEY_VD_OFF              "Off: no key."  /* Powers > Spirit Key / Spirit Key / Off */
-#define OLW_SPIRITKEY_SPIRIT_KEY_V_ON                "On"  /* Powers > Spirit Key / Spirit Key */
-#define OLW_SPIRITKEY_SPIRIT_KEY_VD_ON               "On: G, or both strafe buttons together."  /* Powers > Spirit Key / Spirit Key / On */
-#define OLW_SPIRITKEY_DURATION_L                     "Duration"  /* Powers > Spirit Key / Duration */
-#define OLW_SPIRITKEY_DURATION_D                     "How long the key's Spirit Vision lasts."  /* Powers > Spirit Key / Duration */
-#define OLW_SPIRITKEY_DURATION_V_OFF                 "Off"  /* Powers > Spirit Key / Duration */
-#define OLW_SPIRITKEY_DURATION_VD_OFF                "Off: until you press the key again."  /* Powers > Spirit Key / Duration / Off */
-#define OLW_SPIRITKEY_DURATION_V_10_S                "10 s"  /* Powers > Spirit Key / Duration */
-#define OLW_SPIRITKEY_DURATION_VD_10_S               "10 s: then back to your Filter."  /* Powers > Spirit Key / Duration / 10 s */
-#define OLW_SPIRITKEY_DURATION_V_20_S                "20 s"  /* Powers > Spirit Key / Duration */
-#define OLW_SPIRITKEY_DURATION_VD_20_S               "20 s: then back to your Filter."  /* Powers > Spirit Key / Duration / 20 s */
-#define OLW_SPIRITKEY_DURATION_V_30_S                "30 s"  /* Powers > Spirit Key / Duration */
-#define OLW_SPIRITKEY_DURATION_VD_30_S               "30 s: then back to your Filter."  /* Powers > Spirit Key / Duration / 30 s */
-#define OLW_SPIRITKEY_DURATION_V_60_S                "60 s"  /* Powers > Spirit Key / Duration */
-#define OLW_SPIRITKEY_DURATION_VD_60_S               "60 s: then back to your Filter."  /* Powers > Spirit Key / Duration / 60 s */
-#define OLW_SPIRITKEY_COOLDOWN_L                     "Cooldown"  /* Powers > Spirit Key / Cooldown */
-#define OLW_SPIRITKEY_COOLDOWN_D                     "Rest before the key works again."  /* Powers > Spirit Key / Cooldown */
-#define OLW_SPIRITKEY_COOLDOWN_V_OFF                 "Off"  /* Powers > Spirit Key / Cooldown */
-#define OLW_SPIRITKEY_COOLDOWN_VD_OFF                "Off: the key works again at once."  /* Powers > Spirit Key / Cooldown / Off */
-#define OLW_SPIRITKEY_COOLDOWN_V_5_S                 "5 s"  /* Powers > Spirit Key / Cooldown */
-#define OLW_SPIRITKEY_COOLDOWN_VD_5_S                "5 s: from when Spirit Vision ends."  /* Powers > Spirit Key / Cooldown / 5 s */
-#define OLW_SPIRITKEY_COOLDOWN_V_10_S                "10 s"  /* Powers > Spirit Key / Cooldown */
-#define OLW_SPIRITKEY_COOLDOWN_VD_10_S               "10 s: from when Spirit Vision ends."  /* Powers > Spirit Key / Cooldown / 10 s */
-#define OLW_SPIRITKEY_COOLDOWN_V_30_S                "30 s"  /* Powers > Spirit Key / Cooldown */
-#define OLW_SPIRITKEY_COOLDOWN_VD_30_S               "30 s: from when Spirit Vision ends."  /* Powers > Spirit Key / Cooldown / 30 s */
-#define OLW_SPIRITKEY_COOLDOWN_V_60_S                "60 s"  /* Powers > Spirit Key / Cooldown */
-#define OLW_SPIRITKEY_COOLDOWN_VD_60_S               "60 s: from when Spirit Vision ends."  /* Powers > Spirit Key / Cooldown / 60 s */
 #define OLW_RANDO_ITEMS_L                            "Items"  /* Gameplay > Randomizer / Items */
 #define OLW_RANDO_ITEMS_D                            "Where pickups come from."  /* Gameplay > Randomizer / Items */
 #define OLW_RANDO_ITEMS_V_OFF                        "Off"  /* Gameplay > Randomizer / Items */
@@ -1059,522 +1100,29 @@
 #define OLW_RANDO_REROLL_L                           "Reroll"  /* Gameplay > Randomizer / Reroll */
 #define OLW_RANDO_REROLL_D                           "When to draw again. Retrying a load never does."  /* Gameplay > Randomizer / Reroll */
 #define OLW_RANDO_REROLL_V_OFF                       "Off"  /* Gameplay > Randomizer / Reroll */
-#define OLW_RANDO_REROLL_VD_OFF                      "Off: one draw, with your weights exactly."  /* Gameplay > Randomizer / Reroll / Off */
+#define OLW_RANDO_REROLL_VD_OFF                      "Off: one draw, with your shares exactly."  /* Gameplay > Randomizer / Reroll / Off */
 #define OLW_RANDO_REROLL_V_BY_WORLD                  "By World"  /* Gameplay > Randomizer / Reroll */
-#define OLW_RANDO_REROLL_VD_BY_WORLD                 "By World: new weights and draw each world entry."  /* Gameplay > Randomizer / Reroll / By World */
+#define OLW_RANDO_REROLL_VD_BY_WORLD                 "By World: new shares and a new draw each world."  /* Gameplay > Randomizer / Reroll / By World */
 #define OLW_RANDO_REROLL_V_BY_ROOM                   "By Room"  /* Gameplay > Randomizer / Reroll */
-#define OLW_RANDO_REROLL_VD_BY_ROOM                  "By Room: new weights and a new draw each room."  /* Gameplay > Randomizer / Reroll / By Room */
-#define OLW_RANDO_ITEM_TYPES_L                       "Item Types"  /* Gameplay > Randomizer / Item Types */
-#define OLW_RANDO_ITEM_TYPES_D                       "How often each item is drawn."  /* Gameplay > Randomizer / Item Types */
-#define OLW_RANDO_ENEMY_TYPES_L                      "Enemy Types"  /* Gameplay > Randomizer / Enemy Types */
-#define OLW_RANDO_ENEMY_TYPES_D                      "How often each enemy is drawn."  /* Gameplay > Randomizer / Enemy Types */
+#define OLW_RANDO_REROLL_VD_BY_ROOM                  "By Room: new shares and a new draw each room."  /* Gameplay > Randomizer / Reroll / By Room */
+#define OLW_RANDO_ONE_WEAPON_MODE_L                  "One Weapon Mode"  /* Gameplay > Randomizer / One Weapon Mode */
+#define OLW_RANDO_ONE_WEAPON_MODE_D                  "Random weapons in One Weapon games."  /* Gameplay > Randomizer / One Weapon Mode */
+#define OLW_RANDO_ONE_WEAPON_MODE_V_OFF              "Off"  /* Gameplay > Randomizer / One Weapon Mode */
+#define OLW_RANDO_ONE_WEAPON_MODE_VD_OFF             "Off: One Weapon games get no random weapons."  /* Gameplay > Randomizer / One Weapon Mode / Off */
+#define OLW_RANDO_ONE_WEAPON_MODE_V_ON               "On"  /* Gameplay > Randomizer / One Weapon Mode */
+#define OLW_RANDO_ONE_WEAPON_MODE_VD_ON              "On: One Weapon games get random weapons too."  /* Gameplay > Randomizer / One Weapon Mode / On */
+#define OLW_RANDO_WEAPON_LIMITS_L                    "Weapon Limits"  /* Gameplay > Randomizer / Weapon Limits */
+#define OLW_RANDO_WEAPON_LIMITS_D                    "Keeps each weapon to places where it works."  /* Gameplay > Randomizer / Weapon Limits */
+#define OLW_RANDO_WEAPON_LIMITS_V_SAFE               "Safe"  /* Gameplay > Randomizer / Weapon Limits */
+#define OLW_RANDO_WEAPON_LIMITS_VD_SAFE              "Safe: only weapons that work where they land."  /* Gameplay > Randomizer / Weapon Limits / Safe */
+#define OLW_RANDO_WEAPON_LIMITS_V_OFF                "Off"  /* Gameplay > Randomizer / Weapon Limits */
+#define OLW_RANDO_WEAPON_LIMITS_VD_OFF               "Off: every weapon, anywhere; some may not work."  /* Gameplay > Randomizer / Weapon Limits / Off */
 #define OLW_RANDO_CHANCES_L                          "Chances"  /* Gameplay > Randomizer / Chances */
-#define OLW_RANDO_CHANCES_D                          "How likely each drop and spawn is."  /* Gameplay > Randomizer / Chances */
+#define OLW_RANDO_CHANCES_D                          "Presets, and every drop and spawn chance."  /* Gameplay > Randomizer / Chances */
 #define OLW_RANDO_ROLL_NOW_L                         "Roll Now"  /* Gameplay > Randomizer / Roll Now */
 #define OLW_RANDO_ROLL_NOW_D                         "A new seed now; loads keep it until a New Game."  /* Gameplay > Randomizer / Roll Now */
-#define OLW_IT_ONE_WEAPON_MODE_L                     "One Weapon Mode"  /* Randomizer > Item Types / One Weapon Mode */
-#define OLW_IT_ONE_WEAPON_MODE_D                     "Random weapons in One Weapon games."  /* Randomizer > Item Types / One Weapon Mode */
-#define OLW_IT_ONE_WEAPON_MODE_V_OFF                 "Off"  /* Randomizer > Item Types / One Weapon Mode */
-#define OLW_IT_ONE_WEAPON_MODE_VD_OFF                "Off: One Weapon games get no random weapons."  /* Randomizer > Item Types / One Weapon Mode / Off */
-#define OLW_IT_ONE_WEAPON_MODE_V_ON                  "On"  /* Randomizer > Item Types / One Weapon Mode */
-#define OLW_IT_ONE_WEAPON_MODE_VD_ON                 "On: One Weapon games get random weapons too."  /* Randomizer > Item Types / One Weapon Mode / On */
-#define OLW_IT_WEAPON_LIMITS_L                       "Weapon Limits"  /* Randomizer > Item Types / Weapon Limits */
-#define OLW_IT_WEAPON_LIMITS_D                       "Keeps each weapon to places where it works."  /* Randomizer > Item Types / Weapon Limits */
-#define OLW_IT_WEAPON_LIMITS_V_SAFE                  "Safe"  /* Randomizer > Item Types / Weapon Limits */
-#define OLW_IT_WEAPON_LIMITS_VD_SAFE                 "Safe: only weapons that work where they land."  /* Randomizer > Item Types / Weapon Limits / Safe */
-#define OLW_IT_WEAPON_LIMITS_V_OFF                   "Off"  /* Randomizer > Item Types / Weapon Limits */
-#define OLW_IT_WEAPON_LIMITS_VD_OFF                  "Off: any weapon, anywhere; may crash. Testing only."  /* Randomizer > Item Types / Weapon Limits / Off */
-#define OLW_IT_SUPPLIES_L                            "Supplies"  /* Randomizer > Item Types / Supplies */
-#define OLW_IT_SUPPLIES_D                            "Healing, ammo and special items."  /* Randomizer > Item Types / Supplies */
-#define OLW_IT_MELEE_L                               "Melee"  /* Randomizer > Item Types / Melee */
-#define OLW_IT_MELEE_D                               "Pipes, blades, bats, axes and the chainsaw."  /* Randomizer > Item Types / Melee */
-#define OLW_IT_LONG_CLUBS_L                          "Long Clubs"  /* Randomizer > Item Types / Long Clubs */
-#define OLW_IT_LONG_CLUBS_D                          "Driver, 3-Wood and the 3 to 5 Irons."  /* Randomizer > Item Types / Long Clubs */
-#define OLW_IT_SHORT_CLUBS_L                         "Short Clubs"  /* Randomizer > Item Types / Short Clubs */
-#define OLW_IT_SHORT_CLUBS_D                         "6 to 9 Irons, wedges and the putter."  /* Randomizer > Item Types / Short Clubs */
-#define OLW_IT_OTHERS_L                              "Others"  /* Randomizer > Item Types / Others */
-#define OLW_IT_OTHERS_D                              "Pistol, Revolver, Stun Gun, Bug Spray, Torch."  /* Randomizer > Item Types / Others */
-#define OLW_IT_SUPPLIES_NUTRITION_DRINK_L            "Nutrition Drink"  /* Item Types > Supplies / Nutrition Drink */
-#define OLW_IT_SUPPLIES_NUTRITION_DRINK_D            "How often it is drawn. 0 % never."  /* Item Types > Supplies / Nutrition Drink */
-#define OLW_IT_SUPPLIES_NUTRITION_DRINK_V_0_0        "0.0 %"  /* Item Types > Supplies / Nutrition Drink */
-#define OLW_IT_SUPPLIES_NUTRITION_DRINK_V_0_2        "0.2 %"  /* Item Types > Supplies / Nutrition Drink */
-#define OLW_IT_SUPPLIES_NUTRITION_DRINK_V_100_0      "100.0 %"  /* Item Types > Supplies / Nutrition Drink */
-#define OLW_IT_SUPPLIES_AMPOULE_L                    "Ampoule"  /* Item Types > Supplies / Ampoule */
-#define OLW_IT_SUPPLIES_AMPOULE_D                    "How often it is drawn. 0 % never."  /* Item Types > Supplies / Ampoule */
-#define OLW_IT_SUPPLIES_AMPOULE_V_0_0                "0.0 %"  /* Item Types > Supplies / Ampoule */
-#define OLW_IT_SUPPLIES_AMPOULE_V_0_2                "0.2 %"  /* Item Types > Supplies / Ampoule */
-#define OLW_IT_SUPPLIES_AMPOULE_V_100_0              "100.0 %"  /* Item Types > Supplies / Ampoule */
-#define OLW_IT_SUPPLIES_MEDICAL_KIT_L                "Medical Kit"  /* Item Types > Supplies / Medical Kit */
-#define OLW_IT_SUPPLIES_MEDICAL_KIT_D                "How often it is drawn. 0 % never."  /* Item Types > Supplies / Medical Kit */
-#define OLW_IT_SUPPLIES_MEDICAL_KIT_V_0_0            "0.0 %"  /* Item Types > Supplies / Medical Kit */
-#define OLW_IT_SUPPLIES_MEDICAL_KIT_V_0_2            "0.2 %"  /* Item Types > Supplies / Medical Kit */
-#define OLW_IT_SUPPLIES_MEDICAL_KIT_V_100_0          "100.0 %"  /* Item Types > Supplies / Medical Kit */
-#define OLW_IT_SUPPLIES_PISTOL_BULLETS_L             "Pistol Bullets"  /* Item Types > Supplies / Pistol Bullets */
-#define OLW_IT_SUPPLIES_PISTOL_BULLETS_D             "How often it is drawn. 0 % never."  /* Item Types > Supplies / Pistol Bullets */
-#define OLW_IT_SUPPLIES_PISTOL_BULLETS_V_0_0         "0.0 %"  /* Item Types > Supplies / Pistol Bullets */
-#define OLW_IT_SUPPLIES_PISTOL_BULLETS_V_0_2         "0.2 %"  /* Item Types > Supplies / Pistol Bullets */
-#define OLW_IT_SUPPLIES_PISTOL_BULLETS_V_100_0       "100.0 %"  /* Item Types > Supplies / Pistol Bullets */
-#define OLW_IT_SUPPLIES_REVOLVER_BULLETS_L           "Revolver Bullets"  /* Item Types > Supplies / Revolver Bullets */
-#define OLW_IT_SUPPLIES_REVOLVER_BULLETS_D           "How often it is drawn. 0 % never."  /* Item Types > Supplies / Revolver Bullets */
-#define OLW_IT_SUPPLIES_REVOLVER_BULLETS_V_0_0       "0.0 %"  /* Item Types > Supplies / Revolver Bullets */
-#define OLW_IT_SUPPLIES_REVOLVER_BULLETS_V_0_2       "0.2 %"  /* Item Types > Supplies / Revolver Bullets */
-#define OLW_IT_SUPPLIES_REVOLVER_BULLETS_V_100_0     "100.0 %"  /* Item Types > Supplies / Revolver Bullets */
-#define OLW_IT_SUPPLIES_SILVER_BULLETS_L             "Silver Bullets"  /* Item Types > Supplies / Silver Bullets */
-#define OLW_IT_SUPPLIES_SILVER_BULLETS_D             "How often it is drawn. 0 % never."  /* Item Types > Supplies / Silver Bullets */
-#define OLW_IT_SUPPLIES_SILVER_BULLETS_V_0_0         "0.0 %"  /* Item Types > Supplies / Silver Bullets */
-#define OLW_IT_SUPPLIES_SILVER_BULLETS_V_0_2         "0.2 %"  /* Item Types > Supplies / Silver Bullets */
-#define OLW_IT_SUPPLIES_SILVER_BULLETS_V_100_0       "100.0 %"  /* Item Types > Supplies / Silver Bullets */
-#define OLW_IT_SUPPLIES_HOLY_CANDLE_L                "Holy Candle"  /* Item Types > Supplies / Holy Candle */
-#define OLW_IT_SUPPLIES_HOLY_CANDLE_D                "How often it is drawn. 0 % never."  /* Item Types > Supplies / Holy Candle */
-#define OLW_IT_SUPPLIES_HOLY_CANDLE_V_0_0            "0.0 %"  /* Item Types > Supplies / Holy Candle */
-#define OLW_IT_SUPPLIES_HOLY_CANDLE_V_0_2            "0.2 %"  /* Item Types > Supplies / Holy Candle */
-#define OLW_IT_SUPPLIES_HOLY_CANDLE_V_100_0          "100.0 %"  /* Item Types > Supplies / Holy Candle */
-#define OLW_IT_SUPPLIES_SAINT_MEDALLION_L            "Saint Medallion"  /* Item Types > Supplies / Saint Medallion */
-#define OLW_IT_SUPPLIES_SAINT_MEDALLION_D            "How often it is drawn. 0 % never."  /* Item Types > Supplies / Saint Medallion */
-#define OLW_IT_SUPPLIES_SAINT_MEDALLION_V_0_0        "0.0 %"  /* Item Types > Supplies / Saint Medallion */
-#define OLW_IT_SUPPLIES_SAINT_MEDALLION_V_0_2        "0.2 %"  /* Item Types > Supplies / Saint Medallion */
-#define OLW_IT_SUPPLIES_SAINT_MEDALLION_V_100_0      "100.0 %"  /* Item Types > Supplies / Saint Medallion */
-#define OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_L         "Sword of Obedience"  /* Item Types > Supplies / Sword of Obedience */
-#define OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_D         "How often it is drawn. 0 % never."  /* Item Types > Supplies / Sword of Obedience */
-#define OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_V_0_0     "0.0 %"  /* Item Types > Supplies / Sword of Obedience */
-#define OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_V_0_2     "0.2 %"  /* Item Types > Supplies / Sword of Obedience */
-#define OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_V_100_0   "100.0 %"  /* Item Types > Supplies / Sword of Obedience */
-#define OLW_IT_MELEE_STEEL_PIPE_L                    "Steel Pipe"  /* Item Types > Melee / Steel Pipe */
-#define OLW_IT_MELEE_STEEL_PIPE_D                    "How often it is drawn. 0 % never."  /* Item Types > Melee / Steel Pipe */
-#define OLW_IT_MELEE_STEEL_PIPE_V_0_0                "0.0 %"  /* Item Types > Melee / Steel Pipe */
-#define OLW_IT_MELEE_STEEL_PIPE_V_0_2                "0.2 %"  /* Item Types > Melee / Steel Pipe */
-#define OLW_IT_MELEE_STEEL_PIPE_V_100_0              "100.0 %"  /* Item Types > Melee / Steel Pipe */
-#define OLW_IT_MELEE_CUTTER_KNIFE_L                  "Cutter Knife"  /* Item Types > Melee / Cutter Knife */
-#define OLW_IT_MELEE_CUTTER_KNIFE_D                  "How often it is drawn. 0 % never."  /* Item Types > Melee / Cutter Knife */
-#define OLW_IT_MELEE_CUTTER_KNIFE_V_0_0              "0.0 %"  /* Item Types > Melee / Cutter Knife */
-#define OLW_IT_MELEE_CUTTER_KNIFE_V_0_2              "0.2 %"  /* Item Types > Melee / Cutter Knife */
-#define OLW_IT_MELEE_CUTTER_KNIFE_V_100_0            "100.0 %"  /* Item Types > Melee / Cutter Knife */
-#define OLW_IT_MELEE_ALUMINIUM_BAT_L                 "Aluminium Bat"  /* Item Types > Melee / Aluminium Bat */
-#define OLW_IT_MELEE_ALUMINIUM_BAT_D                 "How often it is drawn. 0 % never."  /* Item Types > Melee / Aluminium Bat */
-#define OLW_IT_MELEE_ALUMINIUM_BAT_V_0_0             "0.0 %"  /* Item Types > Melee / Aluminium Bat */
-#define OLW_IT_MELEE_ALUMINIUM_BAT_V_0_2             "0.2 %"  /* Item Types > Melee / Aluminium Bat */
-#define OLW_IT_MELEE_ALUMINIUM_BAT_V_100_0           "100.0 %"  /* Item Types > Melee / Aluminium Bat */
-#define OLW_IT_MELEE_WINE_BOTTLE_L                   "Wine Bottle"  /* Item Types > Melee / Wine Bottle */
-#define OLW_IT_MELEE_WINE_BOTTLE_D                   "How often it is drawn. 0 % never."  /* Item Types > Melee / Wine Bottle */
-#define OLW_IT_MELEE_WINE_BOTTLE_V_0_0               "0.0 %"  /* Item Types > Melee / Wine Bottle */
-#define OLW_IT_MELEE_WINE_BOTTLE_V_0_2               "0.2 %"  /* Item Types > Melee / Wine Bottle */
-#define OLW_IT_MELEE_WINE_BOTTLE_V_100_0             "100.0 %"  /* Item Types > Melee / Wine Bottle */
-#define OLW_IT_MELEE_SPADE_L                         "Spade"  /* Item Types > Melee / Spade */
-#define OLW_IT_MELEE_SPADE_D                         "How often it is drawn. 0 % never."  /* Item Types > Melee / Spade */
-#define OLW_IT_MELEE_SPADE_V_0_0                     "0.0 %"  /* Item Types > Melee / Spade */
-#define OLW_IT_MELEE_SPADE_V_0_2                     "0.2 %"  /* Item Types > Melee / Spade */
-#define OLW_IT_MELEE_SPADE_V_100_0                   "100.0 %"  /* Item Types > Melee / Spade */
-#define OLW_IT_MELEE_RUSTY_AXE_L                     "Rusty Axe"  /* Item Types > Melee / Rusty Axe */
-#define OLW_IT_MELEE_RUSTY_AXE_D                     "How often it is drawn. 0 % never."  /* Item Types > Melee / Rusty Axe */
-#define OLW_IT_MELEE_RUSTY_AXE_V_0_0                 "0.0 %"  /* Item Types > Melee / Rusty Axe */
-#define OLW_IT_MELEE_RUSTY_AXE_V_0_2                 "0.2 %"  /* Item Types > Melee / Rusty Axe */
-#define OLW_IT_MELEE_RUSTY_AXE_V_100_0               "100.0 %"  /* Item Types > Melee / Rusty Axe */
-#define OLW_IT_MELEE_PICKAXE_OF_DESPAIR_L            "Pickaxe of Despair"  /* Item Types > Melee / Pickaxe of Despair */
-#define OLW_IT_MELEE_PICKAXE_OF_DESPAIR_D            "How often it is drawn. 0 % never."  /* Item Types > Melee / Pickaxe of Despair */
-#define OLW_IT_MELEE_PICKAXE_OF_DESPAIR_V_0_0        "0.0 %"  /* Item Types > Melee / Pickaxe of Despair */
-#define OLW_IT_MELEE_PICKAXE_OF_DESPAIR_V_0_2        "0.2 %"  /* Item Types > Melee / Pickaxe of Despair */
-#define OLW_IT_MELEE_PICKAXE_OF_DESPAIR_V_100_0      "100.0 %"  /* Item Types > Melee / Pickaxe of Despair */
-#define OLW_IT_MELEE_CHAINSAW_L                      "Chainsaw"  /* Item Types > Melee / Chainsaw */
-#define OLW_IT_MELEE_CHAINSAW_D                      "How often it is drawn. 0 % never."  /* Item Types > Melee / Chainsaw */
-#define OLW_IT_MELEE_CHAINSAW_V_0_0                  "0.0 %"  /* Item Types > Melee / Chainsaw */
-#define OLW_IT_MELEE_CHAINSAW_V_0_2                  "0.2 %"  /* Item Types > Melee / Chainsaw */
-#define OLW_IT_MELEE_CHAINSAW_V_100_0                "100.0 %"  /* Item Types > Melee / Chainsaw */
-#define OLW_IT_LONGCLUBS_DRIVER_L                    "Driver"  /* Item Types > Long Clubs / Driver */
-#define OLW_IT_LONGCLUBS_DRIVER_D                    "How often it is drawn. 0 % never."  /* Item Types > Long Clubs / Driver */
-#define OLW_IT_LONGCLUBS_DRIVER_V_0_0                "0.0 %"  /* Item Types > Long Clubs / Driver */
-#define OLW_IT_LONGCLUBS_DRIVER_V_0_2                "0.2 %"  /* Item Types > Long Clubs / Driver */
-#define OLW_IT_LONGCLUBS_DRIVER_V_100_0              "100.0 %"  /* Item Types > Long Clubs / Driver */
-#define OLW_IT_LONGCLUBS_3_WOOD_L                    "3-Wood"  /* Item Types > Long Clubs / 3-Wood */
-#define OLW_IT_LONGCLUBS_3_WOOD_D                    "How often it is drawn. 0 % never."  /* Item Types > Long Clubs / 3-Wood */
-#define OLW_IT_LONGCLUBS_3_WOOD_V_0_0                "0.0 %"  /* Item Types > Long Clubs / 3-Wood */
-#define OLW_IT_LONGCLUBS_3_WOOD_V_0_2                "0.2 %"  /* Item Types > Long Clubs / 3-Wood */
-#define OLW_IT_LONGCLUBS_3_WOOD_V_100_0              "100.0 %"  /* Item Types > Long Clubs / 3-Wood */
-#define OLW_IT_LONGCLUBS_3_IRON_L                    "3-Iron"  /* Item Types > Long Clubs / 3-Iron */
-#define OLW_IT_LONGCLUBS_3_IRON_D                    "How often it is drawn. 0 % never."  /* Item Types > Long Clubs / 3-Iron */
-#define OLW_IT_LONGCLUBS_3_IRON_V_0_0                "0.0 %"  /* Item Types > Long Clubs / 3-Iron */
-#define OLW_IT_LONGCLUBS_3_IRON_V_0_2                "0.2 %"  /* Item Types > Long Clubs / 3-Iron */
-#define OLW_IT_LONGCLUBS_3_IRON_V_100_0              "100.0 %"  /* Item Types > Long Clubs / 3-Iron */
-#define OLW_IT_LONGCLUBS_4_IRON_L                    "4-Iron"  /* Item Types > Long Clubs / 4-Iron */
-#define OLW_IT_LONGCLUBS_4_IRON_D                    "How often it is drawn. 0 % never."  /* Item Types > Long Clubs / 4-Iron */
-#define OLW_IT_LONGCLUBS_4_IRON_V_0_0                "0.0 %"  /* Item Types > Long Clubs / 4-Iron */
-#define OLW_IT_LONGCLUBS_4_IRON_V_0_2                "0.2 %"  /* Item Types > Long Clubs / 4-Iron */
-#define OLW_IT_LONGCLUBS_4_IRON_V_100_0              "100.0 %"  /* Item Types > Long Clubs / 4-Iron */
-#define OLW_IT_LONGCLUBS_5_IRON_L                    "5-Iron"  /* Item Types > Long Clubs / 5-Iron */
-#define OLW_IT_LONGCLUBS_5_IRON_D                    "How often it is drawn. 0 % never."  /* Item Types > Long Clubs / 5-Iron */
-#define OLW_IT_LONGCLUBS_5_IRON_V_0_0                "0.0 %"  /* Item Types > Long Clubs / 5-Iron */
-#define OLW_IT_LONGCLUBS_5_IRON_V_0_2                "0.2 %"  /* Item Types > Long Clubs / 5-Iron */
-#define OLW_IT_LONGCLUBS_5_IRON_V_100_0              "100.0 %"  /* Item Types > Long Clubs / 5-Iron */
-#define OLW_IT_SHORTCLUBS_6_IRON_L                   "6-Iron"  /* Item Types > Short Clubs / 6-Iron */
-#define OLW_IT_SHORTCLUBS_6_IRON_D                   "How often it is drawn. 0 % never."  /* Item Types > Short Clubs / 6-Iron */
-#define OLW_IT_SHORTCLUBS_6_IRON_V_0_0               "0.0 %"  /* Item Types > Short Clubs / 6-Iron */
-#define OLW_IT_SHORTCLUBS_6_IRON_V_0_2               "0.2 %"  /* Item Types > Short Clubs / 6-Iron */
-#define OLW_IT_SHORTCLUBS_6_IRON_V_100_0             "100.0 %"  /* Item Types > Short Clubs / 6-Iron */
-#define OLW_IT_SHORTCLUBS_7_IRON_L                   "7-Iron"  /* Item Types > Short Clubs / 7-Iron */
-#define OLW_IT_SHORTCLUBS_7_IRON_D                   "How often it is drawn. 0 % never."  /* Item Types > Short Clubs / 7-Iron */
-#define OLW_IT_SHORTCLUBS_7_IRON_V_0_0               "0.0 %"  /* Item Types > Short Clubs / 7-Iron */
-#define OLW_IT_SHORTCLUBS_7_IRON_V_0_2               "0.2 %"  /* Item Types > Short Clubs / 7-Iron */
-#define OLW_IT_SHORTCLUBS_7_IRON_V_100_0             "100.0 %"  /* Item Types > Short Clubs / 7-Iron */
-#define OLW_IT_SHORTCLUBS_8_IRON_L                   "8-Iron"  /* Item Types > Short Clubs / 8-Iron */
-#define OLW_IT_SHORTCLUBS_8_IRON_D                   "How often it is drawn. 0 % never."  /* Item Types > Short Clubs / 8-Iron */
-#define OLW_IT_SHORTCLUBS_8_IRON_V_0_0               "0.0 %"  /* Item Types > Short Clubs / 8-Iron */
-#define OLW_IT_SHORTCLUBS_8_IRON_V_0_2               "0.2 %"  /* Item Types > Short Clubs / 8-Iron */
-#define OLW_IT_SHORTCLUBS_8_IRON_V_100_0             "100.0 %"  /* Item Types > Short Clubs / 8-Iron */
-#define OLW_IT_SHORTCLUBS_9_IRON_L                   "9-Iron"  /* Item Types > Short Clubs / 9-Iron */
-#define OLW_IT_SHORTCLUBS_9_IRON_D                   "How often it is drawn. 0 % never."  /* Item Types > Short Clubs / 9-Iron */
-#define OLW_IT_SHORTCLUBS_9_IRON_V_0_0               "0.0 %"  /* Item Types > Short Clubs / 9-Iron */
-#define OLW_IT_SHORTCLUBS_9_IRON_V_0_2               "0.2 %"  /* Item Types > Short Clubs / 9-Iron */
-#define OLW_IT_SHORTCLUBS_9_IRON_V_100_0             "100.0 %"  /* Item Types > Short Clubs / 9-Iron */
-#define OLW_IT_SHORTCLUBS_PITCHING_WEDGE_L           "Pitching Wedge"  /* Item Types > Short Clubs / Pitching Wedge */
-#define OLW_IT_SHORTCLUBS_PITCHING_WEDGE_D           "How often it is drawn. 0 % never."  /* Item Types > Short Clubs / Pitching Wedge */
-#define OLW_IT_SHORTCLUBS_PITCHING_WEDGE_V_0_0       "0.0 %"  /* Item Types > Short Clubs / Pitching Wedge */
-#define OLW_IT_SHORTCLUBS_PITCHING_WEDGE_V_0_2       "0.2 %"  /* Item Types > Short Clubs / Pitching Wedge */
-#define OLW_IT_SHORTCLUBS_PITCHING_WEDGE_V_100_0     "100.0 %"  /* Item Types > Short Clubs / Pitching Wedge */
-#define OLW_IT_SHORTCLUBS_SAND_WEDGE_L               "Sand Wedge"  /* Item Types > Short Clubs / Sand Wedge */
-#define OLW_IT_SHORTCLUBS_SAND_WEDGE_D               "How often it is drawn. 0 % never."  /* Item Types > Short Clubs / Sand Wedge */
-#define OLW_IT_SHORTCLUBS_SAND_WEDGE_V_0_0           "0.0 %"  /* Item Types > Short Clubs / Sand Wedge */
-#define OLW_IT_SHORTCLUBS_SAND_WEDGE_V_0_2           "0.2 %"  /* Item Types > Short Clubs / Sand Wedge */
-#define OLW_IT_SHORTCLUBS_SAND_WEDGE_V_100_0         "100.0 %"  /* Item Types > Short Clubs / Sand Wedge */
-#define OLW_IT_SHORTCLUBS_PUTTER_L                   "Putter"  /* Item Types > Short Clubs / Putter */
-#define OLW_IT_SHORTCLUBS_PUTTER_D                   "How often it is drawn. 0 % never."  /* Item Types > Short Clubs / Putter */
-#define OLW_IT_SHORTCLUBS_PUTTER_V_0_0               "0.0 %"  /* Item Types > Short Clubs / Putter */
-#define OLW_IT_SHORTCLUBS_PUTTER_V_0_2               "0.2 %"  /* Item Types > Short Clubs / Putter */
-#define OLW_IT_SHORTCLUBS_PUTTER_V_100_0             "100.0 %"  /* Item Types > Short Clubs / Putter */
-#define OLW_IT_OTHERS_PISTOL_L                       "Pistol"  /* Item Types > Others / Pistol */
-#define OLW_IT_OTHERS_PISTOL_D                       "How often it is drawn. 0 % never."  /* Item Types > Others / Pistol */
-#define OLW_IT_OTHERS_PISTOL_V_0_0                   "0.0 %"  /* Item Types > Others / Pistol */
-#define OLW_IT_OTHERS_PISTOL_V_0_2                   "0.2 %"  /* Item Types > Others / Pistol */
-#define OLW_IT_OTHERS_PISTOL_V_100_0                 "100.0 %"  /* Item Types > Others / Pistol */
-#define OLW_IT_OTHERS_RICHARD_S_REVOLVER_L           "Richard's Revolver"  /* Item Types > Others / Richard's Revolver */
-#define OLW_IT_OTHERS_RICHARD_S_REVOLVER_D           "How often it is drawn. 0 % never."  /* Item Types > Others / Richard's Revolver */
-#define OLW_IT_OTHERS_RICHARD_S_REVOLVER_V_0_0       "0.0 %"  /* Item Types > Others / Richard's Revolver */
-#define OLW_IT_OTHERS_RICHARD_S_REVOLVER_V_0_2       "0.2 %"  /* Item Types > Others / Richard's Revolver */
-#define OLW_IT_OTHERS_RICHARD_S_REVOLVER_V_100_0     "100.0 %"  /* Item Types > Others / Richard's Revolver */
-#define OLW_IT_OTHERS_STUN_GUN_L                     "Stun Gun"  /* Item Types > Others / Stun Gun */
-#define OLW_IT_OTHERS_STUN_GUN_D                     "How often it is drawn. 0 % never."  /* Item Types > Others / Stun Gun */
-#define OLW_IT_OTHERS_STUN_GUN_V_0_0                 "0.0 %"  /* Item Types > Others / Stun Gun */
-#define OLW_IT_OTHERS_STUN_GUN_V_0_2                 "0.2 %"  /* Item Types > Others / Stun Gun */
-#define OLW_IT_OTHERS_STUN_GUN_V_100_0               "100.0 %"  /* Item Types > Others / Stun Gun */
-#define OLW_IT_OTHERS_BUG_SPRAY_L                    "Bug Spray"  /* Item Types > Others / Bug Spray */
-#define OLW_IT_OTHERS_BUG_SPRAY_D                    "How often it is drawn. 0 % never."  /* Item Types > Others / Bug Spray */
-#define OLW_IT_OTHERS_BUG_SPRAY_V_0_0                "0.0 %"  /* Item Types > Others / Bug Spray */
-#define OLW_IT_OTHERS_BUG_SPRAY_V_0_2                "0.2 %"  /* Item Types > Others / Bug Spray */
-#define OLW_IT_OTHERS_BUG_SPRAY_V_100_0              "100.0 %"  /* Item Types > Others / Bug Spray */
-#define OLW_IT_OTHERS_TORCH_L                        "Torch"  /* Item Types > Others / Torch */
-#define OLW_IT_OTHERS_TORCH_D                        "How often it is drawn. 0 % never."  /* Item Types > Others / Torch */
-#define OLW_IT_OTHERS_TORCH_V_0_0                    "0.0 %"  /* Item Types > Others / Torch */
-#define OLW_IT_OTHERS_TORCH_V_0_2                    "0.2 %"  /* Item Types > Others / Torch */
-#define OLW_IT_OTHERS_TORCH_V_100_0                  "100.0 %"  /* Item Types > Others / Torch */
-#define OLW_ENEMYTYPES_MONSTERS_L                    "Monsters"  /* Randomizer > Enemy Types / Monsters */
-#define OLW_ENEMYTYPES_MONSTERS_D                    "The world's monsters."  /* Randomizer > Enemy Types / Monsters */
-#define OLW_ENEMYTYPES_VICTIMS_L                     "Victims"  /* Randomizer > Enemy Types / Victims */
-#define OLW_ENEMYTYPES_VICTIMS_D                     "The ghosts of Walter's nameless victims."  /* Randomizer > Enemy Types / Victims */
-#define OLW_ENEMYTYPES_STORY_GHOSTS_L                "Story Ghosts"  /* Randomizer > Enemy Types / Story Ghosts */
-#define OLW_ENEMYTYPES_STORY_GHOSTS_D                "Cynthia, Jasper, Andrew, Richard and Walter."  /* Randomizer > Enemy Types / Story Ghosts */
-#define OLW_ET_MONSTERS_HUMMER_L                     "Hummer"  /* Enemy Types > Monsters / Hummer */
-#define OLW_ET_MONSTERS_HUMMER_D                     "How often it appears. 0 % never."  /* Enemy Types > Monsters / Hummer */
-#define OLW_ET_MONSTERS_HUMMER_V_0_0                 "0.0 %"  /* Enemy Types > Monsters / Hummer */
-#define OLW_ET_MONSTERS_HUMMER_V_0_2                 "0.2 %"  /* Enemy Types > Monsters / Hummer */
-#define OLW_ET_MONSTERS_HUMMER_V_100_0               "100.0 %"  /* Enemy Types > Monsters / Hummer */
-#define OLW_ET_MONSTERS_SNIFFER_DOG_L                "Sniffer Dog"  /* Enemy Types > Monsters / Sniffer Dog */
-#define OLW_ET_MONSTERS_SNIFFER_DOG_D                "How often it appears. 0 % never."  /* Enemy Types > Monsters / Sniffer Dog */
-#define OLW_ET_MONSTERS_SNIFFER_DOG_V_0_0            "0.0 %"  /* Enemy Types > Monsters / Sniffer Dog */
-#define OLW_ET_MONSTERS_SNIFFER_DOG_V_0_2            "0.2 %"  /* Enemy Types > Monsters / Sniffer Dog */
-#define OLW_ET_MONSTERS_SNIFFER_DOG_V_100_0          "100.0 %"  /* Enemy Types > Monsters / Sniffer Dog */
-#define OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_L          "Tough Sniffer Dog"  /* Enemy Types > Monsters / Tough Sniffer Dog */
-#define OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_D          "The stronger Sniffer Dog. How often it appears."  /* Enemy Types > Monsters / Tough Sniffer Dog */
-#define OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_V_0_0      "0.0 %"  /* Enemy Types > Monsters / Tough Sniffer Dog */
-#define OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_V_0_2      "0.2 %"  /* Enemy Types > Monsters / Tough Sniffer Dog */
-#define OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_V_100_0    "100.0 %"  /* Enemy Types > Monsters / Tough Sniffer Dog */
-#define OLW_ET_MONSTERS_TWIN_VICTIM_L                "Twin Victim"  /* Enemy Types > Monsters / Twin Victim */
-#define OLW_ET_MONSTERS_TWIN_VICTIM_D                "How often it appears. 0 % never."  /* Enemy Types > Monsters / Twin Victim */
-#define OLW_ET_MONSTERS_TWIN_VICTIM_V_0_0            "0.0 %"  /* Enemy Types > Monsters / Twin Victim */
-#define OLW_ET_MONSTERS_TWIN_VICTIM_V_0_2            "0.2 %"  /* Enemy Types > Monsters / Twin Victim */
-#define OLW_ET_MONSTERS_TWIN_VICTIM_V_100_0          "100.0 %"  /* Enemy Types > Monsters / Twin Victim */
-#define OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_L          "Tough Twin Victim"  /* Enemy Types > Monsters / Tough Twin Victim */
-#define OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_D          "The stronger Twin Victim. How often it appears."  /* Enemy Types > Monsters / Tough Twin Victim */
-#define OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_V_0_0      "0.0 %"  /* Enemy Types > Monsters / Tough Twin Victim */
-#define OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_V_0_2      "0.2 %"  /* Enemy Types > Monsters / Tough Twin Victim */
-#define OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_V_100_0    "100.0 %"  /* Enemy Types > Monsters / Tough Twin Victim */
-#define OLW_ET_MONSTERS_GUM_HEAD_L                   "Gum Head"  /* Enemy Types > Monsters / Gum Head */
-#define OLW_ET_MONSTERS_GUM_HEAD_D                   "How often it appears. 0 % never."  /* Enemy Types > Monsters / Gum Head */
-#define OLW_ET_MONSTERS_GUM_HEAD_V_0_0               "0.0 %"  /* Enemy Types > Monsters / Gum Head */
-#define OLW_ET_MONSTERS_GUM_HEAD_V_0_2               "0.2 %"  /* Enemy Types > Monsters / Gum Head */
-#define OLW_ET_MONSTERS_GUM_HEAD_V_100_0             "100.0 %"  /* Enemy Types > Monsters / Gum Head */
-#define OLW_ET_MONSTERS_THIEF_GUM_HEAD_L             "Thief Gum Head"  /* Enemy Types > Monsters / Thief Gum Head */
-#define OLW_ET_MONSTERS_THIEF_GUM_HEAD_D             "Steals from your pockets. How often it appears."  /* Enemy Types > Monsters / Thief Gum Head */
-#define OLW_ET_MONSTERS_THIEF_GUM_HEAD_V_0_0         "0.0 %"  /* Enemy Types > Monsters / Thief Gum Head */
-#define OLW_ET_MONSTERS_THIEF_GUM_HEAD_V_0_2         "0.2 %"  /* Enemy Types > Monsters / Thief Gum Head */
-#define OLW_ET_MONSTERS_THIEF_GUM_HEAD_V_100_0       "100.0 %"  /* Enemy Types > Monsters / Thief Gum Head */
-#define OLW_ET_MONSTERS_TREMER_L                     "Tremer"  /* Enemy Types > Monsters / Tremer */
-#define OLW_ET_MONSTERS_TREMER_D                     "How often it appears. 0 % never."  /* Enemy Types > Monsters / Tremer */
-#define OLW_ET_MONSTERS_TREMER_V_0_0                 "0.0 %"  /* Enemy Types > Monsters / Tremer */
-#define OLW_ET_MONSTERS_TREMER_V_0_2                 "0.2 %"  /* Enemy Types > Monsters / Tremer */
-#define OLW_ET_MONSTERS_TREMER_V_100_0               "100.0 %"  /* Enemy Types > Monsters / Tremer */
-#define OLW_ET_MONSTERS_WHEELCHAIR_L                 "Wheelchair"  /* Enemy Types > Monsters / Wheelchair */
-#define OLW_ET_MONSTERS_WHEELCHAIR_D                 "How often it appears. 0 % never."  /* Enemy Types > Monsters / Wheelchair */
-#define OLW_ET_MONSTERS_WHEELCHAIR_V_0_0             "0.0 %"  /* Enemy Types > Monsters / Wheelchair */
-#define OLW_ET_MONSTERS_WHEELCHAIR_V_0_2             "0.2 %"  /* Enemy Types > Monsters / Wheelchair */
-#define OLW_ET_MONSTERS_WHEELCHAIR_V_100_0           "100.0 %"  /* Enemy Types > Monsters / Wheelchair */
-#define OLW_ET_MONSTERS_WHITESTOOL_L                 "Whitestool"  /* Enemy Types > Monsters / Whitestool */
-#define OLW_ET_MONSTERS_WHITESTOOL_D                 "How often it appears. 0 % never."  /* Enemy Types > Monsters / Whitestool */
-#define OLW_ET_MONSTERS_WHITESTOOL_V_0_0             "0.0 %"  /* Enemy Types > Monsters / Whitestool */
-#define OLW_ET_MONSTERS_WHITESTOOL_V_0_2             "0.2 %"  /* Enemy Types > Monsters / Whitestool */
-#define OLW_ET_MONSTERS_WHITESTOOL_V_100_0           "100.0 %"  /* Enemy Types > Monsters / Whitestool */
-#define OLW_ET_VICTIMS_JIMMY_L                       "Jimmy"  /* Enemy Types > Victims / Jimmy */
-#define OLW_ET_VICTIMS_JIMMY_D                       "Jimmy Stone, Victim 01. How often he appears."  /* Enemy Types > Victims / Jimmy */
-#define OLW_ET_VICTIMS_JIMMY_V_0_0                   "0.0 %"  /* Enemy Types > Victims / Jimmy */
-#define OLW_ET_VICTIMS_JIMMY_V_0_2                   "0.2 %"  /* Enemy Types > Victims / Jimmy */
-#define OLW_ET_VICTIMS_JIMMY_V_100_0                 "100.0 %"  /* Enemy Types > Victims / Jimmy */
-#define OLW_ET_VICTIMS_STEVE_L                       "Steve"  /* Enemy Types > Victims / Steve */
-#define OLW_ET_VICTIMS_STEVE_D                       "Steve Garland, Victim 04. How often he appears."  /* Enemy Types > Victims / Steve */
-#define OLW_ET_VICTIMS_STEVE_V_0_0                   "0.0 %"  /* Enemy Types > Victims / Steve */
-#define OLW_ET_VICTIMS_STEVE_V_0_2                   "0.2 %"  /* Enemy Types > Victims / Steve */
-#define OLW_ET_VICTIMS_STEVE_V_100_0                 "100.0 %"  /* Enemy Types > Victims / Steve */
-#define OLW_ET_VICTIMS_ERIC_L                        "Eric"  /* Enemy Types > Victims / Eric */
-#define OLW_ET_VICTIMS_ERIC_D                        "Eric Walsh, Victim 10. How often he appears."  /* Enemy Types > Victims / Eric */
-#define OLW_ET_VICTIMS_ERIC_V_0_0                    "0.0 %"  /* Enemy Types > Victims / Eric */
-#define OLW_ET_VICTIMS_ERIC_V_0_2                    "0.2 %"  /* Enemy Types > Victims / Eric */
-#define OLW_ET_VICTIMS_ERIC_V_100_0                  "100.0 %"  /* Enemy Types > Victims / Eric */
-#define OLW_ET_VICTIMS_PETER_L                       "Peter"  /* Enemy Types > Victims / Peter */
-#define OLW_ET_VICTIMS_PETER_D                       "Peter Walls, Victim 12. How often he appears."  /* Enemy Types > Victims / Peter */
-#define OLW_ET_VICTIMS_PETER_V_0_0                   "0.0 %"  /* Enemy Types > Victims / Peter */
-#define OLW_ET_VICTIMS_PETER_V_0_2                   "0.2 %"  /* Enemy Types > Victims / Peter */
-#define OLW_ET_VICTIMS_PETER_V_100_0                 "100.0 %"  /* Enemy Types > Victims / Peter */
-#define OLW_ET_VICTIMS_SHARON_L                      "Sharon"  /* Enemy Types > Victims / Sharon */
-#define OLW_ET_VICTIMS_SHARON_D                      "Sharon Blake, Victim 13. How often she appears."  /* Enemy Types > Victims / Sharon */
-#define OLW_ET_VICTIMS_SHARON_V_0_0                  "0.0 %"  /* Enemy Types > Victims / Sharon */
-#define OLW_ET_VICTIMS_SHARON_V_0_2                  "0.2 %"  /* Enemy Types > Victims / Sharon */
-#define OLW_ET_VICTIMS_SHARON_V_100_0                "100.0 %"  /* Enemy Types > Victims / Sharon */
-#define OLW_ET_VICTIMS_TOBY_L                        "Toby"  /* Enemy Types > Victims / Toby */
-#define OLW_ET_VICTIMS_TOBY_D                        "Toby Archbolt, Victim 14. How often he appears."  /* Enemy Types > Victims / Toby */
-#define OLW_ET_VICTIMS_TOBY_V_0_0                    "0.0 %"  /* Enemy Types > Victims / Toby */
-#define OLW_ET_VICTIMS_TOBY_V_0_2                    "0.2 %"  /* Enemy Types > Victims / Toby */
-#define OLW_ET_VICTIMS_TOBY_V_100_0                  "100.0 %"  /* Enemy Types > Victims / Toby */
-#define OLW_ET_GHOSTS_GHOSTS_APPEAR_L                "Ghosts Appear"  /* Enemy Types > Story Ghosts / Ghosts Appear */
-#define OLW_ET_GHOSTS_GHOSTS_APPEAR_D                "When Cynthia, Jasper and Richard can appear."  /* Enemy Types > Story Ghosts / Ghosts Appear */
-#define OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY          "Story"  /* Enemy Types > Story Ghosts / Ghosts Appear */
-#define OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_STORY         "Story: each one only after their death in the story."  /* Enemy Types > Story Ghosts / Ghosts Appear / Story */
-#define OLW_ET_GHOSTS_GHOSTS_APPEAR_V_ANY_TIME       "Any Time"  /* Enemy Types > Story Ghosts / Ghosts Appear */
-#define OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME      "Any Time: also before they die. Andrew still waits."  /* Enemy Types > Story Ghosts / Ghosts Appear / Any Time */
-#define OLW_ET_GHOSTS_CYNTHIA_L                      "Cynthia"  /* Enemy Types > Story Ghosts / Cynthia */
-#define OLW_ET_GHOSTS_CYNTHIA_D                      "How often it appears. 0 % never."  /* Enemy Types > Story Ghosts / Cynthia */
-#define OLW_ET_GHOSTS_CYNTHIA_V_0_0                  "0.0 %"  /* Enemy Types > Story Ghosts / Cynthia */
-#define OLW_ET_GHOSTS_CYNTHIA_V_0_2                  "0.2 %"  /* Enemy Types > Story Ghosts / Cynthia */
-#define OLW_ET_GHOSTS_CYNTHIA_V_100_0                "100.0 %"  /* Enemy Types > Story Ghosts / Cynthia */
-#define OLW_ET_GHOSTS_JASPER_L                       "Jasper"  /* Enemy Types > Story Ghosts / Jasper */
-#define OLW_ET_GHOSTS_JASPER_D                       "How often it appears. 0 % never."  /* Enemy Types > Story Ghosts / Jasper */
-#define OLW_ET_GHOSTS_JASPER_V_0_0                   "0.0 %"  /* Enemy Types > Story Ghosts / Jasper */
-#define OLW_ET_GHOSTS_JASPER_V_0_2                   "0.2 %"  /* Enemy Types > Story Ghosts / Jasper */
-#define OLW_ET_GHOSTS_JASPER_V_100_0                 "100.0 %"  /* Enemy Types > Story Ghosts / Jasper */
-#define OLW_ET_GHOSTS_ANDREW_L                       "Andrew"  /* Enemy Types > Story Ghosts / Andrew */
-#define OLW_ET_GHOSTS_ANDREW_D                       "How often it appears. 0 % never."  /* Enemy Types > Story Ghosts / Andrew */
-#define OLW_ET_GHOSTS_ANDREW_V_0_0                   "0.0 %"  /* Enemy Types > Story Ghosts / Andrew */
-#define OLW_ET_GHOSTS_ANDREW_V_0_2                   "0.2 %"  /* Enemy Types > Story Ghosts / Andrew */
-#define OLW_ET_GHOSTS_ANDREW_V_100_0                 "100.0 %"  /* Enemy Types > Story Ghosts / Andrew */
-#define OLW_ET_GHOSTS_RICHARD_L                      "Richard"  /* Enemy Types > Story Ghosts / Richard */
-#define OLW_ET_GHOSTS_RICHARD_D                      "How often it appears. 0 % never."  /* Enemy Types > Story Ghosts / Richard */
-#define OLW_ET_GHOSTS_RICHARD_V_0_0                  "0.0 %"  /* Enemy Types > Story Ghosts / Richard */
-#define OLW_ET_GHOSTS_RICHARD_V_0_2                  "0.2 %"  /* Enemy Types > Story Ghosts / Richard */
-#define OLW_ET_GHOSTS_RICHARD_V_100_0                "100.0 %"  /* Enemy Types > Story Ghosts / Richard */
-#define OLW_ET_GHOSTS_WALTER_L                       "Walter"  /* Enemy Types > Story Ghosts / Walter */
-#define OLW_ET_GHOSTS_WALTER_D                       "How often it appears. 0 % never."  /* Enemy Types > Story Ghosts / Walter */
-#define OLW_ET_GHOSTS_WALTER_V_0_0                   "0.0 %"  /* Enemy Types > Story Ghosts / Walter */
-#define OLW_ET_GHOSTS_WALTER_V_0_2                   "0.2 %"  /* Enemy Types > Story Ghosts / Walter */
-#define OLW_ET_GHOSTS_WALTER_V_100_0                 "100.0 %"  /* Enemy Types > Story Ghosts / Walter */
-#define OLW_SW_ONE_WEAPON_MODE_L                     "One Weapon Mode"  /* Items > Supply Weights / One Weapon Mode */
-#define OLW_SW_ONE_WEAPON_MODE_D                     "Random weapons in One Weapon games."  /* Items > Supply Weights / One Weapon Mode */
-#define OLW_SW_ONE_WEAPON_MODE_V_OFF                 "Off"  /* Items > Supply Weights / One Weapon Mode */
-#define OLW_SW_ONE_WEAPON_MODE_VD_OFF                "Off: One Weapon games get no random weapons."  /* Items > Supply Weights / One Weapon Mode / Off */
-#define OLW_SW_ONE_WEAPON_MODE_V_ON                  "On"  /* Items > Supply Weights / One Weapon Mode */
-#define OLW_SW_ONE_WEAPON_MODE_VD_ON                 "On: One Weapon games get random weapons too."  /* Items > Supply Weights / One Weapon Mode / On */
-#define OLW_SW_WEAPON_LIMITS_L                       "Weapon Limits"  /* Items > Supply Weights / Weapon Limits */
-#define OLW_SW_WEAPON_LIMITS_D                       "Keeps each weapon to places where it works."  /* Items > Supply Weights / Weapon Limits */
-#define OLW_SW_WEAPON_LIMITS_V_SAFE                  "Safe"  /* Items > Supply Weights / Weapon Limits */
-#define OLW_SW_WEAPON_LIMITS_VD_SAFE                 "Safe: only weapons that work where they land."  /* Items > Supply Weights / Weapon Limits / Safe */
-#define OLW_SW_WEAPON_LIMITS_V_OFF                   "Off"  /* Items > Supply Weights / Weapon Limits */
-#define OLW_SW_WEAPON_LIMITS_VD_OFF                  "Off: any weapon, anywhere; may crash. Testing only."  /* Items > Supply Weights / Weapon Limits / Off */
-#define OLW_SW_SUPPLIES_L                            "Supplies"  /* Items > Supply Weights / Supplies */
-#define OLW_SW_SUPPLIES_D                            "Healing, ammo and special items."  /* Items > Supply Weights / Supplies */
-#define OLW_SW_MELEE_L                               "Melee"  /* Items > Supply Weights / Melee */
-#define OLW_SW_MELEE_D                               "Pipes, blades, bats, axes and the chainsaw."  /* Items > Supply Weights / Melee */
-#define OLW_SW_LONG_CLUBS_L                          "Long Clubs"  /* Items > Supply Weights / Long Clubs */
-#define OLW_SW_LONG_CLUBS_D                          "Driver, 3-Wood and the 3 to 5 Irons."  /* Items > Supply Weights / Long Clubs */
-#define OLW_SW_SHORT_CLUBS_L                         "Short Clubs"  /* Items > Supply Weights / Short Clubs */
-#define OLW_SW_SHORT_CLUBS_D                         "6 to 9 Irons, wedges and the putter."  /* Items > Supply Weights / Short Clubs */
-#define OLW_SW_OTHERS_L                              "Others"  /* Items > Supply Weights / Others */
-#define OLW_SW_OTHERS_D                              "Pistol, Revolver, Stun Gun, Bug Spray, Torch."  /* Items > Supply Weights / Others */
-#define OLW_SW_SUPPLIES_NUTRITION_DRINK_L            "Nutrition Drink"  /* Supply Weights > Supplies / Nutrition Drink */
-#define OLW_SW_SUPPLIES_NUTRITION_DRINK_D            "How often it drops. 0 % never."  /* Supply Weights > Supplies / Nutrition Drink */
-#define OLW_SW_SUPPLIES_NUTRITION_DRINK_V_0_0        "0.0 %"  /* Supply Weights > Supplies / Nutrition Drink */
-#define OLW_SW_SUPPLIES_NUTRITION_DRINK_V_0_2        "0.2 %"  /* Supply Weights > Supplies / Nutrition Drink */
-#define OLW_SW_SUPPLIES_NUTRITION_DRINK_V_100_0      "100.0 %"  /* Supply Weights > Supplies / Nutrition Drink */
-#define OLW_SW_SUPPLIES_AMPOULE_L                    "Ampoule"  /* Supply Weights > Supplies / Ampoule */
-#define OLW_SW_SUPPLIES_AMPOULE_D                    "How often it drops. 0 % never."  /* Supply Weights > Supplies / Ampoule */
-#define OLW_SW_SUPPLIES_AMPOULE_V_0_0                "0.0 %"  /* Supply Weights > Supplies / Ampoule */
-#define OLW_SW_SUPPLIES_AMPOULE_V_0_2                "0.2 %"  /* Supply Weights > Supplies / Ampoule */
-#define OLW_SW_SUPPLIES_AMPOULE_V_100_0              "100.0 %"  /* Supply Weights > Supplies / Ampoule */
-#define OLW_SW_SUPPLIES_MEDICAL_KIT_L                "Medical Kit"  /* Supply Weights > Supplies / Medical Kit */
-#define OLW_SW_SUPPLIES_MEDICAL_KIT_D                "How often it drops. 0 % never."  /* Supply Weights > Supplies / Medical Kit */
-#define OLW_SW_SUPPLIES_MEDICAL_KIT_V_0_0            "0.0 %"  /* Supply Weights > Supplies / Medical Kit */
-#define OLW_SW_SUPPLIES_MEDICAL_KIT_V_0_2            "0.2 %"  /* Supply Weights > Supplies / Medical Kit */
-#define OLW_SW_SUPPLIES_MEDICAL_KIT_V_100_0          "100.0 %"  /* Supply Weights > Supplies / Medical Kit */
-#define OLW_SW_SUPPLIES_PISTOL_BULLETS_L             "Pistol Bullets"  /* Supply Weights > Supplies / Pistol Bullets */
-#define OLW_SW_SUPPLIES_PISTOL_BULLETS_D             "How often it drops. 0 % never."  /* Supply Weights > Supplies / Pistol Bullets */
-#define OLW_SW_SUPPLIES_PISTOL_BULLETS_V_0_0         "0.0 %"  /* Supply Weights > Supplies / Pistol Bullets */
-#define OLW_SW_SUPPLIES_PISTOL_BULLETS_V_0_2         "0.2 %"  /* Supply Weights > Supplies / Pistol Bullets */
-#define OLW_SW_SUPPLIES_PISTOL_BULLETS_V_100_0       "100.0 %"  /* Supply Weights > Supplies / Pistol Bullets */
-#define OLW_SW_SUPPLIES_REVOLVER_BULLETS_L           "Revolver Bullets"  /* Supply Weights > Supplies / Revolver Bullets */
-#define OLW_SW_SUPPLIES_REVOLVER_BULLETS_D           "How often it drops. 0 % never."  /* Supply Weights > Supplies / Revolver Bullets */
-#define OLW_SW_SUPPLIES_REVOLVER_BULLETS_V_0_0       "0.0 %"  /* Supply Weights > Supplies / Revolver Bullets */
-#define OLW_SW_SUPPLIES_REVOLVER_BULLETS_V_0_2       "0.2 %"  /* Supply Weights > Supplies / Revolver Bullets */
-#define OLW_SW_SUPPLIES_REVOLVER_BULLETS_V_100_0     "100.0 %"  /* Supply Weights > Supplies / Revolver Bullets */
-#define OLW_SW_SUPPLIES_SILVER_BULLETS_L             "Silver Bullets"  /* Supply Weights > Supplies / Silver Bullets */
-#define OLW_SW_SUPPLIES_SILVER_BULLETS_D             "How often it drops. 0 % never."  /* Supply Weights > Supplies / Silver Bullets */
-#define OLW_SW_SUPPLIES_SILVER_BULLETS_V_0_0         "0.0 %"  /* Supply Weights > Supplies / Silver Bullets */
-#define OLW_SW_SUPPLIES_SILVER_BULLETS_V_0_2         "0.2 %"  /* Supply Weights > Supplies / Silver Bullets */
-#define OLW_SW_SUPPLIES_SILVER_BULLETS_V_100_0       "100.0 %"  /* Supply Weights > Supplies / Silver Bullets */
-#define OLW_SW_SUPPLIES_HOLY_CANDLE_L                "Holy Candle"  /* Supply Weights > Supplies / Holy Candle */
-#define OLW_SW_SUPPLIES_HOLY_CANDLE_D                "How often it drops. 0 % never."  /* Supply Weights > Supplies / Holy Candle */
-#define OLW_SW_SUPPLIES_HOLY_CANDLE_V_0_0            "0.0 %"  /* Supply Weights > Supplies / Holy Candle */
-#define OLW_SW_SUPPLIES_HOLY_CANDLE_V_0_2            "0.2 %"  /* Supply Weights > Supplies / Holy Candle */
-#define OLW_SW_SUPPLIES_HOLY_CANDLE_V_100_0          "100.0 %"  /* Supply Weights > Supplies / Holy Candle */
-#define OLW_SW_SUPPLIES_SAINT_MEDALLION_L            "Saint Medallion"  /* Supply Weights > Supplies / Saint Medallion */
-#define OLW_SW_SUPPLIES_SAINT_MEDALLION_D            "How often it drops. 0 % never."  /* Supply Weights > Supplies / Saint Medallion */
-#define OLW_SW_SUPPLIES_SAINT_MEDALLION_V_0_0        "0.0 %"  /* Supply Weights > Supplies / Saint Medallion */
-#define OLW_SW_SUPPLIES_SAINT_MEDALLION_V_0_2        "0.2 %"  /* Supply Weights > Supplies / Saint Medallion */
-#define OLW_SW_SUPPLIES_SAINT_MEDALLION_V_100_0      "100.0 %"  /* Supply Weights > Supplies / Saint Medallion */
-#define OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_L         "Sword of Obedience"  /* Supply Weights > Supplies / Sword of Obedience */
-#define OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_D         "How often it drops. 0 % never."  /* Supply Weights > Supplies / Sword of Obedience */
-#define OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_V_0_0     "0.0 %"  /* Supply Weights > Supplies / Sword of Obedience */
-#define OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_V_0_2     "0.2 %"  /* Supply Weights > Supplies / Sword of Obedience */
-#define OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_V_100_0   "100.0 %"  /* Supply Weights > Supplies / Sword of Obedience */
-#define OLW_SW_MELEE_STEEL_PIPE_L                    "Steel Pipe"  /* Supply Weights > Melee / Steel Pipe */
-#define OLW_SW_MELEE_STEEL_PIPE_D                    "How often it drops. 0 % never."  /* Supply Weights > Melee / Steel Pipe */
-#define OLW_SW_MELEE_STEEL_PIPE_V_0_0                "0.0 %"  /* Supply Weights > Melee / Steel Pipe */
-#define OLW_SW_MELEE_STEEL_PIPE_V_0_2                "0.2 %"  /* Supply Weights > Melee / Steel Pipe */
-#define OLW_SW_MELEE_STEEL_PIPE_V_100_0              "100.0 %"  /* Supply Weights > Melee / Steel Pipe */
-#define OLW_SW_MELEE_CUTTER_KNIFE_L                  "Cutter Knife"  /* Supply Weights > Melee / Cutter Knife */
-#define OLW_SW_MELEE_CUTTER_KNIFE_D                  "How often it drops. 0 % never."  /* Supply Weights > Melee / Cutter Knife */
-#define OLW_SW_MELEE_CUTTER_KNIFE_V_0_0              "0.0 %"  /* Supply Weights > Melee / Cutter Knife */
-#define OLW_SW_MELEE_CUTTER_KNIFE_V_0_2              "0.2 %"  /* Supply Weights > Melee / Cutter Knife */
-#define OLW_SW_MELEE_CUTTER_KNIFE_V_100_0            "100.0 %"  /* Supply Weights > Melee / Cutter Knife */
-#define OLW_SW_MELEE_ALUMINIUM_BAT_L                 "Aluminium Bat"  /* Supply Weights > Melee / Aluminium Bat */
-#define OLW_SW_MELEE_ALUMINIUM_BAT_D                 "How often it drops. 0 % never."  /* Supply Weights > Melee / Aluminium Bat */
-#define OLW_SW_MELEE_ALUMINIUM_BAT_V_0_0             "0.0 %"  /* Supply Weights > Melee / Aluminium Bat */
-#define OLW_SW_MELEE_ALUMINIUM_BAT_V_0_2             "0.2 %"  /* Supply Weights > Melee / Aluminium Bat */
-#define OLW_SW_MELEE_ALUMINIUM_BAT_V_100_0           "100.0 %"  /* Supply Weights > Melee / Aluminium Bat */
-#define OLW_SW_MELEE_WINE_BOTTLE_L                   "Wine Bottle"  /* Supply Weights > Melee / Wine Bottle */
-#define OLW_SW_MELEE_WINE_BOTTLE_D                   "How often it drops. 0 % never."  /* Supply Weights > Melee / Wine Bottle */
-#define OLW_SW_MELEE_WINE_BOTTLE_V_0_0               "0.0 %"  /* Supply Weights > Melee / Wine Bottle */
-#define OLW_SW_MELEE_WINE_BOTTLE_V_0_2               "0.2 %"  /* Supply Weights > Melee / Wine Bottle */
-#define OLW_SW_MELEE_WINE_BOTTLE_V_100_0             "100.0 %"  /* Supply Weights > Melee / Wine Bottle */
-#define OLW_SW_MELEE_SPADE_L                         "Spade"  /* Supply Weights > Melee / Spade */
-#define OLW_SW_MELEE_SPADE_D                         "How often it drops. 0 % never."  /* Supply Weights > Melee / Spade */
-#define OLW_SW_MELEE_SPADE_V_0_0                     "0.0 %"  /* Supply Weights > Melee / Spade */
-#define OLW_SW_MELEE_SPADE_V_0_2                     "0.2 %"  /* Supply Weights > Melee / Spade */
-#define OLW_SW_MELEE_SPADE_V_100_0                   "100.0 %"  /* Supply Weights > Melee / Spade */
-#define OLW_SW_MELEE_RUSTY_AXE_L                     "Rusty Axe"  /* Supply Weights > Melee / Rusty Axe */
-#define OLW_SW_MELEE_RUSTY_AXE_D                     "How often it drops. 0 % never."  /* Supply Weights > Melee / Rusty Axe */
-#define OLW_SW_MELEE_RUSTY_AXE_V_0_0                 "0.0 %"  /* Supply Weights > Melee / Rusty Axe */
-#define OLW_SW_MELEE_RUSTY_AXE_V_0_2                 "0.2 %"  /* Supply Weights > Melee / Rusty Axe */
-#define OLW_SW_MELEE_RUSTY_AXE_V_100_0               "100.0 %"  /* Supply Weights > Melee / Rusty Axe */
-#define OLW_SW_MELEE_PICKAXE_OF_DESPAIR_L            "Pickaxe of Despair"  /* Supply Weights > Melee / Pickaxe of Despair */
-#define OLW_SW_MELEE_PICKAXE_OF_DESPAIR_D            "How often it drops. 0 % never."  /* Supply Weights > Melee / Pickaxe of Despair */
-#define OLW_SW_MELEE_PICKAXE_OF_DESPAIR_V_0_0        "0.0 %"  /* Supply Weights > Melee / Pickaxe of Despair */
-#define OLW_SW_MELEE_PICKAXE_OF_DESPAIR_V_0_2        "0.2 %"  /* Supply Weights > Melee / Pickaxe of Despair */
-#define OLW_SW_MELEE_PICKAXE_OF_DESPAIR_V_100_0      "100.0 %"  /* Supply Weights > Melee / Pickaxe of Despair */
-#define OLW_SW_MELEE_CHAINSAW_L                      "Chainsaw"  /* Supply Weights > Melee / Chainsaw */
-#define OLW_SW_MELEE_CHAINSAW_D                      "How often it drops. 0 % never."  /* Supply Weights > Melee / Chainsaw */
-#define OLW_SW_MELEE_CHAINSAW_V_0_0                  "0.0 %"  /* Supply Weights > Melee / Chainsaw */
-#define OLW_SW_MELEE_CHAINSAW_V_0_2                  "0.2 %"  /* Supply Weights > Melee / Chainsaw */
-#define OLW_SW_MELEE_CHAINSAW_V_100_0                "100.0 %"  /* Supply Weights > Melee / Chainsaw */
-#define OLW_SW_LONGCLUBS_DRIVER_L                    "Driver"  /* Supply Weights > Long Clubs / Driver */
-#define OLW_SW_LONGCLUBS_DRIVER_D                    "How often it drops. 0 % never."  /* Supply Weights > Long Clubs / Driver */
-#define OLW_SW_LONGCLUBS_DRIVER_V_0_0                "0.0 %"  /* Supply Weights > Long Clubs / Driver */
-#define OLW_SW_LONGCLUBS_DRIVER_V_0_2                "0.2 %"  /* Supply Weights > Long Clubs / Driver */
-#define OLW_SW_LONGCLUBS_DRIVER_V_100_0              "100.0 %"  /* Supply Weights > Long Clubs / Driver */
-#define OLW_SW_LONGCLUBS_3_WOOD_L                    "3-Wood"  /* Supply Weights > Long Clubs / 3-Wood */
-#define OLW_SW_LONGCLUBS_3_WOOD_D                    "How often it drops. 0 % never."  /* Supply Weights > Long Clubs / 3-Wood */
-#define OLW_SW_LONGCLUBS_3_WOOD_V_0_0                "0.0 %"  /* Supply Weights > Long Clubs / 3-Wood */
-#define OLW_SW_LONGCLUBS_3_WOOD_V_0_2                "0.2 %"  /* Supply Weights > Long Clubs / 3-Wood */
-#define OLW_SW_LONGCLUBS_3_WOOD_V_100_0              "100.0 %"  /* Supply Weights > Long Clubs / 3-Wood */
-#define OLW_SW_LONGCLUBS_3_IRON_L                    "3-Iron"  /* Supply Weights > Long Clubs / 3-Iron */
-#define OLW_SW_LONGCLUBS_3_IRON_D                    "How often it drops. 0 % never."  /* Supply Weights > Long Clubs / 3-Iron */
-#define OLW_SW_LONGCLUBS_3_IRON_V_0_0                "0.0 %"  /* Supply Weights > Long Clubs / 3-Iron */
-#define OLW_SW_LONGCLUBS_3_IRON_V_0_2                "0.2 %"  /* Supply Weights > Long Clubs / 3-Iron */
-#define OLW_SW_LONGCLUBS_3_IRON_V_100_0              "100.0 %"  /* Supply Weights > Long Clubs / 3-Iron */
-#define OLW_SW_LONGCLUBS_4_IRON_L                    "4-Iron"  /* Supply Weights > Long Clubs / 4-Iron */
-#define OLW_SW_LONGCLUBS_4_IRON_D                    "How often it drops. 0 % never."  /* Supply Weights > Long Clubs / 4-Iron */
-#define OLW_SW_LONGCLUBS_4_IRON_V_0_0                "0.0 %"  /* Supply Weights > Long Clubs / 4-Iron */
-#define OLW_SW_LONGCLUBS_4_IRON_V_0_2                "0.2 %"  /* Supply Weights > Long Clubs / 4-Iron */
-#define OLW_SW_LONGCLUBS_4_IRON_V_100_0              "100.0 %"  /* Supply Weights > Long Clubs / 4-Iron */
-#define OLW_SW_LONGCLUBS_5_IRON_L                    "5-Iron"  /* Supply Weights > Long Clubs / 5-Iron */
-#define OLW_SW_LONGCLUBS_5_IRON_D                    "How often it drops. 0 % never."  /* Supply Weights > Long Clubs / 5-Iron */
-#define OLW_SW_LONGCLUBS_5_IRON_V_0_0                "0.0 %"  /* Supply Weights > Long Clubs / 5-Iron */
-#define OLW_SW_LONGCLUBS_5_IRON_V_0_2                "0.2 %"  /* Supply Weights > Long Clubs / 5-Iron */
-#define OLW_SW_LONGCLUBS_5_IRON_V_100_0              "100.0 %"  /* Supply Weights > Long Clubs / 5-Iron */
-#define OLW_SW_SHORTCLUBS_6_IRON_L                   "6-Iron"  /* Supply Weights > Short Clubs / 6-Iron */
-#define OLW_SW_SHORTCLUBS_6_IRON_D                   "How often it drops. 0 % never."  /* Supply Weights > Short Clubs / 6-Iron */
-#define OLW_SW_SHORTCLUBS_6_IRON_V_0_0               "0.0 %"  /* Supply Weights > Short Clubs / 6-Iron */
-#define OLW_SW_SHORTCLUBS_6_IRON_V_0_2               "0.2 %"  /* Supply Weights > Short Clubs / 6-Iron */
-#define OLW_SW_SHORTCLUBS_6_IRON_V_100_0             "100.0 %"  /* Supply Weights > Short Clubs / 6-Iron */
-#define OLW_SW_SHORTCLUBS_7_IRON_L                   "7-Iron"  /* Supply Weights > Short Clubs / 7-Iron */
-#define OLW_SW_SHORTCLUBS_7_IRON_D                   "How often it drops. 0 % never."  /* Supply Weights > Short Clubs / 7-Iron */
-#define OLW_SW_SHORTCLUBS_7_IRON_V_0_0               "0.0 %"  /* Supply Weights > Short Clubs / 7-Iron */
-#define OLW_SW_SHORTCLUBS_7_IRON_V_0_2               "0.2 %"  /* Supply Weights > Short Clubs / 7-Iron */
-#define OLW_SW_SHORTCLUBS_7_IRON_V_100_0             "100.0 %"  /* Supply Weights > Short Clubs / 7-Iron */
-#define OLW_SW_SHORTCLUBS_8_IRON_L                   "8-Iron"  /* Supply Weights > Short Clubs / 8-Iron */
-#define OLW_SW_SHORTCLUBS_8_IRON_D                   "How often it drops. 0 % never."  /* Supply Weights > Short Clubs / 8-Iron */
-#define OLW_SW_SHORTCLUBS_8_IRON_V_0_0               "0.0 %"  /* Supply Weights > Short Clubs / 8-Iron */
-#define OLW_SW_SHORTCLUBS_8_IRON_V_0_2               "0.2 %"  /* Supply Weights > Short Clubs / 8-Iron */
-#define OLW_SW_SHORTCLUBS_8_IRON_V_100_0             "100.0 %"  /* Supply Weights > Short Clubs / 8-Iron */
-#define OLW_SW_SHORTCLUBS_9_IRON_L                   "9-Iron"  /* Supply Weights > Short Clubs / 9-Iron */
-#define OLW_SW_SHORTCLUBS_9_IRON_D                   "How often it drops. 0 % never."  /* Supply Weights > Short Clubs / 9-Iron */
-#define OLW_SW_SHORTCLUBS_9_IRON_V_0_0               "0.0 %"  /* Supply Weights > Short Clubs / 9-Iron */
-#define OLW_SW_SHORTCLUBS_9_IRON_V_0_2               "0.2 %"  /* Supply Weights > Short Clubs / 9-Iron */
-#define OLW_SW_SHORTCLUBS_9_IRON_V_100_0             "100.0 %"  /* Supply Weights > Short Clubs / 9-Iron */
-#define OLW_SW_SHORTCLUBS_PITCHING_WEDGE_L           "Pitching Wedge"  /* Supply Weights > Short Clubs / Pitching Wedge */
-#define OLW_SW_SHORTCLUBS_PITCHING_WEDGE_D           "How often it drops. 0 % never."  /* Supply Weights > Short Clubs / Pitching Wedge */
-#define OLW_SW_SHORTCLUBS_PITCHING_WEDGE_V_0_0       "0.0 %"  /* Supply Weights > Short Clubs / Pitching Wedge */
-#define OLW_SW_SHORTCLUBS_PITCHING_WEDGE_V_0_2       "0.2 %"  /* Supply Weights > Short Clubs / Pitching Wedge */
-#define OLW_SW_SHORTCLUBS_PITCHING_WEDGE_V_100_0     "100.0 %"  /* Supply Weights > Short Clubs / Pitching Wedge */
-#define OLW_SW_SHORTCLUBS_SAND_WEDGE_L               "Sand Wedge"  /* Supply Weights > Short Clubs / Sand Wedge */
-#define OLW_SW_SHORTCLUBS_SAND_WEDGE_D               "How often it drops. 0 % never."  /* Supply Weights > Short Clubs / Sand Wedge */
-#define OLW_SW_SHORTCLUBS_SAND_WEDGE_V_0_0           "0.0 %"  /* Supply Weights > Short Clubs / Sand Wedge */
-#define OLW_SW_SHORTCLUBS_SAND_WEDGE_V_0_2           "0.2 %"  /* Supply Weights > Short Clubs / Sand Wedge */
-#define OLW_SW_SHORTCLUBS_SAND_WEDGE_V_100_0         "100.0 %"  /* Supply Weights > Short Clubs / Sand Wedge */
-#define OLW_SW_SHORTCLUBS_PUTTER_L                   "Putter"  /* Supply Weights > Short Clubs / Putter */
-#define OLW_SW_SHORTCLUBS_PUTTER_D                   "How often it drops. 0 % never."  /* Supply Weights > Short Clubs / Putter */
-#define OLW_SW_SHORTCLUBS_PUTTER_V_0_0               "0.0 %"  /* Supply Weights > Short Clubs / Putter */
-#define OLW_SW_SHORTCLUBS_PUTTER_V_0_2               "0.2 %"  /* Supply Weights > Short Clubs / Putter */
-#define OLW_SW_SHORTCLUBS_PUTTER_V_100_0             "100.0 %"  /* Supply Weights > Short Clubs / Putter */
-#define OLW_SW_OTHERS_PISTOL_L                       "Pistol"  /* Supply Weights > Others / Pistol */
-#define OLW_SW_OTHERS_PISTOL_D                       "How often it drops. 0 % never."  /* Supply Weights > Others / Pistol */
-#define OLW_SW_OTHERS_PISTOL_V_0_0                   "0.0 %"  /* Supply Weights > Others / Pistol */
-#define OLW_SW_OTHERS_PISTOL_V_0_2                   "0.2 %"  /* Supply Weights > Others / Pistol */
-#define OLW_SW_OTHERS_PISTOL_V_100_0                 "100.0 %"  /* Supply Weights > Others / Pistol */
-#define OLW_SW_OTHERS_RICHARD_S_REVOLVER_L           "Richard's Revolver"  /* Supply Weights > Others / Richard's Revolver */
-#define OLW_SW_OTHERS_RICHARD_S_REVOLVER_D           "How often it drops. 0 % never."  /* Supply Weights > Others / Richard's Revolver */
-#define OLW_SW_OTHERS_RICHARD_S_REVOLVER_V_0_0       "0.0 %"  /* Supply Weights > Others / Richard's Revolver */
-#define OLW_SW_OTHERS_RICHARD_S_REVOLVER_V_0_2       "0.2 %"  /* Supply Weights > Others / Richard's Revolver */
-#define OLW_SW_OTHERS_RICHARD_S_REVOLVER_V_100_0     "100.0 %"  /* Supply Weights > Others / Richard's Revolver */
-#define OLW_SW_OTHERS_STUN_GUN_L                     "Stun Gun"  /* Supply Weights > Others / Stun Gun */
-#define OLW_SW_OTHERS_STUN_GUN_D                     "How often it drops. 0 % never."  /* Supply Weights > Others / Stun Gun */
-#define OLW_SW_OTHERS_STUN_GUN_V_0_0                 "0.0 %"  /* Supply Weights > Others / Stun Gun */
-#define OLW_SW_OTHERS_STUN_GUN_V_0_2                 "0.2 %"  /* Supply Weights > Others / Stun Gun */
-#define OLW_SW_OTHERS_STUN_GUN_V_100_0               "100.0 %"  /* Supply Weights > Others / Stun Gun */
-#define OLW_SW_OTHERS_BUG_SPRAY_L                    "Bug Spray"  /* Supply Weights > Others / Bug Spray */
-#define OLW_SW_OTHERS_BUG_SPRAY_D                    "How often it drops. 0 % never."  /* Supply Weights > Others / Bug Spray */
-#define OLW_SW_OTHERS_BUG_SPRAY_V_0_0                "0.0 %"  /* Supply Weights > Others / Bug Spray */
-#define OLW_SW_OTHERS_BUG_SPRAY_V_0_2                "0.2 %"  /* Supply Weights > Others / Bug Spray */
-#define OLW_SW_OTHERS_BUG_SPRAY_V_100_0              "100.0 %"  /* Supply Weights > Others / Bug Spray */
-#define OLW_SW_OTHERS_TORCH_L                        "Torch"  /* Supply Weights > Others / Torch */
-#define OLW_SW_OTHERS_TORCH_D                        "How often it drops. 0 % never."  /* Supply Weights > Others / Torch */
-#define OLW_SW_OTHERS_TORCH_V_0_0                    "0.0 %"  /* Supply Weights > Others / Torch */
-#define OLW_SW_OTHERS_TORCH_V_0_2                    "0.2 %"  /* Supply Weights > Others / Torch */
-#define OLW_SW_OTHERS_TORCH_V_100_0                  "100.0 %"  /* Supply Weights > Others / Torch */
 #define OLW_CHANCES_PRESET_L                         "Preset"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_D                         "Enter loads it. Enter again to confirm."  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_D                         "The table shows what it changes. Enter loads it."  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_V_CLASSIC                 "Classic"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_VD_CLASSIC                "Classic: every number at its default."  /* Randomizer > Chances / Preset / Classic */
 #define OLW_CHANCES_PRESET_V_SCARCE                  "Scarce"  /* Randomizer > Chances / Preset */
@@ -1583,30 +1131,35 @@
 #define OLW_CHANCES_PRESET_VD_BRUTAL                 "Brutal: more ghosts, harder worlds."  /* Randomizer > Chances / Preset / Brutal */
 #define OLW_CHANCES_PRESET_V_GENEROUS                "Generous"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_VD_GENEROUS               "Generous: more drops and supplies."  /* Randomizer > Chances / Preset / Generous */
-#define OLW_CHANCES_GHOST_SHARE_L                    "Ghost Share"  /* Randomizer > Chances / Ghost Share */
-#define OLW_CHANCES_GHOST_SHARE_D                    "Victims and Story Ghosts together."  /* Randomizer > Chances / Ghost Share */
-#define OLW_CHANCES_HEALING_SHARE_L                  "Healing Share"  /* Randomizer > Chances / Healing Share */
-#define OLW_CHANCES_HEALING_SHARE_D                  "Drink, Ampoule and Medical Kit together."  /* Randomizer > Chances / Healing Share */
-#define OLW_CHANCES_AMMO_SHARE_L                     "Ammo Share"  /* Randomizer > Chances / Ammo Share */
-#define OLW_CHANCES_AMMO_SHARE_D                     "The three kinds of bullets together."  /* Randomizer > Chances / Ammo Share */
-#define OLW_CHANCES_WEAPON_SHARE_L                   "Weapon Share"  /* Randomizer > Chances / Weapon Share */
-#define OLW_CHANCES_WEAPON_SHARE_D                   "All 25 weapons together."  /* Randomizer > Chances / Weapon Share */
 #define OLW_CHANCES_ENEMY_DROPS_L                    "Enemy Drops"  /* Randomizer > Chances / Enemy Drops */
-#define OLW_CHANCES_ENEMY_DROPS_D                    "What each enemy drops."  /* Randomizer > Chances / Enemy Drops */
+#define OLW_CHANCES_ENEMY_DROPS_D                    "What a kill leaves, and how often."  /* Randomizer > Chances / Enemy Drops */
+#define OLW_CHANCES_ITEM_RARITY_L                    "Item Rarity"  /* Randomizer > Chances / Item Rarity */
+#define OLW_CHANCES_ITEM_RARITY_D                    "Each item's rarity and its share of the drops."  /* Randomizer > Chances / Item Rarity */
 #define OLW_CHANCES_ITEM_SPAWNS_L                    "Item Spawns"  /* Randomizer > Chances / Item Spawns */
 #define OLW_CHANCES_ITEM_SPAWNS_D                    "What a pickup spot becomes."  /* Randomizer > Chances / Item Spawns */
 #define OLW_CHANCES_ENEMY_SPAWNS_L                   "Enemy Spawns"  /* Randomizer > Chances / Enemy Spawns */
 #define OLW_CHANCES_ENEMY_SPAWNS_D                   "What a monster becomes."  /* Randomizer > Chances / Enemy Spawns */
+#define OLW_DROPS_DROP_RATE_L                        "Drop Rate"  /* Chances > Enemy Drops / Drop Rate */
+#define OLW_DROPS_DROP_RATE_D                        "Whether kills leave items, and how often."  /* Chances > Enemy Drops / Drop Rate */
+#define OLW_DROPS_DROP_RATE_V_OFF                    "Off"  /* Chances > Enemy Drops / Drop Rate */
+#define OLW_DROPS_DROP_RATE_VD_OFF                   "Off: kills leave nothing, as in the game."  /* Chances > Enemy Drops / Drop Rate / Off */
+#define OLW_DROPS_DROP_RATE_V_X0_5                   "x0.5"  /* Chances > Enemy Drops / Drop Rate */
+#define OLW_DROPS_DROP_RATE_VD_X0_5                  "x0.5: half the chances on this page."  /* Chances > Enemy Drops / Drop Rate / x0.5 */
+#define OLW_DROPS_DROP_RATE_V_X1                     "x1"  /* Chances > Enemy Drops / Drop Rate */
+#define OLW_DROPS_DROP_RATE_VD_X1                    "x1: the chances as this page sets them."  /* Chances > Enemy Drops / Drop Rate / x1 */
+#define OLW_DROPS_DROP_RATE_V_X2                     "x2"  /* Chances > Enemy Drops / Drop Rate */
+#define OLW_DROPS_DROP_RATE_VD_X2                    "x2: twice the chances on this page."  /* Chances > Enemy Drops / Drop Rate / x2 */
 #define OLW_DROPS_ENEMY_L                            "Enemy"  /* Chances > Enemy Drops / Enemy */
 #define OLW_DROPS_ENEMY_D                            "The enemy whose drops you edit."  /* Chances > Enemy Drops / Enemy */
-#define OLW_DROPS_COMMON_L                           "Common"  /* Chances > Enemy Drops / Common */
-#define OLW_DROPS_COMMON_D                           "Its chance of a common drop per kill."  /* Chances > Enemy Drops / Common */
-#define OLW_DROPS_UNCOMMON_L                         "Uncommon"  /* Chances > Enemy Drops / Uncommon */
-#define OLW_DROPS_UNCOMMON_D                         "Its chance of an uncommon drop per kill."  /* Chances > Enemy Drops / Uncommon */
-#define OLW_DROPS_RARE_L                             "Rare"  /* Chances > Enemy Drops / Rare */
-#define OLW_DROPS_RARE_D                             "Its chance of a rare drop per kill."  /* Chances > Enemy Drops / Rare */
-#define OLW_DROPS_FINE_TUNE_L                        "Fine Tune"  /* Chances > Enemy Drops / Fine Tune */
-#define OLW_DROPS_FINE_TUNE_D                        "Set single items by hand for this enemy."  /* Chances > Enemy Drops / Fine Tune */
+#define OLW_DROPS_RARITY_L                           "Rarity"  /* Chances > Enemy Drops / Rarity */
+#define OLW_DROPS_RARITY_D                           "The rarity whose chance you edit."  /* Chances > Enemy Drops / Rarity */
+#define OLW_DROPS_RARITY_V_COMMON                    "Common"  /* Chances > Enemy Drops / Rarity */
+#define OLW_DROPS_RARITY_V_UNCOMMON                  "Uncommon"  /* Chances > Enemy Drops / Rarity */
+#define OLW_DROPS_RARITY_V_RARE                      "Rare"  /* Chances > Enemy Drops / Rarity */
+#define OLW_DROPS_RARITY_V_LEGENDARY                 "Legendary"  /* Chances > Enemy Drops / Rarity */
+#define OLW_DROPS_RARITY_V_MYTHIC                    "Mythic"  /* Chances > Enemy Drops / Rarity */
+#define OLW_DROPS_CHANCE_L                           "Chance"  /* Chances > Enemy Drops / Chance */
+#define OLW_DROPS_CHANCE_D                           "This enemy's chance per kill of such a drop."  /* Chances > Enemy Drops / Chance */
 #define OLW_DROPS_GRAPH_L                            "Graph"  /* Chances > Enemy Drops / Graph */
 #define OLW_DROPS_GRAPH_D                            "How the drops are drawn."  /* Chances > Enemy Drops / Graph */
 #define OLW_DROPS_GRAPH_V_BARS                       "Bars"  /* Chances > Enemy Drops / Graph */
@@ -1619,18 +1172,68 @@
 #define OLW_DROPS_GRAPH_VD_TILES                     "Tiles: every enemy and item as a grid."  /* Chances > Enemy Drops / Graph / Tiles */
 #define OLW_DROPS_GRAPH_V_ODDS                       "Odds"  /* Chances > Enemy Drops / Graph */
 #define OLW_DROPS_GRAPH_VD_ODDS                      "Odds: a list of one kill in N."  /* Chances > Enemy Drops / Graph / Odds */
+#define OLW_DROPS_FINE_TUNE_L                        "Fine Tune"  /* Chances > Enemy Drops / Fine Tune */
+#define OLW_DROPS_FINE_TUNE_D                        "Set single items by hand for this enemy."  /* Chances > Enemy Drops / Fine Tune */
 #define OLW_FINETUNE_ITEM_L                          "Item"  /* Enemy Drops > Fine Tune / Item */
 #define OLW_FINETUNE_ITEM_D                          "The item whose chance you set."  /* Enemy Drops > Fine Tune / Item */
 #define OLW_FINETUNE_CHANCE_L                        "Chance"  /* Enemy Drops > Fine Tune / Chance */
-#define OLW_FINETUNE_CHANCE_D                        "Its chance per kill on Normal. * = set by hand."  /* Enemy Drops > Fine Tune / Chance */
-#define OLW_FINETUNE_FOLLOW_GROUP_L                  "Follow Group"  /* Enemy Drops > Fine Tune / Follow Group */
-#define OLW_FINETUNE_FOLLOW_GROUP_D                  "Clear the hand-set chance of this item."  /* Enemy Drops > Fine Tune / Follow Group */
+#define OLW_FINETUNE_CHANCE_D                        "Its chance per kill at Drop Rate x1. * = by hand."  /* Enemy Drops > Fine Tune / Chance */
+#define OLW_FINETUNE_FOLLOW_RARITY_L                 "Follow Rarity"  /* Enemy Drops > Fine Tune / Follow Rarity */
+#define OLW_FINETUNE_FOLLOW_RARITY_D                 "Clear the hand-set chance of this item."  /* Enemy Drops > Fine Tune / Follow Rarity */
 #define OLW_FINETUNE_RESET_THIS_ENEMY_L              "Reset This Enemy"  /* Enemy Drops > Fine Tune / Reset This Enemy */
 #define OLW_FINETUNE_RESET_THIS_ENEMY_D              "Back to the default numbers and no cells."  /* Enemy Drops > Fine Tune / Reset This Enemy */
+#define OLW_RARITY_ITEM_L                            "Item"  /* Chances > Item Rarity / Item */
+#define OLW_RARITY_ITEM_D                            "The item you edit."  /* Chances > Item Rarity / Item */
+#define OLW_RARITY_RARITY_L                          "Rarity"  /* Chances > Item Rarity / Rarity */
+#define OLW_RARITY_RARITY_D                          "Which of an enemy's chances drops it."  /* Chances > Item Rarity / Rarity */
+#define OLW_RARITY_RARITY_V_COMMON                   "Common"  /* Chances > Item Rarity / Rarity */
+#define OLW_RARITY_RARITY_VD_COMMON                  "Common: it drops on an enemy's common chance."  /* Chances > Item Rarity / Rarity / Common */
+#define OLW_RARITY_RARITY_V_UNCOMMON                 "Uncommon"  /* Chances > Item Rarity / Rarity */
+#define OLW_RARITY_RARITY_VD_UNCOMMON                "Uncommon: on an enemy's uncommon chance."  /* Chances > Item Rarity / Rarity / Uncommon */
+#define OLW_RARITY_RARITY_V_RARE                     "Rare"  /* Chances > Item Rarity / Rarity */
+#define OLW_RARITY_RARITY_VD_RARE                    "Rare: on an enemy's rare chance."  /* Chances > Item Rarity / Rarity / Rare */
+#define OLW_RARITY_RARITY_V_LEGENDARY                "Legendary"  /* Chances > Item Rarity / Rarity */
+#define OLW_RARITY_RARITY_VD_LEGENDARY               "Legendary: on an enemy's legendary chance."  /* Chances > Item Rarity / Rarity / Legendary */
+#define OLW_RARITY_RARITY_V_MYTHIC                   "Mythic"  /* Chances > Item Rarity / Rarity */
+#define OLW_RARITY_RARITY_VD_MYTHIC                  "Mythic: on an enemy's mythic chance."  /* Chances > Item Rarity / Rarity / Mythic */
+#define OLW_RARITY_RARITY_V_BY_SHARE                 "By Share"  /* Chances > Item Rarity / Rarity */
+#define OLW_RARITY_RARITY_VD_BY_SHARE                "By Share: from every enemy, by its share alone."  /* Chances > Item Rarity / Rarity / By Share */
+#define OLW_RARITY_SHARE_L                           "Share"  /* Chances > Item Rarity / Share */
+#define OLW_RARITY_SHARE_D                           "Its share among the drops of its rarity."  /* Chances > Item Rarity / Share */
+#define OLW_RARITY_SHARE_V_0_0                       "0.0 %"  /* Chances > Item Rarity / Share */
+#define OLW_RARITY_SHARE_V_0_1                       "0.1 %"  /* Chances > Item Rarity / Share */
+#define OLW_RARITY_SHARE_V_100_0                     "100.0 %"  /* Chances > Item Rarity / Share */
+#define OLW_RARITY_ALL_WEAPONS_L                     "All Weapons"  /* Chances > Item Rarity / All Weapons */
+#define OLW_RARITY_ALL_WEAPONS_D                     "The 25 weapons' part of every drop, together."  /* Chances > Item Rarity / All Weapons */
+#define OLW_RARITY_ALL_WEAPONS_V_0_0                 "0.0 %"  /* Chances > Item Rarity / All Weapons */
+#define OLW_RARITY_ALL_WEAPONS_V_0_1                 "0.1 %"  /* Chances > Item Rarity / All Weapons */
+#define OLW_RARITY_ALL_WEAPONS_V_100_0               "100.0 %"  /* Chances > Item Rarity / All Weapons */
+#define OLW_RARITY_GRAPH_L                           "Graph"  /* Chances > Item Rarity / Graph */
+#define OLW_RARITY_GRAPH_D                           "How the items are drawn."  /* Chances > Item Rarity / Graph */
+#define OLW_RARITY_GRAPH_V_BARS                      "Bars"  /* Chances > Item Rarity / Graph */
+#define OLW_RARITY_GRAPH_VD_BARS                     "Bars: one bar for each item, by rarity."  /* Chances > Item Rarity / Graph / Bars */
+#define OLW_RARITY_GRAPH_V_PIE                       "Pie"  /* Chances > Item Rarity / Graph */
+#define OLW_RARITY_GRAPH_VD_PIE                      "Pie: slices of all drops, by rarity."  /* Chances > Item Rarity / Graph / Pie */
+#define OLW_RARITY_GRAPH_V_STRIP                     "Strip"  /* Chances > Item Rarity / Graph */
+#define OLW_RARITY_GRAPH_VD_STRIP                    "Strip: all drops in one long strip."  /* Chances > Item Rarity / Graph / Strip */
+#define OLW_RARITY_GRAPH_V_TILES                     "Tiles"  /* Chances > Item Rarity / Graph */
+#define OLW_RARITY_GRAPH_VD_TILES                    "Tiles: one tile for each item."  /* Chances > Item Rarity / Graph / Tiles */
+#define OLW_RARITY_GRAPH_V_ODDS                      "Odds"  /* Chances > Item Rarity / Graph */
+#define OLW_RARITY_GRAPH_VD_ODDS                     "Odds: a list of one drop in N."  /* Chances > Item Rarity / Graph / Odds */
+#define OLW_RARITY_RESET_THIS_PAGE_L                 "Reset This Page"  /* Chances > Item Rarity / Reset This Page */
+#define OLW_RARITY_RESET_THIS_PAGE_D                 "Back to the default rarities and shares."  /* Chances > Item Rarity / Reset This Page */
 #define OLW_ITEMSPAWNS_ITEM_L                        "Item"  /* Chances > Item Spawns / Item */
 #define OLW_ITEMSPAWNS_ITEM_D                        "The item whose share you edit."  /* Chances > Item Spawns / Item */
 #define OLW_ITEMSPAWNS_SHARE_L                       "Share"  /* Chances > Item Spawns / Share */
 #define OLW_ITEMSPAWNS_SHARE_D                       "Its share of every item the game picks."  /* Chances > Item Spawns / Share */
+#define OLW_ITEMSPAWNS_SHARE_V_0_0                   "0.0 %"  /* Chances > Item Spawns / Share */
+#define OLW_ITEMSPAWNS_SHARE_V_0_1                   "0.1 %"  /* Chances > Item Spawns / Share */
+#define OLW_ITEMSPAWNS_SHARE_V_100_0                 "100.0 %"  /* Chances > Item Spawns / Share */
+#define OLW_ITEMSPAWNS_ALL_WEAPONS_L                 "All Weapons"  /* Chances > Item Spawns / All Weapons */
+#define OLW_ITEMSPAWNS_ALL_WEAPONS_D                 "The 25 weapons' part of all pickups, together."  /* Chances > Item Spawns / All Weapons */
+#define OLW_ITEMSPAWNS_ALL_WEAPONS_V_0_0             "0.0 %"  /* Chances > Item Spawns / All Weapons */
+#define OLW_ITEMSPAWNS_ALL_WEAPONS_V_0_1             "0.1 %"  /* Chances > Item Spawns / All Weapons */
+#define OLW_ITEMSPAWNS_ALL_WEAPONS_V_100_0           "100.0 %"  /* Chances > Item Spawns / All Weapons */
 #define OLW_ITEMSPAWNS_GRAPH_L                       "Graph"  /* Chances > Item Spawns / Graph */
 #define OLW_ITEMSPAWNS_GRAPH_D                       "How the shares are drawn."  /* Chances > Item Spawns / Graph */
 #define OLW_ITEMSPAWNS_GRAPH_V_BARS                  "Bars"  /* Chances > Item Spawns / Graph */
@@ -1649,6 +1252,20 @@
 #define OLW_ENEMYSPAWNS_ENEMY_D                      "The enemy whose share you edit."  /* Chances > Enemy Spawns / Enemy */
 #define OLW_ENEMYSPAWNS_SHARE_L                      "Share"  /* Chances > Enemy Spawns / Share */
 #define OLW_ENEMYSPAWNS_SHARE_D                      "Its share of every enemy the game picks."  /* Chances > Enemy Spawns / Share */
+#define OLW_ENEMYSPAWNS_SHARE_V_0_0                  "0.0 %"  /* Chances > Enemy Spawns / Share */
+#define OLW_ENEMYSPAWNS_SHARE_V_0_1                  "0.1 %"  /* Chances > Enemy Spawns / Share */
+#define OLW_ENEMYSPAWNS_SHARE_V_100_0                "100.0 %"  /* Chances > Enemy Spawns / Share */
+#define OLW_ENEMYSPAWNS_ALL_GHOSTS_L                 "All Ghosts"  /* Chances > Enemy Spawns / All Ghosts */
+#define OLW_ENEMYSPAWNS_ALL_GHOSTS_D                 "Victims and Story Ghosts' part of all spawns."  /* Chances > Enemy Spawns / All Ghosts */
+#define OLW_ENEMYSPAWNS_ALL_GHOSTS_V_0_0             "0.0 %"  /* Chances > Enemy Spawns / All Ghosts */
+#define OLW_ENEMYSPAWNS_ALL_GHOSTS_V_0_1             "0.1 %"  /* Chances > Enemy Spawns / All Ghosts */
+#define OLW_ENEMYSPAWNS_ALL_GHOSTS_V_100_0           "100.0 %"  /* Chances > Enemy Spawns / All Ghosts */
+#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_L              "Ghosts Appear"  /* Chances > Enemy Spawns / Ghosts Appear */
+#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_D              "When Cynthia, Jasper and Richard can appear."  /* Chances > Enemy Spawns / Ghosts Appear */
+#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_STORY        "Story"  /* Chances > Enemy Spawns / Ghosts Appear */
+#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_STORY       "Story: each one only after their death in the story."  /* Chances > Enemy Spawns / Ghosts Appear / Story */
+#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_ANY_TIME     "Any Time"  /* Chances > Enemy Spawns / Ghosts Appear */
+#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME    "Any Time: also before they die. Andrew still waits."  /* Chances > Enemy Spawns / Ghosts Appear / Any Time */
 #define OLW_ENEMYSPAWNS_GRAPH_L                      "Graph"  /* Chances > Enemy Spawns / Graph */
 #define OLW_ENEMYSPAWNS_GRAPH_D                      "How the shares are drawn."  /* Chances > Enemy Spawns / Graph */
 #define OLW_ENEMYSPAWNS_GRAPH_V_BARS                 "Bars"  /* Chances > Enemy Spawns / Graph */
@@ -1762,11 +1379,11 @@
 #define OLW_PV_STOCK_SHIPPED_NOKEY                   "On: the shipped picture, also in a pause."  /* R4 */
 #define OLW_PV_LIVE_MINE                             "Live: your picture; a pause shows its scene."  /* R4 */
 #define OLW_MON_ONE                                  "Only one monitor is connected now."  /* R4 */
-#define OLW_SK_ON_KEYPAD                             "On: %s, or both strafe buttons together."  /* R4 */
-#define OLW_SK_ON_KEY                                "On: the %s key only."  /* R4 */
-#define OLW_SK_ON_PAD                                "On: both strafe buttons together."  /* R4 */
-#define OLW_SK_ON_NONE                               "On: no key or buttons set. See SH4Refined.log."  /* R4 */
-#define OLW_SK_NEEDS_KEY                             "Needs Spirit Key On."  /* R4 */
+#define OLW_SK_ON_KEYPAD                             "%s: %s, or both strafe buttons together."  /* R4 */
+#define OLW_SK_ON_KEY                                "%s: the %s key only."  /* R4 */
+#define OLW_SK_ON_PAD                                "%s: both strafe buttons together."  /* R4 */
+#define OLW_SK_ON_NONE                               "%s: no key or buttons set. See SH4Refined.log."  /* R4 */
+#define OLW_SK_NEEDS_KEY                             "Needs Toggle Vision on."  /* R4 */
 #define OLW_DISPLAY_MENU_SIDES_GREY                  "Not available this start. See SH4Refined.log."  /* R4 */
 #define OLW_T_SPIRITKEY                              "Spirit Key"  /* R4 */
 #define OLW_BACK_POWERS                              "Back to Powers."  /* R4 */
@@ -1792,7 +1409,7 @@
 #define OLW_YCONTENT_YOUR_CHEATS_GREY                "Needs Your Content on."  /* v3.65 */
 #define OLW_WTW_ITEMS_OFF                            "Needs Items on."  /* v3.65 */
 #define OLW_WTW_ENEMIES_OFF                          "Needs Enemies on."  /* v3.65 */
-#define OLW_WTW_SUPPLY_OFF                           "Needs Supply Drops on."  /* v3.65 */
+#define OLW_WTW_SUPPLY_OFF                           "Needs Drop Rate on."  /* v3.65 */
 #define OLW_WTW_OWNED                                "Already yours."  /* v3.65 */
 #define OLW_WTW_NEVER_LOOSE                          "Its model is in too few rooms."  /* v3.65 */
 #define OLW_WTW_NEVER_DROPS                          "No pickup script for it."  /* v3.65 */
@@ -1807,7 +1424,7 @@
 #define OLW_WTW_NO_TEXT                              "No pickup message for it yet."  /* v3.65 */
 #define OLW_WTW_PIPE                                 "Not before the bathroom pipe."  /* v3.65 */
 #define OLW_DISPLAY_FRAME_PACING_GREY                "Needs a Frame Rate above 30 in true frames."  /* v3.65 */
-#define OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN "Any Time: Jasper and Richard before they die."  /* v3.65 */
+#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN "Any Time: Jasper and Richard before they die."  /* v3.65 */
 #define OLW_ABOUT_TESTERS                            "Perfect End Strange, Lexzeyfer, Prime, EliParker28."  /* v3.66 */
 #define OLW_WIDESCREEN_GREY_43                       "Only for wide screens."  /* v3.70.1 */
 #define OLW_T_MORE_PACKS                             "More Packs"  /* R1 */
@@ -1826,6 +1443,12 @@
 #define OLW_BACK_CHANCES                             "Back to Chances."  /* R1 */
 #define OLW_BACK_ENEMY_DROPS                         "Back to Enemy Drops."  /* R1 */
 #define OLW_DROPS_COMMON_GREY                        "Never dies."  /* R1 */
+#define OLW_T_ITEM_RARITY                            "Item Rarity"  /* R1 */
+#define OLW_T_SETUP                                  "Setup"  /* R1 */
+#define OLW_T_UNUSED                                 "Unused"  /* R1 */
+#define OLW_DOF_FOG_GREY                             "Needs Fog on."  /* R1 */
+#define OLW_DOF_FOG_NA_ROOM                          "Not available in this room."  /* R1 */
+#define OLW_DROPS_CHANCE_GREY                        "No item has this rarity."  /* R1 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -2367,14 +1990,24 @@
     X('D', OLW_EFFECTS_FILTER_D, "OLW_EFFECTS_FILTER_D") \
     X('V', OLW_EFFECTS_FILTER_V_NONE, "OLW_EFFECTS_FILTER_V_NONE") \
     X('D', OLW_EFFECTS_FILTER_VD_NONE, "OLW_EFFECTS_FILTER_VD_NONE") \
-    X('V', OLW_EFFECTS_FILTER_V_CRT, "OLW_EFFECTS_FILTER_V_CRT") \
-    X('D', OLW_EFFECTS_FILTER_VD_CRT, "OLW_EFFECTS_FILTER_VD_CRT") \
     X('V', OLW_EFFECTS_FILTER_V_VIVID, "OLW_EFFECTS_FILTER_V_VIVID") \
     X('D', OLW_EFFECTS_FILTER_VD_VIVID, "OLW_EFFECTS_FILTER_VD_VIVID") \
+    X('V', OLW_EFFECTS_FILTER_V_VIGNETTE, "OLW_EFFECTS_FILTER_V_VIGNETTE") \
+    X('D', OLW_EFFECTS_FILTER_VD_VIGNETTE, "OLW_EFFECTS_FILTER_VD_VIGNETTE") \
     X('V', OLW_EFFECTS_FILTER_V_SEPIA, "OLW_EFFECTS_FILTER_V_SEPIA") \
     X('D', OLW_EFFECTS_FILTER_VD_SEPIA, "OLW_EFFECTS_FILTER_VD_SEPIA") \
+    X('V', OLW_EFFECTS_FILTER_V_RED_REMAINS, "OLW_EFFECTS_FILTER_V_RED_REMAINS") \
+    X('D', OLW_EFFECTS_FILTER_VD_RED_REMAINS, "OLW_EFFECTS_FILTER_VD_RED_REMAINS") \
+    X('V', OLW_EFFECTS_FILTER_V_INFRARED_FILM, "OLW_EFFECTS_FILTER_V_INFRARED_FILM") \
+    X('D', OLW_EFFECTS_FILTER_VD_INFRARED_FILM, "OLW_EFFECTS_FILTER_VD_INFRARED_FILM") \
+    X('V', OLW_EFFECTS_FILTER_V_CRT, "OLW_EFFECTS_FILTER_V_CRT") \
+    X('D', OLW_EFFECTS_FILTER_VD_CRT, "OLW_EFFECTS_FILTER_VD_CRT") \
     X('V', OLW_EFFECTS_FILTER_V_OLD_FILM, "OLW_EFFECTS_FILTER_V_OLD_FILM") \
     X('D', OLW_EFFECTS_FILTER_VD_OLD_FILM, "OLW_EFFECTS_FILTER_VD_OLD_FILM") \
+    X('V', OLW_EFFECTS_FILTER_V_RUST, "OLW_EFFECTS_FILTER_V_RUST") \
+    X('D', OLW_EFFECTS_FILTER_VD_RUST, "OLW_EFFECTS_FILTER_VD_RUST") \
+    X('V', OLW_EFFECTS_FILTER_V_MEMO_SKETCH, "OLW_EFFECTS_FILTER_V_MEMO_SKETCH") \
+    X('D', OLW_EFFECTS_FILTER_VD_MEMO_SKETCH, "OLW_EFFECTS_FILTER_VD_MEMO_SKETCH") \
     X('V', OLW_EFFECTS_FILTER_V_NIGHT_VISION, "OLW_EFFECTS_FILTER_V_NIGHT_VISION") \
     X('D', OLW_EFFECTS_FILTER_VD_NIGHT_VISION, "OLW_EFFECTS_FILTER_VD_NIGHT_VISION") \
     X('V', OLW_EFFECTS_FILTER_V_NIGHT_MONO, "OLW_EFFECTS_FILTER_V_NIGHT_MONO") \
@@ -2383,8 +2016,6 @@
     X('D', OLW_EFFECTS_FILTER_VD_THERMAL_VISION, "OLW_EFFECTS_FILTER_VD_THERMAL_VISION") \
     X('V', OLW_EFFECTS_FILTER_V_SPIRIT_VISION, "OLW_EFFECTS_FILTER_V_SPIRIT_VISION") \
     X('D', OLW_EFFECTS_FILTER_VD_SPIRIT_VISION, "OLW_EFFECTS_FILTER_VD_SPIRIT_VISION") \
-    X('V', OLW_EFFECTS_FILTER_V_VIGNETTE, "OLW_EFFECTS_FILTER_V_VIGNETTE") \
-    X('D', OLW_EFFECTS_FILTER_VD_VIGNETTE, "OLW_EFFECTS_FILTER_VD_VIGNETTE") \
     X('L', OLW_EFFECTS_FILTER_STRENGTH_L, "OLW_EFFECTS_FILTER_STRENGTH_L") \
     X('D', OLW_EFFECTS_FILTER_STRENGTH_D, "OLW_EFFECTS_FILTER_STRENGTH_D") \
     X('V', OLW_EFFECTS_FILTER_STRENGTH_V_LOW, "OLW_EFFECTS_FILTER_STRENGTH_V_LOW") \
@@ -2395,12 +2026,18 @@
     X('D', OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH, "OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH") \
     X('V', OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA, "OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA") \
     X('D', OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA, "OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA") \
-    X('L', OLW_EFFECTS_CUTSCENE_FILTER_L, "OLW_EFFECTS_CUTSCENE_FILTER_L") \
-    X('D', OLW_EFFECTS_CUTSCENE_FILTER_D, "OLW_EFFECTS_CUTSCENE_FILTER_D") \
-    X('V', OLW_EFFECTS_CUTSCENE_FILTER_V_ON, "OLW_EFFECTS_CUTSCENE_FILTER_V_ON") \
-    X('D', OLW_EFFECTS_CUTSCENE_FILTER_VD_ON, "OLW_EFFECTS_CUTSCENE_FILTER_VD_ON") \
-    X('V', OLW_EFFECTS_CUTSCENE_FILTER_V_OFF, "OLW_EFFECTS_CUTSCENE_FILTER_V_OFF") \
-    X('D', OLW_EFFECTS_CUTSCENE_FILTER_VD_OFF, "OLW_EFFECTS_CUTSCENE_FILTER_VD_OFF") \
+    X('L', OLW_EFFECTS_TOGGLE_VISION_L, "OLW_EFFECTS_TOGGLE_VISION_L") \
+    X('D', OLW_EFFECTS_TOGGLE_VISION_D, "OLW_EFFECTS_TOGGLE_VISION_D") \
+    X('V', OLW_EFFECTS_TOGGLE_VISION_V_OFF, "OLW_EFFECTS_TOGGLE_VISION_V_OFF") \
+    X('D', OLW_EFFECTS_TOGGLE_VISION_VD_OFF, "OLW_EFFECTS_TOGGLE_VISION_VD_OFF") \
+    X('V', OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_VISION, "OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_VISION") \
+    X('D', OLW_EFFECTS_TOGGLE_VISION_VD_NIGHT_VISION, "OLW_EFFECTS_TOGGLE_VISION_VD_NIGHT_VISION") \
+    X('V', OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_MONO, "OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_MONO") \
+    X('D', OLW_EFFECTS_TOGGLE_VISION_VD_NIGHT_MONO, "OLW_EFFECTS_TOGGLE_VISION_VD_NIGHT_MONO") \
+    X('V', OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION, "OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION") \
+    X('D', OLW_EFFECTS_TOGGLE_VISION_VD_THERMAL_VISION, "OLW_EFFECTS_TOGGLE_VISION_VD_THERMAL_VISION") \
+    X('V', OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION, "OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION") \
+    X('D', OLW_EFFECTS_TOGGLE_VISION_VD_SPIRIT_VISION, "OLW_EFFECTS_TOGGLE_VISION_VD_SPIRIT_VISION") \
     X('L', OLW_EFFECTS_BLOOM_L, "OLW_EFFECTS_BLOOM_L") \
     X('D', OLW_EFFECTS_BLOOM_D, "OLW_EFFECTS_BLOOM_D") \
     X('V', OLW_EFFECTS_BLOOM_V_OFF, "OLW_EFFECTS_BLOOM_V_OFF") \
@@ -2431,20 +2068,52 @@
     X('D', OLW_EFFECTS_OTHERWORLD_LENS_VD_OFF, "OLW_EFFECTS_OTHERWORLD_LENS_VD_OFF") \
     X('V', OLW_EFFECTS_OTHERWORLD_LENS_V_ON, "OLW_EFFECTS_OTHERWORLD_LENS_V_ON") \
     X('D', OLW_EFFECTS_OTHERWORLD_LENS_VD_ON, "OLW_EFFECTS_OTHERWORLD_LENS_VD_ON") \
-    X('L', OLW_EFFECTS_PREVIEW_L, "OLW_EFFECTS_PREVIEW_L") \
-    X('D', OLW_EFFECTS_PREVIEW_D, "OLW_EFFECTS_PREVIEW_D") \
-    X('V', OLW_EFFECTS_PREVIEW_V_OFF, "OLW_EFFECTS_PREVIEW_V_OFF") \
-    X('D', OLW_EFFECTS_PREVIEW_VD_OFF, "OLW_EFFECTS_PREVIEW_VD_OFF") \
-    X('V', OLW_EFFECTS_PREVIEW_V_ON, "OLW_EFFECTS_PREVIEW_V_ON") \
-    X('D', OLW_EFFECTS_PREVIEW_VD_ON, "OLW_EFFECTS_PREVIEW_VD_ON") \
-    X('V', OLW_EFFECTS_PREVIEW_V_LIVE, "OLW_EFFECTS_PREVIEW_V_LIVE") \
-    X('D', OLW_EFFECTS_PREVIEW_VD_LIVE, "OLW_EFFECTS_PREVIEW_VD_LIVE") \
     X('L', OLW_EFFECTS_FILM_GRAIN_L, "OLW_EFFECTS_FILM_GRAIN_L") \
     X('D', OLW_EFFECTS_FILM_GRAIN_D, "OLW_EFFECTS_FILM_GRAIN_D") \
     X('L', OLW_EFFECTS_DEPTH_OF_FIELD_L, "OLW_EFFECTS_DEPTH_OF_FIELD_L") \
     X('D', OLW_EFFECTS_DEPTH_OF_FIELD_D, "OLW_EFFECTS_DEPTH_OF_FIELD_D") \
     X('L', OLW_EFFECTS_SHADOWS_L, "OLW_EFFECTS_SHADOWS_L") \
     X('D', OLW_EFFECTS_SHADOWS_D, "OLW_EFFECTS_SHADOWS_D") \
+    X('L', OLW_EFFECTS_SETUP_L, "OLW_EFFECTS_SETUP_L") \
+    X('D', OLW_EFFECTS_SETUP_D, "OLW_EFFECTS_SETUP_D") \
+    X('L', OLW_SETUP_VISION_DURATION_L, "OLW_SETUP_VISION_DURATION_L") \
+    X('D', OLW_SETUP_VISION_DURATION_D, "OLW_SETUP_VISION_DURATION_D") \
+    X('V', OLW_SETUP_VISION_DURATION_V_OFF, "OLW_SETUP_VISION_DURATION_V_OFF") \
+    X('D', OLW_SETUP_VISION_DURATION_VD_OFF, "OLW_SETUP_VISION_DURATION_VD_OFF") \
+    X('V', OLW_SETUP_VISION_DURATION_V_10_S, "OLW_SETUP_VISION_DURATION_V_10_S") \
+    X('D', OLW_SETUP_VISION_DURATION_VD_10_S, "OLW_SETUP_VISION_DURATION_VD_10_S") \
+    X('V', OLW_SETUP_VISION_DURATION_V_20_S, "OLW_SETUP_VISION_DURATION_V_20_S") \
+    X('D', OLW_SETUP_VISION_DURATION_VD_20_S, "OLW_SETUP_VISION_DURATION_VD_20_S") \
+    X('V', OLW_SETUP_VISION_DURATION_V_30_S, "OLW_SETUP_VISION_DURATION_V_30_S") \
+    X('D', OLW_SETUP_VISION_DURATION_VD_30_S, "OLW_SETUP_VISION_DURATION_VD_30_S") \
+    X('V', OLW_SETUP_VISION_DURATION_V_60_S, "OLW_SETUP_VISION_DURATION_V_60_S") \
+    X('D', OLW_SETUP_VISION_DURATION_VD_60_S, "OLW_SETUP_VISION_DURATION_VD_60_S") \
+    X('L', OLW_SETUP_VISION_COOLDOWN_L, "OLW_SETUP_VISION_COOLDOWN_L") \
+    X('D', OLW_SETUP_VISION_COOLDOWN_D, "OLW_SETUP_VISION_COOLDOWN_D") \
+    X('V', OLW_SETUP_VISION_COOLDOWN_V_OFF, "OLW_SETUP_VISION_COOLDOWN_V_OFF") \
+    X('D', OLW_SETUP_VISION_COOLDOWN_VD_OFF, "OLW_SETUP_VISION_COOLDOWN_VD_OFF") \
+    X('V', OLW_SETUP_VISION_COOLDOWN_V_5_S, "OLW_SETUP_VISION_COOLDOWN_V_5_S") \
+    X('D', OLW_SETUP_VISION_COOLDOWN_VD_5_S, "OLW_SETUP_VISION_COOLDOWN_VD_5_S") \
+    X('V', OLW_SETUP_VISION_COOLDOWN_V_10_S, "OLW_SETUP_VISION_COOLDOWN_V_10_S") \
+    X('D', OLW_SETUP_VISION_COOLDOWN_VD_10_S, "OLW_SETUP_VISION_COOLDOWN_VD_10_S") \
+    X('V', OLW_SETUP_VISION_COOLDOWN_V_30_S, "OLW_SETUP_VISION_COOLDOWN_V_30_S") \
+    X('D', OLW_SETUP_VISION_COOLDOWN_VD_30_S, "OLW_SETUP_VISION_COOLDOWN_VD_30_S") \
+    X('V', OLW_SETUP_VISION_COOLDOWN_V_60_S, "OLW_SETUP_VISION_COOLDOWN_V_60_S") \
+    X('D', OLW_SETUP_VISION_COOLDOWN_VD_60_S, "OLW_SETUP_VISION_COOLDOWN_VD_60_S") \
+    X('L', OLW_SETUP_CUTSCENE_FILTER_L, "OLW_SETUP_CUTSCENE_FILTER_L") \
+    X('D', OLW_SETUP_CUTSCENE_FILTER_D, "OLW_SETUP_CUTSCENE_FILTER_D") \
+    X('V', OLW_SETUP_CUTSCENE_FILTER_V_ON, "OLW_SETUP_CUTSCENE_FILTER_V_ON") \
+    X('D', OLW_SETUP_CUTSCENE_FILTER_VD_ON, "OLW_SETUP_CUTSCENE_FILTER_VD_ON") \
+    X('V', OLW_SETUP_CUTSCENE_FILTER_V_OFF, "OLW_SETUP_CUTSCENE_FILTER_V_OFF") \
+    X('D', OLW_SETUP_CUTSCENE_FILTER_VD_OFF, "OLW_SETUP_CUTSCENE_FILTER_VD_OFF") \
+    X('L', OLW_SETUP_PREVIEW_L, "OLW_SETUP_PREVIEW_L") \
+    X('D', OLW_SETUP_PREVIEW_D, "OLW_SETUP_PREVIEW_D") \
+    X('V', OLW_SETUP_PREVIEW_V_OFF, "OLW_SETUP_PREVIEW_V_OFF") \
+    X('D', OLW_SETUP_PREVIEW_VD_OFF, "OLW_SETUP_PREVIEW_VD_OFF") \
+    X('V', OLW_SETUP_PREVIEW_V_ON, "OLW_SETUP_PREVIEW_V_ON") \
+    X('D', OLW_SETUP_PREVIEW_VD_ON, "OLW_SETUP_PREVIEW_VD_ON") \
+    X('V', OLW_SETUP_PREVIEW_V_LIVE, "OLW_SETUP_PREVIEW_V_LIVE") \
+    X('D', OLW_SETUP_PREVIEW_VD_LIVE, "OLW_SETUP_PREVIEW_VD_LIVE") \
     X('L', OLW_DOF_IN_PLAY_L, "OLW_DOF_IN_PLAY_L") \
     X('D', OLW_DOF_IN_PLAY_D, "OLW_DOF_IN_PLAY_D") \
     X('V', OLW_DOF_IN_PLAY_V_OFF, "OLW_DOF_IN_PLAY_V_OFF") \
@@ -2469,6 +2138,45 @@
     X('D', OLW_DOF_IN_CUTSCENES_VD_HIGH, "OLW_DOF_IN_CUTSCENES_VD_HIGH") \
     X('V', OLW_DOF_IN_CUTSCENES_V_ULTRA, "OLW_DOF_IN_CUTSCENES_V_ULTRA") \
     X('D', OLW_DOF_IN_CUTSCENES_VD_ULTRA, "OLW_DOF_IN_CUTSCENES_VD_ULTRA") \
+    X('L', OLW_DOF_FOG_L, "OLW_DOF_FOG_L") \
+    X('D', OLW_DOF_FOG_D, "OLW_DOF_FOG_D") \
+    X('V', OLW_DOF_FOG_V_OFF, "OLW_DOF_FOG_V_OFF") \
+    X('D', OLW_DOF_FOG_VD_OFF, "OLW_DOF_FOG_VD_OFF") \
+    X('V', OLW_DOF_FOG_V_LOW, "OLW_DOF_FOG_V_LOW") \
+    X('D', OLW_DOF_FOG_VD_LOW, "OLW_DOF_FOG_VD_LOW") \
+    X('V', OLW_DOF_FOG_V_MEDIUM, "OLW_DOF_FOG_V_MEDIUM") \
+    X('D', OLW_DOF_FOG_VD_MEDIUM, "OLW_DOF_FOG_VD_MEDIUM") \
+    X('V', OLW_DOF_FOG_V_HIGH, "OLW_DOF_FOG_V_HIGH") \
+    X('D', OLW_DOF_FOG_VD_HIGH, "OLW_DOF_FOG_VD_HIGH") \
+    X('V', OLW_DOF_FOG_V_ULTRA, "OLW_DOF_FOG_V_ULTRA") \
+    X('D', OLW_DOF_FOG_VD_ULTRA, "OLW_DOF_FOG_VD_ULTRA") \
+    X('L', OLW_DOF_FOG_DENSITY_L, "OLW_DOF_FOG_DENSITY_L") \
+    X('D', OLW_DOF_FOG_DENSITY_D, "OLW_DOF_FOG_DENSITY_D") \
+    X('V', OLW_DOF_FOG_DENSITY_V_LOW, "OLW_DOF_FOG_DENSITY_V_LOW") \
+    X('D', OLW_DOF_FOG_DENSITY_VD_LOW, "OLW_DOF_FOG_DENSITY_VD_LOW") \
+    X('V', OLW_DOF_FOG_DENSITY_V_MEDIUM, "OLW_DOF_FOG_DENSITY_V_MEDIUM") \
+    X('D', OLW_DOF_FOG_DENSITY_VD_MEDIUM, "OLW_DOF_FOG_DENSITY_VD_MEDIUM") \
+    X('V', OLW_DOF_FOG_DENSITY_V_HIGH, "OLW_DOF_FOG_DENSITY_V_HIGH") \
+    X('D', OLW_DOF_FOG_DENSITY_VD_HIGH, "OLW_DOF_FOG_DENSITY_VD_HIGH") \
+    X('L', OLW_DOF_FOG_COLOUR_L, "OLW_DOF_FOG_COLOUR_L") \
+    X('D', OLW_DOF_FOG_COLOUR_D, "OLW_DOF_FOG_COLOUR_D") \
+    X('V', OLW_DOF_FOG_COLOUR_V_WORLD, "OLW_DOF_FOG_COLOUR_V_WORLD") \
+    X('D', OLW_DOF_FOG_COLOUR_VD_WORLD, "OLW_DOF_FOG_COLOUR_VD_WORLD") \
+    X('V', OLW_DOF_FOG_COLOUR_V_GREY, "OLW_DOF_FOG_COLOUR_V_GREY") \
+    X('V', OLW_DOF_FOG_COLOUR_V_WHITE, "OLW_DOF_FOG_COLOUR_V_WHITE") \
+    X('V', OLW_DOF_FOG_COLOUR_V_BLACK, "OLW_DOF_FOG_COLOUR_V_BLACK") \
+    X('V', OLW_DOF_FOG_COLOUR_V_BROWN, "OLW_DOF_FOG_COLOUR_V_BROWN") \
+    X('V', OLW_DOF_FOG_COLOUR_V_GREEN, "OLW_DOF_FOG_COLOUR_V_GREEN") \
+    X('V', OLW_DOF_FOG_COLOUR_V_BLUE, "OLW_DOF_FOG_COLOUR_V_BLUE") \
+    X('V', OLW_DOF_FOG_COLOUR_V_RED, "OLW_DOF_FOG_COLOUR_V_RED") \
+    X('L', OLW_DOF_FOG_SCATTER_L, "OLW_DOF_FOG_SCATTER_L") \
+    X('D', OLW_DOF_FOG_SCATTER_D, "OLW_DOF_FOG_SCATTER_D") \
+    X('V', OLW_DOF_FOG_SCATTER_V_OFF, "OLW_DOF_FOG_SCATTER_V_OFF") \
+    X('D', OLW_DOF_FOG_SCATTER_VD_OFF, "OLW_DOF_FOG_SCATTER_VD_OFF") \
+    X('V', OLW_DOF_FOG_SCATTER_V_LOW, "OLW_DOF_FOG_SCATTER_V_LOW") \
+    X('D', OLW_DOF_FOG_SCATTER_VD_LOW, "OLW_DOF_FOG_SCATTER_VD_LOW") \
+    X('V', OLW_DOF_FOG_SCATTER_V_HIGH, "OLW_DOF_FOG_SCATTER_V_HIGH") \
+    X('D', OLW_DOF_FOG_SCATTER_VD_HIGH, "OLW_DOF_FOG_SCATTER_VD_HIGH") \
     X('L', OLW_GRAIN_FILM_GRAIN_L, "OLW_GRAIN_FILM_GRAIN_L") \
     X('D', OLW_GRAIN_FILM_GRAIN_D, "OLW_GRAIN_FILM_GRAIN_D") \
     X('V', OLW_GRAIN_FILM_GRAIN_V_OFF, "OLW_GRAIN_FILM_GRAIN_V_OFF") \
@@ -2678,6 +2386,16 @@
     X('D', OLW_COMBAT_UNBREAKABLE_VD_OFF, "OLW_COMBAT_UNBREAKABLE_VD_OFF") \
     X('V', OLW_COMBAT_UNBREAKABLE_V_ON, "OLW_COMBAT_UNBREAKABLE_V_ON") \
     X('D', OLW_COMBAT_UNBREAKABLE_VD_ON, "OLW_COMBAT_UNBREAKABLE_VD_ON") \
+    X('L', OLW_COMBAT_MEDALLION_L, "OLW_COMBAT_MEDALLION_L") \
+    X('D', OLW_COMBAT_MEDALLION_D, "OLW_COMBAT_MEDALLION_D") \
+    X('V', OLW_COMBAT_MEDALLION_V_NORMAL, "OLW_COMBAT_MEDALLION_V_NORMAL") \
+    X('D', OLW_COMBAT_MEDALLION_VD_NORMAL, "OLW_COMBAT_MEDALLION_VD_NORMAL") \
+    X('V', OLW_COMBAT_MEDALLION_V_X2, "OLW_COMBAT_MEDALLION_V_X2") \
+    X('D', OLW_COMBAT_MEDALLION_VD_X2, "OLW_COMBAT_MEDALLION_VD_X2") \
+    X('V', OLW_COMBAT_MEDALLION_V_X3, "OLW_COMBAT_MEDALLION_V_X3") \
+    X('D', OLW_COMBAT_MEDALLION_VD_X3, "OLW_COMBAT_MEDALLION_VD_X3") \
+    X('V', OLW_COMBAT_MEDALLION_V_X4, "OLW_COMBAT_MEDALLION_V_X4") \
+    X('D', OLW_COMBAT_MEDALLION_VD_X4, "OLW_COMBAT_MEDALLION_VD_X4") \
     X('L', OLW_COMBAT_LOCK_ON_WALK_L, "OLW_COMBAT_LOCK_ON_WALK_L") \
     X('D', OLW_COMBAT_LOCK_ON_WALK_D, "OLW_COMBAT_LOCK_ON_WALK_D") \
     X('V', OLW_COMBAT_LOCK_ON_WALK_V_OFF, "OLW_COMBAT_LOCK_ON_WALK_V_OFF") \
@@ -2708,28 +2426,6 @@
     X('D', OLW_ITEMS_DISCARD_BROKEN_VD_OFF, "OLW_ITEMS_DISCARD_BROKEN_VD_OFF") \
     X('V', OLW_ITEMS_DISCARD_BROKEN_V_ON, "OLW_ITEMS_DISCARD_BROKEN_V_ON") \
     X('D', OLW_ITEMS_DISCARD_BROKEN_VD_ON, "OLW_ITEMS_DISCARD_BROKEN_VD_ON") \
-    X('L', OLW_ITEMS_SUPPLY_DROPS_L, "OLW_ITEMS_SUPPLY_DROPS_L") \
-    X('D', OLW_ITEMS_SUPPLY_DROPS_D, "OLW_ITEMS_SUPPLY_DROPS_D") \
-    X('V', OLW_ITEMS_SUPPLY_DROPS_V_OFF, "OLW_ITEMS_SUPPLY_DROPS_V_OFF") \
-    X('D', OLW_ITEMS_SUPPLY_DROPS_VD_OFF, "OLW_ITEMS_SUPPLY_DROPS_VD_OFF") \
-    X('V', OLW_ITEMS_SUPPLY_DROPS_V_RARE, "OLW_ITEMS_SUPPLY_DROPS_V_RARE") \
-    X('D', OLW_ITEMS_SUPPLY_DROPS_VD_RARE, "OLW_ITEMS_SUPPLY_DROPS_VD_RARE") \
-    X('V', OLW_ITEMS_SUPPLY_DROPS_V_NORMAL, "OLW_ITEMS_SUPPLY_DROPS_V_NORMAL") \
-    X('D', OLW_ITEMS_SUPPLY_DROPS_VD_NORMAL, "OLW_ITEMS_SUPPLY_DROPS_VD_NORMAL") \
-    X('V', OLW_ITEMS_SUPPLY_DROPS_V_ABUNDANT, "OLW_ITEMS_SUPPLY_DROPS_V_ABUNDANT") \
-    X('D', OLW_ITEMS_SUPPLY_DROPS_VD_ABUNDANT, "OLW_ITEMS_SUPPLY_DROPS_VD_ABUNDANT") \
-    X('L', OLW_ITEMS_MEDALLION_L, "OLW_ITEMS_MEDALLION_L") \
-    X('D', OLW_ITEMS_MEDALLION_D, "OLW_ITEMS_MEDALLION_D") \
-    X('V', OLW_ITEMS_MEDALLION_V_NORMAL, "OLW_ITEMS_MEDALLION_V_NORMAL") \
-    X('D', OLW_ITEMS_MEDALLION_VD_NORMAL, "OLW_ITEMS_MEDALLION_VD_NORMAL") \
-    X('V', OLW_ITEMS_MEDALLION_V_X2, "OLW_ITEMS_MEDALLION_V_X2") \
-    X('D', OLW_ITEMS_MEDALLION_VD_X2, "OLW_ITEMS_MEDALLION_VD_X2") \
-    X('V', OLW_ITEMS_MEDALLION_V_X3, "OLW_ITEMS_MEDALLION_V_X3") \
-    X('D', OLW_ITEMS_MEDALLION_VD_X3, "OLW_ITEMS_MEDALLION_VD_X3") \
-    X('V', OLW_ITEMS_MEDALLION_V_X4, "OLW_ITEMS_MEDALLION_V_X4") \
-    X('D', OLW_ITEMS_MEDALLION_VD_X4, "OLW_ITEMS_MEDALLION_VD_X4") \
-    X('L', OLW_ITEMS_SUPPLY_WEIGHTS_L, "OLW_ITEMS_SUPPLY_WEIGHTS_L") \
-    X('D', OLW_ITEMS_SUPPLY_WEIGHTS_D, "OLW_ITEMS_SUPPLY_WEIGHTS_D") \
     X('L', OLW_ENEMIES_EXTRA_ENEMIES_L, "OLW_ENEMIES_EXTRA_ENEMIES_L") \
     X('D', OLW_ENEMIES_EXTRA_ENEMIES_D, "OLW_ENEMIES_EXTRA_ENEMIES_D") \
     X('V', OLW_ENEMIES_EXTRA_ENEMIES_V_OFF, "OLW_ENEMIES_EXTRA_ENEMIES_V_OFF") \
@@ -2814,38 +2510,6 @@
     X('D', OLW_POWERS_GHOST_TELEPORT_VD_OFF, "OLW_POWERS_GHOST_TELEPORT_VD_OFF") \
     X('V', OLW_POWERS_GHOST_TELEPORT_V_ON, "OLW_POWERS_GHOST_TELEPORT_V_ON") \
     X('D', OLW_POWERS_GHOST_TELEPORT_VD_ON, "OLW_POWERS_GHOST_TELEPORT_VD_ON") \
-    X('L', OLW_POWERS_SPIRIT_KEY_L, "OLW_POWERS_SPIRIT_KEY_L") \
-    X('D', OLW_POWERS_SPIRIT_KEY_D, "OLW_POWERS_SPIRIT_KEY_D") \
-    X('L', OLW_SPIRITKEY_SPIRIT_KEY_L, "OLW_SPIRITKEY_SPIRIT_KEY_L") \
-    X('D', OLW_SPIRITKEY_SPIRIT_KEY_D, "OLW_SPIRITKEY_SPIRIT_KEY_D") \
-    X('V', OLW_SPIRITKEY_SPIRIT_KEY_V_OFF, "OLW_SPIRITKEY_SPIRIT_KEY_V_OFF") \
-    X('D', OLW_SPIRITKEY_SPIRIT_KEY_VD_OFF, "OLW_SPIRITKEY_SPIRIT_KEY_VD_OFF") \
-    X('V', OLW_SPIRITKEY_SPIRIT_KEY_V_ON, "OLW_SPIRITKEY_SPIRIT_KEY_V_ON") \
-    X('D', OLW_SPIRITKEY_SPIRIT_KEY_VD_ON, "OLW_SPIRITKEY_SPIRIT_KEY_VD_ON") \
-    X('L', OLW_SPIRITKEY_DURATION_L, "OLW_SPIRITKEY_DURATION_L") \
-    X('D', OLW_SPIRITKEY_DURATION_D, "OLW_SPIRITKEY_DURATION_D") \
-    X('V', OLW_SPIRITKEY_DURATION_V_OFF, "OLW_SPIRITKEY_DURATION_V_OFF") \
-    X('D', OLW_SPIRITKEY_DURATION_VD_OFF, "OLW_SPIRITKEY_DURATION_VD_OFF") \
-    X('V', OLW_SPIRITKEY_DURATION_V_10_S, "OLW_SPIRITKEY_DURATION_V_10_S") \
-    X('D', OLW_SPIRITKEY_DURATION_VD_10_S, "OLW_SPIRITKEY_DURATION_VD_10_S") \
-    X('V', OLW_SPIRITKEY_DURATION_V_20_S, "OLW_SPIRITKEY_DURATION_V_20_S") \
-    X('D', OLW_SPIRITKEY_DURATION_VD_20_S, "OLW_SPIRITKEY_DURATION_VD_20_S") \
-    X('V', OLW_SPIRITKEY_DURATION_V_30_S, "OLW_SPIRITKEY_DURATION_V_30_S") \
-    X('D', OLW_SPIRITKEY_DURATION_VD_30_S, "OLW_SPIRITKEY_DURATION_VD_30_S") \
-    X('V', OLW_SPIRITKEY_DURATION_V_60_S, "OLW_SPIRITKEY_DURATION_V_60_S") \
-    X('D', OLW_SPIRITKEY_DURATION_VD_60_S, "OLW_SPIRITKEY_DURATION_VD_60_S") \
-    X('L', OLW_SPIRITKEY_COOLDOWN_L, "OLW_SPIRITKEY_COOLDOWN_L") \
-    X('D', OLW_SPIRITKEY_COOLDOWN_D, "OLW_SPIRITKEY_COOLDOWN_D") \
-    X('V', OLW_SPIRITKEY_COOLDOWN_V_OFF, "OLW_SPIRITKEY_COOLDOWN_V_OFF") \
-    X('D', OLW_SPIRITKEY_COOLDOWN_VD_OFF, "OLW_SPIRITKEY_COOLDOWN_VD_OFF") \
-    X('V', OLW_SPIRITKEY_COOLDOWN_V_5_S, "OLW_SPIRITKEY_COOLDOWN_V_5_S") \
-    X('D', OLW_SPIRITKEY_COOLDOWN_VD_5_S, "OLW_SPIRITKEY_COOLDOWN_VD_5_S") \
-    X('V', OLW_SPIRITKEY_COOLDOWN_V_10_S, "OLW_SPIRITKEY_COOLDOWN_V_10_S") \
-    X('D', OLW_SPIRITKEY_COOLDOWN_VD_10_S, "OLW_SPIRITKEY_COOLDOWN_VD_10_S") \
-    X('V', OLW_SPIRITKEY_COOLDOWN_V_30_S, "OLW_SPIRITKEY_COOLDOWN_V_30_S") \
-    X('D', OLW_SPIRITKEY_COOLDOWN_VD_30_S, "OLW_SPIRITKEY_COOLDOWN_VD_30_S") \
-    X('V', OLW_SPIRITKEY_COOLDOWN_V_60_S, "OLW_SPIRITKEY_COOLDOWN_V_60_S") \
-    X('D', OLW_SPIRITKEY_COOLDOWN_VD_60_S, "OLW_SPIRITKEY_COOLDOWN_VD_60_S") \
     X('L', OLW_RANDO_ITEMS_L, "OLW_RANDO_ITEMS_L") \
     X('D', OLW_RANDO_ITEMS_D, "OLW_RANDO_ITEMS_D") \
     X('V', OLW_RANDO_ITEMS_V_OFF, "OLW_RANDO_ITEMS_V_OFF") \
@@ -2888,515 +2552,22 @@
     X('D', OLW_RANDO_REROLL_VD_BY_WORLD, "OLW_RANDO_REROLL_VD_BY_WORLD") \
     X('V', OLW_RANDO_REROLL_V_BY_ROOM, "OLW_RANDO_REROLL_V_BY_ROOM") \
     X('D', OLW_RANDO_REROLL_VD_BY_ROOM, "OLW_RANDO_REROLL_VD_BY_ROOM") \
-    X('L', OLW_RANDO_ITEM_TYPES_L, "OLW_RANDO_ITEM_TYPES_L") \
-    X('D', OLW_RANDO_ITEM_TYPES_D, "OLW_RANDO_ITEM_TYPES_D") \
-    X('L', OLW_RANDO_ENEMY_TYPES_L, "OLW_RANDO_ENEMY_TYPES_L") \
-    X('D', OLW_RANDO_ENEMY_TYPES_D, "OLW_RANDO_ENEMY_TYPES_D") \
+    X('L', OLW_RANDO_ONE_WEAPON_MODE_L, "OLW_RANDO_ONE_WEAPON_MODE_L") \
+    X('D', OLW_RANDO_ONE_WEAPON_MODE_D, "OLW_RANDO_ONE_WEAPON_MODE_D") \
+    X('V', OLW_RANDO_ONE_WEAPON_MODE_V_OFF, "OLW_RANDO_ONE_WEAPON_MODE_V_OFF") \
+    X('D', OLW_RANDO_ONE_WEAPON_MODE_VD_OFF, "OLW_RANDO_ONE_WEAPON_MODE_VD_OFF") \
+    X('V', OLW_RANDO_ONE_WEAPON_MODE_V_ON, "OLW_RANDO_ONE_WEAPON_MODE_V_ON") \
+    X('D', OLW_RANDO_ONE_WEAPON_MODE_VD_ON, "OLW_RANDO_ONE_WEAPON_MODE_VD_ON") \
+    X('L', OLW_RANDO_WEAPON_LIMITS_L, "OLW_RANDO_WEAPON_LIMITS_L") \
+    X('D', OLW_RANDO_WEAPON_LIMITS_D, "OLW_RANDO_WEAPON_LIMITS_D") \
+    X('V', OLW_RANDO_WEAPON_LIMITS_V_SAFE, "OLW_RANDO_WEAPON_LIMITS_V_SAFE") \
+    X('D', OLW_RANDO_WEAPON_LIMITS_VD_SAFE, "OLW_RANDO_WEAPON_LIMITS_VD_SAFE") \
+    X('V', OLW_RANDO_WEAPON_LIMITS_V_OFF, "OLW_RANDO_WEAPON_LIMITS_V_OFF") \
+    X('D', OLW_RANDO_WEAPON_LIMITS_VD_OFF, "OLW_RANDO_WEAPON_LIMITS_VD_OFF") \
     X('L', OLW_RANDO_CHANCES_L, "OLW_RANDO_CHANCES_L") \
     X('D', OLW_RANDO_CHANCES_D, "OLW_RANDO_CHANCES_D") \
     X('L', OLW_RANDO_ROLL_NOW_L, "OLW_RANDO_ROLL_NOW_L") \
     X('D', OLW_RANDO_ROLL_NOW_D, "OLW_RANDO_ROLL_NOW_D") \
-    X('L', OLW_IT_ONE_WEAPON_MODE_L, "OLW_IT_ONE_WEAPON_MODE_L") \
-    X('D', OLW_IT_ONE_WEAPON_MODE_D, "OLW_IT_ONE_WEAPON_MODE_D") \
-    X('V', OLW_IT_ONE_WEAPON_MODE_V_OFF, "OLW_IT_ONE_WEAPON_MODE_V_OFF") \
-    X('D', OLW_IT_ONE_WEAPON_MODE_VD_OFF, "OLW_IT_ONE_WEAPON_MODE_VD_OFF") \
-    X('V', OLW_IT_ONE_WEAPON_MODE_V_ON, "OLW_IT_ONE_WEAPON_MODE_V_ON") \
-    X('D', OLW_IT_ONE_WEAPON_MODE_VD_ON, "OLW_IT_ONE_WEAPON_MODE_VD_ON") \
-    X('L', OLW_IT_WEAPON_LIMITS_L, "OLW_IT_WEAPON_LIMITS_L") \
-    X('D', OLW_IT_WEAPON_LIMITS_D, "OLW_IT_WEAPON_LIMITS_D") \
-    X('V', OLW_IT_WEAPON_LIMITS_V_SAFE, "OLW_IT_WEAPON_LIMITS_V_SAFE") \
-    X('D', OLW_IT_WEAPON_LIMITS_VD_SAFE, "OLW_IT_WEAPON_LIMITS_VD_SAFE") \
-    X('V', OLW_IT_WEAPON_LIMITS_V_OFF, "OLW_IT_WEAPON_LIMITS_V_OFF") \
-    X('D', OLW_IT_WEAPON_LIMITS_VD_OFF, "OLW_IT_WEAPON_LIMITS_VD_OFF") \
-    X('L', OLW_IT_SUPPLIES_L, "OLW_IT_SUPPLIES_L") \
-    X('D', OLW_IT_SUPPLIES_D, "OLW_IT_SUPPLIES_D") \
-    X('L', OLW_IT_MELEE_L, "OLW_IT_MELEE_L") \
-    X('D', OLW_IT_MELEE_D, "OLW_IT_MELEE_D") \
-    X('L', OLW_IT_LONG_CLUBS_L, "OLW_IT_LONG_CLUBS_L") \
-    X('D', OLW_IT_LONG_CLUBS_D, "OLW_IT_LONG_CLUBS_D") \
-    X('L', OLW_IT_SHORT_CLUBS_L, "OLW_IT_SHORT_CLUBS_L") \
-    X('D', OLW_IT_SHORT_CLUBS_D, "OLW_IT_SHORT_CLUBS_D") \
-    X('L', OLW_IT_OTHERS_L, "OLW_IT_OTHERS_L") \
-    X('D', OLW_IT_OTHERS_D, "OLW_IT_OTHERS_D") \
-    X('L', OLW_IT_SUPPLIES_NUTRITION_DRINK_L, "OLW_IT_SUPPLIES_NUTRITION_DRINK_L") \
-    X('D', OLW_IT_SUPPLIES_NUTRITION_DRINK_D, "OLW_IT_SUPPLIES_NUTRITION_DRINK_D") \
-    X('V', OLW_IT_SUPPLIES_NUTRITION_DRINK_V_0_0, "OLW_IT_SUPPLIES_NUTRITION_DRINK_V_0_0") \
-    X('V', OLW_IT_SUPPLIES_NUTRITION_DRINK_V_0_2, "OLW_IT_SUPPLIES_NUTRITION_DRINK_V_0_2") \
-    X('V', OLW_IT_SUPPLIES_NUTRITION_DRINK_V_100_0, "OLW_IT_SUPPLIES_NUTRITION_DRINK_V_100_0") \
-    X('L', OLW_IT_SUPPLIES_AMPOULE_L, "OLW_IT_SUPPLIES_AMPOULE_L") \
-    X('D', OLW_IT_SUPPLIES_AMPOULE_D, "OLW_IT_SUPPLIES_AMPOULE_D") \
-    X('V', OLW_IT_SUPPLIES_AMPOULE_V_0_0, "OLW_IT_SUPPLIES_AMPOULE_V_0_0") \
-    X('V', OLW_IT_SUPPLIES_AMPOULE_V_0_2, "OLW_IT_SUPPLIES_AMPOULE_V_0_2") \
-    X('V', OLW_IT_SUPPLIES_AMPOULE_V_100_0, "OLW_IT_SUPPLIES_AMPOULE_V_100_0") \
-    X('L', OLW_IT_SUPPLIES_MEDICAL_KIT_L, "OLW_IT_SUPPLIES_MEDICAL_KIT_L") \
-    X('D', OLW_IT_SUPPLIES_MEDICAL_KIT_D, "OLW_IT_SUPPLIES_MEDICAL_KIT_D") \
-    X('V', OLW_IT_SUPPLIES_MEDICAL_KIT_V_0_0, "OLW_IT_SUPPLIES_MEDICAL_KIT_V_0_0") \
-    X('V', OLW_IT_SUPPLIES_MEDICAL_KIT_V_0_2, "OLW_IT_SUPPLIES_MEDICAL_KIT_V_0_2") \
-    X('V', OLW_IT_SUPPLIES_MEDICAL_KIT_V_100_0, "OLW_IT_SUPPLIES_MEDICAL_KIT_V_100_0") \
-    X('L', OLW_IT_SUPPLIES_PISTOL_BULLETS_L, "OLW_IT_SUPPLIES_PISTOL_BULLETS_L") \
-    X('D', OLW_IT_SUPPLIES_PISTOL_BULLETS_D, "OLW_IT_SUPPLIES_PISTOL_BULLETS_D") \
-    X('V', OLW_IT_SUPPLIES_PISTOL_BULLETS_V_0_0, "OLW_IT_SUPPLIES_PISTOL_BULLETS_V_0_0") \
-    X('V', OLW_IT_SUPPLIES_PISTOL_BULLETS_V_0_2, "OLW_IT_SUPPLIES_PISTOL_BULLETS_V_0_2") \
-    X('V', OLW_IT_SUPPLIES_PISTOL_BULLETS_V_100_0, "OLW_IT_SUPPLIES_PISTOL_BULLETS_V_100_0") \
-    X('L', OLW_IT_SUPPLIES_REVOLVER_BULLETS_L, "OLW_IT_SUPPLIES_REVOLVER_BULLETS_L") \
-    X('D', OLW_IT_SUPPLIES_REVOLVER_BULLETS_D, "OLW_IT_SUPPLIES_REVOLVER_BULLETS_D") \
-    X('V', OLW_IT_SUPPLIES_REVOLVER_BULLETS_V_0_0, "OLW_IT_SUPPLIES_REVOLVER_BULLETS_V_0_0") \
-    X('V', OLW_IT_SUPPLIES_REVOLVER_BULLETS_V_0_2, "OLW_IT_SUPPLIES_REVOLVER_BULLETS_V_0_2") \
-    X('V', OLW_IT_SUPPLIES_REVOLVER_BULLETS_V_100_0, "OLW_IT_SUPPLIES_REVOLVER_BULLETS_V_100_0") \
-    X('L', OLW_IT_SUPPLIES_SILVER_BULLETS_L, "OLW_IT_SUPPLIES_SILVER_BULLETS_L") \
-    X('D', OLW_IT_SUPPLIES_SILVER_BULLETS_D, "OLW_IT_SUPPLIES_SILVER_BULLETS_D") \
-    X('V', OLW_IT_SUPPLIES_SILVER_BULLETS_V_0_0, "OLW_IT_SUPPLIES_SILVER_BULLETS_V_0_0") \
-    X('V', OLW_IT_SUPPLIES_SILVER_BULLETS_V_0_2, "OLW_IT_SUPPLIES_SILVER_BULLETS_V_0_2") \
-    X('V', OLW_IT_SUPPLIES_SILVER_BULLETS_V_100_0, "OLW_IT_SUPPLIES_SILVER_BULLETS_V_100_0") \
-    X('L', OLW_IT_SUPPLIES_HOLY_CANDLE_L, "OLW_IT_SUPPLIES_HOLY_CANDLE_L") \
-    X('D', OLW_IT_SUPPLIES_HOLY_CANDLE_D, "OLW_IT_SUPPLIES_HOLY_CANDLE_D") \
-    X('V', OLW_IT_SUPPLIES_HOLY_CANDLE_V_0_0, "OLW_IT_SUPPLIES_HOLY_CANDLE_V_0_0") \
-    X('V', OLW_IT_SUPPLIES_HOLY_CANDLE_V_0_2, "OLW_IT_SUPPLIES_HOLY_CANDLE_V_0_2") \
-    X('V', OLW_IT_SUPPLIES_HOLY_CANDLE_V_100_0, "OLW_IT_SUPPLIES_HOLY_CANDLE_V_100_0") \
-    X('L', OLW_IT_SUPPLIES_SAINT_MEDALLION_L, "OLW_IT_SUPPLIES_SAINT_MEDALLION_L") \
-    X('D', OLW_IT_SUPPLIES_SAINT_MEDALLION_D, "OLW_IT_SUPPLIES_SAINT_MEDALLION_D") \
-    X('V', OLW_IT_SUPPLIES_SAINT_MEDALLION_V_0_0, "OLW_IT_SUPPLIES_SAINT_MEDALLION_V_0_0") \
-    X('V', OLW_IT_SUPPLIES_SAINT_MEDALLION_V_0_2, "OLW_IT_SUPPLIES_SAINT_MEDALLION_V_0_2") \
-    X('V', OLW_IT_SUPPLIES_SAINT_MEDALLION_V_100_0, "OLW_IT_SUPPLIES_SAINT_MEDALLION_V_100_0") \
-    X('L', OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_L, "OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_L") \
-    X('D', OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_D, "OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_D") \
-    X('V', OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_V_0_0, "OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_V_0_0") \
-    X('V', OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_V_0_2, "OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_V_0_2") \
-    X('V', OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_V_100_0, "OLW_IT_SUPPLIES_SWORD_OF_OBEDIENCE_V_100_0") \
-    X('L', OLW_IT_MELEE_STEEL_PIPE_L, "OLW_IT_MELEE_STEEL_PIPE_L") \
-    X('D', OLW_IT_MELEE_STEEL_PIPE_D, "OLW_IT_MELEE_STEEL_PIPE_D") \
-    X('V', OLW_IT_MELEE_STEEL_PIPE_V_0_0, "OLW_IT_MELEE_STEEL_PIPE_V_0_0") \
-    X('V', OLW_IT_MELEE_STEEL_PIPE_V_0_2, "OLW_IT_MELEE_STEEL_PIPE_V_0_2") \
-    X('V', OLW_IT_MELEE_STEEL_PIPE_V_100_0, "OLW_IT_MELEE_STEEL_PIPE_V_100_0") \
-    X('L', OLW_IT_MELEE_CUTTER_KNIFE_L, "OLW_IT_MELEE_CUTTER_KNIFE_L") \
-    X('D', OLW_IT_MELEE_CUTTER_KNIFE_D, "OLW_IT_MELEE_CUTTER_KNIFE_D") \
-    X('V', OLW_IT_MELEE_CUTTER_KNIFE_V_0_0, "OLW_IT_MELEE_CUTTER_KNIFE_V_0_0") \
-    X('V', OLW_IT_MELEE_CUTTER_KNIFE_V_0_2, "OLW_IT_MELEE_CUTTER_KNIFE_V_0_2") \
-    X('V', OLW_IT_MELEE_CUTTER_KNIFE_V_100_0, "OLW_IT_MELEE_CUTTER_KNIFE_V_100_0") \
-    X('L', OLW_IT_MELEE_ALUMINIUM_BAT_L, "OLW_IT_MELEE_ALUMINIUM_BAT_L") \
-    X('D', OLW_IT_MELEE_ALUMINIUM_BAT_D, "OLW_IT_MELEE_ALUMINIUM_BAT_D") \
-    X('V', OLW_IT_MELEE_ALUMINIUM_BAT_V_0_0, "OLW_IT_MELEE_ALUMINIUM_BAT_V_0_0") \
-    X('V', OLW_IT_MELEE_ALUMINIUM_BAT_V_0_2, "OLW_IT_MELEE_ALUMINIUM_BAT_V_0_2") \
-    X('V', OLW_IT_MELEE_ALUMINIUM_BAT_V_100_0, "OLW_IT_MELEE_ALUMINIUM_BAT_V_100_0") \
-    X('L', OLW_IT_MELEE_WINE_BOTTLE_L, "OLW_IT_MELEE_WINE_BOTTLE_L") \
-    X('D', OLW_IT_MELEE_WINE_BOTTLE_D, "OLW_IT_MELEE_WINE_BOTTLE_D") \
-    X('V', OLW_IT_MELEE_WINE_BOTTLE_V_0_0, "OLW_IT_MELEE_WINE_BOTTLE_V_0_0") \
-    X('V', OLW_IT_MELEE_WINE_BOTTLE_V_0_2, "OLW_IT_MELEE_WINE_BOTTLE_V_0_2") \
-    X('V', OLW_IT_MELEE_WINE_BOTTLE_V_100_0, "OLW_IT_MELEE_WINE_BOTTLE_V_100_0") \
-    X('L', OLW_IT_MELEE_SPADE_L, "OLW_IT_MELEE_SPADE_L") \
-    X('D', OLW_IT_MELEE_SPADE_D, "OLW_IT_MELEE_SPADE_D") \
-    X('V', OLW_IT_MELEE_SPADE_V_0_0, "OLW_IT_MELEE_SPADE_V_0_0") \
-    X('V', OLW_IT_MELEE_SPADE_V_0_2, "OLW_IT_MELEE_SPADE_V_0_2") \
-    X('V', OLW_IT_MELEE_SPADE_V_100_0, "OLW_IT_MELEE_SPADE_V_100_0") \
-    X('L', OLW_IT_MELEE_RUSTY_AXE_L, "OLW_IT_MELEE_RUSTY_AXE_L") \
-    X('D', OLW_IT_MELEE_RUSTY_AXE_D, "OLW_IT_MELEE_RUSTY_AXE_D") \
-    X('V', OLW_IT_MELEE_RUSTY_AXE_V_0_0, "OLW_IT_MELEE_RUSTY_AXE_V_0_0") \
-    X('V', OLW_IT_MELEE_RUSTY_AXE_V_0_2, "OLW_IT_MELEE_RUSTY_AXE_V_0_2") \
-    X('V', OLW_IT_MELEE_RUSTY_AXE_V_100_0, "OLW_IT_MELEE_RUSTY_AXE_V_100_0") \
-    X('L', OLW_IT_MELEE_PICKAXE_OF_DESPAIR_L, "OLW_IT_MELEE_PICKAXE_OF_DESPAIR_L") \
-    X('D', OLW_IT_MELEE_PICKAXE_OF_DESPAIR_D, "OLW_IT_MELEE_PICKAXE_OF_DESPAIR_D") \
-    X('V', OLW_IT_MELEE_PICKAXE_OF_DESPAIR_V_0_0, "OLW_IT_MELEE_PICKAXE_OF_DESPAIR_V_0_0") \
-    X('V', OLW_IT_MELEE_PICKAXE_OF_DESPAIR_V_0_2, "OLW_IT_MELEE_PICKAXE_OF_DESPAIR_V_0_2") \
-    X('V', OLW_IT_MELEE_PICKAXE_OF_DESPAIR_V_100_0, "OLW_IT_MELEE_PICKAXE_OF_DESPAIR_V_100_0") \
-    X('L', OLW_IT_MELEE_CHAINSAW_L, "OLW_IT_MELEE_CHAINSAW_L") \
-    X('D', OLW_IT_MELEE_CHAINSAW_D, "OLW_IT_MELEE_CHAINSAW_D") \
-    X('V', OLW_IT_MELEE_CHAINSAW_V_0_0, "OLW_IT_MELEE_CHAINSAW_V_0_0") \
-    X('V', OLW_IT_MELEE_CHAINSAW_V_0_2, "OLW_IT_MELEE_CHAINSAW_V_0_2") \
-    X('V', OLW_IT_MELEE_CHAINSAW_V_100_0, "OLW_IT_MELEE_CHAINSAW_V_100_0") \
-    X('L', OLW_IT_LONGCLUBS_DRIVER_L, "OLW_IT_LONGCLUBS_DRIVER_L") \
-    X('D', OLW_IT_LONGCLUBS_DRIVER_D, "OLW_IT_LONGCLUBS_DRIVER_D") \
-    X('V', OLW_IT_LONGCLUBS_DRIVER_V_0_0, "OLW_IT_LONGCLUBS_DRIVER_V_0_0") \
-    X('V', OLW_IT_LONGCLUBS_DRIVER_V_0_2, "OLW_IT_LONGCLUBS_DRIVER_V_0_2") \
-    X('V', OLW_IT_LONGCLUBS_DRIVER_V_100_0, "OLW_IT_LONGCLUBS_DRIVER_V_100_0") \
-    X('L', OLW_IT_LONGCLUBS_3_WOOD_L, "OLW_IT_LONGCLUBS_3_WOOD_L") \
-    X('D', OLW_IT_LONGCLUBS_3_WOOD_D, "OLW_IT_LONGCLUBS_3_WOOD_D") \
-    X('V', OLW_IT_LONGCLUBS_3_WOOD_V_0_0, "OLW_IT_LONGCLUBS_3_WOOD_V_0_0") \
-    X('V', OLW_IT_LONGCLUBS_3_WOOD_V_0_2, "OLW_IT_LONGCLUBS_3_WOOD_V_0_2") \
-    X('V', OLW_IT_LONGCLUBS_3_WOOD_V_100_0, "OLW_IT_LONGCLUBS_3_WOOD_V_100_0") \
-    X('L', OLW_IT_LONGCLUBS_3_IRON_L, "OLW_IT_LONGCLUBS_3_IRON_L") \
-    X('D', OLW_IT_LONGCLUBS_3_IRON_D, "OLW_IT_LONGCLUBS_3_IRON_D") \
-    X('V', OLW_IT_LONGCLUBS_3_IRON_V_0_0, "OLW_IT_LONGCLUBS_3_IRON_V_0_0") \
-    X('V', OLW_IT_LONGCLUBS_3_IRON_V_0_2, "OLW_IT_LONGCLUBS_3_IRON_V_0_2") \
-    X('V', OLW_IT_LONGCLUBS_3_IRON_V_100_0, "OLW_IT_LONGCLUBS_3_IRON_V_100_0") \
-    X('L', OLW_IT_LONGCLUBS_4_IRON_L, "OLW_IT_LONGCLUBS_4_IRON_L") \
-    X('D', OLW_IT_LONGCLUBS_4_IRON_D, "OLW_IT_LONGCLUBS_4_IRON_D") \
-    X('V', OLW_IT_LONGCLUBS_4_IRON_V_0_0, "OLW_IT_LONGCLUBS_4_IRON_V_0_0") \
-    X('V', OLW_IT_LONGCLUBS_4_IRON_V_0_2, "OLW_IT_LONGCLUBS_4_IRON_V_0_2") \
-    X('V', OLW_IT_LONGCLUBS_4_IRON_V_100_0, "OLW_IT_LONGCLUBS_4_IRON_V_100_0") \
-    X('L', OLW_IT_LONGCLUBS_5_IRON_L, "OLW_IT_LONGCLUBS_5_IRON_L") \
-    X('D', OLW_IT_LONGCLUBS_5_IRON_D, "OLW_IT_LONGCLUBS_5_IRON_D") \
-    X('V', OLW_IT_LONGCLUBS_5_IRON_V_0_0, "OLW_IT_LONGCLUBS_5_IRON_V_0_0") \
-    X('V', OLW_IT_LONGCLUBS_5_IRON_V_0_2, "OLW_IT_LONGCLUBS_5_IRON_V_0_2") \
-    X('V', OLW_IT_LONGCLUBS_5_IRON_V_100_0, "OLW_IT_LONGCLUBS_5_IRON_V_100_0") \
-    X('L', OLW_IT_SHORTCLUBS_6_IRON_L, "OLW_IT_SHORTCLUBS_6_IRON_L") \
-    X('D', OLW_IT_SHORTCLUBS_6_IRON_D, "OLW_IT_SHORTCLUBS_6_IRON_D") \
-    X('V', OLW_IT_SHORTCLUBS_6_IRON_V_0_0, "OLW_IT_SHORTCLUBS_6_IRON_V_0_0") \
-    X('V', OLW_IT_SHORTCLUBS_6_IRON_V_0_2, "OLW_IT_SHORTCLUBS_6_IRON_V_0_2") \
-    X('V', OLW_IT_SHORTCLUBS_6_IRON_V_100_0, "OLW_IT_SHORTCLUBS_6_IRON_V_100_0") \
-    X('L', OLW_IT_SHORTCLUBS_7_IRON_L, "OLW_IT_SHORTCLUBS_7_IRON_L") \
-    X('D', OLW_IT_SHORTCLUBS_7_IRON_D, "OLW_IT_SHORTCLUBS_7_IRON_D") \
-    X('V', OLW_IT_SHORTCLUBS_7_IRON_V_0_0, "OLW_IT_SHORTCLUBS_7_IRON_V_0_0") \
-    X('V', OLW_IT_SHORTCLUBS_7_IRON_V_0_2, "OLW_IT_SHORTCLUBS_7_IRON_V_0_2") \
-    X('V', OLW_IT_SHORTCLUBS_7_IRON_V_100_0, "OLW_IT_SHORTCLUBS_7_IRON_V_100_0") \
-    X('L', OLW_IT_SHORTCLUBS_8_IRON_L, "OLW_IT_SHORTCLUBS_8_IRON_L") \
-    X('D', OLW_IT_SHORTCLUBS_8_IRON_D, "OLW_IT_SHORTCLUBS_8_IRON_D") \
-    X('V', OLW_IT_SHORTCLUBS_8_IRON_V_0_0, "OLW_IT_SHORTCLUBS_8_IRON_V_0_0") \
-    X('V', OLW_IT_SHORTCLUBS_8_IRON_V_0_2, "OLW_IT_SHORTCLUBS_8_IRON_V_0_2") \
-    X('V', OLW_IT_SHORTCLUBS_8_IRON_V_100_0, "OLW_IT_SHORTCLUBS_8_IRON_V_100_0") \
-    X('L', OLW_IT_SHORTCLUBS_9_IRON_L, "OLW_IT_SHORTCLUBS_9_IRON_L") \
-    X('D', OLW_IT_SHORTCLUBS_9_IRON_D, "OLW_IT_SHORTCLUBS_9_IRON_D") \
-    X('V', OLW_IT_SHORTCLUBS_9_IRON_V_0_0, "OLW_IT_SHORTCLUBS_9_IRON_V_0_0") \
-    X('V', OLW_IT_SHORTCLUBS_9_IRON_V_0_2, "OLW_IT_SHORTCLUBS_9_IRON_V_0_2") \
-    X('V', OLW_IT_SHORTCLUBS_9_IRON_V_100_0, "OLW_IT_SHORTCLUBS_9_IRON_V_100_0") \
-    X('L', OLW_IT_SHORTCLUBS_PITCHING_WEDGE_L, "OLW_IT_SHORTCLUBS_PITCHING_WEDGE_L") \
-    X('D', OLW_IT_SHORTCLUBS_PITCHING_WEDGE_D, "OLW_IT_SHORTCLUBS_PITCHING_WEDGE_D") \
-    X('V', OLW_IT_SHORTCLUBS_PITCHING_WEDGE_V_0_0, "OLW_IT_SHORTCLUBS_PITCHING_WEDGE_V_0_0") \
-    X('V', OLW_IT_SHORTCLUBS_PITCHING_WEDGE_V_0_2, "OLW_IT_SHORTCLUBS_PITCHING_WEDGE_V_0_2") \
-    X('V', OLW_IT_SHORTCLUBS_PITCHING_WEDGE_V_100_0, "OLW_IT_SHORTCLUBS_PITCHING_WEDGE_V_100_0") \
-    X('L', OLW_IT_SHORTCLUBS_SAND_WEDGE_L, "OLW_IT_SHORTCLUBS_SAND_WEDGE_L") \
-    X('D', OLW_IT_SHORTCLUBS_SAND_WEDGE_D, "OLW_IT_SHORTCLUBS_SAND_WEDGE_D") \
-    X('V', OLW_IT_SHORTCLUBS_SAND_WEDGE_V_0_0, "OLW_IT_SHORTCLUBS_SAND_WEDGE_V_0_0") \
-    X('V', OLW_IT_SHORTCLUBS_SAND_WEDGE_V_0_2, "OLW_IT_SHORTCLUBS_SAND_WEDGE_V_0_2") \
-    X('V', OLW_IT_SHORTCLUBS_SAND_WEDGE_V_100_0, "OLW_IT_SHORTCLUBS_SAND_WEDGE_V_100_0") \
-    X('L', OLW_IT_SHORTCLUBS_PUTTER_L, "OLW_IT_SHORTCLUBS_PUTTER_L") \
-    X('D', OLW_IT_SHORTCLUBS_PUTTER_D, "OLW_IT_SHORTCLUBS_PUTTER_D") \
-    X('V', OLW_IT_SHORTCLUBS_PUTTER_V_0_0, "OLW_IT_SHORTCLUBS_PUTTER_V_0_0") \
-    X('V', OLW_IT_SHORTCLUBS_PUTTER_V_0_2, "OLW_IT_SHORTCLUBS_PUTTER_V_0_2") \
-    X('V', OLW_IT_SHORTCLUBS_PUTTER_V_100_0, "OLW_IT_SHORTCLUBS_PUTTER_V_100_0") \
-    X('L', OLW_IT_OTHERS_PISTOL_L, "OLW_IT_OTHERS_PISTOL_L") \
-    X('D', OLW_IT_OTHERS_PISTOL_D, "OLW_IT_OTHERS_PISTOL_D") \
-    X('V', OLW_IT_OTHERS_PISTOL_V_0_0, "OLW_IT_OTHERS_PISTOL_V_0_0") \
-    X('V', OLW_IT_OTHERS_PISTOL_V_0_2, "OLW_IT_OTHERS_PISTOL_V_0_2") \
-    X('V', OLW_IT_OTHERS_PISTOL_V_100_0, "OLW_IT_OTHERS_PISTOL_V_100_0") \
-    X('L', OLW_IT_OTHERS_RICHARD_S_REVOLVER_L, "OLW_IT_OTHERS_RICHARD_S_REVOLVER_L") \
-    X('D', OLW_IT_OTHERS_RICHARD_S_REVOLVER_D, "OLW_IT_OTHERS_RICHARD_S_REVOLVER_D") \
-    X('V', OLW_IT_OTHERS_RICHARD_S_REVOLVER_V_0_0, "OLW_IT_OTHERS_RICHARD_S_REVOLVER_V_0_0") \
-    X('V', OLW_IT_OTHERS_RICHARD_S_REVOLVER_V_0_2, "OLW_IT_OTHERS_RICHARD_S_REVOLVER_V_0_2") \
-    X('V', OLW_IT_OTHERS_RICHARD_S_REVOLVER_V_100_0, "OLW_IT_OTHERS_RICHARD_S_REVOLVER_V_100_0") \
-    X('L', OLW_IT_OTHERS_STUN_GUN_L, "OLW_IT_OTHERS_STUN_GUN_L") \
-    X('D', OLW_IT_OTHERS_STUN_GUN_D, "OLW_IT_OTHERS_STUN_GUN_D") \
-    X('V', OLW_IT_OTHERS_STUN_GUN_V_0_0, "OLW_IT_OTHERS_STUN_GUN_V_0_0") \
-    X('V', OLW_IT_OTHERS_STUN_GUN_V_0_2, "OLW_IT_OTHERS_STUN_GUN_V_0_2") \
-    X('V', OLW_IT_OTHERS_STUN_GUN_V_100_0, "OLW_IT_OTHERS_STUN_GUN_V_100_0") \
-    X('L', OLW_IT_OTHERS_BUG_SPRAY_L, "OLW_IT_OTHERS_BUG_SPRAY_L") \
-    X('D', OLW_IT_OTHERS_BUG_SPRAY_D, "OLW_IT_OTHERS_BUG_SPRAY_D") \
-    X('V', OLW_IT_OTHERS_BUG_SPRAY_V_0_0, "OLW_IT_OTHERS_BUG_SPRAY_V_0_0") \
-    X('V', OLW_IT_OTHERS_BUG_SPRAY_V_0_2, "OLW_IT_OTHERS_BUG_SPRAY_V_0_2") \
-    X('V', OLW_IT_OTHERS_BUG_SPRAY_V_100_0, "OLW_IT_OTHERS_BUG_SPRAY_V_100_0") \
-    X('L', OLW_IT_OTHERS_TORCH_L, "OLW_IT_OTHERS_TORCH_L") \
-    X('D', OLW_IT_OTHERS_TORCH_D, "OLW_IT_OTHERS_TORCH_D") \
-    X('V', OLW_IT_OTHERS_TORCH_V_0_0, "OLW_IT_OTHERS_TORCH_V_0_0") \
-    X('V', OLW_IT_OTHERS_TORCH_V_0_2, "OLW_IT_OTHERS_TORCH_V_0_2") \
-    X('V', OLW_IT_OTHERS_TORCH_V_100_0, "OLW_IT_OTHERS_TORCH_V_100_0") \
-    X('L', OLW_ENEMYTYPES_MONSTERS_L, "OLW_ENEMYTYPES_MONSTERS_L") \
-    X('D', OLW_ENEMYTYPES_MONSTERS_D, "OLW_ENEMYTYPES_MONSTERS_D") \
-    X('L', OLW_ENEMYTYPES_VICTIMS_L, "OLW_ENEMYTYPES_VICTIMS_L") \
-    X('D', OLW_ENEMYTYPES_VICTIMS_D, "OLW_ENEMYTYPES_VICTIMS_D") \
-    X('L', OLW_ENEMYTYPES_STORY_GHOSTS_L, "OLW_ENEMYTYPES_STORY_GHOSTS_L") \
-    X('D', OLW_ENEMYTYPES_STORY_GHOSTS_D, "OLW_ENEMYTYPES_STORY_GHOSTS_D") \
-    X('L', OLW_ET_MONSTERS_HUMMER_L, "OLW_ET_MONSTERS_HUMMER_L") \
-    X('D', OLW_ET_MONSTERS_HUMMER_D, "OLW_ET_MONSTERS_HUMMER_D") \
-    X('V', OLW_ET_MONSTERS_HUMMER_V_0_0, "OLW_ET_MONSTERS_HUMMER_V_0_0") \
-    X('V', OLW_ET_MONSTERS_HUMMER_V_0_2, "OLW_ET_MONSTERS_HUMMER_V_0_2") \
-    X('V', OLW_ET_MONSTERS_HUMMER_V_100_0, "OLW_ET_MONSTERS_HUMMER_V_100_0") \
-    X('L', OLW_ET_MONSTERS_SNIFFER_DOG_L, "OLW_ET_MONSTERS_SNIFFER_DOG_L") \
-    X('D', OLW_ET_MONSTERS_SNIFFER_DOG_D, "OLW_ET_MONSTERS_SNIFFER_DOG_D") \
-    X('V', OLW_ET_MONSTERS_SNIFFER_DOG_V_0_0, "OLW_ET_MONSTERS_SNIFFER_DOG_V_0_0") \
-    X('V', OLW_ET_MONSTERS_SNIFFER_DOG_V_0_2, "OLW_ET_MONSTERS_SNIFFER_DOG_V_0_2") \
-    X('V', OLW_ET_MONSTERS_SNIFFER_DOG_V_100_0, "OLW_ET_MONSTERS_SNIFFER_DOG_V_100_0") \
-    X('L', OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_L, "OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_L") \
-    X('D', OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_D, "OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_D") \
-    X('V', OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_V_0_0, "OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_V_0_0") \
-    X('V', OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_V_0_2, "OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_V_0_2") \
-    X('V', OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_V_100_0, "OLW_ET_MONSTERS_TOUGH_SNIFFER_DOG_V_100_0") \
-    X('L', OLW_ET_MONSTERS_TWIN_VICTIM_L, "OLW_ET_MONSTERS_TWIN_VICTIM_L") \
-    X('D', OLW_ET_MONSTERS_TWIN_VICTIM_D, "OLW_ET_MONSTERS_TWIN_VICTIM_D") \
-    X('V', OLW_ET_MONSTERS_TWIN_VICTIM_V_0_0, "OLW_ET_MONSTERS_TWIN_VICTIM_V_0_0") \
-    X('V', OLW_ET_MONSTERS_TWIN_VICTIM_V_0_2, "OLW_ET_MONSTERS_TWIN_VICTIM_V_0_2") \
-    X('V', OLW_ET_MONSTERS_TWIN_VICTIM_V_100_0, "OLW_ET_MONSTERS_TWIN_VICTIM_V_100_0") \
-    X('L', OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_L, "OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_L") \
-    X('D', OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_D, "OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_D") \
-    X('V', OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_V_0_0, "OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_V_0_0") \
-    X('V', OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_V_0_2, "OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_V_0_2") \
-    X('V', OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_V_100_0, "OLW_ET_MONSTERS_TOUGH_TWIN_VICTIM_V_100_0") \
-    X('L', OLW_ET_MONSTERS_GUM_HEAD_L, "OLW_ET_MONSTERS_GUM_HEAD_L") \
-    X('D', OLW_ET_MONSTERS_GUM_HEAD_D, "OLW_ET_MONSTERS_GUM_HEAD_D") \
-    X('V', OLW_ET_MONSTERS_GUM_HEAD_V_0_0, "OLW_ET_MONSTERS_GUM_HEAD_V_0_0") \
-    X('V', OLW_ET_MONSTERS_GUM_HEAD_V_0_2, "OLW_ET_MONSTERS_GUM_HEAD_V_0_2") \
-    X('V', OLW_ET_MONSTERS_GUM_HEAD_V_100_0, "OLW_ET_MONSTERS_GUM_HEAD_V_100_0") \
-    X('L', OLW_ET_MONSTERS_THIEF_GUM_HEAD_L, "OLW_ET_MONSTERS_THIEF_GUM_HEAD_L") \
-    X('D', OLW_ET_MONSTERS_THIEF_GUM_HEAD_D, "OLW_ET_MONSTERS_THIEF_GUM_HEAD_D") \
-    X('V', OLW_ET_MONSTERS_THIEF_GUM_HEAD_V_0_0, "OLW_ET_MONSTERS_THIEF_GUM_HEAD_V_0_0") \
-    X('V', OLW_ET_MONSTERS_THIEF_GUM_HEAD_V_0_2, "OLW_ET_MONSTERS_THIEF_GUM_HEAD_V_0_2") \
-    X('V', OLW_ET_MONSTERS_THIEF_GUM_HEAD_V_100_0, "OLW_ET_MONSTERS_THIEF_GUM_HEAD_V_100_0") \
-    X('L', OLW_ET_MONSTERS_TREMER_L, "OLW_ET_MONSTERS_TREMER_L") \
-    X('D', OLW_ET_MONSTERS_TREMER_D, "OLW_ET_MONSTERS_TREMER_D") \
-    X('V', OLW_ET_MONSTERS_TREMER_V_0_0, "OLW_ET_MONSTERS_TREMER_V_0_0") \
-    X('V', OLW_ET_MONSTERS_TREMER_V_0_2, "OLW_ET_MONSTERS_TREMER_V_0_2") \
-    X('V', OLW_ET_MONSTERS_TREMER_V_100_0, "OLW_ET_MONSTERS_TREMER_V_100_0") \
-    X('L', OLW_ET_MONSTERS_WHEELCHAIR_L, "OLW_ET_MONSTERS_WHEELCHAIR_L") \
-    X('D', OLW_ET_MONSTERS_WHEELCHAIR_D, "OLW_ET_MONSTERS_WHEELCHAIR_D") \
-    X('V', OLW_ET_MONSTERS_WHEELCHAIR_V_0_0, "OLW_ET_MONSTERS_WHEELCHAIR_V_0_0") \
-    X('V', OLW_ET_MONSTERS_WHEELCHAIR_V_0_2, "OLW_ET_MONSTERS_WHEELCHAIR_V_0_2") \
-    X('V', OLW_ET_MONSTERS_WHEELCHAIR_V_100_0, "OLW_ET_MONSTERS_WHEELCHAIR_V_100_0") \
-    X('L', OLW_ET_MONSTERS_WHITESTOOL_L, "OLW_ET_MONSTERS_WHITESTOOL_L") \
-    X('D', OLW_ET_MONSTERS_WHITESTOOL_D, "OLW_ET_MONSTERS_WHITESTOOL_D") \
-    X('V', OLW_ET_MONSTERS_WHITESTOOL_V_0_0, "OLW_ET_MONSTERS_WHITESTOOL_V_0_0") \
-    X('V', OLW_ET_MONSTERS_WHITESTOOL_V_0_2, "OLW_ET_MONSTERS_WHITESTOOL_V_0_2") \
-    X('V', OLW_ET_MONSTERS_WHITESTOOL_V_100_0, "OLW_ET_MONSTERS_WHITESTOOL_V_100_0") \
-    X('L', OLW_ET_VICTIMS_JIMMY_L, "OLW_ET_VICTIMS_JIMMY_L") \
-    X('D', OLW_ET_VICTIMS_JIMMY_D, "OLW_ET_VICTIMS_JIMMY_D") \
-    X('V', OLW_ET_VICTIMS_JIMMY_V_0_0, "OLW_ET_VICTIMS_JIMMY_V_0_0") \
-    X('V', OLW_ET_VICTIMS_JIMMY_V_0_2, "OLW_ET_VICTIMS_JIMMY_V_0_2") \
-    X('V', OLW_ET_VICTIMS_JIMMY_V_100_0, "OLW_ET_VICTIMS_JIMMY_V_100_0") \
-    X('L', OLW_ET_VICTIMS_STEVE_L, "OLW_ET_VICTIMS_STEVE_L") \
-    X('D', OLW_ET_VICTIMS_STEVE_D, "OLW_ET_VICTIMS_STEVE_D") \
-    X('V', OLW_ET_VICTIMS_STEVE_V_0_0, "OLW_ET_VICTIMS_STEVE_V_0_0") \
-    X('V', OLW_ET_VICTIMS_STEVE_V_0_2, "OLW_ET_VICTIMS_STEVE_V_0_2") \
-    X('V', OLW_ET_VICTIMS_STEVE_V_100_0, "OLW_ET_VICTIMS_STEVE_V_100_0") \
-    X('L', OLW_ET_VICTIMS_ERIC_L, "OLW_ET_VICTIMS_ERIC_L") \
-    X('D', OLW_ET_VICTIMS_ERIC_D, "OLW_ET_VICTIMS_ERIC_D") \
-    X('V', OLW_ET_VICTIMS_ERIC_V_0_0, "OLW_ET_VICTIMS_ERIC_V_0_0") \
-    X('V', OLW_ET_VICTIMS_ERIC_V_0_2, "OLW_ET_VICTIMS_ERIC_V_0_2") \
-    X('V', OLW_ET_VICTIMS_ERIC_V_100_0, "OLW_ET_VICTIMS_ERIC_V_100_0") \
-    X('L', OLW_ET_VICTIMS_PETER_L, "OLW_ET_VICTIMS_PETER_L") \
-    X('D', OLW_ET_VICTIMS_PETER_D, "OLW_ET_VICTIMS_PETER_D") \
-    X('V', OLW_ET_VICTIMS_PETER_V_0_0, "OLW_ET_VICTIMS_PETER_V_0_0") \
-    X('V', OLW_ET_VICTIMS_PETER_V_0_2, "OLW_ET_VICTIMS_PETER_V_0_2") \
-    X('V', OLW_ET_VICTIMS_PETER_V_100_0, "OLW_ET_VICTIMS_PETER_V_100_0") \
-    X('L', OLW_ET_VICTIMS_SHARON_L, "OLW_ET_VICTIMS_SHARON_L") \
-    X('D', OLW_ET_VICTIMS_SHARON_D, "OLW_ET_VICTIMS_SHARON_D") \
-    X('V', OLW_ET_VICTIMS_SHARON_V_0_0, "OLW_ET_VICTIMS_SHARON_V_0_0") \
-    X('V', OLW_ET_VICTIMS_SHARON_V_0_2, "OLW_ET_VICTIMS_SHARON_V_0_2") \
-    X('V', OLW_ET_VICTIMS_SHARON_V_100_0, "OLW_ET_VICTIMS_SHARON_V_100_0") \
-    X('L', OLW_ET_VICTIMS_TOBY_L, "OLW_ET_VICTIMS_TOBY_L") \
-    X('D', OLW_ET_VICTIMS_TOBY_D, "OLW_ET_VICTIMS_TOBY_D") \
-    X('V', OLW_ET_VICTIMS_TOBY_V_0_0, "OLW_ET_VICTIMS_TOBY_V_0_0") \
-    X('V', OLW_ET_VICTIMS_TOBY_V_0_2, "OLW_ET_VICTIMS_TOBY_V_0_2") \
-    X('V', OLW_ET_VICTIMS_TOBY_V_100_0, "OLW_ET_VICTIMS_TOBY_V_100_0") \
-    X('L', OLW_ET_GHOSTS_GHOSTS_APPEAR_L, "OLW_ET_GHOSTS_GHOSTS_APPEAR_L") \
-    X('D', OLW_ET_GHOSTS_GHOSTS_APPEAR_D, "OLW_ET_GHOSTS_GHOSTS_APPEAR_D") \
-    X('V', OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY, "OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY") \
-    X('D', OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_STORY, "OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_STORY") \
-    X('V', OLW_ET_GHOSTS_GHOSTS_APPEAR_V_ANY_TIME, "OLW_ET_GHOSTS_GHOSTS_APPEAR_V_ANY_TIME") \
-    X('D', OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME, "OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME") \
-    X('L', OLW_ET_GHOSTS_CYNTHIA_L, "OLW_ET_GHOSTS_CYNTHIA_L") \
-    X('D', OLW_ET_GHOSTS_CYNTHIA_D, "OLW_ET_GHOSTS_CYNTHIA_D") \
-    X('V', OLW_ET_GHOSTS_CYNTHIA_V_0_0, "OLW_ET_GHOSTS_CYNTHIA_V_0_0") \
-    X('V', OLW_ET_GHOSTS_CYNTHIA_V_0_2, "OLW_ET_GHOSTS_CYNTHIA_V_0_2") \
-    X('V', OLW_ET_GHOSTS_CYNTHIA_V_100_0, "OLW_ET_GHOSTS_CYNTHIA_V_100_0") \
-    X('L', OLW_ET_GHOSTS_JASPER_L, "OLW_ET_GHOSTS_JASPER_L") \
-    X('D', OLW_ET_GHOSTS_JASPER_D, "OLW_ET_GHOSTS_JASPER_D") \
-    X('V', OLW_ET_GHOSTS_JASPER_V_0_0, "OLW_ET_GHOSTS_JASPER_V_0_0") \
-    X('V', OLW_ET_GHOSTS_JASPER_V_0_2, "OLW_ET_GHOSTS_JASPER_V_0_2") \
-    X('V', OLW_ET_GHOSTS_JASPER_V_100_0, "OLW_ET_GHOSTS_JASPER_V_100_0") \
-    X('L', OLW_ET_GHOSTS_ANDREW_L, "OLW_ET_GHOSTS_ANDREW_L") \
-    X('D', OLW_ET_GHOSTS_ANDREW_D, "OLW_ET_GHOSTS_ANDREW_D") \
-    X('V', OLW_ET_GHOSTS_ANDREW_V_0_0, "OLW_ET_GHOSTS_ANDREW_V_0_0") \
-    X('V', OLW_ET_GHOSTS_ANDREW_V_0_2, "OLW_ET_GHOSTS_ANDREW_V_0_2") \
-    X('V', OLW_ET_GHOSTS_ANDREW_V_100_0, "OLW_ET_GHOSTS_ANDREW_V_100_0") \
-    X('L', OLW_ET_GHOSTS_RICHARD_L, "OLW_ET_GHOSTS_RICHARD_L") \
-    X('D', OLW_ET_GHOSTS_RICHARD_D, "OLW_ET_GHOSTS_RICHARD_D") \
-    X('V', OLW_ET_GHOSTS_RICHARD_V_0_0, "OLW_ET_GHOSTS_RICHARD_V_0_0") \
-    X('V', OLW_ET_GHOSTS_RICHARD_V_0_2, "OLW_ET_GHOSTS_RICHARD_V_0_2") \
-    X('V', OLW_ET_GHOSTS_RICHARD_V_100_0, "OLW_ET_GHOSTS_RICHARD_V_100_0") \
-    X('L', OLW_ET_GHOSTS_WALTER_L, "OLW_ET_GHOSTS_WALTER_L") \
-    X('D', OLW_ET_GHOSTS_WALTER_D, "OLW_ET_GHOSTS_WALTER_D") \
-    X('V', OLW_ET_GHOSTS_WALTER_V_0_0, "OLW_ET_GHOSTS_WALTER_V_0_0") \
-    X('V', OLW_ET_GHOSTS_WALTER_V_0_2, "OLW_ET_GHOSTS_WALTER_V_0_2") \
-    X('V', OLW_ET_GHOSTS_WALTER_V_100_0, "OLW_ET_GHOSTS_WALTER_V_100_0") \
-    X('L', OLW_SW_ONE_WEAPON_MODE_L, "OLW_SW_ONE_WEAPON_MODE_L") \
-    X('D', OLW_SW_ONE_WEAPON_MODE_D, "OLW_SW_ONE_WEAPON_MODE_D") \
-    X('V', OLW_SW_ONE_WEAPON_MODE_V_OFF, "OLW_SW_ONE_WEAPON_MODE_V_OFF") \
-    X('D', OLW_SW_ONE_WEAPON_MODE_VD_OFF, "OLW_SW_ONE_WEAPON_MODE_VD_OFF") \
-    X('V', OLW_SW_ONE_WEAPON_MODE_V_ON, "OLW_SW_ONE_WEAPON_MODE_V_ON") \
-    X('D', OLW_SW_ONE_WEAPON_MODE_VD_ON, "OLW_SW_ONE_WEAPON_MODE_VD_ON") \
-    X('L', OLW_SW_WEAPON_LIMITS_L, "OLW_SW_WEAPON_LIMITS_L") \
-    X('D', OLW_SW_WEAPON_LIMITS_D, "OLW_SW_WEAPON_LIMITS_D") \
-    X('V', OLW_SW_WEAPON_LIMITS_V_SAFE, "OLW_SW_WEAPON_LIMITS_V_SAFE") \
-    X('D', OLW_SW_WEAPON_LIMITS_VD_SAFE, "OLW_SW_WEAPON_LIMITS_VD_SAFE") \
-    X('V', OLW_SW_WEAPON_LIMITS_V_OFF, "OLW_SW_WEAPON_LIMITS_V_OFF") \
-    X('D', OLW_SW_WEAPON_LIMITS_VD_OFF, "OLW_SW_WEAPON_LIMITS_VD_OFF") \
-    X('L', OLW_SW_SUPPLIES_L, "OLW_SW_SUPPLIES_L") \
-    X('D', OLW_SW_SUPPLIES_D, "OLW_SW_SUPPLIES_D") \
-    X('L', OLW_SW_MELEE_L, "OLW_SW_MELEE_L") \
-    X('D', OLW_SW_MELEE_D, "OLW_SW_MELEE_D") \
-    X('L', OLW_SW_LONG_CLUBS_L, "OLW_SW_LONG_CLUBS_L") \
-    X('D', OLW_SW_LONG_CLUBS_D, "OLW_SW_LONG_CLUBS_D") \
-    X('L', OLW_SW_SHORT_CLUBS_L, "OLW_SW_SHORT_CLUBS_L") \
-    X('D', OLW_SW_SHORT_CLUBS_D, "OLW_SW_SHORT_CLUBS_D") \
-    X('L', OLW_SW_OTHERS_L, "OLW_SW_OTHERS_L") \
-    X('D', OLW_SW_OTHERS_D, "OLW_SW_OTHERS_D") \
-    X('L', OLW_SW_SUPPLIES_NUTRITION_DRINK_L, "OLW_SW_SUPPLIES_NUTRITION_DRINK_L") \
-    X('D', OLW_SW_SUPPLIES_NUTRITION_DRINK_D, "OLW_SW_SUPPLIES_NUTRITION_DRINK_D") \
-    X('V', OLW_SW_SUPPLIES_NUTRITION_DRINK_V_0_0, "OLW_SW_SUPPLIES_NUTRITION_DRINK_V_0_0") \
-    X('V', OLW_SW_SUPPLIES_NUTRITION_DRINK_V_0_2, "OLW_SW_SUPPLIES_NUTRITION_DRINK_V_0_2") \
-    X('V', OLW_SW_SUPPLIES_NUTRITION_DRINK_V_100_0, "OLW_SW_SUPPLIES_NUTRITION_DRINK_V_100_0") \
-    X('L', OLW_SW_SUPPLIES_AMPOULE_L, "OLW_SW_SUPPLIES_AMPOULE_L") \
-    X('D', OLW_SW_SUPPLIES_AMPOULE_D, "OLW_SW_SUPPLIES_AMPOULE_D") \
-    X('V', OLW_SW_SUPPLIES_AMPOULE_V_0_0, "OLW_SW_SUPPLIES_AMPOULE_V_0_0") \
-    X('V', OLW_SW_SUPPLIES_AMPOULE_V_0_2, "OLW_SW_SUPPLIES_AMPOULE_V_0_2") \
-    X('V', OLW_SW_SUPPLIES_AMPOULE_V_100_0, "OLW_SW_SUPPLIES_AMPOULE_V_100_0") \
-    X('L', OLW_SW_SUPPLIES_MEDICAL_KIT_L, "OLW_SW_SUPPLIES_MEDICAL_KIT_L") \
-    X('D', OLW_SW_SUPPLIES_MEDICAL_KIT_D, "OLW_SW_SUPPLIES_MEDICAL_KIT_D") \
-    X('V', OLW_SW_SUPPLIES_MEDICAL_KIT_V_0_0, "OLW_SW_SUPPLIES_MEDICAL_KIT_V_0_0") \
-    X('V', OLW_SW_SUPPLIES_MEDICAL_KIT_V_0_2, "OLW_SW_SUPPLIES_MEDICAL_KIT_V_0_2") \
-    X('V', OLW_SW_SUPPLIES_MEDICAL_KIT_V_100_0, "OLW_SW_SUPPLIES_MEDICAL_KIT_V_100_0") \
-    X('L', OLW_SW_SUPPLIES_PISTOL_BULLETS_L, "OLW_SW_SUPPLIES_PISTOL_BULLETS_L") \
-    X('D', OLW_SW_SUPPLIES_PISTOL_BULLETS_D, "OLW_SW_SUPPLIES_PISTOL_BULLETS_D") \
-    X('V', OLW_SW_SUPPLIES_PISTOL_BULLETS_V_0_0, "OLW_SW_SUPPLIES_PISTOL_BULLETS_V_0_0") \
-    X('V', OLW_SW_SUPPLIES_PISTOL_BULLETS_V_0_2, "OLW_SW_SUPPLIES_PISTOL_BULLETS_V_0_2") \
-    X('V', OLW_SW_SUPPLIES_PISTOL_BULLETS_V_100_0, "OLW_SW_SUPPLIES_PISTOL_BULLETS_V_100_0") \
-    X('L', OLW_SW_SUPPLIES_REVOLVER_BULLETS_L, "OLW_SW_SUPPLIES_REVOLVER_BULLETS_L") \
-    X('D', OLW_SW_SUPPLIES_REVOLVER_BULLETS_D, "OLW_SW_SUPPLIES_REVOLVER_BULLETS_D") \
-    X('V', OLW_SW_SUPPLIES_REVOLVER_BULLETS_V_0_0, "OLW_SW_SUPPLIES_REVOLVER_BULLETS_V_0_0") \
-    X('V', OLW_SW_SUPPLIES_REVOLVER_BULLETS_V_0_2, "OLW_SW_SUPPLIES_REVOLVER_BULLETS_V_0_2") \
-    X('V', OLW_SW_SUPPLIES_REVOLVER_BULLETS_V_100_0, "OLW_SW_SUPPLIES_REVOLVER_BULLETS_V_100_0") \
-    X('L', OLW_SW_SUPPLIES_SILVER_BULLETS_L, "OLW_SW_SUPPLIES_SILVER_BULLETS_L") \
-    X('D', OLW_SW_SUPPLIES_SILVER_BULLETS_D, "OLW_SW_SUPPLIES_SILVER_BULLETS_D") \
-    X('V', OLW_SW_SUPPLIES_SILVER_BULLETS_V_0_0, "OLW_SW_SUPPLIES_SILVER_BULLETS_V_0_0") \
-    X('V', OLW_SW_SUPPLIES_SILVER_BULLETS_V_0_2, "OLW_SW_SUPPLIES_SILVER_BULLETS_V_0_2") \
-    X('V', OLW_SW_SUPPLIES_SILVER_BULLETS_V_100_0, "OLW_SW_SUPPLIES_SILVER_BULLETS_V_100_0") \
-    X('L', OLW_SW_SUPPLIES_HOLY_CANDLE_L, "OLW_SW_SUPPLIES_HOLY_CANDLE_L") \
-    X('D', OLW_SW_SUPPLIES_HOLY_CANDLE_D, "OLW_SW_SUPPLIES_HOLY_CANDLE_D") \
-    X('V', OLW_SW_SUPPLIES_HOLY_CANDLE_V_0_0, "OLW_SW_SUPPLIES_HOLY_CANDLE_V_0_0") \
-    X('V', OLW_SW_SUPPLIES_HOLY_CANDLE_V_0_2, "OLW_SW_SUPPLIES_HOLY_CANDLE_V_0_2") \
-    X('V', OLW_SW_SUPPLIES_HOLY_CANDLE_V_100_0, "OLW_SW_SUPPLIES_HOLY_CANDLE_V_100_0") \
-    X('L', OLW_SW_SUPPLIES_SAINT_MEDALLION_L, "OLW_SW_SUPPLIES_SAINT_MEDALLION_L") \
-    X('D', OLW_SW_SUPPLIES_SAINT_MEDALLION_D, "OLW_SW_SUPPLIES_SAINT_MEDALLION_D") \
-    X('V', OLW_SW_SUPPLIES_SAINT_MEDALLION_V_0_0, "OLW_SW_SUPPLIES_SAINT_MEDALLION_V_0_0") \
-    X('V', OLW_SW_SUPPLIES_SAINT_MEDALLION_V_0_2, "OLW_SW_SUPPLIES_SAINT_MEDALLION_V_0_2") \
-    X('V', OLW_SW_SUPPLIES_SAINT_MEDALLION_V_100_0, "OLW_SW_SUPPLIES_SAINT_MEDALLION_V_100_0") \
-    X('L', OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_L, "OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_L") \
-    X('D', OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_D, "OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_D") \
-    X('V', OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_V_0_0, "OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_V_0_0") \
-    X('V', OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_V_0_2, "OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_V_0_2") \
-    X('V', OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_V_100_0, "OLW_SW_SUPPLIES_SWORD_OF_OBEDIENCE_V_100_0") \
-    X('L', OLW_SW_MELEE_STEEL_PIPE_L, "OLW_SW_MELEE_STEEL_PIPE_L") \
-    X('D', OLW_SW_MELEE_STEEL_PIPE_D, "OLW_SW_MELEE_STEEL_PIPE_D") \
-    X('V', OLW_SW_MELEE_STEEL_PIPE_V_0_0, "OLW_SW_MELEE_STEEL_PIPE_V_0_0") \
-    X('V', OLW_SW_MELEE_STEEL_PIPE_V_0_2, "OLW_SW_MELEE_STEEL_PIPE_V_0_2") \
-    X('V', OLW_SW_MELEE_STEEL_PIPE_V_100_0, "OLW_SW_MELEE_STEEL_PIPE_V_100_0") \
-    X('L', OLW_SW_MELEE_CUTTER_KNIFE_L, "OLW_SW_MELEE_CUTTER_KNIFE_L") \
-    X('D', OLW_SW_MELEE_CUTTER_KNIFE_D, "OLW_SW_MELEE_CUTTER_KNIFE_D") \
-    X('V', OLW_SW_MELEE_CUTTER_KNIFE_V_0_0, "OLW_SW_MELEE_CUTTER_KNIFE_V_0_0") \
-    X('V', OLW_SW_MELEE_CUTTER_KNIFE_V_0_2, "OLW_SW_MELEE_CUTTER_KNIFE_V_0_2") \
-    X('V', OLW_SW_MELEE_CUTTER_KNIFE_V_100_0, "OLW_SW_MELEE_CUTTER_KNIFE_V_100_0") \
-    X('L', OLW_SW_MELEE_ALUMINIUM_BAT_L, "OLW_SW_MELEE_ALUMINIUM_BAT_L") \
-    X('D', OLW_SW_MELEE_ALUMINIUM_BAT_D, "OLW_SW_MELEE_ALUMINIUM_BAT_D") \
-    X('V', OLW_SW_MELEE_ALUMINIUM_BAT_V_0_0, "OLW_SW_MELEE_ALUMINIUM_BAT_V_0_0") \
-    X('V', OLW_SW_MELEE_ALUMINIUM_BAT_V_0_2, "OLW_SW_MELEE_ALUMINIUM_BAT_V_0_2") \
-    X('V', OLW_SW_MELEE_ALUMINIUM_BAT_V_100_0, "OLW_SW_MELEE_ALUMINIUM_BAT_V_100_0") \
-    X('L', OLW_SW_MELEE_WINE_BOTTLE_L, "OLW_SW_MELEE_WINE_BOTTLE_L") \
-    X('D', OLW_SW_MELEE_WINE_BOTTLE_D, "OLW_SW_MELEE_WINE_BOTTLE_D") \
-    X('V', OLW_SW_MELEE_WINE_BOTTLE_V_0_0, "OLW_SW_MELEE_WINE_BOTTLE_V_0_0") \
-    X('V', OLW_SW_MELEE_WINE_BOTTLE_V_0_2, "OLW_SW_MELEE_WINE_BOTTLE_V_0_2") \
-    X('V', OLW_SW_MELEE_WINE_BOTTLE_V_100_0, "OLW_SW_MELEE_WINE_BOTTLE_V_100_0") \
-    X('L', OLW_SW_MELEE_SPADE_L, "OLW_SW_MELEE_SPADE_L") \
-    X('D', OLW_SW_MELEE_SPADE_D, "OLW_SW_MELEE_SPADE_D") \
-    X('V', OLW_SW_MELEE_SPADE_V_0_0, "OLW_SW_MELEE_SPADE_V_0_0") \
-    X('V', OLW_SW_MELEE_SPADE_V_0_2, "OLW_SW_MELEE_SPADE_V_0_2") \
-    X('V', OLW_SW_MELEE_SPADE_V_100_0, "OLW_SW_MELEE_SPADE_V_100_0") \
-    X('L', OLW_SW_MELEE_RUSTY_AXE_L, "OLW_SW_MELEE_RUSTY_AXE_L") \
-    X('D', OLW_SW_MELEE_RUSTY_AXE_D, "OLW_SW_MELEE_RUSTY_AXE_D") \
-    X('V', OLW_SW_MELEE_RUSTY_AXE_V_0_0, "OLW_SW_MELEE_RUSTY_AXE_V_0_0") \
-    X('V', OLW_SW_MELEE_RUSTY_AXE_V_0_2, "OLW_SW_MELEE_RUSTY_AXE_V_0_2") \
-    X('V', OLW_SW_MELEE_RUSTY_AXE_V_100_0, "OLW_SW_MELEE_RUSTY_AXE_V_100_0") \
-    X('L', OLW_SW_MELEE_PICKAXE_OF_DESPAIR_L, "OLW_SW_MELEE_PICKAXE_OF_DESPAIR_L") \
-    X('D', OLW_SW_MELEE_PICKAXE_OF_DESPAIR_D, "OLW_SW_MELEE_PICKAXE_OF_DESPAIR_D") \
-    X('V', OLW_SW_MELEE_PICKAXE_OF_DESPAIR_V_0_0, "OLW_SW_MELEE_PICKAXE_OF_DESPAIR_V_0_0") \
-    X('V', OLW_SW_MELEE_PICKAXE_OF_DESPAIR_V_0_2, "OLW_SW_MELEE_PICKAXE_OF_DESPAIR_V_0_2") \
-    X('V', OLW_SW_MELEE_PICKAXE_OF_DESPAIR_V_100_0, "OLW_SW_MELEE_PICKAXE_OF_DESPAIR_V_100_0") \
-    X('L', OLW_SW_MELEE_CHAINSAW_L, "OLW_SW_MELEE_CHAINSAW_L") \
-    X('D', OLW_SW_MELEE_CHAINSAW_D, "OLW_SW_MELEE_CHAINSAW_D") \
-    X('V', OLW_SW_MELEE_CHAINSAW_V_0_0, "OLW_SW_MELEE_CHAINSAW_V_0_0") \
-    X('V', OLW_SW_MELEE_CHAINSAW_V_0_2, "OLW_SW_MELEE_CHAINSAW_V_0_2") \
-    X('V', OLW_SW_MELEE_CHAINSAW_V_100_0, "OLW_SW_MELEE_CHAINSAW_V_100_0") \
-    X('L', OLW_SW_LONGCLUBS_DRIVER_L, "OLW_SW_LONGCLUBS_DRIVER_L") \
-    X('D', OLW_SW_LONGCLUBS_DRIVER_D, "OLW_SW_LONGCLUBS_DRIVER_D") \
-    X('V', OLW_SW_LONGCLUBS_DRIVER_V_0_0, "OLW_SW_LONGCLUBS_DRIVER_V_0_0") \
-    X('V', OLW_SW_LONGCLUBS_DRIVER_V_0_2, "OLW_SW_LONGCLUBS_DRIVER_V_0_2") \
-    X('V', OLW_SW_LONGCLUBS_DRIVER_V_100_0, "OLW_SW_LONGCLUBS_DRIVER_V_100_0") \
-    X('L', OLW_SW_LONGCLUBS_3_WOOD_L, "OLW_SW_LONGCLUBS_3_WOOD_L") \
-    X('D', OLW_SW_LONGCLUBS_3_WOOD_D, "OLW_SW_LONGCLUBS_3_WOOD_D") \
-    X('V', OLW_SW_LONGCLUBS_3_WOOD_V_0_0, "OLW_SW_LONGCLUBS_3_WOOD_V_0_0") \
-    X('V', OLW_SW_LONGCLUBS_3_WOOD_V_0_2, "OLW_SW_LONGCLUBS_3_WOOD_V_0_2") \
-    X('V', OLW_SW_LONGCLUBS_3_WOOD_V_100_0, "OLW_SW_LONGCLUBS_3_WOOD_V_100_0") \
-    X('L', OLW_SW_LONGCLUBS_3_IRON_L, "OLW_SW_LONGCLUBS_3_IRON_L") \
-    X('D', OLW_SW_LONGCLUBS_3_IRON_D, "OLW_SW_LONGCLUBS_3_IRON_D") \
-    X('V', OLW_SW_LONGCLUBS_3_IRON_V_0_0, "OLW_SW_LONGCLUBS_3_IRON_V_0_0") \
-    X('V', OLW_SW_LONGCLUBS_3_IRON_V_0_2, "OLW_SW_LONGCLUBS_3_IRON_V_0_2") \
-    X('V', OLW_SW_LONGCLUBS_3_IRON_V_100_0, "OLW_SW_LONGCLUBS_3_IRON_V_100_0") \
-    X('L', OLW_SW_LONGCLUBS_4_IRON_L, "OLW_SW_LONGCLUBS_4_IRON_L") \
-    X('D', OLW_SW_LONGCLUBS_4_IRON_D, "OLW_SW_LONGCLUBS_4_IRON_D") \
-    X('V', OLW_SW_LONGCLUBS_4_IRON_V_0_0, "OLW_SW_LONGCLUBS_4_IRON_V_0_0") \
-    X('V', OLW_SW_LONGCLUBS_4_IRON_V_0_2, "OLW_SW_LONGCLUBS_4_IRON_V_0_2") \
-    X('V', OLW_SW_LONGCLUBS_4_IRON_V_100_0, "OLW_SW_LONGCLUBS_4_IRON_V_100_0") \
-    X('L', OLW_SW_LONGCLUBS_5_IRON_L, "OLW_SW_LONGCLUBS_5_IRON_L") \
-    X('D', OLW_SW_LONGCLUBS_5_IRON_D, "OLW_SW_LONGCLUBS_5_IRON_D") \
-    X('V', OLW_SW_LONGCLUBS_5_IRON_V_0_0, "OLW_SW_LONGCLUBS_5_IRON_V_0_0") \
-    X('V', OLW_SW_LONGCLUBS_5_IRON_V_0_2, "OLW_SW_LONGCLUBS_5_IRON_V_0_2") \
-    X('V', OLW_SW_LONGCLUBS_5_IRON_V_100_0, "OLW_SW_LONGCLUBS_5_IRON_V_100_0") \
-    X('L', OLW_SW_SHORTCLUBS_6_IRON_L, "OLW_SW_SHORTCLUBS_6_IRON_L") \
-    X('D', OLW_SW_SHORTCLUBS_6_IRON_D, "OLW_SW_SHORTCLUBS_6_IRON_D") \
-    X('V', OLW_SW_SHORTCLUBS_6_IRON_V_0_0, "OLW_SW_SHORTCLUBS_6_IRON_V_0_0") \
-    X('V', OLW_SW_SHORTCLUBS_6_IRON_V_0_2, "OLW_SW_SHORTCLUBS_6_IRON_V_0_2") \
-    X('V', OLW_SW_SHORTCLUBS_6_IRON_V_100_0, "OLW_SW_SHORTCLUBS_6_IRON_V_100_0") \
-    X('L', OLW_SW_SHORTCLUBS_7_IRON_L, "OLW_SW_SHORTCLUBS_7_IRON_L") \
-    X('D', OLW_SW_SHORTCLUBS_7_IRON_D, "OLW_SW_SHORTCLUBS_7_IRON_D") \
-    X('V', OLW_SW_SHORTCLUBS_7_IRON_V_0_0, "OLW_SW_SHORTCLUBS_7_IRON_V_0_0") \
-    X('V', OLW_SW_SHORTCLUBS_7_IRON_V_0_2, "OLW_SW_SHORTCLUBS_7_IRON_V_0_2") \
-    X('V', OLW_SW_SHORTCLUBS_7_IRON_V_100_0, "OLW_SW_SHORTCLUBS_7_IRON_V_100_0") \
-    X('L', OLW_SW_SHORTCLUBS_8_IRON_L, "OLW_SW_SHORTCLUBS_8_IRON_L") \
-    X('D', OLW_SW_SHORTCLUBS_8_IRON_D, "OLW_SW_SHORTCLUBS_8_IRON_D") \
-    X('V', OLW_SW_SHORTCLUBS_8_IRON_V_0_0, "OLW_SW_SHORTCLUBS_8_IRON_V_0_0") \
-    X('V', OLW_SW_SHORTCLUBS_8_IRON_V_0_2, "OLW_SW_SHORTCLUBS_8_IRON_V_0_2") \
-    X('V', OLW_SW_SHORTCLUBS_8_IRON_V_100_0, "OLW_SW_SHORTCLUBS_8_IRON_V_100_0") \
-    X('L', OLW_SW_SHORTCLUBS_9_IRON_L, "OLW_SW_SHORTCLUBS_9_IRON_L") \
-    X('D', OLW_SW_SHORTCLUBS_9_IRON_D, "OLW_SW_SHORTCLUBS_9_IRON_D") \
-    X('V', OLW_SW_SHORTCLUBS_9_IRON_V_0_0, "OLW_SW_SHORTCLUBS_9_IRON_V_0_0") \
-    X('V', OLW_SW_SHORTCLUBS_9_IRON_V_0_2, "OLW_SW_SHORTCLUBS_9_IRON_V_0_2") \
-    X('V', OLW_SW_SHORTCLUBS_9_IRON_V_100_0, "OLW_SW_SHORTCLUBS_9_IRON_V_100_0") \
-    X('L', OLW_SW_SHORTCLUBS_PITCHING_WEDGE_L, "OLW_SW_SHORTCLUBS_PITCHING_WEDGE_L") \
-    X('D', OLW_SW_SHORTCLUBS_PITCHING_WEDGE_D, "OLW_SW_SHORTCLUBS_PITCHING_WEDGE_D") \
-    X('V', OLW_SW_SHORTCLUBS_PITCHING_WEDGE_V_0_0, "OLW_SW_SHORTCLUBS_PITCHING_WEDGE_V_0_0") \
-    X('V', OLW_SW_SHORTCLUBS_PITCHING_WEDGE_V_0_2, "OLW_SW_SHORTCLUBS_PITCHING_WEDGE_V_0_2") \
-    X('V', OLW_SW_SHORTCLUBS_PITCHING_WEDGE_V_100_0, "OLW_SW_SHORTCLUBS_PITCHING_WEDGE_V_100_0") \
-    X('L', OLW_SW_SHORTCLUBS_SAND_WEDGE_L, "OLW_SW_SHORTCLUBS_SAND_WEDGE_L") \
-    X('D', OLW_SW_SHORTCLUBS_SAND_WEDGE_D, "OLW_SW_SHORTCLUBS_SAND_WEDGE_D") \
-    X('V', OLW_SW_SHORTCLUBS_SAND_WEDGE_V_0_0, "OLW_SW_SHORTCLUBS_SAND_WEDGE_V_0_0") \
-    X('V', OLW_SW_SHORTCLUBS_SAND_WEDGE_V_0_2, "OLW_SW_SHORTCLUBS_SAND_WEDGE_V_0_2") \
-    X('V', OLW_SW_SHORTCLUBS_SAND_WEDGE_V_100_0, "OLW_SW_SHORTCLUBS_SAND_WEDGE_V_100_0") \
-    X('L', OLW_SW_SHORTCLUBS_PUTTER_L, "OLW_SW_SHORTCLUBS_PUTTER_L") \
-    X('D', OLW_SW_SHORTCLUBS_PUTTER_D, "OLW_SW_SHORTCLUBS_PUTTER_D") \
-    X('V', OLW_SW_SHORTCLUBS_PUTTER_V_0_0, "OLW_SW_SHORTCLUBS_PUTTER_V_0_0") \
-    X('V', OLW_SW_SHORTCLUBS_PUTTER_V_0_2, "OLW_SW_SHORTCLUBS_PUTTER_V_0_2") \
-    X('V', OLW_SW_SHORTCLUBS_PUTTER_V_100_0, "OLW_SW_SHORTCLUBS_PUTTER_V_100_0") \
-    X('L', OLW_SW_OTHERS_PISTOL_L, "OLW_SW_OTHERS_PISTOL_L") \
-    X('D', OLW_SW_OTHERS_PISTOL_D, "OLW_SW_OTHERS_PISTOL_D") \
-    X('V', OLW_SW_OTHERS_PISTOL_V_0_0, "OLW_SW_OTHERS_PISTOL_V_0_0") \
-    X('V', OLW_SW_OTHERS_PISTOL_V_0_2, "OLW_SW_OTHERS_PISTOL_V_0_2") \
-    X('V', OLW_SW_OTHERS_PISTOL_V_100_0, "OLW_SW_OTHERS_PISTOL_V_100_0") \
-    X('L', OLW_SW_OTHERS_RICHARD_S_REVOLVER_L, "OLW_SW_OTHERS_RICHARD_S_REVOLVER_L") \
-    X('D', OLW_SW_OTHERS_RICHARD_S_REVOLVER_D, "OLW_SW_OTHERS_RICHARD_S_REVOLVER_D") \
-    X('V', OLW_SW_OTHERS_RICHARD_S_REVOLVER_V_0_0, "OLW_SW_OTHERS_RICHARD_S_REVOLVER_V_0_0") \
-    X('V', OLW_SW_OTHERS_RICHARD_S_REVOLVER_V_0_2, "OLW_SW_OTHERS_RICHARD_S_REVOLVER_V_0_2") \
-    X('V', OLW_SW_OTHERS_RICHARD_S_REVOLVER_V_100_0, "OLW_SW_OTHERS_RICHARD_S_REVOLVER_V_100_0") \
-    X('L', OLW_SW_OTHERS_STUN_GUN_L, "OLW_SW_OTHERS_STUN_GUN_L") \
-    X('D', OLW_SW_OTHERS_STUN_GUN_D, "OLW_SW_OTHERS_STUN_GUN_D") \
-    X('V', OLW_SW_OTHERS_STUN_GUN_V_0_0, "OLW_SW_OTHERS_STUN_GUN_V_0_0") \
-    X('V', OLW_SW_OTHERS_STUN_GUN_V_0_2, "OLW_SW_OTHERS_STUN_GUN_V_0_2") \
-    X('V', OLW_SW_OTHERS_STUN_GUN_V_100_0, "OLW_SW_OTHERS_STUN_GUN_V_100_0") \
-    X('L', OLW_SW_OTHERS_BUG_SPRAY_L, "OLW_SW_OTHERS_BUG_SPRAY_L") \
-    X('D', OLW_SW_OTHERS_BUG_SPRAY_D, "OLW_SW_OTHERS_BUG_SPRAY_D") \
-    X('V', OLW_SW_OTHERS_BUG_SPRAY_V_0_0, "OLW_SW_OTHERS_BUG_SPRAY_V_0_0") \
-    X('V', OLW_SW_OTHERS_BUG_SPRAY_V_0_2, "OLW_SW_OTHERS_BUG_SPRAY_V_0_2") \
-    X('V', OLW_SW_OTHERS_BUG_SPRAY_V_100_0, "OLW_SW_OTHERS_BUG_SPRAY_V_100_0") \
-    X('L', OLW_SW_OTHERS_TORCH_L, "OLW_SW_OTHERS_TORCH_L") \
-    X('D', OLW_SW_OTHERS_TORCH_D, "OLW_SW_OTHERS_TORCH_D") \
-    X('V', OLW_SW_OTHERS_TORCH_V_0_0, "OLW_SW_OTHERS_TORCH_V_0_0") \
-    X('V', OLW_SW_OTHERS_TORCH_V_0_2, "OLW_SW_OTHERS_TORCH_V_0_2") \
-    X('V', OLW_SW_OTHERS_TORCH_V_100_0, "OLW_SW_OTHERS_TORCH_V_100_0") \
     X('L', OLW_CHANCES_PRESET_L, "OLW_CHANCES_PRESET_L") \
     X('D', OLW_CHANCES_PRESET_D, "OLW_CHANCES_PRESET_D") \
     X('V', OLW_CHANCES_PRESET_V_CLASSIC, "OLW_CHANCES_PRESET_V_CLASSIC") \
@@ -3407,30 +2578,35 @@
     X('D', OLW_CHANCES_PRESET_VD_BRUTAL, "OLW_CHANCES_PRESET_VD_BRUTAL") \
     X('V', OLW_CHANCES_PRESET_V_GENEROUS, "OLW_CHANCES_PRESET_V_GENEROUS") \
     X('D', OLW_CHANCES_PRESET_VD_GENEROUS, "OLW_CHANCES_PRESET_VD_GENEROUS") \
-    X('L', OLW_CHANCES_GHOST_SHARE_L, "OLW_CHANCES_GHOST_SHARE_L") \
-    X('D', OLW_CHANCES_GHOST_SHARE_D, "OLW_CHANCES_GHOST_SHARE_D") \
-    X('L', OLW_CHANCES_HEALING_SHARE_L, "OLW_CHANCES_HEALING_SHARE_L") \
-    X('D', OLW_CHANCES_HEALING_SHARE_D, "OLW_CHANCES_HEALING_SHARE_D") \
-    X('L', OLW_CHANCES_AMMO_SHARE_L, "OLW_CHANCES_AMMO_SHARE_L") \
-    X('D', OLW_CHANCES_AMMO_SHARE_D, "OLW_CHANCES_AMMO_SHARE_D") \
-    X('L', OLW_CHANCES_WEAPON_SHARE_L, "OLW_CHANCES_WEAPON_SHARE_L") \
-    X('D', OLW_CHANCES_WEAPON_SHARE_D, "OLW_CHANCES_WEAPON_SHARE_D") \
     X('L', OLW_CHANCES_ENEMY_DROPS_L, "OLW_CHANCES_ENEMY_DROPS_L") \
     X('D', OLW_CHANCES_ENEMY_DROPS_D, "OLW_CHANCES_ENEMY_DROPS_D") \
+    X('L', OLW_CHANCES_ITEM_RARITY_L, "OLW_CHANCES_ITEM_RARITY_L") \
+    X('D', OLW_CHANCES_ITEM_RARITY_D, "OLW_CHANCES_ITEM_RARITY_D") \
     X('L', OLW_CHANCES_ITEM_SPAWNS_L, "OLW_CHANCES_ITEM_SPAWNS_L") \
     X('D', OLW_CHANCES_ITEM_SPAWNS_D, "OLW_CHANCES_ITEM_SPAWNS_D") \
     X('L', OLW_CHANCES_ENEMY_SPAWNS_L, "OLW_CHANCES_ENEMY_SPAWNS_L") \
     X('D', OLW_CHANCES_ENEMY_SPAWNS_D, "OLW_CHANCES_ENEMY_SPAWNS_D") \
+    X('L', OLW_DROPS_DROP_RATE_L, "OLW_DROPS_DROP_RATE_L") \
+    X('D', OLW_DROPS_DROP_RATE_D, "OLW_DROPS_DROP_RATE_D") \
+    X('V', OLW_DROPS_DROP_RATE_V_OFF, "OLW_DROPS_DROP_RATE_V_OFF") \
+    X('D', OLW_DROPS_DROP_RATE_VD_OFF, "OLW_DROPS_DROP_RATE_VD_OFF") \
+    X('V', OLW_DROPS_DROP_RATE_V_X0_5, "OLW_DROPS_DROP_RATE_V_X0_5") \
+    X('D', OLW_DROPS_DROP_RATE_VD_X0_5, "OLW_DROPS_DROP_RATE_VD_X0_5") \
+    X('V', OLW_DROPS_DROP_RATE_V_X1, "OLW_DROPS_DROP_RATE_V_X1") \
+    X('D', OLW_DROPS_DROP_RATE_VD_X1, "OLW_DROPS_DROP_RATE_VD_X1") \
+    X('V', OLW_DROPS_DROP_RATE_V_X2, "OLW_DROPS_DROP_RATE_V_X2") \
+    X('D', OLW_DROPS_DROP_RATE_VD_X2, "OLW_DROPS_DROP_RATE_VD_X2") \
     X('L', OLW_DROPS_ENEMY_L, "OLW_DROPS_ENEMY_L") \
     X('D', OLW_DROPS_ENEMY_D, "OLW_DROPS_ENEMY_D") \
-    X('L', OLW_DROPS_COMMON_L, "OLW_DROPS_COMMON_L") \
-    X('D', OLW_DROPS_COMMON_D, "OLW_DROPS_COMMON_D") \
-    X('L', OLW_DROPS_UNCOMMON_L, "OLW_DROPS_UNCOMMON_L") \
-    X('D', OLW_DROPS_UNCOMMON_D, "OLW_DROPS_UNCOMMON_D") \
-    X('L', OLW_DROPS_RARE_L, "OLW_DROPS_RARE_L") \
-    X('D', OLW_DROPS_RARE_D, "OLW_DROPS_RARE_D") \
-    X('L', OLW_DROPS_FINE_TUNE_L, "OLW_DROPS_FINE_TUNE_L") \
-    X('D', OLW_DROPS_FINE_TUNE_D, "OLW_DROPS_FINE_TUNE_D") \
+    X('L', OLW_DROPS_RARITY_L, "OLW_DROPS_RARITY_L") \
+    X('D', OLW_DROPS_RARITY_D, "OLW_DROPS_RARITY_D") \
+    X('V', OLW_DROPS_RARITY_V_COMMON, "OLW_DROPS_RARITY_V_COMMON") \
+    X('V', OLW_DROPS_RARITY_V_UNCOMMON, "OLW_DROPS_RARITY_V_UNCOMMON") \
+    X('V', OLW_DROPS_RARITY_V_RARE, "OLW_DROPS_RARITY_V_RARE") \
+    X('V', OLW_DROPS_RARITY_V_LEGENDARY, "OLW_DROPS_RARITY_V_LEGENDARY") \
+    X('V', OLW_DROPS_RARITY_V_MYTHIC, "OLW_DROPS_RARITY_V_MYTHIC") \
+    X('L', OLW_DROPS_CHANCE_L, "OLW_DROPS_CHANCE_L") \
+    X('D', OLW_DROPS_CHANCE_D, "OLW_DROPS_CHANCE_D") \
     X('L', OLW_DROPS_GRAPH_L, "OLW_DROPS_GRAPH_L") \
     X('D', OLW_DROPS_GRAPH_D, "OLW_DROPS_GRAPH_D") \
     X('V', OLW_DROPS_GRAPH_V_BARS, "OLW_DROPS_GRAPH_V_BARS") \
@@ -3443,18 +2619,68 @@
     X('D', OLW_DROPS_GRAPH_VD_TILES, "OLW_DROPS_GRAPH_VD_TILES") \
     X('V', OLW_DROPS_GRAPH_V_ODDS, "OLW_DROPS_GRAPH_V_ODDS") \
     X('D', OLW_DROPS_GRAPH_VD_ODDS, "OLW_DROPS_GRAPH_VD_ODDS") \
+    X('L', OLW_DROPS_FINE_TUNE_L, "OLW_DROPS_FINE_TUNE_L") \
+    X('D', OLW_DROPS_FINE_TUNE_D, "OLW_DROPS_FINE_TUNE_D") \
     X('L', OLW_FINETUNE_ITEM_L, "OLW_FINETUNE_ITEM_L") \
     X('D', OLW_FINETUNE_ITEM_D, "OLW_FINETUNE_ITEM_D") \
     X('L', OLW_FINETUNE_CHANCE_L, "OLW_FINETUNE_CHANCE_L") \
     X('D', OLW_FINETUNE_CHANCE_D, "OLW_FINETUNE_CHANCE_D") \
-    X('L', OLW_FINETUNE_FOLLOW_GROUP_L, "OLW_FINETUNE_FOLLOW_GROUP_L") \
-    X('D', OLW_FINETUNE_FOLLOW_GROUP_D, "OLW_FINETUNE_FOLLOW_GROUP_D") \
+    X('L', OLW_FINETUNE_FOLLOW_RARITY_L, "OLW_FINETUNE_FOLLOW_RARITY_L") \
+    X('D', OLW_FINETUNE_FOLLOW_RARITY_D, "OLW_FINETUNE_FOLLOW_RARITY_D") \
     X('L', OLW_FINETUNE_RESET_THIS_ENEMY_L, "OLW_FINETUNE_RESET_THIS_ENEMY_L") \
     X('D', OLW_FINETUNE_RESET_THIS_ENEMY_D, "OLW_FINETUNE_RESET_THIS_ENEMY_D") \
+    X('L', OLW_RARITY_ITEM_L, "OLW_RARITY_ITEM_L") \
+    X('D', OLW_RARITY_ITEM_D, "OLW_RARITY_ITEM_D") \
+    X('L', OLW_RARITY_RARITY_L, "OLW_RARITY_RARITY_L") \
+    X('D', OLW_RARITY_RARITY_D, "OLW_RARITY_RARITY_D") \
+    X('V', OLW_RARITY_RARITY_V_COMMON, "OLW_RARITY_RARITY_V_COMMON") \
+    X('D', OLW_RARITY_RARITY_VD_COMMON, "OLW_RARITY_RARITY_VD_COMMON") \
+    X('V', OLW_RARITY_RARITY_V_UNCOMMON, "OLW_RARITY_RARITY_V_UNCOMMON") \
+    X('D', OLW_RARITY_RARITY_VD_UNCOMMON, "OLW_RARITY_RARITY_VD_UNCOMMON") \
+    X('V', OLW_RARITY_RARITY_V_RARE, "OLW_RARITY_RARITY_V_RARE") \
+    X('D', OLW_RARITY_RARITY_VD_RARE, "OLW_RARITY_RARITY_VD_RARE") \
+    X('V', OLW_RARITY_RARITY_V_LEGENDARY, "OLW_RARITY_RARITY_V_LEGENDARY") \
+    X('D', OLW_RARITY_RARITY_VD_LEGENDARY, "OLW_RARITY_RARITY_VD_LEGENDARY") \
+    X('V', OLW_RARITY_RARITY_V_MYTHIC, "OLW_RARITY_RARITY_V_MYTHIC") \
+    X('D', OLW_RARITY_RARITY_VD_MYTHIC, "OLW_RARITY_RARITY_VD_MYTHIC") \
+    X('V', OLW_RARITY_RARITY_V_BY_SHARE, "OLW_RARITY_RARITY_V_BY_SHARE") \
+    X('D', OLW_RARITY_RARITY_VD_BY_SHARE, "OLW_RARITY_RARITY_VD_BY_SHARE") \
+    X('L', OLW_RARITY_SHARE_L, "OLW_RARITY_SHARE_L") \
+    X('D', OLW_RARITY_SHARE_D, "OLW_RARITY_SHARE_D") \
+    X('V', OLW_RARITY_SHARE_V_0_0, "OLW_RARITY_SHARE_V_0_0") \
+    X('V', OLW_RARITY_SHARE_V_0_1, "OLW_RARITY_SHARE_V_0_1") \
+    X('V', OLW_RARITY_SHARE_V_100_0, "OLW_RARITY_SHARE_V_100_0") \
+    X('L', OLW_RARITY_ALL_WEAPONS_L, "OLW_RARITY_ALL_WEAPONS_L") \
+    X('D', OLW_RARITY_ALL_WEAPONS_D, "OLW_RARITY_ALL_WEAPONS_D") \
+    X('V', OLW_RARITY_ALL_WEAPONS_V_0_0, "OLW_RARITY_ALL_WEAPONS_V_0_0") \
+    X('V', OLW_RARITY_ALL_WEAPONS_V_0_1, "OLW_RARITY_ALL_WEAPONS_V_0_1") \
+    X('V', OLW_RARITY_ALL_WEAPONS_V_100_0, "OLW_RARITY_ALL_WEAPONS_V_100_0") \
+    X('L', OLW_RARITY_GRAPH_L, "OLW_RARITY_GRAPH_L") \
+    X('D', OLW_RARITY_GRAPH_D, "OLW_RARITY_GRAPH_D") \
+    X('V', OLW_RARITY_GRAPH_V_BARS, "OLW_RARITY_GRAPH_V_BARS") \
+    X('D', OLW_RARITY_GRAPH_VD_BARS, "OLW_RARITY_GRAPH_VD_BARS") \
+    X('V', OLW_RARITY_GRAPH_V_PIE, "OLW_RARITY_GRAPH_V_PIE") \
+    X('D', OLW_RARITY_GRAPH_VD_PIE, "OLW_RARITY_GRAPH_VD_PIE") \
+    X('V', OLW_RARITY_GRAPH_V_STRIP, "OLW_RARITY_GRAPH_V_STRIP") \
+    X('D', OLW_RARITY_GRAPH_VD_STRIP, "OLW_RARITY_GRAPH_VD_STRIP") \
+    X('V', OLW_RARITY_GRAPH_V_TILES, "OLW_RARITY_GRAPH_V_TILES") \
+    X('D', OLW_RARITY_GRAPH_VD_TILES, "OLW_RARITY_GRAPH_VD_TILES") \
+    X('V', OLW_RARITY_GRAPH_V_ODDS, "OLW_RARITY_GRAPH_V_ODDS") \
+    X('D', OLW_RARITY_GRAPH_VD_ODDS, "OLW_RARITY_GRAPH_VD_ODDS") \
+    X('L', OLW_RARITY_RESET_THIS_PAGE_L, "OLW_RARITY_RESET_THIS_PAGE_L") \
+    X('D', OLW_RARITY_RESET_THIS_PAGE_D, "OLW_RARITY_RESET_THIS_PAGE_D") \
     X('L', OLW_ITEMSPAWNS_ITEM_L, "OLW_ITEMSPAWNS_ITEM_L") \
     X('D', OLW_ITEMSPAWNS_ITEM_D, "OLW_ITEMSPAWNS_ITEM_D") \
     X('L', OLW_ITEMSPAWNS_SHARE_L, "OLW_ITEMSPAWNS_SHARE_L") \
     X('D', OLW_ITEMSPAWNS_SHARE_D, "OLW_ITEMSPAWNS_SHARE_D") \
+    X('V', OLW_ITEMSPAWNS_SHARE_V_0_0, "OLW_ITEMSPAWNS_SHARE_V_0_0") \
+    X('V', OLW_ITEMSPAWNS_SHARE_V_0_1, "OLW_ITEMSPAWNS_SHARE_V_0_1") \
+    X('V', OLW_ITEMSPAWNS_SHARE_V_100_0, "OLW_ITEMSPAWNS_SHARE_V_100_0") \
+    X('L', OLW_ITEMSPAWNS_ALL_WEAPONS_L, "OLW_ITEMSPAWNS_ALL_WEAPONS_L") \
+    X('D', OLW_ITEMSPAWNS_ALL_WEAPONS_D, "OLW_ITEMSPAWNS_ALL_WEAPONS_D") \
+    X('V', OLW_ITEMSPAWNS_ALL_WEAPONS_V_0_0, "OLW_ITEMSPAWNS_ALL_WEAPONS_V_0_0") \
+    X('V', OLW_ITEMSPAWNS_ALL_WEAPONS_V_0_1, "OLW_ITEMSPAWNS_ALL_WEAPONS_V_0_1") \
+    X('V', OLW_ITEMSPAWNS_ALL_WEAPONS_V_100_0, "OLW_ITEMSPAWNS_ALL_WEAPONS_V_100_0") \
     X('L', OLW_ITEMSPAWNS_GRAPH_L, "OLW_ITEMSPAWNS_GRAPH_L") \
     X('D', OLW_ITEMSPAWNS_GRAPH_D, "OLW_ITEMSPAWNS_GRAPH_D") \
     X('V', OLW_ITEMSPAWNS_GRAPH_V_BARS, "OLW_ITEMSPAWNS_GRAPH_V_BARS") \
@@ -3473,6 +2699,20 @@
     X('D', OLW_ENEMYSPAWNS_ENEMY_D, "OLW_ENEMYSPAWNS_ENEMY_D") \
     X('L', OLW_ENEMYSPAWNS_SHARE_L, "OLW_ENEMYSPAWNS_SHARE_L") \
     X('D', OLW_ENEMYSPAWNS_SHARE_D, "OLW_ENEMYSPAWNS_SHARE_D") \
+    X('V', OLW_ENEMYSPAWNS_SHARE_V_0_0, "OLW_ENEMYSPAWNS_SHARE_V_0_0") \
+    X('V', OLW_ENEMYSPAWNS_SHARE_V_0_1, "OLW_ENEMYSPAWNS_SHARE_V_0_1") \
+    X('V', OLW_ENEMYSPAWNS_SHARE_V_100_0, "OLW_ENEMYSPAWNS_SHARE_V_100_0") \
+    X('L', OLW_ENEMYSPAWNS_ALL_GHOSTS_L, "OLW_ENEMYSPAWNS_ALL_GHOSTS_L") \
+    X('D', OLW_ENEMYSPAWNS_ALL_GHOSTS_D, "OLW_ENEMYSPAWNS_ALL_GHOSTS_D") \
+    X('V', OLW_ENEMYSPAWNS_ALL_GHOSTS_V_0_0, "OLW_ENEMYSPAWNS_ALL_GHOSTS_V_0_0") \
+    X('V', OLW_ENEMYSPAWNS_ALL_GHOSTS_V_0_1, "OLW_ENEMYSPAWNS_ALL_GHOSTS_V_0_1") \
+    X('V', OLW_ENEMYSPAWNS_ALL_GHOSTS_V_100_0, "OLW_ENEMYSPAWNS_ALL_GHOSTS_V_100_0") \
+    X('L', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_L, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_L") \
+    X('D', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_D, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_D") \
+    X('V', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_STORY, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_STORY") \
+    X('D', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_STORY, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_STORY") \
+    X('V', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_ANY_TIME, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_ANY_TIME") \
+    X('D', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME") \
     X('L', OLW_ENEMYSPAWNS_GRAPH_L, "OLW_ENEMYSPAWNS_GRAPH_L") \
     X('D', OLW_ENEMYSPAWNS_GRAPH_D, "OLW_ENEMYSPAWNS_GRAPH_D") \
     X('V', OLW_ENEMYSPAWNS_GRAPH_V_BARS, "OLW_ENEMYSPAWNS_GRAPH_V_BARS") \
@@ -3631,7 +2871,7 @@
     X('D', OLW_WTW_NO_TEXT, "OLW_WTW_NO_TEXT") \
     X('D', OLW_WTW_PIPE, "OLW_WTW_PIPE") \
     X('D', OLW_DISPLAY_FRAME_PACING_GREY, "OLW_DISPLAY_FRAME_PACING_GREY") \
-    X('D', OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN, "OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN") \
+    X('D', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN") \
     X('D', OLW_ABOUT_TESTERS, "OLW_ABOUT_TESTERS") \
     X('D', OLW_WIDESCREEN_GREY_43, "OLW_WIDESCREEN_GREY_43") \
     X('T', OLW_T_MORE_PACKS, "OLW_T_MORE_PACKS") \
@@ -3650,6 +2890,12 @@
     X('D', OLW_BACK_CHANCES, "OLW_BACK_CHANCES") \
     X('D', OLW_BACK_ENEMY_DROPS, "OLW_BACK_ENEMY_DROPS") \
     X('D', OLW_DROPS_COMMON_GREY, "OLW_DROPS_COMMON_GREY") \
+    X('T', OLW_T_ITEM_RARITY, "OLW_T_ITEM_RARITY") \
+    X('T', OLW_T_SETUP, "OLW_T_SETUP") \
+    X('T', OLW_T_UNUSED, "OLW_T_UNUSED") \
+    X('D', OLW_DOF_FOG_GREY, "OLW_DOF_FOG_GREY") \
+    X('D', OLW_DOF_FOG_NA_ROOM, "OLW_DOF_FOG_NA_ROOM") \
+    X('D', OLW_DROPS_CHANCE_GREY, "OLW_DROPS_CHANCE_GREY") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
@@ -3676,7 +2922,10 @@ enum {
     OLM_PAUSE_QUICK_LOAD,  /* Interface > Pause Menu > Quick Load: [ExtraMenu] QuickLoad */
     OLM_PAUSE_EILEEN,  /* Interface > Pause Menu > Eileen: [ExtraMenu] Eileen */
     OLM_EFFECTS_FILTER,  /* Effects > Filter: [ScreenEffects] Filter */
-    OLM_EFFECTS_PREVIEW,  /* Effects > Preview: [ScreenEffects] Preview (v3.56's hidden PreviewScene Scene / Picture read once as Live, the old key removed) */
+    OLM_EFFECTS_TOGGLE_VISION,  /* Effects > Toggle Vision: [Gameplay] SpiritKey (key kept; the old word On reads as Spirit Vision; hidden SpiritKeyBind, SpiritKeyPad kept) */
+    OLM_SETUP_VISION_DURATION,  /* Effects > Setup > Vision Duration: [Gameplay] SpiritDuration (key kept; Off or seconds; another number reads as the nearest) */
+    OLM_SETUP_VISION_COOLDOWN,  /* Effects > Setup > Vision Cooldown: [Gameplay] SpiritCooldown (key kept; Off or seconds; another number reads as the nearest) */
+    OLM_SETUP_PREVIEW,  /* Effects > Setup > Preview: [ScreenEffects] Preview (v3.56's hidden PreviewScene Scene / Picture read once as Live, the old key removed) */
     OLM_GRAIN_FILM_GRAIN,  /* Effects > Film Grain > Film Grain: cfg+0x14 */
     OLM_GRAIN_STRENGTH,  /* Effects > Film Grain > Strength: [ScreenEffects] NoiseStrength */
     OLM_SHADOWS_SHADOWS,  /* Effects > Shadows > Shadows: cfg+0x19 */
@@ -3687,9 +2936,9 @@ enum {
     OLM_ENEMIES_DOOR_CHASE,  /* Gameplay > Enemies > Door Chase: [Gameplay] EnemyFollow */
     OLM_ENEMIES_REVEAL_METHOD,  /* Gameplay > Enemies > Reveal Method: [Gameplay] FadeIn */
     OLM_POWERS_ECHO_DOUBLES,  /* Gameplay > Powers > Echo Doubles: [Gameplay] Echo */
-    OLM_SPIRITKEY_DURATION,  /* Powers > Spirit Key > Duration: [Gameplay] SpiritDuration (Off or seconds; another number reads as the nearest) */
-    OLM_SPIRITKEY_COOLDOWN,  /* Powers > Spirit Key > Cooldown: [Gameplay] SpiritCooldown (Off or seconds; another number reads as the nearest) */
-    OLM_ET_GHOSTS_GHOSTS_APPEAR,  /* Enemy Types > Story Ghosts > Ghosts Appear: [Randomizer] StoryGhosts */
+    OLM_DROPS_DROP_RATE,  /* Chances > Enemy Drops > Drop Rate: [Gameplay] SupplyDrops (key and words kept: Off / Rare / Normal / Abundant) */
+    OLM_RARITY_RARITY,  /* Chances > Item Rarity > Rarity: [DropRarity] <Item> (new section; Common / Uncommon / Rare / Legendary / Mythic / Weapon; absent = the default) */
+    OLM_ENEMYSPAWNS_GHOSTS_APPEAR,  /* Chances > Enemy Spawns > Ghosts Appear: [Randomizer] StoryGhosts */
     OLM_N };
 typedef struct { int map; const char *ini, *show; } OlMapEntry;
 // v3.54 OL34: the plan's pages (id, title, parent id; "" = a top page), its page cycle and every row but Back / Exit
@@ -3708,6 +2957,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("pause", "Interface > Pause Menu", "interface") \
     X("sound", "Sound", "") \
     X("effects", "Effects", "") \
+    X("setup", "Effects > Setup", "effects") \
     X("dof", "Effects > Depth of Field", "effects") \
     X("grain", "Effects > Film Grain", "effects") \
     X("shadows", "Effects > Shadows", "effects") \
@@ -3723,27 +2973,26 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("items", "Gameplay > Items", "gameplay") \
     X("enemies", "Gameplay > Enemies", "gameplay") \
     X("powers", "Gameplay > Powers", "gameplay") \
-    X("spiritkey", "Powers > Spirit Key", "powers") \
     X("rando", "Gameplay > Randomizer", "gameplay") \
-    X("it", "Randomizer > Item Types", "rando") \
-    X("it_supplies", "Item Types > Supplies", "it") \
-    X("it_melee", "Item Types > Melee", "it") \
-    X("it_longclubs", "Item Types > Long Clubs", "it") \
-    X("it_shortclubs", "Item Types > Short Clubs", "it") \
-    X("it_others", "Item Types > Others", "it") \
-    X("enemytypes", "Randomizer > Enemy Types", "rando") \
-    X("et_monsters", "Enemy Types > Monsters", "enemytypes") \
-    X("et_victims", "Enemy Types > Victims", "enemytypes") \
-    X("et_ghosts", "Enemy Types > Story Ghosts", "enemytypes") \
-    X("sw", "Items > Supply Weights", "items") \
-    X("sw_supplies", "Supply Weights > Supplies", "sw") \
-    X("sw_melee", "Supply Weights > Melee", "sw") \
-    X("sw_longclubs", "Supply Weights > Long Clubs", "sw") \
-    X("sw_shortclubs", "Supply Weights > Short Clubs", "sw") \
-    X("sw_others", "Supply Weights > Others", "sw") \
+    X("free22", "Unused", "gameplay") \
+    X("free24", "Unused", "gameplay") \
+    X("free25", "Unused", "gameplay") \
+    X("free26", "Unused", "gameplay") \
+    X("free27", "Unused", "gameplay") \
+    X("free28", "Unused", "gameplay") \
+    X("free29", "Unused", "gameplay") \
+    X("free30", "Unused", "gameplay") \
+    X("free31", "Unused", "gameplay") \
+    X("free32", "Unused", "gameplay") \
+    X("free33", "Unused", "gameplay") \
+    X("free34", "Unused", "gameplay") \
+    X("free35", "Unused", "gameplay") \
+    X("free36", "Unused", "gameplay") \
+    X("free37", "Unused", "gameplay") \
     X("chances", "Randomizer > Chances", "rando") \
     X("drops", "Chances > Enemy Drops", "chances") \
     X("finetune", "Enemy Drops > Fine Tune", "drops") \
+    X("rarity", "Chances > Item Rarity", "chances") \
     X("itemspawns", "Chances > Item Spawns", "chances") \
     X("enemyspawns", "Chances > Enemy Spawns", "chances") \
 
@@ -3839,16 +3088,24 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sound", "Audio Device", 'v', "") \
     X("effects", "Filter", 'v', "") \
     X("effects", "Filter Strength", 'v', "") \
-    X("effects", "Cutscene Filter", 'v', "") \
+    X("effects", "Toggle Vision", 'v', "") \
     X("effects", "Bloom", 'v', "") \
     X("effects", "Colour Grade", 'v', "") \
     X("effects", "Otherworld Lens", 'v', "") \
-    X("effects", "Preview", 'v', "") \
     X("effects", "Film Grain", 'f', "grain") \
     X("effects", "Depth of Field", 'f', "dof") \
     X("effects", "Shadows", 'f', "shadows") \
+    X("effects", "Setup", 'f', "setup") \
+    X("setup", "Vision Duration", 'v', "") \
+    X("setup", "Vision Cooldown", 'v', "") \
+    X("setup", "Cutscene Filter", 'v', "") \
+    X("setup", "Preview", 'v', "") \
     X("dof", "In Play", 'v', "") \
     X("dof", "In Cutscenes", 'v', "") \
+    X("dof", "Fog", 'v', "") \
+    X("dof", "Fog Density", 'v', "") \
+    X("dof", "Fog Colour", 'v', "") \
+    X("dof", "Fog Scatter", 'v', "") \
     X("grain", "Film Grain", 'v', "") \
     X("grain", "Strength", 'v', "") \
     X("grain", "Grain Type", 'v', "") \
@@ -3887,14 +3144,12 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("combat", "Life Steal", 'v', "") \
     X("combat", "Ammo Saver", 'v', "") \
     X("combat", "Unbreakable", 'v', "") \
+    X("combat", "Medallion", 'v', "") \
     X("combat", "Lock-On Walk", 'v', "") \
     X("items", "Item Shine", 'v', "") \
     X("items", "Toolbelt", 'v', "") \
     X("items", "Item Stacks", 'v', "") \
     X("items", "Discard Broken", 'v', "") \
-    X("items", "Supply Drops", 'v', "") \
-    X("items", "Medallion", 'v', "") \
-    X("items", "Supply Weights", 'f', "sw") \
     X("enemies", "Extra Enemies", 'v', "") \
     X("enemies", "Door Chase", 'v', "") \
     X("enemies", "Pursuit", 'v', "") \
@@ -3905,151 +3160,46 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("powers", "Echo Doubles", 'v', "") \
     X("powers", "Echo Count", 'v', "") \
     X("powers", "Ghost Teleport", 'v', "") \
-    X("powers", "Spirit Key", 'f', "spiritkey") \
-    X("spiritkey", "Spirit Key", 'v', "") \
-    X("spiritkey", "Duration", 'v', "") \
-    X("spiritkey", "Cooldown", 'v', "") \
     X("rando", "Items", 'v', "") \
     X("rando", "Include Room", 'v', "") \
     X("rando", "Enemies", 'v', "") \
     X("rando", "Spawn Site", 'v', "") \
     X("rando", "Eileen Outfit", 'v', "") \
     X("rando", "Reroll", 'v', "") \
-    X("rando", "Item Types", 'f', "it") \
-    X("rando", "Enemy Types", 'f', "enemytypes") \
+    X("rando", "One Weapon Mode", 'v', "") \
+    X("rando", "Weapon Limits", 'v', "") \
     X("rando", "Chances", 'f', "chances") \
     X("rando", "Roll Now", 'a', "") \
-    X("it", "One Weapon Mode", 'v', "") \
-    X("it", "Weapon Limits", 'v', "") \
-    X("it", "Supplies", 'f', "it_supplies") \
-    X("it", "Melee", 'f', "it_melee") \
-    X("it", "Long Clubs", 'f', "it_longclubs") \
-    X("it", "Short Clubs", 'f', "it_shortclubs") \
-    X("it", "Others", 'f', "it_others") \
-    X("it_supplies", "Nutrition Drink", 'v', "") \
-    X("it_supplies", "Ampoule", 'v', "") \
-    X("it_supplies", "Medical Kit", 'v', "") \
-    X("it_supplies", "Pistol Bullets", 'v', "") \
-    X("it_supplies", "Revolver Bullets", 'v', "") \
-    X("it_supplies", "Silver Bullets", 'v', "") \
-    X("it_supplies", "Holy Candle", 'v', "") \
-    X("it_supplies", "Saint Medallion", 'v', "") \
-    X("it_supplies", "Sword of Obedience", 'v', "") \
-    X("it_melee", "Steel Pipe", 'v', "") \
-    X("it_melee", "Cutter Knife", 'v', "") \
-    X("it_melee", "Aluminium Bat", 'v', "") \
-    X("it_melee", "Wine Bottle", 'v', "") \
-    X("it_melee", "Spade", 'v', "") \
-    X("it_melee", "Rusty Axe", 'v', "") \
-    X("it_melee", "Pickaxe of Despair", 'v', "") \
-    X("it_melee", "Chainsaw", 'v', "") \
-    X("it_longclubs", "Driver", 'v', "") \
-    X("it_longclubs", "3-Wood", 'v', "") \
-    X("it_longclubs", "3-Iron", 'v', "") \
-    X("it_longclubs", "4-Iron", 'v', "") \
-    X("it_longclubs", "5-Iron", 'v', "") \
-    X("it_shortclubs", "6-Iron", 'v', "") \
-    X("it_shortclubs", "7-Iron", 'v', "") \
-    X("it_shortclubs", "8-Iron", 'v', "") \
-    X("it_shortclubs", "9-Iron", 'v', "") \
-    X("it_shortclubs", "Pitching Wedge", 'v', "") \
-    X("it_shortclubs", "Sand Wedge", 'v', "") \
-    X("it_shortclubs", "Putter", 'v', "") \
-    X("it_others", "Pistol", 'v', "") \
-    X("it_others", "Richard's Revolver", 'v', "") \
-    X("it_others", "Stun Gun", 'v', "") \
-    X("it_others", "Bug Spray", 'v', "") \
-    X("it_others", "Torch", 'v', "") \
-    X("enemytypes", "Monsters", 'f', "et_monsters") \
-    X("enemytypes", "Victims", 'f', "et_victims") \
-    X("enemytypes", "Story Ghosts", 'f', "et_ghosts") \
-    X("et_monsters", "Hummer", 'v', "") \
-    X("et_monsters", "Sniffer Dog", 'v', "") \
-    X("et_monsters", "Tough Sniffer Dog", 'v', "") \
-    X("et_monsters", "Twin Victim", 'v', "") \
-    X("et_monsters", "Tough Twin Victim", 'v', "") \
-    X("et_monsters", "Gum Head", 'v', "") \
-    X("et_monsters", "Thief Gum Head", 'v', "") \
-    X("et_monsters", "Tremer", 'v', "") \
-    X("et_monsters", "Wheelchair", 'v', "") \
-    X("et_monsters", "Whitestool", 'v', "") \
-    X("et_victims", "Jimmy", 'v', "") \
-    X("et_victims", "Steve", 'v', "") \
-    X("et_victims", "Eric", 'v', "") \
-    X("et_victims", "Peter", 'v', "") \
-    X("et_victims", "Sharon", 'v', "") \
-    X("et_victims", "Toby", 'v', "") \
-    X("et_ghosts", "Ghosts Appear", 'v', "") \
-    X("et_ghosts", "Cynthia", 'v', "") \
-    X("et_ghosts", "Jasper", 'v', "") \
-    X("et_ghosts", "Andrew", 'v', "") \
-    X("et_ghosts", "Richard", 'v', "") \
-    X("et_ghosts", "Walter", 'v', "") \
-    X("sw", "One Weapon Mode", 'v', "") \
-    X("sw", "Weapon Limits", 'v', "") \
-    X("sw", "Supplies", 'f', "sw_supplies") \
-    X("sw", "Melee", 'f', "sw_melee") \
-    X("sw", "Long Clubs", 'f', "sw_longclubs") \
-    X("sw", "Short Clubs", 'f', "sw_shortclubs") \
-    X("sw", "Others", 'f', "sw_others") \
-    X("sw_supplies", "Nutrition Drink", 'v', "") \
-    X("sw_supplies", "Ampoule", 'v', "") \
-    X("sw_supplies", "Medical Kit", 'v', "") \
-    X("sw_supplies", "Pistol Bullets", 'v', "") \
-    X("sw_supplies", "Revolver Bullets", 'v', "") \
-    X("sw_supplies", "Silver Bullets", 'v', "") \
-    X("sw_supplies", "Holy Candle", 'v', "") \
-    X("sw_supplies", "Saint Medallion", 'v', "") \
-    X("sw_supplies", "Sword of Obedience", 'v', "") \
-    X("sw_melee", "Steel Pipe", 'v', "") \
-    X("sw_melee", "Cutter Knife", 'v', "") \
-    X("sw_melee", "Aluminium Bat", 'v', "") \
-    X("sw_melee", "Wine Bottle", 'v', "") \
-    X("sw_melee", "Spade", 'v', "") \
-    X("sw_melee", "Rusty Axe", 'v', "") \
-    X("sw_melee", "Pickaxe of Despair", 'v', "") \
-    X("sw_melee", "Chainsaw", 'v', "") \
-    X("sw_longclubs", "Driver", 'v', "") \
-    X("sw_longclubs", "3-Wood", 'v', "") \
-    X("sw_longclubs", "3-Iron", 'v', "") \
-    X("sw_longclubs", "4-Iron", 'v', "") \
-    X("sw_longclubs", "5-Iron", 'v', "") \
-    X("sw_shortclubs", "6-Iron", 'v', "") \
-    X("sw_shortclubs", "7-Iron", 'v', "") \
-    X("sw_shortclubs", "8-Iron", 'v', "") \
-    X("sw_shortclubs", "9-Iron", 'v', "") \
-    X("sw_shortclubs", "Pitching Wedge", 'v', "") \
-    X("sw_shortclubs", "Sand Wedge", 'v', "") \
-    X("sw_shortclubs", "Putter", 'v', "") \
-    X("sw_others", "Pistol", 'v', "") \
-    X("sw_others", "Richard's Revolver", 'v', "") \
-    X("sw_others", "Stun Gun", 'v', "") \
-    X("sw_others", "Bug Spray", 'v', "") \
-    X("sw_others", "Torch", 'v', "") \
     X("chances", "Preset", 'v', "") \
-    X("chances", "Ghost Share", 'v', "") \
-    X("chances", "Healing Share", 'v', "") \
-    X("chances", "Ammo Share", 'v', "") \
-    X("chances", "Weapon Share", 'v', "") \
     X("chances", "Enemy Drops", 'f', "drops") \
+    X("chances", "Item Rarity", 'f', "rarity") \
     X("chances", "Item Spawns", 'f', "itemspawns") \
     X("chances", "Enemy Spawns", 'f', "enemyspawns") \
+    X("drops", "Drop Rate", 'v', "") \
     X("drops", "Enemy", 'v', "") \
-    X("drops", "Common", 'v', "") \
-    X("drops", "Uncommon", 'v', "") \
-    X("drops", "Rare", 'v', "") \
-    X("drops", "Fine Tune", 'f', "finetune") \
+    X("drops", "Rarity", 'v', "") \
+    X("drops", "Chance", 'v', "") \
     X("drops", "Graph", 'v', "") \
+    X("drops", "Fine Tune", 'f', "finetune") \
     X("finetune", "Item", 'v', "") \
     X("finetune", "Chance", 'v', "") \
-    X("finetune", "Follow Group", 'a', "") \
+    X("finetune", "Follow Rarity", 'a', "") \
     X("finetune", "Reset This Enemy", 'a', "") \
+    X("rarity", "Item", 'v', "") \
+    X("rarity", "Rarity", 'v', "") \
+    X("rarity", "Share", 'v', "") \
+    X("rarity", "All Weapons", 'v', "") \
+    X("rarity", "Graph", 'v', "") \
+    X("rarity", "Reset This Page", 'a', "") \
     X("itemspawns", "Item", 'v', "") \
     X("itemspawns", "Share", 'v', "") \
+    X("itemspawns", "All Weapons", 'v', "") \
     X("itemspawns", "Graph", 'v', "") \
     X("itemspawns", "Reset This Page", 'a', "") \
     X("enemyspawns", "Enemy", 'v', "") \
     X("enemyspawns", "Share", 'v', "") \
+    X("enemyspawns", "All Ghosts", 'v', "") \
+    X("enemyspawns", "Ghosts Appear", 'v', "") \
     X("enemyspawns", "Graph", 'v', "") \
     X("enemyspawns", "Reset This Page", 'a', "") \
 
@@ -4199,21 +3349,28 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sound", "Audio Device", OLW_SOUND_AUDIO_DEVICE_D, OLW_SOUND_AUDIO_DEVICE_V_DEFAULT, OLW_SOUND_AUDIO_DEVICE_VD_DEFAULT) \
     X("sound", "Audio Device", OLW_SOUND_AUDIO_DEVICE_D, OLW_SOUND_AUDIO_DEVICE_V_S6520, OLW_SOUND_AUDIO_DEVICE_VD_S6520) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_NONE, OLW_EFFECTS_FILTER_VD_NONE) \
-    X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_CRT, OLW_EFFECTS_FILTER_VD_CRT) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_VIVID, OLW_EFFECTS_FILTER_VD_VIVID) \
+    X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_VIGNETTE, OLW_EFFECTS_FILTER_VD_VIGNETTE) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_SEPIA, OLW_EFFECTS_FILTER_VD_SEPIA) \
+    X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_RED_REMAINS, OLW_EFFECTS_FILTER_VD_RED_REMAINS) \
+    X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_INFRARED_FILM, OLW_EFFECTS_FILTER_VD_INFRARED_FILM) \
+    X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_CRT, OLW_EFFECTS_FILTER_VD_CRT) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_OLD_FILM, OLW_EFFECTS_FILTER_VD_OLD_FILM) \
+    X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_RUST, OLW_EFFECTS_FILTER_VD_RUST) \
+    X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_MEMO_SKETCH, OLW_EFFECTS_FILTER_VD_MEMO_SKETCH) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_NIGHT_VISION, OLW_EFFECTS_FILTER_VD_NIGHT_VISION) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_NIGHT_MONO, OLW_EFFECTS_FILTER_VD_NIGHT_MONO) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_THERMAL_VISION, OLW_EFFECTS_FILTER_VD_THERMAL_VISION) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_SPIRIT_VISION, OLW_EFFECTS_FILTER_VD_SPIRIT_VISION) \
-    X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_VIGNETTE, OLW_EFFECTS_FILTER_VD_VIGNETTE) \
     X("effects", "Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, OLW_EFFECTS_FILTER_STRENGTH_V_LOW, OLW_EFFECTS_FILTER_STRENGTH_VD_LOW) \
     X("effects", "Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, OLW_EFFECTS_FILTER_STRENGTH_V_MEDIUM, OLW_EFFECTS_FILTER_STRENGTH_VD_MEDIUM) \
     X("effects", "Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, OLW_EFFECTS_FILTER_STRENGTH_V_HIGH, OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH) \
     X("effects", "Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA, OLW_EFFECTS_FILTER_STRENGTH_VD_ULTRA) \
-    X("effects", "Cutscene Filter", OLW_EFFECTS_CUTSCENE_FILTER_D, OLW_EFFECTS_CUTSCENE_FILTER_V_ON, OLW_EFFECTS_CUTSCENE_FILTER_VD_ON) \
-    X("effects", "Cutscene Filter", OLW_EFFECTS_CUTSCENE_FILTER_D, OLW_EFFECTS_CUTSCENE_FILTER_V_OFF, OLW_EFFECTS_CUTSCENE_FILTER_VD_OFF) \
+    X("effects", "Toggle Vision", OLW_EFFECTS_TOGGLE_VISION_D, OLW_EFFECTS_TOGGLE_VISION_V_OFF, OLW_EFFECTS_TOGGLE_VISION_VD_OFF) \
+    X("effects", "Toggle Vision", OLW_EFFECTS_TOGGLE_VISION_D, OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_VISION, OLW_EFFECTS_TOGGLE_VISION_VD_NIGHT_VISION) \
+    X("effects", "Toggle Vision", OLW_EFFECTS_TOGGLE_VISION_D, OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_MONO, OLW_EFFECTS_TOGGLE_VISION_VD_NIGHT_MONO) \
+    X("effects", "Toggle Vision", OLW_EFFECTS_TOGGLE_VISION_D, OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION, OLW_EFFECTS_TOGGLE_VISION_VD_THERMAL_VISION) \
+    X("effects", "Toggle Vision", OLW_EFFECTS_TOGGLE_VISION_D, OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION, OLW_EFFECTS_TOGGLE_VISION_VD_SPIRIT_VISION) \
     X("effects", "Bloom", OLW_EFFECTS_BLOOM_D, OLW_EFFECTS_BLOOM_V_OFF, OLW_EFFECTS_BLOOM_VD_OFF) \
     X("effects", "Bloom", OLW_EFFECTS_BLOOM_D, OLW_EFFECTS_BLOOM_V_LOW, OLW_EFFECTS_BLOOM_VD_LOW) \
     X("effects", "Bloom", OLW_EFFECTS_BLOOM_D, OLW_EFFECTS_BLOOM_V_MEDIUM, OLW_EFFECTS_BLOOM_VD_MEDIUM) \
@@ -4226,9 +3383,21 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Colour Grade", OLW_EFFECTS_COLOUR_GRADE_D, OLW_EFFECTS_COLOUR_GRADE_V_BLEACH, OLW_EFFECTS_COLOUR_GRADE_VD_BLEACH) \
     X("effects", "Otherworld Lens", OLW_EFFECTS_OTHERWORLD_LENS_D, OLW_EFFECTS_OTHERWORLD_LENS_V_OFF, OLW_EFFECTS_OTHERWORLD_LENS_VD_OFF) \
     X("effects", "Otherworld Lens", OLW_EFFECTS_OTHERWORLD_LENS_D, OLW_EFFECTS_OTHERWORLD_LENS_V_ON, OLW_EFFECTS_OTHERWORLD_LENS_VD_ON) \
-    X("effects", "Preview", OLW_EFFECTS_PREVIEW_D, OLW_EFFECTS_PREVIEW_V_OFF, OLW_EFFECTS_PREVIEW_VD_OFF) \
-    X("effects", "Preview", OLW_EFFECTS_PREVIEW_D, OLW_EFFECTS_PREVIEW_V_ON, OLW_EFFECTS_PREVIEW_VD_ON) \
-    X("effects", "Preview", OLW_EFFECTS_PREVIEW_D, OLW_EFFECTS_PREVIEW_V_LIVE, OLW_EFFECTS_PREVIEW_VD_LIVE) \
+    X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_OFF, OLW_SETUP_VISION_DURATION_VD_OFF) \
+    X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_10_S, OLW_SETUP_VISION_DURATION_VD_10_S) \
+    X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_20_S, OLW_SETUP_VISION_DURATION_VD_20_S) \
+    X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_30_S, OLW_SETUP_VISION_DURATION_VD_30_S) \
+    X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_60_S, OLW_SETUP_VISION_DURATION_VD_60_S) \
+    X("setup", "Vision Cooldown", OLW_SETUP_VISION_COOLDOWN_D, OLW_SETUP_VISION_COOLDOWN_V_OFF, OLW_SETUP_VISION_COOLDOWN_VD_OFF) \
+    X("setup", "Vision Cooldown", OLW_SETUP_VISION_COOLDOWN_D, OLW_SETUP_VISION_COOLDOWN_V_5_S, OLW_SETUP_VISION_COOLDOWN_VD_5_S) \
+    X("setup", "Vision Cooldown", OLW_SETUP_VISION_COOLDOWN_D, OLW_SETUP_VISION_COOLDOWN_V_10_S, OLW_SETUP_VISION_COOLDOWN_VD_10_S) \
+    X("setup", "Vision Cooldown", OLW_SETUP_VISION_COOLDOWN_D, OLW_SETUP_VISION_COOLDOWN_V_30_S, OLW_SETUP_VISION_COOLDOWN_VD_30_S) \
+    X("setup", "Vision Cooldown", OLW_SETUP_VISION_COOLDOWN_D, OLW_SETUP_VISION_COOLDOWN_V_60_S, OLW_SETUP_VISION_COOLDOWN_VD_60_S) \
+    X("setup", "Cutscene Filter", OLW_SETUP_CUTSCENE_FILTER_D, OLW_SETUP_CUTSCENE_FILTER_V_ON, OLW_SETUP_CUTSCENE_FILTER_VD_ON) \
+    X("setup", "Cutscene Filter", OLW_SETUP_CUTSCENE_FILTER_D, OLW_SETUP_CUTSCENE_FILTER_V_OFF, OLW_SETUP_CUTSCENE_FILTER_VD_OFF) \
+    X("setup", "Preview", OLW_SETUP_PREVIEW_D, OLW_SETUP_PREVIEW_V_OFF, OLW_SETUP_PREVIEW_VD_OFF) \
+    X("setup", "Preview", OLW_SETUP_PREVIEW_D, OLW_SETUP_PREVIEW_V_ON, OLW_SETUP_PREVIEW_VD_ON) \
+    X("setup", "Preview", OLW_SETUP_PREVIEW_D, OLW_SETUP_PREVIEW_V_LIVE, OLW_SETUP_PREVIEW_VD_LIVE) \
     X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_OFF, OLW_DOF_IN_PLAY_VD_OFF) \
     X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_LOW, OLW_DOF_IN_PLAY_VD_LOW) \
     X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_MEDIUM, OLW_DOF_IN_PLAY_VD_MEDIUM) \
@@ -4239,6 +3408,18 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_MEDIUM, OLW_DOF_IN_CUTSCENES_VD_MEDIUM) \
     X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_HIGH, OLW_DOF_IN_CUTSCENES_VD_HIGH) \
     X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_ULTRA, OLW_DOF_IN_CUTSCENES_VD_ULTRA) \
+    X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_OFF, OLW_DOF_FOG_VD_OFF) \
+    X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_LOW, OLW_DOF_FOG_VD_LOW) \
+    X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_MEDIUM, OLW_DOF_FOG_VD_MEDIUM) \
+    X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_HIGH, OLW_DOF_FOG_VD_HIGH) \
+    X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_ULTRA, OLW_DOF_FOG_VD_ULTRA) \
+    X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_LOW, OLW_DOF_FOG_DENSITY_VD_LOW) \
+    X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_MEDIUM, OLW_DOF_FOG_DENSITY_VD_MEDIUM) \
+    X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_HIGH, OLW_DOF_FOG_DENSITY_VD_HIGH) \
+    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_D, OLW_DOF_FOG_COLOUR_V_WORLD, OLW_DOF_FOG_COLOUR_VD_WORLD) \
+    X("dof", "Fog Scatter", OLW_DOF_FOG_SCATTER_D, OLW_DOF_FOG_SCATTER_V_OFF, OLW_DOF_FOG_SCATTER_VD_OFF) \
+    X("dof", "Fog Scatter", OLW_DOF_FOG_SCATTER_D, OLW_DOF_FOG_SCATTER_V_LOW, OLW_DOF_FOG_SCATTER_VD_LOW) \
+    X("dof", "Fog Scatter", OLW_DOF_FOG_SCATTER_D, OLW_DOF_FOG_SCATTER_V_HIGH, OLW_DOF_FOG_SCATTER_VD_HIGH) \
     X("grain", "Film Grain", OLW_GRAIN_FILM_GRAIN_D, OLW_GRAIN_FILM_GRAIN_V_OFF, OLW_GRAIN_FILM_GRAIN_VD_OFF) \
     X("grain", "Film Grain", OLW_GRAIN_FILM_GRAIN_D, OLW_GRAIN_FILM_GRAIN_V_ON, OLW_GRAIN_FILM_GRAIN_VD_ON) \
     X("grain", "Strength", OLW_GRAIN_STRENGTH_D, OLW_GRAIN_STRENGTH_V_LOW, OLW_GRAIN_STRENGTH_VD_LOW) \
@@ -4296,6 +3477,10 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("combat", "Ammo Saver", OLW_COMBAT_AMMO_SAVER_D, OLW_COMBAT_AMMO_SAVER_V_ENDLESS, OLW_COMBAT_AMMO_SAVER_VD_ENDLESS) \
     X("combat", "Unbreakable", OLW_COMBAT_UNBREAKABLE_D, OLW_COMBAT_UNBREAKABLE_V_OFF, OLW_COMBAT_UNBREAKABLE_VD_OFF) \
     X("combat", "Unbreakable", OLW_COMBAT_UNBREAKABLE_D, OLW_COMBAT_UNBREAKABLE_V_ON, OLW_COMBAT_UNBREAKABLE_VD_ON) \
+    X("combat", "Medallion", OLW_COMBAT_MEDALLION_D, OLW_COMBAT_MEDALLION_V_NORMAL, OLW_COMBAT_MEDALLION_VD_NORMAL) \
+    X("combat", "Medallion", OLW_COMBAT_MEDALLION_D, OLW_COMBAT_MEDALLION_V_X2, OLW_COMBAT_MEDALLION_VD_X2) \
+    X("combat", "Medallion", OLW_COMBAT_MEDALLION_D, OLW_COMBAT_MEDALLION_V_X3, OLW_COMBAT_MEDALLION_VD_X3) \
+    X("combat", "Medallion", OLW_COMBAT_MEDALLION_D, OLW_COMBAT_MEDALLION_V_X4, OLW_COMBAT_MEDALLION_VD_X4) \
     X("combat", "Lock-On Walk", OLW_COMBAT_LOCK_ON_WALK_D, OLW_COMBAT_LOCK_ON_WALK_V_OFF, OLW_COMBAT_LOCK_ON_WALK_VD_OFF) \
     X("combat", "Lock-On Walk", OLW_COMBAT_LOCK_ON_WALK_D, OLW_COMBAT_LOCK_ON_WALK_V_ON, OLW_COMBAT_LOCK_ON_WALK_VD_ON) \
     X("items", "Item Shine", OLW_ITEMS_ITEM_SHINE_D, OLW_ITEMS_ITEM_SHINE_V_OFF, OLW_ITEMS_ITEM_SHINE_VD_OFF) \
@@ -4306,14 +3491,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("items", "Item Stacks", OLW_ITEMS_ITEM_STACKS_D, OLW_ITEMS_ITEM_STACKS_V_ON, OLW_ITEMS_ITEM_STACKS_VD_ON) \
     X("items", "Discard Broken", OLW_ITEMS_DISCARD_BROKEN_D, OLW_ITEMS_DISCARD_BROKEN_V_OFF, OLW_ITEMS_DISCARD_BROKEN_VD_OFF) \
     X("items", "Discard Broken", OLW_ITEMS_DISCARD_BROKEN_D, OLW_ITEMS_DISCARD_BROKEN_V_ON, OLW_ITEMS_DISCARD_BROKEN_VD_ON) \
-    X("items", "Supply Drops", OLW_ITEMS_SUPPLY_DROPS_D, OLW_ITEMS_SUPPLY_DROPS_V_OFF, OLW_ITEMS_SUPPLY_DROPS_VD_OFF) \
-    X("items", "Supply Drops", OLW_ITEMS_SUPPLY_DROPS_D, OLW_ITEMS_SUPPLY_DROPS_V_RARE, OLW_ITEMS_SUPPLY_DROPS_VD_RARE) \
-    X("items", "Supply Drops", OLW_ITEMS_SUPPLY_DROPS_D, OLW_ITEMS_SUPPLY_DROPS_V_NORMAL, OLW_ITEMS_SUPPLY_DROPS_VD_NORMAL) \
-    X("items", "Supply Drops", OLW_ITEMS_SUPPLY_DROPS_D, OLW_ITEMS_SUPPLY_DROPS_V_ABUNDANT, OLW_ITEMS_SUPPLY_DROPS_VD_ABUNDANT) \
-    X("items", "Medallion", OLW_ITEMS_MEDALLION_D, OLW_ITEMS_MEDALLION_V_NORMAL, OLW_ITEMS_MEDALLION_VD_NORMAL) \
-    X("items", "Medallion", OLW_ITEMS_MEDALLION_D, OLW_ITEMS_MEDALLION_V_X2, OLW_ITEMS_MEDALLION_VD_X2) \
-    X("items", "Medallion", OLW_ITEMS_MEDALLION_D, OLW_ITEMS_MEDALLION_V_X3, OLW_ITEMS_MEDALLION_VD_X3) \
-    X("items", "Medallion", OLW_ITEMS_MEDALLION_D, OLW_ITEMS_MEDALLION_V_X4, OLW_ITEMS_MEDALLION_VD_X4) \
     X("enemies", "Extra Enemies", OLW_ENEMIES_EXTRA_ENEMIES_D, OLW_ENEMIES_EXTRA_ENEMIES_V_OFF, OLW_ENEMIES_EXTRA_ENEMIES_VD_OFF) \
     X("enemies", "Extra Enemies", OLW_ENEMIES_EXTRA_ENEMIES_D, OLW_ENEMIES_EXTRA_ENEMIES_V_X2, OLW_ENEMIES_EXTRA_ENEMIES_VD_X2) \
     X("enemies", "Extra Enemies", OLW_ENEMIES_EXTRA_ENEMIES_D, OLW_ENEMIES_EXTRA_ENEMIES_V_X3, OLW_ENEMIES_EXTRA_ENEMIES_VD_X3) \
@@ -4346,18 +3523,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("powers", "Echo Count", OLW_POWERS_ECHO_COUNT_D, OLW_POWERS_ECHO_COUNT_V_3, OLW_POWERS_ECHO_COUNT_VD_3) \
     X("powers", "Ghost Teleport", OLW_POWERS_GHOST_TELEPORT_D, OLW_POWERS_GHOST_TELEPORT_V_OFF, OLW_POWERS_GHOST_TELEPORT_VD_OFF) \
     X("powers", "Ghost Teleport", OLW_POWERS_GHOST_TELEPORT_D, OLW_POWERS_GHOST_TELEPORT_V_ON, OLW_POWERS_GHOST_TELEPORT_VD_ON) \
-    X("spiritkey", "Spirit Key", OLW_SPIRITKEY_SPIRIT_KEY_D, OLW_SPIRITKEY_SPIRIT_KEY_V_OFF, OLW_SPIRITKEY_SPIRIT_KEY_VD_OFF) \
-    X("spiritkey", "Spirit Key", OLW_SPIRITKEY_SPIRIT_KEY_D, OLW_SPIRITKEY_SPIRIT_KEY_V_ON, OLW_SPIRITKEY_SPIRIT_KEY_VD_ON) \
-    X("spiritkey", "Duration", OLW_SPIRITKEY_DURATION_D, OLW_SPIRITKEY_DURATION_V_OFF, OLW_SPIRITKEY_DURATION_VD_OFF) \
-    X("spiritkey", "Duration", OLW_SPIRITKEY_DURATION_D, OLW_SPIRITKEY_DURATION_V_10_S, OLW_SPIRITKEY_DURATION_VD_10_S) \
-    X("spiritkey", "Duration", OLW_SPIRITKEY_DURATION_D, OLW_SPIRITKEY_DURATION_V_20_S, OLW_SPIRITKEY_DURATION_VD_20_S) \
-    X("spiritkey", "Duration", OLW_SPIRITKEY_DURATION_D, OLW_SPIRITKEY_DURATION_V_30_S, OLW_SPIRITKEY_DURATION_VD_30_S) \
-    X("spiritkey", "Duration", OLW_SPIRITKEY_DURATION_D, OLW_SPIRITKEY_DURATION_V_60_S, OLW_SPIRITKEY_DURATION_VD_60_S) \
-    X("spiritkey", "Cooldown", OLW_SPIRITKEY_COOLDOWN_D, OLW_SPIRITKEY_COOLDOWN_V_OFF, OLW_SPIRITKEY_COOLDOWN_VD_OFF) \
-    X("spiritkey", "Cooldown", OLW_SPIRITKEY_COOLDOWN_D, OLW_SPIRITKEY_COOLDOWN_V_5_S, OLW_SPIRITKEY_COOLDOWN_VD_5_S) \
-    X("spiritkey", "Cooldown", OLW_SPIRITKEY_COOLDOWN_D, OLW_SPIRITKEY_COOLDOWN_V_10_S, OLW_SPIRITKEY_COOLDOWN_VD_10_S) \
-    X("spiritkey", "Cooldown", OLW_SPIRITKEY_COOLDOWN_D, OLW_SPIRITKEY_COOLDOWN_V_30_S, OLW_SPIRITKEY_COOLDOWN_VD_30_S) \
-    X("spiritkey", "Cooldown", OLW_SPIRITKEY_COOLDOWN_D, OLW_SPIRITKEY_COOLDOWN_V_60_S, OLW_SPIRITKEY_COOLDOWN_VD_60_S) \
     X("rando", "Items", OLW_RANDO_ITEMS_D, OLW_RANDO_ITEMS_V_OFF, OLW_RANDO_ITEMS_VD_OFF) \
     X("rando", "Items", OLW_RANDO_ITEMS_D, OLW_RANDO_ITEMS_V_SAME_WORLD, OLW_RANDO_ITEMS_VD_SAME_WORLD) \
     X("rando", "Items", OLW_RANDO_ITEMS_D, OLW_RANDO_ITEMS_V_ALL_WORLDS, OLW_RANDO_ITEMS_VD_ALL_WORLDS) \
@@ -4373,30 +3538,41 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("rando", "Reroll", OLW_RANDO_REROLL_D, OLW_RANDO_REROLL_V_OFF, OLW_RANDO_REROLL_VD_OFF) \
     X("rando", "Reroll", OLW_RANDO_REROLL_D, OLW_RANDO_REROLL_V_BY_WORLD, OLW_RANDO_REROLL_VD_BY_WORLD) \
     X("rando", "Reroll", OLW_RANDO_REROLL_D, OLW_RANDO_REROLL_V_BY_ROOM, OLW_RANDO_REROLL_VD_BY_ROOM) \
-    X("it", "One Weapon Mode", OLW_IT_ONE_WEAPON_MODE_D, OLW_IT_ONE_WEAPON_MODE_V_OFF, OLW_IT_ONE_WEAPON_MODE_VD_OFF) \
-    X("it", "One Weapon Mode", OLW_IT_ONE_WEAPON_MODE_D, OLW_IT_ONE_WEAPON_MODE_V_ON, OLW_IT_ONE_WEAPON_MODE_VD_ON) \
-    X("it", "Weapon Limits", OLW_IT_WEAPON_LIMITS_D, OLW_IT_WEAPON_LIMITS_V_SAFE, OLW_IT_WEAPON_LIMITS_VD_SAFE) \
-    X("it", "Weapon Limits", OLW_IT_WEAPON_LIMITS_D, OLW_IT_WEAPON_LIMITS_V_OFF, OLW_IT_WEAPON_LIMITS_VD_OFF) \
-    X("et_ghosts", "Ghosts Appear", OLW_ET_GHOSTS_GHOSTS_APPEAR_D, OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY, OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_STORY) \
-    X("et_ghosts", "Ghosts Appear", OLW_ET_GHOSTS_GHOSTS_APPEAR_D, OLW_ET_GHOSTS_GHOSTS_APPEAR_V_ANY_TIME, OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME) \
-    X("sw", "One Weapon Mode", OLW_SW_ONE_WEAPON_MODE_D, OLW_SW_ONE_WEAPON_MODE_V_OFF, OLW_SW_ONE_WEAPON_MODE_VD_OFF) \
-    X("sw", "One Weapon Mode", OLW_SW_ONE_WEAPON_MODE_D, OLW_SW_ONE_WEAPON_MODE_V_ON, OLW_SW_ONE_WEAPON_MODE_VD_ON) \
-    X("sw", "Weapon Limits", OLW_SW_WEAPON_LIMITS_D, OLW_SW_WEAPON_LIMITS_V_SAFE, OLW_SW_WEAPON_LIMITS_VD_SAFE) \
-    X("sw", "Weapon Limits", OLW_SW_WEAPON_LIMITS_D, OLW_SW_WEAPON_LIMITS_V_OFF, OLW_SW_WEAPON_LIMITS_VD_OFF) \
+    X("rando", "One Weapon Mode", OLW_RANDO_ONE_WEAPON_MODE_D, OLW_RANDO_ONE_WEAPON_MODE_V_OFF, OLW_RANDO_ONE_WEAPON_MODE_VD_OFF) \
+    X("rando", "One Weapon Mode", OLW_RANDO_ONE_WEAPON_MODE_D, OLW_RANDO_ONE_WEAPON_MODE_V_ON, OLW_RANDO_ONE_WEAPON_MODE_VD_ON) \
+    X("rando", "Weapon Limits", OLW_RANDO_WEAPON_LIMITS_D, OLW_RANDO_WEAPON_LIMITS_V_SAFE, OLW_RANDO_WEAPON_LIMITS_VD_SAFE) \
+    X("rando", "Weapon Limits", OLW_RANDO_WEAPON_LIMITS_D, OLW_RANDO_WEAPON_LIMITS_V_OFF, OLW_RANDO_WEAPON_LIMITS_VD_OFF) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_CLASSIC, OLW_CHANCES_PRESET_VD_CLASSIC) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_SCARCE, OLW_CHANCES_PRESET_VD_SCARCE) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_BRUTAL, OLW_CHANCES_PRESET_VD_BRUTAL) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_GENEROUS, OLW_CHANCES_PRESET_VD_GENEROUS) \
+    X("drops", "Drop Rate", OLW_DROPS_DROP_RATE_D, OLW_DROPS_DROP_RATE_V_OFF, OLW_DROPS_DROP_RATE_VD_OFF) \
+    X("drops", "Drop Rate", OLW_DROPS_DROP_RATE_D, OLW_DROPS_DROP_RATE_V_X0_5, OLW_DROPS_DROP_RATE_VD_X0_5) \
+    X("drops", "Drop Rate", OLW_DROPS_DROP_RATE_D, OLW_DROPS_DROP_RATE_V_X1, OLW_DROPS_DROP_RATE_VD_X1) \
+    X("drops", "Drop Rate", OLW_DROPS_DROP_RATE_D, OLW_DROPS_DROP_RATE_V_X2, OLW_DROPS_DROP_RATE_VD_X2) \
     X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_BARS, OLW_DROPS_GRAPH_VD_BARS) \
     X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_PIE, OLW_DROPS_GRAPH_VD_PIE) \
     X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_STRIP, OLW_DROPS_GRAPH_VD_STRIP) \
     X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_TILES, OLW_DROPS_GRAPH_VD_TILES) \
     X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_ODDS, OLW_DROPS_GRAPH_VD_ODDS) \
+    X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_COMMON, OLW_RARITY_RARITY_VD_COMMON) \
+    X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_UNCOMMON, OLW_RARITY_RARITY_VD_UNCOMMON) \
+    X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_RARE, OLW_RARITY_RARITY_VD_RARE) \
+    X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_LEGENDARY, OLW_RARITY_RARITY_VD_LEGENDARY) \
+    X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_MYTHIC, OLW_RARITY_RARITY_VD_MYTHIC) \
+    X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_BY_SHARE, OLW_RARITY_RARITY_VD_BY_SHARE) \
+    X("rarity", "Graph", OLW_RARITY_GRAPH_D, OLW_RARITY_GRAPH_V_BARS, OLW_RARITY_GRAPH_VD_BARS) \
+    X("rarity", "Graph", OLW_RARITY_GRAPH_D, OLW_RARITY_GRAPH_V_PIE, OLW_RARITY_GRAPH_VD_PIE) \
+    X("rarity", "Graph", OLW_RARITY_GRAPH_D, OLW_RARITY_GRAPH_V_STRIP, OLW_RARITY_GRAPH_VD_STRIP) \
+    X("rarity", "Graph", OLW_RARITY_GRAPH_D, OLW_RARITY_GRAPH_V_TILES, OLW_RARITY_GRAPH_VD_TILES) \
+    X("rarity", "Graph", OLW_RARITY_GRAPH_D, OLW_RARITY_GRAPH_V_ODDS, OLW_RARITY_GRAPH_VD_ODDS) \
     X("itemspawns", "Graph", OLW_ITEMSPAWNS_GRAPH_D, OLW_ITEMSPAWNS_GRAPH_V_BARS, OLW_ITEMSPAWNS_GRAPH_VD_BARS) \
     X("itemspawns", "Graph", OLW_ITEMSPAWNS_GRAPH_D, OLW_ITEMSPAWNS_GRAPH_V_PIE, OLW_ITEMSPAWNS_GRAPH_VD_PIE) \
     X("itemspawns", "Graph", OLW_ITEMSPAWNS_GRAPH_D, OLW_ITEMSPAWNS_GRAPH_V_STRIP, OLW_ITEMSPAWNS_GRAPH_VD_STRIP) \
     X("itemspawns", "Graph", OLW_ITEMSPAWNS_GRAPH_D, OLW_ITEMSPAWNS_GRAPH_V_TILES, OLW_ITEMSPAWNS_GRAPH_VD_TILES) \
     X("itemspawns", "Graph", OLW_ITEMSPAWNS_GRAPH_D, OLW_ITEMSPAWNS_GRAPH_V_ODDS, OLW_ITEMSPAWNS_GRAPH_VD_ODDS) \
+    X("enemyspawns", "Ghosts Appear", OLW_ENEMYSPAWNS_GHOSTS_APPEAR_D, OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_STORY, OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_STORY) \
+    X("enemyspawns", "Ghosts Appear", OLW_ENEMYSPAWNS_GHOSTS_APPEAR_D, OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_ANY_TIME, OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME) \
     X("enemyspawns", "Graph", OLW_ENEMYSPAWNS_GRAPH_D, OLW_ENEMYSPAWNS_GRAPH_V_BARS, OLW_ENEMYSPAWNS_GRAPH_VD_BARS) \
     X("enemyspawns", "Graph", OLW_ENEMYSPAWNS_GRAPH_D, OLW_ENEMYSPAWNS_GRAPH_V_PIE, OLW_ENEMYSPAWNS_GRAPH_VD_PIE) \
     X("enemyspawns", "Graph", OLW_ENEMYSPAWNS_GRAPH_D, OLW_ENEMYSPAWNS_GRAPH_V_STRIP, OLW_ENEMYSPAWNS_GRAPH_VD_STRIP) \
@@ -4473,6 +3649,14 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_V_100, OLW_SOUND_STEREO_WIDTH_VD_100) \
     X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_V_90, 0) \
     X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_V_0, 0) \
+    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_WORLD, OLW_DOF_FOG_COLOUR_VD_WORLD) \
+    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_GREY, 0) \
+    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_WHITE, 0) \
+    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_BLACK, 0) \
+    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_BROWN, 0) \
+    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_GREEN, 0) \
+    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_BLUE, 0) \
+    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_RED, 0) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_STOCK, OLW_GRAIN_GRAIN_COLOUR_VD_STOCK) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_MONO, OLW_GRAIN_GRAIN_COLOUR_VD_MONO) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_FULL_COLOUR, OLW_GRAIN_GRAIN_COLOUR_VD_FULL_COLOUR) \
@@ -4491,138 +3675,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN, 0) \
     X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE, 0) \
     X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK, 0) \
-
-// v3.65 RZ365A: the weight rows (arg = weights_sim.h WT_ARG_*: Item Types 0..33, Enemy Types 34..54, Supply Weights
-// 55..88; page id, row name = its label, its line, the ini section and key), per page and all of them
-#define OL_PLAN_W_IT_SUPPLIES(X) \
-    X(0, "it_supplies", "Nutrition Drink", "How often it is drawn. 0 % never.", "RandomizerItems", "Drink") \
-    X(1, "it_supplies", "Ampoule", "How often it is drawn. 0 % never.", "RandomizerItems", "Ampoule") \
-    X(2, "it_supplies", "Medical Kit", "How often it is drawn. 0 % never.", "RandomizerItems", "Kit") \
-    X(3, "it_supplies", "Pistol Bullets", "How often it is drawn. 0 % never.", "RandomizerItems", "PistolAmmo") \
-    X(4, "it_supplies", "Revolver Bullets", "How often it is drawn. 0 % never.", "RandomizerItems", "RevolverAmmo") \
-    X(5, "it_supplies", "Silver Bullets", "How often it is drawn. 0 % never.", "RandomizerItems", "SilverAmmo") \
-    X(6, "it_supplies", "Holy Candle", "How often it is drawn. 0 % never.", "RandomizerItems", "Candle") \
-    X(7, "it_supplies", "Saint Medallion", "How often it is drawn. 0 % never.", "RandomizerItems", "Medallion") \
-    X(8, "it_supplies", "Sword of Obedience", "How often it is drawn. 0 % never.", "RandomizerItems", "Sword") \
-
-#define OL_PLAN_W_IT_MELEE(X) \
-    X(9, "it_melee", "Steel Pipe", "How often it is drawn. 0 % never.", "RandomizerItems", "SteelPipe") \
-    X(10, "it_melee", "Cutter Knife", "How often it is drawn. 0 % never.", "RandomizerItems", "Knife") \
-    X(11, "it_melee", "Aluminium Bat", "How often it is drawn. 0 % never.", "RandomizerItems", "Bat") \
-    X(12, "it_melee", "Wine Bottle", "How often it is drawn. 0 % never.", "RandomizerItems", "WineBottle") \
-    X(13, "it_melee", "Spade", "How often it is drawn. 0 % never.", "RandomizerItems", "Spade") \
-    X(14, "it_melee", "Rusty Axe", "How often it is drawn. 0 % never.", "RandomizerItems", "Axe") \
-    X(15, "it_melee", "Pickaxe of Despair", "How often it is drawn. 0 % never.", "RandomizerItems", "Pickaxe") \
-    X(16, "it_melee", "Chainsaw", "How often it is drawn. 0 % never.", "RandomizerItems", "Chainsaw") \
-
-#define OL_PLAN_W_IT_LONGCLUBS(X) \
-    X(17, "it_longclubs", "Driver", "How often it is drawn. 0 % never.", "RandomizerItems", "Driver") \
-    X(18, "it_longclubs", "3-Wood", "How often it is drawn. 0 % never.", "RandomizerItems", "Wood3") \
-    X(19, "it_longclubs", "3-Iron", "How often it is drawn. 0 % never.", "RandomizerItems", "Iron3") \
-    X(20, "it_longclubs", "4-Iron", "How often it is drawn. 0 % never.", "RandomizerItems", "Iron4") \
-    X(21, "it_longclubs", "5-Iron", "How often it is drawn. 0 % never.", "RandomizerItems", "Iron5") \
-
-#define OL_PLAN_W_IT_SHORTCLUBS(X) \
-    X(22, "it_shortclubs", "6-Iron", "How often it is drawn. 0 % never.", "RandomizerItems", "Iron6") \
-    X(23, "it_shortclubs", "7-Iron", "How often it is drawn. 0 % never.", "RandomizerItems", "Iron7") \
-    X(24, "it_shortclubs", "8-Iron", "How often it is drawn. 0 % never.", "RandomizerItems", "Iron8") \
-    X(25, "it_shortclubs", "9-Iron", "How often it is drawn. 0 % never.", "RandomizerItems", "Iron9") \
-    X(26, "it_shortclubs", "Pitching Wedge", "How often it is drawn. 0 % never.", "RandomizerItems", "PitchingWedge") \
-    X(27, "it_shortclubs", "Sand Wedge", "How often it is drawn. 0 % never.", "RandomizerItems", "SandWedge") \
-    X(28, "it_shortclubs", "Putter", "How often it is drawn. 0 % never.", "RandomizerItems", "Putter") \
-
-#define OL_PLAN_W_IT_OTHERS(X) \
-    X(29, "it_others", "Pistol", "How often it is drawn. 0 % never.", "RandomizerItems", "Pistol") \
-    X(30, "it_others", "Richard's Revolver", "How often it is drawn. 0 % never.", "RandomizerItems", "Revolver") \
-    X(31, "it_others", "Stun Gun", "How often it is drawn. 0 % never.", "RandomizerItems", "StunGun") \
-    X(32, "it_others", "Bug Spray", "How often it is drawn. 0 % never.", "RandomizerItems", "BugSpray") \
-    X(33, "it_others", "Torch", "How often it is drawn. 0 % never.", "RandomizerItems", "Torch") \
-
-#define OL_PLAN_W_ET_MONSTERS(X) \
-    X(34, "et_monsters", "Hummer", "How often it appears. 0 % never.", "RandomizerEnemies", "Hummer") \
-    X(35, "et_monsters", "Sniffer Dog", "How often it appears. 0 % never.", "RandomizerEnemies", "SnifferDog") \
-    X(36, "et_monsters", "Tough Sniffer Dog", "The stronger Sniffer Dog. How often it appears.", "RandomizerEnemies", "SnifferDog2") \
-    X(37, "et_monsters", "Twin Victim", "How often it appears. 0 % never.", "RandomizerEnemies", "TwinVictim") \
-    X(38, "et_monsters", "Tough Twin Victim", "The stronger Twin Victim. How often it appears.", "RandomizerEnemies", "TwinVictim2") \
-    X(39, "et_monsters", "Gum Head", "How often it appears. 0 % never.", "RandomizerEnemies", "GumHead") \
-    X(40, "et_monsters", "Thief Gum Head", "Steals from your pockets. How often it appears.", "RandomizerEnemies", "GumHead2") \
-    X(41, "et_monsters", "Tremer", "How often it appears. 0 % never.", "RandomizerEnemies", "Tremer") \
-    X(42, "et_monsters", "Wheelchair", "How often it appears. 0 % never.", "RandomizerEnemies", "Wheelchair") \
-    X(43, "et_monsters", "Whitestool", "How often it appears. 0 % never.", "RandomizerEnemies", "Whitestool") \
-
-#define OL_PLAN_W_ET_VICTIMS(X) \
-    X(44, "et_victims", "Jimmy", "Jimmy Stone, Victim 01. How often he appears.", "RandomizerEnemies", "Victim01") \
-    X(45, "et_victims", "Steve", "Steve Garland, Victim 04. How often he appears.", "RandomizerEnemies", "Victim04") \
-    X(46, "et_victims", "Eric", "Eric Walsh, Victim 10. How often he appears.", "RandomizerEnemies", "Victim10") \
-    X(47, "et_victims", "Peter", "Peter Walls, Victim 12. How often he appears.", "RandomizerEnemies", "Victim12") \
-    X(48, "et_victims", "Sharon", "Sharon Blake, Victim 13. How often she appears.", "RandomizerEnemies", "Victim13") \
-    X(49, "et_victims", "Toby", "Toby Archbolt, Victim 14. How often he appears.", "RandomizerEnemies", "Victim14") \
-
-#define OL_PLAN_W_ET_GHOSTS(X) \
-    X(50, "et_ghosts", "Cynthia", "How often it appears. 0 % never.", "RandomizerEnemies", "Cynthia") \
-    X(51, "et_ghosts", "Jasper", "How often it appears. 0 % never.", "RandomizerEnemies", "Jasper") \
-    X(52, "et_ghosts", "Andrew", "How often it appears. 0 % never.", "RandomizerEnemies", "Andrew") \
-    X(53, "et_ghosts", "Richard", "How often it appears. 0 % never.", "RandomizerEnemies", "Richard") \
-    X(54, "et_ghosts", "Walter", "How often it appears. 0 % never.", "RandomizerEnemies", "Walter") \
-
-#define OL_PLAN_W_SW_SUPPLIES(X) \
-    X(55, "sw_supplies", "Nutrition Drink", "How often it drops. 0 % never.", "SupplyWeights", "Drink") \
-    X(56, "sw_supplies", "Ampoule", "How often it drops. 0 % never.", "SupplyWeights", "Ampoule") \
-    X(57, "sw_supplies", "Medical Kit", "How often it drops. 0 % never.", "SupplyWeights", "Kit") \
-    X(58, "sw_supplies", "Pistol Bullets", "How often it drops. 0 % never.", "SupplyWeights", "PistolAmmo") \
-    X(59, "sw_supplies", "Revolver Bullets", "How often it drops. 0 % never.", "SupplyWeights", "RevolverAmmo") \
-    X(60, "sw_supplies", "Silver Bullets", "How often it drops. 0 % never.", "SupplyWeights", "SilverAmmo") \
-    X(61, "sw_supplies", "Holy Candle", "How often it drops. 0 % never.", "SupplyWeights", "Candle") \
-    X(62, "sw_supplies", "Saint Medallion", "How often it drops. 0 % never.", "SupplyWeights", "Medallion") \
-    X(63, "sw_supplies", "Sword of Obedience", "How often it drops. 0 % never.", "SupplyWeights", "Sword") \
-
-#define OL_PLAN_W_SW_MELEE(X) \
-    X(64, "sw_melee", "Steel Pipe", "How often it drops. 0 % never.", "SupplyWeights", "SteelPipe") \
-    X(65, "sw_melee", "Cutter Knife", "How often it drops. 0 % never.", "SupplyWeights", "Knife") \
-    X(66, "sw_melee", "Aluminium Bat", "How often it drops. 0 % never.", "SupplyWeights", "Bat") \
-    X(67, "sw_melee", "Wine Bottle", "How often it drops. 0 % never.", "SupplyWeights", "WineBottle") \
-    X(68, "sw_melee", "Spade", "How often it drops. 0 % never.", "SupplyWeights", "Spade") \
-    X(69, "sw_melee", "Rusty Axe", "How often it drops. 0 % never.", "SupplyWeights", "Axe") \
-    X(70, "sw_melee", "Pickaxe of Despair", "How often it drops. 0 % never.", "SupplyWeights", "Pickaxe") \
-    X(71, "sw_melee", "Chainsaw", "How often it drops. 0 % never.", "SupplyWeights", "Chainsaw") \
-
-#define OL_PLAN_W_SW_LONGCLUBS(X) \
-    X(72, "sw_longclubs", "Driver", "How often it drops. 0 % never.", "SupplyWeights", "Driver") \
-    X(73, "sw_longclubs", "3-Wood", "How often it drops. 0 % never.", "SupplyWeights", "Wood3") \
-    X(74, "sw_longclubs", "3-Iron", "How often it drops. 0 % never.", "SupplyWeights", "Iron3") \
-    X(75, "sw_longclubs", "4-Iron", "How often it drops. 0 % never.", "SupplyWeights", "Iron4") \
-    X(76, "sw_longclubs", "5-Iron", "How often it drops. 0 % never.", "SupplyWeights", "Iron5") \
-
-#define OL_PLAN_W_SW_SHORTCLUBS(X) \
-    X(77, "sw_shortclubs", "6-Iron", "How often it drops. 0 % never.", "SupplyWeights", "Iron6") \
-    X(78, "sw_shortclubs", "7-Iron", "How often it drops. 0 % never.", "SupplyWeights", "Iron7") \
-    X(79, "sw_shortclubs", "8-Iron", "How often it drops. 0 % never.", "SupplyWeights", "Iron8") \
-    X(80, "sw_shortclubs", "9-Iron", "How often it drops. 0 % never.", "SupplyWeights", "Iron9") \
-    X(81, "sw_shortclubs", "Pitching Wedge", "How often it drops. 0 % never.", "SupplyWeights", "PitchingWedge") \
-    X(82, "sw_shortclubs", "Sand Wedge", "How often it drops. 0 % never.", "SupplyWeights", "SandWedge") \
-    X(83, "sw_shortclubs", "Putter", "How often it drops. 0 % never.", "SupplyWeights", "Putter") \
-
-#define OL_PLAN_W_SW_OTHERS(X) \
-    X(84, "sw_others", "Pistol", "How often it drops. 0 % never.", "SupplyWeights", "Pistol") \
-    X(85, "sw_others", "Richard's Revolver", "How often it drops. 0 % never.", "SupplyWeights", "Revolver") \
-    X(86, "sw_others", "Stun Gun", "How often it drops. 0 % never.", "SupplyWeights", "StunGun") \
-    X(87, "sw_others", "Bug Spray", "How often it drops. 0 % never.", "SupplyWeights", "BugSpray") \
-    X(88, "sw_others", "Torch", "How often it drops. 0 % never.", "SupplyWeights", "Torch") \
-
-#define OL_PLAN_WROWS(X) \
-    OL_PLAN_W_IT_SUPPLIES(X) \
-    OL_PLAN_W_IT_MELEE(X) \
-    OL_PLAN_W_IT_LONGCLUBS(X) \
-    OL_PLAN_W_IT_SHORTCLUBS(X) \
-    OL_PLAN_W_IT_OTHERS(X) \
-    OL_PLAN_W_ET_MONSTERS(X) \
-    OL_PLAN_W_ET_VICTIMS(X) \
-    OL_PLAN_W_ET_GHOSTS(X) \
-    OL_PLAN_W_SW_SUPPLIES(X) \
-    OL_PLAN_W_SW_MELEE(X) \
-    OL_PLAN_W_SW_LONGCLUBS(X) \
-    OL_PLAN_W_SW_SHORTCLUBS(X) \
-    OL_PLAN_W_SW_OTHERS(X) \
 
 static const OlMapEntry kOlMap[] = {
     { OLM_DISPLAY_MONITOR, "Display 5", "Fifth" },
@@ -4661,9 +3713,20 @@ static const OlMapEntry kOlMap[] = {
     { OLM_PAUSE_QUICK_LOAD, "1", "Shown" },
     { OLM_PAUSE_EILEEN, "0", "Hidden" },
     { OLM_PAUSE_EILEEN, "1", "Shown" },
+    { OLM_EFFECTS_FILTER, "Otherworld Rust", "Rust" },
     { OLM_EFFECTS_FILTER, "Night Vision Mono", "Night Mono" },
     { OLM_EFFECTS_FILTER, "Thermal", "Thermal Vision" },
-    { OLM_EFFECTS_PREVIEW, "Stock", "On" },
+    { OLM_EFFECTS_TOGGLE_VISION, "Night Vision Mono", "Night Mono" },
+    { OLM_EFFECTS_TOGGLE_VISION, "Thermal", "Thermal Vision" },
+    { OLM_SETUP_VISION_DURATION, "10", "10 s" },
+    { OLM_SETUP_VISION_DURATION, "20", "20 s" },
+    { OLM_SETUP_VISION_DURATION, "30", "30 s" },
+    { OLM_SETUP_VISION_DURATION, "60", "60 s" },
+    { OLM_SETUP_VISION_COOLDOWN, "5", "5 s" },
+    { OLM_SETUP_VISION_COOLDOWN, "10", "10 s" },
+    { OLM_SETUP_VISION_COOLDOWN, "30", "30 s" },
+    { OLM_SETUP_VISION_COOLDOWN, "60", "60 s" },
+    { OLM_SETUP_PREVIEW, "Stock", "On" },
     { OLM_GRAIN_FILM_GRAIN, "0", "Off" },
     { OLM_GRAIN_FILM_GRAIN, "1", "On" },
     { OLM_GRAIN_STRENGTH, "Very High", "Ultra" },
@@ -4685,16 +3748,12 @@ static const OlMapEntry kOlMap[] = {
     { OLM_ENEMIES_REVEAL_METHOD, "Fade + Portal", "Portal" },
     { OLM_POWERS_ECHO_DOUBLES, "Shadow Copy", "Copy" },
     { OLM_POWERS_ECHO_DOUBLES, "Shadow Cast", "Cast" },
-    { OLM_SPIRITKEY_DURATION, "10", "10 s" },
-    { OLM_SPIRITKEY_DURATION, "20", "20 s" },
-    { OLM_SPIRITKEY_DURATION, "30", "30 s" },
-    { OLM_SPIRITKEY_DURATION, "60", "60 s" },
-    { OLM_SPIRITKEY_COOLDOWN, "5", "5 s" },
-    { OLM_SPIRITKEY_COOLDOWN, "10", "10 s" },
-    { OLM_SPIRITKEY_COOLDOWN, "30", "30 s" },
-    { OLM_SPIRITKEY_COOLDOWN, "60", "60 s" },
-    { OLM_ET_GHOSTS_GHOSTS_APPEAR, "0", "Story" },
-    { OLM_ET_GHOSTS_GHOSTS_APPEAR, "1", "Any Time" },
+    { OLM_DROPS_DROP_RATE, "Rare", "x0.5" },
+    { OLM_DROPS_DROP_RATE, "Normal", "x1" },
+    { OLM_DROPS_DROP_RATE, "Abundant", "x2" },
+    { OLM_RARITY_RARITY, "Weapon", "By Share" },
+    { OLM_ENEMYSPAWNS_GHOSTS_APPEAR, "0", "Story" },
+    { OLM_ENEMYSPAWNS_GHOSTS_APPEAR, "1", "Any Time" },
 };
 #define OL_MAP_N ((int)(sizeof kOlMap / sizeof kOlMap[0]))
 static int OlSame(const char *a, const char *b)  // case-blind, as the ini reads (GetPrivateProfileString + _stricmp)

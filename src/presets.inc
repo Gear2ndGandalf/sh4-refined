@@ -17,6 +17,7 @@
 static char g_psText[PS_FILE_MAX + 2];
 static PsFile g_psPf;
 static char g_psCurFine[PS_FINE_MAX];  // v3.78 DT378: the player's [DropFine] before a load (PsFineFilter), for the undo record
+static char g_psCurRar[4096];  // v3.80 G3: the player's [DropRarity] before a load (PsRarFilter), for the undo record
 static char g_psUndoBuf[72000];  // v3.78 DT378: + the [PresetUndoFine] cells (was 40000)
 static char g_psOutBuf[PS_FILE_MAX];
 static char g_psCurV[PK_N][256];
@@ -142,6 +143,15 @@ static int PsFineWrite(const char *list)  // 1 = written
     if (!list[0]) return WritePrivateProfileStringA("DropFine", NULL, NULL, g_iniPath) != 0;
     return WritePrivateProfileSectionA("DropFine", list, g_iniPath) != 0;
 }
+// v3.80 G3 (D4): a file with a [DropRarity] section replaces the whole allocation: the player's section is read for the undo record, then cleared
+// before the file's lines are written (an empty section in the file = every item back at its default)
+static void PsRarRead(void)
+{
+    static char sect[4096];
+    const DWORD len = GetPrivateProfileSectionA("DropRarity", sect, sizeof sect, g_iniPath);
+    PsRarFilter(len ? sect : NULL, len, g_psCurRar, sizeof g_psCurRar);
+}
+static int PsRarClear(void) { return WritePrivateProfileStringA("DropRarity", NULL, NULL, g_iniPath) != 0; }
 static void PsApplyLive(void)
 {
     WIN32_FILE_ATTRIBUTE_DATA a;
@@ -191,6 +201,10 @@ static int PsUndoApply(const char *pack, const char *why)  // 1 = every value ba
     }
     PsUndoParse(g_psText, strlen(g_psText), &g_psPf, missing, &nm, stem, sizeof stem);
     DtPresetPrepare();  // v3.78 V378-001: a waiting drop table edit is written before the undo values go back over it
+    if (g_psPf.rarSeen && !PsRarClear()) {  // v3.80 G3: the record holds the player's whole old [DropRarity]
+        ++nFail;
+        Log("presets: could not clear [DropRarity] (error %lu)", (unsigned long)GetLastError());
+    }
     for (i = 0; i < g_psPf.n; ++i) {
         const PkKey *k = &kPkKeys[g_psPf.e[i].pk];
         if (!WritePrivateProfileStringA(k->sect, k->key, g_psPf.e[i].value, g_iniPath)) {
@@ -253,7 +267,8 @@ static int PsApplyCore(const char *set, const char *lab, const char *what, const
     }
     DtPresetPrepare();  // v3.78 V378-001: a waiting drop table edit is written first (the undo record and the reread see it)
     if (g_psPf.dropSeen) PsFineRead();  // v3.78 DT378: the player's [DropFine] goes into the undo record too
-    ul = PsUndoTextF(&g_psPf, cur, stem, g_psPf.dropSeen ? g_psCurFine : NULL, g_psUndoBuf, sizeof g_psUndoBuf);
+    if (g_psPf.rarSeen) PsRarRead();    // v3.80 G3: and the player's [DropRarity]
+    ul = PsUndoTextFR(&g_psPf, cur, stem, g_psPf.dropSeen ? g_psCurFine : NULL, g_psPf.rarSeen ? g_psCurRar : NULL, g_psUndoBuf, sizeof g_psUndoBuf);
     // v3.76 L3: the record is written at its NEW place data\ (made here, never through a link), its temp beside it
     if (ul < 0 || !PsOwnDir(undoP, sizeof undoP) || !PsEnsureDir(undoP) || !PsUndoPlace(undoP, sizeof undoP, 0, 0) ||
         !PsUndoPlace(undoT, sizeof undoT, 1, 0) || !PsEnsureParent(undoP) ||
@@ -262,6 +277,10 @@ static int PsApplyCore(const char *set, const char *lab, const char *what, const
         return -1;
     }
     PsUndoOldDrop();
+    if (g_psPf.rarSeen && !PsRarClear()) {  // v3.80 G3 (D4): the file's [DropRarity] replaces the whole allocation
+        ++nFail;
+        Log("presets: could not clear [DropRarity] (error %lu)", (unsigned long)GetLastError());
+    }
     for (i = 0; i < g_psPf.n; ++i) {
         const PkKey *k = &kPkKeys[g_psPf.e[i].pk];
         if (!WritePrivateProfileStringA(k->sect, k->key, g_psPf.e[i].value, g_iniPath)) {
@@ -275,7 +294,7 @@ static int PsApplyCore(const char *set, const char *lab, const char *what, const
         Log("presets: could not write [DropFine] (error %lu)", (unsigned long)GetLastError());
     }
     if (nFail && stemBad) {  // SH4-374-002 (b3): a partly applied pack is not recorded as applied: the next sync puts back and applies again
-        ul = PsUndoTextF(&g_psPf, cur, stemBad, g_psPf.dropSeen ? g_psCurFine : NULL, g_psUndoBuf, sizeof g_psUndoBuf);
+        ul = PsUndoTextFR(&g_psPf, cur, stemBad, g_psPf.dropSeen ? g_psCurFine : NULL, g_psPf.rarSeen ? g_psCurRar : NULL, g_psUndoBuf, sizeof g_psUndoBuf);
         if (ul < 0 || PsWriteFile(undoP, undoT, g_psUndoBuf, (DWORD)ul, 1) != 1)
             Log("presets: %d setting(s) of %s not written and the undo record could not be marked: they are not retried", nFail, what);
     }

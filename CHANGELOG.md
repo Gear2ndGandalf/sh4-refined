@@ -4,6 +4,36 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.80.0 (new, not yet tested in game; the last tested version is v3.72.2)
+
+A new Gameplay menu around drops and rarities, a Toggle Vision key, four new filters, distance fog and a redone Otherworld Lens.
+
+### Gameplay
+
+- The Options menu is re-ordered. Medallion is now on Combat. Supply Drops is the Drop Rate row of Enemy Drops. Ghosts Appear is on Enemy Spawns. One Weapon Mode and Weapon Limits are on Randomizer, one row each.
+- The Item Types, Enemy Types and Supply Weights pages are gone; Chances now holds every drop and spawn setting: Enemy Drops, Item Rarity, Item Spawns and Enemy Spawns. Your saved settings still load.
+- Drops now know five rarities: Common, Uncommon, Rare, Legendary and Mythic, and weapons keep their own band beside them. Enemy Drops has a Rarity row and one Chance row for the rarity you picked, instead of three number rows. The graph title shows all five numbers of the enemy, and the legend lists six groups.
+- Chance is grey ("No item has this rarity.") while no item with a share above 0 holds the picked rarity. Legendary and Mythic start empty, so give an item that rarity first.
+- New page Chances > Item Rarity: pick an item, set its rarity (a weapon can also be By Share, the old behaviour), its Share, or all 25 weapons' share together. The graph colours every item by its rarity. Reset This Page restores the default rarities and shares.
+- The ini keeps only what you changed: a new `[DropRarity]` section lists the items you moved to another rarity (one line each; an item at its default has no line). `[DropTable]` lines may carry five numbers (common, uncommon, rare, legendary, mythic); a line with three numbers still works and stays as it is. A new key `[Randomizer] GraphRarity` stores the Item Rarity graph style. Every existing drop table, preset and ini plays exactly as in 3.79.
+- Chances shows an overview table under its rows: the eight things a preset can change, what you have now beside what the chosen preset would make of it, changed lines marked. After Enter it says "Enter again loads <Preset>"; after the load it shows Before and Now.
+- The four built-in presets no longer touch the Randomizer's switches (Items, Enemies, Reroll and the rest keep your choice). They set the five drop numbers and give every item back its default rarity. Classic is exactly the new-install settings. A preset or pack that has a `[DropRarity]` section replaces your whole rarity allocation, and Undo puts your old one back. Old presets and packs that still carry the Randomizer switches load and apply them as before.
+- Fine Tune's "Follow Group" is now "Follow Rarity", and its graph title says again how likely any item is for that enemy. "Needs Supply Drops on." now reads "Needs Drop Rate on.". Item Rarity, Item Spawns and Enemy Spawns are grey, with their reason, while Drop Rate, Items or Enemies is Off. Saying No when you close Options puts back the rarities as well as the numbers.
+
+### Effects
+
+- Spirit Key is now Toggle Vision (Effects page): Off, Night Vision, Night Mono, Thermal Vision or Spirit Vision, and the key (G, or both strafe buttons) flashes into that vision and back. An old setting of On keeps working and counts as Spirit Vision. Vision Duration and Vision Cooldown, with Cutscene Filter and Preview, are on the new Effects > Setup page; the two timers are grey ("Needs Toggle Vision on.") while it is Off. Changing the Filter during a vision ends it.
+- Fourteen filters, grouped by kind: None; Vivid, Vignette, Sepia, Red Remains, Infrared Film; CRT, Old Film, Rust, Memo Sketch; then the four special visions. Your saved Filter is kept.
+- New filter Red Remains: the world turns grey and only reds keep their colour (blood, red doors, red lights); Ultra keeps richer reds and a colder grey. New filter Infrared Film: pale bright areas, dark skies and water, teal shadows. New filter Rust: rust stains and dried blood gather in the dark parts and toward the edges of the picture, like an old corroded pane. New filter Memo Sketch: the world as brown ink lines on old beige paper, like the memos in Room 302.
+- New distance fog on Effects > Depth of Field: Fog (Off, Low, Medium, High, Ultra), Fog Density (how near it begins), Fog Colour (World gives each world its own tint, or Grey, White, Black, Brown, Green, Blue, Red) and Fog Scatter (lamps and bright things glow into the fog). It shows in play only, fades over half a second at cut-scenes and the pause, and never covers the player. There is no fog in Room 302's first-person view, in a room whose depth cannot be read, or under Spirit Vision; Night Vision, Night Mono and Thermal Vision give it their own look. The three rows under Fog are grey while Fog is Off.
+- Otherworld Lens redone: near a ghost the picture bulges around the ghost, the colours split red and blue and the edges darken, all growing as the ghost comes closer (from about 1500 units, full when close). The lens works in play only and fades out in cut-scenes, the pause and menus. Night Vision and Night Mono keep half the colour split, Thermal Vision has none, and Spirit Vision now gets the bulge too. The Effects preview shows the lens on a ghost that comes and goes every 8 seconds.
+
+### Fixes and notes
+
+- The hidden keys `LensBase` and `LensOtherworld` no longer do anything and are never rewritten; `LensAlways` now applies in play only.
+- Old inis, presets and Content Manager files stay readable; no existing ini value is changed.
+- This version is new and has not been tested in the game yet.
+
 ## v3.79.0 (new, not yet tested in game; the last tested version is v3.72.2)
 
 Fixes from the first live look at the Chances pages, new defaults for a new install, and stronger low Bloom levels.

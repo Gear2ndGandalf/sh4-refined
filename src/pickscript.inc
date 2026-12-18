@@ -50,10 +50,10 @@ static const BYTE *PsWlText(int id)
 }
 static void PsWlTexts(void)
 {
-    Encode(g_psWlTxt[0], 64, OLW_IT_WEAPON_LIMITS_V_SAFE);
-    Encode(g_psWlTxt[1], 64, OLW_IT_WEAPON_LIMITS_V_OFF);
-    Encode(g_psWlTxt[2], 64, OLW_IT_WEAPON_LIMITS_VD_SAFE);
-    Encode(g_psWlTxt[3], 64, OLW_IT_WEAPON_LIMITS_VD_OFF);
+    Encode(g_psWlTxt[0], 64, OLW_RANDO_WEAPON_LIMITS_V_SAFE);
+    Encode(g_psWlTxt[1], 64, OLW_RANDO_WEAPON_LIMITS_V_OFF);
+    Encode(g_psWlTxt[2], 64, OLW_RANDO_WEAPON_LIMITS_VD_SAFE);
+    Encode(g_psWlTxt[3], 64, OLW_RANDO_WEAPON_LIMITS_VD_OFF);
     if (!RzMsgBytes(g_psWlTxt[4], 64, "There's a pistol here. Take it?", 1)) g_psWlTxt[4][0] = 0, g_psWlTxt[4][1] = 0x80, g_psWlTxt[4][2] = g_psWlTxt[4][3] = 0xFF;
     if (!RzMsgBytes(g_psWlTxt[5], 64, "You got the Pistol.", 0)) g_psWlTxt[5][0] = 0, g_psWlTxt[5][1] = 0x80, g_psWlTxt[5][2] = g_psWlTxt[5][3] = 0xFF;
     if (!RzMsgBytes(g_psWlTxt[6], 64, "There's a torch here. Take it?", 1)) g_psWlTxt[6][0] = 0, g_psWlTxt[6][1] = 0x80, g_psWlTxt[6][2] = g_psWlTxt[6][3] = 0xFF;

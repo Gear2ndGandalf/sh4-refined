@@ -29,8 +29,11 @@ typedef struct { int pk; char value[PS_VALUE_MAX + 1]; } PsEntry;
 // preset file (or a pack's settings.ini, or an undo record) that has a [DropTable] or a [DropFine] section replaces the whole
 // [DropFine] of the player by the file's (dropSeen = 1; fine = its valid "Enemy.Item=value" lines as "key=value\0 ... \0", possibly
 // none); a file with neither leaves it alone. "Undo Last Preset" brings the old one back (PsUndoTextF / the [PresetUndoFine] section).
+// v3.80 G3 (decision D4): [DropRarity] works the same way: a file with the section (rarSeen = 1, even an empty one) replaces the player's whole
+// allocation (a missing line = the item's default); a file without it leaves the allocation alone. Its lines are ordinary table keys
+// (kPkKeys "DropRarity"), so they are whitelisted and value-checked like the rest; the undo record keeps the player's whole section.
 #define PS_FINE_MAX 24576
-typedef struct { PsEntry e[PK_N]; int n, skipped; char desc[128], author[64]; int dropSeen, fineLen, fineN; char fine[PS_FINE_MAX]; } PsFile;
+typedef struct { PsEntry e[PK_N]; int n, skipped; char desc[128], author[64]; int dropSeen, rarSeen, fineLen, fineN; char fine[PS_FINE_MAX]; } PsFile;
 typedef void (*PsSkipFn)(void *ctx, int why, const char *sect, const char *key);
 
 // ---------------------------------------------------------------- small helpers
@@ -135,7 +138,7 @@ static int PsValueOk(const PkKey *k, const char *v)
         return WtNumOfText(v, &x) == 1;
     }
     case PKV_DROPROW: {  // v3.78 DT378: "common, uncommon, rare" (droptable_sim.h DtParseRow)
-        unsigned n[3];
+        unsigned n[5];
         int sc;
         return DtParseRow(v, n, &sc);
     }
@@ -274,7 +277,7 @@ static void PsFileInit(PsFile *f)
     f->skipped = 0;
     f->desc[0] = 0;
     f->author[0] = 0;
-    f->dropSeen = f->fineLen = f->fineN = 0;
+    f->dropSeen = f->rarSeen = f->fineLen = f->fineN = 0;
     f->fine[0] = f->fine[1] = 0;
 }
 // v3.78 DT378: add one "Enemy.Item=value" line to the file's [DropFine] (canonical text: the table's own key names and shortest
@@ -325,6 +328,7 @@ static int PsParse(const char *text, size_t len, PsFile *out, PsSkipFn onSkip, v
         if (kind == 1) {
             haveSect = 1;
             if (!PsICmp(sect, "DropTable") || !PsICmp(sect, "DropFine")) out->dropSeen = 1;  // v3.78 DT378
+            if (!PsICmp(sect, "DropRarity")) out->rarSeen = 1;  // v3.80 G3
             continue;
         }
         if (kind != 2) continue;
@@ -370,6 +374,7 @@ static int PsUndoText(const PsFile *pf, const char *const *cur, const char *stem
         for (i = 0; i < pf->n; ++i)
             if (pf->e[i].pk == k) break;
         if (i == pf->n) continue;
+        if (pf->rarSeen && !PsICmp(kPkKeys[k].sect, "DropRarity")) continue;  // v3.80 G3: the whole section is recorded below
         if (!cur[i]) {
             anyMissing = 1;
             continue;
@@ -389,6 +394,7 @@ static int PsUndoText(const PsFile *pf, const char *const *cur, const char *stem
             for (i = 0; i < pf->n; ++i)
                 if (pf->e[i].pk == k) break;
             if (i == pf->n || cur[i]) continue;
+            if (pf->rarSeen && !PsICmp(kPkKeys[k].sect, "DropRarity")) continue;
             if (!PsAppend(out, cap, &pos, kPkKeys[k].sect) || !PsAppend(out, cap, &pos, ".") || !PsAppend(out, cap, &pos, kPkKeys[k].key) ||
                 !PsAppend(out, cap, &pos, "=1\r\n"))
                 return -1;
@@ -423,18 +429,58 @@ static int PsFineFilter(const char *sect, unsigned len, char *out, size_t cap)
 }
 // v3.78 DT378: PsUndoText plus the player's [DropFine] before the load (curFine = "key=value\0 ... \0", NULL = none) when the file
 // carries a [DropTable] / [DropFine] section (pf->dropSeen): a [PresetUndoFine] section with its cells (empty = it had none).
-static int PsUndoTextF(const PsFile *pf, const char *const *cur, const char *stem, const char *curFine, char *out, size_t cap)
+// v3.80 G3: and, when the file carries a [DropRarity] section (pf->rarSeen), the player's whole section (curRar = "Item=Word\0 ... \0", NULL =
+// none) as [PresetUndoRarity]: the load replaces the whole allocation, so the undo must put every old line back (PsRarFilter makes the list).
+static int PsUndoTextFR(const PsFile *pf, const char *const *cur, const char *stem, const char *curFine, const char *curRar, char *out, size_t cap)
 {
     int n = PsUndoText(pf, cur, stem, out, cap);
     size_t pos;
     const char *p;
-    if (n < 0 || !pf->dropSeen) return n;
+    if (n < 0 || (!pf->dropSeen && !pf->rarSeen)) return n;
     pos = (size_t)n;
-    if (!PsAppend(out, cap, &pos, "[PresetUndoFine]\r\n")) return -1;
-    for (p = curFine; p && *p; p += strlen(p) + 1) {
-        if (!PsAppend(out, cap, &pos, p) || !PsAppend(out, cap, &pos, "\r\n")) return -1;
+    if (pf->dropSeen) {
+        if (!PsAppend(out, cap, &pos, "[PresetUndoFine]\r\n")) return -1;
+        for (p = curFine; p && *p; p += strlen(p) + 1) {
+            if (!PsAppend(out, cap, &pos, p) || !PsAppend(out, cap, &pos, "\r\n")) return -1;
+        }
+    }
+    if (pf->rarSeen) {
+        if (!PsAppend(out, cap, &pos, "[PresetUndoRarity]\r\n")) return -1;
+        for (p = curRar; p && *p; p += strlen(p) + 1) {
+            if (!PsAppend(out, cap, &pos, p) || !PsAppend(out, cap, &pos, "\r\n")) return -1;
+        }
     }
     return (int)pos;
+}
+static int PsUndoTextF(const PsFile *pf, const char *const *cur, const char *stem, const char *curFine, char *out, size_t cap)
+{
+    return PsUndoTextFR(pf, cur, stem, curFine, NULL, out, cap);
+}
+// v3.80 G3: the valid lines of a [DropRarity] section text (GetPrivateProfileSectionA's buffer) as "Item=Word\0 ... \0": what the undo record keeps.
+// A line with a key of no item, or a value the whitelist refuses, is dropped (it read as the default anyway). Returns the number of lines.
+static int PsRarFilter(const char *sect, unsigned len, char *out, size_t cap)
+{
+    const char *p, *end = sect ? sect + len : NULL;
+    size_t pos = 0;
+    int n = 0;
+    out[0] = out[1] = 0;
+    for (p = sect; p && p < end && *p; p += strlen(p) + 1) {
+        const char *eq = strchr(p, '=');
+        char k[64], v[PS_VALUE_MAX + 2], line[160];
+        size_t kl;
+        int ll, pk = -1;
+        if (*p == ';' || *p == '#' || !eq) continue;
+        kl = (size_t)(eq - p);
+        if (kl >= sizeof k) continue;
+        memcpy(k, p, kl), k[kl] = 0;
+        strncpy_s(v, sizeof v, eq + 1, _TRUNCATE);
+        PsTrim(k), PsTrim(v);
+        if (PsKeyCheck("DropRarity", k, v, &pk) != PK_OK) continue;
+        ll = sprintf_s(line, sizeof line, "%s=%s", kPkKeys[pk].key, v);
+        if (ll <= 0 || pos + (size_t)ll + 2 > cap) break;
+        memcpy(out + pos, line, (size_t)ll + 1), pos += (size_t)ll + 1, out[pos] = 0, ++n;
+    }
+    return n;
 }
 // vals = the keys with a value to put back; missing[] = kPkKeys indices to delete (room for PK_N). Returns vals->n.
 static int PsUndoParse(const char *text, size_t len, PsFile *vals, int *missing, int *nMissing, char *stem, size_t stemCap)
@@ -452,11 +498,15 @@ static int PsUndoParse(const char *text, size_t len, PsFile *vals, int *missing,
         if (kind == 1) {
             haveSect = 1;
             if (!PsICmp(sect, "PresetUndoFine")) vals->dropSeen = 1;  // v3.78 DT378
+            if (!PsICmp(sect, "PresetUndoRarity")) vals->rarSeen = 1;  // v3.80 G3
             continue;
         }
         if (kind != 2 || !haveSect) continue;
         if (!PsICmp(sect, "PresetUndoFine")) {  // v3.78 DT378: the player's old [DropFine] cells
             PsFineAdd(vals, key, val);
+        } else if (!PsICmp(sect, "PresetUndoRarity")) {  // v3.80 G3: the player's old [DropRarity] lines (each written back after the section is cleared)
+            if (strlen(key) <= 63 && PsKeyCheck("DropRarity", key, NULL, &pk) == PK_OK && !PsHave(vals, pk) && strlen(val) <= PS_VALUE_MAX && PsPrintable(val))
+                PsAdd(vals, pk, val);
         } else if (!PsICmp(sect, "PresetUndo")) {
             if (!PsICmp(key, "Preset") && stem && stemCap) PsCopyAscii(stem, stemCap, val);
         } else if (!PsICmp(sect, "PresetUndoMissing")) {

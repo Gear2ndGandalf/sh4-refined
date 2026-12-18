@@ -9,8 +9,9 @@
 #include "weights_sim.h"
 #include "droptable_sim.h"
 #include "graph_sim.h"
+#include "preset_sim.h"  // v3.80 G3: the overview parses a preset through the same PsParse a load uses
 
-enum { CNG_GHOST, CNG_HEAL, CNG_AMMO, CNG_WEAPON, CNG_N };
+enum { CNG_GHOST, CNG_HEAL, CNG_AMMO, CNG_WEAPON, CNG_RWEAPON, CNG_N };  // v3.80 G2: CNG_RWEAPON = Item Rarity's All Weapons (the same 25 weapons, in the Supply Weights list)
 #define CN_SHARE_BP 50   // a share row's step: 0.5 % of the list
 #define CN_NUM_STEP 50   // an Enemy Drops number's step: 0.05 % (thousandths of a percent)
 #define CN_CELL_STEP 10  // Fine Tune's step: 0.01 %
@@ -25,10 +26,17 @@ static const char *const kCnEnemyName[WT_N_ENEMIES] = {
     "Hummer", "Sniffer Dog", "Tough Sniffer Dog", "Twin Victim", "Tough Twin Victim", "Gum Head", "Thief Gum Head", "Tremer",
     "Wheelchair", "Whitestool", "Jimmy", "Steve", "Eric", "Peter", "Sharon", "Toby", "Cynthia"  /* v3.79 R6: Victim 01 / 04 / 10 / 12 / 13 / 14 */, "Jasper",
     "Andrew", "Richard", "Walter" };
-static const char *const kCnBandName[4] = { "Common", "Uncommon", "Rare", "Weapons" };
+// v3.80 G2 (decision D6): the graph's six groups. Common 0, Uncommon 1, Rare 2, Weapons 3 (its colour unchanged), Legendary 4, Mythic 5
+static const char *const kCnBandName[GR_GROUPS] = { "Common", "Uncommon", "Rare", "Weapons", "Legendary", "Mythic" };
+static const char *const kCnRarName[WTD_N] = { "Common", "Uncommon", "Rare", "Legendary", "Mythic", "By Share" };  // WTD_* order
+static int CnGraphGroup(int rar)  // an item's rarity (WTD_*) -> its graph group
+{
+    return rar == WTD_WEAPON ? 3 : rar == WTD_LEGENDARY ? 4 : rar == WTD_MYTHIC ? 5 : rar;
+}
+#define CN_PICK_N 5  // Enemy Drops' Rarity picker: Common, Uncommon, Rare, Legendary, Mythic (= WTD_COMMON .. WTD_MYTHIC; not stored)
 
 // the list a share row edits, and its members' mask
-static int CnGroupList(int g) { return g == CNG_GHOST ? WT_ENEMIES : WT_ITEMS; }
+static int CnGroupList(int g) { return g == CNG_GHOST ? WT_ENEMIES : g == CNG_RWEAPON ? WT_SUPPLY : WT_ITEMS; }
 static WtMask CnGroupMask(int g)
 {
     WtMask m = 0;
@@ -40,7 +48,7 @@ static WtMask CnGroupMask(int g)
         m = WT_BIT(0) | WT_BIT(1) | WT_BIT(2);  // Drink, Ampoule, Kit
     } else if (g == CNG_AMMO) {
         m = WT_BIT(3) | WT_BIT(4) | WT_BIT(5);  // PistolAmmo, RevolverAmmo, SilverAmmo
-    } else if (g == CNG_WEAPON) {
+    } else if (g == CNG_WEAPON || g == CNG_RWEAPON) {
         for (i = 0; i < WT_N_ITEMS; ++i)
             if (kWtItems[i].flags & WTF_WEAPON) m |= WT_BIT(i);
     }
@@ -138,9 +146,42 @@ static void CnFmtPct(int v, int star, char *buf, size_t n)
 static int CnPresetArmFrame(int arm, unsigned now, unsigned lastSeen) { return now - lastSeen >= CN_PRESET_GAP_MS ? -1 : arm; }
 static int CnPresetEnterAct(int arm, int preset, int msLeft) { return arm == preset && msLeft > 0; }
 
+// ---------------------------------------------------------------- v3.80 G2: rarity helpers
+// "11.45" / "0.5" / "0.05" / "0": thousandths of a percent, up to three decimals, trailing zeros cut (the graph title's numbers)
+static void CnFmtNum(unsigned v, char *buf, size_t n)
+{
+    char f[8];
+    int k;
+    _snprintf_s(f, sizeof f, _TRUNCATE, "%03u", v % 1000u);
+    for (k = 2; k >= 0 && f[k] == '0'; --k) f[k] = 0;
+    if (k < 0) _snprintf_s(buf, n, _TRUNCATE, "%u", v / 1000u);
+    else _snprintf_s(buf, n, _TRUNCATE, "%u.%s", v / 1000u, f);
+}
+// the title of Enemy Drops' graph: the enemy and its five numbers ("Hummer  C 11.45  U 0.5  R 0.05  L 0  M 0")
+static void CnFmtNums(const DtTable *t, int row, char *buf, size_t n)
+{
+    static const char kL[DTG_N] = { 'C', 'U', 'R', 'L', 'M' };
+    char b[DTG_N][16];
+    int g;
+    if (row < 0 || row >= WT_N_ENEMIES) row = 0;
+    for (g = 0; g < DTG_N; ++g) CnFmtNum(t->num[row][g], b[g], sizeof b[g]);
+    _snprintf_s(buf, n, _TRUNCATE, "%s  %c %s  %c %s  %c %s  %c %s  %c %s", kCnEnemyName[row], kL[0], b[0], kL[1], b[1], kL[2], b[2], kL[3], b[3], kL[4], b[4]);
+}
+// does any item with a share above 0 hold rarity g (WTD_*)? s = the 34 stored supply shares. Chance on Enemy Drops greys without one.
+static int CnRarHeld(const DtTable *t, const unsigned *s, int g)
+{
+    int i;
+    for (i = 0; i < DT_CELLS; ++i)
+        if (s[i] > 0 && DtRar(t->rar, i) == g) return 1;
+    return 0;
+}
+// Item Rarity's Rarity row: the values an item offers (a weapon six, a supply five) and one step (dir +-1, wrapping)
+static int CnRarCount(int item) { return item >= 0 && item < WT_N_ITEMS && (kWtItems[item].flags & WTF_WEAPON) ? WTD_N : WTD_N - 1; }
+static int CnRarNext(int cur, int item, int dir) { return CnWrap(cur, dir, CnRarCount(item)); }
+
 // ---------------------------------------------------------------- the graph's input
 // The picked enemy's 34 item chances on Normal (DtNominal at mult 1, every item eligible): groups = the drop bands, GR_HAND on
-// hand-set cells, rest = no item, title "<Enemy>: any item 12 %  1 in 8". style Tiles = the matrix
+// hand-set cells, rest = no item, title "<Enemy>  C 11.45  U 0.5  R 0.05  L 0  M 0" (v3.80 G2). style Tiles = the matrix
 // of the 21 enemies x 34 items with the picked enemy's row (and the picked item's column when sel >= 0) lit.
 // x, y, w, h = the rectangle in canvas units. title = a caller buffer that stays valid (static).
 static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, const unsigned *s, int tilt, float x, float y, float w,
@@ -152,12 +193,12 @@ static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, 
     if (row < 0 || row >= WT_N_ENEMIES) row = 0;
     g->style = style;
     g->x = x, g->y = y, g->w = w, g->h = h, g->scale = 1;
-    for (i = 0; i < 4; ++i) g->groupName[i] = kCnBandName[i];
+    for (i = 0; i < GR_GROUPS; ++i) g->groupName[i] = kCnBandName[i];
     any = DtNominal(t, 1.0f, row, s, tilt, p);
     g->n = DT_CELLS;
     for (i = 0; i < DT_CELLS; ++i) {
         g->e[i].v = p[i] * 100.0;
-        g->e[i].group = kWtItems[i].drop;
+        g->e[i].group = CnGraphGroup(DtRar(t->rar, i));  // v3.80 G2: the item's rarity under the stored allocation (D6)
         g->e[i].flags = (t->cell[row][i] >= 0 ? GR_HAND : 0u);  // v3.79 R3: no GR_DIM for Pistol / Torch any more
         g->e[i].name = kCnItemName[i];
     }
@@ -165,13 +206,17 @@ static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, 
     g->rest = (1.0 - any) * 100.0;
     if (g->rest < 0.0) g->rest = 0.0;
     if (title && titleN) {
-        char a[24], o[40];
-        GrFormatPct(any * 100.0, a, sizeof a);
-        if (any > 0.0) {
-            GrFormatOdds(any * 100.0, o, sizeof o);
-            _snprintf_s(title, titleN, _TRUNCATE, "%s: any item %s  %s", kCnEnemyName[row], a, o);
-        } else {
-            _snprintf_s(title, titleN, _TRUNCATE, "%s: no item", kCnEnemyName[row]);
+        if (sel >= 0) {  // v3.80 G3: Fine Tune is about one enemy's items: the any-item total (v3.79's wording, 41 characters at most)
+            char a[24], o[40];
+            GrFormatPct(any * 100.0, a, sizeof a);
+            if (any > 0.0) {
+                GrFormatOdds(any * 100.0, o, sizeof o);
+                _snprintf_s(title, titleN, _TRUNCATE, "%s: any item %s  %s", kCnEnemyName[row], a, o);
+            } else {
+                _snprintf_s(title, titleN, _TRUNCATE, "%s: no item", kCnEnemyName[row]);
+            }
+        } else {  // v3.80 G2: Enemy Drops: the enemy and its five numbers
+            CnFmtNums(t, row, title, titleN);
         }
         g->title = title;
     }
@@ -185,6 +230,41 @@ static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, 
         }
     } else {
         g->sel = sel;
+    }
+}
+// ---------------------------------------------------------------- v3.80 G2: Item Rarity's graph
+// Every item coloured by its rarity (the stored allocation), its size = its part of an average kill's drops: DtNominal at mult 1 averaged over
+// the enemies that can drop (a row with a class). sel = the picked item (-1 none). Tiles = the list mode (no matrix). title = static buffer.
+static void CnFillRarityGraph(GrIn *g, const DtTable *t, const unsigned *s, int tilt, int sel, int style, float x, float y, float w, float h,
+                              char *title, size_t titleN)
+{
+    double avg[DT_CELLS], p[DT_CELLS], any = 0.0;
+    int i, r, rows = 0;
+    memset(g, 0, sizeof *g);
+    g->style = style;
+    g->x = x, g->y = y, g->w = w, g->h = h, g->scale = 1;
+    for (i = 0; i < GR_GROUPS; ++i) g->groupName[i] = kCnBandName[i];
+    for (i = 0; i < DT_CELLS; ++i) avg[i] = 0.0;
+    for (r = 0; r < WT_N_ENEMIES; ++r) {
+        if (kDtRowClass[r] == DTK_NONE) continue;
+        DtNominal(t, 1.0f, r, s, tilt, p);
+        for (i = 0; i < DT_CELLS; ++i) avg[i] += p[i];
+        ++rows;
+    }
+    g->n = DT_CELLS;
+    for (i = 0; i < DT_CELLS; ++i) {
+        const double v = rows ? avg[i] / rows * 100.0 : 0.0;
+        g->e[i].v = v;
+        g->e[i].group = CnGraphGroup(DtRar(t->rar, i));
+        g->e[i].flags = 0u;
+        g->e[i].name = kCnItemName[i];
+        any += v;
+    }
+    g->sel = sel >= 0 && sel < DT_CELLS ? sel : -1;
+    g->rest = 100.0 - any > 0.0 ? 100.0 - any : 0.0;
+    if (title && titleN) {
+        _snprintf_s(title, titleN, _TRUNCATE, "Item Rarity: an average kill");
+        g->title = title;
     }
 }
 // ---------------------------------------------------------------- v3.78 CH378b: Item Spawns / Enemy Spawns
@@ -216,6 +296,282 @@ static void CnFillSpawnGraph(GrIn *g, int list, const unsigned *tenths, WtMask E
     }
     g->sel = sel >= 0 && sel < n ? sel : -1;
     g->rest = 0.0;
+    g->title = title;
+}
+
+// ---------------------------------------------------------------- v3.80 G3: the preset overview (LAYOUT_380 section 4)
+// CnSet = the settings a preset can change, as the game holds them. CnPresetApply(cur, pf) = what they would be after the load: it
+// goes through the SAME parse the load uses (PsParse's PsFile: its key whitelist, DtParseSections, DtParseRarity, WtParse), and
+// only overlays the file's keys on cur (a key the file does not carry keeps cur's value, as the ini does). CnSetDiff compares two sets
+// into the eight lines. Cells are at most 9 characters (graph_sim.h GrTable); a list line shows "-" under NOW.
+enum { CNP_RATE, CNP_DROPS, CNP_RARITY, CNP_ISPAWN, CNP_ESPAWN, CNP_COPIES, CNP_REVIVE, CNP_RANDO, CNP_N };
+static const char *const kCnPLine[CNP_N] = { "DROP RATE", "ENEMY DROPS", "ITEM RARITY", "ITEM SPAWNS", "ENEMY SPAWNS", "EXTRA ENEMIES",
+                                             "ENEMIES RETURN", "RANDOMIZER" };
+static const int kCnPGroup[CNP_N] = { 4, 0, 5, 3, 2, 2, 2, 1 };  // the marker colours (graph groups)
+#define CN_RZ_N 8
+static const char *const kCnRzKey[CN_RZ_N] = { "Items", "IncludeRoom", "Enemies", "SpawnSite", "Reroll", "OneWeaponWeapons", "WeaponLimits", "StoryGhosts" };
+static const char *const kCnRzDef[CN_RZ_N] = { "Off", "Off", "Off", "Off", "Off", "Off", "Off", "0" };  // the v3.79 new-install defaults
+static const char *const kCnPresetUpper[4] = { "CLASSIC", "SCARCE", "BRUTAL", "GENEROUS" };
+typedef struct {
+    char supply[PS_VALUE_MAX + 1], copies[PS_VALUE_MAX + 1], revive[PS_VALUE_MAX + 1];  // [Gameplay] SupplyDrops, EnemyCopies, EnemyRevive
+    char rz[CN_RZ_N][PS_VALUE_MAX + 1];                                                 // [Randomizer] the eight switches
+    DtTable dt;                                                                          // numbers, Fine Tune cells, the allocation
+    unsigned sI[WT_N_MAX], sE[WT_N_MAX], sS[WT_N_MAX];                                   // the three share lists (basis points)
+    int tilt;                                                                            // [SupplyWeights] ClassTilt (the preset leaves it)
+} CnSet;
+typedef struct { int changed; char a[24], b[24]; } CnLine;
+typedef struct { CnLine line[CNP_N]; int nChanged; } CnDiff;
+static void CnSetDefault(CnSet *c)  // the shipped defaults (a test's base; the game fills a CnSet from its live state)
+{
+    int j;
+    memset(c, 0, sizeof *c);
+    strcpy_s(c->supply, sizeof c->supply, "Normal"), strcpy_s(c->copies, sizeof c->copies, "Off"), strcpy_s(c->revive, sizeof c->revive, "By World");
+    for (j = 0; j < CN_RZ_N; ++j) strcpy_s(c->rz[j], sizeof c->rz[j], kCnRzDef[j]);
+    DtInit(&c->dt);
+    memcpy(c->sI, WtDefaults(WT_ITEMS), sizeof(unsigned) * WT_N_ITEMS);
+    memcpy(c->sE, WtDefaults(WT_ENEMIES), sizeof(unsigned) * WT_N_ENEMIES);
+    memcpy(c->sS, WtDefaults(WT_SUPPLY), sizeof(unsigned) * WT_N_SUPPLY);
+    c->tilt = 1;
+}
+static int CnWordKey(const char *v, char *out, size_t n)  // lower case, spaces out; the on / off spellings folded ("0" "no" "false" = off, "1" "yes" "true" = on)
+{
+    size_t k = 0;
+    const char *p;
+    for (p = v; *p && k + 1 < n; ++p)
+        if (*p != ' ') out[k++] = (char)PsLower((unsigned char)*p);
+    out[k] = 0;
+    if (!strcmp(out, "0") || !strcmp(out, "no") || !strcmp(out, "false")) strcpy_s(out, n, "off");
+    else if (!strcmp(out, "1") || !strcmp(out, "yes") || !strcmp(out, "true")) strcpy_s(out, n, "on");
+    return (int)k;
+}
+static int CnWordEq(const char *a, const char *b)
+{
+    char x[PS_VALUE_MAX + 1], y[PS_VALUE_MAX + 1];
+    CnWordKey(a, x, sizeof x), CnWordKey(b, y, sizeof y);
+    return !strcmp(x, y);
+}
+static void CnUpper(const char *v, char *out, size_t n)  // "By World" -> "BY WORLD" (cut to n - 1)
+{
+    size_t k;
+    for (k = 0; v[k] && k + 1 < n; ++k) out[k] = v[k] >= 'a' && v[k] <= 'z' ? (char)(v[k] - 32) : v[k];
+    out[k] = 0;
+}
+// the chance per kill on Normal, averaged over the enemies that can drop (a row with a class): percent
+static double CnMeanAny(const DtTable *t, const unsigned *s, int tilt)
+{
+    double p[DT_CELLS], sum = 0.0;
+    int r, rows = 0;
+    for (r = 0; r < WT_N_ENEMIES; ++r) {
+        if (kDtRowClass[r] == DTK_NONE) continue;
+        sum += DtNominal(t, 1.0f, r, s, tilt, p);
+        ++rows;
+    }
+    return rows ? sum / rows * 100.0 : 0.0;
+}
+static int CnHandCount(const DtTable *t)
+{
+    int r, n = 0;
+    for (r = 0; r < WT_N_ENEMIES; ++r) n += DtCellCount(t, r);
+    return n;
+}
+static void CnWeightList(int list, const char *sect, const PsFile *pf, const unsigned *cur, unsigned *out)  // the file's keys over the current list
+{
+    static char buf[4096];
+    unsigned len = 0;
+    int e, i, any = 0;
+    WtParseInfo wi;
+    for (i = 0; i < WtListN(list); ++i) {
+        char v[40];
+        const char *val = NULL;
+        int n;
+        for (e = 0; e < pf->n; ++e)
+            if (!PsICmp(kPkKeys[pf->e[e].pk].sect, sect) && !PsICmp(kPkKeys[pf->e[e].pk].key, WtKey(list, i))) val = pf->e[e].value;
+        if (val) any = 1;
+        else WtFormatValue(cur[i], v, sizeof v), val = v;
+        n = sprintf_s(buf + len, sizeof buf - len - 1, "%s=%s", WtKey(list, i), val);
+        if (n <= 0) return;
+        len += (unsigned)n + 1u;
+    }
+    buf[len] = 0;
+    if (any) WtParse(list, buf, len, out, &wi);
+}
+static void CnPresetApply(const CnSet *cur, const PsFile *pf, CnSet *out)
+{
+    static char sT[8192], sR[2048], sF[PS_FINE_MAX + 4];
+    unsigned lT = 0, lR = 0, lF;
+    int e, r, anyT = 0, j;
+    *out = *cur;
+    for (e = 0; e < pf->n; ++e) {
+        const PkKey *k = &kPkKeys[pf->e[e].pk];
+        const char *v = pf->e[e].value;
+        if (!PsICmp(k->sect, "Gameplay")) {
+            if (!PsICmp(k->key, "SupplyDrops")) strcpy_s(out->supply, sizeof out->supply, v);
+            else if (!PsICmp(k->key, "EnemyCopies")) strcpy_s(out->copies, sizeof out->copies, v);
+            else if (!PsICmp(k->key, "EnemyRevive")) strcpy_s(out->revive, sizeof out->revive, v);
+        } else if (!PsICmp(k->sect, "Randomizer")) {  // v3.80 D5: an old file's switches still count
+            for (j = 0; j < CN_RZ_N; ++j)
+                if (!PsICmp(k->key, kCnRzKey[j])) strcpy_s(out->rz[j], sizeof out->rz[j], v);
+        }
+    }
+    CnWeightList(WT_ITEMS, "RandomizerItems", pf, cur->sI, out->sI);
+    CnWeightList(WT_ENEMIES, "RandomizerEnemies", pf, cur->sE, out->sE);
+    CnWeightList(WT_SUPPLY, "SupplyWeights", pf, cur->sS, out->sS);
+    for (e = 0; e < pf->n; ++e) anyT |= !PsICmp(kPkKeys[pf->e[e].pk].sect, "DropTable");
+    if (anyT || pf->dropSeen) {  // [DropTable] / [DropFine]: DtParseSections over the current rows with the file's lines over them
+        DtParseInfo di;
+        for (r = 0; r < DT_ROWS; ++r) {
+            char v[96];
+            const char *val = NULL;
+            int n;
+            for (e = 0; e < pf->n; ++e)
+                if (!PsICmp(kPkKeys[pf->e[e].pk].sect, "DropTable") && !PsICmp(kPkKeys[pf->e[e].pk].key, DtRowKey(r))) val = pf->e[e].value;
+            if (!val) DtFormatRow(cur->dt.num[r], v, sizeof v), val = v;
+            n = sprintf_s(sT + lT, sizeof sT - lT - 1, "%s=%s", DtRowKey(r), val);
+            if (n <= 0) break;
+            lT += (unsigned)n + 1u;
+        }
+        sT[lT] = 0;
+        if (pf->dropSeen) {
+            lF = (unsigned)pf->fineLen;
+            memcpy(sF, pf->fine, (size_t)lF + 2u);
+        } else {
+            lF = DtFormatFineSect(&cur->dt, NULL, 0, sF, sizeof sF);
+        }
+        DtParseSections(&out->dt, sT, lT, sF, lF, &di);
+        memcpy(out->dt.rar, cur->dt.rar, sizeof out->dt.rar);  // (DtParseSections starts from the defaults)
+    }
+    if (pf->rarSeen) {  // v3.80 D4: the file's [DropRarity] replaces the whole allocation (a missing line = the default)
+        DtTable d;
+        DtInit(&d);
+        for (e = 0; e < pf->n; ++e) {
+            int n;
+            if (PsICmp(kPkKeys[pf->e[e].pk].sect, "DropRarity")) continue;
+            n = sprintf_s(sR + lR, sizeof sR - lR - 1, "%s=%s", kPkKeys[pf->e[e].pk].key, pf->e[e].value);
+            if (n > 0) lR += (unsigned)n + 1u;
+        }
+        sR[lR] = 0;
+        DtParseRarity(&d, sR, lR, NULL);
+        memcpy(out->dt.rar, d.rar, sizeof out->dt.rar);
+    }
+}
+static void CnCellOfLevel(const char *v, char *out, size_t n)  // SupplyDrops: OFF, X0.5, X1, X2
+{
+    if (CnWordEq(v, "Off")) strcpy_s(out, n, "OFF");
+    else if (CnWordEq(v, "Rare")) strcpy_s(out, n, "X0.5");
+    else if (CnWordEq(v, "Normal")) strcpy_s(out, n, "X1");
+    else if (CnWordEq(v, "Abundant")) strcpy_s(out, n, "X2");
+    else CnUpper(v, out, n > 10 ? 10 : n);
+}
+static void CnShareCell(char *out, size_t n, const char *name, unsigned bp)
+{
+    char b[24];
+    _snprintf_s(b, sizeof b, _TRUNCATE, "%s %u %%", name, (bp + 50u) / 100u);
+    if (strlen(b) > 9) _snprintf_s(b, sizeof b, _TRUNCATE, "%s %u%%", name, (bp + 50u) / 100u);
+    _snprintf_s(out, n, _TRUNCATE, "%s", b);
+}
+static void CnSetDiff(const CnSet *a, const CnSet *b, CnDiff *d)
+{
+    int i, g, cnt;
+    CnLine *L;
+    memset(d, 0, sizeof *d);
+    L = &d->line[CNP_RATE];  // DROP RATE
+    CnCellOfLevel(a->supply, L->a, sizeof L->a), CnCellOfLevel(b->supply, L->b, sizeof L->b);
+    L->changed = !CnWordEq(a->supply, b->supply);
+    L = &d->line[CNP_DROPS];  // ENEMY DROPS: the mean chance per kill; N BY HAND when only Fine Tune cells differ
+    {
+        const double ma = CnMeanAny(&a->dt, a->sS, a->tilt), mb = CnMeanAny(&b->dt, b->sS, b->tilt);
+        int numDiff = 0, ha = CnHandCount(&a->dt), hb = CnHandCount(&b->dt), cellDiff = 0;
+        char ta[24], tb[24];
+        _snprintf_s(ta, sizeof ta, _TRUNCATE, "%.1f %%", ma), _snprintf_s(tb, sizeof tb, _TRUNCATE, "%.1f %%", mb);
+        for (i = 0; i < WT_N_ENEMIES; ++i)
+            for (g = 0; g < DTG_N; ++g) numDiff |= a->dt.num[i][g] != b->dt.num[i][g];
+        for (i = 0; i < WT_N_ENEMIES; ++i)
+            for (g = 0; g < DT_CELLS; ++g) cellDiff |= a->dt.cell[i][g] != b->dt.cell[i][g];
+        L->changed = numDiff || cellDiff || strcmp(ta, tb);
+        if (!numDiff && cellDiff) {
+            _snprintf_s(L->a, sizeof L->a, _TRUNCATE, ha < 10 ? "%d BY HAND" : "%d HAND", ha);
+            _snprintf_s(L->b, sizeof L->b, _TRUNCATE, hb < 10 ? "%d BY HAND" : "%d HAND", hb);
+        } else {
+            strcpy_s(L->a, sizeof L->a, ta), strcpy_s(L->b, sizeof L->b, tb);
+        }
+    }
+    L = &d->line[CNP_RARITY];  // ITEM RARITY: items whose rarity or share differ
+    for (i = 0, cnt = 0; i < WT_N_ITEMS; ++i) cnt += a->dt.rar[i] != b->dt.rar[i] || a->sS[i] != b->sS[i];
+    L->changed = cnt > 0;
+    strcpy_s(L->a, sizeof L->a, L->changed ? "-" : "SAME");
+    if (L->changed) _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%d ITEMS", cnt);
+    for (g = 0; g < 2; ++g) {  // ITEM SPAWNS, ENEMY SPAWNS: the group that moves most and its share
+        static const int kG[2][3] = { { CNG_HEAL, CNG_AMMO, CNG_WEAPON }, { CNG_GHOST, -1, -1 } };
+        static const char *const kN[2][3] = { { "HEAL", "AMMO", "WEAP" }, { "GHOST", "", "" } };
+        const int list = g ? WT_ENEMIES : WT_ITEMS, n = WtListN(list);
+        const unsigned *sa = g ? a->sE : a->sI, *sb = g ? b->sE : b->sI;
+        unsigned best = 0, ba = 0, bb = 0;
+        int bi = -1, j;
+        L = &d->line[g ? CNP_ESPAWN : CNP_ISPAWN];
+        for (i = 0, cnt = 0; i < n; ++i) cnt += sa[i] != sb[i];
+        L->changed = cnt > 0;
+        if (!L->changed) {
+            strcpy_s(L->a, sizeof L->a, "SAME");
+            continue;
+        }
+        for (j = 0; j < 3 && kG[g][j] >= 0; ++j) {
+            const unsigned x = CnGroupSum(sa, n, WT_ALL(n), CnGroupMask(kG[g][j])), y = CnGroupSum(sb, n, WT_ALL(n), CnGroupMask(kG[g][j]));
+            const unsigned dl = x > y ? x - y : y - x;
+            if (dl > best) best = dl, bi = j, ba = x, bb = y;
+        }
+        if (bi >= 0) {
+            CnShareCell(L->a, sizeof L->a, kN[g][bi], ba), CnShareCell(L->b, sizeof L->b, kN[g][bi], bb);
+        } else {
+            strcpy_s(L->a, sizeof L->a, "-");
+            _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%d ITEMS", cnt);
+        }
+    }
+    L = &d->line[CNP_COPIES];
+    CnUpper(a->copies, L->a, sizeof L->a), CnUpper(b->copies, L->b, sizeof L->b);
+    L->changed = !CnWordEq(a->copies, b->copies);
+    L = &d->line[CNP_REVIVE];
+    CnUpper(a->revive, L->a, sizeof L->a), CnUpper(b->revive, L->b, sizeof L->b);
+    L->changed = !CnWordEq(a->revive, b->revive);
+    L = &d->line[CNP_RANDO];  // RANDOMIZER: switches that differ (only an old preset or pack carries them)
+    for (i = 0, cnt = 0; i < CN_RZ_N; ++i) cnt += !CnWordEq(a->rz[i], b->rz[i]);
+    L->changed = cnt > 0;
+    strcpy_s(L->a, sizeof L->a, L->changed ? "-" : "SAME");
+    if (L->changed) _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%d CHANGE", cnt);
+    for (i = 0; i < CNP_N; ++i) d->nChanged += d->line[i].changed != 0;
+}
+// the settings in use against a preset's text: the file is parsed by PsParse (as PsApplyCore does), applied over the set, compared
+static void CnPresetDiff(const CnSet *cur, const PsFile *pf, CnDiff *d)
+{
+    static CnSet after;
+    CnPresetApply(cur, pf, &after);
+    CnSetDiff(cur, &after, d);
+}
+// the table's input. mode 0 = before the choice (NOW / the preset), 1 = after the first Enter, 2 = after a load (BEFORE / NOW; d = the diff
+// made just before the load). name = the preset's name upper case. title is the caller's (static); rev = graph_sim.h GrIn.rev (the texts are pointers).
+#define CN_TABLE_W 472.0f  // wider than the other graphs: cell B starts at x + 348 and needs 130 pixels (graph_sim.h GrTable)
+#define CN_TABLE_X 20.0f
+static void CnFillTable(GrIn *g, const CnDiff *d, int mode, const char *name, float x, float y, float w, float h, char *title, size_t titleN, int rev)
+{
+    int i;
+    memset(g, 0, sizeof *g);
+    g->style = GR_TABLE, g->n = CNP_N, g->scale = 2;
+    g->x = x, g->y = y, g->w = w, g->h = h, g->rev = rev;
+    for (i = 0; i < CNP_N; ++i) {
+        g->e[i].name = kCnPLine[i];
+        g->e[i].group = kCnPGroup[i];
+        g->e[i].flags = d->line[i].changed ? GR_HAND : GR_DIM;
+        g->cellA[i] = d->line[i].a;
+        g->cellB[i] = d->line[i].changed ? d->line[i].b : NULL;
+    }
+    if (mode == 2) {
+        g->head[0] = "BEFORE", g->head[1] = "NOW";
+        _snprintf_s(title, titleN, _TRUNCATE, "%s LOADED: %d CHANGED", name, d->nChanged);
+    } else {
+        g->head[0] = "NOW", g->head[1] = name;
+        if (mode == 1) _snprintf_s(title, titleN, _TRUNCATE, "ENTER AGAIN LOADS %s", name);
+        else if (d->nChanged) _snprintf_s(title, titleN, _TRUNCATE, "%s WOULD CHANGE %d OF %d", name, d->nChanged, CNP_N);
+        else _snprintf_s(title, titleN, _TRUNCATE, "%s IS WHAT YOU HAVE", name);
+    }
     g->title = title;
 }
 #endif

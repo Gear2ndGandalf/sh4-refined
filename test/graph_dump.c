@@ -11,6 +11,8 @@
 #include <string.h>
 #include "../src/weights_sim.h"
 #include "../src/graph_sim.h"
+#include "../src/chances_presets.h"  // v3.80 G3: the built-in presets (kCnPresets)
+#include "../src/chances_sim.h"  // v3.80 G2: the real graph inputs of the Chances pages (CnFillGraph, CnFillRarityGraph)
 
 // the full item names of drops.inc DropItemName (copied, the file is not included), in kWtItems order
 static const char *const kItemName[WT_N_ITEMS] = {
@@ -25,7 +27,7 @@ static const char *const kEnemyName[WT_N_ENEMIES] = {
     "Wheelchair", "Whitestool", "Jimmy", "Steve", "Eric", "Peter", "Sharon", "Toby", "Cynthia", "Jasper",
     "Andrew", "Richard", "Walter"
 };
-static const char *const kStyleName[GR_STYLES] = { "bars", "pie", "strip", "tiles", "odds" };
+static const char *const kStyleName[GR_STYLES + 1] = { "bars", "pie", "strip", "tiles", "odds", "table" };
 
 static GrTri g_tri[GR_MAX_TRI];
 static GrLabel g_lab[GR_MAX_LABEL];
@@ -65,6 +67,37 @@ static void EmitSnap(const char *sheet, const GrIn *in, float f)
     printf("END %d vertices (%d tri + text) lost %d\n", n, g_o.nTri, lost);
 }
 
+// v3.80 G3: "graph_dump 1 table" prints only the preset overview (LAYOUT_380 section 4) in its states, from the real presets and the real diff:
+// g3_before (Scarce on the defaults), g3_armed (after the first Enter), g3_after (after the load: BEFORE / NOW), g3_classic (nothing to change),
+// g3_brutal, g3_generous, g3_old_keys (an old preset that still carries [Randomizer] switches, a [DropRarity] line and a hand-set cell)
+static void EmitTables(void)
+{
+    static CnSet cur, mid;
+    static CnDiff d;
+    static PsFile pf;
+    static GrIn gi;
+    static char title[64];
+    static const char kOld[] = "[Preset]\r\nDescription=old\r\n[Randomizer]\r\nItems=Same World\r\nEnemies=All Worlds\r\nSpawnSite=On\r\n"
+                               "[DropRarity]\r\nKit=Legendary\r\nChainsaw=Mythic\r\n[Gameplay]\r\nSupplyDrops=Abundant\r\n";
+    const int st[7][2] = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 0, 0 }, { 2, 0 }, { 3, 0 }, { -1, 0 } };
+    static const char *const kSheet[7] = { "g3_before", "g3_armed", "g3_after", "g3_classic", "g3_brutal", "g3_generous", "g3_old_keys" };
+    int i;
+    CnSetDefault(&cur);
+    for (i = 0; i < 7; ++i) {
+        const int k = st[i][0];
+        if (k >= 0) PsParse(kCnPresets[k].text, kCnPresets[k].length, &pf, NULL, NULL);
+        else PsParse(kOld, sizeof kOld - 1, &pf, NULL, NULL);
+        CnPresetDiff(&cur, &pf, &d);
+        if (i == 6) {   // a hand-set cell and a moved item on the player's side first, so the table has something to say about both
+            mid = cur;
+            mid.dt.cell[0][0] = 6000;
+            CnPresetDiff(&mid, &pf, &d);
+        }
+        CnFillTable(&gi, &d, st[i][1], k >= 0 ? kCnPresetUpper[k] : "OLD PACK", 0.0f, 0.0f, CN_TABLE_W, 182.0f, title, sizeof title, 1);
+        Emit(kSheet[i], &gi);
+    }
+}
+
 // the drop classes of the plan's section 3.2 (percent: common, uncommon, rare) of the 21 enemy rows
 static void ClassOf(int e, double *c, double *u, double *r)
 {
@@ -89,11 +122,11 @@ static void DropSet(GrIn *in, const char *title, const double *v, double rest, i
     int i;
     memset(in, 0, sizeof *in);
     in->n = WT_N_ITEMS, in->sel = sel, in->rest = rest, in->title = title, in->scale = g_scale;
-    in->groupName[0] = "Common", in->groupName[1] = "Uncommon", in->groupName[2] = "Rare", in->groupName[3] = "Weapons";
+    { int g; for (g = 0; g < GR_GROUPS; ++g) in->groupName[g] = kCnBandName[g]; }  // v3.80 G2: six groups (D6)
     in->restName = "No Drop";
     in->selRow = in->selCol = -1;
     for (i = 0; i < WT_N_ITEMS; ++i) {
-        in->e[i].v = v[i], in->e[i].group = kWtItems[i].drop, in->e[i].name = kItemName[i];
+        in->e[i].v = v[i], in->e[i].group = CnGraphGroup(kWtItems[i].drop), in->e[i].name = kItemName[i];
     }
 }
 static void Sheet(const char *sheet, const GrIn *base, float w, float h)
@@ -143,6 +176,10 @@ int main(int argc, char **argv)
     enm.groupName[0] = "Monsters", enm.groupName[1] = "Victims", enm.groupName[2] = "Story Ghosts";
     enm.selRow = enm.selCol = -1;
     for (i = 0; i < WT_N_ENEMIES; ++i) enm.e[i].v = (double)kWtDefEnemies[i] / 100.0, enm.e[i].group = kWtEnemies[i].group, enm.e[i].name = kEnemyName[i];
+    if (argc > 2 && !strcmp(argv[2], "table")) {
+        EmitTables();
+        return 0;
+    }
     if (argc > 2 && !strcmp(argv[2], "snap")) {
         for (i = 0; i < GR_STYLES; ++i) {
             g_in = wal;
@@ -171,6 +208,28 @@ int main(int argc, char **argv)
         for (k = 0; k < WT_N_ITEMS; ++k) mtx.m[i][k] = v[k];
     }
     Emit("tiles_matrix", &mtx);
+    {   // v3.80 G2: the three graphs as the pages draw them at 7 rows (440 x 160 units: y 256 .. 416), straight from the real inputs
+        static DtTable t;
+        static GrIn g2;
+        static char title[96], rtitle[40];
+        unsigned sh[WT_N_MAX];
+        memcpy(sh, kWtDefSupply, sizeof(unsigned) * WT_N_SUPPLY);
+        DtInit(&t);
+        CnFillGraph(&g2, &t, 0, 2, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 160.0f, title, sizeof title);
+        Sheet("g2_enemy_drops_default", &g2, 440.0f, 160.0f);
+        // an allocation that uses all six groups: Kit Legendary, Sword of Obedience Mythic, Pitching Wedge Rare, Steel Pipe Common
+        DtSetRar(&t, 2, WTD_LEGENDARY), DtSetRar(&t, 8, WTD_MYTHIC), DtSetRar(&t, 26, WTD_RARE), DtSetRar(&t, 9, WTD_COMMON);
+        for (i = 0; i < WT_N_ENEMIES; ++i)
+            if (kDtRowClass[i] != DTK_NONE) t.num[i][DTG_LEGENDARY] = 1500, t.num[i][DTG_MYTHIC] = 200;
+        CnFillGraph(&g2, &t, 0, 2, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 160.0f, title, sizeof title);
+        Sheet("g2_enemy_drops", &g2, 440.0f, 160.0f);
+        CnFillRarityGraph(&g2, &t, sh, 1, 2, GR_BARS, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle);
+        Sheet("g2_item_rarity", &g2, 440.0f, 160.0f);
+        DtResetRar(&t);
+        CnFillRarityGraph(&g2, &t, sh, 1, 9, GR_BARS, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle);
+        Sheet("g2_item_rarity_default", &g2, 440.0f, 160.0f);
+        Sheet("g2_item_spawns", &itm, 440.0f, 160.0f);
+    }
     mtx.w = 440.0f, mtx.h = 176.0f;   // the wide panel: names shortened by the cut, row pitch 7 units
     Emit("wide_tiles_matrix", &mtx);
     return 0;

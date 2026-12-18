@@ -1,4 +1,5 @@
 // ================================================================ v3.78 CH378: Randomizer > Chances, Enemy Drops, Fine Tune
+// v3.80 G2: Enemy Drops = Rarity picker + Chance (the picked rarity's number of five), Item Rarity (page 23: Item, Rarity, Share, All Weapons, Graph, Reset This Page).
 // Spec: staging\v378\PLAN_RANDOMIZER_378.md section 5, staging\v378\BRIEF_S3A_PAGES.md. Included by layout.inc (before OlBuildPage).
 // The rows are layout.inc's OLK_CHANCE rows (arg = CHR_*), built from layout_sim.h's tables: a record with its own input / getter /
 // line thunks per arg (as wtrows.inc), its value text answered when the game asks for it (CnText, MSG_V73 + CN_VAL0 + row).
@@ -16,17 +17,24 @@ static void GraphSet(const GrIn *in, int lp);  // v3.78 GR378: graph.inc (includ
 static void GraphOff(void);
 #include "chances_sim.h"
 
-typedef char CnRowsFit[CN_VAL0 + 11 <= CN_WHY0 && CN_VAL1 + (CNR_VALN - 11) == CN_LINE1 && CN_LINE1 + 1 == CN_END && CN_END <= V73_N && CNR_N == 22 ? 1 : -1];
-// the text id offset (from MSG_V73) of value row r
-#define CN_VALOFF(r) ((r) < 11 ? CN_VAL0 + (r) : CN_VAL1 + (r) - 11)
+typedef char CnRowsFit[CN_WHY0 + 1 == CN_LINE0 && CN_WHY1 + 1 < CN_LINE1 && CN_LINE1 + 1 == CN_END && CN_END <= V73_N && CNR_N == 27 && CNR_VALN == 22 ? 1 : -1];
+// v3.80 G2: the value text id of row r is MSG_V65 + CN_V65_VAL0 + r (IDS_380.md: G2's V65 96 .. 150; sh4windowmod.c MsgText sends it here)
+#define CN_VALID(r) (MSG_V65 + CN_V65_VAL0 + (r))
 #define CN_GRAPH_X 36.0f
 #define CN_GRAPH_W 440.0f
 #define CN_GRAPH_BOTTOM 416.0f  // (the canvas is 448 high: the description's one line sits under it)
 
+static const char *const kCnRarPickWord[CN_PICK_N] = { OLW_DROPS_RARITY_V_COMMON, OLW_DROPS_RARITY_V_UNCOMMON, OLW_DROPS_RARITY_V_RARE,
+                                                       OLW_DROPS_RARITY_V_LEGENDARY, OLW_DROPS_RARITY_V_MYTHIC };  // Enemy Drops' Rarity picker (WTD_COMMON .. WTD_MYTHIC)
+static const char *const kCnRarWord[WTD_N] = { OLW_RARITY_RARITY_V_COMMON, OLW_RARITY_RARITY_V_UNCOMMON, OLW_RARITY_RARITY_V_RARE,
+                                               OLW_RARITY_RARITY_V_LEGENDARY, OLW_RARITY_RARITY_V_MYTHIC, OLW_RARITY_RARITY_V_BY_SHARE };  // Item Rarity's Rarity row
 static const char *const kCnStyleWord[GR_STYLES] = { OLW_DROPS_GRAPH_V_BARS, OLW_DROPS_GRAPH_V_PIE, OLW_DROPS_GRAPH_V_STRIP,
                                                       OLW_DROPS_GRAPH_V_TILES, OLW_DROPS_GRAPH_V_ODDS };
 static int g_cnEnemy;                    // the picked Enemy Types entry (= the drop table's row), 0 .. 20
 static int g_cnItem;                     // the picked item (Supply Weights order), 0 .. 33
+static int g_cnRarPick;                  // v3.80 G2: Enemy Drops' Rarity picker, 0 .. 4 (= WTD_COMMON .. WTD_MYTHIC; not stored)
+static int g_cnRi;                       // v3.80 G2: Item Rarity's picked item (Supply Weights order), 0 .. 33
+static volatile LONG g_cnStyleRa = GR_BARS;  // v3.80 G2: [Randomizer] GraphRarity
 static volatile LONG g_cnStyle = GR_BARS;  // [Randomizer] GraphDrops
 static volatile LONG g_cnStyleIt = GR_BARS, g_cnStyleEn = GR_BARS;  // v3.78 CH378b: [Randomizer] GraphItems / GraphEnemies
 static int g_cnIs, g_cnEs;               // v3.78 CH378b: the picked item (Item Spawns), the picked enemy (Enemy Spawns)
@@ -41,33 +49,47 @@ static int g_cnLine[CNR_N];              // each row's own line id (Ol4Add)
 static DWORD g_cnValIds[CNR_VALN][2];    // each value row's value table { X, X } (both arrows)
 static BYTE g_cnTxt[CNR_VALN][48];       // the value texts as last asked
 static BYTE g_cnTxtWhy[48];              // "Never dies."
+static BYTE g_cnTxtWhy1[48];             // v3.80 G2: "No item has this rarity."
+static int g_cnRarLine[WTD_N];           // v3.80 G2: Item Rarity > Rarity's line for each value (Ol4Add)
+static int g_cnShareAllLine;             // v3.80 G2: Item Rarity > Share's line for a By Share item ("Its share of every drop.")
 static BYTE g_cnTxtLine[96];             // Fine Tune's folder line
-static int g_cnStyleLine[3][GR_STYLES];  // Graph's line for each style (the plan's value lines, Ol4Add): [0] Enemy Drops, [1] Item Spawns, [2] Enemy Spawns
+static int g_cnStyleLine[4][GR_STYLES];  // Graph's line for each style (the plan's value lines, Ol4Add): [0] Enemy Drops, [1] Item Spawns, [2] Enemy Spawns, [3] Item Rarity
 static int g_cnBuilt;
+// v3.80 G3: the preset overview (Chances is a table page: the table under its rows). g_cnAfter = the preset a load just applied (-1 none): the table
+// then shows BEFORE / NOW from g_cnAfterDiff (the diff made just before the load) until the page is left or another name is picked.
+static int g_cnAfter = -1;
+static CnDiff g_cnDiff, g_cnAfterDiff;
+static PsFile g_cnPf;                    // the preset's text, parsed by PsParse (the same parse a load uses)
+static GrIn g_cnTblIn;
+static char g_cnTblTitle[64];
+static int g_cnTblRev;                   // GrIn.rev: the table's texts are pointers into g_cnDiff, so a rebuild must differ in the input
+typedef struct { int lp, preset, mode, after; LONG dt, wt0, wt1, wt2; } CnTSig;
+static CnTSig g_cnTSig;
 typedef struct { int arg, stopDir; unsigned pressMs, soundMs; WtRep rep; } CnHold;
 static CnHold g_cnh = { -1, 0, 0, 0, { 0, 0, 0 } };
 static LONG g_cnQ, g_cnQRefuse;
 static int g_cnGraphOn;                  // GraphSet was called for the page shown
-typedef struct { int lp, enemy, item, style; LONG dt, wt; } CnSig;
+typedef struct { int lp, enemy, item, style; LONG dt, wt; } CnSig;  // (Item Rarity: enemy = -1)
 static CnSig g_cnSig;
 
 static void CnTexts(void)  // OlLayoutBuild, before the pages
 {
     g_cnBuilt = 0;
     Encode(g_cnTxtWhy, sizeof g_cnTxtWhy, OLW_DROPS_COMMON_GREY);
+    Encode(g_cnTxtWhy1, sizeof g_cnTxtWhy1, OLW_DROPS_CHANCE_GREY);
     Encode(g_cnTxtPreset, sizeof g_cnTxtPreset, "");
 }
-static const BYTE *CnText(int id)  // MsgText: MSG_V73 + CN_VAL0 .. CN_END - 1 (the titles: look.inc LkText)
+static const BYTE *CnText(int id)  // MsgText: the value texts (MSG_V65 + CN_V65_VAL0 + r) and MSG_V73 + CN_WHY0 .. CN_END - 1 (the titles: look.inc LkText)
 {
     const int k = id - MSG_V73;
-    if ((k >= CN_VAL0 && k < CN_VAL0 + 11) || (k >= CN_VAL1 && k < CN_VAL1 + (CNR_VALN - 11))) {
-        const int r = k < CN_VAL1 ? k - CN_VAL0 : k - CN_VAL1 + 11;
+    if (id >= CN_VALID(0) && id < CN_VALID(CNR_VALN)) {
+        const int r = id - CN_VALID(0);
         char b[64];
         unsigned s[WT_N_MAX];
         DtTable t;
         b[0] = 0;
         __try {
-            if (r <= CNR_WEAPON) {  // a share: the group's shown tenths added (the weight pages' own numbers)
+            if (r <= CNR_RWEAPON) {  // a share: the group's shown tenths added (the weight pages' own numbers)
                 const int list = CnGroupList(r);
                 const WtMask G = CnGroupMask(r);
                 const WtShownCache *c = WtCacheGet(list);
@@ -78,9 +100,22 @@ static const BYTE *CnText(int id)  // MsgText: MSG_V73 + CN_VAL0 .. CN_END - 1 (
                 WtFormatShown((int)sum, b, sizeof b);
             } else if (r == CNR_ENEMY) {
                 _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnEnemyName[g_cnEnemy]);
-            } else if (r >= CNR_COMMON && r <= CNR_RARE) {
+            } else if (r == CNR_DRARITY) {
+                _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnRarPickWord[g_cnRarPick]);
+            } else if (r == CNR_DCHANCE) {
                 DtMenuTable(&t);
-                CnFmtPct((int)t.num[g_cnEnemy][r - CNR_COMMON], 0, b, sizeof b);
+                CnFmtPct((int)t.num[g_cnEnemy][g_cnRarPick], 0, b, sizeof b);
+            } else if (r == CNR_RITEM) {
+                _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnItemName[g_cnRi]);
+            } else if (r == CNR_RRARITY) {
+                int g;
+                DtMenuTable(&t);
+                g = DtGetRar(&t, g_cnRi);
+                _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnRarWord[(unsigned)g < WTD_N ? g : 0]);
+            } else if (r == CNR_RSHARE) {
+                WtFormatShown(WtShown(WT_SUPPLY, g_cnRi), b, sizeof b);
+            } else if (r == CNR_RGRAPH) {
+                _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnStyleWord[(unsigned)g_cnStyleRa < GR_STYLES ? g_cnStyleRa : 0]);
             } else if (r == CNR_GRAPH) {
                 _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnStyleWord[(unsigned)g_cnStyle < GR_STYLES ? g_cnStyle : 0]);
             } else if (r == CNR_PRESET) {
@@ -116,15 +151,28 @@ static const BYTE *CnText(int id)  // MsgText: MSG_V73 + CN_VAL0 .. CN_END - 1 (
         return g_cnTxt[r];
     }
     if (k == CN_WHY0) return g_cnTxtWhy[0] == 0x00 ? g_cnTxtWhy : V365_BLANK_TEXT;
+    if (k == CN_WHY1) return g_cnTxtWhy1[0] == 0x00 ? g_cnTxtWhy1 : V365_BLANK_TEXT;
     if (k == CN_LINE0) return g_cnTxtLine[0] == 0x00 ? g_cnTxtLine : V365_BLANK_TEXT;
     if (k == CN_LINE1) return g_cnTxtPreset[0] == 0x00 ? g_cnTxtPreset : V365_BLANK_TEXT;
     return V365_BLANK_TEXT;
 }
 
 // ---------------------------------------------------------------- greys, lines, yellow
-static int CnRowGreyWhy(int arg)  // 0 = live; WTW_* (a weight reason) or -1 = "Never dies."
+#define CN_WHY_NEVER_DIES (-1)
+#define CN_WHY_NO_HOLDER (-2)  // v3.80 G2: "No item has this rarity."
+// v3.80 G2: Chance (Enemy Drops) is grey when the picked rarity holds no item with a share above 0 (the stored shares, the stored allocation)
+static int CnRarityEmpty(void)
 {
-    if (arg <= CNR_WEAPON) {
+    DtTable t;
+    unsigned s[WT_N_MAX];
+    memset(s, 0, sizeof s);
+    WtSupplyShares(s);
+    DtMenuTable(&t);
+    return !CnRarHeld(&t, s, g_cnRarPick);
+}
+static int CnRowGreyWhy(int arg)  // 0 = live; WTW_* (a weight reason), -1 = "Never dies.", -2 = "No item has this rarity."
+{
+    if (arg <= CNR_RWEAPON) {
         const int list = CnGroupList(arg);
         const int why = WtDepsWhy(list);
         if (why != WTW_NONE) return why;
@@ -140,12 +188,17 @@ static int CnRowGreyWhy(int arg)  // 0 = live; WTW_* (a weight reason) or -1 = "
     }
     if (arg == CNR_ISSHARE) return WtGreyWhy(WT_ITEMS, g_cnIs);  // v3.78 CH378b: the weight row's own reasons
     if (arg == CNR_ESSHARE) return WtGreyWhy(WT_ENEMIES, g_cnEs);
-    if (arg >= CNR_COMMON && arg <= CNR_RARE && g_cnEnemy == CN_WHITESTOOL) return -1;
+    if (arg == CNR_RSHARE) return WtGreyWhy(WT_SUPPLY, g_cnRi);  // v3.80 G2: the Supply Weights row's reasons (Already yours, One Weapon game, ..)
+    if (arg == CNR_DCHANCE) {
+        if (g_cnEnemy == CN_WHITESTOOL) return CN_WHY_NEVER_DIES;
+        if (CnRarityEmpty()) return CN_WHY_NO_HOLDER;
+    }
     return 0;
 }
 static int CnRowGrey(int arg) { return CnRowGreyWhy(arg) != 0; }
 static int CnStyleOfRow(int arg, int *grp)  // a Graph row's style (and which line table), -1 = not a Graph row
 {
+    if (arg == CNR_RGRAPH) return *grp = 3, (int)g_cnStyleRa;
     if (arg == CNR_GRAPH) return *grp = 0, (int)g_cnStyle;
     if (arg == CNR_ISGRAPH) return *grp = 1, (int)g_cnStyleIt;
     if (arg == CNR_ESGRAPH) return *grp = 2, (int)g_cnStyleEn;
@@ -155,6 +208,7 @@ static int CnShareWtArg(int arg)  // v3.78 CH378b: a Share row's weight row arg 
 {
     if (arg == CNR_ISSHARE) return WtArgOf(WT_ITEMS, g_cnIs);
     if (arg == CNR_ESSHARE) return WtArgOf(WT_ENEMIES, g_cnEs);
+    if (arg == CNR_RSHARE) return WtArgOf(WT_SUPPLY, g_cnRi);  // v3.80 G2: [SupplyWeights] as the old Supply Weights rows
     return -1;
 }
 static int CnRowDesc(int arg)
@@ -166,7 +220,20 @@ static int CnRowDesc(int arg)
     const int wa = CnShareWtArg(arg);
     if (arg == CNR_PRESET && g_cnTxtPreset[0] == 0x00 && (int)(g_cnPresetTick - GetTickCount()) > 0) return MSG_V73 + CN_LINE1;  // armed / a result
     if (wa >= 0 && wa == g_wh.refuseArg && GetTickCount() - g_wh.refuseTick < 1000) return MSG_V65 + V65_WHY0 + WTW_ONE_ON - 1;
+    if (!why && arg == CNR_RRARITY) {  // v3.80 G2: the picked value's line (Common: .. By Share: ..)
+        DtTable t;
+        int g;
+        DtMenuTable(&t);
+        g = DtGetRar(&t, g_cnRi);
+        return (unsigned)g < WTD_N && g_cnRarLine[g] ? g_cnRarLine[g] : (int)line;
+    }
+    if (!why && arg == CNR_RSHARE && g_cnShareAllLine) {  // a By Share item: its share of every drop
+        DtTable t;
+        DtMenuTable(&t);
+        if (DtGetRar(&t, g_cnRi) == WTD_WEAPON) return g_cnShareAllLine;
+    }
     if (!why) return st >= 0 && st < GR_STYLES && g_cnStyleLine[grp][st] ? g_cnStyleLine[grp][st] : (int)line;
+    if (why == CN_WHY_NO_HOLDER) return LkGrey65(OLW_DROPS_CHANCE_GREY, line, MSG_V73 + CN_WHY1);
     if (why < 0) return LkGrey65(OLW_DROPS_COMMON_GREY, line, MSG_V73 + CN_WHY0);
     return LkGrey65(kWtWhyWords[why], line, MSG_V65 + V65_WHY0 + why - 1);
 }
@@ -191,14 +258,16 @@ static int CnRowYellow(int arg)  // RowChangedDraw: the number against the Optio
 {
     int i;
     if (!g_snapOn) return 0;
-    if (arg <= CNR_WEAPON) {
+    if (arg <= CNR_RWEAPON) {
         const int list = CnGroupList(arg);
         const WtMask G = CnGroupMask(arg);
         for (i = 0; i < WtListN(list); ++i)
             if ((G >> i & 1u) && WtRowChanged(list, i)) return 1;
         return 0;
     }
-    if (arg >= CNR_COMMON && arg <= CNR_RARE) return g_dtT.num[g_cnEnemy][arg - CNR_COMMON] != g_dtSnap.num[g_cnEnemy][arg - CNR_COMMON];
+    if (arg == CNR_DCHANCE) return g_dtT.num[g_cnEnemy][g_cnRarPick] != g_dtSnap.num[g_cnEnemy][g_cnRarPick];
+    if (arg == CNR_RRARITY) return g_dtT.rar[g_cnRi] != g_dtSnap.rar[g_cnRi];  // v3.80 G2: the allocation is part of the snapshot (DtTable.rar)
+    if (arg == CNR_RSHARE) return WtRowChanged(WT_SUPPLY, g_cnRi);
     if (arg == CNR_CHANCE) return g_dtT.cell[g_cnEnemy][g_cnItem] != g_dtSnap.cell[g_cnEnemy][g_cnItem];
     if (arg == CNR_ISSHARE) return WtRowChanged(WT_ITEMS, g_cnIs);  // v3.78 CH378b: against the weight lists' own snapshot
     if (arg == CNR_ESSHARE) return WtRowChanged(WT_ENEMIES, g_cnEs);
@@ -212,7 +281,7 @@ static void CnStyleWrite(int arg)
 {
     int grp = 0;
     const int st = CnStyleOfRow(arg, &grp);
-    if (st >= 0 && st < GR_STYLES) RzWrite(grp == 0 ? "GraphDrops" : grp == 1 ? "GraphItems" : "GraphEnemies", kCnStyleWord[st]);
+    if (st >= 0 && st < GR_STYLES) RzWrite(grp == 0 ? "GraphDrops" : grp == 1 ? "GraphItems" : grp == 2 ? "GraphEnemies" : "GraphRarity", kCnStyleWord[st]);
 }
 // Reset This Page: the list back to its defaults (the weight store's own edit bookkeeping: written ~0.5 s later, yellow against the
 // Options-open snapshot, the exit question and "No" cover it)
@@ -237,6 +306,39 @@ static void CnPresetSay(const char *t, DWORD ms)
     Encode(g_cnTxtPreset, sizeof g_cnTxtPreset, t);
     g_cnPresetTick = GetTickCount() + ms;
 }
+// v3.80 G3: the settings in use (the same places a load reads its undo values from: the ini for the words, the stores for the tables)
+static void CnReadCur(CnSet *c)
+{
+    char b[PS_VALUE_MAX + 1];
+    int j;
+    DtTable t;
+    CnSetDefault(c);
+    GetPrivateProfileStringA("Gameplay", "SupplyDrops", c->supply, b, sizeof b, g_iniPath), strcpy_s(c->supply, sizeof c->supply, b);
+    GetPrivateProfileStringA("Gameplay", "EnemyCopies", c->copies, b, sizeof b, g_iniPath), strcpy_s(c->copies, sizeof c->copies, b);
+    GetPrivateProfileStringA("Gameplay", "EnemyRevive", c->revive, b, sizeof b, g_iniPath), strcpy_s(c->revive, sizeof c->revive, b);
+    for (j = 0; j < CN_RZ_N; ++j) {
+        GetPrivateProfileStringA("Randomizer", kCnRzKey[j], c->rz[j], b, sizeof b, g_iniPath), strcpy_s(c->rz[j], sizeof c->rz[j], b);
+    }
+    DtMenuTable(&t);
+    c->dt = t;
+    GpLock();
+    memcpy(c->sI, g_wtS[WT_ITEMS], sizeof(unsigned) * WT_N_ITEMS);
+    memcpy(c->sE, g_wtS[WT_ENEMIES], sizeof(unsigned) * WT_N_ENEMIES);
+    memcpy(c->sS, g_wtS[WT_SUPPLY], sizeof(unsigned) * WT_N_SUPPLY);
+    GpUnlock();
+    {
+        unsigned s[WT_N_MAX];
+        memset(s, 0, sizeof s);
+        c->tilt = (WtSupplyShares(s) & WTP_TILT) != 0;
+    }
+}
+static void CnTableCompute(int idx, CnDiff *d)  // the settings in use against built-in preset idx
+{
+    static CnSet cur;
+    CnReadCur(&cur);
+    PsParse(kCnPresets[idx & 3].text, kCnPresets[idx & 3].length, &g_cnPf, NULL, NULL);
+    CnPresetDiff(&cur, &g_cnPf, d);
+}
 static void CnPresetEnter(void)
 {
     char b[112];
@@ -249,11 +351,17 @@ static void CnPresetEnter(void)
         return;
     }
     g_cnPresetArm = -1;
+    __try {
+        CnTableCompute(g_cnPreset & 3, &g_cnAfterDiff);  // v3.80 G3: what the load will change, made before it (the table keeps it as BEFORE / NOW)
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        memset(&g_cnAfterDiff, 0, sizeof g_cnAfterDiff);
+    }
 #if V373_HAVE_PRESETS
     r = PsLoadPreset(g_cnPreset & 3);
 #else
     r = 0;
 #endif
+    g_cnAfter = r > 0 ? (g_cnPreset & 3) : -1;
     if (r > 0) _snprintf_s(b, sizeof b, _TRUNCATE, "%s loaded.", kCnPresetName[g_cnPreset & 3]);
     else _snprintf_s(b, sizeof b, _TRUNCATE, "%s could not be loaded. See the log.", kCnPresetName[g_cnPreset & 3]);
     CnPresetSay(b, 5000);
@@ -266,7 +374,7 @@ static int CnStep(int arg, int dir, int pts)
     int cur, nv, got, row = g_cnEnemy;
     DtTable t;
     if (CnRowGrey(arg)) return 0;
-    if (arg <= CNR_WEAPON) {  // a share: 0.5 % of its list (the hold's faster phases: 2.5 %)
+    if (arg <= CNR_RWEAPON) {  // a share: 0.5 % of its list (the hold's faster phases: 2.5 %)
         const int list = CnGroupList(arg);
         const WtMask E = WtCacheGet(list)->E;
         const int n = WtListN(list);
@@ -305,22 +413,37 @@ static int CnStep(int arg, int dir, int pts)
     case CNR_ISITEM:
         g_cnIs = CnWrap(g_cnIs, dir, WT_N_ITEMS);
         return 1;
+    case CNR_DRARITY:  // v3.80 G2: the picker wraps over the five rarities
+        g_cnRarPick = CnWrap(g_cnRarPick, dir, CN_PICK_N);
+        return 1;
+    case CNR_RITEM:
+        g_cnRi = CnWrap(g_cnRi, dir, WT_N_ITEMS);
+        return 1;
+    case CNR_RGRAPH:
+        InterlockedExchange(&g_cnStyleRa, CnWrap((int)g_cnStyleRa, dir, GR_STYLES));
+        CnStyleWrite(arg);
+        return 1;
+    case CNR_RRARITY:  // the item's rarity: one of the five (a weapon also By Share), wrapping; the stored allocation changes (DtTable.rar)
+        DtMenuTable(&t);
+        cur = DtGetRar(&t, g_cnRi);
+        nv = CnRarNext(cur, g_cnRi, dir);
+        got = DtEditRar(g_cnRi, nv);
+        return got >= 0 && got != cur;
     case CNR_ESITEM:
         g_cnEs = CnWrap(g_cnEs, dir, WT_N_ENEMIES);
         return 1;
     case CNR_PRESET:
         g_cnPreset = CnWrap(g_cnPreset, dir, 4);
         g_cnPresetArm = -1, g_cnPresetTick = 0;  // another name: the confirm and its message are gone
+        g_cnAfter = -1;                           // v3.80 G3: and the table compares again
         Encode(g_cnTxtPreset, sizeof g_cnTxtPreset, "");
         return 1;
-    case CNR_COMMON:
-    case CNR_UNCOMMON:
-    case CNR_RARE:
+    case CNR_DCHANCE:  // v3.80 G2: the picked rarity's number (Enemy Drops' five)
         DtMenuTable(&t);
-        cur = (int)t.num[row][arg - CNR_COMMON];
+        cur = (int)t.num[row][g_cnRarPick];
         nv = CnStepSigned(cur, dir, pts, CN_NUM_STEP);  // v3.79 R1: pts is signed (Left < 0)
         if (nv == cur) return 0;
-        got = DtEditNum(row, arg - CNR_COMMON, nv);  // the stored value comes back: the edit stops where the total would pass 100 %
+        got = DtEditNum(row, g_cnRarPick, nv);  // the stored value comes back: the edit stops where the total would pass 100 %
         return got >= 0 && got != cur;
     case CNR_CHANCE: {
         unsigned s[WT_N_MAX];
@@ -349,6 +472,8 @@ static void CnLeave(void)  // the cursor left the row / Options opened again: fo
     memset(&g_cnSig, 0, sizeof g_cnSig);
     g_cnSig.lp = -1;
     g_cnPresetArm = -1, g_cnPresetTick = 0;  // v3.78 CH378b: a new Options opening: no waiting confirm
+    g_cnAfter = -1;                           // v3.80 G3: the page was left: the table is the comparison again
+    memset(&g_cnTSig, 0, sizeof g_cnTSig);
 }
 static int CnRowInput(int arg)  // the page input calls the cursor row's input every frame
 {
@@ -365,12 +490,13 @@ static int CnRowInput(int arg)  // the page input calls the cursor row's input e
         Encode(g_cnTxtPreset, sizeof g_cnTxtPreset, "");
     }
     if (CnShareWtArg(arg) >= 0) return WtRowInput(CnShareWtArg(arg));  // v3.78 CH378b: the weight row's own edit (hold, grey, settle)
-    if (arg == CNR_ISRESET || arg == CNR_ESRESET) {  // v3.78 CH378b: Reset This Page: Enter or a click
-        const int list = arg == CNR_ISRESET ? WT_ITEMS : WT_ENEMIES;
+    if (arg == CNR_ISRESET || arg == CNR_ESRESET || arg == CNR_RRESET) {  // v3.78 CH378b: Reset This Page: Enter or a click
+        const int list = arg == CNR_ISRESET ? WT_ITEMS : arg == CNR_ESRESET ? WT_ENEMIES : WT_SUPPLY;
         if (!FcClickOk()) return 0;
-        CnResetList(list);
+        if (arg == CNR_RRESET) DtEditResetRar();  // v3.80 G2: Item Rarity: the default allocation (the shares just below) ..
+        CnResetList(list);                        // .. and the default shares
         CnClick();
-        if (LogQuota(&g_cnQ, 40)) LogV("chances: Reset This Page: %s back to its defaults", list == WT_ITEMS ? "Item Types" : "Enemy Types");
+        if (LogQuota(&g_cnQ, 40)) LogV("chances: Reset This Page: %s back to its defaults", list == WT_ITEMS ? "Item Spawns" : list == WT_ENEMIES ? "Enemy Spawns" : "Item Rarity");
         return 0;
     }
     if (arg == CNR_FOLLOW || arg == CNR_RESET) {  // actions: Enter or a click
@@ -378,7 +504,7 @@ static int CnRowInput(int arg)  // the page input calls the cursor row's input e
         if (arg == CNR_FOLLOW) DtEditClearCell(g_cnEnemy, g_cnItem);
         else DtEditResetRow(g_cnEnemy);
         CnClick();
-        if (LogQuota(&g_cnQ, 40)) LogV("chances: %s: %s%s%s", arg == CNR_FOLLOW ? "Follow Group" : "Reset This Enemy", kCnEnemyName[g_cnEnemy],
+        if (LogQuota(&g_cnQ, 40)) LogV("chances: %s: %s%s%s", arg == CNR_FOLLOW ? "Follow Rarity" : "Reset This Enemy", kCnEnemyName[g_cnEnemy],
                                        arg == CNR_FOLLOW ? " / " : "", arg == CNR_FOLLOW ? kCnItemName[g_cnItem] : "");
         return 0;
     }
@@ -397,7 +523,8 @@ static int CnRowInput(int arg)  // the page input calls the cursor row's input e
         return 0;
     }
     if (arg == CNR_ENEMY || arg == CNR_ITEM || arg == CNR_GRAPH || arg == CNR_PRESET || arg == CNR_ISITEM || arg == CNR_ESITEM ||
-        arg == CNR_ISGRAPH || arg == CNR_ESGRAPH) {  // pickers: a press, no repeat
+        arg == CNR_ISGRAPH || arg == CNR_ESGRAPH || arg == CNR_DRARITY || arg == CNR_RITEM || arg == CNR_RRARITY ||
+        arg == CNR_RGRAPH) {  // pickers: a press, no repeat
         if (!press) return 0;
         CnStep(arg, press, 1);
         CnClick();
@@ -443,6 +570,7 @@ static void CnFrame(int lp)
     unsigned s[WT_N_MAX];
     int fl, n;
     float y;
+    if (lp != LP_CHANCES) g_cnAfter = -1;  // v3.80 G3: the page was left: the table is the comparison again
     if (g_olOn && (lp == LP_ITEMSP || lp == LP_ENEMYSP)) {  // v3.78 CH378b: the list's shares (GraphSet compares: only a change rebuilds)
         static GrIn sg;
         static char stitle[2][16];
@@ -458,6 +586,52 @@ static void CnFrame(int lp)
         GraphSet(&sg, lp);
         g_cnGraphOn = 1;
         g_cnSig.lp = -1;
+        return;
+    }
+    if (g_olOn && lp == LP_RARITY) {  // v3.80 G2: Item Rarity: every item coloured by its rarity (the stored allocation), the picked one marked
+        static GrIn rg;
+        static char rtitle[40];
+        now.lp = lp, now.enemy = -1, now.item = g_cnRi, now.style = (int)g_cnStyleRa;
+        now.dt = g_dtSerial, now.wt = g_wtSerial[WT_SUPPLY];
+        if (g_cnGraphOn && !memcmp(&now, &g_cnSig, sizeof now)) return;
+        n = g_lpCount[lp];
+        y = (float)(96 + 22 * (n > 0 ? n - 1 : 0) + 24 + 4);
+        DtMenuTable(&t);
+        memset(s, 0, sizeof s);
+        fl = WtSupplyShares(s);
+        CnFillRarityGraph(&rg, &t, s, (fl & WTP_TILT) != 0, g_cnRi, (unsigned)g_cnStyleRa < GR_STYLES ? (int)g_cnStyleRa : GR_BARS, CN_GRAPH_X, y,
+                          CN_GRAPH_W, CN_GRAPH_BOTTOM - y, rtitle, sizeof rtitle);
+        GraphSet(&rg, lp);
+        g_cnGraphOn = 1;
+        g_cnSig = now;
+        return;
+    }
+    if (g_olOn && lp == LP_CHANCES) {  // v3.80 G3: the preset overview below the six rows
+        CnTSig ts;
+        const int idx = g_cnPreset & 3;
+        const int armed = g_cnPresetArm >= 0 && (int)(g_cnPresetTick - GetTickCount()) > 0;
+        const int mode = g_cnAfter >= 0 ? 2 : armed ? 1 : 0;
+        memset(&ts, 0, sizeof ts);
+        ts.lp = lp, ts.preset = idx, ts.mode = mode, ts.after = g_cnAfter, ts.dt = g_dtSerial;
+        ts.wt0 = g_wtSerial[WT_ITEMS], ts.wt1 = g_wtSerial[WT_ENEMIES], ts.wt2 = g_wtSerial[WT_SUPPLY];
+        if (g_cnGraphOn && !memcmp(&ts, &g_cnTSig, sizeof ts)) return;
+        if (mode != 2) {
+            __try {
+                CnTableCompute(idx, &g_cnDiff);
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                static LONG s_f;
+                memset(&g_cnDiff, 0, sizeof g_cnDiff);
+                if (LogQuota(&s_f, 3)) LogAnomaly("chances", "the preset overview faulted");
+            }
+        }
+        n = g_lpCount[lp];
+        y = (float)(96 + 22 * (n > 0 ? n - 1 : 0) + 24 + 4);
+        CnFillTable(&g_cnTblIn, mode == 2 ? &g_cnAfterDiff : &g_cnDiff, mode, kCnPresetUpper[idx], CN_TABLE_X, y, CN_TABLE_W, CN_GRAPH_BOTTOM - y,
+                    g_cnTblTitle, sizeof g_cnTblTitle, ++g_cnTblRev);
+        GraphSet(&g_cnTblIn, lp);
+        g_cnGraphOn = 1;
+        g_cnSig.lp = -1;
+        g_cnTSig = ts;
         return;
     }
     if (!g_olOn || (lp != LP_DROPS && lp != LP_FINETUNE)) {
@@ -504,6 +678,9 @@ static void CnReadIni(void)  // [Randomizer] GraphDrops (Bars, Pie, Strip, Tiles
     b[0] = 0;
     if (!RzReadRaw("GraphEnemies", b, sizeof b)) b[0] = 0;
     InterlockedExchange(&g_cnStyleEn, CnStyleOfWord(b));
+    b[0] = 0;  // v3.80 G2: Item Rarity's style
+    if (!RzReadRaw("GraphRarity", b, sizeof b)) b[0] = 0;
+    InterlockedExchange(&g_cnStyleRa, CnStyleOfWord(b));
 }
 
 // ---------------------------------------------------------------- the thunks and the records
@@ -512,13 +689,13 @@ static void CnReadIni(void)  // [Randomizer] GraphDrops (Bars, Pie, Strip, Tiles
     static int __cdecl CnGet##n(void) { return 0; } \
     static int __cdecl CnDs##n(void) { return CnRowDesc(n); }
 CN_ROW(0) CN_ROW(1) CN_ROW(2) CN_ROW(3) CN_ROW(4) CN_ROW(5) CN_ROW(6) CN_ROW(7) CN_ROW(8) CN_ROW(9) CN_ROW(10) CN_ROW(11) CN_ROW(12)
-CN_ROW(13) CN_ROW(14) CN_ROW(15) CN_ROW(16) CN_ROW(17) CN_ROW(18) CN_ROW(19) CN_ROW(20) CN_ROW(21)
+CN_ROW(13) CN_ROW(14) CN_ROW(15) CN_ROW(16) CN_ROW(17) CN_ROW(18) CN_ROW(19) CN_ROW(20) CN_ROW(21) CN_ROW(22) CN_ROW(23) CN_ROW(24) CN_ROW(25) CN_ROW(26)
 static const void *const kCnIn[CNR_N] = { CnIn0, CnIn1, CnIn2, CnIn3, CnIn4, CnIn5, CnIn6, CnIn7, CnIn8, CnIn9, CnIn10, CnIn11, CnIn12,
-    CnIn13, CnIn14, CnIn15, CnIn16, CnIn17, CnIn18, CnIn19, CnIn20, CnIn21 };
+    CnIn13, CnIn14, CnIn15, CnIn16, CnIn17, CnIn18, CnIn19, CnIn20, CnIn21, CnIn22, CnIn23, CnIn24, CnIn25, CnIn26 };
 static const void *const kCnGet[CNR_N] = { CnGet0, CnGet1, CnGet2, CnGet3, CnGet4, CnGet5, CnGet6, CnGet7, CnGet8, CnGet9, CnGet10, CnGet11, CnGet12,
-    CnGet13, CnGet14, CnGet15, CnGet16, CnGet17, CnGet18, CnGet19, CnGet20, CnGet21 };
+    CnGet13, CnGet14, CnGet15, CnGet16, CnGet17, CnGet18, CnGet19, CnGet20, CnGet21, CnGet22, CnGet23, CnGet24, CnGet25, CnGet26 };
 static const void *const kCnDs[CNR_N] = { CnDs0, CnDs1, CnDs2, CnDs3, CnDs4, CnDs5, CnDs6, CnDs7, CnDs8, CnDs9, CnDs10, CnDs11, CnDs12,
-    CnDs13, CnDs14, CnDs15, CnDs16, CnDs17, CnDs18, CnDs19, CnDs20, CnDs21 };
+    CnDs13, CnDs14, CnDs15, CnDs16, CnDs17, CnDs18, CnDs19, CnDs20, CnDs21, CnDs22, CnDs23, CnDs24, CnDs25, CnDs26 };
 
 // layout.inc OlBuildPage: an OLK_CHANCE row's record (d->arg = CHR_*, d->label / d->desc its words); 0 = left out
 static int CnRowFill(DWORD *r, const OlRowDef *d, const DWORD *actIds)
@@ -531,6 +708,17 @@ static int CnRowFill(DWORD *r, const OlRowDef *d, const DWORD *actIds)
         g_cnStyleLine[0][GR_STRIP] = Ol4Add(OLW_DROPS_GRAPH_VD_STRIP), g_cnStyleLine[0][GR_TILES] = Ol4Add(OLW_DROPS_GRAPH_VD_TILES);
         g_cnStyleLine[0][GR_ODDS] = Ol4Add(OLW_DROPS_GRAPH_VD_ODDS);
     }
+    if (a == CNR_RGRAPH) {  // v3.80 G2: Item Rarity's styles
+        g_cnStyleLine[3][GR_BARS] = Ol4Add(OLW_RARITY_GRAPH_VD_BARS), g_cnStyleLine[3][GR_PIE] = Ol4Add(OLW_RARITY_GRAPH_VD_PIE);
+        g_cnStyleLine[3][GR_STRIP] = Ol4Add(OLW_RARITY_GRAPH_VD_STRIP), g_cnStyleLine[3][GR_TILES] = Ol4Add(OLW_RARITY_GRAPH_VD_TILES);
+        g_cnStyleLine[3][GR_ODDS] = Ol4Add(OLW_RARITY_GRAPH_VD_ODDS);
+    }
+    if (a == CNR_RRARITY) {  // v3.80 G2: the line of each value
+        g_cnRarLine[WTD_COMMON] = Ol4Add(OLW_RARITY_RARITY_VD_COMMON), g_cnRarLine[WTD_UNCOMMON] = Ol4Add(OLW_RARITY_RARITY_VD_UNCOMMON);
+        g_cnRarLine[WTD_RARE] = Ol4Add(OLW_RARITY_RARITY_VD_RARE), g_cnRarLine[WTD_LEGENDARY] = Ol4Add(OLW_RARITY_RARITY_VD_LEGENDARY);
+        g_cnRarLine[WTD_MYTHIC] = Ol4Add(OLW_RARITY_RARITY_VD_MYTHIC), g_cnRarLine[WTD_WEAPON] = Ol4Add(OLW_RARITY_RARITY_VD_BY_SHARE);
+    }
+    if (a == CNR_RSHARE) g_cnShareAllLine = Ol4Add("Its share of every drop.");  // a By Share item's line (LAYOUT_380 section 5)
     if (a == CNR_ISGRAPH) {  // v3.78 CH378b
         g_cnStyleLine[1][GR_BARS] = Ol4Add(OLW_ITEMSPAWNS_GRAPH_VD_BARS), g_cnStyleLine[1][GR_PIE] = Ol4Add(OLW_ITEMSPAWNS_GRAPH_VD_PIE);
         g_cnStyleLine[1][GR_STRIP] = Ol4Add(OLW_ITEMSPAWNS_GRAPH_VD_STRIP), g_cnStyleLine[1][GR_TILES] = Ol4Add(OLW_ITEMSPAWNS_GRAPH_VD_TILES);
@@ -542,7 +730,7 @@ static int CnRowFill(DWORD *r, const OlRowDef *d, const DWORD *actIds)
         g_cnStyleLine[2][GR_ODDS] = Ol4Add(OLW_ENEMYSPAWNS_GRAPH_VD_ODDS);
     }
     if (a < CNR_VALN) {
-        g_cnValIds[a][0] = g_cnValIds[a][1] = MSG_V73 + CN_VALOFF(a);
+        g_cnValIds[a][0] = g_cnValIds[a][1] = (DWORD)CN_VALID(a);
         FillRow(r, kCnIn[a], kCnGet[a], g_cnValIds[a], 2, Ol4Add(d->label), kCnDs[a]);
     } else {
         FillRow(r, kCnIn[a], (const void *)0x51EB10, actIds, 1, Ol4Add(d->label), kCnDs[a]);  // an action (Button Config's shape)

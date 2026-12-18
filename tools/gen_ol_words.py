@@ -40,7 +40,8 @@ import layout_data as L  # noqa: E402
 MAX = {'L': 18, 'V': 13, 'D': 52, 'T': 28, 'S': 52}  # label, value, description, title, an added sentence (PLAN section 3)
 # v3.59 TV359: one named value at 14 (Effects > Filter "Thermal Vision"; tools\valbox_check.py: the Effects box takes it at
 # every Menu Font); every other value keeps 13 (gen_layout.py MAX_VALUE_EXC, test\ol_words_test.c MaxFor)
-MAX_EXC = {'OLW_EFFECTS_FILTER_V_THERMAL_VISION': 14}  # v3.59 TV359
+MAX_EXC = {'OLW_EFFECTS_FILTER_V_THERMAL_VISION': 14,  # v3.59 TV359
+           'OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION': 14}  # v3.80: the same word on the same page (the same value box)
 # PLAN section 3: delayed settings end with "Next room.". The plan's Randomizer value lines drop it "to stay one line";
 # every one of them still fits 52 with it, so R1 keeps the delay on screen: the _VDT_ / _DT variants (lint-checked)
 TAG = ' Next room.'
@@ -141,16 +142,16 @@ EXTRA34 = [
     ('OLW_PV_STOCK_SHIPPED_NOKEY', 'D', 'On: the shipped picture, also in a pause.'),  # v3.60 PV360: PreviewKey=None
     ('OLW_PV_LIVE_MINE', 'D', 'Live: your picture; a pause shows its scene.'),  # v3.60 PV360: Live with your picture
     ('OLW_MON_ONE', 'D', 'Only one monitor is connected now.'),  # v3.62 DS362: Display > Monitor, grey (monwatch.inc)
-    # v3.62 SK362: the Spirit Key's On line by the key in use (spiritkey.inc SkTextOn; %s = SpiritKeyBind, 3 characters at
+    # v3.80 E1: Toggle Vision's line by the vision (the first %s) and the key in use (spiritkey.inc SkTextOn); was: the Spirit Key's On line by the key in use (spiritkey.inc SkTextOn; %s = SpiritKeyBind, 3 characters at
     # most: fmt_len counts it as 2, the lines stay <= 50) and Duration / Cooldown's grey reason
-    ('OLW_SK_ON_KEYPAD', 'D', 'On: %s, or both strafe buttons together.'),  # v3.62 SK362
+    ('OLW_SK_ON_KEYPAD', 'D', '%s: %s, or both strafe buttons together.'),  # v3.62 SK362
     # v3.64 OL364: pass 2 (D5, D8): SK_ON_KEY is SkTextOn's line only with SpiritKeyPad=0, when the strafe chord is off too,
     # so "only" is true (was "On: the %s key fades it in and out."); SK_ON_NONE D3, D8 (was "On: no key and no strafes (see
     # SH4Refined.log).")
-    ('OLW_SK_ON_KEY', 'D', 'On: the %s key only.'),  # v3.62 SK362: SpiritKeyPad=0  # v3.64 OL364
-    ('OLW_SK_ON_PAD', 'D', 'On: both strafe buttons together.'),  # v3.62 SK362: no key (None, or taken)
-    ('OLW_SK_ON_NONE', 'D', 'On: no key or buttons set. See SH4Refined.log.'),  # v3.62 SK362  # v3.64 OL364
-    ('OLW_SK_NEEDS_KEY', 'D', 'Needs Spirit Key On.'),  # v3.62 SK362
+    ('OLW_SK_ON_KEY', 'D', '%s: the %s key only.'),  # v3.62 SK362: SpiritKeyPad=0  # v3.64 OL364
+    ('OLW_SK_ON_PAD', 'D', '%s: both strafe buttons together.'),  # v3.62 SK362: no key (None, or taken)
+    ('OLW_SK_ON_NONE', 'D', '%s: no key or buttons set. See SH4Refined.log.'),  # v3.62 SK362  # v3.64 OL364
+    ('OLW_SK_NEEDS_KEY', 'D', 'Needs Toggle Vision on.'),  # v3.62 SK362
     # v3.64 OL364: OA1-7 renames the row Menu Sides (was OLW_DISPLAY_WIDE_SIDES_GREY); pass 2 D3 (was "Not available this
     # start (see SH4Refined.log).")
     ('OLW_DISPLAY_MENU_SIDES_GREY', 'D', 'Not available this start. See SH4Refined.log.'),  # v3.62 WS362  # v3.62 MERGE: Wide Sides when neither the cut-scene nor the menu hooks are in  # v3.64 OL364
@@ -174,7 +175,7 @@ EXTRA365 = [
     ('OLW_T_WIDE_SCREEN', 'T', 'Wide Screen'), ('OLW_T_YOUR_CONTENT', 'T', 'Custom Content'), ('OLW_BACK_SOUND', 'D', 'Back to Sound.'),
     ('OLW_YCONTENT_YOUR_CHEATS_GREY', 'D', 'Needs Your Content on.'),  # the DEPS reason of Your Cheats (layout_data.py grey=)
     ('OLW_WTW_ITEMS_OFF', 'D', 'Needs Items on.'), ('OLW_WTW_ENEMIES_OFF', 'D', 'Needs Enemies on.'),
-    ('OLW_WTW_SUPPLY_OFF', 'D', 'Needs Supply Drops on.'), ('OLW_WTW_OWNED', 'D', 'Already yours.'),
+    ('OLW_WTW_SUPPLY_OFF', 'D', 'Needs Drop Rate on.'), ('OLW_WTW_OWNED', 'D', 'Already yours.'),
     ('OLW_WTW_NEVER_LOOSE', 'D', 'Its model is in too few rooms.')  # v3.65 FIX3 F8  # v3.67 WP367: was 'Never found lying around.'  # v3.68 A368: the Options Layout session's words (its review of v3.67's, 2026-12-02); v3.67 'Its model loads in few rooms.'
     , ('OLW_WTW_NEVER_DROPS', 'D', 'No pickup script for it.'),  # v3.67 WP367: was 'Never drops.'
     ('OLW_WTW_NEED_PISTOL', 'D', 'Drops once you own the pistol.'), ('OLW_WTW_NEED_REVOLVER', 'D', 'Drops once you own the revolver.'),  # v3.65 FIX3 F8
@@ -189,7 +190,7 @@ EXTRA365 = [
     # v3.70 fix 2 (Modes audit D7 / D8): Frame Pacing's grey reason (the row is inert at 30 fps and with FrameMode 1; "Frame Rate" is the row's in-game
     # name) and Ghosts Appear's Any Time line while Cynthia's create wrapper is out (only Jasper and Richard come before they die)
     ('OLW_DISPLAY_FRAME_PACING_GREY', 'D', 'Needs a Frame Rate above 30 in true frames.'),
-    ('OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN', 'D', 'Any Time: Jasper and Richard before they die.'),
+    ('OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN', 'D', 'Any Time: Jasper and Richard before they die.'),
     # v3.65 FIX3 E1: OLW_RZ_SEED_LINE removed (unused; the line is randomizer.inc's RZ_SEED_LINE_NG)
 ]
 EXTRA += EXTRA365
@@ -213,10 +214,20 @@ EXTRA378 = [('OLW_T_CHANCES', 'T', 'Chances'), ('OLW_T_ITEM_SPAWNS', 'T', 'Item 
             ('OLW_BACK_CHANCES', 'D', 'Back to Chances.'), ('OLW_BACK_ENEMY_DROPS', 'D', 'Back to Enemy Drops.'),
             ('OLW_DROPS_COMMON_GREY', 'D', 'Never dies.')]
 EXTRA += EXTRA378
+# v3.80 L0: titles of the pages the v3.80 layout adds (look.inc draws "Parent > Page"): Chances > Item Rarity (id 23), Effects > Setup
+# (id 20) and the 15 unused ids 22, 24 .. 37 (Back-only shells; no row opens them)
+EXTRA380 = [('OLW_T_ITEM_RARITY', 'T', 'Item Rarity'), ('OLW_T_SETUP', 'T', 'Setup'), ('OLW_T_UNUSED', 'T', 'Unused')]
+EXTRA += EXTRA380
+# v3.80 E4: the fog rows' grey reason (Fog Density / Colour / Scatter while Fog is Off, dof.inc FogRowDesc) and Fog's line where the
+# room's depth probe turned the fog off (GAPS_380 G10: 'Not available in this room.')
+EXTRA380E4 = [('OLW_DOF_FOG_GREY', 'D', 'Needs Fog on.'), ('OLW_DOF_FOG_NA_ROOM', 'D', 'Not available in this room.')]
+EXTRA += EXTRA380E4
+# v3.80 G2: Enemy Drops' Chance grey reason when the picked rarity holds no item (the rows Common / Uncommon / Rare are gone)
+EXTRA380G2 = [('OLW_DROPS_CHANCE_GREY', 'D', 'No item has this rarity.')]
+EXTRA += EXTRA380G2
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
 # (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'
 # order: test\layout_sim_test.c checks every key against WtKey)
-WEIGHT_SECTIONS = {'RandomizerItems': 0, 'RandomizerEnemies': 34, 'SupplyWeights': 55}
 KIND_CHAR = {'value': 'v', 'bar': 'b', 'folder': 'f', 'combo': 'c', 'screen': 's', 'action': 'a', 'info': 'i',
              'dynamic': 'd'}  # v3.73: a dynamic row (layout_sim.h OLK_DYN; dynrows.inc fills its words)
 
@@ -283,21 +294,7 @@ def main():
     for name, kind, text in EXTRA:
         add(name, kind, text, 'R4' if name in r4 else 'v3.65' if name in r365 else 'v3.66' if name in r366 else 'v3.70.1' if name in r3701 else 'R1')  # v3.54 OL34: its own texts say R4  # v3.66 PK366: + v3.66
 
-    # v3.65 RZ365A: the weight rows by page, each with its arg, row name (its label), line and ini key
-    wpages, wcount = [], dict((k, 0) for k in WEIGHT_SECTIONS)
-    for p in L.PAGES:
-        rows = []
-        for r in p['rows']:
-            m = re.match(r'^\[(\w+)\] (\w+)$', r['ini'] or '')
-            if r['kind'] != 'value' or not m or m.group(1) not in WEIGHT_SECTIONS:
-                continue
-            sect, key = m.group(1), m.group(2)
-            rows.append((WEIGHT_SECTIONS[sect] + wcount[sect], r['name'], r['desc'], sect, key))
-            wcount[sect] += 1
-        if rows:
-            wpages.append((p['id'], rows))
-    if wcount != {'RandomizerItems': 34, 'RandomizerEnemies': 21, 'SupplyWeights': 34}:
-        raise SystemExit('the weight rows: %r (want 34 / 21 / 34)' % wcount)
+    # v3.80 L0: no weight rows any more (the Item Types / Enemy Types / Supply Weights pages are gone): OL_PLAN_W_* and OL_PLAN_WROWS are not written
 
     bad = []
     for kind, name in words:
@@ -388,19 +385,6 @@ def main():
                 vi = ident(v['label'])
                 out.append('    X(%s, %s, OLW_%s_V_%s, %s) \\' % (cstr(p['id']), cstr(r['name']), rn, vi,
                                                               'OLW_%s_VD_%s' % (rn, vi) if v['desc'] else '0'))
-    out.append('')
-    # v3.65 RZ365A: the weight rows (layout_sim.h builds the weight pages' rows from these; test\layout_sim_test.c checks
-    # them): per page OL_PLAN_W_<PAGE>(X) and all of them in OL_PLAN_WROWS(X): X(arg, page id, row name, line, section, key)
-    out.append('// v3.65 RZ365A: the weight rows (arg = weights_sim.h WT_ARG_*: Item Types 0..33, Enemy Types 34..54, Supply Weights')
-    out.append('// 55..88; page id, row name = its label, its line, the ini section and key), per page and all of them')
-    for pid, rows in wpages:
-        out.append('#define OL_PLAN_W_%s(X) \\' % ident(pid))
-        for a, n, d, sect, key in rows:
-            out.append('    X(%d, %s, %s, %s, %s, %s) \\' % (a, cstr(pid), cstr(n), cstr(d), cstr(sect), cstr(key)))
-        out.append('')
-    out.append('#define OL_PLAN_WROWS(X) \\')
-    for pid, rows in wpages:
-        out.append('    OL_PLAN_W_%s(X) \\' % ident(pid))
     out.append('')
     out.append('static const OlMapEntry kOlMap[] = {')
     for m in maps:

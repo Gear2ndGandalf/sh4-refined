@@ -43,7 +43,7 @@ static int Max(char kind) { return kind == 'L' ? 18 : kind == 'V' ? 13 : kind ==
 // every other value keeps 13 (tools\gen_ol_words.py MAX_EXC, gen_layout.py MAX_VALUE_EXC)
 static int MaxFor(char kind, const char *name, const char *s)
 {
-    if (kind == 'V' && !strcmp(name, "OLW_EFFECTS_FILTER_V_THERMAL_VISION") && !strcmp(s, "Thermal Vision")) return 14;
+    if (kind == 'V' && (!strcmp(name, "OLW_EFFECTS_FILTER_V_THERMAL_VISION") || !strcmp(name, "OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION")) && !strcmp(s, "Thermal Vision")) return 14;  // v3.80 L0: the second 14-letter value (Toggle Vision)
     return Max(kind);
 }
 static int ShowMax(const char *show) { return !strcmp(show, "Thermal Vision") ? 14 : 13; }  // v3.59 TV359
@@ -86,7 +86,8 @@ static const char *const kGpFollow[] = { "Off", "Monsters", "Victims", "Monsters
 static const char *const kHbBars[] = { "Off", "Locked Target", "All Near" };                     // hudbars.inc kHbName[HB_K_BARS]
 static const char *const kSubEdge[] = { "Shadow", "None", "Outline", "Outline+Shadow" };          // sh4windowmod.c kSubName[SUB_EDGE]
 static const char *const kFxFilter[] = { "None", "CRT", "Vivid", "Sepia", "Old Film", "Night Vision", "Night Vision Mono",
-                                         "Thermal", "Spirit Vision", "Vignette" };               // sh4windowmod.c kFxName[FX_FILTER]
+                                         "Thermal", "Spirit Vision", "Vignette", "Red Remains", "Infrared Film",
+                                         "Otherworld Rust", "Memo Sketch" };  // sh4windowmod.c kFxName[FX_FILTER] (fxorder_sim.h FX_FILTER_WORDS; v3.80 E2: + 4)
 static const char *const kInvOnOff[] = { "Off", "On" };                                          // inventory.inc kInvName
 static const char *const kZeroOne[] = { "0", "1" };                                              // [ExtraMenu] *, [Camera] Enable, cfg bytes
 static const char *const kPcSteal[] = { "Off", "5", "10" };                                      // playercheats.inc kPcIni[PC_LS]
@@ -98,13 +99,15 @@ static const char *const kWaRowIni[3] = { "WideArt", "Black", "FullWidth" };  //
 // v3.71 DF371: kDofIni gone (its map went with the Depth of Field row)  // v3.63 WA363: the Wide Sides row writes kMwSidesIni[WIDEART / BLACK]
 static const char *const kMvIni[] = { "Original", "Zoom", "FullWidth" };  // v3.69 P1: movie_sim.h MvIni (the older Pillarbox / Fill are read, never written)
 static const char *const kMonFifth[] = { "Display 5" };  // v3.64 OL364: OA1-7 Fifth (MonLabel(4)'s old word; [Window] Monitor keeps the device name)
+static const char *const kGpDropIni[] = { "Off", "Rare", "Normal", "Abundant" };  // v3.80 L0: gameplay.inc kGpName[GP_DROP]; x0.5 / x1 / x2 on screen
 static const MapIni kMapIni[] = {
+    { OLM_DROPS_DROP_RATE, kGpDropIni, 4, "gameplay.inc kGpName[GP_DROP] (Drop Rate: Off / x0.5 / x1 / x2)" },  // v3.80 L0
     { OLM_DISPLAY_MONITOR, kMonFifth, 1, "sh4windowmod.c MonLabel (the fifth monitor's old word)" },  // v3.64 OL364
     { OLM_POWERS_ECHO_DOUBLES, kGpEcho, 3, "gameplay.inc kGpName[GP_ECHO]" },
     { OLM_ENEMIES_DOOR_CHASE, kGpFollow, 4, "gameplay.inc kGpName[GP_FOLLOW]" },
     { OLM_INTERFACE_ENEMY_HEALTH, kHbBars, 3, "hudbars.inc kHbName" },
     { OLM_SUBTITLES_EDGE, kSubEdge, 4, "sh4windowmod.c kSubName[SUB_EDGE]" },
-    { OLM_EFFECTS_FILTER, kFxFilter, 10, "sh4windowmod.c kFxName[FX_FILTER]" },
+    { OLM_EFFECTS_FILTER, kFxFilter, 14, "sh4windowmod.c kFxName[FX_FILTER]" },  // v3.80 E2: 14
     { OLM_ENEMIES_REVEAL_METHOD, kFiModeName, FI_MODE_N, "fadein_sim.h kFiModeName" },  // v3.58 MN358: Reveal Method (was Fade In)
     { OLM_GRAIN_STRENGTH, kFxNoise, 4, "sh4windowmod.c kFxName[FX_NOISE]" },  // v3.58 MN358: Ultra on screen, Very High in the ini
     // v3.56 RI356: Room 302 Items shows its ini words (Off / Shuffle / Random): no map any more
@@ -115,7 +118,7 @@ static const MapIni kMapIni[] = {
     { OLM_PAUSE_LOAD_GAME, kZeroOne, 2, "[ExtraMenu] Load" }, { OLM_PAUSE_QUICK_SAVE, kZeroOne, 2, "[ExtraMenu] QuickSave" },
     { OLM_PAUSE_QUICK_LOAD, kZeroOne, 2, "[ExtraMenu] QuickLoad" }, { OLM_PAUSE_EILEEN, kZeroOne, 2, "[ExtraMenu] Eileen" },  // v3.56 MN356
     { OLM_CAMERA_CAMERA_MODE, kZeroOne, 2, "[Camera] Enable" }, { OLM_CONTROLS_DEFAULT_SPEED, kZeroOne, 2, "cfg+0x18" },  // v3.64 OL364
-    { OLM_ET_GHOSTS_GHOSTS_APPEAR, kZeroOne, 2, "[Randomizer] StoryGhosts (rando_sim.h kRzGhostsIni)" },  // v3.70 P4
+    { OLM_ENEMYSPAWNS_GHOSTS_APPEAR, kZeroOne, 2, "[Randomizer] StoryGhosts (rando_sim.h kRzGhostsIni)" },  // v3.70 P4
     { OLM_SUBTITLES_SUBTITLES, kZeroOne, 2, "cfg+0x12" }, { OLM_GRAIN_FILM_GRAIN, kZeroOne, 2, "cfg+0x14" },
     { OLM_SHADOWS_SHADOWS, kZeroOne, 2, "cfg+0x19" },
     { OLM_INTERFACE_HEALTH_GAUGE, kInvOnOff, 2, "cfg+0x09 (the game's Off / On)" },
@@ -126,12 +129,13 @@ static const MapIni kMapIni[] = {
     { OLM_ROOM302_INVERT_LOOK, kFpCam, 2, "cfg+0x16 (the game's Normal / Reverse)" },
     { OLM_WIDESCREEN_MOVIES, kMvIni, 3, "movie_sim.h MvIni ([Window] Movies: Original / Zoom / FullWidth)" },  // v3.69 P1 (Display > Wide Screen > Movies)
     { OLM_WIDESCREEN_CUTSCENES, kWsCutIni, WS_CUT_N, "ws_sim.h kWsCutIni ([Window] CutsceneView)" },  // v3.61 WS361  // v3.70.1 P3: Cutscenes
-    { OLM_SPIRITKEY_DURATION, kSkDurIni, 5, "spiritkey_sim.h kSkDurIni ([Gameplay] SpiritDuration)" },  // v3.62 SK362  // v3.64 OL364
-    { OLM_SPIRITKEY_COOLDOWN, kSkCoolIni, 5, "spiritkey_sim.h kSkCoolIni ([Gameplay] SpiritCooldown)" },  // v3.62 SK362  // v3.64 OL364
+    { OLM_EFFECTS_TOGGLE_VISION, kSkSetIni, SKV_N, "spiritkey_sim.h kSkSetIni ([Gameplay] SpiritKey: Off / Night Vision / Night Vision Mono / Thermal / Spirit Vision)" },  // v3.80 E1
+    { OLM_SETUP_VISION_DURATION, kSkDurIni, 5, "spiritkey_sim.h kSkDurIni ([Gameplay] SpiritDuration)" },  // v3.62 SK362  // v3.64 OL364
+    { OLM_SETUP_VISION_COOLDOWN, kSkCoolIni, 5, "spiritkey_sim.h kSkCoolIni ([Gameplay] SpiritCooldown)" },  // v3.62 SK362  // v3.64 OL364
     // v3.71 DF371: OLM_DOF_DEPTH_OF_FIELD gone (In Play / In Cutscenes: the screen words are the ini words)
     { OLM_WIDESCREEN_MENUS, kWaRowIni, 3, "menuwide_sim.h kMwSidesIni ([Window] MenuSides: the row's WideArt / Black / FullWidth)" },  // v3.70.1 P3: Menus, + FullWidth  // v3.63 WA363  // v3.64 OL364
     { OLM_GAMEPLAY_LOG_DETAIL, kLogLevelIni, LOG_ROW_N, "loglevel_sim.h kLogLevelIni ([Log] Level 1 .. 4: Gameplay > Log Detail)" },  // v3.68 C LD368
-    { OLM_EFFECTS_PREVIEW, kPvModeName, PVM_N, "preview_sim.h kPvModeName ([ScreenEffects] Preview: Off / Stock / Live; Stock shows as On)" },  // v3.77 ON377
+    { OLM_SETUP_PREVIEW, kPvModeName, PVM_N, "preview_sim.h kPvModeName ([ScreenEffects] Preview: Off / Stock / Live; Stock shows as On)" },  // v3.77 ON377
 };
 
 static void TestMaps(void)
@@ -168,6 +172,15 @@ static void TestMaps(void)
             for (k = 0; k < mi->n; ++k)
                 if (k != j) CHECK(strcmp(show, OlShow(mi->map, mi->ini[k])) != 0, "%s: %s and %s show alike", mi->where, mi->ini[j], mi->ini[k]);
         }
+    }
+    covered[OLM_RARITY_RARITY] = 1;  // v3.80 L0: unit G2 (the Rarity words) adds its ini table (E1's Toggle Vision table is above)
+    for (i = 0; i < SKV_N; ++i) {  // v3.80 E1: the screen words of spiritkey_sim.h are the layout's words
+        static const char *const kLay[SKV_N] = { OLW_EFFECTS_TOGGLE_VISION_V_OFF, OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_VISION,
+                                                 OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_MONO, OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION,
+                                                 OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION };
+        CHECK(!strcmp(kSkShow[i], kLay[i]), "Toggle Vision value %d: kSkShow %s, layout %s", i, kSkShow[i], kLay[i]);
+        CHECK(!strcmp(OlShow(OLM_EFFECTS_TOGGLE_VISION, kSkSetIni[i]), kLay[i]), "Toggle Vision: ini %s shows %s", kSkSetIni[i],
+              OlShow(OLM_EFFECTS_TOGGLE_VISION, kSkSetIni[i]));
     }
     for (m = 0; m < OLM_N; ++m) CHECK(covered[m], "map %d has no ini table in this test", m);
     CHECK(!strcmp(OlShow(OLM_POWERS_ECHO_DOUBLES, "Off"), "Off"), "a word outside the map shows as written");
@@ -295,13 +308,13 @@ static void TestIniWords(void)
         CHECK(!strcmp(OLW_CAMERA_CAMERA_MODE_L, "Camera Mode") && !strcmp(OlIni(OLM_CAMERA_CAMERA_MODE, OLW_CAMERA_CAMERA_MODE_V_GAME), "0") &&
               !strcmp(OlIni(OLM_CAMERA_CAMERA_MODE, OLW_CAMERA_CAMERA_MODE_V_SHOULDER), "1"), "Camera Mode: [Camera] Enable stays 1 / 0");
         CHECK(!strcmp(OLW_HENRYBODY_SHOW_BODY_L, "Show Body") && !strcmp(OLW_CONTROLS_WORLD_FOV_L, "World FOV") &&
-              !strcmp(OLW_CONTROLS_ROOM_302_FOV_L, "Room 302 FOV") && !strcmp(OLW_SPIRITKEY_DURATION_L, "Duration") &&
-              !strcmp(OLW_SPIRITKEY_COOLDOWN_L, "Cooldown") && !strcmp(OLW_ITEMS_MEDALLION_L, "Medallion"), "OA1's names");
-        CHECK(!strcmp(OlIni(OLM_SPIRITKEY_DURATION, OLW_SPIRITKEY_DURATION_V_30_S), "30") &&
-              !strcmp(OlIni(OLM_SPIRITKEY_COOLDOWN, OLW_SPIRITKEY_COOLDOWN_V_5_S), "5"), "Duration / Cooldown keep the seconds as ini words");
+              !strcmp(OLW_CONTROLS_ROOM_302_FOV_L, "Room 302 FOV") && !strcmp(OLW_SETUP_VISION_DURATION_L, "Vision Duration") &&
+              !strcmp(OLW_SETUP_VISION_COOLDOWN_L, "Vision Cooldown") && !strcmp(OLW_COMBAT_MEDALLION_L, "Medallion"), "OA1's names (v3.80 L0: Duration / Cooldown under Effects > Setup, Medallion in Combat)");
+        CHECK(!strcmp(OlIni(OLM_SETUP_VISION_DURATION, OLW_SETUP_VISION_DURATION_V_30_S), "30") &&
+              !strcmp(OlIni(OLM_SETUP_VISION_COOLDOWN, OLW_SETUP_VISION_COOLDOWN_V_5_S), "5"), "Duration / Cooldown keep the seconds as ini words");
         CHECK(!strcmp(OLW_INTERFACE_CURSE_METER_VD_ON, "On: a ring shows Eileen's curse.") && !strstr(OLW_INTERFACE_CURSE_METER_VD_ON, " her ") &&
               !strstr(OLW_INTERFACE_CURSE_METER_D, " her "), "Curse Meter says Eileen, not her (v3.63.3 QA issue 2)");
-        CHECK(!strcmp(OLW_T_SPIRITKEY, "Spirit Key") && !strcmp(OLW_BACK_POWERS, "Back to Powers."), "the Spirit Key page's title and Back");
+        CHECK(!strcmp(OLW_T_SETUP, "Setup") && !strcmp(OLW_T_ITEM_RARITY, "Item Rarity") && !strcmp(OLW_BACK_POWERS, "Back to Powers."), "v3.80 L0: the Setup and Item Rarity titles");
     }
     printf("ini words: Quick Charge, Turn or Strafe, Reroll, Reveal Method, Strength, Thermal Vision checked\n");  // v3.59 TV359
 }
@@ -362,15 +375,15 @@ static void TestV365(void)
     static const char *const kWhy[WTW_N] = { "", OLW_WTW_ITEMS_OFF, OLW_WTW_ENEMIES_OFF, OLW_WTW_SUPPLY_OFF, OLW_WTW_OWNED,
         OLW_WTW_NEVER_LOOSE, OLW_WTW_NEVER_DROPS, OLW_WTW_NEED_PISTOL, OLW_WTW_NEED_REVOLVER, OLW_WTW_CRASH_GUARD, OLW_WTW_ONE_ON,
         OLW_WTW_ONE_WEAPON, OLW_WTW_NO_ROOM, OLW_WTW_WORLD, OLW_WTW_NOT_LOADED, OLW_WTW_NO_TEXT, OLW_WTW_PIPE };  // v3.67 WP367: + 30, 31
-    static const char *const kDesign8[13] = { "", "Needs Items on.", "Needs Enemies on.", "Needs Supply Drops on.", "Already yours.",
+    static const char *const kDesign8[13] = { "", "Needs Items on.", "Needs Enemies on.", "Needs Drop Rate on.", "Already yours.",
         "Its model is in too few rooms.", "No pickup script for it.", "Drops once you own the pistol.", "Drops once you own the revolver.",  // v3.65 FIX3 F8 / N4  // v3.67 WP367: 5, 6 say why  // v3.68 A368: 5 in the Options Layout session's words
         "Needs the Gum Head crash fix.", "At least one must stay above 0 %.", "Out in One Weapon games.", "Not placed anywhere yet." };
-    typedef struct { int arg; const char *page, *name, *line, *sect, *key; } WRow;
-#define WR_X(a, p, n, d, sc, k) { a, p, n, d, sc, k },
-    static const WRow kW[] = { OL_PLAN_WROWS(WR_X) };
-#undef WR_X
-    static const char *const kDeps[] = { OLW_RANDO_INCLUDE_ROOM_VD_OFF, OLW_RANDO_INCLUDE_ROOM_VD_ON, OLW_RANDO_ITEM_TYPES_D,
-                                         OLW_RANDO_ENEMY_TYPES_D, OLW_ITEMS_SUPPLY_WEIGHTS_D };
+    // v3.80 L0: the weight rows are gone (OL_PLAN_WROWS removed); the reasons are still composed with the Chances Share lines
+    typedef struct { const char *page, *name, *line; } WRow;
+    static const WRow kW[] = { { "chances", "Share", OLW_ITEMSPAWNS_SHARE_D }, { "chances", "Share", OLW_ENEMYSPAWNS_SHARE_D },
+                               { "chances", "All Weapons", OLW_ITEMSPAWNS_ALL_WEAPONS_D }, { "chances", "All Ghosts", OLW_ENEMYSPAWNS_ALL_GHOSTS_D } };
+    static const char *const kDeps[] = { OLW_RANDO_INCLUDE_ROOM_VD_OFF, OLW_RANDO_INCLUDE_ROOM_VD_ON, OLW_RANDO_CHANCES_D,
+                                         OLW_CHANCES_ENEMY_DROPS_D, OLW_CHANCES_ITEM_RARITY_D };
     const int nw = (int)(sizeof kW / sizeof kW[0]);
     int w, i, worst = 0;
     char o[160];  // v3.65 FIX3 E1
@@ -383,7 +396,7 @@ static void TestV365(void)
         for (w = 0; w < 6; ++w) CHECK(!strcmp(kWhy[kAt[w]], kV67[w]) && strlen(kV67[w]) <= 30, "v3.67 reason %d is \"%s\" (%d chars)", kAt[w], kV67[w], (int)strlen(kV67[w]));
     }
     for (w = 1; w < 13; ++w) CHECK(!strcmp(kWhy[w], kDesign8[w]), "reason %d is DESIGN 8's \"%s\" (has \"%s\")", w, kDesign8[w], kWhy[w]);
-    CHECK(nw == WT_ARG_N, "%d weight rows", nw);
+    
     for (w = 1; w < WTW_N; ++w) {
         for (i = 0; i < nw + 5; ++i) {
             const char *own = i < nw ? kW[i].line : kDeps[i - nw];
@@ -393,8 +406,7 @@ static void TestV365(void)
             if (n > worst) worst = n;
         }
     }
-    for (i = 0; i < nw; ++i) CHECK(strlen(kW[i].line) + 4 <= 80 && strlen(kW[i].name) + 4 <= 40,
-                                   "%s / %s: its line and label fit wtrows.inc's buffers", kW[i].page, kW[i].name);
+    for (i = 0; i < nw; ++i) CHECK(strlen(kW[i].line) + 4 <= 80 && strlen(kW[i].name) + 4 <= 40, "%s / %s: its line and label fit", kW[i].page, kW[i].name);
     // v3.65 FIX3 E1: OLW_RZ_SEED_LINE is gone (the code builds "Seed n, new each New Game" itself)
     printf("v3.65: %d reasons x %d lines composed, the longest %d\n", WTW_N - 1, nw + 5, worst);
 }

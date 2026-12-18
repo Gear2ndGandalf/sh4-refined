@@ -314,6 +314,93 @@ static void TestIni(void)
     }
 }
 
+// v3.80 E1: Toggle Vision (the parse table, the target of each value, the messages, the flash light of each vision)
+static void TestVision(void)
+{
+    static const struct { const char *in; int v, known; } kT[] = {
+        { "Off", SKV_OFF, 1 }, { "off", SKV_OFF, 1 }, { "OFF", SKV_OFF, 1 }, { "0", SKV_OFF, 1 },
+        { "On", SKV_SPIRIT, 1 }, { "on", SKV_SPIRIT, 1 }, { "ON", SKV_SPIRIT, 1 }, { "1", SKV_SPIRIT, 1 },
+        { "Night Vision", SKV_NV, 1 }, { "night vision", SKV_NV, 1 }, { "NIGHT VISION", SKV_NV, 1 },
+        { "Night Vision Mono", SKV_MONO, 1 }, { "night vision mono", SKV_MONO, 1 }, { "Night Mono", SKV_MONO, 1 },
+        { "Thermal", SKV_THERMAL, 1 }, { "THERMAL", SKV_THERMAL, 1 }, { "Thermal Vision", SKV_THERMAL, 1 },
+        { "Spirit Vision", SKV_SPIRIT, 1 }, { "spirit vision", SKV_SPIRIT, 1 }, { "  Thermal", SKV_THERMAL, 1 },
+        { "2", SKV_OFF, 0 }, { "Spirit", SKV_OFF, 0 }, { "Night", SKV_OFF, 0 }, { "", SKV_OFF, 0 }, { "Yes", SKV_OFF, 0 },
+    };
+    int i, known, v;
+    char b[48], src[1 << 16];
+    FILE *f;
+    for (i = 0; i < (int)(sizeof kT / sizeof kT[0]); ++i) {
+        v = SkVisionParse(kT[i].in, &known);
+        CHECK(v == kT[i].v && known == kT[i].known, "parse \"%s\": %d known %d (want %d known %d)", kT[i].in, v, known, kT[i].v, kT[i].known);
+    }
+    CHECK(SkVisionParse(NULL, &known) == SKV_OFF && !known, "NULL: Off");
+    for (i = 0; i < SKV_N; ++i) {  // every written word and every screen word reads back as itself
+        CHECK(SkVisionParse(kSkSetIni[i], &known) == i && known, "ini word %s reads back", kSkSetIni[i]);
+        CHECK(SkVisionParse(kSkShow[i], &known) == i && known, "screen word %s reads back", kSkShow[i]);
+    }
+    CHECK(SKV_N == 5 && !strcmp(kSkSetIni[SKV_MONO], "Night Vision Mono") && !strcmp(kSkSetIni[SKV_THERMAL], "Thermal"), "the ini words are the Filter row's");
+    // the target of each value (screenfx.inc's enum: FXF_NONE, CRT, VIVID, SEPIA, OLDFILM, NV, NVMONO, THERMAL, GHOST)
+    CHECK(SkTargetOf(SKV_OFF) == 0 && SkTargetOf(SKV_NV) == 5 && SkTargetOf(SKV_MONO) == 6 && SkTargetOf(SKV_THERMAL) == 7 &&
+          SkTargetOf(SKV_SPIRIT) == 8 && SkTargetOf(-1) == 0 && SkTargetOf(SKV_N) == 0, "target per value");
+    f = fopen("../src/screenfx.inc", "rb");
+    CHECK(f != NULL, "../src/screenfx.inc readable (run from test\\)");
+    if (f) {
+        size_t n = fread(src, 1, sizeof src - 1, f);
+        const char *e;
+        src[n] = 0;
+        fclose(f);
+        e = strstr(src, "enum { FXF_NONE, FXF_CRT, FXF_VIVID, FXF_SEPIA, FXF_OLDFILM, FXF_NV, FXF_NVMONO, FXF_THERMAL, FXF_GHOST,");
+        CHECK(e != NULL, "screenfx.inc's FXF enum has the four specials at 5 .. 8 (the code asserts it too)");
+    }
+    for (i = 1; i < SKV_N; ++i) CHECK(SkVisionLook(i) == (i == SKV_NV ? SKL_NV : i == SKV_MONO ? SKL_MONO : i == SKV_THERMAL ? SKL_THERMAL : SKL_SPIRIT), "look %d", i);
+    CHECK(SkVisionLook(SKV_OFF) == SKL_PLAIN, "Off: plain look");
+    // the messages
+    SkRestText(b, sizeof b, 7);
+    CHECK(!strcmp(b, "The vision rests: 7 s"), "rest text (%s)", b);
+    SkRestText(b, sizeof b, 0);
+    CHECK(!strcmp(b, "The vision rests: 1 s"), "rest text never below 1 s (%s)", b);
+    SkRestText(b, sizeof b, 60);
+    CHECK(!strcmp(b, "The vision rests: 60 s") && strstr(b, "Spirit") == NULL, "rest text is general (%s)", b);
+    for (i = 1; i < SKV_N; ++i) {
+        char want[48];
+        SkOwnText(b, sizeof b, i);
+        sprintf(want, "%s is your Filter", kSkShow[i]);
+        CHECK(!strcmp(b, want) && strlen(b) < 40, "refusal text: %s", b);
+    }
+    SkOwnText(b, sizeof b, SKV_SPIRIT);
+    CHECK(!strcmp(b, "Spirit Vision is your Filter"), "the Spirit Vision refusal keeps its words");
+    SkOwnText(b, 8, SKV_THERMAL);
+    CHECK(b[7] == 0, "a short buffer is terminated");
+    // the flash's light follows the chosen vision (out of the user's look at the peak, into the vision's as it falls)
+    for (i = 1; i < SKV_N; ++i) {
+        float rgb[3];
+        const int vl = SkVisionLook(i);
+        SkFlashRgbV(2, 1, 1, SKL_PLAIN, vl, rgb);
+        CHECK(fabsf(rgb[0] - kSkLight[vl][0]) < 1e-5f && fabsf(rgb[2] - kSkLight[vl][2]) < 1e-5f, "into vision %d: the flash ends in its light", i);
+        SkFlashRgbV(1, 0, 0, SKL_PLAIN, vl, rgb);
+        CHECK(fabsf(rgb[1] - kSkLight[vl][1]) < 1e-5f, "out of vision %d: the flash starts in its light", i);
+        SkFlashRgbV(2, 1, 0, SKL_NV, vl, rgb);
+        CHECK(fabsf(rgb[1] - kSkLight[SKL_NV][1]) < 1e-5f, "out of vision %d: it ends in the user's look", i);
+    }
+    {   // SkFlashRgb stays the Spirit Vision case
+        float a[3], c[3];
+        SkFlashRgb(2, 0.4f, 1, SKL_THERMAL, a);
+        SkFlashRgbV(2, 0.4f, 1, SKL_THERMAL, SKL_SPIRIT, c);
+        CHECK(a[0] == c[0] && a[1] == c[1] && a[2] == c[2], "SkFlashRgb is SkFlashRgbV with Spirit Vision");
+    }
+    {   // the cycle is the same for every vision: the switch at the peak, the Filter back, a cooldown (the state machine knows no target)
+        SkState s;
+        int a, fr, sw = 0;
+        SkReset(&s);
+        SkStep(&s, 1.0f / 60, 1, 1, 0, 10, 5);
+        a = Run(&s, 1.0f / 60, 100, 10, 5, SKA_TO_SPIRIT, &fr);
+        sw = (a & SKA_TO_SPIRIT) != 0;
+        CHECK(sw && s.spirit, "the switch comes at the flash's peak for any vision");
+        a = SkStep(&s, 0, 1, 0, 1, 10, 5);
+        CHECK((a & SKA_FORCED) && (a & SKA_TO_USER) && s.st == SKS_COOL, "a forced end (a Filter change) puts the Filter back and starts the cooldown");
+    }
+}
+
 // the numbers of one transition for the mock-up: per frame at 30 fps, the phase, u, in, the drain and a radial profile
 static void Dump(void)
 {
@@ -364,6 +451,7 @@ int main(int argc, char **argv)
     TestFlash();
     TestChord();
     TestIni();
+    TestVision();
     printf("spiritkey_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

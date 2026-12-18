@@ -426,16 +426,16 @@ static const char *const kGpName[GP_N][GP_VMAX] = {
 };
 // v3.53 OL1: the plan's names (Movement Speed -> Move Speed, Medallion Durability -> Medallion, Enemy Copies -> Extra
 // Enemies, Enemies Follow -> Door Chase, Revive Enemies -> Enemies Return); the ini keys stay kGpIniKey
-static const char *const kGpLabel[GP_N] = { OLW_PLAYER_MOVE_SPEED_L, OLW_ITEMS_MEDALLION_L, OLW_PLAYER_REGENERATION_L,  // v3.64 OL364
+static const char *const kGpLabel[GP_N] = { OLW_PLAYER_MOVE_SPEED_L, OLW_COMBAT_MEDALLION_L, OLW_PLAYER_REGENERATION_L,  // v3.64 OL364
                                             OLW_COMBAT_ONE_HIT_KILL_L, OLW_POWERS_DEATH_PRESENCE_L, OLW_POWERS_AFTER_SHOCK_L,
                                             OLW_POWERS_ECHO_DOUBLES_L, OLW_POWERS_ECHO_COUNT_L, OLW_ENEMIES_EXTRA_ENEMIES_L,
-                                            OLW_ENEMIES_DOOR_CHASE_L, OLW_ITEMS_SUPPLY_DROPS_L, OLW_ENEMIES_ENEMIES_RETURN_L };
-static const char *const kGpDescTxt[GP_N] = { OLW_PLAYER_MOVE_SPEED_D, OLW_ITEMS_MEDALLION_D,  // v3.53 OL1: the plan's lines  // v3.64 OL364
+                                            OLW_ENEMIES_DOOR_CHASE_L, OLW_DROPS_DROP_RATE_L, OLW_ENEMIES_ENEMIES_RETURN_L };
+static const char *const kGpDescTxt[GP_N] = { OLW_PLAYER_MOVE_SPEED_D, OLW_COMBAT_MEDALLION_D,  // v3.53 OL1: the plan's lines  // v3.64 OL364
                                               "Playable Eileen's healing after time unhurt.",  // review REV-010: GpSnapshot puts in PE's RegenDelay
                                               OLW_COMBAT_ONE_HIT_KILL_D, OLW_POWERS_DEATH_PRESENCE_D, OLW_POWERS_AFTER_SHOCK_D,
                                               OLW_POWERS_ECHO_DOUBLES_D, OLW_POWERS_ECHO_COUNT_D,
                                               OLW_ENEMIES_EXTRA_ENEMIES_D,  // v3.58 MN358: no "Next room." (the user; was OLW_EXTRA_ENEMIES_R1_D)
-                                              OLW_ENEMIES_DOOR_CHASE_D, OLW_ITEMS_SUPPLY_DROPS_D, OLW_ENEMIES_ENEMIES_RETURN_D };
+                                              OLW_ENEMIES_DOOR_CHASE_D, OLW_DROPS_DROP_RATE_D, OLW_ENEMIES_ENEMIES_RETURN_D };
 static const float kMoveK[4] = { 1.0f, 1.25f, 1.5f, 2.0f };
 static const float kMedK[4] = { 1.0f, 2.0f, 3.0f, 4.0f };
 static const char *const kRegenRate[4] = { NULL, "15", "18.75", "30" };  // Playable Eileen [Defense] RegenRate
@@ -853,12 +853,12 @@ static void GpTexts(void)
     Encode(g_txtGp[GPM_ECD1], 56, OLW_POWERS_ECHO_DOUBLES_VD_COPY);  // v3.30 ECHO330 (was the three v3.29 lines)
     Encode(g_txtGp[GPM_ECD2], 56, OLW_POWERS_ECHO_DOUBLES_VD_CAST);
     Encode(g_txtGp[GPM_ECD3], 56, "How many shadows (turn Echo Doubles on first).");  // v3.53 OL1: kept (OL2 owns the grey rows' reason lines)
-    Encode(g_txtGp[GPM_DRD1], 56, OLW_ITEMS_SUPPLY_DROPS_VD_NORMAL);  // SUPPLY DROPS
-    Encode(g_txtGp[GPM_DRD2], 56, OLW_ITEMS_SUPPLY_DROPS_VD_ABUNDANT);  // v3.38 DR338 (was Generous)
-    Encode(g_txtGp[GPM_DRD3], 56, OLW_ITEMS_SUPPLY_DROPS_VD_RARE);      // v3.38 DR338
+    Encode(g_txtGp[GPM_DRD1], 56, OLW_DROPS_DROP_RATE_VD_X1);  // SUPPLY DROPS
+    Encode(g_txtGp[GPM_DRD2], 56, OLW_DROPS_DROP_RATE_VD_X2);  // v3.38 DR338 (was Generous)
+    Encode(g_txtGp[GPM_DRD3], 56, OLW_DROPS_DROP_RATE_VD_X0_5);      // v3.38 DR338
     Encode(g_txtGp[GPM_DRNA], 56, OLW_NA_GAME);
     for (k = 0; k < GP_N; ++k) {
-        const int map = k == GP_ECHO ? OLM_POWERS_ECHO_DOUBLES : k == GP_FOLLOW ? OLM_ENEMIES_DOOR_CHASE : -1;  // v3.53 OL1: Copy / Cast, Both on screen
+        const int map = k == GP_ECHO ? OLM_POWERS_ECHO_DOUBLES : k == GP_FOLLOW ? OLM_ENEMIES_DOOR_CHASE : k == GP_DROP ? OLM_DROPS_DROP_RATE : -1;  // v3.80 L0: Drop Rate shows Off / x0.5 / x1 / x2 (the ini words stay)  // v3.53 OL1: Copy / Cast, Both on screen
         Encode(g_txtGp[GPM_L0 + k], 56, kGpLabel[k]);
         Encode(g_txtGp[GPM_D0 + k], 56, kGpDescTxt[k]);
         for (v = 0; v < GP_VMAX; ++v) {

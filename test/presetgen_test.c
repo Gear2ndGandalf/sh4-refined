@@ -1,3 +1,7 @@
+// v3.80 G3: the presets no longer carry the eight [Randomizer] switches (QUESTIONS Q2: a preset does not touch the Randomizer's choices), every
+// [DropTable] line has five numbers (common, uncommon, rare, legendary, mythic), and a [DropRarity] section is always there (D4: it replaces the
+// whole allocation; the four built-in ones leave every item at its default, so it is empty). Classic = the v3.79 defaults of the numbers and of
+// SupplyDrops (Normal), EnemyCopies (Off) and EnemyRevive (By World).
 // v3.78 PG378 (staging\v378\BRIEF_S4_PRESETS.md): generates the four randomizer preset files (Classic, Scarce, Brutal, Generous), checks
 // them against the real pure headers, and writes the Content Manager's drop test vectors.
 //   presetgen_test                       check: staging\v378\presets\*.ini are byte-identical to what is generated here, and each
@@ -28,7 +32,6 @@ static const char *const kName[4] = { "Classic", "Scarce", "Brutal", "Generous" 
 
 typedef struct {
     const char *desc;
-    const char *items, *includeRoom, *enemies, *spawnSite, *reroll, *weaponLimits, *storyGhosts, *oneWeapon;  // [Randomizer]
     const char *supply, *copies, *revive;                                                                      // [Gameplay]
     unsigned sI[WT_N_ITEMS], sE[WT_N_ENEMIES], sS[WT_N_SUPPLY];
     DtTable dt;
@@ -62,9 +65,7 @@ static void MakePreset(int k, Preset *p)
 {
     int r, i;
     memset(p, 0, sizeof *p);
-    p->items = "Same World", p->includeRoom = "On", p->enemies = "Same World", p->spawnSite = "On", p->reroll = "By Room";
-    p->weaponLimits = "Off", p->storyGhosts = "0", p->oneWeapon = "Off";
-    p->supply = "Off", p->copies = "Off", p->revive = "Off";
+    p->supply = "Normal", p->copies = "Off", p->revive = "By World";  // v3.79 E1: the new-install defaults (Classic)
     memcpy(p->sI, kWtDefItems, sizeof p->sI), memcpy(p->sE, kWtDefEnemies, sizeof p->sE), memcpy(p->sS, kWtDefSupply, sizeof p->sS);
     DtInit(&p->dt);
     p->desc = "Today's defaults: every table at its shipped value.";
@@ -76,8 +77,8 @@ static void MakePreset(int k, Preset *p)
         const WtMask G[1] = { CnGroupMask(CNG_GHOST) };
         const unsigned t[1] = { BRUTAL_GHOST_BP };
         p->residual = FitGroups(p->sE, WT_N_ENEMIES, G, t, 1);
-        p->enemies = "All Worlds", p->copies = "x2", p->revive = "By Room", p->supply = "Rare";
-        p->desc = "All worlds, more ghosts, x2 enemies that come back.";
+        p->copies = "x2", p->revive = "By Room", p->supply = "Rare";
+        p->desc = "More ghosts, x2 enemies that come back.";
     } else if (k == 3) {  // Generous
         const WtMask G[1] = { CnGroupMask(CNG_HEAL) };
         const unsigned t[1] = { GroupBp(p->sI, WT_N_ITEMS, G[0]) * 3u / 2u };
@@ -99,11 +100,7 @@ static int ValueFor(const Preset *p, const char *sect, const char *key, char *bu
     int i;
     const char *v = NULL;
     buf[0] = 0;
-    if (!strcmp(sect, "Randomizer")) {
-        v = !strcmp(key, "Items") ? p->items : !strcmp(key, "IncludeRoom") ? p->includeRoom : !strcmp(key, "Enemies") ? p->enemies
-          : !strcmp(key, "SpawnSite") ? p->spawnSite : !strcmp(key, "Reroll") ? p->reroll : !strcmp(key, "WeaponLimits") ? p->weaponLimits
-          : !strcmp(key, "StoryGhosts") ? p->storyGhosts : !strcmp(key, "OneWeaponWeapons") ? p->oneWeapon : NULL;
-    } else if (!strcmp(sect, "Gameplay")) {
+    if (!strcmp(sect, "Gameplay")) {
         v = !strcmp(key, "SupplyDrops") ? p->supply : !strcmp(key, "EnemyCopies") ? p->copies : !strcmp(key, "EnemyRevive") ? p->revive : NULL;
     } else if (!strcmp(sect, "RandomizerItems") || !strcmp(sect, "SupplyWeights")) {
         for (i = 0; i < WT_N_ITEMS; ++i)
@@ -120,7 +117,16 @@ static int ValueFor(const Preset *p, const char *sect, const char *key, char *bu
     } else if (!strcmp(sect, "DropTable")) {
         for (i = 0; i < DT_ROWS_PAGE; ++i)
             if (!strcmp(DtRowKey(i), key)) {
-                DtFormatRow(p->dt.num[i], buf, cap);
+                char x[5][24];
+                int k;
+                for (k = 0; k < 5; ++k) DtFormatNum(p->dt.num[i][k], x[k], sizeof x[k]);
+                sprintf(buf, "%s, %s, %s, %s, %s", x[0], x[1], x[2], x[3], x[4]);  // v3.80 D3: presets always five numbers
+                return 1;
+            }
+    } else if (!strcmp(sect, "DropRarity")) {  // sparse: only an item that is not at its default (none in the four built-in presets)
+        for (i = 0; i < WT_N_ITEMS; ++i)
+            if (!strcmp(kWtItems[i].key, key) && p->dt.rar[i] != kWtItems[i].drop) {
+                strcpy(buf, kDtRarWord[p->dt.rar[i]]);
                 return 1;
             }
     }
@@ -134,14 +140,20 @@ static int FileText(const Preset *p, const char *name, char *out, size_t cap)
     int k;
     const char *last = NULL;
     char v[96], line[256];
-    sprintf(line, "; SH4 Refined preset %s (v3.79): every randomizer setting, and nothing else (not the seed, not the graph styles).\r\n", name);
+    sprintf(line, "; SH4 Refined preset %s (v3.80): the randomizer's numbers, shares and drop settings, and nothing else (not the seed, not the graph styles).\r\n", name);
     if (!PsAppend(out, cap, &pos, line)) return -1;
     if (!PsAppend(out, cap, &pos, "; Built into the game: Gameplay > Randomizer > Chances > Preset. A pack's settings.ini can carry the same sections.\r\n"))
         return -1;
     sprintf(line, "[Preset]\r\nDescription=%s\r\nAuthor=SH4 Refined\r\n", p->desc);
     if (!PsAppend(out, cap, &pos, line)) return -1;
+    if (!PsAppend(out, cap, &pos, "[DropRarity]\r\n")) return -1;  // v3.80 D4: always there; its lines are written below with their section's keys
     for (k = 0; k < PK_N; ++k) {
         if (!ValueFor(p, kPkKeys[k].sect, kPkKeys[k].key, v, sizeof v)) continue;
+        if (!PsICmp(kPkKeys[k].sect, "DropRarity")) {  // (the header is already out)
+            sprintf(line, "%s=%s\r\n", kPkKeys[k].key, v);
+            if (!PsAppend(out, cap, &pos, line)) return -1;
+            continue;
+        }
         if (!last || PsICmp(last, kPkKeys[k].sect)) {
             if (last && !PsICmp(last, "DropTable") && !PsAppend(out, cap, &pos, "[DropFine]\r\n")) return -1;  // (a DropTable is never last)
             sprintf(line, "[%s]\r\n", kPkKeys[k].sect);
@@ -187,6 +199,7 @@ static void CheckParsed(const Preset *p, const char *name, const char *text, siz
     PsParse(text, len, &g_pf, OnSkip, NULL);
     CHECK(g_skips == 0 && g_pf.skipped == 0);
     CHECK(g_pf.n == g_nCarried);
+    CHECK(g_pf.rarSeen == 1);  // v3.80 D4: [DropRarity] is there (empty = every item at its default)
     CHECK(g_pf.dropSeen == 1 && g_pf.fineN == 0 && g_pf.fineLen == 0);  // [DropFine] present and empty: it clears the player's cells
     CHECK(strlen(g_pf.desc) > 0 && strlen(g_pf.desc) <= PS_LINE_MAX && !strcmp(g_pf.desc, p->desc));
     for (e = 0; e < g_pf.n; ++e) {
@@ -206,9 +219,17 @@ static void CheckParsed(const Preset *p, const char *name, const char *text, siz
             dtSect[dtLen] = 0;
         }
     }
-    // every Randomizer key of the key list except the outfit is carried
-    for (k = 0; k < PK_N; ++k)
-        if (!PsICmp(kPkKeys[k].sect, "Randomizer") && PsICmp(kPkKeys[k].key, "EileenOutfit")) CHECK(ValueFor(p, "Randomizer", kPkKeys[k].key, v, sizeof v));
+    // v3.80 Q2: no [Randomizer] switch is carried; every [DropTable] line has five numbers
+    for (e = 0; e < g_pf.n; ++e) {
+        const char *sc = kPkKeys[g_pf.e[e].pk].sect;
+        const char *c;
+        int commas = 0;
+        CHECK(PsICmp(sc, "Randomizer") != 0);
+        if (!PsICmp(sc, "DropTable"))
+            for (c = g_pf.e[e].value; *c; ++c) commas += *c == ',';
+        if (!PsICmp(sc, "DropTable")) CHECK(commas == 4);
+        CHECK(PsICmp(sc, "DropRarity") != 0);  // the four built-in presets leave every item at its default
+    }
     // the three weight lists: all keys present, parsed to the intended shares, 10000
     for (i = 0; i < 3; ++i) {
         const int list = i == 0 ? WT_ITEMS : i == 1 ? WT_ENEMIES : WT_SUPPLY;
@@ -275,8 +296,9 @@ static void CheckRelations(const Preset *p4)
     const WtMask heal = CnGroupMask(CNG_HEAL), ammo = CnGroupMask(CNG_AMMO), ghost = CnGroupMask(CNG_GHOST);
     int r;
     CHECK(DtAllDefault(&c->dt) && !memcmp(c->sI, kWtDefItems, sizeof c->sI) && !memcmp(c->sE, kWtDefEnemies, sizeof c->sE) && !memcmp(c->sS, kWtDefSupply, sizeof c->sS));
-    CHECK(!strcmp(c->supply, "Off") && !strcmp(s->supply, "Rare") && !strcmp(b->supply, "Rare") && !strcmp(g->supply, "Abundant"));
-    CHECK(!strcmp(b->enemies, "All Worlds") && !strcmp(b->copies, "x2") && !strcmp(b->revive, "By Room") && !strcmp(s->enemies, "Same World"));
+    CHECK(!strcmp(c->supply, "Normal") && !strcmp(c->copies, "Off") && !strcmp(c->revive, "By World"));  // v3.79's defaults
+    CHECK(!strcmp(s->supply, "Rare") && !strcmp(b->supply, "Rare") && !strcmp(g->supply, "Abundant"));
+    CHECK(!strcmp(b->copies, "x2") && !strcmp(b->revive, "By Room") && !strcmp(s->revive, "By World") && !strcmp(g->copies, "Off"));
     CHECK(GroupBp(b->sE, WT_N_ENEMIES, ghost) + 1u >= BRUTAL_GHOST_BP && GroupBp(b->sE, WT_N_ENEMIES, ghost) <= BRUTAL_GHOST_BP + 1u);
     CHECK(GroupBp(g->sI, WT_N_ITEMS, heal) + 1u >= GroupBp(c->sI, WT_N_ITEMS, heal) * 3u / 2u && GroupBp(g->sI, WT_N_ITEMS, heal) <= GroupBp(c->sI, WT_N_ITEMS, heal) * 3u / 2u + 1u);
     CHECK(!memcmp(s->sI, kWtDefItems, sizeof s->sI) && b->residual <= 1 && g->residual <= 1);
@@ -480,7 +502,7 @@ static int HeaderText(char (*text)[8192], const int *len, char *out, size_t cap)
     size_t n = 0;
     int k, i;
     n += (size_t)sprintf(out + n, "// chances_presets.h: GENERATED by test\\presetgen_test.c (run it with a folder argument), do not edit.\n"
-                                  "// The four built-in presets of Options > Gameplay > Randomizer > Chances > Preset: byte-identical to staging\\v379\\presets\\*.ini.\n");
+                                  "// The four built-in presets of Options > Gameplay > Randomizer > Chances > Preset: byte-identical to staging\\v380\\presets\\*.ini.\n");
     for (k = 0; k < 4; ++k) {
         n += (size_t)sprintf(out + n, "static const char kCnPresetText%d[] =\n", k);
         for (i = 0; i < len[k]; ) {
@@ -526,7 +548,7 @@ int main(int argc, char **argv)
         len[k] = FileText(&P[k], kName[k], text[k], sizeof text[k]);
         CHECK(len[k] > 0);
     }
-    CHECK(g_nCarried == 8 + 3 + WT_N_ITEMS + WT_N_ENEMIES + WT_N_SUPPLY + DT_ROWS_PAGE);  // 121
+    CHECK(g_nCarried == 3 + WT_N_ITEMS + WT_N_ENEMIES + WT_N_SUPPLY + DT_ROWS_PAGE);  // 113 (v3.79: 121 with the eight switches)
     CheckRelations(P);
     CheckDefaultsAgainstSource();
     if (vecOnly) {

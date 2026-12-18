@@ -13,7 +13,7 @@
 #include "../src/ol_words.h"
 #include "../src/vlines_sim.h"
 
-#define VL_ROWS 120  // as src\vlines.inc  // v3.62 HY362: 100 -> 120
+#define VL_ROWS 140  // as src\vlines.inc  // v3.80 L0: 120 -> 140  // v3.62 HY362: 100 -> 120
 #define VL_VMAX 16
 
 static int g_fail, g_n;
@@ -137,6 +137,8 @@ static const Word kWords[] = {
 static const struct { const char *row, *why; } kExempt[] = {
     { "OLW_CAMERA_SIDE_", "positions Left 150 .. Right 150 (a range of 13)" },
     { "OLW_INTERFACE_LANGUAGE_", "one value (English)" },
+    { "OLW_DOF_FOG_COLOUR_V_", "v3.80 L0: unit E4 decides whether the fog colours get a line each" },
+    { "OLW_DROPS_RARITY_V_", "v3.80 L0: unit G2 decides whether the rarity words get a line each" },
     // v3.64 OL364: OA1-8 (the user chose it, 2026-11-30): the colour lines that only repeated the value are gone; the row's
     // line ("Text colour.", "The grain's colour. ...", "The colour of all blood.") names what the value is. Exempt by name below
     // v3.56 MERGE: the Randomizer page (RI356 / RE356) and Enemies Return (ER356) are built: no longer exempt
@@ -201,7 +203,7 @@ static void TestCoverage(void)
     CHECK(noLine == NOLINE_N, "OA1-8: %d of the %d listed values found", noLine, NOLINE_N);  // v3.64 OL364
     CHECK(Has("OLW_GAMEPLAY_BLOOD_COLOUR_VD_RED") && Has("OLW_SUBTITLES_COLOUR_VD_WHITE") && Has("OLW_SUBTITLES_COLOUR_VD_ICE_BLUE") &&
           Has("OLW_GRAIN_GRAIN_COLOUR_VD_SEPIA"), "OA1-8: the lines that add something stay");  // v3.64 OL364
-    CHECK(Has("OLW_ITEMS_SUPPLY_DROPS_VD_OFF") && !strcmp(OLW_ITEMS_SUPPLY_DROPS_VD_OFF, "Off: kills leave nothing, as in the game."),
+    CHECK(Has("OLW_DROPS_DROP_RATE_VD_OFF") && !strcmp(OLW_DROPS_DROP_RATE_VD_OFF, "Off: kills leave nothing, as in the game."),
           "issue 3: Supply Drops Off has its own line");  // v3.57 OLP1: "as in the game" (D7)
     CHECK(!strcmp(OLW_PAUSE_EILEEN_L, "Eileen"), "QA item 9: the pause row is \"Eileen\" (%s)", OLW_PAUSE_EILEEN_L);
     CHECK(!strcmp(OLW_RANDO_EILEEN_OUTFIT_L, "Eileen Outfit"), "the Randomizer's own Eileen Outfit row stays");

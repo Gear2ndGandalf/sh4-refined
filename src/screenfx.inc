@@ -303,14 +303,21 @@
 
 // ================================================================ the filter table
 enum { FXF_NONE, FXF_CRT, FXF_VIVID, FXF_SEPIA, FXF_OLDFILM, FXF_NV, FXF_NVMONO, FXF_THERMAL, FXF_GHOST,
-       FXF_VIGNETTE };  // v3.18.0: Noir removed (its technique stays unused)
+       FXF_VIGNETTE, FXF_REDREM, FXF_IRFILM, FXF_RUST, FXF_SKETCH, FXF_N };  // v3.18.0: Noir removed (its technique stays unused)
+// v3.80 E2: + Red Remains, Infrared Film, Otherworld Rust, Memo Sketch, appended (stored words and every table by number
+// keep their meaning); the Options row shows them in family order (fxorder_sim.h kFxOrder). v3.80 E3: Rust and Memo
+// Sketch drawn (fxlook_sim.h; Memo Sketch through MsPass, Spirit Vision's edge passes without its ghost layers)
+typedef char FxFiltersFit[FXF_N == FX_FILTERS && FXF_REDREM == 10 && FXF_IRFILM == 11 && FXF_RUST == 12 && FXF_SKETCH == 13 ? 1 : -1];
 enum { FXT_NONE, FXT_TONE, FXT_CRT, FXT_VIVID, FXT_NOIR, FXT_NV, FXT_THERMAL, FXT_GVLIFT, FXT_GVEDGE, FXT_GVGRADE,
        FXT_GVGLOW, FXT_NCOL, FXT_HILITE, FXT_HEAT, FXT_GVBLOOD,
        FXT_PPBRIGHT, FXT_PPMEAN, FXT_PPUP, FXT_PPCOMP, FXT_PPGRADE, FXT_PPLENS,  // v3.43 PP343: post.inc's (bloom, grading, lens)
+       FXT_REDREM, FXT_IRFILM,  // v3.80 E2: Red Remains, Infrared Film (fxlook_sim.h)
+       FXT_RUST, FXT_SKETCH,    // v3.80 E3: Otherworld Rust, Memo Sketch's compose pass (fxlook_sim.h)
        FXT_N };  // shader techniques (Ghost Vision: four, drawn by GvPass;
                                                               // v3.22.0 HEAT: Thermal's body redraw)
 enum { FXX_VIG, FXX_BURN, FXX_GOGGLE, FXX_SCAN, FXX_MASK, FXX_NOISE, FXX_CNOISE, FXX_VHS, FXX_ATLAS, FXX_HEAT, FXX_GLOW,
-       FXX_FLAME, FXX_ROLL, FXX_DROP, FXX_STREAK, FXX_SVATLAS, FXX_TRAIL, FXX_FOG, FXX_WISP, FXX_SMOKE, FXX_N };  // textures (v3.26.0: TRAIL; v3.27.0: FOG, WISP; v3.27.1: SMOKE)
+       FXX_FLAME, FXX_ROLL, FXX_DROP, FXX_STREAK, FXX_SVATLAS, FXX_TRAIL, FXX_FOG, FXX_WISP, FXX_SMOKE,
+       FXX_RUST, FXX_PAPER, FXX_N };  // v3.80 E3: Rust's stain, Memo Sketch's paper (256 x 256, fxlook_sim.h)  // textures (v3.26.0: TRAIL; v3.27.0: FOG, WISP; v3.27.1: SMOKE)
 #include "spiritfire_sim.h"  // v3.28 FIRE: the spirit fires' pure code (SfAtlasTexel for FXX_FLAME; spiritfire.inc draws)
 static DWORD DpFogTexel(int x, int y);  // v3.27.0 deathpresence_draw.inc
 static DWORD DpWispTexel(int x, int y);
@@ -320,6 +327,7 @@ static int g_dpProbe;  // v3.27.2: hidden [ScreenEffects] DeathPresenceProbe (th
 static int g_dpZExact = 1;  // v3.27.3: hidden [ScreenEffects] DeathPresenceDepth (1 exact depth, 0 v3.27.2's x 1/128)
 static void DpCollect(const BYTE *task, BYTE *model);
 static void EchoCollect(const BYTE *task, BYTE *model);  // v3.30 ECHO: echo.inc (her body drawn this frame, the 3D viewport)
+static void LnCollect(const BYTE *task, BYTE *model);  // v3.80 E5: lensghost.inc (the Otherworld Lens' nearest ghost)
 struct FxSavedTag;  // v3.30 ECHO: FxSaved (defined below)
 static void EchoPostDraw(void *dev, const struct FxSavedTag *gameSv, int look);  // v3.30 ECHO: after Spirit Vision / Thermal
 static float DpHeatK(const BYTE *task);  // v3.27.1: a Death Presence victim's body heat factor (deathpresence.inc)
@@ -361,6 +369,7 @@ static int PvF7Due(void);                              // FxPreviewKeyFrame: 1 =
 static void PvF7Layers(int due, UINT ow, UINT oh);     // FxPreviewKeyFrame: the .heat / .spirit files beside the picture
 static void PvFsGrab(void *dev, int f);                // FxPass: Filter Strength Low / Medium: the plain frame before the filter
 static void PvFsMix(void *dev);                        // FxPass / GvPass: ... laid back over the filter (before the heat / ghosts)
+static void *PvFsPlain(void);                          // v3.80 E3: MsPass: this frame's plain copy (NULL: none taken)
 static int __cdecl PvFsIn(BYTE *cfg, int count);       // Effects > Filter Strength (look.inc: grey with Filter None)
 static void PvColdOver(int where, int back);           // v3.61 PV361: under Thermal the picture's ghosts filled in, before the filter
 static void PvShadowOver(int back);                    // v3.62 PV362: a still picture's bodies' shadows, before the filter (preview.inc)
@@ -386,6 +395,10 @@ static const FxLook kFxLook[FX_FILTERS] = {
     { FXT_THERMAL, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 },
     { FXT_GVLIFT, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, GV_EDGE_PX, 0, 0, 0, 0, 0, 0 },  // Ghost Vision (GvPass)
     { FXT_NONE, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 0, 1, 0, 0, VIG_ONLY, 0, 0, 0, 0, 0 },
+    { FXT_REDREM, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 },  // v3.80 E2: Red Remains (FxRrConsts)
+    { FXT_IRFILM, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 },  // v3.80 E2: Infrared Film (FxIrConsts)
+    { FXT_RUST, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 },  // v3.80 E3: Rust (FxRuConsts; FXX_VIG is its t2)
+    { FXT_SKETCH, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 },  // v3.80 E3: Memo Sketch (MsPass)
 };
 // v3.58 PV358 (preview.inc): Filter Strength Ultra scales a copy of the look and two macro constants; 0 = untouched (High)
 static int PvFsLookApply(FxLook *L, int f);
@@ -611,6 +624,8 @@ static const DWORD kPsPpComp[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2), PS_T
 #include "oldfilm_sim.h"  // v3.77.0: OfDrift, Old Film's slow brightness drift (pure; test\oldfilm_test.c)
 #include "preview_sim.h"  // v3.56 PV356: the Effects preview's rules (PVB_* for FxBackdropC; preview.inc draws)
 #define kPsPpGrade kPpGradePs  // v3.44 CS344
+#include "fxlook_sim.h"  // v3.80 E2: Red Remains / Infrared Film (kPsRedRem, kPsIrFilm, FxRrConsts, FxIrConsts)
+typedef char PpFiltersFit[PP_FILTERS == FX_FILTERS ? 1 : -1];  // v3.80 E2: the With tables cover every filter
 // LENS: t0 / t1 / t2 = the frame at the red / green / blue warped coordinates; c0..c2 the channel masks
 static const DWORD kPsPpLens[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2),
     I_MUL, D_R(0), S_T(0), S_C(0),
@@ -619,11 +634,13 @@ static const DWORD kPsPpLens[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2),
     PS_END };
 static const DWORD *const kFxPsCode[FXT_N] = { NULL, kPsTone, kPsCrt, kPsVivid, kPsNoir, kPsNv, kPsThermal, kPsGvLift,
                                                kPsGvEdge, kPsGvGrade, kPsGvGlow, kPsNCol, kPsHilite, kPsHeat, kPsGvBlood,
-                                               kPsPpBright, kPsPpMean, kPsPpUp, kPsPpComp, kPsPpGrade, kPsPpLens };  // v3.43 PP343: + PP
+                                               kPsPpBright, kPsPpMean, kPsPpUp, kPsPpComp, kPsPpGrade, kPsPpLens,  // v3.43 PP343: + PP
+                                               kPsRedRem, kPsIrFilm, kPsRust, kPsSketch };  // v3.80 E2; E3
 static const char *const kFxPsName[FXT_N] = { "", "tone", "CRT", "vivid", "noir", "night vision", "thermal", "gv lift",
                                               "gv edge", "gv grade", "gv glow", "noise colour", "highlight", "heat", "gv blood",
-                                              "bloom bright", "bloom mean", "bloom up", "bloom composite", "grading", "lens" };  // v3.43 PP343
-static const int kFxPsTex[FXT_N] = { 0, 1, 3, 4, 1, 4, 1, 1, 4, 4, 1, 1, 1, 1, 1, 4, 4, 4, 4, 1, 3 };  // frame samples t0.. (Thermal: t1 = the heat palette); v3.43 PP343: + PP
+                                              "bloom bright", "bloom mean", "bloom up", "bloom composite", "grading", "lens",  // v3.43 PP343
+                                              "red remains", "infrared film", "rust", "memo sketch" };  // v3.80 E2; E3
+static const int kFxPsTex[FXT_N] = { 0, 1, 3, 4, 1, 4, 1, 1, 4, 4, 1, 1, 1, 1, 1, 4, 4, 4, 4, 1, 3, 1, 1, 1, 1 };  // v3.80 E2: + 1, 1; E3: + 1, 1 (Rust's t1 / t2 and Memo Sketch's t0..t2 are bound by their own code)  // frame samples t0.. (Thermal: t1 = the heat palette); v3.43 PP343: + PP
 
 typedef HRESULT(STDMETHODCALLTYPE *FxCreatePs_t)(void *, const DWORD *, DWORD *);
 typedef HRESULT(STDMETHODCALLTYPE *FxPsc_t)(void *, DWORD, void *, DWORD);
@@ -790,7 +807,7 @@ static int __cdecl NoiseDraw(int type, int level)
 // ---------------------------------------------------------------- resources (game thread, lazily, per device)
 static void FxTexSize(int id, int *w, int *h)
 {
-    static const BYTE kW[FXX_N] = { 8, 8, 8, 3, 8, 8, 8, 6, 7, 8, 6, 9, 3, 8, 3, 8, 6, 7, 8, 10 }, kH[FXX_N] = { 8, 8, 8, 3, 2, 8, 8, 8, 7, 8, 6, 9, 6, 8, 6, 8, 3, 7, 7, 9 };  // v3.28 FIRE: FLAME 512 x 512 (the spirit fire atlas)  // v3.27.0: FOG 128 x 128, WISP 256 x 128; v3.27.1: SMOKE 1024 x 512  // log2 (v3.26.0: DROP 256 x 256 atlas, TRAIL 64 x 8)
+    static const BYTE kW[FXX_N] = { 8, 8, 8, 3, 8, 8, 8, 6, 7, 8, 6, 9, 3, 8, 3, 8, 6, 7, 8, 10, 8, 8 }, kH[FXX_N] = { 8, 8, 8, 3, 2, 8, 8, 8, 7, 8, 6, 9, 6, 8, 6, 8, 3, 7, 7, 9, 8, 8 };  // v3.80 E3: + RUST, PAPER 256 x 256  // v3.28 FIRE: FLAME 512 x 512 (the spirit fire atlas)  // v3.27.0: FOG 128 x 128, WISP 256 x 128; v3.27.1: SMOKE 1024 x 512  // log2 (v3.26.0: DROP 256 x 256 atlas, TRAIL 64 x 8)
     *w = 1 << kW[id];
     *h = 1 << kH[id];
 }
@@ -987,6 +1004,10 @@ static DWORD FxTexel(int id, int x, int y, int w, int h)
     }
     case FXX_SVATLAS:
         return SvAtlasTexel(x, y);
+    case FXX_RUST:   // v3.80 E3: Rust's stain (C = density x hue / 2)
+        return (DWORD)FxRuTexel(x, y);
+    case FXX_PAPER:  // v3.80 E3: Memo Sketch's paper (at most MS_PAPER_MAX)
+        return (DWORD)FxMsTexel(x, y);
     case FXX_ATLAS: {  // 2 x 2 cells of 64: 0 dust (dark), 1 hair (dark), 2 scratch (light, vertical), 3 white speck
         const int cell = (x >= w / 2) + 2 * (y >= h / 2);
         const float cu = (float)(x % (w / 2)) / (w / 2) , cv = (float)(y % (h / 2)) / (h / 2);
@@ -1034,7 +1055,8 @@ static void *FxTexture(void *dev, int id)
 {
     static const char *const kName[FXX_N] = { "vignette", "film burn", "goggle", "scanline", "CRT mask", "grain",
                                               "colour grain", "VHS lines", "film specks", "heat palette", "ghost glow", "spirit fire atlas", "scan roll band", "rain drop", "rain streak",
-                                              "spirit aura atlas", "rain trail", "death presence fog", "death presence wisps", "death presence smoke" };
+                                              "spirit aura atlas", "rain trail", "death presence fog", "death presence wisps", "death presence smoke",
+                                              "rust stain", "sketch paper" };  // v3.80 E3
     FxDeviceCheck(dev);  // v3.35 FX335: (see FxShader)
     if (g_fxTex[id]) return g_fxTex[id];
     if (g_fxTexFailed[id] > 3) return NULL;
@@ -1099,7 +1121,8 @@ static void FxWarmQuad(void *dev)
 static int FxWarmScreen(void *dev, int *tex)
 {
     static const BYTE kTex[] = { FXX_VIG, FXX_BURN, FXX_GOGGLE, FXX_SCAN, FXX_MASK, FXX_NOISE, FXX_CNOISE, FXX_VHS, FXX_ATLAS,
-                                 FXX_HEAT, FXX_GLOW, FXX_ROLL, FXX_DROP, FXX_STREAK, FXX_TRAIL, FXX_SVATLAS };
+                                 FXX_HEAT, FXX_GLOW, FXX_ROLL, FXX_DROP, FXX_STREAK, FXX_TRAIL, FXX_SVATLAS,
+                                 FXX_RUST, FXX_PAPER };  // v3.80 E3
     int t, n = 0;
     *tex = 0;
     for (t = FXT_NONE + 1; t < FXT_N; ++t) n += FxShader(dev, t);
@@ -1246,6 +1269,33 @@ static void FxQuad4(void *dev, const float off[4][2])
         }
     }
     ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 5 /*TRIANGLESTRIP*/, 2, q, sizeof(FxVtx4));
+}
+// v3.80 E3: FxQuad4 with stage k's coordinates running 0..sc[k] across the screen (a texture tiled in screen space; 1 = the
+// frame copy's 0..1). FxQuad4 itself is unchanged (every other pass).
+static void FxQuad4S(void *dev, const float off[4][2], const float sc[4][2])
+{
+    const float w = FxW(), h = FxH();
+    FxVtx4 q[4];
+    int m, k;
+    for (m = 0; m < 4; ++m) {
+        q[m].x = (m & 1) ? w - 0.5f : -0.5f;
+        q[m].y = (m & 2) ? h - 0.5f : -0.5f;
+        q[m].z = 0.0f;
+        q[m].rhw = 1.0f;
+        q[m].c = 0xFFFFFFFF;
+        for (k = 0; k < 4; ++k) {
+            q[m].t[k][0] = ((m & 1) ? sc[k][0] : 0.0f) + off[k][0];
+            q[m].t[k][1] = ((m & 2) ? sc[k][1] : 0.0f) + off[k][1];
+        }
+    }
+    ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 5 /*TRIANGLESTRIP*/, 2, q, sizeof(FxVtx4));
+}
+// v3.80 E3: stage n's texture, its address mode (WRAP for a tiled one, CLAMP as FxBase) and LINEAR filtering
+static void FxStageTex(void *dev, DWORD n, void *tex, int wrap)
+{
+    ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, n, tex);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, n, 13 /*ADDRESSU*/, wrap ? 1 /*WRAP*/ : 3 /*CLAMP*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, n, 14 /*ADDRESSV*/, wrap ? 1 : 3);
 }
 static void FxRect(void *dev, DWORD c, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1)
 {
@@ -1466,6 +1516,10 @@ static void FxConsts(const FxLook *L, DWORD tick, float c[FX_NPSC][4])
             FxC(c, 5, THERM_HOT_COLD_R, THERM_HOT_COLD_G, THERM_HOT_COLD_B, 0);
         }
         break;
+    case FXT_REDREM: FxRrConsts(1.0f, c); break;  // v3.80 E2: High (Ultra: PvFsConstsApply builds them with k 1.35)
+    case FXT_IRFILM: FxIrConsts(1.0f, c); break;  // v3.80 E2
+    case FXT_RUST: FxRuConsts(1.0f, c); break;    // v3.80 E3 (Ultra: PvFsConstsApply, k 1.35)
+    case FXT_SKETCH: FxMsConsts(1.0f, c); break;  // v3.80 E3: the compose pass (MsPass)
     }
 }
 static void FxOffsets(const FxLook *L, DWORD tick, float off[4][2])
@@ -1578,6 +1632,7 @@ static const char *const kFxWhere[4] = { "the page preview (under the page text,
                                          "the overlay-picture frame (whole frame, 0055AC29)",
                                          "the paused scene, filter changed (frame start 0055AE31 / 0055AE44)" };
 static int GvPass(void *dev, int where);
+static int MsPass(void *dev, int where);  // v3.80 E3: Memo Sketch (after GvPass)
 static float SvChestH(int type);
 static int __cdecl ThermalLive(void);
 static void ThHeatPass(void *dev);
@@ -1587,6 +1642,7 @@ static int FxPass(int where)  // v3.22.0 (review V322-007): 1 = the filter was d
     const FxLook *L;
     FxLook Lu;  // v3.58 PV358: Filter Strength Ultra's copy of the look
     void *dev = DEV, *frame = NULL, *vig = NULL, *scan = NULL, *mask = NULL, *grain = NULL, *atlas = NULL;
+    void *stain = NULL, *ruVig = NULL;  // v3.80 E3: Rust's t1 / t2
     FxSaved sv;
     float c[FX_NPSC][4], off[4][2], fw = 0, fh = 0;
     DWORD tick;
@@ -1604,6 +1660,7 @@ static int FxPass(int where)  // v3.22.0 (review V322-007): 1 = the filter was d
         if (ok && where == 1) AiPostDraw(dev, 3);  // v3.29 AFTERIMAGE: the trail as spirit light, after Spirit Vision's own pass
         return ok;
     }
+    if (f == FXF_SKETCH) return MsPass(dev, where);  // v3.80 E3: Spirit Vision's edge passes, then the paper (no ghost layers)
     // every resource this filter needs, or nothing is drawn (fail closed)
     if (tech != FXT_NONE && !FxShader(dev, tech)) return 0;
     if (L->vig > 0.0f && (vig = FxTexture(dev, L->vigTex)) == NULL) return 0;
@@ -1611,6 +1668,8 @@ static int FxPass(int where)  // v3.22.0 (review V322-007): 1 = the filter was d
     if (L->mask > 0.0f && (mask = FxTexture(dev, FXX_MASK)) == NULL) return 0;
     if (L->grain > 0.0f && (grain = FxTexture(dev, FXX_NOISE)) == NULL) return 0;
     if (L->specks && (atlas = FxTexture(dev, FXX_ATLAS)) == NULL) return 0;
+    if (tech == FXT_RUST && ((stain = FxTexture(dev, FXX_RUST)) == NULL || (ruVig = FxTexture(dev, FXX_VIG)) == NULL))
+        return 0;  // v3.80 E3: Rust's stain and its edge weight (FxTexture logged the failure once): the game's picture (None)
 
     if (f != g_fxLastF || where != g_fxLastWhere) {
         g_fxLastF = f;
@@ -1633,7 +1692,16 @@ static int FxPass(int where)  // v3.22.0 (review V322-007): 1 = the filter was d
             ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, c, FX_NPSC);
             ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[tech]);
             for (i = 0; i < kFxPsTex[tech]; ++i) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)i, frame);
-            FxQuad4(dev, off);
+            if (tech == FXT_RUST) {  // v3.80 E3: t1 the stain tiled in screen space (square texels), t2 the vignette
+                const float sc[4][2] = { { 1, 1 }, { RU_TILES * FxW() / FxH(), RU_TILES }, { 1, 1 }, { 1, 1 } };
+                FxStageTex(dev, 1, stain, 1);
+                FxStageTex(dev, 2, ruVig, 0);
+                FxQuad4S(dev, off, sc);
+                FxStageTex(dev, 1, NULL, 0);  // (FxRestore puts the game's textures and address modes back)
+                FxStageTex(dev, 2, NULL, 0);
+            } else {
+                FxQuad4(dev, off);
+            }
             for (i = 1; i < kFxPsTex[tech]; ++i) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)i, NULL);
         }
         if (frame && (f == FXF_NV || f == FXF_NVMONO) && FxShader(dev, FXT_HILITE)) {  // v3.18.0 N6: lights flare
@@ -3004,6 +3072,7 @@ static int __cdecl ThermDrawC(const BYTE *task, BYTE *model)  // 0x52AEB5: 0 = n
     EchoCollect(task, model);  // v3.30 ECHO: the Echo double (her body drawn this frame, the 3D viewport)
     DfxCollect(task, model);  // v3.31 DEPTH331: the player / companions, for the depth restore (depthfix.inc)
     PvCollect(task, model);  // v3.56 PV356: a pause's capture frame: the bodies / ghosts the Effects page's preview needs (preview.inc)
+    LnCollect(task, model);  // v3.80 E5: the Otherworld Lens' nearest ghost (lensghost.inc; copies only, before any filter early-out)
     if (GvLive()) {  // Ghost Vision (exclusive with Thermal): the ghost is drawn as usual and remembered for the glow
         GvCollect(task, model);
         return 1;
@@ -6109,30 +6178,20 @@ static int SvCountRoom(int ghosts, int rings, int portals, int candles, int flam
 
 // The Ghost Vision filter (FxPass, every place: page preview, scene, overlay-picture frame). Edges always; the ghosts
 // and their damage areas only in the scene pass of gameplay phase 0.
-static int GvPass(void *dev, int where)  // v3.22.0: 1 = the edge world was drawn
+// v3.80 E3: the three edge passes (L lift, E gradient, G grade), each on a fresh copy of the frame so far, moved here from
+// GvPass unchanged; `line` is the grade's line colour (Spirit Vision: GV_LINE_*; Memo Sketch: white, the line mask). The
+// caller made the three shaders, saved the states (FxSave) and set FxBase. Returns the last frame copy (NULL: a copy
+// failed, the passes stopped there). Every texture stage is unbound on return.
+static const int kGvEdgeTech[3] = { FXT_GVLIFT, FXT_GVEDGE, FXT_GVGRADE };
+static void *GvEdgeWorld(void *dev, const float line[3])
 {
-    static const int kTech[3] = { FXT_GVLIFT, FXT_GVEDGE, FXT_GVGRADE };
-    static int s_lastGhosts = -1, s_lastRings = -1, s_lastMode = -1, s_logs, s_svLogged, s_lastExtra = -1, s_svDepthLast;
     const float w = FxW(), h = FxH(), unit = h / 720.0f, du = 1.0f / w, dv = 1.0f / h;
-    FxSaved sv;
     float c[FX_NPSC][4], off[4][2], fw = 0, fh = 0;
     void *frame = NULL;
     int i, pass;
-    for (pass = 0; pass < 3; ++pass)
-        if (!FxShader(dev, kTech[pass])) return 0;  // fail closed: a failed shader (logged) draws nothing of Ghost Vision
-    if (FXF_GHOST != g_fxLastF || where != g_fxLastWhere) {
-        g_fxLastF = FXF_GHOST;
-        g_fxLastWhere = where;
-        Log("screen effects: drawing Spirit Vision over %s (lift %.2f, edge %.1f px, grade %.1f px, halo %.2f, threshold %.3f; "
-            "ghosts: %s; damage areas: %s)", kFxWhere[where], GV_LIFT, GV_EDGE_PX, GV_GRADE_PX, GV_MIX, GV_THRESH,
-            where != 1 ? "not here" : !g_thermHooks ? "none (no 0052AEB5 hook)" : g_gvDipHooks ? "model glow" : "sprites",
-            where != 1 ? "not here" : "auras (gameplay)");
-    }
-    if (!FxSave(dev, &sv, FX_NPSC)) return 0;
-    FxBase(dev);
     ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);  // FVF XYZRHW | DIFFUSE | TEX4
     for (pass = 0; pass < 3; ++pass) {  // L (lift), E (gradient), G (grade): each on a fresh copy of the frame so far
-        const int tech = kTech[pass];
+        const int tech = kGvEdgeTech[pass];
         for (i = 0; i < 4; ++i) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)i, NULL);  // the copy is not bound while taken
         frame = ((void *(__cdecl *)(float *, float *))0x4036E0)(&fw, &fh);
         if (!frame) break;  // FX-004: nothing more is drawn
@@ -6160,7 +6219,7 @@ static int GvPass(void *dev, int where)  // v3.22.0: 1 = the edge world was draw
             FxC(c, 2, GV_MIX, GV_MIX, GV_MIX, GV_MIX);
             FxC(c, 3, -GV_THRESH, -GV_THRESH, -GV_THRESH, -GV_THRESH);
             FxC(c, 4, 1, 1, 1, 1);
-            FxC(c, 5, GV_LINE_R, GV_LINE_G, GV_LINE_B, 1);
+            FxC(c, 5, line[0], line[1], line[2], 1);
         }
         ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, c, FX_NPSC);
         ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[tech]);
@@ -6168,6 +6227,29 @@ static int GvPass(void *dev, int where)  // v3.22.0: 1 = the edge world was draw
         FxQuad4(dev, off);
     }
     for (i = 0; i < 4; ++i) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)i, NULL);
+    return frame;
+}
+
+static int GvPass(void *dev, int where)  // v3.22.0: 1 = the edge world was drawn
+{
+    static const float kLine[3] = { GV_LINE_R, GV_LINE_G, GV_LINE_B };  // v3.80 E3: the grade's line colour (GvEdgeWorld)
+    static int s_lastGhosts = -1, s_lastRings = -1, s_lastMode = -1, s_logs, s_svLogged, s_lastExtra = -1, s_svDepthLast;
+    FxSaved sv;
+    void *frame = NULL;
+    int pass;
+    for (pass = 0; pass < 3; ++pass)
+        if (!FxShader(dev, kGvEdgeTech[pass])) return 0;  // fail closed: a failed shader (logged) draws nothing of Ghost Vision
+    if (FXF_GHOST != g_fxLastF || where != g_fxLastWhere) {
+        g_fxLastF = FXF_GHOST;
+        g_fxLastWhere = where;
+        Log("screen effects: drawing Spirit Vision over %s (lift %.2f, edge %.1f px, grade %.1f px, halo %.2f, threshold %.3f; "
+            "ghosts: %s; damage areas: %s)", kFxWhere[where], GV_LIFT, GV_EDGE_PX, GV_GRADE_PX, GV_MIX, GV_THRESH,
+            where != 1 ? "not here" : !g_thermHooks ? "none (no 0052AEB5 hook)" : g_gvDipHooks ? "model glow" : "sprites",
+            where != 1 ? "not here" : "auras (gameplay)");
+    }
+    if (!FxSave(dev, &sv, FX_NPSC)) return 0;
+    FxBase(dev);
+    frame = GvEdgeWorld(dev, kLine);  // v3.80 E3: the three passes (moved, unchanged), Spirit Vision's line colour
     if (frame) PvFsMix(dev);  // v3.58 PV358: Low / Medium: the plain picture back over the edge world (the ghosts, auras and fires after it stay full)
     if (frame && where == 1 && !GvPhase0() && GvPeep() && g_gvStamp == g_fxFrame && g_svSoulN) {  // v3.24.0: the peephole:
         int k, flames = 0;                                                                           // soul fires only
@@ -6309,6 +6391,65 @@ static int GvPass(void *dev, int where)  // v3.22.0: 1 = the edge world was draw
     }
     FxRestore(dev, &sv);
     return frame != NULL;
+}
+
+// v3.80 E3: Memo Sketch (FxPass, every place Spirit Vision draws: page preview, scene, overlay-picture frame). Spirit
+// Vision's three edge passes (GvEdgeWorld, its constants; the line colour white: the line mask M), then one compose pass:
+// t0 = a copy of M, t1 = the plain frame (preview.inc's copy, taken by PvFsGrab at FxPass's start: Memo Sketch asks for it at
+// every strength), t2 = the paper, tiled in screen space. None of Spirit Vision's layers: no ghost collection or redraw,
+// no auras, portals, soul fires, Echo / After Shock / Death Presence spirit looks; Depth of Field's Spirit gate and every
+// other `== FXF_GHOST` test stay Spirit Vision's only. Any resource missing (a shader, the paper, the plain copy): nothing
+// is drawn, one log line a cause, the game's picture shows (None). 1 = drawn.
+static int MsPass(void *dev, int where)
+{
+    static const float kWhite[3] = { 1, 1, 1 };
+    static int s_failNoted[3];
+    const float sc[4][2] = { { 1, 1 }, { 1, 1 }, { MS_TILES * FxW() / FxH(), MS_TILES }, { 1, 1 } }, off[4][2] = { { 0 } };
+    void *paper = NULL, *plain, *mask, *frame;
+    float c[FX_NPSC][4], fw = 0, fh = 0;
+    FxSaved sv;
+    int pass, why = -1;
+    for (pass = 0; pass < 3 && why < 0; ++pass)
+        if (!FxShader(dev, kGvEdgeTech[pass])) why = 0;
+    if (why < 0 && !FxShader(dev, FXT_SKETCH)) why = 0;
+    if (why < 0 && (paper = FxTexture(dev, FXX_PAPER)) == NULL) why = 1;
+    plain = PvFsPlain();
+    if (why < 0 && !plain) why = 2;
+    if (why >= 0) {
+        if (!s_failNoted[why]++)
+            Log("screen effects: Memo Sketch draws nothing (the game's picture, as None): %s (logged once)",
+                why == 0 ? "a shader could not be made (logged above)" : why == 1 ? "the paper texture could not be made" :
+                "no plain copy of the frame (Filter Strength's copy: off without the device-reset hook, or failed 3 times)");
+        return 0;
+    }
+    if (FXF_SKETCH != g_fxLastF || where != g_fxLastWhere) {
+        g_fxLastF = FXF_SKETCH;
+        g_fxLastWhere = where;
+        Log("screen effects: drawing Memo Sketch over %s (Spirit Vision's edges: lift %.2f, edge %.1f px, grade %.1f px, threshold "
+            "%.3f; wash %.2f, ink %.2f / %.2f / %.2f, paper at most %.2f; no ghost layers)", kFxWhere[where], GV_LIFT, GV_EDGE_PX,
+            GV_GRADE_PX, GV_THRESH, MS_WASH, MS_INK_R, MS_INK_G, MS_INK_B, MS_PAPER_MAX);
+    }
+    if (!FxSave(dev, &sv, FX_NPSC)) return 0;
+    FxBase(dev);
+    frame = GvEdgeWorld(dev, kWhite);  // the line mask on the back buffer (every stage unbound)
+    mask = frame ? ((void *(__cdecl *)(float *, float *))0x4036E0)(&fw, &fh) : NULL;  // ... and its copy
+    if (mask) {
+        FxMsConsts(1.0f, c);
+        PvFsConstsApply(FXF_SKETCH, c);  // Ultra: the ink and the wash x 1.35
+        ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);
+        ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, c, FX_NPSC);
+        ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[FXT_SKETCH]);
+        FxStageTex(dev, 0, mask, 0);
+        FxStageTex(dev, 1, plain, 0);  // (the frame's own size: LINEAR at the texel centres = the texel)
+        FxStageTex(dev, 2, paper, 1);
+        FxQuad4S(dev, off, sc);
+        FxStageTex(dev, 0, NULL, 0);
+        FxStageTex(dev, 1, NULL, 0);
+        FxStageTex(dev, 2, NULL, 0);
+    }
+    FxRestore(dev, &sv);  // every state, stage, texture, constant and the viewport as the game had them
+    if (mask) PvFsMix(dev);  // Low / Medium: the plain picture laid back (the colour shows through)
+    return mask != NULL;
 }
 
 // ---------------------------------------------------------------- install (Init, before the Options tables)

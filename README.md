@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.79.0 (new, not yet tested in game; the last tested version is v3.72.2)**
+**Current version: v3.80.0 (new, not yet tested in game; the last tested version is v3.72.2)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.79.0** fixes the Chances pages after their first live look and sets calmer defaults for a new install.
+**v3.80.0** rebuilds the Gameplay menus around drops and rarities and adds to Effects.
 
-- Chances: Left now lowers a chance, the graph fades with its page, and Pistol and Torch take part in enemy drops.
-- Every weapon can be placed and dropped on a new install; golf clubs you own stay available because they break.
-- New default weapon chances, and the six victim ghosts show their first names.
-- A new install starts with the Randomizer and the stronger gameplay changes off; an existing ini keeps its values.
-- Bloom is stronger at Low, Medium and High, and Depth of Field High sits halfway between Medium and Ultra.
+- Chances holds every drop and spawn setting: Enemy Drops, Item Rarity, Item Spawns, Enemy Spawns; the old weight pages are gone.
+- Five rarities (Common, Uncommon, Rare, Legendary, Mythic); every item's rarity can be changed on the new Item Rarity page.
+- A preset overview table shows what a preset would change before it is loaded.
+- Toggle Vision: one key flashes into Night Vision, Night Mono, Thermal Vision or Spirit Vision and back.
+- Four new filters (Red Remains, Infrared Film, Rust, Memo Sketch), distance fog in Depth of Field, and an Otherworld Lens that reacts to the nearest ghost.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

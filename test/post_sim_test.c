@@ -66,9 +66,18 @@ static void TestFilters(void)
           !PpWith(kPpGradeWith, THERMAL) && !PpWith(kPpGradeWith, SPIRIT), "no grading under the colour filters");
     CHECK(PpWith(kPpBloomWith, NONE) && PpWith(kPpBloomWith, SEPIA) && PpWith(kPpBloomWith, OLDF) && !PpWith(kPpBloomWith, NV) &&
           !PpWith(kPpBloomWith, NVM) && !PpWith(kPpBloomWith, THERMAL) && !PpWith(kPpBloomWith, SPIRIT), "bloom's filters");
-    CHECK(PpWith(kPpLensWith, THERMAL) && PpWith(kPpLensWith, NV) && !PpWith(kPpLensWith, SPIRIT) && PpWith(kPpLensWith, NONE),
-          "the lens' filters");
+    CHECK(PpWith(kPpLensWith, THERMAL) && PpWith(kPpLensWith, NV) && PpWith(kPpLensWith, SPIRIT) && PpWith(kPpLensWith, NONE),
+          "the lens' filters (v3.80 E5 D14: also Spirit Vision, the bulge only)");
     CHECK(!PpWith(kPpLensWith, -1) && !PpWith(kPpLensWith, PP_FILTERS), "out of range: not drawn");
+    {   // v3.80 E2: Red Remains 10, Infrared Film 11, Otherworld Rust 12, Memo Sketch 13 (appended; fxorder_test pins the enum)
+        enum { REDREM = 10, IRFILM, RUST, SKETCH };
+        CHECK(PP_FILTERS == 14, "14 filters");
+        CHECK(!PpWith(kPpGradeWith, REDREM) && !PpWith(kPpGradeWith, IRFILM) && !PpWith(kPpGradeWith, SKETCH) && PpWith(kPpGradeWith, RUST),
+              "grading: not under Red Remains / Infrared Film / Memo Sketch, under Rust");
+        CHECK(PpWith(kPpBloomWith, REDREM) && PpWith(kPpBloomWith, IRFILM) && PpWith(kPpBloomWith, RUST) && PpWith(kPpBloomWith, SKETCH) &&
+              PpWith(kPpLensWith, REDREM) && PpWith(kPpLensWith, IRFILM) && PpWith(kPpLensWith, RUST) && PpWith(kPpLensWith, SKETCH),
+              "bloom and the lens under the four new filters");
+    }
 }
 
 static void TestPlan(void)

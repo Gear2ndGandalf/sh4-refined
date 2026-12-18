@@ -65,13 +65,17 @@ static int PpOnceTake(int *armed)
 static int PpKey(int bloom, int grade, int lens) { return (bloom & 7) | (grade & 7) << 3 | (lens & 1) << 6; }
 
 // ---------------------------------------------------------------- which filters each effect runs under (Filter ids)
-// None, CRT, Vivid, Sepia, Old Film, Night Vision, Night Vision Mono, Thermal, Spirit Vision, Vignette (FXF_*).
+// None, CRT, Vivid, Sepia, Old Film, Night Vision, Night Vision Mono, Thermal, Spirit Vision, Vignette, Red Remains,
+// Infrared Film, Otherworld Rust, Memo Sketch (FXF_*, by number; v3.80 E2: + the last four).
 // Grading only under the filters that keep the colours; bloom not under the night visions (their own highlight flare),
-// Thermal (a lamp is not hot) or Spirit Vision (a black world of edges); the lens everywhere but Spirit Vision.
-#define PP_FILTERS 10
-static const unsigned char kPpGradeWith[PP_FILTERS] = { 1, 1, 1, 0, 0, 0, 0, 0, 0, 1 };
-static const unsigned char kPpBloomWith[PP_FILTERS] = { 1, 1, 1, 1, 1, 0, 0, 0, 0, 1 };
-static const unsigned char kPpLensWith[PP_FILTERS] = { 1, 1, 1, 1, 1, 1, 1, 1, 0, 1 };
+// Thermal (a lamp is not hot) or Spirit Vision (a black world of edges); the lens everywhere (v3.80 E5, D14: also under
+// Spirit Vision, the bulge only: LnLookFor; v3.43 .. v3.79 left it out there).
+// v3.80 E2 (LAYOUT_380 effects page notes): Red Remains, Infrared Film and Memo Sketch replace the colours, so no grading
+// under them; Rust keeps the game's colours (grading runs). Bloom and the lens run under all four (none is special).
+#define PP_FILTERS 14
+static const unsigned char kPpGradeWith[PP_FILTERS] = { 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0 };
+static const unsigned char kPpBloomWith[PP_FILTERS] = { 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1 };
+static const unsigned char kPpLensWith[PP_FILTERS] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };  // v3.80 E5 D14: [8] 0 -> 1
 static int PpWith(const unsigned char *t, int filter) { return filter >= 0 && filter < PP_FILTERS ? t[filter] : 0; }
 
 // ---------------------------------------------------------------- bloom
@@ -419,6 +423,184 @@ static void PpLensUv(float u, float v, float aspect, float k, float *ou, float *
     if (sc < 0.5f) sc = 0.5f;
     *ou = 0.5f + dx * sc;
     *ov = 0.5f + dy * sc;
+}
+// (v3.80 E5: PpLensTarget / PpLensTargetB / PpLensBaseParse / PpLensK / PpLensUv / PpLensRoom above are v3.43 .. v3.79's
+// lens, kept for test\post_sim_test.c only; the dll draws the v3.80 lens below. PpLensStep is still the fade.)
+
+// ---------------------------------------------------------------- v3.80 E5: the Otherworld Lens near a ghost
+// The user (REQUEST_2026-12-17 Improve 7, answer 4): the lens was invisible in play (its haunting input stayed 0 in every
+// log); now: a bulge centred on the nearest ghost, a red / blue split and a vignette that tightens as the ghost nears.
+// Driver: the nearest actor ghost drawn this frame (lensghost.inc LnCollect; xz distance to the player), the target
+// strength LnCurve(distance) (smoothstep: LN_FAR -> 0, LN_NEAR -> 1), eased by PpLensStep (in 1.2 s, out 2.5 s). Outside
+// play (phase != 0: cut-scenes, the pause, menus) the target is 0 and the lens fades out. Only a slow breath (+-10 %
+// over 6 s: the comfort rule; no pulsing). The Effects preview runs the same curve over a simulated distance cycle.
+#define LN_FAR        1500.0f  // units (the game's): from here in the lens starts (start values; tuned live)
+#define LN_NEAR       300.0f   // and is full from here in
+#define LN_BREATH     0.10f    // the bulge breathes +-10 % ...
+#define LN_BREATH_S   6.0f     // ... once in this many seconds
+#define LN_BULGE      0.30f    // the bulge's pull at its centre at full strength (1 / (1 - 0.30) = 1.43x magnified)
+#define LN_BULGE_CAP  0.45f    // never more (the mapping stays monotone for any value below 1)
+#define LN_RADIUS     0.42f    // the bulge's radius, a share of the screen height (aspect-correct circle)
+#define LN_SPLIT      0.014f   // red / blue apart at full strength, a share of the distance from the centre
+#define LN_VIG_A      0.60f    // v3.80 Z: was 0.80: the stills went nearly black at the corners; the vignette's darkening at full strength (the FXX_VIG overlay's alpha)
+#define LN_VIG_M0     0.80f    // its texture scale at strength 0 ...
+#define LN_VIG_M1     1.20f    // ... and 1 (a larger scale = a tighter ring)
+#define LN_NEAR_W     10.0f    // the projected w below which a point counts as behind the camera (screenfx.inc GV_NEAR_W)
+#define LN_OFF_FADE   0.35f    // off screen by this share of the frame: the centre has slid to the screen's middle
+#define LN_OFF_K      0.60f    // the bulge kept with the centre fully slid (the split and vignette stay: the ghost is near)
+#define LN_EASE_S     0.12f    // the centre follows the ghost's point with this time constant (no jump at a turn)
+#define LN_GX 40               // the mesh drawn (a smooth bulge needs more than v3.43's 16 x 10)
+#define LN_GY 24
+#define LN_PV_S       8.0f     // the preview: far -> near -> far once in this many seconds
+#define LN_PV_DFAR    1800.0f
+#define LN_PV_DNEAR   200.0f
+#define LN_PV_U       0.60f    // the preview's fixed centre (a point of the picture, right of the middle)
+#define LN_PV_V       0.45f
+// the Filter ids the special looks key on (screenfx.inc FXF_*; post.inc asserts them)
+#define LN_F_NV 5
+#define LN_F_NVMONO 6
+#define LN_F_THERMAL 7
+#define LN_F_GHOST 8
+
+// the target strength from the nearest ghost's distance; NaN / negative -> 0 (no ghost), infinite -> 0
+static float LnCurve(float d)
+{
+    float t;
+    if (!(d >= 0.0f) || d >= LN_FAR) return 0.0f;
+    if (d <= LN_NEAR) return 1.0f;
+    t = (LN_FAR - d) / (LN_FAR - LN_NEAR);
+    return t * t * (3.0f - 2.0f * t);
+}
+// play: lens On, gameplay phase 0; have: a ghost collected this frame; always: hidden LensAlways=1 (a test: full everywhere)
+static float LnTarget(int play, int have, float d, int always)
+{
+    if (!play) return 0.0f;
+    if (always) return 1.0f;
+    return have ? LnCurve(d) : 0.0f;
+}
+static float LnBreath(float t)
+{
+    const float b = 1.0f + LN_BREATH * sinf(6.2831853f * t / LN_BREATH_S);
+    return b == b ? b : 1.0f;
+}
+// D14: what the lens keeps under each filter (1 = as without a filter)
+typedef struct { float bulge, split, vig; } LnLook;
+static LnLook LnLookFor(int filter)
+{
+    LnLook k = { 1.0f, 1.0f, 1.0f };
+    if (filter == LN_F_NV || filter == LN_F_NVMONO) k.split = 0.5f;  // the goggles: half the split
+    else if (filter == LN_F_THERMAL) k.split = 0.0f;                  // heat has no colour fringe
+    else if (filter == LN_F_GHOST) k.split = 0.0f, k.vig = 0.0f;      // Spirit Vision has its own vignette: the bulge only
+    return k;
+}
+// the drawn amounts at strength s, time t (s), off-screen factor koff (LnProject's k), under look L
+typedef struct { float bulge, split, vigA, vigM; } LnAmt;
+static LnAmt LnAmounts(float s, float t, float koff, LnLook L)
+{
+    LnAmt a;
+    float b;
+    if (!(s == s)) s = 0.0f;
+    if (!(koff == koff)) koff = 0.0f;
+    s = PpSat(s), koff = PpSat(koff);
+    b = LN_BULGE * s * LnBreath(t) * koff * PpSat(L.bulge);
+    a.bulge = b > LN_BULGE_CAP ? LN_BULGE_CAP : b;
+    a.split = LN_SPLIT * s * PpSat(L.split);
+    a.vigA = LN_VIG_A * s * PpSat(L.vig);
+    a.vigM = LN_VIG_M0 + (LN_VIG_M1 - LN_VIG_M0) * s;
+    return a;
+}
+// world -> frame: h = the point x the game's 0x55BF50 matrix (GS units, as screenfx.inc GvXform), m = GvScreen's mapping.
+// 1 = a centre (*u, *v in 0..1 of the frame, *k the bulge kept: 1 on screen, LN_OFF_K slid fully to the middle);
+// 0 = no ghost (a value not finite). Behind the camera (w < LN_NEAR_W): the middle, k LN_OFF_K. Off screen: the nearest
+// edge point, sliding to the middle (and k to LN_OFF_K) by LN_OFF_FADE of the frame further out.
+typedef struct { float sx, ox, sy, oy;   // GS -> clip (g_native c2 / c3, or 1 / 256, -2048 / 256 / -1 / 224, 2048 / 224)
+                 float vx, vy, vw, vh;   // the 3D viewport (pixels)
+                 float fw, fh; } LnMap;  // the frame (pixels)
+static int LnProject(const float h[4], const LnMap *m, float *u, float *v, float *k)
+{
+    float gx, gy, cx, cy, pu, pv, eu, ev, out, f;
+    if (!(h[0] - h[0] == 0.0f && h[1] - h[1] == 0.0f && h[2] - h[2] == 0.0f && h[3] - h[3] == 0.0f)) return 0;  // NaN / inf
+    if (!(m->fw >= 16.0f && m->fh >= 16.0f && m->vw >= 16.0f && m->vh >= 16.0f)) return 0;
+    if (h[3] < LN_NEAR_W) {
+        *u = *v = 0.5f, *k = LN_OFF_K;
+        return 1;
+    }
+    gx = h[0] / h[3], gy = h[1] / h[3];
+    cx = gx * m->sx + m->ox, cy = gy * m->sy + m->oy;
+    pu = (m->vx + (cx + 1.0f) * 0.5f * m->vw) / m->fw;
+    pv = (m->vy + (1.0f - cy) * 0.5f * m->vh) / m->fh;
+    if (!(pu == pu && pv == pv)) return 0;  // (an overflow to infinity is just far off: the clamp below slides it to the middle)
+    eu = PpSat(pu), ev = PpSat(pv);
+    out = fabsf(pu - eu) > fabsf(pv - ev) ? fabsf(pu - eu) : fabsf(pv - ev);
+    f = out >= LN_OFF_FADE ? 0.0f : 1.0f - out / LN_OFF_FADE;
+    f = f * f * (3.0f - 2.0f * f);
+    *u = 0.5f + (eu - 0.5f) * f;
+    *v = 0.5f + (ev - 0.5f) * f;
+    *k = LN_OFF_K + (1.0f - LN_OFF_K) * f;
+    return 1;
+}
+// the centre (and k) follow their target; a value not a number takes the target at once
+static float LnEase(float cur, float target, float dt)
+{
+    float a;
+    if (!(cur == cur)) return target;
+    if (!(dt > 0.0f)) return cur;
+    if (dt > 0.25f) dt = 0.25f;
+    a = dt / (LN_EASE_S + dt);
+    return cur + (target - cur) * a;
+}
+// the mesh: channel ch (0 R, 1 G, 2 B) of the frame point (u, v) samples here. A bulge inside LN_RADIUS of the centre
+// (cu, cv) (pull 1 - b (1 - x^2)^2, x = distance / radius: smooth at the rim, monotone for b < 1), then a split toward
+// the centre (red by `split`, green by half of it, blue none: every factor <= 1). Each sample lies between the point and
+// the centre, so inside the frame; clamped to 0..1 as well (and the draw clamps its addressing).
+static void LnWarp(float u, float v, float cu, float cv, float aspect, float bulge, float split, int ch, float *ou, float *ov)
+{
+    const float dx = (u - cu) * aspect, dy = v - cv, r2 = dx * dx + dy * dy, x2 = r2 / (LN_RADIUS * LN_RADIUS);
+    float f = 1.0f;
+    if (x2 < 1.0f) f = 1.0f - bulge * (1.0f - x2) * (1.0f - x2);
+    f *= 1.0f - split * (ch == 0 ? 1.0f : ch == 1 ? 0.5f : 0.0f);
+    if (!(f == f)) f = 1.0f;
+    *ou = PpSat(cu + (u - cu) * f);
+    *ov = PpSat(cv + (v - cv) * f);
+}
+// the vignette overlay (screenfx.inc FXX_VIG through FxOverlayStates' 2x modulate at alpha a, its coordinates scaled by m
+// about the middle, CLAMP): the factor the frame is multiplied by at (u, v)
+static float LnVigTex(float r)  // screenfx.inc FxTexel FXX_VIG: 1 - smoothstep(0.45, 1.414, r)
+{
+    float t = (r - 0.45f) / (1.41421356f - 0.45f);
+    t = PpSat(t);
+    return 1.0f - t * t * (3.0f - 2.0f * t);
+}
+static float LnVigAt(float u, float v, float a, float m)
+{
+    float x = (2.0f * u - 1.0f) * m, y = (2.0f * v - 1.0f) * m;
+    if (x > 1.0f) x = 1.0f;  // CLAMP: the edge texels
+    if (x < -1.0f) x = -1.0f;
+    if (y > 1.0f) y = 1.0f;
+    if (y < -1.0f) y = -1.0f;
+    return 1.0f - PpSat(a) * (1.0f - LnVigTex(sqrtf(x * x + y * y)));
+}
+// the Effects preview: the simulated distance (far -> near -> far over LN_PV_S) and its strength through the same curve
+static float LnPreviewDist(float t)
+{
+    const float c = 0.5f + 0.5f * cosf(6.2831853f * t / LN_PV_S);  // 1 at t = 0 (far)
+    return c == c ? LN_PV_DNEAR + (LN_PV_DFAR - LN_PV_DNEAR) * c : LN_PV_DFAR;
+}
+static float LnPreviewS(float t) { return LnCurve(LnPreviewDist(t)); }
+// a room's lens time for the room line (post.inc): shown seconds, the strongest s, the nearest ghost seen
+typedef struct { float secs, shown, maxS, minD, ghostS; } LnRoom;
+static void LnRoomAdd(LnRoom *r, float dt, float target, float s, float d)  // d < 0: no ghost this frame
+{
+    if (!(dt > 0.0f)) return;
+    if (dt > 0.25f) dt = 0.25f;
+    if (r->secs == 0.0f && r->ghostS == 0.0f) r->minD = -1.0f;
+    r->secs += dt;
+    if (s >= PP_LENS_MIN || target > 0.0f) r->shown += dt;
+    if (s == s && s > r->maxS) r->maxS = s;
+    if (d >= 0.0f && d < 1e9f) {
+        r->ghostS += dt;
+        if (r->minD < 0.0f || d < r->minD) r->minD = d;
+    }
 }
 
 // ---------------------------------------------------------------- v3.44 CS344: ps.1.1 tokens, the proven forms, the pixel check

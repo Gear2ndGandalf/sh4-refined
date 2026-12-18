@@ -35,27 +35,18 @@ enum {
     LP_HBODY,    // Room 302 > Henry's Body (the third level)  // v3.62 HY362 (was LP_FREE17)
     LP_POWERS,   // Gameplay > Powers
     LP_RANDO,    // Gameplay > Randomizer
-    LP_SPIRITKEY,  // Powers > Spirit Key (the third level)  // v3.64 OL364 (OA1-3; was LP_FREE20)
+    LP_FXSETUP,  // 20 Effects > Setup (slot 2; Effects is slot 1)  // v3.80 L0: was Powers > Spirit Key (v3.64 OL364, OA1-3; LP_SPIRITKEY)
     LP_STEER,    // Camera > Steering (the third level)
     // v3.65 RZ365A (V365_LAYOUT.md L365-0: LP_MAX 22 -> 38): the Randomizer's Item Types / Enemy Types, Items > Supply Weights
     // and their group pages (the fourth level: Gameplay > Randomizer > Item Types > Supplies). Each id's slot (id mod 3)
     // differs from its parent's
-    LP_IT_SUPPLIES,  // 22 Item Types > Supplies (slot 1; Item Types is slot 0)
-    LP_SW,           // 23 Items > Supply Weights (slot 2; Items is slot 1)
-    LP_IT,           // 24 Randomizer > Item Types (slot 0; Randomizer is slot 1)
-    LP_IT_MELEE,     // 25 Item Types > Melee (slot 1)
-    LP_ET,           // 26 Randomizer > Enemy Types (slot 2)
-    LP_SW_SUPPLIES,  // 27 Supply Weights > Supplies (slot 0; Supply Weights is slot 2)
-    LP_SW_OTHERS,    // 28 Supply Weights > Others (slot 1)
-    LP_IT_LONG,      // 29 Item Types > Long Clubs (slot 2)
-    LP_SW_MELEE,     // 30 Supply Weights > Melee (slot 0)
-    LP_ET_MONSTERS,  // 31 Enemy Types > Monsters (slot 1; Enemy Types is slot 2)
-    LP_IT_SHORT,     // 32 Item Types > Short Clubs (slot 2)
-    LP_SW_LONG,      // 33 Supply Weights > Long Clubs (slot 0)
-    LP_ET_GHOSTS,    // 34 Enemy Types > Story Ghosts (slot 1)
-    LP_IT_OTHERS,    // 35 Item Types > Others (slot 2)
-    LP_SW_SHORT,     // 36 Supply Weights > Short Clubs (slot 0)
-    LP_ET_VICTIMS,   // 37 Enemy Types > Victims (slot 1; the user's Q8)
+    // v3.80 L0 (LAYOUT_380 section 2): Item Types, Enemy Types, Supply Weights and their 13 group pages are gone. Id 23 is Chances > Item
+    // Rarity (slot 2; Chances, id 45, is slot 0): unit G2 fills its rows. The other 15 ids (22, 24 .. 37) are Back-only shells (OlUnusedPage),
+    // as 40, 41, 42 and 44 since v3.74: no id is renumbered, LP_MAX stays 50; slots 0 / 1 / 2 five times each for later folders
+    LP_FREE22,       // 22 unused (was Item Types > Supplies)
+    LP_RARITY,       // 23 Chances > Item Rarity (was Items > Supply Weights)
+    LP_FREE24, LP_FREE25, LP_FREE26, LP_FREE27, LP_FREE28, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
+    LP_FREE35, LP_FREE36, LP_FREE37,  // 24 .. 37 unused (were Item Types, Enemy Types, Supply Weights and their group pages)
     // v3.69 (the Options Layout session's v369 layout, LP_MAX 38 -> 40): the two new folder pages
     LP_WIDESCREEN,   // 38 Display > Wide Screen (slot 2; Display is slot 0): Cut-scene View, Movies, Menu Sides, Back
     LP_YCONTENT,     // 39 Gameplay > Your Content (slot 0; Gameplay is slot 2): Your Content, Your Cheats, packs 1-5, More Packs, Presets, Reload Now, Back
@@ -77,7 +68,7 @@ enum {
     LP_MAX };
 #define LP_V74_END 45  // v3.78 CH378: the first id after the v3.74 pages (the V73 title / slot ranges below stay pinned to 40 .. 44)
 #define LP_N 6
-typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 50 && LP_MAX == LP_V74_END + 5 && LP_CHANCES % 3 != LP_DROPS % 3 && LP_CHANCES % 3 != LP_ITEMSP % 3 && LP_CHANCES % 3 != LP_ENEMYSP % 3 && LP_DROPS % 3 != LP_FINETUNE % 3 ? 1 : -1];  // v3.74 MENU374B: 45 (+ the two pack pages)  // v3.73: 43 (+ More Packs, Presets, More Presets)  // v3.69: 40 (was 38; v3.65 RZ365A: 38, was 22)
+typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 50 && LP_MAX == LP_V74_END + 5 && LP_CHANCES % 3 != LP_DROPS % 3 && LP_RARITY % 3 != LP_CHANCES % 3 && LP_FXSETUP % 3 != LP_EFFECTS % 3 && LP_CHANCES % 3 != LP_ITEMSP % 3 && LP_CHANCES % 3 != LP_ENEMYSP % 3 && LP_DROPS % 3 != LP_FINETUNE % 3 ? 1 : -1];  // v3.74 MENU374B: 45 (+ the two pack pages)  // v3.73: 43 (+ More Packs, Presets, More Presets)  // v3.69: 40 (was 38; v3.65 RZ365A: 38, was 22)
 #define OL_ROWS 12      // the most rows a page's table holds (the end mark after it)
 #define OL_MAX_ROWS 11  // PLAN section 4: 11 rows at most (pitch 24: the last row ends at y 360, where the description starts)
 // v3.64 OL364: the fixed description getters layout.inc hands out (OlFixDesc: one per distinct line of a folder, a Back or a
@@ -89,7 +80,7 @@ typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 50 && LP_MAX == LP_V74_END + 5
 
 // v3.65 RZ365A: W-A's texts in the MSG_V65 block (DESIGN 8; offsets from MSG_V65; sh4windowmod.c MsgText routes them). The
 // block's other owners: W-R 32 .. 79, W-B 80 .. 85, W-C 86 .. 90, W-D 91 .. 95, W-E 320 .. 335 (Unbreakable, Discard Broken)
-#define V65_TITLE0 0     // 0 .. 15     look.inc: "Parent > Page" of pages 22 .. 37 (LP_MAX - 22 = 16)
+#define V65_TITLE0 0     // 0 .. 15     look.inc: "Parent > Page" of pages 22 .. 37 (LP_MAX - 22 = 16); v3.80 L0: only page 23's (Item Rarity) is read of them, the shells never show (IDS_380.md)
 #define V65_WHY0 16      // 16 .. 31    wtrows.inc: the grey reasons, weights_sim.h WTW_* - 1 (WtWhyTextOffset); v3.67 WP367: 30, 31 used (was 16 .. 29)
 #define V65_LABEL0 96    // 96 .. 150   the weight rows' labels: Item Types' 34, then Enemy Types' 21 (Supply Weights' rows use
 #define V65_LABEL_N 55   //             Item Types' labels: the same 34 names)
@@ -126,13 +117,14 @@ static int OlV66TitleLp(int k) { return k >= V66_TITLE38 && k < V66_TITLE_END ? 
 // v3.78 CH378: the Chances pages' texts in the free end of the block: titles of pages 45 .. 47 (look.inc), the value texts of the
 // 18 value rows (chances.inc CnText), Enemy Drops' grey reason "Never dies." and Fine Tune's folder line
 #define CN_TITLE0 98     // 98 .. 100   "Parent > Page" of pages 45, 46, 47
-#define CN_VAL0 101      // 101 .. 111  the value text of Chances row r (CHR_*, 0 .. 10)
+// v3.80 G2: 101 .. 111 and 116 .. 122 are free (the value texts moved to MSG_V65 + CN_V65_VAL0 + row, IDS_380.md: G2's range 96 .. 150)
 #define CN_WHY0 112      // 112         "Never dies."
 #define CN_LINE0 113     // 113         Fine Tune's folder line with its count
 #define CN_TITLE1 114    // 114 .. 115  "Parent > Page" of pages 48, 49 (CnTitleOff)
-#define CN_VAL1 116      // 116 .. 122  the value text of Chances rows 11 .. 17 (the Preset and the two spawn pages' pickers / shares / styles)
+#define CN_WHY1 116      // 116         v3.80 G2: "No item has this rarity."
 #define CN_LINE1 123     // 123         the Preset row's line while its confirm waits
 #define CN_END 124
+#define CN_V65_VAL0 V65_LABEL0  // v3.80 G2: the value text of Chances row r (r < CNR_VALN) is MSG_V65 + 96 + r (chances.inc CnText; sh4windowmod.c MsgText)
 // the title text id (offset from MSG_V73) of page lp 45 .. 49, and its inverse (-1 = not a title id)
 static int CnTitleOff(int lp) { return lp - LP_V74_END < 3 ? CN_TITLE0 + (lp - LP_V74_END) : CN_TITLE1 + (lp - LP_V74_END - 3); }
 static int CnTitleLp(int k) { return k >= CN_TITLE0 && k < CN_TITLE0 + 3 ? LP_V74_END + (k - CN_TITLE0) : k >= CN_TITLE1 && k < CN_TITLE1 + 2 ? LP_V74_END + 3 + (k - CN_TITLE1) : -1; }
@@ -162,11 +154,14 @@ enum {
     // v3.78 CH378: a Chances row (arg = CHR_*; chances.inc: its thunks, its value text, its line)
     OLK_CHANCE
 };
-// the Chances rows' args (chances.inc): the four shares, Enemy Drops' picker / numbers / style, Fine Tune's picker / number / actions
-enum { CNR_GHOST, CNR_HEAL, CNR_AMMO, CNR_WEAPON, CNR_ENEMY, CNR_COMMON, CNR_UNCOMMON, CNR_RARE, CNR_GRAPH, CNR_ITEM, CNR_CHANCE,
-       CNR_PRESET, CNR_ISITEM, CNR_ISSHARE, CNR_ISGRAPH, CNR_ESITEM, CNR_ESSHARE, CNR_ESGRAPH,  // v3.78 CH378b (value rows 11 .. 17)
-       CNR_FOLLOW, CNR_RESET, CNR_ISRESET, CNR_ESRESET, CNR_N };
-#define CNR_VALN 18  // the rows with a value text (0 .. 17: MSG_V73 + CN_VAL0 + r for r < 11, CN_VAL1 + r - 11 after)
+// the Chances rows' args (chances.inc). 0 .. 4 = chances_sim.h's CNG_* (the group-step rows: All Ghosts / All Weapons on Item Spawns / All Weapons on Item
+// Rarity; 1 and 2 are the retired Healing / Ammo Share). v3.80 G2: Enemy Drops' Rarity picker + Chance, Item Rarity's six rows
+enum { CNR_GHOST, CNR_HEAL, CNR_AMMO, CNR_WEAPON, CNR_RWEAPON, CNR_ENEMY, CNR_DRARITY, CNR_DCHANCE, CNR_GRAPH, CNR_ITEM, CNR_CHANCE,
+       CNR_PRESET, CNR_ISITEM, CNR_ISSHARE, CNR_ISGRAPH, CNR_ESITEM, CNR_ESSHARE, CNR_ESGRAPH,  // v3.78 CH378b
+       CNR_RITEM, CNR_RRARITY, CNR_RSHARE, CNR_RGRAPH,  // v3.80 G2: Item Rarity (the rows with a value text end here)
+       CNR_FOLLOW, CNR_RESET, CNR_ISRESET, CNR_ESRESET, CNR_RRESET, CNR_N };
+#define CNR_VALN 22  // the rows with a value text (0 .. 21: MSG_V65 + CN_V65_VAL0 + r)
+typedef char CnrFit[CNR_RWEAPON == 4 && CNR_RGRAPH == CNR_VALN - 1 && CNR_N == 27 && CN_V65_VAL0 + CNR_VALN <= V65_VALUE0 ? 1 : -1];
 // the camera's rows (camera.inc CAMR_*, checked equal in layout.inc)
 #define OL_CAM_ENABLE   0
 #define OL_CAM_DIST     1
@@ -228,6 +223,9 @@ enum {
     OLS_MOVIES,  // v3.69 P1 I3: Display > Wide Screen > Movies (movies.inc; no origin page, built in OlSrcNew)
     OLS_CHEATS,  // v3.69 P5: Gameplay > Your Content > Your Cheats ([Custom] Cheats; cheats.inc CheSetEnabled; modrows.inc CheRowIn; no origin page: built by OlSrcNew)
     OLS_PACING,  // v3.70 P5: Display > Frame Pacing (pacediag.inc FpcRowIn; no origin page: built by OlSrcNew)
+    // v3.80 L0: reserved for unit E4 (Effects > Depth of Field > Fog, Fog Density, Fog Colour, Fog Scatter): no row yet, so no source is
+    // placed (test\layout_sim_test.c exempts them as OLS_CUSTOM / OLS_CHEATS); E4 adds the rows to kOlDof and the layout.inc cases
+    OLS_FOG, OLS_FOGDEN, OLS_FOGCOL, OLS_FOGSCAT,
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -383,17 +381,22 @@ static const OlRowDef kOlSound[] = {
     OLF_S(LP_WIDESCREEN, OLW_DISPLAY_WIDE_SCREEN_L, OLW_DISPLAY_WIDE_SCREEN_D, "display", "Wide Screen"),  // v3.69: interim (StockMoves=0): the Display fallback, as Renderer (FALLBACK_RELIEF display: Renderer, Wide Screen)  // v3.62 WS362 / v3.61 WS361: was the Cut-scene View and Menu Sides rows
     OLV_S(OLS_PACING, "display", "Frame Pacing"),  // v3.70 P5: interim (StockMoves=0): the Display fallback, as Renderer (FALLBACK_RELIEF display)
     OL_EXIT, OL_END };
-static const OlRowDef kOlEffects[] = {  // v3.58 PV358: + Filter Strength, Preview; Depth of Field / Blur Strength are the folder Depth of Field >
-    // v3.64 OL364: OA1-5 (L1): the Filter row first, Preview after the value rows, the three folders last
-    OLV(OLS_FILTER, "effects", "Filter"), OLV(OLS_FSTR, "effects", "Filter Strength"), OLV(OLS_CUT, "effects", "Cutscene Filter"),
+static const OlRowDef kOlEffects[] = {  // v3.80 L0 (LAYOUT_380 section 5): Toggle Vision under Filter Strength; Cutscene Filter and Preview moved to Setup
+    OLV(OLS_FILTER, "effects", "Filter"), OLV(OLS_FSTR, "effects", "Filter Strength"), OLV(OLS_SPKEY, "effects", "Toggle Vision"),
     OLV(OLS_BLOOM, "effects", "Bloom"), OLV(OLS_GRADE, "effects", "Colour Grade"), OLV(OLS_LENS, "effects", "Otherworld Lens"),
-    OLV(OLS_PREVIEW, "effects", "Preview"),  // v3.58 PV358
     OLF(LP_GRAIN, OLW_EFFECTS_FILM_GRAIN_L, OLW_EFFECTS_FILM_GRAIN_D, "effects", "Film Grain"),  // v3.64 OL364: was row 0
     OLF(LP_DOF, OLW_EFFECTS_DEPTH_OF_FIELD_L, OLW_EFFECTS_DEPTH_OF_FIELD_D, "effects", "Depth of Field"),  // v3.58 PV358
     OLF(LP_SHADOWS, OLW_EFFECTS_SHADOWS_L, OLW_EFFECTS_SHADOWS_D, "effects", "Shadows"),
+    OLF(LP_FXSETUP, OLW_EFFECTS_SETUP_L, OLW_EFFECTS_SETUP_D, "effects", "Setup"),  // v3.80 L0
     OL_EXIT, OL_END };
+static const OlRowDef kOlFxSetup[] = {  // v3.80 L0: Effects > Setup (id 20; the records stay on their origin pages)
+    OLV(OLS_SPDUR, "setup", "Vision Duration"), OLV(OLS_SPCOOL, "setup", "Vision Cooldown"),  // v3.62 SK362 (was Powers > Spirit Key > Duration / Cooldown)
+    OLV(OLS_CUT, "setup", "Cutscene Filter"), OLV(OLS_PREVIEW, "setup", "Preview"),  // v3.58 PV358 (were Effects rows)
+    OL_BACK(OLW_BACK_EFFECTS), OL_END };
 static const OlRowDef kOlDof[] = {  // v3.58 PV358: Effects > Depth of Field (the records keep their ini keys and lines)
     OLV(OLS_DOF, "dof", "In Play"), OLV(OLS_BLUR, "dof", "In Cutscenes"),  // v3.71 DF371: In Play / In Cutscenes (was Depth of Field + Strength)
+    OLV(OLS_FOG, "dof", "Fog"), OLV(OLS_FOGDEN, "dof", "Fog Density"), OLV(OLS_FOGCOL, "dof", "Fog Colour"),  // v3.80 E4
+    OLV(OLS_FOGSCAT, "dof", "Fog Scatter"),  // v3.80 E4 (built by layout.inc OlSrcNew: no origin page)
     OL_BACK(OLW_BACK_EFFECTS), OL_END };
 static const OlRowDef kOlGrain[] = {
     OLR_M(OLK_VALUE, OLS_GRAIN_SW, 0, 0, OLW_GRAIN_FILM_GRAIN_D, "grain", "Film Grain"),  // v3.55 OL56 (R5): the stock Noise Effect switch
@@ -443,115 +446,79 @@ static const OlRowDef kOlCombat[] = {
     OLV(OLS_OHK, "combat", "One-Hit Kill"), OLV(OLS_PACT, "combat", "Dark Pact"), OLV(OLS_QC, "combat", "Quick Charge"),
     OLV(OLS_STEAL, "combat", "Life Steal"), OLV(OLS_AMMO, "combat", "Ammo Saver"),
     OLV(OLS_UNBREAK, "combat", "Unbreakable"),  // v3.65 RZ365A: L365-6 (W-E's record on the Special origin page)
+    OLV(OLS_MED, "combat", "Medallion"),  // v3.80 L0: next to Unbreakable (was Items; the record stays on the Player origin page)
     OLV(OLS_LOCKWALK, "combat", "Lock-On Walk"),  // v3.59 CT359
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 static const OlRowDef kOlItems[] = {
     OLV(OLS_SHINE, "items", "Item Shine"), OLV(OLS_TOOLBELT, "items", "Toolbelt"), OLV(OLS_STACKS, "items", "Item Stacks"),
     OLV(OLS_DISCARD, "items", "Discard Broken"),  // v3.65 RZ365A: L365-7 (W-E's record on the Special origin page)
-    OLV(OLS_DROPS, "items", "Supply Drops"),
-    OLV(OLS_MED, "items", "Medallion"),  // v3.64 OL364: OA1-4 (was Gameplay > Player; the record stays on the Player origin page)
-    OLF(LP_SW, OLW_ITEMS_SUPPLY_WEIGHTS_L, OLW_ITEMS_SUPPLY_WEIGHTS_D, "items", "Supply Weights"),  // v3.65 RZ365A: L365-4; v3.77 BLUE377: after the value rows (one blue block)
-    OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
+    OL_BACK(OLW_BACK_GAMEPLAY), OL_END };  // v3.80 L0: - Supply Drops (to Enemy Drops as Drop Rate), - Medallion (to Combat), - Supply Weights (Chances > Item Rarity)
 static const OlRowDef kOlEnemies[] = {
     OLV(OLS_COPIES, "enemies", "Extra Enemies"), OLV(OLS_FOLLOW, "enemies", "Door Chase"), OLV(OLS_PURSUIT, "enemies", "Pursuit"),
     OLV(OLS_REVIVE, "enemies", "Enemies Return"), OLV(OLS_FADEIN, "enemies", "Reveal Method"), OL_BACK(OLW_BACK_GAMEPLAY), OL_END };  // v3.58 MN358: Reveal Method (was Fade In)
 static const OlRowDef kOlPowers[] = {
     OLV(OLS_DP, "powers", "Death Presence"), OLV(OLS_AI, "powers", "After Shock"), OLV(OLS_ECHO, "powers", "Echo Doubles"),
-    OLV(OLS_ECHON, "powers", "Echo Count"), OLV(OLS_GT, "powers", "Ghost Teleport"),
-    OLF(LP_SPIRITKEY, OLW_POWERS_SPIRIT_KEY_L, OLW_POWERS_SPIRIT_KEY_D, "powers", "Spirit Key"),  // v3.64 OL364: OA1-3 the folder (v3.62 SK362's three rows)
+    OLV(OLS_ECHON, "powers", "Echo Count"), OLV(OLS_GT, "powers", "Ghost Teleport"),  // v3.80 L0: - the Spirit Key folder (Effects > Toggle Vision, Setup)
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
-static const OlRowDef kOlSpiritKey[] = {  // v3.64 OL364: OA1-3 Powers > Spirit Key (spiritkey.inc's records on the Special origin page)
-    OLV(OLS_SPKEY, "spiritkey", "Spirit Key"), OLV(OLS_SPDUR, "spiritkey", "Duration"), OLV(OLS_SPCOOL, "spiritkey", "Cooldown"),  // v3.62 SK362
-    OL_BACK(OLW_BACK_POWERS), OL_END };
 static const OlRowDef kOlRando[] = {  // v3.56 RI356: no Seed / New Seed rows (the seed is drawn under the line)  // v3.56 RE356: Monsters -> Enemies, Ghosts -> Spawn Site
-    // v3.65 RZ365A (L365-1): Item Types and Enemy Types (v3.77: one blue block after the value rows), Special Items retired,
-    // Room 302 Items -> Include Room (the same record, W-R's), Roll Now before Back (10 rows)
+    // v3.80 L0 (LAYOUT_380 section 5): Item Types and Enemy Types are gone; One Weapon Mode and Weapon Limits (one row each, the
+    // Item Types records) come after Reroll (11 rows)
     OLV(OLS_RZ_ITEMS, "rando", "Items"), OLV(OLS_RZ_R302, "rando", "Include Room"),
     OLV(OLS_RZ_MON, "rando", "Enemies"), OLV(OLS_RZ_GHOSTS, "rando", "Spawn Site"), OLV(OLS_RZ_OUTFIT, "rando", "Eileen Outfit"),
     OLV(OLS_RZ_PERVISIT, "rando", "Reroll"),  // v3.57 OLP1: the plan's name (was Reroll Visits)
-    OLF(LP_IT, OLW_RANDO_ITEM_TYPES_L, OLW_RANDO_ITEM_TYPES_D, "rando", "Item Types"),  // v3.77 BLUE377: Item Types and Enemy Types are one blue block after the value rows
-    OLF(LP_ET, OLW_RANDO_ENEMY_TYPES_L, OLW_RANDO_ENEMY_TYPES_D, "rando", "Enemy Types"),
-    OLF(LP_CHANCES, OLW_RANDO_CHANCES_L, OLW_RANDO_CHANCES_D, "rando", "Chances"),  // v3.78 CH378: the third blue folder (Randomizer 11 rows)
+    OLV(OLS_RZ_ONEWPN_I, "rando", "One Weapon Mode"),  // v3.80 L0: was Item Types / Supply Weights (OLS_RZ_ONEWPN_S is retired, its id kept)
+    OLV(OLS_RZ_LIMITS_I, "rando", "Weapon Limits"),  // v3.80 L0: the same (OLS_RZ_LIMITS_S retired)
+    OLF(LP_CHANCES, OLW_RANDO_CHANCES_L, OLW_RANDO_CHANCES_D, "rando", "Chances"),  // v3.78 CH378: the third blue folder
     OLA(OLS_RZ_ROLLNOW, OLW_RANDO_ROLL_NOW_L, OLW_RANDO_ROLL_NOW_D, "rando", "Roll Now"),  // v3.65 RZ365A
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
-// ---------------------------------------------------------------- v3.65 RZ365A: Item Types, Enemy Types, Supply Weights
-// (V365_LAYOUT.md L365-2 .. L365-4). The weight pages' rows come from ol_words.h (OL_PLAN_W_*, generated from the plan), so no
-// weight row is written by hand here
-static const OlRowDef kOlIt[] = {  // Randomizer > Item Types (L365-2)
-    OLV(OLS_RZ_ONEWPN_I, "it", "One Weapon Mode"),
-    OLV(OLS_RZ_LIMITS_I, "it", "Weapon Limits"),  // v3.69 P4
-    OLF(LP_IT_SUPPLIES, OLW_IT_SUPPLIES_L, OLW_IT_SUPPLIES_D, "it", "Supplies"),
-    OLF(LP_IT_MELEE, OLW_IT_MELEE_L, OLW_IT_MELEE_D, "it", "Melee"),
-    OLF(LP_IT_LONG, OLW_IT_LONG_CLUBS_L, OLW_IT_LONG_CLUBS_D, "it", "Long Clubs"),
-    OLF(LP_IT_SHORT, OLW_IT_SHORT_CLUBS_L, OLW_IT_SHORT_CLUBS_D, "it", "Short Clubs"),
-    OLF(LP_IT_OTHERS, OLW_IT_OTHERS_L, OLW_IT_OTHERS_D, "it", "Others"),
-    OL_BACK(OLW_BACK_RANDOMIZER), OL_END };
-static const OlRowDef kOlItSupplies[] = { OL_PLAN_W_IT_SUPPLIES(OLWT) OL_BACK(OLW_BACK_ITEM_TYPES), OL_END };
-static const OlRowDef kOlItMelee[] = { OL_PLAN_W_IT_MELEE(OLWT) OL_BACK(OLW_BACK_ITEM_TYPES), OL_END };
-static const OlRowDef kOlItLong[] = { OL_PLAN_W_IT_LONGCLUBS(OLWT) OL_BACK(OLW_BACK_ITEM_TYPES), OL_END };
-static const OlRowDef kOlItShort[] = { OL_PLAN_W_IT_SHORTCLUBS(OLWT) OL_BACK(OLW_BACK_ITEM_TYPES), OL_END };
-static const OlRowDef kOlItOthers[] = { OL_PLAN_W_IT_OTHERS(OLWT) OL_BACK(OLW_BACK_ITEM_TYPES), OL_END };
-static const OlRowDef kOlEt[] = {  // Randomizer > Enemy Types (L365-3)
-    OLF(LP_ET_MONSTERS, OLW_ENEMYTYPES_MONSTERS_L, OLW_ENEMYTYPES_MONSTERS_D, "enemytypes", "Monsters"),
-    OLF(LP_ET_VICTIMS, OLW_ENEMYTYPES_VICTIMS_L, OLW_ENEMYTYPES_VICTIMS_D, "enemytypes", "Victims"),
-    OLF(LP_ET_GHOSTS, OLW_ENEMYTYPES_STORY_GHOSTS_L, OLW_ENEMYTYPES_STORY_GHOSTS_D, "enemytypes", "Story Ghosts"),
-    OL_BACK(OLW_BACK_RANDOMIZER), OL_END };
-static const OlRowDef kOlEtMonsters[] = { OL_PLAN_W_ET_MONSTERS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };  // 11 rows: the page maximum
-static const OlRowDef kOlEtVictims[] = { OL_PLAN_W_ET_VICTIMS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };
-static const OlRowDef kOlEtGhosts[] = { OLV(OLS_RZ_GHOSTSAPPEAR, "et_ghosts", "Ghosts Appear"),  // v3.70 P4 (the first row)
-                                        OL_PLAN_W_ET_GHOSTS(OLWT) OL_BACK(OLW_BACK_ENEMY_TYPES), OL_END };
-static const OlRowDef kOlSw[] = {  // Items > Supply Weights (L365-4; no Roll Weights row: the user; none on Item Types / Enemy Types either since v3.77.1)
-    OLV(OLS_RZ_ONEWPN_S, "sw", "One Weapon Mode"),
-    OLV(OLS_RZ_LIMITS_S, "sw", "Weapon Limits"),  // v3.69 P4
-    OLF(LP_SW_SUPPLIES, OLW_SW_SUPPLIES_L, OLW_SW_SUPPLIES_D, "sw", "Supplies"),
-    OLF(LP_SW_MELEE, OLW_SW_MELEE_L, OLW_SW_MELEE_D, "sw", "Melee"),
-    OLF(LP_SW_LONG, OLW_SW_LONG_CLUBS_L, OLW_SW_LONG_CLUBS_D, "sw", "Long Clubs"),
-    OLF(LP_SW_SHORT, OLW_SW_SHORT_CLUBS_L, OLW_SW_SHORT_CLUBS_D, "sw", "Short Clubs"),
-    OLF(LP_SW_OTHERS, OLW_SW_OTHERS_L, OLW_SW_OTHERS_D, "sw", "Others"),
-    OL_BACK(OLW_BACK_ITEMS), OL_END };
-static const OlRowDef kOlSwSupplies[] = { OL_PLAN_W_SW_SUPPLIES(OLWT) OL_BACK(OLW_BACK_SUPPLY_WEIGHTS), OL_END };
-static const OlRowDef kOlSwMelee[] = { OL_PLAN_W_SW_MELEE(OLWT) OL_BACK(OLW_BACK_SUPPLY_WEIGHTS), OL_END };
-static const OlRowDef kOlSwLong[] = { OL_PLAN_W_SW_LONGCLUBS(OLWT) OL_BACK(OLW_BACK_SUPPLY_WEIGHTS), OL_END };
-static const OlRowDef kOlSwShort[] = { OL_PLAN_W_SW_SHORTCLUBS(OLWT) OL_BACK(OLW_BACK_SUPPLY_WEIGHTS), OL_END };
-static const OlRowDef kOlSwOthers[] = { OL_PLAN_W_SW_OTHERS(OLWT) OL_BACK(OLW_BACK_SUPPLY_WEIGHTS), OL_END };
+// v3.80 L0: the 15 unused ids (22, 24 .. 37): a Back row only, like pages 40, 41, 42 and 44 (OlUnusedPage); layout.inc builds no page for a folder with Back alone
+static const OlRowDef kOlUnused[] = { OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 
-// v3.78 CH378: Randomizer > Chances (45), Chances > Enemy Drops (46), Enemy Drops > Fine Tune (47). Item Spawns and Enemy Spawns (the
-// hub's last two folders) are the next unit's: the hub has no row for them yet
+// v3.78 CH378: Randomizer > Chances (45), Chances > Enemy Drops (46), Enemy Drops > Fine Tune (47). v3.80 L0: LAYOUT_380 section 5's rows
 #define OLCH(arg, label, desc, pp, pn) OLR(OLK_CHANCE, OLS_NONE, arg, label, desc, pp, pn)
+// v3.80 G2: Chances > Item Rarity (id 23): Item, Rarity, Share, All Weapons, Graph, Reset This Page, Back (a table page: OlTablePage; it needs OLCH below)
+static const OlRowDef kOlRarity[] = {
+    OLCH(CNR_RITEM, OLW_RARITY_ITEM_L, OLW_RARITY_ITEM_D, "rarity", "Item"),
+    OLCH(CNR_RRARITY, OLW_RARITY_RARITY_L, OLW_RARITY_RARITY_D, "rarity", "Rarity"),
+    OLCH(CNR_RSHARE, OLW_RARITY_SHARE_L, OLW_RARITY_SHARE_D, "rarity", "Share"),
+    OLCH(CNR_RWEAPON, OLW_RARITY_ALL_WEAPONS_L, OLW_RARITY_ALL_WEAPONS_D, "rarity", "All Weapons"),
+    OLCH(CNR_RGRAPH, OLW_RARITY_GRAPH_L, OLW_RARITY_GRAPH_D, "rarity", "Graph"),
+    OLCH(CNR_RRESET, OLW_RARITY_RESET_THIS_PAGE_L, OLW_RARITY_RESET_THIS_PAGE_D, "rarity", "Reset This Page"),
+    OL_BACK(OLW_BACK_CHANCES), OL_END };
 static const OlRowDef kOlChances[] = {
     OLCH(CNR_PRESET, OLW_CHANCES_PRESET_L, OLW_CHANCES_PRESET_D, "chances", "Preset"),
-    OLCH(CNR_GHOST, OLW_CHANCES_GHOST_SHARE_L, OLW_CHANCES_GHOST_SHARE_D, "chances", "Ghost Share"),
-    OLCH(CNR_HEAL, OLW_CHANCES_HEALING_SHARE_L, OLW_CHANCES_HEALING_SHARE_D, "chances", "Healing Share"),
-    OLCH(CNR_AMMO, OLW_CHANCES_AMMO_SHARE_L, OLW_CHANCES_AMMO_SHARE_D, "chances", "Ammo Share"),
-    OLCH(CNR_WEAPON, OLW_CHANCES_WEAPON_SHARE_L, OLW_CHANCES_WEAPON_SHARE_D, "chances", "Weapon Share"),
     OLF(LP_DROPS, OLW_CHANCES_ENEMY_DROPS_L, OLW_CHANCES_ENEMY_DROPS_D, "chances", "Enemy Drops"),
+    OLF(LP_RARITY, OLW_CHANCES_ITEM_RARITY_L, OLW_CHANCES_ITEM_RARITY_D, "chances", "Item Rarity"),
     OLF(LP_ITEMSP, OLW_CHANCES_ITEM_SPAWNS_L, OLW_CHANCES_ITEM_SPAWNS_D, "chances", "Item Spawns"),
     OLF(LP_ENEMYSP, OLW_CHANCES_ENEMY_SPAWNS_L, OLW_CHANCES_ENEMY_SPAWNS_D, "chances", "Enemy Spawns"),
-    OL_BACK(OLW_BACK_RANDOMIZER), OL_END };
+    OL_BACK(OLW_BACK_RANDOMIZER), OL_END };  // v3.80 L0: - Ghost / Healing / Ammo / Weapon Share (the ghost and weapon shares moved to the spawn pages)
 static const OlRowDef kOlDrops[] = {
+    OLV(OLS_DROPS, "drops", "Drop Rate"),  // v3.80 L0: was Items > Supply Drops (an OLK_VALUE row on a table page: pitch 22)
     OLCH(CNR_ENEMY, OLW_DROPS_ENEMY_L, OLW_DROPS_ENEMY_D, "drops", "Enemy"),
-    OLCH(CNR_COMMON, OLW_DROPS_COMMON_L, OLW_DROPS_COMMON_D, "drops", "Common"),
-    OLCH(CNR_UNCOMMON, OLW_DROPS_UNCOMMON_L, OLW_DROPS_UNCOMMON_D, "drops", "Uncommon"),
-    OLCH(CNR_RARE, OLW_DROPS_RARE_L, OLW_DROPS_RARE_D, "drops", "Rare"),
-    OLF(LP_FINETUNE, OLW_DROPS_FINE_TUNE_L, OLW_DROPS_FINE_TUNE_D, "drops", "Fine Tune"),
+    OLCH(CNR_DRARITY, OLW_DROPS_RARITY_L, OLW_DROPS_RARITY_D, "drops", "Rarity"),  // v3.80 G2: a picker (not stored)
+    OLCH(CNR_DCHANCE, OLW_DROPS_CHANCE_L, OLW_DROPS_CHANCE_D, "drops", "Chance"),  // v3.80 G2: the picked rarity's number (was Common / Uncommon / Rare)
     OLCH(CNR_GRAPH, OLW_DROPS_GRAPH_L, OLW_DROPS_GRAPH_D, "drops", "Graph"),
+    OLF(LP_FINETUNE, OLW_DROPS_FINE_TUNE_L, OLW_DROPS_FINE_TUNE_D, "drops", "Fine Tune"),  // v3.80 L0: after Graph
     OL_BACK(OLW_BACK_CHANCES), OL_END };
 static const OlRowDef kOlItemSp[] = {  // v3.78 CH378b
     OLCH(CNR_ISITEM, OLW_ITEMSPAWNS_ITEM_L, OLW_ITEMSPAWNS_ITEM_D, "itemspawns", "Item"),
     OLCH(CNR_ISSHARE, OLW_ITEMSPAWNS_SHARE_L, OLW_ITEMSPAWNS_SHARE_D, "itemspawns", "Share"),
+    OLCH(CNR_WEAPON, OLW_ITEMSPAWNS_ALL_WEAPONS_L, OLW_ITEMSPAWNS_ALL_WEAPONS_D, "itemspawns", "All Weapons"),  // v3.80 L0: was Chances > Weapon Share
     OLCH(CNR_ISGRAPH, OLW_ITEMSPAWNS_GRAPH_L, OLW_ITEMSPAWNS_GRAPH_D, "itemspawns", "Graph"),
     OLCH(CNR_ISRESET, OLW_ITEMSPAWNS_RESET_THIS_PAGE_L, OLW_ITEMSPAWNS_RESET_THIS_PAGE_D, "itemspawns", "Reset This Page"),
     OL_BACK(OLW_BACK_CHANCES), OL_END };
 static const OlRowDef kOlEnemySp[] = {  // v3.78 CH378b
     OLCH(CNR_ESITEM, OLW_ENEMYSPAWNS_ENEMY_L, OLW_ENEMYSPAWNS_ENEMY_D, "enemyspawns", "Enemy"),
     OLCH(CNR_ESSHARE, OLW_ENEMYSPAWNS_SHARE_L, OLW_ENEMYSPAWNS_SHARE_D, "enemyspawns", "Share"),
+    OLCH(CNR_GHOST, OLW_ENEMYSPAWNS_ALL_GHOSTS_L, OLW_ENEMYSPAWNS_ALL_GHOSTS_D, "enemyspawns", "All Ghosts"),  // v3.80 L0: was Chances > Ghost Share
+    OLV(OLS_RZ_GHOSTSAPPEAR, "enemyspawns", "Ghosts Appear"),  // v3.80 L0: was Enemy Types > Story Ghosts (an OLK_VALUE row on a table page)
     OLCH(CNR_ESGRAPH, OLW_ENEMYSPAWNS_GRAPH_L, OLW_ENEMYSPAWNS_GRAPH_D, "enemyspawns", "Graph"),
     OLCH(CNR_ESRESET, OLW_ENEMYSPAWNS_RESET_THIS_PAGE_L, OLW_ENEMYSPAWNS_RESET_THIS_PAGE_D, "enemyspawns", "Reset This Page"),
     OL_BACK(OLW_BACK_CHANCES), OL_END };
 static const OlRowDef kOlFineTune[] = {
     OLCH(CNR_ITEM, OLW_FINETUNE_ITEM_L, OLW_FINETUNE_ITEM_D, "finetune", "Item"),
     OLCH(CNR_CHANCE, OLW_FINETUNE_CHANCE_L, OLW_FINETUNE_CHANCE_D, "finetune", "Chance"),
-    OLCH(CNR_FOLLOW, OLW_FINETUNE_FOLLOW_GROUP_L, OLW_FINETUNE_FOLLOW_GROUP_D, "finetune", "Follow Group"),
+    OLCH(CNR_FOLLOW, OLW_FINETUNE_FOLLOW_RARITY_L, OLW_FINETUNE_FOLLOW_RARITY_D, "finetune", "Follow Rarity"),  // v3.80 L0: renamed (G2: the action clears the hand-set chance, as before)
     OLCH(CNR_RESET, OLW_FINETUNE_RESET_THIS_ENEMY_L, OLW_FINETUNE_RESET_THIS_ENEMY_D, "finetune", "Reset This Enemy"),
     OL_BACK(OLW_BACK_ENEMY_DROPS), OL_END };
 
@@ -580,25 +547,25 @@ static const OlPageDef kOlPage[LP_MAX] = {
     { LP_R302, OLW_T_HENRYBODY, "henrybody", kOlHBody },  // v3.62 HY362 (was a free id)
     { LP_GAMEPLAY, OLW_T_POWERS, "powers", kOlPowers },
     { LP_GAMEPLAY, OLW_T_RANDO, "rando", kOlRando },
-    { LP_POWERS, OLW_T_SPIRITKEY, "spiritkey", kOlSpiritKey },  // v3.64 OL364: OA1-3 (was a free id)
+    { LP_EFFECTS, OLW_T_SETUP, "setup", kOlFxSetup },  // v3.80 L0: Effects > Setup (was Powers > Spirit Key, v3.64 OL364)
     { LP_CAMERA, OLW_T_STEERING, "steering", kOlSteer },
-    // v3.65 RZ365A: L365-0's ids 22 .. 37
-    { LP_IT, OLW_T_SUPPLIES, "it_supplies", kOlItSupplies },
-    { LP_ITEMS, OLW_T_SUPPLY_WEIGHTS, "sw", kOlSw },
-    { LP_RANDO, OLW_T_ITEM_TYPES, "it", kOlIt },
-    { LP_IT, OLW_T_MELEE, "it_melee", kOlItMelee },
-    { LP_RANDO, OLW_T_ENEMY_TYPES, "enemytypes", kOlEt },
-    { LP_SW, OLW_T_SUPPLIES, "sw_supplies", kOlSwSupplies },
-    { LP_SW, OLW_T_OTHERS, "sw_others", kOlSwOthers },
-    { LP_IT, OLW_T_LONG_CLUBS, "it_longclubs", kOlItLong },
-    { LP_SW, OLW_T_MELEE, "sw_melee", kOlSwMelee },
-    { LP_ET, OLW_T_MONSTERS, "et_monsters", kOlEtMonsters },
-    { LP_IT, OLW_T_SHORT_CLUBS, "it_shortclubs", kOlItShort },
-    { LP_SW, OLW_T_LONG_CLUBS, "sw_longclubs", kOlSwLong },
-    { LP_ET, OLW_T_STORY_GHOSTS, "et_ghosts", kOlEtGhosts },
-    { LP_IT, OLW_T_OTHERS, "it_others", kOlItOthers },
-    { LP_SW, OLW_T_SHORT_CLUBS, "sw_shortclubs", kOlSwShort },
-    { LP_ET, OLW_T_VICTIMS, "et_victims", kOlEtVictims },
+    // v3.80 L0: ids 22 .. 37: id 23 Chances > Item Rarity, the other 15 unused (Back only)
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free22", kOlUnused },
+    { LP_CHANCES, OLW_T_ITEM_RARITY, "rarity", kOlRarity },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free24", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free25", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free26", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free27", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free28", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free29", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free30", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free31", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free32", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free33", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free34", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free35", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free36", kOlUnused },
+    { LP_GAMEPLAY, OLW_T_UNUSED, "free37", kOlUnused },
     // v3.69: ids 38, 39
     { LP_DISPLAY, OLW_T_WIDE_SCREEN, "widescreen", kOlWideScreen, 0, LP_SOUND },  // v3.69: StockMoves=0: its folder row sits on Sound (Display is full there)
     { LP_GAMEPLAY, OLW_T_YOUR_CONTENT, "ycontent", kOlYContent },
@@ -620,15 +587,17 @@ static const OlPageDef kOlPage[LP_MAX] = {
 // row that opened them (set at each opening), and no row of the parent names them
 static int OlDynOpened(int lp) { return lp == LP_YC_PACK; }  // v3.74 PACKS374: 43 only (opened by the Cheats row, a dynamic slot)
 // v3.74 PACKS374: the unused page ids (no row opens them; only their Back row)
-static int OlUnusedPage(int lp) { return lp == LP_YC_MORE || lp == LP_PRESETS || lp == LP_PRESETS_MORE || lp == LP_YC_PACK2; }
+static int OlUnusedPage(int lp) { return lp == LP_YC_MORE || lp == LP_PRESETS || lp == LP_PRESETS_MORE || lp == LP_YC_PACK2 ||
+                                         (lp >= LP_FREE22 && lp <= LP_FREE37 && lp != LP_RARITY); }  // v3.80 L0: + 22, 24 .. 37
 // the order layout.inc builds the pages in: children before their parents (a folder row needs its page built)
 #define OL_PAGES LP_MAX  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)  // v3.64 OL364: all 22 (20 = Spirit Key)  // v3.65 RZ365A: all 38
 static const int kOlBuildOrder[OL_PAGES] = {
-    // v3.65 RZ365A: the group pages, then Item Types / Enemy Types / Supply Weights (before Randomizer and Items)
-    LP_FINETUNE, LP_DROPS, LP_ITEMSP, LP_ENEMYSP, LP_CHANCES /* v3.78 CH378 / CH378b */, LP_IT_SUPPLIES, LP_IT_MELEE, LP_IT_LONG, LP_IT_SHORT, LP_IT_OTHERS, LP_IT, LP_ET_MONSTERS, LP_ET_VICTIMS, LP_ET_GHOSTS, LP_ET,
-    LP_SW_SUPPLIES, LP_SW_MELEE, LP_SW_LONG, LP_SW_SHORT, LP_SW_OTHERS, LP_SW,
+    // v3.80 L0: children before their parents: Item Rarity (23) before Chances (45), Setup (20) before Effects (4); the 15 unused ids anywhere
+    LP_FINETUNE, LP_DROPS, LP_ITEMSP, LP_ENEMYSP, LP_RARITY /* v3.80 */, LP_CHANCES /* v3.78 CH378 / CH378b */,
+    LP_FREE22, LP_FREE24, LP_FREE25, LP_FREE26, LP_FREE27, LP_FREE28, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
+    LP_FREE35, LP_FREE36, LP_FREE37,
     LP_WIDESCREEN /* v3.69 */, LP_YC_PACK2, LP_YC_PACK /* v3.74 */, LP_YC_MORE, LP_PRESETS_MORE, LP_PRESETS /* v3.73 */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
-                                               LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_SPIRITKEY /* v3.64 OL364 */, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,
+                                               LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_FXSETUP /* v3.80 L0 (was LP_SPIRITKEY, v3.64 OL364) */, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,
                                                LP_INTERFACE, LP_SOUND, LP_EFFECTS, LP_GAMEPLAY };
 
 // the interim places of R3 + R4 (a plan row on another page than the plan's, until R5 moves the stock rows; PLAN section 4's
@@ -671,7 +640,7 @@ static int OlPitch(int n) { return n <= 8 ? 32 : n == 9 ? 28 : n == 10 ? 26 : n 
 // v3.78 CH378: the two table pages (Enemy Drops, Fine Tune) keep the 12-row pitch 22 whatever their row count (the graph sits below the
 // rows) and their description one line lower (descfit.inc DescShift)
 #define OL_TABLE_DESC_SHIFT 60
-static int OlTablePage(int lp) { return lp == LP_DROPS || lp == LP_FINETUNE || lp == LP_ITEMSP || lp == LP_ENEMYSP; }  // v3.78 CH378b: + the two spawn pages
+static int OlTablePage(int lp) { return lp == LP_DROPS || lp == LP_FINETUNE || lp == LP_ITEMSP || lp == LP_ENEMYSP || lp == LP_RARITY || lp == LP_CHANCES; }  // v3.78 CH378b: + the two spawn pages; v3.80 G2: + Item Rarity; G3: + Chances (the preset overview below its rows)
 static int OlPitchFor(int lp, int n) { return OlTablePage(lp) ? 22 : OlPitch(n); }
 static int OlLastRowEnd(int n) { return n > 0 ? 96 + OlPitch(n) * (n - 1) + 24 : 96; }
 // v3.55 OL56: a row is in the layout of moves (1 = StockMoves=1)

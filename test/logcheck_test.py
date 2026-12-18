@@ -3542,6 +3542,28 @@ def test_r2_375():  # v3.75 R2: EventDogs 1's start line and room tail (rzmon.in
     check(logcheck.RZM_ROOM.match(room.replace('EventDogs 1)', 'EventDogs 2)')) is None, 'R2 375: a wrong tail fails')
 
 
+# v3.80 E5: the lens follows the nearest ghost: the fade and room lines name its distance (old v3.43 / v3.52 lines still read)
+V380L = V333_END + """10:00:00.500 post effects: in place (drawn in the scene pass before the filter; device reset 00402DF4 hooked); Bloom Low, Colour Grading Off, Otherworld Lens On (v3.80: a bulge at the nearest ghost from 1500 units, full at 300)
+10:00:03.000 [v] post effects: the Otherworld lens fades in (stage 3 room 5; nearest ghost 820 units, type 0B: 61 %)
+10:00:09.000 [v] post effects: the Otherworld lens fades out (stage 3 room 5; nearest ghost -1 units, type 00: 0 %)
+10:00:10.000 [v] post effects: the Otherworld lens fades out (stage 3 room 5; nearest ghost -1 units, type 00: 0 %; not in play)
+10:00:11.000 [v] post effects: the Otherworld lens fades in (stage 1 room 2; nearest ghost 300 units, type 0C: 100 %)
+10:01:00.500 [v] post effects: the Otherworld lens in stage 2 room 1: shown 40 of 60 s (67 %), at most 100 % strength (nearest ghost 250 units, a ghost drawn 45 s; full at 300, none beyond 1500)
+10:02:00.500 [v] post effects: the Otherworld lens in stage 2 room 2: shown 15 of 15 s (100 %), at most 70 % strength (nearest ghost 480 units, a ghost drawn 15 s; full at 300, none beyond 1500)
+"""
+
+
+def test_lens380():  # v3.80 E5: both the new and the old lens lines
+    s, r = run(V380L)
+    check(s.pp_lens['in'] == 2 and s.pp_lens['out'] == 2 and s.pp_lens_max == [100, '1:2'] and
+          s.pp_lens_rooms == [('2:1', 40, 60, 100), ('2:2', 15, 15, 70)],
+          'v3.80 E5: the new lens lines read (%r %r %r)' % (dict(s.pp_lens), s.pp_lens_max, s.pp_lens_rooms))
+    s, r = run(V343P)
+    check(s.pp_lens['in'] == 2 and s.pp_lens['out'] == 1 and s.pp_lens_max == [100, '3:5'], 'v3.80 E5: the v3.43 lens lines still read')
+    s, r = run(V352FX)
+    check(s.pp_lens_rooms == [('2:1', 40, 60, 100), ('2:2', 15, 15, 70)], 'v3.80 E5: the v3.52 room lines still read')
+
+
 def main():
     test_r2_375()  # v3.75 R2
     test_pv362()  # v3.62 PV362
@@ -5460,6 +5482,7 @@ def main():
     test_cs366()  # v3.66 CS366
     test_pk366()  # v3.66 PK366
     test_gh370()  # v3.70 Codex GH370-002
+    test_lens380()  # v3.80 E5
     print('%d failure(s)' % len(FAILS))
     return 1 if FAILS else 0
 

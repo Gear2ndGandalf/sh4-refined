@@ -591,6 +591,130 @@ static void PageGate(void)
     CHECK((b[1].c >> 24) == 0);
 }
 
+
+// ---------------------------------------------------------------- v3.80 G3: GR_TABLE (the preset overview, LAYOUT_380 section 4)
+static int TblFontOk(const char *t)  // the graph font's characters: capitals, digits and . % / : - > and space
+{
+    for (; *t; ++t)
+        if (!((*t >= 'A' && *t <= 'Z') || (*t >= '0' && *t <= '9') || strchr(".%/:-> ", *t))) return 0;
+    return 1;
+}
+static void TblFill(GrIn *in, int changedMask, float x, float w)
+{
+    static const char *const nm[8] = { "DROP RATE", "ENEMY DROPS", "ITEM RARITY", "ITEM SPAWNS", "ENEMY SPAWNS", "EXTRA ENEMIES", "ENEMIES RETURN", "RANDOMIZER" };
+    static const char *const ca[8] = { "X1", "11.2 %", "SAME", "HEAL 40 %", "GHOST 50%", "OFF", "BY WORLD", "SAME" };
+    static const char *const cb[8] = { "X0.5", "7.3 %", "3 ITEMS", "HEAL 56 %", "GHOST 60%", "X2", "BY ROOM", "2 CHANGE" };
+    int i;
+    memset(in, 0, sizeof *in);
+    in->style = GR_TABLE, in->n = 8, in->scale = 2, in->x = x, in->y = 234.0f, in->w = w, in->h = 182.0f;
+    in->title = "SCARCE WOULD CHANGE 2 OF 8", in->head[0] = "NOW", in->head[1] = "SCARCE";
+    for (i = 0; i < 8; ++i) {
+        in->e[i].name = nm[i], in->e[i].group = i % GR_GROUPS, in->e[i].flags = (changedMask >> i & 1) ? GR_HAND : GR_DIM;
+        in->cellA[i] = ca[i], in->cellB[i] = cb[i];
+    }
+}
+static const GrLabel *TblFind(const GrOut *o, float x, float y)
+{
+    int i;
+    for (i = 0; i < o->nLab; ++i)
+        if (o->lab[i].x == x && o->lab[i].y == y) return &o->lab[i];
+    return NULL;
+}
+static void TestTable(void)
+{
+    static GrIn in;
+    int mask, i, n, k, u;
+    const GrLabel *l;
+    CHECK(GR_STYLES == 5 && GR_TABLE == 5 && GR_TABLE_LINES == 8);   // the Graph rows never offer it
+    g_o.tri = g_tri, g_o.triCap = GR_MAX_TRI, g_o.lab = g_lab, g_o.labCap = GR_MAX_LABEL;
+    for (mask = 0; mask < 256; mask += 5) {   // every kind of mix of changed lines (and 255 below)
+        int changed = 0;
+        TblFill(&in, mask, 36.0f, 472.0f);
+        GrBuild(&in, &g_o);
+        for (i = 0; i < 8; ++i) changed += mask >> i & 1;
+        CHECK(!g_o.overflow && !g_o.empty);
+        CHECK(g_o.nLab == 3 + 2 * 8 + changed);                 // title + 2 heads + name, NOW per line + one label per changed line (the "> cell B")
+        CHECK(g_o.nLab <= 27 && g_o.nLab <= GR_MAX_LABEL);
+        CHECK(g_o.nTri == 2 + 2 * changed);                     // the panel and ONE marker quad (2 triangles) per changed line
+        CHECK((g_tri[0].c >> 24) < 255 && (g_tri[1].c >> 24) < 255 && g_tri[0].ent == -1 && g_tri[1].ent == -1);
+        for (i = 2, n = 0; i < g_o.nTri; ++i) {
+            CHECK(g_tri[i].ent >= 0 && g_tri[i].ent < 8 && (mask >> g_tri[i].ent & 1) && (g_tri[i].c >> 24) == 255);   // only changed lines, opaque
+            CHECK(g_tri[i].c == GrGroupRgb(g_tri[i].ent % GR_GROUPS));
+            ++n;
+        }
+        CHECK(n == 2 * changed);
+    }
+    TblFill(&in, 0xFF, 36.0f, 472.0f);
+    GrBuild(&in, &g_o);
+    CHECK(g_o.nLab == 27 && g_o.nTri == 2 + 16);
+    for (i = 0; i < g_o.nLab; ++i) CHECK(TblFontOk(g_lab[i].text) && g_lab[i].scale == 2);
+    // the columns: x + 24 names, + 204 NOW, + 324 "> cell B"; the heads over NOW (+ 204) and the cell B itself (+ 348); lines 18 apart from the title
+    CHECK((l = TblFind(&g_o, 36.0f + 8.0f, 235.0f)) && !strcmp(l->text, "SCARCE WOULD CHANGE 2 OF 8"));
+    CHECK((l = TblFind(&g_o, 36.0f + 204.0f, 235.0f + 18.0f)) && !strcmp(l->text, "NOW"));
+    CHECK((l = TblFind(&g_o, 36.0f + 348.0f, 235.0f + 18.0f)) && !strcmp(l->text, "SCARCE"));
+    for (i = 0; i < 8; ++i) {
+        const float ly = 235.0f + 36.0f + 18.0f * (float)i;
+        CHECK((l = TblFind(&g_o, 36.0f + 24.0f, ly)) && !strcmp(l->text, in.e[i].name));
+        CHECK((l = TblFind(&g_o, 36.0f + 204.0f, ly)) && !strcmp(l->text, in.cellA[i]));
+        CHECK((l = TblFind(&g_o, 36.0f + 324.0f, ly)) && l->text[0] == '>' && l->text[1] == ' ' && !strcmp(l->text + 2, in.cellB[i]));
+    }
+    // a line that stays: dim, its NOW cell only, no marker and no "> ..." label
+    TblFill(&in, 0x02, 36.0f, 472.0f);
+    GrBuild(&in, &g_o);
+    CHECK(g_o.nLab == 3 + 2 * 8 + 1 && g_o.nTri == 4);
+    CHECK((l = TblFind(&g_o, 36.0f + 24.0f, 235.0f + 36.0f)) && l->c == GR_TEXTD);          // DROP RATE stays: dim
+    CHECK((l = TblFind(&g_o, 36.0f + 24.0f, 235.0f + 36.0f + 18.0f)) && l->c == GR_TEXT);   // ENEMY DROPS changes: bright
+    CHECK(!TblFind(&g_o, 36.0f + 324.0f, 235.0f + 36.0f));
+    CHECK(g_tri[2].y[0] >= 235.0f + 36.0f + 18.0f && g_tri[2].y[2] <= 235.0f + 36.0f + 36.0f);   // the marker sits beside line 2
+    // the marker is 8 x 8 at x + 8
+    {
+        float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+        for (i = 2; i < 4; ++i)
+            for (k = 0; k < 3; ++k) {
+                if (g_tri[i].x[k] < x0) x0 = g_tri[i].x[k];
+                if (g_tri[i].x[k] > x1) x1 = g_tri[i].x[k];
+                if (g_tri[i].y[k] < y0) y0 = g_tri[i].y[k];
+                if (g_tri[i].y[k] > y1) y1 = g_tri[i].y[k];
+            }
+        CHECK(x0 == 44.0f && x1 == 52.0f && y1 - y0 == 8.0f);
+    }
+    // the panel width: cell B is 9 characters in a 472 wide panel, cut to 7 in a 440 wide one ("> " + the cell fills the room to the edge)
+    TblFill(&in, 0x80, 36.0f, 472.0f);
+    in.cellB[7] = "ABCDEFGHI";
+    GrBuild(&in, &g_o);
+    CHECK((l = TblFind(&g_o, 36.0f + 324.0f, 235.0f + 36.0f + 18.0f * 7.0f)) && !strcmp(l->text, "> ABCDEFGHI"));
+    TblFill(&in, 0x80, 36.0f, 440.0f);
+    in.cellB[7] = "ABCDEFGHI";
+    GrBuild(&in, &g_o);
+    CHECK((l = TblFind(&g_o, 36.0f + 324.0f, 235.0f + 36.0f + 18.0f * 7.0f)) && !strcmp(l->text, "> ABCDE.."));
+    // cell and name limits: a 14 character name and 9 character cells are whole; longer ones are cut with ".."
+    TblFill(&in, 0x01, 36.0f, 472.0f);
+    in.e[0].name = "ABCDEFGHIJKLMNOPQRST", in.cellA[0] = "ABCDEFGHIJKL";
+    GrBuild(&in, &g_o);
+    CHECK((l = TblFind(&g_o, 36.0f + 24.0f, 235.0f + 36.0f)) && strlen(l->text) == 14 && !strcmp(l->text + 12, ".."));
+    CHECK((l = TblFind(&g_o, 36.0f + 204.0f, 235.0f + 36.0f)) && strlen(l->text) == 9 && !strcmp(l->text + 7, ".."));
+    // every scale, a NULL title / heads / cells, n out of range: valid output inside the rectangle
+    for (u = 1; u <= 3; ++u) {
+        static const int ns[4] = { 0, 1, 8, 1000 };
+        for (k = 0; k < 4; ++k) {
+            TblFill(&in, 0xFF, 36.0f, 472.0f);
+            in.scale = u, in.n = ns[k];
+            if (k == 1) in.title = NULL, in.head[0] = in.head[1] = NULL, in.cellA[0] = NULL, in.cellB[0] = NULL, in.e[0].name = NULL;
+            GrBuild(&in, &g_o);
+            CHECK(!g_o.overflow && g_o.nLab <= 27);
+            for (i = 0; i < g_o.nTri; ++i)
+                for (n = 0; n < 3; ++n) CHECK(g_tri[i].x[n] >= 36.0f && g_tri[i].x[n] <= 508.0f && g_tri[i].y[n] >= 234.0f && g_tri[i].y[n] <= 416.0f);
+            for (i = 0; i < g_o.nLab; ++i)
+                CHECK(g_lab[i].x >= 36.0f && g_lab[i].x + GrTextW(g_lab[i].text, g_lab[i].scale) <= 508.0f + 0.01f && g_lab[i].y >= 234.0f &&
+                      g_lab[i].y + 7.0f * (float)g_lab[i].scale <= 416.0f + 0.01f);
+        }
+    }
+    // the ten lines of scale 2 fit the 182 pixel height with their bottom line inside it
+    TblFill(&in, 0xFF, 36.0f, 472.0f);
+    GrBuild(&in, &g_o);
+    CHECK((l = TblFind(&g_o, 36.0f + 24.0f, 235.0f + 36.0f + 18.0f * 7.0f)) && l->y + 14.0f <= 234.0f + 182.0f);
+}
+
 int main(void)
 {
     SweepStyles();
@@ -603,6 +727,7 @@ int main(void)
     Formats();
     Pixels();
     PageGate();
+    TestTable();
     printf("graph_sim_test: %d checks, %d failed; GR_MAX_TRI %d GR_MAX_LABEL %d, sizeof GrIn %d GrOut %d\n", g_checks, g_fail, GR_MAX_TRI,
            GR_MAX_LABEL, (int)sizeof(GrIn), (int)sizeof(GrOut));
     printf("%s\n", g_fail ? "FAILED" : "all passed");

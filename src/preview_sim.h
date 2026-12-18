@@ -301,7 +301,10 @@ static int PvFsIni(const char *value, const char *marker, int *v)
 // scanlines, aperture grille, grain, flicker; Vivid's sharpening, Night Vision's bloom). Thermal's palette and Spirit
 // Vision's edge world are already the whole picture: Ultra draws them as High.
 static const float kPvFsK[PVS_N] = { 0.35f, 0.65f, 1.0f, 1.35f };
-enum { PVT_OTHER, PVT_TONE, PVT_CRT, PVT_VIVID, PVT_NV, PVT_THERMAL, PVT_GHOST };  // the look families (FxLook's tech)
+enum { PVT_OTHER, PVT_TONE, PVT_CRT, PVT_VIVID, PVT_NV, PVT_THERMAL, PVT_GHOST, PVT_REDREM, PVT_IRFILM, PVT_RUST, PVT_SKETCH };  // the look families (FxLook's tech)
+// v3.80 E2: + Red Remains, Infrared Film: PvFsLook scales only their (unused) generic amounts; their Ultra is the constants
+// rebuilt with k 1.35 (preview.inc PvFsConstsApply -> fxlook_sim.h FxRrConsts / FxIrConsts). v3.80 E3: + Rust, Memo Sketch,
+// the same way (FxRuConsts / FxMsConsts)
 typedef struct { int fam; float mix, con, bri, px, vig, scan, mask, grain, flicker; } PvFsLookV;
 // the alpha of the plain picture laid back (0: none)
 static float PvFsMixAlpha(int v) { return v == PVS_LOW || v == PVS_MEDIUM ? 1.0f - kPvFsK[v] : 0.0f; }

@@ -1271,6 +1271,9 @@ PP_SET = re.compile(r'^screen effects: (Bloom|Grading|Lens) (Very High|\S+)')  #
 PP_FAIL = re.compile(r'^post effects: (bloom|colour grading|the Otherworld lens) off for this session: (.*?) \(hr ([0-9A-F]+)\)')
 PP_LENS = re.compile(r'^post effects: the Otherworld lens fades (in|out) \(stage ([0-9A-F]+) room ([0-9A-F]+); haunting strength '
                      r'([-\d.]+), nearness ([-\d.]+): (\d+) %\)')
+# v3.80 E5: the lens follows the nearest ghost: the fade line names its distance and type (groups 1, 2, 3 and 6 are the v3.52 line's)
+PP_LENS_80 = re.compile(r'^post effects: the Otherworld lens fades (in|out) \(stage ([0-9A-F]+) room ([0-9A-F]+); nearest ghost ([-\d.]+|inf|nan) units, '
+                        r'type ([0-9A-F]+): (\d+) %')
 PP_CHAIN = re.compile(r'^post effects: bloom chain at (\d+)x(\d+): .*?: (\d+) draws, ([\d.]+) MB of render targets')
 PP_NOTF = re.compile(r'^post effects: (bloom|colour grading|the Otherworld lens) (Very High|\S+) not drawn under the filter (.+?) \(')
 # v3.66 WP366: the bloom sky guard (post.inc PpSkyLook), once per room and level while it acts
@@ -1282,6 +1285,9 @@ PP_MIG = re.compile(r'^post effects: \[ScreenEffects\] Bloom=(.*?) \(v3\.43 \.\.
                     r'.*?: (written|could not)')
 PP_LENS_ROOM = re.compile(r'^post effects: the Otherworld lens in stage ([0-9A-F]+) room ([0-9A-F]+): shown (\d+) of (\d+) s \((\d+) %\), '
                           r'at most (\d+) % strength \(haunting strength up to ([-\d.]+), nearness up to ([-\d.]+)')
+# v3.80 E5: the room line: the nearest ghost's distance and the seconds a ghost was drawn (groups 1 to 6 as the v3.52 line)
+PP_LENS_ROOM_80 = re.compile(r'^post effects: the Otherworld lens in stage ([0-9A-F]+) room ([0-9A-F]+): shown (\d+) of (\d+) s \((\d+) %\), '
+                             r'at most (\d+) % strength \(nearest ghost ([-\d.]+|inf|nan) units, a ghost drawn (\d+) s; full at (\d+), none beyond (\d+)\)')
 # v3.44 CS344: the pixel checks (a fixed test draw through the real shader, read back): the grade and the shadow composite
 PP_PX = re.compile(r'^post effects: colour grading (\S+): pixel check (ok|FAILED): .*?(\d+) level\(s\) off its sim at most, '
                    r'([\d.]+) levels changed on average \(the sim ([\d.]+)\): (.*)$')
@@ -7552,11 +7558,11 @@ class Session:
             if m:
                 self.pp_mig = (m.group(1), m.group(2), m.group(3) == 'written')
                 return
-            m = PP_LENS_ROOM.match(msg)  # v3.52 FX352
+            m = PP_LENS_ROOM.match(msg) or PP_LENS_ROOM_80.match(msg)  # v3.52 FX352; v3.80 E5
             if m:
                 self.pp_lens_rooms.append(('%s:%s' % m.group(1, 2), int(m.group(3)), int(m.group(4)), int(m.group(6))))
                 return
-            m = PP_LENS.match(msg)
+            m = PP_LENS.match(msg) or PP_LENS_80.match(msg)  # v3.80 E5: the new fade line
             if m:
                 self.pp_lens[m.group(1)] += 1
                 if int(m.group(6)) > self.pp_lens_max[0]:

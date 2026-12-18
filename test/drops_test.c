@@ -638,9 +638,9 @@ static void TestLevels338(void)
     int lvl, i, c;
     // -- the table (the user's final design)
     {
-        static const double kN[5][3] = { { 11.45, 0.5, 0.05 }, { 9.9, 2.0, 0.1 }, { 7.75, 4.0, 0.25 }, { 5.0, 4.0, 3.0 }, { 7.0, 4.0, 1.0 } };
-        int ok = DROP_LEVELS == 4 && DROP_OFF == 0 && DROP_RARE == 1 && DROP_NORMAL == 2 && DROP_ABUNDANT == 3 && DRC_N == 5 && DRG_N == 3;
-        Check(ok, "levels: 0 Off, 1 Rare, 2 Normal, 3 Abundant (the Options row's order); 5 classes, 3 groups");
+        static const double kN[5][5] = { { 11.45, 0.5, 0.05, 0, 0 }, { 9.9, 2.0, 0.1, 0, 0 }, { 7.75, 4.0, 0.25, 0, 0 }, { 5.0, 4.0, 3.0, 0, 0 }, { 7.0, 4.0, 1.0, 0, 0 } };
+        int ok = DROP_LEVELS == 4 && DROP_OFF == 0 && DROP_RARE == 1 && DROP_NORMAL == 2 && DROP_ABUNDANT == 3 && DRC_N == 5 && DRG_N == 5;  // v3.80 G1: five rarities (legendary and mythic are 0 in every class)
+        Check(ok, "levels: 0 Off, 1 Rare, 2 Normal, 3 Abundant (the Options row's order); 5 classes, 5 groups");
         for (c = 0, ok = 1; c < DRC_N; ++c)
             for (i = 0; i < DRG_N; ++i) ok &= fabs(DropClassChance(DROP_NORMAL, c, i) * 100.0 - kN[c][i]) < 1e-5;
         Check(ok, "classes on Normal (c / u / r %): weak 11.45 / 0.5 / 0.05, strong 9.9 / 2 / 0.1, ghost 7.75 / 4 / 0.25, named ghost 5 / 4 / 3, Walter 7 / 4 / 1");
@@ -867,7 +867,7 @@ static void WExpect(int level, int cls, const DropWtIn *in, double *p, double *p
 {
     double m[DRW_N], sumOk = 0.0, lost = 0.0, tot[DRW_N];
     int ok[DRW_N], i, g;
-    DropWtMasses(level, cls, in->s, m);
+    DropWtMasses(level, cls, in->s, NULL, m);
     for (g = 0; g < DRW_N; ++g) tot[g] = 0.0, ok[g] = 0;
     for (i = 0; i < WT_N_SUPPLY; ++i)
         if ((in->elig >> i & 1u) && in->s[i]) tot[kWtSupply[i].drop] += in->s[i], ok[kWtSupply[i].drop] = 1;
@@ -889,7 +889,7 @@ static int WRun(int level, int cls, const DropWtIn *in, int n, unsigned salt, in
 {
     double m[DRW_N], p[WT_N_SUPPLY], pNone;
     int cnt[WT_N_SUPPLY], i, exact = 1, rates = 1, none = 0, red = 0, worst = -1;
-    const float T = DropWtMasses(level, cls, in->s, m);
+    const float T = DropWtMasses(level, cls, in->s, NULL, m);
     double worstZ = 0.0;
     memset(cnt, 0, sizeof cnt);
     for (i = 0; i < n; ++i) {
@@ -1006,7 +1006,7 @@ static void TestWeights365(void)
         double m[DRW_N];
         ok = 1;
         for (cls = 0; cls < DRC_N; ++cls) {
-            DropWtMasses(DROP_NORMAL, cls, kWtLSupply, m);
+            DropWtMasses(DROP_NORMAL, cls, kWtLSupply, NULL, m);
             for (i = 0; i < DRG_N; ++i) ok &= fabs(m[i] - DropClassChance(DROP_NORMAL, cls, i)) < 1e-6;
             ok &= m[DRG_WEAPON] == 0.0;
         }
@@ -1144,7 +1144,7 @@ static void TestWeights365(void)
         WShares(s, keys, ratio, 4);
         memset(&in, 0, sizeof in);
         in.s = s, in.tilt = 0, in.owned = DROP_NEED_REVOLVER, in.elig = DropEligOf(s, DROP_NEED_REVOLVER, 0, weapons, 0, 0, 1);
-        T = DropWtMasses(DROP_NORMAL, DRC_WEAK, s, m);
+        T = DropWtMasses(DROP_NORMAL, DRC_WEAK, s, NULL, m);
         memset(cnt, 0, sizeof cnt);
         for (i = 0; i < 1000000; ++i) {
             DropWtOut o2;
@@ -1166,7 +1166,7 @@ static void TestWeights365(void)
         float T;
         WShares(s, keys, ratio, 4);
         for (cls = 0; cls < DRC_N; ++cls) {
-            T = DropWtMasses(DROP_NORMAL, cls, s, m);
+            T = DropWtMasses(DROP_NORMAL, cls, s, NULL, m);
             rare[cls] = m[DRG_RARE] / T, wpn[cls] = m[DRG_WEAPON] / T;
         }
         ok = rare[DRC_WEAK] < rare[DRC_STRONG] && rare[DRC_STRONG] < rare[DRC_GHOST] && rare[DRC_GHOST] < rare[DRC_WALTER] &&

@@ -14,7 +14,16 @@ static char g_iniPath[MAX_PATH];
 static CRITICAL_SECTION g_cs;
 static void GpLock(void) { EnterCriticalSection(&g_cs); }
 static void GpUnlock(void) { LeaveCriticalSection(&g_cs); }
-static void Log(const char *f, ...) { (void)f; }
+static char g_log[4096];  // v3.80 G3: what the store said (the [DropRarity] counts)
+static void Log(const char *f, ...)
+{
+    char b[400];
+    va_list a;
+    va_start(a, f);
+    vsnprintf(b, sizeof b, f, a);
+    va_end(a);
+    if (strlen(g_log) + strlen(b) + 2 < sizeof g_log) strcat(g_log, b), strcat(g_log, "\n");
+}
 static void LogAnomaly(const char *w, const char *f, ...) { (void)w; (void)f; }
 static int WtSupplyShares(unsigned *s) { (void)s; return 0; }
 #include "../src/dtstore.inc"
@@ -37,6 +46,71 @@ static void Preset(void)  // what PsApplyCore does to the drop table: Hummer 20,
     GpLock();
     DtIniReread();
     GpUnlock();
+}
+static int RarLines(char *out, size_t cap)  // the [DropRarity] item lines of the file as "Item=Word;Item=Word;" (notes left out)
+{
+    char sect[2048];
+    const char *p;
+    int n = 0;
+    DWORD len = GetPrivateProfileSectionA("DropRarity", sect, sizeof sect, g_iniPath);
+    out[0] = 0;
+    for (p = sect; (DWORD)(p - sect) < len && *p; p += strlen(p) + 1)
+        if (*p != ';' && strchr(p, '=')) strcat_s(out, cap, p), strcat_s(out, cap, ";"), ++n;
+    return n;
+}
+// v3.80 G3: the [DropRarity] FILE read and write through the real store code (dtstore.inc): non-default lines only, a supply given Weapon or a
+// word that is none falls back and is counted, a line of no item is kept, and a preset's / pack's section replaces the whole allocation
+static void RarityFile(void)
+{
+    char lines[600];
+    const int kit = DtItemFind("Kit", 3), amp = DtItemFind("Ampoule", 7), drink = DtItemFind("Drink", 5), saw = DtItemFind("Chainsaw", 8);
+    int n;
+    DeleteFileA(g_iniPath);
+    g_log[0] = 0;
+    WritePrivateProfileStringA("DropRarity", "Kit", "Legendary", g_iniPath);
+    WritePrivateProfileStringA("DropRarity", "Chainsaw", "Mythic", g_iniPath);
+    WritePrivateProfileStringA("DropRarity", "Drink", "Weapon", g_iniPath);    // a supply given Weapon
+    WritePrivateProfileStringA("DropRarity", "Ampoule", "Shiny", g_iniPath);   // a word that is none
+    WritePrivateProfileStringA("DropRarity", "Bogus", "Rare", g_iniPath);      // an item that does not exist
+    WritePrivateProfileStringA("DropRarity", "Pistol", "Weapon", g_iniPath);   // the default: not a change
+    DtReadIni();
+    Say("[DropRarity] read: Kit Legendary, Chainsaw Mythic", g_dtT.rar[kit] == WTD_LEGENDARY && g_dtT.rar[saw] == WTD_MYTHIC);
+    Say("a supply given Weapon and a word that is none fall back to their default", g_dtT.rar[drink] == kWtItems[drink].drop && g_dtT.rar[amp] == kWtItems[amp].drop);
+    Say("... and are counted (2 bad lines, 1 of no item)", strstr(g_log, "2 line(s) with a rarity") && strstr(g_log, "1 line(s) of no item"));
+    Say("the allocation is not the default now; nothing is waiting to be written", !DtAllocIsDefault() && !g_dtT.dirty);
+    Say("a supply cannot be given Weapon by an edit either", DtEditRar(drink, WTD_WEAPON) == -1 && g_dtT.rar[drink] == kWtItems[drink].drop && !g_dtT.dirty);
+    Say("an edit: Ampoule to Mythic", DtEditRar(amp, WTD_MYTHIC) == WTD_MYTHIC && g_dtT.dirty);
+    DtFlush(1);
+    n = RarLines(lines, sizeof lines);
+    Say("written: non-default lines only (Ampoule, Chainsaw, Kit) and the line of no item kept",
+        n == 4 && strstr(lines, "Ampoule=Mythic;") && strstr(lines, "Kit=Legendary;") && strstr(lines, "Chainsaw=Mythic;") && strstr(lines, "Bogus=Rare;") &&
+        !strstr(lines, "Drink=") && !strstr(lines, "Pistol="));
+    Say("the same file reads back the same allocation", (DtReadIni(), g_dtT.rar[amp] == WTD_MYTHIC && g_dtT.rar[kit] == WTD_LEGENDARY && g_dtT.rar[saw] == WTD_MYTHIC));
+    // a preset / pack with a [DropRarity] section replaces the WHOLE allocation (decision D4): the section cleared, its lines written, the reread
+    DtPresetPrepare();
+    WritePrivateProfileStringA("DropRarity", NULL, NULL, g_iniPath);
+    WritePrivateProfileStringA("DropRarity", "Kit", "Rare", g_iniPath);
+    GpLock();
+    DtIniReread();
+    GpUnlock();
+    Say("replaced as a whole: Kit Rare, Ampoule and Chainsaw back at their defaults", g_dtT.rar[kit] == WTD_RARE && g_dtT.rar[amp] == kWtItems[amp].drop && g_dtT.rar[saw] == kWtItems[saw].drop);
+    DtFlush(1);
+    n = RarLines(lines, sizeof lines);
+    Say("... and nothing is written back over the preset", n == 1 && !strcmp(lines, "Kit=Rare;"));
+    // an empty section (Classic's) = every item at its default
+    DtPresetPrepare();
+    WritePrivateProfileStringA("DropRarity", NULL, NULL, g_iniPath);
+    GpLock();
+    DtIniReread();
+    GpUnlock();
+    Say("an empty section: every item at its default", DtAllocIsDefault() && RarLines(lines, sizeof lines) == 0);
+    // Reset: an edit then the reset writes no item line
+    DtEditRar(kit, WTD_MYTHIC);
+    DtFlush(1);
+    Say("an edit is written", RarLines(lines, sizeof lines) == 1 && !strcmp(lines, "Kit=Mythic;"));
+    DtEditResetRar();
+    DtFlush(1);
+    Say("Reset: no item line is left", RarLines(lines, sizeof lines) == 0 && DtAllocIsDefault());
 }
 int main(int argc, char **argv)
 {
@@ -68,6 +142,7 @@ int main(int argc, char **argv)
         GpUnlock();
         Say("the undo's values back are read: Hummer 11.45, the pending edit was written first", g_dtT.num[0][0] == 11450);
     }
+    RarityFile();  // v3.80 G3
     DeleteFileA(g_iniPath);
     printf("\ndtstore_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;

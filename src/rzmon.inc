@@ -875,11 +875,11 @@ static const BYTE g_rmSgBlank[4] = { 0, 0x80, 0xFF, 0xFF };
 static BYTE g_rmSgTxt[RM_SG_N][64];
 static void RmSgTexts(void)  // the row's words (ol_words.h: DRAFT, the Options Layout session's words replace them)
 {
-    Encode(g_rmSgTxt[0], 64, OLW_ET_GHOSTS_GHOSTS_APPEAR_V_STORY);
-    Encode(g_rmSgTxt[1], 64, OLW_ET_GHOSTS_GHOSTS_APPEAR_V_ANY_TIME);
-    Encode(g_rmSgTxt[2], 64, OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_STORY);
-    Encode(g_rmSgTxt[3], 64, OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME);
-    Encode(g_rmSgTxt[4], 64, OLW_ET_GHOSTS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN);  // v3.70 fix 2 (audit D8)
+    Encode(g_rmSgTxt[0], 64, OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_STORY);
+    Encode(g_rmSgTxt[1], 64, OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_ANY_TIME);
+    Encode(g_rmSgTxt[2], 64, OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_STORY);
+    Encode(g_rmSgTxt[3], 64, OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME);
+    Encode(g_rmSgTxt[4], 64, OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME_NOCYN);  // v3.70 fix 2 (audit D8)
     g_rzIdsGhosts[0] = RM_SG_ID0, g_rzIdsGhosts[1] = RM_SG_ID0 + 1;
 }
 static const BYTE *RmSgText(int id)  // MsgText: MSG_V66 + 128 .. 131

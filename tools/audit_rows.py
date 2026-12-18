@@ -47,10 +47,13 @@ def same_default(dw, td):
     """The row's default value (its ini word, else its label) against the template default. A label ('Windowed', 'Default') cannot be
     compared with a numeric template default: only the ini words can, so that pair is not judged."""
     a = AK.norm(re.sub(r'\s*%$', '', str(dw)).replace(' ', ''))
-    t = AK.norm(str(td).replace(' ', ''))
+    t0 = str(td).replace(' ', '')
+    t = AK.norm(t0)
     if a == t:
         return True
-    return bool(re.fullmatch(r'-?[\d.]+', t)) and not re.fullmatch(r'-?[\d.]+', a)
+    # v3.80 (GAPS G13): the skip is for a template default that WAS a number; norm() also turns the words Off / No into 0,
+    # and a number-for-a-word comparison there hid a real disagreement.
+    return bool(re.fullmatch(r'-?[\d.]+', t0)) and not re.fullmatch(r'-?[\d.]+', a)
 
 
 def on_alias(r, word):

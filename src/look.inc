@@ -281,6 +281,7 @@ static int LkRowGrey(int slot, int row)
     if (!g_lkOn || (unsigned)slot >= 3) return 0;
     if (SkLkGrey(g_slotPage[slot], row)) return 1;  // v3.62 SK362: Spirit Duration / Cooldown while Spirit Key is Off (spiritkey.inc)
     if (Lk65RowGrey(g_slotPage[slot], row)) return 1;  // v3.65 RZ365A: Include Room / the Types folders / Supply Weights, the weight rows
+    if (FogLkGrey(g_slotPage[slot], row)) return 1;  // v3.80 E4: Fog Density / Colour / Scatter while Fog is Off (dof.inc)
     k = LkDepOfRow(g_slotPage[slot], row);
     return k >= 0 && !LkRuleOn(kLkRule[k]);
 }
@@ -318,8 +319,8 @@ static int LkGrey65(const char *reason, DWORD own, int fallback)
 // Supply Weights > with Supply Drops Off. Known by their input (W-R's Include Room record; the folders' OlOpen thunks), thunked
 // as LkDecorate does the older rows: inert while grey (a press buzzes; the value is kept), the reason first in the line
 static int __cdecl OlOpen23(BYTE *c, int k);  // layout.inc: Items > Supply Weights
-static int __cdecl OlOpen24(BYTE *c, int k);  // Randomizer > Item Types
-static int __cdecl OlOpen26(BYTE *c, int k);  // Randomizer > Enemy Types
+static int __cdecl OlOpen47(BYTE *c, int k);  // v3.80 G2: Chances > Item Spawns (was Randomizer > Item Types)
+static int __cdecl OlOpen49(BYTE *c, int k);  // v3.80 G2: Chances > Enemy Spawns (was Randomizer > Enemy Types)
 static int WtRowGrey(int arg);         // wtrows.inc (included by layout.inc, after this file)
 static void WtRowsFrame(int lp);       // wtrows.inc: once a frame, row 0 of the page shown
 static int CnRowGrey(int arg);         // chances.inc (v3.78 CH378)
@@ -328,7 +329,7 @@ static void CnLeave(void);             // chances.inc: a new Options opening
 static void WtLeave(void);             // wtrows.inc: settle a weight edit (a new Options opening)
 // v3.69: LK65_CHEATS = Gameplay > Your Content > Your Cheats (modrows.inc ChRowIn), grey "Needs Your Content on." while Your Content is Off (DEPS)
 enum { LK65_INCL, LK65_ITYPES, LK65_ETYPES, LK65_SWEIGHTS, LK65_CHEATS, LK65_PACING, LK65_N };  // v3.70 fix 2 (audit D7): LK65_PACING = Display > Frame Pacing (pacediag.inc), grey at 30 fps / FrameMode 1
-static const LkInFn kLk65OwnIn[LK65_N] = { RzInR302, OlOpen24, OlOpen26, OlOpen23, ChRowIn, FpcRowIn };
+static const LkInFn kLk65OwnIn[LK65_N] = { RzInR302, OlOpen47, OlOpen49, OlOpen23, ChRowIn, FpcRowIn };  // v3.80 G2: LK65_ITYPES / LK65_ETYPES = the Item / Enemy Spawns folders (Items / Enemies Off), LK65_SWEIGHTS = the Item Rarity folder (Drop Rate Off)
 static const int kLk65Why[LK65_N] = { WTW_ITEMS_OFF, WTW_ITEMS_OFF, WTW_ENEMIES_OFF, WTW_SUPPLY_OFF, 0, 0 };  // weights_sim.h's reasons (Your Cheats: its own text id, CH_GREY_ID)
 static const char *const kLk65Reason[LK65_N] = { OLW_WTW_ITEMS_OFF, OLW_WTW_ITEMS_OFF, OLW_WTW_ENEMIES_OFF, OLW_WTW_SUPPLY_OFF, OLW_YCONTENT_YOUR_CHEATS_GREY, OLW_DISPLAY_FRAME_PACING_GREY };
 static DWORD g_lk65OwnDesc[LK65_N];

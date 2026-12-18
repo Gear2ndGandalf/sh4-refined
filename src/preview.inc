@@ -127,6 +127,8 @@ typedef char PvFqOrder[PVS_LOW == FQS_LOW && PVS_MEDIUM == FQS_MEDIUM && PVS_HIG
 static int PvFsSpecial(int f) { return f == FXF_NV || f == FXF_NVMONO || f == FXF_THERMAL || f == FXF_GHOST; }
 static int PvFsFor(int f) { return FqFsFloor((int)g_pvFs, PvFsSpecial(f), g_pvFsFloorOn); }
 static int PvFsNow(void) { return PvFsFor((int)g_fx[FX_FILTER]); }
+// v3.80 E3: Memo Sketch reads the plain copy at every strength (its wash: MsPass's t1); every other filter: Low / Medium only
+static int PvFsSketchCopy(int f) { return f == FXF_SKETCH; }
 // v3.62 SK362: spiritkey.inc: the Spirit Vision key's drain lays this plain copy back over Spirit Vision after its switch
 static int SkWantsCopy(int f);     // PvFsGrab: the copy is wanted this frame
 static float SkMixAlpha(float a);  // PvFsMix: the larger of Filter Strength's mix and the drain's
@@ -2226,7 +2228,7 @@ static void PvFrameEnd(void)
         g_pvSdPageWas = sd;
     }
     if (g_pvOffNoted >= 0 && g_lpage != g_pvOffNoted && g_pending != g_pvOffNoted) g_pvOffNoted = -1;  // v3.58 PV358: a page left: its Off line again next time
-    if (g_pvFsRt.tex && !PvFsNeedsCopy(PvFsNow(), g_fx[FX_FILTER] > 0) && !SkKeepCopy()) {  // v3.62 SK362: + the key's flash in  // v3.60 FQ360: the strength in use  // v3.58 PV358: Filter Strength back to High / Ultra (or Filter None): the copy goes
+    if (g_pvFsRt.tex && !PvFsNeedsCopy(PvFsNow(), g_fx[FX_FILTER] > 0) && !SkKeepCopy() && !PvFsSketchCopy((int)g_fx[FX_FILTER])) {  // v3.80 E3: + Memo Sketch keeps it  // v3.62 SK362: + the key's flash in  // v3.60 FQ360: the strength in use  // v3.58 PV358: Filter Strength back to High / Ultra (or Filter None): the copy goes
         __try {
             PvRtFree(&g_pvFsRt);
             g_pvFsArmed = -1;
@@ -2264,8 +2266,12 @@ static int PvFsFam(int f)
     case FXT_VIVID: return PVT_VIVID;
     case FXT_NV: return PVT_NV;
     case FXT_THERMAL: return PVT_THERMAL;
+    case FXT_REDREM: return PVT_REDREM;  // v3.80 E2
+    case FXT_IRFILM: return PVT_IRFILM;  // v3.80 E2
+    case FXT_RUST: return PVT_RUST;      // v3.80 E3
+    case FXT_SKETCH: return PVT_SKETCH;  // v3.80 E3
     }
-    return PVT_OTHER;
+    return PVT_OTHER;  // (Vignette)
 }
 static int PvFsLookApply(FxLook *L, int f)
 {
@@ -2284,6 +2290,10 @@ static void PvFsConstsApply(int f, float c[][4])
     const int fam = f > 0 && f < FX_FILTERS ? PvFsFam(f) : PVT_OTHER, v = PvFsFor(f);  // v3.60 FQ360: the strength in use
     int r, k;
     if (v != PVS_ULTRA) return;
+    if (fam == PVT_REDREM) { FxRrConsts(kPvFsK[PVS_ULTRA], c); return; }  // v3.80 E2: orange-reds count too, a little more lift
+    if (fam == PVT_IRFILM) { FxIrConsts(kPvFsK[PVS_ULTRA], c); return; }  // v3.80 E2: the matrix x 1.35 from identity
+    if (fam == PVT_RUST) { FxRuConsts(kPvFsK[PVS_ULTRA], c); return; }    // v3.80 E3: the reach and the stain's contrast x 1.35
+    if (fam == PVT_SKETCH) { FxMsConsts(kPvFsK[PVS_ULTRA], c); return; }  // v3.80 E3: the ink and the wash x 1.35
     for (r = 0; r < FX_NPSC; ++r)
         if (PvFsConstK(fam, v, r))
             for (k = 0; k < 3; ++k) c[r][k] *= kPvFsK[PVS_ULTRA];
@@ -2294,7 +2304,7 @@ static void PvFsGrab(void *dev, int f)
     void *rt = NULL;
     FxSurfDesc8 d;
     int made = 0, ok = 0;
-    if (!(PvFsNeedsCopy(PvFsFor(f), f > 0) || SkWantsCopy(f)) || PvFsLatched(g_pvFsFails) || !dev) return;  // v3.62 SK362: + the key's drain  // v3.60 FQ360: the strength in use
+    if (!(PvFsNeedsCopy(PvFsFor(f), f > 0) || SkWantsCopy(f) || PvFsSketchCopy(f)) || PvFsLatched(g_pvFsFails) || !dev) return;  // v3.80 E3: + Memo Sketch (every strength)  // v3.62 SK362: + the key's drain  // v3.60 FQ360: the strength in use
     if (!g_shOn) return;  // (no device-reset hook: a DEFAULT-pool target of ours would fail the game's Reset; the filter shows at High)
     __try {
         PvDevCheck(dev);
@@ -2320,6 +2330,8 @@ static void PvFsGrab(void *dev, int f)
             Log("screen effects: Filter Strength: %d plain copies failed in a row: Low / Medium draw as High until the next start", PV_FS_LATCH);
     }
 }
+// v3.80 E3: MsPass: this frame's plain copy (taken by PvFsGrab at FxPass's start, not yet laid back), NULL: none
+static void *PvFsPlain(void) { return g_pvFsArmed == g_fxFrame ? g_pvFsRt.tex : NULL; }
 // FxPass after its overlays / GvPass after its edge world (before the hot bodies, the ghosts and the fires): the plain
 // picture of this frame back over the filter at 1 - k
 static void PvFsMix(void *dev)
@@ -2379,13 +2391,13 @@ static void PvTexts(void)
     Encode(g_fqTxt[FQX_FS_FLOOR], 128, OLW_FS_FLOOR_HIGH);  // v3.60 FQ360
     static const char *const kFs[PVS_N] = { OLW_EFFECTS_FILTER_STRENGTH_V_LOW, OLW_EFFECTS_FILTER_STRENGTH_V_MEDIUM,
                                             OLW_EFFECTS_FILTER_STRENGTH_V_HIGH, OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA };
-    static const char *const kMode[PVM_N] = { OLW_EFFECTS_PREVIEW_V_OFF, OLW_EFFECTS_PREVIEW_V_ON, OLW_EFFECTS_PREVIEW_V_LIVE };  // v3.77 ON377: the screen word is "On"; the ini word stays Stock (kPvModeName)
+    static const char *const kMode[PVM_N] = { OLW_SETUP_PREVIEW_V_OFF, OLW_SETUP_PREVIEW_V_ON, OLW_SETUP_PREVIEW_V_LIVE };  // v3.77 ON377: the screen word is "On"; the ini word stays Stock (kPvModeName)
     typedef char PvWordsAreIni[PVS_N == 4 && PVM_N == 3 ? 1 : -1];  // (the screen words are the ini words except the middle one: it shows "On", the ini writes and reads "Stock" and also reads "On")
     int v;
     Encode(g_pvTxt[PVX_FS_L], 128, OLW_EFFECTS_FILTER_STRENGTH_L);
     Encode(g_pvTxt[PVX_FS_D], 128, OLW_EFFECTS_FILTER_STRENGTH_D);
-    Encode(g_pvTxt[PVX_PV_L], 128, OLW_EFFECTS_PREVIEW_L);
-    Encode(g_pvTxt[PVX_PV_D], 128, OLW_EFFECTS_PREVIEW_D);
+    Encode(g_pvTxt[PVX_PV_L], 128, OLW_SETUP_PREVIEW_L);
+    Encode(g_pvTxt[PVX_PV_D], 128, OLW_SETUP_PREVIEW_D);
     Encode(g_pvTxt[PVX_PV_NOFILE], 128, OLW_PV_STOCK_NOFILE);
     for (v = 0; v < PVS_N; ++v) Encode(g_pvTxt[PVX_FS_V0 + v], 128, kFs[v]), g_pvFsIds[v] = MSG_V58 + 16 + PVX_FS_V0 + v;
     for (v = 0; v < PVM_N; ++v) Encode(g_pvTxt[PVX_PV_V0 + v], 128, kMode[v]), g_pvModeIds[v] = MSG_V58 + 16 + PVX_PV_V0 + v;
@@ -2501,7 +2513,9 @@ static int PvFilterDesc(int f)
     static const char *const kLine[OL_FILTERS] = {  // (sh4windowmod.c's kFilterLine: the plan's value lines)
         OLW_EFFECTS_FILTER_VD_NONE, OLW_EFFECTS_FILTER_VD_CRT, OLW_EFFECTS_FILTER_VD_VIVID, OLW_EFFECTS_FILTER_VD_SEPIA,
         OLW_EFFECTS_FILTER_VD_OLD_FILM, OLW_EFFECTS_FILTER_VD_NIGHT_VISION, OLW_EFFECTS_FILTER_VD_NIGHT_MONO,
-        OLW_EFFECTS_FILTER_VD_THERMAL_VISION, OLW_EFFECTS_FILTER_VD_SPIRIT_VISION, OLW_EFFECTS_FILTER_VD_VIGNETTE };  // v3.59 TV359: Thermal Vision
+        OLW_EFFECTS_FILTER_VD_THERMAL_VISION, OLW_EFFECTS_FILTER_VD_SPIRIT_VISION, OLW_EFFECTS_FILTER_VD_VIGNETTE,  // v3.59 TV359: Thermal Vision
+        OLW_EFFECTS_FILTER_VD_RED_REMAINS, OLW_EFFECTS_FILTER_VD_INFRARED_FILM, OLW_EFFECTS_FILTER_VD_RUST,
+        OLW_EFFECTS_FILTER_VD_MEMO_SKETCH };  // v3.80 E2 (by filter number)
     const int back = g_fxFrame - g_pvBackFrame <= 2 && g_fxFrame >= g_pvBackFrame ? g_pvBack : -1;
     char s[128], k[48];
     if ((unsigned)f >= OL_FILTERS || g_fxKeyVk < VK_F1 || g_fxKeyVk > VK_F12 || !PvF7Shows(g_pvMode, back)) return 0;

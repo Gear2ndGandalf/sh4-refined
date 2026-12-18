@@ -578,6 +578,69 @@ static void TestDropFine(void)
     }
 }
 
+#ifdef PS_GEN
+// v3.80 G3: five numbers per [DropTable] line, the [DropRarity] section (decision D4: a file with it replaces the whole allocation, rarSeen), the
+// undo record of the player's whole old section, and an old preset's [Randomizer] switches (D5) still parsed
+static void TestRarity(void)
+{
+    static PsFile f, g;
+    static char buf[PS_FILE_MAX / 4];
+    static const char kSect[] = "Kit=Legendary\0axe = Rare\0Bogus=Rare\0Drink=Nonsense\0; note\0Kit=Mythic\0\0";
+    static const char kOnly[] = "[Preset]\r\nDescription=x\r\n[DropRarity]\r\nKit=Rare\r\nChainsaw=Weapon\r\nPistol=Mythic\r\n";
+    static const char kEmpty[] = "[Preset]\r\n[DropRarity]\r\n; every item at its default\r\n";
+    static const char kNo[] = "[DropTable]\r\nHummer=11.45, 0.5, 0.05, 0, 0\r\n[Gameplay]\r\nSupplyDrops=Rare\r\n";
+    static const char kOld[] = "[Randomizer]\r\nItems=Same World\r\nEnemies=All Worlds\r\nWeaponLimits=Off\r\nStoryGhosts=1\r\n[DropTable]\r\nHummer=11.45, 0.5, 0.05\r\n";
+    const char *cur[PK_N];
+    int pk = -1, n, i, kit = Find("DropRarity", "Kit");
+    Skips sk;
+    char out[400];
+    CHECK(kit >= 0 && Find("DropRarity", "Chainsaw") >= 0 && Find("DropRarity", "Pistol") >= 0, "the real key table lists [DropRarity] items");
+    CHECK(PsKeyCheck("DropTable", "Hummer", "11.45, 0.5, 0.05", &pk) == PK_OK, "three numbers");
+    CHECK(PsKeyCheck("DropTable", "Hummer", "11.45, 0.5, 0.05, 1, 0.25", &pk) == PK_OK, "five numbers");
+    CHECK(PsKeyCheck("DropTable", "Hummer", "11.45, 0.5, 0.05, 1", &pk) == PK_SKIP_VALUE, "four numbers are no row");
+    CHECK(PsKeyCheck("DropTable", "Hummer", "1, 2, 3, 4, 5, 6", &pk) == PK_SKIP_VALUE, "six numbers are no row");
+    CHECK(PsKeyCheck("DropRarity", "Kit", "Mythic", &pk) == PK_OK && PsKeyCheck("DropRarity", "Kit", "Weapon", &pk) == PK_OK && PsKeyCheck("DropRarity", "Kit", "Shiny", &pk) == PK_SKIP_VALUE,
+          "a rarity word is a value; a bad word is skipped");
+    memset(&sk, 0, sizeof sk);
+    n = PsParse(kOnly, sizeof kOnly - 1, &f, OnSkip, &sk);
+    CHECK(n == 3 && f.rarSeen && !f.dropSeen && sk.n == 0 && f.e[0].pk == kit, "a [DropRarity] section: three lines, rarSeen (n=%d skipped %d)", n, sk.n);
+    n = PsParse(kEmpty, sizeof kEmpty - 1, &f, NULL, NULL);
+    CHECK(n == 0 && f.rarSeen, "an empty [DropRarity] section is seen: it replaces the allocation by nothing (= all default)");
+    n = PsParse(kNo, sizeof kNo - 1, &f, NULL, NULL);
+    CHECK(n == 2 && !f.rarSeen && f.dropSeen, "a file without the section leaves the allocation alone (rarSeen 0)");
+    n = PsParse(kOld, sizeof kOld - 1, &f, NULL, NULL);
+    CHECK(n == 5 && !f.rarSeen && Find("Randomizer", "Items") >= 0, "an old file's [Randomizer] switches still parse (D5: %d keys)", n);
+    // the player's section for the record: valid lines only
+    n = PsRarFilter(kSect, sizeof kSect - 1, out, sizeof out);
+    CHECK(n == 3 && !strcmp(out, "Kit=Legendary") && !strcmp(out + 14, "Axe=Rare") && !strcmp(out + 23, "Kit=Mythic") && !out[34], "PsRarFilter keeps the valid lines (%d)", n);
+    n = PsRarFilter(NULL, 0, out, sizeof out);
+    CHECK(n == 0 && !out[0] && !out[1], "no section: an empty list");
+    // the undo record: the file's own [DropRarity] keys are not recorded one by one; the player's whole old section is
+    PsParse(kOnly, sizeof kOnly - 1, &f, NULL, NULL);
+    for (i = 0; i < PK_N; ++i) cur[i] = NULL;
+    for (i = 0; i < f.n; ++i) cur[i] = "Common";   // (what the ini held for those keys: must NOT appear as [DropRarity] lines)
+    n = PsUndoTextFR(&f, cur, "x", NULL, "Kit=Legendary\0Axe=Rare\0", buf, sizeof buf);
+    CHECK(n > 0 && !strstr(buf, "[DropRarity]") && !strstr(buf, "[PresetUndoMissing]") && strstr(buf, "[PresetUndoRarity]\r\nKit=Legendary\r\nAxe=Rare\r\n"), "the record holds the whole old section only");
+    PsUndoParse(buf, (size_t)n, &g, (int[PK_N]){ 0 }, &i, out, sizeof out);
+    CHECK(g.rarSeen && !g.dropSeen && g.n == 2 && g.e[0].pk == kit && !strcmp(g.e[0].value, "Legendary") && g.e[1].pk == Find("DropRarity", "Axe") && !strcmp(g.e[1].value, "Rare"),
+          "undo parse: the two old lines come back and the section is marked (%d)", g.n);
+    n = PsUndoTextFR(&f, cur, "x", NULL, NULL, buf, sizeof buf);
+    PsUndoParse(buf, (size_t)n, &g, (int[PK_N]){ 0 }, &i, out, sizeof out);
+    CHECK(g.rarSeen && g.n == 0, "the player had no [DropRarity]: undo puts back an empty one (removes it)");
+    PsParse(kNo, sizeof kNo - 1, &f, NULL, NULL);
+    for (i = 0; i < PK_N; ++i) cur[i] = NULL;
+    n = PsUndoTextFR(&f, cur, "x", NULL, "Kit=Rare\0", buf, sizeof buf);
+    CHECK(n > 0 && !strstr(buf, "[PresetUndoRarity]") && !strstr(buf, "Kit=Rare"), "a file without the section records nothing of it");
+    PsUndoParse(buf, (size_t)n, &g, (int[PK_N]){ 0 }, &i, out, sizeof out);
+    CHECK(!g.rarSeen, "... and its parse says so");
+    {   // the old PsUndoTextF (three arguments of the v3.78 shape) is the same call with no old section
+        PsParse(kOnly, sizeof kOnly - 1, &f, NULL, NULL);
+        n = PsUndoTextF(&f, cur, "x", NULL, buf, sizeof buf);
+        CHECK(n > 0 && strstr(buf, "[PresetUndoRarity]\r\n") && !strstr(buf, "Kit="), "PsUndoTextF = PsUndoTextFR with no old section");
+    }
+}
+#endif
+
 int main(void)
 {
     TestStem();
@@ -591,6 +654,7 @@ int main(void)
     TestDropFine();  // v3.78 DT378
 #ifdef PS_GEN
     TestKeysTxt();  // v3.74 PACKS374 (A3)
+    TestRarity();   // v3.80 G3
 #endif
 #ifdef PS_GEN
     printf("preset_sim_test: %d checks, %d failed\n", g_checks, g_fails);

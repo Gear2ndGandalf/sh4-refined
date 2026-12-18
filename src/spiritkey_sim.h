@@ -172,16 +172,19 @@ static const float kSkLight[SKL_N][3] = {
     { 0.70f, 0.82f, 1.00f },  // Spirit Vision: pale spirit blue
 };
 // in = 1: from the user's look (from) into Spirit Vision; 0: from Spirit Vision back to the user's look (to = from)
-static void SkFlashRgb(int phase, float u, int in, int userLook, float rgb[3])
+// v3.80 E1: visLook = the look of the chosen vision (SKL_NV .. SKL_SPIRIT); SkFlashRgb is the Spirit Vision case
+static void SkFlashRgbV(int phase, float u, int in, int userLook, int visLook, float rgb[3])
 {
     const float *a, *b;
     float k;
     int i;
     if (userLook < 0 || userLook >= SKL_N) userLook = SKL_PLAIN;
-    if (phase == 1) a = in ? kSkLight[userLook] : kSkLight[SKL_SPIRIT], b = kSkGold, k = SkSat(u);
-    else a = kSkGold, b = in ? kSkLight[SKL_SPIRIT] : kSkLight[userLook], k = SkSmooth(u);
+    if (visLook < 0 || visLook >= SKL_N) visLook = SKL_SPIRIT;
+    if (phase == 1) a = in ? kSkLight[userLook] : kSkLight[visLook], b = kSkGold, k = SkSat(u);
+    else a = kSkGold, b = in ? kSkLight[visLook] : kSkLight[userLook], k = SkSmooth(u);
     for (i = 0; i < 3; ++i) rgb[i] = a[i] + (b[i] - a[i]) * k;
 }
+static void SkFlashRgb(int phase, float u, int in, int userLook, float rgb[3]) { SkFlashRgbV(phase, u, in, userLook, SKL_SPIRIT, rgb); }
 static void SkRingRgb(const float wash[3], float rgb[3])
 {
     int i;
@@ -220,7 +223,62 @@ static int SkChordStep(SkChord *c, unsigned long now, int heldL, int heldR)
 // [Gameplay] SpiritKey / SpiritDuration / SpiritCooldown: the words written (test\ol_words_test.c checks them against the
 // Options map: "10 s" on screen, "10" in the ini)
 static const int kSkDurS[5] = { 0, 10, 20, 30, 60 }, kSkCoolS[5] = { 0, 5, 10, 30, 60 };
-static const char *const kSkSetIni[2] = { "Off", "On" };
+// v3.80 E1: [Gameplay] SpiritKey is Toggle Vision: Off or one of the four special filters (the Filter row's own ini words)
+enum { SKV_OFF, SKV_NV, SKV_MONO, SKV_THERMAL, SKV_SPIRIT, SKV_N };
+static const char *const kSkSetIni[SKV_N] = { "Off", "Night Vision", "Night Vision Mono", "Thermal", "Spirit Vision" };  // the ini words
+static const char *const kSkShow[SKV_N] = { "Off", "Night Vision", "Night Mono", "Thermal Vision", "Spirit Vision" };   // the screen words
+// the Filter each value switches to: screenfx.inc FXF_NONE, FXF_NV, FXF_NVMONO, FXF_THERMAL, FXF_GHOST (spiritkey.inc asserts them)
+static const int kSkTargetFx[SKV_N] = { 0, 5, 6, 7, 8 };
+static int SkTargetOf(int v) { return v > 0 && v < SKV_N ? kSkTargetFx[v] : 0; }
+// the look of the vision (SKL_*, below) the flash joins
+static int SkVisionLook(int v) { return v == SKV_NV ? SKL_NV : v == SKV_MONO ? SKL_MONO : v == SKV_THERMAL ? SKL_THERMAL : v == SKV_SPIRIT ? SKL_SPIRIT : SKL_PLAIN; }
+// The ini word: an ini word or its screen word (case-blind); the old On / 1 = Spirit Vision; 0 = Off; else Off (*known 0)
+static int SkVisionParse(const char *s, int *known)
+{
+    int i;
+    *known = 0;
+    if (!s) return SKV_OFF;
+    while (*s == ' ') ++s;
+    if (!_stricmp(s, "On") || !strcmp(s, "1")) {
+        *known = 1;
+        return SKV_SPIRIT;
+    }
+    if (!strcmp(s, "0")) {
+        *known = 1;
+        return SKV_OFF;
+    }
+    for (i = 0; i < SKV_N; ++i)
+        if (!_stricmp(s, kSkSetIni[i]) || !_stricmp(s, kSkShow[i])) {
+            *known = 1;
+            return i;
+        }
+    return SKV_OFF;
+}
+// the messages (QsSay): a press while it rests, and a press while the Filter already is the vision
+static int SkPut(char *b, int n, int at, const char *s)  // appends s to b (n = its size); the new length
+{
+    while (*s && at < n - 1) b[at++] = *s++;
+    b[at] = 0;
+    return at;
+}
+static void SkRestText(char *b, int n, int left)
+{
+    char d[12];
+    int k = 0, i;
+    if (left < 1) left = 1;
+    if (left > 9999) left = 9999;
+    for (i = left; i > 0; i /= 10) ++k;
+    d[k] = 0;
+    for (i = left; i > 0; i /= 10) d[--k] = (char)('0' + i % 10);
+    i = SkPut(b, n, 0, "The vision rests: ");
+    i = SkPut(b, n, i, d);
+    SkPut(b, n, i, " s");
+}
+static void SkOwnText(char *b, int n, int v)
+{
+    const int i = SkPut(b, n, 0, kSkShow[v > 0 && v < SKV_N ? v : 0]);
+    SkPut(b, n, i, " is your Filter");
+}
 static const char *const kSkDurIni[5] = { "Off", "10", "20", "30", "60" };
 static const char *const kSkCoolIni[5] = { "Off", "5", "10", "30", "60" };
 // The key: F1 .. F12, A .. Z, 0 .. 9 (the name is at most 3 characters: the Options line names it); None / Off = no key.

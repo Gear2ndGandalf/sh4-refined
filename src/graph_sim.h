@@ -23,7 +23,9 @@
 #define GR_STRIP 2
 #define GR_TILES 3
 #define GR_ODDS 4
-#define GR_STYLES 5
+#define GR_STYLES 5          // the styles the Graph rows offer
+#define GR_TABLE 5           // v3.80 G3: the preset overview (LAYOUT_380 section 4); NOT a Graph row value, so GR_STYLES stays 5
+#define GR_TABLE_LINES 8     // its lines
 
 #define GR_MAX_IN 64         // entries
 #define GR_GROUPS 6          // group ids 0 .. 5
@@ -55,6 +57,10 @@ typedef struct {
     const char *restName;    // NULL = "NO DROP"
     const char *title;       // NULL = none
     const char *groupName[GR_GROUPS];  // NULL = that group has no legend entry
+    // v3.80 G3, GR_TABLE only: n lines (name = the line name, group = its marker colour, GR_HAND = it changes, GR_DIM = it stays);
+    // cellA = the NOW text, cellB = the text after the change (NULL = one cell); head = the two column names. Cells: 9 characters.
+    const char *cellA[GR_MAX_IN], *cellB[GR_MAX_IN], *head[2];
+    int rev;                 // the caller's revision of those texts: they are pointers, and GraphSet (graph.inc) rebuilds only when the input differs byte for byte
     float x, y, w, h;        // the rectangle (pixels)
     int scale;               // the text's font pixel size: 1, 2 or 3
     // Tiles in matrix mode (rows > 0 and cols > 0): rows x cols percents; selRow / selCol the picked cell (-1 none)
@@ -611,6 +617,47 @@ static void GrOdds(GrCtx *c, const GrIn *in, const GrWork *w, float px0, float p
     }
 }
 
+// ---------------------------------------------------------------- v3.80 G3: the preset overview (GR_TABLE)
+// LAYOUT_380 section 4. A title, two column heads and up to eight lines at the text scale u (2: advance 12, pitch 18). Columns (in
+// font pixels, so x + 24 / 204 / 324 / 348 at u = 2): the line name, cell A (NOW / BEFORE), then "> " and cell B in ONE label (so a
+// line is three labels: 3 + 8 x 3 = 27). A line that changes (GR_HAND) is bright and has an 8 x 8 marker quad in its group colour; a
+// line that stays (GR_DIM) is dim, shows cell A only, and has no marker. Every text is cut to its column (name 14, cells 9).
+// The rectangle should be 472 wide: cell B starts at x + 348 and 9 cells + "> " need 130 more pixels.
+#define GR_TBL_NAME 12   // the columns in font pixels
+#define GR_TBL_A 102   // v3.80 Z: was 108: a nine-letter cell A touched the ">" (one letter of air on both sides now)
+#define GR_TBL_ARROW 162
+#define GR_TBL_NAME_CHARS 14
+#define GR_TBL_CELL_CHARS 9
+static void GrTable(GrCtx *c, const GrIn *in, int u)
+{
+    GrOut *o = c->o;
+    const float pitch = (float)(PERF_LINE_H * u), x = c->x0;
+    float ly = c->y0 + 1.0f;
+    int n = in->n < 0 ? 0 : in->n > GR_TABLE_LINES ? GR_TABLE_LINES : in->n, i;
+    o->empty = 0, o->nEnt = n;
+    if (in->title && in->title[0]) GrText(c, in->title, x + (float)(4 * u), ly, GR_TEXT, 0.0f);
+    ly += pitch;
+    if (in->head[0]) GrText(c, in->head[0], x + (float)(GR_TBL_A * u), ly, GR_TEXT2, (float)(GR_TBL_CELL_CHARS * PERF_ADV * u - u));
+    if (in->head[1]) GrText(c, in->head[1], x + (float)((GR_TBL_ARROW + 2 * PERF_ADV) * u), ly, GR_TEXT2, (float)(GR_TBL_CELL_CHARS * PERF_ADV * u - u));
+    ly += pitch;
+    for (i = 0; i < n; ++i, ly += pitch) {
+        const int changed = (in->e[i].flags & GR_HAND) != 0, dim = (in->e[i].flags & GR_DIM) != 0 && !changed;
+        const unsigned tc = changed ? GR_TEXT : dim ? GR_TEXTD : GR_TEXT2;
+        if (changed) {   // the marker square, centred on the text's height
+            const float my = ly + (float)(7 * u - 4 * u) * 0.5f;
+            GrQuad(c, x + (float)(4 * u), my, x + (float)(8 * u), my + (float)(4 * u), GrGroupRgb(in->e[i].group), i);
+        }
+        GrText(c, in->e[i].name, x + (float)(GR_TBL_NAME * u), ly, tc, (float)(GR_TBL_NAME_CHARS * PERF_ADV * u - u));
+        GrText(c, in->cellA[i], x + (float)(GR_TBL_A * u), ly, changed ? GR_TEXT2 : tc, (float)(GR_TBL_CELL_CHARS * PERF_ADV * u - u));
+        if (changed && in->cellB[i]) {
+            char b[GR_LABEL_CHARS + 1], cut[GR_TBL_CELL_CHARS + 1];
+            GrFit(cut, in->cellB[i], GR_TBL_CELL_CHARS);
+            GrPrintf(b, sizeof b, "> %s", cut);
+            GrText(c, b, x + (float)(GR_TBL_ARROW * u), ly, GR_TEXT, 0.0f);
+        }
+    }
+}
+
 // ---------------------------------------------------------------- GrBuild
 static void GrBuild(const GrIn *in, GrOut *o)
 {
@@ -636,6 +683,10 @@ static void GrBuild(const GrIn *in, GrOut *o)
     GrQuad(&cx, x, y, x + rw, y + rh, GR_PANEL, -1);
     pad = (float)(3 * u);
     if (rw < (float)(30 * u) || rh < (float)(26 * u)) return;   // too small for anything but the panel
+    if (in->style == GR_TABLE) {   // v3.80 G3: the preset overview has its own layout
+        GrTable(&cx, in, u);
+        return;
+    }
 
     memset(&w, 0, sizeof w);
     w.u = u;

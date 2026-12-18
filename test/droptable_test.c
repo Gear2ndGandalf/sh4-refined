@@ -48,18 +48,18 @@ static int RefDecideW(int level, int cls, const float *ch, unsigned key, const D
     u = DropU01(key, 12);
     if (ch) {
         float cc[3] = { ch[0], ch[1], ch[2] };
-        T = DtMasses(cc, in->s, m);  // (the arithmetic of RefMasses with the row's chances)
+        T = DtMasses(cc, in->s, NULL, m);  // (the arithmetic of RefMasses with the row's chances)
     } else {
         T = RefMasses(level, cls, in->s, m);
     }
     if (!(u < T)) return 0;
     if (!in->tilt) {
-        e = DropWtPickIn(in->s, in->elig, -1, DropU01(key, DROP_SALT_FLAT), &nE, &tot);
+        e = DropWtPickIn(in->s, NULL, in->elig, -1, DropU01(key, DROP_SALT_FLAT), &nE, &tot);
         return e < 0 ? 0 : kWtSupply[e].item;
     }
     band = DropWtBand(m, (double)u, WT_ALL(DRW_N));
-    if (band < 0 || !(DropWtBandsElig(in->s, in->elig) >> band & 1u)) {
-        const WtMask ok = DropWtBandsElig(in->s, in->elig);
+    if (band < 0 || !(DropWtBandsElig(in->s, NULL, in->elig) >> band & 1u)) {
+        const WtMask ok = DropWtBandsElig(in->s, NULL, in->elig);
         double sum = 0.0;
         int g;
         for (g = 0; g < DRW_N; ++g)
@@ -68,7 +68,7 @@ static int RefDecideW(int level, int cls, const float *ch, unsigned key, const D
         band = DropWtBand(m, (double)DropU01(key, DROP_SALT_REDRAW) * sum, ok);
         if (band < 0) return 0;
     }
-    e = DropWtPickIn(in->s, in->elig, band, DropU01(key, kDropBandSalt[band]), &nE, &tot);
+    e = DropWtPickIn(in->s, NULL, in->elig, band, DropU01(key, kDropBandSalt[band]), &nE, &tot);
     return e < 0 ? 0 : kWtSupply[e].item;
 }
 
