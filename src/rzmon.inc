@@ -857,6 +857,158 @@ static void RmCynInstall(void)  // RmInit (once, before any room load)
         g_rmCynWrap = 0, g_rmCynRowVa = 0, g_rmCynCreateVa = 0, g_rmCynWhy = "faulted reading the stock bytes";
     }
 }
+// ---------------------------------------------------------------- v3.81 R1: Andrew included (NOTES_R1.md)
+// A private type row (as Cynthia's) is NOT enough for him: ghosts that follow Henry (0x4852B0) and pinned ghosts met again
+// (0x4853A0) are made from the STOCK row 0x615428 (func_00470050), and his stock create with 665 / 2E4 clear frees its task
+// and goes on writing into it (rzmon_sim.h RmAndGateKills); the 30 Hz gate and smoothing know a monster by its update
+// pointer 0x47DBA0 (sh4windowmod.c kGateFn). So the three functions get an entry jump instead (all or nothing, byte-checked):
+// create 0x47B4E0 (RmAndCreate: an Andrew the stock gate would end is registered and created with the clear bits set),
+// update 0x47DBA0 (RmAndUpdate: a registered Andrew updates with them set; any other runs the stock gate exactly), hit
+// receiver 0x47AEA0 (RmAndHit: a registered Andrew's hits with 665 set, so he goes down at HP 0). The bits are put back
+// after each call (__finally; a bit that was set is left alone). The task pointer stays 0x47DBA0, so nothing else changes.
+#define RM_AN_CREATE 0x0047B4E0u
+#define RM_AN_UPDATE 0x0047DBA0u
+#define RM_AN_UPDATE_BODY 0x0047DBADu  // past its gate (test [13D80FC], 10h; jz ret): push ebx; mov ebx, [esp + 8]
+#define RM_AN_HIT 0x0047AEA0u
+#define RM_AN_ROOM_VA 0x00FD5A94u      // the room (0x46F530: mov eax, [0FD5A94h]; ret)
+static RmAndReg g_rmAnReg;
+static int g_rmAnWrap;             // 1 = the three jumps are in (RmAndInstall); Any Time then lifts both G-AN rules
+static int g_rmAnLive;             // 1 = the jumps are in the exe (stays 1 even if a fault turned g_rmAnWrap off)
+static const char *g_rmAnWhy = "not checked";
+static BYTE *g_rmAnStub;           // the moved first instructions of create / hit + a jump back (VirtualAlloc, executable)
+static int g_rmAnCreates, g_rmAnRegd, g_rmAnUpd, g_rmAnHits, g_rmAnBad, g_rmAnFault, g_rmAn2dcSaid;
+static volatile LONG g_rmAnQuota;
+static void RmAndFault(const char *where)
+{
+    ++g_rmAnFault;
+    if (g_rmAnWrap) {
+        g_rmAnWrap = 0;  // no new random Andrew this session (the registered ones keep their wrapper: safer than the stock gate)
+        LogAnomaly("randomizer", "monsters: Andrew's %s faulted: no new random Andrew this session (G-AN guards back)", where);
+    }
+}
+// v3.81 REV381B AND-REG-001: before a new entry, forget every registered task that is no longer an Andrew (its update
+// pointer [task + 0x404] is not his): the round robin of a full registry then cannot push out a live one for a dead one.
+static void RmAndRegSweep(void)
+{
+    int i;
+    for (i = 0; i < RM_AN_REG_N; ++i) {
+        const BYTE *t = (const BYTE *)g_rmAnReg.t[i];
+        if (!t) continue;
+        __try {
+            if (*(const DWORD *)(t + 0x404) != RM_AN_UPDATE) g_rmAnReg.t[i] = NULL;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            g_rmAnReg.t[i] = NULL;
+        }
+    }
+}
+static void __cdecl RmAndCreate(void *task)
+{
+    volatile unsigned char *const a = (volatile unsigned char *)(ULONG_PTR)RM_AN_665_VA;
+    volatile unsigned char *const b = (volatile unsigned char *)(ULONG_PTR)RM_AN_2E4_VA;
+    const unsigned char a0 = *a, b0 = *b;
+    const int room = *(volatile const int *)(ULONG_PTR)RM_AN_ROOM_VA;
+    const int wrap = RmAndGateKills(a0, b0, room);
+    unsigned char oa = RM_AN_665_BIT, ob = RM_AN_2E4_BIT;
+    ++g_rmAnCreates;
+    RmAndRegDrop(&g_rmAnReg, task);
+    if (wrap) {
+        oa = RmFlagWrapBegin(a, RM_AN_665_BIT), ob = RmFlagWrapBegin(b, RM_AN_2E4_BIT);
+        RmAndRegSweep();
+        RmAndRegAdd(&g_rmAnReg, task);  // (before the call: his record restore inside the create already counts as his)
+        ++g_rmAnRegd;
+    }
+    __try {
+        ((void(__cdecl *)(void *))(void *)g_rmAnStub)(task);
+    } __finally {
+        if (wrap) RmFlagWrapEnd(b, RM_AN_2E4_BIT, ob), RmFlagWrapEnd(a, RM_AN_665_BIT, oa);
+        if (AbnormalTermination()) RmAndFault("create");
+    }
+    if (wrap && ((*a ^ a0) & RM_AN_665_BIT || (*b ^ b0) & RM_AN_2E4_BIT)) ++g_rmAnBad;
+    if (wrap && LogQuota(&g_rmAnQuota, 40))
+        Log("randomizer: monsters: Andrew's create (Any Time wrapper): room %d, story bytes 13D816C %02X / 13D80FC %02X before, "
+            "%02X / %02X after (flags 665 / 2E4 set for his create, update and hits only)%s", room, a0, b0, *a, *b,
+            ((*a ^ a0) & RM_AN_665_BIT || (*b ^ b0) & RM_AN_2E4_BIT) ? ": NOT AS BEFORE" : "");
+}
+static void __cdecl RmAndUpdate(void *task)
+{
+    volatile unsigned char *const a = (volatile unsigned char *)(ULONG_PTR)RM_AN_665_VA;
+    volatile unsigned char *const b = (volatile unsigned char *)(ULONG_PTR)RM_AN_2E4_VA;
+    unsigned char oa, ob;
+    if (!RmAndRegHas(&g_rmAnReg, task)) {  // the stock gate, exactly
+        if (*b & RM_AN_2E4_BIT) ((void(__cdecl *)(void *))(ULONG_PTR)RM_AN_UPDATE_BODY)(task);
+        return;
+    }
+    ++g_rmAnUpd;
+    oa = RmFlagWrapBegin(a, RM_AN_665_BIT), ob = RmFlagWrapBegin(b, RM_AN_2E4_BIT);
+    __try {
+        ((void(__cdecl *)(void *))(ULONG_PTR)RM_AN_UPDATE_BODY)(task);
+    } __finally {
+        RmFlagWrapEnd(b, RM_AN_2E4_BIT, ob), RmFlagWrapEnd(a, RM_AN_665_BIT, oa);
+        if (AbnormalTermination()) RmAndFault("update");
+    }
+}
+static void __cdecl RmAndHit(void *task, int result)  // a deferred action: action(data = his task, result)
+{
+    volatile unsigned char *const a = (volatile unsigned char *)(ULONG_PTR)RM_AN_665_VA;
+    unsigned char oa;
+    if (!RmAndRegHas(&g_rmAnReg, task)) {
+        ((void(__cdecl *)(void *, int))(void *)(g_rmAnStub + 16))(task, result);
+        return;
+    }
+    ++g_rmAnHits;
+    oa = RmFlagWrapBegin(a, RM_AN_665_BIT);
+    __try {
+        ((void(__cdecl *)(void *, int))(void *)(g_rmAnStub + 16))(task, result);
+    } __finally {
+        RmFlagWrapEnd(a, RM_AN_665_BIT, oa);
+        if (AbnormalTermination()) RmAndFault("hit receiver");
+    }
+}
+static void RmAndStubAt(BYTE *s, const BYTE *moved, int n, DWORD back)  // moved bytes + jmp back
+{
+    const DWORD rel = back - ((DWORD)(ULONG_PTR)s + (DWORD)n + 5u);
+    memcpy(s, moved, n);
+    s[n] = 0xE9;
+    memcpy(s + n + 1, &rel, 4);
+}
+static void RmAndInstall(void)  // RmInit (once, before any room load); fail closed: no jump -> the G-AN guards stay
+{
+    static const Site kRow = { 0x615428, { 0xA0, 0xDB, 0x47, 0x00, 0xE0, 0xB4, 0x47, 0x00, 0xA0, 0xB7, 0x47, 0x00, 0x80, 0xD2, 0x4A,
+                                           0x00 }, 16 };  // 0047DBA0 0047B4E0 0047B7A0 004AD280
+    static const Site kCreate = { RM_AN_CREATE, { 0x55, 0x8B, 0xEC, 0x51, 0x53, 0x56, 0x8B, 0x75, 0x08, 0x57, 0x6A, 0x0E }, 12 };
+    static const Site kGate = { 0x47B517, { 0xF6, 0x05, 0x6C, 0x81, 0x3D, 0x01, 0x20, 0x74, 0x13, 0xF6, 0x05, 0xFC, 0x80, 0x3D, 0x01,
+                                            0x10, 0x75, 0x13 }, 18 };  // test [13D816C], 20h; jz; test [13D80FC], 10h; jnz
+    static const Site kUpdate = { RM_AN_UPDATE, { 0xF6, 0x05, 0xFC, 0x80, 0x3D, 0x01, 0x10, 0x0F, 0x84, 0x87, 0x00, 0x00, 0x00, 0x53,
+                                                  0x8B, 0x5C }, 16 };  // test [13D80FC], 10h; jz 47DC34; push ebx; mov ebx, [esp+8]
+    static const Site kHit = { RM_AN_HIT, { 0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x83, 0xEC, 0x64, 0x53, 0x56, 0x57 }, 12 };
+    static const Site kHit665 = { 0x47AFF5, { 0xF6, 0x05, 0x6C, 0x81, 0x3D, 0x01, 0x20 }, 7 };  // (and 0x47B124)
+    static const Site kRoom = { 0x46F530, { 0xA1, 0x94, 0x5A, 0xFD, 0x00, 0xC3 }, 6 };
+    g_rmAnWrap = 0;
+    __try {
+        if (!SiteOk(&kRow)) g_rmAnWhy = "the type row 00615428 is not the stock one";
+        else if (!SiteOk(&kCreate)) g_rmAnWhy = "Andrew's create 0047B4E0 is not the stock code (another hook?)";
+        else if (!SiteOk(&kGate)) g_rmAnWhy = "his create gate at 0047B517 is not the stock test of 665 / 2E4";
+        else if (!SiteOk(&kUpdate)) g_rmAnWhy = "his update 0047DBA0 is not the stock code (another hook?)";
+        else if (!SiteOk(&kHit) || !SiteOk(&kHit665)) g_rmAnWhy = "his hit receiver 0047AEA0 is not the stock code";
+        else if (!SiteOk(&kRoom)) g_rmAnWhy = "the room getter 0046F530 is not the stock code";
+        else if ((g_rmAnStub = (BYTE *)VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE)) == NULL)
+            g_rmAnWhy = "no executable memory for the moved instructions";
+        else {
+            RmAndStubAt(g_rmAnStub, kCreate.stock, 6, RM_AN_CREATE + 6);  // push ebp; mov ebp, esp; push ecx; push ebx; push esi
+            RmAndStubAt(g_rmAnStub + 16, kHit.stock, 6, RM_AN_HIT + 6);  // push ebp; mov ebp, esp; and esp, -16
+            FlushInstructionCache(GetCurrentProcess(), g_rmAnStub, 64);
+            // the hit receiver and the update first (both pass through until a create registers someone), the create last
+            if (!PokeBranch(RM_AN_HIT, 0xE9, (const void *)RmAndHit, 6)) g_rmAnWhy = "the jump into his hit receiver was not written";
+            else if (g_rmAnLive = 1, !PokeBranch(RM_AN_UPDATE, 0xE9, (const void *)RmAndUpdate, 7))
+                g_rmAnWhy = "the jump into his update was not written (his hit receiver's passes through)";
+            else if (!PokeBranch(RM_AN_CREATE, 0xE9, (const void *)RmAndCreate, 6))
+                g_rmAnWhy = "the jump into his create was not written (update / hits pass through)";
+            else g_rmAnWrap = 1, g_rmAnWhy = "installed";
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_rmAnWrap = 0, g_rmAnWhy = "faulted reading the stock bytes";
+    }
+}
 // the row a rebuilt / copied descriptor made as (type, variant) takes: Cynthia's private row in Any Time, else the stock row
 static const unsigned *RmRowFor(int type, int variant)
 {
@@ -906,6 +1058,7 @@ static unsigned RmGuardFlags(int stage, int room)
     if (RmWheelSubway()) f |= RMF_WHEELSUB;
     if (RzGhostsAnyTime()) f |= RMF_ANYTIME;  // v3.70 P4
     if (g_rmCynWrap) f |= RMF_CYWRAP;         // v3.70 P4
+    if (g_rmAnWrap) f |= RMF_ANWRAP;          // v3.81 R1: Andrew's jumps are in
     return f;
 }
 // the targets with a live enemy in the room now (the enemy list; 06 / 0E / 0F / 10 at any variant count as their target)
@@ -1055,6 +1208,9 @@ static void RmDrawSay(int stage, int room, const RmPlanIn *in, const RmScan *sc,
                 ++g_rmAtMade[ti];
                 if (ti == 16 && !(in->flags & RMF_13E) && !(in->flags & RMF_CYWRAP))
                     LogAnomaly("randomizer", "monsters: room %d:%d: Cynthia made in Any Time with flag 13E clear and no create wrapper", stage, room);
+                if (ti == 18 && stage == 4 && !(in->flags & RMF_2DC) && !g_rmAn2dcSaid++)  // v3.81 R1: the accepted story risk, said once
+                    Log("randomizer: monsters: room %d:%d: a random Andrew in Water Prison before flag 2DC: pinning him with a Sword plays "
+                        "the 'Andrew pinned' story event (0x4CE050) and sets 2DC (accepted; no guard)", stage, room);
                 if (LogQuota(&g_rmQuotaNew, 500))
                     Log("randomizer: monsters: room %d:%d: n%d %s v%d is made %s (Any Time: %s; the other guards passed)", stage, room,
                         s->n, RmTypeName(s->type), s->variant, kRmTargets[ti].name, RmAnyTimeWhy(ti, in->flags));
@@ -1544,6 +1700,7 @@ static void RmInit(void)  // randomizer.inc RzInit (GameplayInstall: before the 
     RmTexts();
     RmSgTexts();     // v3.70 P4: Ghosts Appear's words
     RmCynInstall();  // v3.70 P4: Cynthia's create wrapper (byte checks; no exe byte written)
+    RmAndInstall();  // v3.81 R1: Andrew's create / update / hit jumps (byte checks; all or nothing)
     if (!g_iniFallback) g_rmSaveIni = GetPrivateProfileIntA("Randomizer", "MonsterSaveFilter", 1, g_iniPath) != 0;  // (hidden)
     if (!g_iniFallback) g_rmRollAgain = GetPrivateProfileIntA("Randomizer", "MonsterRollAgain", 1, g_iniPath) != 0;  // v3.51 SN351 (hidden)
     if (!g_iniFallback) g_gcIni = GetPrivateProfileIntA("Randomizer", "GhostCopies", 1, g_iniPath) != 0;  // v3.62 EN362 (hidden)
@@ -1603,9 +1760,13 @@ static void RmInit(void)  // randomizer.inc RzInit (GameplayInstall: before the 
     // v3.70 P4: the mode at the start (tools: "Story Ghosts appear")
     Log("randomizer: monsters: Story Ghosts appear: %s ([Randomizer] StoryGhosts %d); Any Time lifts only G-JA 236, "
         "G-RI 38F and G-CY 13E through Cynthia's create wrapper, G-CY flag 130 stays (wrapper %s%s%08X; byte-checked 00615408 / 004B58C0 / 004B59B1, "
-        "no exe byte written); every crash, event, stock, Andrew, Richard 5:3 / stage-5 3BF, 0B / 0D v1 guard stays",
+        "no exe byte written); every crash, event, stock, Richard 5:3 / stage-5 3BF, 0B / 0D v1 guard stays",
         RzGhostsAnyTime() ? "Any Time" : "Story (the default)", RzGhostsAnyTime() ? 1 : 0, g_rmCynWhy,
         g_rmCynWrap ? ": private row at " : ": 13E stays a guard; row ", g_rmCynRowVa);
+    // v3.81 R1 (its own line: the one above is anchored by tools/logcheck.py and keeps its v3.70 words)
+    Log("randomizer: monsters: Andrew in Any Time: %s (jumps into his create 0047B4E0, update 0047DBA0 and hit receiver 0047AEA0, "
+        "byte-checked with his row 00615428 and gate 0047B517); %s", g_rmAnWhy, g_rmAnWrap ? "Any Time lifts G-AN 665 / 2E4 and G-AN 2DC "
+        "(a pinned random Andrew in Water Prison before 2DC plays his story event: accepted)" : "the G-AN guards stay in every mode");
 }
 static void RmSessionLine(void)  // randomizer.inc RzSessionLine
 {
@@ -1618,6 +1779,13 @@ static void RmSessionLine(void)  // randomizer.inc RzSessionLine
     if (g_rmCynBad || g_rmCynFault)
         LogAnomaly("randomizer", "monsters: Cynthia's create wrapper: %d create(s) left story byte 13D80C7 changed, %d faulted",
                    g_rmCynBad, g_rmCynFault);
+    Log("randomizer: monsters session: Andrew in Any Time: %d made past the G-AN guards; his wrapper %s: %d create(s), %d "
+        "registered (665 / 2E4 set for them), %d wrapped update(s), %d wrapped hit(s), story bytes not as before after %d, %d faulted",
+        g_rmAtMade[18], g_rmAnWrap ? "in" : g_rmAnLive ? "OFF (a fault)" : "NOT in", g_rmAnCreates, g_rmAnRegd, g_rmAnUpd, g_rmAnHits,
+        g_rmAnBad, g_rmAnFault);
+    if (g_rmAnBad || g_rmAnFault)
+        LogAnomaly("randomizer", "monsters: Andrew's wrapper: %d create(s) left story bytes 13D816C / 13D80FC changed, %d faulted",
+                   g_rmAnBad, g_rmAnFault);
     Log("randomizer: monsters session: %s (seed %lu, Reroll %s): %d room load(s), %d with source placements randomized, "
         "%d placement(s) changed, %d kept their record's type, %d record(s) deleted (+%d with Monsters off); kept as placed: %d for "
         "the bone budget, %d for files, %d without a floor; files loaded %d time(s) (%d KB); %d room load(s) with the cheat "

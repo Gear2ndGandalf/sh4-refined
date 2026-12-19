@@ -1068,6 +1068,18 @@ static int DofHoleFillWhy(int mode, int site, int faulted, int probed, int holes
     if (!fresh) return DOFHF_STALE;
     return DOFHF_FILL;
 }
+// v3.81 F1 (the One Truth room's hard line, NOTES_B 1): the fog draws BEFORE depth of field and reads the same depth, so the
+// fill's "willDraw" counts the fog too (dof.inc FogFrame runs DofHfRun before its slices; DofFrame then skips its own call)
+static int DofHfWillDraw(int dofDraws, int cap, int fogDraws) { return dofDraws || cap || fogDraws; }
+// ... and the next room draw keeps its list 1 for the fill while depth of field OR the fog is asked for (one frame late)
+static int DofHfWantCap(int site, int mode, int faulted, int dofFailed, int dofGateOn, int cap, int fogWants)
+{
+    return site && mode && !faulted && !dofFailed && (dofGateOn || cap || fogWants);
+}
+// the fog's fallback: in a closed room whose fill did not draw this frame (off, faulted, stale, no parts) the pixels with no
+// scene depth are left unfogged (a stencil test NOTEQUAL the hole mark) instead of one flat sheet of fog at full alpha. Open
+// air keeps its fogged sky (closed = 0). 1 = mark the holes and test the slices against the mark
+static int DofFogHoleGuard(int closed, int hfWhy, int parts) { return closed && !(hfWhy == DOFHF_FILL && parts > 0); }
 // a capture is fresh when it was taken after the last frame hook (the same sequence number: the hook and a device reset step
 // it), in this room, of a list that has parts. An in-between picture without the room's draw, a room change or a reset = stale.
 static int DofHfFresh(long capSeq, long nowSeq, unsigned long capRoom, unsigned long room, const void *first)

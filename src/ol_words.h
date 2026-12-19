@@ -551,8 +551,6 @@
 #define OLW_EFFECTS_FILTER_VD_SEPIA                  "Sepia: brown old-photo tones."  /* Effects / Filter / Sepia */
 #define OLW_EFFECTS_FILTER_V_RED_REMAINS             "Red Remains"  /* Effects / Filter */
 #define OLW_EFFECTS_FILTER_VD_RED_REMAINS            "Red Remains: a grey world where only red stays."  /* Effects / Filter / Red Remains */
-#define OLW_EFFECTS_FILTER_V_INFRARED_FILM           "Infrared Film"  /* Effects / Filter */
-#define OLW_EFFECTS_FILTER_VD_INFRARED_FILM          "Infrared Film: pale leaves, dark skies, teal shade."  /* Effects / Filter / Infrared Film */
 #define OLW_EFFECTS_FILTER_V_CRT                     "CRT"  /* Effects / Filter */
 #define OLW_EFFECTS_FILTER_VD_CRT                    "CRT: an old TV's lines and glow."  /* Effects / Filter / CRT */
 #define OLW_EFFECTS_FILTER_V_OLD_FILM                "Old Film"  /* Effects / Filter */
@@ -569,6 +567,8 @@
 #define OLW_EFFECTS_FILTER_VD_THERMAL_VISION         "Thermal Vision: a heat camera."  /* Effects / Filter / Thermal Vision */
 #define OLW_EFFECTS_FILTER_V_SPIRIT_VISION           "Spirit Vision"  /* Effects / Filter */
 #define OLW_EFFECTS_FILTER_VD_SPIRIT_VISION          "Spirit Vision: the unseen made visible."  /* Effects / Filter / Spirit Vision */
+#define OLW_EFFECTS_FILTER_V_INFRARED_VISION         "Infrared Vision"  /* Effects / Filter */
+#define OLW_EFFECTS_FILTER_VD_INFRARED_VISION        "Infrared Vision: pale leaves, dark skies."  /* Effects / Filter / Infrared Vision */
 #define OLW_EFFECTS_FILTER_STRENGTH_L                "Filter Strength"  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_D                "How far the filter takes the picture."  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_LOW            "Low"  /* Effects / Filter Strength */
@@ -591,6 +591,8 @@
 #define OLW_EFFECTS_TOGGLE_VISION_VD_THERMAL_VISION  "Thermal Vision: G, or both strafe buttons together."  /* Effects / Toggle Vision / Thermal Vision */
 #define OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION    "Spirit Vision"  /* Effects / Toggle Vision */
 #define OLW_EFFECTS_TOGGLE_VISION_VD_SPIRIT_VISION   "Spirit Vision: G, or both strafe buttons together."  /* Effects / Toggle Vision / Spirit Vision */
+#define OLW_EFFECTS_TOGGLE_VISION_V_INFRARED_VISION  "Infrared Vision"  /* Effects / Toggle Vision */
+#define OLW_EFFECTS_TOGGLE_VISION_VD_INFRARED_VISION "Infrared Vision: G, or both strafe buttons together."  /* Effects / Toggle Vision / Infrared Vision */
 #define OLW_EFFECTS_BLOOM_L                          "Bloom"  /* Effects / Bloom */
 #define OLW_EFFECTS_BLOOM_D                          "Bright lights glow."  /* Effects / Bloom */
 #define OLW_EFFECTS_BLOOM_V_OFF                      "Off"  /* Effects / Bloom */
@@ -628,7 +630,7 @@
 #define OLW_EFFECTS_SHADOWS_L                        "Shadows"  /* Effects / Shadows */
 #define OLW_EFFECTS_SHADOWS_D                        "Shadows, their edge and darkness."  /* Effects / Shadows */
 #define OLW_EFFECTS_SETUP_L                          "Setup"  /* Effects / Setup */
-#define OLW_EFFECTS_SETUP_D                          "Vision key timers, cutscenes and the preview."  /* Effects / Setup */
+#define OLW_EFFECTS_SETUP_D                          "Darkness, vision timers, cutscenes, preview."  /* Effects / Setup */
 #define OLW_SETUP_VISION_DURATION_L                  "Vision Duration"  /* Effects > Setup / Vision Duration */
 #define OLW_SETUP_VISION_DURATION_D                  "How long the key's vision lasts."  /* Effects > Setup / Vision Duration */
 #define OLW_SETUP_VISION_DURATION_V_OFF              "Off"  /* Effects > Setup / Vision Duration */
@@ -667,6 +669,16 @@
 #define OLW_SETUP_PREVIEW_VD_ON                      "On: your F7 picture, else the shipped one."  /* Effects > Setup / Preview / On */
 #define OLW_SETUP_PREVIEW_V_LIVE                     "Live"  /* Effects > Setup / Preview */
 #define OLW_SETUP_PREVIEW_VD_LIVE                    "Live: the stock picture; a pause shows its scene."  /* Effects > Setup / Preview / Live */
+#define OLW_SETUP_DARKNESS_L                         "Darkness"  /* Effects > Setup / Darkness */
+#define OLW_SETUP_DARKNESS_D                         "Dims the whole picture; light matters more."  /* Effects > Setup / Darkness */
+#define OLW_SETUP_DARKNESS_V_OFF                     "Off"  /* Effects > Setup / Darkness */
+#define OLW_SETUP_DARKNESS_VD_OFF                    "Off: the game's own light."  /* Effects > Setup / Darkness / Off */
+#define OLW_SETUP_DARKNESS_V_LOW                     "Low"  /* Effects > Setup / Darkness */
+#define OLW_SETUP_DARKNESS_VD_LOW                    "Low: a little darker."  /* Effects > Setup / Darkness / Low */
+#define OLW_SETUP_DARKNESS_V_HIGH                    "High"  /* Effects > Setup / Darkness */
+#define OLW_SETUP_DARKNESS_VD_HIGH                   "High: dark; lamps and torch matter."  /* Effects > Setup / Darkness / High */
+#define OLW_SETUP_DARKNESS_V_PITCH_BLACK             "Pitch Black"  /* Effects > Setup / Darkness */
+#define OLW_SETUP_DARKNESS_VD_PITCH_BLACK            "Pitch Black: nearly black; only lights show."  /* Effects > Setup / Darkness / Pitch Black */
 #define OLW_DOF_IN_PLAY_L                            "In Play"  /* Effects > Depth of Field / In Play */
 #define OLW_DOF_IN_PLAY_D                            "Blur by distance while you play."  /* Effects > Depth of Field / In Play */
 #define OLW_DOF_IN_PLAY_V_OFF                        "Off"  /* Effects > Depth of Field / In Play */
@@ -703,6 +715,14 @@
 #define OLW_DOF_FOG_VD_HIGH                          "High: far things almost vanish."  /* Effects > Depth of Field / Fog / High */
 #define OLW_DOF_FOG_V_ULTRA                          "Ultra"  /* Effects > Depth of Field / Fog */
 #define OLW_DOF_FOG_VD_ULTRA                         "Ultra: you cannot see the end of a corridor."  /* Effects > Depth of Field / Fog / Ultra */
+#define OLW_DOF_FOG_V_THICK                          "Thick"  /* Effects > Depth of Field / Fog */
+#define OLW_DOF_FOG_VD_THICK                         "Thick: a wall of fog; you see a few steps."  /* Effects > Depth of Field / Fog / Thick */
+#define OLW_DOF_FOG_STYLE_L                          "Fog Style"  /* Effects > Depth of Field / Fog Style */
+#define OLW_DOF_FOG_STYLE_D                          "The fog's look."  /* Effects > Depth of Field / Fog Style */
+#define OLW_DOF_FOG_STYLE_V_SIMPLE                   "Simple"  /* Effects > Depth of Field / Fog Style */
+#define OLW_DOF_FOG_STYLE_VD_SIMPLE                  "Simple: an even haze."  /* Effects > Depth of Field / Fog Style / Simple */
+#define OLW_DOF_FOG_STYLE_V_COMPLEX                  "Complex"  /* Effects > Depth of Field / Fog Style */
+#define OLW_DOF_FOG_STYLE_VD_COMPLEX                 "Complex: drifting banks of fog."  /* Effects > Depth of Field / Fog Style / Complex */
 #define OLW_DOF_FOG_DENSITY_L                        "Fog Density"  /* Effects > Depth of Field / Fog Density */
 #define OLW_DOF_FOG_DENSITY_D                        "How near the fog begins."  /* Effects > Depth of Field / Fog Density */
 #define OLW_DOF_FOG_DENSITY_V_LOW                    "Low"  /* Effects > Depth of Field / Fog Density */
@@ -711,6 +731,10 @@
 #define OLW_DOF_FOG_DENSITY_VD_MEDIUM                "Medium: it begins at the middle distance."  /* Effects > Depth of Field / Fog Density / Medium */
 #define OLW_DOF_FOG_DENSITY_V_HIGH                   "High"  /* Effects > Depth of Field / Fog Density */
 #define OLW_DOF_FOG_DENSITY_VD_HIGH                  "High: it closes in round you."  /* Effects > Depth of Field / Fog Density / High */
+#define OLW_DOF_FOG_DENSITY_V_VERY_HIGH              "Very High"  /* Effects > Depth of Field / Fog Density */
+#define OLW_DOF_FOG_DENSITY_VD_VERY_HIGH             "Very High: it hugs you."  /* Effects > Depth of Field / Fog Density / Very High */
+#define OLW_DOF_FOG_DENSITY_V_CLOSEST                "Closest"  /* Effects > Depth of Field / Fog Density */
+#define OLW_DOF_FOG_DENSITY_VD_CLOSEST               "Closest: it clings to you."  /* Effects > Depth of Field / Fog Density / Closest */
 #define OLW_DOF_FOG_COLOUR_L                         "Fog Colour"  /* Effects > Depth of Field / Fog Colour */
 #define OLW_DOF_FOG_COLOUR_D                         "The fog's colour."  /* Effects > Depth of Field / Fog Colour */
 #define OLW_DOF_FOG_COLOUR_V_WORLD                   "World"  /* Effects > Depth of Field / Fog Colour */
@@ -893,6 +917,14 @@
 #define OLW_PLAYER_NO_CLIP_VD_ON                     "On: through walls; stairs still carry you."  /* Gameplay > Player / No Clip / On */
 #define OLW_PLAYER_NO_CLIP_V_FLY                     "Fly"  /* Gameplay > Player / No Clip */
 #define OLW_PLAYER_NO_CLIP_VD_FLY                    "Fly: fly where the camera looks."  /* Gameplay > Player / No Clip / Fly */
+#define OLW_COMBAT_DIFFICULTY_L                      "Difficulty"  /* Gameplay > Combat / Difficulty */
+#define OLW_COMBAT_DIFFICULTY_D                      "Health and items now; enemies next room."  /* Gameplay > Combat / Difficulty */
+#define OLW_COMBAT_DIFFICULTY_V_EASY                 "Easy"  /* Gameplay > Combat / Difficulty */
+#define OLW_COMBAT_DIFFICULTY_VD_EASY                "Easy: the game's easy level."  /* Gameplay > Combat / Difficulty / Easy */
+#define OLW_COMBAT_DIFFICULTY_V_NORMAL               "Normal"  /* Gameplay > Combat / Difficulty */
+#define OLW_COMBAT_DIFFICULTY_VD_NORMAL              "Normal: the game's normal level."  /* Gameplay > Combat / Difficulty / Normal */
+#define OLW_COMBAT_DIFFICULTY_V_HARD                 "Hard"  /* Gameplay > Combat / Difficulty */
+#define OLW_COMBAT_DIFFICULTY_VD_HARD                "Hard: the game's hard level."  /* Gameplay > Combat / Difficulty / Hard */
 #define OLW_COMBAT_ONE_HIT_KILL_L                    "One-Hit Kill"  /* Gameplay > Combat / One-Hit Kill */
 #define OLW_COMBAT_ONE_HIT_KILL_D                    "Your hits kill monsters; ghosts fall."  /* Gameplay > Combat / One-Hit Kill */
 #define OLW_COMBAT_ONE_HIT_KILL_V_OFF                "Off"  /* Gameplay > Combat / One-Hit Kill */
@@ -1122,115 +1154,115 @@
 #define OLW_RANDO_ROLL_NOW_L                         "Roll Now"  /* Gameplay > Randomizer / Roll Now */
 #define OLW_RANDO_ROLL_NOW_D                         "A new seed now; loads keep it until a New Game."  /* Gameplay > Randomizer / Roll Now */
 #define OLW_CHANCES_PRESET_L                         "Preset"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_D                         "The table shows what it changes. Enter loads it."  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_D                         "Enter loads it; see the table."  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_V_CLASSIC                 "Classic"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_CLASSIC                "Classic: every number at its default."  /* Randomizer > Chances / Preset / Classic */
+#define OLW_CHANCES_PRESET_VD_CLASSIC                "Classic: every default."  /* Randomizer > Chances / Preset / Classic */
 #define OLW_CHANCES_PRESET_V_SCARCE                  "Scarce"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_SCARCE                 "Scarce: fewer pickups, fewer drops."  /* Randomizer > Chances / Preset / Scarce */
+#define OLW_CHANCES_PRESET_VD_SCARCE                 "Scarce: fewer pickups, drops."  /* Randomizer > Chances / Preset / Scarce */
 #define OLW_CHANCES_PRESET_V_BRUTAL                  "Brutal"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_BRUTAL                 "Brutal: more ghosts, harder worlds."  /* Randomizer > Chances / Preset / Brutal */
+#define OLW_CHANCES_PRESET_VD_BRUTAL                 "Brutal: more ghosts, harder."  /* Randomizer > Chances / Preset / Brutal */
 #define OLW_CHANCES_PRESET_V_GENEROUS                "Generous"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_GENEROUS               "Generous: more drops and supplies."  /* Randomizer > Chances / Preset / Generous */
+#define OLW_CHANCES_PRESET_VD_GENEROUS               "Generous: more drops, items."  /* Randomizer > Chances / Preset / Generous */
 #define OLW_CHANCES_ENEMY_DROPS_L                    "Enemy Drops"  /* Randomizer > Chances / Enemy Drops */
-#define OLW_CHANCES_ENEMY_DROPS_D                    "What a kill leaves, and how often."  /* Randomizer > Chances / Enemy Drops */
+#define OLW_CHANCES_ENEMY_DROPS_D                    "What a kill leaves, how often."  /* Randomizer > Chances / Enemy Drops */
 #define OLW_CHANCES_ITEM_RARITY_L                    "Item Rarity"  /* Randomizer > Chances / Item Rarity */
-#define OLW_CHANCES_ITEM_RARITY_D                    "Each item's rarity and its share of the drops."  /* Randomizer > Chances / Item Rarity */
+#define OLW_CHANCES_ITEM_RARITY_D                    "Each item's rarity and share."  /* Randomizer > Chances / Item Rarity */
 #define OLW_CHANCES_ITEM_SPAWNS_L                    "Item Spawns"  /* Randomizer > Chances / Item Spawns */
 #define OLW_CHANCES_ITEM_SPAWNS_D                    "What a pickup spot becomes."  /* Randomizer > Chances / Item Spawns */
 #define OLW_CHANCES_ENEMY_SPAWNS_L                   "Enemy Spawns"  /* Randomizer > Chances / Enemy Spawns */
 #define OLW_CHANCES_ENEMY_SPAWNS_D                   "What a monster becomes."  /* Randomizer > Chances / Enemy Spawns */
 #define OLW_DROPS_DROP_RATE_L                        "Drop Rate"  /* Chances > Enemy Drops / Drop Rate */
-#define OLW_DROPS_DROP_RATE_D                        "Whether kills leave items, and how often."  /* Chances > Enemy Drops / Drop Rate */
+#define OLW_DROPS_DROP_RATE_D                        "Whether kills leave items."  /* Chances > Enemy Drops / Drop Rate */
 #define OLW_DROPS_DROP_RATE_V_OFF                    "Off"  /* Chances > Enemy Drops / Drop Rate */
-#define OLW_DROPS_DROP_RATE_VD_OFF                   "Off: kills leave nothing, as in the game."  /* Chances > Enemy Drops / Drop Rate / Off */
+#define OLW_DROPS_DROP_RATE_VD_OFF                   "Off: kills leave nothing."  /* Chances > Enemy Drops / Drop Rate / Off */
 #define OLW_DROPS_DROP_RATE_V_X0_5                   "x0.5"  /* Chances > Enemy Drops / Drop Rate */
-#define OLW_DROPS_DROP_RATE_VD_X0_5                  "x0.5: half the chances on this page."  /* Chances > Enemy Drops / Drop Rate / x0.5 */
+#define OLW_DROPS_DROP_RATE_VD_X0_5                  "x0.5: half the chances here."  /* Chances > Enemy Drops / Drop Rate / x0.5 */
 #define OLW_DROPS_DROP_RATE_V_X1                     "x1"  /* Chances > Enemy Drops / Drop Rate */
-#define OLW_DROPS_DROP_RATE_VD_X1                    "x1: the chances as this page sets them."  /* Chances > Enemy Drops / Drop Rate / x1 */
+#define OLW_DROPS_DROP_RATE_VD_X1                    "x1: the chances as set here."  /* Chances > Enemy Drops / Drop Rate / x1 */
 #define OLW_DROPS_DROP_RATE_V_X2                     "x2"  /* Chances > Enemy Drops / Drop Rate */
-#define OLW_DROPS_DROP_RATE_VD_X2                    "x2: twice the chances on this page."  /* Chances > Enemy Drops / Drop Rate / x2 */
+#define OLW_DROPS_DROP_RATE_VD_X2                    "x2: twice the chances here."  /* Chances > Enemy Drops / Drop Rate / x2 */
 #define OLW_DROPS_ENEMY_L                            "Enemy"  /* Chances > Enemy Drops / Enemy */
 #define OLW_DROPS_ENEMY_D                            "The enemy whose drops you edit."  /* Chances > Enemy Drops / Enemy */
 #define OLW_DROPS_RARITY_L                           "Rarity"  /* Chances > Enemy Drops / Rarity */
-#define OLW_DROPS_RARITY_D                           "The rarity whose chance you edit."  /* Chances > Enemy Drops / Rarity */
+#define OLW_DROPS_RARITY_D                           "Which rarity's chance you edit."  /* Chances > Enemy Drops / Rarity */
 #define OLW_DROPS_RARITY_V_COMMON                    "Common"  /* Chances > Enemy Drops / Rarity */
 #define OLW_DROPS_RARITY_V_UNCOMMON                  "Uncommon"  /* Chances > Enemy Drops / Rarity */
 #define OLW_DROPS_RARITY_V_RARE                      "Rare"  /* Chances > Enemy Drops / Rarity */
 #define OLW_DROPS_RARITY_V_LEGENDARY                 "Legendary"  /* Chances > Enemy Drops / Rarity */
 #define OLW_DROPS_RARITY_V_MYTHIC                    "Mythic"  /* Chances > Enemy Drops / Rarity */
 #define OLW_DROPS_CHANCE_L                           "Chance"  /* Chances > Enemy Drops / Chance */
-#define OLW_DROPS_CHANCE_D                           "This enemy's chance per kill of such a drop."  /* Chances > Enemy Drops / Chance */
+#define OLW_DROPS_CHANCE_D                           "This enemy's chance per kill."  /* Chances > Enemy Drops / Chance */
 #define OLW_DROPS_GRAPH_L                            "Graph"  /* Chances > Enemy Drops / Graph */
 #define OLW_DROPS_GRAPH_D                            "How the drops are drawn."  /* Chances > Enemy Drops / Graph */
 #define OLW_DROPS_GRAPH_V_BARS                       "Bars"  /* Chances > Enemy Drops / Graph */
 #define OLW_DROPS_GRAPH_VD_BARS                      "Bars: one bar for each item."  /* Chances > Enemy Drops / Graph / Bars */
 #define OLW_DROPS_GRAPH_V_PIE                        "Pie"  /* Chances > Enemy Drops / Graph */
-#define OLW_DROPS_GRAPH_VD_PIE                       "Pie: slices of the enemy's drops."  /* Chances > Enemy Drops / Graph / Pie */
+#define OLW_DROPS_GRAPH_VD_PIE                       "Pie: slices of its drops."  /* Chances > Enemy Drops / Graph / Pie */
 #define OLW_DROPS_GRAPH_V_STRIP                      "Strip"  /* Chances > Enemy Drops / Graph */
-#define OLW_DROPS_GRAPH_VD_STRIP                     "Strip: the drops in one long strip."  /* Chances > Enemy Drops / Graph / Strip */
+#define OLW_DROPS_GRAPH_VD_STRIP                     "Strip: the drops in one strip."  /* Chances > Enemy Drops / Graph / Strip */
 #define OLW_DROPS_GRAPH_V_TILES                      "Tiles"  /* Chances > Enemy Drops / Graph */
-#define OLW_DROPS_GRAPH_VD_TILES                     "Tiles: every enemy and item as a grid."  /* Chances > Enemy Drops / Graph / Tiles */
+#define OLW_DROPS_GRAPH_VD_TILES                     "Tiles: a grid of everything."  /* Chances > Enemy Drops / Graph / Tiles */
 #define OLW_DROPS_GRAPH_V_ODDS                       "Odds"  /* Chances > Enemy Drops / Graph */
 #define OLW_DROPS_GRAPH_VD_ODDS                      "Odds: a list of one kill in N."  /* Chances > Enemy Drops / Graph / Odds */
 #define OLW_DROPS_FINE_TUNE_L                        "Fine Tune"  /* Chances > Enemy Drops / Fine Tune */
-#define OLW_DROPS_FINE_TUNE_D                        "Set single items by hand for this enemy."  /* Chances > Enemy Drops / Fine Tune */
+#define OLW_DROPS_FINE_TUNE_D                        "Pin single items. Beats Rarity and Drops."  /* Chances > Enemy Drops / Fine Tune */
 #define OLW_FINETUNE_ITEM_L                          "Item"  /* Enemy Drops > Fine Tune / Item */
-#define OLW_FINETUNE_ITEM_D                          "The item whose chance you set."  /* Enemy Drops > Fine Tune / Item */
+#define OLW_FINETUNE_ITEM_D                          "The item to pin. Its rarity shows after it."  /* Enemy Drops > Fine Tune / Item */
 #define OLW_FINETUNE_CHANCE_L                        "Chance"  /* Enemy Drops > Fine Tune / Chance */
-#define OLW_FINETUNE_CHANCE_D                        "Its chance per kill at Drop Rate x1. * = by hand."  /* Enemy Drops > Fine Tune / Chance */
-#define OLW_FINETUNE_FOLLOW_RARITY_L                 "Follow Rarity"  /* Enemy Drops > Fine Tune / Follow Rarity */
-#define OLW_FINETUNE_FOLLOW_RARITY_D                 "Clear the hand-set chance of this item."  /* Enemy Drops > Fine Tune / Follow Rarity */
+#define OLW_FINETUNE_CHANCE_D                        "Its chance per kill, over rarity. * = yours."  /* Enemy Drops > Fine Tune / Chance */
+#define OLW_FINETUNE_RESET_ITEM_L                    "Reset Item"  /* Enemy Drops > Fine Tune / Reset Item */
+#define OLW_FINETUNE_RESET_ITEM_D                    "Back to its rarity's chance for this enemy."  /* Enemy Drops > Fine Tune / Reset Item */
 #define OLW_FINETUNE_RESET_THIS_ENEMY_L              "Reset This Enemy"  /* Enemy Drops > Fine Tune / Reset This Enemy */
-#define OLW_FINETUNE_RESET_THIS_ENEMY_D              "Back to the default numbers and no cells."  /* Enemy Drops > Fine Tune / Reset This Enemy */
+#define OLW_FINETUNE_RESET_THIS_ENEMY_D              "All its numbers and chances to default. Asks twice."  /* Enemy Drops > Fine Tune / Reset This Enemy */
 #define OLW_RARITY_ITEM_L                            "Item"  /* Chances > Item Rarity / Item */
 #define OLW_RARITY_ITEM_D                            "The item you edit."  /* Chances > Item Rarity / Item */
 #define OLW_RARITY_RARITY_L                          "Rarity"  /* Chances > Item Rarity / Rarity */
-#define OLW_RARITY_RARITY_D                          "Which of an enemy's chances drops it."  /* Chances > Item Rarity / Rarity */
+#define OLW_RARITY_RARITY_D                          "Which enemy chance drops it."  /* Chances > Item Rarity / Rarity */
 #define OLW_RARITY_RARITY_V_COMMON                   "Common"  /* Chances > Item Rarity / Rarity */
-#define OLW_RARITY_RARITY_VD_COMMON                  "Common: it drops on an enemy's common chance."  /* Chances > Item Rarity / Rarity / Common */
+#define OLW_RARITY_RARITY_VD_COMMON                  "Common: its common chance."  /* Chances > Item Rarity / Rarity / Common */
 #define OLW_RARITY_RARITY_V_UNCOMMON                 "Uncommon"  /* Chances > Item Rarity / Rarity */
-#define OLW_RARITY_RARITY_VD_UNCOMMON                "Uncommon: on an enemy's uncommon chance."  /* Chances > Item Rarity / Rarity / Uncommon */
+#define OLW_RARITY_RARITY_VD_UNCOMMON                "Uncommon: its uncommon chance."  /* Chances > Item Rarity / Rarity / Uncommon */
 #define OLW_RARITY_RARITY_V_RARE                     "Rare"  /* Chances > Item Rarity / Rarity */
-#define OLW_RARITY_RARITY_VD_RARE                    "Rare: on an enemy's rare chance."  /* Chances > Item Rarity / Rarity / Rare */
+#define OLW_RARITY_RARITY_VD_RARE                    "Rare: its rare chance."  /* Chances > Item Rarity / Rarity / Rare */
 #define OLW_RARITY_RARITY_V_LEGENDARY                "Legendary"  /* Chances > Item Rarity / Rarity */
-#define OLW_RARITY_RARITY_VD_LEGENDARY               "Legendary: on an enemy's legendary chance."  /* Chances > Item Rarity / Rarity / Legendary */
+#define OLW_RARITY_RARITY_VD_LEGENDARY               "Legendary: its own chance."  /* Chances > Item Rarity / Rarity / Legendary */
 #define OLW_RARITY_RARITY_V_MYTHIC                   "Mythic"  /* Chances > Item Rarity / Rarity */
-#define OLW_RARITY_RARITY_VD_MYTHIC                  "Mythic: on an enemy's mythic chance."  /* Chances > Item Rarity / Rarity / Mythic */
-#define OLW_RARITY_RARITY_V_BY_SHARE                 "By Share"  /* Chances > Item Rarity / Rarity */
-#define OLW_RARITY_RARITY_VD_BY_SHARE                "By Share: from every enemy, by its share alone."  /* Chances > Item Rarity / Rarity / By Share */
+#define OLW_RARITY_RARITY_VD_MYTHIC                  "Mythic: its mythic chance."  /* Chances > Item Rarity / Rarity / Mythic */
+#define OLW_RARITY_RARITY_V_ANY_KILL                 "Any Kill"  /* Chances > Item Rarity / Rarity */
+#define OLW_RARITY_RARITY_VD_ANY_KILL                "Any Kill: from every kill."  /* Chances > Item Rarity / Rarity / Any Kill */
 #define OLW_RARITY_SHARE_L                           "Share"  /* Chances > Item Rarity / Share */
-#define OLW_RARITY_SHARE_D                           "Its share among the drops of its rarity."  /* Chances > Item Rarity / Share */
+#define OLW_RARITY_SHARE_D                           "Its share among its rarity."  /* Chances > Item Rarity / Share */
 #define OLW_RARITY_SHARE_V_0_0                       "0.0 %"  /* Chances > Item Rarity / Share */
 #define OLW_RARITY_SHARE_V_0_1                       "0.1 %"  /* Chances > Item Rarity / Share */
 #define OLW_RARITY_SHARE_V_100_0                     "100.0 %"  /* Chances > Item Rarity / Share */
 #define OLW_RARITY_ALL_WEAPONS_L                     "All Weapons"  /* Chances > Item Rarity / All Weapons */
-#define OLW_RARITY_ALL_WEAPONS_D                     "The 25 weapons' part of every drop, together."  /* Chances > Item Rarity / All Weapons */
+#define OLW_RARITY_ALL_WEAPONS_D                     "The 25 weapons' part, together."  /* Chances > Item Rarity / All Weapons */
 #define OLW_RARITY_ALL_WEAPONS_V_0_0                 "0.0 %"  /* Chances > Item Rarity / All Weapons */
 #define OLW_RARITY_ALL_WEAPONS_V_0_1                 "0.1 %"  /* Chances > Item Rarity / All Weapons */
 #define OLW_RARITY_ALL_WEAPONS_V_100_0               "100.0 %"  /* Chances > Item Rarity / All Weapons */
 #define OLW_RARITY_GRAPH_L                           "Graph"  /* Chances > Item Rarity / Graph */
 #define OLW_RARITY_GRAPH_D                           "How the items are drawn."  /* Chances > Item Rarity / Graph */
 #define OLW_RARITY_GRAPH_V_BARS                      "Bars"  /* Chances > Item Rarity / Graph */
-#define OLW_RARITY_GRAPH_VD_BARS                     "Bars: one bar for each item, by rarity."  /* Chances > Item Rarity / Graph / Bars */
+#define OLW_RARITY_GRAPH_VD_BARS                     "Bars: one bar for each item."  /* Chances > Item Rarity / Graph / Bars */
 #define OLW_RARITY_GRAPH_V_PIE                       "Pie"  /* Chances > Item Rarity / Graph */
-#define OLW_RARITY_GRAPH_VD_PIE                      "Pie: slices of all drops, by rarity."  /* Chances > Item Rarity / Graph / Pie */
+#define OLW_RARITY_GRAPH_VD_PIE                      "Pie: slices of all drops."  /* Chances > Item Rarity / Graph / Pie */
 #define OLW_RARITY_GRAPH_V_STRIP                     "Strip"  /* Chances > Item Rarity / Graph */
-#define OLW_RARITY_GRAPH_VD_STRIP                    "Strip: all drops in one long strip."  /* Chances > Item Rarity / Graph / Strip */
+#define OLW_RARITY_GRAPH_VD_STRIP                    "Strip: all drops in one strip."  /* Chances > Item Rarity / Graph / Strip */
 #define OLW_RARITY_GRAPH_V_TILES                     "Tiles"  /* Chances > Item Rarity / Graph */
 #define OLW_RARITY_GRAPH_VD_TILES                    "Tiles: one tile for each item."  /* Chances > Item Rarity / Graph / Tiles */
 #define OLW_RARITY_GRAPH_V_ODDS                      "Odds"  /* Chances > Item Rarity / Graph */
 #define OLW_RARITY_GRAPH_VD_ODDS                     "Odds: a list of one drop in N."  /* Chances > Item Rarity / Graph / Odds */
 #define OLW_RARITY_RESET_THIS_PAGE_L                 "Reset This Page"  /* Chances > Item Rarity / Reset This Page */
-#define OLW_RARITY_RESET_THIS_PAGE_D                 "Back to the default rarities and shares."  /* Chances > Item Rarity / Reset This Page */
+#define OLW_RARITY_RESET_THIS_PAGE_D                 "Back to the default rarities."  /* Chances > Item Rarity / Reset This Page */
 #define OLW_ITEMSPAWNS_ITEM_L                        "Item"  /* Chances > Item Spawns / Item */
 #define OLW_ITEMSPAWNS_ITEM_D                        "The item whose share you edit."  /* Chances > Item Spawns / Item */
 #define OLW_ITEMSPAWNS_SHARE_L                       "Share"  /* Chances > Item Spawns / Share */
-#define OLW_ITEMSPAWNS_SHARE_D                       "Its share of every item the game picks."  /* Chances > Item Spawns / Share */
+#define OLW_ITEMSPAWNS_SHARE_D                       "Its share of every item picked."  /* Chances > Item Spawns / Share */
 #define OLW_ITEMSPAWNS_SHARE_V_0_0                   "0.0 %"  /* Chances > Item Spawns / Share */
 #define OLW_ITEMSPAWNS_SHARE_V_0_1                   "0.1 %"  /* Chances > Item Spawns / Share */
 #define OLW_ITEMSPAWNS_SHARE_V_100_0                 "100.0 %"  /* Chances > Item Spawns / Share */
 #define OLW_ITEMSPAWNS_ALL_WEAPONS_L                 "All Weapons"  /* Chances > Item Spawns / All Weapons */
-#define OLW_ITEMSPAWNS_ALL_WEAPONS_D                 "The 25 weapons' part of all pickups, together."  /* Chances > Item Spawns / All Weapons */
+#define OLW_ITEMSPAWNS_ALL_WEAPONS_D                 "The 25 weapons' part, together."  /* Chances > Item Spawns / All Weapons */
 #define OLW_ITEMSPAWNS_ALL_WEAPONS_V_0_0             "0.0 %"  /* Chances > Item Spawns / All Weapons */
 #define OLW_ITEMSPAWNS_ALL_WEAPONS_V_0_1             "0.1 %"  /* Chances > Item Spawns / All Weapons */
 #define OLW_ITEMSPAWNS_ALL_WEAPONS_V_100_0           "100.0 %"  /* Chances > Item Spawns / All Weapons */
@@ -1241,7 +1273,7 @@
 #define OLW_ITEMSPAWNS_GRAPH_V_PIE                   "Pie"  /* Chances > Item Spawns / Graph */
 #define OLW_ITEMSPAWNS_GRAPH_VD_PIE                  "Pie: slices of the list."  /* Chances > Item Spawns / Graph / Pie */
 #define OLW_ITEMSPAWNS_GRAPH_V_STRIP                 "Strip"  /* Chances > Item Spawns / Graph */
-#define OLW_ITEMSPAWNS_GRAPH_VD_STRIP                "Strip: the shares in one long strip."  /* Chances > Item Spawns / Graph / Strip */
+#define OLW_ITEMSPAWNS_GRAPH_VD_STRIP                "Strip: shares in one strip."  /* Chances > Item Spawns / Graph / Strip */
 #define OLW_ITEMSPAWNS_GRAPH_V_TILES                 "Tiles"  /* Chances > Item Spawns / Graph */
 #define OLW_ITEMSPAWNS_GRAPH_VD_TILES                "Tiles: one tile for each item."  /* Chances > Item Spawns / Graph / Tiles */
 #define OLW_ITEMSPAWNS_GRAPH_V_ODDS                  "Odds"  /* Chances > Item Spawns / Graph */
@@ -1251,21 +1283,21 @@
 #define OLW_ENEMYSPAWNS_ENEMY_L                      "Enemy"  /* Chances > Enemy Spawns / Enemy */
 #define OLW_ENEMYSPAWNS_ENEMY_D                      "The enemy whose share you edit."  /* Chances > Enemy Spawns / Enemy */
 #define OLW_ENEMYSPAWNS_SHARE_L                      "Share"  /* Chances > Enemy Spawns / Share */
-#define OLW_ENEMYSPAWNS_SHARE_D                      "Its share of every enemy the game picks."  /* Chances > Enemy Spawns / Share */
+#define OLW_ENEMYSPAWNS_SHARE_D                      "Its share of every spawn."  /* Chances > Enemy Spawns / Share */
 #define OLW_ENEMYSPAWNS_SHARE_V_0_0                  "0.0 %"  /* Chances > Enemy Spawns / Share */
 #define OLW_ENEMYSPAWNS_SHARE_V_0_1                  "0.1 %"  /* Chances > Enemy Spawns / Share */
 #define OLW_ENEMYSPAWNS_SHARE_V_100_0                "100.0 %"  /* Chances > Enemy Spawns / Share */
-#define OLW_ENEMYSPAWNS_ALL_GHOSTS_L                 "All Ghosts"  /* Chances > Enemy Spawns / All Ghosts */
-#define OLW_ENEMYSPAWNS_ALL_GHOSTS_D                 "Victims and Story Ghosts' part of all spawns."  /* Chances > Enemy Spawns / All Ghosts */
-#define OLW_ENEMYSPAWNS_ALL_GHOSTS_V_0_0             "0.0 %"  /* Chances > Enemy Spawns / All Ghosts */
-#define OLW_ENEMYSPAWNS_ALL_GHOSTS_V_0_1             "0.1 %"  /* Chances > Enemy Spawns / All Ghosts */
-#define OLW_ENEMYSPAWNS_ALL_GHOSTS_V_100_0           "100.0 %"  /* Chances > Enemy Spawns / All Ghosts */
+#define OLW_ENEMYSPAWNS_ALL_VICTIMS_L                "All Victims"  /* Chances > Enemy Spawns / All Victims */
+#define OLW_ENEMYSPAWNS_ALL_VICTIMS_D                "Victims' part of all spawns, with Cynthia, Jasper, Andrew, Richard and Walter."  /* Chances > Enemy Spawns / All Victims */
+#define OLW_ENEMYSPAWNS_ALL_VICTIMS_V_0_0            "0.0 %"  /* Chances > Enemy Spawns / All Victims */
+#define OLW_ENEMYSPAWNS_ALL_VICTIMS_V_0_1            "0.1 %"  /* Chances > Enemy Spawns / All Victims */
+#define OLW_ENEMYSPAWNS_ALL_VICTIMS_V_100_0          "100.0 %"  /* Chances > Enemy Spawns / All Victims */
 #define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_L              "Ghosts Appear"  /* Chances > Enemy Spawns / Ghosts Appear */
-#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_D              "When Cynthia, Jasper and Richard can appear."  /* Chances > Enemy Spawns / Ghosts Appear */
+#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_D              "When these ghosts can appear."  /* Chances > Enemy Spawns / Ghosts Appear */
 #define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_STORY        "Story"  /* Chances > Enemy Spawns / Ghosts Appear */
-#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_STORY       "Story: each one only after their death in the story."  /* Chances > Enemy Spawns / Ghosts Appear / Story */
+#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_STORY       "Story: after their story death."  /* Chances > Enemy Spawns / Ghosts Appear / Story */
 #define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_ANY_TIME     "Any Time"  /* Chances > Enemy Spawns / Ghosts Appear */
-#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME    "Any Time: also before they die. Andrew still waits."  /* Chances > Enemy Spawns / Ghosts Appear / Any Time */
+#define OLW_ENEMYSPAWNS_GHOSTS_APPEAR_VD_ANY_TIME    "Any Time: also before they die, Andrew too."  /* Chances > Enemy Spawns / Ghosts Appear / Any Time */
 #define OLW_ENEMYSPAWNS_GRAPH_L                      "Graph"  /* Chances > Enemy Spawns / Graph */
 #define OLW_ENEMYSPAWNS_GRAPH_D                      "How the shares are drawn."  /* Chances > Enemy Spawns / Graph */
 #define OLW_ENEMYSPAWNS_GRAPH_V_BARS                 "Bars"  /* Chances > Enemy Spawns / Graph */
@@ -1273,7 +1305,7 @@
 #define OLW_ENEMYSPAWNS_GRAPH_V_PIE                  "Pie"  /* Chances > Enemy Spawns / Graph */
 #define OLW_ENEMYSPAWNS_GRAPH_VD_PIE                 "Pie: slices of the list."  /* Chances > Enemy Spawns / Graph / Pie */
 #define OLW_ENEMYSPAWNS_GRAPH_V_STRIP                "Strip"  /* Chances > Enemy Spawns / Graph */
-#define OLW_ENEMYSPAWNS_GRAPH_VD_STRIP               "Strip: the shares in one long strip."  /* Chances > Enemy Spawns / Graph / Strip */
+#define OLW_ENEMYSPAWNS_GRAPH_VD_STRIP               "Strip: shares in one strip."  /* Chances > Enemy Spawns / Graph / Strip */
 #define OLW_ENEMYSPAWNS_GRAPH_V_TILES                "Tiles"  /* Chances > Enemy Spawns / Graph */
 #define OLW_ENEMYSPAWNS_GRAPH_VD_TILES               "Tiles: one tile for each enemy."  /* Chances > Enemy Spawns / Graph / Tiles */
 #define OLW_ENEMYSPAWNS_GRAPH_V_ODDS                 "Odds"  /* Chances > Enemy Spawns / Graph */
@@ -1998,8 +2030,6 @@
     X('D', OLW_EFFECTS_FILTER_VD_SEPIA, "OLW_EFFECTS_FILTER_VD_SEPIA") \
     X('V', OLW_EFFECTS_FILTER_V_RED_REMAINS, "OLW_EFFECTS_FILTER_V_RED_REMAINS") \
     X('D', OLW_EFFECTS_FILTER_VD_RED_REMAINS, "OLW_EFFECTS_FILTER_VD_RED_REMAINS") \
-    X('V', OLW_EFFECTS_FILTER_V_INFRARED_FILM, "OLW_EFFECTS_FILTER_V_INFRARED_FILM") \
-    X('D', OLW_EFFECTS_FILTER_VD_INFRARED_FILM, "OLW_EFFECTS_FILTER_VD_INFRARED_FILM") \
     X('V', OLW_EFFECTS_FILTER_V_CRT, "OLW_EFFECTS_FILTER_V_CRT") \
     X('D', OLW_EFFECTS_FILTER_VD_CRT, "OLW_EFFECTS_FILTER_VD_CRT") \
     X('V', OLW_EFFECTS_FILTER_V_OLD_FILM, "OLW_EFFECTS_FILTER_V_OLD_FILM") \
@@ -2016,6 +2046,8 @@
     X('D', OLW_EFFECTS_FILTER_VD_THERMAL_VISION, "OLW_EFFECTS_FILTER_VD_THERMAL_VISION") \
     X('V', OLW_EFFECTS_FILTER_V_SPIRIT_VISION, "OLW_EFFECTS_FILTER_V_SPIRIT_VISION") \
     X('D', OLW_EFFECTS_FILTER_VD_SPIRIT_VISION, "OLW_EFFECTS_FILTER_VD_SPIRIT_VISION") \
+    X('V', OLW_EFFECTS_FILTER_V_INFRARED_VISION, "OLW_EFFECTS_FILTER_V_INFRARED_VISION") \
+    X('D', OLW_EFFECTS_FILTER_VD_INFRARED_VISION, "OLW_EFFECTS_FILTER_VD_INFRARED_VISION") \
     X('L', OLW_EFFECTS_FILTER_STRENGTH_L, "OLW_EFFECTS_FILTER_STRENGTH_L") \
     X('D', OLW_EFFECTS_FILTER_STRENGTH_D, "OLW_EFFECTS_FILTER_STRENGTH_D") \
     X('V', OLW_EFFECTS_FILTER_STRENGTH_V_LOW, "OLW_EFFECTS_FILTER_STRENGTH_V_LOW") \
@@ -2038,6 +2070,8 @@
     X('D', OLW_EFFECTS_TOGGLE_VISION_VD_THERMAL_VISION, "OLW_EFFECTS_TOGGLE_VISION_VD_THERMAL_VISION") \
     X('V', OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION, "OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION") \
     X('D', OLW_EFFECTS_TOGGLE_VISION_VD_SPIRIT_VISION, "OLW_EFFECTS_TOGGLE_VISION_VD_SPIRIT_VISION") \
+    X('V', OLW_EFFECTS_TOGGLE_VISION_V_INFRARED_VISION, "OLW_EFFECTS_TOGGLE_VISION_V_INFRARED_VISION") \
+    X('D', OLW_EFFECTS_TOGGLE_VISION_VD_INFRARED_VISION, "OLW_EFFECTS_TOGGLE_VISION_VD_INFRARED_VISION") \
     X('L', OLW_EFFECTS_BLOOM_L, "OLW_EFFECTS_BLOOM_L") \
     X('D', OLW_EFFECTS_BLOOM_D, "OLW_EFFECTS_BLOOM_D") \
     X('V', OLW_EFFECTS_BLOOM_V_OFF, "OLW_EFFECTS_BLOOM_V_OFF") \
@@ -2114,6 +2148,16 @@
     X('D', OLW_SETUP_PREVIEW_VD_ON, "OLW_SETUP_PREVIEW_VD_ON") \
     X('V', OLW_SETUP_PREVIEW_V_LIVE, "OLW_SETUP_PREVIEW_V_LIVE") \
     X('D', OLW_SETUP_PREVIEW_VD_LIVE, "OLW_SETUP_PREVIEW_VD_LIVE") \
+    X('L', OLW_SETUP_DARKNESS_L, "OLW_SETUP_DARKNESS_L") \
+    X('D', OLW_SETUP_DARKNESS_D, "OLW_SETUP_DARKNESS_D") \
+    X('V', OLW_SETUP_DARKNESS_V_OFF, "OLW_SETUP_DARKNESS_V_OFF") \
+    X('D', OLW_SETUP_DARKNESS_VD_OFF, "OLW_SETUP_DARKNESS_VD_OFF") \
+    X('V', OLW_SETUP_DARKNESS_V_LOW, "OLW_SETUP_DARKNESS_V_LOW") \
+    X('D', OLW_SETUP_DARKNESS_VD_LOW, "OLW_SETUP_DARKNESS_VD_LOW") \
+    X('V', OLW_SETUP_DARKNESS_V_HIGH, "OLW_SETUP_DARKNESS_V_HIGH") \
+    X('D', OLW_SETUP_DARKNESS_VD_HIGH, "OLW_SETUP_DARKNESS_VD_HIGH") \
+    X('V', OLW_SETUP_DARKNESS_V_PITCH_BLACK, "OLW_SETUP_DARKNESS_V_PITCH_BLACK") \
+    X('D', OLW_SETUP_DARKNESS_VD_PITCH_BLACK, "OLW_SETUP_DARKNESS_VD_PITCH_BLACK") \
     X('L', OLW_DOF_IN_PLAY_L, "OLW_DOF_IN_PLAY_L") \
     X('D', OLW_DOF_IN_PLAY_D, "OLW_DOF_IN_PLAY_D") \
     X('V', OLW_DOF_IN_PLAY_V_OFF, "OLW_DOF_IN_PLAY_V_OFF") \
@@ -2150,6 +2194,14 @@
     X('D', OLW_DOF_FOG_VD_HIGH, "OLW_DOF_FOG_VD_HIGH") \
     X('V', OLW_DOF_FOG_V_ULTRA, "OLW_DOF_FOG_V_ULTRA") \
     X('D', OLW_DOF_FOG_VD_ULTRA, "OLW_DOF_FOG_VD_ULTRA") \
+    X('V', OLW_DOF_FOG_V_THICK, "OLW_DOF_FOG_V_THICK") \
+    X('D', OLW_DOF_FOG_VD_THICK, "OLW_DOF_FOG_VD_THICK") \
+    X('L', OLW_DOF_FOG_STYLE_L, "OLW_DOF_FOG_STYLE_L") \
+    X('D', OLW_DOF_FOG_STYLE_D, "OLW_DOF_FOG_STYLE_D") \
+    X('V', OLW_DOF_FOG_STYLE_V_SIMPLE, "OLW_DOF_FOG_STYLE_V_SIMPLE") \
+    X('D', OLW_DOF_FOG_STYLE_VD_SIMPLE, "OLW_DOF_FOG_STYLE_VD_SIMPLE") \
+    X('V', OLW_DOF_FOG_STYLE_V_COMPLEX, "OLW_DOF_FOG_STYLE_V_COMPLEX") \
+    X('D', OLW_DOF_FOG_STYLE_VD_COMPLEX, "OLW_DOF_FOG_STYLE_VD_COMPLEX") \
     X('L', OLW_DOF_FOG_DENSITY_L, "OLW_DOF_FOG_DENSITY_L") \
     X('D', OLW_DOF_FOG_DENSITY_D, "OLW_DOF_FOG_DENSITY_D") \
     X('V', OLW_DOF_FOG_DENSITY_V_LOW, "OLW_DOF_FOG_DENSITY_V_LOW") \
@@ -2158,6 +2210,10 @@
     X('D', OLW_DOF_FOG_DENSITY_VD_MEDIUM, "OLW_DOF_FOG_DENSITY_VD_MEDIUM") \
     X('V', OLW_DOF_FOG_DENSITY_V_HIGH, "OLW_DOF_FOG_DENSITY_V_HIGH") \
     X('D', OLW_DOF_FOG_DENSITY_VD_HIGH, "OLW_DOF_FOG_DENSITY_VD_HIGH") \
+    X('V', OLW_DOF_FOG_DENSITY_V_VERY_HIGH, "OLW_DOF_FOG_DENSITY_V_VERY_HIGH") \
+    X('D', OLW_DOF_FOG_DENSITY_VD_VERY_HIGH, "OLW_DOF_FOG_DENSITY_VD_VERY_HIGH") \
+    X('V', OLW_DOF_FOG_DENSITY_V_CLOSEST, "OLW_DOF_FOG_DENSITY_V_CLOSEST") \
+    X('D', OLW_DOF_FOG_DENSITY_VD_CLOSEST, "OLW_DOF_FOG_DENSITY_VD_CLOSEST") \
     X('L', OLW_DOF_FOG_COLOUR_L, "OLW_DOF_FOG_COLOUR_L") \
     X('D', OLW_DOF_FOG_COLOUR_D, "OLW_DOF_FOG_COLOUR_D") \
     X('V', OLW_DOF_FOG_COLOUR_V_WORLD, "OLW_DOF_FOG_COLOUR_V_WORLD") \
@@ -2340,6 +2396,14 @@
     X('D', OLW_PLAYER_NO_CLIP_VD_ON, "OLW_PLAYER_NO_CLIP_VD_ON") \
     X('V', OLW_PLAYER_NO_CLIP_V_FLY, "OLW_PLAYER_NO_CLIP_V_FLY") \
     X('D', OLW_PLAYER_NO_CLIP_VD_FLY, "OLW_PLAYER_NO_CLIP_VD_FLY") \
+    X('L', OLW_COMBAT_DIFFICULTY_L, "OLW_COMBAT_DIFFICULTY_L") \
+    X('D', OLW_COMBAT_DIFFICULTY_D, "OLW_COMBAT_DIFFICULTY_D") \
+    X('V', OLW_COMBAT_DIFFICULTY_V_EASY, "OLW_COMBAT_DIFFICULTY_V_EASY") \
+    X('D', OLW_COMBAT_DIFFICULTY_VD_EASY, "OLW_COMBAT_DIFFICULTY_VD_EASY") \
+    X('V', OLW_COMBAT_DIFFICULTY_V_NORMAL, "OLW_COMBAT_DIFFICULTY_V_NORMAL") \
+    X('D', OLW_COMBAT_DIFFICULTY_VD_NORMAL, "OLW_COMBAT_DIFFICULTY_VD_NORMAL") \
+    X('V', OLW_COMBAT_DIFFICULTY_V_HARD, "OLW_COMBAT_DIFFICULTY_V_HARD") \
+    X('D', OLW_COMBAT_DIFFICULTY_VD_HARD, "OLW_COMBAT_DIFFICULTY_VD_HARD") \
     X('L', OLW_COMBAT_ONE_HIT_KILL_L, "OLW_COMBAT_ONE_HIT_KILL_L") \
     X('D', OLW_COMBAT_ONE_HIT_KILL_D, "OLW_COMBAT_ONE_HIT_KILL_D") \
     X('V', OLW_COMBAT_ONE_HIT_KILL_V_OFF, "OLW_COMBAT_ONE_HIT_KILL_V_OFF") \
@@ -2625,8 +2689,8 @@
     X('D', OLW_FINETUNE_ITEM_D, "OLW_FINETUNE_ITEM_D") \
     X('L', OLW_FINETUNE_CHANCE_L, "OLW_FINETUNE_CHANCE_L") \
     X('D', OLW_FINETUNE_CHANCE_D, "OLW_FINETUNE_CHANCE_D") \
-    X('L', OLW_FINETUNE_FOLLOW_RARITY_L, "OLW_FINETUNE_FOLLOW_RARITY_L") \
-    X('D', OLW_FINETUNE_FOLLOW_RARITY_D, "OLW_FINETUNE_FOLLOW_RARITY_D") \
+    X('L', OLW_FINETUNE_RESET_ITEM_L, "OLW_FINETUNE_RESET_ITEM_L") \
+    X('D', OLW_FINETUNE_RESET_ITEM_D, "OLW_FINETUNE_RESET_ITEM_D") \
     X('L', OLW_FINETUNE_RESET_THIS_ENEMY_L, "OLW_FINETUNE_RESET_THIS_ENEMY_L") \
     X('D', OLW_FINETUNE_RESET_THIS_ENEMY_D, "OLW_FINETUNE_RESET_THIS_ENEMY_D") \
     X('L', OLW_RARITY_ITEM_L, "OLW_RARITY_ITEM_L") \
@@ -2643,8 +2707,8 @@
     X('D', OLW_RARITY_RARITY_VD_LEGENDARY, "OLW_RARITY_RARITY_VD_LEGENDARY") \
     X('V', OLW_RARITY_RARITY_V_MYTHIC, "OLW_RARITY_RARITY_V_MYTHIC") \
     X('D', OLW_RARITY_RARITY_VD_MYTHIC, "OLW_RARITY_RARITY_VD_MYTHIC") \
-    X('V', OLW_RARITY_RARITY_V_BY_SHARE, "OLW_RARITY_RARITY_V_BY_SHARE") \
-    X('D', OLW_RARITY_RARITY_VD_BY_SHARE, "OLW_RARITY_RARITY_VD_BY_SHARE") \
+    X('V', OLW_RARITY_RARITY_V_ANY_KILL, "OLW_RARITY_RARITY_V_ANY_KILL") \
+    X('D', OLW_RARITY_RARITY_VD_ANY_KILL, "OLW_RARITY_RARITY_VD_ANY_KILL") \
     X('L', OLW_RARITY_SHARE_L, "OLW_RARITY_SHARE_L") \
     X('D', OLW_RARITY_SHARE_D, "OLW_RARITY_SHARE_D") \
     X('V', OLW_RARITY_SHARE_V_0_0, "OLW_RARITY_SHARE_V_0_0") \
@@ -2702,11 +2766,11 @@
     X('V', OLW_ENEMYSPAWNS_SHARE_V_0_0, "OLW_ENEMYSPAWNS_SHARE_V_0_0") \
     X('V', OLW_ENEMYSPAWNS_SHARE_V_0_1, "OLW_ENEMYSPAWNS_SHARE_V_0_1") \
     X('V', OLW_ENEMYSPAWNS_SHARE_V_100_0, "OLW_ENEMYSPAWNS_SHARE_V_100_0") \
-    X('L', OLW_ENEMYSPAWNS_ALL_GHOSTS_L, "OLW_ENEMYSPAWNS_ALL_GHOSTS_L") \
-    X('D', OLW_ENEMYSPAWNS_ALL_GHOSTS_D, "OLW_ENEMYSPAWNS_ALL_GHOSTS_D") \
-    X('V', OLW_ENEMYSPAWNS_ALL_GHOSTS_V_0_0, "OLW_ENEMYSPAWNS_ALL_GHOSTS_V_0_0") \
-    X('V', OLW_ENEMYSPAWNS_ALL_GHOSTS_V_0_1, "OLW_ENEMYSPAWNS_ALL_GHOSTS_V_0_1") \
-    X('V', OLW_ENEMYSPAWNS_ALL_GHOSTS_V_100_0, "OLW_ENEMYSPAWNS_ALL_GHOSTS_V_100_0") \
+    X('L', OLW_ENEMYSPAWNS_ALL_VICTIMS_L, "OLW_ENEMYSPAWNS_ALL_VICTIMS_L") \
+    X('D', OLW_ENEMYSPAWNS_ALL_VICTIMS_D, "OLW_ENEMYSPAWNS_ALL_VICTIMS_D") \
+    X('V', OLW_ENEMYSPAWNS_ALL_VICTIMS_V_0_0, "OLW_ENEMYSPAWNS_ALL_VICTIMS_V_0_0") \
+    X('V', OLW_ENEMYSPAWNS_ALL_VICTIMS_V_0_1, "OLW_ENEMYSPAWNS_ALL_VICTIMS_V_0_1") \
+    X('V', OLW_ENEMYSPAWNS_ALL_VICTIMS_V_100_0, "OLW_ENEMYSPAWNS_ALL_VICTIMS_V_100_0") \
     X('L', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_L, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_L") \
     X('D', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_D, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_D") \
     X('V', OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_STORY, "OLW_ENEMYSPAWNS_GHOSTS_APPEAR_V_STORY") \
@@ -3100,9 +3164,11 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("setup", "Vision Cooldown", 'v', "") \
     X("setup", "Cutscene Filter", 'v', "") \
     X("setup", "Preview", 'v', "") \
+    X("setup", "Darkness", 'v', "") \
     X("dof", "In Play", 'v', "") \
     X("dof", "In Cutscenes", 'v', "") \
     X("dof", "Fog", 'v', "") \
+    X("dof", "Fog Style", 'v', "") \
     X("dof", "Fog Density", 'v', "") \
     X("dof", "Fog Colour", 'v', "") \
     X("dof", "Fog Scatter", 'v', "") \
@@ -3138,6 +3204,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("player", "Regeneration", 'v', "") \
     X("player", "Grab Escape", 'v', "") \
     X("player", "No Clip", 'v', "") \
+    X("combat", "Difficulty", 'v', "") \
     X("combat", "One-Hit Kill", 'v', "") \
     X("combat", "Dark Pact", 'v', "") \
     X("combat", "Quick Charge", 'v', "") \
@@ -3183,7 +3250,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("drops", "Fine Tune", 'f', "finetune") \
     X("finetune", "Item", 'v', "") \
     X("finetune", "Chance", 'v', "") \
-    X("finetune", "Follow Rarity", 'a', "") \
+    X("finetune", "Reset Item", 'a', "") \
     X("finetune", "Reset This Enemy", 'a', "") \
     X("rarity", "Item", 'v', "") \
     X("rarity", "Rarity", 'v', "") \
@@ -3198,7 +3265,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("itemspawns", "Reset This Page", 'a', "") \
     X("enemyspawns", "Enemy", 'v', "") \
     X("enemyspawns", "Share", 'v', "") \
-    X("enemyspawns", "All Ghosts", 'v', "") \
+    X("enemyspawns", "All Victims", 'v', "") \
     X("enemyspawns", "Ghosts Appear", 'v', "") \
     X("enemyspawns", "Graph", 'v', "") \
     X("enemyspawns", "Reset This Page", 'a', "") \
@@ -3353,7 +3420,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_VIGNETTE, OLW_EFFECTS_FILTER_VD_VIGNETTE) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_SEPIA, OLW_EFFECTS_FILTER_VD_SEPIA) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_RED_REMAINS, OLW_EFFECTS_FILTER_VD_RED_REMAINS) \
-    X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_INFRARED_FILM, OLW_EFFECTS_FILTER_VD_INFRARED_FILM) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_CRT, OLW_EFFECTS_FILTER_VD_CRT) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_OLD_FILM, OLW_EFFECTS_FILTER_VD_OLD_FILM) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_RUST, OLW_EFFECTS_FILTER_VD_RUST) \
@@ -3362,6 +3428,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_NIGHT_MONO, OLW_EFFECTS_FILTER_VD_NIGHT_MONO) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_THERMAL_VISION, OLW_EFFECTS_FILTER_VD_THERMAL_VISION) \
     X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_SPIRIT_VISION, OLW_EFFECTS_FILTER_VD_SPIRIT_VISION) \
+    X("effects", "Filter", OLW_EFFECTS_FILTER_D, OLW_EFFECTS_FILTER_V_INFRARED_VISION, OLW_EFFECTS_FILTER_VD_INFRARED_VISION) \
     X("effects", "Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, OLW_EFFECTS_FILTER_STRENGTH_V_LOW, OLW_EFFECTS_FILTER_STRENGTH_VD_LOW) \
     X("effects", "Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, OLW_EFFECTS_FILTER_STRENGTH_V_MEDIUM, OLW_EFFECTS_FILTER_STRENGTH_VD_MEDIUM) \
     X("effects", "Filter Strength", OLW_EFFECTS_FILTER_STRENGTH_D, OLW_EFFECTS_FILTER_STRENGTH_V_HIGH, OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH) \
@@ -3371,6 +3438,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Toggle Vision", OLW_EFFECTS_TOGGLE_VISION_D, OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_MONO, OLW_EFFECTS_TOGGLE_VISION_VD_NIGHT_MONO) \
     X("effects", "Toggle Vision", OLW_EFFECTS_TOGGLE_VISION_D, OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION, OLW_EFFECTS_TOGGLE_VISION_VD_THERMAL_VISION) \
     X("effects", "Toggle Vision", OLW_EFFECTS_TOGGLE_VISION_D, OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION, OLW_EFFECTS_TOGGLE_VISION_VD_SPIRIT_VISION) \
+    X("effects", "Toggle Vision", OLW_EFFECTS_TOGGLE_VISION_D, OLW_EFFECTS_TOGGLE_VISION_V_INFRARED_VISION, OLW_EFFECTS_TOGGLE_VISION_VD_INFRARED_VISION) \
     X("effects", "Bloom", OLW_EFFECTS_BLOOM_D, OLW_EFFECTS_BLOOM_V_OFF, OLW_EFFECTS_BLOOM_VD_OFF) \
     X("effects", "Bloom", OLW_EFFECTS_BLOOM_D, OLW_EFFECTS_BLOOM_V_LOW, OLW_EFFECTS_BLOOM_VD_LOW) \
     X("effects", "Bloom", OLW_EFFECTS_BLOOM_D, OLW_EFFECTS_BLOOM_V_MEDIUM, OLW_EFFECTS_BLOOM_VD_MEDIUM) \
@@ -3398,6 +3466,10 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("setup", "Preview", OLW_SETUP_PREVIEW_D, OLW_SETUP_PREVIEW_V_OFF, OLW_SETUP_PREVIEW_VD_OFF) \
     X("setup", "Preview", OLW_SETUP_PREVIEW_D, OLW_SETUP_PREVIEW_V_ON, OLW_SETUP_PREVIEW_VD_ON) \
     X("setup", "Preview", OLW_SETUP_PREVIEW_D, OLW_SETUP_PREVIEW_V_LIVE, OLW_SETUP_PREVIEW_VD_LIVE) \
+    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_OFF, OLW_SETUP_DARKNESS_VD_OFF) \
+    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_LOW, OLW_SETUP_DARKNESS_VD_LOW) \
+    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_HIGH, OLW_SETUP_DARKNESS_VD_HIGH) \
+    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_PITCH_BLACK, OLW_SETUP_DARKNESS_VD_PITCH_BLACK) \
     X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_OFF, OLW_DOF_IN_PLAY_VD_OFF) \
     X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_LOW, OLW_DOF_IN_PLAY_VD_LOW) \
     X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_MEDIUM, OLW_DOF_IN_PLAY_VD_MEDIUM) \
@@ -3413,9 +3485,14 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_MEDIUM, OLW_DOF_FOG_VD_MEDIUM) \
     X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_HIGH, OLW_DOF_FOG_VD_HIGH) \
     X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_ULTRA, OLW_DOF_FOG_VD_ULTRA) \
+    X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_THICK, OLW_DOF_FOG_VD_THICK) \
+    X("dof", "Fog Style", OLW_DOF_FOG_STYLE_D, OLW_DOF_FOG_STYLE_V_SIMPLE, OLW_DOF_FOG_STYLE_VD_SIMPLE) \
+    X("dof", "Fog Style", OLW_DOF_FOG_STYLE_D, OLW_DOF_FOG_STYLE_V_COMPLEX, OLW_DOF_FOG_STYLE_VD_COMPLEX) \
     X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_LOW, OLW_DOF_FOG_DENSITY_VD_LOW) \
     X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_MEDIUM, OLW_DOF_FOG_DENSITY_VD_MEDIUM) \
     X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_HIGH, OLW_DOF_FOG_DENSITY_VD_HIGH) \
+    X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_VERY_HIGH, OLW_DOF_FOG_DENSITY_VD_VERY_HIGH) \
+    X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_CLOSEST, OLW_DOF_FOG_DENSITY_VD_CLOSEST) \
     X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_D, OLW_DOF_FOG_COLOUR_V_WORLD, OLW_DOF_FOG_COLOUR_VD_WORLD) \
     X("dof", "Fog Scatter", OLW_DOF_FOG_SCATTER_D, OLW_DOF_FOG_SCATTER_V_OFF, OLW_DOF_FOG_SCATTER_VD_OFF) \
     X("dof", "Fog Scatter", OLW_DOF_FOG_SCATTER_D, OLW_DOF_FOG_SCATTER_V_LOW, OLW_DOF_FOG_SCATTER_VD_LOW) \
@@ -3460,6 +3537,9 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("player", "No Clip", OLW_PLAYER_NO_CLIP_D, OLW_PLAYER_NO_CLIP_V_OFF, OLW_PLAYER_NO_CLIP_VD_OFF) \
     X("player", "No Clip", OLW_PLAYER_NO_CLIP_D, OLW_PLAYER_NO_CLIP_V_ON, OLW_PLAYER_NO_CLIP_VD_ON) \
     X("player", "No Clip", OLW_PLAYER_NO_CLIP_D, OLW_PLAYER_NO_CLIP_V_FLY, OLW_PLAYER_NO_CLIP_VD_FLY) \
+    X("combat", "Difficulty", OLW_COMBAT_DIFFICULTY_D, OLW_COMBAT_DIFFICULTY_V_EASY, OLW_COMBAT_DIFFICULTY_VD_EASY) \
+    X("combat", "Difficulty", OLW_COMBAT_DIFFICULTY_D, OLW_COMBAT_DIFFICULTY_V_NORMAL, OLW_COMBAT_DIFFICULTY_VD_NORMAL) \
+    X("combat", "Difficulty", OLW_COMBAT_DIFFICULTY_D, OLW_COMBAT_DIFFICULTY_V_HARD, OLW_COMBAT_DIFFICULTY_VD_HARD) \
     X("combat", "One-Hit Kill", OLW_COMBAT_ONE_HIT_KILL_D, OLW_COMBAT_ONE_HIT_KILL_V_OFF, OLW_COMBAT_ONE_HIT_KILL_VD_OFF) \
     X("combat", "One-Hit Kill", OLW_COMBAT_ONE_HIT_KILL_D, OLW_COMBAT_ONE_HIT_KILL_V_ON, OLW_COMBAT_ONE_HIT_KILL_VD_ON) \
     X("combat", "Dark Pact", OLW_COMBAT_DARK_PACT_D, OLW_COMBAT_DARK_PACT_V_OFF, OLW_COMBAT_DARK_PACT_VD_OFF) \
@@ -3560,7 +3640,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_RARE, OLW_RARITY_RARITY_VD_RARE) \
     X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_LEGENDARY, OLW_RARITY_RARITY_VD_LEGENDARY) \
     X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_MYTHIC, OLW_RARITY_RARITY_VD_MYTHIC) \
-    X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_BY_SHARE, OLW_RARITY_RARITY_VD_BY_SHARE) \
+    X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_ANY_KILL, OLW_RARITY_RARITY_VD_ANY_KILL) \
     X("rarity", "Graph", OLW_RARITY_GRAPH_D, OLW_RARITY_GRAPH_V_BARS, OLW_RARITY_GRAPH_VD_BARS) \
     X("rarity", "Graph", OLW_RARITY_GRAPH_D, OLW_RARITY_GRAPH_V_PIE, OLW_RARITY_GRAPH_VD_PIE) \
     X("rarity", "Graph", OLW_RARITY_GRAPH_D, OLW_RARITY_GRAPH_V_STRIP, OLW_RARITY_GRAPH_VD_STRIP) \
@@ -3716,6 +3796,7 @@ static const OlMapEntry kOlMap[] = {
     { OLM_EFFECTS_FILTER, "Otherworld Rust", "Rust" },
     { OLM_EFFECTS_FILTER, "Night Vision Mono", "Night Mono" },
     { OLM_EFFECTS_FILTER, "Thermal", "Thermal Vision" },
+    { OLM_EFFECTS_FILTER, "Infrared Film", "Infrared Vision" },
     { OLM_EFFECTS_TOGGLE_VISION, "Night Vision Mono", "Night Mono" },
     { OLM_EFFECTS_TOGGLE_VISION, "Thermal", "Thermal Vision" },
     { OLM_SETUP_VISION_DURATION, "10", "10 s" },
@@ -3751,7 +3832,7 @@ static const OlMapEntry kOlMap[] = {
     { OLM_DROPS_DROP_RATE, "Rare", "x0.5" },
     { OLM_DROPS_DROP_RATE, "Normal", "x1" },
     { OLM_DROPS_DROP_RATE, "Abundant", "x2" },
-    { OLM_RARITY_RARITY, "Weapon", "By Share" },
+    { OLM_RARITY_RARITY, "Weapon", "Any Kill" },
     { OLM_ENEMYSPAWNS_GHOSTS_APPEAR, "0", "Story" },
     { OLM_ENEMYSPAWNS_GHOSTS_APPEAR, "1", "Any Time" },
 };

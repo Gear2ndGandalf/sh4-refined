@@ -98,6 +98,9 @@ static LONG g_snapDofPlay, g_snapDofCut;    // as Options opened
 static int g_dofFeather = DOF_FEATHER_DEF;  // v3.71 DF371: hidden [ScreenEffects] DofFeather (1 = v3.70.1's hard steps, 2 .. 8)
 static void *g_dofDither;                   // v3.71 DF371: the 4 x 4 dither (MANAGED A8R8G8B8; made once, freed with our targets)
 static int g_dofDitherBad;                  // v3.71 DF371: it could not be made on this device (the feather off: hard steps)
+static void *g_fogNoise;                    // v3.81 F2: Complex Fog's 256 x 256 noise (MANAGED A8R8G8B8; made once a device, freed with our targets)
+static int g_fogNoiseBad;                   // v3.81 F2: it could not be made on this device (Complex draws as Simple, logged once)
+static DWORD g_fogScatPs;                   // v3.81 F2: Fog Scatter's bright-pass shader (0 = not made)
 static int g_dofPrevOn = 1;                 // hidden [ScreenEffects] DofPreview (0: the page has no preview)
 static int g_dofSpiritKeep;                 // v3.59 DF359: hidden [ScreenEffects] DofSpirit=1: blur before Spirit Vision (v3.58)
 static int g_dofCutDemo;                    // v3.64 DP364: hidden [ScreenEffects] DofCutDemo=1: Cut-scenes blurs the DoF page's preview (v3.62)
@@ -151,6 +154,8 @@ static float g_dofViewHoleW;                // DofView's log line: this frame's 
 static int g_dofViewHoleCode = -1;
 static volatile LONG g_dofHfSeq = 1;        // stepped after every frame hook and at a device reset: a capture is this frame's when equal
 static volatile LONG g_dofHfWant;           // the frame hook asks the next room draw for a capture (DoF on, the fill not off)
+static int g_fogWantsFill;                  // v3.81 F1: the fog's gate drew (or eased) last frame: the capture is wanted for it too
+static LONG g_dofHfDoneFrame = -1;          // v3.81 F1: the frame (g_fxFrame) whose fill already ran before the fog (DofFrame skips its own)
 static int g_dofHfSite, g_dofHfFault;       // 00422CF0 is ours; the fill faulted (off for the session)
 static int g_dofHfReprobe;                  // per room: the first filled frame's re-probe (0 pending, 1 done)
 static unsigned g_dofHfFilled;              // per room: frames filled
@@ -414,7 +419,8 @@ static int FogRowDesc(int r)
     const int v = FogRowGet(r);
     FogIdsMake();
     if (r > 0 && FogRowGet(0) == FOG_OFF) return (int)g_fogGreyId;
-    if (r == 0 && v != FOG_OFF && FogSpecNow() == FOGX_SPIRIT) return (int)g_fogSpiritId;  // v3.80 E4b: no fog under Spirit Vision
+    if (r == 0 && v != FOG_OFF && FogSpecNow() == FOGX_SPIRIT && FxrFogStyle() != FXR_STYLE_COMPLEX)  // v3.81 F2: Complex draws there
+        return (int)g_fogSpiritId;  // v3.80 E4b: no (Simple) fog under Spirit Vision
     if (r == 0 && v != FOG_OFF && g_fogRoomOff) return (int)g_fogNaId;  // the depth probe turned it off in this room (logged)
     return (int)g_fogLineIds[r][v];
 }
@@ -502,6 +508,7 @@ static void DofFreeAll(const char *why)
     for (k = 1; k <= DOF_LEVELS; ++k) n += g_dofLv[k].tex != NULL, DofRtFree(&g_dofLv[k]);
     DofRtFree(&g_dofFull), DofRtFree(&g_dofUp), DofRtFree(&g_dofBand);
     if (g_dofDither) ((Release_t)VT(g_dofDither, VT_RELEASE))(g_dofDither), g_dofDither = NULL;  // v3.71 DF371: made again when needed
+    if (g_fogNoise) ((Release_t)VT(g_fogNoise, VT_RELEASE))(g_fogNoise), g_fogNoise = NULL;  // v3.81 F2: made again when needed
     g_dofCapOk = g_dofBandOk = g_dofBandCard = 0;
     g_dofCapFrame = -2;
     if (n) LogV("depth of field: %s: %d render target(s) released (%.1f MB)", why, n, DofMb(had));
@@ -511,6 +518,7 @@ static void DofForget(void)
     memset(&g_dofFull, 0, sizeof g_dofFull), memset(g_dofLv, 0, sizeof g_dofLv), memset(&g_dofUp, 0, sizeof g_dofUp);
     memset(&g_dofBand, 0, sizeof g_dofBand);
     g_dofDither = NULL, g_dofDitherBad = 0;  // v3.71 DF371 (a new device: tried again)
+    g_fogNoise = NULL, g_fogNoiseBad = 0;    // v3.81 F2 (the same)
     g_dofVram = 0, g_dofCapOk = g_dofBandOk = g_dofBandCard = 0, g_dofCapFrame = -2;
 }
 static void DofFreeOld(const char *why)  // our targets of an older device: released (guarded: forgotten if already gone)
@@ -558,6 +566,7 @@ static void DofDevCheck(void *dev)
     g_dofDev = dev;
     DofForget();
     g_dofPs = 0;
+    g_fogScatPs = 0;  // v3.81 F2
     g_dofDsMode = 0;
 }
 static int DofVaMarginMb(void)
@@ -573,6 +582,7 @@ static const DWORD kPsDofTap4[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2), PS_
     I_LRP, D_R(1), S_C(0), S_T(2), S_T(3),
     I_LRP, D_R(0), S_C(0), S_R(0), S_R(1),
     PS_END };
+// v3.81 F2: kPsFogScat (Fog Scatter's bright pass) is in fog_sim.h (its native test lints it)
 // v3.44 CS344-LINT-1: the start-up lint (post.inc PpInstall calls it) checks every Refined pixel shader stream against
 // the forms proven through GOG's translator (post_sim.h PsLint): the screen filters and post effects (screenfx.inc
 // kFxPsCode; Noir is never made), the shadow coverage / down / composite (shadows.inc, shadows_sim.h kShCompPs) and this
@@ -581,7 +591,7 @@ static void RfShaderLint(void)
 {
     static const struct { const DWORD *code; const char *name; } kMore[] = {
         { kPsShNorm, "shadow coverage" }, { kPsShDown, "shadow down" }, { kShCompPs, "shadow composite" },
-        { kPsDofTap4, "depth of field 4-tap" } };
+        { kPsDofTap4, "depth of field 4-tap" }, { kPsFogScat, "fog scatter bright pass" } };
     const int nScreen = FXT_N - 2, nAll = nScreen + (int)(sizeof kMore / sizeof kMore[0]);  // (FXT_NONE, FXT_NOIR not made)
     char bad[400];
     int t, n = 0, nBad = 0, at, r;
@@ -602,7 +612,7 @@ static void RfShaderLint(void)
         LogAnomaly("post", "%d of %d Refined pixel shaders use forms not proven through GOG's translator (they may draw nothing): %s",
                    nBad, nAll, bad);
     else
-        LogV("shaders: all %d Refined pixel shaders (%d screen filters / post effects, 3 shadow, 1 depth of field) use proven ps.1.1 "
+        LogV("shaders: all %d Refined pixel shaders (%d screen filters / post effects, 3 shadow, 1 depth of field, 1 fog scatter) use proven ps.1.1 "
              "forms only (PsLint; Noir is never made)", nAll, nScreen);
 }
 static int DofShader(void *dev)
@@ -616,6 +626,20 @@ static int DofShader(void *dev)
         return 0;
     }
     Log("depth of field: 4-tap shader made (ps.1.1, handle %lu, device %p)", g_dofPs, dev);
+    return 1;
+}
+// v3.81 F2: Fog Scatter's bright-pass shader (made once a device, as the 4-tap one)
+static int FogScatShader(void *dev)
+{
+    HRESULT hr;
+    if (g_fogScatPs) return 1;
+    hr = ((FxCreatePs_t)VT(dev, FXV_CREATEPS))(dev, kPsFogScat, &g_fogScatPs);
+    if (FAILED(hr) || !g_fogScatPs) {
+        g_fogScatPs = 0;
+        Log("fog: CreatePixelShader (Fog Scatter's bright pass) failed (hr %08lX)", (unsigned long)hr);
+        return 0;
+    }
+    LogV("fog: Fog Scatter's bright-pass shader made (ps.1.1, handle %lu)", g_fogScatPs);
     return 1;
 }
 // v3.47 DF347: the blend draws' shader: screenfx.inc's kPsPpUp (bloom's up-step: the 4-tap mean, alpha = c2.a; proven
@@ -836,6 +860,114 @@ static int DofDitherTex(void *dev)
     g_dofDither = t;
     LogV("depth of field: the depth feather's dither made (4 x 4, managed; %d sub-steps a slice)", g_dofFeather);
     return 1;
+}
+// v3.81 F2: Complex Fog's noise (fog_sim.h FogNoiseFill, seeded: the same texture every run), 256 x 256 A8R8G8B8 in the MANAGED
+// pool (made once a device, freed with our targets, so made again after a reset): alpha = the noise, colour white. 0 = not there
+static int FogNoiseTex(void *dev)
+{
+    void *t = NULL;
+    struct { int pitch; BYTE *bits; } lr;
+    HRESULT hr;
+    BYTE *buf;
+    int x, y;
+    if (g_fogNoise) return 1;
+    if (g_fogNoiseBad) return 0;
+    buf = (BYTE *)HeapAlloc(GetProcessHeap(), 0, FOG_NOISE_N * FOG_NOISE_N * (1 + sizeof(float)));
+    if (!buf) {
+        g_fogNoiseBad = 1;
+        Log("fog: Complex Fog's noise could not be made (no memory for its 320 KB work area): Complex draws as Simple on this device");
+        return 0;
+    }
+    FogNoiseFill(FOG_NOISE_SEED, buf, (float *)(void *)(buf + FOG_NOISE_N * FOG_NOISE_N));
+    hr = ((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, FOG_NOISE_N, FOG_NOISE_N, 1, 0, 21 /*A8R8G8B8*/, 1 /*MANAGED*/, &t);
+    if (SUCCEEDED(hr) && t && FAILED(hr = ((SpLock_t)VT(t, 16))(t, 0, &lr, NULL, 0))) ((Release_t)VT(t, VT_RELEASE))(t), t = NULL;
+    if (FAILED(hr) || !t) {
+        HeapFree(GetProcessHeap(), 0, buf);
+        g_fogNoiseBad = 1;
+        Log("fog: Complex Fog's 256 x 256 noise texture could not be made (hr %08lX): Complex draws as Simple on this device",
+            (unsigned long)hr);
+        return 0;
+    }
+    for (y = 0; y < FOG_NOISE_N; ++y) {
+        DWORD *row = (DWORD *)(lr.bits + (size_t)y * (size_t)lr.pitch);
+        for (x = 0; x < FOG_NOISE_N; ++x) row[x] = (DWORD)buf[x + y * FOG_NOISE_N] << 24 | 0xFFFFFFu;
+    }
+    ((SpUnlock_t)VT(t, 17))(t, 0);
+    HeapFree(GetProcessHeap(), 0, buf);
+    g_fogNoise = t;
+    LogV("fog: Complex Fog's noise made (256 x 256, managed, 256 KB)");
+    return 1;
+}
+// v3.81 F2: a screen quad (FVF 0x444) at depth z, u v 0..1 over the whole screen, its four taps at (-+du, -+dv): Fog Scatter
+static HRESULT FogQuad4Z(void *dev, float w, float h, float z, float du, float dv)
+{
+    static const float kS[4][2] = { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } };
+    FxVtx4 q[4];
+    int m, k;
+    for (m = 0; m < 4; ++m) {
+        const float x = (m & 1) ? w : 0.0f, y = (m & 2) ? h : 0.0f;
+        q[m].x = x - 0.5f, q[m].y = y - 0.5f, q[m].z = z, q[m].rhw = 1.0f, q[m].c = 0xFFFFFFFFu;
+        for (k = 0; k < 4; ++k) q[m].t[k][0] = x / w + kS[k][0] * du, q[m].t[k][1] = y / h + kS[k][1] * dv;
+    }
+    return ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 5 /*TRIANGLESTRIP*/, 2, q, sizeof(FxVtx4));
+}
+// v3.81 F2: Complex Fog's per-frame inputs (FogFrame): the horizon and each slice's two noise offsets
+typedef struct {
+    float yh;                            // the horizon's screen height (0 top .. 1 bottom)
+    int gs;                              // the ground's side (+1 below, -1 above, 0 none: a flat band)
+    float off[FOG_SLICES_MAX][2][2];     // slice i, stage 0 / 1: u, v
+} FogCplxFrameT;
+// v3.81 F2: slice i of n as one strip of FOG_CPLX_ROWS rows at depth z (ONE draw call, as Simple's quad): vertex alpha = b8 x
+// the band (fog_sim.h FogCplxVtxA: never above b8), two texture coordinate sets for the noise stages
+static HRESULT FogCplxStrip(void *dev, float w, float h, float z, unsigned char b8, DWORD rgb, const FogCplxFrameT *cf, int i, int n)
+{
+    FxVtx4 q[2 * (FOG_CPLX_ROWS + 1)];
+    const float rep0 = FogCplxRep(i, n, 0), rep1 = FogCplxRep(i, n, 1);
+    int r, e;
+    for (r = 0; r <= FOG_CPLX_ROWS; ++r) {
+        const float yf = (float)r / (float)FOG_CPLX_ROWS;
+        const DWORD c = (DWORD)FogCplxVtxA(b8, FogCplxBand(yf, cf->yh, cf->gs)) << 24 | (rgb & 0xFFFFFFu);
+        for (e = 0; e < 2; ++e) {
+            FxVtx4 *v = &q[2 * r + e];
+            const float x = e ? w : 0.0f;
+            v->x = x - 0.5f, v->y = yf * h - 0.5f, v->z = z, v->rhw = 1.0f, v->c = c;
+            v->t[0][0] = x / h * rep0 + cf->off[i][0][0], v->t[0][1] = yf * rep0 + cf->off[i][0][1];
+            v->t[1][0] = x / h * rep1 + cf->off[i][1][0], v->t[1][1] = yf * rep1 + cf->off[i][1][1];
+            v->t[2][0] = v->t[2][1] = v->t[3][0] = v->t[3][1] = 0.0f;
+        }
+    }
+    return ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 5 /*TRIANGLESTRIP*/, 2 * FOG_CPLX_ROWS, q, sizeof(FxVtx4));
+}
+// v3.81 F2: the noise stages on (fixed function: stage 0 colour = diffuse, alpha = noise x diffuse; stage 1 alpha x noise,
+// WRAP, LINEAR; stage 2 stays off from FxBase) / off again (Simple's flat states: stage 0 = the diffuse colour and alpha).
+// Every state here is in FxSave's lists (put back by DofCtxRestore)
+static void FogCplxStates(void *dev, int on)
+{
+    int st;
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, on ? 0x444 : 0x144);
+    for (st = 0; st < 2; ++st) {
+        ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)st, on ? g_fogNoise : NULL);
+        if (on) {
+            ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
+            ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 2 /*COLORARG1*/, st ? 1 /*CURRENT*/ : 0 /*DIFFUSE*/);
+            ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 4 /*ALPHAOP*/, 4 /*MODULATE*/);
+            ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 5 /*ALPHAARG1*/, 2 /*TEXTURE*/);
+            ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 6 /*ALPHAARG2*/, st ? 1 /*CURRENT*/ : 0 /*DIFFUSE*/);
+            ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 11 /*TEXCOORDINDEX*/, (DWORD)st);
+            ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 13 /*ADDRESSU*/, 1 /*WRAP*/);
+            ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 14 /*ADDRESSV*/, 1 /*WRAP*/);
+            ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 16 /*MAGFILTER*/, 2 /*LINEAR*/);
+            ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 17 /*MINFILTER*/, 2 /*LINEAR*/);
+        }
+    }
+    if (!on) {
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 2 /*SELECTARG1*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 0 /*DIFFUSE*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 13 /*ADDRESSU*/, 3 /*CLAMP*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 14 /*ADDRESSV*/, 3 /*CLAMP*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 1 /*COLOROP*/, 1 /*DISABLE*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 4 /*ALPHAOP*/, 1 /*DISABLE*/);
+    }
 }
 // v3.71 DF371: a screen quad at depth z whose texture coordinates tile the dither once every 4 pixels (u = x / 4, v = y / 4:
 // pixel p samples texel p mod 4 under point sampling and WRAP)
@@ -1956,7 +2088,9 @@ static int DofHfPass(void *dev, DWORD room, int fill, int *faulted)
     return ok;
 }
 // the frame hook's step, before DofDrawFrame (draw / cap: depth of field draws / the pause's copy is taken this frame)
-static void DofHfRun(void *dev, DWORD room, int draw, int cap)
+// v3.81 F1: fog = the fog's slices draw this frame: FogFrame calls this BEFORE them (draw 0, cap 0, fog 1) and stamps
+// g_dofHfDoneFrame; never nested in another g_dofCtx save (FogDraw saves its own after this returned)
+static void DofHfRun(void *dev, DWORD room, int draw, int cap, int fog)
 {
     const int holesWhy = DofHolesWhy(g_dofHoleHist, g_dofHoleProbed, g_dofHoles);
     int k, fresh = 0, fill, ok = 1, faulted = 0, rescued = 0;
@@ -1966,7 +2100,7 @@ static void DofHfRun(void *dev, DWORD room, int draw, int cap)
                            DofHfUnprobedOk(g_dofHfUnprobed, g_dofProbeOn && (RbOff() || g_dofRbBad || RbUnreliable()), (unsigned long)room);
     for (k = 0; k < 2; ++k) fresh |= DofHfFresh(g_dofHfCap[k].seq, g_dofHfSeq, g_dofHfCap[k].room, room, g_dofHfCap[k].first);
     g_dofHfWhy = DofHoleFillWhy(g_dofHoleFill, g_dofHfSite, g_dofHfFault, g_dofHoleProbed, holesWhy, g_dofHoleHist[DOF_PROBE_N],
-                                draw || cap, fresh, unprobedOk);
+                                DofHfWillDraw(draw, cap, fog), fresh, unprobedOk);
     g_dofHfUnprobedNow = unprobedOk && g_dofHfWhy == DOFHF_FILL;
     g_dofHfParts = 0, g_dofViewHoleW = 0.0f, g_dofViewHoleCode = -1;
     fill = g_dofHfWhy == DOFHF_FILL;
@@ -2272,7 +2406,8 @@ static void DofFrame(void *dev)
     }
     cap =capture && play && (phase == 0 || phase == 1) && g_dofRows && DofPreviewable() && g_dofCapFrame != g_fxFrame;
     // v3.72.2 DH3722: the next room draw keeps its list 1 for the fill only while depth of field is asked for (one frame late)
-    g_dofHfWant = g_dofHfSite && g_dofHoleFill && !g_dofHfFault && !g_dofFailed && (gate == DOFG_ON || cap);
+    // v3.81 F1: + the fog's gate (its slices need the walls' depth too, with depth of field Off)
+    g_dofHfWant = DofHfWantCap(g_dofHfSite, g_dofHoleFill, g_dofHfFault, g_dofFailed, gate == DOFG_ON, cap, g_fogWantsFill);
     if (play) DofRoomTick(room);
     if (gate == DOFG_OFF && !cap) {  // Off: our targets go when the address space runs low (else kept for the next use)
         if ((g_dofFull.tex || g_dofBand.tex) && !FxPageShown() && phase != 2 && DofVaMarginMb() < DOF_KEEP_MARGIN_MB) {
@@ -2348,7 +2483,8 @@ static void DofFrame(void *dev)
     }
     // v3.72.2 DH3722: the walls' own depth first, so the marking and the pause's depth map both see it; after the room's first
     // filled frame one more probe for the log; DofView 2 shows its masks on the unblurred picture (a test aid: not tallied)
-    DofHfRun(dev, room, draw, cap);
+    // v3.81 F1: the fog ran it already this frame (before its slices): not twice (DofView 2's masks still drawn)
+    if (g_dofHfDoneFrame != g_fxFrame || g_dofView == 2) DofHfRun(dev, room, draw, cap, 0);
     // (the re-probe only with verbose logging on: the first live run measured it at 52 ms on a room's first entry, 12 ms after)
     // (v3.77 DU377: + the room probed: an unprobed fill has no read back to re-probe with; a probed room is the only one that filled before)
     if (g_logLevel >= 2 && g_dofHfWhy == DOFHF_FILL && g_dofHfParts && !g_dofHfFault && !g_dofHfReprobe && !capture && draw && g_dofHoleProbed)
@@ -2449,6 +2585,42 @@ static int g_fogGateWas = -1;            // the last gate logged in this room
 static DWORD g_fogRoom = 0xFFFFFFFFu;
 static unsigned g_fogElig, g_fogDrawnN, g_fogFirst;
 static int g_fogSpiritSeen;              // v3.80 E4b: the first frame kept out of Spirit Vision was logged (once a session)
+static int g_fogGuardWas = -1;           // v3.81 F1: the last hole-guard state logged (dof_sim.h DofFogHoleGuard)
+static float g_fogWind[FOG_SLICES_MAX][2][2];  // v3.81 F2: Complex Fog's wind phases (slice, stage, u / v), 0..1
+static int g_fogCplxOff;                 // v3.81 F2: a fault reading the camera's matrices: Complex draws as Simple this session
+static unsigned g_fogCplxN;              // v3.81 F2: frames drawn with Complex Fog (the first is logged)
+static int g_fogCplxHzWas = -2;          // v3.81 F2: the last horizon state logged (verbose)
+// v3.81 F2: Complex Fog's frame: the wind (dt), the camera's yaw / pitch and the horizon from the game's view matrix 0xF4E720 and
+// projection 0xF4E760 (flipY x proj; the same reads as Spirit Vision's depth fit, screenfx.inc). A fault: Complex off for the
+// session (logged once). No usable projection: a flat band (gs 0); the drift and parallax still run
+static void FogCplxFrame(FogCplxFrameT *cf, int n, int spec, float dt)
+{
+    float V[16], P[16], yaw = 0.0f, pitch = 0.0f;
+    int ys = 1, i, st, ax, pOk;
+    __try {
+        memcpy(V, (const void *)0xF4E720, sizeof V);
+        memcpy(P, (const void *)0xF4E760, sizeof P);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_fogCplxOff = 1;
+        Log("fog: Complex Fog draws as Simple for this session: reading the camera's matrices (00F4E720 / 00F4E760) faulted");
+        return;
+    }
+    pOk = _finite(P[5] + P[10] + P[11] + P[14]) && fabsf(P[11]) > 0.5f && P[10] != 0.0f && P[10] != 1.0f;
+    if (!pOk || !FogHorizon(V, P, &cf->yh, &cf->gs)) cf->yh = 0.5f, cf->gs = 0;
+    if (!FogCamAngles(V, &yaw, &pitch, &ys)) yaw = pitch = 0.0f, ys = 1;
+    if (cf->gs != g_fogCplxHzWas) {
+        static volatile LONG s_q;
+        if (LogQuota(&s_q, 20))
+            LogV("fog: Complex Fog: %s (horizon at %.2f of the screen's height, yaw %.2f, pitch %.2f)", cf->gs > 0 ? "the ground below the horizon" :
+                 cf->gs < 0 ? "the ground ABOVE the horizon (the camera upside down?)" : "no horizon (flat bands)", cf->yh, yaw, pitch);
+        g_fogCplxHzWas = cf->gs;
+    }
+    for (i = 0; i < n && i < FOG_SLICES_MAX; ++i)
+        for (st = 0; st < 2; ++st) {
+            for (ax = 0; ax < 2; ++ax) g_fogWind[i][st][ax] = FogCplxWindStep(g_fogWind[i][st][ax], i, n, st, ax, spec, dt);
+            FogCplxOffset(i, n, st, g_fogWind[i][st], yaw, pitch, ys, &cf->off[i][st][0], &cf->off[i][st][1]);
+        }
+}
 // v3.80 E4b: Fog Scatter (fog_sim.h FogScatPlan). It borrows depth of field's blur chain (g_dofFull -> half -> quarter -> eighth
 // -> g_dofUp: DofChainReady / DofRunChain, the same targets, the same device-reset chain DofBeforeReset / DofDevCheck), so it
 // owns no device object either. Any failure: Scatter off for the session, logged once; the fog and depth of field go on.
@@ -2466,14 +2638,15 @@ static void FogScatFail(const char *why)
 static void FogFail(const char *why)
 {
     if (g_fogFailed) return;
-    g_fogFailed = 1, g_fogK = 0.0f;
+    g_fogFailed = 1, g_fogK = 0.0f, g_fogWantsFill = 0;
     Log("fog: off for this session: %s (nothing is drawn from now on; depth of field is not affected)", why);
 }
 // the special filter in use (D10): FOGX_*
 static int FogSpecNow(void)
 {
     const int f = g_fxOn ? (int)g_fx[FX_FILTER] : FXF_NONE;
-    return f == FXF_NV || f == FXF_NVMONO ? FOGX_NV : f == FXF_THERMAL ? FOGX_THERMAL : f == FXF_GHOST ? FOGX_SPIRIT : FOGX_NONE;
+    return f == FXF_NV || f == FXF_NVMONO ? FOGX_NV : f == FXF_THERMAL ? FOGX_THERMAL : f == FXF_GHOST ? FOGX_SPIRIT :
+           f == FXF_IRFILM ? FOGX_IR : FOGX_NONE;  // v3.81 F1: Infrared Vision (ini word "Infrared Film")
 }
 // the plan's quads over the game's target (its depth): 1 = drawn or skipped harmlessly, 0 = a draw failed
 // v3.80 E4b: Fog Scatter over the fogged picture (inside FogDraw's saved context g_dofCtx, saved with pixel constant c0, which
@@ -2481,10 +2654,14 @@ static int FogSpecNow(void)
 // FogDraw's DofCtxRestore (a fault: FogDraw's handler DofCtxRescue). States set: those of DofRunChain (FxBase, its shader, VS
 // 0x444, textures 0..3, its targets and viewports) and the composite's (FxBase, PS 0, VS 0x144, texture 0, Z on / no write /
 // GREATER, blend SRCCOLOR / ONE, COLORWRITE RGB): all in FxSave's lists.
+// v3.81 F2: the composite is the bright pass (kPsFogScat over the widest blur's four taps, c0 .. c4: FogDraw saves c0 .. c4),
+// SCREEN blend ONE / INVSRCCOLOR, a whole-screen quad first (Z off: the floor weight), then the depth-tested slices (each its
+// weight in c3); VS 0x444. 1 + n draw calls (n = the slices with a weight).
 static int FogScatterDraw(void *dev, const FogPlanT *pl, const FogScatT *sc, const FxSurfDesc8 *d, float p22, float p32, int *quads)
 {
     const float w = (float)d->w, h = (float)d->h;
     Viewport8 full;
+    float du, dv;
     int i, ok;
     *quads = 0;
     DofDevCheck(dev);  // (DofFrame does the same after us: with depth of field Off it never runs, so the fog checks the device)
@@ -2513,37 +2690,59 @@ static int FogScatterDraw(void *dev, const FogPlanT *pl, const FogScatT *sc, con
     if (!ok) return FogScatFail("its blur chain could not be drawn"), 0;
     full.x = full.y = 0, full.w = d->w, full.h = d->h, full.minZ = g_dofCtx.sv.vp.minZ, full.maxZ = g_dofCtx.sv.vp.maxZ;
     ((Viewport_t)VT(dev, FXV_SETVP))(dev, &full);  // (the fog's quads were drawn over FxSave's whole-target viewport too)
-    FxBase(dev);                                  // stage 0 = texture x diffuse, CLAMP, LINEAR; stage 1 off
-    ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
-    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);
-    ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, g_dofUp.tex);  // the widest blur (the eighth, up to quarter size)
-    DofRs(dev, 7 /*ZENABLE*/, 1);
+    if (!FogScatShader(dev)) return FogScatFail("its bright-pass shader could not be made"), 0;
+    FxBase(dev);                                  // stages CLAMP, LINEAR (the shader reads all four)
+    ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fogScatPs);
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);
+    DofTex4(dev, g_dofUp.tex);                    // the widest blur (the eighth, up to quarter size)
+    DofPsc0(dev);
+    DofPsc(dev, 1, sc->th, sc->th, sc->th, 0.0f);  // (at least FOG_SCAT_TH; above the fog's own luma)
+    DofPsc(dev, 4, 0.299f, 0.587f, 0.114f, 0.0f);  // the luma weights
+    DofPsc(dev, 2, FOG_SCAT_GAIN * 0.25f, FOG_SCAT_GAIN * 0.25f, FOG_SCAT_GAIN * 0.25f, 0.0f);
+    du = g_dofUp.w > 0 ? sc->spread / (float)g_dofUp.w : 0.0f, dv = g_dofUp.h > 0 ? sc->spread / (float)g_dofUp.h : 0.0f;
+    DofRs(dev, 7 /*ZENABLE*/, 0);                 // the floor: everywhere (lamps near her glow too)
     DofRs(dev, 14 /*ZWRITEENABLE*/, 0);
-    DofRs(dev, 23 /*ZFUNC*/, 5 /*GREATER*/);
     DofRs(dev, 27 /*ALPHABLENDENABLE*/, 1);
-    DofRs(dev, 19 /*SRCBLEND*/, 3 /*SRCCOLOR*/);  // (blur x d)^2: bright lamps glow, dim walls gain almost nothing
-    DofRs(dev, 20 /*DESTBLEND*/, 2 /*ONE*/);
+    DofRs(dev, 19 /*SRCBLEND*/, 2 /*ONE*/);       // screen: out = dst + glow x (1 - dst), never clips
+    DofRs(dev, 20 /*DESTBLEND*/, 4 /*INVSRCCOLOR*/);
+    if (sc->base * 255.0f >= 0.5f) {
+        DofPsc(dev, 3, 0.5f * sc->tint[0] * sc->base, 0.5f * sc->tint[1] * sc->base, 0.5f * sc->tint[2] * sc->base, 0.0f);  // (x 2 in the shader)
+        ok = SUCCEEDED(FogQuad4Z(dev, w, h, 0.0f, du, dv));
+        ++*quads;
+    }
+    DofRs(dev, 7 /*ZENABLE*/, 1);                 // the depth part: the same slices as the fog's
+    DofRs(dev, 23 /*ZFUNC*/, 5 /*GREATER*/);
     for (i = 0; i < pl->n && i < sc->n && ok; ++i) {
         float z;
-        if (!sc->d8[i] || !FogQuadZ(pl->w[i], p22, p32, &z)) continue;
-        ok = SUCCEEDED(DofQuadZ(dev, w, h, z, 0xFF000000u | (DWORD)sc->d8[i] * 0x010101u, -1e9f, 1e9f));
+        if (sc->g[i] * 255.0f < 0.5f || !FogQuadZ(pl->w[i], p22, p32, &z)) continue;
+        DofPsc(dev, 3, 0.5f * sc->tint[0] * sc->g[i], 0.5f * sc->tint[1] * sc->g[i], 0.5f * sc->tint[2] * sc->g[i], 0.0f);
+        ok = SUCCEEDED(FogQuad4Z(dev, w, h, z, du, dv));
         ++*quads;
     }
     if (!ok) return FogScatFail("a glow quad could not be drawn"), 0;
     return 1;
 }
-static int FogDraw(void *dev, const FogPlanT *pl, unsigned rgb, const FogScatT *sc, int *quads, int *scQuads)
+// v3.81 F1: + lamp (Infrared Vision's black falloff, NULL: none), drawn after the fog's slices with the same states; + guard
+// (dof_sim.h DofFogHoleGuard): the pixels with no scene depth are marked in depth of field's top stencil bits first (the fill's
+// own mark quad, DOF_HF_M1) and every slice tests NOTEQUAL that mark, so a closed room's unfilled walls stay unfogged instead
+// of one flat sheet; the bits are cleared again (DofStDisarm; the restore and the fault handler clean them too). No Scatter
+// in a guarded frame (its blur would glow over the unfogged holes)
+// v3.81 F2: + cf (Complex Fog's frame, NULL: Simple): the fog's slices become noise strips (FogCplxStrip, the same count, the
+// same depths and alphas at most; the guard and the lamp as before; the lamp stays flat black)
+static int FogDraw(void *dev, const FogPlanT *pl, unsigned rgb, const FogScatT *sc, const FogPlanT *lamp, int guard,
+                   const FogCplxFrameT *cf, int *quads, int *scQuads)
 {
     FxSurfDesc8 d;
-    float p22, p32, w, h;
-    int i, ok = 1;
+    float p22, p32, w, h, zh = 0.0f;
+    int i, ok = 1, pass;
     *quads = *scQuads = 0;
+    if (guard) sc = NULL;
     __try {
         p22 = *(volatile float *)(0x12E3ED0 + 4 * 10), p32 = *(volatile float *)(0x12E3ED0 + 4 * 14);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 1;
     }
-    if (!DofCtxSave(dev, &g_dofCtx, sc ? 1 : 0)) return 1;  // a failed query: skipped (nothing changed yet); E4b: c0 for Scatter
+    if (!DofCtxSave(dev, &g_dofCtx, sc ? 5 : 0)) return 1;  // a failed query: skipped (nothing changed yet); F2: c0 .. c4 for Scatter
     if (!g_dofCtx.rt || !g_dofCtx.ds || FAILED(((FxGetDesc_t)VT(g_dofCtx.rt, 8))(g_dofCtx.rt, &d)) || d.w < 64 || d.h < 64) {
         static volatile LONG s_q;
         if (LogQuota(&s_q, 3)) LogAnomaly("fog", "no target or depth-stencil surface at 004EFBCA (frame %ld): not drawn", g_fxFrame);
@@ -2551,6 +2750,22 @@ static int FogDraw(void *dev, const FogPlanT *pl, unsigned rgb, const FogScatT *
         return 1;
     }
     w = (float)d.w, h = (float)d.h;
+    if (guard) {  // v3.81 F1: only on a depth-stencil with 8 stencil bits (or a format not known here: tried, as depth of field)
+        FxSurfDesc8 zd;
+        memset(&zd, 0, sizeof zd);
+        zh = DofDepthAt(DOF_HOLE_W, p22, p32);
+        if (FAILED(((FxGetDesc_t)VT(g_dofCtx.ds, 8))(g_dofCtx.ds, &zd)) || DofStencil8(zd.fmt) == 0 || !(zh > 0.0f && zh < 1.0f)) guard = 0;
+    }
+    if (guard) {
+        DofStArm(&g_dofCtx.sv.vp, w, h, -1e9f, 1e9f);  // DF343-001: cleaned below, by DofCtxRestore and by the fault handler
+        if (!DofStencilClean(dev, w, h, -1e9f, 1e9f) ||
+            !DofHfMarkQuad(dev, w, h, zh, 8 /*ALWAYS*/, DOF_HF_M1, 3 /*REPLACE*/, 1 /*KEEP*/)) {  // M1 = no scene depth
+            static volatile LONG s_q;
+            if (LogQuota(&s_q, 3)) LogAnomaly("fog", "the holes' stencil mark failed: this frame not drawn (frame %ld)", g_fxFrame);
+            DofCtxRestore(dev);
+            return 1;
+        }
+    }
     DofFlatStates(dev);                           // FxBase (no stencil, no fog, no alpha test), stage 0 = the diffuse colour
     DofRs(dev, 168 /*COLORWRITEENABLE*/, 7);      // RGB (the back buffer's alpha untouched)
     DofRs(dev, 7 /*ZENABLE*/, 1);
@@ -2559,12 +2774,30 @@ static int FogDraw(void *dev, const FogPlanT *pl, unsigned rgb, const FogScatT *
     DofRs(dev, 27 /*ALPHABLENDENABLE*/, 1);
     DofRs(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
     DofRs(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
-    for (i = 0; i < pl->n && ok; ++i) {
-        float z;
-        if (!pl->b8[i] || !FogQuadZ(pl->w[i], p22, p32, &z)) continue;  // (beyond the far plane or before the near one: none)
-        ok = SUCCEEDED(DofQuadZ(dev, w, h, z, (DWORD)pl->b8[i] << 24 | (rgb & 0xFFFFFFu), -1e9f, 1e9f));
-        ++*quads;
+    if (guard) {  // v3.81 F1: the slices skip the marked holes (read only: write mask 0, every op KEEP)
+        DofRs(dev, 52 /*STENCILENABLE*/, 1);
+        DofRs(dev, 56 /*STENCILFUNC*/, 6 /*NOTEQUAL*/);
+        DofRs(dev, 57 /*STENCILREF*/, DOF_HF_M1 << DOF_STENCIL_SHIFT);
+        DofRs(dev, 58 /*STENCILMASK*/, DOF_STENCIL_MASK);
+        DofRs(dev, 59 /*STENCILWRITEMASK*/, 0);
+        DofRs(dev, 53 /*STENCILFAIL*/, 1), DofRs(dev, 54, 1), DofRs(dev, 55, 1);  // KEEP
     }
+    for (pass = 0; pass < 2 && ok; ++pass) {  // v3.81 F1: 0 the fog, 1 Infrared Vision's lamp (black)
+        const FogPlanT *p = pass ? lamp : pl;
+        const DWORD col = pass ? FOG_IR_RGB : rgb & 0xFFFFFFu;
+        const int strips = !pass && cf;  // v3.81 F2: Complex Fog's noise strips (the lamp stays flat)
+        if (!p) continue;
+        if (strips) FogCplxStates(dev, 1);
+        for (i = 0; i < p->n && ok; ++i) {
+            float z;
+            if (!p->b8[i] || !FogQuadZ(p->w[i], p22, p32, &z)) continue;  // (beyond the far plane or before the near one: none)
+            ok = strips ? SUCCEEDED(FogCplxStrip(dev, w, h, z, p->b8[i], col, cf, i, p->n))
+                        : SUCCEEDED(DofQuadZ(dev, w, h, z, (DWORD)p->b8[i] << 24 | col, -1e9f, 1e9f));
+            ++*quads;
+        }
+        if (strips) FogCplxStates(dev, 0);
+    }
+    if (guard) DofStDisarm(dev);  // v3.81 F1: our bits back to zero (a failed cleanup is logged there; DofCtxRestore tries again)
     if (ok && sc) {  // v3.80 E4b: its own fault path: Scatter off, the fog (already drawn) and depth of field go on
         __try {
             if (!FogScatterDraw(dev, pl, sc, &d, p22, p32, scQuads)) *scQuads = -1;
@@ -2580,13 +2813,17 @@ static int FogDraw(void *dev, const FogPlanT *pl, unsigned rgb, const FogScatT *
 static void FogFrame(void *dev)
 {
     const int lv = FogRowGet(0);
-    int phase, play, capture, roomDrawn, r302, gate, gpu, spec, quads = 0;
+    int phase, play, capture, roomDrawn, r302, gate, gpu, spec, quads = 0, gateLv, cplx;
     DWORD room;
     float dt, pw = 0.0f, fig[2][2], specK = 1.0f;
     int figOk = 0, playerOk = 0;
     Viewport8 vp;
     LARGE_INTEGER t0, t1;
-    if (lv == FOG_OFF || g_fogFailed) {  // Off: nothing read, nothing drawn (depth of field exactly as v3.79)
+    spec = FogSpecNow();
+    cplx = FxrFogStyle() == FXR_STYLE_COMPLEX && !g_fogCplxOff;  // v3.81 F2: Fog Style
+    gateLv = FogGateLevel(lv, spec);  // v3.81 F1: Infrared Vision's lamp draws with the Fog row Off too
+    g_fogWantsFill = 0;
+    if (gateLv == FOG_OFF || g_fogFailed) {  // Off: nothing read, nothing drawn (depth of field exactly as v3.79)
         g_fogK = 0.0f, g_fogLastT = 0;
         return;
     }
@@ -2599,11 +2836,11 @@ static void FogFrame(void *dev)
     g_fogLastT = t0.QuadPart;
     if (play) {
         DofRoomTick(room);  // (idempotent: DofFrame's own call then finds the room already set)
-        if (room != g_fogRoom) g_fogRoom = room, g_fogElig = 0, g_fogGateWas = -1, g_fogRoomOff = 0;
+        if (room != g_fogRoom) g_fogRoom = room, g_fogElig = 0, g_fogGateWas = -1, g_fogRoomOff = 0, g_fogGuardWas = -1;
     }
     gpu = BgGpuLevel();
-    spec = FogSpecNow();
-    gate = FogGateSpirit(FogGate(lv, play, phase, roomDrawn, r302, g_dofProbeState, gpu >= BGG_OFF, g_fogFailed), spec == FOGX_SPIRIT);
+    gate = FogGateSpirit(FogGate(gateLv, play, phase, roomDrawn, r302, g_dofProbeState, gpu >= BGG_OFF, g_fogFailed),
+                         spec == FOGX_SPIRIT && !cplx);  // v3.81 F2: Complex's layers draw under Spirit Vision (BUILD_PLAN 3)
     if (gate == FOGG_SPIRIT && !g_fogSpiritSeen) {  // v3.80 E4b: once a session (as depth of field's DF359 line)
         g_fogSpiritSeen = 1;
         Log("fog: Spirit Vision draws: the fog keeps out of it (its edge pass would turn the fog's depth steps into lines; depth of "
@@ -2622,9 +2859,10 @@ static void FogFrame(void *dev)
             float figc[2][2];
             memcpy(figc, fig, sizeof figc);
             DofProbeStep(dev, room, pw, figc, figOk, &vp, "fog");
-            gate = FogGateSpirit(FogGate(lv, play, phase, roomDrawn, r302, g_dofProbeState, gpu >= BGG_OFF, g_fogFailed), 0);
+            gate = FogGateSpirit(FogGate(gateLv, play, phase, roomDrawn, r302, g_dofProbeState, gpu >= BGG_OFF, g_fogFailed), 0);
         }
     }
+    g_fogWantsFill = FogGateDraws(gate);  // v3.81 F1: DofFrame asks the next room draw for the walls' capture (one frame late)
     if (gate != g_fogGateWas) {  // each change of reason once per room (verbose; the room-off one always)
         static volatile LONG s_q, s_q2;
         if (gate == FOGG_ROOMOFF) {
@@ -2643,41 +2881,77 @@ static void FogFrame(void *dev)
     {
         static FogPlanT s_pl;  // (game thread only)
         static FogScatT s_sc;
+        static FogPlanT s_lamp;  // v3.81 F1: Infrared Vision's lamp
+        static FogCplxFrameT s_cf;  // v3.81 F2
+        const FogCplxFrameT *cf = NULL;
         const FogScatT *sc = NULL;
+        const FogPlanT *lamp = NULL;
         unsigned rgb;
-        int scQuads = 0, scat = FogRowGet(3), scWhy = 0;
+        int scQuads = 0, scat = FogRowGet(3), scWhy = 0, guard, closed;
+        const int nSl = gpu >= BGG_HALF ? FOG_SLICES_HALF : FOG_SLICES;
         rgb = FogColour(FogRowGet(2), room >> 16, spec, &specK);
-        if (!FogMakePlan(lv, FogRowGet(1), playerOk ? pw : 0.0f, g_fogK * specK, gpu >= BGG_HALF ? FOG_SLICES_HALF : FOG_SLICES, &s_pl))
-            return;
+        if (cplx) specK = FogCplxSpecK(spec);  // v3.81 F2: the layers x the same FOGX k (Spirit Vision 0.35, its pale tint)
+        if (cplx)
+            FogCplxPlan(lv, FogRowGet(1), playerOk ? pw : 0.0f, g_fogK * specK, nSl, &s_pl);
+        else
+            FogMakePlan(lv, FogRowGet(1), playerOk ? pw : 0.0f, g_fogK * specK, nSl, &s_pl);  // (Fog Off under Infrared Vision: n 0)
+        if (spec == FOGX_IR && FogIrLampPlan(playerOk ? pw : 0.0f, g_fogK, nSl, &s_lamp)) lamp = &s_lamp;
+        if (s_pl.n <= 0 && !lamp) return;
+        // v3.81 F1 (NOTES_B 1, the One Truth room's hard line): the walls' depth fill BEFORE the slices (it ran only inside DofFrame,
+        // after the fog, and not at all with depth of field Off). Strictly sequential: DofHfRun saves and puts back g_dofCtx itself,
+        // then FogDraw saves its own. DofFrame skips its call this frame (g_dofHfDoneFrame)
+        DofHfRun(dev, room, 0, 0, 1);
+        g_dofHfDoneFrame = g_fxFrame;
+        closed = g_dofHoleProbed ? DofHolesWhy(g_dofHoleHist, g_dofHoleProbed, g_dofHoles) == DOFH_WALL : DofHfKnownClosed((unsigned long)room);
+        guard = DofFogHoleGuard(closed, g_dofHfWhy, g_dofHfParts);
+        if (guard != g_fogGuardWas) {
+            static volatile LONG s_q;
+            if (LogQuota(&s_q, 60))
+                LogV("fog: stage %lX room %lX: %s%s", room >> 16, room & 0xFFFF, guard ? "a closed room: its no-depth walls are left "
+                     "unfogged (no Scatter) while the walls' depth fill is " : "no stencil guard: the walls' depth fill is ",
+                     (unsigned)g_dofHfWhy < DOFHF_N ? kDofHfWhy[g_dofHfWhy] : "?");
+            g_fogGuardWas = guard;
+        }
         // v3.80 E4b: Scatter only in live play (not while the paused scene is kept for the Effects page, not in the eased
         // fade of a cut-scene / the pause), not at the GPU ladder's level 1+ (it doubles the blur's cost), not once failed
         if (scat != FOGS_OFF && !g_fogScatOff) {
-            scWhy = gate != FOGG_ON ? 1 : capture || FxPageShown() ? 2 : gpu >= BGG_HALF ? 3 : !FogScatPlan(&s_pl, scat, spec, &s_sc) ? 4 : 0;
+            scWhy = gate != FOGG_ON ? 1 : capture || FxPageShown() ? 2 : gpu >= BGG_HALF ? 3 : !FogScatPlan(&s_pl, scat, spec, rgb, &s_sc) ? 4 : 0;
             if (!scWhy) sc = &s_sc;
             if (scWhy != g_fogScatWhyWas) {
                 static const char *const kW[5] = { "drawn", "the fog is fading (a cut-scene or the pause)", "the paused scene is shown",
-                    "the GPU ladder sheds it (level 1+)", "this filter has no glow (Thermal Vision)" };
+                    "the GPU ladder sheds it (level 1+)", "this filter has no glow (Thermal / Spirit / Infrared Vision)" };
                 static volatile LONG s_q;
                 if (LogQuota(&s_q, 60)) LogV("fog: Fog Scatter %s: %s", kFogScatName[scat], kW[scWhy]);
                 g_fogScatWhyWas = scWhy;
             }
         }
-        if (!FogDraw(dev, &s_pl, rgb, sc, &quads, &scQuads)) {
+        if (cplx && s_pl.n > 0) DofDevCheck(dev);  // v3.81 F2: a new device forgets the old one's noise first (idempotent)
+        if (cplx && s_pl.n > 0 && FogNoiseTex(dev)) {  // v3.81 F2 (no noise texture on this device: Simple, logged once there)
+            FogCplxFrame(&s_cf, s_pl.n, spec, dt);
+            if (!g_fogCplxOff) cf = &s_cf;
+        }
+        if (!FogDraw(dev, &s_pl, rgb, sc, lamp, guard, cf, &quads, &scQuads)) {
             FogFail("a fog quad could not be drawn");
             return;
         }
         QueryPerformanceCounter(&t1);
         ++g_fogDrawnN;
         if (!g_fogFirst++) {
-            Log("fog: first frame drawn (Fog %s, Density %s, Colour %s%s, %s): %d quad(s) from view depth %.0f to %.0f (her depth %.0f), "
+            const FogPlanT *lg = s_pl.n > 0 ? &s_pl : &s_lamp;  // v3.81 F1: Fog Off under Infrared Vision: the lamp's depths
+            Log("fog: first frame drawn (Fog %s, Density %s, Colour %s%s, %s%s): %d quad(s) from view depth %.0f to %.0f (her depth %.0f), "
                 "%.2f ms", kFogName[lv], kFogDenName[FogRowGet(1)], kFogColName[FogRowGet(2)],
-                FogRowGet(2) == FOGC_WORLD ? " (this world's tint)" : "", kFogSpecName[spec], quads, s_pl.w[0], s_pl.w[s_pl.n - 1], pw,
+                FogRowGet(2) == FOGC_WORLD ? " (this world's tint)" : "", kFogSpecName[spec], lamp ? ", its lamp's black falloff" : "",
+                quads, lg->n > 0 ? lg->w[0] : 0.0f, lg->n > 0 ? lg->w[lg->n - 1] : 0.0f, pw,
                 g_dofQf.QuadPart ? (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)g_dofQf.QuadPart : 0.0);
         }
+        if (cf && !g_fogCplxN++)
+            Log("fog: Complex Fog: first frame drawn: %d noise strip(s) of %d rows (the same draw calls as Simple), from view depth %.0f "
+                "to %.0f, %s (%s)", s_pl.n, FOG_CPLX_ROWS, s_pl.w[0], s_pl.w[s_pl.n - 1], s_cf.gs ? "thick below the horizon" :
+                "flat bands (no horizon)", kFogSpecName[spec]);
         if (sc && scQuads > 0 && !g_fogScatN++)
             Log("fog: Fog Scatter %s: first frame drawn: %d glow quad(s) over depth of field's blur chain (%dx%d copy; ours now %.1f MB), "
-                "the glow beyond the last slice %.2f x blur^2 (%s)", kFogScatName[scat], scQuads, g_dofFull.w, g_dofFull.h, DofMb(g_dofVram),
-                s_sc.top, kFogSpecName[spec]);
+                "bright pass sat((blur - %.2f) x %.0f), screen blend, weight %.2f near .. %.2f beyond the last slice (%s)", kFogScatName[scat],
+                scQuads, g_dofFull.w, g_dofFull.h, DofMb(g_dofVram), s_sc.th, FOG_SCAT_GAIN, s_sc.base, s_sc.top, kFogSpecName[spec]);
     }
 }
 static void BmMarkFrame(void *dev);  // v3.62 HB362: bodymask.inc (included later): the bodies' stencil marks for the enemy bars

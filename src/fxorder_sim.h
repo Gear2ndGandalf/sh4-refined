@@ -14,9 +14,10 @@
 // Thermal Vision, Rust)
 #define FX_FILTER_WORDS "None", "CRT", "Vivid", "Sepia", "Old Film", "Night Vision", "Night Vision Mono", "Thermal", \
                         "Spirit Vision", "Vignette", "Red Remains", "Infrared Film", "Otherworld Rust", "Memo Sketch"
-// the screen order: position -> filter number. None; Vivid, Vignette, Sepia, Red Remains, Infrared Film (colour); CRT,
-// Old Film, Rust, Memo Sketch (surface); Night Vision, Night Mono, Thermal Vision, Spirit Vision (special)
-static const unsigned char kFxOrder[FX_FILTERS] = { 0, 2, 9, 3, 10, 11, 1, 4, 12, 13, 5, 6, 7, 8 };
+// the screen order: position -> filter number. None; Vivid, Vignette, Sepia, Red Remains (colour); CRT, Old Film, Rust,
+// Memo Sketch (surface); Night Vision, Night Mono, Thermal Vision, Spirit Vision, Infrared Vision (special; v3.81 E1: the
+// ini word stays "Infrared Film", number 11)
+static const unsigned char kFxOrder[FX_FILTERS] = { 0, 2, 9, 3, 10, 1, 4, 12, 13, 5, 6, 7, 8, 11 };
 // filter number -> screen position (0 for a number outside the list: None's place)
 static int FxOrderPos(int f)
 {

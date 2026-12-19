@@ -215,18 +215,18 @@ int main(int argc, char **argv)
         unsigned sh[WT_N_MAX];
         memcpy(sh, kWtDefSupply, sizeof(unsigned) * WT_N_SUPPLY);
         DtInit(&t);
-        CnFillGraph(&g2, &t, 0, 2, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 160.0f, title, sizeof title);
+        CnFillGraph(&g2, &t, 0, 2, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
         Sheet("g2_enemy_drops_default", &g2, 440.0f, 160.0f);
         // an allocation that uses all six groups: Kit Legendary, Sword of Obedience Mythic, Pitching Wedge Rare, Steel Pipe Common
         DtSetRar(&t, 2, WTD_LEGENDARY), DtSetRar(&t, 8, WTD_MYTHIC), DtSetRar(&t, 26, WTD_RARE), DtSetRar(&t, 9, WTD_COMMON);
         for (i = 0; i < WT_N_ENEMIES; ++i)
             if (kDtRowClass[i] != DTK_NONE) t.num[i][DTG_LEGENDARY] = 1500, t.num[i][DTG_MYTHIC] = 200;
-        CnFillGraph(&g2, &t, 0, 2, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 160.0f, title, sizeof title);
+        CnFillGraph(&g2, &t, 0, 2, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
         Sheet("g2_enemy_drops", &g2, 440.0f, 160.0f);
-        CnFillRarityGraph(&g2, &t, sh, 1, 2, GR_BARS, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle);
+        CnFillRarityGraph(&g2, &t, sh, 1, 2, GR_BARS, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle, 1.0f);
         Sheet("g2_item_rarity", &g2, 440.0f, 160.0f);
         DtResetRar(&t);
-        CnFillRarityGraph(&g2, &t, sh, 1, 9, GR_BARS, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle);
+        CnFillRarityGraph(&g2, &t, sh, 1, 9, GR_BARS, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle, 1.0f);
         Sheet("g2_item_rarity_default", &g2, 440.0f, 160.0f);
         Sheet("g2_item_spawns", &itm, 440.0f, 160.0f);
     }

@@ -31,6 +31,17 @@ static float DescRowsBottom(void)
     if (n < 1 || n > 32) n = 7;
     return 96.0f + (float)((OlTablePage(g_lpage) ? 22 : SlotRowStep(n)) * (n - 1)) + 30.0f;  // v3.78 CH378: the Chances table pages' pitch
 }
+// v3.81 G1: what the description may not climb above: the rows' bottom, and on the Chances table pages the graph's / table's bottom
+// (CN_GRAPH_BOTTOM 416): a long text then shortens in its one line (DescFit's "...") instead of lifting into the graph. The text panels
+// (DescRowsBottom) keep the rows' bottom.
+// Enemy Spawns alone keeps room for two lines (its All Victims and Any Time lines are 1056 and 533 px): its graph ends at 392 (CN_GRAPH_BOTTOM_ES).
+#define CN_GRAPH_BOTTOM_ES 392.0f
+static float DescFitRowsBottom(void)
+{
+    const float r = DescRowsBottom();
+    if (g_olOn && g_lpage == LP_ENEMYSP) return r < CN_GRAPH_BOTTOM_ES ? CN_GRAPH_BOTTOM_ES : r;
+    return g_olOn && OlTablePage(g_lpage) && r < 416.0f ? 416.0f : r;
+}
 // Nothing of the description below this: the canvas bottom, or on the Subtitle Style page the top of its preview line
 // (subtitles.inc SubPreview: font 0, bottom at y 424, up to 1.3 x 30 px with the Huge size, and its box).
 // v3.78 CH378: the Chances table pages (Enemy Drops, Fine Tune) draw the graph under their rows, so their description sits one line
@@ -66,7 +77,7 @@ static const BYTE *DescPlanFor(int bank, int id, int which, DfPlan *p)
     b.spacing = DescSpacingNow();
     b.minSpacing = b.spacing < 1.0f ? b.spacing : 1.0f;
     b.y = DESC_Y + (float)DescShift();
-    b.rowsBottom = DescRowsBottom();
+    b.rowsBottom = DescFitRowsBottom();  // v3.81 G1
     b.floorY = DescFloor();
     b.lineH = lh * (448.0f / 480.0f);  // the layout's line pitch is in 480-high units
     b.gap = 4.0f;

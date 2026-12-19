@@ -226,6 +226,9 @@ enum {
     // v3.80 L0: reserved for unit E4 (Effects > Depth of Field > Fog, Fog Density, Fog Colour, Fog Scatter): no row yet, so no source is
     // placed (test\layout_sim_test.c exempts them as OLS_CUSTOM / OLS_CHEATS); E4 adds the rows to kOlDof and the layout.inc cases
     OLS_FOG, OLS_FOGDEN, OLS_FOGCOL, OLS_FOGSCAT,
+    // v3.81 L0: Effects > Setup > Darkness (fxrows.inc; E3's pass reads g_fxDark), Effects > Depth of Field > Fog Style (fxrows.inc; F2 reads
+    // g_fxFogStyle), Gameplay > Combat > Difficulty (difficulty.inc; R2): built by layout.inc OlSrcNew, no origin page
+    OLS_DARK, OLS_FOGSTYLE, OLS_DIFF,
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -392,10 +395,11 @@ static const OlRowDef kOlEffects[] = {  // v3.80 L0 (LAYOUT_380 section 5): Togg
 static const OlRowDef kOlFxSetup[] = {  // v3.80 L0: Effects > Setup (id 20; the records stay on their origin pages)
     OLV(OLS_SPDUR, "setup", "Vision Duration"), OLV(OLS_SPCOOL, "setup", "Vision Cooldown"),  // v3.62 SK362 (was Powers > Spirit Key > Duration / Cooldown)
     OLV(OLS_CUT, "setup", "Cutscene Filter"), OLV(OLS_PREVIEW, "setup", "Preview"),  // v3.58 PV358 (were Effects rows)
+    OLV(OLS_DARK, "setup", "Darkness"),  // v3.81 L0: the Effects page is full (11 rows): Darkness sits here (after Preview)
     OL_BACK(OLW_BACK_EFFECTS), OL_END };
 static const OlRowDef kOlDof[] = {  // v3.58 PV358: Effects > Depth of Field (the records keep their ini keys and lines)
     OLV(OLS_DOF, "dof", "In Play"), OLV(OLS_BLUR, "dof", "In Cutscenes"),  // v3.71 DF371: In Play / In Cutscenes (was Depth of Field + Strength)
-    OLV(OLS_FOG, "dof", "Fog"), OLV(OLS_FOGDEN, "dof", "Fog Density"), OLV(OLS_FOGCOL, "dof", "Fog Colour"),  // v3.80 E4
+    OLV(OLS_FOG, "dof", "Fog"), OLV(OLS_FOGSTYLE, "dof", "Fog Style"), OLV(OLS_FOGDEN, "dof", "Fog Density"), OLV(OLS_FOGCOL, "dof", "Fog Colour"),  // v3.80 E4; v3.81 L0: + Fog Style after Fog
     OLV(OLS_FOGSCAT, "dof", "Fog Scatter"),  // v3.80 E4 (built by layout.inc OlSrcNew: no origin page)
     OL_BACK(OLW_BACK_EFFECTS), OL_END };
 static const OlRowDef kOlGrain[] = {
@@ -443,6 +447,7 @@ static const OlRowDef kOlPlayer[] = {
     OLV(OLS_MOVE, "player", "Move Speed"), OLV(OLS_REGEN, "player", "Regeneration"),  // v3.64 OL364: - Medallion (OA1-4: to Items)
     OLV(OLS_GRAB, "player", "Grab Escape"), OLV(OLS_NOCLIP, "player", "No Clip"), OL_BACK(OLW_BACK_GAMEPLAY), OL_END };
 static const OlRowDef kOlCombat[] = {
+    OLV(OLS_DIFF, "combat", "Difficulty"),  // v3.81 L0: row 1 (difficulty.inc; not stored)
     OLV(OLS_OHK, "combat", "One-Hit Kill"), OLV(OLS_PACT, "combat", "Dark Pact"), OLV(OLS_QC, "combat", "Quick Charge"),
     OLV(OLS_STEAL, "combat", "Life Steal"), OLV(OLS_AMMO, "combat", "Ammo Saver"),
     OLV(OLS_UNBREAK, "combat", "Unbreakable"),  // v3.65 RZ365A: L365-6 (W-E's record on the Special origin page)
@@ -510,7 +515,7 @@ static const OlRowDef kOlItemSp[] = {  // v3.78 CH378b
 static const OlRowDef kOlEnemySp[] = {  // v3.78 CH378b
     OLCH(CNR_ESITEM, OLW_ENEMYSPAWNS_ENEMY_L, OLW_ENEMYSPAWNS_ENEMY_D, "enemyspawns", "Enemy"),
     OLCH(CNR_ESSHARE, OLW_ENEMYSPAWNS_SHARE_L, OLW_ENEMYSPAWNS_SHARE_D, "enemyspawns", "Share"),
-    OLCH(CNR_GHOST, OLW_ENEMYSPAWNS_ALL_GHOSTS_L, OLW_ENEMYSPAWNS_ALL_GHOSTS_D, "enemyspawns", "All Ghosts"),  // v3.80 L0: was Chances > Ghost Share
+    OLCH(CNR_GHOST, OLW_ENEMYSPAWNS_ALL_VICTIMS_L, OLW_ENEMYSPAWNS_ALL_VICTIMS_D, "enemyspawns", "All Victims"),  // v3.80 L0: was Chances > Ghost Share
     OLV(OLS_RZ_GHOSTSAPPEAR, "enemyspawns", "Ghosts Appear"),  // v3.80 L0: was Enemy Types > Story Ghosts (an OLK_VALUE row on a table page)
     OLCH(CNR_ESGRAPH, OLW_ENEMYSPAWNS_GRAPH_L, OLW_ENEMYSPAWNS_GRAPH_D, "enemyspawns", "Graph"),
     OLCH(CNR_ESRESET, OLW_ENEMYSPAWNS_RESET_THIS_PAGE_L, OLW_ENEMYSPAWNS_RESET_THIS_PAGE_D, "enemyspawns", "Reset This Page"),
@@ -518,7 +523,7 @@ static const OlRowDef kOlEnemySp[] = {  // v3.78 CH378b
 static const OlRowDef kOlFineTune[] = {
     OLCH(CNR_ITEM, OLW_FINETUNE_ITEM_L, OLW_FINETUNE_ITEM_D, "finetune", "Item"),
     OLCH(CNR_CHANCE, OLW_FINETUNE_CHANCE_L, OLW_FINETUNE_CHANCE_D, "finetune", "Chance"),
-    OLCH(CNR_FOLLOW, OLW_FINETUNE_FOLLOW_RARITY_L, OLW_FINETUNE_FOLLOW_RARITY_D, "finetune", "Follow Rarity"),  // v3.80 L0: renamed (G2: the action clears the hand-set chance, as before)
+    OLCH(CNR_FOLLOW, OLW_FINETUNE_RESET_ITEM_L, OLW_FINETUNE_RESET_ITEM_D, "finetune", "Reset Item"),  // v3.81 G3: renamed (was Follow Rarity): clears the hand-set chance of this item
     OLCH(CNR_RESET, OLW_FINETUNE_RESET_THIS_ENEMY_L, OLW_FINETUNE_RESET_THIS_ENEMY_D, "finetune", "Reset This Enemy"),
     OL_BACK(OLW_BACK_ENEMY_DROPS), OL_END };
 

@@ -13,6 +13,9 @@ The four special filters are rough stand-ins of screenfx.inc's looks (applied af
 Usage: py -3 tools/dof_fog_preview.py [--out DIR]   (default: <tree>/../fog_stills when run in a staging sandbox, else
        staging/v380/fog_stills). Writes fog_levels.png, fog_colours.png, fog_worlds.png, fog_special.png, fog_ramp.png;
        v3.80 E4b: fog_scatter.png (Fog Scatter), fog_banding.png (E4's vs E4b's slice spacing).
+       v3.81 F2: fog_scatter.png is the bright-pass Scatter (floor + depth weight, tint, screen blend); fog_complex.png (Simple vs
+       Complex in three worlds, the drift over time and a camera turn), fog_complex_visions.png (Complex under the five visions).
+       Complex ports fog_sim.h FogCplxPlan / FogCplxBand / FogCplxVtxA / FogCplxOffset / FogNoiseFill (the same seeded noise).
 """
 import os
 import re
@@ -30,9 +33,9 @@ PLAYER_W = 520.0
 
 def default_out():
     up = os.path.dirname(ROOT)
-    if os.path.basename(up).lower() == 'v380':  # a sandbox: staging/v380/sbF -> staging/v380/fog_stills
+    if re.match(r'v\d{3}$', os.path.basename(up).lower()):  # a sandbox: staging/v381/sbF -> staging/v381/fog_stills
         return os.path.join(up, 'fog_stills')
-    return os.path.join(ROOT, 'staging', 'v380', 'fog_stills')
+    return os.path.join(ROOT, 'staging', 'v381', 'fog_stills')
 
 
 # ---------------------------------------------------------------- the tables, read from fog_sim.h
@@ -64,17 +67,43 @@ COLRGB = c_array('kFogColRgb')
 SPECK = c_array('kFogSpecK')
 SPECRGB = c_array('kFogSpecRgb')
 ULTRA_K = c_define('FOG_ULTRA_K')
+THICK_K = c_define('FOG_THICK_K')               # v3.81 F1
+NOPLAYER = c_define('FOG_START_NOPLAYER')       # v3.81 F1
+IR_START = c_define('FOG_IR_START')             # v3.81 F1: Infrared Vision's lamp
+IR_SPAN = c_define('FOG_IR_SPAN')
+IR_MAXA = c_define('FOG_IR_MAXA')
 PLAYER_K = c_define('FOG_PLAYER_K')
 SLICES = int(c_define('FOG_SLICES'))
-SCAT_TOP = c_define('FOG_SCAT_TOP')
-SCATK = c_array('kFogScatK')
 SCATSPECK = c_array('kFogScatSpecK')
+SCAT_TH = c_define('FOG_SCAT_TH')              # v3.81 F2: the bright pass
+SCAT_GAIN = c_define('FOG_SCAT_GAIN')
+SCAT_K = c_define('FOG_SCAT_K')
+SCATFLOOR = c_array('kFogScatFloor')
+SCATSPREAD = c_array('kFogScatSpread')
+CPLX_ROWS = int(c_define('FOG_CPLX_ROWS'))      # v3.81 F2: Complex Fog
+CPLX_SPAN_P = c_define('FOG_CPLX_SPAN_P')
+CPLX_NLO = c_define('FOG_CPLX_NLO')
+CPLX_HIGH_K = c_define('FOG_CPLX_HIGH_K')
+CPLX_BAND_W = c_define('FOG_CPLX_BAND_W')
+CPLX_FOV = c_define('FOG_CPLX_FOV')
+CPLX_SPECK = c_array('kFogCplxSpecK')
+CPLX_SPEED = c_array('kFogCplxSpeed')
+CPLX_WIND = [[float(v) for v in re.findall(r'(-?[0-9.]+)f', r)] for r in
+             re.findall(r'\{([^{}]*)\}', re.search(r'kFogCplxWind\[2\]\[2\]\s*=\s*\{(.*?)\};', SRC).group(1))]
+NOISE_SEED = int(re.search(r'#define FOG_NOISE_SEED (0x[0-9A-Fa-f]+)u', SRC).group(1), 16)
 WORLD = {}
 for st, rgb in re.findall(r'case (\d+):\s*return (0x[0-9A-Fa-f]+)u;', SRC):
     WORLD[int(st)] = int(rgb, 16)
 WORLD_DEF = int(re.search(r'return (0x[0-9A-Fa-f]+)u;\s*\}\s*static const unsigned kFogColRgb', SRC).group(1), 16)
-LEVELS = ['Off', 'Low', 'Medium', 'High', 'Ultra']
-DENS = ['Low', 'Medium', 'High']
+def c_words(name):
+    m = re.search(r'%s\[[A-Z_]*\]\s*=\s*\{([^}]*)\}' % re.escape(name), SRC)
+    return re.findall(r'"([^"]*)"', m.group(1))
+
+
+LEVELS = c_words('kFogName')     # v3.81 F1: + Thick (read from fog_sim.h)
+DENS = c_words('kFogDenName')    # v3.81 F1: + Very High, Closest
+THICK = LEVELS.index('Thick')
+ULTRA = LEVELS.index('Ultra')
 COLS = ['World', 'Grey', 'White', 'Black', 'Brown', 'Green', 'Blue', 'Red']
 WORLDS = {2: 'Subway', 3: 'Forest', 4: 'Water Prison', 5: 'Building', 6: 'Apartment', 7: 'Hospital'}
 
@@ -85,10 +114,32 @@ def ease_t(t):
 
 
 def start_w(level, dens, pw):
-    s = START[dens] * (ULTRA_K if level == 4 else 1.0)
-    if pw > 0 and pw * PLAYER_K > s:
-        s = pw * PLAYER_K
+    s = START[dens] * (ULTRA_K if level == ULTRA else THICK_K if level == THICK else 1.0)
+    if pw > 0:
+        if pw * PLAYER_K > s:
+            s = pw * PLAYER_K
+    elif s < NOPLAYER:
+        s = NOPLAYER
     return s
+
+
+def ramp(maxa, s, span, n=SLICES):
+    """fog_sim.h FogRampPlan (v3.81 F1: shared by the fog and the IR lamp)"""
+    ws = [s * span ** ease_inv((i + 0.5) / n) for i in range(n)]
+    A = [maxa * (i + 1) / n for i in range(n)]
+    plan, keep = [], 1.0
+    for i in range(n):
+        want = 1 - (1 - A[i]) / keep if keep > 1e-6 else 0.0
+        b8 = min(255, max(0, int(want * 255 + 0.5)))
+        plan.append((ws[i], b8, A[i]))
+        keep *= 1 - b8 / 255.0
+    return plan
+
+
+def ir_lamp(pw, k=1.0):
+    """fog_sim.h FogIrLampPlan: black beyond 300 over a short span (she stays lit)"""
+    s = max(IR_START, pw * PLAYER_K) if pw > 0 else IR_START
+    return ramp(IR_MAXA * min(k, 1.0), s, IR_SPAN)
 
 
 def ease_inv(y):
@@ -118,20 +169,31 @@ def make_plan(level, dens, pw, k, n=SLICES, old=False):
     return plan
 
 
-def scat_plan(plan, scat, spec):
-    """fog_sim.h FogScatPlan: the 8-bit grey d per slice (the layer adds (blur x d)^2)"""
-    f = SCAT_TOP * SCATK[scat] * SCATSPECK[spec]
-    out, prev = [], 0.0
+def scat_plan(plan, scat, spec, rgb):
+    """fog_sim.h FogScatPlan (v3.81 F2): floor weight + per-slice depth weights, S = factor x min(1, 0.35 + top), tint"""
+    f = SCATSPECK[spec] if 0 < scat < 3 else 0.0
+    if f <= 0 or not plan:
+        return None
+    top = plan[-1][2]
+    S = SCAT_K * f * min(1.0, 0.35 + top)
+    g, prev = [], 0.0
     for wi, b8, a in plan:
-        G = f * a
-        g = G - prev if G > prev else 0.0
-        out.append((wi, min(255, int(g ** 0.5 * 255 + 0.5))))
-        prev = max(G, prev)
-    return out
+        g.append((wi, S * (1 - SCATFLOOR[scat]) * (a - prev) / top))
+        prev = a
+    c = rgbf(rgb) * 255
+    m = c.max()
+    tint = 0.55 + 0.45 * c / m if m > 0 else np.ones(3, np.float32)
+    th = min(0.9, max(SCAT_TH, float(rgbf(rgb) @ LUMA) * top + 0.1))  # FogScatThreshold (luma)
+    return S * SCATFLOOR[scat], g, tint, SCATSPREAD[scat], th
 
 
-def blur_of(img):
-    """a stand-in of depth of field's chain: down to an eighth (box), up to full (bilinear-ish)"""
+def blur_of(img, spread=0.0):
+    """a stand-in of depth of field's chain: down to an eighth (box), up to full (bilinear-ish); spread: the 4 taps' offset
+    in texels of the quarter-size level (v3.81 F2: High's 2 texels ~ the 1/16 level)"""
+    if spread > 0:
+        q = blur_of(img)
+        d = int(round(spread * 4))
+        return 0.25 * (np.roll(q, (d, d), (0, 1)) + np.roll(q, (d, -d), (0, 1)) + np.roll(q, (-d, d), (0, 1)) + np.roll(q, (-d, -d), (0, 1)))
     h8, w8 = H // 8, W // 8
     small = img[:h8 * 8, :w8 * 8].reshape(h8, 8, w8, 8, 3).mean(axis=(1, 3))
     pil = Image.fromarray((np.clip(small, 0, 1) * 255).astype(np.uint8)).resize((W // 4, H // 4), Image.BILINEAR)
@@ -154,8 +216,128 @@ def colour(col, stage, spec):
     return COLRGB[col], 1.0
 
 
+LUMA = np.array([0.299, 0.587, 0.114], np.float32)
+
+
 def rgbf(v):
     return np.array([(v >> 16) & 255, (v >> 8) & 255, v & 255], np.float32) / 255.0
+
+
+# ---------------------------------------------------------------- v3.81 F2: Complex Fog (fog_sim.h, ported)
+def cplx_plan(level, dens, pw, k, n=SLICES):
+    if level <= 0 or k <= 0:
+        return []
+    return ramp(MAXA[level] * min(k, 1.0), start_w(level, dens, pw), SPAN[dens] ** CPLX_SPAN_P, n)
+
+
+def noise_tex(seed=NOISE_SEED):
+    """FogNoiseFill: tileable value noise, 4 octaves (lattice 8 .. 64), stretched to NLO .. 1 (x 255)"""
+    N = 256
+    M = 0xFFFFFFFF
+    ys, xs = np.mgrid[0:N, 0:N].astype(np.uint64)
+    v = np.zeros((N, N), np.float64)
+
+    def hsh(s, x, y):
+        h = (np.uint64(s) ^ ((x * np.uint64(0x8DA6B343)) & np.uint64(M)) ^ ((y * np.uint64(0xD8163841)) & np.uint64(M))) & np.uint64(M)
+        h ^= h >> np.uint64(13)
+        h = (h * np.uint64(0x5BD1E995)) & np.uint64(M)
+        h ^= h >> np.uint64(15)
+        return (h & np.uint64(0xFFFF)).astype(np.float64)
+
+    def ease(t):
+        return t * t * (3 - 2 * t)
+
+    for o, (c, amp) in enumerate(zip((8, 16, 32, 64), (0.5, 0.27, 0.15, 0.08))):
+        cs = N // c
+        x0, y0 = xs // np.uint64(cs), ys // np.uint64(cs)
+        x1, y1 = (x0 + np.uint64(1)) % np.uint64(c), (y0 + np.uint64(1)) % np.uint64(c)
+        tx = ease((xs % np.uint64(cs)).astype(np.float32).astype(np.float64) / cs)
+        ty = ease((ys % np.uint64(cs)).astype(np.float32).astype(np.float64) / cs)
+        s_ = (seed + o * 0x9E3779B9) & M
+        a, b, cc, d = hsh(s_, x0, y0), hsh(s_, x1, y0), hsh(s_, x0, y1), hsh(s_, x1, y1)
+        v += amp * ((a + (b - a) * tx) * (1 - ty) + (cc + (d - cc) * tx) * ty) / 65535.0
+    n = (v - v.min()) / (v.max() - v.min())
+    return np.minimum(255, ((CPLX_NLO + (1 - CPLX_NLO) * n) * 255 + 0.5).astype(np.int32)).astype(np.float32) / 255.0
+
+
+NOISE = None
+
+
+def sample(tex, u, v):
+    """bilinear, WRAP (texel centres at (i + 0.5) / 256)"""
+    N = tex.shape[0]
+    x, y = u * N - 0.5, v * N - 0.5
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
+    fx, fy = x - x0, y - y0
+    x0, y0 = x0 % N, y0 % N
+    x1, y1 = (x0 + 1) % N, (y0 + 1) % N
+    return (tex[y0, x0] * (1 - fx) + tex[y0, x1] * fx) * (1 - fy) + (tex[y1, x0] * (1 - fx) + tex[y1, x1] * fx) * fy
+
+
+def cplx_band(yf, yh, gs):
+    s_ = (yf - yh) * gs if gs else 0.0 * yf
+    t = np.clip((s_ + CPLX_BAND_W) / (2 * CPLX_BAND_W), 0, 1)
+    return CPLX_HIGH_K + (1 - CPLX_HIGH_K) * t * t * (3 - 2 * t)
+
+
+def cplx_rep(i, n, st):
+    f = i / (n - 1) if n > 1 else 0.0
+    return (1.3 + 1.7 * f) * (2.3 if st else 1.0)
+
+
+def cplx_par(i, n):
+    return 1.6 - 0.8 * (i / (n - 1) if n > 1 else 0.0)
+
+
+def cplx_offset(i, n, st, t, yaw, pitch, spec):
+    """the wind phase after t seconds (FogCplxWindStep summed) + the camera's parallax (FogCplxOffset, yawSign +1)"""
+    import math
+    f = i / (n - 1) if n > 1 else 0.0
+    sp = (1.5 - 0.9 * f) * CPLX_SPEED[spec] * t
+    tiles = max(1.0, math.floor(2 * math.pi * cplx_rep(i, n, st) * cplx_par(i, n) / CPLX_FOV + 0.5))
+    u = CPLX_WIND[st][0] * sp + yaw * tiles / (2 * math.pi)
+    v = CPLX_WIND[st][1] * sp + pitch * cplx_rep(i, n, st) * cplx_par(i, n) / CPLX_FOV
+    return u % 1.0, v % 1.0
+
+
+def complex_fog(img, z, plan, rgb, spec=0, t=0.0, yaw=0.0, pitch=0.0, yh=0.45, gs=1):
+    """the slices as noise strips: alpha = vertex alpha (b8 x band, rows linear) x noise stage 0 x noise stage 1"""
+    global NOISE
+    if NOISE is None:
+        NOISE = noise_tex()
+    ys, xs = np.mgrid[0:H, 0:W].astype(np.float32)
+    yf = ys / H
+    rows = np.arange(CPLX_ROWS + 1) / CPLX_ROWS
+    col = rgbf(rgb)
+    n = len(plan)
+    for i, (wi, b8, _a) in enumerate(plan):
+        va = np.array([min(b8, int(b8 * min(1.0, max(0.0, cplx_band(r, yh, gs))) + 0.5)) for r in rows], np.float32) / 255.0
+        vrow = np.interp(yf[:, 0], rows, va)[:, None]
+        n0 = sample(NOISE, xs / H * cplx_rep(i, n, 0) + cplx_offset(i, n, 0, t, yaw, pitch, spec)[0],
+                    yf * cplx_rep(i, n, 0) + cplx_offset(i, n, 0, t, yaw, pitch, spec)[1])
+        n1 = sample(NOISE, xs / H * cplx_rep(i, n, 1) + cplx_offset(i, n, 1, t, yaw, pitch, spec)[0],
+                    yf * cplx_rep(i, n, 1) + cplx_offset(i, n, 1, t, yaw, pitch, spec)[1])
+        a = np.where(z > wi, vrow * n0 * n1, 0.0)[..., None]
+        img = img * (1 - a) + col * a
+    return img
+
+
+def fogged_cplx(base, z, level, dens, col, stage=3, spec=0, k=1.0, scat=0, t=0.0, yaw=0.0, pitch=0.0):
+    rgb, _sk = colour(col, stage, spec)
+    plan = cplx_plan(level, dens, PLAYER_W, k * CPLX_SPECK[spec])
+    img = complex_fog(base, z, plan, rgb, spec, t, yaw, pitch)
+    if spec == 4:
+        img = img * (1 - alpha_at(ir_lamp(PLAYER_W, k), z)[..., None])
+    if scat and plan:
+        sp = scat_plan(plan, scat, spec, rgb)
+        if sp:
+            base_w, gs_, tint, spread, th = sp
+            g = np.full_like(z, base_w)
+            for wi, gi in gs_:
+                g = np.where(z > wi, g + gi, g)
+            B = np.clip(((blur_of(img, spread) @ LUMA)[..., None] - th) * SCAT_GAIN, 0, 1)
+            img = img + np.minimum(B * g[..., None] * tint, 1.0) * (1 - img)
+    return img
 
 
 # ---------------------------------------------------------------- the stand-in scene: a corridor, view depth per pixel
@@ -199,12 +381,18 @@ def fogged(base, z, level, dens, col, stage=3, spec=0, k=1.0, scat=0, old=False)
     plan = make_plan(level, dens, PLAYER_W, k * sk, old=old)
     a = alpha_at(plan, z)[..., None]
     img = base * (1 - a) + rgbf(rgb) * a
+    if spec == 4:  # v3.81 F1: Infrared Vision's lamp, drawn after the fog in black
+        img = img * (1 - alpha_at(ir_lamp(PLAYER_W, k), z)[..., None])
     if scat and plan:
-        sp = scat_plan(plan, scat, spec)
-        g = np.zeros_like(z)
-        for wi, d8 in sp:
-            g = np.where(z > wi, g + (d8 / 255.0) ** 2, g)
-        img = np.clip(img + g[..., None] * blur_of(img) ** 2, 0, 1)
+        sp = scat_plan(plan, scat, spec, rgb)
+        if sp:
+            base_w, gs, tint, spread, th = sp
+            g = np.full_like(z, base_w)
+            for wi, gi in gs:
+                g = np.where(z > wi, g + gi, g)
+            B = np.clip(((blur_of(img, spread) @ LUMA)[..., None] - th) * SCAT_GAIN, 0, 1)
+            glow = np.minimum(B * g[..., None] * tint, 1.0)
+            img = img + glow * (1 - img)  # the screen blend
     return img
 
 
@@ -228,6 +416,9 @@ def special(img, spec, body, mono=False):
         e = np.clip((gx + gy) * 6, 0, 1)
         v = 0.15 + 0.5 * lum
         return np.clip(np.stack([v * 0.7, v * 0.85, v], -1) + e[..., None] * np.array([0.6, 0.8, 1.0]), 0, 1)
+    if spec == 4:  # v3.81 F1: Infrared Vision, a grey-white mono stand-in (E2 owns the real look)
+        v = np.clip(lum * 2.2, 0, 1)
+        return np.stack([v, v, v * 0.95], -1)
     return img
 
 
@@ -307,8 +498,30 @@ def main():
     for lv in (2, 3, 4):
         for sc in range(3):
             cells.append(('Fog %s, Density Medium, Scatter %s' % (LEVELS[lv], ['Off', 'Low', 'High'][sc]), fogged(base, z, lv, 1, 0, scat=sc)))
-    sheet(cells, 3, 'Fog Scatter (E4b): depth of field\'s blur of the fogged picture, squared, added where the fog is (lamps glow; '
-          'the figure gets none)', os.path.join(out, 'fog_scatter.png'))
+    sheet(cells, 3, 'Fog Scatter (v3.81 F2): bright pass sat((blur - %.2f) x %.0f) of the fogged picture, tinted, screen blend; weight '
+          'floor (Low %.2f / High %.2f) + the fog\'s depth part; High a wider halo' % (SCAT_TH, SCAT_GAIN, SCATFLOOR[1], SCATFLOOR[2]),
+          os.path.join(out, 'fog_scatter.png'))
+    cells = []
+    for st in (2, 3, 7):  # v3.81 F2: three worlds, Simple vs Complex, the drift over time and a turn
+        cells.append(('%s: Simple, Fog High, Medium' % WORLDS[st], fogged(base, z, 3, 1, 0, stage=st)))
+        cells.append(('%s: Complex, Fog High, Medium' % WORLDS[st], fogged_cplx(base, z, 3, 1, 0, stage=st)))
+        cells.append(('%s: Complex, 8 s later' % WORLDS[st], fogged_cplx(base, z, 3, 1, 0, stage=st, t=8.0)))
+        cells.append(('%s: Complex, turned 20 deg right' % WORLDS[st], fogged_cplx(base, z, 3, 1, 0, stage=st, yaw=0.35)))
+    for lv, dn, lab in ((ULTRA, 2, 'Ultra, High'), (THICK, DENS.index('Closest'), 'Thick, Closest'), (1, 0, 'Low, Low')):
+        cells.append(('Forest: Simple, %s' % lab, fogged(base, z, lv, dn, 0)))
+        cells.append(('Forest: Complex, %s' % lab, fogged_cplx(base, z, lv, dn, 0)))
+        cells.append(('Forest: Complex, %s, Scatter High' % lab, fogged_cplx(base, z, lv, dn, 0, scat=2)))
+        cells.append(('Forest: Complex, %s, looking down 0.2' % lab, fogged_cplx(base, z, lv, dn, 0, pitch=0.2)))
+    sheet(cells, 4, 'Complex Fog (v3.81 F2): the same slices as noise strips (two drifting layers, parallax, thick below the horizon); '
+          'never thicker than Simple\'s top', os.path.join(out, 'fog_complex.png'))
+    cells = []
+    for name, spec, mono in (('Night Vision', 1, False), ('Night Mono', 1, True), ('Infrared Vision', 4, False),
+                             ('Thermal Vision', 2, False), ('Spirit Vision', 3, False)):
+        simple = fogged(base, z, 3, 1, 0, spec=spec) if spec != 3 else base
+        cells.append((name + ': Simple, Fog High, Medium', special(simple, spec, body, mono)))
+        cells.append((name + ': Complex, Fog High, Medium', special(fogged_cplx(base, z, 3, 1, 0, spec=spec), spec, body, mono)))
+    sheet(cells, 2, 'Complex Fog under the five visions (stand-in filters): NV / Mono x0.6, IR x0.5 slow drift + lamp, Thermal cold x0.5, '
+          'Spirit x0.35 pale (Simple: none)', os.path.join(out, 'fog_complex_visions.png'))
     cells = []
     for name, old in (('E4 (smoothstep spacing)', True), ('E4b (equal steps)', False)):
         for dn in (1, 2):
@@ -316,6 +529,14 @@ def main():
     sheet(cells, 2, 'Banding: E4 vs E4b, Fog Ultra, Colour Grey (16 slices; E4b: every step maxA / 16)',
           os.path.join(out, 'fog_banding.png'))
     ramp_chart(os.path.join(out, 'fog_ramp.png'))
+    # v3.81 F1: the new words (appended) and Infrared Vision (k 0.5 dark grey + its lamp's black falloff)
+    vh, cl = DENS.index('Very High'), DENS.index('Closest')
+    cells = [('Fog %s, Density %s' % (LEVELS[lv], DENS[dn]), fogged(base, z, lv, dn, 0))
+             for lv, dn in ((ULTRA, 2), (THICK, 2), (ULTRA, vh), (THICK, vh), (ULTRA, cl), (THICK, cl))]
+    for lv, dn in ((0, 1), (3, 1), (THICK, cl)):
+        cells.append(('Infrared Vision: Fog %s, %s' % (LEVELS[lv], DENS[dn]), special(fogged(base, z, lv, dn, 0, spec=4), 4, body)))
+    sheet(cells, 3, 'v3.81: Thick, Very High, Closest (the figure is never fogged); Infrared Vision (stand-in look): fog x0.5 dark '
+          'grey, then the lamp: black beyond %.0f over x%.1f' % (IR_START, IR_SPAN), os.path.join(out, 'fog_v381.png'))
 
 
 if __name__ == '__main__':

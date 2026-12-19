@@ -2579,7 +2579,7 @@ static void EchoWarm(void *dev)
 static int EchoLook(void)  // 3 Spirit Vision, 1 Thermal, 2 night vision, 0 the normal look (as DpLookNow)
 {
     const int f = g_fxOn ? (int)g_fx[FX_FILTER] : 0;
-    return f == FXF_GHOST ? 3 : f == FXF_THERMAL ? 1 : (f == FXF_NV || f == FXF_NVMONO) ? 2 : 0;
+    return f == FXF_GHOST ? 3 : f == FXF_THERMAL ? 1 : (f == FXF_NV || f == FXF_NVMONO || f == FXF_IRFILM) ? 2 : 0;  // v3.81 E1: Infrared Vision = the night-vision look
 }
 static int EchoPrepareAll(void)  // every shadow's matrices this frame; the number to draw
 {

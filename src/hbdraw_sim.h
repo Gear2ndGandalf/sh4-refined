@@ -28,6 +28,15 @@
 //   Night Vision / Night Mono: an amplifier display. A black bezel with phosphor corner brackets, the fill as lit segments
 //        (the one at the reading brighter), the amplifier's scan lines on the screen rows, its grain, a slow refresh roll,
 //        Night Vision's phosphor bloom round the fill; Night Mono the same in white phosphor greys, no bloom.
+//   v3.81 V2 (the user, 2026-12-19: Infrared Vision and Memo Sketch "both strongly change the world view like Thermal and
+//   Spirit Vision"; Red Remains and Rust wear Night Mono's look, hudbars.inc HbThemeLookNow):
+//   Infrared Vision: an infrared film viewer. A violet-black glass bezel ringed by a thin bright edge line, the fill white
+//        phosphor (victims a cool white, bosses a warm white) with a halation glow round it, a glowing bright edge at the
+//        reading that shimmers, thin dense scan lines, a faint refresh roll and film grain; white tick marks at the quarters.
+//   Memo Sketch: a pencil drawing on the memo paper. A paper strip in a hand-drawn ink outline that boils (re-drawn four
+//        times a second, as hand animation), the fill a sepia ink wash (victims graphite blue-grey, bosses red ink) with
+//        diagonal hatching, cross-hatched below a quarter of the health, a scribbled ink stroke at the reading, red pencil
+//        ticks at the quarters. The only look whose fill is darker than its empty part (ink on paper).
 #ifndef HBDRAW_SIM_H
 #define HBDRAW_SIM_H
 #include <math.h>
@@ -158,6 +167,18 @@ static const HbdPal kHbdPal[HBT_N] = {
       { { 0xE6E6E6u, 0x6A6A6Au }, { 0xFFFFFFu, 0x9C9C9Cu }, { 0xD4D4D4u, 0x545454u } },
       { 0xFFFFFFu, 0xFFFFFFu, 0xFFFFFFu }, 0xFFFFFFu, 0xA0A0A0u, 0xFFFFFFu, 0xF0F0F0u, 0xE4E4E4u, 0xFFFFFFu,
       { 0xDCDCDCu, 0x5E5E5Eu }, 0x0C0C0Cu, { 0xBEBEBEu, 0x4E4E4Eu } },
+    // v3.81 V2: Infrared Vision: violet-black glass, white phosphor; vein = the halation's colour per kind; caseHi = the
+    // bright edge line
+    { 0x000000u, 0x0C0A12u, 0x000000u, 0xFFFFFFu, 0x140E20u, 0x06040Au,
+      { { 0xFFFFFFu, 0xD4D0DCu }, { 0xEEF6FFu, 0xB4C4D8u }, { 0xFFF2E4u, 0xD8C8B8u } },
+      { 0xFFE4ECu, 0xE8F0FFu, 0xFFE0D0u }, 0xFFFFFFu, 0x9C96B0u, 0xFFFFFFu, 0xF4F0FFu, 0xFFFFFFu, 0xFFFFFFu,
+      { 0xE4DCFFu, 0x6A6290u }, 0x0A0812u, { 0xE0E0E8u, 0x5A5A66u } },
+    // v3.81 V2: Memo Sketch: rim = the ink line, back = the paper, fill = the ink wash (monsters sepia, victims graphite,
+    // bosses red ink), vein = the hatching's ink per kind, mark = red pencil; the chip a pencil smudge (dark when it lands)
+    { 0x2A1A0Eu, 0xF0E6D0u, 0xE6DCC4u, 0x5A3E28u, 0xF8F2E4u, 0xEEE6D2u,
+      { { 0x6A4428u, 0x3A2414u }, { 0x4A5A6Au, 0x26323Eu }, { 0x7A2A1Cu, 0x401208u } },
+      { 0x1E120Au, 0x141C24u, 0x2A0A04u }, 0x4A3A2Cu, 0xB4A894u, 0xF8F0E0u, 0x3A2A1Eu, 0x2A1A0Eu, 0xA83224u,
+      { 0x6A5A8Au, 0x3A2E58u }, 0xF0E8D4u, { 0x8A8478u, 0x4A463Eu } },
 };
 
 // the look drawn now: HBT_* and the overlays' strength (1; the Night Visions at Ultra 1.35). Low and Medium act as High under a
@@ -167,7 +188,7 @@ static void HbdLookSet(int look, float fsK, HbdLook *l)
 {
     if (look <= HBT_STOCK || look >= HBT_N) look = HBT_STOCK;
     l->look = look;
-    l->over = (look == HBT_NV || look == HBT_MONO) && fsK > 1.0f ? (fsK < 1.35f ? fsK : 1.35f) : 1.0f;
+    l->over = (look == HBT_NV || look == HBT_MONO || look == HBT_IR) && fsK > 1.0f ? (fsK < 1.35f ? fsK : 1.35f) : 1.0f;
 }
 
 // ---------------------------------------------------------------- one bar's input (hudbars.inc HbDraw) and its geometry
@@ -694,6 +715,163 @@ static void HbdNight(HbdSink *s, const HbdIn *d, const HbdGeo *g, const HbdPal *
     }
 }
 
+// ---------------------------------------------------------------- v3.81 V2 Infrared Vision: an infrared film viewer
+static void HbdInfra(HbdSink *s, const HbdIn *d, const HbdGeo *g, const HbdPal *p, float a, float now)
+{
+    const float px = g->px, W = g->W, x0 = g->x0, x1 = g->x1, y0 = g->y0, y1 = g->y1, hy1 = g->hy1, xe = g->xe;
+    const int k = g->kind;
+    const float yb = g->rev ? g->ry1 + 2.0f * px : y1 + 2.0f * px;  // the scan lines' and the grain's bottom
+    const float shim = 0.85f + 0.15f * sinf(now * 7.3f + HbdRnd(d->id * 2654435761u) * 6.2832f);  // the edge's shimmer
+    int i;
+    // the glass bezel ringed by a thin bright edge line, the dark glass inside
+    HbdRect(s, x0 - 4.0f * px, y0 - 4.0f * px, x1 + 4.0f * px, y1 + 4.0f * px, HbdArgb(0x000000u, 0.30f * a), HbdArgb(0x000000u, 0.30f * a));
+    HbdRect(s, x0 - 3.0f * px, y0 - 3.0f * px, x1 + 3.0f * px, y1 + 3.0f * px, HbdArgb(p->caseHi, 0.50f * a), HbdArgb(p->caseHi, 0.38f * a));
+    HbdRect(s, x0 - 2.0f * px, y0 - 2.0f * px, x1 + 2.0f * px, y1 + 2.0f * px, HbdArgb(p->case0, 0.94f * a), HbdArgb(p->case1, 0.94f * a));
+    HbdRect(s, x0, y0, x1, y1, HbdArgb(p->back0, 0.94f * a), HbdArgb(p->back1, 0.94f * a));
+    HbdRise(s, d, g, p, a, now);
+    HbdChip(s, d, g, p, a, 0.62f);
+    // the halation round the fill (the film's glow round bright light)
+    if (xe > x0 + 0.5f * px) {
+        const unsigned c = HbdArgb(p->vein[k], 0.16f * a), c0 = HbdArgb(p->vein[k], 0.0f);
+        HbdRect(s, x0 - 2.0f * px, y0 - 6.0f * px, xe + 2.0f * px, y0 - 3.0f * px, c0, c);
+        HbdRect(s, x0 - 2.0f * px, y1 + 3.0f * px, xe + 2.0f * px, y1 + 6.0f * px, c, c0);
+    }
+    // the fill: white phosphor, a lit top line, the bright edge at the reading (it shimmers) with its glow past the end
+    if (xe > x0 + 0.25f * px) {
+        HbdRect(s, x0, y0, xe, hy1, HbdArgb(p->fill[k][0], 0.97f * a), HbdArgb(p->fill[k][1], 0.97f * a));
+        HbdRect(s, x0, y0, xe, y0 + px, HbdArgb(p->sheen, 0.40f * a), HbdArgb(p->sheen, 0.40f * a));
+        if (d->shown < 0.995f) {
+            HbdRect(s, xe - 1.5f * px, y0 - px, xe + 0.5f * px, hy1 + px, HbdArgb(0xFFFFFFu, 0.95f * shim * a), HbdArgb(0xFFFFFFu, 0.95f * shim * a));
+            HbdRectH(s, xe + 0.5f * px, y0, xe + 3.5f * px, hy1, HbdArgb(0xFFFFFFu, 0.40f * shim * a), HbdArgb(0xFFFFFFu, 0.0f));
+        }
+    }
+    // white ticks at the quarters (bosses: tenths) above the glass
+    for (i = 1; i < g->nq; ++i) {
+        const float xq = x0 + W * (float)i / (float)g->nq, ht = (i * 2 == g->nq ? 5.0f : 3.5f) * px;
+        HbdRect(s, xq - 0.5f * px, y0 - 3.0f * px - ht, xq + 0.5f * px, y0 - 3.0f * px, HbdArgb(p->mark, 0.70f * a), HbdArgb(p->mark, 0.70f * a));
+    }
+    HbdGuard(s, d, g, p, a);
+    if (d->locked) HbdLock(s, g, p, a, 2, 0.0f);
+    // the revive bar: white phosphor on the glass, a bright edge at the countdown
+    if (g->rev) {
+        const float ka = d->a * d->revA, ks = HbdSat(d->seal), kc = (1.0f - ks) * ka;
+        if (ks < 1.0f) {
+            const float xr = x0 + W * HbdSat(d->revFrac);
+            HbdRevBack(s, g, p, kc, 0);
+            HbdRect(s, x0, g->ry0, xr, g->ry1, HbdArgb(p->rev[0], 0.92f * kc), HbdArgb(p->rev[1], 0.92f * kc));
+            if (d->revFrac > 0.01f) HbdRect(s, xr - px, g->ry0 - px, xr + px, g->ry1 + px, HbdArgb(0xFFFFFFu, 0.85f * kc), HbdArgb(0xFFFFFFu, 0.85f * kc));
+        }
+        HbdSeal(s, d, g, p, ks * ka, 0);
+    }
+    // thin dense scan lines on the screen's rows (every 2 px units, 1 px thick), a faint refresh roll, film grain
+    {
+        const float step = floorf(2.0f * px + 0.5f), th = floorf(0.5f * px + 0.5f) > 1.0f ? floorf(0.5f * px + 0.5f) : 1.0f;
+        const float ka = 0.14f * a;
+        float y = ceilf((y0 - 2.0f * px) / step) * step;
+        int guard = 0;
+        for (; y < yb && guard < 64; y += step, ++guard)
+            HbdRect(s, x0 - 2.0f * px, y, x1 + 2.0f * px, y + th, HbdArgb(0x000000u, ka), HbdArgb(0x000000u, ka));
+    }
+    {
+        const float span = yb - (y0 - 3.0f * px), ry = y0 - 3.0f * px + span * HbdFrac(now / 2.2f);
+        HbdRect(s, x0 - 2.0f * px, ry, x1 + 2.0f * px, ry + 1.5f * px, HbdArgb(0xFFFFFFu, 0.0f), HbdArgb(0xFFFFFFu, 0.10f * a));
+    }
+    {
+        const unsigned tick = (unsigned)(now * 24.0f), sd = HbdHash(tick * 2654435761u ^ d->id * 40503u ^ 0x1F3u);
+        for (i = 0; i < 5; ++i) {
+            const float gx = x0 + W * HbdRnd(sd + (unsigned)i * 2u), gy = y0 + (yb - px - y0) * HbdRnd(sd + (unsigned)i * 2u + 1u);
+            HbdRect(s, gx, gy, gx + px, gy + px, HbdArgb(0xFFFFFFu, 0.30f * a), HbdArgb(0xFFFFFFu, 0.30f * a));
+        }
+    }
+}
+
+// ---------------------------------------------------------------- v3.81 V2 Memo Sketch: a pencil drawing on the memo paper
+// one hatch stroke at 45 degrees (bottom-left to top-right; dir -1: bottom-right to top-left) starting at xa on the bottom
+// row, clipped to the box x0..xe, ya..yb (top..bottom)
+static void HbdHatch(HbdSink *s, float xa, float x0, float xe, float ya, float yb, float w, int dir, unsigned c)
+{
+    const float h = yb - ya;
+    float t0 = 0.0f, t1 = 1.0f, xs, xt;
+    if (!(h > 0.0f) || !(xe > x0)) return;
+    // x(t) = xa + dir * t * h, t 0..1 (y from yb up to ya)
+    if (dir > 0) {
+        if (xa < x0) t0 = (x0 - xa) / h;
+        if (xa + h > xe) t1 = (xe - xa) / h;
+    } else {
+        if (xa > xe) t0 = (xa - xe) / h;
+        if (xa - h < x0) t1 = (xa - x0) / h;
+    }
+    if (!(t1 > t0 + 0.02f)) return;
+    xs = xa + (float)dir * t0 * h, xt = xa + (float)dir * t1 * h;
+    HbdLine(s, xs, yb - t0 * h, xt, yb - t1 * h, w, c, c);
+}
+static void HbdSketch(HbdSink *s, const HbdIn *d, const HbdGeo *g, const HbdPal *p, float a, float now)
+{
+    const float px = g->px, W = g->W, x0 = g->x0, x1 = g->x1, y0 = g->y0, y1 = g->y1, hy1 = g->hy1, xe = g->xe, hh = g->hh;
+    const int k = g->kind;
+    const unsigned boil = (unsigned)(int)floorf(now * 4.0f), seed = HbdHash(d->id * 2246822519u ^ boil * 0x9E3779B9u);
+    const float fh = hy1 - y0, sp = 0.38f * hh > 2.5f * px ? 0.38f * hh : 2.5f * px;  // the hatching's spacing
+    int i, j;
+#define HBD_J(n) ((HbdRnd(seed + (unsigned)(n)) - 0.5f) * 1.2f * px)  // the line's boil: up to 0.6 px units
+    // the paper strip (a light shadow under it), the empty part the same paper
+    HbdRect(s, x0 - 3.0f * px, y0 - 2.0f * px, x1 + 4.0f * px, y1 + 4.0f * px, HbdArgb(0x000000u, 0.18f * a), HbdArgb(0x000000u, 0.18f * a));
+    HbdRect(s, x0 - 2.0f * px, y0 - 2.0f * px, x1 + 2.0f * px, y1 + 2.0f * px, HbdArgb(p->back0, 0.95f * a), HbdArgb(p->back1, 0.95f * a));
+    HbdRise(s, d, g, p, a, now);
+    HbdChip(s, d, g, p, a, 0.55f);
+    // the fill: an ink wash, hatched (cross-hatched below a quarter of the health: the drawing darkens as it dies)
+    if (xe > x0 + 0.25f * px) {
+        const unsigned hc = HbdArgb(p->vein[k], 0.70f * a);
+        const int n = (int)((xe - x0 + fh) / sp) + 1;
+        HbdRect(s, x0, y0, xe, hy1, HbdArgb(p->fill[k][0], 0.88f * a), HbdArgb(p->fill[k][1], 0.92f * a));
+        for (j = 0; j < (n < 28 ? n : 28); ++j)
+            HbdHatch(s, x0 - fh + sp * ((float)j + 0.5f) + HBD_J(100 + j), x0, xe, y0, hy1, 0.8f * px, 1, hc);
+        if (d->shown < 0.25f)
+            for (j = 0; j < (n < 28 ? n : 28); ++j)
+                HbdHatch(s, x0 + sp * ((float)j + 0.5f) + HBD_J(140 + j), x0, xe, y0, hy1, 0.8f * px, -1, hc);
+        // the scribbled stroke at the reading: an ink line a little past the fill's top and bottom
+        if (d->shown < 0.995f)
+            HbdLine(s, xe + HBD_J(1), y0 - 1.5f * px, xe + HBD_J(2), hy1 + 1.5f * px, 1.4f * px, HbdArgb(p->rim, 0.90f * a), HbdArgb(p->rim, 0.90f * a));
+    }
+    // the hand-drawn outline: top and bottom in six boiling segments, the sides one each, a second lighter stroke
+    // overshooting the corners
+    for (j = 0; j < 2; ++j) {
+        const float yl = j ? y1 + 1.5f * px : y0 - 1.5f * px;
+        const unsigned c = HbdArgb(p->rim, 0.90f * a);
+        float lx = x0 - 1.5f * px, ly = yl + HBD_J(10 + 8 * j);
+        for (i = 1; i <= 6; ++i) {
+            const float nx = x0 - 1.5f * px + (W + 3.0f * px) * (float)i / 6.0f, ny = yl + HBD_J(11 + 8 * j + i);
+            HbdLine(s, lx, ly, nx, ny, 1.2f * px, c, c);
+            lx = nx, ly = ny;
+        }
+        HbdLine(s, x0 - 3.5f * px, yl + 0.8f * px * (j ? -1.0f : 1.0f) + HBD_J(30 + j), x1 + 3.5f * px, yl + HBD_J(32 + j), 0.7f * px,
+                HbdArgb(p->rim, 0.40f * a), HbdArgb(p->rim, 0.40f * a));
+    }
+    HbdLine(s, x0 - 1.5f * px + HBD_J(40), y0 - 2.5f * px, x0 - 1.5f * px + HBD_J(41), y1 + 2.5f * px, 1.2f * px, HbdArgb(p->rim, 0.90f * a),
+            HbdArgb(p->rim, 0.90f * a));
+    HbdLine(s, x1 + 1.5f * px + HBD_J(42), y0 - 2.5f * px, x1 + 1.5f * px + HBD_J(43), y1 + 2.5f * px, 1.2f * px, HbdArgb(p->rim, 0.90f * a),
+            HbdArgb(p->rim, 0.90f * a));
+    // red pencil ticks at the quarters (bosses: tenths) above the outline
+    for (i = 1; i < g->nq; ++i) {
+        const float xq = x0 + W * (float)i / (float)g->nq + HBD_J(50 + i), ht = (i * 2 == g->nq ? 3.5f : 2.5f) * px;
+        HbdLine(s, xq, y0 - 3.0f * px, xq + 0.6f * px, y0 - 3.0f * px - ht, px, HbdArgb(p->mark, 0.80f * a), HbdArgb(p->mark, 0.80f * a));
+    }
+    HbdGuard(s, d, g, p, a);
+    if (d->locked) HbdLock(s, g, p, a, 2, 0.0f);
+    // the revive bar: violet ink on a paper strip in an ink outline
+    if (g->rev) {
+        const float ka = d->a * d->revA, ks = HbdSat(d->seal), kc = (1.0f - ks) * ka;
+        if (ks < 1.0f) {
+            const float xr = x0 + W * HbdSat(d->revFrac);
+            HbdRevBack(s, g, p, kc, 0);
+            HbdRect(s, x0, g->ry0, xr, g->ry1, HbdArgb(p->rev[0], 0.90f * kc), HbdArgb(p->rev[1], 0.90f * kc));
+            if (d->revFrac > 0.01f) HbdLine(s, xr + HBD_J(60), g->ry0 - px, xr + HBD_J(61), g->ry1 + px, 1.2f * px, HbdArgb(p->rim, 0.90f * kc),
+                                          HbdArgb(p->rim, 0.90f * kc));
+        }
+        HbdSeal(s, d, g, p, ks * ka, 0);
+    }
+#undef HBD_J
+}
+
 // ---------------------------------------------------------------- one bar: returns the triangles it added
 static int HbdBar(HbdSink *s, const HbdIn *d, const HbdLook *l, float H, float now)
 {
@@ -712,6 +890,8 @@ static int HbdBar(HbdSink *s, const HbdIn *d, const HbdLook *l, float H, float n
     case HBT_SPIRIT: HbdSpirit(s, d, &g, p, a, now); break;
     case HBT_NV: HbdNight(s, d, &g, p, a, now, l->over, 0); break;
     case HBT_MONO: HbdNight(s, d, &g, p, a, now, l->over, 1); break;
+    case HBT_IR: HbdInfra(s, d, &g, p, a, now); break;      // v3.81 V2
+    case HBT_SKETCH: HbdSketch(s, d, &g, p, a, now); break;  // v3.81 V2
     default: HbdBase(s, d, &g, p, a, now); break;
     }
     return (s->n - n0) / 3;

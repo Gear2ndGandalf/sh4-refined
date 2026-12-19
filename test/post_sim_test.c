@@ -74,7 +74,7 @@ static void TestFilters(void)
         CHECK(PP_FILTERS == 14, "14 filters");
         CHECK(!PpWith(kPpGradeWith, REDREM) && !PpWith(kPpGradeWith, IRFILM) && !PpWith(kPpGradeWith, SKETCH) && PpWith(kPpGradeWith, RUST),
               "grading: not under Red Remains / Infrared Film / Memo Sketch, under Rust");
-        CHECK(PpWith(kPpBloomWith, REDREM) && PpWith(kPpBloomWith, IRFILM) && PpWith(kPpBloomWith, RUST) && PpWith(kPpBloomWith, SKETCH) &&
+        CHECK(PpWith(kPpBloomWith, REDREM) && !PpWith(kPpBloomWith, IRFILM) && PpWith(kPpBloomWith, RUST) && PpWith(kPpBloomWith, SKETCH) &&  // v3.81 E1: Infrared Vision: no bloom row (its own glow)
               PpWith(kPpLensWith, REDREM) && PpWith(kPpLensWith, IRFILM) && PpWith(kPpLensWith, RUST) && PpWith(kPpLensWith, SKETCH),
               "bloom and the lens under the four new filters");
     }
@@ -781,8 +781,164 @@ static void TestSkyGuard(void)
     }
 }
 
+// v3.81 E2: the vision glow (Vg*): which filters, k = vision + Bloom capped, the cap below white, the auto-gain, the easing,
+// the shaders' forms and constants
+static void TestVisionGlow(void)
+{
+    VgLook v;
+    float c[8][4], o[3], A, t;
+    static const float one[3] = { 1, 1, 1 }, zero[3] = { 0, 0, 0 }, dim[3] = { 0.1f, 0.1f, 0.1f };
+    int f, b, r, i, at, ok;
+    const char *why;
+    for (f = 0, ok = 1; f < PP_FILTERS; ++f)
+        if ((VgKind(f) != VG_NONE) != (f == 5 || f == 6 || f == 11)) ok = 0;
+    CHECK(ok, "glow: exactly Night Vision, Night Mono and Infrared Vision");
+    CHECK(!VgLookFor(0, PPB_ULTRA, &v) && !VgLookFor(7, PPB_ULTRA, &v) && !VgLookFor(8, PPB_OFF, &v), "glow: none under None, Thermal, Spirit Vision");
+    CHECK(VgLookFor(5, PPB_OFF, &v) && fabsf(v.k - 1.2f) < 1e-5f, "glow NV, Bloom Off: k 1.2 (works with Bloom Off) %.2f", v.k);
+    CHECK(VgLookFor(6, PPB_OFF, &v) && fabsf(v.k - 1.0f) < 1e-5f, "glow Mono, Bloom Off: k 1.0 %.2f", v.k);
+    CHECK(VgLookFor(11, PPB_OFF, &v) && fabsf(v.k - 1.6f) < 1e-5f && v.tint[0] > 0.9f && v.tint[1] > 0.9f, "glow IR: k 1.6, white %.2f", v.k);
+    CHECK(VgLookFor(5, PPB_LOW, &v) && v.k > 1.2f && fabsf(v.k - VG_K_CAP) < 1e-5f, "glow NV + Bloom Low adds, capped at 2.2 (%.2f)", v.k);
+    CHECK(VgLookFor(6, PPB_LOW, &v) && fabsf(v.k - 2.1f) < 1e-5f, "glow Mono + Bloom Low = 1.0 + 1.1 (%.2f)", v.k);
+    for (f = 5, ok = 1; f <= 11; f += 1)
+        for (b = 0; b < PPB_N; ++b)
+            if (VgLookFor(f, b, &v) && (v.k > VG_K_CAP + 1e-5f || v.th < 0.2f || v.th > 0.6f)) ok = 0;
+    CHECK(ok, "glow: k never above the cap, the threshold in 0.2 .. 0.6 at every Bloom level");
+    CHECK(PsLint(kPsVgComp, 64, &at, &why) == PSL_OK, "glow composite: proven forms (%s at %d)", why, at);
+    CHECK(PsLint(kPsVgAdapt, 64, &at, &why) == PSL_OK, "glow adapt: proven forms (%s at %d)", why, at);
+    for (f = 5, ok = 1; f <= 11; ++f)
+        for (b = 0; b < PPB_N; ++b) {
+            if (!VgLookFor(f, b, &v)) continue;
+            VgCompConsts(&v, c);
+            for (r = 0; r < 8; ++r) for (i = 0; i < 4; ++i) if (c[r][i] < -1.0f || c[r][i] > 1.0f) ok = 0;
+        }
+    for (t = 0.0f; t < 1.0f; t += 0.05f) {
+        VgAdaptConsts(t, 0, c);
+        for (r = 0; r < 8; ++r) for (i = 0; i < 4; ++i) if (c[r][i] < -1.0f || c[r][i] > 1.0f) ok = 0;
+    }
+    CHECK(ok, "glow: every constant in -1 .. 1");
+    // the cap: the strongest glow (k 2.2, a fully bright frame and mean) over a frame at 0.95 stays below white
+    VgLookFor(11, PPB_ULTRA, &v);
+    VgCompPixel(&v, one, 1.0f, o);
+    CHECK(o[0] <= VG_CAP + 1e-5f && o[1] <= VG_CAP + 1e-5f && o[2] <= VG_CAP * 1.05f, "glow: at most the cap (%.3f %.3f %.3f)", o[0], o[1], o[2]);
+    CHECK(PpScreen(o[1], 0.95f) < 0.995f && PpScreen(o[1], 0.0f) < 0.9f, "glow: never fully white (0.95 -> %.3f, black -> %.3f)", PpScreen(o[1], 0.95f), PpScreen(o[1], 0.0f));
+    CHECK(o[1] > 0.8f, "glow IR Ultra blinds: a lamp at the cap (%.3f)", o[1]);
+    // the auto-gain: a dim glow in a dark room (m 0) vs a bright place (m 0.5): about (1 + B m) more
+    VgLookFor(5, PPB_OFF, &v);
+    {
+        float d0[3], d1[3];
+        VgCompPixel(&v, dim, 0.0f, d0);
+        VgCompPixel(&v, dim, 0.5f, d1);
+        CHECK(d0[1] > 0.05f && d0[1] < 0.2f, "glow NV dark room: a lamp's glare, not a white-out (%.3f)", d0[1]);
+        CHECK(fabsf(d1[1] / d0[1] - (1.0f + VG_BOOST * 0.5f)) < 0.02f, "glow: a bright place x (1 + B m) (%.3f)", d1[1] / d0[1]);
+        CHECK(d0[1] > d0[0] * 2.0f && d0[1] > d0[2] * 2.0f, "glow NV green");
+        VgCompPixel(&v, zero, 1.0f, d1);
+        CHECK(d1[1] == 0.0f, "glow: nothing bright, nothing added");
+    }
+    // the easing: fresh = the mean at once; up 95 % in 0.5 s, down 2 s (steps of VG_TICK_S)
+    A = VgAdaptStep(0.3f, one, 0.0f, 1);
+    CHECK(fabsf(A - 1.0f) < 1e-4f, "ease: a new pair takes the mean at once (%.3f)", A);
+    for (A = 0.0f, i = 0; i < 5; ++i) A = VgAdaptStep(A, one, VG_TICK_S, 0);
+    CHECK(A > 0.93f && A < 0.97f, "ease: up to about 95 %% in 0.5 s (%.3f)", A);
+    for (A = 1.0f, i = 0; i < 5; ++i) A = VgAdaptStep(A, zero, VG_TICK_S, 0);
+    CHECK(A > 0.4f, "ease: down slowly (0.5 s: still %.3f)", A);
+    for (; i < 20; ++i) A = VgAdaptStep(A, zero, VG_TICK_S, 0);
+    CHECK(A < 0.07f, "ease: down to about 5 %% in 2 s (%.3f)", A);
+    A = VgAdaptStep(0.0f, one, 5.0f, 0);
+    CHECK(A < 0.8f && A > 0.5f, "ease: a 5 s gap is one capped step (%.3f)", A);
+    CHECK(VgRate(-1.0f, 1.0f) == 0.0f && VgRate(0.1f, 0.0f) == 0.0f, "ease: no step for a bad time");
+}
+
+// v3.81 E3: Darkness (post_sim.h Dk*)
+static void TestDarkness(void)
+{
+    int at, v, k, i;
+    const char *why = "";
+    float a;
+    DkLook L;
+    CHECK(PsLint(kPsPpDark, 64, &at, &why) == PSL_OK, "darkness: proven forms (%s at %d)", why, at);
+    // the words (the ini's, fxrows.inc's order; new values only at the end)
+    CHECK(DK_N == 4 && DkParse("Off") == DK_OFF && DkParse("low") == DK_LOW && DkParse(" HIGH ") == DK_HIGH &&
+          DkParse("Pitch Black") == DK_PITCH && DkParse("pitchblack") == DK_PITCH && DkParse("3") == DK_PITCH, "darkness: words");
+    CHECK(DkParse("4") == -1 && DkParse("") == -1 && DkParse("Pitch") == -1 && DkParse(NULL) == -1 && DkParse("Black") == -1,
+          "darkness: not values");
+    for (v = 0; v < DK_N; ++v) CHECK(DkParse(kDkName[v]) == v, "darkness: each name reads back %d", v);
+    CHECK(DkLevel(-1) == DK_OFF && DkLevel(DK_N) == DK_OFF && DkLevel(DK_HIGH) == DK_HIGH, "darkness: level clamp");
+    // the vision gate: lifted under the three night visions only
+    for (v = 0; v < 14; ++v)
+        CHECK(DkGate(v) == !(v == VG_F_NV || v == VG_F_MONO || v == VG_F_IR), "darkness: vision gate filter %d", v);
+    // the phase gate and the ease
+    CHECK(DkTarget(DK_LOW, 1, 0) == 1 && DkTarget(DK_LOW, 1, 1) == 0 && DkTarget(DK_LOW, 1, 2) == -1 &&
+          DkTarget(DK_LOW, 0, 0) == -1 && DkTarget(DK_OFF, 1, 0) == 0, "darkness: play 1, cut-scene 0, pause / menu hold, Off 0");
+    for (a = 0.0f, i = 0; i < 30; ++i) a = DkStep(a, 1, 1.0f / 60.0f);
+    CHECK(a == 1.0f, "darkness: in within 0.5 s (%.3f)", a);
+    for (i = 0; i < 15; ++i) a = DkStep(a, 0, 1.0f / 60.0f);
+    CHECK(a > 0.45f && a < 0.55f, "darkness: half out at 0.25 s (%.3f)", a);
+    for (i = 0; i < 16; ++i) a = DkStep(a, 0, 1.0f / 60.0f);
+    CHECK(a == 0.0f, "darkness: out within 0.5 s (%.3f)", a);
+    CHECK(DkStep(0.3f, -1, 0.1f) == 0.3f && DkStep(0.3f, 1, -1.0f) == 0.3f && DkStep(0.0f, 1, 9.0f) == 0.5f &&
+          DkStep(-5.0f, -1, 0.1f) == 0.0f, "darkness: hold, a bad time, a capped step, a bad strength");
+    // the look: strength 0 = the frame; each level darker than the one before; monotonic; the lights lose the most
+    for (k = 0; k <= 10; ++k) {
+        const float in[3] = { k / 10.0f, k / 10.0f, k / 10.0f };
+        float o[3];
+        DkLookAt(DK_PITCH, 0.0f, &L), DkPixel(&L, in, o);
+        CHECK(fabsf(o[0] - in[0]) < 1e-5f && fabsf(o[2] - in[2]) < 1e-5f, "darkness: strength 0 is the plain frame (%d)", k);
+    }
+    for (v = DK_LOW; v < DK_N; ++v) {
+        float s;
+        for (s = 0.25f; s <= 1.0f; s += 0.25f) {
+            float prev = -1.0f;
+            DkLookAt(v, s, &L);
+            for (k = 0; k <= 255; ++k) {
+                const float in[3] = { k / 255.0f, k / 255.0f, k / 255.0f };
+                float o[3];
+                DkPixel(&L, in, o);
+                if (!(o[0] >= prev - 1e-6f) || !(o[0] <= in[0] + 1e-6f) || !(o[0] >= 0.0f)) {
+                    CHECK(0, "darkness: level %d at %.2f monotonic and never brighter (grey %d: %.4f after %.4f)", v, s, k, o[0], prev);
+                    break;
+                }
+                prev = o[0];
+            }
+        }
+    }
+    {
+        static const float kGrey[3] = { 0.2f, 0.5f, 1.0f };
+        float o[DK_N][3][3];
+        for (v = DK_LOW; v < DK_N; ++v)
+            for (i = 0; i < 3; ++i) {
+                const float in[3] = { kGrey[i], kGrey[i], kGrey[i] };
+                DkLookAt(v, 1.0f, &L), DkPixel(&L, in, o[v][i]);
+            }
+        for (i = 0; i < 3; ++i)
+            CHECK(o[DK_HIGH][i][0] < o[DK_LOW][i][0] && o[DK_PITCH][i][0] < o[DK_HIGH][i][0], "darkness: each level darker (grey %.1f)", kGrey[i]);
+        CHECK(o[DK_LOW][2][0] / 1.0f < o[DK_LOW][0][0] / 0.2f, "darkness: Low takes more off the lights than off the shadows");
+        CHECK(o[DK_PITCH][0][0] < 0.02f && o[DK_PITCH][2][0] > 0.15f, "darkness: Pitch Black: shadows black, a lamp still reads (%.3f, %.3f)",
+              o[DK_PITCH][0][0], o[DK_PITCH][2][0]);
+        CHECK(o[DK_LOW][1][0] > 0.3f, "darkness: Low keeps a mid grey readable (%.3f)", o[DK_LOW][1][0]);
+    }
+    {  // colours keep their hue (one factor per pixel; Pitch Black squares each channel: more saturated, never a new hue)
+        const float in[3] = { 0.8f, 0.4f, 0.2f };
+        float o[3];
+        DkLookAt(DK_HIGH, 1.0f, &L), DkPixel(&L, in, o);
+        CHECK(o[0] > o[1] && o[1] > o[2] && o[2] >= 0.0f, "darkness: a warm colour stays warm");
+    }
+    {  // the constants fit ps.1.1 (-1 .. 1) and keep the alpha
+        float c[8][4];
+        for (v = DK_LOW; v < DK_N; ++v) {
+            int r, ok = 1;
+            DkLookAt(v, 1.0f, &L), DkConsts(&L, c);
+            for (r = 0; r < 8; ++r)
+                for (i = 0; i < 4; ++i) ok &= c[r][i] >= -1.0f && c[r][i] <= 1.0f;
+            CHECK(ok, "darkness: constants in range (level %d)", v);
+            CHECK(c[0][3] == 0.0f && c[2][3] == 0.0f && c[3][3] == 1.0f && c[4][3] == 0.0f, "darkness: alpha kept (level %d)", v);
+        }
+    }
+}
+
 int main(void)
 {
+    TestDarkness();  // v3.81 E3
+    TestVisionGlow();  // v3.81 E2
     TestSkyGuard();  // v3.66 WP366
     TestReadBackTrust();  // v3.61 MERGE
     TestPx347();  // v3.47 PX347

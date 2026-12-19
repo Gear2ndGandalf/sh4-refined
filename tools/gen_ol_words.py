@@ -41,7 +41,10 @@ MAX = {'L': 18, 'V': 13, 'D': 52, 'T': 28, 'S': 52}  # label, value, description
 # v3.59 TV359: one named value at 14 (Effects > Filter "Thermal Vision"; tools\valbox_check.py: the Effects box takes it at
 # every Menu Font); every other value keeps 13 (gen_layout.py MAX_VALUE_EXC, test\ol_words_test.c MaxFor)
 MAX_EXC = {'OLW_EFFECTS_FILTER_V_THERMAL_VISION': 14,  # v3.59 TV359
-           'OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION': 14}  # v3.80: the same word on the same page (the same value box)
+           'OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION': 14,  # v3.80: the same word on the same page (the same value box)
+           'OLW_EFFECTS_FILTER_V_INFRARED_VISION': 15,  # v3.81 L0: Infrared Film is renamed Infrared Vision (a special vision)
+           'OLW_EFFECTS_TOGGLE_VISION_V_INFRARED_VISION': 15,
+           'OLW_ENEMYSPAWNS_ALL_VICTIMS_D': 78}  # v3.81 L0: the user's wording (names the five story ghosts); G1 gives it room
 # PLAN section 3: delayed settings end with "Next room.". The plan's Randomizer value lines drop it "to stay one line";
 # every one of them still fits 52 with it, so R1 keeps the delay on screen: the _VDT_ / _DT variants (lint-checked)
 TAG = ' Next room.'

@@ -44,9 +44,11 @@ static int Max(char kind) { return kind == 'L' ? 18 : kind == 'V' ? 13 : kind ==
 static int MaxFor(char kind, const char *name, const char *s)
 {
     if (kind == 'V' && (!strcmp(name, "OLW_EFFECTS_FILTER_V_THERMAL_VISION") || !strcmp(name, "OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION")) && !strcmp(s, "Thermal Vision")) return 14;  // v3.80 L0: the second 14-letter value (Toggle Vision)
+    if (kind == 'V' && (!strcmp(name, "OLW_EFFECTS_FILTER_V_INFRARED_VISION") || !strcmp(name, "OLW_EFFECTS_TOGGLE_VISION_V_INFRARED_VISION")) && !strcmp(s, "Infrared Vision")) return 15;  // v3.81 L0
+    if (kind == 'D' && !strcmp(name, "OLW_ENEMYSPAWNS_ALL_VICTIMS_D")) return 78;  // v3.81 L0: the user's wording (names the five story ghosts)
     return Max(kind);
 }
-static int ShowMax(const char *show) { return !strcmp(show, "Thermal Vision") ? 14 : 13; }  // v3.59 TV359
+static int ShowMax(const char *show) { return !strcmp(show, "Infrared Vision") ? 15 : !strcmp(show, "Thermal Vision") ? 14 : 13; }  // v3.81 L0: Infrared Vision 15  // v3.59 TV359
 
 typedef struct { char kind; const char *s, *name; } Word;
 #define OL_W(k, s, n) { k, s, n },
@@ -177,7 +179,7 @@ static void TestMaps(void)
     for (i = 0; i < SKV_N; ++i) {  // v3.80 E1: the screen words of spiritkey_sim.h are the layout's words
         static const char *const kLay[SKV_N] = { OLW_EFFECTS_TOGGLE_VISION_V_OFF, OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_VISION,
                                                  OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_MONO, OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION,
-                                                 OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION };
+                                                 OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION, OLW_EFFECTS_TOGGLE_VISION_V_INFRARED_VISION };  // v3.81 E1
         CHECK(!strcmp(kSkShow[i], kLay[i]), "Toggle Vision value %d: kSkShow %s, layout %s", i, kSkShow[i], kLay[i]);
         CHECK(!strcmp(OlShow(OLM_EFFECTS_TOGGLE_VISION, kSkSetIni[i]), kLay[i]), "Toggle Vision: ini %s shows %s", kSkSetIni[i],
               OlShow(OLM_EFFECTS_TOGGLE_VISION, kSkSetIni[i]));
@@ -381,7 +383,7 @@ static void TestV365(void)
     // v3.80 L0: the weight rows are gone (OL_PLAN_WROWS removed); the reasons are still composed with the Chances Share lines
     typedef struct { const char *page, *name, *line; } WRow;
     static const WRow kW[] = { { "chances", "Share", OLW_ITEMSPAWNS_SHARE_D }, { "chances", "Share", OLW_ENEMYSPAWNS_SHARE_D },
-                               { "chances", "All Weapons", OLW_ITEMSPAWNS_ALL_WEAPONS_D }, { "chances", "All Ghosts", OLW_ENEMYSPAWNS_ALL_GHOSTS_D } };
+                               { "chances", "All Weapons", OLW_ITEMSPAWNS_ALL_WEAPONS_D }, { "chances", "All Victims", OLW_ENEMYSPAWNS_ALL_VICTIMS_D } };
     static const char *const kDeps[] = { OLW_RANDO_INCLUDE_ROOM_VD_OFF, OLW_RANDO_INCLUDE_ROOM_VD_ON, OLW_RANDO_CHANCES_D,
                                          OLW_CHANCES_ENEMY_DROPS_D, OLW_CHANCES_ITEM_RARITY_D };
     const int nw = (int)(sizeof kW / sizeof kW[0]);
@@ -406,7 +408,7 @@ static void TestV365(void)
             if (n > worst) worst = n;
         }
     }
-    for (i = 0; i < nw; ++i) CHECK(strlen(kW[i].line) + 4 <= 80 && strlen(kW[i].name) + 4 <= 40, "%s / %s: its line and label fit", kW[i].page, kW[i].name);
+    for (i = 0; i < nw; ++i) CHECK(strlen(kW[i].line) + 4 <= 112 &&  /* v3.81 L0: 112 = layout.inc g_txtOl4 slot (All Victims' line is 78) */  strlen(kW[i].name) + 4 <= 40, "%s / %s: its line and label fit", kW[i].page, kW[i].name);
     // v3.65 FIX3 E1: OLW_RZ_SEED_LINE is gone (the code builds "Seed n, new each New Game" itself)
     printf("v3.65: %d reasons x %d lines composed, the longest %d\n", WTW_N - 1, nw + 5, worst);
 }

@@ -124,11 +124,11 @@ typedef char PvFqOrder[PVS_LOW == FQS_LOW && PVS_MEDIUM == FQS_MEDIUM && PVS_HIG
 // FqFsFloor): never below High under the four special filters; the stored value stays as set (the other filters use it).
 // Every draw reads it (the filter pass, its plain copy and mix, Ultra's look and constants, the bars' looks), so the
 // game, the Effects page's preview and the pause capture share the floor.
-static int PvFsSpecial(int f) { return f == FXF_NV || f == FXF_NVMONO || f == FXF_THERMAL || f == FXF_GHOST; }
+static int PvFsSpecial(int f) { return f == FXF_NV || f == FXF_NVMONO || f == FXF_THERMAL || f == FXF_GHOST || f == FXF_IRFILM; }  // v3.81 E1: + Infrared Vision
 static int PvFsFor(int f) { return FqFsFloor((int)g_pvFs, PvFsSpecial(f), g_pvFsFloorOn); }
 static int PvFsNow(void) { return PvFsFor((int)g_fx[FX_FILTER]); }
 // v3.80 E3: Memo Sketch reads the plain copy at every strength (its wash: MsPass's t1); every other filter: Low / Medium only
-static int PvFsSketchCopy(int f) { return f == FXF_SKETCH; }
+static int PvFsSketchCopy(int f) { return f == FXF_SKETCH || f == FXF_RUST; }  // v3.81 E4: + Rust (RuPass's t2)
 // v3.62 SK362: spiritkey.inc: the Spirit Vision key's drain lays this plain copy back over Spirit Vision after its switch
 static int SkWantsCopy(int f);     // PvFsGrab: the copy is wanted this frame
 static float SkMixAlpha(float a);  // PvFsMix: the larger of Filter Strength's mix and the drain's
@@ -2292,8 +2292,8 @@ static void PvFsConstsApply(int f, float c[][4])
     if (v != PVS_ULTRA) return;
     if (fam == PVT_REDREM) { FxRrConsts(kPvFsK[PVS_ULTRA], c); return; }  // v3.80 E2: orange-reds count too, a little more lift
     if (fam == PVT_IRFILM) { FxIrConsts(kPvFsK[PVS_ULTRA], c); return; }  // v3.80 E2: the matrix x 1.35 from identity
-    if (fam == PVT_RUST) { FxRuConsts(kPvFsK[PVS_ULTRA], c); return; }    // v3.80 E3: the reach and the stain's contrast x 1.35
-    if (fam == PVT_SKETCH) { FxMsConsts(kPvFsK[PVS_ULTRA], c); return; }  // v3.80 E3: the ink and the wash x 1.35
+    if (fam == PVT_RUST) { FxRuConsts(kPvFsK[PVS_ULTRA], c); return; }    // v3.81 E4: edges, run-off and the flat darks' reach x 1.35
+    if (fam == PVT_SKETCH) { FxMsConsts(kPvFsK[PVS_ULTRA], c); return; }  // v3.81 E4: a lighter wash, ink x 1.15, the paper grain
     for (r = 0; r < FX_NPSC; ++r)
         if (PvFsConstK(fam, v, r))
             for (k = 0; k < 3; ++k) c[r][k] *= kPvFsK[PVS_ULTRA];
@@ -2514,7 +2514,7 @@ static int PvFilterDesc(int f)
         OLW_EFFECTS_FILTER_VD_NONE, OLW_EFFECTS_FILTER_VD_CRT, OLW_EFFECTS_FILTER_VD_VIVID, OLW_EFFECTS_FILTER_VD_SEPIA,
         OLW_EFFECTS_FILTER_VD_OLD_FILM, OLW_EFFECTS_FILTER_VD_NIGHT_VISION, OLW_EFFECTS_FILTER_VD_NIGHT_MONO,
         OLW_EFFECTS_FILTER_VD_THERMAL_VISION, OLW_EFFECTS_FILTER_VD_SPIRIT_VISION, OLW_EFFECTS_FILTER_VD_VIGNETTE,  // v3.59 TV359: Thermal Vision
-        OLW_EFFECTS_FILTER_VD_RED_REMAINS, OLW_EFFECTS_FILTER_VD_INFRARED_FILM, OLW_EFFECTS_FILTER_VD_RUST,
+        OLW_EFFECTS_FILTER_VD_RED_REMAINS, OLW_EFFECTS_FILTER_VD_INFRARED_VISION, OLW_EFFECTS_FILTER_VD_RUST,
         OLW_EFFECTS_FILTER_VD_MEMO_SKETCH };  // v3.80 E2 (by filter number)
     const int back = g_fxFrame - g_pvBackFrame <= 2 && g_fxFrame >= g_pvBackFrame ? g_pvBack : -1;
     char s[128], k[48];

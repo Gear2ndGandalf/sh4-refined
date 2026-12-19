@@ -451,14 +451,14 @@ static const Interim54 kV354[] = {
     { LP_SOUND, { "sound/Stereo Width", "sound/Voice Volume" /* v3.73 P1 */, "sound/Room Reverb", "sound/Night Mode", "sound/Background", "sound/Audio Device", "display/Renderer", "display/Wide Screen" /* v3.69: was Cut-scene View, Menu Sides */, "display/Frame Pacing" /* v3.70 P5 */, "+" }  /* v3.62 MERGE: Wide Sides */  /* v3.64 OL364: Menu Sides */ },  // v3.62 WS362: + Cut-scene Sides  // v3.61 WS361: + Cut-scene View (the Display fallback, as Renderer)  // v3.60 SD360: + Audio Device  // v3.56 SD356: + Background  // v3.58 PV358: + Renderer (was on Effects)
     { LP_EFFECTS, { "effects/Filter", "effects/Filter Strength", "effects/Toggle Vision", "effects/Bloom", "effects/Colour Grade",
                     "effects/Otherworld Lens", "effects/Film Grain", "effects/Depth of Field", "effects/Shadows", "effects/Setup", "+" } },  // v3.80 L0: Toggle Vision (was Powers > Spirit Key), Setup (Cutscene Filter, Preview moved)
-    { LP_FXSETUP, { "setup/Vision Duration", "setup/Vision Cooldown", "setup/Cutscene Filter", "setup/Preview", "+" } },  // v3.80 L0
-    { LP_DOF, { "dof/In Play", "dof/In Cutscenes", "dof/Fog", "dof/Fog Density", "dof/Fog Colour", "dof/Fog Scatter", "+" } },  // v3.58 PV358  // v3.71 DF371: In Play / In Cutscenes
+    { LP_FXSETUP, { "setup/Vision Duration", "setup/Vision Cooldown", "setup/Cutscene Filter", "setup/Preview", "setup/Darkness", "+" } },  // v3.80 L0; v3.81 L0: + Darkness
+    { LP_DOF, { "dof/In Play", "dof/In Cutscenes", "dof/Fog", "dof/Fog Style", "dof/Fog Density", "dof/Fog Colour", "dof/Fog Scatter", "+" } },  // v3.58 PV358  // v3.71 DF371: In Play / In Cutscenes
     { LP_GRAIN, { "grain/Strength", "grain/Grain Type", "grain/Grain Colour", "+" } },
     { LP_SHADOWS, { "shadows/Edge", "shadows/Darkness", "+" } },
     { LP_GAMEPLAY, { "gameplay/Player", "gameplay/Combat", "gameplay/Items", "gameplay/Enemies", "gameplay/Powers", "gameplay/Randomizer",
                      "gameplay/Custom Content", "gameplay/Log Detail" /* v3.68 C */, "gameplay/About", "+" } },  // v3.66 PK366: + About (L365-8)
     { LP_PLAYER, { "player/Move Speed", "player/Regeneration", "player/Grab Escape", "player/No Clip", "+" } },  // v3.64 OL364: - Medallion (OA1-4)
-    { LP_COMBAT, { "combat/One-Hit Kill", "combat/Dark Pact", "combat/Quick Charge", "combat/Life Steal", "combat/Ammo Saver",
+    { LP_COMBAT, { "combat/Difficulty" /* v3.81 L0 */, "combat/One-Hit Kill", "combat/Dark Pact", "combat/Quick Charge", "combat/Life Steal", "combat/Ammo Saver",
                    "combat/Unbreakable" /* v3.65 RZ365A */, "combat/Medallion" /* v3.80 L0 */, "combat/Lock-On Walk", "+" } },  // v3.59 CT359: + Lock-On Walk
     { LP_ITEMS, { "items/Item Shine", "items/Toolbelt", "items/Item Stacks", "items/Discard Broken" /* v3.65 RZ365A */, "+" } },  // v3.80 L0: - Supply Drops, Medallion, Supply Weights
     { LP_ENEMIES, { "enemies/Extra Enemies", "enemies/Door Chase", "enemies/Pursuit", "enemies/Enemies Return", "enemies/Reveal Method", "+" } },  // v3.58 MN358: Reveal Method (was Fade In)
@@ -472,8 +472,8 @@ static const Interim54 kV354[] = {
     { LP_CHANCES, { "chances/Preset", "chances/Enemy Drops", "chances/Item Rarity", "chances/Item Spawns", "chances/Enemy Spawns", "+" } },  // v3.78 CH378; v3.80 L0: - the four shares, + Item Rarity
     { LP_DROPS, { "drops/Drop Rate", "drops/Enemy", "drops/Rarity", "drops/Chance", "drops/Graph", "drops/Fine Tune", "+" } },  // v3.80 G2: Rarity + Chance (were Common / Uncommon / Rare)
     { LP_ITEMSP, { "itemspawns/Item", "itemspawns/Share", "itemspawns/All Weapons", "itemspawns/Graph", "itemspawns/Reset This Page", "+" } },  // v3.78 CH378b
-    { LP_ENEMYSP, { "enemyspawns/Enemy", "enemyspawns/Share", "enemyspawns/All Ghosts", "enemyspawns/Ghosts Appear", "enemyspawns/Graph", "enemyspawns/Reset This Page", "+" } },
-    { LP_FINETUNE, { "finetune/Item", "finetune/Chance", "finetune/Follow Rarity", "finetune/Reset This Enemy", "+" } },
+    { LP_ENEMYSP, { "enemyspawns/Enemy", "enemyspawns/Share", "enemyspawns/All Victims", "enemyspawns/Ghosts Appear", "enemyspawns/Graph", "enemyspawns/Reset This Page", "+" } },
+    { LP_FINETUNE, { "finetune/Item", "finetune/Chance", "finetune/Reset Item", "finetune/Reset This Enemy", "+" } },
     { LP_RARITY, { "rarity/Item", "rarity/Rarity", "rarity/Share", "rarity/All Weapons", "rarity/Graph", "rarity/Reset This Page", "+" } },  // v3.80 G2
     { LP_YC_MORE, { "+" } },
     { LP_PRESETS, { "+" } },
@@ -521,10 +521,10 @@ static void TestWeights(void)
         }
     // v3.80 L0: the plan's totals (LAYOUT_380: 50 pages, 247 rows of the plan's data; the live count differs by the Back / Exit rows and the rows G2 adds)
     for (lp = 0; lp < LP_MAX; ++lp) rows += OlRowCount(kOlPage[lp].rows, 1);
-    CHECK(NPP == 50 && rows == 247, "the plan: %d pages, %d live rows (want 50 / 247: 247 plan rows + 15 Back rows of the shells - Back / Exit rows)", NPP, rows);
-    CHECK(OlRowCount(kOlPage[LP_COMBAT].rows, 1) == 9 && OlRowCount(kOlPage[LP_ITEMS].rows, 1) == 5 && OlRowCount(kOlPage[LP_RANDO].rows, 1) == 11 &&
-          OlRowCount(kOlPage[LP_EFFECTS].rows, 1) == 11 && OlRowCount(kOlPage[LP_FXSETUP].rows, 1) == 5,
-          "Combat 9, Items 5, Randomizer 11, Effects 11, Setup 5 rows");
+    CHECK(NPP == 50 && rows == 250, "the plan: %d pages, %d live rows (want 50 / 250 (v3.81 L0: +3 rows): 247 plan rows + 15 Back rows of the shells - Back / Exit rows)", NPP, rows);
+    CHECK(OlRowCount(kOlPage[LP_COMBAT].rows, 1) == 10 && OlRowCount(kOlPage[LP_ITEMS].rows, 1) == 5 && OlRowCount(kOlPage[LP_RANDO].rows, 1) == 11 &&
+          OlRowCount(kOlPage[LP_EFFECTS].rows, 1) == 11 && OlRowCount(kOlPage[LP_FXSETUP].rows, 1) == 6,
+          "Combat 10, Items 5, Randomizer 11, Effects 11, Setup 6 rows");
     for (lp = LP_N; lp < LP_MAX; ++lp)  // the walk to the top (look.inc LkTopOf, layout_sim.h OlTopOf): 4 hops allowed
         CHECK(OlTopOf(lp) >= 0, "page %d reaches a top page within 4 hops", lp);
     CHECK(OlTopOf(LP_RARITY) == LP_GAMEPLAY && OlTopOf(LP_FXSETUP) == LP_EFFECTS && OlTopOf(LP_FREE37) == LP_GAMEPLAY,
@@ -607,7 +607,7 @@ int main(void)
         CHECK(OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->kind == OLK_FOLDER && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 6)->arg == LP_YCONTENT &&
               OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 7) && OlRowNth(kOlPage[LP_GAMEPLAY].rows, 0, 7)->src == OLS_LOGDETAIL,
               "v3.68 C: StockMoves=0: the two rows after Randomizer (Blood Colour on Interface)");
-        CHECK(OLS_FOGSCAT == OLS_N - 1 && OLS_PACING == OLS_N - 5 && OLS_CHEATS == OLS_N - 6 && OLS_MOVIES == OLS_N - 7 && OLS_LOGDETAIL == OLS_N - 8 && OLS_CUSTOM == OLS_N - 9,
+        CHECK(OLS_DIFF == OLS_N - 1 && OLS_FOGSTYLE == OLS_N - 2 && OLS_DARK == OLS_N - 3 && OLS_FOGSCAT == OLS_N - 4 && OLS_PACING == OLS_N - 8 && OLS_CHEATS == OLS_N - 9 && OLS_MOVIES == OLS_N - 10 && OLS_LOGDETAIL == OLS_N - 11 && OLS_CUSTOM == OLS_N - 12,  // v3.81 L0: + Darkness, Fog Style, Difficulty
               "v3.68 C / v3.69 P1, P5 / v3.70 P5: the five sources are the last (Your Content, Log Detail, Movies, Your Cheats, Frame Pacing)");
     }
     {   // v3.69: Gameplay > Your Content is a folder (page 39) holding the switch, Your Cheats and Back; Display > Wide Screen (page 38)
@@ -649,9 +649,9 @@ int main(void)
         // v3.65 RZ365A: Combat (13) 7 -> 8 (+ Unbreakable), Items (16) 6 -> 8 (+ Discard Broken, Supply Weights >), Randomizer (19)
         // 8 -> 10 (+ Item Types >, Enemy Types >, Roll Now; - Special Items), the 16 new pages 22 .. 37 (the same with StockMoves=0)
         // v3.66 PK366: Gameplay (5) 8 -> 9 (+ About, L365-8); StockMoves=0: 7 -> 8  (v3.66 MERGE: with IN366's Map Shortcut)
-        static const int kPlanN[LP_MAX] = { 11 /* v3.69: Cut-scene View, Menu Sides to Wide Screen, + the folder; v3.70 P5: + Frame Pacing */, 10 /* v3.66 IN366: + Map Shortcut */, 10, 10 /* v3.73 P1: Sound + Voice Volume */, 11, 11 /* v3.66 PK366: 9; v3.68 C: + Your Content, Log Detail */, 8, 8, 5, 4, 5, 8, 9, 9 /* v3.80 L0: + Medallion */, 7 /* v3.80 E4: + Fog, Fog Density, Fog Colour, Fog Scatter */, 6, 5 /* v3.80 L0: Items */, 7, 6 /* v3.80 L0: Powers */, 11, 5 /* v3.80 L0: Setup */, 7,
+        static const int kPlanN[LP_MAX] = { 11 /* v3.69: Cut-scene View, Menu Sides to Wide Screen, + the folder; v3.70 P5: + Frame Pacing */, 10 /* v3.66 IN366: + Map Shortcut */, 10, 10 /* v3.73 P1: Sound + Voice Volume */, 11, 11 /* v3.66 PK366: 9; v3.68 C: + Your Content, Log Detail */, 8, 8, 5, 4, 5, 8, 9, 10 /* v3.80 L0: + Medallion; v3.81 L0: + Difficulty */, 8 /* v3.80 E4: + Fog, Fog Density, Fog Colour, Fog Scatter; v3.81 L0: + Fog Style */, 6, 5 /* v3.80 L0: Items */, 7, 6 /* v3.80 L0: Powers */, 11, 6 /* v3.80 L0: Setup; v3.81 L0: + Darkness */, 7,
                                             1, 7 /* v3.80 G2: 22 unused, 23 Item Rarity (6 rows + Back), 24 .. 37 unused */, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 1, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ , 6 /* v3.80 L0: Preset, 4 folders, Back */, 7 /* v3.80 G2: Drop Rate, Enemy, Rarity, Chance, Graph, Fine Tune, Back */, 6 /* v3.80 L0: + All Weapons */, 5 /* Fine Tune (48) */, 7 /* v3.80 L0: + All Ghosts, Ghosts Appear */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.63.3 HW3633: Interface (2) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Interface (2) 10 -> 11 (+ HUD Width)  // v3.62 MERGE: WS362 Display (0) 10 -> 11 (+ Wide Sides), SK362 Powers (18) 6 -> 9, HY362 Room 302 (12) 9 -> 10, Henry's Body (17) 7  // v3.59 CT359: Combat (13) 6 -> 7 (+ Lock-On Walk)  // v3.60 SD360: Sound (3) 8 -> 9 (+ Audio Device)  // v3.61 WS361: Display (0) 9 -> 10 (+ Cut-scene View)
-        static const int kV354N[LP_MAX] = { 11, 10, 11, 10 /* v3.69: Renderer, Wide Screen (was Renderer, Cut-scene View, Menu Sides); v3.70 P5: + Frame Pacing; v3.73 P1: + Voice Volume */, 11, 10 /* v3.66 PK366: 8; v3.68 C: + Your Content, Log Detail */, 7, 10, 4, 3, 5, 11 /* v3.66 IN366: Camera + Map Shortcut */, 6, 9 /* v3.80 L0: + Medallion */, 7 /* v3.80 E4: + Fog, Fog Density, Fog Colour, Fog Scatter */, 6, 5 /* v3.80 L0: Items */, 7, 6 /* v3.80 L0: Powers */, 11, 5 /* v3.80 L0: Setup */, 7,
+        static const int kV354N[LP_MAX] = { 11, 10, 11, 10 /* v3.69: Renderer, Wide Screen (was Renderer, Cut-scene View, Menu Sides); v3.70 P5: + Frame Pacing; v3.73 P1: + Voice Volume */, 11, 10 /* v3.66 PK366: 8; v3.68 C: + Your Content, Log Detail */, 7, 10, 4, 3, 5, 11 /* v3.66 IN366: Camera + Map Shortcut */, 6, 10 /* v3.80 L0: + Medallion; v3.81 L0: + Difficulty */, 8 /* v3.80 E4: + Fog, Fog Density, Fog Colour, Fog Scatter; v3.81 L0: + Fog Style */, 6, 5 /* v3.80 L0: Items */, 7, 6 /* v3.80 L0: Powers */, 11, 6 /* v3.80 L0: Setup; v3.81 L0: + Darkness */, 7,
                                             1, 7 /* v3.80 G2: 22 unused, 23 Item Rarity (6 rows + Back), 24 .. 37 unused */, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4 /* v3.69: Wide Screen */, 3 /* v3.69: Your Content (v3.73: 3 -> 11; v3.74 PACKS374: Custom Content, 3) */, 1, 1, 1 /* v3.74 PACKS374: unused */, 10, 1 /* v3.74: the cheats page; 44 unused */ , 6 /* v3.80 L0: Preset, 4 folders, Back */, 7 /* v3.80 G2: Drop Rate, Enemy, Rarity, Chance, Graph, Fine Tune, Back */, 6 /* v3.80 L0: + All Weapons */, 5 /* Fine Tune (48) */, 7 /* v3.80 L0: + All Ghosts, Ghosts Appear */ };  // v3.69 W1: Supply Weights 8, Item Types 9 (+ Weapon Limits)  // v3.65 RZ365A  // v3.63.3 HW3633: Menus (7) 11 -> 10 (HUD Width hidden)  // v3.63 HW363: Menus (7) 10 -> 11 (+ HUD Width, the Interface fallback)  // v3.62 MERGE: WS362 Sound 8 -> 9 (+ Wide Sides, the Display fallback), SK362 Powers 6 -> 9, HY362 Room 302 6 -> 7, Henry's Body 7  // v3.59 CT359: Combat 6 -> 7  // v3.60 SD360: Sound 6 -> 7  // v3.61 WS361: Sound 7 -> 8 (+ Cut-scene View, the Display fallback)
         for (lp = 0; lp < LP_MAX; ++lp) {
             CHECK(OlRowCount(kOlPage[lp].rows, 1) == kPlanN[lp], "StockMoves=1: page %d has %d rows (PLAN section 5: %d)", lp,

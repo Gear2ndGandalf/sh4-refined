@@ -28,6 +28,7 @@ static int Parse(const char *s)
 {
     int v;
     for (v = FX_FILTERS - 1; v >= 0 && _stricmp(s, kWords[v]); --v) {}
+    if (v < 0 && !_stricmp(s, "Infrared Vision")) return FXF_IRFILM;  // v3.81 E1: the alias (screenfx.inc; no rewrite)
     return v >= 0 ? v : 0;
 }
 
@@ -49,10 +50,10 @@ static void TestOrder(void)
 {
     static const char *const kLay[FX_FILTERS] = {  // the layout's Filter values, in their screen order
         OLW_EFFECTS_FILTER_V_NONE, OLW_EFFECTS_FILTER_V_VIVID, OLW_EFFECTS_FILTER_V_VIGNETTE, OLW_EFFECTS_FILTER_V_SEPIA,
-        OLW_EFFECTS_FILTER_V_RED_REMAINS, OLW_EFFECTS_FILTER_V_INFRARED_FILM, OLW_EFFECTS_FILTER_V_CRT,
+        OLW_EFFECTS_FILTER_V_RED_REMAINS, OLW_EFFECTS_FILTER_V_CRT,
         OLW_EFFECTS_FILTER_V_OLD_FILM, OLW_EFFECTS_FILTER_V_RUST, OLW_EFFECTS_FILTER_V_MEMO_SKETCH,
         OLW_EFFECTS_FILTER_V_NIGHT_VISION, OLW_EFFECTS_FILTER_V_NIGHT_MONO, OLW_EFFECTS_FILTER_V_THERMAL_VISION,
-        OLW_EFFECTS_FILTER_V_SPIRIT_VISION };
+        OLW_EFFECTS_FILTER_V_SPIRIT_VISION, OLW_EFFECTS_FILTER_V_INFRARED_VISION };  // v3.81 E1: Infrared Vision last
     int seen[FX_FILTERS] = { 0 }, p, f, i;
     for (p = 0; p < FX_FILTERS; ++p) {
         f = FxOrderAt(p);
@@ -61,7 +62,7 @@ static void TestOrder(void)
         CHECK(FxOrderPos(f) == p, "position %d -> filter %d -> position %d", p, f, FxOrderPos(f));
         CHECK(!strcmp(OlShow(OLM_EFFECTS_FILTER, kWords[f]), kLay[p]), "position %d shows %s, the layout says %s", p,
               OlShow(OLM_EFFECTS_FILTER, kWords[f]), kLay[p]);
-        CHECK((int)strlen(OlShow(OLM_EFFECTS_FILTER, kWords[f])) <= 14, "the screen word %s fits", OlShow(OLM_EFFECTS_FILTER, kWords[f]));
+        CHECK((int)strlen(OlShow(OLM_EFFECTS_FILTER, kWords[f])) <= 15, "the screen word %s fits", OlShow(OLM_EFFECTS_FILTER, kWords[f]));
     }
     for (f = 0; f < FX_FILTERS; ++f) CHECK(seen[f] == 1, "filter %d appears once in the order (%d)", f, seen[f]);
     CHECK(FxOrderAt(0) == FXF_NONE, "None first");
@@ -74,7 +75,7 @@ static void TestOrder(void)
         for (k = 0; k < FX_FILTERS; ++k) g = FxOrderStep(g, 1);
         CHECK(g == f, "filter %d: 14 steps round", f);
     }
-    CHECK(FxOrderStep(FXF_NONE, -1) == FXF_GHOST && FxOrderStep(FXF_GHOST, 1) == FXF_NONE, "the list wraps None <-> Spirit Vision");
+    CHECK(FxOrderStep(FXF_NONE, -1) == FXF_IRFILM && FxOrderStep(FXF_IRFILM, 1) == FXF_NONE, "the list wraps None <-> Infrared Vision (v3.81 E1: last)");
 }
 
 static void TestWords(void)
@@ -93,7 +94,9 @@ static void TestWords(void)
         CHECK(Parse(low) == f, "%s reads case-blind", low);
         CHECK(!strcmp(OlIni(OLM_EFFECTS_FILTER, OlShow(OLM_EFFECTS_FILTER, kWords[f])), kWords[f]), "%s: screen word leads back", kWords[f]);
     }
-    CHECK(Parse("Rust") == FXF_NONE, "the screen word Rust is not an ini word (reads None, as any unknown word)");
+    CHECK(Parse("Infrared Vision") == FXF_IRFILM && Parse("infrared film") == FXF_IRFILM, "v3.81: Infrared Vision reads as Infrared Film, both words work");
+    CHECK(FxOrderAt(FX_FILTERS - 1) == FXF_IRFILM && !strcmp(kWords[FxOrderAt(FX_FILTERS - 1)], "Infrared Film"), "Infrared Vision last, the stored word unchanged");
+    CHECK(Parse("Rust") == FXF_NONE,"the screen word Rust is not an ini word (reads None, as any unknown word)");
     CHECK(Parse("Otherworld") == 0 && Parse("") == 0 && Parse("Red") == 0 && Parse("Infrared") == 0, "unknown words read as None");
 }
 
@@ -101,8 +104,8 @@ static void TestTables(void)
 {
     CHECK(!PpWith(kPpGradeWith, FXF_REDREM) && !PpWith(kPpGradeWith, FXF_IRFILM) && !PpWith(kPpGradeWith, FXF_SKETCH) &&
           PpWith(kPpGradeWith, FXF_RUST), "grading: not under the colour-replacing three, under Rust");
-    CHECK(PpWith(kPpBloomWith, FXF_REDREM) && PpWith(kPpBloomWith, FXF_IRFILM) && PpWith(kPpBloomWith, FXF_RUST) &&
-          PpWith(kPpBloomWith, FXF_SKETCH), "bloom under the four new ones");
+    CHECK(PpWith(kPpBloomWith, FXF_REDREM) && !PpWith(kPpBloomWith, FXF_IRFILM) && PpWith(kPpBloomWith, FXF_RUST) &&
+          PpWith(kPpBloomWith, FXF_SKETCH), "bloom under Red Remains / Rust / Memo Sketch, not under Infrared Vision (v3.81 E1: special; its own glow)");
     CHECK(PpWith(kPpLensWith, FXF_REDREM) && PpWith(kPpLensWith, FXF_IRFILM) && PpWith(kPpLensWith, FXF_RUST) &&
           PpWith(kPpLensWith, FXF_SKETCH), "the lens under the four new ones");
 }
@@ -128,11 +131,11 @@ static void TestLooks(void)
         FxRrPixel(red, 1.0f, o);
         CHECK(o[0] - o[1] > 0.08f, "RR: the book's red stays (%.3f %.3f %.3f)", o[0], o[1], o[2]);
         FxRrPixel(wall, 1.0f, o);
-        CHECK(o[0] - o[1] < 0.01f && o[2] >= o[0], "RR: the wall is a cold grey (%.3f %.3f %.3f)", o[0], o[1], o[2]);
+        CHECK(fabsf(o[0] - o[1]) < 0.01f && fabsf(o[2] - o[0]) < 0.01f, "RR: the wall is grey (v3.81 E4: neutral, the cold cast went to the ghost) (%.3f %.3f %.3f)", o[0], o[1], o[2]);
         FxRrPixel(skin, 1.0f, o);
         CHECK(o[0] - o[1] < 0.01f, "RR: shaded skin grey (%.3f %.3f %.3f)", o[0], o[1], o[2]);
         FxRrPixel(grey, 1.0f, o);
-        CHECK(o[0] > 0.5f && o[0] < 0.56f && o[2] > o[0], "RR: grey 0.5 a touch lifted and cold (%.3f %.3f)", o[0], o[2]);
+        CHECK(o[0] > 0.5f && o[0] < 0.56f && fabsf(o[2] - o[0]) < 1e-4f, "RR: grey 0.5 a touch lifted (v3.81 E4: neutral) (%.3f %.3f)", o[0], o[2]);
         FxRrPixel(orange, 1.0f, o);
         FxRrPixel(orange, 1.35f, o2);
         CHECK(o2[0] - o2[2] > o[0] - o[2], "RR Ultra (v3.80 E3): an orange-red more saturated (%.3f > %.3f)", o2[0] - o2[2], o[0] - o[2]);
@@ -142,23 +145,83 @@ static void TestLooks(void)
         FxRrPixel(wall, 1.35f, o2);
         CHECK(o2[0] - o2[1] < 0.01f, "RR Ultra: the wall still grey (%.3f %.3f)", o2[0], o2[1]);
     }
-    {   // Infrared Film: foliage pale and warm, sky darker than the input, white not above 1, shadows teal
-        static const float leaf[3] = { 0.25f, 0.40f, 0.15f }, sky[3] = { 0.45f, 0.60f, 0.80f }, dark[3] = { 0.08f, 0.08f, 0.08f };
-        static const float white[3] = { 1, 1, 1 };
-        FxIrPixel(leaf, 1.0f, o);
-        CHECK(o[0] > 0.5f && o[0] > o[1] && o[0] > o[2], "IR: foliage pale pink (%.3f %.3f %.3f)", o[0], o[1], o[2]);
-        FxIrPixel(sky, 1.0f, o);
-        CHECK(o[2] < 0.5f && o[0] < 0.35f, "IR: the sky goes dark (%.3f %.3f %.3f)", o[0], o[1], o[2]);
-        FxIrPixel(dark, 1.0f, o);
-        CHECK(o[2] > o[0] && o[1] > o[0], "IR: shadows teal (%.3f %.3f %.3f)", o[0], o[1], o[2]);
-        FxIrPixel(white, 1.0f, o);
-        CHECK(o[0] <= 1.0f && o[1] < 1.0f && o[2] < 1.0f, "IR: white no brighter (%.3f %.3f %.3f)", o[0], o[1], o[2]);
-        FxIrPixel(leaf, 1.35f, o);
-        {
-            float h[3];
-            FxIrPixel(leaf, 1.0f, h);
-            CHECK(o[0] > h[0], "IR Ultra: foliage paler still (%.3f > %.3f)", o[0], h[0]);
+    {   // v3.81 E4: the lifted mask, the red ghost, the heartbeat
+        static const float dull[3] = { 0.20f, 0.14f, 0.12f }, red[3] = { 0.30f, 0.19f, 0.14f }, grey[3] = { 0.3f, 0.3f, 0.3f };
+        static const float blood[3] = { 0.45f, 0.06f, 0.06f };
+        float o2[3], c2[8][4], ph, pmax = 0.0f, pmin = 1.0f, quiet = 0.0f;
+        int n, beats = 0, was = 0, ok = 1;
+        static const float lamp[3] = { 0.98f, 0.78f, 0.47f };
+        FxRrPixel(dull, 1.0f, o);
+        CHECK(o[0] - o[1] > 0.008f, "RR E4: a dull brown-red (0.20 / 0.14 / 0.12) keeps a trace (as v3.80; %.3f %.3f)", o[0], o[1]);
+        FxRrPixel(lamp, 1.0f, o);
+        CHECK(o[0] - o[2] < 0.25f * (lamp[0] - lamp[2]), "RR E4: a yellow lamp shade stays mostly grey (%.3f %.3f %.3f)", o[0], o[1], o[2]);
+        FxRrPixel(blood, 1.0f, o);
+        CHECK(o[0] > blood[0] * 1.05f && o[1] < 0.03f, "RR E4: clear blood more vivid than the game's (%.3f %.3f)", o[0], o[1]);
+        FxRrConsts(1.0f, c2);
+        FxRrPixelC(red, grey, c2, o);   // the ghost lands on grey: no red added from it beyond the mask's own
+        FxRrPixelC(red, blood, c2, o2); // the ghost lands on blood: its red is added (red only)
+        CHECK(o2[0] > o[0] + 0.02f && fabsf(o2[1] - o[1]) < 1e-5f && fabsf(o2[2] - o[2]) < 1e-5f,
+              "RR E4: the ghost adds red only (%.3f > %.3f; g %.3f = %.3f)", o2[0], o[0], o2[1], o[1]);
+        FxRrPixelC(grey, blood, c2, o);
+        CHECK(fabsf(o[0] - o[1]) < 0.03f, "RR E4: no ghost outside the mask (%.3f %.3f)", o[0], o[1]);
+        for (i = 0; i < 2; ++i) {   // the beat keeps every constant in -1..1 and only lifts
+            float cb[8][4];
+            FxRrConsts(k[i], c2), FxRrConsts(k[i], cb), FxRrBeat(cb, 1.0f);
+            for (r = 0; r < 8; ++r) for (j = 0; j < 4; ++j) {
+                if (cb[r][j] < -1.0f || cb[r][j] > 1.0f || cb[r][j] < c2[r][j] - 1e-6f) ok = 0;
+            }
         }
+        CHECK(ok, "RR E4: the beat's constants in -1..1, never below the calm ones");
+        FxRrConsts(1.0f, c2), FxRrBeat(c2, 1.0f);
+        FxRrPixelC(red, red, c2, o2);
+        FxRrPixel(red, 1.0f, o);
+        CHECK(o2[0] > o[0] + 0.02f, "RR E4: a beat makes the red stand out (%.3f > %.3f)", o2[0], o[0]);
+        FxRrPixelC(grey, grey, c2, o2);
+        CHECK(fabsf(o2[0] - o2[1]) < 1e-4f, "RR E4: the beat leaves grey grey (%.3f %.3f)", o2[0], o2[1]);
+        CHECK(fabsf(RrBpm(100.0f, 100.0f) - 60.0f) < 1e-3f && fabsf(RrBpm(5.0f, 100.0f) - 110.0f) < 1e-3f &&
+              RrBpm(30.0f, 100.0f) > 60.0f && RrBpm(30.0f, 100.0f) < 110.0f && RrBpm(0, 0) == 60.0f && RrBpm(50, -1) == 60.0f &&
+              RrBpm(500.0f, 100.0f) == 60.0f, "RR E4: 60 bpm calm, 110 near death, insane HP pairs calm");
+        for (n = 0, ph = 0.0f; n < 60 * 10; ++n) {  // 10 s at 60 fps, 60 bpm: 10 lub peaks, bounded, quiet between
+            const float p = RrPulse(ph);
+            if (p > pmax) pmax = p;
+            if (p < pmin) pmin = p;
+            if (p > 0.9f && !was) ++beats;
+            was = p > 0.9f;
+            if (ph > 0.45f && p > quiet) quiet = p;
+            ph = RrStep(ph, 1.0f / 60.0f, 60.0f);
+        }
+        CHECK(beats == 10 && pmax <= 1.0f && pmin >= 0.0f && quiet == 0.0f, "RR E4: one lub-dub a second (%d beats, %.2f .. %.2f, "
+              "rest %.2f)", beats, pmin, pmax, quiet);
+        CHECK(RrStep(0.9f, 5.0f, 60.0f) < 0.16f && RrStep(0.5f, -1.0f, 60.0f) == 0.5f, "RR E4: a hitch steps 0.25 s at most");
+        CHECK(PsLint(kPsRedRem, 64, &at, &why) == PSL_OK && kPsRedRem[4] == (0xB00F0000u | 1), "RR E4: two stages, proven forms");
+    }
+    {   // Infrared Film: foliage pale and warm, sky darker than the input, white not above 1, shadows teal
+        static const float leaf[3] = { 0.25f, 0.40f, 0.15f }, dark[3] = { 0.08f, 0.08f, 0.08f };
+        // v3.81 E2: Infrared Vision: a grey-white reflectance picture (the IR weights, the lamp's lift, the highlights' shine)
+        static const float white[3] = { 1, 1, 1 }, water[3] = { 0.10f, 0.20f, 0.45f }, wet[3] = { 0.65f, 0.65f, 0.65f };
+        static const float mid[3] = { 0.55f, 0.55f, 0.55f };
+        float h[3];
+        FxIrPixel(leaf, 1.0f, o);
+        CHECK(o[0] > 0.45f && fabsf(o[0] - o[2]) < 0.06f && o[2] > o[0], "IR: foliage bright grey-white, cool (%.3f %.3f %.3f)", o[0], o[1], o[2]);
+        FxIrPixel(water, 1.0f, h);
+        CHECK(h[1] < o[1] && h[1] < 0.35f, "IR: blue water darker than foliage (%.3f < %.3f)", h[1], o[1]);
+        FxIrPixel(dark, 1.0f, o);
+        CHECK(o[1] < 0.2f && fabsf(o[0] - o[2]) < 0.03f, "IR: shadows stay dark and grey (%.3f %.3f %.3f)", o[0], o[1], o[2]);
+        FxIrPixel(white, 1.0f, o);
+        CHECK(o[0] >= 0.99f && o[1] >= 0.99f && o[2] >= 0.99f, "IR: white stays white (%.3f %.3f %.3f)", o[0], o[1], o[2]);
+        FxIrPixel(wet, 1.0f, o);
+        FxIrPixel(mid, 1.0f, h);
+        CHECK(o[1] - h[1] > 0.12f, "IR: a wet highlight shines back (0.65 -> %.3f, 0.55 -> %.3f)", o[1], h[1]);
+        for (i = 0, r = 1; i < 20; ++i) {  // monotonic in the grey level (no banding inversion)
+            const float a[3] = { i / 20.0f, i / 20.0f, i / 20.0f }, b[3] = { (i + 1) / 20.0f, (i + 1) / 20.0f, (i + 1) / 20.0f };
+            float oa[3], ob[3];
+            FxIrPixel(a, 1.0f, oa), FxIrPixel(b, 1.0f, ob);
+            if (ob[1] < oa[1]) r = 0;
+        }
+        CHECK(r, "IR: brighter in -> brighter out");
+        FxIrPixel(leaf, 1.35f, o);
+        FxIrPixel(leaf, 1.0f, h);
+        CHECK(o[1] > h[1], "IR Ultra: the lamp lifts more (%.3f > %.3f)", o[1], h[1]);
     }
 }
 
@@ -188,14 +251,24 @@ static void TestRustSketch(void)
             float pc[3];
             Texel3(t, C);
             if ((t >> 24) != 255 || (p >> 24) != 255) alphaOk = 0;
-            if (C[0] > 0.05f) ++stained;
-            if (C[1] > C[0] + 0.004f || C[2] > C[0] + 0.004f) ++redBad;
+            if (C[0] < 0.35f) ++stained;  // v3.81 E4: pits deep enough to let rust through on a flat dark surface
+            if (fabsf(C[1] - C[0]) > 1e-6f || fabsf(C[2] - C[0]) > 1e-6f) ++redBad;  // the pits are grey
             Texel3(p, pc);
             for (j = 0; j < 3; ++j) { if (pc[j] > pmax) pmax = pc[j]; if (pc[j] < pmin) pmin = pc[j]; }
         }
     CHECK(alphaOk, "both textures opaque");
-    CHECK(!redBad, "every stain texel's red leads (C.r = d / 2; %d do not)", redBad);
-    CHECK(stained > 256 * 256 / 20 && stained < 256 * 256 / 2, "the stain covers 5 .. 50 %% of the tile (%.1f %%)", 100.0f * stained / 65536.0f);
+    CHECK(!redBad, "v3.81 E4: every pit texel grey (%d are not)", redBad);
+    CHECK(stained > 256 * 256 / 20 && stained < 256 * 256 / 2, "v3.81 E4: deep pits 5 .. 50 %% of the tile (%.1f %%)", 100.0f * stained / 65536.0f);
+    {   // v3.81 E4: no blob: the pits' largest feature is small (autocorrelation at 16 texels, ~5 px on screen, is weak)
+        double m = 0, v = 0, cv = 0;
+        for (y = 0; y < 256; ++y) for (x = 0; x < 256; ++x) m += FxRuPit(x, y);
+        m /= 65536.0;
+        for (y = 0; y < 256; ++y) for (x = 0; x < 256; ++x) {
+            const double a = FxRuPit(x, y) - m, b = FxRuPit((x + 16) & 255, y) - m;
+            v += a * a, cv += a * b;
+        }
+        CHECK(cv / v < 0.5, "v3.81 E4: the pits are fine grain, not blobs (correlation at 16 texels %.2f)", cv / v);
+    }
     CHECK(pmax <= MS_PAPER_MAX + 0.01f && pmin > 0.30f, "the paper stays a mid beige (%.3f .. %.3f)", pmin, pmax);
     for (y = 0; y < 256; ++y) {  // tileable: the step across the seam (column 255 -> 0) is like a step inside the tile
         float a[3], b[3];
@@ -207,28 +280,65 @@ static void TestRustSketch(void)
         }
     }
     CHECK(seam < 2.0f * inner, "the stain wraps without a seam (%.2f vs %.2f a column inside)", seam, inner);
-    {   // Rust: a lit pixel in the middle is untouched; a dark one in a corner under a stain takes the stain's colour
-        static const float lit[3] = { 0.70f, 0.66f, 0.60f }, dark[3] = { 0.06f, 0.06f, 0.07f };
-        static const float st[3] = { 0.45f, 0.18f, 0.07f }, clean[3] = { 0, 0, 0 };
-        FxRuPixel(lit, st, 0.5f, 1.0f, o);
-        CHECK(fabs(o[0] - lit[0]) < 1e-4 && fabs(o[2] - lit[2]) < 1e-4, "Rust: the lit middle stays clean (%.3f %.3f %.3f)", o[0], o[1], o[2]);
-        FxRuPixel(dark, st, 0.0f, 1.0f, o);
-        CHECK(o[0] > dark[0] + 0.15f && o[0] > o[1] && o[1] > o[2], "Rust: a dark corner rusts (%.3f %.3f %.3f)", o[0], o[1], o[2]);
-        FxRuPixel(dark, clean, 0.0f, 1.0f, o);
-        CHECK(fabs(o[0] - dark[0]) < 1e-4, "Rust: a clean texel leaves the picture (%.3f)", o[0]);
+    {   // v3.81 E4: Rust corrodes the picture: lamps stay clean, dark edges rust, texture and light survive, no flat colour
+        static const float lit[3] = { 0.85f, 0.82f, 0.78f }, dark[3] = { 0.12f, 0.12f, 0.13f }, dark2[3] = { 0.06f, 0.06f, 0.065f };
+        static const float blue[3] = { 0.10f, 0.14f, 0.30f };
+        float o2[3], o3[3];
+        FxRuPixel(1.0f, 1.0f, lit, 0.5f, 1.0f, o);
+        CHECK(fabsf(o[0] - lit[0]) < 0.12f && fabsf(o[2] - lit[2]) < 0.20f, "Rust: a lit edge stays nearly clean (%.3f %.3f %.3f)", o[0], o[1], o[2]);
+        FxRuPixel(0.0f, 0.0f, lit, 0.5f, 1.0f, o);
+        CHECK(fabsf(o[0] - lit[0]) < 1e-4f, "Rust: a lit flat surface is untouched (%.3f)", o[0]);
+        FxRuPixel(1.0f, 0.0f, dark, 0.5f, 1.0f, o);
+        CHECK(o[0] > o[1] * 1.4f && o[1] > o[2] * 1.4f, "Rust: a dark edge rusts brown (%.3f %.3f %.3f)", o[0], o[1], o[2]);
+        FxRuPixel(1.0f, 0.0f, dark2, 0.5f, 1.0f, o2);
+        CHECK(o2[0] < o[0], "Rust: a darker texel stays darker (the picture's light shows through: %.3f < %.3f)", o2[0], o[0]);
+        FxRuPixel(0.0f, 0.0f, dark, 0.15f, 1.0f, o2);
+        FxRuPixel(0.0f, 0.0f, dark, 0.85f, 1.0f, o3);
+        CHECK(o2[0] - o2[2] > o3[0] - o3[2] + 0.01f && fabsf(o3[0] - dark[0]) < 0.01f,
+              "Rust: the pits break flat darks into grain (deep %.3f, shallow %.3f)", o2[0] - o2[2], o3[0] - o3[2]);
+        FxRuPixel(0.0f, 1.0f, dark, 0.5f, 1.0f, o2);
+        FxRuPixel(0.0f, 0.0f, dark, 0.5f, 1.0f, o3);
+        CHECK(o2[0] - o2[2] > o3[0] - o3[2] + 0.01f, "Rust: it runs off below an edge (%.3f > %.3f)", o2[0] - o2[2], o3[0] - o3[2]);
+        FxRuPixel(1.0f, 1.0f, blue, 0.0f, 1.35f, o);
+        CHECK(o[0] < 0.5f && o[0] + o[1] + o[2] < 3.0f * (blue[0] + blue[1] + blue[2]) * 1.2f,
+              "Rust: full rust keeps the picture's brightness, no bright paint (%.3f %.3f %.3f)", o[0], o[1], o[2]);
+        FxRuPixel(1.0f, 0.0f, dark, 0.5f, 1.35f, o2);
+        FxRuPixel(1.0f, 0.0f, dark, 0.5f, 1.0f, o3);
+        FxRuPixel(0.0f, 0.0f, dark, 0.4f, 1.35f, o);
+        FxRuPixel(0.0f, 0.0f, dark, 0.4f, 1.0f, o2);
+        CHECK(o[0] - o[2] > o2[0] - o2[2], "Rust Ultra: further into the flat darks (%.3f > %.3f)", o[0] - o[2], o2[0] - o2[2]);
+        CHECK(PsLint(kPsRust, 64, &at, &why) == PSL_OK && kPsRust[8] == (0xB00F0000u | 3), "Rust E4: four stages, proven forms");
     }
-    {   // Memo Sketch: never above the paper; a line darkens; a dark scene is a darker wash; Ultra darker
+    {   // Memo Sketch: never above the paper; a line darkens; a dark scene is a darker wash
         static const float white[3] = { 1, 1, 1 }, black[3] = { 0, 0, 0 }, pp[3] = { 0.65f, 0.59f, 0.48f };
-        float o2[3];
+        float o2[3], o3[3];
         FxMsPixel(0.0f, white, pp, 1.0f, o);
         CHECK(o[0] <= pp[0] + 1e-4 && o[0] > 0.6f, "Sketch: white is the bare paper, no brighter (%.3f)", o[0]);
         FxMsPixel(0.0f, black, pp, 1.0f, o2);
         CHECK(o2[0] < o[0] * 0.6f && o2[0] > 0.2f, "Sketch: black is a grey-brown wash (%.3f)", o2[0]);
         FxMsPixel(1.0f, white, pp, 1.0f, o2);
         CHECK(o2[0] < 0.3f * o[0] + 0.01f && o2[2] < o2[1] && o2[1] < o2[0], "Sketch: a full line is dark brown ink (%.3f %.3f %.3f)", o2[0], o2[1], o2[2]);
-        FxMsPixel(0.5f, black, pp, 1.35f, o);
-        FxMsPixel(0.5f, black, pp, 1.0f, o2);
-        CHECK(o[0] < o2[0], "Sketch Ultra: heavier ink, deeper wash (%.3f < %.3f)", o[0], o2[0]);
+        // v3.81 E4: Ultra = High stronger: the paper never darker, the line darker against it, the ink still brown
+        for (i = 0, r = 1; i <= 20; ++i) {
+            const float g[3] = { i / 20.0f, i / 20.0f, i / 20.0f };
+            FxMsPixel(0.0f, g, pp, 1.35f, o), FxMsPixel(0.0f, g, pp, 1.0f, o2);
+            if (o[0] < o2[0] - 1e-5f) r = 0;
+        }
+        CHECK(r, "Sketch Ultra: the paper / wash never darker than High's at any grey");
+        FxMsPixel(1.0f, black, pp, 1.35f, o), FxMsPixel(0.0f, black, pp, 1.35f, o2);
+        FxMsPixel(1.0f, black, pp, 1.0f, o3), FxMsPixel(0.0f, black, pp, 1.0f, C);
+        CHECK(o[0] / o2[0] < o3[0] / C[0], "Sketch Ultra: a line darker against its paper (%.3f < %.3f)", o[0] / o2[0], o3[0] / C[0]);
+        FxMsConsts(1.35f, c);
+        CHECK(c[2][0] < c[2][1] && c[2][1] < c[2][2] && c[2][2] < 1.0f, "Sketch Ultra: the ink brown, below 1 (%.3f %.3f %.3f)",
+              c[2][0], c[2][1], c[2][2]);
+        CHECK(c[3][0] > 0.05f, "Sketch Ultra: the paper grain is on (%.3f)", c[3][0]);
+        FxMsConsts(1.0f, c);
+        CHECK(c[3][0] == 0.0f && fabsf(c[1][0] - 0.5f) < 1e-6f && fabsf(c[2][0] - MS_INK_R) < 1e-6f, "Sketch High: v3.80's High exactly");
+        FxMsPixelN(0.0f, white, pp, 0.0f, 1.35f, o), FxMsPixelN(0.0f, white, pp, 1.0f, 1.35f, o2);
+        FxMsPixelN(0.0f, white, pp, 0.5f, 1.35f, o3);
+        CHECK(o2[0] - o[0] > 0.05f && fabsf(o3[0] - pp[0]) < 0.01f, "Sketch Ultra: grain around the paper's own mean (%.3f .. %.3f, mean %.3f)",
+              o[0], o2[0], o3[0]);
+        CHECK(PsLint(kPsSketch, 64, &at, &why) == PSL_OK, "Sketch E4: proven forms (%s at %d)", why, at);
     }
 }
 
@@ -242,7 +352,7 @@ static float Dist(int look, const float in[3], int n, float k)
     switch (look) {
     case 0: FxRrPixel(in, k, o); break;
     case 1: FxIrPixel(in, k, o); break;
-    case 2: FxRuPixel(in, C, 0.5f * (float)(n % 5) / 4.0f, k, o); break;
+    case 2: FxRuPixel((float)(n % 4) / 3.0f, (float)(n % 3) / 2.0f, in, C[0], k, o); break;  // v3.81 E4: mask, run-off, pits
     default: { static const float pp[3] = { 0.65f, 0.59f, 0.48f }; FxMsPixel((float)(n % 4) / 3.0f, in, pp, k, o); break; }
     }
     return (float)(fabs(o[0] - in[0]) + fabs(o[1] - in[1]) + fabs(o[2] - in[2]));

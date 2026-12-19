@@ -29,7 +29,8 @@
 #define SK_ROWS 3
 static const char *const kSkIniKey[SK_ROWS] = { "SpiritKey", "SpiritDuration", "SpiritCooldown" };
 static const int kSkCount[SK_ROWS] = { SKV_N, 5, 5 };  // v3.80 E1: Toggle Vision Off / Night Vision / Night Mono / Thermal Vision / Spirit Vision
-typedef char SkTargetsFit[FXF_NV == 5 && FXF_NVMONO == 6 && FXF_THERMAL == 7 && FXF_GHOST == 8 ? 1 : -1];  // spiritkey_sim.h kSkTargetFx
+typedef char SkTargetsFit[FXF_NV == 5 && FXF_NVMONO == 6 && FXF_THERMAL == 7 && FXF_GHOST == 8 && FXF_IRFILM == 11 ? 1 : -1];  // spiritkey_sim.h kSkTargetFx (v3.81 E1: + Infrared Vision)
+typedef char SkTablesFit[SKV_N == 6 && SKL_N == 6 && FX_FILTERS == FXF_N ? 1 : -1];  // v3.81 E1: Off + five visions: one entry per vision in every table
 static int g_skTgt;                      // v3.80 E1: the Filter this activation switches to (fixed at the press; 0 = none)
 #define SK_SET_DEF 0  // Off  // v3.79 E1: Off for a new install (was On)
 #define SK_DUR_DEF 3   // 30 s
@@ -61,7 +62,7 @@ static const char *SkFilterName(int f) { return (unsigned)f < FX_FILTERS ? kFxNa
 static int SkTarget(void) { return SkTargetOf((int)g_skVal[0]); }  // v3.80 E1: the chosen vision's Filter (0 = Off)
 static int SkLookOf(int f)
 {
-    return f == FXF_NV ? SKL_NV : f == FXF_NVMONO ? SKL_MONO : f == FXF_THERMAL ? SKL_THERMAL : f == FXF_GHOST ? SKL_SPIRIT : SKL_PLAIN;
+    return f == FXF_NV ? SKL_NV : f == FXF_NVMONO ? SKL_MONO : f == FXF_THERMAL ? SKL_THERMAL : f == FXF_GHOST ? SKL_SPIRIT : f == FXF_IRFILM ? SKL_IR : SKL_PLAIN;
 }
 
 // ---------------------------------------------------------------- the game's state
@@ -377,10 +378,11 @@ enum { SKM_KEY_L, SKM_DUR_L, SKM_COOL_L, SKM_DUR_D, SKM_COOL_D, SKM_V_OFF, SKM_V
 typedef char SkTextsFit[SKM_N <= 16 ? 1 : -1];
 // v3.80 E1: the four visions' value words, MSG_V65 + 151 .. 154 (IDS_380: E1's range 151 .. 170; sh4windowmod.c MsgText routes them here)
 #define SK_V65_V0 151
-#define SK_V65_N 4
+#define SK_V65_N 5  // v3.81 E1: + Infrared Vision (151 .. 155)
 static BYTE g_txtSk[SKM_N][96];
 static BYTE g_txtSkV[SK_V65_N][32];
-static DWORD g_skIds[SK_ROWS][5];
+typedef char SkWordsFit[SK_V65_N + 1 == SKV_N ? 1 : -1];  // v3.81 E1: one value word per vision
+static DWORD g_skIds[SK_ROWS][SKV_N];  // v3.81 E1: 6 values on row 0 (was 5)
 static int g_skRow[SK_ROWS] = { -1, -1, -1 };  // their rows on the Special origin page (gameplay.inc GpBuildPages)
 static volatile LONG g_skQIn;
 static const BYTE *SkText(int id)
@@ -414,6 +416,7 @@ static void SkTexts(void)  // gameplay.inc GpTexts (before the Options tables)
     Encode(g_txtSkV[1], sizeof g_txtSkV[0], OLW_EFFECTS_TOGGLE_VISION_V_NIGHT_MONO);
     Encode(g_txtSkV[2], sizeof g_txtSkV[0], OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION);
     Encode(g_txtSkV[3], sizeof g_txtSkV[0], OLW_EFFECTS_TOGGLE_VISION_V_SPIRIT_VISION);
+    Encode(g_txtSkV[4], sizeof g_txtSkV[0], OLW_EFFECTS_TOGGLE_VISION_V_INFRARED_VISION);  // v3.81 E1
     Encode(g_txtSk[SKM_V_5], sizeof g_txtSk[0], OLW_SETUP_VISION_COOLDOWN_V_5_S);  // v3.64 OL364
     Encode(g_txtSk[SKM_V_10], sizeof g_txtSk[0], OLW_SETUP_VISION_DURATION_V_10_S);  // v3.64 OL364
     Encode(g_txtSk[SKM_V_20], sizeof g_txtSk[0], OLW_SETUP_VISION_DURATION_V_20_S);  // v3.64 OL364

@@ -101,6 +101,12 @@
 #define NVM_BRI            0.02f
 #define NVM_GRAIN          0.12f
 #define NVM_VIG            0.30f
+// --- v3.81 E2: Infrared Vision (a near-infrared scope; the shader in fxlook_sim.h): the lamp's cone (the vignette, F1's
+// black fog slices give the depth falloff), a faint scanline, the sensor's fixed-pattern noise (a constant grain offset)
+#define IRV_VIG            0.50f
+#define IRV_SCAN           0.10f
+#define IRV_GRAIN          0.10f
+#define IRV_FPN_TICK       0x1F1Fu
 // --- Thermal: luma x GAIN = L; R = sat((L - R0) x RS), G = sat((L - G0) x GS), B = sat((L - B0) x BS) + a blue hump
 // (rise sat(L x RISE) x fall sat((FALL_END - L) x FALL_S)) x HUMP colour, + FLOOR: black - deep blue - purple - red -
 // orange - yellow - white. Slopes at most 4 (ps.1.1 _x4 with constants <= 1).
@@ -313,6 +319,8 @@ enum { FXT_NONE, FXT_TONE, FXT_CRT, FXT_VIVID, FXT_NOIR, FXT_NV, FXT_THERMAL, FX
        FXT_PPBRIGHT, FXT_PPMEAN, FXT_PPUP, FXT_PPCOMP, FXT_PPGRADE, FXT_PPLENS,  // v3.43 PP343: post.inc's (bloom, grading, lens)
        FXT_REDREM, FXT_IRFILM,  // v3.80 E2: Red Remains, Infrared Film (fxlook_sim.h)
        FXT_RUST, FXT_SKETCH,    // v3.80 E3: Otherworld Rust, Memo Sketch's compose pass (fxlook_sim.h)
+       FXT_VGADAPT, FXT_VGCOMP, // v3.81 E2: the vision glow's eased mean and composite (post_sim.h; post.inc draws)
+       FXT_PPDARK,              // v3.81 E3: Darkness (post_sim.h kPsPpDark; post.inc PpDraw draws it first)
        FXT_N };  // shader techniques (Ghost Vision: four, drawn by GvPass;
                                                               // v3.22.0 HEAT: Thermal's body redraw)
 enum { FXX_VIG, FXX_BURN, FXX_GOGGLE, FXX_SCAN, FXX_MASK, FXX_NOISE, FXX_CNOISE, FXX_VHS, FXX_ATLAS, FXX_HEAT, FXX_GLOW,
@@ -396,8 +404,8 @@ static const FxLook kFxLook[FX_FILTERS] = {
     { FXT_GVLIFT, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, GV_EDGE_PX, 0, 0, 0, 0, 0, 0 },  // Ghost Vision (GvPass)
     { FXT_NONE, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 0, 1, 0, 0, VIG_ONLY, 0, 0, 0, 0, 0 },
     { FXT_REDREM, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 },  // v3.80 E2: Red Remains (FxRrConsts)
-    { FXT_IRFILM, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 },  // v3.80 E2: Infrared Film (FxIrConsts)
-    { FXT_RUST, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 },  // v3.80 E3: Rust (FxRuConsts; FXX_VIG is its t2)
+    { FXT_IRFILM, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, 0, IRV_VIG, IRV_SCAN, 0, IRV_GRAIN, 0, 0 },  // v3.80 E2: Infrared Film (FxIrConsts); v3.81 E2: Infrared Vision (fxlook_sim.h IRV_*: the cone, a faint scanline, fixed-pattern noise)
+    { FXT_RUST, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 },  // v3.80 E3: Rust (v3.81 E4: RuPass, FxRuConsts)
     { FXT_SKETCH, FXX_VIG, 0, 0, { 1, 1, 1 }, { 0, 0, 0 }, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 },  // v3.80 E3: Memo Sketch (MsPass)
 };
 // v3.58 PV358 (preview.inc): Filter Strength Ultra scales a copy of the look and two macro constants; 0 = untouched (High)
@@ -635,12 +643,16 @@ static const DWORD kPsPpLens[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2),
 static const DWORD *const kFxPsCode[FXT_N] = { NULL, kPsTone, kPsCrt, kPsVivid, kPsNoir, kPsNv, kPsThermal, kPsGvLift,
                                                kPsGvEdge, kPsGvGrade, kPsGvGlow, kPsNCol, kPsHilite, kPsHeat, kPsGvBlood,
                                                kPsPpBright, kPsPpMean, kPsPpUp, kPsPpComp, kPsPpGrade, kPsPpLens,  // v3.43 PP343: + PP
-                                               kPsRedRem, kPsIrFilm, kPsRust, kPsSketch };  // v3.80 E2; E3
+                                               kPsRedRem, kPsIrFilm, kPsRust, kPsSketch,  // v3.80 E2; E3
+                                               kPsVgAdapt, kPsVgComp,  // v3.81 E2
+                                               kPsPpDark };  // v3.81 E3
 static const char *const kFxPsName[FXT_N] = { "", "tone", "CRT", "vivid", "noir", "night vision", "thermal", "gv lift",
                                               "gv edge", "gv grade", "gv glow", "noise colour", "highlight", "heat", "gv blood",
                                               "bloom bright", "bloom mean", "bloom up", "bloom composite", "grading", "lens",  // v3.43 PP343
-                                              "red remains", "infrared film", "rust", "memo sketch" };  // v3.80 E2; E3
-static const int kFxPsTex[FXT_N] = { 0, 1, 3, 4, 1, 4, 1, 1, 4, 4, 1, 1, 1, 1, 1, 4, 4, 4, 4, 1, 3, 1, 1, 1, 1 };  // v3.80 E2: + 1, 1; E3: + 1, 1 (Rust's t1 / t2 and Memo Sketch's t0..t2 are bound by their own code)  // frame samples t0.. (Thermal: t1 = the heat palette); v3.43 PP343: + PP
+                                              "red remains", "infrared vision", "rust", "memo sketch",  // v3.80 E2; E3 (v3.81 E2: Infrared Vision)
+                                              "vision glow adapt", "vision glow",  // v3.81 E2
+                                              "darkness" };  // v3.81 E3
+static const int kFxPsTex[FXT_N] = { 0, 1, 3, 4, 1, 4, 1, 1, 4, 4, 1, 1, 1, 1, 1, 4, 4, 4, 4, 1, 3, 2, 1, 1, 1, 2, 4, 1 };  // v3.81 E4: Red Remains 2 (t1: its red ghost)  // v3.81 E3: + 1  // v3.81 E2: + 2, 4 (bound by post.inc)  // v3.80 E2: + 1, 1; E3: + 1, 1 (Rust's t1 / t2 and Memo Sketch's t0..t2 are bound by their own code)  // frame samples t0.. (Thermal: t1 = the heat palette); v3.43 PP343: + PP
 
 typedef HRESULT(STDMETHODCALLTYPE *FxCreatePs_t)(void *, const DWORD *, DWORD *);
 typedef HRESULT(STDMETHODCALLTYPE *FxPsc_t)(void *, DWORD, void *, DWORD);
@@ -1056,7 +1068,7 @@ static void *FxTexture(void *dev, int id)
     static const char *const kName[FXX_N] = { "vignette", "film burn", "goggle", "scanline", "CRT mask", "grain",
                                               "colour grain", "VHS lines", "film specks", "heat palette", "ghost glow", "spirit fire atlas", "scan roll band", "rain drop", "rain streak",
                                               "spirit aura atlas", "rain trail", "death presence fog", "death presence wisps", "death presence smoke",
-                                              "rust stain", "sketch paper" };  // v3.80 E3
+                                              "rust pits", "sketch paper" };  // v3.80 E3 (v3.81 E4: the pits)
     FxDeviceCheck(dev);  // v3.35 FX335: (see FxShader)
     if (g_fxTex[id]) return g_fxTex[id];
     if (g_fxTexFailed[id] > 3) return NULL;
@@ -1536,6 +1548,9 @@ static void FxOffsets(const FxLook *L, DWORD tick, float off[4][2])
         off[2][0] = px * du;
         off[2][1] = -0.5f * px * dv;
         off[3][1] = px * dv;
+    } else if (L->tech == FXT_REDREM) {  // v3.81 E4: t1 = the red ghost, a little right and down
+        off[1][0] = RR_GHOST_PX * unit * du;
+        off[1][1] = 0.5f * RR_GHOST_PX * unit * dv;
     }
     if (L->weavePx > 0.0f) {  // Old Film gate weave: the whole picture jitters a little each tick
         const float ox = (FxRnd(tick * 0x2C1B3C6Du + 5u) - 0.5f) * 2.0f * L->weavePx * unit * du;
@@ -1633,16 +1648,42 @@ static const char *const kFxWhere[4] = { "the page preview (under the page text,
                                          "the paused scene, filter changed (frame start 0055AE31 / 0055AE44)" };
 static int GvPass(void *dev, int where);
 static int MsPass(void *dev, int where);  // v3.80 E3: Memo Sketch (after GvPass)
+static int RuPass(void *dev, int where);  // v3.81 E4: Rust (after MsPass)
+static int g_msLastUltra = -1;            // v3.81 E4: MsPass logs again when Ultra comes or goes
+static int PvFsFor(int f);                // v3.81 E4: preview.inc: the strength in use (Red Remains' beat, Memo Sketch's Ultra)
+// v3.81 E4: Red Remains' heartbeat (fxlook_sim.h RrPulse): the phase advances by the clock (a second FxPass in a frame adds
+// ~0); the rate from the player's HP pair [0x10A0F28] / [0x10A0F4C] (read as spiritfire.inc / quicksave.inc do), in
+// __try: a fault beats calm for the rest of the session and logs once.
+static float g_rrPhase;
+static LONGLONG g_rrLast;
+static int g_rrHpOff;
+static float RrPulseNow(void)
+{
+    const LONGLONG now = FxClock();
+    float hp = 0.0f, mx = 0.0f, dt = g_rrLast ? (float)(now - g_rrLast) / (float)g_fxQf.QuadPart : 0.0f;
+    g_rrLast = now;
+    if (!g_rrHpOff) {
+        __try {
+            hp = *(volatile const float *)0x10A0F28;
+            mx = *(volatile const float *)0x10A0F4C;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            g_rrHpOff = 1, hp = mx = 0.0f;
+            Log("screen effects: Red Remains could not read the player's HP; its heartbeat stays calm (60 bpm) this session");
+        }
+    }
+    g_rrPhase = RrStep(g_rrPhase, dt, RrBpm(hp, mx));
+    return RrPulse(g_rrPhase);
+}
 static float SvChestH(int type);
 static int __cdecl ThermalLive(void);
 static void ThHeatPass(void *dev);
+static int VgComposite(void *dev, int f, int where);  // v3.81 E2: post.inc (the vision glow, after the vision shader)
 static int FxPass(int where)  // v3.22.0 (review V322-007): 1 = the filter was drawn
 {
     const int f = (int)g_fx[FX_FILTER];
     const FxLook *L;
     FxLook Lu;  // v3.58 PV358: Filter Strength Ultra's copy of the look
     void *dev = DEV, *frame = NULL, *vig = NULL, *scan = NULL, *mask = NULL, *grain = NULL, *atlas = NULL;
-    void *stain = NULL, *ruVig = NULL;  // v3.80 E3: Rust's t1 / t2
     FxSaved sv;
     float c[FX_NPSC][4], off[4][2], fw = 0, fh = 0;
     DWORD tick;
@@ -1661,6 +1702,7 @@ static int FxPass(int where)  // v3.22.0 (review V322-007): 1 = the filter was d
         return ok;
     }
     if (f == FXF_SKETCH) return MsPass(dev, where);  // v3.80 E3: Spirit Vision's edge passes, then the paper (no ghost layers)
+    if (f == FXF_RUST) return RuPass(dev, where);    // v3.81 E4: the same edge passes, then the corrosion (no stain pane)
     // every resource this filter needs, or nothing is drawn (fail closed)
     if (tech != FXT_NONE && !FxShader(dev, tech)) return 0;
     if (L->vig > 0.0f && (vig = FxTexture(dev, L->vigTex)) == NULL) return 0;
@@ -1668,8 +1710,6 @@ static int FxPass(int where)  // v3.22.0 (review V322-007): 1 = the filter was d
     if (L->mask > 0.0f && (mask = FxTexture(dev, FXX_MASK)) == NULL) return 0;
     if (L->grain > 0.0f && (grain = FxTexture(dev, FXX_NOISE)) == NULL) return 0;
     if (L->specks && (atlas = FxTexture(dev, FXX_ATLAS)) == NULL) return 0;
-    if (tech == FXT_RUST && ((stain = FxTexture(dev, FXX_RUST)) == NULL || (ruVig = FxTexture(dev, FXX_VIG)) == NULL))
-        return 0;  // v3.80 E3: Rust's stain and its edge weight (FxTexture logged the failure once): the game's picture (None)
 
     if (f != g_fxLastF || where != g_fxLastWhere) {
         g_fxLastF = f;
@@ -1687,24 +1727,19 @@ static int FxPass(int where)  // v3.22.0 (review V322-007): 1 = the filter was d
         if (frame) {
             FxConsts(L, tick, c);
             PvFsConstsApply(f, c);  // v3.58 PV358: Ultra: Vivid's sharpening, Night Vision's bloom (High: nothing)
+            if (tech == FXT_REDREM) FxRrBeat(c, RrPulseNow());  // v3.81 E4: the heartbeat on the glow and the kept reds
             FxOffsets(L, tick, off);
             ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);  // FVF XYZRHW | DIFFUSE | TEX4
             ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, c, FX_NPSC);
             ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[tech]);
             for (i = 0; i < kFxPsTex[tech]; ++i) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)i, frame);
-            if (tech == FXT_RUST) {  // v3.80 E3: t1 the stain tiled in screen space (square texels), t2 the vignette
-                const float sc[4][2] = { { 1, 1 }, { RU_TILES * FxW() / FxH(), RU_TILES }, { 1, 1 }, { 1, 1 } };
-                FxStageTex(dev, 1, stain, 1);
-                FxStageTex(dev, 2, ruVig, 0);
-                FxQuad4S(dev, off, sc);
-                FxStageTex(dev, 1, NULL, 0);  // (FxRestore puts the game's textures and address modes back)
-                FxStageTex(dev, 2, NULL, 0);
-            } else {
-                FxQuad4(dev, off);
-            }
+            FxQuad4(dev, off);  // v3.81 E4: Rust's stain stages are gone (RuPass)
             for (i = 1; i < kFxPsTex[tech]; ++i) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)i, NULL);
         }
-        if (frame && (f == FXF_NV || f == FXF_NVMONO) && FxShader(dev, FXT_HILITE)) {  // v3.18.0 N6: lights flare
+        // v3.81 E2: the vision glow (post.inc VgComposite: the bloom chain made on the unfiltered frame in this frame's
+        // PpPass, screen-blended here, after the vision shader); HILITE only when there is none (the fallback)
+        if (frame && (f == FXF_NV || f == FXF_NVMONO || f == FXF_IRFILM) && VgComposite(dev, f, where)) {
+        } else if (frame && (f == FXF_NV || f == FXF_NVMONO || f == FXF_IRFILM) && FxShader(dev, FXT_HILITE)) {  // v3.18.0 N6: lights flare; v3.81 REV381-001: Infrared Vision too (the glow's fallback)
             void *lit;
             float hc[FX_NPSC][4], hoff[4][2];
             ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, NULL);
@@ -1729,7 +1764,7 @@ static int FxPass(int where)  // v3.22.0 (review V322-007): 1 = the filter was d
         }
         // v3.27.2 (user item 7; review DP3272-001): Death Presence after the night-vision shader (its phosphor floor
         // would lift a black drawn before it) and before the overlays (vignette, grain); its own FxSave / FxRestore
-        if (frame && (f == FXF_NV || f == FXF_NVMONO) && where == 1) BG_RUN(BGC_DP, DpPostDraw(dev, NULL));  // v3.35 FX335: BG_RUN (the frame ledger)
+        if (frame && (f == FXF_NV || f == FXF_NVMONO || f == FXF_IRFILM) && where == 1) BG_RUN(BGC_DP, DpPostDraw(dev, NULL));  // v3.35 FX335: BG_RUN (the frame ledger)
     }
     // review FX-004: a filter whose shader pass found no frame copy draws nothing else either (fail closed)
     if (tech == FXT_NONE || frame) {  // 2. the overlays, 2x modulate
@@ -1745,7 +1780,7 @@ static int FxPass(int where)  // v3.22.0 (review V322-007): 1 = the filter was d
             FxSampler(dev, scan, 1, 0);
             FxRect(dev, FxAlpha(L->scan), 0, 0, w, h, 0, 0, 1.0f, h / (float)period);
         }
-        if (grain) FxGrain(dev, grain, L->grain, 1.0f, tick, (DWORD)f);
+        if (grain) FxGrain(dev, grain, L->grain, 1.0f, f == FXF_IRFILM ? IRV_FPN_TICK : tick, (DWORD)f);  // v3.81 E2: IR = a sensor's fixed-pattern noise (it stands still)
         if (atlas) {
             FxSpeckStep(&g_fxFilm, tick, OLDF_DUST_MAX, OLDF_HAIR_P, OLDF_SCRATCH_P);
             FxSpeckDraw(dev, &g_fxFilm, atlas, OLDF_SPECKS);
@@ -3105,7 +3140,9 @@ static int FiShadowC(const BYTE *task);             // v3.50 FI350: fadein.inc (
 static void FiSeenOnly(const BYTE *task);          // v3.59 FI359: fadein.inc (a ghost Thermal hides: its first sight noted)
 static int __cdecl ThermDrawFi(const BYTE *task, BYTE *model)
 {
-    const int r = ThermDrawC(task, model);
+    int r = VlDraw(task, model);  // v3.81 L0: the lens veil (veil.inc; -1 = not handled)
+    if (r >= 0) return r;
+    r = ThermDrawC(task, model);
     if (r && FiDrawC(task, model)) {
         InterlockedExchange(&g_thermHot, 0);  // (the stock path clears it after its draw)
         return 0;
@@ -3113,7 +3150,7 @@ static int __cdecl ThermDrawFi(const BYTE *task, BYTE *model)
     if (!r && model) FiSeenOnly(task);  // v3.59 FI359: Thermal hid it: Reveal Method still notes its first sight  // v3.59 MERGE: r = 0 only by ThermHidesCls
     return r;
 }
-static int __cdecl ThermShadowC(const BYTE *task) { return (!ThermalLive() || !ThermHidesCls(ThermClass(task))) && FiShadowC(task) && GtShadowC(task); }  // v3.50 FI350: + FiShadowC  // v3.58 GT358: + GtShadowC
+static int __cdecl ThermShadowC(const BYTE *task) { return VlShadow(task) && (!ThermalLive() || !ThermHidesCls(ThermClass(task))) && FiShadowC(task) && GtShadowC(task); }  // v3.50 FI350: + FiShadowC  // v3.58 GT358: + GtShadowC
 // v3.21.0 (user item 6): the trapped Cynthia behind the Subway train door is an event actor (record 0x62A6FC, model
 // cynl.bin 29 bones / cybl.bin 30): its late handler 0x4EE360 draws her with its own `call 55C650` at 0x4EE376, in
 // 0x52B380 before the registry model loop, so 0x52AEB5 never saw her (staging/feedback_v321/cynthia_re.md). Only that
@@ -3219,6 +3256,7 @@ static __declspec(naked) void hkThermAmbient(void)  // 4273A6: was `call 428020`
 static int __cdecl JasperFlamesOff(void)
 {
     static int s_logged;
+    if (VlFlames()) return 1;  // v3.81 L0: the lens veil (veil.inc; 0 = no)
     if (!ThermalLive() || !g_thermGhost[0x0D]) return 0;
     if (!s_logged++) Log("screen effects: Thermal: Jasper's flame emitters skipped (live flames end on their own)");
     return 1;
@@ -3654,6 +3692,7 @@ static int GvRedraw(void *dev, FxSaved *sv, int *drawn)
     InterlockedExchange(&g_gvGlow, 1);
     for (i = 0; i < g_gvN; ++i) {
         if (!GvValid(&g_gv[i])) continue;
+        if (VlGlowK(&g_gv[i]) <= 0.0f) continue;  // v3.81 L0: the lens veil's glow weight (veil.inc; 1 = unchanged)
         __try {
             ((void(__cdecl *)(void *))(ULONG_PTR)g_fnModel)(g_gv[i].model);
             ++*drawn;
@@ -6183,7 +6222,11 @@ static int SvCountRoom(int ghosts, int rings, int portals, int candles, int flam
 // caller made the three shaders, saved the states (FxSave) and set FxBase. Returns the last frame copy (NULL: a copy
 // failed, the passes stopped there). Every texture stage is unbound on return.
 static const int kGvEdgeTech[3] = { FXT_GVLIFT, FXT_GVEDGE, FXT_GVGRADE };
-static void *GvEdgeWorld(void *dev, const float line[3])
+// v3.81 E4: GvEdgeWorldP takes the gradient's sample offset and the threshold (Memo Sketch's Ultra: its own copy, heavier
+// lines); GvEdgeWorld = Spirit Vision's own GV_EDGE_PX / GV_THRESH, unchanged.
+static void *GvEdgeWorldP(void *dev, const float line[3], float edgePx, float thresh);
+static void *GvEdgeWorld(void *dev, const float line[3]) { return GvEdgeWorldP(dev, line, GV_EDGE_PX, GV_THRESH); }
+static void *GvEdgeWorldP(void *dev, const float line[3], float edgePx, float thresh)
 {
     const float w = FxW(), h = FxH(), unit = h / 720.0f, du = 1.0f / w, dv = 1.0f / h;
     float c[FX_NPSC][4], off[4][2], fw = 0, fh = 0;
@@ -6200,7 +6243,7 @@ static void *GvEdgeWorld(void *dev, const float line[3])
         if (pass == 0) {
             FxC(c, 0, GV_LIFT, GV_LIFT, GV_LIFT, 0);
         } else if (pass == 1) {
-            const float d = GV_EDGE_PX * unit;
+            const float d = edgePx * unit;
             off[0][0] = -d * du;
             off[1][0] = d * du;
             off[2][1] = -d * dv;
@@ -6217,7 +6260,7 @@ static void *GvEdgeWorld(void *dev, const float line[3])
             FxC(c, 0, 0.5f, 0.5f, 0.5f, 0.5f);
             FxC(c, 1, 1.0f / 3.0f, 1.0f / 3.0f, 1.0f / 3.0f, 1.0f / 3.0f);
             FxC(c, 2, GV_MIX, GV_MIX, GV_MIX, GV_MIX);
-            FxC(c, 3, -GV_THRESH, -GV_THRESH, -GV_THRESH, -GV_THRESH);
+            FxC(c, 3, -thresh, -thresh, -thresh, -thresh);
             FxC(c, 4, 1, 1, 1, 1);
             FxC(c, 5, line[0], line[1], line[2], 1);
         }
@@ -6404,51 +6447,120 @@ static int MsPass(void *dev, int where)
 {
     static const float kWhite[3] = { 1, 1, 1 };
     static int s_failNoted[3];
-    const float sc[4][2] = { { 1, 1 }, { 1, 1 }, { MS_TILES * FxW() / FxH(), MS_TILES }, { 1, 1 } }, off[4][2] = { { 0 } };
-    void *paper = NULL, *plain, *mask, *frame;
+    // v3.81 E4: t3 = the grain (FXX_NOISE, 256 x 256 WRAP, a texel MS_GRAIN_PX 720p pixels; only Ultra weighs it)
+    const float gd = 720.0f / (MS_GRAIN_PX * 256.0f);  // grain tiles down the height
+    const float sc[4][2] = { { 1, 1 }, { 1, 1 }, { MS_TILES * FxW() / FxH(), MS_TILES }, { gd * FxW() / FxH(), gd } };
+    const float off[4][2] = { { 0 } };
+    const int ultra = PvFsFor(FXF_SKETCH) == PVS_ULTRA;  // v3.81 E4: Ultra = High's look stronger (heavier lines, grain)
+    void *paper = NULL, *grain = NULL, *plain, *mask, *frame;
     float c[FX_NPSC][4], fw = 0, fh = 0;
     FxSaved sv;
     int pass, why = -1;
     for (pass = 0; pass < 3 && why < 0; ++pass)
         if (!FxShader(dev, kGvEdgeTech[pass])) why = 0;
     if (why < 0 && !FxShader(dev, FXT_SKETCH)) why = 0;
-    if (why < 0 && (paper = FxTexture(dev, FXX_PAPER)) == NULL) why = 1;
+    if (why < 0 && ((paper = FxTexture(dev, FXX_PAPER)) == NULL || (grain = FxTexture(dev, FXX_NOISE)) == NULL)) why = 1;
     plain = PvFsPlain();
     if (why < 0 && !plain) why = 2;
     if (why >= 0) {
         if (!s_failNoted[why]++)
             Log("screen effects: Memo Sketch draws nothing (the game's picture, as None): %s (logged once)",
-                why == 0 ? "a shader could not be made (logged above)" : why == 1 ? "the paper texture could not be made" :
+                why == 0 ? "a shader could not be made (logged above)" : why == 1 ? "the paper or grain texture could not be made" :
                 "no plain copy of the frame (Filter Strength's copy: off without the device-reset hook, or failed 3 times)");
         return 0;
     }
-    if (FXF_SKETCH != g_fxLastF || where != g_fxLastWhere) {
+    if (FXF_SKETCH != g_fxLastF || where != g_fxLastWhere || ultra != g_msLastUltra) {
         g_fxLastF = FXF_SKETCH;
         g_fxLastWhere = where;
-        Log("screen effects: drawing Memo Sketch over %s (Spirit Vision's edges: lift %.2f, edge %.1f px, grade %.1f px, threshold "
-            "%.3f; wash %.2f, ink %.2f / %.2f / %.2f, paper at most %.2f; no ghost layers)", kFxWhere[where], GV_LIFT, GV_EDGE_PX,
-            GV_GRADE_PX, GV_THRESH, MS_WASH, MS_INK_R, MS_INK_G, MS_INK_B, MS_PAPER_MAX);
+        g_msLastUltra = ultra;
+        Log("screen effects: drawing Memo Sketch over %s (Spirit Vision's edges: lift %.2f, edge %.2f px, grade %.1f px, threshold "
+            "%.3f; wash %.2f, ink x %.2f, grain %.2f, paper at most %.2f; no ghost layers%s)", kFxWhere[where], GV_LIFT,
+            ultra ? GV_EDGE_PX * MS_EDGE_U : GV_EDGE_PX, GV_GRADE_PX, ultra ? GV_THRESH * MS_THRESH_U : GV_THRESH,
+            ultra ? MS_WASH_U : MS_WASH, ultra ? MS_INK_U : 1.0f, ultra ? MS_GRAIN_U : 0.0f, MS_PAPER_MAX, ultra ? "; Ultra" : "");
     }
     if (!FxSave(dev, &sv, FX_NPSC)) return 0;
     FxBase(dev);
-    frame = GvEdgeWorld(dev, kWhite);  // the line mask on the back buffer (every stage unbound)
+    // the line mask on the back buffer (every stage unbound); v3.81 E4: Ultra's heavier lines (a Memo-only copy of the edges)
+    frame = ultra ? GvEdgeWorldP(dev, kWhite, GV_EDGE_PX * MS_EDGE_U, GV_THRESH * MS_THRESH_U) : GvEdgeWorld(dev, kWhite);
     mask = frame ? ((void *(__cdecl *)(float *, float *))0x4036E0)(&fw, &fh) : NULL;  // ... and its copy
     if (mask) {
         FxMsConsts(1.0f, c);
-        PvFsConstsApply(FXF_SKETCH, c);  // Ultra: the ink and the wash x 1.35
+        PvFsConstsApply(FXF_SKETCH, c);  // Ultra (v3.81 E4): a lighter wash, the ink x 1.15, the paper grain
         ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);
         ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, c, FX_NPSC);
         ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[FXT_SKETCH]);
         FxStageTex(dev, 0, mask, 0);
         FxStageTex(dev, 1, plain, 0);  // (the frame's own size: LINEAR at the texel centres = the texel)
         FxStageTex(dev, 2, paper, 1);
+        FxStageTex(dev, 3, grain, 1);  // v3.81 E4 (c3 0 below Ultra: no effect)
         FxQuad4S(dev, off, sc);
         FxStageTex(dev, 0, NULL, 0);
         FxStageTex(dev, 1, NULL, 0);
         FxStageTex(dev, 2, NULL, 0);
+        FxStageTex(dev, 3, NULL, 0);
     }
     FxRestore(dev, &sv);  // every state, stage, texture, constant and the viewport as the game had them
     if (mask) PvFsMix(dev);  // Low / Medium: the plain picture laid back (the colour shows through)
+    return mask != NULL;
+}
+
+// v3.81 E4: Rust, redesigned (fxlook_sim.h kPsRust: the picture itself corrodes). As MsPass: Spirit Vision's three edge
+// passes (its own constants, line colour white: the line mask M), its copy, then one compose pass: t0 = M, t1 = M
+// RU_RUN_PX above (the run-off below edges), t2 = the plain frame (preview.inc's copy: Rust asks for it at every strength),
+// t3 = the pits (FXX_RUST, tiled in screen space). None of Spirit Vision's layers. Any resource missing: nothing is drawn,
+// one log line a cause, the game's picture shows (None). 1 = drawn.
+static int RuPass(void *dev, int where)
+{
+    static const float kWhite[3] = { 1, 1, 1 };
+    static int s_failNoted[3];
+    const float sc[4][2] = { { 1, 1 }, { 1, 1 }, { 1, 1 }, { RU_TILES * FxW() / FxH(), RU_TILES } };
+    const float off[4][2] = { { 0, 0 }, { 0, -RU_RUN_PX / 720.0f }, { 0, 0 }, { 0, 0 } };  // (720p px / 720 = of the height)
+    void *pits = NULL, *plain, *mask, *frame;
+    float c[FX_NPSC][4], fw = 0, fh = 0;
+    FxSaved sv;
+    int pass, why = -1;
+    for (pass = 0; pass < 3 && why < 0; ++pass)
+        if (!FxShader(dev, kGvEdgeTech[pass])) why = 0;
+    if (why < 0 && !FxShader(dev, FXT_RUST)) why = 0;
+    if (why < 0 && (pits = FxTexture(dev, FXX_RUST)) == NULL) why = 1;
+    plain = PvFsPlain();
+    if (why < 0 && !plain) why = 2;
+    if (why >= 0) {
+        if (!s_failNoted[why]++)
+            Log("screen effects: Rust draws nothing (the game's picture, as None): %s (logged once)",
+                why == 0 ? "a shader could not be made (logged above)" : why == 1 ? "the pit texture could not be made" :
+                "no plain copy of the frame (Filter Strength's copy: off without the device-reset hook, or failed 3 times)");
+        return 0;
+    }
+    if (FXF_RUST != g_fxLastF || where != g_fxLastWhere) {
+        g_fxLastF = FXF_RUST;
+        g_fxLastWhere = where;
+        Log("screen effects: drawing Rust over %s (Spirit Vision's edges as the corrosion's mask; edge %.2f, run-off %.2f at "
+            "%.0f px, base %.2f, pits %.2f x %.0f tiles; no stain pane)", kFxWhere[where], RU_EDGE, RU_RUN, RU_RUN_PX, RU_BASE,
+            RU_PITS, RU_TILES);
+    }
+    if (!FxSave(dev, &sv, FX_NPSC)) return 0;
+    FxBase(dev);
+    frame = GvEdgeWorld(dev, kWhite);  // the line mask on the back buffer (every stage unbound)
+    mask = frame ? ((void *(__cdecl *)(float *, float *))0x4036E0)(&fw, &fh) : NULL;  // ... and its copy
+    if (mask) {
+        FxRuConsts(1.0f, c);
+        PvFsConstsApply(FXF_RUST, c);  // Ultra: edges, run-off and the flat darks' reach x 1.35
+        ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);
+        ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, c, FX_NPSC);
+        ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[FXT_RUST]);
+        FxStageTex(dev, 0, mask, 0);
+        FxStageTex(dev, 1, mask, 0);
+        FxStageTex(dev, 2, plain, 0);
+        FxStageTex(dev, 3, pits, 1);
+        FxQuad4S(dev, off, sc);
+        FxStageTex(dev, 0, NULL, 0);
+        FxStageTex(dev, 1, NULL, 0);
+        FxStageTex(dev, 2, NULL, 0);
+        FxStageTex(dev, 3, NULL, 0);
+    }
+    FxRestore(dev, &sv);
+    if (mask) PvFsMix(dev);  // Low / Medium: the plain picture laid back
     return mask != NULL;
 }
 
@@ -6559,6 +6671,8 @@ static void ScreenFxInstall(void)
             if (!g_iniFallback) WritePrivateProfileStringA("ScreenEffects", "Filter", kFxName[FX_FILTER][FXF_GHOST], g_iniPath);  // SV-C2
             Log("screen effects: [ScreenEffects] Filter=Ghost Vision is now Spirit Vision%s", g_iniFallback ? "" : " (ini updated)");
         }
+        if (v < 0 && k == FX_FILTER && !_stricmp(buf, "Infrared Vision"))  // v3.81 E1: the screen word, typed by hand, reads as the ini's Infrared Film (never rewritten)
+            v = FXF_IRFILM;
         g_fx[k] = v >= 0 ? v : kFxStock[k];
         if (v < 0 && buf[0])  // e.g. v3.15.0's Filter=Otherworld / High Contrast (review: read as None)
             Log("screen effects: [ScreenEffects] %s=%s is not a value of this version: %s", kFxIniKey[k], buf, kFxName[k][kFxStock[k]]);

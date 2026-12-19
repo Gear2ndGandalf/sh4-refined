@@ -4,6 +4,61 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.81.0 (new, not yet tested in game; the last tested version is v3.72.2)
+
+Chances made clearer, thicker and fancier fog, Infrared Vision as a special vision with glowing night visions, a Darkness setting, a Difficulty row that works in a running game, and an Otherworld Lens that hides far ghosts.
+
+### Chances
+
+- All Ghosts is now All Victims (its text names Cynthia, Jasper, Andrew, Richard and Walter). By Share is now Any Kill (the ini word stays `Weapon`). Follow Rarity is now Reset Item: it puts the item back to what its rarity gives, and is grey, with the reason, until you have set it by hand.
+- Reset This Enemy asks first: press Enter, then Enter again within 6 seconds.
+- Fine Tune has headers under the bars (HEAL, AMMO, CHARMS, WEAPONS), shows the real chance per kill in the rarity colour, and outlines the cells you set by hand. The Chance line says "1 in N". The Item row shows the rarity after the name.
+- Holding Left / Right on a Chance cell repeats and speeds up on a long hold.
+- After you load a preset, the table at once compares YOURS with the preset, line by line; a full match says so. Coming back from a child page no longer loses the table.
+- The Enemy Drops and Item Rarity graphs follow Drop Rate. Greyed Share rows say why.
+- Every description on the Chances pages is one line and no longer runs into the table or graph. Limit: this shortens the All Victims description.
+- Ghosts Appear > Any Time now really brings Andrew into the random ghosts, with the same rules as the others (knocked down, pinned by a Sword, follows through doors). Pinning him in Water Prison before his story scene plays that story moment early. If another mod changed his game code, he stays out.
+
+### Fog
+
+- New Fog level Thick, and new Fog Density words Very High and Closest: fog that starts close around you. You are never fogged yourself. Your old settings look exactly as before.
+- New Fog Style: Simple (as before) or Complex, drifting uneven layers of fog in the style of Silent Hill 2, thicker near the floor. It follows your Fog, Fog Density and Fog Colour. Spirit Vision shows faint pale layers with Complex; Simple still shows none there.
+- Fog Scatter is easy to see now: lamps, windows and bright lights glow into the fog in its colour, stronger with thicker fog.
+- Fixed: the fog ended in a hard horizontal line in the One Truth room.
+
+### Filters and visions
+
+- Infrared Film is now Infrared Vision, a special vision: last in the Filter list and offered by Toggle Vision. It is a near-infrared scope: grey-white picture, cloth, skin and plants bright, water and glass dark, wet things gleaming, a lamp's cone, a faint scanline. Its fog falls into black with distance. Old inis keep working and are never rewritten.
+- Night Vision, Night Mono and Infrared Vision have their own blinding glow from lamps, windows and daylight; it works with Bloom Off and adds to Bloom when Bloom is on. The goggles adjust like real ones: glare builds in half a second and fades over two.
+- Enemy health bars have their own look under Infrared Vision and Memo Sketch (pencil and ink), and Night Mono's look under Red Remains and Rust. Item Shine is a bigger white glint under Infrared Vision and an ink star under Memo Sketch.
+- Rust is redesigned: the picture itself corrodes, rust-brown creeping from edges and crevices, lit areas stay clean.
+- Memo Sketch at Ultra is High made stronger: heavier lines, lighter grainy paper.
+- Red Remains has stronger reds with a faint glow and a heartbeat that quickens as your health falls.
+- Limit: enemy eyes shining back under the night visions are not built.
+
+### Darkness
+
+- New Effects > Setup > Darkness: Off (the default), Low, High, Pitch Black. It takes the game's lights away; lamps and windows lose most. Bloom's glow goes down with its light.
+- HUD, menus and cut-scenes are not darkened (it fades out in half a second in a cut-scene). Night Vision, Night Mono and Infrared Vision see through it; Thermal and Spirit Vision keep it.
+
+### Gameplay
+
+- New Gameplay > Combat > Difficulty (Easy, Normal, Hard): changes the game you are playing. Pick, then Enter. Damage taken, healing, pickup ammo, room items and enemy damage and speed change at once; enemy health changes when they next appear. It lives in your save, not the ini. Greyed on the title screen.
+- Number and percentage rows (World FOV, Stereo Width, Shadow Darkness, Vision Duration and Cooldown, the Room 302 and Henry's Body sliders) keep moving while you hold Left / Right, and stop at the ends instead of wrapping.
+- Limit: the value arrows stay in place while you scroll names on the Chances pages, but are fixed per page, not at one position across all menus.
+
+### Otherworld Lens
+
+- With the lens On, ghosts far away are unseen. From about 1100 units they flicker and fade in, fully visible at 450, and fade out as you leave. A ghost that rushes you is solid before it arrives. Its shadow, health bar and glows come with its body. Cut-scenes are unchanged; under Thermal Vision ghosts stay hidden as before.
+
+### Fixes
+
+- Fixed the fog line in the One Truth room (see Fog).
+- Chances: the table no longer goes missing when you return from a child page.
+- If the vision glow cannot be drawn, the old highlight flare is used under Night Vision and Night Mono.
+- If anything goes wrong reading a ghost, the lens veil switches itself off for the session.
+- This version is new and has not been tested in the game yet.
+
 ## v3.80.0 (new, not yet tested in game; the last tested version is v3.72.2)
 
 A new Gameplay menu around drops and rarities, a Toggle Vision key, four new filters, distance fog and a redone Otherworld Lens.

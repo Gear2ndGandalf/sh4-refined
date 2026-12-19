@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.80.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.81.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.80.0 dll except for its time stamps.
+>   v3.81.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1640,6 +1640,28 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## Details for v3.81.0 (new, not yet tested in game)
+
+**Infrared Vision.** The filter once called Infrared Film is now Infrared Vision, one of the special visions: last in the Filter list, offered by Toggle Vision, and the special visions' Filter Strength floor applies. The ini still says `Infrared Film` for the Filter and `Infrared Vision` for Toggle Vision; `Infrared Vision` typed into the Filter by hand also works. It is a near-infrared scope: a grey-white picture, cloth, skin and plants bright, water and glass dark, a lamp's cone toward the corners. Its fog is a lighter dark grey with no Fog Scatter and a lamp: what is near you stays lit and the picture falls into black farther away (also with Fog Off). After Shock, Death Presence and Echo Doubles use their night-vision look, enemy health bars have their own infrared look, and Item Shine is a bigger, brighter white glint.
+
+**Vision glow and Bloom.** Night Vision, Night Mono and Infrared Vision have their own blinding glow: lamps, windows and daylight flare through the goggles (green under Night Vision, white under Night Mono and Infrared Vision). It works with Bloom Off; with Bloom on it adds the Bloom level's strength up to a limit. The goggles adjust like real ones: the glare builds in about half a second and fades over about two seconds. If the glow cannot be drawn, the old highlight flare is used under Night Vision and Night Mono.
+
+**Fog.** Fog has a new level Thick; Fog Density has Very High and Closest; Fog Style is Simple or Complex (Complex: drifting, uneven layers in the style of Silent Hill 2, following Fog, Fog Density and Fog Colour). Fog Scatter is easier to see. Fixed: the fog ending in a hard line in the One Truth room. Your old Fog and Fog Density settings look exactly as before.
+
+**Darkness.** Effects > Setup > Darkness (Off, Low, High, Pitch Black; `[ScreenEffects] Darkness`; default Off) takes the game's lights away. Bloom's glow goes down with the light. The HUD and menus are never darkened; in a cut-scene the darkness fades out over half a second. Night Vision, Night Mono and Infrared Vision see through it; Thermal and Spirit Vision keep it around the bodies and glows they show.
+
+**Difficulty.** Gameplay > Combat > Difficulty (Easy, Normal, Hard) changes the running game: pick with Left / Right, then Enter; leaving without Enter changes nothing. Damage you take, healing, pickup ammo, which items lie in the room, and enemy damage and speed change at once; an enemy's health changes from its next appearance. It is stored in your save, not in `SH4Refined.ini`; the ending's rank uses the level in force at the ending. Greyed on the title screen.
+
+**Chances.** All Ghosts is now All Victims; By Share is now Any Kill (ini word `Weapon`); Follow Rarity is now Reset Item; Reset This Enemy asks twice (Enter, then Enter within 6 seconds). Fine Tune shows headers (HEAL, AMMO, CHARMS, WEAPONS), real chance per kill in the rarity colour and a bright outline on cells you set; the Chance line gives "1 in N". Holding Left / Right on a Chance cell repeats and speeds up. After loading a preset the table compares YOURS with the preset at once. Descriptions on the Chances pages are one line. Known limit: the All Victims description is shortened to fit.
+
+**Hold to repeat.** Number and percentage rows (World FOV, Room 302 FOV, Stereo Width, Shadow Darkness, Vision Duration and Cooldown, the Room 302 and Henry's Body sliders) keep moving while you hold Left / Right: one step, then eight a second after 0.4 s, sixteen after 1.2 s. They stop at the ends instead of wrapping (a buzz once); named choices still wrap. The value arrows stay put while you scroll names on the Chances pages (the same place on all six); they are fixed per page, not at one position across all menus.
+
+**Rust, Memo Sketch, Red Remains.** Rust is redesigned: the picture itself corrodes, rust-brown creeping from edges and crevices into dark surfaces, while lamps and lit areas stay clean. Memo Sketch at Ultra is High's look made stronger (heavier lines, lighter paper with grain). Red Remains has stronger reds with a faint glow and a heartbeat pulse that quickens as your health falls. Enemy health bars: pencil and ink under Memo Sketch; Night Mono's amplifier look under Red Remains and Rust. Item Shine is an ink star under Memo Sketch.
+
+**Otherworld Lens.** With the lens On, every ghost is unseen while far away; from about 1100 units it flickers and fades in, fully visible at 450, and fades out as you move away. A ghost that rushes you is solid before it reaches you. Its shadow, health bar, Spirit Vision glow and blood aura appear with its body. Cut-scenes show ghosts as usual; under Thermal Vision ghosts stay hidden as before.
+
+**Ghosts Appear > Any Time** now also places Andrew in the random spawns (Refined checks Andrew's game code first and leaves him out if another mod changed it). Honest limit: enemy eyes shining back under the night visions are not built.
+
 ## New in v3.80.0 (not yet tested in game)
 
 A new Gameplay menu around drops and rarities, a Toggle Vision key, four new filters, distance fog and a redone Otherworld Lens. Not yet tested in the game.
@@ -1650,7 +1672,7 @@ are unchanged); Ghosts Appear is on Enemy Spawns; One Weapon Mode and Weapon Lim
 Rarity, Chance, Graph, Fine Tune), Item Rarity, Item Spawns and Enemy Spawns. Saved settings still load: the records `[RandomizerItems]`,
 `[RandomizerEnemies]` and `[SupplyWeights]` are unchanged.
 
-**Five rarities.** Drops know Common, Uncommon, Rare, Legendary and Mythic, plus the weapons band (an item held "By Share"). Legendary and Mythic start
+**Five rarities.** Drops know Common, Uncommon, Rare, Legendary and Mythic, plus the weapons band (an item held "Any Kill", v3.81.0; was By Share). Legendary and Mythic start
 empty. Every existing drop table, preset and ini plays as in v3.79.0.
 
 | Setting | Meaning |
@@ -3558,10 +3580,10 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
-| Filter | **None**, Vivid, Vignette, Sepia, Red Remains, Infrared Film, CRT, Old Film, Rust (ini `Otherworld Rust`), Memo Sketch, Night Vision, Night Mono (ini `Night Vision Mono`), Thermal Vision (ini `Thermal`), Spirit Vision | [ScreenEffects] Filter | Screen Effects > Filter (v3.80.0: 14 filters in kinds; Red Remains, Infrared Film, Rust and Memo Sketch are new) |
+| Filter | **None**, Vivid, Vignette, Sepia, Red Remains, CRT, Old Film, Rust (ini `Otherworld Rust`), Memo Sketch, Night Vision, Night Mono (ini `Night Vision Mono`), Thermal Vision (ini `Thermal`), Spirit Vision, Infrared Vision (ini `Infrared Film`) | [ScreenEffects] Filter | Screen Effects > Filter (v3.80.0: 14 filters in kinds; Red Remains, Infrared Film, Rust and Memo Sketch are new; v3.81.0: Infrared Film is now Infrared Vision, a special vision, last in the list; an old `Infrared Film` ini keeps working and is never rewritten) |
 | Filter Strength | Low, Medium, **High**, Ultra | [ScreenEffects] FilterStrength (+ FilterStrengthV) | (new in v3.58.0; v3.15's Screen Effects > Filter Strength) |
-| Toggle Vision | **Off**, Night Vision, Night Mono (ini `Night Vision Mono`), Thermal Vision (ini `Thermal`), Spirit Vision | [Gameplay] SpiritKey (the old On reads as Spirit Vision) | (v3.80.0: was Spirit Key on Gameplay > Powers > Spirit Key) |
-| Bloom | **Off**, Low, Medium, High, Ultra | [ScreenEffects] Bloom | Screen Effects > Bloom |
+| Toggle Vision | **Off**, Night Vision, Night Mono (ini `Night Vision Mono`), Thermal Vision (ini `Thermal`), Spirit Vision, Infrared Vision (v3.81.0; ini `Infrared Vision`) | [Gameplay] SpiritKey (the old On reads as Spirit Vision) | (v3.80.0: was Spirit Key on Gameplay > Powers > Spirit Key) |
+| Bloom | **Off**, Low, Medium, High, Ultra | [ScreenEffects] Bloom | Screen Effects > Bloom (v3.81.0: Night Vision, Night Mono and Infrared Vision have their own glow that adds to Bloom and works with Bloom Off) |
 | Colour Grade | **Off**, PS2, Otherworld, Apartment, Bleach | [ScreenEffects] Grading | Screen Effects > Colour Grading |
 | Otherworld Lens | **Off**, On | [ScreenEffects] Lens | Screen Effects > Otherworld Lens (v3.80.0: reacts to the nearest ghost's distance) |
 | Film Grain > | opens **Effects > Film Grain** | | Option 3 > Noise Effect (+ Enter: Screen Effects rows 0-2) |
@@ -3578,6 +3600,7 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Vision Cooldown | Off, 5 s, **10 s**, 30 s, 60 s (grey the same way) | [Gameplay] SpiritCooldown (Off / 5 / 10 / 30 / 60) | Gameplay > Powers > Spirit Key > Cooldown |
 | Cutscene Filter | **On**, Off | [ScreenEffects] Cutscenes | Effects > Cut-scene Filter |
 | Preview | Off, On (ini `Stock`), **Live** | [ScreenEffects] Preview | Effects > Preview |
+| Darkness (v3.81.0) | **Off**, Low, High, Pitch Black | `[ScreenEffects] Darkness` | (new; not the Shadows page's Shadow Darkness) |
 | Back | | | "Back to Effects." |
 
 #### Effects > Depth of Field (v3.58.0)
@@ -3586,10 +3609,11 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 |---|---|---|---|
 | In Play (v3.71.0; was Depth of Field + Strength) | **Off**, Low, Medium, High, Ultra | [ScreenEffects] DofPlay (DepthOfField / DofStrength kept in step) | Effects > Depth of Field (Screen Effects > Depth of Field) |
 | In Cutscenes (v3.71.0) | **Off**, Low, Medium, High, Ultra | [ScreenEffects] DofCutscene (DepthOfField / DofStrength kept in step) | (new) |
-| Fog (v3.80.0) | **Off**, Low, Medium, High, Ultra | `[ScreenEffects] Fog` | (new) |
-| Fog Density (v3.80.0) | Low, **Medium**, High | `[ScreenEffects] FogDensity` | (new; grey while Fog is Off) |
+| Fog (v3.80.0) | **Off**, Low, Medium, High, Ultra, Thick (v3.81.0) | `[ScreenEffects] Fog` | (new) |
+| Fog Density (v3.80.0) | Low, **Medium**, High, Very High (v3.81.0), Closest (v3.81.0) | `[ScreenEffects] FogDensity` | (new; grey while Fog is Off) |
 | Fog Colour (v3.80.0) | **World**, Grey, White, Black, Brown, Green, Blue, Red | `[ScreenEffects] FogColour` | (new; grey while Fog is Off) |
-| Fog Scatter (v3.80.0) | **Off**, Low, High | `[ScreenEffects] FogScatter` | (new; grey while Fog is Off) |
+| Fog Scatter (v3.80.0) | **Off**, Low, High | `[ScreenEffects] FogScatter` | (new; grey while Fog is Off; v3.81.0: lamps and bright lights glow clearly into the fog, also with Fog Style Complex under Spirit Vision) |
+| Fog Style (v3.81.0) | **Simple**, Complex | `[ScreenEffects] FogStyle` | (new; grey while Fog is Off) |
 | Back | | | "Back to Effects." |
 
 #### Effects > Film Grain
@@ -3649,6 +3673,7 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
+| Difficulty (v3.81.0) | Easy, Normal, Hard (first row; changes the difficulty of the game you are playing: pick, then Enter; greyed on the title screen) | (not stored in the ini: the level is part of your save game) | (new) |
 | One-Hit Kill | **Off**, On | [Gameplay] OneHitKill | Option 5 > Player > One-Hit Kill |
 | Dark Pact | **Off**, Pact, Blood | [Gameplay] DarkPact | Option 5 > Player > Dark Pact |
 | Quick Charge | **Off**, x1.5 (ini `1.5x`), x2 (ini `2x`), x3 (ini `3x`) | [Gameplay] QuickCharge | Option 5 > Player > Quick Charge |
@@ -3760,14 +3785,14 @@ while no item with a share above 0 holds that rarity; Legendary and Mythic start
 #### Gameplay > Randomizer > Chances > Item Rarity (v3.80.0)
 
 Which rarity each of the 34 items drops with, and its share among the drops of that rarity. The graph colours every item by its rarity. A weapon
-may also be **By Share** (ini `Weapon`: the weapons band, the old behaviour); a supply cannot. Only items that differ from their default are
+may also be **Any Kill** (v3.81.0; was By Share; ini `Weapon`: the weapons band, the old behaviour); a supply cannot. Only items that differ from their default are
 written, as `[DropRarity] <Item>=Common|Uncommon|Rare|Legendary|Mythic|Weapon` (a missing line = the item's default; an unknown word, or Weapon on a
 supply, counts as the default and is logged).
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
 | Item | the 34 items (wraps; a number or a name picks one) | (not stored) | (new in v3.80.0) |
-| Rarity | **Common**, Uncommon, Rare, Legendary, Mythic, By Share (ini `Weapon`) | `[DropRarity] <Item>` | (new in v3.80.0) |
+| Rarity | **Common**, Uncommon, Rare, Legendary, Mythic, Any Kill (v3.81.0; was By Share; ini `Weapon`) | `[DropRarity] <Item>` | (new in v3.80.0) |
 | Share | 0.0 % .. 100.0 %, 0.1 % steps | `[SupplyWeights] <Item>` (section and keys kept) | (v3.80.0: was the 34 rows of Items > Supply Weights) |
 | All Weapons | 0.0 % .. 100.0 % | the 25 weapon keys of `[SupplyWeights]` together | (new in v3.80.0) |
 | Graph | **Bars**, Pie, Strip, Tiles, Odds | `[Randomizer] GraphRarity` | (new in v3.80.0) |
@@ -3796,8 +3821,8 @@ The same for the 21 enemies (the former Enemy Types).
 |---|---|---|---|
 | Enemy | the 21 enemies (wraps) | (not stored) | (new in v3.78.0) |
 | Share | the picked enemy's share of the list, 0.1 % steps | `[RandomizerEnemies]` | (new in v3.78.0) |
-| All Ghosts | the six Victims and five Story Ghosts together | their keys of `[RandomizerEnemies]` | (v3.80.0: was Ghost Share on Chances) |
-| Ghosts Appear | **Story** (ini `0`), Any Time (ini `1`) | `[Randomizer] StoryGhosts` | (v3.80.0: was on Enemy Types > Story Ghosts) |
+| All Victims (v3.81.0; was All Ghosts) | the six Victims and five Story Ghosts together (the description names Cynthia, Jasper, Andrew, Richard and Walter) | their keys of `[RandomizerEnemies]` | (v3.80.0: was Ghost Share on Chances) |
+| Ghosts Appear | **Story** (ini `0`), Any Time (ini `1`; v3.81.0: Andrew too) | `[Randomizer] StoryGhosts` | (v3.80.0: was on Enemy Types > Story Ghosts) |
 | Graph | **Bars**, Pie, Strip, Tiles, Odds | `[Randomizer] GraphEnemies` | (new in v3.78.0) |
 | Reset This Page | (action) the default shares | `[RandomizerEnemies]` | (new in v3.78.0) |
 | Back | | | "Back to Chances." |
@@ -3808,8 +3833,8 @@ The same for the 21 enemies (the former Enemy Types).
 |---|---|---|---|
 | Item | the 34 items (wraps) | (not stored) | (new in v3.78.0) |
 | Chance | the item's chance per kill at Drop Rate x1, 0.01 % steps; `*` = set by hand; grey for items that never drop | `[DropFine]` | (new in v3.78.0) |
-| Follow Rarity | (action) clears the hand-set chance of this item | | (v3.80.0: was Follow Group) |
-| Reset This Enemy | (action) the default numbers and no hand-set chances for this enemy | `[DropTable]`, `[DropFine]` | (new in v3.78.0) |
+| Reset Item (v3.81.0; was Follow Rarity) | (action) puts this item back to what its rarity gives; grey, with the reason, until you have set it by hand | | (v3.80.0: was Follow Group) |
+| Reset This Enemy | (action) the default numbers and no hand-set chances for this enemy; v3.81.0: asks first, Enter again within 6 seconds | `[DropTable]`, `[DropFine]` | (new in v3.78.0) |
 | Back | | | "Back to Enemy Drops." |
 
 The pages **Gameplay > Randomizer > Item Types** (and its five group pages), **Enemy Types** (and Monsters, Victims, Story Ghosts) and **Gameplay > Items >
@@ -4729,7 +4754,7 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[Gameplay] FollowDelayCap` | (absent) 9 | v3.60.0, hidden: 0 .. 30 s, the most a distance adds. |
 | `[Gameplay] FollowHeightWeight` | (absent) 2 | v3.60.0, hidden: 0 .. 10, how much a height difference counts in the distance. |
 | `[Gameplay] FollowDownWait` | (absent) 20 | v3.61.0, hidden: seconds a following ghost that lies down waits in your room before it gets up (at full HP); 0 = the game's own wait (10 - 20 min at 0 HP); at most 600; missing, below 0 or not a number = 20. |
-| `[Gameplay] SpiritKey` | Off | Options: Effects > Toggle Vision (v3.80.0; was Gameplay > Powers > Spirit Key > Spirit Key, v3.62.0). Off, Night Vision, Night Vision Mono, Thermal or Spirit Vision: the key (SpiritKeyBind, and both strafe buttons) flash-fades the world into that vision and back; Off = no key. The old word On reads as Spirit Vision. |
+| `[Gameplay] SpiritKey` | Off | Options: Effects > Toggle Vision (v3.80.0; was Gameplay > Powers > Spirit Key > Spirit Key, v3.62.0). Off, Night Vision, Night Vision Mono, Thermal, Spirit Vision or Infrared Vision (v3.81.0): the key (SpiritKeyBind, and both strafe buttons) flash-fades the world into that vision and back; Off = no key. The old word On reads as Spirit Vision. |
 | `[Gameplay] SpiritDuration` | 30 | Options: Effects > Setup > Vision Duration (v3.80.0; was Gameplay > Powers > Spirit Key > Duration): Off (until pressed again) / 10 / 20 / 30 / 60 seconds of play; another number reads as the nearest. |
 | `[Gameplay] SpiritCooldown` | 10 | Options: Effects > Setup > Vision Cooldown (v3.80.0; was Gameplay > Powers > Spirit Key > Cooldown): Off / 5 / 10 / 30 / 60 seconds of play before the key works again. |
 | `[Gameplay] SpiritKeyBind` | (absent) G | v3.62.0, hidden: the Spirit Vision key: F1-F12, A-Z, 0-9 or None; a key Refined, the cheat table or your Buttons use is refused (logged). |
@@ -4775,10 +4800,12 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[ScreenEffects] DofHoleFillRef` | (absent) 64 | v3.72.2, hidden: 1 .. 255, the redraw's alpha test (GREATEREQUAL). |
 | `[ScreenEffects] DofHoleFillUnprobed` | (absent) 1 | v3.77.0, hidden: the Wall Boss room's walls' depth is drawn even when the graphics card's read back cannot be trusted (NVIDIA under dgVoodoo2 Direct3D 11 can return zeros); 0 = as v3.76.0. Read again at every Options exit. |
 | `[ScreenEffects] DofView` | (absent) 0 | v3.72.2, hidden test aid: 1 = the stencil codes as colours, 2 = the no-depth masks before / after the fill (no blur); a log line a second. |
-| `[ScreenEffects] Bloom` | Off | Options: Effects > Bloom. v3.43.0: Off / Low / High; v3.44.0: + Very High. v3.52.0: Off / Low / Medium / High / Ultra (also 0 - 4), recalibrated; a v3.43 - v3.51 value is migrated once (Low -> Low, High -> Medium, Very High -> High; hidden marker `BloomV=352`, written by Refined). v3.79.0: Low, Medium and High glow more, rising toward the unchanged Ultra (Low about half of Ultra's glow, Medium 0.6, High 0.8; same passes and cost). |
-| `[ScreenEffects] Fog` | Off | Options: Effects > Depth of Field > Fog (v3.80.0). Off, Low, Medium, High or Ultra (about 25, 50, 75 and 90 % at most): a haze that hides what is far away, in play only; it works with Depth of Field In Play off or on. No fog in Room 302's first-person view, in a room whose depth cannot be read, or under Spirit Vision. |
-| `[ScreenEffects] FogDensity` | Medium | Options: Effects > Depth of Field > Fog Density (v3.80.0). Low (the fog begins far away), Medium or High (it closes in round you). Acts only while Fog is on. |
+| `[ScreenEffects] Bloom` | Off | Options: Effects > Bloom. v3.81.0: the night visions' own glow adds to Bloom and works with Bloom Off. v3.43.0: Off / Low / High; v3.44.0: + Very High. v3.52.0: Off / Low / Medium / High / Ultra (also 0 - 4), recalibrated; a v3.43 - v3.51 value is migrated once (Low -> Low, High -> Medium, Very High -> High; hidden marker `BloomV=352`, written by Refined). v3.79.0: Low, Medium and High glow more, rising toward the unchanged Ultra (Low about half of Ultra's glow, Medium 0.6, High 0.8; same passes and cost). |
+| `[ScreenEffects] Fog` | Off | Options: Effects > Depth of Field > Fog (v3.80.0). Off, Low, Medium, High, Ultra or Thick (v3.81.0; about 25, 50, 75, 90 and 96 % at most): a haze that hides what is far away, in play only; it works with Depth of Field In Play off or on. No fog in Room 302's first-person view, in a room whose depth cannot be read, or under Spirit Vision. |
+| `[ScreenEffects] FogDensity` | Medium | Options: Effects > Depth of Field > Fog Density (v3.80.0). Low (the fog begins far away), Medium, High (it closes in round you), Very High or Closest (v3.81.0: nearer still; you are never fogged yourself). Acts only while Fog is on. |
 | `[ScreenEffects] FogColour` | World | Options: Effects > Depth of Field > Fog Colour (v3.80.0). World (each world's own tint), Grey, White, Black, Brown, Green, Blue or Red. Acts only while Fog is on. |
+| `[ScreenEffects] FogStyle` | Simple | Options: Effects > Depth of Field > Fog Style (v3.81.0). Simple (the fog as before) or Complex (drifting, uneven layers of fog, thicker near the floor). Acts only while Fog is on. |
+| `[ScreenEffects] Darkness` | Off | Options: Effects > Setup > Darkness (v3.81.0). Off (the game's own light), Low, High or Pitch Black: dims the whole picture, lamps and windows most. Never the HUD, menus or cut-scenes; lifted under Night Vision, Night Mono and Infrared Vision. Not the same as `[Shadows] Darkness`. |
 | `[ScreenEffects] FogScatter` | Off | Options: Effects > Depth of Field > Fog Scatter (v3.80.0). Off (a flat fog), Low or High: lamps and bright things glow into the fog (Low about half of High; half as strong under Night Vision and Night Mono, none under Thermal Vision; skipped when the game is short of memory). Acts only while Fog is on. |
 | `[ScreenEffects] Lens` | Off | Options: Effects > Otherworld Lens. Off or On. v3.80.0: near a ghost the picture bulges around it, the colours split red / blue and the edges darken, all growing as the nearest ghost comes closer (from about 1500 units, full at 300); in play only (it fades out in cut-scenes, the pause and menus); half the colour split under Night Vision and Night Mono, none under Thermal Vision, the bulge under Spirit Vision too. |
 | `[ScreenEffects] LensBase` / `LensOtherworld` | (retired) | v3.80.0: no longer read for the lens (v3.52.0 to v3.79.0: the lens strength while a haunting was registered / a faint lens in every Otherworld stage); a present key is left in the file, logged once, and never rewritten. |
@@ -4925,7 +4952,7 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[ScreenEffects] NoiseColour` | Stock | Options: Effects > Film Grain > Grain Colour. v3.18.0: Stock (each type's own), Mono, Full Colour, Red, Green, Blue, Amber or Sepia. |
 | `[ScreenEffects] PreviewImage` | preview.dds | v3.18.0: your own picture behind the Screen Effects page (DDS DXT1/3/5 or 32-bit); v3.66.0: a bare name is looked up in `SH4Refined\custom\preview\` (then the old `SH4Refined\preview\`, then the game folder), a path with a folder is relative to the game folder. v3.58.0: a `PreviewImage` that names the stock picture `SH4Refined_preview_stock.dds` is never written by F7 or the first-pause capture (logged once). |
 | `[ScreenEffects] PreviewCapture` | 1 | v3.18.0: 1 = the first gameplay pause saves that clean picture as PreviewImage when the file does not exist; 0 = off. |
-| `[ScreenEffects] Filter` | None | Options: Effects > Filter. None, CRT, Vivid, Sepia, Old Film, Night Vision, Night Vision Mono, Thermal (shown as Thermal Vision since v3.59.0), Spirit Vision (v3.17.0; `Ghost Vision` still reads as it), Vignette, and (v3.80.0) Red Remains, Infrared Film, Otherworld Rust (shown as Rust) and Memo Sketch: 14 words, shown in kinds (None; Vivid, Vignette, Sepia, Red Remains, Infrared Film; CRT, Old Film, Rust, Memo Sketch; the four special visions). v3.18.0: Noir removed (reads as Night Vision Mono); v3.15.0's High Contrast / Otherworld read as None. |
+| `[ScreenEffects] Filter` | None | Options: Effects > Filter. None, CRT, Vivid, Sepia, Old Film, Night Vision, Night Vision Mono, Thermal (shown as Thermal Vision since v3.59.0), Spirit Vision (v3.17.0; `Ghost Vision` still reads as it), Vignette, and (v3.80.0) Red Remains, Infrared Film (shown as Infrared Vision since v3.81.0; the ini word stays), Otherworld Rust (shown as Rust) and Memo Sketch: 14 words, shown in kinds (None; Vivid, Vignette, Sepia, Red Remains, Infrared Film; CRT, Old Film, Rust, Memo Sketch; the four special visions). v3.18.0: Noir removed (reads as Night Vision Mono); v3.15.0's High Contrast / Otherworld read as None. |
 | `[ScreenEffects] FilterStrength` | High | Options: Effects > Filter Strength. v3.58.0: Low, Medium, High, Ultra (also 0 .. 3): Low / Medium lay the plain picture back over the filter (35 / 65 % of its change; the hot bodies and ghosts stay full), High = the filters' look of v3.16 - v3.57, Ultra = each look's own amounts x 1.35 (Thermal and Spirit Vision as High). Grey with Filter None. Read only with the marker `FilterStrengthV=358` beside it: v3.15.0 wrote this key too (Low / Medium / High) and v3.16.0 stopped reading it, so an old value without the marker is read once as High and rewritten with the marker (logged: `FilterStrength=Medium is v3.15's ...: now High`). |
 | `[ScreenEffects] FilterStrengthV` | 358 | v3.58.0, hidden, written: the marker above (do not edit). |
 | `[ScreenEffects] FilterStrengthFloor` | (absent) 1 | v3.60.0, hidden: 1 = under Night Vision, Night Mono, Thermal Vision and Spirit Vision Low / Medium act as High (the game, the preview, the pause picture, the bar looks; the row shows the strength in use and picks High / Ultra; the stored value stays for the other filters); 0 = v3.59: Low / Medium for every filter. |

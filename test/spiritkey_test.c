@@ -338,10 +338,13 @@ static void TestVision(void)
         CHECK(SkVisionParse(kSkSetIni[i], &known) == i && known, "ini word %s reads back", kSkSetIni[i]);
         CHECK(SkVisionParse(kSkShow[i], &known) == i && known, "screen word %s reads back", kSkShow[i]);
     }
-    CHECK(SKV_N == 5 && !strcmp(kSkSetIni[SKV_MONO], "Night Vision Mono") && !strcmp(kSkSetIni[SKV_THERMAL], "Thermal"), "the ini words are the Filter row's");
+    CHECK(SKV_N == 6 && SKV_IR == 5 && !strcmp(kSkSetIni[SKV_MONO], "Night Vision Mono") && !strcmp(kSkSetIni[SKV_THERMAL], "Thermal") &&
+          !strcmp(kSkSetIni[SKV_IR], "Infrared Vision"), "the ini words are the Filter row's (v3.81 E1: + Infrared Vision = 5)");
+    CHECK(SkVisionParse("Infrared Vision", &known) == SKV_IR && known && SkVisionParse("infrared vision", &known) == SKV_IR && known &&
+          SkVisionParse("Infrared Film", &known) == SKV_OFF && !known, "v3.81 E1: Infrared Vision parses (the old v3.80 words never stored it: Off)");
     // the target of each value (screenfx.inc's enum: FXF_NONE, CRT, VIVID, SEPIA, OLDFILM, NV, NVMONO, THERMAL, GHOST)
     CHECK(SkTargetOf(SKV_OFF) == 0 && SkTargetOf(SKV_NV) == 5 && SkTargetOf(SKV_MONO) == 6 && SkTargetOf(SKV_THERMAL) == 7 &&
-          SkTargetOf(SKV_SPIRIT) == 8 && SkTargetOf(-1) == 0 && SkTargetOf(SKV_N) == 0, "target per value");
+          SkTargetOf(SKV_SPIRIT) == 8 && SkTargetOf(SKV_IR) == 11 && SkTargetOf(-1) == 0 && SkTargetOf(SKV_N) == 0, "target per value");
     f = fopen("../src/screenfx.inc", "rb");
     CHECK(f != NULL, "../src/screenfx.inc readable (run from test\\)");
     if (f) {
@@ -352,7 +355,7 @@ static void TestVision(void)
         e = strstr(src, "enum { FXF_NONE, FXF_CRT, FXF_VIVID, FXF_SEPIA, FXF_OLDFILM, FXF_NV, FXF_NVMONO, FXF_THERMAL, FXF_GHOST,");
         CHECK(e != NULL, "screenfx.inc's FXF enum has the four specials at 5 .. 8 (the code asserts it too)");
     }
-    for (i = 1; i < SKV_N; ++i) CHECK(SkVisionLook(i) == (i == SKV_NV ? SKL_NV : i == SKV_MONO ? SKL_MONO : i == SKV_THERMAL ? SKL_THERMAL : SKL_SPIRIT), "look %d", i);
+    for (i = 1; i < SKV_N; ++i) CHECK(SkVisionLook(i) == (i == SKV_NV ? SKL_NV : i == SKV_MONO ? SKL_MONO : i == SKV_THERMAL ? SKL_THERMAL : i == SKV_IR ? SKL_IR : SKL_SPIRIT), "look %d", i);
     CHECK(SkVisionLook(SKV_OFF) == SKL_PLAIN, "Off: plain look");
     // the messages
     SkRestText(b, sizeof b, 7);

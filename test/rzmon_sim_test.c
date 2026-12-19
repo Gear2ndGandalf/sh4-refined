@@ -2264,7 +2264,7 @@ static void TestStoryGhosts370(void)
     static const unsigned kFlagBits[11] = { RMF_2D3, RMF_23B, RMF_130, RMF_13E, RMF_665, RMF_2E4, RMF_2DC, RMF_3BF, RMF_51E, RMF_236, RMF_38F };
     static const int kRooms[] = { 0, 1, 2, 3, 4, 5, 6, 9, 12, 13, 15, 16, 17, 19, 20, 21, 23, 24, 32, 35, 39, 40, 63 };
     const unsigned keep = RM_ALL_TARGETS & ~(RM_CYNTHIA_TARGET | RM_JASPER_TARGET | RM_RICHARD_TARGET);
-    int stage, ri, fs, bad = 0, n = 0, liftSeen[RM_TARGET_N] = { 0 };
+    int stage, ri, fs, bad = 0, n = 0, liftSeen[RM_TARGET_N] = { 0 }, anSeen[2] = { 0 };  // v3.81 R1: + anSeen
     // the guard table in both modes: every stage 1..13, 23 rooms (every G-EV / G-N6 / G-CY / G-RI / G-WH room), every subset of
     // the 11 story flags; nav / WheelchairSubway / difficulty / boss / live / the room's stock placements from a hash
     for (stage = 1; stage <= 13; ++stage)
@@ -2308,9 +2308,28 @@ static void TestStoryGhosts370(void)
                         ok &= wa[t] == ws[t] || (t == 19 && ws[t] == RMG_RI_DEAD) || (t == 16 && ws[t] == RMG_CY_FLAG) ||
                               (t == 17 && ws[t] == RMG_JA_FLAG);  // (Story's first refusal lifted, a later rule refuses)
                     }
+                {   // v3.81 R1: + Andrew's jumps (RMF_ANWRAP): alone or in Story nothing changes; in Any Time only Andrew comes in, past
+                    // every G-N / G-EV rule, whatever 665 / 2E4 / 2DC say
+                    unsigned char wn[RM_TARGET_N];
+                    const unsigned A2 = RmGuardAllowed(stage, room, f | RMF_LIFTS, diff, types, placed, boss, live, wn);
+                    const unsigned W2 = RmGuardAllowed(stage, room, f | RMF_CYWRAP | RMF_ANWRAP, diff, types, placed, boss, live, NULL);
+                    const unsigned A3 = RmGuardAllowed(stage, room, f | RMF_ANYTIME | RMF_ANWRAP, diff, types, placed, boss, live, NULL);
+                    const int gn = stage >= 2 && stage <= 8 && !(types >> 0x0E & 1u) && !RmEventHas(18, stage, room) &&
+                                   !(live & RM_ANDREW_TARGET) && !boss && !((stage == 4 && (room == 3 || room == 13 || room == 23)) && diff < 2);
+                    ok &= W2 == S;                                                          // Story: the jumps change nothing
+                    ok &= (A2 & ~RM_ANDREW_TARGET) == (A1 & ~RM_ANDREW_TARGET) && !(A1 & ~A2);  // only Andrew changes
+                    ok &= (A3 & RM_ANDREW_TARGET) == (A2 & RM_ANDREW_TARGET);               // (Cynthia's wrapper plays no part)
+                    ok &= ((A2 & RM_ANDREW_TARGET) != 0) == gn;                             // in exactly where the G-N / G-EV rules allow
+                    ok &= RmAnyTimeLifted(stage, room, f | RMF_LIFTS, diff, types, placed, boss, live) == (A2 & ~S);
+                    if ((A2 & ~S) & RM_ANDREW_TARGET) {
+                        ok &= (ws[18] == RMG_AN_FLAG || ws[18] == RMG_AN_2DC) && wn[18] == RMG_OK;
+                        ++anSeen[ws[18] == RMG_AN_2DC];
+                    }
+                }
                 if (!ok && bad++ < 5) CHECK(0, "P4 guards: stage %d room %d flags %04X: S %06X A0 %06X A1 %06X W %06X L %06X", stage, room, f, S, A0, A1, W, L);
             }
     CHECK(!bad, "P4 guards: %d of %d cases break a rule", bad, n);
+    CHECK(anSeen[0] > 0 && anSeen[1] > 0, "R1 guards: Any Time + jumps lift G-AN 665 / 2E4 (%d) and G-AN 2DC (%d)", anSeen[0], anSeen[1]);
     CHECK(liftSeen[16] && liftSeen[17] && liftSeen[19] && !liftSeen[18] && !liftSeen[20] && !liftSeen[15],
           "P4 guards: Any Time lifts Cynthia (%d), Jasper (%d), Richard (%d); never Andrew (%d), Walter (%d), Wheelchair (%d)",
           liftSeen[16], liftSeen[17], liftSeen[19], liftSeen[18], liftSeen[20], liftSeen[15]);
@@ -2328,7 +2347,12 @@ static void TestStoryGhosts370(void)
               (RmGuardAllowed(2, 5, RMF_NAV | RMF_LIFTS, 2, 0, 0, 0, 0, NULL) & RM_JASPER_TARGET), "D2: Any Time keeps G-CY 130 (no Cynthia before event 00A)");
         CHECK(!(S & (RM_CYNTHIA_TARGET | RM_JASPER_TARGET | RM_RICHARD_TARGET | RM_ANDREW_TARGET)) &&
               (A & (RM_CYNTHIA_TARGET | RM_JASPER_TARGET | RM_RICHARD_TARGET)) == (RM_CYNTHIA_TARGET | RM_JASPER_TARGET | RM_RICHARD_TARGET) &&
-              !(A & RM_ANDREW_TARGET) && !(A0 & RM_CYNTHIA_TARGET) && (A0 & RM_JASPER_TARGET), "P4 guards: 2:5 S %06X A %06X A0 %06X", S, A, A0);
+              (A & RM_ANDREW_TARGET) /* v3.81 R1: RMF_LIFTS has the jumps */ && !(A0 & RM_CYNTHIA_TARGET) && (A0 & RM_JASPER_TARGET), "P4 guards: 2:5 S %06X A %06X A0 %06X", S, A, A0);
+        CHECK(!(RmGuardAllowed(2, 5, RMF_NAV | RMF_130 | RMF_ANYTIME | RMF_CYWRAP, 2, 0, 0, 0, 0, NULL) & RM_ANDREW_TARGET) &&
+              !(RmGuardAllowed(2, 5, RMF_NAV | RMF_130 | RMF_ANWRAP, 2, 0, 0, 0, 0, NULL) & RM_ANDREW_TARGET) &&
+              (RmGuardAllowed(4, 5, RMF_NAV | RMF_130 | RMF_ANYTIME | RMF_ANWRAP, 2, 0, 0, 0, 0, NULL) & RM_ANDREW_TARGET) &&
+              !(RmGuardAllowed(4, 3, RMF_NAV | RMF_130 | RMF_ANYTIME | RMF_ANWRAP, 2, 0, 0, 0, 0, NULL) & RM_ANDREW_TARGET),
+              "R1 guards: no jumps or Story = Andrew out; jumps + Any Time = in (4:5 before 2DC); 4:3 is a G-EV room");
         CHECK(!strcmp(RmAnyTimeWhy(16, RMF_130), "story flag 13E clear; her create runs with 13E set") && !strcmp(RmAnyTimeWhy(17, 0), "story flag 236 clear (before his death)") &&
               !strcmp(RmAnyTimeWhy(19, 0), "story flag 38F clear (before his death)"), "P4: the lifted rules' words");
     }
@@ -2376,6 +2400,41 @@ static void TestStoryGhosts370(void)
             CHECK(RmTypeOfCreate(create, tab) == -1, "P4 rows: no wrapper, no 0x0C for its address");
         }
         g_rmCynRowVa = 0, g_rmCynCreateVa = 0;
+    }
+    // v3.81 R1: Andrew's gate rule, the registry and the stock bytes RmAndInstall checks
+    {
+        static RmAndReg r;
+        int i, all = 1;
+        CHECK(RmAndGateKills(0x00, 0x10, 5) && RmAndGateKills(0x00, 0x10, 0x28) && RmAndGateKills(0x20, 0x00, 5) &&
+              !RmAndGateKills(0x20, 0x00, 0x28) && !RmAndGateKills(0x20, 0x10, 5) && !RmAndGateKills(0xFF, 0xFF, 1) &&
+              RmAndGateKills(0xDF, 0xFF, 1) && RmAndGateKills(0xFF, 0xEF, 1), "R1 gate: 665 always, 2E4 outside room 0x28 (other bits ignored)");
+        CHECK(!RmAndRegHas(&r, NULL) && !RmAndRegHas(&r, (void *)0x100), "R1 reg: empty");
+        RmAndRegAdd(&r, (void *)0x100), RmAndRegAdd(&r, (void *)0x100), RmAndRegAdd(&r, NULL);
+        CHECK(RmAndRegHas(&r, (void *)0x100) && !RmAndRegHas(&r, NULL), "R1 reg: added once, NULL never");
+        RmAndRegDrop(&r, (void *)0x100);
+        CHECK(!RmAndRegHas(&r, (void *)0x100), "R1 reg: a create drops its task first");
+        for (i = 1; i <= RM_AN_REG_N; ++i) RmAndRegAdd(&r, (void *)(size_t)(i * 16));
+        for (i = 1; i <= RM_AN_REG_N; ++i) all &= RmAndRegHas(&r, (void *)(size_t)(i * 16));
+        RmAndRegAdd(&r, (void *)0x9990);
+        CHECK(all && RmAndRegHas(&r, (void *)0x9990) && !RmAndRegHas(&r, (void *)16) && RmAndRegHas(&r, (void *)32),
+              "R1 reg: 16 kept; the 17th takes the oldest entry");
+        if (g_img) {
+            static const unsigned char kC[12] = { 0x55, 0x8B, 0xEC, 0x51, 0x53, 0x56, 0x8B, 0x75, 0x08, 0x57, 0x6A, 0x0E };
+            static const unsigned char kG[18] = { 0xF6, 0x05, 0x6C, 0x81, 0x3D, 0x01, 0x20, 0x74, 0x13, 0xF6, 0x05, 0xFC, 0x80, 0x3D, 0x01, 0x10, 0x75, 0x13 };
+            static const unsigned char kU[16] = { 0xF6, 0x05, 0xFC, 0x80, 0x3D, 0x01, 0x10, 0x0F, 0x84, 0x87, 0x00, 0x00, 0x00, 0x53, 0x8B, 0x5C };
+            static const unsigned char kH[12] = { 0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x83, 0xEC, 0x64, 0x53, 0x56, 0x57 };
+            static const unsigned char k665[7] = { 0xF6, 0x05, 0x6C, 0x81, 0x3D, 0x01, 0x20 };
+            static const unsigned char kRoomFn[6] = { 0xA1, 0x94, 0x5A, 0xFD, 0x00, 0xC3 };
+            const unsigned *tab = ImgPtr(RM_TYPE_TAB);
+            CHECK(tab[4 * 0x0E] == 0x47DBA0u && tab[4 * 0x0E + 1] == 0x47B4E0u && tab[4 * 0x0E + 2] == 0x47B7A0u && tab[4 * 0x0E + 3] == 0x4AD280u,
+                  "R1 install: the stock exe's row 0E is what RmAndInstall checks");
+            CHECK(!memcmp(ImgPtr(0x47B4E0u), kC, 12) && !memcmp(ImgPtr(0x47B517u), kG, 18) && !memcmp(ImgPtr(0x47DBA0u), kU, 16) &&
+                  !memcmp(ImgPtr(0x47AEA0u), kH, 12) && !memcmp(ImgPtr(0x47AFF5u), k665, 7) && !memcmp(ImgPtr(0x47B124u), k665, 7) &&
+                  !memcmp(ImgPtr(0x46F530u), kRoomFn, 6), "R1 install: the stock exe's create / gate / update / hit / room bytes");
+            // the update's jz lands on its ret and its body starts with push ebx (RM_AN_UPDATE_BODY = 0x47DBAD)
+            CHECK(0x47DBADu + 0x87u == 0x47DC34u && ((const unsigned char *)ImgPtr(0x47DC34u))[0] == 0xC3 &&
+                  ((const unsigned char *)ImgPtr(0x47DBADu))[0] == 0x53, "R1 install: the update body / ret");
+        }
     }
     // the ini words and the word stack's room (6 words a placement)
     CHECK(RzGhostsOfText("0") == 0 && RzGhostsOfText("1") == 1 && RzGhostsOfText(" Any Time ") == 1 && RzGhostsOfText("story") == 0 &&

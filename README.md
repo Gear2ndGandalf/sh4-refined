@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.80.0 (new, not yet tested in game; the last tested version is v3.72.2)**
+**Current version: v3.81.0 (new, not yet tested in game; the last tested version is v3.72.2)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.80.0** rebuilds the Gameplay menus around drops and rarities and adds to Effects.
+**v3.81.0** makes the Chances pages clearer, the fog thicker and livelier, and adds a Darkness setting, Infrared Vision and a live Difficulty row.
 
-- Chances holds every drop and spawn setting: Enemy Drops, Item Rarity, Item Spawns, Enemy Spawns; the old weight pages are gone.
-- Five rarities (Common, Uncommon, Rare, Legendary, Mythic); every item's rarity can be changed on the new Item Rarity page.
-- A preset overview table shows what a preset would change before it is loaded.
-- Toggle Vision: one key flashes into Night Vision, Night Mono, Thermal Vision or Spirit Vision and back.
-- Four new filters (Red Remains, Infrared Film, Rust, Memo Sketch), distance fog in Depth of Field, and an Otherworld Lens that reacts to the nearest ghost.
+- Chances: descriptions never cover the table, a loaded preset compares at once, value arrows stay put, hold Left / Right to repeat, clearer Fine Tune.
+- Fog: the hard line in the One Truth room is fixed; new Thick, Very High and Closest levels; a Complex fog style with drifting layers; visible Scatter.
+- Infrared Vision is now a special vision; the night visions have their own blinding glow; Rust, Memo Sketch Ultra and Red Remains are reworked.
+- Darkness (Low / High / Pitch Black) takes the game's lights down; Difficulty can be changed in a running game.
+- With the Otherworld Lens on, victims are invisible until they come close; Ghosts Appear > Any Time now includes Andrew.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

@@ -191,9 +191,12 @@ enum {
     // rules) and G-CY 13E when RMF_CYWRAP (v3.70 fix 2, audit D2: G-CY 130 is kept: Cynthia only after event 00A, before 13E) (Cynthia's create wrapper is installed: rzmon.inc RmCynCreate sets 13E for the length
     // of her own create). Every crash / event / stock rule, Andrew, Richard's 5:3 and stage-5 3BF, 0B / 0D v1 stay.
     RMF_ANYTIME = 1 << 14,
-    RMF_CYWRAP = 1 << 15
+    RMF_CYWRAP = 1 << 15,
+    // v3.81 R1: Andrew's three detours are in (rzmon.inc RmAndInstall: create, update, hit receiver run with 665 / 2E4 set for
+    // an Andrew the stock create would end). Any Time + this lifts G-AN 665 / 2E4 AND G-AN 2DC (the user's accepted story risk)
+    RMF_ANWRAP = 1 << 16
 };
-#define RMF_LIFTS (RMF_ANYTIME | RMF_CYWRAP)  // v3.70 P4: the mode bits (no story flag)
+#define RMF_LIFTS (RMF_ANYTIME | RMF_CYWRAP | RMF_ANWRAP)  // v3.70 P4: the mode bits (no story flag); v3.81 R1: + RMF_ANWRAP
 // why a target is out of a room (the first rule that refused it; the room line names it)
 enum { RMG_OK, RMG_STORY, RMG_STAGE, RMG_STOCK, RMG_LIVE, RMG_BOSS, RMG_PRISON, RMG_CY_FLAG, RMG_CY_ROOM, RMG_AN_FLAG, RMG_AN_2DC,
        RMG_RI_3BF, RMG_RI_ROOM, RMG_W_STAGE, RMG_W_NAV, RMG_WH_PATH, RMG_WH_51E, RMG_WH_SUBWAY,
@@ -264,6 +267,7 @@ static unsigned RmGuardAllowed(int stage, int room, unsigned flags, int difficul
     unsigned m = RM_ALL_TARGETS;
     const int any = (flags & RMF_ANYTIME) != 0;                        // v3.70 P4: Any Time
     const int cyWrap = any && (flags & RMF_CYWRAP) != 0;              // v3.70 P4: 13E lifted only through the wrapper
+    const int anWrap = any && (flags & RMF_ANWRAP) != 0;              // v3.81 R1: both G-AN rules lifted only through the detours
     int t;
     for (t = 0; t < RM_TARGET_N; ++t) {
         const unsigned b = 1u << t;
@@ -281,7 +285,7 @@ static unsigned RmGuardAllowed(int stage, int room, unsigned flags, int difficul
             else if (b == RM_CYNTHIA_TARGET) {                                              // G-CY
                 if (!(flags & RMF_130) || (!(flags & RMF_13E) && !cyWrap)) w = RMG_CY_FLAG;  // v3.70 P4: Any Time lifts 13E only (wrapper); v3.70 fix 2 (audit D2): 130 stays her guard
                 else if (room == 0x14 || (stage == 2 && room == 3)) w = RMG_CY_ROOM;
-            } else if (b == RM_ANDREW_TARGET) {                                             // G-AN
+            } else if (b == RM_ANDREW_TARGET && !anWrap) {                                  // G-AN (v3.81 R1: none with the detours in Any Time)
                 if (!(flags & RMF_665) || (!(flags & RMF_2E4) && room != 0x28)) w = RMG_AN_FLAG;  // v3.65 FIX1 W-C-001: the create gate (en_478670.c:1558)
                 else if (stage == 4 && !(flags & RMF_2DC)) w = RMG_AN_2DC;
             } else if (b == RM_RICHARD_TARGET) {                                            // G-RI
@@ -319,6 +323,7 @@ static const char *RmAnyTimeWhy(int t, unsigned flags)
     if (t == 16) return "story flag 13E clear; her create runs with 13E set";  // v3.70 fix 2 (audit D2): 130 stays a guard, only 13E is lifted
     if (t == 17) return "story flag 236 clear (before his death)";
     if (t == 19) return "story flag 38F clear (before his death)";
+    if (t == 18) return "story flag 665 / 2E4 clear or stage 4 before 2DC; his create, update and hits run with 665 / 2E4 set";  // v3.81 R1
     return "?";
 }
 // v3.70 P4 (R1 3 C): Cynthia's private descriptor row (16 bytes in the dll: stock update, RmCynCreate, stock destroy, stock
@@ -349,6 +354,45 @@ static unsigned char RmFlagWrapBegin(volatile unsigned char *b, unsigned char ma
 static void RmFlagWrapEnd(volatile unsigned char *b, unsigned char mask, unsigned char old)
 {
     if (old != mask) *b = (unsigned char)(*b & ~(mask & ~old));
+}
+// v3.81 R1: Andrew (type 0E). His create 0x47B4E0 frees its own task (0x45CD50 = ActorDestroy, no return: en_478670.c:1560)
+// and goes on writing into it while story flag 665 (gStoryFlags 0xCC bit 5) is clear, or 2E4 (0x5C bit 4) is clear outside
+// room 0x28; his update 0x47DBA0 runs only with 2E4; at HP 0 he goes down only with 665 (the update's states and his hit
+// receiver 0x47AEA0, a deferred action that runs after all updates). An Andrew whose create the stock gate would end is
+// REGISTERED (his task pointer) and his create, update and hit receiver run with the clear bits set (rzmon.inc RmAnd*).
+#define RM_AN_665_VA 0x013D816Cu  // gStoryFlags + 0xCC, bit 5 (flag 665)
+#define RM_AN_665_BIT 0x20u
+#define RM_AN_2E4_VA 0x013D80FCu  // gStoryFlags + 0x5C, bit 4 (flag 2E4)
+#define RM_AN_2E4_BIT 0x10u
+#define RM_AN_ROOM 0x28           // 2E4 is not needed in room 0x28 (the create's own exception)
+static int RmAndGateKills(unsigned char b665, unsigned char b2E4, int room)  // 1 = the stock create gate ends this Andrew
+{
+    return !(b665 & RM_AN_665_BIT) || (!(b2E4 & RM_AN_2E4_BIT) && room != RM_AN_ROOM);
+}
+#define RM_AN_REG_N 16
+typedef struct { const void *t[RM_AN_REG_N]; int next; } RmAndReg;
+static int RmAndRegHas(const RmAndReg *r, const void *task)
+{
+    int i;
+    if (!task) return 0;
+    for (i = 0; i < RM_AN_REG_N; ++i)
+        if (r->t[i] == task) return 1;
+    return 0;
+}
+static void RmAndRegDrop(RmAndReg *r, const void *task)  // (every create first drops its task: a reused pointer is never stale)
+{
+    int i;
+    for (i = 0; i < RM_AN_REG_N; ++i)
+        if (r->t[i] == task) r->t[i] = NULL;
+}
+static void RmAndRegAdd(RmAndReg *r, const void *task)  // a free entry, else the oldest one (round robin)
+{
+    int i;
+    if (!task || RmAndRegHas(r, task)) return;
+    for (i = 0; i < RM_AN_REG_N; ++i)
+        if (!r->t[i]) { r->t[i] = task; return; }
+    r->t[r->next] = task;
+    r->next = (r->next + 1) % RM_AN_REG_N;
 }
 // ---------------------------------------------------------------- v3.65 RZ365C: Walter's nav file (G-W)
 // The room's point files: D_005BE668 = RoomPointList[15] {RoomPointFiles *rooms, int count} in .rdata, RoomPointFiles =

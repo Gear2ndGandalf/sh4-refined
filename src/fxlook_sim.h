@@ -6,7 +6,7 @@
 // (preview.inc PvFsMix), High the constants below (k 1), Ultra the same constants built with k 1.35 (PvFsConstsApply).
 #ifndef FXLOOK_SIM_H
 #define FXLOOK_SIM_H
-#include <math.h>  // v3.80 E3: sqrt (the stain's blood spots)
+#include <math.h>
 
 // ---------------------------------------------------------------- Red Remains
 // The world turns grey; only reds keep their colour. m = sat(16 (r - g x G - b x B)): r - g - 0.4 b is above 0 only where
@@ -17,105 +17,178 @@
 // gain's lift x 1.35. (E2's Ultra divided the green / blue weights instead: orange-reds kept their colour and Ultra drew
 // CLOSER to the game's picture than High: the user's stills. E3 freed an instruction for b by folding the first doubling
 // into the dp3 as _x2.) c0 luma, c1 (1, -G, -B), c2 gain / 2, c3 b / 2.
-#define RR_WG 1.0f
-#define RR_WB 0.4f
-#define RR_GAIN_R 0.525f   // halves: x 2 in the shader (1.05, 1.06, 1.09)
-#define RR_GAIN_G 0.530f
-#define RR_GAIN_B 0.545f
-static const PsTok kPsRedRem[] = { PS_VER, PS_TEX(0),
-    I_DP3, D_R(1), S_T(0), S_C(0),                 // r1 = L
-    I_DP3, D_R(0) | D_X2, S_T(0), S_C(1),          // r0 = 2 (r - G g - B b)
-    I_ADD, D_R(0) | D_SAT, S_R(0), S_R(0),         // x 4 (negatives -> 0)
-    I_ADD, D_R(0) | D_SAT, S_R(0), S_R(0),         // x 8
-    I_ADD, D_R(0) | D_SAT, S_R(0), S_R(0),         // x 16: the red mask m
-    I_MUL, D_R(0) | D_X2, S_R(0), S_C(3),          // m b (v3.80 E3: Ultra's saturation)
-    I_LRP, D_R(0), S_R(0), S_T(0), S_R(1),         // colour where red, grey elsewhere
-    I_MUL, D_R(0) | D_X2, S_R(0), S_C(2),          // x gain (cold)
+// v3.81 E4 ("more clever than grey + red", "stand out more"): the same base, plus
+// - a softer rim and a slightly wider mask: x = r - 0.95 g - 0.5 b, x 8 (v3.80: r - g - 0.4 b, x 16). The plan's lifted
+//   r - 0.8 g - 0.3 b was tried: its stills kept a yellow lamp shade and skin in colour (bright warm colours have a large
+//   r - g), so the "only red" look went; this mask keeps lamps grey (0.98 / 0.78 / 0.47: m 0.03) and still finds the book;
+// - clear reds lerped PAST the picture: w = 2 b m (b the kept reds' saturation; w up to 2 b): blood more vivid than the game's;
+// - a chromatic red ghost: t1 = the frame again, RR_GHOST_PX right and half that down; inside the mask its red is added
+//   (red only: c4 = (glow, 0, 0)), so reds glow and gain a faint offset double;
+// - a heartbeat: the glow and the saturation beat (lub-dub, RrPulse), 60 bpm, faster as the player's HP falls (RrBpm: the
+//   float pair the mod already reads, spiritfire.inc / quicksave.inc).
+// The gain is folded into the grey (c0 = luma x gain, a scalar): v3.80's faint cold cast (1.05 / 1.06 / 1.09) is gone, the
+// instruction went to the ghost. out = lrp(w, t0, gain L) + w t1.r glow. c0 luma x gain, c1 (1, -0.95, -0.5), c3 b,
+// c4 (glow, 0, 0). Ultra: b, glow and the gain's lift x 1.35 (clamped); Low / Medium: PvFsMix. 4 constants, 8 arithmetic.
+#define RR_WG 0.95f        // v3.81 E4 (v3.80: 1.0 / 0.4, x 16)
+#define RR_WB 0.50f
+#define RR_GAIN  0.06f     // the grey's lift at High (x 1.06)
+#define RR_SAT   0.85f     // b at High (w peaks at 1.7)
+#define RR_GLOW  0.30f     // the ghost's red at High
+#define RR_GHOST_PX 2.0f   // t1's offset (720p pixels; screenfx.inc scales it)
+#define RR_BEAT_GLOW 0.80f   // the glow x (1 + 0.8 p) on a beat
+#define RR_BEAT_SAT  0.15f   // b x (1 + 0.15 p)
+static const PsTok kPsRedRem[] = { PS_VER, PS_TEX(0), PS_TEX(1),
+    I_DP3, D_R(0) | D_X2, S_T(0), S_C(1),          // r0 = 2 x
+    I_ADD, D_R(0) | D_SAT, S_R(0), S_R(0),         // x 4
+    I_ADD, D_R(0) | D_SAT, S_R(0), S_R(0),         // m = sat(8 x): the mask, a soft rim
+    I_MUL, D_R(0) | D_X2, S_R(0), S_C(3),          // w = 2 b m
+    I_DP3, D_R(1), S_T(0), S_C(0),                 // r1 = gain L
+    I_LRP, D_R(1), S_R(0), S_T(0), S_R(1),         // colour where red (past the picture), grey elsewhere
+    I_MUL, D_R(0), S_R(0), S_T(1),                 // w t1 (the ghost)
+    I_MAD, D_R(0), S_R(0), S_C(4), S_R(1),         // + its red only
     PS_END };
+static float FxRrClamp(float x) { return x < -1.0f ? -1.0f : x > 1.0f ? 1.0f : x; }
 static void FxRrConsts(float k, float c[][4])
 {
     int r, i;
     for (r = 0; r < 8; ++r)
         for (i = 0; i < 4; ++i) c[r][i] = 0.0f;
-    c[0][0] = 0.299f, c[0][1] = 0.587f, c[0][2] = 0.114f;
-    c[1][0] = 1.0f, c[1][1] = -RR_WG, c[1][2] = -RR_WB;  // v3.80 E3: the same mask at every strength (E2: (1, -G / k, -B / k))
-    c[2][0] = 0.5f + (RR_GAIN_R - 0.5f) * k, c[2][1] = 0.5f + (RR_GAIN_G - 0.5f) * k, c[2][2] = 0.5f + (RR_GAIN_B - 0.5f) * k;
-    c[3][0] = c[3][1] = c[3][2] = 0.5f * k;  // v3.80 E3: b / 2 (High 0.5 = b 1, Ultra 0.675)
+    const float g = 1.0f + RR_GAIN * k;
+    c[0][0] = 0.299f * g, c[0][1] = 0.587f * g, c[0][2] = 0.114f * g;
+    c[1][0] = 1.0f, c[1][1] = -RR_WG, c[1][2] = -RR_WB;  // the same mask at every strength
+    c[3][0] = c[3][1] = c[3][2] = FxRrClamp(RR_SAT * k);
+    c[4][0] = FxRrClamp(RR_GLOW * k);
+}
+// The beat on top of FxRrConsts / PvFsConstsApply's constants (p = RrPulse, 0..1)
+static void FxRrBeat(float c[][4], float p)
+{
+    int i;
+    p = p < 0.0f ? 0.0f : p > 1.0f ? 1.0f : p;
+    c[4][0] = FxRrClamp(c[4][0] * (1.0f + RR_BEAT_GLOW * p));
+    for (i = 0; i < 3; ++i) c[3][i] = FxRrClamp(c[3][i] * (1.0f + RR_BEAT_SAT * p));
+}
+// The heart: RR_BPM at RR_HP_CALM of the HP and above, RR_BPM_FAST at RR_HP_LOW and below (linear between); an HP pair
+// that is not a sane fraction (a menu, the title, no player) beats calm.
+#define RR_BPM 60.0f
+#define RR_BPM_FAST 110.0f
+#define RR_HP_CALM 0.60f
+#define RR_HP_LOW 0.15f
+static float RrBpm(float hp, float mx)
+{
+    float f;
+    if (!(mx > 0.0f) || !(hp > 0.0f) || hp > mx * 1.01f) return RR_BPM;
+    f = (hp / mx - RR_HP_LOW) / (RR_HP_CALM - RR_HP_LOW);
+    f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+    return RR_BPM_FAST + (RR_BPM - RR_BPM_FAST) * f;
+}
+static float RrStep(float phase, float dt, float bpm)  // the beat's phase 0..1 (dt capped: a hitch skips no beat's shape)
+{
+    dt = dt < 0.0f ? 0.0f : dt > 0.25f ? 0.25f : dt;
+    phase += dt * bpm / 60.0f;
+    phase -= (float)(int)phase;
+    return phase < 0.0f ? 0.0f : phase;
+}
+static float RrBump(float x, float c, float w)
+{
+    const float t = (x - c) / w;
+    return t <= -1.0f || t >= 1.0f ? 0.0f : (1.0f - t * t) * (1.0f - t * t);
+}
+static float RrPulse(float phase)  // lub (1.0 at 0.08) - dub (0.6 at 0.30), quiet the rest of the beat
+{
+    const float a = RrBump(phase, 0.08f, 0.08f), b = 0.6f * RrBump(phase, 0.30f, 0.09f);
+    return a > b ? a : b;
 }
 
-// ---------------------------------------------------------------- Infrared Film
-// An old infrared stock: green and bright turn pale pink-white, skies and water go dark, reds cream, shadows teal. A 3 x 3
-// colour matrix plus an offset (least-squares fit to those target colours, rows summing to 1.00 / 0.91 / 0.89, so nothing
-// gets brighter than the game's white). The matrix goes in halves (constants stay in -1 .. 1), the last add_sat doubles.
-// Ultra: the matrix x 1.35 away from identity and the offset x 1.35 (clamped to -1 .. 1). c0..c2 rows / 2, c3..c5 the
-// channel masks, c6 offset / 2.
-static const float kIrM[3][4] = {  // out channel: r, g, b weights, offset
-    { 0.781f, 1.498f, -1.282f, 0.004f },
-    { 0.680f, 1.104f, -0.869f, 0.029f },
-    { 0.453f, 1.177f, -0.739f, 0.034f } };
+// ---------------------------------------------------------------- Infrared Vision (v3.81 E2; was v3.80's Infrared Film)
+// A near-infrared scope: a grey-white picture of reflectance, not colour. Y = IR weights (red and green reflect, blue
+// barely: foliage, cloth and skin bright, water and blue glass dark); the IR lamp lifts the mids (Y' = Y + lift (Y - Y^2),
+// the lift a touch cooler in blue: a white phosphor); wet and specular highlights shine back: + boost x sat((Y - 0.6) x 3).
+// The lamp's falloff into black is F1's fog plan (FOGX_IR); the cone, the faint scanline and the fixed-pattern noise are
+// FxPass's overlays (screenfx.inc IRV_*); the light sources blind through the vision glow (post_sim.h Vg*). Eyes shining
+// back: not built (no actor head position is read for this; NOTES_E2).
+// Ultra: lift and boost x 1.35 (clamped to 1). c0 the IR weights, c1 lift x tint, c2 the weights x 0.75, c3 -0.45 (= -0.6
+// x 0.75: add_x2 gives 1.5 (Y - 0.6)), c4 boost x tint. Proven forms, 8 arithmetic, one constant each.
+#define IRV_WR 0.50f     // the IR weights (sum 1: a white stays white)
+#define IRV_WG 0.45f
+#define IRV_WB 0.05f
+#define IRV_LIFT 0.90f   // the lamp's mid-tone lift (High)
+#define IRV_BOOST 0.50f  // the highlights' shine (High)
+#define IRV_HI 0.60f     // highlights above this shine ...
+static const float kIrTint[3] = { 0.92f, 1.00f, 1.04f };  // ... both tinted a cool white
 static const PsTok kPsIrFilm[] = { PS_VER, PS_TEX(0),
-    I_DP3, D_R(1), S_T(0), S_C(0),                 // red row
-    I_MUL, D_R(0), S_R(1), S_C(3),                 // into red
-    I_DP3, D_R(1), S_T(0), S_C(1),                 // green row
-    I_MAD, D_R(0), S_R(1), S_C(4), S_R(0),         // into green
-    I_DP3, D_R(1), S_T(0), S_C(2),                 // blue row
-    I_MAD, D_R(0), S_R(1), S_C(5), S_R(0),         // into blue
-    I_ADD, D_R(0), S_R(0), S_C(6),                 // + offset (teal shadows)
-    I_ADD, D_R(0) | D_SAT, S_R(0), S_R(0),         // x 2
+    I_DP3, D_R(1), S_T(0), S_C(0),                 // r1 = Y (IR reflectance)
+    I_MUL, D_R(0), S_R(1), S_R(1),                 // Y^2
+    I_SUB, D_R(0), S_R(1), S_R(0),                 // Y - Y^2
+    I_MAD, D_R(1), S_R(0), S_C(1), S_R(1),         // Y' = Y + lift (Y - Y^2) (the IR lamp)
+    I_DP3, D_R(0), S_T(0), S_C(2),                 // 0.75 Y
+    I_ADD, D_R(0) | D_X2, S_R(0), S_C(3),          // 1.5 (Y - 0.6)
+    I_ADD, D_R(0) | D_SAT, S_R(0), S_R(0),         // h = sat(3 (Y - 0.6))
+    I_MAD, D_R(0), S_R(0), S_C(4), S_R(1),         // Y' + boost h (wet / specular shine)
     PS_END };
 static float FxIrClamp(float x) { return x < -1.0f ? -1.0f : x > 1.0f ? 1.0f : x; }
 static void FxIrConsts(float k, float c[][4])
 {
+    static const float w[3] = { IRV_WR, IRV_WG, IRV_WB };
     int r, i;
     for (r = 0; r < 8; ++r)
         for (i = 0; i < 4; ++i) c[r][i] = 0.0f;
-    for (r = 0; r < 3; ++r) {
-        for (i = 0; i < 3; ++i) {
-            const float id = r == i ? 1.0f : 0.0f;
-            c[r][i] = FxIrClamp((id + (kIrM[r][i] - id) * k) * 0.5f);
-        }
-        c[3 + r][r] = 1.0f;
-        c[6][r] = FxIrClamp(kIrM[r][3] * k * 0.5f);
+    for (i = 0; i < 3; ++i) {
+        c[0][i] = w[i];
+        c[1][i] = FxIrClamp(IRV_LIFT * k * kIrTint[i]);
+        c[2][i] = w[i] * 0.75f;
+        c[3][i] = -IRV_HI * 0.75f;
+        c[4][i] = FxIrClamp(IRV_BOOST * k * kIrTint[i]);
     }
 }
 
-// ---------------------------------------------------------------- v3.80 E3: Otherworld Rust (PROPOSAL_FILTERS P3)
-// A stained pane: rust and dried blood gather where the picture is dark and toward its edges; the lit centre stays clean.
-// t0 = the frame, t1 = the stain (FxRuTexel, 256 x 256, WRAP, tiled over the screen in screen space: RU_TILES tiles down
-// the height, square texels), t2 = the vignette texture (FXX_VIG: 0.5 in the middle, 0 in the corners).
-// The stain texel holds C = d x hue / 2 (d the stain's density 0..1, hue.r = 1: C.r = d / 2 exactly), so one dp3 finds d.
-// w = sat(a (1 - L) - v) (a dark-weighted, edge-weighted reach); out = sat(t0 + w x 2 c3 x (C - d t0)): at full reach a
-// stained texel replaces the picture by the stain's own colour (rust brown, blood red), a clean texel (d 0) leaves it.
-// High: a 1, c3 0.5. Ultra: a x 1.35 (further into the mid tones), c3 x 1.35 (the stain's contrast: darker, redder).
-// c0 -a luma / 2, c1 a / 2 (doubled by add_x2), c2 (1, 0, 0), c3 the stain's gain / 2.
-#define RU_TILES 2.0f    // stain tiles down the screen's height
-#define RU_REACH 1.0f    // a: the darkness reach at High
-#define RU_GAIN  0.35f   // c3 at High (x 2 in the shader: 70 % of the way to the stain's own colour at full reach)
-static const PsTok kPsRust[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2),
-    I_DP3, D_R(1), S_T(0), S_C(0),                 // r1 = -a L / 2
-    I_ADD, D_R(1) | D_X2, S_R(1), S_C(1),          // r1 = a (1 - L)
-    I_SUB, D_R(1) | D_SAT, S_R(1), S_T(2),         // w = sat(a (1 - L) - v): the edges weigh more
-    I_DP3, D_R(0), S_T(1), S_C(2),                 // r0 = d / 2
-    I_MUL, D_R(0) | D_X2, S_R(0), S_T(0),          // r0 = d t0
-    I_SUB, D_R(0), S_T(1), S_R(0),                 // r0 = C - d t0
-    I_MUL, D_R(0) | D_X2, S_R(0), S_C(3),          // x the stain's gain
-    I_MAD, D_R(0) | D_SAT, S_R(0), S_R(1), S_T(0), // t0 + w (...)
+// ---------------------------------------------------------------- v3.80 E3: Otherworld Rust; v3.81 E4: redesigned
+// v3.81 E4 (the user: "the only filter that looks bad": orange blobs, a grid of red dots, streaks stuck on the screen):
+// the picture itself corrodes. No stain pane, no discs, no screen-wide streaks. Spirit Vision's three edge passes
+// (GvEdgeWorld, line colour white: the line mask M, as Memo Sketch), then one compose pass (screenfx.inc RuPass):
+// t0 = M, t1 = M sampled RU_RUN_PX above (an edge above this pixel: the rust runs off below ledges and frames), t2 = the
+// plain frame (preview.inc's copy), t3 = fine pits (FxRuTexel, grey, 256 x 256 WRAP, RU_TILES tiles down the height).
+// E = k1 M + kr M_up + base (rust grows from edges and crevices, a little everywhere); m = sat(E (1 - L) - k2 p) (dark
+// places take it, lamps stay clean; the pits break it into fine grain, never blobs); out = lrp(m, 2 L tint, t2): where
+// it rusts the picture keeps its own light and texture (L) but turns rust-brown (tint 0.62 / 0.36 / 0.20: desaturated and
+// tinted, never a flat colour pasted over). High k 1; Ultra: k1, kr, base x 1.35 (more edges, further into flat darks);
+// Low / Medium: the plain picture laid back (PvFsMix). c1 k1 / 2, c2 kr / 2, c3 base / 2 (add_x2), c4 -luma, c5 -k2,
+// c6 -tint (mul_x2 of -L: 2 L tint). Proven forms, 8 arithmetic, one constant each.
+#define RU_TILES 9.0f    // pit tiles down the screen's height (80 px a tile at 720p)
+#define RU_RUN_PX 3.0f   // t1: the mask this far above (720p pixels): the run-off below an edge
+#define RU_EDGE  0.90f   // k1 at High
+#define RU_RUN   0.55f   // kr at High
+#define RU_BASE  0.50f   // base at High: flat dark surfaces rust a little, broken by the pits
+#define RU_PITS  0.45f   // k2
+static const float kRuTint[3] = { 0.62f, 0.36f, 0.20f };
+static const PsTok kPsRust[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2), PS_TEX(3),
+    I_MUL, D_R(0), S_T(0), S_C(1),                 // k1 M / 2
+    I_MAD, D_R(0), S_T(1), S_C(2), S_R(0),         // + kr M_up / 2 (the run-off)
+    I_ADD, D_R(0) | D_X2, S_R(0), S_C(3),          // E = k1 M + kr M_up + base
+    I_DP3, D_R(1), S_T(2), S_C(4),                 // r1 = -L (the plain picture's)
+    I_MAD, D_R(0), S_R(0), S_R(1), S_R(0),         // E (1 - L)
+    I_MAD, D_R(0) | D_SAT, S_T(3), S_C(5), S_R(0), // m = sat(E (1 - L) - k2 p)
+    I_MUL, D_R(1) | D_X2, S_R(1), S_C(6),          // 2 L tint
+    I_LRP, D_R(0), S_R(0), S_R(1), S_T(2),         // rust where m, the picture elsewhere
     PS_END };
 static float FxLkClamp(float x) { return x < -1.0f ? -1.0f : x > 1.0f ? 1.0f : x; }
 static void FxRuConsts(float k, float c[][4])
 {
-    const float a = RU_REACH * k, g = FxLkClamp(RU_GAIN * k);
     int r, i;
     for (r = 0; r < 8; ++r)
         for (i = 0; i < 4; ++i) c[r][i] = 0.0f;
-    c[0][0] = -0.5f * a * 0.299f, c[0][1] = -0.5f * a * 0.587f, c[0][2] = -0.5f * a * 0.114f;
-    c[1][0] = c[1][1] = c[1][2] = FxLkClamp(0.5f * a);
-    c[2][0] = 1.0f;
-    c[3][0] = g, c[3][1] = g * 0.97f, c[3][2] = g * 0.94f;  // a touch warmer than the stain's own hue
+    for (i = 0; i < 3; ++i) {
+        static const float luma[3] = { 0.299f, 0.587f, 0.114f };
+        c[1][i] = FxLkClamp(0.5f * RU_EDGE * k);
+        c[2][i] = FxLkClamp(0.5f * RU_RUN * k);
+        c[3][i] = FxLkClamp(0.5f * RU_BASE * k);
+        c[4][i] = -luma[i];
+        c[5][i] = -RU_PITS;
+        c[6][i] = -kRuTint[i];
+    }
 }
 
-// The stain: seeded, tileable (every noise is periodic in 256), made once on the CPU (no art file). Rust blotches (fbm),
-// streaks running down, a few round dried-blood spots. Pure integer hash + float maths (tools\filter_mockup.py repeats it).
+// The textures' noise: seeded, tileable (every noise is periodic in 256), made once on the CPU (no art file). Pure integer
+// hash + float maths (tools\filter_mockup.py repeats it).
 static unsigned int FlHash(unsigned int a)
 {
     a ^= a >> 16;
@@ -146,45 +219,20 @@ static float FlPNoise(float u, float v, int px, int py, unsigned int seed)
     return top + (bot - top) * sy;
 }
 static unsigned int FlByte(float f) { return (unsigned int)((f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f) * 255.0f + 0.5f); }
-#define RU_SPOTS 7
-static void FxRuStain(int x, int y, float *dens, float hue[3])
+// v3.81 E4: Rust's pits (the v3.80 stain, its discs and streaks are gone): fine value noise, 8 / 24 / 48 cells a tile (at
+// RU_TILES 9: about 10 / 3.3 / 1.7 px at 720p), contrast doubled around 0.5; grey, opaque. Low p = more rust.
+static float FxRuPit(int x, int y)
 {
     const float u = ((float)x + 0.5f) / 256.0f, v = ((float)y + 0.5f) / 256.0f;
-    const float n = 0.50f * FlPNoise(u, v, 4, 4, 0x52A1u) + 0.30f * FlPNoise(u, v, 8, 8, 0x52A2u) +
-                    0.20f * FlPNoise(u, v, 16, 16, 0x52A3u);
-    const float pit = FlPNoise(u, v, 64, 64, 0x52A4u), tone = FlPNoise(u, v, 8, 8, 0x52A5u);
-    const float blotch = FlSmooth(0.56f, 0.80f, n) * (0.70f + 0.30f * pit);
-    // streaks: narrow vertical bands (48 across, 3 down), each fading in from a blotch above and thinning out below
-    const float band = FlSmooth(0.64f, 0.86f, FlPNoise(u, v, 48, 3, 0x52A6u));
-    const float run = FlSmooth(0.35f, 0.70f, FlPNoise(u, v, 4, 8, 0x52A7u));
-    const float streak = band * run * (0.75f + 0.25f * pit);
-    float spot = 0.0f, d, sh;
-    int s;
-    for (s = 0; s < RU_SPOTS; ++s) {  // dried blood: round, a ragged rim (the distance wraps with the tile)
-        const float cx = FlRnd(0x5B00u + (unsigned int)s * 3u), cy = FlRnd(0x5B01u + (unsigned int)s * 3u);
-        const float r = 0.012f + 0.022f * FlRnd(0x5B02u + (unsigned int)s * 3u);
-        float dx = u - cx, dy = v - cy, dd;
-        dx -= (float)(int)(dx + (dx < 0.0f ? -0.5f : 0.5f));
-        dy -= (float)(int)(dy + (dy < 0.0f ? -0.5f : 0.5f));
-        dd = (float)sqrt(dx * dx + dy * dy) * (0.85f + 0.30f * pit);
-        if (1.0f - FlSmooth(0.55f * r, r, dd) > spot) spot = 1.0f - FlSmooth(0.55f * r, r, dd);
-    }
-    d = 0.85f * blotch;
-    if (0.55f * streak > d) d = 0.55f * streak;
-    if (0.90f * spot > d) d = 0.90f * spot;
-    sh = d > 0.0f ? 0.90f * spot / d : 0.0f;  // the blood's share of this texel
-    sh = sh > 1.0f ? 1.0f : sh;
-    *dens = d;
-    hue[0] = 1.0f;
-    hue[1] = (0.36f + 0.20f * tone) * (1.0f - sh) + 0.10f * sh;  // rust orange-brown .. dark brown; blood red
-    hue[2] = (0.14f + 0.10f * tone) * (1.0f - sh) + 0.08f * sh;
+    const float n = 0.30f * FlPNoise(u, v, 8, 8, 0x52B1u) + 0.45f * FlPNoise(u, v, 24, 24, 0x52B2u) +
+                    0.25f * FlPNoise(u, v, 48, 48, 0x52B3u);
+    const float p = 0.5f + 2.0f * (n - 0.5f);
+    return p < 0.0f ? 0.0f : p > 1.0f ? 1.0f : p;
 }
-static unsigned long FxRuTexel(int x, int y)  // A8R8G8B8: C = d x hue / 2
+static unsigned long FxRuTexel(int x, int y)  // A8R8G8B8 grey: p
 {
-    float d, h[3];
-    FxRuStain(x, y, &d, h);
-    return 0xFF000000ul | (unsigned long)FlByte(0.5f * d * h[0]) << 16 | (unsigned long)FlByte(0.5f * d * h[1]) << 8 |
-           (unsigned long)FlByte(0.5f * d * h[2]);
+    const unsigned long b = FlByte(FxRuPit(x, y));
+    return 0xFF000000ul | b << 16 | b << 8 | b;
 }
 
 // ---------------------------------------------------------------- v3.80 E3: Memo Sketch (PROPOSAL_FILTERS P4)
@@ -195,29 +243,45 @@ static unsigned long FxRuTexel(int x, int y)  // A8R8G8B8: C = d x hue / 2
 // out = paper x s x (1 - M ink). The paper is a mid beige (at most MS_PAPER_MAX), so nothing is brighter than about 65 %.
 // High: fully sketched; Low / Medium: the plain picture laid back (colour shows through, preview.inc PvFsMix); Ultra: the
 // ink and the wash's depth x 1.35. c0 D luma, c1 1 - D, c2 ink (how much a line darkens, per channel: brown ink).
+// v3.81 E4 (the user: "weaker on Ultra, but better on High"): Ultra = High's look made stronger, the paper never darker.
+// v3.80's Ultra deepened the wash (D 0.675: a muddy photograph) and clamped the ink to near black. Now Ultra: a LIGHTER wash
+// (D MS_WASH_U 0.40: more bare paper), heavier lines (a Memo-only copy of Spirit Vision's edge constants: threshold x 0.75,
+// edge px x 1.25: screenfx.inc MsPass), the brown ink x 1.15 (g / b stay below 1: the brown kept) and a paper grain
+// (t3 = the grain texture FXX_NOISE, mean 0.5: s + G (n - 0.5), so the paper's mean is unchanged). High: G 0, exactly
+// v3.80's High. c3 G (c1 carries -G / 2).
 #define MS_TILES 2.0f
 #define MS_WASH  0.50f   // D at High
 #define MS_INK_R 0.72f   // a full line keeps 28 / 20 / 16 % of the paper: a dark brown ink
 #define MS_INK_G 0.80f
 #define MS_INK_B 0.84f
 #define MS_PAPER_MAX 0.66f
-static const PsTok kPsSketch[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2),
+#define MS_WASH_U  0.40f   // v3.81 E4: Ultra's wash
+#define MS_INK_U   1.15f   // Ultra's ink x
+#define MS_GRAIN_U 0.16f   // Ultra's paper grain (G)
+#define MS_GRAIN_PX 1.5f   // a grain texel this many 720p pixels
+#define MS_THRESH_U 0.75f  // Ultra's edge threshold x (Spirit Vision's GV_THRESH)
+#define MS_EDGE_U   1.25f  // Ultra's edge sample offset x (GV_EDGE_PX)
+static const PsTok kPsSketch[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2), PS_TEX(3),
     I_DP3, D_R(1), S_T(1), S_C(0),                 // r1 = D L
-    I_ADD, D_R(1), S_R(1), S_C(1),                 // s = 1 - D + D L
+    I_ADD, D_R(1), S_R(1), S_C(1),                 // 1 - D - G / 2 + D L
+    I_MAD, D_R(1), S_T(3), S_C(3), S_R(1),         // s = 1 - D + D L + G (n - 0.5) (v3.81 E4: Ultra's grain)
     I_MUL, D_R(1), S_R(1), S_T(2),                 // paper x s
     I_MUL, D_R(0), S_T(0), S_C(2),                 // M x ink
     I_MUL, D_R(0), S_R(0), S_R(1),                 // paper s M ink
     I_SUB, D_R(0) | D_SAT, S_R(1), S_R(0),         // paper s (1 - M ink)
     PS_END };
+static int FxMsUltra(float k) { return k > 1.01f; }  // PvFsConstsApply builds Ultra with k 1.35; High is k 1
 static void FxMsConsts(float k, float c[][4])
 {
-    const float D = FxLkClamp(MS_WASH * k);
+    const int u = FxMsUltra(k);
+    const float D = u ? MS_WASH_U : FxLkClamp(MS_WASH * k), ink = u ? MS_INK_U : k, G = u ? MS_GRAIN_U : 0.0f;
     int r, i;
     for (r = 0; r < 8; ++r)
         for (i = 0; i < 4; ++i) c[r][i] = 0.0f;
     c[0][0] = D * 0.299f, c[0][1] = D * 0.587f, c[0][2] = D * 0.114f;
-    c[1][0] = c[1][1] = c[1][2] = 1.0f - D;
-    c[2][0] = FxLkClamp(MS_INK_R * k), c[2][1] = FxLkClamp(MS_INK_G * k), c[2][2] = FxLkClamp(MS_INK_B * k);
+    c[1][0] = c[1][1] = c[1][2] = 1.0f - D - 0.5f * G;
+    c[2][0] = FxLkClamp(MS_INK_R * ink), c[2][1] = FxLkClamp(MS_INK_G * ink), c[2][2] = FxLkClamp(MS_INK_B * ink);
+    c[3][0] = c[3][1] = c[3][2] = G;
 }
 // The paper: aged beige, faint fibres (thin, mostly level strokes), a few soft foxing blotches, a fine grain. Tileable.
 static void FxMsPaper(int x, int y, float p[3])
@@ -240,47 +304,58 @@ static unsigned long FxMsTexel(int x, int y)
 
 // ---------------------------------------------------------------- float models (the shaders' maths, for tests)
 static float FxSat1(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
-static void FxRrPixel(const float in[3], float k, float out[3])
+// v3.81 E4: Red Remains from its constants (c: FxRrConsts, then FxRrBeat), gh = t1 (the frame RR_GHOST_PX across)
+static void FxRrPixelC(const float in[3], const float gh[3], const float c[][4], float out[3])
 {
-    float c[8][4], L, m;
+    float L, w, r1[3];
     int i;
-    FxRrConsts(k, c);
+    w = FxSat1(4.0f * (in[0] * c[1][0] + in[1] * c[1][1] + in[2] * c[1][2]));
+    w = FxSat1(w + w);
+    w *= 2.0f * c[3][0];
     L = in[0] * c[0][0] + in[1] * c[0][1] + in[2] * c[0][2];
-    m = in[0] * c[1][0] + in[1] * c[1][1] + in[2] * c[1][2];
-    for (i = 0; i < 4; ++i) m = FxSat1(m + m);
-    m *= 2.0f * c[3][0];  // v3.80 E3: the kept reds' saturation
-    for (i = 0; i < 3; ++i) out[i] = FxSat1(2.0f * (m * in[i] + (1.0f - m) * L) * c[2][i]);
+    for (i = 0; i < 3; ++i) r1[i] = L + w * (in[i] - L);
+    for (i = 0; i < 3; ++i) out[i] = FxSat1(w * gh[i] * c[4][i] + r1[i]);
+}
+static void FxRrPixel(const float in[3], float k, float out[3])  // no ghost offset (t1 = t0), no beat
+{
+    float c[8][4];
+    FxRrConsts(k, c);
+    FxRrPixelC(in, in, c, out);
 }
 static void FxIrPixel(const float in[3], float k, float out[3])
 {
-    float c[8][4];
+    float c[8][4], Y, h;
     int i;
-    FxIrConsts(k, c);
-    for (i = 0; i < 3; ++i) {
-        const float d = in[0] * c[i][0] + in[1] * c[i][1] + in[2] * c[i][2];
-        out[i] = FxSat1(2.0f * (d + c[6][i]));
-    }
+    FxIrConsts(k, c);  // v3.81 E2: Infrared Vision (kPsIrFilm's maths; the framebuffer clamps the result)
+    Y = in[0] * c[0][0] + in[1] * c[0][1] + in[2] * c[0][2];
+    h = FxSat1(2.0f * (in[0] * c[2][0] + in[1] * c[2][1] + in[2] * c[2][2] + c[3][0]) * 2.0f);
+    for (i = 0; i < 3; ++i) out[i] = FxSat1(Y + c[1][i] * (Y - Y * Y) + c[4][i] * h);
 }
 
-// v3.80 E3: Rust: in = the picture, C = the stain texel (0..1 per channel), v = the vignette texel (0.5 middle .. 0 corner)
-static void FxRuPixel(const float in[3], const float C[3], float v, float k, float out[3])
+// v3.81 E4: Rust: M / Mu = the line mask here / RU_RUN_PX above (0..1), pic = the plain picture, p = the pit texel
+static void FxRuPixel(float M, float Mu, const float pic[3], float p, float k, float out[3])
 {
-    float c[8][4], w, d;
+    float c[8][4], E, nL, m;
     int i;
     FxRuConsts(k, c);
-    w = 2.0f * (in[0] * c[0][0] + in[1] * c[0][1] + in[2] * c[0][2] + c[1][0]);
-    w = FxSat1(w - v);
-    d = C[0] * c[2][0] + C[1] * c[2][1] + C[2] * c[2][2];
-    for (i = 0; i < 3; ++i) out[i] = FxSat1(in[i] + 2.0f * (C[i] - 2.0f * d * in[i]) * c[3][i] * w);
+    E = 2.0f * (M * c[1][0] + Mu * c[2][0] + c[3][0]);
+    nL = pic[0] * c[4][0] + pic[1] * c[4][1] + pic[2] * c[4][2];
+    m = FxSat1(E * nL + E + p * c[5][0]);
+    for (i = 0; i < 3; ++i) out[i] = FxSat1(m * 2.0f * nL * c[6][i] + (1.0f - m) * pic[i]);
 }
 // v3.80 E3: Memo Sketch's compose: M = the line mask (0..1), sc = the plain picture, pp = the paper texel
-static void FxMsPixel(float M, const float sc[3], const float pp[3], float k, float out[3])
+// v3.81 E4: n = the grain texel (0.5 = none)
+static void FxMsPixelN(float M, const float sc[3], const float pp[3], float n, float k, float out[3])
 {
     float c[8][4], s;
     int i;
     FxMsConsts(k, c);
-    s = sc[0] * c[0][0] + sc[1] * c[0][1] + sc[2] * c[0][2] + c[1][0];
+    s = sc[0] * c[0][0] + sc[1] * c[0][1] + sc[2] * c[0][2] + c[1][0] + n * c[3][0];
     for (i = 0; i < 3; ++i) out[i] = FxSat1(pp[i] * s - M * c[2][i] * pp[i] * s);
+}
+static void FxMsPixel(float M, const float sc[3], const float pp[3], float k, float out[3])
+{
+    FxMsPixelN(M, sc, pp, 0.5f, k, out);
 }
 
 #endif

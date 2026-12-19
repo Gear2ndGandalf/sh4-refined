@@ -122,11 +122,11 @@ static void TestStrength(void)
             const float want = kFs[f] > 1.0f ? 1.0f : kFs[f];
             HbtBuild(look, kFs[f], &t);
             CHECK(fabsf(t.k - want) < 1e-6f, "%s at %s: k %g", kHbtName[look], kFsName[f], t.k);
-            if (look == HBT_NV || look == HBT_MONO) CHECK(fabsf(t.over - kFs[f]) < 1e-6f, "%s at %s: over %g", kHbtName[look], kFsName[f], t.over);
+            if (look == HBT_NV || look == HBT_MONO || look == HBT_IR) CHECK(fabsf(t.over - kFs[f]) < 1e-6f, "%s at %s: over %g", kHbtName[look], kFsName[f], t.over);
             else CHECK(fabsf(t.over - want) < 1e-6f, "%s at %s: over %g (Ultra = High)", kHbtName[look], kFsName[f], t.over);
             CHECK(t.heat == (look == HBT_THERMAL), "%s: heat %d", kHbtName[look], t.heat);
             CHECK(t.flames == (look == HBT_SPIRIT), "%s: flames %d", kHbtName[look], t.flames);
-            CHECK(t.scan == (look == HBT_NV || look == HBT_MONO) && t.grain == t.scan, "%s: scan %d grain %d", kHbtName[look], t.scan, t.grain);
+            CHECK(t.scan == (look == HBT_NV || look == HBT_MONO || look == HBT_IR) && t.grain == t.scan, "%s: scan %d grain %d", kHbtName[look], t.scan, t.grain);
             CHECK(t.halo == (look == HBT_NV), "%s: halo %d", kHbtName[look], t.halo);
         }
     // at High every colour is the look's own palette
@@ -167,6 +167,18 @@ static void TestDistinct(void)
         const unsigned c = a.c.fill[i][0];
         CHECK(((c >> 16) & 0xFF) == ((c >> 8) & 0xFF) && ((c >> 8) & 0xFF) == (c & 0xFF), "Mono fill %d grey: %06X", i, c);
     }
+    // v3.81 V2: Infrared Vision white phosphor (every fill top near white), Memo Sketch a paper fill on an ink back (warm)
+    HbtBuild(HBT_IR, 1.0f, &a);
+    for (i = 0; i < 3; ++i) {
+        const unsigned c = a.c.fill[i][0];
+        CHECK(((c >> 16) & 0xFF) >= 0xE8 && ((c >> 8) & 0xFF) >= 0xE8 && (c & 0xFF) >= 0xE4, "IR fill %d white: %06X", i, c);
+    }
+    CHECK(a.scanA < 0.22f && a.grainRgb == 0xFFFFFFu && !a.halo, "IR: thin scan lines, white grain, no v3.59 bloom");
+    HbtBuild(HBT_SKETCH, 1.0f, &a);
+    CHECK(HbtLuma(a.c.back0) < 0.2f && ((a.c.back0 >> 16) & 0xFF) > (a.c.back0 & 0xFF), "Sketch back: dark sepia ink %06X", a.c.back0);
+    CHECK(((a.c.fill[0][0] >> 16) & 0xFF) >= ((a.c.fill[0][0] >> 8) & 0xFF) && ((a.c.fill[0][0] >> 8) & 0xFF) >= (a.c.fill[0][0] & 0xFF),
+          "Sketch monster fill: warm paper %06X", a.c.fill[0][0]);
+    CHECK(!a.scan && !a.flames && !a.halo && !a.heat, "Sketch: no overlays");
 }
 
 static void TestHide(void)

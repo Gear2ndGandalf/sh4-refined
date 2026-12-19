@@ -11,7 +11,7 @@
 static int g_fail, g_n;
 #define CHECK(c, ...) do { ++g_n; if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-static const char *const kLook[HBT_N] = { "base", "Thermal", "Spirit", "Night Vision", "Night Mono" };
+static const char *const kLook[HBT_N] = { "base", "Thermal", "Spirit", "Night Vision", "Night Mono", "Infrared Vision", "Memo Sketch" };
 static HbdVtx g_v[8192];
 
 static HbdIn Bar(float shown, int kind)
@@ -213,7 +213,7 @@ static void TestLookSet(void)
         for (f = 0; f < 4; ++f) {
             HbdLookSet(look, kFs[f], &l);
             CHECK(l.look == look, "look %d kept", look);
-            if ((look == HBT_NV || look == HBT_MONO) && f == 3) CHECK(fabsf(l.over - 1.35f) < 1e-6f, "%s Ultra: 1.35", kLook[look]);
+            if ((look == HBT_NV || look == HBT_MONO || look == HBT_IR) && f == 3) CHECK(fabsf(l.over - 1.35f) < 1e-6f, "%s Ultra: 1.35", kLook[look]);
             else CHECK(l.over == 1.0f, "%s at %.2f: over %.2f (Low / Medium act as High)", kLook[look], kFs[f], l.over);
         }
     HbdLookSet(-3, 1.0f, &l);
@@ -227,7 +227,7 @@ static void TestReadable(void)
 {
     static const float kBack[3] = { 0.0f, 0.5f, 0.85f };
     float worst = 9.0f;
-    int look, kind, b, si;
+    int look, kind, b, si, worstLook = 0;
     for (look = HBT_STOCK; look < HBT_N; ++look)
         for (kind = 0; kind < 3; ++kind)
             for (si = 0; si < 2; ++si)
@@ -243,11 +243,11 @@ static void TestReadable(void)
                     fy0 = (int)ceilf(g.y0 + 1.0f), fy1 = (int)floorf(g.hy1 - 2.0f);
                     lf = Luma(fy0, fy1, (int)ceilf(g.x0 + 2.0f), (int)floorf(g.xe - 7.0f), NULL);
                     le = Luma(fy0, fy1, (int)ceilf(g.xe + 8.0f), (int)floorf(g.x1 - 2.0f), NULL);
-                    dd = lf - le;
-                    if (dd < worst) worst = dd;
+                    dd = look == HBT_SKETCH ? le - lf : lf - le;  // v3.81 V2: Memo Sketch is ink on paper (the fill darker)
+                    if (dd < worst) worst = dd, worstLook = look;
                     CHECK(dd >= 0.12f, "%s kind %d shown %.2f on %.2f: the fill %.3f vs the empty part %.3f", kLook[look], kind, shown, kBack[b], lf, le);
                 }
-    printf("readable: the weakest fill / empty-part luma difference over every look, kind, level and backdrop: %.3f\n", worst);
+    printf("readable: the weakest fill / empty-part luma difference over every look, kind, level and backdrop: %.3f (%s)\n", worst, kLook[worstLook]);
 }
 
 // ---------------------------------------------------------------- distinct: each special look is not the base look
@@ -313,6 +313,39 @@ static void TestDistinct(void)
     // Night Mono is grey, Night Vision green
     CHECK(fabsf(col[HBT_MONO][0] - col[HBT_MONO][1]) < 0.01f && fabsf(col[HBT_MONO][1] - col[HBT_MONO][2]) < 0.01f, "Mono grey");
     CHECK(col[HBT_NV][1] > col[HBT_NV][0] && col[HBT_NV][1] > col[HBT_NV][2], "Night Vision green");
+    // v3.81 V2: Infrared Vision: the fill white phosphor, its reading's bright edge brighter than the fill around it, the
+    // ticks above; Memo Sketch: paper empty part, ink fill, cross-hatching darkens the fill below a quarter, the line boils
+    {
+        HbdIn d = Bar(0.6f, 0);
+        HbdGeo g;
+        float c[3], e[3], f1, f2;
+        HbdGeom(&d, 1080.0f, &g);
+        Clear(0.0f);
+        Draw(&d, HBT_IR, 1.0f, 1080.0f, 0.0f);
+        Luma((int)g.y0 + 2, (int)g.hy1 - 2, (int)g.x0 + 2, (int)(g.x0 + 0.3f * g.W), c);
+        CHECK(c[0] > 0.7f && c[1] > 0.7f && c[2] > 0.7f && fabsf(c[0] - c[1]) < 0.08f && fabsf(c[1] - c[2]) < 0.12f,
+              "IR: a white fill (%.2f %.2f %.2f)", c[0], c[1], c[2]);
+        {
+            float b2[3];
+            Luma((int)g.y0 + 2, (int)g.hy1 - 2, (int)(g.xe + 1.0f), (int)(g.xe + 2.0f), e);  // the edge's glow past the reading
+            Luma((int)g.y0 + 2, (int)g.hy1 - 2, (int)(g.xe + 8.0f), (int)(g.x1 - 3.0f), b2);  // the empty glass
+            CHECK(e[0] + e[1] + e[2] > b2[0] + b2[1] + b2[2] + 0.3f, "IR: the bright edge glows past the reading (%.2f vs %.2f)",
+                  e[0] + e[1] + e[2], b2[0] + b2[1] + b2[2]);
+        }
+        CHECK(lit[HBT_IR] > 4.0f, "IR: ticks above the bar (%g lit pixels)", lit[HBT_IR]);
+        Clear(0.0f);
+        Draw(&d, HBT_SKETCH, 1.0f, 1080.0f, 0.0f);
+        Luma((int)g.y0 + 2, (int)g.hy1 - 2, (int)(g.xe + 8.0f), (int)(g.x1 - 3.0f), e);
+        CHECK(e[0] > 0.75f && e[0] >= e[1] && e[1] >= e[2], "Sketch: warm paper empty part (%.2f %.2f %.2f)", e[0], e[1], e[2]);
+        f1 = Luma((int)g.y0 + 1, (int)g.hy1 - 1, (int)g.x0 + 2, (int)(g.x0 + 0.15f * g.W), c);
+        CHECK(f1 < 0.35f && c[0] >= c[2], "Sketch: a sepia ink fill (%.2f: %.2f %.2f %.2f)", f1, c[0], c[1], c[2]);
+        d = Bar(0.2f, 0);
+        HbdGeom(&d, 1080.0f, &g);
+        Clear(0.0f);
+        Draw(&d, HBT_SKETCH, 1.0f, 1080.0f, 0.0f);
+        f2 = Luma((int)g.y0 + 1, (int)g.hy1 - 1, (int)g.x0 + 2, (int)(g.x0 + 0.15f * g.W), NULL);
+        CHECK(f2 < f1 - 0.01f, "Sketch: cross-hatched below a quarter (%.3f vs %.3f)", f2, f1);
+    }
 }
 
 // ---------------------------------------------------------------- the heartbeat (base look) quickens as health drains

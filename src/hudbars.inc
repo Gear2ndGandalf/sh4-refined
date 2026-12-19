@@ -781,8 +781,22 @@ static int HbThemeLookNow(void)  // HBT_*: the look of the filter the scene pass
     case FXF_GHOST: return GvEdgesOk() ? HBT_SPIRIT : HBT_STOCK;
     case FXF_NV: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_NV;
     case FXF_NVMONO: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_MONO;
+    // v3.81 V2 (the user, 2026-12-19): Infrared Vision and Memo Sketch get their own looks; Red Remains and Rust wear Night
+    // Mono's. Keyed on this tree's filter ids (FXF_IRFILM: lane E's Infrared Vision, the same filter, its id unchanged).
+    case FXF_IRFILM: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_IR;
+    case FXF_SKETCH: return g_fxPsFailed[kFxLook[f].tech] || !GvEdgesOk() ? HBT_STOCK : HBT_SKETCH;  // (MsPass needs the edge passes)
+    case FXF_REDREM:
+    case FXF_RUST: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_MONO;
     default: return HBT_STOCK;
     }
+}
+// v3.81 V2: Item Shine's look (shtheme_sim.h; items.inc SpDrawThemed, before the filter): the bars' gate and filter, so
+// Infrared Vision -> SHT_IR, Memo Sketch -> SHT_SKETCH; every other look (Night Mono included, so Red Remains and Rust)
+// keeps v3.80's shine, which the filter paints
+static int ShThemeNow(void)
+{
+    const int look = HbThemeLookNow();
+    return look == HBT_IR ? SHT_IR : look == HBT_SKETCH ? SHT_SKETCH : SHT_STOCK;
 }
 static void HbThemeHidRoom(DWORD room)  // the room visit's count of hidden victims' bars (a verbose line when it ends)
 {
@@ -810,7 +824,8 @@ static void HbThemeFrame(void)  // HbFrameC, before HbEnemies: the bars' look fo
                     kPvFsName[fs], 100.0f * g_hbTCur.k, 100.0f * g_hbTCur.over, look == HBT_THERMAL ? "; no bar for the victims" : "");
             else
                 Log("hud bars: the enemy bars wear the stock look (Filter %s%s)", kFxName[FX_FILTER][f],
-                    !g_ftOn ? "; FilterThemes=0" : f == FXF_THERMAL || f == FXF_GHOST || f == FXF_NV || f == FXF_NVMONO ?
+                    !g_ftOn ? "; FilterThemes=0" : f == FXF_THERMAL || f == FXF_GHOST || f == FXF_NV || f == FXF_NVMONO ||
+                    f == FXF_IRFILM || f == FXF_SKETCH || f == FXF_REDREM || f == FXF_RUST ?  // v3.81 V2
                     "; its shaders are not available" : "");
         }
         g_hbTLook = look, g_hbTFs = fs;
@@ -1124,7 +1139,7 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
         if (onScreen && e->bar.alpha > 0.004f && n < HB_MAXE && !HbThemeHides(t, type)) {  // v3.59 FT359: + no victim's bar under Thermal Vision
             HbDraw *d = &dl[n++];
             d->x = sx, d->y = sy - H * (g_hb360 ? HBD_FOOT_K : 0.012f), d->dist = dist;  // v3.60 HB360: 0.012 -> 0.014
-            d->a = HbWithBody(e->bar.alpha, FiBodyShown(t, w, e->id)), d->shown = e->bar.shown, d->trail = e->bar.trail, d->heat = HbChipHeat(&e->bar);  // v3.58 EN358: the bar appears with the body (Fade In's fade)
+            d->a = HbWithBody(e->bar.alpha, FiBodyShown(t, w, e->id)) * VlBarK(t), d->shown = e->bar.shown, d->trail = e->bar.trail, d->heat = HbChipHeat(&e->bar);  // v3.58 EN358: the bar appears with the body (Fade In's fade)
             d->ghost = ghost;
             d->guard = ghost && hp[4] > 0.0f ? HbClamp01(hp[3] / hp[4]) : -1.0f;
             d->rise = ghost ? e->rise : -1.0f;

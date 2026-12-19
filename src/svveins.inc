@@ -1271,6 +1271,8 @@ static void SvbAura(float now)
         const GvEnt *e = &g_gv[pick[pi]];
         float B[SV_BONES][3], cen[3] = { 0, 0, 0 }, dc[SV_BONES], k = 1.0f, wp[3];
         int endRank[SV_BONES], q;
+        const float vk = VlAuraK(e);  // v3.81 V1: the lens veil's aura factor (veil_draw.inc; 1 = unchanged, the flicker included)
+        if (vk <= 0.0f) continue;     // v3.81 L0
         n = 0;
         __try {
             const BYTE *m = e->model, *skel = *(const BYTE *const *)(m + 0xE0), *w = *(const BYTE *const *)(e->task + 0x408);
@@ -1298,6 +1300,7 @@ static void SvbAura(float now)
                 k = g_svSrc[q].kv;
                 break;
             }
+        k *= vk;  // v3.81 V1: a veiled ghost's aura with its body
         if (!(k > 0.01f)) continue;
         for (b = 0; b < n; ++b) {
             const float dx = B[b][0] - cen[0], dy = B[b][1] - cen[1], dz = B[b][2] - cen[2];

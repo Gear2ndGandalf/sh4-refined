@@ -5,7 +5,7 @@
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
 enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 261
+#define PK_N 263
 static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -112,7 +112,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "Gameplay", "Regen", PKV_ENUM, PK_LIVE, "|Off|x1|x1.25|x2|", 0, 0 },
     { "Gameplay", "SpiritCooldown", PKV_ENUM, PK_LIVE, "|Off|5|10|30|60|", 0, 0 },
     { "Gameplay", "SpiritDuration", PKV_ENUM, PK_LIVE, "|Off|10|20|30|60|", 0, 0 },
-    { "Gameplay", "SpiritKey", PKV_ENUM, PK_LIVE, "|Off|Night Vision|Night Vision Mono|Thermal|Spirit Vision|On|1|", 0, 0 },
+    { "Gameplay", "SpiritKey", PKV_ENUM, PK_LIVE, "|Off|Night Vision|Night Vision Mono|Thermal|Spirit Vision|Infrared Vision|On|1|", 0, 0 },
     { "Gameplay", "StackableItems", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
     { "Gameplay", "SupplyDrops", PKV_ENUM, PK_LIVE, "|Off|Rare|Normal|Abundant|", 0, 0 },
     { "Gameplay", "Unbreakable", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
@@ -196,14 +196,16 @@ static const PkKey kPkKeys[PK_N] = {
     { "Room302", "WalkSpeed", PKV_ENUM, PK_NEXT_START, "|0.5|0.65|Game|1.2|0.55|0.6|0.7|0.75|0.8|0.9|1|1.1|", 0, 0 },
     { "ScreenEffects", "Bloom", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|", 0, 0 },
     { "ScreenEffects", "Cutscenes", PKV_ENUM, PK_NEXT_START, "|On|Off|", 0, 0 },
+    { "ScreenEffects", "Darkness", PKV_ENUM, PK_NEXT_START, "|Off|Low|High|Pitch Black|", 0, 0 },
     { "ScreenEffects", "DofCutscene", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|", 0, 0 },
     { "ScreenEffects", "DofPlay", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|", 0, 0 },
-    { "ScreenEffects", "Filter", PKV_ENUM, PK_NEXT_START, "|None|Vivid|Vignette|Sepia|Red Remains|Infrared Film|CRT|Old Film|Otherworld Rust|Memo Sketch|Night Vision|Night Vision Mono|Thermal|Spirit Vision|", 0, 0 },
+    { "ScreenEffects", "Filter", PKV_ENUM, PK_NEXT_START, "|None|Vivid|Vignette|Sepia|Red Remains|CRT|Old Film|Otherworld Rust|Memo Sketch|Night Vision|Night Vision Mono|Thermal|Spirit Vision|Infrared Film|", 0, 0 },
     { "ScreenEffects", "FilterStrength", PKV_ENUM, PK_NEXT_START, "|Low|Medium|High|Ultra|", 0, 0 },
-    { "ScreenEffects", "Fog", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|", 0, 0 },
+    { "ScreenEffects", "Fog", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|Thick|", 0, 0 },
     { "ScreenEffects", "FogColour", PKV_ENUM, PK_NEXT_START, "|World|Grey|White|Black|Brown|Green|Blue|Red|", 0, 0 },
-    { "ScreenEffects", "FogDensity", PKV_ENUM, PK_NEXT_START, "|Low|Medium|High|", 0, 0 },
+    { "ScreenEffects", "FogDensity", PKV_ENUM, PK_NEXT_START, "|Low|Medium|High|Very High|Closest|", 0, 0 },
     { "ScreenEffects", "FogScatter", PKV_ENUM, PK_NEXT_START, "|Off|Low|High|", 0, 0 },
+    { "ScreenEffects", "FogStyle", PKV_ENUM, PK_NEXT_START, "|Simple|Complex|", 0, 0 },
     { "ScreenEffects", "Grading", PKV_ENUM, PK_NEXT_START, "|Off|PS2|Otherworld|Apartment|Bleach|", 0, 0 },
     { "ScreenEffects", "Lens", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "ScreenEffects", "NoiseColour", PKV_ENUM, PK_NEXT_START, "|Stock|Mono|Full Colour|Red|Green|Blue|Amber|Sepia|", 0, 0 },

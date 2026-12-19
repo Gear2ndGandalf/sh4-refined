@@ -12,7 +12,7 @@ combo rows and its widest label, measured exactly as sh4windowmod.c LabelW does,
 stock font's, so one measure holds for the stock font and every HD font. Exit 1 when a plan value does not fit its page's
 box or a sheet was made for other metrics.
 """
-import importlib.util, os, struct, sys, zlib
+import importlib.util, os, re, struct, sys, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -95,6 +95,28 @@ def find_layout():
     raise SystemExit('layout_data.py not found above ' + ROOT)
 
 
+CHANCES_PAGES = ('chances', 'drops', 'finetune', 'rarity', 'itemspawns', 'enemyspawns')  # v3.81 G2: one shared box (valbox.inc VbxChancesPage)
+
+
+def chances_candidates():
+    """v3.81 G2: every text a Chances value row can show (chances.inc CnArgCandidate): the 21 enemy names, the 34 item names, the widest
+    number ("100.00 % *"); the styles / rarity words / presets are in the plan's value lists already."""
+    t = open(os.path.join(ROOT, 'src', 'chances_sim.h'), encoding='utf-8', errors='replace').read()
+    out = ['100.00 % *']
+    for name in ('kCnEnemyName', 'kCnItemName'):
+        m = re.search(name + r'\[[^\]]*\]\s*=\s*\{(.*?)\};', t, re.S)
+        out += re.findall(r'"([^"]+)"', m.group(1)) if m else []
+    # v3.81 G3: Fine Tune's Item value "Ampoule - Rare" (chances_sim.h CnItemValueText: only when the whole text is at most CN_ITEM_VAL_MAX characters)
+    mx = re.search(r'#define CN_ITEM_VAL_MAX (\d+)', t)
+    limit = int(mx.group(1)) if mx else 18
+    items = re.findall(r'"([^"]+)"', re.search(r'kCnItemName\[[^\]]*\]\s*=\s*\{(.*?)\};', t, re.S).group(1))
+    for n in items:
+        for w in ('Common', 'Uncommon', 'Rare', 'Legendary', 'Mythic', 'Any Kill'):
+            if len(n) + 3 + len(w) <= limit:
+                out.append('%s - %s' % (n, w))
+    return out
+
+
 def main():
     fd = sys.argv[1] if len(sys.argv) > 1 else os.path.join(GAME, 'data', 'fontdata_kr.bin')
     fdir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(GAME, 'fonts')
@@ -116,6 +138,9 @@ def main():
     else:
         print('  (no fonts folder %s: the sheets not checked)' % fdir)
     font = fonts[0]
+    cand = chances_candidates()
+    cw, cwhich = max((label_w(font, c), c) for c in cand)
+    print('Chances candidates: %d texts, the widest %.1f px (%s)' % (len(cand), cw, cwhich))
     print('%-12s %4s %7s %7s  %-16s %s' % ('page', 'rows', 'widest', 'label', 'arrows (L / R)', 'widest value'))
     for p in L.PAGES:
         wv, wl, which, rows = 0.0, 0.0, '', 0
@@ -127,6 +152,8 @@ def main():
                     w = label_w(font, v['label'])
                     if w > wv:
                         wv, which = w, '%s: %s' % (r['name'], v['label'])
+        if p['id'] in CHANCES_PAGES and cw > wv:
+            wv, which = cw, 'candidate: ' + cwhich
         b = vbx_make(wv, wl)
         left, right = X0 + b['l'] - ARROW_W, X0 + b['r']
         bad += not b['fits']

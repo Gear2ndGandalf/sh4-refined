@@ -203,8 +203,8 @@ static void TestCoverage(void)
     CHECK(noLine == NOLINE_N, "OA1-8: %d of the %d listed values found", noLine, NOLINE_N);  // v3.64 OL364
     CHECK(Has("OLW_GAMEPLAY_BLOOD_COLOUR_VD_RED") && Has("OLW_SUBTITLES_COLOUR_VD_WHITE") && Has("OLW_SUBTITLES_COLOUR_VD_ICE_BLUE") &&
           Has("OLW_GRAIN_GRAIN_COLOUR_VD_SEPIA"), "OA1-8: the lines that add something stay");  // v3.64 OL364
-    CHECK(Has("OLW_DROPS_DROP_RATE_VD_OFF") && !strcmp(OLW_DROPS_DROP_RATE_VD_OFF, "Off: kills leave nothing, as in the game."),
-          "issue 3: Supply Drops Off has its own line");  // v3.57 OLP1: "as in the game" (D7)
+    CHECK(Has("OLW_DROPS_DROP_RATE_VD_OFF") && !strcmp(OLW_DROPS_DROP_RATE_VD_OFF, "Off: kills leave nothing."),
+          "issue 3: Supply Drops Off has its own line");  // v3.57 OLP1: "as in the game" (D7); v3.81 L0: cut to one line (416 px) for the Chances table page
     CHECK(!strcmp(OLW_PAUSE_EILEEN_L, "Eileen"), "QA item 9: the pause row is \"Eileen\" (%s)", OLW_PAUSE_EILEEN_L);
     CHECK(!strcmp(OLW_RANDO_EILEEN_OUTFIT_L, "Eileen Outfit"), "the Randomizer's own Eileen Outfit row stays");
 }

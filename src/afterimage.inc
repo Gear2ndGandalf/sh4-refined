@@ -538,7 +538,7 @@ static void AiMoteAdd(const float p[3], float sp0, float sp1, float up0, float u
 static int AiLookNow(void)  // 1 Thermal (its heat redraw after the palette), 3 Spirit Vision (after GvPass), 2 night vision, 0 the rest
 {
     const int f = g_fxOn ? (int)g_fx[FX_FILTER] : 0;
-    return f == FXF_THERMAL && ThHeatOk() ? 1 : f == FXF_GHOST ? 3 : (f == FXF_NV || f == FXF_NVMONO) ? 2 : 0;
+    return f == FXF_THERMAL && ThHeatOk() ? 1 : f == FXF_GHOST ? 3 : (f == FXF_NV || f == FXF_NVMONO || f == FXF_IRFILM) ? 2 : 0;  // v3.81 E1: Infrared Vision = the night-vision look
 }
 // v3.32 AS332: the lens fan's shift (world, horizontal) of a copy whose true pelvis is `pel` (0 without a fan this frame)
 static void AiFanVec(const float pel[3], float sh[3])

@@ -473,7 +473,7 @@ static LONG g_dpMsPartFrame = -1; // ... and its frame: DpSvDraw adds it to its 
 static int DpLookNow(void)        // PLAN 5: 3 Spirit Vision, 1 Thermal, 2 night vision (both), 0 the full look
 {
     const int f = g_fxOn ? (int)g_fx[FX_FILTER] : 0;
-    return f == FXF_GHOST ? 3 : f == FXF_THERMAL ? 1 : (f == FXF_NV || f == FXF_NVMONO) ? 2 : 0;
+    return f == FXF_GHOST ? 3 : f == FXF_THERMAL ? 1 : (f == FXF_NV || f == FXF_NVMONO || f == FXF_IRFILM) ? 2 : 0;  // v3.81 E1: Infrared Vision = the night-vision look
 }
 // v3.41 DP341 (USER_FEEDBACK_v340 "Added by the user" 1: spikes through the peepholes and in the walkways at a new room's
 // load): the draw gate (dp_sim.h DpGateStep). The Room 302 door scope / wall hole views (0x4D74E0 / 0x4D8000 / the

@@ -379,6 +379,9 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_FOGDEN: *a = FogIn1; break;
     case OLS_FOGCOL: *a = FogIn2; break;
     case OLS_FOGSCAT: *a = FogIn3; break;
+    case OLS_DARK: *a = FxrIn0; break;      // v3.81 L0: Effects > Setup > Darkness (fxrows.inc; no origin page)
+    case OLS_FOGSTYLE: *a = FxrIn1; break;  // v3.81 L0: Effects > Depth of Field > Fog Style (fxrows.inc)
+    case OLS_DIFF: *a = DifIn; break;       // v3.81 L0: Gameplay > Combat > Difficulty (difficulty.inc)
     }
 }
 // v3.65 RZ365A: a value row whose record no origin page holds (yet): built here from its owner's functions, so the row is
@@ -401,6 +404,9 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_PACING: FillRow(r, FpcRowIn, FpcRowGet, g_fpcIds, 2, label, FpcRowDesc); return 1;  // v3.70 P5
     case OLS_CHEATS: FillRow(r, ChRowIn, ChRowGet, g_olOnOffIds, 2, label, ChRowDesc); return 1;  // v3.69 P5
     case OLS_FOG: case OLS_FOGDEN: case OLS_FOGCOL: case OLS_FOGSCAT: FogFillRow(s - OLS_FOG, r, label); return 1;  // v3.80 E4 (dof.inc)
+    case OLS_DARK: FxrFillRow(FXR_DARK, r, label); return 1;  // v3.81 L0 (fxrows.inc)
+    case OLS_FOGSTYLE: FxrFillRow(FXR_STYLE, r, label); return 1;
+    case OLS_DIFF: DifFillRow(r, label); return 1;  // v3.81 L0 (difficulty.inc)
     }
     return 0;
 }
@@ -426,6 +432,9 @@ static int OlSrcChanged(int s)
     case OLS_PACING: return FpcChanged();
     case OLS_CHEATS: return MrChChanged();
     case OLS_FOG: case OLS_FOGDEN: case OLS_FOGCOL: case OLS_FOGSCAT: return FogRowChanged(s - OLS_FOG);  // v3.80 E4
+    case OLS_DARK: return FxrRowChanged(FXR_DARK);  // v3.81 L0
+    case OLS_FOGSTYLE: return FxrRowChanged(FXR_STYLE);
+    case OLS_DIFF: return DifRowChanged();
     }
     return -1;
 }

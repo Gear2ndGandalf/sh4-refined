@@ -40,12 +40,47 @@ static int VbxPmOn(void)
 
 static const BYTE *VbxText(DWORD id) { return ((const BYTE *(__cdecl *)(int, int))0x50C440)(0, (int)id); }
 
+// v3.81 G2 (NOTES_A 6): the rows whose value text changes with the value (one text id, new content each time) list every text they can
+// show, so the box is measured once, with the widest of them, and never grows while the page is open. chances.inc owns the lists:
+// CnRowCandidate(lp, row, i) = candidate i of the row (NULL after the last; NULL at i = 0 for a row without a list), and
+// CnArgCandidate(arg, i) the same by Chances row arg (the family's shared box). Other pages: the grow path below is the net.
+static const char *CnRowCandidate(int lp, int row, int i);  // chances.inc
+static const char *CnArgCandidate(int arg, int i);          // chances.inc
+static float VbxCandW(const char *s)
+{
+    BYTE b[160];
+    Encode(b, sizeof b, s);
+    return LabelW(b);
+}
+// the Chances family (Chances, Enemy Drops, Fine Tune, Item Rarity, Item Spawns, Enemy Spawns) shares one box: its arrows stand at
+// the same x on all six pages (the widest of every Chances candidate: an item name, "100.00 % *")
+static int VbxChancesPage(int lp)
+{
+    return lp == LP_CHANCES || lp == LP_DROPS || lp == LP_ITEMSP || lp == LP_FINETUNE || lp == LP_ENEMYSP || lp == LP_RARITY;
+}
+static float VbxChancesWidest(void)
+{
+    static float s_w = -1.0f;
+    int arg, i;
+    if (s_w >= 0.0f) return s_w;
+    s_w = 0.0f;
+    for (arg = 0; arg < CNR_VALN; ++arg)
+        for (i = 0; i < 64; ++i) {
+            const char *t = CnArgCandidate(arg, i);
+            float w;
+            if (!t) break;
+            w = VbxCandW(t);
+            if (w > s_w) s_w = w;
+        }
+    return s_w;
+}
+
 // a row's widest value (0 = no value to measure: a bar, a folder, an empty table); *nv = its values
 static float VbxRowWidest(int lp, int row, int *nv)
 {
     const DWORD *r = g_lpTable[lp] + 7 * row;
     const DWORD *ids = (const DWORD *)(ULONG_PTR)r[3];
-    int n = (int)r[4], i, v;
+    int n = (int)r[4], i, v, nc;
     float m = 0.0f;
     *nv = 0;
     if (!ids || n <= 0 || !r[1] || VbBarRule(r[0], r[5])) return 0.0f;  // (the bars keep their bars: no text to measure)
@@ -56,7 +91,14 @@ static float VbxRowWidest(int lp, int row, int *nv)
         const float w = LabelW(VbxText(ids[i]));
         if (w > m) m = w;
     }
-    *nv = n;
+    for (nc = 0; nc < 64; ++nc) {  // v3.81 G2: the texts a dynamic row can show (the one id above holds only the one shown now)
+        const char *t = CnRowCandidate(lp, row, nc);
+        float w;
+        if (!t) break;
+        w = VbxCandW(t);
+        if (w > m) m = w;
+    }
+    *nv = n + nc;
     return m;
 }
 
@@ -90,6 +132,10 @@ static void VbxMeasure(int lp)
         w = VbxRowWidest(lp, i, &nv);
         if (nv) ++rows, vals += nv;
         if (w > wv) wv = w;
+    }
+    if (VbxChancesPage(lp)) {  // v3.81 G2: one box for the six Chances pages (the arrows at the same x on every one)
+        const float fw = VbxChancesWidest();
+        if (fw > wv) wv = fw;
     }
     g_vbxWidest[lp] = wv;
     g_vbxLabel[lp] = wl;
@@ -167,8 +213,8 @@ static int __cdecl VbxValueX(int id, int x)
             g_vbxWidest[lp] = w;
             VbxMake(&g_vbxBox[lp], w, g_vbxLabel[lp]);
             if (!VbxSame(&old, b) && LogQuota(&g_vbxQGrow, 20))
-                LogV("options: value box: page %d row %d: a %.0f px value is wider than the page's measure: the arrows at x %d "
-                     "and %d from now on", lp, g_drawRow, w, VbxLeftArrowX(b, VBX_X0), VbxRightArrowX(b, VBX_X0));
+                LogV("options: value box: page %d row %d: a %.0f px value is wider than the page's measure (a candidate the row's "
+                     "list lacks): the arrows moved to x %d and %d", lp, g_drawRow, w, VbxLeftArrowX(b, VBX_X0), VbxRightArrowX(b, VBX_X0));
             g_vbxSaid[lp] = *b;
             g_vbxSaidHave[lp] = 1;
         }

@@ -10,6 +10,8 @@
 // handing it a stack address corrupted the game's vertex buffers: the user's crash at 0x415F0B, a Lock on a freed VB.)
 // DrawPrimitiveUP sets stream 0 to NULL (D3D8), so the game's stream 0 is read first and put back too.
 
+#include "shtheme_sim.h"  // v3.81 V2: Item Shine's looks under Infrared Vision and Memo Sketch (ShtColour)
+
 typedef struct { float x, y, z, size, alpha, spin; } SpPt;  // centre in render-target pixels, depth 0..1, size in
                                                              // pixels, alpha 0..1
 
@@ -82,7 +84,8 @@ static int SparkleMakeTex(void *dev)
 typedef struct { float x, y, z, rhw; DWORD c; float u, v; } SpVtx;
 
 // Draws the points on the current render target, inside the game's scene (between its BeginScene and EndScene).
-// tint: 0xRRGGBB of the sparkle (alpha comes from each point).
+// v3.81 V2: look / pass (shtheme_sim.h) give the colour: pass 0 additive (ONE, ONE; the stock look's warm tint as v3.80),
+// pass 1 Memo Sketch's ink (SRCALPHA, INVSRCALPHA: the ink colour, each point's alpha in the alpha byte).
 // v3.3.2: depth = 1 tests each point against the game's depth buffer (ZENABLE on, LESSEQUAL, no writes), so Eileen,
 // enemies and props in front hide it pixel by pixel.
 // v3.60 FQ360: stencil = 1 draws only where SparkleStencilPass marked the stencil bit SP_STENCIL_BIT this frame (the
@@ -91,7 +94,7 @@ typedef struct { float x, y, z, rhw; DWORD c; float u, v; } SpVtx;
 static const DWORD kSpStRs[] = { 52 /*STENCILENABLE*/, 53 /*STENCILFAIL*/, 54 /*STENCILZFAIL*/, 55 /*STENCILPASS*/,
                                  56 /*STENCILFUNC*/, 57 /*STENCILREF*/, 58 /*STENCILMASK*/, 59 /*STENCILWRITEMASK*/ };  // v3.60 FQ360
 #define SP_ST_N ((int)(sizeof kSpStRs / sizeof kSpStRs[0]))
-static void SparkleDrawList(const SpPt *pts, int n, DWORD tint, int depth, int stencil)  // v3.60 FQ360: + stencil
+static void SparkleDrawList(const SpPt *pts, int n, int look, int pass, int depth, int stencil)  // v3.60 FQ360: + stencil; v3.81 V2: look, pass (was tint)
 {
     // v3.60 FQ360: the stencil test (EQUAL on our bit, no writes); read first and put back (after the list's own states)
     const DWORD kStSet[SP_ST_N] = { 1, 1 /*KEEP*/, 1, 1, 3 /*EQUAL*/, SP_STENCIL_BIT, SP_STENCIL_BIT, 0 };
@@ -112,6 +115,7 @@ static void SparkleDrawList(const SpPt *pts, int n, DWORD tint, int depth, int s
     int i, k, m;
     if (!dev || n <= 0) return;
     kRsSet[0] = depth ? 1 : 0;  // ZENABLE (D3DZB_TRUE)
+    if (pass) kRsSet[3] = 5 /*SRCALPHA*/, kRsSet[4] = 6 /*INVSRCALPHA*/;  // v3.81 V2: the ink pass
     if (dev != g_spTexDev) {  // a new device: the old texture went with it (not released: it was the old device's)
         g_spTex = NULL;
         g_spTexDev = NULL;
@@ -145,14 +149,8 @@ static void SparkleDrawList(const SpPt *pts, int n, DWORD tint, int depth, int s
         for (k = 0; k < cnt; ++k) {
             const SpPt *p = &pts[i + k];
             const float h = p->size * 0.5f, cs = cosf(p->spin) * h, sn = sinf(p->spin) * h;
-            float a = p->alpha;
-            DWORD c;
+            const DWORD c = ShtColour(look, pass, p->alpha);  // v3.81 V2 (additive: the colour carries the strength, as v3.80)
             SpVtx q[4];
-            if (a < 0.0f) a = 0.0f;
-            if (a > 1.0f) a = 1.0f;
-            // additive: the colour carries the strength
-            c = (DWORD)(((tint >> 16) & 0xFF) * a) << 16 | (DWORD)(((tint >> 8) & 0xFF) * a) << 8 | (DWORD)((tint & 0xFF) * a) |
-                0xFF000000u;
             for (m = 0; m < 4; ++m) {
                 const float cx = (m == 1 || m == 2) ? 1.0f : -1.0f, cy = (m >= 2) ? 1.0f : -1.0f;
                 q[m].x = p->x + cx * cs - cy * sn - 0.5f;

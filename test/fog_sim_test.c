@@ -1,6 +1,7 @@
 // fog_sim_test.c - v3.80 E4: the distance fog's pure plan (src\fog_sim.h). Build and run: test\build_fog_test.cmd
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include "../src/fog_sim.h"
 
 static int g_n, g_fail;
@@ -51,7 +52,7 @@ static void TestLevels(void)
         float prev = 0.0f;
         for (lv = FOG_LOW; lv < FOG_N; ++lv) {  // at a far wall each level hides more than the one below
             FogMakePlan(lv, d, 0.0f, 1.0f, FOG_SLICES, &p);
-            CHECK(FogAlphaAt(&p, 30000.0f) > prev + 0.1f, "level %d hides more than %d (d %d)", lv, lv - 1, d);
+            CHECK(FogAlphaAt(&p, 30000.0f) > prev + (lv == FOG_THICK ? 0.04f : 0.1f), "level %d hides more than %d (d %d)", lv, lv - 1, d);
             prev = FogAlphaAt(&p, 30000.0f);
         }
     }
@@ -60,6 +61,9 @@ static void TestLevels(void)
         FogMakePlan(FOG_HIGH, FOGD_MEDIUM, 0.0f, 1.0f, FOG_SLICES, &h);
         FogMakePlan(FOG_ULTRA, FOGD_MEDIUM, 0.0f, 1.0f, FOG_SLICES, &u);
         CHECK(Absf(u.start - h.start * FOG_ULTRA_K) < 0.01f, "Ultra start x 0.74");
+        FogMakePlan(FOG_THICK, FOGD_MEDIUM, 0.0f, 1.0f, FOG_SLICES, &u);  // v3.81 F1
+        CHECK(Absf(u.start - h.start * 0.6f) < 0.01f && kFogMaxA[FOG_THICK] == 0.96f, "Thick: start x 0.6, max 96 %%");
+        CHECK(Absf(u.a[FOG_SLICES - 1] - 0.96f) < 1e-5f, "Thick's top 0.96");
     }
     {   // k scales the whole ramp
         FogPlanT a, b;
@@ -78,11 +82,38 @@ static void TestDensity(void)
         FogMakePlan(lv, FOGD_MEDIUM, 0.0f, 1.0f, FOG_SLICES, &m);
         FogMakePlan(lv, FOGD_HIGH, 0.0f, 1.0f, FOG_SLICES, &h);
         CHECK(l.start > m.start && m.start > h.start, "density start order: Low far, High near (lv %d)", lv);
-        CHECK(FogAlphaAt(&h, 2000.0f) > FogAlphaAt(&m, 2000.0f) && FogAlphaAt(&m, 2000.0f) > FogAlphaAt(&l, 2000.0f),
-              "at 2000 High is thicker than Medium, Medium than Low (lv %d)", lv);
+        {   // (v3.81 F1: Thick begins at x 0.6, so High and Medium are both at the top by 2000: compared at 1200)
+            const float at = lv == FOG_THICK ? 1200.0f : 2000.0f;
+            CHECK(FogAlphaAt(&h, at) > FogAlphaAt(&m, at) && FogAlphaAt(&m, at) > FogAlphaAt(&l, at),
+                  "at %.0f High is thicker than Medium, Medium than Low (lv %d)", at, lv);
+        }
         CHECK(l.w[FOG_SLICES - 1] > m.w[FOG_SLICES - 1] && m.w[FOG_SLICES - 1] > h.w[FOG_SLICES - 1], "full depth order (lv %d)", lv);
     }
     CHECK(FogStartW(FOG_HIGH, 99, 0.0f) == kFogStart[FOGD_DEF], "a bad density reads as Medium");
+    // v3.81 F1: Very High and Closest begin nearer still (her depth known: 100, the guard at 110)
+    for (lv = FOG_LOW; lv < FOG_N; ++lv) {
+        FogPlanT h, v, c;
+        FogMakePlan(lv, FOGD_HIGH, 100.0f, 1.0f, FOG_SLICES, &h);
+        FogMakePlan(lv, FOGD_VHIGH, 100.0f, 1.0f, FOG_SLICES, &v);
+        FogMakePlan(lv, FOGD_CLOSEST, 100.0f, 1.0f, FOG_SLICES, &c);
+        CHECK(h.start > v.start && v.start > c.start, "start order High > Very High > Closest (lv %d: %.0f %.0f %.0f)", lv, h.start,
+              v.start, c.start);
+        CHECK(FogAlphaAt(&v, 1000.0f) > FogAlphaAt(&h, 1000.0f) && FogAlphaAt(&c, 500.0f) > FogAlphaAt(&v, 500.0f),
+              "nearer densities are thicker close by (lv %d)", lv);
+        CHECK(h.w[FOG_SLICES - 1] > v.w[FOG_SLICES - 1] && v.w[FOG_SLICES - 1] > c.w[FOG_SLICES - 1], "full depth order (lv %d)", lv);
+    }
+    CHECK(kFogStart[FOGD_VHIGH] == 240.0f && kFogSpan[FOGD_VHIGH] == 5.5f && kFogStart[FOGD_CLOSEST] == 140.0f &&
+          kFogSpan[FOGD_CLOSEST] == 6.0f, "Very High 240 x 5.5, Closest 140 x 6");
+    // with no player depth the fog never begins nearer than FOG_START_NOPLAYER (every v3.80 start was above it: unchanged)
+    for (lv = FOG_LOW; lv < FOG_N; ++lv) {
+        int d;
+        for (d = 0; d < FOGD_N; ++d) {
+            const float s = FogStartW(lv, d, 0.0f);
+            CHECK(s >= FOG_START_NOPLAYER, "no player: start %.0f >= the floor (lv %d d %d)", s, lv, d);
+            if (lv <= FOG_ULTRA && d <= FOGD_HIGH)
+                CHECK(s == kFogStart[d] * (lv == FOG_ULTRA ? FOG_ULTRA_K : 1.0f), "v3.80 words keep their start (lv %d d %d)", lv, d);
+        }
+    }
 }
 static void TestPlayerGuard(void)
 {
@@ -133,6 +164,57 @@ static void TestColour(void)
     for (c = 0; c < FOGC_N; ++c) CHECK(FogParseWord(kFogColName[c], kFogColName, FOGC_N) == c, "colour word %d", c);
     CHECK(FogParseWord("grey", kFogColName, FOGC_N) == FOGC_GREY && FogParseWord("Gray", kFogColName, FOGC_N) == -1, "words");
     CHECK(FogParseWord("ULTRA", kFogName, FOG_N) == FOG_ULTRA && FogParseWord("", kFogName, FOG_N) == -1 && FogParseWord(NULL, kFogName, FOG_N) == -1, "parse");
+    // v3.81 F1: the new words, appended (the old words keep their numbers: an existing ini value keeps its meaning)
+    CHECK(FogParseWord("Off", kFogName, FOG_N) == 0 && FogParseWord("Low", kFogName, FOG_N) == 1 && FogParseWord("Medium", kFogName, FOG_N) == 2 &&
+          FogParseWord("High", kFogName, FOG_N) == 3 && FogParseWord("Ultra", kFogName, FOG_N) == 4 && FogParseWord("thick", kFogName, FOG_N) == 5 &&
+          FOG_N == 6, "Fog words: Off .. Ultra 0 .. 4, Thick 5 (appended)");
+    CHECK(FogParseWord("Low", kFogDenName, FOGD_N) == 0 && FogParseWord("Medium", kFogDenName, FOGD_N) == 1 &&
+          FogParseWord("High", kFogDenName, FOGD_N) == 2 && FogParseWord("Very High", kFogDenName, FOGD_N) == FOGD_VHIGH && FOGD_VHIGH == 3 &&
+          FogParseWord("CLOSEST", kFogDenName, FOGD_N) == FOGD_CLOSEST && FOGD_CLOSEST == 4 && FOGD_N == 5 && FOGD_DEF == FOGD_MEDIUM,
+          "FogDensity words: Low .. High 0 .. 2, Very High 3, Closest 4; default Medium");
+    CHECK(FogParseWord("VeryHigh", kFogDenName, FOGD_N) == -1, "the word has its space");
+    for (c = 0; c < FOGC_N; ++c)  // v3.81 F1: Infrared Vision: dark grey x 0.5 whatever the user's colour
+        CHECK(FogColour(c, 3, FOGX_IR, &k) == 0x2A2A2Au && Absf(k - 0.5f) < 1e-6f, "Infrared Vision: dark grey x 0.5");
+    CHECK(FogLuma(kFogSpecRgb[FOGX_IR]) < 0.2f, "IR fog is dark");
+}
+// v3.81 F1: Infrared Vision's lamp (a black falloff beyond 300) and the gate's level under it
+static void TestIrLamp(void)
+{
+    const float pws[] = { 0.0f, 150.0f, 400.0f, 900.0f };
+    unsigned i;
+    FogPlanT p;
+    CHECK(FogScatFactor(FOGS_HIGH, FOGX_IR) == 0.0f && FogScatFactor(FOGS_LOW, FOGX_IR) == 0.0f, "IR: no Scatter");
+    CHECK(!FogIrLampPlan(0.0f, 0.0f, FOG_SLICES, &p) && p.n == 0, "k 0: no lamp");
+    for (i = 0; i < sizeof pws / sizeof pws[0]; ++i) {
+        float w, prev = 0.0f;
+        CHECK(FogIrLampPlan(pws[i], 1.0f, FOG_SLICES, &p) && p.n == FOG_SLICES, "a lamp plan (pw %.0f)", pws[i]);
+        CHECK(p.start >= FOG_IR_START && p.start >= pws[i] * FOG_PLAYER_K - 0.01f, "it begins at 300 or beyond her (%.0f)", p.start);
+        CHECK(FogAlphaAt(&p, pws[i]) == 0.0f && FogAlphaAt(&p, 299.0f) == 0.0f, "she and everything nearer than 300 stay lit");
+        CHECK(Absf(FogAlphaAt(&p, p.start * FOG_IR_SPAN * 1.01f) - FOG_IR_MAXA) < 0.02f, "black %.2f beyond the short span",
+              FogAlphaAt(&p, p.start * FOG_IR_SPAN * 1.01f));
+        for (w = 100.0f; w < 40000.0f; w *= 1.07f) {
+            const float a = FogAlphaAt(&p, w);
+            CHECK(a + 1e-6f >= prev && a <= FOG_IR_MAXA + 0.02f, "monotone, never above the top (w %.0f)", w);
+            prev = a;
+        }
+    }
+    CHECK(FogIrLampPlan(0.0f, 0.5f, FOG_SLICES_HALF, &p) && p.n == FOG_SLICES_HALF && Absf(p.a[p.n - 1] - 0.5f * FOG_IR_MAXA) < 1e-5f,
+          "eased: the top scales with k; the GPU ladder's half slices");
+    CHECK(FOG_IR_SPAN < kFogSpan[FOGD_LOW], "a short span (shorter than any density's)");
+    CHECK(FogGateLevel(FOG_OFF, FOGX_IR) == FOG_LOW && FogGateLevel(FOG_OFF, FOGX_NV) == FOG_OFF && FogGateLevel(FOG_OFF, FOGX_NONE) == FOG_OFF,
+          "Fog Off: only Infrared Vision's lamp asks the gate");
+    CHECK(FogGateLevel(FOG_HIGH, FOGX_IR) == FOG_HIGH && FogGateLevel(FOG_THICK, FOGX_NONE) == FOG_THICK && FogGateLevel(77, FOGX_NONE) == FOG_OFF,
+          "a set level is kept; a bad one is Off");
+    CHECK(FogGate(FogGateLevel(FOG_OFF, FOGX_IR), 1, 0, 1, 0, 1, 0, 0) == FOGG_ON && FogGate(FogGateLevel(FOG_OFF, FOGX_IR), 1, 0, 1, 1, 1, 0, 0) == FOGG_R302,
+          "the lamp keeps every gate reason (Room 302's first-person view: none)");
+    CHECK(FogGateDraws(FOGG_ON) && FogGateDraws(FOGG_PHASE) && !FogGateDraws(FOGG_PROBEWAIT) && !FogGateDraws(FOGG_OFF) &&
+          !FogGateDraws(FOGG_SPIRIT) && !FogGateDraws(FOGG_ROOMOFF), "the fill is wanted while the slices draw or ease out");
+    {   // the new words with her near: she is never fogged (FOG_PLAYER_K), Thick + Closest included
+        FogPlanT t;
+        CHECK(FogMakePlan(FOG_THICK, FOGD_CLOSEST, 400.0f, 1.0f, FOG_SLICES, &t) && FogAlphaAt(&t, 400.0f * 1.09f) == 0.0f &&
+              t.start >= 440.0f - 0.01f, "Thick + Closest: she stays unfogged (start %.0f)", t.start);
+        CHECK(FogAlphaAt(&t, 1e5f) <= 0.96f + 0.01f, "Thick's alpha never above 0.96");
+    }
 }
 static void TestGate(void)
 {
@@ -235,26 +317,63 @@ static void TestBanding(void)
               FogStepLuma(&p, 0x787878u, 0.0f));
     }
 }
-// v3.80 E4b: Fog Scatter's pure plan
+// v3.80 E4b / v3.81 F2: Fog Scatter's pure plan (the bright pass, the floor + depth weights, the screen blend)
 static void TestScatter(void)
 {
     int lv, d, sc, sp, i;
     FogPlanT p;
     FogScatT s, lo, hi;
+    float t[3];
+    {
+        int at;
+        const char *why;
+        CHECK(PsLint(kPsFogScat, 64, &at, &why) == PSL_OK && at == -1, "the bright pass uses proven ps.1.1 forms only (%s)", why);
+    }
     CHECK(FogScatFactor(FOGS_OFF, FOGX_NONE) == 0.0f && FogScatFactor(-1, 0) == 0.0f && FogScatFactor(FOGS_N, 0) == 0.0f, "Off");
-    CHECK(Absf(FogScatFactor(FOGS_LOW, FOGX_NONE) - 0.5f * FogScatFactor(FOGS_HIGH, FOGX_NONE)) < 1e-6f, "Low = half of High");
-    CHECK(Absf(FogScatFactor(FOGS_HIGH, FOGX_NONE) - FOG_SCAT_TOP) < 1e-6f, "High = the top");
-    CHECK(Absf(FogScatFactor(FOGS_HIGH, FOGX_NV) - 0.5f * FOG_SCAT_TOP) < 1e-6f, "Night Vision / Mono x 0.5");
+    CHECK(FogScatFactor(FOGS_HIGH, FOGX_NONE) == 1.0f && FogScatFactor(FOGS_LOW, FOGX_NONE) == 1.0f, "no filter: full");
+    CHECK(Absf(FogScatFactor(FOGS_HIGH, FOGX_NV) - 0.5f) < 1e-6f, "Night Vision / Mono x 0.5");
     CHECK(FogScatFactor(FOGS_HIGH, FOGX_THERMAL) == 0.0f && FogScatFactor(FOGS_LOW, FOGX_THERMAL) == 0.0f, "Thermal: none");
-    CHECK(FogScatFactor(FOGS_HIGH, FOGX_SPIRIT) == 0.0f, "Spirit: none (no fog either)");
-    CHECK(FogScatFactor(FOGS_HIGH, 77) == FOG_SCAT_TOP, "a bad filter reads as none");
+    CHECK(FogScatFactor(FOGS_HIGH, FOGX_SPIRIT) == 0.0f, "Spirit: none");
+    CHECK(FogScatFactor(FOGS_HIGH, 77) == 1.0f, "a bad filter reads as none");
+    // the bright pass: dim walls give nothing, a lamp gives a visible glow (E4b gave +1 .. +7 / 255)
+    CHECK(FogScatBright(0.0f) == 0.0f && FogScatBright(0.3f) == 0.0f && FogScatBright(FOG_SCAT_TH) == 0.0f, "dim: none");
+    CHECK(FogScatBright(1.0f) == 1.0f && Absf(FogScatBright(0.6f) - 0.45f) < 1e-5f, "bright: sat((b - 0.45) x 3)");
+    for (i = 0; i <= 100; ++i) CHECK(FogScatBright(i / 100.0f) + 1e-6f >= FogScatBright((i - 1) / 100.0f), "rising");
+    {   // a small lamp in the eighth (blur 0.7) under Fog Medium, Scatter Low, at her depth: at least +12 / 255 on a dark wall
+        FogMakePlan(FOG_MEDIUM, FOGD_MEDIUM, 520.0f, 1.0f, FOG_SLICES, &p);
+        FogScatPlan(&p, FOGS_LOW, FOGX_NONE, 0x808080u, &s);
+        CHECK(FogScatPixel(0.1f, 0.7f, FogScatAt(&p, &s, 400.0f), 1.0f) - 0.1f > 12.0f / 255.0f, "a lamp near her glows (%.3f)",
+              FogScatPixel(0.1f, 0.7f, FogScatAt(&p, &s, 400.0f), 1.0f) - 0.1f);
+        CHECK(FogScatPixel(0.2f, 0.4f, 1.0f, 1.0f) == 0.2f, "a dim wall never gets a veil");
+        for (i = 0; i <= 20; ++i) CHECK(FogScatPixel(i / 20.0f, 1.0f, 1.0f, 1.0f) <= 1.0f, "the screen blend never clips");
+    }
+    {   // the threshold: never below FOG_SCAT_TH; a thick pale fog (Forest, Thick / Ultra) never glows by itself
+        int lvs[2] = { FOG_ULTRA, FOG_THICK }, j, c;
+        CHECK(FogScatThreshold(0x202020u, 0.25f) == FOG_SCAT_TH, "a dark fog: the plain threshold");
+        for (j = 0; j < 2; ++j) {
+            const float a = kFogMaxA[lvs[j]], th = FogScatThreshold(0xD8D8D8u, a);
+            for (c = 0; c <= 10; ++c) {
+                const float fogged = (216.0f / 255.0f) * a + (c / 10.0f) * (1.0f - a);
+                CHECK(FogScatBrightT(fogged, th) == 0.0f, "White fog %s over a %.1f wall: no glow of its own", kFogName[lvs[j]], c / 10.0f);
+            }
+            CHECK(FogScatBrightT(1.0f, th) > 0.0f, "a lamp still glows through it");
+        }
+        CHECK(FogScatBright(FogLuma(0x8C6B61u)) < 0.02f, "a lit red coat (0.55, 0.42, 0.38) barely passes the luma pass");
+    }
+    FogScatTint(0x808080u, t);
+    CHECK(t[0] == 1.0f && t[1] == 1.0f && t[2] == 1.0f, "grey fog: a white glow");
+    FogScatTint(0x5A4A38u, t);
+    CHECK(t[0] == 1.0f && t[1] < t[0] && t[2] < t[1] && t[2] >= 0.55f, "Subway brown: a warm glow");
+    FogScatTint(0, t);
+    CHECK(t[0] == 1.0f && t[2] == 1.0f, "black: white");
     FogMakePlan(FOG_HIGH, FOGD_MEDIUM, 0.0f, 1.0f, FOG_SLICES, &p);
-    CHECK(!FogScatPlan(&p, FOGS_OFF, FOGX_NONE, &s) && s.n == 0, "Off: nothing drawn");
-    CHECK(!FogScatPlan(&p, FOGS_HIGH, FOGX_THERMAL, &s) && s.n == 0, "Thermal: nothing drawn");
+    CHECK(!FogScatPlan(&p, FOGS_OFF, FOGX_NONE, 0x808080u, &s) && s.n == 0, "Off: nothing drawn");
+    CHECK(!FogScatPlan(&p, FOGS_HIGH, FOGX_THERMAL, 0x808080u, &s) && s.n == 0, "Thermal: nothing drawn");
+    CHECK(!FogScatPlan(&p, FOGS_HIGH, FOGX_IR, 0x808080u, &s) && s.n == 0, "Infrared Vision: nothing drawn");
     {
         FogPlanT none;
         FogMakePlan(FOG_OFF, FOGD_MEDIUM, 0.0f, 1.0f, FOG_SLICES, &none);
-        CHECK(!FogScatPlan(&none, FOGS_HIGH, FOGX_NONE, &s), "no fog: no scatter");
+        CHECK(!FogScatPlan(&none, FOGS_HIGH, FOGX_NONE, 0x808080u, &s), "no fog: no scatter");
     }
     for (lv = FOG_LOW; lv < FOG_N; ++lv)
         for (d = 0; d < FOGD_N; ++d)
@@ -264,26 +383,143 @@ static void TestScatter(void)
                 if (!FogMakePlan(lv, d, 520.0f, k, FOG_SLICES, &p)) continue;
                 for (sc = FOGS_LOW; sc < FOGS_N; ++sc) {
                     float prev = 0.0f, w;
-                    const int on = FogScatPlan(&p, sc, sp, &s);
+                    const int on = FogScatPlan(&p, sc, sp, 0x787878u, &s);
                     CHECK(on == (FogScatFactor(sc, sp) > 0.0f), "drawn iff its factor: lv %d d %d sp %d sc %d", lv, d, sp, sc);
                     if (!on) continue;
-                    CHECK(Absf(s.top - FogScatFactor(sc, sp) * p.a[p.n - 1]) < 1e-5f, "the top follows the fog's top");
-                    CHECK(Absf(FogScatAt(&p, &s, 1e9f) - s.top) < 0.012f, "as drawn = planned (%.4f vs %.4f)", FogScatAt(&p, &s, 1e9f), s.top);
-                    CHECK(FogScatAt(&p, &s, 520.0f) == 0.0f && FogScatAt(&p, &s, p.start) == 0.0f, "near things (her) get none");
+                    CHECK(s.top <= FOG_SCAT_K && s.top > 0.0f && s.base * 0.5f <= 1.0f, "the weight stays within K (c3 <= 1)");
+                    CHECK(Absf(FogScatAt(&p, &s, 1e9f) - s.top) < 1e-4f, "as drawn = planned (%.4f vs %.4f)", FogScatAt(&p, &s, 1e9f), s.top);
+                    CHECK(Absf(FogScatAt(&p, &s, 100.0f) - s.top * kFogScatFloor[sc]) < 1e-5f, "near things: the floor only");
                     for (w = 100.0f; w < 40000.0f; w *= 1.07f) {
                         const float g = FogScatAt(&p, &s, w);
                         CHECK(g + 1e-6f >= prev, "the glow rises with depth (w %.0f)", w);
-                        CHECK(g <= FogScatFactor(sc, sp) * FogAlphaAt(&p, w) + 0.015f, "the glow follows the local fog (w %.0f)", w);
                         prev = g;
                     }
                     for (i = 0; i < s.n; ++i) CHECK(s.g[i] >= 0.0f, "layer weights never negative");
+                    CHECK(s.spread == kFogScatSpread[sc], "the taps' spread");
                 }
             }
     FogMakePlan(FOG_ULTRA, FOGD_HIGH, 0.0f, 1.0f, FOG_SLICES, &p);
-    FogScatPlan(&p, FOGS_LOW, FOGX_NONE, &lo), FogScatPlan(&p, FOGS_HIGH, FOGX_NONE, &hi);
-    CHECK(Absf(FogScatAt(&p, &lo, 1e9f) - 0.5f * FogScatAt(&p, &hi, 1e9f)) < 0.01f, "as drawn: Low about half of High (%.4f / %.4f)",
-          FogScatAt(&p, &lo, 1e9f), FogScatAt(&p, &hi, 1e9f));
-    CHECK(Absf(hi.top - 0.54f) < 1e-4f, "Ultra High: 0.54 x blur^2 at full fog");
+    FogScatPlan(&p, FOGS_LOW, FOGX_NONE, 0x808080u, &lo), FogScatPlan(&p, FOGS_HIGH, FOGX_NONE, 0x808080u, &hi);
+    CHECK(hi.base > lo.base && hi.spread > lo.spread, "High: a higher floor and a wider halo than Low");
+    CHECK(Absf(hi.top - FOG_SCAT_K) < 1e-5f, "Ultra: the full weight");
+    {
+        FogPlanT thin;
+        FogScatT st;
+        FogMakePlan(FOG_LOW, FOGD_HIGH, 0.0f, 1.0f, FOG_SLICES, &thin);
+        FogScatPlan(&thin, FOGS_HIGH, FOGX_NONE, 0x808080u, &st);
+        CHECK(st.top < hi.top && Absf(st.top - 0.6f * FOG_SCAT_K) < 1e-4f, "a thin fog glows less (%.3f)", st.top);
+    }
+}
+// v3.81 F2: Complex Fog
+static void TestComplex(void)
+{
+    int lv, d, n, i, sp, st, x, y;
+    FogPlanT s, c;
+    for (sp = 0; sp < FOGX_N; ++sp) CHECK(FogCplxSpecK(sp) <= 1.0f && FogCplxSpecK(sp) > 0.0f, "every vision has its layers");
+    CHECK(FogCplxSpecK(FOGX_NV) == kFogSpecK[FOGX_NV] && FogCplxSpecK(FOGX_THERMAL) == kFogSpecK[FOGX_THERMAL] &&
+          FogCplxSpecK(FOGX_IR) == 0.5f && Absf(FogCplxSpecK(FOGX_SPIRIT) - 0.35f) < 1e-6f, "the same FOGX k; Spirit 0.35");
+    CHECK(kFogCplxSpeed[FOGX_IR] < kFogCplxSpeed[FOGX_NONE], "Infrared Vision: slower drift");
+    CHECK(!FogCplxPlan(FOG_OFF, FOGD_MEDIUM, 0.0f, 1.0f, FOG_SLICES, &c) && c.n == 0, "Off draws nothing");
+    CHECK(!FogCplxPlan(FOG_HIGH, FOGD_MEDIUM, 0.0f, 0.0f, FOG_SLICES, &c), "k 0 draws nothing");
+    for (lv = FOG_LOW; lv < FOG_N; ++lv)
+        for (d = 0; d < FOGD_N; ++d)
+            for (n = FOG_SLICES_HALF; n <= FOG_SLICES; n += FOG_SLICES - FOG_SLICES_HALF) {
+                const float pws[2] = { 0.0f, 520.0f };
+                int k;
+                for (k = 0; k < 2; ++k) {
+                    float w;
+                    CHECK(FogMakePlan(lv, d, pws[k], 1.0f, n, &s) && FogCplxPlan(lv, d, pws[k], 1.0f, n, &c) && c.n == n, "plans");
+                    CHECK(c.start == s.start, "the same start (density, distance, player guard): lv %d d %d", lv, d);
+                    CHECK(Absf(c.a[n - 1] - s.a[n - 1]) < 1e-6f, "the same top");
+                    CHECK(c.w[n - 1] < s.w[n - 1], "complex: the top sooner (lv %d d %d)", lv, d);
+                    if (pws[k] > 0.0f) CHECK(FogCplxAlphaAt(&c, pws[k] * 1.09f, 1.0f) == 0.0f, "she is never fogged");
+                    for (w = 50.0f; w < 60000.0f; w *= 1.05f) {
+                        const float m1 = FogCplxAlphaAt(&c, w, 1.0f);
+                        CHECK(m1 <= kFogMaxA[lv] + 0.01f, "complex plan bound: alpha <= the simple max (lv %d w %.0f: %.3f)", lv, w, m1);
+                        CHECK(FogCplxAlphaAt(&c, w, FOG_CPLX_NLO * FOG_CPLX_NLO * FOG_CPLX_HIGH_K) <= m1 + 1e-6f, "thinned, never thicker");
+                    }
+                }
+            }
+    // the vertex alpha never exceeds the plan's b8; the band: thick below the horizon
+    for (i = 0; i < 256; ++i) {
+        CHECK(FogCplxVtxA((unsigned char)i, 1.0f) == i && FogCplxVtxA((unsigned char)i, 7.0f) == i, "band 1: the plan's alpha");
+        CHECK(FogCplxVtxA((unsigned char)i, FOG_CPLX_HIGH_K) <= i && FogCplxVtxA((unsigned char)i, -1.0f) == 0, "never above");
+    }
+    CHECK(FogCplxBand(0.9f, 0.4f, 1) == 1.0f && FogCplxBand(0.0f, 0.4f, 1) == FOG_CPLX_HIGH_K, "ground below: thick low, thin high");
+    CHECK(FogCplxBand(0.9f, 0.4f, -1) == FOG_CPLX_HIGH_K, "ground above: flipped");
+    CHECK(Absf(FogCplxBand(0.4f, 0.4f, 1) - (1.0f + FOG_CPLX_HIGH_K) / 2) < 1e-5f, "the horizon: halfway");
+    CHECK(FogCplxBand(0.1f, 0.5f, 0) == FogCplxBand(0.9f, 0.5f, 0), "no horizon: flat");
+    for (y = 0; y <= 20; ++y) CHECK(FogCplxBand(y / 20.0f, 0.45f, 1) + 1e-6f >= FogCplxBand((y - 1) / 20.0f, 0.45f, 1), "band rises downward");
+    {   // the camera: a view matrix for yaw a, pitch b (SH4: Y down; row vectors; view x right, y down, z forward)
+        float V[16], P[16], yaw, pitch, yh;
+        int ys, gs;
+        const float a = 0.7f, b = 0.25f;
+        const float fx = sinf(a) * cosf(b), fy = sinf(b), fz = cosf(a) * cosf(b);  // forward (down positive)
+        const float rx = cosf(a), rz = -sinf(a);                                    // right (level)
+        float ux = fy * rz - fz * 0.0f, uy = fz * rx - fx * rz, uz = fx * 0.0f - fy * rx;  // f x r, turned to point down
+        if (uy < 0.0f) ux = -ux, uy = -uy, uz = -uz;
+        memset(V, 0, sizeof V), memset(P, 0, sizeof P);
+        V[0] = rx, V[4] = 0.0f, V[8] = rz;   // column 0: right
+        V[1] = ux, V[5] = uy, V[9] = uz;     // column 1: view down
+        V[2] = fx, V[6] = fy, V[10] = fz;    // column 2: forward
+        V[15] = 1.0f;
+        P[0] = 1.2f, P[5] = -1.6f, P[10] = 1.0f, P[11] = 1.0f, P[14] = -10.0f;  // flipY x proj: view y down -> clip y up
+        CHECK(FogCamAngles(V, &yaw, &pitch, &ys) && Absf(yaw - a) < 1e-4f && Absf(pitch - b) < 1e-4f, "yaw / pitch (%.3f %.3f)", yaw, pitch);
+        CHECK(ys == 1, "a rising yaw turns right here");
+        CHECK(FogHorizon(V, P, &yh, &gs) && gs == 1, "the ground is below");
+        CHECK(yh < 0.5f && Absf(yh - (0.5f - 0.5f * tanf(b) * 1.6f)) < 1e-3f, "looking down: the horizon above the centre (%.3f)", yh);
+        V[6] = -fy, V[5] = uy;  // looking up
+        FogHorizon(V, P, &yh, &gs);
+        CHECK(yh > 0.5f, "looking up: the horizon below the centre (%.3f)", yh);
+        memset(V, 0, sizeof V);
+        CHECK(!FogCamAngles(V, &yaw, &pitch, &ys) && !FogHorizon(V, P, &yh, &gs) && gs == 0, "no matrix: none, flat band");
+    }
+    // parallax: near slices move more; a full turn: whole tiles (no jump at the wrap)
+    for (n = FOG_SLICES_HALF; n <= FOG_SLICES; n += FOG_SLICES - FOG_SLICES_HALF)
+        for (i = 0; i < n; ++i)
+            for (st = 0; st < 2; ++st) {
+                const float T = FogCplxTurnTiles(i, n, st);
+                float u0, v0, u1, v1;
+                const float wind[2] = { 0.3f, 0.6f };
+                CHECK(T >= 1.0f && T == floorf(T), "whole tiles a turn");
+                FogCplxOffset(i, n, st, wind, -3.14159265f, 0.1f, 1, &u0, &v0);
+                FogCplxOffset(i, n, st, wind, 3.14159265f, 0.1f, 1, &u1, &v1);
+                CHECK(Absf(u0 - u1) < 1e-3f || Absf(Absf(u0 - u1) - 1.0f) < 1e-3f, "no jump at the yaw wrap");
+                CHECK(u0 >= 0.0f && u0 < 1.0f && v0 >= 0.0f && v0 < 1.0f, "offsets in 0..1");
+                if (i) CHECK(FogCplxPar(i, n) < FogCplxPar(i - 1, n) && FogCplxRep(i, n, st) > FogCplxRep(i - 1, n, st), "near moves more");
+            }
+    {   // the wind: slow, bounded per frame, near faster, IR half
+        const float a0 = FogCplxWindStep(0.0f, 0, 16, 0, 0, FOGX_NONE, 0.05f), a15 = FogCplxWindStep(0.0f, 15, 16, 0, 0, FOGX_NONE, 0.05f);
+        CHECK(a0 > a15 && a15 > 0.0f && a0 < 0.01f, "near drifts faster, all slow (%.5f %.5f)", a0, a15);
+        CHECK(Absf(FogCplxWindStep(0.0f, 0, 16, 0, 0, FOGX_IR, 0.05f) - 0.5f * a0) < 1e-6f, "IR: half");
+        CHECK(FogCplxWindStep(0.0f, 0, 16, 0, 0, FOGX_NONE, 5.0f) == FogCplxWindStep(0.0f, 0, 16, 0, 0, FOGX_NONE, 0.1f), "dt clamped");
+        CHECK(FogCplxWindStep(0.999f, 0, 16, 0, 0, FOGX_NONE, 0.1f) < 0.01f, "wraps into 0..1");
+    }
+    {   // the noise: deterministic, in range, tileable, uneven
+        static unsigned char t1[FOG_NOISE_N * FOG_NOISE_N], t2[FOG_NOISE_N * FOG_NOISE_N];
+        static float work[FOG_NOISE_N * FOG_NOISE_N];
+        int lo = 255, hi = 0, worstEdge = 0, worstIn = 0;
+        double sum = 0.0;
+        FogNoiseFill(FOG_NOISE_SEED, t1, work);
+        FogNoiseFill(FOG_NOISE_SEED, t2, work);
+        CHECK(!memcmp(t1, t2, sizeof t1), "the same seed: the same texture");
+        for (i = 0; i < FOG_NOISE_N * FOG_NOISE_N; ++i) {
+            lo = t1[i] < lo ? t1[i] : lo, hi = t1[i] > hi ? t1[i] : hi, sum += t1[i];
+        }
+        CHECK(lo >= (int)(FOG_CPLX_NLO * 255.0f) && lo <= (int)(FOG_CPLX_NLO * 255.0f) + 1 && hi == 255, "range NLO .. 1 (%d .. %d)", lo, hi);
+        CHECK(sum / (FOG_NOISE_N * FOG_NOISE_N) > 175.0 && sum / (FOG_NOISE_N * FOG_NOISE_N) < 235.0, "mean in the middle");
+        for (y = 0; y < FOG_NOISE_N; ++y)
+            for (x = 0; x < FOG_NOISE_N; ++x) {
+                const int v = t1[x + y * FOG_NOISE_N], r = t1[(x + 1) % FOG_NOISE_N + y * FOG_NOISE_N];
+                const int dn = t1[x + ((y + 1) % FOG_NOISE_N) * FOG_NOISE_N];
+                const int e = abs(v - r) > abs(v - dn) ? abs(v - r) : abs(v - dn);
+                if (x == FOG_NOISE_N - 1 || y == FOG_NOISE_N - 1) worstEdge = e > worstEdge ? e : worstEdge;
+                else worstIn = e > worstIn ? e : worstIn;
+            }
+        CHECK(worstEdge <= worstIn + 1 && worstIn < 24, "tileable: the wrap edge as smooth as inside (%d vs %d)", worstEdge, worstIn);
+        FogNoiseFill(FOG_NOISE_SEED + 1, t2, work);
+        CHECK(memcmp(t1, t2, sizeof t1) != 0, "another seed: another texture");
+    }
 }
 int main(void)
 {
@@ -297,6 +533,8 @@ int main(void)
     TestDepth();
     TestBanding();
     TestScatter();
+    TestComplex();
+    TestIrLamp();
     printf("fog_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

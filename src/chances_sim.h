@@ -184,8 +184,76 @@ static int CnRarNext(int cur, int item, int dir) { return CnWrap(cur, dir, CnRar
 // hand-set cells, rest = no item, title "<Enemy>  C 11.45  U 0.5  R 0.05  L 0  M 0" (v3.80 G2). style Tiles = the matrix
 // of the 21 enemies x 34 items with the picked enemy's row (and the picked item's column when sel >= 0) lit.
 // x, y, w, h = the rectangle in canvas units. title = a caller buffer that stays valid (static).
+// v3.81 G1: mult = the Drop Rate's factor (kDropRates[].mult: Off 0, Rare 0.5, Normal 1, Abundant 2) the game's roll uses; the title says "(x2)"
+// when it is not 1 and "Drop Rate Off: no drops" at 0; with every weapon share 0 the Weapons legend says where to set them.
+static int CnWeaponSharesZero(const unsigned *s)
+{
+    int i, any = 0;
+    for (i = 0; i < WT_N_ITEMS; ++i)
+        if (kWtItems[i].flags & WTF_WEAPON) {
+            if (s[i] > 0) return 0;
+            any = 1;
+        }
+    return any;
+}
+static void CnMultSuffix(char *title, size_t titleN, float mult)
+{
+    char b[24];
+    size_t l = strlen(title);
+    if (mult == 1.0f || mult <= 0.0f || l + 1 >= titleN) return;
+    _snprintf_s(b, sizeof b, _TRUNCATE, " (x%g)", (double)mult);
+    _snprintf_s(title + l, titleN - l, _TRUNCATE, "%s", b);
+}
+// v3.81 G3: Fine Tune's Item value "Ampoule - Rare": the rarity word follows only when the whole text fits the arrow room the Chances pages
+// share (CN_ITEM_VAL_MAX = 16 characters: the widest such text is no wider than "Sword of Obedience", valbox_check.py); else the name alone (the graph and the line say the rarity)
+#define CN_ITEM_VAL_MAX 16
+static void CnItemValueText(const char *name, const char *word, char *b, size_t n)
+{
+    if (name && word && word[0] && strlen(name) + 3 + strlen(word) <= (size_t)CN_ITEM_VAL_MAX) _snprintf_s(b, n, _TRUNCATE, "%s - %s", name, word);
+    else _snprintf_s(b, n, _TRUNCATE, "%s", name ? name : "");
+}
+// v3.81 G3: Fine Tune's Chance line (<= 52): the chance per kill at the Drop Rate in use. pct = percent at that rate (DtNominal at mult * 100)
+static void CnChanceLine(double pct, float mult, int hand, char *b, size_t n)
+{
+    char a[24];
+    long odds;
+    if (mult <= 0.0f) {
+        _snprintf_s(b, n, _TRUNCATE, "Drop Rate Off: no drops.");
+        return;
+    }
+    if (!(pct > 0.0)) {
+        _snprintf_s(b, n, _TRUNCATE, "At x%g: it never drops here.", (double)mult);
+        return;
+    }
+    if (pct > 100.0) pct = 100.0;
+    CnFmtPct((int)(pct * 1000.0 + 0.5), 0, a, sizeof a);
+    odds = (long)(100.0 / pct + 0.5);
+    if (odds < 1) odds = 1;
+    if (mult == 1.0f) _snprintf_s(b, n, _TRUNCATE, "Per kill: %s, 1 in %ld.%s", a, odds, hand ? " * = yours." : "");
+    else _snprintf_s(b, n, _TRUNCATE, "At x%g: %s per kill, 1 in %ld.%s", (double)mult, a, odds, hand ? " * = yours." : "");
+}
+// v3.81 G3: the two-press confirm of Reset This Enemy: the same arm / gap rules as the Preset row (CnPresetArmFrame / CnPresetEnterAct)
+#define CN_RESET_ARM_MS 6000
+// v3.81 G3: the hold's ramp on Fine Tune's Chance (0.01 % a step is 10 000 steps for the range): the tick count x5 after 1.2 s, x25 after 2.5 s
+static int CnCellRamp(unsigned heldMs) { return heldMs >= 2500u ? 25 : heldMs >= 1200u ? 5 : 1; }
+
+// v3.81 G3: the 34 items in four sections under the bars: healing (Drink, Ampoule, Kit), ammo (three), charms and tools (Candle, Medallion,
+// Sword), then every weapon (the first WTF_WEAPON entry starts it). The list order is fixed (kWtItems), the three supply sections are 3 each.
+static void CnSetSections(GrIn *g)
+{
+    int i, w0 = 0;
+    for (i = 0; i < WT_N_ITEMS; ++i)
+        if (kWtItems[i].flags & WTF_WEAPON) {
+            w0 = i;
+            break;
+        }
+    if (w0 < 9) return;  // (the order changed: no headers rather than wrong ones)
+    g->nSect = 4;
+    g->sect[0] = "HEAL", g->sect[1] = "AMMO", g->sect[2] = "CHARMS", g->sect[3] = "WEAPONS";
+    g->sectAt[0] = 0, g->sectAt[1] = 3, g->sectAt[2] = 6, g->sectAt[3] = w0;
+}
 static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, const unsigned *s, int tilt, float x, float y, float w,
-                        float h, char *title, size_t titleN)
+                        float h, char *title, size_t titleN, float mult)
 {
     double p[DT_CELLS], any;
     int i, r;
@@ -194,8 +262,10 @@ static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, 
     g->style = style;
     g->x = x, g->y = y, g->w = w, g->h = h, g->scale = 1;
     for (i = 0; i < GR_GROUPS; ++i) g->groupName[i] = kCnBandName[i];
-    any = DtNominal(t, 1.0f, row, s, tilt, p);
+    any = DtNominal(t, mult, row, s, tilt, p);
     g->n = DT_CELLS;
+    if (style == GR_BARS) CnSetSections(g);  // v3.81 G3
+    if (s && CnWeaponSharesZero(s)) g->groupName[3] = "Weapons: set on Item Rarity";  // v3.81 G1 (8)
     for (i = 0; i < DT_CELLS; ++i) {
         g->e[i].v = p[i] * 100.0;
         g->e[i].group = CnGraphGroup(DtRar(t->rar, i));  // v3.80 G2: the item's rarity under the stored allocation (D6)
@@ -206,7 +276,9 @@ static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, 
     g->rest = (1.0 - any) * 100.0;
     if (g->rest < 0.0) g->rest = 0.0;
     if (title && titleN) {
-        if (sel >= 0) {  // v3.80 G3: Fine Tune is about one enemy's items: the any-item total (v3.79's wording, 41 characters at most)
+        if (mult <= 0.0f) {  // v3.81 G1 (5): no drop is rolled at all
+            _snprintf_s(title, titleN, _TRUNCATE, "Drop Rate Off: no drops");
+        } else if (sel >= 0) {  // v3.80 G3: Fine Tune is about one enemy's items: the any-item total (v3.79's wording, 41 characters at most)
             char a[24], o[40];
             GrFormatPct(any * 100.0, a, sizeof a);
             if (any > 0.0) {
@@ -218,13 +290,14 @@ static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, 
         } else {  // v3.80 G2: Enemy Drops: the enemy and its five numbers
             CnFmtNums(t, row, title, titleN);
         }
+        CnMultSuffix(title, titleN, mult);
         g->title = title;
     }
     if (style == GR_TILES) {  // the matrix: every enemy of the page against every item
         g->rows = WT_N_ENEMIES, g->cols = DT_CELLS, g->selRow = row, g->selCol = sel;
         for (r = 0; r < WT_N_ENEMIES; ++r) {
             double q[DT_CELLS];
-            DtNominal(t, 1.0f, r, s, tilt, q);
+            DtNominal(t, mult, r, s, tilt, q);
             g->rowName[r] = kCnEnemyName[r];
             for (i = 0; i < DT_CELLS; ++i) g->m[r][i] = q[i] * 100.0;
         }
@@ -236,7 +309,7 @@ static void CnFillGraph(GrIn *g, const DtTable *t, int row, int sel, int style, 
 // Every item coloured by its rarity (the stored allocation), its size = its part of an average kill's drops: DtNominal at mult 1 averaged over
 // the enemies that can drop (a row with a class). sel = the picked item (-1 none). Tiles = the list mode (no matrix). title = static buffer.
 static void CnFillRarityGraph(GrIn *g, const DtTable *t, const unsigned *s, int tilt, int sel, int style, float x, float y, float w, float h,
-                              char *title, size_t titleN)
+                              char *title, size_t titleN, float mult)
 {
     double avg[DT_CELLS], p[DT_CELLS], any = 0.0;
     int i, r, rows = 0;
@@ -247,7 +320,7 @@ static void CnFillRarityGraph(GrIn *g, const DtTable *t, const unsigned *s, int 
     for (i = 0; i < DT_CELLS; ++i) avg[i] = 0.0;
     for (r = 0; r < WT_N_ENEMIES; ++r) {
         if (kDtRowClass[r] == DTK_NONE) continue;
-        DtNominal(t, 1.0f, r, s, tilt, p);
+        DtNominal(t, mult, r, s, tilt, p);
         for (i = 0; i < DT_CELLS; ++i) avg[i] += p[i];
         ++rows;
     }
@@ -263,7 +336,9 @@ static void CnFillRarityGraph(GrIn *g, const DtTable *t, const unsigned *s, int 
     g->sel = sel >= 0 && sel < DT_CELLS ? sel : -1;
     g->rest = 100.0 - any > 0.0 ? 100.0 - any : 0.0;
     if (title && titleN) {
-        _snprintf_s(title, titleN, _TRUNCATE, "Item Rarity: an average kill");
+        if (mult <= 0.0f) _snprintf_s(title, titleN, _TRUNCATE, "Drop Rate Off: no drops");
+        else _snprintf_s(title, titleN, _TRUNCATE, "Item Rarity: an average kill");
+        CnMultSuffix(title, titleN, mult);
         g->title = title;
     }
 }
@@ -357,13 +432,13 @@ static void CnUpper(const char *v, char *out, size_t n)  // "By World" -> "BY WO
     out[k] = 0;
 }
 // the chance per kill on Normal, averaged over the enemies that can drop (a row with a class): percent
-static double CnMeanAny(const DtTable *t, const unsigned *s, int tilt)
+static double CnMeanAny(const DtTable *t, const unsigned *s, int tilt, float mult)
 {
     double p[DT_CELLS], sum = 0.0;
     int r, rows = 0;
     for (r = 0; r < WT_N_ENEMIES; ++r) {
         if (kDtRowClass[r] == DTK_NONE) continue;
-        sum += DtNominal(t, 1.0f, r, s, tilt, p);
+        sum += DtNominal(t, mult, r, s, tilt, p);
         ++rows;
     }
     return rows ? sum / rows * 100.0 : 0.0;
@@ -469,6 +544,26 @@ static void CnShareCell(char *out, size_t n, const char *name, unsigned bp)
     if (strlen(b) > 9) _snprintf_s(b, sizeof b, _TRUNCATE, "%s %u%%", name, (bp + 50u) / 100u);
     _snprintf_s(out, n, _TRUNCATE, "%s", b);
 }
+// v3.81 G1: the real values of the list lines (an unchanged line shows them in both columns): the rarity allocation and the supply shares
+// against the shipped ones, and the switches that are on
+static const char *CnRarityWord(const CnSet *c)
+{
+    static DtTable def;
+    int i;
+    DtInit(&def);
+    for (i = 0; i < WT_N_ITEMS; ++i)
+        if (c->dt.rar[i] != def.rar[i]) return "CUSTOM";
+    for (i = 0; i < WT_N_SUPPLY; ++i)
+        if (c->sS[i] != WtDefaults(WT_SUPPLY)[i]) return "CUSTOM";
+    return "DEFAULT";
+}
+static int CnRzOn(const CnSet *c)
+{
+    char k[24];
+    int i, n = 0;
+    for (i = 0; i < CN_RZ_N; ++i) n += CnWordKey(c->rz[i], k, sizeof k) > 0 && !strcmp(k, "on");
+    return n;
+}
 static void CnSetDiff(const CnSet *a, const CnSet *b, CnDiff *d)
 {
     int i, g, cnt;
@@ -479,7 +574,7 @@ static void CnSetDiff(const CnSet *a, const CnSet *b, CnDiff *d)
     L->changed = !CnWordEq(a->supply, b->supply);
     L = &d->line[CNP_DROPS];  // ENEMY DROPS: the mean chance per kill; N BY HAND when only Fine Tune cells differ
     {
-        const double ma = CnMeanAny(&a->dt, a->sS, a->tilt), mb = CnMeanAny(&b->dt, b->sS, b->tilt);
+        const double ma = CnMeanAny(&a->dt, a->sS, a->tilt, 1.0f), mb = CnMeanAny(&b->dt, b->sS, b->tilt, 1.0f);  // (at Normal: the Drop Rate line shows the rate)
         int numDiff = 0, ha = CnHandCount(&a->dt), hb = CnHandCount(&b->dt), cellDiff = 0;
         char ta[24], tb[24];
         _snprintf_s(ta, sizeof ta, _TRUNCATE, "%.1f %%", ma), _snprintf_s(tb, sizeof tb, _TRUNCATE, "%.1f %%", mb);
@@ -498,11 +593,18 @@ static void CnSetDiff(const CnSet *a, const CnSet *b, CnDiff *d)
     L = &d->line[CNP_RARITY];  // ITEM RARITY: items whose rarity or share differ
     for (i = 0, cnt = 0; i < WT_N_ITEMS; ++i) cnt += a->dt.rar[i] != b->dt.rar[i] || a->sS[i] != b->sS[i];
     L->changed = cnt > 0;
-    strcpy_s(L->a, sizeof L->a, L->changed ? "-" : "SAME");
-    if (L->changed) _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%d ITEMS", cnt);
+    {
+        const char *wa = CnRarityWord(a), *wb = CnRarityWord(b);
+        if (L->changed && !strcmp(wa, wb)) {
+            strcpy_s(L->a, sizeof L->a, "-");
+            _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%d ITEMS", cnt);
+        } else {
+            strcpy_s(L->a, sizeof L->a, wa), strcpy_s(L->b, sizeof L->b, wb);
+        }
+    }
     for (g = 0; g < 2; ++g) {  // ITEM SPAWNS, ENEMY SPAWNS: the group that moves most and its share
         static const int kG[2][3] = { { CNG_HEAL, CNG_AMMO, CNG_WEAPON }, { CNG_GHOST, -1, -1 } };
-        static const char *const kN[2][3] = { { "HEAL", "AMMO", "WEAP" }, { "GHOST", "", "" } };
+        static const char *const kN[2][3] = { { "HEAL", "AMMO", "WEAP" }, { "VICT", "", "" } };  // v3.81 G1: All Ghosts -> All Victims
         const int list = g ? WT_ENEMIES : WT_ITEMS, n = WtListN(list);
         const unsigned *sa = g ? a->sE : a->sI, *sb = g ? b->sE : b->sI;
         unsigned best = 0, ba = 0, bb = 0;
@@ -510,8 +612,9 @@ static void CnSetDiff(const CnSet *a, const CnSet *b, CnDiff *d)
         L = &d->line[g ? CNP_ESPAWN : CNP_ISPAWN];
         for (i = 0, cnt = 0; i < n; ++i) cnt += sa[i] != sb[i];
         L->changed = cnt > 0;
-        if (!L->changed) {
-            strcpy_s(L->a, sizeof L->a, "SAME");
+        if (!L->changed) {  // v3.81 G1: the real value in both columns: the weapons' share of the items, the victims' share of the enemies
+            const unsigned v = CnGroupSum(sa, n, WT_ALL(n), CnGroupMask(kG[g][g ? 0 : 2]));
+            CnShareCell(L->a, sizeof L->a, kN[g][g ? 0 : 2], v), strcpy_s(L->b, sizeof L->b, L->a);
             continue;
         }
         for (j = 0; j < 3 && kG[g][j] >= 0; ++j) {
@@ -535,8 +638,12 @@ static void CnSetDiff(const CnSet *a, const CnSet *b, CnDiff *d)
     L = &d->line[CNP_RANDO];  // RANDOMIZER: switches that differ (only an old preset or pack carries them)
     for (i = 0, cnt = 0; i < CN_RZ_N; ++i) cnt += !CnWordEq(a->rz[i], b->rz[i]);
     L->changed = cnt > 0;
-    strcpy_s(L->a, sizeof L->a, L->changed ? "-" : "SAME");
-    if (L->changed) _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%d CHANGE", cnt);
+    if (L->changed && CnRzOn(a) == CnRzOn(b)) {
+        strcpy_s(L->a, sizeof L->a, "-");
+        _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%d CHANGE", cnt);
+    } else {
+        _snprintf_s(L->a, sizeof L->a, _TRUNCATE, "%d ON", CnRzOn(a)), _snprintf_s(L->b, sizeof L->b, _TRUNCATE, "%d ON", CnRzOn(b));
+    }
     for (i = 0; i < CNP_N; ++i) d->nChanged += d->line[i].changed != 0;
 }
 // the settings in use against a preset's text: the file is parsed by PsParse (as PsApplyCore does), applied over the set, compared
@@ -561,17 +668,13 @@ static void CnFillTable(GrIn *g, const CnDiff *d, int mode, const char *name, fl
         g->e[i].group = kCnPGroup[i];
         g->e[i].flags = d->line[i].changed ? GR_HAND : GR_DIM;
         g->cellA[i] = d->line[i].a;
-        g->cellB[i] = d->line[i].changed ? d->line[i].b : NULL;
+        g->cellB[i] = d->line[i].b;  // v3.81 G1: both columns are real values (graph_sim.h GrTable draws an unchanged line dim, "= value")
     }
-    if (mode == 2) {
-        g->head[0] = "BEFORE", g->head[1] = "NOW";
-        _snprintf_s(title, titleN, _TRUNCATE, "%s LOADED: %d CHANGED", name, d->nChanged);
-    } else {
-        g->head[0] = "NOW", g->head[1] = name;
-        if (mode == 1) _snprintf_s(title, titleN, _TRUNCATE, "ENTER AGAIN LOADS %s", name);
-        else if (d->nChanged) _snprintf_s(title, titleN, _TRUNCATE, "%s WOULD CHANGE %d OF %d", name, d->nChanged, CNP_N);
-        else _snprintf_s(title, titleN, _TRUNCATE, "%s IS WHAT YOU HAVE", name);
-    }
+    g->head[0] = "YOURS", g->head[1] = name;  // v3.81 G1: always your settings against the preset; after a load d is recomputed (all equal)
+    if (mode == 2) _snprintf_s(title, titleN, _TRUNCATE, "%s LOADED - NOW IN USE", name);
+    else if (mode == 1) _snprintf_s(title, titleN, _TRUNCATE, "ENTER AGAIN LOADS %s", name);
+    else if (d->nChanged) _snprintf_s(title, titleN, _TRUNCATE, "%s WOULD CHANGE %d OF %d", name, d->nChanged, CNP_N);
+    else _snprintf_s(title, titleN, _TRUNCATE, "%s MATCHES YOUR SETTINGS", name);
     g->title = title;
 }
 #endif

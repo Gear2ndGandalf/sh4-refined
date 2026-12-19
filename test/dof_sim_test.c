@@ -1510,6 +1510,26 @@ static void TestHoleFill(void)
                   "DofHoleFillUnprobed=0, mode %d: no fill", m);
         }
     }
+    {   // v3.81 F1 (the One Truth room's hard line): willDraw includes the fog; the capture is wanted for the fog too; the guard
+        int a, b, c;
+        for (a = 0; a < 2; ++a)
+            for (b = 0; b < 2; ++b)
+                for (c = 0; c < 2; ++c) {
+                    CHECK(DofHfWillDraw(a, b, c) == (a || b || c), "willDraw includes fog: dof %d cap %d fog %d", a, b, c);
+                    CHECK(DofHfWantCap(1, 1, 0, 0, a, b, c) == (a || b || c), "the capture is wanted: dof %d cap %d fog %d", a, b, c);
+                }
+        CHECK(DofHoleFillWhy(1, 1, 0, 1, wWall, wb[DOF_PROBE_N], DofHfWillDraw(0, 0, 1), 1, 0) == DOFHF_FILL,
+              "depth of field Off, the fog draws: the Wall Boss room is filled");
+        CHECK(DofHoleFillWhy(1, 1, 0, 0, DOFH_UNPROBED, 0, DofHfWillDraw(0, 0, 1), 1, DofHfUnprobedOk(1, 1, 0xB0007ul)) == DOFHF_FILL,
+              "the fog alone, untrusted read back, the Wall Boss room: filled unprobed");
+        CHECK(DofHoleFillWhy(1, 1, 0, 1, wWall, wb[DOF_PROBE_N], DofHfWillDraw(0, 0, 0), 1, 0) == DOFHF_NODRAW, "neither draws: no fill");
+        CHECK(!DofHfWantCap(0, 1, 0, 0, 1, 1, 1) && !DofHfWantCap(1, 0, 0, 0, 1, 1, 1) && !DofHfWantCap(1, 1, 1, 0, 1, 1, 1) &&
+              !DofHfWantCap(1, 1, 0, 1, 0, 0, 1), "no site / DofHoleFill=0 / faulted / depth of field failed: no capture");
+        CHECK(!DofFogHoleGuard(0, DOFHF_STALE, 0) && !DofFogHoleGuard(0, DOFHF_OFF, 0), "open air: no guard (the sky stays fogged)");
+        CHECK(!DofFogHoleGuard(1, DOFHF_FILL, 3), "a closed room filled this frame: no guard (the walls have depth)");
+        CHECK(DofFogHoleGuard(1, DOFHF_FILL, 0) && DofFogHoleGuard(1, DOFHF_STALE, 2) && DofFogHoleGuard(1, DOFHF_FAULT, 0) &&
+              DofFogHoleGuard(1, DOFHF_OFF, 0) && DofFogHoleGuard(1, DOFHF_NOSITE, 0), "a closed room not filled: the holes stay unfogged");
+    }
     // a capture is fresh only from this frame (sequence) and this room, with a list
     CHECK(DofHfFresh(5, 5, 0xB0007ul, 0xB0007ul, wb), "same sequence and room: fresh");
     CHECK(!DofHfFresh(4, 5, 0xB0007ul, 0xB0007ul, wb), "an older sequence (a picture without the room's draw, a reset): stale");

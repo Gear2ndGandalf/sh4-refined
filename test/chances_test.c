@@ -165,7 +165,7 @@ static void TestGraph(void)
     DtInit(&t);
     memcpy(s, WtDefaults(WT_SUPPLY), sizeof(unsigned) * WT_N_SUPPLY);
     any = DtNominal(&t, 1.0f, 0, s, 1, p);
-    CnFillGraph(&g, &t, 0, -1, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title);
+    CnFillGraph(&g, &t, 0, -1, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
     CHECK(g.n == 34 && g.sel == -1 && g.style == GR_BARS && g.x == 36.0f && g.w == 440.0f && g.h == 172.0f);
     CHECK(fabs(g.rest - (1.0 - any) * 100.0) < 1e-9 && any > 0.119 && any < 0.121);
     CHECK(g.title == title && !strcmp(title, "Hummer  C 11.45  U 0.5  R 0.05  L 0  M 0"));  // v3.80 G2: the five numbers
@@ -177,16 +177,16 @@ static void TestGraph(void)
     CHECK(g.groupName[0] && !strcmp(g.groupName[3], "Weapons") && !strcmp(g.groupName[4], "Legendary") && !strcmp(g.groupName[5], "Mythic"));
     // a hand-set cell: marked, and the total moves only by that item
     DtSetCell(&t, 0, 0, 6000, s, 1);
-    CnFillGraph(&g, &t, 0, 0, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title);
+    CnFillGraph(&g, &t, 0, 0, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
     CHECK((g.e[0].flags & GR_HAND) && !(g.e[1].flags & GR_HAND) && fabs(g.e[0].v - 6.0) < 1e-9 && g.sel == 0);
     // Whitestool: nothing drops
-    CnFillGraph(&g, &t, CN_WHITESTOOL, -1, GR_PIE, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title);
+    CnFillGraph(&g, &t, CN_WHITESTOOL, -1, GR_PIE, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
     CHECK(!strcmp(title, "Whitestool  C 0  U 0  R 0  L 0  M 0") && g.rest > 99.999);
     for (st = 0; st < GR_STYLES; ++st) {  // every style builds a valid graph from it (the draw's own checks live in graph_sim_test)
         static GrOut o;
         static GrTri tri[GR_MAX_TRI];
         static GrLabel lab[GR_MAX_LABEL];
-        CnFillGraph(&g, &t, 3, st == GR_TILES ? 5 : 2, st, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title);
+        CnFillGraph(&g, &t, 3, st == GR_TILES ? 5 : 2, st, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
         CHECK(g.style == st);
         if (st == GR_TILES) {
             CHECK(g.rows == 21 && g.cols == 34 && g.selRow == 3 && g.selCol == 5 && g.sel == -1 && !strcmp(g.rowName[3], "Twin Victim"));
@@ -475,20 +475,20 @@ static void TestRarity(void)
         static GrOut o;
         static GrTri tri[GR_MAX_TRI];
         static GrLabel lab[GR_MAX_LABEL];
-        CnFillGraph(&gi, &t, 0, -1, GR_BARS, s, 1, 36.0f, 256.0f, 440.0f, 160.0f, title, sizeof title);
+        CnFillGraph(&gi, &t, 0, -1, GR_BARS, s, 1, 36.0f, 256.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
         CHECK(gi.e[kit].group == 4 && gi.e[sword].group == 5 && gi.e[pipe].group == 0 && gi.e[10].group == 3);
         for (i = 0; i < GR_GROUPS; ++i) CHECK(gi.groupName[i] && !strcmp(gi.groupName[i], kCnBandName[i]));
-        CnFillRarityGraph(&gi, &t, s, 1, 5, GR_BARS, 36.0f, 256.0f, 440.0f, 160.0f, title, sizeof title);
+        CnFillRarityGraph(&gi, &t, s, 1, 5, GR_BARS, 36.0f, 256.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
         CHECK(gi.n == 34 && gi.sel == 5 && gi.title == title && !gi.rows);
         CHECK(gi.e[kit].group == 4 && gi.e[sword].group == 5 && gi.e[pipe].group == 0 && gi.e[10].group == 3 && gi.e[0].group == 0);
         for (i = 0; i < gi.n; ++i) any += gi.e[i].v;
         CHECK(any > 0.0 && any < 100.0 && fabs(gi.rest - (100.0 - any)) < 1e-9);
         CHECK(gi.e[kit].v == 0.0 && gi.e[sword].v == 0.0 && gi.e[0].v > 0.0);
         { int r; /* the Kit's band gets a chance on every enemy that can drop */ for (r = 0; r < WT_N_ENEMIES; ++r) if (kDtRowClass[r] != DTK_NONE) t.num[r][DTG_LEGENDARY] = 5000; }
-        CnFillRarityGraph(&gi, &t, s, 1, -1, GR_PIE, 36.0f, 256.0f, 440.0f, 160.0f, title, sizeof title);
+        CnFillRarityGraph(&gi, &t, s, 1, -1, GR_PIE, 36.0f, 256.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
         CHECK(gi.e[kit].v > 0.0 && gi.sel == -1);
         for (i = 0; i < GR_STYLES; ++i) {
-            CnFillRarityGraph(&gi, &t, s, 1, 5, i, 36.0f, 256.0f, 440.0f, 160.0f, title, sizeof title);
+            CnFillRarityGraph(&gi, &t, s, 1, 5, i, 36.0f, 256.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
             o.tri = tri, o.triCap = GR_MAX_TRI, o.lab = lab, o.labCap = GR_MAX_LABEL;
             GrBuild(&gi, &o);
             CHECK(o.nTri > 0 && !o.overflow);
@@ -528,11 +528,11 @@ static void CheckTable(const CnDiff *d, int mode, int k, int *labels)
     for (i = 0; i < CNP_N; ++i) {
         CHECK(FontOk(in.e[i].name) && strlen(in.e[i].name) <= 14 && FontOk(in.cellA[i]) && strlen(in.cellA[i]) <= 9);
         CHECK(((in.e[i].flags & GR_HAND) != 0) == (d->line[i].changed != 0) && ((in.e[i].flags & GR_DIM) != 0) == (d->line[i].changed == 0));
-        CHECK(d->line[i].changed ? in.cellB[i] && FontOk(in.cellB[i]) && strlen(in.cellB[i]) <= 9 && strcmp(in.cellA[i], in.cellB[i]) : in.cellB[i] == NULL);
+        CHECK(in.cellB[i] && FontOk(in.cellB[i]) && strlen(in.cellB[i]) <= 9 && (strcmp(in.cellA[i], in.cellB[i]) != 0) == (d->line[i].changed != 0));  // v3.81 G1: both columns real values
     }
     o.tri = tri, o.triCap = GR_MAX_TRI, o.lab = lab, o.labCap = GR_MAX_LABEL;
     GrBuild(&in, &o);
-    CHECK(!o.overflow && o.nLab == 3 + 16 + d->nChanged && o.nLab <= 27 && o.nTri == 2 + 2 * d->nChanged);
+    CHECK(!o.overflow && o.nLab == 3 + 24 && o.nLab <= 27 && o.nTri == 2 + 2 * d->nChanged);
     for (i = 0; i < o.nLab; ++i)
         CHECK(FontOk(lab[i].text) && lab[i].x + GrTextW(lab[i].text, lab[i].scale) <= in.x + in.w && lab[i].y + 14.0f <= in.y + in.h);
     if (labels) *labels = o.nLab;
@@ -552,17 +552,47 @@ static void TestOverview(void)
     memcpy(s, WtDefaults(WT_SUPPLY), sizeof(unsigned) * WT_N_SUPPLY);
     any = DtNominal(&dt, 1.0f, 0, s, 1, pp);
     CHECK(any > 0.119 && any < 0.121);
-    CnFillGraph(&gi, &dt, 0, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title);
+    CnFillGraph(&gi, &dt, 0, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
     CHECK(!strcmp(title, "Hummer: any item 12 %  1 in 8"));
-    CnFillGraph(&gi, &dt, 4, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title);
+    CnFillGraph(&gi, &dt, 4, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
     CHECK(strstr(title, "Tough Twin Victim: any item ") == title && strstr(title, "1 in ") && strlen(title) <= 41);
-    CnFillGraph(&gi, &dt, CN_WHITESTOOL, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title);
+    CnFillGraph(&gi, &dt, CN_WHITESTOOL, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
     CHECK(!strcmp(title, "Whitestool: no item"));
     for (i = 0; i < WT_N_ENEMIES; ++i) {  // the longest Fine Tune title fits the graph panel's 72 characters at scale 1; Enemy Drops' five numbers too
-        CnFillGraph(&gi, &dt, i, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title);
+        CnFillGraph(&gi, &dt, i, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
         CHECK(strlen(title) <= (size_t)GrCharsFor(1, 440.0f - 6.0f));
-        CnFillGraph(&gi, &dt, i, -1, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title);
+        CnFillGraph(&gi, &dt, i, -1, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
         CHECK(strlen(title) <= (size_t)GrCharsFor(1, 440.0f - 6.0f));
+    }
+    {   // v3.81 G1 (5): the Drop Rate's factor reaches the graph: Off = empty with its title, Rare halves, Abundant doubles, the title says so
+        static GrIn g0, g1, g2, g3;
+        static char t0[96], t1[96], t2[96], t3[96];
+        double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0;
+        CnFillGraph(&g0, &dt, 0, -1, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 160.0f, t0, sizeof t0, 0.0f);
+        CnFillGraph(&g1, &dt, 0, -1, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 160.0f, t1, sizeof t1, 0.5f);
+        CnFillGraph(&g2, &dt, 0, -1, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 160.0f, t2, sizeof t2, 1.0f);
+        CnFillGraph(&g3, &dt, 0, -1, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 160.0f, t3, sizeof t3, 2.0f);
+        for (i = 0; i < DT_CELLS; ++i) s0 += g0.e[i].v, s1 += g1.e[i].v, s2 += g2.e[i].v, s3 += g3.e[i].v;
+        CHECK(s0 == 0.0 && s1 > 0.0 && fabs(s1 * 2.0 - s2) < 1e-6 && fabs(s2 * 2.0 - s3) < 1e-6);
+        CHECK(!strcmp(t0, "Drop Rate Off: no drops") && strstr(t1, "(x0.5)") && !strstr(t2, "(x") && strstr(t3, "(x2)"));
+        CHECK(strlen(t3) <= (size_t)GrCharsFor(1, 440.0f - 6.0f));
+        CnFillRarityGraph(&g0, &dt, s, 1, 5, GR_BARS, 36.0f, 256.0f, 440.0f, 160.0f, t0, sizeof t0, 2.0f);
+        CHECK(strstr(t0, "(x2)") != NULL);
+        CnFillRarityGraph(&g0, &dt, s, 1, 5, GR_BARS, 36.0f, 256.0f, 440.0f, 160.0f, t0, sizeof t0, 0.0f);
+        CHECK(!strcmp(t0, "Drop Rate Off: no drops"));
+        // (8) all weapon shares 0 (the default): the Weapons legend says where to set them; one weapon share > 0: the plain name
+        {
+            unsigned s2b[WT_N_MAX];
+            memcpy(s2b, s, sizeof s2b);
+            for (i = 0; i < WT_N_ITEMS; ++i)
+                if (kWtItems[i].flags & WTF_WEAPON) s2b[i] = 0;
+            CnFillGraph(&g0, &dt, 0, -1, GR_BARS, s2b, 1, 36.0f, 254.0f, 440.0f, 160.0f, t0, sizeof t0, 1.0f);
+            CHECK(g0.groupName[3] && strstr(g0.groupName[3], "Item Rarity"));
+            for (i = 0; i < WT_N_ITEMS; ++i)
+                if (kWtItems[i].flags & WTF_WEAPON) { s2b[i] = 100; break; }
+            CnFillGraph(&g0, &dt, 0, -1, GR_BARS, s2b, 1, 36.0f, 254.0f, 440.0f, 160.0f, t0, sizeof t0, 1.0f);
+            CHECK(!strcmp(g0.groupName[3], "Weapons"));
+        }
     }
     // the table: Classic on defaults changes nothing
     CnSetDefault(&cur);
@@ -570,11 +600,12 @@ static void TestOverview(void)
     CHECK(d.nChanged == 0);
     for (i = 0; i < CNP_N; ++i) CHECK(!d.line[i].changed && d.line[i].a[0]);
     CheckTable(&d, 0, 0, &nl);
-    CHECK(nl == 19);
+    CHECK(nl == 27);  // v3.81 G1: every line has its cell B
     CnFillTable(&gi, &d, 0, kCnPresetUpper[0], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
-    CHECK(!strcmp(title, "CLASSIC IS WHAT YOU HAVE") && !strcmp(gi.head[0], "NOW") && !strcmp(gi.head[1], "CLASSIC"));
+    CHECK(!strcmp(title, "CLASSIC MATCHES YOUR SETTINGS") && !strcmp(gi.head[0], "YOURS") && !strcmp(gi.head[1], "CLASSIC"));
     CHECK(!strcmp(d.line[CNP_RATE].a, "X1") && !strcmp(d.line[CNP_COPIES].a, "OFF") && !strcmp(d.line[CNP_REVIVE].a, "BY WORLD") &&
-          !strcmp(d.line[CNP_ISPAWN].a, "SAME") && !strcmp(d.line[CNP_RARITY].a, "SAME") && !strcmp(d.line[CNP_RANDO].a, "SAME") &&
+          !strcmp(d.line[CNP_ISPAWN].a, "WEAP 16 %") && !strcmp(d.line[CNP_ESPAWN].a, "VICT 40 %") && !strcmp(d.line[CNP_RARITY].a, "DEFAULT") && !strcmp(d.line[CNP_RANDO].a, "0 ON") &&
+          !strcmp(d.line[CNP_ISPAWN].b, d.line[CNP_ISPAWN].a) && !strcmp(d.line[CNP_RARITY].b, "DEFAULT") && !strcmp(d.line[CNP_RANDO].b, "0 ON") &&
           !strcmp(d.line[CNP_DROPS].a, "12.0 %"));
     // Scarce: the drop rate and the numbers change (the plan's example: 2 of 8); armed; after a load
     DiffOfPreset(&cur, 1, &d);
@@ -582,19 +613,19 @@ static void TestOverview(void)
     CHECK(!strcmp(d.line[CNP_RATE].a, "X1") && !strcmp(d.line[CNP_RATE].b, "X0.5"));
     CHECK(strlen(d.line[CNP_DROPS].a) <= 9 && strstr(d.line[CNP_DROPS].a, " %") && strstr(d.line[CNP_DROPS].b, " %") && strcmp(d.line[CNP_DROPS].a, d.line[CNP_DROPS].b));
     CheckTable(&d, 0, 1, &nl);
-    CHECK(nl == 21);
+    CHECK(nl == 27);
     CnFillTable(&gi, &d, 0, kCnPresetUpper[1], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
     CHECK(!strcmp(title, "SCARCE WOULD CHANGE 2 OF 8") && !strcmp(gi.head[1], "SCARCE"));
     CnFillTable(&gi, &d, 1, kCnPresetUpper[1], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
-    CHECK(!strcmp(title, "ENTER AGAIN LOADS SCARCE") && !strcmp(gi.head[0], "NOW"));
+    CHECK(!strcmp(title, "ENTER AGAIN LOADS SCARCE") && !strcmp(gi.head[0], "YOURS"));
     CheckTable(&d, 1, 1, NULL);
     CnFillTable(&gi, &d, 2, kCnPresetUpper[1], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
-    CHECK(!strcmp(title, "SCARCE LOADED: 2 CHANGED") && !strcmp(gi.head[0], "BEFORE") && !strcmp(gi.head[1], "NOW"));
+    CHECK(!strcmp(title, "SCARCE LOADED - NOW IN USE") && !strcmp(gi.head[0], "YOURS") && !strcmp(gi.head[1], "SCARCE"));
     CheckTable(&d, 2, 1, NULL);
     // the other two: Brutal (rate, ghosts, copies, return), Generous (rate, numbers, healing)
     DiffOfPreset(&cur, 2, &d);
     CHECK(d.nChanged == 4 && d.line[CNP_RATE].changed && !d.line[CNP_DROPS].changed && d.line[CNP_ESPAWN].changed && d.line[CNP_COPIES].changed && d.line[CNP_REVIVE].changed);
-    CHECK(!strcmp(d.line[CNP_ESPAWN].a, "GHOST 40%") && !strcmp(d.line[CNP_ESPAWN].b, "GHOST 50%") && !strcmp(d.line[CNP_COPIES].b, "X2") && !strcmp(d.line[CNP_REVIVE].b, "BY ROOM"));
+    CHECK(!strcmp(d.line[CNP_ESPAWN].a, "VICT 40 %") && !strcmp(d.line[CNP_ESPAWN].b, "VICT 50 %") && !strcmp(d.line[CNP_COPIES].b, "X2") && !strcmp(d.line[CNP_REVIVE].b, "BY ROOM"));
     CheckTable(&d, 0, 2, NULL);
     DiffOfPreset(&cur, 3, &d);
     CHECK(d.nChanged == 3 && d.line[CNP_RATE].changed && d.line[CNP_DROPS].changed && d.line[CNP_ISPAWN].changed && !d.line[CNP_ESPAWN].changed);
@@ -611,7 +642,7 @@ static void TestOverview(void)
     }
     // an old preset or pack that carries the switch keys (D5): RANDOMIZER shows N CHANGE; the three on / off spellings are one value
     DiffOfText(&cur, "[Preset]\r\nDescription=old\r\n[Randomizer]\r\nItems=Same World\r\nEnemies=All Worlds\r\nSpawnSite=On\r\nIncludeRoom=0\r\nStoryGhosts=0\r\nOneWeaponWeapons=No\r\n", &d);
-    CHECK(d.nChanged == 1 && d.line[CNP_RANDO].changed && !strcmp(d.line[CNP_RANDO].a, "-") && !strcmp(d.line[CNP_RANDO].b, "3 CHANGE"));
+    CHECK(d.nChanged == 1 && d.line[CNP_RANDO].changed && !strcmp(d.line[CNP_RANDO].a, "0 ON") && !strcmp(d.line[CNP_RANDO].b, "1 ON"));  // v3.81 G1: the switches that are on
     CheckTable(&d, 0, 0, NULL);
     DiffOfText(&cur, "[Randomizer]\r\nItems=off\r\nWeaponLimits=Safe\r\n", &d);
     CHECK(d.nChanged == 1 && !strcmp(d.line[CNP_RANDO].b, "1 CHANGE"));
@@ -621,11 +652,11 @@ static void TestOverview(void)
     DiffOfText(&hand, "[Gameplay]\r\nEnemyCopies=x2\r\n", &d);
     CHECK(!d.line[CNP_RARITY].changed && d.nChanged == 1);
     DiffOfText(&hand, "[DropRarity]\r\n", &d);
-    CHECK(d.line[CNP_RARITY].changed && !strcmp(d.line[CNP_RARITY].b, "1 ITEMS") && d.nChanged == 1);
+    CHECK(d.line[CNP_RARITY].changed && !strcmp(d.line[CNP_RARITY].a, "CUSTOM") && !strcmp(d.line[CNP_RARITY].b, "DEFAULT") && d.nChanged == 1);  // v3.81 G1
     DiffOfText(&hand, "[DropRarity]\r\nKit=Legendary\r\n", &d);
     CHECK(!d.line[CNP_RARITY].changed && d.nChanged == 0);
     DiffOfText(&cur, "[DropRarity]\r\nKit=Legendary\r\nChainsaw=Mythic\r\nPistolAmmo=Weapon\r\nDrink=Bogus\r\n", &d);  // a supply cannot be Weapon, a word that is none: ignored
-    CHECK(d.line[CNP_RARITY].changed && !strcmp(d.line[CNP_RARITY].b, "2 ITEMS"));
+    CHECK(d.line[CNP_RARITY].changed && !strcmp(d.line[CNP_RARITY].a, "DEFAULT") && !strcmp(d.line[CNP_RARITY].b, "CUSTOM"));
     // Fine Tune cells only: N BY HAND
     hand = cur;
     hand.dt.cell[0][0] = 6000, hand.dt.cell[1][3] = 100, hand.dt.cell[1][4] = 0;
@@ -637,7 +668,7 @@ static void TestOverview(void)
     CheckTable(&d, 0, 0, NULL);
     // a share list: Item Spawns moves the group that moves most; Enemy Spawns names the ghosts; the partial list in a pack keeps the rest
     DiffOfText(&cur, "[RandomizerEnemies]\r\nVictim01=50\r\n", &d);
-    CHECK(d.line[CNP_ESPAWN].changed && !strncmp(d.line[CNP_ESPAWN].a, "GHOST", 5));
+    CHECK(d.line[CNP_ESPAWN].changed && !strncmp(d.line[CNP_ESPAWN].a, "VICT", 4));
     // the SAME parse a load uses: every key of every built-in preset is accepted by the whitelist, and the five numbers read back
     for (k = 0; k < 4; ++k) {
         PsParse(kCnPresets[k].text, kCnPresets[k].length, &g_pf, NULL, NULL);
@@ -651,6 +682,59 @@ static void TestOverview(void)
     CHECK(hand.dt.num[0][DTG_COMMON] == 6870 && !strcmp(hand.supply, "Rare"));
 }
 
+// v3.81 G3: Fine Tune's value / line texts, the confirm window, the hold's ramp, the section headers
+static void TestFineTune(void)
+{
+    char b[96];
+    GrIn g;
+    DtTable t;
+    unsigned s[WT_N_MAX];
+    char title[96];
+    int i, len;
+    CnItemValueText("Ampoule", "Rare", b, sizeof b);
+    CHECK(!strcmp(b, "Ampoule - Rare"));
+    CnItemValueText("Sword of Obedience", "Rare", b, sizeof b);  // does not fit the arrow room: the name alone
+    CHECK(!strcmp(b, "Sword of Obedience"));
+    CnItemValueText("Pitching Wedge", "Any Kill", b, sizeof b);
+    CHECK(!strcmp(b, "Pitching Wedge"));
+    CnItemValueText("3-Iron", "Any Kill", b, sizeof b);  // 17 characters: over the room
+    CHECK(!strcmp(b, "3-Iron"));
+    CnItemValueText("Holy Candle", "Rare", b, sizeof b);
+    CHECK(!strcmp(b, "Holy Candle - Rare") == 0 && !strcmp(b, "Holy Candle"));
+    CnItemValueText("Putter", "", b, sizeof b);
+    CHECK(!strcmp(b, "Putter"));
+    for (i = 0; i < WT_N_ITEMS; ++i) {
+        int r;
+        for (r = 0; r < WTD_N; ++r) {
+            CnItemValueText(kCnItemName[i], kCnRarName[r], b, sizeof b);
+            len = (int)strlen(b);
+            CHECK(len <= CN_ITEM_VAL_MAX || !strcmp(b, kCnItemName[i]));
+        }
+    }
+    CnChanceLine(0.5, 1.0f, 0, b, sizeof b);
+    CHECK(!strcmp(b, "Per kill: 0.50 %, 1 in 200."));
+    CnChanceLine(1.0, 2.0f, 1, b, sizeof b);
+    CHECK(!strcmp(b, "At x2: 1.00 % per kill, 1 in 100. * = yours."));
+    CnChanceLine(100.0, 0.5f, 1, b, sizeof b);
+    CHECK(strlen(b) <= 52 && strstr(b, "1 in 1."));
+    CnChanceLine(0.0, 1.0f, 0, b, sizeof b);
+    CHECK(strstr(b, "never") != NULL);
+    CnChanceLine(5.0, 0.0f, 0, b, sizeof b);
+    CHECK(!strcmp(b, "Drop Rate Off: no drops."));
+    CHECK(CnCellRamp(0) == 1 && CnCellRamp(1199) == 1 && CnCellRamp(1200) == 5 && CnCellRamp(2499) == 5 && CnCellRamp(2500) == 25);
+    // the confirm uses the Preset row's rules: a gap of 250 ms drops it; a first Enter is not a load
+    CHECK(CnPresetArmFrame(2, 1000, 900) == 2 && CnPresetArmFrame(2, 1300, 900) == -1);
+    // the sections: four, ascending, within 34, on Bars only
+    DtInit(&t);
+    memset(s, 0, sizeof s);
+    for (i = 0; i < WT_N_ITEMS; ++i) s[i] = 100;
+    CnFillGraph(&g, &t, 0, 1, GR_BARS, s, 0, 0, 0, 440, 200, title, sizeof title, 1.0f);
+    CHECK(g.nSect == 4 && g.sectAt[0] == 0 && g.sectAt[1] == 3 && g.sectAt[2] == 6 && g.sectAt[3] == 9);
+    CHECK(!strcmp(g.sect[0], "HEAL") && !strcmp(g.sect[3], "WEAPONS"));
+    CnFillGraph(&g, &t, 0, 1, GR_PIE, s, 0, 0, 0, 440, 200, title, sizeof title, 1.0f);
+    CHECK(g.nSect == 0);
+}
+
 int main(void)
 {
     TestNames();
@@ -662,6 +746,7 @@ int main(void)
     TestRarity();
     TestPresetArm();
     TestOverview();
+    TestFineTune();
     printf("chances_test: %d checks, %d failed\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

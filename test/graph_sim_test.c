@@ -633,7 +633,7 @@ static void TestTable(void)
         GrBuild(&in, &g_o);
         for (i = 0; i < 8; ++i) changed += mask >> i & 1;
         CHECK(!g_o.overflow && !g_o.empty);
-        CHECK(g_o.nLab == 3 + 2 * 8 + changed);                 // title + 2 heads + name, NOW per line + one label per changed line (the "> cell B")
+        CHECK(g_o.nLab == 3 + 3 * 8);                           // title + 2 heads + name, cell A, cell B per line (v3.81 G1: a line that stays shows both)
         CHECK(g_o.nLab <= 27 && g_o.nLab <= GR_MAX_LABEL);
         CHECK(g_o.nTri == 2 + 2 * changed);                     // the panel and ONE marker quad (2 triangles) per changed line
         CHECK((g_tri[0].c >> 24) < 255 && (g_tri[1].c >> 24) < 255 && g_tri[0].ent == -1 && g_tri[1].ent == -1);
@@ -661,10 +661,18 @@ static void TestTable(void)
     // a line that stays: dim, its NOW cell only, no marker and no "> ..." label
     TblFill(&in, 0x02, 36.0f, 472.0f);
     GrBuild(&in, &g_o);
-    CHECK(g_o.nLab == 3 + 2 * 8 + 1 && g_o.nTri == 4);
+    CHECK(g_o.nLab == 27 && g_o.nTri == 4);
     CHECK((l = TblFind(&g_o, 36.0f + 24.0f, 235.0f + 36.0f)) && l->c == GR_TEXTD);          // DROP RATE stays: dim
     CHECK((l = TblFind(&g_o, 36.0f + 24.0f, 235.0f + 36.0f + 18.0f)) && l->c == GR_TEXT);   // ENEMY DROPS changes: bright
-    CHECK(!TblFind(&g_o, 36.0f + 324.0f, 235.0f + 36.0f));
+    CHECK((l = TblFind(&g_o, 36.0f + 324.0f, 235.0f + 36.0f)) && l->c == GR_TEXTD && !strcmp(l->text, "  X0.5"));   // v3.81 G1: dim, no \">\"
+    // v3.81 G1: a rectangle too short for 8 lines drops the last lines (y1 = 234 + 100: heads end at 271, so 3 lines of 18)
+    TblFill(&in, 0xFF, 36.0f, 472.0f);
+    in.h = 100.0f;
+    GrBuild(&in, &g_o);
+    CHECK(g_o.nLab == 3 + 3 * 3 && !g_o.overflow);
+    for (i = 0; i < g_o.nLab; ++i) CHECK(g_lab[i].y + 14.0f <= in.y + in.h);
+    TblFill(&in, 0x02, 36.0f, 472.0f);
+    GrBuild(&in, &g_o);
     CHECK(g_tri[2].y[0] >= 235.0f + 36.0f + 18.0f && g_tri[2].y[2] <= 235.0f + 36.0f + 36.0f);   // the marker sits beside line 2
     // the marker is 8 x 8 at x + 8
     {
@@ -715,6 +723,53 @@ static void TestTable(void)
     CHECK((l = TblFind(&g_o, 36.0f + 24.0f, 235.0f + 36.0f + 18.0f * 7.0f)) && l->y + 14.0f <= 234.0f + 182.0f);
 }
 
+// v3.81 G3: Bars' section headers (HEAL / AMMO / CHARMS / WEAPONS) under the floor, dividers, and a bright outline round each hand-set bar
+static int HasLab(const char *t)
+{
+    int i;
+    for (i = 0; i < g_o.nLab; ++i)
+        if (!strcmp(g_lab[i].text, t)) return 1;
+    return 0;
+}
+static void Sections(void)
+{
+    static const char *const kS[4] = { "HEAL", "AMMO", "CHARMS", "WEAPONS" };
+    int nPlain, nHand, k, u, handCount = 0, i;
+    for (u = 1; u <= 2; ++u) {
+        Fill(&g_in, GR_BARS, 34, 0.0, 5, u, 0.0f, 0.0f, 440.0f * (float)u, 100.0f * (float)u);
+        for (i = 0; i < 34; ++i) g_in.e[i].flags = 0;
+        Run(&g_in);
+        Invariants(&g_in);
+        nPlain = g_o.nTri;
+        CHECK(!HasLab("HEAL") && !HasLab("WEAPONS"));
+        for (k = 0; k < 4; ++k) g_in.sect[k] = kS[k], g_in.sectAt[k] = k < 3 ? 3 * k : 9;
+        g_in.nSect = 4;
+        Run(&g_in);
+        Invariants(&g_in);
+        CHECK(HasLab("HEAL") && HasLab("AMMO") && HasLab("CHARMS") && HasLab("WEAPONS"));
+        CHECK(g_o.nTri == nPlain + 6);  // three dividers (a quad = 2 triangles each); every label a text, no geometry
+        for (i = 0; i < 34; ++i) g_in.e[i].flags = (i % 5 == 1) ? GR_HAND : 0u, handCount += (i % 5 == 1);
+        Run(&g_in);
+        Invariants(&g_in);
+        nHand = g_o.nTri;
+        for (i = 0; i < 34; ++i) g_in.e[i].flags = 0;
+        Run(&g_in);
+        CHECK(nHand == g_o.nTri + 8 * 7 + 2 * 7);  // 7 hand bars (i = 1, 6, .. 31): dot (1 quad) + outline (4 quads) = 5 quads = 10 tri each
+        handCount = 0;
+        g_in.nSect = 0;
+        Run(&g_in);
+        CHECK(!HasLab("HEAL"));
+        g_in.nSect = 9;  // out of range: capped, nothing breaks
+        Run(&g_in);
+        Invariants(&g_in);
+        g_in.sectAt[3] = 99;  // a start past the end: the header is not drawn, nothing breaks
+        g_in.nSect = 4;
+        Run(&g_in);
+        Invariants(&g_in);
+        CHECK(!HasLab("WEAPONS"));
+    }
+}
+
 int main(void)
 {
     SweepStyles();
@@ -728,6 +783,7 @@ int main(void)
     Pixels();
     PageGate();
     TestTable();
+    Sections();
     printf("graph_sim_test: %d checks, %d failed; GR_MAX_TRI %d GR_MAX_LABEL %d, sizeof GrIn %d GrOut %d\n", g_checks, g_fail, GR_MAX_TRI,
            GR_MAX_LABEL, (int)sizeof(GrIn), (int)sizeof(GrOut));
     printf("%s\n", g_fail ? "FAILED" : "all passed");

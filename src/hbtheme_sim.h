@@ -18,11 +18,18 @@
 //   Night Vision:   phosphor green (the victims paler, nearer white), a soft phosphor bloom round the fill, the amplifier's
 //                   scan lines and grain.
 //   Night Mono:     the same in greys, lighter scan lines and grain, no bloom.
+//   v3.81 V2 (the user, 2026-12-19: Infrared Vision and Memo Sketch "both strongly change the world view like Thermal and
+//   Spirit Vision"; Red Remains and Rust wear Night Mono's look):
+//   Infrared Vision: white phosphor on a violet-black glass, thin scan lines and film grain (no bloom here: hbdraw_sim.h's
+//                    v3.60 bar adds the bright edge and the halation).
+//   Memo Sketch:     sepia ink and paper; this v3.59 fallback (BarLook=0) keeps the stock rule "the fill lighter than the
+//                    back": a dark ink back and a paper fill (hbdraw_sim.h's v3.60 bar is ink hatching on paper).
 #ifndef HBTHEME_SIM_H
 #define HBTHEME_SIM_H
 
-enum { HBT_STOCK, HBT_THERMAL, HBT_SPIRIT, HBT_NV, HBT_MONO, HBT_N };
-static const char *const kHbtName[HBT_N] = { "the stock look", "Thermal Vision", "Spirit Vision", "Night Vision", "Night Mono" };
+enum { HBT_STOCK, HBT_THERMAL, HBT_SPIRIT, HBT_NV, HBT_MONO, HBT_IR, HBT_SKETCH, HBT_N };  // v3.81 V2: + HBT_IR, HBT_SKETCH
+static const char *const kHbtName[HBT_N] = { "the stock look", "Thermal Vision", "Spirit Vision", "Night Vision", "Night Mono",
+                                             "Infrared Vision", "Memo Sketch" };
 
 // 0xRRGGBB colours of one look; fill / rev / steel: [kind][top, bottom], kind 0 monster, 1 ghost, 2 boss
 typedef struct {
@@ -55,6 +62,15 @@ static const HbtPal kHbtPal[HBT_N] = {
     { 0x000000u, 0x181818u, 0x080808u, 0xFFFFFFu, 0xA0A0A0u, 0xFFFFFFu, 0xF0F0F0u, 0xE4E4E4u,
       { { 0xE6E6E6u, 0x6A6A6Au }, { 0xFFFFFFu, 0x9C9C9Cu }, { 0xD4D4D4u, 0x545454u } },
       { 0xDCDCDCu, 0x5E5E5Eu }, { 0xBEBEBEu, 0x4E4E4Eu } },
+    // v3.81 V2: Infrared Vision: white phosphor on violet-black glass (monsters white, victims a cool white, bosses a warm white)
+    { 0x000000u, 0x120C1Cu, 0x06040Au, 0xFFFFFFu, 0xB4AEC8u, 0xFFFFFFu, 0xF4F0FFu, 0xFFFFFFu,
+      { { 0xFFFFFFu, 0x8C8898u }, { 0xECF6FFu, 0x7C90A8u }, { 0xFFF4E8u, 0x9C8C80u } },
+      { 0xE4DCFFu, 0x6A6290u }, { 0xD8D8E0u, 0x5A5A66u } },
+    // v3.81 V2: Memo Sketch (v3.59 fallback): a dark sepia ink back, a paper fill (monsters warm paper, victims a blue-grey
+    // paper, bosses a red-tinged paper)
+    { 0x1A0E06u, 0x2E2014u, 0x1A120Au, 0xFFFFF4u, 0xA89880u, 0xFFFFFFu, 0xF0E8D8u, 0xF4ECDCu,
+      { { 0xF2E6CCu, 0xA8977Au }, { 0xE6EAEEu, 0x8C98A4u }, { 0xF4D8C4u, 0xB0806Cu } },
+      { 0xE0D4F0u, 0x7A6C90u }, { 0xE8E0D0u, 0x7A7060u } },
 };
 
 typedef struct {
@@ -107,13 +123,13 @@ static unsigned HbtHeat(float u)
 #define HBT_HEAT_BOTTOM 0.62f  // the heat scale's bottom row: the top colour x this (the stock fill's top-to-bottom shade)
 
 // The look's share by Filter Strength: fsK = preview_sim.h kPvFsK of the strength (0.35, 0.65, 1.0, 1.35). Colours take
-// at most all of the look; the overlays follow the strength, Ultra above 1 only for the Night Visions (Thermal and Spirit
+// at most all of the look; the overlays follow the strength, Ultra above 1 only for the Night Visions and Infrared Vision (v3.81 Z1) (Thermal and Spirit
 // Vision are High at Ultra: PvFsLookApply, the user's v3.58 rule).
 static void HbtStrength(int look, float fsK, float *k, float *over)
 {
     if (!(fsK > 0.0f)) fsK = 0.0f;  // (NaN -> 0)
     *k = HbtClamp(fsK, 0.0f, 1.0f);
-    *over = (look == HBT_NV || look == HBT_MONO) ? HbtClamp(fsK, 0.0f, 1.35f) : *k;
+    *over = (look == HBT_NV || look == HBT_MONO || look == HBT_IR) ? HbtClamp(fsK, 0.0f, 1.35f) : *k;
 }
 
 static void HbtBuild(int look, float fsK, HbTheme *t)
@@ -134,15 +150,15 @@ static void HbtBuild(int look, float fsK, HbTheme *t)
 #undef HBT_MIX
     t->heat = look == HBT_THERMAL && t->k > 0.0f;
     t->flames = look == HBT_SPIRIT && t->over > 0.0f;
-    t->scan = (look == HBT_NV || look == HBT_MONO) && t->over > 0.0f;
+    t->scan = (look == HBT_NV || look == HBT_MONO || look == HBT_IR) && t->over > 0.0f;  // v3.81 V2: + Infrared Vision
     t->grain = t->scan;
     t->halo = look == HBT_NV && t->over > 0.0f;
-    t->scanA = look == HBT_MONO ? 0.16f : 0.22f;
-    t->grainA = look == HBT_MONO ? 0.25f : 0.35f;
+    t->scanA = look == HBT_MONO ? 0.16f : look == HBT_IR ? 0.14f : 0.22f;  // v3.81 V2: IR's thin, light scan lines
+    t->grainA = look == HBT_MONO ? 0.25f : look == HBT_IR ? 0.30f : 0.35f;
     t->haloA = 0.10f;
     t->flameA = 0.55f;
     t->haloRgb = 0x50FF50u;
-    t->grainRgb = look == HBT_MONO ? 0xFFFFFFu : 0xC8FFC0u;
+    t->grainRgb = look == HBT_MONO || look == HBT_IR ? 0xFFFFFFu : 0xC8FFC0u;
 }
 // The fill's colours at u (0..1 along the full bar) for a kind (0 monster, 1 ghost, 2 boss): the look's fill, or under
 // Thermal Vision the heat scale mixed from the stock fill by k. *top / *bot: 0xRRGGBB.

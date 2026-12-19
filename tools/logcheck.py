@@ -918,7 +918,7 @@ RZM370_SG = re.compile(r"^randomizer: monsters(?: session)?: (?:room \d+:\d+: n\
                        # v3.70 Codex GH370-002: the start and session lines are anchored (a mangled one used to match "Story Ghosts appear.+")
                        r"Story Ghosts appear: (?:Any Time|Story \(the default\)) \(\[Randomizer\] StoryGhosts [01]\); Any Time lifts only .+? "
                        r"\(wrapper .+?(?:private row at |13E stays a guard; row )[0-9A-F]{8}; byte-checked 00615408 / 004B58C0 / 004B59B1, "
-                       r"no exe byte written\); every crash, event, stock, Andrew, Richard 5:3 / stage-5 3BF, 0B / 0D v1 guard stays|"
+                       r"no exe byte written\); every crash, event, stock, Richard 5:3 / stage-5 3BF, 0B / 0D v1 guard stays|"
                        r"Story Ghosts appear (?:Any Time|Story); \d+ room plan\(s\) in Any Time; made past a guard only Any Time lifts: "
                        r"Cynthia \d+, Jasper \d+, Richard \d+; Cynthia's wrapper (?:in|NOT in): \d+ create\(s\), flag 13E set for \d+, "
                        r"story byte not as before after \d+, \d+ faulted; \d+ Cynthia placement\(s\) put back \(a script word was not stock\)|"

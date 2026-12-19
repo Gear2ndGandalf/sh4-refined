@@ -74,7 +74,7 @@ static int PpKey(int bloom, int grade, int lens) { return (bloom & 7) | (grade &
 // under them; Rust keeps the game's colours (grading runs). Bloom and the lens run under all four (none is special).
 #define PP_FILTERS 14
 static const unsigned char kPpGradeWith[PP_FILTERS] = { 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0 };
-static const unsigned char kPpBloomWith[PP_FILTERS] = { 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1 };
+static const unsigned char kPpBloomWith[PP_FILTERS] = { 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1 };  // v3.81 E1: [11] Infrared Vision 1 -> 0 (a special vision: its own glow, unit E2)
 static const unsigned char kPpLensWith[PP_FILTERS] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };  // v3.80 E5 D14: [8] 0 -> 1
 static int PpWith(const unsigned char *t, int filter) { return filter >= 0 && filter < PP_FILTERS ? t[filter] : 0; }
 
@@ -461,6 +461,7 @@ static void PpLensUv(float u, float v, float aspect, float k, float *ou, float *
 #define LN_F_NVMONO 6
 #define LN_F_THERMAL 7
 #define LN_F_GHOST 8
+#define LN_F_IR 11  // v3.81 E1: Infrared Vision (FXF_IRFILM)
 
 // the target strength from the nearest ghost's distance; NaN / negative -> 0 (no ghost), infinite -> 0
 static float LnCurve(float d)
@@ -488,7 +489,7 @@ typedef struct { float bulge, split, vig; } LnLook;
 static LnLook LnLookFor(int filter)
 {
     LnLook k = { 1.0f, 1.0f, 1.0f };
-    if (filter == LN_F_NV || filter == LN_F_NVMONO) k.split = 0.5f;  // the goggles: half the split
+    if (filter == LN_F_NV || filter == LN_F_NVMONO || filter == LN_F_IR) k.split = 0.5f;  // the goggles: half the split (v3.81 E1: Infrared Vision too)
     else if (filter == LN_F_THERMAL) k.split = 0.0f;                  // heat has no colour fringe
     else if (filter == LN_F_GHOST) k.split = 0.0f, k.vig = 0.0f;      // Spirit Vision has its own vignette: the bulge only
     return k;
@@ -696,6 +697,249 @@ static int PsLint(const PsTok *p, int maxTok, int *at, const char **why)
     if (at) *at = e ? ins : -1;
     if (why) *why = kPsLintWhy[e];
     return e;
+}
+
+// ---------------------------------------------------------------- v3.81 E2: the vision glow (the night visions' own glare)
+// Under Night Vision, Night Mono and Infrared Vision the bloom chain runs once on the UNFILTERED frame with a vision look
+// (post.inc PpPass / PpDraw: the bright pass sees real light), whatever the Bloom row says (Bloom Off still glares); the
+// screen FxPass composites it after the vision shader, where HILITE was (HILITE stays the fallback: no chain this frame).
+// k = the vision's k + the Bloom row's k (Off 0), at most VG_K_CAP: the glow ADDS to Bloom (the user's decision; NOTES_B's
+// multiplier is not used). Auto-gain, GPU only (no read back): the chain's 1/16 level averaged to one texel (L4 -> 4 x 4
+// -> 1 x 1), its luma m eased in a 1 x 1 target pair (ping-pong; up VG_UP_S, down VG_DOWN_S to 95 %, a step every
+// VG_TICK_S so 8-bit steps never stall), the composite x (1 + VG_BOOST m): a bright place (the Water Prison's outside,
+// Room 302's daylit windows) blinds, a dark room keeps a lamp's glare. The glow is capped at VG_CAP before the screen
+// blend: frame' = g + frame (1 - g) <= VG_CAP + (1 - VG_CAP) frame, so the screen never turns fully white.
+// Shaders (proven forms only; one constant each; <= 8 arithmetic):
+// COMP: t0..t2 the half-size glow (three taps), t3 the eased m (1 x 1, grey). c0 0.5, c1 1/3, c2 k B / 4, c3 k / 4,
+//   c4 luma, c5 tint x VG_CAP. out = sat(4 g (m k B / 4 + k / 4)) x tint x cap = sat(g k (1 + B m)) tint cap.
+// ADAPT: t0 the frame's mean (1 x 1), t1 the eased m so far (the other 1 x 1). c0 luma, c1 0, c2 aUp - aDown, c3 aDown.
+//   d = m - A; A' = sat(A + aDown d + (aUp - aDown) max(d, 0)) (up at aUp, down at aDown).
+enum { VG_NONE, VG_NV, VG_MONO, VG_IR, VG_N };
+#define VG_F_NV   5      // FXF_NV, FXF_NVMONO, FXF_IRFILM (post.inc asserts them)
+#define VG_F_MONO 6
+#define VG_F_IR   11
+#define VG_K_CAP  2.2f   // vision k + Bloom k, at most this
+#define VG_BOOST  1.8f   // the auto-gain: x (1 + B m); k B / 4 <= 1 (c2) up to the cap
+#define VG_CAP    0.85f  // the glow's most before the screen blend
+#define VG_UP_S   0.5f   // the eased m reaches 95 % of a rise in this time ...
+#define VG_DOWN_S 2.0f   // ... of a fall in this
+#define VG_TICK_S 0.1f   // one adapt step per this much real time (an 8-bit step per frame would stall going down)
+#define VG_DT_MAX 0.25f  // one step's time at most (a load's gap eases instead of jumping)
+#define VG_TH_ROW 0.12f  // with the Bloom row on: the threshold at most the row's + this (the row's taste lowers it)
+typedef struct { float th, gain, k, up, tint[3]; } VgLook;
+static const VgLook kVgBase[VG_N] = {
+    { 1.0f, 0.0f, 0.0f, 0.0f, { 0, 0, 0 } },
+    { 0.44f, 4.0f, 1.2f, 0.92f, { 0.30f, 1.00f, 0.40f } },  // Night Vision: green (NV_TINT)
+    { 0.44f, 4.0f, 1.0f, 0.92f, { 1.00f, 1.00f, 1.00f } },  // Night Mono: white
+    { 0.40f, 4.0f, 1.6f, 0.94f, { 0.94f, 1.00f, 1.04f } },  // Infrared Vision: IR white (the sensor flares most)
+};
+static int VgKind(int filter)
+{
+    return filter == VG_F_NV ? VG_NV : filter == VG_F_MONO ? VG_MONO : filter == VG_F_IR ? VG_IR : VG_NONE;
+}
+// The look under a filter with the Bloom row at bloomLevel (PPB_*): 1 = a vision glow (out filled), 0 = none
+static int VgLookFor(int filter, int bloomLevel, VgLook *out)
+{
+    const int v = VgKind(filter);
+    if (!out) return 0;
+    *out = kVgBase[0];
+    if (v == VG_NONE) return 0;
+    *out = kVgBase[v];
+    if (bloomLevel > PPB_OFF && bloomLevel < PPB_N) {
+        const float th = kPpBloom[bloomLevel].th + VG_TH_ROW;
+        out->k += kPpBloom[bloomLevel].k;
+        if (th < out->th) out->th = th;
+    }
+    if (out->k > VG_K_CAP) out->k = VG_K_CAP;
+    return 1;
+}
+static void VgAsBloom(const VgLook *v, PpBloomLook *b) { b->th = v->th, b->gain = v->gain, b->k = v->k, b->up = v->up; }
+// one adapt step's rate over dt seconds for a 95 % time of secs (as PpSkyEase): 0 .. 1
+static float VgRate(float dt, float secs)
+{
+    if (!(dt > 0.0f) || !(secs > 0.0f)) return 0.0f;
+    if (dt > VG_DT_MAX) dt = VG_DT_MAX;
+    return 1.0f - (float)exp(-3.0 * (double)dt / (double)secs);
+}
+static const PsTok kPsVgComp[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2), PS_TEX(3),
+    I_LRP, D_R(0), S_C(0), S_T(0), S_T(1),         // (t0 + t1) / 2
+    I_LRP, D_R(0), S_C(1), S_T(2), S_R(0),         // (t0 + t1 + t2) / 3: the glow
+    I_DP3, D_R(0), S_R(0), S_C(4),                 // its luma g
+    I_MUL, D_R(1), S_T(3), S_C(2),                 // m k B / 4
+    I_ADD, D_R(1), S_R(1), S_C(3),                 // + k / 4
+    I_MUL, D_R(0) | D_X2, S_R(0), S_R(1),          // g x .. x 2
+    I_ADD, D_R(0) | D_SAT, S_R(0), S_R(0),         // x 2, saturated
+    I_MUL, D_R(0), S_R(0), S_C(5),                 // x tint x cap
+    PS_END };
+static const PsTok kPsVgAdapt[] = { PS_VER, PS_TEX(0), PS_TEX(1),
+    I_DP3, D_R(0), S_T(0), S_C(0),                 // m = the frame's mean luma
+    I_SUB, D_R(1), S_R(0), S_T(1),                 // d = m - A
+    I_ADD, D_R(0) | D_SAT, S_R(1), S_C(1),         // max(d, 0)
+    I_MUL, D_R(0), S_R(0), S_C(2),                 // x (aUp - aDown)
+    I_MAD, D_R(0), S_R(1), S_C(3), S_R(0),         // + aDown d
+    I_ADD, D_R(0) | D_SAT, S_R(0), S_T(1),         // A + that
+    PS_END };
+static void VgZero(float c[8][4])
+{
+    int r, i;
+    for (r = 0; r < 8; ++r)
+        for (i = 0; i < 4; ++i) c[r][i] = 0.0f;
+}
+static void VgCompConsts(const VgLook *v, float c[8][4])
+{
+    const float k = v->k > VG_K_CAP ? VG_K_CAP : v->k < 0.0f ? 0.0f : v->k;
+    float kb = k * VG_BOOST * 0.25f;
+    int i;
+    VgZero(c);
+    if (kb > 1.0f) kb = 1.0f;
+    for (i = 0; i < 3; ++i) {
+        float t = v->tint[i] * VG_CAP;
+        c[0][i] = 0.5f, c[1][i] = 1.0f / 3.0f, c[2][i] = kb, c[3][i] = k * 0.25f;
+        c[5][i] = t > 1.0f ? 1.0f : t < 0.0f ? 0.0f : t;
+    }
+    c[4][0] = 0.299f, c[4][1] = 0.587f, c[4][2] = 0.114f;
+}
+// fresh = the 1 x 1 pair was just made (its content undefined): rate 1 both ways, so A' = m exactly
+static void VgAdaptConsts(float dt, int fresh, float c[8][4])
+{
+    const float up = fresh ? 1.0f : VgRate(dt, VG_UP_S), down = fresh ? 1.0f : VgRate(dt, VG_DOWN_S);
+    int i;
+    VgZero(c);
+    for (i = 0; i < 3; ++i) c[2][i] = up - down, c[3][i] = down;
+    c[0][0] = 0.299f, c[0][1] = 0.587f, c[0][2] = 0.114f;
+}
+// float models of the two shaders (tests, tools\post_mockup.py): g = the glow taps' mean colour, m = the eased mean
+static void VgCompPixel(const VgLook *v, const float g[3], float m, float out[3])
+{
+    float c[8][4], L, s;
+    int i;
+    VgCompConsts(v, c);
+    L = g[0] * c[4][0] + g[1] * c[4][1] + g[2] * c[4][2];
+    s = 4.0f * L * (m * c[2][0] + c[3][0]);
+    s = s < 0.0f ? 0.0f : s > 1.0f ? 1.0f : s;
+    for (i = 0; i < 3; ++i) out[i] = s * c[5][i];
+}
+static float VgAdaptStep(float A, const float mean[3], float dt, int fresh)
+{
+    float c[8][4], m, d, mx, r;
+    VgAdaptConsts(dt, fresh, c);
+    m = mean[0] * c[0][0] + mean[1] * c[0][1] + mean[2] * c[0][2];
+    d = m - A;
+    mx = d > 0.0f ? (d > 1.0f ? 1.0f : d) : 0.0f;
+    r = A + d * c[3][0] + mx * c[2][0];
+    return r < 0.0f ? 0.0f : r > 1.0f ? 1.0f : r;
+}
+
+// ---------------------------------------------------------------- v3.81 E3: Darkness (the game's lights taken away)
+// [ScreenEffects] Darkness = Off / Low / High / Pitch Black (fxrows.inc FxrDark: the row on Effects > Setup). One ps.1.1
+// pass, FIRST in post.inc PpDraw (before the bloom's bright pass, the grade and the lens): a "negative bloom".
+//   ramp = sat(g (L - th)); f = e - s ramp; out = t0 f lerp(1, t0, p)
+// e darkens everything, s takes the most off the lit parts (lamps, windows, a torch's spot: the lights removed), p (Pitch
+// Black) squares the picture so the shadows fall to black first. Every level is monotonic (a brighter pixel never ends up
+// darker than a dimmer one: tested). The strength a (0 .. 1) blends the look toward the plain frame (e -> 1, s, p -> 0):
+// a eases DK_EASE_S (linear) toward 1 in play (phase 0) and toward 0 in a cut-scene (phase 1); the pause, a menu and a
+// load hold it. Under Night Vision, Night Mono and Infrared Vision the darkness is lifted at once (DkGate 0): their glow
+// (post_sim.h Vg*, the bloom chain on the unfiltered frame) and their shaders see the real light, so the visions become
+// the way to see in the dark. Thermal / Spirit Vision keep it (what they draw after the scene pass stays bright).
+// Shader (proven forms; one constant each; 7 arithmetic): c0 luma x g / 4, c1 -th g / 4, c2 -s, c3 e (.a 1), c4 p (.a 0).
+//   dp3 r0 = L g / 4; add_x4_sat r0 = sat(g (L - th)); mul r1 = -s ramp; add r1 = f; mul r1 = t0 f; mul r0 = t0^2 f;
+//   lrp r0 = p (t0^2 f) + (1 - p) (t0 f). Alpha: f.a = 1, p.a = 0: the frame's alpha unchanged.
+enum { DK_OFF, DK_LOW, DK_HIGH, DK_PITCH, DK_N };
+static const char *const kDkName[DK_N] = { "Off", "Low", "High", "Pitch Black" };
+typedef struct { float e, s, th, g, p; } DkLook;
+static const DkLook kDkLook[DK_N] = {
+    { 1.00f, 0.00f, 1.00f, 1.0f, 0.00f },  // Off (never drawn)
+    { 0.72f, 0.20f, 0.50f, 2.0f, 0.00f },  // Low: a dim room, lamps lose their punch
+    { 0.50f, 0.18f, 0.45f, 2.0f, 0.40f },  // High: night; shadows sink
+    { 0.35f, 0.12f, 0.40f, 2.0f, 1.00f },  // Pitch Black: only lit spots read (a 20 % grey ends at 1.4 %)
+};
+#define DK_EASE_S 0.5f   // the strength's ease in / out (cut-scenes), linear
+#define DK_DT_MAX 0.25f  // one step's time at most
+#define DK_MIN    0.004f // below this strength: no pass
+static int DkLevel(int v) { return v > DK_OFF && v < DK_N ? v : DK_OFF; }
+static int DkParse(const char *s)  // the ini word (case and spaces ignored) or its number; -1 = not a value
+{
+    int v;
+    char t[16];
+    size_t n = 0;
+    if (!s) return -1;
+    for (; *s && n + 1 < sizeof t; ++s)
+        if (*s != ' ' && *s != '\t') t[n++] = (char)(*s >= 'A' && *s <= 'Z' ? *s + 32 : *s);
+    t[n] = 0;
+    if (n == 1 && t[0] >= '0' && t[0] < '0' + DK_N) return t[0] - '0';
+    for (v = 0; v < DK_N; ++v) {
+        const char *w = kDkName[v];
+        size_t i = 0, j = 0;
+        for (; w[j]; ++j) {
+            const char c = (char)(w[j] >= 'A' && w[j] <= 'Z' ? w[j] + 32 : w[j]);
+            if (c == ' ') continue;
+            if (t[i] != c) break;
+            ++i;
+        }
+        if (!w[j] && i == n) return v;
+    }
+    return -1;
+}
+// 1 = the darkness may show under this filter (0 under the three night visions: lifted)
+static int DkGate(int filter) { return VgKind(filter) == VG_NONE; }
+// the strength's target: 1 in play, 0 in a cut-scene; -1 = hold (the pause, a menu over the scene, out of gameplay)
+static int DkTarget(int level, int gameplay, int phase)
+{
+    if (DkLevel(level) == DK_OFF) return 0;
+    if (!gameplay) return -1;
+    return phase == 0 ? 1 : phase == 1 ? 0 : -1;
+}
+static float DkStep(float a, int target, float dt)
+{
+    float d;
+    if (!(a >= 0.0f && a <= 1.0f)) a = 0.0f;
+    if (target < 0 || !(dt > 0.0f)) return a;
+    if (dt > DK_DT_MAX) dt = DK_DT_MAX;
+    d = dt / DK_EASE_S;
+    if (target) return a + d >= 1.0f ? 1.0f : a + d;
+    return a - d <= 0.0f ? 0.0f : a - d;
+}
+// the look at strength a (0: the plain frame)
+static void DkLookAt(int level, float a, DkLook *o)
+{
+    const DkLook *L = &kDkLook[DkLevel(level)];
+    if (!(a > 0.0f)) a = 0.0f;
+    if (a > 1.0f) a = 1.0f;
+    o->e = 1.0f - a * (1.0f - L->e), o->s = a * L->s, o->th = L->th, o->g = L->g, o->p = a * L->p;
+}
+static const PsTok kPsPpDark[] = { PS_VER, PS_TEX(0),
+    I_DP3, D_R(0), S_T(0), S_C(0),                 // L g / 4
+    I_ADD, D_R(0) | D_X4 | D_SAT, S_R(0), S_C(1),  // ramp = sat(g (L - th))
+    I_MUL, D_R(1), S_R(0), S_C(2),                 // -s ramp
+    I_ADD, D_R(1), S_R(1), S_C(3),                 // f = e - s ramp
+    I_MUL, D_R(1), S_T(0), S_R(1),                 // t0 f
+    I_MUL, D_R(0), S_R(1), S_T(0),                 // t0^2 f
+    I_LRP, D_R(0), S_C(4), S_R(0), S_R(1),         // Pitch Black: toward t0^2 f
+    PS_END };
+static void DkConsts(const DkLook *L, float c[8][4])
+{
+    const float g4 = (L->g > 4.0f ? 4.0f : L->g < 0.0f ? 0.0f : L->g) * 0.25f;
+    int i;
+    VgZero(c);
+    c[0][0] = 0.299f * g4, c[0][1] = 0.587f * g4, c[0][2] = 0.114f * g4;
+    for (i = 0; i < 4; ++i) c[1][i] = -L->th * g4;
+    for (i = 0; i < 3; ++i) c[2][i] = -L->s, c[3][i] = L->e, c[4][i] = L->p;
+    c[3][3] = 1.0f;
+}
+// the shader's float model (tests, tools\dark_mockup.py)
+static void DkPixel(const DkLook *L, const float in[3], float out[3])
+{
+    float c[8][4], r, f;
+    int i;
+    DkConsts(L, c);
+    r = in[0] * c[0][0] + in[1] * c[0][1] + in[2] * c[0][2];
+    r = 4.0f * (r + c[1][0]);
+    r = r < 0.0f ? 0.0f : r > 1.0f ? 1.0f : r;
+    f = r * c[2][0] + c[3][0];
+    for (i = 0; i < 3; ++i) {
+        const float t = in[i] * f;
+        out[i] = c[4][i] * (t * in[i]) + (1.0f - c[4][i]) * t;
+    }
 }
 
 // The grade's pixel check (post.inc PpGradeCheck): four test colours drawn through the grading shader into a target of

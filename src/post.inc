@@ -67,8 +67,25 @@ static unsigned g_ppVram;
 static const DWORD g_fnPpResetNext = 0x4432F0;
 static int g_pxOn = 1;                   // v3.44 CS344: hidden [ScreenEffects] PixelCheck (also shadows.inc's)
 // v3.80 E5: the lens near a ghost (post_sim.h Ln*; the collector lensghost.inc)
-typedef char LnFilterIds[(LN_F_NV == FXF_NV && LN_F_NVMONO == FXF_NVMONO && LN_F_THERMAL == FXF_THERMAL && LN_F_GHOST == FXF_GHOST) ? 1 : -1];
+typedef char LnFilterIds[(LN_F_NV == FXF_NV && LN_F_NVMONO == FXF_NVMONO && LN_F_THERMAL == FXF_THERMAL && LN_F_GHOST == FXF_GHOST && LN_F_IR == FXF_IRFILM) ? 1 : -1];  // v3.81 E1: + Infrared Vision
+typedef char PpFiltersFit[PP_FILTERS == FXF_N && PP_FILTERS == FX_FILTERS ? 1 : -1];  // v3.81 E1: kPpGradeWith / kPpBloomWith / kPpLensWith: one entry per filter
 typedef char LnMeshFits[(LN_GX >= 16 && LN_GX <= 64 && LN_GY >= 10 && LN_GY <= 40) ? 1 : -1];
+// v3.81 E2: the vision glow (post_sim.h Vg*): the chain under NV / Mono / IR, its mean (4 x 4, 1 x 1) and the eased mean pair
+typedef char VgFilterIds[(VG_F_NV == FXF_NV && VG_F_MONO == FXF_NVMONO && VG_F_IR == FXF_IRFILM) ? 1 : -1];
+enum { VGR_4, VGR_M, VGR_A0, VGR_A1, VGR_N };
+static PpRt g_vgRt[VGR_N];
+static int g_vgFailed;                    // the glow off for this session (HILITE is drawn instead)
+static int g_vgCur;                       // which of VGR_A0 / VGR_A1 holds the eased mean now
+static int g_vgFresh = 1;                 // the pair was (re)made: the next step sets it to the mean at once
+static float g_vgAcc, g_vgT = -1.0f;      // real time since the last adapt step, the last frame's time (FxSecs)
+static LONG g_vgFrame = -1;               // g_fxFrame of the chain made (FxPass composites it in the same frame only) ...
+static int g_vgWhere = -1;                // ... and the same place (0 page, 1 scene, 3 paused scene)
+static VgLook g_vgLook;                   // the look made
+static volatile LONG g_vgQ;
+// v3.81 E3: Darkness ([ScreenEffects] Darkness, fxrows.inc FxrDark; post_sim.h Dk*): one pass first in PpDraw
+static float g_dkA, g_dkT = -1.0f;        // the eased strength (0 .. 1) and the last step's time (FxSecs)
+static int g_dkFailed;                    // off for this session (its shader could not be made)
+static volatile LONG g_dkQ;
 static float g_lnCu = 0.5f, g_lnCv = 0.5f, g_lnCk = 1.0f;  // the drawn centre (0..1 of the frame) and bulge kept, eased
 static float g_lnDist = -1.0f;            // this frame's nearest ghost (-1: none), for the logs
 static LnRoom g_lnRoom;                   // this room's lens time (the room line)
@@ -231,6 +248,9 @@ static void PpFreeAll(const char *why)
     int k, n = 0;
     for (k = 0; k < PPR_N; ++k)
         if (g_ppRt[k].tex) ++n, PpRtFree(&g_ppRt[k]);
+    for (k = 0; k < VGR_N; ++k)  // v3.81 E2: the vision glow's small targets
+        if (g_vgRt[k].tex) ++n, PpRtFree(&g_vgRt[k]);
+    g_vgFresh = 1, g_vgFrame = -1;
     g_ppPlanOk = 0;
     if (n) LogV("post effects: %s: %d render target(s) released (%.1f MB)", why, n, (float)had / (1024.0f * 1024.0f));
 }
@@ -242,6 +262,7 @@ static void PpFreeOld(const char *why)  // targets of an older device (each hold
         static int s_logged;
         if (!s_logged++) LogAnomaly("post", "releasing the bloom targets of an older Direct3D device faulted: forgotten instead (logged once)");
         memset(g_ppRt, 0, sizeof g_ppRt), g_ppVram = 0, g_ppPlanOk = 0;
+        memset(g_vgRt, 0, sizeof g_vgRt), g_vgFresh = 1, g_vgFrame = -1;  // v3.81 E2
     }
 }
 static void PpDeviceCheck(void *dev)
@@ -410,6 +431,101 @@ static int PpBloomChain(void *dev, void *frame, const PpBloomLook *L, const PpPl
         }
     }
     PpTex4(dev, NULL);
+    return 1;
+}
+// v3.81 E2: after the chain under a vision (still on our targets): when VG_TICK_S of real time has passed (or the pair is
+// new), the chain's smallest level averaged to 4 x 4 then 1 x 1 (PPMEAN), then one adapt step into the other target of the
+// eased pair (post_sim.h kPsVgAdapt). 1 = the eased mean is ready for the composite. A failure: the glow off (HILITE).
+static int g_vgDrawFails;
+static int VgMeanAdapt(void *dev, const PpPlan *pl, void *gameDs, float dt)
+{
+    float c[8][4];
+    int k, fresh = 0;
+    HRESULT hr;
+    for (k = 0; k < VGR_N; ++k) {
+        const int s = k == VGR_4 ? 4 : 1;
+        if (!g_vgRt[k].tex) fresh = 1;
+        if (!PpRtMake(dev, &g_vgRt[k], s, s)) {
+            g_vgFailed = 1;
+            Log("post effects: the vision glow off for this session: its small targets could not be made (the highlight flare instead)");
+            return 0;
+        }
+    }
+    if (fresh) g_vgFresh = 1;
+    g_vgAcc += dt > 0.0f ? dt : 0.0f;
+    if (!g_vgFresh && g_vgAcc < VG_TICK_S) return 1;
+    for (k = 0; k < 3; ++k) {  // 0: L4 -> 4 x 4 (taps a quarter cell off the centre); 1: 4 x 4 -> 1 x 1 (exact); 2: adapt
+        const int last = PPR_L1 + pl->levels - 1;
+        PpRt *dst = &g_vgRt[k == 0 ? VGR_4 : k == 1 ? VGR_M : (g_vgCur ? VGR_A0 : VGR_A1)];
+        if (!PpTarget(dev, dst, gameDs)) {
+            g_vgFailed = 1;
+            Log("post effects: the vision glow off for this session: a target could not be set (the highlight flare instead)");
+            return 0;
+        }
+        FxBase(dev);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 168 /*COLORWRITEENABLE*/, 0xF);
+        ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);
+        if (k < 2) {
+            ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[FXT_PPMEAN]);
+            PpPsc(dev, 0, 0.5f, 0.5f, 0.5f, 0.5f);
+            PpTex4(dev, k == 0 ? g_ppRt[last].tex : g_vgRt[VGR_4].tex);
+            hr = PpQuad4(dev, dst->w, dst->h, k == 0 ? 1.0f / 16.0f : 0.25f, k == 0 ? 1.0f / 16.0f : 0.25f);
+        } else {
+            VgAdaptConsts(g_vgAcc, g_vgFresh, c);
+            ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[FXT_VGADAPT]);
+            ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, c, 4);
+            PpTex4(dev, NULL);
+            ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, g_vgRt[VGR_M].tex);
+            ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 1, g_vgRt[g_vgCur ? VGR_A1 : VGR_A0].tex);
+            hr = PpQuad4(dev, 1, 1, 0.0f, 0.0f);
+        }
+        if (FAILED(hr)) {
+            PpTex4(dev, NULL);
+            if (++g_vgDrawFails >= 3) g_vgFailed = 1, Log("post effects: the vision glow off for this session: its draws failed 3 times (hr %08lX)", (unsigned long)hr);
+            return 0;
+        }
+    }
+    PpTex4(dev, NULL);
+    g_vgCur = !g_vgCur, g_vgFresh = 0, g_vgAcc = 0.0f, g_vgDrawFails = 0;
+    return 1;
+}
+// v3.81 E2: FxPass, right after the vision shader (FxPass's FxSave holds the device state; its FxRestore puts it back):
+// the glow made this frame at this place, screen-blended (ONE / INVSRCCOLOR) from the half size with the eased mean.
+// 1 = drawn; 0 = none this frame (the caller draws HILITE instead under the night visions).
+static int VgComposite(void *dev, int f, int where)
+{
+    float c[8][4];
+    HRESULT hr = E_FAIL;
+    const PpStep *s;
+    void *a;
+    if (g_vgFailed || g_ppDead || g_vgFrame != g_fxFrame || g_vgWhere != where || VgKind(f) == VG_NONE || !g_ppPlanOk) return 0;
+    a = g_vgRt[g_vgCur ? VGR_A1 : VGR_A0].tex;
+    if (!g_ppRt[PPR_L1].tex || !a || !FxShader(dev, FXT_VGCOMP)) return 0;
+    g_vgFrame = -1;  // once
+    s = &g_ppPlan.step[g_ppPlan.nsteps - 1];
+    __try {
+        VgCompConsts(&g_vgLook, c);
+        FxBase(dev);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 27 /*ALPHABLENDENABLE*/, 1);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 19 /*SRCBLEND*/, 2 /*ONE*/);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 20 /*DESTBLEND*/, 4 /*INVSRCCOLOR*/);
+        ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);
+        ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[FXT_VGCOMP]);
+        ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, c, 6);
+        PpTex4(dev, g_ppRt[PPR_L1].tex);
+        ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 3, a);
+        hr = PpQuad4(dev, (int)FxW(), (int)FxH(), s->du, s->dv);
+        PpTex4(dev, NULL);
+        ((SpSetRS_t)VT(dev, SPV_SETRS))(dev, 27 /*ALPHABLENDENABLE*/, 0);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_vgFailed = 1;
+        LogAnomaly("post", "the vision glow's composite faulted (code %08lX): the highlight flare instead for this session", GetExceptionCode());
+        return 0;
+    }
+    if (FAILED(hr)) {
+        if (++g_vgDrawFails >= 3) g_vgFailed = 1, Log("post effects: the vision glow off for this session: its composite failed 3 times (hr %08lX)", (unsigned long)hr);
+        return 0;
+    }
     return 1;
 }
 // the lens: the frame copy through a 40 x 24 mesh, the three channels from their own warped coordinates
@@ -857,7 +973,36 @@ static void PpCleanup(void)
     }
 }
 // One pass: the effects asked (each already checked), every state put back (PpCleanup). 1 = something was drawn.
-static int PpDraw(void *dev, int bloom, int grade, const LnArgs *ln, const PpBloomLook *bl)  // v3.66 WP366: + bl (the sky guard's look); v3.80 E5: ln (was the lens' strength)
+// v3.81 REV381-002: Darkness in its own guard: a fault here turns only Darkness off for the session (the other post
+// effects of this pass still draw; every pass below sets its own states and PpDraw's FxSave puts the device back).
+static int PpDarkPass(void *dev, const DkLook *dk)
+{
+    __try {
+        void *f0 = PpFrame();
+        if (f0) {
+            float c[8][4];
+            float off[4][2];
+            memset(off, 0, sizeof off);
+            DkConsts(dk, c);
+            FxBase(dev);
+            ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);
+            ((FxPsc_t)VT(dev, FXV_SETPSC))(dev, 0, c, 5);
+            ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, g_fxPs[FXT_PPDARK]);
+            PpTex4(dev, NULL);
+            ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, f0);
+            FxQuad4(dev, off);
+            ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, NULL);
+            return 1;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_dkFailed = 1;
+        LogAnomaly("post", "the Darkness pass faulted (code %08lX): Darkness is off for this session", GetExceptionCode());
+    }
+    return 0;
+}
+
+static int g_vgMade;  // v3.81 E2: PpDraw made the vision glow (chain + eased mean) this pass
+static int PpDraw(void *dev, int bloom, int grade, const LnArgs *ln, const PpBloomLook *bl, const VgLook *vg, float vgDt, const DkLook *dk)  // v3.66 WP366: + bl (the sky guard's look); v3.80 E5: ln (was the lens' strength); v3.81 E2: + vg (the vision glow's look, NULL = none), vgDt; E3: + dk (Darkness, NULL = none)
 {
     PpCtx *cx = &g_ppCtx;
     void *frame = NULL;
@@ -872,25 +1017,35 @@ static int PpDraw(void *dev, int bloom, int grade, const LnArgs *ln, const PpBlo
     cx->armed = 1;
     cx->full = cx->sv.vp;
     cx->full.x = cx->full.y = 0, cx->full.w = (DWORD)w, cx->full.h = (DWORD)h;
-    if (bloom && ((pl = PpPlanFor((int)w, (int)h)) == NULL ||
+    g_vgMade = 0;
+    // v3.81 E3: Darkness FIRST, on the back buffer (the frame so far through kPsPpDark, no blending): the bloom's bright pass,
+    // the grade and the lens below read the darkened frame (PpFrame again), so a lamp's halo goes with its light. Never
+    // under the night visions (PpPass passes NULL there): the vision glow's chain reads the real light.
+    if (dk) drew = PpDarkPass(dev, dk);
+    if (vg) bloom = 0;  // v3.81 E2: (never both: kPpBloomWith is 0 under the three visions)
+    if ((bloom || vg) && ((pl = PpPlanFor((int)w, (int)h)) == NULL ||
                   FAILED(((GetSurf_t)VT(dev, PPV_GETRT))(dev, &cx->rt)) || !cx->rt)) {
         if (cx->rt) ((Release_t)VT(cx->rt, VT_RELEASE))(cx->rt);
         cx->rt = NULL;
-        bloom = 0;
+        bloom = 0, vg = NULL;
     }
     if (cx->rt && FAILED(((GetSurf_t)VT(dev, PPV_GETDS))(dev, &cx->ds))) cx->ds = NULL;
-    if (bloom || grade) frame = PpFrame();
-    if (frame && bloom) {
+    if (bloom || vg || grade) frame = PpFrame();
+    if (frame && (bloom || vg)) {
+        PpBloomLook vb;
+        if (vg) VgAsBloom(vg, &vb);
         cx->offRt = 1;  // from here a fault leaves a bloom target set: PpCleanup sets the back buffer again
-        chain = PpBloomChain(dev, frame, bl, pl, cx->ds);  // v3.66 WP366: the guarded look (was kPpBloom[g_pp[PPE_BLOOM]])
+        chain = PpBloomChain(dev, frame, vg ? &vb : bl, pl, cx->ds);  // v3.66 WP366: the guarded look (was kPpBloom[g_pp[PPE_BLOOM]]); v3.81 E2: or the vision's, on the unfiltered frame
+        if (chain && vg) g_vgMade = VgMeanAdapt(dev, pl, cx->ds, vgDt);  // v3.81 E2: FxPass composites it after the vision shader
         hr = ((PpSetRT_t)VT(dev, PPV_SETRT))(dev, cx->rt, cx->ds);  // the back buffer again (and the full viewport)
         ((Viewport_t)VT(dev, FXV_SETVP))(dev, &cx->full);
         if (SUCCEEDED(hr)) cx->offRt = 0;
         if (FAILED(hr)) {
             static volatile LONG s_q;
             if (LogQuota(&s_q, 5)) LogAnomaly("post", "the game's render target could not be set back (hr %08lX)", (unsigned long)hr);
-            chain = grade = 0, lensS = 0.0f;
+            chain = grade = 0, lensS = 0.0f, g_vgMade = 0;
         }
+        if (vg) chain = 0;  // v3.81 E2: no composite here (FxPass's, after the vision shader)
     }
     if (frame && grade) {  // the frame through the grading shader (no blending)
         float c[6][4];
@@ -1000,11 +1155,18 @@ static int PpPass(int where)
 {
     void *dev = DEV;
     const int f = PpFilterNow(), b = PpGet(PPE_BLOOM), g = PpGet(PPE_GRADE), l = PpGet(PPE_LENS);
-    int doB, doG, k;
-    float ls;
+    int doB, doG, doV, k;
+    float ls, vgDt = 0.0f;
     LnArgs ln;       // v3.80 E5: the lens drawn (strength, centre, filter)
     PpBloomLook bl;  // v3.66 WP366: the look drawn (the sky guard's)
-    if (!g_ppOn || g_ppDead || (!b && !g && !l)) return 0;
+    // v3.81 E2: the vision glow runs whatever the rows say (Bloom Off still glares)
+    const int vgWant = VgKind(f) != VG_NONE && !g_vgFailed && g_ppResetHook && !g_ppFailed[PPE_BLOOM];
+    // v3.81 E3: Darkness: the level, lifted under the night visions, at the eased strength (the page preview: full)
+    const int dl = DkLevel(FxrDark());
+    const float da = dl && !g_dkFailed && DkGate(f) ? (where == 0 ? 1.0f : g_dkA) : 0.0f;
+    int doD = da >= DK_MIN;
+    DkLook dk;
+    if (!g_ppOn || g_ppDead || (!b && !g && !l && !vgWant && !doD)) return 0;
     if (!dev || !*(void *volatile *)0x13DC3A0 || !FxOnBackBuffer(dev)) return 0;
     FxDeviceCheck(dev);
     PpDeviceCheck(dev);
@@ -1016,25 +1178,58 @@ static int PpPass(int where)
     if (doB && !(FxShader(dev, FXT_PPBRIGHT) && FxShader(dev, FXT_PPMEAN) && FxShader(dev, FXT_PPUP) && FxShader(dev, FXT_PPCOMP)))
         PpFail(PPE_BLOOM, "a pixel shader could not be made", E_FAIL), doB = 0;
     if (doG && !FxShader(dev, FXT_PPGRADE)) PpFail(PPE_GRADE, "its pixel shader could not be made", E_FAIL), doG = 0;
+    doV = vgWant;
+    if (doV && !(FxShader(dev, FXT_PPBRIGHT) && FxShader(dev, FXT_PPMEAN) && FxShader(dev, FXT_PPUP) && FxShader(dev, FXT_VGADAPT) &&
+                 FxShader(dev, FXT_VGCOMP))) {
+        g_vgFailed = 1, doV = 0;
+        Log("post effects: the vision glow off for this session: a pixel shader could not be made (the highlight flare instead)");
+    }
+    if (doV) {  // v3.81 E2: the look (vision k + the Bloom row's k, capped) and the real time since the last pass
+        static int s_key = -1;
+        const float now = FxSecs();
+        const int key = f << 4 | (int)g_pp[PPE_BLOOM];
+        VgLookFor(f, (int)g_pp[PPE_BLOOM], &g_vgLook);
+        vgDt = g_vgT < 0.0f ? 0.0f : now - g_vgT;
+        g_vgT = now;
+        if (where == 1 && key != s_key && LogQuota(&g_vgQ, 20))
+            s_key = key, LogV("post effects: the vision glow under %s: threshold %.2f, strength %.2f (vision + Bloom %s, at most %.1f), auto-gain up to x %.1f",
+                 kFxName[FX_FILTER][f], g_vgLook.th, g_vgLook.k, kPpName[PPE_BLOOM][g_pp[PPE_BLOOM]], VG_K_CAP, 1.0f + VG_BOOST);
+    }
     if (ls >= PP_LENS_MIN && where == 1) g_bgGpuLensStamp = g_bgFrameNo, ls = BgGpuLevel() >= BGG_LENS ? 0.0f : ls;  // v3.69 DF369: the GPU ladder's level 4 (fix 2: the lens has its own level; was level 3 with depth of field)
     if (ls >= PP_LENS_MIN && !FxShader(dev, FXT_PPLENS)) PpFail(PPE_LENS, "its pixel shader could not be made", E_FAIL), ls = 0.0f;
     if (b) PpNote(PPE_BLOOM, doB ? 1 : PpWith(kPpBloomWith, f) ? 3 : 2, f, where);
     if (g) PpNote(PPE_GRADE, doG ? 1 : PpWith(kPpGradeWith, f) ? 3 : 2, f, where);
     if (l && ls >= PP_LENS_MIN) PpNote(PPE_LENS, 1, f, where);
     else if (l && !PpWith(kPpLensWith, f)) PpNote(PPE_LENS, 2, f, where);
-    if (!doB && !doG && ls < PP_LENS_MIN) return 0;
+    if (doD && !FxShader(dev, FXT_PPDARK)) {  // v3.81 E3
+        g_dkFailed = 1, doD = 0;
+        Log("post effects: Darkness off for this session: its pixel shader could not be made");
+    }
+    if (doD) {
+        static int s_key = -1;
+        const int key = dl << 4 | f;
+        DkLookAt(dl, da, &dk);
+        if (where == 1 && da >= 1.0f && key != s_key && LogQuota(&g_dkQ, 20))
+            s_key = key, LogV("post effects: Darkness %s drawn first (before Bloom, the grade, the lens and the filter %s): x %.2f, lights x %.2f%s",
+                 kDkName[dl], kFxName[FX_FILTER][f], dk.e, dk.e - dk.s, dk.p > 0.0f ? ", shadows squared" : "");
+    }
+    if (!doB && !doG && !doV && !doD && ls < PP_LENS_MIN) return 0;
     if (doB) PpSkyLook(where, &bl);  // v3.66 WP366
     else bl = kPpBloom[g_pp[PPE_BLOOM]];
     __try {
         ln.s = ls, ln.filter = f;
         if (where == 0) ln.u = LN_PV_U, ln.v = LN_PV_V, ln.k = 1.0f;
         else ln.u = g_lnCu, ln.v = g_lnCv, ln.k = g_lnCk;
-        return PpDraw(dev, doB, doG, &ln, &bl);  // v3.66 WP366: + the guarded look; v3.80 E5: the lens' arguments
+        {
+            const int drew = PpDraw(dev, doB, doG, &ln, &bl, doV ? &g_vgLook : NULL, vgDt, doD ? &dk : NULL);  // v3.66 WP366: + the guarded look; v3.80 E5: the lens' arguments; v3.81 E2: + the vision glow; E3: + Darkness
+            if (g_vgMade) g_vgFrame = g_fxFrame, g_vgWhere = where;
+            return drew;
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         PpCleanup();  // v3.43 REV343 PP343-001: the render target, viewport, states and references put back first
         g_ppDead = 1;
         for (k = 0; k < PPE_N; ++k) g_ppFailed[k] = 1;
-        LogAnomaly("post", "a post effects pass faulted (code %08lX): Bloom, Colour Grading and the Otherworld Lens are off for this session",
+        LogAnomaly("post", "a post effects pass faulted (code %08lX): Bloom, Colour Grading, the Otherworld Lens and Darkness are off for this session",
                    GetExceptionCode());
     }
     return 0;
@@ -1105,15 +1300,28 @@ static void PpLensFrame(void)
     }
 }
 // FxSceneFrame, every scene frame (before the filter); capture = the frame whose copy becomes the pause picture
+// v3.81 E3: Darkness' strength, one step per scene frame (post_sim.h DkTarget / DkStep): in in play, out in a cut-scene
+// (0.5 s each), held in the pause, a menu or out of gameplay; Off: 0 at once (the next level eases in from nothing)
+static void DkFrame(void)
+{
+    const float now = FxSecs();
+    const float dt = g_dkT < 0.0f ? 0.0f : now - g_dkT;
+    const int level = DkLevel(FxrDark());
+    const int target = DkTarget(level, FxGameplay(), *(volatile int *)0xFD5C20);
+    g_dkT = now;
+    g_dkA = level == DK_OFF ? 0.0f : DkStep(g_dkA, target, dt);
+}
 static void PpScene(int capture)
 {
     if (!g_ppOn) return;
     PpLensFrame();
+    DkFrame();  // v3.81 E3
     if (capture) g_ppCopyKey = PpKeyNow();
     // v3.75 C2-07: Bloom Off frees its DEFAULT targets here, at the next scene frame (game thread; PpSet may run on the ini
     // watcher's thread, so not there). Was: kept until the next device reset (6.3 MB at 3440x1440).
-    if (!g_pp[PPE_BLOOM] && g_ppVram) PpFreeOld("bloom off");
-    if (g_ppDead || (!g_pp[PPE_BLOOM] && !g_pp[PPE_GRADE] && !g_pp[PPE_LENS]) || !PpSceneGate()) return;
+    if (!g_pp[PPE_BLOOM] && g_ppVram && VgKind(PpFilterNow()) == VG_NONE) PpFreeOld("bloom off");  // v3.81 E2: kept under a vision (its glow)
+    if (g_ppDead || (!g_pp[PPE_BLOOM] && !g_pp[PPE_GRADE] && !g_pp[PPE_LENS] && VgKind(PpFilterNow()) == VG_NONE && g_dkA < DK_MIN) ||
+        !PpSceneGate()) return;  // v3.81 E3: + Darkness (Off: g_dkA 0, the v3.80 test)
     BG_RUN(BGC_POST, PpPass(1));
 }
 // FxBackdropFrame: the settings changed during this pause (the frozen copy shows the old ones)

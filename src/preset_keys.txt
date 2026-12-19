@@ -187,6 +187,7 @@
 [Room302] WalkSpeed
 [ScreenEffects] Bloom
 [ScreenEffects] Cutscenes
+[ScreenEffects] Darkness
 [ScreenEffects] DofCutscene
 [ScreenEffects] DofPlay
 [ScreenEffects] Filter
@@ -195,6 +196,7 @@
 [ScreenEffects] FogColour
 [ScreenEffects] FogDensity
 [ScreenEffects] FogScatter
+[ScreenEffects] FogStyle
 [ScreenEffects] Grading
 [ScreenEffects] Lens
 [ScreenEffects] NoiseColour

@@ -162,7 +162,7 @@ static float SkFlashA(int phase, float u, float r, float ang, float secs)
     return SkSat(1.0f - (1.0f - w) * (1.0f - g));  // the two lights together (screen)
 }
 // The light of a look (the flash's colour where it touches that look): the special filters' own light, else white-gold
-enum { SKL_PLAIN, SKL_NV, SKL_MONO, SKL_THERMAL, SKL_SPIRIT, SKL_N };
+enum { SKL_PLAIN, SKL_NV, SKL_MONO, SKL_THERMAL, SKL_SPIRIT, SKL_IR, SKL_N };  // v3.81 E1: + SKL_IR
 static const float kSkGold[3] = { 1.00f, 0.90f, 0.66f };
 static const float kSkLight[SKL_N][3] = {
     { 1.00f, 0.90f, 0.66f },  // no filter / CRT / Vivid / Sepia / Old Film / Vignette: white-gold
@@ -170,6 +170,7 @@ static const float kSkLight[SKL_N][3] = {
     { 0.92f, 0.92f, 0.92f },  // Night Mono: grey-white
     { 1.00f, 0.95f, 0.80f },  // Thermal Vision: white-hot, the palette's top
     { 0.70f, 0.82f, 1.00f },  // Spirit Vision: pale spirit blue
+    { 1.00f, 1.00f, 1.00f },  // v3.81 E1 Infrared Vision: white (the near-IR sensor flaring)
 };
 // in = 1: from the user's look (from) into Spirit Vision; 0: from Spirit Vision back to the user's look (to = from)
 // v3.80 E1: visLook = the look of the chosen vision (SKL_NV .. SKL_SPIRIT); SkFlashRgb is the Spirit Vision case
@@ -224,14 +225,15 @@ static int SkChordStep(SkChord *c, unsigned long now, int heldL, int heldR)
 // Options map: "10 s" on screen, "10" in the ini)
 static const int kSkDurS[5] = { 0, 10, 20, 30, 60 }, kSkCoolS[5] = { 0, 5, 10, 30, 60 };
 // v3.80 E1: [Gameplay] SpiritKey is Toggle Vision: Off or one of the four special filters (the Filter row's own ini words)
-enum { SKV_OFF, SKV_NV, SKV_MONO, SKV_THERMAL, SKV_SPIRIT, SKV_N };
-static const char *const kSkSetIni[SKV_N] = { "Off", "Night Vision", "Night Vision Mono", "Thermal", "Spirit Vision" };  // the ini words
-static const char *const kSkShow[SKV_N] = { "Off", "Night Vision", "Night Mono", "Thermal Vision", "Spirit Vision" };   // the screen words
-// the Filter each value switches to: screenfx.inc FXF_NONE, FXF_NV, FXF_NVMONO, FXF_THERMAL, FXF_GHOST (spiritkey.inc asserts them)
-static const int kSkTargetFx[SKV_N] = { 0, 5, 6, 7, 8 };
+// v3.81 E1: + SKV_IR = 5 (appended: values 0..4 keep their meaning)
+enum { SKV_OFF, SKV_NV, SKV_MONO, SKV_THERMAL, SKV_SPIRIT, SKV_IR, SKV_N };
+static const char *const kSkSetIni[SKV_N] = { "Off", "Night Vision", "Night Vision Mono", "Thermal", "Spirit Vision", "Infrared Vision" };  // the ini words
+static const char *const kSkShow[SKV_N] = { "Off", "Night Vision", "Night Mono", "Thermal Vision", "Spirit Vision", "Infrared Vision" };   // the screen words
+// the Filter each value switches to: screenfx.inc FXF_NONE, FXF_NV, FXF_NVMONO, FXF_THERMAL, FXF_GHOST, FXF_IRFILM (spiritkey.inc asserts them)
+static const int kSkTargetFx[SKV_N] = { 0, 5, 6, 7, 8, 11 };
 static int SkTargetOf(int v) { return v > 0 && v < SKV_N ? kSkTargetFx[v] : 0; }
 // the look of the vision (SKL_*, below) the flash joins
-static int SkVisionLook(int v) { return v == SKV_NV ? SKL_NV : v == SKV_MONO ? SKL_MONO : v == SKV_THERMAL ? SKL_THERMAL : v == SKV_SPIRIT ? SKL_SPIRIT : SKL_PLAIN; }
+static int SkVisionLook(int v) { return v == SKV_NV ? SKL_NV : v == SKV_MONO ? SKL_MONO : v == SKV_THERMAL ? SKL_THERMAL : v == SKV_SPIRIT ? SKL_SPIRIT : v == SKV_IR ? SKL_IR : SKL_PLAIN; }
 // The ini word: an ini word or its screen word (case-blind); the old On / 1 = Spirit Vision; 0 = Off; else Off (*known 0)
 static int SkVisionParse(const char *s, int *known)
 {

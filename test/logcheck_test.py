@@ -3512,7 +3512,7 @@ def test_pk366():
 def test_gh370():  # v3.70 Codex GH370-002: the Story Ghosts start / session lines are anchored
     st = ("randomizer: monsters: Story Ghosts appear: Story (the default) ([Randomizer] StoryGhosts 0); Any Time lifts only G-CY flag 130, "
           "G-JA 236, G-RI 38F and G-CY 13E through Cynthia's create wrapper (wrapper installed: private row at 01234567; byte-checked "
-          "00615408 / 004B58C0 / 004B59B1, no exe byte written); every crash, event, stock, Andrew, Richard 5:3 / stage-5 3BF, 0B / 0D v1 guard stays")
+          "00615408 / 004B58C0 / 004B59B1, no exe byte written); every crash, event, stock, Richard 5:3 / stage-5 3BF, 0B / 0D v1 guard stays")
     se = ("randomizer: monsters session: Story Ghosts appear Any Time; 3 room plan(s) in Any Time; made past a guard only Any Time lifts: "
           "Cynthia 1, Jasper 0, Richard 2; Cynthia's wrapper in: 4 create(s), flag 13E set for 4, story byte not as before after 0, "
           "0 faulted; 0 Cynthia placement(s) put back (a script word was not stock)")

@@ -2,7 +2,7 @@
 
     py -3.10 -I tools\\filter_mockup.py OUT_DIR
 
-The constants are read from src\\fxlook_sim.h (RR_*, kIrM), and the maths is the shaders' (kPsRedRem, kPsIrFilm):
+The constants are read from src\\fxlook_sim.h (RR_*, IRV_* / kIrTint), and the maths is the shaders' (kPsRedRem, kPsIrFilm):
 per pixel, float, the same clamps (_sat) as the ps.1.1 tokens, on the 8-bit picture; Low / Medium = the plain picture laid
 back at 1 - k (preview.inc PvFsMix, k 0.35 / 0.65), Ultra = the constants built with k 1.35 (FxRrConsts / FxIrConsts).
 Not modelled: the GPU's register precision (ps.1.1 may run at 8..12-bit fixed point on old hardware; through GOG's
@@ -28,31 +28,42 @@ K = {'Low': 0.35, 'Medium': 0.65, 'High': 1.0, 'Ultra': 1.35}
 def consts():
     s = open(os.path.join(ROOT, 'src', 'fxlook_sim.h'), encoding='utf-8').read()
     f = lambda n: float(re.search(r'#define %s\s+([-0-9.]+)f' % n, s).group(1))
-    rows = re.findall(r'\{\s*([-0-9.]+)f,\s*([-0-9.]+)f,\s*([-0-9.]+)f,\s*([-0-9.]+)f\s*\}', s.split('kIrM[3][4]')[1])[:3]
-    return (f('RR_WG'), f('RR_WB'), np.array([f('RR_GAIN_R'), f('RR_GAIN_G'), f('RR_GAIN_B')]),
-            np.array([[float(x) for x in r] for r in rows]))
+    tint = re.findall(r'([-0-9.]+)f', s.split('kIrTint[3]')[1].split(';')[0])[:3]
+    ir = {'w': np.array([f('IRV_WR'), f('IRV_WG'), f('IRV_WB')]), 'lift': f('IRV_LIFT'), 'boost': f('IRV_BOOST'),
+          'hi': f('IRV_HI'), 'tint': np.array([float(x) for x in tint])}  # v3.81 E2: Infrared Vision (was kIrM)
+    return (f('RR_WG'), f('RR_WB'), f('RR_GAIN'), ir)  # v3.81 E4: one scalar gain (folded into the grey)
 
 
 WG, WB, GAIN, IRM = consts()
 sat = lambda x: np.clip(x, 0.0, 1.0)
 
 
-def red_remains(t0, k):  # FxRrConsts + kPsRedRem
-    c1 = np.array([1.0, -WG, -WB])  # v3.80 E3: one mask at every strength (E2 divided the green / blue weights: Ultra drew weaker)
-    c2 = 0.5 + (GAIN - 0.5) * k
-    L = t0 @ LUMA
-    m = t0 @ c1
-    for _ in range(4):
-        m = sat(m + m)
-    m = m * k  # v3.80 E3: c3 = k / 2, mul_x2: Ultra lerps the kept reds past the picture (more saturated)
-    r = m[..., None] * t0 + (1.0 - m[..., None]) * L[..., None]
-    return sat(2.0 * r * c2)
+RR_PULSE = 0.0  # v3.81 E4: the heartbeat's pulse in the still (main() draws a calm and a beat sheet)
 
 
-def infrared(t0, k):  # FxIrConsts + kPsIrFilm
-    M = np.clip((np.eye(3) + (IRM[:, :3] - np.eye(3)) * k) * 0.5, -1, 1)
-    off = np.clip(IRM[:, 3] * k * 0.5, -1, 1)
-    return sat(2.0 * (t0 @ M.T + off))
+def red_remains(t0, k):  # FxRrConsts (+ FxRrBeat) + kPsRedRem (v3.81 E4: lifted soft mask, red ghost, heartbeat)
+    p = RR_PULSE
+    c1 = np.array([1.0, -WG, -WB])
+    b = min(hdef('RR_SAT', SRC) * k, 1.0)
+    glow = min(hdef('RR_GLOW', SRC) * k, 1.0)
+    glow = min(glow * (1 + hdef('RR_BEAT_GLOW', SRC) * p), 1.0)
+    b = min(b * (1 + hdef('RR_BEAT_SAT', SRC) * p), 1.0)
+    H = t0.shape[0]
+    g = hdef('RR_GHOST_PX', SRC) * H / 720.0
+    t1 = tap(t0, g, 0.5 * g)
+    w = sat(2.0 * sat(4.0 * (t0 @ c1))) * 2.0 * b
+    L = (t0 @ LUMA) * (1.0 + GAIN * k)
+    r = L[..., None] + w[..., None] * (t0 - L[..., None])
+    r[..., 0] += w * t1[..., 0] * glow
+    return sat(r)
+
+
+def infrared(t0, k):  # FxIrConsts + kPsIrFilm (v3.81 E2: Infrared Vision; the overlays and the glow not drawn here)
+    Y = (t0 @ IRM['w'])[..., None]
+    lift = np.clip(IRM['lift'] * k * IRM['tint'], -1, 1)
+    boost = np.clip(IRM['boost'] * k * IRM['tint'], -1, 1)
+    h = sat(3.0 * (Y - IRM['hi']))
+    return sat(Y + lift * (Y - Y * Y) + boost * h)
 
 
 # ---------------------------------------------------------------- v3.80 E3: Otherworld Rust, Memo Sketch
@@ -62,7 +73,7 @@ def hdef(name, txt):
 
 SRC = open(os.path.join(ROOT, 'src', 'fxlook_sim.h'), encoding='utf-8').read()
 SFX = open(os.path.join(ROOT, 'src', 'screenfx.inc'), encoding='utf-8').read()
-RU_TILES, RU_REACH, RU_GAIN = hdef('RU_TILES', SRC), hdef('RU_REACH', SRC), hdef('RU_GAIN', SRC)
+RU_TILES = hdef('RU_TILES', SRC)  # v3.81 E4: the pits' tiles (RU_REACH / RU_GAIN and the stain are gone)
 MS_TILES, MS_WASH, MS_PAPER_MAX = hdef('MS_TILES', SRC), hdef('MS_WASH', SRC), hdef('MS_PAPER_MAX', SRC)
 MS_INK = np.array([hdef('MS_INK_R', SRC), hdef('MS_INK_G', SRC), hdef('MS_INK_B', SRC)])
 GV = {n: hdef(n, SFX) for n in ('GV_LIFT', 'GV_EDGE_PX', 'GV_GRADE_PX', 'GV_MIX', 'GV_THRESH')}
@@ -184,25 +195,36 @@ def tap(img, dx, dy):  # the frame copy at an offset in pixels (LINEAR, CLAMP)
 TEX = {}
 
 
-def rust(t0, k):  # FxRuConsts + kPsRust (t1 the stain tiled RU_TILES down the height, t2 the vignette)
+def pits_tex():  # v3.81 E4: FxRuPit / FxRuTexel (grey)
+    x, y, u, v = grid()
+    n = 0.30 * fl_pnoise(u, v, 8, 8, 0x52B1) + 0.45 * fl_pnoise(u, v, 24, 24, 0x52B2) + 0.25 * fl_pnoise(u, v, 48, 48, 0x52B3)
+    p = np.clip(0.5 + 2.0 * (n - 0.5), 0, 1)
+    return q8tex(np.repeat(p[..., None], 3, -1))
+
+
+def rust(t0, k):  # v3.81 E4: FxRuConsts + kPsRust over the line mask (t0 M, t1 M above, t2 the plain frame, t3 the pits)
     H, W = t0.shape[:2]
-    if 'rust' not in TEX:
-        TEX['rust'], TEX['vig'] = rust_tex(), vig_tex()
-    C = screen_tex(TEX['rust'], H, W, RU_TILES * W / H, RU_TILES, True)
-    v = screen_tex(TEX['vig'], H, W, 1.0, 1.0, False)[..., 0]
-    a = RU_REACH * k
-    g = min(RU_GAIN * k, 1.0) * np.array([1.0, 0.97, 0.94])
-    c1 = min(0.5 * a, 1.0)
-    w = sat(2.0 * (t0 @ (-0.5 * a * LUMA) + c1) - v)
-    d = C[..., 0]
-    return sat(t0 + 2.0 * (C - 2.0 * d[..., None] * t0) * g * w[..., None])
+    if 'pits' not in TEX:
+        TEX['pits'] = pits_tex()
+    key = ('mask', id(t0), False)
+    if key not in TEX:
+        TEX[key] = sketch_mask(t0)
+    M = TEX[key]
+    Mu = tap(np.repeat(M[..., None], 3, -1), 0, -hdef('RU_RUN_PX', SRC) * H / 720.0)[..., 0]
+    P = screen_tex(TEX['pits'], H, W, RU_TILES * W / H, RU_TILES, True)[..., 0]
+    tint = np.array([float(x) for x in re.findall(r'([-0-9.]+)f', SRC.split('kRuTint[3]')[1].split(';')[0])[:3]])
+    c1, c2, c3 = (min(0.5 * hdef(n, SRC) * k, 1.0) for n in ('RU_EDGE', 'RU_RUN', 'RU_BASE'))
+    E = 2.0 * (M * c1 + Mu * c2 + c3)
+    L = t0 @ LUMA
+    m = sat(E * (1.0 - L) - hdef('RU_PITS', SRC) * P)[..., None]
+    return sat(m * 2.0 * L[..., None] * tint + (1.0 - m) * t0)
 
 
-def sketch_mask(t0):  # Spirit Vision's three passes (GvPass: lift, edge, grade), the grade's line colour white
+def sketch_mask(t0, ultra=False):  # Spirit Vision's three passes (GvPass: lift, edge, grade), the grade's line colour white
     H = t0.shape[0]
     unit = H / 720.0
     lift = q8tex(t0 + 2.0 * GV['GV_LIFT'] * (t0 - t0 * t0))  # each pass lands in the 8-bit back buffer, then is copied
-    d = GV['GV_EDGE_PX'] * unit
+    d = GV['GV_EDGE_PX'] * unit * (hdef('MS_EDGE_U', SRC) if ultra else 1.0)  # v3.81 E4: Memo Ultra's own edges
     dX = tap(lift, d, 0) - tap(lift, -d, 0)
     dY = tap(lift, 0, d) - tap(lift, 0, -d)
     e = q8tex(8.0 * (dX * dX + dY * dY).sum(-1))
@@ -210,21 +232,28 @@ def sketch_mask(t0):  # Spirit Vision's three passes (GvPass: lift, edge, grade)
     r = GV['GV_GRADE_PX'] * unit
     blur = (tap(e3, -r, -0.5 * r) + tap(e3, r, -0.5 * r) + tap(e3, 0, r)) / 3.0
     m = GV['GV_MIX'] * blur + (1 - GV['GV_MIX']) * e3
-    return q8tex(8.0 * np.maximum(m - GV['GV_THRESH'], 0.0))[..., 0]
+    th = GV['GV_THRESH'] * (hdef('MS_THRESH_U', SRC) if ultra else 1.0)
+    return q8tex(8.0 * np.maximum(m - th, 0.0))[..., 0]
 
 
-def sketch(t0, k):  # FxMsConsts + kPsSketch over the mask (t0 its copy, t1 the plain frame, t2 the paper)
+def sketch(t0, k):  # FxMsConsts + kPsSketch over the mask (t0 its copy, t1 the plain frame, t2 the paper, t3 the grain)
     H, W = t0.shape[:2]
+    ultra = k > 1.01  # v3.81 E4: Ultra = High stronger (lighter wash, heavier lines, ink x 1.15, grain)
     if 'paper' not in TEX:
         TEX['paper'] = paper_tex()
-    key = ('mask', id(t0))
+    key = ('mask', id(t0), ultra)
     if key not in TEX:
-        TEX[key] = sketch_mask(t0)
+        TEX[key] = sketch_mask(t0, ultra)
     M = TEX[key]
     P = screen_tex(TEX['paper'], H, W, MS_TILES * W / H, MS_TILES, True)
-    D = min(MS_WASH * k, 1.0)
-    s = (t0 @ (D * LUMA) + (1.0 - D))[..., None]
-    ink = np.minimum(MS_INK * k, 1.0)
+    D = hdef('MS_WASH_U', SRC) if ultra else min(MS_WASH * k, 1.0)
+    G = hdef('MS_GRAIN_U', SRC) if ultra else 0.0
+    gpx = hdef('MS_GRAIN_PX', SRC) * H / 720.0  # FXX_NOISE: grey 0.5 + 1.3 gauss, a texel gpx pixels
+    rng = np.random.default_rng(7)
+    n = 0.5 + 1.3 * (rng.random((H // max(1, int(gpx)) + 2, W // max(1, int(gpx)) + 2, 3)).mean(-1) - 0.5)
+    n = np.repeat(np.repeat(n, max(1, int(round(gpx))), 0), max(1, int(round(gpx))), 1)[:H, :W]
+    s = (t0 @ (D * LUMA) + (1.0 - D) + G * (n - 0.5))[..., None]
+    ink = np.minimum(MS_INK * (hdef('MS_INK_U', SRC) if ultra else k), 1.0)
     return sat(P * s - M[..., None] * ink * P * s)
 
 
@@ -278,13 +307,23 @@ def sheet(name, src, fn, title, path, tw=480):
 
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(STAGING, 'v380', 'filter_stills')
+    global RR_PULSE
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(STAGING, 'v381', 'filter_stills')
+    only = sys.argv[2].split(',') if len(sys.argv) > 2 else None  # v3.81 E4: e.g. "red,rust,sketch"
     os.makedirs(out, exist_ok=True)
     for i, (name, src) in enumerate(sources()):
-        sheet(name, src, red_remains, 'Red Remains', os.path.join(out, 'red_remains_%d.png' % i))
-        sheet(name, src, infrared, 'Infrared Film', os.path.join(out, 'infrared_film_%d.png' % i))
-        sheet(name, src, rust, 'Rust (Otherworld Rust)', os.path.join(out, 'rust_%d.png' % i))  # v3.80 E3
-        sheet(name, src, sketch, 'Memo Sketch', os.path.join(out, 'memo_sketch_%d.png' % i))
+        if not only or 'red' in only:
+            RR_PULSE = 0.0
+            sheet(name, src, red_remains, 'Red Remains (calm)', os.path.join(out, 'red_remains_%d.png' % i))
+            RR_PULSE = 1.0  # v3.81 E4: the top of a heartbeat
+            sheet(name, src, red_remains, 'Red Remains (a heartbeat)', os.path.join(out, 'red_remains_beat_%d.png' % i))
+            RR_PULSE = 0.0
+        if not only or 'ir' in only:
+            sheet(name, src, infrared, 'Infrared Film', os.path.join(out, 'infrared_film_%d.png' % i))
+        if not only or 'rust' in only:
+            sheet(name, src, rust, 'Rust (Otherworld Rust)', os.path.join(out, 'rust_%d.png' % i))  # v3.80 E3; v3.81 E4
+        if not only or 'sketch' in only:
+            sheet(name, src, sketch, 'Memo Sketch', os.path.join(out, 'memo_sketch_%d.png' % i))
 
 
 if __name__ == '__main__':

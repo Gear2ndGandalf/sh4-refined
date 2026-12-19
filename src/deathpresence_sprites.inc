@@ -15,7 +15,7 @@ static float DpLookC(void) { return g_dpLook == 2 ? 0.0f : g_dpLook == 1 ? 0.08f
 // night vision filaments, drawn after the NV shader (review DP3272-001: their final colour): green-white in green night
 // vision, near white in monochrome
 static const float kDpNvGreen[3] = { 0.55f, 0.90f, 0.60f }, kDpNvMono[3] = { 0.80f, 0.84f, 0.80f };
-#define kDpNvCol (g_fx[FX_FILTER] == FXF_NVMONO ? kDpNvMono : kDpNvGreen)
+#define kDpNvCol ((g_fx[FX_FILTER] == FXF_NVMONO || g_fx[FX_FILTER] == FXF_IRFILM) ? kDpNvMono : kDpNvGreen)  // v3.81 E1: Infrared Vision is grey-white
 static int g_dpDiag;  // (v3.27.2: the probe draws its own untextured quads, outside the sprite list: no suppression)
 static float g_dpZMul = 1.0f;  // the depth probe's scale (PLAN 2.4); 1 otherwise
 

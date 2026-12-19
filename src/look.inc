@@ -281,6 +281,7 @@ static int LkRowGrey(int slot, int row)
     if (!g_lkOn || (unsigned)slot >= 3) return 0;
     if (SkLkGrey(g_slotPage[slot], row)) return 1;  // v3.62 SK362: Spirit Duration / Cooldown while Spirit Key is Off (spiritkey.inc)
     if (Lk65RowGrey(g_slotPage[slot], row)) return 1;  // v3.65 RZ365A: Include Room / the Types folders / Supply Weights, the weight rows
+    if (DifLkGrey(g_slotPage[slot], row)) return 1;  // v3.81 L0: Difficulty outside a game (difficulty.inc; R2)
     if (FogLkGrey(g_slotPage[slot], row)) return 1;  // v3.80 E4: Fog Density / Colour / Scatter while Fog is Off (dof.inc)
     k = LkDepOfRow(g_slotPage[slot], row);
     return k >= 0 && !LkRuleOn(kLkRule[k]);

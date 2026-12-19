@@ -221,8 +221,8 @@ static void TestLooks(void)
     LnLook L;
     for (f = 0; f < PP_FILTERS; ++f) {
         L = LnLookFor(f);
-        if (f == LN_F_NV || f == LN_F_NVMONO)
-            CHECK(L.bulge == 1.0f && L.split == 0.5f && L.vig == 1.0f, "Night Vision / Mono (%d): bulge + vignette, half the split", f);
+        if (f == LN_F_NV || f == LN_F_NVMONO || f == LN_F_IR)  // v3.81 E1: Infrared Vision = Night Vision's split
+            CHECK(L.bulge == 1.0f && L.split == 0.5f && L.vig == 1.0f, "Night Vision / Mono / Infrared (%d): bulge + vignette, half the split", f);
         else if (f == LN_F_THERMAL)
             CHECK(L.bulge == 1.0f && L.split == 0.0f && L.vig == 1.0f, "Thermal: bulge + vignette, no split");
         else if (f == LN_F_GHOST)

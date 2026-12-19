@@ -679,7 +679,7 @@ static int FiDrawC(const BYTE *task, BYTE *model)
             if (g_fiMode == FI_MODE_OFF || frac >= 1.0f || *(volatile int *)0xFD5C20 == 1 || pd == FI_PD_FOREIGN) {
                 e->state = FI_E_DONE;  // in, switched off, a cut-scene began, or a draw state of its own now: the game's draw
             } else {
-                const float t = FiTransparency(frac, own);
+                const float t = LvCompose(FiTransparency(frac, own), g_vlFiK);  // v3.81 V1: x the lens veil's share (veil.inc; 1 = v3.80)
                 if (g_fiPortalN && g_fiVpStamp != g_fxFrame) FiVpCapture();
                 if (t > 0.0f) FI_SEE_THROUGH(model, t);  // (t >= 1: 0x45C880 draws nothing, as the game's own fades)
                 done = t > 0.0f;
@@ -2310,3 +2310,5 @@ static float FiBodyShown(const BYTE *task, const BYTE *work, unsigned id)
     if (k < 0 || g_fiTab.e[k].state != FI_E_FADE) return 1.0f;
     return FiFrac((float)(g_fiClock - g_fiTab.e[k].t0), g_fiSec);
 }
+
+#include "veil_draw.inc"  // v3.81 V1: the lens veil's bodies (declared in veil.inc; they need screenfx.inc, post.inc and Fade In)

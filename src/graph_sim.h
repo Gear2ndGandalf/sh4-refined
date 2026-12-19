@@ -35,7 +35,8 @@
 #define GR_MAX_LABEL 40      // worst case: the matrix's 26 row names + title + picked line + legend (about 6)
 #define GR_LABEL_CHARS 47    // a label's text (the caps of the NUL in text[48])
 #define GR_DIM 1             // cannot appear now: drawn at a third of the brightness
-#define GR_HAND 2            // set by hand: a dot over its bar
+#define GR_HAND 2            // set by hand: a dot over its bar (v3.81 G3: and a bright outline round it, Bars)
+#define GR_SECTS 4           // v3.81 G3: Bars' section headers
 #define GR_ODDS_LINES 8      // entry lines of the Odds list around the picked one (the rest line comes on top)
 #define GR_PI 3.14159265358979f
 // a bounded printf: cuts instead of calling the invalid-parameter handler (names come from outside)
@@ -60,6 +61,10 @@ typedef struct {
     // v3.80 G3, GR_TABLE only: n lines (name = the line name, group = its marker colour, GR_HAND = it changes, GR_DIM = it stays);
     // cellA = the NOW text, cellB = the text after the change (NULL = one cell); head = the two column names. Cells: 9 characters.
     const char *cellA[GR_MAX_IN], *cellB[GR_MAX_IN], *head[2];
+    // v3.81 G3, GR_BARS only: nSect (0 .. GR_SECTS) section headers under the floor: sect[k] starts at entry sectAt[k] (ascending) and runs to
+    // the next one; a thin divider marks each start after the first
+    const char *sect[GR_SECTS];
+    int sectAt[GR_SECTS], nSect;
     int rev;                 // the caller's revision of those texts: they are pointers, and GraphSet (graph.inc) rebuilds only when the input differs byte for byte
     float x, y, w, h;        // the rectangle (pixels)
     int scale;               // the text's font pixel size: 1, 2 or 3
@@ -334,7 +339,8 @@ static void GrBars(GrCtx *c, const GrIn *in, const GrWork *w, float px0, float p
 {
     GrOut *o = c->o;
     const int u = w->u;
-    const float dotRow = (float)(5 * u), markRow = (float)(6 * u);
+    const int nSect = in->nSect < 0 ? 0 : in->nSect > GR_SECTS ? GR_SECTS : in->nSect;
+    const float dotRow = (float)(5 * u), markRow = (float)(6 * u) + (nSect ? (float)(8 * u) : 0.0f);   // v3.81 G3: + the header row
     const float base = py1 - markRow, hmax = base - (py0 + dotRow);
     const float slot = (px1 - px0) / (float)w->n, gap = slot >= 4.0f ? 1.0f : 0.0f;
     int i;
@@ -357,11 +363,25 @@ static void GrBars(GrCtx *c, const GrIn *in, const GrWork *w, float px0, float p
         if (in->e[i].flags & GR_HAND) {
             const float mx = 0.5f * (x0 + x1), t = h > 0.0f ? base - h : base;
             GrQuad(c, mx - 1.5f, t - 4.0f, mx + 1.5f, t - 1.0f, GR_HOLD, -1);
+            {   // v3.81 G3: a bright outline round the bar (at least 3 high: a zero bar's slot too)
+                const float yt = base - (h > 3.0f ? h : 3.0f) - 1.0f, yb = base + 1.0f;
+                GrQuad(c, x0 - 1.0f, yt, x1 + 1.0f, yt + 1.0f, GR_HOLD, -1);
+                GrQuad(c, x0 - 1.0f, yb - 1.0f, x1 + 1.0f, yb, GR_HOLD, -1);
+                GrQuad(c, x0 - 1.0f, yt, x0, yb, GR_HOLD, -1);
+                GrQuad(c, x1, yt, x1 + 1.0f, yb, GR_HOLD, -1);
+            }
         }
         if (pk) {   // the marker: a triangle under the bar's foot
             const float mx = 0.5f * (x0 + x1), hh = (float)(4 * u);
             GrTriAdd(c, mx, base + 2.0f, mx + hh, base + 2.0f + hh, mx - hh, base + 2.0f + hh, GR_PICK, -1);
         }
+    }
+    for (i = 0; i < nSect; ++i) {   // v3.81 G3: the section headers (HEAL / AMMO / ..) in the row under the floor, a divider where one starts
+        const int a = in->sectAt[i] < 0 ? 0 : in->sectAt[i] > w->n ? w->n : in->sectAt[i];
+        const int b = i + 1 < nSect ? (in->sectAt[i + 1] > w->n ? w->n : in->sectAt[i + 1]) : w->n;
+        const float xa = px0 + slot * (float)a, xb = px0 + slot * (float)b, ty = py1 - (float)(7 * u);
+        if (a > 0) GrQuad(c, xa, base + 1.0f, xa + 1.0f, py1, GR_REST, -1);
+        if (b > a && in->sect[i]) GrText(c, in->sect[i], xa + 2.0f, ty, GR_TEXT2, xb - xa - 3.0f);
     }
 }
 
@@ -634,6 +654,10 @@ static void GrTable(GrCtx *c, const GrIn *in, int u)
     const float pitch = (float)(PERF_LINE_H * u), x = c->x0;
     float ly = c->y0 + 1.0f;
     int n = in->n < 0 ? 0 : in->n > GR_TABLE_LINES ? GR_TABLE_LINES : in->n, i;
+    {   // v3.81 G1: the lines that fit between the heads and the rectangle's bottom (a short rectangle drops the last lines, never overruns)
+        const int room = (int)((c->y1 - (ly + 2.0f * pitch) + 0.01f) / pitch);
+        if (c->y1 > c->y0 && room < n) n = room < 0 ? 0 : room;
+    }
     o->empty = 0, o->nEnt = n;
     if (in->title && in->title[0]) GrText(c, in->title, x + (float)(4 * u), ly, GR_TEXT, 0.0f);
     ly += pitch;
@@ -649,11 +673,11 @@ static void GrTable(GrCtx *c, const GrIn *in, int u)
         }
         GrText(c, in->e[i].name, x + (float)(GR_TBL_NAME * u), ly, tc, (float)(GR_TBL_NAME_CHARS * PERF_ADV * u - u));
         GrText(c, in->cellA[i], x + (float)(GR_TBL_A * u), ly, changed ? GR_TEXT2 : tc, (float)(GR_TBL_CELL_CHARS * PERF_ADV * u - u));
-        if (changed && in->cellB[i]) {
+        if (in->cellB[i]) {   // v3.81 G1: a changed line "> value" (bright); a line that stays "  value" (dim; the font has no "="): both columns are real values
             char b[GR_LABEL_CHARS + 1], cut[GR_TBL_CELL_CHARS + 1];
             GrFit(cut, in->cellB[i], GR_TBL_CELL_CHARS);
-            GrPrintf(b, sizeof b, "> %s", cut);
-            GrText(c, b, x + (float)(GR_TBL_ARROW * u), ly, GR_TEXT, 0.0f);
+            GrPrintf(b, sizeof b, changed ? "> %s" : "  %s", cut);
+            GrText(c, b, x + (float)(GR_TBL_ARROW * u), ly, changed ? GR_TEXT : tc, 0.0f);
         }
     }
 }

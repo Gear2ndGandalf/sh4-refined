@@ -453,6 +453,37 @@ static char SpEmit(SpFrame *f, const float *p, float dist, float ph, float u)
     return 0;
 }
 
+// v3.81 V2: Item Shine's look under the filter this frame's scene pass draws (shtheme_sim.h; hudbars.inc ShThemeNow, the
+// same gate as the enemy bars' look): Infrared Vision a bigger, brighter white glint; Memo Sketch an ink star (alpha-blended
+// sepia) with a small white core added over it; every other filter, none, or FilterThemes=0: v3.80's shine exactly (the
+// filter paints it). Each list point is copied, resized and re-weighted per pass (layer 0 the glow, 1 the star: SpTryItem's
+// order), then drawn with SparkleDrawList.
+static int ShThemeNow(void);  // hudbars.inc (included later): SHT_*
+static void SpDrawThemed(const SpPt *pts, int n, int depth, int stencil)
+{
+    static SpPt t[SP_MAX * 2];  // game thread only
+    static int s_last = -1;
+    const int look = ShThemeNow();
+    int pass, i, m;
+    if (n <= 0) return;
+    if (n > SP_MAX * 2) n = SP_MAX * 2;
+    if (look != s_last) {
+        if (s_last >= 0 || look != SHT_STOCK) Log("items: the shine wears %s", kShtName[look > SHT_STOCK && look < SHT_N ? look : SHT_STOCK]);
+        s_last = look;
+    }
+    if (look == SHT_STOCK) {  // v3.80's single additive pass, the points as they are
+        SparkleDrawList(pts, n, SHT_STOCK, 0, depth, stencil);
+        return;
+    }
+    for (pass = 1; pass >= 0; --pass) {  // the ink first (Memo Sketch), then the additive glint / core
+        for (i = m = 0; i < n; ++i) {
+            t[m] = pts[i];
+            if (ShtPoint(look, pass, i & 1, &t[m].size, &t[m].alpha)) ++m;
+        }
+        if (m) SparkleDrawList(t, m, look, pass, depth, stencil);
+    }
+}
+
 static void SparkleFrameC(void)
 {
     static SpFrame fr;  // game thread only; too big for the hook's stack
@@ -604,8 +635,8 @@ static void SparkleFrameC(void)
             Log("%s", b);
         }
     }
-    if (fr.np) SparkleDrawList(fr.pts, fr.np, 0xFFF0C8, g_spDepth, 0);
-    if (fr.npS) SparkleDrawList(fr.ptsS, fr.npS, 0xFFF0C8, 0, 1);  // v3.60 FQ360: through the marks (the stencil test)
+    if (fr.np) SpDrawThemed(fr.pts, fr.np, g_spDepth, 0);  // v3.81 V2: the filter's shine look (was SparkleDrawList, 0xFFF0C8)
+    if (fr.npS) SpDrawThemed(fr.ptsS, fr.npS, 0, 1);  // v3.60 FQ360: through the marks (the stencil test)
     if (fr.nSee) {  // v3.60 FQ360
         static DWORD s_room = 0xFFFFFFFFu;
         g_spSeeN += (DWORD)fr.nSee;
