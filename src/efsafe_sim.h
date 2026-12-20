@@ -124,6 +124,13 @@ static int GfArriveVerdict(int gateOn, int stockYes, int tagged, int filesOk)
     if (!gateOn || !stockYes || tagged) return GF_ARRIVE_STOCK;
     return filesOk == 1 ? GF_ARRIVE_FILES : GF_ARRIVE_NOFILES;
 }
+// v3.82.1 fix 2 (Codex JF-A-001): as GfArriveVerdict, and flameRefuse = jflame_sim.h JfArriveRefuses for this record
+// (0 for every type but Jasper 0D v0): an untagged stock yes with flameRefuse is refused even with the gate off
+static int GfArriveVerdictJf(int gateOn, int stockYes, int tagged, int filesOk, int flameRefuse)
+{
+    if (stockYes && !tagged && flameRefuse) return GF_ARRIVE_NOFILES;
+    return GfArriveVerdict(gateOn, stockYes, tagged, filesOk);
+}
 // the hook's answer to the game: a no for files, else the stock answer untouched
 static int GfArriveAnswer(int verdict, int stockAnswer) { return verdict == GF_ARRIVE_NOFILES ? 0 : stockAnswer; }
 

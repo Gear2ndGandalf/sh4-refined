@@ -4,6 +4,13 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.82.1 (new, not yet tested in game; the last tested version is v3.72.2)
+
+A crash fix for v3.82.0. Nothing else changes; no ini key is added or rewritten.
+
+- The randomizer could make Jasper in a room where the game has not loaded the textures of his flames (it loads them in only a few rooms). The game then crashed as he faded in, for example in the Subway with Gameplay > Randomizer > Chances > Enemy Spawns > Ghosts Appear set to Any Time (after his death the same could happen with Story). Jasper is now made only in rooms where his flame textures are loaded; anywhere else that enemy stays as placed. Enemy copies, ghosts that follow you through a door and ghosts that come back to a room use the same test.
+- The log's randomizer session summary counts how many times Jasper was kept out for this.
+
 ## v3.82.0 (new, not yet tested in game; the last tested version is v3.72.2)
 
 Fine Tune gets three new rows, Effects > Setup shows the preview picture, and the Otherworld Lens preview behaves as in play. No new ini key.

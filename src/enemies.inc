@@ -106,6 +106,7 @@
 #include "chase_sim.h"  // v3.60 EF360: the door chase by distance (the pure rules)
 #include "efsafe_sim.h"  // v3.61 EF361: a followed ghost's files (QA 17) and its down as the game's placeholder (Issue 10)
 #include "pincopy_sim.h"  // v3.62 EN362: Sword-pinned ghost copies stay pinned (QA 21; pincopy.inc)
+#include "jflame_sim.h"  // v3.82.1 JF3821: Jasper is made only where his flame textures are (the 004C5585 crash)
 // v3.56 MERGE: worldvisit.inc (the one world-visit rule) is included by sh4windowmod.c before randomizer.inc
 
 #define ENM_LIST_MAX 40      // at most 40 enemies in the room list (Death Presence tracks 64)
@@ -1426,7 +1427,68 @@ static int EnmTypeKeys(int type, int variant, unsigned *keys, int max)
     for (id = 0; id < 128; ++id) n = EnmKeyAdd(keys, n, max, ((DWORD(__cdecl *)(int, int, int))0x467470)(type, variant, id));
     return n;
 }
-static int EnmLoadedHere(int type, int variant)
+// v3.82.1 JF3821 (jflame_sim.h): Jasper's (0D v0) flame textures, slots 0x0B..0x0E, asked through the game's own getters
+// (the read the crashing 0x4C5570 makes, but tested): the table words and the getters' bytes are checked once (the game
+// thread; FileLookupResident 0x5736D0 may be Playable Eileen's hook: it keeps the contract), each getter is then called
+// in __try (FileLookupResident + the block lookup 0x419330: reads only). 1 = his draw finds every picture in this room.
+static int g_enmJfCode;          // 0 not checked yet, 1 stock, -1 not (no Jasper where Refined decides)
+static LONG g_enmJfOut;          // the session: makes of Jasper refused for his flame textures (EnmEnsureFiles)
+static int g_enmJfFaultSaid;
+static int EnmJfCodeOk(void)
+{
+    if (!g_enmJfCode) {
+        static const Site kJf[] = {
+            { 0x4C4FA0, { 0x6A, 0x00, 0x68, 0xBF, 0xF0, 0x00, 0xF0, 0xE8, 0x54, 0x05, 0x00, 0x00, 0x83, 0xC4, 0x08, 0xC3 }, 16 },
+            { 0x4C4FB0, { 0x6A, 0x01, 0x68, 0xBF, 0xF0, 0x00, 0xF0, 0xE8, 0x44, 0x05, 0x00, 0x00, 0x83, 0xC4, 0x08, 0xC3 }, 16 },
+            { 0x4C4FC0, { 0x6A, 0x00, 0x68, 0xBF, 0xF0, 0x01, 0xF0, 0xE8, 0x34, 0x05, 0x00, 0x00, 0x83, 0xC4, 0x08, 0xC3 }, 16 },
+            { 0x4C4F80, { 0x6A, 0x00, 0x68, 0x20, 0xF0, 0x03, 0xF0, 0xE8, 0x74, 0x05, 0x00, 0x00, 0x83, 0xC4, 0x08, 0xC3 }, 16 },
+            { 0x4C5500, { 0x8B, 0x44, 0x24, 0x04, 0x50, 0xE8, 0xC6, 0xE1, 0x0A, 0x00, 0x83, 0xC4, 0x04, 0x85, 0xC0, 0x75, 0x01,
+                          0xC3, 0x89, 0x44, 0x24, 0x04, 0xE9, 0x15, 0x3E, 0xF5, 0xFF }, 27 },  // FileLookupResident, then 0x419330
+            { 0x5736D0, { 0x56, 0x57, 0x8B, 0x7C, 0x24, 0x0C, 0x8B, 0xC7 }, 8 },  // FileLookupResident
+            // v3.82.1 JF-01: the block lookup 4C5500 jumps to (SgAnimeClipGetBlock: file + offset[index], the whole function;
+            // reads only, no write, no allocation; no relocation in it; hooked by neither Refined nor Playable Eileen)
+            { 0x419330, { 0x8B, 0x4C, 0x24, 0x04, 0x8B, 0x44, 0x24, 0x08, 0x8B, 0x44, 0x81, 0x10, 0x03, 0xC1, 0xC3 }, 15 },
+        };
+        int ok = 1, i;
+        __try {
+            for (i = 0; i < JF_SLOT_N && ok; ++i)
+                ok = *(const DWORD *)(ULONG_PTR)(JF_TABLE_VA + 16u * (JF_SLOT_FIRST + i)) == kJfGetter[i];
+            for (i = 0; i < (int)(sizeof kJf / sizeof kJf[0]) && ok; ++i)
+                ok = SiteOk(&kJf[i]) || (kJf[i].va == 0x5736D0 && PeHookedCallee(kJf[i].va, "enemies (Jasper's flame textures)"));
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            ok = 0;
+        }
+        g_enmJfCode = ok ? 1 : -1;
+        if (!ok)
+            Log("enemies: Jasper's flame texture getters (table 00617C28, 004C4FA0 / 004C4FB0 / 004C4FC0 / 004C4F80, 004C5500, 005736D0, 00419330) are "
+                "not the stock ones (another mod?): Refined makes no Jasper (0D v0) for the session");
+    }
+    return g_enmJfCode;
+}
+static int EnmJfHere(int type, int variant)  // a JF_* verdict (JF_OK for every type but Jasper 0D v0)
+{
+    const int needs = JfNeedsFlames(type, variant);
+    unsigned images = 0;
+    int faulted = 0, codeOk = 0, i, v;
+    if (!needs) return JF_OK;
+    codeOk = EnmJfCodeOk();
+    if (codeOk == 1) {
+        __try {
+            for (i = 0; i < JF_SLOT_N; ++i)
+                if (((void *(__cdecl *)(void))(ULONG_PTR)kJfGetter[i])() != NULL) images |= 1u << i;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            faulted = 1;
+        }
+    }
+    v = JfVerdict(needs, codeOk, images, faulted);
+    if (v == JF_FAULT && !g_enmJfFaultSaid++)
+        LogAnomaly("enemies", "Jasper's flame textures: a getter faulted in room %d:%d: no Jasper is made here (logged once)", ENM_STAGE,
+                   ENM_ROOM);
+    return v;
+}
+// v3.82.1 fix 2: the files of the type's create only (v3.82.0's EnmLoadedHere; GfArriveGate asks it for a game-made Jasper
+// when the flame getters are not the stock ones: JfArriveSkipsFlames)
+static int EnmCreateFilesHere(int type, int variant)
 {
     unsigned keys[ENM_TYPE_KEYS];  // v3.33 REV333-ENM-001 (was 8: later motion files were dropped silently)
     const int n = EnmTypeKeys(type, variant, keys, ENM_TYPE_KEYS);
@@ -1435,6 +1497,11 @@ static int EnmLoadedHere(int type, int variant)
     for (i = 0; i < n; ++i)
         if (!EnmResident(keys[i])) return 0;
     return 1;
+}
+static int EnmLoadedHere(int type, int variant)
+{
+    if (EnmJfHere(type, variant) != JF_OK) return 0;  // v3.82.1 JF3821: his draw needs them too (no file of his create)
+    return EnmCreateFilesHere(type, variant);
 }
 // v3.33 EN333: makes a type's files resident in this room: the missing whole files are requested, read to the end and set
 // up as the room loader does. Only from EnmWrap (the room load, before the room's script: no event holds an arena mark,
@@ -1509,6 +1576,13 @@ static int EnmEnsureFiles(int type, int variant, int *loadedKb)
     g_enmFilesWhy = "";
     n = EnmTypeKeys(type, variant, keys, ENM_TYPE_KEYS);
     if (!n) return g_enmFilesWhy = "the type has no model file", 0;
+    {   // v3.82.1 JF3821: before any read (a refused Jasper reads nothing); the file is not loadable for him (the stage's)
+        const int jf = EnmJfHere(type, variant);
+        if (jf != JF_OK) {
+            InterlockedIncrement(&g_enmJfOut);
+            return g_enmFilesWhy = kJfWhy[jf], 0;
+        }
+    }
     return EnmEnsureFileKeys(keys, n, loadedKb);
 }
 // ---------------------------------------------------------------- v3.61 EF361: a ghost that followed you (efsafe_sim.h)
@@ -1561,12 +1635,36 @@ static int GfFilesOkGuarded(int type, int variant)
         return -2;
     }
 }
+// v3.82.1 fix 2 (Codex pass 2 JF-A-001 / JF-C-001): Jasper's flame verdict for the arrival, guarded (a fault = JF_FAULT)
+// and the create files alone (a game-made Jasper while the getters are not the stock ones), guarded (-2 = it faulted)
+static int GfJfGuarded(int type, int variant)
+{
+    __try {
+        return EnmJfHere(type, variant);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return JF_FAULT;
+    }
+}
+static int GfCreateFilesGuarded(int type, int variant)
+{
+    __try {
+        return EnmCreateFilesHere(type, variant) ? 1 : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -2;
+    }
+}
 static int g_gfFaultSaid;
 static int GfArriveGate(const BYTE *rec, int room, int r)
 {
     const int type = *(const short *)(rec + 0x24), variant = *(const signed char *)(rec + 0x33);
     const int from = *(const signed char *)(rec + 0x37);
-    const int files = g_gfArriveIni && r ? GfFilesOkGuarded(type, variant) : -1;
+    // JF_OK for every type but Jasper 0D v0 (no game call then); asked whatever GhostArriveFiles says (JF-A-001)
+    const int jf = r ? GfJfGuarded(type, variant) : JF_OK;
+    // JF-C-001: JF_NOT_STOCK = Refined made no Jasper this session: this one is the game's, his create files only (v3.82.0)
+    const int files = g_gfArriveIni && r ? (JfArriveSkipsFlames(jf) ? GfCreateFilesGuarded(type, variant)
+                                                                    : GfFilesOkGuarded(type, variant))
+                                         : -1;
+    const int flames = JfArriveRefuses(jf);
     int v;
     if (files == -2) {  // v3.63.3 V3633-001: unknown files fail closed: the ghost stays where it is
         if (!g_gfFaultSaid++)
@@ -1574,12 +1672,13 @@ static int GfArriveGate(const BYTE *rec, int room, int r)
                        "(logged once)", *(const unsigned *)(rec + 0x20), type, variant, room);
         return 0;
     }
-    v = GfArriveVerdict(g_gfArriveIni, r, 0, files);
+    v = GfArriveVerdictJf(g_gfArriveIni, r, 0, files, flames);
     if (v == GF_ARRIVE_NOFILES && GfSayOnce(&g_gfSaidNo, g_enmDoorSerial, type, variant)) {
         if (LogQuota(&g_gfQuotaNo, 200))
             Log("enemies: ghost arrival: ghost %08X (type %02X v%d) from room %d may not come into room %d:%d: its type's files are "
-                "not in this room (it would be made without its model: the 0045D6F6 crash); its record stays where it is (said once "
-                "a type and room visit)", *(const unsigned *)(rec + 0x20), type, variant, from, ENM_STAGE, room);
+                "not in this room (%s); its record stays where it is (said once a type and room visit)", *(const unsigned *)(rec + 0x20),
+                type, variant, from, ENM_STAGE, room,
+                flames ? kJfWhy[jf] : "it would be made without its model: the 0045D6F6 crash");
     } else if (v == GF_ARRIVE_FILES && GfSayOnce(&g_gfSaidYes, g_enmDoorSerial, type, variant)) {
         if (LogQuota(&g_gfQuotaYes, 100))
             LogV("enemies: ghost arrival: ghost %08X (type %02X v%d) from room %d may come into room %d:%d: its type's files are "
@@ -3147,6 +3246,10 @@ static int EnmPinnedCopyType(int stage, int half, int room, int n, int k, int *t
     if (!EnmPinKeepsType(*(const short *)(e->rec + 0x26), *(const short *)(e->rec + 0x24), *(const signed char *)(e->rec + 0x36),
                          e->room, stage, room, EnmPinHeld(cid, stage, room)))
         return 0;
+    // v3.82.1 JF3821 (fix 1, task B path 3): a copy pinned as Jasper keeps his type only while his flame textures are here
+    // (by construction they are: the store is this session's, the key this stage / half / room; fail closed all the same:
+    // the copy is drawn again, EnmCopyFromStore drops the kept state with its existing line)
+    if (EnmJfHere(*(const short *)(e->rec + 0x24), *(const signed char *)(e->rec + 0x33)) != JF_OK) return 0;
     *type = *(const short *)(e->rec + 0x24), *variant = *(const signed char *)(e->rec + 0x33);
     return 1;
 }

@@ -1786,6 +1786,10 @@ static void RmSessionLine(void)  // randomizer.inc RzSessionLine
     if (g_rmAnBad || g_rmAnFault)
         LogAnomaly("randomizer", "monsters: Andrew's wrapper: %d create(s) left story bytes 13D816C / 13D80FC changed, %d faulted",
                    g_rmAnBad, g_rmAnFault);
+    // v3.82.1 JF3821 (enemies.inc EnmJfHere; its own line: the lines above keep their words for tools/logcheck.py)
+    Log("randomizer: monsters session: Jasper's flame textures: %ld make(s) of Jasper refused where they are not loaded "
+        "(placements kept as placed, copies and ghosts kept out); getters %s", g_enmJfOut,
+        g_enmJfCode == 1 ? "stock" : g_enmJfCode < 0 ? "NOT stock (no Jasper made)" : "not asked yet");
     Log("randomizer: monsters session: %s (seed %lu, Reroll %s): %d room load(s), %d with source placements randomized, "
         "%d placement(s) changed, %d kept their record's type, %d record(s) deleted (+%d with Monsters off); kept as placed: %d for "
         "the bone budget, %d for files, %d without a floor; files loaded %d time(s) (%d KB); %d room load(s) with the cheat "

@@ -203,6 +203,16 @@ static void TestArrival(void)
           GfArriveVerdict(0, 1, 0, 0) == GF_ARRIVE_STOCK, "a stock no, a tagged ghost, GhostArriveFiles=0: the stock answer");
     CHECK(GfArriveAnswer(GF_ARRIVE_NOFILES, 1) == 0 && GfArriveAnswer(GF_ARRIVE_FILES, 1) == 1 &&
           GfArriveAnswer(GF_ARRIVE_STOCK, 0) == 0 && GfArriveAnswer(GF_ARRIVE_STOCK, 1) == 1, "the answer");
+    // v3.82.1 fix 2 (JF-A-001): flameRefuse refuses an untagged stock yes even with the gate off; 0 = GfArriveVerdict exactly
+    CHECK(GfArriveVerdictJf(0, 1, 0, -1, 1) == GF_ARRIVE_NOFILES && GfArriveVerdictJf(1, 1, 0, 1, 1) == GF_ARRIVE_NOFILES,
+          "flames refused: a no, gate on or off");
+    CHECK(GfArriveVerdictJf(1, 0, 0, 1, 1) == GF_ARRIVE_STOCK && GfArriveVerdictJf(0, 1, 1, 1, 1) == GF_ARRIVE_STOCK,
+          "flames: a stock no / a tagged ghost keep their answer");
+    {
+        int g, s, t, f;
+        for (g = 0; g < 2; ++g) for (s = 0; s < 2; ++s) for (t = 0; t < 2; ++t) for (f = -1; f < 2; ++f)
+            CHECK(GfArriveVerdictJf(g, s, t, f, 0) == GfArriveVerdict(g, s, t, f), "no flame refusal: the old verdict (%d%d%d%d)", g, s, t, f);
+    }
     {   // said once a type / variant and room visit
         GfSaid s = { -1, 0 };
         CHECK(GfSayOnce(&s, 7, 0x0D, 1) && !GfSayOnce(&s, 7, 0x0D, 1), "0D v1: said once in room visit 7");

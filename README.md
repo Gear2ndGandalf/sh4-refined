@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.82.0 (new, not yet tested in game; the last tested version is v3.72.2)**
+**Current version: v3.82.1 (new, not yet tested in game; the last tested version is v3.72.2)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,12 +52,11 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.82.0** makes the Fine Tune page quicker to use and fixes how the Effects previews look.
+**v3.82.1** fixes a crash in v3.82.0 that the randomizer could cause.
 
-- Fine Tune (Chances > Enemy Drops): an Enemy row on the page, an Item Filter (All Items, Can Drop, Set by Hand), and a Tuning row that copies one enemy's tuning and pastes it to another enemy or to its whole family.
-- Effects > Setup shows the same preview background as the Effects page.
-- The Otherworld Lens preview: the victim in the preview picture fades in and out as in the game, and the lens sits on her.
-- Menu fixes from a review pass: Fog Style is grey while Fog is Off, clearer grey reasons, the Darkness line names the visions that lift it.
+- The randomizer could make Jasper in a room where the game has not loaded his flame textures (it loads them in only a few rooms), for example the Subway with Ghosts Appear set to Any Time, or with Story after his death. The game then crashed as he faded in. Jasper is now made only in rooms where those textures are loaded; anywhere else that enemy stays as placed. Enemy copies, ghosts that follow you through a door and ghosts that come back to a room use the same test.
+- The log's randomizer session summary counts how many times Jasper was kept out for this.
+- No ini key is added or rewritten.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).
