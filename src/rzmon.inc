@@ -491,13 +491,16 @@ static void GcNoPlanLog(int stage, int room, int why)
 }
 // v3.64 FIX1 R4 (ghostcopy_sim.h GcReserve): a type's whole files not resident here (*files, *bytes as EnmEnsureFiles counts
 // them); 0 = unknown (no model, a file id outside the table: EnmEnsureFiles refuses it anyway, so nothing to keep)
+// v3.83 FIX1 JF-RESERVE-002: the keys are EnmMakeKeys' (EnmEnsureFiles' own list: + Jasper's flame file F000F0BF when his
+// pictures are missing and loadable; -1 = he is refused before any read, so nothing to keep)
 static int GcFilesMissing(int type, int variant, int *files, unsigned *bytes)
 {
     unsigned keys[ENM_TYPE_KEYS];
-    const int n = EnmTypeKeys(type, variant, keys, ENM_TYPE_KEYS);
+    int jfBefore, jfCodeOk;
+    const int n = EnmMakeKeys(type, variant, keys, &jfBefore, &jfCodeOk);
     int i;
     *files = 0, *bytes = 0;
-    if (!n) return 0;
+    if (n <= 0) return 0;
     for (i = 0; i < n; ++i)
         if (!EnmResident(keys[i])) {
             const BYTE *ent = ((const BYTE *(__cdecl *)(unsigned))0x573440)(keys[i]);  // FileGetTableEntry
@@ -1787,9 +1790,11 @@ static void RmSessionLine(void)  // randomizer.inc RzSessionLine
         LogAnomaly("randomizer", "monsters: Andrew's wrapper: %d create(s) left story bytes 13D816C / 13D80FC changed, %d faulted",
                    g_rmAnBad, g_rmAnFault);
     // v3.82.1 JF3821 (enemies.inc EnmJfHere; its own line: the lines above keep their words for tools/logcheck.py)
+    // v3.83 JF383: + the reads of his flame file into a room (EnmEnsureFiles), appended at the end
     Log("randomizer: monsters session: Jasper's flame textures: %ld make(s) of Jasper refused where they are not loaded "
-        "(placements kept as placed, copies and ghosts kept out); getters %s", g_enmJfOut,
-        g_enmJfCode == 1 ? "stock" : g_enmJfCode < 0 ? "NOT stock (no Jasper made)" : "not asked yet");
+        "(placements kept as placed, copies and ghosts kept out); getters %s; flame file loaded into %ld room(s) for his makes "
+        "(%ld KB)", g_enmJfOut, g_enmJfCode == 1 ? "stock" : g_enmJfCode < 0 ? "NOT stock (no Jasper made)" : "not asked yet",
+        g_enmJfLoads, g_enmJfLoadKb);
     Log("randomizer: monsters session: %s (seed %lu, Reroll %s): %d room load(s), %d with source placements randomized, "
         "%d placement(s) changed, %d kept their record's type, %d record(s) deleted (+%d with Monsters off); kept as placed: %d for "
         "the bone budget, %d for files, %d without a floor; files loaded %d time(s) (%d KB); %d room load(s) with the cheat "

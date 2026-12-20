@@ -4,6 +4,37 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.83.0 (new, not yet tested in game; the last tested version is v3.72.2)
+
+Built and tested offline (the build and the unit tests pass), but not yet tried in the game.
+
+Your `SH4Refined.ini` is not rewritten and no stored word changes. Fog Style keeps `Simple` / `Complex` in the ini, Enemy Health keeps `Off` / `Locked Target` / `All Near`, and every existing key keeps its meaning. Only the names the menu shows have changed, plus the new rows below.
+
+**Gameplay > Randomizer > Chances > Enemy Drops**
+- New Drop Rate scale. For every enemy you did not tune by hand, No Drop is now 93.75 % at x0.25, 87.5 % at x0.5, 75 % at x1 and 50 % at x2 (x1 was 88 % before). This changes how often enemies drop items for everyone who did not hand-tune the table: at x1 a kill drops an item 25 % of the time, up from 12 %.
+- Drop Rate has a new level, x0.25 (ini word `Very Rare`). The default stays x1.
+- A table row you set by hand stays exact. A row still at the old default of its own enemy is read as the new default (nothing is written until you edit a row).
+- Graph = Pie shows a second pie beside the first on Enemy Drops and Item Rarity: the first is as before, the second shows only the drops, rescaled to 100 %.
+
+**Holding Left / Right on a value row.** One rule for every row: a tap is exactly one step, the first repeat comes after 0.4 s, it speeds up smoothly, and the top speed is 25 % of the row a second. A pause starts the next hold slow again, holding into an end buzzes once, and reversing works at once.
+
+**Mouse.** Clicking the label of a Preset, Tuning, pack or combo row no longer hits the left arrow's area, so clicking the arrow steps the value.
+
+**Gameplay > Enemies**
+- New row Obscure Victims, Off / On, default Off. On hides the victims' ghosts (victims, Cynthia, Jasper, Andrew, Richard) at any distance: body, shadow, flames, health bar, glow and trail. Sounds, grabs, damage, cut-scenes and hauntings stay. Richard's and the Patient's echo afterimage may still show.
+
+**Randomizer.** Jasper can now be made in any room: his flame file is loaded together with him. If it cannot be read he stays as placed, as in v3.82.1.
+
+**Interface**
+- "Enemy Health" is now a folder, Health Bars >, with three rows: Health Bars (Off / Target / All), Opacity (100 % by default, down to 10 %) and Placement (Enemy by default, or HUD: a list of up to four bars at the right edge, your target first). Opacity and Placement are grey while Health Bars is Off.
+
+**Effects**
+- "Setup" is now "Environment". The five fog rows moved there from Depth of Field, which keeps In Play, In Cutscenes and Back.
+- "Fog Style" is now shown as "Complex Fog", Off / On.
+- The six special filters (Night Vision, Night Mono, Thermal Vision, Spirit Vision, Infrared Vision, Memo Sketch) always run at Ultra. The Filter Strength row shows Ultra, locked, while one is on; your stored value is kept for the other filters.
+- Memo Sketch: no blotchy paper grid, no Refined fog under it, a stronger lift for dark edges. Lit near walls may lose some mid-grey outlines.
+- Rust: the enemy health bars use the stock look again.
+
 ## v3.82.1 (new, not yet tested in game; the last tested version is v3.72.2)
 
 A crash fix for v3.82.0. Nothing else changes; no ini key is added or rewritten.

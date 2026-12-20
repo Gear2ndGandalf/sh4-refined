@@ -11,6 +11,7 @@
 // refused and the next one opens.
 #include <stdio.h>
 #include <math.h>
+#include "../src/valbox_sim.h"
 #include "../src/folderclick_sim.h"
 
 static int g_fail, g_n;
@@ -39,6 +40,27 @@ static void TestUnits(void)
     CHECK(FcDecide(1, 2, 1, 0) == FC_OPEN, "a click on a folder row: open");
     CHECK(FcDecide(1, 2, 1, 1) == FC_REFUSE, "mid-slide: refused (logged)");
     CHECK(FcDecide(1, 2, 1, 0) == FC_OPEN, "the next click after the slide: open");
+    // v3.83 RZ (R4): a page whose value box grew left (valbox_sim.h): the label box ends at the left arrow's mouse rect, so a click
+    // on the arrow is a value click (it steps Preset / Tuning / a pack row / a combo) and not the label's Enter
+    {
+        static const float kVals[] = { 0.0f, 100.0f, 200.0f, 330.0f, 400.0f, 640.0f };
+        static const float kLabels[] = { 0.0f, 120.0f, 252.0f };
+        int vi, li;
+        for (vi = 0; vi < 6; ++vi)
+            for (li = 0; li < 3; ++li) {
+                VbxBox b;
+                int l[2], v[2], r[2], lb[4];
+                VbxMake(&b, kVals[vi], kLabels[li]);
+                VbxRects(&b, VBX_X0, l, v, r);
+                CHECK(FcBoxL(FC_C_LABEL, FC_ROW_X, 96, 24, FcLabelRight(l[0]), lb), "value %g label %g: the label box is not empty", kVals[vi], kLabels[li]);
+                CHECK(lb[0] + lb[2] <= l[0], "value %g label %g: the label box ends at %d, the left arrow rect starts at %d", kVals[vi], kLabels[li], lb[0] + lb[2], l[0]);
+                CHECK(lb[0] + lb[2] <= FC_COL_X, "never past the stock column");
+                CHECK(!(l[0] >= lb[0] && l[0] < lb[0] + lb[2]), "the arrow's first pixel is outside the label box");
+                if (b.move == 0) CHECK(lb[0] + lb[2] == FC_COL_X, "the stock box keeps the stock label box");
+                if (b.move > 0) CHECK(lb[0] + lb[2] < FC_COL_X, "a moved box shortens the label box");
+            }
+        CHECK(FcLabelRight(500) == FC_COL_X && FcLabelRight(344) == FC_COL_X && FcLabelRight(200) == 200, "FcLabelRight");
+    }
     CHECK(FC_COL_X > FC_ROW_X + LABEL_W_MAX, "the widest label (%d) ends before the value column (%d)", FC_ROW_X + LABEL_W_MAX, FC_COL_X);
     CHECK(FC_COL_X == 512 - 40 - 100 - 8 - 20 && FC_RIGHT == 512 - 40 - 100 - 8 + 100 + 20, "the stock column (0x525C1B .. 0x525CD4)");
 }

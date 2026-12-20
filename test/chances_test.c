@@ -167,8 +167,8 @@ static void TestGraph(void)
     any = DtNominal(&t, 1.0f, 0, s, 1, p);
     CnFillGraph(&g, &t, 0, -1, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
     CHECK(g.n == 34 && g.sel == -1 && g.style == GR_BARS && g.x == 36.0f && g.w == 440.0f && g.h == 172.0f);
-    CHECK(fabs(g.rest - (1.0 - any) * 100.0) < 1e-9 && any > 0.119 && any < 0.121);
-    CHECK(g.title == title && !strcmp(title, "Hummer  C 11.45  U 0.5  R 0.05  L 0  M 0"));  // v3.80 G2: the five numbers
+    CHECK(fabs(g.rest - (1.0 - any) * 100.0) < 1e-9 && any > 0.249 && any < 0.251);
+    CHECK(g.title == title && !strcmp(title, "Hummer  C 23.854  U 1.042  R 0.104  L 0  M 0"));  // v3.80 G2: the five numbers
     for (i = 0; i < 34; ++i) {
         CHECK(fabs(g.e[i].v - p[i] * 100.0) < 1e-9 && g.e[i].group == CnGraphGroup(kWtItems[i].drop) && g.e[i].group == (kWtItems[i].drop == WTD_WEAPON ? 3 : kWtItems[i].drop) && g.e[i].name == kCnItemName[i]);
         CHECK(!(g.e[i].flags & GR_HAND));
@@ -286,7 +286,7 @@ static void TestPresetArm(void)
     PmEnter(&m, t);
     CHECK(m.arm == 2 && m.loads == 3);                       // the 6 s over: arms again
 }
-// v3.79 R1: the glue of CnRowInput / CnStep as the page runs it: key -> WtRepStep (signed) -> WtPressTenths -> the value. -DOLD models v3.78
+// v3.79 R1: the glue of CnRowInput / CnStep as the page runs it: key -> HrStep (signed, v3.83 RZ: the one hold clock) -> WtPressTenths -> the value. -DOLD models v3.78
 // (the signed count handed to CnStepVal as the ticks), which must fail these checks.
 static int KeyStep(int cur, int dir, int pts, int unit)
 {
@@ -297,9 +297,9 @@ static int KeyStep(int cur, int dir, int pts, int unit)
 #endif
 }
 // one frame of the page: held / press as WtHeldDir / WtPressDir give them; byMouse 0, held keys known (WtHeldOk 1)
-static int PageFrame(WtRep *r, int cur, int held, int press, unsigned now, int unit)
+static int PageFrame(HrHold *r, int cur, int held, int press, unsigned now, int unit)
 {
-    int pts = WtRepStep(r, held, press, now), dir;
+    int pts = HrStep(r, held, press, now, unit), dir;
     if (!pts) return cur;
     if (!held) pts *= WtPressTenths(1, 0);
     dir = held ? held : press;
@@ -307,30 +307,30 @@ static int PageFrame(WtRep *r, int cur, int held, int press, unsigned now, int u
 }
 static void TestKeys(void)
 {
-    WtRep r;
+    HrHold r;
     unsigned t;
     int v, i;
-    WtRepReset(&r);
-    CHECK(WtRepStep(&r, -1, -1, 1000u) < 0);                                   // the signed contract: Left is negative
-    WtRepReset(&r);
+    HrReset(&r);
+    CHECK(HrStep(&r, -1, -1, 1000u, CN_NUM_STEP) < 0);                                   // the signed contract: Left is negative
+    HrReset(&r);
     CHECK(PageFrame(&r, 11500, 0, -1, 1000u, CN_NUM_STEP) == 11450);           // a lone Left press lowers one step (0.05 %)
-    WtRepReset(&r);
+    HrReset(&r);
     CHECK(PageFrame(&r, 11500, 0, 1, 1000u, CN_NUM_STEP) == 11550);            // Right raises
-    WtRepReset(&r);
+    HrReset(&r);
     CHECK(PageFrame(&r, 0, 0, -1, 1000u, CN_NUM_STEP) == 0);                   // zero floor
-    WtRepReset(&r);
+    HrReset(&r);
     CHECK(PageFrame(&r, 100000, 0, 1, 1000u, CN_NUM_STEP) == 100000);          // the DT_MAX end
-    WtRepReset(&r);
+    HrReset(&r);
     CHECK(PageFrame(&r, 100000, 0, -1, 1000u, CN_NUM_STEP) == 99950);
-    WtRepReset(&r);
+    HrReset(&r);
     CHECK(PageFrame(&r, 12, 0, -1, 1000u, CN_CELL_STEP) == 10);                // Fine Tune cell, 0.01 %
-    WtRepReset(&r);
+    HrReset(&r);
     CHECK(PageFrame(&r, 5, 0, -1, 1000u, CN_CELL_STEP) == 0);
     // a hold: Left and Right move the same distance, mirrored
     {
         int up = 20000, dn = 20000;
-        WtRep ru, rd;
-        WtRepReset(&ru), WtRepReset(&rd);
+        HrHold ru, rd;
+        HrReset(&ru), HrReset(&rd);
         for (t = 1000u, i = 0; i < 200; ++i, t += 16u) {
             up = PageFrame(&ru, up, 1, i == 0 ? 1 : 0, t, CN_NUM_STEP);
             dn = PageFrame(&rd, dn, -1, i == 0 ? -1 : 0, t, CN_NUM_STEP);
@@ -338,21 +338,21 @@ static void TestKeys(void)
         CHECK(up > 20000 && dn < 20000 && up - 20000 == 20000 - dn);
     }
     // a short hold (3 frames, 48 ms): the first frame steps once; Left lowers
-    WtRepReset(&r);
+    HrReset(&r);
     v = 11500;
     for (t = 1000u, i = 0; i < 3; ++i, t += 16u) v = PageFrame(&r, v, -1, i == 0 ? -1 : 0, t, CN_NUM_STEP);
     CHECK(v == 11450);
     // a long hold reaches zero and stays there; the up hold reaches the cap
-    WtRepReset(&r);
+    HrReset(&r);
     v = 2000;
     for (t = 1000u, i = 0; i < 2000; ++i, t += 16u) v = PageFrame(&r, v, -1, i == 0 ? -1 : 0, t, CN_NUM_STEP);
     CHECK(v == 0);
-    WtRepReset(&r);
+    HrReset(&r);
     v = 98000;
     for (t = 1000u, i = 0; i < 2000; ++i, t += 16u) v = PageFrame(&r, v, 1, i == 0 ? 1 : 0, t, CN_NUM_STEP);
     CHECK(v == 100000);
-    // the group share rows: the 0.5 % step has the sign of the key, the hold's fast phase (>= 50 tenths) 2.5 % either way
-    CHECK(CnShareBp(1, 1) == 50 && CnShareBp(-1, -1) == -50 && CnShareBp(1, 60) == 250 && CnShareBp(-1, -60) == -250);
+    // the group share rows: the 0.5 % step has the sign of the key, a hold's n steps move n x 0.5 % (v3.83 RZ)
+    CHECK(CnShareBp(1, 1) == 50 && CnShareBp(-1, -1) == -50 && CnShareBp(1, 5) == 250 && CnShareBp(-1, -5) == -250);
     CHECK(CnTicks(-7) == 7 && CnTicks(7) == 7 && CnTicks(0) == 0);
 }
 // ---------------------------------------------------------------- v3.80 G2: the five rarities on the pages
@@ -396,7 +396,7 @@ static void TestRarity(void)
     CnFmtNum(100000, b, sizeof b); CHECK(!strcmp(b, "100"));
     CnFmtNum(1, b, sizeof b); CHECK(!strcmp(b, "0.001"));
     CnFmtNum(120, b, sizeof b); CHECK(!strcmp(b, "0.12"));
-    CnFmtNums(&t, 0, b, sizeof b); CHECK(!strcmp(b, "Hummer  C 11.45  U 0.5  R 0.05  L 0  M 0"));
+    CnFmtNums(&t, 0, b, sizeof b); CHECK(!strcmp(b, "Hummer  C 23.854  U 1.042  R 0.104  L 0  M 0"));
     // the grey rule: a rarity holds an item with a share above 0
     CHECK(CnRarHeld(&t, s, WTD_COMMON) && CnRarHeld(&t, s, WTD_UNCOMMON) && CnRarHeld(&t, s, WTD_RARE) && CnRarHeld(&t, s, WTD_WEAPON));
     CHECK(!CnRarHeld(&t, s, WTD_LEGENDARY) && !CnRarHeld(&t, s, WTD_MYTHIC));  // both empty on a new install (GAPS G5)
@@ -416,16 +416,18 @@ static void TestRarity(void)
     for (row = 0; row < WT_N_ENEMIES; row += 4) {
         for (g = 0; g < CN_PICK_N; ++g) {
             int cur, nv, got, gg, r2;
-            w = t;
+            DtTable b = t;  // v3.83 DS: the new defaults are off the Chance step's grid (23.854 ...): the base is the number rounded down to the grid
+            b.num[row][g] = b.num[row][g] / (unsigned)CN_NUM_STEP * (unsigned)CN_NUM_STEP;
+            w = b;
             cur = (int)w.num[row][g];
             nv = CnStepSigned(cur, 1, 1, CN_NUM_STEP);
             got = DtEditNumPure(&w, row, g, nv, s);
             CHECK(got == nv && (int)w.num[row][g] == nv && nv == cur + CN_NUM_STEP);
-            for (gg = 0; gg < DTG_N; ++gg) if (gg != g) CHECK(w.num[row][gg] == t.num[row][gg]);
-            for (r2 = 0; r2 < DT_ROWS; ++r2) if (r2 != row) CHECK(!memcmp(w.num[r2], t.num[r2], sizeof w.num[r2]));
-            CHECK(!memcmp(w.cell, t.cell, sizeof w.cell) && !memcmp(w.rar, t.rar, sizeof w.rar));
+            for (gg = 0; gg < DTG_N; ++gg) if (gg != g) CHECK(w.num[row][gg] == b.num[row][gg]);
+            for (r2 = 0; r2 < DT_ROWS; ++r2) if (r2 != row) CHECK(!memcmp(w.num[r2], b.num[r2], sizeof w.num[r2]));
+            CHECK(!memcmp(w.cell, b.cell, sizeof w.cell) && !memcmp(w.rar, b.rar, sizeof w.rar));
             nv = CnStepSigned((int)w.num[row][g], -1, 1, CN_NUM_STEP);  // and back
-            CHECK(DtEditNumPure(&w, row, g, nv, s) == cur && DtSameData(&w, &t));
+            CHECK(DtEditNumPure(&w, row, g, nv, s) == cur && DtSameData(&w, &b));
         }
     }
     // Item Rarity edits write [DropRarity] lines only for non-default items; Reset restores both the allocation and the shares
@@ -551,9 +553,9 @@ static void TestOverview(void)
     DtInit(&dt);
     memcpy(s, WtDefaults(WT_SUPPLY), sizeof(unsigned) * WT_N_SUPPLY);
     any = DtNominal(&dt, 1.0f, 0, s, 1, pp);
-    CHECK(any > 0.119 && any < 0.121);
+    CHECK(any > 0.249 && any < 0.251);
     CnFillGraph(&gi, &dt, 0, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
-    CHECK(!strcmp(title, "Hummer: any item 12 %  1 in 8"));
+    CHECK(!strcmp(title, "Hummer: any item 25 %  1 in 4"));
     CnFillGraph(&gi, &dt, 4, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
     CHECK(strstr(title, "Tough Twin Victim: any item ") == title && strstr(title, "1 in ") && strlen(title) <= 41);
     CnFillGraph(&gi, &dt, CN_WHITESTOOL, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
@@ -606,7 +608,7 @@ static void TestOverview(void)
     CHECK(!strcmp(d.line[CNP_RATE].a, "X1") && !strcmp(d.line[CNP_COPIES].a, "OFF") && !strcmp(d.line[CNP_REVIVE].a, "BY WORLD") &&
           !strcmp(d.line[CNP_ISPAWN].a, "WEAP 16 %") && !strcmp(d.line[CNP_ESPAWN].a, "VICT 40 %") && !strcmp(d.line[CNP_RARITY].a, "DEFAULT") && !strcmp(d.line[CNP_RANDO].a, "0 ON") &&
           !strcmp(d.line[CNP_ISPAWN].b, d.line[CNP_ISPAWN].a) && !strcmp(d.line[CNP_RARITY].b, "DEFAULT") && !strcmp(d.line[CNP_RANDO].b, "0 ON") &&
-          !strcmp(d.line[CNP_DROPS].a, "12.0 %"));
+          !strcmp(d.line[CNP_DROPS].a, "25.0 %"));
     // Scarce: the drop rate and the numbers change (the plan's example: 2 of 8); armed; after a load
     DiffOfPreset(&cur, 1, &d);
     CHECK(d.nChanged == 2 && d.line[CNP_RATE].changed && d.line[CNP_DROPS].changed);
@@ -679,7 +681,7 @@ static void TestOverview(void)
         CHECK(hand.dt.num[0][DTG_LEGENDARY] == 0 && hand.dt.num[0][DTG_MYTHIC] == 0);
     }
     CnPresetApply(&cur, (PsParse(kCnPresets[1].text, kCnPresets[1].length, &g_pf, NULL, NULL), &g_pf), &hand);
-    CHECK(hand.dt.num[0][DTG_COMMON] == 6870 && !strcmp(hand.supply, "Rare"));
+    CHECK(hand.dt.num[0][DTG_COMMON] == 14312 && !strcmp(hand.supply, "Rare"));
 }
 
 // v3.81 G3: Fine Tune's value / line texts, the confirm window, the hold's ramp, the section headers

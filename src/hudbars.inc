@@ -95,7 +95,12 @@
 // bodymask_sim.h BmSegAt); every look and filter alike (the test is on the pixels, not the colours); never behind the enemy's
 // own body; a bar held at the view's edge or pushed inside the viewport is never tested; the curse rings never. Hidden
 // [ScreenEffects] BarBodies=0 = v3.61. Still no exe byte patched (the marks run from Depth of Field's existing hook), no text id.
+// v3.83 HB (staging/v383/NOTES_HB.md; V383_LAYOUT.md section 2): Interface > Health Bars is a page (id 22): Health Bars (this
+// row, the same key and words), Opacity ([Gameplay] HealthBarOpacity 100 .. 10, one multiply on each bar's alpha; 100 % = no
+// multiply) and Placement ([Gameplay] HealthBarPlacement Enemy / HUD: HUD = a list at the right edge, at most 4 bars, the
+// locked target first, then the nearest; the same bars, look and filter themes, no body stencil). hbhud_sim.h has the rules.
 #include "hudbars_sim.h"
+#include "hbhud_sim.h"  // v3.83 HB (includes hbdraw_sim.h / hbtheme_sim.h, guarded: their includes below do nothing)
 
 enum { HB_K_BARS, HB_K_CURSE, HB_K_N };
 #define HB_VN 3     // values of the v3.29 rows (the text id layout below keeps it: ids are never renumbered)
@@ -107,9 +112,9 @@ static const char *const kHbName[HB_K_N][HB_VMAX4] = { { "Off", "Locked Target",
 // v3.37 MN337: the names the menu shows; v3.42 SM342: Curse Meter Off / On (slots 2 / 3 unused)
 static const char *const kHbShown[HB_K_N][HB_VMAX4] = { { "Off", "Locked Target", "All Near", "" },
                                                        { "Off", "On", "Companion", "Both" } };
-static const char *const kHbLabel[HB_K_N] = { OLW_INTERFACE_ENEMY_HEALTH_L, OLW_INTERFACE_CURSE_METER_L };  // v3.53 OL1: Enemy Health (was Enemy Health Bars)
+static const char *const kHbLabel[HB_K_N] = { OLW_HEALTHBARS_HEALTH_BARS_L, OLW_INTERFACE_CURSE_METER_L };  // v3.53 OL1: Enemy Health (was Enemy Health Bars)  // v3.83 HB: Health Bars (Interface > Health Bars)
 static const char *const kHbDescTxt[HB_K_N][HB_VMAX4] = {  // one line per value (Off: what the row is); Encode keeps 52 characters
-    { OLW_INTERFACE_ENEMY_HEALTH_VD_OFF, OLW_INTERFACE_ENEMY_HEALTH_VD_TARGET, OLW_INTERFACE_ENEMY_HEALTH_VD_ALL_NEAR, "" },  // v3.53 OL1
+    { OLW_HEALTHBARS_HEALTH_BARS_VD_OFF, OLW_HEALTHBARS_HEALTH_BARS_VD_TARGET, OLW_HEALTHBARS_HEALTH_BARS_VD_ALL, "" },  // v3.53 OL1  // v3.83 HB: the new page's lines
     { OLW_INTERFACE_CURSE_METER_VD_OFF, OLW_INTERFACE_CURSE_METER_VD_ON,  // v3.53 OL1  // v3.42 SM342
       "Companion Eileen's own curse, as the game keeps it.",
       "Your ring plus a small ring for companion Eileen." } };  // v3.32 DHS332 (49 characters)
@@ -224,11 +229,122 @@ static int HbEnemyRow(DWORD *t, int n)
     g_hbEnemyRow = n;
     return n + 1;
 }
+// ---------------------------------------------------------------- v3.83 HB: Health Bars > Opacity, Placement
+// Rows built by layout.inc OlSrcNew (OLS_HBOPAC / OLS_HBPLACE, no origin page); grey while Health Bars is Off (look.inc
+// LkRowGrey asks HbLkGrey: inert, a press buzzes, the line says "Needs Health Bars on."). Written at once, as the Health Bars
+// row; "No" at the exit puts them back (HbSnapshot / HbChanged / HbDiscard below). The draw reads HbxGet (HbEnemies).
+static int Ol4Add(const char *s);  // layout.inc: the layout's text pool
+enum { HBX_OPAC, HBX_PLACE, HBX_N };
+static const char *const kHbxKey[HBX_N] = { "HealthBarOpacity", "HealthBarPlacement" };
+static const char *const kHbxOpIni[HBO_N] = { "100", "90", "80", "70", "60", "50", "40", "30", "20", "10" };  // the ini's numbers
+static const char *const kHbxOpShown[HBO_N] = { "100 %", "90 %", "80 %", "70 %", "60 %", "50 %", "40 %", "30 %", "20 %", "10 %" };
+static const char *const kHbxPlIni[HBP_N] = { "Enemy", "HUD" };  // the ini words = the shown words
+static const int kHbxCount[HBX_N] = { HBO_N, HBP_N };
+static volatile LONG g_hbx[HBX_N];  // 0 = 100 % / Enemy (the defaults)
+static LONG g_hbxSnap[HBX_N];
+static int g_hbxUnsaved[HBX_N];
+static DWORD g_hbxOpIds[HBO_N], g_hbxPlIds[HBP_N], g_hbxOpLine, g_hbxPlLine[HBP_N], g_hbxGreyId;
+static int g_hbxIdsMade;
+static const char *HbxWord(int r, int v) { return r == HBX_OPAC ? kHbxOpIni[v] : kHbxPlIni[v]; }
+static int HbxGet(int r)
+{
+    const int v = (unsigned)r < (unsigned)HBX_N ? (int)g_hbx[r] : 0;
+    return (unsigned)r < (unsigned)HBX_N && v >= 0 && v < kHbxCount[r] ? v : 0;
+}
+static int HbxParse(int r, const char *s, int cur, int *ok)  // the ini word -> the value; *ok = 0: not a value (cur kept)
+{
+    int i;
+    *ok = 1;
+    if (!s || !s[0]) return cur;
+    if (r == HBX_OPAC) {
+        int good = 0;
+        const int v = s[0] >= '0' && s[0] <= '9' ? HboFromPct(atoi(s), &good) : 0;  // "90" (or "90 %")
+        if (good) return v;
+    } else {
+        for (i = 0; i < HBP_N; ++i)
+            if (!_stricmp(s, kHbxPlIni[i])) return i;
+    }
+    *ok = 0;
+    return cur;
+}
+static void HbxSet(int r, int v, int save)
+{
+    if ((unsigned)r >= (unsigned)HBX_N || v < 0 || v >= kHbxCount[r] || v == HbxGet(r)) return;
+    InterlockedExchange(&g_hbx[r], v);
+    g_hbxUnsaved[r] = 0;
+    if (save && !g_iniFallback && !WritePrivateProfileStringA("Gameplay", kHbxKey[r], HbxWord(r, v), g_iniPath)) {
+        g_hbxUnsaved[r] = 1;
+        Log("hud bars: %s %s applies now but could not be saved in SH4Refined.ini (error %lu)", kHbxKey[r], HbxWord(r, v), GetLastError());
+    } else {
+        Log("hud bars: %s %s", kHbxKey[r], HbxWord(r, v));
+    }
+}
+static void HbxInit(void)  // HbInit: the two keys (a word that is not a value: the default, one line)
+{
+    int r;
+    for (r = 0; r < HBX_N; ++r) {
+        char b[32];
+        int ok, v;
+        IniStr("Gameplay", kHbxKey[r], b, sizeof b);
+        v = HbxParse(r, b, 0, &ok);
+        if (!ok) IniNotUnderstood("Gameplay", kHbxKey[r], b, HbxWord(r, 0));
+        g_hbx[r] = v;
+    }
+    Log("hud bars: HealthBarOpacity %d %%, HealthBarPlacement %s (v3.83: HUD = a list at the right edge, at most %d bars, the "
+        "locked target first)", HboPct(HbxGet(HBX_OPAC)), kHbxPlIni[HbxGet(HBX_PLACE)], HBH_MAX);
+}
+static void HbxIdsMake(void)
+{
+    static const char *const kPlLine[HBP_N] = { OLW_HEALTHBARS_PLACEMENT_VD_ENEMY, OLW_HEALTHBARS_PLACEMENT_VD_HUD };
+    int v;
+    if (g_hbxIdsMade) return;
+    for (v = 0; v < HBO_N; ++v) g_hbxOpIds[v] = (DWORD)Ol4Add(kHbxOpShown[v]);
+    for (v = 0; v < HBP_N; ++v) g_hbxPlIds[v] = (DWORD)Ol4Add(kHbxPlIni[v]), g_hbxPlLine[v] = (DWORD)Ol4Add(kPlLine[v]);
+    g_hbxOpLine = (DWORD)Ol4Add(OLW_HEALTHBARS_OPACITY_VD_100);  // one line for all ten values (as Stereo Width)
+    g_hbxGreyId = (DWORD)Ol4Add(OLW_HEALTHBARS_GREY);
+    g_hbxIdsMade = 1;
+}
+static int HbxBarsOff(void) { return g_hb[HB_K_BARS] == 0; }  // Health Bars Off: Opacity and Placement are grey
+static int HbxRowIn(int r)
+{
+    int v;
+    if (HbxBarsOff()) return GreyRowBuzz();
+    v = StepValue(HbxGet(r), kHbxCount[r]);  // StepValue: Opacity holds-repeats (steprep_rows.h lists OLS_HBOPAC)
+    if (v >= 0) HbxSet(r, v, 1);
+    return 0;
+}
+static int HbxRowDesc(int r)
+{
+    HbxIdsMake();
+    if (HbxBarsOff()) return (int)g_hbxGreyId;
+    return (int)(r == HBX_OPAC ? g_hbxOpLine : g_hbxPlLine[HbxGet(HBX_PLACE)]);
+}
+#define HBX_ROWFN(n) \
+    static int __cdecl HbxIn##n(BYTE *c, int k) { (void)c; (void)k; return HbxRowIn(n); } \
+    static int __cdecl HbxGet##n(void) { return HbxGet(n); } \
+    static int __cdecl HbxDesc##n(void) { return HbxRowDesc(n); }
+HBX_ROWFN(0) HBX_ROWFN(1)
+static void HbxFillRow(int r, DWORD *r7, int label)  // layout.inc OlSrcNew: row r (HBX_OPAC / HBX_PLACE) into record r7
+{
+    HbxIdsMake();
+    if (r == HBX_OPAC) FillRow(r7, HbxIn0, HbxGet0, g_hbxOpIds, HBO_N, label, HbxDesc0);
+    else FillRow(r7, HbxIn1, HbxGet1, g_hbxPlIds, HBP_N, label, HbxDesc1);
+}
+static int HbLkGrey(int page, int row)  // look.inc LkRowGrey: Opacity / Placement while Health Bars is Off
+{
+    const DWORD *t;
+    if (!HbxBarsOff() || (unsigned)page >= LP_MAX || !g_lpTable[page] || (unsigned)row >= (unsigned)g_lpCount[page]) return 0;
+    t = g_lpTable[page] + 7 * row;
+    return t[0] == (DWORD)(ULONG_PTR)HbxIn0 || t[0] == (DWORD)(ULONG_PTR)HbxIn1;
+}
+static int HbxRowChanged(int r) { return g_snapOn && (unsigned)r < (unsigned)HBX_N && g_hbx[r] != g_hbxSnap[r]; }  // layout.inc OlSrcChanged
+
 // snapshot / changed / discard (gameplay.inc GpSnapshot / GpChanged / GpRowChanged / GpDiscard, under its lock)
 static void HbSnapshot(void)
 {
     int k;
     for (k = 0; k < HB_K_N; ++k) g_hbSnap[k] = g_hb[k];
+    for (k = 0; k < HBX_N; ++k) g_hbxSnap[k] = g_hbx[k];  // v3.83 HB
     if (g_peLoaded) HbPeOwnCheck(GetModuleHandleA("dsound.dll"), 0);  // v3.41 CM341: Options opens (v3.42 SM342: where her ring goes)
 }
 static int HbChanged(void)
@@ -236,6 +352,8 @@ static int HbChanged(void)
     int k;
     for (k = 0; k < HB_K_N; ++k)
         if (g_hb[k] != g_hbSnap[k]) return 1;
+    for (k = 0; k < HBX_N; ++k)  // v3.83 HB
+        if (g_hbx[k] != g_hbxSnap[k]) return 1;
     return 0;
 }
 static int HbRowChanged(int page, int row)  // -1 = not one of our rows
@@ -251,12 +369,15 @@ static void HbDiscard(void)
     int k;
     for (k = 0; k < HB_K_N; ++k)
         if (g_hb[k] != g_hbSnap[k]) HbSetLocked(k, g_hbSnap[k]);
+    for (k = 0; k < HBX_N; ++k)  // v3.83 HB
+        if (g_hbx[k] != g_hbxSnap[k]) HbxSet(k, (int)g_hbxSnap[k], 1);
 }
 static int HbParse(int k, const char *s, int cur)  // v3.75 IV375 D5-07: unknown / empty text keeps cur (logged once); "Target" (the row's word) reads as Locked Target
 {
     int v, ok;
     if (k == HB_K_CURSE) return HbCmvParse(s, NULL);  // v3.42 SM342: Off / On (old On / Player -> Off, Companion / Both -> On)
-    if (IvEq(s, OLW_INTERFACE_ENEMY_HEALTH_V_TARGET)) s = kHbName[k][1];  // the row shows "Target" (OlShow); only "Locked Target" parsed
+    if (IvEq(s, OLW_HEALTHBARS_HEALTH_BARS_V_TARGET)) s = kHbName[k][1];  // the row shows "Target" (OlShow); only "Locked Target" parsed
+    else if (IvEq(s, OLW_HEALTHBARS_HEALTH_BARS_V_ALL)) s = kHbName[k][2];  // v3.83 HB: the row shows "All"; the ini keeps "All Near"
     v = IvWord(s, kHbName[k], kHbCount[k], cur, 0, &ok);  // v3.32 DHS332: per row
     if (!ok) IniNotUnderstood("Gameplay", kHbIniKey[k], s, kHbName[k][cur]);
     return v;
@@ -274,6 +395,16 @@ static void HbIniReread(void)  // gameplay.inc GpIniReread (the ini changed on d
         InterlockedExchange(&g_hb[k], v);
         g_hbSnap[k] = v;
         Log("hud bars: [Gameplay] %s read again: %s", kHbIniKey[k], k == HB_K_CURSE ? kHbCmvShown[v == HB_CMV_ON] : kHbName[k][v]);  // v3.42 SM342
+    }
+    for (k = 0; k < HBX_N; ++k) {  // v3.83 HB: Opacity, Placement
+        int ok;
+        if (g_hbxUnsaved[k]) continue;
+        GetPrivateProfileStringA("Gameplay", kHbxKey[k], HbxWord(k, HbxGet(k)), buf, sizeof buf, g_iniPath);
+        v = HbxParse(k, buf, HbxGet(k), &ok);
+        if (v == HbxGet(k)) continue;
+        InterlockedExchange(&g_hbx[k], v);
+        g_hbxSnap[k] = v;
+        Log("hud bars: [Gameplay] %s read again: %s", kHbxKey[k], HbxWord(k, v));
     }
 }
 static void HbInit(void)  // gameplay.inc GameplayInstall (Init, before the Options tables)
@@ -294,7 +425,7 @@ static void HbInit(void)  // gameplay.inc GameplayInstall (Init, before the Opti
         Encode(g_txtHb[HBM_L0 + k], 56, kHbLabel[k]);
         for (v = 0; v < HB_VN; ++v) {
             Encode(g_txtHb[HBM_D0 + k * HB_VN + v], 56, kHbDescTxt[k][v]);
-            Encode(g_txtHb[HBM_V0 + k * HB_VN + v], 56, k == HB_K_BARS ? OlShow(OLM_INTERFACE_ENEMY_HEALTH, kHbShown[k][v]) : kHbShown[k][v]);  // v3.37 MN337: the shown name (Player)  // v3.53 OL1: Locked Target shows Target (the ini keeps it)
+            Encode(g_txtHb[HBM_V0 + k * HB_VN + v], 56, k == HB_K_BARS ? OlShow(OLM_HEALTHBARS_HEALTH_BARS, kHbShown[k][v]) : kHbShown[k][v]);  // v3.37 MN337: the shown name (Player)  // v3.53 OL1: Locked Target shows Target (the ini keeps it)
             g_hbIds[k][v] = MSG_HB0 + HBM_V0 + k * HB_VN + v;
         }
     }
@@ -304,6 +435,7 @@ static void HbInit(void)  // gameplay.inc GameplayInstall (Init, before the Opti
     Encode(g_txtHb[HBM_PE_PD], 56, "Playable Eileen draws your ring (its pause menu).");  // v3.41 CM341 (49 characters)
     Encode(g_txtHb[HBM_PE_BD], 56, "Companion ring; yours is in Playable Eileen's menu.");  // v3.41 CM341 (51 characters)
     g_hbIds[HB_K_CURSE][HB_CM_BOTH] = MSG_HB0 + HBM_BOTH_V;
+    HbxInit();  // v3.83 HB: [Gameplay] HealthBarOpacity, HealthBarPlacement
     Log("hud bars: EnemyHealthBars %s, CurseMeter %s (drawn from the HUD hook 004EFBFD; no exe patch)",
         kHbName[0][g_hb[0]], kHbCmvShown[g_hb[1] == HB_CMV_ON]);  // v3.42 SM342: the menu's name
     Log("hud bars: Curse Meter Off / On (v3.42): On = companion Eileen's ring only; Refined never draws the player's curse ring "
@@ -785,8 +917,8 @@ static int HbThemeLookNow(void)  // HBT_*: the look of the filter the scene pass
     // Mono's. Keyed on this tree's filter ids (FXF_IRFILM: lane E's Infrared Vision, the same filter, its id unchanged).
     case FXF_IRFILM: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_IR;
     case FXF_SKETCH: return g_fxPsFailed[kFxLook[f].tech] || !GvEdgesOk() ? HBT_STOCK : HBT_SKETCH;  // (MsPass needs the edge passes)
-    case FXF_REDREM:
-    case FXF_RUST: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_MONO;
+    case FXF_REDREM: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_MONO;
+    case FXF_RUST: return HBT_STOCK;  // v3.83 FL (E14, the user: "switch it back to using the standard health bar theme")
     default: return HBT_STOCK;
     }
 }
@@ -825,7 +957,7 @@ static void HbThemeFrame(void)  // HbFrameC, before HbEnemies: the bars' look fo
             else
                 Log("hud bars: the enemy bars wear the stock look (Filter %s%s)", kFxName[FX_FILTER][f],
                     !g_ftOn ? "; FilterThemes=0" : f == FXF_THERMAL || f == FXF_GHOST || f == FXF_NV || f == FXF_NVMONO ||
-                    f == FXF_IRFILM || f == FXF_SKETCH || f == FXF_REDREM || f == FXF_RUST ?  // v3.81 V2
+                    f == FXF_IRFILM || f == FXF_SKETCH || f == FXF_REDREM ?  // v3.81 V2; v3.83 FL: Rust's stock look is its own
                     "; its shaders are not available" : "");
         }
         g_hbTLook = look, g_hbTFs = fs;
@@ -1139,7 +1271,7 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
         if (onScreen && e->bar.alpha > 0.004f && n < HB_MAXE && !HbThemeHides(t, type)) {  // v3.59 FT359: + no victim's bar under Thermal Vision
             HbDraw *d = &dl[n++];
             d->x = sx, d->y = sy - H * (g_hb360 ? HBD_FOOT_K : 0.012f), d->dist = dist;  // v3.60 HB360: 0.012 -> 0.014
-            d->a = HbWithBody(e->bar.alpha, FiBodyShown(t, w, e->id)) * VlBarK(t), d->shown = e->bar.shown, d->trail = e->bar.trail, d->heat = HbChipHeat(&e->bar);  // v3.58 EN358: the bar appears with the body (Fade In's fade)
+            d->a = HboApply(HbWithBody(e->bar.alpha, FiBodyShown(t, w, e->id)) * VlBarK(t), HbxGet(HBX_OPAC)), d->shown = e->bar.shown, d->trail = e->bar.trail, d->heat = HbChipHeat(&e->bar);  // v3.58 EN358: the bar appears with the body (Fade In's fade)  // v3.83 HB: x Opacity (hbhud_sim.h HboApply: 100 % = the alpha untouched)
             d->ghost = ghost;
             d->guard = ghost && hp[4] > 0.0f ? HbClamp01(hp[3] / hp[4]) : -1.0f;
             d->rise = ghost ? e->rise : -1.0f;
@@ -1159,6 +1291,27 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
         int j = i - 1;
         while (j >= 0 && dl[j].dist < k.dist) dl[j + 1] = dl[j], --j;
         dl[j + 1] = k;
+    }
+    if (HbxGet(HBX_PLACE) == HBP_HUD) {  // v3.83 HB: Placement HUD: the list at the right edge (hbhud_sim.h), never body-masked
+        static int s_said;
+        float ds[HB_MAXE];
+        int lk[HB_MAXE], pick[HBH_MAX], m, j;
+        if (!vp->w || !vp->h || !(H > 0.0f)) return;  // no view: nothing drawn
+        for (i = 0; i < n; ++i) ds[i] = dl[i].dist, lk[i] = dl[i].locked;
+        m = HbhPick(ds, lk, n, pick);
+        BmSegAt(&g_hbSegs, g_hbVn, 0);
+        for (j = 0; j < m; ++j) {
+            HbDraw *d = &dl[pick[j]];
+            HbhSlot(j, d->boss, (float)vp->x, (float)vp->y, (float)vp->w, (float)vp->h, H, &d->x, &d->y);
+            d->placed = 0;
+            HbBarQuads(d, H);
+        }
+        if (m && !s_said) {
+            s_said = 1;
+            Log("hud bars: Placement HUD: %d bar(s) in the list at the right edge (view %lu,%lu %lux%lu, the first at %.0f,%.0f)", m,
+                vp->x, vp->y, vp->w, vp->h, dl[pick[0]].x, dl[pick[0]].y);
+        }
+        return;
     }
     {   // v3.62 HB362: the bodies marked this frame (bodymask.inc), asked once a frame
         const int ready = BmReady(vp);

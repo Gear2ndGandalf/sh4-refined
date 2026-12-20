@@ -24,7 +24,7 @@ static DtTable g_dtDraw;            // the draw's copy (game thread)
 static int g_dtUnsaved, g_dtUser, g_dtFallbackSaid;
 static DWORD g_dtDue;
 static volatile LONG g_dtSerial;
-static unsigned g_dtEdits, g_dtWrites, g_dtWriteFails, g_dtSaidBad, g_dtSaidScaled;
+static unsigned g_dtEdits, g_dtWrites, g_dtWriteFails, g_dtSaidBad, g_dtSaidScaled, g_dtSaidMig;
 static int g_dtSaidUnknown, g_dtSaidCell, g_dtSaidRar;
 
 static void DtChangedLocked(void) { InterlockedIncrement(&g_dtSerial); }
@@ -137,6 +137,14 @@ static int DtReadLocked(int start)
         }
         nRows += !DtNumsDefault(&nt, r);
         nCells += DtCellCount(&nt, r);
+    }
+    {   // v3.83 DS: the read rule's one line (a count; the rows of the file are not touched). Said again only when the count changes.
+        unsigned m = info.migrated, nm = 0;
+        for (; m; m &= m - 1u) ++nm;
+        if (nm && nm != g_dtSaidMig) {
+            g_dtSaidMig = nm;
+            Log("drop table: %u [DropTable] row(s) equal the old default (v3.82.1 and before) and are read as the new default (x 25/12: 25 %% any item at x1); nothing is written to the file", nm);
+        }
     }
     if (info.badCells && !g_dtSaidCell++)
         Log("drop table: [DropFine] %d cell(s) are not a number of 0 to 100 (their item follows the three numbers), the first: %s", info.badCells, info.firstBadCell);

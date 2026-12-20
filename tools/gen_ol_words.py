@@ -220,7 +220,7 @@ EXTRA378 = [('OLW_T_CHANCES', 'T', 'Chances'), ('OLW_T_ITEM_SPAWNS', 'T', 'Item 
 EXTRA += EXTRA378
 # v3.80 L0: titles of the pages the v3.80 layout adds (look.inc draws "Parent > Page"): Chances > Item Rarity (id 23), Effects > Setup
 # (id 20) and the 15 unused ids 22, 24 .. 37 (Back-only shells; no row opens them)
-EXTRA380 = [('OLW_T_ITEM_RARITY', 'T', 'Item Rarity'), ('OLW_T_SETUP', 'T', 'Setup'), ('OLW_T_UNUSED', 'T', 'Unused')]
+EXTRA380 = [('OLW_T_ITEM_RARITY', 'T', 'Item Rarity'), ('OLW_T_SETUP', 'T', 'Environment'), ('OLW_T_UNUSED', 'T', 'Unused')]
 EXTRA += EXTRA380
 # v3.80 E4: the fog rows' grey reason (Fog Density / Colour / Scatter while Fog is Off, dof.inc FogRowDesc) and Fog's line where the
 # room's depth probe turned the fog off (GAPS_380 G10: 'Not available in this room.')
@@ -229,6 +229,13 @@ EXTRA += EXTRA380E4
 # v3.80 G2: Enemy Drops' Chance grey reason when the picked rarity holds no item (the rows Common / Uncommon / Rare are gone)
 EXTRA380G2 = [('OLW_DROPS_CHANCE_GREY', 'D', 'No item has this rarity.')]
 EXTRA += EXTRA380G2
+# v3.83 FL (E1): Filter Strength's line while one of the six special filters is chosen (locked to Ultra, preview.inc PvFsDesc;
+# replaces OLW_FS_FLOOR_HIGH's use, which stays listed)
+EXTRA383FL = [('OLW_FS_LOCKED_ULTRA', 'D', 'Ultra: locked for this special filter.')]
+EXTRA += EXTRA383FL
+# v3.83 HB: Interface > Health Bars: the page's title (look.inc, page id 22) and the grey line of Opacity / Placement
+EXTRA383HB = [('OLW_T_HEALTH_BARS', 'T', 'Health Bars'), ('OLW_HEALTHBARS_GREY', 'D', 'Needs Health Bars on.')]
+EXTRA += EXTRA383HB
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
 # (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'
 # order: test\layout_sim_test.c checks every key against WtKey)

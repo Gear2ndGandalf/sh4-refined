@@ -1,8 +1,8 @@
-// fxrows.inc - v3.81 L0: the two enum rows with no origin page, Effects > Setup > Darkness and Effects > Depth of Field > Fog Style
+// fxrows.inc - v3.81 L0: the two enum rows with no origin page, Effects > Environment > Darkness and Effects > Environment > Complex Fog (v3.83 EN: was Setup / Depth of Field > Fog Style)
 // ([ScreenEffects] Darkness, FogStyle). L0 owns the ROWS (ini read, step, write, yellow mark, "No" at the exit, texts); the draw is
 // the lanes': unit E3's Darkness pass reads FxrDark(), unit F2's complex fog reads FxrFogStyle() (both 0 = the default: Off, Simple).
 // Neutral until they do: choosing a value only writes the ini key. Built by layout.inc OlSrcNew (OLS_DARK, OLS_FOGSTYLE); the
-// words are the layout data's (ol_words.h OLW_SETUP_DARKNESS_*, OLW_DOF_FOG_STYLE_*), pooled by layout.inc's Ol4Add.
+// words are the layout data's (ol_words.h OLW_SETUP_DARKNESS_*, OLW_SETUP_COMPLEX_FOG_*), pooled by layout.inc's Ol4Add.
 // Included before screenfx.inc, so post.inc (E3) and dof.inc (F2) can call the getters.
 #define FXR_DARK 0
 #define FXR_STYLE 1
@@ -70,11 +70,11 @@ static void FxrIdsMake(void)
 {
     static const char *const kV[FXR_N][FXR_DARK_N] = {
         { OLW_SETUP_DARKNESS_V_OFF, OLW_SETUP_DARKNESS_V_LOW, OLW_SETUP_DARKNESS_V_HIGH, OLW_SETUP_DARKNESS_V_PITCH_BLACK },
-        { OLW_DOF_FOG_STYLE_V_SIMPLE, OLW_DOF_FOG_STYLE_V_COMPLEX } };
+        { OLW_SETUP_COMPLEX_FOG_V_OFF, OLW_SETUP_COMPLEX_FOG_V_ON } };
     static const char *const kL[FXR_N][FXR_DARK_N] = {
         { OLW_SETUP_DARKNESS_VD_OFF, OLW_SETUP_DARKNESS_VD_LOW, OLW_SETUP_DARKNESS_VD_HIGH, OLW_SETUP_DARKNESS_VD_PITCH_BLACK },
-        { OLW_DOF_FOG_STYLE_VD_SIMPLE, OLW_DOF_FOG_STYLE_VD_COMPLEX } };
-    static const char *const kD[FXR_N] = { OLW_SETUP_DARKNESS_D, OLW_DOF_FOG_STYLE_D };
+        { OLW_SETUP_COMPLEX_FOG_VD_OFF, OLW_SETUP_COMPLEX_FOG_VD_ON } };
+    static const char *const kD[FXR_N] = { OLW_SETUP_DARKNESS_D, OLW_SETUP_COMPLEX_FOG_D };
     int r, v;
     if (g_fxrIdsMade) return;
     for (r = 0; r < FXR_N; ++r) {

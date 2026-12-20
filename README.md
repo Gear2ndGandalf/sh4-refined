@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.82.1 (new, not yet tested in game; the last tested version is v3.72.2)**
+**Current version: v3.83.0 (new, not yet tested in game; the last tested version is v3.72.2)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,11 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.82.1** fixes a crash in v3.82.0 that the randomizer could cause.
+**v3.83.0** changes the Enemy Drops scale, adds Obscure Victims and a Health Bars folder, and tidies the menus. No ini key is rewritten and no stored word changes.
 
-- The randomizer could make Jasper in a room where the game has not loaded his flame textures (it loads them in only a few rooms), for example the Subway with Ghosts Appear set to Any Time, or with Story after his death. The game then crashed as he faded in. Jasper is now made only in rooms where those textures are loaded; anywhere else that enemy stays as placed. Enemy copies, ghosts that follow you through a door and ghosts that come back to a room use the same test.
-- The log's randomizer session summary counts how many times Jasper was kept out for this.
-- No ini key is added or rewritten.
+- Enemy Drops: a new Drop Rate scale (x1 now drops an item 25 % of the time, up from 12 %), a new x0.25 level, hand-set rows stay exact, and Graph = Pie shows a second pie with only the drops.
+- Holding Left / Right on a value row now follows one rule everywhere: a tap is one step, then a smooth speed-up; clicking a Preset, Tuning, pack or combo row's label no longer counts as the left arrow.
+- New row Obscure Victims (Gameplay > Enemies, default Off) hides the victims' ghosts at any distance; the randomizer can now make Jasper in any room.
+- "Enemy Health" is now a Health Bars folder (Health Bars, Opacity, Placement: on the enemy or a list at the right edge).
+- Effects: "Setup" is now "Environment" (with the fog rows), the six special filters always run at Ultra, and Memo Sketch and Rust are tidied.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

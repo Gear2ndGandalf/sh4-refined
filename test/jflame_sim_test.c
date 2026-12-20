@@ -49,6 +49,97 @@ static void ArriveTests(void)
         CHECK(GfArriveVerdictJf(1, r, 1, 0, 1) == GF_ARRIVE_STOCK && GfArriveVerdictJf(0, r, 1, 0, 1) == GF_ARRIVE_STOCK, "tagged %d", r);
 }
 
+// v3.83 JF383: enemies.inc EnmEnsureFiles for Jasper, as a model of one room (a hand copy of its composition, not the code:
+// the .inc is not unit-built). A room: his flame file resident (flame), his create files resident (own, all or none, m = how
+// many are missing), the extra files Refined read here (extra, max 16), file memory free (freeKb; 30 MB kept), and whether
+// the read set the pictures up (works). codeOk / fault as EnmJfCodeOk / the getters' __try.
+typedef struct { int flame, own, m, extra, freeKb, works, codeOk, fault, reads, flameReads, refused; } JfRoom;
+#define JF_FLAME_KB 386  // flame_tex.bin 0x60300 bytes, 2 KB blocks
+#define JF_OWN_KB 1810   // what Subway 2:2 read for 2 types (the log): any size works
+static int JfRoomVerdict(const JfRoom *r)
+{
+    return JfVerdict(1, r->codeOk, r->flame && r->works ? JF_SLOTS_ALL : JF_SLOTS_ALL & ~1u, r->fault);
+}
+static int JfRoomEnsureKeys(JfRoom *r, int wantFlame)  // EnmEnsureFileKeys: all or nothing, the 16 / 30 MB rules
+{
+    const int m = (r->own ? 0 : r->m) + (wantFlame && !r->flame);
+    const int kb = (r->own ? 0 : JF_OWN_KB) + (wantFlame && !r->flame ? JF_FLAME_KB : 0);
+    if (!m) return 1;
+    if (r->extra + m > 16) return 0;
+    if (r->freeKb < kb || r->freeKb - kb < 30 * 1024) return 0;
+    r->extra += m, r->freeKb -= kb, ++r->reads;
+    if (wantFlame && !r->flame) r->flame = 1, ++r->flameReads;
+    r->own = 1;
+    return 1;
+}
+static int JfRoomMake(JfRoom *r)  // 1 = Jasper made
+{
+    const int before = JfRoomVerdict(r), codeOk = before == JF_OK ? 1 : r->codeOk;
+    int ok, after = JF_NO_IMAGE, o;
+    if (before != JF_OK && !JfLoadable(before, codeOk)) return ++r->refused, 0;  // (v3.82.1: before any read)
+    ok = JfRoomEnsureKeys(r, before != JF_OK);
+    if (before != JF_OK && ok) after = JfRoomVerdict(r);
+    o = JfMakeOutcome(before, codeOk, ok, after);
+    if (JfMakeCountsRefusal(o)) ++r->refused;
+    return JfMakeOk(o);
+}
+static void MakeTests(void)
+{
+    int b, c, ok, la, a, o;
+    JfRoom r;
+    // the pure helpers over every input
+    for (b = 0; b < JF_N; ++b)
+        for (c = -1; c <= 1; ++c) {
+            CHECK(JfLoadable(b, c) == (b == JF_NO_IMAGE && c == 1), "loadable verdict %d codeOk %d", b, c);
+            for (ok = 0; ok < 2; ++ok)
+                for (a = 0; a < JF_N; ++a) {
+                    o = JfMakeOutcome(b, c, ok, a);
+                    if (b == JF_OK) CHECK(o == (ok ? JF_MAKE_YES : JF_MAKE_NO_FILES), "before ok");
+                    else if (b != JF_NO_IMAGE || c != 1) CHECK(o == JF_MAKE_REFUSED, "NOT_STOCK / FAULT / not stock: refused, no read");
+                    else if (!ok) CHECK(o == JF_MAKE_NO_LOAD, "the read refused: refused");
+                    else CHECK(o == (a == JF_OK ? JF_MAKE_LOADED : JF_MAKE_STILL_NO), "after the read the getters decide");
+                    // fail closed: made only when a getter verdict of JF_OK stands behind it
+                    CHECK(!JfMakeOk(o) || (b == JF_OK && ok) || (b == JF_NO_IMAGE && c == 1 && ok && a == JF_OK), "made only with pictures");
+                    CHECK(JfMakeOk(o) + JfMakeCountsRefusal(o) + (o == JF_MAKE_NO_FILES) == 1, "one of made / flame refusal / files");
+                }
+        }
+    CHECK(JF_FILE_KEY == 0xF000F0BFu && (JF_FILE_KEY & 0xF800FFFFu) == JF_FILE_KEY, "a whole key (FK3691)");
+    // Subway 2:2, nothing of his here: one read (his files + the flames), made; a second make reads nothing
+    r = (JfRoom){ 0, 0, 3, 0, 200 * 1024, 1, 1, 0, 0, 0, 0 };
+    CHECK(JfRoomMake(&r) == 1 && r.reads == 1 && r.flameReads == 1 && r.extra == 4, "first make: read once, made");
+    CHECK(JfRoomMake(&r) == 1 && r.reads == 1 && r.flameReads == 1 && r.extra == 4, "second make: no second read");
+    // the next room: the load lets go of the extras (g_enmExtraN = 0, the arena parks above the room mark): read again
+    r.flame = 0, r.own = 0, r.extra = 0;
+    CHECK(JfRoomMake(&r) == 1 && r.reads == 2 && r.flameReads == 2, "the next visit reads again");
+    // his create files resident already (another make, or listed): the flame file alone
+    r = (JfRoom){ 0, 1, 3, 15, 200 * 1024, 1, 1, 0, 0, 0, 0 };
+    CHECK(JfRoomMake(&r) == 1 && r.extra == 16 && r.flameReads == 1, "15 extras + the flame file: the 16th");
+    // the budget: 16 extras, file memory (30 MB kept), all or nothing (nothing read on a refusal)
+    for (la = 13; la <= 16; ++la) {
+        r = (JfRoom){ 0, 0, 3, la, 200 * 1024, 1, 1, 0, 0, 0, 0 };
+        ok = JfRoomMake(&r);
+        CHECK(ok == (la + 4 <= 16), "extras %d + 4: %s", la, la + 4 <= 16 ? "made" : "refused");
+        CHECK(ok ? r.reads == 1 : (r.reads == 0 && r.extra == la && !r.flame && r.refused == 1), "extras %d: all or nothing", la);
+    }
+    r = (JfRoom){ 0, 0, 3, 0, 30 * 1024 + JF_OWN_KB + JF_FLAME_KB - 1, 1, 1, 0, 0, 0, 0 };
+    CHECK(JfRoomMake(&r) == 0 && r.reads == 0 && r.refused == 1, "file memory short by 1 KB: refused, nothing read");
+    r.freeKb += 1;
+    CHECK(JfRoomMake(&r) == 1 && r.freeKb == 30 * 1024, "exactly 30 MB left: made");
+    // the read happened but the pictures did not come (set-up, block): refused, counted
+    r = (JfRoom){ 0, 0, 3, 0, 200 * 1024, 0, 1, 0, 0, 0, 0 };
+    CHECK(JfRoomMake(&r) == 0 && r.reads == 1 && r.refused == 1, "read, pictures still missing: refused");
+    // v3.82.1's rules: getters not stock / a fault: no read at all, no Jasper
+    for (c = -1; c <= 0; ++c) {
+        r = (JfRoom){ 0, 0, 3, 0, 200 * 1024, 1, c, 0, 0, 0, 0 };
+        CHECK(JfRoomMake(&r) == 0 && r.reads == 0 && r.refused == 1, "JF_NOT_STOCK (codeOk %d): no read, refused", c);
+    }
+    r = (JfRoom){ 0, 0, 3, 0, 200 * 1024, 1, 1, 1, 0, 0, 0 };
+    CHECK(JfRoomMake(&r) == 0 && r.reads == 0 && r.refused == 1, "JF_FAULT: no read, refused");
+    // his own world (Forest, the file in the room list): no flame read, his own files decide as before
+    r = (JfRoom){ 1, 1, 3, 0, 200 * 1024, 1, 1, 0, 0, 0, 0 };
+    CHECK(JfRoomMake(&r) == 1 && r.reads == 0 && r.flameReads == 0, "Forest: no extra read, made");
+}
+
 int main(void)
 {
     int t, v;
@@ -78,6 +169,7 @@ int main(void)
     CHECK(0xFD1134u + 11u * 0x18u == 0xFD123Cu, "the size table's element 0x0B is the crash's esi");
     for (v = 0; v < JF_N; ++v) CHECK(kJfWhy[v] && kJfWhy[v][0], "why %d", v);
     ArriveTests();
+    MakeTests();
     printf("jflame_sim: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;
 }

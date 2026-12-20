@@ -28,15 +28,20 @@ enum { FC_STOCK, FC_OPEN, FC_REFUSE };
 
 // the box a click opens the row in (canvas units, 512 x 448); 0 = none. rx = the row rect's x (40): the box runs from
 // rx - FC_PAD_L to the right arrow's end (a combo's: to the value column)
-static int FcBox(int cls, int rx, int ry, int rh, int box[4])
+// v3.83 RZ (R4): a label-class box ends at labelRight = the page's left-arrow rect x when the value box grew left (valbox_sim.h:
+// VbxRects), never past FC_COL_X: on a page whose value box moved, the left arrow lies inside 32 .. 344 and a click on it opened
+// the row (Enter) instead of stepping its value.
+static int FcLabelRight(int leftArrowRectX) { return leftArrowRectX < FC_COL_X ? leftArrowRectX : FC_COL_X; }
+static int FcBoxL(int cls, int rx, int ry, int rh, int labelRight, int box[4])
 {
     if (cls == FC_C_NONE || rh <= 0) return 0;
     box[0] = rx - FC_PAD_L;
     box[1] = ry;
-    box[2] = (cls == FC_C_LABEL ? FC_COL_X : FC_RIGHT) - box[0];
+    box[2] = (cls == FC_C_LABEL ? FcLabelRight(labelRight) : FC_RIGHT) - box[0];
     box[3] = rh;
     return box[2] > 0;
 }
+static int FcBox(int cls, int rx, int ry, int rh, int box[4]) { return FcBoxL(cls, rx, ry, rh, FC_COL_X, box); }
 
 // the row the mouse is on, as the stock hover finds it (0x525EAF .. 0x525FA5: each row's rect from x 40, 424 wide, the
 // row's own y and height): the same box for every row (a folder's reaches the right arrow's end, so its own box is used)

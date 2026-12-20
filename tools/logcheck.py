@@ -114,7 +114,7 @@ DROP_LEVEL_IN = re.compile(r'^supply drops: in \(.*\); level (\w+)$')
 DROP_LEVEL_SET = re.compile(r'^gameplay: (?:\[Gameplay\] )?SupplyDrops (?:read again: )?(\w+)$')
 DROP_LEVEL_ALIAS = re.compile(r'^gameplay: SupplyDrops Generous \(v3\.29 - v3\.37\) reads as Abundant')
 # v3.38 DR338c: the final design's levels line (the level factors, the Normal class table) and the shares line
-DROP_LEVELS_LINE = re.compile(r"^supply drops: levels Off / Rare / Normal / Abundant \(Normal's chances x([\d.]+) / x([\d.]+) / "
+DROP_LEVELS_LINE = re.compile(r"^supply drops: levels Off / (?:Very Rare / )?Rare / Normal / Abundant \(Normal's chances (?:x[\d.]+ / )?x([\d.]+) / x([\d.]+) / "
                               r"x([\d.]+)\): one roll a kill or full down, common / uncommon / rare on Normal: (.*?) \(any item ([\d.]+) % ")
 DROP_CLASS_ITEM = re.compile(r'(weak|strong|ghost|named ghost|Walter) ([\d.]+) / ([\d.]+) / ([\d.]+) %')
 DROP_SHARES = re.compile(r'^supply drops: shares in each group: common [A-Za-z ]+? (\d+) / [A-Za-z ]+? (\d+) / [A-Za-z ]+? (\d+), '

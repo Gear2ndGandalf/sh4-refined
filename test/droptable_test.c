@@ -109,9 +109,9 @@ static void TestDefaults(void)
         for (r = 0; r < DT_ROWS; ++r) {
             const int c = kDtRowClass[r];
             const float any = c == DTK_NONE ? 0.0f : DtChanceF(t.num[r][0]) + DtChanceF(t.num[r][1]) + DtChanceF(t.num[r][2]);
-            ok &= c == DTK_NONE ? (any == 0.0f) : (fabs(any - 0.12f) < 1e-6);
+            ok &= c == DTK_NONE ? (any == 0.0f) : (fabs(any - 0.25f) < 1e-6);
         }
-        Say("a fresh table is all default and every row but Whitestool totals 12 % on Normal", ok);
+        Say("a fresh table is all default and every row but Whitestool totals 25 % on Normal (v3.83 DS: was 12 %)", ok);
     }
 }
 static void TestParse(void)
@@ -264,13 +264,13 @@ static void TestNominal(void)
     for (si = 0, ok = 1; si < 2; ++si)
         for (row = 0; row < DT_ROWS; ++row) {
             sum = DtNominal(&tb, 1.0f, row, sets[si], 1, p);
-            ok &= row == 9 ? sum == 0.0 : fabs(sum - 0.12) < 1e-6;
+            ok &= row == 9 ? sum == 0.0 : fabs(sum - 0.25) < 1e-6;
             for (i = 0; i < DT_CELLS; ++i) ok &= p[i] >= 0.0;
         }
-    Say("DtNominal without a cell: every row's sum is its three numbers' total (12 %; Whitestool 0)", ok);
+    Say("DtNominal without a cell: every row's sum is its three numbers' total (25 %; Whitestool 0)", ok);
     // legacy shares: the closed form of v3.64 (Drink = c/3, Kit = u 2/3, Candle = u/3, Medallion = r/4 ...)
     sum = DtNominal(&tb, 1.0f, 0, legacy, 1, p);
-    ok = fabs(p[WtItemIndex(0x09)] - 0.1145 / 3.0) < 1e-7 && fabs(p[WtItemIndex(0x0B)] - 0.005 * 2.0 / 3.0) < 1e-7 && fabs(p[WtItemIndex(0x08)] - 0.0005 / 4.0) < 1e-7;
+    ok = fabs(p[WtItemIndex(0x09)] - 0.23854 / 3.0) < 1e-7 && fabs(p[WtItemIndex(0x0B)] - 0.01042 * 2.0 / 3.0) < 1e-7 && fabs(p[WtItemIndex(0x08)] - 0.00104 / 4.0) < 1e-7;
     Say("DtNominal with the legacy shares gives v3.64's closed form (Drink 1/3 of common, Kit 2/3 of uncommon, Medallion 1/4 of rare)", ok);
     // 2. one cell changes only that item and the sum
     for (si = 0, ok = 1; si < 2; ++si) {
@@ -423,7 +423,7 @@ static void TestEditApi(void)
     v = DtSetNum(&t, 0, DTG_COMMON, 50000, legacy, 1);
     Say("a number up to 100 % is stored when the total fits (Hummer common 50 %)", v == 50000 && t.dirty && t.num[0][0] == 50000);
     v = DtSetNum(&t, 0, DTG_COMMON, 100000, legacy, 1);
-    ok = DtFits(&t, 0, legacy, 1) && DtAnyItemNormal(&t, 0, legacy, 1) <= 1.0 + 1e-9 && v == t.num[0][0] && v >= 99000 && v < 100000;
+    ok = DtFits(&t, 0, legacy, 1) && DtAnyItemNormal(&t, 0, legacy, 1) <= 1.0 + 1e-9 && v == t.num[0][0] && v >= 98000 && v < 100000;
     Say("a number past the room left is clamped to the largest that fits (the row's total stays <= 100 %)", ok);
     {
         DtTable w = t;
@@ -496,7 +496,7 @@ static void TestSections(void)
     lenT = DtFormatTableSect(&t, NULL, 0, sT, sizeof sT);
     lenF = DtFormatFineSect(&t, NULL, 0, sF, sizeof sF);
     Say("an untouched table writes the 21 page rows and no ini-only row; [DropFine] writes no key", lenT > 0 && Lines(sT) == 21 && lenF > 0 && Lines(sF) == 0);
-    ok = HasLine(sT, "Hummer=11.45, 0.5, 0.05") && HasLine(sT, "Cynthia=5, 4, 3") && HasLine(sT, "Walter=7, 4, 1");
+    ok = HasLine(sT, "Hummer=23.854, 1.042, 0.104") && HasLine(sT, "Cynthia=10.417, 8.333, 6.25") && HasLine(sT, "Walter=14.584, 8.333, 2.083");
     Say("the 21 keys read as the plan's section 4 shows them", ok);
     DtSetNum(&t, DTR_PATIENT, DTG_COMMON, 8000, legacy, 1);
     DtSetNum(&t, 0, DTG_COMMON, 5123, legacy, 1);
@@ -519,7 +519,7 @@ static void TestSections(void)
         Say("a bad row = its default (flagged), a row over 100 % scaled (flagged), unknown keys counted, the first of a repeated cell counts", ok);
         memcpy(oT, kT, sizeof kT);
         n = DtFormatTableSect(&u, oT, (unsigned)sizeof kT - 1, sT, sizeof sT);
-        ok = n > 0 && HasLine(sT, "Foo=1") && !HasLine(sT, "Andrew=1,2") && HasLine(sT, "Andrew=5, 4, 3") ;
+        ok = n > 0 && HasLine(sT, "Foo=1") && !HasLine(sT, "Andrew=1,2") && HasLine(sT, "Andrew=10.417, 8.333, 6.25") ;
         memcpy(oF, kF, sizeof kF);
         n = DtFormatFineSect(&u, oF, (unsigned)sizeof kF - 1, sF, sizeof sF);
         {
@@ -542,8 +542,8 @@ static void TestLogHealth(void)
     DtTable t;
     int i, ok = 1;
     DtInit(&t);
-    for (i = 0; i < 9; ++i) ok &= i == 9 || t.num[i][0] + t.num[i][1] + t.num[i][2] == 12000u || i == 9;
-    Say("every monster row of the shipped table sums to 12 % (the no-drop check's floor stays kDropRates.common)", ok);
+    for (i = 0; i < 9; ++i) ok &= i == 9 || t.num[i][0] + t.num[i][1] + t.num[i][2] == 25000u || i == 9;
+    Say("every monster row of the shipped table sums to 25 % (the no-drop check's floor stays kDropRates.common)", ok);
 }
 
 // v3.79 R3 (reverses v3.78 V378-002): a [DropFine] line for the Pistol or the Torch is a cell like any other

@@ -119,9 +119,9 @@ int main(int argc, char **argv)
     if (argc < 2) return 2;
     strcpy(g_iniPath, argv[1]);
     DeleteFileA(g_iniPath);
-    WritePrivateProfileStringA("DropTable", "Hummer", "11.45, 0.5, 0.05", g_iniPath);
+    WritePrivateProfileStringA("DropTable", "Hummer", "11.45, 0.5, 0.06", g_iniPath);
     DtReadIni();
-    Say("the start reads the file: Hummer 11.45", g_dtT.num[0][0] == 11450 && !g_dtT.dirty);
+    Say("the start reads the file: Hummer 11.45 (hand-set: 0.06; the old default 0.05 would read as the new default, v3.83 DS)", g_dtT.num[0][0] == 11450 && !g_dtT.dirty);
     e = DtEditNum(0, 0, 8000);  // an edit in Options: dirty, waiting for its 500 ms
     Say("an edit makes the table dirty and waits", e == 8000 && g_dtT.dirty && IniNum("Hummer") == 11450);
     Preset();  // inside the settle
@@ -136,7 +136,7 @@ int main(int argc, char **argv)
         Say("a second edit waits", g_dtT.dirty);
         DtPresetPrepare();
         Say("DtPresetPrepare writes the waiting edit at once (the undo record reads the file after it)", !g_dtT.dirty && IniNum("Cynthia") == 3000);
-        WritePrivateProfileStringA("DropTable", "Hummer", "11.45, 0.5, 0.05", g_iniPath);
+        WritePrivateProfileStringA("DropTable", "Hummer", "11.45, 0.5, 0.06", g_iniPath);
         GpLock();
         DtIniReread();
         GpUnlock();

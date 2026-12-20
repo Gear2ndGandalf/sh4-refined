@@ -80,7 +80,7 @@ static int FcClickHit(void)
 {
     BYTE *const obj = (BYTE *)(ULONG_PTR)0x1091A20;
     int slot, lp, n, i, hit = -1, cur, d;
-    int inside[OL_ROWS], open[OL_ROWS];
+    int inside[OL_ROWS], open[OL_ROWS], labelRight = FC_COL_X;
     if (!g_olOn || !FcOn() || !((Fn0)0x405490)()) return -1;
     __try {
         slot = *(volatile int *)0x1091B1C;
@@ -89,13 +89,18 @@ static int FcClickHit(void)
         if ((unsigned)lp >= LP_MAX || lp != g_lpage) return -1;
         n = g_lpCount[lp];
         if (n <= 0 || n > OL_ROWS) return -1;
+        {  // v3.83 RZ (R4): a label ends at the page's left-arrow rect when its value box grew left (the arrow is a value click, not Enter)
+            const VbxBox *vb = VbxOf(lp);
+            int l2[2], v2[2], r2[2];
+            if (vb) VbxRects(vb, VBX_X0, l2, v2, r2), labelRight = FcLabelRight(l2[0]);
+        }
         for (i = 0; i < n; ++i) {
             RowRect r;
             int box[4];
             inside[i] = open[i] = 0;
             memset(&r, 0, sizeof r);
             ((void *(__cdecl *)(RowRect *, const void *, int))0x552270)(&r, obj + 0x38 * slot, i);
-            if (FcBox(FcClass(lp, i), r.x, r.y, r.h, box)) open[i] = HitRectI(box);
+            if (FcBoxL(FcClass(lp, i), r.x, r.y, r.h, labelRight, box)) open[i] = HitRectI(box);
             inside[i] = open[i] || (FcHoverBox(r.x, r.y, r.h, box) && HitRectI(box));  // (the row the stock hover finds)
         }
         hit = FcPickByHit(inside, n);

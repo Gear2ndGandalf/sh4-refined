@@ -9,6 +9,7 @@
 #include "weights_sim.h"
 #include "droptable_sim.h"
 #include "graph_sim.h"
+#include "holdrep_sim.h"  // v3.83 RZ: the hold clock (HrFrame)
 #include "preset_sim.h"  // v3.80 G3: the overview parses a preset through the same PsParse a load uses
 
 enum { CNG_GHOST, CNG_HEAL, CNG_AMMO, CNG_WEAPON, CNG_RWEAPON, CNG_N };  // v3.80 G2: CNG_RWEAPON = Item Rarity's All Weapons (the same 25 weapons, in the Supply Weights list)
@@ -129,7 +130,7 @@ static int CnStepVal(int cur, int dir, int ticks, int unit)
 // is what CnStep does for a number row (cur -> the next value), CnShareBp the signed basis points of one group-share step.
 static int CnTicks(int pts) { return pts < 0 ? -pts : pts; }
 static int CnStepSigned(int cur, int dir, int pts, int unit) { return CnStepVal(cur, dir, CnTicks(pts), unit); }
-static int CnShareBp(int dir, int pts) { return dir * CN_SHARE_BP * (CnTicks(pts) >= 50 ? 5 : 1); }
+static int CnShareBp(int dir, int pts) { return dir * CN_SHARE_BP * CnTicks(pts); }  // v3.83 RZ: pts = the hold's steps of 0.5 % (was: 5 steps once the tenths reached 50)
 // "11.45 %" / "6.00 % *" (two decimals; thousandths of a percent in)
 static void CnFmtPct(int v, int star, char *buf, size_t n)
 {
@@ -184,7 +185,7 @@ static int CnRarNext(int cur, int item, int dir) { return CnWrap(cur, dir, CnRar
 // hand-set cells, rest = no item, title "<Enemy>  C 11.45  U 0.5  R 0.05  L 0  M 0" (v3.80 G2). style Tiles = the matrix
 // of the 21 enemies x 34 items with the picked enemy's row (and the picked item's column when sel >= 0) lit.
 // x, y, w, h = the rectangle in canvas units. title = a caller buffer that stays valid (static).
-// v3.81 G1: mult = the Drop Rate's factor (kDropRates[].mult: Off 0, Rare 0.5, Normal 1, Abundant 2) the game's roll uses; the title says "(x2)"
+// v3.81 G1: mult = the Drop Rate's factor (kDropRates[].mult: Off 0, Very Rare 0.25, Rare 0.5, Normal 1, Abundant 2) the game's roll uses; the title says "(x2)"
 // when it is not 1 and "Drop Rate Off: no drops" at 0; with every weapon share 0 the Weapons legend says where to set them.
 static int CnWeaponSharesZero(const unsigned *s)
 {
@@ -234,7 +235,8 @@ static void CnChanceLine(double pct, float mult, int hand, char *b, size_t n)
 }
 // v3.81 G3: the two-press confirm of Reset This Enemy: the same arm / gap rules as the Preset row (CnPresetArmFrame / CnPresetEnterAct)
 #define CN_RESET_ARM_MS 6000
-// v3.81 G3: the hold's ramp on Fine Tune's Chance (0.01 % a step is 10 000 steps for the range): the tick count x5 after 1.2 s, x25 after 2.5 s
+// v3.81 G3: the hold's ramp on Fine Tune's Chance (0.01 % a step is 10 000 steps for the range): the tick count x5 after 1.2 s, x25 after 2.5 s.
+// v3.83 RZ: no longer used by CnRowInput (the ramp is holdrep_sim.h's HrDue, in the row's own step, capped after); kept for its test.
 static int CnCellRamp(unsigned heldMs) { return heldMs >= 2500u ? 25 : heldMs >= 1200u ? 5 : 1; }
 
 // ---------------------------------------------------------------- v3.82 FT: Fine Tune's Enemy, Item Filter and Tuning rows (all pure)
@@ -615,9 +617,10 @@ static void CnPresetApply(const CnSet *cur, const PsFile *pf, CnSet *out)
         memcpy(out->dt.rar, d.rar, sizeof out->dt.rar);
     }
 }
-static void CnCellOfLevel(const char *v, char *out, size_t n)  // SupplyDrops: OFF, X0.5, X1, X2
+static void CnCellOfLevel(const char *v, char *out, size_t n)  // SupplyDrops: OFF, X0.25, X0.5, X1, X2
 {
     if (CnWordEq(v, "Off")) strcpy_s(out, n, "OFF");
+    else if (CnWordEq(v, "Very Rare")) strcpy_s(out, n, "X0.25");  // v3.83 DS
     else if (CnWordEq(v, "Rare")) strcpy_s(out, n, "X0.5");
     else if (CnWordEq(v, "Normal")) strcpy_s(out, n, "X1");
     else if (CnWordEq(v, "Abundant")) strcpy_s(out, n, "X2");

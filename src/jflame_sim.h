@@ -58,4 +58,35 @@ static int JfArriveRefuses(int verdict) { return verdict == JF_NO_IMAGE || verdi
 // Jasper arriving is the game's own: he gets v3.82.0's answer (his create files only; the game's yes when the switch is off)
 static int JfArriveSkipsFlames(int verdict) { return verdict == JF_NOT_STOCK; }
 
+// v3.83 JF383 ("make his fire textures work anywhere"): a make of Jasper through EnmEnsureFiles (the room load before the
+// script: the randomizer's files loop, the door / follow paths, EfTagFilesAtLoad, the pin loads, the copy planners' loads)
+// also reads his flame file into the room when his pictures are missing (the same read and set-up 0x417D40 the room loader
+// runs, the same 30 MB arena reserve and 16 extra files a room as every other file Refined reads), then asks the getters
+// again: he is made only when all four pictures are there. Every other case keeps the v3.82.1 refusal (fail closed).
+#define JF_FILE_KEY 0xF000F0BFu           // flame_tex.bin (whole key; slots 0x0B..0x0D)
+// 1 = the make reads JF_FILE_KEY too: his pictures are known missing here AND the getters are the stock ones. NOT_STOCK
+// (another mod's getters: no Jasper this session, as v3.82.1) and FAULT (reading them faulted) never load.
+static int JfLoadable(int verdict, int codeOk) { return verdict == JF_NO_IMAGE && codeOk == 1; }
+// the outcome of one EnmEnsureFiles for Jasper (any other type: its own files only, never a flame refusal):
+// before = EnmJfHere before any read; codeOk = EnmJfCodeOk; loadOk = EnmEnsureFileKeys' answer (asked only when before is
+// JF_OK or JfLoadable); after = EnmJfHere asked again after that read (only used when the flame file was loadable).
+enum { JF_MAKE_YES,        // his pictures were here already: his create files decide (loadOk)
+       JF_MAKE_LOADED,     // the flame file was read now and every picture is there: made
+       JF_MAKE_NO_FILES,   // before = JF_OK but his create files could not be loaded (the type's ordinary files refusal)
+       JF_MAKE_REFUSED,    // v3.82.1's refusal, no read at all (NOT_STOCK / FAULT / NO_IMAGE that is not loadable)
+       JF_MAKE_NO_LOAD,    // loadable, but the read was refused (16 extras, file memory, the loader, FollowLoadFiles=0)
+       JF_MAKE_STILL_NO,   // read, but the getters still miss a picture (or faulted): refused
+       JF_MAKE_N };
+static int JfMakeOutcome(int before, int codeOk, int loadOk, int after)
+{
+    if (before == JF_OK) return loadOk ? JF_MAKE_YES : JF_MAKE_NO_FILES;
+    if (!JfLoadable(before, codeOk)) return JF_MAKE_REFUSED;
+    if (!loadOk) return JF_MAKE_NO_LOAD;
+    return after == JF_OK ? JF_MAKE_LOADED : JF_MAKE_STILL_NO;
+}
+// 1 = the outcome makes him (JF_MAKE_YES / JF_MAKE_LOADED); every other outcome refuses (and counts as a flame refusal
+// except JF_MAKE_NO_FILES, which is the ordinary files refusal every type has)
+static int JfMakeOk(int outcome) { return outcome == JF_MAKE_YES || outcome == JF_MAKE_LOADED; }
+static int JfMakeCountsRefusal(int outcome) { return outcome >= JF_MAKE_REFUSED && outcome < JF_MAKE_N; }
+
 #endif

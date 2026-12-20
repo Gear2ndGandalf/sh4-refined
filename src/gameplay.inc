@@ -168,6 +168,7 @@ enum { GPM_T_PLAYER, GPM_T_ENEMY, GPM_R_PLAYER, GPM_R_ENEMY, GPM_D_PLAYER, GPM_D
        GPM_AID2 = GPM_BLDD + BLD_N - 3, GPM_AID3,  // v3.30 AS330: After Shock's Medium / Long lines (new ids at the end)
        GPM_NCL, GPM_NCD, GPM_NCD1,  // v3.32 NC332: No Clip's label and its Off / On lines (new ids at the end; values reuse One-Hit Kill's Off / On)
        GPM_NCV2, GPM_NCD2,  // v3.33 NC333: No Clip's value Fly and its line (new ids at the end: GPM_N 126 of 128)
+       GPM_DRD4,  // v3.83 DS: Supply Drops' Very Rare line (GPM_N 128 of 128)
        GPM_DRD3,  // v3.38 DR338: Supply Drops' Rare line (new id at the end: GPM_N 127 of 128; GPM_DRD1 = Normal, GPM_DRD2 = Abundant)
        GPM_N };
 static const char *const kBldName[BLD_N] = { "Red", "Green", "Purple", "Yellow", "Orange", "Pink", "Blue", "Cyan",
@@ -402,7 +403,7 @@ static void BloodInstall(void)
 }
 
 // ---------------------------------------------------------------- Option 5 pages: settings
-static const int kGpCount[GP_N] = { 4, 4, 4, 2, 3, 4, 3, 3, 4, 4, 4, 3 };  // v3.56 ER356: Enemies Return 2 -> 3 (Off / By Room / By World)  // v3.49 EF349: Enemies Follow 3 -> 4 (+ Victims Only)  // v3.38 DR338: Supply Drops 3 -> 4 (+ Rare)  // v3.30 MERGE: AS330 After Shock 2 -> 4; ECHO330 Echo 4 -> 3, + Echo Count 3; EN330 + Revive 2  // the values a press steps through (v3.29 AFTERIMAGE: + 2; v3.30 ECHO: + 4)  // v3.31 ENEMIES: + 4, 3  // SUPPLY DROPS: + 3
+static const int kGpCount[GP_N] = { 4, 4, 4, 2, 3, 4, 3, 3, 4, 4, 5, 3 };  // v3.83 DS: Supply Drops 4 -> 5 (+ Very Rare)  // v3.56 ER356: Enemies Return 2 -> 3 (Off / By Room / By World)  // v3.49 EF349: Enemies Follow 3 -> 4 (+ Victims Only)  // v3.38 DR338: Supply Drops 3 -> 4 (+ Rare)  // v3.30 MERGE: AS330 After Shock 2 -> 4; ECHO330 Echo 4 -> 3, + Echo Count 3; EN330 + Revive 2  // the values a press steps through (v3.29 AFTERIMAGE: + 2; v3.30 ECHO: + 4)  // v3.31 ENEMIES: + 4, 3  // SUPPLY DROPS: + 3
 static const char *const kGpIniKey[GP_N] = { "MoveSpeed", "MedallionDurability", NULL, "OneHitKill", "DeathPresence",
                                              "AfterImage",  // v3.29 AFTERIMAGE
                                              "Echo",  // v3.30 ECHO: + Echo
@@ -421,7 +422,7 @@ static const char *const kGpName[GP_N][GP_VMAX] = {
     { "1", "2", "3" },  // v3.30 ECHO330: Echo Count
     { "Off", "x2", "x3", "x4" },                  // v3.31 ENEMIES: Enemy Copies
     { "Off", "Monsters", "Victims", "Monsters + Victims" },  // v3.31 ENEMIES: Enemies Follow (a long value: GpLongValW)  // v3.49 EF349: + Victims Only (enemies_sim.h ENM_FOLLOW_*, the same order)  // v3.50 EF350: "Victims Only" -> "Victims" (the old text reads: GpLegacyValue)
-    { "Off", "Rare", "Normal", "Abundant" },  // SUPPLY DROPS (v3.38 DR338: + Rare, Generous -> Abundant; drops.inc kDropLevelName, same order)
+    { "Off", "Very Rare", "Rare", "Normal", "Abundant" },  // v3.83 DS: + Very Rare (x0.25) at index 1 (drops.inc kDropLevelName, same order)  // SUPPLY DROPS (v3.38 DR338: + Rare, Generous -> Abundant; drops.inc kDropLevelName, same order)
     { "Off", "By Room", "By World" },  // v3.30 EN330: Revive Enemies  // v3.56 ER356: Off / On -> Off / By Room / By World (enmreturn_sim.h kErName, the same order; v3.55's On reads as By Room)
 };
 // v3.53 OL1: the plan's names (Movement Speed -> Move Speed, Medallion Durability -> Medallion, Enemy Copies -> Extra
@@ -441,13 +442,13 @@ static const float kMedK[4] = { 1.0f, 2.0f, 3.0f, 4.0f };
 static const char *const kRegenRate[4] = { NULL, "15", "18.75", "30" };  // Playable Eileen [Defense] RegenRate
 // v3.79 E1: the new-install defaults that are not the first value: Door Chase Monsters + Victims (3), Supply Drops Normal (2),
 // Enemies Return By World (2). An unknown or empty ini text reads as the value held here (GpReadIni's IvWord).
-static volatile LONG g_gp[GP_N] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 2 };
+static volatile LONG g_gp[GP_N] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 2 };  // v3.83 DS: Supply Drops Normal is index 3 now (Very Rare is inserted at 1)
 static LONG g_snapGp[GP_N];
 static volatile float g_moveK = 1.0f, g_medK = 1.0f;  // read by the hooks
 static float g_r302Walk = 10.5f;                      // Room 302 walk (the two fmul operands read it): 10.5 x Movement Speed
 static volatile LONG g_ohk;
 static volatile LONG g_dpLevel;  // v3.27.0: Death Presence 0 Off / 1 Weak / 2 Strong (deathpresence.inc reads it)
-static volatile LONG g_dropLevel;  // SUPPLY DROPS: 0 Off / 1 Rare / 2 Normal / 3 Abundant (drops.inc reads it; v3.38 DR338: was 0 Off / 1 Normal / 2 Generous)
+static volatile LONG g_dropLevel;  // SUPPLY DROPS: 0 Off / 1 Very Rare / 2 Rare / 3 Normal / 4 Abundant (v3.83 DS) (drops.inc reads it; v3.38 DR338: was 0 Off / 1 Normal / 2 Generous)
 static void DpLevelChanged(int v);  // deathpresence.inc: the follow distances follow the level
 static volatile LONG g_aiLevel;  // v3.29 AFTERIMAGE: After-image 0 Off / 1 On (afterimage.inc reads it); v3.30 AS330: 1 Short / 2 Medium / 3 Long
 static volatile LONG g_echoMode;  // v3.30 ECHO: Echo Double 0 Off / 1 Shadow / 2 Twin / 3 Mirror (echo.inc reads it)
@@ -668,7 +669,7 @@ static int __cdecl GpDescDrop(void)  // SUPPLY DROPS: one line per value (Off: w
 {
     const int v = (int)g_gp[GP_DROP];
     if (!g_dropReady) return MSG_GP0 + GPM_DRNA;
-    return v == 1 ? MSG_GP0 + GPM_DRD3 : v == 2 ? MSG_GP0 + GPM_DRD1 : v == 3 ? MSG_GP0 + GPM_DRD2 : MSG_GP0 + GPM_D0 + GP_DROP;  // v3.38 DR338: Rare, Normal, Abundant
+    return v == 1 ? MSG_GP0 + GPM_DRD4 : v == 2 ? MSG_GP0 + GPM_DRD3 : v == 3 ? MSG_GP0 + GPM_DRD1 : v == 4 ? MSG_GP0 + GPM_DRD2 : MSG_GP0 + GPM_D0 + GP_DROP;  // v3.38 DR338: Rare, Normal, Abundant; v3.83 DS: + Very Rare
 }
 static int __cdecl GpDescSpecial(void) { return MSG_GP0 + GPM_D_SPECIAL; }
 static int __cdecl GpDescBack(void) { return MSG_GP0 + GPM_D_BACK; }
@@ -856,6 +857,7 @@ static void GpTexts(void)
     Encode(g_txtGp[GPM_DRD1], 56, OLW_DROPS_DROP_RATE_VD_X1);  // SUPPLY DROPS
     Encode(g_txtGp[GPM_DRD2], 56, OLW_DROPS_DROP_RATE_VD_X2);  // v3.38 DR338 (was Generous)
     Encode(g_txtGp[GPM_DRD3], 56, OLW_DROPS_DROP_RATE_VD_X0_5);      // v3.38 DR338
+    Encode(g_txtGp[GPM_DRD4], 56, OLW_DROPS_DROP_RATE_VD_X0_25);     // v3.83 DS
     Encode(g_txtGp[GPM_DRNA], 56, OLW_NA_GAME);
     for (k = 0; k < GP_N; ++k) {
         const int map = k == GP_ECHO ? OLM_POWERS_ECHO_DOUBLES : k == GP_FOLLOW ? OLM_ENEMIES_DOOR_CHASE : k == GP_DROP ? OLM_DROPS_DROP_RATE : -1;  // v3.80 L0: Drop Rate shows Off / x0.5 / x1 / x2 (the ini words stay)  // v3.53 OL1: Copy / Cast, Both on screen

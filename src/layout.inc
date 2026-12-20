@@ -387,6 +387,9 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_DARK: *a = FxrIn0; break;      // v3.81 L0: Effects > Setup > Darkness (fxrows.inc; no origin page)
     case OLS_FOGSTYLE: *a = FxrIn1; break;  // v3.81 L0: Effects > Depth of Field > Fog Style (fxrows.inc)
     case OLS_DIFF: *a = DifIn; break;       // v3.81 L0: Gameplay > Combat > Difficulty (difficulty.inc)
+    case OLS_OBSCURE: *a = ObRowIn; break;  // v3.83 OV: Gameplay > Enemies > Obscure Victims (obscure.inc; no origin page)
+    case OLS_HBOPAC: *a = HbxIn0; break;    // v3.83 HB: Interface > Health Bars > Opacity (hudbars.inc; no origin page)
+    case OLS_HBPLACE: *a = HbxIn1; break;   // v3.83 HB: Interface > Health Bars > Placement
     }
 }
 // v3.65 RZ365A: a value row whose record no origin page holds (yet): built here from its owner's functions, so the row is
@@ -412,6 +415,9 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_DARK: FxrFillRow(FXR_DARK, r, label); return 1;  // v3.81 L0 (fxrows.inc)
     case OLS_FOGSTYLE: FxrFillRow(FXR_STYLE, r, label); return 1;
     case OLS_DIFF: DifFillRow(r, label); return 1;  // v3.81 L0 (difficulty.inc)
+    case OLS_OBSCURE: ObFillRow(r, label); return 1;  // v3.83 OV (obscure.inc)
+    case OLS_HBOPAC: HbxFillRow(HBX_OPAC, r, label); return 1;  // v3.83 HB (hudbars.inc)
+    case OLS_HBPLACE: HbxFillRow(HBX_PLACE, r, label); return 1;
     }
     return 0;
 }
@@ -440,6 +446,9 @@ static int OlSrcChanged(int s)
     case OLS_DARK: return FxrRowChanged(FXR_DARK);  // v3.81 L0
     case OLS_FOGSTYLE: return FxrRowChanged(FXR_STYLE);
     case OLS_DIFF: return DifRowChanged();
+    case OLS_OBSCURE: return ObRowChanged();  // v3.83 OV
+    case OLS_HBOPAC: return HbxRowChanged(HBX_OPAC);  // v3.83 HB
+    case OLS_HBPLACE: return HbxRowChanged(HBX_PLACE);
     }
     return -1;
 }

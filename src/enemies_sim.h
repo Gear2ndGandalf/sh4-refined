@@ -584,6 +584,29 @@ static int EnmKeyAdd(unsigned *keys, int n, int max, unsigned h)
 #define ENM_ARENA_KEEP (30u << 20)
 static unsigned EnmFileBlock(int size) { return size > 0 ? ((unsigned)size + 0x7FFu) & ~0x7FFu : 0u; }
 static int EnmArenaFits(unsigned freeBytes, unsigned need, unsigned keep) { return freeBytes >= need && freeBytes - need >= keep; }
+// v3.83 FIX1 JF-LOAD-001: a batch the file loader refused part-way (FileRequestAsync != 0 at miss[i], i > 0): the keys
+// queued before it were read by the queue run but never set up (0x417D40) nor listed as extras. They are noted here for
+// the room ("broken" keys): EnmResident says "not resident" for them (a room-list file among them can never pass as set
+// up), and a room with a broken batch reads nothing more (EnmEnsureFileKeys refuses: no late set-up, no make). So a room
+// has at most one broken batch, whose accepted prefix (< m <= ENM_EXTRA_MAX) fits a list of ENM_EXTRA_MAX; *all is the
+// fail-closed answer if it ever did not (every key of the room then counts as broken). Cleared with g_enmExtraN.
+static int EnmBrokenNote(unsigned *list, int n, int cap, const unsigned *keys, int accepted, int *all)
+{
+    int i;
+    for (i = 0; i < accepted; ++i)
+        if (n < cap) list[n++] = keys[i];
+        else *all = 1;
+    return n;
+}
+static int EnmBrokenHas(const unsigned *list, int n, int all, unsigned k)
+{
+    int i;
+    if (all) return 1;
+    for (i = 0; i < n; ++i)
+        if (list[i] == k) return 1;
+    return 0;
+}
+static int EnmBrokenRoom(int n, int all) { return n > 0 || all; }  // 1 = this room reads no more files (EnmEnsureFileKeys)
 
 // ================================================================ v3.34 EN334: released event dogs revive, copies follow
 // RE: staging/v334_feedback/w1_enemies/PLAN.md (decomp: en_48bdb0.c SnifferDogCreate 0x48E690 / SnifferDogRestoreRecord

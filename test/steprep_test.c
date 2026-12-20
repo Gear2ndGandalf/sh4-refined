@@ -19,6 +19,7 @@ static const char *const kPinned[][2] = {
     { "room302", "Look Smoothing" }, { "henrybody", "Eye Height" }, { "henrybody", "Camera Ahead" }, { "henrybody", "Body Down" },
     { "henrybody", "Near Clip" }, { "sound", "Stereo Width" }, { "setup", "Vision Duration" }, { "setup", "Vision Cooldown" },
     { "shadows", "Darkness" },
+    { "healthbars", "Opacity" },  // v3.83 HB
 };
 // rows that must keep StepValue's wrap (named lists and toggles)
 static const char *const kWrap[][2] = {
@@ -64,10 +65,10 @@ static void TestTiming(void)
     static const int kFps[] = { 30, 60, 120, 180 };
     unsigned ms;
     int f;
-    // the first two phases are the weight rows' (WtRepTenths): same counts
-    for (ms = 0; ms < 2400; ms += 7) CHECK(SrSteps(ms) == WtRepTenths(ms), "steps at %u ms: %u, weights %u", ms, SrSteps(ms), WtRepTenths(ms));
-    CHECK(SrSteps(0) == 1 && SrSteps(399) == 1 && SrSteps(400) == 2 && SrSteps(1199) == 8 && SrSteps(1200) == 9, "phase edges");
-    CHECK(SrSteps(2400) == 28 && SrSteps(3400) == 44, "16 a second goes on: %u %u", SrSteps(2400), SrSteps(3400));
+    // v3.83 RZ: the clock is holdrep_sim.h's (tested in holdrep_test.c); here: the list row's step in its own unit
+    CHECK(HrDue(0, 100) == 1 && HrDue(399, 100) == 1 && HrDue(400, 100) == 2, "phase edges");
+    CHECK(SrStepMilli(100) == 1000 && SrStepMilli(1000) == 100 && SrStepMilli(12) == 8333 && SrStepMilli(100000) == 1, "a list row's step in thousandths of a percent of its range");
+    for (ms = 1; ms < 20000; ms += 7) CHECK(HrDue(ms, 100) >= HrDue(ms - 1, 100), "steps due never fall (%u ms)", ms);
     for (f = 0; f < 4; ++f) {
         SrHold h;
         int v = 0, b, t = 0, last = 0;
@@ -76,7 +77,7 @@ static void TestTiming(void)
         memset(&h, 0, sizeof h);
         for (;; now += dt) {
             const unsigned held = now - 5000;
-            int nv = SrStep(&h, 7, v, 100000, 1, 0, now, &b);
+            int nv = SrStep(&h, 7, v, 1000, 1, 0, now, &b);
             if (nv >= 0) v = nv;
             if (!at400 && held >= 400) at400 = (unsigned)v;
             heldEnd = held;
@@ -86,7 +87,7 @@ static void TestTiming(void)
         (void)t;
         CHECK(at400 == 2 || at400 == 1, "%d fps: at 400 ms the value is %u (first repeat)", kFps[f], at400);
         // 3 s of hold: SrSteps(3000 - dt .. 3000) - 1 steps from 0, whatever the frame rate
-        CHECK(v == (int)SrSteps(heldEnd), "%d fps: after %u ms v = %d, want %u", kFps[f], heldEnd, v, SrSteps(heldEnd));
+        CHECK(v == (int)HrDue(heldEnd, SrStepMilli(1000)), "%d fps: after %u ms v = %d, want %u", kFps[f], heldEnd, v, HrDue(heldEnd, SrStepMilli(1000)));
         (void)last;
     }
 }

@@ -19,7 +19,7 @@
 //                   scan lines and grain.
 //   Night Mono:     the same in greys, lighter scan lines and grain, no bloom.
 //   v3.81 V2 (the user, 2026-12-19: Infrared Vision and Memo Sketch "both strongly change the world view like Thermal and
-//   Spirit Vision"; Red Remains and Rust wear Night Mono's look):
+//   Spirit Vision"; Red Remains wears Night Mono's look; Rust did until v3.83, now its bars are stock):
 //   Infrared Vision: white phosphor on a violet-black glass, thin scan lines and film grain (no bloom here: hbdraw_sim.h's
 //                    v3.60 bar adds the bright edge and the halation).
 //   Memo Sketch:     sepia ink and paper; this v3.59 fallback (BarLook=0) keeps the stock rule "the fill lighter than the

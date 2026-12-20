@@ -770,8 +770,186 @@ static void Sections(void)
     }
 }
 
+// ---------------------------------------------------------------- v3.83 DS (R3): the drops-only second pie
+static const double kTwoPi = 2.0 * 3.14159265358979;
+// the checks of one pair Run: inside the rectangle, the two pies and the legend apart, the slices close both circles, pie 2 rescaled
+static void PairChecks(const GrIn *in, int expectPair)
+{
+    const int u = in->scale < 1 ? 1 : in->scale > 3 ? 3 : in->scale, n = in->n < 0 ? 0 : in->n > GR_MAX_IN ? GR_MAX_IN : in->n;
+    const float R = g_o.pieR, Q = R + GR_PIE_REACH, cy = g_o.pieCy;
+    double sum = 0.0, d1 = 0.0, d2 = 0.0, rest = Sane(in->rest), tot;
+    int i, k;
+    Invariants(in);
+    CHECK(g_o.pair == expectPair);
+    for (i = 0; i < n; ++i) sum += Sane(in->e[i].v) > 1e12 ? 1e12 : Sane(in->e[i].v);
+    tot = sum + rest;
+    if (!g_o.pair) return;
+    CHECK(sum > 0.0);
+    CHECK(R >= GR_PIE2_RMIN);
+    // apart: pie 1's square | gap | pie 2's square | gap | the legend; both squares inside the rectangle
+    CHECK(g_o.pieCx[0] + Q < g_o.pieCx[1] - Q);
+    CHECK(g_o.pieCx[1] + Q < g_o.legX);
+    CHECK(g_o.pieCx[0] - Q >= in->x - 0.01f && cy - Q >= in->y - 0.01f && cy + Q <= in->y + in->h + 0.01f);
+    if (g_o.pieCap) CHECK(g_o.pieCapY >= cy + Q && g_o.pieCapY + (float)(7 * u) <= in->y + in->h);
+    for (i = 2; i < g_o.nTri; ++i) {   // every triangle belongs to exactly one of: pie 1, pie 2, the legend
+        const GrTri *t = &g_tri[i];
+        int in1 = 1, in2 = 1, inL = 1;
+        for (k = 0; k < 3; ++k) {
+            in1 &= fabsf(t->x[k] - g_o.pieCx[0]) <= Q && fabsf(t->y[k] - cy) <= Q;
+            in2 &= fabsf(t->x[k] - g_o.pieCx[1]) <= Q && fabsf(t->y[k] - cy) <= Q;
+            inL &= t->x[k] >= g_o.legX - 0.01f;
+            if (t->ent >= 0) {   // a slice: within R + the pull of its own centre
+                const float c0 = fabsf(t->x[k] - g_o.pieCx[0]) < fabsf(t->x[k] - g_o.pieCx[1]) ? g_o.pieCx[0] : g_o.pieCx[1];
+                CHECK(hypotf(t->x[k] - c0, t->y[k] - cy) <= R + 4.0f + 0.05f);
+            }
+        }
+        CHECK(in1 + in2 + inL == 1);
+    }
+    for (i = 0; i < g_o.nLab; ++i) {   // no label over a pie's square
+        const GrLabel *l = &g_lab[i];
+        const float lx1 = l->x + (float)((int)strlen(l->text) * PERF_ADV * l->scale - l->scale), ly1 = l->y + (float)(7 * l->scale);
+        for (k = 0; k < 2; ++k) CHECK(lx1 <= g_o.pieCx[k] - Q || l->x >= g_o.pieCx[k] + Q || ly1 <= cy - Q || l->y >= cy + Q);
+    }
+    // pie 1: entries + the rest close the circle exactly; each slice = its value of the total
+    CHECK(g_o.ent[n].a1 == 2.0f * GR_PI || (rest == 0.0 && g_o.ent[n].a1 == g_o.ent[n].a0));
+    for (k = 0; k <= n; ++k) {
+        const double v = k < n ? Sane(in->e[k].v) : rest, s1 = (double)(g_o.ent[k].a1 - g_o.ent[k].a0);
+        CHECK(s1 >= 0.0 && fabs(s1 - v / tot * kTwoPi) <= 1e-4);
+        if (k > 0) CHECK(g_o.ent[k].a0 == g_o.ent[k - 1].a1);
+        d1 += s1;
+    }
+    CHECK(fabs(d1 - kTwoPi) <= 1e-4);
+    // pie 2: no rest; the same entries rescaled to the whole circle
+    CHECK(g_o.ent2[n].a1 == g_o.ent2[n].a0);
+    for (k = 0; k < n; ++k) {
+        const double s2 = (double)(g_o.ent2[k].a1 - g_o.ent2[k].a0);
+        CHECK(s2 >= 0.0 && fabs(s2 - Sane(in->e[k].v) / sum * kTwoPi) <= 1e-4);
+        if (k > 0) CHECK(g_o.ent2[k].a0 == g_o.ent2[k - 1].a1);
+        d2 += s2;
+    }
+    CHECK(fabs(d2 - kTwoPi) <= 1e-4);
+    {   // the last non-zero slice of pie 2 ends at exactly 2 pi
+        int last = -1;
+        for (k = 0; k < n; ++k) if (Sane(in->e[k].v) > 0.0) last = k;
+        CHECK(last >= 0 && g_o.ent2[last].a1 == 2.0f * GR_PI);
+    }
+    if (in->sel >= 0 && in->sel < n && Sane(in->e[in->sel].v) > 0.0) {   // the picked slice is pulled out in both pies
+        CHECK(fabsf(0.5f * (g_o.ent[in->sel].x0 + g_o.ent[in->sel].x1) - g_o.pieCx[0]) + fabsf(0.5f * (g_o.ent[in->sel].y0 + g_o.ent[in->sel].y1) - cy) > 1.0f);
+        CHECK(fabsf(0.5f * (g_o.ent2[in->sel].x0 + g_o.ent2[in->sel].x1) - g_o.pieCx[1]) + fabsf(0.5f * (g_o.ent2[in->sel].y0 + g_o.ent2[in->sel].y1) - cy) > 1.0f);
+    }
+}
+static void SetVals(GrIn *in, const double *v, int n, double rest, int sel)
+{
+    int i;
+    Fill(in, GR_PIE, n, rest, sel, 1, 36.0f, 256.0f, 440.0f, 160.0f);   // the real slot: Item Rarity and Enemy Drops, 7 rows
+    in->title = "Item Rarity: an average kill  x0.25";
+    in->groupName[4] = "Legendary", in->groupName[5] = "Mythic";
+    in->pair = 1;
+    for (i = 0; i < n; ++i) in->e[i].v = v[i], in->e[i].group = i % 6, in->e[i].flags = 0u;
+}
+static void PiePair(void)
+{
+    static const int ns[] = { 0, 1, 3, 21, 34, 64 };
+    static const double rests[] = { 0.0, 12.0, 50.0, 75.0, 87.5, 93.75 };
+    double v[GR_MAX_IN];
+    float a0[GR_MAX_IN + 1], a1[GR_MAX_IN + 1];
+    int a, b, k, u, i;
+    // 1. the real slot, Enemy Drops (no picked line) and Item Rarity (a picked item): two pies, R about 55 / 52, both captions
+    for (i = 0; i < 34; ++i) v[i] = 0.05 + 0.01 * (double)((i * 13) % 17);
+    for (b = 0; b < 6; ++b)
+        for (k = -1; k <= 5; k += 6) {
+            double s = 0.0;
+            for (i = 0; i < 34; ++i) s += v[i];
+            for (i = 0; i < 34; ++i) v[i] *= (100.0 - rests[b]) / s;   // the values + the rest = 100 %
+            SetVals(&g_in, v, 34, rests[b], k);
+            Run(&g_in);
+            PairChecks(&g_in, 1);
+            CHECK(g_o.pieCap == 1);
+            CHECK(HasLab(GR_PIE2_CAP1) && HasLab(GR_PIE2_CAP2));
+            CHECK(k < 0 ? (g_o.pieR >= 55.0f && g_o.pieR <= 60.0f) : (g_o.pieR >= 50.0f && g_o.pieR <= 60.0f));
+            if (b == 5 && (k < 0)) printf("pie pair (Enemy Drops slot): R %.1f, centres %.1f / %.1f, y %.1f, legend x %.1f, captions %d\n", g_o.pieR, g_o.pieCx[0], g_o.pieCx[1], g_o.pieCy, g_o.legX, g_o.pieCap);
+            if (b == 5 && (k > 0)) printf("pie pair (Item Rarity slot, picked item): R %.1f, captions %d, triangles %d\n", g_o.pieR, g_o.pieCap, g_o.nTri);
+        }
+    // 2. the x0.25 level: No Drop 93.75 %; the drops 6.25 % (4.5 + 1.25 + 0.5) fill pie 2: 72 %, 20 %, 8 %
+    v[0] = 4.5, v[1] = 1.25, v[2] = 0.5;
+    SetVals(&g_in, v, 3, 93.75, -1);
+    Run(&g_in);
+    PairChecks(&g_in, 1);
+    CHECK(fabs((double)(g_o.ent[3].a1 - g_o.ent[3].a0) - 0.9375 * kTwoPi) <= 1e-5);
+    CHECK(fabs((double)(g_o.ent2[0].a1 - g_o.ent2[0].a0) - 0.72 * kTwoPi) <= 1e-5);
+    CHECK(fabs((double)(g_o.ent2[1].a1 - g_o.ent2[1].a0) - 0.20 * kTwoPi) <= 1e-5);
+    CHECK(fabs((double)(g_o.ent2[2].a1 - g_o.ent2[2].a0) - 0.08 * kTwoPi) <= 1e-5);
+    // 3. one drop: pie 2 is that item's whole circle
+    v[0] = 0.0, v[1] = 25.0, v[2] = 0.0;
+    SetVals(&g_in, v, 3, 75.0, 1);
+    Run(&g_in);
+    PairChecks(&g_in, 1);
+    CHECK(g_o.ent2[1].a0 == 0.0f && g_o.ent2[1].a1 == 2.0f * GR_PI);
+    CHECK(g_o.ent2[0].a1 == g_o.ent2[0].a0 && g_o.ent2[2].a1 == g_o.ent2[2].a0);
+    // 4. no drops at all (every value 0, or Drop Rate Off): no pie 2 (GrBuild's "NO DROP 100 %" text), nothing divided by zero
+    v[0] = v[1] = v[2] = 0.0;
+    SetVals(&g_in, v, 3, 100.0, -1);
+    Run(&g_in);
+    PairChecks(&g_in, 0);
+    CHECK(g_o.empty && HasLab("NO DROP 100 %"));
+    for (i = 2; i < g_o.nTri; ++i) CHECK(g_tri[i].ent < 0);
+    CHECK(GrPieAngles(v, 3, 100.0, 0, a0, a1) == 0);   // the second disc alone: nothing, every angle 0
+    for (i = 0; i <= 3; ++i) CHECK(a0[i] == 0.0f && a1[i] == 0.0f);
+    CHECK(GrPieAngles(v, 3, 0.0, 1, a0, a1) == 0);
+    v[0] = sqrt(-1.0), v[1] = -5.0, v[2] = 1e300;   // absurd input: capped (GrSane), still closes
+    CHECK(GrPieAngles(v, 3, 0.0, 0, a0, a1) == 1 && a1[2] == 2.0f * GR_PI && a0[0] == 0.0f);
+    // 5. the sweep: n x rest x sel x scale with pair on; scale 2 / 3 and odd rectangles fall back to the one pie (still valid)
+    for (a = 0; a < 6; ++a)
+        for (b = 0; b < 6; ++b)
+            for (k = 0; k < 3; ++k)
+                for (u = 1; u <= 3; ++u) {
+                    const int n = ns[a], sel = k == 0 ? -1 : k == 1 ? 0 : n - 1;
+                    Fill(&g_in, GR_PIE, n, rests[b], sel, u, 36.0f, 256.0f, 440.0f, 160.0f);
+                    g_in.pair = 1;
+                    Run(&g_in);
+                    PairChecks(&g_in, u == 1 && n > 0 && g_o.pair ? 1 : g_o.pair);
+                    if (u == 1 && n > 0) CHECK(g_o.pair == 1);   // the real slot at scale 1 always fits the pair (n = 1 included: v = 0.0125)
+                    Fill(&g_in, GR_PIE, n, rests[b], sel, u, 36.0f, 278.0f, 440.0f, 138.0f);   // Fine Tune's 8-row height, should it ever ask
+                    g_in.pair = 1;
+                    Run(&g_in);
+                    PairChecks(&g_in, g_o.pair);
+                    Fill(&g_in, GR_PIE, n, rests[b], sel, u, 5.0f, 5.0f, 90.0f, 70.0f);   // tiny: the one pie / nothing
+                    g_in.pair = 1;
+                    Run(&g_in);
+                    PairChecks(&g_in, 0);
+                }
+    // 6. the flag changes nothing but Pie: every other style draws byte for byte the same with pair on; Pie with it off has no pair
+    for (k = 0; k < GR_STYLES; ++k) {
+        static GrTri t1[GR_MAX_TRI];
+        int n1;
+        Fill(&g_in, k, 21, 75.0, 3, 1, 36.0f, 256.0f, 440.0f, 160.0f);
+        Run(&g_in);
+        n1 = g_o.nTri;
+        memcpy(t1, g_tri, sizeof(GrTri) * (size_t)n1);
+        CHECK(g_o.pair == 0);
+        g_in.pair = 1;
+        Run(&g_in);
+        if (k == GR_PIE) CHECK(g_o.pair == 1 && g_o.nTri > n1);
+        else CHECK(n1 == g_o.nTri && !memcmp(t1, g_tri, sizeof(GrTri) * (size_t)n1));
+    }
+    // 7. the layout alone: inside the plot area at every size it accepts
+    for (u = 1; u <= 3; ++u)
+        for (a = 60; a <= 600; a += 27)
+            for (b = 40; b <= 300; b += 13)
+                for (k = 0; k <= 7; ++k) {
+                    const GrPie2L L = GrPie2Layout(10.0f, 20.0f, 10.0f + (float)a, 20.0f + (float)b, u, 30.0f + 25.0f * (float)k, k);
+                    if (!L.ok) continue;
+                    CHECK(L.R >= GR_PIE2_RMIN);
+                    CHECK(L.cx[0] - L.R - GR_PIE_MARGIN >= 10.0f - 0.01f && L.cy - L.R - GR_PIE_MARGIN >= 20.0f - 0.01f);
+                    CHECK(L.cy + L.R + GR_PIE_MARGIN + (L.caption ? (float)(9 * u) : 0.0f) <= 20.0f + (float)b + 0.01f);
+                    CHECK(L.cx[1] + L.R + GR_PIE_REACH < L.lx && L.cx[0] + L.R + GR_PIE_REACH < L.cx[1] - L.R - GR_PIE_REACH);
+                    CHECK(L.lx + L.lw <= 10.0f + (float)a + 0.01f && L.ly >= 20.0f - 0.01f && L.ly + (float)(k * 10 * u) <= 20.0f + (float)b + 0.01f);
+                }
+}
+
 int main(void)
 {
+    PiePair();
     SweepStyles();
     StripAreas();
     PieAngles();

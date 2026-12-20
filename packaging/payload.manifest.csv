@@ -1,9 +1,9 @@
-# version=3.82.1
+# version=3.83.0
 # SH4 Refined package manifest (assemble377.py, layout 2). path = where the file goes in the game folder; the file sits in
 # "Game folder files\<path>" or, for the root renderer files, "Optional - Renderer (dgVoodoo2)\<path>".
 # role: core / widescreen / renderer (the installer leaves renderer out with -NoRenderer).
 path,md5,size,role
-winmm.dll,5AC13839FD87D312321EF14872DBFE2C,3503104,core
+winmm.dll,05DB6A1388EFE10BD51B1B1161CAAD42,3521536,core
 SH4Refined\data\fonts\CormorantGaramond.OFL.txt,6085761D4B4B031541E48038B5701C6F,4387,core
 SH4Refined\data\fonts\CormorantGaramond.sh4font,128642C3BBD46C50F320384B32F30964,3168800,core
 SH4Refined\data\fonts\CrimsonText.OFL.txt,F93D0743509FBFCD16E258691F450A1B,4393,core
@@ -16,7 +16,7 @@ SH4Refined\data\preview\SH4Refined_preview_stock.spirit,F644757CB7BDB6B73DBEC1F0
 SH4Refined\data\preview\SH4Refined_preview_stock.cold,08BAEA4FFCD106F8D14A6EC6B811442F,10308,core
 SH4Refined\Tools\Test Live Preview.cmd,F116841F419D8686E9FBBAD47398F5B6,489,core
 SH4Refined\Tools\Test Live Preview.ps1,47F59BADD4F298982C787A34EDF52092,61709,core
-SH4Refined\data\preset_keys.txt,589FEDAEC2387EC670DBAD801B94273A,6582,core
+SH4Refined\data\preset_keys.txt,383DBB26C74688E9409584D6A1F4CB4F,6669,core
 SH4Refined\data\widescreen\026d01cc2ea7c148.dds,1A5C3F07974C26E82F838B5091F96CAC,2797696,widescreen
 SH4Refined\data\widescreen\038ac0584929d18d.dds,95E0A5D74EB811C6814866175804EF94,2797696,widescreen
 SH4Refined\data\widescreen\1246170dd37e9d43.dds,E723E1C1790252AA60AF4B2F8751A998,2797696,widescreen

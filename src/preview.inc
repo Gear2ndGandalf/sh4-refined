@@ -126,7 +126,12 @@ typedef char PvFqOrder[PVS_LOW == FQS_LOW && PVS_MEDIUM == FQS_MEDIUM && PVS_HIG
 // Every draw reads it (the filter pass, its plain copy and mix, Ultra's look and constants, the bars' looks), so the
 // game, the Effects page's preview and the pause capture share the floor.
 static int PvFsSpecial(int f) { return f == FXF_NV || f == FXF_NVMONO || f == FXF_THERMAL || f == FXF_GHOST || f == FXF_IRFILM; }  // v3.81 E1: + Infrared Vision
-static int PvFsFor(int f) { return FqFsFloor((int)g_pvFs, PvFsSpecial(f), g_pvFsFloorOn); }
+// v3.83 FL (E1): the six special filters (PvFsSpecial's five plus Memo Sketch) are locked to Ultra (fq_sim.h FqFsLock): every
+// reader below (the filter pass, the plain copy and mix, Ultra's looks and constants, Memo Sketch's Ultra, the bars' looks,
+// the Effects page's previews) gets Ultra under them; the stored value is never written. PvFsSpecial stays the five (it also
+// drives the preview fade's pop, screenfx.inc: Memo Sketch keeps its fade).
+static int PvFsLocked(int f) { return PvFsSpecial(f) || f == FXF_SKETCH; }
+static int PvFsFor(int f) { return FqFsLock((int)g_pvFs, PvFsLocked(f), g_pvFsFloorOn); }
 static int PvFsNow(void) { return PvFsFor((int)g_fx[FX_FILTER]); }
 // v3.80 E3: Memo Sketch reads the plain copy at every strength (its wash: MsPass's t1); every other filter: Low / Medium only
 static int PvFsSketchCopy(int f) { return f == FXF_SKETCH || f == FXF_RUST; }  // v3.81 E4: + Rust (RuPass's t2)
@@ -284,10 +289,10 @@ static void PvInstallModes(void)
     how = PvFsIni(v[0] ? v : NULL, g_pvFsMarked ? m : NULL, &fs);
     InterlockedExchange(&g_pvFs, fs);
     g_pvFsFloorOn = GetPrivateProfileIntA("ScreenEffects", "FilterStrengthFloor", 1, g_iniPath) != 0;  // v3.60 FQ360 (hidden)
-    Log("screen effects: the special filters' floor %s (Filter Strength %s)", !g_pvFsFloorOn ?
-        "off: Low / Medium for every filter ([ScreenEffects] FilterStrengthFloor=0, v3.59)" : fs < PVS_HIGH ?
-        "on: Night Vision, Night Mono, Thermal Vision and Spirit Vision use High; the other filters keep the value" :
-        "on: Night Vision, Night Mono, Thermal Vision and Spirit Vision never go below High", kPvFsName[fs]);  // v3.60 FQ360
+    Log("screen effects: the special filters' lock %s (Filter Strength %s)", !g_pvFsFloorOn ?
+        "off: the stored value for every filter ([ScreenEffects] FilterStrengthFloor=0, v3.59)" :
+        "on: Night Vision, Night Mono, Thermal Vision, Spirit Vision, Infrared Vision and Memo Sketch always use Ultra; the other filters keep the value",
+        kPvFsName[fs]);  // v3.60 FQ360; v3.83 FL (E1): Ultra, six filters
     if (how == PVF_MISSING || how == PVF_LEGACY || how == PVF_BAD) {  // High, then the marker (never the marker over a v3.15 value)
         const int wv = PvIniWrite("FilterStrength", kPvFsName[fs]);
         const int wm = wv && (g_pvFsMarked || PvIniWrite("FilterStrengthV", PV_FS_MARK));
@@ -2452,7 +2457,7 @@ static const BYTE *PvText(int id)
     return i >= 0 && i < PVX_N && g_pvTxt[i][1] == 0x80 ? g_pvTxt[i] : kEmpty;
 }
 // v3.60 FQ360: the floor's line, MSG_V60 + 16 .. 31 (FQ360's ids; sh4windowmod.c MsgText asks FqText)
-enum { FQX_FS_FLOOR, FQX_N };
+enum { FQX_FS_LOCKED, FQX_N };  // v3.83 FL (E1): the lock's line (was FQX_FS_FLOOR, the High floor's)
 typedef char FqTextsFit[FQX_N <= 16 ? 1 : -1];
 static BYTE g_fqTxt[FQX_N][128];
 static const BYTE *FqText(int id)
@@ -2463,7 +2468,7 @@ static const BYTE *FqText(int id)
 }
 static void PvTexts(void)
 {
-    Encode(g_fqTxt[FQX_FS_FLOOR], 128, OLW_FS_FLOOR_HIGH);  // v3.60 FQ360
+    Encode(g_fqTxt[FQX_FS_LOCKED], 128, OLW_FS_LOCKED_ULTRA);  // v3.60 FQ360; v3.83 FL (E1): the lock
     static const char *const kFs[PVS_N] = { OLW_EFFECTS_FILTER_STRENGTH_V_LOW, OLW_EFFECTS_FILTER_STRENGTH_V_MEDIUM,
                                             OLW_EFFECTS_FILTER_STRENGTH_V_HIGH, OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA };
     static const char *const kMode[PVM_N] = { OLW_SETUP_PREVIEW_V_OFF, OLW_SETUP_PREVIEW_V_ON, OLW_SETUP_PREVIEW_V_LIVE };  // v3.77 ON377: the screen word is "On"; the ini word stays Stock (kPvModeName)
@@ -2509,7 +2514,7 @@ static void PvFsSet(int v, int save)
                 kPvFsName[v], fail, GetLastError());
     }
     LogV("screen effects: Filter Strength %s (Filter %s%s)", kPvFsName[v], kFxName[FX_FILTER][(unsigned)g_fx[FX_FILTER] < FX_FILTERS ? (int)g_fx[FX_FILTER] : 0],
-         PvFsNow() != v ? ": in use High, the special filters' floor" : "");  // v3.60 FQ360
+         PvFsNow() != v ? ": in use Ultra, the special filters' lock" : "");  // v3.60 FQ360; v3.83 FL (E1)
 }
 static void PvModeSet(int v, int save)
 {
@@ -2529,10 +2534,13 @@ static int __cdecl PvFsGet(void) { return PvFsNow(); }  // v3.60 FQ360: the valu
 static int __cdecl PvModeGet(void) { return (unsigned)g_pvMode < PVM_N ? g_pvMode : PVM_DEFAULT; }
 static int __cdecl PvFsIn(BYTE *cfg, int count)
 {
-    const int shown = PvFsGet();
-    // v3.60 FQ360: under a special filter the arrows pick High / Ultra only (fq_sim.h FqFsPick); the pick is stored
-    const int v = FqFsPick(shown, StepValue(shown, count), PvFsSpecial((int)g_fx[FX_FILTER]), g_pvFsFloorOn);
+    // v3.83 FL (E1): under a locked filter the row is inert (fq_sim.h FqFsLockPick -1): a press buzzes (GreyRowBuzz: once a
+    // press; StepValue is not asked, it would play the change sound), nothing is stored; any other filter: every value
+    const int locked = PvFsLocked((int)g_fx[FX_FILTER]);
+    int v;
     (void)cfg;
+    if (locked && g_pvFsFloorOn) return GreyRowBuzz();
+    v = FqFsLockPick(StepValue(PvFsGet(), count), locked, g_pvFsFloorOn);
     if (v >= 0) PvFsSet(v, 1);
     return 0;
 }
@@ -2544,8 +2552,8 @@ static int __cdecl PvModeIn(BYTE *cfg, int count)
     return 0;
 }
 static int __cdecl PvFsDesc(void)  // the row's line (vlines.inc: each value's own)
-{   // v3.60 FQ360: High under a special filter says why it is the floor (the plan's EXTRA line; Ultra keeps its own)
-    if (g_pvFsFloorOn && PvFsSpecial((int)g_fx[FX_FILTER]) && PvFsNow() == PVS_HIGH) return MSG_V60 + 16 + FQX_FS_FLOOR;
+{   // v3.83 FL (E1): a locked filter's row shows Ultra and says it is locked (was v3.60 FQ360's High floor line)
+    if (g_pvFsFloorOn && PvFsLocked((int)g_fx[FX_FILTER])) return MSG_V60 + 16 + FQX_FS_LOCKED;
     return MSG_V58 + 16 + PVX_FS_D;
 }
 // v3.60 PV360: Stock says which picture it shows (yours / the shipped one), Live says yours (its title menu)

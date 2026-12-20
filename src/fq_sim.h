@@ -53,6 +53,22 @@ static int FqFsPick(int shown, int next, int special, int floorOn)
     if (next == shown) return -1;
     return shown == FQS_ULTRA ? FQS_HIGH : FQS_ULTRA;
 }
+// v3.83 FL (E1, the user: "Memo Sketch/Night Vision/Night Mono/Thermal Vision/Spirit Vision/Infrared Vision are special
+// filters. Go ahead and lock them to Ultra only."): under a locked filter (preview.inc PvFsLocked: the five of PvFsSpecial
+// plus Memo Sketch) the strength in use is always Ultra, whatever is stored; the stored value never changes (choosing
+// another filter gives it back). lockOn = the hidden FilterStrengthFloor key (0: v3.59, the stored value everywhere).
+// Every reader of the strength goes through this (preview.inc PvFsFor), so nothing floors at High any more.
+static int FqFsLock(int stored, int locked, int lockOn)
+{
+    if (stored < 0 || stored >= FQS_N) stored = FQS_HIGH;
+    return lockOn && locked ? FQS_ULTRA : stored;
+}
+// The row's arrows under the lock: the row is inert (-1: nothing stored; the caller buzzes); else StepValue's answer
+static int FqFsLockPick(int next, int locked, int lockOn)
+{
+    if (next < 0 || next >= FQS_N) return -1;
+    return lockOn && locked ? -1 : next;
+}
 
 // ---------------------------------------------------------------- 3. Item Shine behind see-through models
 // The shine's wall test is the camera's collision query 0x561CD0 from the eye to the item (front faces of the room's BSP

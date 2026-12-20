@@ -337,14 +337,8 @@
 #define OLW_INTERFACE_ITEM_ICONS_VD_ALWAYS           "Always: always on screen."  /* Interface / Item Icons / Always */
 #define OLW_INTERFACE_ITEM_ICONS_V_AUTO_HIDE         "Auto Hide"  /* Interface / Item Icons */
 #define OLW_INTERFACE_ITEM_ICONS_VD_AUTO_HIDE        "Auto Hide: shows itself when needed."  /* Interface / Item Icons / Auto Hide */
-#define OLW_INTERFACE_ENEMY_HEALTH_L                 "Enemy Health"  /* Interface / Enemy Health */
-#define OLW_INTERFACE_ENEMY_HEALTH_D                 "Health bars over monsters."  /* Interface / Enemy Health */
-#define OLW_INTERFACE_ENEMY_HEALTH_V_OFF             "Off"  /* Interface / Enemy Health */
-#define OLW_INTERFACE_ENEMY_HEALTH_VD_OFF            "Off: no bars."  /* Interface / Enemy Health / Off */
-#define OLW_INTERFACE_ENEMY_HEALTH_V_TARGET          "Target"  /* Interface / Enemy Health */
-#define OLW_INTERFACE_ENEMY_HEALTH_VD_TARGET         "Target: your target and monsters you just hit."  /* Interface / Enemy Health / Target */
-#define OLW_INTERFACE_ENEMY_HEALTH_V_ALL_NEAR        "All Near"  /* Interface / Enemy Health */
-#define OLW_INTERFACE_ENEMY_HEALTH_VD_ALL_NEAR       "All Near: every monster near you."  /* Interface / Enemy Health / All Near */
+#define OLW_INTERFACE_HEALTH_BARS_L                  "Health Bars"  /* Interface / Health Bars */
+#define OLW_INTERFACE_HEALTH_BARS_D                  "Health bars for monsters, and their look."  /* Interface / Health Bars */
 #define OLW_INTERFACE_CURSE_METER_L                  "Curse Meter"  /* Interface / Curse Meter */
 #define OLW_INTERFACE_CURSE_METER_D                  "A ring for companion Eileen's curse."  /* Interface / Curse Meter */
 #define OLW_INTERFACE_CURSE_METER_V_OFF              "Off"  /* Interface / Curse Meter */
@@ -572,9 +566,9 @@
 #define OLW_EFFECTS_FILTER_STRENGTH_L                "Filter Strength"  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_D                "How far the filter takes the picture."  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_LOW            "Low"  /* Effects / Filter Strength */
-#define OLW_EFFECTS_FILTER_STRENGTH_VD_LOW           "Low: a light touch. Special filters use High."  /* Effects / Filter Strength / Low */
+#define OLW_EFFECTS_FILTER_STRENGTH_VD_LOW           "Low: a light touch. Special filters use Ultra."  /* Effects / Filter Strength / Low */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_MEDIUM         "Medium"  /* Effects / Filter Strength */
-#define OLW_EFFECTS_FILTER_STRENGTH_VD_MEDIUM        "Medium: most of the look. Special filters use High."  /* Effects / Filter Strength / Medium */
+#define OLW_EFFECTS_FILTER_STRENGTH_VD_MEDIUM        "Medium: most of the look. Special filters use Ultra."  /* Effects / Filter Strength / Medium */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_HIGH           "High"  /* Effects / Filter Strength */
 #define OLW_EFFECTS_FILTER_STRENGTH_VD_HIGH          "High: the filter's full look."  /* Effects / Filter Strength / High */
 #define OLW_EFFECTS_FILTER_STRENGTH_V_ULTRA          "Ultra"  /* Effects / Filter Strength */
@@ -626,59 +620,110 @@
 #define OLW_EFFECTS_FILM_GRAIN_L                     "Film Grain"  /* Effects / Film Grain */
 #define OLW_EFFECTS_FILM_GRAIN_D                     "Grain over the picture."  /* Effects / Film Grain */
 #define OLW_EFFECTS_DEPTH_OF_FIELD_L                 "Depth of Field"  /* Effects / Depth of Field */
-#define OLW_EFFECTS_DEPTH_OF_FIELD_D                 "Blur by distance, and a distance fog."  /* Effects / Depth of Field */
+#define OLW_EFFECTS_DEPTH_OF_FIELD_D                 "Blur by distance, in play and in cutscenes."  /* Effects / Depth of Field */
 #define OLW_EFFECTS_SHADOWS_L                        "Shadows"  /* Effects / Shadows */
 #define OLW_EFFECTS_SHADOWS_D                        "Shadows, their edge and darkness."  /* Effects / Shadows */
-#define OLW_EFFECTS_SETUP_L                          "Setup"  /* Effects / Setup */
-#define OLW_EFFECTS_SETUP_D                          "Darkness, vision timers, cutscenes, preview."  /* Effects / Setup */
-#define OLW_SETUP_VISION_DURATION_L                  "Vision Duration"  /* Effects > Setup / Vision Duration */
-#define OLW_SETUP_VISION_DURATION_D                  "How long the key's vision lasts."  /* Effects > Setup / Vision Duration */
-#define OLW_SETUP_VISION_DURATION_V_OFF              "Off"  /* Effects > Setup / Vision Duration */
-#define OLW_SETUP_VISION_DURATION_VD_OFF             "Off: until you press the key again."  /* Effects > Setup / Vision Duration / Off */
-#define OLW_SETUP_VISION_DURATION_V_10_S             "10 s"  /* Effects > Setup / Vision Duration */
-#define OLW_SETUP_VISION_DURATION_VD_10_S            "10 s: then back to your Filter."  /* Effects > Setup / Vision Duration / 10 s */
-#define OLW_SETUP_VISION_DURATION_V_20_S             "20 s"  /* Effects > Setup / Vision Duration */
-#define OLW_SETUP_VISION_DURATION_VD_20_S            "20 s: then back to your Filter."  /* Effects > Setup / Vision Duration / 20 s */
-#define OLW_SETUP_VISION_DURATION_V_30_S             "30 s"  /* Effects > Setup / Vision Duration */
-#define OLW_SETUP_VISION_DURATION_VD_30_S            "30 s: then back to your Filter."  /* Effects > Setup / Vision Duration / 30 s */
-#define OLW_SETUP_VISION_DURATION_V_60_S             "60 s"  /* Effects > Setup / Vision Duration */
-#define OLW_SETUP_VISION_DURATION_VD_60_S            "60 s: then back to your Filter."  /* Effects > Setup / Vision Duration / 60 s */
-#define OLW_SETUP_VISION_COOLDOWN_L                  "Vision Cooldown"  /* Effects > Setup / Vision Cooldown */
-#define OLW_SETUP_VISION_COOLDOWN_D                  "Rest before the key works again."  /* Effects > Setup / Vision Cooldown */
-#define OLW_SETUP_VISION_COOLDOWN_V_OFF              "Off"  /* Effects > Setup / Vision Cooldown */
-#define OLW_SETUP_VISION_COOLDOWN_VD_OFF             "Off: the key works again at once."  /* Effects > Setup / Vision Cooldown / Off */
-#define OLW_SETUP_VISION_COOLDOWN_V_5_S              "5 s"  /* Effects > Setup / Vision Cooldown */
-#define OLW_SETUP_VISION_COOLDOWN_VD_5_S             "5 s: from when the vision ends."  /* Effects > Setup / Vision Cooldown / 5 s */
-#define OLW_SETUP_VISION_COOLDOWN_V_10_S             "10 s"  /* Effects > Setup / Vision Cooldown */
-#define OLW_SETUP_VISION_COOLDOWN_VD_10_S            "10 s: from when the vision ends."  /* Effects > Setup / Vision Cooldown / 10 s */
-#define OLW_SETUP_VISION_COOLDOWN_V_30_S             "30 s"  /* Effects > Setup / Vision Cooldown */
-#define OLW_SETUP_VISION_COOLDOWN_VD_30_S            "30 s: from when the vision ends."  /* Effects > Setup / Vision Cooldown / 30 s */
-#define OLW_SETUP_VISION_COOLDOWN_V_60_S             "60 s"  /* Effects > Setup / Vision Cooldown */
-#define OLW_SETUP_VISION_COOLDOWN_VD_60_S            "60 s: from when the vision ends."  /* Effects > Setup / Vision Cooldown / 60 s */
-#define OLW_SETUP_CUTSCENE_FILTER_L                  "Cutscene Filter"  /* Effects > Setup / Cutscene Filter */
-#define OLW_SETUP_CUTSCENE_FILTER_D                  "Filter and Bloom in cutscenes too."  /* Effects > Setup / Cutscene Filter */
-#define OLW_SETUP_CUTSCENE_FILTER_V_ON               "On"  /* Effects > Setup / Cutscene Filter */
-#define OLW_SETUP_CUTSCENE_FILTER_VD_ON              "On: also in cutscenes."  /* Effects > Setup / Cutscene Filter / On */
-#define OLW_SETUP_CUTSCENE_FILTER_V_OFF              "Off"  /* Effects > Setup / Cutscene Filter */
-#define OLW_SETUP_CUTSCENE_FILTER_VD_OFF             "Off: only in play."  /* Effects > Setup / Cutscene Filter / Off */
-#define OLW_SETUP_PREVIEW_L                          "Preview"  /* Effects > Setup / Preview */
-#define OLW_SETUP_PREVIEW_D                          "What the Effects pages show behind them."  /* Effects > Setup / Preview */
-#define OLW_SETUP_PREVIEW_V_OFF                      "Off"  /* Effects > Setup / Preview */
-#define OLW_SETUP_PREVIEW_VD_OFF                     "Off: no preview; a plain black background."  /* Effects > Setup / Preview / Off */
-#define OLW_SETUP_PREVIEW_V_ON                       "On"  /* Effects > Setup / Preview */
-#define OLW_SETUP_PREVIEW_VD_ON                      "On: your F7 picture, else the shipped one."  /* Effects > Setup / Preview / On */
-#define OLW_SETUP_PREVIEW_V_LIVE                     "Live"  /* Effects > Setup / Preview */
-#define OLW_SETUP_PREVIEW_VD_LIVE                    "Live: the stock picture; a pause shows its scene."  /* Effects > Setup / Preview / Live */
-#define OLW_SETUP_DARKNESS_L                         "Darkness"  /* Effects > Setup / Darkness */
-#define OLW_SETUP_DARKNESS_D                         "Dims the picture. Not in Night or Infrared vision."  /* Effects > Setup / Darkness */
-#define OLW_SETUP_DARKNESS_V_OFF                     "Off"  /* Effects > Setup / Darkness */
-#define OLW_SETUP_DARKNESS_VD_OFF                    "Off: the game's own light."  /* Effects > Setup / Darkness / Off */
-#define OLW_SETUP_DARKNESS_V_LOW                     "Low"  /* Effects > Setup / Darkness */
-#define OLW_SETUP_DARKNESS_VD_LOW                    "Low: a little darker. Not in Night or Infrared."  /* Effects > Setup / Darkness / Low */
-#define OLW_SETUP_DARKNESS_V_HIGH                    "High"  /* Effects > Setup / Darkness */
-#define OLW_SETUP_DARKNESS_VD_HIGH                   "High: dark; lamps matter. Not in Night or Infrared."  /* Effects > Setup / Darkness / High */
-#define OLW_SETUP_DARKNESS_V_PITCH_BLACK             "Pitch Black"  /* Effects > Setup / Darkness */
-#define OLW_SETUP_DARKNESS_VD_PITCH_BLACK            "Pitch Black: lights only. Not in Night or Infrared."  /* Effects > Setup / Darkness / Pitch Black */
+#define OLW_EFFECTS_ENVIRONMENT_L                    "Environment"  /* Effects / Environment */
+#define OLW_EFFECTS_ENVIRONMENT_D                    "Fog, darkness, vision timers, cutscenes, preview."  /* Effects / Environment */
+#define OLW_SETUP_FOG_L                              "Fog"  /* Effects > Environment / Fog */
+#define OLW_SETUP_FOG_D                              "A haze that hides what is far away."  /* Effects > Environment / Fog */
+#define OLW_SETUP_FOG_V_OFF                          "Off"  /* Effects > Environment / Fog */
+#define OLW_SETUP_FOG_VD_OFF                         "Off: no fog."  /* Effects > Environment / Fog / Off */
+#define OLW_SETUP_FOG_V_LOW                          "Low"  /* Effects > Environment / Fog */
+#define OLW_SETUP_FOG_VD_LOW                         "Low: a light haze in the distance."  /* Effects > Environment / Fog / Low */
+#define OLW_SETUP_FOG_V_MEDIUM                       "Medium"  /* Effects > Environment / Fog */
+#define OLW_SETUP_FOG_VD_MEDIUM                      "Medium: far things fade by half."  /* Effects > Environment / Fog / Medium */
+#define OLW_SETUP_FOG_V_HIGH                         "High"  /* Effects > Environment / Fog */
+#define OLW_SETUP_FOG_VD_HIGH                        "High: far things almost vanish."  /* Effects > Environment / Fog / High */
+#define OLW_SETUP_FOG_V_ULTRA                        "Ultra"  /* Effects > Environment / Fog */
+#define OLW_SETUP_FOG_VD_ULTRA                       "Ultra: you cannot see the end of a corridor."  /* Effects > Environment / Fog / Ultra */
+#define OLW_SETUP_FOG_V_THICK                        "Thick"  /* Effects > Environment / Fog */
+#define OLW_SETUP_FOG_VD_THICK                       "Thick: a wall of fog; you see a few steps."  /* Effects > Environment / Fog / Thick */
+#define OLW_SETUP_COMPLEX_FOG_L                      "Complex Fog"  /* Effects > Environment / Complex Fog */
+#define OLW_SETUP_COMPLEX_FOG_D                      "Drifting banks in the fog."  /* Effects > Environment / Complex Fog */
+#define OLW_SETUP_COMPLEX_FOG_V_OFF                  "Off"  /* Effects > Environment / Complex Fog */
+#define OLW_SETUP_COMPLEX_FOG_VD_OFF                 "Off: an even haze."  /* Effects > Environment / Complex Fog / Off */
+#define OLW_SETUP_COMPLEX_FOG_V_ON                   "On"  /* Effects > Environment / Complex Fog */
+#define OLW_SETUP_COMPLEX_FOG_VD_ON                  "On: drifting banks of fog."  /* Effects > Environment / Complex Fog / On */
+#define OLW_SETUP_FOG_DENSITY_L                      "Fog Density"  /* Effects > Environment / Fog Density */
+#define OLW_SETUP_FOG_DENSITY_D                      "How near the fog begins."  /* Effects > Environment / Fog Density */
+#define OLW_SETUP_FOG_DENSITY_V_LOW                  "Low"  /* Effects > Environment / Fog Density */
+#define OLW_SETUP_FOG_DENSITY_VD_LOW                 "Low: it begins far away."  /* Effects > Environment / Fog Density / Low */
+#define OLW_SETUP_FOG_DENSITY_V_MEDIUM               "Medium"  /* Effects > Environment / Fog Density */
+#define OLW_SETUP_FOG_DENSITY_VD_MEDIUM              "Medium: it begins at the middle distance."  /* Effects > Environment / Fog Density / Medium */
+#define OLW_SETUP_FOG_DENSITY_V_HIGH                 "High"  /* Effects > Environment / Fog Density */
+#define OLW_SETUP_FOG_DENSITY_VD_HIGH                "High: it closes in round you."  /* Effects > Environment / Fog Density / High */
+#define OLW_SETUP_FOG_DENSITY_V_VERY_HIGH            "Very High"  /* Effects > Environment / Fog Density */
+#define OLW_SETUP_FOG_DENSITY_VD_VERY_HIGH           "Very High: it hugs you."  /* Effects > Environment / Fog Density / Very High */
+#define OLW_SETUP_FOG_DENSITY_V_CLOSEST              "Closest"  /* Effects > Environment / Fog Density */
+#define OLW_SETUP_FOG_DENSITY_VD_CLOSEST             "Closest: it clings to you."  /* Effects > Environment / Fog Density / Closest */
+#define OLW_SETUP_FOG_COLOUR_L                       "Fog Colour"  /* Effects > Environment / Fog Colour */
+#define OLW_SETUP_FOG_COLOUR_D                       "The fog's colour."  /* Effects > Environment / Fog Colour */
+#define OLW_SETUP_FOG_COLOUR_V_WORLD                 "World"  /* Effects > Environment / Fog Colour */
+#define OLW_SETUP_FOG_COLOUR_VD_WORLD                "World: each world's own tint."  /* Effects > Environment / Fog Colour / World */
+#define OLW_SETUP_FOG_COLOUR_V_GREY                  "Grey"  /* Effects > Environment / Fog Colour */
+#define OLW_SETUP_FOG_COLOUR_V_WHITE                 "White"  /* Effects > Environment / Fog Colour */
+#define OLW_SETUP_FOG_COLOUR_V_BLACK                 "Black"  /* Effects > Environment / Fog Colour */
+#define OLW_SETUP_FOG_COLOUR_V_BROWN                 "Brown"  /* Effects > Environment / Fog Colour */
+#define OLW_SETUP_FOG_COLOUR_V_GREEN                 "Green"  /* Effects > Environment / Fog Colour */
+#define OLW_SETUP_FOG_COLOUR_V_BLUE                  "Blue"  /* Effects > Environment / Fog Colour */
+#define OLW_SETUP_FOG_COLOUR_V_RED                   "Red"  /* Effects > Environment / Fog Colour */
+#define OLW_SETUP_FOG_SCATTER_L                      "Fog Scatter"  /* Effects > Environment / Fog Scatter */
+#define OLW_SETUP_FOG_SCATTER_D                      "Lights glow into the fog."  /* Effects > Environment / Fog Scatter */
+#define OLW_SETUP_FOG_SCATTER_V_OFF                  "Off"  /* Effects > Environment / Fog Scatter */
+#define OLW_SETUP_FOG_SCATTER_VD_OFF                 "Off: a flat fog."  /* Effects > Environment / Fog Scatter / Off */
+#define OLW_SETUP_FOG_SCATTER_V_LOW                  "Low"  /* Effects > Environment / Fog Scatter */
+#define OLW_SETUP_FOG_SCATTER_VD_LOW                 "Low: lamps glow a little into the fog."  /* Effects > Environment / Fog Scatter / Low */
+#define OLW_SETUP_FOG_SCATTER_V_HIGH                 "High"  /* Effects > Environment / Fog Scatter */
+#define OLW_SETUP_FOG_SCATTER_VD_HIGH                "High: every light spreads into the fog."  /* Effects > Environment / Fog Scatter / High */
+#define OLW_SETUP_DARKNESS_L                         "Darkness"  /* Effects > Environment / Darkness */
+#define OLW_SETUP_DARKNESS_D                         "Dims the picture. Not in Night or Infrared vision."  /* Effects > Environment / Darkness */
+#define OLW_SETUP_DARKNESS_V_OFF                     "Off"  /* Effects > Environment / Darkness */
+#define OLW_SETUP_DARKNESS_VD_OFF                    "Off: the game's own light."  /* Effects > Environment / Darkness / Off */
+#define OLW_SETUP_DARKNESS_V_LOW                     "Low"  /* Effects > Environment / Darkness */
+#define OLW_SETUP_DARKNESS_VD_LOW                    "Low: a little darker. Not in Night or Infrared."  /* Effects > Environment / Darkness / Low */
+#define OLW_SETUP_DARKNESS_V_HIGH                    "High"  /* Effects > Environment / Darkness */
+#define OLW_SETUP_DARKNESS_VD_HIGH                   "High: dark; lamps matter. Not in Night or Infrared."  /* Effects > Environment / Darkness / High */
+#define OLW_SETUP_DARKNESS_V_PITCH_BLACK             "Pitch Black"  /* Effects > Environment / Darkness */
+#define OLW_SETUP_DARKNESS_VD_PITCH_BLACK            "Pitch Black: lights only. Not in Night or Infrared."  /* Effects > Environment / Darkness / Pitch Black */
+#define OLW_SETUP_VISION_DURATION_L                  "Vision Duration"  /* Effects > Environment / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_D                  "How long the key's vision lasts."  /* Effects > Environment / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_V_OFF              "Off"  /* Effects > Environment / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_VD_OFF             "Off: until you press the key again."  /* Effects > Environment / Vision Duration / Off */
+#define OLW_SETUP_VISION_DURATION_V_10_S             "10 s"  /* Effects > Environment / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_VD_10_S            "10 s: then back to your Filter."  /* Effects > Environment / Vision Duration / 10 s */
+#define OLW_SETUP_VISION_DURATION_V_20_S             "20 s"  /* Effects > Environment / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_VD_20_S            "20 s: then back to your Filter."  /* Effects > Environment / Vision Duration / 20 s */
+#define OLW_SETUP_VISION_DURATION_V_30_S             "30 s"  /* Effects > Environment / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_VD_30_S            "30 s: then back to your Filter."  /* Effects > Environment / Vision Duration / 30 s */
+#define OLW_SETUP_VISION_DURATION_V_60_S             "60 s"  /* Effects > Environment / Vision Duration */
+#define OLW_SETUP_VISION_DURATION_VD_60_S            "60 s: then back to your Filter."  /* Effects > Environment / Vision Duration / 60 s */
+#define OLW_SETUP_VISION_COOLDOWN_L                  "Vision Cooldown"  /* Effects > Environment / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_D                  "Rest before the key works again."  /* Effects > Environment / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_V_OFF              "Off"  /* Effects > Environment / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_VD_OFF             "Off: the key works again at once."  /* Effects > Environment / Vision Cooldown / Off */
+#define OLW_SETUP_VISION_COOLDOWN_V_5_S              "5 s"  /* Effects > Environment / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_VD_5_S             "5 s: from when the vision ends."  /* Effects > Environment / Vision Cooldown / 5 s */
+#define OLW_SETUP_VISION_COOLDOWN_V_10_S             "10 s"  /* Effects > Environment / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_VD_10_S            "10 s: from when the vision ends."  /* Effects > Environment / Vision Cooldown / 10 s */
+#define OLW_SETUP_VISION_COOLDOWN_V_30_S             "30 s"  /* Effects > Environment / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_VD_30_S            "30 s: from when the vision ends."  /* Effects > Environment / Vision Cooldown / 30 s */
+#define OLW_SETUP_VISION_COOLDOWN_V_60_S             "60 s"  /* Effects > Environment / Vision Cooldown */
+#define OLW_SETUP_VISION_COOLDOWN_VD_60_S            "60 s: from when the vision ends."  /* Effects > Environment / Vision Cooldown / 60 s */
+#define OLW_SETUP_CUTSCENE_FILTER_L                  "Cutscene Filter"  /* Effects > Environment / Cutscene Filter */
+#define OLW_SETUP_CUTSCENE_FILTER_D                  "Filter and Bloom in cutscenes too."  /* Effects > Environment / Cutscene Filter */
+#define OLW_SETUP_CUTSCENE_FILTER_V_ON               "On"  /* Effects > Environment / Cutscene Filter */
+#define OLW_SETUP_CUTSCENE_FILTER_VD_ON              "On: also in cutscenes."  /* Effects > Environment / Cutscene Filter / On */
+#define OLW_SETUP_CUTSCENE_FILTER_V_OFF              "Off"  /* Effects > Environment / Cutscene Filter */
+#define OLW_SETUP_CUTSCENE_FILTER_VD_OFF             "Off: only in play."  /* Effects > Environment / Cutscene Filter / Off */
+#define OLW_SETUP_PREVIEW_L                          "Preview"  /* Effects > Environment / Preview */
+#define OLW_SETUP_PREVIEW_D                          "What the Effects pages show behind them."  /* Effects > Environment / Preview */
+#define OLW_SETUP_PREVIEW_V_OFF                      "Off"  /* Effects > Environment / Preview */
+#define OLW_SETUP_PREVIEW_VD_OFF                     "Off: no preview; a plain black background."  /* Effects > Environment / Preview / Off */
+#define OLW_SETUP_PREVIEW_V_ON                       "On"  /* Effects > Environment / Preview */
+#define OLW_SETUP_PREVIEW_VD_ON                      "On: your F7 picture, else the shipped one."  /* Effects > Environment / Preview / On */
+#define OLW_SETUP_PREVIEW_V_LIVE                     "Live"  /* Effects > Environment / Preview */
+#define OLW_SETUP_PREVIEW_VD_LIVE                    "Live: the stock picture; a pause shows its scene."  /* Effects > Environment / Preview / Live */
 #define OLW_DOF_IN_PLAY_L                            "In Play"  /* Effects > Depth of Field / In Play */
 #define OLW_DOF_IN_PLAY_D                            "Blur by distance while you play."  /* Effects > Depth of Field / In Play */
 #define OLW_DOF_IN_PLAY_V_OFF                        "Off"  /* Effects > Depth of Field / In Play */
@@ -703,57 +748,6 @@
 #define OLW_DOF_IN_CUTSCENES_VD_HIGH                 "High: a strong blur."  /* Effects > Depth of Field / In Cutscenes / High */
 #define OLW_DOF_IN_CUTSCENES_V_ULTRA                 "Ultra"  /* Effects > Depth of Field / In Cutscenes */
 #define OLW_DOF_IN_CUTSCENES_VD_ULTRA                "Ultra: the strongest blur, near and far."  /* Effects > Depth of Field / In Cutscenes / Ultra */
-#define OLW_DOF_FOG_L                                "Fog"  /* Effects > Depth of Field / Fog */
-#define OLW_DOF_FOG_D                                "A haze that hides what is far away."  /* Effects > Depth of Field / Fog */
-#define OLW_DOF_FOG_V_OFF                            "Off"  /* Effects > Depth of Field / Fog */
-#define OLW_DOF_FOG_VD_OFF                           "Off: no fog."  /* Effects > Depth of Field / Fog / Off */
-#define OLW_DOF_FOG_V_LOW                            "Low"  /* Effects > Depth of Field / Fog */
-#define OLW_DOF_FOG_VD_LOW                           "Low: a light haze in the distance."  /* Effects > Depth of Field / Fog / Low */
-#define OLW_DOF_FOG_V_MEDIUM                         "Medium"  /* Effects > Depth of Field / Fog */
-#define OLW_DOF_FOG_VD_MEDIUM                        "Medium: far things fade by half."  /* Effects > Depth of Field / Fog / Medium */
-#define OLW_DOF_FOG_V_HIGH                           "High"  /* Effects > Depth of Field / Fog */
-#define OLW_DOF_FOG_VD_HIGH                          "High: far things almost vanish."  /* Effects > Depth of Field / Fog / High */
-#define OLW_DOF_FOG_V_ULTRA                          "Ultra"  /* Effects > Depth of Field / Fog */
-#define OLW_DOF_FOG_VD_ULTRA                         "Ultra: you cannot see the end of a corridor."  /* Effects > Depth of Field / Fog / Ultra */
-#define OLW_DOF_FOG_V_THICK                          "Thick"  /* Effects > Depth of Field / Fog */
-#define OLW_DOF_FOG_VD_THICK                         "Thick: a wall of fog; you see a few steps."  /* Effects > Depth of Field / Fog / Thick */
-#define OLW_DOF_FOG_STYLE_L                          "Fog Style"  /* Effects > Depth of Field / Fog Style */
-#define OLW_DOF_FOG_STYLE_D                          "The fog's look."  /* Effects > Depth of Field / Fog Style */
-#define OLW_DOF_FOG_STYLE_V_SIMPLE                   "Simple"  /* Effects > Depth of Field / Fog Style */
-#define OLW_DOF_FOG_STYLE_VD_SIMPLE                  "Simple: an even haze."  /* Effects > Depth of Field / Fog Style / Simple */
-#define OLW_DOF_FOG_STYLE_V_COMPLEX                  "Complex"  /* Effects > Depth of Field / Fog Style */
-#define OLW_DOF_FOG_STYLE_VD_COMPLEX                 "Complex: drifting banks of fog."  /* Effects > Depth of Field / Fog Style / Complex */
-#define OLW_DOF_FOG_DENSITY_L                        "Fog Density"  /* Effects > Depth of Field / Fog Density */
-#define OLW_DOF_FOG_DENSITY_D                        "How near the fog begins."  /* Effects > Depth of Field / Fog Density */
-#define OLW_DOF_FOG_DENSITY_V_LOW                    "Low"  /* Effects > Depth of Field / Fog Density */
-#define OLW_DOF_FOG_DENSITY_VD_LOW                   "Low: it begins far away."  /* Effects > Depth of Field / Fog Density / Low */
-#define OLW_DOF_FOG_DENSITY_V_MEDIUM                 "Medium"  /* Effects > Depth of Field / Fog Density */
-#define OLW_DOF_FOG_DENSITY_VD_MEDIUM                "Medium: it begins at the middle distance."  /* Effects > Depth of Field / Fog Density / Medium */
-#define OLW_DOF_FOG_DENSITY_V_HIGH                   "High"  /* Effects > Depth of Field / Fog Density */
-#define OLW_DOF_FOG_DENSITY_VD_HIGH                  "High: it closes in round you."  /* Effects > Depth of Field / Fog Density / High */
-#define OLW_DOF_FOG_DENSITY_V_VERY_HIGH              "Very High"  /* Effects > Depth of Field / Fog Density */
-#define OLW_DOF_FOG_DENSITY_VD_VERY_HIGH             "Very High: it hugs you."  /* Effects > Depth of Field / Fog Density / Very High */
-#define OLW_DOF_FOG_DENSITY_V_CLOSEST                "Closest"  /* Effects > Depth of Field / Fog Density */
-#define OLW_DOF_FOG_DENSITY_VD_CLOSEST               "Closest: it clings to you."  /* Effects > Depth of Field / Fog Density / Closest */
-#define OLW_DOF_FOG_COLOUR_L                         "Fog Colour"  /* Effects > Depth of Field / Fog Colour */
-#define OLW_DOF_FOG_COLOUR_D                         "The fog's colour."  /* Effects > Depth of Field / Fog Colour */
-#define OLW_DOF_FOG_COLOUR_V_WORLD                   "World"  /* Effects > Depth of Field / Fog Colour */
-#define OLW_DOF_FOG_COLOUR_VD_WORLD                  "World: each world's own tint."  /* Effects > Depth of Field / Fog Colour / World */
-#define OLW_DOF_FOG_COLOUR_V_GREY                    "Grey"  /* Effects > Depth of Field / Fog Colour */
-#define OLW_DOF_FOG_COLOUR_V_WHITE                   "White"  /* Effects > Depth of Field / Fog Colour */
-#define OLW_DOF_FOG_COLOUR_V_BLACK                   "Black"  /* Effects > Depth of Field / Fog Colour */
-#define OLW_DOF_FOG_COLOUR_V_BROWN                   "Brown"  /* Effects > Depth of Field / Fog Colour */
-#define OLW_DOF_FOG_COLOUR_V_GREEN                   "Green"  /* Effects > Depth of Field / Fog Colour */
-#define OLW_DOF_FOG_COLOUR_V_BLUE                    "Blue"  /* Effects > Depth of Field / Fog Colour */
-#define OLW_DOF_FOG_COLOUR_V_RED                     "Red"  /* Effects > Depth of Field / Fog Colour */
-#define OLW_DOF_FOG_SCATTER_L                        "Fog Scatter"  /* Effects > Depth of Field / Fog Scatter */
-#define OLW_DOF_FOG_SCATTER_D                        "Lights glow into the fog."  /* Effects > Depth of Field / Fog Scatter */
-#define OLW_DOF_FOG_SCATTER_V_OFF                    "Off"  /* Effects > Depth of Field / Fog Scatter */
-#define OLW_DOF_FOG_SCATTER_VD_OFF                   "Off: a flat fog."  /* Effects > Depth of Field / Fog Scatter / Off */
-#define OLW_DOF_FOG_SCATTER_V_LOW                    "Low"  /* Effects > Depth of Field / Fog Scatter */
-#define OLW_DOF_FOG_SCATTER_VD_LOW                   "Low: lamps glow a little into the fog."  /* Effects > Depth of Field / Fog Scatter / Low */
-#define OLW_DOF_FOG_SCATTER_V_HIGH                   "High"  /* Effects > Depth of Field / Fog Scatter */
-#define OLW_DOF_FOG_SCATTER_VD_HIGH                  "High: every light spreads into the fog."  /* Effects > Depth of Field / Fog Scatter / High */
 #define OLW_GRAIN_FILM_GRAIN_L                       "Film Grain"  /* Effects > Film Grain / Film Grain */
 #define OLW_GRAIN_FILM_GRAIN_D                       "Grain on or off."  /* Effects > Film Grain / Film Grain */
 #define OLW_GRAIN_FILM_GRAIN_V_OFF                   "Off"  /* Effects > Film Grain / Film Grain */
@@ -1055,6 +1049,12 @@
 #define OLW_ENEMIES_REVEAL_METHOD_VD_FADE_IN         "Fade In: they slowly come into view."  /* Gameplay > Enemies / Reveal Method / Fade In */
 #define OLW_ENEMIES_REVEAL_METHOD_V_PORTAL           "Portal"  /* Gameplay > Enemies / Reveal Method */
 #define OLW_ENEMIES_REVEAL_METHOD_VD_PORTAL          "Portal: they fade in; ghosts tear out of tar."  /* Gameplay > Enemies / Reveal Method / Portal */
+#define OLW_ENEMIES_OBSCURE_VICTIMS_L                "Obscure Victims"  /* Gameplay > Enemies / Obscure Victims */
+#define OLW_ENEMIES_OBSCURE_VICTIMS_D                "Hides the victims' ghosts and their effects."  /* Gameplay > Enemies / Obscure Victims */
+#define OLW_ENEMIES_OBSCURE_VICTIMS_V_OFF            "Off"  /* Gameplay > Enemies / Obscure Victims */
+#define OLW_ENEMIES_OBSCURE_VICTIMS_VD_OFF           "Off: you see them, as in the game."  /* Gameplay > Enemies / Obscure Victims / Off */
+#define OLW_ENEMIES_OBSCURE_VICTIMS_V_ON             "On"  /* Gameplay > Enemies / Obscure Victims */
+#define OLW_ENEMIES_OBSCURE_VICTIMS_VD_ON            "On: unseen in every vision; they still hurt you."  /* Gameplay > Enemies / Obscure Victims / On */
 #define OLW_POWERS_DEATH_PRESENCE_L                  "Death Presence"  /* Gameplay > Powers / Death Presence */
 #define OLW_POWERS_DEATH_PRESENCE_D                  "A dark fog round you drains all life."  /* Gameplay > Powers / Death Presence */
 #define OLW_POWERS_DEATH_PRESENCE_V_OFF              "Off"  /* Gameplay > Powers / Death Presence */
@@ -1153,6 +1153,26 @@
 #define OLW_RANDO_CHANCES_D                          "Presets, and every drop and spawn chance."  /* Gameplay > Randomizer / Chances */
 #define OLW_RANDO_ROLL_NOW_L                         "Roll Now"  /* Gameplay > Randomizer / Roll Now */
 #define OLW_RANDO_ROLL_NOW_D                         "A new seed now; loads keep it until a New Game."  /* Gameplay > Randomizer / Roll Now */
+#define OLW_HEALTHBARS_HEALTH_BARS_L                 "Health Bars"  /* Interface > Health Bars / Health Bars */
+#define OLW_HEALTHBARS_HEALTH_BARS_D                 "Health bars for monsters."  /* Interface > Health Bars / Health Bars */
+#define OLW_HEALTHBARS_HEALTH_BARS_V_OFF             "Off"  /* Interface > Health Bars / Health Bars */
+#define OLW_HEALTHBARS_HEALTH_BARS_VD_OFF            "Off: no bars."  /* Interface > Health Bars / Health Bars / Off */
+#define OLW_HEALTHBARS_HEALTH_BARS_V_TARGET          "Target"  /* Interface > Health Bars / Health Bars */
+#define OLW_HEALTHBARS_HEALTH_BARS_VD_TARGET         "Target: your target and monsters you just hit."  /* Interface > Health Bars / Health Bars / Target */
+#define OLW_HEALTHBARS_HEALTH_BARS_V_ALL             "All"  /* Interface > Health Bars / Health Bars */
+#define OLW_HEALTHBARS_HEALTH_BARS_VD_ALL            "All: every monster near you."  /* Interface > Health Bars / Health Bars / All */
+#define OLW_HEALTHBARS_OPACITY_L                     "Opacity"  /* Interface > Health Bars / Opacity */
+#define OLW_HEALTHBARS_OPACITY_D                     "How solid the bars are."  /* Interface > Health Bars / Opacity */
+#define OLW_HEALTHBARS_OPACITY_V_100                 "100 %"  /* Interface > Health Bars / Opacity */
+#define OLW_HEALTHBARS_OPACITY_VD_100                "100 %: solid bars; 10 %: barely there."  /* Interface > Health Bars / Opacity / 100 % */
+#define OLW_HEALTHBARS_OPACITY_V_90                  "90 %"  /* Interface > Health Bars / Opacity */
+#define OLW_HEALTHBARS_OPACITY_V_10                  "10 %"  /* Interface > Health Bars / Opacity */
+#define OLW_HEALTHBARS_PLACEMENT_L                   "Placement"  /* Interface > Health Bars / Placement */
+#define OLW_HEALTHBARS_PLACEMENT_D                   "Where the bars are drawn."  /* Interface > Health Bars / Placement */
+#define OLW_HEALTHBARS_PLACEMENT_V_ENEMY             "Enemy"  /* Interface > Health Bars / Placement */
+#define OLW_HEALTHBARS_PLACEMENT_VD_ENEMY            "Enemy: over each monster."  /* Interface > Health Bars / Placement / Enemy */
+#define OLW_HEALTHBARS_PLACEMENT_V_HUD               "HUD"  /* Interface > Health Bars / Placement */
+#define OLW_HEALTHBARS_PLACEMENT_VD_HUD              "HUD: a list at the right edge; your target first."  /* Interface > Health Bars / Placement / HUD */
 #define OLW_CHANCES_PRESET_L                         "Preset"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_D                         "Enter loads it; see the table."  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_V_CLASSIC                 "Classic"  /* Randomizer > Chances / Preset */
@@ -1175,6 +1195,8 @@
 #define OLW_DROPS_DROP_RATE_D                        "Whether kills leave items."  /* Chances > Enemy Drops / Drop Rate */
 #define OLW_DROPS_DROP_RATE_V_OFF                    "Off"  /* Chances > Enemy Drops / Drop Rate */
 #define OLW_DROPS_DROP_RATE_VD_OFF                   "Off: kills leave nothing."  /* Chances > Enemy Drops / Drop Rate / Off */
+#define OLW_DROPS_DROP_RATE_V_X0_25                  "x0.25"  /* Chances > Enemy Drops / Drop Rate */
+#define OLW_DROPS_DROP_RATE_VD_X0_25                 "x0.25: a quarter of the chances here."  /* Chances > Enemy Drops / Drop Rate / x0.25 */
 #define OLW_DROPS_DROP_RATE_V_X0_5                   "x0.5"  /* Chances > Enemy Drops / Drop Rate */
 #define OLW_DROPS_DROP_RATE_VD_X0_5                  "x0.5: half the chances here."  /* Chances > Enemy Drops / Drop Rate / x0.5 */
 #define OLW_DROPS_DROP_RATE_V_X1                     "x1"  /* Chances > Enemy Drops / Drop Rate */
@@ -1494,11 +1516,14 @@
 #define OLW_BACK_ENEMY_DROPS                         "Back to Enemy Drops."  /* R1 */
 #define OLW_DROPS_COMMON_GREY                        "Never dies."  /* R1 */
 #define OLW_T_ITEM_RARITY                            "Item Rarity"  /* R1 */
-#define OLW_T_SETUP                                  "Setup"  /* R1 */
+#define OLW_T_SETUP                                  "Environment"  /* R1 */
 #define OLW_T_UNUSED                                 "Unused"  /* R1 */
 #define OLW_DOF_FOG_GREY                             "Needs Fog on."  /* R1 */
 #define OLW_DOF_FOG_NA_ROOM                          "Not available in this room."  /* R1 */
 #define OLW_DROPS_CHANCE_GREY                        "No item has this rarity."  /* R1 */
+#define OLW_FS_LOCKED_ULTRA                          "Ultra: locked for this special filter."  /* R1 */
+#define OLW_T_HEALTH_BARS                            "Health Bars"  /* R1 */
+#define OLW_HEALTHBARS_GREY                          "Needs Health Bars on."  /* R1 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -1834,14 +1859,8 @@
     X('D', OLW_INTERFACE_ITEM_ICONS_VD_ALWAYS, "OLW_INTERFACE_ITEM_ICONS_VD_ALWAYS") \
     X('V', OLW_INTERFACE_ITEM_ICONS_V_AUTO_HIDE, "OLW_INTERFACE_ITEM_ICONS_V_AUTO_HIDE") \
     X('D', OLW_INTERFACE_ITEM_ICONS_VD_AUTO_HIDE, "OLW_INTERFACE_ITEM_ICONS_VD_AUTO_HIDE") \
-    X('L', OLW_INTERFACE_ENEMY_HEALTH_L, "OLW_INTERFACE_ENEMY_HEALTH_L") \
-    X('D', OLW_INTERFACE_ENEMY_HEALTH_D, "OLW_INTERFACE_ENEMY_HEALTH_D") \
-    X('V', OLW_INTERFACE_ENEMY_HEALTH_V_OFF, "OLW_INTERFACE_ENEMY_HEALTH_V_OFF") \
-    X('D', OLW_INTERFACE_ENEMY_HEALTH_VD_OFF, "OLW_INTERFACE_ENEMY_HEALTH_VD_OFF") \
-    X('V', OLW_INTERFACE_ENEMY_HEALTH_V_TARGET, "OLW_INTERFACE_ENEMY_HEALTH_V_TARGET") \
-    X('D', OLW_INTERFACE_ENEMY_HEALTH_VD_TARGET, "OLW_INTERFACE_ENEMY_HEALTH_VD_TARGET") \
-    X('V', OLW_INTERFACE_ENEMY_HEALTH_V_ALL_NEAR, "OLW_INTERFACE_ENEMY_HEALTH_V_ALL_NEAR") \
-    X('D', OLW_INTERFACE_ENEMY_HEALTH_VD_ALL_NEAR, "OLW_INTERFACE_ENEMY_HEALTH_VD_ALL_NEAR") \
+    X('L', OLW_INTERFACE_HEALTH_BARS_L, "OLW_INTERFACE_HEALTH_BARS_L") \
+    X('D', OLW_INTERFACE_HEALTH_BARS_D, "OLW_INTERFACE_HEALTH_BARS_D") \
     X('L', OLW_INTERFACE_CURSE_METER_L, "OLW_INTERFACE_CURSE_METER_L") \
     X('D', OLW_INTERFACE_CURSE_METER_D, "OLW_INTERFACE_CURSE_METER_D") \
     X('V', OLW_INTERFACE_CURSE_METER_V_OFF, "OLW_INTERFACE_CURSE_METER_V_OFF") \
@@ -2126,8 +2145,69 @@
     X('D', OLW_EFFECTS_DEPTH_OF_FIELD_D, "OLW_EFFECTS_DEPTH_OF_FIELD_D") \
     X('L', OLW_EFFECTS_SHADOWS_L, "OLW_EFFECTS_SHADOWS_L") \
     X('D', OLW_EFFECTS_SHADOWS_D, "OLW_EFFECTS_SHADOWS_D") \
-    X('L', OLW_EFFECTS_SETUP_L, "OLW_EFFECTS_SETUP_L") \
-    X('D', OLW_EFFECTS_SETUP_D, "OLW_EFFECTS_SETUP_D") \
+    X('L', OLW_EFFECTS_ENVIRONMENT_L, "OLW_EFFECTS_ENVIRONMENT_L") \
+    X('D', OLW_EFFECTS_ENVIRONMENT_D, "OLW_EFFECTS_ENVIRONMENT_D") \
+    X('L', OLW_SETUP_FOG_L, "OLW_SETUP_FOG_L") \
+    X('D', OLW_SETUP_FOG_D, "OLW_SETUP_FOG_D") \
+    X('V', OLW_SETUP_FOG_V_OFF, "OLW_SETUP_FOG_V_OFF") \
+    X('D', OLW_SETUP_FOG_VD_OFF, "OLW_SETUP_FOG_VD_OFF") \
+    X('V', OLW_SETUP_FOG_V_LOW, "OLW_SETUP_FOG_V_LOW") \
+    X('D', OLW_SETUP_FOG_VD_LOW, "OLW_SETUP_FOG_VD_LOW") \
+    X('V', OLW_SETUP_FOG_V_MEDIUM, "OLW_SETUP_FOG_V_MEDIUM") \
+    X('D', OLW_SETUP_FOG_VD_MEDIUM, "OLW_SETUP_FOG_VD_MEDIUM") \
+    X('V', OLW_SETUP_FOG_V_HIGH, "OLW_SETUP_FOG_V_HIGH") \
+    X('D', OLW_SETUP_FOG_VD_HIGH, "OLW_SETUP_FOG_VD_HIGH") \
+    X('V', OLW_SETUP_FOG_V_ULTRA, "OLW_SETUP_FOG_V_ULTRA") \
+    X('D', OLW_SETUP_FOG_VD_ULTRA, "OLW_SETUP_FOG_VD_ULTRA") \
+    X('V', OLW_SETUP_FOG_V_THICK, "OLW_SETUP_FOG_V_THICK") \
+    X('D', OLW_SETUP_FOG_VD_THICK, "OLW_SETUP_FOG_VD_THICK") \
+    X('L', OLW_SETUP_COMPLEX_FOG_L, "OLW_SETUP_COMPLEX_FOG_L") \
+    X('D', OLW_SETUP_COMPLEX_FOG_D, "OLW_SETUP_COMPLEX_FOG_D") \
+    X('V', OLW_SETUP_COMPLEX_FOG_V_OFF, "OLW_SETUP_COMPLEX_FOG_V_OFF") \
+    X('D', OLW_SETUP_COMPLEX_FOG_VD_OFF, "OLW_SETUP_COMPLEX_FOG_VD_OFF") \
+    X('V', OLW_SETUP_COMPLEX_FOG_V_ON, "OLW_SETUP_COMPLEX_FOG_V_ON") \
+    X('D', OLW_SETUP_COMPLEX_FOG_VD_ON, "OLW_SETUP_COMPLEX_FOG_VD_ON") \
+    X('L', OLW_SETUP_FOG_DENSITY_L, "OLW_SETUP_FOG_DENSITY_L") \
+    X('D', OLW_SETUP_FOG_DENSITY_D, "OLW_SETUP_FOG_DENSITY_D") \
+    X('V', OLW_SETUP_FOG_DENSITY_V_LOW, "OLW_SETUP_FOG_DENSITY_V_LOW") \
+    X('D', OLW_SETUP_FOG_DENSITY_VD_LOW, "OLW_SETUP_FOG_DENSITY_VD_LOW") \
+    X('V', OLW_SETUP_FOG_DENSITY_V_MEDIUM, "OLW_SETUP_FOG_DENSITY_V_MEDIUM") \
+    X('D', OLW_SETUP_FOG_DENSITY_VD_MEDIUM, "OLW_SETUP_FOG_DENSITY_VD_MEDIUM") \
+    X('V', OLW_SETUP_FOG_DENSITY_V_HIGH, "OLW_SETUP_FOG_DENSITY_V_HIGH") \
+    X('D', OLW_SETUP_FOG_DENSITY_VD_HIGH, "OLW_SETUP_FOG_DENSITY_VD_HIGH") \
+    X('V', OLW_SETUP_FOG_DENSITY_V_VERY_HIGH, "OLW_SETUP_FOG_DENSITY_V_VERY_HIGH") \
+    X('D', OLW_SETUP_FOG_DENSITY_VD_VERY_HIGH, "OLW_SETUP_FOG_DENSITY_VD_VERY_HIGH") \
+    X('V', OLW_SETUP_FOG_DENSITY_V_CLOSEST, "OLW_SETUP_FOG_DENSITY_V_CLOSEST") \
+    X('D', OLW_SETUP_FOG_DENSITY_VD_CLOSEST, "OLW_SETUP_FOG_DENSITY_VD_CLOSEST") \
+    X('L', OLW_SETUP_FOG_COLOUR_L, "OLW_SETUP_FOG_COLOUR_L") \
+    X('D', OLW_SETUP_FOG_COLOUR_D, "OLW_SETUP_FOG_COLOUR_D") \
+    X('V', OLW_SETUP_FOG_COLOUR_V_WORLD, "OLW_SETUP_FOG_COLOUR_V_WORLD") \
+    X('D', OLW_SETUP_FOG_COLOUR_VD_WORLD, "OLW_SETUP_FOG_COLOUR_VD_WORLD") \
+    X('V', OLW_SETUP_FOG_COLOUR_V_GREY, "OLW_SETUP_FOG_COLOUR_V_GREY") \
+    X('V', OLW_SETUP_FOG_COLOUR_V_WHITE, "OLW_SETUP_FOG_COLOUR_V_WHITE") \
+    X('V', OLW_SETUP_FOG_COLOUR_V_BLACK, "OLW_SETUP_FOG_COLOUR_V_BLACK") \
+    X('V', OLW_SETUP_FOG_COLOUR_V_BROWN, "OLW_SETUP_FOG_COLOUR_V_BROWN") \
+    X('V', OLW_SETUP_FOG_COLOUR_V_GREEN, "OLW_SETUP_FOG_COLOUR_V_GREEN") \
+    X('V', OLW_SETUP_FOG_COLOUR_V_BLUE, "OLW_SETUP_FOG_COLOUR_V_BLUE") \
+    X('V', OLW_SETUP_FOG_COLOUR_V_RED, "OLW_SETUP_FOG_COLOUR_V_RED") \
+    X('L', OLW_SETUP_FOG_SCATTER_L, "OLW_SETUP_FOG_SCATTER_L") \
+    X('D', OLW_SETUP_FOG_SCATTER_D, "OLW_SETUP_FOG_SCATTER_D") \
+    X('V', OLW_SETUP_FOG_SCATTER_V_OFF, "OLW_SETUP_FOG_SCATTER_V_OFF") \
+    X('D', OLW_SETUP_FOG_SCATTER_VD_OFF, "OLW_SETUP_FOG_SCATTER_VD_OFF") \
+    X('V', OLW_SETUP_FOG_SCATTER_V_LOW, "OLW_SETUP_FOG_SCATTER_V_LOW") \
+    X('D', OLW_SETUP_FOG_SCATTER_VD_LOW, "OLW_SETUP_FOG_SCATTER_VD_LOW") \
+    X('V', OLW_SETUP_FOG_SCATTER_V_HIGH, "OLW_SETUP_FOG_SCATTER_V_HIGH") \
+    X('D', OLW_SETUP_FOG_SCATTER_VD_HIGH, "OLW_SETUP_FOG_SCATTER_VD_HIGH") \
+    X('L', OLW_SETUP_DARKNESS_L, "OLW_SETUP_DARKNESS_L") \
+    X('D', OLW_SETUP_DARKNESS_D, "OLW_SETUP_DARKNESS_D") \
+    X('V', OLW_SETUP_DARKNESS_V_OFF, "OLW_SETUP_DARKNESS_V_OFF") \
+    X('D', OLW_SETUP_DARKNESS_VD_OFF, "OLW_SETUP_DARKNESS_VD_OFF") \
+    X('V', OLW_SETUP_DARKNESS_V_LOW, "OLW_SETUP_DARKNESS_V_LOW") \
+    X('D', OLW_SETUP_DARKNESS_VD_LOW, "OLW_SETUP_DARKNESS_VD_LOW") \
+    X('V', OLW_SETUP_DARKNESS_V_HIGH, "OLW_SETUP_DARKNESS_V_HIGH") \
+    X('D', OLW_SETUP_DARKNESS_VD_HIGH, "OLW_SETUP_DARKNESS_VD_HIGH") \
+    X('V', OLW_SETUP_DARKNESS_V_PITCH_BLACK, "OLW_SETUP_DARKNESS_V_PITCH_BLACK") \
+    X('D', OLW_SETUP_DARKNESS_VD_PITCH_BLACK, "OLW_SETUP_DARKNESS_VD_PITCH_BLACK") \
     X('L', OLW_SETUP_VISION_DURATION_L, "OLW_SETUP_VISION_DURATION_L") \
     X('D', OLW_SETUP_VISION_DURATION_D, "OLW_SETUP_VISION_DURATION_D") \
     X('V', OLW_SETUP_VISION_DURATION_V_OFF, "OLW_SETUP_VISION_DURATION_V_OFF") \
@@ -2166,16 +2246,6 @@
     X('D', OLW_SETUP_PREVIEW_VD_ON, "OLW_SETUP_PREVIEW_VD_ON") \
     X('V', OLW_SETUP_PREVIEW_V_LIVE, "OLW_SETUP_PREVIEW_V_LIVE") \
     X('D', OLW_SETUP_PREVIEW_VD_LIVE, "OLW_SETUP_PREVIEW_VD_LIVE") \
-    X('L', OLW_SETUP_DARKNESS_L, "OLW_SETUP_DARKNESS_L") \
-    X('D', OLW_SETUP_DARKNESS_D, "OLW_SETUP_DARKNESS_D") \
-    X('V', OLW_SETUP_DARKNESS_V_OFF, "OLW_SETUP_DARKNESS_V_OFF") \
-    X('D', OLW_SETUP_DARKNESS_VD_OFF, "OLW_SETUP_DARKNESS_VD_OFF") \
-    X('V', OLW_SETUP_DARKNESS_V_LOW, "OLW_SETUP_DARKNESS_V_LOW") \
-    X('D', OLW_SETUP_DARKNESS_VD_LOW, "OLW_SETUP_DARKNESS_VD_LOW") \
-    X('V', OLW_SETUP_DARKNESS_V_HIGH, "OLW_SETUP_DARKNESS_V_HIGH") \
-    X('D', OLW_SETUP_DARKNESS_VD_HIGH, "OLW_SETUP_DARKNESS_VD_HIGH") \
-    X('V', OLW_SETUP_DARKNESS_V_PITCH_BLACK, "OLW_SETUP_DARKNESS_V_PITCH_BLACK") \
-    X('D', OLW_SETUP_DARKNESS_VD_PITCH_BLACK, "OLW_SETUP_DARKNESS_VD_PITCH_BLACK") \
     X('L', OLW_DOF_IN_PLAY_L, "OLW_DOF_IN_PLAY_L") \
     X('D', OLW_DOF_IN_PLAY_D, "OLW_DOF_IN_PLAY_D") \
     X('V', OLW_DOF_IN_PLAY_V_OFF, "OLW_DOF_IN_PLAY_V_OFF") \
@@ -2200,57 +2270,6 @@
     X('D', OLW_DOF_IN_CUTSCENES_VD_HIGH, "OLW_DOF_IN_CUTSCENES_VD_HIGH") \
     X('V', OLW_DOF_IN_CUTSCENES_V_ULTRA, "OLW_DOF_IN_CUTSCENES_V_ULTRA") \
     X('D', OLW_DOF_IN_CUTSCENES_VD_ULTRA, "OLW_DOF_IN_CUTSCENES_VD_ULTRA") \
-    X('L', OLW_DOF_FOG_L, "OLW_DOF_FOG_L") \
-    X('D', OLW_DOF_FOG_D, "OLW_DOF_FOG_D") \
-    X('V', OLW_DOF_FOG_V_OFF, "OLW_DOF_FOG_V_OFF") \
-    X('D', OLW_DOF_FOG_VD_OFF, "OLW_DOF_FOG_VD_OFF") \
-    X('V', OLW_DOF_FOG_V_LOW, "OLW_DOF_FOG_V_LOW") \
-    X('D', OLW_DOF_FOG_VD_LOW, "OLW_DOF_FOG_VD_LOW") \
-    X('V', OLW_DOF_FOG_V_MEDIUM, "OLW_DOF_FOG_V_MEDIUM") \
-    X('D', OLW_DOF_FOG_VD_MEDIUM, "OLW_DOF_FOG_VD_MEDIUM") \
-    X('V', OLW_DOF_FOG_V_HIGH, "OLW_DOF_FOG_V_HIGH") \
-    X('D', OLW_DOF_FOG_VD_HIGH, "OLW_DOF_FOG_VD_HIGH") \
-    X('V', OLW_DOF_FOG_V_ULTRA, "OLW_DOF_FOG_V_ULTRA") \
-    X('D', OLW_DOF_FOG_VD_ULTRA, "OLW_DOF_FOG_VD_ULTRA") \
-    X('V', OLW_DOF_FOG_V_THICK, "OLW_DOF_FOG_V_THICK") \
-    X('D', OLW_DOF_FOG_VD_THICK, "OLW_DOF_FOG_VD_THICK") \
-    X('L', OLW_DOF_FOG_STYLE_L, "OLW_DOF_FOG_STYLE_L") \
-    X('D', OLW_DOF_FOG_STYLE_D, "OLW_DOF_FOG_STYLE_D") \
-    X('V', OLW_DOF_FOG_STYLE_V_SIMPLE, "OLW_DOF_FOG_STYLE_V_SIMPLE") \
-    X('D', OLW_DOF_FOG_STYLE_VD_SIMPLE, "OLW_DOF_FOG_STYLE_VD_SIMPLE") \
-    X('V', OLW_DOF_FOG_STYLE_V_COMPLEX, "OLW_DOF_FOG_STYLE_V_COMPLEX") \
-    X('D', OLW_DOF_FOG_STYLE_VD_COMPLEX, "OLW_DOF_FOG_STYLE_VD_COMPLEX") \
-    X('L', OLW_DOF_FOG_DENSITY_L, "OLW_DOF_FOG_DENSITY_L") \
-    X('D', OLW_DOF_FOG_DENSITY_D, "OLW_DOF_FOG_DENSITY_D") \
-    X('V', OLW_DOF_FOG_DENSITY_V_LOW, "OLW_DOF_FOG_DENSITY_V_LOW") \
-    X('D', OLW_DOF_FOG_DENSITY_VD_LOW, "OLW_DOF_FOG_DENSITY_VD_LOW") \
-    X('V', OLW_DOF_FOG_DENSITY_V_MEDIUM, "OLW_DOF_FOG_DENSITY_V_MEDIUM") \
-    X('D', OLW_DOF_FOG_DENSITY_VD_MEDIUM, "OLW_DOF_FOG_DENSITY_VD_MEDIUM") \
-    X('V', OLW_DOF_FOG_DENSITY_V_HIGH, "OLW_DOF_FOG_DENSITY_V_HIGH") \
-    X('D', OLW_DOF_FOG_DENSITY_VD_HIGH, "OLW_DOF_FOG_DENSITY_VD_HIGH") \
-    X('V', OLW_DOF_FOG_DENSITY_V_VERY_HIGH, "OLW_DOF_FOG_DENSITY_V_VERY_HIGH") \
-    X('D', OLW_DOF_FOG_DENSITY_VD_VERY_HIGH, "OLW_DOF_FOG_DENSITY_VD_VERY_HIGH") \
-    X('V', OLW_DOF_FOG_DENSITY_V_CLOSEST, "OLW_DOF_FOG_DENSITY_V_CLOSEST") \
-    X('D', OLW_DOF_FOG_DENSITY_VD_CLOSEST, "OLW_DOF_FOG_DENSITY_VD_CLOSEST") \
-    X('L', OLW_DOF_FOG_COLOUR_L, "OLW_DOF_FOG_COLOUR_L") \
-    X('D', OLW_DOF_FOG_COLOUR_D, "OLW_DOF_FOG_COLOUR_D") \
-    X('V', OLW_DOF_FOG_COLOUR_V_WORLD, "OLW_DOF_FOG_COLOUR_V_WORLD") \
-    X('D', OLW_DOF_FOG_COLOUR_VD_WORLD, "OLW_DOF_FOG_COLOUR_VD_WORLD") \
-    X('V', OLW_DOF_FOG_COLOUR_V_GREY, "OLW_DOF_FOG_COLOUR_V_GREY") \
-    X('V', OLW_DOF_FOG_COLOUR_V_WHITE, "OLW_DOF_FOG_COLOUR_V_WHITE") \
-    X('V', OLW_DOF_FOG_COLOUR_V_BLACK, "OLW_DOF_FOG_COLOUR_V_BLACK") \
-    X('V', OLW_DOF_FOG_COLOUR_V_BROWN, "OLW_DOF_FOG_COLOUR_V_BROWN") \
-    X('V', OLW_DOF_FOG_COLOUR_V_GREEN, "OLW_DOF_FOG_COLOUR_V_GREEN") \
-    X('V', OLW_DOF_FOG_COLOUR_V_BLUE, "OLW_DOF_FOG_COLOUR_V_BLUE") \
-    X('V', OLW_DOF_FOG_COLOUR_V_RED, "OLW_DOF_FOG_COLOUR_V_RED") \
-    X('L', OLW_DOF_FOG_SCATTER_L, "OLW_DOF_FOG_SCATTER_L") \
-    X('D', OLW_DOF_FOG_SCATTER_D, "OLW_DOF_FOG_SCATTER_D") \
-    X('V', OLW_DOF_FOG_SCATTER_V_OFF, "OLW_DOF_FOG_SCATTER_V_OFF") \
-    X('D', OLW_DOF_FOG_SCATTER_VD_OFF, "OLW_DOF_FOG_SCATTER_VD_OFF") \
-    X('V', OLW_DOF_FOG_SCATTER_V_LOW, "OLW_DOF_FOG_SCATTER_V_LOW") \
-    X('D', OLW_DOF_FOG_SCATTER_VD_LOW, "OLW_DOF_FOG_SCATTER_VD_LOW") \
-    X('V', OLW_DOF_FOG_SCATTER_V_HIGH, "OLW_DOF_FOG_SCATTER_V_HIGH") \
-    X('D', OLW_DOF_FOG_SCATTER_VD_HIGH, "OLW_DOF_FOG_SCATTER_VD_HIGH") \
     X('L', OLW_GRAIN_FILM_GRAIN_L, "OLW_GRAIN_FILM_GRAIN_L") \
     X('D', OLW_GRAIN_FILM_GRAIN_D, "OLW_GRAIN_FILM_GRAIN_D") \
     X('V', OLW_GRAIN_FILM_GRAIN_V_OFF, "OLW_GRAIN_FILM_GRAIN_V_OFF") \
@@ -2552,6 +2571,12 @@
     X('D', OLW_ENEMIES_REVEAL_METHOD_VD_FADE_IN, "OLW_ENEMIES_REVEAL_METHOD_VD_FADE_IN") \
     X('V', OLW_ENEMIES_REVEAL_METHOD_V_PORTAL, "OLW_ENEMIES_REVEAL_METHOD_V_PORTAL") \
     X('D', OLW_ENEMIES_REVEAL_METHOD_VD_PORTAL, "OLW_ENEMIES_REVEAL_METHOD_VD_PORTAL") \
+    X('L', OLW_ENEMIES_OBSCURE_VICTIMS_L, "OLW_ENEMIES_OBSCURE_VICTIMS_L") \
+    X('D', OLW_ENEMIES_OBSCURE_VICTIMS_D, "OLW_ENEMIES_OBSCURE_VICTIMS_D") \
+    X('V', OLW_ENEMIES_OBSCURE_VICTIMS_V_OFF, "OLW_ENEMIES_OBSCURE_VICTIMS_V_OFF") \
+    X('D', OLW_ENEMIES_OBSCURE_VICTIMS_VD_OFF, "OLW_ENEMIES_OBSCURE_VICTIMS_VD_OFF") \
+    X('V', OLW_ENEMIES_OBSCURE_VICTIMS_V_ON, "OLW_ENEMIES_OBSCURE_VICTIMS_V_ON") \
+    X('D', OLW_ENEMIES_OBSCURE_VICTIMS_VD_ON, "OLW_ENEMIES_OBSCURE_VICTIMS_VD_ON") \
     X('L', OLW_POWERS_DEATH_PRESENCE_L, "OLW_POWERS_DEATH_PRESENCE_L") \
     X('D', OLW_POWERS_DEATH_PRESENCE_D, "OLW_POWERS_DEATH_PRESENCE_D") \
     X('V', OLW_POWERS_DEATH_PRESENCE_V_OFF, "OLW_POWERS_DEATH_PRESENCE_V_OFF") \
@@ -2650,6 +2675,26 @@
     X('D', OLW_RANDO_CHANCES_D, "OLW_RANDO_CHANCES_D") \
     X('L', OLW_RANDO_ROLL_NOW_L, "OLW_RANDO_ROLL_NOW_L") \
     X('D', OLW_RANDO_ROLL_NOW_D, "OLW_RANDO_ROLL_NOW_D") \
+    X('L', OLW_HEALTHBARS_HEALTH_BARS_L, "OLW_HEALTHBARS_HEALTH_BARS_L") \
+    X('D', OLW_HEALTHBARS_HEALTH_BARS_D, "OLW_HEALTHBARS_HEALTH_BARS_D") \
+    X('V', OLW_HEALTHBARS_HEALTH_BARS_V_OFF, "OLW_HEALTHBARS_HEALTH_BARS_V_OFF") \
+    X('D', OLW_HEALTHBARS_HEALTH_BARS_VD_OFF, "OLW_HEALTHBARS_HEALTH_BARS_VD_OFF") \
+    X('V', OLW_HEALTHBARS_HEALTH_BARS_V_TARGET, "OLW_HEALTHBARS_HEALTH_BARS_V_TARGET") \
+    X('D', OLW_HEALTHBARS_HEALTH_BARS_VD_TARGET, "OLW_HEALTHBARS_HEALTH_BARS_VD_TARGET") \
+    X('V', OLW_HEALTHBARS_HEALTH_BARS_V_ALL, "OLW_HEALTHBARS_HEALTH_BARS_V_ALL") \
+    X('D', OLW_HEALTHBARS_HEALTH_BARS_VD_ALL, "OLW_HEALTHBARS_HEALTH_BARS_VD_ALL") \
+    X('L', OLW_HEALTHBARS_OPACITY_L, "OLW_HEALTHBARS_OPACITY_L") \
+    X('D', OLW_HEALTHBARS_OPACITY_D, "OLW_HEALTHBARS_OPACITY_D") \
+    X('V', OLW_HEALTHBARS_OPACITY_V_100, "OLW_HEALTHBARS_OPACITY_V_100") \
+    X('D', OLW_HEALTHBARS_OPACITY_VD_100, "OLW_HEALTHBARS_OPACITY_VD_100") \
+    X('V', OLW_HEALTHBARS_OPACITY_V_90, "OLW_HEALTHBARS_OPACITY_V_90") \
+    X('V', OLW_HEALTHBARS_OPACITY_V_10, "OLW_HEALTHBARS_OPACITY_V_10") \
+    X('L', OLW_HEALTHBARS_PLACEMENT_L, "OLW_HEALTHBARS_PLACEMENT_L") \
+    X('D', OLW_HEALTHBARS_PLACEMENT_D, "OLW_HEALTHBARS_PLACEMENT_D") \
+    X('V', OLW_HEALTHBARS_PLACEMENT_V_ENEMY, "OLW_HEALTHBARS_PLACEMENT_V_ENEMY") \
+    X('D', OLW_HEALTHBARS_PLACEMENT_VD_ENEMY, "OLW_HEALTHBARS_PLACEMENT_VD_ENEMY") \
+    X('V', OLW_HEALTHBARS_PLACEMENT_V_HUD, "OLW_HEALTHBARS_PLACEMENT_V_HUD") \
+    X('D', OLW_HEALTHBARS_PLACEMENT_VD_HUD, "OLW_HEALTHBARS_PLACEMENT_VD_HUD") \
     X('L', OLW_CHANCES_PRESET_L, "OLW_CHANCES_PRESET_L") \
     X('D', OLW_CHANCES_PRESET_D, "OLW_CHANCES_PRESET_D") \
     X('V', OLW_CHANCES_PRESET_V_CLASSIC, "OLW_CHANCES_PRESET_V_CLASSIC") \
@@ -2672,6 +2717,8 @@
     X('D', OLW_DROPS_DROP_RATE_D, "OLW_DROPS_DROP_RATE_D") \
     X('V', OLW_DROPS_DROP_RATE_V_OFF, "OLW_DROPS_DROP_RATE_V_OFF") \
     X('D', OLW_DROPS_DROP_RATE_VD_OFF, "OLW_DROPS_DROP_RATE_VD_OFF") \
+    X('V', OLW_DROPS_DROP_RATE_V_X0_25, "OLW_DROPS_DROP_RATE_V_X0_25") \
+    X('D', OLW_DROPS_DROP_RATE_VD_X0_25, "OLW_DROPS_DROP_RATE_VD_X0_25") \
     X('V', OLW_DROPS_DROP_RATE_V_X0_5, "OLW_DROPS_DROP_RATE_V_X0_5") \
     X('D', OLW_DROPS_DROP_RATE_VD_X0_5, "OLW_DROPS_DROP_RATE_VD_X0_5") \
     X('V', OLW_DROPS_DROP_RATE_V_X1, "OLW_DROPS_DROP_RATE_V_X1") \
@@ -2996,6 +3043,9 @@
     X('D', OLW_DOF_FOG_GREY, "OLW_DOF_FOG_GREY") \
     X('D', OLW_DOF_FOG_NA_ROOM, "OLW_DOF_FOG_NA_ROOM") \
     X('D', OLW_DROPS_CHANCE_GREY, "OLW_DROPS_CHANCE_GREY") \
+    X('D', OLW_FS_LOCKED_ULTRA, "OLW_FS_LOCKED_ULTRA") \
+    X('T', OLW_T_HEALTH_BARS, "OLW_T_HEALTH_BARS") \
+    X('D', OLW_HEALTHBARS_GREY, "OLW_HEALTHBARS_GREY") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
@@ -3011,7 +3061,6 @@ enum {
     OLM_ROOM302_TURN_OR_STRAFE,  /* Controls > Room 302 > Turn or Strafe: cfg+0x17 */
     OLM_INTERFACE_HEALTH_GAUGE,  /* Interface > Health Gauge: cfg+0x09 */
     OLM_INTERFACE_ITEM_ICONS,  /* Interface > Item Icons: cfg+0x0A */
-    OLM_INTERFACE_ENEMY_HEALTH,  /* Interface > Enemy Health: [Gameplay] EnemyHealthBars */
     OLM_INTERFACE_MENU_FONT,  /* Interface > Menu Font: [Textures] MenuFont */
     OLM_SUBTITLES_SUBTITLES,  /* Interface > Subtitles > Subtitles: cfg+0x12 */
     OLM_SUBTITLES_EDGE,  /* Interface > Subtitles > Edge: [Subtitles] Edge */
@@ -3023,9 +3072,10 @@ enum {
     OLM_PAUSE_EILEEN,  /* Interface > Pause Menu > Eileen: [ExtraMenu] Eileen */
     OLM_EFFECTS_FILTER,  /* Effects > Filter: [ScreenEffects] Filter */
     OLM_EFFECTS_TOGGLE_VISION,  /* Effects > Toggle Vision: [Gameplay] SpiritKey (key kept; the old word On reads as Spirit Vision; hidden SpiritKeyBind, SpiritKeyPad kept) */
-    OLM_SETUP_VISION_DURATION,  /* Effects > Setup > Vision Duration: [Gameplay] SpiritDuration (key kept; Off or seconds; another number reads as the nearest) */
-    OLM_SETUP_VISION_COOLDOWN,  /* Effects > Setup > Vision Cooldown: [Gameplay] SpiritCooldown (key kept; Off or seconds; another number reads as the nearest) */
-    OLM_SETUP_PREVIEW,  /* Effects > Setup > Preview: [ScreenEffects] Preview (v3.56's hidden PreviewScene Scene / Picture read once as Live, the old key removed) */
+    OLM_SETUP_COMPLEX_FOG,  /* Effects > Environment > Complex Fog: [ScreenEffects] FogStyle (key and words kept: Simple / Complex) */
+    OLM_SETUP_VISION_DURATION,  /* Effects > Environment > Vision Duration: [Gameplay] SpiritDuration (key kept; Off or seconds; another number reads as the nearest) */
+    OLM_SETUP_VISION_COOLDOWN,  /* Effects > Environment > Vision Cooldown: [Gameplay] SpiritCooldown (key kept; Off or seconds; another number reads as the nearest) */
+    OLM_SETUP_PREVIEW,  /* Effects > Environment > Preview: [ScreenEffects] Preview (v3.56's hidden PreviewScene Scene / Picture read once as Live, the old key removed) */
     OLM_GRAIN_FILM_GRAIN,  /* Effects > Film Grain > Film Grain: cfg+0x14 */
     OLM_GRAIN_STRENGTH,  /* Effects > Film Grain > Strength: [ScreenEffects] NoiseStrength */
     OLM_SHADOWS_SHADOWS,  /* Effects > Shadows > Shadows: cfg+0x19 */
@@ -3036,7 +3086,8 @@ enum {
     OLM_ENEMIES_DOOR_CHASE,  /* Gameplay > Enemies > Door Chase: [Gameplay] EnemyFollow */
     OLM_ENEMIES_REVEAL_METHOD,  /* Gameplay > Enemies > Reveal Method: [Gameplay] FadeIn */
     OLM_POWERS_ECHO_DOUBLES,  /* Gameplay > Powers > Echo Doubles: [Gameplay] Echo */
-    OLM_DROPS_DROP_RATE,  /* Chances > Enemy Drops > Drop Rate: [Gameplay] SupplyDrops (key and words kept: Off / Rare / Normal / Abundant) */
+    OLM_HEALTHBARS_HEALTH_BARS,  /* Interface > Health Bars > Health Bars: [Gameplay] EnemyHealthBars (key and words kept) */
+    OLM_DROPS_DROP_RATE,  /* Chances > Enemy Drops > Drop Rate: [Gameplay] SupplyDrops (key and words kept: Off / Very Rare / Rare / Normal / Abundant; v3.83: Very Rare is new, x0.25) */
     OLM_RARITY_RARITY,  /* Chances > Item Rarity > Rarity: [DropRarity] <Item> (new section; Common / Uncommon / Rare / Legendary / Mythic / Weapon; absent = the default) */
     OLM_ENEMYSPAWNS_GHOSTS_APPEAR,  /* Chances > Enemy Spawns > Ghosts Appear: [Randomizer] StoryGhosts */
     OLM_N };
@@ -3057,7 +3108,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("pause", "Interface > Pause Menu", "interface") \
     X("sound", "Sound", "") \
     X("effects", "Effects", "") \
-    X("setup", "Effects > Setup", "effects") \
+    X("setup", "Effects > Environment", "effects") \
     X("dof", "Effects > Depth of Field", "effects") \
     X("grain", "Effects > Film Grain", "effects") \
     X("shadows", "Effects > Shadows", "effects") \
@@ -3074,7 +3125,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("enemies", "Gameplay > Enemies", "gameplay") \
     X("powers", "Gameplay > Powers", "gameplay") \
     X("rando", "Gameplay > Randomizer", "gameplay") \
-    X("free22", "Unused", "gameplay") \
+    X("healthbars", "Interface > Health Bars", "interface") \
     X("free24", "Unused", "gameplay") \
     X("free25", "Unused", "gameplay") \
     X("free26", "Unused", "gameplay") \
@@ -3157,7 +3208,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("interface", "Language", 'v', "") \
     X("interface", "Health Gauge", 'v', "") \
     X("interface", "Item Icons", 'v', "") \
-    X("interface", "Enemy Health", 'v', "") \
+    X("interface", "Health Bars", 'f', "healthbars") \
     X("interface", "Curse Meter", 'v', "") \
     X("interface", "Menu Font", 'v', "") \
     X("interface", "Start-Up", 'v', "") \
@@ -3195,19 +3246,19 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Film Grain", 'f', "grain") \
     X("effects", "Depth of Field", 'f', "dof") \
     X("effects", "Shadows", 'f', "shadows") \
-    X("effects", "Setup", 'f', "setup") \
+    X("effects", "Environment", 'f', "setup") \
+    X("setup", "Fog", 'v', "") \
+    X("setup", "Complex Fog", 'v', "") \
+    X("setup", "Fog Density", 'v', "") \
+    X("setup", "Fog Colour", 'v', "") \
+    X("setup", "Fog Scatter", 'v', "") \
+    X("setup", "Darkness", 'v', "") \
     X("setup", "Vision Duration", 'v', "") \
     X("setup", "Vision Cooldown", 'v', "") \
     X("setup", "Cutscene Filter", 'v', "") \
     X("setup", "Preview", 'v', "") \
-    X("setup", "Darkness", 'v', "") \
     X("dof", "In Play", 'v', "") \
     X("dof", "In Cutscenes", 'v', "") \
-    X("dof", "Fog", 'v', "") \
-    X("dof", "Fog Style", 'v', "") \
-    X("dof", "Fog Density", 'v', "") \
-    X("dof", "Fog Colour", 'v', "") \
-    X("dof", "Fog Scatter", 'v', "") \
     X("grain", "Film Grain", 'v', "") \
     X("grain", "Strength", 'v', "") \
     X("grain", "Grain Type", 'v', "") \
@@ -3258,6 +3309,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("enemies", "Pursuit", 'v', "") \
     X("enemies", "Enemies Return", 'v', "") \
     X("enemies", "Reveal Method", 'v', "") \
+    X("enemies", "Obscure Victims", 'v', "") \
     X("powers", "Death Presence", 'v', "") \
     X("powers", "After Shock", 'v', "") \
     X("powers", "Echo Doubles", 'v', "") \
@@ -3273,6 +3325,9 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("rando", "Weapon Limits", 'v', "") \
     X("rando", "Chances", 'f', "chances") \
     X("rando", "Roll Now", 'a', "") \
+    X("healthbars", "Health Bars", 'v', "") \
+    X("healthbars", "Opacity", 'v', "") \
+    X("healthbars", "Placement", 'v', "") \
     X("chances", "Preset", 'v', "") \
     X("chances", "Enemy Drops", 'f', "drops") \
     X("chances", "Item Rarity", 'f', "rarity") \
@@ -3387,9 +3442,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("interface", "Health Gauge", OLW_INTERFACE_HEALTH_GAUGE_D, OLW_INTERFACE_HEALTH_GAUGE_V_AUTO_HIDE, OLW_INTERFACE_HEALTH_GAUGE_VD_AUTO_HIDE) \
     X("interface", "Item Icons", OLW_INTERFACE_ITEM_ICONS_D, OLW_INTERFACE_ITEM_ICONS_V_ALWAYS, OLW_INTERFACE_ITEM_ICONS_VD_ALWAYS) \
     X("interface", "Item Icons", OLW_INTERFACE_ITEM_ICONS_D, OLW_INTERFACE_ITEM_ICONS_V_AUTO_HIDE, OLW_INTERFACE_ITEM_ICONS_VD_AUTO_HIDE) \
-    X("interface", "Enemy Health", OLW_INTERFACE_ENEMY_HEALTH_D, OLW_INTERFACE_ENEMY_HEALTH_V_OFF, OLW_INTERFACE_ENEMY_HEALTH_VD_OFF) \
-    X("interface", "Enemy Health", OLW_INTERFACE_ENEMY_HEALTH_D, OLW_INTERFACE_ENEMY_HEALTH_V_TARGET, OLW_INTERFACE_ENEMY_HEALTH_VD_TARGET) \
-    X("interface", "Enemy Health", OLW_INTERFACE_ENEMY_HEALTH_D, OLW_INTERFACE_ENEMY_HEALTH_V_ALL_NEAR, OLW_INTERFACE_ENEMY_HEALTH_VD_ALL_NEAR) \
     X("interface", "Curse Meter", OLW_INTERFACE_CURSE_METER_D, OLW_INTERFACE_CURSE_METER_V_OFF, OLW_INTERFACE_CURSE_METER_VD_OFF) \
     X("interface", "Curse Meter", OLW_INTERFACE_CURSE_METER_D, OLW_INTERFACE_CURSE_METER_V_ON, OLW_INTERFACE_CURSE_METER_VD_ON) \
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_STOCK, OLW_INTERFACE_MENU_FONT_VD_STOCK) \
@@ -3490,6 +3542,27 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("effects", "Colour Grade", OLW_EFFECTS_COLOUR_GRADE_D, OLW_EFFECTS_COLOUR_GRADE_V_BLEACH, OLW_EFFECTS_COLOUR_GRADE_VD_BLEACH) \
     X("effects", "Otherworld Lens", OLW_EFFECTS_OTHERWORLD_LENS_D, OLW_EFFECTS_OTHERWORLD_LENS_V_OFF, OLW_EFFECTS_OTHERWORLD_LENS_VD_OFF) \
     X("effects", "Otherworld Lens", OLW_EFFECTS_OTHERWORLD_LENS_D, OLW_EFFECTS_OTHERWORLD_LENS_V_ON, OLW_EFFECTS_OTHERWORLD_LENS_VD_ON) \
+    X("setup", "Fog", OLW_SETUP_FOG_D, OLW_SETUP_FOG_V_OFF, OLW_SETUP_FOG_VD_OFF) \
+    X("setup", "Fog", OLW_SETUP_FOG_D, OLW_SETUP_FOG_V_LOW, OLW_SETUP_FOG_VD_LOW) \
+    X("setup", "Fog", OLW_SETUP_FOG_D, OLW_SETUP_FOG_V_MEDIUM, OLW_SETUP_FOG_VD_MEDIUM) \
+    X("setup", "Fog", OLW_SETUP_FOG_D, OLW_SETUP_FOG_V_HIGH, OLW_SETUP_FOG_VD_HIGH) \
+    X("setup", "Fog", OLW_SETUP_FOG_D, OLW_SETUP_FOG_V_ULTRA, OLW_SETUP_FOG_VD_ULTRA) \
+    X("setup", "Fog", OLW_SETUP_FOG_D, OLW_SETUP_FOG_V_THICK, OLW_SETUP_FOG_VD_THICK) \
+    X("setup", "Complex Fog", OLW_SETUP_COMPLEX_FOG_D, OLW_SETUP_COMPLEX_FOG_V_OFF, OLW_SETUP_COMPLEX_FOG_VD_OFF) \
+    X("setup", "Complex Fog", OLW_SETUP_COMPLEX_FOG_D, OLW_SETUP_COMPLEX_FOG_V_ON, OLW_SETUP_COMPLEX_FOG_VD_ON) \
+    X("setup", "Fog Density", OLW_SETUP_FOG_DENSITY_D, OLW_SETUP_FOG_DENSITY_V_LOW, OLW_SETUP_FOG_DENSITY_VD_LOW) \
+    X("setup", "Fog Density", OLW_SETUP_FOG_DENSITY_D, OLW_SETUP_FOG_DENSITY_V_MEDIUM, OLW_SETUP_FOG_DENSITY_VD_MEDIUM) \
+    X("setup", "Fog Density", OLW_SETUP_FOG_DENSITY_D, OLW_SETUP_FOG_DENSITY_V_HIGH, OLW_SETUP_FOG_DENSITY_VD_HIGH) \
+    X("setup", "Fog Density", OLW_SETUP_FOG_DENSITY_D, OLW_SETUP_FOG_DENSITY_V_VERY_HIGH, OLW_SETUP_FOG_DENSITY_VD_VERY_HIGH) \
+    X("setup", "Fog Density", OLW_SETUP_FOG_DENSITY_D, OLW_SETUP_FOG_DENSITY_V_CLOSEST, OLW_SETUP_FOG_DENSITY_VD_CLOSEST) \
+    X("setup", "Fog Colour", OLW_SETUP_FOG_COLOUR_D, OLW_SETUP_FOG_COLOUR_V_WORLD, OLW_SETUP_FOG_COLOUR_VD_WORLD) \
+    X("setup", "Fog Scatter", OLW_SETUP_FOG_SCATTER_D, OLW_SETUP_FOG_SCATTER_V_OFF, OLW_SETUP_FOG_SCATTER_VD_OFF) \
+    X("setup", "Fog Scatter", OLW_SETUP_FOG_SCATTER_D, OLW_SETUP_FOG_SCATTER_V_LOW, OLW_SETUP_FOG_SCATTER_VD_LOW) \
+    X("setup", "Fog Scatter", OLW_SETUP_FOG_SCATTER_D, OLW_SETUP_FOG_SCATTER_V_HIGH, OLW_SETUP_FOG_SCATTER_VD_HIGH) \
+    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_OFF, OLW_SETUP_DARKNESS_VD_OFF) \
+    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_LOW, OLW_SETUP_DARKNESS_VD_LOW) \
+    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_HIGH, OLW_SETUP_DARKNESS_VD_HIGH) \
+    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_PITCH_BLACK, OLW_SETUP_DARKNESS_VD_PITCH_BLACK) \
     X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_OFF, OLW_SETUP_VISION_DURATION_VD_OFF) \
     X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_10_S, OLW_SETUP_VISION_DURATION_VD_10_S) \
     X("setup", "Vision Duration", OLW_SETUP_VISION_DURATION_D, OLW_SETUP_VISION_DURATION_V_20_S, OLW_SETUP_VISION_DURATION_VD_20_S) \
@@ -3505,10 +3578,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("setup", "Preview", OLW_SETUP_PREVIEW_D, OLW_SETUP_PREVIEW_V_OFF, OLW_SETUP_PREVIEW_VD_OFF) \
     X("setup", "Preview", OLW_SETUP_PREVIEW_D, OLW_SETUP_PREVIEW_V_ON, OLW_SETUP_PREVIEW_VD_ON) \
     X("setup", "Preview", OLW_SETUP_PREVIEW_D, OLW_SETUP_PREVIEW_V_LIVE, OLW_SETUP_PREVIEW_VD_LIVE) \
-    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_OFF, OLW_SETUP_DARKNESS_VD_OFF) \
-    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_LOW, OLW_SETUP_DARKNESS_VD_LOW) \
-    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_HIGH, OLW_SETUP_DARKNESS_VD_HIGH) \
-    X("setup", "Darkness", OLW_SETUP_DARKNESS_D, OLW_SETUP_DARKNESS_V_PITCH_BLACK, OLW_SETUP_DARKNESS_VD_PITCH_BLACK) \
     X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_OFF, OLW_DOF_IN_PLAY_VD_OFF) \
     X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_LOW, OLW_DOF_IN_PLAY_VD_LOW) \
     X("dof", "In Play", OLW_DOF_IN_PLAY_D, OLW_DOF_IN_PLAY_V_MEDIUM, OLW_DOF_IN_PLAY_VD_MEDIUM) \
@@ -3519,23 +3588,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_MEDIUM, OLW_DOF_IN_CUTSCENES_VD_MEDIUM) \
     X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_HIGH, OLW_DOF_IN_CUTSCENES_VD_HIGH) \
     X("dof", "In Cutscenes", OLW_DOF_IN_CUTSCENES_D, OLW_DOF_IN_CUTSCENES_V_ULTRA, OLW_DOF_IN_CUTSCENES_VD_ULTRA) \
-    X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_OFF, OLW_DOF_FOG_VD_OFF) \
-    X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_LOW, OLW_DOF_FOG_VD_LOW) \
-    X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_MEDIUM, OLW_DOF_FOG_VD_MEDIUM) \
-    X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_HIGH, OLW_DOF_FOG_VD_HIGH) \
-    X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_ULTRA, OLW_DOF_FOG_VD_ULTRA) \
-    X("dof", "Fog", OLW_DOF_FOG_D, OLW_DOF_FOG_V_THICK, OLW_DOF_FOG_VD_THICK) \
-    X("dof", "Fog Style", OLW_DOF_FOG_STYLE_D, OLW_DOF_FOG_STYLE_V_SIMPLE, OLW_DOF_FOG_STYLE_VD_SIMPLE) \
-    X("dof", "Fog Style", OLW_DOF_FOG_STYLE_D, OLW_DOF_FOG_STYLE_V_COMPLEX, OLW_DOF_FOG_STYLE_VD_COMPLEX) \
-    X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_LOW, OLW_DOF_FOG_DENSITY_VD_LOW) \
-    X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_MEDIUM, OLW_DOF_FOG_DENSITY_VD_MEDIUM) \
-    X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_HIGH, OLW_DOF_FOG_DENSITY_VD_HIGH) \
-    X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_VERY_HIGH, OLW_DOF_FOG_DENSITY_VD_VERY_HIGH) \
-    X("dof", "Fog Density", OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_DENSITY_V_CLOSEST, OLW_DOF_FOG_DENSITY_VD_CLOSEST) \
-    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_D, OLW_DOF_FOG_COLOUR_V_WORLD, OLW_DOF_FOG_COLOUR_VD_WORLD) \
-    X("dof", "Fog Scatter", OLW_DOF_FOG_SCATTER_D, OLW_DOF_FOG_SCATTER_V_OFF, OLW_DOF_FOG_SCATTER_VD_OFF) \
-    X("dof", "Fog Scatter", OLW_DOF_FOG_SCATTER_D, OLW_DOF_FOG_SCATTER_V_LOW, OLW_DOF_FOG_SCATTER_VD_LOW) \
-    X("dof", "Fog Scatter", OLW_DOF_FOG_SCATTER_D, OLW_DOF_FOG_SCATTER_V_HIGH, OLW_DOF_FOG_SCATTER_VD_HIGH) \
     X("grain", "Film Grain", OLW_GRAIN_FILM_GRAIN_D, OLW_GRAIN_FILM_GRAIN_V_OFF, OLW_GRAIN_FILM_GRAIN_VD_OFF) \
     X("grain", "Film Grain", OLW_GRAIN_FILM_GRAIN_D, OLW_GRAIN_FILM_GRAIN_V_ON, OLW_GRAIN_FILM_GRAIN_VD_ON) \
     X("grain", "Strength", OLW_GRAIN_STRENGTH_D, OLW_GRAIN_STRENGTH_V_LOW, OLW_GRAIN_STRENGTH_VD_LOW) \
@@ -3627,6 +3679,8 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("enemies", "Reveal Method", OLW_ENEMIES_REVEAL_METHOD_D, OLW_ENEMIES_REVEAL_METHOD_V_OFF, OLW_ENEMIES_REVEAL_METHOD_VD_OFF) \
     X("enemies", "Reveal Method", OLW_ENEMIES_REVEAL_METHOD_D, OLW_ENEMIES_REVEAL_METHOD_V_FADE_IN, OLW_ENEMIES_REVEAL_METHOD_VD_FADE_IN) \
     X("enemies", "Reveal Method", OLW_ENEMIES_REVEAL_METHOD_D, OLW_ENEMIES_REVEAL_METHOD_V_PORTAL, OLW_ENEMIES_REVEAL_METHOD_VD_PORTAL) \
+    X("enemies", "Obscure Victims", OLW_ENEMIES_OBSCURE_VICTIMS_D, OLW_ENEMIES_OBSCURE_VICTIMS_V_OFF, OLW_ENEMIES_OBSCURE_VICTIMS_VD_OFF) \
+    X("enemies", "Obscure Victims", OLW_ENEMIES_OBSCURE_VICTIMS_D, OLW_ENEMIES_OBSCURE_VICTIMS_V_ON, OLW_ENEMIES_OBSCURE_VICTIMS_VD_ON) \
     X("powers", "Death Presence", OLW_POWERS_DEATH_PRESENCE_D, OLW_POWERS_DEATH_PRESENCE_V_OFF, OLW_POWERS_DEATH_PRESENCE_VD_OFF) \
     X("powers", "Death Presence", OLW_POWERS_DEATH_PRESENCE_D, OLW_POWERS_DEATH_PRESENCE_V_WEAK, OLW_POWERS_DEATH_PRESENCE_VD_WEAK) \
     X("powers", "Death Presence", OLW_POWERS_DEATH_PRESENCE_D, OLW_POWERS_DEATH_PRESENCE_V_STRONG, OLW_POWERS_DEATH_PRESENCE_VD_STRONG) \
@@ -3661,11 +3715,18 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("rando", "One Weapon Mode", OLW_RANDO_ONE_WEAPON_MODE_D, OLW_RANDO_ONE_WEAPON_MODE_V_ON, OLW_RANDO_ONE_WEAPON_MODE_VD_ON) \
     X("rando", "Weapon Limits", OLW_RANDO_WEAPON_LIMITS_D, OLW_RANDO_WEAPON_LIMITS_V_SAFE, OLW_RANDO_WEAPON_LIMITS_VD_SAFE) \
     X("rando", "Weapon Limits", OLW_RANDO_WEAPON_LIMITS_D, OLW_RANDO_WEAPON_LIMITS_V_OFF, OLW_RANDO_WEAPON_LIMITS_VD_OFF) \
+    X("healthbars", "Health Bars", OLW_HEALTHBARS_HEALTH_BARS_D, OLW_HEALTHBARS_HEALTH_BARS_V_OFF, OLW_HEALTHBARS_HEALTH_BARS_VD_OFF) \
+    X("healthbars", "Health Bars", OLW_HEALTHBARS_HEALTH_BARS_D, OLW_HEALTHBARS_HEALTH_BARS_V_TARGET, OLW_HEALTHBARS_HEALTH_BARS_VD_TARGET) \
+    X("healthbars", "Health Bars", OLW_HEALTHBARS_HEALTH_BARS_D, OLW_HEALTHBARS_HEALTH_BARS_V_ALL, OLW_HEALTHBARS_HEALTH_BARS_VD_ALL) \
+    X("healthbars", "Opacity", OLW_HEALTHBARS_OPACITY_D, OLW_HEALTHBARS_OPACITY_V_100, OLW_HEALTHBARS_OPACITY_VD_100) \
+    X("healthbars", "Placement", OLW_HEALTHBARS_PLACEMENT_D, OLW_HEALTHBARS_PLACEMENT_V_ENEMY, OLW_HEALTHBARS_PLACEMENT_VD_ENEMY) \
+    X("healthbars", "Placement", OLW_HEALTHBARS_PLACEMENT_D, OLW_HEALTHBARS_PLACEMENT_V_HUD, OLW_HEALTHBARS_PLACEMENT_VD_HUD) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_CLASSIC, OLW_CHANCES_PRESET_VD_CLASSIC) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_SCARCE, OLW_CHANCES_PRESET_VD_SCARCE) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_BRUTAL, OLW_CHANCES_PRESET_VD_BRUTAL) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_GENEROUS, OLW_CHANCES_PRESET_VD_GENEROUS) \
     X("drops", "Drop Rate", OLW_DROPS_DROP_RATE_D, OLW_DROPS_DROP_RATE_V_OFF, OLW_DROPS_DROP_RATE_VD_OFF) \
+    X("drops", "Drop Rate", OLW_DROPS_DROP_RATE_D, OLW_DROPS_DROP_RATE_V_X0_25, OLW_DROPS_DROP_RATE_VD_X0_25) \
     X("drops", "Drop Rate", OLW_DROPS_DROP_RATE_D, OLW_DROPS_DROP_RATE_V_X0_5, OLW_DROPS_DROP_RATE_VD_X0_5) \
     X("drops", "Drop Rate", OLW_DROPS_DROP_RATE_D, OLW_DROPS_DROP_RATE_V_X1, OLW_DROPS_DROP_RATE_VD_X1) \
     X("drops", "Drop Rate", OLW_DROPS_DROP_RATE_D, OLW_DROPS_DROP_RATE_V_X2, OLW_DROPS_DROP_RATE_VD_X2) \
@@ -3774,14 +3835,14 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_V_100, OLW_SOUND_STEREO_WIDTH_VD_100) \
     X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_V_90, 0) \
     X("sound", "Stereo Width", OLW_SOUND_STEREO_WIDTH_V_0, 0) \
-    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_WORLD, OLW_DOF_FOG_COLOUR_VD_WORLD) \
-    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_GREY, 0) \
-    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_WHITE, 0) \
-    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_BLACK, 0) \
-    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_BROWN, 0) \
-    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_GREEN, 0) \
-    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_BLUE, 0) \
-    X("dof", "Fog Colour", OLW_DOF_FOG_COLOUR_V_RED, 0) \
+    X("setup", "Fog Colour", OLW_SETUP_FOG_COLOUR_V_WORLD, OLW_SETUP_FOG_COLOUR_VD_WORLD) \
+    X("setup", "Fog Colour", OLW_SETUP_FOG_COLOUR_V_GREY, 0) \
+    X("setup", "Fog Colour", OLW_SETUP_FOG_COLOUR_V_WHITE, 0) \
+    X("setup", "Fog Colour", OLW_SETUP_FOG_COLOUR_V_BLACK, 0) \
+    X("setup", "Fog Colour", OLW_SETUP_FOG_COLOUR_V_BROWN, 0) \
+    X("setup", "Fog Colour", OLW_SETUP_FOG_COLOUR_V_GREEN, 0) \
+    X("setup", "Fog Colour", OLW_SETUP_FOG_COLOUR_V_BLUE, 0) \
+    X("setup", "Fog Colour", OLW_SETUP_FOG_COLOUR_V_RED, 0) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_STOCK, OLW_GRAIN_GRAIN_COLOUR_VD_STOCK) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_MONO, OLW_GRAIN_GRAIN_COLOUR_VD_MONO) \
     X("grain", "Grain Colour", OLW_GRAIN_GRAIN_COLOUR_V_FULL_COLOUR, OLW_GRAIN_GRAIN_COLOUR_VD_FULL_COLOUR) \
@@ -3800,6 +3861,9 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_CYAN, 0) \
     X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_WHITE, 0) \
     X("gameplay", "Blood Colour", OLW_GAMEPLAY_BLOOD_COLOUR_V_BLACK, 0) \
+    X("healthbars", "Opacity", OLW_HEALTHBARS_OPACITY_V_100, OLW_HEALTHBARS_OPACITY_VD_100) \
+    X("healthbars", "Opacity", OLW_HEALTHBARS_OPACITY_V_90, 0) \
+    X("healthbars", "Opacity", OLW_HEALTHBARS_OPACITY_V_10, 0) \
 
 static const OlMapEntry kOlMap[] = {
     { OLM_DISPLAY_MONITOR, "Display 5", "Fifth" },
@@ -3820,7 +3884,6 @@ static const OlMapEntry kOlMap[] = {
     { OLM_INTERFACE_HEALTH_GAUGE, "On", "Auto Hide" },
     { OLM_INTERFACE_ITEM_ICONS, "Off", "Always" },
     { OLM_INTERFACE_ITEM_ICONS, "On", "Auto Hide" },
-    { OLM_INTERFACE_ENEMY_HEALTH, "Locked Target", "Target" },
     { OLM_INTERFACE_MENU_FONT, "CormorantGaramond", "Cormorant" },
     { OLM_INTERFACE_MENU_FONT, "CrimsonText", "Crimson" },
     { OLM_SUBTITLES_SUBTITLES, "0", "Off" },
@@ -3844,6 +3907,8 @@ static const OlMapEntry kOlMap[] = {
     { OLM_EFFECTS_FILTER, "Infrared Film", "Infrared Vision" },
     { OLM_EFFECTS_TOGGLE_VISION, "Night Vision Mono", "Night Mono" },
     { OLM_EFFECTS_TOGGLE_VISION, "Thermal", "Thermal Vision" },
+    { OLM_SETUP_COMPLEX_FOG, "Simple", "Off" },
+    { OLM_SETUP_COMPLEX_FOG, "Complex", "On" },
     { OLM_SETUP_VISION_DURATION, "10", "10 s" },
     { OLM_SETUP_VISION_DURATION, "20", "20 s" },
     { OLM_SETUP_VISION_DURATION, "30", "30 s" },
@@ -3874,6 +3939,9 @@ static const OlMapEntry kOlMap[] = {
     { OLM_ENEMIES_REVEAL_METHOD, "Fade + Portal", "Portal" },
     { OLM_POWERS_ECHO_DOUBLES, "Shadow Copy", "Copy" },
     { OLM_POWERS_ECHO_DOUBLES, "Shadow Cast", "Cast" },
+    { OLM_HEALTHBARS_HEALTH_BARS, "Locked Target", "Target" },
+    { OLM_HEALTHBARS_HEALTH_BARS, "All Near", "All" },
+    { OLM_DROPS_DROP_RATE, "Very Rare", "x0.25" },
     { OLM_DROPS_DROP_RATE, "Rare", "x0.5" },
     { OLM_DROPS_DROP_RATE, "Normal", "x1" },
     { OLM_DROPS_DROP_RATE, "Abundant", "x2" },

@@ -438,7 +438,7 @@ static void InvTables(void)
             DropWtOut o;
             if (DropDecideRow(DROP_NORMAL, DRC_NAMED, &t, 3, (unsigned)k * 2654435761u, &in, &o) == kWtItems[bat].item) ++got, band &= o.band == DRG_MYTHIC;
         }
-        Check(band && got > 4200 && got < 5100, "end to end: a Mythic Bat with a 20 % mythic chance drops 11.6 % of 40000 rolls (4636 expected), as band mythic");
+        Check(band && got > 5000 && got < 5700, "end to end: a Mythic Bat with a 20 % mythic chance drops 13.4 % of 40000 rolls (5352 expected; v3.83 DS: 4636 on the old table), as band mythic");
     }
 }
 

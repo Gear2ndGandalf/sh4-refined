@@ -43,7 +43,7 @@ enum {
     // v3.80 L0 (LAYOUT_380 section 2): Item Types, Enemy Types, Supply Weights and their 13 group pages are gone. Id 23 is Chances > Item
     // Rarity (slot 2; Chances, id 45, is slot 0): unit G2 fills its rows. The other 15 ids (22, 24 .. 37) are Back-only shells (OlUnusedPage),
     // as 40, 41, 42 and 44 since v3.74: no id is renumbered, LP_MAX stays 50; slots 0 / 1 / 2 five times each for later folders
-    LP_FREE22,       // 22 unused (was Item Types > Supplies)
+    LP_HEALTHBARS,   // 22 Interface > Health Bars (slot 1; Interface is slot 2)  // v3.83 HB: was LP_FREE22 (unused; was Item Types > Supplies)
     LP_RARITY,       // 23 Chances > Item Rarity (was Items > Supply Weights)
     LP_FREE24, LP_FREE25, LP_FREE26, LP_FREE27, LP_FREE28, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
     LP_FREE35, LP_FREE36, LP_FREE37,  // 24 .. 37 unused (were Item Types, Enemy Types, Supply Weights and their group pages)
@@ -68,7 +68,7 @@ enum {
     LP_MAX };
 #define LP_V74_END 45  // v3.78 CH378: the first id after the v3.74 pages (the V73 title / slot ranges below stay pinned to 40 .. 44)
 #define LP_N 6
-typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 50 && LP_MAX == LP_V74_END + 5 && LP_CHANCES % 3 != LP_DROPS % 3 && LP_RARITY % 3 != LP_CHANCES % 3 && LP_FXSETUP % 3 != LP_EFFECTS % 3 && LP_CHANCES % 3 != LP_ITEMSP % 3 && LP_CHANCES % 3 != LP_ENEMYSP % 3 && LP_DROPS % 3 != LP_FINETUNE % 3 ? 1 : -1];  // v3.74 MENU374B: 45 (+ the two pack pages)  // v3.73: 43 (+ More Packs, Presets, More Presets)  // v3.69: 40 (was 38; v3.65 RZ365A: 38, was 22)
+typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 50 && LP_MAX == LP_V74_END + 5 && LP_CHANCES % 3 != LP_DROPS % 3 && LP_RARITY % 3 != LP_CHANCES % 3 && LP_FXSETUP % 3 != LP_EFFECTS % 3 && LP_HEALTHBARS % 3 != LP_INTERFACE % 3 /* v3.83 HB */ && LP_CHANCES % 3 != LP_ITEMSP % 3 && LP_CHANCES % 3 != LP_ENEMYSP % 3 && LP_DROPS % 3 != LP_FINETUNE % 3 ? 1 : -1];  // v3.74 MENU374B: 45 (+ the two pack pages)  // v3.73: 43 (+ More Packs, Presets, More Presets)  // v3.69: 40 (was 38; v3.65 RZ365A: 38, was 22)
 #define OL_ROWS 12      // the most rows a page's table holds (the end mark after it)
 #define OL_MAX_ROWS 11  // PLAN section 4: 11 rows at most (pitch 24: the last row ends at y 360, where the description starts)
 // v3.64 OL364: the fixed description getters layout.inc hands out (OlFixDesc: one per distinct line of a folder, a Back or a
@@ -231,6 +231,9 @@ enum {
     // v3.81 L0: Effects > Setup > Darkness (fxrows.inc; E3's pass reads g_fxDark), Effects > Depth of Field > Fog Style (fxrows.inc; F2 reads
     // g_fxFogStyle), Gameplay > Combat > Difficulty (difficulty.inc; R2): built by layout.inc OlSrcNew, no origin page
     OLS_DARK, OLS_FOGSTYLE, OLS_DIFF,
+    OLS_OBSCURE,  // v3.83 OV: Gameplay > Enemies > Obscure Victims ([Gameplay] ObscureVictims; obscure.inc; no origin page: OlSrcNew)
+    // v3.83 HB: Interface > Health Bars > Opacity, Placement (hudbars.inc HbxFillRow; no origin page: OlSrcNew)
+    OLS_HBOPAC, OLS_HBPLACE,
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -349,7 +352,7 @@ static const OlRowDef kOlInterface[] = {
     OLR_S(OLK_VALUE, OLS_GRAIN_SW, 0, 0, OLW_GRAIN_SWITCH_D, "grain", "Film Grain"),  // interim (StockMoves=0): a plain switch (stock input)
     OLR_S(OLK_VALUE, OLS_SHADOW_SW, 0, 0, OLW_SHADOWS_SWITCH_D, "shadows", "Shadows"),  // interim (StockMoves=0)
     OLV_S(OLS_BLOOD, "gameplay", "Blood Colour"),  // interim (StockMoves=0)
-    OLV(OLS_ENEMYHP, "interface", "Enemy Health"),
+    OLF(LP_HEALTHBARS, OLW_INTERFACE_HEALTH_BARS_L, OLW_INTERFACE_HEALTH_BARS_D, "interface", "Health Bars"),  // v3.83 HB: a folder in the place of the value row Enemy Health (Interface keeps 10 / 11 rows)
     OLV(OLS_CURSE, "interface", "Curse Meter"),
     // v3.63.3 HW3633: HUD Width hidden (Interface back to 10)
     OLV_M(OLS_MENUFONT, "interface", "Menu Font"),  // v3.55 OL56: back on Interface (R5 freed its rows)
@@ -363,6 +366,11 @@ static const OlRowDef kOlSubt[] = {
     OLV_M(OLS_SUBTITLES, "subtitles", "Subtitles"),  // v3.55 OL56 (R5): the stock switch (cfg+0x12), the stock input 0x524AF0
     OLV(OLS_SUB0, "subtitles", "Size"), OLV(OLS_SUB1, "subtitles", "Colour"), OLV(OLS_SUB2, "subtitles", "Edge"),
     OLV(OLS_SUB3, "subtitles", "Box"), OLV(OLS_SUB4, "subtitles", "Appear"), OLV(OLS_SUB5, "subtitles", "Vanish"),
+    OL_BACK(OLW_BACK_INTERFACE), OL_END };
+static const OlRowDef kOlHealthBars[] = {  // v3.83 HB: Interface > Health Bars (page id 22; V383_LAYOUT.md section 2)
+    OLV(OLS_ENEMYHP, "healthbars", "Health Bars"),  // [Gameplay] EnemyHealthBars (key and words kept; shown Off / Target / All)
+    OLV(OLS_HBOPAC, "healthbars", "Opacity"),       // [Gameplay] HealthBarOpacity (grey while Health Bars is Off)
+    OLV(OLS_HBPLACE, "healthbars", "Placement"),    // [Gameplay] HealthBarPlacement (grey while Health Bars is Off)
     OL_BACK(OLW_BACK_INTERFACE), OL_END };
 static const OlRowDef kOlMenus[] = {
     OLV(OLS_EM0, "pause", "Storage Chest"), OLV(OLS_EM1, "pause", "Save Game"), OLV(OLS_EM2, "pause", "Load Game"),
@@ -392,17 +400,18 @@ static const OlRowDef kOlEffects[] = {  // v3.80 L0 (LAYOUT_380 section 5): Togg
     OLF(LP_GRAIN, OLW_EFFECTS_FILM_GRAIN_L, OLW_EFFECTS_FILM_GRAIN_D, "effects", "Film Grain"),  // v3.64 OL364: was row 0
     OLF(LP_DOF, OLW_EFFECTS_DEPTH_OF_FIELD_L, OLW_EFFECTS_DEPTH_OF_FIELD_D, "effects", "Depth of Field"),  // v3.58 PV358
     OLF(LP_SHADOWS, OLW_EFFECTS_SHADOWS_L, OLW_EFFECTS_SHADOWS_D, "effects", "Shadows"),
-    OLF(LP_FXSETUP, OLW_EFFECTS_SETUP_L, OLW_EFFECTS_SETUP_D, "effects", "Setup"),  // v3.80 L0
+    OLF(LP_FXSETUP, OLW_EFFECTS_ENVIRONMENT_L, OLW_EFFECTS_ENVIRONMENT_D, "effects", "Environment"),  // v3.80 L0; v3.83 EN: renamed (was Setup)
     OL_EXIT, OL_END };
 static const OlRowDef kOlFxSetup[] = {  // v3.80 L0: Effects > Setup (id 20; the records stay on their origin pages)
+    OLV(OLS_FOG, "setup", "Fog"), OLV(OLS_FOGSTYLE, "setup", "Complex Fog"), OLV(OLS_FOGDEN, "setup", "Fog Density"),  // v3.83 EN: the five fog rows moved here from Depth of Field (v3.80 E4; v3.81 L0)
+    OLV(OLS_FOGCOL, "setup", "Fog Colour"), OLV(OLS_FOGSCAT, "setup", "Fog Scatter"),  // (built by layout.inc OlSrcNew: no origin page)
+    OLV(OLS_DARK, "setup", "Darkness"),  // v3.81 L0: the Effects page is full (11 rows): Darkness sits here; v3.83 EN: above the timers
     OLV(OLS_SPDUR, "setup", "Vision Duration"), OLV(OLS_SPCOOL, "setup", "Vision Cooldown"),  // v3.62 SK362 (was Powers > Spirit Key > Duration / Cooldown)
     OLV(OLS_CUT, "setup", "Cutscene Filter"), OLV(OLS_PREVIEW, "setup", "Preview"),  // v3.58 PV358 (were Effects rows)
-    OLV(OLS_DARK, "setup", "Darkness"),  // v3.81 L0: the Effects page is full (11 rows): Darkness sits here (after Preview)
     OL_BACK(OLW_BACK_EFFECTS), OL_END };
 static const OlRowDef kOlDof[] = {  // v3.58 PV358: Effects > Depth of Field (the records keep their ini keys and lines)
     OLV(OLS_DOF, "dof", "In Play"), OLV(OLS_BLUR, "dof", "In Cutscenes"),  // v3.71 DF371: In Play / In Cutscenes (was Depth of Field + Strength)
-    OLV(OLS_FOG, "dof", "Fog"), OLV(OLS_FOGSTYLE, "dof", "Fog Style"), OLV(OLS_FOGDEN, "dof", "Fog Density"), OLV(OLS_FOGCOL, "dof", "Fog Colour"),  // v3.80 E4; v3.81 L0: + Fog Style after Fog
-    OLV(OLS_FOGSCAT, "dof", "Fog Scatter"),  // v3.80 E4 (built by layout.inc OlSrcNew: no origin page)
+    // v3.83 EN: the five fog rows left for Effects > Environment ("setup")
     OL_BACK(OLW_BACK_EFFECTS), OL_END };
 static const OlRowDef kOlGrain[] = {
     OLR_M(OLK_VALUE, OLS_GRAIN_SW, 0, 0, OLW_GRAIN_FILM_GRAIN_D, "grain", "Film Grain"),  // v3.55 OL56 (R5): the stock Noise Effect switch
@@ -462,7 +471,7 @@ static const OlRowDef kOlItems[] = {
     OL_BACK(OLW_BACK_GAMEPLAY), OL_END };  // v3.80 L0: - Supply Drops (to Enemy Drops as Drop Rate), - Medallion (to Combat), - Supply Weights (Chances > Item Rarity)
 static const OlRowDef kOlEnemies[] = {
     OLV(OLS_COPIES, "enemies", "Extra Enemies"), OLV(OLS_FOLLOW, "enemies", "Door Chase"), OLV(OLS_PURSUIT, "enemies", "Pursuit"),
-    OLV(OLS_REVIVE, "enemies", "Enemies Return"), OLV(OLS_FADEIN, "enemies", "Reveal Method"), OL_BACK(OLW_BACK_GAMEPLAY), OL_END };  // v3.58 MN358: Reveal Method (was Fade In)
+    OLV(OLS_REVIVE, "enemies", "Enemies Return"), OLV(OLS_FADEIN, "enemies", "Reveal Method"), OLV(OLS_OBSCURE, "enemies", "Obscure Victims"), OL_BACK(OLW_BACK_GAMEPLAY), OL_END };  // v3.83 OV: + Obscure Victims (row 5)  // v3.58 MN358: Reveal Method (was Fade In)
 static const OlRowDef kOlPowers[] = {
     OLV(OLS_DP, "powers", "Death Presence"), OLV(OLS_AI, "powers", "After Shock"), OLV(OLS_ECHO, "powers", "Echo Doubles"),
     OLV(OLS_ECHON, "powers", "Echo Count"), OLV(OLS_GT, "powers", "Ghost Teleport"),  // v3.80 L0: - the Spirit Key folder (Effects > Toggle Vision, Setup)
@@ -560,7 +569,7 @@ static const OlPageDef kOlPage[LP_MAX] = {
     { LP_EFFECTS, OLW_T_SETUP, "setup", kOlFxSetup },  // v3.80 L0: Effects > Setup (was Powers > Spirit Key, v3.64 OL364)
     { LP_CAMERA, OLW_T_STEERING, "steering", kOlSteer },
     // v3.80 L0: ids 22 .. 37: id 23 Chances > Item Rarity, the other 15 unused (Back only)
-    { LP_GAMEPLAY, OLW_T_UNUSED, "free22", kOlUnused },
+    { LP_INTERFACE, OLW_T_HEALTH_BARS, "healthbars", kOlHealthBars },  // v3.83 HB: id 22 (was the unused shell free22)
     { LP_CHANCES, OLW_T_ITEM_RARITY, "rarity", kOlRarity },
     { LP_GAMEPLAY, OLW_T_UNUSED, "free24", kOlUnused },
     { LP_GAMEPLAY, OLW_T_UNUSED, "free25", kOlUnused },
@@ -598,13 +607,13 @@ static const OlPageDef kOlPage[LP_MAX] = {
 static int OlDynOpened(int lp) { return lp == LP_YC_PACK; }  // v3.74 PACKS374: 43 only (opened by the Cheats row, a dynamic slot)
 // v3.74 PACKS374: the unused page ids (no row opens them; only their Back row)
 static int OlUnusedPage(int lp) { return lp == LP_YC_MORE || lp == LP_PRESETS || lp == LP_PRESETS_MORE || lp == LP_YC_PACK2 ||
-                                         (lp >= LP_FREE22 && lp <= LP_FREE37 && lp != LP_RARITY); }  // v3.80 L0: + 22, 24 .. 37
+                                         (lp >= LP_FREE24 && lp <= LP_FREE37); }  // v3.80 L0: + 22, 24 .. 37  // v3.83 HB: - 22 (Health Bars)
 // the order layout.inc builds the pages in: children before their parents (a folder row needs its page built)
 #define OL_PAGES LP_MAX  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)  // v3.64 OL364: all 22 (20 = Spirit Key)  // v3.65 RZ365A: all 38
 static const int kOlBuildOrder[OL_PAGES] = {
     // v3.80 L0: children before their parents: Item Rarity (23) before Chances (45), Setup (20) before Effects (4); the 15 unused ids anywhere
     LP_FINETUNE, LP_DROPS, LP_ITEMSP, LP_ENEMYSP, LP_RARITY /* v3.80 */, LP_CHANCES /* v3.78 CH378 / CH378b */,
-    LP_FREE22, LP_FREE24, LP_FREE25, LP_FREE26, LP_FREE27, LP_FREE28, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
+    LP_HEALTHBARS /* v3.83 HB: before Interface */, LP_FREE24, LP_FREE25, LP_FREE26, LP_FREE27, LP_FREE28, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
     LP_FREE35, LP_FREE36, LP_FREE37,
     LP_WIDESCREEN /* v3.69 */, LP_YC_PACK2, LP_YC_PACK /* v3.74 */, LP_YC_MORE, LP_PRESETS_MORE, LP_PRESETS /* v3.73 */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
                                                LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_FXSETUP /* v3.80 L0 (was LP_SPIRITKEY, v3.64 OL364) */, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,

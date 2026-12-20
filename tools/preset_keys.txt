@@ -96,11 +96,14 @@
 [Gameplay] FadeIn
 [Gameplay] GhostTeleport
 [Gameplay] GrabBreaker
+[Gameplay] HealthBarOpacity
+[Gameplay] HealthBarPlacement
 [Gameplay] LifeSteal
 [Gameplay] LockOnWalk
 [Gameplay] MedallionDurability
 [Gameplay] MoveSpeed
 [Gameplay] NoClip
+[Gameplay] ObscureVictims
 [Gameplay] OneHitKill
 [Gameplay] QuickCharge
 [Gameplay] Regen

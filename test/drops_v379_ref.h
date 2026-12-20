@@ -12,7 +12,7 @@ static const unsigned kRefBandSalt[REF_W] = { 6, 2, 5, 13 };
 static const int kRefBandOrder[REF_W] = { DRG_RARE, DRG_UNCOMMON, DRG_COMMON, REF_G };
 // v3.79's class table (the three groups of kDropClassNormal)
 static const float kRefClassNormal[DRC_N][REF_G] = {
-    { 0.1145f, 0.005f, 0.0005f }, { 0.099f, 0.02f, 0.001f }, { 0.0775f, 0.04f, 0.0025f }, { 0.05f, 0.04f, 0.03f }, { 0.07f, 0.04f, 0.01f },
+    { 0.23854f, 0.01042f, 0.00104f }, { 0.20625f, 0.04167f, 0.00208f }, { 0.16146f, 0.08333f, 0.00521f }, { 0.10417f, 0.08333f, 0.0625f }, { 0.14584f, 0.08333f, 0.02083f },  // v3.83 DS: the data is the new x1 table (x 25/12); the algorithm stays v3.79's
 };
 static float RefClassChance(int level, int cls, int group)
 {

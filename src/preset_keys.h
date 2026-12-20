@@ -5,7 +5,7 @@
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
 enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 263
+#define PK_N 266
 static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -102,11 +102,14 @@ static const PkKey kPkKeys[PK_N] = {
     { "Gameplay", "FadeIn", PKV_ENUM, PK_LIVE, "|Off|Fade|Fade + Portal|", 0, 0 },
     { "Gameplay", "GhostTeleport", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
     { "Gameplay", "GrabBreaker", PKV_ENUM, PK_LIVE, "|Normal|Quick|Instant|Stock|", 0, 0 },
+    { "Gameplay", "HealthBarOpacity", PKV_INT, PK_LIVE, 0, 10, 100 },
+    { "Gameplay", "HealthBarPlacement", PKV_ENUM, PK_LIVE, "|Enemy|HUD|", 0, 0 },
     { "Gameplay", "LifeSteal", PKV_ENUM, PK_LIVE, "|Off|5|10|", 0, 0 },
     { "Gameplay", "LockOnWalk", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
     { "Gameplay", "MedallionDurability", PKV_ENUM, PK_LIVE, "|Normal|x2|x3|x4|", 0, 0 },
     { "Gameplay", "MoveSpeed", PKV_ENUM, PK_LIVE, "|Normal|x1.25|x1.5|x2|", 0, 0 },
     { "Gameplay", "NoClip", PKV_ENUM, PK_LIVE, "|Off|On|Fly|", 0, 0 },
+    { "Gameplay", "ObscureVictims", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "Gameplay", "OneHitKill", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
     { "Gameplay", "QuickCharge", PKV_ENUM, PK_LIVE, "|Off|1.5x|2x|3x|", 0, 0 },
     { "Gameplay", "Regen", PKV_ENUM, PK_LIVE, "|Off|x1|x1.25|x2|", 0, 0 },
@@ -114,7 +117,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "Gameplay", "SpiritDuration", PKV_ENUM, PK_LIVE, "|Off|10|20|30|60|", 0, 0 },
     { "Gameplay", "SpiritKey", PKV_ENUM, PK_LIVE, "|Off|Night Vision|Night Vision Mono|Thermal|Spirit Vision|Infrared Vision|On|1|", 0, 0 },
     { "Gameplay", "StackableItems", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
-    { "Gameplay", "SupplyDrops", PKV_ENUM, PK_LIVE, "|Off|Rare|Normal|Abundant|", 0, 0 },
+    { "Gameplay", "SupplyDrops", PKV_ENUM, PK_LIVE, "|Off|Very Rare|Rare|Normal|Abundant|", 0, 0 },
     { "Gameplay", "Unbreakable", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "Input", "MapShortcut", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
     { "Input", "OmniMove", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },

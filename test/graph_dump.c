@@ -236,6 +236,20 @@ int main(int argc, char **argv)
         t.cell[3][8] = 2500, t.cell[3][1] = 300;  // the Sword and the Ampoule set by hand (the * marks)
         CnFillGraph(&g2, &t, 3, 8, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 138.0f, title, sizeof title, 1.0f);
         Sheet("ft_fine_tune_hand", &g2, 440.0f, 138.0f);
+        {   // v3.83 DS (R3): the pie pair as Enemy Drops (no picked item) and Item Rarity (a picked item) draw it, at x1 and at x0.25 (No Drop 93.75 %)
+            static const float mult[2] = { 1.0f, 0.25f };
+            static const char *const nm[2][2] = { { "ds_pair_drops_x1", "ds_pair_rarity_x1" }, { "ds_pair_drops_x025", "ds_pair_rarity_x025" } };
+            int m;
+            DtInit(&t);
+            for (m = 0; m < 2; ++m) {
+                CnFillGraph(&g2, &t, 0, -1, GR_PIE, sh, 1, 0.0f, 0.0f, 440.0f, 160.0f, title, sizeof title, mult[m]);
+                g2.pair = 1;
+                Emit(nm[m][0], &g2);
+                CnFillRarityGraph(&g2, &t, sh, 1, 2, GR_PIE, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle, mult[m]);
+                g2.pair = 1;
+                Emit(nm[m][1], &g2);
+            }
+        }
     }
     mtx.w = 440.0f, mtx.h = 176.0f;   // the wide panel: names shortened by the cut, row pitch 7 units
     Emit("wide_tiles_matrix", &mtx);

@@ -349,7 +349,7 @@ static void DofDiscard(void)
     for (r = 0; r < 4; ++r) FogSetRow(r, (int)g_snapFog[r], 1);  // v3.80 E4 (a row not changed: FogSetRow writes nothing)
 }
 
-// ---------------------------------------------------------------- v3.80 E4: the fog's four rows (Effects > Depth of Field)
+// ---------------------------------------------------------------- v3.80 E4: the fog's four rows (Effects > Environment since v3.83; was Depth of Field)
 // Fog / Fog Density / Fog Colour / Fog Scatter ([ScreenEffects] Fog, FogDensity, FogColour, FogScatter; fog_sim.h). Built by
 // layout.inc OlSrcNew (no origin page: OLS_FOG .. OLS_FOGSCAT); the three lower rows grey while Fog is Off (look.inc LkRowGrey
 // asks FogLkGrey: inert, a press buzzes, the line says "Needs Fog on."). The words are the layout data's (ol_words.h), pooled
@@ -370,17 +370,17 @@ static int FogRowGet(int r) { const int v = (int)g_fogRow[r]; return v >= 0 && v
 static void FogIdsMake(void)
 {
     static const char *const kV[4][FOGC_N] = {
-        { OLW_DOF_FOG_V_OFF, OLW_DOF_FOG_V_LOW, OLW_DOF_FOG_V_MEDIUM, OLW_DOF_FOG_V_HIGH, OLW_DOF_FOG_V_ULTRA, OLW_DOF_FOG_V_THICK },  // v3.81.1: + Thick (v3.81.0 showed an empty value)
-        { OLW_DOF_FOG_DENSITY_V_LOW, OLW_DOF_FOG_DENSITY_V_MEDIUM, OLW_DOF_FOG_DENSITY_V_HIGH, OLW_DOF_FOG_DENSITY_V_VERY_HIGH, OLW_DOF_FOG_DENSITY_V_CLOSEST },  // v3.81.1: + Very High, Closest
-        { OLW_DOF_FOG_COLOUR_V_WORLD, OLW_DOF_FOG_COLOUR_V_GREY, OLW_DOF_FOG_COLOUR_V_WHITE, OLW_DOF_FOG_COLOUR_V_BLACK,
-          OLW_DOF_FOG_COLOUR_V_BROWN, OLW_DOF_FOG_COLOUR_V_GREEN, OLW_DOF_FOG_COLOUR_V_BLUE, OLW_DOF_FOG_COLOUR_V_RED },
-        { OLW_DOF_FOG_SCATTER_V_OFF, OLW_DOF_FOG_SCATTER_V_LOW, OLW_DOF_FOG_SCATTER_V_HIGH } };
+        { OLW_SETUP_FOG_V_OFF, OLW_SETUP_FOG_V_LOW, OLW_SETUP_FOG_V_MEDIUM, OLW_SETUP_FOG_V_HIGH, OLW_SETUP_FOG_V_ULTRA, OLW_SETUP_FOG_V_THICK },  // v3.81.1: + Thick (v3.81.0 showed an empty value)
+        { OLW_SETUP_FOG_DENSITY_V_LOW, OLW_SETUP_FOG_DENSITY_V_MEDIUM, OLW_SETUP_FOG_DENSITY_V_HIGH, OLW_SETUP_FOG_DENSITY_V_VERY_HIGH, OLW_SETUP_FOG_DENSITY_V_CLOSEST },  // v3.81.1: + Very High, Closest
+        { OLW_SETUP_FOG_COLOUR_V_WORLD, OLW_SETUP_FOG_COLOUR_V_GREY, OLW_SETUP_FOG_COLOUR_V_WHITE, OLW_SETUP_FOG_COLOUR_V_BLACK,
+          OLW_SETUP_FOG_COLOUR_V_BROWN, OLW_SETUP_FOG_COLOUR_V_GREEN, OLW_SETUP_FOG_COLOUR_V_BLUE, OLW_SETUP_FOG_COLOUR_V_RED },
+        { OLW_SETUP_FOG_SCATTER_V_OFF, OLW_SETUP_FOG_SCATTER_V_LOW, OLW_SETUP_FOG_SCATTER_V_HIGH } };
     static const char *const kL[4][FOGC_N] = {  // the value lines (NULL: the row's own line; Colour: World only, as Blood Colour)
-        { OLW_DOF_FOG_VD_OFF, OLW_DOF_FOG_VD_LOW, OLW_DOF_FOG_VD_MEDIUM, OLW_DOF_FOG_VD_HIGH, OLW_DOF_FOG_VD_ULTRA, OLW_DOF_FOG_VD_THICK },
-        { OLW_DOF_FOG_DENSITY_VD_LOW, OLW_DOF_FOG_DENSITY_VD_MEDIUM, OLW_DOF_FOG_DENSITY_VD_HIGH, OLW_DOF_FOG_DENSITY_VD_VERY_HIGH, OLW_DOF_FOG_DENSITY_VD_CLOSEST },
-        { OLW_DOF_FOG_COLOUR_VD_WORLD },
-        { OLW_DOF_FOG_SCATTER_VD_OFF, OLW_DOF_FOG_SCATTER_VD_LOW, OLW_DOF_FOG_SCATTER_VD_HIGH } };
-    static const char *const kD[4] = { OLW_DOF_FOG_D, OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_COLOUR_D, OLW_DOF_FOG_SCATTER_D };
+        { OLW_SETUP_FOG_VD_OFF, OLW_SETUP_FOG_VD_LOW, OLW_SETUP_FOG_VD_MEDIUM, OLW_SETUP_FOG_VD_HIGH, OLW_SETUP_FOG_VD_ULTRA, OLW_SETUP_FOG_VD_THICK },
+        { OLW_SETUP_FOG_DENSITY_VD_LOW, OLW_SETUP_FOG_DENSITY_VD_MEDIUM, OLW_SETUP_FOG_DENSITY_VD_HIGH, OLW_SETUP_FOG_DENSITY_VD_VERY_HIGH, OLW_SETUP_FOG_DENSITY_VD_CLOSEST },
+        { OLW_SETUP_FOG_COLOUR_VD_WORLD },
+        { OLW_SETUP_FOG_SCATTER_VD_OFF, OLW_SETUP_FOG_SCATTER_VD_LOW, OLW_SETUP_FOG_SCATTER_VD_HIGH } };
+    static const char *const kD[4] = { OLW_SETUP_FOG_D, OLW_SETUP_FOG_DENSITY_D, OLW_SETUP_FOG_COLOUR_D, OLW_SETUP_FOG_SCATTER_D };
     int r, v;
     if (g_fogIdsMade) return;
     for (r = 0; r < 4; ++r) {
@@ -2827,6 +2827,12 @@ static void FogFrame(void *dev)
     spec = FogSpecNow();
     cplx = FxrFogStyle() == FXR_STYLE_COMPLEX && !g_fogCplxOff;  // v3.81 F2: Fog Style
     gateLv = FogGateLevel(lv, spec);  // v3.81 F1: Infrared Vision's lamp draws with the Fog row Off too
+    if (g_fxOn && g_fx[FX_FILTER] == FXF_SKETCH && gateLv != FOG_OFF) {  // v3.83 FL (E2): no Refined fog under Memo Sketch (Simple
+        static int s_skLogged;  // or Complex), as if the Fog row were Off: far edges exist for its edge passes to find (the fog
+        if (!s_skLogged++)      // flattened everything past its start to one tone: no line); the Fog rows keep their values
+            Log("fog: Memo Sketch draws: no fog under it (its edge passes need the far walls' steps; the Fog rows keep their values)");
+        gateLv = FOG_OFF;
+    }
     g_fogWantsFill = 0;
     if (gateLv == FOG_OFF || g_fogFailed) {  // Off: nothing read, nothing drawn (depth of field exactly as v3.79)
         g_fogK = 0.0f, g_fogLastT = 0;
@@ -3228,7 +3234,7 @@ static void DofFxPreview(void)
             s_cutWas = cutOff;
         }
     }
-    if (dofPage && FogRowGet(0) != FOG_OFF) {  // v3.80 E4 (D13): no live fog in the preview; a paused scene keeps the fog it had
+    if ((g_pending >= 0 ? g_pending : g_lpage) == LP_FXSETUP && FogRowGet(0) != FOG_OFF) {  // v3.80 E4 (D13); v3.83 EN: the fog rows are on Effects > Environment now (was the Depth of Field page): no live fog in the preview; a paused scene keeps the fog it had
         static int s_fogSaid;
         if (!s_fogSaid)
             s_fogSaid = 1, LogV("fog: the Effects preview draws no fog of its own (a paused scene shows the fog it had when the pause "

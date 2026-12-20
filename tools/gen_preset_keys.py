@@ -59,7 +59,7 @@ DENY_KEYS = {('log', 'level'), ('textures', 'folder'), ('window', 'monitor'), ('
 # had none), so the rows that own them (Enemy Drops, Item Rarity, Item Spawns, Enemy Spawns) do not whitelist them
 SKIP_KEYS = {('randomizer', 'graphdrops'), ('randomizer', 'graphrarity'), ('randomizer', 'graphitems'), ('randomizer', 'graphenemies')}
 LIVE_SECTIONS = {'items', 'randomizer', 'randomizeritems', 'randomizerenemies', 'supplyweights', 'droptable', 'droprarity'}
-LIVE_GAMEPLAY_EXCEPT = {'unbreakable', 'discardbroken'}
+LIVE_GAMEPLAY_EXCEPT = {'unbreakable', 'discardbroken', 'obscurevictims'}  # v3.83 FIX1 A1-1: obscure.inc reads it once
 LIVE_KEYS = {('input', 'omnimove'), ('input', 'mapshortcut')}
 PLACEHOLDER = '...'  # a value label that stands for "the steps between", not a value
 # v3.80 L0: words an older ini, preset or pack may still carry; they stay readable although the menu no longer shows them

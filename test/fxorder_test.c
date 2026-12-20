@@ -378,6 +378,38 @@ static void TestStrengthOrder(void)
     }
 }
 
+// v3.83 FL (E2): the paper has no foxing blotches (no lattice of darker blobs), and Ultra's edges reach darker steps
+static void TestSketchFar(void)
+{
+    // Spirit Vision's own constants (screenfx.inc GV_LIFT / GV_THRESH; Memo Sketch's Ultra: x MS_THRESH_U, + MS_LIFT2_U)
+    const float L = 0.35f, T = 0.20f, Tu = T * MS_THRESH_U, T382 = T * 0.75f;
+    double bm[8][8] = { { 0 } }, mean = 0, lo = 1e9, hi = -1e9;
+    int x, y, i, j;
+    for (y = 0; y < 256; ++y)
+        for (x = 0; x < 256; ++x) {
+            float p[3];
+            FxMsPaper(x, y, p);
+            bm[y >> 5][x >> 5] += (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) / 1024.0;
+        }
+    for (i = 0; i < 8; ++i) for (j = 0; j < 8; ++j) { mean += bm[i][j] / 64.0; if (bm[i][j] < lo) lo = bm[i][j]; if (bm[i][j] > hi) hi = bm[i][j]; }
+    // v3.82's foxing made 32 x 32 blocks differ by 6.4 % of the mean (blobs at its 4 x 4 lattice); fibres and grain alone: 1.15 %
+    CHECK((hi - lo) / mean < 0.015, "v3.83 FL: the paper's 32-texel blocks within 1.5 %% (%.2f %%): no foxing blotches", 100.0 * (hi - lo) / mean);
+    // far, dark steps: none drew at v3.82's Ultra; now they do
+    CHECK(FxMsLineStep(0.05f, 0.10f, L, 0, T382) < 0.05f && FxMsLineStep(0.05f, 0.10f, L, MS_LIFT2_U, Tu) > 0.95f, "a 0.05 -> 0.10 step: no line -> a full line");
+    CHECK(FxMsLineStep(0.10f, 0.15f, L, 0, T382) < 0.05f && FxMsLineStep(0.10f, 0.15f, L, MS_LIFT2_U, Tu) > 0.95f, "a 0.10 -> 0.15 step: no line -> a full line");
+    CHECK(FxMsLineStep(0.08f, 0.12f, L, 0, T382) < 0.05f && FxMsLineStep(0.08f, 0.12f, L, MS_LIFT2_U, Tu) > 0.5f, "a 0.08 -> 0.12 step: no line -> a line");
+    CHECK(FxMsLineStep(0.03f, 0.06f, L, MS_LIFT2_U, Tu) > 0.1f, "a 0.03 -> 0.06 step (near black) starts to draw");
+    // the dither / grain of a dark frame draws nothing (2 .. 3 / 255 steps)
+    for (i = 0; i < 40; ++i) {
+        const float a = 0.005f * (float)i;
+        CHECK(FxMsLineStep(a, a + 3.0f / 255.0f, L, MS_LIFT2_U, Tu) == 0.0f, "a 3 / 255 step at %.3f draws no line", a);
+    }
+    // near, plain steps still draw
+    CHECK(FxMsLineStep(0.15f, 0.22f, L, MS_LIFT2_U, Tu) > 0.95f && FxMsLineStep(0.30f, 0.38f, L, MS_LIFT2_U, Tu) > 0.95f, "near steps still draw");
+    CHECK(FxMsLineStep(0.40f, 0.50f, L, MS_LIFT2_U, Tu) > 0.5f, "a mid step 0.4 -> 0.5 still draws");
+    CHECK(FxMsLineStep(0.10f, 0.15f, L, 0, T) == 0.0f, "Spirit Vision's own constants unchanged (no line at 0.10 -> 0.15)");
+}
+
 static void Dump(void)
 {
     FILE *f = fopen("out\\rust.raw", "wb"), *g = fopen("out\\paper.raw", "wb");
@@ -403,6 +435,7 @@ int main(int argc, char **argv)
     TestLooks();
     TestRustSketch();     // v3.80 E3
     TestStrengthOrder();  // v3.80 E3
+    TestSketchFar();      // v3.83 FL (E2)
     printf("fxorder: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

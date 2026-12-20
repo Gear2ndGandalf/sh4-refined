@@ -102,13 +102,15 @@ static const char *const kWaRowIni[3] = { "WideArt", "Black", "FullWidth" };  //
 // v3.71 DF371: kDofIni gone (its map went with the Depth of Field row)  // v3.63 WA363: the Wide Sides row writes kMwSidesIni[WIDEART / BLACK]
 static const char *const kMvIni[] = { "Original", "Zoom", "FullWidth" };  // v3.69 P1: movie_sim.h MvIni (the older Pillarbox / Fill are read, never written)
 static const char *const kMonFifth[] = { "Display 5" };  // v3.64 OL364: OA1-7 Fifth (MonLabel(4)'s old word; [Window] Monitor keeps the device name)
-static const char *const kGpDropIni[] = { "Off", "Rare", "Normal", "Abundant" };  // v3.80 L0: gameplay.inc kGpName[GP_DROP]; x0.5 / x1 / x2 on screen
+static const char *const kGpDropIni[] = { "Off", "Very Rare", "Rare", "Normal", "Abundant" };  // v3.80 L0: gameplay.inc kGpName[GP_DROP]; x0.5 / x1 / x2 on screen
+static const char *const kFogStyleIni[] = { "Simple", "Complex" };  // v3.83 EN: [ScreenEffects] FogStyle (fxrows.inc kFxrStyleName), shown Off / On
 static const MapIni kMapIni[] = {
-    { OLM_DROPS_DROP_RATE, kGpDropIni, 4, "gameplay.inc kGpName[GP_DROP] (Drop Rate: Off / x0.5 / x1 / x2)" },  // v3.80 L0
+    { OLM_SETUP_COMPLEX_FOG, kFogStyleIni, 2, "fxrows.inc kFxrStyleName (v3.83 EN: Complex Fog Off / On)" },
+    { OLM_DROPS_DROP_RATE, kGpDropIni, 5, "gameplay.inc kGpName[GP_DROP] (Drop Rate: Off / x0.25 / x0.5 / x1 / x2)" },  // v3.80 L0
     { OLM_DISPLAY_MONITOR, kMonFifth, 1, "sh4windowmod.c MonLabel (the fifth monitor's old word)" },  // v3.64 OL364
     { OLM_POWERS_ECHO_DOUBLES, kGpEcho, 3, "gameplay.inc kGpName[GP_ECHO]" },
     { OLM_ENEMIES_DOOR_CHASE, kGpFollow, 4, "gameplay.inc kGpName[GP_FOLLOW]" },
-    { OLM_INTERFACE_ENEMY_HEALTH, kHbBars, 3, "hudbars.inc kHbName" },
+    { OLM_HEALTHBARS_HEALTH_BARS, kHbBars, 3, "hudbars.inc kHbName" },  /* v3.83 HB: the row moved to Interface > Health Bars */
     { OLM_SUBTITLES_EDGE, kSubEdge, 4, "sh4windowmod.c kSubName[SUB_EDGE]" },
     { OLM_EFFECTS_FILTER, kFxFilter, 14, "sh4windowmod.c kFxName[FX_FILTER]" },  // v3.80 E2: 14
     { OLM_ENEMIES_REVEAL_METHOD, kFiModeName, FI_MODE_N, "fadein_sim.h kFiModeName" },  // v3.58 MN358: Reveal Method (was Fade In)
@@ -317,7 +319,7 @@ static void TestIniWords(void)
               !strcmp(OlIni(OLM_SETUP_VISION_COOLDOWN, OLW_SETUP_VISION_COOLDOWN_V_5_S), "5"), "Duration / Cooldown keep the seconds as ini words");
         CHECK(!strcmp(OLW_INTERFACE_CURSE_METER_VD_ON, "On: a ring shows Eileen's curse.") && !strstr(OLW_INTERFACE_CURSE_METER_VD_ON, " her ") &&
               !strstr(OLW_INTERFACE_CURSE_METER_D, " her "), "Curse Meter says Eileen, not her (v3.63.3 QA issue 2)");
-        CHECK(!strcmp(OLW_T_SETUP, "Setup") && !strcmp(OLW_T_ITEM_RARITY, "Item Rarity") && !strcmp(OLW_BACK_POWERS, "Back to Powers."), "v3.80 L0: the Setup and Item Rarity titles");
+        CHECK(!strcmp(OLW_T_SETUP, "Environment") && !strcmp(OLW_T_ITEM_RARITY, "Item Rarity") && !strcmp(OLW_BACK_POWERS, "Back to Powers."), "v3.80 L0: the Setup and Item Rarity titles");
     }
     printf("ini words: Quick Charge, Turn or Strafe, Reroll, Reveal Method, Strength, Thermal Vision checked\n");  // v3.59 TV359
 }

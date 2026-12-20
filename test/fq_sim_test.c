@@ -59,6 +59,25 @@ static void TestFloor(void)
     }
 }
 
+static void TestLock(void)  // v3.83 FL (E1): six special filters always Ultra; the stored value untouched
+{
+    int s, lk, on, nx;
+    for (s = 0; s < FQS_N; ++s)
+        for (lk = 0; lk < 2; ++lk)
+            for (on = 0; on < 2; ++on) {
+                const int u = FqFsLock(s, lk, on);
+                if (lk && on) CHECK(u == FQS_ULTRA, "a locked filter runs at Ultra (stored %d -> %d)", s, u);
+                else CHECK(u == s, "not locked: the stored value in use (%d -> %d, locked %d, key %d)", s, u, lk, on);
+                for (nx = -1; nx <= FQS_N; ++nx) {
+                    const int p = FqFsLockPick(nx, lk, on);
+                    if (lk && on) CHECK(p == -1, "a locked row is inert (next %d -> %d)", nx, p);
+                    else CHECK(p == (nx >= 0 && nx < FQS_N ? nx : -1), "an open row takes every value (next %d -> %d)", nx, p);
+                }
+            }
+    CHECK(FqFsLock(-1, 0, 1) == FQS_HIGH && FqFsLock(9, 1, 1) == FQS_ULTRA && FqFsLock(9, 1, 0) == FQS_HIGH, "bad stored values");
+    CHECK(FqFsLock(FQS_LOW, 1, 1) == FQS_ULTRA && FqFsLock(FQS_LOW, 0, 1) == FQS_LOW, "Low stored: Ultra under the lock, Low back on a plain filter");
+}
+
 static void TestMarks(void)
 {
     // the projection of 0x41CB60: n 50, f 40000 (KB 147): P22 = -n / (f - n), P32 = f n / (f - n)
@@ -106,6 +125,7 @@ int main(void)
 {
     TestEnd();
     TestFloor();
+    TestLock();
     TestMarks();
     printf("fq_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;

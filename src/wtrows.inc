@@ -15,10 +15,12 @@
 //     stops the repeat until the key is let go; "One stays on." shows for a second. The hold's end settles the edit
 //     (WtEdit(list, i, 0): W-R writes the section ~500 ms later); the cursor leaving the row, its page or Options settles it
 //     at once (WtEdit(list, -1, 0)). Without 0x5542A0: one step a press (v3.68 A368: a pad / key press 1 %, a mouse arrow
-//     click 0.1 %, weights_sim.h WtPressTenths; the hold steps by time: 0.1 % to 2.4 s, 1 % to 3.6 s, then 5 %);
+//     click 0.1 %, weights_sim.h WtPressTenths; the hold steps by time: v3.83 RZ: holdrep_sim.h's clock, 0.1 % steps easing up to
+//     25 % a second, a gap or a new press starting it again);
 //   - the fallback (DESIGN 11 R4): the input runs from the game's page input (0x525AA0 calls the cursor row's input, 0x5260FF);
 //     if that stops running every frame, look.inc's row-0 draw (WtRowsFrame) runs the same step once a frame (logged once).
 // No exe site, no ini key of its own (W-R's wtstore.inc keeps the lists, the ini and the snapshot). Included by layout.inc.
+#include "holdrep_sim.h"  // v3.83 RZ: the one hold clock (HrFrame)
 
 static BYTE g_wtTxtWhy[WTW_N][40];             // V65_WHY0 + why - 1
 static BYTE g_wtTxtLabel[V65_LABEL_N][40];     // V65_LABEL0 + k (k: the item entry, or WT_N_ITEMS + the enemy entry)
@@ -80,14 +82,13 @@ static DWORD WtLineIdOf(const char *s)
 // ---------------------------------------------------------------- the hold repeat and the edit
 typedef struct {
     int arg;              // the weight row the cursor is on (-1 = none)
-    WtRep rep;
-    int stopDir;          // a refusal stopped the repeat in this direction until it is let go (0 = none)
+    HrHold hr;            // v3.83 RZ: the hold clock (holdrep_sim.h); hr.stop = a refusal stopped the repeat in this direction until it is let go
     int dirty;            // edited since the last settle
     int refuseArg;        // "One stays on." on this row until refuseTick + 1 s
     DWORD refuseTick;
     unsigned pressMs, soundMs;
 } WtHold;
-static WtHold g_wh = { -1, { 0, 0, 0 }, 0, 0, -1, 0, 0, 0 };
+static WtHold g_wh = { -1, { 0, 0, 0, 0, 0, 0 }, 0, -1, 0, 0, 0 };
 static volatile LONG g_whInRan;   // the page input ran a weight row's input since the last row-0 draw (WtRowsFrame)
 static int g_whMiss, g_whFallback;  // draws in a row without it; the repeat runs from the draw (logged once)
 static LONG g_whQ, g_whQRefuse;
@@ -108,8 +109,8 @@ static void WtLeave(void)
         const int list = WtArgList(g_wh.arg, &i);
         if (list >= 0) WtEdit(list, -1, 0);
     }
-    g_wh.arg = -1, g_wh.stopDir = 0, g_wh.dirty = 0;
-    WtRepReset(&g_wh.rep);
+    g_wh.arg = -1, g_wh.hr.stop = 0, g_wh.dirty = 0;
+    HrReset(&g_wh.hr);
 }
 // 0x5542A0 (the held directions) may be called: stock, Refined's own patch or Playable Eileen's hook (extramenu.inc's test for
 // its Camera page, asked here once at the first weight row: the Extra Menu may be off)
@@ -147,11 +148,20 @@ static int WtPressDir(int *byMouse)
     *byMouse = !padDir && (lc || rc);
     return ((pad & 8) || rc ? 1 : 0) - ((pad & 4) || lc ? 1 : 0);
 }
+typedef struct { int list, i, held, byMouse, res, pts; } WtApplyCtx;
+static int WtApplyHold(void *ctx, int steps)  // v3.83 RZ: one try of the row's edit (steps = tenths: the row's own step is 0.1 %)
+{
+    WtApplyCtx *c = (WtApplyCtx *)ctx;
+    c->pts = c->held ? steps : steps * WtPressTenths(WtHeldOk(), c->byMouse);  // v3.68 A368: a press alone; 1 % a pad press without 0x5542A0
+    c->res = WtEdit(c->list, c->i, c->pts);
+    return c->res == WTE_MOVED;
+}
 static void WtRowStep(int arg)
 {
-    int i, press, held, pts, res, byMouse = 0;
+    int i, press, held, r, byMouse = 0;
     const int list = WtArgList(arg, &i);
     const unsigned now = WtNowMs();
+    WtApplyCtx c;
     if (list < 0) return;
     if (arg != g_wh.arg) {  // another weight row: the last one settles, this one starts with its own reference
         WtLeave();
@@ -165,13 +175,11 @@ static void WtRowStep(int arg)
         WtEdit(list, i, 0);
         g_wh.dirty = 0;
     }
-    if (held != g_wh.stopDir) g_wh.stopDir = 0;  // let go, or the other way: the refusal is over
-    if (g_wh.stopDir) return;
-    pts = WtRepStep(&g_wh.rep, held, press, now);  // v3.68 A368: tenths
-    if (!pts) return;
-    if (!held) pts *= WtPressTenths(WtHeldOk(), byMouse);  // v3.68 A368: a press alone; 1 % a pad press without 0x5542A0
-    res = WtEdit(list, i, pts);
-    if (res == WTE_MOVED) {
+    c.list = list, c.i = i, c.held = held, c.byMouse = byMouse, c.res = WTE_BAD, c.pts = 0;
+    // v3.83 RZ (R1): the one hold clock (holdrep_sim.h): in tenths of a percent (the row's step), a gap or a new press starts it
+    // again, the cap (1 % a call) is applied to the final count, a refused step is retried as one tenth before the repeat stops
+    r = HrFrame(&g_wh.hr, held, press, now, 100, WtApplyHold, &c);
+    if (r == HR_MOVED) {
         g_wh.dirty = 1;
         if (now - g_wh.soundMs >= 60) {  // the stock "value changed" sound, at most ~16 a second while held
             ((Fn1)0x56CC40)(0x9C43);
@@ -183,15 +191,13 @@ static void WtRowStep(int arg)
         }
         if (LogQuota(&g_whQ, 60))
             LogV("options: weight row %d (%s %s): %+d tenth(s)%s", arg, list == WT_ITEMS ? "Item Types" : list == WT_ENEMIES ? "Enemy Types"
-                 : "Supply Weights", WtKey(list, i), pts, held ? " (held)" : "");
-    } else if (res == WTE_GREY || res == WTE_LAST || res == WTE_CLAMP) {
-        ((Fn1)0x56CC40)(0x9C44);  // the buzzer, once: the repeat stops until the key is let go
-        g_wh.stopDir = held;
-        WtRepReset(&g_wh.rep);
-        if (res == WTE_LAST) g_wh.refuseArg = arg, g_wh.refuseTick = GetTickCount();
+                 : "Supply Weights", WtKey(list, i), c.pts, held ? " (held)" : "");
+    } else if (r == HR_ENDED && (c.res == WTE_GREY || c.res == WTE_LAST || c.res == WTE_CLAMP)) {
+        ((Fn1)0x56CC40)(0x9C44);  // the buzzer, once: the repeat stops until the key is let go (or reversed)
+        if (c.res == WTE_LAST) g_wh.refuseArg = arg, g_wh.refuseTick = GetTickCount();
         if (LogQuota(&g_whQRefuse, 40))
-            LogV("options: weight row %d (%s): %s", arg, WtKey(list, i), res == WTE_GREY ? "grey: nothing changes" :
-                 res == WTE_LAST ? "the last one on stays on" : "at its end");
+            LogV("options: weight row %d (%s): %s", arg, WtKey(list, i), c.res == WTE_GREY ? "grey: nothing changes" :
+                 c.res == WTE_LAST ? "the last one on stays on" : "at its end");
     }
 }
 static int WtRowInput(int arg)  // the row's input (the page input calls the cursor row's every frame: 0x5260FF)

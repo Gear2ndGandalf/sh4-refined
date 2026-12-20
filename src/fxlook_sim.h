@@ -259,8 +259,15 @@ static unsigned long FxRuTexel(int x, int y)  // A8R8G8B8 grey: p
 #define MS_INK_U   1.15f   // Ultra's ink x
 #define MS_GRAIN_U 0.16f   // Ultra's paper grain (G)
 #define MS_GRAIN_PX 1.5f   // a grain texel this many 720p pixels
-#define MS_THRESH_U 0.75f  // Ultra's edge threshold x (Spirit Vision's GV_THRESH)
+// v3.83 FL (E2, the user: "increasing the black line edge draw distances much further"): Ultra (Memo Sketch is locked to it)
+// lifts the darks twice before the gradient (Spirit Vision's lift pass again with MS_LIFT2_U 0.5, y = 2x - x^2: the slope at
+// black 1.7 -> 3.4, so a dim wall's steps are twice as tall) and the threshold falls from x 0.75 to x 0.40 (0.15 -> 0.08).
+// FxMsLineStep below is the model (test\fxorder_test.c TestSketchFar); the dither steps of a dark frame (3 / 255) still draw
+// nothing. The cost: mid-grey steps of 0.1 above 0.5 draw less (the lift flattens the top; larger steps still draw), one more
+// full-screen copy and pass.
+#define MS_THRESH_U 0.40f  // Ultra's edge threshold x (Spirit Vision's GV_THRESH; v3.81 .. v3.82: 0.75)
 #define MS_EDGE_U   1.25f  // Ultra's edge sample offset x (GV_EDGE_PX)
+#define MS_LIFT2_U  0.50f  // v3.83 FL: Ultra's second lift (0 = none, as v3.82; at most 0.5: monotone)
 static const PsTok kPsSketch[] = { PS_VER, PS_TEX(0), PS_TEX(1), PS_TEX(2), PS_TEX(3),
     I_DP3, D_R(1), S_T(1), S_C(0),                 // r1 = D L
     I_ADD, D_R(1), S_R(1), S_C(1),                 // 1 - D - G / 2 + D L
@@ -283,17 +290,20 @@ static void FxMsConsts(float k, float c[][4])
     c[2][0] = FxLkClamp(MS_INK_R * ink), c[2][1] = FxLkClamp(MS_INK_G * ink), c[2][2] = FxLkClamp(MS_INK_B * ink);
     c[3][0] = c[3][1] = c[3][2] = G;
 }
-// The paper: aged beige, faint fibres (thin, mostly level strokes), a few soft foxing blotches, a fine grain. Tileable.
+// The paper: aged beige, faint fibres (thin, mostly level strokes), a fine grain. Tileable.
+// v3.83 FL (E2, the user: "a slightly darker circular pattern that repeats across the screen. Remove that"): the foxing
+// blotches are gone. They were FlSmooth(0.55, 0.85, 0.6 N(4x4) + 0.4 N(8x8)) (g -5 %, g / b yellowed 5 / 10 %): thresholded
+// value noise peaks on its 4 x 4 lattice, so with MS_TILES 2 the blobs sat on a regular grid of 1/8 screen height that
+// repeated every half height (the screenshot's 143 / 565 px autocorrelation peaks at 1125 px). The tint and grain stay.
 static void FxMsPaper(int x, int y, float p[3])
 {
     const float u = ((float)x + 0.5f) / 256.0f, v = ((float)y + 0.5f) / 256.0f;
-    const float blot = FlSmooth(0.55f, 0.85f, 0.6f * FlPNoise(u, v, 4, 4, 0x3A01u) + 0.4f * FlPNoise(u, v, 8, 8, 0x3A02u));
     const float fib = FlSmooth(0.70f, 0.95f, FlPNoise(u, v, 16, 96, 0x3A03u)) * FlSmooth(0.4f, 0.8f, FlPNoise(u, v, 8, 8, 0x3A04u));
     const float grain = FlRnd((unsigned int)(y * 4099 + x * 7 + 0x3A05));
-    const float g = 1.0f - 0.05f * blot - 0.06f * fib + 0.03f * (grain - 0.5f);
+    const float g = 1.0f - 0.06f * fib + 0.03f * (grain - 0.5f);
     p[0] = MS_PAPER_MAX * 0.985f * g;
-    p[1] = MS_PAPER_MAX * 0.90f * g * (1.0f - 0.05f * blot);  // foxing yellows a little
-    p[2] = MS_PAPER_MAX * 0.74f * g * (1.0f - 0.10f * blot);
+    p[1] = MS_PAPER_MAX * 0.90f * g;
+    p[2] = MS_PAPER_MAX * 0.74f * g;
 }
 static unsigned long FxMsTexel(int x, int y)
 {
@@ -352,6 +362,19 @@ static void FxMsPixelN(float M, const float sc[3], const float pp[3], float n, f
     FxMsConsts(k, c);
     s = sc[0] * c[0][0] + sc[1] * c[0][1] + sc[2] * c[0][2] + c[1][0] + n * c[3][0];
     for (i = 0; i < 3; ++i) out[i] = FxSat1(pp[i] * s - M * c[2][i] * pp[i] * s);
+}
+// v3.83 FL (E2): the edge passes' model (screenfx.inc kPsGvLift / kPsGvEdge / kPsGvGrade) for a grey step a -> b across a
+// line: lift (y = x + 2 L (x - x^2), once or twice), the gradient sat(8 x 3 d^2) (three channels, the step inside the
+// sample offset), the grade sat(8 (E - thresh)) (a straight line: the blur triangle sees the same E). 0 = no line, 1 = a full line.
+static float FxGvLiftF(float x, float L) { return FxSat1(x + 2.0f * L * (x - x * x)); }
+static float FxMsLineStep(float a, float b, float lift1, float lift2, float thresh)
+{
+    float d, E;
+    a = FxGvLiftF(a, lift1), b = FxGvLiftF(b, lift1);
+    if (lift2 > 0.0f) a = FxGvLiftF(a, lift2), b = FxGvLiftF(b, lift2);
+    d = b - a;
+    E = FxSat1(24.0f * d * d);
+    return FxSat1(8.0f * (E - thresh));
 }
 static void FxMsPixel(float M, const float sc[3], const float pp[3], float k, float out[3])
 {

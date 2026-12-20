@@ -184,6 +184,8 @@ static int g_enmFileFns;                        // the file functions it calls a
 #define ENM_EXTRA_MAX 16
 static unsigned g_enmExtra[ENM_EXTRA_MAX];      // whole-file keys Refined loaded for this room (followers, wanderers)
 static int g_enmExtraN, g_enmExtraStage = -1, g_enmExtraRoom = -1;
+static unsigned g_enmBroken[ENM_EXTRA_MAX];  // v3.83 FIX1 JF-LOAD-001 (enemies_sim.h EnmBrokenNote): read, never set up, this room
+static int g_enmBrokenN, g_enmBrokenAll;     // (cleared with g_enmExtraN: the same room)
 static volatile LONG g_enmQuotaCopy, g_enmQuotaFollow, g_enmQuotaWait, g_enmQuotaFiles, g_enmQuotaAnom;
 typedef struct { unsigned id; int type, room; DWORD at; int seen, kind; float put[3]; } EnmArrived;  // v3.34 EN334: + kind, put
 #define ENM_WATCH_MAX 64  // v3.34 EN334: followers, wanderers and copies (was ENM_FOLLOW_MAX); v3.38 EN338: 64 (was 16)
@@ -1408,6 +1410,9 @@ static int EnmResident(DWORD h)
     if (!EnmInList(tab[0], fid) && !(room >= 0 && room < kEnmRoomN[stage] && EnmInList(tab[room], fid)) &&
         !EnmExtraHas(fid))  // v3.33 EN333
         return 0;
+    if (g_enmExtraStage == stage && g_enmExtraRoom == room && EnmBrokenHas(g_enmBroken, g_enmBrokenN, g_enmBrokenAll, fid))
+        return 0;  // v3.83 FIX1 JF-LOAD-001: read by a refused batch, never set up
+
     e = EnmCacheEntry(fid);  // v3.33 EN333 (was inline)
     return e && *(const DWORD *)(e + 0x0C) == 0 && *(const DWORD *)(e + 4) != 0;  // loaded, not parked
 }
@@ -1433,6 +1438,8 @@ static int EnmTypeKeys(int type, int variant, unsigned *keys, int max)
 // in __try (FileLookupResident + the block lookup 0x419330: reads only). 1 = his draw finds every picture in this room.
 static int g_enmJfCode;          // 0 not checked yet, 1 stock, -1 not (no Jasper where Refined decides)
 static LONG g_enmJfOut;          // the session: makes of Jasper refused for his flame textures (EnmEnsureFiles)
+static LONG g_enmJfLoads, g_enmJfLoadKb;  // v3.83 JF383: reads of his flame file into a room for a make (EnmEnsureFiles), KB
+static volatile LONG g_enmJfQuota;
 static int g_enmJfFaultSaid;
 static int EnmJfCodeOk(void)
 {
@@ -1518,7 +1525,8 @@ static int EnmEnsureFileKeys(const unsigned *keysIn, int nIn, int *loadedKb)
     *loadedKb = 0;
     g_enmFilesWhy = "";
     if (g_enmExtraStage != ENM_STAGE || g_enmExtraRoom != ENM_ROOM)
-        g_enmExtraN = 0, g_enmExtraStage = ENM_STAGE, g_enmExtraRoom = ENM_ROOM;  // a new room: the old list is parked
+        g_enmExtraN = 0, g_enmExtraStage = ENM_STAGE, g_enmExtraRoom = ENM_ROOM,  // a new room: the old list is parked
+        g_enmBrokenN = 0, g_enmBrokenAll = 0;                                      // v3.83 FIX1 JF-LOAD-001
     if (nIn <= 0 || nIn > ENM_TYPE_KEYS) return g_enmFilesWhy = "no file keys", 0;
     // v3.69.1 FK3691 (crash_0106 dump): a container entry key (0xF001F01C: ItemGetTextureFile of the Knife) is its whole file
     // (0xF000F01C) for the cache; FileRequestAsync 0x573470 takes ids as given, so v3.69 read a second, never set-up copy of
@@ -1535,6 +1543,8 @@ static int EnmEnsureFileKeys(const unsigned *keysIn, int nIn, int *loadedKb)
             miss[m++] = keys[i];
         }
     if (!m) return 1;
+    if (EnmBrokenRoom(g_enmBrokenN, g_enmBrokenAll))  // v3.83 FIX1 JF-LOAD-001: no late set-up of a refused batch's reads
+        return g_enmFilesWhy = "the file loader refused a file earlier in this room", 0;
     if (!g_enmLoadFiles) return g_enmFilesWhy = "its files are not in this room's list (FollowLoadFiles=0)", 0;
     if (!g_enmFileFns) return g_enmFilesWhy = "the file loader is not the stock one (another mod?)", 0;
     if (g_enmExtraN + m > ENM_EXTRA_MAX) return g_enmFilesWhy = "16 extra files in this room already", 0;
@@ -1551,6 +1561,8 @@ static int EnmEnsureFileKeys(const unsigned *keysIn, int nIn, int *loadedKb)
             if (LogQuota(&g_enmQuotaAnom, 20))
                 LogAnomaly("enemies", "follower files: FileRequestAsync(%08X) refused (%d) with %u KB free", miss[i], r, freeB >> 10);
             ((int(__cdecl *)(int))0x573370)(0);  // (what was queued is read: the cache stays consistent)
+            // v3.83 FIX1 JF-LOAD-001: miss[0..i) were read but not set up: never resident for Refined in this room
+            g_enmBrokenN = EnmBrokenNote(g_enmBroken, g_enmBrokenN, ENM_EXTRA_MAX, miss, i, &g_enmBrokenAll);
             return g_enmFilesWhy = "the file loader refused a file", 0;
         }
     }
@@ -1568,22 +1580,73 @@ static int EnmEnsureFileKeys(const unsigned *keysIn, int nIn, int *loadedKb)
         }
     return 1;
 }
+// v3.83 FIX1 JF-RESERVE-002: the whole files a make of type / variant reads, for EnmEnsureFiles and the ghost-copy
+// planner's follower reserve (rzmon.inc GcFilesMissing), one rule: the create files (EnmTypeKeys), + Jasper's (0D v0)
+// flame file JF_FILE_KEY when his pictures are missing here and loadable (jflame_sim.h JfLoadable). n > 0: the keys;
+// 0: no model; -1: Jasper is refused before any read (NOT_STOCK / FAULT). *jfBefore / *jfCodeOk: the flame verdict and
+// the getters' check asked before any read (JF_OK / 1 for every other type).
+static int EnmKeyIn(const unsigned *keys, int n, unsigned k)
+{
+    int i;
+    for (i = 0; i < n; ++i)
+        if (keys[i] == k) return 1;
+    return 0;
+}
+static int EnmMakeKeys(int type, int variant, unsigned *keys, int *jfBefore, int *jfCodeOk)
+{
+    int n = EnmTypeKeys(type, variant, keys, ENM_TYPE_KEYS);
+    *jfBefore = JF_OK, *jfCodeOk = 1;
+    if (!n) return 0;
+    *jfBefore = EnmJfHere(type, variant);
+    if (*jfBefore == JF_OK) return n;
+    *jfCodeOk = EnmJfCodeOk();  // (cached)
+    if (!JfLoadable(*jfBefore, *jfCodeOk)) return -1;
+    return EnmKeyAdd(keys, n, ENM_TYPE_KEYS, JF_FILE_KEY);  // (the list full: the getters decide after the read)
+}
 static int EnmEnsureFiles(int type, int variant, int *loadedKb)
 {
     unsigned keys[ENM_TYPE_KEYS];  // v3.33 REV333-ENM-001 (was 8)
-    int n;
+    int n, before = JF_OK, codeOk = 1;
     *loadedKb = 0;
     g_enmFilesWhy = "";
-    n = EnmTypeKeys(type, variant, keys, ENM_TYPE_KEYS);
+    n = EnmMakeKeys(type, variant, keys, &before, &codeOk);
     if (!n) return g_enmFilesWhy = "the type has no model file", 0;
-    {   // v3.82.1 JF3821: before any read (a refused Jasper reads nothing); the file is not loadable for him (the stage's)
-        const int jf = EnmJfHere(type, variant);
-        if (jf != JF_OK) {
+    {   // v3.82.1 JF3821: asked before any read. v3.83 JF383 (jflame_sim.h JfMakeOutcome): when his pictures are missing and
+        // the getters are the stock ones, his flame file is read WITH his create files (one EnmEnsureFileKeys: the same
+        // read + 0x417D40 set-up, the 30 MB reserve and the 16 extras a room count it; all or nothing), then the getters are
+        // asked again. Anything else keeps v3.82.1's refusal before any read (NOT_STOCK / FAULT: no read, no Jasper).
+        // v3.83 FIX1 JF-RESERVE-002: the key list (and the verdict before any read) is EnmMakeKeys', shared with the planner
+        int ok, after = JF_NO_IMAGE, flameRead = 0, outcome;
+        if (n < 0) {
             InterlockedIncrement(&g_enmJfOut);
-            return g_enmFilesWhy = kJfWhy[jf], 0;
+            return g_enmFilesWhy = kJfWhy[before], 0;
         }
+        if (before != JF_OK) flameRead = EnmKeyIn(keys, n, JF_FILE_KEY) && !EnmResident(JF_FILE_KEY);  // (absent: the list was full)
+        ok = EnmEnsureFileKeys(keys, n, loadedKb);
+        if (before != JF_OK && ok) after = EnmJfHere(type, variant);
+        outcome = JfMakeOutcome(before, codeOk, ok, after);
+        if (JfMakeCountsRefusal(outcome)) InterlockedIncrement(&g_enmJfOut);
+        if (outcome == JF_MAKE_NO_LOAD) {
+            static char why[200];
+            _snprintf_s(why, sizeof why, _TRUNCATE, "his flame textures (file F000F0BF) could not be read into this room with his "
+                        "files: %s", g_enmFilesWhy && g_enmFilesWhy[0] ? g_enmFilesWhy : "the read failed");
+            g_enmFilesWhy = why;
+        } else if (outcome == JF_MAKE_STILL_NO) {
+            g_enmFilesWhy = kJfWhy[after];
+            if (after == JF_NO_IMAGE && LogQuota(&g_enmQuotaAnom, 20))
+                LogAnomaly("enemies", "Jasper's flame textures: file F000F0BF was read into room %d:%d but a picture is still missing: "
+                           "no Jasper is made", ENM_STAGE, ENM_ROOM);
+        } else if (outcome == JF_MAKE_LOADED && flameRead) {
+            const BYTE *const ent = ((const BYTE *(__cdecl *)(unsigned))0x573440)(JF_FILE_KEY);  // FileGetTableEntry (as above)
+            const unsigned fkb = ent ? EnmFileBlock(*(const int *)(ent + 4)) >> 10 : 0u;
+            InterlockedIncrement(&g_enmJfLoads);
+            InterlockedExchangeAdd(&g_enmJfLoadKb, (LONG)fkb);
+            if (LogQuota(&g_enmJfQuota, 200))
+                Log("enemies: Jasper's flame textures (file F000F0BF, %u KB) were loaded into room %d:%d for his make (%d KB read in "
+                    "all, %d extra file(s) in this room now; let go with the room)", fkb, ENM_STAGE, ENM_ROOM, *loadedKb, g_enmExtraN);
+        }
+        return JfMakeOk(outcome);
     }
-    return EnmEnsureFileKeys(keys, n, loadedKb);
 }
 // ---------------------------------------------------------------- v3.61 EF361: a ghost that followed you (efsafe_sim.h)
 // staging/v361_feedback/w5_follow/PLAN.md. QA 17 (the crash at 18:02:55): a tagged ghost comes into a room only with its
@@ -3896,6 +3959,7 @@ static void __cdecl EnmWrap(int room)
                 if (stage >= 2 && stage <= 8) EnmWheelchairHome();  // v3.38 EN338: v3.37's strays go home (any setting)
                 if (g_enmCopies > 0 || g_enmFollow > 0 || g_enmRevive > 0) EnmProbeTable();
                 g_enmExtraN = 0, g_enmExtraStage = stage, g_enmExtraRoom = room;  // v3.33 EN333: every room load parks the last room's extra files
+                g_enmBrokenN = 0, g_enmBrokenAll = 0;                              // v3.83 FIX1 JF-LOAD-001 (the same room's list)
                 g_enmHideN = 0, g_enmAwakeQN = 0;  // v3.34 EN334: (was in EnmHideAwayHome) Revive's event dogs and the followers' homes
                 if (wv == WV_LOAD) g_enmAwakeAwayN = 0;  // v3.56 ER356: the dogs' marks belong to the timeline the load left
                 ErAtRoomLoad(room, wv);  // v3.30 EN330 (before the hide: a revived follower is home)  // v3.56 ER356: by the mode and this room load's kind (was: By Room / On at every room load)

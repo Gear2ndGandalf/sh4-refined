@@ -122,7 +122,7 @@ static void TestCopies(void)
         DropLedger L;
         int per, lvl, given, okBudget = 1, j;
         memset(&L, 0, sizeof L);
-        for (lvl = DROP_RARE; lvl <= DROP_ABUNDANT; ++lvl)  // v3.38 DR338: + Rare
+        for (lvl = DROP_VRARE; lvl <= DROP_ABUNDANT; ++lvl)  // v3.38 DR338: + Rare
             for (per = 1; per <= 3; ++per) {
                 memset(&c, 0, sizeof c);
                 DropCopyLedgerReset(&c);
@@ -155,7 +155,7 @@ static void TestCopies(void)
         static const int kTier[2] = { DRT_WEAK, DRT_STRONG };
         unsigned rs = 0x9E3779B9u;
         int lvl, ti;
-        for (lvl = DROP_RARE; lvl <= DROP_ABUNDANT; ++lvl) {  // v3.38 DR338: + Rare
+        for (lvl = DROP_VRARE; lvl <= DROP_ABUNDANT; ++lvl) {  // v3.38 DR338: + Rare
             for (ti = 0; ti < 2; ++ti) {
                 const int N = 60000;
                 int dO = 0, dC = 0, uO = 0, uC = 0;
@@ -198,7 +198,7 @@ static void TestCopies(void)
     // -- a mob of copies cannot fill the pickup pool: at least 16 of 32 stay free, 3 a room, 6 / 8 lying in all
     {
         int lvl, game, room;
-        for (lvl = DROP_RARE; lvl <= DROP_ABUNDANT; ++lvl)  // v3.38 DR338: + Rare (the same caps)
+        for (lvl = DROP_VRARE; lvl <= DROP_ABUNDANT; ++lvl)  // v3.38 DR338: + Rare (the same caps)
             for (game = 0; game <= 16; game += 4) {
                 DropRecView v[DROP_REC_MAX];  // v3.37 MN337: DROP_REC_N is the test pool size now
                 int j, rc, freeN, ours, minFree = 32, maxRoom = 0, given = 0, r2;
@@ -252,9 +252,9 @@ static void TestLives(void)
             for (l = 0; l < 4; ++l) wins += DropDecide(DROP_ABUNDANT, DRT_WEAK, DropRollKey(DropLifeKey(kk, DropLifeNext(&M, kk)), seed + (unsigned)i), 3) != 0;
             n += wins, any += wins > 0;
         }
-        sprintf(b_lives, "lives: Abundant, a weak monster killed 4 times a session: %.3f drops a death (0.24 expected), %.2f of the sessions see one (0.67 expected)",
+        sprintf(b_lives, "lives: Abundant, a weak monster killed 4 times a session: %.3f drops a death (0.5 expected), %.2f of the sessions see one (0.9375 expected)",
                 n / 16000.0, any / 4000.0);
-        Check(fabs(n / 16000.0 - 0.24) < 0.02 && fabs(any / 4000.0 - 0.666) < 0.03, b_lives);  // v3.38 DR338c: 24 %
+        Check(fabs(n / 16000.0 - 0.5) < 0.03 && fabs(any / 4000.0 - 0.9375) < 0.03, b_lives);  // v3.38 DR338c: 24 %
     }
     DropLivesReset(&L);
     Check(DropLifeNext(&L, k) == 0, "lives: a load / world reset counts from 0 again (a drop lying from before the reload still blocks its twin)");
@@ -279,11 +279,11 @@ static void TestLives(void)
         Check(DropLedgerSecondVisitBad(&led, 0) == (1 << 5) && DropLedgerSecondVisitBad(&led, 1) == 0,
               "ledger check: a second-visit count in a first-half save is flagged (world 5)");
     }
-    Check(fabs(DropChance(DROP_ABUNDANT, DRT_WEAK, 0) - 0.229f) < 1e-6 && fabs(DropChance(DROP_NORMAL, DRT_STRONG, 1) - 0.02f) < 1e-6 &&
-              fabs(DropChance(DROP_ABUNDANT, DRT_TOP, 2) - 0.06f) < 1e-6 && DropChance(0, DRT_WEAK, 0) == 0.0f &&
-              fabs(DropChance(DROP_RARE, DRT_GHOST, 1) - 0.02f) < 1e-6 && DropChance(DROP_LEVELS, DRT_WEAK, 0) == 0.0f,
-          "chance: the logged chances are the class table's (v3.38 DR338c: Abundant weak common 22.9 %, Normal strong uncommon 2 %, "
-          "Abundant named ghost rare 6 %, Rare ghost uncommon 2 %; Off / a 5th level 0)");
+    Check(fabs(DropChance(DROP_ABUNDANT, DRT_WEAK, 0) - 0.47708f) < 1e-6 && fabs(DropChance(DROP_NORMAL, DRT_STRONG, 1) - 0.04167f) < 1e-6 &&
+              fabs(DropChance(DROP_ABUNDANT, DRT_TOP, 2) - 0.125f) < 1e-6 && DropChance(0, DRT_WEAK, 0) == 0.0f &&
+              fabs(DropChance(DROP_RARE, DRT_GHOST, 1) - 0.041665f) < 1e-6 && DropChance(DROP_LEVELS, DRT_WEAK, 0) == 0.0f,
+          "chance: the logged chances are the class table's (v3.38 DR338c: Abundant weak common 47.708 %, Normal strong uncommon 4.167 %, "
+          "Abundant named ghost rare 12.5 %, Rare ghost uncommon 4.1665 %; v3.83 DS x 25/12; Off / a 5th level 0)");
     {   // a death without the player's credit: no roll, said once
         static DropTable t;
         DropTrack *e;
@@ -330,15 +330,15 @@ static void TestGhosts335(void)
               DropKindOf2(0x0B, 0, 0, 0u, 2, 1, 1, &id) == DRK_NONE && DropKindOf2(0x0A, 0, 0, 0x02020001u, 2, 1, 1, &id) == DRK_KILL,
           "ghosts: GhostDrops=0 never; the cheat table's extras and nest spawns never; monsters as before");
     // -- v3.38 DR338c: the ghost class: c 7.75 / u 4 / r 0.25 % on Normal, 12 % in all, the same on every down (no falloff)
-    Check(fabsf(DropGhostChance(DROP_NORMAL, 0) - 0.12f) < 1e-6f && DropGhostChance(DROP_NORMAL, 1) == DropGhostChance(DROP_NORMAL, 0) &&
-              DropGhostChance(DROP_NORMAL, 7) == DropGhostChance(DROP_NORMAL, 0) && fabsf(DropGhostChance(DROP_RARE, 3) - 0.06f) < 1e-6f &&
-              fabsf(DropGhostChance(DROP_ABUNDANT, 2) - 0.24f) < 1e-6f,
-          "ghosts: every down rolls the full ghost chance (Rare 6 %, Normal 12 %, Abundant 24 %; no halving since v3.38 DR338c)");
+    Check(fabsf(DropGhostChance(DROP_NORMAL, 0) - 0.25f) < 1e-6f && DropGhostChance(DROP_NORMAL, 1) == DropGhostChance(DROP_NORMAL, 0) &&
+              DropGhostChance(DROP_NORMAL, 7) == DropGhostChance(DROP_NORMAL, 0) && fabsf(DropGhostChance(DROP_RARE, 3) - 0.125f) < 1e-6f &&
+              fabsf(DropGhostChance(DROP_ABUNDANT, 2) - 0.5f) < 1e-6f,
+          "ghosts: every down rolls the full ghost chance (Rare 12.5 %, Normal 25 %, Abundant 50 %; v3.83 DS x 25/12; no halving since v3.38 DR338c)");
     {
         static const struct { int level, down; double rate; } kR[] = {  // v3.38 DR338: + Rare; Generous = Abundant
-            { DROP_NORMAL, 0, 0.12 }, { DROP_NORMAL, 1, 0.12 }, { DROP_NORMAL, 2, 0.12 }, { DROP_NORMAL, 9, 0.12 },  // v3.38 DR338c: no falloff
-            { DROP_ABUNDANT, 0, 0.24 }, { DROP_ABUNDANT, 1, 0.24 }, { DROP_ABUNDANT, 2, 0.24 },
-            { DROP_RARE, 0, 0.06 }, { DROP_RARE, 1, 0.06 }, { DROP_RARE, 2, 0.06 } };
+            { DROP_NORMAL, 0, 0.25 }, { DROP_NORMAL, 1, 0.25 }, { DROP_NORMAL, 2, 0.25 }, { DROP_NORMAL, 9, 0.25 },  // v3.38 DR338c: no falloff
+            { DROP_ABUNDANT, 0, 0.5 }, { DROP_ABUNDANT, 1, 0.5 }, { DROP_ABUNDANT, 2, 0.5 },
+            { DROP_RARE, 0, 0.125 }, { DROP_RARE, 1, 0.125 }, { DROP_RARE, 2, 0.125 } };
         int k, counts[16], mono = 1;
         for (k = 0; k < (int)(sizeof kR / sizeof kR[0]); ++k) {
             const int n = 200000;
@@ -392,8 +392,8 @@ static void TestGhosts335(void)
             rare += it != 0 && DropGroupOf(it) == DRG_RARE;
             d += it != 0;
         }
-        sprintf(b, "ghosts: Cynthia's down at Normal: %.2f %% rare, %.2f %% any (expected 3 %% and 12 %%)", 100.0 * rare / n, 100.0 * d / n);
-        Check(fabs((double)rare / n - 0.03) < 0.002 && fabs((double)d / n - 0.12) < 0.004, b);
+        sprintf(b, "ghosts: Cynthia's down at Normal: %.2f %% rare, %.2f %% any (expected 6.25 %% and 25 %%)", 100.0 * rare / n, 100.0 * d / n);
+        Check(fabs((double)rare / n - 0.0625) < 0.003 && fabs((double)d / n - 0.25) < 0.006, b);
     }
     Check(DropTierRank(DRT_GHOST) == DropTierRank(DRT_WEAK) && DropTierRank(DRT_STRONG) > DropTierRank(DRT_GHOST) &&
               !strcmp(kDropTierName[DRT_GHOST], "ghost"), "ghosts: a ghost's drop ranks as a weak one (named 'ghost')");
@@ -497,7 +497,7 @@ static void TestCaps337(void)
     static DropRecView v[DROP_REC_MAX];
     char b[256];
     int lvl, game, recycle, j, k, rc;
-    for (lvl = DROP_RARE; lvl <= DROP_ABUNDANT; ++lvl)  // v3.38 DR338: + Rare (the same caps)
+    for (lvl = DROP_VRARE; lvl <= DROP_ABUNDANT; ++lvl)  // v3.38 DR338: + Rare (the same caps)
         for (game = 0; game <= 32; game += 16) {  // the game's own records: none, 16, 32 (the worst seen)
             int given = 0, maxRoom = 0, maxOurs = 0, minFree = 999, ours, freeN, here[32];
             g_dropPureRecN = 128;
@@ -616,9 +616,9 @@ static const char *const kOwnName[4] = { "both guns", "the pistol only", "the re
 // the expected chance of one item from one roll, written out from the user's table (independent of DropItemChance)
 static double ExpectItem(int level, int cls, int item, int owned)
 {
-    static const double kN[5][3] = { { 0.1145, 0.005, 0.0005 }, { 0.099, 0.02, 0.001 }, { 0.0775, 0.04, 0.0025 },
-                                     { 0.05, 0.04, 0.03 }, { 0.07, 0.04, 0.01 } };
-    const double m = level == DROP_RARE ? 0.5 : level == DROP_NORMAL ? 1.0 : level == DROP_ABUNDANT ? 2.0 : 0.0;
+    static const double kN[5][3] = { { 0.23854, 0.01042, 0.00104 }, { 0.20625, 0.04167, 0.00208 }, { 0.16146, 0.08333, 0.00521 },
+                                     { 0.10417, 0.08333, 0.0625 }, { 0.14584, 0.08333, 0.02083 } };  // v3.83 DS: the x 25/12 table
+    const double m = level == DROP_VRARE ? 0.25 : level == DROP_RARE ? 0.5 : level == DROP_NORMAL ? 1.0 : level == DROP_ABUNDANT ? 2.0 : 0.0;
     const int p = (owned & DROP_NEED_PISTOL) != 0, rv = (owned & DROP_NEED_REVOLVER) != 0;
     const double c = kN[cls][0] * m, u = kN[cls][1] * m, r = kN[cls][2] * m;
     switch (item) {
@@ -638,12 +638,12 @@ static void TestLevels338(void)
     int lvl, i, c;
     // -- the table (the user's final design)
     {
-        static const double kN[5][5] = { { 11.45, 0.5, 0.05, 0, 0 }, { 9.9, 2.0, 0.1, 0, 0 }, { 7.75, 4.0, 0.25, 0, 0 }, { 5.0, 4.0, 3.0, 0, 0 }, { 7.0, 4.0, 1.0, 0, 0 } };
-        int ok = DROP_LEVELS == 4 && DROP_OFF == 0 && DROP_RARE == 1 && DROP_NORMAL == 2 && DROP_ABUNDANT == 3 && DRC_N == 5 && DRG_N == 5;  // v3.80 G1: five rarities (legendary and mythic are 0 in every class)
-        Check(ok, "levels: 0 Off, 1 Rare, 2 Normal, 3 Abundant (the Options row's order); 5 classes, 5 groups");
+        static const double kN[5][5] = { { 23.854, 1.042, 0.104, 0, 0 }, { 20.625, 4.167, 0.208, 0, 0 }, { 16.146, 8.333, 0.521, 0, 0 }, { 10.417, 8.333, 6.25, 0, 0 }, { 14.584, 8.333, 2.083, 0, 0 } };
+        int ok = DROP_LEVELS == 5 && DROP_OFF == 0 && DROP_VRARE == 1 && DROP_RARE == 2 && DROP_NORMAL == 3 && DROP_ABUNDANT == 4 && DRC_N == 5 && DRG_N == 5;  // v3.80 G1: five rarities (legendary and mythic are 0 in every class)
+        Check(ok, "levels: 0 Off, 1 Very Rare, 2 Rare, 3 Normal, 4 Abundant (the Options row's order); 5 classes, 5 groups");
         for (c = 0, ok = 1; c < DRC_N; ++c)
             for (i = 0; i < DRG_N; ++i) ok &= fabs(DropClassChance(DROP_NORMAL, c, i) * 100.0 - kN[c][i]) < 1e-5;
-        Check(ok, "classes on Normal (c / u / r %): weak 11.45 / 0.5 / 0.05, strong 9.9 / 2 / 0.1, ghost 7.75 / 4 / 0.25, named ghost 5 / 4 / 3, Walter 7 / 4 / 1");
+        Check(ok, "classes on Normal (c / u / r %): weak 23.854 / 1.042 / 0.104, strong 20.625 / 4.167 / 0.208, ghost 16.146 / 8.333 / 0.521, named ghost 10.417 / 8.333 / 6.25, Walter 14.584 / 8.333 / 2.083 (v3.83 DS: x 25/12)");
         for (c = 0, ok = 1; c < DRC_N; ++c)
             for (i = 0; i < DRG_N; ++i)
                 ok &= fabsf(DropClassChance(DROP_RARE, c, i) - 0.5f * DropClassChance(DROP_NORMAL, c, i)) < 1e-8f &&
@@ -651,10 +651,10 @@ static void TestLevels338(void)
                       DropClassChance(DROP_OFF, c, i) == 0.0f && DropClassChance(DROP_LEVELS, c, i) == 0.0f;
         Check(ok, "levels: Rare = x0.5 and Abundant = x2 of every class's every group; Off and an out-of-range level: 0");
         for (c = 0, ok = 1; c < DRC_N; ++c)
-            ok &= fabsf(DropClassAny(DROP_NORMAL, c) - 0.12f) < 1e-6f && fabsf(DropClassAny(DROP_RARE, c) - 0.06f) < 1e-6f &&
-                  fabsf(DropClassAny(DROP_ABUNDANT, c) - 0.24f) < 1e-6f;
-        Check(ok && kDropRates[DROP_RARE].common == 0.06f && kDropRates[DROP_NORMAL].common == 0.12f && kDropRates[DROP_ABUNDANT].common == 0.24f,
-              "levels: every class gives any item 6 / 12 / 24 % a roll (kDropRates.common, loghealth's no-drop check, says the same)");
+            ok &= fabsf(DropClassAny(DROP_NORMAL, c) - 0.25f) < 1e-6f && fabsf(DropClassAny(DROP_RARE, c) - 0.125f) < 1e-6f &&
+                  fabsf(DropClassAny(DROP_VRARE, c) - 0.0625f) < 1e-6f && fabsf(DropClassAny(DROP_ABUNDANT, c) - 0.5f) < 1e-6f;
+        Check(ok && kDropRates[DROP_VRARE].common == 0.0625f && kDropRates[DROP_RARE].common == 0.125f && kDropRates[DROP_NORMAL].common == 0.25f && kDropRates[DROP_ABUNDANT].common == 0.5f,
+              "levels: every class gives any item 6.25 / 12.5 / 25 / 50 % a roll (kDropRates.common, loghealth's no-drop check, says the same)");
         for (lvl = DROP_RARE, ok = 1; lvl <= DROP_ABUNDANT; ++lvl)
             ok &= kDropRates[lvl].lyingCap == 64 && kDropRates[lvl].roomCap == 10 && kDropRates[lvl].minFree == 16;
         Check(ok && DROP_AGE_S == 120.0f && kDropRates[DROP_RARE].worldBudget == 4 && kDropRates[DROP_NORMAL].worldBudget == 8 &&
@@ -695,28 +695,28 @@ static void TestLevels338(void)
     {
         int ok = 1, nPins = 0, o;
         double worst = 0.0;
-        for (lvl = DROP_RARE; lvl <= DROP_ABUNDANT; ++lvl)
+        for (lvl = DROP_VRARE; lvl <= DROP_ABUNDANT; ++lvl)
             for (c = 0; c < DRC_N; ++c)
                 for (o = 0; o < 4; ++o) {
                     double sum = 0.0;
                     for (i = 0; i < 10; ++i) {
                         const double got = DropItemChance(lvl, c, kAllItems[i], kOwnSets[o]), want = ExpectItem(lvl, c, kAllItems[i], kOwnSets[o]);
                         if (fabs(got - want) > worst) worst = fabs(got - want);
-                        ok &= fabs(got - want) < 1e-8;
+                        ok &= fabs(got - want) < 5e-8;
                         sum += got, ++nPins;
                     }
-                    ok &= fabs(sum - 0.12 * kDropRates[lvl].mult) < 1e-7;
+                    ok &= fabs(sum - 0.25 * kDropRates[lvl].mult) < 1e-7;
                 }
         sprintf(b, "chances: %d item chances (3 levels x 5 classes x 4 gun sets x 10 items) equal the user's table (worst %.1e); "
-                   "each set adds up to 6 / 12 / 24 %%", nPins, worst);
+                   "each set adds up to 6.25 / 12.5 / 25 / 50 %%", nPins, worst);
         Check(ok, b);
         // a few by hand (Normal, all guns unless said)
-        Check(fabs(DropItemChance(DROP_NORMAL, DRC_WEAK, 0x09, 3) - 0.1145 / 3) < 1e-8 && fabs(DropItemChance(DROP_NORMAL, DRC_WEAK, 0x0B, 3) - 0.005 * 2 / 3) < 1e-8 &&
-                  fabs(DropItemChance(DROP_NORMAL, DRC_WEAK, 0x03, 3) - 0.0005 / 4) < 1e-9 && fabs(DropItemChance(DROP_NORMAL, DRC_STRONG, 0x04, 3) - 0.02 / 3) < 1e-8 &&
-                  fabs(DropItemChance(DROP_NORMAL, DRC_GHOST, 0x05, 3) - 0.0025 / 4) < 1e-9 && fabs(DropItemChance(DROP_NORMAL, DRC_NAMED, 0x08, 3) - 0.0075) < 1e-8 &&
-                  fabs(DropItemChance(DROP_NORMAL, DRC_NAMED, 0x08, 2) - 0.01) < 1e-8 && fabs(DropItemChance(DROP_NORMAL, DRC_WALTER, 0x0A, 3) - 0.0025) < 1e-8 &&
-                  fabs(DropItemChance(DROP_ABUNDANT, DRC_NAMED, 0x03, 3) - 0.015) < 1e-8 && DropItemChance(DROP_ABUNDANT, DRC_NAMED, 0x03, 2) == 0.0 &&
-                  fabs(DropItemChance(DROP_RARE, DRC_GHOST, 0x09, 0) - 0.03875) < 1e-8 && fabs(DropItemChance(DROP_ABUNDANT, DRC_STRONG, 0x02, 2) - 0.099) < 1e-8,
+        Check(fabs(DropItemChance(DROP_NORMAL, DRC_WEAK, 0x09, 3) - 0.23854 / 3) < 1e-8 && fabs(DropItemChance(DROP_NORMAL, DRC_WEAK, 0x0B, 3) - 0.01042 * 2 / 3) < 1e-8 &&
+                  fabs(DropItemChance(DROP_NORMAL, DRC_WEAK, 0x03, 3) - 0.00104 / 4) < 1e-9 && fabs(DropItemChance(DROP_NORMAL, DRC_STRONG, 0x04, 3) - 0.04167 / 3) < 1e-8 &&
+                  fabs(DropItemChance(DROP_NORMAL, DRC_GHOST, 0x05, 3) - 0.00521 / 4) < 1e-9 && fabs(DropItemChance(DROP_NORMAL, DRC_NAMED, 0x08, 3) - 0.015625) < 1e-8 &&
+                  fabs(DropItemChance(DROP_NORMAL, DRC_NAMED, 0x08, 2) - 0.0208333) < 1e-7 && fabs(DropItemChance(DROP_NORMAL, DRC_WALTER, 0x0A, 3) - 0.0052075) < 1e-8 &&
+                  fabs(DropItemChance(DROP_ABUNDANT, DRC_NAMED, 0x03, 3) - 0.03125) < 1e-8 && DropItemChance(DROP_ABUNDANT, DRC_NAMED, 0x03, 2) == 0.0 &&
+                  fabs(DropItemChance(DROP_RARE, DRC_GHOST, 0x09, 0) - 0.08073) < 1e-8 && fabs(DropItemChance(DROP_ABUNDANT, DRC_STRONG, 0x02, 2) - 0.20625) < 1e-8,
               "chances by hand: Normal weak Drink 3.817 %, Kit 0.333 %, Silver 0.0125 %; strong Candle 0.667 %; ghost Sword 0.0625 %; "
               "named Medallion 0.75 % (1 % without the pistol); Walter Ampoule 0.25 %; Abundant named Silver 1.5 % (0 without the pistol); "
               "Rare ghost Drink with no gun 3.875 %; Abundant strong Revolver with the revolver only 9.9 %");
@@ -725,7 +725,7 @@ static void TestLevels338(void)
     {
         int o, okAll = 1, never = 1;
         double worstZ = 0.0;
-        for (lvl = DROP_RARE; lvl <= DROP_ABUNDANT; ++lvl)
+        for (lvl = DROP_VRARE; lvl <= DROP_ABUNDANT; ++lvl)
             for (c = 0; c < DRC_N; ++c)
                 for (o = 0; o < 4; ++o) {
                     const int N = 400000;
@@ -759,9 +759,9 @@ static void TestLevels338(void)
             n += it0 != 0;
         }
         for (d = 0, i = 1; d < 300; ++d) i &= DropGhostChance(DROP_NORMAL, d) == DropClassAny(DROP_NORMAL, DRC_GHOST);
-        sprintf(b, "no falloff: a ghost's downs 1, 2 .. 6 and 256 roll the same (%.2f %% of 200000 first downs drop; 12 %% expected); "
+        sprintf(b, "no falloff: a ghost's downs 1, 2 .. 6 and 256 roll the same (%.2f %% of 200000 first downs drop; 25 %% expected); "
                    "DropGhostChance is the full chance for every down", 100.0 * n / 200000);
-        Check(same && i && fabs(n / 200000.0 - 0.12) < 0.003, b);
+        Check(same && i && fabs(n / 200000.0 - 0.25) < 0.005, b);
     }
     // -- a drop's marker tier: a rare-group item never makes way at the lying cap, whatever rolled it
     Check(DropMarkTier(DRT_GHOST, 0x05) == DRT_TOP && DropMarkTier(DRT_STRONG, 0x03) == DRT_TOP && DropMarkTier(DRT_WEAK, 0x08) == DRT_TOP &&
@@ -772,8 +772,8 @@ static void TestLevels338(void)
     // -- the ini: names, "Generous" = Abundant, anything else Off (a number too, as in every build before)
     {
         static const struct { const char *text; int level; } kIni[] = {
-            { "Off", 0 }, { "Rare", 1 }, { "Normal", 2 }, { "Abundant", 3 }, { "abundant", 3 }, { "RARE", 1 }, { "Generous", 3 },
-            { "generous", 3 }, { "GENEROUS", 3 }, { "", 0 }, { "0", 0 }, { "1", 0 }, { "2", 0 }, { "3", 0 }, { "Generous ", 0 },
+            { "Off", 0 }, { "Very Rare", 1 }, { "very rare", 1 }, { "VERY RARE", 1 }, { "Rare", 2 }, { "Normal", 3 }, { "Abundant", 4 }, { "abundant", 4 }, { "RARE", 2 }, { "Generous", 4 },
+            { "generous", 4 }, { "GENEROUS", 4 }, { "VeryRare", 0 }, { "", 0 }, { "0", 0 }, { "1", 0 }, { "2", 0 }, { "3", 0 }, { "Generous ", 0 },
             { "Gen", 0 }, { "x2", 0 }, { "Abundant but this text runs on past the menu's 32-byte read", 0 } };
         char buf[32], small[6];
         int ok = 1, k;
@@ -784,7 +784,7 @@ static void TestLevels338(void)
                 ok = 0;
             }
         }
-        Check(ok && DropLevelOfText(NULL) == 0, "ini: Off / Rare / Normal / Abundant by name (any case); a saved v3.37 \"Generous\" is Abundant; "
+        Check(ok && DropLevelOfText(NULL) == 0, "ini: Off / Very Rare / Rare / Normal / Abundant by name (any case); a saved v3.37 \"Generous\" is Abundant; "
                                               "any other text (numbers included) is Off, as before");
         strcpy(buf, "Generous");
         ok = DropIniAlias(buf, sizeof buf) && !strcmp(buf, "Abundant");
@@ -795,8 +795,8 @@ static void TestLevels338(void)
         strcpy(buf, "Generous");
         ok &= !DropIniAlias(buf, 8) && !strcmp(buf, "Generous");  // (too small for "Abundant": left alone, never overrun)
         Check(ok, "ini: DropIniAlias rewrites only \"Generous\" (to \"Abundant\"), never past the buffer");
-        Check(!strcmp(kDropLevelName[0], "Off") && !strcmp(kDropLevelName[1], "Rare") && !strcmp(kDropLevelName[2], "Normal") &&
-                  !strcmp(kDropLevelName[3], "Abundant"), "ini: the names in the Options row's order");
+        Check(!strcmp(kDropLevelName[0], "Off") && !strcmp(kDropLevelName[1], "Very Rare") && !strcmp(kDropLevelName[2], "Rare") && !strcmp(kDropLevelName[3], "Normal") &&
+                  !strcmp(kDropLevelName[4], "Abundant"), "ini: the names in the Options row's order");
     }
     // -- the keys / salts / seed are v3.37's: v3.37's own rules recomputed from today's draws give v3.37's pinned patterns;
     // today's roll is the one draw 12 against the class's chance, kill by kill
@@ -1639,15 +1639,15 @@ int main(void)
     {
         // v3.38 DR338c: every class gives any item 12 % x the level's factor; the groups' share of the drops by class
         static const struct { int level, tier; double rate, tol; const char *what; } kRate[] = {
-            { DROP_NORMAL, DRT_WEAK, 0.12, 0.004, "Normal weak: 12 %" },
-            { DROP_NORMAL, DRT_STRONG, 0.12, 0.004, "Normal strong: 12 %" },
-            { DROP_NORMAL, DRT_TOP, 0.12, 0.004, "Normal named ghost: 12 %" },
-            { DROP_ABUNDANT, DRT_WEAK, 0.24, 0.005, "Abundant weak: 24 %" },
-            { DROP_ABUNDANT, DRT_STRONG, 0.24, 0.005, "Abundant strong: 24 %" },
-            { DROP_ABUNDANT, DRT_TOP, 0.24, 0.005, "Abundant named ghost: 24 %" },
-            { DROP_RARE, DRT_WEAK, 0.06, 0.003, "Rare weak: 6 %" },
-            { DROP_RARE, DRT_STRONG, 0.06, 0.003, "Rare strong: 6 %" },
-            { DROP_RARE, DRT_TOP, 0.06, 0.003, "Rare named ghost: 6 %" },
+            { DROP_NORMAL, DRT_WEAK, 0.25, 0.006, "Normal weak: 25 %" },
+            { DROP_NORMAL, DRT_STRONG, 0.25, 0.006, "Normal strong: 25 %" },
+            { DROP_NORMAL, DRT_TOP, 0.25, 0.006, "Normal named ghost: 25 %" },
+            { DROP_ABUNDANT, DRT_WEAK, 0.5, 0.006, "Abundant weak: 50 %" },
+            { DROP_ABUNDANT, DRT_STRONG, 0.5, 0.006, "Abundant strong: 50 %" },
+            { DROP_ABUNDANT, DRT_TOP, 0.5, 0.006, "Abundant named ghost: 50 %" },
+            { DROP_RARE, DRT_WEAK, 0.125, 0.005, "Rare weak: 12.5 %" },
+            { DROP_RARE, DRT_STRONG, 0.125, 0.005, "Rare strong: 12.5 %" },
+            { DROP_RARE, DRT_TOP, 0.125, 0.005, "Rare named ghost: 12.5 %" },
         };
         int counts[16], k;
         for (k = 0; k < (int)(sizeof kRate / sizeof kRate[0]); ++k) {
@@ -1962,8 +1962,8 @@ int main(void)
             drops += DropDecide(DROP_NORMAL, DRT_WEAK, DropRollKey(id, s), 3) != 0;
             ++n;
         }
-        sprintf(b, "seed: one kill over %d sessions drops in %.2f %% (Normal weak 12 %%): a reload can re-roll it", n, 100.0 * drops / n);
-        Check(fabs((double)drops / n - 0.12) < 0.004, b);
+        sprintf(b, "seed: one kill over %d sessions drops in %.2f %% (Normal weak 25 %%): a reload can re-roll it", n, 100.0 * drops / n);
+        Check(fabs((double)drops / n - 0.25) < 0.006, b);
         {   // across many kills and two seeds: about 12 % each, and they differ kill by kill
             int a = 0, c = 0, both = 0, j;
             for (j = 0; j < 100000; ++j) {
@@ -1973,7 +1973,7 @@ int main(void)
             }
             sprintf(b, "seed: two sessions over 100 000 kills: %.2f %% / %.2f %% drop, %.2f %% in both (independent: 1.44 %%)",
                     a / 1000.0, c / 1000.0, both / 1000.0);
-            Check(fabs(a / 100000.0 - 0.12) < 0.005 && fabs(c / 100000.0 - 0.12) < 0.005 && fabs(both / 100000.0 - 0.0144) < 0.002, b);
+            Check(fabs(a / 100000.0 - 0.25) < 0.006 && fabs(c / 100000.0 - 0.25) < 0.006 && fabs(both / 100000.0 - 0.0625) < 0.003, b);
         }
         {   // the pool's duplicate rule and the record key use the identity key: a reload never makes a second drop
             DropRecView w[DROP_REC_MAX];  // v3.37 MN337

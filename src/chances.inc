@@ -81,16 +81,16 @@ static char g_cnTblTitle[64];
 static int g_cnTblRev;                   // GrIn.rev: the table's texts are pointers into g_cnDiff, so a rebuild must differ in the input
 typedef struct { int lp, preset, mode, after; LONG dt, wt0, wt1, wt2; } CnTSig;
 static CnTSig g_cnTSig;
-typedef struct { int arg, stopDir; unsigned pressMs, soundMs; WtRep rep; } CnHold;
-static CnHold g_cnh = { -1, 0, 0, 0, { 0, 0, 0 } };
+typedef struct { int arg; unsigned pressMs, soundMs; HrHold hr; } CnHold;  // v3.83 RZ: hr = holdrep_sim.h's clock (stop = the refusal's direction)
+static CnHold g_cnh = { -1, 0, 0, { 0, 0, 0, 0, 0, 0 } };
 static LONG g_cnQ, g_cnQRefuse;
 static int g_cnGraphOn;                  // GraphSet was called for the page shown
 typedef struct { int lp, enemy, item, style, rate; LONG dt, wt; } CnSig;  // (Item Rarity: enemy = -1)
 static CnSig g_cnSig;
-static float CnDropMult(void)  // v3.81 G1: the Drop Rate's factor the game's roll uses (drops.inc kDropRates; Off 0, Rare 0.5, Normal 1, Abundant 2)
+static float CnDropMult(void)  // v3.81 G1: the Drop Rate's factor the game's roll uses (drops.inc kDropRates; Off 0, Very Rare 0.25, Rare 0.5, Normal 1, Abundant 2)
 {
     const int r = g_gp[GP_DROP];
-    return kDropRates[(unsigned)r < DROP_LEVELS ? r : 2].mult;
+    return kDropRates[(unsigned)r < DROP_LEVELS ? r : DROP_NORMAL].mult;
 }
 
 static void CnTexts(void)  // OlLayoutBuild, before the pages
@@ -596,7 +596,7 @@ static void CnPresetEnter(void)
     if (r > 0) CnClick();
     else CnBuzz();
 }
-// one step of a value row: dir -1 / +1, pts = the hold's tenths (WtRepStep). 1 = moved, 0 = refused (grey / the end)
+// one step of a value row: dir -1 / +1, pts = the hold's steps in the row's own unit (HrFrame). 1 = moved, 0 = refused (grey / the end)
 static int CnStep(int arg, int dir, int pts)
 {
     int cur, nv, got, row = g_cnEnemy;
@@ -777,8 +777,8 @@ static void CnTuneEnter(void)
 }
 static void CnLeave(void)  // the cursor left the row / Options opened again: forget the hold; the graph goes off
 {
-    g_cnh.arg = -1, g_cnh.stopDir = 0;
-    WtRepReset(&g_cnh.rep);
+    g_cnh.arg = -1, g_cnh.hr.stop = 0;
+    HrReset(&g_cnh.hr);
     GraphOff();  // v3.79 R2: always (Options closing or opening: no graph, whatever g_cnGraphOn says)
     g_cnGraphOn = 0;
     memset(&g_cnSig, 0, sizeof g_cnSig);
@@ -789,9 +789,20 @@ static void CnLeave(void)  // the cursor left the row / Options opened again: fo
     g_cnAfter = -1;                           // v3.80 G3: the page was left: the table is the comparison again
     memset(&g_cnTSig, 0, sizeof g_cnTSig);
 }
+// v3.83 RZ (R1): the hold clock's row step and apply (holdrep_sim.h HrFrame)
+typedef struct { int arg, held, byMouse, pts, dir; } CnApplyCtx;
+static int CnStepMilli(int arg) { return arg <= CNR_RWEAPON ? CN_SHARE_BP * 10 : arg == CNR_DCHANCE ? CN_NUM_STEP : CN_CELL_STEP; }  // thousandths of a percent
+static int CnApplyHold(void *ctx, int steps)
+{
+    CnApplyCtx *c = (CnApplyCtx *)ctx;
+    int pts = steps;
+    if (!c->held && (c->arg == CNR_CHANCE || c->arg == CNR_DCHANCE)) pts *= WtPressTenths(WtHeldOk(), c->byMouse);  // a tap on a number row without 0x5542A0 (no hold exists then): the old 10 ticks
+    c->pts = pts;
+    return CnStep(c->arg, steps < 0 ? -1 : 1, pts);
+}
 static int CnRowInput(int arg)  // the page input calls the cursor row's input every frame
 {
-    int press, held, pts, byMouse = 0, moved, dir;
+    int press, held, byMouse = 0;
     const unsigned now = WtNowMs();
     if (arg == CNR_PRESET) {  // v3.78 V378-003: the confirm lives only while the cursor stays on this row (a gap of frames = it was elsewhere)
         if (g_cnPresetArm >= 0 && CnPresetArmFrame(g_cnPresetArm, now, g_cnPresetSeen) < 0) {
@@ -844,15 +855,15 @@ static int CnRowInput(int arg)  // the page input calls the cursor row's input e
         return 0;
     }
     if (arg != g_cnh.arg) {
-        g_cnh.arg = arg, g_cnh.stopDir = 0;
-        WtRepReset(&g_cnh.rep);
+        g_cnh.arg = arg, g_cnh.hr.stop = 0;
+        HrReset(&g_cnh.hr);
     }
     press = WtPressDir(&byMouse);
     held = WtHeldDir();
     if (press && now - g_cnh.pressMs < 12) press = 0;
     if (press) g_cnh.pressMs = now;
-    if (held != g_cnh.stopDir) g_cnh.stopDir = 0;
-    if (g_cnh.stopDir) return 0;
+    if (held != g_cnh.hr.stop) g_cnh.hr.stop = 0;
+    if (g_cnh.hr.stop) return 0;
     if (arg == CNR_PRESET && FcComboOk()) {  // v3.78 CH378b: Enter (or a click on the label)
         CnPresetEnter();
         return 0;
@@ -869,33 +880,31 @@ static int CnRowInput(int arg)  // the page input calls the cursor row's input e
         else CnBuzz();  // v3.82 FT: a refused step (no item passes the filter) buzzes like the other refused actions
         return 0;
     }
-    pts = WtRepStep(&g_cnh.rep, held, press, now);
-    if (!pts) return 0;
-    if (!held) pts *= WtPressTenths(WtHeldOk(), byMouse);
-    else if (arg == CNR_CHANCE && g_cnh.rep.dir == held) pts *= CnCellRamp(now - g_cnh.rep.t0);  // v3.81 G3: a long hold on a cell speeds up
-    {
-        dir = held ? held : press;
-        if (!dir) return 0;
-        if (CnRowGrey(arg)) {  // grey: the buzzer once per press
-            if (press) CnBuzz();
-            g_cnh.stopDir = held;
-            WtRepReset(&g_cnh.rep);
-            return 0;
-        }
-        moved = CnStep(arg, dir, pts);
+    if (CnRowGrey(arg)) {  // grey: the buzzer once per press
+        if (!(held ? held : press)) return 0;
+        if (press) CnBuzz();
+        g_cnh.hr.stop = held;
+        HrReset(&g_cnh.hr);
+        return 0;
     }
-    if (moved) {
-        if (now - g_cnh.soundMs >= 60) {
-            CnClick();
-            g_cnh.soundMs = now;
+    // v3.83 RZ (R1): one clock for every value row (holdrep_sim.h), in the row's own step: a share 0.5 %, an Enemy Drops number
+    // 0.05 %, a Fine Tune cell 0.01 %; the cap (1 % a call) is applied to the final count; a refused step is retried as one step
+    {
+        CnApplyCtx c;
+        int r;
+        c.arg = arg, c.held = held, c.byMouse = byMouse, c.pts = 0, c.dir = held ? held : press;
+        r = HrFrame(&g_cnh.hr, held, press, now, CnStepMilli(arg), CnApplyHold, &c);
+        if (r == HR_MOVED) {
+            if (now - g_cnh.soundMs >= 60) {
+                CnClick();
+                g_cnh.soundMs = now;
+            }
+            if (LogQuota(&g_cnQ, 60)) LogV("chances: row %d (%s%s%s): %+d step(s)%s", arg, g_cnEnemy < WT_N_ENEMIES ? kCnEnemyName[g_cnEnemy] : "?",
+                                           arg == CNR_CHANCE ? " / " : "", arg == CNR_CHANCE ? kCnItemName[g_cnItem] : "", c.dir * CnTicks(c.pts), held ? " (held)" : "");
+        } else if (r == HR_ENDED) {
+            CnBuzz();  // the end of the range (or the 100 % clamp), even as one step: once, then the repeat waits until the key is let go or reversed
+            if (LogQuota(&g_cnQRefuse, 40)) LogV("chances: row %d at its end", arg);
         }
-        if (LogQuota(&g_cnQ, 60)) LogV("chances: row %d (%s%s%s): %+d step(s)%s", arg, g_cnEnemy < WT_N_ENEMIES ? kCnEnemyName[g_cnEnemy] : "?",
-                                       arg == CNR_CHANCE ? " / " : "", arg == CNR_CHANCE ? kCnItemName[g_cnItem] : "", dir * CnTicks(pts), held ? " (held)" : "");
-    } else {
-        CnBuzz();  // the end of the range (or the 100 % clamp): once, then the repeat waits until the key is let go
-        g_cnh.stopDir = held;
-        WtRepReset(&g_cnh.rep);
-        if (LogQuota(&g_cnQRefuse, 40)) LogV("chances: row %d at its end", arg);
     }
     return 0;
 }
@@ -941,6 +950,7 @@ static void CnFrame(int lp)
         fl = WtSupplyShares(s);
         CnFillRarityGraph(&rg, &t, s, (fl & WTP_TILT) != 0, g_cnRi, (unsigned)g_cnStyleRa < GR_STYLES ? (int)g_cnStyleRa : GR_BARS, CN_GRAPH_X, y,
                           CN_GRAPH_W, CN_GRAPH_BOTTOM - y, rtitle, sizeof rtitle, CnDropMult());
+        rg.pair = 1;  // v3.83 DS (R3): Pie = the pie + the drops-only pie (graph_sim.h GrPie2; other styles ignore it)
         GraphSet(&rg, lp);
         g_cnGraphOn = 1;
         g_cnSig = now;
@@ -995,6 +1005,7 @@ static void CnFrame(int lp)
     fl = WtSupplyShares(s);
     CnFillGraph(&gi, &t, g_cnEnemy, now.item, (unsigned)g_cnStyle < GR_STYLES ? (int)g_cnStyle : GR_BARS, s, (fl & WTP_TILT) != 0, CN_GRAPH_X, y,
                 CN_GRAPH_W, CN_GRAPH_BOTTOM - y, title, sizeof title, CnDropMult());
+    gi.pair = lp == LP_DROPS;  // v3.83 DS (R3): Enemy Drops' Pie gets the drops-only pie too; Fine Tune keeps the one pie
     GraphSet(&gi, lp);
     g_cnGraphOn = 1;
     g_cnSig = now;

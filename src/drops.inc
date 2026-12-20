@@ -122,11 +122,12 @@
 // the number, so the new order changes no saved setting). The Options row's values (gameplay.inc kGpName[GP_DROP]) are
 // these names in this order (DropsInstall checks it).
 #define DROP_OFF 0
-#define DROP_RARE 1
-#define DROP_NORMAL 2
-#define DROP_ABUNDANT 3
-#define DROP_LEVELS 4          // v3.38 DR338 (was 3)
-static const char *const kDropLevelName[DROP_LEVELS] = { "Off", "Rare", "Normal", "Abundant" };  // v3.38 DR338
+#define DROP_VRARE 1           // v3.83 DS: x0.25 (ini word "Very Rare"); the levels after it moved up by one (the ini keeps names, never numbers)
+#define DROP_RARE 2
+#define DROP_NORMAL 3
+#define DROP_ABUNDANT 4
+#define DROP_LEVELS 5          // v3.38 DR338 (was 3); v3.83 DS: + Very Rare
+static const char *const kDropLevelName[DROP_LEVELS] = { "Off", "Very Rare", "Rare", "Normal", "Abundant" };  // v3.38 DR338; v3.83 DS
 #define DROP_TRACK_MAX 96
 #ifdef DROP_PURE_ONLY  // v3.35 PK335: the native test sees the stock pool
 // v3.37 MN337: the test sets the pool size (32 = the stock pool, 128 = the moved one; the 64 lying cap needs 128)
@@ -159,19 +160,20 @@ enum { DI_CYNTHIA, DI_JASPER, DI_ANDREW, DI_RICHARD, DI_WALTER };
 typedef struct { float common; int worldBudget, lyingCap, roomCap, minFree; float mult; } DropRates;
 static const DropRates kDropRates[DROP_LEVELS] = {
     { 0.0f, 0, 0, 0, 32, 0.0f },
-    { 0.06f, 4, DROP_LYING_CAP, DROP_ROOM_CAP, DROP_MIN_FREE, 0.5f },   // v3.38 DR338c Rare: x0.5 (1 roll in 16.7 gives an item)
-    { 0.12f, 8, DROP_LYING_CAP, DROP_ROOM_CAP, DROP_MIN_FREE, 1.0f },   // Normal: x1 (1 in 8.3)
-    { 0.24f, 15, DROP_LYING_CAP, DROP_ROOM_CAP, DROP_MIN_FREE, 2.0f },  // Abundant (v3.37 Generous): x2 (1 in 4.2)
+    { 0.0625f, 2, DROP_LYING_CAP, DROP_ROOM_CAP, DROP_MIN_FREE, 0.25f },  // v3.83 DS Very Rare: x0.25 (1 roll in 16 gives an item; No Drop 93.75 %)
+    { 0.125f, 4, DROP_LYING_CAP, DROP_ROOM_CAP, DROP_MIN_FREE, 0.5f },    // v3.38 DR338c Rare: x0.5 (1 in 8; v3.83 DS: 12.5 %)
+    { 0.25f, 8, DROP_LYING_CAP, DROP_ROOM_CAP, DROP_MIN_FREE, 1.0f },     // Normal: x1 (1 in 4; v3.83 DS: was 1 in 8.3)
+    { 0.5f, 15, DROP_LYING_CAP, DROP_ROOM_CAP, DROP_MIN_FREE, 2.0f },     // Abundant (v3.37 Generous): x2 (1 in 2)
 };
 // v3.38 DR338c: the classes and their Normal chances of the three groups (the user's final table)
 enum { DRC_WEAK, DRC_STRONG, DRC_GHOST, DRC_NAMED, DRC_WALTER, DRC_N };
 enum { DRG_COMMON, DRG_UNCOMMON, DRG_RARE, DRG_LEGENDARY, DRG_MYTHIC, DRG_N };  // v3.80 G1: five rarities (the class table gives the last two 0)
 static const float kDropClassNormal[DRC_N][DRG_N] = {
-    { 0.1145f, 0.005f, 0.0005f, 0.0f, 0.0f },  // weak monster: common 11.45 %, uncommon 0.5 %, rare 0.05 %
-    { 0.099f, 0.02f, 0.001f, 0.0f, 0.0f },     // strong monster: 9.9 / 2 / 0.1 %
-    { 0.0775f, 0.04f, 0.0025f, 0.0f, 0.0f },   // ghost (victims' ghosts, the Patient, their copies): 7.75 / 4 / 0.25 %
-    { 0.05f, 0.04f, 0.03f, 0.0f, 0.0f },       // named ghost (Cynthia, Jasper, Andrew, Richard, their copies): 5 / 4 / 3 %
-    { 0.07f, 0.04f, 0.01f, 0.0f, 0.0f },       // Walter (the stalker): 7 / 4 / 1 %
+    { 0.23854f, 0.01042f, 0.00104f, 0.0f, 0.0f },  // v3.83 DS (= v3.82.1's table x 25/12; every class sums to 25 %) weak monster: 23.854 / 1.042 / 0.104 %
+    { 0.20625f, 0.04167f, 0.00208f, 0.0f, 0.0f },  // strong monster: 20.625 / 4.167 / 0.208 %
+    { 0.16146f, 0.08333f, 0.00521f, 0.0f, 0.0f },  // ghost (victims' ghosts, the Patient, their copies): 16.146 / 8.333 / 0.521 %
+    { 0.10417f, 0.08333f, 0.0625f, 0.0f, 0.0f },   // named ghost (Cynthia, Jasper, Andrew, Richard, their copies): 10.417 / 8.333 / 6.25 %
+    { 0.14584f, 0.08333f, 0.02083f, 0.0f, 0.0f },  // Walter (the stalker): 14.584 / 8.333 / 2.083 %
 };
 static const char *const kDropClassName[DRC_N] = { "weak", "strong", "ghost", "named ghost", "Walter" };
 static const char *const kDropGroupName[DRG_N] = { "common", "uncommon", "rare", "legendary", "mythic" };
@@ -2171,9 +2173,9 @@ static void DropsInstall(void)
             n2 += sprintf_s(line + n2, sizeof line - n2, "%s%s %g / %g / %g %%", c ? ", " : "", kDropClassName[c],
                             kDropClassNormal[c][DRG_COMMON] * 100.0f, kDropClassNormal[c][DRG_UNCOMMON] * 100.0f,
                             kDropClassNormal[c][DRG_RARE] * 100.0f);
-        Log("supply drops: levels Off / Rare / Normal / Abundant (Normal's chances x%g / x%g / x%g): one roll a kill or full down, "
+        Log("supply drops: levels Off / Very Rare / Rare / Normal / Abundant (Normal's chances x%g / x%g / x%g / x%g): one roll a kill or full down, "
             "common / uncommon / rare on Normal: %s (any item %g %% for every class; every ghost down rolls the full chance)",
-            kDropRates[DROP_RARE].mult, kDropRates[DROP_NORMAL].mult, kDropRates[DROP_ABUNDANT].mult, line,
+            kDropRates[DROP_VRARE].mult, kDropRates[DROP_RARE].mult, kDropRates[DROP_NORMAL].mult, kDropRates[DROP_ABUNDANT].mult, line,
             DropClassAny(DROP_NORMAL, DRC_WEAK) * 100.0f);
         Log("supply drops: shares in each group: common %s %d / %s %d / %s %d, uncommon %s %d / %s %d, rare %s %d / %s %d / %s %d / "
             "%s %d; Pistol and Silver Bullets need the pistol, Revolver Bullets the revolver: a gun not owned gives its share to "
@@ -2192,7 +2194,7 @@ static void DropsInstall(void)
              kDropRare[3].weight == 1;  // v3.38 DR338c: the final shares
         for (i = 0; i < DROP_LEVELS && ok; ++i) ok = kGpName[GP_DROP][i] && !strcmp(kGpName[GP_DROP][i], kDropLevelName[i]);
         if (!ok)
-            LogAnomaly("supply drops", "the Options row's values (%d) are not the levels Off / Rare / Normal / Abundant, or a share "
+            LogAnomaly("supply drops", "the Options row's values (%d) are not the levels Off / Very Rare / Rare / Normal / Abundant, or a share "
                        "is not the design's: the row and the chances disagree", kGpCount[GP_DROP]);  // v3.38 DR338c
     }
     if (DROP_REC_N < kDropRates[DROP_NORMAL].lyingCap + kDropRates[DROP_NORMAL].minFree + 1)  // v3.37 MN337: the stock pool ([Gameplay] PickupPool=0)

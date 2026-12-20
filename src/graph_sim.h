@@ -66,6 +66,7 @@ typedef struct {
     const char *sect[GR_SECTS];
     int sectAt[GR_SECTS], nSect;
     int rev;                 // the caller's revision of those texts: they are pointers, and GraphSet (graph.inc) rebuilds only when the input differs byte for byte
+    int pair;                // v3.83 DS (R3), GR_PIE only: 1 = a second, drops-only pie beside the first (GrPie2; Item Rarity, Enemy Drops)
     float x, y, w, h;        // the rectangle (pixels)
     int scale;               // the text's font pixel size: 1, 2 or 3
     // Tiles in matrix mode (rows > 0 and cols > 0): rows x cols percents; selRow / selCol the picked cell (-1 none)
@@ -92,6 +93,11 @@ typedef struct {
     float px0, py0, px1, py1;          // the plot area the style used
     float barH;                        // Bars: the height of the tallest bar
     int cols, rowsShown;               // Tiles: the grid
+    // v3.83 DS (R3), the pie pair (pair = 1 only when both pies were drawn): ent = the first pie (with the rest) as always, ent2 the
+    // second (drops only, ent2[n] unused); pieR / pieCx / pieCy / pieCapY the layout (GrPie2Layout), legX the legend's left edge
+    int pair, pieCap;
+    GrEnt ent2[GR_MAX_IN + 1];
+    float pieR, pieCx[2], pieCy, pieCapY, legX;
 } GrOut;
 
 // ---------------------------------------------------------------- colours (0xAARRGGBB)
@@ -454,6 +460,142 @@ static void GrPie(GrCtx *c, const GrIn *in, const GrWork *w, const double *gs, f
     }
 }
 
+// ---------------------------------------------------------------- v3.83 DS (R3): the drops-only second pie (Item Rarity, Enemy Drops)
+// Pie 1 = what GrPie shows (the entries + the rest, grey); pie 2 = the same entries without the rest, rescaled to the whole circle, so
+// the split between the items reads when the rest (No Drop) is 75 % or more. Side by side in the same rectangle, one shared legend at
+// the right (GrPie's text: the group totals with the rest), a caption under each pie when a text row still leaves R >= GR_PIE2_CAPMIN.
+// No room for two (R < GR_PIE2_RMIN, the legend taller than the plot) or nothing for pie 2 (every value 0): GrPie, the one pie, as
+// before. (GrBuild already shows "NO DROP 100 %" as text when every value is 0, so pie 2 is never an empty ring: it is absent.)
+#define GR_PIE_MARGIN 10.0f    // round each pie: the pulled-out slice (4) + the pointer (6), as GrPie's R -= pull + 6
+#define GR_PIE_REACH 11.5f     // the farthest any of a pie's triangles gets from its centre (pull 4 + the pointer's base at R + 7, half 3 wide)
+#define GR_PIE2_RMIN 20.0f     // a smaller pair: the one pie instead
+#define GR_PIE2_CAPMIN 50.0f   // the captions cost a text row: shown only when R stays >= this
+#define GR_PIE2_CAP1 "PER KILL"    // under pie 1 (the rest included)
+#define GR_PIE2_CAP2 "DROPS ONLY"  // under pie 2
+typedef struct { float R, cx[2], cy, capY, lx, ly, lw; int caption, ok; } GrPie2L;
+// the pair's layout in the plot area (px0..px1, py0..py1); lw = the legend's widest line, ni its lines (10u each)
+static GrPie2L GrPie2Layout(float px0, float py0, float px1, float py1, int u, float lw, int ni)
+{
+    GrPie2L L;
+    const float W = px1 - px0, H = py1 - py0, M = GR_PIE_MARGIN, gap = (float)(6 * u), lgap = (float)(12 * u), capH = (float)(9 * u);
+    const float legH = (float)(ni * 10 * u);
+    float Rw, Rc, Rn, R, blockH, top;
+    memset(&L, 0, sizeof L);
+    if (!(W > 0.0f) || !(H > 0.0f) || u < 1 || ni < 0) return L;
+    if (!(lw >= 0.0f)) lw = 0.0f;
+    if (lw > 0.40f * W) lw = 0.40f * W;   // a long legend line is cut (GrText) rather than the pies shrunk
+    if (legH > H) return L;
+    Rw = 0.25f * (W - lw - lgap - gap) - M;
+    Rc = 0.5f * (H - capH) - M, Rn = 0.5f * H - M;
+    R = Rc < Rw ? Rc : Rw, L.caption = 1;
+    if (!(R >= GR_PIE2_CAPMIN)) R = Rn < Rw ? Rn : Rw, L.caption = 0;
+    if (!(R >= GR_PIE2_RMIN)) return L;
+    blockH = 2.0f * (R + M) + (L.caption ? capH : 0.0f);
+    top = py0 + 0.5f * (H - blockH);
+    L.R = R, L.cy = top + M + R;
+    L.cx[0] = px0 + M + R, L.cx[1] = L.cx[0] + 2.0f * (R + M) + gap;
+    L.capY = L.cy + R + M + (float)(2 * u);   // the text's top: 7u tall, ends at the block's bottom
+    L.lx = L.cx[1] + R + M + lgap, L.lw = px1 - L.lx;
+    if (L.lw > lw) L.lw = lw;
+    L.ly = GrClampF(L.cy - (float)(ni * 5 * u) + (float)u, py0, py1 - legH);
+    L.ok = 1;
+    return L;
+}
+// the angles of the n values (+ the rest when withRest) on one disc: a0[k] .. a1[k] radians from 12 o'clock, clockwise, k = 0 .. n
+// (n = the rest). Double sums; the last non-zero slice ends at exactly 2 pi (no gap, no overlap: each a1 is the next a0). Returns the
+// non-zero slices; 0 (total 0 / NaN) = nothing, every angle 0: no divide by zero.
+static int GrPieAngles(const double *v, int n, double rest, int withRest, float *a0, float *a1)
+{
+    double total = 0.0, cum = 0.0;
+    int k, last = -1, cnt = 0;
+    if (n < 0) n = 0;
+    if (n > GR_MAX_IN) n = GR_MAX_IN;
+    for (k = 0; k <= n; ++k) {
+        const double val = k < n ? GrSane(v[k]) : withRest ? GrSane(rest) : 0.0;
+        a0[k] = a1[k] = 0.0f;
+        total += val;
+        if (val > 0.0) last = k;
+    }
+    if (!(total > 0.0) || last < 0) return 0;
+    for (k = 0; k <= n; ++k) {
+        const double val = k < n ? GrSane(v[k]) : withRest ? GrSane(rest) : 0.0;
+        a0[k] = k > 0 ? a1[k - 1] : 0.0f;
+        cum += val;
+        a1[k] = k == last ? 2.0f * GR_PI : k > last ? a0[k] : (float)(2.0 * 3.14159265358979 * (cum / total));
+        if (a1[k] < a0[k]) a1[k] = a0[k];
+        if (val > 0.0) ++cnt;
+    }
+    return cnt;
+}
+// one disc at (cx, cy), radius R: GrPie's slices, colours, pulled-out picked slice and pointer; ent gets the angles and boxes
+static void GrPieDisc(GrCtx *c, const GrIn *in, const GrWork *w, float cx, float cy, float R, int withRest, GrEnt *ent)
+{
+    const float pull = 4.0f, step = 2.0f * GR_PI / 96.0f;
+    float a0[GR_MAX_IN + 1], a1[GR_MAX_IN + 1];
+    int k, s, segs;
+    if (!GrPieAngles(w->v, w->n, w->rest, withRest, a0, a1)) return;
+    for (k = 0; k <= w->n; ++k) {
+        const double val = k < w->n ? w->v[k] : withRest ? w->rest : 0.0;
+        const float a = a0[k], span = a1[k] - a0[k];
+        const int pk = k == w->sel && k < w->n;
+        float mid, ox = 0.0f, oy = 0.0f;
+        unsigned col;
+        ent[k].a0 = a, ent[k].a1 = a1[k];
+        if (!(val > 0.0) || !(span > 0.0f)) continue;
+        col = k >= w->n ? GR_REST : GrEntryRgb(GrScale(GrGroupRgb(w->grp[k]), (w->par[k] & 1) ? 0.82f : 1.0f), in->e[k].flags, pk);
+        mid = a + 0.5f * span;
+        if (pk) ox = pull * sinf(mid), oy = -pull * cosf(mid);
+        segs = (int)ceilf(span / step);
+        if (segs < 1) segs = 1;
+        for (s = 0; s < segs; ++s) {
+            const float b0 = a + span * (float)s / (float)segs, b1 = a + span * (float)(s + 1) / (float)segs;
+            GrTriAdd(c, cx + ox, cy + oy, cx + ox + R * sinf(b0), cy + oy - R * cosf(b0), cx + ox + R * sinf(b1), cy + oy - R * cosf(b1), col, k);
+        }
+        ent[k].x0 = cx + ox - R, ent[k].y0 = cy + oy - R, ent[k].x1 = cx + ox + R, ent[k].y1 = cy + oy + R;
+        if (pk) {   // GrPie's pointer
+            const float dx = sinf(mid), dy = -cosf(mid), tx = cx + ox + (R + 1.0f) * dx, ty = cy + oy + (R + 1.0f) * dy;
+            const float bx = cx + ox + (R + 7.0f) * dx, by = cy + oy + (R + 7.0f) * dy, px = -dy * 3.0f, py = dx * 3.0f;
+            const float cr = (bx + px - tx) * (by - py - ty) - (by + py - ty) * (bx - px - tx);
+            if (cr >= 0.0f) GrTriAdd(c, tx, ty, bx + px, by + py, bx - px, by - py, GR_PICK, -1);
+            else GrTriAdd(c, tx, ty, bx - px, by - py, bx + px, by + py, GR_PICK, -1);
+        }
+    }
+}
+static void GrPie2(GrCtx *c, const GrIn *in, const GrWork *w, const double *gs, float px0, float py0, float px1, float py1)
+{
+    GrOut *o = c->o;
+    const int u = w->u;
+    GrItem it[GR_GROUPS + 1];
+    GrPie2L L;
+    float lw = 0.0f;
+    int ni, i, j;
+    ni = GrItems(in, gs, w->gcount, 1, w->rest, it);
+    for (i = 0; i < ni; ++i) {
+        const float tw = (float)(7 * u) + GrTextW(it[i].t, u);
+        if (tw > lw) lw = tw;
+    }
+    L = GrPie2Layout(px0, py0, px1, py1, u, lw, ni);
+    if (!L.ok || !(w->sum > 0.0)) {   // no room for two, or nothing for the second: the one pie
+        GrPie(c, in, w, gs, px0, py0, px1, py1);
+        return;
+    }
+    o->pair = 1, o->pieCap = L.caption, o->pieR = L.R, o->pieCx[0] = L.cx[0], o->pieCx[1] = L.cx[1], o->pieCy = L.cy, o->pieCapY = L.capY, o->legX = L.lx;
+    GrPieDisc(c, in, w, L.cx[0], L.cy, L.R, 1, o->ent);
+    GrPieDisc(c, in, w, L.cx[1], L.cy, L.R, 0, o->ent2);
+    if (L.caption) {
+        for (j = 0; j < 2; ++j) {
+            const char *t = j ? GR_PIE2_CAP2 : GR_PIE2_CAP1;
+            const float half = L.R + GR_PIE_MARGIN, tw = GrTextW(t, u);
+            GrText(c, t, L.cx[j] - (tw < 2.0f * half ? 0.5f * tw : half), L.capY, GR_TEXT2, 2.0f * half);
+        }
+    }
+    for (i = 0; i < ni; ++i) {   // the shared legend
+        const float y = L.ly + (float)(i * 10 * u);
+        GrQuad(c, L.lx, y, L.lx + (float)(5 * u), y + (float)(7 * u), it[i].c, -1);
+        GrText(c, it[i].t, L.lx + (float)(7 * u), y, GR_TEXT, L.lw - (float)(7 * u));
+    }
+}
+
 // one band of segments between top and bot over px0 .. px1: the values / total of the width, the rest (withRest) at the end; tag:
 // the band owns the entries' rectangles and tags (the zoom band under it is decoration); the picked one gets a bracket over it
 static void GrBand(GrCtx *c, const GrIn *in, const GrWork *w, float top, float bot, float px0, float px1, double total, int withRest, int tag)
@@ -697,6 +839,8 @@ static void GrBuild(const GrIn *in, GrOut *o)
     o->px0 = o->py0 = o->px1 = o->py1 = 0.0f;
     memset(o->gsum, 0, sizeof o->gsum);
     memset(o->ent, 0, sizeof o->ent);
+    memset(o->ent2, 0, sizeof o->ent2);  // v3.83 DS
+    o->pair = o->pieCap = 0, o->pieR = o->pieCx[0] = o->pieCx[1] = o->pieCy = o->pieCapY = o->legX = 0.0f;
     if (!in || !o->tri || !o->lab) return;
     x = in->x, y = in->y, rw = in->w, rh = in->h;
     if (!(x == x) || !(y == y) || !(rw == rw) || !(rh == rh) || !(rw > 0.0f) || !(rh > 0.0f)) return;   // no rectangle: nothing
@@ -786,7 +930,8 @@ static void GrBuild(const GrIn *in, GrOut *o)
         break;
     }
     case GR_PIE:
-        GrPie(&cx, in, &w, o->gsum, px0, py0, px1, py1);
+        if (in->pair) GrPie2(&cx, in, &w, o->gsum, px0, py0, px1, py1);  // v3.83 DS (R3): + the drops-only pie (falls back to this one pie)
+        else GrPie(&cx, in, &w, o->gsum, px0, py0, px1, py1);
         break;
     case GR_STRIP:
         GrStrip(&cx, in, &w, o->gsum, px0, py0, px1, py1);

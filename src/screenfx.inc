@@ -3337,10 +3337,13 @@ static __declspec(naked) void hkPeepDraw(void)  // 52AF34: was `call 55C650` ([e
 // 0x4EFBF8, before the scene pass; the edge pass would light every grain up)
 static int GvNoiseOff(void)
 {
-    static int s_logged;
-    if (!g_fxOn || !g_spInstalled || g_fx[FX_FILTER] != FXF_GHOST || !GvEdgesOk()) return 0;
+    static int s_logged[2];
+    // v3.83 FL (E2): + Memo Sketch (its edge passes now lift the darks twice: the grain would turn into ink specks; its
+    // Ultra paper has its own grain)
+    const int sk = g_fx[FX_FILTER] == FXF_SKETCH;
+    if (!g_fxOn || !g_spInstalled || (g_fx[FX_FILTER] != FXF_GHOST && !sk) || !GvEdgesOk()) return 0;
     if (!FxSceneGate() && !FxCaptureGate()) return 0;
-    if (!s_logged++) Log("screen effects: Spirit Vision: the game's grain / dust and the Noise Type layers are skipped while it draws");
+    if (!s_logged[sk]++) Log("screen effects: %s: the game's grain / dust and the Noise Type layers are skipped while it draws", sk ? "Memo Sketch" : "Spirit Vision");
     return 1;
 }
 static void GvNote(int kind, int type, DWORD fn)
@@ -6224,24 +6227,28 @@ static int SvCountRoom(int ghosts, int rings, int portals, int candles, int flam
 static const int kGvEdgeTech[3] = { FXT_GVLIFT, FXT_GVEDGE, FXT_GVGRADE };
 // v3.81 E4: GvEdgeWorldP takes the gradient's sample offset and the threshold (Memo Sketch's Ultra: its own copy, heavier
 // lines); GvEdgeWorld = Spirit Vision's own GV_EDGE_PX / GV_THRESH, unchanged.
-static void *GvEdgeWorldP(void *dev, const float line[3], float edgePx, float thresh);
-static void *GvEdgeWorld(void *dev, const float line[3]) { return GvEdgeWorldP(dev, line, GV_EDGE_PX, GV_THRESH); }
-static void *GvEdgeWorldP(void *dev, const float line[3], float edgePx, float thresh)
+// v3.83 FL (E2): + lift2 > 0: the lift pass runs a second time with that constant before the gradient (Memo Sketch's Ultra,
+// fxlook_sim.h MS_LIFT2_U: far, dark edges draw); 0 = the three passes as before (Spirit Vision, Rust).
+static void *GvEdgeWorldP(void *dev, const float line[3], float edgePx, float thresh, float lift2);
+static void *GvEdgeWorld(void *dev, const float line[3]) { return GvEdgeWorldP(dev, line, GV_EDGE_PX, GV_THRESH, 0.0f); }
+static void *GvEdgeWorldP(void *dev, const float line[3], float edgePx, float thresh, float lift2)
 {
     const float w = FxW(), h = FxH(), unit = h / 720.0f, du = 1.0f / w, dv = 1.0f / h;
+    const int extra = lift2 > 0.0f && lift2 <= 0.5f;  // (above 0.5 the lift is no longer monotone: refused)
     float c[FX_NPSC][4], off[4][2], fw = 0, fh = 0;
     void *frame = NULL;
-    int i, pass;
+    int i, step;
     ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);  // FVF XYZRHW | DIFFUSE | TEX4
-    for (pass = 0; pass < 3; ++pass) {  // L (lift), E (gradient), G (grade): each on a fresh copy of the frame so far
-        const int tech = kGvEdgeTech[pass];
+    for (step = 0; step < 3 + extra; ++step) {  // L (lift), [L again], E (gradient), G (grade): each on a fresh copy of the frame so far
+        const int pass = step - (extra && step > 0), tech = kGvEdgeTech[pass];
         for (i = 0; i < 4; ++i) ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)i, NULL);  // the copy is not bound while taken
         frame = ((void *(__cdecl *)(float *, float *))0x4036E0)(&fw, &fh);
         if (!frame) break;  // FX-004: nothing more is drawn
         memset(c, 0, sizeof c);
         memset(off, 0, sizeof off);
         if (pass == 0) {
-            FxC(c, 0, GV_LIFT, GV_LIFT, GV_LIFT, 0);
+            const float L = step == 0 ? GV_LIFT : lift2;
+            FxC(c, 0, L, L, L, 0);
         } else if (pass == 1) {
             const float d = edgePx * unit;
             off[0][0] = -d * du;
@@ -6473,15 +6480,16 @@ static int MsPass(void *dev, int where)
         g_fxLastF = FXF_SKETCH;
         g_fxLastWhere = where;
         g_msLastUltra = ultra;
-        Log("screen effects: drawing Memo Sketch over %s (Spirit Vision's edges: lift %.2f, edge %.2f px, grade %.1f px, threshold "
-            "%.3f; wash %.2f, ink x %.2f, grain %.2f, paper at most %.2f; no ghost layers%s)", kFxWhere[where], GV_LIFT,
+        Log("screen effects: drawing Memo Sketch over %s (Spirit Vision's edges: lift %.2f then %.2f, edge %.2f px, grade %.1f px, threshold "
+            "%.3f; wash %.2f, ink x %.2f, grain %.2f, paper at most %.2f; no ghost layers, no Refined fog, no game grain%s)", kFxWhere[where], GV_LIFT,
+            ultra ? MS_LIFT2_U : 0.0f,  // v3.83 FL (E2)
             ultra ? GV_EDGE_PX * MS_EDGE_U : GV_EDGE_PX, GV_GRADE_PX, ultra ? GV_THRESH * MS_THRESH_U : GV_THRESH,
             ultra ? MS_WASH_U : MS_WASH, ultra ? MS_INK_U : 1.0f, ultra ? MS_GRAIN_U : 0.0f, MS_PAPER_MAX, ultra ? "; Ultra" : "");
     }
     if (!FxSave(dev, &sv, FX_NPSC)) return 0;
     FxBase(dev);
     // the line mask on the back buffer (every stage unbound); v3.81 E4: Ultra's heavier lines (a Memo-only copy of the edges)
-    frame = ultra ? GvEdgeWorldP(dev, kWhite, GV_EDGE_PX * MS_EDGE_U, GV_THRESH * MS_THRESH_U) : GvEdgeWorld(dev, kWhite);
+    frame = ultra ? GvEdgeWorldP(dev, kWhite, GV_EDGE_PX * MS_EDGE_U, GV_THRESH * MS_THRESH_U, MS_LIFT2_U) : GvEdgeWorld(dev, kWhite);  // v3.83 FL (E2): + the second lift
     mask = frame ? ((void *(__cdecl *)(float *, float *))0x4036E0)(&fw, &fh) : NULL;  // ... and its copy
     if (mask) {
         FxMsConsts(1.0f, c);

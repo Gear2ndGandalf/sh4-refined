@@ -2,15 +2,14 @@
 // User (v3.81): "When adjusting for percentages always allow us to quick scroll continuously while held down."
 // Until v3.80 every row stepped by StepValue (sh4windowmod.c) took new presses only and WRAPPED at the ends. The rows whose
 // words are numbers or percentages (tools\gen_reprows.py -> steprep_rows.h kRepRows: World FOV, Stereo Width, Shadow Darkness,
-// ...) now walk their list while Left / Right is held, with the timing of the Chances / weight rows (weights_sim.h WtRepStep:
-// the first repeat at 400 ms, then 8 steps a second, 16 from 1.2 s; a function of the time held alone, so 30 .. 180 fps give
-// the same walk) and STOP at both ends (no wrap, one buzzer, then nothing until the key is let go). Named lists and toggles
+// ...) now walk their list while Left / Right is held, with the timing of every value row (v3.83: holdrep_sim.h; a function of the time
+// held alone, so 30 .. 180 fps give the same walk) and STOP at both ends (no wrap, one buzzer, then nothing until the key is let go). Named lists and toggles
 // keep StepValue's wrap: repeating a wrapping list would only cycle through it.
 // The game-facing part (the key reads, the cursor row test, the sounds) is steprep.inc.
 #ifndef STEPREP_SIM_H
 #define STEPREP_SIM_H
 #include "layout_sim.h"   // OLS_* (the rows' identity)
-#include "weights_sim.h"  // WT_REP_FRAME_MAX (the cap of a frame's steps)
+#include "holdrep_sim.h"  // v3.83 RZ: the one hold clock (HrFrame)
 #include "steprep_rows.h" // GEN: kRepRows[] (OLS_* of every repeat row)
 
 // the two calls StepValue (sh4windowmod.c) makes first: 1 = the row under the cursor repeats; its value from the keys
@@ -25,38 +24,23 @@ static int SrIsRepSrc(int src)
     return 0;
 }
 
-// steps due after ms held (1 at 0 ms): weights_sim.h WtRepTenths' first two phases (0.1 steps at 8 / s from 400 ms, 16 / s
-// from 1.2 s), and the 16 / s walk goes on (a list has no 1 % or 5 % phases: the sixteenth step a second is the fastest)
-static unsigned SrSteps(unsigned ms)
-{
-    const unsigned q = (ms > 0xFFFFFFu ? 0xFFFFFFu : ms) * 4u;  // quarter milliseconds (4.6 hours: q stays in 32 bits)
-    unsigned t = 1;
-    if (ms >= 400u) t += q < 4800u ? (q - 1600u) / 500u + 1u : 7u;
-    if (ms >= 1200u) t += (q - 4800u) / 250u + 1u;
-    return t;
-}
+// v3.83 RZ (R1): the timing is holdrep_sim.h's (one clock for every value row): the first repeat at 400 ms, a slow walk that
+// eases up to 25 % of the list a second (count / 4 steps a second: a 100-entry list takes 4 s end to end, a 12-entry list
+// 3 steps a second at most), a gap or a new press starting again, a cap of 1 % of the list a call. The step in thousandths
+// of a percent of the list is 100000 / count.
+typedef struct { HrHold hr; int key; } SrHold;  // key = the row (page * 256 + row); hr.stop = the direction a held key ended on
+static void SrReset(SrHold *h) { HrReset(&h->hr), h->hr.stop = 0; }
+static int SrStepMilli(int count) { return count > 1 ? (100000 / count > 0 ? 100000 / count : 1) : 100000; }
 
-typedef struct { WtRep rep; int key, stop; unsigned lastMs; } SrHold;  // key = the row (page * 256 + row), stop = the direction a held key ended on
-#define SR_GAP_MS 250u  // a gap this long between two calls = the cursor was elsewhere: the hold starts again
-static void SrReset(SrHold *h) { WtRepReset(&h->rep); h->stop = 0; }
-
-// The steps this frame, signed: a held direction by the clock, else a new press (+-1). Same shape as weights_sim.h WtRepStep.
-static int SrRepSteps(WtRep *r, int held, int press, unsigned nowMs)
+typedef struct { int v, count, nv; } SrApplyCtx;
+static int SrApply(void *ctx, int steps)  // the row's apply: the value clamped to the list (no wrap); 1 = it moved
 {
-    unsigned p, dlt;
-    if (!held) {
-        WtRepReset(r);
-        return press;
-    }
-    if (held != r->dir) {
-        r->dir = held, r->t0 = nowMs, r->given = 1;
-        return held;
-    }
-    p = SrSteps(nowMs - r->t0);
-    dlt = p > r->given ? p - r->given : 0;
-    if (dlt > 8u) dlt = 8u;  // (a hitch never jumps far)
-    r->given = p;
-    return held * (int)dlt;
+    SrApplyCtx *c = (SrApplyCtx *)ctx;
+    int nv = c->v + steps;
+    if (nv < 0) nv = 0;
+    if (nv > c->count - 1) nv = c->count - 1;
+    c->nv = nv;
+    return nv != c->v;
 }
 
 // One frame of one row. v = the shown value 0 .. count - 1; held / press: -1, 0, +1 (WtHeldDir / WtPressDir, or a confirm);
@@ -64,29 +48,22 @@ static int SrRepSteps(WtRep *r, int held, int press, unsigned nowMs)
 // *buzz = 1 when this frame ran into an end (the caller plays the buzzer once; the hold then waits for the key to be let go).
 static int SrStep(SrHold *h, int key, int v, int count, int held, int press, unsigned nowMs, int *buzz)
 {
-    int steps, nv;
+    SrApplyCtx c;
+    int r;
     *buzz = 0;
     if (count < 2) return -1;
-    if (key != h->key || nowMs - h->lastMs > SR_GAP_MS) {
+    if (key != h->key) {
         SrReset(h);
         h->key = key;
     }
-    h->lastMs = nowMs;
-    if (held != h->stop) h->stop = 0;
-    if (h->stop) return -1;
-    steps = SrRepSteps(&h->rep, held, press, nowMs);
-    if (!steps) return -1;
     if (v < 0) v = 0;
     if (v > count - 1) v = count - 1;
-    nv = v + steps;
-    if (nv < 0) nv = 0;
-    if (nv > count - 1) nv = count - 1;
-    if (nv == v) {  // at the end already: the buzzer, once per press / hold
+    c.v = v, c.count = count, c.nv = v;
+    r = HrFrame(&h->hr, held, press, nowMs, SrStepMilli(count), SrApply, &c);
+    if (r == HR_ENDED) {  // at the end already: the buzzer, once per press / hold
         *buzz = 1;
-        h->stop = held;
-        WtRepReset(&h->rep);
         return -1;
     }
-    return nv;
+    return r == HR_MOVED ? c.nv : -1;
 }
 #endif

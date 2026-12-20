@@ -568,6 +568,21 @@ static void TestFollow333(void)
     Check(EnmArenaFits(39u << 20, 1783808u, ENM_ARENA_KEEP) && !EnmArenaFits(31u << 20, 1783808u, ENM_ARENA_KEEP) &&
               !EnmArenaFits(1000u, 2000u, 0) && EnmArenaFits(2000u, 2000u, 0),
           "files: loaded only when 30 MB stay free after them (Subway 39 MB free: yes; 31 MB: no); never below zero");
+    {   // v3.83 FIX1 JF-LOAD-001: a batch refused at its 3rd file: the 2 queued before it are broken for the room
+        unsigned list[4], miss[5] = { 0xF000F068u, 0xF000F11Fu, 0xF000F071u, 0xF000F0BBu, 0xF000F0BFu };
+        int n = 0, all = 0;
+        Check(!EnmBrokenRoom(n, all) && !EnmBrokenHas(list, n, all, miss[0]), "files: a fresh room has no broken keys and reads");
+        n = EnmBrokenNote(list, n, 4, miss, 0, &all);  // refused at the 1st: nothing was queued
+        Check(n == 0 && !all && !EnmBrokenRoom(n, all), "files: a batch refused at its first file breaks nothing (a retry reads)");
+        n = EnmBrokenNote(list, n, 4, miss, 2, &all);
+        Check(n == 2 && !all && EnmBrokenRoom(n, all) && EnmBrokenHas(list, n, all, miss[0]) && EnmBrokenHas(list, n, all, miss[1]) &&
+                  !EnmBrokenHas(list, n, all, miss[2]),
+              "files: the queued-but-not-set-up keys are not resident; the room reads no more (no make with them)");
+        n = 0, all = 0;
+        n = EnmBrokenNote(list, n, 4, miss, 5, &all);  // more than the list holds: every key of the room counts as broken
+        Check(n == 4 && all && EnmBrokenHas(list, n, all, 0xF000F001u) && EnmBrokenRoom(0, all),
+              "files: a broken list that overflows fails closed (every key broken)");
+    }
 }
 
 // ---------------------------------------------------------------- v3.34 EN334

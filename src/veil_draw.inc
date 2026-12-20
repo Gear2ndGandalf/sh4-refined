@@ -8,6 +8,7 @@
 // a pause keeps the last vis. A 32-entry table per room visit keyed by spawn id; an entry unseen for LV_UNSEEN_S starts
 // again from unseen. Every game read and the see-through call are inside __try; a fault turns the veil off for the session
 // (ghosts drawn as v3.80, logged once). Cost: nothing while the lens is Off; else ThermClassify's reads for each body.
+#include "obscure.inc"  // v3.83 OV: Obscure Victims (ObHides: the six cues below hide a victim ghost whatever the veil says)
 typedef struct {
     const void *task;
     unsigned id;          // spawn id (the key; 0 = keyed by task alone)
@@ -115,6 +116,7 @@ static int VlDraw(const void *taskV, void *modelV)
     VeEnt *e = NULL;
     int pd = FI_PD_PLAIN, mode, r;
     float own = 0.0f, t, d = 1.0e9f;
+    if (ObHides(task)) return 0;  // v3.83 OV: Obscure Victims: no draw, no collector (no glow / aura entry, lens bulge, After Shock or preview copy)
     if (!VeOn() || !task || !model) return -1;
     __try {
         int kind = 0, type, phase;
@@ -182,12 +184,13 @@ static int VlDraw(const void *taskV, void *modelV)
     InterlockedExchange(&g_thermHot, 0);
     return 0;
 }
-static int VlShadow(const void *task) { return LvHalfShown(VeKFor(task)); }
-static float VlBarK(const void *task) { return VeKFor(task); }
-static float VlAuraK(const void *gvEnt) { return gvEnt ? VeKFor(((const GvEnt *)gvEnt)->task) : 1.0f; }
+static int VlShadow(const void *task) { return !ObHides(task) && LvHalfShown(VeKFor(task)); }  // v3.83 OV: + ObHides
+static float VlBarK(const void *task) { return ObHides(task) ? 0.0f : VeKFor(task); }  // v3.83 OV: + ObHides
+static float VlAuraK(const void *gvEnt) { return gvEnt && ObHides(((const GvEnt *)gvEnt)->task) ? 0.0f : gvEnt ? VeKFor(((const GvEnt *)gvEnt)->task) : 1.0f; }  // v3.83 OV: + ObHides
 static int VlFlames(void)
 {
     int i;
+    if (ObOn() && VePlayOrPause()) return 1;  // v3.83 OV: Obscure Victims: every Jasper is a hidden victim (his flames are his alone)
     if (!VeOn() || !VePlayOrPause()) return 0;
     for (i = 0; i < VE_N; ++i)
         if (g_ve[i].task && g_ve[i].jasper && g_fxFrame - g_ve[i].stamp <= 3 && !LvHalfShown(g_ve[i].drawn)) return 1;
@@ -195,7 +198,7 @@ static int VlFlames(void)
 }
 static float VlGlowK(const void *gvEnt)
 {
-    const float k = gvEnt ? VeKFor(((const GvEnt *)gvEnt)->task) : 1.0f;
+    const float k = gvEnt && ObHides(((const GvEnt *)gvEnt)->task) ? 0.0f : gvEnt ? VeKFor(((const GvEnt *)gvEnt)->task) : 1.0f;  // v3.83 OV: + ObHides
     int r, j;
     if (memcmp(g_gvGlowC, g_veGlowLast, sizeof g_veGlowLast) || !g_veGlowHave) {  // the pass set them afresh
         memcpy(g_veGlowBase, g_gvGlowC, sizeof g_veGlowBase);

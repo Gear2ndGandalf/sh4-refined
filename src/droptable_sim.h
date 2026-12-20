@@ -23,8 +23,16 @@ enum { DTK_WEAK, DTK_STRONG, DTK_GHOST, DTK_NAMED, DTK_WALTER, DTK_N, DTK_NONE =
 enum { DTR_WALLMAN = 21, DTR_WALLMAN2, DTR_WALLMAN3, DTR_WHEELCHAIR2, DTR_PATIENT };
 enum { DTR_CYNTHIA = 16, DTR_WALTER = 20 };
 
-// v3.38 DR338c's class table in thousandths of a percent (weak 11.45 / 0.5 / 0.05 %, ...)
+// v3.83 DS: the class table at x1 in thousandths of a percent: v3.82.1's table x 25/12, so every class sums to exactly 25 000 (25 % any
+// item per kill at x1; No Drop 75 %). Each number is the old one x 25 / 12 rounded to the nearest thousandth; Walter's common is 14 583.33 ->
+// 14 584 (the three remainders are all .33: the largest-remainder rule gives the missing thousandth to the first) so his row also sums to 25 000.
 static const unsigned kDtClassNum[DTK_N][DTG_N] = {
+    { 23854, 1042, 104, 0, 0 }, { 20625, 4167, 208, 0, 0 }, { 16146, 8333, 521, 0, 0 }, { 10417, 8333, 6250, 0, 0 }, { 14584, 8333, 2083, 0, 0 },
+};
+// v3.83 DS: the class table of v3.38 DR338c .. v3.82.1 (sum 12 000 each). A [DropTable] row that equals its OWN class's row here is "still the old
+// default": every load reads it as the new default (DtParseSections); nothing is written because of it. Also what every shipped preset text of
+// v3.78 / v3.80 / v3.82 carries on the rows they did not change (Classic, Brutal, and the unchanged rows of Scarce / Generous).
+static const unsigned kDtOldClassNum[DTK_N][DTG_N] = {
     { 11450, 500, 50, 0, 0 }, { 9900, 2000, 100, 0, 0 }, { 7750, 4000, 250, 0, 0 }, { 5000, 4000, 3000, 0, 0 }, { 7000, 4000, 1000, 0, 0 },
 };
 static const unsigned char kDtRowClass[DT_ROWS] = {
@@ -47,6 +55,17 @@ static unsigned DtDefaultNum(int row, int g)
 {
     if (row < 0 || row >= DT_ROWS || g < 0 || g >= DTG_N || kDtRowClass[row] == DTK_NONE) return 0;
     return kDtClassNum[kDtRowClass[row]][g];
+}
+// v3.83 DS: 1 when `num` (five numbers) is exactly the OLD default row of this row's own class (a row of another class that happens to equal this
+// class's old numbers is hand-set: it stays exact). A row without a class (Whitestool) has no old default.
+static int DtIsOldDefaultRow(int row, const unsigned *num)
+{
+    const unsigned char k = row >= 0 && row < DT_ROWS ? kDtRowClass[row] : (unsigned char)DTK_NONE;
+    int g;
+    if (k == DTK_NONE) return 0;
+    for (g = 0; g < DTG_N; ++g)
+        if (num[g] != kDtOldClassNum[k][g]) return 0;
+    return 1;
 }
 // a stored number as the float chance on Normal (division of two exact floats: the nearest float of the decimal, as the
 // literals of kDropClassNormal)
@@ -359,6 +378,7 @@ static int DtFormatCell(int v, char *b, size_t cap) { return v < 0 ? 0 : DtForma
 // sect / len: GetPrivateProfileSectionA's buffer ("key=value\0 ... \0"). A missing key / section = the default.
 typedef struct {
     unsigned bad, scaled;      // rows (bits) whose text was not a row / was scaled down to 100 %
+    unsigned migrated;         // v3.83 DS: rows (bits) that equalled their class's OLD default and were read as the new one
     int badCells, unknownT, unknownF;
     char firstBadCell[64], firstUnknown[64];
 } DtParseInfo;
@@ -378,6 +398,10 @@ static void DtParseSections(DtTable *t, const char *sT, unsigned lT, const char 
         if (!DtParseRow(v, n, &sc)) {
             info->bad |= 1u << r;
             continue;
+        }
+        if (!sc && DtIsOldDefaultRow(r, n)) {  // v3.83 DS: the read rule (the file is not touched)
+            info->migrated |= 1u << r;
+            continue;                          // (the row stays at DtInit's new default)
         }
         memcpy(t->num[r], n, sizeof n);
         if (sc) info->scaled |= 1u << r;

@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.82.1). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.83.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,14 +18,14 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.82.1 dll except for its time stamps.
+>   v3.83.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
 `test/test_names.c`, 24 checks). Unchanged: winmm.dll, the `SH4WM_*` exports (Playable Eileen imports them), the
 process mutex `Local\SH4WindowMod.<pid>` and the `refined_mod` folder.
 
-**v3.82.1 is new and has not been tested in the game yet** (the last tested version is v3.72.2). See "Details for v3.82.0" below.
+**v3.83.0 is new and has not been tested in the game yet** (the last tested version is v3.72.2). See "Details for v3.83.0" below.
 
 Runs the game in a real window and keeps it running when you switch away:
 
@@ -1208,7 +1208,7 @@ Runs the game in a real window and keeps it running when you switch away:
   Vision and Spirit Vision, Low and Medium act as High (the game, the Effects pages' preview, the pause picture, the enemy
   bars' looks): the row shows the strength in use (High or Ultra) and its arrows pick only High and Ultra; High's line reads
   "High: special filters use High or Ultra."; your stored Low or Medium is kept for the other filters, and pressing an arrow
-  on the row while a special filter is on stores the value you pick. Hidden `[ScreenEffects] FilterStrengthFloor=0` = v3.59.
+  on the row while a special filter is on stores the value you pick. Hidden `[ScreenEffects] FilterStrengthFloor=0` = v3.59. (v3.83.0: the six special filters, with Memo Sketch, always use Ultra and the row is locked; the same hidden key turns this off.)
 - **Item Shine through see-through models** (v3.60.0; Gameplay > Items > Item Shine). The game's wall test for the shine
   is collision, not sight, so an item behind a collision hull with no drawn surface (the subway escalator's collision over
   its handrail, glass, railings) was hidden while in plain view. Now such an item is tested against the scene's own depth
@@ -1640,6 +1640,32 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## Details for v3.83.0 (new, not yet tested in game)
+
+Built and tested offline (unit tests and the build gates), not yet tried in the game. Your ini values are not changed: no key is renamed and no stored word is rewritten, so Fog Style keeps `Simple` / `Complex` and Enemy Health keeps `Off` / `Locked Target` / `All Near` in `SH4Refined.ini`; only what the menu shows has new names.
+
+**Gameplay > Randomizer > Chances > Enemy Drops.**
+- The Drop Rate scale is new: for every enemy you did not tune by hand, No Drop is 93.75 % at x0.25, 87.5 % at x0.5, 75 % at x1 and 50 % at x2 (it was 88 % at x1). So enemies drop items more often than before for everyone who did not hand-tune the table. Drop Rate has one more level: Off, x0.25 (ini word `Very Rare`), x0.5 (`Rare`), x1 (`Normal`), x2 (`Abundant`). The default stays x1.
+- A `[DropTable]` row you set by hand stays exactly as you set it. A row still equal to the old default of its own enemy counts as never touched and is read as the new default (nothing is written until you edit a row; the log says how many rows were read this way). A row equal to another enemy's old default counts as hand-set and is kept.
+- The Enemy Drops and Item Rarity graphs, with Graph = Pie, now show a second pie beside the first: the first is as before (with No Drop), the second shows only the drops, rescaled to 100 %, with one shared legend. Fine Tune still shows one pie.
+
+**Holding Left or Right on a number row** (Fine Tune, Enemy Drops, Item and Enemy Spawns shares, Item Rarity, World FOV, list rows) feels the same on every row: a tap is exactly one step, the first repeat comes after 0.4 s, it starts slow and speeds up smoothly, and the top speed is 25 % of the row a second (0 to 100 % in about seven seconds). A pause starts a new hold slow again. Holding into the end of a row buzzes once, and reversing works at once.
+
+**Mouse.** A click on the label of a Preset, Tuning, pack or combo row no longer lands on the left arrow: the label's click area ends where the arrow begins, so a click on the arrow steps the value without "Press Enter again".
+
+**Gameplay > Enemies.** New row Obscure Victims, Off / On, default Off. On hides the victims' ghosts (the victims, Cynthia, Jasper, Andrew and Richard) at any distance and in any state: body, shadow, flames, health bar, glow and the strands that trail them. Their sounds, grabs and damage stay, and so do cut-scenes, Room 302 hauntings and the game's own wall portals. Richard's and the Patient's echo afterimage may still show. New key `[Gameplay] ObscureVictims`.
+
+**Randomizer: Jasper in any room.** Jasper's flame file is now loaded together with him, so the randomizer can make him in any room (v3.82.1 kept him out of rooms where the game had not loaded it). If the file cannot be read, he stays as placed, as in v3.82.1. The log says when the flame file was loaded for a room.
+
+**Interface.** "Enemy Health" is now the folder "Health Bars >" (Interface > Health Bars) with three rows: Health Bars (Off / Target / All; the ini words stay `Off` / `Locked Target` / `All Near`), Opacity (100 % default, down to 10 % in steps of 10; new key `[Gameplay] HealthBarOpacity`) and Placement (Enemy by default, or HUD; new key `[Gameplay] HealthBarPlacement`). Placement HUD lists the bars at the right edge of the screen, at most four, your lock-on target first, then the nearest; a monster behind the camera is not listed. Opacity and Placement are grey while Health Bars is Off.
+
+**Effects.**
+- The page "Setup" is now "Environment" (Effects > Environment). The five fog rows moved there from Depth of Field, which keeps In Play, In Cutscenes and Back. Environment has Fog, Complex Fog, Fog Density, Fog Colour, Fog Scatter, Darkness, Vision Duration, Vision Cooldown, Cutscene Filter, Preview and Back.
+- "Fog Style" is now shown as "Complex Fog", Off / On (Off = `Simple`, On = `Complex` in the ini, as before).
+- The six special filters (Night Vision, Night Mono, Thermal Vision, Spirit Vision, Infrared Vision and Memo Sketch) always run at Ultra. The Filter Strength row shows Ultra with "Ultra: locked for this special filter." and does not change while one of them is on; your stored strength is kept and applies again to the other filters. The hidden `FilterStrengthFloor=0` turns this off.
+- Memo Sketch: the paper no longer shows a blotchy grid, no Refined fog is drawn under it, and dark edges get a stronger lift so more outlines show far away. Lit near walls may lose some mid-grey outlines.
+- Rust: the enemy health bars use the stock look again (Red Remains keeps Night Mono's look).
+
 ## Details for v3.82.0 (new, not yet tested in game)
 
 **v3.82.1 (2026-12-19)** fixes a crash: with Ghosts Appear Any Time (or after his death in Story), the randomizer could make Jasper in a room where his flames' textures are not loaded (the game loads them in only a few rooms), and the game crashed as he faded in. Jasper is now made only where his flame textures are loaded; anywhere else the enemy stays as placed. Enemy copies and ghosts following you use the same test. Nothing in `SH4Refined.ini` changes.
@@ -1667,7 +1693,7 @@ Limits: your own preview pictures (F7 shots and PreviewImage) without a "cold" l
 
 **Vision glow and Bloom.** Night Vision, Night Mono and Infrared Vision have their own blinding glow: lamps, windows and daylight flare through the goggles (green under Night Vision, white under Night Mono and Infrared Vision). It works with Bloom Off; with Bloom on it adds the Bloom level's strength up to a limit. The goggles adjust like real ones: the glare builds in about half a second and fades over about two seconds. If the glow cannot be drawn, the old highlight flare is used under Night Vision and Night Mono.
 
-**Fog.** Fog has a new level Thick; Fog Density has Very High and Closest; Fog Style is Simple or Complex (Complex: drifting, uneven layers in the style of Silent Hill 2, following Fog, Fog Density and Fog Colour). Fog Scatter is easier to see. Fixed: the fog ending in a hard line in the One Truth room. Your old Fog and Fog Density settings look exactly as before.
+**Fog.** Fog has a new level Thick; Fog Density has Very High and Closest; Fog Style (shown Complex Fog, Off / On, since v3.83.0) is Simple or Complex (Complex: drifting, uneven layers in the style of Silent Hill 2, following Fog, Fog Density and Fog Colour). Fog Scatter is easier to see. Fixed: the fog ending in a hard line in the One Truth room. Your old Fog and Fog Density settings look exactly as before.
 
 **Darkness.** Effects > Setup > Darkness (Off, Low, High, Pitch Black; `[ScreenEffects] Darkness`; default Off) takes the game's lights away. Bloom's glow goes down with the light. The HUD and menus are never darkened; in a cut-scene the darkness fades out over half a second. Night Vision, Night Mono and Infrared Vision see through it; Thermal and Spirit Vision keep it around the bodies and glows they show.
 
@@ -1715,7 +1741,7 @@ Effects > Setup page.
 **Filters.** Fourteen: None, CRT, Vivid, Sepia, Old Film, Night Vision, Night Vision Mono, Thermal, Spirit Vision, Vignette, Red Remains, Infrared Film,
 Otherworld Rust, Memo Sketch (the last four are new; the list shows them in kinds).
 
-**Fog.** Effects > Depth of Field has `[ScreenEffects] Fog` (Off, Low, Medium, High, Ultra, Thick (v3.81.0); Off), `FogDensity` (Low, Medium, High, Very High and Closest (v3.81.0); Medium), `FogStyle` (Simple, Complex; v3.81.0), `FogColour`
+**Fog.** Effects > Depth of Field (since v3.83.0 Effects > Environment) has `[ScreenEffects] Fog` (Off, Low, Medium, High, Ultra, Thick (v3.81.0); Off), `FogDensity` (Low, Medium, High, Very High and Closest (v3.81.0); Medium), `FogStyle` (Simple, Complex; v3.81.0), `FogColour`
 (World, Grey, White, Black, Brown, Green, Blue, Red; World) and `FogScatter` (Off, Low, High; Off). Play only; no fog in Room 302's first-person view,
 in a room whose depth cannot be read, or under Spirit Vision.
 
@@ -2701,7 +2727,7 @@ ClassTilt=1` (0: one draw over the whole list instead of v3.64's classes; kept w
 |---|---|---|---|
 | `[SupplyWeights]` Drink .. Torch (34) | a share in percent each (ratios allowed) | v3.79: Drink, Pistol, Revolver Bullets 12.96 % each; Kit 1.14; Candle 0.57; Ampoule, Silver Bullets, Medallion, Sword 0.04; each weapon that is not a golf club 4.17 % of a monster's drops (0.50 % of kills on a 12 % row), each golf club 0.42 % (0.05 % of kills) (weapons 59.25 %); v3.64's mix was 31.81 / 2.78 / 1.39 / 0.10 with no weapon | Stored and written by the menu. Never rerolled. |
 | `[SupplyWeights] ClassTilt` (hidden) | 1 / 0 | 1 | 1 = the group by the foe's class first, then the item; 0 = one draw over the whole list for every foe. |
-| `[DropTable]` Hummer .. Walter (21) and WallMan, WallMan2, WallMan3, Wheelchair2, Patient (5) | three numbers, `common, uncommon, rare`, or (v3.80.0) five, `common, uncommon, rare, legendary, mythic`, each 0 to 100 (a percent, up to three decimals; `,` or `;` between them) | the table of v3.77.1: Hummer, Sniffer Dog, Tremer, Wheelchair, Wall Man `11.45, 0.5, 0.05`; Twin Victim, Gum Head, tough Wall Man `9.9, 2, 0.1`; the six Victims and the Patient `7.75, 4, 0.25`; Cynthia, Jasper, Andrew, Richard `5, 4, 3`; Walter `7, 4, 1`; Whitestool `0, 0, 0` | One row per enemy: its chance per kill (or full ghost down) of a common, an uncommon and a rare item on Supply Drops Normal (Rare halves, Abundant doubles them). Supply Weights choose the item inside the group as before. A row that adds up to more than 100 is scaled down to 100 (said once in the log); a row that is not three or five numbers keeps its default; a three-number line reads as legendary 0, mythic 0 and is written back with three numbers until one of the two is above 0 (existing lines stay as they are), the built-in presets always carry five (said once). The five rows after Walter are not on any page: they are read from the file only and written only when changed. A row equal to its default and Supply Weights at their defaults draw exactly as v3.77.1. Read at start and when the ini changes. |
+| `[DropTable]` Hummer .. Walter (21) and WallMan, WallMan2, WallMan3, Wheelchair2, Patient (5) | three numbers, `common, uncommon, rare`, or (v3.80.0) five, `common, uncommon, rare, legendary, mythic`, each 0 to 100 (a percent, up to three decimals; `,` or `;` between them) | the table of v3.83.0 (v3.82.1 and before had 12 % in all: `11.45, 0.5, 0.05` and so on): Hummer, Sniffer Dog, Tremer, Wheelchair, Wall Man `23.854, 1.042, 0.104`; Twin Victim, Gum Head, tough Wall Man `20.625, 4.167, 0.208`; the six Victims and the Patient `16.146, 8.333, 0.521`; Cynthia, Jasper, Andrew, Richard `10.417, 8.333, 6.25`; Walter `14.584, 8.333, 2.083`; Whitestool `0, 0, 0` | One row per enemy: its chance per kill (or full ghost down) of a common, an uncommon and a rare item on Drop Rate x1 (x0.25, x0.5 and x2 scale them). v3.83.0: a row still equal to its own enemy's old default (v3.82.1 and before) is read as the new default; every other row is kept exactly. Supply Weights choose the item inside the group as before. A row that adds up to more than 100 is scaled down to 100 (said once in the log); a row that is not three or five numbers keeps its default; a three-number line reads as legendary 0, mythic 0 and is written back with three numbers until one of the two is above 0 (existing lines stay as they are), the built-in presets always carry five (said once). The five rows after Walter are not on any page: they are read from the file only and written only when changed. A row equal to its default and Supply Weights at their defaults draw exactly as v3.77.1. Read at start and when the ini changes. |
 | `[DropFine]` `<Enemy>.<Item>` (sparse, up to 34 per enemy) | one number 0 to 100 (a percent per kill on Normal, up to three decimals) | no keys | Optional: sets one item's chance for one enemy by hand, for example `Hummer.Drink = 6`. Every other item of that enemy keeps what its three numbers and Supply Weights give it, so only that item and the enemy's total change; the total never goes above 100 (everything is scaled down). Enemy names are the `[DropTable]` keys, item names the `[SupplyWeights]` keys. Items that never drop (Pistol, Torch) ignore a value. A preset or pack file that has a `[DropTable]` or a `[DropFine]` section replaces the whole `[DropFine]` (an empty one removes it); a file with neither leaves it alone; Undo Last Preset brings it back. |
 
 #### Known limits
@@ -3548,7 +3574,7 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Language | **English** | cfg+0x11 | Option 3 > Language |
 | Health Gauge | Always (ini `Off`), **Auto Hide** (ini `On`) | cfg+0x09 | Option 3 > Hide Gauge |
 | Item Icons | Always (ini `Off`), **Auto Hide** (ini `On`) | cfg+0x0A | Option 3 > Hide Icon |
-| Enemy Health | **Off**, Target (ini `Locked Target`), All Near | [Gameplay] EnemyHealthBars | Option 5 > Enemies > Enemy Health Bars |
+| Health Bars > | opens **Interface > Health Bars** | | Interface > Enemy Health (v3.83.0: a folder in its place) |
 | Curse Meter | **Off**, On | [Gameplay] CurseMeter (On = Companion) | Option 5 > Curse Meter |
 | HUD Width | **4:3**, 16:9, Full | [Window] HudWidth | (new in v3.63.0, HW363; the row is gone since v3.63.3; with `[Options] StockMoves=0` in Menus after Start-Up) |
 | Menu Font | **Stock**, EB Garamond, Cormorant (ini `CormorantGaramond`), Crimson (ini `CrimsonText`), Custom | [Textures] MenuFont | Option 1 > Menu Font |
@@ -3556,6 +3582,15 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Subtitles > | opens **Interface > Subtitles** | | Option 3 > Subtitles (+ Enter: Subtitle Style) (v3.64.0: moved down, after Start-Up) |
 | Pause Menu > | opens **Interface > Pause Menu** | | Option 6 (Extra Menu) rows 0-6 |
 | Exit | | | the game's Exit |
+
+#### Interface > Health Bars
+
+| Row | Values | ini / save | Was |
+|---|---|---|---|
+| Health Bars | **Off**, Target (ini `Locked Target`), All (ini `All Near`) | [Gameplay] EnemyHealthBars | Interface > Enemy Health (v3.83.0: All Near shows as All; the ini words stay) |
+| Opacity | **100 %**, 90 % .. 10 % (ini `100` .. `10`) | [Gameplay] HealthBarOpacity | (new in v3.83.0; grey while Health Bars is Off) |
+| Placement | **Enemy**, HUD | [Gameplay] HealthBarPlacement | (new in v3.83.0; grey while Health Bars is Off) |
+| Back | | | |
 
 #### Interface > Subtitles
 
@@ -3602,29 +3637,34 @@ With Playable Eileen older than 1.26 the rows are grey ("Needs Playable Eileen 1
 | Row | Values | ini / save | Was |
 |---|---|---|---|
 | Filter | **None**, Vivid, Vignette, Sepia, Red Remains, CRT, Old Film, Rust (ini `Otherworld Rust`), Memo Sketch, Night Vision, Night Mono (ini `Night Vision Mono`), Thermal Vision (ini `Thermal`), Spirit Vision, Infrared Vision (ini `Infrared Film`) | [ScreenEffects] Filter | Screen Effects > Filter (v3.80.0: 14 filters in kinds; Red Remains, Infrared Film, Rust and Memo Sketch are new; v3.81.0: Infrared Film is now Infrared Vision, a special vision, last in the list; an old `Infrared Film` ini keeps working and is never rewritten) |
-| Filter Strength | Low, Medium, **High**, Ultra | [ScreenEffects] FilterStrength (+ FilterStrengthV) | (new in v3.58.0; v3.15's Screen Effects > Filter Strength) |
+| Filter Strength | Low, Medium, **High**, Ultra (v3.83.0: the six special filters always use Ultra; the row then shows Ultra, is locked and the ini is untouched) | [ScreenEffects] FilterStrength (+ FilterStrengthV) | (new in v3.58.0; v3.15's Screen Effects > Filter Strength) |
 | Toggle Vision | **Off**, Night Vision, Night Mono (ini `Night Vision Mono`), Thermal Vision (ini `Thermal`), Spirit Vision, Infrared Vision (v3.81.0; ini `Infrared Vision`) | [Gameplay] SpiritKey (the old On reads as Spirit Vision) | (v3.80.0: was Spirit Key on Gameplay > Powers > Spirit Key) |
 | Bloom | **Off**, Low, Medium, High, Ultra | [ScreenEffects] Bloom | Screen Effects > Bloom (v3.81.0: Night Vision, Night Mono and Infrared Vision have their own glow that adds to Bloom and works with Bloom Off) |
 | Colour Grade | **Off**, PS2, Otherworld, Apartment, Bleach | [ScreenEffects] Grading | Screen Effects > Colour Grading |
 | Otherworld Lens | **Off**, On | [ScreenEffects] Lens | Screen Effects > Otherworld Lens (v3.80.0: reacts to the nearest ghost's distance; v3.81.0: with the lens On every ghost is unseen while far away and fades in as you come near, see "Details for v3.81.0"; v3.82.0: the preview shows the lens on the ghost in the picture) |
 | Film Grain > | opens **Effects > Film Grain** | | Option 3 > Noise Effect (+ Enter: Screen Effects rows 0-2) |
-| Depth of Field > | opens **Effects > Depth of Field** (and the Fog rows) | | v3.58.0 (was the rows Depth of Field and Blur Strength) |
+| Depth of Field > | opens **Effects > Depth of Field** (v3.83.0: the Fog rows moved to Environment) | | v3.58.0 (was the rows Depth of Field and Blur Strength) |
 | Shadows > | opens **Effects > Shadows** | | Option 3 > Realtime Shadow (+ Enter: Shadows page) |
-| Setup > | opens **Effects > Setup** | | (new in v3.80.0) |
+| Environment > | opens **Effects > Environment** | | (new in v3.80.0 as Setup; renamed in v3.83.0) |
 | Exit | | | the game's Exit |
 
-#### Effects > Setup (v3.80.0)
+#### Effects > Environment (v3.80.0 as Setup; renamed in v3.83.0)
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
+| Fog (v3.80.0) | **Off**, Low, Medium, High, Ultra, Thick (v3.81.0) | `[ScreenEffects] Fog` | (new; v3.83.0: moved here from Depth of Field) |
+| Complex Fog (v3.83.0; was Fog Style, v3.81.0) | **Off**, On | `[ScreenEffects] FogStyle` (Off = `Simple`, On = `Complex`; the ini words are unchanged) | (grey while Fog is Off) |
+| Fog Density (v3.80.0) | Low, **Medium**, High, Very High (v3.81.0), Closest (v3.81.0) | `[ScreenEffects] FogDensity` | (grey while Fog is Off) |
+| Fog Colour (v3.80.0) | **World**, Grey, White, Black, Brown, Green, Blue, Red | `[ScreenEffects] FogColour` | (grey while Fog is Off) |
+| Fog Scatter (v3.80.0) | **Off**, Low, High | `[ScreenEffects] FogScatter` | (grey while Fog is Off; v3.81.0: lamps and bright lights glow clearly into the fog; Scatter does not glow under Thermal, Spirit or Infrared Vision, though Complex fog still draws under Spirit Vision; no Refined fog is drawn under Memo Sketch since v3.83.0) |
+| Darkness (v3.81.0) | **Off**, Low, High, Pitch Black | `[ScreenEffects] Darkness` | (new; not the Shadows page's Shadow Darkness) |
 | Vision Duration | Off, 10 s, 20 s, **30 s**, 60 s (grey with "Needs Toggle Vision on." while Toggle Vision is Off) | [Gameplay] SpiritDuration (Off / 10 / 20 / 30 / 60) | Gameplay > Powers > Spirit Key > Duration |
 | Vision Cooldown | Off, 5 s, **10 s**, 30 s, 60 s (grey the same way) | [Gameplay] SpiritCooldown (Off / 5 / 10 / 30 / 60) | Gameplay > Powers > Spirit Key > Cooldown |
 | Cutscene Filter | **On**, Off | [ScreenEffects] Cutscenes | Effects > Cut-scene Filter |
 | Preview | Off, On (ini `Stock`), **Live** | [ScreenEffects] Preview | Effects > Preview |
-| Darkness (v3.81.0) | **Off**, Low, High, Pitch Black | `[ScreenEffects] Darkness` | (new; not the Shadows page's Shadow Darkness) |
 | Back | | | "Back to Effects." |
 
-Since v3.82.0 this page shows the Effects preview background (Preview On or Live; plain black under Preview Off).
+Since v3.82.0 this page (then called Setup) shows the Effects preview background (Preview On or Live; plain black under Preview Off).
 
 #### Effects > Depth of Field (v3.58.0)
 
@@ -3632,11 +3672,6 @@ Since v3.82.0 this page shows the Effects preview background (Preview On or Live
 |---|---|---|---|
 | In Play (v3.71.0; was Depth of Field + Strength) | **Off**, Low, Medium, High, Ultra | [ScreenEffects] DofPlay (DepthOfField / DofStrength kept in step) | Effects > Depth of Field (Screen Effects > Depth of Field) |
 | In Cutscenes (v3.71.0) | **Off**, Low, Medium, High, Ultra | [ScreenEffects] DofCutscene (DepthOfField / DofStrength kept in step) | (new) |
-| Fog (v3.80.0) | **Off**, Low, Medium, High, Ultra, Thick (v3.81.0) | `[ScreenEffects] Fog` | (new) |
-| Fog Density (v3.80.0) | Low, **Medium**, High, Very High (v3.81.0), Closest (v3.81.0) | `[ScreenEffects] FogDensity` | (new; grey while Fog is Off) |
-| Fog Colour (v3.80.0) | **World**, Grey, White, Black, Brown, Green, Blue, Red | `[ScreenEffects] FogColour` | (new; grey while Fog is Off) |
-| Fog Scatter (v3.80.0) | **Off**, Low, High | `[ScreenEffects] FogScatter` | (new; grey while Fog is Off; v3.81.0: lamps and bright lights glow clearly into the fog; Scatter does not glow under Thermal, Spirit or Infrared Vision with either Fog Style, though Complex fog still draws under Spirit Vision) |
-| Fog Style (v3.81.0) | **Simple**, Complex | `[ScreenEffects] FogStyle` | (new; grey while Fog is Off) |
 | Back | | | "Back to Effects." |
 
 #### Effects > Film Grain
@@ -3729,6 +3764,7 @@ Item Rarity > Share.)
 | Pursuit | Relentless, **Normal**, Forgetful | [Gameplay] EnemyPursuit | Option 5 > Enemies > Enemy Pursuit |
 | Enemies Return | **Off**, By Room, By World | [Gameplay] EnemyRevive | Option 5 > Enemies > Revive Enemies (v3.55: Off / On) |
 | Reveal Method | Off, Fade In (ini `Fade`), **Portal** (ini `Fade + Portal`) | [Gameplay] FadeIn | Option 5 > Enemies > Fade In (v3.57: Fade In, values Off / Fade / Portal) |
+| Obscure Victims | **Off**, On | [Gameplay] ObscureVictims | (new in v3.83.0) |
 | Back | | | "Back to Gameplay." |
 
 #### Gameplay > Powers
@@ -3742,7 +3778,7 @@ Item Rarity > Share.)
 | Ghost Teleport | **Off**, On | [Gameplay] GhostTeleport | Option 5 > Special > Ghost Teleport |
 | Back | | | "Back to Gameplay." |
 
-(v3.80.0: the Spirit Key folder is gone from Powers; its rows are Toggle Vision on Effects and Vision Duration and Vision Cooldown on Effects > Setup.)
+(v3.80.0: the Spirit Key folder is gone from Powers; its rows are Toggle Vision on Effects and Vision Duration and Vision Cooldown on Effects > Environment (Setup until v3.83.0).)
 
 #### Gameplay > Randomizer (v3.80.0)
 
@@ -3797,7 +3833,7 @@ while no item with a share above 0 holds that rarity; Legendary and Mythic start
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
-| Drop Rate | Off, x0.5 (ini `Rare`), **x1** (ini `Normal`), x2 (ini `Abundant`) | `[Gameplay] SupplyDrops` (key and words kept) | (v3.80.0: was Supply Drops on Gameplay > Items) |
+| Drop Rate | Off, x0.25 (ini `Very Rare`; v3.83.0), x0.5 (ini `Rare`), **x1** (ini `Normal`), x2 (ini `Abundant`) | `[Gameplay] SupplyDrops` (key and words kept) | (v3.80.0: was Supply Drops on Gameplay > Items; v3.83.0: No Drop 93.75 / 87.5 / 75 / 50 % at x0.25 / x0.5 / x1 / x2 for enemies not tuned by hand) |
 | Enemy | the 21 enemies in their order (wraps) | (not stored) | (new in v3.78.0) |
 | Rarity | **Common**, Uncommon, Rare, Legendary, Mythic | (not stored) | (new in v3.80.0) |
 | Chance | 0 .. 100 %, 0.05 % steps (hold: faster); grey for Whitestool ("Never dies.") and for a rarity no item holds | `[DropTable] <Enemy>` (five numbers; three still read) | (v3.80.0: replaces the rows Common, Uncommon and Rare) |
@@ -3935,7 +3971,7 @@ Every row: where it was before the plan (Option N > Row, v3.51 - v3.53), where v
 | Option 3 > Subtitles (+ Enter: Subtitle Style) | Interface > Subtitles (On / Off, Enter: the page) | **Interface > Subtitles >** |
 | Option 3 > Hide Gauge | the same | **Interface > Health Gauge** |
 | Option 3 > Hide Icon | the same | **Interface > Item Icons** |
-| Option 5 > Enemies > Enemy Health Bars | the same | **Interface > Enemy Health** |
+| Option 5 > Enemies > Enemy Health Bars | the same | **Interface > Health Bars** (v3.83.0; was Interface > Enemy Health) |
 | Option 5 > Curse Meter | the same | **Interface > Curse Meter** |
 | Option 1 > Menu Font | Interface > Menus > Menu Font | **Interface > Menu Font** |
 | Option 4 > Opening | Interface > Menus > Start-Up | **Interface > Start-Up** |
@@ -4091,9 +4127,9 @@ value is renamed; five lines are re-worded.
 | Where | v3.59.0 | v3.60.0 | ini |
 |---|---|---|---|
 | Sound | (none) | **Audio Device** (Default / each device by a short name), after Background (Sound: 8 -> 9 rows) | `[Sound] Device` + `DeviceName` (new) |
-| Effects > Filter Strength, Low's line | "Low: a light touch; heat and ghosts stay clear." | "Low: a light touch. Special filters use High." | - |
-| Effects > Filter Strength, Medium's line | "Medium: about two thirds of the filter." | "Medium: two thirds. Special filters use High." | - |
-| Effects > Filter Strength, High under a special filter | (the High line) | "High: special filters use High or Ultra." (a state line) | - |
+| Effects > Filter Strength, Low's line | "Low: a light touch; heat and ghosts stay clear." | "Low: a light touch. Special filters use High." (v3.83.0: "Special filters use Ultra.") | - |
+| Effects > Filter Strength, Medium's line | "Medium: about two thirds of the filter." | "Medium: two thirds. Special filters use High." (v3.83.0: "Special filters use Ultra.") | - |
+| Effects > Filter Strength, High under a special filter | (the High line) | "High: special filters use High or Ultra." (a state line; v3.83.0: a special filter shows Ultra with "Ultra: locked for this special filter.") | - |
 | Effects > Preview, Stock's line | "Stock: the stock picture, also in a pause." | "Stock: your F7 picture, else the shipped one." (the row shows "Stock: your picture; hold F7 for the shipped one." / "Stock: the shipped picture; press F7 for yours."; Live with yours: "Live: your picture; a pause shows its scene.") | - |
 | Gameplay > Combat > Lock-On Walk, description | "Walk with your weapon raised at a monster." | "Walk with your weapon raised, even while attacking." | - |
 | Gameplay > Combat > Lock-On Walk, On's line | "On: any push walks, with every weapon." | "On: any push walks, also while you swing or shoot." | `[Gameplay] LockOnWalk` Off / On (unchanged) |
@@ -4502,7 +4538,7 @@ layout plan's copy of these changes: `staging/v358_feedback/merge358_tools/LAYOU
 | Enemies | Enemy Copies | **Extra Enemies** |
 | Enemies | Enemies Follow (Monsters + Victims) | **Door Chase** (**Both**) |
 | Enemies | Enemy Pursuit | **Pursuit** |
-| Enemies | Enemy Health Bars (Locked Target) | **Enemy Health** (**Target**) |
+| Enemies | Enemy Health Bars (Locked Target) | **Enemy Health** (**Target**) (v3.83.0: Interface > Health Bars > Health Bars, Target) |
 | Enemies | Revive Enemies | **Enemies Return** |
 | Enemies | Fade In: Fade + Portal | Fade In: **Portal** |
 | Special | Echo Doubles: Shadow Copy / Shadow Cast | Echo Doubles: **Copy** / **Cast** |
@@ -4523,7 +4559,7 @@ layout plan's copy of these changes: `staging/v358_feedback/merge358_tools/LAYOU
 | Camera Mode: Game / Shoulder | `[Camera] Enable` 0 / 1 |
 | Toolbelt: 10 Items / 20 Items | `[Gameplay] ExtendedToolbelt` Off / On |
 | Door Chase: Both | `[Gameplay] EnemyFollow` Monsters + Victims |
-| Enemy Health: Target | `[Gameplay] EnemyHealthBars` Locked Target |
+| Enemy Health: Target (v3.83.0: Health Bars: Target) | `[Gameplay] EnemyHealthBars` Locked Target |
 | Echo Doubles: Copy / Cast | `[Gameplay] Echo` Shadow Copy / Shadow Cast |
 | Reveal Method: Fade In / Portal | `[Gameplay] FadeIn` Fade / Fade + Portal |
 | Film Grain > Strength: Ultra | `[ScreenEffects] NoiseStrength` Very High |
@@ -4781,8 +4817,8 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[Gameplay] FollowHeightWeight` | (absent) 2 | v3.60.0, hidden: 0 .. 10, how much a height difference counts in the distance. |
 | `[Gameplay] FollowDownWait` | (absent) 20 | v3.61.0, hidden: seconds a following ghost that lies down waits in your room before it gets up (at full HP); 0 = the game's own wait (10 - 20 min at 0 HP); at most 600; missing, below 0 or not a number = 20. |
 | `[Gameplay] SpiritKey` | Off | Options: Effects > Toggle Vision (v3.80.0; was Gameplay > Powers > Spirit Key > Spirit Key, v3.62.0). Off, Night Vision, Night Vision Mono, Thermal, Spirit Vision or Infrared Vision (v3.81.0): the key (SpiritKeyBind, and both strafe buttons) flash-fades the world into that vision and back; Off = no key. The old word On reads as Spirit Vision. |
-| `[Gameplay] SpiritDuration` | 30 | Options: Effects > Setup > Vision Duration (v3.80.0; was Gameplay > Powers > Spirit Key > Duration): Off (until pressed again) / 10 / 20 / 30 / 60 seconds of play; another number reads as the nearest. |
-| `[Gameplay] SpiritCooldown` | 10 | Options: Effects > Setup > Vision Cooldown (v3.80.0; was Gameplay > Powers > Spirit Key > Cooldown): Off / 5 / 10 / 30 / 60 seconds of play before the key works again. |
+| `[Gameplay] SpiritDuration` | 30 | Options: Effects > Environment (Setup until v3.83.0) > Vision Duration (v3.80.0; was Gameplay > Powers > Spirit Key > Duration): Off (until pressed again) / 10 / 20 / 30 / 60 seconds of play; another number reads as the nearest. |
+| `[Gameplay] SpiritCooldown` | 10 | Options: Effects > Environment (Setup until v3.83.0) > Vision Cooldown (v3.80.0; was Gameplay > Powers > Spirit Key > Cooldown): Off / 5 / 10 / 30 / 60 seconds of play before the key works again. |
 | `[Gameplay] SpiritKeyBind` | (absent) G | v3.62.0, hidden: the Spirit Vision key: F1-F12, A-Z, 0-9 or None; a key Refined, the cheat table or your Buttons use is refused (logged). |
 | `[Gameplay] SpiritKeyPad` | (absent) 1 | v3.62.0, hidden: 1 = both strafe buttons together (within 150 ms) work as the key too; 0 = not (the cheat table's blink script also reads LB + RB). |
 | `[Gameplay] WanderWatch` | (absent) 1 | v3.62.0, hidden: the wander watch and its log lines (0: nothing read, nothing written). |
@@ -4791,10 +4827,13 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[Gameplay] FollowFace` | (absent) 1 | v3.62.0, hidden: a monster follower faces you as it comes through the door. |
 | `[Gameplay] PinnedCopiesStay` | (absent) 1 | v3.62.0, hidden: 1 = Sword-pinned ghost copies stay pinned (without their original in the room, across a world change, and a save's load through `save\SH4Refined_pins.dat`); 0 = v3.61 (no side file). |
 | `[Gameplay] PursuitInRoom` | (absent) 1 | v3.51.0, hidden: 1 = Enemy Pursuit Normal / Forgetful also acts inside the room (monsters give up after 10 / 4 s unsensed; victims' ghosts when far 2500 / 1200 u for 12 / 3 s or after a 25 / 8 s chase without touching you, Forgetful also 3 s out of their sight; rest 8 / 15 s, then calm until they sense you again within 2000 / 1200 u, v3.52); 0 = v3.50: the door rules only. |
-| `[Gameplay] EnemyHealthBars` | Off | Options: Interface > Enemy Health. v3.29.0 (was Option 5 > Enemies): Off, Locked Target (your target and monsters hurt in the last 4 s) or All Near (also every monster within 1500 units). |
-| `[Gameplay] SupplyDrops` | Normal | Options: Gameplay > Randomizer > Chances > Enemy Drops > Drop Rate (v3.80.0: shown as Off, x0.5, x1, x2 for Off, Rare, Normal, Abundant; the key and the ini words are unchanged; was Gameplay > Items > Supply Drops). v3.29.0 (was Option 5 > Enemies): Off, Rare, Normal or Abundant (Generous reads as Abundant): items left by killed monsters; rare items from the four named ghosts and the stalker Walter. Drops lying in the world fade after 120 s; a save keeps up to 32 drop records (the game's first, then our newest). Hidden `SupplyDropsSeed=Fixed` (v3.30.0): v3.29's fixed rolls per kill instead of a new seed each load. |
+| `[Gameplay] HealthBarOpacity` | 100 | Options: Interface > Health Bars > Opacity (v3.83.0): 100 (solid) down to 10, in steps of 10; grey while Health Bars is Off. |
+| `[Gameplay] HealthBarPlacement` | Enemy | Options: Interface > Health Bars > Placement (v3.83.0): Enemy (over each monster) or HUD (a list at the right edge: at most 4 bars, your lock-on target first, then the nearest); grey while Health Bars is Off. |
+| `[Gameplay] EnemyHealthBars` | Off | Options: Interface > Health Bars > Health Bars (v3.83.0; shown Off / Target / All; was Interface > Enemy Health). v3.29.0 (was Option 5 > Enemies): Off, Locked Target (your target and monsters hurt in the last 4 s) or All Near (also every monster within 1500 units). |
+| `[Gameplay] SupplyDrops` | Normal | Options: Gameplay > Randomizer > Chances > Enemy Drops > Drop Rate (v3.80.0: shown as Off, x0.5, x1, x2 for Off, Rare, Normal, Abundant; v3.83.0: + x0.25 = `Very Rare` and a new scale, No Drop 93.75 / 87.5 / 75 / 50 %; the key and the ini words are unchanged; was Gameplay > Items > Supply Drops). v3.29.0 (was Option 5 > Enemies): Off, Rare, Normal or Abundant (Generous reads as Abundant): items left by killed monsters; rare items from the four named ghosts and the stalker Walter. Drops lying in the world fade after 120 s; a save keeps up to 32 drop records (the game's first, then our newest). Hidden `SupplyDropsSeed=Fixed` (v3.30.0): v3.29's fixed rolls per kill instead of a new seed each load. |
 | `[Gameplay] EnemyRevive` | By World | Options: Gameplay > Enemies > Enemies Return. `Off` / `By Room` / `By World` (v3.56.0; was Off / On: v3.30 - v3.55's `On` reads as `By Room` and is written back once, logged). By Room = a room's killed monsters and copies stand again each time you enter it; By World = they stay dead for the world visit and stand again when you enter the world again. A load is never a room change or a world entry. Hidden: `ReviveEventDogs` 1 (v3.34.0: a story room's released event dogs, e.g. Subway 2:2 after their event, revive awake; 0 = v3.33); `ReturnTremers` 1 (v3.56.0: By World keeps a killed Tremer's body, exe site 0x48ACE5; 0 = the site stays stock and Tremers keep the game's coin flip). |
 | `[Gameplay] FadeIn` | Fade + Portal | Options: Gameplay > Enemies > Reveal Method (v3.58.0; was Fade In). v3.50.0 (was Option 5 > Enemies > Fade In): Off, Fade or Fade + Portal (the screen shows Off / Fade In / Portal; also read: Fade In, Portal, On / 1 = Fade + Portal, 0 = Off; an unknown text is read as Fade + Portal and logged). Fade: a monster or victim seen for the first time in a room visit fades in over `FadeInSeconds`, drawn by the game's see-through enemy draw 0x45C880 (no exe patch). Fade + Portal: a ghost arriving after the room's first 1.5 s also gets a portal behind it (v3.50.0 a blood-red vortex; v3.51.0 it tears free of a tar portal: the game's own wall portal look, drips and strands; held 2.5 s, no grab meanwhile). Read again while the game runs. Hidden: `FadeInSeconds` 0.8 (0.2 to 3). |
+| `[Gameplay] ObscureVictims` | Off | Options: Gameplay > Enemies > Obscure Victims (v3.83.0): Off / On (also 0 / 1, No / Yes). On = the victims' ghosts (victims, Cynthia, Jasper, Andrew, Richard) are unseen in every vision, at any distance and in any state: no body, shadow, flames, bone trail, health bar or Spirit / Night Vision glow. Their sounds, grabs and damage stay; cut-scenes, Room 302 hauntings and the game's wall portals show as in the game. |
 | `[Gameplay] FadeInPortalDraw` | (absent) Auto | v3.51.0, hidden: Auto = the game's own wall-portal draw when its textures are loaded, else Refined's own tar portal; Refined = always Refined's own; Vortex = v3.50's blood-red vortex and no hold (also read: Game / 1, Own / 2, 0 / Blood). An unknown text reads as Auto (logged). |
 | `[Gameplay] FadeInHold` | (absent) 1 | v3.51.0, hidden: 1 = a ghost coming out of a tar portal is held (40 % speed for 1.5 s, full by 2.5 s, no grab / attack until then); 0 = it acts at once (the portal and strands stay). |
 | `[Gameplay] FadeInStrandSeconds` | (absent) 3.0 | v3.58.0, hidden: how long (0 - 6 s) Reveal Method's tar strands hold on to an arriving ghost after it is fully in; the portal stays open as long. 0 = v3.57's timeline (the strands snap between 1.5 and 2.5 s, the portal closes from 2.5 s). Not a number: 3.0, logged. |
@@ -4827,12 +4866,12 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[ScreenEffects] DofHoleFillUnprobed` | (absent) 1 | v3.77.0, hidden: the Wall Boss room's walls' depth is drawn even when the graphics card's read back cannot be trusted (NVIDIA under dgVoodoo2 Direct3D 11 can return zeros); 0 = as v3.76.0. Read again at every Options exit. |
 | `[ScreenEffects] DofView` | (absent) 0 | v3.72.2, hidden test aid: 1 = the stencil codes as colours, 2 = the no-depth masks before / after the fill (no blur); a log line a second. |
 | `[ScreenEffects] Bloom` | Off | Options: Effects > Bloom. v3.81.0: the night visions' own glow adds to Bloom and works with Bloom Off. v3.43.0: Off / Low / High; v3.44.0: + Very High. v3.52.0: Off / Low / Medium / High / Ultra (also 0 - 4), recalibrated; a v3.43 - v3.51 value is migrated once (Low -> Low, High -> Medium, Very High -> High; hidden marker `BloomV=352`, written by Refined). v3.79.0: Low, Medium and High glow more, rising toward the unchanged Ultra (Low about half of Ultra's glow, Medium 0.6, High 0.8; same passes and cost). |
-| `[ScreenEffects] Fog` | Off | Options: Effects > Depth of Field > Fog (v3.80.0). Off, Low, Medium, High, Ultra or Thick (v3.81.0; about 25, 50, 75, 90 and 96 % at most): a haze that hides what is far away, in play only; it works with Depth of Field In Play off or on. No fog in Room 302's first-person view, in a room whose depth cannot be read, or under Spirit Vision. |
-| `[ScreenEffects] FogDensity` | Medium | Options: Effects > Depth of Field > Fog Density (v3.80.0). Low (the fog begins far away), Medium, High (it closes in round you), Very High or Closest (v3.81.0: nearer still; you are never fogged yourself). Acts only while Fog is on. |
-| `[ScreenEffects] FogColour` | World | Options: Effects > Depth of Field > Fog Colour (v3.80.0). World (each world's own tint), Grey, White, Black, Brown, Green, Blue or Red. Acts only while Fog is on. |
-| `[ScreenEffects] FogStyle` | Simple | Options: Effects > Depth of Field > Fog Style (v3.81.0). Simple (the fog as before) or Complex (drifting, uneven layers of fog, thicker near the floor). Acts only while Fog is on. |
-| `[ScreenEffects] Darkness` | Off | Options: Effects > Setup > Darkness (v3.81.0). Off (the game's own light), Low, High or Pitch Black: dims the whole picture, lamps and windows most. Never the HUD, menus or cut-scenes; lifted under Night Vision, Night Mono and Infrared Vision. Not the same as `[Shadows] Darkness`. |
-| `[ScreenEffects] FogScatter` | Off | Options: Effects > Depth of Field > Fog Scatter (v3.80.0). Off (a flat fog), Low or High: lamps and bright things glow into the fog (Low about half of High; half as strong under Night Vision and Night Mono, none under Thermal, Spirit or Infrared Vision; skipped when the game is short of memory). Acts only while Fog is on. |
+| `[ScreenEffects] Fog` | Off | Options: Effects > Environment > Fog (v3.80.0; on Depth of Field until v3.82.1). Off, Low, Medium, High, Ultra or Thick (v3.81.0; about 25, 50, 75, 90 and 96 % at most): a haze that hides what is far away, in play only; it works with Depth of Field In Play off or on. No fog in Room 302's first-person view, in a room whose depth cannot be read, or under Spirit Vision. |
+| `[ScreenEffects] FogDensity` | Medium | Options: Effects > Environment > Fog Density (v3.80.0; on Depth of Field until v3.82.1). Low (the fog begins far away), Medium, High (it closes in round you), Very High or Closest (v3.81.0: nearer still; you are never fogged yourself). Acts only while Fog is on. |
+| `[ScreenEffects] FogColour` | World | Options: Effects > Environment > Fog Colour (v3.80.0; on Depth of Field until v3.82.1). World (each world's own tint), Grey, White, Black, Brown, Green, Blue or Red. Acts only while Fog is on. |
+| `[ScreenEffects] FogStyle` | Simple | Options: Effects > Environment > Complex Fog (v3.81.0 as Fog Style on Depth of Field; shown Off / On since v3.83.0, the ini words stay). Simple (Off, the fog as before) or Complex (drifting, uneven layers of fog, thicker near the floor). Acts only while Fog is on. |
+| `[ScreenEffects] Darkness` | Off | Options: Effects > Environment > Darkness (v3.81.0). Off (the game's own light), Low, High or Pitch Black: dims the whole picture, lamps and windows most. Never the HUD, menus or cut-scenes; lifted under Night Vision, Night Mono and Infrared Vision. Not the same as `[Shadows] Darkness`. |
+| `[ScreenEffects] FogScatter` | Off | Options: Effects > Environment > Fog Scatter (v3.80.0; on Depth of Field until v3.82.1). Off (a flat fog), Low or High: lamps and bright things glow into the fog (Low about half of High; half as strong under Night Vision and Night Mono, none under Thermal, Spirit or Infrared Vision; skipped when the game is short of memory). Acts only while Fog is on. |
 | `[ScreenEffects] Lens` | Off | Options: Effects > Otherworld Lens. Off or On. v3.80.0: near a ghost the picture bulges around it, the colours split red / blue and the edges darken, all growing as the nearest ghost comes closer (from about 1500 units, full at 300); in play only (it fades out in cut-scenes, the pause and menus); half the colour split under Night Vision and Night Mono, none under Thermal Vision, the bulge under Spirit Vision too. |
 | `[ScreenEffects] LensBase` / `LensOtherworld` | (retired) | v3.80.0: no longer read for the lens (v3.52.0 to v3.79.0: the lens strength while a haunting was registered / a faint lens in every Otherworld stage); a present key is left in the file, logged once, and never rewritten. |
 | `[Textures] MenuFont` | Stock (EBGaramond for a new install, v3.66.0; an ini that lacks the key keeps Stock) | Options: Interface > Menu Font. v3.43.0: Stock / EBGaramond / CormorantGaramond / CrimsonText (the sheets in `SH4Refined\data\fonts\`, OFL; `SH4Refined\fonts\` and the game folder's `fonts\` are still read when a sheet is missing there); v3.44.0: also the Menu Font row on Option 1 (live switch). |
@@ -4979,7 +5018,7 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[ScreenEffects] PreviewImage` | preview.dds | v3.18.0: your own picture behind the Screen Effects page (DDS DXT1/3/5 or 32-bit); v3.66.0: a bare name is looked up in `SH4Refined\custom\preview\` (then the old `SH4Refined\preview\`, then the game folder), a path with a folder is relative to the game folder. v3.58.0: a `PreviewImage` that names the stock picture `SH4Refined_preview_stock.dds` is never written by F7 or the first-pause capture (logged once). |
 | `[ScreenEffects] PreviewCapture` | 1 | v3.18.0: 1 = the first gameplay pause saves that clean picture as PreviewImage when the file does not exist; 0 = off. |
 | `[ScreenEffects] Filter` | None | Options: Effects > Filter. None, CRT, Vivid, Sepia, Old Film, Night Vision, Night Vision Mono, Thermal (shown as Thermal Vision since v3.59.0), Spirit Vision (v3.17.0; `Ghost Vision` still reads as it), Vignette, and (v3.80.0) Red Remains, Infrared Film (shown as Infrared Vision since v3.81.0; the ini word stays), Otherworld Rust (shown as Rust) and Memo Sketch: 14 words, shown in kinds (None; Vivid, Vignette, Sepia, Red Remains, Infrared Film; CRT, Old Film, Rust, Memo Sketch; the four special visions). v3.18.0: Noir removed (reads as Night Vision Mono); v3.15.0's High Contrast / Otherworld read as None. |
-| `[ScreenEffects] FilterStrength` | High | Options: Effects > Filter Strength. v3.58.0: Low, Medium, High, Ultra (also 0 .. 3): Low / Medium lay the plain picture back over the filter (35 / 65 % of its change; the hot bodies and ghosts stay full), High = the filters' look of v3.16 - v3.57, Ultra = each look's own amounts x 1.35 (Thermal and Spirit Vision as High). Grey with Filter None. Read only with the marker `FilterStrengthV=358` beside it: v3.15.0 wrote this key too (Low / Medium / High) and v3.16.0 stopped reading it, so an old value without the marker is read once as High and rewritten with the marker (logged: `FilterStrength=Medium is v3.15's ...: now High`). |
+| `[ScreenEffects] FilterStrength` | High | Options: Effects > Filter Strength. v3.58.0: Low, Medium, High, Ultra (also 0 .. 3): Low / Medium lay the plain picture back over the filter (35 / 65 % of its change; the hot bodies and ghosts stay full), High = the filters' look of v3.16 - v3.57, Ultra = each look's own amounts x 1.35 (Thermal and Spirit Vision as High). v3.83.0: the six special filters always run at Ultra whatever is stored; the stored value is kept for the other filters. Grey with Filter None. Read only with the marker `FilterStrengthV=358` beside it: v3.15.0 wrote this key too (Low / Medium / High) and v3.16.0 stopped reading it, so an old value without the marker is read once as High and rewritten with the marker (logged: `FilterStrength=Medium is v3.15's ...: now High`). |
 | `[ScreenEffects] FilterStrengthV` | 358 | v3.58.0, hidden, written: the marker above (do not edit). |
 | `[ScreenEffects] FilterStrengthFloor` | (absent) 1 | v3.60.0, hidden: 1 = under Night Vision, Night Mono, Thermal Vision and Spirit Vision Low / Medium act as High (the game, the preview, the pause picture, the bar looks; the row shows the strength in use and picks High / Ultra; the stored value stays for the other filters); 0 = v3.59: Low / Medium for every filter. |
 | `[ScreenEffects] GameOverFilter` | (absent) 0 | v3.60.0, hidden: 0 = no Filter on the Game Over screen, the ending's results and its save screen (it comes back with play or the title menu); 1 = v3.59: the Filter draws there. |
@@ -5204,6 +5243,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
 - v3.68.0 (2026-12-02, main rig, SH4 Refined Session 25; build notes in `staging/v368/MERGE_NOTES_368.md`; **not yet installed or tested in game**): the user's "allow all percentages to scroll by 0.1" and "allow users to easily add their own content". **Weight steps** the 89 weight rows step 0.1 % a tap (10 bp of effective share on whole tenths, the row's reference shares an extra stop, also when a 1 % / 5 % hold step would cross them); the hold by time: 0.1 % steps to 2.4 s, 1 % to 3.6 s, then 5 % (0 -> 100 % in 3.94 s), at most 250 tenths a frame; the grow loop 1000; 1 % a pad press when 0x5542A0 is not stock (the mouse 0.1 %). Stereo Width, Shadow Darkness and Life Steal unchanged. No ini or display change (v3.67 reads every value). **Grey reasons** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe." (plainer words). **Your own content** `SH4Refined\custom\` (loose files + packs, `load_order.txt`, `_` off, `pack.txt`) looked up before the stock Wide Art, `[Textures] Folder` and the fonts; Wide Art locked / fill / own centre (1x, 2x; the own centre also at 4:3 through the texture hooks, now also with `[Textures] Pack=0`), the stock sides under a picture replaced through `textures\` (sprites), the re-read at every Options exit, `[Custom] Enabled` (the Your Content row below) and hidden `Dump / MaxMB / StockSidesUnder / Folder`, the dump to `SH4Refined\custom_dump\`; the installer protects `custom\`, `custom_dump\`, `widescreen_dump\` (and, from the merge, `diag\`), makes `custom\`, ships `custom_example\`; no new exe byte. **Two Gameplay rows** Your Content (Off / On, `[Custom] Enabled`: every custom lookup off at once, the folder read again at the next frame) and Log Detail (Normal / Detailed / Every Step / Deep, `[Log] Level`, at once; `[Log] Keep` stays ini-only) after Blood Colour (Gameplay 11 rows; 38 pages, 291 rows; texts `MSG_V66 + 96 .. 105`); both keys in `kIniKeys`. No new exe site; exports unchanged.
+- v3.83.0 (2026-12-20; new, not yet tested in game; the last tested version is v3.72.2): built and tested offline only. Drop Rate scale x25/12 (No Drop 93.75 / 87.5 / 75 / 50 % at x0.25 / x0.5 / x1 / x2; Drop Rate gets x0.25 = `Very Rare`; a `[DropTable]` row still at the old default reads as the new default, hand-set rows stay exact) and a second, drops-only pie on Enemy Drops and Item Rarity; one hold-repeat rule for every value row (first repeat 0.4 s, top speed 25 % of the row a second) and the label click no longer hits the left arrow; Jasper's flame file F000F0BF is loaded with him so he can be made in any room; Gameplay > Enemies > Obscure Victims (`[Gameplay] ObscureVictims`, Off); Interface > Health Bars (Opacity `HealthBarOpacity`, Placement `HealthBarPlacement`; `EnemyHealthBars` words kept); Effects > Setup renamed Environment with the fog rows moved in from Depth of Field, Fog Style shown as Complex Fog (`FogStyle` words kept); the six special filters always at Ultra; Memo Sketch paper, fog and edges; Rust's bars stock. Layout gates: 257 rows, 184 keys.
 - v3.82.1 (2026-12-19; new, not yet tested in game; the last tested version is v3.72.2): a crash fix: Jasper is made only in rooms where his flame textures are loaded (made elsewhere, for example in the Subway with Ghosts Appear Any Time, the game crashed as he faded in); anywhere else the enemy stays as placed, and enemy copies and following ghosts use the same test.
 - v3.82.0 (2026-12-19; new, not yet tested in game; the last tested version is v3.72.2): Fine Tune. **Fine Tune** now has eight rows: Enemy (picks the enemy there and shows how many items you set by hand), Item Filter (All Items, Can Drop, Set by Hand) and Tuning (Copy, Paste Here, Paste to Family; big pastes ask twice). **Effects > Setup** shows the Effects preview background. **Otherworld Lens preview**: the lens sits on the ghost in the stock picture and she fades in and out as in play. No new ini key.
 - v3.81.1 (2026-12-19; new, not yet tested in game; the last tested version is v3.72.2): two menu faults of v3.81.0: the Options text pool (256 texts) was full, so the Gameplay tab and several description lines showed the Monitor row's grey line (the pool holds 368 now and a text that cannot be placed shows empty); Fog and Fog Density showed empty values for Thick, Very High and Closest.
