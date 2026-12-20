@@ -170,7 +170,7 @@ static void TestCopies(void)
                 {
                     // v3.38 DR338c: one roll by class: any item r + u + c, uncommon u
                     const int cls = kTier[ti] == DRT_STRONG ? DRC_STRONG : DRC_WEAK;
-                    const float pU = DropClassChance(lvl, cls, DRG_UNCOMMON), pAny = DropClassAny(lvl, cls);
+                    const float pU = DropClassChanceV64(lvl, cls, DRG_UNCOMMON), pAny = DropClassAny(lvl, cls);
                     const float fo = (float)dO / N, fc = (float)dC / N;
                     sprintf(b, "copies: %s %s: a copy's drop rate %.3f = its original's %.3f (expected %.3f; uncommon %.3f / %.3f)",
                             kDropLevelName[lvl], kDropTierName[kTier[ti]], fc, fo, pAny, (float)uC / N, (float)uO / N);
@@ -279,11 +279,11 @@ static void TestLives(void)
         Check(DropLedgerSecondVisitBad(&led, 0) == (1 << 5) && DropLedgerSecondVisitBad(&led, 1) == 0,
               "ledger check: a second-visit count in a first-half save is flagged (world 5)");
     }
-    Check(fabs(DropChance(DROP_ABUNDANT, DRT_WEAK, 0) - 0.47708f) < 1e-6 && fabs(DropChance(DROP_NORMAL, DRT_STRONG, 1) - 0.04167f) < 1e-6 &&
-              fabs(DropChance(DROP_ABUNDANT, DRT_TOP, 2) - 0.125f) < 1e-6 && DropChance(0, DRT_WEAK, 0) == 0.0f &&
-              fabs(DropChance(DROP_RARE, DRT_GHOST, 1) - 0.041665f) < 1e-6 && DropChance(DROP_LEVELS, DRT_WEAK, 0) == 0.0f,
-          "chance: the logged chances are the class table's (v3.38 DR338c: Abundant weak common 47.708 %, Normal strong uncommon 4.167 %, "
-          "Abundant named ghost rare 12.5 %, Rare ghost uncommon 4.1665 %; v3.83 DS x 25/12; Off / a 5th level 0)");
+    Check(fabs(DropChance(DROP_ABUNDANT, DRT_WEAK, 0) - 0.425f) < 1e-6 && fabs(DropChance(DROP_NORMAL, DRT_STRONG, 1) - 0.06f) < 1e-6 &&
+              fabs(DropChance(DROP_ABUNDANT, DRT_TOP, 2) - 0.1f) < 1e-6 && DropChance(0, DRT_WEAK, 0) == 0.0f &&
+              fabs(DropChance(DROP_RARE, DRT_GHOST, 1) - 0.04f) < 1e-6 && DropChance(DROP_LEVELS, DRT_WEAK, 0) == 0.0f,
+          "chance: the logged chances are the class table's (v3.84 RC: Abundant weak common 42.5 %, Normal strong uncommon 6 %, "
+          "Abundant named ghost rare 10 %, Rare ghost uncommon 4 %; Off / a 5th level 0)");
     {   // a death without the player's credit: no roll, said once
         static DropTable t;
         DropTrack *e;
@@ -638,12 +638,12 @@ static void TestLevels338(void)
     int lvl, i, c;
     // -- the table (the user's final design)
     {
-        static const double kN[5][5] = { { 23.854, 1.042, 0.104, 0, 0 }, { 20.625, 4.167, 0.208, 0, 0 }, { 16.146, 8.333, 0.521, 0, 0 }, { 10.417, 8.333, 6.25, 0, 0 }, { 14.584, 8.333, 2.083, 0, 0 } };
+        static const double kN[5][5] = { { 21.25, 3, 0.6, 0.1, 0.05 }, { 17.575, 6, 1.2, 0.15, 0.075 }, { 15.025, 8, 1.6, 0.25, 0.125 }, { 10.5, 8, 5, 1, 0.5 }, { 11, 8, 3.5, 1.5, 1 } };  // v3.84 RC
         int ok = DROP_LEVELS == 5 && DROP_OFF == 0 && DROP_VRARE == 1 && DROP_RARE == 2 && DROP_NORMAL == 3 && DROP_ABUNDANT == 4 && DRC_N == 5 && DRG_N == 5;  // v3.80 G1: five rarities (legendary and mythic are 0 in every class)
         Check(ok, "levels: 0 Off, 1 Very Rare, 2 Rare, 3 Normal, 4 Abundant (the Options row's order); 5 classes, 5 groups");
         for (c = 0, ok = 1; c < DRC_N; ++c)
             for (i = 0; i < DRG_N; ++i) ok &= fabs(DropClassChance(DROP_NORMAL, c, i) * 100.0 - kN[c][i]) < 1e-5;
-        Check(ok, "classes on Normal (c / u / r %): weak 23.854 / 1.042 / 0.104, strong 20.625 / 4.167 / 0.208, ghost 16.146 / 8.333 / 0.521, named ghost 10.417 / 8.333 / 6.25, Walter 14.584 / 8.333 / 2.083 (v3.83 DS: x 25/12)");
+        Check(ok, "classes on Normal (c / u / r / l / m %, v3.84 RC): weak 21.25 / 3 / 0.6 / 0.1 / 0.05, strong 17.575 / 6 / 1.2 / 0.15 / 0.075, ghost 15.025 / 8 / 1.6 / 0.25 / 0.125, named 10.5 / 8 / 5 / 1 / 0.5, Walter 11 / 8 / 3.5 / 1.5 / 1");
         for (c = 0, ok = 1; c < DRC_N; ++c)
             for (i = 0; i < DRG_N; ++i)
                 ok &= fabsf(DropClassChance(DROP_RARE, c, i) - 0.5f * DropClassChance(DROP_NORMAL, c, i)) < 1e-8f &&
@@ -820,8 +820,8 @@ static void TestLevels338(void)
                             : t == 1 ? DropU01(key, 1) < kV337[g].uncommon || DropU01(key, 3) < kV337[g].common
                             : t == 2 ? DropU01(key, 4) < kV337[g].rare : DropU01(key, 8) < gc;
                 {   // (the sum in the code's own float order: r + n + c)
-                    const float r = DropClassChance(kGold[k].level, kCls[t], DRG_RARE), un = DropClassChance(kGold[k].level, kCls[t], DRG_UNCOMMON);
-                    const float cc = DropClassChance(kGold[k].level, kCls[t], DRG_COMMON);
+                    const float r = DropClassChanceV64(kGold[k].level, kCls[t], DRG_RARE), un = DropClassChanceV64(kGold[k].level, kCls[t], DRG_UNCOMMON);
+                    const float cc = DropClassChanceV64(kGold[k].level, kCls[t], DRG_COMMON);
                     okNow &= (DropDecideClass(kGold[k].level, kCls[t], key, 3) != 0) == (DropU01(key, 12) < r + un + cc);
                 }
                 n += d;
@@ -867,16 +867,16 @@ static void WExpect(int level, int cls, const DropWtIn *in, double *p, double *p
 {
     double m[DRW_N], sumOk = 0.0, lost = 0.0, tot[DRW_N];
     int ok[DRW_N], i, g;
-    DropWtMasses(level, cls, in->s, NULL, m);
+    DropWtMasses(level, cls, in->s, in->rar, m);
     for (g = 0; g < DRW_N; ++g) tot[g] = 0.0, ok[g] = 0;
     for (i = 0; i < WT_N_SUPPLY; ++i)
-        if ((in->elig >> i & 1u) && in->s[i]) tot[kWtSupply[i].drop] += in->s[i], ok[kWtSupply[i].drop] = 1;
+        if ((in->elig >> i & 1u) && in->s[i]) tot[DtRar(in->rar, i)] += in->s[i], ok[DtRar(in->rar, i)] = 1;
     for (g = 0; g < DRW_N; ++g) {
         if (ok[g]) sumOk += m[g];
         else lost += m[g];
     }
     for (i = 0; i < WT_N_SUPPLY; ++i) {
-        const int b = kWtSupply[i].drop;
+        const int b = DtRar(in->rar, i);
         p[i] = 0.0;
         if (!(in->elig >> i & 1u) || !in->s[i] || !ok[b]) continue;
         p[i] = (m[b] + (sumOk > 0.0 ? lost * m[b] / sumOk : 0.0)) * in->s[i] / tot[b];
@@ -889,7 +889,7 @@ static int WRun(int level, int cls, const DropWtIn *in, int n, unsigned salt, in
 {
     double m[DRW_N], p[WT_N_SUPPLY], pNone;
     int cnt[WT_N_SUPPLY], i, exact = 1, rates = 1, none = 0, red = 0, worst = -1;
-    const float T = DropWtMasses(level, cls, in->s, NULL, m);
+    const float T = DropWtMasses(level, cls, in->s, in->rar, m);
     double worstZ = 0.0;
     memset(cnt, 0, sizeof cnt);
     for (i = 0; i < n; ++i) {
@@ -913,7 +913,7 @@ static int WRun(int level, int cls, const DropWtIn *in, int n, unsigned salt, in
     WExpect(level, cls, in, p, &pNone);
     for (i = 0; i < WT_N_SUPPLY; ++i) {
         const double ph = (double)cnt[i] / n, sd = sqrt(p[i] * (1.0 - p[i]) / n), z = fabs(ph - p[i]);
-        if (z > 5.0 * sd + 2e-5) rates = 0;
+        if (z > 5.0 * sd + 2e-5 + 1.0 / n) rates = 0;  // v3.84 RM: + one count of slack (a share-1 entry at p 7e-7 can show one hit in 10^4 keys: Poisson, not Gaussian)
         if (sd > 0.0 && z / sd > worstZ) worstZ = z / sd, worst = i;
         if (p[i] == 0.0 && cnt[i]) rates = 0;  // an ineligible entry never drops
     }
@@ -938,6 +938,15 @@ static void WMakeRec(int item, unsigned magic, int sdCheck)  // a fake pickup re
     *(unsigned *)(g_rec + 0x7C) = sdCheck ? DropMarkCheck(w74, key, item, 3, 5, *(unsigned *)(g_rec + 0x10), *(unsigned *)(g_rec + 0x18))
                                           : DropHash4(w74 ^ 0x5044u, key, 0x50440001u, (unsigned)item);
 }
+// v3.84 RC: v3.79 .. v3.83's allocation (the supplies' old classes, every weapon By Share): the tests of the By Share band pass it as in.rar
+static unsigned char g_rar379[WT_N_SUPPLY];
+static const unsigned char *Rar379(void)
+{
+    static const unsigned char kSup[9] = { WTD_COMMON, WTD_RARE, WTD_UNCOMMON, WTD_COMMON, WTD_COMMON, WTD_RARE, WTD_UNCOMMON, WTD_RARE, WTD_RARE };
+    int i;
+    for (i = 0; i < WT_N_SUPPLY; ++i) g_rar379[i] = i < 9 ? kSup[i] : (unsigned char)WTD_WEAPON;
+    return g_rar379;
+}
 static void TestWeights365(void)
 {
     char b[400], why[200];
@@ -946,20 +955,23 @@ static void TestWeights365(void)
     unsigned s[WT_N_SUPPLY];
     DropWtIn in;
     int lv, cls, o, i, ok;
+    const unsigned char *g3 = Rar379();
     printf("---- v3.65 RZ365D: Supply Weights and weapon drops\n");
     // the tables
-    Check(DropWtD(DRG_COMMON) == 9543 && DropWtD(DRG_UNCOMMON) == 417 && DropWtD(DRG_RARE) == 40 && DropWtD(DRG_WEAPON) == 0,
-          "weights: D_g = L_supply's group sums 9543 / 417 / 40 (weapons 0), as DESIGN 7");
+    Check(DropWtD(DRG_COMMON) == 8290 && DropWtD(DRG_UNCOMMON) == 1400 && DropWtD(DRG_RARE) == 240 && DropWtD(DRG_LEGENDARY) == 40 &&
+              DropWtD(DRG_MYTHIC) == 30 && DropWtD(DRG_WEAPON) == 0 && DropWtD(DRG_COMMON) == DtBandD(DTG_COMMON) && DropWtD(DRG_MYTHIC) == DtBandD(DTG_MYTHIC),
+          "weights: D_g = the default shares' class sums 8290 / 1400 / 240 / 40 / 30 (weapons 0; v3.84 RC tilt T1')");
     ok = 1;
     for (i = 0; i < WT_N_SUPPLY; ++i) {
         const int it = kWtSupply[i].item, g = kWtSupply[i].drop;
-        if (g == DRG_WEAPON) ok &= (kWtSupply[i].flags & WTF_WEAPON) && DropGroupOf(it) < 0;
-        else ok &= DropGroupOf(it) == g;
+        ok &= g < DRG_WEAPON;  // v3.84 RC: every entry is classed by default
+        if (kWtSupply[i].flags & WTF_WEAPON) ok &= DropGroupOf(it) < 0;
+        else ok &= DropGroupOf(it) >= 0 && g3[i] == DropGroupOf(it);  // (v3.64's legacy group = v3.79's class)
         ok &= (kWtSupply[i].flags & WTF_NEED_PISTOL ? 1 : 0) == (it == 0x01 || it == 0x03) &&
               (kWtSupply[i].flags & WTF_NEED_REVOLVER ? 1 : 0) == (it == 0x02);
         ok &= strcmp(DropItemName(it), "?") != 0;
     }
-    Check(ok, "weights: every supply entry's group is drops.inc's (DropGroupOf), the gun needs match DROP_NEED_*, every entry has a name");
+    Check(ok, "weights: every entry classed (v3.84 RC); a supply's v3.64 group (DropGroupOf) is its v3.79 class; the gun needs match DROP_NEED_*, every entry has a name");
     ok = 1;
     for (i = 0; i < WT_N_SUPPLY; ++i) {
         const int it = kWtSupply[i].item;
@@ -973,7 +985,7 @@ static void TestWeights365(void)
               !strcmp(DropItemName(0x09), "Nutrition Drink") && !strcmp(DropItemName(0x36), "?"),
           "weights: DropItemName names the weapons as RzItemName");
     // 1. the legacy path: L_supply + ClassTilt 1 is v3.64's DropDecideClass, every class x level x gun state x 10^5 keys
-    Check(WtLegacySupply(kWtLSupply, 1) && !WtLegacySupply(kWtLSupply, 0), "legacy: WtLegacySupply holds for L_supply with ClassTilt 1 only");
+    Check(!WtLegacySupply(kWtLSupply, 1) && !WtLegacySupply(kWtLSupply, 0), "legacy: WtLegacySupply never holds (v3.84 RC: v3.64's draw retired; the path below stays for its test)");
     ok = 1;
     for (lv = 1; lv < DROP_LEVELS; ++lv)
         for (cls = 0; cls < DRC_N; ++cls)
@@ -995,22 +1007,18 @@ static void TestWeights365(void)
             in.s = kWtLSupply, in.tilt = 1, in.owned = (int)kOwn[o];
             in.elig = DropEligOf(kWtLSupply, (int)kOwn[o], 0, weapons, 0, 0, 1);
             ok &= WRun(DROP_NORMAL, cls, &in, 200000, 0x100u + (unsigned)(cls * 4 + o), NULL, why, sizeof why);
-            for (i = 0; i < 200000; ++i) {
-                DropWtOut out;
-                const unsigned key = WKey((unsigned)i, 0x200u + (unsigned)o);
-                ok &= (DropDecideW(DROP_NORMAL, cls, key, &in, &out) != 0) == (DropDecideClass(DROP_NORMAL, cls, key, (int)kOwn[o]) != 0);
-            }
+            // v3.84 RC: the class table moved off v3.83's (kept only for the retired draw), so the key-by-key match with it is gone; WRun checks u < T
         }
-    Check(ok, "weighted (L_supply forced off the legacy path): every key drops exactly when v3.64's does; item rates as v3.64's bands and shares");
-    {   // the masses with L_supply are v3.64's class chances
+    Check(ok, "weighted (L_supply on the weighted path): every key drops exactly when u < T; item rates as the model's bands and shares (v3.84 RC)");
+    {   // v3.84 RC (T1'): the masses with the DEFAULT shares are the class table's five chances exactly
         double m[DRW_N];
         ok = 1;
         for (cls = 0; cls < DRC_N; ++cls) {
-            DropWtMasses(DROP_NORMAL, cls, kWtLSupply, NULL, m);
+            DropWtMasses(DROP_NORMAL, cls, kWtDefSupply, NULL, m);
             for (i = 0; i < DRG_N; ++i) ok &= fabs(m[i] - DropClassChance(DROP_NORMAL, cls, i)) < 1e-6;
             ok &= m[DRG_WEAPON] == 0.0;
         }
-        Check(ok, "weighted: L_supply's stage-1 masses are the class table's chances (no weapons)");
+        Check(ok, "weighted: the default shares' stage-1 masses are the class table's five chances (no By Share weapons; v3.84 RC T1')");
     }
     // 3. the 1-bp regressions take the weighted path (WtLegacySupply false) and keep the chance
     {
@@ -1042,6 +1050,7 @@ static void TestWeights365(void)
             ownedW &= weapons, resident &= weapons;
             if (v % 10 == 3) ownedW = weapons;  // every weapon owned
             guns = (int)(XorShift(&rs) % 4), out = v % 5 == 1;
+            guns = 3;  // v3.84 RM: the live code passes both guns (bullets always can drop); the draw above keeps the old sequence
             memset(&in, 0, sizeof in);
             in.s = s2, in.tilt = 1, in.owned = guns, in.elig = DropEligOf(s2, guns, ownedW, resident, out, 0, 1);
             noneSets += !in.elig;
@@ -1067,13 +1076,13 @@ static void TestWeights365(void)
         WShares(s, keys, ratio, 12);
         for (k = 0; k < 4; ++k) {
             const WtMask ownedW = k == 1 ? weapons : 0;
-            const int guns = k == 3 ? 0 : 3;
+            const int guns = 3;  // v3.84 RM: no gun no longer greys the bullets (k == 3 below checks they stay eligible)
             memset(&in, 0, sizeof in);
-            in.s = s, in.tilt = 1, in.owned = guns, in.elig = DropEligOf(s, guns, ownedW, weapons, k == 2, 0, 1);
+            in.s = s, in.tilt = 1, in.owned = guns, in.elig = DropEligOf(s, guns, ownedW, weapons, k == 2, 0, 1), in.rar = g3;  // v3.84 RC: weapons By Share
             ok = WRun(DROP_NORMAL, DRC_STRONG, &in, 1000000, 0x500u + (unsigned)k, &red, why, sizeof why);
             ok &= !(in.elig >> WEntry("Pistol") & 1u);  // never drops, whatever its share
             if (k == 1 || k == 2) ok &= !(in.elig & weapons) && red > 0;
-            if (k == 3) ok &= !(in.elig >> WEntry("PistolAmmo") & 1u) && !(in.elig >> WEntry("RevolverAmmo") & 1u);
+            if (k == 3) ok &= (in.elig >> WEntry("PistolAmmo") & 1u) && (in.elig >> WEntry("RevolverAmmo") & 1u);
             sprintf_s(b, sizeof b, "weighted: a mix of supplies and weapons, strong class, 10^6 keys, %s: %s, %d redrawn", what[k], why, red);
             Check(ok, b);
         }
@@ -1091,7 +1100,7 @@ static void TestWeights365(void)
             if (k == 2) resident &= ~(WT_BIT(WEntry("SteelPipe")) | WT_BIT(WEntry("Knife")) | WT_BIT(WEntry("StunGun")));
             if (k == 3) out = 1;
             memset(&in, 0, sizeof in);
-            in.s = s, in.tilt = 1, in.owned = 3, in.elig = DropEligOf(s, 3, ownedW, resident, out, 0, 1);
+            in.s = s, in.tilt = 1, in.owned = 3, in.elig = DropEligOf(s, 3, ownedW, resident, out, 0, 1), in.rar = g3;  // v3.84 RC: weapons By Share
             memset(seen, 0, sizeof seen);
             for (i = 0; i < 300000; ++i) {
                 DropWtOut o2;
@@ -1124,15 +1133,15 @@ static void TestWeights365(void)
             n += DropDecideW(DROP_ABUNDANT, DRC_NAMED, WKey((unsigned)i, 0x700u), &in, &o2) != 0;
             none += o2.outcome == DWO_NONE;
         }
-        ok = !in.elig && n == 0 && none > 0;
+        ok = !in.elig && n == 0 && none > 0;  // v3.84 RM: the Pistol alone still never drops
         WShares(s, k2, r2, 2);
         in.s = s, in.owned = DROP_NEED_REVOLVER, in.elig = DropEligOf(s, DROP_NEED_REVOLVER, 0, weapons, 0, 0, 1);
         for (i = 0, n = 0; i < 100000; ++i) {
             DropWtOut o2;
             n += DropDecideW(DROP_ABUNDANT, DRC_NAMED, WKey((unsigned)i, 0x701u), &in, &o2) != 0;
         }
-        ok &= !in.elig && n == 0;
-        Check(ok, "weighted: nothing eligible (all on the Pistol, which never drops; only pistol ammo without the pistol): no drop, outcome 'nothing eligible'");
+        ok &= in.elig != 0 && n > 0;  // v3.84 RM: pistol ammo drops without the pistol
+        Check(ok, "weighted: nothing eligible (all on the Pistol, which never drops): no drop, outcome 'nothing eligible'; only pistol ammo without the pistol: drops (v3.84 RM)");
     }
     // 8. ClassTilt 0: one stage over the whole list, P(item) = its share of the eligible ones, chance T
     {
@@ -1153,9 +1162,9 @@ static void TestWeights365(void)
             exact &= (item != 0) == (DropU01(key, 12) < T) && o2.path == DWP_FLAT;
             if (item) ++cnt[WtItemIndex(item)], ++n;
         }
-        ok = exact && n > 0 && !cnt[WEntry("PistolAmmo")] && fabs((double)cnt[WEntry("Drink")] / n - 5.0 / 9) < 0.01 &&
-             fabs((double)cnt[WEntry("Ampoule")] / n - 2.0 / 9) < 0.01 && fabs((double)cnt[WEntry("Bat")] / n - 2.0 / 9) < 0.01;
-        sprintf_s(b, sizeof b, "ClassTilt 0: chance T exactly, P(item) = share of the eligible (no pistol: Drink 5/9, Ampoule 2/9, Bat 2/9 of %d drops)", n);
+        ok = exact && n > 0 && fabs((double)cnt[WEntry("PistolAmmo")] / n - 1.0 / 10) < 0.01 && fabs((double)cnt[WEntry("Drink")] / n - 5.0 / 10) < 0.01 &&
+             fabs((double)cnt[WEntry("Ampoule")] / n - 2.0 / 10) < 0.01 && fabs((double)cnt[WEntry("Bat")] / n - 2.0 / 10) < 0.01;
+        sprintf_s(b, sizeof b, "ClassTilt 0: chance T exactly, P(item) = share of the eligible (no pistol, v3.84 RM: Drink 5/10, Ampoule 2/10, Bat 2/10, PistolAmmo 1/10 of %d drops)", n);
         Check(ok, b);
     }
     // 9. stronger foes keep leaning to rarer drops; weapons take the same part of the chance for every class
@@ -1166,7 +1175,7 @@ static void TestWeights365(void)
         float T;
         WShares(s, keys, ratio, 4);
         for (cls = 0; cls < DRC_N; ++cls) {
-            T = DropWtMasses(DROP_NORMAL, cls, s, NULL, m);
+            T = DropWtMasses(DROP_NORMAL, cls, s, g3, m);  // v3.84 RC: v3.79's allocation (Bat By Share, Medallion Rare)
             rare[cls] = m[DRG_RARE] / T, wpn[cls] = m[DRG_WEAPON] / T;
         }
         ok = rare[DRC_WEAK] < rare[DRC_STRONG] && rare[DRC_STRONG] < rare[DRC_GHOST] && rare[DRC_GHOST] < rare[DRC_WALTER] &&
@@ -1185,13 +1194,13 @@ static void TestWeights365(void)
         ok = E == (all & ~neverDrop) && wy[WEntry("Pistol")] == WTW_NO_TEXT && wy[WEntry("Torch")] == WTW_NO_TEXT && wy[WEntry("Bat")] == 0 &&
              wy[WEntry("PistolAmmo")] == 0 && wy[WEntry("Revolver")] == 0 && wy[WEntry("SteelPipe")] == 0;
         E = DropMaskOf(1, DROP_NEED_REVOLVER, WT_BIT(WEntry("Bat")) | WT_BIT(WEntry("Pistol")), weapons & ~WT_BIT(WEntry("Knife")), 0, 0, 1, wy);
-        ok &= wy[WEntry("Pistol")] == WTW_NO_TEXT && wy[WEntry("Bat")] == WTW_OWNED && wy[WEntry("PistolAmmo")] == WTW_NEED_PISTOL &&
-              wy[WEntry("SilverAmmo")] == WTW_NEED_PISTOL && wy[WEntry("RevolverAmmo")] == 0 && wy[WEntry("Knife")] == WTW_NOT_LOADED &&
+        ok &= wy[WEntry("Pistol")] == WTW_NO_TEXT && wy[WEntry("Bat")] == WTW_OWNED && wy[WEntry("PistolAmmo")] == 0 &&
+              wy[WEntry("SilverAmmo")] == 0 && (E >> WEntry("SilverAmmo") & 1u) && (E >> WEntry("PistolAmmo") & 1u) && wy[WEntry("RevolverAmmo")] == 0 && wy[WEntry("Knife")] == WTW_NOT_LOADED &&
               wy[WEntry("Driver")] == 0 && (E >> WEntry("Driver") & 1u) && !(E >> WEntry("Knife") & 1u);
         E = DropMaskOf(1, 0, WT_BIT(WEntry("Bat")), 0, 1, 0, 1, wy);
         ok &= wy[WEntry("Bat")] == WTW_ONE_WEAPON && wy[WEntry("Pistol")] == WTW_NO_TEXT && wy[WEntry("Driver")] == WTW_ONE_WEAPON && wy[WEntry("SteelPipe")] == WTW_ONE_WEAPON &&
-              wy[WEntry("RevolverAmmo")] == WTW_NEED_REVOLVER && wy[WEntry("Drink")] == 0 && !(E & weapons);
-        Check(ok, "menu: the title greys only 'never drops' (v3.67: no pickup text for the Pistol / Torch); in a game: never drops, One Weapon, already yours, needs the pistol / revolver, not loaded (first wins)");
+              wy[WEntry("RevolverAmmo")] == 0 && (E >> WEntry("RevolverAmmo") & 1u) && wy[WEntry("Drink")] == 0 && !(E & weapons);
+        Check(ok, "menu: the title greys only 'never drops' (v3.67: no pickup text for the Pistol / Torch); in a game: never drops, One Weapon, already yours, not loaded (first wins); v3.84 RM: the bullets never grey, gun owned or not");
     }
     // 10b. v3.67 WP367: the five weapons the pickup-script hook answers, the Steel Pipe guard, the hook missing
     {
@@ -1443,19 +1452,19 @@ static void TestFix1D1(void)
         for (i = 0; i < WT_N_SUPPLY; ++i) s2[i] = kWtLSupply[i];
         s2[WEntry("Chainsaw")] = 300, s2[WEntry("Axe")] = 300, s2[WEntry("Bat")] = 300;
         memset(&in, 0, sizeof in);
-        in.s = s2, in.tilt = 1, in.owned = 3;
+        in.s = s2, in.tilt = 1, in.owned = 3, in.rar = Rar379();  // v3.84 RC: weapons By Share (the shown-weapon rule's own band)
         for (x = 0; x < 200000; ++x) {
             const unsigned key = (unsigned)x * 2654435761u ^ 0x5A5A5A5Au;
             DropWtOut o1, o2;
             int a, c;
-            in.legacy = 0;
+            in.legacy = 0, in.rar = Rar379();
             in.elig = DropEligOf(s2, 3, 0, weapons, 0, 0, 1);
             a = DropDecideW(DROP_NORMAL, DRC_STRONG, key, &in, &o1);
             in.elig = DropEligOf(s2, 3, WT_BIT(WEntry("Chainsaw")), weapons, 0, 0, 1);
             c = DropDecideW(DROP_NORMAL, DRC_STRONG, key, &in, &o2);
             chainsaw += c == 0x35;
             if (a && DropGroupOf(a) >= 0) same &= c == a, ++nonWeapon;  // (a weapon roll may pick another weapon of the band)
-            in.legacy = 1;  // v3.64's draw never reads elig (and never draws a weapon)
+            in.legacy = 1, in.rar = NULL;  // v3.64's draw never reads elig (and never draws a weapon)
             in.elig = 0;
             a = DropDecideW(DROP_NORMAL, DRC_STRONG, key, &in, &o1);
             in.elig = WT_BIT(WEntry("Chainsaw"));
@@ -1654,8 +1663,8 @@ int main(void)
             const int n = 200000, d = RunKills(kRate[k].level, kRate[k].tier, 3, 11u * (unsigned)k, n, counts);
             const int cls = DropClassOfTier(kRate[k].tier, -1);
             const double gr = (double)(counts[8] + counts[0xA] + counts[3] + counts[5]) / d, gu = (double)(counts[0xB] + counts[4]) / d;
-            const double wr = DropClassChance(kRate[k].level, cls, DRG_RARE) / DropClassAny(kRate[k].level, cls);
-            const double wu = DropClassChance(kRate[k].level, cls, DRG_UNCOMMON) / DropClassAny(kRate[k].level, cls);
+            const double wr = DropClassChanceV64(kRate[k].level, cls, DRG_RARE) / DropClassAny(kRate[k].level, cls);
+            const double wu = DropClassChanceV64(kRate[k].level, cls, DRG_UNCOMMON) / DropClassAny(kRate[k].level, cls);
             sprintf(b, "rate: %s (%.2f %% of %d kills; of the drops %.2f %% uncommon (expected %.2f), %.2f %% rare (expected %.2f))",
                     kRate[k].what, 100.0 * d / n, n, 100.0 * gu, 100.0 * wu, 100.0 * gr, 100.0 * wr);
             Check(fabs((double)d / n - kRate[k].rate) < kRate[k].tol && fabs(gu - wu) < 0.02 && fabs(gr - wr) < 0.015 &&

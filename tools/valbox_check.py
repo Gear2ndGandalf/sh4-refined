@@ -106,14 +106,7 @@ def chances_candidates():
     for name in ('kCnEnemyName', 'kCnItemName'):
         m = re.search(name + r'\[[^\]]*\]\s*=\s*\{(.*?)\};', t, re.S)
         out += re.findall(r'"([^"]+)"', m.group(1)) if m else []
-    # v3.81 G3: Fine Tune's Item value "Ampoule - Rare" (chances_sim.h CnItemValueText: only when the whole text is at most CN_ITEM_VAL_MAX characters)
-    mx = re.search(r'#define CN_ITEM_VAL_MAX (\d+)', t)
-    limit = int(mx.group(1)) if mx else 18
-    items = re.findall(r'"([^"]+)"', re.search(r'kCnItemName\[[^\]]*\]\s*=\s*\{(.*?)\};', t, re.S).group(1))
-    for n in items:
-        for w in ('Common', 'Uncommon', 'Rare', 'Legendary', 'Mythic', 'Any Kill'):
-            if len(n) + 3 + len(w) <= limit:
-                out.append('%s - %s' % (n, w))
+    # v3.84 RM (item 5): Fine Tune's Item value is the name alone now (no "Ampoule - Rare" candidates)
     # v3.82 FT: Fine Tune's Enemy value "Hummer (3 set)": every name of at most CN_ENEMY_SET_NAME characters x every count 1 .. 34 (the digits differ in width)
     mn = re.search(r'#define CN_ENEMY_SET_NAME (\d+)', t)
     short = int(mn.group(1)) if mn else 10
@@ -121,7 +114,7 @@ def chances_candidates():
     for n in enemies:
         if len(n) <= short:
             out += ['%s (%d set)' % (n, k) for k in range(1, 35)]
-    out += ['All Items', 'Can Drop', 'Set by Hand', 'Copy', 'Paste Here', 'Paste to Family']  # Item Filter / Tuning values
+    out += ['All Items', 'Can Drop', "Can't Drop", 'Copy', 'Paste Here', 'Paste to Family']  # Item Filter / Tuning values
     return out
 
 

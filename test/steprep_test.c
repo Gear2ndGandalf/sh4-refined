@@ -20,6 +20,7 @@ static const char *const kPinned[][2] = {
     { "henrybody", "Near Clip" }, { "sound", "Stereo Width" }, { "setup", "Vision Duration" }, { "setup", "Vision Cooldown" },
     { "shadows", "Darkness" },
     { "healthbars", "Opacity" },  // v3.83 HB
+    { "steering", "Mouse Sensitivity" },  // v3.84 MG1: gen_reprows.py lists it (20 number values); MC said "not in the list" before the generator ran
 };
 // rows that must keep StepValue's wrap (named lists and toggles)
 static const char *const kWrap[][2] = {

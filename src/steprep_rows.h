@@ -6,6 +6,7 @@
 static const unsigned char kRepRows[] = {
     OLS_FOV,  // controls > World FOV (14: Default ... 120)
     OLS_FOVFP,  // controls > Room 302 FOV (6: Default ... 120)
+    OLS_MOUSESENS,  // steering > Mouse Sensitivity (4: 6 ... 20)
     OLS_R3_DOWN,  // room302 > Look Down (7: Game ... 85)
     OLS_R3_UP,  // room302 > Look Up (7: Game ... 85)
     OLS_R3_FEEL,  // room302 > Look Smoothing (5: Off ... 2)

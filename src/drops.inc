@@ -168,13 +168,24 @@ static const DropRates kDropRates[DROP_LEVELS] = {
 // v3.38 DR338c: the classes and their Normal chances of the three groups (the user's final table)
 enum { DRC_WEAK, DRC_STRONG, DRC_GHOST, DRC_NAMED, DRC_WALTER, DRC_N };
 enum { DRG_COMMON, DRG_UNCOMMON, DRG_RARE, DRG_LEGENDARY, DRG_MYTHIC, DRG_N };  // v3.80 G1: five rarities (the class table gives the last two 0)
-static const float kDropClassNormal[DRC_N][DRG_N] = {
-    { 0.23854f, 0.01042f, 0.00104f, 0.0f, 0.0f },  // v3.83 DS (= v3.82.1's table x 25/12; every class sums to 25 %) weak monster: 23.854 / 1.042 / 0.104 %
-    { 0.20625f, 0.04167f, 0.00208f, 0.0f, 0.0f },  // strong monster: 20.625 / 4.167 / 0.208 %
-    { 0.16146f, 0.08333f, 0.00521f, 0.0f, 0.0f },  // ghost (victims' ghosts, the Patient, their copies): 16.146 / 8.333 / 0.521 %
-    { 0.10417f, 0.08333f, 0.0625f, 0.0f, 0.0f },   // named ghost (Cynthia, Jasper, Andrew, Richard, their copies): 10.417 / 8.333 / 6.25 %
-    { 0.14584f, 0.08333f, 0.02083f, 0.0f, 0.0f },  // Walter (the stalker): 14.584 / 8.333 / 2.083 %
+static const float kDropClassNormal[DRC_N][DRG_N] = {  // v3.84 RC: = droptable_sim.h kDtClassNum (INV_RARITY 5.1; every class still sums to 25 %)
+    { 0.2125f, 0.03f, 0.006f, 0.001f, 0.0005f },      // weak monster: 21.25 / 3 / 0.6 / 0.1 / 0.05 % (v3.83 DS: 23.854 / 1.042 / 0.104)
+    { 0.17575f, 0.06f, 0.012f, 0.0015f, 0.00075f },   // strong monster: 17.575 / 6 / 1.2 / 0.15 / 0.075 % (v3.83: 20.625 / 4.167 / 0.208)
+    { 0.15025f, 0.08f, 0.016f, 0.0025f, 0.00125f },   // ghost (victims' ghosts, the Patient, their copies): 15.025 / 8 / 1.6 / 0.25 / 0.125 %
+    { 0.105f, 0.08f, 0.05f, 0.01f, 0.005f },          // named ghost (Cynthia, Jasper, Andrew, Richard, their copies): 10.5 / 8 / 5 / 1 / 0.5 %
+    { 0.11f, 0.08f, 0.035f, 0.015f, 0.01f },          // Walter (the stalker): 11 / 8 / 3.5 / 1.5 / 1 %
 };
+// v3.84 RC: v3.83's three-group table, frozen for v3.64's retired draw (DropDecideClass, DropItemChance: their own tests; never live since
+// WtLegacySupply always says no). The live draws read kDropClassNormal / the drop table.
+static const float kDropClassV64[DRC_N][3] = {
+    { 0.23854f, 0.01042f, 0.00104f }, { 0.20625f, 0.04167f, 0.00208f }, { 0.16146f, 0.08333f, 0.00521f }, { 0.10417f, 0.08333f, 0.0625f },
+    { 0.14584f, 0.08333f, 0.02083f },
+};
+static float DropClassChanceV64(int level, int cls, int group)
+{
+    if (level <= 0 || level >= DROP_LEVELS || cls < 0 || cls >= DRC_N || group < 0 || group >= 3) return 0.0f;
+    return kDropClassV64[cls][group] * kDropRates[level].mult;
+}
 static const char *const kDropClassName[DRC_N] = { "weak", "strong", "ghost", "named ghost", "Walter" };
 static const char *const kDropGroupName[DRG_N] = { "common", "uncommon", "rare", "legendary", "mythic" };
 static float DropClassChance(int level, int cls, int group)
@@ -184,7 +195,8 @@ static float DropClassChance(int level, int cls, int group)
 }
 static float DropClassAny(int level, int cls)
 {
-    return DropClassChance(level, cls, DRG_COMMON) + DropClassChance(level, cls, DRG_UNCOMMON) + DropClassChance(level, cls, DRG_RARE);
+    return DropClassChance(level, cls, DRG_COMMON) + DropClassChance(level, cls, DRG_UNCOMMON) + DropClassChance(level, cls, DRG_RARE) +
+           DropClassChance(level, cls, DRG_LEGENDARY) + DropClassChance(level, cls, DRG_MYTHIC);  // v3.84 RC: + the two classes that now hold a chance
 }
 // the class a roll's tier gives (ident = the top-level identity: Walter has his own class; a top tier without one = named)
 static int DropClassOfTier(int tier, int ident)
@@ -409,9 +421,9 @@ static int DropDecideClass(int level, int cls, unsigned key, int owned)  // v3.3
     float u, r, n, c;
     if (level <= 0 || level >= DROP_LEVELS || cls < 0 || cls >= DRC_N) return 0;
     u = DropU01(key, 12);
-    r = DropClassChance(level, cls, DRG_RARE);
-    n = DropClassChance(level, cls, DRG_UNCOMMON);
-    c = DropClassChance(level, cls, DRG_COMMON);
+    r = DropClassChanceV64(level, cls, DRG_RARE);  // v3.84 RC: the retired draw keeps v3.83's numbers
+    n = DropClassChanceV64(level, cls, DRG_UNCOMMON);
+    c = DropClassChanceV64(level, cls, DRG_COMMON);
     if (u < r) return DropPick(kDropRare, DROP_N_RARE, DropU01(key, 5), owned);
     if (u < r + n) return DropPick(kDropUncommon, DROP_N_UNCOMMON, DropU01(key, 2), owned);
     if (u < r + n + c) return DropPick(kDropCommon, DROP_N_COMMON, DropU01(key, 6), owned);
@@ -690,9 +702,9 @@ static double DropGroupShare(const DropItem *t, int n, int item, int owned)
 static double DropItemChance(int level, int cls, int item, int owned)
 {
     if (level <= 0 || level >= DROP_LEVELS || cls < 0 || cls >= DRC_N) return 0.0;
-    return DropClassChance(level, cls, DRG_COMMON) * DropGroupShare(kDropCommon, DROP_N_COMMON, item, owned) +
-           DropClassChance(level, cls, DRG_UNCOMMON) * DropGroupShare(kDropUncommon, DROP_N_UNCOMMON, item, owned) +
-           DropClassChance(level, cls, DRG_RARE) * DropGroupShare(kDropRare, DROP_N_RARE, item, owned);
+    return DropClassChanceV64(level, cls, DRG_COMMON) * DropGroupShare(kDropCommon, DROP_N_COMMON, item, owned) +  // v3.84 RC: v3.64's draw
+           DropClassChanceV64(level, cls, DRG_UNCOMMON) * DropGroupShare(kDropUncommon, DROP_N_UNCOMMON, item, owned) +
+           DropClassChanceV64(level, cls, DRG_RARE) * DropGroupShare(kDropRare, DROP_N_RARE, item, owned);
 }
 static int DropGroupOf(int item)  // v3.38 DR338c: an item's group (-1 = none)
 {
@@ -923,13 +935,14 @@ static const unsigned kDropBandSalt[DRW_N] = { 6, 2, 5, 16, 17, 13 };
 #define DROP_SALT_FLAT 15
 // the bands rarest first (v3.64: rare below r, uncommon below r + n, common below r + n + c; v3.80 D7: mythic and legendary before them), then weapons
 static const int kDropBandOrder[DRW_N] = { DRG_MYTHIC, DRG_LEGENDARY, DRG_RARE, DRG_UNCOMMON, DRG_COMMON, DRG_WEAPON };
-// D_g: L_supply's sum over a group (common 9543, uncommon 417, rare 40, weapons 0; test-pinned)
+// D_g: v3.84 RC (tilt T1'): the DEFAULT shares' sum over a group by the default allocation (common 8290, uncommon 1400, rare 240,
+// legendary 40, mythic 30, weapons 0; test-pinned; = droptable_sim.h DtBandD)
 static unsigned DropWtD(int g)
 {
     unsigned d = 0;
     int i;
     for (i = 0; i < WT_N_SUPPLY; ++i)
-        if (kWtSupply[i].drop == g) d += kWtLSupply[i];
+        if (kWtSupply[i].drop == g) d += kWtDefSupply[i];
     return d;
 }
 // The menu's eligible set (DESIGN 7 "Grey rows"; DropMenuMask's pure part): first reason wins, in this order: never drops
@@ -955,8 +968,7 @@ static WtMask DropMaskOfL(int inGame, int ownedGuns, WtMask ownedW, WtMask resid
     WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskPipeL(off, pipeOk), WTW_PIPE);  // v3.67 WP367
     WtMaskOut(&E, why, WT_N_SUPPLY, WtMaskOneWeapon(weaponsOut), WTW_ONE_WEAPON);
     WtMaskOut(&E, why, WT_N_SUPPLY, ownedW & weapons, WTW_OWNED);
-    if (!(ownedGuns & DROP_NEED_PISTOL)) WtMaskOut(&E, why, WT_N_SUPPLY, WtItemMaskOfFlags(WTF_NEED_PISTOL), WTW_NEED_PISTOL);
-    if (!(ownedGuns & DROP_NEED_REVOLVER)) WtMaskOut(&E, why, WT_N_SUPPLY, WtItemMaskOfFlags(WTF_NEED_REVOLVER), WTW_NEED_REVOLVER);
+    // v3.84 RM: the bullets (Pistol, Revolver, Silver) are never grey and always can drop, gun owned or not (ownedGuns unused)
     WtMaskOut(&E, why, WT_N_SUPPLY, weapons & ~residentW, WTW_NOT_LOADED);
     return E;
 }
@@ -1552,7 +1564,8 @@ static int DropInGame(void) { return RzInGame(); }  // v3.65 MERGE: the one "in 
 static int DropOwnedGuns(void)  // DROP_NEED_* bits of the guns obtained (gInventory.obtained 0x13D7FF8, as v3.64)
 {
     const volatile BYTE *obtained = (const volatile BYTE *)0x13D7FF8;
-    return (obtained[0x10] ? DROP_NEED_PISTOL : 0) | (obtained[0x11] ? DROP_NEED_REVOLVER : 0);
+    (void)obtained;  // v3.84 RM: bullets always can drop, so both guns count as owned
+    return DROP_NEED_PISTOL | DROP_NEED_REVOLVER;
 }
 static WtMask DropOwnedWeapons(void)  // the weapon entries whose weapon was obtained (ItemIsObtained's byte array)
 {
@@ -1657,7 +1670,7 @@ static int DropSupplyDecide(int level, int cls, const DtTable *tb, int row, unsi
     DropWtStateLog(flags, s);
     in.s = s, in.legacy = (flags & WTP_LEGACY) != 0, in.tilt = (flags & WTP_TILT) != 0, in.owned = owned, in.elig = 0;
     in.rar = (tb ? tb : DtDrawSnap())->rar;  // v3.80 G1: the stored allocation for EVERY path (a default row and a story ghost too)
-    in.legacy = in.legacy && WtRarIsDefault(in.rar);  // v3.64's draw only with the default allocation
+    in.legacy = 0;  // v3.84 RC: v3.64's draw is retired (WtLegacySupply never sets WTP_LEGACY; kept 0 here too: fail closed to the weighted draw)
     rowOn = tb && row >= 0 && !DtRowIsDefault(tb, row);  // v3.78 DT378: an edited row never takes v3.64's draw
     if (!in.legacy || rowOn) {
         // v3.67 FIX1 (MODES_AUDIT_367 D1): + the weapons with a static pickup shown in this room (never a drop beside it)
@@ -1777,7 +1790,7 @@ static void DropOnEvent(const BYTE *t, const BYTE *w, int type, int variant, int
     const unsigned key = DropLifeKey(key0, life);
     const unsigned roll = DropRollKey(key, g_dropSeed);  // v3.30 AS330: the identity key x this session's seed
     const BYTE *obtained = (const BYTE *)0x13D7FF8;  // gInventory.obtained (0x13D7B60 + 0x498)
-    const int owned = (obtained[0x10] ? DROP_NEED_PISTOL : 0) | (obtained[0x11] ? DROP_NEED_REVOLVER : 0);
+    const int owned = DROP_NEED_PISTOL | DROP_NEED_REVOLVER;  // v3.84 RM: bullets always can drop
     // v3.35 GH335: a ghost's down number this world visit (v3.38 DR338c: for the log only; every down rolls the full chance)
     const int gdown = tier == DRT_GHOST || (g_dropGhostDrops && DropTopIsGhost(ident))
                           ? DropGhostDownNext(&g_dropGhostD, stage, visit, DropGhostBeingKey(copy, ident, id))
@@ -1792,8 +1805,8 @@ static void DropOnEvent(const BYTE *t, const BYTE *w, int type, int variant, int
     const float rc0 = rowOn ? DtChanceF(tb->num[row][DRG_COMMON]) * lvMult : DropClassChance(level, cls, DRG_COMMON),
                 rc1 = rowOn ? DtChanceF(tb->num[row][DRG_UNCOMMON]) * lvMult : DropClassChance(level, cls, DRG_UNCOMMON),
                 rc2 = rowOn ? DtChanceF(tb->num[row][DRG_RARE]) * lvMult : DropClassChance(level, cls, DRG_RARE);
-    const float rc3 = rowOn ? DtChanceF(tb->num[row][DRG_LEGENDARY]) * lvMult : 0.0f,
-                rc4 = rowOn ? DtChanceF(tb->num[row][DRG_MYTHIC]) * lvMult : 0.0f;  // v3.80 G1 (the log's "any" only)
+    const float rc3 = rowOn ? DtChanceF(tb->num[row][DRG_LEGENDARY]) * lvMult : DropClassChance(level, cls, DRG_LEGENDARY),
+                rc4 = rowOn ? DtChanceF(tb->num[row][DRG_MYTHIC]) * lvMult : DropClassChance(level, cls, DRG_MYTHIC);  // v3.84 RC: the class's are not 0 now
     const float anyC = rc0 + rc1 + rc2 + rc3 + rc4;  // (DropClassAny's own sum, in its order; + 0 for the class's)
     const char *const cname = rowOn ? DtRowKey(row) : cls >= 0 ? kDropClassName[cls] : "?";
     DropWtOut wo = { DWP_LEGACY, DWO_BAD, -1, -1, -1, 0, 0, 0 };  // v3.65 RZ365D: Supply Weights (v3.64's DropDecideClass when the shares are L_supply with ClassTilt 1)
@@ -2219,12 +2232,13 @@ static void DropsInstall(void)
         for (i = 0; i < WT_N_SUPPLY && o < (int)sizeof nd - 24; ++i)
             if ((kWtSupply[i].flags & WTF_NEVER_DROP) || (noScript >> i & 1u))
                 o += sprintf_s(nd + o, sizeof nd - o, "%s%s", o ? ", " : "", DropItemName(kWtSupply[i].item));
-        Log("supply drops: v3.65 Supply Weights: the drop chance stays the class's; v3.64's draw while the shares are the "
-            "defaults with ClassTilt 1, else group then item by the shares (groups by the class: stronger foes lean to rarer "
+        Log("supply drops: v3.65 Supply Weights: the drop chance stays the class's; (v3.84: v3.64's draw retired) "
+            "group then item by the shares (groups by the class: stronger foes lean to rarer "
             "drops; weapons at their share of the chance); a group with nothing eligible is redrawn among the others; weapons "
             "drop only when not yours, loaded here and not out in One Weapon games (the Steel Pipe only once Room 302's pipe "
             "is taken: story flag 0x5EB); never: %s; Supply Weights are never "
-            "rerolled; L_supply's group sums %u / %u / %u", nd, DropWtD(DRG_COMMON), DropWtD(DRG_UNCOMMON), DropWtD(DRG_RARE));
+            "rerolled; the default shares' class sums %u / %u / %u / %u / %u", nd, DropWtD(DRG_COMMON), DropWtD(DRG_UNCOMMON), DropWtD(DRG_RARE),
+            DropWtD(DRG_LEGENDARY), DropWtD(DRG_MYTHIC));
     }
     g_dropInstalled = 1;
     g_dropReady = 1;

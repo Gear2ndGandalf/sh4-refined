@@ -23,7 +23,7 @@ static const char *const kItemName[WT_N_ITEMS] = {
 };
 // the Enemy Types row labels of the Options (ol_words.h OLW_ET_*_L), in kWtEnemies order
 static const char *const kEnemyName[WT_N_ENEMIES] = {
-    "Hummer", "Sniffer Dog", "Tough Sniffer Dog", "Twin Victim", "Tough Twin Victim", "Gum Head", "Thief Gum Head", "Tremer",
+    "Hummer", "Sniffer", "Tough Sniffer", "Twin Victim", "Bottom", "Gum Head", "Thief Gum Head", "Tremer",
     "Wheelchair", "Whitestool", "Jimmy", "Steve", "Eric", "Peter", "Sharon", "Toby", "Cynthia", "Jasper",
     "Andrew", "Richard", "Walter"
 };

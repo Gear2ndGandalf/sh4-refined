@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "../src/fog_sim.h"
+#define DOF_HF_M1_TEST 0x1u  // dof_sim.h DOF_HF_M1 (not included here)
 
 static int g_n, g_fail;
 #define CHECK(c, ...) do { ++g_n; if (!(c)) { ++g_fail; printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -285,7 +286,7 @@ static void TestBanding(void)
     int lv, d, n, i;
     for (lv = FOG_LOW; lv < FOG_N; ++lv)
         for (d = 0; d < FOGD_N; ++d)
-            for (n = 4; n <= FOG_SLICES_MAX; ++n) {
+            for (n = 4; n <= FOG_SLICES; ++n) {  // (FIX1 F10: an unmasked plan never has more than 16, FogSlicesN; masked 24: TestEven24)
                 FogPlanT p;
                 float keep = 1.0f, prev = 0.0f, lo = 1.0f, hi = 0.0f;
                 FogMakePlan(lv, d, 0.0f, 1.0f, n, &p);
@@ -430,12 +431,12 @@ static void TestComplex(void)
                     float w;
                     CHECK(FogMakePlan(lv, d, pws[k], 1.0f, n, &s) && FogCplxPlan(lv, d, pws[k], 1.0f, n, &c) && c.n == n, "plans");
                     CHECK(c.start == s.start, "the same start (density, distance, player guard): lv %d d %d", lv, d);
-                    CHECK(Absf(c.a[n - 1] - s.a[n - 1]) < 1e-6f, "the same top");
+                    CHECK(Absf(c.a[n - 1] - FogCplxTop(lv)) < 1e-6f && c.a[n - 1] > s.a[n - 1], "v3.84: the raised top (lv %d)", lv);
                     CHECK(c.w[n - 1] < s.w[n - 1], "complex: the top sooner (lv %d d %d)", lv, d);
                     if (pws[k] > 0.0f) CHECK(FogCplxAlphaAt(&c, pws[k] * 1.09f, 1.0f) == 0.0f, "she is never fogged");
                     for (w = 50.0f; w < 60000.0f; w *= 1.05f) {
                         const float m1 = FogCplxAlphaAt(&c, w, 1.0f);
-                        CHECK(m1 <= kFogMaxA[lv] + 0.01f, "complex plan bound: alpha <= the simple max (lv %d w %.0f: %.3f)", lv, w, m1);
+                        CHECK(m1 <= FogCplxTop(lv) + 0.01f, "complex plan bound: alpha <= its raised top (lv %d w %.0f: %.3f)", lv, w, m1);
                         CHECK(FogCplxAlphaAt(&c, w, FOG_CPLX_NLO * FOG_CPLX_NLO * FOG_CPLX_HIGH_K) <= m1 + 1e-6f, "thinned, never thicker");
                     }
                 }
@@ -521,8 +522,365 @@ static void TestComplex(void)
         CHECK(memcmp(t1, t2, sizeof t1) != 0, "another seed: another texture");
     }
 }
+static void TestEven24(void)  // v3.84 FIX1 F10: the masked plans at 24 / 15 slices keep equal alpha steps
+{
+    static const int kN[2] = { FOG_SLICES_M, FOG_SLICES_M_HALF };
+    int lv, d, k, c, i;
+    for (c = 0; c < 2; ++c)
+        for (lv = FOG_HIGH; lv <= FOG_THICK; ++lv)
+            for (d = 0; d < FOGD_N; ++d)
+                for (k = 0; k < 2; ++k) {
+                    FogPlanT p;
+                    float keep = 1.0f, prev = 0.0f, lo = 1.0f, hi = 0.0f;
+                    FogPlanM(c, lv, d, 650.0f, 1.0f, kN[k], 1, &p);
+                    CHECK(p.n == kN[k], "F10: masked plan has %d slices (c %d lv %d d %d): %d", kN[k], c, lv, d, p.n);
+                    for (i = 0; i < p.n; ++i) {
+                        float a, st;
+                        keep *= 1.0f - (float)p.b8[i] / 255.0f;
+                        a = 1.0f - keep, st = a - prev, prev = a;
+                        lo = st < lo ? st : lo, hi = st > hi ? st : hi;
+                        if (i) CHECK(p.w[i] > p.w[i - 1], "F10: depths rise");
+                    }
+                    CHECK(hi - lo < 0.0065f, "F10 (b8 byte rounding, about 0.006 near the top): even steps c %d lv %d d %d n %d: %.4f .. %.4f", c, lv, d, kN[k], lo, hi);
+                }
+}
+static void TestDebug(void)  // v3.84 DBG
+{
+    CHECK(FogSlicesN(FOG_HIGH, 1, 0) == 24 && FogSlicesN(FOG_ULTRA, 1, 0) == 24 && FogSlicesN(FOG_THICK, 1, 0) == 24 &&
+          FogSlicesN(FOG_THICK, 1, 1) == 15, "F10: masked High / Ultra / Thick: 24 (ladder 15)");
+    CHECK(FogSlicesN(FOG_LOW, 1, 0) == 16 && FogSlicesN(FOG_MEDIUM, 1, 0) == 16 && FogSlicesN(FOG_THICK, 0, 0) == 16 &&
+          FogSlicesN(FOG_HIGH, 0, 1) == 10 && FogSlicesN(FOG_MEDIUM, 1, 1) == 10, "F10: Low / Medium / unmasked: 16 (ladder 10)");
+    CHECK(FOG_HIGH == 3 && FOG_THICK == 5 && FOG_SLICES_M <= FOG_SLICES_MAX, "F10: level numbers as FogSlicesN reads them");
+    int i, j, lv, d, st, n, differ;
+    for (i = 0; i < FOG_DBG_N; ++i)
+        for (j = i + 1; j < FOG_DBG_N; ++j) {
+            const unsigned a = kFogDbgHue[i], b = kFogDbgHue[j];
+            const int dr = abs((int)(a >> 16 & 255) - (int)(b >> 16 & 255)), dg = abs((int)(a >> 8 & 255) - (int)(b >> 8 & 255)),
+                      db = abs((int)(a & 255) - (int)(b & 255));
+            CHECK(dr + dg + db >= 63, "debug hues %d and %d are distinct (%d; v3.84 FIX1 F10: 24 hues, one 15 degree step = 64)", i, j, dr + dg + db);
+        }
+    for (i = 0; i < FOG_DBG_N; ++i) {
+        const unsigned h = kFogDbgHue[i];
+        CHECK((h >> 24) == 0 && (h & 0xFFFFFFu) == h, "hue %d is a plain 0xRRGGBB", i);
+        CHECK((h >> 16 & 255) == 255 || (h >> 8 & 255) == 255 || (h & 255) == 255, "hue %d is fully bright", i);
+        CHECK(FogDbgHue(i) == h && FogDbgHue(i + FOG_DBG_N) == h && FogDbgHue(i - FOG_DBG_N) == h, "hue %d wraps by FOG_DBG_N", i);
+    }
+    CHECK(FOG_DBG_N == FOG_SLICES_MAX, "one hue per possible slice");
+    // the flag off: every slice keeps the plan's own colour and alpha; the plan itself does not take the flag
+    differ = 0;
+    for (lv = FOG_LOW; lv < FOG_N; ++lv)
+        for (d = 0; d < FOGD_N; ++d)
+            for (st = 0; st < 2; ++st)
+                for (n = FOG_SLICES_HALF; n <= FOG_SLICES; n += FOG_SLICES - FOG_SLICES_HALF) {
+                    FogPlanT p1, p2;
+                    const unsigned rgb = 0x123456u + (unsigned)lv * 0x010101u;
+                    int k;
+                    if (st) FogCplxPlan(lv, d, 650.0f, 1.0f, n, &p1), FogCplxPlan(lv, d, 650.0f, 1.0f, n, &p2);
+                    else FogMakePlan(lv, d, 650.0f, 1.0f, n, &p1), FogMakePlan(lv, d, 650.0f, 1.0f, n, &p2);
+                    CHECK(p1.n == p2.n && memcmp(p1.w, p2.w, sizeof(float) * (size_t)p1.n) == 0 && memcmp(p1.b8, p2.b8, (size_t)p1.n) == 0,
+                          "the plan is a pure function of its inputs (no flag)");
+                    for (k = 0; k < p1.n; ++k) {
+                        unsigned orgb;
+                        unsigned char ob;
+                        FogDbgSlice(0, k, rgb, p1.b8[k], &orgb, &ob);
+                        if (orgb != rgb || ob != p1.b8[k]) ++differ;
+                        FogDbgSlice(1, k, rgb, p1.b8[k], &orgb, &ob);
+                        CHECK(orgb == kFogDbgHue[k] && ob == (p1.b8[k] ? FOG_DBG_ALPHA : 0),
+                              "on: slice %d hue and the fixed alpha only where the plan draws (lv %d d %d st %d)", k, lv, d, st);
+                    }
+                }
+    CHECK(differ == 0, "FogDebug off: colour and alpha of every slice unchanged (%d differ)", differ);
+}
+static float MaskAlpha(int st, const FogPlanT *p, float w) { return st ? FogCplxAlphaAt(p, w, 1.0f) : FogAlphaAt(p, w); }
+static void TestMask(void)  // v3.84 MASK
+{
+    static const float pws[] = { 0.0f, 300.0f, 650.0f, 1000.0f, 1500.0f };
+    int lv, d, st, n, k, i;
+    float w;
+    // no mask: v3.83's plan byte for byte (both styles, both slice counts, any player depth)
+    for (lv = FOG_OFF; lv < FOG_N; ++lv)
+        for (d = 0; d < FOGD_N; ++d)
+            for (st = 0; st < 2; ++st)
+                for (n = FOG_SLICES_HALF; n <= FOG_SLICES; n += FOG_SLICES - FOG_SLICES_HALF)
+                    for (k = 0; k < 5; ++k) {
+                        FogPlanT a, b;
+                        int ra, rb;
+                        memset(&a, 0xA5, sizeof a), memset(&b, 0xA5, sizeof b);
+                        ra = FogPlanM(st, lv, d, pws[k], 0.8f, n, 0, &a);
+                        rb = st ? FogCplxPlan(lv, d, pws[k], 0.8f, n, &b) : FogMakePlan(lv, d, pws[k], 0.8f, n, &b);
+                        CHECK(ra == rb && memcmp(&a, &b, sizeof a) == 0, "mask off = v3.83's plan (lv %d d %d st %d n %d pw %.0f)", lv, d, st, n, pws[k]);
+                    }
+    // with the mask: the top alpha per level unchanged, the start the density's own (>= the floor), the slices inside the ramp
+    for (lv = FOG_LOW; lv < FOG_N; ++lv)
+        for (d = 0; d < FOGD_N; ++d)
+            for (st = 0; st < 2; ++st) {
+                FogPlanT p;
+                const float s = FogStartM(lv, d), top = FogTopM(lv, d);
+                CHECK(FogPlanM(st, lv, d, 650.0f, 1.0f, FOG_SLICES, 1, &p) && p.n == FOG_SLICES, "masked plan lv %d d %d", lv, d);
+                CHECK(Absf(p.a[p.n - 1] - (st ? FogCplxTop(lv) : kFogMaxA[lv])) < 1e-5f, "masked: the top alpha is the level's (Complex: CPLX's FogCplxTop; v3.84 MERGE) (lv %d d %d st %d)", lv, d, st);
+                CHECK(p.start == s && s >= FOG_M_MIN_W, "masked: start %.0f = the density's own, >= %.0f", s, FOG_M_MIN_W);
+                CHECK(s == (kFogStart[d] * FogLevelK(lv) < FOG_M_MIN_W ? FOG_M_MIN_W : kFogStart[d] * FogLevelK(lv)), "start rule lv %d d %d", lv, d);
+                CHECK(top >= s * FOG_M_SPAN_MIN - 0.01f, "top >= start x the least span");
+                for (i = 0; i < p.n; ++i) CHECK(p.w[i] >= s && p.w[i] <= top + 0.5f, "masked slice %d inside [start, top]", i);
+                for (k = 0; k < 5; ++k) {
+                    FogPlanT q;
+                    FogPlanM(st, lv, d, pws[k], 1.0f, FOG_SLICES, 0, &q);
+                    CHECK(p.start <= q.start + 0.01f, "the mask never starts the fog later (lv %d d %d pw %.0f: %.0f vs %.0f)", lv, d, pws[k], p.start, q.start);
+                }
+                {   // never less fog than v3.83's at her usual depth, anywhere
+                    FogPlanT q;
+                    FogPlanM(st, lv, d, 650.0f, 1.0f, FOG_SLICES, 0, &q);
+                    for (w = 50.0f; w < 40000.0f; w *= 1.07f)
+                        CHECK(MaskAlpha(st, &p, w) >= MaskAlpha(st, &q, w) - 1e-4f, "masked >= v3.83 at w %.0f (lv %d d %d st %d)", w, lv, d, st);
+                }
+            }
+    // monotonic: a higher level or a higher density never starts later, never tops out farther, never fogs less at any depth
+    for (lv = FOG_LOW; lv < FOG_N; ++lv)
+        for (d = 0; d < FOGD_N; ++d) {
+            if (lv + 1 < FOG_N) CHECK(FogStartM(lv + 1, d) <= FogStartM(lv, d) && FogTopM(lv + 1, d) <= FogTopM(lv, d), "level monotonic lv %d d %d", lv, d);
+            if (d + 1 < FOGD_N) CHECK(FogStartM(lv, d + 1) <= FogStartM(lv, d) && FogTopM(lv, d + 1) <= FogTopM(lv, d), "density monotonic lv %d d %d", lv, d);
+            for (st = 0; st < 2; ++st) {
+                FogPlanT p, q, r;
+                FogPlanM(st, lv, d, 650.0f, 1.0f, FOG_SLICES, 1, &p);
+                if (lv + 1 < FOG_N) FogPlanM(st, lv + 1, d, 650.0f, 1.0f, FOG_SLICES, 1, &q);
+                if (d + 1 < FOGD_N) FogPlanM(st, lv, d + 1, 650.0f, 1.0f, FOG_SLICES, 1, &r);
+                for (w = 50.0f; w < 40000.0f; w *= 1.07f) {
+                    if (lv + 1 < FOG_N) CHECK(MaskAlpha(st, &q, w) >= MaskAlpha(st, &p, w) - 1e-4f, "alpha rises with the level (w %.0f lv %d d %d st %d)", w, lv, d, st);
+                    if (d + 1 < FOGD_N) CHECK(MaskAlpha(st, &r, w) >= MaskAlpha(st, &p, w) - 1e-4f, "alpha rises with the density (w %.0f lv %d d %d st %d)", w, lv, d, st);
+                }
+            }
+        }
+    {   // the user's two ends: Low x Low as today; Thick x Closest a wall of fog from 100 to about 1000
+        FogPlanT a, b;
+        FogPlanM(0, FOG_LOW, FOGD_LOW, 650.0f, 1.0f, FOG_SLICES, 1, &a);
+        FogMakePlan(FOG_LOW, FOGD_LOW, 650.0f, 1.0f, FOG_SLICES, &b);
+        CHECK(a.n == b.n && a.n <= FOG_SLICES && memcmp(a.w, b.w, sizeof a.w[0] * a.n) == 0 && memcmp(a.b8, b.b8, a.n) == 0, "Low x Low: today's plan");
+        CHECK(FogStartM(FOG_THICK, FOGD_CLOSEST) == FOG_M_MIN_W && FogTopM(FOG_THICK, FOGD_CLOSEST) <= 1100.0f, "Thick x Closest: 100 .. %.0f",
+              FogTopM(FOG_THICK, FOGD_CLOSEST));
+        FogPlanM(0, FOG_THICK, FOGD_CLOSEST, 650.0f, 1.0f, FOG_SLICES, 1, &a);
+        CHECK(FogAlphaAt(&a, 650.0f) > 0.6f, "Thick x Closest: over 60 %% at her depth (%.2f)", FogAlphaAt(&a, 650.0f));
+    }
+    // the slice tests
+    CHECK(FogSliceTest(300.0f, 0, 700.0f, 650.0f, 0, FOG_HOLE_ALL) == FOGT_NONE, "nothing marked: no test");
+    CHECK(FogSliceTest(300.0f, 1, 700.0f, 650.0f, 0, FOG_HOLE_ALL) == FOGT_PLAYER, "a slice before her back skips her");
+    CHECK(FogSliceTest(700.0f, 1, 700.0f, 650.0f, 0, FOG_HOLE_ALL) == FOGT_NONE, "a slice at or beyond her back: no test (the depth test)");
+    CHECK(FogSliceTest(300.0f, 1, 700.0f, 650.0f, 1, 2000.0f) == FOGT_PLAYER, "before the far wall: the holes take the slice");
+    CHECK(FogSliceTest(2500.0f, 1, 700.0f, 650.0f, 1, 2000.0f) == FOGT_HOLES, "beyond the far wall: the holes skip it");
+    CHECK(FogSliceTest(300.0f, 1, 700.0f, 650.0f, 1, 200.0f) == FOGT_BOTH, "a near far wall and her: both skipped (EQUAL 0)");
+    CHECK(FogSliceTest(300.0f, 0, 700.0f, 650.0f, 1, 0.0f) == FOGT_HOLES, "v3.81's guard: every slice skips the holes");
+    CHECK(FogSliceTest(1e6f, 0, 0.0f, 0.0f, 1, FOG_HOLE_ALL) == FOGT_NONE, "no estimate, open: the holes take every slice (v3.83)");
+    CHECK(FogHoleW(1800.0f, 0) == 1800.0f && FogHoleW(1800.0f, 1) == 1800.0f, "an estimate: the far wall, closed or open");
+    CHECK(FogHoleW(0.0f, 1) == 0.0f && FogHoleW(0.0f, 0) == FOG_HOLE_ALL, "no estimate: v3.81's guard / v3.83");
+    {
+        float f, b;
+        CHECK(FogMaskBand(650.0f, 10.0f, &f, &b) && f == 650.0f - FOG_M_FRONT && b == 650.0f + FOG_M_BACK, "her band");
+        CHECK(FogMaskBand(40.0f, 10.0f, &f, &b) && f == 10.0f, "the band's front clipped at the near plane");
+        CHECK(!FogMaskBand(5.0f, 10.0f, &f, &b), "the camera inside her: no mask");
+        CHECK(FOG_M_CODE != DOF_HF_M1_TEST && FOG_M_CODE != 0 && FOG_M_CODE <= 15u, "her code is free in the field (holes 1)");
+    }
+}
+// v3.84 CPLX: Complex adds density: at full depth about 0.7 .. 1.3 x Simple's alpha, the top under the next level's max
+static void TestCplxAdds(void)
+{
+    int lv, d;
+    const float mLo = FOG_CPLX_NLO * FOG_CPLX_NLO, mMid = 0.25f * (1.0f + FOG_CPLX_NLO) * (1.0f + FOG_CPLX_NLO);
+    CHECK(FogCplxTop(FOG_OFF) == 0.0f && FogCplxTop(FOG_N) == 0.0f, "no top for Off / a bad level");
+    CHECK(FogCplxTop(FOG_THICK) == FOG_CPLX_THICK_CAP && FOG_CPLX_THICK_CAP < 0.99f, "Thick: a sane cap below 100 %%");
+    for (lv = FOG_LOW; lv < FOG_N; ++lv) {
+        const float cap = lv + 1 < FOG_N ? kFogMaxA[lv + 1] : FOG_CPLX_THICK_CAP;
+        CHECK(FogCplxTop(lv) > kFogMaxA[lv] && FogCplxTop(lv) <= cap + 1e-6f && FogCplxTop(lv) <= kFogMaxA[lv] * FOG_CPLX_GAIN + 1e-6f,
+              "lv %d: top %.3f above Simple's %.3f, at most %.3f", lv, FogCplxTop(lv), kFogMaxA[lv], cap);
+        for (d = 0; d < FOGD_N; ++d) {
+            FogPlanT s, c;
+            float far, lo, mid, hi;
+            FogMakePlan(lv, d, 0.0f, 1.0f, FOG_SLICES, &s), FogCplxPlan(lv, d, 0.0f, 1.0f, FOG_SLICES, &c);
+            far = FogAlphaAt(&s, 1e6f), lo = FogCplxAlphaAt(&c, 1e6f, mLo), mid = FogCplxAlphaAt(&c, 1e6f, mMid), hi = FogCplxAlphaAt(&c, 1e6f, 1.0f);
+            CHECK(hi > far + 0.015f, "banks thicker than Simple (lv %d d %d: %.3f vs %.3f)", lv, d, hi, far);
+            CHECK(lo >= 0.6f * far && lo < far, "the thin places 0.6 .. 1 x Simple (lv %d d %d: %.3f vs %.3f)", lv, d, lo, far);
+            CHECK(mid >= 0.9f * far, "the middle about Simple (lv %d d %d: %.3f vs %.3f)", lv, d, mid, far);
+            CHECK(FogCplxAlphaAt(&c, 2.0f * s.start, 1.0f) >= FogAlphaAt(&s, 2.0f * s.start), "thicker sooner at full noise (lv %d d %d)", lv, d);
+        }
+    }
+}
+// a camera at world (0, -camH, 0) (Y down: camH above the floor y 0), yaw 0, pitch b (down positive); V row vectors, view x right,
+// y down, z forward; P as TestComplex's (flipY x proj)
+static void GrCam(float camH, float b, float V[16], float P[16])
+{
+    const float C[3] = { 0.0f, -camH, 0.0f };
+    int j;
+    memset(V, 0, 16 * sizeof(float)), memset(P, 0, 16 * sizeof(float));
+    V[0] = 1.0f, V[4] = 0.0f, V[8] = 0.0f;                  // right = world x
+    V[1] = 0.0f, V[5] = cosf(b), V[9] = -sinf(b);           // view down
+    V[2] = 0.0f, V[6] = sinf(b), V[10] = cosf(b);           // forward (pitched down by b)
+    V[15] = 1.0f;
+    for (j = 0; j < 3; ++j) V[12 + j] = -(C[0] * V[j] + C[1] * V[4 + j] + C[2] * V[8 + j]);
+    P[0] = 1.2f, P[5] = -1.6f, P[10] = 1.0f, P[11] = 1.0f, P[14] = -10.0f;
+}
+static void TestGround(void)
+{
+    int lv, i, r;
+    float V[16], P[16], h, prev;
+    FogGroundT g;
+    for (i = 0; i < 256; ++i) CHECK(FogGroundA((unsigned char)i, 1.0f) == i, "k 1: b8 itself (%d)", i);
+    for (h = -500.0f; h < 3000.0f; h += 7.0f) CHECK(FogGroundK(FOG_GR_OFF, h) == 1.0f && FogGroundK(9, h) == 1.0f, "Off: exactly 1");
+    {   volatile float neg = -1.0f;
+        const float nanv = sqrtf(neg);
+        CHECK(FogGroundK(FOG_GR_HIGH, nanv) == 1.0f, "a NaN height: 1"); }
+    for (lv = FOG_GR_LOW; lv < FOG_GR_N; ++lv) {
+        CHECK(FogGroundK(lv, 0.0f) == kFogGrFloorK[lv] && FogGroundK(lv, -50.0f) == kFogGrFloorK[lv], "lv %d: the floor's factor", lv);
+        CHECK(Absf(FogGroundK(lv, kFogGrFallH[lv]) - kFogGrAboveK[lv]) < 1e-6f && FogGroundK(lv, 5000.0f) == kFogGrAboveK[lv], "lv %d: above", lv);
+        CHECK(kFogGrFloorK[lv] > 1.0f && kFogGrAboveK[lv] <= 1.0f, "lv %d: thicker low, never thicker high", lv);
+        for (prev = 1e9f, h = 0.0f; h < 400.0f; h += 3.0f) {
+            CHECK(FogGroundK(lv, h) <= prev + 1e-6f, "lv %d: falls with height (%.0f)", lv, h);
+            prev = FogGroundK(lv, h);
+        }
+        for (i = 0; i < 256; ++i) {
+            const unsigned char up = FogGroundA((unsigned char)i, kFogGrFloorK[lv]), dn = FogGroundA((unsigned char)i, kFogGrAboveK[lv]);
+            CHECK(up >= i && (up <= FOG_GR_B8_MAX || up == i), "raised: >= b8, <= the max (%d -> %d)", i, up);
+            CHECK(dn <= i, "lowered: <= b8 (%d -> %d)", i, dn);
+        }
+    }
+    CHECK(kFogGrAboveK[FOG_GR_LOW] == 1.0f && kFogGrAboveK[FOG_GR_HIGH] < 1.0f && kFogGrFloorK[FOG_GR_HIGH] > kFogGrFloorK[FOG_GR_LOW],
+          "Low: only thicker at the feet; High: more at the floor, clearer above");
+    CHECK(FOG_GR_DEF == FOG_GR_LOW && !strcmp(kFogGrName[FOG_GR_HIGH], "High"), "default Low; words");
+    // the geometry: a level camera 160 above the floor, her feet 600 ahead on the floor
+    {
+        const float feet[3] = { 0.0f, 0.0f, 600.0f };
+        float vy, yf;
+        GrCam(160.0f, 0.0f, V, P);
+        vy = feet[1] * V[5] + V[13];   // her feet in view: y 160 (down), z 600
+        yf = 0.5f - 0.5f * (vy / 600.0f) * (-1.6f);
+        r = FogGroundSetup(FOG_GR_LOW, V, P, feet, 600.0f, 1, yf, &g);
+        CHECK(r == 2 && g.up == 1.0f, "a level camera: usable, matched, Y down (%d %.0f)", r, g.up);
+        g.vx = 0.0f, g.vy = 0.0f, g.vw = 1000.0f, g.vh = 500.0f;
+        CHECK(Absf(FogGroundHeight(&g, 300.0f, 0.5f, 0.5f) - 160.0f) < 0.01f && Absf(FogGroundHeight(&g, 3000.0f, 0.2f, 0.5f) - 160.0f) < 0.05f,
+              "the centre row: the camera's height at every depth");
+        CHECK(Absf(FogGroundHeight(&g, 600.0f, 0.5f, yf)) < 0.05f, "her feet's pixel at her depth: the floor (%.2f)", FogGroundHeight(&g, 600.0f, 0.5f, yf));
+        CHECK(FogGroundHeight(&g, 600.0f, 0.5f, 0.1f) > 160.0f, "above the centre: higher");
+        CHECK(FogGroundVtxA(&g, 100, 600.0f, 500.0f, yf * 500.0f) == FogGroundA(100, kFogGrFloorK[FOG_GR_LOW]), "the floor's vertex: raised");
+        CHECK(FogGroundVtxA(&g, 100, 600.0f, 500.0f, 0.0f) == 100, "Low: high up unchanged");
+        CHECK(FogGroundVtxA(NULL, 77, 600.0f, 1.0f, 1.0f) == 77, "no ground: b8 itself");
+        g.level = FOG_GR_OFF;
+        for (i = 0; i < 256; i += 5) CHECK(FogGroundVtxA(&g, (unsigned char)i, 600.0f, 500.0f, yf * 500.0f) == i, "level Off: today's alpha");
+        CHECK(FogGroundSetup(FOG_GR_LOW, V, P, feet, 600.0f, 0, 0.0f, &g) == 1, "feet off screen: usable, unconfirmed");
+        CHECK(FogGroundSetup(FOG_GR_LOW, V, P, feet, 900.0f, 1, yf, &g) == 0, "depth of field disagrees on her depth: unusable");
+        CHECK(FogGroundSetup(FOG_GR_LOW, V, P, feet, 600.0f, 1, yf - 0.2f, &g) == 3, "the screen mapping disagrees: off");
+        CHECK(FogGroundSetup(FOG_GR_OFF, V, P, feet, 600.0f, 1, yf, &g) == 0, "level Off: nothing");
+        V[12] = V[13] = V[14] = 0.0f;  // a view matrix without its translation fails the depth check
+        CHECK(FogGroundSetup(FOG_GR_HIGH, V, P, feet, 600.0f, 1, yf, &g) == 3, "no translation in V: her feet land elsewhere: not trusted");
+    }
+    {   // pitched down 0.3: the centre ray meets the floor at view depth 160 / sin(0.3)
+        const float b = 0.3f, feet[3] = { 0.0f, 0.0f, 160.0f / tanf(0.3f) };
+        const float wHit = 160.0f / sinf(b);
+        float vz, vy;
+        GrCam(160.0f, b, V, P);
+        vz = feet[1] * V[6] + feet[2] * V[10] + V[14], vy = feet[1] * V[5] + feet[2] * V[9] + V[13];
+        r = FogGroundSetup(FOG_GR_HIGH, V, P, feet, vz, 1, 0.5f - 0.5f * (vy / vz) * (-1.6f), &g);
+        CHECK(r == 2, "pitched: matched (%d)", r);
+        CHECK(Absf(FogGroundHeight(&g, wHit, 0.5f, 0.5f)) < 0.1f && Absf(FogGroundHeight(&g, 0.5f * wHit, 0.5f, 0.5f) - 80.0f) < 0.1f,
+              "pitched: the centre ray falls to the floor (%.2f)", FogGroundHeight(&g, wHit, 0.5f, 0.5f));
+        V[4] *= 2.0f, V[5] *= 2.0f, V[6] *= 2.0f;  // not a rotation: V's view z of her feet no longer matches
+        CHECK(FogGroundSetup(FOG_GR_HIGH, V, P, feet, vz, 1, 0.5f, &g) == 0, "a broken matrix (rows of unequal length) is unusable");
+        V[4] *= 0.5f, V[5] *= 0.5f, V[6] *= 0.5f;
+        for (r = 0; r < 15; ++r) V[r] *= 3.0f;  // one uniform scale: view units x 3, the same heights
+        CHECK(FogGroundSetup(FOG_GR_HIGH, V, P, feet, 3.0f * vz, 1, 0.5f - 0.5f * (vy / vz) * (-1.6f), &g) == 2 &&
+              Absf(FogGroundHeight(&g, 3.0f * wHit, 0.5f, 0.5f)) < 0.3f, "a uniformly scaled view: the same heights");
+    }
+}
+// v3.84 FIX1 F9: her mask box hugs her (camera-facing, ankles up, a narrower band) and is smaller than v3.84's first box
+static void TestMaskBox(void)
+{
+    // body points (bind scale, world units): lateral (across the view), height above her feet, depth behind her centre (+ = away)
+    static const float kHenry[][3] = { { 40, 270, 0 }, { -40, 270, 0 }, { 46, 150, 0 }, { -46, 150, 0 }, { 0, 330, 0 }, { 18, 214, 0 },
+                                       { 0, 200, 18 }, { 0, 280, 22 }, { 0, 160, -40 }, { 30, 120, -55 }, { 16, 60, 0 }, { 16, 16, 4 } };
+    static const float kEileen[][3] = { { 33, 255, 0 }, { -33, 255, 0 }, { 38, 140, 0 }, { -38, 140, 0 }, { 0, 315, 0 }, { 12, 205, 0 },
+                                        { 0, 190, 15 }, { 0, 250, 22 }, { 0, 150, -35 }, { 11, 16, 3 } };
+    static const float kEyeH[] = { 60.0f, 150.0f, 250.0f, 400.0f }, kDist[] = { 120.0f, 250.0f, 400.0f, 800.0f };
+    int a, b, k, i;
+    float yaw;
+    for (a = 0; a < 4; ++a)
+        for (b = 0; b < 4; ++b) {
+            const float bot = FogMaskBottom(kEyeH[a], kDist[b]);
+            CHECK(bot >= FOG_M_ANKLE && bot <= FOG_M_BOT_MAX, "F9: bottom at her ankles or above, capped (%.1f)", bot);
+            CHECK(FOG_M_TOP - bot < FOG_M_TOP + 12.0f, "F9: box shorter than the first box (bottom 12 below her feet)");
+            for (k = 0; k < 2; ++k) {
+                const float (*pt)[3] = k ? kEileen : kHenry;
+                const int n = k ? (int)(sizeof kEileen / sizeof kEileen[0]) : (int)(sizeof kHenry / sizeof kHenry[0]);
+                for (i = 0; i < n; ++i) {
+                    const int skip = pt[i][1] < bot;  // (her feet / toes under the bottom: a little fog there is accepted)
+                    if (skip) continue;
+                    CHECK(fabsf(pt[i][0]) <= FOG_M_HALF && pt[i][1] <= FOG_M_TOP, "F9: %s point %d inside the box", k ? "Eileen" : "Henry", i);
+                    CHECK(pt[i][2] <= FOG_M_BACK && pt[i][2] >= -FOG_M_FRONT, "F9: %s point %d inside her depth band", k ? "Eileen" : "Henry", i);
+                }
+            }
+        }
+    CHECK(FogMaskBottom(400.0f, 0.0f) == FOG_M_BOT_MAX && FogMaskBottom(-5.0f, 100.0f) == FOG_M_ANKLE, "F9: overhead / eye below her feet");
+    CHECK(FOG_M_BACK < 35.0f && FOG_M_HALF < 55.0f, "F9: the band and the box are narrower than the first build's");
+    for (yaw = 0.0f; yaw < 6.2832f; yaw += 0.1f) {  // corners: +-HALF across the view at every heading; the old square's extent is larger
+        const float feet[3] = { 1000.0f, 50.0f, -300.0f }, eye[3] = { 1000.0f - 400.0f * sinf(yaw), -150.0f, -300.0f - 400.0f * cosf(yaw) };
+        const float fx = sinf(yaw), fz = cosf(yaw), oldExt = 55.0f * (fabsf(cosf(yaw)) + fabsf(sinf(yaw)));
+        float c[8][3];
+        CHECK(FogMaskCorners(feet, eye, c), "F9: corners");
+        for (i = 0; i < 8; ++i) {
+            const float lx = c[i][0] - feet[0], lz = c[i][2] - feet[2], along = lx * fx + lz * fz, lat = sqrtf(lx * lx + lz * lz);
+            CHECK(fabsf(along) < 0.01f && fabsf(lat - FOG_M_HALF) < 0.01f && lat < oldExt, "F9: corner %d across the view (yaw %.1f)", i, yaw);
+            CHECK(c[i][1] == feet[1] - ((i & 4) ? FOG_M_TOP : FogMaskBottom(200.0f, 400.0f)), "F9: corner %d height", i);
+        }
+    }
+    {
+        const float feet[3] = { 0.0f, 0.0f, 0.0f }, eye[3] = { 0.0f, -300.0f, 0.0f };
+        float c[8][3];
+        CHECK(FogMaskCorners(feet, eye, c) && fabsf(c[1][0] - FOG_M_HALF) < 0.01f, "F9: camera straight above: world axes");
+    }
+}
+static void TestCut(void)
+{
+    FogPlanT p, q;
+    float t;
+    CHECK(!FogGroundPhaseOk(1) && FogGroundPhaseOk(0) && FogGroundPhaseOk(2) && FogGroundPhaseOk(-1),
+          "v3.84 FIX1 F3: Ground Fog off in a cut-scene (phase 1) only");
+    int i, n;
+    CHECK(FogCutPhase(0, 1) == 1 && FogCutPhase(1, 1) == 0 && FogCutPhase(1, 2) == 2 && FogCutPhase(1, 0) == 0 && FogCutPhase(0, 2) == 2,
+          "On: a cut-scene reads as play; the pause still eases out; Off: as before");
+    CHECK(FogGate(FOG_MEDIUM, 1, FogCutPhase(0, 1), 1, 0, 1, 0, 0) == FOGG_PHASE, "Off (the default): today's eased-out cut-scene");
+    CHECK(FogGate(FOG_MEDIUM, 1, FogCutPhase(1, 1), 1, 0, 1, 0, 0) == FOGG_ON, "On: drawn in a cut-scene");
+    CHECK(FogGate(FOG_MEDIUM, 1, FogCutPhase(1, 1), 1, 1, 1, 0, 0) == FOGG_R302 && FogGate(FOG_MEDIUM, 1, FogCutPhase(1, 1), 0, 0, 1, 0, 0) == FOGG_VIEW &&
+          FogGate(FOG_MEDIUM, 1, FogCutPhase(1, 1), 1, 0, 2, 0, 0) == FOGG_ROOMOFF, "On: the other reasons still hold");
+    CHECK(FogCutK(0.0f) == 1.0f && Absf(FogCutK(1.0f) - FOG_CUT_TOP_K) < 1e-6f && FogCutK(5.0f) == FogCutK(1.0f), "the top factor");
+    for (t = 0.0f, i = 0; i < 40; ++i) t = FogCutEase(t, 1, 0.033f);
+    CHECK(t == 1.0f, "eases in");
+    CHECK(Absf(FogCutEase(0.0f, 1, 0.1f) - 0.1f / FOG_EASE_S) < 1e-6f && FogCutEase(0.0f, 0, 0.1f) == 0.0f && FogCutEase(0.5f, 1, 9.0f) <= 0.5f + 0.1f / FOG_EASE_S + 1e-6f,
+          "the step, clamps");
+    CHECK(FogCutMinStart(0, 2000.0f) == FOG_CUT_FLOOR && FogCutMinStart(1, 100.0f) == FOG_CUT_FLOOR &&
+          FogCutMinStart(1, 1000.0f) == 1000.0f * FOG_CUT_SUBJ_K && FogCutMinStart(1, 1e9f) == FOG_CUT_FLOOR, "the nearest start");
+    for (n = FOG_SLICES_HALF; n <= FOG_SLICES; n += FOG_SLICES - FOG_SLICES_HALF) {
+        FogMakePlan(FOG_THICK, FOGD_CLOSEST, 0.0f, 1.0f, n, &p);
+        q = p;
+        FogCutShift(&q, 0.0f, 1.0f);
+        CHECK(!memcmp(&p, &q, sizeof p), "a start already beyond: unchanged");
+        q = p;
+        FogCutShift(&q, 900.0f, 0.0f);
+        CHECK(!memcmp(&p, &q, sizeof p), "t 0: unchanged");
+        q = p;
+        FogCutShift(&q, 900.0f, 1.0f);
+        CHECK(Absf(q.start - 900.0f) < 0.01f && FogAlphaAt(&q, 899.0f) == 0.0f, "t 1: a face nearer than 900 stays clear");
+        for (i = 0; i < n; ++i) CHECK(q.b8[i] == p.b8[i] && q.a[i] == p.a[i] && q.w[i] > p.w[i], "the same ramp, farther");
+        q = p;
+        FogCutShift(&q, 900.0f, 0.5f);
+        CHECK(Absf(q.start - 0.5f * (p.start + 900.0f)) < 0.01f, "halfway at t 0.5");
+        FogMakePlan(FOG_HIGH, FOGD_MEDIUM, 0.0f, FogCutK(1.0f), n, &q);
+        CHECK(Absf(q.a[n - 1] - 0.75f * FOG_CUT_TOP_K) < 1e-5f, "the lighter top");
+    }
+}
 int main(void)
 {
+    TestCplxAdds();
+    TestGround();
+    TestCut();
+    TestMaskBox();
+    TestEven24();
+    TestDebug();
+    TestMask();
     TestRamp();
     TestLevels();
     TestDensity();

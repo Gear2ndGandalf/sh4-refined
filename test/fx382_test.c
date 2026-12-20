@@ -25,9 +25,9 @@ static void TestPages(void)
               lp >= LP_N ? kOlPage[lp].parent : -1);
         n += want;
     }
-    CHECK(OlFxPreviewPage(LP_FXSETUP) && OlFxPreviewPage(LP_EFFECTS) && OlFxPreviewPage(LP_GRAIN) && OlFxPreviewPage(LP_DOF), "the four pages");
+    CHECK(OlFxPreviewPage(LP_FXSETUP) && OlFxPreviewPage(LP_EFFECTS) && OlFxPreviewPage(LP_GRAIN) && OlFxPreviewPage(LP_DOF), "the four pages (v3.84 PAGE: + Fog)");
     CHECK(!OlFxPreviewPage(LP_SHADOWS) && !OlFxPreviewPage(-1) && !OlFxPreviewPage(LP_MAX), "Shadows and out of range");
-    CHECK(n == 4, "%d preview pages (expected 4)", n);
+    CHECK(n == 5, "%d preview pages (expected 5: v3.84 PAGE + Fog)", n);
 }
 
 // a w x h cold layer with a filled rectangle (x0..x1, y0..y1 inclusive), encoded

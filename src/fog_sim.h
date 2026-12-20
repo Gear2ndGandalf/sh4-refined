@@ -11,6 +11,7 @@
 #ifndef FOG_SIM_H
 #define FOG_SIM_H
 #include <math.h>
+#include <string.h>  // v3.84 CPLX: memset (FogGroundSetup)
 #include "post_sim.h"  // v3.81 F2: the ps.1.1 tokens (kPsFogScat, linted by test\fog_sim_test.c)
 
 // v3.81 F1: new words go at the END of each list (an existing ini word keeps its number): Fog + Thick, FogDensity + Very High,
@@ -49,7 +50,16 @@ static int FogParseWord(const char *s, const char *const *names, int n)
 // ---------------------------------------------------------------- the ramp
 #define FOG_SLICES 16         // slices at full quality (the plan said 6 .. 8: 8 showed rings on walls in the stills; 16 halves each step)
 #define FOG_SLICES_HALF 10    // the GPU ladder's level 1 .. 2 (budget_gpu_sim.h BGG_HALF / BGG_FAR)
-#define FOG_SLICES_MAX 16
+#define FOG_SLICES_MAX 24     // v3.84 FIX1 F10 (was 16): the masked plan's slice count at High / Ultra / Thick
+#define FOG_SLICES_M 24       // v3.84 FIX1 F10: slices with her mask at High, Ultra, Thick (16 showed nested steps on corridor walls)
+#define FOG_SLICES_M_HALF 15  // ... on the GPU ladder's level 1 .. 2 (24 x 10 / 16, as FOG_SLICES_HALF sheds)
+// v3.84 FIX1 F10: the slice count of a plan: 24 when her mask is in and the level is High, Ultra or Thick, else 16 (Low,
+// Medium, any unmasked plan = v3.83's); half = the GPU ladder's BGG_HALF or worse (15 / 10)
+static int FogSlicesN(int level, int masked, int half)
+{
+    const int hi = masked && level >= 3 /*FOG_HIGH*/ && level <= 5 /*FOG_THICK*/;
+    return hi ? (half ? FOG_SLICES_M_HALF : FOG_SLICES_M) : (half ? FOG_SLICES_HALF : FOG_SLICES);
+}
 #define FOG_PLAYER_K 1.1f     // the fog begins beyond the player's view depth x 1.1: she is never fogged
 #define FOG_ULTRA_K 0.74f     // Ultra: the start x 1 / 1.35 (PROPOSAL P5)
 #define FOG_THICK_K 0.6f      // v3.81 F1: Thick: the start x 0.6
@@ -367,10 +377,17 @@ static float FogScatPixel(float dst, float blur, float weight, float tint)
 //   game's view and projection matrices each frame (FogHorizon; none found: one flat factor).
 // Under the special visions (BUILD_PLAN section 3): the layers x the same FOGX k (Night Vision / Mono 0.6, Thermal cold 0.5),
 // Infrared Vision k 0.5 and half the drift, Spirit Vision 0.35 with its pale tint and a faster drift (Simple keeps no fog there).
+// v3.84 CPLX: Complex ADDS density. The ramp's top is the level's max x FOG_CPLX_GAIN, capped at the next level's max (Thick:
+// FOG_CPLX_THICK_CAP, below 100 %), and each noise stage runs FOG_CPLX_NLO .. 1, so the two stages' product (0.56 .. 1) x the
+// raised top gives about 0.7 .. 1.3 x the simple fog's alpha: drifting banks, thicker in places (FogCplxTop). The screen band
+// is flat now (FOG_CPLX_HIGH_K 1): the height shaping belongs to Ground Fog (FogGround*, both styles), so Ground Fog Off is
+// "the same at every height" with Complex too.
 #define FOG_CPLX_ROWS 8
 #define FOG_CPLX_SPAN_P 0.5f
-#define FOG_CPLX_NLO 0.5f
-#define FOG_CPLX_HIGH_K 0.6f
+#define FOG_CPLX_NLO 0.75f          // v3.84 CPLX (was 0.5: thinning only)
+#define FOG_CPLX_HIGH_K 1.0f        // v3.84 CPLX (was 0.6: thinner above the horizon)
+#define FOG_CPLX_GAIN 1.3f          // v3.84 CPLX: the top x 1.3 ...
+#define FOG_CPLX_THICK_CAP 0.98f    // v3.84 CPLX: ... at most the next level's max; Thick's cap
 #define FOG_CPLX_BAND_W 0.3f        // the band's soft edge, screen heights either side of the horizon
 #define FOG_CPLX_FOV 0.9f           // radians per screen height for the parallax (SH4's view: about 50 degrees)
 #define FOG_NOISE_N 256
@@ -379,6 +396,15 @@ static const float kFogCplxSpecK[FOGX_N] = { 1.0f, 0.6f, 0.5f, 0.35f, 0.5f };
 static const float kFogCplxSpeed[FOGX_N] = { 1.0f, 1.0f, 1.0f, 1.3f, 0.5f };
 static const float kFogCplxWind[2][2] = { { 0.030f, 0.008f }, { -0.018f, 0.020f } };  // tiles a second, stage 0 / 1
 static float FogCplxSpecK(int spec) { return spec >= 0 && spec < FOGX_N ? kFogCplxSpecK[spec] : 1.0f; }
+// v3.84 CPLX: Complex's top for a level: max x FOG_CPLX_GAIN, at most the next level's max (Thick: FOG_CPLX_THICK_CAP)
+static float FogCplxTop(int level)
+{
+    float t, cap;
+    if (level <= FOG_OFF || level >= FOG_N) return 0.0f;
+    t = kFogMaxA[level] * FOG_CPLX_GAIN;
+    cap = level + 1 < FOG_N ? kFogMaxA[level + 1] : FOG_CPLX_THICK_CAP;
+    return t < cap ? t : cap;
+}
 static int FogCplxPlan(int level, int density, float playerW, float k, int n, FogPlanT *p)
 {
     p->n = 0;
@@ -386,7 +412,7 @@ static int FogCplxPlan(int level, int density, float playerW, float k, int n, Fo
     if (level <= FOG_OFF || level >= FOG_N || !(k > 0.0f)) return 0;
     if (k > 1.0f) k = 1.0f;
     if (density < 0 || density >= FOGD_N) density = FOGD_DEF;
-    return FogRampPlan(kFogMaxA[level] * k, FogStartW(level, density, playerW), powf(kFogSpan[density], FOG_CPLX_SPAN_P), n, p);
+    return FogRampPlan(FogCplxTop(level) * k, FogStartW(level, density, playerW), powf(kFogSpan[density], FOG_CPLX_SPAN_P), n, p);
 }
 // the cumulative alpha at w when every layer is modulated by m (0..1): m = 1 is the most a pixel can get
 static float FogCplxAlphaAt(const FogPlanT *p, float w, float m)
@@ -569,5 +595,301 @@ static int FogQuadZ(float w, float p22, float p32, float *z)
     const float v = w > 0.0f ? p22 + p32 / w : 0.0f;
     *z = v;
     return v > 0.0f && v < 1.0f && v == v;
+}
+// v3.84 DBG: the live debug view, hidden [ScreenEffects] FogDebug=1 (0 = off, the default). Each depth slice is drawn in its own
+// hue (slice i = kFogDbgHue[i], red near .. magenta far, a 20 degree step) at one fixed alpha, instead of the fog colour and the
+// plan's alpha, Simple and Complex alike (Complex's noise strips are drawn flat). The plan itself (FogMakePlan / FogCplxPlan) is
+// never changed by the flag: only the colour and alpha each drawn slice gets (FogDbgSlice). A slice the plan draws at alpha 0
+// stays undrawn, so the debug view shows exactly the quads the fog draws today, in every filter, and nothing where it draws none.
+#define FOG_DBG_N FOG_SLICES_MAX  // v3.84 FIX1 F10: 24 hues (15 degree steps, red near .. rose far)
+#define FOG_DBG_ALPHA 0x80    // the fixed alpha (half: the slices below show through, the hues read in order)
+static const unsigned kFogDbgHue[FOG_DBG_N] = {
+    0xFF0000u, 0xFF4000u, 0xFF8000u, 0xFFBF00u, 0xFFFF00u, 0xBFFF00u, 0x7FFF00u, 0x40FF00u,
+    0x00FF00u, 0x00FF40u, 0x00FF80u, 0x00FFBFu, 0x00FFFFu, 0x00BFFFu, 0x007FFFu, 0x0040FFu,
+    0x0000FFu, 0x4000FFu, 0x8000FFu, 0xBF00FFu, 0xFF00FFu, 0xFF00BFu, 0xFF007Fu, 0xFF0040u };
+static unsigned FogDbgHue(int i) { return kFogDbgHue[((i % FOG_DBG_N) + FOG_DBG_N) % FOG_DBG_N]; }  // (24 does not divide 2^32: signed wrap)
+// the colour (0xRRGGBB) and alpha a slice is drawn with: on = 0 returns the plan's own (rgb, b8) unchanged
+static void FogDbgSlice(int on, int i, unsigned rgb, unsigned char b8, unsigned *outRgb, unsigned char *outB8)
+{
+    if (!on) {
+        *outRgb = rgb, *outB8 = b8;
+        return;
+    }
+    *outRgb = FogDbgHue(i);
+    *outB8 = b8 ? (unsigned char)FOG_DBG_ALPHA : 0;
+}
+
+// ---------------------------------------------------------------- v3.84 MASK: her stencil mask, the closer start, the holes
+// The user (2026-12-20): "Fog is only really close when looking up. It is not dense or close enough on highest settings";
+// who stays clear of the fog = "Player only"; looking up = "Same as level view" (INV_FX items 3-5, A and C).
+// A. The controlled body (Henry or playable Eileen; never the companion, never an enemy) is marked in depth of field's stencil
+//    field (DOF_STENCIL_MASK 0xF0) with code FOG_M_CODE: a screen box round her (bodymask_sim.h BmBoxFrom over the corners
+//    below), only the pixels whose scene depth lies inside her depth band [centre - FOG_M_FRONT, centre + FOG_M_BACK] (two
+//    depth-tested quads: mark nearer than her back, unmark nearer than her front). The slices nearer than her back test the
+//    stencil NOTEQUAL that code, so the fog may begin in front of her while she stays crisp. With the mask the start is the
+//    density's own (kFogStart x the level's factor, at least FOG_M_MIN_W) and the top is kFogTopM x the level's factor; with
+//    no mask this frame (no 8-bit stencil, her box not found, the camera inside it, a failed mark) the plan is v3.83's exactly
+//    (FogMakePlan / FogCplxPlan: her depth x 1.1), so nothing is ever fogged that v3.83 kept clear.
+// C. The pixels with no scene depth (open ceiling, sky, void: the hole mark DOF_HF_M1, now made every frame the fog draws on
+//    an 8-bit stencil) fog like the room's far wall: the slices up to that depth (dof_sim.h DofHoleWallW, the probe's farthest
+//    real band) pass them, the slices beyond it skip them. So looking up gives the far wall's alpha, the same as looking level.
+// ---- THE TUNING TABLE (the user tunes from live screenshots after install; one place, nothing else reads these numbers)
+#define FOG_M_MIN_W    100.0f  // with her mask: the fog never begins nearer than this view depth (Thick x Closest's 84 -> 100)
+#define FOG_M_SPAN_MIN 1.5f    // with her mask: the top at least this x the start
+// with her mask: the view depth where the fog reaches its top (level factor 1; x FOG_ULTRA_K / FOG_THICK_K as the start).
+// Low = v3.83's 1400 x 4 (Low x Low looks as today); Closest 1700: Thick x Closest = 100 .. 1020, a wall a few steps past her
+static const float kFogTopM[FOGD_N] = { 5600.0f, 3600.0f, 2600.0f, 2100.0f, 1700.0f };
+#define FOG_M_KEEP_K   0.0f    // slices nearer than her depth x this ignore her mask (0: she is never fogged; 0.5 = a faint veil)
+// v3.84 FIX1 (F9, the stills' "clear floor patch" at Thick x Closest): the box now faces the camera (FogMaskCorners: her
+// half width across the view, not a world-axis square whose diagonal reached 1.41 x 55 = 78), hugs the broader body (Henry:
+// shoulders about 40 either side of his spine at bind scale, his hanging arms 46; playable Eileen about 20 % narrower: the one
+// width serves both, bodymask_sim.h keeps no per-build size), and its bottom sits at her ankles or higher (FogMaskBottom: high
+// enough that the floor in her depth band behind her is not inside the box); the band's back is her back + her hair only
+#define FOG_M_HALF     50.0f   // her mask box: half width across the view (world units; was 55 on the world axes; bodymask's bars box is 80)
+#define FOG_M_TOP      360.0f  // its top above her feet (Henry about 330)
+#define FOG_M_ANKLE    14.0f   // its bottom at least this above her feet (was 12 BELOW them: the floor round her feet was marked)
+#define FOG_M_FOOT     -14.0f  // (read only by tools\dof_fog_preview384.py: the bottom below her feet = -FOG_M_ANKLE; the game uses FogMaskCorners)
+#define FOG_M_BOT_MAX  40.0f   // ... and at most this (a camera almost overhead: her shins fog a little, the floor stays fogged)
+#define FOG_M_CHEST    165.0f  // her centre above her feet (bodymask_sim.h BM_CHEST)
+#define FOG_M_FRONT    60.0f   // her depth band: from her centre - FRONT (view depth along the eye's ray: arms, a weapon held out) ...
+#define FOG_M_BACK     26.0f   // ... to her centre + BACK (was 35, bodymask_sim.h BM_BACK: her back 18, her hair 22, + 4)
+// ---- end of the tuning table
+// v3.84 FIX1 (F9): the box's bottom height above her feet: the floor BACK behind her centre seen from the eye lies on the same
+// screen row as the point of her own vertical plane at eyeH x BACK / (dist + BACK) (eyeH: the eye above her feet, dist: the eye's
+// horizontal distance to her); the bottom is that or FOG_M_ANKLE, whichever is higher, at most FOG_M_BOT_MAX
+static float FogMaskBottom(float eyeH, float dist)
+{
+    float b = FOG_M_ANKLE;
+    if (eyeH > 0.0f && dist >= 0.0f && eyeH < 1e6f && dist < 1e6f) {
+        const float f = eyeH * FOG_M_BACK / (dist + FOG_M_BACK);
+        if (f > b) b = f;
+    }
+    return b > FOG_M_BOT_MAX ? FOG_M_BOT_MAX : b;
+}
+// v3.84 FIX1 (F9): the box's 8 corners (world, y down) round her feet: +-FOG_M_HALF across the view (horizontal, at right angles
+// to the eye -> feet direction; the camera straight above her: the world axes), FogMaskBottom .. FOG_M_TOP above her feet.
+// (Corners i and i ^ 2 are the same point: the box has no depth of its own, her depth band does that.) 1 = usable
+static int FogMaskCorners(const float feet[3], const float eye[3], float c[8][3])
+{
+    float dx = feet[0] - eye[0], dz = feet[2] - eye[2], dist = sqrtf(dx * dx + dz * dz), rx = 1.0f, rz = 0.0f, bot;
+    int i;
+    if (!(dist == dist) || !(dist < 1e7f) || !(feet[1] - eye[1] == feet[1] - eye[1])) return 0;
+    if (dist > 1.0f) rx = dz / dist, rz = -dx / dist;
+    bot = FogMaskBottom(feet[1] - eye[1], dist);  // (y down: the eye above her feet = feet y - eye y)
+    for (i = 0; i < 8; ++i) {
+        const float sd = (i & 1) ? FOG_M_HALF : -FOG_M_HALF;
+        c[i][0] = feet[0] + rx * sd, c[i][2] = feet[2] + rz * sd;
+        c[i][1] = feet[1] - ((i & 4) ? FOG_M_TOP : bot);
+    }
+    return 1;
+}
+#define FOG_M_CODE 0x2u        // her code in DOF_STENCIL_MASK's field (the holes are DOF_HF_M1 = 1; 0 = neither)
+static float FogLevelK(int level) { return level == FOG_ULTRA ? FOG_ULTRA_K : level == FOG_THICK ? FOG_THICK_K : 1.0f; }
+// with her mask: the first slice's depth and the top's depth
+static float FogStartM(int level, int density)
+{
+    float s;
+    if (density < 0 || density >= FOGD_N) density = FOGD_DEF;
+    s = kFogStart[density] * FogLevelK(level);
+    return s < FOG_M_MIN_W ? FOG_M_MIN_W : s;
+}
+static float FogTopM(int level, int density)
+{
+    const float s = FogStartM(level, density);
+    float t;
+    if (density < 0 || density >= FOGD_N) density = FOGD_DEF;
+    t = kFogTopM[density] * FogLevelK(level);
+    return t < s * FOG_M_SPAN_MIN ? s * FOG_M_SPAN_MIN : t;
+}
+// the plan with (mask 1) or without (0: FogMakePlan / FogCplxPlan, v3.83 byte for byte) her stencil mask; cplx = Complex
+static int FogPlanM(int cplx, int level, int density, float playerW, float k, int n, int mask, FogPlanT *p)
+{
+    float s, span;
+    if (!mask) return cplx ? FogCplxPlan(level, density, playerW, k, n, p) : FogMakePlan(level, density, playerW, k, n, p);
+    p->n = 0;
+    p->start = 0.0f;
+    if (level <= FOG_OFF || level >= FOG_N || !(k > 0.0f)) return 0;
+    if (k > 1.0f) k = 1.0f;
+    s = FogStartM(level, density);
+    span = FogTopM(level, density) / s;
+    if (cplx) span = powf(span, FOG_CPLX_SPAN_P);  // (Complex's shorter ramp, as FogCplxPlan)
+    return FogRampPlan((cplx ? FogCplxTop(level) : kFogMaxA[level]) * k, s, span, n, p);  // v3.84 MERGE: Complex keeps CPLX's higher top
+}
+// the depths her mask needs (view depth of her centre wc along the eye's ray): back = wc + FOG_M_BACK, front = wc - FOG_M_FRONT.
+// 1 = usable (her centre in front of the near clip nearW, the band in order)
+static int FogMaskBand(float wc, float nearW, float *front, float *back)
+{
+    *front = wc - FOG_M_FRONT, *back = wc + FOG_M_BACK;
+    if (*front < nearW) *front = nearW;
+    return wc == wc && wc > nearW && *back > *front;
+}
+// a slice's stencil test: which marks it skips. sw = the slice's view depth; mask = her mark is in the stencil this frame,
+// backW = her band's back, pw = her view depth; holes = the hole mark is in, holeW = the depth the holes fog to (FogHoleW)
+enum { FOGT_NONE, FOGT_PLAYER, FOGT_HOLES, FOGT_BOTH };  // NONE: no test; PLAYER / HOLES: NOTEQUAL that code; BOTH: EQUAL 0
+static int FogSliceTest(float sw, int mask, float backW, float pw, int holes, float holeW)
+{
+    const int pl = mask && sw < backW && !(sw < pw * FOG_M_KEEP_K);
+    const int ho = holes && sw > holeW;
+    return pl && ho ? FOGT_BOTH : pl ? FOGT_PLAYER : ho ? FOGT_HOLES : FOGT_NONE;
+}
+// the depth the holes fog to: wallW = the room's far wall (DofHoleWallW; 0 = no estimate); guard = v3.81's closed-room guard
+// (DofFogHoleGuard). No estimate: a closed room keeps v3.81's unfogged holes (0: every slice skips them), elsewhere the holes
+// pass every slice (as v3.83: 1e30)
+#define FOG_HOLE_ALL 1e30f
+static float FogHoleW(float wallW, int guard)
+{
+    if (wallW > 0.0f && wallW == wallW) return wallW;
+    return guard ? 0.0f : FOG_HOLE_ALL;
+}
+
+// ---------------------------------------------------------------- v3.84 CPLX: Ground Fog ([ScreenEffects] FogGround)
+// The fog lies thicker near the floor. Each slice (Simple and Complex) is drawn as one strip of FOG_GR_ROWS rows (still ONE
+// draw call a slice; 2 x (rows + 1) vertices instead of 4); a vertex's layer alpha = the plan's b8 x FogGroundK(height), the
+// height = the world height above her feet of the point on the view ray through that vertex at the slice's view depth. The
+// ray comes from the game's view and projection matrices (0xF4E720 / 0xF4E760, the reads Complex already makes); the floor is
+// her feet (0x10A0F60, depth of field's read). At a fixed depth the height is linear across the screen, so the rows carry only
+// the smooth fall-off's curve. Off: FogGroundK is exactly 1 and the draw is today's (the plain quad / the Complex strip).
+// Fails closed: no usable matrices, or the matrices disagree with depth of field's view depth of her feet or with where her
+// feet are drawn (FogGroundSetup): the fog draws as Ground Fog Off that frame.
+enum { FOG_GR_OFF, FOG_GR_LOW, FOG_GR_HIGH, FOG_GR_N };
+static const char *const kFogGrName[FOG_GR_N] = { "Off", "Low", "High" };
+#define FOG_GR_DEF FOG_GR_LOW
+// v3.84 FIX1 (F3): Ground Fog's factor applies only outside cut-scenes (phase = 0xFD5C20; 1 = a cut-scene): its floor is the
+// controlled body's feet, which a cut-scene may park or hide elsewhere, so in a cut-scene the factor is 1 (Ground Fog Off)
+static int FogGroundPhaseOk(int phase) { return phase != 1; }
+#define FOG_GR_ROWS 16                // rows a strip with Ground Fog on (far slices span ~2000 units of height on screen)
+#define FOG_GR_B8_MAX 245             // a raised layer stays below opaque (0.96)
+#define FOG_GR_DEPTH_TOL 0.06f        // her feet's view depth from V vs depth of field's: within 6 % (+ 4 units)
+#define FOG_GR_FIG_TOL 0.05f          // her feet's screen height from V / P vs DofPlayer's: within 5 % of the view
+#define FOG_GR_HEAD 170.0f            // her figure's height (dof.inc DOF_FIG_H): which world way is up
+// per level: the factor at the floor, the factor above, the fall-off height (SH4 units; her figure is 170)
+static const float kFogGrFloorK[FOG_GR_N] = { 1.0f, 1.4f, 2.0f };   // Low: "a little thicker at your feet"
+static const float kFogGrAboveK[FOG_GR_N] = { 1.0f, 1.0f, 0.6f };   // High: "it pools on the floor; clearer above"
+static const float kFogGrFallH[FOG_GR_N] = { 1.0f, 90.0f, 150.0f };  // Low: to her knees; High: to her waist
+typedef struct {
+    int level;                       // FOG_GR_*
+    float d[3];                      // the world's y axis in view space / its length squared (a view offset's world y = o . d)
+    float c;                         // the camera's world y
+    float floorY;                    // her feet's world y
+    float up;                        // +1: world y grows downward (SH4), so height = (floorY - y) x up
+    float p0, p5;                    // P[0] / P[11], P[5] / P[11] (FogHorizon's convention: screen y = 0.5 - 0.5 ndc y)
+    float vx, vy, vw, vh;            // the game's viewport on the target, pixels (set by the caller)
+} FogGroundT;
+// the factor for a height above her feet (h <= 0: the floor's); level Off (or a bad level, or NaN): exactly 1
+static float FogGroundK(int level, float h)
+{
+    float t;
+    if (level <= FOG_GR_OFF || level >= FOG_GR_N || h != h) return 1.0f;
+    t = h > 0.0f ? h / kFogGrFallH[level] : 0.0f;
+    return kFogGrAboveK[level] + (kFogGrFloorK[level] - kFogGrAboveK[level]) * (1.0f - FogEaseT(t));
+}
+// a layer alpha x k: k == 1 returns b8 itself; raised never above FOG_GR_B8_MAX (nor below b8), lowered never below 0
+static unsigned char FogGroundA(unsigned char b8, float k)
+{
+    float v;
+    if (k == 1.0f || !b8) return b8;
+    if (!(k > 0.0f)) return 0;
+    v = (float)b8 * k + 0.5f;
+    if (k > 1.0f) return (unsigned char)(v > (float)FOG_GR_B8_MAX ? (b8 > FOG_GR_B8_MAX ? b8 : FOG_GR_B8_MAX) : (int)v);
+    return (unsigned char)(v > 255.0f ? 255 : (int)v);
+}
+static int FogFin(float x) { return x == x && fabsf(x) < 1e30f; }
+// the screen height (0 top .. 1 bottom of the view) of view point (vy, vz) under p5
+static float FogGroundScrY(float vy, float vz, float p5) { return 0.5f - 0.5f * (vy / vz) * p5; }
+// set up from V, P, her feet (world), depth of field's view depth of her feet pw and, figOk, her feet's screen height (0..1 of
+// the view) as DofPlayer drew them. 0 = unusable (no usable matrices, or V disagrees with pw: off this frame); 1 = usable,
+// her feet not on screen (the caller trusts it only after a 2); 2 = usable and her feet land where DofPlayer has them; 3 = the
+// screen mapping disagrees (off)
+static int FogGroundSetup(int level, const float V[16], const float P[16], const float feet[3], float pw, int figOk, float figYf,
+                          FogGroundT *g)
+{
+    float s2, vz, vy, vzA, vyA, vzB, vyB;
+    int i;
+    memset(g, 0, sizeof *g);
+    if (level <= FOG_GR_OFF || level >= FOG_GR_N) return 0;
+    for (i = 0; i < 16; ++i)
+        if (!FogFin(V[i]) || !FogFin(P[i])) return 0;
+    if (!FogFin(feet[0] + feet[1] + feet[2]) || !(pw > 1.0f) || !(fabsf(P[11]) > 0.5f) || !(fabsf(P[0]) > 1e-4f) || !(fabsf(P[5]) > 1e-4f))
+        return 0;
+    s2 = V[4] * V[4] + V[5] * V[5] + V[6] * V[6];
+    if (!(s2 > 1e-8f) || !(s2 < 1e8f)) return 0;
+    {   // a rotation x one scale: the three rows equally long (within 5 %), or the heights would be wrong
+        const float s0 = V[0] * V[0] + V[1] * V[1] + V[2] * V[2], s1 = V[8] * V[8] + V[9] * V[9] + V[10] * V[10];
+        if (!(fabsf(s0 - s2) <= 0.1f * s2) || !(fabsf(s1 - s2) <= 0.1f * s2)) return 0;
+    }
+    g->level = level;
+    g->d[0] = V[4] / s2, g->d[1] = V[5] / s2, g->d[2] = V[6] / s2;
+    g->c = -(V[12] * V[4] + V[13] * V[5] + V[14] * V[6]) / s2;
+    g->floorY = feet[1];
+    g->p0 = P[0] / P[11], g->p5 = P[5] / P[11];
+    vz = feet[0] * V[2] + feet[1] * V[6] + feet[2] * V[10] + V[14];
+    vy = feet[0] * V[1] + feet[1] * V[5] + feet[2] * V[9] + V[13];
+    if (!(vz > 1.0f) || !(fabsf(vz * fabsf(P[11]) - pw) <= FOG_GR_DEPTH_TOL * pw + 4.0f)) return 0;  // V's translation / scale checked
+    // which world way is up: the head end (feet y -+ 170) that lands higher on the screen
+    vzA = vz - FOG_GR_HEAD * V[6], vyA = vy - FOG_GR_HEAD * V[5];
+    vzB = vz + FOG_GR_HEAD * V[6], vyB = vy + FOG_GR_HEAD * V[5];
+    if (!(vzA > 1.0f) && !(vzB > 1.0f)) return 0;
+    g->up = !(vzB > 1.0f) || (vzA > 1.0f && FogGroundScrY(vyA, vzA, g->p5) < FogGroundScrY(vyB, vzB, g->p5)) ? 1.0f : -1.0f;
+    if (!figOk) return 1;
+    return fabsf(FogGroundScrY(vy, vz, g->p5) - figYf) <= FOG_GR_FIG_TOL ? 2 : 3;
+}
+// the height above her feet of the point at view depth w on the ray through (xf, yf) of the view (0..1, 0 = left / top)
+static float FogGroundHeight(const FogGroundT *g, float w, float xf, float yf)
+{
+    const float xr = (2.0f * xf - 1.0f) / g->p0, yr = (1.0f - 2.0f * yf) / g->p5;
+    const float y = w * (xr * g->d[0] + yr * g->d[1] + g->d[2]) + g->c;
+    return (g->floorY - y) * g->up;
+}
+// a strip vertex's alpha: target pixel (px, py), the slice's view depth w, layer alpha b8; g NULL or level Off: b8 itself
+static unsigned char FogGroundVtxA(const FogGroundT *g, unsigned char b8, float w, float px, float py)
+{
+    if (!g || g->level <= FOG_GR_OFF || g->level >= FOG_GR_N || !(g->vw > 0.0f) || !(g->vh > 0.0f)) return b8;
+    return FogGroundA(b8, FogGroundK(g->level, FogGroundHeight(g, w, (px - g->vx) / g->vw, (py - g->vy) / g->vh)));
+}
+
+// ---------------------------------------------------------------- v3.84 CPLX: In Cutscenes ([ScreenEffects] FogCutscenes)
+// Off (the default): as before, a cut-scene (phase 1) eases the fog out. On: phase 1 is drawn as play (the pause, phase 2,
+// still eases out), with the close-up rule so faces stay clean: the fog starts no nearer than FOG_CUT_FLOOR, and no nearer
+// than the cut-scene's own focus (the game's depth of field centre 0x137FA04, when it is on) x FOG_CUT_SUBJ_K; its top is
+// x FOG_CUT_TOP_K. Both blend in over FOG_EASE_S by t (FogCutEase), so a cut-scene's start does not pop.
+#define FOG_CUT_FLOOR 600.0f          // view units: 3.5 x her figure; close-ups sit well inside it
+#define FOG_CUT_SUBJ_K 1.5f           // beyond the focused subject x 1.5
+#define FOG_CUT_TOP_K 0.75f           // a lighter fog in cut-scenes
+// the phase the gate is asked with (FogGate): a cut-scene reads as play when In Cutscenes is On
+static int FogCutPhase(int cutOn, int phase) { return cutOn && phase == 1 ? 0 : phase; }
+// the cut-scene blend t, 0..1: towards 1 in a cut-scene drawn with fog, towards 0 otherwise (dt clamped as FogEase)
+static float FogCutEase(float t, int inCut, float dt)
+{
+    if (!(dt > 0.0f)) dt = 0.0f;
+    if (dt > 0.1f) dt = 0.1f;
+    t += (inCut ? 1.0f : -1.0f) * dt / FOG_EASE_S;
+    return t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+}
+// the plan's strength factor at blend t (1 .. FOG_CUT_TOP_K)
+static float FogCutK(float t)
+{
+    if (!(t > 0.0f)) return 1.0f;
+    if (t > 1.0f) t = 1.0f;
+    return 1.0f - (1.0f - FOG_CUT_TOP_K) * t;
+}
+// the nearest start allowed in a cut-scene: FOG_CUT_FLOOR, or beyond the scene's focus (sceneOn: the game's own focus is on)
+static float FogCutMinStart(int sceneOn, float sceneF)
+{
+    float s = FOG_CUT_FLOOR;
+    if (sceneOn && sceneF > 1.0f && sceneF < 1.0e6f && sceneF * FOG_CUT_SUBJ_K > s) s = sceneF * FOG_CUT_SUBJ_K;
+    return s;
+}
+// push the plan's depths out (x one factor: the same ramp, alphas unchanged) so it starts at least at start + (minStart -
+// start) x t; t 0 or a start already beyond: unchanged
+static void FogCutShift(FogPlanT *p, float minStart, float t)
+{
+    float target, f;
+    int i;
+    if (p->n <= 0 || !(p->start > 0.0f) || !(t > 0.0f) || !(minStart > p->start)) return;
+    if (t > 1.0f) t = 1.0f;
+    target = p->start + (minStart - p->start) * t;
+    f = target / p->start;
+    for (i = 0; i < p->n; ++i) p->w[i] *= f;
+    p->start = target;
 }
 #endif

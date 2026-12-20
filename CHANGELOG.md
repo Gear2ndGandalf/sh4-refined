@@ -4,6 +4,80 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.84.0 (new, not yet tested in game; the last tested version is v3.83.0)
+
+New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline (the build and the unit tests pass). It is the fog rework plus a second batch: mouse, Seen in Visions, HUD health bars, the randomizer menu and the rarity classes (below the fog part).
+
+Your `SH4Refined.ini` is not rewritten and no stored word changes. Fog Style keeps `Simple` / `Complex` in the ini and every existing key keeps its meaning. **Six keys are new:** `FogWisps` (Low), `FogGround` (Low), `FogCutscenes` (Off), `MouseCamera` (On), `MouseSensitivity` (6) and `ObscureReveal` (Shown). An existing ini gets them added at those defaults the first time the game reads them; no value you already had changes. Two keys are hidden and not added: `FogDebug` (0) and `[Options] MouseHold` (1 when absent).
+
+**What changes for you after the update**
+- A player already using Fog now also gets **Wisps** and **Ground Fog** at Low. To turn them off: Effects > Environment > Fog > Wisps Off and Ground Fog Off.
+- A player with **Scatter Low or High** gets a different picture: the fog itself is lit by the lamps (before, a glow was laid over it).
+- A player with **Complex Fog On** gets a different picture: denser, in thick and thin banks (about 0.7 to 1.3 times the plain fog).
+- With **Scatter Off** (and Fog on) no lamp glow shows through the fog any more.
+- The thick densities begin closer to the camera; only the character you control stays clear.
+- With Fog Off nothing changes.
+- **New defaults for you, with no ini rewrite** (see the second batch): pie charts on the four graph pages, the recalibrated rarity classes and class chances (for everyone whose values equal an old default; hand-set values stay), Seen in Visions = Shown, Mouse Camera On.
+
+**Effects > Environment > Fog** (a new page, eight rows: Fog, Density, Colour, Complex Fog, Scatter, Wisps, Ground Fog, In Cutscenes; all grey while Fog is Off)
+- **Density.** The fog begins at the density's own distance (at least 100 view units from the camera), not behind your character, and its top comes sooner (Thick x Closest runs from 100 to about 1020). Density Closest now begins at the camera. Low x Low looks as before.
+- **Who stays clear.** Only the character you control (Henry or playable Eileen) is kept clear of the fog, by a mask. The companion and enemies fog like the room.
+- **Looking up.** An open ceiling or sky fogs like the room's far wall: looking up is as foggy as looking level.
+- **Complex Fog (On)** adds density: drifting banks, thicker in places and thinner in others, never thicker than the next level's top. The floor-hugging look moved to Ground Fog.
+- **Scatter.** Low / High: the fog is lit by the nearby lamps (the game's own light grid), Low a little, High brightly. Off: the game's glow round lamps is dimmed by the fog, so a lamp behind black fog shows no glow. Complex Fog's banks are not lamp-lit.
+- **Wisps** (Off / Low / High, default Low): soft puffs of fog drift past close to the camera, 20 (Low) or 40 (High), never over your character.
+- **Ground Fog** (Off / Low / High, default Low): the fog lies thicker near the floor (Low: a little, up to your knees; High: pooled, up to your waist, clearer above).
+- **In Cutscenes** (Off / On, default Off): On draws the fog in cut-scenes too, no nearer than 600 view units and no nearer than 1.5 x the scene's own focus, a quarter lighter, so close-up faces stay clean.
+- **FogDebug** (hidden, `[ScreenEffects] FogDebug=1`): each fog slice in its own hue and one `fog debug:` log line a room, to find why the fog looks wrong.
+- Special filters: Night Vision / Night Mono pale phosphor haze and lamp light at 0.6; Thermal Vision a cold dark fog, no lamp light, wisps near black; Infrared Vision a dark grey fog at half strength; Spirit Vision and Memo Sketch draw no Refined fog (Complex Fog still draws under Spirit Vision).
+
+**Game patch.** One new hook site, `0x433F2E` (5 bytes: `jmp 433C70` at the end of the light grid's driver 0x433F00 becomes a jump to the dll's own function, which copies the lamp light and then goes on to 0x433C70). It is byte-checked and installed the first frame the fog draws; if any check fails nothing is patched, one line is logged, and the grid stays the game's. The fog's own hook stays 0x4EFBCA.
+
+**Known limits** (first-guess tuning; the numbers are one table each in `fog_sim.h`, `foglit_sim.h` and `fogwisp_sim.h`, to be set from live screenshots)
+- The mask is a box with a depth band, not her outline: a clear patch of floor at her feet may show in thick fog.
+- Lamp light has no depth (the game's grid keeps none): the fog in front of a lamp is lit as much as the fog behind it.
+- Lit patches may sit sideways of their lamps on wide shapes (the grid assumes the 4:3 canvas).
+- Complex Fog's banks are not lamp-lit (Scatter leaves them flat).
+- Ground Fog is measured from her feet: on stairs or a lower floor seen from above the pooling sits at her height.
+- No dither: a smooth wall can show faint steps in thick fog.
+- Wisps are flat sprites (a wall crossing a big puff shows a hard edge) and may cross other characters' faces in a cut-scene close-up. Their GPU cost is estimated, not measured.
+- Lit slices with Ground Fog use 12 vertex rows instead of 16 (the floor gradient is a little coarser).
+
+## The second batch of v3.84.0
+
+**Mouse**
+- **Holding a cycle arrow.** Hold the left mouse button on a Left / Right arrow and the value repeats like a held controller direction: one step on the click, the first repeat after about 0.4 s, then faster. It works on the Chances numbers and shares (Item Rarity All Weapons, Enemy Drops Chance, Fine Tune Chance), the weight rows and the number rows (World FOV, Opacity, Mouse Sensitivity and so on). Pickers and action rows still step once a click. Sliding off the arrow stops it. The hidden `[Options] MouseHold=0` switches it off.
+- **Known limit.** Voice Volume and the game's own BGM / SE bars still need one click per step with the mouse.
+- **Opacity.** Interface > Health Bars > Opacity: Right now raises the value and Left lowers it (before, Right lowered it). The stored value is unchanged.
+
+**Camera**
+- **Mouse Camera** (Controls > Camera > Steering, Off / On, default On) lets the mouse turn and tilt the camera while you play; I / J / K / L and the stick still work, and Invert Turn / Invert Tilt apply to it. **Mouse Sensitivity** (1 to 20, default 6, shown as a number) sets how far it turns. It does not act in the pause, menus, cut-scenes, Room 302's first person, or while the game window is behind another one. Existing players get Mouse Camera On.
+
+**Gameplay > Enemies**
+- **Seen in Visions** (Hidden / Shown / Ghostly, default Shown; grey while Obscure Victims is Off): with Obscure Victims On, the Otherworld Lens and Spirit Vision now show the hidden victims. Shown: as if Obscure Victims were Off (under the Lens only the victims within its distance, about 1100 units). Ghostly: only a faint see-through shape (no shadow, bar or flames). Hidden: unseen as in v3.83.0. Thermal Vision keeps them unseen; Night Vision and Night Mono show nothing by themselves, with the Lens a Ghostly victim shows as a faint green or grey shape.
+
+**Interface > Health Bars**
+- With Placement HUD each bar keeps the row it first got. Killing an enemy leaves its row empty instead of moving the others up; a new enemy takes the first free row. Rows start again when you change room, open a menu, or change Health Bars or Placement.
+
+**Gameplay > Randomizer (the menu)**
+- The pie chart is the default graph on all four graph pages (Enemy Drops, Item Rarity, Item Spawns, Enemy Spawns). A stored `Bars` or a missing key now reads as Pie; Strip, Tiles, Odds and Pie stay as chosen; the bar chart is stored as `Strips` from now on. Your ini file is not changed. If you had the bar chart, pick it again.
+- Fine Tune shows a second, zoomed pie as the other pages do. Pie captions are OVERVIEW and ZOOMED VIEW (were PER KILL and DROPS ONLY); the strip's second caption is ZOOMED VIEW (was ZOOM: THE ITEMS ALONE).
+- Item Filter is All Items / Can Drop / Can't Drop (Set by Hand is gone: the other values already allowed it). The Item row shows the name alone ("Ampoule", not "Ampoule - Rare").
+- The Rarity row's line says what it does: "Set Torch to Any Kill class."
+- The Silver, Pistol and Revolver Bullets are never grey and always can drop, whether or not you own the gun.
+- The Enemy Drops graph title is no longer cut off: all five class numbers (C U R L M) show.
+- **Names.** The enemy picker now says **Sniffer**, **Tough Sniffer** and **Bottom** (Twin Victim as before). These are the names you chose; our notes do not confirm any of them as the game's official name. The ini keys are unchanged.
+
+**Rarity classes and drop chances** (new defaults)
+- **Mythic:** Silver Bullets, Saint Medallion, Sword of Obedience. **Legendary:** Pickaxe of Despair, Ampoule. **Rare:** Richard's Revolver, Rusty Axe, Spade, Stun Gun. **Chainsaw** and **Revolver Bullets** are Uncommon. The other items sit in Uncommon or Common by use and strength; no item is "Any Kill" by default.
+- Weapons are now about 5 % of a weak enemy's drops (they were about 15 %); healing and pistol ammo drop about three times as often (Nutrition Drink and Pistol Bullets about 9 % of kills each on a weak enemy).
+- **How rare:** the Saint Medallion (and Silver Bullets, Sword of Obedience) drops about once in 6,000 kills of a weak enemy, once in 300 downs of Walter. Any Mythic item: about 1 in 2,000 weak kills. Any Legendary item (Pickaxe, Ampoule): about 1 in 1,000, each of the two about 1 in 2,000. Each class is rarer than the one before it: a Common weapon 0.24 % a kill, Uncommon 0.17 %, Rare 0.15 %, Legendary 0.05 %, Mythic 0.017 % (weak enemy at Drop Rate x1). Stronger enemies drop the higher classes more often.
+- The five class chances per enemy are recalibrated (a weak enemy: 21.25, 3, 0.6, 0.1, 0.05 %; a named ghost 10.5, 8, 5, 1, 0.5 %; every row still 25 % of kills at x1). A drop table row or Supply Weights list that equals an old default reads as the new one; a hand-set value stays exactly. Nothing is written into your ini because of this; a hand-set share still splits its own class.
+
+**Game patch.** One more hook site: `0x525E41` (5 bytes: the call that answers "is the left mouse button down" in the Options row input), installed at the first Options frame, byte-checked; if any check fails nothing is patched and the mouse clicks once a step as before.
+
+**Known limit of the second batch.** Voice Volume and the BGM / SE bars: one click per step (see Mouse). The Ghostly look, the camera's turn rate per mouse count and the second Fine Tune pie's layout are first guesses until seen in the game.
+
 ## v3.83.0 (tested in game 2026-12-20)
 
 Built and tested offline (the build and the unit tests pass), but not yet tried in the game.

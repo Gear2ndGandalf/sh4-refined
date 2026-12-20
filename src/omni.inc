@@ -476,6 +476,7 @@ static void __cdecl OmniSticks(int pad)  // replaces `call 0x553D20` at 0x5543C0
     g_omCapSeen = seq;                      // (also while Off: a capture older than this frame is never used)
     PwGameTick();                           // v3.61 CT361: controller hot-plug (after the game's poll; its own __try)
     BgMenuTick();                           // v3.66 IN366: the menu guard (menus only; also while Off; its own __try)
+    CmPoll();                               // v3.84 MC: the Mouse Camera sums this poll's counts (camera.inc; its own __try)
     if (!mode || g_omFault) {               // Off: nothing written, no device call
         if (g_omAmountBits) OmAmountSet(0.0f);  // v3.47 CT347
         if (g_olSt.pushed || g_olSt.turnKept) OmLookFlush(g_omFault ? "the hook faulted" : "Omni-Directional Movement Off");  // v3.49 LK349

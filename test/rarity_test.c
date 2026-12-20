@@ -43,7 +43,8 @@ static unsigned RndN(unsigned n) { return (unsigned)(Rnd() >> 33) % n; }
 #define KEYS_FIXED 20000
 #define KEYS_RAND 300
 static unsigned g_vec[NRAND + 2][WT_N_MAX];  // 0 = kWtLSupply, 1 = kWtDefSupply, then random
-static unsigned char g_defRar[WT_N_ITEMS];
+static unsigned char g_defRar[WT_N_ITEMS];  // v3.84 RC: v3.79's allocation (see MakeVectors)
+static const unsigned char kSup379[9] = { WTD_COMMON, WTD_RARE, WTD_UNCOMMON, WTD_COMMON, WTD_COMMON, WTD_RARE, WTD_UNCOMMON, WTD_RARE, WTD_RARE };
 static DtTable g_tabDef, g_tabEdit;
 
 static int ClassOfRow(int row) { return kDtRowClass[row] == DTK_NONE ? DRC_WEAK : (int)kDtRowClass[row]; }
@@ -60,6 +61,11 @@ static void MakeTables(void)
     int r, k, i;
     DtInit(&g_tabDef);
     DtInit(&g_tabEdit);
+    for (r = 0; r < DT_ROWS; ++r) {  // v3.84 RC: the default table is v3.79's numbers (= kDtOldClassNum383's first three), so the frozen reference sees what it saw
+        int g;
+        for (g = 0; g < DTG_N; ++g)
+            g_tabDef.num[r][g] = g_tabEdit.num[r][g] = kDtRowClass[r] == DTK_NONE ? 0u : kDtOldClassNum383[kDtRowClass[r]][g];
+    }
     for (r = 0; r < DT_ROWS; ++r) {
         if (RndN(3) == 0) continue;
         {
@@ -69,6 +75,7 @@ static void MakeTables(void)
         if (RndN(4) == 0)
             for (k = 0, i = 1 + (int)RndN(3); k < i; ++k) g_tabEdit.cell[r][RndN(DT_CELLS)] = (int)RndN(20000);
     }
+    memcpy(g_tabDef.rar, g_defRar, sizeof g_tabDef.rar), memcpy(g_tabEdit.rar, g_defRar, sizeof g_tabEdit.rar);  // v3.84 RC: both on v3.79's allocation
 }
 
 static void MakeVectors(void)
@@ -77,29 +84,21 @@ static void MakeVectors(void)
     for (i = 0; i < WT_N_MAX; ++i) g_vec[0][i] = kWtLSupply[i], g_vec[1][i] = kWtDefSupply[i];
     for (v = 2; v < NRAND + 2; ++v)
         for (i = 0; i < WT_N_MAX; ++i) g_vec[v][i] = RndN(4) == 0 ? 0 : RndN(900);
-    for (i = 0; i < WT_N_ITEMS; ++i) g_defRar[i] = kWtItems[i].drop;
+    // v3.84 RC: "the default allocation" of the v3.79 comparison is v3.79's own (the nine supplies' old classes, every weapon By Share = the frozen ref's RefDrop)
+    for (i = 0; i < WT_N_ITEMS; ++i) g_defRar[i] = (unsigned char)(i < 9 ? kSup379[i] : WTD_WEAPON);
 }
 
 // ---- invariant 1, part a: masses and nominal chances
 static void Inv1Masses(void)
 {
-    int v, row, lv, tilt, bad = 0, n = 0;
+    int v, row, lv, tilt, bad = 0, n = 0, cls, tbad = 0;
     for (v = 0; v < NRAND + 2; ++v) {
         const unsigned *s = g_vec[v];
         int pass;
         for (pass = 0; pass < 2; ++pass) {
-            const unsigned char *rar = pass ? g_defRar : NULL;
-            int cls;
-            for (lv = 1; lv < DROP_LEVELS; ++lv)
-                for (cls = 0; cls < DRC_N; ++cls) {
-                    double m5[DRW_N], m4[REF_W];
-                    const float t5 = DropWtMasses(lv, cls, s, rar, m5), t4 = RefWtMasses(lv, cls, s, m4);
-                    ++n;
-                    if (t5 != t4 || !Bits(m5[0], m4[0]) || !Bits(m5[1], m4[1]) || !Bits(m5[2], m4[2]) || !Bits(m5[DRG_WEAPON], m4[REF_G]) ||
-                        m5[3] != 0.0 || m5[4] != 0.0) {
-                        if (!bad++) printf("  masses diverge: share vector %d level %d class %d rar %s: T %.9g vs %.9g\n", v, lv, cls, pass ? "defaults" : "NULL", t5, t4);
-                    }
-                }
+            const unsigned char *rar = g_defRar;  // v3.84 RC: NULL would mean the new defaults, which the frozen v3.79 code cannot follow; both passes pass v3.79's allocation
+            // v3.84 RC: DropWtMasses by CLASS can no longer equal v3.79 (the class table and the tilt reference D changed); its new properties are pinned
+            // below (T1'). Here the frozen v3.79 code is compared on the table path (DtNominalRaw / RefNominalRaw) and in the draws.
             for (row = 0; row < DT_ROWS; ++row)
                 for (tilt = 0; tilt < 2; ++tilt)
                     for (lv = 1; lv < DROP_LEVELS; ++lv) {
@@ -118,8 +117,19 @@ static void Inv1Masses(void)
                     }
         }
     }
+    // v3.84 RC T1': at the default shares and the default allocation every class's mass equals its chance (weapons: none), every row sums to the class's 25 %
+    for (lv = 1; lv < DROP_LEVELS; ++lv)
+        for (cls = 0; cls < DRC_N; ++cls) {
+            double m5[DRW_N];
+            const float t5 = DropWtMasses(lv, cls, kWtDefSupply, NULL, m5);
+            int g;
+            for (g = 0; g < DRG_N; ++g) tbad += fabs(m5[g] - (double)DropClassChance(lv, cls, g)) > 1e-6;
+            tbad += m5[DRG_WEAPON] != 0.0 || fabs((double)t5 - (double)DropClassAny(lv, cls)) > 1e-6;
+            tbad += fabs((double)t5 - 0.25 * kDropRates[lv].mult) > 1e-6;
+        }
+    Check(!tbad, "1: T1': at the default shares every band's mass equals its class chance, weapons none, and the row sums to 25 % x the level's multiplier");
     printf("  masses / nominal: %d comparisons\n", n);
-    Check(!bad, "1: default allocation: DropWtMasses (T, m0..m2, weapons) and DtNominalRaw p[34] are bit-equal to v3.79's");
+    Check(!bad, "1: v3.79's allocation and numbers: DtNominalRaw p[34] is bit-equal to v3.79's (tilt reference D = kWtDefSupply)");
 }
 
 // ---- invariant 1, part b: the whole draw
@@ -138,6 +148,7 @@ static void Inv1Draw(void)
             for (row = 0; row < DT_ROWS; ++row) {
                 const int cls = ClassOfRow(row);
                 int lv, tilt, mk;
+                if (kDtRowClass[row] == DTK_NONE) continue;  // v3.84 RC: a classless row draws by the class table, which is no longer v3.79's
                 for (lv = 1; lv < DROP_LEVELS; ++lv)
                     for (tilt = 0; tilt < 2; ++tilt)
                         for (mk = 0; mk < 2; ++mk) {
@@ -147,7 +158,7 @@ static void Inv1Draw(void)
                             if (mk) elig &= Rnd();
                             in.s = s, in.tilt = tilt, in.owned = 3, in.elig = elig;
                             in.legacy = v == 0 && tilt == 1;  // the real flag: L_supply with ClassTilt 1
-                            in.rar = (v + row + mk) & 1 ? g_tabDef.rar : NULL;  // NULL and the stored defaults alike
+                            in.rar = g_tabDef.rar;  // v3.84 RC: v3.79's allocation (NULL would be the new defaults)
                             for (k = 0; k < keys; ++k) {
                                 const unsigned key = (unsigned)Rnd() ^ (unsigned)(k * 2654435761u);
                                 DropWtOut a, b;
@@ -174,9 +185,15 @@ static void Inv2Numbers(void)
     unsigned n[5], m[5];
     char b[96], r[96];
     int r0, g, sc, ok = 1, i;
-    for (r0 = 0; r0 < DT_ROWS; ++r0)
-        for (g = DTG_LEGENDARY; g <= DTG_MYTHIC; ++g) ok &= DtDefaultNum(r0, g) == 0 && g_tabDef.num[r0][g] == 0;
-    Check(ok, "2: every enemy's legendary and mythic numbers are 0 by default");
+    {   // v3.84 RC: Legendary and Mythic hold a default chance on every classed row (a fresh table; g_tabDef carries v3.79's numbers)
+        DtTable fresh;
+        DtInit(&fresh);
+        for (r0 = 0; r0 < DT_ROWS; ++r0)
+            for (g = DTG_LEGENDARY; g <= DTG_MYTHIC; ++g)
+                ok &= DtDefaultNum(r0, g) == (kDtRowClass[r0] == DTK_NONE ? 0u : kDtClassNum[kDtRowClass[r0]][g]) && fresh.num[r0][g] == DtDefaultNum(r0, g) &&
+                      (kDtRowClass[r0] == DTK_NONE || DtDefaultNum(r0, g) > 0);
+    }
+    Check(ok, "2: every classed enemy's legendary and mythic numbers are the class table's (above 0) by default; Whitestool has none");
     ok = DtParseRow("11.45, 0.5, 0.05", n, &sc) && n[0] == 11450 && n[1] == 500 && n[2] == 50 && n[3] == 0 && n[4] == 0 && !sc;
     Check(ok, "2: a three-number line reads as (a, b, c, 0, 0)");
     ok = DtParseRow("11.45, 0.5, 0.05, 0.2, 0.01", n, &sc) && n[3] == 200 && n[4] == 10 && DtFormatRow(n, b, sizeof b) > 0 && DtParseRow(b, m, &sc) && !memcmp(n, m, sizeof n);
@@ -219,15 +236,17 @@ static void Inv2Numbers(void)
         for (p = buf; len && *p; p += strlen(p) + 1) {
             if (*p == ';') continue;
             if (rows < DT_ROWS_PAGE) {
-                char want[96], x[3][24];
+                char want[96], x[96];
+                unsigned num[5];
                 int k;
-                for (k = 0; k < 3; ++k) DtFormatNum(DtDefaultNum(rows, k), x[k], sizeof x[k]);
-                sprintf(want, "%s=%s, %s, %s", DtRowKey(rows), x[0], x[1], x[2]);
+                for (k = 0; k < 5; ++k) num[k] = DtDefaultNum(rows, k);
+                DtFormatRow(num, x, sizeof x);
+                sprintf(want, "%s=%s", DtRowKey(rows), x);  // v3.84 RC: five numbers (Legendary and Mythic are above 0); Whitestool, classless, keeps its three zeros
                 same &= !strcmp(p, want);
             }
             ++rows;
         }
-        Check(len && rows == DT_ROWS_PAGE && same, "2: [DropTable] of the default table is v3.79's 21 three-number lines");
+        Check(len && rows == DT_ROWS_PAGE && same, "2: [DropTable] of the default table is the 21 five-number lines of the class table (v3.84 RC)");
     }
 }
 
@@ -240,9 +259,10 @@ static void Inv3Legacy(void)
     int ok, i, k;
     memcpy(moved, g_defRar, sizeof moved);
     moved[2] = WTD_RARE;  // Kit (uncommon) moved to rare
-    Check(WtLegacySupplyRar(kWtLSupply, 1, NULL) && WtLegacySupplyRar(kWtLSupply, 1, g_defRar), "3: L_supply + ClassTilt 1 + default allocation = legacy");
+    Check(!WtLegacySupplyRar(kWtLSupply, 1, NULL) && !WtLegacySupplyRar(kWtLSupply, 1, g_defRar) && !WtLegacySupplyRar(kWtOldDefSupply379, 1, NULL),
+          "3: v3.84 RC: the legacy draw is retired, never legacy (L_supply + ClassTilt 1 + any allocation)");
     Check(!WtLegacySupplyRar(kWtLSupply, 0, NULL) && !WtLegacySupplyRar(kWtDefSupply, 1, NULL) && !WtLegacySupplyRar(kWtLSupply, 1, moved),
-          "3: not with ClassTilt 0, other shares or a moved item");
+          "3: and not with ClassTilt 0, other shares or a moved item");
     in.s = kWtLSupply, in.legacy = 1, in.tilt = 1, in.owned = 3, in.elig = WT_ALL(WT_N_SUPPLY), in.rar = NULL;
     for (i = 0, ok = 1; i < 4000; ++i) ok &= DropDecideW(DROP_NORMAL, DRC_NAMED, (unsigned)i * 2654435761u, &in, &o) == DropDecideClass(DROP_NORMAL, DRC_NAMED, (unsigned)i * 2654435761u, 3) && o.path == DWP_LEGACY;
     Check(ok, "3: the default allocation runs v3.64's DropDecideClass");
@@ -279,7 +299,7 @@ static void Inv4Words(void)
     Check(t.rar[DtItemFind("Drink", 5)] == WTD_COMMON, "4: a supply given Weapon keeps its default (the repeated key does not count)");
     Check(t.rar[DtItemFind("Bat", 3)] == WTD_MYTHIC && t.rar[DtItemFind("Kit", 3)] == WTD_LEGENDARY && t.rar[DtItemFind("Putter", 6)] == WTD_COMMON,
           "4: words are read case- and space-blind; a weapon may be Mythic or Common");
-    Check(t.rar[DtItemFind("Knife", 5)] == WTD_WEAPON && t.rar[DtItemFind("Pistol", 6)] == WTD_WEAPON, "4: a bad word and Weapon on a weapon keep the default");
+    Check(t.rar[DtItemFind("Knife", 5)] == kWtItems[DtItemFind("Knife", 5)].drop && t.rar[DtItemFind("Pistol", 6)] == WTD_WEAPON, "4: a bad word keeps the default (Knife: Common), Weapon on a weapon is taken (v3.84 RC: no weapon is By Share by default)");
     Check(info.bad == 2 && info.unknown == 1, "4: bad words are counted (Drink=Weapon, Knife=banana) and an unknown item is counted apart");
     Check(DtRarOfWord("MYTHIC") == WTD_MYTHIC && DtRarOfWord(" weapon ") == WTD_WEAPON && DtRarOfWord("Epic") == -1 && DtRarOfWord("") == -1, "4: the six words");
 }
@@ -387,7 +407,7 @@ static void Inv7Store(void)
     Check(len && lines == 0, "7: [DropRarity] of the default table has no item line");
     DtSetRar(&a, DtItemFind("Bat", 3), WTD_MYTHIC);
     DtSetRar(&a, DtItemFind("Kit", 3), WTD_LEGENDARY);
-    DtSetRar(&a, DtItemFind("Pistol", 6), WTD_WEAPON);  // = default: not written
+    DtSetRar(&a, DtItemFind("Pistol", 6), WTD_COMMON);  // = default (v3.84 RC: Common): not written
     len = DtFormatRaritySect(&a, NULL, 0, buf, sizeof buf);
     for (p = buf, lines = 0, ok = 1; len && *p; p += strlen(p) + 1)
         if (*p != ';') ++lines, ok &= !strcmp(p, "Kit=Legendary") || !strcmp(p, "Bat=Mythic");
@@ -438,7 +458,7 @@ static void InvTables(void)
             DropWtOut o;
             if (DropDecideRow(DROP_NORMAL, DRC_NAMED, &t, 3, (unsigned)k * 2654435761u, &in, &o) == kWtItems[bat].item) ++got, band &= o.band == DRG_MYTHIC;
         }
-        Check(band && got > 5000 && got < 5700, "end to end: a Mythic Bat with a 20 % mythic chance drops 13.4 % of 40000 rolls (5352 expected; v3.83 DS: 4636 on the old table), as band mythic");
+        Check(band && got > 6200 && got < 6600, "end to end: a Mythic Bat with a 20 % mythic chance drops 16 % of 40000 rolls (6403 on this fixed key set; v3.84 RC T1' with the v3.79 allocation and numbers; was 5352 / 4636), as band mythic");
     }
 }
 

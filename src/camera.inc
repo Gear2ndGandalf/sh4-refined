@@ -49,6 +49,104 @@ static __declspec(align(16)) float g_camMat[16];   // matrices handed to game co
 static __declspec(align(16)) float g_camSeg[8];    // 0x561CD0 segment: from x y z 1, to x y z 1
 static __declspec(align(16)) float g_camPlane[4];  // its plane out: nx ny nz d
 static volatile LONG g_camShownTick;               // GetTickCount of the last frame our matrix was shown
+
+// ---------------------------------------------------------------- v3.84 MC: the Mouse Camera ([Camera] MouseCamera, MouseSensitivity)
+// The game's own DirectInput mouse (no new device, no raw input, no patch: reads only): gInputMouse 0x5FF268 {mode, flags,
+// dx, dy, ...} as InputDI::Poll 0x4074C0 fills it once per main-loop frame (mode 1, the stock value: dx / dy = DIMOUSESTATE2
+// lX / lY of this poll, flags bit 1 / 2 set with them). CmPoll (from omni.inc OmniSticks, right after the poll) sums every
+// poll; CmFrame (CamFrame, after CamLook) takes the sum, so the turn per count is the same at any frame rate or pacing.
+// Without OmniSticks' hook (another mod on 0x5543C0) CmFrame reads this frame's poll itself (one poll per camera frame, as
+// the stock loop runs). A bad read or a struct that is not what the decomp says: no mouse turn, one log line.
+#include "cammouse_sim.h"
+static int InFront(void);                          // sh4windowmod.c (below)
+static volatile LONG g_cmOn = 1, g_cmSens = CM_SENS_DEF;  // the rows (defaults On, 6)
+static LONG g_cmSnapOn = 1, g_cmSnapSens = CM_SENS_DEF;  // as Options opened
+static CamMouseSum g_cmSum;                        // game thread only (OmniSticks and CamFilter run on it)
+static int g_cmPollHook;                           // OmniSticks has summed a poll (else CmFrame reads the poll itself)
+static int g_cmPlayerCam;                          // v3.84 FIX2: the last frame CamFilter handled was the player camera's (CamFrame shown)
+static volatile LONG g_cmFault;                    // a fault reading the mouse: off for the session
+static int g_cmTurned, g_cmBadMode, g_cmBadSaid;   // the first-use line; mode not 1; a dropped poll logged
+#define CM_MOUSE ((volatile const LONG *)0x5FF268)  // gInputMouse: [0] mode, [1] flags, [2] dx, [3] dy
+// One poll's counts: 1 = read (*ok 0 when the flags disagree with the counts), 0 = no reading (fault or mode not 1)
+static int CmRead(long *dx, long *dy, int *ok)
+{
+    LONG mode, flags;
+    __try {
+        mode = CM_MOUSE[0];
+        flags = CM_MOUSE[1];
+        *dx = CM_MOUSE[2];
+        *dy = CM_MOUSE[3];
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        InterlockedExchange(&g_cmFault, 1);
+        Log("camera: mouse camera: reading the game's mouse (0x5FF268) faulted (code %08lX): no mouse turn this session", GetExceptionCode());
+        return 0;
+    }
+    if (mode != 1) {  // mode 0 fills dx / dy only while a button is held (decomp dinput_4062b0.cpp:966-989): not ours to read
+        if (!g_cmBadMode) {
+            g_cmBadMode = 1;
+            Log("camera: mouse camera: the game's mouse mode is %ld (1 expected): no mouse turn while it is", (long)mode);
+        }
+        return 0;
+    }
+    *ok = ((*dx != 0) == ((flags & 1) != 0)) && ((*dy != 0) == ((flags & 2) != 0));
+    return 1;
+}
+static int CmLive(void)  // v3.84 FIX2: CamMouseLive on the current state (every poll and every camera frame)
+{
+    return CamMouseLive(g_cmOn != 0, g_cmFault != 0, InFront(), g_cmPlayerCam, GetTickCount() - (DWORD)g_camShownTick);
+}
+static void CmBypass(void)  // v3.84 FIX2: CamFilter did not run the player camera's frame: the counts so far are discarded
+{
+    g_cmPlayerCam = 0;
+    CamMouseClear(&g_cmSum);
+}
+static void CmAdd(long dx, long dy, int ok)
+{
+    if (!CamMousePoll(&g_cmSum, 1, dx, dy, ok) && !g_cmBadSaid) {
+        g_cmBadSaid = 1;
+        Log("camera: mouse camera: a poll of %ld %ld counts dropped (%s); later drops are counted, not logged", dx, dy,
+            ok ? "more than 10000 in one poll" : "the mouse flags disagree with the counts");
+    }
+}
+static void CmPoll(void)  // omni.inc OmniSticks: every game poll, right after it (game thread)
+{
+    long dx, dy;
+    int ok;
+    g_cmPollHook = 1;
+    if (!g_cmOn || g_cmFault) {  // Off: as v3.83 (no InFront call, no read)
+        CamMouseClear(&g_cmSum);
+        return;
+    }
+    if (!CmLive()) {  // v3.84 FIX2: a pause, menu, cut-scene, Room 302, another camera or another window: discarded
+        CamMousePoll(&g_cmSum, 0, 0, 0, 1);
+        return;
+    }
+    if (CmRead(&dx, &dy, &ok)) CmAdd(dx, dy, ok);
+}
+// CamFrame, after CamLook: 1 turned or nothing to do, -1 the angles went non-finite (the caller restarts the camera)
+static int CmFrame(CamState *s, int wasInit)
+{
+    long dx = 0, dy = 0;
+    int r;
+    if (!g_cmOn || g_cmFault) return 0;
+    if (!CmLive()) {  // v3.84 FIX2: the first frame back from a bypass (or behind another window): nothing gathered counts
+        CamMouseClear(&g_cmSum);
+        return 0;
+    }
+    if (!g_cmPollHook) {  // no per-poll sum: this frame's poll
+        int ok;
+        if (CmRead(&dx, &dy, &ok)) CmAdd(dx, dy, ok);
+    }
+    CamMouseTake(&g_cmSum, &dx, &dy);
+    if (!CamMouseGate(1, InFront(), wasInit, GetTickCount() - (DWORD)g_camShownTick)) return 0;  // counts dropped
+    r = CamMouse(s, &g_cam, dx, dy, CamMouseK((int)g_cmSens));
+    if (r > 0 && !g_cmTurned) {
+        g_cmTurned = 1;
+        Log("camera: mouse camera: the mouse turns the camera (first %ld %ld counts, Sensitivity %ld = %.3f deg a count%s)", dx, dy,
+            (long)g_cmSens, CamMouseK((int)g_cmSens) / CAM_DEG, g_cmPollHook ? "; every poll summed" : "; one poll a frame, OmniSticks' hook not in");
+    }
+    return r;
+}
 static HMODULE g_camPe;                            // Playable Eileen's dsound.dll (with SH4PE_Patches), or NULL
 static DWORD g_camPeLo, g_camPeHi, g_camUsLo, g_camUsHi;
 static DWORD g_camPeVer;
@@ -251,6 +349,41 @@ static void CamReadPitPass(int atInit)
     InterlockedExchange(&g_camPitPass, on);
 }
 
+// v3.84 MC: [Camera] MouseCamera (Off / On, default On) and MouseSensitivity (1..20, default 6): new keys, so a missing key
+// is added with its default (IniStr) and every player gets On. Not part of Playable Eileen's import (it walks kCamKey only).
+static const char *const kCmOnName[2] = { "Off", "On" };
+static void CmReadIni(int atInit)
+{
+    char b[32];
+    int known, v;
+    if (atInit) IniStr("Camera", "MouseCamera", b, sizeof b);
+    else if (g_iniFallback) return;
+    else GetPrivateProfileStringA("Camera", "MouseCamera", kCmOnName[g_cmOn ? 1 : 0], b, sizeof b, g_iniPath);
+    v = CamMouseOnOfText(b, &known);
+    if (!known) Log("camera: [Camera] MouseCamera=%s is not Off or On: On", b);
+    if (v != (int)g_cmOn) {
+        if (!atInit) LogV("camera: [Camera] MouseCamera read again: %s", kCmOnName[v]);
+        if (!atInit && g_snapOn) g_cmSnapOn = v;  // an edit outside the game: "No" at the exit does not undo it
+        InterlockedExchange(&g_cmOn, v);
+    }
+    if (atInit) IniStr("Camera", "MouseSensitivity", b, sizeof b);
+    else {
+        char d[8];
+        sprintf_s(d, sizeof d, "%ld", (long)g_cmSens);
+        GetPrivateProfileStringA("Camera", "MouseSensitivity", d, b, sizeof b, g_iniPath);
+    }
+    v = CamMouseSensOfText(b, &known);
+    if (!known) Log("camera: [Camera] MouseSensitivity=%s is not 1 to 20: 6", b);
+    if (v != (int)g_cmSens) {
+        if (!atInit) LogV("camera: [Camera] MouseSensitivity read again: %d", v);
+        if (!atInit && g_snapOn) g_cmSnapSens = v;
+        InterlockedExchange(&g_cmSens, v);
+    }
+    if (atInit)
+        Log("camera: mouse camera %s, Sensitivity %ld (%.3f deg a count; the game's DirectInput mouse 0x5FF270 / 0x5FF274, summed per poll)",
+            kCmOnName[g_cmOn ? 1 : 0], (long)g_cmSens, CamMouseK((int)g_cmSens) / CAM_DEG);
+}
+
 // [Camera] of SH4Refined.ini: at Init through IniStr (a missing key is added with its default); later straight reads
 // (an edit outside the game: the Options snapshot follows it, so "No" at the exit never undoes it, as [Gameplay])
 static void CamReadIni(int atInit)
@@ -276,6 +409,7 @@ static void CamReadIni(int atInit)
     if (atInit || outside) CamApply(atInit ? "SH4Refined.ini" : "SH4Refined.ini edited");
     CamReadOpenAir(atInit);  // v3.64 OC364
     CamReadPitPass(atInit);  // v3.77.1 PIT
+    CmReadIni(atInit);       // v3.84 MC
 }
 
 // One key from the menu: saved at once (the value applies at once either way)
@@ -474,6 +608,7 @@ static const float *CamFrame(const float *m, DWORD stage)
     static int s_wall, s_stair;
     static volatile LONG s_qw, s_qs, s_qa;
     CamState *const s = &g_camSt;
+    const int wasInit = g_camSt.init;  // v3.84 MC: the mouse turns only a camera that was already running
     const float *pos = (const float *)0x10A0F60;
     const float facing = *(volatile const float *)0x10A0FC4;
     const float rk = CamRateK(*(volatile const int *)0x5D5248);
@@ -498,6 +633,13 @@ static const float *CamFrame(const float *m, DWORD stage)
             LogAnomaly("camera", "non-finite angles (facing %g, look %g %g, yaw %g pitch %g): restarted behind the player",
                        facing, lx, ly, s->yaw, s->pitch);
         CamMode(CAMM_RESET, m, stage);
+        CmBypass();  // v3.84 FIX2: the game's matrix shown this frame
+        return m;
+    }
+    if (CmFrame(s, wasInit) < 0) {  // v3.84 MC: the mouse's turn (Off: nothing)
+        if (LogQuota(&s_qa, 20)) LogAnomaly("camera", "non-finite angles after the mouse turn: restarted behind the player");
+        CamMode(CAMM_RESET, m, stage);
+        CmBypass();  // v3.84 FIX2: the game's matrix shown this frame
         return m;
     }
     ((void(__cdecl *)(float *, float, float))0x4FEEF0)(g_camMat, s->curP, s->cur);
@@ -508,6 +650,7 @@ static const float *CamFrame(const float *m, DWORD stage)
             LogAnomaly("camera", "non-finite eye (player %g %g %g, height %g, distance %g side %g): the game's camera this frame",
                        pos[0], pos[1], pos[2], hy, g_cam.dist, g_cam.side);
         CamMode(CAMM_RESET, m, stage);
+        CmBypass();  // v3.84 FIX2: the game's matrix shown this frame
         return m;
     }
     {   // rate-limited notes for a tester: the wall zoom and the stair spring engaging
@@ -560,6 +703,7 @@ static const float *CamFrame(const float *m, DWORD stage)
     }
     CamMode(flags & CAMF_FP ? CAMM_FP : CAMM_OTS, m, stage);
     InterlockedExchange(&g_camShownTick, (LONG)GetTickCount());
+    g_cmPlayerCam = 1;  // v3.84 FIX2: the player camera's frame is shown: the mouse counts are live again from the next poll
     return g_camMat;
 }
 // Called at the entry of 0x4F7080 with the matrix to show next frame; returns the matrix to show instead.
@@ -569,14 +713,17 @@ static const float *__cdecl CamFilter(const float *m)
     const float *r = m;
     if (!g_camHooked || g_camFault) return m;
     if (!g_cam.on) {
+        CmBypass();  // v3.84 FIX2
         CamMode(CAMM_OFF, m, stage);
         return m;
     }
     if (m != (const float *)0x10843B0) {
+        CmBypass();  // v3.84 FIX2: another camera (a cut-scene, a scripted view): its counts never reach the player camera
         CamMode(CAMM_OTHER, m, stage);
         return m;
     }
     if (stage == 1 || stage == 0x0A) {
+        CmBypass();  // v3.84 FIX2: Room 302's first person
         CamMode(CAMM_R302, m, stage);
         return m;
     }
@@ -584,6 +731,7 @@ static const float *__cdecl CamFilter(const float *m)
         r = CamFrame(m, stage);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_camFault = 1;  // fail closed: the game's camera for this session
+        CmBypass();  // v3.84 FIX2
         LogAnomaly("camera", "the over-the-shoulder camera faulted (code %08lX): the game's cameras for this session", GetExceptionCode());
         r = m;
     }
@@ -959,12 +1107,98 @@ static const BYTE *CamPauseValue(int r)  // the value shown now (the same text O
     return CamText((int)g_camIds[r][i]);
 }
 static int CamPauseStep(int r, int dir, int wrap) { return CamRowStep(r, dir, wrap); }
+// ---- v3.84 MC: Controls > Camera > Steering > Mouse Camera / Mouse Sensitivity (built here, layout.inc OlSrcNew; no origin
+// page, not CAMR_* rows: Playable Eileen's import and the pause Camera page are untouched). Saved at once; "No" at the exit
+// puts them back (CamDiscard). Mouse Camera greys as the other Steering rows (not our camera); Sensitivity also while it is Off.
+static int Ol4Add(const char *s);       // layout.inc: the layout's text pool
+static int OlCamGrey(int r);            // layout.inc: a Steering row is grey (not our camera / not Shoulder)
+static int OlCamDesc(int r);            // layout.inc: its line then (the reason first)
+// v3.84 MG1 (text pool): Sensitivity's value is ONE dynamic text, the id CAMT_SENS of this unit's own block (the way the weight
+// rows show a value: every value slot holds the same id, the number is encoded when the row asks for its value), so the
+// twenty values "1" .. "20" cost no pooled texts (they were 13 of the pool's 368)
+#define CAMT_SENS (CAMT_MAX - 1)  // the last id of the MSG_CAM0 block (CamTexts hands out 224 of 256 from CAMT_VALS up)
+static DWORD g_cmOnIds[2], g_cmOnLine[2], g_cmSensIds[CM_SENS_MAX], g_cmSensLine, g_cmGreyLine;
+static int g_cmIdsMade;
+static void CmIdsMake(void)
+{
+    int v;
+    if (g_cmIdsMade) return;
+    g_cmOnIds[0] = (DWORD)Ol4Add(OLW_STEERING_MOUSE_CAMERA_V_OFF);
+    g_cmOnIds[1] = (DWORD)Ol4Add(OLW_STEERING_MOUSE_CAMERA_V_ON);
+    g_cmOnLine[0] = (DWORD)Ol4Add(OLW_STEERING_MOUSE_CAMERA_VD_OFF);
+    g_cmOnLine[1] = (DWORD)Ol4Add(OLW_STEERING_MOUSE_CAMERA_VD_ON);
+    for (v = 0; v < CM_SENS_MAX; ++v) g_cmSensIds[v] = (DWORD)(MSG_CAM0 + CAMT_SENS);  // v3.84 MG1: one dynamic text (CmSensText)
+    g_cmSensLine = (DWORD)Ol4Add(OLW_STEERING_MOUSE_SENSITIVITY_VD_6);  // one line for all twenty values (as Opacity)
+    g_cmGreyLine = (DWORD)Ol4Add(OLW_STEERING_MOUSE_GREY);
+    g_cmIdsMade = 1;
+}
+static int CmGet(int r) { return r == 0 ? (g_cmOn ? 1 : 0) : CamMouseLevel((int)g_cmSens) - 1; }  // the row's value index
+static void CmSet(int r, int v, const char *from)  // r 0: Mouse Camera (v 0 / 1); 1: Sensitivity (v 1..20)
+{
+    char t[8];
+    const LONG was = r == 0 ? g_cmOn : g_cmSens;
+    if (r == 0 ? (v != 0 && v != 1) : (v < CM_SENS_MIN || v > CM_SENS_MAX)) return;
+    if (v == (int)was) return;
+    InterlockedExchange(r == 0 ? &g_cmOn : &g_cmSens, v);
+    if (r == 0) strcpy_s(t, sizeof t, kCmOnName[v]);
+    else sprintf_s(t, sizeof t, "%d", v);
+    if (!g_iniFallback && !WritePrivateProfileStringA("Camera", r == 0 ? "MouseCamera" : "MouseSensitivity", t, g_iniPath))
+        Log("camera: [Camera] %s=%s applies now but could not be saved in SH4Refined.ini (error %lu)", r == 0 ? "MouseCamera" : "MouseSensitivity", t, GetLastError());
+    else
+        Log("camera: [Camera] %s=%s (was %ld; %s)", r == 0 ? "MouseCamera" : "MouseSensitivity", t, (long)was, from);
+}
+static int CmGrey(int r) { return OlCamGrey(OL_CAM_TURN) || (r == 1 && !g_cmOn); }
+static int CmRowIn(int r)
+{
+    int v;
+    if (CmGrey(r)) return GreyRowBuzz();
+    v = StepValue(CmGet(r), r == 0 ? 2 : CM_SENS_MAX);
+    if (v >= 0) CmSet(r, r == 0 ? v : v + 1, "Options");
+    return 0;
+}
+static int CmRowDesc(int r)
+{
+    CmIdsMake();
+    if (OlCamGrey(OL_CAM_TURN)) return OlCamDesc(OL_CAM_TURN);
+    if (r == 1) return (int)(g_cmOn ? g_cmSensLine : g_cmGreyLine);
+    return (int)g_cmOnLine[CmGet(0)];
+}
+static int __cdecl CmIn0(BYTE *c, int k) { (void)c; (void)k; return CmRowIn(0); }
+static int __cdecl CmIn1(BYTE *c, int k) { (void)c; (void)k; return CmRowIn(1); }
+static int __cdecl CmGet0(void) { return CmGet(0); }
+static void CmSensText(void)  // the value text the row shows: the number, written as the game asks for the row's value
+{
+    char s[8];
+    sprintf_s(s, sizeof s, "%d", CamMouseLevel((int)g_cmSens));
+    Encode(g_txtCam[CAMT_SENS], CAM_TXT, s);
+}
+static int __cdecl CmGet1(void) { CmSensText(); return CmGet(1); }  // v3.84 MG1: (was the bare CmGet(1); the text pool)
+static int __cdecl CmDesc0(void) { return CmRowDesc(0); }
+static int __cdecl CmDesc1(void) { return CmRowDesc(1); }
+static void CmFillRow(int r, DWORD *r7, int label)  // layout.inc OlSrcNew: OLS_MOUSECAM (0) / OLS_MOUSESENS (1)
+{
+    CmIdsMake();
+    if (r == 0) FillRow(r7, CmIn0, CmGet0, g_cmOnIds, 2, label, CmDesc0);
+    else { CmSensText(); FillRow(r7, CmIn1, CmGet1, g_cmSensIds, CM_SENS_MAX, label, CmDesc1); }
+}
+static int CmRowChanged(int r) { return g_snapOn && (r == 0 ? g_cmOn != g_cmSnapOn : g_cmSens != g_cmSnapSens); }  // layout.inc OlSrcChanged
+static int CmLkGrey(int page, int row)  // look.inc LkRowGrey: drawn grey
+{
+    const DWORD *t;
+    if ((unsigned)page >= LP_MAX || !g_lpTable[page] || (unsigned)row >= (unsigned)g_lpCount[page]) return 0;
+    t = g_lpTable[page] + 7 * row;
+    if (t[0] == (DWORD)(ULONG_PTR)CmIn0) return CmGrey(0);
+    if (t[0] == (DWORD)(ULONG_PTR)CmIn1) return CmGrey(1);
+    return 0;
+}
+
 // snapshot / changed / discard (ResetPages, PadChanged, RowChangedDraw, DiscardOwn)
 static void CamSnapshot(void)
 {
     int r;
     for (r = 0; r < CAMR_N; ++r) strcpy_s(g_camSnap[r], sizeof g_camSnap[r], g_camTxt[kCamRowKey[r]]);
     CamReadPeEnable();
+    g_cmSnapOn = g_cmOn, g_cmSnapSens = g_cmSens;  // v3.84 MC
 }
 static int CamRowChanged(int row)
 {
@@ -975,11 +1209,12 @@ static int CamChanged(void)
     int r;
     for (r = 0; r < CAMR_N; ++r)
         if (CamRowChanged(r)) return 1;
-    return 0;
+    return CmRowChanged(0) || CmRowChanged(1);  // v3.84 MC
 }
 static void CamDiscard(void)
 {
     int r;
+    if (g_snapOn) CmSet(0, (int)g_cmSnapOn, "Options: No at the exit"), CmSet(1, (int)g_cmSnapSens, "Options: No at the exit");  // v3.84 MC
     if (!g_snapOn || !CamOurs()) return;
     for (r = 0; r < CAMR_N; ++r)
         if (strcmp(g_camSnap[r], g_camTxt[kCamRowKey[r]])) CamWriteKey(kCamRowKey[r], g_camSnap[r]);

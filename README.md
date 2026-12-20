@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.83.0 (tested in game 2026-12-20)**
+**Current version: v3.84.0 (new, not yet tested in game; the last tested version is v3.83.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.83.0** changes the Enemy Drops scale, adds Obscure Victims and a Health Bars folder, and tidies the menus. No ini key is rewritten and no stored word changes.
+**v3.84.0** reworks the fog, adds a mouse camera and holding the mouse on arrows, and gives the randomizer menu pie charts and recalibrated rarity classes. No ini key is rewritten and no stored word changes.
 
-- Enemy Drops: a new Drop Rate scale (x1 now drops an item 25 % of the time, up from 12 %), a new x0.25 level, hand-set rows stay exact, and Graph = Pie shows a second pie with only the drops.
-- Holding Left / Right on a value row now follows one rule everywhere: a tap is one step, then a smooth speed-up; clicking a Preset, Tuning, pack or combo row's label no longer counts as the left arrow.
-- New row Obscure Victims (Gameplay > Enemies, default Off) hides the victims' ghosts at any distance; the randomizer can now make Jasper in any room.
-- "Enemy Health" is now a Health Bars folder (Health Bars, Opacity, Placement: on the enemy or a list at the right edge).
-- Effects: "Setup" is now "Environment" (with the fog rows), the six special filters always run at Ultra, and Memo Sketch and Rust are tidied.
+- Fog: a new Effects > Environment > Fog page (Fog, Density, Colour, Complex Fog, Scatter, Wisps, Ground Fog, In Cutscenes); the fog starts at its own distance, is lit by the lamps, and only the character you control stays clear.
+- Mouse: hold the left button on a Left / Right arrow and the value repeats; Mouse Camera (Controls > Camera, default On) turns and tilts the camera, with a Mouse Sensitivity row.
+- Seen in Visions (Gameplay > Enemies): the Otherworld Lens and Spirit Vision can show victims hidden by Obscure Victims.
+- Health Bars: with Placement HUD each bar keeps its row; Opacity now goes up with Right.
+- Randomizer menu: pie charts are the default graph, Fine Tune shows a zoomed pie, and the rarity classes and class chances are recalibrated (hand-set values stay).
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

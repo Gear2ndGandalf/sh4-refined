@@ -4,5 +4,5 @@
 // test\fx382_test.c checks it against the page tree: exactly Effects plus every page under it but Shadows.
 #ifndef FXPAGE_SIM_H
 #define FXPAGE_SIM_H
-static int OlFxPreviewPage(int lp) { return lp == LP_EFFECTS || lp == LP_GRAIN || lp == LP_DOF || lp == LP_FXSETUP; }
+static int OlFxPreviewPage(int lp) { return lp == LP_EFFECTS || lp == LP_GRAIN || lp == LP_DOF || lp == LP_FXSETUP || lp == LP_FOG; }  // v3.84 PAGE: + Environment > Fog
 #endif

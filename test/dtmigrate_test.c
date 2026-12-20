@@ -67,17 +67,24 @@ int main(void)
     for (k = 0; k < DTK_N; ++k) {
         unsigned sn = 0, so = 0;
         for (g = 0; g < DTG_N; ++g) {
-            const unsigned o = kDtOldClassNum[k][g], n = kDtClassNum[k][g];
+            const unsigned o = kDtOldClassNum[k][g], n = kDtOldClassNum383[k][g];  // v3.84 RC: v3.83's table is now the second old set
             sn += n, so += o;
             ok &= (n * 12u + 12u >= o * 25u + 6u) && (n * 12u <= o * 25u + 18u);  // |n - o*25/12| <= 1/2 + 1 thousandth (Walter's common +1)
             ok &= !!o == !!n;
         }
         ok &= sn == 25000u && so == 12000u;
-        printf("   class %d: old sum %u -> new sum %u\n", k, so, sn);
+        for (g = 0, sn = 0; g < DTG_N; ++g) sn += kDtClassNum[k][g], ok &= kDtClassNum[k][g] > 0;  // v3.84 RC: the new rows sum 25 000, all five classes hold a chance
+        ok &= sn == 25000u;
+        printf("   class %d: v3.82.1 sum %u -> v3.83 / v3.84 RC sum 25000 / %u\n", k, so, sn);
     }
-    Say("every class: old sum 12 000 -> new sum 25 000, each number = old x 25/12 within one thousandth, zeros stay zero", ok);
-    Say("Walter's common is 14 584 (the largest-remainder thousandth), the other classes round to nearest",
-        kDtClassNum[DTK_WALTER][0] == 14584 && kDtClassNum[DTK_WEAK][0] == 23854 && kDtClassNum[DTK_WEAK][1] == 1042 && kDtClassNum[DTK_STRONG][1] == 4167);
+    Say("every class: v3.82.1 sum 12 000, v3.83 = x 25/12 within one thousandth (zeros stay zero), v3.84 RC rows sum 25 000 with no zero", ok);
+    {
+        static const unsigned kWant[DTK_N][DTG_N] = { { 21250, 3000, 600, 100, 50 }, { 17575, 6000, 1200, 150, 75 }, { 15025, 8000, 1600, 250, 125 },
+                                                      { 10500, 8000, 5000, 1000, 500 }, { 11000, 8000, 3500, 1500, 1000 } };
+        Say("v3.83's Walter common 14 584 kept in the old set; the new rows are INV_RARITY 5.1 exactly",
+            kDtOldClassNum383[DTK_WALTER][0] == 14584 && kDtOldClassNum383[DTK_WEAK][0] == 23854 && kDtOldClassNum383[DTK_STRONG][1] == 4167 &&
+                !memcmp(kDtClassNum, kWant, sizeof kWant));
+    }
     ok = 1;
     for (r = 0; r < DT_ROWS; ++r) {
         double any[4];
@@ -124,7 +131,7 @@ int main(void)
         char a[96], b[96];
         const char *L[2];
         RowLine(a, sizeof a, DtRowFind("Hummer", 6), kDtClassNum[DTK_WEAK], 1);
-        RowLine(b, sizeof b, 20, kDtClassNum[DTK_WALTER], 0);
+        RowLine(b, sizeof b, 20, kDtClassNum[DTK_WALTER], 1);
         L[0] = a, L[1] = b;
         lenT = Sect(sT, sizeof sT, L, 2);
         DtParseSections(&t, sT, lenT, NULL, 0, &info);
@@ -146,7 +153,7 @@ int main(void)
         DtParseSections(&t, sT, lenT, NULL, 0, &info);
         Say("the ini-only rows follow their classes (WallMan weak, WallMan2 strong, Wheelchair2 weak, Patient ghost); Whitestool stays 0 and is not counted",
             DtNumsDefault(&t, DTR_WALLMAN) && DtNumsDefault(&t, DTR_WALLMAN2) && DtNumsDefault(&t, DTR_WHEELCHAIR2) && DtNumsDefault(&t, DTR_PATIENT) &&
-                t.num[DTR_WALLMAN][0] == 23854 && t.num[DTR_PATIENT][0] == 16146 && info.migrated == (1u << DTR_WALLMAN | 1u << DTR_WALLMAN2 | 1u << DTR_WHEELCHAIR2 | 1u << DTR_PATIENT));
+                t.num[DTR_WALLMAN][0] == 21250 && t.num[DTR_PATIENT][0] == 15025 && info.migrated == (1u << DTR_WALLMAN | 1u << DTR_WALLMAN2 | 1u << DTR_WHEELCHAIR2 | 1u << DTR_PATIENT));
     }
     // 6. the whole read is stable (twice = the same), and the hand-set cells of an old-default row are kept
     {
@@ -158,7 +165,33 @@ int main(void)
         DtParseSections(&t, sT, lenT, F, (unsigned)sizeof F - 1, &info);
         DtParseSections(&u, sT, lenT, F, (unsigned)sizeof F - 1, &i2);
         Say("an old-default row with a hand-set [DropFine] cell reads as the new numbers and keeps its cell; reading twice gives the same table",
-            DtSameData(&t, &u) && t.cell[0][0] == 6000 && t.num[0][0] == 23854 && info.migrated == 1u && i2.migrated == 1u);
+            DtSameData(&t, &u) && t.cell[0][0] == 6000 && t.num[0][0] == 21250 && info.migrated == 1u && i2.migrated == 1u);
+    }
+    // 6b. v3.84 RC: the second old set (v3.83 .. v3.84): every row at v3.83's default reads as the new one; another class's v3.83 row stays exact
+    {
+        static char l2[DT_ROWS][96];
+        const char *p2[DT_ROWS];
+        DtTable d;
+        unsigned want_bits = 0;
+        for (r = 0; r < DT_ROWS; ++r) {
+            unsigned old[5] = { 0, 0, 0, 0, 0 };
+            if (kDtRowClass[r] != DTK_NONE) memcpy(old, kDtOldClassNum383[kDtRowClass[r]], sizeof old), want_bits |= 1u << r;
+            RowLine(l2[r], sizeof l2[r], r, old, !(r & 1));
+            p2[r] = l2[r];
+        }
+        lenT = Sect(sT, sizeof sT, p2, DT_ROWS);
+        DtParseSections(&t, sT, lenT, NULL, 0, &info);
+        DtInit(&d);
+        Say("all 26 rows at v3.83's defaults (3 and 5 numbers) read as the v3.84 table; 25 flagged; nothing dirty",
+            DtSameData(&t, &d) && info.migrated == want_bits && !info.bad && !info.scaled && !t.dirty);
+        {
+            static const char *const L[] = { "Hummer=20.625, 4.167, 0.208", "Cynthia=23.854, 1.042, 0.104", "Walter=14.584, 8.333, 2.083, 0.001, 0", "GumHead=20.625,4.167,0.208" };
+            lenT = Sect(sT, sizeof sT, L, 4);
+            DtParseSections(&t, sT, lenT, NULL, 0, &info);
+            Say("v3.83 set: another class's row stays exact (Hummer = strong's, Cynthia = weak's); one number off stays exact; GumHead's own reads as new",
+                info.migrated == 1u << DtRowFind("GumHead", 7) && t.num[0][0] == 20625 && t.num[16][0] == 23854 && t.num[20][3] == 1 &&
+                    DtNumsDefault(&t, DtRowFind("GumHead", 7)));
+        }
     }
     // 7. the writer: a table read by the rule writes the new defaults (21 rows), and writing then reading flags nothing
     {
@@ -169,8 +202,8 @@ int main(void)
         DtParseSections(&t, sT, lenT, NULL, 0, &info);
         wl = DtFormatTableSect(&t, NULL, 0, w, sizeof w);
         DtParseSections(&u, w, wl, NULL, 0, &info);
-        Say("what the writer writes after the rule is the new table (Hummer=23.854, 1.042, 0.104) and reads back with nothing migrated",
-            wl > 0 && HasLine(w, wl, "Hummer=23.854, 1.042, 0.104") && DtSameData(&t, &u) && info.migrated == 0);
+        Say("what the writer writes after the rule is the new table (Hummer=21.25, 3, 0.6, 0.1, 0.05) and reads back with nothing migrated",
+            wl > 0 && HasLine(w, wl, "Hummer=21.25, 3, 0.6, 0.1, 0.05") && DtSameData(&t, &u) && info.migrated == 0);
     }
     printf("dtmigrate: %d checks, %d failed\n", g_n, g_fail);
     return g_fail ? 1 : 0;

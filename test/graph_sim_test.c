@@ -292,7 +292,7 @@ static void Tiles(void)
     Fill(&in, GR_TILES, 34, 0.0, -1, 1, 36, 246, 440, 176);
     in.rows = 21, in.cols = 34, in.selRow = 5, in.selCol = 2;
     for (i = 0; i < 21; ++i) {
-        static const char *nm[21] = { "Hummer", "Sniffer Dog", "Tough Sniffer Dog", "Twin Victim", "Tough Twin Victim", "Gum Head", "Thief Gum Head",
+        static const char *nm[21] = { "Hummer", "Sniffer", "Tough Sniffer", "Twin Victim", "Bottom", "Gum Head", "Thief Gum Head",
                                       "Tremer", "Wheelchair", "Whitestool", "Victim 01", "Victim 04", "Victim 10", "Victim 12", "Victim 13",
                                       "Victim 14", "Cynthia", "Jasper", "Andrew", "Richard", "Walter" };
         in.rowName[i] = nm[i];
@@ -557,7 +557,7 @@ static void Pixels(void)
         mx.title = "Enemy Drops: the whole table";
         for (cc = 0; cc < 34; ++cc) mx.e[cc].name = kNames[cc], mx.e[cc].group = cc % 4;
         for (rr = 0; rr < 26; ++rr) {
-            mx.rowName[rr] = "Tough Sniffer Dog";
+            mx.rowName[rr] = "Tough Sniffer";
             for (cc = 0; cc < 34; ++cc) mx.m[rr][cc] = 0.01 * (double)(1 + (rr * 7 + cc * 3) % 40);
         }
         Run(&mx);
@@ -854,6 +854,27 @@ static void PiePair(void)
     double v[GR_MAX_IN];
     float a0[GR_MAX_IN + 1], a1[GR_MAX_IN + 1];
     int a, b, k, u, i;
+    // 00. v3.84 RM (item 10): Enemy Drops' strip title with all five classes (59 characters) is no longer cut at 47 ("..")
+    {
+        static const char *const kTitle = "Thief Gum Head  C 23.854 U 1.042 R 0.104 L 1.5 M 0.25 (x2)";
+        Fill(&g_in, GR_STRIP, 3, 0.0, -1, 1, 36.0f, 256.0f, 440.0f, 160.0f);
+        g_in.title = kTitle;
+        Run(&g_in);
+        CHECK(HasLab(kTitle));
+    }
+    // 0. v3.84 RM (item 3): Fine Tune's slot (7 rows + Back: 22 px lower, 22 px shorter: y 278, h 138; a picked item): two pies, captions kept (R >= 40)
+    for (i = 0; i < 34; ++i) v[i] = 0.05 + 0.01 * (double)((i * 13) % 17);
+    for (b = 0; b < 6; ++b) {
+        double s = 0.0;
+        for (i = 0; i < 34; ++i) s += v[i];
+        for (i = 0; i < 34; ++i) v[i] *= (100.0 - rests[b]) / s;
+        SetVals(&g_in, v, 34, rests[b], 5);
+        g_in.y = 278.0f, g_in.h = 138.0f;
+        Run(&g_in);
+        PairChecks(&g_in, 1);
+        CHECK(g_o.pieCap == 1 && HasLab("OVERVIEW") && HasLab("ZOOMED VIEW") && g_o.pieR >= 40.0f && g_o.pieR >= GR_PIE2_RMIN);
+        if (b == 5) printf("pie pair (Fine Tune slot, picked item): R %.1f, captions %d, triangles %d\n", g_o.pieR, g_o.pieCap, g_o.nTri);
+    }
     // 1. the real slot, Enemy Drops (no picked line) and Item Rarity (a picked item): two pies, R about 55 / 52, both captions
     for (i = 0; i < 34; ++i) v[i] = 0.05 + 0.01 * (double)((i * 13) % 17);
     for (b = 0; b < 6; ++b)

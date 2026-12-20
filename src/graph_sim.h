@@ -33,7 +33,7 @@
 #define GR_MAX_COLS 34
 #define GR_MAX_TRI 2048      // worst case: 26 x 34 tiles = 884 quads = 1768 triangles + the panel, frames, markers (about 30)
 #define GR_MAX_LABEL 40      // worst case: the matrix's 26 row names + title + picked line + legend (about 6)
-#define GR_LABEL_CHARS 47    // a label's text (the caps of the NUL in text[48])
+#define GR_LABEL_CHARS 70    // a label's text (v3.84 RM item 10: was 47; Enemy Drops' title "Tough Sniffer  C 23.854 U 1.042 ..." is up to 59; the box holds about 71; text[71])
 #define GR_DIM 1             // cannot appear now: drawn at a third of the brightness
 #define GR_HAND 2            // set by hand: a dot over its bar (v3.81 G3: and a bright outline round it, Bars)
 #define GR_SECTS 4           // v3.81 G3: Bars' section headers
@@ -469,9 +469,9 @@ static void GrPie(GrCtx *c, const GrIn *in, const GrWork *w, const double *gs, f
 #define GR_PIE_MARGIN 10.0f    // round each pie: the pulled-out slice (4) + the pointer (6), as GrPie's R -= pull + 6
 #define GR_PIE_REACH 11.5f     // the farthest any of a pie's triangles gets from its centre (pull 4 + the pointer's base at R + 7, half 3 wide)
 #define GR_PIE2_RMIN 20.0f     // a smaller pair: the one pie instead
-#define GR_PIE2_CAPMIN 50.0f   // the captions cost a text row: shown only when R stays >= this
-#define GR_PIE2_CAP1 "PER KILL"    // under pie 1 (the rest included)
-#define GR_PIE2_CAP2 "DROPS ONLY"  // under pie 2
+#define GR_PIE2_CAPMIN 40.0f   // the captions cost a text row: shown only when R stays >= this (v3.84 RM: 50 -> 40 so Fine Tune's smaller pair (R about 41) keeps them)
+#define GR_PIE2_CAP1 "OVERVIEW"    // under pie 1 (the rest included)
+#define GR_PIE2_CAP2 "ZOOMED VIEW"  // under pie 2
 typedef struct { float R, cx[2], cy, capY, lx, ly, lw; int caption, ok; } GrPie2L;
 // the pair's layout in the plot area (px0..px1, py0..py1); lw = the legend's widest line, ni its lines (10u each)
 static GrPie2L GrPie2Layout(float px0, float py0, float px1, float py1, int u, float lw, int ni)
@@ -643,7 +643,7 @@ static void GrStrip(GrCtx *c, const GrIn *in, const GrWork *w, const double *gs,
     GrQuad(c, px0, bot, px1, bot + 1.0f, GR_TRACK, -1);
     if (zoom) {
         const float t2 = bot + (float)(3 * u) + (float)(9 * u) + (float)(6 * u);
-        GrText(c, "ZOOM: THE ITEMS ALONE", px0, bot + (float)(3 * u), GR_TEXT2, px1 - px0);
+        GrText(c, "ZOOMED VIEW", px0, bot + (float)(3 * u), GR_TEXT2, px1 - px0);
         GrBand(c, in, w, t2, t2 + bh, px0, px1, w->sum, 0, 0);
         y = t2 + bh;
     }

@@ -5,6 +5,7 @@
 #include <math.h>
 #include <string.h>
 #include "../src/hudbars_sim.h"
+#include "../src/hbhud_sim.h"  // v3.84 HS: HBH_MAX, HBP_*
 
 static int g_fail, g_n;
 #define CHECK(c, ...) do { ++g_n; if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -1403,8 +1404,96 @@ static void TestWalter359(void)
     }
 }
 
+// v3.84 HS: Placement HUD rows (HbsAssign): each bar keeps its row; a gap stays a gap
+typedef struct { unsigned task, id; float dist; int locked; } HsBar;
+static int HsRun(HbSlots *s, const HsBar *b, int n, int *sl)
+{
+    unsigned tk[16], ik[16];
+    float d[16];
+    int lk[16], i;
+    for (i = 0; i < n; ++i) tk[i] = b[i].task, ik[i] = b[i].id, d[i] = b[i].dist, lk[i] = b[i].locked;
+    return HbsAssign(s, n, tk, ik, d, lk, sl);
+}
+static HsBar Hs(unsigned task, unsigned id, float dist, int locked) { HsBar b; b.task = task, b.id = id, b.dist = dist, b.locked = locked; return b; }
+static void TestSlots384(void)
+{
+    HbSlots s;
+    int sl[16], m;
+    HsBar a[5], b[5];
+    CHECK(HBS_SLOTS == HBH_MAX && HBP_ENEMY == 0 && HBP_HUD == 1, "slot count / placement enum agree with hbhud_sim.h");
+    HbsClear(&s);
+    a[0] = Hs(0x1000, 1, 5, 0), a[1] = Hs(0x2000, 2, 3, 0), a[2] = Hs(0x3000, 3, 9, 0);
+    m = HsRun(&s, a, 3, sl);  // first frame: nearest first
+    CHECK(m == 3 && sl[1] == 0 && sl[0] == 1 && sl[2] == 2, "first rows by distance: %d %d %d", sl[0], sl[1], sl[2]);
+    b[0] = Hs(0x1000, 1, 1, 0), b[1] = Hs(0x2000, 2, 20, 0), b[2] = Hs(0x3000, 3, 7, 0);  // distances swap
+    m = HsRun(&s, b, 3, sl);
+    CHECK(m == 3 && sl[0] == 1 && sl[1] == 0 && sl[2] == 2, "distance changes move no row: %d %d %d", sl[0], sl[1], sl[2]);
+    b[0].locked = 1;  // the lock moves to another bar
+    HsRun(&s, b, 3, sl);
+    CHECK(sl[0] == 1 && sl[1] == 0 && sl[2] == 2, "the lock moving moves no row");
+    // kill the middle of three (task 0x1000 is row 1, 0x2000 row 0, 0x3000 row 2): kill row 1's owner
+    a[0] = Hs(0x2000, 2, 20, 0), a[1] = Hs(0x3000, 3, 7, 0);
+    m = HsRun(&s, a, 2, sl);
+    CHECK(m == 2 && sl[0] == 0 && sl[1] == 2, "kill the middle: the others keep rows 0 and 2 (%d %d)", sl[0], sl[1]);
+    a[2] = Hs(0x4000, 4, 2, 0);  // a new enemy fills the gap
+    m = HsRun(&s, a, 3, sl);
+    CHECK(m == 3 && sl[0] == 0 && sl[1] == 2 && sl[2] == 1, "a new enemy fills the gap: %d %d %d", sl[0], sl[1], sl[2]);
+    // kill the top (row 0): the rest do not move up
+    b[0] = a[2], b[1] = a[1];
+    HsRun(&s, b, 2, sl);
+    CHECK(sl[0] == 1 && sl[1] == 2, "kill the top: no one moves up (%d %d)", sl[0], sl[1]);
+    // a fading bar stays in the list and holds its row; a newcomer takes another; after the fade the row is free again
+    b[2] = a[0], b[3] = Hs(0x5000, 5, 1, 0);
+    m = HsRun(&s, b, 4, sl);
+    CHECK(m == 4 && sl[3] == 0 && sl[0] == 1 && sl[1] == 2 && sl[2] == 3, "the nearer newcomer takes free row 0, the returning far one row 3: %d %d %d %d", sl[0], sl[1], sl[2], sl[3]);
+    HsRun(&s, b, 2, sl);  // the fade of 0x2000 and 0x5000 ended
+    b[2] = Hs(0x6000, 6, 4, 0);
+    m = HsRun(&s, b, 3, sl);
+    CHECK(sl[0] == 1 && sl[1] == 2 && sl[2] == 0, "row 0 reused only after its bar is gone (%d %d %d)", sl[0], sl[1], sl[2]);
+    // identity reuse: a record reused for a new being (new id) may take the row; two ids at once never share one
+    HbsClear(&s);
+    a[0] = Hs(0x1000, 1, 5, 0);
+    HsRun(&s, a, 1, sl);
+    a[0].id = 2;
+    m = HsRun(&s, a, 1, sl);
+    CHECK(m == 1 && sl[0] == 0, "reused record: the new being takes the freed row (%d)", sl[0]);
+    a[0] = Hs(0x1000, 1, 5, 0), a[1] = Hs(0x1000, 2, 6, 0);
+    m = HsRun(&s, a, 2, sl);
+    CHECK(m == 2 && sl[0] != sl[1] && sl[0] >= 0 && sl[1] >= 0, "same record, two ids at once: two rows (%d %d)", sl[0], sl[1]);
+    a[1] = a[0];
+    HbsClear(&s);
+    HsRun(&s, a, 2, sl);
+    HsRun(&s, a, 2, sl);
+    CHECK(sl[0] != sl[1], "a duplicated identity never shares a row");
+    // overflow: 4 rows
+    HbsClear(&s);
+    a[0] = Hs(0xA0, 1, 4, 0), a[1] = Hs(0xB0, 2, 8, 0), a[2] = Hs(0xC0, 3, 6, 0), a[3] = Hs(0xD0, 4, 2, 0), a[4] = Hs(0xE0, 5, 1, 0);
+    HsRun(&s, a, 4, sl);
+    m = HsRun(&s, a, 5, sl);
+    CHECK(m == 4 && sl[4] == -1 && sl[3] == 0 && sl[0] == 1 && sl[2] == 2 && sl[1] == 3, "a 5th unlocked bar is not shown, none moved");
+    a[4].locked = 1;
+    m = HsRun(&s, a, 5, sl);
+    CHECK(m == 4 && sl[4] == 3 && sl[1] == -1 && sl[3] == 0 && sl[0] == 1 && sl[2] == 2, "a locked 5th takes the farthest one's row (%d)", sl[4]);
+    // release (room change, load, menu, mode / placement switch call HbsClear; a frame with no bars frees every row)
+    HbsClear(&s);
+    HsRun(&s, a + 3, 1, sl);
+    CHECK(sl[0] == 0, "after a release the first bar starts at row 0");
+    HsRun(&s, a, 0, sl);
+    HsRun(&s, a + 2, 1, sl);
+    CHECK(sl[0] == 0, "a frame with no bars frees every row");
+    // Target mode: the lone target bar is always row 0
+    HbsClear(&s);
+    a[0] = Hs(0x1000, 1, 3, 1);
+    HsRun(&s, a, 1, sl);
+    a[0].dist = 30;
+    HsRun(&s, a, 1, sl);
+    CHECK(sl[0] == 0, "the lone target stays on row 0");
+    CHECK(HBP_ENEMY == 0 && HBH_MAX == 4, "Placement Enemy is value 0 (the default) and does not use HbsAssign");
+}
+
 int main(void)
 {
+    TestSlots384();  // v3.84 HS
     TestAnchor359();  // v3.59 EN359
     TestWalter359();  // v3.59 EN359
     TestUndrawn358();  // v3.58 EN358

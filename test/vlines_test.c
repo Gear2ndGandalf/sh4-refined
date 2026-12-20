@@ -137,8 +137,9 @@ static const Word kWords[] = {
 static const struct { const char *row, *why; } kExempt[] = {
     { "OLW_CAMERA_SIDE_", "positions Left 150 .. Right 150 (a range of 13)" },
     { "OLW_INTERFACE_LANGUAGE_", "one value (English)" },
-    { "OLW_SETUP_FOG_COLOUR_V_", "v3.83 EN: the fog rows moved from page dof to setup (words renamed); v3.80 L0: unit E4 decides whether the fog colours get a line each" },
+    { "OLW_FOG_COLOUR_V_", "v3.84 PAGE: the fog rows moved from Environment to the Fog page (words renamed); v3.83 EN: from page dof to setup; v3.80 L0: unit E4 decides whether the fog colours get a line each" },
     { "OLW_DROPS_RARITY_V_", "v3.80 L0: unit G2 decides whether the rarity words get a line each" },
+    { "OLW_RARITY_RARITY_V_", "v3.84 RM item 11: the line under the Rarity row is dynamic (\"Set [Item] to [Rarity] class.\")" },
     // v3.64 OL364: OA1-8 (the user chose it, 2026-11-30): the colour lines that only repeated the value are gone; the row's
     // line ("Text colour.", "The grain's colour. ...", "The colour of all blood.") names what the value is. Exempt by name below
     // v3.56 MERGE: the Randomizer page (RI356 / RE356) and Enemies Return (ER356) are built: no longer exempt

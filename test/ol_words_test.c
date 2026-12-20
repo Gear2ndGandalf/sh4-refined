@@ -105,7 +105,7 @@ static const char *const kMonFifth[] = { "Display 5" };  // v3.64 OL364: OA1-7 F
 static const char *const kGpDropIni[] = { "Off", "Very Rare", "Rare", "Normal", "Abundant" };  // v3.80 L0: gameplay.inc kGpName[GP_DROP]; x0.5 / x1 / x2 on screen
 static const char *const kFogStyleIni[] = { "Simple", "Complex" };  // v3.83 EN: [ScreenEffects] FogStyle (fxrows.inc kFxrStyleName), shown Off / On
 static const MapIni kMapIni[] = {
-    { OLM_SETUP_COMPLEX_FOG, kFogStyleIni, 2, "fxrows.inc kFxrStyleName (v3.83 EN: Complex Fog Off / On)" },
+    { OLM_FOG_COMPLEX_FOG, kFogStyleIni, 2, "fxrows.inc kFxrStyleName (v3.83 EN: Complex Fog Off / On; v3.84 PAGE: on the Fog page)" },
     { OLM_DROPS_DROP_RATE, kGpDropIni, 5, "gameplay.inc kGpName[GP_DROP] (Drop Rate: Off / x0.25 / x0.5 / x1 / x2)" },  // v3.80 L0
     { OLM_DISPLAY_MONITOR, kMonFifth, 1, "sh4windowmod.c MonLabel (the fifth monitor's old word)" },  // v3.64 OL364
     { OLM_POWERS_ECHO_DOUBLES, kGpEcho, 3, "gameplay.inc kGpName[GP_ECHO]" },

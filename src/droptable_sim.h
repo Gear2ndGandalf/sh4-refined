@@ -26,7 +26,13 @@ enum { DTR_CYNTHIA = 16, DTR_WALTER = 20 };
 // v3.83 DS: the class table at x1 in thousandths of a percent: v3.82.1's table x 25/12, so every class sums to exactly 25 000 (25 % any
 // item per kill at x1; No Drop 75 %). Each number is the old one x 25 / 12 rounded to the nearest thousandth; Walter's common is 14 583.33 ->
 // 14 584 (the three remainders are all .33: the largest-remainder rule gives the missing thousandth to the first) so his row also sums to 25 000.
+// v3.84 RC (INV_RARITY 5.1, the user's rarity answers): five classes, every row still sums to 25 000; Legendary and Mythic now hold items.
 static const unsigned kDtClassNum[DTK_N][DTG_N] = {
+    { 21250, 3000, 600, 100, 50 }, { 17575, 6000, 1200, 150, 75 }, { 15025, 8000, 1600, 250, 125 }, { 10500, 8000, 5000, 1000, 500 },
+    { 11000, 8000, 3500, 1500, 1000 },
+};
+// v3.84 RC: the class table of v3.83.0 .. v3.84 (the v3.83 DS numbers above them until v3.84 RC): a second OLD default set (DtIsOldDefaultRow)
+static const unsigned kDtOldClassNum383[DTK_N][DTG_N] = {
     { 23854, 1042, 104, 0, 0 }, { 20625, 4167, 208, 0, 0 }, { 16146, 8333, 521, 0, 0 }, { 10417, 8333, 6250, 0, 0 }, { 14584, 8333, 2083, 0, 0 },
 };
 // v3.83 DS: the class table of v3.38 DR338c .. v3.82.1 (sum 12 000 each). A [DropTable] row that equals its OWN class's row here is "still the old
@@ -62,10 +68,13 @@ static int DtIsOldDefaultRow(int row, const unsigned *num)
 {
     const unsigned char k = row >= 0 && row < DT_ROWS ? kDtRowClass[row] : (unsigned char)DTK_NONE;
     int g;
+    int a = 1, b = 1;  // v3.84 RC: (a) v3.38 .. v3.82.1's row, (b) v3.83 .. v3.84's row of the same class
     if (k == DTK_NONE) return 0;
-    for (g = 0; g < DTG_N; ++g)
-        if (num[g] != kDtOldClassNum[k][g]) return 0;
-    return 1;
+    for (g = 0; g < DTG_N; ++g) {
+        if (num[g] != kDtOldClassNum[k][g]) a = 0;
+        if (num[g] != kDtOldClassNum383[k][g]) b = 0;
+    }
+    return a || b;
 }
 // a stored number as the float chance on Normal (division of two exact floats: the nearest float of the decimal, as the
 // literals of kDropClassNormal)
@@ -184,38 +193,39 @@ static int DtItemFind(const char *name, size_t n)
 // ---------------------------------------------------------------- the weighted masses (drops.inc DropWtMasses calls this)
 // ch = the chances of a roll after the level factor (common, uncommon, rare; floats as DropClassChance gives them); s = the
 // Supply shares (34, basis points). m[0..2] = the three supply bands' masses, m[3] = the weapons'. Returns T = r + n + c.
-static unsigned DtBandD(int g)  // L_supply's sum over a band by the DEFAULT allocation (test-pinned in drops_test)
+static unsigned DtBandD(int g)  // v3.84 RC: the tilt reference's sum over a band by the DEFAULT allocation (the default shares; test-pinned)
 {
     unsigned d = 0;
     int i;
     for (i = 0; i < WT_N_SUPPLY; ++i)
-        if (kWtItems[i].drop == g) d += kWtLSupply[i];
+        if (kWtItems[i].drop == g) d += kWtDefSupply[i];
     return d;
 }
 // v3.80 G1 (five rarities, PLAN section 3): ch[DTG_N] = the five chances (common .. mythic), rar = the allocation (NULL = the defaults),
 // s = the 34 shares. m[0 .. DTG_N - 1] = the bands' masses, m[DTG_N] = the weapons' (a weapon moved out of WTD_WEAPON stops adding to it).
 // T = ((r + n) + c) first, a legendary / mythic chance counts only if its band holds an item with a share (decision D2).
-// W[g] = the shares in band g (every entry); D[g] = L_supply's sum in it (the v3.64 reference moves with its item); Ws[g] = the shares of the
-// supplies only. A band with a reference and supply shares tilts by ch x Ws / D (v3.79's arithmetic to the bit under the default
-// allocation); a band without (only moved weapons) keeps ch (decision D1).
+// v3.84 RC, tilt T1' (INV_RARITY 6.1 item 4): W[g] = the shares in band g (every entry, weapons too); D[g] = the DEFAULT shares' sum in it
+// (kWtDefSupply; the reference moves with its item, decision D1). A band with a reference and shares tilts by ch x W / D: at the defaults
+// k = ch exactly (the class chance shown is the real one); a hand-set share still tilts its class (v3.79's meaning). A band without a
+// reference keeps ch. (v3.79 .. v3.83: D = v3.64's L_supply and only the supplies' shares tilted.)
 static float DtMasses(const float *ch, const unsigned *s, const unsigned char *rar, double *m)
 {
     const float r = ch[DTG_RARE], n = ch[DTG_UNCOMMON], c = ch[DTG_COMMON];
     float T = r + n + c;
-    unsigned W[DTG_N + 1] = { 0 }, Ws[DTG_N + 1] = { 0 }, D[DTG_N + 1] = { 0 };
+    unsigned W[DTG_N + 1] = { 0 }, D[DTG_N + 1] = { 0 };
     double k[DTG_N], sum = 0.0;
     int i, g;
     for (i = 0; i < WT_N_SUPPLY; ++i) {
         g = DtRar(rar, i);
+        if (g < 0 || g > DTG_N) continue;  // (DtRar gives 0 .. WTD_WEAPON = DTG_N; never out of range)
         W[g] += s[i];
-        if (!(kWtItems[i].flags & WTF_WEAPON)) Ws[g] += s[i];
-        D[g] += kWtLSupply[i];
+        D[g] += kWtDefSupply[i];
     }
     if (W[DTG_LEGENDARY]) T += ch[DTG_LEGENDARY];
     if (W[DTG_MYTHIC]) T += ch[DTG_MYTHIC];
     m[DTG_N] = (double)T * (W[DTG_N] < WT_TOTAL ? W[DTG_N] : WT_TOTAL) / (double)WT_TOTAL;
     for (g = 0; g < DTG_N; ++g) {
-        k[g] = D[g] && Ws[g] ? (double)ch[g] * Ws[g] / D[g] : W[g] ? (double)ch[g] : 0.0;
+        k[g] = D[g] && W[g] ? (double)ch[g] * W[g] / D[g] : W[g] ? (double)ch[g] : 0.0;
         sum += k[g];
     }
     for (g = 0; g < DTG_N; ++g) m[g] = sum > 0.0 ? ((double)T - m[DTG_N]) * k[g] / sum : 0.0;

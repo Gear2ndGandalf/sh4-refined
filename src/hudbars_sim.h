@@ -979,4 +979,50 @@ static int HbWalterState2(int kind, int cls, int ai, int step, float hp, float h
         return gs;
     }
 }
+// v3.84 HS: Placement HUD keeps each bar on the row it first got. v3.83 ranked the drawn bars on every frame (locked target
+// first, then the nearest: hbhud_sim.h HbhPick) and drew rank j at row j, so a kill (the list closes up) or a change of
+// distance moved the rows. Now a slot table keyed by the being's identity (task pointer + spawn id: HbFind's key; a new being
+// in a reused task record has another id) holds the rows. A row is released when its owner is not among this frame's drawn
+// bars (its fade-out included: the bar leaves the list at alpha 0), so a fading bar never shares a row with a newcomer.
+// A newcomer takes the lowest free row (locked first, then nearest, ties by index). All rows taken: a newcomer is not shown,
+// except the locked target, which takes the row of the farthest unlocked bar (no other bar moves).
+#define HBS_SLOTS 4  // = hbhud_sim.h HBH_MAX (hudbars.inc checks)
+#define HBS_MAXN  64
+typedef struct { unsigned task[HBS_SLOTS], id[HBS_SLOTS]; int used[HBS_SLOTS]; } HbSlots;
+static void HbsClear(HbSlots *s) { int i; for (i = 0; i < HBS_SLOTS; ++i) s->used[i] = 0, s->task[i] = s->id[i] = 0u; }
+// the n drawn bars (any order) -> slotOut[i] = its row 0 .. HBS_SLOTS - 1, or -1 (not shown); returns the bars shown
+static int HbsAssign(HbSlots *s, int n, const unsigned *task, const unsigned *id, const float *dist, const int *locked, int *slotOut)
+{
+    int i, j, k, seen[HBS_SLOTS] = { 0 }, owner[HBS_SLOTS], shown = 0, done[HBS_MAXN];
+    if (!s || n <= 0 || !task || !id || !dist || !locked || !slotOut) return 0;
+    if (n > HBS_MAXN) n = HBS_MAXN;
+    for (j = 0; j < HBS_SLOTS; ++j) owner[j] = -1;
+    for (i = 0; i < n; ++i) {  // bars that already own a row keep it
+        slotOut[i] = -1, done[i] = 0;
+        for (j = 0; j < HBS_SLOTS; ++j)
+            if (s->used[j] && !seen[j] && s->task[j] == task[i] && s->id[j] == id[i]) {
+                slotOut[i] = j, seen[j] = 1, owner[j] = i, done[i] = 1, ++shown;
+                break;
+            }
+    }
+    for (j = 0; j < HBS_SLOTS; ++j) if (!seen[j]) s->used[j] = 0;  // owners that are gone: the row is free
+    for (;;) {  // newcomers: the locked one first, then the nearest
+        int best = -1;
+        for (i = 0; i < n; ++i) {
+            if (done[i]) continue;
+            if (best < 0 || (locked[i] && !locked[best]) || (locked[i] == locked[best] && dist[i] < dist[best])) best = i;
+        }
+        if (best < 0) break;
+        done[best] = 1;
+        for (j = 0; j < HBS_SLOTS && s->used[j]; ++j) {}
+        if (j == HBS_SLOTS && locked[best]) {  // full: the locked target replaces the farthest unlocked bar
+            for (k = 0; k < HBS_SLOTS; ++k)
+                if (owner[k] >= 0 && !locked[owner[k]] && (j == HBS_SLOTS || dist[owner[k]] > dist[owner[j]])) j = k;
+            if (j < HBS_SLOTS) slotOut[owner[j]] = -1, --shown;
+        }
+        if (j == HBS_SLOTS) continue;  // no row for it
+        s->used[j] = 1, s->task[j] = task[best], s->id[j] = id[best], slotOut[best] = j, owner[j] = best, ++shown;
+    }
+    return shown;
+}
 #endif

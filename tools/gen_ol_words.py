@@ -236,6 +236,15 @@ EXTRA += EXTRA383FL
 # v3.83 HB: Interface > Health Bars: the page's title (look.inc, page id 22) and the grey line of Opacity / Placement
 EXTRA383HB = [('OLW_T_HEALTH_BARS', 'T', 'Health Bars'), ('OLW_HEALTHBARS_GREY', 'D', 'Needs Health Bars on.')]
 EXTRA += EXTRA383HB
+# v3.84 PAGE: Effects > Environment > Fog (page id 24): the page's title (look.inc draws "Parent > Page"); the grey line is OLW_DOF_FOG_GREY
+EXTRA384 = [('OLW_T_FOG', 'T', 'Fog'), ('OLW_BACK_ENVIRONMENT', 'D', 'Back to Environment.')]
+EXTRA += EXTRA384
+# v3.84 MC: Controls > Camera > Steering > Mouse Sensitivity's grey line (camera.inc CmRowDesc)
+EXTRA384MC = [('OLW_STEERING_MOUSE_GREY', 'D', 'Needs Mouse Camera on.')]
+EXTRA += EXTRA384MC
+# v3.84 OB: Gameplay > Enemies > Seen in Visions: its grey line (obscure.inc ObRevRowDesc while Obscure Victims is Off)
+EXTRA384OB = [('OLW_ENEMIES_SEEN_IN_VISIONS_GREY', 'D', 'Needs Obscure Victims on.')]
+EXTRA += EXTRA384OB
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
 # (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'
 # order: test\layout_sim_test.c checks every key against WtKey)

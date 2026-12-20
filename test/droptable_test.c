@@ -18,40 +18,43 @@ static void Check(int ok, const char *what)
 }
 static void Say(const char *what, int ok) { printf("%s  %s\n", ok ? "ok  " : "FAIL", what); if (!ok) ++g_fail; }
 
-// ---- v3.77.1's weighted code, verbatim (the masses with the class's chances, the draw), as the reference of path 2
-static float RefMasses(int level, int cls, const unsigned *s, double *m)
+// ---- v3.84 FIX3: the reference of path 2 = tilt T1' (NOTES_RC "The tilt T1'"; v3.77.1's three-class code it replaced is retired
+// on purpose: five classes, weapons in the classes, the tilt against the DEFAULT shares). Written here from the definition, not a
+// call of DtMasses: W[g] = every stored share whose item's class (the default allocation) is g, the weapons' band included; D[g] =
+// kWtDefSupply's sum over the same items; T = (r + u) + c, + L / + M only when that class holds a share (float, in that order);
+// the weapons' band takes T x min(W_wpn, 10000) / 10000; class g's weight k = ch x W / D (ch when D = 0, 0 when W = 0); the rest
+// of T is split by k. ch = the five chances after the level factor.
+static float RefMassesT1(const float *ch, const unsigned *s, double *m)
 {
-    const float r = DropClassChance(level, cls, DRG_RARE), n = DropClassChance(level, cls, DRG_UNCOMMON),
-                c = DropClassChance(level, cls, DRG_COMMON), T = r + n + c;
-    unsigned W[DRW_N] = { 0, 0, 0, 0 };
-    double k[DRG_N], sum = 0.0;
+    unsigned W[DRW_N], D[DRW_N];
+    double k[DRG_N], ksum = 0.0;
+    float T;
     int i, g;
-    for (i = 0; i < WT_N_SUPPLY; ++i) W[kWtSupply[i].drop] += s[i];
+    for (g = 0; g < DRW_N; ++g) W[g] = D[g] = 0;
+    for (i = 0; i < WT_N_SUPPLY; ++i) W[kWtItems[i].drop] += s[i], D[kWtItems[i].drop] += kWtDefSupply[i];
+    T = ch[DRG_RARE] + ch[DRG_UNCOMMON] + ch[DRG_COMMON];
+    if (W[DRG_LEGENDARY]) T += ch[DRG_LEGENDARY];
+    if (W[DRG_MYTHIC]) T += ch[DRG_MYTHIC];
     m[DRG_WEAPON] = (double)T * (W[DRG_WEAPON] < WT_TOTAL ? W[DRG_WEAPON] : WT_TOTAL) / (double)WT_TOTAL;
     for (g = 0; g < DRG_N; ++g) {
-        const unsigned d = DropWtD(g);
-        k[g] = d ? (double)DropClassChance(level, cls, g) * W[g] / d : 0.0;
-        sum += k[g];
+        k[g] = !W[g] ? 0.0 : D[g] ? (double)ch[g] * W[g] / D[g] : (double)ch[g];
+        ksum += k[g];
     }
-    for (g = 0; g < DRG_N; ++g) m[g] = sum > 0.0 ? ((double)T - m[DRG_WEAPON]) * k[g] / sum : 0.0;
+    for (g = 0; g < DRG_N; ++g) m[g] = ksum > 0.0 ? ((double)T - m[DRG_WEAPON]) * k[g] / ksum : 0.0;
     return T;
 }
 // ch: NULL = the class's chances; else the row's (for the edited-row reference)
 static int RefDecideW(int level, int cls, const float *ch, unsigned key, const DropWtIn *in, int forceW)
 {
     double m[DRW_N];
-    float u, T;
-    int band, e, nE;
+    float u, T, cc[DRG_N];
+    int band, e, nE, g0;
     unsigned tot;
     if (level <= 0 || level >= DROP_LEVELS || cls < 0 || cls >= DRC_N) return 0;
     if (in->legacy && !forceW) return DropDecideClass(level, cls, key, in->owned);
     u = DropU01(key, 12);
-    if (ch) {
-        float cc[3] = { ch[0], ch[1], ch[2] };
-        T = DtMasses(cc, in->s, NULL, m);  // (the arithmetic of RefMasses with the row's chances)
-    } else {
-        T = RefMasses(level, cls, in->s, m);
-    }
+    for (g0 = 0; g0 < DRG_N; ++g0) cc[g0] = ch ? ch[g0] : kDropClassNormal[cls][g0] * kDropRates[level].mult;  // (the five chances)
+    T = RefMassesT1(cc, in->s, m);
     if (!(u < T)) return 0;
     if (!in->tilt) {
         e = DropWtPickIn(in->s, NULL, in->elig, -1, DropU01(key, DROP_SALT_FLAT), &nE, &tot);
@@ -108,10 +111,10 @@ static void TestDefaults(void)
         ok = DtAllDefault(&t) && !t.dirty;
         for (r = 0; r < DT_ROWS; ++r) {
             const int c = kDtRowClass[r];
-            const float any = c == DTK_NONE ? 0.0f : DtChanceF(t.num[r][0]) + DtChanceF(t.num[r][1]) + DtChanceF(t.num[r][2]);
+            const float any = c == DTK_NONE ? 0.0f : DtChanceF(t.num[r][0]) + DtChanceF(t.num[r][1]) + DtChanceF(t.num[r][2]) + DtChanceF(t.num[r][3]) + DtChanceF(t.num[r][4]);
             ok &= c == DTK_NONE ? (any == 0.0f) : (fabs(any - 0.25f) < 1e-6);
         }
-        Say("a fresh table is all default and every row but Whitestool totals 25 % on Normal (v3.83 DS: was 12 %)", ok);
+        Say("a fresh table is all default and every row but Whitestool totals 25 % on Normal (v3.83 DS: was 12 %; v3.84 RC: five cells C U R L M)", ok);
     }
 }
 static void TestParse(void)
@@ -214,8 +217,8 @@ static void TestDefaultTable(void)
     }
     printf("      path 1: %lld decisions, %lld differ; path 2 (ClassTilt 1): %lld, %lld differ; path 2 (ClassTilt 0): %lld, %lld differ\n", n1, bad1, n2, bad2, n3, bad3);
     Say("default table, legacy weights: every decision = DropDecideClass (26 rows x 3 levels x 4 gun masks x 2000 keys)", bad1 == 0 && n1 >= 26 * 3 * 4 * 2000);
-    Say("default table, custom weights (ClassTilt 1): every decision = v3.77.1's weighted code", bad2 == 0);
-    Say("default table, custom weights (ClassTilt 0): every decision = v3.77.1's weighted code", bad3 == 0);
+    Say("default table, custom weights (ClassTilt 1): every decision = the T1' reference (v3.84 RC; v3.77.1's draw retired)", bad2 == 0 && n2 >= 26 * 3 * 4 * 2000);
+    Say("default table, custom weights (ClassTilt 0): every decision = the T1' reference (v3.84 RC; v3.77.1's draw retired)", bad3 == 0 && n3 >= 26 * 3 * 4 * 2000);
 }
 static void TestEditedRow(void)  // path 2 with a changed row = the weighted code with the row's chances
 {
@@ -233,17 +236,17 @@ static void TestEditedRow(void)  // path 2 with a changed row = the weighted cod
                     const unsigned key = KeyOf(i, 99);
                     DropWtIn in;
                     DropWtOut o;
-                    float ch[3];
-                    int a, b;
+                    float ch[DRG_N];
+                    int a, b, g;
                     memset(&in, 0, sizeof in);
                     in.s = leg ? legacy : custom, in.legacy = leg, in.tilt = leg ? 1 : tilt, in.owned = 3, in.elig = EligAll();
-                    ch[0] = DtChanceF(20000) * kDropRates[level].mult, ch[1] = DtChanceF(3000) * kDropRates[level].mult, ch[2] = DtChanceF(700) * kDropRates[level].mult;
+                    for (g = 0; g < DRG_N; ++g) ch[g] = DtChanceF(tb.num[0][g]) * kDropRates[level].mult;  // (20, 3, 0.7 + the row's L / M)
                     a = DropDecideRow(level, DRC_WEAK, &tb, 0, key, &in, &o);
                     b = RefDecideW(level, DRC_WEAK, ch, key, &in, 1);
                     ++n, bad += a != b, hits += a != 0;
                 }
     printf("      edited row: %lld decisions, %lld differ, %lld drops\n", n, bad, hits);
-    Say("an edited row = the weighted draw with the row's three chances (legacy weights too: the two-stage draw)", bad == 0 && hits > 1000);
+    Say("an edited row = the T1' reference with the row's five chances (legacy weights too: the weighted draw, ClassTilt 1)", bad == 0 && hits > 1000);
 }
 // 3 sigma for the "any item" total; 4 sigma for each of the 34 items (about 200 item comparisons run: at 3 sigma one would fail by
 // chance in most runs, whatever the keys)
@@ -268,10 +271,25 @@ static void TestNominal(void)
             for (i = 0; i < DT_CELLS; ++i) ok &= p[i] >= 0.0;
         }
     Say("DtNominal without a cell: every row's sum is its three numbers' total (25 %; Whitestool 0)", ok);
-    // legacy shares: the closed form of v3.64 (Drink = c/3, Kit = u 2/3, Candle = u/3, Medallion = r/4 ...)
+    // v3.84 FIX3: v3.64's closed form (Drink = c/3 ...) is retired (NOTES_RC: the v3.64 draw and its three classes); the v3.64 shares
+    // now follow T1': p(item) = its class's mass (RefMassesT1) x its share / the class's shares. Hummer: the Rare class holds only
+    // weapons (0 in the v3.64 list), so its chance is spread over the others; the sum stays the row's 25 %.
     sum = DtNominal(&tb, 1.0f, 0, legacy, 1, p);
-    ok = fabs(p[WtItemIndex(0x09)] - 0.23854 / 3.0) < 1e-7 && fabs(p[WtItemIndex(0x0B)] - 0.01042 * 2.0 / 3.0) < 1e-7 && fabs(p[WtItemIndex(0x08)] - 0.00104 / 4.0) < 1e-7;
-    Say("DtNominal with the legacy shares gives v3.64's closed form (Drink 1/3 of common, Kit 2/3 of uncommon, Medallion 1/4 of rare)", ok);
+    {
+        float ch[DRG_N];
+        double m[DRW_N];
+        unsigned W[DRW_N] = { 0 };
+        int g;
+        for (g = 0; g < DRG_N; ++g) ch[g] = DtChanceF(tb.num[0][g]);
+        RefMassesT1(ch, legacy, m);
+        for (i = 0; i < DT_CELLS; ++i) W[kWtItems[i].drop] += legacy[i];
+        ok = fabs(sum - 0.25) < 1e-6 && W[DRG_RARE] == 0 && fabs(p[WtItemIndex(0x09)] - p[WtItemIndex(0x01)]) < 1e-12 && p[WtItemIndex(0x09)] > 0.0;
+        for (i = 0; i < DT_CELLS; ++i) {
+            const int b = kWtItems[i].drop;
+            ok &= fabs(p[i] - (W[b] ? m[b] * legacy[i] / W[b] : 0.0)) < 1e-9;
+        }
+    }
+    Say("DtNominal with the v3.64 shares follows T1' (each item = its class's mass x share / class shares; v3.64's closed form retired)", ok);
     // 2. one cell changes only that item and the sum
     for (si = 0, ok = 1; si < 2; ++si) {
         sum = DtNominal(&tb, 1.0f, 3, sets[si], 1, p);
@@ -423,7 +441,12 @@ static void TestEditApi(void)
     v = DtSetNum(&t, 0, DTG_COMMON, 50000, legacy, 1);
     Say("a number up to 100 % is stored when the total fits (Hummer common 50 %)", v == 50000 && t.dirty && t.num[0][0] == 50000);
     v = DtSetNum(&t, 0, DTG_COMMON, 100000, legacy, 1);
-    ok = DtFits(&t, 0, legacy, 1) && DtAnyItemNormal(&t, 0, legacy, 1) <= 1.0 + 1e-9 && v == t.num[0][0] && v >= 98000 && v < 100000;
+    // v3.84 FIX3: the room left = 100 % - the row's other four numbers (3 + 0.6 + 0.1 + 0.05: under T1' the L / M chances count, as
+    // their classes hold a v3.64 share: Ampoule / the Mythic three); was >= 98 with v3.83's three-number rows (the retired arithmetic)
+    {
+        const long room = 100000L - (long)t.num[0][1] - (long)t.num[0][2] - (long)t.num[0][3] - (long)t.num[0][4];
+        ok = DtFits(&t, 0, legacy, 1) && DtAnyItemNormal(&t, 0, legacy, 1) <= 1.0 + 1e-9 && v == (int)t.num[0][0] && labs((long)v - room) <= 1 && room == 96250;
+    }
     Say("a number past the room left is clamped to the largest that fits (the row's total stays <= 100 %)", ok);
     {
         DtTable w = t;
@@ -496,7 +519,7 @@ static void TestSections(void)
     lenT = DtFormatTableSect(&t, NULL, 0, sT, sizeof sT);
     lenF = DtFormatFineSect(&t, NULL, 0, sF, sizeof sF);
     Say("an untouched table writes the 21 page rows and no ini-only row; [DropFine] writes no key", lenT > 0 && Lines(sT) == 21 && lenF > 0 && Lines(sF) == 0);
-    ok = HasLine(sT, "Hummer=23.854, 1.042, 0.104") && HasLine(sT, "Cynthia=10.417, 8.333, 6.25") && HasLine(sT, "Walter=14.584, 8.333, 2.083");
+    ok = HasLine(sT, "Hummer=21.25, 3, 0.6, 0.1, 0.05") && HasLine(sT, "Cynthia=10.5, 8, 5, 1, 0.5") && HasLine(sT, "Walter=11, 8, 3.5, 1.5, 1");
     Say("the 21 keys read as the plan's section 4 shows them", ok);
     DtSetNum(&t, DTR_PATIENT, DTG_COMMON, 8000, legacy, 1);
     DtSetNum(&t, 0, DTG_COMMON, 5123, legacy, 1);
@@ -519,7 +542,7 @@ static void TestSections(void)
         Say("a bad row = its default (flagged), a row over 100 % scaled (flagged), unknown keys counted, the first of a repeated cell counts", ok);
         memcpy(oT, kT, sizeof kT);
         n = DtFormatTableSect(&u, oT, (unsigned)sizeof kT - 1, sT, sizeof sT);
-        ok = n > 0 && HasLine(sT, "Foo=1") && !HasLine(sT, "Andrew=1,2") && HasLine(sT, "Andrew=10.417, 8.333, 6.25") ;
+        ok = n > 0 && HasLine(sT, "Foo=1") && !HasLine(sT, "Andrew=1,2") && HasLine(sT, "Andrew=10.5, 8, 5, 1, 0.5") ;
         memcpy(oF, kF, sizeof kF);
         n = DtFormatFineSect(&u, oF, (unsigned)sizeof kF - 1, sF, sizeof sF);
         {
@@ -542,7 +565,7 @@ static void TestLogHealth(void)
     DtTable t;
     int i, ok = 1;
     DtInit(&t);
-    for (i = 0; i < 9; ++i) ok &= i == 9 || t.num[i][0] + t.num[i][1] + t.num[i][2] == 25000u || i == 9;
+    for (i = 0; i < 9; ++i) ok &= i == 9 || t.num[i][0] + t.num[i][1] + t.num[i][2] + t.num[i][3] + t.num[i][4] == 25000u || i == 9;
     Say("every monster row of the shipped table sums to 25 % (the no-drop check's floor stays kDropRates.common)", ok);
 }
 

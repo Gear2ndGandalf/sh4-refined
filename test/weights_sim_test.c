@@ -71,7 +71,7 @@ static void TestTables(void)
         if (t->flags & WTF_WEAPON) {
             ++nw;
             CHECK(RzIsHenryWeapon(t->item), "%s 0x%02X is a Henry weapon", t->key, t->item);
-            CHECK(t->drop == WTD_WEAPON && t->group != WTG_SUPPLIES, "%s weapon group", t->key);
+            CHECK(t->drop < WTD_WEAPON && t->group != WTG_SUPPLIES, "%s weapon group (v3.84 RC: every weapon classed)", t->key);
         } else {
             CHECK(RzIsConsumable(t->item) && t->group == WTG_SUPPLIES && t->drop != WTD_WEAPON, "%s consumable", t->key);
         }
@@ -156,14 +156,16 @@ static void TestVectors(void)
         if (kWtItems[i].flags & WTF_WEAPON) CHECK(kWtLItems[i] == (place ? 22u : 0u), "L_items weapon %s", kWtItems[i].key);
         CHECK(!(kWtItems[i].flags & WTF_WEAPON) || !kWtLSupply[i], "L_supply weapon %s 0", kWtItems[i].key);
     }
-    for (k = 0, g = 0; k < 34; ++k) g += (kWtItems[k].drop == WTD_COMMON) * kWtLSupply[k];
-    CHECK(g == 9543u, "common 9543 (%u)", g);
-    for (k = 0, g = 0; k < 34; ++k) g += (kWtItems[k].drop == WTD_UNCOMMON) * kWtLSupply[k];
-    CHECK(g == 417u, "uncommon 417 (%u)", g);
-    for (k = 0, g = 0; k < 34; ++k) g += (kWtItems[k].drop == WTD_RARE) * kWtLSupply[k];
-    CHECK(g == 40u, "rare 40 (%u)", g);
-    CHECK(WtMaskDropGroup(WTD_COMMON) == (WT_BIT(0) | WT_BIT(3) | WT_BIT(4)) && WtMaskDropGroup(WTD_UNCOMMON) == (WT_BIT(2) | WT_BIT(6)) &&
-          WtMaskDropGroup(WTD_RARE) == (WT_BIT(1) | WT_BIT(5) | WT_BIT(7) | WT_BIT(8)), "drop groups as drops.inc");
+    {   // v3.84 RC: the default shares' class sums (the T1' tilt reference) and the supplies' classes
+        static const unsigned kSum[WTD_N] = { 8290, 1400, 240, 40, 30, 0 };
+        for (i = 0; i < WTD_N; ++i) {
+            for (k = 0, g = 0; k < 34; ++k) g += (kWtItems[k].drop == i) * kWtDefSupply[k];
+            CHECK(g == kSum[i], "class %d default sum %u (want %u)", i, g, kSum[i]);
+        }
+    }
+    CHECK((WtMaskDropGroup(WTD_COMMON) & 0x1FF) == (WT_BIT(0) | WT_BIT(3)) && (WtMaskDropGroup(WTD_UNCOMMON) & 0x1FF) == (WT_BIT(2) | WT_BIT(4) | WT_BIT(6)) &&
+          (WtMaskDropGroup(WTD_RARE) & 0x1FF) == 0 && (WtMaskDropGroup(WTD_LEGENDARY) & 0x1FF) == WT_BIT(1) &&
+          (WtMaskDropGroup(WTD_MYTHIC) & 0x1FF) == (WT_BIT(5) | WT_BIT(7) | WT_BIT(8)) && !WtMaskDropGroup(WTD_WEAPON), "drop groups as drops.inc (v3.84 RC)");
     // L_enemy: ratio 1 on the 15 v3.64 targets in kWtEnemies order
     for (i = 0; i < WT_N_ENEMIES; ++i) ones[i] = kWtEnemies[i].target < 15 ? 1u : 0u;
     WtApportion(WT_TOTAL, ones, WT_N_ENEMIES, v);
@@ -189,16 +191,21 @@ static void TestVectors(void)
             const int club = (kWtItems[i].flags & WTF_BREAKABLE) != 0, weapon = (kWtItems[i].flags & WTF_WEAPON) != 0;
             tot[0] += kWtDefItems[i], tot[1] += kWtDefSupply[i];
             if (weapon) wp[0] += kWtDefItems[i], wp[1] += kWtDefSupply[i];
-            CHECK(!weapon || (kWtDefItems[i] == (club ? 25u : 100u) && kWtDefSupply[i] == (club ? 42u : 417u)), "weapon default %s", kWtItems[i].key);
+            static const unsigned kWpn[WTD_N] = { 94, 80, 60, 20, 0, 0 };  // v3.84 RC: one share per weapon inside its class
+            CHECK(!weapon || (kWtDefItems[i] == (club ? 25u : 100u) && kWtItems[i].drop < WTD_MYTHIC && kWtDefSupply[i] == kWpn[kWtItems[i].drop] &&
+                              kWtOldDefSupply379[i] == (club ? 42u : 417u)), "weapon default %s", kWtItems[i].key);
         }
-        CHECK(tot[0] == 10000u && tot[1] == 10000u && wp[0] == 1600u && wp[1] == 5925u, "default lists: sums %u %u, weapons %u %u", tot[0], tot[1], wp[0], wp[1]);
-        {   // the nine other entries are L_items' / L_supply's own, WtApportion'd to what the weapons leave
+        CHECK(tot[0] == 10000u && tot[1] == 10000u && wp[0] == 1600u && wp[1] == 2042u, "default lists: sums %u %u, weapons %u %u", tot[0], tot[1], wp[0], wp[1]);
+        {   // the nine other entries are L_items' / L_supply's own, WtApportion'd to what the weapons leave (v3.84 RC: v3.79's supply list = the old default)
             unsigned a[9], b[9];
+            static const unsigned kSup[9] = { 3534, 20, 360, 3534, 240, 10, 240, 10, 10 };
             WtApportion(8400u, kWtLItems, 9, a), WtApportion(4075u, kWtLSupply, 9, b);
-            for (j = 0; j < 9; ++j) CHECK(a[j] == kWtDefItems[j] && b[j] == kWtDefSupply[j], "non-weapon default %d", j);
+            for (j = 0; j < 9; ++j) CHECK(a[j] == kWtDefItems[j] && b[j] == kWtOldDefSupply379[j] && kWtDefSupply[j] == kSup[j], "non-weapon default %d", j);
+            for (j = 9, a[0] = 0; j < 34; ++j) a[0] += kWtOldDefSupply379[j];
+            CHECK(a[0] == 5925u, "v3.79's weapons 5925");
         }
         CHECK(!WtLegacyItems(kWtDefItems, WT_RZI_ALL, 0, 0) && WtLegacyItems(kWtLItems, WT_RZI_ALL, 0, 0), "legacy placement draw: only the v3.64 list");
-        CHECK(!WtLegacySupply(kWtDefSupply, 1) && WtLegacySupply(kWtLSupply, 1), "legacy drops: only the v3.64 list");
+        CHECK(!WtLegacySupply(kWtDefSupply, 1) && !WtLegacySupply(kWtLSupply, 1) && !WtLegacySupply(kWtOldDefSupply379, 1), "legacy drops: retired (v3.84 RC)");
     }
 }
 
@@ -799,7 +806,7 @@ static void TestLegacy(void)
     memcpy(s, kWtLItems, sizeof kWtLItems), s[0] = 2122, s[2] = 1305;
     CHECK(!WtLegacyItems(s, WT_RZI_ALL, 0, 0), "L_items with 1 bp moved (Drink 2122, Kit 1305)");
     // Supply
-    CHECK(WtLegacySupply(kWtLSupply, 1) && !WtLegacySupply(kWtLSupply, 0), "L_supply, ClassTilt 1 only");
+    CHECK(!WtLegacySupply(kWtLSupply, 1) && !WtLegacySupply(kWtLSupply, 0), "L_supply: v3.64's draw retired (v3.84 RC)");
     memcpy(s, kWtLSupply, sizeof kWtLSupply), s[0] = 3182, s[6] = 138;
     CHECK(!WtLegacySupply(s, 1), "L_supply with 1 bp moved (Drink 3182, Candle 138)");
     // WtAllOnEqual

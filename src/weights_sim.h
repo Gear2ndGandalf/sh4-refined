@@ -117,39 +117,39 @@ enum { WTD_COMMON, WTD_UNCOMMON, WTD_RARE, WTD_LEGENDARY, WTD_MYTHIC, WTD_WEAPON
 typedef struct { const char *key; unsigned char item, group, drop; unsigned short flags; } WtItemEntry;
 static const WtItemEntry kWtItems[WT_N_ITEMS] = {
     { "Drink", 0x09, WTG_SUPPLIES, WTD_COMMON, 0 },
-    { "Ampoule", 0x0A, WTG_SUPPLIES, WTD_RARE, 0 },
+    { "Ampoule", 0x0A, WTG_SUPPLIES, WTD_LEGENDARY, 0 },
     { "Kit", 0x0B, WTG_SUPPLIES, WTD_UNCOMMON, 0 },
     { "PistolAmmo", 0x01, WTG_SUPPLIES, WTD_COMMON, WTF_NEED_PISTOL },
-    { "RevolverAmmo", 0x02, WTG_SUPPLIES, WTD_COMMON, WTF_NEED_REVOLVER },
-    { "SilverAmmo", 0x03, WTG_SUPPLIES, WTD_RARE, WTF_NEED_PISTOL },
+    { "RevolverAmmo", 0x02, WTG_SUPPLIES, WTD_UNCOMMON, WTF_NEED_REVOLVER },
+    { "SilverAmmo", 0x03, WTG_SUPPLIES, WTD_MYTHIC, WTF_NEED_PISTOL },
     { "Candle", 0x04, WTG_SUPPLIES, WTD_UNCOMMON, 0 },
-    { "Medallion", 0x08, WTG_SUPPLIES, WTD_RARE, 0 },
-    { "Sword", 0x05, WTG_SUPPLIES, WTD_RARE, 0 },
-    { "SteelPipe", 0x12, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED | WTF_PIPE_GUARD },  // v3.67 WP367
-    { "Knife", 0x13, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED },
-    { "Bat", 0x14, WTG_MELEE, WTD_WEAPON, WTF_WEAPON },
-    { "WineBottle", 0x2D, WTG_MELEE, WTD_WEAPON, WTF_WEAPON },
-    { "Spade", 0x2F, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED | WTF_HOOK_SCRIPT },  // v3.67 WP367
-    { "Axe", 0x30, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_HOOK_SCRIPT },       // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
-    { "Pickaxe", 0x31, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_HOOK_SCRIPT },   // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
-    { "Chainsaw", 0x35, WTG_MELEE, WTD_WEAPON, WTF_WEAPON | WTF_HOOK_SCRIPT },  // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
-    { "Driver", 0x15, WTG_LONG, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Wood3", 0x17, WTG_LONG, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron3", 0x19, WTG_LONG, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron4", 0x1B, WTG_LONG, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron5", 0x1D, WTG_LONG, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron6", 0x1F, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron7", 0x21, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron8", 0x23, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron9", 0x25, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
-    { "PitchingWedge", 0x27, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
-    { "SandWedge", 0x29, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Putter", 0x2B, WTG_SHORT, WTD_WEAPON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Pistol", 0x10, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP | WTF_NO_TEXT },  // v3.67 WP367
-    { "Revolver", 0x11, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_HOOK_SCRIPT },  // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
-    { "StunGun", 0x32, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED },
-    { "BugSpray", 0x33, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON },
-    { "Torch", 0x34, WTG_OTHERS, WTD_WEAPON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP | WTF_NO_TEXT },  // v3.67 WP367
+    { "Medallion", 0x08, WTG_SUPPLIES, WTD_MYTHIC, 0 },
+    { "Sword", 0x05, WTG_SUPPLIES, WTD_MYTHIC, 0 },
+    { "SteelPipe", 0x12, WTG_MELEE, WTD_COMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED | WTF_PIPE_GUARD },  // v3.67 WP367
+    { "Knife", 0x13, WTG_MELEE, WTD_COMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED },
+    { "Bat", 0x14, WTG_MELEE, WTD_UNCOMMON, WTF_WEAPON },
+    { "WineBottle", 0x2D, WTG_MELEE, WTD_COMMON, WTF_WEAPON },
+    { "Spade", 0x2F, WTG_MELEE, WTD_RARE, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED | WTF_HOOK_SCRIPT },  // v3.67 WP367
+    { "Axe", 0x30, WTG_MELEE, WTD_RARE, WTF_WEAPON | WTF_HOOK_SCRIPT },       // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
+    { "Pickaxe", 0x31, WTG_MELEE, WTD_LEGENDARY, WTF_WEAPON | WTF_HOOK_SCRIPT },   // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
+    { "Chainsaw", 0x35, WTG_MELEE, WTD_UNCOMMON, WTF_WEAPON | WTF_HOOK_SCRIPT },  // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
+    { "Driver", 0x15, WTG_LONG, WTD_UNCOMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Wood3", 0x17, WTG_LONG, WTD_UNCOMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron3", 0x19, WTG_LONG, WTD_UNCOMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron4", 0x1B, WTG_LONG, WTD_UNCOMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron5", 0x1D, WTG_LONG, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron6", 0x1F, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron7", 0x21, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron8", 0x23, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron9", 0x25, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "PitchingWedge", 0x27, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "SandWedge", 0x29, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Putter", 0x2B, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Pistol", 0x10, WTG_OTHERS, WTD_COMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP | WTF_NO_TEXT },  // v3.67 WP367
+    { "Revolver", 0x11, WTG_OTHERS, WTD_RARE, WTF_WEAPON | WTF_HOOK_SCRIPT },  // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
+    { "StunGun", 0x32, WTG_OTHERS, WTD_RARE, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED },
+    { "BugSpray", 0x33, WTG_OTHERS, WTD_UNCOMMON, WTF_WEAPON },
+    { "Torch", 0x34, WTG_OTHERS, WTD_COMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP | WTF_NO_TEXT },  // v3.67 WP367
 };
 #define kWtSupply kWtItems
 static int WtItemIndex(int item)  // the entry of an item id (-1 = not in the lists)
@@ -349,13 +349,33 @@ static const unsigned kWtDefItems[WT_N_ITEMS] = {
     25, 25, 25, 25, 25, 25, 25,                       // 6 / 7 / 8 / 9-Iron, Pitching / Sand Wedge, Putter
     100, 100, 100, 100, 100,                          // Pistol, Revolver, Stun Gun, Bug Spray, Torch
 };
-static const unsigned kWtDefSupply[WT_N_SUPPLY] = {
+// v3.84 RC: v3.79's Supply Weights defaults (v3.79 .. v3.83, every shipped preset text and pack built from them): an OLD default. A
+// [SupplyWeights] list that parses to exactly this (or to v3.64's kWtLSupply) reads as the new defaults (WtSupplyIsOldDefault in WtParse).
+static const unsigned kWtOldDefSupply379[WT_N_SUPPLY] = {
     1296, 4, 114, 1296, 1296, 4, 57, 4, 4,
     417, 417, 417, 417, 417, 417, 417, 417,
     42, 42, 42, 42, 42,
     42, 42, 42, 42, 42, 42, 42,
     417, 417, 417, 417, 417,
 };
+// v3.84 RC (INV_RARITY 5.2 re-derived for the user's classes, NOTES_RC): every weapon is classed (none By Share); a share splits its class's
+// chance and, under the T1' tilt (DtMasses), the defaults give every class exactly its chance. Common: Drink / Pistol Bullets 3534 each, the
+// 13 common weapons 94 each; Uncommon: Kit 360, Candle 240, Revolver Bullets 240, the 7 uncommon weapons 80 each; Rare: the 4 weapons 60 each;
+// Legendary: Ampoule 20, Pickaxe 20; Mythic: Silver Bullets, Saint Medallion, Sword 10 each. Sum 10000. On a weak enemy at x1: a common weapon
+// 0.241 %, an uncommon one 0.171 %, a rare one 0.150 %, a Legendary item 0.050 %, a Mythic item 0.0167 %; weapons 4.98 % of the 25 %.
+static const unsigned kWtDefSupply[WT_N_SUPPLY] = {
+    3534, 20, 360, 3534, 240, 10, 240, 10, 10,  // Drink, Ampoule, Kit, Pistol / Revolver / Silver Bullets, Candle, Medallion, Sword
+    94, 94, 80, 94, 60, 60, 20, 80,             // Steel Pipe, Knife, Bat, Wine Bottle, Spade, Axe, Pickaxe, Chainsaw
+    80, 80, 80, 80, 94,                         // Driver, 3-Wood, 3 / 4 / 5-Iron
+    94, 94, 94, 94, 94, 94, 94,                 // 6 / 7 / 8 / 9-Iron, Pitching / Sand Wedge, Putter
+    94, 60, 60, 80, 94,                         // Pistol, Revolver, Stun Gun, Bug Spray, Torch
+};
+// v3.84 RC: 1 when a parsed [SupplyWeights] list is an OLD shipped default: v3.79's (kWtOldDefSupply379) or v3.64's (kWtLSupply; its legacy
+// draw is retired). Whole-list compare after WtApportion(10000): one edit re-normalises all 34, so a per-key compare means nothing.
+static int WtSupplyIsOldDefault(const unsigned *s)
+{
+    return !memcmp(s, kWtOldDefSupply379, sizeof kWtOldDefSupply379) || !memcmp(s, kWtLSupply, sizeof kWtLSupply);
+}
 // L_enemy (r3): v3.64's 15 targets alike (ratio 1 each in kWtEnemies order, ties to the lower index): ten 667, five
 // 666, the six new 0. A compatibility vector only, never the default.
 static const unsigned kWtLEnemy[WT_N_ENEMIES] = {
@@ -537,9 +557,11 @@ static int WtLegacyItems(const unsigned *s, int itemsMode, int rerollScales, int
 {
     return !rerollScales && itemsMode == WT_RZI_ALL && !weaponsOut && !memcmp(s, kWtLItems, sizeof kWtLItems);
 }
+// v3.84 RC: v3.64's supply draw is RETIRED (INV_RARITY 6.1 item 5): never taken (v3.64's L_supply now reads as an old default, WtParse)
 static int WtLegacySupply(const unsigned *s, int classTilt)  // s[34]; ClassTilt = [SupplyWeights] ClassTilt (default 1)
 {
-    return classTilt == 1 && !memcmp(s, kWtLSupply, sizeof kWtLSupply);
+    (void)s, (void)classTilt;
+    return 0;
 }
 // v3.80 G1: v3.64's draw also needs the default allocation (a moved item changes which band it is in)
 static int WtLegacySupplyRar(const unsigned *s, int classTilt, const unsigned char *rar) { return WtLegacySupply(s, classTilt) && WtRarIsDefault(rar); }
@@ -901,6 +923,7 @@ typedef struct {
     unsigned splits;  // WTS_* applied (one log line each)
     int allZero;      // the section summed to 0: defaults
     int unknown;      // lines with a key of no entry (ignored)
+    int oldDefault;   // v3.84 RC: [SupplyWeights] was an old shipped default (v3.79's or v3.64's list): read as the new defaults
 } WtParseInfo;
 static int WtLineKey(const char *line, const char *key, const char **val)  // "key = value": 1 and *val when the key matches
 {
@@ -998,6 +1021,11 @@ static int WtParse(int list, const char *sect, unsigned len, unsigned *s, WtPars
         return 0;
     }
     WtApportion64(WT_TOTAL, r, n, s);
+    if (list == WT_SUPPLY && WtSupplyIsOldDefault(s)) {  // v3.84 RC: the read rule (an old shipped default reads as the new one; nothing written)
+        info->oldDefault = 1;
+        memcpy(s, def, sizeof(unsigned) * (size_t)n);
+        return 0;
+    }
     return 1;
 }
 // the section for WritePrivateProfileSectionA: "Key=value\0" per entry in table order, then a "\0". Returns the offset

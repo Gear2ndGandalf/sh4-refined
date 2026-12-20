@@ -109,15 +109,20 @@ static float VeKFor(const void *task)  // this frame's drawn level of a veiled g
     return e ? e->drawn : 1.0f;
 }
 
-static int VlDraw(const void *taskV, void *modelV)
+static float VeVisFor(const void *task)  // v3.84 OB: this ghost's eased veil level, no flicker (1 = veil off / not play)
 {
-    const BYTE *task = (const BYTE *)taskV;
-    BYTE *model = (BYTE *)modelV;
+    const VeEnt *e;
+    if (!VeOn() || !VePlayOrPause()) return 1.0f;
+    e = VeFind(task);
+    return e ? e->vis : 1.0f;
+}
+// the veil's per-frame step for one ghost (v3.84 OB: out of VlDraw, so Ghostly's draw uses the same entry): 0 = *pe set,
+// -1 = not veiled here (a cut-scene, not a veiled kind, a fault: the caller's own path)
+static int VeEntStep(const BYTE *task, VeEnt **pe, int *ppd, float *pown)
+{
     VeEnt *e = NULL;
-    int pd = FI_PD_PLAIN, mode, r;
-    float own = 0.0f, t, d = 1.0e9f;
-    if (ObHides(task)) return 0;  // v3.83 OV: Obscure Victims: no draw, no collector (no glow / aura entry, lens bulge, After Shock or preview copy)
-    if (!VeOn() || !task || !model) return -1;
+    int pd = FI_PD_PLAIN;
+    float own = 0.0f, d = 1.0e9f;
     __try {
         int kind = 0, type, phase;
         DWORD fn;
@@ -157,6 +162,49 @@ static int VlDraw(const void *taskV, void *modelV)
         VeFailNow("the ghost read", GetExceptionCode());
         return -1;  // (nothing drawn yet: the v3.80 path runs)
     }
+    *pe = e, *ppd = pd, *pown = own;
+    return 0;
+}
+// v3.84 OB: Seen in Visions Ghostly: an obscured victim while a view reveals it. The Lens' collector (it reacts) and, under
+// Spirit Vision, the glow's list (VlGlowK / VlAuraK scale it to 35 %); no other collector (After Shock, preview, Death
+// Presence would copy a full body). The body: 0x45C880 at 1 - ObGhostK (about 30 %, x the veil's eased level when the Lens
+// is alive: unseen beyond its 1100 / 1300 units, faded in and out, no flicker). Returns 0 (the stock draw is skipped).
+static int VlGhostDraw(const BYTE *task, BYTE *model)
+{
+    float veil = 1.0f, k;
+    if (!model) return 0;
+    if (VeOn()) {
+        VeEnt *e = NULL;
+        int pd;
+        float own;
+        veil = VeEntStep(task, &e, &pd, &own) == 0 && e ? e->vis : 0.0f;  // (a veil fault: nothing drawn, Hidden)
+    }
+    LnCollect(task, model);
+    if (GvLive()) GvCollect(task, model);
+    k = ObGhostK(veil, (double)GetTickCount() * 0.001);
+    if (k < LV_T_MIN || g_obGhostFail) return 0;
+    __try {
+        FI_SEE_THROUGH(model, 1.0f - k);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        ObGhostFailNow("the see-through draw faulted");
+        return 0;
+    }
+    InterlockedExchange(&g_thermHot, 0);
+    return 0;
+}
+
+static int VlDraw(const void *taskV, void *modelV)
+{
+    const BYTE *task = (const BYTE *)taskV;
+    BYTE *model = (BYTE *)modelV;
+    VeEnt *e = NULL;
+    int pd = FI_PD_PLAIN, mode, r;
+    float own = 0.0f, t;
+    const int obs = ObState(task);  // v3.83 OV / v3.84 OB
+    if (obs == OBS_HIDE) return 0;  // v3.83 OV: Obscure Victims: no draw, no collector (no glow / aura entry, lens bulge, After Shock or preview copy)
+    if (obs == OBS_GHOST) return VlGhostDraw(task, model);  // v3.84 OB: Seen in Visions Ghostly
+    if (!VeOn() || !task || !model) return -1;
+    if (VeEntStep(task, &e, &pd, &own) != 0) return -1;
     if (!g_veSaid++)
         Log("lens veil: on (the Otherworld Lens is On): ghosts unseen beyond %.0f units, revealed nearer (full at %.0f), flicker up "
             "to %.0f Hz; cut-scenes as the game draws them", LV_IN, LV_FULL, LV_FLICK_HZ);
@@ -184,13 +232,22 @@ static int VlDraw(const void *taskV, void *modelV)
     InterlockedExchange(&g_thermHot, 0);
     return 0;
 }
-static int VlShadow(const void *task) { return !ObHides(task) && LvHalfShown(VeKFor(task)); }  // v3.83 OV: + ObHides
-static float VlBarK(const void *task) { return ObHides(task) ? 0.0f : VeKFor(task); }  // v3.83 OV: + ObHides
-static float VlAuraK(const void *gvEnt) { return gvEnt && ObHides(((const GvEnt *)gvEnt)->task) ? 0.0f : gvEnt ? VeKFor(((const GvEnt *)gvEnt)->task) : 1.0f; }  // v3.83 OV: + ObHides
+static int VlShadow(const void *task) { return ObState(task) == OBS_SHOW && LvHalfShown(VeKFor(task)); }  // v3.83 OV: + ObHides  // v3.84 OB: ObState (Ghostly: no shadow)
+static float VlBarK(const void *task) { return ObState(task) != OBS_SHOW ? 0.0f : VeKFor(task); }  // v3.83 OV: + ObHides  // v3.84 OB: Ghostly: no bar
+static float VlFxK(const void *gvEnt)  // v3.84 OB: the glow / aura level: Shown or not obscured = the veil's; Ghostly = 35 % of its eased level; Hidden 0
+{
+    const void *task;
+    int s;
+    if (!gvEnt) return 1.0f;
+    task = ((const GvEnt *)gvEnt)->task;
+    s = ObState(task);
+    return s == OBS_SHOW ? VeKFor(task) : ObFxK(s, VeVisFor(task));
+}
+static float VlAuraK(const void *gvEnt) { return VlFxK(gvEnt); }  // v3.83 OV: + ObHides  // v3.84 OB: VlFxK
 static int VlFlames(void)
 {
     int i;
-    if (ObOn() && VePlayOrPause()) return 1;  // v3.83 OV: Obscure Victims: every Jasper is a hidden victim (his flames are his alone)
+    if (ObOn() && VePlayOrPause() && ObRevealState() != OBS_SHOW) return 1;  // v3.83 OV: every Jasper is a hidden victim (his flames are his alone)  // v3.84 OB: unless Shown's reveal is active (then the veil's rule, as Obscure Off)
     if (!VeOn() || !VePlayOrPause()) return 0;
     for (i = 0; i < VE_N; ++i)
         if (g_ve[i].task && g_ve[i].jasper && g_fxFrame - g_ve[i].stamp <= 3 && !LvHalfShown(g_ve[i].drawn)) return 1;
@@ -198,7 +255,7 @@ static int VlFlames(void)
 }
 static float VlGlowK(const void *gvEnt)
 {
-    const float k = gvEnt && ObHides(((const GvEnt *)gvEnt)->task) ? 0.0f : gvEnt ? VeKFor(((const GvEnt *)gvEnt)->task) : 1.0f;  // v3.83 OV: + ObHides
+    const float k = VlFxK(gvEnt);  // v3.83 OV: + ObHides  // v3.84 OB: VlFxK (Ghostly 35 %)
     int r, j;
     if (memcmp(g_gvGlowC, g_veGlowLast, sizeof g_veGlowLast) || !g_veGlowHave) {  // the pass set them afresh
         memcpy(g_veGlowBase, g_gvGlowC, sizeof g_veGlowBase);

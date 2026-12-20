@@ -156,12 +156,183 @@ static int FcComboOk(void)
 }
 
 // RowChangedDraw, row 0 of each slot drawn: a click while the page slides or fades (the page input waits) is logged once
+static void MaFrameNote(void);  // v3.84 MO (below): the mouse hold's install and its once-a-frame check
 static void FcFrameNote(int slot)
 {
     const char *why;
     if (g_fcOn < 0 && g_olOn) FcOn();  // (the ini read and its line at the first Options frame)
+    MaFrameNote();
     if (!g_olOn || g_fcOn <= 0 || (unsigned)slot >= 3) return;
     if (!(why = FcBusy())) return;
     if (!((Fn0)0x405490)()) return;
     FcRefuseLog(why, -1);
+}
+
+// ================================================================ v3.84 MO: the mouse holds a cycle arrow (hold-to-repeat)
+// User (v3.84): "Make sure the mouse is given option to auto-scroll cycle arrows everywhere like the controller on continuous
+// holds." (Item Rarity > All Weapons, Enemy Drops / Fine Tune > Chance, Health Bars > Opacity named.) Investigation:
+// staging\v385in\INV_MOUSE.md. The game's page input 0x525AA0 calls the cursor row's input on a held pad direction every frame
+// (0x5542A0 & 0x0C) but on the mouse only on the click EDGE (`call 0x405490` at 0x525E41), so a held button never reached the
+// hold clock. One call-site patch: 0x525E41 `E8 4A F6 ED FF` (call 0x405490; checked against the original exe, v3.84 MO) ->
+// `call MaPageClick`, which answers the stock click edge OR an armed hold (ma_sim.h has the arm / disarm rules; the hold rows are
+// the rows whose input runs the hold clock: holdrep_sim.h). While it answers 1 the game calls the row's input with its own
+// arguments, as for a held pad, and skips its hover loop (the cursor stays on the row). The row inputs read the held direction
+// through WtHeldDir -> MaHeldDir, so the first click is one step and the held frames repeat with the pad's clock, start delay,
+// acceleration and cap. 0x405490 (no arguments, eax = the answer, clobbers ecx) and MaPageClick (__cdecl, no arguments: eax,
+// ecx, edx clobbered; ecx / edx are not read after the call on either branch, 0x525E46 / 0x5260FF / 0x525E4E) are
+// interchangeable. Installed at the first Options frame (the game thread, between page inputs) after a byte check; another mod's
+// bytes there, a failed write, [Options] FolderClick=0 or the hidden [Options] MouseHold=0: no patch, one log line, a click steps
+// once as in v3.83 (WtHeldDir then reads the raw button + arrow flag, as before).
+#include "ma_sim.h"
+
+static MaHold g_maHold;
+static int g_maSite, g_maTried;   // the site is ours / the install was tried (once)
+static volatile LONG g_maQ, g_maQFault, g_maN;
+static volatile DWORD g_maDrawTick;  // v3.84 FIX3: GetTickCount at the last Options row draw (MaFrameNote); 0 = never
+static volatile LONG g_maQFocus;     // v3.84 FIX3: the lines of a hold ended by focus loss / Options no longer drawn
+
+// the hold kind of a live row (ma_sim.h MAK_*)
+static int MaKind(int lp, int row)
+{
+    int op, orow, arg, kind;
+    if ((unsigned)lp >= LP_MAX || row < 0 || row >= g_lpCount[lp] || row >= OL_ROWS) return MAK_OTHER;
+    kind = OlRowAt(lp, row, &op, &orow, &arg);
+    if (kind == OLK_WEIGHT) return MAK_WEIGHT;
+    if (kind == OLK_CHANCE) {
+        if (CnShareWtArg(arg) >= 0) return MAK_SHARE;
+        if (FcClass(lp, row) == FC_C_ROW) return MAK_CHANCE_ACTION;  // Follow / Reset / Reset This Page: Enter or a click
+        // the pickers (chances.inc CnRowInput's press-only list; a picker missing here would only arm a hold its input ignores)
+        if (arg == CNR_ENEMY || arg == CNR_FENEMY || arg == CNR_FILTER || arg == CNR_TUNING || arg == CNR_ITEM || arg == CNR_GRAPH ||
+            arg == CNR_PRESET || arg == CNR_ISITEM || arg == CNR_ESITEM || arg == CNR_ISGRAPH || arg == CNR_ESGRAPH ||
+            arg == CNR_DRARITY || arg == CNR_RITEM || arg == CNR_RRARITY || arg == CNR_RGRAPH)
+            return MAK_CHANCE_PICKER;
+        return MAK_CHANCE_VALUE;
+    }
+    if (kind == OLK_VALUE && lp == g_lpage && row == ActiveCursor() && SrRowKey() == lp * 256 + row + 1) return MAK_NUMBER;  // steprep_rows.h
+    return MAK_OTHER;
+}
+static void MaRead(MaIn *in, int edge)
+{
+    in->on = g_maSite && g_olOn;
+    in->button = *(volatile int *)0x5FF28C == 1;
+    in->edge = edge;
+    in->flagL = *(volatile int *)0x1092214 != 0;
+    in->flagR = *(volatile int *)0x1092218 != 0;
+    in->lp = g_lpage;
+    in->row = ActiveCursor();
+    in->busy = FcBusy() != NULL;
+    in->front = InFront();  // v3.84 FIX3 (MO-FOCUS-001)
+    in->drawAge = (unsigned)(GetTickCount() - g_maDrawTick);
+    in->holdRow = edge && in->on ? MaHoldKind(MaKind(in->lp, in->row)) : 0;
+}
+// 0x525E41: the page input's click test (reached only when one of the cursor row's three rect flags is set)
+static int __cdecl MaPageClick(void)
+{
+    const int edge = ((Fn0)0x405490)() != 0;
+    int r, was;
+    MaIn in;
+    __try {
+        MaRead(&in, edge);
+        was = g_maHold.dir;
+        r = MaGate(&g_maHold, &in);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_maHold.dir = 0;
+        if (LogQuota(&g_maQFault, 3)) LogAnomaly("options", "the mouse hold's click test faulted: the stock click answer");
+        return edge;
+    }
+    if (g_maHold.dir && !was) {
+        InterlockedIncrement(&g_maN);
+        if (LogQuota(&g_maQ, 40))
+            LogV("options: page %d row %d: the mouse holds its %s arrow (repeats as a held pad direction until the button is let go)",
+                 in.lp, in.row, g_maHold.dir < 0 ? "left" : "right");
+    }
+    return r;
+}
+// WtHeldDir's mouse part: 1 = the site is ours and *dir is the armed hold's direction (0 = none); 0 = the site is off
+static int MaHeldDir(int *dir)
+{
+    MaIn in;
+    if (!g_maSite) return 0;
+    __try {
+        MaRead(&in, 0);
+        *dir = MaDir(&g_maHold, &in);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_maHold.dir = 0, *dir = 0;
+    }
+    return 1;
+}
+static void MaInstall(void)
+{
+    static const Site kClick = { 0x525E41, { 0xE8, 0x4A, 0xF6, 0xED, 0xFF }, 5 };  // call 0x405490 (the click edge)
+    LONG restoreFails0;
+    g_maTried = 1;
+    if (!GetPrivateProfileIntA("Options", "MouseHold", 1, g_iniPath)) {
+        Log("options: the mouse hold on a cycle arrow is off ([Options] MouseHold=0): a click steps once");
+        return;
+    }
+    if (!FcOn()) {
+        Log("options: the mouse hold on a cycle arrow is off with [Options] FolderClick=0: a click steps once");
+        return;
+    }
+    if (!SiteOk(&kClick)) {
+        Log("options: the mouse hold on a cycle arrow is off: 0x525E41 is not the stock call to 0x405490 (another mod's bytes?): "
+            "a click steps once as in v3.83");
+        return;
+    }
+    restoreFails0 = g_lhPokeRestoreFails;  // v3.84 FIX3 (Codex MO-PROTECT-001): Poke counts a failed protection restore
+    if (!PokeBranch(kClick.va, 0xE8, MaPageClick, 5)) {
+        Log("options: the mouse hold on a cycle arrow is off: writing 0x525E41 failed: a click steps once as in v3.83");
+        return;
+    }
+    {  // read the patch back: E8 + rel32 to MaPageClick
+        const BYTE *p = (const BYTE *)(ULONG_PTR)kClick.va;
+        const LONG rel = (LONG)((ULONG_PTR)MaPageClick - (kClick.va + 5));
+        if (p[0] != 0xE8 || memcmp(p + 1, &rel, 4) != 0) {
+            Log("options: the mouse hold on a cycle arrow is off: 0x525E41 does not read back as the call to the hold's click test: "
+                "a click steps once as in v3.83");
+            return;
+        }
+    }
+    if (g_lhPokeRestoreFails != restoreFails0)
+        Log("options: the mouse hold's patch at 0x525E41 is in place (read back) but the page protection could not be restored "
+            "(the code page stays writable): the hold stays on");
+    g_maHold.dir = 0;
+    g_maSite = 1;
+    Log("options: the mouse holds a cycle arrow like a held pad direction (0x525E41; the rows that repeat with the pad: Chances / "
+        "weight / Share / number rows; [Options] MouseHold=0 turns it off)");
+}
+// FcFrameNote (row 0 of each slot drawn): the install at the first Options frame; an armed hold whose button, arrow, row or
+// page is gone ends here, so a cursor that left the arrow (no page-input call: no flag) and came back does not resume
+static void MaFrameNote(void)
+{
+    MaIn in;
+    if (!g_olOn) {
+        g_maHold.dir = 0;
+        return;
+    }
+    g_maDrawTick = GetTickCount();  // v3.84 FIX3: Options is being drawn (MaLive's age)
+    if (!g_maTried) MaInstall();
+    if (!g_maSite || !g_maHold.dir) return;
+    __try {
+        MaRead(&in, 0);
+        MaCheck(&g_maHold, &in);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_maHold.dir = 0;
+    }
+}
+// v3.84 FIX3 (Codex MO-FOCUS-001): FrameEndC, every frame end (also with the game behind another window under KeepActive, and
+// after Options closed, when no row draw runs): an armed hold ends when the game is not in front or Options has not been
+// drawn for MA_DRAW_GAP ms. (Without the frame end, another frame-rate mod's bytes at 0x415202: MaPageClick / MaHeldDir /
+// MaFrameNote check the same rule, so a hold still never repeats unfocused or after Options.)
+static void MaOnOptionsOpen(void) { MaOptionsOpen(&g_maHold); }  // ResetPages: every opening of Options
+static void MaFrameTick(void)
+{
+    int front;
+    unsigned age;
+    if (!g_maSite || !g_maHold.dir) return;
+    front = InFront();
+    age = (unsigned)(GetTickCount() - g_maDrawTick);
+    MaFrameEnd(&g_maHold, front, age);
+    if (!g_maHold.dir && LogQuota(&g_maQFocus, 10))
+        LogV("options: the mouse hold ended: %s", !front ? "the game's window is not in front" : "Options is no longer drawn");
 }

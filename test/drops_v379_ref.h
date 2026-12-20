@@ -7,7 +7,13 @@
 #define DROPS_V379_REF_H
 #define REF_G 3   // v3.79: DTG_N = DRG_N
 #define REF_W 4   // v3.79: DRW_N (three bands + weapons)
-static int RefDrop(int i) { return kWtItems[i].drop == WTD_WEAPON ? REF_G : kWtItems[i].drop; }
+// v3.84 RC: the reference's allocation is v3.79's (the nine supplies' old classes, every weapon = band 3), no longer kWtItems[].drop, and its tilt
+// sum D_g is taken over kWtDefSupply (the new T1' default shares; v3.79 took kWtLSupply). Nothing else of the frozen bodies changed.
+static int RefDrop(int i)
+{
+    static const unsigned char kSup[9] = { WTD_COMMON, WTD_RARE, WTD_UNCOMMON, WTD_COMMON, WTD_COMMON, WTD_RARE, WTD_UNCOMMON, WTD_RARE, WTD_RARE };
+    return i < 9 ? kSup[i] : REF_G;
+}
 static const unsigned kRefBandSalt[REF_W] = { 6, 2, 5, 13 };
 static const int kRefBandOrder[REF_W] = { DRG_RARE, DRG_UNCOMMON, DRG_COMMON, REF_G };
 // v3.79's class table (the three groups of kDropClassNormal)
@@ -20,12 +26,12 @@ static float RefClassChance(int level, int cls, int group)
     return kRefClassNormal[cls][group] * kDropRates[level].mult;
 }
 
-static unsigned RefBandD(int g)  // L_supply's sum over a band (test-pinned in drops_test)
+static unsigned RefBandD(int g)  // kWtDefSupply's sum over a band (v3.84 RC; was L_supply) (test-pinned in drops_test)
 {
     unsigned d = 0;
     int i;
     for (i = 0; i < WT_N_SUPPLY; ++i)
-        if (RefDrop(i) == g) d += kWtLSupply[i];
+        if (RefDrop(i) == g) d += kWtDefSupply[i];
     return d;
 }
 

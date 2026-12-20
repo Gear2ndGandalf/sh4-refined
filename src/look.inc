@@ -284,6 +284,8 @@ static int LkRowGrey(int slot, int row)
     if (DifLkGrey(g_slotPage[slot], row)) return 1;  // v3.81 L0: Difficulty outside a game (difficulty.inc; R2)
     if (FogLkGrey(g_slotPage[slot], row)) return 1;  // v3.80 E4: Fog Density / Colour / Scatter while Fog is Off (dof.inc)
     if (HbLkGrey(g_slotPage[slot], row)) return 1;  // v3.83 HB: Health Bars > Opacity / Placement while Health Bars is Off (hudbars.inc)
+    if (CmLkGrey(g_slotPage[slot], row)) return 1;  // v3.84 MC: Steering > Mouse Camera / Mouse Sensitivity (camera.inc)
+    if (ObLkGrey(g_slotPage[slot], row)) return 1;  // v3.84 OB: Enemies > Seen in Visions while Obscure Victims is Off (obscure.inc)
     k = LkDepOfRow(g_slotPage[slot], row);
     return k >= 0 && !LkRuleOn(kLkRule[k]);
 }

@@ -127,6 +127,7 @@ static int WtHeldOk(void)
 }
 // held: -1 / 0 / +1 (Left / Right held: pad, keys, stick by 0x5542A0, only when WtHeldOk; else the left mouse button held on
 // the cursor row's left / right arrow)
+static int MaHeldDir(int *dir);  // v3.84 MO: menuclick.inc: the armed mouse hold (0 = its site is off: the raw button + flag below)
 static int WtHeldDir(void)
 {
     int d = 0;
@@ -134,7 +135,9 @@ static int WtHeldDir(void)
         const int h = ((Fn1)0x5542A0)(0);
         d = ((h & 8) != 0) - ((h & 4) != 0);
     }
-    if (!d && *(volatile int *)0x5FF28C == 1)  // gMouseButton[0] held (savebanks.inc); the arrow under it (CamDir's flags)
+    // v3.84 MO: with the 0x525E41 site on, the mouse's held direction is the armed hold only (one source for every reader; a drag
+    // onto an arrow is none); without it (fail closed) the raw button + arrow flag as in v3.83
+    if (!d && !MaHeldDir(&d) && *(volatile int *)0x5FF28C == 1)  // gMouseButton[0] held (savebanks.inc); the arrow under it (CamDir's flags)
         d = *(volatile int *)0x1092218 ? 1 : *(volatile int *)0x1092214 ? -1 : 0;
     return d;
 }

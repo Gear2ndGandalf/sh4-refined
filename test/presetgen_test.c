@@ -140,7 +140,7 @@ static int FileText(const Preset *p, const char *name, char *out, size_t cap)
     int k;
     const char *last = NULL;
     char v[96], line[256];
-    sprintf(line, "; SH4 Refined preset %s (v3.83): the randomizer's numbers, shares and drop settings, and nothing else (not the seed, not the graph styles).\r\n", name);
+    sprintf(line, "; SH4 Refined preset %s (v3.84): the randomizer's numbers, shares and drop settings, and nothing else (not the seed, not the graph styles).\r\n", name);
     if (!PsAppend(out, cap, &pos, line)) return -1;
     if (!PsAppend(out, cap, &pos, "; Built into the game: Gameplay > Randomizer > Chances > Preset. A pack's settings.ini can carry the same sections.\r\n"))
         return -1;

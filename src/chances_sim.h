@@ -24,7 +24,7 @@ static const char *const kCnItemName[WT_N_ITEMS] = {
     "Pickaxe of Despair", "Chainsaw", "Driver", "3-Wood", "3-Iron", "4-Iron", "5-Iron", "6-Iron", "7-Iron", "8-Iron", "9-Iron",
     "Pitching Wedge", "Sand Wedge", "Putter", "Pistol", "Richard's Revolver", "Stun Gun", "Bug Spray", "Torch" };
 static const char *const kCnEnemyName[WT_N_ENEMIES] = {
-    "Hummer", "Sniffer Dog", "Tough Sniffer Dog", "Twin Victim", "Tough Twin Victim", "Gum Head", "Thief Gum Head", "Tremer",
+    "Hummer", "Sniffer", "Tough Sniffer", "Twin Victim", "Bottom", "Gum Head", "Thief Gum Head", "Tremer",
     "Wheelchair", "Whitestool", "Jimmy", "Steve", "Eric", "Peter", "Sharon", "Toby", "Cynthia"  /* v3.79 R6: Victim 01 / 04 / 10 / 12 / 13 / 14 */, "Jasper",
     "Andrew", "Richard", "Walter" };
 // v3.80 G2 (decision D6): the graph's six groups. Common 0, Uncommon 1, Rare 2, Weapons 3 (its colour unchanged), Legendary 4, Mythic 5
@@ -166,7 +166,7 @@ static void CnFmtNums(const DtTable *t, int row, char *buf, size_t n)
     int g;
     if (row < 0 || row >= WT_N_ENEMIES) row = 0;
     for (g = 0; g < DTG_N; ++g) CnFmtNum(t->num[row][g], b[g], sizeof b[g]);
-    _snprintf_s(buf, n, _TRUNCATE, "%s  %c %s  %c %s  %c %s  %c %s  %c %s", kCnEnemyName[row], kL[0], b[0], kL[1], b[1], kL[2], b[2], kL[3], b[3], kL[4], b[4]);
+    _snprintf_s(buf, n, _TRUNCATE, "%s  %c %s %c %s %c %s %c %s %c %s", kCnEnemyName[row], kL[0], b[0], kL[1], b[1], kL[2], b[2], kL[3], b[3], kL[4], b[4]);  // v3.84 RM (item 10): one space between pairs (-4 characters)
 }
 // does any item with a share above 0 hold rarity g (WTD_*)? s = the 34 stored supply shares. Chance on Enemy Drops greys without one.
 static int CnRarHeld(const DtTable *t, const unsigned *s, int g)
@@ -205,13 +205,24 @@ static void CnMultSuffix(char *title, size_t titleN, float mult)
     _snprintf_s(b, sizeof b, _TRUNCATE, " (x%g)", (double)mult);
     _snprintf_s(title + l, titleN - l, _TRUNCATE, "%s", b);
 }
-// v3.81 G3: Fine Tune's Item value "Ampoule - Rare": the rarity word follows only when the whole text fits the arrow room the Chances pages
-// share (CN_ITEM_VAL_MAX = 16 characters: the widest such text is no wider than "Sword of Obedience", valbox_check.py); else the name alone (the graph and the line say the rarity)
-#define CN_ITEM_VAL_MAX 16
-static void CnItemValueText(const char *name, const char *word, char *b, size_t n)
+// v3.84 RM (item 4): the ini words of the Graph rows. Pie is the default of every chart page. A missing key and the stored word Bars (written by
+// v3.78 to v3.83 for the untouched default AND for a chosen bar chart: not told apart) both read as Pie; a deliberately chosen bar chart is stored
+// as the new word Strips. Strip, Tiles, Odds and Pie are kept as written. Nothing in an existing ini is rewritten until the player changes the row.
+static const char *const kCnIniStyleWord[GR_STYLES] = { "Strips", "Pie", "Strip", "Tiles", "Odds" };  // index = GR_BARS .. GR_ODDS
+static int CnStyleFromIni(const char *w)  // an ini word (or NULL = key missing) -> GR_*; Bars, empty, unknown: Pie
 {
-    if (name && word && word[0] && strlen(name) + 3 + strlen(word) <= (size_t)CN_ITEM_VAL_MAX) _snprintf_s(b, n, _TRUNCATE, "%s - %s", name, word);
-    else _snprintf_s(b, n, _TRUNCATE, "%s", name ? name : "");
+    int i;
+    if (!w) return GR_PIE;
+    for (i = 0; i < GR_STYLES; ++i)
+        if (!_stricmp(w, kCnIniStyleWord[i])) return i;
+    return GR_PIE;
+}
+static const char *CnIniStyleWord(int st) { return kCnIniStyleWord[(unsigned)st < GR_STYLES ? st : GR_PIE]; }
+// v3.84 RM (item 5): Fine Tune's Item value is the item's name alone (the "Ampoule - Rare" suffix is gone; the line under the row says the rarity)
+// v3.84 RM (item 11): Item Rarity's Rarity row line: "Set Torch to Any Kill class." (longest: 4 + 18 + 4 + 9 + 7 = 42 characters, at most 52)
+static void CnRarityLine(const char *item, const char *word, char *b, size_t n)
+{
+    _snprintf_s(b, n, _TRUNCATE, "Set %s to %s class.", item ? item : "", word ? word : "");
 }
 // v3.81 G3: Fine Tune's Chance line (<= 52): the chance per kill at the Drop Rate in use. pct = percent at that rate (DtNominal at mult * 100)
 static void CnChanceLine(double pct, float mult, int hand, char *b, size_t n)
@@ -240,16 +251,16 @@ static void CnChanceLine(double pct, float mult, int hand, char *b, size_t n)
 static int CnCellRamp(unsigned heldMs) { return heldMs >= 2500u ? 25 : heldMs >= 1200u ? 5 : 1; }
 
 // ---------------------------------------------------------------- v3.82 FT: Fine Tune's Enemy, Item Filter and Tuning rows (all pure)
-// Item Filter (not stored): All Items / Can Drop / Set by Hand. Can Drop = the item is not grey on the weight rows' reasons (WtGreyWhy(WT_SUPPLY, i) == 0)
-// AND its chance for this enemy is above 0. Set by Hand = the enemy holds a cell for it. The masks are built by chances.inc (CnFilterMasks) from the
+// Item Filter (not stored): All Items / Can Drop / Can't Drop (v3.84 RM; was Set by Hand). Can Drop = the item is not grey on the weight rows' reasons (WtGreyWhy(WT_SUPPLY, i) == 0)
+// AND its chance for this enemy is above 0. Can't Drop = every other item. The masks are built by chances.inc (CnFilterMasks) from the
 // game's state; everything below works on them.
-enum { CNF_ALL, CNF_CAN, CNF_HAND, CNF_N };
+enum { CNF_ALL, CNF_CAN, CNF_CANT, CNF_N };  // v3.84 RM (item 7): Set by Hand became Can't Drop
 enum { CNT_COPY, CNT_PASTE, CNT_FAMILY, CNT_N };  // the Tuning row's values (an action on Enter)
 static int CnFilterPass(int f, int i, WtMask can, WtMask hand)
 {
     if (i < 0 || i >= WT_N_ITEMS) return 0;
     if (f == CNF_CAN) return (int)(can >> i & 1u);
-    if (f == CNF_HAND) return (int)(hand >> i & 1u);
+    if (f == CNF_CANT) return !(can >> i & 1u);  // v3.84 RM: the exact complement of Can Drop over the 34 items (hand is unused now)
     return 1;
 }
 // the next passing item from cur in direction dir (+1 / -1), wrapping over the 34; the item itself comes last (it is returned when it is the

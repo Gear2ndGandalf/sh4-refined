@@ -31,7 +31,7 @@
 #define HR_CAP_MILLI 1000       // the most a call moves: 1 % of the row
 #define HR_PRESS_MIN_MS 90u     // presses closer than this in one direction are a key repeat, not a new press
 
-typedef struct { int dir, stop; unsigned t0, last, lastPress, given; } HrHold;  // dir = the held direction of the clock; stop = the direction a refusal ended on
+typedef struct { int dir, stop; unsigned t0, last, lastPress, given, stopMs; } HrHold;  // dir = the held direction of the clock; stop = the direction a refusal ended on; stopMs = the last call that saw it (v3.84 MO)
 static void HrReset(HrHold *h) { h->dir = 0, h->t0 = 0, h->last = 0, h->lastPress = 0, h->given = 0; }  // (stop is cleared by HrFrame when the key is let go)
 
 static int HrCap(int stepMilli)  // the most steps a call gives
@@ -96,14 +96,20 @@ enum { HR_NONE, HR_MOVED, HR_ENDED };  // HR_ENDED: refused even as one step; th
 static int HrFrame(HrHold *h, int held, int press, unsigned nowMs, int stepMilli, HrApply fn, void *ctx)
 {
     int n, one;
+    // v3.84 MO: a release no call saw (the mouse: no row-input call after the button goes up; the pad the same) clears the stop
+    // after HR_GAP_MS, so a new click / press on the same arrow at the end buzzes again instead of doing nothing (INV_MOUSE 3.5)
+    if (h->stop && nowMs - h->stopMs > HR_GAP_MS) h->stop = 0;
     if (held != h->stop) h->stop = 0;
-    if (h->stop) return HR_NONE;
+    if (h->stop) {
+        h->stopMs = nowMs;
+        return HR_NONE;
+    }
     n = HrStep(h, held, press, nowMs, stepMilli);
     if (!n) return HR_NONE;
     if (fn(ctx, n)) return HR_MOVED;
     one = n < 0 ? -1 : 1;
     if (n != one && fn(ctx, one)) return HR_MOVED;
-    h->stop = held;
+    h->stop = held, h->stopMs = nowMs;
     HrReset(h);
     return HR_ENDED;
 }

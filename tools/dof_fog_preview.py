@@ -13,6 +13,7 @@ The four special filters are rough stand-ins of screenfx.inc's looks (applied af
 Usage: py -3 tools/dof_fog_preview.py [--out DIR]   (default: <tree>/../fog_stills when run in a staging sandbox, else
        staging/v380/fog_stills). Writes fog_levels.png, fog_colours.png, fog_worlds.png, fog_special.png, fog_ramp.png;
        v3.80 E4b: fog_scatter.png (Fog Scatter), fog_banding.png (E4's vs E4b's slice spacing).
+       v3.84 PREV: add --v384 for the v3.84.0 plan's stills (writes to <staging>/v384/stills; see dof_fog_preview384.py).
        v3.81 F2: fog_scatter.png is the bright-pass Scatter (floor + depth weight, tint, screen blend); fog_complex.png (Simple vs
        Complex in three worlds, the drift over time and a camera turn), fog_complex_visions.png (Complex under the five visions).
        Complex ports fog_sim.h FogCplxPlan / FogCplxBand / FogCplxVtxA / FogCplxOffset / FogNoiseFill (the same seeded noise).
@@ -474,6 +475,12 @@ def main():
     out = default_out()
     if '--out' in sys.argv:
         out = sys.argv[sys.argv.index('--out') + 1]
+    if '--v384' in sys.argv:  # v3.84 PREV: stills of the v3.84.0 plan (tools/dof_fog_preview384.py; a model, not game captures)
+        import dof_fog_preview384
+        if '--out' not in sys.argv:
+            out = os.path.join(os.path.dirname(ROOT), 'stills') if os.path.basename(os.path.dirname(ROOT)).lower() == 'v384' else out
+        print(dof_fog_preview384.main384(out), 'files')
+        return
     os.makedirs(out, exist_ok=True)
     base, z, body, _ = scene()
     cells = []

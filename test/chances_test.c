@@ -22,7 +22,7 @@ static void TestNames(void)
     for (i = 0; i < WT_N_ITEMS; ++i) CHECK(kCnItemName[i] && kCnItemName[i][0]);
     for (i = 0; i < WT_N_ENEMIES; ++i) CHECK(kCnEnemyName[i] && kCnEnemyName[i][0]);
     CHECK(!strcmp(kWtEnemies[CN_WHITESTOOL].key, "Whitestool"));
-    CHECK(!strcmp(kCnEnemyName[2], "Tough Sniffer Dog"));
+    CHECK(!strcmp(kCnEnemyName[2], "Tough Sniffer") && !strcmp(kCnEnemyName[1], "Sniffer") && !strcmp(kCnEnemyName[3], "Twin Victim") && !strcmp(kCnEnemyName[4], "Bottom"));  // v3.84 RM (items 12, 13)
     CHECK(!strcmp(kWtItems[0].key, "Drink") && !strcmp(kWtItems[2].key, "Kit") && !strcmp(kWtItems[3].key, "PistolAmmo") &&
           !strcmp(kWtItems[5].key, "SilverAmmo"));
     {   // the group masks
@@ -168,9 +168,9 @@ static void TestGraph(void)
     CnFillGraph(&g, &t, 0, -1, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
     CHECK(g.n == 34 && g.sel == -1 && g.style == GR_BARS && g.x == 36.0f && g.w == 440.0f && g.h == 172.0f);
     CHECK(fabs(g.rest - (1.0 - any) * 100.0) < 1e-9 && any > 0.249 && any < 0.251);
-    CHECK(g.title == title && !strcmp(title, "Hummer  C 23.854  U 1.042  R 0.104  L 0  M 0"));  // v3.80 G2: the five numbers
+    CHECK(g.title == title && !strcmp(title, "Hummer  C 21.25 U 3 R 0.6 L 0.1 M 0.05"));  // v3.80 G2: the five numbers
     for (i = 0; i < 34; ++i) {
-        CHECK(fabs(g.e[i].v - p[i] * 100.0) < 1e-9 && g.e[i].group == CnGraphGroup(kWtItems[i].drop) && g.e[i].group == (kWtItems[i].drop == WTD_WEAPON ? 3 : kWtItems[i].drop) && g.e[i].name == kCnItemName[i]);
+        CHECK(fabs(g.e[i].v - p[i] * 100.0) < 1e-9 && g.e[i].group == CnGraphGroup(kWtItems[i].drop) && g.e[i].name == kCnItemName[i]);
         CHECK(!(g.e[i].flags & GR_HAND));
         CHECK(!(g.e[i].flags & GR_DIM));  // v3.79 R3: Pistol and Torch are lit like the rest
     }
@@ -181,7 +181,7 @@ static void TestGraph(void)
     CHECK((g.e[0].flags & GR_HAND) && !(g.e[1].flags & GR_HAND) && fabs(g.e[0].v - 6.0) < 1e-9 && g.sel == 0);
     // Whitestool: nothing drops
     CnFillGraph(&g, &t, CN_WHITESTOOL, -1, GR_PIE, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
-    CHECK(!strcmp(title, "Whitestool  C 0  U 0  R 0  L 0  M 0") && g.rest > 99.999);
+    CHECK(!strcmp(title, "Whitestool  C 0 U 0 R 0 L 0 M 0") && g.rest > 99.999);
     for (st = 0; st < GR_STYLES; ++st) {  // every style builds a valid graph from it (the draw's own checks live in graph_sim_test)
         static GrOut o;
         static GrTri tri[GR_MAX_TRI];
@@ -396,19 +396,19 @@ static void TestRarity(void)
     CnFmtNum(100000, b, sizeof b); CHECK(!strcmp(b, "100"));
     CnFmtNum(1, b, sizeof b); CHECK(!strcmp(b, "0.001"));
     CnFmtNum(120, b, sizeof b); CHECK(!strcmp(b, "0.12"));
-    CnFmtNums(&t, 0, b, sizeof b); CHECK(!strcmp(b, "Hummer  C 23.854  U 1.042  R 0.104  L 0  M 0"));
+    CnFmtNums(&t, 0, b, sizeof b); CHECK(!strcmp(b, "Hummer  C 21.25 U 3 R 0.6 L 0.1 M 0.05"));
     // the grey rule: a rarity holds an item with a share above 0
-    CHECK(CnRarHeld(&t, s, WTD_COMMON) && CnRarHeld(&t, s, WTD_UNCOMMON) && CnRarHeld(&t, s, WTD_RARE) && CnRarHeld(&t, s, WTD_WEAPON));
-    CHECK(!CnRarHeld(&t, s, WTD_LEGENDARY) && !CnRarHeld(&t, s, WTD_MYTHIC));  // both empty on a new install (GAPS G5)
+    CHECK(CnRarHeld(&t, s, WTD_COMMON) && CnRarHeld(&t, s, WTD_UNCOMMON) && CnRarHeld(&t, s, WTD_RARE) && CnRarHeld(&t, s, WTD_LEGENDARY) && CnRarHeld(&t, s, WTD_MYTHIC));
+    CHECK(!CnRarHeld(&t, s, WTD_WEAPON));  // v3.84: every weapon is classed, so By Share holds nothing on a new install
     DtSetRar(&t, kit, WTD_LEGENDARY);
-    CHECK(CnRarHeld(&t, s, WTD_LEGENDARY) && !CnRarHeld(&t, s, WTD_MYTHIC) && CnRarHeld(&t, s, WTD_UNCOMMON));  // the Candle still holds Uncommon
-    s[kit] = 0;
-    CHECK(!CnRarHeld(&t, s, WTD_LEGENDARY));  // a share of 0 holds nothing
-    s[kit] = WtDefaults(WT_SUPPLY)[kit];
-    DtSetRar(&t, candle, WTD_MYTHIC);
-    CHECK(CnRarHeld(&t, s, WTD_MYTHIC) && !CnRarHeld(&t, s, WTD_UNCOMMON));  // Uncommon lost both of its items
-    DtSetRar(&t, pipe, WTD_RARE);
-    CHECK(CnRarHeld(&t, s, WTD_RARE) && CnRarHeld(&t, s, WTD_WEAPON));  // 24 more weapons stay By Share
+    CHECK(CnRarHeld(&t, s, WTD_LEGENDARY) && CnRarHeld(&t, s, WTD_MYTHIC) && CnRarHeld(&t, s, WTD_UNCOMMON));  // the Candle still holds Uncommon
+    s[kit] = 0, s[1] = 0, s[15] = 0;  // Kit (now Legendary), Ampoule, Pickaxe: every Legendary item
+    CHECK(!CnRarHeld(&t, s, WTD_LEGENDARY) && CnRarHeld(&t, s, WTD_MYTHIC));  // a share of 0 holds nothing
+    memcpy(s, WtDefaults(WT_SUPPLY), sizeof(unsigned) * WT_N_SUPPLY);
+    for (i = 0; i < WT_N_ITEMS; ++i) if (DtGetRar(&t, i) == WTD_UNCOMMON) DtSetRar(&t, i, WTD_MYTHIC);
+    CHECK(CnRarHeld(&t, s, WTD_MYTHIC) && !CnRarHeld(&t, s, WTD_UNCOMMON));  // Uncommon lost all of its items
+    DtSetRar(&t, pipe, WTD_WEAPON);
+    CHECK(CnRarHeld(&t, s, WTD_RARE) && CnRarHeld(&t, s, WTD_WEAPON));  // one weapon By Share holds it
     CHECK(DtSetRar(&t, 0, WTD_WEAPON) == -1 && DtGetRar(&t, 0) == WTD_COMMON);  // a supply never takes By Share
     // Chance edits the picked band's number and only it (every band, a few enemies)
     DtResetRar(&t);
@@ -433,12 +433,12 @@ static void TestRarity(void)
     // Item Rarity edits write [DropRarity] lines only for non-default items; Reset restores both the allocation and the shares
     DtResetRar(&t);
     CHECK(WtRarIsDefault(t.rar) && DtFormatRaritySect(&t, NULL, 0, sect, sizeof sect) > 0 && RarLines(sect) == 0);  // a note, no line
-    DtSetRar(&t, kit, WTD_LEGENDARY), DtSetRar(&t, pipe, WTD_COMMON), DtSetRar(&t, 3, WTD_RARE);
+    DtSetRar(&t, kit, WTD_LEGENDARY), DtSetRar(&t, pipe, WTD_WEAPON), DtSetRar(&t, 3, WTD_RARE);
     DtFormatRaritySect(&t, NULL, 0, sect, sizeof sect);
     {
         const char *q;
         CHECK(RarLines(sect) == 3);
-        for (q = sect; *q; q += strlen(q) + 1) CHECK(*q == ';' || !strncmp(q, "Kit=Legendary", 13) || !strncmp(q, "SteelPipe=Common", 16) || !strncmp(q, "PistolAmmo=Rare", 15) ||
+        for (q = sect; *q; q += strlen(q) + 1) CHECK(*q == ';' || !strncmp(q, "Kit=Legendary", 13) || !strncmp(q, "SteelPipe=Weapon", 16) || !strncmp(q, "PistolAmmo=Rare", 15) ||
                                                  !strncmp(q, "Pipe=Common", 11));
     }
     DtSetRar(&t, kit, kWtItems[kit].drop);  // an item put back on its default writes no line
@@ -465,9 +465,9 @@ static void TestRarity(void)
     DtSetRar(&t, kit, WTD_MYTHIC), DtSetRar(&t, pipe, WTD_LEGENDARY);
     CHECK(!DtSameData(&t, &snap) && t.dirty);  // the exit question asks
     t = snap;                                 // "No"
-    CHECK(DtSameData(&t, &snap) && DtGetRar(&t, kit) == kWtItems[kit].drop && DtGetRar(&t, pipe) == WTD_WEAPON && WtRarIsDefault(t.rar));
+    CHECK(DtSameData(&t, &snap) && DtGetRar(&t, kit) == kWtItems[kit].drop && DtGetRar(&t, pipe) == kWtItems[pipe].drop && WtRarIsDefault(t.rar));
     // the graph: groups follow the stored allocation (D6: weapons keep group 3, Legendary 4, Mythic 5), the six names
-    DtSetRar(&t, kit, WTD_LEGENDARY), DtSetRar(&t, sword, WTD_MYTHIC), DtSetRar(&t, pipe, WTD_COMMON);
+    DtSetRar(&t, kit, WTD_LEGENDARY), DtSetRar(&t, sword, WTD_MYTHIC), DtSetRar(&t, pipe, WTD_COMMON), DtSetRar(&t, 10, WTD_WEAPON);
     CHECK(CnGraphGroup(WTD_COMMON) == 0 && CnGraphGroup(WTD_UNCOMMON) == 1 && CnGraphGroup(WTD_RARE) == 2 && CnGraphGroup(WTD_WEAPON) == 3 &&
           CnGraphGroup(WTD_LEGENDARY) == 4 && CnGraphGroup(WTD_MYTHIC) == 5);
     {
@@ -485,6 +485,9 @@ static void TestRarity(void)
         CHECK(gi.e[kit].group == 4 && gi.e[sword].group == 5 && gi.e[pipe].group == 0 && gi.e[10].group == 3 && gi.e[0].group == 0);
         for (i = 0; i < gi.n; ++i) any += gi.e[i].v;
         CHECK(any > 0.0 && any < 100.0 && fabs(gi.rest - (100.0 - any)) < 1e-9);
+        CHECK(gi.e[kit].v > 0.0 && gi.e[sword].v > 0.0 && gi.e[0].v > 0.0);  // v3.84: the new defaults give Legendary and Mythic a chance on every enemy
+        { int r; for (r = 0; r < WT_N_ENEMIES; ++r) t.num[r][DTG_LEGENDARY] = t.num[r][DTG_MYTHIC] = 0; }  // a band with no chance draws nothing
+        CnFillRarityGraph(&gi, &t, s, 1, 5, GR_BARS, 36.0f, 256.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
         CHECK(gi.e[kit].v == 0.0 && gi.e[sword].v == 0.0 && gi.e[0].v > 0.0);
         { int r; /* the Kit's band gets a chance on every enemy that can drop */ for (r = 0; r < WT_N_ENEMIES; ++r) if (kDtRowClass[r] != DTK_NONE) t.num[r][DTG_LEGENDARY] = 5000; }
         CnFillRarityGraph(&gi, &t, s, 1, -1, GR_PIE, 36.0f, 256.0f, 440.0f, 160.0f, title, sizeof title, 1.0f);
@@ -557,7 +560,7 @@ static void TestOverview(void)
     CnFillGraph(&gi, &dt, 0, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
     CHECK(!strcmp(title, "Hummer: any item 25 %  1 in 4"));
     CnFillGraph(&gi, &dt, 4, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
-    CHECK(strstr(title, "Tough Twin Victim: any item ") == title && strstr(title, "1 in ") && strlen(title) <= 41);
+    CHECK(strstr(title, "Bottom: any item ") == title && strstr(title, "1 in ") && strlen(title) <= 41);
     CnFillGraph(&gi, &dt, CN_WHITESTOOL, 3, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
     CHECK(!strcmp(title, "Whitestool: no item"));
     for (i = 0; i < WT_N_ENEMIES; ++i) {  // the longest Fine Tune title fits the graph panel's 72 characters at scale 1; Enemy Drops' five numbers too
@@ -678,10 +681,10 @@ static void TestOverview(void)
         for (i = 0; i < g_pf.n; ++i) CHECK(PsICmp(kPkKeys[g_pf.e[i].pk].sect, "Randomizer") != 0);
         CnPresetApply(&cur, &g_pf, &hand);
         CHECK(DtSameData(&hand.dt, &hand.dt));
-        CHECK(hand.dt.num[0][DTG_LEGENDARY] == 0 && hand.dt.num[0][DTG_MYTHIC] == 0);
+        CHECK(hand.dt.num[0][DTG_LEGENDARY] > 0 && hand.dt.num[0][DTG_MYTHIC] > 0);
     }
     CnPresetApply(&cur, (PsParse(kCnPresets[1].text, kCnPresets[1].length, &g_pf, NULL, NULL), &g_pf), &hand);
-    CHECK(hand.dt.num[0][DTG_COMMON] == 14312 && !strcmp(hand.supply, "Rare"));
+    CHECK(hand.dt.num[0][DTG_COMMON] == 12750 && !strcmp(hand.supply, "Rare"));
 }
 
 // v3.81 G3: Fine Tune's value / line texts, the confirm window, the hold's ramp, the section headers
@@ -693,24 +696,17 @@ static void TestFineTune(void)
     unsigned s[WT_N_MAX];
     char title[96];
     int i, len;
-    CnItemValueText("Ampoule", "Rare", b, sizeof b);
-    CHECK(!strcmp(b, "Ampoule - Rare"));
-    CnItemValueText("Sword of Obedience", "Rare", b, sizeof b);  // does not fit the arrow room: the name alone
-    CHECK(!strcmp(b, "Sword of Obedience"));
-    CnItemValueText("Pitching Wedge", "Any Kill", b, sizeof b);
-    CHECK(!strcmp(b, "Pitching Wedge"));
-    CnItemValueText("3-Iron", "Any Kill", b, sizeof b);  // 17 characters: over the room
-    CHECK(!strcmp(b, "3-Iron"));
-    CnItemValueText("Holy Candle", "Rare", b, sizeof b);
-    CHECK(!strcmp(b, "Holy Candle - Rare") == 0 && !strcmp(b, "Holy Candle"));
-    CnItemValueText("Putter", "", b, sizeof b);
-    CHECK(!strcmp(b, "Putter"));
+    // v3.84 RM (item 5): the Item value is the name alone (CnItemValueText is gone); (item 11) the Rarity row's line
+    CnRarityLine("Ampoule", "Rare", b, sizeof b);
+    CHECK(!strcmp(b, "Set Ampoule to Rare class."));
+    CnRarityLine("Torch", "Any Kill", b, sizeof b);
+    CHECK(!strcmp(b, "Set Torch to Any Kill class."));
     for (i = 0; i < WT_N_ITEMS; ++i) {
         int r;
         for (r = 0; r < WTD_N; ++r) {
-            CnItemValueText(kCnItemName[i], kCnRarName[r], b, sizeof b);
+            CnRarityLine(kCnItemName[i], kCnRarName[r], b, sizeof b);
             len = (int)strlen(b);
-            CHECK(len <= CN_ITEM_VAL_MAX || !strcmp(b, kCnItemName[i]));
+            CHECK(len <= 52 && strstr(b, kCnItemName[i]) && strstr(b, kCnRarName[r]));
         }
     }
     CnChanceLine(0.5, 1.0f, 0, b, sizeof b);
@@ -751,25 +747,25 @@ static void TestFilter(void)
     CHECK(CnFilterNext(CNF_CAN, 33, 1, can, hand) == 1);   // wraps forward
     CHECK(CnFilterNext(CNF_CAN, 1, -1, can, hand) == 33);  // wraps back
     CHECK(CnFilterNext(CNF_CAN, 12, 1, can, hand) == 20 && CnFilterNext(CNF_CAN, 12, -1, can, hand) == 5);  // from an item that does not pass
-    CHECK(CnFilterNext(CNF_HAND, 0, 1, can, hand) == 2 && CnFilterNext(CNF_HAND, 2, 1, can, hand) == 0 && CnFilterNext(CNF_HAND, 2, -1, can, hand) == 0);
-    CHECK(CnFilterNext(CNF_HAND, 7, 1, can, hand) == 0 && CnFilterNext(CNF_HAND, 7, -1, can, hand) == 2);
+    CHECK(CnFilterNext(CNF_CANT, 0, 1, can, hand) == 2 && CnFilterNext(CNF_CANT, 0, -1, can, hand) == 32 && CnFilterNext(CNF_CANT, 2, -1, can, hand) == 0);  // v3.84 RM: Can't Drop = the complement
+    CHECK(CnFilterNext(CNF_CANT, 7, 1, can, hand) == 8 && CnFilterNext(CNF_CANT, 7, -1, can, hand) == 6);
     CHECK(CnFilterNext(CNF_CAN, 5, 1, WT_BIT(5), hand) == 5 && CnFilterNext(CNF_CAN, 5, -1, WT_BIT(5), hand) == 5);  // the only passing item: itself
-    CHECK(CnFilterNext(CNF_CAN, 5, 1, 0, hand) == -1 && CnFilterNext(CNF_HAND, 0, -1, can, 0) == -1);  // none passes
+    CHECK(CnFilterNext(CNF_CAN, 5, 1, 0, hand) == -1 && CnFilterNext(CNF_CANT, 0, -1, WT_ALL(WT_N_ITEMS), hand) == -1);  // none passes (Can't Drop: every item can drop)
     CHECK(CnFilterNext(CNF_CAN, 99, 1, can, hand) == 1 && CnFilterNext(CNF_CAN, -4, 1, can, hand) == 1);  // a bad cur starts at 0
     // the pass test and the settle (the filter or the enemy changed)
     for (i = 0; i < WT_N_ITEMS; ++i) {
-        nPass[CNF_ALL] += CnFilterPass(CNF_ALL, i, can, hand), nPass[CNF_CAN] += CnFilterPass(CNF_CAN, i, can, hand), nPass[CNF_HAND] += CnFilterPass(CNF_HAND, i, can, hand);
+        nPass[CNF_ALL] += CnFilterPass(CNF_ALL, i, can, hand), nPass[CNF_CAN] += CnFilterPass(CNF_CAN, i, can, hand), nPass[CNF_CANT] += CnFilterPass(CNF_CANT, i, can, hand);
     }
-    CHECK(nPass[CNF_ALL] == 34 && nPass[CNF_CAN] == 4 && nPass[CNF_HAND] == 2);
+    CHECK(nPass[CNF_ALL] == 34 && nPass[CNF_CAN] == 4 && nPass[CNF_CANT] == 30 && nPass[CNF_CAN] + nPass[CNF_CANT] == 34);  // exact complement
     CHECK(!CnFilterPass(CNF_ALL, -1, can, hand) && !CnFilterPass(CNF_ALL, 34, can, hand));
     CHECK(CnFilterSettle(CNF_ALL, 7, can, hand) == 7 && CnFilterSettle(CNF_CAN, 5, can, hand) == 5 && CnFilterSettle(CNF_CAN, 6, can, hand) == 20);
-    CHECK(CnFilterSettle(CNF_CAN, 34 - 1, can, hand) == 33 && CnFilterSettle(CNF_HAND, 1, can, hand) == 2 && CnFilterSettle(CNF_HAND, 3, can, hand) == 0);
+    CHECK(CnFilterSettle(CNF_CAN, 34 - 1, can, hand) == 33 && CnFilterSettle(CNF_CANT, 1, can, hand) == 2 && CnFilterSettle(CNF_CANT, 3, can, hand) == 3);
     CHECK(CnFilterSettle(CNF_CAN, 6, 0, hand) == 6);  // none passes: the item stays
-    // v3.82 fix FT-01: every operation that changes the chances (item 6 stops passing Can Drop; Set by Hand passes 2, 3(?) per the masks above)
+    // v3.82 fix FT-01: every operation that changes the chances (item 6 stops passing Can Drop; Can't Drop is the complement of the masks above)
     CHECK(CnFilterAfterOp(CNOP_CHANCE, CNF_CAN, 6, can, hand) == 6);  // a Chance edit keeps the item
-    CHECK(CnFilterAfterOp(CNOP_RESET_ITEM, CNF_HAND, 1, can, hand) == CnFilterSettle(CNF_HAND, 1, can, hand) && CnFilterAfterOp(CNOP_RESET_ITEM, CNF_HAND, 1, can, hand) != 1);
+    CHECK(CnFilterAfterOp(CNOP_RESET_ITEM, CNF_CANT, 1, can, hand) == CnFilterSettle(CNF_CANT, 1, can, hand) && CnFilterAfterOp(CNOP_RESET_ITEM, CNF_CANT, 1, can, hand) != 1);
     CHECK(CnFilterAfterOp(CNOP_RESET_ENEMY, CNF_CAN, 6, can, hand) == 20 && CnFilterAfterOp(CNOP_RESET_ENEMY, CNF_ALL, 6, can, hand) == 6);
-    CHECK(CnFilterAfterOp(CNOP_PASTE_HERE, CNF_CAN, 6, can, hand) == 20 && CnFilterAfterOp(CNOP_PASTE_FAMILY, CNF_HAND, 1, can, hand) == 2);
+    CHECK(CnFilterAfterOp(CNOP_PASTE_HERE, CNF_CAN, 6, can, hand) == 20 && CnFilterAfterOp(CNOP_PASTE_FAMILY, CNF_CANT, 1, can, hand) == 2);
     CHECK(CnFilterAfterOp(CNOP_PASTE_FAMILY, CNF_CAN, 6, 0, hand) == 6);  // none passes: stays
     // the masks: Can Drop = no grey reason AND a chance above 0; Set by Hand = the enemy's cells
     {
@@ -807,25 +803,25 @@ static void TestEnemyText(void)
             CHECK(strlen(b) <= (len <= CN_ENEMY_SET_NAME ? len + 9 : len));
         }
     }
-    CHECK(short16 == 16);  // the 16 short names (tools\valbox_check.py measures their 16 x 34 forms against the arrow room)
-    CnEnemyValueText("Tough Twin Victim", 5, b, sizeof b);  // 17 characters: the count is in the line
-    CHECK(!strcmp(b, "Tough Twin Victim"));
+    CHECK(short16 == 18);  // v3.84 RM: the 18 short names (16 + Sniffer, Bottom) (tools\valbox_check.py measures their 16 x 34 forms against the arrow room)
+    CnEnemyValueText("Thief Gum Head", 5, b, sizeof b);  // 13 characters: the count is in the line
+    CHECK(!strcmp(b, "Thief Gum Head"));
     CnEnemyValueText("Hummer", 0, b, sizeof b);
     CHECK(!strcmp(b, "Hummer"));
     CnEnemyValueText("Tremer", -2, b, sizeof b);
     CHECK(!strcmp(b, "Tremer"));
     CnEnemyValueText("Wheelchair", 10, b, sizeof b);  // exactly 10 characters: still takes the count
     CHECK(!strcmp(b, "Wheelchair (10 set)"));
-    CnEnemyValueText("Sniffer Dog", 3, b, sizeof b);  // 11: over
-    CHECK(!strcmp(b, "Sniffer Dog"));
+    CnEnemyValueText("Wheelchair", 3, b, sizeof b);  // 9: the count fits
+    CHECK(!strcmp(b, "Wheelchair (3 set)"));
     CnEnemyLine(0, b, sizeof b);
     CHECK(!strcmp(b, "No items set by hand."));
     CnEnemyLine(1, b, sizeof b);
     CHECK(!strcmp(b, "1 item set by hand."));
     CnEnemyLine(34, b, sizeof b);
     CHECK(!strcmp(b, "34 items set by hand.") && strlen(b) <= 52);
-    // the candidates valbox.inc measures cover the same texts (21 names + 16 x 34 forms = 565 <= CN_CAND_MAX)
-    CHECK(WT_N_ENEMIES + short16 * DT_CELLS == 565 && 565 <= 640);
+    // the candidates valbox.inc measures cover the same texts (21 names + 18 x 34 forms = 633 <= CN_CAND_MAX)
+    CHECK(WT_N_ENEMIES + short16 * DT_CELLS == 633 && 633 <= 640);
 }
 static void TestTuning(void)
 {
@@ -836,7 +832,7 @@ static void TestTuning(void)
     // the families: the drop classes of the 21 menu rows
     CHECK(DtFamilyRows(0, fam) == 5 && DtFamilyRows(1, fam) == 5 && DtFamilyRows(2, fam) == 5 && DtFamilyRows(7, fam) == 5 && DtFamilyRows(8, fam) == 5);
     n = DtFamilyRows(0, fam);
-    CHECK(fam[0] == 0 && fam[1] == 1 && fam[2] == 2 && fam[3] == 7 && fam[4] == 8);  // Weak: Hummer, Sniffer Dog, Tough Sniffer Dog, Tremer, Wheelchair
+    CHECK(fam[0] == 0 && fam[1] == 1 && fam[2] == 2 && fam[3] == 7 && fam[4] == 8);  // Weak: Hummer, Sniffer, Tough Sniffer, Tremer, Wheelchair
     CHECK(DtFamilyRows(3, fam) == 4 && DtFamilyRows(6, fam) == 4);  // Strong
     n = DtFamilyRows(5, fam);
     CHECK(n == 4 && fam[0] == 3 && fam[1] == 4 && fam[2] == 5 && fam[3] == 6);

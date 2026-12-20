@@ -7,6 +7,8 @@
 [Camera] Height
 [Camera] InvertX
 [Camera] InvertY
+[Camera] MouseCamera
+[Camera] MouseSensitivity
 [Camera] Side
 [Camera] TiltDown
 [Camera] TiltSpeed
@@ -103,6 +105,7 @@
 [Gameplay] MedallionDurability
 [Gameplay] MoveSpeed
 [Gameplay] NoClip
+[Gameplay] ObscureReveal
 [Gameplay] ObscureVictims
 [Gameplay] OneHitKill
 [Gameplay] QuickCharge
@@ -200,9 +203,12 @@
 [ScreenEffects] FilterStrength
 [ScreenEffects] Fog
 [ScreenEffects] FogColour
+[ScreenEffects] FogCutscenes
 [ScreenEffects] FogDensity
+[ScreenEffects] FogGround
 [ScreenEffects] FogScatter
 [ScreenEffects] FogStyle
+[ScreenEffects] FogWisps
 [ScreenEffects] Grading
 [ScreenEffects] Lens
 [ScreenEffects] NoiseColour

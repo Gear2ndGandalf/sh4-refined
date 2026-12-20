@@ -308,9 +308,10 @@ static int HbxBarsOff(void) { return g_hb[HB_K_BARS] == 0; }  // Health Bars Off
 static int HbxRowIn(int r)
 {
     int v;
+    const int n = kHbxCount[r], flip = r == HBX_OPAC;  // v3.84 MO: Opacity's list runs 100 % .. 10 % (value 0 = 100 %): Right raises it, so the step runs on the flipped index (the list, ini word, default and presets are unchanged)
     if (HbxBarsOff()) return GreyRowBuzz();
-    v = StepValue(HbxGet(r), kHbxCount[r]);  // StepValue: Opacity holds-repeats (steprep_rows.h lists OLS_HBOPAC)
-    if (v >= 0) HbxSet(r, v, 1);
+    v = StepValue(flip ? n - 1 - HbxGet(r) : HbxGet(r), n);  // StepValue: Opacity holds-repeats (steprep_rows.h lists OLS_HBOPAC)
+    if (v >= 0) HbxSet(r, flip ? n - 1 - v : v, 1);
     return 0;
 }
 static int HbxRowDesc(int r)
@@ -659,6 +660,10 @@ typedef struct {
 } HbEnt;
 static HbEnt g_hbE[HB_MAXE];
 static int g_hbEN;
+static HbSlots g_hbSlots;  // v3.84 HS: Placement HUD's rows (hudbars_sim.h HbsAssign); freed by room change, load, menu, mode / placement change
+static int g_hbSlotMode = -1;
+static void HbSlotsFree(void) { HbsClear(&g_hbSlots), g_hbSlotMode = -1; }
+typedef char HbSlotsMatchHbh[HBS_SLOTS == HBH_MAX ? 1 : -1];
 static DWORD g_hbRoom = 0xFFFFFFFFu;
 static __declspec(align(16)) float g_hbSeg[8], g_hbPlane[4];
 static int HbTypeOk(int type) { return (type >= 0x02 && type <= 0x11 && type != 0x04); }  // never 1, 4 (mm), 0x12+
@@ -845,6 +850,7 @@ typedef struct {
     float revA, revFrac, seal, flash;
     int ghost, locked, boss;
     unsigned id;              // v3.60 HB360: its spawn id (the v3.60 look's heartbeat / flame phase)
+    unsigned task;            // v3.84 HS: its task record (with id: the identity that keeps its row in the HUD list)
     float wBar, wMid;         // v3.62 HB362: the view depth of its anchor and of its enemy's middle (bodymask_sim.h BmBarMask)
     int placed, type;         // v3.62 HB362: 1 = at its own projected place (else never hidden behind a body); the enemy's type
 } HbDraw;
@@ -1279,6 +1285,7 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
             d->locked = t == lock && !gone;
             d->boss = boss;
             d->id = e->id;  // v3.60 HB360
+            d->task = (unsigned)(ULONG_PTR)t;  // v3.84 HS
             d->wBar = h[3], d->wMid = hm[3], d->placed = placed, d->type = type;  // v3.62 HB362
         }
     }
@@ -1294,25 +1301,29 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
     }
     if (HbxGet(HBX_PLACE) == HBP_HUD) {  // v3.83 HB: Placement HUD: the list at the right edge (hbhud_sim.h), never body-masked
         static int s_said;
+        unsigned tk[HB_MAXE], ik[HB_MAXE];
         float ds[HB_MAXE];
-        int lk[HB_MAXE], pick[HBH_MAX], m, j;
-        if (!vp->w || !vp->h || !(H > 0.0f)) return;  // no view: nothing drawn
-        for (i = 0; i < n; ++i) ds[i] = dl[i].dist, lk[i] = dl[i].locked;
-        m = HbhPick(ds, lk, n, pick);
+        int lk[HB_MAXE], sl[HB_MAXE], m;
+        if (!vp->w || !vp->h || !(H > 0.0f)) { HbSlotsFree(); return; }  // no view: nothing drawn
+        if (g_hbSlotMode != mode) HbSlotsFree(), g_hbSlotMode = mode;  // v3.84 HS: Off / Target / All switched in play: rows released
+        for (i = 0; i < n; ++i) ds[i] = dl[i].dist, lk[i] = dl[i].locked, tk[i] = dl[i].task, ik[i] = dl[i].id;
+        m = HbsAssign(&g_hbSlots, n, tk, ik, ds, lk, sl);  // v3.84 HS: each bar keeps its row (hudbars_sim.h); v3.83 ranked every frame
         BmSegAt(&g_hbSegs, g_hbVn, 0);
-        for (j = 0; j < m; ++j) {
-            HbDraw *d = &dl[pick[j]];
-            HbhSlot(j, d->boss, (float)vp->x, (float)vp->y, (float)vp->w, (float)vp->h, H, &d->x, &d->y);
+        for (i = 0; i < n; ++i) {  // far to near (the nearest on top)
+            HbDraw *d = &dl[i];
+            if (sl[i] < 0) continue;
+            HbhSlot(sl[i], d->boss, (float)vp->x, (float)vp->y, (float)vp->w, (float)vp->h, H, &d->x, &d->y);
             d->placed = 0;
             HbBarQuads(d, H);
         }
         if (m && !s_said) {
             s_said = 1;
-            Log("hud bars: Placement HUD: %d bar(s) in the list at the right edge (view %lu,%lu %lux%lu, the first at %.0f,%.0f)", m,
-                vp->x, vp->y, vp->w, vp->h, dl[pick[0]].x, dl[pick[0]].y);
+            Log("hud bars: Placement HUD: %d bar(s) in the list at the right edge (view %lu,%lu %lux%lu; each keeps its row)", m,
+                vp->x, vp->y, vp->w, vp->h);
         }
         return;
     }
+    HbSlotsFree();  // v3.84 HS: Placement Enemy: no rows held (switching back to HUD starts afresh)
     {   // v3.62 HB362: the bodies marked this frame (bodymask.inc), asked once a frame
         const int ready = BmReady(vp);
         const float k = BmWScale(g_gvM);  // (the same matrix the marks were made with: this frame's 0x55BF50)
@@ -1967,7 +1978,7 @@ static void HbFrameC(void)
     FxSaved sv;
     DWORD room;
     g_hbLabelA = 0.0f;
-    if (!mode) g_hbEN = 0;  // off: forget every bar (none pops up from an old state later)
+    if (!mode) g_hbEN = 0, HbSlotsFree();  // off: forget every bar (none pops up from an old state later)  // v3.84 HS: + the HUD rows
     // v3.62 HB362: the next frame marks the bodies while the bars track a being (kept through a pause, so the first frame
     // after it is marked too; a room change forgets them: its bars fade in from nothing)
     InterlockedExchange(&g_bmWant, mode && g_hbEN > 0);
@@ -1981,11 +1992,12 @@ static void HbFrameC(void)
     if (cm && !*(volatile BYTE *)0x1079C30) g_hbGateShut = 1;  // v3.38 HB338: HudDisable ran (pause, event): Hide Gauge sleeps
     // the game shows its HUD now: gameplay, phase 0, the HUD gate open, not the frame the pause picture is taken from
     if (!FxGameplay() || *(volatile int *)0xFD5C20 != 0 || !*(volatile BYTE *)0x1079C30 || *(volatile int *)0x12E3E2C == 1)
-        return;
+        { HbSlotsFree(); return; }  // v3.84 HS: pause / menu / event: the HUD rows are released
     room = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
     if (room != g_hbRoom) {
         g_hbRoom = room;
         g_hbEN = 0;
+        HbSlotsFree();  // v3.84 HS
     }
     if (mode && room != g_hbRefRoom) {  // v3.52 HB352: a new room visit for the refusal count and the boss notes
         HbRefRoomEnd();
@@ -2020,6 +2032,7 @@ static void HbFrame(void)
             g_hbVn = 0;
             BmSegsReset(&g_hbSegs);  // v3.62 HB362
             g_hbEN = 0;
+            HbSlotsFree();  // v3.84 HS
             g_hbBossN = 0;  // v3.52 HB352
             InterlockedExchange(&g_bmWant, 0);  // v3.62 HB362
             if (++g_hbFaults == 1) Log("hud bars: the draw faulted (code %08lX at %p); it stops after 3 more", g_hbFaultCode, g_hbFaultAt);

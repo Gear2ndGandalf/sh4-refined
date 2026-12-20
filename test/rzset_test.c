@@ -155,8 +155,8 @@ static void TestSect(void)
     len = WtSectBuild(WT_SUPPLY, kWtLSupply, 0, 0, buf, sizeof buf);
     {
         CHECK(len && SectHas(buf, "ClassTilt=0"), "ClassTilt 0 written");
-        CHECK(WtParse(WT_SUPPLY, buf, len - 1, back, &info) == 1 && !info.unknown && !memcmp(back, kWtLSupply, sizeof kWtLSupply),
-              "ClassTilt is a known key of the section");
+        CHECK(WtParse(WT_SUPPLY, buf, len - 1, back, &info) == 0 && info.oldDefault && !info.unknown && !memcmp(back, kWtDefSupply, sizeof kWtDefSupply),
+              "ClassTilt is a known key of the section (v3.84 RC: the v3.65 list reads as the new defaults)");
     }
     len = WtSectBuild(WT_SUPPLY, kWtLSupply, 1, 1, buf, sizeof buf);
     CHECK(len && SectHas(buf, "ClassTilt=1"), "ClassTilt 1 kept when it was in the file");

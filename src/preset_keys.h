@@ -5,7 +5,7 @@
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
 enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 266
+#define PK_N 272
 static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -13,6 +13,8 @@ static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Height", PKV_INT, PK_NEXT_START, 0, 0, 600 },
     { "Camera", "InvertX", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "Camera", "InvertY", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
+    { "Camera", "MouseCamera", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
+    { "Camera", "MouseSensitivity", PKV_INT, PK_NEXT_START, 0, 1, 20 },
     { "Camera", "Side", PKV_ENUM, PK_NEXT_START, "|Left 150|Left 25|Centre|Right 25|Right 150|", 0, 0 },
     { "Camera", "TiltDown", PKV_INT, PK_NEXT_START, 0, -68, 68 },
     { "Camera", "TiltSpeed", PKV_DEC, PK_NEXT_START, 0, 0, 1 },
@@ -109,6 +111,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "Gameplay", "MedallionDurability", PKV_ENUM, PK_LIVE, "|Normal|x2|x3|x4|", 0, 0 },
     { "Gameplay", "MoveSpeed", PKV_ENUM, PK_LIVE, "|Normal|x1.25|x1.5|x2|", 0, 0 },
     { "Gameplay", "NoClip", PKV_ENUM, PK_LIVE, "|Off|On|Fly|", 0, 0 },
+    { "Gameplay", "ObscureReveal", PKV_ENUM, PK_LIVE, "|Hidden|Shown|Ghostly|", 0, 0 },
     { "Gameplay", "ObscureVictims", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "Gameplay", "OneHitKill", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
     { "Gameplay", "QuickCharge", PKV_ENUM, PK_LIVE, "|Off|1.5x|2x|3x|", 0, 0 },
@@ -206,9 +209,12 @@ static const PkKey kPkKeys[PK_N] = {
     { "ScreenEffects", "FilterStrength", PKV_ENUM, PK_NEXT_START, "|Low|Medium|High|Ultra|", 0, 0 },
     { "ScreenEffects", "Fog", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|Thick|", 0, 0 },
     { "ScreenEffects", "FogColour", PKV_ENUM, PK_NEXT_START, "|World|Grey|White|Black|Brown|Green|Blue|Red|", 0, 0 },
+    { "ScreenEffects", "FogCutscenes", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "ScreenEffects", "FogDensity", PKV_ENUM, PK_NEXT_START, "|Low|Medium|High|Very High|Closest|", 0, 0 },
+    { "ScreenEffects", "FogGround", PKV_ENUM, PK_NEXT_START, "|Off|Low|High|", 0, 0 },
     { "ScreenEffects", "FogScatter", PKV_ENUM, PK_NEXT_START, "|Off|Low|High|", 0, 0 },
     { "ScreenEffects", "FogStyle", PKV_ENUM, PK_NEXT_START, "|Simple|Complex|", 0, 0 },
+    { "ScreenEffects", "FogWisps", PKV_ENUM, PK_NEXT_START, "|Off|Low|High|", 0, 0 },
     { "ScreenEffects", "Grading", PKV_ENUM, PK_NEXT_START, "|Off|PS2|Otherworld|Apartment|Bleach|", 0, 0 },
     { "ScreenEffects", "Lens", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "ScreenEffects", "NoiseColour", PKV_ENUM, PK_NEXT_START, "|Stock|Mono|Full Colour|Red|Green|Blue|Amber|Sepia|", 0, 0 },

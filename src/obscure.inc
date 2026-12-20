@@ -9,8 +9,13 @@
 // Off (or any fault): ObHides answers 0 first thing, so every caller runs exactly as v3.82.1; the trail hook forwards to the
 // stock call. The decision is obscure_sim.h ObHideDecide (test\obscure_sim_test.c). Every game read is inside __try; a fault
 // turns the option off for the session (ghosts drawn as the game draws them, logged once).
+// v3.84 OB: Seen in Visions ([Gameplay] ObscureReveal Hidden / Shown / Ghostly, default Shown; grey while Obscure Victims is
+// Off): ObState(task) = SHOW / HIDE / GHOST (obscure_sim.h ObStateDecide). While the Otherworld Lens is alive or Spirit
+// Vision is the filter, Shown draws an obscured victim exactly as Obscure Off (the Lens' veil then decides), Ghostly draws
+// its body faint through 0x45C880 (veil_draw.inc VlGhostDraw) with the glow / aura at 35 % and nothing else. Hidden = v3.83.
 #include "obscure_sim.h"
 static volatile LONG g_obOn;            // [Gameplay] ObscureVictims (the row; default Off)
+static volatile LONG g_obRev = OBR_DEFAULT;  // v3.84 OB: [Gameplay] ObscureReveal (Seen in Visions; default Shown)
 static LONG g_obSnap;                   // its value as Options opened
 static int g_obRead;
 static volatile LONG g_obFail;          // a fault: off for the session
@@ -28,6 +33,9 @@ static void ObReadIni(void)  // gameplay.inc is not ours: read once, lazily, by 
     IniStr("Gameplay", "ObscureVictims", b, sizeof b);
     g_obOn = ObOfText(b, &known);
     if (!known && b[0]) Log("obscure victims: [Gameplay] ObscureVictims=%s is not Off or On: Off", b);
+    IniStr("Gameplay", "ObscureReveal", b, sizeof b);  // v3.84 OB: Seen in Visions (a missing key reads Shown)
+    g_obRev = ObRevealOfText(b, &known);
+    if (!known && b[0]) Log("obscure victims: [Gameplay] ObscureReveal=%s is not Hidden, Shown or Ghostly: Shown", b);
     g_obRead = 1;
 }
 static int ObGetRaw(void) { if (!g_obRead) ObReadIni(); return g_obOn ? 1 : 0; }  // the row's value (a fault does not change it)
@@ -69,7 +77,36 @@ static int ObHides(const void *taskV)
         return 0;
     }
 }
-static int __cdecl ObTrailSkip(const BYTE *task) { return ObHides(task); }
+// ---- v3.84 OB: Seen in Visions ([Gameplay] ObscureReveal Hidden / Shown / Ghostly, default Shown; obscure_sim.h ObStateDecide)
+typedef char ObFxfFit[FXF_NV == OB_FXF_NV && FXF_NVMONO == OB_FXF_NVMONO && FXF_THERMAL == OB_FXF_THERMAL && FXF_GHOST == OB_FXF_GHOST &&
+                      FXF_IRFILM == OB_FXF_IRFILM && FXF_SKETCH == OB_FXF_SKETCH ? 1 : -1];
+static int VeOn(void);                  // veil_draw.inc (the Otherworld Lens is alive)
+static LONG g_obRevSnap;
+static volatile LONG g_obGhostFail;     // the see-through draw faulted (or is not stock): Ghostly = Hidden
+static DWORD g_obRevIds[OBR_N], g_obRevLine[OBR_N], g_obRevGrey;
+static int g_obRevIdsMade;
+static const char *const kObRevName[OBR_N] = { "Hidden", "Shown", "Ghostly" };
+static int ObRevGet(void) { if (!g_obRead) ObReadIni(); return (unsigned)g_obRev < OBR_N ? (int)g_obRev : OBR_DEFAULT; }
+static void ObGhostFailNow(const char *why)
+{
+    if (InterlockedExchange(&g_obGhostFail, 1)) return;
+    Log("obscure victims: Seen in Visions Ghostly: %s: obscured victims stay hidden instead (this session)", why);
+}
+// the state every obscured victim takes this frame (the row, the Lens, the filter, the see-through draw)
+static int ObRevealState(void)
+{
+    const int rev = ObRevGet();
+    int f, fc, ghostOk;
+    if (rev == OBR_HIDDEN) return OBS_HIDE;
+    f = g_fxOn ? g_fx[FX_FILTER] : FXF_NONE;
+    fc = ObFilterClass(f, g_thermHooks && GvEdgesOk());
+    ghostOk = g_fiReady && !g_obGhostFail;
+    if (rev == OBR_GHOSTLY && !ghostOk && !g_obGhostFail) ObGhostFailNow("the game's see-through draw 0x45C880 is not stock");
+    return ObStateDecide(1, rev, VeOn(), fc, ghostOk);
+}
+// OBS_SHOW / OBS_HIDE / OBS_GHOST for this task's draw and cues
+static int ObState(const void *task) { return ObHides(task) ? ObRevealState() : OBS_SHOW; }
+static int __cdecl ObTrailSkip(const BYTE *task) { return ObState(task) != OBS_SHOW; }  // v3.84 OB: the trail only with Shown's reveal
 static __declspec(naked) void hkObTrail(void)  // 482D82: was `call 4782D0` (edi = the task; [esp+4] = the trail pool; cdecl: the caller pops)
 {
     __asm {
@@ -99,7 +136,7 @@ static void ObInstall(void)
     }
     g_obTrailHook = PokeBranch(0x482D82, 0xE8, hkObTrail, 5);
     if (!g_obTrailHook) Log("obscure victims: 00482D82 could not be written: Obscure Victims hides everything but the bone trail");
-    else Log("obscure victims: trail hook 00482D82 in place; Obscure Victims %s", kObName[ObGetRaw()]);
+    else Log("obscure victims: trail hook 00482D82 in place; Obscure Victims %s; Seen in Visions %s", kObName[ObGetRaw()], kObRevName[ObRevGet()]);
 }
 
 // ---- the row (as fxrows.inc: built by layout.inc OlSrcNew, the key written at once, "No" at the exit puts it back)
@@ -142,7 +179,67 @@ static void ObFillRow(DWORD *r, int label)  // layout.inc OlSrcNew
     ObIdsMake();
     FillRow(r, ObRowIn, ObRowGet, g_obIds, 2, label, ObRowDesc);
 }
-static void ObSnapshot(void) { g_obSnap = ObGetRaw(); }                               // ResetPages
+static void ObRevSnapshot(void);
+static int ObRevRowChanged(void);
+static void ObRevDiscard(void);
+static void ObSnapshot(void) { g_obSnap = ObGetRaw(); ObRevSnapshot(); }              // ResetPages (v3.84 OB: + Seen in Visions)
 static int ObRowChanged(void) { return g_snapOn && ObGetRaw() != g_obSnap; }          // layout.inc OlSrcChanged
-static int ObChanged(void) { return ObRowChanged(); }                                 // PadChanged
-static void ObDiscard(void) { if (g_snapOn && ObGetRaw() != g_obSnap) ObSet((int)g_obSnap, "Options: No at the exit"); }  // DiscardOwn ("No")
+static int ObChanged(void) { return ObRowChanged() || ObRevRowChanged(); }            // PadChanged (v3.84 OB: + Seen in Visions)
+static void ObDiscard(void)  // DiscardOwn ("No"; v3.84 OB: + Seen in Visions)
+{
+    if (g_snapOn && ObGetRaw() != g_obSnap) ObSet((int)g_obSnap, "Options: No at the exit");
+    ObRevDiscard();
+}
+
+// ---- v3.84 OB: the Seen in Visions row (under Obscure Victims; grey while Obscure Victims is Off: inert, a press buzzes,
+// the line says "Needs Obscure Victims on."; look.inc LkRowGrey asks ObLkGrey)
+static void ObRevSet(int v, const char *from)
+{
+    const int was = ObRevGet();
+    if (v < 0 || v >= OBR_N || v == was) return;
+    InterlockedExchange(&g_obRev, v);
+    if (!g_iniFallback && !WritePrivateProfileStringA("Gameplay", "ObscureReveal", kObRevName[v], g_iniPath)) {
+        static volatile LONG s_q;
+        if (LogQuota(&s_q, 5))
+            Log("obscure victims: ObscureReveal %s (%s) applies now but could not be saved in SH4Refined.ini (error %lu)", kObRevName[v], from, GetLastError());
+    } else {
+        Log("obscure victims: ObscureReveal %s (was %s; %s)", kObRevName[v], kObRevName[was], from);
+    }
+}
+static void ObRevIdsMake(void)
+{
+    if (g_obRevIdsMade) return;
+    g_obRevIds[OBR_HIDDEN] = (DWORD)Ol4Add(OLW_ENEMIES_SEEN_IN_VISIONS_V_HIDDEN);
+    g_obRevIds[OBR_SHOWN] = (DWORD)Ol4Add(OLW_ENEMIES_SEEN_IN_VISIONS_V_SHOWN);
+    g_obRevIds[OBR_GHOSTLY] = (DWORD)Ol4Add(OLW_ENEMIES_SEEN_IN_VISIONS_V_GHOSTLY);
+    g_obRevLine[OBR_HIDDEN] = (DWORD)Ol4Add(OLW_ENEMIES_SEEN_IN_VISIONS_VD_HIDDEN);
+    g_obRevLine[OBR_SHOWN] = (DWORD)Ol4Add(OLW_ENEMIES_SEEN_IN_VISIONS_VD_SHOWN);
+    g_obRevLine[OBR_GHOSTLY] = (DWORD)Ol4Add(OLW_ENEMIES_SEEN_IN_VISIONS_VD_GHOSTLY);
+    g_obRevGrey = (DWORD)Ol4Add(OLW_ENEMIES_SEEN_IN_VISIONS_GREY);
+    g_obRevIdsMade = 1;
+}
+static int __cdecl ObRevRowIn(BYTE *cfg, int count)
+{
+    int v;
+    (void)cfg;
+    (void)count;
+    if (!ObGetRaw()) return GreyRowBuzz();  // grey while Obscure Victims is Off
+    v = StepValue(ObRevGet(), OBR_N);
+    if (v >= 0) ObRevSet(v, "Options");
+    return 0;
+}
+static int __cdecl ObRevRowGet(void) { return ObRevGet(); }
+static int __cdecl ObRevRowDesc(void) { ObRevIdsMake(); return (int)(ObGetRaw() ? g_obRevLine[ObRevGet()] : g_obRevGrey); }
+static void ObRevFillRow(DWORD *r, int label)  // layout.inc OlSrcNew
+{
+    ObRevIdsMake();
+    FillRow(r, ObRevRowIn, ObRevRowGet, g_obRevIds, OBR_N, label, ObRevRowDesc);
+}
+static int ObLkGrey(int page, int row)  // look.inc LkRowGrey: Seen in Visions while Obscure Victims is Off
+{
+    if (ObGetRaw() || (unsigned)page >= LP_MAX || !g_lpTable[page] || (unsigned)row >= (unsigned)g_lpCount[page]) return 0;
+    return g_lpTable[page][7 * row] == (DWORD)(ULONG_PTR)ObRevRowIn;
+}
+static void ObRevSnapshot(void) { g_obRevSnap = ObRevGet(); }                         // ResetPages
+static int ObRevRowChanged(void) { return g_snapOn && ObRevGet() != g_obRevSnap; }    // layout.inc OlSrcChanged
+static void ObRevDiscard(void) { if (g_snapOn && ObRevGet() != g_obRevSnap) ObRevSet((int)g_obRevSnap, "Options: No at the exit"); }

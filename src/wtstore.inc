@@ -139,6 +139,8 @@ static int WtReadList(int list, int start)
     }
     if (info.capped) Log("weights: [%s] a value over 1000000 %% read as 1000000", kWtSect[list]);
     if (info.allZero) Log("weights: [%s] every share is 0: the defaults", kWtSect[list]);
+    if (info.oldDefault)  // v3.84 RC: the read rule (nothing is written because of it)
+        Log("weights: [%s] holds an old shipped default (v3.79's or v3.64's list): read as v3.84's defaults; the file is not changed", kWtSect[list]);
     if (info.unknown) Log("weights: [%s] %d line(s) with a key of no entry: ignored (not kept when the menu writes the section)", kWtSect[list], info.unknown);
     if (!start) {
         char top[240];
@@ -170,7 +172,7 @@ static void WtStartLine(int list, int itemsMode, int rerollOn, unsigned spread)
                  "no: Reroll scales the weights (RerollSpread 1 keeps them)" : "no: the shares are not all equal (nor L_enemy)";
     else
         legacy = WtLegacySupply(g_wtS[list], g_wtTilt) ? (DtAllocIsDefault() ? "yes (v3.64's drops)" : "no: items moved to another rarity") : g_wtTilt != 1 ? "no: ClassTilt 0" :
-                 "no: not v3.64's shares";
+                 "no (v3.64's draw retired in v3.84)";
     Log("weights: %s [%s]: %s; legacy draw %s; top: %s", kWtListName[list], kWtSect[list], kWtVecKindName[WtVecKind(list, g_wtS[list])],
         legacy, top);
 }

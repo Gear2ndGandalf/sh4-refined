@@ -388,8 +388,14 @@ static void OlSrcIn(int s, const void **a, const void **b)
     case OLS_FOGSTYLE: *a = FxrIn1; break;  // v3.81 L0: Effects > Depth of Field > Fog Style (fxrows.inc)
     case OLS_DIFF: *a = DifIn; break;       // v3.81 L0: Gameplay > Combat > Difficulty (difficulty.inc)
     case OLS_OBSCURE: *a = ObRowIn; break;  // v3.83 OV: Gameplay > Enemies > Obscure Victims (obscure.inc; no origin page)
+    case OLS_OBREVEAL: *a = ObRevRowIn; break;  // v3.84 OB: Gameplay > Enemies > Seen in Visions (obscure.inc; no origin page)
     case OLS_HBOPAC: *a = HbxIn0; break;    // v3.83 HB: Interface > Health Bars > Opacity (hudbars.inc; no origin page)
     case OLS_HBPLACE: *a = HbxIn1; break;   // v3.83 HB: Interface > Health Bars > Placement
+    case OLS_FOGWISP: *a = FxrIn2; break;   // v3.84 PAGE: Effects > Environment > Fog > Wisps, Ground Fog, In Cutscenes (fxrows.inc)
+    case OLS_FOGGROUND: *a = FxrIn3; break;
+    case OLS_FOGCUT: *a = FxrIn4; break;
+    case OLS_MOUSECAM: *a = CmIn0; break;   // v3.84 MC: Controls > Camera > Steering > Mouse Camera / Sensitivity (camera.inc)
+    case OLS_MOUSESENS: *a = CmIn1; break;
     }
 }
 // v3.65 RZ365A: a value row whose record no origin page holds (yet): built here from its owner's functions, so the row is
@@ -416,8 +422,14 @@ static int OlSrcNew(int s, DWORD *r, const OlRowDef *d)
     case OLS_FOGSTYLE: FxrFillRow(FXR_STYLE, r, label); return 1;
     case OLS_DIFF: DifFillRow(r, label); return 1;  // v3.81 L0 (difficulty.inc)
     case OLS_OBSCURE: ObFillRow(r, label); return 1;  // v3.83 OV (obscure.inc)
+    case OLS_OBREVEAL: ObRevFillRow(r, label); return 1;  // v3.84 OB (obscure.inc)
     case OLS_HBOPAC: HbxFillRow(HBX_OPAC, r, label); return 1;  // v3.83 HB (hudbars.inc)
     case OLS_HBPLACE: HbxFillRow(HBX_PLACE, r, label); return 1;
+    case OLS_FOGWISP: FxrFillRow(FXR_WISPS, r, label); return 1;  // v3.84 PAGE (fxrows.inc)
+    case OLS_FOGGROUND: FxrFillRow(FXR_GROUND, r, label); return 1;
+    case OLS_FOGCUT: FxrFillRow(FXR_CUT, r, label); return 1;
+    case OLS_MOUSECAM: CmFillRow(0, r, label); return 1;   // v3.84 MC (camera.inc)
+    case OLS_MOUSESENS: CmFillRow(1, r, label); return 1;
     }
     return 0;
 }
@@ -447,7 +459,13 @@ static int OlSrcChanged(int s)
     case OLS_FOGSTYLE: return FxrRowChanged(FXR_STYLE);
     case OLS_DIFF: return DifRowChanged();
     case OLS_OBSCURE: return ObRowChanged();  // v3.83 OV
+    case OLS_OBREVEAL: return ObRevRowChanged();  // v3.84 OB
     case OLS_HBOPAC: return HbxRowChanged(HBX_OPAC);  // v3.83 HB
+    case OLS_FOGWISP: return FxrRowChanged(FXR_WISPS);  // v3.84 PAGE
+    case OLS_FOGGROUND: return FxrRowChanged(FXR_GROUND);
+    case OLS_FOGCUT: return FxrRowChanged(FXR_CUT);
+    case OLS_MOUSECAM: return CmRowChanged(0);   // v3.84 MC
+    case OLS_MOUSESENS: return CmRowChanged(1);
     case OLS_HBPLACE: return HbxRowChanged(HBX_PLACE);
     }
     return -1;
