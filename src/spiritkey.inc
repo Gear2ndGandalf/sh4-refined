@@ -460,7 +460,7 @@ static int SkStepRow(int k)
     if (k && !g_skVal[0]) {  // grey while Toggle Vision is Off (look.inc LkRowGrey asks SkLkGrey): the key does nothing
         if ((((Fn2)0x4F84A0)(0, 0x11) || (((int(__cdecl *)(int))0x5542C0)(0) & 0xC)) && LogQuota(&g_skQIn, 200))
             LogV("toggle vision: %s is grey (Toggle Vision Off): the key did nothing", kSkIniKey[k]);
-        return 0;
+        return GreyRowBuzz();  // v3.82 fix MENU-04: the standard grey-row buzz (once per press)
     }
     v = StepValue((int)g_skVal[k], kSkCount[k]);
     if (v >= 0) {

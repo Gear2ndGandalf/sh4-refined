@@ -363,6 +363,9 @@ static const char *const kFogRowKey[4] = { "Fog", "FogDensity", "FogColour", "Fo
 static DWORD g_fogIds[4][FOGC_N], g_fogLineIds[4][FOGC_N], g_fogRowD[4], g_fogGreyId, g_fogNaId, g_fogSpiritId;
 static int g_fogIdsMade;
 static int g_fogRoomOff;  // v3.80 E4: this room's depth probe turned the fog off (Fog's line: "Not available in this room.")
+static int FogRowGet(int r);
+static int FogOffNow(void) { return FogRowGet(0) == FOG_OFF; }  // v3.82 fix MENU-01 (fxrows.inc: Fog Style)
+static int FogGreyLine(void);
 static int FogRowGet(int r) { const int v = (int)g_fogRow[r]; return v >= 0 && v < kFogRowN[r] ? v : 0; }
 static void FogIdsMake(void)
 {
@@ -392,6 +395,7 @@ static void FogIdsMake(void)
     g_fogSpiritId = (DWORD)Ol4Add(OLW_PP_NOT_SPIRIT);  // v3.80 E4b: "Not with Spirit Vision." (the Lens rows' existing line)
     g_fogIdsMade = 1;
 }
+static int FogGreyLine(void) { FogIdsMake(); return (int)g_fogGreyId; }
 static void FogSetRow(int r, int v, int save)
 {
     if (r < 0 || r > 3 || v < 0 || v >= kFogRowN[r] || v == FogRowGet(r)) return;
@@ -445,7 +449,8 @@ static int FogLkGrey(int page, int row)
     const DWORD *t;
     if (FogRowGet(0) != FOG_OFF || (unsigned)page >= LP_MAX || !g_lpTable[page] || (unsigned)row >= (unsigned)g_lpCount[page]) return 0;
     t = g_lpTable[page] + 7 * row;
-    return t[0] == (DWORD)(ULONG_PTR)FogIn1 || t[0] == (DWORD)(ULONG_PTR)FogIn2 || t[0] == (DWORD)(ULONG_PTR)FogIn3;
+    return t[0] == (DWORD)(ULONG_PTR)FogIn1 || t[0] == (DWORD)(ULONG_PTR)FogIn2 || t[0] == (DWORD)(ULONG_PTR)FogIn3 ||
+           t[0] == (DWORD)(ULONG_PTR)FxrIn1;  // v3.82 fix MENU-01: + Fog Style
 }
 static void FogReadIni(void)
 {

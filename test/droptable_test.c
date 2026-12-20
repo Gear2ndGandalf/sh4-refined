@@ -567,8 +567,81 @@ static void TestNeverDropParse(void)
     Say("[DropFine] Pistol / Torch lines: both cells set (5 %, 1 %) with the Drink cell (6), none bad",
         u.cell[0][ip] == 5000 && u.cell[0][it] == 1000 && info.badCells == 0 && n == 3 && DtCellCount(&u, 0) == 3 && !info.unknownF);
 }
+// v3.82 FT: Fine Tune's Paste (droptable_sim.h DtClip / DtPasteRow / DtFamilyRows): one pure row copy, the dtstore.inc edit only wraps it in the lock
+static void TestPaste(void)
+{
+    unsigned legacy[WT_N_MAX], custom[WT_N_MAX];
+    DtTable t, before;
+    DtClip c;
+    int clamped = -1, fam[DT_ROWS_PAGE], n, i, r, ok;
+    double p[DT_CELLS];
+    ShareSets(legacy, custom);
+    DtInit(&t);
+    DtClipInit(&c);
+    Say("nothing copied: a paste is refused (-1), the table untouched", DtPasteRow(&t, 0, &c, custom, 1, &clamped) == -1 && !t.dirty && clamped == 0);
+    t.num[3][DTG_COMMON] = 6000, t.num[3][DTG_UNCOMMON] = 1000;
+    t.cell[3][WtItemIndex(0x09)] = 4000, t.cell[3][2] = 250;
+    DtClipTake(&c, &t, 3);
+    t.dirty = 0;
+    Say("pasting a row onto itself changes nothing (dirty stays 0)", DtPasteRow(&t, 3, &c, custom, 1, &clamped) == 0 && !t.dirty && clamped == 0);
+    before = t;
+    Say("an exact copy fits and goes in whole (the numbers and the cells equal the source)",
+        DtPasteRow(&t, 12, &c, custom, 1, &clamped) == 1 && clamped == 0 && t.dirty && !memcmp(t.num[12], c.num, sizeof c.num) &&
+        !memcmp(t.cell[12], c.cell, sizeof c.cell) && DtFits(&t, 12, custom, 1));
+    ok = 1;
+    for (r = 0; r < DT_ROWS; ++r)
+        if (r != 12 && (memcmp(t.num[r], before.num[r], sizeof t.num[r]) || memcmp(t.cell[r], before.cell[r], sizeof t.cell[r]))) ok = 0;
+    Say("... and no other row moves; the rarity allocation stays", ok && !memcmp(t.rar, before.rar, sizeof t.rar));
+    t.cell[12][5] = 77;
+    Say("a paste replaces the target's own cells (one the clip does not hold goes back to automatic)",
+        DtPasteLoses(&t, 12, &c) == 1 && DtPasteRow(&t, 12, &c, custom, 1, &clamped) == 1 && t.cell[12][5] == -1);
+    // the clip's cells alone, on a target whose own numbers are already high: the cells are trimmed to the 100 % room (never above it)
+    {
+        DtTable d;
+        DtClip c2;
+        DtInit(&d);
+        DtClipInit(&c2);
+        for (i = 0; i < DT_CELLS; ++i) c2.cell[i] = 60000;  // 34 x 60 %: never fits
+        c2.src = 0;
+        Say("a clip that cannot fit goes in trimmed: the row stays at or under 100 %", DtPasteRow(&d, 5, &c2, custom, 1, &clamped) == 1 && clamped > 0 &&
+            DtNominalRaw(&d, 1.0f, 5, custom, 1, p) <= 1.0 + 1e-9);
+        c2.src = 0;
+        memset(c2.cell, 0xFF, sizeof c2.cell);  // all -1: the cells cleared, the numbers of the clip
+        c2.num[0] = 9900;
+        Say("... a clip with no cells clears the target's cells and sets its numbers", DtPasteRow(&d, 5, &c2, custom, 1, &clamped) == 1 &&
+            DtCellCount(&d, 5) == 0 && d.num[5][0] == 9900);
+    }
+    // families: the same five numbers for every member of the class and nothing for the other classes or the hidden rows
+    DtInit(&t);
+    DtClipInit(&c);
+    t.num[0][DTG_COMMON] = 20000;
+    t.cell[0][0] = 1500;
+    DtClipTake(&c, &t, 0);  // Hummer
+    before = t;
+    n = DtFamilyRows(0, fam);
+    Say("the family of Hummer is the five Weak enemies", n == 5 && fam[0] == 0 && fam[1] == 1 && fam[2] == 2 && fam[3] == 7 && fam[4] == 8);
+    for (i = 0; i < n; ++i) DtPasteRow(&t, fam[i], &c, custom, 1, &clamped);
+    ok = 1;
+    for (r = 0; r < DT_ROWS; ++r) {
+        const int weak = r == 0 || r == 1 || r == 2 || r == 7 || r == 8;
+        if (weak ? (memcmp(t.num[r], c.num, sizeof c.num) || memcmp(t.cell[r], c.cell, sizeof c.cell)) :
+                   (memcmp(t.num[r], before.num[r], sizeof t.num[r]) || memcmp(t.cell[r], before.cell[r], sizeof t.cell[r])))
+            ok = 0;
+    }
+    Say("a family paste fills the five Weak rows and leaves Strong / Ghost / Named / Walter / Whitestool and WallMan .. Patient alone", ok);
+    Say("Walter (alone in his class) and Whitestool (no class) have no family", DtFamilyRows(DTR_WALTER, fam) == 0 && DtFamilyRows(9, fam) == 0);
+    Say("the other classes: Strong 4, Ghost 6, Named 4", DtFamilyRows(3, fam) == 4 && DtFamilyRows(10, fam) == 6 && DtFamilyRows(16, fam) == 4);
+    // the snapshot: the exit question's "No" puts it back whatever the paste did
+    {
+        DtTable snap = t;
+        DtPasteRow(&t, 10, &c, custom, 1, &clamped);
+        Say("a paste is a normal edit: the snapshot differs, and putting it back restores the data", !DtSameData(&t, &snap) && (t = snap, DtSameData(&t, &snap)));
+    }
+}
+
 int main(void)
 {
+    TestPaste();
     TestDefaults();
     TestParse();
     TestRowOf();

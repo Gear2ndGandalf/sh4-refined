@@ -113,7 +113,8 @@ static int OlBlue(int page, int row)
         return 1;  // v3.74 PACKS374: Custom Content's Cheats row is a folder to the player (blue)
     return (unsigned)page < LP_MAX && (unsigned)row < (unsigned)g_lpCount[page] && row < OL_ROWS && OlBlueKind(g_olKind[page][row]);
 }
-static int OlFxPage(int lp) { return g_olOn && (lp == LP_EFFECTS || lp == LP_GRAIN || lp == LP_DOF); }  // v3.58 PV358: + Effects > Depth of Field
+#include "fxpage_sim.h"  // v3.82 FX: OlFxPreviewPage (the page list; test\fx382_test.c)
+static int OlFxPage(int lp) { return g_olOn && OlFxPreviewPage(lp); }  // v3.58 PV358: + Effects > Depth of Field  // v3.82 FX: + Effects > Setup
 
 // ---------------------------------------------------------------- thunks: a folder's input, fixed lines, the camera rows
 #define OL_OPEN(n) static int __cdecl OlOpen##n(BYTE *c, int k) { (void)c; (void)k; return GpOpen(n); }

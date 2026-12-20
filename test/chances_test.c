@@ -735,6 +735,223 @@ static void TestFineTune(void)
     CHECK(g.nSect == 0);
 }
 
+// ---------------------------------------------------------------- v3.82 FT: Fine Tune's Enemy, Item Filter and Tuning rows
+static WtMask Bits(const int *v, int n) { WtMask m = 0; int i; for (i = 0; i < n; ++i) m |= WT_BIT(v[i]); return m; }
+static void TestFilter(void)
+{
+    // the item step under a filter: next passing item, wrapping, both directions; none = -1
+    static const int kCan[] = { 1, 5, 20, 33 }, kHand[] = { 0, 2 };
+    const WtMask can = Bits(kCan, 4), hand = Bits(kHand, 2);
+    int i, nPass[CNF_N] = { 0, 0, 0 };
+    CHECK(CnFilterNext(CNF_ALL, 0, 1, can, hand) == 1 && CnFilterNext(CNF_ALL, 33, 1, can, hand) == 0);  // All Items: plain wrap over 34
+    CHECK(CnFilterNext(CNF_ALL, 0, -1, can, hand) == 33 && CnFilterNext(CNF_ALL, 10, -1, can, hand) == 9);
+    CHECK(CnFilterNext(CNF_CAN, 1, 1, can, hand) == 5 && CnFilterNext(CNF_CAN, 5, 1, can, hand) == 20 && CnFilterNext(CNF_CAN, 20, 1, can, hand) == 33);
+    CHECK(CnFilterNext(CNF_CAN, 33, 1, can, hand) == 1);   // wraps forward
+    CHECK(CnFilterNext(CNF_CAN, 1, -1, can, hand) == 33);  // wraps back
+    CHECK(CnFilterNext(CNF_CAN, 12, 1, can, hand) == 20 && CnFilterNext(CNF_CAN, 12, -1, can, hand) == 5);  // from an item that does not pass
+    CHECK(CnFilterNext(CNF_HAND, 0, 1, can, hand) == 2 && CnFilterNext(CNF_HAND, 2, 1, can, hand) == 0 && CnFilterNext(CNF_HAND, 2, -1, can, hand) == 0);
+    CHECK(CnFilterNext(CNF_HAND, 7, 1, can, hand) == 0 && CnFilterNext(CNF_HAND, 7, -1, can, hand) == 2);
+    CHECK(CnFilterNext(CNF_CAN, 5, 1, WT_BIT(5), hand) == 5 && CnFilterNext(CNF_CAN, 5, -1, WT_BIT(5), hand) == 5);  // the only passing item: itself
+    CHECK(CnFilterNext(CNF_CAN, 5, 1, 0, hand) == -1 && CnFilterNext(CNF_HAND, 0, -1, can, 0) == -1);  // none passes
+    CHECK(CnFilterNext(CNF_CAN, 99, 1, can, hand) == 1 && CnFilterNext(CNF_CAN, -4, 1, can, hand) == 1);  // a bad cur starts at 0
+    // the pass test and the settle (the filter or the enemy changed)
+    for (i = 0; i < WT_N_ITEMS; ++i) {
+        nPass[CNF_ALL] += CnFilterPass(CNF_ALL, i, can, hand), nPass[CNF_CAN] += CnFilterPass(CNF_CAN, i, can, hand), nPass[CNF_HAND] += CnFilterPass(CNF_HAND, i, can, hand);
+    }
+    CHECK(nPass[CNF_ALL] == 34 && nPass[CNF_CAN] == 4 && nPass[CNF_HAND] == 2);
+    CHECK(!CnFilterPass(CNF_ALL, -1, can, hand) && !CnFilterPass(CNF_ALL, 34, can, hand));
+    CHECK(CnFilterSettle(CNF_ALL, 7, can, hand) == 7 && CnFilterSettle(CNF_CAN, 5, can, hand) == 5 && CnFilterSettle(CNF_CAN, 6, can, hand) == 20);
+    CHECK(CnFilterSettle(CNF_CAN, 34 - 1, can, hand) == 33 && CnFilterSettle(CNF_HAND, 1, can, hand) == 2 && CnFilterSettle(CNF_HAND, 3, can, hand) == 0);
+    CHECK(CnFilterSettle(CNF_CAN, 6, 0, hand) == 6);  // none passes: the item stays
+    // v3.82 fix FT-01: every operation that changes the chances (item 6 stops passing Can Drop; Set by Hand passes 2, 3(?) per the masks above)
+    CHECK(CnFilterAfterOp(CNOP_CHANCE, CNF_CAN, 6, can, hand) == 6);  // a Chance edit keeps the item
+    CHECK(CnFilterAfterOp(CNOP_RESET_ITEM, CNF_HAND, 1, can, hand) == CnFilterSettle(CNF_HAND, 1, can, hand) && CnFilterAfterOp(CNOP_RESET_ITEM, CNF_HAND, 1, can, hand) != 1);
+    CHECK(CnFilterAfterOp(CNOP_RESET_ENEMY, CNF_CAN, 6, can, hand) == 20 && CnFilterAfterOp(CNOP_RESET_ENEMY, CNF_ALL, 6, can, hand) == 6);
+    CHECK(CnFilterAfterOp(CNOP_PASTE_HERE, CNF_CAN, 6, can, hand) == 20 && CnFilterAfterOp(CNOP_PASTE_FAMILY, CNF_HAND, 1, can, hand) == 2);
+    CHECK(CnFilterAfterOp(CNOP_PASTE_FAMILY, CNF_CAN, 6, 0, hand) == 6);  // none passes: stays
+    // the masks: Can Drop = no grey reason AND a chance above 0; Set by Hand = the enemy's cells
+    {
+        DtTable t;
+        int why[WT_N_ITEMS];
+        double p[DT_CELLS];
+        WtMask c, h;
+        DtInit(&t);
+        for (i = 0; i < WT_N_ITEMS; ++i) why[i] = 0, p[i] = 0.01;
+        why[3] = 4, p[4] = 0.0, why[5] = 1, p[5] = 0.0;  // 3: grey but a chance; 4: live, no chance; 5: both
+        t.cell[2][0] = 100, t.cell[2][33] = 0, t.cell[1][7] = 50;
+        CnFilterMasks(&t, 2, why, p, &c, &h);
+        CHECK(!(c >> 3 & 1u) && !(c >> 4 & 1u) && !(c >> 5 & 1u) && (c >> 0 & 1u) && (c >> 33 & 1u) && (c & (c - 1)) != 0);
+        CHECK(h == (WT_BIT(0) | WT_BIT(33)));  // a cell of 0 % is still set by hand; another enemy's cell is not
+        CnFilterMasks(&t, 9, why, p, &c, &h);
+        CHECK(h == 0);
+        CnFilterMasks(&t, -1, why, p, &c, &h);
+        CHECK(h == 0);
+    }
+}
+static void TestEnemyText(void)
+{
+    int e, k, short16 = 0;
+    static const int kCounts[3] = { 0, 1, 34 };
+    char b[64], want[64];
+    for (e = 0; e < WT_N_ENEMIES; ++e) {
+        const size_t len = strlen(kCnEnemyName[e]);
+        short16 += len <= CN_ENEMY_SET_NAME;
+        for (k = 0; k < 3; ++k) {
+            CnEnemyValueText(kCnEnemyName[e], kCounts[k], b, sizeof b);
+            if (kCounts[k] > 0 && len <= CN_ENEMY_SET_NAME) sprintf_s(want, sizeof want, "%s (%d set)", kCnEnemyName[e], kCounts[k]);
+            else strcpy_s(want, sizeof want, kCnEnemyName[e]);
+            CHECK(!strcmp(b, want));
+            CHECK(strlen(b) <= 19 && strlen(b) <= 18 + 1);  // the longest: "Wheelchair (34 set)" (19); a long name stays alone (<= 17)
+            CHECK(strlen(b) <= (len <= CN_ENEMY_SET_NAME ? len + 9 : len));
+        }
+    }
+    CHECK(short16 == 16);  // the 16 short names (tools\valbox_check.py measures their 16 x 34 forms against the arrow room)
+    CnEnemyValueText("Tough Twin Victim", 5, b, sizeof b);  // 17 characters: the count is in the line
+    CHECK(!strcmp(b, "Tough Twin Victim"));
+    CnEnemyValueText("Hummer", 0, b, sizeof b);
+    CHECK(!strcmp(b, "Hummer"));
+    CnEnemyValueText("Tremer", -2, b, sizeof b);
+    CHECK(!strcmp(b, "Tremer"));
+    CnEnemyValueText("Wheelchair", 10, b, sizeof b);  // exactly 10 characters: still takes the count
+    CHECK(!strcmp(b, "Wheelchair (10 set)"));
+    CnEnemyValueText("Sniffer Dog", 3, b, sizeof b);  // 11: over
+    CHECK(!strcmp(b, "Sniffer Dog"));
+    CnEnemyLine(0, b, sizeof b);
+    CHECK(!strcmp(b, "No items set by hand."));
+    CnEnemyLine(1, b, sizeof b);
+    CHECK(!strcmp(b, "1 item set by hand."));
+    CnEnemyLine(34, b, sizeof b);
+    CHECK(!strcmp(b, "34 items set by hand.") && strlen(b) <= 52);
+    // the candidates valbox.inc measures cover the same texts (21 names + 16 x 34 forms = 565 <= CN_CAND_MAX)
+    CHECK(WT_N_ENEMIES + short16 * DT_CELLS == 565 && 565 <= 640);
+}
+static void TestTuning(void)
+{
+    DtTable t, snap;
+    DtClip c;
+    unsigned s[WT_N_MAX];
+    int fam[DT_ROWS_PAGE], r, i, n, clamped, cnt[DTK_N] = { 0, 0, 0, 0, 0 };
+    // the families: the drop classes of the 21 menu rows
+    CHECK(DtFamilyRows(0, fam) == 5 && DtFamilyRows(1, fam) == 5 && DtFamilyRows(2, fam) == 5 && DtFamilyRows(7, fam) == 5 && DtFamilyRows(8, fam) == 5);
+    n = DtFamilyRows(0, fam);
+    CHECK(fam[0] == 0 && fam[1] == 1 && fam[2] == 2 && fam[3] == 7 && fam[4] == 8);  // Weak: Hummer, Sniffer Dog, Tough Sniffer Dog, Tremer, Wheelchair
+    CHECK(DtFamilyRows(3, fam) == 4 && DtFamilyRows(6, fam) == 4);  // Strong
+    n = DtFamilyRows(5, fam);
+    CHECK(n == 4 && fam[0] == 3 && fam[1] == 4 && fam[2] == 5 && fam[3] == 6);
+    CHECK(DtFamilyRows(10, fam) == 6 && DtFamilyRows(15, fam) == 6);  // Ghost: Jimmy .. Toby
+    n = DtFamilyRows(12, fam);
+    CHECK(fam[0] == 10 && fam[5] == 15);
+    CHECK(DtFamilyRows(16, fam) == 4 && DtFamilyRows(19, fam) == 4);  // Named: Cynthia .. Richard
+    CHECK(DtFamilyRows(20, fam) == 0);  // Walter is alone
+    CHECK(DtFamilyRows(CN_WHITESTOOL, fam) == 0);  // Whitestool has no class
+    CHECK(DtFamilyRows(-1, fam) == 0 && DtFamilyRows(21, fam) == 0 && DtFamilyRows(24, fam) == 0);  // the hidden rows are never named
+    for (r = 0; r < DT_ROWS_PAGE; ++r) {
+        n = DtFamilyRows(r, fam);
+        if (n) {
+            int self = 0;
+            for (i = 0; i < n; ++i) {
+                self |= fam[i] == r;
+                CHECK(fam[i] >= 0 && fam[i] < DT_ROWS_PAGE && kDtRowClass[fam[i]] == kDtRowClass[r]);
+            }
+            CHECK(self);
+            ++cnt[kDtRowClass[r]];
+        }
+    }
+    CHECK(cnt[DTK_WEAK] == 5 && cnt[DTK_STRONG] == 4 && cnt[DTK_GHOST] == 6 && cnt[DTK_NAMED] == 4 && cnt[DTK_WALTER] == 0);
+    // the clipboard: numbers and cells together
+    memset(s, 0, sizeof s);
+    for (i = 0; i < WT_N_SUPPLY; ++i) s[i] = WtDefaults(WT_SUPPLY)[i];
+    DtInit(&t);
+    DtClipInit(&c);
+    CHECK(c.src == -1 && c.cell[0] == -1 && c.cell[33] == -1);
+    t.num[3][DTG_COMMON] = 4000, t.num[3][DTG_RARE] = 1500, t.cell[3][1] = 2000, t.cell[3][20] = 300;
+    CHECK(DtClipTake(&c, &t, 3) && c.src == 3 && c.num[DTG_COMMON] == 4000 && c.num[DTG_RARE] == 1500 && c.cell[1] == 2000 && c.cell[20] == 300 && c.cell[0] == -1);
+    CHECK(!DtClipTake(&c, &t, -1) && !DtClipTake(&c, &t, DT_ROWS) && c.src == 3);
+    // a clip is a snapshot: later edits of the source do not reach it
+    t.cell[3][1] = 5, t.num[3][DTG_COMMON] = 1;
+    CHECK(c.cell[1] == 2000 && c.num[DTG_COMMON] == 4000);
+    t.cell[3][1] = 2000, t.num[3][DTG_COMMON] = 4000;
+    // paste here: the row becomes the source exactly (numbers + cells), the dirty flag says so, another row is untouched
+    memcpy(&snap, &t, sizeof t);
+    t.dirty = 0;
+    CHECK(DtPasteRow(&t, 3, &c, s, 1, &clamped) == 0 && !t.dirty && clamped == 0);  // the same enemy: nothing changes (dirty stays 0)
+    CHECK(DtPasteRow(&t, 0, &c, s, 1, &clamped) == 1 && t.dirty && clamped == 0);
+    CHECK(!memcmp(t.num[0], c.num, sizeof c.num) && !memcmp(t.cell[0], c.cell, sizeof c.cell));
+    CHECK(!memcmp(t.num[1], snap.num[1], sizeof t.num[1]) && !memcmp(t.cell[2], snap.cell[2], sizeof t.cell[2]));
+    t.dirty = 0;
+    CHECK(DtPasteRow(&t, 0, &c, s, 1, &clamped) == 0 && !t.dirty);  // twice: no second change
+    // paste clears the target's own cells that the clip does not hold, and keeps the target's rows' other data out
+    t.cell[1][7] = 123, t.cell[1][1] = 9;
+    CHECK(DtPasteLoses(&t, 1, &c) == 2);  // both of Sniffer Dog's cells would be overwritten (7: not in the clip, 1: another value)
+    CHECK(DtPasteLoses(&t, 2, &c) == 0 && DtPasteLoses(&t, 0, &c) == 0 && DtPasteLoses(&t, -1, &c) == 0);
+    t.cell[1][1] = 2000;
+    CHECK(DtPasteLoses(&t, 1, &c) == 1);  // the cell the clip holds with the same value is not lost
+    CHECK(DtPasteRow(&t, 1, &c, s, 1, &clamped) == 1 && t.cell[1][7] == -1 && t.cell[1][1] == 2000 && t.cell[1][20] == 300);
+    // a family paste: the 5 Weak rows become the source, the other classes and the hidden rows stay
+    {
+        DtTable before;
+        int w;
+        memcpy(&before, &t, sizeof t);
+        n = DtFamilyRows(0, fam);
+        for (w = 0; w < n; ++w) DtPasteRow(&t, fam[w], &c, s, 1, &clamped);
+        for (r = 0; r < DT_ROWS; ++r) {
+            const int weak = r == 0 || r == 1 || r == 2 || r == 7 || r == 8;
+            if (weak) CHECK(!memcmp(t.num[r], c.num, sizeof c.num) && !memcmp(t.cell[r], c.cell, sizeof c.cell));
+            else CHECK(!memcmp(t.num[r], before.num[r], sizeof t.num[r]) && !memcmp(t.cell[r], before.cell[r], sizeof t.cell[r]));
+        }
+        CHECK(!memcmp(t.num[DTR_WALLMAN], before.num[DTR_WALLMAN], sizeof t.num[0]));  // WallMan (also Weak) is not in the 21 rows of the page
+        CHECK(!memcmp(t.rar, before.rar, sizeof t.rar));
+    }
+    // cancel: the exit question's "No" puts the snapshot back (DtDiscard = g_dtT = g_dtSnap): the paste leaves nothing behind
+    {
+        DtTable live, was;
+        DtInit(&live);
+        live.cell[10][4] = 700;
+        memcpy(&was, &live, sizeof live);  // the Options-open snapshot
+        DtPasteRow(&live, 10, &c, s, 1, &clamped);
+        n = DtFamilyRows(10, fam);
+        for (i = 0; i < n; ++i) DtPasteRow(&live, fam[i], &c, s, 1, &clamped);
+        CHECK(!DtSameData(&live, &was));
+        memcpy(&live, &was, sizeof live);
+        CHECK(DtSameData(&live, &was));
+    }
+    // a paste that does not fit (the shares moved since the copy): cells trimmed to 100 % in item order, the numbers keep, clamped counted
+    {
+        DtTable big, dst;
+        DtClip c2;
+        double p[DT_CELLS];
+        DtInit(&big);
+        DtInit(&dst);
+        for (i = 0; i < DT_CELLS; ++i) big.cell[3][i] = 100000;  // a clip whose cells alone would pass 100 % (a stale / hand-built clip)
+        big.num[3][DTG_COMMON] = 90000;
+        DtClipInit(&c2);
+        DtClipTake(&c2, &big, 3);
+        CHECK(DtPasteRow(&dst, 12, &c2, s, 1, &clamped) == 1 && clamped > 0);
+        CHECK(DtNominalRaw(&dst, 1.0f, 12, s, 1, p) <= 1.0 + 1e-9);  // never above 100 %
+        CHECK(dst.num[12][DTG_COMMON] == 90000 || dst.num[12][DTG_COMMON] < 90000);
+    }
+    // a bad row or no clip
+    {
+        DtClip none;
+        DtClipInit(&none);
+        CHECK(DtPasteRow(&t, 3, &none, s, 1, &clamped) == -1 && DtPasteRow(&t, -1, &c, s, 1, &clamped) == -1 && DtPasteRow(&t, DT_ROWS, &c, s, 1, &clamped) == -1);
+    }
+    // the Tuning row's greys, keys and confirms
+    CHECK(CnTuneWhy(CNT_COPY, -1, 3, 0) == CN_TUNE_OK && CnTuneWhy(CNT_COPY, 3, 3, 0) == CN_TUNE_OK);  // Copy is never grey (Whitestool may be copied)
+    CHECK(CnTuneWhy(CNT_PASTE, -1, 3, 4) == CN_TUNE_NO_CLIP && CnTuneWhy(CNT_FAMILY, -1, 3, 4) == CN_TUNE_NO_CLIP);
+    CHECK(CnTuneWhy(CNT_PASTE, 3, 3, 4) == CN_TUNE_SAME && CnTuneWhy(CNT_PASTE, 3, 4, 4) == CN_TUNE_OK);  // the same enemy: nothing to paste (Here only)
+    CHECK(CnTuneWhy(CNT_FAMILY, 3, 3, 4) == CN_TUNE_OK);  // to the family of the copied enemy itself: its siblings still change
+    CHECK(CnTuneWhy(CNT_FAMILY, 3, 20, 0) == CN_TUNE_NO_FAMILY && CnTuneWhy(CNT_FAMILY, 3, CN_WHITESTOOL, 0) == CN_TUNE_NO_FAMILY);
+    CHECK(CnTuneWhy(CNT_PASTE, 3, CN_WHITESTOOL, 0) == CN_TUNE_OK);  // Paste Here works on Whitestool and Walter
+    CHECK(CnTuneNeedsConfirm(CNT_FAMILY, 0) && CnTuneNeedsConfirm(CNT_FAMILY, 5) && !CnTuneNeedsConfirm(CNT_PASTE, 0) && CnTuneNeedsConfirm(CNT_PASTE, 1) &&
+          !CnTuneNeedsConfirm(CNT_COPY, 3));
+    CHECK(CnTuneKey(0, 0) == 1 && CnTuneKey(0, CNT_FAMILY) != CnTuneKey(0, CNT_PASTE) && CnTuneKey(1, CNT_PASTE) != CnTuneKey(0, CNT_PASTE) && CnTuneKey(20, CNT_FAMILY) > 0);
+    // the confirm's life (the Preset row's rules: a first Enter arms, a second within 6 s acts, another key / the time over starts again)
+    CHECK(!CnPresetEnterAct(0, CnTuneKey(3, CNT_FAMILY), 5000) && CnPresetEnterAct(CnTuneKey(3, CNT_FAMILY), CnTuneKey(3, CNT_FAMILY), 5000));
+    CHECK(!CnPresetEnterAct(CnTuneKey(3, CNT_FAMILY), CnTuneKey(4, CNT_FAMILY), 5000) && !CnPresetEnterAct(CnTuneKey(3, CNT_FAMILY), CnTuneKey(3, CNT_FAMILY), 0));
+    CHECK(CnPresetArmFrame(CnTuneKey(3, CNT_PASTE), 1100, 1000) == CnTuneKey(3, CNT_PASTE) && CnPresetArmFrame(CnTuneKey(3, CNT_PASTE), 1300, 1000) == -1);
+}
+
 int main(void)
 {
     TestNames();
@@ -747,6 +964,9 @@ int main(void)
     TestPresetArm();
     TestOverview();
     TestFineTune();
+    TestFilter();
+    TestEnemyText();
+    TestTuning();
     printf("chances_test: %d checks, %d failed\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

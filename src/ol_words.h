@@ -670,15 +670,15 @@
 #define OLW_SETUP_PREVIEW_V_LIVE                     "Live"  /* Effects > Setup / Preview */
 #define OLW_SETUP_PREVIEW_VD_LIVE                    "Live: the stock picture; a pause shows its scene."  /* Effects > Setup / Preview / Live */
 #define OLW_SETUP_DARKNESS_L                         "Darkness"  /* Effects > Setup / Darkness */
-#define OLW_SETUP_DARKNESS_D                         "Dims the whole picture; light matters more."  /* Effects > Setup / Darkness */
+#define OLW_SETUP_DARKNESS_D                         "Dims the picture. Not in Night or Infrared vision."  /* Effects > Setup / Darkness */
 #define OLW_SETUP_DARKNESS_V_OFF                     "Off"  /* Effects > Setup / Darkness */
 #define OLW_SETUP_DARKNESS_VD_OFF                    "Off: the game's own light."  /* Effects > Setup / Darkness / Off */
 #define OLW_SETUP_DARKNESS_V_LOW                     "Low"  /* Effects > Setup / Darkness */
-#define OLW_SETUP_DARKNESS_VD_LOW                    "Low: a little darker."  /* Effects > Setup / Darkness / Low */
+#define OLW_SETUP_DARKNESS_VD_LOW                    "Low: a little darker. Not in Night or Infrared."  /* Effects > Setup / Darkness / Low */
 #define OLW_SETUP_DARKNESS_V_HIGH                    "High"  /* Effects > Setup / Darkness */
-#define OLW_SETUP_DARKNESS_VD_HIGH                   "High: dark; lamps and torch matter."  /* Effects > Setup / Darkness / High */
+#define OLW_SETUP_DARKNESS_VD_HIGH                   "High: dark; lamps matter. Not in Night or Infrared."  /* Effects > Setup / Darkness / High */
 #define OLW_SETUP_DARKNESS_V_PITCH_BLACK             "Pitch Black"  /* Effects > Setup / Darkness */
-#define OLW_SETUP_DARKNESS_VD_PITCH_BLACK            "Pitch Black: nearly black; only lights show."  /* Effects > Setup / Darkness / Pitch Black */
+#define OLW_SETUP_DARKNESS_VD_PITCH_BLACK            "Pitch Black: lights only. Not in Night or Infrared."  /* Effects > Setup / Darkness / Pitch Black */
 #define OLW_DOF_IN_PLAY_L                            "In Play"  /* Effects > Depth of Field / In Play */
 #define OLW_DOF_IN_PLAY_D                            "Blur by distance while you play."  /* Effects > Depth of Field / In Play */
 #define OLW_DOF_IN_PLAY_V_OFF                        "Off"  /* Effects > Depth of Field / In Play */
@@ -1206,12 +1206,30 @@
 #define OLW_DROPS_GRAPH_VD_ODDS                      "Odds: a list of one kill in N."  /* Chances > Enemy Drops / Graph / Odds */
 #define OLW_DROPS_FINE_TUNE_L                        "Fine Tune"  /* Chances > Enemy Drops / Fine Tune */
 #define OLW_DROPS_FINE_TUNE_D                        "Pin single items. Beats Rarity and Drops."  /* Chances > Enemy Drops / Fine Tune */
+#define OLW_FINETUNE_ENEMY_L                         "Enemy"  /* Enemy Drops > Fine Tune / Enemy */
+#define OLW_FINETUNE_ENEMY_D                         "The enemy to tune. Enemy Drops picks it too."  /* Enemy Drops > Fine Tune / Enemy */
+#define OLW_FINETUNE_ITEM_FILTER_L                   "Item Filter"  /* Enemy Drops > Fine Tune / Item Filter */
+#define OLW_FINETUNE_ITEM_FILTER_D                   "Which items the Item row steps through."  /* Enemy Drops > Fine Tune / Item Filter */
+#define OLW_FINETUNE_ITEM_FILTER_V_ALL_ITEMS         "All Items"  /* Enemy Drops > Fine Tune / Item Filter */
+#define OLW_FINETUNE_ITEM_FILTER_VD_ALL_ITEMS        "All Items: all 34 items."  /* Enemy Drops > Fine Tune / Item Filter / All Items */
+#define OLW_FINETUNE_ITEM_FILTER_V_CAN_DROP          "Can Drop"  /* Enemy Drops > Fine Tune / Item Filter */
+#define OLW_FINETUNE_ITEM_FILTER_VD_CAN_DROP         "Can Drop: only items that can drop now."  /* Enemy Drops > Fine Tune / Item Filter / Can Drop */
+#define OLW_FINETUNE_ITEM_FILTER_V_SET_BY_HAND       "Set by Hand"  /* Enemy Drops > Fine Tune / Item Filter */
+#define OLW_FINETUNE_ITEM_FILTER_VD_SET_BY_HAND      "Set by Hand: only items you set."  /* Enemy Drops > Fine Tune / Item Filter / Set by Hand */
 #define OLW_FINETUNE_ITEM_L                          "Item"  /* Enemy Drops > Fine Tune / Item */
 #define OLW_FINETUNE_ITEM_D                          "The item to pin. Its rarity shows after it."  /* Enemy Drops > Fine Tune / Item */
 #define OLW_FINETUNE_CHANCE_L                        "Chance"  /* Enemy Drops > Fine Tune / Chance */
 #define OLW_FINETUNE_CHANCE_D                        "Its chance per kill, over rarity. * = yours."  /* Enemy Drops > Fine Tune / Chance */
 #define OLW_FINETUNE_RESET_ITEM_L                    "Reset Item"  /* Enemy Drops > Fine Tune / Reset Item */
 #define OLW_FINETUNE_RESET_ITEM_D                    "Back to its rarity's chance for this enemy."  /* Enemy Drops > Fine Tune / Reset Item */
+#define OLW_FINETUNE_TUNING_L                        "Tuning"  /* Enemy Drops > Fine Tune / Tuning */
+#define OLW_FINETUNE_TUNING_D                        "Copy this enemy's tuning, paste it elsewhere."  /* Enemy Drops > Fine Tune / Tuning */
+#define OLW_FINETUNE_TUNING_V_COPY                   "Copy"  /* Enemy Drops > Fine Tune / Tuning */
+#define OLW_FINETUNE_TUNING_VD_COPY                  "Copy: Enter keeps this enemy's tuning."  /* Enemy Drops > Fine Tune / Tuning / Copy */
+#define OLW_FINETUNE_TUNING_V_PASTE_HERE             "Paste Here"  /* Enemy Drops > Fine Tune / Tuning */
+#define OLW_FINETUNE_TUNING_VD_PASTE_HERE            "Paste Here: Enter gives it to this enemy."  /* Enemy Drops > Fine Tune / Tuning / Paste Here */
+#define OLW_FINETUNE_TUNING_V_PASTE_TO_FAMILY        "Paste to Family"  /* Enemy Drops > Fine Tune / Tuning */
+#define OLW_FINETUNE_TUNING_VD_PASTE_TO_FAMILY       "Paste to Family: Enter twice, to its class."  /* Enemy Drops > Fine Tune / Tuning / Paste to Family */
 #define OLW_FINETUNE_RESET_THIS_ENEMY_L              "Reset This Enemy"  /* Enemy Drops > Fine Tune / Reset This Enemy */
 #define OLW_FINETUNE_RESET_THIS_ENEMY_D              "All its numbers and chances to default. Asks twice."  /* Enemy Drops > Fine Tune / Reset This Enemy */
 #define OLW_RARITY_ITEM_L                            "Item"  /* Chances > Item Rarity / Item */
@@ -2685,12 +2703,30 @@
     X('D', OLW_DROPS_GRAPH_VD_ODDS, "OLW_DROPS_GRAPH_VD_ODDS") \
     X('L', OLW_DROPS_FINE_TUNE_L, "OLW_DROPS_FINE_TUNE_L") \
     X('D', OLW_DROPS_FINE_TUNE_D, "OLW_DROPS_FINE_TUNE_D") \
+    X('L', OLW_FINETUNE_ENEMY_L, "OLW_FINETUNE_ENEMY_L") \
+    X('D', OLW_FINETUNE_ENEMY_D, "OLW_FINETUNE_ENEMY_D") \
+    X('L', OLW_FINETUNE_ITEM_FILTER_L, "OLW_FINETUNE_ITEM_FILTER_L") \
+    X('D', OLW_FINETUNE_ITEM_FILTER_D, "OLW_FINETUNE_ITEM_FILTER_D") \
+    X('V', OLW_FINETUNE_ITEM_FILTER_V_ALL_ITEMS, "OLW_FINETUNE_ITEM_FILTER_V_ALL_ITEMS") \
+    X('D', OLW_FINETUNE_ITEM_FILTER_VD_ALL_ITEMS, "OLW_FINETUNE_ITEM_FILTER_VD_ALL_ITEMS") \
+    X('V', OLW_FINETUNE_ITEM_FILTER_V_CAN_DROP, "OLW_FINETUNE_ITEM_FILTER_V_CAN_DROP") \
+    X('D', OLW_FINETUNE_ITEM_FILTER_VD_CAN_DROP, "OLW_FINETUNE_ITEM_FILTER_VD_CAN_DROP") \
+    X('V', OLW_FINETUNE_ITEM_FILTER_V_SET_BY_HAND, "OLW_FINETUNE_ITEM_FILTER_V_SET_BY_HAND") \
+    X('D', OLW_FINETUNE_ITEM_FILTER_VD_SET_BY_HAND, "OLW_FINETUNE_ITEM_FILTER_VD_SET_BY_HAND") \
     X('L', OLW_FINETUNE_ITEM_L, "OLW_FINETUNE_ITEM_L") \
     X('D', OLW_FINETUNE_ITEM_D, "OLW_FINETUNE_ITEM_D") \
     X('L', OLW_FINETUNE_CHANCE_L, "OLW_FINETUNE_CHANCE_L") \
     X('D', OLW_FINETUNE_CHANCE_D, "OLW_FINETUNE_CHANCE_D") \
     X('L', OLW_FINETUNE_RESET_ITEM_L, "OLW_FINETUNE_RESET_ITEM_L") \
     X('D', OLW_FINETUNE_RESET_ITEM_D, "OLW_FINETUNE_RESET_ITEM_D") \
+    X('L', OLW_FINETUNE_TUNING_L, "OLW_FINETUNE_TUNING_L") \
+    X('D', OLW_FINETUNE_TUNING_D, "OLW_FINETUNE_TUNING_D") \
+    X('V', OLW_FINETUNE_TUNING_V_COPY, "OLW_FINETUNE_TUNING_V_COPY") \
+    X('D', OLW_FINETUNE_TUNING_VD_COPY, "OLW_FINETUNE_TUNING_VD_COPY") \
+    X('V', OLW_FINETUNE_TUNING_V_PASTE_HERE, "OLW_FINETUNE_TUNING_V_PASTE_HERE") \
+    X('D', OLW_FINETUNE_TUNING_VD_PASTE_HERE, "OLW_FINETUNE_TUNING_VD_PASTE_HERE") \
+    X('V', OLW_FINETUNE_TUNING_V_PASTE_TO_FAMILY, "OLW_FINETUNE_TUNING_V_PASTE_TO_FAMILY") \
+    X('D', OLW_FINETUNE_TUNING_VD_PASTE_TO_FAMILY, "OLW_FINETUNE_TUNING_VD_PASTE_TO_FAMILY") \
     X('L', OLW_FINETUNE_RESET_THIS_ENEMY_L, "OLW_FINETUNE_RESET_THIS_ENEMY_L") \
     X('D', OLW_FINETUNE_RESET_THIS_ENEMY_D, "OLW_FINETUNE_RESET_THIS_ENEMY_D") \
     X('L', OLW_RARITY_ITEM_L, "OLW_RARITY_ITEM_L") \
@@ -3248,9 +3284,12 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("drops", "Chance", 'v', "") \
     X("drops", "Graph", 'v', "") \
     X("drops", "Fine Tune", 'f', "finetune") \
+    X("finetune", "Enemy", 'v', "") \
+    X("finetune", "Item Filter", 'v', "") \
     X("finetune", "Item", 'v', "") \
     X("finetune", "Chance", 'v', "") \
     X("finetune", "Reset Item", 'a', "") \
+    X("finetune", "Tuning", 'v', "") \
     X("finetune", "Reset This Enemy", 'a', "") \
     X("rarity", "Item", 'v', "") \
     X("rarity", "Rarity", 'v', "") \
@@ -3635,6 +3674,12 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_STRIP, OLW_DROPS_GRAPH_VD_STRIP) \
     X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_TILES, OLW_DROPS_GRAPH_VD_TILES) \
     X("drops", "Graph", OLW_DROPS_GRAPH_D, OLW_DROPS_GRAPH_V_ODDS, OLW_DROPS_GRAPH_VD_ODDS) \
+    X("finetune", "Item Filter", OLW_FINETUNE_ITEM_FILTER_D, OLW_FINETUNE_ITEM_FILTER_V_ALL_ITEMS, OLW_FINETUNE_ITEM_FILTER_VD_ALL_ITEMS) \
+    X("finetune", "Item Filter", OLW_FINETUNE_ITEM_FILTER_D, OLW_FINETUNE_ITEM_FILTER_V_CAN_DROP, OLW_FINETUNE_ITEM_FILTER_VD_CAN_DROP) \
+    X("finetune", "Item Filter", OLW_FINETUNE_ITEM_FILTER_D, OLW_FINETUNE_ITEM_FILTER_V_SET_BY_HAND, OLW_FINETUNE_ITEM_FILTER_VD_SET_BY_HAND) \
+    X("finetune", "Tuning", OLW_FINETUNE_TUNING_D, OLW_FINETUNE_TUNING_V_COPY, OLW_FINETUNE_TUNING_VD_COPY) \
+    X("finetune", "Tuning", OLW_FINETUNE_TUNING_D, OLW_FINETUNE_TUNING_V_PASTE_HERE, OLW_FINETUNE_TUNING_VD_PASTE_HERE) \
+    X("finetune", "Tuning", OLW_FINETUNE_TUNING_D, OLW_FINETUNE_TUNING_V_PASTE_TO_FAMILY, OLW_FINETUNE_TUNING_VD_PASTE_TO_FAMILY) \
     X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_COMMON, OLW_RARITY_RARITY_VD_COMMON) \
     X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_UNCOMMON, OLW_RARITY_RARITY_VD_UNCOMMON) \
     X("rarity", "Rarity", OLW_RARITY_RARITY_D, OLW_RARITY_RARITY_V_RARE, OLW_RARITY_RARITY_VD_RARE) \

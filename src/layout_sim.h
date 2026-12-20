@@ -158,10 +158,12 @@ enum {
 // Rarity; 1 and 2 are the retired Healing / Ammo Share). v3.80 G2: Enemy Drops' Rarity picker + Chance, Item Rarity's six rows
 enum { CNR_GHOST, CNR_HEAL, CNR_AMMO, CNR_WEAPON, CNR_RWEAPON, CNR_ENEMY, CNR_DRARITY, CNR_DCHANCE, CNR_GRAPH, CNR_ITEM, CNR_CHANCE,
        CNR_PRESET, CNR_ISITEM, CNR_ISSHARE, CNR_ISGRAPH, CNR_ESITEM, CNR_ESSHARE, CNR_ESGRAPH,  // v3.78 CH378b
-       CNR_RITEM, CNR_RRARITY, CNR_RSHARE, CNR_RGRAPH,  // v3.80 G2: Item Rarity (the rows with a value text end here)
+       CNR_RITEM, CNR_RRARITY, CNR_RSHARE, CNR_RGRAPH,  // v3.80 G2: Item Rarity
+       CNR_FENEMY, CNR_FILTER, CNR_TUNING,  // v3.82 FT: Fine Tune's Enemy, Item Filter and Tuning (the rows with a value text end here)
        CNR_FOLLOW, CNR_RESET, CNR_ISRESET, CNR_ESRESET, CNR_RRESET, CNR_N };
-#define CNR_VALN 22  // the rows with a value text (0 .. 21: MSG_V65 + CN_V65_VAL0 + r)
-typedef char CnrFit[CNR_RWEAPON == 4 && CNR_RGRAPH == CNR_VALN - 1 && CNR_N == 27 && CN_V65_VAL0 + CNR_VALN <= V65_VALUE0 ? 1 : -1];
+#define CNR_VALN 25  // the rows with a value text (0 .. 24: MSG_V65 + CN_V65_VAL0 + r; v3.82 FT: + 3)
+#define CN_CAND_MAX 640  // v3.82 FT: valbox.inc VbxChancesWidest asks at most this many candidates per row (Fine Tune's Enemy row has 21 + 16 x 34 = 565)
+typedef char CnrFit[CNR_RWEAPON == 4 && CNR_TUNING == CNR_VALN - 1 && CNR_RGRAPH == CNR_FENEMY - 1 && CNR_N == 30 && CN_V65_VAL0 + CNR_VALN <= V65_VALUE0 ? 1 : -1];
 // the camera's rows (camera.inc CAMR_*, checked equal in layout.inc)
 #define OL_CAM_ENABLE   0
 #define OL_CAM_DIST     1
@@ -521,9 +523,12 @@ static const OlRowDef kOlEnemySp[] = {  // v3.78 CH378b
     OLCH(CNR_ESRESET, OLW_ENEMYSPAWNS_RESET_THIS_PAGE_L, OLW_ENEMYSPAWNS_RESET_THIS_PAGE_D, "enemyspawns", "Reset This Page"),
     OL_BACK(OLW_BACK_CHANCES), OL_END };
 static const OlRowDef kOlFineTune[] = {
+    OLCH(CNR_FENEMY, OLW_FINETUNE_ENEMY_L, OLW_FINETUNE_ENEMY_D, "finetune", "Enemy"),  // v3.82 FT: the same enemy as Enemy Drops' (g_cnEnemy)
+    OLCH(CNR_FILTER, OLW_FINETUNE_ITEM_FILTER_L, OLW_FINETUNE_ITEM_FILTER_D, "finetune", "Item Filter"),  // v3.82 FT: not stored
     OLCH(CNR_ITEM, OLW_FINETUNE_ITEM_L, OLW_FINETUNE_ITEM_D, "finetune", "Item"),
     OLCH(CNR_CHANCE, OLW_FINETUNE_CHANCE_L, OLW_FINETUNE_CHANCE_D, "finetune", "Chance"),
     OLCH(CNR_FOLLOW, OLW_FINETUNE_RESET_ITEM_L, OLW_FINETUNE_RESET_ITEM_D, "finetune", "Reset Item"),  // v3.81 G3: renamed (was Follow Rarity): clears the hand-set chance of this item
+    OLCH(CNR_TUNING, OLW_FINETUNE_TUNING_L, OLW_FINETUNE_TUNING_D, "finetune", "Tuning"),  // v3.82 FT: Copy / Paste Here / Paste to Family on Enter
     OLCH(CNR_RESET, OLW_FINETUNE_RESET_THIS_ENEMY_L, OLW_FINETUNE_RESET_THIS_ENEMY_D, "finetune", "Reset This Enemy"),
     OL_BACK(OLW_BACK_ENEMY_DROPS), OL_END };
 

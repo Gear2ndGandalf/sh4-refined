@@ -319,6 +319,25 @@ static void DtEditResetRow(int row)
     if (g_dtT.dirty) DtEditCommon();
     GpUnlock();
 }
+// v3.82 FT: Fine Tune's Paste: the clip on every row of rows[0 .. n-1], ONE locked edit (one DtEditCommon: the same settle, user mark, serial,
+// snapshot / "No" cover as a hand edit). Returns the rows that changed; *clamped (may be NULL) = the values that did not go in as they were.
+static int DtEditPaste(const DtClip *clip, const int *rows, int n, int *clamped)
+{
+    unsigned s[WT_N_MAX];
+    int flags, i, changed = 0, cl = 0;
+    memset(s, 0, sizeof s);
+    flags = WtSupplyShares(s);
+    GpLock();
+    for (i = 0; i < n; ++i) {
+        int c1 = 0;
+        if (DtPasteRow(&g_dtT, rows[i], clip, s, (flags & WTP_TILT) != 0, &c1) > 0) ++changed;
+        cl += c1;
+    }
+    if (changed) DtEditCommon();  // (DtPasteRow set dirty)
+    GpUnlock();
+    if (clamped) *clamped = cl;
+    return changed;
+}
 static void DtEditResetAll(void)
 {
     GpLock();

@@ -65,7 +65,7 @@ static float VbxChancesWidest(void)
     if (s_w >= 0.0f) return s_w;
     s_w = 0.0f;
     for (arg = 0; arg < CNR_VALN; ++arg)
-        for (i = 0; i < 64; ++i) {
+        for (i = 0; i < CN_CAND_MAX; ++i) {  // v3.82 FT: 64 -> 640 (Fine Tune's Enemy row: 21 names + 16 short names x 34 counts)
             const char *t = CnArgCandidate(arg, i);
             float w;
             if (!t) break;

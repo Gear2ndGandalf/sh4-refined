@@ -4,6 +4,27 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.82.0 (new, not yet tested in game; the last tested version is v3.72.2)
+
+Fine Tune gets three new rows, Effects > Setup shows the preview picture, and the Otherworld Lens preview behaves as in play. No new ini key.
+
+### New
+- **Fine Tune > Enemy**: pick the enemy on the page itself (the same enemy as Enemy Drops). The value shows how many items you set by hand, for example "Hummer (3 set)"; for long names the line under the rows says it.
+- **Fine Tune > Item Filter**: All Items, Can Drop or Set by Hand decides which items the Item row steps through. When none passes, Item is grey ("No item passes the filter.").
+- **Fine Tune > Tuning**: Copy an enemy's drop numbers and hand-set chances, then Paste Here or Paste to Family (Weak, Strong, Ghost or Named enemies). Pastes that would replace your hand-set chances, and every family paste, ask for a second Enter. A paste is a normal edit: it turns the enemy yellow, Save keeps it, and leaving with No undoes it.
+
+### Changed
+- Effects > Setup now shows the same preview picture as Effects (plain black with Preview Off), so Preview and Darkness can be seen where they are set. Moving between Effects and Setup does not reload or fade the picture again.
+- Otherworld Lens preview: the lens sits on the ghost in the stock preview picture (it sat on Henry before), and she fades and flickers in and out with the lens, as in play. Night Vision, Night Mono and Infrared Vision show her in their colours; Thermal Vision keeps her hidden; under Spirit Vision her glow follows her.
+- A step that the Item row refuses now buzzes.
+
+### Known limits
+- Your own preview pictures (F7 shots, PreviewImage) without a cold layer keep the lens at its fixed spot and show no fade.
+- With several ghosts in one picture the lens aims at the middle of them.
+- A Live pause shows the paused frame as the game drew it: the lens where it was in play, no fade.
+- The Spirit Vision glow of the preview ghost is cut as a rectangle around her.
+- Not yet run in the game.
+
 ## v3.81.1 (new, not yet tested in game; the last tested version is v3.72.2)
 
 Two menu faults of v3.81.0 fixed. Nothing else changes; no ini key is added or rewritten.

@@ -45,6 +45,7 @@ static int MaxFor(char kind, const char *name, const char *s)
 {
     if (kind == 'V' && (!strcmp(name, "OLW_EFFECTS_FILTER_V_THERMAL_VISION") || !strcmp(name, "OLW_EFFECTS_TOGGLE_VISION_V_THERMAL_VISION")) && !strcmp(s, "Thermal Vision")) return 14;  // v3.80 L0: the second 14-letter value (Toggle Vision)
     if (kind == 'V' && (!strcmp(name, "OLW_EFFECTS_FILTER_V_INFRARED_VISION") || !strcmp(name, "OLW_EFFECTS_TOGGLE_VISION_V_INFRARED_VISION")) && !strcmp(s, "Infrared Vision")) return 15;  // v3.81 L0
+    if (kind == 'V' && !strcmp(name, "OLW_FINETUNE_TUNING_V_PASTE_TO_FAMILY") && !strcmp(s, "Paste to Family")) return 15;  // v3.82 FT
     if (kind == 'D' && !strcmp(name, "OLW_ENEMYSPAWNS_ALL_VICTIMS_D")) return 78;  // v3.81 L0: the user's wording (names the five story ghosts)
     return Max(kind);
 }

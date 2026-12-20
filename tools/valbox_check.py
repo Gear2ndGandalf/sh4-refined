@@ -114,6 +114,14 @@ def chances_candidates():
         for w in ('Common', 'Uncommon', 'Rare', 'Legendary', 'Mythic', 'Any Kill'):
             if len(n) + 3 + len(w) <= limit:
                 out.append('%s - %s' % (n, w))
+    # v3.82 FT: Fine Tune's Enemy value "Hummer (3 set)": every name of at most CN_ENEMY_SET_NAME characters x every count 1 .. 34 (the digits differ in width)
+    mn = re.search(r'#define CN_ENEMY_SET_NAME (\d+)', t)
+    short = int(mn.group(1)) if mn else 10
+    enemies = re.findall(r'"([^"]+)"', re.search(r'kCnEnemyName\[[^\]]*\]\s*=\s*\{(.*?)\};', t, re.S).group(1))
+    for n in enemies:
+        if len(n) <= short:
+            out += ['%s (%d set)' % (n, k) for k in range(1, 35)]
+    out += ['All Items', 'Can Drop', 'Set by Hand', 'Copy', 'Paste Here', 'Paste to Family']  # Item Filter / Tuning values
     return out
 
 

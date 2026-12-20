@@ -237,6 +237,92 @@ static void CnChanceLine(double pct, float mult, int hand, char *b, size_t n)
 // v3.81 G3: the hold's ramp on Fine Tune's Chance (0.01 % a step is 10 000 steps for the range): the tick count x5 after 1.2 s, x25 after 2.5 s
 static int CnCellRamp(unsigned heldMs) { return heldMs >= 2500u ? 25 : heldMs >= 1200u ? 5 : 1; }
 
+// ---------------------------------------------------------------- v3.82 FT: Fine Tune's Enemy, Item Filter and Tuning rows (all pure)
+// Item Filter (not stored): All Items / Can Drop / Set by Hand. Can Drop = the item is not grey on the weight rows' reasons (WtGreyWhy(WT_SUPPLY, i) == 0)
+// AND its chance for this enemy is above 0. Set by Hand = the enemy holds a cell for it. The masks are built by chances.inc (CnFilterMasks) from the
+// game's state; everything below works on them.
+enum { CNF_ALL, CNF_CAN, CNF_HAND, CNF_N };
+enum { CNT_COPY, CNT_PASTE, CNT_FAMILY, CNT_N };  // the Tuning row's values (an action on Enter)
+static int CnFilterPass(int f, int i, WtMask can, WtMask hand)
+{
+    if (i < 0 || i >= WT_N_ITEMS) return 0;
+    if (f == CNF_CAN) return (int)(can >> i & 1u);
+    if (f == CNF_HAND) return (int)(hand >> i & 1u);
+    return 1;
+}
+// the next passing item from cur in direction dir (+1 / -1), wrapping over the 34; the item itself comes last (it is returned when it is the
+// only one that passes). -1 = no item passes (the caller keeps cur and refuses the step).
+static int CnFilterNext(int f, int cur, int dir, WtMask can, WtMask hand)
+{
+    int k;
+    if (cur < 0 || cur >= WT_N_ITEMS) cur = 0;
+    if (dir != -1) dir = 1;
+    for (k = 1; k <= WT_N_ITEMS; ++k) {
+        const int j = CnWrap(cur + dir * k, 0, WT_N_ITEMS);
+        if (CnFilterPass(f, j, can, hand)) return j;
+    }
+    return -1;
+}
+// the item to show after the filter or the enemy changed: cur when it passes, else the next passing item forward; cur when none passes
+static int CnFilterSettle(int f, int cur, WtMask can, WtMask hand)
+{
+    int n;
+    if (CnFilterPass(f, cur, can, hand)) return cur;
+    n = CnFilterNext(f, cur, 1, can, hand);
+    return n < 0 ? cur : n;
+}
+// v3.82 fix FT-01: the operations that change the shown enemy's chances. A Chance edit keeps the item (the player is still holding the
+// edit); Reset Item, Reset This Enemy and a paste settle it at once
+enum { CNOP_CHANCE, CNOP_RESET_ITEM, CNOP_RESET_ENEMY, CNOP_PASTE_HERE, CNOP_PASTE_FAMILY };
+static int CnFilterAfterOp(int op, int f, int cur, WtMask can, WtMask hand)
+{
+    return op == CNOP_CHANCE ? cur : CnFilterSettle(f, cur, can, hand);
+}
+// the masks from the 34 items' reasons (why[i] = WtGreyWhy(WT_SUPPLY, i), 0 = live), their chances at this enemy (p[i], any unit) and the
+// enemy's cells
+static void CnFilterMasks(const DtTable *t, int row, const int *why, const double *p, WtMask *can, WtMask *hand)
+{
+    int i;
+    *can = 0, *hand = 0;
+    for (i = 0; i < WT_N_ITEMS; ++i) {
+        if (!why[i] && p[i] > 0.0) *can |= WT_BIT(i);
+        if (row >= 0 && row < DT_ROWS && t->cell[row][i] >= 0) *hand |= WT_BIT(i);
+    }
+}
+// the Enemy row's value: "Hummer (3 set)" when the name is at most CN_ENEMY_SET_NAME characters and the enemy has items set by hand, else the
+// name alone (every name fits the Chances arrow room; with the count the 16 short names still do: tools\valbox_check.py)
+#define CN_ENEMY_SET_NAME 10
+static void CnEnemyValueText(const char *name, int nSet, char *b, size_t n)
+{
+    if (name && nSet > 0 && strlen(name) <= (size_t)CN_ENEMY_SET_NAME) _snprintf_s(b, n, _TRUNCATE, "%s (%d set)", name, nSet);
+    else _snprintf_s(b, n, _TRUNCATE, "%s", name ? name : "");
+}
+// the Enemy row's line: how many items this enemy has set by hand
+static void CnEnemyLine(int nSet, char *b, size_t n)
+{
+    if (nSet <= 0) _snprintf_s(b, n, _TRUNCATE, "No items set by hand.");
+    else if (nSet == 1) _snprintf_s(b, n, _TRUNCATE, "1 item set by hand.");
+    else _snprintf_s(b, n, _TRUNCATE, "%d items set by hand.", nSet);
+}
+// the Tuning row: why the shown value cannot act now (0 = it can; the row dims, the line says it). clipSrc = the copied enemy (-1 none), row =
+// the enemy shown, nFamily = DtFamilyRows(row, ...). Copy always can.
+#define CN_TUNE_OK 0
+#define CN_TUNE_NO_CLIP 1
+#define CN_TUNE_SAME 2
+#define CN_TUNE_NO_FAMILY 3
+static int CnTuneWhy(int value, int clipSrc, int row, int nFamily)
+{
+    if (value == CNT_COPY) return CN_TUNE_OK;
+    if (clipSrc < 0) return CN_TUNE_NO_CLIP;
+    if (value == CNT_PASTE && clipSrc == row) return CN_TUNE_SAME;
+    if (value == CNT_FAMILY && nFamily < 2) return CN_TUNE_NO_FAMILY;
+    return CN_TUNE_OK;
+}
+// the two-press confirm of a paste (the Preset row's rules: CnPresetArmFrame / CnPresetEnterAct). The arm key names the enemy and the value, so
+// another enemy or value starts over: 0 = no arm. A paste here needs the second press only when it would overwrite hand-set cells; to the family always.
+static int CnTuneKey(int row, int value) { return 1 + row * CNT_N + value; }
+static int CnTuneNeedsConfirm(int value, int loses) { return value == CNT_FAMILY || (value == CNT_PASTE && loses > 0); }
+
 // v3.81 G3: the 34 items in four sections under the bars: healing (Drink, Ampoule, Kit), ammo (three), charms and tools (Candle, Medallion,
 // Sword), then every weapon (the first WTF_WEAPON entry starts it). The list order is fixed (kWtItems), the three supply sections are 3 each.
 static void CnSetSections(GrIn *g)

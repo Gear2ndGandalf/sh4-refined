@@ -88,6 +88,12 @@ static int g_dkFailed;                    // off for this session (its shader co
 static volatile LONG g_dkQ;
 static float g_lnCu = 0.5f, g_lnCv = 0.5f, g_lnCk = 1.0f;  // the drawn centre (0..1 of the frame) and bulge kept, eased
 static float g_lnDist = -1.0f;            // this frame's nearest ghost (-1: none), for the logs
+// v3.82 FX: the page preview's lens centre (screen 0..1): preview.inc PvColdOver sets it for the frame g_pvLnFrame (the still
+// picture's victim through the aspect-fill, or the in-game centre kept at a Live pause's capture); another frame: LN_PV_U / V
+static float g_pvLnU = LN_PV_U, g_pvLnV = LN_PV_V, g_pvLnK = 1.0f;
+static LONG g_pvLnFrame = -1;
+static float g_lnSnapU = 0.5f, g_lnSnapV = 0.5f, g_lnSnapK = 1.0f;  // the in-game lens at the pause picture's capture ...
+static LONG g_lnSnapSeq = -1;             // ... for the pause picture g_fxPausePicSeq (-1: none: the lens was not seen there)
 static LnRoom g_lnRoom;                   // this room's lens time (the room line)
 typedef struct { float s, u, v, k; int filter; } LnArgs;  // one lens draw: strength, centre, bulge kept, the filter
 #include "lensghost.inc"
@@ -1218,7 +1224,8 @@ static int PpPass(int where)
     else bl = kPpBloom[g_pp[PPE_BLOOM]];
     __try {
         ln.s = ls, ln.filter = f;
-        if (where == 0) ln.u = LN_PV_U, ln.v = LN_PV_V, ln.k = 1.0f;
+        if (where == 0 && g_pvLnFrame == g_fxFrame) ln.u = g_pvLnU, ln.v = g_pvLnV, ln.k = g_pvLnK;  // v3.82 FX: on the picture's victim / the capture's centre
+        else if (where == 0) ln.u = LN_PV_U, ln.v = LN_PV_V, ln.k = 1.0f;
         else ln.u = g_lnCu, ln.v = g_lnCv, ln.k = g_lnCk;
         {
             const int drew = PpDraw(dev, doB, doG, &ln, &bl, doV ? &g_vgLook : NULL, vgDt, doD ? &dk : NULL);  // v3.66 WP366: + the guarded look; v3.80 E5: the lens' arguments; v3.81 E2: + the vision glow; E3: + Darkness
@@ -1317,6 +1324,11 @@ static void PpScene(int capture)
     PpLensFrame();
     DkFrame();  // v3.81 E3
     if (capture) g_ppCopyKey = PpKeyNow();
+    if (capture) {  // v3.82 FX: the lens' centre in this pause picture (FxCaptureClean numbered it): the Live preview's centre
+        const int seen = g_ppLensS >= PP_LENS_MIN && g_lnCu >= 0.0f && g_lnCu <= 1.0f && g_lnCv >= 0.0f && g_lnCv <= 1.0f;
+        g_lnSnapU = g_lnCu, g_lnSnapV = g_lnCv, g_lnSnapK = g_lnCk;
+        g_lnSnapSeq = seen ? g_fxPausePicSeq : -1;
+    }
     // v3.75 C2-07: Bloom Off frees its DEFAULT targets here, at the next scene frame (game thread; PpSet may run on the ini
     // watcher's thread, so not there). Was: kept until the next device reset (6.3 MB at 3440x1440).
     if (!g_pp[PPE_BLOOM] && g_ppVram && VgKind(PpFilterNow()) == VG_NONE) PpFreeOld("bloom off");  // v3.81 E2: kept under a vision (its glow)

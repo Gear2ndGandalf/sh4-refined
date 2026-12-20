@@ -679,4 +679,72 @@ static void DtResetAll(DtTable *t)
     for (r = 0; r < DT_ROWS; ++r) DtResetRow(t, r);
 }
 // "changed since the default" per row is !DtRowIsDefault; the page's "since Options opened" mark is a memcmp of two tables
+
+// ---------------------------------------------------------------- v3.82 FT: Fine Tune's Tuning row (Copy / Paste Here / Paste to Family)
+// DtClip = one enemy's tuning as a value snapshot: its five numbers and its hand-set cells (-1 = follows). src = the row it was taken from
+// (-1 = nothing copied yet). With numbers and cells together the pasted row equals the source, so DtFits holds whenever the shares have not changed.
+typedef struct {
+    int src;
+    unsigned num[DTG_N];
+    int cell[DT_CELLS];
+} DtClip;
+static void DtClipInit(DtClip *c)
+{
+    int i;
+    memset(c, 0, sizeof *c);
+    c->src = -1;
+    for (i = 0; i < DT_CELLS; ++i) c->cell[i] = -1;
+}
+static int DtClipTake(DtClip *c, const DtTable *t, int row)  // 1 = taken (a page row 0 .. DT_ROWS - 1)
+{
+    if (row < 0 || row >= DT_ROWS) return 0;
+    c->src = row;
+    memcpy(c->num, t->num[row], sizeof c->num);
+    memcpy(c->cell, t->cell[row], sizeof c->cell);
+    return 1;
+}
+// the family of a menu row: the other enemies of its drop class (kDtRowClass) among the 21 rows the page shows, the row itself included, in
+// page order; out[DT_ROWS_PAGE]. Returns the count: 0 for a row with no class (Whitestool) and for a class of one (Walter).
+static int DtFamilyRows(int row, int *out)
+{
+    int r, n = 0;
+    if (row < 0 || row >= DT_ROWS_PAGE || kDtRowClass[row] == DTK_NONE) return 0;
+    for (r = 0; r < DT_ROWS_PAGE; ++r)
+        if (kDtRowClass[r] == kDtRowClass[row]) out[n++] = r;
+    return n >= 2 ? n : 0;
+}
+// how many of the row's hand-set cells a paste of the clip would overwrite (a cell the clip holds with another value, or not at all)
+static int DtPasteLoses(const DtTable *t, int row, const DtClip *c)
+{
+    int i, n = 0;
+    if (row < 0 || row >= DT_ROWS) return 0;
+    for (i = 0; i < DT_CELLS; ++i) n += t->cell[row][i] >= 0 && t->cell[row][i] != c->cell[i];
+    return n;
+}
+// Puts the clip on row. When the whole of it fits (DtFits) the row becomes the clip exactly; else the numbers then the cells go in one by
+// one through the same clamps as hand edits (the cells in item order). *clamped (may be NULL) = the numbers and cells that did not go in as
+// they were. Returns 1 when the row changed (t->dirty set), 0 when it already equalled what the paste leaves, -1 for a bad row / no clip.
+static int DtPasteRow(DtTable *t, int row, const DtClip *c, const unsigned *s, int tilt, int *clamped)
+{
+    DtTable w;
+    int g, i, lost = 0;
+    if (clamped) *clamped = 0;
+    if (row < 0 || row >= DT_ROWS || !c || c->src < 0) return -1;
+    w = *t;
+    memcpy(w.num[row], c->num, sizeof w.num[row]);
+    memcpy(w.cell[row], c->cell, sizeof w.cell[row]);
+    if (!DtFits(&w, row, s, tilt)) {  // the shares moved since the copy: the numbers first (cells cleared), then the cells, each clamped
+        w = *t;
+        for (i = 0; i < DT_CELLS; ++i) w.cell[row][i] = -1;
+        for (g = 0; g < DTG_N; ++g) lost += DtSetNum(&w, row, g, (int)c->num[g], s, tilt) != (int)c->num[g];
+        for (i = 0; i < DT_CELLS; ++i)
+            if (c->cell[i] >= 0) lost += DtSetCell(&w, row, i, c->cell[i], s, tilt) != c->cell[i];
+    }
+    if (clamped) *clamped = lost;
+    if (!memcmp(w.num[row], t->num[row], sizeof w.num[row]) && !memcmp(w.cell[row], t->cell[row], sizeof w.cell[row])) return 0;
+    memcpy(t->num[row], w.num[row], sizeof t->num[row]);
+    memcpy(t->cell[row], w.cell[row], sizeof t->cell[row]);
+    t->dirty = 1;
+    return 1;
+}
 #endif

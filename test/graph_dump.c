@@ -229,6 +229,13 @@ int main(int argc, char **argv)
         CnFillRarityGraph(&g2, &t, sh, 1, 9, GR_BARS, 0.0f, 0.0f, 440.0f, 160.0f, rtitle, sizeof rtitle, 1.0f);
         Sheet("g2_item_rarity_default", &g2, 440.0f, 160.0f);
         Sheet("g2_item_spawns", &itm, 440.0f, 160.0f);
+        // v3.82 FT: Fine Tune at 8 rows (Enemy, Item Filter, Item, Chance, Reset Item, Tuning, Reset This Enemy, Back): y 278 .. 416 = 440 x 138 units
+        DtInit(&t);
+        CnFillGraph(&g2, &t, 3, 2, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 138.0f, title, sizeof title, 1.0f);
+        Sheet("ft_fine_tune_default", &g2, 440.0f, 138.0f);
+        t.cell[3][8] = 2500, t.cell[3][1] = 300;  // the Sword and the Ampoule set by hand (the * marks)
+        CnFillGraph(&g2, &t, 3, 8, GR_BARS, sh, 1, 0.0f, 0.0f, 440.0f, 138.0f, title, sizeof title, 1.0f);
+        Sheet("ft_fine_tune_hand", &g2, 440.0f, 138.0f);
     }
     mtx.w = 440.0f, mtx.h = 176.0f;   // the wide panel: names shortened by the cut, row pitch 7 units
     Emit("wide_tiles_matrix", &mtx);

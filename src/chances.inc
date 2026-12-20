@@ -17,7 +17,7 @@ static void GraphSet(const GrIn *in, int lp);  // v3.78 GR378: graph.inc (includ
 static void GraphOff(void);
 #include "chances_sim.h"
 
-typedef char CnRowsFit[CN_WHY0 + 1 == CN_LINE0 && CN_WHY1 + 1 < CN_LINE1 && CN_LINE1 + 1 == CN_END && CN_END <= V73_N && CNR_N == 27 && CNR_VALN == 22 ? 1 : -1];
+typedef char CnRowsFit[CN_WHY0 + 1 == CN_LINE0 && CN_WHY1 + 1 < CN_LINE1 && CN_LINE1 + 1 == CN_END && CN_END <= V73_N && CNR_N == 30 && CNR_VALN == 25 ? 1 : -1];
 // v3.80 G2: the value text id of row r is MSG_V65 + CN_V65_VAL0 + r (IDS_380.md: G2's V65 96 .. 150; sh4windowmod.c MsgText sends it here)
 #define CN_VALID(r) (MSG_V65 + CN_V65_VAL0 + (r))
 #define CN_GRAPH_X 36.0f
@@ -39,6 +39,21 @@ static volatile LONG g_cnStyle = GR_BARS;  // [Randomizer] GraphDrops
 static volatile LONG g_cnStyleIt = GR_BARS, g_cnStyleEn = GR_BARS;  // v3.78 CH378b: [Randomizer] GraphItems / GraphEnemies
 static int g_cnIs, g_cnEs;               // v3.78 CH378b: the picked item (Item Spawns), the picked enemy (Enemy Spawns)
 static int g_cnPreset;                   // v3.78 CH378b: the Preset row's picked name (not saved)
+// v3.82 FT: Fine Tune's Item Filter, Tuning and clipboard (none stored: they live until the game exits; CnLeave drops only the confirm)
+static int g_cnFilter;                   // CNF_ALL / CNF_CAN / CNF_HAND
+static int g_cnTuneVal;                  // Tuning's picked value: CNT_COPY / CNT_PASTE / CNT_FAMILY
+static DtClip g_cnClip = { -1 };         // the copied enemy's numbers and cells (src -1 = none; DtClipInit fills the cells at CnTexts)
+static int g_cnTuneArm;                  // CnTuneKey of the paste a first Enter armed (0 none); lives CN_RESET_ARM_MS while the cursor stays on the row
+static DWORD g_cnTuneTick;               // when the armed state ends
+static unsigned g_cnTuneSeen;            // the last frame the Tuning row was the cursor row (WtNowMs)
+static DWORD g_cnTuneMsgTick;            // when the result line ends
+static char g_cnTuneMsg[64];             // the Tuning row's line after a Copy / Paste ("Pasted on 5 Weak enemies.")
+static int g_cnFtEnemy = -1;             // the enemy the Item row was last settled for (CnFrame: Enemy Drops may have changed it)
+static int g_cnFilterLine[CNF_N], g_cnTuneLine[CNT_N];  // the value lines (Ol4Add)
+static const char *const kCnFilterWord[CNF_N] = { OLW_FINETUNE_ITEM_FILTER_V_ALL_ITEMS, OLW_FINETUNE_ITEM_FILTER_V_CAN_DROP,
+                                                  OLW_FINETUNE_ITEM_FILTER_V_SET_BY_HAND };
+static const char *const kCnTuneWord[CNT_N] = { OLW_FINETUNE_TUNING_V_COPY, OLW_FINETUNE_TUNING_V_PASTE_HERE, OLW_FINETUNE_TUNING_V_PASTE_TO_FAMILY };
+static const char *const kCnClassWord[DTK_N] = { "Weak", "Strong", "Ghost", "Named", "Walter" };  // the drop classes (kDtRowClass), for the paste lines
 static int g_cnPresetArm = -1;           // the preset a first Enter armed (-1 none)
 static unsigned g_cnPresetSeen;            // v3.78 V378-003: the last frame the Preset row was the cursor row (WtNowMs)
 static DWORD g_cnPresetTick;             // when the armed state / the result message ends
@@ -84,6 +99,7 @@ static void CnTexts(void)  // OlLayoutBuild, before the pages
     Encode(g_cnTxtWhy, sizeof g_cnTxtWhy, OLW_DROPS_COMMON_GREY);
     Encode(g_cnTxtWhy1, sizeof g_cnTxtWhy1, OLW_DROPS_CHANCE_GREY);
     Encode(g_cnTxtPreset, sizeof g_cnTxtPreset, "");
+    if (g_cnClip.src < 0) DtClipInit(&g_cnClip);  // (the clipboard survives a rebuild of the pages: only a first build empties it)
 }
 static const BYTE *CnText(int id)  // MsgText: the value texts (MSG_V65 + CN_V65_VAL0 + r) and MSG_V73 + CN_WHY0 .. CN_END - 1 (the titles: look.inc LkText)
 {
@@ -135,6 +151,13 @@ static const BYTE *CnText(int id)  // MsgText: the value texts (MSG_V65 + CN_V65
             } else if (r == CNR_ISGRAPH || r == CNR_ESGRAPH) {
                 const int st = (int)(r == CNR_ISGRAPH ? g_cnStyleIt : g_cnStyleEn);
                 _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnStyleWord[(unsigned)st < GR_STYLES ? st : 0]);
+            } else if (r == CNR_FENEMY) {  // v3.82 FT: "Hummer (3 set)" (the count only for a short name: CnEnemyValueText)
+                DtMenuTable(&t);
+                CnEnemyValueText(kCnEnemyName[(unsigned)g_cnEnemy < WT_N_ENEMIES ? g_cnEnemy : 0], DtCellCount(&t, g_cnEnemy), b, sizeof b);
+            } else if (r == CNR_FILTER) {
+                _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnFilterWord[(unsigned)g_cnFilter < CNF_N ? g_cnFilter : 0]);
+            } else if (r == CNR_TUNING) {
+                _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnTuneWord[(unsigned)g_cnTuneVal < CNT_N ? g_cnTuneVal : 0]);
             } else if (r == CNR_ITEM) {  // v3.81 G3: "Ampoule - Rare" (the rarity word only when the text fits the page's arrow room)
                 DtMenuTable(&t);
                 CnItemValueText(kCnItemName[g_cnItem], kCnRarWord[(unsigned)DtGetRar(&t, g_cnItem) < WTD_N ? DtGetRar(&t, g_cnItem) : 0], b, sizeof b);
@@ -185,6 +208,23 @@ static const char *CnArgCandidate(int arg, int i)
     case CNR_RRARITY: return i < WTD_N ? kCnRarWord[i] : NULL;
     case CNR_GRAPH: case CNR_ISGRAPH: case CNR_ESGRAPH: case CNR_RGRAPH: return i < GR_STYLES ? kCnStyleWord[i] : NULL;
     case CNR_PRESET: return i < 4 ? kCnPresetName[i] : NULL;
+    case CNR_FILTER: return i < CNF_N ? kCnFilterWord[i] : NULL;  // v3.82 FT
+    case CNR_TUNING: return i < CNT_N ? kCnTuneWord[i] : NULL;
+    case CNR_FENEMY: {  // v3.82 FT: the 21 names, then "name (N set)" for every short name x every count 1 .. 34 (the digits differ in width: all are measured)
+        static char s_e[64];
+        int m, k, seen = 0;
+        if (i < WT_N_ENEMIES) return kCnEnemyName[i];
+        k = i - WT_N_ENEMIES;
+        for (m = 0; m < WT_N_ENEMIES; ++m) {
+            if (strlen(kCnEnemyName[m]) > CN_ENEMY_SET_NAME) continue;
+            if (k < seen + DT_CELLS) {
+                CnEnemyValueText(kCnEnemyName[m], k - seen + 1, s_e, sizeof s_e);
+                return s_e;
+            }
+            seen += DT_CELLS;
+        }
+        return NULL;
+    }
     case CNR_GHOST: case CNR_HEAL: case CNR_AMMO: case CNR_WEAPON: case CNR_RWEAPON: case CNR_DCHANCE: case CNR_CHANCE:
     case CNR_ISSHARE: case CNR_ESSHARE: case CNR_RSHARE:
         return i == 0 ? "100.00 % *" : NULL;
@@ -203,6 +243,8 @@ static const char *CnRowCandidate(int lp, int row, int i)
 #define CN_WHY_NEVER_DIES (-1)
 #define CN_WHY_NO_HOLDER (-2)  // v3.80 G2: "No item has this rarity."
 #define CN_WHY_NOT_SET (-3)    // v3.81 G3: Fine Tune's Reset Item: "Not set by hand: nothing to reset."
+#define CN_WHY_NO_PASS (-4)    // v3.82 FT: Fine Tune's Item with a filter that no item passes: "No item passes the filter."
+#define CN_WHY_TUNE0 (-5)      // v3.82 FT: Tuning's value cannot act: CN_WHY_TUNE0 - CN_TUNE_* (-6 nothing copied, -7 same enemy, -8 no family)
 static int g_cnResetArm = -1;  // v3.81 G3: the enemy a first Enter on Reset This Enemy armed (-1 none); lives 6 s while the cursor stays on the row
 static DWORD g_cnResetTick;
 static unsigned g_cnResetSeen;
@@ -215,6 +257,54 @@ static int CnRarityEmpty(void)
     WtSupplyShares(s);
     DtMenuTable(&t);
     return !CnRarHeld(&t, s, g_cnRarPick);
+}
+// v3.82 FT: the Item Filter's masks for the enemy shown, from the game's state (the pure part is chances_sim.h CnFilterMasks). 0 = faulted (no item passes)
+static int CnFilterNow(WtMask *can, WtMask *hand)
+{
+    DtTable t;
+    double p[DT_CELLS];
+    unsigned s[WT_N_MAX];
+    int why[WT_N_ITEMS], i, fl;
+    *can = 0, *hand = 0;
+    __try {
+        DtMenuTable(&t);
+        memset(s, 0, sizeof s);
+        fl = WtSupplyShares(s);
+        memset(p, 0, sizeof p);
+        DtNominal(&t, 1.0f, g_cnEnemy, s, (fl & WTP_TILT) != 0, p);
+        for (i = 0; i < WT_N_ITEMS; ++i) why[i] = WtGreyWhy(WT_SUPPLY, i);
+        CnFilterMasks(&t, g_cnEnemy, why, p, can, hand);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        *can = 0, *hand = 0;
+        return 0;
+    }
+    return 1;
+}
+static void CnFilterFix(void)  // the filter or the enemy changed: the Item row moves on to the next item that passes (stays when none does)
+{
+    WtMask can, hand;
+    if (g_cnFilter == CNF_ALL) return;
+    CnFilterNow(&can, &hand);
+    g_cnItem = CnFilterSettle(g_cnFilter, g_cnItem, can, hand);
+}
+static void CnFilterAfter(int op)  // v3.82 fix FT-01: after Reset Item / Reset This Enemy / a paste the item settles on one that passes (a Chance edit keeps it)
+{
+    WtMask can, hand;
+    if (g_cnFilter == CNF_ALL) return;
+    CnFilterNow(&can, &hand);
+    g_cnItem = CnFilterAfterOp(op, g_cnFilter, g_cnItem, can, hand);
+}
+static int CnFilterNoPass(void)  // a filter is on and not one of the 34 items passes it for this enemy
+{
+    WtMask can, hand;
+    if (g_cnFilter == CNF_ALL) return 0;
+    CnFilterNow(&can, &hand);
+    return CnFilterNext(g_cnFilter, g_cnItem, 1, can, hand) < 0;
+}
+static int CnTuneNow(void)  // the Tuning row's shown value against the clipboard and the enemy: CN_TUNE_* (0 = it can act)
+{
+    int fam[DT_ROWS_PAGE];
+    return CnTuneWhy(g_cnTuneVal, g_cnClip.src, g_cnEnemy, DtFamilyRows(g_cnEnemy, fam));
 }
 static int CnRowGreyWhy(int arg)  // 0 = live; WTW_* (a weight reason), -1 = "Never dies.", -2 = "No item has this rarity."
 {
@@ -238,6 +328,11 @@ static int CnRowGreyWhy(int arg)  // 0 = live; WTW_* (a weight reason), -1 = "Ne
     if (arg == CNR_DCHANCE) {
         if (g_cnEnemy == CN_WHITESTOOL) return CN_WHY_NEVER_DIES;
         if (CnRarityEmpty()) return CN_WHY_NO_HOLDER;
+    }
+    if (arg == CNR_ITEM && CnFilterNoPass()) return CN_WHY_NO_PASS;  // v3.82 FT
+    if (arg == CNR_TUNING) {  // v3.82 FT: the row dims while its shown value cannot act (Left / Right still step it: CnStep)
+        const int w = CnTuneNow();
+        if (w) return CN_WHY_TUNE0 - w;
     }
     if (arg == CNR_FOLLOW) {  // v3.81 G3: Reset Item is grey while this item has no hand-set chance
         DtTable t;
@@ -270,8 +365,8 @@ static const char *CnWhyHow(int why)
     case WTW_ENEMIES_OFF: return "Enemies is Off: switch it on.";
     case WTW_SUPPLY_OFF: return "Drop Rate Off: see Enemy Drops.";
     case WTW_OWNED: return "You own it: it won't drop.";
-    case WTW_NEVER_DROPS: return "No script: Weapon Limits Off.";
-    case WTW_ONE_WEAPON: return "One Weapon game: mode Off.";
+    case WTW_NEVER_DROPS: return "No script: set Limits to Off.";
+    case WTW_ONE_WEAPON: return "One Weapon game: turn Mode On.";
     case WTW_NOT_LOADED: return "Not loaded: try another room.";
     default: return (unsigned)why < WTW_N ? kWtWhyWords[why] : "";
     }
@@ -298,6 +393,26 @@ static int CnRowDesc(int arg)
         if (DtGetRar(&t, g_cnRi) == WTD_WEAPON) return g_cnShareAllLine;
         if (g_cnShareBandLine) return g_cnShareBandLine;
     }
+    if (arg == CNR_TUNING && g_cnTuneMsg[0] && (int)(g_cnTuneMsgTick - GetTickCount()) > 0) {  // v3.82 FT: a result / the armed confirm
+        Encode(g_cnTxtLine, sizeof g_cnTxtLine, g_cnTuneMsg);
+        return MSG_V73 + CN_LINE0;
+    }
+    if (!why && arg == CNR_FENEMY) {  // v3.82 FT: how many items this enemy has set by hand (the value may not say: a long name)
+        char b[96];
+        DtTable t;
+        int n = 0;
+        __try {
+            DtMenuTable(&t);
+            n = DtCellCount(&t, g_cnEnemy);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            n = 0;
+        }
+        CnEnemyLine(n, b, sizeof b);
+        Encode(g_cnTxtLine, sizeof g_cnTxtLine, b);
+        return MSG_V73 + CN_LINE0;
+    }
+    if (!why && arg == CNR_FILTER && (unsigned)g_cnFilter < CNF_N && g_cnFilterLine[g_cnFilter]) return g_cnFilterLine[g_cnFilter];
+    if (!why && arg == CNR_TUNING && (unsigned)g_cnTuneVal < CNT_N && g_cnTuneLine[g_cnTuneVal]) return g_cnTuneLine[g_cnTuneVal];
     if (!why && arg == CNR_RESET && g_cnResetArm == g_cnEnemy && (int)(g_cnResetTick - GetTickCount()) > 0) {  // v3.81 G3: the armed confirm
         char b[96];
         _snprintf_s(b, sizeof b, _TRUNCATE, "Press Enter again to reset %s.", kCnEnemyName[g_cnEnemy]);
@@ -336,6 +451,10 @@ static int CnRowDesc(int arg)
     }
     if (!why) return st >= 0 && st < GR_STYLES && g_cnStyleLine[grp][st] ? g_cnStyleLine[grp][st] : (int)line;
     if (why == CN_WHY_NOT_SET) return LkGrey65("Not set by hand: nothing to reset.", line, V365_BLANK_ID);
+    if (why == CN_WHY_NO_PASS) return LkGrey65("No item passes the filter.", line, V365_BLANK_ID);  // v3.82 FT
+    if (why == CN_WHY_TUNE0 - CN_TUNE_NO_CLIP) return LkGrey65("Nothing copied yet.", g_cnTuneLine[g_cnTuneVal] ? (DWORD)g_cnTuneLine[g_cnTuneVal] : line, V365_BLANK_ID);
+    if (why == CN_WHY_TUNE0 - CN_TUNE_SAME) return LkGrey65("Same enemy: nothing to paste.", g_cnTuneLine[g_cnTuneVal] ? (DWORD)g_cnTuneLine[g_cnTuneVal] : line, V365_BLANK_ID);
+    if (why == CN_WHY_TUNE0 - CN_TUNE_NO_FAMILY) return LkGrey65("No family.", g_cnTuneLine[g_cnTuneVal] ? (DWORD)g_cnTuneLine[g_cnTuneVal] : line, V365_BLANK_ID);
     if (why == CN_WHY_NO_HOLDER) return LkGrey65(OLW_DROPS_CHANCE_GREY, line, MSG_V73 + CN_WHY1);
     if (why < 0) return LkGrey65(OLW_DROPS_COMMON_GREY, line, MSG_V73 + CN_WHY0);
     return LkGrey65(CnWhyHow(why), line, MSG_V65 + V65_WHY0 + why - 1);
@@ -372,6 +491,9 @@ static int CnRowYellow(int arg)  // RowChangedDraw: the number against the Optio
     if (arg == CNR_RRARITY) return g_dtT.rar[g_cnRi] != g_dtSnap.rar[g_cnRi];  // v3.80 G2: the allocation is part of the snapshot (DtTable.rar)
     if (arg == CNR_RSHARE) return WtRowChanged(WT_SUPPLY, g_cnRi);
     if (arg == CNR_CHANCE) return g_dtT.cell[g_cnEnemy][g_cnItem] != g_dtSnap.cell[g_cnEnemy][g_cnItem];
+    if (arg == CNR_FENEMY)  // v3.82 FT: this enemy's numbers or hand-set chances differ from the Options-open snapshot (a paste included)
+        return memcmp(g_dtT.num[g_cnEnemy], g_dtSnap.num[g_cnEnemy], sizeof g_dtT.num[g_cnEnemy]) ||
+               memcmp(g_dtT.cell[g_cnEnemy], g_dtSnap.cell[g_cnEnemy], sizeof g_dtT.cell[g_cnEnemy]);
     if (arg == CNR_ISSHARE) return WtRowChanged(WT_ITEMS, g_cnIs);  // v3.78 CH378b: against the weight lists' own snapshot
     if (arg == CNR_ESSHARE) return WtRowChanged(WT_ENEMIES, g_cnEs);
     return 0;
@@ -479,7 +601,7 @@ static int CnStep(int arg, int dir, int pts)
 {
     int cur, nv, got, row = g_cnEnemy;
     DtTable t;
-    if (CnRowGrey(arg)) return 0;
+    if (arg != CNR_TUNING && CnRowGrey(arg)) return 0;  // (Tuning dims while its value cannot act, but Left / Right still step it)
     if (arg <= CNR_RWEAPON) {  // a share: 0.5 % of its list (the hold's faster phases: 2.5 %)
         const int list = CnGroupList(arg);
         const WtMask E = WtCacheGet(list)->E;
@@ -502,7 +624,30 @@ static int CnStep(int arg, int dir, int pts)
         g_cnEnemy = CnWrap(g_cnEnemy, dir, WT_N_ENEMIES);
         return 1;
     case CNR_ITEM:
+        if (g_cnFilter != CNF_ALL) {  // v3.82 FT: the next item that passes (wraps; none = refused, the caller buzzes)
+            WtMask can, hand;
+            int nx;
+            CnFilterNow(&can, &hand);
+            nx = CnFilterNext(g_cnFilter, g_cnItem, dir, can, hand);
+            if (nx < 0) return 0;
+            g_cnItem = nx;
+            return 1;
+        }
         g_cnItem = CnWrap(g_cnItem, dir, WT_N_ITEMS);
+        return 1;
+    case CNR_FENEMY:  // v3.82 FT: the same enemy as Enemy Drops'; the Item row moves on when the new enemy fails the filter
+        g_cnEnemy = CnWrap(g_cnEnemy, dir, WT_N_ENEMIES);
+        g_cnFtEnemy = g_cnEnemy;
+        g_cnTuneArm = 0, g_cnTuneMsgTick = 0;
+        CnFilterFix();
+        return 1;
+    case CNR_FILTER:
+        g_cnFilter = CnWrap(g_cnFilter, dir, CNF_N);
+        CnFilterFix();
+        return 1;
+    case CNR_TUNING:  // the value only: Enter acts (CnTuneEnter)
+        g_cnTuneVal = CnWrap(g_cnTuneVal, dir, CNT_N);
+        g_cnTuneArm = 0, g_cnTuneMsgTick = 0;  // another value: the confirm and its message are gone
         return 1;
     case CNR_GRAPH:
         InterlockedExchange(&g_cnStyle, CnWrap((int)g_cnStyle, dir, GR_STYLES));
@@ -569,6 +714,67 @@ static int CnStep(int arg, int dir, int pts)
     }
     return 0;
 }
+// v3.82 FT: Tuning's Enter. Copy keeps the shown enemy's numbers and cells; Paste Here / Paste to Family put them on this enemy / its family
+// through DtEditPaste (ONE locked edit: yellow marks, the exit question and "No" work as for hand edits). A paste that would overwrite
+// hand-set chances (here) or reaches the family asks twice (the Preset row's confirm: 6 s, only while the cursor stays on the row).
+static void CnTuneSay(const char *t, DWORD ms)
+{
+    _snprintf_s(g_cnTuneMsg, sizeof g_cnTuneMsg, _TRUNCATE, "%s", t);
+    g_cnTuneMsgTick = GetTickCount() + ms;
+}
+static void CnTuneEnter(void)
+{
+    DtTable t;
+    int fam[DT_ROWS_PAGE], nf, why, loses = 0, changed, clamped = 0, key;
+    char b[96];
+    const int v = g_cnTuneVal, e = g_cnEnemy;
+    __try {
+        DtMenuTable(&t);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        CnBuzz();
+        return;
+    }
+    nf = DtFamilyRows(e, fam);
+    if (v == CNT_COPY) {
+        DtClipTake(&g_cnClip, &t, e);
+        g_cnTuneArm = 0;
+        _snprintf_s(b, sizeof b, _TRUNCATE, "Copied %s's tuning.", kCnEnemyName[e]);
+        CnTuneSay(b, 5000);
+        CnClick();
+        if (LogQuota(&g_cnQ, 40)) LogV("chances: Tuning: copied %s (%d hand-set)", kCnEnemyName[e], DtCellCount(&t, e));
+        return;
+    }
+    why = CnTuneWhy(v, g_cnClip.src, e, nf);
+    if (why) {  // nothing copied / the same enemy / no family: the buzzer
+        CnBuzz();
+        return;
+    }
+    if (v == CNT_PASTE) loses = DtPasteLoses(&t, e, &g_cnClip);
+    key = CnTuneKey(e, v);
+    if (CnTuneNeedsConfirm(v, loses) && !(g_cnTuneArm == key && CnPresetEnterAct(g_cnTuneArm, key, (int)(g_cnTuneTick - GetTickCount())))) {  // the first Enter: arm
+        g_cnTuneArm = key;
+        g_cnTuneTick = GetTickCount() + CN_RESET_ARM_MS;
+        if (v == CNT_FAMILY) _snprintf_s(b, sizeof b, _TRUNCATE, "Enter again: paste to the %d %s enemies.", nf, kCnClassWord[kDtRowClass[e]]);
+        else _snprintf_s(b, sizeof b, _TRUNCATE, "Enter again: replaces %d hand-set chance%s.", loses, loses == 1 ? "" : "s");
+        CnTuneSay(b, CN_RESET_ARM_MS);
+        CnClick();
+        return;
+    }
+    g_cnTuneArm = 0;
+    if (v == CNT_PASTE) {
+        const int one[1] = { e };
+        changed = DtEditPaste(&g_cnClip, one, 1, &clamped);
+    } else {
+        changed = DtEditPaste(&g_cnClip, fam, nf, &clamped);
+    }
+    if (!changed) _snprintf_s(b, sizeof b, _TRUNCATE, "Nothing changed: already the same.");
+    else if (v == CNT_PASTE) _snprintf_s(b, sizeof b, _TRUNCATE, clamped ? "Pasted on %s; %d trimmed." : "Pasted on %s.", kCnEnemyName[e], clamped);
+    else _snprintf_s(b, sizeof b, _TRUNCATE, clamped ? "Pasted on %d %s enemies; %d trimmed." : "Pasted on %d %s enemies.", nf, kCnClassWord[kDtRowClass[e]], clamped);
+    CnTuneSay(b, 5000);
+    if (changed) CnClick();
+    else CnBuzz();
+    if (LogQuota(&g_cnQ, 40)) LogV("chances: Tuning: pasted %s's tuning on %s: %d row(s) changed, %d value(s) trimmed", (unsigned)g_cnClip.src < WT_N_ENEMIES ? kCnEnemyName[g_cnClip.src] : "?", v == CNT_PASTE ? kCnEnemyName[e] : "its family", changed, clamped);
+}
 static void CnLeave(void)  // the cursor left the row / Options opened again: forget the hold; the graph goes off
 {
     g_cnh.arg = -1, g_cnh.stopDir = 0;
@@ -579,6 +785,7 @@ static void CnLeave(void)  // the cursor left the row / Options opened again: fo
     g_cnSig.lp = -1;
     g_cnPresetArm = -1, g_cnPresetTick = 0;  // v3.78 CH378b: a new Options opening: no waiting confirm
     g_cnResetArm = -1;                       // v3.81 G3: nor Reset This Enemy's
+    g_cnTuneArm = 0, g_cnTuneMsgTick = 0;    // v3.82 FT: nor a paste's (the clipboard and the filter stay until the game exits)
     g_cnAfter = -1;                           // v3.80 G3: the page was left: the table is the comparison again
     memset(&g_cnTSig, 0, sizeof g_cnTSig);
 }
@@ -595,6 +802,12 @@ static int CnRowInput(int arg)  // the page input calls the cursor row's input e
     } else if (g_cnPresetArm >= 0) {  // another row has the cursor: the confirm and its message are gone
         g_cnPresetArm = -1, g_cnPresetTick = 0;
         Encode(g_cnTxtPreset, sizeof g_cnTxtPreset, "");
+    }
+    if (arg != CNR_TUNING) {  // v3.82 FT: another row has the cursor: the paste's confirm and its message are gone
+        g_cnTuneArm = 0, g_cnTuneMsgTick = 0;
+    } else {  // (the cursor was elsewhere a while: the same gap rule as the Preset row)
+        if (g_cnTuneArm && CnPresetArmFrame(g_cnTuneArm, now, g_cnTuneSeen) < 0) g_cnTuneArm = 0, g_cnTuneMsgTick = 0;
+        g_cnTuneSeen = now;
     }
     if (CnShareWtArg(arg) >= 0) return WtRowInput(CnShareWtArg(arg));  // v3.78 CH378b: the weight row's own edit (hold, grey, settle)
     if (arg == CNR_ISRESET || arg == CNR_ESRESET || arg == CNR_RRESET) {  // v3.78 CH378b: Reset This Page: Enter or a click
@@ -644,12 +857,16 @@ static int CnRowInput(int arg)  // the page input calls the cursor row's input e
         CnPresetEnter();
         return 0;
     }
-    if (arg == CNR_ENEMY || arg == CNR_ITEM || arg == CNR_GRAPH || arg == CNR_PRESET || arg == CNR_ISITEM || arg == CNR_ESITEM ||
+    if (arg == CNR_TUNING && FcComboOk()) {  // v3.82 FT: Enter (or a click on the label)
+        CnTuneEnter();
+        return 0;
+    }
+    if (arg == CNR_ENEMY || arg == CNR_FENEMY || arg == CNR_FILTER || arg == CNR_TUNING || arg == CNR_ITEM || arg == CNR_GRAPH || arg == CNR_PRESET || arg == CNR_ISITEM || arg == CNR_ESITEM ||
         arg == CNR_ISGRAPH || arg == CNR_ESGRAPH || arg == CNR_DRARITY || arg == CNR_RITEM || arg == CNR_RRARITY ||
         arg == CNR_RGRAPH) {  // pickers: a press, no repeat
         if (!press) return 0;
-        CnStep(arg, press, 1);
-        CnClick();
+        if (CnStep(arg, press, 1)) CnClick();
+        else CnBuzz();  // v3.82 FT: a refused step (no item passes the filter) buzzes like the other refused actions
         return 0;
     }
     pts = WtRepStep(&g_cnh.rep, held, press, now);
@@ -758,6 +975,10 @@ static void CnFrame(int lp)
         g_cnTSig = ts;
         return;
     }
+    if (g_olOn && lp == LP_FINETUNE && g_cnFtEnemy != g_cnEnemy) {  // v3.82 FT: Enemy Drops may have changed the enemy: the Item row settles for the filter
+        g_cnFtEnemy = g_cnEnemy;
+        CnFilterFix();
+    }
     if (!g_olOn || (lp != LP_DROPS && lp != LP_FINETUNE)) {
         if (g_cnGraphOn) GraphOff();
         g_cnGraphOn = 0;
@@ -814,12 +1035,13 @@ static void CnReadIni(void)  // [Randomizer] GraphDrops (Bars, Pie, Strip, Tiles
     static int __cdecl CnDs##n(void) { return CnRowDesc(n); }
 CN_ROW(0) CN_ROW(1) CN_ROW(2) CN_ROW(3) CN_ROW(4) CN_ROW(5) CN_ROW(6) CN_ROW(7) CN_ROW(8) CN_ROW(9) CN_ROW(10) CN_ROW(11) CN_ROW(12)
 CN_ROW(13) CN_ROW(14) CN_ROW(15) CN_ROW(16) CN_ROW(17) CN_ROW(18) CN_ROW(19) CN_ROW(20) CN_ROW(21) CN_ROW(22) CN_ROW(23) CN_ROW(24) CN_ROW(25) CN_ROW(26)
+CN_ROW(27) CN_ROW(28) CN_ROW(29)
 static const void *const kCnIn[CNR_N] = { CnIn0, CnIn1, CnIn2, CnIn3, CnIn4, CnIn5, CnIn6, CnIn7, CnIn8, CnIn9, CnIn10, CnIn11, CnIn12,
-    CnIn13, CnIn14, CnIn15, CnIn16, CnIn17, CnIn18, CnIn19, CnIn20, CnIn21, CnIn22, CnIn23, CnIn24, CnIn25, CnIn26 };
+    CnIn13, CnIn14, CnIn15, CnIn16, CnIn17, CnIn18, CnIn19, CnIn20, CnIn21, CnIn22, CnIn23, CnIn24, CnIn25, CnIn26, CnIn27, CnIn28, CnIn29 };
 static const void *const kCnGet[CNR_N] = { CnGet0, CnGet1, CnGet2, CnGet3, CnGet4, CnGet5, CnGet6, CnGet7, CnGet8, CnGet9, CnGet10, CnGet11, CnGet12,
-    CnGet13, CnGet14, CnGet15, CnGet16, CnGet17, CnGet18, CnGet19, CnGet20, CnGet21, CnGet22, CnGet23, CnGet24, CnGet25, CnGet26 };
+    CnGet13, CnGet14, CnGet15, CnGet16, CnGet17, CnGet18, CnGet19, CnGet20, CnGet21, CnGet22, CnGet23, CnGet24, CnGet25, CnGet26, CnGet27, CnGet28, CnGet29 };
 static const void *const kCnDs[CNR_N] = { CnDs0, CnDs1, CnDs2, CnDs3, CnDs4, CnDs5, CnDs6, CnDs7, CnDs8, CnDs9, CnDs10, CnDs11, CnDs12,
-    CnDs13, CnDs14, CnDs15, CnDs16, CnDs17, CnDs18, CnDs19, CnDs20, CnDs21, CnDs22, CnDs23, CnDs24, CnDs25, CnDs26 };
+    CnDs13, CnDs14, CnDs15, CnDs16, CnDs17, CnDs18, CnDs19, CnDs20, CnDs21, CnDs22, CnDs23, CnDs24, CnDs25, CnDs26, CnDs27, CnDs28, CnDs29 };
 
 // layout.inc OlBuildPage: an OLK_CHANCE row's record (d->arg = CHR_*, d->label / d->desc its words); 0 = left out
 static int CnRowFill(DWORD *r, const OlRowDef *d, const DWORD *actIds)
@@ -855,6 +1077,14 @@ static int CnRowFill(DWORD *r, const OlRowDef *d, const DWORD *actIds)
         g_cnStyleLine[2][GR_BARS] = Ol4Add(OLW_ENEMYSPAWNS_GRAPH_VD_BARS), g_cnStyleLine[2][GR_PIE] = Ol4Add(OLW_ENEMYSPAWNS_GRAPH_VD_PIE);
         g_cnStyleLine[2][GR_STRIP] = Ol4Add(OLW_ENEMYSPAWNS_GRAPH_VD_STRIP), g_cnStyleLine[2][GR_TILES] = Ol4Add(OLW_ENEMYSPAWNS_GRAPH_VD_TILES);
         g_cnStyleLine[2][GR_ODDS] = Ol4Add(OLW_ENEMYSPAWNS_GRAPH_VD_ODDS);
+    }
+    if (a == CNR_FILTER) {  // v3.82 FT: the picked filter's own line (layout_data.py's value lines)
+        g_cnFilterLine[CNF_ALL] = Ol4Add(OLW_FINETUNE_ITEM_FILTER_VD_ALL_ITEMS), g_cnFilterLine[CNF_CAN] = Ol4Add(OLW_FINETUNE_ITEM_FILTER_VD_CAN_DROP);
+        g_cnFilterLine[CNF_HAND] = Ol4Add(OLW_FINETUNE_ITEM_FILTER_VD_SET_BY_HAND);
+    }
+    if (a == CNR_TUNING) {
+        g_cnTuneLine[CNT_COPY] = Ol4Add(OLW_FINETUNE_TUNING_VD_COPY), g_cnTuneLine[CNT_PASTE] = Ol4Add(OLW_FINETUNE_TUNING_VD_PASTE_HERE);
+        g_cnTuneLine[CNT_FAMILY] = Ol4Add(OLW_FINETUNE_TUNING_VD_PASTE_TO_FAMILY);
     }
     if (a < CNR_VALN) {
         g_cnValIds[a][0] = g_cnValIds[a][1] = (DWORD)CN_VALID(a);

@@ -86,13 +86,17 @@ static void FxrIdsMake(void)
     }
     g_fxrIdsMade = 1;
 }
+static int FogOffNow(void);      // dof.inc: Fog is Off (Fog Style is grey then; v3.82 fix MENU-01)
+static int FogGreyLine(void);    // dof.inc: the id of "Needs Fog on."
 static int FxrRowIn(int r)
 {
-    const int v = StepValue(FxrGet(r), kFxrCount[r]);
+    int v;
+    if (r == FXR_STYLE && FogOffNow()) return GreyRowBuzz();  // v3.82 fix MENU-01: grey while Fog is Off, like Fog Density / Colour / Scatter
+    v = StepValue(FxrGet(r), kFxrCount[r]);
     if (v >= 0) FxrSet(r, v, 1);
     return 0;
 }
-static int FxrRowDesc(int r) { FxrIdsMake(); return (int)g_fxrLine[r][FxrGet(r)]; }
+static int FxrRowDesc(int r) { FxrIdsMake(); if (r == FXR_STYLE && FogOffNow()) return FogGreyLine(); return (int)g_fxrLine[r][FxrGet(r)]; }
 #define FXR_ROWFN(n) \
     static int __cdecl FxrIn##n(BYTE *c, int k) { (void)c; (void)k; return FxrRowIn(n); } \
     static int __cdecl FxrGet##n(void) { return FxrGet(n); } \

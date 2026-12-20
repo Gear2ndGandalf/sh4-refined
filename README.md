@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.81.1 (new, not yet tested in game; the last tested version is v3.72.2)**
+**Current version: v3.82.0 (new, not yet tested in game; the last tested version is v3.72.2)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,11 +52,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.81.1** fixes two menu faults of v3.81.0; everything else is v3.81.0 (Chances, fog, Darkness, Infrared Vision, live Difficulty).
+**v3.82.0** makes the Fine Tune page quicker to use and fixes how the Effects previews look.
 
-- The Gameplay tab and several description lines no longer show the Monitor row's text.
-- Fog shows the word Thick, and Fog Density the words Very High and Closest, instead of empty values.
-- v3.81.0: clearer Chances pages, thicker fog with a Complex style, Infrared Vision, a Darkness setting, Difficulty in a running game, victims hidden until close with the Otherworld Lens.
+- Fine Tune (Chances > Enemy Drops): an Enemy row on the page, an Item Filter (All Items, Can Drop, Set by Hand), and a Tuning row that copies one enemy's tuning and pastes it to another enemy or to its whole family.
+- Effects > Setup shows the same preview background as the Effects page.
+- The Otherworld Lens preview: the victim in the preview picture fades in and out as in the game, and the lens sits on her.
+- Menu fixes from a review pass: Fog Style is grey while Fog is Off, clearer grey reasons, the Darkness line names the visions that lift it.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

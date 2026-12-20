@@ -98,6 +98,7 @@
 #include "preview_sim.h"
 #include "pvshadow_sim.h"  // v3.62 PV362 (also included by dof.inc: guarded)
 #include "pvship_sim.h"  // v3.69.1 PS3691: where the shipped stock picture is read from (PvShipPathPick)
+#include "pvlens_sim.h"  // v3.82 FX: the lens preview on the picture's victim (her .cold box, the aspect-fill map, the veil)
 
 static int g_pvOn = 1;              // [ScreenEffects] PreviewLayers
 // (v3.58 PV358: g_pvSceneOn is gone: [ScreenEffects] PreviewScene is migrated to Preview, PvInstallModes)
@@ -172,7 +173,7 @@ static int g_pvF7Armed, g_pvF7Why = PVW_OK;  // a press is waiting for that fram
 static DWORD g_pvStamp;             // the stamp of the picture FxPrevWrite wrote last (its layers carry it)
 static ShRt g_pvF7Clean;            // F7's clean frame on the GPU (drawn back after the layers; released at once)
 static volatile LONG g_pvQF7, g_pvQLay, g_pvQSh;
-typedef struct { void *tex, *dev; int pic, kind, tried; UINT w, h; } PvLayTex;  // pic 0 the stock picture, 1 PreviewImage
+typedef struct { void *tex, *dev; int pic, kind, tried; UINT w, h; PvlBox box; } PvLayTex;  // pic 0 the stock picture, 1 PreviewImage  // v3.82 FX: + box (the cold layer's lit box)
 static PvLayTex g_pvLay;            // the one picture layer loaded (the page's filter's), released when the page closes
 static int g_pvLayLast[2][PVLK_N];  // the last result logged (PVLR_* + 1) per picture and kind  // v3.61 PV361: PVLK_N (+ cold)
 static int g_pvLayOff;              // a picture layer's draw faulted: off for the session
@@ -203,6 +204,16 @@ static int g_pvColdWhat;
 static int g_pvPendShadow = PVSS_UNKNOWN;  // F7's frame and the real-time shadows (PVSS_*), for the let-go's notice
 static char g_pvColdName[64];           // the cold file the page's slot loaded (yours, or the shipped set's of the same shot)
 static volatile LONG g_pvQCold;
+// v3.82 FX: the Otherworld Lens preview over a still picture (pvlens_sim.h; NOTES_FX C): the victim's veil on the page and
+// the lens centre on her (her .cold box through the aspect-fill, mapped again only when the screen size changes)
+static PvVeilSt g_pvVeil;                // reset at each page opening (PvFrameEnd): she starts unseen
+static float g_pvVeilDrawn = 1.0f;       // this frame's drawn vis for Spirit Vision's glow box (1 = no veil)
+static LONG g_pvVeilFrame = -1;          // the frame g_pvVeilDrawn / the box below are for
+static PvlBox g_pvVeilBox;               // the cold box the glow box uses this frame (ok 0: none)
+static int g_pvVeilBoxPic = -1;          // the picture (pic 0 / 1) that box belongs to
+static struct { float sw, sh, u, v; int ok, x0, y0, x1, y1, pw, ph; } g_pvLnMap;  // the mapped centre and the key it was made for
+static volatile LONG g_pvQLens;
+static volatile int g_veFail;            // veil_draw.inc's (a tentative definition, the same object): the veil failed this session
 static void PvColdRelease(void);
 static void PvStockChoose(int force, const char *why);
 static int PvWriteRefused(const char *path, int f7);
@@ -1220,7 +1231,7 @@ static void PvLayFree(void)  // the page closed: the textures released (an older
 }
 // the file at path for the picture at picPath (pw x ph as loaded): checked (pvlayer_sim.h PvlCheck: header, kind, size, the
 // picture's stamp, CRC, runs) and decoded into a MANAGED X8R8G8B8 texture. PVLR_*
-static int PvLayLoad(void *dev, const char *picPath, const char *path, int kind, UINT pw, UINT ph, void **tex, unsigned *kb)
+static int PvLayLoad(void *dev, const char *picPath, const char *path, int kind, UINT pw, UINT ph, void **tex, unsigned *kb, PvlBox *box)  // v3.82 FX: + box
 {
     unsigned char hdr[128], *buf;
     HANDLE f;
@@ -1229,6 +1240,7 @@ static int PvLayLoad(void *dev, const char *picPath, const char *path, int kind,
     int r;
     struct { int pitch; BYTE *bits; } lr;
     *tex = NULL, *kb = 0;
+    if (box) memset(box, 0, sizeof *box);  // v3.82 FX
     f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return PVLR_MISSING;
     sz = GetFileSize(f, NULL);
@@ -1263,6 +1275,7 @@ static int PvLayLoad(void *dev, const char *picPath, const char *path, int kind,
             if (r == PVLR_OK) *tex = t;
             else ((Release_t)VT(t, VT_RELEASE))(t);
         }
+        if (r == PVLR_OK && cold && box) PvlLitBox(buf, sz, box);  // v3.82 FX: her box (the lens preview), once a page opening
     }
     free(buf);
     return r;
@@ -1278,7 +1291,7 @@ static void *PvLayGet(void *dev, int pic, int kind)
     const UINT pw = pic ? g_fxPrevW : g_pvStockW, ph = pic ? g_fxPrevH : g_pvStockH;
     PvLayTex *const s = kind == PVLK_COLD ? &g_pvColdLay : &g_pvLay;  // v3.61 PV361
     const char *const look = kind == PVLK_HEAT ? "Thermal shows its look over the picture only" : kind == PVLK_SPIRIT ?
-                             "Spirit Vision shows its look over the picture only" : "Thermal shows the picture's ghosts";  // v3.61 PV361
+                             "Spirit Vision shows its look over the picture only" : "Thermal and the lens preview show the picture's ghosts";  // v3.82 FX: + the lens  // v3.61 PV361
     char path[MAX_PATH], ship[MAX_PATH];
     void *tex = NULL;
     unsigned kb = 0;
@@ -1289,11 +1302,24 @@ static void *PvLayGet(void *dev, int pic, int kind)
     else PvLaySlotFree(s);  // (one layer at a time a slot: the filter's)
     s->dev = dev, s->pic = pic, s->kind = kind, s->tried = 1;
     if (!picPath[0] || !pw || !ph || !PvlPath(picPath, kind, path, sizeof path)) return NULL;
-    r = PvLayLoad(dev, picPath, path, kind, pw, ph, &tex, &kb);
+    r = PvLayLoad(dev, picPath, path, kind, pw, ph, &tex, &kb, &s->box);
     if (r == PVLR_MISSING && !pic && g_pvStockKind == PVK_MINE && PvlPath(g_pvShipPath, kind, ship, sizeof ship) &&
-        PvLayLoad(dev, picPath, ship, kind, pw, ph, &tex, &kb) == PVLR_OK)  // v3.61 PV361: the shipped set's, the same shot (its stamp)
+        PvLayLoad(dev, picPath, ship, kind, pw, ph, &tex, &kb, &s->box) == PVLR_OK)  // v3.61 PV361: the shipped set's, the same shot (its stamp)
         r = PVLR_OK, shipped = 1, memcpy(path, ship, sizeof path);  // (both MAX_PATH, PvlPath's)
     if (r == PVLR_OK) s->tex = tex, s->w = pw, s->h = ph;
+    else memset(&s->box, 0, sizeof s->box);  // v3.82 FX: (a refused file keeps no box)
+    if (r == PVLR_OK && kind == PVLK_COLD && LogQuota(&g_pvQLens, 20)) {  // v3.82 FX: the lens preview's anchor (each opening reads it again)
+        static int s_last = -1;
+        const int key = s->box.ok ? (int)(s->box.x0 ^ s->box.y0 << 12 ^ s->box.n << 20) | 1 : 0;
+        if (key != s_last) {
+            s_last = key;
+            if (s->box.ok)
+                Log("screen effects: the Otherworld Lens preview: the picture's ghost at x %u-%u y %u-%u (%u pixels): the lens on her, she fades with the veil",
+                    s->box.x0, s->box.x1, s->box.y0, s->box.y1, s->box.n);
+            else
+                Log("screen effects: the Otherworld Lens preview: the cold layer has no ghost to aim at (%u pixel(s)): the fixed centre", s->box.n);
+        }
+    }
     if (r == PVLR_OK && kind == PVLK_COLD)  // v3.61 PV361: the page's line (a long PreviewImage name: cut)
         _snprintf_s(g_pvColdName, sizeof g_pvColdName, _TRUNCATE, "%s", PvBaseName(path));
     if (g_pvLayLast[pic][kind] != r + 1 + shipped * PVLR_N && LogQuota(&g_pvQLay, 40)) {  // (once a state: each opening reads the file again)
@@ -1387,9 +1413,10 @@ static void *PvColdPause(void *dev, UINT *pw, UINT *ph)
     return g_pvColdTex;
 }
 // the cold texture over the whole frame, aspect-filled as the picture under it (FxBackdropC / FxDrawPic): its filled pixels
-// replace the picture's, the rest is transparent. 1 = drawn
-static int PvColdDraw(void *dev, void *tex, UINT pw, UINT ph)
+// replace the picture's, the rest is transparent. 1 = drawn. v3.82 FX: alpha (0..1) on the filled pixels (the lens veil)
+static int PvColdDraw(void *dev, void *tex, UINT pw, UINT ph, float alpha)
 {
+    const DWORD c = (DWORD)(LvClamp01(alpha) * 255.0f + 0.5f) << 24 | 0x00FFFFFFu;
     FxSaved sv;
     float w, h, a, b, u0 = 0, v0 = 0, u1 = 1, v1 = 1;
     if (!FxSave(dev, &sv, 0)) return 0;
@@ -1401,11 +1428,12 @@ static int PvColdDraw(void *dev, void *tex, UINT pw, UINT ph)
     ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 2 /*TEXTURE*/);
-    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 2 /*SELECTARG1*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 4 /*ALPHAOP*/, 4 /*MODULATE*/);  // v3.82 FX: texture x diffuse (was SELECTARG1)
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 2 /*TEXTURE*/);
+    ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 6 /*ALPHAARG2*/, 0 /*DIFFUSE*/);
     FxSampler(dev, tex, 0, 0);
     PvBlend(dev, 5 /*SRCALPHA*/, 6 /*INVSRCALPHA*/);
-    FxRect(dev, 0xFFFFFFFFu, 0, 0, w, h, u0, v0, u1, v1);
+    FxRect(dev, c, 0, 0, w, h, u0, v0, u1, v1);
     FxRestore(dev, &sv);
     return 1;
 }
@@ -1417,22 +1445,51 @@ static void PvColdOver(int where, int back)
     void *dev = DEV, *tex = NULL;
     UINT pw = 0, ph = 0;
     const int f = where ? FxCurLook() : (int)g_fx[FX_FILTER];
+    const int pic = back == PVB_STOCKPIC || back == PVB_PICTURE;
+    // v3.82 FX: the lens preview (where 0, the page): the lens On and alive -> her .cold box anchors it; the veil not failed ->
+    // she fades with the in-game curve along the page's distance cycle (post_sim.h LnPreviewDist)
+    const int lensOn = where == 0 && g_ppOn && !g_ppDead && !g_ppFailed[PPE_LENS] && g_pp[PPE_LENS] == PPL_ON;
+    const int veil = lensOn && !g_veFail;
+    float alpha = 1.0f, drawn = 1.0f;
     int what;
+    if (where == 0) {
+        const float now = FxSecs();
+        drawn = veil ? PvVeilStep(&g_pvVeil, now, LnPreviewDist(now)) : 1.0f;
+        g_pvVeilDrawn = drawn, g_pvVeilFrame = g_fxFrame, g_pvVeilBox.ok = 0, g_pvVeilBoxPic = -1;
+        if (lensOn && back == PVB_PAUSE && g_lnSnapSeq >= 0 && g_lnSnapSeq == g_fxPausePicSeq)  // Live, paused: the capture's centre
+            g_pvLnU = g_lnSnapU, g_pvLnV = g_lnSnapV, g_pvLnK = g_lnSnapK, g_pvLnFrame = g_fxFrame;
+    }
     if (!dev || g_pvColdOff) return;
     what = PvColdWanted(back, f == FXF_THERMAL, g_pvSeq >= 0 && g_pvSeq == g_fxPausePicSeq && (g_pvHave & PVL_GHOST) && g_pvGhost.tex);
+    if (what == PVCL_NONE && lensOn && pic) what = PVCL_PIC;  // v3.82 FX: the lens needs her box (and the veil her layer)
+    if (what == PVCL_PIC) alpha = PvColdAlpha(f == FXF_THERMAL, veil, drawn);  // v3.82 FX: Thermal 1; the veil 1 - vis
     if (what == PVCL_NONE) return;
     __try {
         if (what == PVCL_PIC) {
             tex = PvLayGet(dev, back == PVB_PICTURE, PVLK_COLD);
             pw = g_pvColdLay.w, ph = g_pvColdLay.h;
+            if (tex && lensOn && g_pvColdLay.box.ok && pw && ph) {  // v3.82 FX: the lens on her (mapped again only at a new size / box)
+                const float sw = FxW(), sh = FxH();
+                const PvlBox *const b = &g_pvColdLay.box;
+                if (g_pvLnMap.sw != sw || g_pvLnMap.sh != sh || g_pvLnMap.pw != (int)pw || g_pvLnMap.ph != (int)ph || g_pvLnMap.x0 != (int)b->x0 ||
+                    g_pvLnMap.y0 != (int)b->y0 || g_pvLnMap.x1 != (int)b->x1 || g_pvLnMap.y1 != (int)b->y1) {
+                    g_pvLnMap.sw = sw, g_pvLnMap.sh = sh, g_pvLnMap.pw = (int)pw, g_pvLnMap.ph = (int)ph;
+                    g_pvLnMap.x0 = (int)b->x0, g_pvLnMap.y0 = (int)b->y0, g_pvLnMap.x1 = (int)b->x1, g_pvLnMap.y1 = (int)b->y1;
+                    g_pvLnMap.ok = PvPicToScreen(b->au, b->av, (float)pw, (float)ph, sw, sh, &g_pvLnMap.u, &g_pvLnMap.v);
+                }
+                if (g_pvLnMap.ok) g_pvLnU = g_pvLnMap.u, g_pvLnV = g_pvLnMap.v, g_pvLnK = 1.0f, g_pvLnFrame = g_fxFrame;
+                if (veil) g_pvVeilBox = *b, g_pvVeilBoxPic = back == PVB_PICTURE;  // Spirit Vision's glow box (PvPageDraw)
+            }
         } else {
             tex = PvColdPause(dev, &pw, &ph);
         }
-        if (tex && pw && ph && PvColdDraw(dev, tex, pw, ph)) g_pvColdDrew = g_fxFrame, g_pvColdWhat = what;
+        if (tex && pw && ph && alpha >= PV_ALPHA_MIN && PvColdDraw(dev, tex, pw, ph, alpha) && (f == FXF_THERMAL || what == PVCL_PAUSE))
+            g_pvColdDrew = g_fxFrame, g_pvColdWhat = what;  // v3.82 FX: the page's line names Thermal's hiding only (the veil's comes and goes)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_pvColdOff = 1;
+        g_pvVeilBox.ok = 0;
         PvLaySlotFree(&g_pvColdLay);
-        LogAnomaly("screen effects", "the preview's cold layer (Thermal Vision without the picture's ghosts) faulted: off for this session");
+        LogAnomaly("screen effects", "the preview's cold layer (Thermal Vision / the lens preview without the picture's ghosts) faulted: off for this session");
     }
 }
 
@@ -2072,7 +2129,8 @@ static void PvShadowOver(int back)
     BgPop();
 }
 // the layer of the filter over the filtered picture (pw x ph, aspect-filled as FxDrawPic): Thermal keyed, Spirit added
-static int PvLayerDraw(void *dev, void *tex, UINT pw, UINT ph, int key)
+// v3.82 FX: box (not NULL, ok): the added layer in up to 5 quads, her (dilated) box at inner (the lens veil's vis), the rest at 1
+static int PvLayerDraw(void *dev, void *tex, UINT pw, UINT ph, int key, const PvlBox *box, float inner)
 {
     FxSaved sv;
     float w, h, a, b, u0 = 0, v0 = 0, u1 = 1, v1 = 1;
@@ -2096,7 +2154,19 @@ static int PvLayerDraw(void *dev, void *tex, UINT pw, UINT ph, int key)
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
     ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 2 /*TEXTURE*/);
     PvBlend(dev, 2 /*ONE*/, 2 /*ONE*/);
-    FxRect(dev, 0xFFFFFFFFu, 0, 0, w, h, u0, v0, u1, v1);
+    if (!key && box && box->ok && box->w == pw && box->h == ph) {  // v3.82 FX: Spirit Vision over a veiled victim (added: colour x vis = alpha)
+        PvBoxQuad q[5];
+        const int nq = PvBoxQuads(box, PVLB_DILATE, w, h, q);
+        const DWORD g = (DWORD)(LvClamp01(inner) * 255.0f + 0.5f), cin = 0xFF000000u | g << 16 | g << 8 | g;
+        int i;
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 4 /*MODULATE*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 3 /*COLORARG2*/, 0 /*DIFFUSE*/);
+        for (i = 0; i < nq; ++i)
+            if (!q[i].inner || g) FxRect(dev, q[i].inner ? cin : 0xFFFFFFFFu, q[i].x0, q[i].y0, q[i].x1, q[i].y1, q[i].u0, q[i].v0, q[i].u1, q[i].v1);
+        if (!nq) FxRect(dev, 0xFFFFFFFFu, 0, 0, w, h, u0, v0, u1, v1);  // (never expected: an ok box always splits)
+    } else {
+        FxRect(dev, 0xFFFFFFFFu, 0, 0, w, h, u0, v0, u1, v1);
+    }
     FxRestore(dev, &sv);
     return keyed || !key ? 1 : 2;
 }
@@ -2184,10 +2254,14 @@ static void PvPageDraw(int where)
     }
     lay = PvPageLayer(&in);
     __try {
-        if (lay == PVP_PAUSE_HEAT) how = PvLayerDraw(dev, g_pvHeat.tex, (UINT)g_pvHeat.w, (UINT)g_pvHeat.h, 1);
-        else if (lay == PVP_PAUSE_SPIRIT) how = PvLayerDraw(dev, g_pvSpirit.tex, (UINT)g_pvSpirit.w, (UINT)g_pvSpirit.h, 0);
+        if (lay == PVP_PAUSE_HEAT) how = PvLayerDraw(dev, g_pvHeat.tex, (UINT)g_pvHeat.w, (UINT)g_pvHeat.h, 1, NULL, 1.0f);
+        else if (lay == PVP_PAUSE_SPIRIT) how = PvLayerDraw(dev, g_pvSpirit.tex, (UINT)g_pvSpirit.w, (UINT)g_pvSpirit.h, 0, NULL, 1.0f);
         else if (lay == PVP_SCENE_HEAT || lay == PVP_SCENE_SPIRIT) how = PvSceneLayer(dev, lay == PVP_SCENE_HEAT);
-        else if (lay == PVP_PIC_HEAT || lay == PVP_PIC_SPIRIT) how = PvLayerDraw(dev, lt, g_pvLay.w, g_pvLay.h, lay == PVP_PIC_HEAT);  // v3.59 PV359
+        else if (lay == PVP_PIC_HEAT || lay == PVP_PIC_SPIRIT) {  // v3.59 PV359
+            // v3.82 FX: Spirit Vision over a still picture with the lens veil: her glow box at the veil's vis (her box from this frame)
+            const int boxed = lay == PVP_PIC_SPIRIT && g_pvVeilFrame == g_fxFrame && g_pvVeilBox.ok && g_pvVeilBoxPic == g_pvLay.pic;
+            how = PvLayerDraw(dev, lt, g_pvLay.w, g_pvLay.h, lay == PVP_PIC_HEAT, boxed ? &g_pvVeilBox : NULL, g_pvVeilDrawn);
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         how = 0;
         if (lay == PVP_SCENE_HEAT || lay == PVP_SCENE_SPIRIT) g_pvSceneFails = 1;
@@ -2207,6 +2281,7 @@ static void PvFrameEnd(void)
         if (!shown) g_pvNoteKey = -1, g_pvFireFrame = -10;  // the next opening logs its preview again, a fresh fire
         if (!shown) PvLayFree();  // v3.59 PV359: the picture's layer goes with the page (read again at the next opening)
         if (!shown) DofPicFree();  // v3.61 DF361: the preview's picture depth too (dof.inc; made again at the next opening)
+        if (shown) PvVeilReset(&g_pvVeil), g_pvLnMap.sw = 0.0f;  // v3.82 FX: the victim starts unseen, the lens centre mapped again
         if (shown) {
             if (!g_pvStockTex && g_pvStockHave <= 0) g_pvStockFailed = 0;  // v3.58 PV358: a file placed since: tried again (an unreadable one is not)
             PvStockChoose(0, "a page opened");  // v3.60 PV360: yours (made, removed or damaged since), else the shipped one (was PvStockCheck)
