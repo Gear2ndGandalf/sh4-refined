@@ -4,7 +4,7 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
-## v3.83.0 (new, not yet tested in game; the last tested version is v3.72.2)
+## v3.83.0 (tested in game 2026-12-20)
 
 Built and tested offline (the build and the unit tests pass), but not yet tried in the game.
 
