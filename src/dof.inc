@@ -367,14 +367,14 @@ static int FogRowGet(int r) { const int v = (int)g_fogRow[r]; return v >= 0 && v
 static void FogIdsMake(void)
 {
     static const char *const kV[4][FOGC_N] = {
-        { OLW_DOF_FOG_V_OFF, OLW_DOF_FOG_V_LOW, OLW_DOF_FOG_V_MEDIUM, OLW_DOF_FOG_V_HIGH, OLW_DOF_FOG_V_ULTRA },
-        { OLW_DOF_FOG_DENSITY_V_LOW, OLW_DOF_FOG_DENSITY_V_MEDIUM, OLW_DOF_FOG_DENSITY_V_HIGH },
+        { OLW_DOF_FOG_V_OFF, OLW_DOF_FOG_V_LOW, OLW_DOF_FOG_V_MEDIUM, OLW_DOF_FOG_V_HIGH, OLW_DOF_FOG_V_ULTRA, OLW_DOF_FOG_V_THICK },  // v3.81.1: + Thick (v3.81.0 showed an empty value)
+        { OLW_DOF_FOG_DENSITY_V_LOW, OLW_DOF_FOG_DENSITY_V_MEDIUM, OLW_DOF_FOG_DENSITY_V_HIGH, OLW_DOF_FOG_DENSITY_V_VERY_HIGH, OLW_DOF_FOG_DENSITY_V_CLOSEST },  // v3.81.1: + Very High, Closest
         { OLW_DOF_FOG_COLOUR_V_WORLD, OLW_DOF_FOG_COLOUR_V_GREY, OLW_DOF_FOG_COLOUR_V_WHITE, OLW_DOF_FOG_COLOUR_V_BLACK,
           OLW_DOF_FOG_COLOUR_V_BROWN, OLW_DOF_FOG_COLOUR_V_GREEN, OLW_DOF_FOG_COLOUR_V_BLUE, OLW_DOF_FOG_COLOUR_V_RED },
         { OLW_DOF_FOG_SCATTER_V_OFF, OLW_DOF_FOG_SCATTER_V_LOW, OLW_DOF_FOG_SCATTER_V_HIGH } };
     static const char *const kL[4][FOGC_N] = {  // the value lines (NULL: the row's own line; Colour: World only, as Blood Colour)
-        { OLW_DOF_FOG_VD_OFF, OLW_DOF_FOG_VD_LOW, OLW_DOF_FOG_VD_MEDIUM, OLW_DOF_FOG_VD_HIGH, OLW_DOF_FOG_VD_ULTRA },
-        { OLW_DOF_FOG_DENSITY_VD_LOW, OLW_DOF_FOG_DENSITY_VD_MEDIUM, OLW_DOF_FOG_DENSITY_VD_HIGH },
+        { OLW_DOF_FOG_VD_OFF, OLW_DOF_FOG_VD_LOW, OLW_DOF_FOG_VD_MEDIUM, OLW_DOF_FOG_VD_HIGH, OLW_DOF_FOG_VD_ULTRA, OLW_DOF_FOG_VD_THICK },
+        { OLW_DOF_FOG_DENSITY_VD_LOW, OLW_DOF_FOG_DENSITY_VD_MEDIUM, OLW_DOF_FOG_DENSITY_VD_HIGH, OLW_DOF_FOG_DENSITY_VD_VERY_HIGH, OLW_DOF_FOG_DENSITY_VD_CLOSEST },
         { OLW_DOF_FOG_COLOUR_VD_WORLD },
         { OLW_DOF_FOG_SCATTER_VD_OFF, OLW_DOF_FOG_SCATTER_VD_LOW, OLW_DOF_FOG_SCATTER_VD_HIGH } };
     static const char *const kD[4] = { OLW_DOF_FOG_D, OLW_DOF_FOG_DENSITY_D, OLW_DOF_FOG_COLOUR_D, OLW_DOF_FOG_SCATTER_D };
@@ -383,7 +383,7 @@ static void FogIdsMake(void)
     for (r = 0; r < 4; ++r) {
         g_fogRowD[r] = (DWORD)Ol4Add(kD[r]);
         for (v = 0; v < kFogRowN[r]; ++v) {
-            g_fogIds[r][v] = (DWORD)Ol4Add(kV[r][v]);
+            g_fogIds[r][v] = (DWORD)Ol4Add(kV[r][v] ? kV[r][v] : kFogRowWords[r][v]);  // v3.81.1: a value without a menu word shows its ini word, never an empty field
             g_fogLineIds[r][v] = kL[r][v] ? (DWORD)Ol4Add(kL[r][v]) : g_fogRowD[r];
         }
     }

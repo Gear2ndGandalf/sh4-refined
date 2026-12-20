@@ -4,6 +4,13 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.81.1 (new, not yet tested in game; the last tested version is v3.72.2)
+
+Two menu faults of v3.81.0 fixed. Nothing else changes; no ini key is added or rewritten.
+
+- The Options menu ran out of room for its texts, and every text past the end showed the Monitor row's grey line ("Only one monitor is connected now."): the Gameplay tab's name and several description lines. The room is larger now, a text that could not be placed shows empty instead of another row's words, and a build check counts every menu text.
+- Effects > Depth of Field: Fog shows the word Thick, and Fog Density the words Very High and Closest. v3.81.0 showed empty values there (the settings themselves worked).
+
 ## v3.81.0 (new, not yet tested in game; the last tested version is v3.72.2)
 
 Chances made clearer, thicker and fancier fog, Infrared Vision as a special vision with glowing night visions, a Darkness setting, a Difficulty row that works in a running game, and an Otherworld Lens that hides far ghosts.

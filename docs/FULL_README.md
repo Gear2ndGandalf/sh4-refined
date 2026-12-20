@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.81.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.81.1). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,7 +18,7 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.81.0 dll except for its time stamps.
+>   v3.81.1 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
@@ -1642,6 +1642,8 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 
 ## Details for v3.81.0 (new, not yet tested in game)
 
+**v3.81.1 (2026-12-19)** fixes two menu faults of v3.81.0: the Options text pool was full (256 texts), so the Gameplay tab and several description lines showed the Monitor row's grey line (the pool holds 368 now, `tools\ol4_budget.py` counts every pooled text in the suite, and a text that cannot be placed shows empty); and Fog / Fog Density showed empty values for Thick, Very High and Closest (their words were missing from `dof.inc`'s tables).
+
 **Infrared Vision.** The filter once called Infrared Film is now Infrared Vision, one of the special visions: last in the Filter list, offered by Toggle Vision, and the special visions' Filter Strength floor applies. The ini still says `Infrared Film` for the Filter and `Infrared Vision` for Toggle Vision; `Infrared Vision` typed into the Filter by hand also works. It is a near-infrared scope: a grey-white picture, cloth, skin and plants bright, water and glass dark, a lamp's cone toward the corners. Its fog is a lighter dark grey with no Fog Scatter and a lamp: what is near you stays lit and the picture falls into black farther away (also with Fog Off). After Shock, Death Presence and Echo Doubles use their night-vision look, enemy health bars have their own infrared look, and Item Shine is a bigger, brighter white glint.
 
 **Vision glow and Bloom.** Night Vision, Night Mono and Infrared Vision have their own blinding glow: lamps, windows and daylight flare through the goggles (green under Night Vision, white under Night Mono and Infrared Vision). It works with Bloom Off; with Bloom on it adds the Bloom level's strength up to a limit. The goggles adjust like real ones: the glare builds in about half a second and fades over about two seconds. If the glow cannot be drawn, the old highlight flare is used under Night Vision and Night Mono.
@@ -1694,7 +1696,7 @@ Effects > Setup page.
 **Filters.** Fourteen: None, CRT, Vivid, Sepia, Old Film, Night Vision, Night Vision Mono, Thermal, Spirit Vision, Vignette, Red Remains, Infrared Film,
 Otherworld Rust, Memo Sketch (the last four are new; the list shows them in kinds).
 
-**Fog.** Effects > Depth of Field has `[ScreenEffects] Fog` (Off, Low, Medium, High, Ultra; Off), `FogDensity` (Low, Medium, High; Medium), `FogColour`
+**Fog.** Effects > Depth of Field has `[ScreenEffects] Fog` (Off, Low, Medium, High, Ultra, Thick (v3.81.0); Off), `FogDensity` (Low, Medium, High, Very High and Closest (v3.81.0); Medium), `FogStyle` (Simple, Complex; v3.81.0), `FogColour`
 (World, Grey, White, Black, Brown, Green, Blue, Red; World) and `FogScatter` (Off, Low, High; Off). Play only; no fog in Room 302's first-person view,
 in a room whose depth cannot be read, or under Spirit Vision.
 

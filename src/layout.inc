@@ -41,19 +41,23 @@ typedef char OlIdsFit[LP_MAX <= 50 && OL_ROWS <= 16 && WT_ARG_N <= 255 ? 1 : -1]
 // layout's texts)
 // v3.65 RZ365A: + MSG_V65 + 256 .. 319 (DESIGN 8: the 16 new pages' titles, folders and Back lines; 192 -> 256). The pool's
 // index i answers id MSG_V54 + i below 192 and MSG_V65 + 256 + (i - 192) from there (Ol4Id / Ol4Text)
-#define OL4_N 256
+// v3.81.1: + MSG_V64 + 0 .. 111 (that block was never used: 256 -> 368). v3.81.0 handed out more than 256 texts (the units
+// outside this file pool their words too) and every text past the end showed text 0 (the Monitor row's grey line).
+#define OL4_N 368
 #define OL4_LOW 192  // MSG_V54 + 0 .. 127 and MSG_V55 + 0 .. 63: one run of ids
-typedef char Ol4PoolFits[MSG_V55 == MSG_V54 + 128 && MSG_V56 == MSG_V55 + 64 && OL4_LOW == 128 + 64 && OL4_N == OL4_LOW + 64 &&
-                         V65_OL4X0 + (OL4_N - OL4_LOW) == 320 ? 1 : -1];  // v3.56 MERGE: the pool ends where MSG_V56 starts (was MSG_END; written by seven workers, kept once)  // v3.65 RZ365A: + the V65 run
+#define OL4_MID 256  // MSG_V65 + 256 .. 319
+typedef char Ol4PoolFits[MSG_V55 == MSG_V54 + 128 && MSG_V56 == MSG_V55 + 64 && OL4_LOW == 128 + 64 && OL4_MID == OL4_LOW + 64 &&
+                         V65_OL4X0 + (OL4_MID - OL4_LOW) == 320 && MSG_V65 == MSG_V64 + 112 && OL4_N == OL4_MID + 112 ? 1 : -1];
 static BYTE g_txtOl4[OL4_N][112];  // v3.66 PK366: 112 (was 96: 92 characters; Gameplay > About's line has about 100, wrapped by descfit.inc)
 static const char *g_ol4Src[OL4_N];
 static int g_ol4Used, g_ol4Full;
 static const BYTE g_ol4Empty[4] = { 0x00, 0x80, 0xFF, 0xFF };  // an id of the block not handed out: an empty text
-static int Ol4Id(int i) { return i < OL4_LOW ? MSG_V54 + i : MSG_V65 + V65_OL4X0 + (i - OL4_LOW); }  // v3.65 RZ365A
+static int Ol4Id(int i) { return i < OL4_LOW ? MSG_V54 + i : i < OL4_MID ? MSG_V65 + V65_OL4X0 + (i - OL4_LOW) : MSG_V64 + (i - OL4_MID); }
 static const BYTE *Ol4Text(int id)
 {
-    const int i = id >= MSG_V65 + V65_OL4X0 && id < MSG_V65 + V65_OL4X0 + (OL4_N - OL4_LOW) ? OL4_LOW + id - (MSG_V65 + V65_OL4X0)
-                                                                                         : id - MSG_V54;  // v3.65 RZ365A
+    const int i = id >= MSG_V64 && id < MSG_V65 ? OL4_MID + (id - MSG_V64)
+                : id >= MSG_V65 + V65_OL4X0 && id < MSG_V65 + V65_OL4X0 + (OL4_MID - OL4_LOW) ? OL4_LOW + id - (MSG_V65 + V65_OL4X0)
+                : id >= MSG_V54 && id < MSG_V54 + OL4_LOW ? id - MSG_V54 : -1;
     return i >= 0 && i < g_ol4Used ? g_txtOl4[i] : g_ol4Empty;
 }
 static int Ol4Add(const char *s)  // the id of text s (the same text: the same id)
@@ -63,8 +67,8 @@ static int Ol4Add(const char *s)  // the id of text s (the same text: the same i
     for (i = 0; i < g_ol4Used; ++i)
         if (g_ol4Src[i] == s || !strcmp(g_ol4Src[i], s)) return Ol4Id(i);  // v3.65 RZ365A: Ol4Id (was MSG_V54 + i)
     if (g_ol4Used >= OL4_N) {
-        ++g_ol4Full;
-        return MSG_V54;  // (cannot happen: the test counts the texts)
+        if (!g_ol4Full++) LogAnomaly("options", "the text pool is full (%d texts): \"%.40s\" and later texts show empty", OL4_N, s);
+        return MSG_V65 + 80;  // a reserved id with no text (MsgText: the blank text), never text 0 (was MSG_V54)
     }
     g_ol4Src[g_ol4Used] = s;
     Encode(g_txtOl4[g_ol4Used], sizeof g_txtOl4[0], s);

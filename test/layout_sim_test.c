@@ -43,7 +43,8 @@ static const char *const kPlanTop[] = { OL_PLAN_TOP(PT_X) };
 #define NPP ((int)(sizeof kPlanPages / sizeof kPlanPages[0]))
 #define NPR ((int)(sizeof kPlanRows / sizeof kPlanRows[0]))
 #define NPT ((int)(sizeof kPlanTop / sizeof kPlanTop[0]))
-#define OL_POOL 256  // v3.55 OL56: layout.inc's texts: MSG_V54 + 0 .. 127 and MSG_V55 + 0 .. 63 (one pool)  // v3.65 RZ365A: + MSG_V65 + 256 .. 319 (192 -> 256)
+#define OL_POOL 368  // layout.inc OL4_N. v3.81.1: + MSG_V64 + 0 .. 111 (256 -> 368)
+#define OL_EXTRA 140  // v3.81.1: the texts other units pool with Ol4Add (tools\ol4_budget.py counts them from the source and checks this number covers them)
 
 static int PlanPageIx(const char *id)
 {
@@ -384,7 +385,7 @@ static int TestTitles(int moves)
             }
         }
     }
-    CHECK(texts + 4 <= OL_POOL, "moves %d: %d texts + the camera's 4 value lines fit layout.inc's pool of %d", moves, texts, OL_POOL);
+    CHECK(texts + 4 + OL_EXTRA <= OL_POOL, "moves %d: %d texts + the camera's 4 value lines + %d of the other units fit layout.inc's pool of %d", moves, texts, OL_EXTRA, OL_POOL);
     printf("layout (StockMoves=%d): %d texts of the %d in MSG_V54 + MSG_V55\n", moves, texts + 4, OL_POOL);
     return texts + 4;
 }

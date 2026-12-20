@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.81.0 (new, not yet tested in game; the last tested version is v3.72.2)**
+**Current version: v3.81.1 (new, not yet tested in game; the last tested version is v3.72.2)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,11 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.81.0** makes the Chances pages clearer, the fog thicker and livelier, and adds a Darkness setting, Infrared Vision and a live Difficulty row.
+**v3.81.1** fixes two menu faults of v3.81.0; everything else is v3.81.0 (Chances, fog, Darkness, Infrared Vision, live Difficulty).
 
-- Chances: descriptions never cover the table, a loaded preset compares at once, value arrows stay put, hold Left / Right to repeat, clearer Fine Tune.
-- Fog: the hard line in the One Truth room is fixed; new Thick, Very High and Closest levels; a Complex fog style with drifting layers; visible Scatter.
-- Infrared Vision is now a special vision; the night visions have their own blinding glow; Rust, Memo Sketch Ultra and Red Remains are reworked.
-- Darkness (Low / High / Pitch Black) takes the game's lights down; Difficulty can be changed in a running game.
-- With the Otherworld Lens on, victims are invisible until they come close; Ghosts Appear > Any Time now includes Andrew.
+- The Gameplay tab and several description lines no longer show the Monitor row's text.
+- Fog shows the word Thick, and Fog Density the words Very High and Closest, instead of empty values.
+- v3.81.0: clearer Chances pages, thicker fog with a Complex style, Infrared Vision, a Darkness setting, Difficulty in a running game, victims hidden until close with the Otherworld Lens.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).
