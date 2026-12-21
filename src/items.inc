@@ -68,6 +68,8 @@
 #include "items_draw.inc"
 #include "fq_sim.h"  // v3.60 FQ360: the see-through marks' rules (include-guarded; screenfx.inc includes it too)
 #include "hudbars_sim.h"  // v3.32 DHS332: HbGhostLying (include-guarded; hudbars.inc includes it again later)
+#include "fogsprite_sim.h"  // v3.84.1 SHINE: FogViewW, FogShineSize, FogShineRay, FOG_SPR_SKIP (include-guarded; fog.inc includes it too)
+static float FogSpriteFactor(float w);  // v3.84.1 SHINE: fog.inc (included later): this frame's fog left at view depth w (1 = no fog)
 
 static DWORD g_spHudFn = 0x4F4A20;
 static int g_spInstalled;
@@ -392,7 +394,7 @@ static int SpSeenThrough(const SpFrame *f, const float *p)
 static char SpEmit(SpFrame *f, const float *p, float dist, float ph, float u)
 {
     const float dx = p[0] - f->eye[0], dy = p[1] - f->eye[1], dz = p[2] - f->eye[2];
-    float x, y, z, x2, y2, size, fade;
+    float x, y, z, x2, y2, size, fade, fogF;
     const float env = sinf(u * 3.14159265f);
     int see = 0;  // v3.60 FQ360
     SpPt *out;    // v3.60 FQ360: the list it goes to
@@ -404,6 +406,10 @@ static char SpEmit(SpFrame *f, const float *p, float dist, float ph, float u)
         ++f->nBack;
         return 'B';
     }
+    // v3.84.1 SHINE (the user: the fog must cover the stars ALWAYS): the fog this frame left at the item's own view depth (the
+    // w the fog's curve is built on: fogsprite_sim.h FogViewW over this call's 0x55BF50 matrix); exactly 1 with no fog
+    fogF = FogSpriteFactor(FogViewW(g_spM, p));
+    if (fogF < FOG_SPR_SKIP) return 'G';  // (covered: not drawn)
     {   // depth: the point moved 40 units toward the camera, so the floor or shelf it lies on does not cut it
         const float k = dist > 41.0f ? 40.0f / dist : 0.0f;
         const float pb[3] = { p[0] - dx * k, p[1] - dy * k, p[2] - dz * k };
@@ -450,6 +456,13 @@ static char SpEmit(SpFrame *f, const float *p, float dist, float ph, float u)
     out[1].size = size * (0.55f + 0.6f * env);
     out[1].alpha = (0.35f + 0.9f * env) * env * fade;
     out[1].spin = ph + u * 1.5707963f;
+    if (fogF < 1.0f) {  // v3.84.1 SHINE: additive (the alpha carries the colour): colour x fogF; both layers shrink to a soft dot
+        const float sz = FogShineSize(fogF);  // (0.35 .. 1) and the sharp star layer fades out first (FogShineRay)
+        out[0].size *= sz;
+        out[0].alpha *= fogF;
+        out[1].size *= sz;
+        out[1].alpha *= fogF * FogShineRay(fogF);
+    }
     return 0;
 }
 

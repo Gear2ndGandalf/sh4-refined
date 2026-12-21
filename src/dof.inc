@@ -2582,12 +2582,14 @@ static void DofFrame(void *dev)
 static void FogFrame(void *dev);
 static void FogGridVisit(void);  // v3.84 FIX1 F8: fog.inc (the light grid's arm cleared at every pass of this hook)
 static void FogFail(const char *why);
+static void FogCrvOff(void);  // fix round 2 (Codex p2 P2-1): fog.inc (the exported curve "no fog" at every pass, before any early return)
 static void BmMarkFrame(void *dev);  // v3.62 HB362: bodymask.inc (included later): the bodies' stencil marks for the enemy bars
 static int g_bmFaults;               // v3.62 HB362: bodymask.inc (the same)
 static void __cdecl DofFrameC(void)
 {
     void *dev = DEV;
     FogGridVisit();  // v3.84 FIX1 F8: first, on every pass (0x433F00 at 0x4EFBDC dims only if THIS pass's fog drew)
+    FogCrvOff();     // fix round 2 (Codex p2 P2-1): every pass starts with no fog for the sprites (FogFrame publishes it again)
     if (!g_dofOn || !dev) return;
     if (InterlockedExchange(&g_dofIn, 1)) {
         static volatile LONG s_q;

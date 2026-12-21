@@ -2146,7 +2146,11 @@ static int EchoBodies(void *dev, int look, int *passes)
         // budget level 2 also while calm: their 45 % bodies blended every surface of her model and read solid ("1 shadow
         // stays transparent while the other two stay solid"); a body see-through for longer than a fade keeps it now. The
         // alpha is the look's: the normal look calm .. solid, a vision look 35 .. 50 % at all times (EchoBodyOp).
-        const float a = d->sprVis * EchoBodyOp(look, d->calm) * g_echoGovK[i];  // v3.35 FX335: x the budget's body fade
+        // v3.84.1 SHINE: drawn after the distance fog: the body (blended ink, the rim's glow) x what the fog left at its chest
+        // (FogFrameViewW: the fog's pw matrix); exactly 1 with no fog. Its sprites are fogged per sprite (DpSlAdd / DpRibbon).
+        const float fogK = d->ok ? FogSceneFactor(FogFrameViewW(d->b[EB_CHEST])) : 1.0f;
+        const float a0 = d->sprVis * EchoBodyOp(look, d->calm) * g_echoGovK[i];  // v3.35 FX335: x the budget's body fade
+        const float a = a0 * fogK;
         EchoBodyPl pl;
         int noWep, depth;
         if (!d->ok) continue;
@@ -2154,7 +2158,12 @@ static int EchoBodies(void *dev, int look, int *passes)
             d->op = 0.0f, d->depth = 0, d->look = look, d->planF = g_fxFrame;
             continue;
         }
-        EchoBodyPlan(&pl, look, EchoBudLv(), i, a, d->calm, g_echoDepth);
+        EchoBodyPlan(&pl, look, EchoBudLv(), i, a0, d->calm, g_echoDepth);
+        if (fogK < 1.0f) {  // v3.84.1 SHINE: in fog a solid body is blended at a (on its nearest surface: the depth prepass,
+            // unless [Gameplay] EchoDepth=0), so its inner surfaces do not show through; a fading one is planned at a
+            if (pl.solid) pl.solid = 0, pl.depth = g_echoDepth != 0, pl.op = pl.depth ? a : 1.0f - powf(1.0f - a, ECHO_LAYERS);
+            else EchoBodyPlan(&pl, look, EchoBudLv(), i, a, d->calm, g_echoDepth);
+        }
         noWep = pl.noWep, depth = pl.depth;
         d->op = pl.op, d->depth = depth, d->look = look, d->planF = g_fxFrame;  // (EchoOpCheck: the anomaly)
         g_echoInkEq = depth;  // v3.31 ECHO331 (the colour passes test against the prepass only when there is one)
@@ -2175,7 +2184,7 @@ static int EchoBodies(void *dev, int look, int *passes)
                 for (j = 0; j < 3; ++j) rc[j] = kEchoLight[ci][j] * 0.55f;
                 g_echoPs = g_fxPs[FXT_GVGLOW];
                 g_echoRimWrote = g_echoRimGame = 0;
-                EchoGlowC(rc, 0.0f, 1.0f, d->rimA * FxPulse() * (look == 2 ? 0.5f : 1.0f));
+                EchoGlowC(rc, 0.0f, 1.0f, d->rimA * fogK * FxPulse() * (look == 2 ? 0.5f : 1.0f));  // v3.84.1 SHINE: x fogK
                 ok = EchoPassOne(i, EP_RIM, 1), ++*passes;
             }
         } else {
@@ -2252,7 +2261,7 @@ static void EchoGround(void *dev, const EchoSpr *s, void *tex)  // a flat soft d
     SpVtx v[4], t6[6];
     const float u0 = 0.25f * (float)(DPS_SOFT & 3) + 0.5f / 1024.0f, v0 = 0.5f * (float)(DPS_SOFT >> 2) + 0.5f / 512.0f;
     const float u1 = u0 + 0.25f - 1.0f / 1024.0f, v1 = v0 + 0.5f - 1.0f / 512.0f;
-    const float a = FxSat(s->a);
+    const float a = FxSat(s->a) * FogSceneFactor(FogFrameViewW(s->p));  // v3.84.1 SHINE: alpha x the fog left at its centre (1 = no fog)
     const DWORD col = (DWORD)(a * 255.0f + 0.5f) << 24;  // premultiplied black
     int k;
     for (k = 0; k < 4; ++k) {

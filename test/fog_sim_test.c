@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "../src/fog_sim.h"
+#include "../src/fogsprite_sim.h"  // (fix round 1 R4: the sprite factors on every early return of the fog frame)
 #define DOF_HF_M1_TEST 0x1u  // dof_sim.h DOF_HF_M1 (not included here)
 
 static int g_n, g_fail;
@@ -557,7 +558,7 @@ static void TestDebug(void)  // v3.84 DBG
             const unsigned a = kFogDbgHue[i], b = kFogDbgHue[j];
             const int dr = abs((int)(a >> 16 & 255) - (int)(b >> 16 & 255)), dg = abs((int)(a >> 8 & 255) - (int)(b >> 8 & 255)),
                       db = abs((int)(a & 255) - (int)(b & 255));
-            CHECK(dr + dg + db >= 63, "debug hues %d and %d are distinct (%d; v3.84 FIX1 F10: 24 hues, one 15 degree step = 64)", i, j, dr + dg + db);
+            CHECK(dr + dg + db >= 42, "debug hues %d and %d are distinct (%d; v3.84.1 CORE: 36 hues, one 10 degree step = 42; v3.84 FIX1 F10: 24 hues, 64)", i, j, dr + dg + db);
         }
     for (i = 0; i < FOG_DBG_N; ++i) {
         const unsigned h = kFogDbgHue[i];
@@ -872,8 +873,416 @@ static void TestCut(void)
         CHECK(Absf(q.a[n - 1] - 0.75f * FOG_CUT_TOP_K) < 1e-5f, "the lighter top");
     }
 }
+// v3.84.1 CORE: the continuous curve anchored on her (fog_sim.h FogCurve*; PLAN_3841 Revision 1 F2 / F3 / F7)
+static float CrvK(int spec, int st) { return spec == FOGX_NONE ? 1.0f : st ? FogCplxSpecK(spec) : kFogSpecK[spec]; }
+// fix round 1 (Codex p1 R1): v3.84.1 T1's curve, its math copied verbatim, to prove the anchored curve equals it when the anchor has
+// settled on a depth inside [FOG_ANC_MIN, FOG_ANC_MAX]
+typedef struct { float pw, F, B, L, top, veil; } OldCrvT;
+static int OldCrvMake(int cplx, int level, int density, float pw, float sinPitch, float k, OldCrvT *c)
+{
+    float top0, v, s, L, Lmin;
+    if (level <= FOG_OFF || level >= FOG_N || !(k > 0.0f)) return 0;
+    if (k > 1.0f) k = 1.0f;
+    top0 = cplx ? FogCplxTop(level) : kFogMaxA[level];
+    if (top0 > 0.99f) top0 = 0.99f;
+    s = fabsf(sinPitch);
+    if (s > 1.0f) s = 1.0f;
+    c->pw = pw;
+    c->F = FOG_CRV_F0 + FOG_CRV_H * s, c->B = FOG_CRV_B0 + FOG_CRV_H * s;
+    c->top = top0 * k;
+    v = top0 * kFogVeilK[density];
+    if (v > FOG_CRV_VEIL_MAX) v = FOG_CRV_VEIL_MAX;
+    c->veil = v * k * FogEaseT((c->pw - c->F) / FOG_CRV_CLOSE);
+    L = kFogCrvL[density] * FogLevelK(level);
+    Lmin = (c->top - c->veil) / FOG_CRV_SLOPE_MAX;
+    c->L = L > Lmin ? L : Lmin;
+    return 1;
+}
+static float OldCrvAt(const OldCrvT *c, float w)
+{
+    float wf;
+    if (!(w > 0.0f)) return 0.0f;
+    wf = c->pw - c->F;
+    if (w < wf) return c->veil * powf(FogEaseT(w / wf), FOG_CRV_NEAR_P);
+    if (w <= c->pw + c->B) return c->veil;
+    return c->veil + (c->top - c->veil) * (1.0f - expf(-(w - c->pw - c->B) / c->L));
+}
+static void TestCurveOld(void)
+{
+    static const float kPitch[4] = { 0.0f, 25.0f, 45.0f, 80.0f }, kPwIn[6] = { 450.0f, 500.0f, 650.0f, 777.0f, 850.0f, 900.0f };
+    int sp, lv, d, st, ip, iw, i, bad = 0;
+    float worst = 0.0f;
+    for (sp = 0; sp < FOGX_N; ++sp)
+        for (lv = FOG_LOW; lv < FOG_N; ++lv)
+            for (d = 0; d < FOGD_N; ++d)
+                for (st = 0; st < 2; ++st)
+                    for (ip = 0; ip < 4; ++ip)
+                        for (iw = 0; iw < 6; ++iw) {
+                            const float k = CrvK(sp, st), sn = sinf(kPitch[ip] * 3.14159265f / 180.0f), pw = kPwIn[iw];
+                            FogCurveT c;
+                            OldCrvT o;
+                            if (!(k > 0.0f)) continue;
+                            FogCurveMakeA(st, lv, d, pw, pw, 1, sn, k, &c);  // the anchor settled on her depth
+                            OldCrvMake(st, lv, d, pw, sn, k, &o);
+                            for (i = 0; i <= 800; ++i) {
+                                const float w = (pw + o.B + 6.0f * o.L) * (float)i / 800.0f, df = Absf(FogCurveAt(&c, w) - OldCrvAt(&o, w));
+                                if (df > worst) worst = df;
+                                if (df > 1e-6f) ++bad;
+                            }
+                        }
+    CHECK(!bad, "anchor settled on pw inside [450, 900]: the curve = v3.84.1 T1's to 1e-6 (%d depths off, worst %.2e)", bad, worst);
+    printf("anchored curve vs T1 (pw 450 .. 900, settled): worst %.2e\n", worst);
+}
+// fix round 1 (Codex p1 R1): her depth steps 400 -> 1200 and back; per frame at 30 and 60 fps the curve at any fixed depth outside
+// her span (the union of her span this frame and last: the plateau's own move with her is excluded) changes by <= 0.01
+static void TestAnchorSeq(void)
+{
+    static const float kFps[2] = { 30.0f, 60.0f }, kPitch[4] = { 0.0f, 25.0f, 45.0f, 80.0f };
+    int ifp, lv, d, st, ip, f, i, bad = 0;
+    float worst = 0.0f;
+    for (ifp = 0; ifp < 2; ++ifp)
+        for (lv = FOG_LOW; lv < FOG_N; ++lv)
+            for (d = 0; d < FOGD_N; ++d)
+                for (st = 0; st < 2; ++st)
+                    for (ip = 0; ip < 4; ++ip) {
+                        const float dt = 1.0f / kFps[ifp], sn = sinf(kPitch[ip] * 3.14159265f / 180.0f);
+                        const int nHalf = (int)((FOG_ANC_MAX - FOG_ANC_MIN) / (FOG_ANC_RATE * dt)) + 10;
+                        float A = FogAnchorStep(0.0f, 400.0f, dt), pwOld = 400.0f, wMax;
+                        FogCurveT c0, c1;
+                        FogCurveMakeA(st, lv, d, A, pwOld, 1, sn, 1.0f, &c0);
+                        CHECK(A == FOG_ANC_MIN, "pw 400: the anchor starts on 450");
+                        wMax = 1.3f * (FOG_ANC_MAX + c0.B + FOG_CRV_FAR_E * c0.L + c0.F + c0.B);
+                        for (f = 0; f < 2 * nHalf; ++f) {
+                            const float pwNew = f < nHalf ? 1200.0f : 400.0f;
+                            const float lo = (pwOld < pwNew ? pwOld : pwNew) - c0.F, hi = (pwOld > pwNew ? pwOld : pwNew) + c0.B;
+                            A = FogAnchorStep(A, pwNew, dt);
+                            FogCurveMakeA(st, lv, d, A, pwNew, 1, sn, 1.0f, &c1);
+                            // fix round 1b: the 0.01 a frame holds where the anchor governs (pw <= A in both frames); with her
+                            // beyond it the rise starts behind HER (TestVeilCap's move-of-10 bound covers that case)
+                            for (i = (c0.cap || c1.cap) ? 161 : 0; i <= 160; ++i) {
+                                const float w = wMax * (float)i / 160.0f;
+                                float df;
+                                if (w >= lo && w <= hi) continue;
+                                df = Absf(FogCurveAt(&c1, w) - FogCurveAt(&c0, w));
+                                if (df > worst) worst = df;
+                                if (df > 0.01f) ++bad;
+                            }
+                            c0 = c1, pwOld = pwNew;
+                        }
+                        CHECK(A == FOG_ANC_MIN, "back at pw 400: the anchor settles on 450 again (%.2f)", A);
+                    }
+    CHECK(!bad, "pw 400 -> 1200 -> 400 at 30 / 60 fps: a(w) outside her span moves <= 0.01 a frame (%d off, worst %.4f)", bad, worst);
+    printf("anchor sequence (pw 400 -> 1200 -> 400, 30 / 60 fps): worst change a frame outside her span %.4f\n", worst);
+}
+// fix round 1b: the fog in front of her and on her never above the veil v (= veil0: veil x filter k x close factor) at any camera
+// distance; the two cases (pw < A: the anchored base shifted by F + B; pw >= A: the rise from pw + B) meet continuously at pw = A;
+// with pw > A a move of 10 changes a(w) behind her by <= 0.03 (the slope limit); monotonic; no slice in her span; step gates
+static void TestVeilCap(void)
+{
+    static const float kPitch[4] = { 0.0f, 25.0f, 45.0f, 80.0f }, kA[3] = { 450.0f, 650.0f, 900.0f };
+    int sp, lv, d, st, ip, ia, i, over = 0, mono = 0, inSpan = 0, steps = 0, cont = 0, mv = 0, cap2k = 0;
+    float pw, worstOver = -1.0f, worstCont = 0.0f, worstMove = 0.0f, worst900 = 0.0f;
+    for (sp = 0; sp < FOGX_N; ++sp)
+        for (lv = FOG_LOW; lv < FOG_N; ++lv)
+            for (d = 0; d < FOGD_N; ++d)
+                for (st = 0; st < 2; ++st)
+                    for (ip = 0; ip < 4; ++ip)
+                        for (ia = 0; ia < 3; ++ia) {
+                            const float k = CrvK(sp, st), sn = sinf(kPitch[ip] * 3.14159265f / 180.0f), A = kA[ia];
+                            FogCurveT c, c2;
+                            FogPlanT p;
+                            int j, half;
+                            if (!(k > 0.0f)) continue;
+                            for (pw = 150.0f; pw <= 4000.0f; pw += 50.0f) {
+                                float prev = -1.0f;
+                                FogCurveMakeA(st, lv, d, A, pw, 1, sn, k, &c);
+                                {   // (1c) the cap on her: vCap = min(v x (1 + smooth((pw - 900) / 1100)), max(v, 0.9 top))
+                                    float vc = c.veil0 * (1.0f + FogEaseT((pw - 900.0f) / 1100.0f));
+                                    if (vc > 0.9f * c.top) vc = 0.9f * c.top > c.veil0 ? 0.9f * c.top : c.veil0;
+                                    if (c.veil > vc + 1e-6f) ++over;
+                                }
+                                for (i = 0; i <= 100; ++i) {  // in front of her and on her: never above vCap (the fog on her)
+                                    const float a = FogCurveAt(&c, (pw + c.B) * (float)i / 100.0f);
+                                    if (a - c.veil > worstOver) worstOver = a - c.veil;
+                                    if (a > c.veil + 1e-6f) ++over;
+                                }
+                                for (i = 0; i <= 300; ++i) {
+                                    const float a = FogCurveAt(&c, c.wFar * 1.3f * (float)i / 300.0f);
+                                    if (a < prev - 1e-6f) ++mono;
+                                    prev = a;
+                                }
+                                for (half = 0; half < 2; ++half) {
+                                    FogCurvePlan(&c, half, &p);
+                                    for (j = 0; j < p.n; ++j)
+                                        if (p.w[j] > pw - c.F + 0.01f && p.w[j] < pw + c.B - 0.01f) ++inSpan;
+                                    if (FogStepMax(&p) > (half ? 0.045f : 0.03f)) ++steps;
+                                }
+                            }
+                            for (j = -1; j <= 1; j += 2) {  // the case boundary pw = A: the other case's formula at pw = A -/+ 1
+                                FogCurveMakeA(st, lv, d, A, A + (float)j, 1, sn, k, &c);
+                                c2 = c;
+                                c2.cap = !c.cap;
+                                c2.veil = c2.cap ? c.veil0 : FogCurveBase(&c, c.pw - c.F, 0);
+                                if (c2.veil > c.veil0) c2.veil = c.veil0;
+                                for (i = 0; i <= 400; ++i) {
+                                    const float w = c.wFar * 1.3f * (float)i / 400.0f, df = Absf(FogCurveAt(&c, w) - FogCurveAt(&c2, w));
+                                    if (df > worstCont) worstCont = df;
+                                    if (df > 0.005f) ++cont;
+                                }
+                            }
+                            if (ia == 0) {  // (1c) settled anchor: v on her for pw 450 .. 900, 2 v (or 0.9 top) at 2000, continuous at 900
+                                float vc;
+                                for (pw = 450.0f; pw <= 900.0f; pw += 25.0f) {
+                                    FogCurveMake(st, lv, d, pw, sn, k, &c);
+                                    if (FogCurveAt(&c, pw) != c.veil0) ++over;
+                                }
+                                FogCurveMake(st, lv, d, 2000.0f, sn, k, &c);
+                                vc = 2.0f * c.veil0;
+                                if (vc > 0.9f * c.top) vc = 0.9f * c.top;
+                                if (Absf(FogCurveAt(&c, 2000.0f) - vc) > 1e-5f) ++cap2k;
+                                FogCurveMake(st, lv, d, 899.5f, sn, k, &c);
+                                FogCurveMake(st, lv, d, 900.5f, sn, k, &c2);
+                                for (i = 0; i <= 400; ++i) {
+                                    const float w = c2.wFar * 1.3f * (float)i / 400.0f, df = Absf(FogCurveAt(&c, w) - FogCurveAt(&c2, w));
+                                    if (df > worst900) worst900 = df;
+                                    if (df > 0.005f) ++cont;
+                                }
+                            }
+                            if (ia == 2)  // her beyond the anchor (A 900): a move of 10 changes a(w) behind her by <= 0.03
+                                for (pw = 950.0f; pw <= 3990.0f; pw += 130.0f) {
+                                    FogCurveMakeA(st, lv, d, A, pw, 1, sn, k, &c);
+                                    FogCurveMakeA(st, lv, d, A, pw + 10.0f, 1, sn, k, &c2);
+                                    for (i = 0; i <= 200; ++i) {
+                                        const float w = pw + 10.0f + c.B + 0.01f + 6.0f * c.L * (float)i / 200.0f;
+                                        const float df = Absf(FogCurveAt(&c2, w) - FogCurveAt(&c, w));
+                                        if (df > worstMove) worstMove = df;
+                                        if (df > 0.03f) ++mv;
+                                    }
+                                }
+                        }
+    CHECK(!over, "pw 150 .. 4000, anchor 450 / 650 / 900: a(w) in front of and on her <= vCap + 1e-6, = v for pw 450 .. 900 settled "
+          "(%d off, worst over %.2e)", over, worstOver);
+    CHECK(!cap2k, "pw 2000 settled: the fog on her = 2 v (or 0.9 top) (%d off)", cap2k);
+    CHECK(Absf(FogCapStep(-1.0f, 0.2f, 0.016f) - 0.2f) < 1e-7f && Absf(FogCapStep(0.0f, 0.25f, 0.1f) - 0.025f) < 1e-6f &&
+          Absf(FogCapStep(0.0f, 0.25f, 5.0f) - 0.025f) < 1e-6f && Absf(FogCapStep(0.2f, 0.0f, 1.0f / 30.0f) - (0.2f - 0.25f / 30.0f)) < 1e-6f,
+          "vCap's extra: first frame on target, 0.25 a second, dt clamped to 0.1 s");
+    printf("vCap (1c): continuity at pw 900 (899.5 / 900.5) %.4f\n", worst900);
+    CHECK(!mono, "pw 150 .. 4000: monotonic (%d off)", mono);
+    CHECK(!inSpan, "pw 150 .. 4000: no slice in her span, full and half level (%d)", inSpan);
+    CHECK(!steps, "pw 150 .. 4000: largest drawn step <= 0.03 full / 0.045 half (%d off)", steps);
+    CHECK(!cont, "the case boundary pw = A -/+ 1: the two formulas within 0.005 (%d off, worst %.4f)", cont, worstCont);
+    CHECK(!mv, "pw > A: a move of 10 changes a(w) behind her by <= 0.03 (%d off, worst %.4f)", mv, worstMove);
+    printf("veil cap (1b): worst a - v in front of / on her %.2e; case boundary %.4f; pw > A move of 10 behind her %.4f\n", worstOver,
+           worstCont, worstMove);
+    {   // the veil on her (Simple, pitch 0, k 1, settled anchor) for the notes
+        static const float kP[5] = { 650.0f, 900.0f, 1200.0f, 1500.0f, 2000.0f };
+        FogCurveT c;
+        for (i = 0; i < 5; ++i) {
+            float tc, hh;
+            FogCurveMake(0, FOG_THICK, FOGD_CLOSEST, kP[i], 0.0f, 1.0f, &c);
+            tc = FogCurveAt(&c, kP[i]);
+            FogCurveMake(0, FOG_HIGH, FOGD_HIGH, kP[i], 0.0f, 1.0f, &c);
+            hh = FogCurveAt(&c, kP[i]);
+            printf("veil on her at pw %.0f: Thick x Closest %.3f, High x High %.3f\n", kP[i], tc, hh);
+        }
+    }
+}
+// fix round 1 (Codex p1 R4): no harness compiles fog.inc against a device, so the frame's decisions are tested at the plan level:
+// Fog Off / Memo Sketch take FogFrame's first return (gateLv FOG_OFF: no device call, nothing read); every later early return is
+// FogFrameDraws = 0 (or no slices planned); on all of them g_fogCrv stays reset (fog.inc: g_fogCrv.on = 0 before any return), so
+// the exported curve is the no-fog curve and every sprite factor is exactly 1.0f
+static void TestFrameDecisions(void)
+{
+    int g, sp, i, ok = 1;
+    FogCurveT c;
+    FogPlanT p;
+    for (sp = 0; sp < FOGX_N; ++sp)  // Fog Off: the first return, except Infrared Vision's lamp (v3.81 F1, as v3.84.0)
+        CHECK(FogGateLevel(FOG_OFF, sp) == (sp == FOGX_IR ? FOG_LOW : FOG_OFF), "Fog Off: gate level Off (filter %d)", sp);
+    CHECK(FogGate(FOG_OFF, 1, 0, 1, 0, 1, 0, 0) == FOGG_OFF && !FogGateDraws(FOGG_OFF), "the Off gate draws nothing");
+    CHECK(FogFrameDraws(1.0f, 1, 1, 0, FOGG_ON), "all clear: draws");
+    CHECK(!FogFrameDraws(0.0f, 1, 1, 0, FOGG_ON) && !FogFrameDraws(-0.0f / 1.0f, 1, 1, 0, FOGG_ON), "eased out (k 0): nothing");
+    CHECK(!FogFrameDraws(1.0f, 0, 1, 0, FOGG_ON), "the room not drawn: nothing");
+    CHECK(!FogFrameDraws(1.0f, 1, 0, 0, FOGG_ON) && !FogFrameDraws(1.0f, 1, 2, 0, FOGG_ON), "the depth probe waiting / room off: nothing");
+    CHECK(!FogFrameDraws(1.0f, 1, 1, 1, FOGG_ON), "the GPU ladder off: nothing");
+    for (g = 0; g < FOGG_N; ++g)
+        CHECK(FogFrameDraws(1.0f, 1, 1, 0, g) == (g == FOGG_ON || FogGateSoft(g)), "gate %d: draws only ON / the soft fade (%s)", g, kFogWhy[g]);
+    CHECK(!FogCurveMakeA(0, FOG_OFF, FOGD_MEDIUM, 650.0f, 650.0f, 1, 0.0f, 1.0f, &c) && !FogCurvePlan(&c, 0, &p) && p.n == 0,
+          "Fog Off: no curve, no slices");
+    memset(&c, 0, sizeof c);  // the reset curve every early return leaves (g_fogCrv.on = 0)
+    for (i = 0; i < 400; ++i) {
+        const float w = 37.5f * (float)i, a = FogCurveAt(&c, w);
+        if (a != 0.0f || FogShineFactorA(a, c.on ? c.top : 0.0f) != 1.0f || FogSceneFactorA(a) != 1.0f ||
+            FogShineSize(FogShineFactorA(a, 0.0f)) != 1.0f || FogShineRay(FogShineFactorA(a, 0.0f)) != 1.0f)
+            ok = 0;
+    }
+    CHECK(ok, "every early return: the exported curve is 0 everywhere and every sprite factor is exactly 1.0f");
+}
+static void TestCurve(void)
+{
+    static const float kPitch[4] = { 0.0f, 25.0f, 45.0f, 80.0f }, kPw[5] = { 150.0f, 300.0f, 650.0f, 1200.0f, 2000.0f };
+    int lv, d, st, ip, iw, sp, i, worstN = 0;
+    float worstStep = 0.0f, worstBreath = 0.0f, leastRise = 1.0f, worstHalf = 0.0f, worstHalfReach = 0.0f;
+    for (sp = 0; sp < FOGX_N; ++sp)
+        for (lv = FOG_LOW; lv < FOG_N; ++lv)
+            for (d = 0; d < FOGD_N; ++d)
+                for (st = 0; st < 2; ++st)
+                    for (ip = 0; ip < 4; ++ip)
+                        for (iw = 0; iw < 5; ++iw) {
+                            const float k = CrvK(sp, st), sn = sinf(kPitch[ip] * 3.14159265f / 180.0f), pw = kPw[iw];
+                            const float top0 = st ? FogCplxTop(lv) : kFogMaxA[lv];
+                            FogCurveT c, c2;
+                            FogPlanT p, ph;
+                            float prev = -1.0f, a, step, rise;
+                            int mono = 1, inSpan = 0, rising = 1, breath = 1;
+                            if (!(k > 0.0f)) {  // Spirit Vision Simple: no fog (FogGateSpirit keeps it out anyway)
+                                CHECK(!FogCurveMake(st, lv, d, pw, sn, k, &c) && !c.on && FogCurveAt(&c, pw) == 0.0f &&
+                                      !FogCurvePlan(&c, 0, &p) && p.n == 0, "k 0: no curve, no slices (sp %d lv %d)", sp, lv);
+                                continue;
+                            }
+                            CHECK(FogCurveMake(st, lv, d, pw, sn, k, &c) && c.on, "a curve (sp %d lv %d d %d st %d)", sp, lv, d, st);
+                            CHECK(Absf(c.top - top0 * k) < 1e-5f, "top = the Fog row's ceiling x k (sp %d lv %d st %d)", sp, lv, st);
+                            CHECK(c.veil0 >= 0.0f && c.veil0 <= FOG_CRV_VEIL_MAX * k + 1e-6f && c.veil0 <= c.top && c.veil <= c.top,
+                                  "veil0 <= 0.25 x k and <= top; her veil <= top");
+                            CHECK(pw < FOG_ANC_MIN || pw > FOG_ANC_MAX || c.veil == c.veil0, "her depth inside the anchor's range: her veil = veil0");
+                            if (sp == FOGX_THERMAL) CHECK(c.veil0 <= 0.125f + 1e-6f, "Thermal: the base veil <= 0.125 (%.3f)", c.veil0);
+                            for (i = 0; i <= 600; ++i) {
+                                a = FogCurveAt(&c, c.wFar * 1.3f * (float)i / 600.0f);
+                                if (a < prev - 1e-6f) mono = 0;
+                                prev = a;
+                            }
+                            CHECK(mono, "a(w) never falls (sp %d lv %d d %d st %d pitch %.0f pw %.0f)", sp, lv, d, st, kPitch[ip], pw);
+                            CHECK(FogCurveAt(&c, pw) == c.veil, "a(pw) = veil exactly");
+                            CHECK(FogCurveAt(&c, pw + c.B) == c.veil && FogCurveAt(&c, pw - 0.5f * c.F) == c.veil &&
+                                  (pw - c.F <= 0.0f || FogCurveAt(&c, pw - c.F) == c.veil), "flat across her span [pw - F, pw + B]");
+                            rise = FogCurveAt(&c, pw + c.B + c.L) - FogCurveAt(&c, pw);
+                            if (pw >= FOG_ANC_MIN && pw <= FOG_ANC_MAX && rise < leastRise) leastRise = rise;
+                            CHECK(pw < FOG_ANC_MIN || pw > FOG_ANC_MAX || rise > 0.05f, "a(pw + B + L) - a(pw) = %.3f > 0.05 (sp %d lv %d d %d st %d)", rise, sp, lv, d, st);
+                            CHECK(FogCurvePlan(&c, 0, &p) && p.n >= FOG_CRV_N && p.n <= FOG_SLICES_MAX, "full plan: 32 .. max slices (%d)", p.n);
+                            for (i = 0; i < p.n; ++i) {
+                                if (p.w[i] > pw - c.F + 0.01f && p.w[i] < pw + c.B - 0.01f) inSpan = 1;
+                                if (i && p.w[i] < p.w[i - 1]) rising = 0;
+                            }
+                            {   // the coordinator's preview: slices moved to the span's edge made a 0.148 jump; the drawn stack is FLAT
+                                // across [pw - F, pw + B] (no step inside), and the curve's rise lies only before pw - F and after pw + B
+                                const float w0 = pw - c.F > 0.0f ? pw - c.F + 0.02f : 0.02f, a0 = FogAlphaAt(&p, w0);
+                                int flat = 1, j;
+                                for (j = 0; j <= 40; ++j) {
+                                    float w = w0 + (pw + c.B - w0) * (float)j / 40.0f;
+                                    if (w > pw + c.B) w = pw + c.B;  // (float rounding at j = 40)
+                                    if (FogAlphaAt(&p, w) != a0 || FogCurveAt(&c, w) != c.veil) flat = 0;
+                                }
+                                CHECK(flat, "flat veil span: drawn stack and curve constant across [pw - F, pw + B] (sp %d lv %d d %d st %d pitch %.0f pw %.0f)",
+                                      sp, lv, d, st, kPitch[ip], pw);
+                            }
+                            CHECK(!inSpan, "no slice inside her span (sp %d lv %d d %d st %d pitch %.0f pw %.0f)", sp, lv, d, st, kPitch[ip], pw);
+                            CHECK(rising, "the slices' depths rise");
+                            step = FogStepMax(&p);
+                            if (step > worstStep) worstStep = step, worstN = p.n;
+                            CHECK(step <= 0.03f, "largest drawn step %.4f <= 0.03 (sp %d lv %d d %d st %d pitch %.0f pw %.0f, n %d)", step, sp, lv,
+                                  d, st, kPitch[ip], pw, p.n);
+                            CHECK(Absf(FogAlphaAt(&p, pw) - c.veil) <= 0.03f, "the drawn stack at her = veil within one step");
+                            CHECK(FogCurvePlan(&c, 1, &ph) && ph.n == FOG_CRV_N_HALF, "the GPU ladder's half level: 24 slices");
+                            {   // fix round 1 (Codex p1 R2): the half level's largest drawn step, over the same grid; its stack still
+                                // reaches the far alpha; no slice inside her span there either
+                                const float sh = FogStepMax(&ph), reach = Absf(FogAlphaAt(&ph, c.wFar * 1.3f) - c.aFar);
+                                int inH = 0;
+                                if (sh > worstHalf) worstHalf = sh;
+                                if (reach > worstHalfReach) worstHalfReach = reach;
+                                for (i = 0; i < ph.n; ++i)
+                                    if (ph.w[i] > pw - c.F + 0.01f && ph.w[i] < pw + c.B - 0.01f) inH = 1;
+                                CHECK(sh <= 0.045f, "half level: largest drawn step %.4f <= 0.045 (sp %d lv %d d %d st %d pitch %.0f pw %.0f)", sh, sp,
+                                      lv, d, st, kPitch[ip], pw);
+                                CHECK(reach <= 0.045f, "half level: the stack reaches the far alpha within a step (%.4f)", reach);
+                                CHECK(!inH, "half level: no slice inside her span (pw %.0f pitch %.0f)", pw, kPitch[ip]);
+                            }
+                            FogCurveMake(st, lv, d, pw + 10.0f, sn, k, &c2);
+                            for (i = 0; i <= 400; ++i) {
+                                const float w = c.wFar * 1.3f * (float)i / 400.0f, db = Absf(FogCurveAt(&c2, w) - FogCurveAt(&c, w));
+                                if (db > worstBreath) worstBreath = db;
+                                if (db > 0.03f) breath = 0;
+                            }
+                            CHECK(breath, "breathing: |a(w; pw + 10) - a(w; pw)| <= 0.03 (sp %d lv %d d %d st %d pitch %.0f pw %.0f)", sp, lv, d, st,
+                                  kPitch[ip], pw);
+                        }
+    printf("curve: worst drawn step %.4f (n %d), worst breathing %.4f, least rise behind her %.3f; half level (%d): worst step %.4f, "
+           "worst far reach %.4f\n", worstStep, worstN, worstBreath, leastRise, FOG_CRV_N_HALF, worstHalf, worstHalfReach);
+    TestCurveOld();
+    TestAnchorSeq();
+    TestFrameDecisions();
+    TestVeilCap();
+    {   // Fog Off: no curve, nothing planned, FogFrameAlphaAt's source gives 0 (fog.inc resets g_fogCrv every frame)
+        FogCurveT c;
+        FogPlanT p;
+        CHECK(!FogCurveMake(0, FOG_OFF, FOGD_MEDIUM, 650.0f, 0.0f, 1.0f, &c) && !c.on, "Fog Off: no curve");
+        CHECK(!FogCurvePlan(&c, 0, &p) && p.n == 0, "Fog Off: nothing drawn");
+        for (i = 0; i < 50; ++i) CHECK(FogCurveAt(&c, 100.0f * (float)i) == 0.0f, "Fog Off: alpha 0 at every depth");
+        CHECK(FogCurveAt(NULL, 500.0f) == 0.0f, "no curve: 0");
+        memset(&c, 0, sizeof c);
+        CHECK(FogCurveAt(&c, 500.0f) == 0.0f, "a reset curve (g_fogCrv.on = 0): 0");
+        CHECK(!FogCurveMake(1, FOG_THICK, FOGD_CLOSEST, 650.0f, 0.0f, 0.0f, &c), "k 0 (eased out): no curve");
+    }
+    {   // a camera at her shoulder: almost no veil; her depth missing: the fallback
+        FogCurveT c;
+        FogCurveMake(0, FOG_THICK, FOGD_CLOSEST, 150.0f, 0.0f, 1.0f, &c);
+        CHECK(c.veil < 0.02f, "camera at her shoulder (pw 150): veil %.3f ~ 0", c.veil);
+        FogCurveMake(0, FOG_THICK, FOGD_CLOSEST, 0.0f, 0.0f, 1.0f, &c);
+        CHECK(c.pw == FOG_PW_FALLBACK, "no depth: pw = the fallback 650");
+        FogCurveMake(0, FOG_THICK, FOGD_CLOSEST, 2000.0f, 0.0f, 1.0f, &c);
+        CHECK(Absf(c.veil0 - FOG_CRV_VEIL_MAX) < 1e-5f && Absf(c.veil - 2.0f * c.veil0) < 1e-5f,
+              "Thick x Closest far away (2000): the fog on her = vCap = 2 x 0.25 (%.3f, %.3f)", c.veil0, c.veil);
+        CHECK(!c.pl || c.pw == 2000.0f, "far away: her plateau at her real depth");
+        FogCurveMake(0, FOG_THICK, FOGD_CLOSEST, 0.0f, 0.0f, 1.0f, &c);
+        CHECK(!c.pl && c.A == FOG_PW_FALLBACK && FogCurveAt(&c, 1000.0f) == FogCurveBase(&c, 1000.0f, 0), "no player: anchor 650, no plateau");
+    }
+    {   // the anchor (fix round 1 R1; replaces v3.84.1's FogPwEase)
+        float e = FogAnchorStep(0.0f, 650.0f, 1.0f / 30.0f);
+        CHECK(e == 650.0f, "first fog frame: the anchor on its target at once");
+        CHECK(FogAnchorStep(0.0f, 200.0f, 0.0f) == FOG_ANC_MIN && FogAnchorStep(0.0f, 9000.0f, 0.0f) == FOG_ANC_MAX, "target clamped 450 .. 900");
+        CHECK(FogAnchorStep(0.0f, 0.0f, 0.0f) == FOG_PW_FALLBACK && FogAnchorStep(650.0f, -1.0f, 1.0f) == FOG_PW_FALLBACK, "no player: 650");
+        CHECK(Absf(FogAnchorStep(650.0f, 900.0f, 1.0f / 30.0f) - 652.0f) < 1e-4f && Absf(FogAnchorStep(650.0f, 450.0f, 1.0f / 60.0f) - 649.0f) < 1e-4f,
+              "60 units a second at 30 / 60 fps, no snap on a large change (a camera cut)");
+        CHECK(Absf(FogAnchorStep(650.0f, 900.0f, 5.0f) - 656.0f) < 1e-4f, "a long frame is clamped to 0.1 s");
+        CHECK(FogAnchorStep(650.0f, 651.0f, 1.0f / 30.0f) == 651.0f, "within one step: on the target exactly");
+    }
+    {   // In Cutscenes: a translation of the curve and its slices
+        FogCurveT c, c0;
+        FogPlanT p, p0;
+        FogCurveMake(0, FOG_HIGH, FOGD_HIGH, 650.0f, 0.0f, 0.75f, &c);
+        FogCurvePlan(&c, 0, &p);
+        c0 = c, p0 = p;
+        FogCurveCutShift(&c, &p, 600.0f, 0.5f);
+        CHECK(Absf(c.wOff - 300.0f) < 1e-3f && Absf(p.w[0] - p0.w[0] - 300.0f) < 1e-3f && Absf(p.start - p0.start - 300.0f) < 1e-3f,
+              "the cut-scene rule moves everything out by minStart x t");
+        CHECK(Absf(FogCurveAt(&c, 1000.0f) - FogCurveAt(&c0, 700.0f)) < 1e-6f && FogCurveAt(&c, 250.0f) == 0.0f, "the shape is kept");
+        FogCurveCutShift(&c, &p, 600.0f, 0.5f);
+        CHECK(Absf(c.wOff - 300.0f) < 1e-3f, "idempotent for the same t");
+    }
+    {   // Complex: the same curve with its higher top; the noise (0.56 .. 1 per layer) only thins each slice (cap as today)
+        FogCurveT c;
+        FogPlanT p;
+        FogCurveMake(1, FOG_HIGH, FOGD_MEDIUM, 650.0f, 0.0f, 1.0f, &c);
+        FogCurvePlan(&c, 0, &p);
+        CHECK(Absf(c.top - FogCplxTop(FOG_HIGH)) < 1e-6f, "Complex: top = FogCplxTop");
+        CHECK(FogCplxAlphaAt(&p, 1e9f, 1.0f) == FogAlphaAt(&p, 1e9f) && FogCplxAlphaAt(&p, 1e9f, 0.56f) < FogAlphaAt(&p, 1e9f),
+              "Complex: noise 1 = the plan, less thins it");
+        CHECK(kFogCplxWind[1][0] * kFogCplxWind[0][0] + kFogCplxWind[1][1] * kFogCplxWind[0][1] == 0.0f &&
+              Absf(sqrtf(kFogCplxWind[1][0] * kFogCplxWind[1][0] + kFogCplxWind[1][1] * kFogCplxWind[1][1]) * 2.0f -
+                   sqrtf(kFogCplxWind[0][0] * kFogCplxWind[0][0] + kFogCplxWind[0][1] * kFogCplxWind[0][1])) < 1e-4f,
+              "Complex: the second drift layer crosses the first at half its speed");
+    }
+    {   // Ground Fog keeps its height factor on the new slices (FogGroundA on each slice's b8)
+        FogCurveT c;
+        FogPlanT p;
+        FogCurveMake(0, FOG_HIGH, FOGD_HIGH, 650.0f, 0.0f, 1.0f, &c);
+        FogCurvePlan(&c, 0, &p);
+        for (i = 0; i < p.n; ++i)
+            CHECK(FogGroundA(p.b8[i], FogGroundK(FOG_GR_HIGH, 0.0f)) >= p.b8[i] && FogGroundA(p.b8[i], FogGroundK(FOG_GR_OFF, 0.0f)) == p.b8[i],
+                  "Ground Fog: thicker at the floor, Off = the slice's own alpha (slice %d)", i);
+    }
+}
 int main(void)
 {
+    TestCurve();
     TestCplxAdds();
     TestGround();
     TestCut();

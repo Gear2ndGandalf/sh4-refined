@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.84.0 (new, not yet tested in game; the last tested version is v3.83.0)**
+**Current version: v3.84.1 (new, not yet tested in game; the last tested version is v3.83.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.84.0** reworks the fog, adds a mouse camera and holding the mouse on arrows, and gives the randomizer menu pie charts and recalibrated rarity classes. No ini key is rewritten and no stored word changes.
+**v3.84.1** reworks the fog on the player again. No ini key is added or changed and no value is rewritten.
 
-- Fog: a new Effects > Environment > Fog page (Fog, Density, Colour, Complex Fog, Scatter, Wisps, Ground Fog, In Cutscenes); the fog starts at its own distance, is lit by the lamps, and only the character you control stays clear.
-- Mouse: hold the left button on a Left / Right arrow and the value repeats; Mouse Camera (Controls > Camera, default On) turns and tilts the camera, with a Mouse Sensitivity row.
-- Seen in Visions (Gameplay > Enemies): the Otherworld Lens and Spirit Vision can show victims hidden by Obscure Victims.
-- Health Bars: with Placement HUD each bar keeps its row; Opacity now goes up with Right.
-- Randomizer menu: pie charts are the default graph, Fine Tune shows a zoomed pie, and the rarity classes and class chances are recalibrated (hand-set values stay).
+- Fog: no more cut-out round the player; she carries the same light haze as the ground beside her, rising gradually with far cameras, and the fog follows her distance slowly.
+- The fog thickens smoothly behind her at every setting; the game's lamp glow near her is no longer darkened.
+- Item sparkles, Echo doubles, After Shock and Death Presence fade into the fog.
+- Weaker graphics cards get 24 fog slices; Scatter no longer bleaches lit fog to white; Complex Fog drifts in two layers.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

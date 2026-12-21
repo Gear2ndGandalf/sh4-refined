@@ -748,6 +748,10 @@ static int FiPortalMesh(void *dev, const Viewport8 *vp, const FiPortal *p, float
     u[0] = -nn[2], u[1] = 0.0f, u[2] = nn[0];
     c[0] = p->c[0] - 25.0f * nn[0], c[1] = p->c[1], c[2] = p->c[2] - 25.0f * nn[2];  // just behind the body
     gr = 0.3f + 0.7f * open;  // it grows as it opens
+    // v3.84.1 SHINE: drawn after the distance fog (additive vertex colour): colour x what the fog left at its centre's view
+    // depth (FogFrameViewW: the fog's pw matrix); exactly 1 with no fog. (gr above keeps the unfogged opening: the size.)
+    open *= FogSceneFactor(FogFrameViewW(c));
+    if (!(open > 0.002f)) return 0;
     a = 66.0f * gr, b = 110.0f * gr;  // half the victims' wall portal (120 x 200, KB 113), a little larger
     for (r = 0; r <= NR; ++r) {
         const float rn = (float)r / NR;

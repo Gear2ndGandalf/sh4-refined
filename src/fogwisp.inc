@@ -37,6 +37,7 @@ static void FogWispFail(const char *why)
 // k: the fog's eased strength (g_fogK); pw: her view depth (0 = not found); fig: her feet / head on screen (pixels; NULL = not
 // on screen); vp: the viewport fig is in; dt: seconds; room: stage << 16 | room
 static void FogSliceStencil(void *dev, int t);  // fog.inc (v3.84 MASK: a slice's stencil test)
+static float FogFrameAlphaAt(float w);          // fog.inc (v3.84.1 CORE: this frame's fog alpha at view depth w; 0 = no fog)
 // 1 = a batch is ready for FogWispDraw this frame; phase: 0xFD5C20 (v3.84 FIX1 F1: none in a cut-scene, fogwisp_sim.h WspFrameOn)
 static int FogWispPrepB(void *dev, int lv, int den, int spec, unsigned rgb, float k, float pw, float (*fig)[2], const Viewport8 *vp,
                         float dt, int phase)
@@ -104,8 +105,13 @@ static int FogWispPrep(void *dev, int lv, int den, int spec, unsigned rgb, float
 // the slices nearer than her). A fault or a failed draw: wisps off for the session; the fog's own result is not changed
 // v3.84 FIX1 (F2): pw = her view depth (0 = unknown); without her mark (player 0) only the sprites fogwisp_sim.h WspSprOk keeps
 // (beyond her depth x 1.1; none when her depth is unknown)
-static void FogWispDraw(void *dev, float W, float H, int player, float pw)
+// v3.84.1 CORE: her stencil mark is retired. "Off her face" = WspStep's screen fade round her figure (WSP_FACE*, wisps nearer
+// than her depth x WSP_FACE_K), which needs her figure on screen this frame (g_wspIn.figOk): then the sprites in front of her may
+// draw (as with her mark before); without it only WspSprOk's beyond-her rule (her depth x 1.1; none if her depth is unknown).
+// Each wisp's alpha x (1 - the fog's alpha at its own view depth, FogFrameAlphaAt): far wisps sink into the fog
+static void FogWispDraw(void *dev, float W, float H, float pw)
 {
+    const int face = g_wspIn.figOk && pw > 0.0f;
     static SpVtx v[6 * WSP_MAX];
     const WspOut *const pout = &g_wspOut;
     const float p22 = g_wspP22, p32 = g_wspP32;
@@ -122,10 +128,10 @@ static void FogWispDraw(void *dev, float W, float H, int player, float pw)
                 const float cx = (q->cx * 0.5f + 0.5f) * W, cy = (0.5f - 0.5f * q->cy) * H;
                 const float hx = q->hx * 0.5f * W, hy = q->hy * 0.5f * H, cs = cosf(q->rot), sn = sinf(q->rot);
                 const float u0 = 0.25f * (float)(q->cell & 3), v0 = 0.5f * (float)(q->cell >> 2);
-                const DWORD c = (DWORD)(WspSat(q->a) * 255.0f + 0.5f) << 24 | (rgb & 0xFFFFFFu);
+                const DWORD c = (DWORD)(WspSat(q->a * (1.0f - FogFrameAlphaAt(q->w))) * 255.0f + 0.5f) << 24 | (rgb & 0xFFFFFFu);
                 float z;
                 int m;
-                if (!WspSprOk(q->w, player, pw)) continue;      // v3.84 FIX1 F2: her mark missing: none over her
+                if (!WspSprOk(q->w, face, pw)) continue;        // v3.84 FIX1 F2 / v3.84.1 CORE: no face rule: none nearer than her
                 if (!FogQuadZ(q->w, p22, p32, &z)) continue;  // (before the near plane or beyond the far one: none)
                 for (m = 0; m < 6; ++m) {
                     const int cc = kT[m];
@@ -154,7 +160,7 @@ static void FogWispDraw(void *dev, float W, float H, int player, float pw)
                 DofRs(dev, 27 /*ALPHABLENDENABLE*/, 1);
                 DofRs(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);  // as the slices (the colour is not premultiplied)
                 DofRs(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
-                FogSliceStencil(dev, player ? FOGT_PLAYER : FOGT_NONE);  // v3.84 MERGE: her code (MASK), read only; else no test
+                FogSliceStencil(dev, FOGT_NONE);  // v3.84.1 CORE: no stencil test (her code is retired)
                 if (FAILED(((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(n / 3), v, sizeof(SpVtx)))) {
                     FogWispFail("the wisps' batch could not be drawn");
                     return;

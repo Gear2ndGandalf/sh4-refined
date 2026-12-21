@@ -50,7 +50,7 @@ static int FogParseWord(const char *s, const char *const *names, int n)
 // ---------------------------------------------------------------- the ramp
 #define FOG_SLICES 16         // slices at full quality (the plan said 6 .. 8: 8 showed rings on walls in the stills; 16 halves each step)
 #define FOG_SLICES_HALF 10    // the GPU ladder's level 1 .. 2 (budget_gpu_sim.h BGG_HALF / BGG_FAR)
-#define FOG_SLICES_MAX 24     // v3.84 FIX1 F10 (was 16): the masked plan's slice count at High / Ultra / Thick
+#define FOG_SLICES_MAX 36     // v3.84.1 CORE (was 24; v3.84 FIX1 F10 16 -> 24): the curve plan's 32 slices, up to 35 at Thick (FOG_CRV_STEP)
 #define FOG_SLICES_M 24       // v3.84 FIX1 F10: slices with her mask at High, Ultra, Thick (16 showed nested steps on corridor walls)
 #define FOG_SLICES_M_HALF 15  // ... on the GPU ladder's level 1 .. 2 (24 x 10 / 16, as FOG_SLICES_HALF sheds)
 // v3.84 FIX1 F10: the slice count of a plan: 24 when her mask is in and the level is High, Ultra or Thick, else 16 (Low,
@@ -394,7 +394,8 @@ static float FogScatPixel(float dst, float blur, float weight, float tint)
 #define FOG_NOISE_SEED 0x5348344Bu
 static const float kFogCplxSpecK[FOGX_N] = { 1.0f, 0.6f, 0.5f, 0.35f, 0.5f };
 static const float kFogCplxSpeed[FOGX_N] = { 1.0f, 1.0f, 1.0f, 1.3f, 0.5f };
-static const float kFogCplxWind[2][2] = { { 0.030f, 0.008f }, { -0.018f, 0.020f } };  // tiles a second, stage 0 / 1
+static const float kFogCplxWind[2][2] = { { 0.030f, 0.008f }, { -0.004f, 0.015f } };  // tiles a second, stage 0 / 1 (v3.84.1 CORE: stage 1 = stage 0
+                                                                                      // turned 90 degrees at half speed: two drift layers crossing; was -0.018, 0.020)
 static float FogCplxSpecK(int spec) { return spec >= 0 && spec < FOGX_N ? kFogCplxSpecK[spec] : 1.0f; }
 // v3.84 CPLX: Complex's top for a level: max x FOG_CPLX_GAIN, at most the next level's max (Thick: FOG_CPLX_THICK_CAP)
 static float FogCplxTop(int level)
@@ -601,12 +602,12 @@ static int FogQuadZ(float w, float p22, float p32, float *z)
 // plan's alpha, Simple and Complex alike (Complex's noise strips are drawn flat). The plan itself (FogMakePlan / FogCplxPlan) is
 // never changed by the flag: only the colour and alpha each drawn slice gets (FogDbgSlice). A slice the plan draws at alpha 0
 // stays undrawn, so the debug view shows exactly the quads the fog draws today, in every filter, and nothing where it draws none.
-#define FOG_DBG_N FOG_SLICES_MAX  // v3.84 FIX1 F10: 24 hues (15 degree steps, red near .. rose far)
+#define FOG_DBG_N FOG_SLICES_MAX  // v3.84.1 CORE: 36 hues (10 degree steps, red near .. rose far; v3.84 FIX1 F10 had 24)
 #define FOG_DBG_ALPHA 0x80    // the fixed alpha (half: the slices below show through, the hues read in order)
 static const unsigned kFogDbgHue[FOG_DBG_N] = {
-    0xFF0000u, 0xFF4000u, 0xFF8000u, 0xFFBF00u, 0xFFFF00u, 0xBFFF00u, 0x7FFF00u, 0x40FF00u,
-    0x00FF00u, 0x00FF40u, 0x00FF80u, 0x00FFBFu, 0x00FFFFu, 0x00BFFFu, 0x007FFFu, 0x0040FFu,
-    0x0000FFu, 0x4000FFu, 0x8000FFu, 0xBF00FFu, 0xFF00FFu, 0xFF00BFu, 0xFF007Fu, 0xFF0040u };
+    0xFF0000u, 0xFF2B00u, 0xFF5500u, 0xFF8000u, 0xFFAA00u, 0xFFD500u, 0xFFFF00u, 0xD5FF00u, 0xAAFF00u, 0x80FF00u, 0x55FF00u, 0x2BFF00u,
+    0x00FF00u, 0x00FF2Bu, 0x00FF55u, 0x00FF80u, 0x00FFAAu, 0x00FFD5u, 0x00FFFFu, 0x00D5FFu, 0x00AAFFu, 0x0080FFu, 0x0055FFu, 0x002BFFu,
+    0x0000FFu, 0x2B00FFu, 0x5500FFu, 0x8000FFu, 0xAA00FFu, 0xD500FFu, 0xFF00FFu, 0xFF00D5u, 0xFF00AAu, 0xFF0080u, 0xFF0055u, 0xFF002Bu };
 static unsigned FogDbgHue(int i) { return kFogDbgHue[((i % FOG_DBG_N) + FOG_DBG_N) % FOG_DBG_N]; }  // (24 does not divide 2^32: signed wrap)
 // the colour (0xRRGGBB) and alpha a slice is drawn with: on = 0 returns the plan's own (rgb, b8) unchanged
 static void FogDbgSlice(int on, int i, unsigned rgb, unsigned char b8, unsigned *outRgb, unsigned char *outB8)
@@ -891,5 +892,263 @@ static void FogCutShift(FogPlanT *p, float minStart, float t)
     f = target / p->start;
     for (i = 0; i < p->n; ++i) p->w[i] *= f;
     p->start = target;
+}
+// ---------------------------------------------------------------- v3.84.1 CORE: one continuous curve anchored on the player
+// (staging\v3841in\PLAN_3841.md + its Revision 1 F2 / F3 / F6 / F7). The fog alpha as a function of view depth w, pw = her
+// (eased) view depth, F / B = her body's span in front of / behind pw along the view (wider with the camera's pitch):
+//     0 < w < pw - F:      a = veil x smooth(w / (pw - F)) ^ 1.5     (a soft rise from the camera)
+//     pw - F <= w <= pw + B: a = veil                               (FLAT across her: she and the floor beside her carry the same)
+//     w > pw + B:          a = veil + (top - veil) x (1 - exp(-(w - pw - B) / L))   (no distance where it arrives or stops)
+// top = the Fog row's ceiling (Simple kFogMaxA, Complex FogCplxTop) x k; veil = min(FOG_CRV_VEIL_MAX, top0 x veilK[density]) x k
+// x smooth((pw - F) / FOG_CRV_CLOSE) (a camera at her shoulder: almost none); L = the Density row's length x the level's factor,
+// at least (top - veil) / FOG_CRV_SLOPE_MAX. k = the eased strength x the special filter's k x the cut-scene factor: it scales
+// top AND veil (F7). No stencil mask: the slices are only depth-tested (v3.83's way, per pixel exact on what writes depth).
+// The slices sit at equal steps of the stacked alpha from 0 to a(wFar) (wFar = pw + B + FOG_CRV_FAR_E x L, 99 % of the rise);
+// the curve is flat across her span, so no step and no slice lies inside it by construction.
+// ---- THE TUNING TABLE (v3.84.1; first values, judged in the preview stills and in the game; nothing else reads these)
+#define FOG_CRV_N         32       // slices at full quality
+#define FOG_CRV_N_HALF    24       // on the GPU ladder's half level (BGG_HALF or worse; fix round 1 R2: was 20, step gate 0.045)
+#define FOG_CRV_STEP_CAP_HALF 0.0449f  // the half level's drawn-step cap (its planned steps are aFar / 24 <= 0.0413)
+#define FOG_CRV_STEP      0.028f   // the largest planned step: n goes above FOG_CRV_N (to FOG_SLICES_MAX) only where aFar / 32
+                                   // would pass it (Thick: 34 / 35) ...
+#define FOG_CRV_STEP_CAP  0.0299f  // ... and no drawn (8-bit) step above this: a rounded-up layer alpha that would pass it is
+                                   // taken one lower (the next layers catch the stack up), so the 8-bit steps never pass 0.03
+#define FOG_CRV_VEIL_MAX  0.25f    // the most fog on her (the user's card answer 1, 2026-12-20: "Light veil, about 25 %")
+static const float kFogVeilK[FOGD_N] = { 0.10f, 0.15f, 0.20f, 0.25f, 0.30f };     // veil = top x this (Low .. Closest; preview stills, 2026-12-20)
+static const float kFogCrvL[FOGD_N] = { 2000.0f, 1400.0f, 950.0f, 600.0f, 380.0f };  // the rise length behind her (x FogLevelK; preview stills)
+#define FOG_CRV_SLOPE_MAX 0.00285f // the rise never steeper than this per view unit: pw breathing 10 units moves a(w) <= 0.03 (T1: was 0.0019 / 0.02)
+#define FOG_CRV_NEAR_P    1.5f     // the near rise's power
+#define FOG_CRV_CLOSE     300.0f   // the veil fades in over this much room between the camera and her front
+#define FOG_CRV_F0        100.0f   // her span in front: 60 (her body) + 40 (arms, a held weapon) ...
+#define FOG_CRV_B0        40.0f    // ... behind: her back and hair
+#define FOG_CRV_H         165.0f   // ... both + this x |sin pitch| (half her figure, seen at a slant)
+#define FOG_CRV_FAR_E     4.6f     // wFar = pw + B + this x L (99 % of the rise)
+#define FOG_PW_FALLBACK   650.0f   // the anchor's target when she is missing, hidden (first person) or a cut-scene shows no one
+#define FOG_ANC_MIN       450.0f   // fix round 1 (Codex p1 R1): the curve's ANCHOR depth A = clamp(her depth, these two) ...
+#define FOG_ANC_MAX       900.0f
+#define FOG_ANC_RATE      60.0f    // ... moving toward its target at no more than this many view units per second (no snap)
+#define FOG_CAP_W0        900.0f   // fix round 1c (the user's card "Fog grows with distance"): the fog in front of / on her is
+#define FOG_CAP_SPAN      1100.0f  // capped at vCap = v x (1 + smooth((pw - 900) / 1100)): v up to 900, 2 v from 2000 on ...
+#define FOG_CAP_TOPK      0.9f     // ... never above 0.9 x top ...
+#define FOG_CAP_RATE      0.25f    // ... its extra above v changes at most this much alpha per second (a cut to a far camera)
+// ---- end of the tuning table
+// Fix round 1 (Codex p1 R1, the "breathing"): the curve no longer slides with her depth. The BASE curve is the v3.84.1 curve
+// with the anchor A in place of pw and no flat span: rise to veil0 over [0, A - F], exponential behind A - F. Her real body span
+// is then inserted as a plateau (pl = 1): a(w) = base(w) for w < pw - F; base(pw - F) on [pw - F, pw + B]; base(w - F - B)
+// beyond. A settled on pw (pw inside [450, 900]) gives exactly the v3.84.1 picture; with pw outside the clamp her veil is the
+// base curve's value at her front (less at her shoulder). Fix round 1b (the user's "light veil, about 25 %"): in front of her and
+// on her never above the veil v = veil0; with her at or beyond the anchor (pw >= A) the plateau is v and the rise starts behind
+// HER: v + (top - v) x (1 - exp(-(w - pw - B) / L)) (a clear bubble that travels with her; the anchor governs near cameras only).
+// At pw = A both cases are the same curve. Fix round 1c (the user's card "Fog grows with distance"): with pw >= A the cap is
+// vCap (FOG_CAP_*, her real depth, its extra above v rate-limited by FogCapStep): base up to v at A - F, then a linear rise to vCap
+// at pw - F, the plateau vCap, behind her vCap + (top - vCap)(1 - exp(-(w - pw - B) / L)); vCap is also kept at or below
+// v + FOG_CRV_SLOPE_MAX x (pw - A) so the linear rise is never steeper than the curve's slope limit (continuous at pw = A).
+// pl = 0 (she is missing / hidden): a = base.
+typedef struct {
+    int on;                      // 0: no fog (FogCurveAt gives 0 everywhere)
+    float pw, F, B, L;           // her depth this frame (the plateau's place; = A when pl is 0), her span in front / behind, the rise length
+    float A;                     // the anchor (FogAnchorStep): the base curve reaches veil0 at A - F
+    int pl;                      // 1: her span [pw - F, pw + B] is inserted as a plateau
+    int cap;                     // fix round 1b: 1 when pl and pw >= A: in front of / on her capped at veil0, the rise starts behind HER
+    float top, veil0, veil;      // the ceiling, the veil v (base level at A - F: veil x filter k x close factor), the fog on her
+                                 // (= min(base(pw - F), v); v when pl is 0); x k
+    float eT;                    // fix round 1c: the target extra of vCap above v (her real depth; 0 unless cap); veil = v + extra
+    float wFar, aFar;            // the last planned depth and its alpha
+    float wOff;                  // In Cutscenes: the whole curve moved out by this (FogCurveCutShift; 0 in play)
+} FogCurveT;
+// the base curve at w (sh = 0) or at w - F - B (sh = 1: beyond her plateau); without wOff
+static float FogCurveBase(const FogCurveT *c, float w, int sh)
+{
+    const float wa = c->A - c->F, u = sh ? w - c->F - c->B : w;
+    if (!(u > 0.0f)) return 0.0f;
+    if (u < wa) return c->veil0 * powf(FogEaseT(u / wa), FOG_CRV_NEAR_P);
+    return c->veil0 + (c->top - c->veil0) * (1.0f - expf(-(sh ? w - c->A - c->B : u - wa) / c->L));
+}
+// the alpha at view depth w (the continuous curve; the drawn stack follows it within one step)
+static float FogCurveAt(const FogCurveT *c, float w)
+{
+    if (!c || !c->on) return 0.0f;
+    w -= c->wOff;
+    if (!(w > 0.0f)) return 0.0f;
+    if (c->pl && w >= c->pw - c->F) {
+        if (w <= c->pw + c->B) return c->veil;
+        if (c->cap) return c->veil + (c->top - c->veil) * (1.0f - expf(-(w - c->pw - c->B) / c->L));  // (1b / 1c: behind HER)
+        return FogCurveBase(c, w, 1);
+    }
+    if (c->pl) {  // fix round 1b: in front of her never above the cap (the user's "light veil, about 25 %"; 1c: vCap far away)
+        float a;
+        if (c->cap && c->veil > c->veil0 && w > c->A - c->F)  // (1c: the gentle rise from v at A - F to vCap at pw - F)
+            return c->veil0 + (c->veil - c->veil0) * ((w - (c->A - c->F)) / (c->pw - c->A));
+        a = FogCurveBase(c, w, 0);
+        return a < c->veil0 ? a : c->veil0;
+    }
+    return FogCurveBase(c, w, 0);
+}
+// the depth where the curve reaches alpha y (0 < y <= aFar; without wOff); with the plateau: y <= veil in front of her
+// (pw - F at most), y > veil behind her (pw + B at least)
+static float FogCurveInv(const FogCurveT *c, float y)
+{
+    const int sh = c->pl && y > c->veil;
+    const float wa = c->A - c->F;
+    float r;
+    if (c->cap) {  // (1b / 1c) her at or beyond the anchor
+        if (y > c->veil) {
+            r = c->top > c->veil ? (y - c->veil) / (c->top - c->veil) : 0.0f;
+            if (r < 0.0f) r = 0.0f;
+            if (r > 0.999999f) r = 0.999999f;
+            return c->pw + c->B - c->L * logf(1.0f - r);
+        }
+        if (y > c->veil0) return wa + (y - c->veil0) / (c->veil - c->veil0) * (c->pw - c->A);  // (1c: the rise to vCap)
+        return c->veil0 > 0.0f ? wa * FogEaseInv(powf(y / c->veil0, 1.0f / FOG_CRV_NEAR_P)) : wa;
+    }
+    if (y <= c->veil0 && c->veil0 > 0.0f)
+        return wa * FogEaseInv(powf(y / c->veil0, 1.0f / FOG_CRV_NEAR_P)) + (sh ? c->F + c->B : 0.0f);
+    r = c->top > c->veil0 ? (y - c->veil0) / (c->top - c->veil0) : 0.0f;
+    if (r < 0.0f) r = 0.0f;
+    if (r > 0.999999f) r = 0.999999f;
+    return (sh ? c->A + c->B : wa) - c->L * logf(1.0f - r);
+}
+// fix round 1c: vCap's extra above v moves toward its target at most FOG_CAP_RATE x dt (dt clamped 0 .. 0.1 s); cur < 0: none yet
+// (the anchor's init rule: first fog frame, room change, the fog was off): the target at once
+static float FogCapStep(float cur, float target, float dt)
+{
+    float m;
+    if (!(target > 0.0f)) target = 0.0f;
+    if (!(cur >= 0.0f) || !(cur < 2.0f)) return target;
+    if (!(dt > 0.0f)) dt = 0.0f;
+    if (dt > 0.1f) dt = 0.1f;
+    m = FOG_CAP_RATE * dt;
+    return target > cur + m ? cur + m : target < cur - m ? cur - m : target;
+}
+// fix round 1c: put vCap = v + extra into curve c (her at or beyond the anchor; no effect otherwise): at most 0.9 x top (never
+// below v) and at most v + FOG_CRV_SLOPE_MAX x (pw - A); the fog on her and aFar follow
+static void FogCurveApplyCap(FogCurveT *c, float extra)
+{
+    float vc, lim;
+    if (!c->on || !c->cap) return;
+    vc = c->veil0 + (extra > 0.0f ? extra : 0.0f);
+    lim = FOG_CAP_TOPK * c->top;
+    if (vc > lim) vc = lim > c->veil0 ? lim : c->veil0;
+    lim = c->veil0 + FOG_CRV_SLOPE_MAX * (c->pw - c->A);
+    if (vc > lim) vc = lim;
+    c->veil = vc;
+    c->aFar = FogCurveAt(c, c->wFar);
+}
+// the anchor's next value: cur = last frame's (0: none yet: the first fog frame, a room change, the fog was off), target = her
+// view depth this frame (0 / not finite: FOG_PW_FALLBACK), clamped to [FOG_ANC_MIN, FOG_ANC_MAX]; moves at most
+// FOG_ANC_RATE x dt (dt clamped to 0 .. 0.1 s) toward it, frame-time based, no easing jump and no snap on a camera cut
+static float FogAnchorStep(float cur, float target, float dt)
+{
+    float m;
+    if (!(target > 0.0f) || !(target < 1e6f)) target = FOG_PW_FALLBACK;
+    if (target < FOG_ANC_MIN) target = FOG_ANC_MIN;
+    if (target > FOG_ANC_MAX) target = FOG_ANC_MAX;
+    if (!(cur >= FOG_ANC_MIN) || !(cur <= FOG_ANC_MAX)) return target;
+    if (!(dt > 0.0f)) dt = 0.0f;
+    if (dt > 0.1f) dt = 0.1f;
+    m = FOG_ANC_RATE * dt;
+    return target > cur + m ? cur + m : target < cur - m ? cur - m : target;
+}
+// the curve for this frame: cplx = Complex (its higher top), level / density = the Fog rows, A = the anchor (FogAnchorStep),
+// pw = her view depth this frame, pl = 1 when she is found and drawn (her plateau goes in), sinPitch = sin of the camera's
+// pitch, k as above. 1 = fog
+static int FogCurveMakeA(int cplx, int level, int density, float A, float pw, int pl, float sinPitch, float k, FogCurveT *c)
+{
+    float top0, v, s, L, Lmin, u99;
+    memset(c, 0, sizeof *c);
+    if (level <= FOG_OFF || level >= FOG_N || !(k > 0.0f)) return 0;
+    if (k > 1.0f) k = 1.0f;
+    if (density < 0 || density >= FOGD_N) density = FOGD_DEF;
+    top0 = cplx ? FogCplxTop(level) : kFogMaxA[level];
+    if (top0 > 0.99f) top0 = 0.99f;
+    s = sinPitch == sinPitch ? fabsf(sinPitch) : 0.0f;
+    if (s > 1.0f) s = 1.0f;
+    c->A = A >= FOG_ANC_MIN && A <= FOG_ANC_MAX ? A : FOG_PW_FALLBACK;
+    c->pl = pl && pw > 0.0f && pw < 1e6f;
+    c->pw = c->pl ? pw : c->A;
+    c->F = FOG_CRV_F0 + FOG_CRV_H * s, c->B = FOG_CRV_B0 + FOG_CRV_H * s;
+    c->top = top0 * k;
+    v = top0 * kFogVeilK[density];
+    if (v > FOG_CRV_VEIL_MAX) v = FOG_CRV_VEIL_MAX;
+    c->veil0 = v * k * FogEaseT((c->A - c->F) / FOG_CRV_CLOSE);
+    L = kFogCrvL[density] * FogLevelK(level);
+    Lmin = (c->top - c->veil0) / FOG_CRV_SLOPE_MAX;
+    c->L = L > Lmin ? L : Lmin;
+    c->on = 1;
+    // fix round 1b: her at or beyond the anchor: the fog in front of and on her capped at the veil, the rise from pw + B
+    c->cap = c->pl && c->pw >= c->A;
+    c->veil = c->pl && !c->cap ? FogCurveBase(c, c->pw - c->F, 0) : c->veil0;
+    if (c->veil > c->veil0) c->veil = c->veil0;
+    u99 = c->A - c->F + FOG_CRV_FAR_E * c->L;  // the base curve's 99 % depth (no player); with her: 99 % of the rise behind her
+    c->wFar = c->pl ? (c->cap ? c->pw : c->A) + c->B + FOG_CRV_FAR_E * c->L : u99;
+    c->aFar = FogCurveAt(c, c->wFar);
+    if (c->cap) {  // fix round 1c: vCap's target from her real depth, applied settled (fog.inc rate-limits it: FogCapStep)
+        float vc = c->veil0 * (1.0f + FogEaseT((c->pw - FOG_CAP_W0) / FOG_CAP_SPAN));
+        const float lim = FOG_CAP_TOPK * c->top;
+        if (vc > lim) vc = lim > c->veil0 ? lim : c->veil0;
+        c->eT = vc - c->veil0;
+        FogCurveApplyCap(c, c->eT);
+    }
+    return 1;
+}
+// the settled curve for a fixed depth pw (the anchor on clamp(pw), her plateau at pw; pw 0 / not finite: no player, A 650)
+static int FogCurveMake(int cplx, int level, int density, float pw, float sinPitch, float k, FogCurveT *c)
+{
+    const int ok = pw > 0.0f && pw < 1e6f;
+    return FogCurveMakeA(cplx, level, density, FogAnchorStep(0.0f, ok ? pw : 0.0f, 0.0f), pw, ok, sinPitch, k, c);
+}
+// the slices for curve c: equal steps of the stacked alpha from 0 to aFar (slice i at the depth where the curve reaches
+// (i + 0.5) / n of aFar, raising the stack to (i + 1) / n of it), b8 from the transmittance ratio of what the layers before
+// really give (as FogRampPlan). half: the GPU ladder's half level. 1 = something to draw
+static int FogCurvePlan(const FogCurveT *c, int half, FogPlanT *p)
+{
+    int i, n;
+    float keep = 1.0f;
+    const float cap = half ? FOG_CRV_STEP_CAP_HALF : FOG_CRV_STEP_CAP;
+    p->n = 0;
+    p->start = 0.0f;
+    if (!c || !c->on || !(c->aFar > 0.002f)) return 0;
+    n = half ? FOG_CRV_N_HALF : FOG_CRV_N;
+    if (!half) {
+        const int m = (int)ceilf(c->aFar / FOG_CRV_STEP);
+        if (m > n) n = m;
+    }
+    if (n > FOG_SLICES_MAX) n = FOG_SLICES_MAX;
+    for (i = 0; i < n; ++i) {
+        p->w[i] = FogCurveInv(c, c->aFar * ((float)i + 0.5f) / (float)n) + c->wOff;
+        p->a[i] = c->aFar * (float)(i + 1) / (float)n;
+    }
+    FogLayerAlpha(p->a, n, p->b);
+    for (i = 0; i < n; ++i) {
+        const float want = keep > 1e-6f ? 1.0f - (1.0f - p->a[i]) / keep : 0.0f;
+        const float v = want * 255.0f + 0.5f;
+        int b = v < 0.0f ? 0 : v > 255.0f ? 255 : (int)v;
+        while (b > 0 && keep * (float)b / 255.0f > cap) --b;  // (FOG_CRV_STEP_CAP / _HALF)
+        p->b8[i] = (unsigned char)b;
+        keep *= 1.0f - (float)p->b8[i] / 255.0f;
+    }
+    p->start = p->w[0];
+    p->n = n;
+    return 1;
+}
+// In Cutscenes (FOG_CUT_*, the close-up rule): the whole curve and its slices move out so the fog starts no nearer than
+// minStart x t (a translation, not a stretch: the curve begins at the camera, so FogCutShift's factor would be huge)
+static void FogCurveCutShift(FogCurveT *c, FogPlanT *p, float minStart, float t)
+{
+    float off;
+    int i;
+    if (!c->on || p->n <= 0 || !(t > 0.0f) || !(minStart > 0.0f)) return;
+    if (t > 1.0f) t = 1.0f;
+    off = minStart * t - c->wOff;
+    if (!(off > 0.0f)) return;
+    c->wOff += off;
+    for (i = 0; i < p->n; ++i) p->w[i] += off;
+    p->start += off;
+}
+// Fix round 1 (Codex p1 R4): FogFrame's draw decision as a pure function (fog.inc calls it; test\fog_sim_test.c walks every
+// early return with it). k = the eased strength, gpuOff = the GPU ladder's off level. 1 = plan and draw this frame
+static int FogFrameDraws(float k, int roomDrawn, int probeState, int gpuOff, int gate)
+{
+    return k > 0.0f && roomDrawn && probeState == 1 && !gpuOff && FogGateDraws(gate);
 }
 #endif

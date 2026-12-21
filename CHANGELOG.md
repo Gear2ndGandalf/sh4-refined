@@ -4,6 +4,27 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.84.1 (new, not yet tested in game; the last tested version is v3.83.0)
+
+New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline (the build and the unit tests pass). It reworks the fog again, after your three screenshots of v3.84.0.
+
+**No ini key is added or changed and no value is rewritten.** The same Fog settings now draw a different picture than in v3.84.0 (Fog, Density, Colour, Complex Fog, Scatter, Wisps, Ground Fog and In Cutscenes keep their words and their defaults).
+
+**What is different**
+- **No more cut-out round the player.** At normal camera distance she carries the same light haze as the ground beside her (at most about a quarter at the thickest settings, less at lower ones); with a far or fixed camera the fog on her rises gradually, to about half at the thickest settings. So there is no clear outline, no missing head and no jagged feet.
+- **The fog follows the player's distance slowly:** no pumping when the camera zooms, no pop at a cut to a far camera.
+- **The fog thickens smoothly behind the player at every setting**, with no clear ring and no flat wall. Density now means how quickly it thickens behind her (Low slowly, Closest quickly), Fog stays how thick it finally gets.
+- **The game's lamp glow near the player is no longer darkened by the fog.** Only the glow far away sinks into it.
+- **Item sparkles fade into the fog,** deliberately muted beyond what the distance alone gives: behind fog a sparkle dims and shrinks to a soft glow, and far away it is gone.
+- **Refined's Echo doubles, After Shock and Death Presence effects fade into the fog;** an Echo double becomes see-through in fog.
+- **Weaker graphics cards get 24 fog slices.**
+- **Scatter no longer bleaches lit fog to white.** Lit fog stays a coloured haze (Low a little, High more).
+- **Complex Fog drifts in two slow layers** instead of one.
+
+**What is not changed:** the game's own candle and torch flares, the After Shock glow on stunned enemies and Fade In's tar portals are not touched. If they still show through thick fog, tell us (this is on the live check list, not claimed as fixed). With the Playable Eileen hair fix, the soft edge of her hair may fog slightly more than the rest of her.
+
+**Known limits.** First tuning values, judged offline only: how thick the haze on the player is, and how quickly each Density thickens, may need a second round after you have looked at it in the game.
+
 ## v3.84.0 (new, not yet tested in game; the last tested version is v3.83.0)
 
 New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline (the build and the unit tests pass). It is the fog rework plus a second batch: mouse, Seen in Visions, HUD health bars, the randomizer menu and the rarity classes (below the fog part).

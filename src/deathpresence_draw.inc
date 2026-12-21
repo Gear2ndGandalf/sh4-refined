@@ -275,12 +275,15 @@ static int DpEmit(SpVtx *v, const DpCV *c, const Viewport8 *vp, int mode)
     v->rhw = 1.0f / h[3];
     v->u = c->u;
     v->v = c->v;
+    // v3.84.1 SHINE: drawn after the distance fog: the body (blended) alpha x, the highlights (additive) colour x what the fog
+    // left at this vertex's view depth (c->h[3]: the fog's w, the same 0x55BF50 column as DofPlayer's pw); 1 with no fog
+    const float fogK = FogSceneFactor(c->h[3]);
     if (mode == 0) {  // night vision: colour x 0 (v3.27.2: pitch black), alpha x 1.3 (at most 0.9); Thermal: x 0.08 (black)
-        const float cm = g_dpDiscLook == 2 ? 0.0f : g_dpDiscLook == 1 ? 0.08f : 1.0f, a = g_dpDiscLook == 2 ? (c->a * 1.3f < 0.9f ? c->a * 1.3f : 0.9f) : c->a;
+        const float cm = g_dpDiscLook == 2 ? 0.0f : g_dpDiscLook == 1 ? 0.08f : 1.0f, a = (g_dpDiscLook == 2 ? (c->a * 1.3f < 0.9f ? c->a * 1.3f : 0.9f) : c->a) * fogK;
         v->c = (DWORD)(FxSat(a) * 255.0f + 0.5f) << 24 | (DWORD)(FxSat(c->c[0] * cm) * 255.0f + 0.5f) << 16 |
                (DWORD)(FxSat(c->c[1] * cm) * 255.0f + 0.5f) << 8 | (DWORD)(FxSat(c->c[2] * cm) * 255.0f + 0.5f);
     } else {
-        const float g = c->a * g_dpHiGain;
+        const float g = c->a * g_dpHiGain * fogK;
         v->c = 0xFF000000u | (DWORD)(FxSat(g_dpHiRgb[0] * g) * 255.0f + 0.5f) << 16 |
                (DWORD)(FxSat(g_dpHiRgb[1] * g) * 255.0f + 0.5f) << 8 | (DWORD)(FxSat(g_dpHiRgb[2] * g) * 255.0f + 0.5f);
     }

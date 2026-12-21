@@ -152,8 +152,62 @@ static void TestFix1(void)  // v3.84 FIX1 F4 / F6 / F8
     FogArmVisit(&a); FogArmSet(&a, -1); CHECK(FogArmTake(&a, -1) == 0, "F8: -1 never arms (g_fxFrame skips -1)");
     a.frame = 20; FogArmVisit(&a); CHECK(FogArmTake(&a, 20) == 0, "F8: level load / first frame: a visit clears any old arm");
 }
+static float Absf(float x) { return x < 0.0f ? -x : x; }
+// v3.84.1 CORE (PLAN_3841 Revision 1 F6): the grid dimmed by depth, a near and a far lamp; Scatter capped per level and filter
+static void TestCore(void)
+{
+    int lv, d, st, sp, i, ch, s;
+    float mN, mF;
+    FogGridFactors(NULL, 0.0f, 0.0f, &mN, &mF);
+    CHECK(mN == 1.0f && mF == 1.0f, "no fog (Fog Off, or not drawn this frame): the game's grid exactly");
+    {
+        FogCurveT c;
+        memset(&c, 0, sizeof c);
+        FogGridFactors(&c, 0.0f, 0.0f, &mN, &mF);
+        CHECK(mN == 1.0f && mF == 1.0f, "a reset curve: the game's grid exactly");
+        FogGridFactors(&c, 0.1f, 0.9f, &mN, &mF);
+        CHECK(Absf(mN - 0.9f) < 1e-5f && Absf(mF - 0.1f) < 1e-5f, "Infrared Vision's lamp alone counts at its depths");
+    }
+    for (sp = 0; sp < FOGX_N; ++sp)
+        for (lv = FOG_LOW; lv < FOG_N; ++lv)
+            for (d = 0; d < FOGD_N; ++d)
+                for (st = 0; st < 2; ++st) {
+                    const float k = sp == FOGX_NONE ? 1.0f : st ? FogCplxSpecK(sp) : kFogSpecK[sp];
+                    FogCurveT c;
+                    unsigned char nearB, farB;
+                    if (!FogCurveMake(st, lv, d, 650.0f, 0.0f, k, &c)) continue;
+                    FogGridFactors(&c, 0.0f, 0.0f, &mN, &mF);
+                    CHECK(Absf(mN - (1.0f - c.veil)) < 1e-5f, "near sum x (1 - veil) (sp %d lv %d d %d st %d)", sp, lv, d, st);
+                    CHECK(mN >= 0.75f - 1e-5f, "near glow at most 25 %% dimmer than Fog Off (%.3f)", mN);
+                    CHECK(Absf(mF - (1.0f - FogCurveAt(&c, c.pw + c.B + 2.0f * c.L))) < 1e-5f && mF <= mN, "far sum x (1 - a(pw + B + 2 L))");
+                    nearB = FogGridScaleByte(200, mN), farB = FogGridScaleByte(200, mF);  // a lamp beside her, one across the room
+                    CHECK(nearB >= 149 && farB <= nearB, "a near lamp keeps its glow (%d), a far one sinks into the fog (%d)", nearB, farB);
+                    if (lv == FOG_THICK && sp == FOGX_NONE) CHECK(farB < 40, "Thick: a far lamp's glow mostly covered (%d)", farB);
+                }
+    for (s = 0; s < FOGS_N; ++s)
+        for (sp = 0; sp < FOGX_N; ++sp)
+            for (i = 0; i < NB; ++i) {
+                static const float L[3] = { 1.0f, 1.0f, 1.0f };
+                const float cap = s == FOGS_OFF ? 0.0f : (kFogLitCap[s] < kFogLitSpecCap[sp] ? kFogLitCap[s] : kFogLitSpecCap[sp]);
+                const unsigned o = FogLitColour(kBases[i], L, s, sp, 0);
+                if (s == FOGS_OFF) CHECK(o == kBases[i], "Scatter Off: the fog colour exactly (no light shows through)");
+                for (ch = 0; ch < 3; ++ch) {
+                    const float b = (float)Ch(kBases[i], ch);
+                    CHECK((float)Ch(o, ch) <= b + (255.0f - b) * cap + 1.0f, "lit <= fog + (white - fog) x cap (s %d sp %d base %06X ch %d)", s,
+                          sp, kBases[i], ch);
+                }
+            }
+    {
+        static const float L[3] = { 1.0f, 1.0f, 1.0f };
+        CHECK(Ch(FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_NONE, 0), 0) >= 215 && Ch(FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_NONE, 0), 0) <= 219,
+              "High: a bright lamp lifts dark fog to 0.85 of white");
+        CHECK(Ch(FogLitColour(0x0A0A0Au, L, FOGS_LOW, FOGX_NONE, 0), 0) <= 158, "Low: at most 0.6 of the way to white");
+        CHECK(Ch(FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_NV, 0), 0) <= 134, "Night Vision: at most 0.5");
+    }
+}
 int main(void)
 {
+    TestCore();
     TestFix1();
     TestDim();
     TestColour();

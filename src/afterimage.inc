@@ -848,14 +848,18 @@ static int AiRedraw(void *dev, FxSaved *sv, const Viewport8 *vp, int look, int *
     } else if (m && m == g_aiModelSeen && *(const void *const *)(m + 0xB4) == g_aiFileSeen && !(*(const WORD *)(m + 0xE4) & 4))  // v3.30 AS330: + file
         for (e = 0; e < g_aiEchoN; ++e) {
             const AiEcho *E = &g_aiEcho[e];
+            // v3.84.1 SHINE: drawn after the distance fog: the glow (additive) x, Thermal's heat (blended) alpha x what the fog
+            // left at the copy's drawn pelvis (FogFrameViewW: the fog's pw matrix); exactly 1 with no fog. Only the body redraw:
+            // the arcs, streaks and motes are fogged per point where they are drawn (deathpresence_sprites.inc DpSlAdd / DpRibbon)
+            const float fogK = FogSceneFactor(FogFrameViewW(AiBone((const float(*)[16])g_aiEchoMtx[e], HB_PELVIS)));
             if (look == 1) {  // Thermal: residual body heat, cooling to red along the chain, translucent
                 ThConsts(E->heat);
-                g_thC[5][3] = E->alpha;
+                g_thC[5][3] = E->alpha * fogK;
                 g_thPs = g_fxPs[FXT_HEAT];
                 g_thOpaque = 0;
                 g_thBiasOn = 0;
             } else {
-                AiGlowConsts(look == 3 ? kAiColSv : E->col, E->gain * (look == 2 ? AI_NV_K : look == 3 ? 0.8f : 1.0f));
+                AiGlowConsts(look == 3 ? kAiColSv : E->col, E->gain * fogK * (look == 2 ? AI_NV_K : look == 3 ? 0.8f : 1.0f));
             }
             if (!AiDrawSwapped(m, g_aiEchoMtx[e], look == 1)) {
                 AiFailNow("an echo redraw", g_gvFaultCode, g_gvFaultAt);

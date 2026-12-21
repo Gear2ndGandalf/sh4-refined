@@ -20,6 +20,11 @@ static const float kFogLitSpecK[FOGX_N] = { 1.0f, 0.6f, 0.0f, 0.0f, 0.5f };  // 
 #define FOG_LIT_W_FAR 0.6f
 #define FOG_LIT_GAIN 1.6f         // the light (0..1 of the grid's bytes, which stop at 230) x this before the screen add
 #define FOG_LIT_AGE_MAX 2u        // the copied bytes are used up to this many frames old (else no lamp term: flat fog)
+// v3.84.1 CORE (PLAN_3841 Revision 1 F6): the lamp term's cap per Scatter level (Off 0: no light shows through) and per filter
+// (lit = fog + (white - fog) x min(lamp x k x gain, cap)): lit fog never passes 0.85 of the way to white at High, 0.6 at Low;
+// Night Vision / Mono at most 0.5 (the phosphor gain comes later), Infrared 0.5, Thermal / Spirit 0 (their k is 0 already)
+static const float kFogLitCap[FOGS_N] = { 0.0f, 0.60f, 0.85f };
+static const float kFogLitSpecCap[FOGX_N] = { 1.0f, 0.50f, 0.0f, 0.0f, 0.50f };
 
 // the grid's geometry (0x433220 and 0x433C70): canvas 512 x 448, column i at x = 32 i, row j at y = 224 - 266.67 +
 // (j +- 0.25) x 48.48 (odd columns -0.25, even +0.25): the rows reach about 43 px past the top and the bottom
@@ -53,6 +58,20 @@ static float FogGridDim(float aTop, int near_)
     if (!(aTop > 0.0f)) return 1.0f;
     m = 1.0f - aTop * k;
     return m < 0.0f ? 0.0f : m > 1.0f ? 1.0f : m;
+}
+// v3.84.1 CORE (Revision 1 F6): the grid's two sums dimmed by the fog AT DEPTH: the near sum (rgb1, the 1200-range lamps round
+// her) x (1 - a(pw)) = 1 - veil, the far sum (rgb0) x (1 - a(pw + B + 2 L)). lampNear / lampFar: Infrared Vision's black lamp
+// plan at the same two depths (0: none); the larger alpha counts. c NULL or off and no lamp: 1, the game's grid
+static void FogGridFactors(const FogCurveT *c, float lampNear, float lampFar, float *mNear, float *mFar)
+{
+    float aN = 0.0f, aF = 0.0f;
+    if (c && c->on) {
+        aN = FogCurveAt(c, c->pw + c->wOff);
+        aF = FogCurveAt(c, c->pw + c->wOff + c->B + 2.0f * c->L);
+    }
+    if (lampNear > aN) aN = lampNear;
+    if (lampFar > aF) aF = lampFar;
+    *mNear = FogGridDim(aN, 1), *mFar = FogGridDim(aF, 0);
 }
 static unsigned char FogGridScaleByte(unsigned char b, float m)
 {
@@ -105,10 +124,13 @@ static float FogLitK(int scat, int spec, int dbg)
 static unsigned FogLitColour(unsigned base, const float L[3], int scat, int spec, int dbg)
 {
     const float k = FogLitK(scat, spec, dbg) * FOG_LIT_GAIN;
+    const float capS = scat > FOGS_OFF && scat < FOGS_N ? kFogLitCap[scat] : 0.0f;
+    const float capX = spec >= 0 && spec < FOGX_N ? kFogLitSpecCap[spec] : 1.0f;
+    const float cap = capS < capX ? capS : capX;  // v3.84.1 CORE (F6)
     float t[3], hue[3], mx;
     unsigned out = 0;
     int ch;
-    if (!(k > 0.0f)) return base & 0xFFFFFFu;
+    if (!(k > 0.0f) || !(cap > 0.0f)) return base & 0xFFFFFFu;
     for (ch = 0; ch < 3; ++ch) hue[ch] = (float)(base >> (16 - 8 * ch) & 255u);
     if (spec == FOGX_NV) {
         const float y = 0.299f * L[0] + 0.587f * L[1] + 0.114f * L[2];
@@ -120,7 +142,7 @@ static unsigned FogLitColour(unsigned base, const float L[3], int scat, int spec
     }
     for (ch = 0; ch < 3; ++ch) {
         float s = k * t[ch], v;
-        if (s > 1.0f) s = 1.0f;
+        if (s > cap) s = cap;  // v3.84.1 CORE (F6: was 1)
         if (s < 0.0f) s = 0.0f;
         v = hue[ch] + (255.0f - hue[ch]) * s + 0.5f;
         if (v > 255.0f) v = 255.0f;

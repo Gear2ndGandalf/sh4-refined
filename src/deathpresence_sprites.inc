@@ -108,6 +108,11 @@ static void DpSlAdd(const float p[3], float wr, float rot, int tex, int cell, in
     if (!(a > 0.004f)) return;
     GvXform(p, h);
     if (!GvScreen(h, vp, &x, &y)) return;  // also the w >= GV_NEAR_W near clip
+    // v3.84.1 SHINE: drawn after the distance fog: x what the fog left at its own view depth (h[3]: the fog's w, the same
+    // 0x55BF50 column as DofPlayer's pw). Premultiplied (DpColScale): x a = colour x a (additive) and alpha x a (blended).
+    // Exactly 1 with no fog. Death Presence, After Shock and Echo sprites all come through here.
+    a *= FogSceneFactor(h[3]);
+    if (!(a > 0.004f)) return;
     rx = wr * g_svPxX / h[3];
     ry = wr * g_svPxY / h[3];
     m = rx > ry ? rx : ry;
@@ -334,7 +339,7 @@ static void DpRibbon(const float (*P)[3], const float *w, const float *k, int n,
         Z[i] = SvZH(h), RHW[i] = 1.0f / h[3];
         HW[i] = w[i] * g_svPxX / h[3];
         if (HW[i] < minPx) HW[i] = minPx;
-        K[i] = k[i] * DpNearK(P[i], NULL) * g_svMul;
+        K[i] = k[i] * DpNearK(P[i], NULL) * g_svMul * FogSceneFactor(h[3]);  // v3.84.1 SHINE: additive: colour x the fog left at its depth (1 = no fog)
     }
     for (i = 0; i + 1 < n; ++i) {
         float nx[2], ny[2];
