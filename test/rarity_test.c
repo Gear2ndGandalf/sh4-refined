@@ -14,9 +14,11 @@
 #include <string.h>
 #include <math.h>
 #include <time.h>
+#define WT_CONST  // v3.85 CAL: writable class / share tables for dt384_ref.h's Ref384Inject (before weights_sim.h)
 #define DROP_PURE_ONLY
 #include "../src/drops.inc"
 #include "drops_v379_ref.h"
+#include "dt384_ref.h"  // v3.85 SH: v3.84.1's per-class arithmetic, frozen
 
 static int g_fail, g_n;
 static void Check(int ok, const char *what)
@@ -46,6 +48,7 @@ static unsigned g_vec[NRAND + 2][WT_N_MAX];  // 0 = kWtLSupply, 1 = kWtDefSupply
 static unsigned char g_defRar[WT_N_ITEMS];  // v3.84 RC: v3.79's allocation (see MakeVectors)
 static const unsigned char kSup379[9] = { WTD_COMMON, WTD_RARE, WTD_UNCOMMON, WTD_COMMON, WTD_COMMON, WTD_RARE, WTD_UNCOMMON, WTD_RARE, WTD_RARE };
 static DtTable g_tabDef, g_tabEdit;
+static double g_maxDiff384;  // v3.85 SH: the largest |new - v3.84.1| of one item's p at the defaults (float T's rounding)
 
 static int ClassOfRow(int row) { return kDtRowClass[row] == DTK_NONE ? DRC_WEAK : (int)kDtRowClass[row]; }
 static int BandMap(int b) { return b == REF_G ? DRG_WEAPON : b; }  // the old weapons band (3) is band 5 now
@@ -92,31 +95,32 @@ static void MakeVectors(void)
 static void Inv1Masses(void)
 {
     int v, row, lv, tilt, bad = 0, n = 0, cls, tbad = 0;
-    for (v = 0; v < NRAND + 2; ++v) {
-        const unsigned *s = g_vec[v];
-        int pass;
-        for (pass = 0; pass < 2; ++pass) {
-            const unsigned char *rar = g_defRar;  // v3.84 RC: NULL would mean the new defaults, which the frozen v3.79 code cannot follow; both passes pass v3.79's allocation
-            // v3.84 RC: DropWtMasses by CLASS can no longer equal v3.79 (the class table and the tilt reference D changed); its new properties are pinned
-            // below (T1'). Here the frozen v3.79 code is compared on the table path (DtNominalRaw / RefNominalRaw) and in the draws.
-            for (row = 0; row < DT_ROWS; ++row)
-                for (tilt = 0; tilt < 2; ++tilt)
-                    for (lv = 1; lv < DROP_LEVELS; ++lv) {
-                        int tb;
-                        for (tb = 0; tb < 2; ++tb) {
-                            DtTable w = tb ? g_tabEdit : g_tabDef;
-                            double a[DT_CELLS], b[DT_CELLS], sa, sb;
-                            int i, same;
-                            if (pass) memcpy(w.rar, g_defRar, sizeof w.rar);
-                            sa = DtNominalRaw(&w, kDropRates[lv].mult, row, s, tilt, a);
-                            sb = RefNominalRaw(&w, kDropRates[lv].mult, row, s, tilt, b);
-                            for (i = 0, same = Bits(sa, sb); i < DT_CELLS; ++i) same &= Bits(a[i], b[i]);
-                            ++n;
-                            if (!same && !bad++) printf("  nominal diverges: row %d level %d tilt %d vec %d table %s\n", row, lv, tilt, v, tb ? "edited" : "default");
-                        }
+    // v3.85 SH: v3.79's allocation and hand-set lists no longer give v3.79's (or v3.84's) numbers: the per-item model has no renormalisation
+    // (PLAN_385 answer 3). Pinned instead: at the DEFAULT shares and allocation, DtNominalRaw = v3.84.1's (dt384_ref.h) for every row x level
+    // x ClassTilt x table (default / edited numbers and cells), to 1e-12 relative (only the float T's rounding differs).
+    // v3.85 CAL: with v3.84.1's OWN classes and default shares injected (Ref384Inject): the new defaults moved the classes, the proof stays about the model
+    (void)v;
+    Ref384Inject();
+    for (row = 0; row < DT_ROWS; ++row)
+        for (tilt = 0; tilt < 2; ++tilt)
+            for (lv = 1; lv < DROP_LEVELS; ++lv) {
+                int tb;
+                for (tb = 0; tb < 2; ++tb) {
+                    DtTable w = tb ? g_tabEdit : g_tabDef;
+                    double a[DT_CELLS], b[DT_CELLS], sa, sb;
+                    int i, same;
+                    DtResetRar(&w);
+                    sa = DtNominalRaw(&w, kDropRates[lv].mult, row, kWtDefSupply, tilt, a);
+                    sb = Ref384NominalRaw(&w, kDropRates[lv].mult, row, kWtDefSupply, tilt, b);
+                    for (i = 0, same = fabs(sa - sb) <= 1e-7 * sb + 1e-15; i < DT_CELLS; ++i) {
+                        same &= fabs(a[i] - b[i]) <= 1e-7 * b[i] + 1e-15;
+                        if (fabs(a[i] - b[i]) > g_maxDiff384) g_maxDiff384 = fabs(a[i] - b[i]);
                     }
-        }
-    }
+                    ++n;
+                    if (!same && !bad++) printf("  nominal diverges from v3.84.1: row %d level %d tilt %d table %s\n", row, lv, tilt, tb ? "edited" : "default");
+                }
+            }
+    Ref384Restore();
     // v3.84 RC T1': at the default shares and the default allocation every class's mass equals its chance (weapons: none), every row sums to the class's 25 %
     for (lv = 1; lv < DROP_LEVELS; ++lv)
         for (cls = 0; cls < DRC_N; ++cls) {
@@ -129,9 +133,33 @@ static void Inv1Masses(void)
         }
     Check(!tbad, "1: T1': at the default shares every band's mass equals its class chance, weapons none, and the row sums to 25 % x the level's multiplier");
     printf("  masses / nominal: %d comparisons\n", n);
-    Check(!bad, "1: v3.79's allocation and numbers: DtNominalRaw p[34] is bit-equal to v3.79's (tilt reference D = kWtDefSupply)");
+    printf("  v3.84.1 compare: %d tables, largest item difference %.3g\n", n, g_maxDiff384);
+    Check(!bad && n > 0, "1: v3.85 SH: the default shares and allocation: DtNominalRaw p[34] = v3.84.1's (1e-7 relative) (every row x level x tilt, default and edited table)");
 }
 
+// v3.85 SH: one roll for the game and the graph: the decision read straight off DtNominal (the Chances pages' numbers): u (draw 12) walks
+// every item's p in the order mythic, legendary, rare, uncommon, common, weapons; the item hit drops when eligible, else no drop
+static int GraphWalk(int lv, const DtTable *t, int row, unsigned key, const DropWtIn *in, DropWtOut *o)
+{
+    static const int ord[DRW_N] = { DRG_MYTHIC, DRG_LEGENDARY, DRG_RARE, DRG_UNCOMMON, DRG_COMMON, DRG_WEAPON };
+    double p[DT_CELLS], acc = 0.0, sum = DtNominal(t, kDropRates[lv].mult, row, in->s, in->tilt, p);
+    const float u = DropU01(key, 12);
+    int j, i, e = -1;
+    memset(o, 0, sizeof *o);
+    o->band = o->entry = -1;
+    if (!((double)u < sum)) return o->outcome = DWO_LOST, 0;
+    for (j = 0; j < DRW_N && e < 0; ++j)
+        for (i = 0; i < DT_CELLS; ++i) {
+            if (t->rar[i] != ord[j] || !(p[i] > 0.0)) continue;
+            acc += p[i];
+            if ((double)u < acc) { e = i; break; }
+        }
+    if (e < 0) return o->outcome = DWO_BAD, -1;
+    o->band = t->rar[e];
+    if (!(in->elig >> e & 1u)) return o->outcome = DWO_NONE, 0;
+    o->outcome = DWO_ITEM, o->entry = e;
+    return kWtItems[e].item;
+}
 // ---- invariant 1, part b: the whole draw
 static void Inv1Draw(void)
 {
@@ -162,9 +190,9 @@ static void Inv1Draw(void)
                             for (k = 0; k < keys; ++k) {
                                 const unsigned key = (unsigned)Rnd() ^ (unsigned)(k * 2654435761u);
                                 DropWtOut a, b;
-                                const int ia = DropDecideRow(lv, cls, table, row, key, &in, &a), ib = RefDecideRow(lv, cls, table, row, key, &in, &b);
+                                const int ia = DropDecideRow(lv, cls, table, row, key, &in, &a), ib = GraphWalk(lv, table, row, key, &in, &b);
                                 ++cmp;
-                                if (ia != ib || !SameOut(&b, &a)) {
+                                if (ia != ib || a.outcome != b.outcome || a.band != b.band || (ia && a.entry != b.entry)) {
                                     if (!bad++)
                                         printf("  DRAW DIVERGES: row %d level %d tilt %d share vector %d (%s) mask %d key %08X: ref item %02X outcome %d band %d, got item %02X outcome %d band %d (table %s)\n",
                                                row, lv, tilt, v, v == 0 ? "L_supply" : v == 1 ? "default" : "random", mk, key, ib, b.outcome, b.band, ia, a.outcome, a.band,
@@ -176,7 +204,7 @@ static void Inv1Draw(void)
         }
     }
     printf("  draws: %lld decisions compared, %lld differ (%.1f s)\n", cmp, bad, (double)(clock() - t0) / CLOCKS_PER_SEC);
-    Check(!bad, "1: default allocation: DropDecideRow (item, outcome, path, band, redraw, entry, counts) equals v3.79's for every row x level x tilt x share vector x key x mask");
+    Check(!bad && cmp > 0, "1: v3.85 SH: DropDecideRow (item, outcome, band, entry) = the walk over the graph's own DtNominal p (ineligible = no drop) for every row x level x tilt x share vector x key x mask");
 }
 
 // ---- invariant 2: numbers
@@ -329,7 +357,12 @@ static void Inv56Moves(void)
             x = AnySum(&a, row, g_vec[v], 1), y = AnySum(&b, row, g_vec[v], 1);
             ++n;
             if (v >= 2 && !(g_vec[v][0] && g_vec[v][2] && g_vec[v][3] && g_vec[v][6] && g_vec[v][1])) continue;  // (only vectors that keep a share in every band)
-            ok &= fabs(x - y) < 1e-12 * (1.0 + x);
+            {  // v3.85 SH: the any-item chance changes by exactly the two movers' new parts minus their old (the difference is No Drop)
+                const float c0 = DtChanceF(a.num[row][0]), c1 = DtChanceF(a.num[row][1]), c2 = DtChanceF(a.num[row][2]);
+                const double dk = c2 * DtItemPart(2, WTD_RARE, g_vec[v]) - (a.rar[2] == WTD_UNCOMMON ? c1 * DtItemPart(2, WTD_UNCOMMON, g_vec[v]) : (double)DtChanceF(a.num[row][a.rar[2]]) * DtItemPart(2, a.rar[2], g_vec[v]));
+                const double dd = c1 * DtItemPart(0, WTD_UNCOMMON, g_vec[v]) - (a.rar[0] == WTD_COMMON ? c0 * DtItemPart(0, WTD_COMMON, g_vec[v]) : (double)DtChanceF(a.num[row][a.rar[0]]) * DtItemPart(0, a.rar[0], g_vec[v]));
+                ok &= x > 1.0 || y > 1.0 || fabs((y - x) - (dk + dd)) < 1e-12 * (1.0 + x);
+            }
             // a band with a chance and no item changes nothing (D2)
             {
                 DtTable c = a;
@@ -337,7 +370,7 @@ static void Inv56Moves(void)
                 ok &= Bits(AnySum(&c, row, g_vec[v], 1), x) && Bits(AnySum(&c, row, g_vec[v], 0), AnySum(&a, row, g_vec[v], 0));
             }
         }
-    Check(ok && n > 0, "5: moving items between bands that keep an item leaves the any-item chance (ClassTilt 1) alone; an empty band with a chance changes nothing");
+    Check(ok && n > 0, "5: v3.85 SH: a move changes the any-item chance by exactly the movers' new minus old parts (No Drop takes it); an empty band with a chance changes nothing");
     // D2 in the draw: the same decisions with and without the empty band's chance
     {
         DtTable a = g_tabDef, c;
@@ -358,11 +391,17 @@ static void Inv56Moves(void)
     {
         DtTable a = g_tabDef, b;
         double x, y;
+        DtResetRar(&a);  // v3.85 SH: the default allocation (v3.79's put the weapons By Share, whose term moves with T)
         a.num[3][DTG_LEGENDARY] = 3000;
         b = a;
         DtSetRar(&b, DtItemFind("Bat", 3), WTD_LEGENDARY);
         x = AnySum(&a, 3, kWtDefSupply, 1), y = AnySum(&b, 3, kWtDefSupply, 1);
-        Check(fabs((y - x) - DtChanceF(3000)) < 1e-6, "5: a legendary band that holds an item adds its chance to the any-item chance");
+        {  // v3.85 SH: the Bat takes Legendary's mean member (3 % / the default Legendary count) and gives up its old part
+            double pa[DT_CELLS];
+            const int bat = DtItemFind("Bat", 3);
+            DtNominalRaw(&a, 1.0f, 3, kWtDefSupply, 1, pa);
+            Check(fabs((y - x) - ((double)DtChanceF(3000) / DtBandN(WTD_LEGENDARY) - pa[bat])) < 1e-12, "5: a Bat moved to Legendary adds Legendary's mean member and frees its old part");
+        }
     }
     // 6: weapons leaving the weapons band
     {
@@ -407,7 +446,7 @@ static void Inv7Store(void)
     Check(len && lines == 0, "7: [DropRarity] of the default table has no item line");
     DtSetRar(&a, DtItemFind("Bat", 3), WTD_MYTHIC);
     DtSetRar(&a, DtItemFind("Kit", 3), WTD_LEGENDARY);
-    DtSetRar(&a, DtItemFind("Pistol", 6), WTD_COMMON);  // = default (v3.84 RC: Common): not written
+    DtSetRar(&a, DtItemFind("Pistol", 6), WTD_UNCOMMON);  // = default (v3.85 CAL: Uncommon): not written
     len = DtFormatRaritySect(&a, NULL, 0, buf, sizeof buf);
     for (p = buf, lines = 0, ok = 1; len && *p; p += strlen(p) + 1)
         if (*p != ';') ++lines, ok &= !strcmp(p, "Kit=Legendary") || !strcmp(p, "Bat=Mythic");
@@ -458,7 +497,8 @@ static void InvTables(void)
             DropWtOut o;
             if (DropDecideRow(DROP_NORMAL, DRC_NAMED, &t, 3, (unsigned)k * 2654435761u, &in, &o) == kWtItems[bat].item) ++got, band &= o.band == DRG_MYTHIC;
         }
-        Check(band && got > 6200 && got < 6600, "end to end: a Mythic Bat with a 20 % mythic chance drops 16 % of 40000 rolls (6403 on this fixed key set; v3.84 RC T1' with the v3.79 allocation and numbers; was 5352 / 4636), as band mythic");
+        printf("  Mythic Bat: %d of 40000\n", got);
+        Check(band && got > 2467 && got < 2867, "end to end: v3.85 SH: a Mythic Bat with a 20 % mythic chance drops 20 % / 3 = 6.67 % of 40000 rolls (4 sigma; was 6403 under T1'), as band mythic");
     }
 }
 

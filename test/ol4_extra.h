@@ -122,7 +122,7 @@ static const char *const kOl4Extra[] = {
     "Only one monitor is connected now.",
     "Paste Here: Enter gives it to this enemy.",
     "Paste to Family: Enter twice, to its class.",
-    "Pie: slices of all drops.",
+    "Pie: all enemies averaged. One enemy: Enemy Drops.",
     "Pie: slices of its drops.",
     "Pie: slices of the list.",
     "Pin single items. Beats Rarity and Drops.",

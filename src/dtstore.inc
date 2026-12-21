@@ -265,6 +265,16 @@ static int DtEditCommon(void)  // after a change under the lock
     DtChangedLocked();
     return 1;
 }
+// v3.85 SH (REVISION 1 F1): wtstore.inc WtEdit's clamp for a Supply share step: 1 = sNew may stand (no enemy's any-item chance at Normal
+// passes 100 % that did not before), 0 = refuse the step. Called under GpLock (re-entrant).
+static int DtShareStepFits(const unsigned *sOld, const unsigned *sNew, int tilt)
+{
+    int r;
+    GpLock();
+    r = DtSharesFit(&g_dtT, sOld, sNew, tilt);
+    GpUnlock();
+    return r;
+}
 static int DtEditNum(int row, int g, int value)  // thousandths of a percent; returns the value stored (-1 = bad)
 {
     unsigned s[WT_N_MAX];
@@ -286,10 +296,13 @@ static int DtAllocIsDefault(void)  // v3.80 G1: no item sits in another rarity (
     return r;
 }
 static int DtEditRar(int item, int g)  // v3.80 G1: the rarity of an item (WTD_*); returns the value stored (-1 = bad, a supply given Weapon)
-{
-    int r;
+{                                      // v3.85 SH: DT_SET_OVER (-2) = refused by the clamp (some enemy's chance would pass 100 %)
+    unsigned s[WT_N_MAX];
+    int flags, r;
+    memset(s, 0, sizeof s);
+    flags = WtSupplyShares(s);
     GpLock();
-    r = DtSetRar(&g_dtT, item, g);
+    r = DtSetRarFit(&g_dtT, item, g, s, (flags & WTP_TILT) != 0);
     if (g_dtT.dirty) DtEditCommon();
     GpUnlock();
     return r;

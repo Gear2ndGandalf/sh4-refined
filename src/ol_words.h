@@ -1219,14 +1219,26 @@
 #define OLW_HEALTHBARS_PLACEMENT_VD_HUD              "HUD: a list at the right edge; your target first."  /* Interface > Health Bars / Placement / HUD */
 #define OLW_CHANCES_PRESET_L                         "Preset"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_D                         "Enter loads it; see the table."  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_V_CLASSIC                 "Classic"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_CLASSIC                "Classic: every default."  /* Randomizer > Chances / Preset / Classic */
-#define OLW_CHANCES_PRESET_V_SCARCE                  "Scarce"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_SCARCE                 "Scarce: fewer pickups, drops."  /* Randomizer > Chances / Preset / Scarce */
-#define OLW_CHANCES_PRESET_V_BRUTAL                  "Brutal"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_BRUTAL                 "Brutal: more ghosts, harder."  /* Randomizer > Chances / Preset / Brutal */
+#define OLW_CHANCES_PRESET_V_VANILLA                 "Vanilla"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_VANILLA                "Vanilla: the original: no drops, nobody follows."  /* Randomizer > Chances / Preset / Vanilla */
 #define OLW_CHANCES_PRESET_V_GENEROUS                "Generous"  /* Randomizer > Chances / Preset */
-#define OLW_CHANCES_PRESET_VD_GENEROUS               "Generous: more drops, items."  /* Randomizer > Chances / Preset / Generous */
+#define OLW_CHANCES_PRESET_VD_GENEROUS               "Generous: 1 in 2 drops, better finds, more healing."  /* Randomizer > Chances / Preset / Generous */
+#define OLW_CHANCES_PRESET_V_CASUAL                  "Casual"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_CASUAL                 "Casual: 1 in 4 drops; foes stay dead and give up."  /* Randomizer > Chances / Preset / Casual */
+#define OLW_CHANCES_PRESET_V_CLASSIC                 "Classic"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_CLASSIC                "Classic: SH4 Refined's defaults, as shipped."  /* Randomizer > Chances / Preset / Classic */
+#define OLW_CHANCES_PRESET_V_SCARCE                  "Scarce"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_SCARCE                 "Scarce: 1 in 8 drops and less healing."  /* Randomizer > Chances / Preset / Scarce */
+#define OLW_CHANCES_PRESET_V_BALANCED                "Balanced"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_BALANCED               "Balanced: x2 enemies, the same drops from each."  /* Randomizer > Chances / Preset / Balanced */
+#define OLW_CHANCES_PRESET_V_HUNTED                  "Hunted"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_HUNTED                 "Hunted: x2 relentless enemies, back in every room."  /* Randomizer > Chances / Preset / Hunted */
+#define OLW_CHANCES_PRESET_V_HAUNTED                 "Haunted"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_HAUNTED                "Haunted: far more victims' ghosts; 1 in 8 drops."  /* Randomizer > Chances / Preset / Haunted */
+#define OLW_CHANCES_PRESET_V_BRUTAL                  "Brutal"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_BRUTAL                 "Brutal: x3 enemies, more ghosts, poor finds, 1 in 8."  /* Randomizer > Chances / Preset / Brutal */
+#define OLW_CHANCES_PRESET_V_NIGHTMARE               "Nightmare"  /* Randomizer > Chances / Preset */
+#define OLW_CHANCES_PRESET_VD_NIGHTMARE              "Nightmare: x4 random foes, mostly ghosts; 1 in 16."  /* Randomizer > Chances / Preset / Nightmare */
 #define OLW_CHANCES_ENEMY_DROPS_L                    "Enemy Drops"  /* Randomizer > Chances / Enemy Drops */
 #define OLW_CHANCES_ENEMY_DROPS_D                    "What a kill leaves, how often."  /* Randomizer > Chances / Enemy Drops */
 #define OLW_CHANCES_ITEM_RARITY_L                    "Item Rarity"  /* Randomizer > Chances / Item Rarity */
@@ -1309,12 +1321,12 @@
 #define OLW_RARITY_RARITY_V_MYTHIC                   "Mythic"  /* Chances > Item Rarity / Rarity */
 #define OLW_RARITY_RARITY_V_ANY_KILL                 "Any Kill"  /* Chances > Item Rarity / Rarity */
 #define OLW_RARITY_SHARE_L                           "Share"  /* Chances > Item Rarity / Share */
-#define OLW_RARITY_SHARE_D                           "Its share among its rarity."  /* Chances > Item Rarity / Share */
+#define OLW_RARITY_SHARE_D                           "Its part of its rarity's chance per kill."  /* Chances > Item Rarity / Share */
 #define OLW_RARITY_SHARE_V_0_0                       "0.0 %"  /* Chances > Item Rarity / Share */
 #define OLW_RARITY_SHARE_V_0_1                       "0.1 %"  /* Chances > Item Rarity / Share */
 #define OLW_RARITY_SHARE_V_100_0                     "100.0 %"  /* Chances > Item Rarity / Share */
 #define OLW_RARITY_ALL_WEAPONS_L                     "All Weapons"  /* Chances > Item Rarity / All Weapons */
-#define OLW_RARITY_ALL_WEAPONS_D                     "The 25 weapons' part, together."  /* Chances > Item Rarity / All Weapons */
+#define OLW_RARITY_ALL_WEAPONS_D                     "The weapons' chance per average kill, together."  /* Chances > Item Rarity / All Weapons */
 #define OLW_RARITY_ALL_WEAPONS_V_0_0                 "0.0 %"  /* Chances > Item Rarity / All Weapons */
 #define OLW_RARITY_ALL_WEAPONS_V_0_1                 "0.1 %"  /* Chances > Item Rarity / All Weapons */
 #define OLW_RARITY_ALL_WEAPONS_V_100_0               "100.0 %"  /* Chances > Item Rarity / All Weapons */
@@ -1323,7 +1335,7 @@
 #define OLW_RARITY_GRAPH_V_BARS                      "Bars"  /* Chances > Item Rarity / Graph */
 #define OLW_RARITY_GRAPH_VD_BARS                     "Bars: one bar for each item."  /* Chances > Item Rarity / Graph / Bars */
 #define OLW_RARITY_GRAPH_V_PIE                       "Pie"  /* Chances > Item Rarity / Graph */
-#define OLW_RARITY_GRAPH_VD_PIE                      "Pie: slices of all drops."  /* Chances > Item Rarity / Graph / Pie */
+#define OLW_RARITY_GRAPH_VD_PIE                      "Pie: all enemies averaged. One enemy: Enemy Drops."  /* Chances > Item Rarity / Graph / Pie */
 #define OLW_RARITY_GRAPH_V_STRIP                     "Strip"  /* Chances > Item Rarity / Graph */
 #define OLW_RARITY_GRAPH_VD_STRIP                    "Strip: all drops in one strip."  /* Chances > Item Rarity / Graph / Strip */
 #define OLW_RARITY_GRAPH_V_TILES                     "Tiles"  /* Chances > Item Rarity / Graph */
@@ -2783,14 +2795,26 @@
     X('D', OLW_HEALTHBARS_PLACEMENT_VD_HUD, "OLW_HEALTHBARS_PLACEMENT_VD_HUD") \
     X('L', OLW_CHANCES_PRESET_L, "OLW_CHANCES_PRESET_L") \
     X('D', OLW_CHANCES_PRESET_D, "OLW_CHANCES_PRESET_D") \
+    X('V', OLW_CHANCES_PRESET_V_VANILLA, "OLW_CHANCES_PRESET_V_VANILLA") \
+    X('D', OLW_CHANCES_PRESET_VD_VANILLA, "OLW_CHANCES_PRESET_VD_VANILLA") \
+    X('V', OLW_CHANCES_PRESET_V_GENEROUS, "OLW_CHANCES_PRESET_V_GENEROUS") \
+    X('D', OLW_CHANCES_PRESET_VD_GENEROUS, "OLW_CHANCES_PRESET_VD_GENEROUS") \
+    X('V', OLW_CHANCES_PRESET_V_CASUAL, "OLW_CHANCES_PRESET_V_CASUAL") \
+    X('D', OLW_CHANCES_PRESET_VD_CASUAL, "OLW_CHANCES_PRESET_VD_CASUAL") \
     X('V', OLW_CHANCES_PRESET_V_CLASSIC, "OLW_CHANCES_PRESET_V_CLASSIC") \
     X('D', OLW_CHANCES_PRESET_VD_CLASSIC, "OLW_CHANCES_PRESET_VD_CLASSIC") \
     X('V', OLW_CHANCES_PRESET_V_SCARCE, "OLW_CHANCES_PRESET_V_SCARCE") \
     X('D', OLW_CHANCES_PRESET_VD_SCARCE, "OLW_CHANCES_PRESET_VD_SCARCE") \
+    X('V', OLW_CHANCES_PRESET_V_BALANCED, "OLW_CHANCES_PRESET_V_BALANCED") \
+    X('D', OLW_CHANCES_PRESET_VD_BALANCED, "OLW_CHANCES_PRESET_VD_BALANCED") \
+    X('V', OLW_CHANCES_PRESET_V_HUNTED, "OLW_CHANCES_PRESET_V_HUNTED") \
+    X('D', OLW_CHANCES_PRESET_VD_HUNTED, "OLW_CHANCES_PRESET_VD_HUNTED") \
+    X('V', OLW_CHANCES_PRESET_V_HAUNTED, "OLW_CHANCES_PRESET_V_HAUNTED") \
+    X('D', OLW_CHANCES_PRESET_VD_HAUNTED, "OLW_CHANCES_PRESET_VD_HAUNTED") \
     X('V', OLW_CHANCES_PRESET_V_BRUTAL, "OLW_CHANCES_PRESET_V_BRUTAL") \
     X('D', OLW_CHANCES_PRESET_VD_BRUTAL, "OLW_CHANCES_PRESET_VD_BRUTAL") \
-    X('V', OLW_CHANCES_PRESET_V_GENEROUS, "OLW_CHANCES_PRESET_V_GENEROUS") \
-    X('D', OLW_CHANCES_PRESET_VD_GENEROUS, "OLW_CHANCES_PRESET_VD_GENEROUS") \
+    X('V', OLW_CHANCES_PRESET_V_NIGHTMARE, "OLW_CHANCES_PRESET_V_NIGHTMARE") \
+    X('D', OLW_CHANCES_PRESET_VD_NIGHTMARE, "OLW_CHANCES_PRESET_VD_NIGHTMARE") \
     X('L', OLW_CHANCES_ENEMY_DROPS_L, "OLW_CHANCES_ENEMY_DROPS_L") \
     X('D', OLW_CHANCES_ENEMY_DROPS_D, "OLW_CHANCES_ENEMY_DROPS_D") \
     X('L', OLW_CHANCES_ITEM_RARITY_L, "OLW_CHANCES_ITEM_RARITY_L") \
@@ -3826,10 +3850,16 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("healthbars", "Opacity", OLW_HEALTHBARS_OPACITY_D, OLW_HEALTHBARS_OPACITY_V_100, OLW_HEALTHBARS_OPACITY_VD_100) \
     X("healthbars", "Placement", OLW_HEALTHBARS_PLACEMENT_D, OLW_HEALTHBARS_PLACEMENT_V_ENEMY, OLW_HEALTHBARS_PLACEMENT_VD_ENEMY) \
     X("healthbars", "Placement", OLW_HEALTHBARS_PLACEMENT_D, OLW_HEALTHBARS_PLACEMENT_V_HUD, OLW_HEALTHBARS_PLACEMENT_VD_HUD) \
+    X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_VANILLA, OLW_CHANCES_PRESET_VD_VANILLA) \
+    X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_GENEROUS, OLW_CHANCES_PRESET_VD_GENEROUS) \
+    X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_CASUAL, OLW_CHANCES_PRESET_VD_CASUAL) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_CLASSIC, OLW_CHANCES_PRESET_VD_CLASSIC) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_SCARCE, OLW_CHANCES_PRESET_VD_SCARCE) \
+    X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_BALANCED, OLW_CHANCES_PRESET_VD_BALANCED) \
+    X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_HUNTED, OLW_CHANCES_PRESET_VD_HUNTED) \
+    X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_HAUNTED, OLW_CHANCES_PRESET_VD_HAUNTED) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_BRUTAL, OLW_CHANCES_PRESET_VD_BRUTAL) \
-    X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_GENEROUS, OLW_CHANCES_PRESET_VD_GENEROUS) \
+    X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_NIGHTMARE, OLW_CHANCES_PRESET_VD_NIGHTMARE) \
     X("drops", "Drop Rate", OLW_DROPS_DROP_RATE_D, OLW_DROPS_DROP_RATE_V_OFF, OLW_DROPS_DROP_RATE_VD_OFF) \
     X("drops", "Drop Rate", OLW_DROPS_DROP_RATE_D, OLW_DROPS_DROP_RATE_V_X0_25, OLW_DROPS_DROP_RATE_VD_X0_25) \
     X("drops", "Drop Rate", OLW_DROPS_DROP_RATE_D, OLW_DROPS_DROP_RATE_V_X0_5, OLW_DROPS_DROP_RATE_VD_X0_5) \

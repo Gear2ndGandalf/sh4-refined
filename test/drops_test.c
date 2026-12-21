@@ -958,9 +958,9 @@ static void TestWeights365(void)
     const unsigned char *g3 = Rar379();
     printf("---- v3.65 RZ365D: Supply Weights and weapon drops\n");
     // the tables
-    Check(DropWtD(DRG_COMMON) == 8290 && DropWtD(DRG_UNCOMMON) == 1400 && DropWtD(DRG_RARE) == 240 && DropWtD(DRG_LEGENDARY) == 40 &&
-              DropWtD(DRG_MYTHIC) == 30 && DropWtD(DRG_WEAPON) == 0 && DropWtD(DRG_COMMON) == DtBandD(DTG_COMMON) && DropWtD(DRG_MYTHIC) == DtBandD(DTG_MYTHIC),
-          "weights: D_g = the default shares' class sums 8290 / 1400 / 240 / 40 / 30 (weapons 0; v3.84 RC tilt T1')");
+    Check(DropWtD(DRG_COMMON) == 1896 && DropWtD(DRG_UNCOMMON) == 1538 && DropWtD(DRG_RARE) == 2529 && DropWtD(DRG_LEGENDARY) == 2549 &&
+              DropWtD(DRG_MYTHIC) == 1488 && DropWtD(DRG_WEAPON) == 0 && DropWtD(DRG_COMMON) == DtBandD(DTG_COMMON) && DropWtD(DRG_MYTHIC) == DtBandD(DTG_MYTHIC),
+          "weights: D_g = the default shares' class sums 1896 / 1538 / 2529 / 2549 / 1488 (weapons 0; v3.85 CAL2: pinned on the new classes and shares, weapons 20 bp)");
     ok = 1;
     for (i = 0; i < WT_N_SUPPLY; ++i) {
         const int it = kWtSupply[i].item, g = kWtSupply[i].drop;

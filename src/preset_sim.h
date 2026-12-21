@@ -33,7 +33,7 @@ typedef struct { int pk; char value[PS_VALUE_MAX + 1]; } PsEntry;
 // allocation (a missing line = the item's default); a file without it leaves the allocation alone. Its lines are ordinary table keys
 // (kPkKeys "DropRarity"), so they are whitelisted and value-checked like the rest; the undo record keeps the player's whole section.
 #define PS_FINE_MAX 24576
-typedef struct { PsEntry e[PK_N]; int n, skipped; char desc[128], author[64]; int dropSeen, rarSeen, fineLen, fineN; char fine[PS_FINE_MAX]; } PsFile;
+typedef struct { PsEntry e[PK_N]; int n, skipped; char desc[128], author[64], diff[16]; int dropSeen, rarSeen, fineLen, fineN; char fine[PS_FINE_MAX]; } PsFile;  // v3.85 PS: + diff
 typedef void (*PsSkipFn)(void *ctx, int why, const char *sect, const char *key);
 
 // ---------------------------------------------------------------- small helpers
@@ -277,6 +277,7 @@ static void PsFileInit(PsFile *f)
     f->skipped = 0;
     f->desc[0] = 0;
     f->author[0] = 0;
+    f->diff[0] = 0;
     f->dropSeen = f->rarSeen = f->fineLen = f->fineN = 0;
     f->fine[0] = f->fine[1] = 0;
 }
@@ -314,6 +315,15 @@ static void PsAdd(PsFile *f, int pk, const char *value)
     ++f->n;
 }
 
+// v3.85 PS (V385_PRESETS rule 2): a preset's / pack's [Randomizer] Enemies=Same World switches Enemies on only when it is Off; a player who
+// already has Same World or All Worlds keeps it. cur = the ini's value (NULL or "" = absent = the default Off). 1 = keep cur (do not write).
+static int PsKeepCur(const char *sect, const char *key, const char *val, const char *cur)
+{
+    if (!sect || !key || !val || PsICmp(sect, "Randomizer") || PsICmp(key, "Enemies") || PsICmp(val, "Same World")) return 0;
+    if (!cur || !cur[0]) return 0;
+    return PsICmp(cur, "Off") != 0 && strcmp(cur, "0") != 0 && PsICmp(cur, "No") != 0 && PsICmp(cur, "False") != 0;
+}
+
 // ---------------------------------------------------------------- the preset file (4.3)
 static int PsParse(const char *text, size_t len, PsFile *out, PsSkipFn onSkip, void *ctx)
 {
@@ -339,6 +349,7 @@ static int PsParse(const char *text, size_t len, PsFile *out, PsSkipFn onSkip, v
         if (!PsICmp(sect, "Preset")) {  // the preset's own lines: never reported
             if (!PsICmp(key, "Description")) PsCopyAscii(out->desc, sizeof out->desc, val);
             else if (!PsICmp(key, "Author")) PsCopyAscii(out->author, sizeof out->author, val);
+            else if (!PsICmp(key, "Difficulty")) PsCopyAscii(out->diff, sizeof out->diff, val);  // v3.85 PS: a suggestion line only
             continue;
         }
         if (strlen(key) > 63) {

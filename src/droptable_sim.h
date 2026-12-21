@@ -35,6 +35,13 @@ static const unsigned kDtClassNum[DTK_N][DTG_N] = {
 static const unsigned kDtOldClassNum383[DTK_N][DTG_N] = {
     { 23854, 1042, 104, 0, 0 }, { 20625, 4167, 208, 0, 0 }, { 16146, 8333, 521, 0, 0 }, { 10417, 8333, 6250, 0, 0 }, { 14584, 8333, 2083, 0, 0 },
 };
+// v3.85 CAL (F3): an exact copy of v3.84.0 / v3.84.1's default class rows (INV_RARITY 5.1). CAL left the five rows as they were (the new classes
+// and shares meet the weapons' 5 % and the class order with them), so today they equal kDtClassNum; the copy stays so a later change of kDtClassNum
+// cannot lose the v3.84 default: a row equal to its own class's row here reads as the new default (DtIsOldDefaultRow), nothing is written.
+static const unsigned kDtOldClassNum384[DTK_N][DTG_N] = {
+    { 21250, 3000, 600, 100, 50 }, { 17575, 6000, 1200, 150, 75 }, { 15025, 8000, 1600, 250, 125 }, { 10500, 8000, 5000, 1000, 500 },
+    { 11000, 8000, 3500, 1500, 1000 },
+};
 // v3.83 DS: the class table of v3.38 DR338c .. v3.82.1 (sum 12 000 each). A [DropTable] row that equals its OWN class's row here is "still the old
 // default": every load reads it as the new default (DtParseSections); nothing is written because of it. Also what every shipped preset text of
 // v3.78 / v3.80 / v3.82 carries on the rows they did not change (Classic, Brutal, and the unchanged rows of Scarce / Generous).
@@ -68,13 +75,15 @@ static int DtIsOldDefaultRow(int row, const unsigned *num)
 {
     const unsigned char k = row >= 0 && row < DT_ROWS ? kDtRowClass[row] : (unsigned char)DTK_NONE;
     int g;
-    int a = 1, b = 1;  // v3.84 RC: (a) v3.38 .. v3.82.1's row, (b) v3.83 .. v3.84's row of the same class
+    int a = 1, b = 1, c = 1, same = 1;  // (a) v3.38 .. v3.82.1's row, (b) v3.83.0 .. v3.83.x's row, (c) v3.84.0 / v3.84.1's row (v3.85 CAL F3) of the same class
     if (k == DTK_NONE) return 0;
     for (g = 0; g < DTG_N; ++g) {
         if (num[g] != kDtOldClassNum[k][g]) a = 0;
         if (num[g] != kDtOldClassNum383[k][g]) b = 0;
+        if (num[g] != kDtOldClassNum384[k][g]) c = 0;
+        if (num[g] != kDtClassNum[k][g]) same = 0;
     }
-    return a || b;
+    return a || b || (c && !same);  // (c) is a no-op while kDtClassNum = v3.84's rows: a row already equal to the new default is not "read by the rule"
 }
 // a stored number as the float chance on Normal (division of two exact floats: the nearest float of the decimal, as the
 // literals of kDropClassNormal)
@@ -232,37 +241,115 @@ static float DtMasses(const float *ch, const unsigned *s, const unsigned char *r
     return T;
 }
 
-// ---------------------------------------------------------------- the nominal chances
-// Every item eligible (v3.79 R3: Pistol and Torch too; the runtime mask in drops.inc keeps an unanswered one out of a roll). mult = the level factor (kDropRates.mult: Rare 0.5,
-// Normal 1, Abundant 2). ClassTilt 1 (tilt): the item's share of ALL its band's entries that can ever drop, of the band's
-// mass (DtMasses with the row's three chances); ClassTilt 0: T x share / 10000. A hand-set cell replaces its item's
-// value by cell x mult; nothing else moves. p[34] (doubles). DtNominalRaw returns the sum as it is; DtNominal scales
-// everything down to sum 1.0 when it is above (the roll cannot pass 100 %) and returns the sum ("any item").
-static double DtNominalRaw(const DtTable *t, float mult, int row, const unsigned *s, int tilt, double *p)
+// ---------------------------------------------------------------- v3.85 SH: the per-item model (PLAN_385 "The model", REVISION 1 F1)
+// v3.85: DtMasses above is no longer on any live path (the v3.84.1 reference for the tests and the retired DropDecideWC only).
+// D_def[g] = the DEFAULT members' default shares (DtBandD), n_def[g] = how many default members have a default share above 0. Both are fixed by
+// the DEFAULT membership (kWtItems[].drop, kWtDefSupply): a move never changes them.
+static unsigned DtBandN(int g)
 {
-    double sum = 0.0;
+    unsigned n = 0;
     int i;
-    for (i = 0; i < DT_CELLS; ++i) p[i] = 0.0;
-    if (row < 0 || row >= DT_ROWS) return 0.0;
-    {
-        float ch[DTG_N], T;
-        double m[DTG_N + 1], band[DTG_N + 1] = { 0 };
-        int g;
-        for (g = 0; g < DTG_N; ++g) ch[g] = DtChanceF(t->num[row][g]) * mult;
-        T = DtMasses(ch, s, t->rar, m);
-        for (i = 0; i < DT_CELLS; ++i)
-            band[DtRar(t->rar, i)] += s[i];  // v3.79 R3: every item (was: not the never-drop ones)
-        for (i = 0; i < DT_CELLS; ++i) {
-            const int b = DtRar(t->rar, i);
-            if (tilt) p[i] = band[b] > 0.0 ? m[b] * s[i] / band[b] : 0.0;
-            else p[i] = (double)T * s[i] / (double)WT_TOTAL;
-        }
+    for (i = 0; i < WT_N_SUPPLY; ++i)
+        if (kWtItems[i].drop == g && kWtDefSupply[i]) ++n;
+    return n;
+}
+// The item's part of the chance of class g (q_i x tilt_i; p_i = ch[g] x this). In its default class: s_i / D_def[g] (= sdef_i / D_def x
+// s_i / sdef_i). Moved to another class: 1 / n_def[g] x s_i / sdef_i (the class's mean member, tilted by its own share). An item without
+// a default share (sdef_i = 0): s_i / D_def[g] of the class it is in. A class without a default member: the item keeps its own default
+// part (s_i / D_def of its default class). D / N = DtBandD / DtBandN per class (NULL: computed here). Every divisor is guarded: 0 = no chance.
+static double DtItemPartDN(int i, int g, const unsigned *s, const unsigned *D, const unsigned *N)
+{
+    int dg;
+    unsigned sd, d, n;
+    if (i < 0 || i >= WT_N_SUPPLY || g < 0 || g >= DTG_N || !s) return 0.0;
+    dg = kWtItems[i].drop, sd = kWtDefSupply[i];
+    if (g == dg || !sd) {
+        d = D ? D[g] : DtBandD(g);
+        return d ? (double)s[i] / (double)d : 0.0;
     }
+    n = N ? N[g] : DtBandN(g);
+    if (n) return (double)s[i] / ((double)n * (double)sd);
+    d = dg >= 0 && dg < DTG_N ? (D ? D[dg] : DtBandD(dg)) : 0u;
+    return d ? (double)s[i] / (double)d : 0.0;
+}
+static double DtItemPart(int i, int g, const unsigned *s) { return DtItemPartDN(i, g, s, NULL, NULL); }
+// p[34] of one roll before the hand-set cells: ch = the five class chances after the level factor, s = the shares, rar = the allocation
+// (NULL = the defaults). tilt (ClassTilt 1): p_i = ch[class] x DtItemPart; no renormalisation to the row total (a freed part is No Drop,
+// the user's answer 3). The Weapon / By Share class (no default member) keeps its own term as before: T x min(W, 10000) / 10000 split by
+// share, T = c + u + r (+ legendary / mythic when their class holds a share: v3.84's T). ClassTilt 0: T x share / 10000 as before.
+// An empty class gives 0. At the default shares and allocation p equals v3.84.1's DtNominalRaw (test-pinned). Returns the sum.
+static double DtItemP(const float *ch, const unsigned *s, const unsigned char *rar, int tilt, double *p)
+{
+    const float r = ch[DTG_RARE], n = ch[DTG_UNCOMMON], c = ch[DTG_COMMON];
+    float T = r + n + c;
+    unsigned W[DTG_N + 1] = { 0 }, D[DTG_N], N[DTG_N];
+    double sum = 0.0, mw;
+    int i, g;
+    for (i = 0; i < DT_CELLS; ++i) p[i] = 0.0;
+    if (!s) return 0.0;
+    for (i = 0; i < WT_N_SUPPLY; ++i) {
+        g = DtRar(rar, i);
+        if (g >= 0 && g <= DTG_N) W[g] += s[i];
+    }
+    if (W[DTG_LEGENDARY]) T += ch[DTG_LEGENDARY];
+    if (W[DTG_MYTHIC]) T += ch[DTG_MYTHIC];
+    for (g = 0; g < DTG_N; ++g) D[g] = DtBandD(g), N[g] = DtBandN(g);
+    mw = (double)T * (W[DTG_N] < WT_TOTAL ? W[DTG_N] : WT_TOTAL) / (double)WT_TOTAL;
     for (i = 0; i < DT_CELLS; ++i) {
-        if (t->cell[row][i] >= 0) p[i] = (double)t->cell[row][i] / 100000.0 * (double)mult;
+        g = DtRar(rar, i);
+        if (!tilt) p[i] = (double)T * s[i] / (double)WT_TOTAL;
+        else if (g == DTG_N) p[i] = W[DTG_N] ? mw * s[i] / (double)W[DTG_N] : 0.0;
+        else if (g >= 0 && g < DTG_N) p[i] = (double)ch[g] * DtItemPartDN(i, g, s, D, N);
+        if (!(p[i] > 0.0)) p[i] = 0.0;  // (NaN / negative never reach a roll)
         sum += p[i];
     }
     return sum;
+}
+// ---------------------------------------------------------------- the nominal chances
+// Every item eligible (the caller masks: the game roll gives an ineligible item's part to No Drop, the graph shows it as not dropping).
+// mult = the level factor (kDropRates.mult: Rare 0.5, Normal 1, Abundant 2). ch = the five chances after the level factor; cells = the row's
+// hand-set cells (NULL none): a cell replaces its item's value by cell x mult whatever its class; nothing else moves. p[34] (doubles).
+// The Raw forms return the sum as it is; DtNominalCh / DtNominal scale everything down to sum 1.0 when it is above (the roll cannot pass
+// 100 %) and return the sum ("any item").
+static double DtNominalChRaw(const float *ch, const unsigned char *rar, const int *cells, float mult, const unsigned *s, int tilt, double *p)
+{
+    double sum = 0.0;
+    int i;
+    DtItemP(ch, s, rar, tilt, p);
+    for (i = 0; i < DT_CELLS; ++i) {
+        if (cells && cells[i] >= 0) p[i] = (double)cells[i] / 100000.0 * (double)mult;
+        sum += p[i];
+    }
+    return sum;
+}
+static double DtNominalCh(const float *ch, const unsigned char *rar, const int *cells, float mult, const unsigned *s, int tilt, double *p)
+{
+    double sum = DtNominalChRaw(ch, rar, cells, mult, s, tilt, p);
+    int i;
+    if (sum > 1.0) {
+        for (i = 0; i < DT_CELLS; ++i) p[i] /= sum;
+        sum = 1.0;
+    }
+    return sum;
+}
+static double DtNominalRaw(const DtTable *t, float mult, int row, const unsigned *s, int tilt, double *p)
+{
+    float ch[DTG_N];
+    int i, g;
+    for (i = 0; i < DT_CELLS; ++i) p[i] = 0.0;
+    if (row < 0 || row >= DT_ROWS) return 0.0;
+    for (g = 0; g < DTG_N; ++g) ch[g] = DtChanceF(t->num[row][g]) * mult;
+    return DtNominalChRaw(ch, t->rar, t->cell[row], mult, s, tilt, p);
+}
+// v3.85 SH: the Share row's number: the item's part of its class's chance per kill (p_i / the class's number: the same on every enemy, cells
+// aside); a weapon in By Share, or any item under ClassTilt 0: its share of the row's whole chance. 0 .. (a hand-set share can pass 1).
+static double DtItemBasis(const DtTable *t, int i, const unsigned *s, int tilt)
+{
+    int g;
+    if (!t || !s || i < 0 || i >= DT_CELLS) return 0.0;
+    g = DtRar(t->rar, i);
+    if (!tilt || g >= DTG_N) return (double)s[i] / (double)WT_TOTAL;
+    return DtItemPart(i, g, s);
 }
 static double DtNominal(const DtTable *t, float mult, int row, const unsigned *s, int tilt, double *p)
 {
@@ -312,13 +399,15 @@ static int DtSqueeze(const char *s, char *b, size_t cap)  // s without spaces / 
 // "11.45, 0.5, 0.05" (v3.80 G1: or five: "11.45, 0.5, 0.05, 0.01, 0"): three or five numbers split by ',' or ';'; a three-number line reads
 // as (a, b, c, 0, 0). 1 = ok (out[DTG_N] = the numbers; *scaled = 1 when their sum was above 100 % and they were scaled down to 100 %);
 // 0 = bad (another count, text, a negative, NaN, over 100: the caller keeps the default)
-static int DtParseRow(const char *text, unsigned *out, int *scaled)
+// v3.85 SH: *count (may be NULL) = 3 or 5, how many numbers the text gave (the three-number read rule: DtParseSections)
+static int DtParseRowN(const char *text, unsigned *out, int *scaled, int *count)
 {
     char b[96], tok[5][32];
     int n = 0, k, ok = 1;
     unsigned v[5] = { 0, 0, 0, 0, 0 };
     size_t i, a = 0;
     if (scaled) *scaled = 0;
+    if (count) *count = 0;
     if (!text || !DtSqueeze(text, b, sizeof b)) return 0;
     for (i = 0;; ++i) {
         if (b[i] == ',' || b[i] == ';' || !b[i]) {
@@ -339,7 +428,21 @@ static int DtParseRow(const char *text, unsigned *out, int *scaled)
         }
     }
     for (k = 0; k < 5; ++k) out[k] = v[k];
+    if (count) *count = n;
     return 1;
+}
+static int DtParseRow(const char *text, unsigned *out, int *scaled) { return DtParseRowN(text, out, scaled, NULL); }
+// v3.85 SH (PLAN_385 answer 11, REVISION 1 F2): a THREE-number row keeps its three numbers and reads Legendary and Mythic at that enemy's
+// default (a READ rule: the file is not touched). Only what still fits under 100 % is added (Legendary first), so the three numbers never
+// change. A five-number row is never touched (0, 0 stays 0, 0).
+static void DtFillDefaultLM(int row, unsigned *num)
+{
+    const unsigned long long s3 = (unsigned long long)num[DTG_COMMON] + num[DTG_UNCOMMON] + num[DTG_RARE];
+    unsigned room = s3 < (unsigned long long)DT_MAX ? (unsigned)(DT_MAX - s3) : 0u, l = DtDefaultNum(row, DTG_LEGENDARY), m = DtDefaultNum(row, DTG_MYTHIC);
+    if (l > room) l = room;
+    room -= l;
+    if (m > room) m = room;
+    num[DTG_LEGENDARY] = l, num[DTG_MYTHIC] = m;
 }
 static int DtParseCell(const char *text, int *out)  // one number 0 .. 100 (thousandths); 0 = bad
 {
@@ -383,6 +486,17 @@ static int DtFormatRow(const unsigned *num, char *b, size_t cap)  // "11.45, 0.5
     return sprintf_s(b, cap, "%s, %s, %s, %s, %s", x[0], x[1], x[2], x[3], x[4]);
 }
 static int DtFormatCell(int v, char *b, size_t cap) { return v < 0 ? 0 : DtFormatNum((unsigned)v, b, cap); }
+// v3.85 SH: the row's text for the ini: three numbers only when they read back the same (the row's default Legendary and Mythic are 0 too,
+// DtFillDefaultLM); a row whose Legendary and Mythic were set to 0 by hand keeps them as "..., 0, 0"
+static int DtFormatRowFor(int row, const unsigned *num, char *b, size_t cap)
+{
+    char x[5][24];
+    int k;
+    if (num[DTG_LEGENDARY] || num[DTG_MYTHIC] || (!DtDefaultNum(row, DTG_LEGENDARY) && !DtDefaultNum(row, DTG_MYTHIC))) return DtFormatRow(num, b, cap);
+    for (k = 0; k < 5; ++k)
+        if (!DtFormatNum(num[k], x[k], sizeof x[k])) return 0;
+    return sprintf_s(b, cap, "%s, %s, %s, %s, %s", x[0], x[1], x[2], x[3], x[4]);
+}
 
 // ---------------------------------------------------------------- the two ini sections
 // sect / len: GetPrivateProfileSectionA's buffer ("key=value\0 ... \0"). A missing key / section = the default.
@@ -390,6 +504,7 @@ typedef struct {
     unsigned bad, scaled;      // rows (bits) whose text was not a row / was scaled down to 100 %
     unsigned migrated;         // v3.83 DS: rows (bits) that equalled their class's OLD default and were read as the new one
     int badCells, unknownT, unknownF;
+    unsigned lmDefault;        // v3.85 SH: three-number rows (bits) whose Legendary / Mythic were read at the enemy's default
     char firstBadCell[64], firstUnknown[64];
 } DtParseInfo;
 static void DtParseSections(DtTable *t, const char *sT, unsigned lT, const char *sF, unsigned lF, DtParseInfo *info)
@@ -403,15 +518,19 @@ static void DtParseSections(DtTable *t, const char *sT, unsigned lT, const char 
     for (r = 0; r < DT_ROWS; ++r) {
         const char *v = WtSectFind(sT, lT, DtRowKey(r));
         unsigned n[5];
-        int sc;
+        int sc, cnt;
         if (!v) continue;
-        if (!DtParseRow(v, n, &sc)) {
+        if (!DtParseRowN(v, n, &sc, &cnt)) {
             info->bad |= 1u << r;
             continue;
         }
         if (!sc && DtIsOldDefaultRow(r, n)) {  // v3.83 DS: the read rule (the file is not touched)
             info->migrated |= 1u << r;
             continue;                          // (the row stays at DtInit's new default)
+        }
+        if (cnt == 3) {  // v3.85 SH: the three-number read rule (after the old-default rule: an old default row still reads as the new row)
+            DtFillDefaultLM(r, n);
+            if (n[DTG_LEGENDARY] || n[DTG_MYTHIC]) info->lmDefault |= 1u << r;
         }
         memcpy(t->num[r], n, sizeof n);
         if (sc) info->scaled |= 1u << r;
@@ -468,7 +587,7 @@ static unsigned DtFormatTableSect(const DtTable *t, const char *old, unsigned ol
         int vl;
         unsigned kl = (unsigned)strlen(key);
         if (r >= DT_ROWS_PAGE && DtNumsDefault(t, r)) continue;
-        vl = DtFormatRow(t->num[r], v, sizeof v);
+        vl = DtFormatRowFor(r, t->num[r], v, sizeof v);  // v3.85 SH
         if (vl <= 0 || o + kl + 1u + (unsigned)vl + 2u > size) return 0;
         memcpy(buf + o, key, kl), o += kl;
         buf[o++] = '=';
@@ -645,6 +764,15 @@ static int DtSetNum(DtTable *t, int row, int g, int value, const unsigned *s, in
     if (row < 0 || row >= DT_ROWS || g < 0 || g >= DTG_N) return -1;
     if (value < 0) value = 0;
     if (value > DT_MAX) value = DT_MAX;
+    {  // v3.85 SH: the five numbers never pass 100 % together either (a move / a tilt can leave p below the row's sum; DtParseRow would
+       // scale such a row down on the next read)
+        long long room = DT_MAX;
+        int k;
+        for (k = 0; k < DTG_N; ++k)
+            if (k != g) room -= t->num[row][k];
+        if (room < 0) room = 0;
+        if (value > room) value = (int)room;
+    }
     w = *t;
     w.num[row][g] = (unsigned)value;
     if (!DtFits(&w, row, s, tilt)) {  // the largest value that fits (the sum grows with the value)
@@ -688,6 +816,33 @@ static int DtSetRar(DtTable *t, int item, int g)  // v3.80 G1: -1 = bad item / a
     if (t->rar[item] != (unsigned char)g) t->rar[item] = (unsigned char)g, t->dirty = 1;
     return g;
 }
+// v3.85 SH (REVISION 1 F1): the clamp for rarity moves and share edits. Under the per-item model a move or a share can raise an enemy's
+// "any item" chance (no renormalisation), so no row may be driven past 100 % silently: 1 when some row of (b, sb) is above 100 % at Normal
+// and above what it was in (a, sa) (a row a hand-set list already put past 100 % may still go down or stay). tilt = ClassTilt 1.
+static int DtWorseFit(const DtTable *a, const unsigned *sa, const DtTable *b, const unsigned *sb, int tilt)
+{
+    double pa[DT_CELLS], pb[DT_CELLS];
+    int r;
+    for (r = 0; r < DT_ROWS; ++r) {
+        const double xb = DtNominalRaw(b, 1.0f, r, sb, tilt, pb);
+        if (xb > 1.0 + 1e-9 && xb > DtNominalRaw(a, 1.0f, r, sa, tilt, pa) + 1e-12) return 1;
+    }
+    return 0;
+}
+#define DT_SET_OVER (-2)  // a rarity move refused by the clamp (DtSetRarFit): nothing changed
+// a rarity move through the clamp: -1 = bad (as DtSetRar), DT_SET_OVER = refused (it would lift a row past 100 %), else the rarity stored
+static int DtSetRarFit(DtTable *t, int item, int g, const unsigned *s, int tilt)
+{
+    DtTable w;
+    if (!DtRarAllowed(item, g)) return -1;
+    if (t->rar[item] == (unsigned char)g) return g;
+    w = *t;
+    w.rar[item] = (unsigned char)g;
+    if (DtWorseFit(t, s, &w, s, tilt)) return DT_SET_OVER;
+    return DtSetRar(t, item, g);
+}
+// a share edit through the clamp: 1 = the new shares sNew may stand, 0 = refuse the step (some row would pass 100 %)
+static int DtSharesFit(const DtTable *t, const unsigned *sOld, const unsigned *sNew, int tilt) { return !DtWorseFit(t, sOld, t, sNew, tilt); }
 static void DtResetRar(DtTable *t)  // every item back to its default rarity
 {
     int i;

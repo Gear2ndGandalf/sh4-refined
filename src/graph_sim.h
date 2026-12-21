@@ -25,7 +25,7 @@
 #define GR_ODDS 4
 #define GR_STYLES 5          // the styles the Graph rows offer
 #define GR_TABLE 5           // v3.80 G3: the preset overview (LAYOUT_380 section 4); NOT a Graph row value, so GR_STYLES stays 5
-#define GR_TABLE_LINES 8     // its lines
+#define GR_TABLE_LINES 12    // its lines (v3.85 PS: was 8; twelve fit only at single size)
 
 #define GR_MAX_IN 64         // entries
 #define GR_GROUPS 6          // group ids 0 .. 5
@@ -67,6 +67,7 @@ typedef struct {
     int sectAt[GR_SECTS], nSect;
     int rev;                 // the caller's revision of those texts: they are pointers, and GraphSet (graph.inc) rebuilds only when the input differs byte for byte
     int pair;                // v3.83 DS (R3), GR_PIE only: 1 = a second, drops-only pie beside the first (GrPie2; Item Rarity, Enemy Drops)
+    int pal;                 // v3.85 COL: GR_PAL_STD (0, every other page) or GR_PAL_RARITY: the five rarity colours + a darker No Drop (Item Rarity, Enemy Drops, Fine Tune)
     float x, y, w, h;        // the rectangle (pixels)
     int scale;               // the text's font pixel size: 1, 2 or 3
     // Tiles in matrix mode (rows > 0 and cols > 0): rows x cols percents; selRow / selCol the picked cell (-1 none)
@@ -112,6 +113,13 @@ typedef struct {
 #define GR_ROWFR  0xFFB8B8D0u        // the matrix row frame
 // per group: orange, sky blue, pink, green, yellow, lavender (an Okabe-Ito like set: apart for the common colour blindnesses)
 static const unsigned kGrGroup[GR_GROUPS] = { 0xFFF0A030u, 0xFF4CB4F0u, 0xFFE06AAEu, 0xFF74C858u, 0xFFF0E050u, 0xFFA890F0u };
+// v3.85 COL (the user's words): Common white, Uncommon green, Rare blue, Legendary yellow, Mythic purple; group 3 (Weapons, the by-share class,
+// not a rarity) light pink. Rare is the dark blue and Mythic the light lilac so protan / deutan eyes still part them (lightness, not hue). Used
+// only when GrIn.pal = GR_PAL_RARITY; kGrGroup above stays every other page's palette.
+#define GR_PAL_STD 0
+#define GR_PAL_RARITY 1
+#define GR_REST_RARITY 0xFF34343Eu   // No Drop on the rarity pages: darker than GR_REST (0xFF4A4A58) so white Common reads beside it
+static const unsigned kGrRarity[GR_GROUPS] = { 0xFFF4F4F4u, 0xFF3CBE50u, 0xFF2F6AEEu, 0xFFFF9AA8u, 0xFFFFD52Au, 0xFFC98CFFu };
 
 static unsigned GrScale(unsigned c, float f)   // brightness x f (alpha kept 255)
 {
@@ -129,6 +137,11 @@ static unsigned GrMix(unsigned a, unsigned b, float t)   // a -> b
     return 0xFF000000u | (unsigned)o[0] << 16 | (unsigned)o[1] << 8 | (unsigned)o[2];
 }
 static unsigned GrGroupRgb(int g) { return kGrGroup[g < 0 || g >= GR_GROUPS ? 0 : g]; }
+static unsigned GrPalRgb(const GrIn *in, int g)   // v3.85 COL: the group's colour under the page's palette
+{
+    return in && in->pal == GR_PAL_RARITY ? kGrRarity[g < 0 || g >= GR_GROUPS ? 0 : g] : GrGroupRgb(g);
+}
+static unsigned GrRestRgb(const GrIn *in) { return in && in->pal == GR_PAL_RARITY ? GR_REST_RARITY : GR_REST; }   // the No Drop part (not the floor / divider lines)
 
 // ---------------------------------------------------------------- the format helpers
 // "11.45 %", "0.5 %", "0.013 %", "12 %", "100 %": 2 decimals from 0.1, 3 under 0.1, 4 under 0.001; trailing zeros dropped;
@@ -250,6 +263,41 @@ static void GrText(GrCtx *c, const char *s, float x, float y, unsigned col, floa
     l->x = x, l->y = y, l->scale = u, l->c = col;
 }
 static float GrTextW(const char *s, int u) { return s && *s ? (float)((int)strlen(s) * PERF_ADV * u - u) : 0.0f; }
+// v3.85 COL: Enemy Drops' title "<Enemy>  C 11.45 U 0.5 R 0.05 L 0 M 0" under the rarity palette: the five letters C U R L M take their
+// rarity's colour (the rest GR_TEXT), each piece its own label on the title's character grid. 1 = drawn; 0 = not that title (or no label
+// room for the 11 pieces): the caller draws the one label as before.
+static int GrRarityTitle(GrCtx *c, const GrIn *in, const char *t, float x, float y, float maxW)
+{
+    static const char kLet[5] = { 'C', 'U', 'R', 'L', 'M' };
+    static const int kGrp[5] = { 0, 1, 2, 4, 5 };   // the rarity groups (3 = Weapons)
+    int at[5], k, len, from = 0, prev;
+    const int u = c->u;
+    if (!in || in->pal != GR_PAL_RARITY || !t) return 0;
+    len = (int)strlen(t);
+    for (k = 0; k < 5; ++k) {
+        int i;
+        for (i = from; i + 2 < len; ++i)
+            if (t[i] == ' ' && t[i + 1] == kLet[k] && t[i + 2] == ' ') break;
+        if (i + 2 >= len) return 0;
+        at[k] = i + 1, from = i + 3;
+    }
+    if (c->o->nLab + 11 > c->o->labCap) return 0;
+    for (prev = 0, k = 0; k <= 5; ++k) {
+        char seg[GR_LABEL_CHARS + 2];
+        const int end = k < 5 ? at[k] : len;
+        if (end > prev) {   // the plain run before the letter (the last: after M)
+            const int n = end - prev > GR_LABEL_CHARS ? GR_LABEL_CHARS : end - prev;
+            memcpy(seg, t + prev, (size_t)n), seg[n] = 0;
+            GrText(c, seg, x + (float)(prev * PERF_ADV * u), y, GR_TEXT, maxW - (float)(prev * PERF_ADV * u));
+        }
+        if (k < 5) {
+            seg[0] = t[at[k]], seg[1] = 0;
+            GrText(c, seg, x + (float)(at[k] * PERF_ADV * u), y, kGrRarity[kGrp[k]], maxW - (float)(at[k] * PERF_ADV * u));
+            prev = at[k] + 1;
+        }
+    }
+    return 1;
+}
 
 // ---------------------------------------------------------------- the pieces the styles share
 typedef struct { char t[GR_LABEL_CHARS + 1]; unsigned c; } GrItem;
@@ -266,7 +314,7 @@ static int GrItems(const GrIn *in, const double *gs, const int *gcount, int show
         } else {
             GrFit(it[n].t, in->groupName[g], GR_LABEL_CHARS);
         }
-        it[n++].c = GrGroupRgb(g);
+        it[n++].c = GrPalRgb(in, g);
     }
     if (rest > 0.0) {
         const char *nm = in->restName ? in->restName : "NO DROP";
@@ -276,7 +324,7 @@ static int GrItems(const GrIn *in, const double *gs, const int *gcount, int show
         } else {
             GrFit(it[n].t, nm, GR_LABEL_CHARS);
         }
-        it[n++].c = GR_REST;
+        it[n++].c = GrRestRgb(in);
     }
     return n;
 }
@@ -357,14 +405,14 @@ static void GrBars(GrCtx *c, const GrIn *in, const GrWork *w, float px0, float p
         const float x0 = px0 + slot * (float)i + gap * 0.5f, x1 = px0 + slot * (float)(i + 1) - gap * 0.5f;
         float h = (float)(w->v[i] / w->vmax) * hmax;
         const int pk = i == w->sel;
-        const unsigned col = GrEntryRgb(GrGroupRgb(w->grp[i]), in->e[i].flags, pk);
+        const unsigned col = GrEntryRgb(GrPalRgb(in, w->grp[i]), in->e[i].flags, pk);
         o->ent[i].x0 = x0, o->ent[i].x1 = x1, o->ent[i].y0 = o->ent[i].y1 = base;
         if (w->v[i] > 0.0 && h < 2.0f) h = 2.0f;   // a non-zero bar is always seen
         if (h > 0.0f) {
             GrQuad(c, x0, base - h, x1, base, col, i);
             o->ent[i].y0 = base - h;
         } else {
-            GrQuad(c, x0, base - 1.0f, x1, base, GrScale(GrGroupRgb(w->grp[i]), 0.33f), -1);   // a zero: its slot is marked
+            GrQuad(c, x0, base - 1.0f, x1, base, GrScale(GrPalRgb(in, w->grp[i]), 0.33f), -1);   // a zero: its slot is marked
         }
         if (in->e[i].flags & GR_HAND) {
             const float mx = 0.5f * (x0 + x1), t = h > 0.0f ? base - h : base;
@@ -430,7 +478,7 @@ static void GrPie(GrCtx *c, const GrIn *in, const GrWork *w, const double *gs, f
             if (k < w->n) o->ent[k].a0 = a, o->ent[k].a1 = a + span;
             else o->ent[w->n].a0 = a, o->ent[w->n].a1 = a + span;
             if (!(val > 0.0) || !(span > 0.0f)) continue;
-            col = k >= w->n ? GR_REST : GrEntryRgb(GrScale(GrGroupRgb(w->grp[k]), (w->par[k] & 1) ? 0.82f : 1.0f), in->e[k].flags, pk);
+            col = k >= w->n ? GrRestRgb(in) : GrEntryRgb(GrScale(GrPalRgb(in, w->grp[k]), (w->par[k] & 1) ? 0.82f : 1.0f), in->e[k].flags, pk);
             mid = a + 0.5f * span;
             if (pk) ox = pull * sinf(mid), oy = -pull * cosf(mid);
             segs = (int)ceilf(span / step);
@@ -542,7 +590,7 @@ static void GrPieDisc(GrCtx *c, const GrIn *in, const GrWork *w, float cx, float
         unsigned col;
         ent[k].a0 = a, ent[k].a1 = a1[k];
         if (!(val > 0.0) || !(span > 0.0f)) continue;
-        col = k >= w->n ? GR_REST : GrEntryRgb(GrScale(GrGroupRgb(w->grp[k]), (w->par[k] & 1) ? 0.82f : 1.0f), in->e[k].flags, pk);
+        col = k >= w->n ? GrRestRgb(in) : GrEntryRgb(GrScale(GrPalRgb(in, w->grp[k]), (w->par[k] & 1) ? 0.82f : 1.0f), in->e[k].flags, pk);
         mid = a + 0.5f * span;
         if (pk) ox = pull * sinf(mid), oy = -pull * cosf(mid);
         segs = (int)ceilf(span / step);
@@ -612,7 +660,7 @@ static void GrBand(GrCtx *c, const GrIn *in, const GrWork *w, float top, float b
         cum += val;
         if (tag) o->ent[k].x0 = prev, o->ent[k].x1 = x1, o->ent[k].y0 = top, o->ent[k].y1 = bot;
         if (x1 > prev && val > 0.0) {
-            const unsigned col = k >= w->n ? GR_REST : GrEntryRgb(GrScale(GrGroupRgb(w->grp[k]), (w->par[k] & 1) ? 0.80f : 1.0f), in->e[k].flags, pk);
+            const unsigned col = k >= w->n ? GrRestRgb(in) : GrEntryRgb(GrScale(GrPalRgb(in, w->grp[k]), (w->par[k] & 1) ? 0.80f : 1.0f), in->e[k].flags, pk);
             GrQuad(c, prev, top, x1, bot, col, tag ? k : -1);
         }
         if (pk) {   // the bracket over the segment (at least 4 wide)
@@ -686,7 +734,7 @@ static void GrTilesList(GrCtx *c, const GrIn *in, const GrWork *w, float px0, fl
     for (i = 0; i < w->n; ++i) {
         const float x0 = px0 + t * (float)(i % cols), y0 = py0 + t * (float)(i / cols);
         const int pk = i == w->sel;
-        GrQuad(c, x0 + gap * 0.5f, y0 + gap * 0.5f, x0 + t - gap * 0.5f, y0 + t - gap * 0.5f, GrTileRgb(GrGroupRgb(w->grp[i]), in->e[i].flags, w->v[i], w->vmax, pk), i);
+        GrQuad(c, x0 + gap * 0.5f, y0 + gap * 0.5f, x0 + t - gap * 0.5f, y0 + t - gap * 0.5f, GrTileRgb(GrPalRgb(in, w->grp[i]), in->e[i].flags, w->v[i], w->vmax, pk), i);
         o->ent[i].x0 = x0 + gap * 0.5f, o->ent[i].y0 = y0 + gap * 0.5f, o->ent[i].x1 = x0 + t - gap * 0.5f, o->ent[i].y1 = y0 + t - gap * 0.5f;
     }
     if (w->sel >= 0) {
@@ -732,7 +780,7 @@ static void GrTilesMatrix(GrCtx *c, const GrIn *in, const GrWork *w, int rows, i
             const unsigned fl = k < in->n ? in->e[k].flags : 0u;
             const int grp = k < in->n ? in->e[k].group : 0;
             GrQuad(c, x0 + gap * 0.5f, y0 + gap * 0.5f, x0 + cw - gap * 0.5f, y0 + rh - gap * 0.5f,
-                   GrTileRgb(GrGroupRgb(grp), fl, GrSane(in->m[r][k]), vmax, 0), -1);
+                   GrTileRgb(GrPalRgb(in, grp), fl, GrSane(in->m[r][k]), vmax, 0), -1);
         }
     }
     if (in->selRow >= 0 && in->selRow < rows)
@@ -770,7 +818,7 @@ static void GrOdds(GrCtx *c, const GrIn *in, const GrWork *w, float px0, float p
             GrPrintf(line, sizeof line, "%-*s  %7s  %s", nameCh, nm, p, q);
         else
             GrPrintf(line, sizeof line, "%-*s  %s", nameCh > 0 ? nameCh : 1, nm, p);
-        sw = isRest ? GR_REST : GrEntryRgb(GrGroupRgb(w->grp[i]), in->e[i].flags, pk);
+        sw = isRest ? GrRestRgb(in) : GrEntryRgb(GrPalRgb(in, w->grp[i]), in->e[i].flags, pk);
         tc = pk ? GR_PICK : (!isRest && (in->e[i].flags & GR_DIM)) ? GR_TEXTD : GR_TEXT2;
         if (pk) GrQuad(c, px0, y - 2.0f, px1, y + (float)(7 * u) + 2.0f, 0xFF30304Au, -1);
         GrQuad(c, px0 + 1.0f, y, px0 + 1.0f + (float)(5 * u), y + (float)(7 * u), sw, isRest ? w->n : i);
@@ -884,7 +932,7 @@ static void GrBuild(const GrIn *in, GrOut *o)
 
     top = y + pad;
     if (in->title && in->title[0] && !(matrix && (rh - 2.0f * pad - (float)(10 * u) - (float)(PERF_LINE_H * u)) / (float)rows < (float)(7 * u) + 1.5f)) {   // (a tight matrix has no title row: the picked line names the cell)
-        GrText(&cx, in->title, x + pad, top, GR_TEXT, rw - 2.0f * pad);
+        if (matrix || !GrRarityTitle(&cx, in, in->title, x + pad, top, rw - 2.0f * pad)) GrText(&cx, in->title, x + pad, top, GR_TEXT, rw - 2.0f * pad);
         top += (float)(PERF_LINE_H * u);
     }
     bot = y + rh - pad;

@@ -351,9 +351,11 @@ static int WtGreyWhy(int list, int i)
     if ((why = WtDepsWhy(list)) != WTW_NONE) return why;
     return WtCacheGet(list)->why[i];
 }
+static int DtShareStepFits(const unsigned *sOld, const unsigned *sNew, int tilt);  // v3.85 SH: dtstore.inc (included below)
 static int WtEdit(int list, int i, int points)  // v3.68 A368: `points` are tenths of a percent (WtEditStep's unit; no logic change)
 {
     const int n = WtListN(list);
+    unsigned before[WT_N_MAX];
     WtMask E;
     int r;
     if (list < 0 || i < 0) {  // the cursor left the row / the page, or Options closed: write now, forget the reference
@@ -378,7 +380,12 @@ static int WtEdit(int list, int i, int points)  // v3.68 A368: `points` are tent
         memcpy(g_wtRef, g_wtS[list], sizeof g_wtRef);
         g_wtRefList = list, g_wtRefI = i;
     }
+    memcpy(before, g_wtS[list], sizeof(unsigned) * (size_t)n);
     r = WtEditStep(g_wtS[list], g_wtRef, n, i, points, E);
+    if (r == WTE_MOVED && list == WT_SUPPLY && !DtShareStepFits(before, g_wtS[list], g_wtTilt == 1)) {  // v3.85 SH: the 100 % clamp (buzzes)
+        memcpy(g_wtS[list], before, sizeof(unsigned) * (size_t)n);
+        r = WTE_CLAMP;
+    }
     if (r == WTE_MOVED) {
         InterlockedIncrement(&g_wtSerial[list]);  // (the reference stays: a step back restores it exactly)
         g_wtDirty[list] = 1;
@@ -396,3 +403,4 @@ static int WtRowChanged(int list, int i)
 }
 
 #include "dtstore.inc"  // v3.78 DT378: the drop table store ([DropTable] / [DropFine]; after the weight store: it reads WtSupplyShares)
+#include "chreset.inc"  // v3.85.0 RST: the one-time reset of the Chances numbers (ReadIni calls ChrRunAtStart before any settings read)

@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../src/chances_sim.h"
-#include "../src/chances_presets.h"  // v3.80 G3: the four built-in presets (kCnPresets)
+#include "../src/chances_presets.h"  // v3.80 G3: the built-in presets (kCnPresets; v3.85 PS: ten)
 
 static int g_fail, g_checks;
 #define CHECK(c) do { ++g_checks; if (!(c)) { ++g_fail; if (g_fail <= 40) printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
@@ -182,6 +182,27 @@ static void TestGraph(void)
     // Whitestool: nothing drops
     CnFillGraph(&g, &t, CN_WHITESTOOL, -1, GR_PIE, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
     CHECK(!strcmp(title, "Whitestool  C 0 U 0 R 0 L 0 M 0") && g.rest > 99.999);
+    {   // v3.85 CAL2: Enemy Drops takes the same eligibility mask as Item Rarity: an owned / never-drop item shows 0 and dim, its part is No Drop
+        static GrIn ge;
+        const WtMask el = WT_ALL(DT_CELLS) & ~(WT_BIT(0) | WT_BIT(9));  // the Drink and the Steel Pipe cannot drop now
+        double pe[DT_CELLS], anyE, loss;
+        int k;
+        DtInit(&t);
+        anyE = DtNominal(&t, 1.0f, 3, s, 1, pe);
+        loss = pe[0] + pe[9];
+        CnFillGraph(&ge, &t, 3, -1, GR_BARS, s, 1, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
+        CnFillGraphE(&g, &t, 3, -1, GR_BARS, s, 1, WT_ALL(DT_CELLS), 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
+        CHECK(!memcmp(&g.e, &ge.e, sizeof g.e) && g.rest == ge.rest);  // every item eligible = the old call
+        CnFillGraphE(&g, &t, 3, -1, GR_BARS, s, 1, el, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);
+        CHECK(loss > 0.0 && g.e[0].v == 0.0 && g.e[9].v == 0.0 && (g.e[0].flags & GR_DIM) && (g.e[9].flags & GR_DIM));
+        CHECK(fabs(g.rest - (1.0 - anyE + loss) * 100.0) < 1e-9);  // the part goes to No Drop
+        for (k = 0; k < DT_CELLS; ++k)
+            if (k != 0 && k != 9) CHECK(g.e[k].v == pe[k] * 100.0 && !(g.e[k].flags & GR_DIM));
+        CnFillGraphE(&g, &t, 3, 5, GR_TILES, s, 1, el, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);  // the tile matrix too
+        CHECK(g.m[3][0] == 0.0 && g.m[0][9] == 0.0 && g.m[7][9] == 0.0 && g.m[7][5] > 0.0);
+        CnFillGraphE(&g, &t, 3, -1, GR_BARS, s, 1, 0ull, 36.0f, 254.0f, 440.0f, 172.0f, title, sizeof title, 1.0f);  // nothing can drop
+        CHECK(fabs(g.rest - 100.0) < 1e-9);
+    }
     for (st = 0; st < GR_STYLES; ++st) {  // every style builds a valid graph from it (the draw's own checks live in graph_sim_test)
         static GrOut o;
         static GrTri tri[GR_MAX_TRI];
@@ -249,7 +270,7 @@ static void PmEnter(PresetModel *m, unsigned now)  // CnPresetEnter
 }
 static void PmStep(PresetModel *m, int dir)  // CnStep CNR_PRESET
 {
-    m->preset = CnWrap(m->preset, dir, 4), m->arm = -1, m->tick = 0;
+    m->preset = CnWrap(m->preset, dir, CN_PRESET_N), m->arm = -1, m->tick = 0;  // v3.85 PS: ten
 }
 static void TestPresetArm(void)
 {
@@ -401,8 +422,8 @@ static void TestRarity(void)
     CHECK(CnRarHeld(&t, s, WTD_COMMON) && CnRarHeld(&t, s, WTD_UNCOMMON) && CnRarHeld(&t, s, WTD_RARE) && CnRarHeld(&t, s, WTD_LEGENDARY) && CnRarHeld(&t, s, WTD_MYTHIC));
     CHECK(!CnRarHeld(&t, s, WTD_WEAPON));  // v3.84: every weapon is classed, so By Share holds nothing on a new install
     DtSetRar(&t, kit, WTD_LEGENDARY);
-    CHECK(CnRarHeld(&t, s, WTD_LEGENDARY) && CnRarHeld(&t, s, WTD_MYTHIC) && CnRarHeld(&t, s, WTD_UNCOMMON));  // the Candle still holds Uncommon
-    s[kit] = 0, s[1] = 0, s[15] = 0;  // Kit (now Legendary), Ampoule, Pickaxe: every Legendary item
+    CHECK(CnRarHeld(&t, s, WTD_LEGENDARY) && CnRarHeld(&t, s, WTD_MYTHIC) && CnRarHeld(&t, s, WTD_UNCOMMON));  // Revolver Bullets and nine weapons still hold Uncommon (v3.85 CAL)
+    s[kit] = 0, s[1] = 0, s[13] = 0, s[14] = 0, s[15] = 0, s[30] = 0;  // Kit (now Legendary), Ampoule, Spade, Axe, Pickaxe, Revolver: every Legendary item (v3.85 CAL: five default members)
     CHECK(!CnRarHeld(&t, s, WTD_LEGENDARY) && CnRarHeld(&t, s, WTD_MYTHIC));  // a share of 0 holds nothing
     memcpy(s, WtDefaults(WT_SUPPLY), sizeof(unsigned) * WT_N_SUPPLY);
     for (i = 0; i < WT_N_ITEMS; ++i) if (DtGetRar(&t, i) == WTD_UNCOMMON) DtSetRar(&t, i, WTD_MYTHIC);
@@ -528,7 +549,7 @@ static void CheckTable(const CnDiff *d, int mode, int k, int *labels)
     static char title[64];
     int i;
     CnFillTable(&in, d, mode, kCnPresetUpper[k], CN_TABLE_X, 234.0f, CN_TABLE_W, 182.0f, title, sizeof title, 7);
-    CHECK(in.rev == 7 && in.style == GR_TABLE && in.n == 8 && in.scale == 2 && in.w == 472.0f && in.x + in.w <= 512.0f && in.y + in.h == 416.0f);
+    CHECK(in.rev == 7 && in.style == GR_TABLE && in.n == 12 && in.scale == 1 && in.w == 472.0f && in.x + in.w <= 512.0f && in.y + in.h == 416.0f);  // v3.85 PS: 12 lines, single size (V385_PRESETS G1)
     CHECK(FontOk(in.title) && FontOk(in.head[0]) && FontOk(in.head[1]));
     for (i = 0; i < CNP_N; ++i) {
         CHECK(FontOk(in.e[i].name) && strlen(in.e[i].name) <= 14 && FontOk(in.cellA[i]) && strlen(in.cellA[i]) <= 9);
@@ -537,7 +558,7 @@ static void CheckTable(const CnDiff *d, int mode, int k, int *labels)
     }
     o.tri = tri, o.triCap = GR_MAX_TRI, o.lab = lab, o.labCap = GR_MAX_LABEL;
     GrBuild(&in, &o);
-    CHECK(!o.overflow && o.nLab == 3 + 24 && o.nLab <= 27 && o.nTri == 2 + 2 * d->nChanged);
+    CHECK(!o.overflow && o.nLab == 3 + 3 * CNP_N && o.nLab <= GR_MAX_LABEL && o.nTri == 2 + 2 * (d->nChanged + (d->line[CNP_DIFF].changed != 0)));  // v3.85 PS: 39 labels; DIFFICULTY marked, not counted
     for (i = 0; i < o.nLab; ++i)
         CHECK(FontOk(lab[i].text) && lab[i].x + GrTextW(lab[i].text, lab[i].scale) <= in.x + in.w && lab[i].y + 14.0f <= in.y + in.h);
     if (labels) *labels = o.nLab;
@@ -601,49 +622,79 @@ static void TestOverview(void)
     }
     // the table: Classic on defaults changes nothing
     CnSetDefault(&cur);
-    DiffOfPreset(&cur, 0, &d);
+    DiffOfPreset(&cur, CN_PRESET_CLASSIC, &d);  // v3.85 PS: Classic is index 3 (Vanilla first)
     CHECK(d.nChanged == 0);
     for (i = 0; i < CNP_N; ++i) CHECK(!d.line[i].changed && d.line[i].a[0]);
-    CheckTable(&d, 0, 0, &nl);
-    CHECK(nl == 27);  // v3.81 G1: every line has its cell B
-    CnFillTable(&gi, &d, 0, kCnPresetUpper[0], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
+    CheckTable(&d, 0, CN_PRESET_CLASSIC, &nl);
+    CHECK(nl == 3 + 3 * CNP_N);  // v3.81 G1: every line has its cell B (v3.85 PS: 12 lines, 39 labels)
+    CHECK(!strcmp(d.line[CNP_VICT].a, "40 %") && !strcmp(d.line[CNP_FOLLOW].a, "BOTH") && !strcmp(d.line[CNP_PURSUIT].a, "NORMAL") && !strcmp(d.line[CNP_DIFF].a, "NORMAL"));
+    CnFillTable(&gi, &d, 0, kCnPresetUpper[CN_PRESET_CLASSIC], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
     CHECK(!strcmp(title, "CLASSIC MATCHES YOUR SETTINGS") && !strcmp(gi.head[0], "YOURS") && !strcmp(gi.head[1], "CLASSIC"));
     CHECK(!strcmp(d.line[CNP_RATE].a, "X1") && !strcmp(d.line[CNP_COPIES].a, "OFF") && !strcmp(d.line[CNP_REVIVE].a, "BY WORLD") &&
           !strcmp(d.line[CNP_ISPAWN].a, "WEAP 16 %") && !strcmp(d.line[CNP_ESPAWN].a, "VICT 40 %") && !strcmp(d.line[CNP_RARITY].a, "DEFAULT") && !strcmp(d.line[CNP_RANDO].a, "0 ON") &&
           !strcmp(d.line[CNP_ISPAWN].b, d.line[CNP_ISPAWN].a) && !strcmp(d.line[CNP_RARITY].b, "DEFAULT") && !strcmp(d.line[CNP_RANDO].b, "0 ON") &&
           !strcmp(d.line[CNP_DROPS].a, "25.0 %"));
-    // Scarce: the drop rate and the numbers change (the plan's example: 2 of 8); armed; after a load
-    DiffOfPreset(&cur, 1, &d);
-    CHECK(d.nChanged == 2 && d.line[CNP_RATE].changed && d.line[CNP_DROPS].changed);
+    // Scarce (v3.85 PS: index 4): the drop rate and the healing tilt (shares: rarity, item spawns, the mean drop); armed; after a load
+    DiffOfPreset(&cur, 4, &d);
+    CHECK(d.line[CNP_RATE].changed && d.line[CNP_RARITY].changed && d.line[CNP_ISPAWN].changed && !d.line[CNP_ESPAWN].changed && !d.line[CNP_COPIES].changed &&
+          !d.line[CNP_FOLLOW].changed && !d.line[CNP_PURSUIT].changed && !d.line[CNP_REVIVE].changed && !d.line[CNP_VICT].changed && !d.line[CNP_RANDO].changed);
     CHECK(!strcmp(d.line[CNP_RATE].a, "X1") && !strcmp(d.line[CNP_RATE].b, "X0.5"));
-    CHECK(strlen(d.line[CNP_DROPS].a) <= 9 && strstr(d.line[CNP_DROPS].a, " %") && strstr(d.line[CNP_DROPS].b, " %") && strcmp(d.line[CNP_DROPS].a, d.line[CNP_DROPS].b));
-    CheckTable(&d, 0, 1, &nl);
-    CHECK(nl == 27);
-    CnFillTable(&gi, &d, 0, kCnPresetUpper[1], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
-    CHECK(!strcmp(title, "SCARCE WOULD CHANGE 2 OF 8") && !strcmp(gi.head[1], "SCARCE"));
-    CnFillTable(&gi, &d, 1, kCnPresetUpper[1], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
+    CheckTable(&d, 0, 4, &nl);
+    CHECK(nl == 3 + 3 * CNP_N);
+    {
+        char want[64];
+        CnFillTable(&gi, &d, 0, kCnPresetUpper[4], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
+        sprintf_s(want, sizeof want, "SCARCE WOULD CHANGE %d OF 11", d.nChanged);
+        CHECK(!strcmp(title, want) && !strcmp(gi.head[1], "SCARCE"));
+    }
+    CnFillTable(&gi, &d, 1, kCnPresetUpper[4], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
     CHECK(!strcmp(title, "ENTER AGAIN LOADS SCARCE") && !strcmp(gi.head[0], "YOURS"));
-    CheckTable(&d, 1, 1, NULL);
-    CnFillTable(&gi, &d, 2, kCnPresetUpper[1], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
+    CheckTable(&d, 1, 4, NULL);
+    CnFillTable(&gi, &d, 2, kCnPresetUpper[4], 20.0f, 234.0f, 472.0f, 182.0f, title, sizeof title, 1);
     CHECK(!strcmp(title, "SCARCE LOADED - NOW IN USE") && !strcmp(gi.head[0], "YOURS") && !strcmp(gi.head[1], "SCARCE"));
-    CheckTable(&d, 2, 1, NULL);
-    // the other two: Brutal (rate, ghosts, copies, return), Generous (rate, numbers, healing)
-    DiffOfPreset(&cur, 2, &d);
-    CHECK(d.nChanged == 4 && d.line[CNP_RATE].changed && !d.line[CNP_DROPS].changed && d.line[CNP_ESPAWN].changed && d.line[CNP_COPIES].changed && d.line[CNP_REVIVE].changed);
-    CHECK(!strcmp(d.line[CNP_ESPAWN].a, "VICT 40 %") && !strcmp(d.line[CNP_ESPAWN].b, "VICT 50 %") && !strcmp(d.line[CNP_COPIES].b, "X2") && !strcmp(d.line[CNP_REVIVE].b, "BY ROOM"));
-    CheckTable(&d, 0, 2, NULL);
-    DiffOfPreset(&cur, 3, &d);
-    CHECK(d.nChanged == 3 && d.line[CNP_RATE].changed && d.line[CNP_DROPS].changed && d.line[CNP_ISPAWN].changed && !d.line[CNP_ESPAWN].changed);
-    CHECK(!strcmp(d.line[CNP_RATE].b, "X2") && !strncmp(d.line[CNP_ISPAWN].a, "HEAL ", 5) && !strncmp(d.line[CNP_ISPAWN].b, "HEAL ", 5));
-    CheckTable(&d, 0, 3, NULL);
-    // what you have is Brutal: Brutal changes nothing, Classic brings back six lines of the eight
+    CheckTable(&d, 2, 4, NULL);
+    // Brutal (8): rate, numbers, ghosts, copies, pursuit, return; Generous (1): rate, numbers, healing, ghosts down, no chase, forgetful, no return
+    DiffOfPreset(&cur, 8, &d);
+    CHECK(d.line[CNP_RATE].changed && d.line[CNP_DROPS].changed && d.line[CNP_ESPAWN].changed && d.line[CNP_VICT].changed && d.line[CNP_COPIES].changed &&
+          d.line[CNP_PURSUIT].changed && d.line[CNP_REVIVE].changed && !d.line[CNP_FOLLOW].changed && !d.line[CNP_RANDO].changed);
+    CHECK(!strcmp(d.line[CNP_ESPAWN].a, "VICT 40 %") && !strcmp(d.line[CNP_ESPAWN].b, "VICT 61 %") && !strcmp(d.line[CNP_VICT].b, "61 %") && !strcmp(d.line[CNP_COPIES].b, "X3") &&
+          !strcmp(d.line[CNP_REVIVE].b, "BY ROOM") && !strcmp(d.line[CNP_PURSUIT].b, "HUNTING")  /* v3.85 CAL2: was RELENTLES (cut to the 9-letter cell) */ && !strcmp(d.line[CNP_DIFF].b, "HARD") && !d.line[CNP_DIFF].changed);  // outside a game: HARD in both
+    CheckTable(&d, 0, 8, NULL);
+    {   // in a game on Normal: DIFFICULTY is marked (NORMAL > HARD) but not counted among the settings a load changes
+        static CnSet ig;
+        int n0 = d.nChanged;
+        ig = cur;
+        strcpy_s(ig.diff, sizeof ig.diff, "NORMAL");
+        DiffOfPreset(&ig, 8, &d);
+        CHECK(d.line[CNP_DIFF].changed && !strcmp(d.line[CNP_DIFF].a, "NORMAL") && !strcmp(d.line[CNP_DIFF].b, "HARD") && d.nChanged == n0);
+        CheckTable(&d, 0, 8, NULL);
+        DiffOfPreset(&ig, 9, &d);  // Nightmare: Enemies Off -> Same World: RANDOMIZER changes (today's words: "-" > "1 CHANGE")
+        CHECK(d.line[CNP_RANDO].changed && !strcmp(d.line[CNP_RANDO].a, "-") && !strcmp(d.line[CNP_RANDO].b, "1 CHANGE"));
+    }
+    DiffOfPreset(&cur, 1, &d);
+    CHECK(d.line[CNP_RATE].changed && d.line[CNP_DROPS].changed && d.line[CNP_ISPAWN].changed && d.line[CNP_VICT].changed && d.line[CNP_FOLLOW].changed &&
+          d.line[CNP_PURSUIT].changed && d.line[CNP_REVIVE].changed && !d.line[CNP_COPIES].changed);
+    CHECK(!strcmp(d.line[CNP_RATE].b, "X2") && !strncmp(d.line[CNP_ISPAWN].a, "HEAL ", 5) && !strncmp(d.line[CNP_ISPAWN].b, "HEAL ", 5) && !strcmp(d.line[CNP_FOLLOW].b, "OFF") &&
+          !strcmp(d.line[CNP_PURSUIT].b, "FORGETFUL") && !strcmp(d.line[CNP_VICT].b, "20 %") && !strcmp(d.line[CNP_DIFF].b, "EASY"));
+    CheckTable(&d, 0, 1, NULL);
+    // every one of the ten fits the table (cells <= 9, 39 labels inside the rectangle); Vanilla's ANY shows the running game's word
+    for (k = 0; k < CN_PRESET_N; ++k) {
+        DiffOfPreset(&cur, k, &d);
+        CheckTable(&d, 0, k, NULL);
+    }
+    DiffOfPreset(&cur, 0, &d);
+    CHECK(!strcmp(d.line[CNP_DIFF].b, d.line[CNP_DIFF].a) && !d.line[CNP_DIFF].changed && !strcmp(d.line[CNP_RATE].b, "OFF"));
+    // what you have is Brutal: Brutal changes nothing, Classic brings back as many lines as Brutal changed
     {
         static CnSet br;
-        CnPresetApply(&cur, (PsParse(kCnPresets[2].text, kCnPresets[2].length, &g_pf, NULL, NULL), &g_pf), &br);
-        DiffOfPreset(&br, 2, &d);
+        int nb;
+        DiffOfPreset(&cur, 8, &d);
+        nb = d.nChanged;
+        CnPresetApply(&cur, (PsParse(kCnPresets[8].text, kCnPresets[8].length, &g_pf, NULL, NULL), &g_pf), &br);
+        DiffOfPreset(&br, 8, &d);
         CHECK(d.nChanged == 0);
-        DiffOfPreset(&br, 0, &d);
-        CHECK(d.nChanged == 4 && d.line[CNP_RATE].changed && d.line[CNP_ESPAWN].changed && d.line[CNP_COPIES].changed && d.line[CNP_REVIVE].changed);
+        DiffOfPreset(&br, CN_PRESET_CLASSIC, &d);
+        CHECK(d.nChanged == nb && d.line[CNP_RATE].changed && d.line[CNP_ESPAWN].changed && d.line[CNP_COPIES].changed && d.line[CNP_REVIVE].changed);
     }
     // an old preset or pack that carries the switch keys (D5): RANDOMIZER shows N CHANGE; the three on / off spellings are one value
     DiffOfText(&cur, "[Preset]\r\nDescription=old\r\n[Randomizer]\r\nItems=Same World\r\nEnemies=All Worlds\r\nSpawnSite=On\r\nIncludeRoom=0\r\nStoryGhosts=0\r\nOneWeaponWeapons=No\r\n", &d);
@@ -657,7 +708,11 @@ static void TestOverview(void)
     DiffOfText(&hand, "[Gameplay]\r\nEnemyCopies=x2\r\n", &d);
     CHECK(!d.line[CNP_RARITY].changed && d.nChanged == 1);
     DiffOfText(&hand, "[DropRarity]\r\n", &d);
-    CHECK(d.line[CNP_RARITY].changed && !strcmp(d.line[CNP_RARITY].a, "CUSTOM") && !strcmp(d.line[CNP_RARITY].b, "DEFAULT") && d.nChanged == 1);  // v3.81 G1
+    // v3.85 SH: the per-item model: the Kit in Legendary takes Legendary's mean member, its old part goes to No Drop, so the mean drop line
+    // differs too (v3.85 CAL2 shares: 25.0 - 2.804 (the Kit's 679 / 1538 of Uncommon's 6.35) + 0.081 (a fifth of Legendary's 0.405) = 22.3 % with the Kit moved,
+    // 25.0 % at the default allocation; v3.84 kept the total (nChanged was 1); v3.85 SH's value was 23.6 % on the v3.84 classes)
+    CHECK(d.line[CNP_RARITY].changed && !strcmp(d.line[CNP_RARITY].a, "CUSTOM") && !strcmp(d.line[CNP_RARITY].b, "DEFAULT") && d.nChanged == 2 &&
+          d.line[CNP_DROPS].changed && !strcmp(d.line[CNP_DROPS].a, "22.3 %") && !strcmp(d.line[CNP_DROPS].b, "25.0 %"));  // v3.81 G1
     DiffOfText(&hand, "[DropRarity]\r\nKit=Legendary\r\n", &d);
     CHECK(!d.line[CNP_RARITY].changed && d.nChanged == 0);
     DiffOfText(&cur, "[DropRarity]\r\nKit=Legendary\r\nChainsaw=Mythic\r\nPistolAmmo=Weapon\r\nDrink=Bogus\r\n", &d);  // a supply cannot be Weapon, a word that is none: ignored
@@ -668,23 +723,24 @@ static void TestOverview(void)
     DiffOfText(&hand, "[DropFine]\r\n", &d);
     CHECK(d.line[CNP_DROPS].changed);
     CHECK(!strcmp(d.line[CNP_DROPS].a, "3 BY HAND") && !strcmp(d.line[CNP_DROPS].b, "0 BY HAND"));
-    DiffOfPreset(&hand, 0, &d);   // Classic clears the hand-set cells (its [DropFine] section is empty)
+    DiffOfPreset(&hand, CN_PRESET_CLASSIC, &d);   // Classic clears the hand-set cells (its [DropFine] section is empty)
     CHECK(d.line[CNP_DROPS].changed && d.nChanged == 1);
-    CheckTable(&d, 0, 0, NULL);
+    CheckTable(&d, 0, CN_PRESET_CLASSIC, NULL);
     // a share list: Item Spawns moves the group that moves most; Enemy Spawns names the ghosts; the partial list in a pack keeps the rest
     DiffOfText(&cur, "[RandomizerEnemies]\r\nVictim01=50\r\n", &d);
     CHECK(d.line[CNP_ESPAWN].changed && !strncmp(d.line[CNP_ESPAWN].a, "VICT", 4));
     // the SAME parse a load uses: every key of every built-in preset is accepted by the whitelist, and the five numbers read back
-    for (k = 0; k < 4; ++k) {
+    for (k = 0; k < CN_PRESET_N; ++k) {  // v3.85 PS: ten; only Nightmare (9) carries a [Randomizer] key (Enemies) and has no rare / legendary / mythic
         PsParse(kCnPresets[k].text, kCnPresets[k].length, &g_pf, NULL, NULL);
-        CHECK(g_pf.skipped == 0 && g_pf.rarSeen && g_pf.dropSeen);
-        for (i = 0; i < g_pf.n; ++i) CHECK(PsICmp(kPkKeys[g_pf.e[i].pk].sect, "Randomizer") != 0);
+        CHECK(g_pf.skipped == 0 && g_pf.rarSeen && g_pf.dropSeen && g_pf.diff[0]);
+        for (i = 0; i < g_pf.n; ++i) CHECK(PsICmp(kPkKeys[g_pf.e[i].pk].sect, "Randomizer") != 0 || (k == 9 && !PsICmp(kPkKeys[g_pf.e[i].pk].key, "Enemies")));
         CnPresetApply(&cur, &g_pf, &hand);
         CHECK(DtSameData(&hand.dt, &hand.dt));
-        CHECK(hand.dt.num[0][DTG_LEGENDARY] > 0 && hand.dt.num[0][DTG_MYTHIC] > 0);
+        CHECK((hand.dt.num[0][DTG_LEGENDARY] > 0 && hand.dt.num[0][DTG_MYTHIC] > 0) == (k != 9));
+        { unsigned s5 = 0; for (i = 0; i < DTG_N; ++i) s5 += hand.dt.num[0][i]; CHECK(s5 == 25000u); }  // rule 1: the row's sum stays
     }
-    CnPresetApply(&cur, (PsParse(kCnPresets[1].text, kCnPresets[1].length, &g_pf, NULL, NULL), &g_pf), &hand);
-    CHECK(hand.dt.num[0][DTG_COMMON] == 12750 && !strcmp(hand.supply, "Rare"));
+    CnPresetApply(&cur, (PsParse(kCnPresets[4].text, kCnPresets[4].length, &g_pf, NULL, NULL), &g_pf), &hand);
+    CHECK(hand.dt.num[0][DTG_COMMON] == 21250 && !strcmp(hand.supply, "Rare"));  // v3.85 PS: Scarce keeps the rows (rule 1); v3.84: x0.6 = 12750
 }
 
 // v3.81 G3: Fine Tune's value / line texts, the confirm window, the hold's ramp, the section headers

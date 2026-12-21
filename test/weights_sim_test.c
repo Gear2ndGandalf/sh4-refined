@@ -157,15 +157,15 @@ static void TestVectors(void)
         CHECK(!(kWtItems[i].flags & WTF_WEAPON) || !kWtLSupply[i], "L_supply weapon %s 0", kWtItems[i].key);
     }
     {   // v3.84 RC: the default shares' class sums (the T1' tilt reference) and the supplies' classes
-        static const unsigned kSum[WTD_N] = { 8290, 1400, 240, 40, 30, 0 };
+        static const unsigned kSum[WTD_N] = { 1896, 1538, 2529, 2549, 1488, 0 };  // v3.85 CAL2: the new classes' default share sums (D_def; weapons 20 bp = 5 % of the drops made)
         for (i = 0; i < WTD_N; ++i) {
             for (k = 0, g = 0; k < 34; ++k) g += (kWtItems[k].drop == i) * kWtDefSupply[k];
             CHECK(g == kSum[i], "class %d default sum %u (want %u)", i, g, kSum[i]);
         }
     }
-    CHECK((WtMaskDropGroup(WTD_COMMON) & 0x1FF) == (WT_BIT(0) | WT_BIT(3)) && (WtMaskDropGroup(WTD_UNCOMMON) & 0x1FF) == (WT_BIT(2) | WT_BIT(4) | WT_BIT(6)) &&
-          (WtMaskDropGroup(WTD_RARE) & 0x1FF) == 0 && (WtMaskDropGroup(WTD_LEGENDARY) & 0x1FF) == WT_BIT(1) &&
-          (WtMaskDropGroup(WTD_MYTHIC) & 0x1FF) == (WT_BIT(5) | WT_BIT(7) | WT_BIT(8)) && !WtMaskDropGroup(WTD_WEAPON), "drop groups as drops.inc (v3.84 RC)");
+    CHECK((WtMaskDropGroup(WTD_COMMON) & 0x1FF) == (WT_BIT(0) | WT_BIT(3)) && (WtMaskDropGroup(WTD_UNCOMMON) & 0x1FF) == (WT_BIT(2) | WT_BIT(4)) &&
+          (WtMaskDropGroup(WTD_RARE) & 0x1FF) == WT_BIT(6) && (WtMaskDropGroup(WTD_LEGENDARY) & 0x1FF) == WT_BIT(1) &&
+          (WtMaskDropGroup(WTD_MYTHIC) & 0x1FF) == (WT_BIT(5) | WT_BIT(7) | WT_BIT(8)) && !WtMaskDropGroup(WTD_WEAPON), "drop groups as drops.inc (v3.85 CAL: Candle is Rare)");
     // L_enemy: ratio 1 on the 15 v3.64 targets in kWtEnemies order
     for (i = 0; i < WT_N_ENEMIES; ++i) ones[i] = kWtEnemies[i].target < 15 ? 1u : 0u;
     WtApportion(WT_TOTAL, ones, WT_N_ENEMIES, v);
@@ -191,18 +191,23 @@ static void TestVectors(void)
             const int club = (kWtItems[i].flags & WTF_BREAKABLE) != 0, weapon = (kWtItems[i].flags & WTF_WEAPON) != 0;
             tot[0] += kWtDefItems[i], tot[1] += kWtDefSupply[i];
             if (weapon) wp[0] += kWtDefItems[i], wp[1] += kWtDefSupply[i];
-            static const unsigned kWpn[WTD_N] = { 94, 80, 60, 20, 0, 0 };  // v3.84 RC: one share per weapon inside its class
+            static const unsigned kWpn[WTD_N] = { 20, 20, 20, 20, 0, 0 };  // v3.85 CAL2: every weapon 20 bp (weapons = 5 % of the drops made; a supply 496..2469 bp)
             CHECK(!weapon || (kWtDefItems[i] == (club ? 25u : 100u) && kWtItems[i].drop < WTD_MYTHIC && kWtDefSupply[i] == kWpn[kWtItems[i].drop] &&
                               kWtOldDefSupply379[i] == (club ? 42u : 417u)), "weapon default %s", kWtItems[i].key);
         }
-        CHECK(tot[0] == 10000u && tot[1] == 10000u && wp[0] == 1600u && wp[1] == 2042u, "default lists: sums %u %u, weapons %u %u", tot[0], tot[1], wp[0], wp[1]);
+        CHECK(tot[0] == 10000u && tot[1] == 10000u && wp[0] == 1600u && wp[1] == 500u, "default lists: sums %u %u, weapons %u %u", tot[0], tot[1], wp[0], wp[1]);
         {   // the nine other entries are L_items' / L_supply's own, WtApportion'd to what the weapons leave (v3.84 RC: v3.79's supply list = the old default)
             unsigned a[9], b[9];
-            static const unsigned kSup[9] = { 3534, 20, 360, 3534, 240, 10, 240, 10, 10 };
+            static const unsigned kSup[9] = { 918, 2469, 679, 918, 679, 496, 2349, 496, 496 };  // v3.85 CAL2
             WtApportion(8400u, kWtLItems, 9, a), WtApportion(4075u, kWtLSupply, 9, b);
             for (j = 0; j < 9; ++j) CHECK(a[j] == kWtDefItems[j] && b[j] == kWtOldDefSupply379[j] && kWtDefSupply[j] == kSup[j], "non-weapon default %d", j);
             for (j = 9, a[0] = 0; j < 34; ++j) a[0] += kWtOldDefSupply379[j];
             CHECK(a[0] == 5925u, "v3.79's weapons 5925");
+        }
+        {   // v3.85 CAL F3: v3.84.1's default list is kept as an old default and reads as the new one; the new list is not an old default
+            static const unsigned k384[34] = { 3534, 20, 360, 3534, 240, 10, 240, 10, 10, 94, 94, 80, 94, 60, 60, 20, 80, 80, 80, 80, 80, 94, 94, 94, 94, 94, 94, 94, 94, 94, 60, 60, 80, 94 };
+            CHECK(Eq(kWtOldDefSupply384, k384, WT_N_SUPPLY) && Sum(kWtOldDefSupply384, 34) == 10000u, "v3.84.1 default shares kept (kWtOldDefSupply384)");
+            CHECK(WtSupplyIsOldDefault(k384) && WtSupplyIsOldDefault(kWtOldDefSupply379) && !WtSupplyIsOldDefault(kWtDefSupply), "old-default read rule: v3.84's and v3.79's, not the new one");
         }
         CHECK(!WtLegacyItems(kWtDefItems, WT_RZI_ALL, 0, 0) && WtLegacyItems(kWtLItems, WT_RZI_ALL, 0, 0), "legacy placement draw: only the v3.64 list");
         CHECK(!WtLegacySupply(kWtDefSupply, 1) && !WtLegacySupply(kWtLSupply, 1) && !WtLegacySupply(kWtOldDefSupply379, 1), "legacy drops: retired (v3.84 RC)");

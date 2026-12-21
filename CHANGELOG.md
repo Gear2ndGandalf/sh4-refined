@@ -4,6 +4,31 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.85.0 (new, not yet tested in game; the last tested version is v3.83.0)
+
+New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline (the build and the unit tests pass). It is the randomizer round: how a drop is rolled, new default classes and shares, rarity colours, ten presets.
+
+**Read this first: a one-time reset.** At the first start of v3.85.0, every number on the Chances pages is reset once, for every player, to the new defaults: the five drop numbers of every enemy, the hand-set chances per enemy and item, every item's rarity, the item shares, Item Spawns and Enemy Spawns. **Your switches are kept** (Items, Enemies, Include Room, Spawn Site, Reroll, Seed, One Weapon Mode, Weapon Limits, Drop Rate, Extra Enemies, Door Chase, Pursuit, Enemies Return, graph styles) and so is every other setting in the file. Before it changes anything, v3.85.0 copies your whole old settings file to **`SH4Refined.ini.before_v3.85_reset`**, in the same folder as `SH4Refined.ini`; it never overwrites that copy. The first Chances row you open says "Chances reset to the new defaults; old ini kept." for a few seconds. The reset happens once: a hidden line `[Randomizer] ChancesReset=385` is written with it, so later starts (and v3.85.1 and later) leave your numbers alone.
+
+**To get your old numbers back:** close the game and copy `SH4Refined.ini.before_v3.85_reset` over `SH4Refined.ini` (or copy only the sections you want back: `[DropTable]`, `[DropFine]`, `[DropRarity]`, `[SupplyWeights]`, `[RandomizerItems]`, `[RandomizerEnemies]`). It is not reset a second time. Note that the old numbers now play differently (see the next point). Packs' own `settings.ini` files and preset texts are not rewritten. If the file cannot be copied or written at that start, nothing is changed and the reset is tried at the next start.
+
+**Drops for the same kill are not the same as in v3.84.** The roll itself changed, so a kill that gave one item in v3.84 may give another item, or none, in v3.85. Hand-set share lists also play differently: a share now only sets the split inside its rarity, and a list is no longer renormalised.
+
+**The four old presets keep their names among the ten** (Classic, Scarce, Brutal, Generous), but their numbers are the new ones.
+
+**What is new**
+- **A per-item drop model.** An enemy's five chances (Common, Uncommon, Rare, Legendary, Mythic) are shared among the items of each class: an item's chance is its class's chance times its part of the class. Move an item to a rarer class and the others keep their chances; the chance it frees goes to No Drop. An item that cannot drop (a weapon you already own, the Pistol, the Torch) also gives its part to No Drop. The game and the graphs use the same roll, so the pie shows what the game rolls.
+- **New default classes.** Mythic: Silver Bullets, Saint Medallion, Sword of Obedience. Legendary: Pickaxe of Despair, Ampoule, Spade, Richard's Revolver, Rusty Axe. Rare: Holy Candle, Driver, 3-Iron, Aluminium Bat, 3-Wood, 4-Iron, 7-Iron, 8-Iron, Sand Wedge, Pitching Wedge. Uncommon: Medical Kit, Revolver Bullets, Chainsaw, Stun Gun, 5-Iron, 6-Iron, 9-Iron, Putter, Bug Spray, Pistol, Torch. Common: Nutrition Drink, Pistol Bullets, Steel Pipe, Paper Knife, Wine Bottle. A rarer class means a rarer item.
+- **Weapons are about 5 % of the drops made (1 in 20) while you own none:** about 1.24 % of kills, one weapon per 80 kills at Drop Rate x1, one per 40 at x2; each weapon you collect can no longer drop, so the figure falls as you collect them. Every enemy's chances still add up to 25 % of its kills at x1, but the Pistol and the Torch never drop and an owned weapon cannot drop (a roll that lands on one gives nothing), so an item really drops on about 24.8 % of kills at x1, a little less as you collect weapons.
+- **Five rarity colours:** Common white, Uncommon green, Rare blue, Legendary yellow, Mythic purple; No Drop a darker grey; the class word in the menu rows, the legends and the letters in the Enemy Drops title are coloured too. Not on pickups in the game.
+- **Item Rarity:** Share shows the item's part of its rarity's chance; All Weapons shows the weapons' chance per average kill together; a hint line under the pie says it is an average of all enemies (one enemy: Enemy Drops); an owned weapon is drawn dimmed, on Item Rarity and on Enemy Drops.
+- **Ten presets, in this order:** Vanilla, Generous, Casual, Classic, Scarce, Balanced, Hunted, Haunted, Brutal, Nightmare. The table under the Preset row has twelve lines (new: Victims, Door Chase, Pursuit, Difficulty). Nightmare sets Enemies to Same World, but only when Enemies is Off.
+- **Old three-number rows:** an old three-number `[DropTable]` row in a pack's `settings.ini` or in an old preset text keeps its three numbers and now reads Legendary and Mythic at that enemy's defaults (as far as the row stays within 100 %). A five-number row with 0, 0 stays 0, 0.
+
+**What is not changed:** the ini keys and their words (one hidden key is added, `[Randomizer] ChancesReset`), the enemy drop rows' default numbers, Fog, the HUD and every other page.
+
+**Known limits.** First numbers, judged offline only: how the twelve-line preset table reads at small text, the HUNTING cell, the class colours under the cursor, the reset message's timing, and how a weapon every 80 kills feels.
+
 ## v3.84.1 (new, not yet tested in game; the last tested version is v3.83.0)
 
 New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline (the build and the unit tests pass). It reworks the fog again, after your three screenshots of v3.84.0.

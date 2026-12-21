@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.84.1 (new, not yet tested in game; the last tested version is v3.83.0)**
+**Current version: v3.85.0 (new, not yet tested in game; the last tested version is v3.83.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,12 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.84.1** reworks the fog on the player again. No ini key is added or changed and no value is rewritten.
+**v3.85.0** is the randomizer round: how a drop is rolled, new default classes and shares, rarity colours and ten presets. **At its first start every number on the Chances pages is reset once to the new defaults; your switches are kept and your old settings file is copied to `SH4Refined.ini.before_v3.85_reset` first.**
 
-- Fog: no more cut-out round the player; she carries the same light haze as the ground beside her, rising gradually with far cameras, and the fog follows her distance slowly.
-- The fog thickens smoothly behind her at every setting; the game's lamp glow near her is no longer darkened.
-- Item sparkles, Echo doubles, After Shock and Death Presence fade into the fog.
-- Weaker graphics cards get 24 fog slices; Scatter no longer bleaches lit fog to white; Complex Fog drifts in two layers.
+- A per-item drop model: an enemy's five chances are shared among the items of each class; new default classes and shares for every item.
+- Weapons are about 1 drop in 20 while you own none, and a collected weapon no longer drops.
+- Five rarity colours (white, green, blue, yellow, purple) in the Chances menus; Item Rarity shows each item's share.
+- Ten presets: Vanilla, Generous, Casual, Classic, Scarce, Balanced, Hunted, Haunted, Brutal, Nightmare.
+- Not yet tested in game: the preset table at small text, the class colours under the cursor and how a weapon every 80 kills feels.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

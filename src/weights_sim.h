@@ -115,41 +115,45 @@ enum { WTD_COMMON, WTD_UNCOMMON, WTD_RARE, WTD_LEGENDARY, WTD_MYTHIC, WTD_WEAPON
 #define WTF_BREAKABLE 0x400   // v3.79 R5: a golf club (breaks into the next id: ItemPocketBreak): owning it does not take it out of drops and spawns
 #define WT_FLAG_PIPE 0x5EB    // v3.67 WP367: story flag 0x5EB, set by Room 302's bathroom pipe (key 6; 0x4F7A90 in mode 1)
 typedef struct { const char *key; unsigned char item, group, drop; unsigned short flags; } WtItemEntry;
-static const WtItemEntry kWtItems[WT_N_ITEMS] = {
+// v3.85 CAL: WT_CONST is `const` in the product; share385_test defines it empty to inject v3.84.1's classes and shares (dt384_ref.h Ref384Inject)
+#ifndef WT_CONST
+#define WT_CONST const
+#endif
+static WT_CONST WtItemEntry kWtItems[WT_N_ITEMS] = {
     { "Drink", 0x09, WTG_SUPPLIES, WTD_COMMON, 0 },
     { "Ampoule", 0x0A, WTG_SUPPLIES, WTD_LEGENDARY, 0 },
     { "Kit", 0x0B, WTG_SUPPLIES, WTD_UNCOMMON, 0 },
     { "PistolAmmo", 0x01, WTG_SUPPLIES, WTD_COMMON, WTF_NEED_PISTOL },
     { "RevolverAmmo", 0x02, WTG_SUPPLIES, WTD_UNCOMMON, WTF_NEED_REVOLVER },
     { "SilverAmmo", 0x03, WTG_SUPPLIES, WTD_MYTHIC, WTF_NEED_PISTOL },
-    { "Candle", 0x04, WTG_SUPPLIES, WTD_UNCOMMON, 0 },
+    { "Candle", 0x04, WTG_SUPPLIES, WTD_RARE, 0 },
     { "Medallion", 0x08, WTG_SUPPLIES, WTD_MYTHIC, 0 },
     { "Sword", 0x05, WTG_SUPPLIES, WTD_MYTHIC, 0 },
     { "SteelPipe", 0x12, WTG_MELEE, WTD_COMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED | WTF_PIPE_GUARD },  // v3.67 WP367
     { "Knife", 0x13, WTG_MELEE, WTD_COMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED },
-    { "Bat", 0x14, WTG_MELEE, WTD_UNCOMMON, WTF_WEAPON },
+    { "Bat", 0x14, WTG_MELEE, WTD_RARE, WTF_WEAPON },
     { "WineBottle", 0x2D, WTG_MELEE, WTD_COMMON, WTF_WEAPON },
-    { "Spade", 0x2F, WTG_MELEE, WTD_RARE, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED | WTF_HOOK_SCRIPT },  // v3.67 WP367
-    { "Axe", 0x30, WTG_MELEE, WTD_RARE, WTF_WEAPON | WTF_HOOK_SCRIPT },       // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
+    { "Spade", 0x2F, WTG_MELEE, WTD_LEGENDARY, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED | WTF_HOOK_SCRIPT },  // v3.67 WP367
+    { "Axe", 0x30, WTG_MELEE, WTD_LEGENDARY, WTF_WEAPON | WTF_HOOK_SCRIPT },       // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
     { "Pickaxe", 0x31, WTG_MELEE, WTD_LEGENDARY, WTF_WEAPON | WTF_HOOK_SCRIPT },   // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
     { "Chainsaw", 0x35, WTG_MELEE, WTD_UNCOMMON, WTF_WEAPON | WTF_HOOK_SCRIPT },  // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
-    { "Driver", 0x15, WTG_LONG, WTD_UNCOMMON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Wood3", 0x17, WTG_LONG, WTD_UNCOMMON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron3", 0x19, WTG_LONG, WTD_UNCOMMON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron4", 0x1B, WTG_LONG, WTD_UNCOMMON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron5", 0x1D, WTG_LONG, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron6", 0x1F, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron7", 0x21, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron8", 0x23, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Iron9", 0x25, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
-    { "PitchingWedge", 0x27, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
-    { "SandWedge", 0x29, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Putter", 0x2B, WTG_SHORT, WTD_COMMON, WTF_WEAPON | WTF_BREAKABLE },
-    { "Pistol", 0x10, WTG_OTHERS, WTD_COMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP | WTF_NO_TEXT },  // v3.67 WP367
-    { "Revolver", 0x11, WTG_OTHERS, WTD_RARE, WTF_WEAPON | WTF_HOOK_SCRIPT },  // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
-    { "StunGun", 0x32, WTG_OTHERS, WTD_RARE, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED },
+    { "Driver", 0x15, WTG_LONG, WTD_RARE, WTF_WEAPON | WTF_BREAKABLE },
+    { "Wood3", 0x17, WTG_LONG, WTD_RARE, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron3", 0x19, WTG_LONG, WTD_RARE, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron4", 0x1B, WTG_LONG, WTD_RARE, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron5", 0x1D, WTG_LONG, WTD_UNCOMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron6", 0x1F, WTG_SHORT, WTD_UNCOMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron7", 0x21, WTG_SHORT, WTD_RARE, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron8", 0x23, WTG_SHORT, WTD_RARE, WTF_WEAPON | WTF_BREAKABLE },
+    { "Iron9", 0x25, WTG_SHORT, WTD_UNCOMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "PitchingWedge", 0x27, WTG_SHORT, WTD_RARE, WTF_WEAPON | WTF_BREAKABLE },
+    { "SandWedge", 0x29, WTG_SHORT, WTD_RARE, WTF_WEAPON | WTF_BREAKABLE },
+    { "Putter", 0x2B, WTG_SHORT, WTD_UNCOMMON, WTF_WEAPON | WTF_BREAKABLE },
+    { "Pistol", 0x10, WTG_OTHERS, WTD_UNCOMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP | WTF_NO_TEXT },  // v3.67 WP367
+    { "Revolver", 0x11, WTG_OTHERS, WTD_LEGENDARY, WTF_WEAPON | WTF_HOOK_SCRIPT },  // v3.67 WP367 (was SPOT_ONLY | NEVER_DROP)
+    { "StunGun", 0x32, WTG_OTHERS, WTD_UNCOMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_DROP_LOADED },
     { "BugSpray", 0x33, WTG_OTHERS, WTD_UNCOMMON, WTF_WEAPON },
-    { "Torch", 0x34, WTG_OTHERS, WTD_COMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP | WTF_NO_TEXT },  // v3.67 WP367
+    { "Torch", 0x34, WTG_OTHERS, WTD_UNCOMMON, WTF_WEAPON | WTF_NEVER_PLACE | WTF_NEVER_DROP | WTF_NO_TEXT },  // v3.67 WP367
 };
 #define kWtSupply kWtItems
 static int WtItemIndex(int item)  // the entry of an item id (-1 = not in the lists)
@@ -358,23 +362,38 @@ static const unsigned kWtOldDefSupply379[WT_N_SUPPLY] = {
     42, 42, 42, 42, 42, 42, 42,
     417, 417, 417, 417, 417,
 };
-// v3.84 RC (INV_RARITY 5.2 re-derived for the user's classes, NOTES_RC): every weapon is classed (none By Share); a share splits its class's
-// chance and, under the T1' tilt (DtMasses), the defaults give every class exactly its chance. Common: Drink / Pistol Bullets 3534 each, the
-// 13 common weapons 94 each; Uncommon: Kit 360, Candle 240, Revolver Bullets 240, the 7 uncommon weapons 80 each; Rare: the 4 weapons 60 each;
-// Legendary: Ampoule 20, Pickaxe 20; Mythic: Silver Bullets, Saint Medallion, Sword 10 each. Sum 10000. On a weak enemy at x1: a common weapon
-// 0.241 %, an uncommon one 0.171 %, a rare one 0.150 %, a Legendary item 0.050 %, a Mythic item 0.0167 %; weapons 4.98 % of the 25 %.
-static const unsigned kWtDefSupply[WT_N_SUPPLY] = {
+// v3.85 CAL (F3): v3.84.0 / v3.84.1's Supply Weights defaults, an exact copy of the vector above as it was shipped (sum 10000; every class chance
+// split by these under the v3.84 classes). A [SupplyWeights] list that parses to exactly this reads as the new defaults (a pack's settings.ini, an old
+// preset text, the Content Manager's v3.84-built packs); nothing is written because of it.
+static const unsigned kWtOldDefSupply384[WT_N_SUPPLY] = {
     3534, 20, 360, 3534, 240, 10, 240, 10, 10,  // Drink, Ampoule, Kit, Pistol / Revolver / Silver Bullets, Candle, Medallion, Sword
     94, 94, 80, 94, 60, 60, 20, 80,             // Steel Pipe, Knife, Bat, Wine Bottle, Spade, Axe, Pickaxe, Chainsaw
     80, 80, 80, 80, 94,                         // Driver, 3-Wood, 3 / 4 / 5-Iron
     94, 94, 94, 94, 94, 94, 94,                 // 6 / 7 / 8 / 9-Iron, Pitching / Sand Wedge, Putter
     94, 60, 60, 80, 94,                         // Pistol, Revolver, Stun Gun, Bug Spray, Torch
 };
+// v3.85 CAL2 (PLAN_385 "Weapons' part", the user: weapons = "1 in 20" of the DROPS MADE; scratchM2\final.py): the default shares for the new classes
+// (kWtItems[].drop). Under the per-item model (p = row[class] x s_i / D_class) a share only decides the split INSIDE its class; the class totals are
+// the [DropTable] row's numbers. Every weapon 20 bp; the supplies take the rest of their class (Drink / Pistol Bullets 918, Ampoule 2469, Kit /
+// Revolver Bullets 679, Candle 2349, Silver Bullets / Medallion / Sword 496: a Mythic class holds no weapon, so only their ratios count). A weapon is
+// then about 1.0 % of its class (Uncommon 1.3 %, Rare / Legendary 0.8 %), and per item the chance falls class by class (Common > Uncommon > Rare >
+// Legendary > Mythic) for weapons on the average kill and on each of the five enemy classes, and for supplies on the average kill and four of the
+// five enemy classes (the named row: Candle, the only Rare supply, 4.64 % against 3.53 % for a Kit: its class holds 5 %, see NOTES_MERGE2).
+// At Normal, average kill: droppable weapons 1.24 % of kills = 5.00 % of the 24.83 % of kills that drop an item (one weapon per 80 kills; 1.41 %
+// with Pistol and Torch, which never drop); any item 25.00 % nominal, 24.83 % effective (v3.84.1: 25.00 / 24.64).
+static WT_CONST unsigned kWtDefSupply[WT_N_SUPPLY] = {
+    918, 2469, 679, 918, 679, 496, 2349, 496, 496,  // Drink, Ampoule, Kit, Pistol / Revolver / Silver Bullets, Candle, Medallion, Sword
+    20, 20, 20, 20, 20, 20, 20, 20,                // Steel Pipe, Knife, Bat, Wine Bottle, Spade, Axe, Pickaxe, Chainsaw
+    20, 20, 20, 20, 20,                            // Driver, 3-Wood, 3 / 4 / 5-Iron
+    20, 20, 20, 20, 20, 20, 20,                    // 6 / 7 / 8 / 9-Iron, Pitching / Sand Wedge, Putter
+    20, 20, 20, 20, 20,                            // Pistol, Revolver, Stun Gun, Bug Spray, Torch
+};
 // v3.84 RC: 1 when a parsed [SupplyWeights] list is an OLD shipped default: v3.79's (kWtOldDefSupply379) or v3.64's (kWtLSupply; its legacy
 // draw is retired). Whole-list compare after WtApportion(10000): one edit re-normalises all 34, so a per-key compare means nothing.
 static int WtSupplyIsOldDefault(const unsigned *s)
 {
-    return !memcmp(s, kWtOldDefSupply379, sizeof kWtOldDefSupply379) || !memcmp(s, kWtLSupply, sizeof kWtLSupply);
+    return !memcmp(s, kWtOldDefSupply379, sizeof kWtOldDefSupply379) || !memcmp(s, kWtLSupply, sizeof kWtLSupply) ||
+           !memcmp(s, kWtOldDefSupply384, sizeof kWtOldDefSupply384);  // v3.85 CAL F3: + v3.84.0 / v3.84.1's
 }
 // L_enemy (r3): v3.64's 15 targets alike (ratio 1 each in kWtEnemies order, ties to the lower index): ten 667, five
 // 666, the six new 0. A compatibility vector only, never the default.

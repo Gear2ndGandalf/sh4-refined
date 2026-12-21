@@ -35,9 +35,18 @@ static GrOut g_o;
 static GrIn g_in;
 static int g_scale = 1;
 
-static void Emit(const char *sheet, const GrIn *in)
+// v3.85 COL: the sheets that stand for the rarity pages (Enemy Drops, Item Rarity, Fine Tune; chances.inc sets GrIn.pal = GR_PAL_RARITY on them)
+// draw with the rarity palette; every other sheet keeps the standard one (the compare against v3.84.1's dump: all of those byte-equal)
+static int RaritySheet(const char *sheet)
+{
+    return !strncmp(sheet, "g2_enemy_drops", 14) || !strncmp(sheet, "g2_item_rarity", 14) || !strncmp(sheet, "ft_", 3) || !strncmp(sheet, "ds_pair_", 8);
+}
+static void Emit(const char *sheet, const GrIn *in0)
 {
     int i;
+    GrIn in1 = *in0;
+    const GrIn *in = &in1;
+    if (RaritySheet(sheet)) in1.pal = GR_PAL_RARITY;
     g_o.tri = g_tri, g_o.triCap = GR_MAX_TRI, g_o.lab = g_lab, g_o.labCap = GR_MAX_LABEL;
     GrBuild(in, &g_o);
     printf("CASE %s %s %d %d\n", sheet, kStyleName[in->style], (int)in->w, (int)in->h);
@@ -84,7 +93,7 @@ static void EmitTables(void)
     int i;
     CnSetDefault(&cur);
     for (i = 0; i < 7; ++i) {
-        const int k = st[i][0];
+        const int k = st[i][0] >= 0 ? CnPresetFrom384(st[i][0]) : -1;  // v3.85 PS: the same-named preset in the ten (st keeps v3.84's indices)
         if (k >= 0) PsParse(kCnPresets[k].text, kCnPresets[k].length, &pf, NULL, NULL);
         else PsParse(kOld, sizeof kOld - 1, &pf, NULL, NULL);
         CnPresetDiff(&cur, &pf, &d);

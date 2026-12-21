@@ -72,7 +72,7 @@ static void RarityFile(void)
     WritePrivateProfileStringA("DropRarity", "Drink", "Weapon", g_iniPath);    // a supply given Weapon
     WritePrivateProfileStringA("DropRarity", "Ampoule", "Shiny", g_iniPath);   // a word that is none
     WritePrivateProfileStringA("DropRarity", "Bogus", "Rare", g_iniPath);      // an item that does not exist
-    WritePrivateProfileStringA("DropRarity", "Pistol", "Common", g_iniPath);   // the default (v3.84 RC: Common): not a change
+    WritePrivateProfileStringA("DropRarity", "Pistol", "Uncommon", g_iniPath); // the default (v3.85 CAL: Uncommon): not a change
     DtReadIni();
     Say("[DropRarity] read: Kit Legendary, Chainsaw Mythic", g_dtT.rar[kit] == WTD_LEGENDARY && g_dtT.rar[saw] == WTD_MYTHIC);
     Say("a supply given Weapon and a word that is none fall back to their default", g_dtT.rar[drink] == kWtItems[drink].drop && g_dtT.rar[amp] == kWtItems[amp].drop);

@@ -625,7 +625,7 @@ static void TestTable(void)
     static GrIn in;
     int mask, i, n, k, u;
     const GrLabel *l;
-    CHECK(GR_STYLES == 5 && GR_TABLE == 5 && GR_TABLE_LINES == 8);   // the Graph rows never offer it
+    CHECK(GR_STYLES == 5 && GR_TABLE == 5 && GR_TABLE_LINES == 12);   // the Graph rows never offer it
     g_o.tri = g_tri, g_o.triCap = GR_MAX_TRI, g_o.lab = g_lab, g_o.labCap = GR_MAX_LABEL;
     for (mask = 0; mask < 256; mask += 5) {   // every kind of mix of changed lines (and 255 below)
         int changed = 0;
@@ -968,6 +968,137 @@ static void PiePair(void)
                 }
 }
 
+// ---------------------------------------------------------------- v3.85 COL: the rarity palette
+// GrIn.pal = GR_PAL_RARITY (Item Rarity, Enemy Drops, Fine Tune) draws the five rarity colours and a darker No Drop; GR_PAL_STD (0: every
+// other page, and the zeroed default) draws exactly what v3.84.1 drew (test\graph_dump.c's compare against that version's dump: byte-equal).
+static unsigned Lum(unsigned c) { return (unsigned)((c >> 16 & 255u) * 299u + (c >> 8 & 255u) * 587u + (c & 255u) * 114u); }
+static void RarityPalette(void)
+{
+    static const char kTitle[] = "Hummer  C 11.45 U 0.5 R 0.05 L 0 M 0";
+    static GrIn a, b;
+    static GrTri ta[GR_MAX_TRI + 8];
+    static GrLabel la[GR_MAX_LABEL + 8];
+    static GrOut oa;
+    const int styles[5] = { GR_BARS, GR_PIE, GR_STRIP, GR_TILES, GR_ODDS };
+    int i, j, k, st, pr, nt, nl;
+    // the table: pairwise different, the rest darker than today's, Common white
+    CHECK(kGrRarity[0] == 0xFFF4F4F4u && kGrRarity[1] == 0xFF3CBE50u && kGrRarity[2] == 0xFF2F6AEEu && kGrRarity[4] == 0xFFFFD52Au && kGrRarity[5] == 0xFFC98CFFu);
+    for (i = 0; i < GR_GROUPS; ++i) {
+        CHECK((kGrRarity[i] >> 24) == 255u && kGrRarity[i] != GR_REST_RARITY && kGrRarity[i] != GR_REST);
+        for (j = i + 1; j < GR_GROUPS; ++j) CHECK(kGrRarity[i] != kGrRarity[j]);
+    }
+    CHECK(Lum(GR_REST_RARITY) < Lum(GR_REST) && Lum(GR_REST_RARITY) * 10u < Lum(GR_REST) * 8u);   // clearly darker (20 % or more)
+    CHECK(Lum(kGrRarity[0]) > 200u * 1000u && Lum(GR_REST_RARITY) > Lum(GR_TRACK));   // white reads beside it; it still shows on the panel
+    CHECK(GrGroupRgb(0) == 0xFFF0A030u && GrPalRgb(NULL, 2) == GrGroupRgb(2) && GrRestRgb(NULL) == GR_REST);   // the standard palette is untouched
+    // every style: the rarity palette changes colours only, never geometry; the default (pal 0) draws no rarity colour
+    for (st = 0; st < 5; ++st)
+        for (nt = 0; nt < 3; ++nt) {
+            const int n = nt == 0 ? 6 : nt == 1 ? 34 : 3;
+            Fill(&a, styles[st], n, 12.0, nt == 2 ? 1 : -1, 1 + nt % 3, 0.0f, 0.0f, 440.0f, 160.0f);
+            for (i = 0; i < n; ++i) a.e[i].group = i % GR_GROUPS, a.e[i].v = 1.0 + (double)(i % 7);
+            for (i = 0; i < GR_GROUPS; ++i) a.groupName[i] = "grp";
+            a.restName = "No Drop", a.title = "Item Rarity: an average kill";
+            b = a, b.pal = GR_PAL_RARITY;
+            oa.tri = ta, oa.triCap = GR_MAX_TRI, oa.lab = la, oa.labCap = GR_MAX_LABEL;
+            GrBuild(&a, &oa);
+            nl = oa.nLab;
+            g_o.tri = g_tri, g_o.triCap = GR_MAX_TRI, g_o.lab = g_lab, g_o.labCap = GR_MAX_LABEL;
+            GrBuild(&b, &g_o);
+            CHECK(g_o.nTri == oa.nTri && g_o.nLab == nl && g_o.overflow == oa.overflow && g_o.empty == oa.empty);   // an ordinary title: not split
+            for (i = 0; i < oa.nTri && i < g_o.nTri; ++i) {
+                CHECK(ta[i].ent == g_tri[i].ent && ta[i].x[0] == g_tri[i].x[0] && ta[i].y[0] == g_tri[i].y[0] && ta[i].x[2] == g_tri[i].x[2] && ta[i].y[2] == g_tri[i].y[2]);
+                for (k = 0; k < GR_GROUPS; ++k) CHECK(ta[i].c != kGrRarity[k] || (ta[i].c == GR_PANEL));   // pal 0: no rarity colour (the shades differ)
+                CHECK(ta[i].c != GR_REST_RARITY);
+            }
+            for (i = 0; i < nl; ++i) CHECK(!strcmp(la[i].text, g_lab[i].text) && la[i].x == g_lab[i].x && la[i].y == g_lab[i].y);
+            if (styles[st] == GR_PIE || styles[st] == GR_STRIP) {   // the rest part: the darker grey, the entries' groups in the rarity colours
+                int rest = 0, ent = 0;
+                for (i = 0; i < g_o.nTri; ++i) {
+                    if (g_tri[i].ent == n) { CHECK(g_tri[i].c == GR_REST_RARITY); ++rest; }
+                    for (k = 0; k < GR_GROUPS; ++k) CHECK(g_tri[i].c != kGrGroup[k] && g_tri[i].c != GrScale(kGrGroup[k], 0.82f));   // none of the standard colours
+                    if (g_tri[i].ent >= 0 && g_tri[i].ent < n) {   // an entry's slice / bar: its group's rarity colour (the shade of the alternate, the pick mix)
+                        const unsigned base = kGrRarity[g_tri[i].ent % GR_GROUPS];
+                        if (g_tri[i].c == base || g_tri[i].c == GrScale(base, 0.82f) || g_tri[i].c == GrScale(base, 0.80f) || g_tri[i].c == GrMix(base, GR_PICK, 0.45f)) ++ent;
+                    }
+                }
+                CHECK(rest > 0 && ent > 0);
+            }
+            for (pr = 0; pr < 2; ++pr) {   // the pie pair too
+                if (styles[st] != GR_PIE) break;
+                a.pair = b.pair = 1;
+                GrBuild(&a, &oa);
+                GrBuild(&b, &g_o);
+                CHECK(oa.pair == g_o.pair && oa.nTri == g_o.nTri && oa.nLab == g_o.nLab);
+            }
+        }
+    // Enemy Drops' title: the five letters in their rarity's colour, every piece on the title's own character grid (6 u an advance), nothing else moves
+    for (pr = 0; pr < 2; ++pr)
+        for (i = 1; i <= 1; ++i) {   // (the pages draw at scale 1; at 2 and 3 the 36 characters no longer fit 440 units and the title is cut, as before)
+            const int u = i;
+            static const int kGrp[5] = { 0, 1, 2, 4, 5 };
+            const char *let = "CURLM";
+            char joined[96];
+            int nlet = 0, len = (int)strlen(kTitle);
+            Fill(&a, GR_PIE, 6, 12.0, -1, u, 0.0f, 0.0f, 440.0f, 160.0f);
+            for (j = 0; j < 6; ++j) a.e[j].group = j % GR_GROUPS, a.e[j].v = 1.0 + j;
+            a.title = kTitle, a.pal = pr ? GR_PAL_RARITY : GR_PAL_STD;
+            GrBuild(&a, &g_o);
+            CHECK(!g_o.overflow);
+            if (!pr) {   // standard: one title label as before
+                CHECK(!strcmp(g_lab[0].text, kTitle) && g_lab[0].c == GR_TEXT);
+                continue;
+            }
+            memset(joined, ' ', sizeof joined), joined[len] = 0;
+            for (j = 0; j < g_o.nLab; ++j) {
+                const GrLabel *l = &g_lab[j];
+                int at, m;
+                if (l->y != g_lab[0].y) continue;   // the title row only
+                at = (int)((l->x - g_lab[0].x) / (float)(PERF_ADV * u) + 0.5f);
+                CHECK(l->scale == u && l->x == g_lab[0].x + (float)(at * PERF_ADV * u) && at >= 0 && at + (int)strlen(l->text) <= len);
+                for (m = 0; l->text[m] && at + m < len; ++m) joined[at + m] = l->text[m];
+                if (strlen(l->text) == 1 && strchr(let, l->text[0])) {
+                    const int idx = (int)(strchr(let, l->text[0]) - let);
+                    CHECK(l->c == kGrRarity[kGrp[idx]]); ++nlet;
+                } else {
+                    CHECK(l->c == GR_TEXT);
+                }
+            }
+            CHECK(nlet == 5 && !strcmp(joined, kTitle));   // together the original text, in place
+        }
+    // a title that is not that pattern, a matrix, and a title with only some letters stay one label
+    Fill(&a, GR_PIE, 6, 12.0, -1, 1, 0.0f, 0.0f, 440.0f, 160.0f);
+    for (j = 0; j < 6; ++j) a.e[j].group = j % GR_GROUPS, a.e[j].v = 1.0 + j;
+    a.pal = GR_PAL_RARITY, a.title = "Tough Sniffer: any item 3.2 %  1 IN 31";
+    GrBuild(&a, &g_o);
+    CHECK(!strcmp(g_lab[0].text, a.title) && g_lab[0].c == GR_TEXT);
+    a.title = "Sniffer  C 1 U 2 R 3";
+    GrBuild(&a, &g_o);
+    CHECK(!strcmp(g_lab[0].text, a.title) && g_lab[0].c == GR_TEXT);
+    a.title = "Drop Rate Off: no drops";
+    GrBuild(&a, &g_o);
+    CHECK(!strcmp(g_lab[0].text, a.title));
+    Fill(&a, GR_TILES, 6, 0.0, -1, 1, 0.0f, 0.0f, 440.0f, 176.0f);
+    for (j = 0; j < 6; ++j) a.e[j].group = j % GR_GROUPS;
+    a.rows = 5, a.cols = 6, a.selRow = a.selCol = -1;
+    for (i = 0; i < 5; ++i) for (j = 0; j < 6; ++j) a.m[i][j] = 1.0 + i + j;
+    a.pal = GR_PAL_RARITY, a.title = kTitle;
+    GrBuild(&a, &g_o);
+    CHECK(!g_o.overflow);
+    CHECK(!strcmp(g_lab[0].text, kTitle));   // a matrix keeps its labels as they were (the 40-label cap)
+    // a tiny label cap: the split falls back to one label (never overflows because of it)
+    Fill(&a, GR_PIE, 6, 12.0, -1, 1, 0.0f, 0.0f, 440.0f, 160.0f);
+    for (j = 0; j < 6; ++j) a.e[j].group = j % GR_GROUPS, a.e[j].v = 1.0 + j;
+    a.pal = GR_PAL_RARITY, a.title = kTitle;
+    g_o.tri = g_tri, g_o.triCap = GR_MAX_TRI, g_o.lab = g_lab, g_o.labCap = 8;
+    GrBuild(&a, &g_o);
+    CHECK(!strcmp(g_lab[0].text, kTitle) && g_lab[0].c == GR_TEXT);
+    g_o.labCap = GR_MAX_LABEL;
+    // an out-of-range pal is the standard one
+    a.pal = 7;
+    GrBuild(&a, &g_o);
+    CHECK(!strcmp(g_lab[0].text, kTitle));
+}
+
 int main(void)
 {
     PiePair();
@@ -983,6 +1114,7 @@ int main(void)
     PageGate();
     TestTable();
     Sections();
+    RarityPalette();
     printf("graph_sim_test: %d checks, %d failed; GR_MAX_TRI %d GR_MAX_LABEL %d, sizeof GrIn %d GrOut %d\n", g_checks, g_fail, GR_MAX_TRI,
            GR_MAX_LABEL, (int)sizeof(GrIn), (int)sizeof(GrOut));
     printf("%s\n", g_fail ? "FAILED" : "all passed");

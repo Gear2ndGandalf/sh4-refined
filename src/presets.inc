@@ -283,6 +283,10 @@ static int PsApplyCore(const char *set, const char *lab, const char *what, const
     }
     for (i = 0; i < g_psPf.n; ++i) {
         const PkKey *k = &kPkKeys[g_psPf.e[i].pk];
+        if (PsKeepCur(k->sect, k->key, g_psPf.e[i].value, cur[i])) {  // v3.85 PS: Nightmare's Enemies=Same World never lowers All Worlds
+            Log("presets: [%s] %s stays %s (the preset switches it on only when Off)", k->sect, k->key, cur[i]);
+            continue;
+        }
         if (!WritePrivateProfileStringA(k->sect, k->key, g_psPf.e[i].value, g_iniPath)) {
             ++nFail;
             Log("presets: could not write [%s] %s (error %lu)", k->sect, k->key, (unsigned long)GetLastError());
@@ -323,7 +327,7 @@ static void PsPackApply(const char *folder, const char *md5, const char *why)  /
 static int PsLoadPreset(int idx)
 {
     char what[64];
-    if (idx < 0 || idx >= 4 || g_iniFallback) return -1;
+    if (idx < 0 || idx >= (int)(sizeof kCnPresets / sizeof kCnPresets[0]) || g_iniFallback) return -1;  // v3.85 PS: the header holds ten (chances.inc clamps first)
     _snprintf_s(what, sizeof what, _TRUNCATE, "the preset \"%s\"", kCnPresets[idx].name);
     return PsApplyCore(NULL, kCnPresets[idx].name, what, kCnPresets[idx].name, NULL, "the Chances page", kCnPresets[idx].text, kCnPresets[idx].length) > 0 ? 1 : -1;
 }

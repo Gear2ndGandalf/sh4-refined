@@ -58,8 +58,9 @@ static int g_cnPresetArm = -1;           // the preset a first Enter armed (-1 n
 static unsigned g_cnPresetSeen;            // v3.78 V378-003: the last frame the Preset row was the cursor row (WtNowMs)
 static DWORD g_cnPresetTick;             // when the armed state / the result message ends
 static BYTE g_cnTxtPreset[112];          // the Preset row's line while armed / after a load
-static const char *const kCnPresetName[4] = { OLW_CHANCES_PRESET_V_CLASSIC, OLW_CHANCES_PRESET_V_SCARCE, OLW_CHANCES_PRESET_V_BRUTAL,
-                                              OLW_CHANCES_PRESET_V_GENEROUS };
+static const char *const kCnPresetName[CN_PRESET_N] = {  // v3.85 PS: the ten, in kCnPresets' order
+    OLW_CHANCES_PRESET_V_VANILLA, OLW_CHANCES_PRESET_V_GENEROUS, OLW_CHANCES_PRESET_V_CASUAL, OLW_CHANCES_PRESET_V_CLASSIC, OLW_CHANCES_PRESET_V_SCARCE,
+    OLW_CHANCES_PRESET_V_BALANCED, OLW_CHANCES_PRESET_V_HUNTED, OLW_CHANCES_PRESET_V_HAUNTED, OLW_CHANCES_PRESET_V_BRUTAL, OLW_CHANCES_PRESET_V_NIGHTMARE };
 static int g_cnLine[CNR_N];              // each row's own line id (Ol4Add)
 static DWORD g_cnValIds[CNR_VALN][2];    // each value row's value table { X, X } (both arrows)
 static BYTE g_cnTxt[CNR_VALN][48];       // the value texts as last asked
@@ -100,6 +101,31 @@ static void CnTexts(void)  // OlLayoutBuild, before the pages
     Encode(g_cnTxtPreset, sizeof g_cnTxtPreset, "");
     if (g_cnClip.src < 0) DtClipInit(&g_cnClip);  // (the clipboard survives a rebuild of the pages: only a first build empties it)
 }
+// v3.85 COL: the class word of Enemy Drops' Rarity row and Item Rarity's Rarity row is drawn in its rarity's colour (graph_sim.h kGrRarity, the same
+// table as the graphs). sh4windowmod.c RowValueC asks for the row being drawn; 1 = *rgb is the game's text colour (0x80 per channel = full), 0 = stock.
+static int CnRarWordRgb(int page, int row, DWORD *rgb)
+{
+    int op, orow, arg, rar = -1, g;
+    unsigned c;
+    if (!g_olOn || OlRowAt(page, row, &op, &orow, &arg) != OLK_CHANCE) return 0;
+    if (arg == CNR_DRARITY) {
+        rar = g_cnRarPick;
+    } else if (arg == CNR_RRARITY) {
+        DtTable t;
+        __try {
+            DtMenuTable(&t);
+            rar = DtGetRar(&t, g_cnRi);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            return 0;
+        }
+    } else {
+        return 0;
+    }
+    g = CnGraphGroup(rar);
+    c = kGrRarity[g < 0 || g >= GR_GROUPS ? 0 : g];
+    *rgb = ((c >> 17 & 0x7Fu) << 16) | ((c >> 9 & 0x7Fu) << 8) | (c >> 1 & 0x7Fu);
+    return 1;
+}
 static const BYTE *CnText(int id)  // MsgText: the value texts (MSG_V65 + CN_V65_VAL0 + r) and MSG_V73 + CN_WHY0 .. CN_END - 1 (the titles: look.inc LkText)
 {
     const int k = id - MSG_V73;
@@ -110,7 +136,13 @@ static const BYTE *CnText(int id)  // MsgText: the value texts (MSG_V65 + CN_V65
         DtTable t;
         b[0] = 0;
         __try {
-            if (r <= CNR_RWEAPON) {  // a share: the group's shown tenths added (the weight pages' own numbers)
+            if (r == CNR_RWEAPON) {  // v3.85 SH: All Weapons = the weapons' summed drop chance per average kill (CnWeaponsAvg: the pie's weapon slices)
+                int fl;
+                DtMenuTable(&t);
+                memset(s, 0, sizeof s);
+                fl = WtSupplyShares(s);
+                CnFmtPct((int)(CnWeaponsAvg(&t, s, (fl & WTP_TILT) != 0, WtCacheGet(WT_SUPPLY)->E, CnDropMult()) * 1000.0 + 0.5), 0, b, sizeof b);
+            } else if (r <= CNR_RWEAPON) {  // a share: the group's shown tenths added (the weight pages' own numbers)
                 const int list = CnGroupList(r);
                 const WtMask G = CnGroupMask(r);
                 const WtShownCache *c = WtCacheGet(list);
@@ -133,14 +165,19 @@ static const BYTE *CnText(int id)  // MsgText: the value texts (MSG_V65 + CN_V65
                 DtMenuTable(&t);
                 g = DtGetRar(&t, g_cnRi);
                 _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnRarWord[(unsigned)g < WTD_N ? g : 0]);
-            } else if (r == CNR_RSHARE) {
-                WtFormatShown(WtShown(WT_SUPPLY, g_cnRi), b, sizeof b);
+            } else if (r == CNR_RSHARE) {  // v3.85 SH: the item's part of its rarity's chance (DtItemBasis; By Share / ClassTilt 0: of the whole); grey = 0
+                int fl;
+                DtMenuTable(&t);
+                memset(s, 0, sizeof s);
+                fl = WtSupplyShares(s);
+                if (!(WtCacheGet(WT_SUPPLY)->E >> g_cnRi & 1u)) WtFormatShown(0, b, sizeof b);
+                else CnFmtPct((int)(DtItemBasis(&t, g_cnRi, s, (fl & WTP_TILT) != 0) * 100000.0 + 0.5), 0, b, sizeof b);
             } else if (r == CNR_RGRAPH) {
                 _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnStyleWord[(unsigned)g_cnStyleRa < GR_STYLES ? g_cnStyleRa : 0]);
             } else if (r == CNR_GRAPH) {
                 _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnStyleWord[(unsigned)g_cnStyle < GR_STYLES ? g_cnStyle : 0]);
             } else if (r == CNR_PRESET) {
-                _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnPresetName[g_cnPreset & 3]);
+                _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnPresetName[CnPresetIdx(g_cnPreset)]);
             } else if (r == CNR_ISITEM) {
                 _snprintf_s(b, sizeof b, _TRUNCATE, "%s", kCnItemName[g_cnIs]);
             } else if (r == CNR_ESITEM) {
@@ -198,7 +235,7 @@ static const char *CnArgCandidate(int arg, int i)
     case CNR_DRARITY: return i < CN_PICK_N ? kCnRarPickWord[i] : NULL;
     case CNR_RRARITY: return i < WTD_N ? kCnRarWord[i] : NULL;
     case CNR_GRAPH: case CNR_ISGRAPH: case CNR_ESGRAPH: case CNR_RGRAPH: return i < GR_STYLES ? kCnStyleWord[i] : NULL;
-    case CNR_PRESET: return i < 4 ? kCnPresetName[i] : NULL;
+    case CNR_PRESET: return i >= 0 && i < CN_PRESET_N ? kCnPresetName[i] : NULL;
     case CNR_FILTER: return i < CNF_N ? kCnFilterWord[i] : NULL;  // v3.82 FT
     case CNR_TUNING: return i < CNT_N ? kCnTuneWord[i] : NULL;
     case CNR_FENEMY: {  // v3.82 FT: the 21 names, then "name (N set)" for every short name x every count 1 .. 34 (the digits differ in width: all are measured)
@@ -362,6 +399,16 @@ static const char *CnWhyHow(int why)
     default: return (unsigned)why < WTW_N ? kWtWhyWords[why] : "";
     }
 }
+// v3.85.0 RST merge: the one-time reset's notice (ChrSayTake, chreset.inc) shows as the description line of the first Chances row drawn after
+// the start that reset the numbers, for 12 s; state 0 = not asked yet, 1 = showing, 2 = done / none.
+static int g_cnRstState;
+static DWORD g_cnRstEnd;
+static int CnRstNotice(void)
+{
+    if (!ChrNoticeStep(&g_cnRstState, &g_cnRstEnd, GetTickCount())) return 0;  // v3.85 fix 1: the clock in chreset.inc (host-tested)
+    Encode(g_cnTxtLine, sizeof g_cnTxtLine, CHR_SAY);
+    return MSG_V73 + CN_LINE0;
+}
 static int CnRowDesc(int arg)
 {
     const int why = CnRowGreyWhy(arg);
@@ -369,6 +416,8 @@ static int CnRowDesc(int arg)
     int grp = 0;
     const int st = CnStyleOfRow(arg, &grp);
     const int wa = CnShareWtArg(arg);
+    const int rst = CnRstNotice();
+    if (rst) return rst;
     if (arg == CNR_PRESET && g_cnTxtPreset[0] == 0x00 && (int)(g_cnPresetTick - GetTickCount()) > 0) return MSG_V73 + CN_LINE1;  // armed / a result
     if (wa >= 0 && wa == g_wh.refuseArg && GetTickCount() - g_wh.refuseTick < 1000) return MSG_V65 + V65_WHY0 + WTW_ONE_ON - 1;
     if (!why && arg == CNR_RRARITY) {  // v3.84 RM (item 11): "Set Torch to Rare class." (the shown item and the shown rarity)
@@ -531,6 +580,8 @@ static void CnPresetSay(const char *t, DWORD ms)
     g_cnPresetTick = GetTickCount() + ms;
 }
 // v3.80 G3: the settings in use (the same places a load reads its undo values from: the ini for the words, the stores for the tables)
+static int DifInGame(void);
+static int DifRead(void);
 static void CnReadCur(CnSet *c)
 {
     char b[PS_VALUE_MAX + 1];
@@ -540,6 +591,13 @@ static void CnReadCur(CnSet *c)
     GetPrivateProfileStringA("Gameplay", "SupplyDrops", c->supply, b, sizeof b, g_iniPath), strcpy_s(c->supply, sizeof c->supply, b);
     GetPrivateProfileStringA("Gameplay", "EnemyCopies", c->copies, b, sizeof b, g_iniPath), strcpy_s(c->copies, sizeof c->copies, b);
     GetPrivateProfileStringA("Gameplay", "EnemyRevive", c->revive, b, sizeof b, g_iniPath), strcpy_s(c->revive, sizeof c->revive, b);
+    GetPrivateProfileStringA("Gameplay", "EnemyFollow", c->follow, b, sizeof b, g_iniPath), strcpy_s(c->follow, sizeof c->follow, b);  // v3.85 PS
+    GetPrivateProfileStringA("Gameplay", "EnemyPursuit", c->pursuit, b, sizeof b, g_iniPath), strcpy_s(c->pursuit, sizeof c->pursuit, b);
+    {   // v3.85 PS: DIFFICULTY's YOURS cell = the running game's level (difficulty.inc), "-" outside a game
+        static const char *const kD[4] = { "-", "EASY", "NORMAL", "HARD" };
+        const int lv = DifInGame() ? DifRead() : 0;
+        strcpy_s(c->diff, sizeof c->diff, kD[lv >= 1 && lv <= 3 ? lv : 0]);
+    }
     for (j = 0; j < CN_RZ_N; ++j) {
         GetPrivateProfileStringA("Randomizer", kCnRzKey[j], c->rz[j], b, sizeof b, g_iniPath), strcpy_s(c->rz[j], sizeof c->rz[j], b);
     }
@@ -560,7 +618,7 @@ static void CnTableCompute(int idx, CnDiff *d)  // the settings in use against b
 {
     static CnSet cur;
     CnReadCur(&cur);
-    PsParse(kCnPresets[idx & 3].text, kCnPresets[idx & 3].length, &g_cnPf, NULL, NULL);
+    PsParse(kCnPresets[CnPresetIdx(idx)].text, kCnPresets[CnPresetIdx(idx)].length, &g_cnPf, NULL, NULL);
     CnPresetDiff(&cur, &g_cnPf, d);
 }
 static void CnPresetEnter(void)
@@ -569,28 +627,28 @@ static void CnPresetEnter(void)
     int r;
     if (!CnPresetEnterAct(g_cnPresetArm, g_cnPreset, (int)(g_cnPresetTick - GetTickCount()))) {  // the first Enter: arm
         g_cnPresetArm = g_cnPreset;
-        _snprintf_s(b, sizeof b, _TRUNCATE, "Press Enter again to load %s.", kCnPresetName[g_cnPreset & 3]);
+        _snprintf_s(b, sizeof b, _TRUNCATE, "Press Enter again to load %s.", kCnPresetName[CnPresetIdx(g_cnPreset)]);
         CnPresetSay(b, 6000);
         CnClick();
         return;
     }
     g_cnPresetArm = -1;
     __try {
-        CnTableCompute(g_cnPreset & 3, &g_cnAfterDiff);  // v3.80 G3: what the load will change, made before it (the table keeps it as BEFORE / NOW)
+        CnTableCompute(CnPresetIdx(g_cnPreset), &g_cnAfterDiff);  // v3.80 G3: what the load will change, made before it (the table keeps it as BEFORE / NOW)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         memset(&g_cnAfterDiff, 0, sizeof g_cnAfterDiff);
     }
 #if V373_HAVE_PRESETS
-    r = PsLoadPreset(g_cnPreset & 3);
+    r = PsLoadPreset(CnPresetIdx(g_cnPreset));
 #else
     r = 0;
 #endif
-    g_cnAfter = r > 0 ? (g_cnPreset & 3) : -1;
+    g_cnAfter = r > 0 ? CnPresetIdx(g_cnPreset) : -1;
     if (r > 0) {  // v3.81 G1: how many of the lines the table showed it changed
-        if (g_cnAfterDiff.nChanged > 0) _snprintf_s(b, sizeof b, _TRUNCATE, "%s loaded: %d settings changed.", kCnPresetName[g_cnPreset & 3], g_cnAfterDiff.nChanged);
-        else _snprintf_s(b, sizeof b, _TRUNCATE, "%s loaded: nothing changed.", kCnPresetName[g_cnPreset & 3]);
+        if (g_cnAfterDiff.nChanged > 0) _snprintf_s(b, sizeof b, _TRUNCATE, "%s loaded: %d settings changed.", kCnPresetName[CnPresetIdx(g_cnPreset)], g_cnAfterDiff.nChanged);
+        else _snprintf_s(b, sizeof b, _TRUNCATE, "%s loaded: nothing changed.", kCnPresetName[CnPresetIdx(g_cnPreset)]);
     }
-    else _snprintf_s(b, sizeof b, _TRUNCATE, "%s could not be loaded. See the log.", kCnPresetName[g_cnPreset & 3]);
+    else _snprintf_s(b, sizeof b, _TRUNCATE, "%s could not be loaded. See the log.", kCnPresetName[CnPresetIdx(g_cnPreset)]);
     CnPresetSay(b, 5000);
     if (r > 0) CnClick();
     else CnBuzz();
@@ -607,7 +665,7 @@ static int CnStep(int arg, int dir, int pts)
         const int n = WtListN(list);
         int r;
         GpLock();
-        r = CnGroupStep(g_wtS[list], n, E, CnGroupMask(arg), CnShareBp(dir, pts));
+        r = CnGroupStepFit(g_wtS[list], list, n, E, CnGroupMask(arg), CnShareBp(dir, pts), DtShareStepFits, g_wtTilt == 1);  // v3.85 fix 1: the 100 % clamp (refused = 0: buzzes)
         if (r == WTE_MOVED) {
             InterlockedIncrement(&g_wtSerial[list]);
             g_wtDirty[list] = 1;
@@ -683,7 +741,7 @@ static int CnStep(int arg, int dir, int pts)
         g_cnEs = CnWrap(g_cnEs, dir, WT_N_ENEMIES);
         return 1;
     case CNR_PRESET:
-        g_cnPreset = CnWrap(g_cnPreset, dir, 4);
+        g_cnPreset = CnWrap(CnPresetIdx(g_cnPreset), dir, CN_PRESET_N);
         g_cnPresetArm = -1, g_cnPresetTick = 0;  // another name: the confirm and its message are gone
         g_cnAfter = -1;                           // v3.80 G3: and the table compares again
         Encode(g_cnTxtPreset, sizeof g_cnTxtPreset, "");
@@ -951,8 +1009,10 @@ static void CnFrame(int lp)
         DtMenuTable(&t);
         memset(s, 0, sizeof s);
         fl = WtSupplyShares(s);
-        CnFillRarityGraph(&rg, &t, s, (fl & WTP_TILT) != 0, g_cnRi, (unsigned)g_cnStyleRa < GR_STYLES ? (int)g_cnStyleRa : GR_PIE, CN_GRAPH_X, y,
+        // v3.85 SH: + the eligibility mask (owned / never-drop items show as not dropping)
+        CnFillRarityGraphE(&rg, &t, s, (fl & WTP_TILT) != 0, WtCacheGet(WT_SUPPLY)->E, g_cnRi, (unsigned)g_cnStyleRa < GR_STYLES ? (int)g_cnStyleRa : GR_PIE, CN_GRAPH_X, y,
                           CN_GRAPH_W, CN_GRAPH_BOTTOM - y, rtitle, sizeof rtitle, CnDropMult());
+        rg.pal = GR_PAL_RARITY;  // v3.85 COL: the rarity colours
         rg.pair = 1;  // v3.83 DS (R3): Pie = the pie + the drops-only pie (graph_sim.h GrPie2; other styles ignore it)
         GraphSet(&rg, lp);
         g_cnGraphOn = 1;
@@ -961,7 +1021,7 @@ static void CnFrame(int lp)
     }
     if (g_olOn && lp == LP_CHANCES) {  // v3.80 G3: the preset overview below the six rows
         CnTSig ts;
-        const int idx = g_cnPreset & 3;
+        const int idx = CnPresetIdx(g_cnPreset);
         const int armed = g_cnPresetArm >= 0 && (int)(g_cnPresetTick - GetTickCount()) > 0;
         const int mode = g_cnAfter >= 0 ? 2 : armed ? 1 : 0;
         memset(&ts, 0, sizeof ts);
@@ -1006,8 +1066,9 @@ static void CnFrame(int lp)
     DtMenuTable(&t);
     memset(s, 0, sizeof s);
     fl = WtSupplyShares(s);
-    CnFillGraph(&gi, &t, g_cnEnemy, now.item, (unsigned)g_cnStyle < GR_STYLES ? (int)g_cnStyle : GR_PIE, s, (fl & WTP_TILT) != 0, CN_GRAPH_X, y,
-                CN_GRAPH_W, CN_GRAPH_BOTTOM - y, title, sizeof title, CnDropMult());
+    CnFillGraphE(&gi, &t, g_cnEnemy, now.item, (unsigned)g_cnStyle < GR_STYLES ? (int)g_cnStyle : GR_PIE, s, (fl & WTP_TILT) != 0, WtCacheGet(WT_SUPPLY)->E, CN_GRAPH_X, y,
+                 CN_GRAPH_W, CN_GRAPH_BOTTOM - y, title, sizeof title, CnDropMult());  // v3.85 CAL2: the same eligibility mask as Item Rarity (owned / never-drop items dim)
+    gi.pal = GR_PAL_RARITY;  // v3.85 COL: Enemy Drops and Fine Tune show the rarity classes: the rarity colours
     gi.pair = 1;  // v3.84 RM (item 3): Enemy Drops' and Fine Tune's Pie both get the zoomed pie (v3.83 gave it to Enemy Drops only)
     GraphSet(&gi, lp);
     g_cnGraphOn = 1;

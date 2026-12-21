@@ -75,6 +75,67 @@ static int RefDecideW(int level, int cls, const float *ch, unsigned key, const D
     return e < 0 ? 0 : kWtSupply[e].item;
 }
 
+// ---- v3.85 SH: the reference of the per-item roll (PLAN_385 "The model"), written from the definition, not a call of DtItemP: an item in its
+// default class gets ch x s / (the default shares of its default class); a moved item ch / (the count of its new class's default members with a
+// share) x s / its default share; the Weapon band T x min(W, 10000) / 10000 by share; ClassTilt 0 T x s / 10000; cells replace; scaled to 1.
+static double RefP(const float *ch, const unsigned *s, const unsigned char *rar, const int *cells, float mult, int tilt, double *p)
+{
+    unsigned W[DRW_N] = { 0 };
+    double sum = 0.0;
+    float T;
+    int i, j;
+    for (i = 0; i < WT_N_SUPPLY; ++i) W[rar ? rar[i] : kWtItems[i].drop] += s[i];
+    T = ch[DRG_RARE] + ch[DRG_UNCOMMON] + ch[DRG_COMMON];
+    if (W[DRG_LEGENDARY]) T += ch[DRG_LEGENDARY];
+    if (W[DRG_MYTHIC]) T += ch[DRG_MYTHIC];
+    for (i = 0; i < WT_N_SUPPLY; ++i) {
+        const int g = rar ? rar[i] : kWtItems[i].drop, dg = kWtItems[i].drop;
+        unsigned d = 0, n = 0;
+        for (j = 0; j < WT_N_SUPPLY; ++j)
+            if (kWtItems[j].drop == g) d += kWtDefSupply[j], n += kWtDefSupply[j] > 0;
+        if (!tilt) p[i] = (double)T * s[i] / 10000.0;
+        else if (g == DRG_WEAPON) p[i] = W[g] ? (double)T * (W[g] < 10000u ? W[g] : 10000u) / 10000.0 * s[i] / W[g] : 0.0;
+        else if (g == dg || !kWtDefSupply[i]) p[i] = d ? (double)ch[g] * s[i] / d : 0.0;
+        else if (n) p[i] = (double)ch[g] / n * s[i] / kWtDefSupply[i];
+        else {
+            unsigned d0 = 0;
+            for (j = 0; j < WT_N_SUPPLY; ++j)
+                if (kWtItems[j].drop == dg) d0 += kWtDefSupply[j];
+            p[i] = d0 ? (double)ch[g] * s[i] / d0 : 0.0;
+        }
+        if (cells && cells[i] >= 0) p[i] = cells[i] / 100000.0 * mult;
+        sum += p[i];
+    }
+    if (sum > 1.0) {
+        for (i = 0; i < WT_N_SUPPLY; ++i) p[i] /= sum;
+        sum = 1.0;
+    }
+    return sum;
+}
+// the decision: u (draw 12) walks every item's p in the order mythic, legendary, rare, uncommon, common, weapons (list order inside); the
+// item hit drops when eligible; an ineligible one = no drop; ch NULL = the class's chances; row's cells / allocation from tb (NULL = defaults)
+static int RefDecideP(int level, int cls, const float *ch, const DtTable *tb, int row, unsigned key, const DropWtIn *in)
+{
+    static const int ord[DRW_N] = { DRG_MYTHIC, DRG_LEGENDARY, DRG_RARE, DRG_UNCOMMON, DRG_COMMON, DRG_WEAPON };
+    double p[DT_CELLS], sum, acc = 0.0;
+    float cc[DRG_N], u;
+    const unsigned char *rar = tb ? tb->rar : NULL;
+    int g, j, i, e = -1;
+    if (level <= 0 || level >= DROP_LEVELS || cls < 0 || cls >= DRC_N) return 0;
+    for (g = 0; g < DRG_N; ++g) cc[g] = ch ? ch[g] : kDropClassNormal[cls][g] * kDropRates[level].mult;
+    sum = RefP(cc, in->s, rar, tb && row >= 0 ? tb->cell[row] : NULL, kDropRates[level].mult, in->tilt, p);
+    u = DropU01(key, 12);
+    if (!((double)u < sum)) return 0;
+    for (j = 0; j < DRW_N && e < 0; ++j)
+        for (i = 0; i < DT_CELLS; ++i) {
+            if ((rar ? rar[i] : kWtItems[i].drop) != ord[j] || !(p[i] > 0.0)) continue;
+            acc += p[i];
+            if ((double)u < acc) { e = i; break; }
+        }
+    if (e < 0) return -1;  // (rounding: flagged, never expected)
+    return (in->elig >> e & 1u) ? kWtItems[e].item : 0;
+}
+static unsigned g_def[WT_N_MAX];  // kWtDefSupply (the default shares)
 static unsigned KeyOf(int i, int salt) { return DropHash4((unsigned)i, 0x77u + (unsigned)salt, 0xD7u, 0x3Au); }
 static WtMask EligAll(void) { return WT_ALL(WT_N_SUPPLY); }  // v3.79 R3: Pistol and Torch too
 static void ShareSets(unsigned legacy[WT_N_MAX], unsigned custom[WT_N_MAX])
@@ -197,28 +258,29 @@ static void TestDefaultTable(void)
                     DropWtOut o;
                     int a, b;
                     memset(&in, 0, sizeof in);
-                    // path 1: legacy supply
-                    in.s = legacy, in.legacy = 1, in.tilt = 1, in.owned = owned, in.elig = 0;
+                    // path 1 (v3.85 SH: was v3.64's draw, retired): the default shares, every item eligible but the guns' needs
+                    in.s = g_def, in.legacy = 1, in.tilt = 1, in.owned = owned, in.elig = EligAll() & ~(owned & 1 ? 0 : WT_BIT(WtItemIndex(0x14)));
                     a = DropDecideRow(level, cls, &tb, row, key, &in, &o);
-                    b = DropDecideClass(level, cls, key, owned);
+                    b = RefDecideP(level, kDtRowClass[row] == DTK_NONE ? cls : cls, NULL, &tb, row, key, &in);
+                    if (kDtRowClass[row] == DTK_NONE) b = 0;  // Whitestool: its row is 0 everywhere
                     ++n1, bad1 += a != b;
-                    // path 2: a non-legacy weight set (weapons on), the weighted draw (ClassTilt 1) and ClassTilt 0
+                    // path 2: a non-default weight set (weapons on), ClassTilt 1 and ClassTilt 0
                     in.s = custom, in.legacy = 0, in.tilt = 1, in.owned = owned;
                     in.elig = EligAll() & ~((owned & DROP_NEED_PISTOL) ? 0 : WtItemMaskOfFlags(WTF_NEED_PISTOL)) &
                               ~((owned & DROP_NEED_REVOLVER) ? 0 : WtItemMaskOfFlags(WTF_NEED_REVOLVER));
                     a = DropDecideRow(level, cls, &tb, row, key, &in, &o);
-                    b = RefDecideW(level, cls, NULL, key, &in, 0);
+                    b = kDtRowClass[row] == DTK_NONE ? 0 : RefDecideP(level, cls, NULL, &tb, row, key, &in);
                     ++n2, bad2 += a != b;
                     in.tilt = 0;
                     a = DropDecideRow(level, cls, &tb, row, key, &in, &o);
-                    b = RefDecideW(level, cls, NULL, key, &in, 0);
+                    b = kDtRowClass[row] == DTK_NONE ? 0 : RefDecideP(level, cls, NULL, &tb, row, key, &in);
                     ++n3, bad3 += a != b;
                 }
     }
     printf("      path 1: %lld decisions, %lld differ; path 2 (ClassTilt 1): %lld, %lld differ; path 2 (ClassTilt 0): %lld, %lld differ\n", n1, bad1, n2, bad2, n3, bad3);
-    Say("default table, legacy weights: every decision = DropDecideClass (26 rows x 3 levels x 4 gun masks x 2000 keys)", bad1 == 0 && n1 >= 26 * 3 * 4 * 2000);
-    Say("default table, custom weights (ClassTilt 1): every decision = the T1' reference (v3.84 RC; v3.77.1's draw retired)", bad2 == 0 && n2 >= 26 * 3 * 4 * 2000);
-    Say("default table, custom weights (ClassTilt 0): every decision = the T1' reference (v3.84 RC; v3.77.1's draw retired)", bad3 == 0 && n3 >= 26 * 3 * 4 * 2000);
+    Say("default table, default shares (the legacy flag ignored): every decision = the v3.85 per-item reference (26 rows x 3 levels x 4 masks x 2000 keys)", bad1 == 0 && n1 >= 26 * 3 * 4 * 2000);
+    Say("default table, custom weights (ClassTilt 1): every decision = the v3.85 per-item reference (ineligible = no drop)", bad2 == 0 && n2 >= 26 * 3 * 4 * 2000);
+    Say("default table, custom weights (ClassTilt 0): every decision = the v3.85 per-item reference (ineligible = no drop)", bad3 == 0 && n3 >= 26 * 3 * 4 * 2000);
 }
 static void TestEditedRow(void)  // path 2 with a changed row = the weighted code with the row's chances
 {
@@ -242,11 +304,11 @@ static void TestEditedRow(void)  // path 2 with a changed row = the weighted cod
                     in.s = leg ? legacy : custom, in.legacy = leg, in.tilt = leg ? 1 : tilt, in.owned = 3, in.elig = EligAll();
                     for (g = 0; g < DRG_N; ++g) ch[g] = DtChanceF(tb.num[0][g]) * kDropRates[level].mult;  // (20, 3, 0.7 + the row's L / M)
                     a = DropDecideRow(level, DRC_WEAK, &tb, 0, key, &in, &o);
-                    b = RefDecideW(level, DRC_WEAK, ch, key, &in, 1);
+                    b = RefDecideP(level, DRC_WEAK, ch, &tb, 0, key, &in);  // v3.85 SH
                     ++n, bad += a != b, hits += a != 0;
                 }
     printf("      edited row: %lld decisions, %lld differ, %lld drops\n", n, bad, hits);
-    Say("an edited row = the T1' reference with the row's five chances (legacy weights too: the weighted draw, ClassTilt 1)", bad == 0 && hits > 1000);
+    Say("an edited row = the v3.85 per-item reference with the row's five chances (the legacy flag ignored)", bad == 0 && hits > 1000);
 }
 // 3 sigma for the "any item" total; 4 sigma for each of the 34 items (about 200 item comparisons run: at 3 sigma one would fail by
 // chance in most runs, whatever the keys)
@@ -263,33 +325,27 @@ static void TestNominal(void)
     ShareSets(legacy, custom);
     sets[0] = legacy, sets[1] = custom;
     DtInit(&tb);
-    // 1. no cell: the sum is T x (the share of what can drop) and the items follow the shares; scaled to 1 when above
-    for (si = 0, ok = 1; si < 2; ++si)
-        for (row = 0; row < DT_ROWS; ++row) {
-            sum = DtNominal(&tb, 1.0f, row, sets[si], 1, p);
-            ok &= row == 9 ? sum == 0.0 : fabs(sum - 0.25) < 1e-6;
-            for (i = 0; i < DT_CELLS; ++i) ok &= p[i] >= 0.0;
-        }
-    Say("DtNominal without a cell: every row's sum is its three numbers' total (25 %; Whitestool 0)", ok);
-    // v3.84 FIX3: v3.64's closed form (Drink = c/3 ...) is retired (NOTES_RC: the v3.64 draw and its three classes); the v3.64 shares
-    // now follow T1': p(item) = its class's mass (RefMassesT1) x its share / the class's shares. Hummer: the Rare class holds only
-    // weapons (0 in the v3.64 list), so its chance is spread over the others; the sum stays the row's 25 %.
-    sum = DtNominal(&tb, 1.0f, 0, legacy, 1, p);
-    {
-        float ch[DRG_N];
-        double m[DRW_N];
-        unsigned W[DRW_N] = { 0 };
-        int g;
-        for (g = 0; g < DRG_N; ++g) ch[g] = DtChanceF(tb.num[0][g]);
-        RefMassesT1(ch, legacy, m);
-        for (i = 0; i < DT_CELLS; ++i) W[kWtItems[i].drop] += legacy[i];
-        ok = fabs(sum - 0.25) < 1e-6 && W[DRG_RARE] == 0 && fabs(p[WtItemIndex(0x09)] - p[WtItemIndex(0x01)]) < 1e-12 && p[WtItemIndex(0x09)] > 0.0;
-        for (i = 0; i < DT_CELLS; ++i) {
-            const int b = kWtItems[i].drop;
-            ok &= fabs(p[i] - (W[b] ? m[b] * legacy[i] / W[b] : 0.0)) < 1e-9;
-        }
+    // 1. v3.85 SH: no cell, the DEFAULT shares: the sum is the row's five numbers (25 %; Whitestool 0); any other list: the per-item
+    // reference (no renormalisation to the row total: a hand-set list changes the sum)
+    for (row = 0, ok = 1; row < DT_ROWS; ++row) {
+        sum = DtNominal(&tb, 1.0f, row, g_def, 1, p);
+        ok &= row == 9 ? sum == 0.0 : fabs(sum - 0.25) < 1e-6;
     }
-    Say("DtNominal with the v3.64 shares follows T1' (each item = its class's mass x share / class shares; v3.64's closed form retired)", ok);
+    for (si = 0; si < 2; ++si)
+        for (row = 0; row < DT_ROWS; ++row) {
+            float ch[DRG_N];
+            int g;
+            for (g = 0; g < DRG_N; ++g) ch[g] = DtChanceF(tb.num[row][g]);
+            sum = DtNominal(&tb, 1.0f, row, sets[si], 1, p);
+            sum2 = RefP(ch, sets[si], NULL, NULL, 1.0f, 1, p2);
+            ok &= fabs(sum - sum2) < 1e-12;
+            for (i = 0; i < DT_CELLS; ++i) ok &= p[i] >= 0.0 && fabs(p[i] - p2[i]) < 1e-12;
+        }
+    Say("DtNominal without a cell: the default shares sum to the row's numbers (25 %; Whitestool 0); other lists = the per-item reference", ok);
+    sum = DtNominal(&tb, 1.0f, 0, legacy, 1, p);
+    ok = fabs(p[WtItemIndex(0x09)] - (double)DtChanceF(21250) * kWtLSupply[WtItemIndex(0x09)] / DtBandD(DTG_COMMON)) < 1e-12 &&
+         (kWtLSupply[WtItemIndex(0x14)] != 0 || p[WtItemIndex(0x14)] == 0.0);
+    Say("DtNominal with the v3.64 shares: Drink = common x its share / the default common shares (no renormalisation); a 0 share = 0", ok);
     // 2. one cell changes only that item and the sum
     for (si = 0, ok = 1; si < 2; ++si) {
         sum = DtNominal(&tb, 1.0f, 3, sets[si], 1, p);
@@ -307,8 +363,13 @@ static void TestNominal(void)
         DtTable w = tb;
         w.cell[3][WtItemIndex(0x01)] = 1;
         w.cell[3][WtItemIndex(0x01)] = 5000;
-        sum2 = DtNominal(&w, 2.0f, 3, legacy, 1, p2);
-        sum = DtNominal(&tb, 2.0f, 3, legacy, 1, p);
+        {   // v3.85 CAL: on the default shares (the v3.64 list's p passes 100 % at x2 on this row and DtNominal scales it)
+            unsigned defs[WT_N_MAX];
+            int q;
+            for (q = 0; q < WT_N_MAX; ++q) defs[q] = q < WT_N_SUPPLY ? kWtDefSupply[q] : 0;
+            sum2 = DtNominal(&w, 2.0f, 3, defs, 1, p2);
+            sum = DtNominal(&tb, 2.0f, 3, defs, 1, p);
+        }
         Say("a cell is multiplied by the level factor (Abundant x2: 5 % -> 10 %)", fabs(p2[WtItemIndex(0x01)] - 0.10) < 1e-12 && fabs(sum2 - (sum - p[WtItemIndex(0x01)] + 0.10)) < 1e-12);
     }
     {
@@ -330,7 +391,7 @@ static void TestNominal(void)
         DtTable w = tb;
         w.cell[0][WtItemIndex(0x10)] = 50000;  // v3.79 R3: Pistol (and the Torch) count like every other item
         w.cell[0][WtItemIndex(0x34)] = 2000;
-        sum = DtNominal(&w, 1.0f, 0, custom, 1, p);
+        sum = DtNominal(&w, 1.0f, 0, kWtDefSupply, 1, p);  // v3.85 CAL2: the defaults (the custom set's 200 bp weapons / L_supply halves now overshoot D_g (1538 .. 2549) and the row scales down)
         Say("a Pistol / Torch cell counts like any other (v3.79 R3)", fabs(p[WtItemIndex(0x10)] - 0.5) < 1e-12 && fabs(p[WtItemIndex(0x34)] - 0.02) < 1e-12 && sum <= 1.0);
     }
     // 3. the weighted path's frequencies against p (no cell), 200000 keys, everything eligible
@@ -397,8 +458,8 @@ static void TestFine(void)
                 const int it = DropDecideRow(DROP_NORMAL, DRC_WEAK, &tb, row, KeyOf(i, 31 + ri), &in, &o);
                 if (it) ++cnt[WtItemIndex(it)], ++any;
             }
-            ok = cnt[WtItemIndex(0x0B)] == 0 && ZOk((double)any / N, sum, N);
-            { char w[300]; sprintf(w, "fine path with the Kit ineligible keeps the total (any %.4f vs %.4f) and never drops the Kit", (double)any / N, sum); Say(w, ok); }
+            ok = cnt[WtItemIndex(0x0B)] == 0 && ZOk((double)any / N, sum - p[WtItemIndex(0x0B)], N);  // v3.85 SH: its part is No Drop
+            { char w[300]; sprintf(w, "fine path with the Kit ineligible: its part goes to No Drop (any %.4f vs %.4f) and the Kit never drops", (double)any / N, sum - p[WtItemIndex(0x0B)]); Say(w, ok); }
             // a whole band ineligible (all the uncommon: Kit, Candle): redrawn among the others, total kept
             in.elig = EligAll() & ~(WT_BIT(WtItemIndex(0x0B)) | WT_BIT(WtItemIndex(0x04)));
             memset(cnt, 0, sizeof cnt), any = 0;
@@ -406,8 +467,8 @@ static void TestFine(void)
                 const int it = DropDecideRow(DROP_NORMAL, DRC_WEAK, &tb, row, KeyOf(i, 31 + ri), &in, &o);
                 if (it) ++cnt[WtItemIndex(it)], ++any;
             }
-            ok = cnt[WtItemIndex(0x0B)] == 0 && cnt[WtItemIndex(0x04)] == 0 && ZOk((double)any / N, sum, N);
-            { char w[300]; sprintf(w, "fine path with the whole uncommon band ineligible redraws the band and keeps the total (any %.4f vs %.4f)", (double)any / N, sum); Say(w, ok); }
+            ok = cnt[WtItemIndex(0x0B)] == 0 && cnt[WtItemIndex(0x04)] == 0 && ZOk((double)any / N, sum - p[WtItemIndex(0x0B)] - p[WtItemIndex(0x04)], N);
+            { char w[300]; sprintf(w, "fine path with Kit and Candle ineligible: no redraw, their parts go to No Drop (any %.4f vs %.4f)", (double)any / N, sum - p[WtItemIndex(0x0B)] - p[WtItemIndex(0x04)]); Say(w, ok); }
             // nothing eligible at all: no drop, outcome NONE when the roll wins
             in.elig = 0;
             {
@@ -433,28 +494,29 @@ static void TestFine(void)
 static void TestEditApi(void)
 {
     unsigned legacy[WT_N_MAX], custom[WT_N_MAX];
+    unsigned defs[WT_N_MAX];  // v3.85 CAL: the edit arithmetic is pinned on the DEFAULT shares (the v3.64 list tilts Drink 1.58 x at the new classes, so a 50 % number no longer fits)
     DtTable t;
     int v, ok, i;
     double p[DT_CELLS];
     ShareSets(legacy, custom);
+    { int q; for (q = 0; q < WT_N_MAX; ++q) defs[q] = q < WT_N_SUPPLY ? kWtDefSupply[q] : 0; }
     DtInit(&t);
-    v = DtSetNum(&t, 0, DTG_COMMON, 50000, legacy, 1);
+    v = DtSetNum(&t, 0, DTG_COMMON, 50000, defs, 1);
     Say("a number up to 100 % is stored when the total fits (Hummer common 50 %)", v == 50000 && t.dirty && t.num[0][0] == 50000);
-    v = DtSetNum(&t, 0, DTG_COMMON, 100000, legacy, 1);
+    v = DtSetNum(&t, 0, DTG_COMMON, 100000, defs, 1);
     // v3.84 FIX3: the room left = 100 % - the row's other four numbers (3 + 0.6 + 0.1 + 0.05: under T1' the L / M chances count, as
     // their classes hold a v3.64 share: Ampoule / the Mythic three); was >= 98 with v3.83's three-number rows (the retired arithmetic)
     {
         const long room = 100000L - (long)t.num[0][1] - (long)t.num[0][2] - (long)t.num[0][3] - (long)t.num[0][4];
-        ok = DtFits(&t, 0, legacy, 1) && DtAnyItemNormal(&t, 0, legacy, 1) <= 1.0 + 1e-9 && v == (int)t.num[0][0] && labs((long)v - room) <= 1 && room == 96250;
+        ok = DtFits(&t, 0, defs, 1) && DtAnyItemNormal(&t, 0, defs, 1) <= 1.0 + 1e-9 && v == (int)t.num[0][0] && labs((long)v - room) <= 1 && room == 96250;
     }
     Say("a number past the room left is clamped to the largest that fits (the row's total stays <= 100 %)", ok);
     {
-        DtTable w = t;
-        w.num[0][0] = (unsigned)v + 1u;
-        Say("... and one more thousandth would not fit", !DtFits(&w, 0, legacy, 1));
+        DtTable w = t;  // v3.85 SH: the five numbers never pass 100 % together (the room clamp); p's sum may be lower with a hand-set list
+        Say("... and one more thousandth would not fit (DtSetNum keeps the room's value)", DtSetNum(&w, 0, DTG_COMMON, v + 1, defs, 1) == v);
     }
-    v = DtSetNum(&t, 0, DTG_RARE, 5000, legacy, 1);
-    Say("a number when the row is full is clamped to what is left", DtFits(&t, 0, legacy, 1) && v < 5000);
+    v = DtSetNum(&t, 0, DTG_RARE, 5000, defs, 1);
+    Say("a number when the row is full is clamped to what is left", DtFits(&t, 0, defs, 1) && v < 5000);
     DtInit(&t);
     v = DtSetCell(&t, 3, WtItemIndex(0x09), 100000, custom, 1);
     ok = v > 0 && v <= 100000 && DtFits(&t, 3, custom, 1);
@@ -475,16 +537,16 @@ static void TestEditApi(void)
     Say("a second cell is clamped so that the total stays <= 100 %", ok);
     Say("a Pistol cell is taken (v3.79 R3); a bad row / item is refused", DtSetCell(&t, 3, WtItemIndex(0x10), 100, custom, 1) == 100 && DtSetCell(&t, 3, WtItemIndex(0x34), 100, custom, 1) == 100 && DtSetCell(&t, 99, 0, 1, custom, 1) == -1 && DtSetNum(&t, 0, 7, 1, custom, 1) == -1);
     DtInit(&t);
-    DtSetCell(&t, 5, 2, 1000, legacy, 1);
+    DtSetCell(&t, 5, 2, 1000, defs, 1);
     t.dirty = 0;
     DtClearCell(&t, 5, 2);
     ok = t.cell[5][2] == -1 && t.dirty && DtRowIsDefault(&t, 5);
     t.dirty = 0;
     DtClearCell(&t, 5, 2);
     Say("clear a cell: back to default, dirty; clearing a clear cell changes nothing", ok && !t.dirty);
-    DtSetNum(&t, 5, 0, 1234, legacy, 1);
-    DtSetCell(&t, 5, 3, 500, legacy, 1);
-    DtSetNum(&t, 7, 2, 77, legacy, 1);
+    DtSetNum(&t, 5, 0, 1234, defs, 1);
+    DtSetCell(&t, 5, 3, 500, defs, 1);
+    DtSetNum(&t, 7, 2, 77, defs, 1);
     ok = !DtRowIsDefault(&t, 5) && !DtRowIsDefault(&t, 7) && DtCellCount(&t, 5) == 1;
     t.dirty = 0;
     DtResetRow(&t, 5);
@@ -664,6 +726,7 @@ static void TestPaste(void)
 
 int main(void)
 {
+    memcpy(g_def, kWtDefSupply, sizeof kWtDefSupply);  // v3.85 SH
     TestPaste();
     TestDefaults();
     TestParse();
