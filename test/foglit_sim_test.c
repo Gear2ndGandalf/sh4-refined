@@ -58,7 +58,7 @@ static void TestColour(void)
         const float L[3] = { 0.5f, 0.5f, 0.5f };
         const unsigned lo = FogLitColour(0x0A0A0Au, L, FOGS_LOW, FOGX_NONE, 0), hi = FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_NONE, 0);
         const unsigned nv = FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_NV, 0), ir = FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_IR, 0);
-        CHECK(Ch(lo, 0) > 40 && Ch(hi, 0) > Ch(lo, 0) + 30, "black fog: Low glows a little (%d), High brightly (%d)", Ch(lo, 0), Ch(hi, 0));
+        CHECK(Ch(lo, 0) > 25 && Ch(hi, 0) > Ch(lo, 0) + 25, "black fog: Low glows a little (%d), High clearly (%d)", Ch(lo, 0), Ch(hi, 0));  // v3.86 LT: was 40 / 30
         CHECK(Ch(nv, 0) < Ch(hi, 0) && Ch(nv, 0) > 10, "Night Vision: k x 0.6 (%d)", Ch(nv, 0));
         CHECK(Ch(ir, 0) < Ch(hi, 0) && Ch(ir, 0) > 10, "Infrared: k x 0.5 (%d)", Ch(ir, 0));
         CHECK(FogLitColour(0xFFFFFFu, L, FOGS_HIGH, FOGX_NONE, 0) == 0xFFFFFFu, "white stays white");
@@ -177,11 +177,13 @@ static void TestCore(void)
                     unsigned char nearB, farB;
                     if (!FogCurveMake(st, lv, d, 650.0f, 0.0f, k, &c)) continue;
                     FogGridFactors(&c, 0.0f, 0.0f, &mN, &mF);
-                    CHECK(Absf(mN - (1.0f - c.veil)) < 1e-5f, "near sum x (1 - veil) (sp %d lv %d d %d st %d)", sp, lv, d, st);
-                    CHECK(mN >= 0.75f - 1e-5f, "near glow at most 25 %% dimmer than Fog Off (%.3f)", mN);
-                    CHECK(Absf(mF - (1.0f - FogCurveAt(&c, c.pw + c.B + 2.0f * c.L))) < 1e-5f && mF <= mN, "far sum x (1 - a(pw + B + 2 L))");
+                    // v3.86 LT: the fallback's near depth is 1500, not hers: the near sum takes lamps up to 3098 units away
+                    CHECK(Absf(mN - (1.0f - FogCurveAt(&c, 1500.0f))) < 1e-5f && mN < 1.0f - c.veil, "near sum x (1 - a(1500)) (sp %d lv %d d %d st %d)",
+                          sp, lv, d, st);
+                    CHECK(Absf(mF - (1.0f - FogCurveAt(&c, FogSumFarW(&c)))) < 1e-5f && mF <= mN && FogSumFarW(&c) >= c.pw + c.B + 2.0f * c.L,
+                          "far sum x (1 - a(at least pw + B + 2 L))");
                     nearB = FogGridScaleByte(200, mN), farB = FogGridScaleByte(200, mF);  // a lamp beside her, one across the room
-                    CHECK(nearB >= 149 && farB <= nearB, "a near lamp keeps its glow (%d), a far one sinks into the fog (%d)", nearB, farB);
+                    CHECK(farB <= nearB, "the far sum never stays brighter than the near one (%d, %d)", nearB, farB);
                     if (lv == FOG_THICK && sp == FOGX_NONE) CHECK(farB < 40, "Thick: a far lamp's glow mostly covered (%d)", farB);
                 }
     for (s = 0; s < FOGS_N; ++s)
@@ -199,14 +201,139 @@ static void TestCore(void)
             }
     {
         static const float L[3] = { 1.0f, 1.0f, 1.0f };
-        CHECK(Ch(FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_NONE, 0), 0) >= 215 && Ch(FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_NONE, 0), 0) <= 219,
-              "High: a bright lamp lifts dark fog to 0.85 of white");
-        CHECK(Ch(FogLitColour(0x0A0A0Au, L, FOGS_LOW, FOGX_NONE, 0), 0) <= 158, "Low: at most 0.6 of the way to white");
-        CHECK(Ch(FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_NV, 0), 0) <= 134, "Night Vision: at most 0.5");
+        // v3.86 LT: the caps 0.30 / 0.50 (were 0.60 / 0.85) are approached, not reached: a soft glow
+        CHECK(Ch(FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_NONE, 0), 0) >= 90 && Ch(FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_NONE, 0), 0) <= 132,
+              "High: the brightest light lifts dark fog less than half way to white (%d)", Ch(FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_NONE, 0), 0));
+        CHECK(Ch(FogLitColour(0x0A0A0Au, L, FOGS_LOW, FOGX_NONE, 0), 0) <= 83, "Low: at most 0.3 of the way to white");
+        CHECK(Ch(FogLitColour(0x0A0A0Au, L, FOGS_HIGH, FOGX_NV, 0), 0) <= 132, "Night Vision: at most 0.5");
+    }
+}
+// ---------------------------------------------------------------- v3.86 LT: each lamp by its depth
+// the game's own numbers (0x433550 / 0x433910, a port for this test only): the weight of a lamp for one screen point, the sums' byte
+static float GridWeight(float cross, int near_, float len)
+{
+    const float range = near_ ? 1200.0f : 4000.0f, a = len > range ? range / len : 1.0f, att = near_ ? a * a - 0.15f : a + 0.5f;
+    const float t = 1.0f - 1.5f * cross * (len / range + 1.0f);
+    float w;
+    if (!(att > 0.0f) || !(t > 0.0f)) return 0.0f;
+    w = t * t * att;
+    return w < 1.0f ? w : 1.0f;
+}
+static float GridByte(float sum) { const float b = 80.0f * sqrtf(sum > 0.0f ? sum : 0.0f); return b < 230.0f ? b : 230.0f; }
+static void TestLamp(void)
+{
+    int lv, d, st, sp, i, near_;
+    CHECK(FogLampT(NULL, NULL, 900.0f) == 1.0f && FogLampK(1.0f) == 1.0f, "no fog this frame: exactly 1");
+    {
+        FogCurveT c;
+        FogPlanT ir;
+        memset(&c, 0, sizeof c), memset(&ir, 0, sizeof ir);
+        CHECK(FogLampT(&c, &ir, 5000.0f) == 1.0f, "a reset curve and an empty lamp plan: exactly 1");
+    }
+    for (sp = 0; sp < FOGX_N; ++sp)
+        for (lv = FOG_LOW; lv < FOG_N; ++lv)
+            for (d = 0; d < FOGD_N; ++d)
+                for (st = 0; st < 2; ++st) {
+                    const float k = sp == FOGX_NONE ? 1.0f : st ? FogCplxSpecK(sp) : kFogSpecK[sp];
+                    float w, prev = 1.0f;
+                    FogCurveT c;
+                    FogPlanT ir;
+                    if (!FogCurveMake(st, lv, d, 650.0f, 0.0f, k, &c)) continue;
+                    for (w = 0.0f; w < 12000.0f; w += 50.0f) {
+                        const float T = FogLampT(&c, NULL, w);
+                        CHECK(Absf(T - (1.0f - FogCurveAt(&c, w))) < 1e-6f && T >= 0.0f && T <= 1.0f, "T = 1 - a(w)");
+                        CHECK(T <= prev + 1e-6f, "a farther lamp is never brighter (sp %d lv %d d %d w %.0f)", sp, lv, d, w);
+                        prev = T;
+                    }
+                    CHECK(FogLampT(&c, NULL, c.pw) >= 0.75f - 1e-5f, "a lamp beside her keeps three quarters (%.3f)", FogLampT(&c, NULL, c.pw));
+                    if (sp == FOGX_NONE && lv == FOG_THICK) CHECK(FogLampT(&c, NULL, 12000.0f) < 0.05f, "Thick: a far lamp is gone (%.3f)", prev);
+                    if (sp == FOGX_IR && FogIrLampPlan(650.0f, 1.0f, 16, &ir))
+                        for (w = 200.0f; w < 6000.0f; w += 200.0f)
+                            CHECK(Absf(FogLampT(&c, &ir, w) - (1.0f - FogCurveAt(&c, w)) * (1.0f - FogAlphaAt(&ir, w))) < 1e-6f &&
+                                  Absf(FogLampT(NULL, &ir, w) - (1.0f - FogAlphaAt(&ir, w))) < 1e-6f, "Infrared Vision: both layers, or its own alone");
+                }
+    // the depth: the planar one, but never less than 0.6 x the distance (a lamp beside or behind the screen)
+    CHECK(FogLampW(900.0f, 1000.0f) == 900.0f && FogLampW(100.0f, 1000.0f) == 600.0f && FogLampW(-500.0f, 1000.0f) == 600.0f, "the 0.6 rule");
+    {   // the distance from a view matrix: turned 30 degrees about y, moved, and the same x a scale of 2
+        const float s = 0.5f, co = 0.8660254f, eye[3] = { 100.0f, -50.0f, 2000.0f }, p[3] = { 400.0f, -450.0f, 3200.0f };
+        float V[16], len;
+        int q;
+        for (q = 1; q <= 2; ++q) {
+            const float R[9] = { co, 0, s, 0, 1, 0, -s, 0, co };
+            memset(V, 0, sizeof V);
+            for (i = 0; i < 9; ++i) V[i / 3 * 4 + i % 3] = R[i] * (float)q;
+            for (i = 0; i < 3; ++i) V[12 + i] = -(eye[0] * V[i] + eye[1] * V[4 + i] + eye[2] * V[8 + i]);
+            V[15] = 1.0f;
+            len = FogLampLen(V, p);
+            CHECK(Absf(len - 1300.0f) < 0.5f, "300, 400, 1200: 1300 units (%.2f, scale %d)", len, q);
+        }
+        memset(V, 0, sizeof V);
+        CHECK(FogLampLen(V, p) < 0.0f, "no matrix: not usable");
+        V[5] = 1.0f, V[12] = (float)(1e30 * 1e30);
+        CHECK(FogLampLen(V, p) < 0.0f, "not a number: not usable");
+    }
+    // the fact the bug came from: the near sum (range 1200) takes a lamp up to 1200 / sqrt(0.15) = 3098 units away
+    CHECK(GridWeight(0.0f, 1, 3000.0f) > 0.0f && GridWeight(0.0f, 1, 3100.0f) == 0.0f, "the near sum ends at 3098");
+    CHECK(GridWeight(0.0f, 0, 9000.0f) > 0.5f, "the far sum never ends");
+    for (near_ = 0; near_ < 2; ++near_)
+        for (i = 1; i <= 25; ++i) {  // colour x T^2 = glow x T
+            const float T = (float)i / 25.0f, w = GridWeight(0.05f, near_, 1500.0f), b = GridByte(1.0f * w), bt = GridByte(1.0f * FogLampK(T) * w);
+            CHECK(Absf(bt - T * b) <= 1.0f, "the byte x T (%.2f: %.1f, %.1f)", T, bt, T * b);
+        }
+    {   // the user's rows (Thick, Closest, Complex): a near and a far lamp on one ray: the near one stays, the far one goes
+        FogCurveT c;
+        float n0, f0, both, only;
+        CHECK(FogCurveMake(1, FOG_THICK, FOGD_N - 1, 650.0f, 0.0f, 1.0f, &c), "the curve");
+        n0 = GridWeight(0.0f, 1, 700.0f), f0 = 2.5f * GridWeight(0.0f, 1, 2500.0f);
+        only = GridByte(n0 * FogLampK(FogLampT(&c, NULL, 700.0f)));
+        both = GridByte(n0 * FogLampK(FogLampT(&c, NULL, 700.0f)) + f0 * FogLampK(FogLampT(&c, NULL, 2500.0f)));
+        CHECK(GridByte(f0) > 30.0f && GridByte(f0 * FogLampK(FogLampT(&c, NULL, 2500.0f))) < 1.5f, "the far lamp: %.0f before, %.1f now", GridByte(f0),
+              GridByte(f0 * FogLampK(FogLampT(&c, NULL, 2500.0f))));
+        CHECK(only > 0.7f * GridByte(n0) && Absf(both - only) < 0.5f, "the near lamp keeps its glow (%.0f of %.0f)", only, GridByte(n0));
+    }
+    {   // the room line's numbers
+        FogLampStatT s;
+        s.n = 0;
+        FogLampStat(&s, 900.0f, 0.7f), FogLampStat(&s, 2500.0f, 0.1f), FogLampStat(&s, 600.0f, 0.75f);
+        CHECK(s.n == 3 && s.wMin == 600.0f && s.wMax == 2500.0f && s.tMin == 0.1f, "the room's lamps");
+    }
+}
+static void TestLit386(void)  // v3.86 LT: Scatter: the albedo, the soft cap, the ceiling
+{
+    int i, li, s, sp, ch;
+    CHECK(Absf(FogLitAlbedo(0x0A0A0Au) - 0.493f) < 0.002f && FogLitAlbedo(0x808080u) == 1.0f && FogLitAlbedo(0xD8D8D8u) == 1.0f, "Black 0.49, Grey / White 1");
+    for (i = 0; i < FOGC_N; ++i) if (i != FOGC_WORLD) CHECK(FogLitAlbedo(kFogColRgb[i]) >= 0.45f && FogLitAlbedo(kFogColRgb[i]) <= 1.0f, "in range (colour %d)", i);
+    CHECK(FogLitAlbedo(kFogColRgb[FOGC_BLACK]) < FogLitAlbedo(kFogColRgb[FOGC_RED]) && FogLitAlbedo(kFogColRgb[FOGC_RED]) < FogLitAlbedo(kFogColRgb[FOGC_GREY]),
+          "black fog swallows more light than red, red more than grey");
+    for (i = 0; i < NB; ++i)
+        for (s = FOGS_LOW; s < FOGS_N; ++s)
+            for (sp = 0; sp < FOGX_N; ++sp) {
+                unsigned prev = kBases[i];
+                for (li = 0; li <= 20; ++li) {
+                    const float L[3] = { li / 20.0f, li / 20.0f, li / 20.0f };
+                    const unsigned o = FogLitColour(kBases[i], L, s, sp, 0);
+                    for (ch = 0; ch < 3; ++ch) {
+                        CHECK(Ch(o, ch) >= Ch(prev, ch), "more light is never darker");
+                        if (Ch(kBases[i], ch) <= (int)(255.0f * FOG_LIT_TOP)) CHECK(Ch(o, ch) <= (int)(255.0f * FOG_LIT_TOP + 1.0f), "never past the ceiling (%06X -> %06X)", kBases[i], o);
+                        else CHECK(Ch(o, ch) == Ch(kBases[i], ch), "fog brighter than the ceiling: its own colour");
+                    }
+                    prev = o;
+                }
+            }
+    {   // one lamp in Black fog at High: near (600, T 0.8) the fog glows, far (2500, T 0.05) it does not
+        const float n = (GridByte(GridWeight(0.0f, 1, 600.0f)) + 0.6f * GridByte(GridWeight(0.0f, 0, 600.0f))) / 255.0f * 0.8f;
+        const float f = (GridByte(GridWeight(0.0f, 1, 2500.0f)) + 0.6f * GridByte(GridWeight(0.0f, 0, 2500.0f))) / 255.0f * 0.05f;
+        const float Ln[3] = { n, n, n }, Lf[3] = { f, f, f };
+        const int bn = Ch(FogLitColour(0x0A0A0Au, Ln, FOGS_HIGH, FOGX_NONE, 0), 0), bf = Ch(FogLitColour(0x0A0A0Au, Lf, FOGS_HIGH, FOGX_NONE, 0), 0);
+        CHECK(bn >= 40 && bn <= 80, "near: a soft glow (%d)", bn);
+        CHECK(bf <= 22, "far: dark (%d)", bf);
+        CHECK(FogLitColour(0x0A0A0Au, Ln, FOGS_OFF, FOGX_NONE, 0) == 0x0A0A0Au, "Scatter Off: exact");
     }
 }
 int main(void)
 {
+    TestLamp();
+    TestLit386();
     TestCore();
     TestFix1();
     TestDim();

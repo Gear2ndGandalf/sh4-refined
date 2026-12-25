@@ -86,7 +86,7 @@ SH_DARK_USE = re.compile(r'^shadows: Darkness (\d+) % on (Stock|Soft): darkness 
 SH_C1 = re.compile(r'^shadows: (in play the composite|the Shadows page\'s right half) drew darkness ([0-9A-F]{8}) at Darkness (\d+) %'
                    r'(?::| with) c1\.a ([\d.]+) (read back|\(not read back).*?lets (\d+) % of the light through')
 HB_CM42 = re.compile(r'^hud bars: Curse Meter Off / On \(v3\.42\)')
-HB_CM42_OLD = re.compile(r'^hud bars: \[Gameplay\] CurseMeter=(\S+) \(v3\.41 or older\) reads as (On|Off)')
+HB_CM42_OLD = re.compile(r'^hud bars: \[Gameplay\] CurseMeter=(\S+) \(v3\.41 or older\) reads as (On|Off|Always)')  # v3.86 MERGE1: + Always (the row's word since v3.86)
 # v3.36 HE336: the hit-shape pool's and the enemy records' room lines (hitpool.inc HpTick, recevict.inc EvTick)
 HIT_ROOM = re.compile(r'^hit shapes: room (\d+):(\d+) left: lowest free (-?\d+) of (\d+) \((-?\d+) in use at most\), '
                       r'(\d+) refusal\(s\) here \((\d+) this session\), stomp guard (\d+) here')
@@ -298,11 +298,10 @@ PV_SDWHY = re.compile(r"^screen effects: the preview's drawn shadows over (.+?):
 PV_SDOFF = re.compile(r"^screen effects: the preview's drawn shadows could not be drawn 3 times")
 DOF_PVCUT = re.compile(r"^depth of field: the Screen Effects preview: no blur here \((Depth of Field Cut-scenes|In Play Off)")  # v3.71 DF371: + In Play Off
 PV_F7FAIL = re.compile(r"^screen effects: F7's look layers (faulted|could not be copied)")
-PV_LAY = re.compile(r"^screen effects: the picture's (heat|spirit|cold) layer (.*?): (used|no file|not used: (.+?)) \((?:\d|Thermal|Spirit)")  # v3.61 PV361: + cold
+PV_LAY = re.compile(r"^screen effects: the picture's (heat|spirit|cold|depth) layer (.*?): (used|no file|not used: (.+?)) \((?:\d|Thermal|Spirit|the Fog rows)")  # v3.86 PV: + depth  # v3.61 PV361: + cold
 PV_SHSTOCK = re.compile(r"^screen effects: the Shadows page's preview: Preview (Stock|Live): the still picture alone: (.+?) "
                         r"\(the split shadows only over a paused game")
-PV_STOCKLAY = re.compile(r": present \((with its heat and spirit layer files|with its heat layer file|with its spirit layer file|"
-                         r"no layer files)\);")
+PV_STOCKLAY = re.compile(r": present \((with its (?:[a-z ,]+ )?layer files?(?:, the depth included)?|no layer files)\);")  # v3.86 PV: every PvLayWord
 # v3.60 PV360: F7 makes the user's own set (SH4Refined_preview_mine.*): the migration, the let-go, the 2 s hold, the choice
 PV_MINEMIG = re.compile(r"^screen effects: your F7 picture (.+?) \(stamp ([0-9A-F]{8}), (.+?)\) is now your own preview set (\S+) ")
 PV_MINEMIGFAIL = re.compile(r"^screen effects: your F7 picture (.+?) could not be copied to (\S+) \(error (\d+)\)")
@@ -1918,6 +1917,8 @@ class Session:
         self.bm_hid1 = None       # v3.62 HB362: (ts, type, body) the first bar hidden behind a body
         self.bm_rooms = []        # v3.62 HB362: (room, frames, player, eileen, cynthia, whole view, other viewport)
         self.bm_fail = Counter()  # v3.62 HB362: the marks' failures by kind
+        self.fog_draws = 0        # v3.86 LT: the fog drew a frame; its light grid and lamp hooks: None / 'in' / the refusal's text
+        self.fog_grid = self.fog_lamps = None
         self.tv_first = None      # v3.59 TV359: (ts, stage:room) of the first frame whose depth the grid kept
         self.tv_shapes = []       # v3.59 TV359: (ts, shape, why) the player's footprint shape at each change
         self.ts = None            # v3.60 TS360: (pose kept, the Bodies' metal, print life s, ring) from the start line
@@ -3418,6 +3419,30 @@ class Session:
         if self.fq_see_fail:
             line += '; MARKS FAILED: %s' % ', '.join('%s x%d' % kv for kv in self.fq_see_fail.most_common())
         return line
+
+    def parse_fog(self, ts, msg):
+        """v3.86 LT: v3.84.0 .. v3.85.0 refused the light grid in every session with one line nobody looked for"""
+        if msg.startswith('fog: first frame drawn'):
+            self.fog_draws = 1
+        elif msg.startswith('fog: light grid hooked'):
+            self.fog_grid = 'in'
+        elif msg.startswith("fog: the light grid's lamps hooked"):
+            self.fog_lamps = 'in'
+        elif msg.startswith('fog: the light grid (') and 'not hooked' in msg or msg.startswith('fog: 00433F2E '):
+            self.fog_grid = msg[5:]
+        elif msg.startswith("fog: the light grid's lamps") and 'as a whole' in msg or msg.startswith('fog: 00433C50 '):
+            self.fog_lamps = msg[5:]
+            self.add_group(self.warnings, norm(msg), ts, msg)  # (the grid's own refusal is one by the general rule)
+
+    def fog_line(self):  # v3.86 LT: None when the fog never drew and no hook line was written
+        if not self.fog_draws and self.fog_grid is None and self.fog_lamps is None:
+            return None
+        if self.fog_grid not in (None, 'in'):
+            return '%sfog and the light grid (v3.86): NOT hooked: %s' % ('FAIL: ' if self.fog_draws else '', self.fog_grid)
+        if self.fog_grid is None:
+            return 'fog and the light grid (v3.86): the fog drew, no hook line of the light grid (a version before v3.84.0)'
+        return 'fog and the light grid (v3.86): hooked; the lamps %s' % (
+            'one by one' if self.fog_lamps == 'in' else 'as a whole: %s' % (self.fog_lamps or 'no line of the lamp hook'))
 
     def tv_line(self):  # v3.59 TV359: None when the log has none of its lines
         if not self.tv and not self.tv_rooms and not self.tv_shapes and not self.tv_first:
@@ -7289,6 +7314,8 @@ class Session:
         if msg.startswith('screen effects: Thermal Vision: '):  # v3.59 TV359
             if self.parse_tv(ts, msg):
                 return
+        if msg.startswith('fog: '):  # v3.86 LT (every line stays for the parsers below)
+            self.parse_fog(ts, msg)
         m = GX_HEART.match(msg)  # v3.61 GX361
         if m:
             self.gx_heart = (m.group(1), int(m.group(2)))
@@ -8635,6 +8662,9 @@ class Session:
         if line:
             say('  ' + line)
         line = self.tv_line()  # v3.59 TV359: Thermal Vision (walls hide heat, the footprints)
+        if line:
+            say('  ' + line)
+        line = self.fog_line()  # v3.86 LT: the light grid under the fog
         if line:
             say('  ' + line)
         line = self.ts_line()  # v3.60 TS360: the drawn pose, each type's prints, the final boss, Spirit Vision's count lines

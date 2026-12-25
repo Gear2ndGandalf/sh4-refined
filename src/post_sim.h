@@ -62,7 +62,8 @@ static int PpOnceTake(int *armed)
 }
 // what a pause copy was made with (the frozen copy is drawn again when this changes during the pause)
 // v3.52 FX352: bloom 3 bits (5 levels; was 2)
-static int PpKey(int bloom, int grade, int lens) { return (bloom & 7) | (grade & 7) << 3 | (lens & 1) << 6; }
+// v3.86 PV: + Darkness 2 bits (4 levels: a level changed in the pause's Options shows on the pause menu too)
+static int PpKey(int bloom, int grade, int lens, int dark) { return (bloom & 7) | (grade & 7) << 3 | (lens & 1) << 6 | (dark & 3) << 7; }
 
 // ---------------------------------------------------------------- which filters each effect runs under (Filter ids)
 // None, CRT, Vivid, Sepia, Old Film, Night Vision, Night Vision Mono, Thermal, Spirit Vision, Vignette, Red Remains,
@@ -269,6 +270,55 @@ static float PpSkyEase(float cur, float target, float dt)
     cur += (target - cur) * a;
     if (fabsf(target - cur) < 0.002f) cur = target;
     return cur;
+}
+
+// ---------------------------------------------------------------- v3.86 BL: Bloom holds back on Refined's own pale fog
+// The user, 2026-12-25, to "Should Bloom hold back on white and grey fog?": "Yes, hold back". White fog at Thick puts 0.81 on
+// every far pixel, far above the bright pass's threshold (0.26 .. 0.42): the whole picture glowed and the screen blend made it
+// white. The threshold is now seen THROUGH the fog, as the picture is: a wall that lay at the threshold th without the fog shows
+// th + a (c - th) behind fog of brightness c at strength a, so that is the new threshold. The fog alone never passes it; a lamp,
+// a lit figure and the lamps' glow in the fog pass by what they are brighter than the fog. Gain, strength k and width stay (the
+// screen blend adds little over a bright picture: no cut needed, tools\dof_fog_preview386.py --blooms). a = 0: exactly the look
+// given (no fog, a dark colour). a = the fog's top this frame (fog.inc FogFrameTop: the level's ceiling x its own ease),
+// not the fog at a distance: it does not move with the camera or the room.
+// v3.86 BW: the World colour too (the user, 2026-12-25: "Yes, World too"): by the same brightness rule, stage by stage: Forest 0.57,
+// Hospital 0.53, Apartment 0.48, unmapped stages 0.47, Water Prison 0.46, Building 0.45; Subway (0.30) is dark and stays as it was.
+#define PP_FOG_PALE 0.45f     // the fog colours this bright or brighter: Grey 0.50, White 0.85 (the next, Green, 0.38)
+typedef struct { float c, a; int key; } PpFogHold;  // the fog held back from: brightness, strength, the rows it was made for
+static float PpFogC(unsigned rgb)  // the luminance of 0xRRGGBB, 0 .. 1
+{
+    return (0.299f * (float)(rgb >> 16 & 255) + 0.587f * (float)(rgb >> 8 & 255) + 0.114f * (float)(rgb & 255)) / 255.0f;
+}
+// how much of a fog drawn in rgb with the top alpha `top` Bloom holds back from: top for the pale colours, 0 for the dark ones
+static float PpFogAmount(unsigned rgb, float top)
+{
+    if (!(top > 0.0f) || !(PpFogC(rgb) >= PP_FOG_PALE)) return 0.0f;
+    return top > 1.0f ? 1.0f : top;
+}
+// One scene frame: up with the fog at once (it fades in by itself, fog_sim.h FogEase), down eased (a fog cut off hard at a room
+// change leaves no step in the lamps), at once either way when a row changed (key) or at the first use (key < 0). v3.86 BW: the
+// brightness too: World changes its tint with the stage while the last hold is still easing out; it moves over with that ease
+static void PpFogStep(PpFogHold *h, unsigned rgb, float a, int key, float dt)
+{
+    if (!(a >= 0.0f && a <= 1.0f)) a = 0.0f;
+    {
+        const int now = key != h->key || h->key < 0 || a >= h->a;
+        if (a > 0.0f) h->c = now ? PpFogC(rgb) : PpSkyEase(h->c, PpFogC(rgb), dt);
+        h->a = now ? a : PpSkyEase(h->a, a, dt);
+    }
+    h->key = key;
+}
+static void PpFogGuard(const PpBloomLook *L, float c, float a, PpBloomLook *out)
+{
+    if (out != L) *out = *L;
+    if (!(a > 0.0f) || !(c > L->th) || L->k <= 0.0f) return;  // (NaN: unchanged)
+    out->th = L->th + (a > 1.0f ? 1.0f : a) * ((c > 1.0f ? 1.0f : c) - L->th);
+}
+// The look every bloom pass draws with (play, the paused scene, the Options preview): the game's own sky, then Refined's fog
+static void PpLookOver(const PpBloomLook *L, float sky, const PpFogHold *h, PpBloomLook *out)
+{
+    PpSkyGuard(L, sky, out);
+    if (h) PpFogGuard(out, h->c, h->a, out);
 }
 
 // ---------------------------------------------------------------- colour grading (per-channel curves, no LUT)
@@ -840,7 +890,8 @@ static float VgAdaptStep(float A, const float mean[3], float dt, int fresh)
 // a eases DK_EASE_S (linear) toward 1 in play (phase 0) and toward 0 in a cut-scene (phase 1); the pause, a menu and a
 // load hold it. Under Night Vision, Night Mono and Infrared Vision the darkness is lifted at once (DkGate 0): their glow
 // (post_sim.h Vg*, the bloom chain on the unfiltered frame) and their shaders see the real light, so the visions become
-// the way to see in the dark. Thermal / Spirit Vision keep it (what they draw after the scene pass stays bright).
+// the way to see in the dark. Spirit Vision keeps it (what it draws after the scene pass stays bright); Thermal Vision: lifted
+// too since v3.86 PV (DkGate).
 // Shader (proven forms; one constant each; 7 arithmetic): c0 luma x g / 4, c1 -th g / 4, c2 -s, c3 e (.a 1), c4 p (.a 0).
 //   dp3 r0 = L g / 4; add_x4_sat r0 = sat(g (L - th)); mul r1 = -s ramp; add r1 = f; mul r1 = t0 f; mul r0 = t0^2 f;
 //   lrp r0 = p (t0^2 f) + (1 - p) (t0 f). Alpha: f.a = 1, p.a = 0: the frame's alpha unchanged.
@@ -881,7 +932,13 @@ static int DkParse(const char *s)  // the ini word (case and spaces ignored) or 
     return -1;
 }
 // 1 = the darkness may show under this filter (0 under the three night visions: lifted)
-static int DkGate(int filter) { return VgKind(filter) == VG_NONE; }
+// v3.86 PV (the user, 2026-12-25: "Yes, ignore Darkness"): 0 under Thermal Vision too: a heat picture does not need light
+#define DK_F_THERMAL 7   // FXF_THERMAL (post.inc asserts it)
+static int DkGate(int filter) { return VgKind(filter) == VG_NONE && filter != DK_F_THERMAL; }
+// v3.86 PV: the strength a pass draws Darkness at. where: 0 the Options page's preview (full), 1 the scene (the eased strength),
+// 3 the pause picture drawn again (full: the ease is held in the pause, so a level switched on there would stay unseen); in a
+// cut-scene (phase 1) the eased strength, which a cut-scene fades out
+static float DkPassA(int where, int phase, float eased) { return where == 0 || (where == 3 && phase != 1) ? 1.0f : eased; }
 // the strength's target: 1 in play, 0 in a cut-scene; -1 = hold (the pause, a menu over the scene, out of gameplay)
 static int DkTarget(int level, int gameplay, int phase)
 {

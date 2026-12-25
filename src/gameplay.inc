@@ -494,6 +494,7 @@ static int HbChanged(void);
 static int HbRowChanged(int page, int row);
 static void HbDiscard(void);
 static void HbIniReread(void);
+static void HudSetIniReread(void);  // v3.86 U6: hudset.inc ([HUD])
 static int HbPlayerRow(DWORD *t, int n);
 static int HbEnemyRow(DWORD *t, int n);
 static const BYTE *GpText(int id)
@@ -932,6 +933,7 @@ static void GpIniReread(void)
         Log("gameplay: [Gameplay] %s read again: %s", kGpIniKey[k], kGpName[k][v]);
     }
     HbIniReread();  // HUD BARS
+    HudSetIniReread();  // v3.86 U6: [HUD]
     NcIniReread();  // v3.32 NC332
     InvIniReread();  // v3.37 INV337
     GtIniReread();  // v3.43 GT343

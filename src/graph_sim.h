@@ -121,6 +121,12 @@ static const unsigned kGrGroup[GR_GROUPS] = { 0xFFF0A030u, 0xFF4CB4F0u, 0xFFE06A
 #define GR_REST_RARITY 0xFF34343Eu   // No Drop on the rarity pages: darker than GR_REST (0xFF4A4A58) so white Common reads beside it
 static const unsigned kGrRarity[GR_GROUPS] = { 0xFFF4F4F4u, 0xFF3CBE50u, 0xFF2F6AEEu, 0xFFFF9AA8u, 0xFFFFD52Au, 0xFFC98CFFu };
 
+// v3.86 LT: a graph colour (0xAARRGGBB, 255 = full) as the game's text colour (0x556A90: 0x00BBGGRR, 0x80 = full, so each channel
+// halved). v3.85 handed the word colours over as 0xRRGGBB: Rare read orange, Legendary light blue
+static unsigned GrTextBgr(unsigned c)
+{
+    return (c >> 1 & 0x7Fu) << 16 | (c >> 9 & 0x7Fu) << 8 | (c >> 17 & 0x7Fu);
+}
 static unsigned GrScale(unsigned c, float f)   // brightness x f (alpha kept 255)
 {
     int r = (int)((float)(c >> 16 & 255u) * f + 0.5f), g = (int)((float)(c >> 8 & 255u) * f + 0.5f), b = (int)((float)(c & 255u) * f + 0.5f);

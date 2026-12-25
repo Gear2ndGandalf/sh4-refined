@@ -3113,6 +3113,15 @@ V358PV = """10:00:00.040 screen effects: [ScreenEffects] PreviewScene=Scene (v3.
 """
 
 
+# v3.86 PV: the depth layer's lines (used, no file, damaged) and an Environment page's plain picture
+V386PV = """10:00:00.050 screen effects: the Effects page's preview: Preview=Live (the title menu: the stock picture, else PreviewImage; a pause: its scene); the stock picture D:\\GOGGalaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.dds: present (with its layer files, the depth included); a pause keeps Thermal's heat and Spirit Vision's ghosts and soul fires for it: on (PreviewLayers=1); Filter Strength High
+10:00:05.000 screen effects: the picture's depth layer D:\\GOGGalaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.depth: used (1280x360, her view depth 590)
+10:00:05.001 screen effects: the Effects page's preview: plain (Environment: the filter Thermal left out) over the stock picture (SH4Refined_preview_stock.dds)
+10:00:06.000 screen effects: the picture's depth layer D:\\GOGGalaxy\\Games\\Silent Hill 4\\preview.depth: no file (the Fog rows do not show on this picture)
+10:00:07.000 screen effects: the picture's depth layer D:\\GOGGalaxy\\Games\\Silent Hill 4\\SH4Refined_preview_mine.depth: not used: not this picture's (another F7 shot) (the Fog rows do not show on this picture)
+"""
+
+
 V359PV = """10:00:00.050 screen effects: the Effects page's preview: Preview=Live (the title menu: the stock picture, else PreviewImage; a pause: its scene); the stock picture D:\\GOGGalaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.dds: present (with its heat and spirit layer files); a pause keeps Thermal's heat and Spirit Vision's ghosts and soul fires for it: on (PreviewLayers=1); Filter Strength High
 10:00:05.000 screen effects: the picture's heat layer D:\\GOGGalaxy\\Games\\Silent Hill 4\\SH4Refined_preview_stock.heat: used (1280x720, 160 KB)
 10:00:05.001 screen effects: the Effects page's preview: Thermal over the stock picture (SH4Refined_preview_stock.dds) with the picture's heat layer (SH4Refined_preview_stock.heat)
@@ -3722,6 +3731,9 @@ def main():
           "(SH4PE_DrawsPlayerCurse not exported: Playable Eileen up to v1.23.0)  [10:00:02]" in r and
           'death presence in Room 302: on ([ScreenEffects] DeathPresenceRoom302=1)' in r and 'effects hidden in views' not in r,
           'v3.42: the curse ring summary (old PE), Room 302 on, no view line')
+    s, r = run(V342S.replace('reads as On:', 'reads as Always:').replace('Off / On (v3.42): On =', 'Off / On (v3.42), now Off / Always / With Curse (v3.86): On ='))
+    check(s.hb_cm42 and s.hb_cm42_old == ('Both', 'Always') and "the ini's old CurseMeter=Both read as Always" in r,
+          'v3.86: an old CurseMeter that reads as Always is recognised')
     s, r = run(V343S)  # v3.43 SH343
     print(r)
     check(len(s.sh_c1) == 5 and s.sh_c1[('play', '4B000000 55 %')] == (0.276, 72, True, '10:00:10') and
@@ -5087,6 +5099,11 @@ def main():
     check(not [v for v in s.warnings.values() if v[3].startswith(('screen effects: the Effects page', 'screen effects: [ScreenEffects] Preview',
                                                                    'screen effects: Filter Strength'))],
           'v3.58 PV358: no preview line lands in the warnings')
+    s, r = run(V333_END + V386PV)  # v3.86 PV
+    check(s.pv_stocklay == 'layer files, the depth included' and s.pv_lay[('depth', 'used')] == 1 and s.pv_lay[('depth', 'no file')] == 1 and
+          s.pv_lay[('depth', "not this picture's (another F7 shot)")] == 1 and
+          s.pv_page[('plain (Environment: the filter Thermal left out)', 'the stock picture')] == 1,
+          'v3.86 PV: the start line, the depth layer lines and the plain Environment page line (%r %r %r)' % (s.pv_stocklay, s.pv_lay, s.pv_page))
     s, r = run(V333_END + V359PV)  # v3.59 PV359
     pv = [x for x in r.splitlines() if x.startswith('  effects preview: ')]
     check(s.pv_stocklay == 'heat and spirit layer files' and s.pv_f7['both'] == 1 and s.pv_f7['heat'] == 1 and s.pv_f7['none'] == 1 and
@@ -5483,8 +5500,36 @@ def main():
     test_pk366()  # v3.66 PK366
     test_gh370()  # v3.70 Codex GH370-002
     test_lens380()  # v3.80 E5
+    test_foggrid386()  # v3.86 LT
     print('%d failure(s)' % len(FAILS))
     return 1 if FAILS else 0
+
+
+def test_foggrid386():  # v3.86 LT: the fog drew while its light grid hook refused itself = FAIL (v3.84.0 .. v3.85.0, every session)
+    first = '10:00:03.000 fog: first frame drawn (Fog Thick, Density Closest, Colour Black, Complex): 32 quad(s) from view depth 60 to 4000\n'
+    old = "10:00:02.900 fog: the light grid (the render frame's call 004EFBDC) is not stock (another mod?): not hooked; lamp glow is not " \
+          'dimmed by the fog and Scatter stays flat\n'
+    grid = "10:00:02.900 fog: light grid hooked (00433F2E, the tail of 00433F00 before its draw 00433C70; its call 004EFBDC is Thermal " \
+           "Vision's hook): its glow is dimmed wherever the fog draws\n"
+    lamps = "10:00:02.901 fog: the light grid's lamps hooked (00433C50): each lamp's glow fades with the fog at its own depth\n"
+    whole = "10:00:02.901 fog: the light grid's lamps (00433C50) are not the game's code (another mod): the glow is dimmed as a whole, " \
+            'not lamp by lamp\n'
+
+    def line(log):
+        s, r = run(V333_END + log)
+        got = [x.strip() for x in r.splitlines() if 'fog and the light grid (v3.86)' in x]
+        return got[0] if len(got) == 1 else repr(got), len([v for v in s.warnings.values() if 'fog: ' in v[3]])
+    for order in (old + first, first + old):
+        got, _ = line(order)
+        check(got.startswith('FAIL: ') and '004EFBDC' in got, 'v3.86 LT: refused while the fog drew is a FAIL (%s)' % got)
+    got, warn = line(old)
+    check('NOT hooked' in got and not got.startswith('FAIL') and warn == 1, 'v3.86 LT: refused, no fog drawn: said, no FAIL (%s)' % got)
+    got, warn = line(grid + lamps + first)
+    check(got.endswith('hooked; the lamps one by one') and not warn, 'v3.86 LT: both hooks in (%s)' % got)
+    got, warn = line(grid + whole + first)
+    check('as a whole' in got and warn == 1, 'v3.86 LT: the lamp hook refused: a warning (%s)' % got)
+    got, _ = line('')
+    check(got == '[]', 'v3.86 LT: none of its lines, no line (%s)' % got)
 
 
 if __name__ == '__main__':

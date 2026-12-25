@@ -1,0 +1,196 @@
+// ================================================================ v3.86 U4: the HUD host, the pure part
+// Who draws what (the ownership table shared with Playable Eileen, "PE"), when the plus is drawn, its fade and charge, the import
+// of PE's [HUD] settings and the sample of the Options pages. No game memory, no clock, no ini, no Direct3D: hud.inc hands
+// everything in. Test: test\hud_test.c (build_hud_test.cmd).
+//
+// The table (bits: 1 the plus with its charge ring and regen effect, 2 the player's curse ring, 4 the belt cursor's colours, 8 the
+// examine icon). "ours" = SH4 Refined draws it; "hers" = PE does, as before v3.86.
+//   situation                      1 plus    2 curse ring   4 belt    8 icon
+//   no PE                          ours      nobody         ours      ours
+//   PE Off (Henry)                 ours      nobody         ours      ours
+//   PE On that knows us            ours      ours           ours      ours      (each only when its bit is in PE's `knows`)
+//   an older PE On                 ours      hers           hers      hers
+//   HUD Style Stock                PE's own setting, or the game's gauge: 1 and 2 are not ours; 4 and 8 as above
+// "ours" for the plus against ANY of the others needs no word from PE: while the game's own HUD call runs, the gauge's "visible"
+// word [0x108DAC4] is 0; the stock gauge asks it first, and so does PE's plus. That is done only in a frame in which our own
+// plus was in charge, so there are never two gauges and never none.
+#ifndef HUD_SIM_H
+#define HUD_SIM_H
+#include <stdlib.h>
+#include <string.h>
+#include "hudset_sim.h"
+
+enum { HUDB_PLUS = 1, HUDB_CURSE = 2, HUDB_BELT = 4, HUDB_ICON = 8 };
+enum { HUDP_NONE, HUDP_OFF, HUDP_OLD, HUDP_NEW, HUDP_N };  // Playable Eileen: not there; Off; On without / with SH4PE_HudYield
+static const char *const kHudPeName[HUDP_N] = { "no Playable Eileen", "Playable Eileen Off (Henry)", "an older Playable Eileen On", "Playable Eileen On" };
+
+// enabled = SH4PE_Enabled() (1, 0, -1 no such export); loaded = SH4PE_Patches is there; yields = SH4PE_HudYield is there and valid.
+// A build without SH4PE_Enabled has no Off: it is On.
+static int HudPeKind(int enabled, int loaded, int yields)
+{
+    if (enabled < 0) return loaded ? HUDP_OLD : HUDP_NONE;
+    return !enabled ? HUDP_OFF : yields ? HUDP_NEW : HUDP_OLD;
+}
+// the pieces that are ours. knows = PE's SH4PE_HudYield.knows; works = our drawing can run at all (its hook is in, no fault, the
+// style module on)
+static unsigned HudOwnBits(int pe, unsigned knows, int style, int works)
+{
+    unsigned o = 0;
+    if (style > 0 && works) {
+        o |= HUDB_PLUS;
+        if (pe == HUDP_NEW && (knows & HUDB_CURSE)) o |= HUDB_CURSE;
+    }
+    if (pe == HUDP_NONE || pe == HUDP_OFF) o |= HUDB_BELT | HUDB_ICON;
+    else if (pe == HUDP_NEW) o |= knows & (HUDB_BELT | HUDB_ICON);
+    return o;
+}
+
+// ---------------------------------------------------------------- one frame
+typedef struct {
+    int open;      // the game would draw its gauge now (HudGateOpen)
+    unsigned own;  // HudOwnBits
+    int cells;     // the atlas is there
+    int target;    // the back buffer is the render target and has a size
+    int hpOk;      // the player's health can be read
+} HudFrameIn;
+enum { HUDW_CLOSED, HUDW_STOCK, HUDW_NOTREADY, HUDW_NOTARGET, HUDW_NOHP, HUDW_FAILED, HUDW_OURS, HUDW_N };
+static const char *const kHudWhy[HUDW_N] = { "the HUD is closed", "HUD Style Stock, or our HUD is off", "the pictures of the style are not ready",
+                                             "the picture is not the back buffer", "the player's health cannot be read", "a draw failed", "ours" };
+// the stock gauge's own gates and no others: the HUD switch [0x1079C30], story bit [0x13D815C] & 4, the visible word [0x108DAC4].
+// So our plus is also in the picture a menu freezes (the map, the item ring) whenever the game's gauge would be in it.
+static int HudGateOpen(int hudOn, int story, int visible) { return hudOn && (story & 4) && visible; }
+static int HudPlan(const HudFrameIn *f)  // HUDW_OURS = draw it; anything else = the stock way, untouched
+{
+    if (!f->open) return HUDW_CLOSED;
+    if (!(f->own & HUDB_PLUS)) return HUDW_STOCK;
+    if (!f->target) return HUDW_NOTARGET;
+    if (!f->hpOk) return HUDW_NOHP;
+    return f->cells ? HUDW_OURS : HUDW_NOTREADY;
+}
+// after the draw (drew = HstDraw's answer; an empty batch, all faded out, is 1): the frame's result
+static int HudResult(int plan, int drew) { return plan == HUDW_OURS && !drew ? HUDW_FAILED : plan; }
+static int HudSilence(int result) { return result == HUDW_OURS; }  // the word is 0 for the game's HUD call of this frame
+
+// the stock charge gauge ([0x108DC64] its full value, [0x108DC68] now); the setter 0x551A50 only stores a change of 1 or more, so
+// it can stick at 99.x while the player's own charge is 100: a full charge is exactly 1 here (the ring's burst waits for it)
+static float HudCharge(float full, float now, float player)
+{
+    float c = full > 0.0f && now > 0.0f ? now / full : 0.0f;
+    if (!(c <= 1.0f)) c = 1.0f;
+    return c > 0.0f && player >= 100.0f ? 1.0f : c;
+}
+static int HudHealth(float hp, float mx, float *out)  // 1 = *out is 0..1
+{
+    if (!(mx > 0.0f && mx < 1e6f) || !(hp > -1e6f && hp < 1e6f)) return 0;
+    hp /= mx;
+    *out = hp > 0.0f ? hp < 1.0f ? hp : 1.0f : 0.0f;
+    return 1;
+}
+// Hide Gauge: the game's gauge fade [0x653B8C] (0 .. 0.7) as 0..1; while a charge is held it does not sink (the stock fade counts
+// 5 s without a change). *hold keeps the best value of this charge
+static float HudFade(float fade, float charge, float *hold)
+{
+    float a = fade > 0.0f ? fade / 0.7f : 0.0f;
+    if (a > 0.9999f) a = 1.0f;
+    if (charge > 0.001f && *hold > a) a = *hold;
+    *hold = a;
+    return a;
+}
+
+// ---------------------------------------------------------------- the import of Playable Eileen's settings (once; her ini is only read)
+enum { HUDI_STYLE, HUDI_X, HUDI_Y, HUDI_SCALE, HUDI_RING, HUDI_OPAC, HUDI_BRIGHT, HUDI_PULSE, HUDI_DRIP, HUDI_WEAPON, HUDI_ITEM, HUDI_HAND,
+       HUDI_HEALTH, HUDI_OUTLINE, HUDI_CHAIN, HUDI_CX, HUDI_CY, HUDI_CSIZE, HUDI_N };
+static const struct { const char *sec, *key; } kHudImp[HUDI_N] = {
+    { "HUD", "Style" }, { "HUD", "X" }, { "HUD", "Y" }, { "HUD", "Scale" }, { "HUD", "RingShow" }, { "HUD", "Opacity" }, { "HUD", "Brightness" },
+    { "HUD", "Pulse" }, { "HUD", "RegenDrip" }, { "HUD", "WeaponColor" }, { "HUD", "ItemColor" }, { "HUD", "PoiHand" }, { "HudTheme", "Health" },
+    { "HudTheme", "Outline" }, { "HudTheme", "Chain" }, { "Curse", "MeterX" }, { "Curse", "MeterY" }, { "Curse", "MeterSize" } };
+typedef char HudImpText[HUDI_N][32];  // "" = the key is not there (PE's own default holds)
+static float HudImpNum(const char *s, float def)
+{
+    char *e;
+    const double d = strtod(s, &e);
+    return e != s && d > -1e6 && d < 1e6 ? (float)d : def;
+}
+static int HudImpColour(const char *s)  // her six themes, with the names they had before v1.28; anything else: Pink, as she reads it
+{
+    static const struct { const char *was; int v; } kOld[] = { { "Gum", 0 }, { "Original", 0 }, { "Classic", 0 }, { "Ghost", 1 }, { "Holy", 2 },
+                                                               { "Blood", 3 }, { "Nurse", 3 }, { "Venom", 4 } };
+    int i;
+    for (i = 0; i < kHudSetCount[HUDR_COLOUR]; ++i) if (IvEq(s, kHudSetWord[HUDR_COLOUR][i])) return i;
+    for (i = 0; i < (int)(sizeof kOld / sizeof kOld[0]); ++i) if (IvEq(s, kOld[i].was)) return kOld[i].v;
+    return 0;
+}
+static unsigned HudImpHex(const char *s, unsigned def)  // RRGGBB, or AARRGGBB (its alpha is not used)
+{
+    unsigned v = def;
+    size_t n;
+    while (*s == ' ') ++s;
+    n = strspn(s, "0123456789abcdefABCDEF");
+    return HudHidHex(n == 8 ? s + 2 : s, &v) ? v : def;
+}
+static int HudImpStep(float v, float lo, float step, int count)  // the nearest of the row's steps
+{
+    const int i = (int)((v - lo) / step + 0.5f);
+    return v <= lo ? 0 : i >= count ? count - 1 : i;
+}
+// 1 = v and h hold her HUD in our rows and hidden keys. 0 = her ini has no HUD Style: she never ran with a HUD of her own
+static int HudImport(HudImpText t, int v[HUDR_N], HudHidden *h)
+{
+    int i;
+    if (!t[HUDI_STYLE][0]) return 0;
+    for (i = 0; i < HUDR_N; ++i) v[i] = kHudSetNew[i];
+    HudHidDefault(h);
+    v[HUDR_STYLE] = 1;  // Glass: her default, also for a word she does not know
+    for (i = 1; i < kHudSetCount[HUDR_STYLE]; ++i) if (IvEq(t[HUDI_STYLE], kHudSetWord[HUDR_STYLE][i])) v[HUDR_STYLE] = i;
+    if (IvEq(t[HUDI_STYLE], "Original") || IvEq(t[HUDI_STYLE], "Stock")) v[HUDR_STYLE] = 0;
+    v[HUDR_COLOUR] = HudImpColour(t[HUDI_HEALTH]);
+    v[HUDR_LINE] = HudImpColour(t[HUDI_OUTLINE]);
+    v[HUDR_RING] = HudImpColour(t[HUDI_CHAIN]);
+    v[HUDR_SIZE] = HudImpStep(HudImpNum(t[HUDI_SCALE], 1.0f), 0.5f, 0.25f, kHudSetCount[HUDR_SIZE]);
+    v[HUDR_OPAC] = kHudSetCount[HUDR_OPAC] - 1 - HudImpStep(HudImpNum(t[HUDI_OPAC], 100.0f), 10.0f, 10.0f, kHudSetCount[HUDR_OPAC]);
+    v[HUDR_CHARGE] = !_strnicmp(t[HUDI_RING], "Charging", 8);
+    {
+        const float d = HudImpNum(t[HUDI_DRIP], 1.0f);
+        v[HUDR_REGEN] = d == 0.0f ? 0 : d >= 1.5f ? 2 : 1;
+    }
+    v[HUDR_BELT] = 1;  // she always gives the cursor two colours of her own
+    v[HUDR_EYE] = HudImpNum(t[HUDI_HAND], 1.0f) != 0.0f;
+    HudHidPut(h, HUDH_X, HudImpNum(t[HUDI_X], 24.0f)), HudHidPut(h, HUDH_Y, HudImpNum(t[HUDI_Y], 24.0f));
+    HudHidPut(h, HUDH_BRIGHT, HudImpNum(t[HUDI_BRIGHT], 70.0f)), HudHidPut(h, HUDH_PULSE, HudImpNum(t[HUDI_PULSE], 1.0f) != 0.0f ? 1.0f : 0.0f);
+    HudHidPut(h, HUDH_CURSEX, HudImpNum(t[HUDI_CX], 452.0f)), HudHidPut(h, HUDH_CURSEY, HudImpNum(t[HUDI_CY], 42.0f));
+    HudHidPut(h, HUDH_CURSESIZE, HudImpNum(t[HUDI_CSIZE], 100.0f));
+    h->weaponRgb = HudImpHex(t[HUDI_WEAPON], HUDSET_WEAPON_RGB), h->itemRgb = HudImpHex(t[HUDI_ITEM], HUDSET_ITEM_RGB);
+    return 1;
+}
+// what the start does: created = SH4Refined.ini was made in this start (it holds the new install's ten rows); keys = keysFound;
+// fallback = the ini could not be written (nothing may be); pe = HudImport's answer
+enum { HUDS_KEEP, HUDS_IMPORT, HUDS_STOCK };
+static int HudStartWith(int created, int fallback, int keys, int pe)
+{
+    if (fallback || (keys && !created)) return HUDS_KEEP;
+    return pe ? HUDS_IMPORT : created ? HUDS_KEEP : HUDS_STOCK;
+}
+
+// ---------------------------------------------------------------- the sample on the pages HUD and HUD > Colours
+#define HUD_SAMPLE_S 18.0f  // one round: six hits down to 14 %, a moment there, a regeneration up again; two charges
+static void HudSampleAt(float t, float *health, float *charge)
+{
+    if (!(t >= 0.0f && t < 1e6f)) t = 0.0f;
+    t = (float)fmod(t, HUD_SAMPLE_S);
+    if (t < 1.5f) *health = 1.0f;
+    else if (t < 8.0f) *health = 1.0f - 0.143f * (float)(1 + (int)((t - 1.5f) / 1.1f));
+    else if (t < 10.0f) *health = 0.142f;
+    else if (t < 16.0f) *health = 0.142f + 0.858f * (t - 10.0f) / 6.0f;
+    else *health = 1.0f;
+    *charge = 0.0f;
+    {
+        const float a = t < 9.0f ? t - 2.5f : t - 11.5f;  // 2.2 s to fill, held 1.2 s, let go
+        if (a > 0.0f && a < 3.4f) *charge = a < 2.2f ? a / 2.2f : 1.0f;
+    }
+}
+// the gap between the label and the value column (screenfx.inc FX_PANEL_LABEL_X1 / _VALUE_X0), canvas units; Size 50 .. 200 % shows
+// as 50 .. 100 units: smaller and larger, not the true size (200 % would cover the rows)
+#define HUD_SAMPLE_X 275.0f
+#define HUD_SAMPLE_Y 215.0f
+static float HudSampleSide(float size) { return 50.0f + 50.0f * ((size < 0.5f ? 0.5f : size > 2.0f ? 2.0f : size) - 0.5f) / 1.5f; }
+#endif

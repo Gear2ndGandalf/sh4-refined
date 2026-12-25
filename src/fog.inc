@@ -78,13 +78,23 @@ static int FogSpecNow(void)
 // 0x4EFBCA and 0x4EFBDC: 0x433F00 is not running); with the fog off (or never on) the grid draws exactly the game's bytes.
 // Byte checks: 0x433F00 .. 0x433F34 (the whole function) and the caller 0x4EFBDC; any mismatch: no patch, one line, the fog
 // draws as before (and Scatter stays flat). A fault reading the records: FogGridC does nothing more this session.
+// v3.86 LT: 0x4EFBDC may also be Refined's own Thermal hook (screenfx.inc hkThGrid, in at the start: it calls 0x433F00 itself, so
+// the tail runs as planned). v3.84.0 .. v3.85.0 asked for the stock bytes there and so refused themselves in every session.
+// + a second site: `call 4337D0` at 0x433C50 (in 0x433B70, once per grid lamp, before the bytes are computed) -> hkFogGridLamp:
+// the lamp's colour x T^2, T = what the fog leaves at the lamp's own depth. With it in place FogGridC scales nothing.
 #include "foglit_sim.h"
 static DWORD g_fogGridNext = 0x433C70;   // the tail jump's own target (checked)
 static int g_fogGridOn;                  // 0 not tried, 1 in place, -1 refused (byte check or write)
 static int g_fogGridFault;               // a fault in FogGridC: it only jumps on from now (the game's grid)
 static FogGridArmT g_fogGridArm = { -1 };  // the frame (g_fxFrame) the fog drew in and wants the grid dimmed (v3.84 FIX1 F8: foglit_sim.h FogArm*)
-static void FogGridVisit(void) { FogArmVisit(&g_fogGridArm); }  // v3.84 FIX1 F8: dof.inc DofFrameC's entry (0x4EFBCA), every pass
-static float g_fogGridDimN = 1.0f, g_fogGridDimF = 1.0f;  // FogGridDim of the near (rgb1) / far (rgb0) colours
+static FogLampStatT g_fogLampStat;       // v3.86 LT: the lamps of this frame's grid (the room's log line)
+static void FogGridVisit(void) { FogArmVisit(&g_fogGridArm), g_fogLampStat.n = 0; }  // v3.84 FIX1 F8: dof.inc DofFrameC's entry (0x4EFBCA), every pass
+static float g_fogGridDimN = 1.0f, g_fogGridDimF = 1.0f;  // FogGridDim of the near (rgb1) / far (rgb0) colours (v3.86 LT: the fallback)
+static int g_fogLampOn;                  // v3.86 LT: 0x433C50 is ours (each lamp dimmed at its depth)
+static int g_fogLampFault;               // v3.86 LT: a fault or a value that is not a number: lamps undimmed there, the sums scaled instead
+static FogPlanT g_fogIrLamp;             // v3.86 LT: Infrared Vision's black falloff this frame (was FogFrame's own static) ...
+static LONG g_fogIrLampFrame = -1;       // ... and the g_fxFrame it was made in
+static float FogLampTNow(const float *pos);  // v3.86 LT: below (it reads this frame's curve)
 static FogGridCopyT g_fogGridCopy;       // the last copied cells (game thread only)
 static int g_fogGridHave;                // the copy holds a frame's cells
 static LONG g_fogGridStamp;              // ... of this frame
@@ -106,14 +116,17 @@ static void __cdecl FogGridC(void)
                                "stays flat while it is (logged once)", (void *)base);
             return;
         }
+        // v3.86 LT: with the lamp hook the cells carry the fog already (nothing scaled here); without it (the call site not ours, or
+        // after a fault in it: from the next frame) both sums are scaled as before. The copy for Scatter is what is drawn either way
+        const int sums = arm && (!g_fogLampOn || (g_fogLampFault && !g_fogLampStat.n));
         for (i = 0; i < FOG_GRID_N; ++i) {
             BYTE *const r = base + i * FOG_GRID_REC;
-            for (ch = 0; ch < 3; ++ch) g_fogGridCopy.near_[i][ch] = r[FOG_GRID_RGB1 + ch], g_fogGridCopy.far_[i][ch] = r[FOG_GRID_RGB0 + ch];
-            if (arm)
+            if (sums)
                 for (ch = 0; ch < 3; ++ch) {
                     r[FOG_GRID_RGB1 + ch] = FogGridScaleByte(r[FOG_GRID_RGB1 + ch], g_fogGridDimN);
                     r[FOG_GRID_RGB0 + ch] = FogGridScaleByte(r[FOG_GRID_RGB0 + ch], g_fogGridDimF);
                 }
+            for (ch = 0; ch < 3; ++ch) g_fogGridCopy.near_[i][ch] = r[FOG_GRID_RGB1 + ch], g_fogGridCopy.far_[i][ch] = r[FOG_GRID_RGB0 + ch];
         }
         g_fogGridHave = 1, g_fogGridStamp = now;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -121,8 +134,35 @@ static void __cdecl FogGridC(void)
         Log("fog: reading the light grid's records faulted: the grid draws as the game's and Scatter stays flat for this session");
         return;
     }
-    if (arm && !g_fogGridDimmedN++)
-        Log("fog: the light grid dimmed under the fog: first frame (near glow x %.2f, far glow x %.2f)", g_fogGridDimN, g_fogGridDimF);
+    if (arm && !g_fogGridDimmedN++) {
+        if (g_fogLampOn && !g_fogLampFault)
+            Log("fog: the light grid dimmed under the fog, lamp by lamp: first frame (%d lamp(s))", g_fogLampStat.n);
+        else
+            Log("fog: the light grid dimmed under the fog: first frame (near glow x %.2f, far glow x %.2f)", g_fogGridDimN, g_fogGridDimF);
+    }
+    if (arm && g_fogLampStat.n) {  // v3.86 LT: once a room visit
+        static DWORD s_room = 0xFFFFFFFFu;
+        static volatile LONG s_q;
+        if (g_fogRoom != s_room) {
+            s_room = g_fogRoom;
+            if (LogQuota(&s_q, 200))
+                LogV("fog: stage %lX room %lX: %d lamp(s) of the light grid dimmed at their own depth: nearest w %.0f, farthest w %.0f, the "
+                     "fog leaves %.2f of the dimmest one", s_room >> 16, s_room & 0xFFFF, g_fogLampStat.n, g_fogLampStat.wMin,
+                     g_fogLampStat.wMax, g_fogLampStat.tMin);
+        }
+    }
+    g_fogLampStat.n = 0;
+}
+// v3.86 LT: 433C50 was `call 4337D0` (cdecl, the caller pops: add one lamp to the grid's 204 points): pos = the lamp in the world
+static void __cdecl hkFogGridLamp(const float *pos, float strength, const void *u, float r, float g, float b)
+{
+    const float T = FogLampTNow(pos);
+    PvvLamp(pos, strength, r, g, b);  // v3.86 PV2: kept for Preview Live in a pause's frame only
+    if (T < 1.0f) {  // (exactly 1: the game's own call, untouched)
+        const float k = FogLampK(T);
+        r *= k, g *= k, b *= k;
+    }
+    ((void(__cdecl *)(const float *, float, const void *, float, float, float))(ULONG_PTR)0x4337D0)(pos, strength, u, r, g, b);
 }
 static __declspec(naked) void hkFogGrid(void)  // 433F2E: was `jmp 433C70` (the tail of 0x433F00; esi already popped)
 {
@@ -135,6 +175,53 @@ static __declspec(naked) void hkFogGrid(void)  // 433F2E: was `jmp 433C70` (the 
         jmp dword ptr [g_fogGridNext]
     }
 }
+// v3.86 LT: whose hook a branch at va is, for the log ("stock" bytes are not asked for here)
+static void FogWho(DWORD va, char *out, int n)
+{
+    HMODULE m = NULL;
+    char path[MAX_PATH];
+    const char *f;
+    DWORD to = 0;
+    path[0] = 0;
+    __try {
+        const BYTE *p = (const BYTE *)(ULONG_PTR)va;
+        if (p[0] == 0xE8 || p[0] == 0xE9) to = va + 5 + *(const DWORD *)(p + 1);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        to = 0;
+    }
+    if (to && GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)(ULONG_PTR)to, &m) && m)
+        GetModuleFileNameA(m, path, sizeof path), path[sizeof path - 1] = 0;
+    f = strrchr(path, '\\');
+    if (!to) _snprintf_s(out, n, _TRUNCATE, "other bytes, no call or jump");
+    else if (m == g_self) _snprintf_s(out, n, _TRUNCATE, "SH4 Refined's own hook to %08lX", to);
+    else _snprintf_s(out, n, _TRUNCATE, "a branch to %08lX in %s", to, path[0] ? (f ? f + 1 : path) : "no module (a code cave)");
+}
+// v3.86 LT: 1 = the call at va goes to fn (one of our own hooks)
+static int FogCallIs(DWORD va, const void *fn)
+{
+    const BYTE *p = (const BYTE *)(ULONG_PTR)va;
+    return p[0] == 0xE8 && va + 5 + *(const DWORD *)(p + 1) == (DWORD)(ULONG_PTR)fn;
+}
+// v3.86 LT: a branch written and read back (v3.84 FIX1 F7's block, now for both sites): 1 in place, 0 not written, -1 not read back
+static int FogBranch(DWORD va, BYTE op, const void *to)
+{
+    const LONG rf0 = g_lhPokeRestoreFails;
+    BYTE want[5];
+    int back = 0;
+    const DWORD rel = (DWORD)(ULONG_PTR)to - (va + 5u);
+    want[0] = op, memcpy(want + 1, &rel, 4);
+    if (!PokeBranch(va, op, to, 5)) return 0;
+    __try {
+        back = memcmp((const void *)(ULONG_PTR)va, want, 5) == 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        back = 0;
+    }
+    if (!back) return -1;
+    if (g_lhPokeRestoreFails != rf0)
+        Log("fog: %08lX: the code page's old protection could not be put back after the write (it stays writable); the hook is in place "
+            "and read back as written (logged once)", va);
+    return 1;
+}
 static void FogGridInstall(void)
 {
     static const Site kFn = { 0x433F00, { 0xE8, 0xAB, 0x4E, 0x0C, 0x00, 0x85, 0xC0, 0x75, 0x2B, 0x56, 0xE8, 0x71, 0x9E, 0x12, 0x00, 0x8B,
@@ -142,40 +229,40 @@ static void FogGridInstall(void)
     static const Site kTail = { 0x433F20, { 0xE8, 0x4B, 0xFC, 0xFF, 0xFF, 0x83, 0xC4, 0x04, 0xE8, 0xE3, 0xF9, 0xFF, 0xFF, 0x5E, 0xE9, 0x3D,
                                             0xFD, 0xFF, 0xFF, 0x5E, 0xC3 }, 21 };  // ... call 433910; pop esi; jmp 433C70; pop esi; ret
     static const Site kCall = { 0x4EFBDC, { 0xE8, 0x1F, 0x43, 0xF4, 0xFF }, 5 };  // call 433F00 (the frame's grid call)
+    // v3.86 LT: push ecx; push ED83B0; lea edx,[esp+38]; push 1.0; push edx; mov [esp+4C],1.0; call 4337D0; add esp,20
+    static const Site kLamp = { 0x433C38, { 0x51, 0x68, 0xB0, 0x83, 0xED, 0x00, 0x8D, 0x54, 0x24, 0x38, 0x68, 0x00, 0x00, 0x80, 0x3F, 0x52,
+                                            0xC7, 0x44, 0x24, 0x4C, 0x00, 0x00, 0x80, 0x3F, 0xE8, 0x7B, 0xFB, 0xFF, 0xFF, 0x83, 0xC4, 0x20 }, 32 };
+    int st, fnOk, callOk;
     if (g_fogGridOn) return;
     g_fogGridOn = -1;
-    if (!SiteOk(&kFn) || !SiteOk(&kTail) || !SiteOk(&kCall)) {
-        Log("fog: the light grid (%s) is not stock (another mod?): not hooked; lamp glow is not dimmed by the fog and Scatter stays flat",
-            !SiteOk(&kCall) ? "its call 004EFBDC" : "00433F00 .. 00433F34");
+    fnOk = SiteOk(&kFn) && SiteOk(&kTail);
+    callOk = (g_thGridHook && FogCallIs(0x4EFBDC, (const void *)hkThGrid)) || SiteOk(&kCall);  // v3.86 LT: our Thermal hook, or stock
+    if (!fnOk || !callOk) {
+        char who[96];
+        FogWho(!fnOk ? 0x433F00 : 0x4EFBDC, who, sizeof who);
+        Log("fog: the light grid (%s) is not the game's code (%s): not hooked; lamp glow is not dimmed by the fog and Scatter stays flat",
+            !fnOk ? "00433F00 .. 00433F34" : "its call 004EFBDC", who);
         return;
     }
-    {   // v3.84 FIX1 (F7, Codex GRID-PROTECT-001): Poke's return is kept as it is for every older hook; here the restore of the
-        // page's protection is watched (g_lhPokeRestoreFails) and the written bytes are read back
-        const LONG rf0 = g_lhPokeRestoreFails;
-        BYTE want[5];
-        int back = 0;
-        const DWORD rel = (DWORD)(ULONG_PTR)(const void *)hkFogGrid - (0x433F2Eu + 5u);
-        want[0] = 0xE9, memcpy(want + 1, &rel, 4);
-        if (!PokeBranch(0x433F2E, 0xE9, (const void *)hkFogGrid, 5)) {
-            Log("fog: 00433F2E could not be written: the light grid is not dimmed by the fog and Scatter stays flat");
-            return;
-        }
-        __try {
-            back = memcmp((const void *)(ULONG_PTR)0x433F2E, want, 5) == 0;
-        } __except (EXCEPTION_EXECUTE_HANDLER) {
-            back = 0;
-        }
-        if (!back) {  // (the hook is not counted as in place: g_fogGridOn stays -1, FogGridC never runs its work)
-            Log("fog: 00433F2E did not read back as written: the light grid hook is treated as not installed (not dimmed, Scatter flat)");
-            return;
-        }
-        if (g_lhPokeRestoreFails != rf0)
-            Log("fog: 00433F2E: the code page's old protection could not be put back after the write (it stays writable); the hook is "
-                "in place and read back as written (logged once)");
+    st = FogBranch(0x433F2E, 0xE9, (const void *)hkFogGrid);  // v3.84 FIX1 (F7, Codex GRID-PROTECT-001): read back
+    if (st <= 0) {  // (the hook is not counted as in place: g_fogGridOn stays -1, FogGridC never runs its work)
+        Log("fog: 00433F2E %s: the light grid is not dimmed by the fog and Scatter stays flat", st ? "did not read back as written" :
+            "could not be written");
+        return;
     }
     g_fogGridOn = 1;
-    Log("fog: light grid hooked (00433F2E, the tail of 00433F00 before its draw 00433C70): its glow is dimmed wherever the fog draws; "
-        "Scatter lights the fog from its cells");
+    Log("fog: light grid hooked (00433F2E, the tail of 00433F00 before its draw 00433C70; its call 004EFBDC is %s): its glow is dimmed "
+        "wherever the fog draws; Scatter lights the fog from its cells", g_thGridHook ? "Thermal Vision's hook" : "the game's");
+    if (!SiteOk(&kLamp)) {
+        char who[96];
+        FogWho(0x433C50, who, sizeof who);
+        Log("fog: the light grid's lamps (00433C50) are not the game's code (%s): the glow is dimmed as a whole, not lamp by lamp", who);
+    } else if ((st = FogBranch(0x433C50, 0xE8, (const void *)hkFogGridLamp)) <= 0) {
+        Log("fog: 00433C50 %s: the glow is dimmed as a whole, not lamp by lamp", st ? "did not read back as written" : "could not be written");
+    } else {
+        g_fogLampOn = 1;
+        Log("fog: the light grid's lamps hooked (00433C50): each lamp's glow fades with the fog at its own depth");
+    }
 }
 // v3.84 GRID: Scatter's lit fog for one frame: the vertex colours of the 17 x 12 grids (fog colour + the lamp term)
 typedef struct { unsigned rgb[FOG_GRID_ROWS][FOG_GRID_COLS]; } FogLitT;
@@ -237,6 +324,35 @@ static float FogFrameTop(void) { return FogCrvLiveNow() ? g_fogCrv.top : 0.0f; }
 static float FogSpriteFactor(float w) { return FogShineFactorA(FogFrameAlphaAt(w), FogFrameTop()); }
 static float FogSceneFactor(float w) { return FogSceneFactorA(FogFrameAlphaAt(w)); }
 static float FogFrameViewW(const float p[3]) { return FogViewW(g_dofM, p); }
+// v3.86 LT: what this frame's fog leaves of a light grid lamp at world point pos (foglit_sim.h FogLampT, the continuous curve as Item
+// Shine and the scene sprites, x Infrared Vision's falloff). Exactly 1 unless the fog drew this frame (the grid's arm, read here,
+// taken by FogGridC after the last lamp), so never in FogDebug, with the fog off, under Memo Sketch or in Room 302's first person.
+// Game thread, at most 12 lamps a frame: a matrix product, a square root and one or two exponentials each
+static float FogLampTNow(const float *pos)
+{
+    static float s_V[16];
+    static LONG s_vFrame = -1;
+    float p[3], len, w, T;
+    int fault = 0;
+    if (g_fogGridOn != 1 || g_fogLampFault || g_fogGridArm.frame == -1 || g_fogGridArm.frame != (long)g_fxFrame) return 1.0f;
+    __try {
+        if (s_vFrame != g_fxFrame) memcpy(s_V, (const void *)0xF4E720, sizeof s_V), s_vFrame = g_fxFrame;
+        memcpy(p, pos, sizeof p);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        fault = 1;
+    }
+    len = fault ? -1.0f : FogLampLen(s_V, p);
+    w = len >= 0.0f ? FogLampW(FogFrameViewW(p), len) : 0.0f;
+    T = len >= 0.0f ? FogLampT(FogCrvLiveNow() ? &g_fogCrv : NULL, g_fogIrLampFrame == g_fxFrame ? &g_fogIrLamp : NULL, w) : 1.0f;
+    if (len < 0.0f || !_finite(w) || !_finite(T)) {
+        g_fogLampFault = 1;
+        Log("fog: the light grid's lamps: %s: from now on the glow is dimmed as a whole, not lamp by lamp, for this session",
+            fault ? "reading the camera's matrix or a lamp's place faulted" : "a lamp's place or the camera's matrix is not usable");
+        return 1.0f;
+    }
+    FogLampStat(&g_fogLampStat, w, T);
+    return T;
+}
 // her model is drawn (not hidden by the game: 0x55C650's flag, as bodymask.inc; Room 302's first person counts as hidden)
 static int FogPlayerShown(void)
 {
@@ -567,7 +683,6 @@ static void FogFrame(void *dev)
         float holeW, wallW = 0.0f;
         int shown;
         static FogLitT s_lit;  // v3.84 GRID: Scatter's lamp-lit vertex colours
-        static FogPlanT s_lamp;  // v3.81 F1: Infrared Vision's lamp
         static FogCplxFrameT s_cf;  // v3.81 F2
         static FogGroundT s_gr;     // v3.84 CPLX
         const FogCplxFrameT *cf = NULL;
@@ -602,13 +717,13 @@ static void FogFrame(void *dev)
                     "top x %.2f (Fog %s)", s_crv.wOff, FogCutMinStart(sceneOn, sceneF), sceneOn ? "at" : "off, was", sceneF,
                     FogCutK(g_fogCutT), kFogName[lv]);
         }
-        if (spec == FOGX_IR && FogIrLampPlan(playerOk ? pw : 0.0f, g_fogK, nSl, &s_lamp)) lamp = &s_lamp;
+        if (spec == FOGX_IR && FogIrLampPlan(playerOk ? pw : 0.0f, g_fogK, nSl, &g_fogIrLamp)) lamp = &g_fogIrLamp, g_fogIrLampFrame = g_fxFrame;
         if (s_pl.n <= 0 && !lamp) return;
         FogGridInstall();  // v3.84 GRID: the first frame the fog draws (once; its own byte checks; refused: the fog draws as before)
         // v3.81 F1 (NOTES_B 1, the One Truth room's hard line): the walls' depth fill BEFORE the slices (it ran only inside DofFrame,
         // after the fog, and not at all with depth of field Off). Strictly sequential: DofHfRun saves and puts back g_dofCtx itself,
         // then FogDraw saves its own. DofFrame skips its call this frame (g_dofHfDoneFrame)
-        DofHfRun(dev, room, 0, 0, 1);
+        if (g_dofHfDoneFrame != g_fxFrame) DofHfRun(dev, room, 0, 0, 1);  // v3.86 PV2: (pvlive.inc PvvBegin ran it already in a pause's frame)
         g_dofHfDoneFrame = g_fxFrame;
         closed = g_dofHoleProbed ? DofHolesWhy(g_dofHoleHist, g_dofHoleProbed, g_dofHoles) == DOFH_WALL : DofHfKnownClosed((unsigned long)room);
         guard = DofFogHoleGuard(closed, g_dofHfWhy, g_dofHfParts);
@@ -684,7 +799,8 @@ static void FogFrame(void *dev)
         {   // v3.84 GRID: the light grid (after us in this frame) dimmed by the fog that was drawn; v3.84.1 CORE (Revision 1 F6): by
             // DEPTH, the near sum x (1 - a(pw)), the far sum x (1 - a(pw + B + 2 L)) (foglit_sim.h FogGridFactors; eased, x the
             // filter's k; Infrared Vision's lamp counted at the same depths), whatever Scatter says
-            const float wN = s_crv.pw + s_crv.wOff, wF = wN + s_crv.B + 2.0f * s_crv.L;
+            // v3.86 LT: these two factors are the fallback (near: a(max(pw, 1500))); the arm lets the lamp hook dim each lamp
+            const float wN = FogSumNearW(s_crv.pw) + s_crv.wOff, wF = FogSumFarW(&s_crv) + s_crv.wOff;
             FogGridFactors(s_pl.n > 0 ? &s_crv : NULL, lamp ? FogAlphaAt(lamp, wN) : 0.0f, lamp ? FogAlphaAt(lamp, s_crv.on ? wF : 1e30f) : 0.0f,
                            &g_fogGridDimN, &g_fogGridDimF);
             if (g_fogGridOn == 1 && quads > 0 && !g_fogDbg) FogArmSet(&g_fogGridArm, (long)g_fxFrame);  // v3.84 FIX1 F5: never in FogDebug
@@ -692,7 +808,7 @@ static void FogFrame(void *dev)
         QueryPerformanceCounter(&t1);
         ++g_fogDrawnN;
         if (!g_fogFirst++) {
-            const FogPlanT *lg = s_pl.n > 0 ? &s_pl : &s_lamp;  // v3.81 F1: Fog Off under Infrared Vision: the lamp's depths
+            const FogPlanT *lg = s_pl.n > 0 ? &s_pl : &g_fogIrLamp;  // v3.81 F1: Fog Off under Infrared Vision: the lamp's depths
             Log("fog: first frame drawn (Fog %s, Density %s, Colour %s%s, %s%s): %d quad(s) from view depth %.0f to %.0f (her depth %.0f), "
                 "%.2f ms", kFogName[lv], kFogDenName[FogRowGet(1)], kFogColName[FogRowGet(2)],
                 FogRowGet(2) == FOGC_WORLD ? " (this world's tint)" : "", kFogSpecName[spec], lamp ? ", its lamp's black falloff" : "",

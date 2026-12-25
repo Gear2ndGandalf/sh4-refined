@@ -8,6 +8,7 @@ Usage: py -3 -B audit_keys.py [--layout DIR]     (DIR holds layout_data.py; defa
 Outputs (pass1/): keys.tsv (one row per key), keys_disagree.tsv (one row per disagreement), keys_sites.tsv (every read site),
                   keys_dynamic.tsv (reads whose section or key is not a literal: the scripts cannot see those keys).
 """
+import functools
 import os, re, sys, glob, collections
 
 sys.dont_write_bytecode = True
@@ -38,6 +39,7 @@ def rd(path):
         return f.read().decode('utf-8', 'replace')
 
 
+@functools.lru_cache(maxsize=None)   # v3.86: the same files were stripped once per key
 def strip_comments(t):
     """Blank // and /* */ comments, keep strings and every offset (so line numbers stay)."""
     out = list(t)

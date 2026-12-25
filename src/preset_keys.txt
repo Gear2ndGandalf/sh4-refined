@@ -113,6 +113,16 @@
 [Gameplay] StackableItems
 [Gameplay] SupplyDrops
 [Gameplay] Unbreakable
+[HUD] BeltColours
+[HUD] ChargeRing
+[HUD] Colour
+[HUD] ColourLine
+[HUD] ColourRing
+[HUD] ExamineIcon
+[HUD] Opacity
+[HUD] RegenEffect
+[HUD] Size
+[HUD] Style
 [Input] MapShortcut
 [Input] OmniMove
 [Input] Vibration

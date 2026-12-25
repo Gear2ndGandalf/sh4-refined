@@ -43,11 +43,14 @@ enum {
     // v3.80 L0 (LAYOUT_380 section 2): Item Types, Enemy Types, Supply Weights and their 13 group pages are gone. Id 23 is Chances > Item
     // Rarity (slot 2; Chances, id 45, is slot 0): unit G2 fills its rows. The other 15 ids (22, 24 .. 37) are Back-only shells (OlUnusedPage),
     // as 40, 41, 42 and 44 since v3.74: no id is renumbered, LP_MAX stays 50; slots 0 / 1 / 2 five times each for later folders
-    LP_HEALTHBARS,   // 22 Interface > Health Bars (slot 1; Interface is slot 2)  // v3.83 HB: was LP_FREE22 (unused; was Item Types > Supplies)
+    LP_HEALTHBARS,   // 22 HUD > Health Bars (slot 1; HUD is slot 0)  // v3.86 U6: was Interface > Health Bars  // v3.83 HB: was LP_FREE22 (unused; was Item Types > Supplies)
     LP_RARITY,       // 23 Chances > Item Rarity (was Items > Supply Weights)
     LP_FOG,          // 24 Effects > Environment > Fog (slot 0; Environment is slot 2)  // v3.84 PAGE: was LP_FREE24 (unused)
-    LP_FREE25, LP_FREE26, LP_FREE27, LP_FREE28, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
-    LP_FREE35, LP_FREE36, LP_FREE37,  // 24 .. 37 unused (were Item Types, Enemy Types, Supply Weights and their group pages)
+    LP_FREE25, LP_FREE26,
+    LP_HUD,          // 27 Interface > HUD (slot 0; Interface is slot 2)  // v3.86 U6: was LP_FREE27 (unused)
+    LP_HUDCOL,       // 28 HUD > Colours (slot 1; HUD is slot 0)          // v3.86 U6: was LP_FREE28 (unused)
+    LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
+    LP_FREE35, LP_FREE36, LP_FREE37,  // 25 .. 37 (but 27, 28) unused (were Item Types, Enemy Types, Supply Weights and their group pages)
     // v3.69 (the Options Layout session's v369 layout, LP_MAX 38 -> 40): the two new folder pages
     LP_WIDESCREEN,   // 38 Display > Wide Screen (slot 2; Display is slot 0): Cut-scene View, Movies, Menu Sides, Back
     LP_YCONTENT,     // 39 Gameplay > Your Content (slot 0; Gameplay is slot 2): Your Content, Your Cheats, packs 1-5, More Packs, Presets, Reload Now, Back
@@ -69,7 +72,7 @@ enum {
     LP_MAX };
 #define LP_V74_END 45  // v3.78 CH378: the first id after the v3.74 pages (the V73 title / slot ranges below stay pinned to 40 .. 44)
 #define LP_N 6
-typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 50 && LP_MAX == LP_V74_END + 5 && LP_CHANCES % 3 != LP_DROPS % 3 && LP_RARITY % 3 != LP_CHANCES % 3 && LP_FXSETUP % 3 != LP_EFFECTS % 3 && LP_HEALTHBARS % 3 != LP_INTERFACE % 3 /* v3.83 HB */ && LP_CHANCES % 3 != LP_ITEMSP % 3 && LP_CHANCES % 3 != LP_ENEMYSP % 3 && LP_DROPS % 3 != LP_FINETUNE % 3 ? 1 : -1];  // v3.74 MENU374B: 45 (+ the two pack pages)  // v3.73: 43 (+ More Packs, Presets, More Presets)  // v3.69: 40 (was 38; v3.65 RZ365A: 38, was 22)
+typedef char OlCycleOk[LP_N % 3 != 1 && LP_MAX == 50 && LP_MAX == LP_V74_END + 5 && LP_CHANCES % 3 != LP_DROPS % 3 && LP_RARITY % 3 != LP_CHANCES % 3 && LP_FXSETUP % 3 != LP_EFFECTS % 3 && LP_HEALTHBARS % 3 != LP_HUD % 3 && LP_HUD % 3 != LP_INTERFACE % 3 && LP_HUDCOL % 3 != LP_HUD % 3 /* v3.83 HB; v3.86 U6 */ && LP_CHANCES % 3 != LP_ITEMSP % 3 && LP_CHANCES % 3 != LP_ENEMYSP % 3 && LP_DROPS % 3 != LP_FINETUNE % 3 ? 1 : -1];  // v3.74 MENU374B: 45 (+ the two pack pages)  // v3.73: 43 (+ More Packs, Presets, More Presets)  // v3.69: 40 (was 38; v3.65 RZ365A: 38, was 22)
 #define OL_ROWS 12      // the most rows a page's table holds (the end mark after it)
 #define OL_MAX_ROWS 11  // PLAN section 4: 11 rows at most (pitch 24: the last row ends at y 360, where the description starts)
 // v3.64 OL364: the fixed description getters layout.inc hands out (OlFixDesc: one per distinct line of a folder, a Back or a
@@ -240,6 +243,9 @@ enum {
     // v3.84 MC: Controls > Camera > Steering > Mouse Camera, Mouse Sensitivity (camera.inc CmFillRow; no origin page: OlSrcNew)
     OLS_MOUSECAM, OLS_MOUSESENS,
     OLS_OBREVEAL,  // v3.84 OB: Gameplay > Enemies > Seen in Visions ([Gameplay] ObscureReveal; obscure.inc ObRevFillRow; no origin page: OlSrcNew)
+    // v3.86 U6: Interface > HUD and HUD > Colours ([HUD]; hudset.inc HstFillRow; no origin page: OlSrcNew), in the order of
+    // hudset_fwd.h's HUDR_*: OLS_HUDSTYLE + r is row r
+    OLS_HUDSTYLE, OLS_HUDCOLOUR, OLS_HUDLINE, OLS_HUDRING, OLS_HUDSIZE, OLS_HUDOPAC, OLS_HUDCHARGE, OLS_HUDREGEN, OLS_HUDBELT, OLS_HUDEYE,
     OLS_N };
 
 // one row: its kind, source (OLS_*), argument (a folder's / combo's page; a camera row), a label / line of its own (NULL =
@@ -360,8 +366,7 @@ static const OlRowDef kOlInterface[] = {
     OLR_S(OLK_VALUE, OLS_GRAIN_SW, 0, 0, OLW_GRAIN_SWITCH_D, "grain", "Film Grain"),  // interim (StockMoves=0): a plain switch (stock input)
     OLR_S(OLK_VALUE, OLS_SHADOW_SW, 0, 0, OLW_SHADOWS_SWITCH_D, "shadows", "Shadows"),  // interim (StockMoves=0)
     OLV_S(OLS_BLOOD, "gameplay", "Blood Colour"),  // interim (StockMoves=0)
-    OLF(LP_HEALTHBARS, OLW_INTERFACE_HEALTH_BARS_L, OLW_INTERFACE_HEALTH_BARS_D, "interface", "Health Bars"),  // v3.83 HB: a folder in the place of the value row Enemy Health (Interface keeps 10 / 11 rows)
-    OLV(OLS_CURSE, "interface", "Curse Meter"),
+    OLF(LP_HUD, OLW_INTERFACE_HUD_L, OLW_INTERFACE_HUD_D, "interface", "HUD"),  // v3.86 U6: a folder in the place of Health Bars > and Curse Meter (Interface 9 / 10 rows)
     // v3.63.3 HW3633: HUD Width hidden (Interface back to 10)
     OLV_M(OLS_MENUFONT, "interface", "Menu Font"),  // v3.55 OL56: back on Interface (R5 freed its rows)
     OLV_M(OLS_STARTUP, "interface", "Start-Up"),
@@ -375,11 +380,28 @@ static const OlRowDef kOlSubt[] = {
     OLV(OLS_SUB0, "subtitles", "Size"), OLV(OLS_SUB1, "subtitles", "Colour"), OLV(OLS_SUB2, "subtitles", "Edge"),
     OLV(OLS_SUB3, "subtitles", "Box"), OLV(OLS_SUB4, "subtitles", "Appear"), OLV(OLS_SUB5, "subtitles", "Vanish"),
     OL_BACK(OLW_BACK_INTERFACE), OL_END };
-static const OlRowDef kOlHealthBars[] = {  // v3.83 HB: Interface > Health Bars (page id 22; V383_LAYOUT.md section 2)
+static const OlRowDef kOlHealthBars[] = {  // v3.83 HB: HUD > Health Bars (page id 22; V383_LAYOUT.md section 2)  // v3.86 U6: was Interface > Health Bars
     OLV(OLS_ENEMYHP, "healthbars", "Health Bars"),  // [Gameplay] EnemyHealthBars (key and words kept; shown Off / Target / All)
     OLV(OLS_HBOPAC, "healthbars", "Opacity"),       // [Gameplay] HealthBarOpacity (grey while Health Bars is Off)
     OLV(OLS_HBPLACE, "healthbars", "Placement"),    // [Gameplay] HealthBarPlacement (grey while Health Bars is Off)
+    OL_BACK(OLW_BACK_HUD), OL_END };
+static const OlRowDef kOlHud[] = {  // v3.86 U6: Interface > HUD (page id 27; hudset.inc; Curse Meter: hudbars.inc)
+    OLV(OLS_HUDSTYLE, "hud", "HUD Style"),
+    OLF(LP_HUDCOL, OLW_HUD_COLOURS_L, OLW_HUD_COLOURS_D, "hud", "Colours"),
+    OLV(OLS_HUDSIZE, "hud", "Size"),            // these four are grey with HUD Style Stock
+    OLV(OLS_HUDOPAC, "hud", "Opacity"),
+    OLV(OLS_HUDCHARGE, "hud", "Charge Ring"),
+    OLV(OLS_HUDREGEN, "hud", "Regen Effect"),
+    OLV(OLS_CURSE, "hud", "Curse Meter"),       // was Interface > Curse Meter
+    OLV(OLS_HUDEYE, "hud", "Examine Icon"),
+    OLF(LP_HEALTHBARS, OLW_HUD_HEALTH_BARS_L, OLW_HUD_HEALTH_BARS_D, "hud", "Health Bars"),
     OL_BACK(OLW_BACK_INTERFACE), OL_END };
+static const OlRowDef kOlHudCol[] = {  // v3.86 U6: HUD > Colours (page id 28)
+    OLV(OLS_HUDCOLOUR, "hudcolours", "Health"),  // these three are grey with HUD Style Stock; the word is drawn in its colour
+    OLV(OLS_HUDLINE, "hudcolours", "Outline"),
+    OLV(OLS_HUDRING, "hudcolours", "Ring"),
+    OLV(OLS_HUDBELT, "hudcolours", "Belt Colours"),
+    OL_BACK(OLW_BACK_HUD), OL_END };
 static const OlRowDef kOlMenus[] = {
     OLV(OLS_EM0, "pause", "Storage Chest"), OLV(OLS_EM1, "pause", "Save Game"), OLV(OLS_EM2, "pause", "Load Game"),
     OLV(OLS_EM3, "pause", "Quick Save"), OLV(OLS_EM4, "pause", "Quick Load"), OLV(OLS_EM5, "pause", "Eileen"),  // v3.56 MN356: was "Eileen Outfit"
@@ -580,13 +602,13 @@ static const OlPageDef kOlPage[LP_MAX] = {
     { LP_EFFECTS, OLW_T_SETUP, "setup", kOlFxSetup },  // v3.80 L0: Effects > Setup (was Powers > Spirit Key, v3.64 OL364)
     { LP_CAMERA, OLW_T_STEERING, "steering", kOlSteer },
     // v3.80 L0: ids 22 .. 37: id 23 Chances > Item Rarity, the other 15 unused (Back only)
-    { LP_INTERFACE, OLW_T_HEALTH_BARS, "healthbars", kOlHealthBars },  // v3.83 HB: id 22 (was the unused shell free22)
+    { LP_HUD, OLW_T_HEALTH_BARS, "healthbars", kOlHealthBars },  // v3.83 HB: id 22 (was the unused shell free22)  // v3.86 U6: under HUD (was Interface)
     { LP_CHANCES, OLW_T_ITEM_RARITY, "rarity", kOlRarity },
     { LP_FXSETUP, OLW_T_FOG, "fog", kOlFog },  // v3.84 PAGE: id 24 (was the unused shell free24)
     { LP_GAMEPLAY, OLW_T_UNUSED, "free25", kOlUnused },
     { LP_GAMEPLAY, OLW_T_UNUSED, "free26", kOlUnused },
-    { LP_GAMEPLAY, OLW_T_UNUSED, "free27", kOlUnused },
-    { LP_GAMEPLAY, OLW_T_UNUSED, "free28", kOlUnused },
+    { LP_INTERFACE, OLW_T_HUD, "hud", kOlHud },          // v3.86 U6: id 27 (was the unused shell free27)
+    { LP_HUD, OLW_T_COLOURS, "hudcolours", kOlHudCol },  // v3.86 U6: id 28 (was the unused shell free28)
     { LP_GAMEPLAY, OLW_T_UNUSED, "free29", kOlUnused },
     { LP_GAMEPLAY, OLW_T_UNUSED, "free30", kOlUnused },
     { LP_GAMEPLAY, OLW_T_UNUSED, "free31", kOlUnused },
@@ -618,13 +640,13 @@ static const OlPageDef kOlPage[LP_MAX] = {
 static int OlDynOpened(int lp) { return lp == LP_YC_PACK; }  // v3.74 PACKS374: 43 only (opened by the Cheats row, a dynamic slot)
 // v3.74 PACKS374: the unused page ids (no row opens them; only their Back row)
 static int OlUnusedPage(int lp) { return lp == LP_YC_MORE || lp == LP_PRESETS || lp == LP_PRESETS_MORE || lp == LP_YC_PACK2 ||
-                                         (lp >= LP_FREE25 && lp <= LP_FREE37); }  // v3.80 L0: + 22, 24 .. 37  // v3.83 HB: - 22 (Health Bars)  // v3.84 PAGE: - 24 (Fog)
+                                         (lp >= LP_FREE25 && lp <= LP_FREE37 && lp != LP_HUD && lp != LP_HUDCOL); }  // v3.80 L0: + 22, 24 .. 37  // v3.83 HB: - 22 (Health Bars)  // v3.84 PAGE: - 24 (Fog)  // v3.86 U6: - 27, 28 (HUD, Colours)
 // the order layout.inc builds the pages in: children before their parents (a folder row needs its page built)
 #define OL_PAGES LP_MAX  // v3.58 PV358: 20 pages (was LP_MAX - 3: 19); ids 17 and 20 stay free  // v3.62 HY362: 21 (17 = Henry's Body)  // v3.64 OL364: all 22 (20 = Spirit Key)  // v3.65 RZ365A: all 38
 static const int kOlBuildOrder[OL_PAGES] = {
     // v3.80 L0: children before their parents: Item Rarity (23) before Chances (45), Setup (20) before Effects (4); the 15 unused ids anywhere
     LP_FINETUNE, LP_DROPS, LP_ITEMSP, LP_ENEMYSP, LP_RARITY /* v3.80 */, LP_CHANCES /* v3.78 CH378 / CH378b */,
-    LP_HEALTHBARS /* v3.83 HB: before Interface */, LP_FOG /* v3.84 PAGE: before Environment */, LP_FREE25, LP_FREE26, LP_FREE27, LP_FREE28, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
+    LP_HEALTHBARS /* v3.83 HB: before HUD */, LP_HUDCOL, LP_HUD /* v3.86 U6: before Interface */, LP_FOG /* v3.84 PAGE: before Environment */, LP_FREE25, LP_FREE26, LP_FREE29, LP_FREE30, LP_FREE31, LP_FREE32, LP_FREE33, LP_FREE34,
     LP_FREE35, LP_FREE36, LP_FREE37,
     LP_WIDESCREEN /* v3.69 */, LP_YC_PACK2, LP_YC_PACK /* v3.74 */, LP_YC_MORE, LP_PRESETS_MORE, LP_PRESETS /* v3.73 */, LP_YCONTENT /* v3.69 */, LP_STEER, LP_CAMERA, LP_HBODY /* v3.62 HY362 */, LP_R302, LP_SUBT, LP_MENUS, LP_GRAIN, LP_DOF /* v3.58 PV358 */, LP_SHADOWS, LP_PLAYER,
                                                LP_COMBAT, LP_ITEMS, LP_ENEMIES, LP_FXSETUP /* v3.80 L0 (was LP_SPIRITKEY, v3.64 OL364) */, LP_POWERS, LP_RANDO, LP_DISPLAY, LP_CONTROLS,

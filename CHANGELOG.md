@@ -4,6 +4,48 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.86.0 (new, not yet tested in game; the last tested version is v3.85.0)
+
+New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline. It is the HUD round, with repairs to the fog, Bloom and the preview pages.
+
+**Read this first: what changes for you at the first start.** No value in your settings file is changed.
+- **Without Playable Eileen** your HUD stays as it was: HUD Style is Stock. Try the new looks in Options > Interface > HUD.
+- **With a Playable Eileen settings file,** her HUD settings are copied once into SH4 Refined, and Henry gets the same look, with her belt colours and her examine icon. Her file is only read, never written. To go back to the game's gauge for Henry, set HUD Style to Stock.
+- **With today's Playable Eileen** SH4 Refined draws the plus. She still draws her own curse ring, belt colours and hand by her own settings.
+- **A new install** starts with HUD Style Glass in Pink. If Playable Eileen is already set up, it takes over her HUD settings instead.
+- **If you come from v3.84.1 or older,** the one-time reset of the Chances numbers from v3.85.0 still happens at the first start; your old settings file is kept as `SH4Refined.ini.before_v3.85_reset`.
+
+**New: the HUD**
+- **HUD Style:** Stock, Glass, Grunge, Abstract or Flat. A health plus with a charge ring, for Henry and for Eileen, with light when you are hit or healed and a heartbeat at low health. The HUD pages show a moving sample of it.
+- **New page Interface > HUD:** HUD Style, Colours, Size, Opacity, Charge Ring, Regen Effect, Curse Meter, Examine Icon and Health Bars. Health Bars and Curse Meter moved here from Interface and keep their settings.
+- **New page HUD > Colours:** Health, Outline and Ring each have their own colour (Pink, Cyan, Gold, Red, Green, Silver), and Belt Colours.
+- **Belt Colours, By Type:** the belt's cursor is white on weapons and blue on items.
+- **Examine Icon, Hand:** a hand instead of the eye in Room 302, without Playable Eileen too.
+- **Curse Meter, With Curse:** companion Eileen's ring shows only while she is cursed. An old `CurseMeter=On` from v3.41 or older now reads as Always (v3.85.0 read it as Off).
+- **Special filters colour the HUD:** the belt, icons, counts, prompts, subtitles and curse rings take the colours of Thermal Vision, Spirit Vision, Night Vision, Night Mono, Infrared Vision, Memo Sketch and Red Remains, in play only. Menus, the pause, movies and loading screens stay as they are. The plus has its own look under each of them (Red Remains shares Night Mono's).
+
+**Fixed and changed: fog, Bloom, Darkness**
+- Lamps far away fade into the fog instead of shining through it. The dimming added in v3.84.0 never ran.
+- Scatter Low and High work now, as a soft glow round nearby lamps. In v3.84.0 to v3.85.0 they did nothing.
+- Stun shocks and Spirit Vision's portals fade with the fog.
+- Bloom no longer turns pale fog white: White, Grey and the pale World colours. Lamps in the fog still glow. Dark fog colours look exactly as before.
+- Thermal Vision ignores Darkness.
+
+**Changed: the preview pages**
+- Environment and Fog show the picture plain. A special filter shows only on a row that changes how it looks.
+- Fog, Density, Colour, Complex Fog, Scatter, Wisps and Ground Fog now show on the shipped preview picture, and Darkness shows as soon as you change it. Wisps are faint there, as in play; they are easier to see in motion.
+- Wisps High is twice as strong as before, so the drifting patches can be seen. Low stays as it was.
+- Preview Live shows changes of Fog and Depth of Field on the scene you paused in; Fog Off really shows no fog. If it cannot, the row says why.
+- F7 keeps the depth with your own preview picture, so the Fog rows show on it. Take a new picture for this, with Fog and Depth of Field set to Off: fog or blur that is already in a picture stays in it, and the page says so.
+
+**Also fixed**
+- Chances: the words Rare and Legendary have their right colours.
+- Log: the list of changed places in the game's code has room for 2048 entries (512 before, and it was full).
+
+**What is not changed:** the randomizer and its numbers, your saves, and every key and value already in your ini.
+
+**Known limits.** The looks were judged on test pictures only. A room lit only by far lamps can look too dark in thick fog. If you copy only `winmm.dll` without the installer, the Fog rows do not show on the preview picture.
+
 ## v3.85.0 (tested in game 2026-12-25)
 
 Built and tested offline (the build and the unit tests pass), then played after the release. Known fault: on the Options rows the words Rare and Legendary show the wrong colours (Rare looks orange, Legendary light blue); the graphs are right. A later version fixes it. It is the randomizer round: how a drop is rolled, new default classes and shares, rarity colours, ten presets.

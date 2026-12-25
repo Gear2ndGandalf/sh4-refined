@@ -108,15 +108,15 @@ enum { HB_K_BARS, HB_K_CURSE, HB_K_N };
 static const int kHbCount[HB_K_N] = { 3, HB_CMV_N };  // v3.42 SM342: Curse Meter Off / On (v3.32 .. v3.41: Off / On / Companion / Both)
 static const char *const kHbIniKey[HB_K_N] = { "EnemyHealthBars", "CurseMeter" };
 static const char *const kHbName[HB_K_N][HB_VMAX4] = { { "Off", "Locked Target", "All Near", "" },
-                                                      { "Off", "Companion", "Companion", "Both" } };  // v3.42 SM342: On is written "Companion" (kHbCmvIni)
+                                                      { "Off", "Always", "With Curse", "" } };  // v3.86 U6: the row's words (kHbCmvIni; was Off / Companion)
 // v3.37 MN337: the names the menu shows; v3.42 SM342: Curse Meter Off / On (slots 2 / 3 unused)
 static const char *const kHbShown[HB_K_N][HB_VMAX4] = { { "Off", "Locked Target", "All Near", "" },
-                                                       { "Off", "On", "Companion", "Both" } };
-static const char *const kHbLabel[HB_K_N] = { OLW_HEALTHBARS_HEALTH_BARS_L, OLW_INTERFACE_CURSE_METER_L };  // v3.53 OL1: Enemy Health (was Enemy Health Bars)  // v3.83 HB: Health Bars (Interface > Health Bars)
+                                                       { "Off", "Always", "With Curse", "" } };  // v3.86 U6 (was Off / On)
+static const char *const kHbLabel[HB_K_N] = { OLW_HEALTHBARS_HEALTH_BARS_L, OLW_HUD_CURSE_METER_L };  // v3.53 OL1: Enemy Health (was Enemy Health Bars)  // v3.83 HB: Health Bars (Interface > Health Bars)
 static const char *const kHbDescTxt[HB_K_N][HB_VMAX4] = {  // one line per value (Off: what the row is); Encode keeps 52 characters
     { OLW_HEALTHBARS_HEALTH_BARS_VD_OFF, OLW_HEALTHBARS_HEALTH_BARS_VD_TARGET, OLW_HEALTHBARS_HEALTH_BARS_VD_ALL, "" },  // v3.53 OL1  // v3.83 HB: the new page's lines
-    { OLW_INTERFACE_CURSE_METER_VD_OFF, OLW_INTERFACE_CURSE_METER_VD_ON,  // v3.53 OL1  // v3.42 SM342
-      "Companion Eileen's own curse, as the game keeps it.",
+    { OLW_HUD_CURSE_METER_VD_OFF, OLW_HUD_CURSE_METER_VD_ALWAYS,  // v3.53 OL1  // v3.42 SM342
+      OLW_HUD_CURSE_METER_VD_WITH_CURSE,  // v3.86 U6
       "Your ring plus a small ring for companion Eileen." } };  // v3.32 DHS332 (49 characters)
 static const char *const kHbStageName[HB_STAGES] = { "Clear", "Haunted", "Cursed", "Possessed" };  // v3.37 MN337: Untouched -> Clear
 // v3.32 DHS332: Both's description and value text at the end of the block (the v3.29 ids stay where they are)
@@ -158,7 +158,7 @@ static void HbPeOwnCheck(HMODULE ds, int curseFound)
         g_hbPeOwns = 1;
         g_hbPeOwnLog = 1;
         Log("hud bars: Playable Eileen draws the player's curse ring (SH4PE_DrawsPlayerCurse): only companion Eileen's ring "
-            "here (CurseMeter %s; her small ring beside PE's while PE's can show)", kHbCmvShown[g_hb[HB_K_CURSE] == HB_CMV_ON]);  // v3.42 SM342
+            "here (CurseMeter %s; her small ring beside PE's while PE's can show)", kHbCmvShown[g_hb[HB_K_CURSE]]);  // v3.42 SM342  // v3.86 U6: by value
     } else if (curseFound && !g_hbPeOwnLog) {
         g_hbPeOwnLog = 1;
         if (fn)  // v3.42 SM342: Refined no longer draws the player's ring with any Playable Eileen
@@ -181,7 +181,7 @@ static void HbSetLocked(int k, int v)
         Log("hud bars: %s %s applies now but could not be saved in SH4Refined.ini (error %lu)", kHbIniKey[k], kHbName[k][v],
             GetLastError());
     } else if (k == HB_K_CURSE) {  // v3.42 SM342: the menu's name and what the ini holds
-        Log("hud bars: CurseMeter %s (the ini: %s)", kHbCmvShown[v == HB_CMV_ON], kHbCmvIni[v == HB_CMV_ON]);
+        Log("hud bars: CurseMeter %s (the ini: %s)", kHbCmvShown[v], kHbCmvIni[v]);  // v3.86 U6: by value
     } else {
         Log("hud bars: %s %s", kHbIniKey[k], kHbName[k][v]);
     }
@@ -376,7 +376,7 @@ static void HbDiscard(void)
 static int HbParse(int k, const char *s, int cur)  // v3.75 IV375 D5-07: unknown / empty text keeps cur (logged once); "Target" (the row's word) reads as Locked Target
 {
     int v, ok;
-    if (k == HB_K_CURSE) return HbCmvParse(s, NULL);  // v3.42 SM342: Off / On (old On / Player -> Off, Companion / Both -> On)
+    if (k == HB_K_CURSE) return HbCmvParse(s, NULL);  // v3.42 SM342  // v3.86 U6: Off / Always / With Curse (old Companion / Both / On -> Always, Player -> Off)
     if (IvEq(s, OLW_HEALTHBARS_HEALTH_BARS_V_TARGET)) s = kHbName[k][1];  // the row shows "Target" (OlShow); only "Locked Target" parsed
     else if (IvEq(s, OLW_HEALTHBARS_HEALTH_BARS_V_ALL)) s = kHbName[k][2];  // v3.83 HB: the row shows "All"; the ini keeps "All Near"
     v = IvWord(s, kHbName[k], kHbCount[k], cur, 0, &ok);  // v3.32 DHS332: per row
@@ -395,7 +395,7 @@ static void HbIniReread(void)  // gameplay.inc GpIniReread (the ini changed on d
         if (v == g_hb[k]) continue;
         InterlockedExchange(&g_hb[k], v);
         g_hbSnap[k] = v;
-        Log("hud bars: [Gameplay] %s read again: %s", kHbIniKey[k], k == HB_K_CURSE ? kHbCmvShown[v == HB_CMV_ON] : kHbName[k][v]);  // v3.42 SM342
+        Log("hud bars: [Gameplay] %s read again: %s", kHbIniKey[k], kHbName[k][v]);  // v3.86 U6: the words are the same now
     }
     for (k = 0; k < HBX_N; ++k) {  // v3.83 HB: Opacity, Placement
         int ok;
@@ -419,8 +419,8 @@ static void HbInit(void)  // gameplay.inc GameplayInstall (Init, before the Opti
             int old = 0;
             HbCmvParse(buf, &old);
             if (old)
-                Log("hud bars: [Gameplay] CurseMeter=%s (v3.41 or older) reads as %s: %s", buf, kHbCmvShown[g_hb[k] == HB_CMV_ON],
-                    g_hb[k] == HB_CMV_ON ? "companion Eileen's ring (Both's player ring is Playable Eileen's own)" :
+                Log("hud bars: [Gameplay] CurseMeter=%s (v3.41 or older) reads as %s: %s", buf, kHbCmvShown[g_hb[k]],
+                    g_hb[k] == HB_CMV_ON ? "companion Eileen's ring (the player's is Playable Eileen's own)" :
                     "Refined no longer draws the player's ring (Playable Eileen v1.23.1+ does)");
         }
         Encode(g_txtHb[HBM_L0 + k], 56, kHbLabel[k]);
@@ -438,8 +438,8 @@ static void HbInit(void)  // gameplay.inc GameplayInstall (Init, before the Opti
     g_hbIds[HB_K_CURSE][HB_CM_BOTH] = MSG_HB0 + HBM_BOTH_V;
     HbxInit();  // v3.83 HB: [Gameplay] HealthBarOpacity, HealthBarPlacement
     Log("hud bars: EnemyHealthBars %s, CurseMeter %s (drawn from the HUD hook 004EFBFD; no exe patch)",
-        kHbName[0][g_hb[0]], kHbCmvShown[g_hb[1] == HB_CMV_ON]);  // v3.42 SM342: the menu's name
-    Log("hud bars: Curse Meter Off / On (v3.42): On = companion Eileen's ring only; Refined never draws the player's curse ring "
+        kHbName[0][g_hb[0]], kHbCmvShown[g_hb[1]]);  // v3.42 SM342: the menu's name  // v3.86 U6: by value
+    Log("hud bars: Curse Meter Off / On (v3.42), now Off / Always / With Curse (v3.86): companion Eileen's ring only; Refined never draws the player's curse ring "
         "(Playable Eileen v1.23.1+ draws it; with an older one or none, nobody does)");  // v3.42 SM342 (once)
     // v3.59 FT359: [ScreenEffects] FilterThemes (hidden, default 1; any other number than 0 is 1)
     g_ftOn = g_iniFallback ? 1 : GetPrivateProfileIntA("ScreenEffects", "FilterThemes", 1, g_iniPath) != 0;
@@ -461,9 +461,15 @@ static void HbInit(void)  // gameplay.inc GameplayInstall (Init, before the Opti
 static SpVtx g_hbV[HB_VMAX];
 static int g_hbVn;
 static float g_hbGreyK;  // v3.32 MERGE: > 0 while the locked small ring is drawn (HbArgb greys every colour by it)
+// v3.86 U5: while HbCurse draws under a vision, HbArgb sends every colour through HstMap by its role (hudbelt.inc)
+enum { HB_RO_BACK, HB_RO_LINE, HB_RO_FILL, HB_RO_TEXT, HB_RO_ALERT, HB_RO_STAGE = 8 };  // = HSR_*; HB_RO_STAGE + stage: the ring's fill
+static int g_hbRingMap, g_hbRole;  // g_hbRingMap 0 = the stock colours, g_hbRole is not read
+static void HbltRingBegin(void);
+static DWORD HbltRingColour(DWORD rgb, int role, float greyK);
 static DWORD HbArgb(DWORD rgb, float a)
 {
     const DWORD al = (DWORD)(HbClamp01(a) * 255.0f + 0.5f);
+    if (g_hbRingMap) return al << 24 | (HbltRingColour(rgb, g_hbRole, g_hbGreyK) & 0xFFFFFF);  // v3.86 U5
     if (g_hbGreyK > 0.0f) rgb = HbLockRgb(rgb & 0xFFFFFF, g_hbGreyK);  // v3.32 MERGE
     return al << 24 | (rgb & 0xFFFFFF);
 }
@@ -1383,10 +1389,12 @@ static void HbPeFind(void)  // Playable Eileen may load after this dll: looked f
 }
 // v3.41 CM341: HbCurseRings' peRing this frame (hudbars_sim.h HbPeRingState), from PE's SH4PE_Curse version 2 fields
 static volatile LONG g_hbPeRingAQ;
+static int HudOwns(int bit);  // v3.86 U4: hud.inc: 2 = the player's curse ring is ours (a Playable Eileen that leaves it to us; HudCurse draws it)
 static int HbPeRing(void)
 {
     const int v2 = g_hbPe && g_hbPe->version >= 2;
     const int on = g_hbPeOnFn ? g_hbPeOnFn() != 0 : 1;
+    if (HudOwns(2)) return HB_PR_SHOWN;  // v3.86 U4: companion Eileen's small ring stands beside ours
     if (!g_hbPeOwns) return HB_PR_NONE;
     if (v2 && g_hbPe->ringOwner != 1 && LogQuota(&g_hbPeRingAQ, 3))
         LogAnomaly("curse meter", "SH4PE_DrawsPlayerCurse() = 1 but SH4PE_Curse.ringOwner = %ld (1 expected): the function decides",
@@ -1406,6 +1414,11 @@ static float HbRing2At(int peRing, float *x)
     *x = HB_RING2_CX;
     g_hbRing2PeX = -1.0f;  // v3.63 HW363
     if (peRing == HB_PR_NONE) return HB_RING2_CY;
+    if (HudOwns(2)) {  // v3.86 U4: beside our own ring (HudHidden's place; HUD Width moves both by the same way: g_hbRing2PeX stays -1)
+        const HudHidden *h = HudHiddenNow();
+        HbRing2Place(1, h->curseX, h->curseY, 17.0f * h->curseSize, x, &y);
+        return y;
+    }
     v2 = g_hbPe && g_hbPe->version >= 2;
     {
         const float rx = v2 ? g_hbPe->ringX : 452.0f, ry = v2 ? g_hbPe->ringY : 42.0f, rr = v2 ? g_hbPe->ringR : 17.0f;
@@ -1509,11 +1522,14 @@ static void HbRingDraw(const HbMeter *m, float cx, float cy, float R, float bw, 
     // a soft dark plate behind (v3.38 HB338: 0.55a at the centre, 0.45a at R + 2 px, 0 at R + 5k px; was 0.35a -> 0 at
     // R + 3k px), the rim, a bone hairline outside it (it carries the ring on black; the rim on light walls), the empty
     // band (v3.38 HB338: a dusky track 0x3A2630 / 0x241A20 at 0.85a, visible on black; was near-black at 0.80a)
+    g_hbRole = HB_RO_BACK;  // v3.86 U5
     HbDisc(cx, cy, R + 2.0f * px, HbArgb(HB_RIM, 0.55f * a), HbArgb(HB_RIM, 0.45f * a));
     HbRing(cx, cy, R + 2.0f * px, R + plate, -3.1415927f, 3.1415927f, HbArgb(HB_RIM, 0.45f * a), HbArgb(HB_RIM, 0.0f), seg);
     HbRing(cx, cy, r0 - px, r1 + px, A0 - 0.03f, A0 + SPAN + 0.03f, HbArgb(HB_RIM, 0.85f * a), HbArgb(HB_RIM, 0.85f * a), seg);
+    g_hbRole = HB_RO_LINE;  // v3.86 U5
     HbRing(cx, cy, r1 + px, r1 + 2.0f * px, A0 - 0.03f, A0 + SPAN + 0.03f, HbArgb(HB_HAIR_RGB, HB_HAIR_A * a),
            HbArgb(HB_HAIR_RGB, HB_HAIR_A * a), seg);
+    g_hbRole = HB_RO_BACK;  // v3.86 U5
     HbRing(cx, cy, r0, r1, A0, A0 + SPAN, HbArgb(0x3A2630u, 0.85f * a), HbArgb(0x241A20u, 0.85f * a), seg);
     {   // the fill, piece by piece in the colour of the stage it belongs to; a source whose last stage is "full"
         // (Playable Eileen: 100, latched) turns the whole fill to that colour when it is reached
@@ -1530,11 +1546,13 @@ static void HbRingDraw(const HbMeter *m, float cx, float cy, float R, float bw, 
             const float kk0 = 1.15f * a * (1.0f + 0.25f * beat), kk = kk0 < 1.0f ? kk0 : 1.0f;
             const DWORD c0 = HbLerpRgb(kHbSeg[ss][0], kHbGlow[ss], 0.25f * beat + 0.35f * pulse);
             const DWORD c1 = HbLerpRgb(kHbSeg[ss][1], kHbSeg[ss][0], 0.35f);
+            g_hbRole = HB_RO_STAGE + ss;  // v3.86 U5
             if (e > bs[j]) HbRing(cx, cy, r0, r1, A0 + SPAN * bs[j], A0 + SPAN * e, HbArgb(c1, kk), HbArgb(c0, kk), seg);
         }
     }
     if (v > 0.004f) {  // the light outer row and the leading edge
         const float ang = A0 + SPAN * v;
+        g_hbRole = HB_RO_TEXT;  // v3.86 U5
         HbRing(cx, cy, r1 - px, r1, A0, ang, HbArgb(HB_SHEEN, 0.18f * a), HbArgb(HB_SHEEN, 0.18f * a), seg);
         HbRing(cx, cy, r0 - px, r1 + px, ang - 0.035f, ang, HbArgb(0xFFE0E8u, 0.80f * a), HbArgb(0xFFE0E8u, 0.80f * a), seg);
     }
@@ -1547,9 +1565,11 @@ static void HbRingDraw(const HbMeter *m, float cx, float cy, float R, float bw, 
         L = HbThornLen(R, px, k), base = r1 + 0.5f * px, wv = k * 1.6f * px + 0.04f * R;
         col = v >= mk ? kHbGlow[i + 1] : HB_THORN_OFF_RGB;  // v3.38 HB338: unlit 0x8E8496 at 1.0a (was 0x6A6070 at 0.9a)
         ta = v >= mk ? 0.9f * a : a;
+        g_hbRole = v >= mk ? HB_RO_STAGE + i + 1 : HB_RO_LINE;  // v3.86 U5
         HbTri(cx + sn * base - cs * wv, cy + cs * base + sn * wv, HbArgb(col, ta),
               cx + sn * base + cs * wv, cy + cs * base - sn * wv, HbArgb(col, ta),
               cx + sn * (base + L), cy + cs * (base + L), HbArgb(HbLerpRgb(col, 0xFFFFFFu, 0.3f), ta));
+        g_hbRole = HB_RO_BACK;  // v3.86 U5
         HbRing(cx, cy, r0, r1, ang - 0.018f, ang + 0.018f, HbArgb(HB_RIM, 0.9f * a), HbArgb(HB_RIM, 0.9f * a), seg);
     }
     {   // the sigil: a dark well with an eye of the stage colour that opens with the stage
@@ -1561,10 +1581,13 @@ static void HbRingDraw(const HbMeter *m, float cx, float cy, float R, float bw, 
         DWORD ecc[4];
         if (glow > 1.0f) glow = 1.0f;
         core = glow * 1.4f > 1.0f ? 1.0f : glow * 1.4f;
+        g_hbRole = HB_RO_STAGE + stage;  // v3.86 U5
         ecc[0] = ecc[3] = HbArgb(HbLerpRgb(ec, 0x000000u, 0.4f), glow), ecc[1] = ecc[2] = HbArgb(ec, 0.0f);
+        g_hbRole = HB_RO_BACK;  // v3.86 U5
         HbDisc(cx, cy, r0 - 2.0f * k * px, HbArgb(0x0C080Au, 0.80f * a), HbArgb(0x1A1014u, 0.80f * a));
         // v3.38 HB338: the inner bone hairline over the well's edge, and the minor mark (moved here, after the well, at
         // 0.70a and reaching 1.5 px further in, so it shows over the hairline; was 0.4a before the well)
+        g_hbRole = HB_RO_LINE;  // v3.86 U5
         HbRing(cx, cy, r0 - 2.0f * px, r0 - px, A0 - 0.03f, A0 + SPAN + 0.03f, HbArgb(HB_HAIR_RGB, HB_HAIR_A * a),
                HbArgb(HB_HAIR_RGB, HB_HAIR_A * a), seg);
         if (minor > 0.0f) {  // the minor mark (inside the band)
@@ -1573,12 +1596,14 @@ static void HbRingDraw(const HbMeter *m, float cx, float cy, float R, float bw, 
                    HbArgb(0xCFC4D8u, 0.70f * a), seg);
         }
         HbQuad(ex, ey, ecc);
+        g_hbRole = HB_RO_STAGE + stage;  // v3.86 U5
         HbDisc(cx, cy, eh * 0.55f > 1.5f * k * px ? eh * 0.55f : 1.5f * k * px, HbArgb(HbLerpRgb(ec, 0xFFFFFFu, 0.35f), core),
                HbArgb(ec, 0.6f * glow));
     }
     if (pulse > 0.0f) {  // the stage crossing: a ring that swells out and fades
         const float rr = R + (2.0f + 16.0f * (1.0f - pulse)) * k * px, pa = 0.85f * pulse * a;
         const DWORD pc = m->pulseUp ? kHbGlow[stage] : 0xB8C8E0u;
+        g_hbRole = m->pulseUp ? HB_RO_STAGE + stage : HB_RO_LINE;  // v3.86 U5
         HbRing(cx, cy, rr - 2.5f * k * px, rr, -3.1415927f, 3.1415927f, HbArgb(pc, 0.0f), HbArgb(pc, pa), 0.14f / k);
         HbRing(cx, cy, rr, rr + 2.5f * k * px, -3.1415927f, 3.1415927f, HbArgb(pc, pa), HbArgb(pc, 0.0f), 0.14f / k);
     }
@@ -1593,6 +1618,7 @@ static void HbTinyText(float cx, float top, float u, const char *t, DWORD rgb, f
     int pass;
     for (pass = 0; pass < 2; ++pass) {
         const float o = pass ? 0.0f : px;
+        g_hbRole = pass ? HB_RO_TEXT : HB_RO_BACK;  // v3.86 U5
         const DWORD c = pass ? HbArgb(rgb, 0.92f * a) : HbArgb(0x000000u, 0.70f * a), cc[4] = { c, c, c, c };
         const char *p;
         float x = x0;
@@ -1710,17 +1736,22 @@ static void HbNotchDraw(float cx, float cy, float R, float bw, float k, float px
     if (n->nextA * a > 0.004f) {  // first, under the notch: a thin arc outside the band to the next mark, and the mark
         const float q = n->nextA * a, an = A0 + SPAN * HbClamp01(n->next), ap = A0 + SPAN * HbClamp01(n->pos);
         const float hw = (0.9f + 0.4f * k) * px / rm, ro = r1 + 3.5f * px;
+        g_hbRole = HB_RO_LINE;  // v3.86 U5
         HbRing(cx, cy, r1 + 2.0f * px, ro, an < ap ? an : ap, an < ap ? ap : an, HbArgb(HB_NEXT_RGB, 0.55f * q),
                HbArgb(HB_NEXT_RGB, 0.55f * q), seg);
+        g_hbRole = HB_RO_BACK;  // v3.86 U5
         HbRing(cx, cy, rm - px, ro + px, an - hw - px / rm, an + hw + px / rm, HbArgb(HB_RIM, 0.65f * q),
                HbArgb(HB_RIM, 0.65f * q), seg);
+        g_hbRole = HB_RO_TEXT;  // v3.86 U5
         HbRing(cx, cy, rm, ro, an - hw, an + hw, HbArgb(HB_NEXT_RGB, 0.85f * q), HbArgb(HB_NEXT_RGB, 0.95f * q), seg);
     }
     if (n->a * a > 0.004f) {  // the notch: a pale cut across the band (dark edges) and a small pointer inside it
         const float q = n->a * a, ang = A0 + SPAN * HbClamp01(n->pos), sn = sinf(ang), cs = -cosf(ang);
         const float hw = (0.55f + 0.35f * k) * px / rm, ho = hw + px / rm;
         const float tl = (1.5f + 2.0f * k) * px, tw = (1.0f + 1.2f * k) * px, tb = r0 - 0.5f * px;
+        g_hbRole = HB_RO_BACK;  // v3.86 U5
         HbRing(cx, cy, r0 - px, r1 + px, ang - ho, ang + ho, HbArgb(HB_RIM, 0.75f * q), HbArgb(HB_RIM, 0.75f * q), seg);
+        g_hbRole = HB_RO_TEXT;  // v3.86 U5
         HbRing(cx, cy, r0, r1, ang - hw, ang + hw, HbArgb(HB_NOTCH_RGB, 0.85f * q), HbArgb(HB_NOTCH_RGB, 0.95f * q), seg);
         HbTri(cx + sn * tb, cy + cs * tb, HbArgb(HB_NOTCH_RGB, 0.90f * q),
               cx + sn * (tb - tl) - cs * tw, cy + cs * (tb - tl) + sn * tw, HbArgb(HB_NOTCH_RGB, 0.12f * q),
@@ -1740,7 +1771,9 @@ static void HbAloneDraw(float cx, float cy, float R, float Rc, float sy, float p
     const float fx = gx + 0.15f * s;
     int i, pass;
     if (!(q > 0.004f)) return;
+    g_hbRole = HB_RO_BACK;  // v3.86 U5
     HbDisc(gx - 0.45f * s, gy, 1.45f * s, HbArgb(HB_RIM, 0.70f * q), HbArgb(HB_RIM, 0.0f));
+    g_hbRole = HB_RO_TEXT;  // v3.86 U5
     HbDisc(fx, gy - 0.58f * s, 0.24f * s, HbArgb(HB_TAG_RGB, q), HbArgb(HB_TAG_RGB, q));
     {
         const float x[4] = { fx - 0.22f * s, fx + 0.22f * s, fx - 0.36f * s, fx + 0.36f * s };
@@ -1753,6 +1786,7 @@ static void HbAloneDraw(float cx, float cy, float R, float Rc, float sy, float p
             const float x0 = gx - 0.62f * s - (float)i * 0.34f * s, w = 0.09f * s + 0.5f * px, o = pass ? 0.0f : px;
             const float x[4] = { x0 + 0.20f * s - w - o, x0 + 0.20f * s + w + o, x0 - 0.20f * s - w - o, x0 - 0.20f * s + w + o };
             const float y[4] = { gy - 0.62f * s - o, gy - 0.62f * s - o, gy + 0.62f * s + o, gy + 0.62f * s + o };
+            g_hbRole = pass ? HB_RO_ALERT : HB_RO_BACK;  // v3.86 U5
             const DWORD c0 = pass ? HbArgb(HB_CLAW_RGB, 0.60f * q) : HbArgb(HB_RIM, 0.75f * q);
             const DWORD c1 = pass ? HbArgb(HB_CLAW_RGB, q) : HbArgb(HB_RIM, 0.75f * q), c[4] = { c0, c0, c1, c1 };
             HbQuad(x, y, c);
@@ -1802,7 +1836,7 @@ static void HbCurse(int cm, float dt)
     float v = 0.0f, th[3], minor = -1.0f, cx, cy, px, a;
     float k1 = 1.0f, k2 = 1.0f, fade, aw;  // v3.38 HB338
     int hideOn, lockWake = 0;            // v3.38 HB338
-    int present, away = 0, src, stage, second, peMain, mainRing, peRing;  // v3.41 CM341: + mainRing, peRing
+    int present, away = 0, stage, second, peMain, mainRing, peRing;  // v3.41 CM341: + mainRing, peRing
     g_hbLabelA = 0.0f;
     HbPeFind();
     if (g_hbPe) HbPeIni();  // v3.35 CM335: its LockCurse also decides the companion's notch (every mode)
@@ -1814,27 +1848,21 @@ static void HbCurse(int cm, float dt)
         const int lay = peRing == HB_PR_NONE ? -1 : !mainRing && !second ? 0 : mainRing ? 1 : 2;
         static volatile LONG s_layQ;
         if (lay != s_lay && lay >= 0 && LogQuota(&s_layQ, 60))
-            LogV("hud bars: CurseMeter %s with Playable Eileen drawing the player's ring (%s): %s", kHbCmvShown[cm == HB_CMV_ON],
+            LogV("hud bars: CurseMeter %s with Playable Eileen drawing the player's ring (%s): %s", kHbCmvShown[cm],
                  peRing == HB_PR_SHOWN ? "its ring can show" : "its ring cannot show now: Off or [Curse] Meter=0",
                  lay == 0 ? "no ring from Refined" : lay == 1 ? "companion Eileen's ring at the main place" :
                  "companion Eileen's small ring beside PE's ring");
         s_lay = lay;
     }
     // v3.42 SM342: v3.37's "a saved Player / Both acts as Companion" lines are gone (no Player / Both any more)
-    src = peMain && g_hbPe && !g_hbPeOwns;  // v3.41 CM341: never PE's curse while PE draws the player's ring (HbCurseRings)
-    if (src) {
-        present = 1;
-        v = g_hbPe->latched ? 1.0f : g_hbPe->meter / 100.0f;
-        memcpy(th, g_hbPeTh, sizeof th);
-    } else {
-        present = mainRing && HbCompanion(&v, &away);  // v3.41 CM341: + mainRing (no main ring: it fades out)
-        th[0] = 0.25f, th[1] = 0.50f, th[2] = 0.70f;  // EileenCurseTier (0x43E930 / 0x43E980)
-        minor = 0.40f;                                // Apartment World's second visit reads live > 0.4 (0x44C620)
-    }
+    // v3.86 U4: the player's own ring is hud.inc's (HudCurse): v3.42's HbCmvMode never asks for it here (peMain is always 0)
+    present = mainRing && HbCompanion(&v, &away) && HbCmvShows(cm, v);  // v3.41 CM341: + mainRing (no main ring: it fades out)  // v3.86 U6: With Curse: not at zero (it fades out)
+    th[0] = 0.25f, th[1] = 0.50f, th[2] = 0.70f;  // EileenCurseTier (0x43E930 / 0x43E980)
+    minor = 0.40f;                                // Apartment World's second visit reads live > 0.4 (0x44C620)
     v = HbClamp01(v);
     {   // v3.35 CM335: the main ring shows her: where her curse is heading (else its notch fades)
         HbTgt tg;
-        if (!src && present) {
+        if (present) {
             HbTargetRead(&tg, away, v, dt);
             HbNotchStep(&g_hbNotch, tg.target, v, tg.next, tg.haveNext, tg.alone, dt);
         } else {
@@ -1842,10 +1870,9 @@ static void HbCurse(int cm, float dt)
         }
     }
     stage = HbCurseStage(v, th);
-    if (src != g_hbSrc && present) {
-        g_hbSrc = src;
-        Log("hud bars: curse meter shows %s (%.2f, stage %s)", src ? "Playable Eileen's own curse" : "companion Eileen's curse",
-            v, kHbStageName[stage]);
+    if (g_hbSrc != 0 && present) {
+        g_hbSrc = 0;
+        Log("hud bars: curse meter shows companion Eileen's curse (%.2f, stage %s)", v, kHbStageName[stage]);
     }
     if (present && stage != g_hbStageLog) {
         if (g_hbStageLog >= 0) Log("hud bars: curse stage %s -> %s (%.3f)", kHbStageName[g_hbStageLog], kHbStageName[stage], v);
@@ -1876,7 +1903,7 @@ static void HbCurse(int cm, float dt)
         static const float kTh2[3] = { 0.25f, 0.50f, 0.70f };
         float v2 = 0.0f;
         int away2 = 0, stage2 = 0;
-        const int present2 = second && HbCompanion(&v2, &away2);
+        const int present2 = second && HbCompanion(&v2, &away2) && HbCmvShows(cm, v2);  // v3.86 U6: + HbCmvShows
         v2 = HbClamp01(v2);
         stage2 = HbCurseStage(v2, kTh2);
         {   // v3.35 CM335: where her curse is heading (the small ring)
@@ -1945,13 +1972,13 @@ static void HbCurse(int cm, float dt)
     a = aw * (away ? HB_AWAY_A : 1.0f) * k1;  // v3.38 HB338: away 0.5 -> HB_AWAY_A, x Hide Gauge's k
     cx = HwRingPx(HB_RING_CX, w, S, HwMode()), cy = HB_RING_CY * sy;  // v3.63 HW363: right with the HUD box (4:3: 0.5 w + (x - 256) sx)
     HbRingDraw(&g_hbMeter, cx, cy, HB_RING_R * sy, HB_RING_BW * sy, 1.0f, px, v, th, minor, stage, a);
-    if (!src) {  // v3.35 CM335: her notch, next mark and left-alone glyph on the main ring (v3.38 HB338: alert strength)
+    {  // v3.35 CM335: her notch, next mark and left-alone glyph on the main ring (v3.38 HB338: alert strength)
         HbNotchDraw(cx, cy, HB_RING_R * sy, HB_RING_BW * sy, 1.0f, px, &g_hbNotch, HbAlertQ(aw, g_hbMeter.alpha) * k1);
         HbAloneDraw(cx, cy, HB_RING_R * sy, HB_RING_R, sy, px, &g_hbNotch, aw, g_hbMeter.alpha, k1);
     }
     // v3.38 HB338: every ring named: PLAYER under the player's own ring, EILEEN under the main ring when it shows companion
     // Eileen (Companion; Player / Both without Playable Eileen), in the small ring's EILEEN size, colour, strength, shadow
-    HbTinyText(cx, HB_PLAYER_TOP * sy, HB_TAG_H / 5.0f * sy, src ? "PLAYER" : "EILEEN", HB_TAG_RGB, 0.9f * a, px);
+    HbTinyText(cx, HB_PLAYER_TOP * sy, HB_TAG_H / 5.0f * sy, "EILEEN", HB_TAG_RGB, 0.9f * a, px);
     g_hbLabelA = HbLabelAlpha(&g_hbMeter) * (away ? 0.6f : 1.0f) * k1;  // v3.38 HB338: x k1
     if (g_hbLabelA > 0.02f)  // v3.35 CM335: the stage name in the stroke font (v3.38 HB338: under the ring's name)
         HbTinyText(cx, HbStageTop(1) * sy, HB_LABEL_H / 5.0f * sy, kHbStageTag[stage], kHbStageRgb[stage], g_hbLabelA, px);
@@ -2010,7 +2037,9 @@ static void HbFrameC(void)
     __try {
         if (mode) HbThemeFrame(), HbEnemies(mode, &sv.vp, dt);  // (sv.vp: the viewport in force at the HUD call, as Item Shine's)  // v3.59 FT359: + the filter's look
         HbThemeEnd();  // v3.59 FT359: the curse rings draw with the stock colours
+        if (cm) HbltRingBegin();  // v3.86 U5: ... and under a vision through HstMap (hudbelt.inc; no vision: g_hbRingMap stays 0)
         if (cm) HbCurse(cm, dt);
+        g_hbRingMap = 0;  // v3.86 U5
         if (g_hbVn) {
             FxBase(dev);
             HbFlush(dev);
@@ -2019,6 +2048,7 @@ static void HbFrameC(void)
         g_hbVn = 0;
         BmSegsReset(&g_hbSegs);  // v3.62 HB362
         HbThemeEnd();  // v3.59 FT359 (a fault in the bars)
+        g_hbRingMap = 0;  // v3.86 U5 (a fault in the rings)
         FxRestore(dev, &sv);
     }
     if (!s_logged++) Log("hud bars: first frame drawn (viewport %lu,%lu %lux%lu, %d being(s) tracked)", sv.vp.x, sv.vp.y, sv.vp.w, sv.vp.h, g_hbEN);

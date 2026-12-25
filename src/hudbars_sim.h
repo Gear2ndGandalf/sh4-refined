@@ -354,9 +354,13 @@ static int HbPeRingState(int owns, int haveCurse, unsigned version, long mode, l
 // shown as "Player" since v3.37) and Player -> Off; Companion and Both -> On. The new On is written as "Companion", the
 // name every older build reads as companion Eileen's ring (v3.41 with PE v1.23.1: the same rings), and Off as "Off".
 // Anything else reads as Off. Greyed values are gone. HbCurseRings is asked with the v3.41 mode the row value stands for.
-enum { HB_CMV_OFF, HB_CMV_ON, HB_CMV_N };
-static const char *const kHbCmvIni[HB_CMV_N] = { "Off", "Companion" };  // what the ini is written with
-static const char *const kHbCmvShown[HB_CMV_N] = { "Off", "On" };       // what the menu and the log show
+// v3.86 U6: Off / Always / With Curse (Interface > HUD > Curse Meter). Always = v3.42's On; With Curse = the same rings, but only
+// while her curse is above zero (HbCmvShows). The ini gets the row's words; the old names read on and are not rewritten:
+// Companion, Both and On -> Always (the menu said On from v3.42 to v3.85), Player -> Off (that ring was never hers).
+enum { HB_CMV_OFF, HB_CMV_ON, HB_CMV_WITH, HB_CMV_N };  // HB_CMV_ON = Always
+static const char *const kHbCmvIni[HB_CMV_N] = { "Off", "Always", "With Curse" };  // what the ini is written with
+static const char *const kHbCmvShown[HB_CMV_N] = { "Off", "Always", "With Curse" };  // what the menu and the log show
+#define HB_CMV_MIN 0.0005f  // under a twentieth of a percent is no curse (the game's own zero is 0.0)
 static int HbCmvLower(char c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
 static int HbCmvEq(const char *a, const char *b)
 {
@@ -367,12 +371,16 @@ static int HbCmvEq(const char *a, const char *b)
 static int HbCmvParse(const char *s, int *legacy)
 {
     int v = HB_CMV_OFF, old = 0;
-    if (s && (HbCmvEq(s, "Companion") || HbCmvEq(s, "Both"))) v = HB_CMV_ON, old = HbCmvEq(s, "Both");
-    else if (s && (HbCmvEq(s, "On") || HbCmvEq(s, "Player"))) old = 1;
+    if (s && (HbCmvEq(s, "Always") || HbCmvEq(s, "Companion"))) v = HB_CMV_ON;
+    else if (s && HbCmvEq(s, "With Curse")) v = HB_CMV_WITH;  // v3.86 U6
+    else if (s && (HbCmvEq(s, "Both") || HbCmvEq(s, "On"))) v = HB_CMV_ON, old = 1;  // v3.86 U6: + On (was Off)
+    else if (s && HbCmvEq(s, "Player")) old = 1;
     if (legacy) *legacy = old;
     return v;
 }
-static int HbCmvMode(int v) { return v == HB_CMV_ON ? HB_CM_COMPANION : HB_CM_OFF; }  // the v3.41 mode for HbCurseRings
+static int HbCmvMode(int v) { return v == HB_CMV_ON || v == HB_CMV_WITH ? HB_CM_COMPANION : HB_CM_OFF; }  // the v3.41 mode for HbCurseRings
+// v3.86 U6: a ring at this curse (0..1): Always shows it at zero too, With Curse only above zero
+static int HbCmvShows(int v, float curse) { return v == HB_CMV_ON || (v == HB_CMV_WITH && curse > HB_CMV_MIN); }
 
 // ---------------------------------------------------------------- v3.37 MN337: the Curse Meter row and PE's stage marks
 // The value HB_CM_ON is shown as "Player" (the ini keeps writing "On": older builds read it; both read). Without Playable

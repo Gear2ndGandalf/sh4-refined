@@ -231,7 +231,7 @@ static void PerfQuad(int *nv, float x, float y, float w, float h, DWORD argb)
 // with SH4PE_Patches is loaded and its Style is not Original) or the stock gauge. Decided again only when the back buffer's
 // size, the 2D squeeze S, Playable Eileen's presence or its ini's write time changes (those two looked at every 2 s), so
 // the readout never jumps between frames.
-static struct { int ok, W, H, pe, hud, where; float S, bx, by; FILETIME ini; float hs, gdx; } g_perfPl;  // v3.63 HW363: + hs, gdx
+static struct { int ok, W, H, pe, hud, where; float S, bx, by; FILETIME ini; float hs, gdx; float own[4]; } g_perfPl;  // v3.63 HW363: + hs, gdx  // v3.86 U4: + own
 static DWORD g_perfPlTick;
 static int g_perfPlPe;
 static FILETIME g_perfPlIni;
@@ -253,7 +253,9 @@ static void PerfPlaceCheck(int W, int H)
     PerfBox box;
     char style[32], asp[32];
     float X = 24.0f, Y = 24.0f, sc = 1.0f, aspect = 0.0f;
+    float own[4] = { 0.0f, 0.0f, 0.0f, 0.0f };  // v3.86 U4: our own plus (hud.inc): 1, its X, Y, Size
     int hud = 0;
+    own[0] = (float)HudPlusPlace(&own[1], &own[2], &own[3]);
     if (!g_perfPl.ok || now - g_perfPlTick >= 2000) {
         const HMODULE ds = GetModuleHandleA("dsound.dll");
         WIN32_FILE_ATTRIBUTE_DATA a;
@@ -263,7 +265,7 @@ static void PerfPlaceCheck(int W, int H)
         if (g_perfPlPe && GetFileAttributesExA(g_peIni, GetFileExInfoStandard, &a)) g_perfPlIni = a.ftLastWriteTime;
     }
     if (g_perfPl.ok && g_perfPl.W == W && g_perfPl.H == H && g_perfPl.S == S && g_perfPl.pe == g_perfPlPe &&
-        g_perfPl.hs == Shud && g_perfPl.gdx == gdx && !CompareFileTime(&g_perfPl.ini, &g_perfPlIni))  // v3.63 HW363: + the HUD box
+        g_perfPl.hs == Shud && g_perfPl.gdx == gdx && !memcmp(own, g_perfPl.own, sizeof own) && !CompareFileTime(&g_perfPl.ini, &g_perfPlIni))  // v3.63 HW363: + the HUD box
         return;
     if (g_perfPlPe) {  // its [HUD] keys as PE reads them (Style New = Glass, Stock = Original; Aspect Auto / Stock / a number)
         GetPrivateProfileStringA("HUD", "Style", "Glass", style, sizeof style, g_peIni);
@@ -272,6 +274,8 @@ static void PerfPlaceCheck(int W, int H)
         GetPrivateProfileStringA("HUD", "Aspect", "Auto", asp, sizeof asp, g_peIni);
         aspect = !_strnicmp(asp, "Stock", 5) ? 0.892857f : (float)atof(asp);
     }
+    if (own[0] > 0.0f) hud = 1, X = own[1], Y = own[2], sc = own[3], aspect = 0.0f;  // v3.86 U4: it is built as Playable Eileen's
+    memcpy(g_perfPl.own, own, sizeof own);
     box = hud ? PerfPeHudBox((float)W, (float)H, aspect > 0.1f ? S : Shud, X, Y, sc, aspect)  // v3.63 HW363: Shud (PE follows only with Auto)
               : PerfStockGaugeBox((float)W, (float)H, S);
     if (!hud) box.x0 += gdx, box.x1 += gdx;  // v3.63 HW363: the stock gauge moved with the HUD box
@@ -283,7 +287,7 @@ static void PerfPlaceCheck(int W, int H)
         static const char *const kAt[4] = { "at the top-left corner, clear of", "under", "right of", "at the top-left corner, over" };
         static LONG s_q, s_qa;
         char what[128];
-        if (hud) sprintf_s(what, sizeof what, "Playable Eileen's HUD ([HUD] X %.0f, Y %.0f, Scale %.2f)", X, Y, sc);
+        if (hud) sprintf_s(what, sizeof what, "%s HUD ([HUD] X %.0f, Y %.0f, Scale %.2f)", own[0] > 0.0f ? "SH4 Refined's" : "Playable Eileen's", X, Y, sc);
         else sprintf_s(what, sizeof what, "the stock health gauge%s", g_perfPlPe ? " (Playable Eileen's [HUD] Style Original)" : "");
         if (LogQuota(&s_q, 40))
             LogV("perf: readout %s %s (%dx%d, S %.3f; the HUD box %.0f..%.0f x %.0f..%.0f px): its box from %.0f, %.0f px",

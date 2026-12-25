@@ -288,9 +288,17 @@ static int __cdecl DofCutIn(BYTE *cfg, int count)
 }
 static int DofPreviewable(void) { return g_dofPrevOn && g_fxPrevHook; }  // v3.44 DF344: the Screen Effects page's backdrop hook
 // v3.71 DF371: Off = the row's own line (what it does), Low .. Ultra their value lines (the old Strength lines)
+// v3.86 PV2: pvlive.inc (Preview Live's frame kept before its fog and blur; included after this file)
+static void PvvBegin(void *dev);   // DofFrameC, before the fog
+static void PvvEnd(void);          // ... after the blur
+static void PvvLamp(const float *pos, float strength, float r, float g, float b);  // fog.inc hkFogGridLamp
+static int PvvLine(int dof);       // a row's line when the page's picture cannot follow it (0: it does)
+static int PvvDofBaked(void);      // the page's picture has a blur of its own
+static const unsigned short *PvvDofCodes(void *dev, const char *path, UINT w, UINT h, float *F);  // its true depth
 static int DofRowDesc(int v, int olt)
 {
     if (g_dofFailed) return MSG_DOF0 + DFM_NA;
+    { const int n = PvvLine(1); if (n) return n; }  // v3.86 PV2
     return v > 0 && v < DOF_ROW_N ? MSG_DOF0 + DFM_VD0 + v - 1 : MSG_V53 + olt;
 }
 static int __cdecl DofPlayDesc(void) { return DofRowDesc(DofPlayGet(), OLT_DOF_PLAY_D); }
@@ -424,6 +432,7 @@ static int FogRowDesc(int r)
     const int v = FogRowGet(r);
     FogIdsMake();
     if (r > 0 && FogRowGet(0) == FOG_OFF) return (int)g_fogGreyId;
+    { const int n = PvvLine(0); if (n) return n; }  // v3.86 PV2
     if (r == 0 && v != FOG_OFF && FogSpecNow() == FOGX_SPIRIT && FxrFogStyle() != FXR_STYLE_COMPLEX)  // v3.81 F2: Complex draws there
         return (int)g_fogSpiritId;  // v3.80 E4b: no (Simple) fog under Spirit Vision
     if (r == 0 && v != FOG_OFF && g_fogRoomOff) return (int)g_fogNaId;  // the depth probe turned it off in this room (logged)
@@ -2597,6 +2606,7 @@ static void __cdecl DofFrameC(void)
         return;
     }
     BgPush(BGC_DOF);
+    PvvBegin(dev);  // v3.86 PV2: a pause's (or F7's) frame kept from before the fog, for the preview
     __try {  // v3.80 E4: the fog first (D9: it blurs with the scene), with its own fault path (depth of field keeps running)
         FogFrame(dev);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -2609,6 +2619,7 @@ static void __cdecl DofFrameC(void)
         DofCtxRescue(dev, &g_dofCtx);  // DF343-001/001b: the saved target, the stencil cleanup, the states, before off
         DofFail("a fault inside the frame", E_FAIL);
     }
+    PvvEnd();  // v3.86 PV2
     BgPop();
     InterlockedIncrement(&g_dofHfSeq);  // v3.72.2 DH3722: the captures of this frame are used up (an in-between picture: stale)
     BgPush(BGC_ITEMS);  // v3.60 FQ360: Item Shine's see-through marks, here before the light grid (items.inc SpMarkFrame)
@@ -2652,12 +2663,14 @@ static __declspec(naked) void hkDofGrid(void)  // 4EFBCA: was `call 55DD80` (no 
 // own hallway (no picture of ours) keeps the floor card.
 #include "pvlayer_sim.h"  // the F7 set's layer files (check / decode; guarded: preview.inc includes it too)
 #include "dofpic_sim.h"
+#include "pvdepth_sim.h"  // v3.86 PV2: the depth codes
 #include "pvshadow_sim.h"  // v3.62 PV362: PvDofPrevOn (QA 16: Cut-scenes blurs no gameplay picture on the Effects pages)
 enum { DFPB_CARD, DFPB_PIC, DFPB_SCENE };  // what the backdrop is (preview.inc PvDofBack)
 static int PvDofBack(const char **picPath, UINT *pw, UINT *ph);   // preview.inc: this frame's backdrop (DFPB_*)
 static int PvDofFigure(float *xy, int maxV);                       // preview.inc: the title scene's figure triangles (screen pixels)
-enum { DFPS_HEAT, DFPS_GUESS, DFPS_SCENE, DFPS_N };
-static const char *const kDfpSrc[DFPS_N] = { "the heat layer's bodies", "no heat layer: a person in the middle", "the scene's figure" };
+enum { DFPS_HEAT, DFPS_GUESS, DFPS_SCENE, DFPS_DEPTH, DFPS_N };  // v3.86 PV2: + DEPTH
+static const char *const kDfpSrc[DFPS_N] = { "the heat layer's bodies", "no heat layer: a person in the middle", "the scene's figure",
+    "the frame's own depth" };
 #define DFP_FIG_MAX 512  // the title scene's figure vertices read (it has fewer: preview_sim.h PV_FIG_MAX 240)
 typedef struct { void *tex, *dev; int back, src, failed; UINT w, h, sw, sh; DWORD stamp; char path[MAX_PATH]; DfpInfo info; } DofPicT;
 static DofPicT g_dofPic;
@@ -2714,6 +2727,19 @@ static void *DofPicTex(void *dev, const unsigned char *idx, UINT w, UINT h)
     ((SpUnlock_t)VT(t, 17))(t, 0);
     return t;
 }
+// v3.86 PV2: true depth codes (pvdepth_sim.h) -> the band indices of DofMakeBandList at focus F: how many of its slices lie before
+static void DofIdxFromDepth(const unsigned short *code, size_t n, float F, unsigned char *idx)
+{
+    unsigned char lut[PVD_CODES];
+    int b[DOF_BAND_MAX], c, u;
+    const int nb = DofBandGrid(b);
+    size_t i;
+    for (c = 0; c < PVD_CODES; ++c) {
+        const float w = PvdCodeW(c);
+        for (u = 0, lut[c] = 0; u < nb; ++u) lut[c] = (unsigned char)(lut[c] + (DofGridW(F, b[u]) < w));
+    }
+    for (i = 0; i < n; ++i) idx[i] = lut[code[i] & (PVD_CODES - 1)];
+}
 // builds the map for the backdrop (picture: picPath w x h with its stamp; scene: sw x sh, the map at half that). 1 = made
 static int DofPicBuild(void *dev, int back, const char *picPath, UINT w, UINT h, DWORD stamp, UINT sw, UINT sh)
 {
@@ -2737,10 +2763,17 @@ static int DofPicBuild(void *dev, int back, const char *picPath, UINT w, UINT h,
         if (n >= 3 && (mask = (unsigned char *)calloc((size_t)w * h, 1)) != NULL) DfpTriMask(s_xy, n, (float)sw, (float)sh, mask, (int)w, (int)h);
         g_dofPic.src = DFPS_SCENE;
     } else {
-        mask = DofPicHeatMask(picPath, w, h, stamp);
-        g_dofPic.src = mask ? DFPS_HEAT : DFPS_GUESS;
+        float F = 0.0f;
+        const unsigned short *code = PvvDofCodes(dev, picPath, w, h, &F);  // v3.86 PV2: a paused scene, or an F7 picture with its .depth
+        if (code && (idx = (unsigned char *)malloc((size_t)w * h)) != NULL) {
+            DofIdxFromDepth(code, (size_t)w * h, F, idx);
+            g_dofPic.src = DFPS_DEPTH, ok = (g_dofPic.tex = DofPicTex(dev, idx, w, h)) != NULL;
+        } else {
+            mask = DofPicHeatMask(picPath, w, h, stamp);
+            g_dofPic.src = mask ? DFPS_HEAT : DFPS_GUESS;
+        }
     }
-    if ((idx = (unsigned char *)malloc((size_t)w * h)) != NULL && (work = (int *)malloc(DfpWorkInts((int)w, (int)h) * sizeof(int))) != NULL &&
+    if (g_dofPic.src != DFPS_DEPTH && (idx = (unsigned char *)malloc((size_t)w * h)) != NULL && (work = (int *)malloc(DfpWorkInts((int)w, (int)h) * sizeof(int))) != NULL &&
         DfpBuild(mask, (int)w, (int)h, work, idx, &g_dofPic.info))
         ok = (g_dofPic.tex = DofPicTex(dev, idx, w, h)) != NULL;
     if (g_dofPic.src == DFPS_SCENE && g_dofPic.info.subject < 0) g_dofPic.src = DFPS_GUESS;  // (no figure drawn: the guess)
@@ -2752,6 +2785,8 @@ static int DofPicBuild(void *dev, int back, const char *picPath, UINT w, UINT h,
         if (!ok)
             Log("depth of field: the preview's depth for %s could not be made (%ux%u): the sample depth instead", back == DFPB_SCENE ?
                 "SH4 Refined's scene" : picPath, w, h);
+        else if (g_dofPic.src == DFPS_DEPTH)  // v3.86 PV2
+            Log("depth of field: the preview's depth for %s: %s; %ux%u", picPath, kDfpSrc[DFPS_DEPTH], w, h);
         else
             Log("depth of field: the preview's depth for %s: %s (%d bod%s; the subject %d..%d x %d..%d, her feet at %.0f %% of the height): "
                 "she stays sharp, the background blurs; %ux%u, %.1f ms", back == DFPB_SCENE ? "SH4 Refined's scene" : picPath,
@@ -2827,6 +2862,13 @@ static int DofMode(int *why)
     in.spirit = !g_dofSpiritKeep && g_fx[FX_FILTER] == FXF_GHOST && GvEdgesOk();  // v3.59 DF359: the page's Filter, as in play
     return DofPreviewMode(&in, why);
 }
+// v3.86 PV2: the row's value the page's preview blurs with (0: none): DofFxPreview's own rule, for pvlive.inc PvvPick
+static int DofPageWants(void)
+{
+    const int dofPage = (g_pending >= 0 ? g_pending : g_lpage) == LP_DOF;
+    if (!g_dofRows || !g_dofPrevOn || g_dofFailed || (!g_dofSpiritKeep && g_fx[FX_FILTER] == FXF_GHOST && GvEdgesOk())) return 0;
+    return DofPrevRow(DofPlayGet(), DofCutGet(), dofPage, dofPage ? ActiveCursor() : -1, g_dofCutDemo);
+}
 static void DofFxPreview(void)
 {
     static int s_was = 0;
@@ -2841,7 +2883,7 @@ static void DofFxPreview(void)
     // v3.71 DF371: the row the preview shows (dof_sim.h DofPrevRow): on Effects > Depth of Field with the cursor on In Cutscenes,
     // In Cutscenes' strength; else In Play's (Off: no blur). Was PvDofPrevOn (Always everywhere; Cut-scenes none).
     const int prow = g_dofRows ? DofPrevRow(DofPlayGet(), DofCutGet(), dofPage, dofPage ? ActiveCursor() : -1, g_dofCutDemo) : 0;
-    const int on = prow > 0;
+    const int on = prow > 0 && !PvvDofBaked();  // v3.86 PV2: + never a second blur over a picture that has its own
     {
         static int s_cutWas = -1;
         static volatile LONG s_q;
@@ -2854,12 +2896,7 @@ static void DofFxPreview(void)
             s_cutWas = cutOff;
         }
     }
-    if ((g_pending >= 0 ? g_pending : g_lpage) == LP_FXSETUP && FogRowGet(0) != FOG_OFF) {  // v3.80 E4 (D13); v3.83 EN: the fog rows are on Effects > Environment now (was the Depth of Field page): no live fog in the preview; a paused scene keeps the fog it had
-        static int s_fogSaid;
-        if (!s_fogSaid)
-            s_fogSaid = 1, LogV("fog: the Effects preview draws no fog of its own (a paused scene shows the fog it had when the pause "
-                                "began; the shipped picture none): judge the fog in play");
-    }
+    // v3.86 PV: (the line "the Effects preview draws no fog of its own" is gone: pvfog.inc draws it, and says when it cannot)
     if (!on || !dev || !FxOnBackBuffer(dev)) {
         if (s_was) s_was = 0, g_dofModeWas = g_dofWhyWas = -1;
         return;

@@ -1065,10 +1065,12 @@ static void TestCurse341(void)
 static void TestCurse342(void)
 {
     static const struct { const char *s; int v, legacy; } kIni[] = {
-        { "Off", HB_CMV_OFF, 0 }, { "off", HB_CMV_OFF, 0 }, { "On", HB_CMV_OFF, 1 }, { "ON", HB_CMV_OFF, 1 },
+        { "Off", HB_CMV_OFF, 0 }, { "off", HB_CMV_OFF, 0 }, { "On", HB_CMV_ON, 1 }, { "ON", HB_CMV_ON, 1 },  // v3.86 U6: was Off
         { "Player", HB_CMV_OFF, 1 }, { "Companion", HB_CMV_ON, 0 }, { "companion", HB_CMV_ON, 0 }, { "Both", HB_CMV_ON, 1 },
         { "BOTH", HB_CMV_ON, 1 }, { "", HB_CMV_OFF, 0 }, { "Yes", HB_CMV_OFF, 0 }, { "Companions", HB_CMV_OFF, 0 },
-        { "Bot", HB_CMV_OFF, 0 }, { "1", HB_CMV_OFF, 0 } };
+        { "Bot", HB_CMV_OFF, 0 }, { "1", HB_CMV_OFF, 0 },
+        { "Always", HB_CMV_ON, 0 }, { "always", HB_CMV_ON, 0 }, { "With Curse", HB_CMV_WITH, 0 }, { "WITH CURSE", HB_CMV_WITH, 0 },  // v3.86 U6
+        { "With", HB_CMV_OFF, 0 }, { "WithCurse", HB_CMV_OFF, 0 } };
     static const char *const kPr[3] = { "no export", "PE owns, hidden", "PE owns, shown" };
     int i, v, pe, pr, legacy;
     for (i = 0; i < (int)(sizeof kIni / sizeof kIni[0]); ++i) {
@@ -1083,25 +1085,34 @@ static void TestCurse342(void)
         CHECK(HbCmvParse(kHbCmvIni[v], &legacy) == v && !legacy, "'%s' reads back as %s", kHbCmvIni[v], kHbCmvShown[v]);
         CHECK(HbCmvMode(v) == (v ? HB_CM_COMPANION : HB_CM_OFF), "row %d -> the v3.41 mode %d", v, HbCmvMode(v));
     }
-    CHECK(!strcmp(kHbCmvIni[HB_CMV_ON], "Companion") && !strcmp(kHbCmvIni[HB_CMV_OFF], "Off") && !strcmp(kHbCmvShown[HB_CMV_ON], "On"),
-          "names: On written as Companion (older builds: companion Eileen's ring), Off as Off");
-    CHECK(HB_CMV_N == 2, "two values: Off / On");
+    CHECK(!strcmp(kHbCmvIni[HB_CMV_ON], "Always") && !strcmp(kHbCmvIni[HB_CMV_OFF], "Off") && !strcmp(kHbCmvIni[HB_CMV_WITH], "With Curse"),
+          "v3.86 U6: the ini gets the row's words");
+    for (v = 0; v < HB_CMV_N; ++v) CHECK(!strcmp(kHbCmvIni[v], kHbCmvShown[v]), "v3.86 U6: value %d: one word on the row and in the ini", v);
+    CHECK(HB_CMV_N == 3, "v3.86 U6: three values: Off / Always / With Curse");
+    {   // v3.86 U6: With Curse shows a ring only above zero; Always at zero too; Off never
+        static const float kC[] = { 0.0f, 0.0001f, 0.001f, 0.01f, 0.25f, 1.0f };
+        volatile float zero = 0.0f;
+        for (i = 0; i < 6; ++i)
+            CHECK(!HbCmvShows(HB_CMV_OFF, kC[i]) && HbCmvShows(HB_CMV_ON, kC[i]) && HbCmvShows(HB_CMV_WITH, kC[i]) == (i >= 2),
+                  "curse %.4f: Off %d Always %d With Curse %d", kC[i], HbCmvShows(HB_CMV_OFF, kC[i]), HbCmvShows(HB_CMV_ON, kC[i]), HbCmvShows(HB_CMV_WITH, kC[i]));
+        CHECK(!HbCmvShows(HB_CMV_WITH, zero / zero) && !HbCmvShows(7, 1.0f) && !HbCmvShows(-1, 1.0f), "a broken curse or value shows nothing");
+    }
     // the rings
     for (pr = HB_PR_NONE; pr <= HB_PR_SHOWN; ++pr)
         for (pe = 0; pe < 2; ++pe)
             for (v = 0; v < HB_CMV_N; ++v) {
                 int m = -1, s = -1, r = HbCurseRings(HbCmvMode(v), pe, pr, &m, &s);
-                const int wantR = v == HB_CMV_ON && pr != HB_PR_SHOWN, wantS = v == HB_CMV_ON && pr == HB_PR_SHOWN;
+                const int wantR = v != HB_CMV_OFF && pr != HB_PR_SHOWN, wantS = v != HB_CMV_OFF && pr == HB_PR_SHOWN;  // v3.86 U6: With Curse: the same places
                 CHECK(m == 0, "%s, pe %d, %s: never the player's ring (PE meter %d)", kPr[pr], pe, kHbCmvShown[v], m);
                 CHECK(r == wantR && s == wantS, "%s, pe %d, %s: main %d small %d (want %d %d)", kPr[pr], pe, kHbCmvShown[v], r, s, wantR, wantS);
                 CHECK(!(r && s), "never both rings of hers at once");
             }
     // the old values: what v3.41 drew with Playable Eileen v1.23.1 owning the ring (peRing HIDDEN / SHOWN) and now
     for (pr = HB_PR_HIDDEN; pr <= HB_PR_SHOWN; ++pr) {
-        static const char *const kOld[3] = { "On", "Player", "Companion" };
-        for (i = 0; i < 3; ++i) {  // On / Player: v3.41 drew nothing; Companion: the same rings
+        static const char *const kOld[2] = { "Player", "Companion" };
+        for (i = 0; i < 2; ++i) {  // Player: v3.41 drew nothing; Companion: the same rings  // v3.86 U6: On reads as Always now
             int m0, s0, m1, s1, r0, r1;
-            const int old = i < 2 ? HB_CM_ON : HB_CM_COMPANION;
+            const int old = i < 1 ? HB_CM_ON : HB_CM_COMPANION;
             r0 = HbCurseRings(old, 1, pr, &m0, &s0);
             r1 = HbCurseRings(HbCmvMode(HbCmvParse(kOld[i], NULL)), 1, pr, &m1, &s1);
             CHECK(r0 == r1 && m0 == m1 && s0 == s1, "%s, old '%s': as v3.41 drew it (main %d small %d)", kPr[pr], kOld[i], r1, s1);

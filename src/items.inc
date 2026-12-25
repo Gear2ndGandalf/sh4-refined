@@ -782,6 +782,8 @@ static void SpFaultNote(EXCEPTION_POINTERS *e)
 
 static void SubExitFrame(void);  // subtitles.inc (included later)
 static void HbFrame(void);       // HUD BARS: hudbars.inc (included later)
+static void HudFrame(void);      // v3.86 U4: hud.inc (included later): our health plus ...
+static void __cdecl HudStockCall(void);  // ... and the game's HUD call, without its gauge in a frame of ours
 static void FiDrawFrame(void);   // v3.50 FI350: fadein.inc (included later): Fade In's clock and blood portals
 static int g_echoLate = 1;  // v3.69 DF369 (R6 F2): hidden [Gameplay] EchoDrawLate (echo.inc): the Echo shadows after Death Presence / After Shock / Fade In
 static void __cdecl SparkleFrame(void)
@@ -815,6 +817,7 @@ static void __cdecl SparkleFrame(void)
     }
     BG_RUN(BGC_FX, FxSceneFrame()); // v3.16.0: the Screen Effects scene filter, before the HUD (screenfx.inc, RE_order 2); v3.22.0: after Item Shine
     BG_RUN(BGC_HUD, HbFrame());      // HUD BARS: enemy health bars and the curse meter, after the filter (unfiltered), before the HUD
+    BG_RUN(BGC_HUD, HudFrame());     // v3.86 U4: the health plus and rings, over the filter as the bars; says whether the stock gauge is drawn
     BG_RUN(BGC_SUBS, SubExitFrame()); // v3.20.0: the subtitle clock and exits (subtitles.inc), before the message window and text flush
     LhFrameEnd();   // v3.33 LOG333 (W7): frame times, room lines, framework checks (loghealth.inc)
 }
@@ -831,7 +834,7 @@ static __declspec(naked) void hkHudSparkle(void)  // 4EFBFD: was `call 4F4A20` (
         call HwHudBegin              // v3.63 HW363: g_hwIn = 1 (and Playable Eileen's [HUD] Aspect, every 2 s)
         popfd
         popad
-        call dword ptr [g_spHudFn]   // v3.63 HW363: the HUD 0x4F4A20 (was jmp)
+        call HudStockCall            // v3.86 U4: calls [g_spHudFn] = the HUD 0x4F4A20 (v3.63 HW363: a call, was jmp)
         mov dword ptr [g_hwIn], 0    // v3.63 HW363: the export answers S again
         ret
     }

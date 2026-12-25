@@ -71,6 +71,7 @@ typedef char LnFilterIds[(LN_F_NV == FXF_NV && LN_F_NVMONO == FXF_NVMONO && LN_F
 typedef char PpFiltersFit[PP_FILTERS == FXF_N && PP_FILTERS == FX_FILTERS ? 1 : -1];  // v3.81 E1: kPpGradeWith / kPpBloomWith / kPpLensWith: one entry per filter
 typedef char LnMeshFits[(LN_GX >= 16 && LN_GX <= 64 && LN_GY >= 10 && LN_GY <= 40) ? 1 : -1];
 // v3.81 E2: the vision glow (post_sim.h Vg*): the chain under NV / Mono / IR, its mean (4 x 4, 1 x 1) and the eased mean pair
+typedef char DkFilterIds[DK_F_THERMAL == FXF_THERMAL ? 1 : -1];  // v3.86 PV
 typedef char VgFilterIds[(VG_F_NV == FXF_NV && VG_F_MONO == FXF_NVMONO && VG_F_IR == FXF_IRFILM) ? 1 : -1];
 enum { VGR_4, VGR_M, VGR_A0, VGR_A1, VGR_N };
 static PpRt g_vgRt[VGR_N];
@@ -130,7 +131,7 @@ static void PpTexts(void)
             g_ppIds[k][v] = MSG_PP0 + PPM_V0 + k * PP_VMAX + v;
         }
 }
-static int PpKeyNow(void) { return PpKey((int)g_pp[PPE_BLOOM], (int)g_pp[PPE_GRADE], (int)g_pp[PPE_LENS]); }
+static int PpKeyNow(void) { return PpKey((int)g_pp[PPE_BLOOM], (int)g_pp[PPE_GRADE], (int)g_pp[PPE_LENS], DkLevel(FxrDark())); }  // v3.86 PV: + Darkness
 // v3.52 FX352: Bloom written in post_sim.h PpBloomWriteOrder's order (the BloomV marker); NULL = written, else what failed
 static int g_ppBloomMarked;  // the marker is on disk (read at the start or written since)
 static const char *PpBloomWrite(int v)
@@ -1126,6 +1127,51 @@ static int g_ppSkyOn = 1;                    // [ScreenEffects] BloomSkyGuard (h
 static float g_ppSky = -1.0f, g_ppSkyT = -1.0f;  // the eased sky (-1: none yet) and its last step's time (FxSecs)
 static DWORD g_ppSkyKey = 0xFFFFFFFFu;       // the room / level of the last guard line
 static volatile LONG g_ppSkyQ;
+// v3.86 BL: Refined's own pale fog (post_sim.h PpFogGuard): Bloom holds back on Grey and White fog and
+// on the pale World colours (v3.86 BW). The fog drew earlier in this
+// very frame (0x4EFBCA; this pass 0x4EFBFD), so its top alpha is read, not guessed; no hook, nothing drawn, one threshold
+// changed. Followed every scene frame, also with Bloom Off (it may be switched on in the pause). The paused scene and Preview Live
+// use the value of the frame their picture was taken in (that fog is baked in); a still picture only the fog pvfog.inc says it
+// laid over it in this frame (PpFogPicture). BloomSkyGuard=0 turns it off too.
+static float FogFrameTop(void);  // fog.inc
+static int FogRowGet(int r);     // dof.inc: 0 Fog, 1 Fog Density, 2 Fog Colour (0 = World), 3 Scatter
+static unsigned FogColour(int col, unsigned stage, int spec, float *kOut);  // fog_sim.h
+static PpFogHold g_ppFog = { 0.0f, 0.0f, -1 };  // the scene's now ...
+static PpFogHold g_ppFogCopy;                   // ... and in the last pause picture
+static float g_ppFogT = -1.0f;                  // the last step's time (FxSecs)
+static PpFogHold g_ppFogPic;                    // a still picture's ...
+static LONG g_ppFogPicFrame = -1;               // ... and the g_fxFrame it was told in
+static void PpFogPicture(unsigned rgb, float top)  // the fog laid over the Options pages' still picture: its colour, its top x the fade
+{
+    g_ppFogPic.c = PpFogC(rgb), g_ppFogPic.a = PpFogAmount(rgb, top), g_ppFogPicFrame = g_fxFrame;
+}
+static void PpFogScene(int capture)  // PpScene, one scene frame (Bloom draws under no special filter, so the fog has its row's colour: spec 0)
+{
+    const float now = FxSecs();
+    const int col = FogRowGet(2);
+    const int key = FogRowGet(0) | FogRowGet(1) << 3 | col << 6 | FogRowGet(3) << 9 | FxrFogStyle() << 11 | PpFilterNow() << 12;
+    const unsigned rgb = FogColour(col, *(volatile DWORD *)0xFD5A90 & 0xFFFF, 0, NULL);
+    PpFogStep(&g_ppFog, rgb, PpFogAmount(rgb, FogFrameTop()), key, g_ppFogT < 0.0f ? 1.0f : now - g_ppFogT);
+    g_ppFogT = now;
+    if (capture) g_ppFogCopy = g_ppFog;
+}
+static void PpFogNote(const PpBloomLook *L)  // once per Fog row or Bloom change, when the fog has faded in
+{
+    static int s_key = -1, s_b = -1;
+    static float s_a;
+    static volatile LONG s_q;
+    const int b = (int)g_pp[PPE_BLOOM];
+    if (g_ppFog.a > 0.0f && g_ppFog.a == s_a && (g_ppFog.key != s_key || b != s_b)) {
+        PpBloomLook t;
+        s_key = g_ppFog.key, s_b = b;
+        PpFogGuard(L, g_ppFog.c, g_ppFog.a, &t);
+        if (LogQuota(&s_q, 60))
+            LogV("post effects: bloom holds back on the pale fog (brightness %.2f, at most %.2f thick): bloom %s threshold %.2f -> %.2f",
+                 g_ppFog.c, g_ppFog.a, kPpName[PPE_BLOOM][b], L->th, t.th);
+    }
+    s_a = g_ppFog.a;
+}
+static int PvvFresh(void);  // v3.86 PV2: pvlive.inc (Preview Live shows the frame kept before its fog)
 static void PpSkyLook(int where, PpBloomLook *out)
 {
     const PpBloomLook *L = &kPpBloom[g_pp[PPE_BLOOM]];
@@ -1135,14 +1181,20 @@ static void PpSkyLook(int where, PpBloomLook *out)
     const float target = PpSkyOf(r, g, b, on);
     float sky;
     *out = *L;
-    if (!g_ppSkyOn || (where == 0 && !g_fxPrevPause)) return;  // off, or the page preview over a still picture
+    if (!g_ppSkyOn) return;  // off
+    if (where == 0 && !g_fxPrevPause) {  // the page preview over a still picture: v3.86 BL: only the fog laid over it this frame
+        if (g_ppFogPicFrame == g_fxFrame) PpLookOver(L, 0.0f, &g_ppFogPic, out);
+        return;
+    }
     if (where == 1) {  // the scene: one eased step a frame
         const float now = FxSecs();
+        PpFogNote(L);  // v3.86 BL
         g_ppSky = PpSkyEase(g_ppSky, target, g_ppSkyT < 0.0f ? 1.0f : now - g_ppSkyT);
         g_ppSkyT = now;
     }
     sky = g_ppSky >= 0.0f ? g_ppSky : target;
-    PpSkyGuard(L, sky, out);
+    // v3.86 PV2: ... or, over that kept frame, only the fog the page laid over it (never the pause's own as well)
+    PpLookOver(L, sky, where == 1 ? &g_ppFog : where == 0 && PvvFresh() ? (g_ppFogPicFrame == g_fxFrame ? &g_ppFogPic : NULL) : &g_ppFogCopy, out);  // v3.86 BL: + Refined's own pale fog (was PpSkyGuard)
     if (where == 1 && target >= PP_SKY_MIN) {  // once per room and level while the guard acts
         const DWORD key = (*(volatile DWORD *)0xFD5A90 & 0xFF) << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF) |
                           (DWORD)g_pp[PPE_BLOOM] << 24;
@@ -1160,7 +1212,10 @@ static void PpSkyLook(int where, PpBloomLook *out)
 static int PpPass(int where)
 {
     void *dev = DEV;
-    const int f = PpFilterNow(), b = PpGet(PPE_BLOOM), g = PpGet(PPE_GRADE), l = PpGet(PPE_LENS);
+    const int env = where == 0 && PvPageEnv();  // v3.86 PV: the Environment pages' preview: no bloom, grade or lens; the page's filter
+    const int fp = where == 0 ? PvPageFilter() : 0;
+    const int f = where == 0 ? (fp < PP_FILTERS ? fp : 0) : PpFilterNow(), b = env ? 0 : PpGet(PPE_BLOOM), g = env ? 0 : PpGet(PPE_GRADE),
+              l = env ? 0 : PpGet(PPE_LENS);
     int doB, doG, doV, k;
     float ls, vgDt = 0.0f;
     LnArgs ln;       // v3.80 E5: the lens drawn (strength, centre, filter)
@@ -1169,7 +1224,7 @@ static int PpPass(int where)
     const int vgWant = VgKind(f) != VG_NONE && !g_vgFailed && g_ppResetHook && !g_ppFailed[PPE_BLOOM];
     // v3.81 E3: Darkness: the level, lifted under the night visions, at the eased strength (the page preview: full)
     const int dl = DkLevel(FxrDark());
-    const float da = dl && !g_dkFailed && DkGate(f) ? (where == 0 ? 1.0f : g_dkA) : 0.0f;
+    const float da = dl && !g_dkFailed && DkGate(f) ? DkPassA(where, *(volatile int *)0xFD5C20, g_dkA) : 0.0f;  // v3.86 PV: + the pause picture drawn again
     int doD = da >= DK_MIN;
     DkLook dk;
     if (!g_ppOn || g_ppDead || (!b && !g && !l && !vgWant && !doD)) return 0;
@@ -1215,6 +1270,11 @@ static int PpPass(int where)
         static int s_key = -1;
         const int key = dl << 4 | f;
         DkLookAt(dl, da, &dk);
+        if (where == 0) {  // v3.86 PV: the page shows it: one line a level
+            static int s_pg = -1;
+            if (dl != s_pg && LogQuota(&g_dkQ, 20)) LogV("post effects: the Options preview shows Darkness %s (x %.2f, lights x %.2f)", kDkName[dl], dk.e, dk.e - dk.s);
+            s_pg = dl;
+        }
         if (where == 1 && da >= 1.0f && key != s_key && LogQuota(&g_dkQ, 20))
             s_key = key, LogV("post effects: Darkness %s drawn first (before Bloom, the grade, the lens and the filter %s): x %.2f, lights x %.2f%s",
                  kDkName[dl], kFxName[FX_FILTER][f], dk.e, dk.e - dk.s, dk.p > 0.0f ? ", shadows squared" : "");
@@ -1323,6 +1383,7 @@ static void PpScene(int capture)
     if (!g_ppOn) return;
     PpLensFrame();
     DkFrame();  // v3.81 E3
+    PpFogScene(capture);  // v3.86 BL
     if (capture) g_ppCopyKey = PpKeyNow();
     if (capture) {  // v3.82 FX: the lens' centre in this pause picture (FxCaptureClean numbered it): the Live preview's centre
         const int seen = g_ppLensS >= PP_LENS_MIN && g_lnCu >= 0.0f && g_lnCu <= 1.0f && g_lnCv >= 0.0f && g_lnCv <= 1.0f;
@@ -1391,7 +1452,7 @@ static void PpInstall(void)
         return;
     }
     g_ppSkyOn = GetPrivateProfileIntA("ScreenEffects", "BloomSkyGuard", 1, g_iniPath) != 0;  // v3.66 WP366 (hidden)
-    if (!g_ppSkyOn) Log("post effects: [ScreenEffects] BloomSkyGuard=0: bloom glows over bright skies as in v3.65");
+    if (!g_ppSkyOn) Log("post effects: [ScreenEffects] BloomSkyGuard=0: bloom glows over bright skies as in v3.65 and over pale fog as in v3.85");  // v3.86 BL: + fog
     g_ppLensAlways = GetPrivateProfileIntA("ScreenEffects", "LensAlways", 0, g_iniPath) != 0;
     for (k = 1; k < PPG_N; ++k) {  // every preset's constants inside ps.1.1's -1..1 (a test checks it too)
         float c[6][4];

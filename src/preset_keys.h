@@ -5,7 +5,7 @@
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
 enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 272
+#define PK_N 282
 static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -89,7 +89,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "ExtraMenu", "Save", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
     { "Gameplay", "AfterImage", PKV_ENUM, PK_LIVE, "|Off|Short|Medium|Long|", 0, 0 },
     { "Gameplay", "AmmoSaver", PKV_ENUM, PK_LIVE, "|Off|Saver|Endless|Normal|", 0, 0 },
-    { "Gameplay", "CurseMeter", PKV_ENUM, PK_LIVE, "|Off|Companion|", 0, 0 },
+    { "Gameplay", "CurseMeter", PKV_ENUM, PK_LIVE, "|Off|Always|With Curse|Companion|On|", 0, 0 },
     { "Gameplay", "DarkPact", PKV_ENUM, PK_LIVE, "|Off|Pact|Blood|", 0, 0 },
     { "Gameplay", "DeathPresence", PKV_ENUM, PK_LIVE, "|Off|Weak|Strong|", 0, 0 },
     { "Gameplay", "DiscardBroken", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
@@ -122,6 +122,16 @@ static const PkKey kPkKeys[PK_N] = {
     { "Gameplay", "StackableItems", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
     { "Gameplay", "SupplyDrops", PKV_ENUM, PK_LIVE, "|Off|Very Rare|Rare|Normal|Abundant|", 0, 0 },
     { "Gameplay", "Unbreakable", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
+    { "HUD", "BeltColours", PKV_ENUM, PK_LIVE, "|Stock|By Type|", 0, 0 },
+    { "HUD", "ChargeRing", PKV_ENUM, PK_LIVE, "|Always|Charging|Off|", 0, 0 },
+    { "HUD", "Colour", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|", 0, 0 },
+    { "HUD", "ColourLine", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|", 0, 0 },
+    { "HUD", "ColourRing", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|", 0, 0 },
+    { "HUD", "ExamineIcon", PKV_ENUM, PK_LIVE, "|Eye|Hand|", 0, 0 },
+    { "HUD", "Opacity", PKV_ENUM, PK_LIVE, "|100 %|90 %|80 %|70 %|60 %|50 %|40 %|30 %|20 %|10 %|100|90|80|70|60|50|40|30|20|10|", 0, 0 },
+    { "HUD", "RegenEffect", PKV_ENUM, PK_LIVE, "|Off|On|Always|", 0, 0 },
+    { "HUD", "Size", PKV_ENUM, PK_LIVE, "|50 %|75 %|100 %|125 %|150 %|175 %|200 %|50|75|100|125|150|175|200|", 0, 0 },
+    { "HUD", "Style", PKV_ENUM, PK_LIVE, "|Stock|Glass|Grunge|Abstract|Flat|", 0, 0 },
     { "Input", "MapShortcut", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
     { "Input", "OmniMove", PKV_ENUM, PK_LIVE, "|Off|On|", 0, 0 },
     { "Input", "Vibration", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|", 0, 0 },

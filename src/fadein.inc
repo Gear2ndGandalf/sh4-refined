@@ -1734,9 +1734,12 @@ static void FiBlob(void *dev, const Viewport8 *vp, const float c[3], float r, fl
 // v3.61 GX361: under the filled spirit gate (FiSpiritDraw): 1 = the threads' light rises from their portal end (fadein_sim.h
 // FiSvRoot), 2 = only their dark sleeves at the portal end (the darkening blend set by the caller; nothing else drawn)
 static int g_fiSvRoot;
+// v3.86 LT: what the fog left at the portal being drawn in Spirit Vision's pass (after the fog; FogSceneFactor at its centre, as the
+// vortex). 1 everywhere else: the tar portals of FiPass2Draw are drawn in the world, BEFORE the fog, whose slices cover them already
+static float g_fiFogK = 1.0f;
 static int FiOwnStrands(void *dev, const Viewport8 *vp, FiPortal *p)
 {
-    const float *kStr = g_fiPal->str, *kBlob = g_fiPal->blob, ks = g_fiPal->kStr;  // v3.59 FI359
+    const float *kStr = g_fiPal->str, *kBlob = g_fiPal->blob, ks = g_fiPal->kStr * g_fiFogK;  // v3.59 FI359  // v3.86 LT: x the fog
     const float wS = g_fiPal->wStr, pul = g_fiPal->pulse, now = (float)fmod(g_fiClock, 3600.0);  // v3.60 FI360: spirit threads
     const float hm = 0.5f * (p->big.tx + p->big.ty);  // v3.61 GX361: the gate's half size (FiSvRootLen)
     const float ageR = p->tr >= 0.0 ? (float)(g_fiClock - p->tr) : -1.0f;
@@ -1783,7 +1786,7 @@ static int FiOwnStrands(void *dev, const Viewport8 *vp, FiPortal *p)
                 float kd[9], hd[9], lt, dk;
                 for (m = 0; m < 9; ++m) {
                     FiSvRoot(len * (float)m / 8.0f, lr, &lt, &dk);
-                    kd[m] = dk * (k < 1.0f ? k : 1.0f), hd[m] = hw[m] * 2.4f + 1.0f;
+                    kd[m] = dk * (k < 1.0f ? k : 1.0f) * g_fiFogK, hd[m] = hw[m] * 2.4f + 1.0f;
                 }
                 FiThread(dev, vp, (const float(*)[3])P, hd, kd, 9, kFiSvWhite);
                 continue;
@@ -1963,11 +1966,12 @@ static int __cdecl FiSpiritDraw(void *dev, const Viewport8 *vp)
             int d = 0, j;
             if (!p->on || p->kind == FI_TD_VORTEX) continue;
             amt = FiTarAmount(age, p->rel);
+            g_fiFogK = FogSceneFactor(FogFrameViewW(p->c));  // v3.86 LT
             if (amt > 0.002f) {  // v3.60 FI360: the gate over the whole portal (the first piece alone until the body is measured)
                 FiSvIn in;
                 memset(&in, 0, sizeof in);
                 FiSvFit(p->big.tx, p->big.ty, FiTarOpenAt(age), amt, &in.hx, &in.hy);
-                in.amt = amt, in.now = (float)fmod(g_fiClock, 3600.0), in.age = age, in.detail = det;
+                in.amt = amt * g_fiFogK, in.now = (float)fmod(g_fiClock, 3600.0), in.age = age, in.detail = det;  // v3.86 LT: (its size keeps amt)
                 in.seed = p->L.seed;
                 in.filled = g_fiSvLook == 1;  // v3.61 GX361: the filled dark disc (2 = v3.60's open gate)
                 for (j = 0; j < 3; ++j) o[j] = p->c[j] + p->ax[j] * p->big.du + p->ay[j] * p->big.dv;
@@ -1990,11 +1994,11 @@ static int __cdecl FiSpiritDraw(void *dev, const Viewport8 *vp)
         }
     } __except (FiFaultNote(GetExceptionInformation())) {
         g_fiSvRoot = 0;  // v3.61 GX361
-        g_fiPal = &kFiPalTar;
+        g_fiPal = &kFiPalTar, g_fiFogK = 1.0f;
         FiFailNow("the Spirit Vision portal draw");
         return n;
     }
-    g_fiPal = &kFiPalTar;
+    g_fiPal = &kFiPalTar, g_fiFogK = 1.0f;
     FiSpiritSay(n, 0);
     return n;
 }
@@ -2010,7 +2014,8 @@ static int __cdecl FiSpiritWall(void *dev, const Viewport8 *vp, const float c[3]
         FiSvIn in;  // v3.60 FI360: the same gate (was two spirit-blue discs)
         memset(&in, 0, sizeof in);
         FiSvFit(0.55f * a, 0.55f * b, open, 1.0f, &in.hx, &in.hy);
-        in.amt = open, in.now = (float)fmod(g_fiClock, 3600.0), in.age = 30.0f, in.detail = FiSparkNow();
+        in.amt = open * FogSceneFactor(FogFrameViewW(c)), in.now = (float)fmod(g_fiClock, 3600.0), in.age = 30.0f,  // v3.86 LT: x the fog
+        in.detail = FiSparkNow();
         in.seed = FiHash(seed ^ 0x5B1Du);
         in.filled = g_fiSvLook == 1;  // v3.61 GX361
         for (j = 0; j < 3; ++j) n[j] = nn[j];

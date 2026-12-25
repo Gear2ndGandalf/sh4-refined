@@ -106,7 +106,6 @@ static void CnTexts(void)  // OlLayoutBuild, before the pages
 static int CnRarWordRgb(int page, int row, DWORD *rgb)
 {
     int op, orow, arg, rar = -1, g;
-    unsigned c;
     if (!g_olOn || OlRowAt(page, row, &op, &orow, &arg) != OLK_CHANCE) return 0;
     if (arg == CNR_DRARITY) {
         rar = g_cnRarPick;
@@ -122,8 +121,7 @@ static int CnRarWordRgb(int page, int row, DWORD *rgb)
         return 0;
     }
     g = CnGraphGroup(rar);
-    c = kGrRarity[g < 0 || g >= GR_GROUPS ? 0 : g];
-    *rgb = ((c >> 17 & 0x7Fu) << 16) | ((c >> 9 & 0x7Fu) << 8) | (c >> 1 & 0x7Fu);
+    *rgb = GrTextBgr(kGrRarity[g < 0 || g >= GR_GROUPS ? 0 : g]);  // v3.86 LT: 0x00BBGGRR (graph_sim.h; red and blue were swapped)
     return 1;
 }
 static const BYTE *CnText(int id)  // MsgText: the value texts (MSG_V65 + CN_V65_VAL0 + r) and MSG_V73 + CN_WHY0 .. CN_END - 1 (the titles: look.inc LkText)

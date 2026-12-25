@@ -15,6 +15,7 @@
 #include <math.h>
 #include "../src/post_sim.h"
 #include "px_model.h"  // v3.47 PX347
+#include "../src/fog_sim.h"  // v3.86 BL: the fog colours, tops and the fade the bloom hold is tested against
 
 static int g_fail, g_n;
 #define CHECK(c, ...) do { ++g_n; if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -42,17 +43,19 @@ static void TestParse(void)
                 CHECK(PpParse(k, kPpName[k][v]) == v, "each name reads back %d %d", k, v);
             }
         {   // the pause-copy keys are distinct
-            int seen[128], b, g, l, dup = 0;
+            int seen[512], b, g, l, d, dup = 0;  // v3.86 PV: + Darkness
             memset(seen, 0, sizeof seen);
             for (b = 0; b < PPB_N; ++b)
                 for (g = 0; g < PPG_N; ++g)
-                    for (l = 0; l < PPL_N; ++l) {
-                        const int key = PpKey(b, g, l);
-                        if (key < 0 || key >= 128 || seen[key]++) dup = 1;
-                    }
+                    for (l = 0; l < PPL_N; ++l)
+                        for (d = 0; d < DK_N; ++d) {
+                            const int key = PpKey(b, g, l, d);
+                            if (key < 0 || key >= 512 || seen[key]++) dup = 1;
+                        }
             CHECK(!dup, "every combination its own pause key");
         }
-        CHECK(PpKey(0, 0, 0) == 0 && PpKey(2, 4, 1) > 0 && PpKey(4, 0, 0) != PpKey(0, 0, 0) && PpKey(4, 0, 0) != PpKey(0, 0, 1),
+        CHECK(PpKey(0, 0, 0, 0) == 0 && PpKey(2, 4, 1, 0) > 0 && PpKey(4, 0, 0, 0) != PpKey(0, 0, 0, 0) && PpKey(4, 0, 0, 0) != PpKey(0, 0, 1, 0) &&
+              PpKey(0, 0, 0, 3) != PpKey(0, 0, 0, 0),
               "all Off = key 0; v3.52 FX352: Ultra its own key");
     }
 }
@@ -781,6 +784,167 @@ static void TestSkyGuard(void)
     }
 }
 
+// v3.86 BL: Bloom holds back on Refined's own pale fog: identical with Fog Off, a dark colour or World; the fog alone never
+// passes the bright pass, a lamp does; no step when the fog fades, rows act at once; the four visions need nothing
+static void TestFogHold(void)
+{
+    const float nan_ = (float)(0.0 * HUGE_VAL);
+    int v, i, lv, cx;
+    float s, a;
+    PpBloomLook g, p;
+    PpFogHold h;
+    for (i = FOGC_GREY; i < FOGC_N; ++i)
+        for (s = 0.0f; s <= 1.0f; s += 0.05f) {
+            const float am = PpFogAmount(kFogColRgb[i], s);
+            const int pale = i == FOGC_GREY || i == FOGC_WHITE;
+            CHECK(am == (pale ? s : 0.0f), "%s fog, top %.2f: held back %.2f", kFogColName[i], s, am);
+        }
+    for (i = 0; i < 12; ++i) {  // v3.86 BW: the World colour by its stage: all but Subway (2) and Room 302 (1, 0x0A: never drawn)
+        const int pale = i != 1 && i != 2 && i != 0x0A;
+        CHECK(PpFogAmount(FogWorldRgb((unsigned)i), 0.96f) == (pale ? 0.96f : 0.0f), "World, stage %d: held back %d", i, pale);
+    }
+    CHECK(PpFogAmount(0xD8D8D8u, nan_) == 0.0f && PpFogAmount(0xD8D8D8u, -1.0f) == 0.0f && PpFogAmount(0xD8D8D8u, 3.0f) == 1.0f, "a top out of range");
+    CHECK(fabsf(PpFogC(0xD8D8D8u) - FogLuma(0xD8D8D8u)) < 1e-6f && fabsf(PpFogC(0x5E4A34u) - FogLuma(0x5E4A34u)) < 1e-6f, "the brightness is fog_sim.h's");
+    for (v = 0; v < PPB_N; ++v) {
+        const PpBloomLook *L = &kPpBloom[v];
+        for (s = 0.0f; s <= 1.0f; s += 0.01f) {  // no fog, or a dark one: bit for bit v3.85's look, whatever the sky
+            PpSkyGuard(L, s, &p);
+            for (i = 0; i < FOGC_N; ++i) {  // (World: the Subway, its one dark tint in play)
+                const unsigned rgb = i == FOGC_WORLD ? FogWorldRgb(2) : kFogColRgb[i];
+                if (i == FOGC_GREY || i == FOGC_WHITE) continue;
+                h.c = PpFogC(rgb), h.a = PpFogAmount(rgb, 0.96f), h.key = 0;
+                PpLookOver(L, s, &h, &g);
+                if (memcmp(&g, &p, sizeof g)) CHECK(0, "%s, %s fog, sky %.2f: not identical", kPpName[PPE_BLOOM][v], kFogColName[i], s);
+            }
+            h.c = 0.85f, h.a = 0.0f;
+            PpLookOver(L, s, &h, &g);
+            CHECK(!memcmp(&g, &p, sizeof g), "%s, Fog Off, sky %.2f: identical", kPpName[PPE_BLOOM][v], s);
+            h.a = 0.96f;  // under white fog: never weaker than the sky guard alone, inside ps.1.1's range, only the threshold moves
+            PpLookOver(L, s, &h, &g);
+            CHECK(g.th >= p.th && g.th <= 1.0f && g.gain == p.gain && g.k == p.k && g.up == p.up, "%s, white fog, sky %.2f: th %.3f", kPpName[PPE_BLOOM][v], s, g.th);
+        }
+        PpFogGuard(L, nan_, 0.9f, &g);
+        CHECK(!memcmp(&g, L, sizeof g), "%s: a NaN brightness: unchanged", kPpName[PPE_BLOOM][v]);
+        PpFogGuard(L, 0.85f, nan_, &g);
+        CHECK(!memcmp(&g, L, sizeof g), "%s: a NaN strength: unchanged", kPpName[PPE_BLOOM][v]);
+        if (v == PPB_OFF) {
+            PpFogGuard(L, 0.85f, 0.96f, &g);
+            CHECK(!memcmp(&g, L, sizeof g), "Bloom Off: unchanged");
+            continue;
+        }
+        for (i = 0; i < 8; ++i) {  // Grey, White, then World: stages 3 .. 7 and an unmapped one (v3.86 BW)
+            const unsigned rgb = i < 2 ? kFogColRgb[FOGC_GREY + i] : FogWorldRgb((unsigned)i + 1);
+            const char *const nm = i < 2 ? kFogColName[FOGC_GREY + i] : "World";
+            const float c = PpFogC(rgb);
+            float was = L->th;
+            for (lv = FOG_LOW; lv < FOG_N; ++lv)
+                for (cx = 0; cx < 2; ++cx) {
+                    const float top = cx ? FogCplxTop(lv) : kFogMaxA[lv];
+                    float w, lampFar, lamp, worst = 0.0f;
+                    PpFogGuard(L, c, PpFogAmount(rgb, top), &g);
+                    for (a = 0.0f; a <= top; a += 0.02f)  // any wall that did not glow without the fog, behind any part of it
+                        for (w = 0.0f; w <= L->th; w += 0.02f) {
+                            const float b = PpBright(&g, w * (1.0f - a) + c * a);
+                            if (b > worst) worst = b;
+                        }
+                    CHECK(worst < 1e-5f, "Bloom %s, %s %s%s: the fog itself glows %.4f", kPpName[PPE_BLOOM][v], nm, kFogName[lv], cx ? " Complex" : "", worst);
+                    lamp = PpBright(&g, 1.0f), lampFar = PpBright(&g, (1.0f - 0.5f * top) + c * 0.5f * top);
+                    CHECK(lamp >= 0.55f, "Bloom %s, %s %s%s: a lamp in front of it glows %.2f", kPpName[PPE_BLOOM][v], nm, kFogName[lv], cx ? " Complex" : "", lamp);
+                    CHECK(lampFar >= 0.3f, "Bloom %s, %s %s%s: a lamp half way in glows %.2f", kPpName[PPE_BLOOM][v], nm, kFogName[lv], cx ? " Complex" : "", lampFar);
+                }
+            for (a = 0.0f; a <= 1.0f; a += 0.01f) {  // the strength moves the threshold evenly: no step
+                PpFogGuard(L, c, a, &g);
+                CHECK(g.th >= was - 1e-6f && g.th - was <= 0.01f, "Bloom %s, %s, %.2f thick: a step of %.3f", kPpName[PPE_BLOOM][v], nm, a, g.th - was);
+                was = g.th;
+            }
+        }
+    }
+    {   // the user's case: the wall behind White Thick, Bloom High: white before, the fog's own white now
+        const PpBloomLook *L = &kPpBloom[PPB_HIGH];
+        const float c = PpFogC(0xD8D8D8u), m = 0.96f * c + 0.04f * 0.1f;
+        float b0 = L->k * PpBright(L, m), b1;
+        PpFogGuard(L, c, 0.96f, &g);
+        b1 = g.k * PpBright(&g, m);
+        if (b0 > 1.0f) b0 = 1.0f;
+        CHECK(PpScreen(m, b0) >= 250.0f / 255.0f && PpScreen(m, b1) == m, "White Thick, Bloom High: %.0f -> %.0f of 255", 255.0f * PpScreen(m, b0), 255.0f * PpScreen(m, b1));
+        printf("  fog hold: Bloom High: White Thick threshold %.2f -> %.2f, a far wall %.0f -> %.0f of 255", L->th, g.th, 255.0f * PpScreen(m, b0), 255.0f * PpScreen(m, b1));
+        PpFogGuard(L, PpFogC(0x808080u), 0.75f, &g);
+        printf("; Grey High %.2f\n", g.th);
+    }
+    for (i = 0; i < 4; ++i) {  // the fog's own fade in and a hard end, at 30 / 60 / 120 / 180 fps
+        static const int kF[4] = { 30, 60, 120, 180 };
+        const float dt = 1.0f / (float)kF[i];
+        float k = 0.0f, maxDown = 0.0f;
+        int n;
+        h.c = 0.0f, h.a = 0.0f, h.key = 7;
+        for (n = 0; n < kF[i]; ++n) {
+            k = FogEase(k, FOGG_ON, dt);
+            PpFogStep(&h, 0xD8D8D8u, PpFogAmount(0xD8D8D8u, 0.96f * k), 7, dt);
+            if (h.a != 0.96f * k) CHECK(0, "fade in %d fps: held %.3f under a fog of %.3f", kF[i], h.a, 0.96f * k);
+        }
+        CHECK(h.a == 0.96f && fabsf(h.c - 0.847f) < 0.001f, "fade in %d fps: full", kF[i]);
+        for (n = 1; n <= 3 * kF[i] / 2; ++n) {
+            const float was = h.a;
+            PpFogStep(&h, 0xD8D8D8u, 0.0f, 7, dt);
+            if (was - h.a > maxDown) maxDown = was - h.a;
+            if (n == kF[i] / 2) CHECK(h.a < 0.06f && h.a > 0.02f, "hard end %d fps: %.3f after 0.5 s", kF[i], h.a);
+        }
+        CHECK(h.a == 0.0f && maxDown < 0.96f * 0.45f, "hard end %d fps: eased to 0 (largest step %.3f)", kF[i], maxDown);
+    }
+    {   // v3.86 BW: World, from any stage to any other in play: its fog is gone at once, the next one fades in under the old hold
+        float worst = 0.0f, glow = 0.0f;
+        int from, to, n;
+        for (v = PPB_OFF + 1; v < PPB_N; ++v)
+            for (i = 0; i < 4; ++i)
+                for (from = 2; from <= 8; ++from)
+                    for (to = 2; to <= 8; ++to) {
+                        static const int kF[4] = { 30, 60, 120, 180 };
+                        const float dt = 1.0f / (float)kF[i], full = 1.0f - (float)exp(-6.0 * dt);
+                        const unsigned a0 = FogWorldRgb((unsigned)from), a1 = FogWorldRgb((unsigned)to);
+                        const PpBloomLook *L = &kPpBloom[v];
+                        const float c1 = PpFogC(a1);
+                        float k = 0.0f, was;
+                        h.c = PpFogC(a0), h.a = PpFogAmount(a0, 0.96f), h.key = 7;
+                        PpFogGuard(L, h.c, h.a, &g), was = g.th;
+                        for (n = 0; n < kF[i]; ++n) {
+                            float top, d, b;
+                            k = FogEase(k, FOGG_ON, dt), top = 0.96f * k;
+                            PpFogStep(&h, a1, PpFogAmount(a1, top), 7, dt);
+                            PpFogGuard(L, h.c, h.a, &g);
+                            d = fabsf(g.th - was), was = g.th;
+                            if (d > worst) worst = d;
+                            CHECK(d <= 0.32f * full + 0.02f, "World %d -> %d, Bloom %s, %d fps, frame %d: a step of %.3f", from, to, kPpName[PPE_BLOOM][v], kF[i], n, d);
+                            b = c1 >= PP_FOG_PALE ? PpBright(&g, L->th * (1.0f - top) + c1 * top) : 0.0f;
+                            if (b > glow) glow = b;
+                        }
+                        CHECK(h.a == PpFogAmount(a1, 0.96f) || h.a < 0.004f, "World %d -> %d: ends at %.3f", from, to, h.a);
+                        CHECK(h.a < 0.004f || h.c == c1, "World %d -> %d: ends at the new brightness", from, to);
+                    }
+        printf("  World, stage to stage: largest threshold step %.3f a frame, the new fog glows at most %.3f for a moment\n", worst, glow);
+        CHECK(glow < 0.12f, "World, stage to stage: the new fog glows %.3f", glow);
+    }
+    h.c = 0.85f, h.a = 0.96f, h.key = 7;
+    PpFogStep(&h, 0x0A0A0Au, 0.0f, 8, 0.016f);
+    CHECK(h.a == 0.0f, "White -> Black (a row): at once");
+    PpFogStep(&h, 0x808080u, 0.75f, 9, 0.0f);
+    CHECK(h.a == 0.75f && fabsf(h.c - 0.502f) < 0.001f, "Black -> Grey (a row): at once");
+    PpFogStep(&h, 0x808080u, nan_, 9, 5.0f);
+    CHECK(h.a > 0.3f && h.a < 0.75f, "a NaN amount: eased towards none (%.2f)", h.a);
+    h.a = 0.5f, h.key = -1;
+    PpFogStep(&h, 0x808080u, 0.0f, 3, 0.016f);
+    CHECK(h.a == 0.0f, "the first use takes the value");
+    // the four visions: Bloom itself never draws there, and the night visions' own glow starts above what their grey fog gives
+    for (i = 5; i <= 8; ++i) CHECK(!PpWith(kPpBloomWith, i), "filter %d: no Bloom", i);
+    for (i = VG_F_NV; i <= VG_F_MONO; ++i)
+        for (v = 0; v < PPB_N; ++v) {
+            VgLook vl;
+            float most = 0.0f;
+            for (lv = FOG_LOW; lv < FOG_N; ++lv) most = fmaxf(most, fmaxf(kFogMaxA[lv], FogCplxTop(lv)));
+            most *= kFogSpecK[FOGX_NV] * PpFogC(kFogSpecRgb[FOGX_NV]);
+            CHECK(VgLookFor(i, v, &vl) && most < vl.th - 0.05f, "filter %d, Bloom %s: the fog gives %.2f, the glow starts at %.2f", i, kPpName[PPE_BLOOM][v], most, vl.th);
+        }
+}
+
 // v3.81 E2: the vision glow (Vg*): which filters, k = vision + Bloom capped, the cap below white, the auto-gain, the easing,
 // the shaders' forms and constants
 static void TestVisionGlow(void)
@@ -863,9 +1027,13 @@ static void TestDarkness(void)
           "darkness: not values");
     for (v = 0; v < DK_N; ++v) CHECK(DkParse(kDkName[v]) == v, "darkness: each name reads back %d", v);
     CHECK(DkLevel(-1) == DK_OFF && DkLevel(DK_N) == DK_OFF && DkLevel(DK_HIGH) == DK_HIGH, "darkness: level clamp");
-    // the vision gate: lifted under the three night visions only
+    // the vision gate: lifted under the three night visions, and under Thermal Vision (v3.86 PV, the user's choice)
     for (v = 0; v < 14; ++v)
-        CHECK(DkGate(v) == !(v == VG_F_NV || v == VG_F_MONO || v == VG_F_IR), "darkness: vision gate filter %d", v);
+        CHECK(DkGate(v) == !(v == VG_F_NV || v == VG_F_MONO || v == VG_F_IR || v == DK_F_THERMAL), "darkness: vision gate filter %d", v);
+    CHECK(DkGate(0) && DkGate(8) && !DkGate(7), "v3.86: no filter and Spirit Vision keep the darkness, Thermal Vision not");
+    // v3.86 PV: the strength by pass: the page and the pause picture drawn again full, the scene and a cut-scene's pause eased
+    CHECK(DkPassA(0, 0, 0.2f) == 1.0f && DkPassA(0, 1, 0.0f) == 1.0f && DkPassA(1, 0, 0.2f) == 0.2f && DkPassA(3, 2, 0.0f) == 1.0f &&
+          DkPassA(3, 1, 0.3f) == 0.3f, "v3.86: the darkness' strength by pass");
     // the phase gate and the ease
     CHECK(DkTarget(DK_LOW, 1, 0) == 1 && DkTarget(DK_LOW, 1, 1) == 0 && DkTarget(DK_LOW, 1, 2) == -1 &&
           DkTarget(DK_LOW, 0, 0) == -1 && DkTarget(DK_OFF, 1, 0) == 0, "darkness: play 1, cut-scene 0, pause / menu hold, Off 0");
@@ -940,6 +1108,7 @@ int main(void)
     TestDarkness();  // v3.81 E3
     TestVisionGlow();  // v3.81 E2
     TestSkyGuard();  // v3.66 WP366
+    TestFogHold();  // v3.86 BL
     TestReadBackTrust();  // v3.61 MERGE
     TestPx347();  // v3.47 PX347
     TestReadBack();  // v3.45 RB345

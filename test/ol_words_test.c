@@ -317,8 +317,8 @@ static void TestIniWords(void)
               !strcmp(OLW_SETUP_VISION_COOLDOWN_L, "Vision Cooldown") && !strcmp(OLW_COMBAT_MEDALLION_L, "Medallion"), "OA1's names (v3.80 L0: Duration / Cooldown under Effects > Setup, Medallion in Combat)");
         CHECK(!strcmp(OlIni(OLM_SETUP_VISION_DURATION, OLW_SETUP_VISION_DURATION_V_30_S), "30") &&
               !strcmp(OlIni(OLM_SETUP_VISION_COOLDOWN, OLW_SETUP_VISION_COOLDOWN_V_5_S), "5"), "Duration / Cooldown keep the seconds as ini words");
-        CHECK(!strcmp(OLW_INTERFACE_CURSE_METER_VD_ON, "On: a ring shows Eileen's curse.") && !strstr(OLW_INTERFACE_CURSE_METER_VD_ON, " her ") &&
-              !strstr(OLW_INTERFACE_CURSE_METER_D, " her "), "Curse Meter says Eileen, not her (v3.63.3 QA issue 2)");
+        CHECK(!strcmp(OLW_HUD_CURSE_METER_VD_WITH_CURSE, "With Curse: only while Eileen is cursed.") && !strstr(OLW_HUD_CURSE_METER_VD_ALWAYS, " her ") &&
+              !strcmp(OLW_HUD_CURSE_METER_D, "A ring for Eileen's curse."), "Curse Meter says Eileen, not her (v3.63.3 QA issue 2)");  // v3.86 U6: on the HUD page
         CHECK(!strcmp(OLW_T_SETUP, "Environment") && !strcmp(OLW_T_ITEM_RARITY, "Item Rarity") && !strcmp(OLW_BACK_POWERS, "Back to Powers."), "v3.80 L0: the Setup and Item Rarity titles");
     }
     printf("ini words: Quick Charge, Turn or Strafe, Reroll, Reveal Method, Strength, Thermal Vision checked\n");  // v3.59 TV359

@@ -8,6 +8,7 @@ pixels) covering width x height. Use it before the next install promotes a new F
     py -3 -I tools\\pvlayer_check.py "<your Silent Hill 4 folder>\\preview.dds"
     py -3 -I tools\\pvlayer_check.py <picture.dds> --expect both     (exit 1 unless both layers are usable)
     py -3 -I tools\\pvlayer_check.py <picture.dds> --expect cold     (v3.61 PV361: exit 1 unless its .cold is usable)
+    py -3 -I tools\\pvlayer_check.py <picture.dds> --expect depth    (v3.86 PV: exit 1 unless its .depth is usable)
 
 Reads only; writes nothing. Exit 0 = the expectation holds (default: the picture reads; layers are reported)."""
 import os
@@ -18,7 +19,8 @@ import zlib
 MAGIC = 0x594C5650
 TAG = 0x39355650
 MAX_PIX = 1920 * 1080
-KINDS = {1: 'heat', 2: 'spirit', 3: 'cold'}  # v3.61 PV361: + the cold layer (the picture without its ghosts, for Thermal)
+KINDS = {1: 'heat', 2: 'spirit', 3: 'cold', 4: 'depth'}  # v3.86 PV: + the depth layer (the Fog rows on the picture)
+# KINDS 1 .. 3:  # v3.61 PV361: + the cold layer (the picture without its ghosts, for Thermal)
 
 
 def layer_path(pic, kind):
@@ -64,6 +66,8 @@ def check_layer(path, kind, w, h, stamp):
         return 'damaged (runs)', 0, n
     if zlib.crc32(d[32:]) & 0xFFFFFFFF != crc:
         return 'damaged (CRC)', 0, n
+    if kind == 4:  # v3.86 PV: src\\pvdepth_sim.h PvdCheck: 64 bytes of facts, 2 x 612 of lamp cells, then u16 words (op << 14 | count)
+        return check_depth(d, lw, lh, n)
     at, pix, lit, total = 32, 0, 0, lw * lh
     while pix < total:
         if at + 8 > n:
@@ -80,6 +84,30 @@ def check_layer(path, kind, w, h, stamp):
     return 'used', lit, n
 
 
+def check_depth(d, w, h, n):
+    if n < 1320 or d[32:36] != b'PVD1':
+        return 'damaged (runs)', 0, n
+    f = struct.unpack_from('<8f', d, 36)
+    lim = ((100, 10000), (0.05, 3), (-1.4, 1.4), (-5000, 5000)) + ((-2, 3),) * 4
+    if any(not a <= v <= b for v, (a, b) in zip(f, lim)) or struct.unpack_from('<I', d, 68)[0] > 255:
+        return 'damaged (runs)', 0, n
+    at, pix, total = 1320, 0, w * h
+    while pix < total:
+        if at + 2 > n:
+            return 'damaged (runs)', 0, n
+        v = struct.unpack_from('<H', d, at)[0]
+        at += 2
+        op, cnt = v >> 14, v & 0x3FFF
+        k = cnt if op == 0 else 1 if op == 1 else 0
+        if not cnt or cnt > total - pix or op > 2 or (op == 2 and pix < w) or at + 2 * k > n:
+            return 'damaged (runs)', 0, n
+        if k and max(struct.unpack_from('<%dH' % k, d, at)) >= 1024:
+            return 'damaged (runs)', 0, n
+        at += 2 * k
+        pix += cnt
+    return ('used', total, n) if at == n else ('damaged (runs)', 0, n)
+
+
 def main(argv):
     args = [a for a in argv[1:] if not a.startswith('--')]
     expect = None
@@ -87,7 +115,7 @@ def main(argv):
         i = argv.index('--expect')
         expect = argv[i + 1] if i + 1 < len(argv) else None
         args = [a for a in args if a != expect]
-    if len(args) != 1 or expect not in (None, 'both', 'none', 'heat', 'spirit', 'cold'):  # v3.61 PV361: + cold
+    if len(args) != 1 or expect not in (None, 'both', 'none', 'heat', 'spirit', 'cold', 'depth'):  # v3.61 PV361: + cold
         print(__doc__)
         return 2
     pic = args[0]
@@ -102,7 +130,7 @@ def main(argv):
     w, h, stamp = p
     print('picture %s: %dx%d, stamp %s' % (pic, w, h, '%08X' % stamp if stamp else 'none (taken before v3.59: no layer can match it)'))
     used = set()
-    for kind in (1, 2, 3):  # v3.61 PV361: + cold (reported; --expect speaks of heat / spirit, and cold)
+    for kind in (1, 2, 3, 4):  # v3.61 PV361: + cold (reported; --expect speaks of heat / spirit, and cold)
         lp = layer_path(pic, kind)
         verdict, lit, n = check_layer(lp, kind, w, h, stamp)
         extra = ' (%d bytes, %.1f %% of the picture lit)' % (n, 100.0 * lit / (w * h)) if verdict == 'used' else ''
@@ -111,8 +139,8 @@ def main(argv):
             used.add(KINDS[kind])
     if expect is None:
         return 0
-    want = {'both': {'heat', 'spirit'}, 'none': set(), 'heat': {'heat'}, 'spirit': {'spirit'}, 'cold': {'cold'}}[expect]
-    ok = used - {'cold'} == want if expect in ('both', 'none') else want <= used  # v3.61 PV361: both / none: the heat and spirit files
+    want = {'both': {'heat', 'spirit'}, 'none': set(), 'heat': {'heat'}, 'spirit': {'spirit'}, 'cold': {'cold'}, 'depth': {'depth'}}[expect]
+    ok = used - {'cold', 'depth'} == want if expect in ('both', 'none') else want <= used  # v3.61 PV361: both / none: the heat and spirit files
     print('expect %s: %s' % (expect, 'OK' if ok else 'FAILED'))
     return 0 if ok else 1
 

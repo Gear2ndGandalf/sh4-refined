@@ -461,9 +461,15 @@ static void TestTable(void)
         // v3.75 B1-02: a pack (or preset) cannot switch Save Banks or the log level
         CHECK(Chk("SaveBanks", "Enabled", "On") == PK_SKIP_DENIED && Chk("Log", "Level", "4") == PK_SKIP_DENIED &&
                   Find("SaveBanks", "Enabled") < 0 && Find("Log", "Level") < 0, "Save Banks and Log Level are denied, not in the table");
-        // v3.75 D5-02: Curse Meter takes the ini's words (Off / Companion); On reads as Off in the dll
+        // v3.75 D5-02: Curse Meter takes the ini's words  // v3.86 U6: Off / Always / With Curse, and the old Companion and On (= Always)
         CHECK(Chk("Gameplay", "CurseMeter", "Companion") == PK_OK && Chk("Gameplay", "CurseMeter", "Off") == PK_OK &&
-                  Chk("Gameplay", "CurseMeter", "On") == PK_SKIP_VALUE, "Curse Meter: Off / Companion, not On");
+                  Chk("Gameplay", "CurseMeter", "On") == PK_OK && Chk("Gameplay", "CurseMeter", "Always") == PK_OK &&
+                  Chk("Gameplay", "CurseMeter", "With Curse") == PK_OK && Chk("Gameplay", "CurseMeter", "Player") == PK_SKIP_VALUE, "Curse Meter's words");
+        // v3.86 U6: [HUD]: the rows' own words, and plain numbers for Size and Opacity; the hidden keys are not a preset's
+        CHECK(Chk("HUD", "Style", "Glass") == PK_OK && Chk("HUD", "Style", "Stock") == PK_OK && Chk("HUD", "Style", "Original") == PK_SKIP_VALUE &&
+                  Chk("HUD", "Size", "125 %") == PK_OK && Chk("HUD", "Size", "125") == PK_OK && Chk("HUD", "Size", "130 %") == PK_SKIP_VALUE &&
+                  Chk("HUD", "Opacity", "10 %") == PK_OK && Chk("HUD", "BeltColours", "By Type") == PK_OK && Chk("HUD", "ColourRing", "Silver") == PK_OK &&
+                  Find("HUD", "X") < 0 && Find("HUD", "Brightness") < 0 && Find("HUD", "ItemColour") < 0, "v3.86 U6: [HUD] in a preset");
         // v3.75 B1-03: the ini's own ranges (kIniKeys help), not the menu's
         CHECK(Chk("Camera", "Height", "500") == PK_OK && Chk("Camera", "Height", "601") == PK_SKIP_VALUE &&
                   Chk("Camera", "Distance", "1500") == PK_OK && Chk("Camera", "TiltDown", "-30") == PK_OK &&

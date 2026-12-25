@@ -806,6 +806,21 @@ static void AiGlowConsts(const float col[3], float g)
     g_gvGlowCN = 2;
     g_gvGlowPs = g_fxPs[FXT_GVGLOW];
 }
+// v3.86 LT: what this frame's fog left at a stunned enemy (its work position, task + 0x408, as lensghost.inc reads it): the shock is
+// drawn after the fog, so without this it shone through thick fog at full strength. Exactly 1 with no fog, or no usable position
+static float AiShockFog(const BYTE *task)
+{
+    float p[3];
+    __try {
+        const BYTE *w = *(const BYTE *const *)(task + 0x408);
+        if (!w) return 1.0f;
+        memcpy(p, w, sizeof p);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 1.0f;
+    }
+    if (!_finite(p[0]) || !_finite(p[1]) || !_finite(p[2])) return 1.0f;
+    return FogSceneFactor(FogFrameViewW(p));
+}
 static int AiRedraw(void *dev, FxSaved *sv, const Viewport8 *vp, int look, int *bodies)
 {
     static const DWORD kRs[] = { 24 /*ALPHAREF*/, 25 /*ALPHAFUNC*/, 9 /*SHADEMODE*/, 60 /*TEXTUREFACTOR*/ };
@@ -867,6 +882,7 @@ static int AiRedraw(void *dev, FxSaved *sv, const Viewport8 *vp, int look, int *
             }
             ++drawn;
         }
+    // v3.86 LT: the shock x what the fog left at the enemy (AiShockFog), as the copies above
     // v3.75 E1-01 (the standing rule: a look under every special filter): the shock on stunned bodies in every look. Thermal
     // (look 1, after ThHeatPass): a white-hot surge blended over the body in the heat pass, as the copies' heat; Spirit
     // Vision (look 3, after GvPass: AiPostDraw): its pale spirit light, as the copies'. v3.74 drew neither.
@@ -875,9 +891,10 @@ static int AiRedraw(void *dev, FxSaved *sv, const Viewport8 *vp, int look, int *
         for (i = 0; i < AI_SHOCK_N && !g_aiFail; ++i) {
             const AiShock *s = &g_aiShock[i];
             const float span = (float)(s->until - s->t0), age = (float)(g_aiClock - s->t0);
-            const float env = s->warm ? 0.0f : AiShockEnv(age, span, AiFlicker(g_aiClock * 1.25, 50 + i));  // v3.35 FX335: a warm-up shock draws no light
+            float env = s->warm ? 0.0f : AiShockEnv(age, span, AiFlicker(g_aiClock * 1.25, 50 + i));  // v3.35 FX335: a warm-up shock draws no light
             int q;
             if (!s->task || s->stamp != g_fxFrame || !(span > 0.0f) || age < 0.0f || age >= span) continue;
+            env *= AiShockFog(s->task);  // v3.86 LT
             if (look == 1) {  // v3.75 E1-01: Thermal: white-hot (heat 1), translucent
                 ThConsts(1.0f);
                 g_thC[5][3] = 0.8f * env;

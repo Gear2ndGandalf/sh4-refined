@@ -47,7 +47,7 @@ def same_default(dw, td):
     """The row's default value (its ini word, else its label) against the template default. A label ('Windowed', 'Default') cannot be
     compared with a numeric template default: only the ini words can, so that pair is not judged."""
     a = AK.norm(re.sub(r'\s*%$', '', str(dw)).replace(' ', ''))
-    t0 = str(td).replace(' ', '')
+    t0 = re.sub(r'\s*%$', '', str(td)).replace(' ', '')  # v3.86 U6: the ini word may carry the % too ([HUD] Size=100 %)
     t = AK.norm(t0)
     if a == t:
         return True

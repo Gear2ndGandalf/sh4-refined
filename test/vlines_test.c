@@ -13,7 +13,7 @@
 #include "../src/ol_words.h"
 #include "../src/vlines_sim.h"
 
-#define VL_ROWS 140  // as src\vlines.inc  // v3.80 L0: 120 -> 140  // v3.62 HY362: 100 -> 120
+#define VL_ROWS 150  // as src\vlines.inc  // v3.80 L0: 120 -> 140  // v3.62 HY362: 100 -> 120
 #define VL_VMAX 16
 
 static int g_fail, g_n;
@@ -138,6 +138,9 @@ static const struct { const char *row, *why; } kExempt[] = {
     { "OLW_CAMERA_SIDE_", "positions Left 150 .. Right 150 (a range of 13)" },
     { "OLW_INTERFACE_LANGUAGE_", "one value (English)" },
     { "OLW_FOG_COLOUR_V_", "v3.84 PAGE: the fog rows moved from Environment to the Fog page (words renamed); v3.83 EN: from page dof to setup; v3.80 L0: unit E4 decides whether the fog colours get a line each" },
+    { "OLW_HUDCOLOURS_HEALTH_V_", "v3.86 U6: HUD > Colours: the word is drawn in its colour; a line would only repeat it (OA1-8)" },
+    { "OLW_HUDCOLOURS_OUTLINE_V_", "v3.86 U6: the same six" },
+    { "OLW_HUDCOLOURS_RING_V_", "v3.86 U6: the same six" },
     { "OLW_DROPS_RARITY_V_", "v3.80 L0: unit G2 decides whether the rarity words get a line each" },
     { "OLW_RARITY_RARITY_V_", "v3.84 RM item 11: the line under the Rarity row is dynamic (\"Set [Item] to [Rarity] class.\")" },
     // v3.64 OL364: OA1-8 (the user chose it, 2026-11-30): the colour lines that only repeated the value are gone; the row's

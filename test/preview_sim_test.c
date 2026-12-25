@@ -869,7 +869,10 @@ static void TestCold361(void)
     CHECK(a0 && a1, "v3.61: the page's texture: opaque fill where the ghost was, alpha 0 elsewhere (the picture shows)");
     CHECK(PvlPath("D:\\SH4\\SH4Refined_preview_stock.dds", PVLK_COLD, p, sizeof p) && !strcmp(p, "D:\\SH4\\SH4Refined_preview_stock.cold"),
           "v3.61: the cold file's name (%s)", p);
-    CHECK(PvlKindOk(PVLK_COLD) && !PvlKindOk(0) && !PvlKindOk(4) && !strcmp(kPvlKind[PVLK_COLD], "cold") && PVL_SET_N == 4, "v3.61: kinds");
+    CHECK(PvlKindOk(PVLK_COLD) && !PvlKindOk(0) && !PvlKindOk(4) && !strcmp(kPvlKind[PVLK_COLD], "cold") && PVL_SET_N == 5, "v3.61: kinds");  // v3.86 PV: + depth (was 4)
+    CHECK(PvlFileKind(PVLK_DEPTH) && !PvlFileKind(5) && !strcmp(kPvlKind[PVLK_DEPTH], "depth") && PVLK_N == PVL_SET_N &&
+          PvlPath("D:\\SH4\\SH4Refined_preview_stock.dds", PVLK_DEPTH, p, sizeof p) && !strcmp(p, "D:\\SH4\\SH4Refined_preview_stock.depth") &&
+          PvlCheck(f, n, PVLK_DEPTH, W, H, 0x5EEDu) == PVLR_KIND, "v3.86: the depth file of a set (%s); not read as a BGRX layer", p);
     // no ghost: nothing replaced; a ghost over the whole picture: mid grey (no side to sample), never black
     for (i = 0; i < (size_t)W * H; ++i) ghost[i] = 0xFF000000u | (PVC_LIT - 1);
     CHECK(PvcMake(pic, ghost, W, H, out, &masked) && masked == 0, "v3.61: a frame without a ghost pixel (all under PVC_LIT): nothing to fill");

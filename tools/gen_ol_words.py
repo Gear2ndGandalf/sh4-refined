@@ -245,6 +245,11 @@ EXTRA += EXTRA384MC
 # v3.84 OB: Gameplay > Enemies > Seen in Visions: its grey line (obscure.inc ObRevRowDesc while Obscure Victims is Off)
 EXTRA384OB = [('OLW_ENEMIES_SEEN_IN_VISIONS_GREY', 'D', 'Needs Obscure Victims on.')]
 EXTRA += EXTRA384OB
+# v3.86 U6: Interface > HUD (page id 27) and HUD > Colours (28): the pages' titles (look.inc draws "Parent > Page"), Back to HUD and the
+# grey line of the rows that need a HUD Style (hudset.inc)
+EXTRA386U6 = [('OLW_T_HUD', 'T', 'HUD'), ('OLW_T_COLOURS', 'T', 'Colours'), ('OLW_BACK_HUD', 'D', 'Back to HUD.'),
+              ('OLW_HUD_GREY', 'D', 'Needs a HUD Style.')]
+EXTRA += EXTRA386U6
 # v3.65 RZ365A: the weight rows (V365_LAYOUT.md L365-2 .. L365-4): a row of a section below is a weight row. Its OLK_WEIGHT arg
 # (weights_sim.h WT_ARG_*) is the section's base + its place in the section, in the plan's order (= kWtItems / kWtEnemies'
 # order: test\layout_sim_test.c checks every key against WtKey)

@@ -1,0 +1,346 @@
+// ================================================================ v3.86 U4: the HUD host
+// SH4 Refined's own health plus, charge ring, regen effect and (for Playable Eileen, "PE") the player's curse ring in play:
+// who draws what, when, and what happens when something of ours fails. The rules are pure: hud_sim.h (the table is there). The
+// plus is hudplus_sim.h, its look and device part hudstyle_sim.h / hudstyle.inc, the settings hudset.inc.
+//
+// A frame, all on the game thread:
+//   HudFrame       items.inc SparkleFrame at 0x4EFBFD, after the scene filter and HbFrame: put back what a fault left, look at the
+//                  table, step the plus, draw it, say in SH4R_Hud what is ours in THIS frame
+//   HudStockCall   the game's HUD call 0x4F4A20 (belt, cursor, gauge), called from hkHudSparkle. After a frame in which our plus was
+//                  in charge the gauge's visible word [0x108DAC4] is 0 for the length of the call and put back in __finally:
+//                  the stock gauge and PE's plus both ask it first. In every other frame nothing is touched
+//   HudFrameEnd    sh4windowmod.c FrameEndC, every frame from the title on: which pictures are wanted; one finished one is uploaded
+// So a style that is still being made, a failed upload or draw, a lost device or a fault all lead to the stock gauge (or PE's) in the
+// same frame. A fault turns our HUD off for the session. NO exe byte is patched here.
+//
+// For Playable Eileen: SH4R_Hud (winmm.dll, ordinal 202). In her HUD hook, which runs after HudFrame in the same frame: leave out a
+// piece while `ready` is 1 and its bit is in `owns`. A bit is only there in a frame in which we really are in charge of it. When
+// `frame` has stood still for 30 of her HUD frames, SH4 Refined is not drawing: draw everything. Her side is SH4PE_HudYield, with the
+// bits she can leave out in `knows`; without it she is an older build and keeps her ring, belt colours and icon.
+#include "hud_sim.h"
+
+typedef struct { DWORD magic /* 'RHUD' */, version /* 1 */, size; volatile LONG ready /* 0 until our ini is read */;
+                 volatile LONG owns, drawn; volatile LONG style, colour; volatile DWORD frame; } SH4R_HudExport;  // bits: HUDB_*
+SH4R_HudExport SH4R_Hud = { 'RHUD', 1, sizeof(SH4R_HudExport), 0, 0, 0, 0, 0, 0 };
+typedef struct { DWORD magic /* 'PEHY' */, version /* 1 */, size; DWORD knows; volatile LONG yields; } SH4PE_HudYieldExport;
+
+#define HUD_VISIBLE (*(volatile LONG *)0x108DAC4)
+#define HUD_ON (*(volatile BYTE *)0x1079C30)
+#define HUD_STORY (*(volatile BYTE *)0x13D815C)
+static int g_hudIn, g_hudOff;               // the HUD call is hooked; a fault: off for the session
+static int g_hudSilent;                     // this frame's plus was ours: HudStockCall hides the stock one
+static volatile LONG g_hudHeld, g_hudKept;  // the word is 0 because of us, and its own value
+static HplState g_hudSt;
+static HbMeter g_hudM;                      // the player's curse ring (PE On): as hudbars.inc's rings
+static HbHide g_hudHide;
+static HstVtx g_hudV[HST_VTX_HUD];
+static HstBatch g_hudB;
+static float g_hudHold;                     // HudFade's: the fade a held charge keeps
+static int g_hudShut = 1, g_hudVision;      // the gates were closed since the last drawn frame; the look of the last frame of play
+static int g_hudWas = -1;                   // the last ownership logged
+static volatile LONG g_hudQOwn, g_hudQHeld, g_hudQLost;
+static DWORD g_hudFaultCode;
+static void *g_hudFaultAt;
+
+// ---------------------------------------------------------------- who
+static const SH4PE_HudYieldExport *g_hudYield;
+static int g_hudPeThere;  // dsound.dll is Playable Eileen (SH4PE_Patches)
+static int g_hudPeTried;
+static int HudPe(void)    // HUDP_* now. PE may load after this dll and can be switched On and Off in play: asked every time
+{
+    static DWORD s_next;
+    if ((!g_hudYield || !g_hudPeThere) && (!g_hudPeTried || (LONG)(GetTickCount() - s_next) >= 0)) {  // once a second at most
+        HMODULE ds = GetModuleHandleA("dsound.dll");
+        const SH4PE_HudYieldExport *y = ds ? (const SH4PE_HudYieldExport *)(void *)GetProcAddress(ds, "SH4PE_HudYield") : NULL;
+        if (y && y->magic == 'PEHY' && y->version >= 1 && y->size >= sizeof *y) g_hudYield = y;
+        g_hudPeThere = ds && GetProcAddress(ds, "SH4PE_Patches") != NULL;
+        g_hudPeTried = 1;
+        s_next = GetTickCount() + 1000;
+    }
+    return HudPeKind(TpPeOn(), g_hudPeThere, g_hudYield != NULL);
+}
+static int HudWorks(void) { return g_hudIn && !g_hudOff && g_hstEnable && !g_hstOff; }
+static unsigned HudOwnNow(int pe) { return HudOwnBits(pe, g_hudYield ? g_hudYield->knows : 0, HudRowGet(HUDR_STYLE), HudWorks()); }
+static int HudOwns(int bit) { return (HudOwnNow(HudPe()) & (unsigned)bit) != 0; }  // hudbelt.inc (belt, icon), hudbars.inc (the ring)
+static int HudPlusPlace(float *x, float *y, float *scale)  // perfhud.inc: 1 = the plus is ours, and where (as her X, Y, Scale)
+{
+    const HudHidden *h = HudHiddenNow();
+    if (!HudOwns(HUDB_PLUS)) return 0;
+    *x = h->x, *y = h->y, *scale = HudSizeMul(HudRowGet(HUDR_SIZE));
+    return 1;
+}
+static float HudClock(LARGE_INTEGER *last)  // seconds since this clock's last call
+{
+    static LARGE_INTEGER f;
+    LARGE_INTEGER n;
+    float dt = 0.0f;
+    if (!f.QuadPart && (!QueryPerformanceFrequency(&f) || !f.QuadPart)) f.QuadPart = 1;
+    QueryPerformanceCounter(&n);
+    if (last->QuadPart) dt = (float)((double)(n.QuadPart - last->QuadPart) / (double)f.QuadPart);
+    *last = n;
+    return dt;
+}
+static void HudPick(HstPick *p)
+{
+    p->style = HudRowGet(HUDR_STYLE);
+    p->colMain = HudRowGet(HUDR_COLOUR), p->colLine = HudRowGet(HUDR_LINE), p->colRing = HudRowGet(HUDR_RING);
+    p->opacity = HudOpacMul(HudRowGet(HUDR_OPAC)), p->bright = HudHiddenNow()->bright;
+}
+
+// ---------------------------------------------------------------- the frame
+static void HudCurse(HplIn *in, float fade, float dt)  // the player's own curse (only PE has one): the rules of hudbars.inc's rings
+{
+    const int cm = (int)g_hb[HB_K_CURSE], hideOn = CFG[9] != 0;
+    float v, k;
+    int stage, present;
+    HbPeFind();
+    if (!cm || !g_hbPe) {
+        memset(&g_hudM, 0, sizeof g_hudM), memset(&g_hudHide, 0, sizeof g_hudHide);
+        return;
+    }
+    HbPeIni();                                     // her marks (FitsFrom, CursedIdleFrom)
+    v = HbClamp01(g_hbPe->latched ? 1.0f : g_hbPe->meter / 100.0f);
+    stage = HbCurseStage(v, g_hbPeTh);
+    present = HbCmvShows(cm, v);
+    HbMeterStep(&g_hudM, v, stage, present, dt);
+    if (g_hudShut && hideOn) HbHideSleep(&g_hudHide);
+    k = HbHideStep(&g_hudHide, hideOn, g_hudM.woke, present && stage == 3, fade, dt);
+    if (!(g_hudM.alpha > 0.004f) || !(k > 0.002f)) return;
+    in->curseOn = 1, in->curse = v, in->curseStage = stage;
+    memcpy(in->curseTh, g_hbPeTh, sizeof in->curseTh);
+    in->curseA = HbMeterStrengthRest(&g_hudM, HB_REST2_A) * k, in->curseLabelA = HbLabelAlpha(&g_hudM) * k;
+    in->cursePulse = g_hudM.pulse, in->cursePulseUp = g_hudM.pulseUp;
+    in->curseTag = "PLAYER", in->curseName = kHbStageTag[stage];
+}
+static int HudPeRegen(int pe)  // 1 = Playable Eileen says a regeneration runs (else it is seen in the health itself)
+{
+    int there, hasA, act, hasE, en;
+    if (pe != HUDP_OLD && pe != HUDP_NEW) return 0;
+    RgPeState(&there, &hasA, &act, &hasE, &en);
+    return hasA && act;
+}
+static void HudSay(int pe, unsigned own, int result)  // one line a change of ownership
+{
+    const int key = pe | (int)own << 4 | result << 8;
+    char plus[128];
+    if (result == HUDW_CLOSED || key == g_hudWas) return;
+    g_hudWas = key;
+    if (!LogQuota(&g_hudQOwn, 60)) return;
+    if (result == HUDW_OURS) strcpy_s(plus, sizeof plus, "SH4 Refined's");
+    else sprintf_s(plus, sizeof plus, "%s (%s)", pe == HUDP_OLD || pe == HUDP_NEW ? "Playable Eileen's" : "the game's gauge", kHudWhy[result]);
+    Log("hud: %s: health %s, player's curse ring %s, belt colours %s, examine icon %s", kHudPeName[pe], plus,
+        pe == HUDP_NONE || pe == HUDP_OFF ? "none" : result == HUDW_OURS && (own & HUDB_CURSE) ? "SH4 Refined's" : "Playable Eileen's",
+        own & HUDB_BELT ? "SH4 Refined's" : "Playable Eileen's", own & HUDB_ICON ? "SH4 Refined's" : "Playable Eileen's");
+}
+static void HudFrameC(void)
+{
+    static LARGE_INTEGER s_clock;
+    static int s_logged;
+    const float dt = HudClock(&s_clock), fade = *(volatile float *)0x653B8C, W = FxW(), H = FxH();
+    const BYTE *const pl = (const BYTE *)0x10A0F20;
+    const HudHidden *hid = HudHiddenNow();
+    const int pe = HudPe();
+    void *dev = DEV;
+    HudFrameIn f;
+    HstPick pick;
+    HplTick tick;
+    HplIn in;
+    HstLook look;
+    float hp = 0.0f, ch, fsK = 1.0f;
+    int res, vision, drew = 0;
+    f.own = HudOwnNow(pe);
+    f.open = HudGateOpen(HUD_ON, HUD_STORY, HUD_VISIBLE != 0);
+    f.target = f.cells = f.hpOk = 0;
+    if (f.open && (f.own & HUDB_PLUS)) {
+        HudPick(&pick);
+        f.cells = dev ? HstCells(dev, &pick) : 0;  // (while a new style is made: the one on screen)
+        f.hpOk = HudHealth(*(const float *)(pl + 0x08), *(const float *)(pl + 0x2C), &hp);
+        f.target = dev && W >= 64.0f && H >= 64.0f && FxOnBackBuffer(dev);
+    }
+    res = HudPlan(&f);
+    if (f.open && (f.own & HUDB_PLUS) && f.hpOk) {  // the plus moves on also while something else is shown
+        ch = HudCharge(*(volatile float *)0x108DC64, *(volatile float *)0x108DC68, *(const float *)(pl + 0x21C));
+        memset(&tick, 0, sizeof tick);
+        tick.dt = dt, tick.health = hp, tick.maxHp = *(const float *)(pl + 0x2C), tick.charge = ch;
+        tick.regenOn = HudPeRegen(pe), tick.style = pick.style, tick.chargeMode = HudRowGet(HUDR_CHARGE), tick.regenMode = HudRowGet(HUDR_REGEN);
+        HplStep(&g_hudSt, &tick);
+        if (res == HUDW_OURS) {
+            // the item ring draws the HUD over the frozen picture of the play before it: that picture's look, so the two agree
+            vision = *(volatile int *)0xFD5C20 == 2 ? g_hudVision : HstVisionNow(&fsK);
+            if (*(volatile int *)0xFD5C20 == 2) HstVisionNow(&fsK);
+            g_hudVision = vision;
+            HstLookMake(&look, &pick, vision, fsK);
+            look.cells = f.cells;
+            HplRest(&in, 1.0f, 0.0f);
+            HplTake(&in, &g_hudSt);
+            in.hid = *hid;
+            in.size = HudSizeMul(HudRowGet(HUDR_SIZE));
+            in.alpha = HudFade(fade, ch, &g_hudHold);
+            in.squeeze = HwS(), in.shift = HwShift(HwMode(), HwS());
+            in.shakeX = *(volatile int *)0x108DC54, in.shakeY = *(volatile int *)0x108DC58;
+            if (f.own & HUDB_CURSE) HudCurse(&in, fade, dt);
+            HstBegin(&g_hudB, g_hudV, HST_VTX_HUD, W, H);
+            HplDraw(&g_hudB, &look, &in);
+            if (g_hudB.lost && LogQuota(&g_hudQLost, 2))
+                LogAnomaly("hud", "%d triangle(s) of the HUD did not fit its buffer (style %d, look %d)", g_hudB.lost, look.style, look.vision);
+            drew = HstDraw(dev, &g_hudB, &look);  // 1 also for an empty batch: faded out is in charge too
+            g_hudShut = 0;
+        }
+    }
+    res = HudResult(res, drew);
+    if (!f.open) g_hudShut = 1;
+    g_hudSilent = HudSilence(res);
+    if (res != HUDW_OURS && res != HUDW_CLOSED) f.own &= ~(unsigned)(HUDB_PLUS | HUDB_CURSE);  // PE reads this in the same frame: she draws hers
+    SH4R_Hud.owns = (LONG)f.own;
+    SH4R_Hud.drawn = (LONG)(res == HUDW_OURS ? f.own : f.own & (HUDB_BELT | HUDB_ICON));
+    HudSay(pe, HudOwnNow(pe), res);
+    if (g_hudSilent && !s_logged++)
+        Log("hud: first frame drawn (%.0fx%.0f, style %d, look %d; health %.0f %%)", W, H, look.style, look.vision, hp * 100.0f);
+}
+static int HudFaultNote(EXCEPTION_POINTERS *e)
+{
+    g_hudFaultCode = e->ExceptionRecord->ExceptionCode, g_hudFaultAt = e->ExceptionRecord->ExceptionAddress;
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+static void HudFault(void)  // off for the session: from now on every frame is the stock way
+{
+    g_hudSilent = 0;
+    g_hudOff = 1;
+    SH4R_Hud.owns &= ~(LONG)(HUDB_PLUS | HUDB_CURSE), SH4R_Hud.drawn &= ~(LONG)(HUDB_PLUS | HUDB_CURSE);
+    Log("hud: the HUD faulted (code %08lX at %p): off for this session, the game's own gauge (or Playable Eileen's) is back", g_hudFaultCode,
+        g_hudFaultAt);
+}
+static void HudFrame(void)  // items.inc SparkleFrame, right before the game's HUD call
+{
+    g_hudSilent = 0;
+    if (g_hudHeld && HUD_ON) {  // the last HUD call never came back through our __finally (v3.86 CR: while the game has its HUD shut, this waits)
+        InterlockedExchange(&g_hudHeld, 0);
+        if (!HUD_VISIBLE) HUD_VISIBLE = g_hudKept;
+        if (LogQuota(&g_hudQHeld, 5)) LogAnomaly("hud", "the game's HUD call did not return: the health gauge's word is put back (%ld)", g_hudKept);
+    }
+    if (!g_hudIn) return;
+    ++SH4R_Hud.frame;
+    SH4R_Hud.style = HudRowGet(HUDR_STYLE), SH4R_Hud.colour = HudRowGet(HUDR_COLOUR);
+    __try {
+        HudFrameC();
+    } __except (HudFaultNote(GetExceptionInformation())) {
+        HudFault();
+    }
+}
+static void __cdecl HudStockCall(void)  // items.inc hkHudSparkle: in the place of `call 0x4F4A20`
+{
+    void(__cdecl *const fn)(void) = (void(__cdecl *)(void))(DWORD_PTR)g_spHudFn;
+    if (!g_hudSilent) {
+        fn();
+        return;
+    }
+    g_hudKept = HUD_VISIBLE;
+    InterlockedExchange(&g_hudHeld, 1);
+    HUD_VISIBLE = 0;
+    __try {
+        fn();
+    } __finally {
+        if (!HUD_VISIBLE) HUD_VISIBLE = g_hudKept;  // (nothing in the call writes it; if something did, that stays)
+        InterlockedExchange(&g_hudHeld, 0);
+    }
+}
+static void HudFrameEnd(void)  // sh4windowmod.c FrameEndC, every frame from the title on
+{
+    const int style = HudRowGet(HUDR_STYLE), on = style > 0 && HudWorks();
+    void *dev = DEV;
+    if (!g_hudIn) return;
+    HstWant(HSU_HUD, on, style);       // also with 0: that call lets the pictures go after a while
+    if (on && dev) {
+        HstPick p;
+        __try {
+            HudPick(&p);
+            HstCells(dev, &p);         // uploads what is finished (one a frame, whoever asks), so the first HUD frame has it
+        } __except (HudFaultNote(GetExceptionInformation())) {
+            HudFault();
+        }
+    }
+    if (!FxGameplay()) memset(&g_hudSt, 0, sizeof g_hudSt), g_hudHold = 0.0f, g_hudVision = 0, g_hudShut = 1;  // a new session starts at rest
+}
+
+// ---------------------------------------------------------------- the sample on Interface > HUD and HUD > Colours
+// Between the labels and the values, in the present style and colours: health falls in hits, comes back as a regeneration, a charge now
+// and then. No vision: the menus stay as they are.
+static void HudSampleC(void)
+{
+    static LARGE_INTEGER s_clock;
+    static HplState s_st;
+    static LONG s_frame = -10;
+    static float s_t;
+    static int s_logged;
+    const float W = FxW(), H = FxH(), S = HwS(), sx = W / (512.0f * S), sy = H / 448.0f;
+    const int a256 = GrFadeA256(*(volatile int *)0x137F98C), page = g_lpage;
+    void *dev = DEV;
+    float dt, side, cx, cy, hp, ch;
+    HstPick pick;
+    HplTick tick;
+    HplIn in;
+    HstLook look;
+    if ((page != LP_HUD && page != LP_HUDCOL) || !HudWorks() || HudRowGet(HUDR_STYLE) <= 0 || !dev || a256 <= 0) return;
+    if (!(W >= 64.0f) || !(H >= 64.0f) || *(volatile int *)0x12E3E2C == 1 || !FxOnBackBuffer(dev)) return;
+    dt = HudClock(&s_clock);
+    if (g_fxFrame - s_frame > 2 || g_fxFrame < s_frame) memset(&s_st, 0, sizeof s_st), s_t = dt = 0.0f;  // the page was opened
+    s_frame = g_fxFrame;
+    s_t += dt < 0.1f ? dt : 0.1f;
+    if (s_t >= HUD_SAMPLE_S) s_t -= HUD_SAMPLE_S;
+    HudPick(&pick);
+    HstLookMake(&look, &pick, HBT_STOCK, 1.0f);
+    look.cells = HstCells(dev, &pick);
+    if (!look.cells) return;                       // still being made: the page stays as it is for a moment
+    HstLookMake(&look, &pick, HBT_STOCK, 1.0f);  // (HstCells may have changed the style to the one on screen)
+    look.cells = 1;
+    HudSampleAt(s_t, &hp, &ch);
+    memset(&tick, 0, sizeof tick);
+    tick.dt = dt, tick.health = hp, tick.maxHp = 100.0f, tick.charge = ch;
+    tick.style = pick.style, tick.chargeMode = HudRowGet(HUDR_CHARGE), tick.regenMode = HudRowGet(HUDR_REGEN);
+    HplStep(&s_st, &tick);
+    HplRest(&in, 1.0f, 0.0f);
+    HplTake(&in, &s_st);
+    in.hid.pulse = HudHiddenNow()->pulse;
+    in.alpha = (float)a256 / 256.0f;
+    side = 0.5f * HudSampleSide(HudSizeMul(HudRowGet(HUDR_SIZE))) * sy;
+    cx = 0.5f * W + (HUD_SAMPLE_X - 256.0f) * sx, cy = HUD_SAMPLE_Y * sy;
+    HstBegin(&g_hudB, g_hudV, HST_VTX_HUD, W, H);
+    HplSample(&g_hudB, &look, cx - side, cy - side, cx + side, cy + side, &in);
+    if (HstDraw(dev, &g_hudB, &look) && !s_logged++) LogV("hud: the sample on the HUD page is drawn (%.0f px at %.0f, %.0f)", 2.0f * side, cx, cy);
+}
+static void __cdecl HudSampleDraw(void)  // screenfx.inc hkFxPageFrame, under the page's text
+{
+    static int s_off;
+    if (s_off || !g_hudIn) return;
+    __try {
+        HudSampleC();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        s_off = 1;
+        Log("hud: the sample on the HUD page faulted: no sample for the rest of the session");
+    }
+}
+
+// ---------------------------------------------------------------- the start
+static void HudInit(void)  // sh4windowmod.c Init, after GameplayInstall (g_peIni) and SparkleInstall (the HUD call)
+{
+    HudImpText t;
+    int v[HUDR_N], i, pe = 0, start;
+    HudHidden h;
+    if (!g_iniFallback && (g_iniCreated || !HudHiddenNow()->keysFound) && GetFileAttributesA(g_peIni) != INVALID_FILE_ATTRIBUTES) {
+        for (i = 0; i < HUDI_N; ++i) GetPrivateProfileStringA(kHudImp[i].sec, kHudImp[i].key, "", t[i], sizeof t[i], g_peIni);
+        pe = HudImport(t, v, &h);
+    }
+    start = HudStartWith(g_iniCreated, g_iniFallback, HudHiddenNow()->keysFound, pe);
+    if (start == HUDS_IMPORT) HudSetAll(v, &h, 1);
+    else if (start == HUDS_STOCK) {
+        for (i = 0; i < HUDR_N; ++i) v[i] = kHudSetOld[i];
+        HudSetAll(v, NULL, 1);
+    }
+    g_hudIn = g_spInstalled;
+    SH4R_Hud.ready = g_hudIn;
+    Log("hud: Style %s (%s / %s / %s), %s; %s; %s", HudRowWord(HUDR_STYLE, HudRowGet(HUDR_STYLE)), HudRowWord(HUDR_COLOUR, HudRowGet(HUDR_COLOUR)),
+        HudRowWord(HUDR_LINE, HudRowGet(HUDR_LINE)), HudRowWord(HUDR_RING, HudRowGet(HUDR_RING)),
+        start == HUDS_IMPORT ? "taken over once from Playable Eileen's settings (her file is only read)" :
+        start == HUDS_STOCK ? "no [HUD] keys and no HUD of Playable Eileen: the game's own HUD, as before" : "from SH4Refined.ini",
+        kHudPeName[HudPe()], g_hudIn ? "drawn before the game's HUD call" : "the HUD call is not hooked: the game's own HUD stays");
+}

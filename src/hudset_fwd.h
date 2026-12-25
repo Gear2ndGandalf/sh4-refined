@@ -1,0 +1,24 @@
+// hudset_fwd.h: v3.86, THE FROZEN CONTRACT of the HUD settings (Session 56). Owner of the real code: unit U6 (hudset_sim.h, hudset.inc).
+// Readers: U4 (hud.inc), U5 (hudbelt.inc), the Options rows (U6) and the floating menu's HUD page (M3). Copy it unchanged to src\hudset_fwd.h.
+#ifndef HUDSET_FWD_H
+#define HUDSET_FWD_H
+enum { HUDR_STYLE,    // 0 Stock 1 Glass 2 Grunge 3 Abstract 4 Flat            = HSS_*
+       HUDR_COLOUR,   // Health: 0 Pink 1 Cyan 2 Gold 3 Red 4 Green 5 Silver    = HSC_*
+       HUDR_LINE,     // Outline: the same six
+       HUDR_RING,     // Ring: the same six
+       HUDR_SIZE,     // 0..6  = 50 % .. 200 % in steps of 25
+       HUDR_OPAC,     // 0..9  = 100 % .. 10 % in steps of 10
+       HUDR_CHARGE,   // 0 Always 1 Charging 2 Off
+       HUDR_REGEN,    // 0 Off 1 On 2 Always
+       HUDR_BELT,     // 0 Stock 1 By Type
+       HUDR_EYE,      // 0 Eye 1 Hand
+       HUDR_N };
+static int HudRowGet(int r);
+static void HudRowSet(int r, int v, int save);   // clamps; save 0 = live only; save 1 writes the key even if the value is unchanged
+static int HudRowCount(int r);
+static const char *HudRowWord(int r, int v);     // the word on the row and in the ini
+// hidden keys, read once and after an ini change (names in hudset_sim.h): place, brightness, pulse, curse ring place and size, belt colours as hex
+typedef struct { float x, y, bright; int pulse; float curseX, curseY, curseSize; unsigned weaponRgb, itemRgb; int keysFound; } HudHidden;
+static const HudHidden *HudHiddenNow(void);      // keysFound 0 = SH4Refined.ini had no [HUD] key at start (U4 decides: import or Stock)
+static void HudSetAll(const int v[HUDR_N], const HudHidden *h, int save);   // the import writes everything at once
+#endif

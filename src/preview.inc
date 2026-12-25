@@ -131,6 +131,47 @@ static int PvFsSpecial(int f) { return f == FXF_NV || f == FXF_NVMONO || f == FX
 // the Effects page's previews) gets Ultra under them; the stored value is never written. PvFsSpecial stays the five (it also
 // drives the preview fade's pop, screenfx.inc: Memo Sketch keeps its fade).
 static int PvFsLocked(int f) { return PvFsSpecial(f) || f == FXF_SKETCH; }
+// v3.86 PV: the filter the Options page's preview draws (pvenv_sim.h: the Environment pages show the picture plain, a special
+// filter only on a row that changes its picture). Only the page asks this: play, the pause and g_fx[FX_FILTER] are untouched.
+#include "pvenv_sim.h"
+static BYTE g_olSrc[LP_MAX][OL_ROWS];  // (layout.inc's table, included later: the same object)
+static int PvPageLp(void) { return PvEnvLp(g_lpage, g_pending, OlFxPage(g_pending)); }  // the page coming in (when it shows a preview), else the page shown
+static int PvPageEnv(void) { return PvEnvPage(PvPageLp()); }
+static int PvEnvCol(int f)
+{
+    return f == FXF_NV || f == FXF_NVMONO ? PVEF_NV : f == FXF_IRFILM ? PVEF_IR : f == FXF_THERMAL ? PVEF_THERMAL :
+           f == FXF_GHOST ? PVEF_SPIRIT : PVEF_NONE;
+}
+static int PvPageFilter(void)
+{
+    const int f = (int)g_fx[FX_FILTER], lp = PvPageLp();
+    int row, op, orow, arg = 0, kind;
+    if (f <= 0 || f >= FX_FILTERS) return 0;
+    if (!PvEnvPage(lp)) return f;
+    row = lp != g_lpage ? 0 : ActiveCursor();  // (a page sliding in: its first row, the fog's on both)
+    if ((unsigned)row >= OL_ROWS) return 0;
+    kind = OlRowAt(lp, row, &op, &orow, &arg);
+    return PvEnvShows(PvEnvRowOf(kind == OLK_VALUE ? g_olSrc[lp][row] : OLS_NONE, kind == OLK_FOLDER ? arg : -1), PvEnvCol(f), FogRowGet(0),
+                      FxrFogStyle() == FXR_STYLE_COMPLEX, FxrDark()) ? f : 0;
+}
+// the picture of a page just left fades out (screenfx.inc FxBackdropC): the filter it was shown with (0: none, or left plain)
+static void PvFogFree(void);  // pvfog.inc
+static int PvvPick(void *dev);  // v3.86 PV2: pvlive.inc: Live shows the pause's frame kept before its fog and blur ...
+static void *PvvPicTex(UINT *pw, UINT *ph);  // ... this one
+static void PvvTie(void);
+static void PvvFree(void);
+static void PvvPauseTick(int paused);
+static void PvvLost(void);
+static void PvvTagClear(void);
+static int PvvFresh(void);
+static int PvvOwnBits(void);
+static int PvvCodesNow(void *dev, UINT *w, UINT *h);
+static const char *PvvName(void);
+static int PvvF7(void *dev, const char *path, const char *shown, UINT ow, UINT oh, DWORD stamp, char *note, size_t cap);
+static void PvvTagWrite(unsigned char *hdr, int bits);
+static int g_pvPageFWas;
+static void PvPageSeen(void) { g_pvPageFWas = PvPageFilter(); }
+static int PvLeaveFilter(void) { return g_pvPageFWas; }
 static int PvFsFor(int f) { return FqFsLock((int)g_pvFs, PvFsLocked(f), g_pvFsFloorOn); }
 static int PvFsNow(void) { return PvFsFor((int)g_fx[FX_FILTER]); }
 // v3.80 E3: Memo Sketch reads the plain copy at every strength (its wash: MsPass's t1); every other filter: Low / Medium only
@@ -206,6 +247,7 @@ static LONG g_pvColdSeq = -1;           // the pause picture (g_fxPausePicSeq) i
 static int g_pvColdOff;                 // a cold draw / build faulted: off for the session
 static LONG g_pvColdDrew = -1;          // the frame PvColdOver drew in; g_pvColdWhat what (PVCL_*), for the page's line
 static int g_pvColdWhat;
+static int g_pvPendOwn;                 // v3.86 PV2: ... and its own fog (1) / depth of field (2)
 static int g_pvPendShadow = PVSS_UNKNOWN;  // F7's frame and the real-time shadows (PVSS_*), for the let-go's notice
 static char g_pvColdName[64];           // the cold file the page's slot loaded (yours, or the shipped set's of the same shot)
 static volatile LONG g_pvQCold;
@@ -435,6 +477,7 @@ static void PvFreeAll(const char *why)
     const unsigned had = g_pvVram;
     const int n = (g_pvHeat.tex != NULL) + (g_pvSpirit.tex != NULL) + (g_pvFsRt.tex != NULL) + (g_pvF7Clean.tex != NULL) +  // v3.58 PV358: + the plain copy  // v3.59 PV359: + F7's clean copy
                   (g_pvGhost.tex != NULL) + (g_pvSdMask.tex != NULL);  // v3.61 PV361: + the ghosts alone  // v3.62 PV362: + the drawn shadows' mask
+    PvvFree();  // v3.86 PV2
     PvRtFree(&g_pvHeat);
     PvRtFree(&g_pvSpirit);
     PvRtFree(&g_pvFsRt);  // v3.58 PV358
@@ -460,6 +503,7 @@ static void PvBeforeReset(void)
         memset(&g_pvF7Clean, 0, sizeof g_pvF7Clean);  // v3.59 PV359
         memset(&g_pvGhost, 0, sizeof g_pvGhost), g_pvColdTex = NULL, g_pvColdSeq = -1;  // v3.61 PV361
         memset(&g_pvSdMask, 0, sizeof g_pvSdMask);  // v3.62 PV362
+        PvvLost();  // v3.86 PV2
     }
 }
 static void PvDevCheck(void *dev)
@@ -472,6 +516,7 @@ static void PvDevCheck(void *dev)
     memset(&g_pvF7Clean, 0, sizeof g_pvF7Clean);  // v3.59 PV359
     memset(&g_pvGhost, 0, sizeof g_pvGhost);  // v3.61 PV361 (the cold texture: PvColdRelease forgets an older device's)
     memset(&g_pvSdMask, 0, sizeof g_pvSdMask);  // v3.62 PV362 (the drawn shadows' map: PvShadowOver forgets an older device's)
+    PvvLost();  // v3.86 PV2
     g_pvPsKey = 0, g_pvPsKeyFailed = 0;
 }
 static int PvKeyShader(void *dev)
@@ -798,6 +843,7 @@ static void PvCapture(void)
     UINT pw = 0, ph = 0;
     LARGE_INTEGER t0, t1, qf;
     int want, why, have;
+    PvvTie();  // v3.86 PV2
     if (!g_pvOn) return;
     PvInNow(&in);
     g_pvSeq = -1, g_pvHave = 0;  // older layers never stand for this pause
@@ -997,6 +1043,7 @@ static void PvF7Layers(int due, UINT ow, UINT oh)
     void *dev = DEV;
     char path[2][MAX_PATH], note[2][176], shown[2][MAX_PATH];  // v3.60 PV360: + the names they get when the key is let go
     char coldPath[MAX_PATH], coldShown[MAX_PATH], coldNote[176];  // v3.61 PV361: the cold layer
+    char depPath[MAX_PATH], depShown[MAX_PATH], depNote[176];  // v3.86 PV2: the frame's depth
     PvCapIn in;
     PvRun o;
     LARGE_INTEGER t0, t1, qf;
@@ -1060,6 +1107,18 @@ static void PvF7Layers(int due, UINT ow, UINT oh)
             sprintf_s(coldNote, sizeof coldNote, "none (%s)", have & PVL_SPIRIT ? "no ghost in that frame" : "no spirit layer");
         }
         if (!ok && DeleteFileA(coldPath)) removed |= PVL_GHOST;
+    }
+    depNote[0] = 0;
+    if (PvlPath(g_pvMineNewPath, PVLK_DEPTH, depPath, MAX_PATH) && PvlPath(g_pvMinePath, PVLK_DEPTH, depShown, MAX_PATH)) {  // v3.86 PV2
+        int ok = 0;
+        __try {
+            ok = PvvF7(dev, depPath, depShown, ow, oh, stamp, depNote, sizeof depNote);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            ok = 0;
+            sprintf_s(depNote, sizeof depNote, "none (keeping it faulted)");
+        }
+        if (!ok) DeleteFileA(depPath);
+        if (LogQuota(&g_pvQF7, 40)) Log("screen effects: F7's depth for %s: %s", PV_MINE_FILE, depNote);
     }
     __try {
         PvRtFree(&g_pvF7Clean);
@@ -1129,7 +1188,7 @@ static int PvSceneDraw(void *dev)
         ok = PvList(dev, g_pvScene.glow, g_pvScene.nGlow) && ok;
         PvBlend(dev, 0, 0);
         ok = PvList(dev, g_pvScene.fig, g_pvScene.nFig) && ok;
-        if (g_fx[FX_FILTER] != FXF_THERMAL) {
+        if (PvPageFilter() != FXF_THERMAL) {  // v3.86 PV: the page's filter (was g_fx[FX_FILTER])
             PvBlend(dev, 5 /*SRCALPHA*/, 6 /*INVSRCALPHA*/);
             ok = PvList(dev, g_pvScene.ghost, g_pvScene.nGhost) && ok;
             PvBlend(dev, 0, 0);
@@ -1449,11 +1508,11 @@ static void PvColdOver(int where, int back)
 {
     void *dev = DEV, *tex = NULL;
     UINT pw = 0, ph = 0;
-    const int f = where ? FxCurLook() : (int)g_fx[FX_FILTER];
+    const int f = where ? FxCurLook() : PvPageFilter();  // v3.86 PV: the page's filter
     const int pic = back == PVB_STOCKPIC || back == PVB_PICTURE;
     // v3.82 FX: the lens preview (where 0, the page): the lens On and alive -> her .cold box anchors it; the veil not failed ->
     // she fades with the in-game curve along the page's distance cycle (post_sim.h LnPreviewDist)
-    const int lensOn = where == 0 && g_ppOn && !g_ppDead && !g_ppFailed[PPE_LENS] && g_pp[PPE_LENS] == PPL_ON;
+    const int lensOn = where == 0 && !PvPageEnv() && g_ppOn && !g_ppDead && !g_ppFailed[PPE_LENS] && g_pp[PPE_LENS] == PPL_ON;
     const int veil = lensOn && !g_veFail;
     float alpha = 1.0f, drawn = 1.0f;
     int what;
@@ -1563,6 +1622,7 @@ static int PvCopyTo(const char *src, const char *dst)
 static const char *PvLayWord(int bits)  // the layer files of a set (bit 1 << PVLK_*)
 {
     const int h = (bits >> PVLK_HEAT) & 1, s = (bits >> PVLK_SPIRIT) & 1;
+    if ((bits >> PVLK_DEPTH) & 1) return "with its layer files, the depth included";  // v3.86 PV (step C writes one)
     if ((bits >> PVLK_COLD) & 1)  // v3.61 PV361: + the cold layer
         return h && s ? "with its heat, spirit and cold layer files" : h ? "with its heat and cold layer files" :
                s ? "with its spirit and cold layer files" : "with its cold layer file";
@@ -1580,6 +1640,7 @@ static void PvStockRelease(void)
     g_pvStockTex = NULL, g_pvStockW = g_pvStockH = 0, g_pvStockFailed = 0, g_pvStockLogged = 0;
     if (!g_pvLay.pic) PvLaySlotFree(&g_pvLay);  // (the stock picture's layer: read again for the new picture)  // v3.61 PV361: a slot
     if (!g_pvColdLay.pic) PvLaySlotFree(&g_pvColdLay);  // v3.61 PV361: its cold layer too
+    PvFogFree();  // v3.86 PV: its depth and fog maps too
     memset(g_pvLayLast[0], 0, sizeof g_pvLayLast[0]);
 }
 // which picture "the stock picture" is: yours while usable, else the shipped one (PvStockPick). force: the file changed
@@ -1718,7 +1779,8 @@ static void PvMineCommit(void)
     g_pvMineBad = 0;  // (a new file: tried again)
     g_pvMineLast = -1;
     PvStockChoose(1, "F7");
-    QsSay(g_pvPendShadow == PVSS_OFF ? "Preview picture saved (Shadows Off)" : "Preview picture saved", 1);  // v3.61 PV361 (issue 7)
+    QsSay(g_pvPendOwn & 1 ? "Preview picture saved (with its fog)" : g_pvPendOwn & 2 ? "Preview picture saved (with its blur)" :  // v3.86 PV2
+          g_pvPendShadow == PVSS_OFF ? "Preview picture saved (Shadows Off)" : "Preview picture saved", 1);  // v3.61 PV361 (issue 7)
     if (LogQuota(&g_pvQMine, 60))
         Log("screen effects: F7: your preview picture is in place: %s (%ux%u, %s); Preview Stock and Live's title menu show it", PV_MINE_FILE,
             g_pvPendW, g_pvPendH, PvLayWord(lay));
@@ -1789,6 +1851,7 @@ static int PvShotShadowNow(void)
 static void PvShadowTag(unsigned char *hdr)
 {
     PvsdTagWrite(hdr, PvShotShadowNow());
+    PvvTagWrite(hdr, PvvOwnBits());  // v3.86 PV2: "PVFG" + whether this frame's fog / depth of field is in it (bytes 48..55)
 }
 // FxPreviewKeyFrame, after the shot: ok = its picture written (SH4Refined_preview_mine_new.dds): its layers beside it, then
 // it waits for the key to be let go (PvF7Hold)
@@ -1805,6 +1868,7 @@ static void PvF7Shot(int ok, int due, UINT ow, UINT oh)
     g_pvPend = 1, g_pvPendW = ow, g_pvPendH = oh;
     {   // v3.61 PV361 (issue 7): the game's real-time shadows in this frame (the composite runs before this scene slot)
         static volatile LONG s_q;
+        g_pvPendOwn = PvvOwnBits();  // v3.86 PV2
         g_pvPendShadow = PvShotShadowNow();  // v3.62 PV362: one helper (FxPrevWrite's record too)
         if (LogQuota(&s_q, 40)) Log("screen effects: F7: real-time shadows in this picture: %s", kPvssWord[g_pvPendShadow]);
     }
@@ -1851,6 +1915,7 @@ static int PvBackPickMode(void *dev, int mode, void **tex, UINT *pw, UINT *ph, i
     if (PvBackNeedsPicture(in.mode, in.pausePic, in.stockOk) && (it = FxPrevLoad(dev)) != NULL) in.picture = 1;
     back = PvBackdrop(&in);
     if (back == PVB_PAUSE) *tex = pt, *pw = g_fxPauseTexW, *ph = g_fxPauseTexH, *pause = 1;
+    if (back == PVB_PAUSE && PvvPick(dev)) *tex = PvvPicTex(pw, ph);  // v3.86 PV2
     else if (back == PVB_STOCKPIC) *tex = st, *pw = g_pvStockW, *ph = g_pvStockH;
     else if (back == PVB_PICTURE) *tex = it, *pw = g_fxPrevW, *ph = g_fxPrevH;
     return back;
@@ -1908,6 +1973,7 @@ static int PvDofBack(const char **picPath, UINT *pw, UINT *ph)
     *picPath = NULL, *pw = *ph = 0;
     if (back == PVB_STOCKPIC) *picPath = g_pvStockPath, *pw = g_pvStockW, *ph = g_pvStockH;
     else if (back == PVB_PICTURE) *picPath = g_fxPrevPath, *pw = g_fxPrevW, *ph = g_fxPrevH;
+    if (back == PVB_PAUSE && PvvFresh() && PvvCodesNow(DEV, pw, ph)) return *picPath = PvvName(), DFPB_PIC;  // v3.86 PV2: its true depth
     return back == PVB_STOCKPIC || back == PVB_PICTURE ? DFPB_PIC : back == PVB_SCENE ? DFPB_SCENE : DFPB_CARD;
 }
 // v3.61 DF361: the title scene's figure (its opaque triangles, screen pixels: x y pairs into xy); its vertex count
@@ -2194,11 +2260,14 @@ static int PvSceneLayer(void *dev, int heat)  // the title scene's own heat / sp
     FxRestore(dev, &sv);
     return ok;
 }
+#include "pvfog.inc"  // v3.86 PV: the Fog rows over a still picture (PvFogOver, PvFogFrameEnd)
+#include "pvlive.inc"  // v3.86 PV2: Preview Live: the frame kept before its fog and blur
 static void PvPageNote(int lay, int f, int how)
 {
     const int fsNow = PvFsNow();  // v3.60 FQ360: the strength in use (the floor)
     const int cold = g_pvColdDrew == g_fxFrame;  // v3.61 PV361
-    const int key = (cold ? 1 + g_pvColdWhat : 0) << 24 | fsNow << 20 | lay << 16 | f << 8 | (g_pvBackFrame == g_fxFrame ? g_pvBack + 1 : 0) << 4 | how;  // v3.58 PV358: + the strength  // v3.61 PV361: + the cold layer
+    const int left = f == 0 && PvPageEnv() ? (int)g_fx[FX_FILTER] : 0;  // v3.86 PV: an Environment page: the filter it leaves out
+    const int key = (cold ? 1 + g_pvColdWhat : 0) << 24 | (PvPageEnv() ? 1 << 23 : 0) | fsNow << 20 | lay << 16 | f << 8 | (g_pvBackFrame == g_fxFrame ? g_pvBack + 1 : 0) << 4 | how;  // v3.58 PV358: + the strength  // v3.61 PV361: + the cold layer
     char what[288];  // v3.61 PV361: + the cold layer's words (was 160)
     if (key == g_pvNoteKey || !LogQuota(&g_pvQPage, 60)) return;
     g_pvNoteKey = key;
@@ -2221,7 +2290,12 @@ static void PvPageNote(int lay, int f, int how)
         _snprintf_s(what + used, sizeof what - used, _TRUNCATE, "%sits ghosts hidden (%s)", used ? ", " : " with ",
                     g_pvColdWhat == PVCL_PAUSE ? "the pause's ghosts filled in" : g_pvColdName);
     }
-    Log("screen effects: the Effects page's preview: %s over %s%s%s%s", kFxName[FX_FILTER][f >= 0 && f < FX_FILTERS ? f : 0],
+    if (PvPageEnv() && !f)  // v3.86 PV: the Environment pages' plain picture
+        Log("screen effects: the Effects page's preview: plain (Environment%s%s%s) over %s%s", left > 0 && left < FX_FILTERS ? ": the filter " : "",
+            left > 0 && left < FX_FILTERS ? kFxName[FX_FILTER][left] : "", left > 0 && left < FX_FILTERS ? " left out" : "",
+            g_pvBackFrame == g_fxFrame && g_pvBack >= 0 && g_pvBack < PVB_N ? PvBackName(g_pvBack) : "the paused scene (the pause menu)", what);
+    else
+        Log("screen effects: the Effects page's preview: %s over %s%s%s%s", kFxName[FX_FILTER][f >= 0 && f < FX_FILTERS ? f : 0],
         g_pvBackFrame == g_fxFrame && g_pvBack >= 0 && g_pvBack < PVB_N ? PvBackName(g_pvBack) : "the paused scene (the pause menu)", what,  // v3.60 PV360: PvBackName
         how == 0 && lay != PVP_NONE ? " (the layer could not be drawn)" : "",
         f > 0 && fsNow != PVS_HIGH ? (fsNow == PVS_LOW ? " (Filter Strength Low)" : fsNow == PVS_MEDIUM ? " (Filter Strength Medium)" :
@@ -2232,7 +2306,7 @@ static void PvPageNote(int lay, int f, int how)
 static void PvPageDraw(int where)
 {
     void *dev = DEV;
-    const int f = (int)g_fx[FX_FILTER];
+    const int f = where ? (int)g_fx[FX_FILTER] : PvPageFilter();  // v3.86 PV: the page's filter
     PvPageIn in;
     UINT pw = 0, ph = 0;
     int lay, how = 1;
@@ -2285,6 +2359,7 @@ static void PvFrameEnd(void)
         g_pvPageWas = shown;
         if (!shown) g_pvNoteKey = -1, g_pvFireFrame = -10;  // the next opening logs its preview again, a fresh fire
         if (!shown) PvLayFree();  // v3.59 PV359: the picture's layer goes with the page (read again at the next opening)
+        if (!shown) PvvTagClear();  // v3.86 PV2
         if (!shown) DofPicFree();  // v3.61 DF361: the preview's picture depth too (dof.inc; made again at the next opening)
         if (shown) PvVeilReset(&g_pvVeil), g_pvLnMap.sw = 0.0f;  // v3.82 FX: the victim starts unseen, the lens centre mapped again
         if (shown) {
@@ -2292,6 +2367,7 @@ static void PvFrameEnd(void)
             PvStockChoose(0, "a page opened");  // v3.60 PV360: yours (made, removed or damaged since), else the shipped one (was PvStockCheck)
         }
     }
+    PvFogFrameEnd(shown);  // v3.86 PV: the picture's depth and its fog maps go with the page (after its fade)
     PvF7Hold();  // v3.60 PV360: F7 let go: its shot in place; held 2 s: the shipped picture
     {   // v3.62 PV362: the drawn shadows' map and mask go when no page that shows them (Effects, Film Grain, Depth of Field,
         // Shadows) is open; made again at the next opening (a new F7 set is read afresh)
@@ -2332,6 +2408,7 @@ static void PvFrameEnd(void)
         }
     }
     if (g_pvWasPaused && !paused && !shown && g_pvColdTex) PvColdRelease();  // v3.61 PV361: a pause's filled-in ghosts go with it
+    PvvPauseTick(paused);  // v3.86 PV2: the frame kept for Live goes with its pause
     g_pvWasPaused = paused;
 }
 

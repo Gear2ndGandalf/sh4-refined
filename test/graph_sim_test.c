@@ -987,6 +987,16 @@ static void RarityPalette(void)
         CHECK((kGrRarity[i] >> 24) == 255u && kGrRarity[i] != GR_REST_RARITY && kGrRarity[i] != GR_REST);
         for (j = i + 1; j < GR_GROUPS; ++j) CHECK(kGrRarity[i] != kGrRarity[j]);
     }
+    {   // v3.86 LT: the class words' colour for the game's text (0x00BBGGRR, 0x80 = full): red low, blue high, each half the graph's
+        const unsigned rare = GrTextBgr(kGrRarity[2]), leg = GrTextBgr(kGrRarity[4]);
+        CHECK((rare >> 16 & 255u) > (rare & 255u) + 60u);  // Rare: blue
+        CHECK((leg & 255u) > (leg >> 16 & 255u) + 60u && (leg >> 8 & 255u) > (leg >> 16 & 255u) + 60u);  // Legendary: yellow
+        CHECK(rare == 0x773517u && leg == 0x156A7Fu);
+        for (i = 0; i < GR_GROUPS; ++i) {  // (the five words Common .. Mythic and group 3)
+            const unsigned c = kGrRarity[i], t = GrTextBgr(c);
+            CHECK(t <= 0x7F7F7Fu && (t & 255u) == (c >> 16 & 255u) / 2u && (t >> 8 & 255u) == (c >> 8 & 255u) / 2u && (t >> 16 & 255u) == (c & 255u) / 2u);
+        }
+    }
     CHECK(Lum(GR_REST_RARITY) < Lum(GR_REST) && Lum(GR_REST_RARITY) * 10u < Lum(GR_REST) * 8u);   // clearly darker (20 % or more)
     CHECK(Lum(kGrRarity[0]) > 200u * 1000u && Lum(GR_REST_RARITY) > Lum(GR_TRACK));   // white reads beside it; it still shows on the panel
     CHECK(GrGroupRgb(0) == 0xFFF0A030u && GrPalRgb(NULL, 2) == GrGroupRgb(2) && GrRestRgb(NULL) == GR_REST);   // the standard palette is untouched

@@ -1915,6 +1915,11 @@ static void FxPreviewKeyFrame(void);
 static void PpScene(int capture);  // v3.43 PP343: post.inc (bloom, grading, lens: after the clean grabs, before the filter)
 static void PpPaused(void);
 static void PpPreview(void);
+static int PvPageFilter(void);  // v3.86 PV: preview.inc (the filter the page's preview draws; 0 = plain)
+static int PvPageEnv(void);     // v3.86 PV: an Environment page is shown (or slides in)
+static void PvPageSeen(void);   // v3.86 PV
+static int PvLeaveFilter(void); // v3.86 PV
+static void PvFogOver(float a); // v3.86 PV: pvfog.inc (the fog over a still picture; a = the picture's fade)
 static int PpCopyStale(void);
 static void PpInstall(void);
 static void RfShaderLint(void);  // v3.44 CS344-LINT-1: dof.inc (after every shader stream: screen, shadows, depth of field)
@@ -2335,13 +2340,13 @@ static void __cdecl FxBackdropC(void)
         return;
     }
     if (!FxPageShown()) {  // v3.72 PVF: the page left by a slide to a top page: the picture fades out over its hallway
-        if (g_pvFade.shown >= 0 && fdur > 0.0f && g_lpage >= 0 && g_lpage < LP_N && (FxCurLook() <= 0 || !PvFsSpecial(FxCurLook()))) {  // v3.77 LVF377: a plain filter fades too (the special four pop: their layers wait for an opaque picture)
+        if (g_pvFade.shown >= 0 && fdur > 0.0f && g_lpage >= 0 && g_lpage < LP_N && (PvLeaveFilter() <= 0 || !PvFsSpecial(PvLeaveFilter()))) {  // v3.86 PV: the filter the page showed (an Environment page: none)  // v3.77 LVF377: a plain filter fades too (the special four pop: their layers wait for an opaque picture)
             PvFadeStep(&g_pvFade, PVF_NONE, g_pvFade.mode, fdt, fdur);
             __try {
                 if (g_pvFade.shown >= 0 && FxOnBackBuffer(dev)) {
                     FxDeviceCheck(dev);
                     FxLateOld(dev);
-                    if (g_fxLate && FxCurLook() > 0) g_fxLeaving = g_fxFading = 1;  // v3.77 LVF377: FxBackdropFilter keeps the plain filter over the fading picture
+                    if (g_fxLate) g_fxLeaving = g_fxFading = 1;  // v3.86 PV: a plain picture too (its fog fades with it; no filter: PvLeaveFilter)  // v3.77 LVF377: FxBackdropFilter keeps the plain filter over the fading picture
                 }
             } __except (EXCEPTION_EXECUTE_HANDLER) {
                 PvFadeReset(&g_pvFade);
@@ -2533,6 +2538,7 @@ static void FxPanels(void)
 }
 static void DofFxPreview(void);  // v3.44 DF344: dof.inc (included after this file)
 static void __cdecl GraphDrawC(void);  // v3.78 GR378: graph.inc (included after this file)
+static void __cdecl HudSampleDraw(void);  // v3.86 U4: hud.inc (included after this file)
 static void __cdecl FxBackdropFilter(void)
 {
     static int s_logged;
@@ -2542,12 +2548,14 @@ static void __cdecl FxBackdropFilter(void)
     }
     if (!g_fxOn || !(FxPageShown() || g_fxLeaving) || !DEV) return;  // v3.77 LVF377: + the frames a left page's picture fades out
     if (PvPreviewOff()) return;  // v3.58 PV358: Preview Off: the game's own background, nothing of ours over it (no filter, no panels)
+    if (FxPageShown()) PvPageSeen();  // v3.86 PV
+    PvFogOver(g_fxFading ? g_fxLateA : 1.0f);  // v3.86 PV: the Fog rows over a still picture, before every other effect, fading with the picture
     if (!g_fxFading) {  // v3.72 PVF: the picture's own layers wait until it is opaque (they do not pop on a half-transparent picture)
-        DofFxPreview();  // v3.44 DF344: the depth of field first (in play it runs before every other effect too)
+        if (!PvPageEnv()) DofFxPreview();  // v3.86 PV: not on the Environment pages  // v3.44 DF344: the depth of field first (in play it runs before every other effect too)
         PpPreview();  // v3.43 PP343: bloom / grading / lens (the lens at full strength) before the noise and the filter
     }
-    FxPreviewNoise();
-    FxPass(0);
+    if (FxPageShown() ? !PvPageEnv() : PvLeaveFilter() > 0) FxPreviewNoise();  // v3.86 PV: no grain on the Environment pages
+    if (FxPageShown() ? PvPageFilter() != 0 : PvLeaveFilter() > 0) FxPass(0);  // v3.86 PV: there only a special filter the row changes
     if (!g_fxFading) PvPageDraw(0);  // v3.56 PV356 (issue 2, improvement 19): Thermal's heat / Spirit Vision's ghosts and fires over it (preview.inc)  // v3.72 PVF: once opaque
     if (FxPageShown()) FxPanels();  // v3.22.0 (item 16)  // v3.77 LVF377: not on the page being left
     if (!s_logged++) Log("screen effects: the Screen Effects preview filter runs under the page text (0x526A53, %s)",
@@ -2571,6 +2579,7 @@ static __declspec(naked) void hkFxPageFrame(void)
         call FxBackdropLate      // v3.72 PVF: the fading picture over the hallway (or the scene) just drawn
         call FxBackdropFilter
         call GraphDrawC          // v3.78 GR378: the Chances pages' graph (graph.inc), after the panels
+        call HudSampleDraw       // v3.86 U4: the sample on the HUD pages (hud.inc)
         popfd
         popad
         ret

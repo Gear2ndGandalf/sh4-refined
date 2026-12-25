@@ -19,6 +19,8 @@ static const unsigned char kRepRows[] = {
     OLS_SPCOOL,  // setup > Vision Cooldown (5: Off ... 60 s)
     OLS_SHDARK,  // shadows > Darkness (6: 25 % ... 100 %)
     OLS_HBOPAC,  // healthbars > Opacity (4: 100 % ... 10 %)
+    OLS_HUDSIZE,  // hud > Size (7: 50 % ... 200 %)
+    OLS_HUDOPAC,  // hud > Opacity (10: 100 % ... 10 %)
 };
 #define REP_ROWS_N ((int)(sizeof kRepRows / sizeof kRepRows[0]))
 #endif

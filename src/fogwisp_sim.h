@@ -17,7 +17,7 @@ static const char *const kWspName[WSP_N] = { "Off", "Low", "High" };
 #define WSP_MAX 40
 // ---------------------------------------------------------------- the constants (one table: tuned after the live shots)
 static const int kWspCount[WSP_N] = { 0, 20, 40 };          // sprites per level
-static const float kWspPeakA[WSP_N] = { 0.0f, 0.10f, 0.13f };  // one wisp's top alpha (x the fog's strength below)
+static const float kWspPeakA[WSP_N] = { 0.0f, 0.10f, 0.26f };  // one wisp's top alpha (x the fog's strength below); High 0.13 -> 0.26: the user, 2026-12-25, "Twice as strong"
 static const float kWspCover[WSP_N] = { 0.0f, 3.0f, 5.0f };    // the most screen area drawn (sum of each sprite's quad / screen):
                                                              // a sprite that would pass it is left out (the fill's cost)
 static const float kWspCoverA[WSP_N] = { 0.0f, 0.30f, 0.50f }; // the most alpha x area: above it every alpha scales down (the look)

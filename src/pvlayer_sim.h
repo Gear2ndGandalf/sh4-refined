@@ -31,11 +31,15 @@ typedef unsigned int PvlU32;
 // <picture>.cold: the picture's own pixels where its ghosts stood, filled in with the background around them
 // (pvcold_sim.h). Its literal pixels replace the picture's under Thermal Vision (a run keeps the picture's pixel), so a
 // ghost is hidden as play's Thermal hides it. The same file format, kind 3.
-enum { PVLK_HEAT = 1, PVLK_SPIRIT = 2, PVLK_COLD = 3 };  // v3.61 PV361: + COLD
-#define PVLK_N 4      // v3.61 PV361: kinds + 1 (index 0 unused)
-#define PVL_SET_N 4   // v3.61 PV361: the files of a set: the picture (index 0) and its three layers (index = kind)
-static const char *const kPvlKind[PVLK_N] = { "?", "heat", "spirit", "cold" };  // v3.61 PV361: + cold
+// v3.86 PV: + the depth layer <picture>.depth: how far each pixel of the picture is, her depth, the camera and the lamps' light, so
+// the Fog rows show on a still picture. The same 32-byte header, stamp and CRC; its payload is pvdepth_sim.h's (not BGRX runs:
+// PvlEncode / PvlCheck / PvlDecode refuse kind 4, PvdEncode / PvdCheck / PvdDecode take it).
+enum { PVLK_HEAT = 1, PVLK_SPIRIT = 2, PVLK_COLD = 3, PVLK_DEPTH = 4 };  // v3.61 PV361: + COLD  // v3.86 PV: + DEPTH
+#define PVLK_N 5      // v3.86 PV: + depth (was 4)  // v3.61 PV361: kinds + 1 (index 0 unused)
+#define PVL_SET_N 5   // v3.61 PV361: the files of a set: the picture (index 0) and its layers (index = kind)  // v3.86 PV: + depth (was 4)
+static const char *const kPvlKind[PVLK_N] = { "?", "heat", "spirit", "cold", "depth" };  // v3.61 PV361: + cold
 static int PvlKindOk(PvlU32 k) { return k == PVLK_HEAT || k == PVLK_SPIRIT || k == PVLK_COLD; }  // v3.61 PV361
+static int PvlFileKind(PvlU32 k) { return PvlKindOk(k) || k == PVLK_DEPTH; }  // v3.86 PV: a layer file of ours (PvlKindOk: the BGRX ones)
 // the load's result (PVLR_OK = the layer is used; PVLR_MISSING = no file: nothing to say)
 enum { PVLR_OK, PVLR_MISSING, PVLR_READ, PVLR_HEADER, PVLR_KIND, PVLR_SIZE, PVLR_NOSTAMP, PVLR_STAMP, PVLR_CRC, PVLR_DATA, PVLR_TEX,
        PVLR_N };
@@ -106,7 +110,8 @@ static int PvlCheck(const unsigned char *f, size_t n, PvlU32 kind, PvlU32 picW, 
     PvlU32 w, h, len, pix = 0;
     size_t at;
     if (!f || n < PVL_HDR || PvlRd32(f) != PVL_MAGIC || PvlRd32(f + 4) != PVL_VERSION) return PVLR_HEADER;
-    if (PvlRd32(f + 8) != kind) return PvlKindOk(PvlRd32(f + 8)) ? PVLR_KIND : PVLR_HEADER;  // v3.61 PV361: PvlKindOk
+    if (!PvlKindOk(kind)) return PVLR_KIND;  // v3.86 PV: (the depth layer: PvdCheck)
+    if (PvlRd32(f + 8) != kind) return PvlFileKind(PvlRd32(f + 8)) ? PVLR_KIND : PVLR_HEADER;  // v3.61 PV361: PvlKindOk
     w = PvlRd32(f + 12), h = PvlRd32(f + 16), len = PvlRd32(f + 24);
     if (!PvlSizeOk(w, h)) return PVLR_HEADER;
     if (w != picW || h != picH) return PVLR_SIZE;
@@ -172,7 +177,8 @@ static void PvlPicTag(unsigned char *hdr, PvlU32 stamp)
 // (v3.61 PV361). 1 = fits
 static int PvlPath(const char *pic, int kind, char *out, size_t cap)
 {
-    const char *ext = kind == PVLK_HEAT ? ".heat" : kind == PVLK_SPIRIT ? ".spirit" : kind == PVLK_COLD ? ".cold" : NULL;
+    const char *ext = kind == PVLK_HEAT ? ".heat" : kind == PVLK_SPIRIT ? ".spirit" : kind == PVLK_COLD ? ".cold" :
+                      kind == PVLK_DEPTH ? ".depth" : NULL;  // v3.86 PV
     size_t n, i, base;
     if (!pic || !pic[0] || !ext || !out || !cap) return 0;
     n = strlen(pic);

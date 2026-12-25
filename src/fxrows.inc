@@ -122,7 +122,14 @@ static int FxrRowIn(int r)
     if (v >= 0) FxrSet(r, v, 1);
     return 0;
 }
-static int FxrRowDesc(int r) { FxrIdsMake(); if (r != FXR_DARK && FogOffNow()) return FogGreyLine(); return (int)g_fxrLine[r][FxrGet(r)]; }  // v3.84 PAGE: all rows but Darkness grey at Fog Off
+static int PvvLine(int dof);  // v3.86 PV2 (pvlive.inc): the row's line when the page's picture cannot follow the fog (0: it does)
+static int FxrRowDesc(int r)
+{
+    FxrIdsMake();
+    if (r != FXR_DARK && FogOffNow()) return FogGreyLine();
+    if (r == FXR_STYLE || r == FXR_WISPS || r == FXR_GROUND) { const int n = PvvLine(0); if (n) return n; }  // v3.86 merge
+    return (int)g_fxrLine[r][FxrGet(r)];
+}  // v3.84 PAGE: all rows but Darkness grey at Fog Off
 #define FXR_ROWFN(n) \
     static int __cdecl FxrIn##n(BYTE *c, int k) { (void)c; (void)k; return FxrRowIn(n); } \
     static int __cdecl FxrGet##n(void) { return FxrGet(n); } \

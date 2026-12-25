@@ -349,14 +349,8 @@
 #define OLW_INTERFACE_ITEM_ICONS_VD_ALWAYS           "Always: always on screen."  /* Interface / Item Icons / Always */
 #define OLW_INTERFACE_ITEM_ICONS_V_AUTO_HIDE         "Auto Hide"  /* Interface / Item Icons */
 #define OLW_INTERFACE_ITEM_ICONS_VD_AUTO_HIDE        "Auto Hide: shows itself when needed."  /* Interface / Item Icons / Auto Hide */
-#define OLW_INTERFACE_HEALTH_BARS_L                  "Health Bars"  /* Interface / Health Bars */
-#define OLW_INTERFACE_HEALTH_BARS_D                  "Health bars for monsters, and their look."  /* Interface / Health Bars */
-#define OLW_INTERFACE_CURSE_METER_L                  "Curse Meter"  /* Interface / Curse Meter */
-#define OLW_INTERFACE_CURSE_METER_D                  "A ring for companion Eileen's curse."  /* Interface / Curse Meter */
-#define OLW_INTERFACE_CURSE_METER_V_OFF              "Off"  /* Interface / Curse Meter */
-#define OLW_INTERFACE_CURSE_METER_VD_OFF             "Off: no ring."  /* Interface / Curse Meter / Off */
-#define OLW_INTERFACE_CURSE_METER_V_ON               "On"  /* Interface / Curse Meter */
-#define OLW_INTERFACE_CURSE_METER_VD_ON              "On: a ring shows Eileen's curse."  /* Interface / Curse Meter / On */
+#define OLW_INTERFACE_HUD_L                          "HUD"  /* Interface / HUD */
+#define OLW_INTERFACE_HUD_D                          "Your health, rings, belt, and the enemies' bars."  /* Interface / HUD */
 #define OLW_INTERFACE_MENU_FONT_L                    "Menu Font"  /* Interface / Menu Font */
 #define OLW_INTERFACE_MENU_FONT_D                    "The menus' and subtitles' font."  /* Interface / Menu Font */
 #define OLW_INTERFACE_MENU_FONT_V_STOCK              "Stock"  /* Interface / Menu Font */
@@ -640,15 +634,15 @@
 #define OLW_SETUP_FOG_L                              "Fog"  /* Effects > Environment / Fog */
 #define OLW_SETUP_FOG_D                              "Fog: how thick, how near, its colour and light."  /* Effects > Environment / Fog */
 #define OLW_SETUP_DARKNESS_L                         "Darkness"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_D                         "Dims the picture. Not in Night or Infrared vision."  /* Effects > Environment / Darkness */
+#define OLW_SETUP_DARKNESS_D                         "Dims the picture. Not in Night, Thermal or Infrared."  /* Effects > Environment / Darkness */
 #define OLW_SETUP_DARKNESS_V_OFF                     "Off"  /* Effects > Environment / Darkness */
 #define OLW_SETUP_DARKNESS_VD_OFF                    "Off: the game's own light."  /* Effects > Environment / Darkness / Off */
 #define OLW_SETUP_DARKNESS_V_LOW                     "Low"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_VD_LOW                    "Low: a little darker. Not in Night or Infrared."  /* Effects > Environment / Darkness / Low */
+#define OLW_SETUP_DARKNESS_VD_LOW                    "Low: a bit dim. Not in Night, Thermal or Infrared."  /* Effects > Environment / Darkness / Low */
 #define OLW_SETUP_DARKNESS_V_HIGH                    "High"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_VD_HIGH                   "High: dark; lamps matter. Not in Night or Infrared."  /* Effects > Environment / Darkness / High */
+#define OLW_SETUP_DARKNESS_VD_HIGH                   "High: very dark. Not in Night, Thermal or Infrared."  /* Effects > Environment / Darkness / High */
 #define OLW_SETUP_DARKNESS_V_PITCH_BLACK             "Pitch Black"  /* Effects > Environment / Darkness */
-#define OLW_SETUP_DARKNESS_VD_PITCH_BLACK            "Pitch Black: lights only. Not in Night or Infrared."  /* Effects > Environment / Darkness / Pitch Black */
+#define OLW_SETUP_DARKNESS_VD_PITCH_BLACK            "Pitch Black: not in Night, Thermal or Infrared."  /* Effects > Environment / Darkness / Pitch Black */
 #define OLW_SETUP_VISION_DURATION_L                  "Vision Duration"  /* Effects > Environment / Vision Duration */
 #define OLW_SETUP_VISION_DURATION_D                  "How long the key's vision lasts."  /* Effects > Environment / Vision Duration */
 #define OLW_SETUP_VISION_DURATION_V_OFF              "Off"  /* Effects > Environment / Vision Duration */
@@ -1197,26 +1191,125 @@
 #define OLW_RANDO_CHANCES_D                          "Presets, and every drop and spawn chance."  /* Gameplay > Randomizer / Chances */
 #define OLW_RANDO_ROLL_NOW_L                         "Roll Now"  /* Gameplay > Randomizer / Roll Now */
 #define OLW_RANDO_ROLL_NOW_D                         "A new seed now; loads keep it until a New Game."  /* Gameplay > Randomizer / Roll Now */
-#define OLW_HEALTHBARS_HEALTH_BARS_L                 "Health Bars"  /* Interface > Health Bars / Health Bars */
-#define OLW_HEALTHBARS_HEALTH_BARS_D                 "Health bars for monsters."  /* Interface > Health Bars / Health Bars */
-#define OLW_HEALTHBARS_HEALTH_BARS_V_OFF             "Off"  /* Interface > Health Bars / Health Bars */
-#define OLW_HEALTHBARS_HEALTH_BARS_VD_OFF            "Off: no bars."  /* Interface > Health Bars / Health Bars / Off */
-#define OLW_HEALTHBARS_HEALTH_BARS_V_TARGET          "Target"  /* Interface > Health Bars / Health Bars */
-#define OLW_HEALTHBARS_HEALTH_BARS_VD_TARGET         "Target: your target and monsters you just hit."  /* Interface > Health Bars / Health Bars / Target */
-#define OLW_HEALTHBARS_HEALTH_BARS_V_ALL             "All"  /* Interface > Health Bars / Health Bars */
-#define OLW_HEALTHBARS_HEALTH_BARS_VD_ALL            "All: every monster near you."  /* Interface > Health Bars / Health Bars / All */
-#define OLW_HEALTHBARS_OPACITY_L                     "Opacity"  /* Interface > Health Bars / Opacity */
-#define OLW_HEALTHBARS_OPACITY_D                     "How solid the bars are."  /* Interface > Health Bars / Opacity */
-#define OLW_HEALTHBARS_OPACITY_V_100                 "100 %"  /* Interface > Health Bars / Opacity */
-#define OLW_HEALTHBARS_OPACITY_VD_100                "100 %: solid bars; 10 %: barely there."  /* Interface > Health Bars / Opacity / 100 % */
-#define OLW_HEALTHBARS_OPACITY_V_90                  "90 %"  /* Interface > Health Bars / Opacity */
-#define OLW_HEALTHBARS_OPACITY_V_10                  "10 %"  /* Interface > Health Bars / Opacity */
-#define OLW_HEALTHBARS_PLACEMENT_L                   "Placement"  /* Interface > Health Bars / Placement */
-#define OLW_HEALTHBARS_PLACEMENT_D                   "Where the bars are drawn."  /* Interface > Health Bars / Placement */
-#define OLW_HEALTHBARS_PLACEMENT_V_ENEMY             "Enemy"  /* Interface > Health Bars / Placement */
-#define OLW_HEALTHBARS_PLACEMENT_VD_ENEMY            "Enemy: over each monster."  /* Interface > Health Bars / Placement / Enemy */
-#define OLW_HEALTHBARS_PLACEMENT_V_HUD               "HUD"  /* Interface > Health Bars / Placement */
-#define OLW_HEALTHBARS_PLACEMENT_VD_HUD              "HUD: a list at the right edge; your target first."  /* Interface > Health Bars / Placement / HUD */
+#define OLW_HEALTHBARS_HEALTH_BARS_L                 "Health Bars"  /* HUD > Health Bars / Health Bars */
+#define OLW_HEALTHBARS_HEALTH_BARS_D                 "Health bars for monsters."  /* HUD > Health Bars / Health Bars */
+#define OLW_HEALTHBARS_HEALTH_BARS_V_OFF             "Off"  /* HUD > Health Bars / Health Bars */
+#define OLW_HEALTHBARS_HEALTH_BARS_VD_OFF            "Off: no bars."  /* HUD > Health Bars / Health Bars / Off */
+#define OLW_HEALTHBARS_HEALTH_BARS_V_TARGET          "Target"  /* HUD > Health Bars / Health Bars */
+#define OLW_HEALTHBARS_HEALTH_BARS_VD_TARGET         "Target: your target and monsters you just hit."  /* HUD > Health Bars / Health Bars / Target */
+#define OLW_HEALTHBARS_HEALTH_BARS_V_ALL             "All"  /* HUD > Health Bars / Health Bars */
+#define OLW_HEALTHBARS_HEALTH_BARS_VD_ALL            "All: every monster near you."  /* HUD > Health Bars / Health Bars / All */
+#define OLW_HEALTHBARS_OPACITY_L                     "Opacity"  /* HUD > Health Bars / Opacity */
+#define OLW_HEALTHBARS_OPACITY_D                     "How solid the bars are."  /* HUD > Health Bars / Opacity */
+#define OLW_HEALTHBARS_OPACITY_V_100                 "100 %"  /* HUD > Health Bars / Opacity */
+#define OLW_HEALTHBARS_OPACITY_VD_100                "100 %: solid bars; 10 %: barely there."  /* HUD > Health Bars / Opacity / 100 % */
+#define OLW_HEALTHBARS_OPACITY_V_90                  "90 %"  /* HUD > Health Bars / Opacity */
+#define OLW_HEALTHBARS_OPACITY_V_10                  "10 %"  /* HUD > Health Bars / Opacity */
+#define OLW_HEALTHBARS_PLACEMENT_L                   "Placement"  /* HUD > Health Bars / Placement */
+#define OLW_HEALTHBARS_PLACEMENT_D                   "Where the bars are drawn."  /* HUD > Health Bars / Placement */
+#define OLW_HEALTHBARS_PLACEMENT_V_ENEMY             "Enemy"  /* HUD > Health Bars / Placement */
+#define OLW_HEALTHBARS_PLACEMENT_VD_ENEMY            "Enemy: over each monster."  /* HUD > Health Bars / Placement / Enemy */
+#define OLW_HEALTHBARS_PLACEMENT_V_HUD               "HUD"  /* HUD > Health Bars / Placement */
+#define OLW_HEALTHBARS_PLACEMENT_VD_HUD              "HUD: a list at the right edge; your target first."  /* HUD > Health Bars / Placement / HUD */
+#define OLW_HUD_HUD_STYLE_L                          "HUD Style"  /* Interface > HUD / HUD Style */
+#define OLW_HUD_HUD_STYLE_D                          "Who draws your health, charge and curse."  /* Interface > HUD / HUD Style */
+#define OLW_HUD_HUD_STYLE_V_STOCK                    "Stock"  /* Interface > HUD / HUD Style */
+#define OLW_HUD_HUD_STYLE_VD_STOCK                   "Stock: the game's own health gauge."  /* Interface > HUD / HUD Style / Stock */
+#define OLW_HUD_HUD_STYLE_V_GLASS                    "Glass"  /* Interface > HUD / HUD Style */
+#define OLW_HUD_HUD_STYLE_VD_GLASS                   "Glass: a plus of liquid behind glass."  /* Interface > HUD / HUD Style / Glass */
+#define OLW_HUD_HUD_STYLE_V_GRUNGE                   "Grunge"  /* Interface > HUD / HUD Style */
+#define OLW_HUD_HUD_STYLE_VD_GRUNGE                  "Grunge: scratched blue steel with dried blood."  /* Interface > HUD / HUD Style / Grunge */
+#define OLW_HUD_HUD_STYLE_V_ABSTRACT                 "Abstract"  /* Interface > HUD / HUD Style */
+#define OLW_HUD_HUD_STYLE_VD_ABSTRACT                "Abstract: a plus of stained-glass panes."  /* Interface > HUD / HUD Style / Abstract */
+#define OLW_HUD_HUD_STYLE_V_FLAT                     "Flat"  /* Interface > HUD / HUD Style */
+#define OLW_HUD_HUD_STYLE_VD_FLAT                    "Flat: a plain plus, easy to read."  /* Interface > HUD / HUD Style / Flat */
+#define OLW_HUD_COLOURS_L                            "Colours"  /* Interface > HUD / Colours */
+#define OLW_HUD_COLOURS_D                            "The colours of the plus, the ring and the belt."  /* Interface > HUD / Colours */
+#define OLW_HUD_SIZE_L                               "Size"  /* Interface > HUD / Size */
+#define OLW_HUD_SIZE_D                               "Size of the health plus and its rings."  /* Interface > HUD / Size */
+#define OLW_HUD_SIZE_V_50                            "50 %"  /* Interface > HUD / Size */
+#define OLW_HUD_SIZE_V_75                            "75 %"  /* Interface > HUD / Size */
+#define OLW_HUD_SIZE_V_100                           "100 %"  /* Interface > HUD / Size */
+#define OLW_HUD_SIZE_VD_100                          "100 %: the usual size; 50 % to 200 %."  /* Interface > HUD / Size / 100 % */
+#define OLW_HUD_SIZE_V_125                           "125 %"  /* Interface > HUD / Size */
+#define OLW_HUD_SIZE_V_150                           "150 %"  /* Interface > HUD / Size */
+#define OLW_HUD_SIZE_V_175                           "175 %"  /* Interface > HUD / Size */
+#define OLW_HUD_SIZE_V_200                           "200 %"  /* Interface > HUD / Size */
+#define OLW_HUD_OPACITY_L                            "Opacity"  /* Interface > HUD / Opacity */
+#define OLW_HUD_OPACITY_D                            "How solid the HUD is."  /* Interface > HUD / Opacity */
+#define OLW_HUD_OPACITY_V_100                        "100 %"  /* Interface > HUD / Opacity */
+#define OLW_HUD_OPACITY_VD_100                       "100 %: solid; 10 %: barely there."  /* Interface > HUD / Opacity / 100 % */
+#define OLW_HUD_OPACITY_V_90                         "90 %"  /* Interface > HUD / Opacity */
+#define OLW_HUD_OPACITY_V_80                         "80 %"  /* Interface > HUD / Opacity */
+#define OLW_HUD_OPACITY_V_70                         "70 %"  /* Interface > HUD / Opacity */
+#define OLW_HUD_OPACITY_V_60                         "60 %"  /* Interface > HUD / Opacity */
+#define OLW_HUD_OPACITY_V_50                         "50 %"  /* Interface > HUD / Opacity */
+#define OLW_HUD_OPACITY_V_40                         "40 %"  /* Interface > HUD / Opacity */
+#define OLW_HUD_OPACITY_V_30                         "30 %"  /* Interface > HUD / Opacity */
+#define OLW_HUD_OPACITY_V_20                         "20 %"  /* Interface > HUD / Opacity */
+#define OLW_HUD_OPACITY_V_10                         "10 %"  /* Interface > HUD / Opacity */
+#define OLW_HUD_CHARGE_RING_L                        "Charge Ring"  /* Interface > HUD / Charge Ring */
+#define OLW_HUD_CHARGE_RING_D                        "The ring for your charged attack."  /* Interface > HUD / Charge Ring */
+#define OLW_HUD_CHARGE_RING_V_ALWAYS                 "Always"  /* Interface > HUD / Charge Ring */
+#define OLW_HUD_CHARGE_RING_VD_ALWAYS                "Always: the ring is always there."  /* Interface > HUD / Charge Ring / Always */
+#define OLW_HUD_CHARGE_RING_V_CHARGING               "Charging"  /* Interface > HUD / Charge Ring */
+#define OLW_HUD_CHARGE_RING_VD_CHARGING              "Charging: only while you charge."  /* Interface > HUD / Charge Ring / Charging */
+#define OLW_HUD_CHARGE_RING_V_OFF                    "Off"  /* Interface > HUD / Charge Ring */
+#define OLW_HUD_CHARGE_RING_VD_OFF                   "Off: no ring."  /* Interface > HUD / Charge Ring / Off */
+#define OLW_HUD_REGEN_EFFECT_L                       "Regen Effect"  /* Interface > HUD / Regen Effect */
+#define OLW_HUD_REGEN_EFFECT_D                       "A drip on the plus while you heal."  /* Interface > HUD / Regen Effect */
+#define OLW_HUD_REGEN_EFFECT_V_OFF                   "Off"  /* Interface > HUD / Regen Effect */
+#define OLW_HUD_REGEN_EFFECT_VD_OFF                  "Off: no drip."  /* Interface > HUD / Regen Effect / Off */
+#define OLW_HUD_REGEN_EFFECT_V_ON                    "On"  /* Interface > HUD / Regen Effect */
+#define OLW_HUD_REGEN_EFFECT_VD_ON                   "On: it drips while you heal."  /* Interface > HUD / Regen Effect / On */
+#define OLW_HUD_REGEN_EFFECT_V_ALWAYS                "Always"  /* Interface > HUD / Regen Effect */
+#define OLW_HUD_REGEN_EFFECT_VD_ALWAYS               "Always: it never stops."  /* Interface > HUD / Regen Effect / Always */
+#define OLW_HUD_CURSE_METER_L                        "Curse Meter"  /* Interface > HUD / Curse Meter */
+#define OLW_HUD_CURSE_METER_D                        "A ring for Eileen's curse."  /* Interface > HUD / Curse Meter */
+#define OLW_HUD_CURSE_METER_V_OFF                    "Off"  /* Interface > HUD / Curse Meter */
+#define OLW_HUD_CURSE_METER_VD_OFF                   "Off: no ring."  /* Interface > HUD / Curse Meter / Off */
+#define OLW_HUD_CURSE_METER_V_ALWAYS                 "Always"  /* Interface > HUD / Curse Meter */
+#define OLW_HUD_CURSE_METER_VD_ALWAYS                "Always: the ring is always there."  /* Interface > HUD / Curse Meter / Always */
+#define OLW_HUD_CURSE_METER_V_WITH_CURSE             "With Curse"  /* Interface > HUD / Curse Meter */
+#define OLW_HUD_CURSE_METER_VD_WITH_CURSE            "With Curse: only while Eileen is cursed."  /* Interface > HUD / Curse Meter / With Curse */
+#define OLW_HUD_EXAMINE_ICON_L                       "Examine Icon"  /* Interface > HUD / Examine Icon */
+#define OLW_HUD_EXAMINE_ICON_D                       "The examine icon in Room 302."  /* Interface > HUD / Examine Icon */
+#define OLW_HUD_EXAMINE_ICON_V_EYE                   "Eye"  /* Interface > HUD / Examine Icon */
+#define OLW_HUD_EXAMINE_ICON_VD_EYE                  "Eye: the game's own icon."  /* Interface > HUD / Examine Icon / Eye */
+#define OLW_HUD_EXAMINE_ICON_V_HAND                  "Hand"  /* Interface > HUD / Examine Icon */
+#define OLW_HUD_EXAMINE_ICON_VD_HAND                 "Hand: a hand, clear of the health plus."  /* Interface > HUD / Examine Icon / Hand */
+#define OLW_HUD_HEALTH_BARS_L                        "Health Bars"  /* Interface > HUD / Health Bars */
+#define OLW_HUD_HEALTH_BARS_D                        "Health bars for monsters, and their look."  /* Interface > HUD / Health Bars */
+#define OLW_HUDCOLOURS_HEALTH_L                      "Health"  /* HUD > Colours / Health */
+#define OLW_HUDCOLOURS_HEALTH_D                      "The colour of the health plus."  /* HUD > Colours / Health */
+#define OLW_HUDCOLOURS_HEALTH_V_PINK                 "Pink"  /* HUD > Colours / Health */
+#define OLW_HUDCOLOURS_HEALTH_V_CYAN                 "Cyan"  /* HUD > Colours / Health */
+#define OLW_HUDCOLOURS_HEALTH_V_GOLD                 "Gold"  /* HUD > Colours / Health */
+#define OLW_HUDCOLOURS_HEALTH_V_RED                  "Red"  /* HUD > Colours / Health */
+#define OLW_HUDCOLOURS_HEALTH_V_GREEN                "Green"  /* HUD > Colours / Health */
+#define OLW_HUDCOLOURS_HEALTH_V_SILVER               "Silver"  /* HUD > Colours / Health */
+#define OLW_HUDCOLOURS_OUTLINE_L                     "Outline"  /* HUD > Colours / Outline */
+#define OLW_HUDCOLOURS_OUTLINE_D                     "The colour of the plus's outline."  /* HUD > Colours / Outline */
+#define OLW_HUDCOLOURS_OUTLINE_V_PINK                "Pink"  /* HUD > Colours / Outline */
+#define OLW_HUDCOLOURS_OUTLINE_V_CYAN                "Cyan"  /* HUD > Colours / Outline */
+#define OLW_HUDCOLOURS_OUTLINE_V_GOLD                "Gold"  /* HUD > Colours / Outline */
+#define OLW_HUDCOLOURS_OUTLINE_V_RED                 "Red"  /* HUD > Colours / Outline */
+#define OLW_HUDCOLOURS_OUTLINE_V_GREEN               "Green"  /* HUD > Colours / Outline */
+#define OLW_HUDCOLOURS_OUTLINE_V_SILVER              "Silver"  /* HUD > Colours / Outline */
+#define OLW_HUDCOLOURS_RING_L                        "Ring"  /* HUD > Colours / Ring */
+#define OLW_HUDCOLOURS_RING_D                        "The colour of the charge ring."  /* HUD > Colours / Ring */
+#define OLW_HUDCOLOURS_RING_V_PINK                   "Pink"  /* HUD > Colours / Ring */
+#define OLW_HUDCOLOURS_RING_V_CYAN                   "Cyan"  /* HUD > Colours / Ring */
+#define OLW_HUDCOLOURS_RING_V_GOLD                   "Gold"  /* HUD > Colours / Ring */
+#define OLW_HUDCOLOURS_RING_V_RED                    "Red"  /* HUD > Colours / Ring */
+#define OLW_HUDCOLOURS_RING_V_GREEN                  "Green"  /* HUD > Colours / Ring */
+#define OLW_HUDCOLOURS_RING_V_SILVER                 "Silver"  /* HUD > Colours / Ring */
+#define OLW_HUDCOLOURS_BELT_COLOURS_L                "Belt Colours"  /* HUD > Colours / Belt Colours */
+#define OLW_HUDCOLOURS_BELT_COLOURS_D                "The colour of the belt's cursor."  /* HUD > Colours / Belt Colours */
+#define OLW_HUDCOLOURS_BELT_COLOURS_V_STOCK          "Stock"  /* HUD > Colours / Belt Colours */
+#define OLW_HUDCOLOURS_BELT_COLOURS_VD_STOCK         "Stock: the game's own cursor colour."  /* HUD > Colours / Belt Colours / Stock */
+#define OLW_HUDCOLOURS_BELT_COLOURS_V_BY_TYPE        "By Type"  /* HUD > Colours / Belt Colours */
+#define OLW_HUDCOLOURS_BELT_COLOURS_VD_BY_TYPE       "By Type: white on weapons, blue on items."  /* HUD > Colours / Belt Colours / By Type */
 #define OLW_CHANCES_PRESET_L                         "Preset"  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_D                         "Enter loads it; see the table."  /* Randomizer > Chances / Preset */
 #define OLW_CHANCES_PRESET_V_VANILLA                 "Vanilla"  /* Randomizer > Chances / Preset */
@@ -1578,6 +1671,10 @@
 #define OLW_BACK_ENVIRONMENT                         "Back to Environment."  /* R1 */
 #define OLW_STEERING_MOUSE_GREY                      "Needs Mouse Camera on."  /* R1 */
 #define OLW_ENEMIES_SEEN_IN_VISIONS_GREY             "Needs Obscure Victims on."  /* R1 */
+#define OLW_T_HUD                                    "HUD"  /* R1 */
+#define OLW_T_COLOURS                                "Colours"  /* R1 */
+#define OLW_BACK_HUD                                 "Back to HUD."  /* R1 */
+#define OLW_HUD_GREY                                 "Needs a HUD Style."  /* R1 */
 
 // every text with its kind (L label, V value, D description, T title, S a sentence added to a description)
 #define OL_WORDS_LIST(X) \
@@ -1925,14 +2022,8 @@
     X('D', OLW_INTERFACE_ITEM_ICONS_VD_ALWAYS, "OLW_INTERFACE_ITEM_ICONS_VD_ALWAYS") \
     X('V', OLW_INTERFACE_ITEM_ICONS_V_AUTO_HIDE, "OLW_INTERFACE_ITEM_ICONS_V_AUTO_HIDE") \
     X('D', OLW_INTERFACE_ITEM_ICONS_VD_AUTO_HIDE, "OLW_INTERFACE_ITEM_ICONS_VD_AUTO_HIDE") \
-    X('L', OLW_INTERFACE_HEALTH_BARS_L, "OLW_INTERFACE_HEALTH_BARS_L") \
-    X('D', OLW_INTERFACE_HEALTH_BARS_D, "OLW_INTERFACE_HEALTH_BARS_D") \
-    X('L', OLW_INTERFACE_CURSE_METER_L, "OLW_INTERFACE_CURSE_METER_L") \
-    X('D', OLW_INTERFACE_CURSE_METER_D, "OLW_INTERFACE_CURSE_METER_D") \
-    X('V', OLW_INTERFACE_CURSE_METER_V_OFF, "OLW_INTERFACE_CURSE_METER_V_OFF") \
-    X('D', OLW_INTERFACE_CURSE_METER_VD_OFF, "OLW_INTERFACE_CURSE_METER_VD_OFF") \
-    X('V', OLW_INTERFACE_CURSE_METER_V_ON, "OLW_INTERFACE_CURSE_METER_V_ON") \
-    X('D', OLW_INTERFACE_CURSE_METER_VD_ON, "OLW_INTERFACE_CURSE_METER_VD_ON") \
+    X('L', OLW_INTERFACE_HUD_L, "OLW_INTERFACE_HUD_L") \
+    X('D', OLW_INTERFACE_HUD_D, "OLW_INTERFACE_HUD_D") \
     X('L', OLW_INTERFACE_MENU_FONT_L, "OLW_INTERFACE_MENU_FONT_L") \
     X('D', OLW_INTERFACE_MENU_FONT_D, "OLW_INTERFACE_MENU_FONT_D") \
     X('V', OLW_INTERFACE_MENU_FONT_V_STOCK, "OLW_INTERFACE_MENU_FONT_V_STOCK") \
@@ -2793,6 +2884,105 @@
     X('D', OLW_HEALTHBARS_PLACEMENT_VD_ENEMY, "OLW_HEALTHBARS_PLACEMENT_VD_ENEMY") \
     X('V', OLW_HEALTHBARS_PLACEMENT_V_HUD, "OLW_HEALTHBARS_PLACEMENT_V_HUD") \
     X('D', OLW_HEALTHBARS_PLACEMENT_VD_HUD, "OLW_HEALTHBARS_PLACEMENT_VD_HUD") \
+    X('L', OLW_HUD_HUD_STYLE_L, "OLW_HUD_HUD_STYLE_L") \
+    X('D', OLW_HUD_HUD_STYLE_D, "OLW_HUD_HUD_STYLE_D") \
+    X('V', OLW_HUD_HUD_STYLE_V_STOCK, "OLW_HUD_HUD_STYLE_V_STOCK") \
+    X('D', OLW_HUD_HUD_STYLE_VD_STOCK, "OLW_HUD_HUD_STYLE_VD_STOCK") \
+    X('V', OLW_HUD_HUD_STYLE_V_GLASS, "OLW_HUD_HUD_STYLE_V_GLASS") \
+    X('D', OLW_HUD_HUD_STYLE_VD_GLASS, "OLW_HUD_HUD_STYLE_VD_GLASS") \
+    X('V', OLW_HUD_HUD_STYLE_V_GRUNGE, "OLW_HUD_HUD_STYLE_V_GRUNGE") \
+    X('D', OLW_HUD_HUD_STYLE_VD_GRUNGE, "OLW_HUD_HUD_STYLE_VD_GRUNGE") \
+    X('V', OLW_HUD_HUD_STYLE_V_ABSTRACT, "OLW_HUD_HUD_STYLE_V_ABSTRACT") \
+    X('D', OLW_HUD_HUD_STYLE_VD_ABSTRACT, "OLW_HUD_HUD_STYLE_VD_ABSTRACT") \
+    X('V', OLW_HUD_HUD_STYLE_V_FLAT, "OLW_HUD_HUD_STYLE_V_FLAT") \
+    X('D', OLW_HUD_HUD_STYLE_VD_FLAT, "OLW_HUD_HUD_STYLE_VD_FLAT") \
+    X('L', OLW_HUD_COLOURS_L, "OLW_HUD_COLOURS_L") \
+    X('D', OLW_HUD_COLOURS_D, "OLW_HUD_COLOURS_D") \
+    X('L', OLW_HUD_SIZE_L, "OLW_HUD_SIZE_L") \
+    X('D', OLW_HUD_SIZE_D, "OLW_HUD_SIZE_D") \
+    X('V', OLW_HUD_SIZE_V_50, "OLW_HUD_SIZE_V_50") \
+    X('V', OLW_HUD_SIZE_V_75, "OLW_HUD_SIZE_V_75") \
+    X('V', OLW_HUD_SIZE_V_100, "OLW_HUD_SIZE_V_100") \
+    X('D', OLW_HUD_SIZE_VD_100, "OLW_HUD_SIZE_VD_100") \
+    X('V', OLW_HUD_SIZE_V_125, "OLW_HUD_SIZE_V_125") \
+    X('V', OLW_HUD_SIZE_V_150, "OLW_HUD_SIZE_V_150") \
+    X('V', OLW_HUD_SIZE_V_175, "OLW_HUD_SIZE_V_175") \
+    X('V', OLW_HUD_SIZE_V_200, "OLW_HUD_SIZE_V_200") \
+    X('L', OLW_HUD_OPACITY_L, "OLW_HUD_OPACITY_L") \
+    X('D', OLW_HUD_OPACITY_D, "OLW_HUD_OPACITY_D") \
+    X('V', OLW_HUD_OPACITY_V_100, "OLW_HUD_OPACITY_V_100") \
+    X('D', OLW_HUD_OPACITY_VD_100, "OLW_HUD_OPACITY_VD_100") \
+    X('V', OLW_HUD_OPACITY_V_90, "OLW_HUD_OPACITY_V_90") \
+    X('V', OLW_HUD_OPACITY_V_80, "OLW_HUD_OPACITY_V_80") \
+    X('V', OLW_HUD_OPACITY_V_70, "OLW_HUD_OPACITY_V_70") \
+    X('V', OLW_HUD_OPACITY_V_60, "OLW_HUD_OPACITY_V_60") \
+    X('V', OLW_HUD_OPACITY_V_50, "OLW_HUD_OPACITY_V_50") \
+    X('V', OLW_HUD_OPACITY_V_40, "OLW_HUD_OPACITY_V_40") \
+    X('V', OLW_HUD_OPACITY_V_30, "OLW_HUD_OPACITY_V_30") \
+    X('V', OLW_HUD_OPACITY_V_20, "OLW_HUD_OPACITY_V_20") \
+    X('V', OLW_HUD_OPACITY_V_10, "OLW_HUD_OPACITY_V_10") \
+    X('L', OLW_HUD_CHARGE_RING_L, "OLW_HUD_CHARGE_RING_L") \
+    X('D', OLW_HUD_CHARGE_RING_D, "OLW_HUD_CHARGE_RING_D") \
+    X('V', OLW_HUD_CHARGE_RING_V_ALWAYS, "OLW_HUD_CHARGE_RING_V_ALWAYS") \
+    X('D', OLW_HUD_CHARGE_RING_VD_ALWAYS, "OLW_HUD_CHARGE_RING_VD_ALWAYS") \
+    X('V', OLW_HUD_CHARGE_RING_V_CHARGING, "OLW_HUD_CHARGE_RING_V_CHARGING") \
+    X('D', OLW_HUD_CHARGE_RING_VD_CHARGING, "OLW_HUD_CHARGE_RING_VD_CHARGING") \
+    X('V', OLW_HUD_CHARGE_RING_V_OFF, "OLW_HUD_CHARGE_RING_V_OFF") \
+    X('D', OLW_HUD_CHARGE_RING_VD_OFF, "OLW_HUD_CHARGE_RING_VD_OFF") \
+    X('L', OLW_HUD_REGEN_EFFECT_L, "OLW_HUD_REGEN_EFFECT_L") \
+    X('D', OLW_HUD_REGEN_EFFECT_D, "OLW_HUD_REGEN_EFFECT_D") \
+    X('V', OLW_HUD_REGEN_EFFECT_V_OFF, "OLW_HUD_REGEN_EFFECT_V_OFF") \
+    X('D', OLW_HUD_REGEN_EFFECT_VD_OFF, "OLW_HUD_REGEN_EFFECT_VD_OFF") \
+    X('V', OLW_HUD_REGEN_EFFECT_V_ON, "OLW_HUD_REGEN_EFFECT_V_ON") \
+    X('D', OLW_HUD_REGEN_EFFECT_VD_ON, "OLW_HUD_REGEN_EFFECT_VD_ON") \
+    X('V', OLW_HUD_REGEN_EFFECT_V_ALWAYS, "OLW_HUD_REGEN_EFFECT_V_ALWAYS") \
+    X('D', OLW_HUD_REGEN_EFFECT_VD_ALWAYS, "OLW_HUD_REGEN_EFFECT_VD_ALWAYS") \
+    X('L', OLW_HUD_CURSE_METER_L, "OLW_HUD_CURSE_METER_L") \
+    X('D', OLW_HUD_CURSE_METER_D, "OLW_HUD_CURSE_METER_D") \
+    X('V', OLW_HUD_CURSE_METER_V_OFF, "OLW_HUD_CURSE_METER_V_OFF") \
+    X('D', OLW_HUD_CURSE_METER_VD_OFF, "OLW_HUD_CURSE_METER_VD_OFF") \
+    X('V', OLW_HUD_CURSE_METER_V_ALWAYS, "OLW_HUD_CURSE_METER_V_ALWAYS") \
+    X('D', OLW_HUD_CURSE_METER_VD_ALWAYS, "OLW_HUD_CURSE_METER_VD_ALWAYS") \
+    X('V', OLW_HUD_CURSE_METER_V_WITH_CURSE, "OLW_HUD_CURSE_METER_V_WITH_CURSE") \
+    X('D', OLW_HUD_CURSE_METER_VD_WITH_CURSE, "OLW_HUD_CURSE_METER_VD_WITH_CURSE") \
+    X('L', OLW_HUD_EXAMINE_ICON_L, "OLW_HUD_EXAMINE_ICON_L") \
+    X('D', OLW_HUD_EXAMINE_ICON_D, "OLW_HUD_EXAMINE_ICON_D") \
+    X('V', OLW_HUD_EXAMINE_ICON_V_EYE, "OLW_HUD_EXAMINE_ICON_V_EYE") \
+    X('D', OLW_HUD_EXAMINE_ICON_VD_EYE, "OLW_HUD_EXAMINE_ICON_VD_EYE") \
+    X('V', OLW_HUD_EXAMINE_ICON_V_HAND, "OLW_HUD_EXAMINE_ICON_V_HAND") \
+    X('D', OLW_HUD_EXAMINE_ICON_VD_HAND, "OLW_HUD_EXAMINE_ICON_VD_HAND") \
+    X('L', OLW_HUD_HEALTH_BARS_L, "OLW_HUD_HEALTH_BARS_L") \
+    X('D', OLW_HUD_HEALTH_BARS_D, "OLW_HUD_HEALTH_BARS_D") \
+    X('L', OLW_HUDCOLOURS_HEALTH_L, "OLW_HUDCOLOURS_HEALTH_L") \
+    X('D', OLW_HUDCOLOURS_HEALTH_D, "OLW_HUDCOLOURS_HEALTH_D") \
+    X('V', OLW_HUDCOLOURS_HEALTH_V_PINK, "OLW_HUDCOLOURS_HEALTH_V_PINK") \
+    X('V', OLW_HUDCOLOURS_HEALTH_V_CYAN, "OLW_HUDCOLOURS_HEALTH_V_CYAN") \
+    X('V', OLW_HUDCOLOURS_HEALTH_V_GOLD, "OLW_HUDCOLOURS_HEALTH_V_GOLD") \
+    X('V', OLW_HUDCOLOURS_HEALTH_V_RED, "OLW_HUDCOLOURS_HEALTH_V_RED") \
+    X('V', OLW_HUDCOLOURS_HEALTH_V_GREEN, "OLW_HUDCOLOURS_HEALTH_V_GREEN") \
+    X('V', OLW_HUDCOLOURS_HEALTH_V_SILVER, "OLW_HUDCOLOURS_HEALTH_V_SILVER") \
+    X('L', OLW_HUDCOLOURS_OUTLINE_L, "OLW_HUDCOLOURS_OUTLINE_L") \
+    X('D', OLW_HUDCOLOURS_OUTLINE_D, "OLW_HUDCOLOURS_OUTLINE_D") \
+    X('V', OLW_HUDCOLOURS_OUTLINE_V_PINK, "OLW_HUDCOLOURS_OUTLINE_V_PINK") \
+    X('V', OLW_HUDCOLOURS_OUTLINE_V_CYAN, "OLW_HUDCOLOURS_OUTLINE_V_CYAN") \
+    X('V', OLW_HUDCOLOURS_OUTLINE_V_GOLD, "OLW_HUDCOLOURS_OUTLINE_V_GOLD") \
+    X('V', OLW_HUDCOLOURS_OUTLINE_V_RED, "OLW_HUDCOLOURS_OUTLINE_V_RED") \
+    X('V', OLW_HUDCOLOURS_OUTLINE_V_GREEN, "OLW_HUDCOLOURS_OUTLINE_V_GREEN") \
+    X('V', OLW_HUDCOLOURS_OUTLINE_V_SILVER, "OLW_HUDCOLOURS_OUTLINE_V_SILVER") \
+    X('L', OLW_HUDCOLOURS_RING_L, "OLW_HUDCOLOURS_RING_L") \
+    X('D', OLW_HUDCOLOURS_RING_D, "OLW_HUDCOLOURS_RING_D") \
+    X('V', OLW_HUDCOLOURS_RING_V_PINK, "OLW_HUDCOLOURS_RING_V_PINK") \
+    X('V', OLW_HUDCOLOURS_RING_V_CYAN, "OLW_HUDCOLOURS_RING_V_CYAN") \
+    X('V', OLW_HUDCOLOURS_RING_V_GOLD, "OLW_HUDCOLOURS_RING_V_GOLD") \
+    X('V', OLW_HUDCOLOURS_RING_V_RED, "OLW_HUDCOLOURS_RING_V_RED") \
+    X('V', OLW_HUDCOLOURS_RING_V_GREEN, "OLW_HUDCOLOURS_RING_V_GREEN") \
+    X('V', OLW_HUDCOLOURS_RING_V_SILVER, "OLW_HUDCOLOURS_RING_V_SILVER") \
+    X('L', OLW_HUDCOLOURS_BELT_COLOURS_L, "OLW_HUDCOLOURS_BELT_COLOURS_L") \
+    X('D', OLW_HUDCOLOURS_BELT_COLOURS_D, "OLW_HUDCOLOURS_BELT_COLOURS_D") \
+    X('V', OLW_HUDCOLOURS_BELT_COLOURS_V_STOCK, "OLW_HUDCOLOURS_BELT_COLOURS_V_STOCK") \
+    X('D', OLW_HUDCOLOURS_BELT_COLOURS_VD_STOCK, "OLW_HUDCOLOURS_BELT_COLOURS_VD_STOCK") \
+    X('V', OLW_HUDCOLOURS_BELT_COLOURS_V_BY_TYPE, "OLW_HUDCOLOURS_BELT_COLOURS_V_BY_TYPE") \
+    X('D', OLW_HUDCOLOURS_BELT_COLOURS_VD_BY_TYPE, "OLW_HUDCOLOURS_BELT_COLOURS_VD_BY_TYPE") \
     X('L', OLW_CHANCES_PRESET_L, "OLW_CHANCES_PRESET_L") \
     X('D', OLW_CHANCES_PRESET_D, "OLW_CHANCES_PRESET_D") \
     X('V', OLW_CHANCES_PRESET_V_VANILLA, "OLW_CHANCES_PRESET_V_VANILLA") \
@@ -3154,6 +3344,10 @@
     X('D', OLW_BACK_ENVIRONMENT, "OLW_BACK_ENVIRONMENT") \
     X('D', OLW_STEERING_MOUSE_GREY, "OLW_STEERING_MOUSE_GREY") \
     X('D', OLW_ENEMIES_SEEN_IN_VISIONS_GREY, "OLW_ENEMIES_SEEN_IN_VISIONS_GREY") \
+    X('T', OLW_T_HUD, "OLW_T_HUD") \
+    X('T', OLW_T_COLOURS, "OLW_T_COLOURS") \
+    X('D', OLW_BACK_HUD, "OLW_BACK_HUD") \
+    X('D', OLW_HUD_GREY, "OLW_HUD_GREY") \
 
 // the screen words that differ from the ini words (PLAN section 7): the row shows the screen word, the ini keeps its
 // own; a value outside a map shows as it is written
@@ -3194,7 +3388,7 @@ enum {
     OLM_ENEMIES_DOOR_CHASE,  /* Gameplay > Enemies > Door Chase: [Gameplay] EnemyFollow */
     OLM_ENEMIES_REVEAL_METHOD,  /* Gameplay > Enemies > Reveal Method: [Gameplay] FadeIn */
     OLM_POWERS_ECHO_DOUBLES,  /* Gameplay > Powers > Echo Doubles: [Gameplay] Echo */
-    OLM_HEALTHBARS_HEALTH_BARS,  /* Interface > Health Bars > Health Bars: [Gameplay] EnemyHealthBars (key and words kept) */
+    OLM_HEALTHBARS_HEALTH_BARS,  /* HUD > Health Bars > Health Bars: [Gameplay] EnemyHealthBars (key and words kept) */
     OLM_DROPS_DROP_RATE,  /* Chances > Enemy Drops > Drop Rate: [Gameplay] SupplyDrops (key and words kept: Off / Very Rare / Rare / Normal / Abundant; v3.83: Very Rare is new, x0.25) */
     OLM_RARITY_RARITY,  /* Chances > Item Rarity > Rarity: [DropRarity] <Item> (new section; Common / Uncommon / Rare / Legendary / Mythic / Weapon; absent = the default) */
     OLM_ENEMYSPAWNS_GHOSTS_APPEAR,  /* Chances > Enemy Spawns > Ghosts Appear: [Randomizer] StoryGhosts */
@@ -3234,11 +3428,11 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("enemies", "Gameplay > Enemies", "gameplay") \
     X("powers", "Gameplay > Powers", "gameplay") \
     X("rando", "Gameplay > Randomizer", "gameplay") \
-    X("healthbars", "Interface > Health Bars", "interface") \
+    X("healthbars", "HUD > Health Bars", "hud") \
+    X("hud", "Interface > HUD", "interface") \
+    X("hudcolours", "HUD > Colours", "hud") \
     X("free25", "Unused", "gameplay") \
     X("free26", "Unused", "gameplay") \
-    X("free27", "Unused", "gameplay") \
-    X("free28", "Unused", "gameplay") \
     X("free29", "Unused", "gameplay") \
     X("free30", "Unused", "gameplay") \
     X("free31", "Unused", "gameplay") \
@@ -3318,8 +3512,7 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("interface", "Language", 'v', "") \
     X("interface", "Health Gauge", 'v', "") \
     X("interface", "Item Icons", 'v', "") \
-    X("interface", "Health Bars", 'f', "healthbars") \
-    X("interface", "Curse Meter", 'v', "") \
+    X("interface", "HUD", 'f', "hud") \
     X("interface", "Menu Font", 'v', "") \
     X("interface", "Start-Up", 'v', "") \
     X("interface", "Subtitles", 'f', "subtitles") \
@@ -3443,6 +3636,19 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("healthbars", "Health Bars", 'v', "") \
     X("healthbars", "Opacity", 'v', "") \
     X("healthbars", "Placement", 'v', "") \
+    X("hud", "HUD Style", 'v', "") \
+    X("hud", "Colours", 'f', "hudcolours") \
+    X("hud", "Size", 'v', "") \
+    X("hud", "Opacity", 'v', "") \
+    X("hud", "Charge Ring", 'v', "") \
+    X("hud", "Regen Effect", 'v', "") \
+    X("hud", "Curse Meter", 'v', "") \
+    X("hud", "Examine Icon", 'v', "") \
+    X("hud", "Health Bars", 'f', "healthbars") \
+    X("hudcolours", "Health", 'v', "") \
+    X("hudcolours", "Outline", 'v', "") \
+    X("hudcolours", "Ring", 'v', "") \
+    X("hudcolours", "Belt Colours", 'v', "") \
     X("chances", "Preset", 'v', "") \
     X("chances", "Enemy Drops", 'f', "drops") \
     X("chances", "Item Rarity", 'f', "rarity") \
@@ -3560,8 +3766,6 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("interface", "Health Gauge", OLW_INTERFACE_HEALTH_GAUGE_D, OLW_INTERFACE_HEALTH_GAUGE_V_AUTO_HIDE, OLW_INTERFACE_HEALTH_GAUGE_VD_AUTO_HIDE) \
     X("interface", "Item Icons", OLW_INTERFACE_ITEM_ICONS_D, OLW_INTERFACE_ITEM_ICONS_V_ALWAYS, OLW_INTERFACE_ITEM_ICONS_VD_ALWAYS) \
     X("interface", "Item Icons", OLW_INTERFACE_ITEM_ICONS_D, OLW_INTERFACE_ITEM_ICONS_V_AUTO_HIDE, OLW_INTERFACE_ITEM_ICONS_VD_AUTO_HIDE) \
-    X("interface", "Curse Meter", OLW_INTERFACE_CURSE_METER_D, OLW_INTERFACE_CURSE_METER_V_OFF, OLW_INTERFACE_CURSE_METER_VD_OFF) \
-    X("interface", "Curse Meter", OLW_INTERFACE_CURSE_METER_D, OLW_INTERFACE_CURSE_METER_V_ON, OLW_INTERFACE_CURSE_METER_VD_ON) \
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_STOCK, OLW_INTERFACE_MENU_FONT_VD_STOCK) \
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_EB_GARAMOND, OLW_INTERFACE_MENU_FONT_VD_EB_GARAMOND) \
     X("interface", "Menu Font", OLW_INTERFACE_MENU_FONT_D, OLW_INTERFACE_MENU_FONT_V_CORMORANT, OLW_INTERFACE_MENU_FONT_VD_CORMORANT) \
@@ -3850,6 +4054,26 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("healthbars", "Opacity", OLW_HEALTHBARS_OPACITY_D, OLW_HEALTHBARS_OPACITY_V_100, OLW_HEALTHBARS_OPACITY_VD_100) \
     X("healthbars", "Placement", OLW_HEALTHBARS_PLACEMENT_D, OLW_HEALTHBARS_PLACEMENT_V_ENEMY, OLW_HEALTHBARS_PLACEMENT_VD_ENEMY) \
     X("healthbars", "Placement", OLW_HEALTHBARS_PLACEMENT_D, OLW_HEALTHBARS_PLACEMENT_V_HUD, OLW_HEALTHBARS_PLACEMENT_VD_HUD) \
+    X("hud", "HUD Style", OLW_HUD_HUD_STYLE_D, OLW_HUD_HUD_STYLE_V_STOCK, OLW_HUD_HUD_STYLE_VD_STOCK) \
+    X("hud", "HUD Style", OLW_HUD_HUD_STYLE_D, OLW_HUD_HUD_STYLE_V_GLASS, OLW_HUD_HUD_STYLE_VD_GLASS) \
+    X("hud", "HUD Style", OLW_HUD_HUD_STYLE_D, OLW_HUD_HUD_STYLE_V_GRUNGE, OLW_HUD_HUD_STYLE_VD_GRUNGE) \
+    X("hud", "HUD Style", OLW_HUD_HUD_STYLE_D, OLW_HUD_HUD_STYLE_V_ABSTRACT, OLW_HUD_HUD_STYLE_VD_ABSTRACT) \
+    X("hud", "HUD Style", OLW_HUD_HUD_STYLE_D, OLW_HUD_HUD_STYLE_V_FLAT, OLW_HUD_HUD_STYLE_VD_FLAT) \
+    X("hud", "Size", OLW_HUD_SIZE_D, OLW_HUD_SIZE_V_100, OLW_HUD_SIZE_VD_100) \
+    X("hud", "Opacity", OLW_HUD_OPACITY_D, OLW_HUD_OPACITY_V_100, OLW_HUD_OPACITY_VD_100) \
+    X("hud", "Charge Ring", OLW_HUD_CHARGE_RING_D, OLW_HUD_CHARGE_RING_V_ALWAYS, OLW_HUD_CHARGE_RING_VD_ALWAYS) \
+    X("hud", "Charge Ring", OLW_HUD_CHARGE_RING_D, OLW_HUD_CHARGE_RING_V_CHARGING, OLW_HUD_CHARGE_RING_VD_CHARGING) \
+    X("hud", "Charge Ring", OLW_HUD_CHARGE_RING_D, OLW_HUD_CHARGE_RING_V_OFF, OLW_HUD_CHARGE_RING_VD_OFF) \
+    X("hud", "Regen Effect", OLW_HUD_REGEN_EFFECT_D, OLW_HUD_REGEN_EFFECT_V_OFF, OLW_HUD_REGEN_EFFECT_VD_OFF) \
+    X("hud", "Regen Effect", OLW_HUD_REGEN_EFFECT_D, OLW_HUD_REGEN_EFFECT_V_ON, OLW_HUD_REGEN_EFFECT_VD_ON) \
+    X("hud", "Regen Effect", OLW_HUD_REGEN_EFFECT_D, OLW_HUD_REGEN_EFFECT_V_ALWAYS, OLW_HUD_REGEN_EFFECT_VD_ALWAYS) \
+    X("hud", "Curse Meter", OLW_HUD_CURSE_METER_D, OLW_HUD_CURSE_METER_V_OFF, OLW_HUD_CURSE_METER_VD_OFF) \
+    X("hud", "Curse Meter", OLW_HUD_CURSE_METER_D, OLW_HUD_CURSE_METER_V_ALWAYS, OLW_HUD_CURSE_METER_VD_ALWAYS) \
+    X("hud", "Curse Meter", OLW_HUD_CURSE_METER_D, OLW_HUD_CURSE_METER_V_WITH_CURSE, OLW_HUD_CURSE_METER_VD_WITH_CURSE) \
+    X("hud", "Examine Icon", OLW_HUD_EXAMINE_ICON_D, OLW_HUD_EXAMINE_ICON_V_EYE, OLW_HUD_EXAMINE_ICON_VD_EYE) \
+    X("hud", "Examine Icon", OLW_HUD_EXAMINE_ICON_D, OLW_HUD_EXAMINE_ICON_V_HAND, OLW_HUD_EXAMINE_ICON_VD_HAND) \
+    X("hudcolours", "Belt Colours", OLW_HUDCOLOURS_BELT_COLOURS_D, OLW_HUDCOLOURS_BELT_COLOURS_V_STOCK, OLW_HUDCOLOURS_BELT_COLOURS_VD_STOCK) \
+    X("hudcolours", "Belt Colours", OLW_HUDCOLOURS_BELT_COLOURS_D, OLW_HUDCOLOURS_BELT_COLOURS_V_BY_TYPE, OLW_HUDCOLOURS_BELT_COLOURS_VD_BY_TYPE) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_VANILLA, OLW_CHANCES_PRESET_VD_VANILLA) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_GENEROUS, OLW_CHANCES_PRESET_VD_GENEROUS) \
     X("chances", "Preset", OLW_CHANCES_PRESET_D, OLW_CHANCES_PRESET_V_CASUAL, OLW_CHANCES_PRESET_VD_CASUAL) \
@@ -3996,6 +4220,23 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("healthbars", "Opacity", OLW_HEALTHBARS_OPACITY_V_100, OLW_HEALTHBARS_OPACITY_VD_100) \
     X("healthbars", "Opacity", OLW_HEALTHBARS_OPACITY_V_90, 0) \
     X("healthbars", "Opacity", OLW_HEALTHBARS_OPACITY_V_10, 0) \
+    X("hud", "Size", OLW_HUD_SIZE_V_50, 0) \
+    X("hud", "Size", OLW_HUD_SIZE_V_75, 0) \
+    X("hud", "Size", OLW_HUD_SIZE_V_100, OLW_HUD_SIZE_VD_100) \
+    X("hud", "Size", OLW_HUD_SIZE_V_125, 0) \
+    X("hud", "Size", OLW_HUD_SIZE_V_150, 0) \
+    X("hud", "Size", OLW_HUD_SIZE_V_175, 0) \
+    X("hud", "Size", OLW_HUD_SIZE_V_200, 0) \
+    X("hud", "Opacity", OLW_HUD_OPACITY_V_100, OLW_HUD_OPACITY_VD_100) \
+    X("hud", "Opacity", OLW_HUD_OPACITY_V_90, 0) \
+    X("hud", "Opacity", OLW_HUD_OPACITY_V_80, 0) \
+    X("hud", "Opacity", OLW_HUD_OPACITY_V_70, 0) \
+    X("hud", "Opacity", OLW_HUD_OPACITY_V_60, 0) \
+    X("hud", "Opacity", OLW_HUD_OPACITY_V_50, 0) \
+    X("hud", "Opacity", OLW_HUD_OPACITY_V_40, 0) \
+    X("hud", "Opacity", OLW_HUD_OPACITY_V_30, 0) \
+    X("hud", "Opacity", OLW_HUD_OPACITY_V_20, 0) \
+    X("hud", "Opacity", OLW_HUD_OPACITY_V_10, 0) \
 
 static const OlMapEntry kOlMap[] = {
     { OLM_DISPLAY_MONITOR, "Display 5", "Fifth" },
