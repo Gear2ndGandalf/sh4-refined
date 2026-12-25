@@ -4,9 +4,9 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
-## v3.85.0 (new, not yet tested in game; the last tested version is v3.83.0)
+## v3.85.0 (tested in game 2026-12-25)
 
-New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline (the build and the unit tests pass). It is the randomizer round: how a drop is rolled, new default classes and shares, rarity colours, ten presets.
+Built and tested offline (the build and the unit tests pass), then played after the release. Known fault: on the Options rows the words Rare and Legendary show the wrong colours (Rare looks orange, Legendary light blue); the graphs are right. A later version fixes it. It is the randomizer round: how a drop is rolled, new default classes and shares, rarity colours, ten presets.
 
 **Read this first: a one-time reset.** At the first start of v3.85.0, every number on the Chances pages is reset once, for every player, to the new defaults: the five drop numbers of every enemy, the hand-set chances per enemy and item, every item's rarity, the item shares, Item Spawns and Enemy Spawns. **Your switches are kept** (Items, Enemies, Include Room, Spawn Site, Reroll, Seed, One Weapon Mode, Weapon Limits, Drop Rate, Extra Enemies, Door Chase, Pursuit, Enemies Return, graph styles) and so is every other setting in the file. Before it changes anything, v3.85.0 copies your whole old settings file to **`SH4Refined.ini.before_v3.85_reset`**, in the same folder as `SH4Refined.ini`; it never overwrites that copy. The first Chances row you open says "Chances reset to the new defaults; old ini kept." for a few seconds. The reset happens once: a hidden line `[Randomizer] ChancesReset=385` is written with it, so later starts (and v3.85.1 and later) leave your numbers alone.
 
@@ -29,9 +29,9 @@ New, not yet tested in game: nothing of this version has been run in the game by
 
 **Known limits.** First numbers, judged offline only: how the twelve-line preset table reads at small text, the HUNTING cell, the class colours under the cursor, the reset message's timing, and how a weapon every 80 kills feels.
 
-## v3.84.1 (new, not yet tested in game; the last tested version is v3.83.0)
+## v3.84.1 (tested in game 2026-12-25, as part of v3.85.0)
 
-New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline (the build and the unit tests pass). It reworks the fog again, after your three screenshots of v3.84.0.
+Built and tested offline (the build and the unit tests pass), then played after the release. Known fault: the game's distant lights still show through dark fog. It reworks the fog again, after your three screenshots of v3.84.0.
 
 **No ini key is added or changed and no value is rewritten.** The same Fog settings now draw a different picture than in v3.84.0 (Fog, Density, Colour, Complex Fog, Scatter, Wisps, Ground Fog and In Cutscenes keep their words and their defaults).
 
