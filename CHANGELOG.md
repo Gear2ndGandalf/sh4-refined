@@ -4,9 +4,9 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
-## v3.87.0 (new, not yet tested in game; the last tested version is v3.85.0)
+## v3.87.0 (tested in game 2026-12-25)
 
-New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline. It is v3.86.0 plus one new thing: the floating menu.
+Built and tested offline, then played after the release. Known faults from that test: a journey from the Travel page did not start at the beginning of the first Subway World; changing a row with the mouse can jump or fall back to the value before; Ground Fog High thins the fog in the distance; the fog is gone for a moment when the pause opens or closes. A later version works on them. It is v3.86.0 plus one new thing: the floating menu.
 
 **Read this first.**
 - **The living picture has not run in the real game yet.** It is new: behind the menu the game's own picture stays alive while the world stands still. If anything looks wrong, set `[Menu] LivePicture=0` in `SH4Refined.ini`: you get a still picture instead. `[Menu] Enabled=0` turns the menu off. Then restart the game.
@@ -31,9 +31,9 @@ New, not yet tested in game: nothing of this version has been run in the game by
 
 **Known limits.** Game Speed above 100 % can be held back by V-Sync. Some rooms play a scene when you arrive by a journey; the question warns of those we know. With `[Window] HauntRate=0` or `[Window] FrameMode=1` the menu shows a still picture in Room 302. In a boss fight Stand Still and Ignore Henry are grey. If F8 already has another use in your settings, the menu has no key; the two other ways still open it.
 
-## v3.86.0 (new, not yet tested in game; the last tested version is v3.85.0)
+## v3.86.0 (tested in game 2026-12-25, as part of v3.87.0)
 
-New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline. It is the HUD round, with repairs to the fog, Bloom and the preview pages.
+Built and tested offline, then played after the release as part of v3.87.0. It is the HUD round, with repairs to the fog, Bloom and the preview pages.
 
 **Read this first: what changes for you at the first start.** No value in your settings file is changed.
 - **Without Playable Eileen** your HUD stays as it was: HUD Style is Stock. Try the new looks in Options > Interface > HUD.

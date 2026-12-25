@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.87.0 (new, not yet tested in game; the last tested version is v3.85.0)**
+**Current version: v3.87.0 (tested in game 2026-12-25)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -58,7 +58,7 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 - New cheats for damage, speed, size, health, items and enemies. They are off again at the next start unless you turn on Keep Cheats.
 - Take any of 92 items as often as you like, travel to 212 rooms, and keep five places of your own.
 - Make a copy of your save folder before you use the cheats that change a save (journeys, story items, Difficulty, Eileen's values).
-- Not yet tested in game: nothing of this version was run in the game before release.
+- Tested in game on 2026-12-25, after the release. Known faults from that test: a journey from the Travel page did not start at the beginning of the first Subway World; changing a row with the mouse can jump or fall back to the value before; Ground Fog High thins the fog in the distance; the fog is gone for a moment when the pause opens or closes. A later version works on them.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

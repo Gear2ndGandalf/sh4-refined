@@ -25,7 +25,7 @@ SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log
 `test/test_names.c`, 24 checks). Unchanged: winmm.dll, the `SH4WM_*` exports (Playable Eileen imports them), the
 process mutex `Local\SH4WindowMod.<pid>` and the `refined_mod` folder.
 
-**Current version: v3.87.0 (new, not yet tested in game; the last tested version is v3.85.0).** The floating menu; see "Details for v3.87.0" below. v3.86.0, the HUD round, was released on 2026-12-25 and is not yet tested in game either; what it changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
+**Current version: v3.87.0 (tested in game 2026-12-25).** The floating menu; see "Details for v3.87.0" below. v3.86.0, the HUD round, was released and tested on 2026-12-25 too; what it changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
 
 Runs the game in a real window and keeps it running when you switch away:
 
@@ -1643,9 +1643,9 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
-## Details for v3.87.0 (new, not yet tested in game; the last tested version is v3.85.0)
+## Details for v3.87.0 (tested in game 2026-12-25)
 
-Built and tested offline (unit tests, the build and drawn test pictures), not yet tested in game. v3.87.0 adds one thing: **the floating menu**, a window over the paused game with nine pages of cheats and settings. Everything of v3.86.0 is in it too.
+Built and tested offline (unit tests, the build and drawn test pictures), then played on 2026-12-25. Known faults from that test: a journey from the Travel page did not start at the beginning of the first Subway World; changing a row with the mouse can jump or fall back to the value before; Ground Fog High thins the fog in the distance; the fog is gone for a moment when the pause opens or closes. A later version works on them. v3.87.0 adds one thing: **the floating menu**, a window over the paused game with nine pages of cheats and settings. Everything of v3.86.0 is in it too.
 
 **Read this first.**
 - **The living picture has not run in the real game yet.** Behind the menu you see the game itself, standing still, not a photo. That is new and the riskiest part. If anything looks wrong, set `[Menu] LivePicture=0` in `SH4Refined.ini`: then a still picture stands behind the menu, and the menu does the same as before. `[Menu] Enabled=0` turns the menu off completely. Both need a restart of the game.
