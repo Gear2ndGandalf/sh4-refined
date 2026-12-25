@@ -1997,7 +1997,7 @@ A row can also be grey because another mod holds its place in the game ("Used by
 - With HUD Size 200 % on a 4:3 screen the plus may lie under the window. Drag the window away.
 - With the hidden `[HUD] StyleModule=0` the menu cannot be drawn, so it does not open. It says "The menu is off: StyleModule is 0 in SH4Refined.ini", and its row in the pause is grey. Set the key to 1 and restart the game.
 
-## Details for v3.86.0 (released 2026-12-25, not yet tested in game; the last tested version is v3.85.0)
+## Details for v3.86.0 (tested in game 2026-12-25, as part of v3.87.0)
 
 Built and tested offline (unit tests, the build and drawn test pictures), not yet tested in game. v3.86.0 is the HUD round: SH4 Refined can draw your health itself, for Henry and for Eileen. It also repairs the lamps in the fog, stops Bloom from turning pale fog white, and makes the preview pages show fog and darkness.
 
