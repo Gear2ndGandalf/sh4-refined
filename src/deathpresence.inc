@@ -530,6 +530,7 @@ static void DpTickC(void)
         }
         return;
     }
+    if (MfStands()) return;  // v3.87 M2: the living picture draws the last tick's fog as it stands
     g_dpArtN = 0;
     g_dpInR302 = 0;  // review DP-I301: the Room 302 columns exist only on a tick that drained (DpRoom302 fills them)
     memset(g_dpHauntCol, 0, sizeof g_dpHauntCol);

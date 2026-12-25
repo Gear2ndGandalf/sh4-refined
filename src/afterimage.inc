@@ -351,7 +351,7 @@ static void AiTickC(void)
     }
     g_aiWasOn = 1;
     if (*(volatile int *)0xFD5C20 != 0 || *(volatile int *)0xECB1B4 != 0) {  // pause, overlays, cut-scenes, movies: out
-        AiRingReset(&g_aiRing);
+        if (!MfStands()) AiRingReset(&g_aiRing);  // v3.87 M2: the living picture keeps the trail as it stands
         return;
     }
     if (rate < 1 || rate > 240 || !*(void *volatile *)0xFD5BA0) return;

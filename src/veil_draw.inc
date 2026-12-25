@@ -52,6 +52,7 @@ static void VeTick(void)  // once a drawn frame: the clock and the room visit
         if (g_veQpc.QuadPart && QueryPerformanceFrequency(&f) && f.QuadPart) dt = (double)(now.QuadPart - g_veQpc.QuadPart) / (double)f.QuadPart;
         if (!(dt > 0.0)) dt = 0.0;
         if (dt > 0.1) dt = 0.1;  // a load or pause adds at most 0.1 s
+        if (MfStands()) dt = 0.0;  // v3.87 M2: the world stands: no veil lifts or falls
         g_veQpc = now, g_veClockFrame = g_fxFrame;
         g_veClock += dt, g_veDt = (float)dt;
     }

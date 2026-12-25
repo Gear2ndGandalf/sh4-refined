@@ -552,6 +552,7 @@ static void DofFreeOld(const char *why)  // our targets of an older device: rele
 static void *g_dofSurfDev;  // v3.61 V361-002: declared here (DofSurfaces' cache, below) so the reset can forget it
 static void __cdecl DofBeforeReset(void)
 {
+    MfDeviceReset();  // v3.87 M2: the floating menu's living picture gives the game's list pointer back (menulive.inc)
     g_dofSurfDev = NULL;  // v3.61 V361-002: a Reset may keep the device pointer but change the back-buffer / depth-stencil formats: check them again
     InterlockedIncrement(&g_dofHfSeq);  // v3.72.2 DH3722: a capture taken before a reset is never filled (its mesh buffers may be gone)
     __try {
@@ -2644,6 +2645,7 @@ static __declspec(naked) void hkDofGrid(void)  // 4EFBCA: was `call 55DD80` (no 
     __asm {
         pushad
         pushfd
+        call MfOverlaysIn        // v3.87 M2: the floating menu's living picture: window B opens (menulive.inc; nothing while the menu is closed)
         call DofFrameC
         call GtLateAfterDof  // v3.69 DF369: Ghost Teleport's clean fade after the blur and the marks
         popfd

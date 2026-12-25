@@ -70,6 +70,7 @@ static DWORD g_pcIds[PC_COUNT][PC_VMAX];
 static volatile LONG g_pcAmmo, g_pcGrab, g_pcQc, g_pcSteal, g_pcPact;  // v3.43 QC343: g_pcQc (was g_pcTire)
 static volatile float g_pcQcMul = 100.0f;  // v3.43 QC343: hkQc's fmul operand, 100 x k (stock 100.0 at 0x5B7E0C)
 static unsigned g_pcQcSeen[8];             // v3.43 QC343: items whose first charge was logged, (item - 0x10) as a bit
+static volatile float g_pcDialTake = 1.0f, g_pcDialDeal = 1.0f;  // v3.87 M4: the menu's Damage Taken / Dealt dials (menucheat.inc; 1 = none)
 static volatile float g_pcDealtK = 1.0f, g_pcTakeA = 0.2f, g_pcTakeB = 0.9f;  // 0.2 / 0.9 = 0x5B7460 / 0x5B7520
 static unsigned g_pcShots[2];  // Ammo Saver: shots per gun under Saver (game thread)
 
@@ -84,8 +85,8 @@ static void PcApply(int k, int v)
     else if (k == PC_PACT) {
         const float f = PcPactK(v);
         g_pcDealtK = f;
-        g_pcTakeA = 0.2f * f;  // (at x1 the same bits as the game's own constants)
-        g_pcTakeB = 0.9f * f;
+        g_pcTakeA = 0.2f * f * g_pcDialTake;  // (at x1 the same bits as the game's own constants)  // v3.87 M4: x the dial
+        g_pcTakeB = 0.9f * f * g_pcDialTake;
         InterlockedExchange(&g_pcPact, v);
     }
     else if (k == PC_GRAB) InterlockedExchange(&g_pcGrab, v);
@@ -95,6 +96,14 @@ static void PcApply(int k, int v)
         memset(g_pcQcSeen, 0, sizeof g_pcQcSeen);  // each item's first charge is logged again at the new factor
     }
     else if (k == PC_STEAL) InterlockedExchange(&g_pcSteal, v);
+}
+
+static void PcDials(float take, float deal)  // v3.87 M4: game thread; the pact's own factor stays, both multiply
+{
+    const float f = PcPactK((int)g_pcPact);
+    g_pcDialTake = take, g_pcDialDeal = deal;
+    g_pcTakeA = 0.2f * f * take;
+    g_pcTakeB = 0.9f * f * take;
 }
 
 static void PcSetLocked(int k, int v)
@@ -413,7 +422,9 @@ static DWORD __cdecl PcHitDamage(BYTE *task, const float *hp, DWORD dmgBits, con
     DWORD d = dmgBits;
     int type = -1, wallBoss = 1;
     float before = 0.0f;
-    if (pact || steal) {
+    const float dial = g_pcDialDeal;  // v3.87 M4
+    float base = 0.0f, dialled = 0.0f;  // v3.87 M4: the hit before and after the dial
+    if (pact || steal || dial != 1.0f) {  // v3.87 M4: + the dial
         __try {
             const BYTE *work = task ? *(BYTE *const *)(task + 0x408) : NULL, *pr = task ? *(BYTE *const *)(task + 0x41C) : NULL;
             if (work) type = *(const int *)(work + 0x20);
@@ -430,11 +441,15 @@ static DWORD __cdecl PcHitDamage(BYTE *task, const float *hp, DWORD dmgBits, con
         f *= g_pcDealtK;
         if (f == f && f > 0.0f) memcpy(&d, &f, 4);
     }
+    memcpy(&base, &d, 4);
+    dialled = McDealt(base, dial, type);  // v3.87 M4: x the dial, before One-Hit Kill (which wins)
+    if (dial != 1.0f) memcpy(&d, &dialled, 4);
     d = OhkDamage(task, hp, d, atk);
     if (steal && type >= 0x02 && type <= 0x0A && !wallBoss) {
         __try {
             float dmg, heal;
             memcpy(&dmg, &d, 4);
+            if (dial != 1.0f) dmg = McStealBase(base, dialled, dmg);  // v3.87 M4: Life Steal counts the hit before the dial
             heal = PcStealHeal(steal, dmg, before, *(const float *)0x10A0F28, *(const float *)0x10A0F4C);
             if (heal > 0.0f && *(const int *)0x10A1C34 != 0x0A) {  // (0x0A: she is dead, 0x52D130)
                 static int s_logged;

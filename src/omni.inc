@@ -467,6 +467,7 @@ static void PwGameTick(void);  // v3.61 CT361: padwatch.inc (included below)
 static void BgMenuTick(void);  // v3.66 IN366: bindguard.inc (the menu guard: repair, mute, forced menu controls)
 static void BgIniReread(void), MpIniReread(void), MpSnapshot(void), MpDiscard(void);  // v3.66 IN366: bindguard.inc / mapprompt.inc
 static int MpChanged(void);    // v3.66 IN366: mapprompt.inc (Controls > Map Shortcut)
+static void MfPoll(void);  // v3.86 M1: menu.inc
 static void __cdecl OmniSticks(int pad)  // replaces `call 0x553D20` at 0x5543C0 (cdecl, the caller pops its push 0)
 {
     const LONG seq = g_omCapSeq;
@@ -477,6 +478,7 @@ static void __cdecl OmniSticks(int pad)  // replaces `call 0x553D20` at 0x5543C0
     PwGameTick();                           // v3.61 CT361: controller hot-plug (after the game's poll; its own __try)
     BgMenuTick();                           // v3.66 IN366: the menu guard (menus only; also while Off; its own __try)
     CmPoll();                               // v3.84 MC: the Mouse Camera sums this poll's counts (camera.inc; its own __try)
+    MfPoll();                               // v3.86 M1: the floating menu's input, after the mouse's sum (menu.inc; its own __try)
     if (!mode || g_omFault) {               // Off: nothing written, no device call
         if (g_omAmountBits) OmAmountSet(0.0f);  // v3.47 CT347
         if (g_olSt.pushed || g_olSt.turnKept) OmLookFlush(g_omFault ? "the hook faulted" : "Omni-Directional Movement Off");  // v3.49 LK349

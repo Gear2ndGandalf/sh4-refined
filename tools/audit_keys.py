@@ -630,6 +630,16 @@ def readme_documents(e, rtext):
     return bool(e['reads']) and all(s['fn'] == 'SectionRead' for s in e['reads']) and ('[%s]' % e['sect']) in rtext
 
 
+def menu_table_keys():
+    """v3.87: [Menu] keys that src\\menucheat.inc reads and writes through its table kMcSpec (a variable key: no literal site), and Place1..5."""
+    p = os.path.join(os.path.dirname(README), 'src', 'menucheat.inc')
+    if not os.path.exists(p):
+        return []
+    m = re.search(r'kMcSpec\[MC_N\] = \{(.*?)\};', rd(p), re.S)
+    keys = re.findall(r'\{ "(\w+)",', m.group(1)) if m else []
+    return keys + ['Place1', 'Place5']
+
+
 def _gate_extra():
     """v3.75 D: the three further gate checks (a key = [Section] Key of a literal read / write site, the template or the README).
     UNDOCUMENTED: the dll reads it; neither the README nor the ini template (kIniKeys) names it.
@@ -638,8 +648,12 @@ def _gate_extra():
     B = build(LAYOUT_DEFAULT)
     out = []
     rtext = rd(README)
+    menu = menu_table_keys()
+    for k in menu:
+        if not re.search(r'`\[Menu\][^\n]*`%s`|`\[Menu\][^`\n]*\b%s`' % (k, k), rtext):
+            out.append('UNDOCUMENTED: [Menu] %s read through kMcSpec (menucheat.inc), not in the README' % k)
     for (sl, kl), e in B['K'].items():
-        if (sl, kl) in DYNAMIC_OK:
+        if (sl, kl) in DYNAMIC_OK or (sl == 'menu' and kl in {k.lower() for k in menu}):
             continue
         reads, t = e['reads'], e['tpl']
         doc = [r for r in e['readme'] if r['where'] in ('settings', 'table')]

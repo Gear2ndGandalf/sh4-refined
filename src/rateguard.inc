@@ -132,7 +132,7 @@ static void FrgFrameEnd(void)
         const int skip = phase != s_prevPhase || InterlockedExchange(&g_crCutFrame, 0);
         s_prevPhase = phase;
         g_frgScene = phase != 0;  // v3.59 MERGE
-        play = FrgPlayFrame(1, SkActive(&g_sk)) && mode == 6 && (phase == 0 || phase1) && !menu && !g_qsLoading && rate == g_rateNow && !g_inGate && InFront() && !pvCap;
+        play = FrgPlayFrame(1, SkActive(&g_sk)) && mode == 6 && (phase == 0 || phase1) && !menu && !g_qsLoading && rate == g_rateNow && !g_inGate && InFront() && !pvCap && McSpeedFactor() == 1.0f;  // v3.87 M4: a Game Speed other than 100 is no slow frame
         if (play && skip) {  // v3.59 FR359: this interval is neither counted nor a break
             g_frgPrevPlay = 0;
             return;

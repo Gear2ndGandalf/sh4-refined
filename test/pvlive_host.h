@@ -117,6 +117,8 @@ static void PvDevCheck(void *d) { (void)d; }
 static const char *PvBaseName(const char *p) { const char *b = strrchr(p, '\\'); return b ? b + 1 : p; }
 static const char *g_said;
 static int Ol4Add(const char *t) { g_said = t; return 500; }
+static int g_mfOpen;  // v3.87 M2B: the floating menu is up (menu.inc)
+static int MfOpen(void) { return g_mfOpen; }
 #include "out/pvlive_slice.h"
 static LONG g_pp[PPE_N] = { PPB_HIGH };
 static int g_fxPrevPause, g_ppSkyOn = 1;
@@ -263,6 +265,21 @@ static void LiveTests(const char *dir)
     // a. a frame of play: nothing at all is done; a pause in thick White fog: one keep
     Baked(5, 2, 0), Play(0, 0);
     CHECK(!g_quads && !g_rtAlive && !g_reads && g_pvv.frame < 0, "play: nothing kept, nothing drawn");
+    // v3.87 M2B: the floating menu. The photo of its opening, its living frames and an F7 that falls due in that photo cost no map and keep nothing
+    g_mfOpen = 1, Play(1, 0), PvvPauseTick(1);
+    CHECK(!g_quads && !g_hfRuns && !g_rtAlive && g_pvv.frame < 0 && !PvvOurs(), "the menu's own photo: nothing kept (%d quads)", g_quads);
+    Play(1, 1), PvvPauseTick(1);
+    CHECK(!g_quads && !g_rtAlive && g_pvv.frame < 0, "... with an F7 due in it neither (%d quads)", g_quads);
+    for (i = 0; i < 200; ++i) Play(0, 0), PvvPauseTick(1);  // (window B shows phase 0, no photo; the frame's end sees a pause)
+    CHECK(!g_quads && !g_hfRuns && !g_rtAlive && !g_reads && g_pvv.frame < 0, "200 living frames: nothing (%d quads)", g_quads);
+    // a pause with its kept frame, then the menu from its row: that pause is over, both targets go at once; the next pause keeps again
+    g_mfOpen = 0, Play(1, 0), PvvPauseTick(1);
+    CHECK(g_rtAlive == 2 && g_quads == PVV_N + 1 && PvvOurs(), "a pause before it: kept as ever (%d targets)", g_rtAlive);
+    g_mfOpen = 1, GI(0xFD5C20) = 2, PvvPauseTick(1);
+    CHECK(!g_rtAlive && g_pvv.frame < 0 && !PvvOurs(), "the menu from the pause's row: let go (%d targets)", g_rtAlive);
+    g_mfOpen = 0, GI(0xFD5C20) = 0, PvvPauseTick(0), Play(0, 0);
+    CHECK(!g_rtAlive && g_pvv.frame < 0, "back in play");
+    g_quads = g_hfRuns = 0;
     Play(1, 0);
     CHECK(g_pvv.why == PVVN_OK && g_quads == PVV_N + 1 && !g_badQuad && !g_ctx && g_rtAlive == 2 && !g_reads, "one pause: %d quads, %d targets, why %d, bad %d", g_quads, g_rtAlive, g_pvv.why, g_badQuad);
     CHECK(g_pvv.fog == PvvFogKey(0) && !g_pvv.dof && g_pvv.fogHere && g_dofHfDoneFrame == g_fxFrame && g_hfRuns == 1, "what the pause has baked in");

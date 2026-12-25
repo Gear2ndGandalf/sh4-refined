@@ -93,7 +93,8 @@ static int CmRead(long *dx, long *dy, int *ok)
 }
 static int CmLive(void)  // v3.84 FIX2: CamMouseLive on the current state (every poll and every camera frame)
 {
-    return CamMouseLive(g_cmOn != 0, g_cmFault != 0, InFront(), g_cmPlayerCam, GetTickCount() - (DWORD)g_camShownTick);
+    return !MfOpen() &&  // v3.86 M1: the mouse is the floating menu's while it is up
+           CamMouseLive(g_cmOn != 0, g_cmFault != 0, InFront(), g_cmPlayerCam, GetTickCount() - (DWORD)g_camShownTick);
 }
 static void CmBypass(void)  // v3.84 FIX2: CamFilter did not run the player camera's frame: the counts so far are discarded
 {
@@ -293,6 +294,7 @@ static void CamRefreshRows(void)
 }
 
 // The texts read: clamp as Playable Eileen does, log a change, restart behind the player when it was just turned on
+static int g_camQuiet;  // v3.86 M3: a dial of the floating menu is being dragged: applied, not logged step by step
 static void CamApply(const char *why)
 {
     CamCfg c;
@@ -302,7 +304,7 @@ static void CamApply(const char *why)
     if (memcmp(&c, &g_cam, sizeof c)) {
         if (c.on && !g_cam.on) g_camSt.init = 0;  // switched on: start behind the player
         g_cam = c;
-        Log("camera: %s (%s): distance %g side %g height %g tilt %g, smoothing %g, turn %g tilt %g speed, invert %d %d, "
+        if (!g_camQuiet) Log("camera: %s (%s): distance %g side %g height %g tilt %g, smoothing %g, turn %g tilt %g speed, invert %d %d, "
             "follow %d, wall zoom %d (margin %g, out %g, in %g, ceiling %g), stairs %g, fov %g, fixed cameras %s",
             c.on ? "over the shoulder" : "the game's", why, c.dist, c.side, c.height, c.tiltDeg, c.smooth, c.turnSpeed,
             c.tiltSpeed, c.invX, c.invY, c.follow, c.wall, c.margin, c.zoomOut, c.zoomIn, c.ceil, c.hSmooth, c.fov,
@@ -424,6 +426,24 @@ static void CamWriteKey(int k, const char *text)
     else
         Log("camera: [Camera] %s=%s (was %s)", kCamKey[k], text, was);
     CamApply("menu");
+}
+// v3.86 M3: the floating menu's rows. save 0 = live only (a dial being dragged): the file stays as it is, no line in the log; save 1 = the
+// key is written EVEN IF the text is unchanged (it is, after the last live step). The ini poll reads the file again only when the file
+// changed, so a live value stays until it is saved (CamReadIni).
+static void CamMenuKey(int k, const char *text, int save)
+{
+    if (k < 0 || k >= CAMK_N) return;
+    if (strcmp(g_camTxt[k], text)) {
+        strcpy_s(g_camTxt[k], sizeof g_camTxt[k], text);
+        g_camQuiet = !save;
+        CamApply("floating menu");
+        g_camQuiet = 0;
+    }
+    if (!save) return;
+    if (!g_iniFallback && !WritePrivateProfileStringA("Camera", kCamKey[k], text, g_iniPath))
+        Log("camera: [Camera] %s=%s applies now but could not be saved in SH4Refined.ini (error %lu)", kCamKey[k], text, GetLastError());
+    else
+        Log("camera: [Camera] %s=%s (floating menu)", kCamKey[k], text);
 }
 
 // Playable Eileen's [Camera] into SH4Refined.ini: once at the first start of this version (the user's settings), and
@@ -707,10 +727,13 @@ static const float *CamFrame(const float *m, DWORD stage)
     return g_camMat;
 }
 // Called at the entry of 0x4F7080 with the matrix to show next frame; returns the matrix to show instead.
+static const float *g_camLastM;  // v3.87 M2: the matrix of the last 0x4F7080 (menulive.inc MfCamRefresh: only the player rig's is shown again)
+static float g_camLastFov;  // v3.87 M2: ... and the rig's last angle
 static const float *__cdecl CamFilter(const float *m)
 {
     const DWORD stage = *(volatile const DWORD *)0xFD5A90;
     const float *r = m;
+    g_camLastM = m;  // v3.87 M2
     if (!g_camHooked || g_camFault) return m;
     if (!g_cam.on) {
         CmBypass();  // v3.84 FIX2
@@ -762,6 +785,7 @@ static __declspec(naked) void hkCamSet(void)
 // call goes on to 0x4F70A0 (SH4 Refined's own FOV hook: Option 4's 3rd Person FOV still scales it, as with Playable Eileen).
 static void __cdecl CamFovC(float fov)
 {
+    g_camLastFov = fov;  // v3.87 M2
     if (g_camHooked && !g_camFault && g_cam.on && g_cam.fov > 0.0f && !*(volatile const DWORD *)0x1084350) {
         const DWORD stage = *(volatile const DWORD *)0xFD5A90;
         if (stage != 1 && stage != 0x0A) fov = g_cam.fov * CAM_DEG;

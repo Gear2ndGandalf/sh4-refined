@@ -90,6 +90,16 @@ static FARPROC FakeProc(HMODULE m, const char *n)
     (void)m;
     return !strcmp(n, "SH4PE_HudYield") && g_peYields ? (FARPROC)(void *)&g_yield : !strcmp(n, "SH4PE_Patches") ? (FARPROC)(void *)&g_yield : NULL;
 }
+// v3.87 M2B: the floating menu (menu.inc, menulive.inc): what hud.inc asks of it
+#include "../src/menu_fwd.h"
+static int g_mfOpen, g_mfLive, g_mfStands, g_mfPhase = -1, g_mfPage = MFP_HENRY, g_mfWhy;
+static int MfOpen(void) { return g_mfOpen; }
+static int MfLive(void) { return g_mfLive; }
+static int MfStands(void) { return g_mfStands; }
+static int MfPhase(void) { return g_mfPhase >= 0 ? g_mfPhase : *(int *)0xFD5C20; }
+static int MfFocusPage(void) { return g_mfOpen ? g_mfPage : -1; }
+static int g_mfAsked;
+static int MfLiveWhyNot(void) { ++g_mfAsked; return g_mfWhy; }  // (reads the game's lists: once an opening, not in every frame)
 #define GetModuleHandleA FakeModule
 #define GetProcAddress FakeProc
 #include "../src/hud.inc"
@@ -262,6 +272,98 @@ static void TestValues(void)
     g_hst[HUDR_STYLE] = 0, HudSampleDraw(), g_hst[HUDR_STYLE] = 1, *(int *)0x137F98C = 0x80, HudSampleDraw(), *(int *)0x137F98C = 0, g_atlas = 0, HudSampleDraw();
     CHECK(g_draws == i + 2, "not with Style Stock, a black page or no pictures");
 }
+// v3.87 M2B: the floating menu over play. what: the words as the game and menulive.inc have them in that frame
+enum { M_PLAY, M_ASK, M_PHOTO, M_LIVE };        // play | the frame its photo is taken in | the photo is shown | the living picture (window B)
+static void Menu(int what)
+{
+    g_mfOpen = what != M_PLAY, g_mfLive = what == M_LIVE, g_mfStands = what == M_LIVE || (what == M_PHOTO && !g_mfWhy);
+    g_mfPhase = what == M_LIVE ? 2 : -1;        // (the true phase; the raw word is 0 in window B)
+    HUD_ON = what == M_PLAY, *(int *)0xFD5C20 = what == M_PHOTO ? 2 : 0, *(int *)0x12E3E2C = what == M_ASK ? 1 : what == M_PHOTO ? 2 : 0;
+}
+#define HP(v) (*(float *)(0x10A0F20 + 8) = (v))
+static void Rest(void) { int k; for (k = 0; k < 40; ++k) Sleep(8), Frame(); }
+static void TestMenu(void)
+{
+    static const BYTE kRow[6] = { HUDR_COLOUR, HUDR_LINE, HUDR_RING, HUDR_SIZE, HUDR_OPAC, HUDR_STYLE };
+    HplState was;
+    HstVtx *v;
+    int st, i, r, n, blink = 0;
+    Pe(HUDP_NONE);
+    for (st = 1; st < 5; ++st) {
+        // in and out over the living picture: ours in every frame but the photo's, which has it in the picture; no stock gauge anywhere
+        Fresh(st), Menu(M_PLAY), Rest();
+        Menu(M_ASK), Frame();
+        CHECK(g_ourPlus && !g_gauge, "style %d: still there in the frame the photo is taken in", st);
+        Menu(M_PHOTO), Frame();
+        CHECK(!g_ourPlus && !g_gauge && !g_hudShut, "style %d: not drawn over the photo", st);
+        was = g_hudSt, n = g_mfAsked;
+        for (i = 0; i < 30; ++i) { Menu(M_LIVE), Sleep(4); if (!Frame() || !g_ourPlus || g_gauge || g_in.alpha != 1.0f) ++blink; }
+        CHECK(!blink && g_mfAsked == n, "style %d: the plus stands in every living frame (%d not; %d questions)", st, blink, g_mfAsked - n);
+        CHECK(g_hudSt.t == was.t && g_hudSt.level == was.level && g_hudSt.caust == was.caust && g_hudSt.charge == was.charge, "style %d: no time passes in it", st);
+        // the rows show in the next frame
+        for (r = 0; r < 6; ++r) {
+            const LONG old = g_hst[kRow[r]];
+            v = (HstVtx *)malloc(sizeof g_hudV), memcpy(v, g_hudV, sizeof g_hudV);
+            g_hst[kRow[r]] = kRow[r] == HUDR_STYLE ? 1 + st % 4 : kRow[r] == HUDR_SIZE ? 6 : 4, Frame();
+            CHECK(g_ourPlus && memcmp(v, g_hudV, sizeof g_hudV), "style %d: row %d is seen at once", st, kRow[r]);
+            g_hst[kRow[r]] = old, free(v), Frame();
+        }
+        g_hst[HUDR_CHARGE] = HPL_CHARGE_OFF, Frame(), n = g_in.chargeVis == 0.0f, g_hst[HUDR_CHARGE] = HPL_CHARGE_ALWAYS, Frame();
+        CHECK(n && g_in.chargeVis == 1.0f, "style %d: Charge Ring at once", st);
+        g_hst[HUDR_REGEN] = HPL_REGEN_ALWAYS, Frame(), n = g_in.always == 1.0f && g_in.regenAny == 1.0f, g_hst[HUDR_REGEN] = HPL_REGEN_ON, Frame();
+        CHECK(n && g_in.always == 0.0f && g_in.regenAny == 0.0f, "style %d: Regen Effect at once", st);
+        // health from a row: no hit, no heal, no trail; and none when play goes on. A real hit afterwards is one
+        for (i = 0; i < 6; ++i) {
+            HP(i & 1 ? 95.0f : 20.0f), Frame();
+            CHECK(g_in.flash == 0.0f && g_in.heal == 0.0f && fabsf(g_in.shown - *(float *)(0x10A0F20 + 8) / 100.0f) < 1e-4f && g_in.lost == g_in.shown && !g_hudSt.rises, "style %d: a row's health is simply there (%d: flash %.2f heal %.2f shown %.2f)", st, i, g_in.flash, g_in.heal, g_in.shown);
+        }
+        Menu(M_PLAY), Frame();
+        CHECK(g_ourPlus && g_in.flash == 0.0f && g_in.heal == 0.0f && !g_gauge, "style %d: nor when play goes on", st);
+        HP(70.0f), Frame();
+        CHECK(g_in.flash > 0.5f, "style %d: a hit in play still flashes (%.2f)", st, g_in.flash);
+        // a hit just before the menu: its flash and trail stand and go on afterwards
+        Menu(M_LIVE), Frame(), was = g_hudSt, Sleep(20), Frame();
+        CHECK(g_hudSt.flash == was.flash && g_hudSt.flash > 0.3f && g_hudSt.ghost == was.ghost && g_hudSt.ghostHold == was.ghostHold, "style %d: an old hit stands", st);
+        Menu(M_PLAY), Sleep(30), Frame(), Frame();
+        CHECK(g_hudSt.flash < was.flash, "style %d: ... and goes on", st);
+        // over the frozen photo (LivePicture=0): not drawn; health from a row plays nothing on the way out
+        HP(80.0f), Rest(), g_mfWhy = 1, Menu(M_ASK), Frame();
+        CHECK(!g_ourPlus && !g_gauge, "style %d: the photo is taken without it, as every pause's", st);
+        for (i = 0; i < 5; ++i) Menu(M_PHOTO), Frame(), blink += g_ourPlus || g_gauge;
+        HP(30.0f), Frame(), Menu(M_PLAY), g_mfWhy = 0, Frame();
+        CHECK(!blink && g_ourPlus && g_in.flash == 0.0f && fabsf(g_in.shown - 0.3f) < 1e-3f, "style %d: back from the photo: no hit (%.2f, %.2f)", st, g_in.flash, g_in.shown);
+    }
+    // the HUD page: a sample also where the game hides its gauge (story bit, visible word, Hide Gauge); on every other page as the game has it
+    for (i = 0; i < 3; ++i) for (n = 0; n < 2; ++n) {
+        Fresh(1), Menu(M_LIVE), g_mfPage = n ? MFP_HUD : MFP_CAMERA;
+        if (i == 0) HUD_STORY = 0; else if (i == 1) HUD_VISIBLE = 0; else *(float *)0x653B8C = 0.0f;
+        CHECK(Frame() && (i == 2 ? g_ourPlus && g_in.alpha == (n ? 1.0f : 0.0f) : g_ourPlus == n), "hidden by %d, HUD page %d: plus %d alpha %.1f", i, n, g_ourPlus, g_in.alpha);
+        Menu(M_PLAY), Frame();
+        CHECK(i == 2 ? g_in.alpha == 0.0f : !g_ourPlus, "and in play hidden as before (%d)", i);
+    }
+    g_mfPage = MFP_HENRY;
+    // Style Stock: the menu shows no gauge of ours, and the game's own stays shut
+    Fresh(0), Menu(M_LIVE), g_mfPage = MFP_HUD, Frame();
+    CHECK(!g_ourPlus && !g_gauge, "Stock under the menu: neither");
+    g_mfPage = MFP_HENRY;
+    // window B did not open in this frame (a fault, a photo put back): nothing is drawn over what is there
+    Fresh(1), Menu(M_LIVE), *(int *)0xFD5C20 = 2, Frame();
+    CHECK(!g_ourPlus, "living, but this frame is the photo: not drawn");
+    // the player's curse ring (a new Playable Eileen): there at once, never put to sleep by Hide Gauge at the opening
+    Fresh(1), Pe(HUDP_NEW), g_curse.meter = 40.0f, g_hb[HB_K_CURSE] = HB_CMV_OFF, Menu(M_LIVE), Frame(), n = g_ourRing, g_hb[HB_K_CURSE] = HB_CMV_ON, Frame();
+    CHECK(!n && g_ourRing && g_in.curseA > 0.2f, "Curse Meter shows at once (%.2f)", g_in.curseA);
+    Pe(HUDP_NONE), Menu(M_PLAY), g_mfPhase = -1;
+    // the visions: the living picture's own look, not the last frame of play's
+    Fresh(1), Frame(), g_vision = HBT_NV, Menu(M_LIVE), Frame();
+    CHECK(g_gotLook.vision == HBT_NV, "a filter changed in the menu: its look at once");
+    // the game's HUD call did not return (v3.86 CR's case) and the menu comes up: its frames, with the HUD shut, must not forget the word
+    Fresh(1), g_hudHeld = 1, g_hudKept = 1, HUD_VISIBLE = 0;
+    for (i = 0; i < 3; ++i) Menu(M_LIVE), HudFrame();
+    CHECK(HUD_VISIBLE == 0 && g_hudHeld, "a lost HUD word under the menu: still remembered");
+    Menu(M_PLAY), HudFrame();
+    CHECK(HUD_VISIBLE == 1 && !g_hudHeld && g_hudSilent, "... and put back in the first frame of play");
+    Fresh(1), Menu(M_PLAY);
+}
 static void Ini(const char *path, const char *text)
 {
     FILE *f;
@@ -412,7 +514,7 @@ int main(int argc, char **argv)
     GetFullPathNameA("out\\hud_test.ini", sizeof g_iniPath, g_iniPath, NULL), GetFullPathNameA("out\\hud_test_pe.ini", sizeof g_peIni, g_peIni, NULL);
     { int r; HudHidden h; for (r = 0; r < HUDR_N; ++r) g_hst[r] = kHudSetNew[r]; HudHidDefault(&h), HstHidPublish(&h); }
     if (argc > 3 && !strcmp(argv[1], "sheet")) return Sheet(argv[2], argv[3]);
-    TestTable(), TestWord(), TestValues(), TestImport();
+    TestTable(), TestWord(), TestValues(), TestMenu(), TestImport();
     CHECK(SH4R_Hud.magic == 'RHUD' && SH4R_Hud.version == 1 && SH4R_Hud.size == 36, "the export: %lu bytes", SH4R_Hud.size);
     DeleteFileA(g_iniPath), DeleteFileA(g_peIni);
     printf("hud_test: %d checks, %d failed\n", g_checks, g_fail);

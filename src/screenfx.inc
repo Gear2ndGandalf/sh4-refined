@@ -1632,6 +1632,7 @@ static int FxSceneGate(void)
     // filter; the overlay is the one 0x4F9110 runs this tick (QsTick's snapshot), never [0x107BF54] read here
     // (v3.22.0: only for a copy taken without a filter, e.g. the filter was chosen in Options during this pause)
     if (g_qsTickOn && (g_ovlTick == 2 || g_ovlTick == 9)) return 1;
+    if (MfOpen() && *(volatile int *)0x107BF54 == 1 && *(volatile DWORD *)0x107BF5C == MfCbAddr()) return 1;  // v3.86 M1: the floating menu
     return *(volatile int *)0x107BF54 == 1 && (*(volatile DWORD *)0x107BF5C == 0x50A5A0 ||
                                                *(volatile DWORD *)0x107BF5C == DcAskFrameAddr());  // v3.65 CH365E: + Discard Broken's box (discard.inc)
 }
@@ -2280,12 +2281,14 @@ static void __cdecl FxBackdropLate(void)
 {
     void *dev = DEV;
     FxSaved sv;
+    volatile int saved = 0;  // v3.87 CR (DEEP_386 2): a fault between FxSave and FxRestore puts the state back (as FxBlackBackdrop)
     float w, h, a, b, u0 = 0, v0 = 0, u1 = 1, v1 = 1;
     if (!g_fxLate) return;
     g_fxLate = 0;
     if (!dev || !g_fxLateTex || !g_fxLateW || !g_fxLateH || !(g_fxLateA > 0.0f)) return;
     __try {
         if (!FxSave(dev, &sv, 0)) return;
+        saved = 1;
         FxBase(dev);
         w = FxW();
         h = FxH();
@@ -2304,10 +2307,14 @@ static void __cdecl FxBackdropLate(void)
         ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 0 /*DIFFUSE*/);
         FxSampler(dev, g_fxLateTex, 0, 0);
         FxRect(dev, (DWORD)PvFadeDiffuse(g_fxLateA), 0, 0, w, h, u0, v0, u1, v1);
+        saved = 0;
         FxRestore(dev, &sv);  // (every state set above is in kFxRs / kFxTss: put back as it was)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int s_logged;
         if (!s_logged++) Log("screen effects: the preview picture's fade draw faulted (logged once)");
+        if (saved) {
+            __try { FxRestore(dev, &sv); } __except (EXCEPTION_EXECUTE_HANDLER) { }
+        }
     }
 }
 
@@ -2317,6 +2324,7 @@ static void __cdecl FxBackdropC(void)
     void *dev = DEV, *tex;
     FxSaved sv;
     float w, h, a, b, u0 = 0, v0 = 0, u1 = 1, v1 = 1;
+    volatile int saved = 0;  // v3.87 CR (DEEP_386 2), as FxBackdropLate
     int pause = 0;  // v3.44 DF344
     int coldBack = PVB_STOCK;  // v3.61 PV361: the backdrop drawn (PvColdOver)
     const float fdt = PvFadeDt(), fdur = PvFadeDurNow();  // v3.72 PVF
@@ -2394,6 +2402,7 @@ static void __cdecl FxBackdropC(void)
             }
             if (g_fxFading) return;  // v3.72 PVF: the picture comes in FxBackdropLate (g_fxPrevDrew 0: the hallway first)
             if (!FxSave(dev, &sv, 0)) return;
+            saved = 1;
             FxBase(dev);
             w = FxW();
             h = FxH();
@@ -2411,6 +2420,7 @@ static void __cdecl FxBackdropC(void)
         ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 5 /*ALPHAARG1*/, 2 /*TEXTURE*/);
         FxSampler(dev, tex, 0, 0);
         FxRect(dev, 0xFFFFFFFFu, 0, 0, w, h, u0, v0, u1, v1);
+        saved = 0;
         FxRestore(dev, &sv);
         g_fxPrevDrew = 1;
         g_fxPrevPause = pause;  // v3.44 DF344
@@ -2419,6 +2429,9 @@ static void __cdecl FxBackdropC(void)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         static int s_logged;
         if (!s_logged++) Log("screen effects: the preview picture draw faulted (logged once)");
+        if (saved) {
+            __try { FxRestore(dev, &sv); } __except (EXCEPTION_EXECUTE_HANDLER) { }
+        }
     }
 }
 // v3.22.0: a picture over the whole frame, aspect-filled (FxBackdropC's draw)
@@ -2797,6 +2810,7 @@ static void FxPreviewKeyFrame(void)
     DWORD *pic;
     int down, due, ok;
     const char *const to = PvF7Path();  // v3.60 PV360
+    if (MfStands() || (MfOpen() && MfPhase() == 2)) { g_fxKeyDown = 1; return; }  // v3.87 M2: the menu's living picture is no play: no file, no sound; a held key must be let go first  // v3.87 M2B: over its photo too (was below the next line)
     if (!g_fxKeyVk || !to[0] || !FxGameplay() || *(volatile int *)0xFD5C20 != 0) return;  // v3.60 PV360: to (was g_fxPrevPath)
     due = PvF7Due();  // v3.59 PV359: 1 = last frame's press: this frame's bodies were collected for the layers: taken now
     if (!due) {
@@ -2835,6 +2849,7 @@ static void FxPreviewNoise(void)
 }
 static void PaceDiagFrame(void);  // v3.69 DF369: pacediag.inc
 static void PicFrameEnd(void);  // v3.62 DS362: pausepic.inc (a capture's shape; the pause picture's chain in the log)
+static void MfDraw(void);  // v3.86 M1: menu.inc
 static void __cdecl FxAfterPost(void)
 {
     if (g_fxOn) {
@@ -2849,6 +2864,7 @@ static void __cdecl FxAfterPost(void)
     PicFrameEnd();  // v3.62 DS362: a capture in this frame (0x55AC0C ran): its shape (before g_fxFrame moves on)
     ShFrameEnd();  // v3.40 SH340: the pause picture's frame, the Shadows preview's copies (before g_fxFrame moves on)
     PvFrameEnd();  // v3.56 PV356: the Effects preview's page open / close, its layers at a pause's end (preview.inc)
+    MfDraw();  // v3.86 M1: the floating menu, over the finished frame, under the performance overlay (menu.inc; its own __try)
     PerfFrame(1);  // v3.37 CP337: the performance overlay, over the finished frame (perfhud.inc)
     PaceDiagFrame();  // v3.70 P5: the pacing diagnostic (the game monitor scanline; reads only) and Frame Pacing Even (a hold, a deadline nudge; pacediag.inc); v3.69 DF369
     if (InterlockedIncrement(&g_fxFrame) == -1) InterlockedExchange(&g_fxFrame, 0);  // FX-002: at the end; never -1 (FX-003)
@@ -3062,7 +3078,7 @@ static float DfHeat(const BYTE *task, float T)
     QueryPerformanceCounter(&now);
     if (g_dfLast.QuadPart && QueryPerformanceFrequency(&f) && f.QuadPart) {
         const double dt = (double)(now.QuadPart - g_dfLast.QuadPart) / (double)f.QuadPart;
-        if (dt > 0.0) g_dfClock += dt < 0.5 ? dt : 0.5;  // V321-007 / 009: real time down to 2 fps; a pause or load (nothing drawn) adds <= 0.5 s
+        if (dt > 0.0 && !MfStands()) g_dfClock += dt < 0.5 ? dt : 0.5;  // v3.87 M2: the world stands: no dead body cools, no soul fire dies  // V321-007 / 009: real time down to 2 fps; a pause or load (nothing drawn) adds <= 0.5 s
     }
     g_dfLast = now;
     t = g_dfClock;
@@ -5225,7 +5241,7 @@ static void TpClockTick(void)
     static int s_heldPhase;
     static volatile LONG s_q;
     const LONGLONG c = FxClock();  // (sets g_fxQf on its first call)
-    const int gp = FxGameplay(), phase = *(volatile int *)0xFD5C20;
+    const int gp = FxGameplay(), phase = MfPhase();  // v3.87 M2: the true phase: the prints' clock stands in the living picture
     const int end = FqEndScreen(*(volatile int *)0x1236D4C, *(volatile int *)0x1236D50, *(volatile int *)0x1236D54);  // (not FxEndScreen: its GameOverFilter key is the Filter's)
     const int stage = *(volatile int *)0xFD5A90, why = TpForgetWhy(gp, end, *(volatile int *)0xFD5A74, stage, g_tpStage);
     const double dt = s_last && g_fxQf.QuadPart ? (double)(c - s_last) / (double)g_fxQf.QuadPart : 0.0;
@@ -5996,8 +6012,10 @@ static void __cdecl hkThGrid(void)  // 4EFBDC: was `call 433F00` (no arguments, 
 {
     ThGridPre();
     __try {
+        MfGlowIn();  // v3.87 M2: the living picture: the light grid asks "is a menu up?" (0x107BF54): no, for this one call
         ((void(__cdecl *)(void))g_thGridFn)();
     } __finally {
+        MfGlowOut();  // v3.87 M2
         ThGridPost();
     }
 }

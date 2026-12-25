@@ -10,6 +10,9 @@
 //                  in charge the gauge's visible word [0x108DAC4] is 0 for the length of the call and put back in __finally:
 //                  the stock gauge and PE's plus both ask it first. In every other frame nothing is touched
 //   HudFrameEnd    sh4windowmod.c FrameEndC, every frame from the title on: which pictures are wanted; one finished one is uploaded
+// v3.87 M2B: under the floating menu (menu_fwd.h) the game has closed its HUD byte. In the living picture (window B: phase 0 and MfLive)
+// the plus is drawn on, so its rows are seen changing; the world stands, so no time passes in it (HudStandStill). On the menu's HUD page it
+// is shown as a sample also where the game hides its gauge. Over the menu's frozen photo it is not drawn (the page has its own sample).
 // So a style that is still being made, a failed upload or draw, a lost device or a fault all lead to the stock gauge (or PE's) in the
 // same frame. A fault turns our HUD off for the session. NO exe byte is patched here.
 //
@@ -88,7 +91,7 @@ static void HudPick(HstPick *p)
 }
 
 // ---------------------------------------------------------------- the frame
-static void HudCurse(HplIn *in, float fade, float dt)  // the player's own curse (only PE has one): the rules of hudbars.inc's rings
+static void HudCurse(HplIn *in, float fade, float dt, int live)  // the player's own curse (only PE has one): the rules of hudbars.inc's rings
 {
     const int cm = (int)g_hb[HB_K_CURSE], hideOn = CFG[9] != 0;
     float v, k;
@@ -103,6 +106,7 @@ static void HudCurse(HplIn *in, float fade, float dt)  // the player's own curse
     stage = HbCurseStage(v, g_hbPeTh);
     present = HbCmvShows(cm, v);
     HbMeterStep(&g_hudM, v, stage, present, dt);
+    if (live) g_hudM.alpha = present ? 1.0f : 0.0f;  // v3.87 M2B: no time passes: Curse Meter shows at once (as hudbars.inc)
     if (g_hudShut && hideOn) HbHideSleep(&g_hudHide);
     k = HbHideStep(&g_hudHide, hideOn, g_hudM.woke, present && stage == 3, fade, dt);
     if (!(g_hudM.alpha > 0.004f) || !(k > 0.002f)) return;
@@ -132,11 +136,32 @@ static void HudSay(int pe, unsigned own, int result)  // one line a change of ow
         pe == HUDP_NONE || pe == HUDP_OFF ? "none" : result == HUDW_OURS && (own & HUDB_CURSE) ? "SH4 Refined's" : "Playable Eileen's",
         own & HUDB_BELT ? "SH4 Refined's" : "Playable Eileen's", own & HUDB_ICON ? "SH4 Refined's" : "Playable Eileen's");
 }
+// v3.87 M2B: the world stands (the floating menu is up). Health that a row has just changed is no hit and no heal: it is simply there.
+static void HudStandHealth(HplState *s, float hp)
+{
+    if (!s->started || hp == s->lastHp) return;
+    s->lastHp = s->level = s->ghost = hp, s->vel = s->wave = s->flash = s->heal = s->heat = s->ghostHold = 0.0f, s->rises = 0;
+}
+// ... and what eases in play stands at the strength its row asks for now (hudplus_sim.h HplStep's own targets), so a change shows at once
+static void HudStandStill(HplState *s, const HplTick *k)
+{
+    const float hp = HplSat(k->health);
+    int always, real;
+    HudStandHealth(s, hp);
+    if (!s->started) return;                       // (HplStep's first step starts at rest)
+    always = k->regenMode == HPL_REGEN_ALWAYS, real = k->regenMode != HPL_REGEN_OFF && s->regen && hp < 0.999f;
+    s->ringVis = k->chargeMode != HPL_CHARGE_OFF && (k->chargeMode == HPL_CHARGE_ALWAYS || k->charge > 0.0f || s->charge > 0.001f) ? 1.0f : 0.0f;
+    s->ambient = always ? 1.0f : 0.0f, s->regenAny = always || real ? 1.0f : 0.0f;
+    s->regenVis = (k->style == HSS_FLAT && (always || real)) || (k->style == HSS_GRUNGE && real) ? 1.0f : 0.0f;
+}
 static void HudFrameC(void)
 {
     static LARGE_INTEGER s_clock;
     static int s_logged;
-    const float dt = HudClock(&s_clock), fade = *(volatile float *)0x653B8C, W = FxW(), H = FxH();
+    // v3.87 M2B: live: the menu's living picture is drawn in this frame; stand: no tick of the world runs, over the photo too
+    const int phase = *(volatile int *)0xFD5C20, live = phase == 0 && MfLive(), stand = MfStands() || (MfOpen() && MfPhase() == 2);
+    const int sample = live && MfFocusPage() == MFP_HUD;
+    const float real = HudClock(&s_clock), dt = stand ? 0.0f : real, fade = *(volatile float *)0x653B8C, W = FxW(), H = FxH();
     const BYTE *const pl = (const BYTE *)0x10A0F20;
     const HudHidden *hid = HudHiddenNow();
     const int pe = HudPe();
@@ -147,9 +172,11 @@ static void HudFrameC(void)
     HplIn in;
     HstLook look;
     float hp = 0.0f, ch, fsK = 1.0f;
-    int res, vision, drew = 0;
+    int res, vision, drew = 0, on = HUD_ON || live;
+    // the frame the menu's photo is taken in: the byte is closed already and the living picture begins two frames later: no blink
+    if (!on && phase == 0 && MfOpen() && MfLiveWhyNot() == 0) on = 1;
     f.own = HudOwnNow(pe);
-    f.open = HudGateOpen(HUD_ON, HUD_STORY, HUD_VISIBLE != 0);
+    f.open = HudGateOpen(on, HUD_STORY, HUD_VISIBLE != 0) || sample;
     f.target = f.cells = f.hpOk = 0;
     if (f.open && (f.own & HUDB_PLUS)) {
         HudPick(&pick);
@@ -158,16 +185,18 @@ static void HudFrameC(void)
         f.target = dev && W >= 64.0f && H >= 64.0f && FxOnBackBuffer(dev);
     }
     res = HudPlan(&f);
+    if (stand && !f.open && HudHealth(*(const float *)(pl + 0x08), *(const float *)(pl + 0x2C), &hp)) HudStandHealth(&g_hudSt, hp);
     if (f.open && (f.own & HUDB_PLUS) && f.hpOk) {  // the plus moves on also while something else is shown
         ch = HudCharge(*(volatile float *)0x108DC64, *(volatile float *)0x108DC68, *(const float *)(pl + 0x21C));
         memset(&tick, 0, sizeof tick);
         tick.dt = dt, tick.health = hp, tick.maxHp = *(const float *)(pl + 0x2C), tick.charge = ch;
         tick.regenOn = HudPeRegen(pe), tick.style = pick.style, tick.chargeMode = HudRowGet(HUDR_CHARGE), tick.regenMode = HudRowGet(HUDR_REGEN);
+        if (stand) HudStandStill(&g_hudSt, &tick);
         HplStep(&g_hudSt, &tick);
         if (res == HUDW_OURS) {
             // the item ring draws the HUD over the frozen picture of the play before it: that picture's look, so the two agree
-            vision = *(volatile int *)0xFD5C20 == 2 ? g_hudVision : HstVisionNow(&fsK);
-            if (*(volatile int *)0xFD5C20 == 2) HstVisionNow(&fsK);
+            vision = HstVisionNow(&fsK);
+            if (phase == 2) vision = g_hudVision;
             g_hudVision = vision;
             HstLookMake(&look, &pick, vision, fsK);
             look.cells = f.cells;
@@ -176,9 +205,10 @@ static void HudFrameC(void)
             in.hid = *hid;
             in.size = HudSizeMul(HudRowGet(HUDR_SIZE));
             in.alpha = HudFade(fade, ch, &g_hudHold);
+            if (sample) in.alpha = 1.0f;           // (Hide Gauge had faded it out: its rows would change nothing one can see)
             in.squeeze = HwS(), in.shift = HwShift(HwMode(), HwS());
             in.shakeX = *(volatile int *)0x108DC54, in.shakeY = *(volatile int *)0x108DC58;
-            if (f.own & HUDB_CURSE) HudCurse(&in, fade, dt);
+            if (f.own & HUDB_CURSE) HudCurse(&in, fade, dt, live);
             HstBegin(&g_hudB, g_hudV, HST_VTX_HUD, W, H);
             HplDraw(&g_hudB, &look, &in);
             if (g_hudB.lost && LogQuota(&g_hudQLost, 2))
@@ -188,7 +218,7 @@ static void HudFrameC(void)
         }
     }
     res = HudResult(res, drew);
-    if (!f.open) g_hudShut = 1;
+    if (!f.open && !MfStands()) g_hudShut = 1;     // (v3.87 M2B: the menu's one frame of photo before it lives closes nothing)
     g_hudSilent = HudSilence(res);
     if (res != HUDW_OURS && res != HUDW_CLOSED) f.own &= ~(unsigned)(HUDB_PLUS | HUDB_CURSE);  // PE reads this in the same frame: she draws hers
     SH4R_Hud.owns = (LONG)f.own;

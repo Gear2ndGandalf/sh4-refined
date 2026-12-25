@@ -758,7 +758,7 @@ static void SubExitFrame(void)
 {
     const double q = SubQpc();
     double dt = q - g_subLastQ;
-    const int phase = *(volatile int *)0xFD5C20;
+    const int phase = MfPhase();  // v3.87 M2: the true phase: subtitles stand while the world stands
     g_subLastQ = q;
     if (dt < 0.0 || dt > 0.1) dt = 0.1;
     if (phase != 2) g_subGame += dt;

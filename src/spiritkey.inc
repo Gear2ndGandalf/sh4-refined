@@ -149,6 +149,7 @@ static const char *const kSkEntry[29] = { "Up", "Down", "Left", "Right", "Cancel
                                           "MoveBackward", "CameraRight", "CameraLeft", "CameraUp", "CameraDown" };  // gInputPamNames order
 // Is the key free? Refined's and the cheat table's keys, then the game's own table (gInputButtonKeys 0x5FF2E0: 29
 // DirectInput codes, filled from input.ini by drc.dll; Buttons changes it). Logged when the answer changes.
+static int MfKeyVk(void);  // v3.86 M1: menu.inc: the floating menu's key, 0 = none
 static void SkKeyCheck(int force)
 {
     const DWORD now = GetTickCount();
@@ -161,7 +162,8 @@ static void SkKeyCheck(int force)
         return;
     }
     if (g_skVk == VK_F6 || g_skVk == VK_F12 || g_skVk == VK_F7 || g_skVk == g_fxKeyVk || (g_qsEnabled && (g_skVk == g_qsSaveVk ||
-        g_skVk == g_qsLoadVk)) || (g_vibTest && g_skVk == VK_F10) || (g_subTest && g_skVk == VK_F11)) {
+        g_skVk == g_qsLoadVk)) || (g_vibTest && g_skVk == VK_F10) || (g_subTest && g_skVk == VK_F11) ||
+        g_skVk == MfKeyVk()) {  // v3.86 M1
         taken = -2;
     } else {
         const UINT dik = MapVirtualKeyA((UINT)g_skVk, 0 /*MAPVK_VK_TO_VSC*/);

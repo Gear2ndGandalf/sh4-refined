@@ -1042,7 +1042,7 @@ static void LhWhy(const float led[BGC_N], char *out, size_t n)
 static void LhFrameEndC(void)
 {
     LARGE_INTEGER now;
-    const int phase = *(volatile int *)0xFD5C20;
+    const int phase = MfPhase();  // v3.87 M2: the true phase: menu time is pause time in the log and the effect budget
     const DWORD key = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF), tick = GetTickCount();
     float dt, own, led[BGC_N], sinceLoad = 1.0e9f;
     QueryPerformanceCounter(&now);
@@ -1087,7 +1087,8 @@ static void LhFrameEndC(void)
     else g_lhMsPause += dt;
     if (phase == 0 && g_lhPrevPhase == 0 && !g_qsLoading) {
         const int rate = *(volatile int *)0x5D5248;
-        const float target = rate >= 10 && rate <= 480 ? 1000.0f / (float)rate : 0.0f;
+        const float spd = McSpeedFactor();  // v3.87 M4: slow motion lengthens the frame on purpose: no spike, no shedding for it
+        const float target = rate >= 10 && rate <= 480 ? 1000.0f / (float)rate / (spd < 1.0f ? spd : 1.0f) : 0.0f;
         const float worstBefore = g_lhRoom.worst;
         const float since = LhMs(now.QuadPart - g_lhRoomQ.QuadPart);
         const int c = LhStatsAdd(&g_lhRoom, dt, target);

@@ -242,6 +242,7 @@ static void FiClockTick(void)  // once a drawn frame (g_fxFrame)
     if (g_fxFrame == g_fiClockFrame) return;
     QueryPerformanceCounter(&now);
     if (g_fiQpc.QuadPart && QueryPerformanceFrequency(&f) && f.QuadPart) dt = (double)(now.QuadPart - g_fiQpc.QuadPart) / (double)f.QuadPart;
+    if (MfStands()) dt = 0.0;  // v3.87 M2: the world stands: no fade, hold or portal ages
     g_fiDtLast = (float)FiClockStep(dt, g_fxFrame == g_fiClockFrame + 1);  // v3.58 FI358 (kept for the portals' own limit)
     if (g_fxFrame == g_fiClockFrame + 1 && dt > 0.0 && dt < 0.25)
         g_fiFrameEma += ((float)dt * 1000.0f - g_fiFrameEma) * 0.05f;

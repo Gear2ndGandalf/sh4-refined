@@ -53,6 +53,7 @@ static void PvvFree(void)  // the pause ended, F7 is done, a reset, a fault: eve
 static void PvvPauseTick(int paused)  // preview.inc PvFrameEnd, once a frame
 {
     if (g_pvv.frame < 0) return;
+    if (MfOpen()) { PvvFree(); return; }  // v3.87 M2B: the floating menu came up (from the pause's row): it closes into play, that pause is over
     if (paused) g_pvv.held |= *(volatile int *)0xFD5C20 == 2;
     else if (g_pvv.held || g_fxFrame - g_pvv.frame >= PVV_WAIT) PvvFree();
 }
@@ -158,6 +159,7 @@ static void PvvBeginC(void *dev)
     int figOk = 0, shown, i, closed;
     Viewport8 vp;
     LARGE_INTEGER t0, t1, qf;
+    if (capture && MfOpen()) return;  // v3.87 M2B: the photo of the floating menu's opening is no pause: no page can show it (and an F7 due in it is not taken: PvF7Due says so)
     if ((!capture && !f7) || !play || (phase != 0 && phase != 1) || g_pvv.frame == g_fxFrame || !g_fxPrevHook) return;
     QueryPerformanceFrequency(&qf), QueryPerformanceCounter(&t0);
     PvvFree();

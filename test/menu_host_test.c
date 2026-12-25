@@ -1,0 +1,327 @@
+// v3.86 M1: native test of src\menu.inc, the floating menu's host (test\build_menu_host_test.cmd): the real file runs against a small stand-in for the
+// game that lies at the game's own addresses. This exe is linked at 0x400000 with a 16 MB block behind its code, so 0x4F8DD0 .. 0x1236C60 are its own
+// memory; the overlay's functions there are jumps to the fakes below, which do what the exe's do (sub-mode words, phase, photo, sound, HUD byte).
+#define _CRT_SECURE_NO_WARNINGS
+#define WIN32_LEAN_AND_MEAN  // (else rpcndr.h makes "small" a macro: hudplus_sim.h)
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#pragma bss_seg(".zgame")
+__declspec(align(4096)) static BYTE g_arena[0x1020000];
+#pragma bss_seg()
+#define M(a) (*(volatile int *)(a))
+static int bad, n, g_front = 1, g_drawOk = 1, g_draws, g_keyVk[256], g_iniW, g_leaves, g_live, g_liveLeft, g_repair, g_mcTicks, g_mcOpenTicks, g_boom, g_anom, g_bridge, g_deny, g_refuse;
+static unsigned g_now = 100000; static char g_lastLog[400], g_iniKey[64];
+#define T(c) do { ++n; if (!(c)) { ++bad; printf("FAIL line %d: %s   (sub %d req %d phase %d photo %d, last log: %s)\n", __LINE__, #c, M(0x107BF54), M(0x107BF58), M(0xFD5C20), M(0x12E3E2C), g_lastLog); } } while (0)
+static int g_photoSaid;  // v3.87 M2B: log lines that say why the photo stands in for the living picture
+static void Log(const char *f, ...) { va_list a; va_start(a, f); _vsnprintf_s(g_lastLog, sizeof g_lastLog, _TRUNCATE, f, a); va_end(a); if (strstr(g_lastLog, "the photo instead of")) ++g_photoSaid; }
+#define LogV Log
+#define LogT Log
+static void LogAnomaly(const char *w, const char *f, ...) { va_list a; (void)w; ++g_anom; va_start(a, f); _vsnprintf_s(g_lastLog, sizeof g_lastLog, _TRUNCATE, f, a); va_end(a); }
+static SHORT FakeKey(int vk) { return g_keyVk[vk & 255] ? (SHORT)0x8000 : 0; }
+static DWORD FakeTick(void) { return g_now; }
+static BOOL FakeIni(const char *s, const char *k, const char *v, const char *p) { (void)s, (void)v, (void)p; ++g_iniW; strcpy(g_iniKey, k); return 1; }
+#define GetAsyncKeyState FakeKey
+#define GetTickCount FakeTick
+#undef WritePrivateProfileStringA
+#define WritePrivateProfileStringA FakeIni
+static HRESULT __stdcall Coop(void *d) { (void)d; return 0; }
+static void *g_vt[8] = { 0, 0, 0, (void *)Coop }, *g_devObj[1] = { g_vt }, *g_devP = g_devObj;
+#define DEV g_devP
+#define VT(d, i) ((*(void ***)(d))[i])
+typedef struct { DWORD va; BYTE stock[32]; int len; const char *md5; } Site;
+static int SiteOk(const Site *s) { return !memcmp((void *)(ULONG_PTR)s->va, s->stock, s->len); }
+static HMODULE g_exe = (HMODULE)0x400000; static char g_iniPath[8]; static int g_iniFallback, g_qsLoading, g_qsReq, g_qsTickOn = 1, g_omReady = 1, g_qsSaveVk = VK_F5, g_qsLoadVk = VK_F9, g_fxKeyVk, g_skVk, g_padFam = 1;
+static long g_omCapX, g_omCapY; static int g_enabled = 1;
+static int IniInt(const char *s, const char *k) { (void)s; return !strcmp(k, "Enabled") ? g_enabled : !strcmp(k, "PadHold") ? 1 : !strcmp(k, "Size") ? 100 : !strcmp(k, "PosX") ? 1000 : !strcmp(k, "PosY") ? 500 : 0; }
+static void IniStr(const char *s, const char *k, char *o, DWORD c) { (void)s, (void)k; strcpy_s(o, c, "F8"); }
+static int QsKey(const char *s, int d) { return s[0] == 'F' ? VK_F1 + atoi(s + 1) - 1 : d; }
+static int InFront(void) { return g_front; }
+static const char *QsGuardPassing(void) { return M(0x137F98C) ? "fading" : NULL; }
+static const char *SkNotLive(void) { return M(0xFD5C20) || M(0x107BF54) ? "menu" : NULL; }
+static void Encode(BYTE *o, size_t c, const char *s) { strcpy_s((char *)o, c, s); }
+static float FxW(void) { return 1280; } static float FxH(void) { return 720; }
+static int FxOnBackBuffer(void *d) { (void)d; return 1; }
+enum { PADFAM_GENERIC, PADFAM_XBOX, PADFAM_PS, PADFAM_NINTENDO, PADFAM_N };
+static const char *const kPadBtn[PADFAM_N][12] = { { "0", "1", "2", "3", "4", "5" }, { "A", "B", "X", "Y", "LB", "RB" }, { "Cross" }, { "B" } };
+static DWORD MfCbAddr(void);
+static int EmBridgeOpen(void) { return g_bridge; }
+static int EmOverlay(DWORD cb) { M(0x107BF54) = 1, M(0x107BF58) = 1, M(0x107BF5C) = (int)cb; return 1; }  // (inside the hand-over overlay)
+#include "../src/menu_fwd.h"
+#include "../src/hbtheme_sim.h"
+// the shared look's real pure half (hudstyle.inc's device part is counted), the real HUD settings' rules, the real plus of the HUD page's sample
+#include "../src/hudstyle_sim.h"
+static int g_hstEnable = 1, g_hstOff;
+static void HstWant(int user, int on, int style) { (void)user, (void)on, (void)style; }
+static int HstCells(void *dev, HstPick *p) { (void)dev, (void)p; return 0; }
+static const HstFont *HstFontNow(void) { static const HstFont f; return &f; }
+static int HstVisionNow(float *fsK) { if (fsK) *fsK = 1.0f; return HBT_STOCK; }
+#include "../src/hudset_sim.h"
+static int g_hudV[HUDR_N] = { 1, 0, 0, 0, 2, 0, 0, 1, 1, 1 };
+static int HudRowGet(int r) { return g_hudV[r]; }
+static const HudHidden *HudHiddenNow(void) { static HudHidden h; HudHidDefault(&h); return &h; }
+#include "../src/hudplus_sim.h"
+#include "../src/menu_sim.h"
+// ---- the other units, counted
+#ifdef MENU_HOST_REAL_LIVE   // v3.87 MERGE2A (build_menu_live_host_test.cmd): the real menulive.inc under the real menu.inc: the two units meet here only
+typedef struct { float dist; int on; } CamCfg; static CamCfg g_cam; static int g_camHooked = 1, g_camFault, g_dofOn = 1, g_spInstalled = 1, g_initFaulted, g_thGridHook, g_fogGridOn = -1;
+static const float *g_camLastM; static float g_camLastFov; static int g_steps, g_worldN, g_faultStep, g_who;
+static int LogQuota(volatile LONG *q, LONG m) { return InterlockedIncrement(q) <= m; }
+static void CamFovC(float f) { (void)f; } static void SmoothRestore(void) {}
+static void __cdecl PhaseDrawBegin(void) { g_who = 1; } static void __cdecl PhaseDrawEnd(void) { g_who = 2; } static void __cdecl FiPhaseDraw(void) { g_who = 3; } static void __cdecl hkThGrid(void) { g_who = 4; } static void __cdecl hkFogGrid(void) { g_who = 5; }
+static void LiveStep(DWORD a) { (void)a; ++g_steps; if (M(0xFD5C20) != 0) ++bad, printf("FAIL: a draw step saw phase %d\n", M(0xFD5C20)); if (g_faultStep && !--g_faultStep) RaiseException(0xE0000003, 0, 0, NULL); }
+static int g_pokes;
+static int LivePoke(DWORD a, const DWORD *v) { ++g_pokes; *(DWORD *)(ULONG_PTR)a = *v; return 1; }
+#define ML_VA(a) ((ULONG_PTR)(a))
+#define ML_RUN0(a) LiveStep(a)
+#define ML_RUN1(a, x) ((void(__cdecl *)(int))(ULONG_PTR)(a))(x)
+#define ML_POKE(a, p) LivePoke((a), (p))
+#define MfLiveEnter RealLiveEnter
+#define MfLiveLeave RealLiveLeave
+static int RealLiveEnter(void); static void RealLiveLeave(void);
+#include "../src/menulive.inc"
+#undef MfLiveEnter
+#undef MfLiveLeave
+static int g_photoOnly;  // the living picture refused (LivePicture=0 or a fault before)
+static int MfLiveEnter(void) { const int r = RealLiveEnter(); ++g_live; if (!r != g_photoOnly) ++bad, printf("FAIL: MfLiveEnter gave %d, wanted %d (last log: %s)\n", r, !g_photoOnly, g_lastLog); return r; }
+static void MfLiveLeave(void) { RealLiveLeave(); if (g_live > g_liveLeft) { ++g_liveLeft; if (g_boom == 2) { g_boom = 0; RaiseException(0xE0000002, 0, 0, NULL); } } }
+static void LiveSetup(void)
+{
+    int k; DWORD *const play = (DWORD *)0x62BC78, *const paused = (DWORD *)0x62BCF0;
+    for (k = 0; k < 16; ++k) play[k] = kMlPlay[k].va;
+    play[ML_I_WORLD] = (DWORD)(ULONG_PTR)PhaseDrawBegin, play[ML_I_ACTORS] = (DWORD)(ULONG_PTR)FiPhaseDraw, play[ML_I_ICON] = (DWORD)(ULONG_PTR)PhaseDrawEnd;  // (as Refined leaves the list)
+    for (k = 0; k < 4; ++k) paused[k] = kMlPaused[k];
+    *(DWORD *)0x62BD08 = 0x62BCF0, memcpy((void *)0x55A160, kMlDrop, sizeof kMlDrop);
+}
+// v3.87 M2B: what hud.inc's HudFrame finds between MfOverlaysIn and MfOverlaysOut in every frame of an open menu (test\hud_test.c plays these words)
+static int g_seamAsk, g_seamPhoto, g_seamLive;
+static void Seam(void)
+{
+    const int raw = M(0xFD5C20), hud = *(BYTE *)0x1079C30, photo = M(0x12E3E2C); int ok = 1;
+    if (!MfOpen()) return;
+    if (raw == 0 && MfLive()) ++g_seamLive, ok = !hud && MfStands() && MfPhase() == 2 && photo != 1 && photo != 2;
+    else if (raw == 0) ++g_seamAsk, ok = !hud && photo == 1 && !MfStands();
+    else ++g_seamPhoto, ok = raw == 2 && MfPhase() == 2;
+    if (!ok) ++bad, printf("FAIL: the seam to hud.inc: phase %d, HUD %d, photo %d, live %d, stands %d, true phase %d\n", raw, hud, photo, MfLive(), MfStands(), MfPhase());
+}
+static void LiveFrame(void)  // the draw half: the paused list, then the overlays' window; afterwards every word is the game's again
+{
+    const int ph = M(0xFD5C20), su = M(0x107BF54), wo = M(0xFD5C34);
+    if (ph == 2) { const DWORD *l = (const DWORD *)(ULONG_PTR)M(0x62BD08); int was = g_steps; for (; *l; ++l) if (*l == (DWORD)(ULONG_PTR)MfLivingStep) MfLivingStep(); g_worldN += g_steps - was == ML_NDRAW; }
+    MfOverlaysIn(); Seam(); MfGlowIn(); MfGlowOut(); MfOverlaysOut();
+    if (M(0xFD5C20) != ph || M(0x107BF54) != su || M(0xFD5C34) != wo) ++bad, printf("FAIL: a word was not put back (phase %d, was %d)\n", M(0xFD5C20), ph);
+}
+static int LiveClean(void) { return M(0x62BD08) == 0x62BCF0 && (g_mfL.state == ML_OUT || g_mfL.state == ML_LAST) && !MfLive() && !MfStands() && !MfKeepRate(); }
+#else
+static int MfLiveWhyNot(void) { return 0; } static int MfLiveEnter(void) { ++g_live; M(0x12E3E2C) = 3; return 1; } static void MfLiveLeave(void) { if (g_live > g_liveLeft) { ++g_liveLeft; if (g_boom == 2) { g_boom = 0; RaiseException(0xE0000002, 0, 0, NULL); } } }
+static int MfKeepRate(void) { return 0; } static void MfRepair(void) { ++g_repair; }
+static void LiveSetup(void) {} static void LiveFrame(void) {} static int LiveClean(void) { return 1; }
+#endif
+static void McTick(void) { ++g_mcTicks; if (MfOpen()) ++g_mcOpenTicks; } static void McQueueTick(void) {}
+static float g_val[4]; static int g_saves, g_acts;
+static float VGet(int a) { return g_val[a]; } static void VSet(int a, float v, int s) { g_val[a] = v, g_saves += s; }
+static const MfRow kR[4] = { { "Dial", "h", 0, MF_DIAL, 0, 0, 0, 300, 10, 50, 100, "%", VGet, VSet, NULL, 0 }, { "Bar", "h", 0, MF_BAR, 0, 0, 1, 100, 1, 10, 0, NULL, VGet, VSet, NULL, 1 },
+                             { "Go", "h", 0, MF_ACTION, 1, MFR_QUEUED, 0, 0, 0, 0, -1, NULL, NULL, NULL, NULL, 2 }, { "Switch", "h", 0, MF_SWITCH, 0, 0, 0, 1, 1, 1, 0, NULL, VGet, VSet, NULL, 3 } };
+static void MfRowsInit(void) {} static const MfRow *MfRowAt(int p, int i) { (void)p; if (g_boom == 1) { g_boom = 0; RaiseException(0xE0000001, 0, 0, NULL); } return &kR[i]; }
+static int MfRowCount(int p) { (void)p; return 4; } static void MfPageBuild(int p) { (void)p; } static int MfRowAct(const MfRow *r) { (void)r; ++g_acts; MfCloseSoon(); return 1; }
+static int g_lastN, g_peakN, g_lostN;
+static int FakeDraw(void *d, HstBatch *b, const HstLook *l) { (void)d, (void)l; g_lastN = b->n; if (b->n > g_peakN) g_peakN = b->n; g_lostN += b->lost; if (g_drawOk) ++g_draws; return g_drawOk; }
+#define HstDraw FakeDraw
+#include "../src/menu.inc"
+
+// ---------------------------------------------------------------- the stand-in for the game
+static int __cdecl G_May(void) { if (g_refuse || !M(0x107BF50) || M(0x107BF54) || M(0x107BF58)) return 0; M(0x107BF54) = -1, M(0x107BF58) = 1, M(0x107BF5C) = 0; *(BYTE *)0x1079C30 = 0; M(0x108000C) = 2; return 1; }
+static int __cdecl G_Cb(int f) { if (!M(0x107BF54) || g_deny) return 0; M(0x107BF5C) = f; return 1; }
+static int __cdecl G_Leave(void) { ++g_leaves; M(0x108000C) = -1, M(0x12E3E2C) = 3, M(0x107BF54) = 8; return 1; }
+static int __cdecl G_Reset(void) { M(0x107BF54) = M(0x107BF58) = M(0x107BF5C) = 0; return 0; }
+static int __cdecl G_Photo(int on) { if (on) M(0x12E3E2C) = 1; else M(0x12E3E2C) = 3; return 0; }
+static int __cdecl G_Sound(int m) { M(0x108000C) = m; return 0; }
+static int __cdecl G_Hud(void) { *(BYTE *)0x1079C30 = 1; return 0; }
+static int __cdecl G_Beep(int id) { (void)id; return 0; }
+static void Jump(DWORD va, void *f) { BYTE *p = (BYTE *)(ULONG_PTR)va; p[0] = 0xE9; *(int *)(p + 1) = (int)((BYTE *)f - (p + 5)); }
+static BYTE g_in[0x400]; static DWORD g_heldNow;
+static void Pad(int b, int d) { g_in[0x180 + b] = (BYTE)d; } static void Key(int dik, int d) { g_in[0x50 + dik] = d ? 0x80 : 0; }
+static void Mouse(float x, float y, int l) { static float ox, oy; volatile int *m = (volatile int *)0x5FF268; m[1] = (x != ox || y != oy) ? 3 : 0, ox = x, oy = y; *(volatile float *)&m[7] = x / 1280, *(volatile float *)&m[8] = y / 720; memcpy((void *)(m + 12 + 9), (void *)(m + 9), 12); m[9] = l; }
+static int g_seenHeld, g_seenLetGo, g_seenClick;  // what the game would have acted on after our poll
+static float g_mxNow = 5, g_myNow = 5; static int g_mlNow;
+static void Tick(int k)
+{
+    volatile DWORD *const w = (volatile DWORD *)0x1236C30;
+    static DWORD was;
+    while (k-- > 0) {
+        void(*cb)(void);
+        DWORD h = 0;
+        g_now += 16;
+        if (g_in[0x180] || g_in[0x50 + 0x1C]) h |= 1; if (g_in[0x181] || g_in[0x50 + 1]) h |= 2; if (g_in[0x188]) h |= 4;  // confirm; back / pause; map
+        w[0] = h, w[1] = was & ~h, was = h, w[3] = 0x55, w[5] = 0x3F800000;
+        Mouse(g_mxNow, g_myNow, g_mlNow);
+        MfPoll();
+        g_seenHeld = w[0] || w[3] || w[5], g_seenLetGo = w[1], g_seenClick = M(0x5FF268 + 36) == 1 && M(0x5FF298 + 36) == 0;
+        MfRepair(); MfTick();
+        if (M(0x107BF54) == 8) M(0x107BF54) = M(0x107BF58) = M(0x107BF5C) = 0, M(0xFD5C20) = 0, G_Hud();
+        else if (M(0x107BF54) == -1) M(0x107BF54) = 0, M(0x12E3E2C) = 1;
+        else if (M(0x107BF54) == 0 && M(0x107BF58) == 1) M(0x107BF54) = 1, M(0xFD5C20) = 2;
+        cb = (void(*)(void))(ULONG_PTR)M(0x107BF5C);
+        if (M(0x107BF54) == 1 && cb) cb();
+        LiveFrame();
+        if (M(0x12E3E2C) == 1) M(0x12E3E2C) = 2; else if (M(0x12E3E2C) == 3) M(0x12E3E2C) = 0;
+        MfDraw();
+    }
+}
+static int Play(void) { return !MfOpen() && !M(0x107BF54) && !M(0x107BF58) && !M(0x107BF5C) && !M(0xFD5C20) && !M(0x12E3E2C) && *(BYTE *)0x1079C30 == 1 && M(0x108000C) == -1 && LiveClean(); }
+static int Up(void) { return MfOpen() && M(0x107BF54) == 1 && M(0xFD5C20) == 2 && g_mhSt.started; }
+static void Fresh(void)
+{
+    memset(g_in, 0, sizeof g_in), memset(g_keyVk, 0, sizeof g_keyVk);
+    *(void **)(g_in + 0xC) = g_in, g_front = g_drawOk = 1, g_mlNow = g_refuse = g_deny = g_boom = g_bridge = g_anom = 0, g_omCapX = g_omCapY = 0, g_mhOff = 0;
+    G_Reset(), M(0x1236D4C) = 6, M(0x1236D50) = 2, M(0x1236D54) = 1, M(0x107BF50) = 1, M(0xFD5C20) = M(0x12E3E2C) = 0, M(0xFD5AA0) = M(0xFD5A74) = M(0xECB1B4) = M(0x137F98C) = M(0xFD5C28) = 0;
+    *(float *)0x10A0F28 = 100, M(0x108000C) = -1, G_Hud(), g_mhSt.st = MFS_CLOSED, g_mhMute.on = 0, g_mhSayT = 0, g_mhUi.page = 0, g_mhUi.focus = 0, g_val[0] = 100, g_val[1] = 50, g_val[3] = 0;
+    Tick(4);
+}
+#ifdef MENU_HOST_REAL_LIVE
+static BYTE g_was[0x200], g_wasDrop[40];  // v3.87 M2B: the game's step lists and the photo's function, as before an opening
+static void Keep(void) { memcpy(g_was, (void *)0x62BC00, sizeof g_was), memcpy(g_wasDrop, (void *)0x55A160, sizeof g_wasDrop); }
+// the game takes its overlay away without us (the title, a load, a scene). Its own next state lets the sound go (a loaded room: 0x56E960(-1), extramenu.inc 842; the others [inferred])
+static void Gone(int phase) { G_Reset(), M(0xFD5C20) = phase, M(0x12E3E2C) = 0, G_Sound(-1); }
+static int Kept(void) { return !memcmp(g_was, (void *)0x62BC00, sizeof g_was) && !memcmp(g_wasDrop, (void *)0x55A160, sizeof g_wasDrop); }
+#endif
+static void F8(int ticks) { g_keyVk[VK_F8] = 1, Tick(ticks), g_keyVk[VK_F8] = 0, Tick(1); }
+int main(void)
+{
+    DWORD o; int i, k, l;
+    if ((DWORD)(ULONG_PTR)g_arena > 0x4F5000 || (DWORD)(ULONG_PTR)g_arena + sizeof g_arena < 0x1400000) return printf("the block lies at %p\n", g_arena), 2;
+    VirtualProtect(g_arena, sizeof g_arena, PAGE_EXECUTE_READWRITE, &o);
+    { static const struct { DWORD va; BYTE b[8]; int c; } s[] = { { 0x4F8DD0, { 0xA1, 0x50, 0xBF, 7, 1, 0x85, 0xC0 }, 7 }, { 0x4F8E40, { 0xA1, 0x54, 0xBF, 7, 1, 0x85, 0xC0 }, 7 }, { 0x4F8E60, { 0xE8, 0x8B, 0xA3, 0xF0, 0xFF }, 5 },
+          { 0x4F8B80, { 0x33, 0xC0, 0x50, 0xA3, 0x54, 0xBF, 7, 1 }, 8 }, { 0x55A160, { 0x8B, 0x44, 0x24, 4, 0x85, 0xC0, 0x74, 0x14 }, 8 }, { 0x56E960, { 0x55, 0x8B, 0xEC, 0x8B, 0x45, 8 }, 6 }, { 0x4F5070, { 0xC6, 5, 0x30, 0x9C, 7, 1, 1 }, 7 } };
+      *(void **)0x6E8EA4 = g_in, M(0x107A1A0 + 4 * 0x11) = 1, M(0x107A1A0 + 4) = 2, M(0x107A1A0 + 8) = 4;
+      // the install: off, a wrong byte, no hook, a key in use, good
+      for (i = 0; i < 7; ++i) memcpy((void *)(ULONG_PTR)s[i].va, s[i].b, s[i].c);
+      g_enabled = 0, MfInstall(); T(!g_mhOn && !MfPauseRow()); F8(3); T(!MfOpen() && !g_mcTicks); g_enabled = 1;
+      for (i = 0; i < 7; ++i) { *(BYTE *)(ULONG_PTR)s[i].va ^= 1, k = g_anom, MfInstall(); T(!g_mhOn && g_anom == k + 1); *(BYTE *)(ULONG_PTR)s[i].va ^= 1; }
+      g_omReady = 0, MfInstall(); T(!g_mhOn); g_omReady = 1, g_skVk = VK_F8, MfInstall(); T(g_mhOn && !MfKeyVk()); g_skVk = 0, g_mhOn = 0, MfInstall(); T(g_mhOn && MfKeyVk() == VK_F8); }
+    Jump(0x4F8DD0, G_May), Jump(0x4F8E40, G_Cb), Jump(0x4F8E60, G_Leave), Jump(0x4F8B80, G_Reset), Jump(0x55A160, G_Photo), LiveSetup(), Jump(0x56E960, G_Sound), Jump(0x4F5070, G_Hud), Jump(0x56CC40, G_Beep);
+    // ---- F8: opens, the held key does nothing, let go and pressed again closes; play is as it was
+    Fresh(); T(Play()); g_keyVk[VK_F8] = 1; Tick(1); T(MfOpen() && !Up()); Tick(3); T(Up() && g_live == g_liveLeft + 1); Tick(200); T(Up()); g_keyVk[VK_F8] = 0; Tick(5); T(Up() && !g_seenHeld);
+    k = g_leaves; g_keyVk[VK_F8] = 1; Tick(1); T(g_leaves == k + 1 && g_live == g_liveLeft); T(MfOpen()); Tick(1); T(Play()); g_keyVk[VK_F8] = 0; Tick(6); T(Play() && g_seenHeld);
+    T(g_mcOpenTicks > 100 && g_mcTicks > g_mcOpenTicks && g_draws > 100);
+    // ---- the closing press does not reach the game: B, Esc, the cross by mouse
+    for (i = 0; i < 2; ++i) {
+        Fresh(); F8(2); Tick(3); T(Up()); if (i) Key(1, 1); else Pad(1, 1); Tick(1); for (k = 0; k < 30; ++k) { Tick(1); T(!MfOpen() && !g_seenHeld && !g_seenLetGo); }
+        if (i) Key(1, 0); else Pad(1, 0); Tick(1); T(!g_seenLetGo && !g_seenHeld); Tick(1); T(!g_seenLetGo); Tick(3); T(Play() && g_seenHeld);
+        if (i) Key(1, 1); else Pad(1, 1); Tick(1); if (i) Key(1, 0); else Pad(1, 0); Tick(1); T(g_seenLetGo);  // the next one is the game's again
+    }
+    Fresh(); F8(2); Tick(3); { MfGeo g; MhGeo(&g); g_mxNow = g.cross.x + 8, g_myNow = g.cross.y + 8; } Tick(2); g_mlNow = 1; Tick(1); T(!MfOpen() || g_mhSt.st == MFS_LEAVING); for (k = 0; k < 20; ++k) { Tick(1); T(!g_seenClick); } g_mlNow = 0; Tick(5); T(Play()); g_mlNow = 1; Tick(1); T(g_seenClick); g_mlNow = 0; g_mxNow = g_myNow = 5; Tick(1);
+    // a stick held through the closing does not keep the mute up
+    Fresh(); F8(2); Tick(3); g_omCapY = 900; Pad(1, 1); Tick(2); Pad(1, 0); Tick(4); T(Play() && g_seenHeld); g_omCapY = 0;
+    // ---- Back: a tap is the game's, held 0.5 s opens, its let-go is eaten, held on it does nothing, a tap closes
+    Fresh(); Pad(8, 1); Tick(10); T(!MfOpen()); Pad(8, 0); Tick(1); T(g_seenLetGo == 4 && !MfOpen()); Tick(3);
+    Pad(8, 1); Tick(36); T(Up()); Tick(300); T(Up()); Pad(8, 0); Tick(1); T(Up() && !g_seenLetGo); Tick(20); T(Up()); Pad(8, 1); Tick(2); Pad(8, 0); for (k = 0; k < 6; ++k) { Tick(1); T(!g_seenLetGo); } T(Play());
+    Fresh(); M(0xFD5C28) = 1; Pad(8, 1); Tick(33); Pad(8, 0); Tick(1); T(!g_seenLetGo && !MfOpen()); M(0xFD5C28) = 0; Tick(80); Fresh();        // refused: the map does not open either
+    M(0xFD5C20) = 1; Pad(8, 1); Tick(20); M(0xFD5C20) = 0; Tick(100); T(!MfOpen()); Pad(8, 0); Tick(3); T(!MfOpen());                             // a cut-scene in the hold
+    // ---- the pause menu's row: inside the pause (bridge), or after it closed; the confirm by pad, key, mouse is dead until let go
+    for (i = 0; i < 3; ++i) for (l = 0; l < 2; ++l) {
+        Fresh(); M(0x107BF54) = 2, M(0x107BF58) = 2, M(0xFD5C20) = 2, M(0x12E3E2C) = 2, G_Sound(0), *(BYTE *)0x1079C30 = 0; g_mhUi.focus = 2, k = g_acts;
+        { MfGeo g; MfBox b; MhLoad(1), MhGeo(&g), MfRowBox(&g, 1, &b); g_mxNow = b.x + 20, g_myNow = b.y + 20; }                                 // the pointer lies on "Go", which closes the menu
+        if (i == 0) Pad(0, 1); else if (i == 1) Key(0x1C, 1); else g_mlNow = 1;
+        g_bridge = l; T(MfPauseReady() && MfFromPause() == l); if (!l) { T(g_mhSt.st == MFS_ASKED); G_Leave(); --g_leaves; }                         // (0: stock Resume, 0x4F90C2: sound, photo end, sub-mode 8)
+        Tick(8); T(Up()); Tick(100); T(Up() && g_acts == k); Pad(0, 0), Key(0x1C, 0), g_mlNow = 0; Tick(20); T(Up() && g_acts == k);
+        if (i == 0) Pad(0, 1); else if (i == 1) Key(0x1C, 1); else g_mlNow = 1;
+        Tick(1); T(g_acts == k + 1); Pad(0, 0), Key(0x1C, 0), g_mlNow = 0; Tick(8); T(Play());                                                      // pressed anew it works; then straight into play
+        g_mxNow = g_myNow = 5;
+    }
+    // ---- refusals: a notice, nothing touched
+    { static const struct { DWORD a; int v; const char *say; int waits; } r[] = { { 0xECB1B4, 1, "Not during a scene", 0 }, { 0xFD5C20, 1, "Not during a scene", 0 }, { 0xFD5A74, 1, "Not right now", 1 }, { 0xFD5AA0, 1, "Not right now", 1 },
+          { 0x137F98C, 1, "Not right now", 1 }, { 0xFD5C28, 1, "Not right now", 1 }, { 0x107BF50, 0, "Not right now", 1 }, { 0x1236D4C, 1, "", 0 }, { 0x1236D54, 2, "", 0 }, { 0x10A0F28, 0, "", 0 } };
+      for (i = 0; i < 10; ++i) { Fresh(); g_mhSay[0] = 0; o = M(r[i].a); M(r[i].a) = r[i].v; k = g_leaves; F8(2); T(!Up() && (r[i].waits != 0) == (g_mhSt.st == MFS_ASKED)); Tick(70); T(!MfOpen() && g_leaves == k && !strcmp(g_mhSay, r[i].say) && !M(0x107BF54)); M(r[i].a) = (int)o; } }
+    Fresh(); M(0x107BF54) = 2, M(0x107BF58) = 2, M(0xFD5C20) = 2; g_mhSay[0] = 0; F8(2); T(!strcmp(g_mhSay, "Close the other menu first") && M(0x107BF54) == 2);
+    Fresh(); M(0x137F98C) = 1; F8(2); Tick(20); M(0x137F98C) = 0; Tick(4); T(Up());                                                                  // a fade that ends in time
+    Fresh(); g_refuse = 1; F8(2); Tick(80); T(!MfOpen() && !strcmp(g_mhSay, "Not right now")); Fresh(); g_deny = 1; F8(1); Tick(4); T(Play() && g_anom); Fresh(); g_front = 0; F8(3); T(!MfOpen());
+    Fresh(); g_keyVk[VK_CONTROL] = 1; F8(3); T(!MfOpen()); g_keyVk[VK_CONTROL] = 0;
+    // ---- a scene, a door, a death between the request and the first call: taken back, the scene's phase stays
+    for (i = 0; i < 3; ++i) { Fresh(); g_keyVk[VK_F8] = 1; Tick(1); T(M(0x107BF58) == 1); g_keyVk[VK_F8] = 0; if (i == 0) M(0xFD5C20) = 1, M(0xECB1B4) = 1; else if (i == 1) M(0xFD5AA0) = 1; else *(float *)0x10A0F28 = 0; k = g_live; Tick(3);
+        T(!MfOpen() && !M(0x107BF54) && !M(0x107BF58) && M(0xFD5C20) == (i == 0) && !M(0x12E3E2C) && M(0x108000C) == -1 && g_live == k); T(*(BYTE *)0x1079C30 == (i == 2)); }
+    // ---- the overlay is taken away under us (a load): no leave call into it
+    Fresh(); F8(2); Tick(4); T(Up()); k = g_leaves; G_Reset(), M(0xFD5C20) = 0; Tick(3); T(!MfOpen() && g_leaves == k && g_live == g_liveLeft && g_anom == 1);
+    // ---- another window in front in the middle of a drag; the change is saved, the menu stays
+    Fresh(); F8(2); Tick(4); { MfGeo g; MfBox b; MhGeo(&g); MfTrackBox(&g, 0, &b); g_mxNow = b.x + 0.9f * b.w, g_myNow = b.y + 9; } Tick(1); g_mlNow = 1; Tick(3); T(g_val[1] > 85); k = g_saves; g_front = 0; Tick(50); T(MfOpen() && g_saves == k + 1 && !g_mhUi.grab); g_front = 1; Tick(50); T(Up() && !g_mhUi.grab); g_mlNow = 0; Tick(3);
+    // the place: one write a drag
+    { MfGeo g; MhGeo(&g); g_mxNow = g.head.x + 30, g_myNow = g.head.y + 20; } Tick(1); g_mlNow = 1; Tick(2); k = g_iniW; for (i = 0; i < 20; ++i) g_mxNow -= 20, Tick(1); T(g_iniW == k && g_mhUi.px < 0.6f); g_mlNow = 0; Tick(2); T(g_iniW == k + 2 && !strcmp(g_iniKey, "PosY")); g_mhUi.px = 1; g_mxNow = g_myNow = 5; F8(2); Tick(5); T(Play());
+    // ---- it cannot be drawn: closed and off after 2.5 s; not while another window is in front; a stall does not count
+    Fresh(); F8(2); Tick(4); g_drawOk = 0; Tick(100); T(Up()); g_now += 60000; Tick(60); T(Up()); g_front = 0; Tick(400); T(Up()); g_front = 1; Tick(170); T(g_mhOff); Tick(3); T(Play() && !MfPauseReady()); g_mhSay[0] = 0; F8(2); T(!MfOpen() && strstr(g_mhSay, "restart")); k = g_mcTicks; Tick(5); T(g_mcTicks == k + 5);
+    // ---- faults: in the page's rows, and between leaving and the leave call
+    Fresh(); g_boom = 1; F8(1); Tick(4); T(g_mhOff && Play() && g_anom == 1); Fresh(); F8(2); Tick(4); T(Up()); g_boom = 2; Pad(1, 1); Tick(1); T(g_mhOff && !g_boom); Pad(1, 0); Tick(5); T(Play());
+    // ---- the time between the request and the first call: a stall of 5 s is no reason
+    Fresh(); g_keyVk[VK_F8] = 1; Tick(1); g_now += 5000; Tick(3); T(Up()); g_keyVk[VK_F8] = 0;
+    // ---- v3.87 MERGE2A: the drawing module off ([HUD] StyleModule=0) = no menu at all; it goes off while the menu is up = closed at once, not after 2.5 s
+    Fresh(); g_hstEnable = 0; T(!MfPauseReady()); k = g_leaves; g_mhSay[0] = 0; F8(3); Tick(80); T(!MfOpen() && Play() && g_leaves == k && strstr(g_mhSay, "StyleModule is 0") && !strstr(g_mhSay, "restart")); g_hstEnable = 1; T(MfPauseReady());
+    Fresh(); k = g_live - g_liveLeft; F8(2); Tick(4); T(Up()); g_hstOff = 1; Tick(4); T(!MfOpen()); T(Play()); T(g_mhOff); T(g_live - g_liveLeft == k); g_hstOff = 0;
+    // ---- the size: 0 = by the picture's height
+    T(MfSizeNow(0, 480) == 125 && MfSizeNow(0, 719) == 125 && MfSizeNow(0, 720) == 100 && MfSizeNow(100, 480) == 100 && MfSizeNow(150, 1080) == 150);
+    T(MfSizeSet(0) == 0 && MfSizeSet(-5) == 0 && MfSizeSet(1) == 100 && MfSizeSet(125) == 125 && MfSizeSet(999) == 150);
+    // ---- the HUD page's sample: every style, charge and regen setting through its whole loop; nothing lost, no fault; Stock = words, no plus
+    for (i = 0; i < HSS_N; ++i) for (l = 0; l < 3; ++l) {
+        static int peak[3];
+        Fresh(); g_mhUi.page = MFP_HUD, g_hudV[HUDR_STYLE] = i, g_hudV[HUDR_CHARGE] = l, g_hudV[HUDR_REGEN] = l, g_peakN = g_lostN = 0; F8(2); Tick(4); T(Up() && MfFocusPage() == MFP_HUD);
+        Tick(700); T(Up() && !g_mhOff && !g_lostN && g_peakN < MF_VTX); peak[l] = g_peakN; if (l == 2) T(peak[0] == peak[1] && (i ? peak[2] < peak[0] - 60 : peak[2] == peak[0]));  // (Charge Ring Off takes the ring away; Stock has no plus)
+        { MfGeo g; MhGeo(&g); T(g.sample.h > 0); }
+    }
+    g_hudV[HUDR_STYLE] = 1;
+    { float h, c; int r, seen = 0; for (i = 0; i < 1000; ++i) { MfSampleAt((float)i * 0.01f, &h, &c, &r); T(h >= 0.5f && h <= 0.85f && c >= 0 && c <= 1); seen |= (c == 1) | (r != 0) << 1; } T(seen == 3); }
+#ifdef MENU_HOST_REAL_LIVE
+    // ---- both halves together: the world is drawn each frame; a device reset, a fault in the world's draw, the hidden key; each time play comes back whole
+    Fresh(); k = g_worldN; F8(2); Tick(50); T(Up() && MfLive() && MfStands() && g_worldN > k + 40 && MfKeepRate());
+    MfDeviceReset(); T(M(0x62BD08) == 0x62BCF0); k = g_worldN; Tick(20); T(Up() && g_worldN > k + 10); Pad(1, 1); Tick(1); Pad(1, 0); Tick(4); T(Play());
+    Fresh(); F8(2); Tick(6); T(Up() && M(0x62BD08) != 0x62BCF0); M(0xFD5A94) = 7; Tick(2); T(M(0x62BD08) == 0x62BCF0); M(0xFD5A94) = 0; Pad(1, 1); Tick(1); Pad(1, 0); Tick(4); T(Play());      // another room under it
+    Fresh(); F8(2); Tick(6); T(Up()); g_mhSt.st = MFS_OPEN; g_drawOk = 0; Tick(200); T(g_mhOff && Play()); g_drawOk = 1;                                                                       // the window cannot be drawn
+    Fresh(); F8(2); Tick(6); T(Up()); g_faultStep = 5; Tick(2); T(Up() && g_mfLiveFault && M(0x62BD08) == 0x62BCF0 && M(0x12E3E2C) == 2 && !g_mhOff); Tick(50); T(Up()); Pad(1, 1); Tick(1); Pad(1, 0); Tick(4); T(Play());  // the photo; the menu stays
+    g_photoOnly = 1; Fresh(); k = g_steps; F8(2); Tick(30); T(Up() && g_steps == k && M(0x12E3E2C) == 2); Pad(1, 1); Tick(1); Pad(1, 0); Tick(4); T(Play());                                       // from then on the photo from the start
+    g_mfLiveFault = 0, g_mfKey = 0; Fresh(); F8(2); Tick(30); T(Up() && g_steps == k && MfKeepRate()); Pad(1, 1); Tick(1); Pad(1, 0); Tick(4); T(Play()); g_mfKey = 1, g_photoOnly = 0;             // LivePicture=0
+    Fresh(); F8(2); Tick(6); T(Up() && M(0x62BD08) != 0x62BCF0); MfLiveGone(); T(M(0x62BD08) == 0x62BCF0 && LiveClean() == !MfOpen());                                                              // the dll goes with the menu open
+    // ---- v3.87 M2B: every way in and out, over the living picture (l 0) and with LivePicture=0 (l 1): the lists, the words, the picture and the input are the game's again
+    for (l = 0; l < 2; ++l) for (i = 0; i < 13; ++i) {
+        static const char *const kWay[13] = { "Back on the pad (B)", "F8", "Esc", "right click", "Back held", "F10 and a stall, then B", "quit to the title", "a death", "a load", "a movie", "a room change", "a device loss", "a queued row" };
+        const int pokes = g_pokes, bad0 = bad, live0 = g_seamLive, ask0 = g_seamAsk;
+        Fresh(); g_mfKey = !l, g_photoOnly = l, g_mfLiveFault = 0; Keep();
+        F8(2); Tick(20); T(Up() && MfLive() == !l && (g_seamLive > live0) == !l && g_seamAsk == ask0 + 1);
+        if (l) T(g_pokes == pokes && Kept());
+        k = g_draws; Tick(5); T(g_draws == k + 5);
+        g_mhUi.focus = 1; { const float v = g_val[1]; Key(0xCD, 1), Tick(1), Key(0xCD, 0), Tick(2); T(g_val[1] != v); }   // it works: a value is changed
+        switch (i) {
+        case 0: Pad(1, 1), Tick(1), Pad(1, 0); break;
+        case 1: g_keyVk[VK_F8] = 1, Tick(1), g_keyVk[VK_F8] = 0; break;
+        case 2: Key(1, 1), Tick(1), Key(1, 0); break;
+        case 3: M(0x5FF268 + 40) = 1, Tick(1), M(0x5FF268 + 40) = 0; break;
+        case 4: Pad(8, 1), Tick(1), Pad(8, 0); break;
+        case 5: g_keyVk[VK_F10] = 1, Tick(3); T(Up()); g_now += 8000, Tick(1); T(Up()); g_keyVk[VK_F10] = 0, Tick(3); T(Up()); Pad(1, 1), Tick(1), Pad(1, 0); break;  // (F10 has no part in it; Windows' menu key can hold the game's loop)
+        case 6: M(0x1236D4C) = 3, Gone(0), Tick(2); T(!MfOpen()); M(0x1236D4C) = 6, G_Hud(); break;
+        case 7: *(float *)0x10A0F28 = 0, Tick(3); T(Up()); Gone(0), Tick(2); T(!MfOpen()); *(float *)0x10A0F28 = 100, G_Hud(); break;  // (the world stands, so none begins; the game takes the overlay away)
+        case 8: g_qsLoading = 1, Tick(1); T(Kept()); Gone(0), Tick(2); T(!MfOpen()); g_qsLoading = 0, G_Hud(); break;
+        case 9: M(0xECB1B4) = 1, Gone(1), Tick(2); T(!MfOpen() && M(0xFD5C20) == 1); M(0xECB1B4) = 0, M(0xFD5C20) = 0, G_Hud(); break;
+        case 10: M(0xFD5A94) = 7, Tick(1); T(Kept()); Tick(1); T(Up() && !MfLive()); Pad(1, 1), Tick(1), Pad(1, 0); break;
+        case 11: MfDeviceReset(); T(Kept()); g_now += 3000, Tick(4); T(Up() && MfLive() == !l); Pad(1, 1), Tick(1), Pad(1, 0); break;
+        case 12: MfCloseSoon(), Tick(1); break;
+        }
+        Tick(8); T(Kept()); T(!MfOpen() && !g_mhOff && LiveClean()); T(M(0x108000C) == -1); T(Play()); T(g_seenHeld && !g_mhMute.on);
+        if (l) T(g_pokes == pokes); else T(((g_pokes - pokes) & 1) == 0);
+        if (bad != bad0) printf("  ^ way out: %s, %s\n", kWay[i], l ? "LivePicture=0" : "living");
+        M(0xFD5A94) = 0;
+    }
+    // ---- a failed check of the living picture = exactly LivePicture=0: no byte written, the menu opens over the photo, works and closes, one log line however often
+    for (i = 0; i < 7; ++i) {
+        DWORD *const w = i == 0 ? (DWORD *)0x62BC78 : i == 1 ? (DWORD *)0x62BC9C : i == 2 ? (DWORD *)0x62BCF4 : i == 3 ? (DWORD *)0x55A184 : i == 4 ? (DWORD *)0x62BD08 : i == 5 ? (DWORD *)&g_dofOn : (DWORD *)&g_spInstalled;
+        const DWORD old = *w, pokes = g_pokes; const int said = g_photoSaid;
+        Fresh(); g_mfKey = 1, g_photoOnly = 1, g_mfWhySaid = 0; *w = i == 3 ? old ^ 0x01000000 : i > 4 ? 0 : 0x401000; Keep();
+        for (l = 0; l < 3; ++l) { F8(2); Tick(20); T(Up() && !MfLive() && !MfStands() && M(0x12E3E2C) == 2 && Kept()); k = g_steps; Key(0xD0, 1), Tick(2), Key(0xD0, 0), Tick(10); T(g_steps == k); Pad(1, 1); Tick(1); Pad(1, 0); Tick(8); T(!MfOpen() && !M(0x107BF54) && !M(0xFD5C20) && Kept()); }
+        T(g_pokes == (int)pokes && g_photoSaid == said + 1); *w = old;
+    }
+    // ... and a fault in the living picture: the pointer goes back in the same frame, one anomaly line, then the photo as above for the session
+    Fresh(); Keep(); g_photoOnly = 0, g_mfFaultSaid = 0, g_mfWhySaid = 0; F8(2); Tick(6); T(Up() && MfLive() && !Kept()); k = g_anom; g_faultStep = 3; Tick(1); T(Kept() && g_mfLiveFault && g_anom == k + 1); g_photoOnly = 1; { const int pokes = g_pokes; Tick(20); Pad(1, 1); Tick(1); Pad(1, 0); Tick(8); T(Play());
+      for (l = 0; l < 3; ++l) { F8(2); Tick(20); T(Up() && !MfLive()); Pad(1, 1); Tick(1); Pad(1, 0); Tick(8); T(Play()); } T(g_pokes == pokes && Kept() && g_anom == k + 1); }
+    g_mfLiveFault = 0, g_photoOnly = 0;
+    T(g_seamAsk > 30 && g_seamPhoto > 100 && g_seamLive > 200);
+#endif
+    printf("menu_host_test: %d checks, %d bad\n", n, bad);
+    return bad != 0;
+}

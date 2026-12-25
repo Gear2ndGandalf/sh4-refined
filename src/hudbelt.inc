@@ -67,7 +67,7 @@ static void HbltGateRead(HbltGate *g)
 {
     g->hudIn = g_hwIn != 0;
     g->gameplay = FxGameplay();
-    g->phase = *(volatile int *)0xFD5C20;
+    g->phase = MfLive() ? 0 : *(volatile int *)0xFD5C20;    // v3.87 M2B: a subtitle that stands in the floating menu's living picture keeps the vision's colours
     g->movie = *(volatile BYTE *)0x12A1DA6;
     g->loading = *(volatile DWORD *)0xFC7040 != 0;
     g->ended = FxEndScreen();

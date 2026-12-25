@@ -646,6 +646,7 @@ static float HbClock(void)  // seconds since the last call (every HUD frame call
     QueryPerformanceCounter(&n);
     if (g_hbQLast.QuadPart) dt = (float)((double)(n.QuadPart - g_hbQLast.QuadPart) / (double)g_hbQf.QuadPart);
     g_hbQLast = n;
+    if (MfStands()) dt = 0.0f;  // v3.87 M2: the world stands: no trail, timer or fade runs
     return dt;
 }
 static float g_hbNow;  // seconds of drawn frames (the Possessed beat, the rise preview's pulse)
@@ -1275,6 +1276,7 @@ static void HbEnemies(int mode, const Viewport8 *vp, float dt)
             }
         }
         HbBarStep(&e->bar, frac, want, seen, dt);
+        if (MfLive()) e->bar.alpha = seen ? HbClamp01(want) : 0.0f;  // v3.87 M2: no time passes, so no fade: a changed setting shows at once
         if (boss)  // v3.52 HB352 (D1's proof): the boss's first bar of the room visit, or why it has none 5 s after it became active
             HbBossFrame(t, e->id, type, cls, HbStateDrawn(cls) && !gone, onScreen && e->bar.alpha > 0.004f,
                         gone ? "down, dead or scripted" : !onScreen ? "its bar's place is outside the 3D view" :
@@ -1879,6 +1881,7 @@ static void HbCurse(int cm, float dt)
         g_hbStageLog = stage;
     }
     HbMeterStep(&g_hbMeter, v, stage, present, dt);
+    if (MfLive()) g_hbMeter.alpha = present ? 1.0f : 0.0f;  // v3.87 M2: as the bars
     px = HbPx(h);
     // v3.38 HB338: Hide Gauge (Option 3, [0x1091AD9]) fades the meters with the health gauge (hudbars_sim.h HbHideStep)
     hideOn = CFG[9] != 0;
@@ -1926,6 +1929,7 @@ static void HbCurse(int cm, float dt)
             g_hbStageLog2 = stage2;
         }
         HbMeterStep(&g_hbMeter2, v2, stage2, present2, dt);  // (not Both: it fades out over 0.4 s)
+        if (MfLive()) g_hbMeter2.alpha = present2 ? 1.0f : 0.0f;  // v3.87 M2
         {   // v3.32 MERGE: Playable Eileen holds her curse at 0 ([Ghost] LockCurse=1): grey, dim, LOCKED
             const int locked = HbRing2Locked(second, present2, g_hbPeLock, v2);
             if (present2 && locked != g_hbLockLog && (locked || g_hbLockLog >= 0))  // (no "unlocked" line at the first show)
@@ -2016,9 +2020,9 @@ static void HbFrameC(void)
     if (!cm) memset(&g_hbNotch, 0, sizeof g_hbNotch), memset(&g_hbNotch2, 0, sizeof g_hbNotch2);  // v3.35 CM335
     if (!cm) memset(&g_hbHide, 0, sizeof g_hbHide), memset(&g_hbHide2, 0, sizeof g_hbHide2), g_hbGateShut = 0;  // v3.38 HB338
     if ((!mode && !cm) || !dev) return;
-    if (cm && !*(volatile BYTE *)0x1079C30) g_hbGateShut = 1;  // v3.38 HB338: HudDisable ran (pause, event): Hide Gauge sleeps
+    if (cm && !*(volatile BYTE *)0x1079C30 && !MfLive()) g_hbGateShut = 1;  // v3.87 M2: MfLive  // v3.38 HB338: HudDisable ran (pause, event): Hide Gauge sleeps
     // the game shows its HUD now: gameplay, phase 0, the HUD gate open, not the frame the pause picture is taken from
-    if (!FxGameplay() || *(volatile int *)0xFD5C20 != 0 || !*(volatile BYTE *)0x1079C30 || *(volatile int *)0x12E3E2C == 1)
+    if (!FxGameplay() || *(volatile int *)0xFD5C20 != 0 || (!*(volatile BYTE *)0x1079C30 && !MfLive()) || *(volatile int *)0x12E3E2C == 1)  // v3.87 M2: the living picture keeps the bars
         { HbSlotsFree(); return; }  // v3.84 HS: pause / menu / event: the HUD rows are released
     room = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
     if (room != g_hbRoom) {

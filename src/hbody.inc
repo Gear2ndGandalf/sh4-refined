@@ -693,6 +693,7 @@ static __declspec(naked) void HyNatStageList(void)  // 0x4F34A6 (was `call 0x50C
         jmp dword ptr [g_hyStageCallee]  // returns to 0x4F34AB
     }
 }
+static void McSizeMats(void *skel, float *mats);  // v3.87 M4: menucheat.inc (Henry's Size; nothing at 100 %)
 static int __cdecl HyNatBuildMats(void *skel, float *mats)  // 0x55C794 (was `call 0x418440`, cdecl (skel, mats))
 {
     const int r = ((HyFnIPP)0x418440)(skel, mats);
@@ -701,6 +702,7 @@ static int __cdecl HyNatBuildMats(void *skel, float *mats)  // 0x55C794 (was `ca
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         HyFaulted("the bone build (native)");
     }
+    McSizeMats(skel, mats);  // v3.87 M4
     return r;
 }
 static __declspec(align(16)) float g_hyPushM[16];

@@ -4,6 +4,33 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.87.0 (new, not yet tested in game; the last tested version is v3.85.0)
+
+New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline. It is v3.86.0 plus one new thing: the floating menu.
+
+**Read this first.**
+- **The living picture has not run in the real game yet.** It is new: behind the menu the game's own picture stays alive while the world stands still. If anything looks wrong, set `[Menu] LivePicture=0` in `SH4Refined.ini`: you get a still picture instead. `[Menu] Enabled=0` turns the menu off. Then restart the game.
+- **Make a copy of your save folder** before you use the cheats and journeys for the first time. SH4 Refined also copies the save file by itself, as `save\sh4_backup_<date>_<time>.sav`, before a journey, a story item, Full Health above 100 and a change of Difficulty or of Eileen's values. Each state of your save is copied once. If no copy can be made, the step is refused.
+- **At the first start nothing changes by itself.** Every cheat stands at its normal value, and no value in your settings file is changed.
+- **If you come from v3.85.0 or older,** the changes of v3.86.0 at the first start (the HUD) come with this version too. See v3.86.0 below.
+
+**New: the floating menu**
+- **Open it** in play with F8, with Back held for half a second, or from Pause > Extra Menu > Floating Menu. **Close it** with F8, B, Esc, the cross or a right click. It works with pad, keyboard and mouse, and you can drag it by its title.
+- **Nine pages:** Henry, Items, Enemies, Camera, Picture, HUD, Travel, Eileen, Settings. Each row says what it does and when it works: at once, when you close the menu, in the next room or at the next start.
+- **You see changes at once:** fog, Bloom, Depth of Field, filters, shadows, the HUD and the camera change behind the menu while you turn a dial. The world itself waits, Room 302's hauntings too.
+- **The look** follows HUD Style and your HUD colours. With Stock the menu is drawn in Glass.
+- **New cheats:** Damage Taken, Damage Dealt, Game Speed, Attack Speed, Full Health, Henry's Size, Invisible Body, magazine sizes, Rapid Fire, endless healing, candles and swords, Nobody Steals, Enemy Health, Stand Still, Ignore Henry, No Run Zoom, Game's Own Fog, No Haunting Tint, and Eileen unhurt, uncursed and always following.
+- **Keep Cheats** (page Settings) is Off: the new cheats are back to normal at the next start. Turn it On to keep them. Settings that Options has too are saved as always.
+- **Take any item, as often as you like:** 92 items. Story items ask first. Left out are the broken golf clubs, memos, the Spear of the Holy Mother and numbers the game never hands out; the README has the full list with the reasons.
+- **Travel** to 212 rooms, keep five places of your own, and go back. Every journey asks first, because the story does not follow. The question also says when the story may not be ready for a room, and when a world's last scene plays at once.
+- **Camera dials** run over the whole range of the settings file. A notch shows the normal value, a thin line the part that Options offers.
+
+**With Playable Eileen:** the menu works beside it. Henry's Size and Endless Candles are grey while it is installed.
+
+**What is not changed:** the randomizer and its numbers, and every key and value already in your ini. New is only the section `[Menu]`.
+
+**Known limits.** Game Speed above 100 % can be held back by V-Sync. Some rooms play a scene when you arrive by a journey; the question warns of those we know. With `[Window] HauntRate=0` or `[Window] FrameMode=1` the menu shows a still picture in Room 302. In a boss fight Stand Still and Ignore Henry are grey. If F8 already has another use in your settings, the menu has no key; the two other ways still open it.
+
 ## v3.86.0 (new, not yet tested in game; the last tested version is v3.85.0)
 
 New, not yet tested in game: nothing of this version has been run in the game by us before release. It was built and tested offline. It is the HUD round, with repairs to the fog, Bloom and the preview pages.

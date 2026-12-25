@@ -76,7 +76,7 @@ static int HsdStyleOf(int style) { return style > HSS_STOCK && style < HSS_N ? s
 static void HstInstall(void)  // DllMain (Init): the hidden key only
 {
     g_hstEnable = g_iniFallback ? 1 : GetPrivateProfileIntA("HUD", "StyleModule", 1, g_iniPath) != 0;
-    if (!g_hstEnable) Log("hud style: off ([HUD] StyleModule=0, hidden): the HUD stays stock, the menu draws plain shapes");
+    if (!g_hstEnable) Log("hud style: off ([HUD] StyleModule=0, hidden): the HUD stays stock and the floating menu cannot open");
 }
 
 // ---------------------------------------------------------------- the bake (worker thread: no device, no game memory, no log)

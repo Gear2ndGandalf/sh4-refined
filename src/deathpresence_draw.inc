@@ -203,6 +203,7 @@ static float DpClock(void)  // real seconds, advanced only across consecutive dr
         dt = (float)((double)(now.QuadPart - g_dpQpc.QuadPart) / (double)f.QuadPart);
     if (!(dt >= 0.0f)) dt = 0.0f;
     if (dt > 0.25f) dt = 0.25f;
+    if (MfStands()) dt = 0.0f;  // v3.87 M2: the world stands: the fog does too
     g_dpQpc = now;
     g_dpDrawFrame = g_fxFrame;
     g_dpNow += dt;

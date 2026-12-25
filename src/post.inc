@@ -1314,6 +1314,7 @@ static int PpSceneGate(void)  // gameplay, real-time cut-scenes (the page's Cut-
     if (phase == 0) return 1;
     if (phase == 1) return !FxCutOff();
     if (phase != 2 || *(volatile int *)0x12E3E2C == 2) return 0;  // a menu over the frozen copy: it has them already
+    if (MfOpen() && *(volatile int *)0x107BF54 == 1 && *(volatile DWORD *)0x107BF5C == MfCbAddr()) return 1;  // v3.86 M1: the floating menu
     return *(volatile int *)0x107BF54 == 1 && (*(volatile DWORD *)0x107BF5C == 0x50A5A0 ||
                                                *(volatile DWORD *)0x107BF5C == DcAskFrameAddr());  // v3.65 CH365E: + Discard Broken's box (discard.inc)
 }
@@ -1356,7 +1357,7 @@ static void PpLensFrame(void)
     }
     if (!(g_lnCu >= 0.0f && g_lnCu <= 1.0f && g_lnCv >= 0.0f && g_lnCv <= 1.0f && g_lnCk >= 0.0f && g_lnCk <= 1.0f))
         g_lnCu = g_lnCv = 0.5f, g_lnCk = LN_OFF_K;  // (never expected: LnProject keeps them inside)
-    if (g_pp[PPE_LENS] == PPL_ON && FxGameplay() && phase != 2) {  // v3.52 FX352: the room's lens time (not paused)
+    if (g_pp[PPE_LENS] == PPL_ON && FxGameplay() && phase != 2 && !MfStands()) {  // v3.87 M2: menu time is not the room's  // v3.52 FX352: the room's lens time (not paused)
         const DWORD key = *(volatile DWORD *)0xFD5A90 << 16 | (*(volatile DWORD *)0xFD5A94 & 0xFFFF);
         if (key != g_ppLensRoomKey) {
             PpLensRoomLine();

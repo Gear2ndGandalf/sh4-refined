@@ -831,6 +831,7 @@ static __declspec(naked) void hkHudSparkle(void)  // 4EFBFD: was `call 4F4A20` (
         pushad
         pushfd
         call SparkleFrame
+        call MfOverlaysOut           // v3.87 M2: window B closes: the HUD, the text and the frame's end see the true phase (menulive.inc)
         call HwHudBegin              // v3.63 HW363: g_hwIn = 1 (and Playable Eileen's [HUD] Aspect, every 2 s)
         popfd
         popad

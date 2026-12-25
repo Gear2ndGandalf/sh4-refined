@@ -205,7 +205,7 @@ static void FpcRoomLine(DWORD key)
 // play only: mode 6, in front, no in-game menu / pause picture / cut-scene phase (the diagnostic's v3.69 gate)
 static int FpcPlay(void)
 {
-    return InFront() && *(volatile int *)0x1236D4C == 6 && *(volatile int *)0xFD5C20 == 0 && *(volatile int *)0x12E3E2C == 0;
+    return InFront() && *(volatile int *)0x1236D4C == 6 && (*(volatile int *)0xFD5C20 == 0 || MfLive()) && *(volatile int *)0x12E3E2C == 0;  // v3.87 M2: the living picture is paced as play
 }
 static void PaceDiagFrame(void)  // FxAfterPost (screenfx.inc), once a frame, its last call
 {

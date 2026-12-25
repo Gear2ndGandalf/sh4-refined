@@ -221,7 +221,7 @@ static void BmMarkFrame(void *dev)
     if (g_bmMarked) BmClear(dev);  // (the last frame's HUD call did not clear them)
     g_bmBodyN = 0;
     if (!g_bmOn || g_bmFaults >= 3 || !g_bmWant || !g_spInstalled) return;  // (no HUD hook: nothing would clear the bits)
-    if (!FxGameplay() || *(volatile DWORD *)0xFD5C20 != 0 || !*(volatile BYTE *)0x1079C30) return;  // as the bars
+    if (!FxGameplay() || *(volatile DWORD *)0xFD5C20 != 0 || (!*(volatile BYTE *)0x1079C30 && !MfLive())) return;  // v3.87 M2: MfLive  // as the bars
     if (FAILED(((Viewport_t)VT(dev, VT_GETVP))(dev, &vp)) || vp.w < 16 || vp.h < 16 || !FxOnBackBuffer(dev)) return;
     if (!BmStencilOk(dev)) return;
     stage = *(volatile DWORD *)0xFD5A90;

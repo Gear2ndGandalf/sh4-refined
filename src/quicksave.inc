@@ -433,9 +433,11 @@ static void QsLoad(const char *via)
 // 0x4EF982: was `call 4F8BA0`; v3.7.0 the shared dispatcher: the Extra Menu engine, a pending quick save / load,
 // then the stock call (its eax is returned)
 static void SkFrame(void);  // v3.62 SK362: spiritkey.inc (the Spirit Vision key: the press, its state, the switch)
+static void MfTick(void), MfSayDraw(int above);  // v3.86 M1: menu.inc
 static int __cdecl QsTick(void)
 {
     const int req = g_qsReq;
+    MfRepair();  // v3.86 M1: first, before the game reads its list of steps (menulive.inc)
     g_qsReq = 0;
     if (g_extraTick) {
         BgPush(BGC_MENU);  // v3.35 FX335: the frame ledger (budget.inc)
@@ -510,6 +512,7 @@ static int __cdecl QsTick(void)
         }
     }
     BG_RUN(BGC_T_OTHER, CheTick());  // v3.69 P5 / fix 1 (CHE-003): your data cheats (cheats.inc; its own __try): truly LAST (after g_bldTick, g_subTick and the quick save / load step), so a user's cheat is the last writer of its address each tick; only the game's own promotion rule below (a read and its call) follows
+    BG_RUN(BGC_T_OTHER, MfTick());  // v3.86 M1: the floating menu's way in and out, McTick, McQueueTick (menu.inc; its own __try): right before 0x4F8BA0
     {   // v3.18.0 N5 (RE_menu_polish 1.3 A): the overlay manager's promotion rule, read right before 0x4EF987 calls it
         const int r = ((int(__cdecl *)(void))0x4F8BA0)();
         const int o54 = *(volatile int *)0x107BF54, o58 = *(volatile int *)0x107BF58;
@@ -533,12 +536,13 @@ static void QsFrame(void)
     s = (GetAsyncKeyState(g_qsSaveVk) & 0x8000) != 0;
     l = (GetAsyncKeyState(g_qsLoadVk) & 0x8000) != 0;
     mods = (GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_MENU) | GetAsyncKeyState(VK_SHIFT)) & 0x8000;
-    if (g_qsInstalled && InFront() && !mods && !g_qsReq) {
+    if (g_qsInstalled && InFront() && !mods && !g_qsReq && !MfOpen()) {  // v3.86 M1: not under the floating menu
         if (s && !g_qsPrevSave) { g_qsReq = 1; g_qsReqTick = GetTickCount(); }
         else if (l && !g_qsPrevLoad) { g_qsReq = 2; g_qsReqTick = GetTickCount(); }
     }
     g_qsPrevSave = s;
     g_qsPrevLoad = l;
+    MfSayDraw(g_qsMsgUntil && (int)(g_qsMsgUntil - GetTickCount()) > 0);  // v3.86 M1: the floating menu's notice, above this line's
     if (g_qsMsgUntil && (int)(g_qsMsgUntil - GetTickCount()) > 0) {
         typedef void(__cdecl *Text)(int, int, int, int, int, int);
         ((void(__cdecl *)(int))0x556A50)(8);  // shadow: palette 8

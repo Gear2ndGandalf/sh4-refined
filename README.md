@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.86.0 (new, not yet tested in game; the last tested version is v3.85.0)**
+**Current version: v3.87.0 (new, not yet tested in game; the last tested version is v3.85.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,12 +52,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.86.0** is the HUD round: SH4 Refined can draw your health as a plus with a charge ring, for Henry and for Eileen, in four styles (Glass, Grunge, Abstract, Flat) and six colours, in Options > Interface > HUD. **No value in your settings file is changed: without Playable Eileen your HUD stays as it was; with a Playable Eileen settings file, her HUD settings are copied once.**
+**v3.87.0** adds the floating menu: a window over the paused game with nine pages of cheats and settings. Open it in play with F8, with Back held for half a second, or from Pause > Extra Menu > Floating Menu; it works with pad, keyboard and mouse. **No value in your settings file is changed, and every cheat starts at its normal value.**
 
-- The belt, icons, prompts and subtitles take the colours of the special filters.
-- Lamps far away fade into the fog instead of shining through it, and Scatter Low and High work now.
-- Bloom no longer turns pale fog into a white screen, and Thermal Vision ignores Darkness.
-- The Environment and Fog pages show fog and darkness on the preview picture.
+- Behind the menu you see the game itself, standing still, and what you change shows at once.
+- New cheats for damage, speed, size, health, items and enemies. They are off again at the next start unless you turn on Keep Cheats.
+- Take any of 92 items as often as you like, travel to 212 rooms, and keep five places of your own.
+- Make a copy of your save folder before you use the cheats that change a save (journeys, story items, Difficulty, Eileen's values).
 - Not yet tested in game: nothing of this version was run in the game before release.
 <!-- whats-new:end -->
 

@@ -60,9 +60,12 @@ static int FxSceneGate(void)                   // screenfx.inc's rule
     const int phase = *(volatile int *)0xFD5C20;
     if (!g_gameplay || g_ended || (phase == 1 && g_cutOff)) return 0;
     if (phase == 0 || phase == 1) return 1;
+    if (*(volatile int *)0x107BF54 == 1 && *(volatile DWORD *)0x107BF5C == 0x10005678) return 1;  // (v3.87: the floating menu's own overlay)
     if (ThCopyDrawnNow(*(volatile int *)0x12E3E2C, g_fxBackFrame, g_fxFrame) && g_fxCopyLook >= 0) return 0;
     return *(volatile int *)0x107BF54 == 1 && (*(volatile DWORD *)0x107BF5C == 0x50A5A0 || *(volatile DWORD *)0x107BF5C == DcAskFrameAddr());
 }
+static int g_mfLive;  // v3.87 M2B: menulive.inc: the floating menu's living picture is drawn in this frame
+static int MfLive(void) { return g_mfLive; }
 static int TpPeOn(void) { return g_peOn; }
 static int g_owns = 15;  // v3.86 U4: hud.inc: who draws a piece (HudOwns)
 static int HudOwns(int bit) { return (g_owns & bit) != 0; }
@@ -377,6 +380,15 @@ static void GateTests(void)
                 OK(!memcmp(&before, &g_dev.s, sizeof before), "%s: the states after are the states before", k[i].name);
                 if (!on || !k[i].want) OK(g_calls == calls, "%s: %d device calls of ours", k[i].name, g_calls - calls);
             }
+    // v3.87 M2B: the floating menu is up (phase 2, its own callback): in the living picture a standing subtitle keeps the vision's colours; over
+    // the photo, as over every pause, it has the game's own; the menu never opens the HUD's gate
+    for (i = 0; i < 3; ++i) for (f = FXF_THERMAL; f <= FXF_NVMONO; ++f) {
+        DevReset(), g_dev.s.ps = 0;
+        Scene(2, 1, 0x10005678, 0, 0, 0), *(int *)0x12E3E2C = i == 1 ? 2 : 0, g_mfLive = i != 1, g_hwIn = i == 2, g_gameplay = 1, g_ended = 0, g_fxCopyLook = -1, g_fx[FX_FILTER] = f;
+        Batch(0xFFFFFFFF), DoFlush(0x559D8C, (void *)0x700000, NULL);
+        OK((g_atDraw.ps != 0) == (i != 1), "a subtitle under the floating menu, case %d, filter %d: shader %lX", i, f, g_atDraw.ps);
+    }
+    g_mfLive = 0, g_hwIn = 0;
     // a filter without a look (Rust, Vivid), the looks off, a failed filter: stock, no call
     Scene(0, 0, 0, 0, 0, 0), g_hwIn = 1, g_gameplay = 1, g_ended = 0, *(int *)0x12E3E2C = 0, g_fxCopyLook = -1;
     for (i = 0; i < 4; ++i) {

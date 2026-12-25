@@ -58,6 +58,7 @@ typedef void(__cdecl *EmText)(int, int, int, int, int, int);
 enum { PM_RESUME, PM_EXTRA, PM_OPTIONS, PM_MAP, PM_SCRAP, PM_QUIT, PM_CHEST, PM_SAVE, PM_LOAD, PM_EILEEN, PM_BACK,
        PM_QSAVE, PM_QLOAD, PM_PE,
        PM_CAMERA, PM_CAMR0, PM_CAMBACK = PM_CAMR0 + CAMR_N,  // v3.37 CP337: the Camera row and its page's rows (+ Back)
+       PM_FLOAT,                                            // v3.86 M1: the floating menu's row in the Extra Menu
        PM_IDS };
 
 static int sa_request, la_request, ch_request;
@@ -69,7 +70,7 @@ static int pm_defer, pm_defer_frames;
 static DWORD pm_col;
 static volatile LONG ch_active, ch_blocked;  // read / counted by hkChDep
 static int ch_status, ch_phase = 3, ch_frames;
-static int pm_okt[PM_IDS] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+static int pm_okt[PM_IDS] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 static volatile LONG pm_n = 5, pm_my0 = 0x86;  // read by the naked stubs
 static int pm_y0 = 0x7E, pm_sub, pm_want = -1, pm_nf;
 static int pm_vis[16] = { 0, 2, 3, 4, 5 };
@@ -81,9 +82,11 @@ static volatile LONG pm_step = 0x1C;
 static int pm_camRow;     // the page's row when it was left (opened on it again; Back: the first row)
 static CamRepeat pm_camRep;
 static int pm_heldOk;     // 0x5542A0 (held directions) is stock or Playable Eileen's: Left / Right repeat while held
+static BYTE pm_str_float[32];  // v3.86 M1
 static BYTE pm_str_camera[32], pm_str_lt[8], pm_str_gt[8], pm_str_camhint[64], pm_str_camhint2[64];
 typedef char PmVisFits[CAMR_N + 1 <= 16 ? 1 : -1];
-typedef char PmOktFits[PM_IDS == 28 ? 1 : -1];  // (the pm_okt initialiser above lists 28)
+typedef char PmOktFits[PM_IDS == 29 ? 1 : -1];  // (the pm_okt initialiser above lists 29)  // v3.86 M1: + PM_FLOAT
+static int MfPauseRow(void), MfPauseReady(void), MfFromPause(void);  // v3.86 M1: menu.inc: the row is there; it can open; open it
 static int pm_ret_row, pm_ret_go, pm_ret_frames, pm_ret_n;
 static DWORD la_sm[16], la_sm_save[16];  // private copy of the nested state block 1236D48 (40h bytes, CT 649-651)
 static BYTE la_buf[0x5A40];
@@ -406,7 +409,7 @@ static void pm_layout(void)
     }
     eo = pm_eo_on();  // pm_feat
     cam = CamPauseOn();  // v3.37 CP337: the Camera row (SH4 Refined's camera owns the view)
-    pm_nf = eo + cam + on[EM_CHEST] + on[EM_SAVE] + on[EM_LOAD] + on[EM_QSAVE] + on[EM_QLOAD];
+    pm_nf = eo + cam + on[EM_CHEST] + on[EM_SAVE] + on[EM_LOAD] + on[EM_QSAVE] + on[EM_QLOAD] + (MfPauseRow() != 0);  // v3.86 M1
     if (pm_sub == 2 && !cam) {  // v3.37 CP337: the page lost its camera (never seen: the owner is decided at start)
         static LONG s_q;
         pm_sub = 1;
@@ -445,6 +448,7 @@ static void pm_layout(void)
         if (on[EM_QLOAD]) pm_vis[n++] = PM_QLOAD;
         if (eo) pm_vis[n++] = PM_EILEEN;
         if (cam) pm_vis[n++] = PM_CAMERA;  // v3.37 CP337
+        if (MfPauseRow()) pm_vis[n++] = PM_FLOAT;  // v3.86 M1
         pm_vis[n++] = PM_BACK;
     }
     pm_n = n;
@@ -558,6 +562,7 @@ static void pm_draw_body(void)
         pm_cam_draw();
         return;
     }
+    pm_okt[PM_FLOAT] = MfPauseReady();  // v3.86 M1
     pm_okt[PM_CHEST] = pm_can_chest();
     pm_okt[PM_SAVE] = pm_can_save();
     pm_okt[PM_LOAD] = pm_can_load();
@@ -605,7 +610,7 @@ static void pm_draw_body(void)
 // 4F8A30 (jmp here): replaces the whole pause draw. cdecl: keeps ebx / esi / edi / ebp, as pm_draw does.
 static void __cdecl pm_draw(void)
 {
-    if (EmInBridge()) return;  // v3.32 PM332: the confirm turned the pause into our overlay this tick: no list (no flash)
+    if (EmInBridge() || MfOpen()) return;  // v3.86 M1: the same for the floating menu  // v3.32 PM332: the confirm turned the pause into our overlay this tick: no list (no flash)
     __try {
         pm_draw_body();
     } __except (EmFault(GetExceptionInformation(), "pm_draw")) {
@@ -978,6 +983,14 @@ static void pm_dispatch_body(void)
         pm_want = PM_CHEST;
         QsAnyValid();  // the Quick Load row's file test, refreshed when the sub-list opens
         pm_layout();
+        return;
+    case PM_FLOAT:  // v3.86 M1: the pause turns into the floating menu's overlay in this tick (its picture stays); else Resume, and the menu
+                    // opens right after. It closes straight into play (the user's choice), so nothing is left for pm_ret_check
+        if (!MfPauseReady()) { pm_buzz(); return; }
+        pm_leave_sub();
+        pm_ret_row = pm_ret_go = 0;
+        EM_SOUND(0x9C48);
+        g_emJmp = MfFromPause() ? EM_EPI : EM_RESUME;
         return;
     case PM_CHEST:
         if (!pm_can_chest()) { pm_buzz(); return; }
@@ -1876,6 +1889,7 @@ static void ExtraInstall(void)
     // texts (pm_rows, CT 653-748; the table's defaults ch_label 1, pm_back_label 1)
     Encode(pm_str_cheats, sizeof pm_str_cheats, "Extra Menu");
     Encode(pm_str_back, sizeof pm_str_back, "Back");
+    Encode(pm_str_float, sizeof pm_str_float, "Floating Menu");  // v3.86 M1
     Encode(pm_str_save, sizeof pm_str_save, "Save Game");
     Encode(pm_str_load, sizeof pm_str_load, "Load Game");
     Encode(pm_str_chest, sizeof pm_str_chest, "Storage Chest");
@@ -1897,6 +1911,7 @@ static void ExtraInstall(void)
                                     pm_str_load, pm_str_eileen, pm_str_back, pm_str_qsave, pm_str_qload, pm_str_pe, pm_str_camera };  // v3.55 OL56: PM_EILEEN's
                                     // own row (no outfit value to show) says Eileen Outfit too (was the game's 0CAh "Eileen Costume")  // v3.56 MN356: "Eileen"
         for (i = PM_CAMR0; i <= PM_CAMBACK; ++i) raw[i] = pm_str_back;  // v3.37 CP337 (the page draws its own rows)
+        raw[PM_FLOAT] = pm_str_float;  // v3.86 M1
         for (i = 0; i < PM_IDS; ++i) {
             pm_rows[i][0] = raw[i] ? -1 : 0;
             pm_rows[i][1] = raw[i] ? EM_RAW(raw[i]) : i < 6 ? kStock[i][1] : 0xCA;  // 9: 0CAh "Eileen Costume"
