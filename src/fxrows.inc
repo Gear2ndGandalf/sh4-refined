@@ -114,10 +114,19 @@ static void FxrIdsMake(void)
 }
 static int FogOffNow(void);      // dof.inc: Fog is Off (Fog Style is grey then; v3.82 fix MENU-01)
 static int FogGreyLine(void);    // dof.inc: the id of "Needs Fog on."
+static int FogCustomNow(void);   // v3.89 FB: dof.inc: Fog is Custom: only then these rows' values draw
+static int FogCustomLine(void);  // ... the id of "Only with Custom."
+// v3.89 FB: why row r is grey (NULL: it is not): Style, Wisps and Ground Fog belong to Custom; In Cutscenes to every fog
+static const char *FxrFogWhy(int r)
+{
+    if (r == FXR_DARK) return NULL;
+    if (r == FXR_CUT) return FogOffNow() ? OLW_DOF_FOG_GREY : NULL;
+    return FogCustomNow() ? NULL : OLW_DOF_FOG_CUSTOM;
+}
 static int FxrRowIn(int r)
 {
     int v;
-    if (r != FXR_DARK && FogOffNow()) return GreyRowBuzz();  // v3.82 fix MENU-01: grey while Fog is Off, like Fog Density / Colour / Scatter
+    if (FxrFogWhy(r)) return GreyRowBuzz();  // v3.82 fix MENU-01: grey while Fog is Off, like Fog Density / Colour; v3.89 FB: or not Custom
     v = StepValue(FxrGet(r), kFxrCount[r]);
     if (v >= 0) FxrSet(r, v, 1);
     return 0;
@@ -126,7 +135,7 @@ static int PvvLine(int dof);  // v3.86 PV2 (pvlive.inc): the row's line when the
 static int FxrRowDesc(int r)
 {
     FxrIdsMake();
-    if (r != FXR_DARK && FogOffNow()) return FogGreyLine();
+    if (FxrFogWhy(r)) return r == FXR_CUT ? FogGreyLine() : FogCustomLine();
     if (r == FXR_STYLE || r == FXR_WISPS || r == FXR_GROUND) { const int n = PvvLine(0); if (n) return n; }  // v3.86 merge
     return (int)g_fxrLine[r][FxrGet(r)];
 }  // v3.84 PAGE: all rows but Darkness grey at Fog Off
@@ -148,8 +157,8 @@ static void FxrSnapshot(void) { int r; if (!g_fxrRead) FxrReadIni(); for (r = 0;
 static int FxrRowChanged(int r) { return g_snapOn && (unsigned)r < (unsigned)FXR_N && g_fxr[r] != g_fxrSnap[r]; }              // layout.inc OlSrcChanged
 static int FxrChanged(void) { int r; for (r = 0; r < FXR_N; ++r) if (FxrRowChanged(r)) return 1; return 0; }                                    // PadChanged
 static void FxrDiscard(void) { int r; for (r = 0; r < FXR_N; ++r) if (g_snapOn && g_fxr[r] != g_fxrSnap[r]) FxrSet(r, (int)g_fxrSnap[r], 1); }  // DiscardOwn ("No")
-// v3.84 PAGE: dof.inc FogLkGrey: a row record's Enter function is one of the rows that grey while Fog is Off (all but Darkness)
-static int FxrIsFogDepRow(DWORD fn)
+// v3.84 PAGE: dof.inc FogLkGrey: which row a record's Enter function is (-1: none of these)
+static int FxrRowOfFn(DWORD fn)
 {
-    return fn == (DWORD)(ULONG_PTR)FxrIn1 || fn == (DWORD)(ULONG_PTR)FxrIn2 || fn == (DWORD)(ULONG_PTR)FxrIn3 || fn == (DWORD)(ULONG_PTR)FxrIn4;
+    return fn == (DWORD)(ULONG_PTR)FxrIn1 ? 1 : fn == (DWORD)(ULONG_PTR)FxrIn2 ? 2 : fn == (DWORD)(ULONG_PTR)FxrIn3 ? 3 : fn == (DWORD)(ULONG_PTR)FxrIn4 ? 4 : -1;
 }

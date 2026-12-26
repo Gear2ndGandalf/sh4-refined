@@ -69,7 +69,7 @@
 #include "fq_sim.h"  // v3.60 FQ360: the see-through marks' rules (include-guarded; screenfx.inc includes it too)
 #include "hudbars_sim.h"  // v3.32 DHS332: HbGhostLying (include-guarded; hudbars.inc includes it again later)
 #include "fogsprite_sim.h"  // v3.84.1 SHINE: FogViewW, FogShineSize, FogShineRay, FOG_SPR_SKIP (include-guarded; fog.inc includes it too)
-static float FogSpriteFactor(float w);  // v3.84.1 SHINE: fog.inc (included later): this frame's fog left at view depth w (1 = no fog)
+static float FogItemFactor(const float p[3], float w);  // v3.84.1 SHINE: fog.inc (included later): what this frame's fog leaves at view depth w (1 = no fog); v3.89 FB: + p: the floor's layer
 
 static DWORD g_spHudFn = 0x4F4A20;
 static int g_spInstalled;
@@ -125,6 +125,14 @@ static int SpBlocked(const float *eye, const float *p)
     float a, b;
     const float *n = g_spPlane;
     if (g_spWalls || !*(volatile DWORD *)0x12F6D74) return 0;  // through walls asked for, or no collision loaded
+    {   // v3.89 W: the eye stands past a wall (See Through Walls): seen from the opening
+        int both;
+        const float *w = StwSightFrom(eye, &both);
+        if (w != eye) {
+            if (!SpBlocked(w, p)) return 0;
+            if (!both) return 1;
+        }
+    }
     g_spSeg[0] = eye[0];
     g_spSeg[1] = eye[1];
     g_spSeg[2] = eye[2];
@@ -408,7 +416,7 @@ static char SpEmit(SpFrame *f, const float *p, float dist, float ph, float u)
     }
     // v3.84.1 SHINE (the user: the fog must cover the stars ALWAYS): the fog this frame left at the item's own view depth (the
     // w the fog's curve is built on: fogsprite_sim.h FogViewW over this call's 0x55BF50 matrix); exactly 1 with no fog
-    fogF = FogSpriteFactor(FogViewW(g_spM, p));
+    fogF = FogItemFactor(p, FogViewW(g_spM, p));  // v3.89 FB: + the floor's layer (was FogSpriteFactor)
     if (fogF < FOG_SPR_SKIP) return 'G';  // (covered: not drawn)
     {   // depth: the point moved 40 units toward the camera, so the floor or shelf it lies on does not cut it
         const float k = dist > 41.0f ? 40.0f / dist : 0.0f;

@@ -152,7 +152,7 @@ static int PvPageFilter(void)
     if ((unsigned)row >= OL_ROWS) return 0;
     kind = OlRowAt(lp, row, &op, &orow, &arg);
     return PvEnvShows(PvEnvRowOf(kind == OLK_VALUE ? g_olSrc[lp][row] : OLS_NONE, kind == OLK_FOLDER ? arg : -1), PvEnvCol(f), FogRowGet(0),
-                      FxrFogStyle() == FXR_STYLE_COMPLEX, FxrDark()) ? f : 0;
+                      FogRowGet(0) != FTY_CUSTOM || FxrFogStyle() == FXR_STYLE_COMPLEX, FxrDark()) ? f : 0;  // v3.89 FB: a kind of fog has banks under Spirit Vision too
 }
 // the picture of a page just left fades out (screenfx.inc FxBackdropC): the filter it was shown with (0: none, or left plain)
 static void PvFogFree(void);  // pvfog.inc

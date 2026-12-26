@@ -13,8 +13,9 @@ static const float kPw[4] = { 150.0f, 300.0f, 650.0f, 2000.0f };
 static const float kSinP[4] = { 0.0f, 0.4226183f, 0.7071068f, 0.9848078f };  // 0, 25, 45, 80 degrees
 static const float kSpecK[5] = { 1.0f, 0.6f, 0.5f, 0.35f, 0.5f };            // none, NV / Mono, Thermal, Spirit Complex, IR (F7)
 
-// as fog.inc: FogSpriteFactor(w) = FogShineFactorA(FogFrameAlphaAt(w), FogFrameTop()), FogSceneFactor(w) = FogSceneFactorA(a(w))
-static float Shine(const FogCurveT *c, float w) { return FogShineFactorA(FogCurveAt(c, w), c->on ? c->top : 0.0f); }
+// as fog.inc: FogSpriteFactor(w) = FogShineFactorA(FogFrameAlphaAt(w), FogFrameCover()), FogSceneFactor(w) = FogSceneFactorA(a(w))
+#define NEAR_W 900.0f  // v3.89 FA: up to normal camera distance (was FOG_CAP_W0)
+static float Shine(const FogCurveT *c, float w) { return FogShineFactorA(FogCurveAt(c, w), FogCurveCover(c)); }
 static float Scene(const FogCurveT *c, float w) { return FogSceneFactorA(FogCurveAt(c, w)); }
 
 static void TestNoFog(void)
@@ -54,7 +55,7 @@ static void TestThick(void)
                               f, c.wFar * m, c.top);
                     }
                 }
-                if (kPw[ip] <= FOG_CAP_W0) {  // a star near her at Thick x Closest (on the floor by her: w = her depth): a dim soft
+                if (kPw[ip] <= NEAR_W) {  // a star near her at Thick x Closest (on the floor by her: w = her depth): a dim soft
                     // glow, not gone (fix round 1c: up to normal camera distance; beyond it the fog on her grows, the user's card)
                     float f;
                     FogCurveMake(cplx, FOG_THICK, FOGD_CLOSEST, kPw[ip], kSinP[is], 1.0f, &c);
@@ -93,7 +94,7 @@ static void TestMonotonic(void)
                             {   // the sprites round her: 1 - veil there (at least 0.75: the user's light veil; 1 with the camera
                                 // at her shoulder, where the close rule takes the veil away)
                                 const float f = Scene(&c, kPw[ip]);
-                                CHECK((kPw[ip] > FOG_CAP_W0 || f >= 0.75f - 1e-6f) && f >= 0.5f - 1e-6f && f <= 1.0f && fabsf(f - (1.0f - c.veil)) < 1e-6f,
+                                CHECK((kPw[ip] > NEAR_W || f >= 0.75f - 1e-6f) && f >= 0.5f - 1e-6f && f <= 1.0f && fabsf(f - (1.0f - c.veil)) < 1e-6f,
                                       "scene factor at her: %.4f (lv %d d %d filter %d pw %.0f)", f, lv, d, sk, kPw[ip]);
                             }
                             CHECK(Shine(&c, 1.0f) < 1.0f, "fog drew: the shine factor is below 1 even at the camera (FOG_SHINE_MUTE)");
@@ -132,7 +133,7 @@ static void TestShineMute(void)
             for (is = 0; is < 4; ++is) {
                 FogCurveT c;
                 float f;
-                if (kPw[ip] > FOG_CAP_W0) continue;  // (fix round 1c: near = up to normal camera distance)
+                if (kPw[ip] > NEAR_W) continue;  // (fix round 1c: near = up to normal camera distance)
                 FogCurveMake(cplx, FOG_LOW, FOGD_LOW, kPw[ip], kSinP[is], 1.0f, &c);
                 f = Shine(&c, kPw[ip]);
                 if (cplx) { if (f < loC) loC = f; } else if (f < lo) lo = f;

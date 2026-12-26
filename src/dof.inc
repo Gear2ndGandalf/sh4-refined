@@ -100,6 +100,8 @@ static void *g_dofDither;                   // v3.71 DF371: the 4 x 4 dither (MA
 static int g_dofDitherBad;                  // v3.71 DF371: it could not be made on this device (the feather off: hard steps)
 static void *g_fogNoise;                    // v3.81 F2: Complex Fog's 256 x 256 noise (MANAGED A8R8G8B8; made once a device, freed with our targets)
 static int g_fogNoiseBad;                   // v3.81 F2: it could not be made on this device (Complex draws as Simple, logged once)
+static void *g_fogTyNoise;                  // v3.89 FB: a fog type's noise (the same size and kind; refilled when the type, the density or the filter changes)
+static int g_fogTyKey, g_fogTyBad;          // ... what it holds (fogtype_sim.h FogTyKey); it could not be made on this device
 static DWORD g_fogScatPs;                   // v3.81 F2: Fog Scatter's bright-pass shader (0 = not made)
 static int g_dofPrevOn = 1;                 // hidden [ScreenEffects] DofPreview (0: the page has no preview)
 static int g_dofSpiritKeep;                 // v3.59 DF359: hidden [ScreenEffects] DofSpirit=1: blur before Spirit Vision (v3.58)
@@ -326,16 +328,19 @@ static void DofMenuOff(const char *why) { (void)why; }
 static void DofBuildPage(const DWORD *stockRows) { (void)stockRows; }
 static volatile LONG g_fogRow[4];  // v3.80 E4 (defined with the fog's rows, below)
 static LONG g_snapFog[4];
+static volatile LONG g_fogCol, g_fogCeil;  // v3.89 FB: Custom's own colour (FOGC_*, the old key FogColour), its kept ceiling in percent (0: none)
+static LONG g_snapFogCol, g_snapFogCeil;
 static void DofSnapshot(void)  // v3.71 DF371: the rows (was mode, strength); v3.80 E4: + the fog's four
 {
     int r;
     g_snapDofPlay = g_dofPlay, g_snapDofCut = g_dofCut;
     for (r = 0; r < 4; ++r) g_snapFog[r] = g_fogRow[r];
+    g_snapFogCol = g_fogCol, g_snapFogCeil = g_fogCeil;  // v3.89 FB
 }
 static int DofChanged(void)
 {
     return g_snapOn && ((g_dofRows && (g_dofPlay != g_snapDofPlay || g_dofCut != g_snapDofCut)) || g_fogRow[0] != g_snapFog[0] ||
-                        g_fogRow[1] != g_snapFog[1] || g_fogRow[2] != g_snapFog[2] || g_fogRow[3] != g_snapFog[3]);
+                        g_fogRow[1] != g_snapFog[1] || g_fogRow[2] != g_snapFog[2] || g_fogRow[3] != g_snapFog[3] || g_fogCol != g_snapFogCol);  // v3.89 FB: + Custom's colour
 }
 static int DofRowChanged(int row)  // row 0 = In Play, 1 = In Cutscenes
 {
@@ -348,81 +353,131 @@ static int DofFxRowChanged(int row)
     if (!g_dofRows || g_dofRow0 < 0 || row < g_dofRow0 || row > g_dofRow0 + 1) return -1;
     return DofRowChanged(row - g_dofRow0);
 }
-static void FogSetRow(int r, int v, int save);  // v3.80 E4 (below)
+static void FogDiscard(void);  // v3.80 E4 (below)
 static void DofDiscard(void)
 {
-    int r;
     if (g_snapOn && g_dofPlay != g_snapDofPlay) DofSetRow(0, (int)g_snapDofPlay, 1);
     if (g_snapOn && g_dofCut != g_snapDofCut) DofSetRow(1, (int)g_snapDofCut, 1);
-    for (r = 0; r < 4; ++r) FogSetRow(r, (int)g_snapFog[r], 1);  // v3.80 E4 (a row not changed: FogSetRow writes nothing)
+    FogDiscard();  // v3.80 E4 (a row not changed: nothing is written)
 }
 
-// ---------------------------------------------------------------- v3.80 E4: the fog's four rows (Effects > Environment since v3.83; was Depth of Field)
-// Fog / Fog Density / Fog Colour / Fog Scatter ([ScreenEffects] Fog, FogDensity, FogColour, FogScatter; fog_sim.h). Built by
-// layout.inc OlSrcNew (no origin page: OLS_FOG .. OLS_FOGSCAT); the three lower rows grey while Fog is Off (look.inc LkRowGrey
-// asks FogLkGrey: inert, a press buzzes, the line says "Needs Fog on."). The words are the layout data's (ol_words.h), pooled
-// by layout.inc's Ol4Add. The fog itself: FogFrame (below DofFrame).
+// ---------------------------------------------------------------- v3.80 E4: the fog's four rows (Effects > Environment > Fog)
+// v3.89 FB: Fog = the KIND of fog ([ScreenEffects] FogType: Off, the seven of fogtype_sim.h, Custom), Fog Density = how much of it (FogWeight:
+// fog_sim.h FOGW_*), Fog Colour (FogTint: "By Type" or a colour; under Custom the row shows and sets the old key FogColour instead, which has
+// no "By Type"), Fog Scatter (FogScatter: Custom only, as Fog Style, Wisps and Ground Fog in fxrows.inc). New key names: the old Fog and
+// FogDensity meant something else; they are read once (FogMigrate) and stay in the ini untouched, so an older version finds its own.
+// FogCeiling (hidden: 25, 50, 75): the most a light fog of v3.88 and earlier hides, kept until the player changes Fog Density.
+// Built by layout.inc OlSrcNew (no origin page: OLS_FOG .. OLS_FOGSCAT); grey rows: look.inc LkRowGrey asks FogLkGrey (inert, a press
+// buzzes, the line says why). The words are the layout data's (ol_words.h), pooled by layout.inc's Ol4Add. The fog itself: fog.inc.
 #include "fog_sim.h"
+#include "fogtype_sim.h"  // v3.89 FB
 static int Ol4Add(const char *s);  // layout.inc: the layout's text pool
-static volatile LONG g_fogRow[4] = { FOG_DEF, FOGD_DEF, FOGC_DEF, FOGS_DEF };  // Fog, Density, Colour, Scatter
-static const int kFogRowN[4] = { FOG_N, FOGD_N, FOGC_N, FOGS_N };
-static const char *const *const kFogRowWords[4] = { kFogName, kFogDenName, kFogColName, kFogScatName };
-static const char *const kFogRowKey[4] = { "Fog", "FogDensity", "FogColour", "FogScatter" };
-static DWORD g_fogIds[4][FOGC_N], g_fogLineIds[4][FOGC_N], g_fogRowD[4], g_fogGreyId, g_fogNaId, g_fogSpiritId;
+static volatile LONG g_fogRow[4] = { FTY_DEF, FOGW_MEDIUM, FTT_TYPE, FOGS_DEF };  // Fog, Density, Colour (a type's tint), Scatter
+static const int kFogRowN[4] = { FTY_N, FOGW_N, FTT_N, FOGS_N };
+static const int kFogRowDef[4] = { FTY_DEF, FOGW_MEDIUM, FTT_TYPE, FOGS_DEF };
+static const char *const *const kFogRowWords[4] = { kFtyName, kFogWName, kFttName, kFogScatName };
+static const char *const kFogRowKey[4] = { "FogType", "FogWeight", "FogTint", "FogScatter" };
+#define FOG_ROW_V 9  // the most values one of the rows has
+typedef char FogRowVFits[FTY_N <= FOG_ROW_V && FTT_N <= FOG_ROW_V ? 1 : -1];
+static DWORD g_fogIds[4][FOG_ROW_V], g_fogLineIds[4][FOG_ROW_V], g_fogRowD[4], g_fogGreyId, g_fogCustomId, g_fogNaId, g_fogSpiritId;
 static int g_fogIdsMade;
 static int g_fogDbg;  // v3.84 DBG: hidden [ScreenEffects] FogDebug=1: each slice in its own hue (fog.inc FogDraw), one log line a room (FogFrame)
 static int g_fogRoomOff;  // v3.80 E4: this room's depth probe turned the fog off (Fog's line: "Not available in this room.")
 static int FogRowGet(int r);
-static int FogOffNow(void) { return FogRowGet(0) == FOG_OFF; }  // v3.82 fix MENU-01 (fxrows.inc: Fog Style)
-static int FogGreyLine(void);
-static int FogRowGet(int r) { const int v = (int)g_fogRow[r]; return v >= 0 && v < kFogRowN[r] ? v : 0; }
+static int FogOffNow(void) { return FogRowGet(0) == FTY_OFF; }  // v3.82 fix MENU-01 (fxrows.inc: In Cutscenes)
+static int FogCustomNow(void) { return FogRowGet(0) == FTY_CUSTOM; }  // v3.89 FB (fxrows.inc: Fog Style, Wisps, Ground Fog)
+// what row r shows (Colour under Custom: its own colour, one further because of "By Type")
+static int FogRowGet(int r)
+{
+    const int v = r == 2 && (int)g_fogRow[0] == FTY_CUSTOM ? (int)g_fogCol + 1 : (int)g_fogRow[r];
+    return v >= 0 && v < kFogRowN[r] ? v : 0;
+}
+// why row r is grey: NULL = it is not
+static const char *FogRowWhy(int r)
+{
+    if (r == 3) return FogCustomNow() ? NULL : OLW_DOF_FOG_CUSTOM;
+    return r > 0 && FogOffNow() ? OLW_DOF_FOG_GREY : NULL;
+}
 static void FogIdsMake(void)
 {
-    static const char *const kV[4][FOGC_N] = {
-        { OLW_FOG_FOG_V_OFF, OLW_FOG_FOG_V_LOW, OLW_FOG_FOG_V_MEDIUM, OLW_FOG_FOG_V_HIGH, OLW_FOG_FOG_V_ULTRA, OLW_FOG_FOG_V_THICK },  // v3.81.1: + Thick (v3.81.0 showed an empty value)
-        { OLW_FOG_DENSITY_V_LOW, OLW_FOG_DENSITY_V_MEDIUM, OLW_FOG_DENSITY_V_HIGH, OLW_FOG_DENSITY_V_VERY_HIGH, OLW_FOG_DENSITY_V_CLOSEST },  // v3.81.1: + Very High, Closest
-        { OLW_FOG_COLOUR_V_WORLD, OLW_FOG_COLOUR_V_GREY, OLW_FOG_COLOUR_V_WHITE, OLW_FOG_COLOUR_V_BLACK,
+    static const char *const kV[4][FOG_ROW_V] = {
+        { OLW_FOG_FOG_V_OFF, OLW_FOG_FOG_V_MIST, OLW_FOG_FOG_V_LOW_MIST, OLW_FOG_FOG_V_ROLLING_FOG, OLW_FOG_FOG_V_SMOG, OLW_FOG_FOG_V_ASH,
+          OLW_FOG_FOG_V_RUST_HAZE, OLW_FOG_FOG_V_BLACK_FOG, OLW_FOG_FOG_V_CUSTOM },
+        { OLW_FOG_DENSITY_V_LOW, OLW_FOG_DENSITY_V_MEDIUM, OLW_FOG_DENSITY_V_HIGH, OLW_FOG_DENSITY_V_ULTRA },
+        { OLW_FOG_COLOUR_V_BY_TYPE, OLW_FOG_COLOUR_V_WORLD, OLW_FOG_COLOUR_V_GREY, OLW_FOG_COLOUR_V_WHITE, OLW_FOG_COLOUR_V_BLACK,
           OLW_FOG_COLOUR_V_BROWN, OLW_FOG_COLOUR_V_GREEN, OLW_FOG_COLOUR_V_BLUE, OLW_FOG_COLOUR_V_RED },
         { OLW_FOG_SCATTER_V_OFF, OLW_FOG_SCATTER_V_LOW, OLW_FOG_SCATTER_V_HIGH } };
-    static const char *const kL[4][FOGC_N] = {  // the value lines (NULL: the row's own line; Colour: World only, as Blood Colour)
-        { OLW_FOG_FOG_VD_OFF, OLW_FOG_FOG_VD_LOW, OLW_FOG_FOG_VD_MEDIUM, OLW_FOG_FOG_VD_HIGH, OLW_FOG_FOG_VD_ULTRA, OLW_FOG_FOG_VD_THICK },
-        { OLW_FOG_DENSITY_VD_LOW, OLW_FOG_DENSITY_VD_MEDIUM, OLW_FOG_DENSITY_VD_HIGH, OLW_FOG_DENSITY_VD_VERY_HIGH, OLW_FOG_DENSITY_VD_CLOSEST },
-        { OLW_FOG_COLOUR_VD_WORLD },
+    static const char *const kL[4][FOG_ROW_V] = {  // the value lines (NULL: the row's own line)
+        { OLW_FOG_FOG_VD_OFF, OLW_FOG_FOG_VD_MIST, OLW_FOG_FOG_VD_LOW_MIST, OLW_FOG_FOG_VD_ROLLING_FOG, OLW_FOG_FOG_VD_SMOG, OLW_FOG_FOG_VD_ASH,
+          OLW_FOG_FOG_VD_RUST_HAZE, OLW_FOG_FOG_VD_BLACK_FOG, OLW_FOG_FOG_VD_CUSTOM },
+        { OLW_FOG_DENSITY_VD_LOW, OLW_FOG_DENSITY_VD_MEDIUM, OLW_FOG_DENSITY_VD_HIGH, OLW_FOG_DENSITY_VD_ULTRA },
+        { OLW_FOG_COLOUR_VD_BY_TYPE, OLW_FOG_COLOUR_VD_WORLD },
         { OLW_FOG_SCATTER_VD_OFF, OLW_FOG_SCATTER_VD_LOW, OLW_FOG_SCATTER_VD_HIGH } };
-    static const char *const kD[4] = { OLW_FOG_FOG_D, OLW_FOG_DENSITY_D, OLW_FOG_COLOUR_D, OLW_FOG_SCATTER_D };
+    static const char *const kD[4] = { NULL, NULL, OLW_FOG_COLOUR_D, NULL };  // (v3.89 FB: only a row with a value without a line of its own shows it: the pool is small)
     int r, v;
     if (g_fogIdsMade) return;
     for (r = 0; r < 4; ++r) {
-        g_fogRowD[r] = (DWORD)Ol4Add(kD[r]);
+        g_fogRowD[r] = kD[r] ? (DWORD)Ol4Add(kD[r]) : 0;
         for (v = 0; v < kFogRowN[r]; ++v) {
             g_fogIds[r][v] = (DWORD)Ol4Add(kV[r][v] ? kV[r][v] : kFogRowWords[r][v]);  // v3.81.1: a value without a menu word shows its ini word, never an empty field
             g_fogLineIds[r][v] = kL[r][v] ? (DWORD)Ol4Add(kL[r][v]) : g_fogRowD[r];
         }
     }
     g_fogGreyId = (DWORD)Ol4Add(OLW_DOF_FOG_GREY);
+    g_fogCustomId = (DWORD)Ol4Add(OLW_DOF_FOG_CUSTOM);  // v3.89 FB: "Only with Custom."
     g_fogNaId = (DWORD)Ol4Add(OLW_DOF_FOG_NA_ROOM);
     g_fogSpiritId = (DWORD)Ol4Add(OLW_PP_NOT_SPIRIT);  // v3.80 E4b: "Not with Spirit Vision." (the Lens rows' existing line)
     g_fogIdsMade = 1;
 }
 static int FogGreyLine(void) { FogIdsMake(); return (int)g_fogGreyId; }
+static int FogCustomLine(void) { FogIdsMake(); return (int)g_fogCustomId; }  // v3.89 FB (fxrows.inc)
+static void FogIniWrite(const char *key, const char *val)  // val NULL: the key goes
+{
+    static volatile LONG s_q;
+    if (g_iniFallback) return;
+    if (!WritePrivateProfileStringA("ScreenEffects", key, val, g_iniPath) && LogQuota(&s_q, 5))
+        Log("fog: [ScreenEffects] %s=%s could not be written to SH4Refined.ini (error %lu): it applies for this session only", key, val ? val : "(none)", GetLastError());
+}
+static void FogCeilSet(int pct, int save)  // v3.89 FB
+{
+    char b[8];
+    if (pct == (int)g_fogCeil) return;
+    InterlockedExchange(&g_fogCeil, pct);
+    sprintf_s(b, sizeof b, "%d", pct);
+    if (save) FogIniWrite("FogCeiling", pct ? b : NULL);
+}
+static void FogColSet(int col, int save)  // v3.89 FB: Custom's colour (FOGC_*)
+{
+    if (col < 0 || col >= FOGC_N || col == (int)g_fogCol) return;
+    InterlockedExchange(&g_fogCol, col);
+    if (save) FogIniWrite("FogColour", kFogColName[col]);
+}
 static void FogSetRow(int r, int v, int save)
 {
     if (r < 0 || r > 3 || v < 0 || v >= kFogRowN[r] || v == FogRowGet(r)) return;
-    InterlockedExchange(&g_fogRow[r], v);
-    if (save && !g_iniFallback) {
-        static volatile LONG s_q;
-        if (!WritePrivateProfileStringA("ScreenEffects", kFogRowKey[r], kFogRowWords[r][v], g_iniPath) && LogQuota(&s_q, 5))
-            Log("fog: [ScreenEffects] %s=%s could not be written to SH4Refined.ini (error %lu): it applies for this session only",
-                kFogRowKey[r], kFogRowWords[r][v], GetLastError());
+    if (r == 2 && FogCustomNow()) FogColSet(v > 0 ? v - 1 : FOGC_WORLD, save);  // v3.89 FB: ("By Type" is no colour of Custom's: the world's)
+    else {
+        InterlockedExchange(&g_fogRow[r], v);
+        if (save) FogIniWrite(kFogRowKey[r], kFogRowWords[r][v]);
+        if (r == 1) FogCeilSet(0, save);  // v3.89 FB: Fog Density chosen anew: the kept lighter ceiling goes
     }
-    LogV("fog: Fog %s, Density %s, Colour %s, Scatter %s", kFogName[FogRowGet(0)], kFogDenName[FogRowGet(1)],  // (logcheck FOG_SET)
-         kFogColName[FogRowGet(2)], kFogScatName[FogRowGet(3)]);
+    LogV("fog: Fog %s, Density %s, Colour %s, Scatter %s", kFtyName[FogRowGet(0)], kFogWName[FogRowGet(1)],  // (logcheck FOG_SET)
+         kFttName[FogRowGet(2)], kFogScatName[FogRowGet(3)]);
+}
+static void FogDiscard(void)  // "No" at the exit (dof.inc DofDiscard)
+{
+    int r;
+    if (!g_snapOn) return;
+    for (r = 0; r < 4; ++r)
+        if (g_fogRow[r] != g_snapFog[r]) InterlockedExchange(&g_fogRow[r], g_snapFog[r]), FogIniWrite(kFogRowKey[r], kFogRowWords[r][g_snapFog[r]]);
+    FogColSet((int)g_snapFogCol, 1), FogCeilSet((int)g_snapFogCeil, 1);
 }
 static int FogRowIn(int r)
 {
     int v;
-    if (r > 0 && FogRowGet(0) == FOG_OFF) return GreyRowBuzz();  // grey while Fog is Off: the key does nothing (a buzz a press)
-    v = StepValue(FogRowGet(r), kFogRowN[r]);
+    if (FogRowWhy(r)) return GreyRowBuzz();  // grey: the key does nothing (a buzz a press)
+    if (r == 2 && FogCustomNow()) v = StepValue(FogRowGet(2) - 1, FOGC_N), v += v >= 0;  // v3.89 FB: Custom steps over "By Type"
+    else v = StepValue(FogRowGet(r), kFogRowN[r]);
     if (v >= 0) FogSetRow(r, v, 1);
     return 0;
 }
@@ -431,9 +486,9 @@ static int FogRowDesc(int r)
 {
     const int v = FogRowGet(r);
     FogIdsMake();
-    if (r > 0 && FogRowGet(0) == FOG_OFF) return (int)g_fogGreyId;
+    if (FogRowWhy(r)) return r == 3 ? (int)g_fogCustomId : (int)g_fogGreyId;
     { const int n = PvvLine(0); if (n) return n; }  // v3.86 PV2
-    if (r == 0 && v != FOG_OFF && FogSpecNow() == FOGX_SPIRIT && FxrFogStyle() != FXR_STYLE_COMPLEX)  // v3.81 F2: Complex draws there
+    if (r == 0 && v == FTY_CUSTOM && FogSpecNow() == FOGX_SPIRIT && FxrFogStyle() != FXR_STYLE_COMPLEX)  // v3.81 F2: Complex draws there; v3.89 FB: every kind of fog does
         return (int)g_fogSpiritId;  // v3.80 E4b: no (Simple) fog under Spirit Vision
     if (r == 0 && v != FOG_OFF && g_fogRoomOff) return (int)g_fogNaId;  // the depth probe turned it off in this room (logged)
     return (int)g_fogLineIds[r][v];
@@ -452,33 +507,77 @@ static void FogFillRow(int r, DWORD *r7, int label)
     FogIdsMake();
     FillRow(r7, kFogIn[r], kGet[r], g_fogIds[r], kFogRowN[r], label, kDesc[r]);
 }
-static int FogRowChanged(int r) { return g_snapOn && (unsigned)r < 4u && g_fogRow[r] != g_snapFog[r]; }
-// look.inc LkRowGrey: Fog Density / Colour / Scatter on the page shown while Fog is Off
+static int FogRowChanged(int r) { return g_snapOn && (unsigned)r < 4u && (g_fogRow[r] != g_snapFog[r] || (r == 2 && g_fogCol != g_snapFogCol)); }  // v3.89 FB: + Custom's colour
+// look.inc LkRowGrey: a grey row of the page shown (FogRowWhy; fxrows.inc FxrFogWhy)
 static int FogLkGrey(int page, int row)
 {
     const DWORD *t;
-    if (FogRowGet(0) != FOG_OFF || (unsigned)page >= LP_MAX || !g_lpTable[page] || (unsigned)row >= (unsigned)g_lpCount[page]) return 0;
+    int r;
+    if ((unsigned)page >= LP_MAX || !g_lpTable[page] || (unsigned)row >= (unsigned)g_lpCount[page]) return 0;
     t = g_lpTable[page] + 7 * row;
-    return t[0] == (DWORD)(ULONG_PTR)FogIn1 || t[0] == (DWORD)(ULONG_PTR)FogIn2 || t[0] == (DWORD)(ULONG_PTR)FogIn3 ||
-           FxrIsFogDepRow(t[0]);  // v3.82 fix MENU-01: + Fog Style; v3.84 PAGE: + Wisps, Ground Fog, In Cutscenes (fxrows.inc)
+    for (r = 1; r < 4; ++r)
+        if (t[0] == (DWORD)(ULONG_PTR)kFogIn[r]) return FogRowWhy(r) != NULL;
+    r = FxrRowOfFn(t[0]);  // v3.82 fix MENU-01: + Fog Style; v3.84 PAGE: + Wisps, Ground Fog, In Cutscenes (fxrows.inc)
+    return r >= 0 && FxrFogWhy(r) != NULL;
+}
+static int FogOldWord(const char *key, const char *const *names, int n, int def, int *there)  // an older version's key, never added to the ini
+{
+    char b[32];
+    int v;
+    GetPrivateProfileStringA("ScreenEffects", key, "\x01", b, sizeof b, g_iniPath);
+    if (b[0] == '\x01') return def;
+    v = FogParseWord(b, names, n);
+    *there = 1;
+    return v >= 0 ? v : def;
+}
+// v3.89 FB: the first start with the kinds of fog: Fog Off stays Off; every other fog of v3.88 and earlier becomes Custom, with its old rows as they
+// are and Density at the nearest of the four (fogtype_sim.h FogRowsFrom). Once: FogType is in the ini afterwards. No other key is changed
+static int FogMigrate(FogRowsNewT *out)  // 1 = *out holds them: they apply also when the ini cannot be written (then again at each start)
+{
+    char b[8];
+    int there = 0, fog, den, cplx;
+    FogRowsNewT n;
+    if (g_iniFallback) return 0;
+    GetPrivateProfileStringA("ScreenEffects", "FogType", "\x01", b, sizeof b, g_iniPath);
+    if (b[0] != '\x01') return 0;
+    fog = FogOldWord("Fog", kFogName, FOG_N, FOG_DEF, &there), den = FogOldWord("FogDensity", kFogDenName, FOGD_N, FOGD_DEF, &there);
+    if (!there) return 0;  // (a new ini: the defaults)
+    cplx = FxrFogStyle() == FXR_STYLE_COMPLEX;
+    n = FogRowsFrom(fog, den, cplx);
+    FogIniWrite("FogWeight", kFogWName[n.level]);
+    if (n.ceil) sprintf_s(b, sizeof b, "%d", n.ceil), FogIniWrite("FogCeiling", b);
+    FogIniWrite("FogType", kFtyName[n.type]);  // (last: a write that stops half way is done again)
+    Log("fog: the rows of v3.88 and earlier (Fog %s, Density %s, %s) become Fog %s, Density %s%s%s%s; the old keys stay in the ini", kFogName[fog], kFogDenName[den],
+        cplx ? "Complex" : "Simple", kFtyName[n.type], kFogWName[n.level], n.ceil ? ", at most " : "", n.ceil ? b : "", n.ceil ? " % (as before)" : "");
+    *out = n;
+    return 1;
 }
 static void FogReadIni(void)
 {
-    int r;
+    char b[32];
+    int r, v;
+    FogRowsNewT old;
+    const int moved = FogMigrate(&old);
     for (r = 0; r < 4; ++r) {
-        char b[32];
-        int v;
         IniStr("ScreenEffects", kFogRowKey[r], b, sizeof b);
         v = FogParseWord(b, kFogRowWords[r], kFogRowN[r]);
         if (v < 0) {
-            static const int kDef[4] = { FOG_DEF, FOGD_DEF, FOGC_DEF, FOGS_DEF };
-            if (b[0]) Log("fog: [ScreenEffects] %s=%s is not a value: %s", kFogRowKey[r], b, kFogRowWords[r][kDef[r]]);
-            v = kDef[r];
+            v = kFogRowDef[r];
+            if (b[0]) Log("fog: [ScreenEffects] %s=%s is not a value: %s", kFogRowKey[r], b, kFogRowWords[r][v]);
         }
         g_fogRow[r] = v;
     }
-    Log("fog: Fog %s, Density %s, Colour %s, Scatter %s", kFogName[FogRowGet(0)], kFogDenName[FogRowGet(1)],
-        kFogColName[FogRowGet(2)], kFogScatName[FogRowGet(3)]);
+    IniStr("ScreenEffects", "FogColour", b, sizeof b);  // v3.89 FB: Custom's own
+    if ((v = FogParseWord(b, kFogColName, FOGC_N)) < 0) {
+        v = FOGC_DEF;
+        if (b[0]) Log("fog: [ScreenEffects] FogColour=%s is not a value: %s", b, kFogColName[v]);
+    }
+    g_fogCol = v;
+    v = GetPrivateProfileIntA("ScreenEffects", "FogCeiling", 0, g_iniPath);  // (hidden)
+    g_fogCeil = !g_iniFallback && FogCeilFrom(v) < 1.0f ? v : 0;
+    if (moved) g_fogRow[0] = old.type, g_fogRow[1] = old.level, g_fogCeil = old.ceil;  // (a write-protected ini has kept none of the three)
+    Log("fog: Fog %s, Density %s, Colour %s, Scatter %s%s", kFtyName[FogRowGet(0)], kFogWName[FogRowGet(1)], kFttName[FogRowGet(2)], kFogScatName[FogRowGet(3)],
+        g_fogCeil ? " (at most as thick as before v3.89: FogCeiling)" : "");
     g_fogDbg = GetPrivateProfileIntA("ScreenEffects", "FogDebug", 0, g_iniPath) == 1;  // v3.84 DBG (hidden; 0 = off)
     if (g_fogDbg) Log("fog: [ScreenEffects] FogDebug=1: the debug view (each depth slice in its own hue, one line a room)");
 }
@@ -526,6 +625,7 @@ static void DofFreeAll(const char *why)
     DofRtFree(&g_dofFull), DofRtFree(&g_dofUp), DofRtFree(&g_dofBand);
     if (g_dofDither) ((Release_t)VT(g_dofDither, VT_RELEASE))(g_dofDither), g_dofDither = NULL;  // v3.71 DF371: made again when needed
     if (g_fogNoise) ((Release_t)VT(g_fogNoise, VT_RELEASE))(g_fogNoise), g_fogNoise = NULL;  // v3.81 F2: made again when needed
+    if (g_fogTyNoise) ((Release_t)VT(g_fogTyNoise, VT_RELEASE))(g_fogTyNoise), g_fogTyNoise = NULL, g_fogTyKey = 0;  // v3.89 FB (the same)
     g_dofCapOk = g_dofBandOk = g_dofBandCard = 0;
     g_dofCapFrame = -2;
     if (n) LogV("depth of field: %s: %d render target(s) released (%.1f MB)", why, n, DofMb(had));
@@ -536,6 +636,7 @@ static void DofForget(void)
     memset(&g_dofBand, 0, sizeof g_dofBand);
     g_dofDither = NULL, g_dofDitherBad = 0;  // v3.71 DF371 (a new device: tried again)
     g_fogNoise = NULL, g_fogNoiseBad = 0;    // v3.81 F2 (the same)
+    g_fogTyNoise = NULL, g_fogTyKey = g_fogTyBad = 0;  // v3.89 FB (the same)
     g_dofVram = 0, g_dofCapOk = g_dofBandOk = g_dofBandCard = 0, g_dofCapFrame = -2;
 }
 static void DofFreeOld(const char *why)  // our targets of an older device: released (guarded: forgotten if already gone)
@@ -916,6 +1017,53 @@ static int FogNoiseTex(void *dev)
     LogV("fog: Complex Fog's noise made (256 x 256, managed, 256 KB)");
     return 1;
 }
+// v3.89 FB: a fog type's noise texture holds type / level / spec's picture (fogtype_sim.h): 1 = g_fogTyNoise is ready and *lut says what is in
+// it. Called before the fog's draw saves any state (and by the pages' preview). The field behind it is made once a session (g_fogTyBase);
+// changing the row is one table lookup a texel. 0: no texture on this device: the type draws even (logged once)
+static FogTyBaseT *g_fogTyBase;
+static FogTyLutT g_fogTyLut;
+static int FogTyNoiseTex(void *dev, int type, int level, int spec)
+{
+    const int key = FogTyKey(type, level, spec);
+    struct { int pitch; BYTE *bits; } lr;
+    HRESULT hr = 0;
+    int x, y;
+    if (!key || g_fogTyBad) return 0;
+    if (g_fogTyNoise && g_fogTyKey == key) return 1;
+    if (!g_fogTyBase) {
+        BYTE *const buf = (BYTE *)HeapAlloc(GetProcessHeap(), 0, FOG_NOISE_N * FOG_NOISE_N * (1 + sizeof(float)));
+        FogTyBaseT *const b = (FogTyBaseT *)HeapAlloc(GetProcessHeap(), 0, sizeof(FogTyBaseT));
+        if (buf && b) {
+            float *const work = (float *)(void *)(buf + FOG_NOISE_N * FOG_NOISE_N);
+            FogNoiseFill(FOG_NOISE_SEED, buf, work);
+            FogTyBase(work, b);
+        }
+        if (buf) HeapFree(GetProcessHeap(), 0, buf);
+        if (!buf || !b) {
+            if (b) HeapFree(GetProcessHeap(), 0, b);
+            g_fogTyBad = 1;
+            Log("fog: no memory for the kinds of fog's noise: they draw without banks on this device");
+            return 0;
+        }
+        g_fogTyBase = b;
+    }
+    if (!g_fogTyNoise) hr = ((SpCreateTex_t)VT(dev, SPV_CREATETEX))(dev, FOG_NOISE_N, FOG_NOISE_N, 1, 0, 21 /*A8R8G8B8*/, 1 /*MANAGED*/, &g_fogTyNoise);
+    if (FAILED(hr) || !g_fogTyNoise || FAILED(hr = ((SpLock_t)VT(g_fogTyNoise, 16))(g_fogTyNoise, 0, &lr, NULL, 0))) {
+        if (g_fogTyNoise) ((Release_t)VT(g_fogTyNoise, VT_RELEASE))(g_fogTyNoise), g_fogTyNoise = NULL;
+        g_fogTyBad = 1, g_fogTyKey = 0;
+        Log("fog: the kinds of fog's noise texture could not be made (hr %08lX): they draw without banks on this device", (unsigned long)hr);
+        return 0;
+    }
+    FogTyLut(g_fogTyBase->hist, type, level, spec, &g_fogTyLut);
+    for (y = 0; y < FOG_NOISE_N; ++y) {
+        DWORD *const row = (DWORD *)(lr.bits + (size_t)y * (size_t)lr.pitch);
+        const unsigned short *const v = g_fogTyBase->v + y * FOG_NOISE_N;
+        for (x = 0; x < FOG_NOISE_N; ++x) row[x] = (DWORD)g_fogTyLut.a[v[x]] << 24 | (DWORD)g_fogTyLut.c[v[x]] * 0x10101u;
+    }
+    ((SpUnlock_t)VT(g_fogTyNoise, 17))(g_fogTyNoise, 0);
+    g_fogTyKey = key;
+    return 1;
+}
 // v3.81 F2: a screen quad (FVF 0x444) at depth z, u v 0..1 over the whole screen, its four taps at (-+du, -+dv): Fog Scatter
 static HRESULT FogQuad4Z(void *dev, float w, float h, float z, float du, float dv)
 {
@@ -934,6 +1082,8 @@ typedef struct {
     float yh;                            // the horizon's screen height (0 top .. 1 bottom)
     int gs;                              // the ground's side (+1 below, -1 above, 0 none: a flat band)
     float off[FOG_SLICES_MAX][2][2];     // slice i, stage 0 / 1: u, v
+    const FogTyTexT *ty;                 // v3.89 FB: a fog type: its noise is fixed in the world (NULL: Complex Fog's, on the screen)
+    float gain;                          // ... and a noisy slice's colour x this (its mean brightness divided out)
 } FogCplxFrameT;
 // v3.81 F2: slice i of n as one strip of FOG_CPLX_ROWS rows at depth z (ONE draw call, as Simple's quad): vertex alpha = b8 x
 // the band (fog_sim.h FogCplxVtxA: never above b8), two texture coordinate sets for the noise stages
@@ -985,6 +1135,22 @@ static void FogCplxStates(void *dev, int on)
         ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 14 /*ADDRESSV*/, 3 /*CLAMP*/);
         ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 1 /*COLOROP*/, 1 /*DISABLE*/);
         ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 1, 4 /*ALPHAOP*/, 1 /*DISABLE*/);
+    }
+}
+// v3.89 FB: the same two stages with a fog type's texture: its alpha x and its brightness x the vertex colour's. Off: FogCplxStates' off
+static void FogTyStates(void *dev, int on)
+{
+    int st;
+    FogCplxStates(dev, on);
+    for (st = 0; on && st < 2; ++st) {
+        ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)st, g_fogTyNoise);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 1 /*COLOROP*/, 4 /*MODULATE*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 2 /*COLORARG1*/, 2 /*TEXTURE*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, (DWORD)st, 3 /*COLORARG2*/, st ? 1 /*CURRENT*/ : 0 /*DIFFUSE*/);
+    }
+    if (!on) {
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 1 /*COLOROP*/, 2 /*SELECTARG1*/);
+        ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, 0, 2 /*COLORARG1*/, 0 /*DIFFUSE*/);
     }
 }
 // v3.71 DF371: a screen quad at depth z whose texture coordinates tile the dither once every 4 pixels (u = x / 4, v = y / 4:

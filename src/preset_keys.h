@@ -5,7 +5,7 @@
 typedef struct { const char *sect, *key; unsigned char rule, live; const char *words; double lo, hi; } PkKey;
 enum { PKV_ENUM, PKV_INT, PKV_DEC, PKV_WEIGHT, PKV_DROPROW };
 enum { PK_NEXT_START, PK_LIVE };
-#define PK_N 282
+#define PK_N 287
 static const PkKey kPkKeys[PK_N] = {
     { "Camera", "Distance", PKV_INT, PK_NEXT_START, 0, 0, 2000 },
     { "Camera", "Enable", PKV_ENUM, PK_NEXT_START, "|0|1|", 0, 0 },
@@ -15,6 +15,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "Camera", "InvertY", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "Camera", "MouseCamera", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "Camera", "MouseSensitivity", PKV_INT, PK_NEXT_START, 0, 1, 20 },
+    { "Camera", "SeeThrough", PKV_ENUM, PK_NEXT_START, "|Off|Small|Wide|", 0, 0 },
     { "Camera", "Side", PKV_ENUM, PK_NEXT_START, "|Left 150|Left 25|Centre|Right 25|Right 150|", 0, 0 },
     { "Camera", "TiltDown", PKV_INT, PK_NEXT_START, 0, -68, 68 },
     { "Camera", "TiltSpeed", PKV_DEC, PK_NEXT_START, 0, 0, 1 },
@@ -218,12 +219,16 @@ static const PkKey kPkKeys[PK_N] = {
     { "ScreenEffects", "Filter", PKV_ENUM, PK_NEXT_START, "|None|Vivid|Vignette|Sepia|Red Remains|CRT|Old Film|Otherworld Rust|Memo Sketch|Night Vision|Night Vision Mono|Thermal|Spirit Vision|Infrared Film|", 0, 0 },
     { "ScreenEffects", "FilterStrength", PKV_ENUM, PK_NEXT_START, "|Low|Medium|High|Ultra|", 0, 0 },
     { "ScreenEffects", "Fog", PKV_ENUM, PK_NEXT_START, "|Off|Low|Medium|High|Ultra|Thick|", 0, 0 },
+    { "ScreenEffects", "FogCeiling", PKV_ENUM, PK_NEXT_START, "|0|25|50|75|", 0, 0 },
     { "ScreenEffects", "FogColour", PKV_ENUM, PK_NEXT_START, "|World|Grey|White|Black|Brown|Green|Blue|Red|", 0, 0 },
     { "ScreenEffects", "FogCutscenes", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "ScreenEffects", "FogDensity", PKV_ENUM, PK_NEXT_START, "|Low|Medium|High|Very High|Closest|", 0, 0 },
     { "ScreenEffects", "FogGround", PKV_ENUM, PK_NEXT_START, "|Off|Low|High|", 0, 0 },
     { "ScreenEffects", "FogScatter", PKV_ENUM, PK_NEXT_START, "|Off|Low|High|", 0, 0 },
     { "ScreenEffects", "FogStyle", PKV_ENUM, PK_NEXT_START, "|Simple|Complex|", 0, 0 },
+    { "ScreenEffects", "FogTint", PKV_ENUM, PK_NEXT_START, "|By Type|World|Grey|White|Black|Brown|Green|Blue|Red|", 0, 0 },
+    { "ScreenEffects", "FogType", PKV_ENUM, PK_NEXT_START, "|Off|Mist|Low Mist|Rolling Fog|Smog|Ash|Rust Haze|Black Fog|Custom|", 0, 0 },
+    { "ScreenEffects", "FogWeight", PKV_ENUM, PK_NEXT_START, "|Low|Medium|High|Ultra|", 0, 0 },
     { "ScreenEffects", "FogWisps", PKV_ENUM, PK_NEXT_START, "|Off|Low|High|", 0, 0 },
     { "ScreenEffects", "Grading", PKV_ENUM, PK_NEXT_START, "|Off|PS2|Otherworld|Apartment|Bleach|", 0, 0 },
     { "ScreenEffects", "Lens", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },

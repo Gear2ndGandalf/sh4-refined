@@ -286,6 +286,7 @@ static int LkRowGrey(int slot, int row)
     if (HbLkGrey(g_slotPage[slot], row)) return 1;  // v3.83 HB: Health Bars > Opacity / Placement while Health Bars is Off (hudbars.inc)
     if (HstLkGrey(g_slotPage[slot], row)) return 1;  // v3.86 U6: the HUD rows that need a HUD Style (hudset.inc)
     if (CmLkGrey(g_slotPage[slot], row)) return 1;  // v3.84 MC: Steering > Mouse Camera / Mouse Sensitivity (camera.inc)
+    if (StwLkGrey(g_slotPage[slot], row)) return 1;  // v3.89 W: Steering > See Through Walls (walls.inc)
     if (ObLkGrey(g_slotPage[slot], row)) return 1;  // v3.84 OB: Enemies > Seen in Visions while Obscure Victims is Off (obscure.inc)
     k = LkDepOfRow(g_slotPage[slot], row);
     return k >= 0 && !LkRuleOn(kLkRule[k]);

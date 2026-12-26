@@ -1,0 +1,8 @@
+@echo off
+rem v3.89 FB: builds and runs the test of the kinds of fog (test\fogtype_sim_test.c over src\fogtype_sim.h, fogpreset_sim.h), x86 /O2 as build.cmd.
+setlocal
+call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars32.bat" >nul || exit /b 1
+cd /d "%~dp0"
+if not exist out mkdir out
+cl /nologo /O2 /MT /W3 fogtype_sim_test.c /Fo"out\\" /Fe"out\fogtype_sim_test.exe" || exit /b 1
+out\fogtype_sim_test.exe

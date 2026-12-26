@@ -44,7 +44,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SRC_DIR = os.path.join(ROOT, 'src')  # v3.86 LT: the tree this tool lies in
+SRC_DIR = os.environ.get('SH4_FOG_SRC') or os.path.join(ROOT, 'src')  # v3.89 FA: it reads and draws v3.86 .. v3.88's fog: give it such a tree's src
 SRC = open(os.path.join(SRC_DIR, 'fog_sim.h'), encoding='utf-8').read()
 SRC_LIT = open(os.path.join(SRC_DIR, 'foglit_sim.h'), encoding='utf-8').read()
 SRC_SPR = open(os.path.join(SRC_DIR, 'fogsprite_sim.h'), encoding='utf-8').read()

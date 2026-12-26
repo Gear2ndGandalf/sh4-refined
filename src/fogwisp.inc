@@ -26,6 +26,9 @@ static void *g_wspTex;
 static unsigned g_wspRgb;
 static float g_wspP22, g_wspP32;
 static int g_wspDrawn;                    // sprites drawn this frame
+static FogFleckT g_fogFleck[FTY_FLECK_MAX];  // v3.89 FB: this frame's flakes / embers (pixels), ...
+static int g_fogFleckN;                      // ... how many ...
+static unsigned g_fogFleckRgb;               // ... their colour
 static LARGE_INTEGER g_wspT0;
 static void FogWispFail(const char *why)
 {
@@ -39,14 +42,21 @@ static void FogWispFail(const char *why)
 static void FogSliceStencil(void *dev, int t);  // fog.inc (v3.84 MASK: a slice's stencil test)
 static float FogFrameAlphaAt(float w);          // fog.inc (v3.84.1 CORE: this frame's fog alpha at view depth w; 0 = no fog)
 // 1 = a batch is ready for FogWispDraw this frame; phase: 0xFD5C20 (v3.84 FIX1 F1: none in a cut-scene, fogwisp_sim.h WspFrameOn)
-static int FogWispPrepB(void *dev, int lv, int den, int spec, unsigned rgb, float k, float pw, float (*fig)[2], const Viewport8 *vp,
-                        float dt, int phase)
+// v3.89 FA: lv = the weight's level + 1 (0: no fog), ceil = its ceiling (was: the Fog and Fog Density rows)
+// v3.89 FB: lk = what the fog is made of: its wisps row, its colour, a fog type's own alpha / size / brightness for them
+static int g_wspLevel;                    // WSP_* of this frame
+static int g_fogFleckDrawn;               // v3.89 FB: flakes / embers drawn this frame
+static int FogWispPrepB(void *dev, int lv, const FogLookT *lk, int spec, float k, float pw, float (*fig)[2], const Viewport8 *vp,
+                        const FogGroundT *gr, float dt, int phase)
 {
+    const FogTyT *const ty = lk->type ? &kFty[lk->type] : NULL;
+    int i;
     WspIn *const pin = &g_wspIn;
     WspOut *const pout = &g_wspOut;
     float P[16], V[16];
     g_wspDrawn = 0, g_wspOut.n = 0, g_wspOut.want = -1;
-    if (g_wspFailed || g_fogWisps <= WSP_OFF || !WspFrameOn(phase)) {  // (a cut-scene: the state starts afresh after it)
+    g_wspLevel = lk->wisps, g_fogFleckN = g_fogFleckDrawn = 0;
+    if (g_wspFailed || lk->wisps <= WSP_OFF || !WspFrameOn(phase)) {  // (a cut-scene: the state starts afresh after it)
         g_wspSt.init = 0, g_wspVOk = 0;
         return 0;
     }
@@ -60,7 +70,7 @@ static int FogWispPrepB(void *dev, int lv, int den, int spec, unsigned rgb, floa
         return 0;
     }
     memset(pin, 0, sizeof *pin);  // (roomFog, v3.88 G: also in a room's first frames, before its probe answered: FOGG_ENTER)
-    pin->dt = dt, pin->level = g_fogWisps, pin->fogLv = lv, pin->density = den, pin->roomFog = g_dofProbeState != 2, pin->spec = spec;
+    pin->dt = dt, pin->level = lk->wisps, pin->fogLv = lv, pin->ceil = lk->weight.ceil, pin->roomFog = g_dofProbeState != 2, pin->spec = spec;
     pin->dbg = g_fogDbg, pin->shed = BgGpuLevel() >= BGG_HALF, pin->k = k, pin->pw = pw;
     if (_finite(P[0] + P[5] + P[10] + P[14]) && fabsf(P[0]) > 1e-3f && fabsf(P[5]) > 1e-3f) {
         pin->tanX = 1.0f / fabsf(P[0]), pin->tanY = 1.0f / fabsf(P[5]);
@@ -77,28 +87,58 @@ static int FogWispPrepB(void *dev, int lv, int den, int spec, unsigned rgb, floa
             pin->fig[e][1] = 1.0f - (fig[e][1] - (float)vp->y) / (float)vp->h * 2.0f;
         }
     }
-    WspStep(&g_wspSt, pin, spec > FOGX_NONE && spec < FOGX_N ? kFogSpecK[spec] : 1.0f, pout);
+    WspStep(&g_wspSt, pin, spec == FOGX_SPIRIT ? 0.0f : FogVisionK(spec, lk->weight.level), pout);  // v3.89 FB: by Density too (was kFogSpecK)
     if (g_wspOut.n <= 0) return 0;
+    for (i = 0; ty && i < pout->n; ++i) {
+        WspSpr *const q = &pout->q[i];
+        q->a *= ty->wspA, q->hx *= ty->wspR, q->hy *= ty->wspR;
+        if (gr) q->cy = 1.0f - 2.0f * FogTyLift(gr, q->w, 0.5f + 0.5f * q->cx, 0.5f - 0.5f * q->cy, 0.5f * q->hy);
+    }
     g_wspTex = FxTexture(dev, FXX_SMOKE);
     if (!g_wspTex) {
         FogWispFail("the smoke texture could not be made");
         g_wspOut.n = 0;
         return 0;
     }
-    g_wspRgb = rgb, g_wspP22 = P[10], g_wspP32 = P[14];
+    g_wspRgb = ty && spec != FOGX_THERMAL ? FogTyScale(lk->nearRgb, ty->wspTone) : lk->nearRgb, g_wspP22 = P[10], g_wspP32 = P[14];
     return 1;
 }
 // v3.84 FIX1 (F6, AUDIT1 L1): a fault anywhere in the wisps' frame code switches only the wisps off (never the fog)
-static int FogWispPrep(void *dev, int lv, int den, int spec, unsigned rgb, float k, float pw, float (*fig)[2], const Viewport8 *vp,
-                       float dt, int phase)
+static int FogWispPrep(void *dev, int lv, const FogLookT *lk, int spec, float k, float pw, float (*fig)[2], const Viewport8 *vp,
+                       const FogGroundT *gr, float dt, int phase)
 {
     __try {
-        return FogWispPrepB(dev, lv, den, spec, rgb, k, pw, fig, vp, dt, phase);
+        return FogWispPrepB(dev, lv, lk, spec, k, pw, fig, vp, gr, dt, phase);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_wspOut.n = 0;
         FogWispFail("a fault inside their frame step");
         return 0;
     }
+}
+// v3.89 FB: Ash's flakes, Rust Haze's embers (fogtype_sim.h FogFleckAt): placed in the world, listed here, drawn in the wisps' batch.
+// 1 = some are on the screen. gr: this frame's camera (its FogWaveT); k: the fog's eased strength
+static int FogFleckPrep(void *dev, const FogLookT *lk, const FogGroundT *gr, const FogFleckMoveT *mv, float k, int spec)
+{
+    float p22, p32;
+    int i;
+    g_fogFleckN = 0;
+    if (g_wspFailed) return 0;
+    __try {
+        p22 = *(const volatile float *)(0x12E3ED0 + 4 * 10), p32 = *(const volatile float *)(0x12E3ED0 + 4 * 14);
+        for (i = 0; i < lk->flecks && i < FTY_FLECK_MAX; ++i) {
+            FogFleckT *const f = &g_fogFleck[g_fogFleckN];
+            if (!FogFleckAt(&gr->wv, gr->p0, gr->p5, lk->type, mv, i, f)) continue;
+            f->a *= k * (1.0f - FogFrameAlphaAt(f->w)), f->x = gr->vx + f->x * gr->vw, f->y = gr->vy + f->y * gr->vh, f->r *= gr->vh;
+            if (f->a > 0.004f) ++g_fogFleckN;
+        }
+        if (g_fogFleckN && (g_wspTex = FxTexture(dev, FXX_SMOKE)) == NULL) g_fogFleckN = 0;  // (its soft disc)
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_fogFleckN = 0;
+        FogWispFail("a fault inside the flakes' step");
+        return 0;
+    }
+    g_wspP22 = p22, g_wspP32 = p32, g_fogFleckRgb = FogTyFleckRgb(lk->type, spec);
+    return g_fogFleckN > 0;
 }
 // inside FogDraw (its DofCtxSave already holds every state; DofCtxRestore there puts them back): the batch on the target W x H;
 // player: her mark is in depth of field's field this frame -> the sprites skip her pixels (read only NOTEQUAL FOG_M_CODE, as
@@ -112,13 +152,13 @@ static int FogWispPrep(void *dev, int lv, int den, int spec, unsigned rgb, float
 static void FogWispDraw(void *dev, float W, float H, float pw)
 {
     const int face = g_wspIn.figOk && pw > 0.0f;
-    static SpVtx v[6 * WSP_MAX];
+    static SpVtx v[6 * (WSP_MAX + FTY_FLECK_MAX)];  // v3.89 FB: + the flakes
     const WspOut *const pout = &g_wspOut;
     const float p22 = g_wspP22, p32 = g_wspP32;
     const unsigned rgb = g_wspRgb;
     void *const tex = g_wspTex;
     int i, n = 0, drawn = 0;
-    if (g_wspFailed || pout->n <= 0 || !tex) return;
+    if (g_wspFailed || (pout->n <= 0 && g_fogFleckN <= 0) || !tex) return;
     {
         __try {
             for (i = 0; i < pout->n; ++i) {
@@ -144,6 +184,20 @@ static void FogWispDraw(void *dev, float W, float H, float pw)
                     w->v = v0 + (kC[cc][1] > 0 ? 0.5f - 0.5f / 512.0f : 0.5f / 512.0f);
                 }
                 ++drawn;
+            }
+            for (i = 0; i < g_fogFleckN; ++i) {  // v3.89 FB: small soft discs (cell 5), after the wisps: they fall before them
+                static const int kX[6] = { 0, 1, 0, 1, 1, 0 }, kY[6] = { 0, 0, 1, 0, 1, 1 };
+                const FogFleckT *const f = &g_fogFleck[i];
+                const DWORD c = (DWORD)(WspSat(f->a) * 255.0f + 0.5f) << 24 | (g_fogFleckRgb & 0xFFFFFFu);
+                float z;
+                int m;
+                if (!FogQuadZ(f->w, p22, p32, &z)) continue;
+                for (m = 0; m < 6; ++m) {
+                    SpVtx *const w = &v[n++];
+                    w->x = f->x + (kX[m] ? f->r : -f->r) - 0.5f, w->y = f->y + (kY[m] ? f->r : -f->r) - 0.5f, w->z = z, w->rhw = 1.0f, w->c = c;
+                    w->u = kX[m] ? 0.5f - 0.5f / 1024.0f : 0.25f + 0.5f / 1024.0f, w->v = kY[m] ? 1.0f - 0.5f / 512.0f : 0.5f + 0.5f / 512.0f;
+                }
+                ++g_fogFleckDrawn;
             }
             if (n) {
                 DofFlatStates(dev);                           // FxBase (no stencil, no fog, no alpha test), PS 0, VS 0x144
@@ -181,7 +235,7 @@ static void FogWispLogB(DWORD room, float pw, int spec)
     const int drawn = g_wspDrawn;
     float wMin, wMax;
     LARGE_INTEGER t0 = g_wspT0, t1;
-    if (g_wspFailed || g_fogWisps <= WSP_OFF || pout->want < 0) return;
+    if (g_wspFailed || g_wspLevel <= WSP_OFF || pout->want < 0) return;
     QueryPerformanceCounter(&t1);
     if (drawn) ++g_wspDrawnN;
     if (room != g_wspRoomLogged && (drawn || pout->want == 0)) {  // once per room: the count, the coverage, the CPU cost
@@ -190,7 +244,7 @@ static void FogWispLogB(DWORD room, float pw, int spec)
         WspVolume(pw, pin->wNear, &wMin, &wMax);
         if (LogQuota(&s_q, 200))
             LogV("fog: wisps %s: stage %lX room %lX: %d sprite(s) of %d (%d left out by the coverage cap), 1 draw call, coverage %.2f screens "
-                 "(alpha x area %.2f, scale %.2f), view depth %.0f .. %.0f (her depth %.0f), %.3f ms CPU (%s)", kWspName[(unsigned)g_fogWisps < WSP_N ? g_fogWisps : 0],  // v3.84 FIX1 F6 (L2)
+                 "(alpha x area %.2f, scale %.2f), view depth %.0f .. %.0f (her depth %.0f), %.3f ms CPU (%s)", kWspName[(unsigned)g_wspLevel < WSP_N ? g_wspLevel : 0],  // v3.84 FIX1 F6 (L2)
                  room >> 16, room & 0xFFFF, drawn, pout->want, pout->dropped, pout->cover, pout->coverA, pout->scale, wMin, wMax, pw,
                  g_dofQf.QuadPart ? (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)g_dofQf.QuadPart : 0.0, kFogSpecName[spec]);
     }

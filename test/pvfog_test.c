@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../src/fog_sim.h"
+#include "../src/fogtype_sim.h"  // v3.89 FB
 #include "../src/foglit_sim.h"
 #include "../src/fogwisp_sim.h"
 #include "../src/preview_sim.h"
@@ -117,7 +118,7 @@ static void Sample(const Dev *d, int st, float u, float v, float o[4])  // bilin
         }
 }
 static float Arg(DWORD a, float diff, float cur, float tex) { return a == 0 ? diff : a == 1 ? cur : a == 2 ? tex : -99.0f; }
-static float Op(DWORD op, float a, float b) { return op == 2 ? a : op == 3 ? b : op == 4 ? a * b : -99.0f; }
+static float Op(DWORD op, float a, float b) { return op == 2 ? a : op == 3 ? b : op == 4 ? a * b : op == 7 && a >= 0 && b >= 0 ? min(1.0f, a + b) : -99.0f; }
 static HRESULT STDMETHODCALLTYPE DDrawUP(void *dd, DWORD prim, UINT n, const void *vtx, UINT stride)  // TRIANGLELIST, XYZRHW
 {
     Dev *d = (Dev *)dd;
@@ -197,9 +198,17 @@ static LONG g_fogGround, g_fogWisps;
 static char g_fxPrevPath[MAX_PATH], g_pvStockPath[MAX_PATH], g_pvShipPath[MAX_PATH];
 static UINT g_fxPrevW, g_fxPrevH, g_pvStockW, g_pvStockH;
 static void *g_fogNoise, *g_smoke;
-static int g_row[4], g_style, g_shown = 1, g_filter, g_envPage, g_noNoise, g_devChecks;
+static int g_style, g_shown = 1, g_filter, g_envPage, g_noNoise, g_devChecks;
 static float g_secs = 10.0f;
-static int FogRowGet(int r) { return g_row[r]; }
+// v3.89 FB: the four rows as dof.inc keeps them; Rows() below still speaks v3.88's words (they become Custom, as FogMigrate does)
+static volatile LONG g_fogRow[4], g_fogCol, g_fogCeil;
+static int g_fogCutscenes;  // (pvlive_host.h)
+static void *g_fogTyNoise;
+static int g_fogTyKey, g_fogTyBad;
+static void Log(const char *f, ...);
+static int FogRowGet(int r) { return r == 2 && g_fogRow[0] == FTY_CUSTOM ? (int)g_fogCol + 1 : (int)g_fogRow[r]; }
+static int FxrFogStyle(void);
+#include "out/pvlook_slice.h"
 static int FxrFogStyle(void) { return g_style; }
 static int FxPageShown(void) { return g_shown; }
 static int PvPageFilter(void) { return g_filter; }
@@ -250,8 +259,10 @@ static float Mean(void)
 }
 static void Rows(int lv, int den, int col, int sc, int cplx, int gr, int wi, int f)
 {
-    g_row[0] = lv, g_row[1] = den, g_row[2] = col, g_row[3] = sc, g_style = cplx, g_fogGround = gr, g_fogWisps = wi, g_filter = f;
+    const FogRowsNewT n = FogRowsFrom(lv, den, cplx);
+    g_fogRow[0] = n.type, g_fogRow[1] = n.level, g_fogCeil = n.ceil, g_fogCol = col, g_fogRow[3] = sc, g_style = cplx, g_fogGround = gr, g_fogWisps = wi, g_filter = f;
 }
+static void Type(int ty, int level, int tint, int f) { g_fogRow[0] = ty, g_fogRow[1] = level, g_fogRow[2] = tint, g_fogCeil = 0, g_filter = f; }  // v3.89 FB
 static void Reopen(void)  // the page closed and opened again
 {
     int i;
@@ -351,6 +362,45 @@ int main(int argc, char **argv)
     CHECK(m[4] > 0.0f && m[4] != m[2] && m[5] != m[4], "Thermal and Night Vision have their own fog (%.3f, %.3f)", m[4], m[5]);
     Rows(3, 1, 2, 0, 0, 0, 0, FXF_SKETCH), Frame(1.0f);
     CHECK(g_draws == 0, "Memo Sketch: none");
+    {   // 3b. v3.89 FB: the kinds of fog: the row's change shows at once; each level is thicker; banks, flakes, embers; every filter
+        int ty, l;
+        static float was_[360][640];
+        for (ty = FTY_MIST; ty < FTY_CUSTOM; ++ty) {
+            float h[4];
+            for (l = 0; l < FOGW_N; ++l) {
+                const FogLookT *lk;
+                static FogLookT s;
+                double hid = 0;
+                int q = 0;
+                Type(ty, l, FTT_TYPE, 0), Frame(1.0f), FogLookNow(g_pvf.in.stage, 0, 0.25f, 1.0f, &s), lk = &s;
+                CHECK(g_draws >= (lk->noise ? PVD_CPLX_PASSES : 1) && g_draws <= PVD_CPLX_PASSES + 41 && !g_nan, "%s: its passes, its wisps (one draw each) and one batch of flecks at most (%d draws, %d bad)", kFtyName[ty], g_draws, g_nan);
+                CHECK(g_picN == 1 && g_picRgb == FogTyMean(lk), "Bloom is told its colour");
+                for (y = 8; y < g_sh - 8; y += 7) for (x = 8; x < g_sw - 8; x += 7) hid += FogCurveAt(&g_pvf.L.c, PvdCodeW(g_pvf.code[y * 1280 + 320 + x])), ++q;
+                h[l] = (float)(hid / q);
+                CHECK(!l || h[l] > h[l - 1] + 0.01f, "%s: %s hides more than the level below (%.3f)", kFtyName[ty], kFogWName[l], h[l]);
+                {   // the picture's own light, dimmed by the fog, + the fog's colours: inside what those two can give
+                    const float hi = max(FogTyLuma(lk->nearRgb), FogTyLuma(lk->farRgb)) / 255.0f, mm = Mean();
+                    CHECK(mm < max(0.25f, hi * 1.15f) + 0.02f && mm > 0.0f, "%s %s: %.3f", kFtyName[ty], kFogWName[l], mm);
+                }
+            }
+            Type(ty, 2, FTT_TYPE, 0), Frame(1.0f), m[8] = 0;
+            for (y = 0; y < 360; ++y) for (x = 0; x < 640; ++x) m[8] += fabsf(g_fb[y][x][0] - was_[y][x]) / (640 * 360), was_[y][x] = g_fb[y][x][0];
+            CHECK(m[8] > 0.004f, "%s looks unlike the fog before it at once (%.4f of 1 a pixel)", kFtyName[ty], m[8]);
+            Same(&was, kFtyName[ty]);
+            Type(ty, 3, FTT_TYPE, FXF_GHOST), Frame(1.0f);
+            CHECK(g_draws >= 1 && !g_nan, "%s draws under Spirit Vision", kFtyName[ty]);
+            Type(ty, 3, FTT_TYPE, FXF_THERMAL), Frame(1.0f);
+            CHECK(g_draws >= 1 && !g_nan, "%s draws under Thermal Vision", kFtyName[ty]);
+            Type(ty, 3, FTT_TYPE, FXF_SKETCH), Frame(1.0f);
+            CHECK(g_draws == 0, "%s: none under Memo Sketch", kFtyName[ty]);
+        }
+        Type(FTY_MIST, 2, FTT_N - 1, 0), Frame(1.0f), m[8] = g_fb[100][100][0] - g_fb[100][100][2], Type(FTY_MIST, 2, FTT_TYPE, 0), Frame(1.0f);
+        CHECK(fabsf(m[8] - (g_fb[100][100][0] - g_fb[100][100][2])) > 0.02f, "Fog Colour Red tints a kind of fog at once");
+        TRelease(g_fogTyNoise), g_failTex = 1, g_fogTyNoise = NULL, g_fogTyKey = 0, Type(FTY_ROLL, 1, FTT_TYPE, 0), Frame(1.0f), g_failTex = 0;
+        CHECK(!g_nan && !g_anom && g_fogTyBad && Said("draw without banks"), "no texture for the banks: the kind of fog draws even, one line");
+        g_fogTyBad = 0;
+        Rows(4, 1, 2, 0, 0, 0, 0, 0), Frame(1.0f);
+    }
     // 4. another screen size: the same fog on the same part of the picture, no file read
     Rows(4, 1, 2, 0, 0, 0, 0, 0), Frame(1.0f), m[6] = Lum(320, 180), g_nlog = 0;
     g_sw = 320, g_sh = 180, Frame(1.0f), m[7] = Lum(160, 90);

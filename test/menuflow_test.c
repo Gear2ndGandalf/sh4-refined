@@ -27,9 +27,11 @@ static IniLine *IniFind(const char *s, const char *k, int make)
     strcpy_s(g_ini[i].key, sizeof g_ini[i].key, t);
     return &g_ini[i];
 }
+static int g_testRo;  // 1 = the ini is write-protected
 static BOOL WINAPI TestWpps(const char *s, const char *k, const char *v, const char *p)
 {
     IniLine *l;
+    if (g_testRo) return SetLastError(ERROR_ACCESS_DENIED), FALSE;
     (void)p; ++g_iniWrites; ++g_iniT;
     l = IniFind(s, k, v != NULL);
     if (l) { if (v) strncpy_s(l->val, sizeof l->val, v, _TRUNCATE); else strcpy_s(l->val, sizeof l->val, "\x7F"); }
@@ -159,7 +161,7 @@ static void Did(int row, float to, const char *what)  // the acted row stands at
         g_want[row] = Shown(row);
     }
     { int i, k; for (i = 0; i < g_mhPage.n; ++i) { const MfRow *r = g_mhPage.rows[i]; if (i == row || !IsValueRow(r) || Eq(Shown(i), g_want[i])) continue;
-        if (row >= 0 && r->get == MrGet && (r->arg == MO_FSTR || r->arg == MO_FILTER)) { for (k = 0; k < g_depN && g_dep[k] != r->arg; ++k) {} if (k == g_depN && k < 256) g_dep[g_depN++] = r->arg; g_want[i] = Shown(i); } } }
+        if (row >= 0 && r->get == MrGet && (r->arg == MO_FSTR || r->arg == MO_FILTER || (r->arg == MO(MOG_FOG, 2) && g_mhPage.rows[row]->arg == MO(MOG_FOG, 0)))) { for (k = 0; k < g_depN && g_dep[k] != r->arg; ++k) {} if (k == g_depN && k < 256) g_dep[g_depN++] = r->arg; g_want[i] = Shown(i); } } }
     Same(row, what);
 }
 static float Next(int i, int dir)  // a press on a choice, a switch, a dial or a bar
@@ -331,6 +333,7 @@ static void Cycles(void)  // every word that a row offers can be entered by slow
     for (cam = 0; cam < 2; ++cam) {
         Page(MFP_CAMERA); i = Row("Shoulder Camera"); See(i); if (Shown(i) != (float)cam) RowAt(i, 0.95f, &x, &y, &back), Press(x, y, i, (float)cam, "the shoulder camera"); Wait(800);
         CK(CamOtsOn() == cam, "the shoulder camera: %d", CamOtsOn());
+        FogSetRow(0, cam ? FTY_CUSTOM : FTY_MIST, 1);  // v3.89 FB: every word of the fog rows too: a kind of fog's, then Custom's
         for (p = 0; p < MFP_N; ++p) {
             Page(p);
             for (i = g_mhPage.nDial; i < g_mhPage.n; ++i) {
@@ -338,6 +341,10 @@ static void Cycles(void)  // every word that a row offers can be entered by slow
                 if (r->kind != MF_CHOICE || MfRowWhy(r) || (r->flags & MFR_ASK) || r->arg == MO_HERWEAPON) continue;
                 See(i); RowAt(i, 0.5f, &x, &y, &back); n = r->count; ++rows;
                 for (k = 0; k < n; ++k) { Press(x, y, i, Next(i, 1), "a slow click on the word"); Wait(800); seen |= 1u << (int)Shown(i); if (r->arg == MO_WORLD) See(i), RowAt(i, 0.5f, &x, &y, &back); }
+                if (r->arg == MO_SEE && StwDead()) {  // v3.89: this world has no game code to open: the row turned itself off at its first opening word, grey with its reason
+                    CK(cam && MfRowWhy(r) && !strcmp(MfRowWhy(r), MrShort(OLW_OFF_SESSION)) && Shown(i) != (float)STW_OFF, "%s: off for the session, its reason '%s'", r->label, MfRowWhy(r) ? MfRowWhy(r) : "none");
+                    continue;
+                }
                 CK(seen == (n >= 32 ? 0xFFFFFFFFu : (1u << n) - 1u), "%s: of %d words only %08X can be entered (camera %d)", r->label, n, seen, cam);
                 if (r->arg == MO_NC) CK(n == (cam ? 3 : 2), "No Clip offers %d words, the shoulder camera %d", n, cam);
             }
@@ -435,6 +442,34 @@ static void Run(float fps, int steps, unsigned seed)
     printf("  %3.0f fps: %d steps in %.0f s of the game, %d writes, %d undone or wrong (", fps, steps, (g_clkD - t0) / 1000, g_iniWrites - w0, g_undone + g_other - was);
     for (k = 0; k < 10; ++k) printf("%s%s %d", k ? ", " : "", kDo[k], did[k]); printf(")\n");
 }
+// v3.89 FB: an ini of v3.88 (dof.inc FogReadIni on the stand-in file): the fog's rows once, no old key touched, and not a second time
+static void OldIni(void)
+{
+    char b[32];
+    int fog, den, cx;
+    for (cx = 0; cx < 2; ++cx) for (fog = 0; fog < FOG_N; ++fog) for (den = 0; den < FOGD_N; ++den) {
+        const FogRowsNewT n = FogRowsFrom(fog, den, cx);
+        TestWpps("ScreenEffects", "FogType", NULL, ""), TestWpps("ScreenEffects", "FogWeight", NULL, ""), TestWpps("ScreenEffects", "FogCeiling", NULL, "");
+        TestWpps("ScreenEffects", "Fog", kFogName[fog], ""), TestWpps("ScreenEffects", "FogDensity", kFogDenName[den], ""), TestWpps("ScreenEffects", "FogColour", "Blue", "");
+        FxrSet(FXR_STYLE, cx, 0), FogReadIni();
+        CK(g_fogRow[0] == n.type && g_fogRow[1] == n.level && g_fogCeil == n.ceil && g_fogCol == FogParseWord("Blue", kFogColName, FOGC_N) && g_fogRow[2] == FTT_TYPE,
+           "Fog %s Density %s: %ld %ld %ld", kFogName[fog], kFogDenName[den], g_fogRow[0], g_fogRow[1], g_fogCeil);
+        TestWpps("ScreenEffects", "FogType", NULL, ""), TestWpps("ScreenEffects", "FogWeight", NULL, ""), TestWpps("ScreenEffects", "FogCeiling", NULL, "");
+        for (int again = 0; again < 2; ++again) {  // the same from a write-protected ini, at each start
+            g_testRo = 1, FogReadIni(), g_testRo = 0;
+            CK(g_fogRow[0] == n.type && g_fogRow[1] == n.level && g_fogCeil == n.ceil, "write-protected, Fog %s Density %s: %ld %ld %ld", kFogName[fog], kFogDenName[den], g_fogRow[0], g_fogRow[1], g_fogCeil);
+            TestGpps("ScreenEffects", "FogType", "-", b, sizeof b, ""); CK(!strcmp(b, "-"), "and nothing was written: %s", b);
+        }
+        FogReadIni();
+        TestGpps("ScreenEffects", "Fog", "", b, sizeof b, ""); CK(!strcmp(b, kFogName[fog]), "the old Fog stays: %s", b);
+        TestGpps("ScreenEffects", "FogDensity", "", b, sizeof b, ""); CK(!strcmp(b, kFogDenName[den]), "the old FogDensity stays: %s", b);
+        TestWpps("ScreenEffects", "Fog", "Ultra", ""), FogReadIni(); CK(g_fogRow[0] == n.type && g_fogRow[1] == n.level, "once only");
+        if (n.ceil) { FogSetRow(1, n.level ? 0 : 1, 1), TestGpps("ScreenEffects", "FogCeiling", "-", b, sizeof b, ""); CK(!strcmp(b, "-") && !g_fogCeil, "a new Density takes the ceiling away: %s", b); }
+    }
+    FxrSet(FXR_STYLE, 0, 0), TestWpps("ScreenEffects", "Fog", NULL, ""), TestWpps("ScreenEffects", "FogDensity", NULL, ""), TestWpps("ScreenEffects", "FogColour", "World", "");
+    TestWpps("ScreenEffects", "FogType", "Off", ""), TestWpps("ScreenEffects", "FogWeight", "Medium", ""), TestWpps("ScreenEffects", "FogCeiling", NULL, ""), FogReadIni();
+    CK(g_fogRow[0] == FTY_OFF && g_fogRow[1] == FOGW_MEDIUM && !g_fogCeil, "a new install: Fog Off");
+}
 int main(int argc, char **argv)
 {
     int k;
@@ -463,6 +498,7 @@ int main(int argc, char **argv)
     CamReadIni(1), HudSetInit();
     MfUiInit(U, 1, 0.5f); MfRowsInit(); g_mhOn = 1; g_mhLive = 0; MfStTaken(&g_mhSt, 1, TestTick()); MhBegin(TestTick()); MhGeo(&G);
     g_fpsUser = kFps[g_fpsSel], g_force = InForce();
+    OldIni();
     TestWpps("Test", "Start", "1", ""); for (k = 0; k < 90; ++k) Frame(0, 0, 0);  // both polls have read this file
     g_force = InForce(); Learn();
     printf("the user's points\n"); Cycle(MFP_ENEMIES, "Pursuit"); Cycle(MFP_HUD, "Health Bars"); Cycle(MFP_CAMERA, "Side"); Cycle(MFP_CAMERA, "Tilt Speed");

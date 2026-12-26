@@ -77,9 +77,8 @@ static void PvvFail(const char *why)
 static int PvvFogKey(int f)
 {
     const int lv = FogRowGet(0), spec = PvFogSpec(f), cplx = FxrFogStyle() == FXR_STYLE_COMPLEX && !g_fogCplxOff;
-    if (FogGateLevel(lv, spec) == FOG_OFF || f == FXF_SKETCH || (spec == FOGX_SPIRIT && !cplx)) return 0;
-    return 1 | lv << 1 | FogRowGet(1) << 4 | FogRowGet(2) << 7 | FogRowGet(3) << 10 | cplx << 12 | ((int)g_fogGround & 7) << 13 | ((int)g_fogWisps & 7) << 16 |
-           spec << 19;
+    if (FogGateLevel(lv != FTY_OFF ? FOG_LOW : FOG_OFF, spec) == FOG_OFF || f == FXF_SKETCH || (spec == FOGX_SPIRIT && lv == FTY_CUSTOM && !cplx)) return 0;  // v3.89 FB: every kind of fog draws under Spirit Vision
+    return 1 | FogKeyNow() << 1 | spec << 24;  // v3.89 FB (below 2^27)
 }
 // one drawn-down target from src (linear). 1 = drawn
 static int PvvShrink(void *dev, const ShRt *r, void *src, void *ds)
@@ -180,14 +179,15 @@ static void PvvBeginC(void *dev)
     }
     if (!PvvInfo(V, P, feet, shown ? pw : 0.0f, foot, head, figOk, (unsigned)stage & 0xFFu, &g_pvv.in)) return;
     if (!DofProjOk(*(volatile float *)(0x12E3ED0 + 4 * 10), *(volatile float *)(0x12E3ED0 + 4 * 14))) return;
-    if (g_fogK > 0.0f && g_fogAnc > 0.0f) g_pvv.in.anc = g_fogAnc;  // (the live fog's anchor, where it stands)
+    if (g_fogK > 0.0f && g_fogAnc > 0.0f) g_pvv.in.anc = g_fogAnc;  // (v3.89 FA: the depth the live fog counts from, when she is not drawn)
     PvvPlan(&g_pvv.in, g_pvv.W);
     DofHfRun(dev, room, 0, 0, 1);  // the walls' own depth first (FogFrame and DofFrame then skip it in this frame)
     g_dofHfDoneFrame = g_fxFrame;
-    // the no-depth pixels as in play (FogFrame): the probe's far wall; a closed room without one: no fog on them; else from the map
+    // the no-depth pixels as in play (FogFrame): the probe's far wall; a closed room without one: v3.89 FA: FogHoleW's guess (was no
+    // fog on them); else from the map
     closed = g_dofHoleProbed ? DofHolesWhy(g_dofHoleHist, g_dofHoleProbed, g_dofHoles) == DOFH_WALL : DofHfKnownClosed((unsigned long)room);
     wall = g_dofHoleProbed ? DofHoleWallW(g_dofHoleHist, g_dofHoleF, shown ? pw : 0.0f) : 0.0f;
-    g_pvv.holeW = wall > 0.0f ? wall : DofFogHoleGuard(closed, g_dofHfWhy, g_dofHfParts) ? PVD_W0 : 0.0f;
+    g_pvv.holeW = wall > 0.0f ? wall : DofFogHoleGuard(closed, g_dofHfWhy, g_dofHfParts) ? FogHoleW(0.0f, 1, g_pvv.in.pw) : 0.0f;
     g_pvv.lamps.p0 = P[0] / P[11], g_pvv.lamps.p5 = P[5] / P[11];
     FogGridInstall();  // (once a session, here as in FogFrame: 0x433F00 is not running; it checks its own bytes)
     g_pvvLampFrame = g_fxFrame;
@@ -328,7 +328,7 @@ static void PvvGlowOver(void *dev, float a, const PvdLookT *L)
     FxSaved sv;
     int ok = 0;
     if (g_pvv.lamps.n <= 0) return;
-    PvvCells(&g_pvv.lamps, L && L->fog ? &L->c : NULL, L && L->lamp ? &L->pl : NULL, &g);
+    PvvCells(&g_pvv.lamps, L && L->fog ? &L->c : NULL, L && L->lamp ? &L->pl : NULL, L ? L->lampP : 2.0f, &g);
     if (!FxSave(dev, &sv, 0)) return;
     __try {
         FxBase(dev);
@@ -348,7 +348,7 @@ static int PvvPause(void *dev, const unsigned short **code, UINT *w, UINT *h, Pv
     *code = g_pvv.code, *w = (UINT)g_pvv.w, *h = (UINT)g_pvv.h, *in = g_pvv.in;
     return 1;
 }
-static void PvvLit(const PvdLookT *L, FogGridCopyT *g) { PvvCells(&g_pvv.lamps, L->fog ? &L->c : NULL, L->lamp ? &L->pl : NULL, g); }
+static void PvvLit(const PvdLookT *L, FogGridCopyT *g) { PvvCells(&g_pvv.lamps, L->fog ? &L->c : NULL, L->lamp ? &L->pl : NULL, L->lampP, g); }
 static int PvvHere(void) { return g_pvv.fogHere; }  // play draws fog in this room
 
 // ---------------------------------------------------------------- what an F7 picture has in it, and what the rows' lines say
@@ -433,7 +433,7 @@ static int PvvF7(void *dev, const char *path, const char *shown, UINT ow, UINT o
     else if ((UINT)g_pvv.w != ow || (UINT)g_pvv.h != oh) sprintf_s(note, cap, "none (%dx%d, not the picture's %ux%u)", g_pvv.w, g_pvv.h, ow, oh);
     else {
         in = g_pvv.in, in.flags |= PVD_F_REAL;
-        PvvCells(&g_pvv.lamps, NULL, NULL, &in.grid);  // (the lamps as they are; the glow is in the picture already)
+        PvvCells(&g_pvv.lamps, NULL, NULL, 2.0f, &in.grid);  // (the lamps as they are; the glow is in the picture already)
         max = PvdMaxBytes(ow, oh);
         if ((buf = (unsigned char *)malloc(max)) != NULL) n = PvdEncode(&in, g_pvv.code, ow, oh, stamp, buf, max);
         if (n && sprintf_s(tmp, sizeof tmp, "%s.tmp", path) > 0) {

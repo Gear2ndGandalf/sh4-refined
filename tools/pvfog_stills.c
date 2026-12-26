@@ -75,10 +75,16 @@ int main(int c, char **v)
                     const int cx = gx >= 16 ? 15 : (int)gx, cy = gy >= 11 ? 10 : (int)gy, m = y * W + x;
                     float a, tx = gx - cx, ty = gy - cy, col[3];
                     if (ref) {
-                        if (!(PvdCodeW(code[m]) > pl.w[k])) continue;
-                        a = pl.b8[k] / 255.0f * (L.ground ? FogGroundK(L.g.level, FogGroundHeight(&L.g, pl.w[k], 0.5f, yf)) : 1.0f);
+                        if (L.ground) {  // v3.89 FA: the slices bent by the floor layer: slice k lies where the ray's fog reaches y[k]
+                            FogGroundT gg = L.g;
+                            FogRayT ray;
+                            gg.p0 = 1.0f / (in.tanY * (float)W / (float)H), gg.f[0] = (2.0f * in.foot[0] - 1.0f) / gg.p0 * in.pw;
+                            FogRayMake(&gg, (x + 0.5f) / W, yf, &ray);
+                            if (!(FogRayAt(&L.c, &gg, &ray, PvdCodeW(code[m])) > pl.y[k])) continue;
+                        } else if (!(PvdCodeW(code[m]) > pl.w[k])) continue;
+                        a = (o[3] && k != pl.shut ? pl.n8[k] : pl.b8[k]) / 255.0f;
                     } else a = map[m * 4 + 3] / 255.0f;
-                    if (o[3]) for (s = 0, q = ref ? (k * FOG_CRV_N / n) : PvdCplxSlice(k); s < 2; ++s)
+                    if (o[3] && !(ref && k == pl.shut)) for (s = 0, q = ref ? (k * FOG_CRV_N / n) : PvdCplxSlice(k); s < 2; ++s)
                         a *= Noise((x + 0.5f) / H * FogCplxRep(q, FOG_CRV_N, s) + off[q][s][0], yf * FogCplxRep(q, FOG_CRV_N, s) + off[q][s][1]);
                     for (ch = 0; ch < 3; ++ch) {
                         const float c00 = (float)(lit[cy][cx] >> 8 * ch & 255), c10 = (float)(lit[cy][cx + 1] >> 8 * ch & 255), c01 = (float)(lit[cy + 1][cx] >> 8 * ch & 255), c11 = (float)(lit[cy + 1][cx + 1] >> 8 * ch & 255);
@@ -97,7 +103,7 @@ int main(int c, char **v)
         WspIn wi;
         memset(&wi, 0, sizeof wi);
         ws.seed = 0x57155u;
-        wi.dt = 1 / 30.0f, wi.level = o[5], wi.fogLv = o[0], wi.density = o[1], wi.roomFog = 1, wi.spec = o[7], wi.k = 1, wi.pw = in.pw;
+        wi.dt = 1 / 30.0f, wi.level = o[5], wi.fogLv = o[0] ? FogWeightOld(o[3], o[0], o[1]).level + 1 : 0, wi.ceil = FogWeightOld(o[3], o[0], o[1]).ceil, wi.roomFog = 1, wi.spec = o[7], wi.k = 1, wi.pw = in.pw;
         wi.tanY = in.tanY, wi.tanX = in.tanY * W / H, wi.sgnX = wi.sgnY = 1, wi.figOk = 1;
         wi.fig[0][0] = in.foot[0] * 2 - 1, wi.fig[0][1] = 1 - in.foot[1] * 2, wi.fig[1][0] = in.head[0] * 2 - 1, wi.fig[1][1] = 1 - in.head[1] * 2;
         for (i = 0; i < 150 + (int)(sec * 30); ++i) WspStep(&ws, &wi, o[7] ? kFogSpecK[o[7]] : 1.0f, &out);

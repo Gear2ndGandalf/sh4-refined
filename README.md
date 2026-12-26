@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.88.0 (tested in game 2026-12-25)**
+**Current version: v3.89.0 (new, not yet tested in game; the last tested version is v3.88.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.88.0** repairs the floating menu and the fog, and adds samples that show what a setting does. **No value in your settings file is changed.**
+**v3.89.0** makes the fog new and opens walls that stand between the shoulder camera and you. **After an update two things change by themselves:** See Through Walls starts at Wide (Off brings the old camera back), and a fog you had becomes Custom. Fog Off stays Off.
 
-- Journeys, items and the Storage Chest in the menu also work while the item bar is hidden. If something has to wait, the screen says for what.
-- A setting you change in the menu stays changed, also with quick mouse clicks. The mouse wheel now scrolls, and turns only the round dials.
-- The fog stands in full from the first picture after a pause, a scene, a door or a load. Ground Fog on High still thins the fog in the distance.
-- Samples for the Curse Meter, enemy health bars, the game's own gauge and the subtitles.
-- Tested in game on 2026-12-25, after the release: the repairs work.
+- Seven kinds of fog: Mist, Low Mist, Rolling Fog, Smog, Ash, Rust Haze and Black Fog. Custom is the fog you make yourself.
+- Fog Density is a distance: you see about 25, 10, 4 to 5, or 1 to 2 metres past your character. No lamp shines through from behind it.
+- Ground Fog lies on the floor and no longer thins the fog in the distance.
+- See Through Walls: a wall or pillar in the way opens in a soft oval, and the camera no longer has to move right up to your back. It works with SH4 Refined's shoulder camera only.
+- Not yet tested in game. The last tested version is v3.88.0.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

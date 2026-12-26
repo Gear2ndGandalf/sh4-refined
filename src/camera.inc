@@ -99,6 +99,7 @@ static int CmLive(void)  // v3.84 FIX2: CamMouseLive on the current state (every
 }
 static void CmBypass(void)  // v3.84 FIX2: CamFilter did not run the player camera's frame: the counts so far are discarded
 {
+    StwNoteEye(NULL);  // v3.89 W: another camera is shown: nothing opens
     g_cmPlayerCam = 0;
     CamMouseClear(&g_cmSum);
 }
@@ -302,6 +303,7 @@ static void CamApply(const char *why)
     int k;
     for (k = 0; k < CAMK_N; ++k) g_camRaw[k] = (float)atof(g_camTxt[k]);
     CamCfgFrom(g_camRaw, &c);
+    c.see = g_cam.see, c.seeSeq = g_cam.seeSeq;  // v3.89 W: not one of these keys
     if (memcmp(&c, &g_cam, sizeof c)) {
         if (c.on && !g_cam.on) g_camSt.init = 0;  // switched on: start behind the player
         g_cam = c;
@@ -413,6 +415,7 @@ static void CamReadIni(int atInit)
     CamReadOpenAir(atInit);  // v3.64 OC364
     CamReadPitPass(atInit);  // v3.77.1 PIT
     CmReadIni(atInit);       // v3.84 MC
+    StwReadIni(atInit);       // v3.89 W: SeeThrough (walls.inc)
 }
 
 // One key from the menu: saved at once (the value applies at once either way)
@@ -665,6 +668,7 @@ static const float *CamFrame(const float *m, DWORD stage)
     }
     ((void(__cdecl *)(float *, float, float))0x4FEEF0)(g_camMat, s->curP, s->cur);
     hy = CamHeight(s, &g_cam, pos, coll, rk);
+    g_cam.see = StwCamMode(), s->stwThing = StwThing;  // v3.89 W: 0 unless the opening is known to work
     if (!CamEye(s, &g_cam, g_camMat, g_camMat + 8, pos, hy, coll, *(volatile const DWORD *)0x12F6D74 != 0, rk, CamRayGame, &oa,
                 g_camMat + 12, &flags)) {
         if (LogQuota(&s_qa, 20))
@@ -724,6 +728,7 @@ static const float *CamFrame(const float *m, DWORD stage)
                  stage, *(volatile const DWORD *)0xFD5A94 & 0xFFFF, pos[0], pos[2]);
     }
     CamMode(flags & CAMF_FP ? CAMM_FP : CAMM_OTS, m, stage);
+    StwNoteEye(flags & CAMF_FP ? NULL : g_camMat + 12);  // v3.89 W
     InterlockedExchange(&g_camShownTick, (LONG)GetTickCount());
     g_cmPlayerCam = 1;  // v3.84 FIX2: the player camera's frame is shown: the mouse counts are live again from the next poll
     return g_camMat;
@@ -1024,6 +1029,7 @@ static void CamTick(void)
             s_poll = now;
             CamPoll();
         }
+        StwTick();  // v3.89 W: our two calls in or out (walls.inc)
         if (now - s_check >= 5000) {
             s_check = now;
             CamIntegrity();
@@ -1230,6 +1236,7 @@ static void CamSnapshot(void)
     for (r = 0; r < CAMR_N; ++r) strcpy_s(g_camSnap[r], sizeof g_camSnap[r], g_camTxt[kCamRowKey[r]]);
     CamReadPeEnable();
     g_cmSnapOn = g_cmOn, g_cmSnapSens = g_cmSens;  // v3.84 MC
+    StwSnapshot();  // v3.89 W
 }
 static int CamRowChanged(int row)
 {
@@ -1240,12 +1247,13 @@ static int CamChanged(void)
     int r;
     for (r = 0; r < CAMR_N; ++r)
         if (CamRowChanged(r)) return 1;
-    return CmRowChanged(0) || CmRowChanged(1);  // v3.84 MC
+    return CmRowChanged(0) || CmRowChanged(1) || StwRowChanged();  // v3.84 MC  // v3.89 W: + See Through Walls
 }
 static void CamDiscard(void)
 {
     int r;
     if (g_snapOn) CmSet(0, (int)g_cmSnapOn, "Options: No at the exit"), CmSet(1, (int)g_cmSnapSens, "Options: No at the exit");  // v3.84 MC
+    StwDiscard();  // v3.89 W
     if (!g_snapOn || !CamOurs()) return;
     for (r = 0; r < CAMR_N; ++r)
         if (strcmp(g_camSnap[r], g_camTxt[kCamRowKey[r]])) CamWriteKey(kCamRowKey[r], g_camSnap[r]);

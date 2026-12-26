@@ -1,7 +1,7 @@
 // ================================================================ v3.86 PV: a still picture's depth, and the Fog rows on it (pure)
 // The Options pages' preview shows a still picture (the shipped one, or yours). A picture has no depth, so the Fog rows could not
 // be judged there. <picture>.depth (pvlayer_sim.h kind 4) holds how far each pixel is, and this file turns the live rows into one
-// alpha per pixel with the LIVE functions (fog_sim.h FogCurveMake / FogCurveAt, FogGroundSetup / FogGroundK, FogCplxBand,
+// alpha per pixel with the LIVE functions (fog_sim.h FogCurveMakeW / FogCurveAt, FogGroundSetup / FogRayAt, FogCplxBand,
 // FogIrLampPlan): no copy of the fog's look is kept here. Pure C (no D3D, no game reads): included by pvfog.inc and by
 // test\pvdepth_sim_test.c; tools\bake_pvdepth.py writes the same file.
 //
@@ -18,6 +18,7 @@
 #include <string.h>
 #include "pvlayer_sim.h"
 #include "fog_sim.h"
+#include "fogtype_sim.h"  // v3.89 FB
 #include "foglit_sim.h"
 
 #define PVD_SUB 0x31445650u        // "PVD1"
@@ -164,7 +165,7 @@ static size_t PvdEncode(const PvdInfo *in, const unsigned short *code, PvlU32 w,
 // ---------------------------------------------------------------- the fog of the live rows on the picture
 // Complex Fog in play is 32 noise strips. Here the same fog is laid down in PVD_CPLX_PASSES draws of the one map, each with the
 // noise of another of play's strips (PvdCplxSlice), so the clouds have play's size, drift and softness. A pass's alpha solves
-// "all passes at the noise's mean = play's strips at that mean" (FogCplxAlphaAt's m; the optical depth x m).
+// "all passes at the noise's mean = play's curve" (v3.89 FA: play divides the mean out too).
 #define PVD_CPLX_PASSES 8          // (tools\pvfog_stills: the clouds' contrast 1.28 against play's 1.21 at High; 4 passes gave 1.53)
 #define PVD_CPLX_MEAN 0.766f       // the mean of the two noise stages' product (FogNoiseFill's bytes; the test measures it)
 static int PvdCplxSlice(int pass) { return (2 * pass + 1) * FOG_CRV_N / (2 * PVD_CPLX_PASSES); }
@@ -174,10 +175,13 @@ typedef struct {
     FogCurveT c;                   // the live curve, settled at her depth (FogCurveMake)
     int ground;                    // Ground Fog's factor (g)
     FogGroundT g;
+    float footX;                   // v3.89 FA: her feet's place across the picture (0 .. 1)
     float yh;                      // the horizon (FogCplxBand)
     int gs;
     int lamp;                      // Infrared Vision's lamp (pl): a second, black map
     FogPlanT pl;
+    int ty; unsigned nearRgb, farRgb;  // v3.89 FB: a kind of fog (FTY_*): the map carries its colour too, by depth
+    float gain, lampP;             // ... its noise's brightness divided out; a lamp's glow x T ^ this
 } PvdLookT;
 // the picture's camera as the two matrices the live functions read (row vectors, SH4's world y down, no roll)
 static void PvdCamera(const PvdInfo *in, float aspect, float V[16], float P[16], float feet[3])
@@ -190,27 +194,48 @@ static void PvdCamera(const PvdInfo *in, float aspect, float V[16], float P[16],
     feet[0] = 0.0f, feet[1] = 0.0f, feet[2] = (in->pw - in->eyeH * s) / c;
 }
 // v3.86 PV2: the rows' curve in this picture (FogCurveMake; a paused scene: on the live anchor, and without her when she is not drawn)
-static int PvdCurve(const PvdInfo *in, int cplx, int lv, int den, float k, FogCurveT *c)
+// v3.89 FA: from the weight; she is not drawn: from the depth the live fog counts from (in->anc), else the stand-in depth
+static int PvdCurveW(const PvdInfo *in, const FogWeightT *wt, float k, FogCurveT *c)
 {
     const int pl = !(in->flags & PVD_F_NOPL);
-    return FogCurveMakeA(cplx, lv, den, in->anc > 0.0f ? in->anc : FogAnchorStep(0.0f, pl ? in->pw : 0.0f, 0.0f), pl ? in->pw : 0.0f, pl,
-                         sinf(in->pitch), k, c);
+    return FogCurveMakeW(wt, pl ? in->pw : in->anc > 0.0f ? in->anc : FOG_PW_FALLBACK, pl, sinf(in->pitch), k, c);
+}
+static int PvdCurve(const PvdInfo *in, int cplx, int lv, int den, float k, FogCurveT *c)
+{
+    const FogWeightT wt = FogWeightOld(cplx, lv, den);
+    c->on = 0;
+    return lv > FOG_OFF && lv < FOG_N && PvdCurveW(in, &wt, k, c);
 }
 // the rows (cplx: Complex Fog; noise: its noise texture is there) under filter spec (FOGX_*) -> what to draw. 1 = something
-static int PvdLook(const PvdInfo *in, int cplx, int noise, int lv, int den, int ground, int spec, PvdLookT *L)
+// v3.89 FA: wt = the weight (fog.inc FogWeightNow); lv = the Fog row (FOG_OFF: only Infrared Vision's lamp)
+// v3.89 FB: PvdLookF: from the look itself (fog.inc FogLookNow: the Custom fog or a kind of fog); nMean / gain: its noise's (noise 0: none)
+static int PvdLookF(const PvdInfo *in, const FogLookT *lk, int noise, float nMean, float gain, int on, int spec, PvdLookT *L)
 {
-    float V[16], P[16], feet[3], k = 1.0f;
+    float V[16], P[16], feet[3];
+    const int figNo = in->flags & PVD_F_NOFIG ? 1 : 2, layer = lk->ground != FOG_GR_OFF;
     memset(L, 0, sizeof *L);
     PvdCamera(in, 1.0f, V, P, feet);
-    FogColour(FOGC_WORLD, in->stage, spec, &k);
-    if (cplx) k = FogCplxSpecK(spec);
-    L->fog = PvdCurve(in, cplx, lv, den, k, &L->c) && L->c.aFar > 0.002f;  // v3.86 PV2: was FogCurveMake (the same without flags)
-    L->passes = cplx && noise ? PVD_CPLX_PASSES : 1, L->mean = cplx && noise ? PVD_CPLX_MEAN : 1.0f;
+    L->fog = on && PvdCurveW(in, &lk->weight, spec == FOGX_SPIRIT && !lk->type && !lk->noise ? 0.0f : FogVisionK(spec, lk->weight.level), &L->c) && L->c.aFar > 0.002f;
+    L->passes = lk->noise && noise ? PVD_CPLX_PASSES : 1, L->mean = lk->noise && noise ? nMean : 1.0f;
+    L->ty = lk->type, L->nearRgb = lk->nearRgb, L->farRgb = lk->farRgb, L->gain = L->passes > 1 ? gain : 1.0f, L->lampP = lk->lampP > 0.0f ? lk->lampP : 2.0f;
     if (!FogHorizon(V, P, &L->yh, &L->gs)) L->yh = 0.5f, L->gs = 0;
-    L->ground = L->fog && !(in->flags & PVD_F_NOPL) &&  // v3.86 PV2: her feet off the picture: the camera alone (as play once it matched)
-                FogGroundSetup(ground, V, P, feet, in->pw, !(in->flags & PVD_F_NOFIG), in->foot[1], &L->g) == (in->flags & PVD_F_NOFIG ? 1 : 2);
-    L->lamp = spec == FOGX_IR && FogIrLampPlan(in->flags & PVD_F_NOPL ? 0.0f : in->pw, 1.0f, FogSlicesN(lv, 0, 0), &L->pl);
+    L->footX = in->flags & (PVD_F_NOPL | PVD_F_NOFIG) ? 0.5f : in->foot[0];
+    L->ground = L->fog && !(in->flags & PVD_F_NOPL) && (layer || lk->up > 1.0f) &&  // v3.86 PV2: her feet off the picture: the camera alone (as play once it matched)
+                FogGroundSetup(layer ? lk->ground : FOG_GR_LOW, V, P, feet, in->pw, !(in->flags & PVD_F_NOFIG), in->foot[1], &L->g) == figNo;
+    if (L->ground) FogGroundFloor(&L->g, &lk->floor), L->g.upK = lk->up, L->g.upW = L->c.b + L->c.L;
+    L->lamp = spec == FOGX_IR && FogIrLampPlan(in->flags & PVD_F_NOPL ? 0.0f : in->pw, 1.0f, FogSlicesN(FOG_LOW, 0, 0), &L->pl);
     return L->fog || L->lamp;
+}
+static int PvdLookW(const PvdInfo *in, int cplx, int noise, int lv, const FogWeightT *wt, int ground, int spec, PvdLookT *L)  // the Custom fog
+{
+    FogLookT lk;
+    FogLookCustom(wt, cplx, 0, ground, FOGS_OFF, 0, &lk);
+    return PvdLookF(in, &lk, noise, PVD_CPLX_MEAN, 1.0f, lv > FOG_OFF && lv < FOG_N, spec, L);
+}
+static int PvdLook(const PvdInfo *in, int cplx, int noise, int lv, int den, int ground, int spec, PvdLookT *L)  // (the tests, tools\pvfog_stills)
+{
+    const FogWeightT wt = FogWeightOld(cplx, lv, den);
+    return PvdLookW(in, cplx, noise, lv, &wt, ground, spec, L);
 }
 // Infrared Vision's lamp without the slices' steps: straight lines through the middle of each step of FogAlphaAt
 static float PvdLampAt(const FogPlanT *p, float w)
@@ -226,69 +251,91 @@ static float PvdLampAt(const FogPlanT *p, float w)
     }
     return a0;
 }
+#define PVD_A_MAX 0.9999999f
 // the optical depth of the fog up to each code (-ln of what is let through)
 static void PvdDepthTab(const PvdLookT *L, float od[PVD_CODES])
 {
     int c;
     for (c = 0; c < PVD_CODES; ++c) {
         const float a = FogCurveAt(&L->c, PvdCodeW(c));
-        od[c] = -logf(1.0f - (a < 0.0f ? 0.0f : a > 0.995f ? 0.995f : a));
+        od[c] = -logf(1.0f - (a < 0.0f ? 0.0f : a > PVD_A_MAX ? PVD_A_MAX : a));  // (PVD_A_MAX: every pass opaque)
     }
 }
-static float PvdPassA(const PvdLookT *L, float od)  // one pass's alpha at optical depth od
+static float PvdPassA(const PvdLookT *L, float od)  // one pass's alpha at optical depth od (v3.89 FA: the mean divided out)
 {
-    const float a = (1.0f - expf(-od * L->mean / (float)L->passes)) / L->mean;
+    const float a = (1.0f - expf(-od / (float)L->passes)) / L->mean;
     return a < 0.0f ? 0.0f : a > 1.0f ? 1.0f : a;
 }
-// the alphas of picture row yf (0 top .. 1 bottom), codes lo .. hi. Without Ground Fog and with a flat band: each code itself;
-// else the layers are added up as play's strips are, each x its own factors, every PVD_NODE codes (straight between)
-#define PVD_NODE 4
-static void PvdRowTab(const PvdLookT *L, const float od[PVD_CODES], float yf, int lo, int hi, unsigned char tab[PVD_CODES])
+// v3.89 FA: one pass's alpha (0 .. 255) for a pixel at view depth w on ray r whose distance fog lets a pass alpha through as tab says:
+// Ground Fog's layer over it (fog_sim.h FogRayAt's product)
+static unsigned char PvdGroundA(const PvdLookT *L, const FogGroundT *gr, float od, const FogRayT *r, float w, unsigned char plain)
 {
-    const float band = L->passes > 1 ? FogCplxBand(yf, L->yh, L->gs) : 1.0f;
-    int c, j;
-    float acc = 0.0f, a0 = 0.0f;
-    if (!L->ground) {
-        for (c = lo; c <= hi; ++c) tab[c] = (unsigned char)(PvdPassA(L, od[c] * band) * 255.0f + 0.5f);
-        return;
+    const float g = FogRayHide(gr, r, w);
+    float a;
+    if (!(g > 0.0f)) return plain;
+    a = L->c.top - (L->c.top - (1.0f - expf(-od))) * (1.0f - g);
+    return (unsigned char)(PvdPassA(L, -logf(1.0f - (a > PVD_A_MAX ? PVD_A_MAX : a))) * 255.0f + 0.5f);
+}
+// v3.89 FB: the same for a kind of fog: the alpha behind the pixel, thicker overhead and the floor's layer in it, and the fog's colour there:
+// the mean of all layers before it (their steps are equal: fog_sim.h FogCurvePlan)
+static void PvdTyMap(const PvdLookT *L, const FogGroundT *g, const unsigned short *code, int w, int h, unsigned char *bits, int pitch)
+{
+    unsigned char tab[256][4];
+    const float b = L->c.b + L->c.wOff, top = L->c.top;
+    float wa[PVD_CODES];
+    int x, y, c;
+    for (c = 0; c < 256; ++c) {
+        const float a = top * (float)c / 255.0f;
+        const unsigned rgb = FogTyScale(FogTyMix(L->nearRgb, L->farRgb, 0.5f * (float)c / 255.0f), L->gain);
+        tab[c][0] = (unsigned char)rgb, tab[c][1] = (unsigned char)(rgb >> 8), tab[c][2] = (unsigned char)(rgb >> 16);
+        tab[c][3] = (unsigned char)(PvdPassA(L, -logf(1.0f - (a > PVD_A_MAX ? PVD_A_MAX : a))) * 255.0f + 0.5f);
     }
-    acc = od[0] * band * FogGroundK(L->g.level, FogGroundHeight(&L->g, PVD_W0, 0.5f, yf));
-    a0 = PvdPassA(L, acc);
-    for (c = 0; c < PVD_CODES - 1 && c <= hi; c += PVD_NODE) {
-        const int e = c + PVD_NODE < PVD_CODES ? c + PVD_NODE : PVD_CODES - 1;
-        const float d = od[e] - od[c];
-        float a1;
-        if (d > 0.0f) acc += d * band * FogGroundK(L->g.level, FogGroundHeight(&L->g, PvdCodeW(c + (e - c) / 2), 0.5f, yf));
-        a1 = e >= lo ? PvdPassA(L, acc) : 0.0f;
-        if (e >= lo)
-            for (j = c; j <= e; ++j) tab[j] = (unsigned char)((a0 + (a1 - a0) * (float)(j - c) / (float)(e - c)) * 255.0f + 0.5f);
-        a0 = e >= lo ? a1 : PvdPassA(L, acc);
+    for (c = 0; c < PVD_CODES; ++c) wa[c] = FogCurveAt(&L->c, PvdCodeW(c));
+    for (y = 0; y < h; ++y) {
+        const unsigned short *s = code + (size_t)y * (size_t)w;
+        unsigned char *d = bits + (size_t)y * (size_t)pitch;
+        for (x = 0; x < w; ++x, d += 4) {
+            const int k = s[x] & (PVD_CODES - 1);
+            float a = wa[k];
+            if (L->ground) {
+                const float wk = PvdCodeW(k);
+                FogRayT r;
+                FogRayMake(g, ((float)x + 0.5f) / (float)w, ((float)y + 0.5f) / (float)h, &r);
+                if (r.kz > 1.0f && wk > b) a = FogCurveAt(&L->c, b + (wk - b) * r.kz);
+                a = top - (top - a) * (1.0f - FogRayHide(g, &r, wk));
+            }
+            c = (int)(a / top * 255.0f + 0.5f);
+            memcpy(d, tab[c < 0 ? 0 : c > 255 ? 255 : c], 4);
+        }
     }
 }
 // the map: code (w x h) -> A8R8G8B8 texels (alpha = one pass's, colour white) at bits, pitch bytes a row. lamp 1: the lamp's map
 static void PvdMap(const PvdLookT *L, const unsigned short *code, int w, int h, int lamp, unsigned char *bits, int pitch)
 {
-    static float s_od[PVD_CODES];  // (game thread only)
+    static float s_od[PVD_CODES], s_w[PVD_CODES];  // (game thread only)
     unsigned char tab[PVD_CODES];
+    FogGroundT g = L->g;
     int x, y, c;
-    memset(tab, 0, sizeof tab);
-    if (lamp)
-        for (c = 0; c < PVD_CODES; ++c) tab[c] = (unsigned char)(PvdLampAt(&L->pl, PvdCodeW(c)) * 255.0f + 0.5f);
-    else
-        PvdDepthTab(L, s_od);
+    if (!lamp) PvdDepthTab(L, s_od);
+    if (L->ground) g.p0 = fabsf(g.p5) * (float)h / (float)w, g.f[0] = (2.0f * L->footX - 1.0f) / g.p0 * g.f[2];  // (PvdLook's camera is square)
+    if (!lamp && L->ty) {  // v3.89 FB
+        PvdTyMap(L, &g, code, w, h, bits, pitch);
+        return;
+    }
+    for (c = 0; c < PVD_CODES; ++c)
+        tab[c] = (unsigned char)((lamp ? PvdLampAt(&L->pl, PvdCodeW(c)) : PvdPassA(L, s_od[c])) * 255.0f + 0.5f), s_w[c] = PvdCodeW(c);
     for (y = 0; y < h; ++y) {
         const unsigned short *s = code + (size_t)y * (size_t)w;
         unsigned char *d = bits + (size_t)y * (size_t)pitch;
-        if (!lamp && (y == 0 || L->ground || L->passes > 1)) {
-            int lo = PVD_CODES - 1, hi = 0;
-            for (x = 0; x < w; ++x) {
-                if (s[x] < lo) lo = s[x];
-                if (s[x] > hi) hi = s[x];
-            }
-            if (!L->ground && L->passes == 1) lo = 0, hi = PVD_CODES - 1;  // (one table for every row)
-            PvdRowTab(L, s_od, ((float)y + 0.5f) / (float)h, lo, hi, tab);
+        const int gr = !lamp && L->ground;  // v3.89 FA: Ground Fog's layer, pixel by pixel (its floor is a circle round her)
+        for (x = 0; x < w; ++x, d += 4) {
+            const int k = s[x] & (PVD_CODES - 1);
+            FogRayT r;
+            d[0] = d[1] = d[2] = 255, d[3] = tab[k];
+            if (!gr) continue;
+            FogRayMake(&g, ((float)x + 0.5f) / (float)w, ((float)y + 0.5f) / (float)h, &r);
+            d[3] = PvdGroundA(L, &g, s_od[k], &r, s_w[k], tab[k]);
         }
-        for (x = 0; x < w; ++x, d += 4) d[0] = d[1] = d[2] = 255, d[3] = tab[s[x] & (PVD_CODES - 1)];
     }
 }
 

@@ -41,3 +41,7 @@ for addr, own in (('*(volatile int *)0x5D524C', 'g_sw'), ('*(volatile int *)0x5D
 if '0x5D' in text or '0x6E' in text:
     sys.exit('pvfog_slice: a game address is left in the cut code')
 open(sys.argv[1], 'w', encoding='latin-1', newline='\n').write(text)
+# v3.89 FB: the look play draws and the kinds of fog's texture, as they ship
+look = [cut('dof.inc', 'static FogTyBaseT *g_fogTyBase;', '\n}\n'), cut('fog.inc', 'static FogWeightT FogWeightNow(void)', '\n}\n'),
+        cut('fog.inc', 'static void FogLookNow(', '\n}\n'), cut('fog.inc', 'static int FogKeyNow(void)', '\n}\n'), cut('fog.inc', 'static unsigned FogTyMean(', '\n}\n')]
+open(os.path.join(os.path.dirname(sys.argv[1]), 'pvlook_slice.h'), 'w', encoding='latin-1', newline='\n').write('\n'.join(look))

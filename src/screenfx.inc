@@ -5488,11 +5488,11 @@ static void TpStep(float now)
 // v3.17.1: a collision wall between the camera and the print (the game's segment test 0x561CD0, as Item Shine's
 // SpBlocked): the prints are drawn without depth (live: the depth buffer test hid them, as it hid Item Shine in v3.3.2)
 static __declspec(align(16)) float g_tpSeg[8], g_tpPlane[4];
-static int TpBlocked(const float *p)
+static int TpBlockedFrom(const float *eye, const float *p)  // v3.89 W: the start is the caller's (TpBlocked below)
 {
     float a, b;
     if (!*(volatile DWORD *)0x12F6D74) return 0;  // no collision loaded
-    g_tpSeg[0] = g_svEye[0], g_tpSeg[1] = g_svEye[1], g_tpSeg[2] = g_svEye[2], g_tpSeg[3] = 1.0f;
+    g_tpSeg[0] = eye[0], g_tpSeg[1] = eye[1], g_tpSeg[2] = eye[2], g_tpSeg[3] = 1.0f;
     g_tpSeg[4] = p[0], g_tpSeg[5] = p[1] - 6.0f, g_tpSeg[6] = p[2], g_tpSeg[7] = 1.0f;  // just above the floor
     __try {
         if (!((int(__cdecl *)(const float *, float *))0x561CD0)(g_tpSeg, g_tpPlane)) return 0;
@@ -5503,6 +5503,13 @@ static int TpBlocked(const float *p)
     b = g_tpPlane[0] * g_tpSeg[4] + g_tpPlane[1] * g_tpSeg[5] + g_tpPlane[2] * g_tpSeg[6] + g_tpPlane[3];
     if (!((a < 0.0f) != (b < 0.0f)) || a == b) return 0;
     return a / (a - b) < 0.93f;  // crossed well before the print (not the floor it lies on)
+}
+static int TpBlocked(const float *p)  // v3.89 W: from the eye, or from the opening while it stands past a wall (See Through Walls)
+{
+    int both;
+    const float *w = StwSightFrom(g_svEye, &both);
+    if (w == g_svEye) return TpBlockedFrom(g_svEye, p);
+    return TpBlockedFrom(w, p) && (!both || TpBlockedFrom(g_svEye, p));
 }
 // v3.61 TS361 (QA 8): the print atlas (thermal_sim.h section 5: TPA_W x TPA_H, TPA_MIPS levels), made from the shapes once per
 // device (MANAGED; a new device: made again, the old one went with its device as FxDeviceCheck's); NULL: the v3.60 triangles

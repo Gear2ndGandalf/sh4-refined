@@ -681,6 +681,14 @@ static int HbBlocked(const float *eye, const float *p)
     float a, b;
     const float *n = g_hbPlane;
     if (!*(volatile DWORD *)0x12F6D74) return 0;  // no collision loaded
+    {   // v3.89 W: the eye stands past a wall (See Through Walls): seen from the opening
+        int both;
+        const float *w = StwSightFrom(eye, &both);
+        if (w != eye) {
+            if (!HbBlocked(w, p)) return 0;
+            if (!both) return 1;
+        }
+    }
     g_hbSeg[0] = eye[0], g_hbSeg[1] = eye[1], g_hbSeg[2] = eye[2], g_hbSeg[3] = 1.0f;
     g_hbSeg[4] = p[0], g_hbSeg[5] = p[1], g_hbSeg[6] = p[2], g_hbSeg[7] = 1.0f;
     if (!((int(__cdecl *)(const float *, float *))0x561CD0)(g_hbSeg, g_hbPlane)) return 0;

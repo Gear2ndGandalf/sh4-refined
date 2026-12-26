@@ -21,9 +21,11 @@ static const float kWspPeakA[WSP_N] = { 0.0f, 0.10f, 0.26f };  // one wisp's top
 static const float kWspCover[WSP_N] = { 0.0f, 3.0f, 5.0f };    // the most screen area drawn (sum of each sprite's quad / screen):
                                                              // a sprite that would pass it is left out (the fill's cost)
 static const float kWspCoverA[WSP_N] = { 0.0f, 0.30f, 0.50f }; // the most alpha x area: above it every alpha scales down (the look)
-// the fog's own level and density scale the wisps (Fog Off = none: kWspFogLv[0] = 0)
-static const float kWspFogLv[6] = { 0.0f, 0.55f, 0.70f, 0.85f, 0.95f, 1.0f };  // fog_sim.h FOG_OFF .. FOG_THICK
-static const float kWspDen[5] = { 0.70f, 0.85f, 1.0f, 1.15f, 1.30f };          // fog_sim.h FOGD_LOW .. FOGD_CLOSEST
+// the fog's own weight scales the wisps (Fog Off = none: kWspFogLv[0] = 0)
+// v3.89 FA: by the weight (fog_sim.h FOGW_* + 1; 0 none), and a light fog kept from v3.87 (its ceiling below 1) has fainter ones
+#define WSP_FOGLV_N 5
+static const float kWspFogLv[WSP_FOGLV_N] = { 0.0f, 0.70f, 0.90f, 1.10f, 1.30f };
+#define WSP_CEIL_K 0.6f
 // the special filters on top of the fog's own k (fog_sim.h kFogSpecK, FOGX_* order: none, NV / Mono, Thermal, Spirit, IR):
 // Thermal near black (the fog's cold colour) and very faint; Spirit Vision none (no Refined fog there)
 static const float kWspSpecMul[5] = { 1.0f, 1.0f, 0.35f, 0.0f, 1.0f };
@@ -62,7 +64,7 @@ typedef struct { WspSlot s[WSP_MAX]; unsigned seed; double t; float cut; int ini
 typedef struct {
     float dt;                  // seconds since the last frame (clamped to 0.1)
     int level;                 // WSP_* (the Wisps row)
-    int fogLv, density;        // fog_sim.h FOG_* / FOGD_*
+    int fogLv; float ceil;     // v3.89 FA: fog_sim.h FOGW_* + 1 (0: no fog) / FogWeightT.ceil
     int roomFog;               // 1: the room has fog by the depth probe (g_dofProbeState 1)
     int spec;                  // FOGX_* (fog_sim.h)
     int dbg;                   // FogDebug=1: no wisps
@@ -100,17 +102,16 @@ static int WspFinite(float v) { return v == v && v < 1e30f && v > -1e30f; }
 static int WspCount(const WspIn *in)
 {
     int n;
-    if (!in || in->level <= WSP_OFF || in->level >= WSP_N || in->fogLv <= 0 || in->fogLv >= 6 || !in->roomFog || in->dbg) return 0;
+    if (!in || in->level <= WSP_OFF || in->level >= WSP_N || in->fogLv <= 0 || in->fogLv >= WSP_FOGLV_N || !in->roomFog || in->dbg) return 0;
     if (in->spec < 0 || in->spec >= 5 || !(kWspSpecMul[in->spec] > 0.0f) || !(in->k > 0.0f)) return 0;
     n = kWspCount[in->level];
     return in->shed ? n / 2 : n;
 }
-// the strength every wisp's alpha is multiplied by (the fog's level, density, eased strength, the filter's k)
+// the strength every wisp's alpha is multiplied by (the fog's weight, eased strength, the filter's k)
 static float WspStrength(const WspIn *in, float specK)
 {
-    const int d = in->density < 0 ? 0 : in->density > 4 ? 4 : in->density;
-    if (in->fogLv <= 0 || in->fogLv >= 6 || in->spec < 0 || in->spec >= 5) return 0.0f;
-    return WspSat(in->k) * kWspFogLv[in->fogLv] * kWspDen[d] * specK * kWspSpecMul[in->spec];
+    if (in->fogLv <= 0 || in->fogLv >= WSP_FOGLV_N || in->spec < 0 || in->spec >= 5) return 0.0f;
+    return WspSat(in->k) * kWspFogLv[in->fogLv] * (1.0f - WSP_CEIL_K + WSP_CEIL_K * WspSat(in->ceil)) * specK * kWspSpecMul[in->spec];
 }
 // the life envelope: 0 at birth (f 0) and death (f 1)
 static float WspLifeEnv(float f)

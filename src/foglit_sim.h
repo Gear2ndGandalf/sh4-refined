@@ -71,7 +71,7 @@ static float FogGridDim(float aTop, int near_)
 }
 // v3.84.1 CORE (Revision 1 F6): the grid's two sums dimmed by the fog AT DEPTH: the near sum (rgb1) x (1 - a(near depth)), the far
 // sum (rgb0) x (1 - a(pw + B + 2 L)). lampNear / lampFar: Infrared Vision's black lamp plan at the same two depths (0: none); the
-// larger alpha counts. c NULL or off and no lamp: 1, the game's grid. v3.86 LT: only the fallback (the lamps' call site not ours);
+// larger alpha counts. (v3.89 FA: both from the one curve; beyond its closing slice nothing is left of a lamp.) c NULL or off and no lamp: 1, the game's grid. v3.86 LT: only the fallback (the lamps' call site not ours);
 // the near depth is max(pw, FOG_SUM_NEAR_W), was pw: the near sum reaches 3098 units, not "the lamps round her"
 #define FOG_SUM_NEAR_W 1500.0f
 static float FogSumNearW(float pw) { return pw > FOG_SUM_NEAR_W ? pw : FOG_SUM_NEAR_W; }
@@ -191,12 +191,9 @@ static float FogLitAlbedo(unsigned base)
     return a < 1.0f ? a : 1.0f;
 }
 static float FogLitSoft(float s, float cap) { return s > 0.0f && cap > 0.0f ? cap * (1.0f - expf(-s / cap)) : 0.0f; }
-static unsigned FogLitColour(unsigned base, const float L[3], int scat, int spec, int dbg)
+static unsigned FogLitColourK(unsigned base, const float L[3], float k0, float cap, int spec)  // v3.89 FB: a fog type brings its own k and cap
 {
-    const float k = FogLitK(scat, spec, dbg) * FOG_LIT_GAIN * FogLitAlbedo(base);
-    const float capS = scat > FOGS_OFF && scat < FOGS_N ? kFogLitCap[scat] : 0.0f;
-    const float capX = spec >= 0 && spec < FOGX_N ? kFogLitSpecCap[spec] : 1.0f;
-    const float cap = capS < capX ? capS : capX;  // v3.84.1 CORE (F6)
+    const float k = k0 * FOG_LIT_GAIN * FogLitAlbedo(base);
     float t[3], hue[3], mx;
     unsigned out = 0;
     int ch;
@@ -218,6 +215,12 @@ static unsigned FogLitColour(unsigned base, const float L[3], int scat, int spec
         out |= (unsigned)v << (16 - 8 * ch);
     }
     return out;
+}
+static unsigned FogLitColour(unsigned base, const float L[3], int scat, int spec, int dbg)
+{
+    const float capS = scat > FOGS_OFF && scat < FOGS_N ? kFogLitCap[scat] : 0.0f;
+    const float capX = spec >= 0 && spec < FOGX_N ? kFogLitSpecCap[spec] : 1.0f;
+    return FogLitColourK(base, L, FogLitK(scat, spec, dbg), capS < capX ? capS : capX, spec);  // v3.84.1 CORE (F6)
 }
 // the copy is fresh enough (stamp = the frame the hook copied it, now = this frame; unsigned wrap safe)
 static int FogLitFresh(int have, unsigned stamp, unsigned now)

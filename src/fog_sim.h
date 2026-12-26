@@ -50,7 +50,7 @@ static int FogParseWord(const char *s, const char *const *names, int n)
 // ---------------------------------------------------------------- the ramp
 #define FOG_SLICES 16         // slices at full quality (the plan said 6 .. 8: 8 showed rings on walls in the stills; 16 halves each step)
 #define FOG_SLICES_HALF 10    // the GPU ladder's level 1 .. 2 (budget_gpu_sim.h BGG_HALF / BGG_FAR)
-#define FOG_SLICES_MAX 36     // v3.84.1 CORE (was 24; v3.84 FIX1 F10 16 -> 24): the curve plan's 32 slices, up to 35 at Thick (FOG_CRV_STEP)
+#define FOG_SLICES_MAX 36     // v3.84.1 CORE (was 24; v3.84 FIX1 F10 16 -> 24); v3.89 FA: the curve plan's 32 .. 35 slices + the closing slice's own slot
 #define FOG_SLICES_M 24       // v3.84 FIX1 F10: slices with her mask at High, Ultra, Thick (16 showed nested steps on corridor walls)
 #define FOG_SLICES_M_HALF 15  // ... on the GPU ladder's level 1 .. 2 (24 x 10 / 16, as FOG_SLICES_HALF sheds)
 // v3.84 FIX1 F10: the slice count of a plan: 24 when her mask is in and the level is High, Ultra or Thick, else 16 (Low,
@@ -81,11 +81,16 @@ typedef struct {
     float a[FOG_SLICES_MAX];     // the cumulative alpha beyond slice i (rising, the last = max x k)
     float b[FOG_SLICES_MAX];     // the layer alpha drawn at slice i (FogLayerAlpha)
     unsigned char b8[FOG_SLICES_MAX];  // b as the quad's diffuse alpha (0 .. 255)
+    unsigned char n8[FOG_SLICES_MAX];  // v3.89 FA: ... of a noise fog (its mean divided out: FogCurvePlan)
+    float jc[FOG_SLICES_MAX], js[FOG_SLICES_MAX];        // v3.89 FA2: slice i's own share of the two small bends (FogRayJit)
+    float y[FOG_SLICES_MAX];     // v3.89 FA: the curve's alpha where slice i stands
+    int shut;                    // v3.89 FA: the closing slice (-1: none)
     float start;                 // the first slice's depth (after the player guard)
+    int nz0, nz1;                // v3.89 FB: slices nz0 .. nz1 - 1 carry the noise of a noise fog, the others are even (FogCurvePlanN)
 } FogPlanT;
 
 // the smooth rise of the ramp, t in 0..1 -> 0..1 (smoothstep: a soft start and a soft top, so no band edge stands out)
-static float FogEaseT(float t)
+static __forceinline float FogEaseT(float t)  // (v3.89 FA2: + __forceinline: the sheets ask it for every layer at every vertex)
 {
     if (!(t > 0.0f)) return 0.0f;
     if (t >= 1.0f) return 1.0f;
@@ -151,11 +156,11 @@ static int FogRampPlan(float maxA, float start, float span, int n, FogPlanT *p)
         for (i = 0; i < n; ++i) {
             const float want = keep > 1e-6f ? 1.0f - (1.0f - p->a[i]) / keep : 0.0f;
             const float v = want * 255.0f + 0.5f;
-            p->b8[i] = (unsigned char)(v < 0.0f ? 0 : v > 255.0f ? 255 : (int)v);
+            p->b8[i] = p->n8[i] = (unsigned char)(v < 0.0f ? 0 : v > 255.0f ? 255 : (int)v), p->y[i] = p->a[i];
             keep *= 1.0f - (float)p->b8[i] / 255.0f;
         }
     }
-    p->n = n;
+    p->n = n, p->shut = -1;
     return 1;
 }
 static int FogMakePlan(int level, int density, float playerW, float k, int n, FogPlanT *p)
@@ -392,6 +397,7 @@ static float FogScatPixel(float dst, float blur, float weight, float tint)
 #define FOG_CPLX_BAND_W 0.3f        // the band's soft edge, screen heights either side of the horizon
 #define FOG_CPLX_FOV 0.9f           // radians per screen height for the parallax (SH4's view: about 50 degrees)
 #define FOG_NOISE_N 256
+#define FOG_NOISE_MEAN 0.766f        // v3.89 FA: the mean of the two stages' product (FogNoiseFill; the test measures it): divided out of every layer
 #define FOG_NOISE_SEED 0x5348344Bu
 static const float kFogCplxSpecK[FOGX_N] = { 1.0f, 0.6f, 0.5f, 0.35f, 0.5f };
 static const float kFogCplxSpeed[FOGX_N] = { 1.0f, 1.0f, 1.0f, 1.3f, 0.5f };
@@ -424,7 +430,7 @@ static float FogCplxAlphaAt(const FogPlanT *p, float w, float m)
     if (m < 0.0f) m = 0.0f;
     if (m > 1.0f) m = 1.0f;
     for (i = 0; i < p->n; ++i)
-        if (w > p->w[i]) keep *= 1.0f - (float)p->b8[i] / 255.0f * m;
+        if (w > p->w[i]) keep *= 1.0f - (float)p->n8[i] / 255.0f * (i == p->shut ? 1.0f : m);  // v3.89 FA: n8; the closing slice is flat
     return 1.0f - keep;
 }
 // the band factor at screen height yf (0 top .. 1 bottom), horizon yh, gs = +1 ground below / -1 above / 0 unknown
@@ -610,6 +616,14 @@ static int FogQuadZ(float w, float p22, float p32, float *z)
     *z = v;
     return v > 0.0f && v < 1.0f && v == v;
 }
+// v3.89 FA: a slice of the fog (iw = 1 / its view depth). One beyond the far plane still covers what has no depth at all (the sky, the
+// void: 0 in SH4's reversed depth), or they would shine through; one before the near plane covers everything
+#define FOG_Z_SKY 2e-5f
+static float FogSliceZ(float iw, float p22, float p32)
+{
+    const float z = p22 + p32 * iw;
+    return z > FOG_Z_SKY ? (z < 0.9999f ? z : 0.9999f) : FOG_Z_SKY;
+}
 // v3.84 DBG: the live debug view, hidden [ScreenEffects] FogDebug=1 (0 = off, the default). Each depth slice is drawn in its own
 // hue (slice i = kFogDbgHue[i], red near .. magenta far, a 20 degree step) at one fixed alpha, instead of the fog colour and the
 // plan's alpha, Simple and Complex alike (Complex's noise strips are drawn flat). The plan itself (FogMakePlan / FogCplxPlan) is
@@ -749,20 +763,25 @@ static int FogSliceTest(float sw, int mask, float backW, float pw, int holes, fl
 // the depth the holes fog to: wallW = the room's far wall (DofHoleWallW; 0 = no estimate); guard = v3.81's closed-room guard
 // (DofFogHoleGuard). No estimate: a closed room keeps v3.81's unfogged holes (0: every slice skips them), elsewhere the holes
 // pass every slice (as v3.83: 1e30)
+// v3.89 FA: a closed room with no estimate: its no-depth walls are taken to stand FOG_HOLE_GUESS behind her (were left unfogged: a bright
+// hole in a heavy fog)
 #define FOG_HOLE_ALL 1e30f
-static float FogHoleW(float wallW, int guard)
+#define FOG_HOLE_GUESS 1400.0f
+#define FOG_PW_FALLBACK 650.0f
+static float FogHoleW(float wallW, int guard, float pw)
 {
     if (wallW > 0.0f && wallW == wallW) return wallW;
-    return guard ? 0.0f : FOG_HOLE_ALL;
+    return guard ? (pw > 0.0f && pw < 1e6f ? pw : FOG_PW_FALLBACK) + FOG_HOLE_GUESS : FOG_HOLE_ALL;
 }
 
-// ---------------------------------------------------------------- v3.84 CPLX: Ground Fog ([ScreenEffects] FogGround)
-// The fog lies thicker near the floor. Each slice (Simple and Complex) is drawn as one strip of FOG_GR_ROWS rows (still ONE
-// draw call a slice; 2 x (rows + 1) vertices instead of 4); a vertex's layer alpha = the plan's b8 x FogGroundK(height), the
-// height = the world height above her feet of the point on the view ray through that vertex at the slice's view depth. The
-// ray comes from the game's view and projection matrices (0xF4E720 / 0xF4E760, the reads Complex already makes); the floor is
-// her feet (0x10A0F60, depth of field's read). At a fixed depth the height is linear across the screen, so the rows carry only
-// the smooth fall-off's curve. Off: FogGroundK is exactly 1 and the draw is today's (the plain quad / the Complex strip).
+// ---------------------------------------------------------------- v3.84 CPLX / v3.89 FA: Ground Fog ([ScreenEffects] FogGround)
+// The fog lies on the floor round her. v3.84 multiplied each slice's alpha by its height (floor x 2, above x 0.6): it thinned the fog
+// above, and hid the floor only where the slices were heavy already. v3.89 (the user: "I can easily see the ground"): a layer of fog
+// of its own that only ever ADDS: at0 of the floor hidden at her feet, far_ from reachM metres of her on, at any Density, thinning
+// out smoothly up to the height H (no line on a wall, a stair or a ramp). It costs no layer: the SAME slices are bent (FogSheetMake):
+// each one is a surface behind which the ray has the slice's share of distance fog AND floor fog together, so the steps stay equal
+// and small everywhere: upright planes above the layer, level sheets over the floor inside it. The rays come from the game's view and
+// projection matrices (0xF4E720 / 0xF4E760, the reads Complex already makes); the floor is her feet (0x10A0F60).
 // Fails closed: no usable matrices, or the matrices disagree with depth of field's view depth of her feet or with where her
 // feet are drawn (FogGroundSetup): the fog draws as Ground Fog Off that frame.
 enum { FOG_GR_OFF, FOG_GR_LOW, FOG_GR_HIGH, FOG_GR_N };
@@ -771,15 +790,23 @@ static const char *const kFogGrName[FOG_GR_N] = { "Off", "Low", "High" };
 // v3.84 FIX1 (F3): Ground Fog's factor applies only outside cut-scenes (phase = 0xFD5C20; 1 = a cut-scene): its floor is the
 // controlled body's feet, which a cut-scene may park or hide elsewhere, so in a cut-scene the factor is 1 (Ground Fog Off)
 static int FogGroundPhaseOk(int phase) { return phase != 1; }
-#define FOG_GR_ROWS 16                // rows a strip with Ground Fog on (far slices span ~2000 units of height on screen)
-#define FOG_GR_B8_MAX 245             // a raised layer stays below opaque (0.96)
+#define FOG_METRE 188.0f              // v3.89 FA: view units a metre (Henry 330 = 1.75 m)
 #define FOG_GR_DEPTH_TOL 0.06f        // her feet's view depth from V vs depth of field's: within 6 % (+ 4 units)
 #define FOG_GR_FIG_TOL 0.05f          // her feet's screen height from V / P vs DofPlayer's: within 5 % of the view
 #define FOG_GR_HEAD 170.0f            // her figure's height (dof.inc DOF_FIG_H): which world way is up
-// per level: the factor at the floor, the factor above, the fall-off height (SH4 units; her figure is 170)
-static const float kFogGrFloorK[FOG_GR_N] = { 1.0f, 1.4f, 2.0f };   // Low: "a little thicker at your feet"
-static const float kFogGrAboveK[FOG_GR_N] = { 1.0f, 1.0f, 0.6f };   // High: "it pools on the floor; clearer above"
-static const float kFogGrFallH[FOG_GR_N] = { 1.0f, 90.0f, 150.0f };  // Low: to her knees; High: to her waist
+#define FOG_GR_PIT 200.0f             // v3.89 FA: below her floor (stairs down, a pit) what is left falls by 63 % every this many units
+typedef struct { float at0, far_, reachM, H, lo; } FogFloorT;  // hidden at her feet, hidden from reachM metres on, the layer's height; v3.89 FB: in full up to lo
+static const FogFloorT kFogFloor[FOG_GR_N] = { { 0.0f, 0.0f, 1.0f, 1.0f, 0.0f }, { 0.15f, 0.97f, 5.0f, 90.0f, 0.0f }, { 0.35f, 0.97f, 2.0f, 150.0f, 0.0f } };  // (0.97: at least 95 % behind the drawn steps)
+// v3.89 FA2: the fog's front wavers (FogWaveSetup, FogRayWave)
+typedef struct {
+    int on;                          // 0: the front is a plane, as FogCurveAt says
+    float e[3], m[3][3];             // the eye, and what one unit of view x, y, z is, in metres of the world
+    float amp, r0, back;             // how far the front moves; the share of it straight behind her; her span behind (0 beside her)
+    float b, w95;                    // the front, and the depth from which nothing moves (the 95 % distance)
+    float hx, pw;                    // her screen direction x / z, her depth (0: nobody to spare)
+    int self;                        // the camera is her eyes: the front stays where it is, only the ramp behind it moves
+    float ph[3];                     // the drift's phases
+} FogWaveT;
 typedef struct {
     int level;                       // FOG_GR_*
     float d[3];                      // the world's y axis in view space / its length squared (a view offset's world y = o . d)
@@ -788,26 +815,29 @@ typedef struct {
     float up;                        // +1: world y grows downward (SH4), so height = (floorY - y) x up
     float p0, p5;                    // P[0] / P[11], P[5] / P[11] (FogHorizon's convention: screen y = 0.5 - 0.5 ndc y)
     float vx, vy, vw, vh;            // the game's viewport on the target, pixels (set by the caller)
+    FogFloorT fl;                    // v3.89 FA: the layer (FogGroundFloor: kFogFloor[level]; a fog type puts its own after the setup)
+    float f[3], s;                   // v3.89 FA: her feet in view space, view units a world unit
+    FogWaveT wv;                     // v3.89 FA2 (set by the caller after the setup)
+    float upK, upW;                  // v3.89 FB: x this much thicker overhead (0 / 1: not), judged where the ray is at this view depth (set by the caller)
 } FogGroundT;
-// the factor for a height above her feet (h <= 0: the floor's); level Off (or a bad level, or NaN): exactly 1
-static float FogGroundK(int level, float h)
-{
-    float t;
-    if (level <= FOG_GR_OFF || level >= FOG_GR_N || h != h) return 1.0f;
-    t = h > 0.0f ? h / kFogGrFallH[level] : 0.0f;
-    return kFogGrAboveK[level] + (kFogGrFloorK[level] - kFogGrAboveK[level]) * (1.0f - FogEaseT(t));
-}
-// a layer alpha x k: k == 1 returns b8 itself; raised never above FOG_GR_B8_MAX (nor below b8), lowered never below 0
-static unsigned char FogGroundA(unsigned char b8, float k)
-{
-    float v;
-    if (k == 1.0f || !b8) return b8;
-    if (!(k > 0.0f)) return 0;
-    v = (float)b8 * k + 0.5f;
-    if (k > 1.0f) return (unsigned char)(v > (float)FOG_GR_B8_MAX ? (b8 > FOG_GR_B8_MAX ? b8 : FOG_GR_B8_MAX) : (int)v);
-    return (unsigned char)(v > 255.0f ? 255 : (int)v);
-}
 static int FogFin(float x) { return x == x && fabsf(x) < 1e30f; }
+// the share of what lies at height h that the layer hides where the floor below it is hidden by tot
+static __forceinline float FogFloorHide(const FogFloorT *fl, float tot, float h)
+{
+    if (!(tot > 0.0f) || h != h || h >= fl->H) return 0.0f;
+    if (h >= 0.0f) return tot * (1.0f - FogEaseT((h - fl->lo) / (fl->H - fl->lo)));  // v3.89 FB: + lo
+    return 1.0f - (1.0f - tot) * expf(h / FOG_GR_PIT);
+}
+// v3.89 FA: puts a layer into g. The eye stays above it (a low camera: a lower layer, never a view from inside it), and with the eye
+// near her floor's level or below it (she is upstairs) there is none
+#define FOG_GR_EYE_K 0.6f
+#define FOG_GR_EYE_H 120.0f
+static void FogGroundFloor(FogGroundT *g, const FogFloorT *fl)
+{
+    const float h0 = (g->floorY - g->c) * g->up, k = FogEaseT(h0 / FOG_GR_EYE_H);
+    g->fl = *fl, g->fl.at0 *= k, g->fl.far_ *= k;
+    if (!(g->fl.H < FOG_GR_EYE_K * h0)) g->fl.H = h0 > 0.0f ? FOG_GR_EYE_K * h0 + 0.01f : 0.01f, g->fl.lo *= g->fl.H / fl->H;  // v3.89 FB: + lo
+}
 // the screen height (0 top .. 1 bottom of the view) of view point (vy, vz) under p5
 static float FogGroundScrY(float vy, float vz, float p5) { return 0.5f - 0.5f * (vy / vz) * p5; }
 // set up from V, P, her feet (world), depth of field's view depth of her feet pw and, figOk, her feet's screen height (0..1 of
@@ -836,14 +866,17 @@ static int FogGroundSetup(int level, const float V[16], const float P[16], const
     g->c = -(V[12] * V[4] + V[13] * V[5] + V[14] * V[6]) / s2;
     g->floorY = feet[1];
     g->p0 = P[0] / P[11], g->p5 = P[5] / P[11];
+    g->s = sqrtf(s2);  // v3.89 FA
     vz = feet[0] * V[2] + feet[1] * V[6] + feet[2] * V[10] + V[14];
     vy = feet[0] * V[1] + feet[1] * V[5] + feet[2] * V[9] + V[13];
+    g->f[0] = feet[0] * V[0] + feet[1] * V[4] + feet[2] * V[8] + V[12], g->f[1] = vy, g->f[2] = vz;  // v3.89 FA
     if (!(vz > 1.0f) || !(fabsf(vz * fabsf(P[11]) - pw) <= FOG_GR_DEPTH_TOL * pw + 4.0f)) return 0;  // V's translation / scale checked
     // which world way is up: the head end (feet y -+ 170) that lands higher on the screen
     vzA = vz - FOG_GR_HEAD * V[6], vyA = vy - FOG_GR_HEAD * V[5];
     vzB = vz + FOG_GR_HEAD * V[6], vyB = vy + FOG_GR_HEAD * V[5];
     if (!(vzA > 1.0f) && !(vzB > 1.0f)) return 0;
     g->up = !(vzB > 1.0f) || (vzA > 1.0f && FogGroundScrY(vyA, vzA, g->p5) < FogGroundScrY(vyB, vzB, g->p5)) ? 1.0f : -1.0f;
+    FogGroundFloor(g, &kFogFloor[level]);  // v3.89 FA
     if (!figOk) return 1;
     return fabsf(FogGroundScrY(vy, vz, g->p5) - figYf) <= FOG_GR_FIG_TOL ? 2 : 3;
 }
@@ -854,12 +887,35 @@ static float FogGroundHeight(const FogGroundT *g, float w, float xf, float yf)
     const float y = w * (xr * g->d[0] + yr * g->d[1] + g->d[2]) + g->c;
     return (g->floorY - y) * g->up;
 }
-// a strip vertex's alpha: target pixel (px, py), the slice's view depth w, layer alpha b8; g NULL or level Off: b8 itself
-static unsigned char FogGroundVtxA(const FogGroundT *g, unsigned char b8, float w, float px, float py)
+#define FOG_UP_H0 60.0f               // v3.89 FB: the thicker air overhead (a fog type's) begins this high over her floor ...
+#define FOG_UP_H1 330.0f              // ... and is full here
+// v3.89 FA: the ray through (xf, yf) of the view: at view depth w it is h0 - m w above her floor; tot = what the layer hides of the
+// floor point it would meet (by that point's distance from her)
+typedef struct { float h0, m, tot; float s0, s1, j0, j1, af, kz; } FogRayT;  // (v3.89 FA2: s0 .. j1: FogRayWave; 0 = an even front; af: FogRayDepths; FB: kz: the fog behind her is this much thicker on this ray)
+static void FogRayMake(const FogGroundT *g, float xf, float yf, FogRayT *r)
 {
-    if (!g || g->level <= FOG_GR_OFF || g->level >= FOG_GR_N || !(g->vw > 0.0f) || !(g->vh > 0.0f)) return b8;
-    return FogGroundA(b8, FogGroundK(g->level, FogGroundHeight(g, w, (px - g->vx) / g->vw, (py - g->vy) / g->vh)));
+    const float xr = (2.0f * xf - 1.0f) / g->p0, yr = (1.0f - 2.0f * yf) / g->p5;
+    float t = 1.0f;
+    r->s0 = r->s1 = r->j0 = r->j1 = 0.0f, r->af = -1.0f;
+    r->h0 = (g->floorY - g->c) * g->up, r->m = (xr * g->d[0] + yr * g->d[1] + g->d[2]) * g->up;
+    if (r->h0 > 0.0f && r->m > 1e-6f) {
+        const float w = r->h0 / r->m, x = w * xr - g->f[0], y = w * yr - g->f[1], z = w - g->f[2];
+        t = sqrtf(x * x + y * y + z * z) / (g->s * g->fl.reachM * FOG_METRE);
+        if (!(t < 1.0f)) t = 1.0f;  // (NaN: far)
+    }
+    r->tot = g->fl.at0 + (g->fl.far_ - g->fl.at0) * FogEaseT(t);
+    r->kz = g->upK > 1.0f ? 1.0f + (g->upK - 1.0f) * FogEaseT((r->h0 - r->m * g->upW - FOG_UP_H0) / (FOG_UP_H1 - FOG_UP_H0)) : 1.0f;  // v3.89 FB
 }
+// what the layer hides of the point at view depth w on the ray (the eye is above the layer: FogGroundFloor)
+// v3.89 FB: a kind of fog's layer (lo > 0) gathers behind her: up to her own depth nothing is hidden more than her feet are, so her legs never
+// vanish in what lies beyond them; in full FOG_GR_NEAR units (at most 0.8 of its reach) further on
+#define FOG_GR_NEAR 300.0f
+static __forceinline float FogFloorNear(const FogGroundT *g, float tot, float w)
+{
+    const float far_ = 0.8f * g->fl.reachM * FOG_METRE, span = (far_ < FOG_GR_NEAR ? far_ : FOG_GR_NEAR) * g->s;
+    return g->fl.lo > 0.0f && tot > g->fl.at0 ? g->fl.at0 + (tot - g->fl.at0) * FogEaseT((w - g->f[2]) / span) : tot;
+}
+static __forceinline float FogRayHide(const FogGroundT *g, const FogRayT *r, float w) { return FogFloorHide(&g->fl, FogFloorNear(g, r->tot, w), r->h0 - r->m * w); }
 
 // ---------------------------------------------------------------- v3.84 CPLX: In Cutscenes ([ScreenEffects] FogCutscenes)
 // Off (the default): as before, a cut-scene (phase 1) eases the fog out. On: phase 1 is drawn as play (the pause, phase 2,
@@ -906,244 +962,236 @@ static void FogCutShift(FogPlanT *p, float minStart, float t)
     for (i = 0; i < p->n; ++i) p->w[i] *= f;
     p->start = target;
 }
-// ---------------------------------------------------------------- v3.84.1 CORE: one continuous curve anchored on the player
-// (staging\v3841in\PLAN_3841.md + its Revision 1 F2 / F3 / F6 / F7). The fog alpha as a function of view depth w, pw = her
-// (eased) view depth, F / B = her body's span in front of / behind pw along the view (wider with the camera's pitch):
-//     0 < w < pw - F:      a = veil x smooth(w / (pw - F)) ^ 1.5     (a soft rise from the camera)
-//     pw - F <= w <= pw + B: a = veil                               (FLAT across her: she and the floor beside her carry the same)
-//     w > pw + B:          a = veil + (top - veil) x (1 - exp(-(w - pw - B) / L))   (no distance where it arrives or stops)
-// top = the Fog row's ceiling (Simple kFogMaxA, Complex FogCplxTop) x k; veil = min(FOG_CRV_VEIL_MAX, top0 x veilK[density]) x k
-// x smooth((pw - F) / FOG_CRV_CLOSE) (a camera at her shoulder: almost none); L = the Density row's length x the level's factor,
-// at least (top - veil) / FOG_CRV_SLOPE_MAX. k = the eased strength x the special filter's k x the cut-scene factor: it scales
-// top AND veil (F7). No stencil mask: the slices are only depth-tested (v3.83's way, per pixel exact on what writes depth).
-// The slices sit at equal steps of the stacked alpha from 0 to a(wFar) (wFar = pw + B + FOG_CRV_FAR_E x L, 99 % of the rise);
-// the curve is flat across her span, so no step and no slice lies inside it by construction.
-// ---- THE TUNING TABLE (v3.84.1; first values, judged in the preview stills and in the game; nothing else reads these)
-#define FOG_CRV_N         32       // slices at full quality
-#define FOG_CRV_N_HALF    24       // on the GPU ladder's half level (BGG_HALF or worse; fix round 1 R2: was 20, step gate 0.045)
-#define FOG_CRV_STEP_CAP_HALF 0.0449f  // the half level's drawn-step cap (its planned steps are aFar / 24 <= 0.0413)
-#define FOG_CRV_STEP      0.028f   // the largest planned step: n goes above FOG_CRV_N (to FOG_SLICES_MAX) only where aFar / 32
-                                   // would pass it (Thick: 34 / 35) ...
-#define FOG_CRV_STEP_CAP  0.0299f  // ... and no drawn (8-bit) step above this: a rounded-up layer alpha that would pass it is
-                                   // taken one lower (the next layers catch the stack up), so the 8-bit steps never pass 0.03
-#define FOG_CRV_VEIL_MAX  0.25f    // the most fog on her (the user's card answer 1, 2026-12-20: "Light veil, about 25 %")
-static const float kFogVeilK[FOGD_N] = { 0.10f, 0.15f, 0.20f, 0.25f, 0.30f };     // veil = top x this (Low .. Closest; preview stills, 2026-12-20)
-static const float kFogCrvL[FOGD_N] = { 2000.0f, 1400.0f, 950.0f, 600.0f, 380.0f };  // the rise length behind her (x FogLevelK; preview stills)
-#define FOG_CRV_SLOPE_MAX 0.00285f // the rise never steeper than this per view unit: pw breathing 10 units moves a(w) <= 0.03 (T1: was 0.0019 / 0.02)
-#define FOG_CRV_NEAR_P    1.5f     // the near rise's power
+// ---------------------------------------------------------------- v3.89 FA: THE FOG'S WEIGHT, one owner
+// The user (v3.88's notes, points 6 .. 8): Fog Density alone says how much the fog hides, lights and far shadows never shine through a
+// heavy fog, and "you cannot see past a meter or two" at Ultra. Everything that asks "how much is left at view depth w" asks FogCurveAt:
+// the slices (FogCurvePlan), the lamps' glow, Item Shine, the scene sprites, the wisps, the previews. pw = her view depth, so the
+// distances are counted from HER, whatever the camera does:
+//     0 < w < pw - F:  a = veil x (1 - (1 - w / (pw - F)) ^ 1.4)   (from the camera on: the floor before her is hazy already)
+//     .. b:            a = veil                                (flat across her: b = pw + B, her back and hair)
+//     w > b:           a = top - (top - veil) x exp(-(w - b) / L)   95 % of the top at pw + kFogW95 metres
+//     w >= wFar:       a = top                                  (FOG_SHUT: the closing slice: beyond it nothing is left)
+// top = the ceiling x k (1 in play: nothing is left; a vision, an eased strength and In Cutscenes scale it and the veil alike).
+// In first person pw is about 0 (looking down at her own legs: their depth): no veil, clear up to FOG_CRV_CLEAR (her hands), then the
+// same rise from the camera. A camera at her shoulder has almost no veil (FOG_CRV_CLOSE).
+// ---- THE TUNING TABLE
+enum { FOGW_LOW, FOGW_MEDIUM, FOGW_HIGH, FOGW_ULTRA, FOGW_N };
+static const char *const kFogWName[FOGW_N] = { "Low", "Medium", "High", "Ultra" };
+static const float kFogW95[FOGW_N] = { 25.0f, 10.0f, 4.5f, 1.5f };    // metres beyond her where 95 % is hidden (the user's cards)
+static const float kFogWVeil[FOGW_N] = { 0.05f, 0.10f, 0.17f, 0.25f };  // the fog on her: at Ultra three quarters of her are left
+#define FOG_VEIL_MAX      0.25f    // ... it doubles from 900 to 2000 units away (the user's card "Fog grows with distance"), never past this
+#define FOG_VEIL_W0       900.0f
+#define FOG_VEIL_SPAN     1100.0f
+#define FOG_SHUT          0.992f   // the curve's share of the top where the closing slice stands (a step of 0.8 %)
+#define FOG_CRV_N         32       // ordinary slices at full quality, at least; with a heavy fog up to FOG_SLICES_MAX - 1 (FOG_CRV_STEP)
+#define FOG_CRV_N_HALF    23       // on the GPU ladder's half level (BGG_HALF or worse)
+#define FOG_CRV_STEP      0.0285f  // the largest planned step at full quality
+#define FOG_CRV_STEP_CAP  0.0299f  // no drawn (8-bit) step above this: a layer alpha rounded up past it is taken one lower
+#define FOG_CRV_STEP_CAP_HALF 0.0449f
+#define FOG_CRV_NEAR_P    1.4f     // the near rise's power (v3.89 FA2: 62 % of her veil half way to her; was a late, smooth rise: 35 %)
+#ifndef FOG_JIT_F
+#define FOG_JIT_F         2.5f     // v3.89 FA2: the layers' own small bends (FogRayJit): how fine, and how far in layers
+#define FOG_JIT_A         0.42f
+#define FOG_SOFT          2.5f     // ... a layer fades out over this many layers' distance before it meets her floor (beyond it: half of that)
+#endif
 #define FOG_CRV_CLOSE     300.0f   // the veil fades in over this much room between the camera and her front
+#define FOG_CRV_CLEAR     130.0f   // first person: clear up to here (her arms, a held weapon)
 #define FOG_CRV_F0        100.0f   // her span in front: 60 (her body) + 40 (arms, a held weapon) ...
 #define FOG_CRV_B0        40.0f    // ... behind: her back and hair
 #define FOG_CRV_H         165.0f   // ... both + this x |sin pitch| (half her figure, seen at a slant)
-#define FOG_CRV_FAR_E     4.6f     // wFar = pw + B + this x L (99 % of the rise)
-#define FOG_PW_FALLBACK   650.0f   // the anchor's target when she is missing, hidden (first person) or a cut-scene shows no one
-#define FOG_ANC_MIN       450.0f   // fix round 1 (Codex p1 R1): the curve's ANCHOR depth A = clamp(her depth, these two) ...
-#define FOG_ANC_MAX       900.0f
-#define FOG_ANC_RATE      60.0f    // ... moving toward its target at no more than this many view units per second (no snap)
-#define FOG_CAP_W0        900.0f   // fix round 1c (the user's card "Fog grows with distance"): the fog in front of / on her is
-#define FOG_CAP_SPAN      1100.0f  // capped at vCap = v x (1 + smooth((pw - 900) / 1100)): v up to 900, 2 v from 2000 on ...
-#define FOG_CAP_TOPK      0.9f     // ... never above 0.9 x top ...
-#define FOG_CAP_RATE      0.25f    // ... its extra above v changes at most this much alpha per second (a cut to a far camera)
+#define FOG_CRV_BMAX      0.4f     // ... behind: at most this share of the 95 % distance (Ultra from high above)
+// (FOG_PW_FALLBACK 650, above FogHoleW: she is not found (missing, hidden, a cut-scene that shows no one): she is taken to stand there ...
+#define FOG_ANC_RATE      60.0f    // ... , reached from her last place at this many units a second
+#define FOG_SELF_R        130.0f   // the camera is her eyes: within this of her, level, ...
+#define FOG_SELF_H0       120.0f   // ... and this high above her feet
+#define FOG_SELF_H1       420.0f
 // ---- end of the tuning table
-// Fix round 1 (Codex p1 R1, the "breathing"): the curve no longer slides with her depth. The BASE curve is the v3.84.1 curve
-// with the anchor A in place of pw and no flat span: rise to veil0 over [0, A - F], exponential behind A - F. Her real body span
-// is then inserted as a plateau (pl = 1): a(w) = base(w) for w < pw - F; base(pw - F) on [pw - F, pw + B]; base(w - F - B)
-// beyond. A settled on pw (pw inside [450, 900]) gives exactly the v3.84.1 picture; with pw outside the clamp her veil is the
-// base curve's value at her front (less at her shoulder). Fix round 1b (the user's "light veil, about 25 %"): in front of her and
-// on her never above the veil v = veil0; with her at or beyond the anchor (pw >= A) the plateau is v and the rise starts behind
-// HER: v + (top - v) x (1 - exp(-(w - pw - B) / L)) (a clear bubble that travels with her; the anchor governs near cameras only).
-// At pw = A both cases are the same curve. Fix round 1c (the user's card "Fog grows with distance"): with pw >= A the cap is
-// vCap (FOG_CAP_*, her real depth, its extra above v rate-limited by FogCapStep): base up to v at A - F, then a linear rise to vCap
-// at pw - F, the plateau vCap, behind her vCap + (top - vCap)(1 - exp(-(w - pw - B) / L)); vCap is also kept at or below
-// v + FOG_CRV_SLOPE_MAX x (pw - A) so the linear rise is never steeper than the curve's slope limit (continuous at pw = A).
-// pl = 0 (she is missing / hidden): a = base.
+// The weight a fog asks for: level = FOGW_*; ceil = the most it hides (1; below 1 only a light fog of v3.87 and earlier that was kept,
+// FogWeightOld); thin = its optical depth x this (1; a fog type that is clear above its layer: less)
+typedef struct { int level; float ceil, thin; } FogWeightT;
+// What Fog and Fog Density of v3.87 and earlier become (cplx: Fog Style Complex). By the nearest curve over the first 25 m behind her
+// (test\fogweight_sim_test.c TestOldRows). Low, Medium and High hid 25, 50, 75 % at most: they keep that in the hidden ceiling. Fog Off
+// gets the level its Density asks for and no ceiling: a fog turned on later is a new one
+static FogWeightT FogWeightOld(int cplx, int level, int density)
+{
+    static const unsigned char kLight[FOGD_N] = { FOGW_LOW, FOGW_LOW, FOGW_MEDIUM, FOGW_MEDIUM, FOGW_HIGH };
+    static const unsigned char kUltra[2][FOGD_N] = { { FOGW_LOW, FOGW_LOW, FOGW_MEDIUM, FOGW_MEDIUM, FOGW_HIGH },
+                                                     { FOGW_LOW, FOGW_LOW, FOGW_MEDIUM, FOGW_MEDIUM, FOGW_MEDIUM } };
+    static const unsigned char kThick[2][FOGD_N] = { { FOGW_LOW, FOGW_MEDIUM, FOGW_MEDIUM, FOGW_HIGH, FOGW_HIGH },
+                                                     { FOGW_LOW, FOGW_LOW, FOGW_MEDIUM, FOGW_MEDIUM, FOGW_HIGH } };
+    FogWeightT w;
+    if (density < 0 || density >= FOGD_N) density = FOGD_DEF;
+    w.level = level == FOG_ULTRA ? kUltra[cplx != 0][density] : level == FOG_THICK ? kThick[cplx != 0][density] : kLight[density];
+    w.ceil = level == FOG_LOW ? 0.25f : level == FOG_MEDIUM ? 0.50f : level == FOG_HIGH ? 0.75f : 1.0f;
+    w.thin = 1.0f;
+    return w;
+}
+// the player changed Fog Density: the kept ceiling goes
+static FogWeightT FogWeightPick(int level)
+{
+    FogWeightT w;
+    w.level = level < 0 ? 0 : level >= FOGW_N ? FOGW_N - 1 : level, w.ceil = w.thin = 1.0f;
+    return w;
+}
+// the hidden ini value FogCeiling: a whole number of percent; anything but 25, 50 or 75: none (1)
+static float FogCeilFrom(int pct) { return pct == 25 || pct == 50 || pct == 75 ? (float)pct / 100.0f : 1.0f; }
+// v3.89 FB: the special filters' share of the fog by its weight, so that the four densities look different there too (was one number a
+// filter, kFogSpecK / kFogCplxSpecK: 0.6, 0.5, 0.35). Infrared Vision keeps its 0.5. Spirit Vision draws only a fog with banks
+static const float kFogVisK[FOGX_N][FOGW_N] = {
+    { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.40f, 0.60f, 0.78f, 0.92f }, { 0.35f, 0.42f, 0.50f, 0.58f }, { 0.22f, 0.28f, 0.35f, 0.42f }, { 0.5f, 0.5f, 0.5f, 0.5f } };
+static float FogVisionK(int spec, int level) { return kFogVisK[spec >= 0 && spec < FOGX_N ? spec : 0][level >= 0 && level < FOGW_N ? level : FOGW_MEDIUM]; }
+
 typedef struct {
     int on;                      // 0: no fog (FogCurveAt gives 0 everywhere)
-    float pw, F, B, L;           // her depth this frame (the plateau's place; = A when pl is 0), her span in front / behind, the rise length
-    float A;                     // the anchor (FogAnchorStep): the base curve reaches veil0 at A - F
-    int pl;                      // 1: her span [pw - F, pw + B] is inserted as a plateau
-    int cap;                     // fix round 1b: 1 when pl and pw >= A: in front of / on her capped at veil0, the rise starts behind HER
-    float top, veil0, veil;      // the ceiling, the veil v (base level at A - F: veil x filter k x close factor), the fog on her
-                                 // (= min(base(pw - F), v); v when pl is 0); x k
-    float eT;                    // fix round 1c: the target extra of vCap above v (her real depth; 0 unless cap); veil = v + extra
-    float wFar, aFar;            // the last planned depth and its alpha
+    float pw, F, B, L;           // her depth (0: the camera is her eyes), her span in front / behind, the rise length
+    int pl;                      // 1: she is there; 0: pw is the stand-in depth
+    float top, veil;             // the ceiling x k, the fog on her x k
+    float b;                     // the rise begins here
+    float wFar, aFar;            // the closing slice's depth, and the curve just before it (FOG_SHUT x top)
     float wOff;                  // In Cutscenes: the whole curve moved out by this (FogCurveCutShift; 0 in play)
 } FogCurveT;
-// the base curve at w (sh = 0) or at w - F - B (sh = 1: beyond her plateau); without wOff
-static float FogCurveBase(const FogCurveT *c, float w, int sh)
-{
-    const float wa = c->A - c->F, u = sh ? w - c->F - c->B : w;
-    if (!(u > 0.0f)) return 0.0f;
-    if (u < wa) return c->veil0 * powf(FogEaseT(u / wa), FOG_CRV_NEAR_P);
-    return c->veil0 + (c->top - c->veil0) * (1.0f - expf(-(sh ? w - c->A - c->B : u - wa) / c->L));
-}
 // the alpha at view depth w (the continuous curve; the drawn stack follows it within one step)
-static float FogCurveAt(const FogCurveT *c, float w)
+static __forceinline float FogCurveAt(const FogCurveT *c, float w)
 {
+    float f;
     if (!c || !c->on) return 0.0f;
     w -= c->wOff;
     if (!(w > 0.0f)) return 0.0f;
-    if (c->pl && w >= c->pw - c->F) {
-        if (w <= c->pw + c->B) return c->veil;
-        if (c->cap) return c->veil + (c->top - c->veil) * (1.0f - expf(-(w - c->pw - c->B) / c->L));  // (1b / 1c: behind HER)
-        return FogCurveBase(c, w, 1);
-    }
-    if (c->pl) {  // fix round 1b: in front of her never above the cap (the user's "light veil, about 25 %"; 1c: vCap far away)
-        float a;
-        if (c->cap && c->veil > c->veil0 && w > c->A - c->F)  // (1c: the gentle rise from v at A - F to vCap at pw - F)
-            return c->veil0 + (c->veil - c->veil0) * ((w - (c->A - c->F)) / (c->pw - c->A));
-        a = FogCurveBase(c, w, 0);
-        return a < c->veil0 ? a : c->veil0;
-    }
-    return FogCurveBase(c, w, 0);
+    if (w >= c->wFar) return c->top;
+    f = c->pw - c->F;
+    if (w < f) return c->veil * (1.0f - powf(1.0f - w / f, FOG_CRV_NEAR_P));
+    if (w <= c->b) return c->veil;
+    return c->top - (c->top - c->veil) * expf(-(w - c->b) / c->L);
 }
-// the depth where the curve reaches alpha y (0 < y <= aFar; without wOff); with the plateau: y <= veil in front of her
-// (pw - F at most), y > veil behind her (pw + B at least)
+// the depth where the curve reaches alpha y (without wOff): in front of her up to the veil, behind her beyond it
 static float FogCurveInv(const FogCurveT *c, float y)
 {
-    const int sh = c->pl && y > c->veil;
-    const float wa = c->A - c->F;
     float r;
-    if (c->cap) {  // (1b / 1c) her at or beyond the anchor
-        if (y > c->veil) {
-            r = c->top > c->veil ? (y - c->veil) / (c->top - c->veil) : 0.0f;
-            if (r < 0.0f) r = 0.0f;
-            if (r > 0.999999f) r = 0.999999f;
-            return c->pw + c->B - c->L * logf(1.0f - r);
-        }
-        if (y > c->veil0) return wa + (y - c->veil0) / (c->veil - c->veil0) * (c->pw - c->A);  // (1c: the rise to vCap)
-        return c->veil0 > 0.0f ? wa * FogEaseInv(powf(y / c->veil0, 1.0f / FOG_CRV_NEAR_P)) : wa;
+    if (y <= c->veil) {
+        const float f = c->pw - c->F;
+        return f > 0.0f && c->veil > 0.0f ? f * (1.0f - powf(1.0f - (y < c->veil ? y / c->veil : 1.0f), 1.0f / FOG_CRV_NEAR_P)) : c->b;
     }
-    if (y <= c->veil0 && c->veil0 > 0.0f)
-        return wa * FogEaseInv(powf(y / c->veil0, 1.0f / FOG_CRV_NEAR_P)) + (sh ? c->F + c->B : 0.0f);
-    r = c->top > c->veil0 ? (y - c->veil0) / (c->top - c->veil0) : 0.0f;
-    if (r < 0.0f) r = 0.0f;
-    if (r > 0.999999f) r = 0.999999f;
-    return (sh ? c->A + c->B : wa) - c->L * logf(1.0f - r);
+    if (y >= c->aFar) return c->wFar;
+    r = (c->top - y) / (c->top - c->veil);
+    return c->b - c->L * logf(r > 1e-6f ? r : 1e-6f);
 }
-// fix round 1c: vCap's extra above v moves toward its target at most FOG_CAP_RATE x dt (dt clamped 0 .. 0.1 s); cur < 0: none yet
-// (the anchor's init rule: first fog frame, room change, the fog was off): the target at once
-static float FogCapStep(float cur, float target, float dt)
+// where the curve counts from this frame. FOGP_HER: her depth. FOGP_SELF: the camera is her eyes (the body hidden or not): her depth
+// too, never behind the camera. FOGP_NONE: nobody to count from: from her last place (cur, 0: none) towards the stand-in depth
+enum { FOGP_HER, FOGP_SELF, FOGP_NONE };
+static int FogFromWho(int playerOk, float pw, int shown, float eyeDist, float eyeH)
+{
+    if (eyeDist >= 0.0f && eyeDist < FOG_SELF_R && eyeH > FOG_SELF_H0 && eyeH < FOG_SELF_H1) return FOGP_SELF;
+    return playerOk && pw > 0.0f && pw < 1e6f && shown ? FOGP_HER : FOGP_NONE;
+}
+static float FogWhereStep(float cur, int who, float pw, float dt)
 {
     float m;
-    if (!(target > 0.0f)) target = 0.0f;
-    if (!(cur >= 0.0f) || !(cur < 2.0f)) return target;
-    if (!(dt > 0.0f)) dt = 0.0f;
-    if (dt > 0.1f) dt = 0.1f;
-    m = FOG_CAP_RATE * dt;
-    return target > cur + m ? cur + m : target < cur - m ? cur - m : target;
+    if (who == FOGP_HER) return pw;
+    if (who == FOGP_SELF) return pw > 1.0f && pw < 1e6f ? pw : 1.0f;
+    if (!(cur > 0.0f) || !(cur < 1e6f)) return FOG_PW_FALLBACK;
+    m = FOG_ANC_RATE * (!(dt > 0.0f) ? 0.0f : dt > 0.1f ? 0.1f : dt);
+    return FOG_PW_FALLBACK > cur + m ? cur + m : FOG_PW_FALLBACK < cur - m ? cur - m : FOG_PW_FALLBACK;
 }
-// fix round 1c: put vCap = v + extra into curve c (her at or beyond the anchor; no effect otherwise): at most 0.9 x top (never
-// below v) and at most v + FOG_CRV_SLOPE_MAX x (pw - A); the fog on her and aFar follow
-static void FogCurveApplyCap(FogCurveT *c, float extra)
+// the eye from the view matrix (row vectors, a rotation x one scale + translation): its level distance from her feet and its height
+// above them (world y down). 0 = no usable matrix
+static int FogEyeFrom(const float V[16], const float feet[3], float *dist, float *h)
 {
-    float vc, lim;
-    if (!c->on || !c->cap) return;
-    vc = c->veil0 + (extra > 0.0f ? extra : 0.0f);
-    lim = FOG_CAP_TOPK * c->top;
-    if (vc > lim) vc = lim > c->veil0 ? lim : c->veil0;
-    lim = c->veil0 + FOG_CRV_SLOPE_MAX * (c->pw - c->A);
-    if (vc > lim) vc = lim;
-    c->veil = vc;
-    c->aFar = FogCurveAt(c, c->wFar);
-}
-// the anchor's next value: cur = last frame's (0: none yet: the first fog frame, a room change, the fog was off), target = her
-// view depth this frame (0 / not finite: FOG_PW_FALLBACK), clamped to [FOG_ANC_MIN, FOG_ANC_MAX]; moves at most
-// FOG_ANC_RATE x dt (dt clamped to 0 .. 0.1 s) toward it, frame-time based, no easing jump and no snap on a camera cut
-static float FogAnchorStep(float cur, float target, float dt)
-{
-    float m;
-    if (!(target > 0.0f) || !(target < 1e6f)) target = FOG_PW_FALLBACK;
-    if (target < FOG_ANC_MIN) target = FOG_ANC_MIN;
-    if (target > FOG_ANC_MAX) target = FOG_ANC_MAX;
-    if (!(cur >= FOG_ANC_MIN) || !(cur <= FOG_ANC_MAX)) return target;
-    if (!(dt > 0.0f)) dt = 0.0f;
-    if (dt > 0.1f) dt = 0.1f;
-    m = FOG_ANC_RATE * dt;
-    return target > cur + m ? cur + m : target < cur - m ? cur - m : target;
-}
-// the curve for this frame: cplx = Complex (its higher top), level / density = the Fog rows, A = the anchor (FogAnchorStep),
-// pw = her view depth this frame, pl = 1 when she is found and drawn (her plateau goes in), sinPitch = sin of the camera's
-// pitch, k as above. 1 = fog
-static int FogCurveMakeA(int cplx, int level, int density, float A, float pw, int pl, float sinPitch, float k, FogCurveT *c)
-{
-    float top0, v, s, L, Lmin, u99;
-    memset(c, 0, sizeof *c);
-    if (level <= FOG_OFF || level >= FOG_N || !(k > 0.0f)) return 0;
-    if (k > 1.0f) k = 1.0f;
-    if (density < 0 || density >= FOGD_N) density = FOGD_DEF;
-    top0 = cplx ? FogCplxTop(level) : kFogMaxA[level];
-    if (top0 > 0.99f) top0 = 0.99f;
-    s = sinPitch == sinPitch ? fabsf(sinPitch) : 0.0f;
-    if (s > 1.0f) s = 1.0f;
-    c->A = A >= FOG_ANC_MIN && A <= FOG_ANC_MAX ? A : FOG_PW_FALLBACK;
-    c->pl = pl && pw > 0.0f && pw < 1e6f;
-    c->pw = c->pl ? pw : c->A;
-    c->F = FOG_CRV_F0 + FOG_CRV_H * s, c->B = FOG_CRV_B0 + FOG_CRV_H * s;
-    c->top = top0 * k;
-    v = top0 * kFogVeilK[density];
-    if (v > FOG_CRV_VEIL_MAX) v = FOG_CRV_VEIL_MAX;
-    c->veil0 = v * k * FogEaseT((c->A - c->F) / FOG_CRV_CLOSE);
-    L = kFogCrvL[density] * FogLevelK(level);
-    Lmin = (c->top - c->veil0) / FOG_CRV_SLOPE_MAX;
-    c->L = L > Lmin ? L : Lmin;
-    c->on = 1;
-    // fix round 1b: her at or beyond the anchor: the fog in front of and on her capped at the veil, the rise from pw + B
-    c->cap = c->pl && c->pw >= c->A;
-    c->veil = c->pl && !c->cap ? FogCurveBase(c, c->pw - c->F, 0) : c->veil0;
-    if (c->veil > c->veil0) c->veil = c->veil0;
-    u99 = c->A - c->F + FOG_CRV_FAR_E * c->L;  // the base curve's 99 % depth (no player); with her: 99 % of the rise behind her
-    c->wFar = c->pl ? (c->cap ? c->pw : c->A) + c->B + FOG_CRV_FAR_E * c->L : u99;
-    c->aFar = FogCurveAt(c, c->wFar);
-    if (c->cap) {  // fix round 1c: vCap's target from her real depth, applied settled (fog.inc rate-limits it: FogCapStep)
-        float vc = c->veil0 * (1.0f + FogEaseT((c->pw - FOG_CAP_W0) / FOG_CAP_SPAN));
-        const float lim = FOG_CAP_TOPK * c->top;
-        if (vc > lim) vc = lim > c->veil0 ? lim : c->veil0;
-        c->eT = vc - c->veil0;
-        FogCurveApplyCap(c, c->eT);
-    }
+    const float s2 = V[4] * V[4] + V[5] * V[5] + V[6] * V[6];
+    float e[3];
+    int i;
+    *dist = -1.0f, *h = 0.0f;
+    if (!(s2 > 1e-8f) || !(s2 < 1e8f)) return 0;
+    for (i = 0; i < 3; ++i) e[i] = -(V[12] * V[4 * i] + V[13] * V[4 * i + 1] + V[14] * V[4 * i + 2]) / s2 - feet[i];
+    if (!(fabsf(e[0]) + fabsf(e[1]) + fabsf(e[2]) < 1e7f)) return 0;
+    *dist = sqrtf(e[0] * e[0] + e[2] * e[2]), *h = -e[1];
     return 1;
 }
-// the settled curve for a fixed depth pw (the anchor on clamp(pw), her plateau at pw; pw 0 / not finite: no player, A 650)
+// the curve for this frame: pw = FogWhereStep's depth, pl = 1 when she is there, sinPitch = sin of the camera's pitch, k as above. 1 = fog
+static int FogCurveMakeW(const FogWeightT *wt, float pw, int pl, float sinPitch, float k, FogCurveT *c)
+{
+    float D, v, v2, s, L;
+    memset(c, 0, sizeof *c);
+    if (!wt || wt->level < 0 || wt->level >= FOGW_N || !(wt->ceil > 0.0f) || !(wt->thin > 0.0f) || !(k > 0.0f)) return 0;
+    if (k > 1.0f) k = 1.0f;
+    s = sinPitch == sinPitch ? fabsf(sinPitch) : 0.0f;
+    if (s > 1.0f) s = 1.0f;
+    D = kFogW95[wt->level] * FOG_METRE;
+    c->pl = pl, c->pw = pw > 0.0f && pw < 1e6f ? pw : 0.0f;
+    c->F = FOG_CRV_F0 + FOG_CRV_H * s, c->B = FOG_CRV_B0 + FOG_CRV_H * s;
+    if (c->B > FOG_CRV_BMAX * D) c->B = FOG_CRV_BMAX * D;
+    v = kFogWVeil[wt->level], v2 = 2.0f * v < FOG_VEIL_MAX ? 2.0f * v : FOG_VEIL_MAX;
+    v = (v + (v2 - v) * FogEaseT((c->pw - FOG_VEIL_W0) / FOG_VEIL_SPAN)) * FogEaseT((c->pw - c->F) / FOG_CRV_CLOSE);
+    c->b = c->pw + c->B > FOG_CRV_CLEAR ? c->pw + c->B : FOG_CRV_CLEAR;
+    L = (c->pw + D - c->b) / logf((1.0f - v) / 0.05f);
+    v = wt->thin >= 1.0f ? v : 1.0f - powf(1.0f - v, wt->thin), c->L = L / wt->thin;  // v3.89 FB: (above 1: thicker behind her, never on her)
+    c->top = (wt->ceil < 1.0f ? wt->ceil : 1.0f) * k, c->veil = v * c->top;
+    c->wFar = c->b + c->L * logf((1.0f - v) / (1.0f - FOG_SHUT)), c->aFar = FOG_SHUT * c->top;
+    c->on = 1;
+    return 1;
+}
+// the curve of v3.87's two rows (FogWeightOld) for a settled depth (0 / not finite: nobody, the stand-in depth)
 static int FogCurveMake(int cplx, int level, int density, float pw, float sinPitch, float k, FogCurveT *c)
 {
     const int ok = pw > 0.0f && pw < 1e6f;
-    return FogCurveMakeA(cplx, level, density, FogAnchorStep(0.0f, ok ? pw : 0.0f, 0.0f), pw, ok, sinPitch, k, c);
+    const FogWeightT w = FogWeightOld(cplx, level, density);
+    if (level <= FOG_OFF || level >= FOG_N) {
+        memset(c, 0, sizeof *c);
+        return 0;
+    }
+    return FogCurveMakeW(&w, ok ? pw : FOG_PW_FALLBACK, ok, sinPitch, k, c);
 }
-// the slices for curve c: equal steps of the stacked alpha from 0 to aFar (slice i at the depth where the curve reaches
-// (i + 0.5) / n of aFar, raising the stack to (i + 1) / n of it), b8 from the transmittance ratio of what the layers before
-// really give (as FogRampPlan). half: the GPU ladder's half level. 1 = something to draw
-static int FogCurvePlan(const FogCurveT *c, int half, FogPlanT *p)
+// how much of a room the fog takes, one number: what it hides 5 m behind her (Item Shine's own mute)
+static float FogCurveCover(const FogCurveT *c) { return c && c->on ? FogCurveAt(c, c->wOff + c->pw + 5.0f * FOG_METRE) : 0.0f; }
+// the slices for curve c, near to far: equal steps of the stacked alpha from 0 to aFar (slice i at the depth where the curve reaches
+// (i + 0.5) / m of aFar, raising the stack to (i + 1) / m of it), then the CLOSING slice at wFar in the slot kept for it: it adds only
+// the rest up to the top (opaque when the top is 1, so nothing at all is left; in a vision or an eased frame the stack ends at the top
+// exactly). b8: the alphas of a flat fog. n8: those of a noise fog: each stage of the noise only thins a layer, so its mean
+// (FOG_NOISE_MEAN) is divided out and the mean stack is the same curve; the closing slice is never noisy. half: the GPU ladder's half
+// level. 1 = something to draw
+// v3.89 FB: mean = the noise's own (a fog type's; FOG_NOISE_MEAN: Complex Fog's). flatY, noiseW: slices up to her back, past this share of the
+// top or past this view depth stay even (1, 0: every slice but the closing one carries the noise)
+// (the first FOG_NZ_PAST slices behind her veil bend round in front of her low in the picture: a bank on one of them, up to 1 / mean times
+// as strong, was a hard line across her shins and the wall beside her)
+#define FOG_NZ_PAST 2.0f
+static int FogCurvePlanN(const FogCurveT *c, int half, float nMean, float flatY, float noiseW, FogPlanT *p)
 {
-    int i, n;
-    float keep = 1.0f;
+    int i, m, q;
     const float cap = half ? FOG_CRV_STEP_CAP_HALF : FOG_CRV_STEP_CAP;
-    p->n = 0;
+    p->n = 0, p->shut = -1;
     p->start = 0.0f;
     if (!c || !c->on || !(c->aFar > 0.002f)) return 0;
-    n = half ? FOG_CRV_N_HALF : FOG_CRV_N;
-    if (!half) {
-        const int m = (int)ceilf(c->aFar / FOG_CRV_STEP);
-        if (m > n) n = m;
+    m = half ? FOG_CRV_N_HALF : FOG_CRV_N;
+    if (!half && (int)ceilf(c->aFar / FOG_CRV_STEP) > m) m = (int)ceilf(c->aFar / FOG_CRV_STEP);
+    if (m > FOG_SLICES_MAX - 1) m = FOG_SLICES_MAX - 1;
+    for (i = 0; i < m; ++i) {
+        p->y[i] = c->aFar * ((float)i + 0.5f) / (float)m;
+        p->w[i] = FogCurveInv(c, p->y[i]) + c->wOff;
+        p->a[i] = c->aFar * (float)(i + 1) / (float)m;
     }
-    if (n > FOG_SLICES_MAX) n = FOG_SLICES_MAX;
-    for (i = 0; i < n; ++i) {
-        p->w[i] = FogCurveInv(c, c->aFar * ((float)i + 0.5f) / (float)n) + c->wOff;
-        p->a[i] = c->aFar * (float)(i + 1) / (float)n;
+    p->y[m] = c->aFar, p->w[m] = c->wFar + c->wOff, p->a[m] = c->top;
+    p->nz0 = 0, p->nz1 = m;
+    if (noiseW > 0.0f) {  // v3.89 FB
+        while (p->nz0 < m && p->y[p->nz0] <= c->veil + FOG_NZ_PAST * c->aFar / (float)m) ++p->nz0;
+        while (p->nz1 > p->nz0 && (p->y[p->nz1 - 1] > flatY * c->top || p->w[p->nz1 - 1] > noiseW)) --p->nz1;
     }
-    FogLayerAlpha(p->a, n, p->b);
-    for (i = 0; i < n; ++i) {
-        const float want = keep > 1e-6f ? 1.0f - (1.0f - p->a[i]) / keep : 0.0f;
-        const float v = want * 255.0f + 0.5f;
-        int b = v < 0.0f ? 0 : v > 255.0f ? 255 : (int)v;
-        while (b > 0 && keep * (float)b / 255.0f > cap) --b;  // (FOG_CRV_STEP_CAP / _HALF)
-        p->b8[i] = (unsigned char)b;
-        keep *= 1.0f - (float)p->b8[i] / 255.0f;
+    FogLayerAlpha(p->a, m + 1, p->b);
+    for (q = 0; q < 2; ++q) {  // each 8-bit alpha aims at the planned stack from what the layers before it really give
+        float keep = 1.0f;
+        for (i = 0; i <= m; ++i) {
+            const float mean = q && i >= p->nz0 && i < p->nz1 ? nMean : 1.0f;
+            const float want = keep > 1e-6f ? (1.0f - (1.0f - p->a[i]) / keep) / mean : 0.0f, v = want * 255.0f + 0.5f;
+            int b = v < 0.0f ? 0 : v > 255.0f ? 255 : (int)v;
+            while (!q && b > 0 && keep * (float)b / 255.0f > cap) --b;  // (FOG_CRV_STEP_CAP / _HALF)
+            (q ? p->n8 : p->b8)[i] = (unsigned char)b;
+            keep *= 1.0f - (float)b / 255.0f * mean;
+        }
     }
+    for (i = 0; i <= m; ++i) p->jc[i] = FOG_JIT_A * 0.7071f * cosf(2.4f * (float)i), p->js[i] = FOG_JIT_A * 0.7071f * sinf(2.4f * (float)i);  // v3.89 FA2
     p->start = p->w[0];
-    p->n = n;
+    p->n = m + 1, p->shut = m;
     return 1;
 }
+static int FogCurvePlan(const FogCurveT *c, int half, FogPlanT *p) { return FogCurvePlanN(c, half, FOG_NOISE_MEAN, 1.0f, 0.0f, p); }  // v3.89 FB
 // In Cutscenes (FOG_CUT_*, the close-up rule): the whole curve and its slices move out so the fog starts no nearer than
 // minStart x t (a translation, not a stretch: the curve begins at the camera, so FogCutShift's factor would be huge)
 static void FogCurveCutShift(FogCurveT *c, FogPlanT *p, float minStart, float t)
@@ -1157,6 +1205,271 @@ static void FogCurveCutShift(FogCurveT *c, FogPlanT *p, float minStart, float t)
     c->wOff += off;
     for (i = 0; i < p->n; ++i) p->w[i] += off;
     p->start += off;
+}
+// ---------------------------------------------------------------- v3.89 FA2: the front of the fog wavers
+// At Ultra the ramp from her veil to 95 % is 1.5 m long: as a plane it met the floor in one straight line at her feet. So for every
+// vertex of the sheets the ramp's BEGINNING moves by a slow field of the world (three waves of 2.6 .. 5.3 m, drifting with the fog),
+// less and less towards the 95 % distance, where nothing moves any more: the user's distances and the closing slice stay as they are.
+// Straight behind her it may only come as near as her back; beside her the ramp begins at her depth instead of behind her.
+// The mean over the field is the curve itself. No time in it but the drift's phases: they stand in the pause (FogFrame stops there).
+static const float kFogWWave[FOGW_N] = { 0.15f, 0.20f, 0.28f, 0.35f };  // metres
+#define FOG_WAVE_MID 0.5f            // where the front may not move: the middle of the ramp moves by this share instead
+#define FOG_WAVE_FOOT 56.0f         // the ramp begins softly: its middle lies up to this much farther back (at Ultra 0.17 of its length)
+#define FOG_WAVE_L0 100.0f           // her half width with her arms (view units at her depth) ...
+#define FOG_WAVE_L1 320.0f           // ... and from here on nothing of her
+static const float kFogWaveK[3][3] = { { 1.95f, 0.55f, 1.42f }, { -1.05f, 0.80f, 1.33f }, { 1.02f, -0.45f, -0.60f } };  // radians a metre
+static const float kFogWaveA[3] = { 0.40f, 0.35f, 0.25f };
+static const float kFogWaveV[3] = { 0.17f, 0.0f, 0.09f };  // metres a second
+static void FogWaveStep(float ph[3], const float wind[2], int spec, float dt)
+{
+    int j;
+    if (spec < 0 || spec >= FOGX_N) spec = FOGX_NONE;
+    if (!(dt > 0.0f)) dt = 0.0f;
+    if (dt > 0.1f) dt = 0.1f;
+    for (j = 0; j < 3; ++j)
+        ph[j] = 6.2831853f * FogWrap01(ph[j] / 6.2831853f - (kFogWaveK[j][0] * kFogWaveV[0] * wind[0] + kFogWaveK[j][2] * kFogWaveV[2] * wind[1]) *
+                                       kFogCplxSpeed[spec] * dt / 6.2831853f);
+}
+// feet: hers in the world (NULL: nobody to spare). 0 = unusable matrices: an even front
+static int FogWaveSetup(const float V[16], const float P[16], const float *feet, const FogCurveT *c, int level, const float ph[3], FogWaveT *wv)
+{
+    const float s2 = V[4] * V[4] + V[5] * V[5] + V[6] * V[6];
+    int i, k;
+    memset(wv, 0, sizeof *wv);
+    if (!c->on || level < 0 || level >= FOGW_N) return 0;
+    for (i = 0; i < 16; ++i) if (!FogFin(V[i]) || !FogFin(P[i])) return 0;
+    if (!(s2 > 1e-8f) || !(s2 < 1e8f) || !(fabsf(P[11]) > 0.5f) || !(fabsf(P[0]) > 1e-4f) || !(fabsf(P[5]) > 1e-4f)) return 0;
+    for (i = 0; i < 3; ++i) {
+        for (k = 0; k < 3; ++k) wv->m[k][i] = V[4 * i + k] / s2 / FOG_METRE;
+        wv->e[i] = -(V[12] * wv->m[0][i] + V[13] * wv->m[1][i] + V[14] * wv->m[2][i]);
+        wv->ph[i] = ph[i];
+    }
+    wv->amp = kFogWWave[level] * FOG_METRE, wv->b = c->b, wv->w95 = c->pw + kFogW95[level] * FOG_METRE;
+    if (!(wv->w95 - wv->b > wv->amp)) return 0;
+    wv->self = c->pl && c->b > c->pw + c->B + 0.5f, wv->pw = c->pl ? c->pw : 0.0f, wv->back = c->b - c->pw;
+    wv->r0 = wv->self ? 0.0f : (c->B - FOG_CRV_B0) / wv->amp, wv->r0 = wv->r0 < 0.0f ? 0.0f : wv->r0 > 1.0f ? 1.0f : wv->r0;
+    if (feet && c->pl) {
+        const float x = feet[0] * V[0] + feet[1] * V[4] + feet[2] * V[8] + V[12], z = feet[0] * V[2] + feet[1] * V[6] + feet[2] * V[10] + V[14];
+        if (z > 1.0f && FogFin(x)) wv->hx = x / z;
+    }
+    return wv->on = 1;
+}
+// a frame with no floor: the screen's mapping alone (hx: where the columns stand closer)
+static void FogGroundNone(FogGroundT *g, const float P[16], float hx)
+{
+    memset(g, 0, sizeof *g);
+    g->p0 = P[0] / P[11], g->p5 = P[5] / P[11], g->up = g->s = 1.0f, g->fl = kFogFloor[FOG_GR_OFF], g->f[0] = hx * 1.001f, g->f[2] = 1.001f;
+}
+// this ray's front: s0 = how far the ramp's beginning moves, s1 = its middle; j0, j1: two fields of the DIRECTION for FogRayJit
+static void FogRayWave(const FogGroundT *g, float xf, float yf, FogRayT *r)
+{
+    const FogWaveT *wv = &g->wv;
+    const float xr = (2.0f * xf - 1.0f) / g->p0, yr = (1.0f - 2.0f * yf) / g->p5;
+    float d[3], a = 0.0f, side = 1.0f, q, n, W, l;
+    int i;
+    if (!wv->on) return;
+    for (i = 0; i < 3; ++i) d[i] = xr * wv->m[0][i] + yr * wv->m[1][i] + wv->m[2][i];
+    for (i = 0; i < 3; ++i)
+        a += kFogWaveA[i] * sinf(kFogWaveK[i][0] * (wv->e[0] + wv->b * d[0]) + kFogWaveK[i][1] * (wv->e[1] + wv->b * d[1]) +
+                                 kFogWaveK[i][2] * (wv->e[2] + wv->b * d[2]) + wv->ph[i]);
+    n = sinf(1.6f * a);  // -1 .. 1, its mean 0
+    if (wv->self) side = 0.0f;
+    else if (wv->pw > 0.0f) side = FogEaseT((fabsf(xr - wv->hx) * wv->pw - FOG_WAVE_L0) / (FOG_WAVE_L1 - FOG_WAVE_L0));
+    q = wv->r0 + (1.0f - wv->r0) * side, W = wv->w95 - wv->b;
+    r->s0 = n * wv->amp * q - (wv->self ? 0.0f : side * wv->back);
+    l = 0.17f * (W - r->s0), l = l < FOG_WAVE_FOOT ? l : FOG_WAVE_FOOT;
+    r->s1 = l + n * wv->amp * FOG_WAVE_MID * (1.0f - q), l = 0.21f * (W - r->s0);
+    r->s1 = r->s1 > l ? l : r->s1 < -l ? -l : r->s1;  // (the ramp stays in order: FogWaveOut rises everywhere)
+    l = 1.0f / sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    l *= FOG_JIT_F;
+    r->j0 = sinf((17.0f * d[0] + 6.0f * d[1] - 9.0f * d[2]) * l), r->j1 = sinf((-8.0f * d[0] + 13.0f * d[1] + 15.0f * d[2]) * l + 1.0f);
+}
+// the even curve's depth u (with wOff) -> this ray's, and back
+static __forceinline float FogWaveOut(const FogGroundT *g, const FogCurveT *c, const FogRayT *r, float u)
+{
+    const float t = (u - c->wOff - g->wv.b) / (g->wv.w95 - g->wv.b);
+    if (!(!g->wv.on || !(t >= 0.0f) || t >= 1.0f)) u += r->s0 * (1.0f - t) + r->s1 * 4.0f * t * (1.0f - t);
+    return r->kz > 1.0f && u > c->wOff + c->b ? c->wOff + c->b + (u - c->wOff - c->b) / r->kz : u;  // v3.89 FB: thicker overhead
+}
+static __forceinline float FogWaveIn(const FogGroundT *g, const FogCurveT *c, const FogRayT *r, float w0)
+{
+    const float w = r->kz > 1.0f && w0 > c->wOff + c->b ? c->wOff + c->b + (w0 - c->wOff - c->b) * r->kz : w0;  // v3.89 FB
+    const float x = w - c->wOff - g->wv.b, W = g->wv.w95 - g->wv.b, B = W - r->s0 + 4.0f * r->s1, C = r->s0 - x;
+    float q, t;
+    if (!g->wv.on || x >= W) return w;
+    if (C >= 0.0f) return x < 0.0f ? w : c->wOff + g->wv.b;  // before this ray's front: her veil
+    q = B * B + 16.0f * r->s1 * C, t = -2.0f * C / (B + sqrtf(q > 0.0f ? q : 0.0f));
+    return c->wOff + g->wv.b + W * (t > 1.0f ? 1.0f : t);
+}
+// 8-bit blending: a layer of alpha 0.03 cannot move a pixel that is within half a level / 0.03 = 17 levels of the fog's colour, so near
+// the end of the ramp everything stayed up to 7 levels too clear and jumped at the closing slice (the rectangular steps in the far
+// fog). Each layer's own fixed colour offset (at most 0.45 of a level after its alpha, their mean 0) shares the rounding out over the
+// layers. A pixel that has the fog's colour keeps it exactly: 0.45 rounds to nothing
+static int FogSrcOff(int i, unsigned char b8)
+{
+    return !b8 || b8 > 127 ? 0 : (int)((2.0f * FogWrap01(0.618034f * (float)i + 0.5f) - 1.0f) * 0.45f * 255.0f / (float)b8);
+}
+static unsigned FogSrcAdd(unsigned rgb, int off)
+{
+    unsigned out = 0;
+    int s;
+    for (s = 0; s <= 16; s += 8) {
+        const int v = (int)(rgb >> s & 255u);
+        int m = off < 0 ? -off : off;  // (as far down as up, or a black fog would grow lighter)
+        m = m > v ? v : m, m = m > 255 - v ? 255 - v : m;
+        out |= (unsigned)(off < 0 ? v - m : v + m) << s;
+    }
+    return out;
+}
+static unsigned FogSrcRgb(unsigned rgb, int i, unsigned char b8) { return FogSrcAdd(rgb, FogSrcOff(i, b8)); }
+// ---------------------------------------------------------------- v3.89 FA: Ground Fog: the slices bent over the floor
+// On the ray through a screen point the fog up to depth w is A(w) = top x (1 - (1 - curve) x (1 - the floor layer)) (FogRayAt); slice i
+// stands where A = p->y[i], for every vertex of one screen grid. 1 / w is straight across the screen for any plane, so an upright
+// slice and a level sheet are both exact between the vertices; only the bend itself is rounded off by a grid cell.
+#define FOG_SH_C 25                  // columns: closer together round her
+#define FOG_SH_R 38                  // rows: the first ones above the layer (Scatter's colours and the wavering front need them), the rest from where it begins
+#define FOG_SH_UP 9                  // v3.89 FA2: ... that many above it (without a layer on the screen: FOG_SH_ALL in all)
+#define FOG_SH_ALL 15
+#define FOG_RAY_J 10                 // samples inside the layer
+#define FOG_RAY_K 6                  // ... and below her floor
+typedef struct {
+    int nc, nr;
+    float xf[FOG_SH_C], yf[FOG_SH_R];                     // the grid, fractions of the view
+    int r0[FOG_SLICES_MAX];                               // slice i is an upright plane down to this row
+    float iw[FOG_SLICES_MAX][FOG_SH_R][FOG_SH_C];         // 1 / view depth of slice i
+    float k[FOG_SLICES_MAX][FOG_SH_R][FOG_SH_C];          // v3.89 FA2: its alpha x this (0 where it meets her floor, else 1)
+} FogSheetT;
+static __forceinline float FogRayAt(const FogCurveT *c, const FogGroundT *g, const FogRayT *r, float w)
+{
+    return c->top - (c->top - FogCurveAt(c, FogWaveIn(g, c, r, w))) * (1.0f - FogRayHide(g, r, w));
+}
+// v3.89 FA2: where slice i lies on this ray before the front's waver (y: its alpha there), and its strength k.
+// 1. up to 0.42 of the way to its neighbours, by the ray's direction alone, each slice its own way: no even lines on a wall any more.
+// 2. Her floor is a known plane (r->af: the fog on it at this ray), so there a layer need not end in a step: it fades out over FOG_SOFT
+// layers before it (and in again beyond, for a pit), and the layers near it stand half of that nearer, so the mean on the floor is
+// the curve as before (things just above the floor get up to a layer more, a pit up to two less). That took the rings round her feet away. The closing slice stays as it is
+static __forceinline float FogRayJit(const FogPlanT *p, const FogCurveT *c, const FogRayT *r, int i, float *y, float *k)
+{
+    const float st = p->y[1] - p->y[0];
+    float f, s, e;
+    int o;
+    *k = 1.0f;
+    if (y) *y = p->y[i];
+    if (i >= p->shut || p->shut < 3 || (r->j0 == 0.0f && r->j1 == 0.0f)) return p->w[i];
+    f = r->j0 * p->jc[i] + r->j1 * p->js[i];
+    if (r->af >= 0.0f) {
+        s = (r->af - p->y[i]) / st;
+        f -= 0.5f * FOG_SOFT * (1.0f - FogEaseT((fabsf(s) - 2.0f) / 4.0f));
+        s = (s - f) / FOG_SOFT, s = s < 0.0f ? -2.0f * s : s, *k = s < 1.0f ? s : 1.0f;
+    }
+    if (y) *y = p->y[i] + f * st;
+    e = (float)i + f, o = (int)e;
+    if (e < 0.0f) return c->wOff + (p->w[0] - c->wOff) * (e > -0.45f ? 1.0f + 2.0f * e : 0.1f);  // (alpha 0 lies half a step before the first slice: at the camera)
+    if (o > p->shut - 2) o = p->shut - 2;
+    return p->w[o] + (e - (float)o) * (p->w[o + 1] - p->w[o]);
+}
+static void FogRayDepths(const FogCurveT *c, const FogGroundT *g, FogRayT *r, const FogPlanT *p, float *iw, float *k)
+{
+    static const float kPit[FOG_RAY_K] = { 20.0f, 50.0f, 100.0f, 200.0f, 400.0f, 800.0f };
+    float tw[FOG_RAY_J + FOG_RAY_K + 1], ta[FOG_RAY_J + FOG_RAY_K + 1], h1, left;
+    int i, j, n = 0;
+    r->af = g->wv.on && r->h0 > 0.0f && r->m > 1e-6f ? FogRayAt(c, g, r, r->h0 / r->m) : -1.0f;  // v3.89 FA2: the fog on her floor here
+    h1 = r->h0 < g->fl.H ? r->h0 : g->fl.H;
+    if (!(r->m > 1e-6f) || !(r->h0 > 0.0f) || !(r->tot > 0.0f) || (r->h0 - h1) / r->m >= c->wFar + c->wOff) {  // it never gets into the layer
+        for (i = 0; i < p->n; ++i) iw[i] = 1.0f / FogWaveOut(g, c, r, FogRayJit(p, c, r, i, NULL, &k[i]));
+        return;
+    }
+    for (j = 0; j < FOG_RAY_J + FOG_RAY_K + 1; ++j) {
+        const float h = j <= FOG_RAY_J ? h1 * (1.0f - (float)j / (float)FOG_RAY_J) : -kPit[j - FOG_RAY_J - 1];
+        tw[n] = (r->h0 - h) / r->m, ta[n] = FogRayAt(c, g, r, tw[n]);
+        if (n && ta[n] < ta[n - 1]) ta[n] = ta[n - 1];
+        if (ta[n++] > p->y[p->n - 1] + 0.02f) break;  // v3.89 FA2: (every slice lies before here)
+    }
+    left = 1.0f - FogRayHide(g, r, tw[n - 1]);
+    for (i = j = 0; i < p->n; ++i) {
+        float w, y, wj = FogRayJit(p, c, r, i, &y, &k[i]);  // v3.89 FA2
+        while (j > 0 && ta[j - 1] >= y) --j;  // v3.89 FA2: (two layers may change places here and there)
+        while (j < n && ta[j] < y) ++j;
+        if (!j) w = FogWaveOut(g, c, r, wj);                                          // before the layer: the upright sheet
+        else if (j < n) w = tw[j - 1] + (tw[j] - tw[j - 1]) * (y - ta[j - 1]) / (ta[j] - ta[j - 1]);
+        else w = FogCurveInv(c, c->top - (c->top - y) / (left > 1e-4f ? left : 1e-4f)) + c->wOff, w = FogWaveOut(g, c, r, w), w = w > tw[n - 1] ? w : tw[n - 1];
+        iw[i] = 1.0f / (w > 1.0f ? w : 1.0f);
+    }
+}
+// the grid and every slice's depth on it; the area x0 .. x1, y0 .. y1 is given in fractions of the view; lit: rows above the layer too
+static void FogSheetMake(const FogCurveT *c, const FogGroundT *g, const FogPlanT *p, float x0, float y0, float x1, float y1, int lit,
+                         FogSheetT *s)
+{
+    const float h0 = (g->floorY - g->c) * g->up, mIn = h0 > g->fl.H ? (h0 - g->fl.H) / (c->wFar + c->wOff) : 0.0f;
+    float hx = g->f[2] > 1.0f ? 0.5f + 0.5f * g->p0 * g->f[0] / g->f[2] : 0.5f, yt = y1;
+    int i, r, q, up = g->wv.on ? FOG_SH_UP : lit ? 5 : 1;
+    hx = !(hx > x0 + 0.1f * (x1 - x0)) ? x0 + 0.1f * (x1 - x0) : hx > x1 - 0.1f * (x1 - x0) ? x1 - 0.1f * (x1 - x0) : hx;
+    s->nc = FOG_SH_C;
+    for (q = 0; q < FOG_SH_C; ++q) {
+        const float u = 2.0f * (float)q / (float)(FOG_SH_C - 1) - 1.0f, t = fabsf(u), e = 0.35f * t + 0.65f * t * t;
+        s->xf[q] = u < 0.0f ? hx - (hx - x0) * e : hx + (x1 - hx) * e;
+    }
+    for (q = 0; q < FOG_SH_C; q += FOG_SH_C - 1) {  // where the layer begins on the screen (its height is straight across it: the two sides)
+        FogRayT a, b;
+        FogRayMake(g, s->xf[q], y0, &a), FogRayMake(g, s->xf[q], y1, &b);
+        if (a.m >= mIn) yt = y0;
+        else if (b.m > mIn && y0 + (y1 - y0) * (mIn - a.m) / (b.m - a.m) < yt) yt = y0 + (y1 - y0) * (mIn - a.m) / (b.m - a.m);
+    }
+    s->nr = 0;
+    if (g->wv.on && yt >= y1 - 1e-4f) up = FOG_SH_ALL - 1;  // v3.89 FA2
+    if (yt > y0 + 1e-4f)
+        for (r = 0; r < up; ++r) s->yf[s->nr++] = y0 + (yt - y0) * (float)r / (float)up;
+    if (yt >= y1 - 1e-4f) s->yf[s->nr++] = y1;
+    else
+        for (q = FOG_SH_R - s->nr, r = 0; r < q; ++r) s->yf[s->nr++] = r == q - 1 ? y1 : yt + (y1 - yt) * powf((float)r / (float)(q - 1), 1.3f);
+    for (i = 0; i < p->n; ++i) s->r0[i] = s->nr - 1;
+    for (r = 0; r < s->nr; ++r)
+        for (q = 0; q < s->nc; ++q) {
+            float iw[FOG_SLICES_MAX], k[FOG_SLICES_MAX];
+            FogRayT ray;
+            FogRayMake(g, s->xf[q], s->yf[r], &ray);
+            FogRayWave(g, s->xf[q], s->yf[r], &ray);  // v3.89 FA2
+            FogRayDepths(c, g, &ray, p, iw, k);
+            for (i = 0; i < p->n; ++i) {
+                s->iw[i][r][q] = iw[i], s->k[i][r][q] = k[i];
+                if ((k[i] != 1.0f || fabsf(iw[i] * p->w[i] - 1.0f) > 1e-4f) && r - 1 < s->r0[i]) s->r0[i] = r > 0 ? r - 1 : 0;
+            }
+        }
+}
+// ---------------------------------------------------------------- v3.89 FA: one fog, everything it is made of (the contract: NOTES_FA.md)
+// FogFrame fills one FogLookT a frame and draws only from it. FogLookCustom: the fog of v3.87's rows. A fog type fills its own.
+typedef struct {
+    FogWeightT weight;               // how much (FogCurveMakeW): the only thing that decides what is hidden
+    unsigned nearRgb, farRgb;        // the colour of the nearest and the farthest slice (FogLookRgb)
+    int ground;                      // height profile: FOG_GR_*, 0 none ...
+    FogFloorT floor;                 // ... and its layer
+    float wind[2];                   // movement: the noise's drift x these (across, up); 1 = as v3.87
+    int scatter;                     // FOGS_*: lit by the lamps round it
+    int noise;                       // texture: 1 = the slices carry the two noise stages (their mean divided out)
+    int wisps, flecks;               // WSP_*; flakes / embers: how many
+    // v3.89 FB: only a fog type (fogtype_sim.h FogLookType) fills these; 0 = the Custom fog
+    int type;                        // FTY_*
+    float up;                        // thicker overhead by this
+    float litK, litCap, lampP;       // Scatter's strength and its most; a lamp's own glow x what the fog leaves of it ^ lampP (0: 2)
+} FogLookT;
+static unsigned FogLookRgb(const FogLookT *l, int i, int n)
+{
+    unsigned out = 0;
+    int s;
+    if (l->nearRgb == l->farRgb || n < 2) return l->nearRgb & 0xFFFFFFu;
+    for (s = 0; s <= 16; s += 8) {
+        const float a = (float)(l->nearRgb >> s & 255u), b = (float)(l->farRgb >> s & 255u);
+        out |= (unsigned)(a + (b - a) * (float)i / (float)(n - 1) + 0.5f) << s;
+    }
+    return out;
+}
+static void FogLookCustom(const FogWeightT *w, int cplx, unsigned rgb, int ground, int scatter, int wisps, FogLookT *l)
+{
+    memset(l, 0, sizeof *l);
+    l->weight = *w, l->nearRgb = l->farRgb = rgb & 0xFFFFFFu;
+    l->ground = ground > FOG_GR_OFF && ground < FOG_GR_N ? ground : FOG_GR_OFF, l->floor = kFogFloor[l->ground];
+    l->wind[0] = l->wind[1] = 1.0f;
+    l->scatter = scatter, l->noise = cplx != 0, l->wisps = wisps;
 }
 // Fix round 1 (Codex p1 R4): FogFrame's draw decision as a pure function (fog.inc calls it; test\fog_sim_test.c walks every
 // early return with it). k = the eased strength, gpuOff = the GPU ladder's off level. 1 = plan and draw this frame

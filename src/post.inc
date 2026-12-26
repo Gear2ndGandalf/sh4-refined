@@ -1135,7 +1135,8 @@ static volatile LONG g_ppSkyQ;
 // laid over it in this frame (PpFogPicture). BloomSkyGuard=0 turns it off too.
 static float FogFrameTop(void);  // fog.inc
 static int FogRowGet(int r);     // dof.inc: 0 Fog, 1 Fog Density, 2 Fog Colour (0 = World), 3 Scatter
-static unsigned FogColour(int col, unsigned stage, int spec, float *kOut);  // fog_sim.h
+static int FogKeyNow(void);      // v3.89 FB: fog.inc: the Fog rows as one number (23 bits)
+static unsigned FogRgbNow(unsigned stage);  // ... and the colour they give
 static PpFogHold g_ppFog = { 0.0f, 0.0f, -1 };  // the scene's now ...
 static PpFogHold g_ppFogCopy;                   // ... and in the last pause picture
 static float g_ppFogT = -1.0f;                  // the last step's time (FxSecs)
@@ -1148,9 +1149,8 @@ static void PpFogPicture(unsigned rgb, float top)  // the fog laid over the Opti
 static void PpFogScene(int capture)  // PpScene, one scene frame (Bloom draws under no special filter, so the fog has its row's colour: spec 0)
 {
     const float now = FxSecs();
-    const int col = FogRowGet(2);
-    const int key = FogRowGet(0) | FogRowGet(1) << 3 | col << 6 | FogRowGet(3) << 9 | FxrFogStyle() << 11 | PpFilterNow() << 12;
-    const unsigned rgb = FogColour(col, *(volatile DWORD *)0xFD5A90 & 0xFFFF, 0, NULL);
+    const int key = FogKeyNow() | PpFilterNow() << 23;  // v3.89 FB: + the kind of fog, its density and colour
+    const unsigned rgb = FogRgbNow(*(volatile DWORD *)0xFD5A90 & 0xFFFF);
     PpFogStep(&g_ppFog, rgb, PpFogAmount(rgb, FogFrameTop()), key, g_ppFogT < 0.0f ? 1.0f : now - g_ppFogT);
     g_ppFogT = now;
     if (capture) g_ppFogCopy = g_ppFog;

@@ -41,12 +41,13 @@ static void PvvPicSize(int w, int h, int *ow, int *oh)  // the kept picture's: a
 #define PVV_EVEN 0.25f
 static void PvvPlan(const PvdInfo *in, float W[PVV_N])
 {
-    float d[PVV_G], prev[50], sum = 0.0f, acc = 0.0f;
-    FogCurveT c[50];
-    int i, j, k, n = 0, lv, den, cx;
-    for (cx = 0; cx < 2; ++cx)
-        for (lv = FOG_LOW; lv < FOG_N; ++lv)
-            for (den = 0; den < FOGD_N; ++den, ++n) PvdCurve(in, cx, lv, den, 1.0f, &c[n]), prev[n] = FogCurveAt(&c[n], PVD_W0);
+    float d[PVV_G], prev[FOGW_N], sum = 0.0f, acc = 0.0f;
+    FogCurveT c[FOGW_N];
+    int i, j, k, n;
+    for (n = 0; n < FOGW_N; ++n) {  // v3.89 FA: the four weights (was the 50 curves of v3.87's rows)
+        const FogWeightT wt = FogWeightPick(n);
+        PvdCurveW(in, &wt, 1.0f, &c[n]), prev[n] = FogCurveAt(&c[n], PVD_W0);
+    }
     for (i = 0; i < PVV_G; ++i) {
         const float w = PVD_W0 * expf((float)(i + 1) / (float)PVV_G * logf(PVD_W1 / PVD_W0));
         d[i] = 0.0f;
@@ -187,14 +188,15 @@ static float PvvLampWeight(const float d[3], const PvvLampT *l, int close_)  // 
 }
 static float PvvCellY(int c, int r) { return (((float)r + ((c & 1) ? -0.25f : 0.25f)) * 48.484848f - 42.6666f) / 448.0f; }  // fraction of the height
 // the 17 x 12 cells under a fog (c NULL: none; ir: Infrared Vision's lamp): what the game's grid and Scatter would read
-static void PvvCells(const PvvLampsT *L, const FogCurveT *c, const FogPlanT *ir, FogGridCopyT *g)
+// lampP: v3.89 FB: a lamp's glow x T ^ lampP (2: the fog of the rows; Smog, Black Fog have their own)
+static void PvvCells(const PvvLampsT *L, const FogCurveT *c, const FogPlanT *ir, float lampP, FogGridCopyT *g)
 {
     static const float kCh[3] = { 1.0f, 0.9f, 0.77f };
     float t2[PVV_LAMPS];
     int i, col, r, ch;
     memset(g, 0, sizeof *g);
     if (L->n <= 0 || !(fabsf(L->p0) > 1e-4f) || !(fabsf(L->p5) > 1e-4f)) return;
-    for (i = 0; i < L->n; ++i) t2[i] = FogLampK(FogLampT(c, ir, L->l[i].w));
+    for (i = 0; i < L->n; ++i) t2[i] = lampP == 2.0f ? FogLampK(FogLampT(c, ir, L->l[i].w)) : powf(FogLampT(c, ir, L->l[i].w), lampP);
     for (col = 0; col < FOG_GRID_COLS; ++col)
         for (r = 0; r < FOG_GRID_ROWS; ++r) {
             float d[3], k, s[2][3] = { { 0 } };

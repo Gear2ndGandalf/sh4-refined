@@ -170,7 +170,8 @@ typedef struct { float w, h, u0, v0, u1, v1; } PvFogView;
 static float PvfX(const PvFogView *v, float u) { return (u - v->u0) / (v->u1 - v->u0) * v->w; }
 static float PvfY(const PvFogView *v, float t) { return (t - v->v0) / (v->v1 - v->v0) * v->h; }
 // one draw of a map on the light grid's 17 x 12 points (rgb NULL: black). off: this pass's noise offsets (NULL: no noise)
-static int PvFogGrid(void *dev, const PvFogView *v, unsigned (*rgb)[FOG_GRID_COLS], DWORD alpha, const float (*off)[2], int slice)
+// tt, tw: v3.89 FB: a kind of fog: its noise fixed in the world, as it stands at view depth tw (NULL: off's)
+static int PvFogGrid(void *dev, const PvFogView *v, unsigned (*rgb)[FOG_GRID_COLS], DWORD alpha, const float (*off)[2], int slice, const FogTyTexT *tt, float tw)
 {
     static FxVtx4 q[(FOG_GRID_COLS - 1) * (FOG_GRID_ROWS - 1) * 6];  // (game thread only)
     static const int kC[6] = { 0, 1, 0, 1, 1, 0 }, kR[6] = { 0, 0, 1, 0, 1, 1 };
@@ -186,7 +187,12 @@ static int PvFogGrid(void *dev, const PvFogView *v, unsigned (*rgb)[FOG_GRID_COL
                 x->x = PvfX(v, u) - 0.5f, x->y = PvfY(v, t) - 0.5f, x->rhw = 1.0f;
                 x->c = alpha << 24 | (rgb ? rgb[rr][cc] & 0xFFFFFFu : FOG_IR_RGB);
                 x->t[0][0] = u, x->t[0][1] = t;
-                if (off)
+                if (tt) {
+                    const float xr = (2.0f * u - 1.0f) * g_pvf.in.tanY * asp, yr = -(1.0f - 2.0f * t) * g_pvf.in.tanY;  // (PvdCamera's projection)
+                    int ax;
+                    for (st = 0; st < 2; ++st)
+                        for (ax = 0; ax < 2; ++ax) x->t[st + 1][ax] = tt->o[st][ax] + tw * (xr * tt->x[st][ax] + yr * tt->y[st][ax] + tt->z[st][ax]);
+                } else if (off)
                     for (st = 0; st < 2; ++st) {
                         const float rep = FogCplxRep(slice, FOG_CRV_N, st);
                         x->t[st + 1][0] = u * asp * rep + off[st][0], x->t[st + 1][1] = t * rep + off[st][1];
@@ -197,17 +203,18 @@ static int PvFogGrid(void *dev, const PvFogView *v, unsigned (*rgb)[FOG_GRID_COL
 // the stages: colour = the vertex's, alpha = the map x the vertex's (x the noise on stages 1 and 2)
 static const BYTE kPvfTss[][2] = { { 2, 2 }, { 2, 3 }, { 2, 5 }, { 2, 6 }, { 3, 1 }, { 3, 4 } };  // (not in FxSave's list: saved here)
 enum { PVF_NTSS = sizeof kPvfTss / sizeof kPvfTss[0] };
-static void PvFogStages(void *dev, int noise)
+// v3.89 FB: ty: a kind of fog: colour = the map's (the fog's own, by depth) + the vertex's (the lamps' light), x the noise's brightness
+static void PvFogStages(void *dev, int noise, int ty)
 {
     SpSetTSS_t set = (SpSetTSS_t)VT(dev, SPV_SETTSS);
     int st;
     ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
     ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x444);
-    set(dev, 0, 1 /*COLOROP*/, 3 /*SELECTARG2: DIFFUSE*/);
+    set(dev, 0, 1 /*COLOROP*/, ty ? 7 /*ADD: TEXTURE + DIFFUSE*/ : 3 /*SELECTARG2: DIFFUSE*/);
     set(dev, 0, 4 /*ALPHAOP*/, 4 /*MODULATE: TEXTURE x DIFFUSE*/);
     for (st = 1; st < 3; ++st) {
-        ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)st, noise ? g_fogNoise : NULL);
-        set(dev, (DWORD)st, 1, noise ? 3 : 1 /*DISABLE*/);
+        ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, (DWORD)st, noise ? (ty ? g_fogTyNoise : g_fogNoise) : NULL);
+        set(dev, (DWORD)st, 1, noise ? (ty ? 4 /*MODULATE*/ : 3) : 1 /*DISABLE*/);
         set(dev, (DWORD)st, 4, noise ? 4 : 1);
         if (!noise) continue;
         set(dev, (DWORD)st, 2, 2), set(dev, (DWORD)st, 3, 1 /*CURRENT*/), set(dev, (DWORD)st, 5, 2 /*TEXTURE*/), set(dev, (DWORD)st, 6, 1);
@@ -218,19 +225,21 @@ static void PvFogStages(void *dev, int noise)
 }
 // the wisps: play's step on the picture's camera, each sprite PVF_WC x PVF_WC cells whose corners know what stands before them
 #define PVF_WC 5
-static int PvFogWisps(void *dev, const PvFogView *v, int lv, int den, int spec, unsigned rgb, float a, float dt)
+static int PvFogWisps(void *dev, const PvFogView *v, int lv, const FogLookT *lk, int spec, float a, float dt)  // v3.89 FB: lk (was the rows)
 {
+    const FogTyT *const ty = lk->type ? &kFty[lk->type] : NULL;
+    const unsigned rgb = ty && spec != FOGX_THERMAL ? FogTyScale(lk->nearRgb, ty->wspTone) : lk->nearRgb;
     static WspOut s_out;
     WspIn in;
     void *tex;
     const float asp = (float)g_pvf.w / (float)g_pvf.h, su = v->u1 - v->u0, sv = v->v1 - v->v0;
     int i, x, y, e;
-    if (g_fogWisps <= WSP_OFF) {
+    if (lk->wisps <= WSP_OFF) {
         g_pvfWsp.init = 0;
         return 1;
     }
     memset(&in, 0, sizeof in);
-    in.dt = dt, in.level = g_fogWisps, in.fogLv = lv, in.density = den, in.roomFog = 1, in.spec = spec, in.k = 1.0f, in.pw = g_pvf.in.pw;
+    in.dt = dt, in.level = lk->wisps, in.fogLv = lv, in.ceil = lk->weight.ceil, in.roomFog = 1, in.spec = spec, in.k = 1.0f, in.pw = g_pvf.in.pw;
     in.tanY = g_pvf.in.tanY * sv, in.tanX = g_pvf.in.tanY * asp * su, in.sgnX = in.sgnY = 1.0f;  // (the part on the screen)
     in.figOk = !(g_pvf.in.flags & (PVD_F_NOPL | PVD_F_NOFIG));  // v3.86 PV2 (was 1)
     if (g_pvf.in.flags & PVD_F_NOPL) in.pw = 0.0f;  // (as play without her)
@@ -239,7 +248,8 @@ static int PvFogWisps(void *dev, const PvFogView *v, int lv, int den, int spec, 
         in.fig[e][0] = PvfX(v, p[0]) / v->w * 2.0f - 1.0f, in.fig[e][1] = 1.0f - PvfY(v, p[1]) / v->h * 2.0f;
     }
     if (!g_pvfWsp.seed) g_pvfWsp.seed = 0x57155u;
-    WspStep(&g_pvfWsp, &in, spec > FOGX_NONE && spec < FOGX_N ? kFogSpecK[spec] : 1.0f, &s_out);
+    WspStep(&g_pvfWsp, &in, spec == FOGX_SPIRIT ? 0.0f : FogVisionK(spec, lk->weight.level), &s_out);
+    for (i = 0; ty && i < s_out.n; ++i) s_out.q[i].a *= ty->wspA, s_out.q[i].hx *= ty->wspR, s_out.q[i].hy *= ty->wspR;  // (as fogwisp.inc)
     if (s_out.n <= 0) return 1;
     if ((tex = FxTexture(dev, FXX_SMOKE)) == NULL) return 1;  // (no smoke texture: none, as in play)
     ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);
@@ -274,16 +284,50 @@ static int PvFogWisps(void *dev, const PvFogView *v, int lv, int den, int spec, 
     }
     return 1;
 }
+// v3.89 FB: Ash's flakes, Rust Haze's embers on the picture, each where the picture is behind it (as fogwisp.inc FogFleckPrep)
+static int PvFogFlecks(void *dev, const PvFogView *v, const FogLookT *lk, const FogWaveT *wv, int spec, float a, float dt)
+{
+    static FogFleckMoveT s_mv;
+    static SpVtx s_q[6 * FTY_FLECK_MAX];  // (game thread only)
+    static const int kX[6] = { 0, 1, 0, 1, 1, 0 }, kY[6] = { 0, 0, 1, 0, 1, 1 };
+    const float p0 = 1.0f / (g_pvf.in.tanY * (float)g_pvf.w / (float)g_pvf.h), p5 = -1.0f / g_pvf.in.tanY;
+    const unsigned rgb = FogTyFleckRgb(lk->type, spec);
+    void *tex;
+    int i, m, n = 0;
+    FogFleckStep(&s_mv, lk->type, dt);
+    for (i = 0; i < lk->flecks && i < FTY_FLECK_MAX; ++i) {
+        FogFleckT f;
+        float r, vis;
+        int b8;
+        if (!FogFleckAt(wv, p0, p5, lk->type, &s_mv, i, &f)) continue;
+        vis = PvdWispVis(f.w, PvdCodeW(PvdCodeAt(g_pvf.code, (int)g_pvf.w, (int)g_pvf.h, f.x, f.y)));
+        b8 = (int)(WspSat(f.a * a * vis * (1.0f - FogCurveAt(&g_pvf.L.c, f.w))) * 255.0f + 0.5f);
+        if (!b8) continue;
+        f.x = PvfX(v, f.x), f.y = PvfY(v, f.y), r = f.r * v->h / (v->v1 - v->v0);
+        for (m = 0; m < 6; ++m) {
+            SpVtx *const o = &s_q[n++];
+            o->x = f.x + (kX[m] ? r : -r) - 0.5f, o->y = f.y + (kY[m] ? r : -r) - 0.5f, o->z = 0.0f, o->rhw = 1.0f, o->c = (DWORD)b8 << 24 | (rgb & 0xFFFFFFu);
+            o->u = kX[m] ? 0.5f - 0.5f / 1024.0f : 0.25f + 0.5f / 1024.0f, o->v = kY[m] ? 1.0f - 0.5f / 512.0f : 0.5f + 0.5f / 512.0f;
+        }
+    }
+    if (!n || (tex = FxTexture(dev, FXX_SMOKE)) == NULL) return 1;
+    PvFogStages(dev, 0, 0);
+    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);
+    FxSampler(dev, tex, 0, 0);
+    return SUCCEEDED(((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(n / 3), s_q, sizeof(SpVtx)));
+}
 static int PvFogSpec(int f)  // the filter -> FOGX_* (fog.inc FogSpecNow, for the page's filter)
 {
     return f == FXF_NV || f == FXF_NVMONO ? FOGX_NV : f == FXF_THERMAL ? FOGX_THERMAL : f == FXF_GHOST ? FOGX_SPIRIT :
            f == FXF_IRFILM ? FOGX_IR : FOGX_NONE;
 }
-static void PvFogDraw(void *dev, int back, float a, int cplx, int noise, int lv, int den, int spec, float dt)
+static void PvFogDraw(void *dev, int back, float a, const FogLookT *lk, int noise, int lv, int spec, float dt)  // v3.89 FB: lk = play's look (fog.inc FogLookNow)
 {
+    static float s_tyWind[2][2];
     unsigned rgb[FOG_GRID_ROWS][FOG_GRID_COLS], base;
-    const int scat = FogRowGet(3), ground = (unsigned)g_fogGround < FOG_GR_N ? (int)g_fogGround : FOG_GR_OFF;
-    const int key = lv | den << 3 | cplx << 6 | noise << 7 | ground << 8 | spec << 10;
+    const int key = FogKeyNow() | spec << 23 | noise << 26, ty = lk->type;
+    FogTyTexT tt;
+    FogWaveT wv;
     const DWORD alpha = (DWORD)(WspSat(a) * 255.0f + 0.5f);
     PvFogView v;
     FxSaved sv;
@@ -293,7 +337,7 @@ static void PvFogDraw(void *dev, int back, float a, int cplx, int noise, int lv,
     QueryPerformanceFrequency(&qf), QueryPerformanceCounter(&t0);
     if (g_pvf.key != key) {  // a Fog row, the filter or the picture changed: the look, and its maps
         g_pvf.key = key;
-        PvdLook(&g_pvf.in, cplx, noise, lv, den, ground, spec, &g_pvf.L);
+        PvdLookF(&g_pvf.in, lk, noise, ty ? g_fogTyLut.mean : PVD_CPLX_MEAN, ty ? g_fogTyLut.gain : 1.0f, lv != FTY_OFF, spec, &g_pvf.L);
         if (g_pvf.pic == 2) PvvLit(&g_pvf.L, &g_pvf.in.grid);  // v3.86 PV2: the pause's lamps, each behind THIS fog (unit LT)
         if ((g_pvf.L.fog && !PvFogMap(dev, &g_pvf.tex, 0)) || (g_pvf.L.lamp && !PvFogMap(dev, &g_pvf.lampTex, 1))) {
             PvFogOff("its texture could not be made");
@@ -304,12 +348,30 @@ static void PvFogDraw(void *dev, int back, float a, int cplx, int noise, int lv,
     if (!g_pvf.L.fog && !g_pvf.L.lamp) return;
     v.w = FxW(), v.h = FxH();
     PvdCrop(v.w, v.h, (float)g_pvf.w, (float)g_pvf.h, &v.u0, &v.v0, &v.u1, &v.v1);
-    base = FogColour(FogRowGet(2), g_pvf.in.stage, spec, NULL);
+    base = FogTyMean(lk);
+    memset(&wv, 0, sizeof wv);
+    if (ty) {  // v3.89 FB: the picture's camera stands in the same world-fixed banks
+        static const float kPh[3] = { 0, 0, 0 };
+        float V[16], P[16], feet[3];
+        PvdCamera(&g_pvf.in, (float)g_pvf.w / (float)g_pvf.h, V, P, feet);
+        FogWaveSetup(V, P, feet, &g_pvf.L.c, lk->weight.level, kPh, &wv);
+        FogTyWind(s_tyWind, ty, spec, dt), FogTyTexMake(&wv, ty, (const float (*)[2])s_tyWind, &tt);
+    }
     for (r = 0; r < FOG_GRID_ROWS; ++r)
         for (c = 0; c < FOG_GRID_COLS; ++c) {
             float l[3];
             FogLitSample(&g_pvf.in.grid, c, r, l);
-            rgb[r][c] = FogLitColour(base, l, scat, spec, 0);
+            if (!ty) rgb[r][c] = FogLitColour(base, l, lk->scatter, spec, 0);
+            else {  // v3.89 FB: the lamps' light alone: the map brings the fog's own colour
+                const unsigned x = FogLitColourK(base, l, lk->litK, lk->litCap, spec), y = base;
+                unsigned d3 = 0;
+                int sh;
+                for (sh = 0; sh < 24; sh += 8) {
+                    const int dl = (int)(x >> sh & 255u) - (int)(y >> sh & 255u);
+                    if (dl > 0) d3 |= (unsigned)dl << sh;
+                }
+                rgb[r][c] = lk->litK > 0.0f ? FogTyScale(d3, g_pvf.L.gain) : 0u;
+            }
         }
     if (!FxSave(dev, &sv, 0)) return;
     for (i = 0; i < PVF_NTSS; ++i)
@@ -324,25 +386,27 @@ static void PvFogDraw(void *dev, int back, float a, int cplx, int noise, int lv,
         if (g_pvf.L.fog) {
             const int nz = g_pvf.L.passes > 1;
             FxSampler(dev, g_pvf.tex, 0, 0);
-            PvFogStages(dev, nz);
+            PvFogStages(dev, nz, ty != 0);
             for (i = 0; i < g_pvf.L.passes && ok; ++i) {
                 const int slice = PvdCplxSlice(i);
                 float off[2][2];
-                for (st = 0; nz && st < 2; ++st) {
+                for (st = 0; nz && !ty && st < 2; ++st) {
                     for (ax = 0; ax < 2; ++ax) g_pvfWind[i][st][ax] = FogCplxWindStep(g_pvfWind[i][st][ax], slice, FOG_CRV_N, st, ax, spec, dt);
                     FogCplxOffset(slice, FOG_CRV_N, st, g_pvfWind[i][st], 0.0f, g_pvf.in.pitch, 1, &off[st][0], &off[st][1]);
                 }
-                ok = PvFogGrid(dev, &v, rgb, alpha, nz ? (const float (*)[2])off : NULL, slice);
+                ok = PvFogGrid(dev, &v, rgb, alpha, nz ? (const float (*)[2])off : NULL, slice, nz && ty ? &tt : NULL,
+                               ty ? FogCurveInv(&g_pvf.L.c, g_pvf.L.c.veil + (FTY_FLAT_Y * g_pvf.L.c.top - g_pvf.L.c.veil) * ((float)i + 0.5f) / (float)g_pvf.L.passes) : 0.0f);
             }
         }
         if (ok && g_pvf.L.lamp) {  // Infrared Vision: black with distance, over its fog (flat: no noise)
             FxSampler(dev, g_pvf.lampTex, 0, 0);
-            PvFogStages(dev, 0);
-            ok = PvFogGrid(dev, &v, NULL, alpha, NULL, 0);
+            PvFogStages(dev, 0, 0);
+            ok = PvFogGrid(dev, &v, NULL, alpha, NULL, 0, NULL, 0.0f);
         }
         if (ok) {
-            PvFogStages(dev, 0);
-            ok = PvFogWisps(dev, &v, lv, den, spec, base, a, dt);
+            PvFogStages(dev, 0, 0);
+            ok = PvFogWisps(dev, &v, lv != FTY_OFF ? lk->weight.level + 1 : 0, lk, spec, a, dt);
+            if (ok && lk->flecks && wv.on && g_pvf.L.fog) ok = PvFogFlecks(dev, &v, lk, &wv, spec, a, dt);  // v3.89 FB
         }
     } __finally {
         for (i = 0; i < PVF_NTSS; ++i) ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, kPvfTss[i][0], kPvfTss[i][1], tss[i]);
@@ -363,9 +427,9 @@ static void PvFogOver(float a)
     const int shown = FxPageShown();
     const int back = g_fxFading ? g_pvFade.shown : g_pvBackFrame == g_fxFrame ? g_pvBack : PVB_STOCK;
     const int f = shown ? PvPageFilter() : PvLeaveFilter(), spec = PvFogSpec(f);
-    const int lv = FogRowGet(0), den = FogRowGet(1), cplx = FxrFogStyle() == FXR_STYLE_COMPLEX && !g_fogCplxOff;
+    const int lv = FogRowGet(0), ty = FogTyOn(lv);  // v3.89 FB
     const int live = back == PVB_PAUSE && PvvFresh();  // v3.86 PV2: the pause's picture from before its fog (else its own: nothing is added)
-    const int none = FogGateLevel(lv, spec) == FOG_OFF || f == FXF_SKETCH || (live && !PvvHere());
+    const int none = FogGateLevel(lv != FTY_OFF ? FOG_LOW : FOG_OFF, spec) == FOG_OFF || f == FXF_SKETCH || (live && !PvvHere());
     int drawn = 0;
     float now, dt;
     if (g_pvfOff || g_fogFailed || !dev || !(a > 0.0f)) return;
@@ -392,8 +456,10 @@ static void PvFogOver(float a)
         if (dt > 0.1f) dt = 0.1f;
         g_pvfT = now;
         if (!none) {
-            if (cplx) DofDevCheck(dev);  // (a new device forgets the old one's noise first, as fog.inc)
-            PvFogDraw(dev, back, a, cplx, cplx && FogNoiseTex(dev), lv, den, spec, dt);
+            FogLookT lk;
+            FogLookNow(g_pvf.in.stage, spec, 0.25f, 1.0f, &lk);  // v3.89 FB: the look play draws (a breath half in; its layer)
+            if (lk.noise) DofDevCheck(dev);  // (a new device forgets the old one's noise first, as fog.inc)
+            PvFogDraw(dev, back, a, &lk, lk.noise && (ty ? FogTyNoiseTex(dev, lk.type, lk.weight.level, spec) : FogNoiseTex(dev)), lv, spec, dt);
             drawn = !g_pvfOff;
         }
         if (live) PvvGlowOver(dev, a, drawn ? &g_pvf.L : NULL);  // v3.86 PV2: after the fog, as play

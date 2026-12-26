@@ -224,7 +224,8 @@ EXTRA380 = [('OLW_T_ITEM_RARITY', 'T', 'Item Rarity'), ('OLW_T_SETUP', 'T', 'Env
 EXTRA += EXTRA380
 # v3.80 E4: the fog rows' grey reason (Fog Density / Colour / Scatter while Fog is Off, dof.inc FogRowDesc) and Fog's line where the
 # room's depth probe turned the fog off (GAPS_380 G10: 'Not available in this room.')
-EXTRA380E4 = [('OLW_DOF_FOG_GREY', 'D', 'Needs Fog on.'), ('OLW_DOF_FOG_NA_ROOM', 'D', 'Not available in this room.')]
+EXTRA380E4 = [('OLW_DOF_FOG_GREY', 'D', 'Needs Fog on.'), ('OLW_DOF_FOG_NA_ROOM', 'D', 'Not available in this room.'),
+              ('OLW_DOF_FOG_CUSTOM', 'D', 'Only with Custom.')]  # v3.89 FB: Fog Style, Wisps, Ground Fog, Scatter under any other fog
 EXTRA += EXTRA380E4
 # v3.80 G2: Enemy Drops' Chance grey reason when the picked rarity holds no item (the rows Common / Uncommon / Rare are gone)
 EXTRA380G2 = [('OLW_DROPS_CHANCE_GREY', 'D', 'No item has this rarity.')]

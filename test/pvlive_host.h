@@ -302,7 +302,7 @@ static void LiveTests(const char *dir)
         for (i = 1; i < FOG_N; ++i) {
             FogCurveT c;
             Rows(i, k ? 4 : 1, 2, 0, 0, 0, 0, 0), LivePage(1.0f);
-            if (i == 5 && k == 1) continue;
+            if (PvvFogKey(0) == g_pvv.fog) continue;  // (the pause's own look: its own picture. v3.89 FB: several old rows are one look now)
             CHECK(PvdCurve(&g_pvv.in, 0, i, k ? 4 : 1, 1.0f, &c), "a curve");
             for (y = 5; y < g_sh; y += 11) for (x = 5; x < g_sw; x += 11) {
                 const float w = g_depthW[y][x], a = FogCurveAt(&c, w), col = (FogColour(2, 2, 0, NULL) & 255) / 255.0f;

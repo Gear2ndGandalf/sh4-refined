@@ -12,7 +12,7 @@
 enum { MOG_GP = 1, MOG_PC, MOG_FOG, MOG_FXR, MOG_PP, MOG_SUB, MOG_CAM, MOG_HB, MOG_HUD, MOG_ONE };  // the group, arg >> 8
 #define MO(g, i) ((g) << 8 | (i))
 enum { MO_NC = MO(MOG_ONE, 0), MO_GT, MO_UB, MO_STACKS, MO_BELT, MO_SHINE, MO_PURSUIT, MO_REVEAL, MO_BAROP, MO_FILTER, MO_FSTR, MO_NOISE,
-       MO_DOF, MO_SHEDGE, MO_SHDARK, MO_FOV, MO_FOVFP, MO_MOUSE, MO_MSENS, MO_FPS, MO_DIF, MO_VIB, MO_VOICE, MO_NIGHT, MO_SOUND,
+       MO_DOF, MO_SHEDGE, MO_SHDARK, MO_FOV, MO_FOVFP, MO_MOUSE, MO_MSENS, MO_SEE /* v3.89 W */, MO_FPS, MO_DIF, MO_VIB, MO_VOICE, MO_NIGHT, MO_SOUND,
        MO_VISION, MO_LOCKWALK, MO_MAP, MO_DISCARD, MO_RZMON, MO_RZITEMS, MO_OUTFIT, MO_BRIGHT, MO_CONTRAST, MO_HERWEAPON,
        MO_WORLD, MO_PLACE, MO_AMOUNT, MO_ONE_END };
 // actions of this file, beside MQ_*; the arg of an action or list row = action << 16 | index
@@ -139,6 +139,7 @@ static int MrCount(int o)
     case MO_FPS: return FPS_SHOWN;
     case MO_DIF: return DIF_N;
     case MO_VIB: return 4;
+    case MO_SEE: return STW_MODES;  // v3.89 W
     case MO_NIGHT: return SND_NIGHT_N;
     case MO_SOUND: return SND_MODE_N;
     case MO_VISION: return kSkCount[0];
@@ -201,6 +202,7 @@ static const char *MrIniText(int o, float fv, char *b, size_t n)
     case MO_FOV: sprintf_s(b, n, "%d", kFovDeg[v]); return b;
     case MO_FOVFP: sprintf_s(b, n, "%d", kFovDeg[kFovFpIdx[v]]); return b;
     case MO_MOUSE: return kCmOnName[v];
+    case MO_SEE: return kStwName[v];  // v3.89 W
     case MO_FPS: return kFpsName[v];
     case MO_VIB: return v ? kVibName[v] : NULL;  // Off is the game's own option byte, not a key
     case MO_NIGHT: return kSndNightName[v];
@@ -223,7 +225,7 @@ static int MrKey(int o, const char **sect, const char **key)  // 1 = the setting
     switch (g) {
     case MOG_GP: *key = i == GP_REGEN ? "Regen" : kGpIniKey[i]; return 1;
     case MOG_PC: *key = kPcIniKey[i]; return 1;
-    case MOG_FOG: *sect = "ScreenEffects"; *key = kFogRowKey[i]; return 1;
+    case MOG_FOG: *sect = "ScreenEffects"; *key = i == 2 && FogCustomNow() ? "FogColour" : kFogRowKey[i]; return 1;  // v3.89 FB: Custom's own colour
     case MOG_FXR: *sect = "ScreenEffects"; *key = kFxrKey[i]; return 1;
     case MOG_PP: *sect = "ScreenEffects"; *key = kPpIniKey[i]; return 1;
     case MOG_SUB: *sect = "Subtitles"; *key = kSubIniKey[i]; return 1;
@@ -255,6 +257,7 @@ static int MrKey(int o, const char **sect, const char **key)  // 1 = the setting
     case MO_FPS: *sect = "Window"; *key = "FrameRate"; return 1;
     case MO_MOUSE: *sect = "Camera"; *key = "MouseCamera"; return 1;
     case MO_MSENS: *sect = "Camera"; *key = "MouseSensitivity"; return 1;
+    case MO_SEE: *sect = "Camera"; *key = "SeeThrough"; return 1;  // v3.89 W
     case MO_VIB: *sect = "Input"; *key = "Vibration"; return 1;
     case MO_MAP: *sect = "Input"; *key = "MapShortcut"; return 1;
     case MO_VOICE: *sect = "Sound"; *key = "VoiceVolume"; return 1;
@@ -344,7 +347,7 @@ static float MrGet(int o)
     switch (g) {
     case MOG_GP: return (float)(i == GP_REGEN && RgRowModeNow() != RGR_LEGACY ? g_rgLevel : i == GP_REGEN && g_gp[i] >= RG_LEVELS ? 0 : g_gp[i]);
     case MOG_PC: return (float)(i == PC_AMMO ? g_pcAmmo : i == PC_PACT ? g_pcPact : i == PC_GRAB ? g_pcGrab : i == PC_QC ? g_pcQc : g_pcSteal);
-    case MOG_FOG: return (float)FogRowGet(i);
+    case MOG_FOG: return (float)(FogRowGet(i) - (i == 2 && FogCustomNow()));  // v3.89 FB: Custom's colours have no "By Type" (MfPageBuild)
     case MOG_FXR: return (float)FxrGet(i);
     case MOG_PP: return (float)g_pp[i];
     case MOG_SUB: return (float)g_sub[i];
@@ -381,6 +384,7 @@ static float MrGet(int o)
     case MO_FOVFP: return (float)FovFpGet();
     case MO_MOUSE: return g_cmOn ? 1.0f : 0.0f;
     case MO_MSENS: return (float)g_cmSens;
+    case MO_SEE: return (float)g_stwMode;  // v3.89 W
     case MO_FPS: return (float)(g_mrPendFps >= 0 ? g_mrPendFps : g_fpsSel);
     case MO_DIF:
         if (g_mrPendDif >= 0) return (float)g_mrPendDif;
@@ -426,7 +430,7 @@ static void MrApply(int o, float fv, int save)  // the owner's setter; with save
         }
         return;
     case MOG_PC: GpLock(); PcSetLocked(i, v); GpUnlock(); return;
-    case MOG_FOG: FogSetRow(i, v, save); return;
+    case MOG_FOG: FogSetRow(i, v + (i == 2 && FogCustomNow()), save); return;
     case MOG_FXR: FxrSet(i, v, save); return;
     case MOG_PP: PpSet(i, v, save); return;
     case MOG_SUB: SubSet(i, v); return;
@@ -469,6 +473,7 @@ static void MrApply(int o, float fv, int save)  // the owner's setter; with save
     case MO_FOVFP: SetFov(kFovFpIdx[v], save, 1); return;
     case MO_MOUSE: CmSet(0, v, from); return;
     case MO_MSENS: CmSet(1, v, from); return;
+    case MO_SEE: StwSet(v, from); return;  // v3.89 W
     case MO_FPS:  // as FpsInput, but on save only: each change starts the rate guard again
         g_mrPendFps = v;
         if (!save) return;
@@ -592,8 +597,8 @@ static const char *MrWhy(int o)  // NULL = usable, else the reason the Options r
              i == GP_ECHO || i == GP_ECHON ? g_echoReady : i == GP_FOLLOW ? g_enmFollowReady : i == GP_DROP ? g_dropReady : 1;
         return ok ? NULL : MrShort(OLW_NA_GAME);
     case MOG_PC: return g_pcOn[i] ? NULL : MrShort(OLW_NA_GAME);
-    case MOG_FOG: return i && FogOffNow() ? OLW_DOF_FOG_GREY : NULL;
-    case MOG_FXR: return i != FXR_DARK && FogOffNow() ? OLW_DOF_FOG_GREY : NULL;
+    case MOG_FOG: return FogRowWhy(i);  // v3.89 FB: dof.inc
+    case MOG_FXR: return FxrFogWhy(i);  // v3.89 FB: fxrows.inc
     case MOG_PP: return g_ppDead || g_ppFailed[i] ? MrShort(OLW_OFF_SESSION) : NULL;
     case MOG_SUB: return g_subOn ? NULL : MrShort(OLW_NA_GAME);
     case MOG_CAM:
@@ -633,6 +638,10 @@ static const char *MrWhy(int o)  // NULL = usable, else the reason the Options r
         if (!CamOurs()) return MrShort(OLW_CAM_PE);
         if (!LkRuleOn(LKR_CAM)) return MrShort(kLkReason[LKR_CAM]);
         return o == MO_MSENS && !g_cmOn ? OLW_STEERING_MOUSE_GREY : NULL;
+    case MO_SEE:  // v3.89 W
+        if (!CamOurs()) return MrShort(OLW_CAM_PE);
+        if (!LkRuleOn(LKR_CAM)) return MrShort(kLkReason[LKR_CAM]);
+        return StwDead() ? MrShort(OLW_OFF_SESSION) : NULL;
     case MO_DIF: return DifGrey(&g_dif, DifInGame(), DifRead()) ? MrShort(g_dif.faulted ? kDifLine[DIFT_FAULT] : kDifLine[DIFT_GREY]) : NULL;
     case MO_BRIGHT: return McWhy(MC_BRIGHT);
     case MO_CONTRAST: return McWhy(MC_CONTRAST);
@@ -722,6 +731,7 @@ static MfRow g_mrDef[] = {
     MOR("Camera FOV", "View angle of the shoulder camera.", MFP_CAMERA, MF_DIAL, MF_NOW, 20, 120, 1, 10, "deg", CAMO(CAMK_FOV)),
     MOS("Shoulder Camera", OLW_CAMERA_CAMERA_MODE_D, MFP_CAMERA, MF_NOW, CAMO(CAMK_ENABLE)),
     MOC("Side", OLW_CAMERA_SIDE_D, MFP_CAMERA, MF_NOW, CAMO(CAMK_SIDE)),
+    MOC("See Through Walls", OLW_STEERING_SEE_THROUGH_WALLS_D, MFP_CAMERA, MF_NOW, MO_SEE),  // v3.89 W
     MOR("Look Down", OLW_CAMERA_TILT_DOWN_D, MFP_CAMERA, MF_BAR, MF_NOW, -68, 68, 1, 10, "deg", CAMO(CAMK_TILTDOWN)),
     MOR("Smoothing", "How softly the camera follows. Low is softer.", MFP_CAMERA, MF_BAR, MF_NOW, 0.01f, 1, 0.01f, 0.1f, NULL, CAMO(CAMK_SMOOTHING)),
     MOR("Turn Speed", OLW_STEERING_TURN_SPEED_D, MFP_CAMERA, MF_BAR, MF_NOW, 0, 1, 0.01f, 0.1f, NULL, CAMO(CAMK_TURNSPEED)),
@@ -953,6 +963,12 @@ static void MfPageBuild(int page)
         if (r->get == MrGet && r->arg == MO_NC) {  // v3.88 M: no Fly without the shoulder camera, as Options skips it (a Fly of the ini is still shown, and left)
             r->count = CamOtsOn() || g_ncSet == 2 ? 3 : 2;
             r->hi = (float)(r->count - 1);
+        }
+        if (r->get == MrGet && r->arg == MO(MOG_FOG, 2) && r->names) {  // v3.89 FB: Fog Colour: without "By Type" while Fog is Custom
+            static const char *const *s_all;
+            const int cu = FogCustomNow();
+            if (!s_all) s_all = r->names;
+            r->names = s_all + cu, r->count = MrCount(r->arg) - cu, r->hi = (float)(r->count - 1), r->def = MrDefault(r->arg) - (float)cu;
         }
         if (r->get == MrGet && (r->arg == MO_BRIGHT || r->arg == MO_CONTRAST)) r->def = (float)MrPicGame(r->arg == MO_BRIGHT);
         if (r->get == McGet && r->arg == MC_MAG_PISTOL)  // the game's own magazine: 12 on Easy, 10 on Normal, 8 on Hard (the revolver: always 6)

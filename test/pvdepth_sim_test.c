@@ -91,7 +91,7 @@ static void TestMap(void)
     PvdInfo in;
     PvdLookT L, G;
     int lv, d, c, s, i, worst = 0, x, y, cx;
-    float step = 0.0f, mean = 0.0f, ramp[PVD_CODES];
+    float step = 0.0f, mean = 0.0f;
     static unsigned short code[PVD_CODES * 4];
     static unsigned char map[PVD_CODES * 4 * 4];
     static unsigned char noise[FOG_NOISE_N * FOG_NOISE_N];
@@ -104,7 +104,7 @@ static void TestMap(void)
                 float k = 1.0f, prev = 0.0f;
                 FogCurveT cv;
                 const int on = PvdLook(&in, 0, 1, lv, d, FOG_GR_OFF, kSpec[s], &L);
-                FogColour(FOGC_WHITE, in.stage, kSpec[s], &k);
+                k = kSpec[s] == FOGX_SPIRIT ? 0.0f : FogVisionK(kSpec[s], FogWeightOld(0, lv, d).level);  // v3.89 FB: each density its own share under a filter (was one share)
                 CHECK(L.fog == (lv > 0 && k > 0.0f) && on == (L.fog || kSpec[s] == FOGX_IR) && L.lamp == (kSpec[s] == FOGX_IR) && L.passes == 1,
                       "drawn as in play (filter %d, Fog %d, Density %d)", s, lv, d);
                 if (!L.fog) continue;
@@ -118,7 +118,7 @@ static void TestMap(void)
                     prev = a;
                 }
                 CHECK(map[4 * PVD_CODES * 3 + 4 * 700 + 3] == map[4 * 700 + 3] && map[0] == 255 && map[1] == 255 && map[2] == 255, "every row; white");
-                CHECK(map[4 * PvdWCode(in.pw) + 3] <= (int)(FOG_CRV_VEIL_MAX * 255.0f + 1.5f), "never more than the light veil on her");
+                CHECK(map[4 * PvdWCode(in.pw) + 3] <= (int)(FOG_VEIL_MAX * 255.0f + 1.5f), "never more than the light veil on her");
             }
     CHECK(worst <= 1, "Simple: the map is the live curve within 1 / 255 (%d)", worst);
     CHECK(step < 0.03f, "one code's step stays below 0.03 of alpha (%.4f)", step);
@@ -135,7 +135,7 @@ static void TestMap(void)
         FogCurvePlan(&L.c, 0, &pl);
         for (c = 0; c < PVD_CODES; ++c) {
             const float a = 1.0f - powf(1.0f - map[c * 4 + 3] / 255.0f * PVD_CPLX_MEAN, (float)PVD_CPLX_PASSES);
-            const float w = FogCplxAlphaAt(&pl, PvdCodeW(c), PVD_CPLX_MEAN);
+            const float w = FogCplxAlphaAt(&pl, PvdCodeW(c), PVD_CPLX_MEAN);  // (v3.89 FA: beyond the closing slice both are the top)
             if (fabsf(a - w) > e) e = fabsf(a - w);
         }
         CHECK(e < 0.035f, "Complex, Fog %d: the passes give play's strips at the noise's mean (off by %.3f, a strip's step is 0.03)", lv, e);
@@ -156,21 +156,23 @@ static void TestMap(void)
             PvdMap(&G, g_code, W, H, 0, g_map, W * 4), PvdMap(&L, g_code, W, H, 0, g_map2, W * 4);
             for (y = 0; y < H; ++y) {
                 const float yf = ((float)y + 0.5f) / (float)H;
-                float acc = 0.0f, p = 0.0f;
-                for (c = 0; c < PVD_CODES; ++c) {
-                    const float a = FogCurveAt(&G.c, PvdCodeW(c)), o = -logf(1.0f - a);
-                    acc += (o - p) * FogGroundK(s, FogGroundHeight(&G.g, PvdCodeW(c), 0.5f, yf)), p = o;
-                    ramp[c] = PvdPassA(&G, acc);
-                }
-                for (x = 0; x < W; ++x) {
-                    const int m = g_map[(y * W + x) * 4 + 3], e = abs(m - (int)(ramp[g_code[y * W + x]] * 255.0f + 0.5f));
+                for (x = 0; x < W; ++x) {  // v3.89 FA: the live product (fog_sim.h FogRayAt) at the pixel's own ray and depth
+                    FogRayT ray;
+                    float a;
+                    int m, e;
+                    FogGroundT gg = G.g;
+                    gg.p0 = 1.0f / (in.tanY * (float)W / (float)H), gg.f[0] = (2.0f * in.foot[0] - 1.0f) / gg.p0 * in.pw;
+                    FogRayMake(&gg, ((float)x + 0.5f) / (float)W, yf, &ray);
+                    a = FogRayAt(&G.c, &gg, &ray, PvdCodeW(g_code[y * W + x]));
+                    a = PvdPassA(&G, -logf(1.0f - (a > 0.9999999f ? 0.9999999f : a)));
+                    m = g_map[(y * W + x) * 4 + 3], e = abs(m - (int)(a * 255.0f + 0.5f));
                     if (e > w8) w8 = e;
                     if (m > g_map2[(y * W + x) * 4 + 3] + 2) ++more;
                     if (m < g_map2[(y * W + x) * 4 + 3] - 2) ++less;
                 }
             }
-            CHECK(w8 <= 3, "Ground Fog %d, Complex %d: the row tables follow the live factors (off by %d / 255)", s, cx, w8);
-            CHECK(more > 100 && (s == FOG_GR_LOW ? less == 0 : less > 100), "thicker at the floor%s (%d up, %d down)", s == FOG_GR_HIGH ? ", clearer above" : "", more, less);
+            CHECK(w8 <= 2, "Ground Fog %d, Complex %d: the map follows the live layer (off by %d / 255)", s, cx, w8);
+            CHECK(more > 100 && less == 0, "thicker at the floor, never clearer (%d up, %d down)", more, less);
         }
     // Infrared Vision's lamp: inside the slices' steps, rising, near clear on her
     CHECK(PvdLook(&in, 0, 1, FOG_OFF, FOGD_MEDIUM, FOG_GR_OFF, FOGX_IR, &L) && L.lamp && !L.fog, "the lamp with Fog Off");

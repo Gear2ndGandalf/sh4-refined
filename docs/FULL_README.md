@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.88.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.89.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,14 +18,14 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.88.0 dll except for its time stamps.
+>   v3.89.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
 `test/test_names.c`, 24 checks). Unchanged: winmm.dll, the `SH4WM_*` exports (Playable Eileen imports them), the
 process mutex `Local\SH4WindowMod.<pid>` and the `refined_mod` folder.
 
-**Current version: v3.88.0 (tested in game 2026-12-25).** Repairs to the floating menu and the fog, and samples in the menu; see "Details for v3.88.0" below. The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
+**Current version: v3.89.0 (new, not yet tested in game; the last tested version is v3.88.0).** Seven kinds of fog, and walls that open between the shoulder camera and you; see "Details for v3.89.0" below. The repairs and samples of v3.88.0 are in "Details for v3.88.0". The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
 
 Runs the game in a real window and keeps it running when you switch away:
 
@@ -1643,6 +1643,76 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## Details for v3.89.0 (new, not yet tested in game; the last tested version is v3.88.0)
+
+Built and tested offline (unit tests, the build and drawn test pictures), not yet tested in game. v3.89.0 makes the fog new and opens the walls that stand between the shoulder camera and you.
+
+**What changes by itself after an update.** Two things, all other settings keep their value:
+- **See Through Walls starts at Wide,** also when you update. Off brings the old camera back.
+- **A fog you had becomes Custom,** with the rows you had chosen for it. Its Density becomes the nearest of the four new steps, so it can look a little different: clearer near you, thicker farther away. A light fog (Low, Medium or High) also stays as light as it was until you choose a Density. Fog Off stays Off.
+
+This happens once, at the first start. The old lines `Fog` and `FogDensity` stay in the settings file and are not read again. A preset of an older version is read by the same rule.
+
+**The kinds of fog.** Options > Effects > Environment > Fog, and the page Picture of the floating menu:
+
+| Fog | What it is |
+|---|---|
+| Off | no fog (normal) |
+| Mist | a soft, even haze in the colour of the world you are in |
+| Low Mist | lies on the floor; the air above is clearer |
+| Rolling Fog | thick banks drift past, with gaps |
+| Smog | dirty yellow air; lamps glow far into it |
+| Ash | dark smoke, and pale flakes falling |
+| Rust Haze | red smoke that breathes, and embers |
+| Black Fog | a darkness that swallows the lamps |
+| Custom | your own fog, made with Complex Fog, Scatter, Wisps and Ground Fog |
+
+**Density is a distance now,** the same for every kind. Past it nearly everything is hidden:
+
+| Density | You see about |
+|---|---|
+| Low | 25 metres |
+| Medium (normal) | 10 metres |
+| High | 4 to 5 metres |
+| Ultra | 1 to 2 metres |
+
+It is counted from your character, not from the camera. A gap in the banks shows a little more. With Low Mist the air above its layer stays clearer, also at Ultra.
+
+**Colour** starts at By Type, the colour that belongs to the kind. Any other colour tints it. Custom has a colour of its own, without By Type.
+
+**Only with Custom:** Complex Fog (Fog Style in the floating menu), Scatter, Wisps and Ground Fog. With the other kinds these rows are grey, because each kind brings its own.
+
+**Nothing shines through thick fog.** Lamps, windows and far shadows are gone behind it, whatever colour filter, brightness or contrast you use. A lamp close behind you still glows.
+
+**Ground Fog is repaired.** It lies on the floor and hides it, on stairs and slopes too, and High no longer thins the fog in the distance.
+
+**The special visions.** Night Vision, Night Mono, Thermal Vision and Spirit Vision show the fog in their own colour, thicker at a higher Density. They still see farther than you do without them, and far lamps show in them. Infrared Vision shows every Density at half strength. Memo Sketch has no fog, and Spirit Vision shows Custom only with Complex Fog On.
+
+**See Through Walls.** Options > Controls > Camera > Steering, and the page Camera of the floating menu:
+
+| Value | What it does |
+|---|---|
+| Off | the camera moves in at walls, as before |
+| Small | a small opening round you |
+| Wide (normal) | a larger opening when a wall or a pillar is in the way |
+
+- With Small and Wide the camera no longer has to move right up to your back at a wall. It can stand a little way behind the wall, and the wall opens in a soft oval so that you stay visible.
+- Doors, items, enemies and floors never open. At a door the camera moves in as before.
+- Item Shine, the health bars of enemies and the footprints in Thermal Vision still show while the camera is behind a wall.
+- In Spirit Vision and Memo Sketch the opening has one clear edge. The other visions have a rim of their own.
+- It works with SH4 Refined's shoulder camera only: not with the game's own cameras, in cut-scenes or in Room 302, and not while Playable Eileen's camera has the view.
+
+**Known limits.**
+- First person at Ultra: past about 2 metres the screen is one flat colour.
+- A camera high above you at Ultra: the floor beside you stays visible.
+- A light fog kept from before does not hide everything, and Ground Fog is lighter with it too.
+- With In Cutscenes On the fog in a cut-scene is lighter, so lamps can show through it.
+- On Rolling Fog, faint lines can show on far walls at Medium.
+
+**What only the game can show.** An outdoor room while the camera stands behind something solid: the sky could turn dark there, or take the fog's colour. The frame rate at Ultra, the most expensive Density, on slower graphics cards. If a room looks wrong, set See Through Walls to Off, or choose a lower Density.
+
+**In the log.** `fog: the rows of v3.88 and earlier` stands there once, with what your fog became. `fog: Mist, Density Medium: first frame drawn` names each kind once a session. `camera: See Through Walls is new and starts at Wide` comes at the first start, `see through walls: first opening` at the first wall that opens. If the feature cannot run on your system, a line that begins with `see through walls` says why, and the camera behaves as with Off.
+
 ## Details for v3.88.0 (tested in game 2026-12-25)
 
 Built and tested offline (unit tests, the build and drawn test pictures), then played on 2026-12-25: the repairs work. v3.88.0 repairs what the first test of v3.87.0 found and adds samples to the floating menu. No key is added to the settings file or taken out of it, and no value in it changes.
@@ -1651,7 +1721,7 @@ Built and tested offline (unit tests, the build and drawn test pictures), then p
 - **Journeys that did not start.** Travel, Give, the Storage Chest and the other actions of the menu wait until you stand free. They also waited for the item bar to be in sight, and gave up after five seconds. So at the beginning of the first Subway World, and wherever the bar was hidden, nothing happened. A hidden bar no longer holds them back.
 - **Rows that jumped or fell back.** Once a second the mod reads the settings file. A value you had just changed with quick clicks was not in the file yet, so the older one came back. Now the menu's value stays, and it is the one that is saved. The mouse also has clearer rules, see below.
 - **The fog that was gone for a moment** when a pause opens or closes. It now stands in full from the first picture. More under "Fog and effects" below.
-- **Not repaired yet: Ground Fog on High** still thins the fog in the distance. A later version works on it. Until then use Low or Off if the distance has to stay hidden.
+- **Not repaired in v3.88.0: Ground Fog on High** thinned the fog in the distance. v3.89.0 repairs it.
 
 **The mouse in the floating menu.**
 - **The wheel scrolls** the page or list. Only over a round dial it turns the dial. Pressing the wheel does nothing any more; Del (Y on a pad) brings the normal value back.
@@ -1694,7 +1764,7 @@ Built and tested offline (unit tests, the build and drawn test pictures), then p
 
 ## Details for v3.87.0 (tested in game 2026-12-25)
 
-Built and tested offline (unit tests, the build and drawn test pictures), then played on 2026-12-25. Known faults from that test: a journey from the Travel page did not start at the beginning of the first Subway World; changing a row with the mouse can jump or fall back to the value before; Ground Fog High thins the fog in the distance; the fog is gone for a moment when the pause opens or closes. v3.88.0 repairs all but Ground Fog High. The controls, rows and help texts below are those of v3.88.0. v3.87.0 adds one thing: **the floating menu**, a window over the paused game with nine pages of cheats and settings. Everything of v3.86.0 is in it too.
+Built and tested offline (unit tests, the build and drawn test pictures), then played on 2026-12-25. Known faults from that test: a journey from the Travel page did not start at the beginning of the first Subway World; changing a row with the mouse can jump or fall back to the value before; Ground Fog High thins the fog in the distance; the fog is gone for a moment when the pause opens or closes. v3.88.0 repairs all but Ground Fog High, v3.89.0 repairs that too. The controls, rows and help texts below are those of v3.89.0. v3.87.0 adds one thing: **the floating menu**, a window over the paused game with nine pages of cheats and settings. Everything of v3.86.0 is in it too.
 
 **Read this first.**
 - **The living picture.** Behind the menu you see the game itself, standing still, not a photo. It was new in v3.87.0 and has run in the game since. If anything looks wrong, set `[Menu] LivePicture=0` in `SH4Refined.ini`: then a still picture stands behind the menu, and the menu does the same as before. `[Menu] Enabled=0` turns the menu off completely. Both need a restart of the game.
@@ -1818,6 +1888,7 @@ Below these rows stands the list to take from, in six groups: Healing, Ammunitio
 | Invert Up/Down | Tilts the view the other way. | **Off**, On | at once | `[Camera] InvertY` |
 | Mouse Camera | The mouse turns the camera too. | Off, **On** | at once | `[Camera] MouseCamera` |
 | Mouse Speed | How far the camera turns as the mouse moves. | 1 to 20, **6** | at once | `[Camera] MouseSensitivity` |
+| See Through Walls | Walls between the camera and you open up. | Off, Small, **Wide** | at once | `[Camera] SeeThrough` |
 | Fixed Cameras | Rooms' fixed angles take the view. | **Off**, On | on closing | `[Camera] FixedCameras` |
 | World FOV | View angle in the worlds, in degrees. | **Default**, 60 to 120 in steps of 5 | at once | `[Window] FOV` |
 | Room 302 FOV | View angle in Room 302, in degrees. | **Default**, 100 to 120 in steps of 5 | at once | `[Window] FOVFirstPerson` |
@@ -1838,9 +1909,9 @@ Below these rows stands the list to take from, in six groups: Healing, Ammunitio
 | Bloom | Bright lights glow. | **Off**, Low, Medium, High, Ultra | at once | `[ScreenEffects] Bloom` |
 | Colour Grade | A colour mood for the scene. | **Off**, PS2, Otherworld, Apartment, Bleach | at once | `[ScreenEffects] Grading` |
 | Otherworld Lens | Near a ghost the picture bulges and darkens. | **Off**, On | on closing | `[ScreenEffects] Lens` |
-| Fog | A haze that hides what is far away. | **Off**, Low, Medium, High, Ultra, Thick | at once | `[ScreenEffects] Fog` |
-| Fog Density | How near the fog begins. | Low, **Medium**, High, Very High, Closest | at once | `[ScreenEffects] FogDensity` |
-| Fog Colour | The fog's colour. | **World**, Grey, White, Black, Brown, Green, Blue, Red | at once | `[ScreenEffects] FogColour` |
+| Fog | What kind of fog lies over the world. | **Off**, Mist, Low Mist, Rolling Fog, Smog, Ash, Rust Haze, Black Fog, Custom | at once | `[ScreenEffects] FogType` |
+| Fog Density | How far you can see in the fog: about 25, 10, 4 to 5, or 1 to 2 metres. | Low, **Medium**, High, Ultra | at once | `[ScreenEffects] FogWeight` |
+| Fog Colour | The fog's colour. | **By Type**, World, Grey, White, Black, Brown, Green, Blue, Red | at once | `[ScreenEffects] FogTint`; for Custom `[ScreenEffects] FogColour` (**World**) |
 | Fog Scatter | Lamps light the fog round them. | **Off**, Low, High | at once | `[ScreenEffects] FogScatter` |
 | Fog Style | Drifting banks in the fog. | **Simple**, Complex | at once | `[ScreenEffects] FogStyle` |
 | Fog Wisps | Fog drifting close to the camera. | Off, **Low**, High | at once | `[ScreenEffects] FogWisps` |
@@ -1976,7 +2047,8 @@ No copy is made for other items, Health and Heal Now, although they are in your 
 |---|---|---|
 | Camera page, all but Shoulder Camera, World FOV, Room 302 FOV and No Run Zoom | the shoulder camera is off | Needs the Shoulder camera. |
 | Mouse Speed | Mouse Camera is off | Needs Mouse Camera on. |
-| Fog Density, Fog Colour, Fog Scatter, Fog Style, Fog Wisps, Ground Fog | Fog is Off | Needs Fog on. |
+| Fog Density, Fog Colour | Fog is Off | Needs Fog on. |
+| Fog Scatter, Fog Style, Fog Wisps, Ground Fog | Fog is not Custom | Only with Custom. |
 | Filter Strength | no filter, or a special filter | Needs a Filter other than None. / Ultra: locked for this special filter. |
 | HUD Size, HUD Opacity, the three colours, Charge Ring, Regen Effect | HUD Style is Stock | Needs a HUD Style. |
 | Bar Opacity | Health Bars are off | Needs Health Bars on. |
@@ -2033,6 +2105,7 @@ A row can also be grey because another mod holds its place in the game ("Used by
 | `[Menu] NoRunZoom` | (absent) 0 | No Run Zoom: 1 = on, 0 = off. |
 | `[Menu] Brightness` | (absent) 0 | Brightness: 60 to 255; 0 = the game's own. Not a cheat: it always stays. |
 | `[Menu] Contrast` | (absent) 0 | Contrast: 40 to 255; 0 = the game's own. Not a cheat: it always stays. |
+| `[ScreenEffects] FogCeiling` | (absent) 0 | Hidden. 25, 50 or 75: the most a light fog of v3.88 and earlier hides, kept when it became Custom. Choosing a Fog Density removes it. |
 | `[Menu] GameFog` | (absent) 1 | Game's Own Fog: 1 = the game's fog as it is, 0 = off. |
 | `[Menu] NoHauntTint` | (absent) 0 | No Haunting Tint: 1 = on, 0 = off. |
 | `[Menu] EileenUnhurt` | (absent) 0 | She Is Unhurt: 1 = on, 0 = off. |
@@ -2169,6 +2242,8 @@ Built and tested offline (unit tests and the build gates), not yet tried in the 
 - Under the special filters (Thermal Vision, Spirit Vision, Night Vision, Night Mono) the same curve is used, each with its own strength as before.
 
 **Not changed, and limits.** The game's own candle and torch flares are not changed: whether the fog covers them is a live check, not a claim. The After Shock glow on stunned enemies and Fade In's tar portals are not changed either. With the Playable Eileen hair fix, the soft edge of her hair may fog slightly more than the rest of her. The numbers (how hazy the player is, how fast each Density thickens) are first values judged in offline stills only.
+
+The fog of today is described in "Details for v3.89.0": v3.89.0 replaced the fog of this chapter and the next.
 
 The fog paragraphs of "Details for v3.84.0" below describe v3.84.0's fog (the clear box round the character, the density's start distance); the page list of rows is unchanged.
 
@@ -4111,6 +4186,7 @@ v3.51 - v3.53 (the plan's "Today" column, under its old name).
 | Invert Tilt | **Off**, On | [Camera] InvertY | pause > Camera > Vertical invert |
 | Mouse Camera | Off, **On** | [Camera] MouseCamera | (new in v3.84.0; the mouse turns and tilts the camera as well as I / J / K / L and the stick; grey with the other Steering rows when the camera is not ours) |
 | Mouse Sensitivity | 1 .. 20, **6** | [Camera] MouseSensitivity | (new in v3.84.0; shows its number; grey while Mouse Camera is Off, "Needs Mouse Camera on."; a held arrow repeats) |
+| See Through Walls | Off, Small, **Wide** | [Camera] SeeThrough | (new in v3.89.0; walls between the shoulder camera and you open up; grey with the other Steering rows when the camera is not ours) |
 | Wall Zoom | Off, **On** | [Camera] WallZoom | pause > Camera > Wall zoom |
 | Wall Margin | **50** | [Camera] WallMargin (0-200 step 10) | pause > Camera > Wall margin |
 | Back | | | "Back to Camera." |
@@ -4270,17 +4346,17 @@ v3.88.0: samples in Options: Curse Meter on the page HUD, the game's own gauge w
 | Preview | Off, On (ini `Stock`), **Live** | [ScreenEffects] Preview | Effects > Preview |
 | Back | | | "Back to Effects." |
 
-#### Effects > Environment > Fog (v3.84.0; the picture reworked in v3.84.1)
+#### Effects > Environment > Fog (v3.84.0; made new in v3.89.0)
 
 | Row | Values | ini / save | Was |
 |---|---|---|---|
-| Fog (v3.80.0) | **Off**, Low, Medium, High, Ultra, Thick (v3.81.0) | `[ScreenEffects] Fog` | (new; v3.83.0: moved here from Depth of Field; v3.84.1: how thick the fog finally gets far behind you; the player carries only a light haze, at most about a quarter at normal camera distance, rising to about half with far cameras) |
-| Density (v3.84.0; was Fog Density) | Low, **Medium**, High, Very High (v3.81.0), Closest (v3.81.0) | `[ScreenEffects] FogDensity` | (grey while Fog is Off; v3.84.1: how quickly the fog thickens behind the player, Low slowly .. Closest quickly) |
-| Colour (v3.84.0; was Fog Colour) | **World**, Grey, White, Black, Brown, Green, Blue, Red | `[ScreenEffects] FogColour` | (grey while Fog is Off) |
-| Complex Fog (v3.83.0; was Fog Style, v3.81.0) | **Off**, On | `[ScreenEffects] FogStyle` (Off = `Simple`, On = `Complex`; the ini words are unchanged) | (grey while Fog is Off; v3.84.1: drifts in two slow layers) |
-| Scatter (v3.84.0; was Fog Scatter) | **Off**, Low, High | `[ScreenEffects] FogScatter` | (grey while Fog is Off; v3.86.0: Low and High work now, a soft glow round nearby lamps; they did nothing in v3.84.0 to v3.85.0; v3.84.0: Low / High light the fog from the nearby lamps, Off dims the game's lamp glow under the fog; v3.84.1: lit fog is never bleached to white; none of it under Thermal, Spirit or Infrared Vision, though Complex Fog still draws under Spirit Vision; no Refined fog is drawn under Memo Sketch since v3.83.0) |
-| Wisps (v3.84.0) | Off, **Low**, High | `[ScreenEffects] FogWisps` | (new; grey while Fog is Off; 20 puffs at Low, 40 at High) |
-| Ground Fog (v3.84.0) | Off, **Low**, High | `[ScreenEffects] FogGround` | (new; grey while Fog is Off; Low: thicker up to your knees, High: pooled up to your waist) |
+| Fog (v3.80.0; the kinds v3.89.0) | **Off**, Mist, Low Mist, Rolling Fog, Smog, Ash, Rust Haze, Black Fog, Custom | `[ScreenEffects] FogType` | (until v3.88.0: Off, Low, Medium, High, Ultra, Thick in `[ScreenEffects] Fog`; what you had becomes Custom once, Off stays Off) |
+| Density (v3.84.0; was Fog Density) | Low, **Medium**, High, Ultra | `[ScreenEffects] FogWeight` | (grey while Fog is Off; v3.89.0: how far you can see past the character: about 25, 10, 4 to 5, or 1 to 2 metres; until v3.88.0: Low, Medium, High, Very High, Closest in `[ScreenEffects] FogDensity`) |
+| Colour (v3.84.0; was Fog Colour) | **By Type**, World, Grey, White, Black, Brown, Green, Blue, Red | `[ScreenEffects] FogTint`; for Custom `[ScreenEffects] FogColour` (**World**) | (grey while Fog is Off; v3.89.0: By Type is the kind's own colour; Custom has its own colour, without By Type) |
+| Complex Fog (v3.83.0; was Fog Style, v3.81.0) | **Off**, On | `[ScreenEffects] FogStyle` (Off = `Simple`, On = `Complex`; the ini words are unchanged) | (v3.89.0: grey unless Fog is Custom; v3.84.1: drifts in two slow layers) |
+| Scatter (v3.84.0; was Fog Scatter) | **Off**, Low, High | `[ScreenEffects] FogScatter` | (v3.89.0: grey unless Fog is Custom; v3.86.0: Low and High work now, a soft glow round nearby lamps; they did nothing in v3.84.0 to v3.85.0; v3.84.0: Low / High light the fog from the nearby lamps, Off dims the game's lamp glow under the fog; v3.84.1: lit fog is never bleached to white; none of it under Thermal, Spirit or Infrared Vision, though Complex Fog still draws under Spirit Vision; no Refined fog is drawn under Memo Sketch since v3.83.0) |
+| Wisps (v3.84.0) | Off, **Low**, High | `[ScreenEffects] FogWisps` | (new; v3.89.0: grey unless Fog is Custom; 20 puffs at Low, 40 at High) |
+| Ground Fog (v3.84.0) | Off, **Low**, High | `[ScreenEffects] FogGround` | (new; v3.89.0: grey unless Fog is Custom, and it no longer thins the fog in the distance; Low: thicker up to your knees, High: pooled up to your waist) |
 | In Cutscenes (v3.84.0) | **Off**, On | `[ScreenEffects] FogCutscenes` | (new; grey while Fog is Off; On draws the fog in cut-scenes too, a quarter lighter and never over close-up faces) |
 | Back | | | |
 
@@ -5493,14 +5569,17 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[ScreenEffects] DofHoleFillUnprobed` | (absent) 1 | v3.77.0, hidden: the Wall Boss room's walls' depth is drawn even when the graphics card's read back cannot be trusted (NVIDIA under dgVoodoo2 Direct3D 11 can return zeros); 0 = as v3.76.0. Read again at every Options exit. |
 | `[ScreenEffects] DofView` | (absent) 0 | v3.72.2, hidden test aid: 1 = the stencil codes as colours, 2 = the no-depth masks before / after the fill (no blur); a log line a second. |
 | `[ScreenEffects] Bloom` | Off | Options: Effects > Bloom. v3.81.0: the night visions' own glow adds to Bloom and works with Bloom Off. v3.43.0: Off / Low / High; v3.44.0: + Very High. v3.52.0: Off / Low / Medium / High / Ultra (also 0 - 4), recalibrated; a v3.43 - v3.51 value is migrated once (Low -> Low, High -> Medium, Very High -> High; hidden marker `BloomV=352`, written by Refined). v3.79.0: Low, Medium and High glow more, rising toward the unchanged Ultra (Low about half of Ultra's glow, Medium 0.6, High 0.8; same passes and cost). |
-| `[ScreenEffects] Fog` | Off | Options: Effects > Environment > Fog (v3.80.0; on Depth of Field until v3.82.1). Off, Low, Medium, High, Ultra or Thick (v3.81.0; about 25, 50, 75, 90 and 96 % at most): a haze that hides what is far away, in play only; it works with Depth of Field In Play off or on. No fog in Room 302's first-person view, in a room whose depth cannot be read, or under Spirit Vision. |
-| `[ScreenEffects] FogDensity` | Medium | Options: Effects > Environment > Fog > Density (v3.80.0; on Depth of Field until v3.82.1). Low (the fog begins far away), Medium, High (it closes in round you), Very High or Closest (v3.81.0: nearer still). v3.84.1: Density is how quickly the fog thickens behind the player (Low slowly, Closest quickly); the fog has no start distance and no clear ring, and the player carries the same light haze as the ground beside her (at most about a quarter). Acts only while Fog is on. |
-| `[ScreenEffects] FogColour` | World | Options: Effects > Environment > Fog > Colour (v3.80.0; on Depth of Field until v3.82.1). World (each world's own tint), Grey, White, Black, Brown, Green, Blue or Red. Acts only while Fog is on. |
-| `[ScreenEffects] FogStyle` | Simple | Options: Effects > Environment > Fog > Complex Fog (v3.81.0 as Fog Style on Depth of Field; shown Off / On since v3.83.0, the ini words stay). Simple (Off, the plain fog) or Complex (On: drifting banks, thicker in places; v3.84.0: it adds density, and the floor-hugging look is Ground Fog's; v3.84.1: it drifts in two slow layers). Acts only while Fog is on. |
+| `[ScreenEffects] FogType` | Off | Options: Effects > Environment > Fog (v3.89.0). The kind of fog: Off, Mist, Low Mist, Rolling Fog, Smog, Ash, Rust Haze, Black Fog or Custom (your own, made with FogStyle, FogScatter, FogWisps and FogGround). In play only, unless FogCutscenes is On. No fog in Room 302's first-person view, in a room whose depth cannot be read, or under Memo Sketch; Spirit Vision draws Custom only with FogStyle Complex. |
+| `[ScreenEffects] FogWeight` | Medium | Options: Effects > Environment > Fog > Density (v3.89.0). How far you can see past the character, for every kind: Low (about 25 metres), Medium (10), High (4 to 5) or Ultra (1 to 2). Acts only while Fog is on. |
+| `[ScreenEffects] FogTint` | By Type | Options: Effects > Environment > Fog > Colour, for every kind but Custom (v3.89.0). By Type (the colour that belongs to the kind), World, Grey, White, Black, Brown, Green, Blue or Red. |
+| `[ScreenEffects] Fog` | (retired) | v3.80.0 to v3.88.0: Off, Low, Medium, High, Ultra or Thick. Read once, when FogType is missing: any value but Off becomes Custom, and Low, Medium and High keep their lighter fog through the hidden FogCeiling (25, 50, 75). The line stays in the file and is not read again. |
+| `[ScreenEffects] FogDensity` | (retired) | v3.80.0 to v3.88.0: Low, Medium, High, Very High or Closest. Read once together with Fog: the nearest of the four new steps goes into FogWeight. The line stays in the file and is not read again. |
+| `[ScreenEffects] FogColour` | World | Options: Effects > Environment > Fog > Colour (v3.80.0; on Depth of Field until v3.82.1). World (each world's own tint), Grey, White, Black, Brown, Green, Blue or Red. v3.89.0: the colour of Custom only (the other kinds: FogTint). |
+| `[ScreenEffects] FogStyle` | Simple | Options: Effects > Environment > Fog > Complex Fog (v3.81.0 as Fog Style on Depth of Field; shown Off / On since v3.83.0, the ini words stay). Simple (Off, the plain fog) or Complex (On: drifting banks, thicker in places; v3.84.0: it adds density, and the floor-hugging look is Ground Fog's; v3.84.1: it drifts in two slow layers). v3.89.0: acts only while Fog is Custom. |
 | `[ScreenEffects] Darkness` | Off | Options: Effects > Environment > Darkness (v3.81.0). Off (the game's own light), Low, High or Pitch Black: dims the whole picture, lamps and windows most. Never the HUD, menus or cut-scenes; lifted under Night Vision, Night Mono, Infrared Vision and (v3.86.0) Thermal Vision. Not the same as `[Shadows] Darkness`. |
-| `[ScreenEffects] FogScatter` | Off | Options: Effects > Environment > Fog > Scatter (v3.80.0; on Depth of Field until v3.82.1). v3.84.0: Off (no lamp glow shows through the fog: the game's glow round lamps is dimmed by the fog), Low or High (the fog itself is lit by the nearby lamps: Low a little, High brightly; 0.6 under Night Vision and Night Mono, none under Thermal, Spirit or Infrared Vision; Complex Fog's banks are not lit; v3.84.1: lit fog is capped so it never bleaches to white, and the glow near the player is no longer darkened). Acts only while Fog is on. |
-| `[ScreenEffects] FogWisps` | Low | Options: Effects > Environment > Fog > Wisps (v3.84.0). Off, Low or High: soft puffs of fog drift past close to the camera (20 at Low, 40 at High), never over your character; none in cut-scenes. Acts only while Fog is on. A new key: a missing key is added as Low. |
-| `[ScreenEffects] FogGround` | Low | Options: Effects > Environment > Fog > Ground Fog (v3.84.0). Off, Low or High: the fog lies thicker near the floor (Low a little, up to your knees; High pooled, up to your waist, clearer above). Acts only while Fog is on. A new key: a missing key is added as Low. |
+| `[ScreenEffects] FogScatter` | Off | Options: Effects > Environment > Fog > Scatter (v3.80.0; on Depth of Field until v3.82.1). v3.84.0: Off (no lamp glow shows through the fog: the game's glow round lamps is dimmed by the fog), Low or High (the fog itself is lit by the nearby lamps: Low a little, High brightly; 0.6 under Night Vision and Night Mono, none under Thermal, Spirit or Infrared Vision; Complex Fog's banks are not lit; v3.84.1: lit fog is capped so it never bleaches to white, and the glow near the player is no longer darkened). v3.89.0: acts only while Fog is Custom. |
+| `[ScreenEffects] FogWisps` | Low | Options: Effects > Environment > Fog > Wisps (v3.84.0). Off, Low or High: soft puffs of fog drift past close to the camera (20 at Low, 40 at High), never over your character; none in cut-scenes. v3.89.0: acts only while Fog is Custom. A new key: a missing key is added as Low. |
+| `[ScreenEffects] FogGround` | Low | Options: Effects > Environment > Fog > Ground Fog (v3.84.0). Off, Low or High: the fog lies thicker near the floor (Low a little, up to your knees; High pooled, up to your waist, clearer above). v3.89.0: acts only while Fog is Custom. A new key: a missing key is added as Low. |
 | `[ScreenEffects] FogCutscenes` | Off | Options: Effects > Environment > Fog > In Cutscenes (v3.84.0). Off (the fog shows only while you play, as before) or On (it also shows in cut-scenes, no nearer than 600 view units, a quarter lighter, so close-up faces stay clean). Acts only while Fog is on. A new key: a missing key is added as Off. |
 | `[ScreenEffects] Lens` | Off | Options: Effects > Otherworld Lens. Off or On. v3.80.0: near a ghost the picture bulges around it, the colours split red / blue and the edges darken, all growing as the nearest ghost comes closer (from about 1500 units, full at 300); in play only (it fades out in cut-scenes, the pause and menus); half the colour split under Night Vision and Night Mono, none under Thermal Vision, the bulge under Spirit Vision too. |
 | `[ScreenEffects] LensBase` / `LensOtherworld` | (retired) | v3.80.0: no longer read for the lens (v3.52.0 to v3.79.0: the lens strength while a haunting was registered / a faint lens in every Otherworld stage); a present key is left in the file, logged once, and never rewritten. |
@@ -5724,6 +5803,7 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[Camera] MouseSensitivity` | 6 | Options: Controls > Camera > Steering > Mouse Sensitivity (v3.84.0): 1 to 20, how far the camera turns for each mouse count, 0.011 degrees a count per step (6 = 0.066 degrees, about 53 degrees an inch at 800 DPI). Grey while Mouse Camera is Off. |
 | `[Camera] TurnSpeed` / `TiltSpeed` | 0.1 / 0.1 | How fast the camera keys or the right stick turn / tilt the view (0 - 1). |
 | `[Camera] InvertX` / `InvertY` | 0 / 0 | 1 = turns / tilts the other way. |
+| `[Camera] SeeThrough` | Wide | Options: Controls > Camera > Steering > See Through Walls (v3.89.0): Off, Small or Wide (also 0 / 1 / 2). Walls and other parts of the room between the shoulder camera and you open in a soft oval, and the camera may stand a little way behind a wall. Doors, items, enemies and floors never open. Off = the camera moves in at walls, as before. A new key: a missing key is added as Wide, also after an update. Does nothing with [Window] FrameMode=1 or while another camera has the view. |
 | `[Camera] WallZoom` / `WallMargin` | 1 / 50 | 1 = the camera moves in instead of going through walls; the distance it keeps from walls (0 - 200). |
 | `[Camera] Smoothing` / `ZoomIn` / `ZoomOut` / `StairSmoothing` / `CeilingLimit` / `Follow` / `Fov` | 0.2 / 0.25 / 0.06 / 0.25 / 450 / 0 / 63 | How fast the view follows a turn (0.01 - 1); how fast it moves in / back out near a wall (0 - 1); the stair height smoothing (0 off, 0.15 heavy, 0.4 light); the highest camera point near walls (0 = no limit); 1 = the view turns with the player; the field of view (20 - 120; any other value except 0 reads as 63; 0 = the game's). |
 | `[Gameplay] StackableItems` | On | Options: Gameplay > Items > Item Stacks: the same items stack on the toolbelt, up to 99 an entry. Needs the stack guards (hidden `StackGuards`). |
@@ -5909,7 +5989,8 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
 - v3.68.0 (2026-12-02, main rig, SH4 Refined Session 25; build notes in `staging/v368/MERGE_NOTES_368.md`; **not yet installed or tested in game**): the user's "allow all percentages to scroll by 0.1" and "allow users to easily add their own content". **Weight steps** the 89 weight rows step 0.1 % a tap (10 bp of effective share on whole tenths, the row's reference shares an extra stop, also when a 1 % / 5 % hold step would cross them); the hold by time: 0.1 % steps to 2.4 s, 1 % to 3.6 s, then 5 % (0 -> 100 % in 3.94 s), at most 250 tenths a frame; the grow loop 1000; 1 % a pad press when 0x5542A0 is not stock (the mouse 0.1 %). Stereo Width, Shadow Darkness and Life Steal unchanged. No ini or display change (v3.67 reads every value). **Grey reasons** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe." (plainer words). **Your own content** `SH4Refined\custom\` (loose files + packs, `load_order.txt`, `_` off, `pack.txt`) looked up before the stock Wide Art, `[Textures] Folder` and the fonts; Wide Art locked / fill / own centre (1x, 2x; the own centre also at 4:3 through the texture hooks, now also with `[Textures] Pack=0`), the stock sides under a picture replaced through `textures\` (sprites), the re-read at every Options exit, `[Custom] Enabled` (the Your Content row below) and hidden `Dump / MaxMB / StockSidesUnder / Folder`, the dump to `SH4Refined\custom_dump\`; the installer protects `custom\`, `custom_dump\`, `widescreen_dump\` (and, from the merge, `diag\`), makes `custom\`, ships `custom_example\`; no new exe byte. **Two Gameplay rows** Your Content (Off / On, `[Custom] Enabled`: every custom lookup off at once, the folder read again at the next frame) and Log Detail (Normal / Detailed / Every Step / Deep, `[Log] Level`, at once; `[Log] Keep` stays ini-only) after Blood Colour (Gameplay 11 rows; 38 pages, 291 rows; texts `MSG_V66 + 96 .. 105`); both keys in `kIniKeys`. No new exe site; exports unchanged.
-- v3.88.0 (2026-12-25; tested in game 2026-12-25): repairs and samples (`staging/v388in/NOTES_*.md`, changelog `staging/v388in/CHANGELOG_388.md`). The menu's journeys, gifts and Storage Chest also work while the item bar is hidden and say what they wait for; rooms Cynthia cannot enter and all journeys in the opening nightmare are grey; a changed row stays changed (the ini polls wait for the menu); new mouse rules (the wheel scrolls and turns only the round dials, a click goes on, only the left arrow goes back, pressing the wheel does nothing); six rows really change when the menu closes; the page Henry is called Player. Samples for Curse Meter, Health Bars, the Stock gauge and the subtitles, also in Options. The fog stands in full from the first picture after a pause, a scene, a door or a load. No first-person body in the opening nightmare. No key or default changed. Open: Ground Fog High still thins the fog in the distance.
+- v3.89.0 (2026-12-25; new, not yet tested in game; the last tested version is v3.88.0): the fog made new, see-through walls (`staging/v388in/NOTES_FA.md`, `NOTES_FB.md`, `NOTES_W.md`, changelog `staging/v389in/CHANGELOG_389.md`). Fog is a kind now (`[ScreenEffects] FogType`: Mist, Low Mist, Rolling Fog, Smog, Ash, Rust Haze, Black Fog, Custom), Density a distance (`FogWeight`: 95 % hidden about 25, 10, 4.5 or 1.5 m past the player), Colour By Type or a tint (`FogTint`); a closing layer lets no lamp through; Ground Fog lies on the floor and thins nothing; the four special visions follow the Density. The old Fog and FogDensity become Custom and the nearest Density once (hidden `FogCeiling` for a light fog). `[Camera] SeeThrough` (Off, Small, Wide; Wide for everybody): the shoulder camera may stand behind an upright wall, which opens round the player; Item Shine, enemy health bars and Thermal Vision's footprints test their sight from the opening.
+- v3.88.0 (2026-12-25; tested in game 2026-12-25): repairs and samples (`staging/v388in/NOTES_*.md`, changelog `staging/v388in/CHANGELOG_388.md`). The menu's journeys, gifts and Storage Chest also work while the item bar is hidden and say what they wait for; rooms Cynthia cannot enter and all journeys in the opening nightmare are grey; a changed row stays changed (the ini polls wait for the menu); new mouse rules (the wheel scrolls and turns only the round dials, a click goes on, only the left arrow goes back, pressing the wheel does nothing); six rows really change when the menu closes; the page Henry is called Player. Samples for Curse Meter, Health Bars, the Stock gauge and the subtitles, also in Options. The fog stands in full from the first picture after a pause, a scene, a door or a load. No first-person body in the opening nightmare. No key or default changed. Open there: Ground Fog High thinned the fog in the distance (v3.89.0 repairs it).
 - v3.87.0 (2026-12-25; tested in game 2026-12-25): **the floating menu** (`staging/v386in/NOTES_M*.md`, changelog `staging/v386in/CHANGELOG_387_FINAL.md`). A window over the paused game with nine pages (Henry, Items, Enemies, Camera, Picture, HUD, Travel, Eileen, Settings), 123 rows, 92 items to take and 212 rooms to go to; opened by F8, Back held for half a second or Pause > Extra Menu > Floating Menu; for pad, keyboard and mouse. Behind it the game's own picture lives while the world stands (never run in the real game yet; hidden `[Menu] LivePicture=0` = a still picture). 23 new cheats (damage, speed, size and full health, endless items, magazines, enemies that stand still or do not notice you, Eileen), all at their normal values, off again at the next start unless Keep Cheats is on; five remembered places; camera dials over the whole range of the ini with the Options range marked; the look follows the HUD. The save file is copied as `save\sh4_backup_<date>_<time>.sav` before a journey, a story item, Full Health above 100, a change of Difficulty or of Eileen's values, once for each state of the save; no copy = the step is refused. Journeys warn of rooms the story is not ready for and of a world's last scene. New section `[Menu]`; no other key or default changed.
 - v3.86.0 (2026-12-25; tested in game 2026-12-25, as part of v3.87.0): the HUD round (`staging/v386in/NOTES_*.md`, changelog `staging/v386in/CHANGELOG_386_FINAL.md`). **New pages Interface > HUD and HUD > Colours** (ten keys in the new section `[HUD]`; Health Bars and Curse Meter moved there): a health plus with a charge ring in four styles for Henry and for Eileen; Playable Eileen's HUD settings are taken over once, read-only (in a new install too); an existing install without them keeps Stock, a new one gets Glass in Pink; today's Playable Eileen keeps her own curse ring, belt colours and hand. Belt Colours By Type, Examine Icon Hand, Curse Meter With Curse. The belt, icons, counts, prompts, subtitles and curse rings take the special filters' colours in play. **Fog:** far lamps fade into it lamp by lamp and Scatter works (the hook of v3.84.0 never went in), stun shocks and Spirit Vision's portals fade with it. **Bloom** holds back on pale fog, the World colour included. **Thermal Vision** ignores Darkness. **Previews:** Environment and Fog are plain, the Fog rows show on the shipped picture (new file `SH4Refined_preview_stock.depth`), a pause under Live keeps the scene from before its fog with its depth, so Fog and Depth of Field can change on it, and F7 keeps the depth too. The words Rare and Legendary have their right colours; `SH4WM_Patches` holds 2048 ranges.
 - v3.85.0 (2026-12-21; the last tested version): the randomizer round (`staging/v385in/NOTES_*.md`, changelog `staging/v385in/CHANGELOG_385_FINAL.md`). **At the first start every number on the Chances pages is reset once to the new defaults, for every player (switches kept; the old ini is kept as `SH4Refined.ini.before_v3.85_reset`).** A per-item drop model (an item's chance = its class's chance x its part of the class; a moved or unobtainable item's chance goes to No Drop; one roll for the game and the graphs; drops for the same kill differ from v3.84), new default classes and shares (with no weapon owned, weapons about 5 % of the drops made, about one per 80 kills, fewer as you collect them), five rarity colours with a darker No Drop grey and a hint line, owned weapons dimmed on the graphs, ten presets (Vanilla, Generous, Casual, Classic, Scarce, Balanced, Hunted, Haunted, Brutal, Nightmare) and a twelve-line preset table, an old three-number `[DropTable]` row in a pack's `settings.ini` or an old preset text now reads Legendary and Mythic at that enemy's defaults.

@@ -225,6 +225,7 @@ enum {
     OLS_RZ_LIMITS_I, OLS_RZ_LIMITS_S,
     OLS_RZ_GHOSTSAPPEAR,  // v3.70 P4: Enemy Types > Story Ghosts > Ghosts Appear ([Randomizer] StoryGhosts; no origin page: OlSrcNew)
     // (v3.69 P4, the two above: Randomizer > Item Types / Items > Supply Weights > Weapon Limits (one setting, two rows; no origin page)
+    OLS_SEETHRU,  // v3.89 W: Controls > Camera > Steering > See Through Walls ([Camera] SeeThrough; walls.inc StwFillRow; no origin page: OlSrcNew)
     OLS_CUSTOM, OLS_LOGDETAIL,
     OLS_MOVIES,  // v3.69 P1 I3: Display > Wide Screen > Movies (movies.inc; no origin page, built in OlSrcNew)
     OLS_CHEATS,  // v3.69 P5: Gameplay > Your Content > Your Cheats ([Custom] Cheats; cheats.inc CheSetEnabled; modrows.inc CheRowIn; no origin page: built by OlSrcNew)
@@ -340,6 +341,7 @@ static const OlRowDef kOlSteer[] = {
     OLV(OLS_MOUSECAM, "steering", "Mouse Camera"),          // v3.84 MC
     OLV(OLS_MOUSESENS, "steering", "Mouse Sensitivity"),    // v3.84 MC
     OLC(OL_CAM_WALL, OLW_STEERING_WALL_ZOOM_L, OLW_STEERING_WALL_ZOOM_D, "steering", "Wall Zoom"),
+    OLV(OLS_SEETHRU, "steering", "See Through Walls"),      // v3.89 W
     OLC(OL_CAM_MARGIN, OLW_STEERING_WALL_MARGIN_L, OLW_STEERING_WALL_MARGIN_D, "steering", "Wall Margin"),
     OL_BACK(OLW_BACK_CAMERA), OL_END };
 static const OlRowDef kOlR302[] = {

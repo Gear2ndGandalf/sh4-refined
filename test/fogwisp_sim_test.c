@@ -10,7 +10,7 @@ static int g_n, g_fail;
 static void Base(WspIn *in)
 {
     memset(in, 0, sizeof *in);
-    in->dt = 1.0f / 60.0f, in->level = WSP_LOW, in->fogLv = 3, in->density = 1, in->roomFog = 1, in->spec = 0;
+    in->dt = 1.0f / 60.0f, in->level = WSP_LOW, in->fogLv = 3, in->ceil = 1.0f, in->roomFog = 1, in->spec = 0;
     in->k = 1.0f, in->pw = 500.0f, in->tanX = 0.75f, in->tanY = 0.42f, in->sgnX = 1.0f, in->sgnY = 1.0f, in->wNear = 20.0f;
 }
 static void Ident(float M[12]) { memset(M, 0, 12 * sizeof(float)); M[0] = M[4] = M[8] = 1.0f; }
@@ -50,7 +50,7 @@ static void Run(WspIn *in, float specK, int frames, unsigned seed, const char *t
         for (i = 0; i < o.n; ++i) {
             const WspSpr *q = &o.q[i];
             CHECK(q->w >= wMin && q->w <= wMax, "%s: w %.1f in [%.1f, %.1f]", tag, q->w, wMin, wMax);
-            CHECK(q->a > 0.0f && q->a <= kWspPeakA[in->level] * kWspDen[4] + 1e-6f, "%s: alpha %.4f", tag, q->a);
+            CHECK(q->a > 0.0f && q->a <= kWspPeakA[in->level] * kWspFogLv[WSP_FOGLV_N - 1] + 1e-6f, "%s: alpha %.4f", tag, q->a);
             CHECK(q->hx > 0.0f && q->hy > 0.0f && WspFinite(q->cx + q->cy + q->rot), "%s: finite", tag);
             CHECK(q->cell == 0 || q->cell == 1 || q->cell == 5, "%s: a smoke cell", tag);
             if (i) CHECK(o.q[i - 1].w >= q->w, "%s: far to near", tag);
@@ -76,9 +76,9 @@ static void TestRuns(void)
     in.figOk = 1, in.fig[0][0] = 0.1f, in.fig[0][1] = -0.6f, in.fig[1][0] = 0.12f, in.fig[1][1] = 0.2f;  // her figure off centre
     Run(&in, 1.0f, 900, 17u, "figure");
     in.figOk = 0;
-    for (fl = 1; fl < 6; ++fl)
-        for (d = 0; d < 5; ++d) { in.fogLv = fl, in.density = d; Run(&in, 1.0f, 200, 19u + (unsigned)(fl * 5 + d), "levels"); }
-    in.fogLv = 3, in.density = 1;
+    for (fl = 1; fl < WSP_FOGLV_N; ++fl)
+        for (d = 0; d < 4; ++d) { in.fogLv = fl, in.ceil = 0.25f * (float)(d + 1); Run(&in, 1.0f, 200, 19u + (unsigned)(fl * 5 + d), "levels"); }
+    in.fogLv = 3, in.ceil = 1.0f;
     in.pw = 0.0f; Run(&in, 1.0f, 300, 23u, "no player");
     in.pw = 60.0f; Run(&in, 1.0f, 300, 29u, "close camera");
     in.pw = 9000.0f; Run(&in, 1.0f, 300, 31u, "far camera");
@@ -145,12 +145,12 @@ static void TestStrength(void)
 {
     WspIn in;
     Base(&in);
-    in.fogLv = 1; { const float lo = WspStrength(&in, 1.0f); in.fogLv = 5; CHECK(WspStrength(&in, 1.0f) > lo, "thicker fog, stronger wisps"); }
-    in.fogLv = 3, in.density = 0; { const float lo = WspStrength(&in, 1.0f); in.density = 4; CHECK(WspStrength(&in, 1.0f) > lo, "denser, stronger"); }
-    in.density = 1, in.spec = 1; CHECK(fabsf(WspStrength(&in, 0.6f) - 0.6f * kWspFogLv[3] * kWspDen[1]) < 1e-6f, "NV: x 0.6");
-    in.spec = 2; CHECK(WspStrength(&in, 0.5f) < 0.2f * kWspFogLv[3] * kWspDen[1] + 1e-6f, "Thermal: very faint");
+    in.fogLv = 1; { const float lo = WspStrength(&in, 1.0f); in.fogLv = 4; CHECK(WspStrength(&in, 1.0f) > lo, "thicker fog, stronger wisps"); }
+    in.fogLv = 3, in.ceil = 0.25f; { const float lo = WspStrength(&in, 1.0f); in.ceil = 1.0f; CHECK(WspStrength(&in, 1.0f) > lo && lo > 0.0f, "a kept light fog: fainter"); }
+    in.spec = 1; CHECK(fabsf(WspStrength(&in, 0.6f) - 0.6f * kWspFogLv[3]) < 1e-6f, "NV: x 0.6");
+    in.spec = 2; CHECK(WspStrength(&in, 0.5f) < 0.2f * kWspFogLv[3] + 1e-6f, "Thermal: very faint");
     in.spec = 3; CHECK(WspStrength(&in, 0.0f) == 0.0f, "Spirit: none");
-    in.spec = 4; CHECK(fabsf(WspStrength(&in, 0.5f) - 0.5f * kWspFogLv[3] * kWspDen[1]) < 1e-6f, "IR: x 0.5");
+    in.spec = 4; CHECK(fabsf(WspStrength(&in, 0.5f) - 0.5f * kWspFogLv[3]) < 1e-6f, "IR: x 0.5");
     in.fogLv = 0; in.spec = 0; CHECK(WspStrength(&in, 1.0f) == 0.0f, "Fog Off: 0");
 }
 // the camera's motion: identity, a pure move, a cut

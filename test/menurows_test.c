@@ -318,6 +318,21 @@ static void TestRest(void)
     w = Find(MFP_PICTURE, "Darkness")->why(MO(MOG_FXR, FXR_DARK)); CK(!w, "Darkness: %s", w);
     Find(MFP_PICTURE, "Fog")->set(MO(MOG_FOG, 0), 2, 1);
     CK(!r->why(r->arg), "Fog Density with Fog on");
+    {   // v3.89 FB: the four rows of the fog Custom; Fog Colour's words: a kind of fog's with "By Type", Custom's own without, each its own key
+        static const char *const kC[4] = { "Fog Style", "Fog Wisps", "Ground Fog", "Fog Scatter" };
+        const MfRow *c;
+        for (i = 0; i < 4; ++i) { r = Find(MFP_PICTURE, kC[i]), w = r->why(r->arg); CK(w && !strcmp(w, "Only with Custom."), "%s: %s", kC[i], w ? w : "-"); }
+        MfPageBuild(MFP_PICTURE), c = Find(MFP_PICTURE, "Fog Colour");
+        CK(c->count == FTT_N && !strcmp(c->names[0], "By Type") && c->get(c->arg) == 0 && c->def == 0, "a kind of fog: By Type first (%d, %s)", c->count, c->names[0]);
+        c->set(c->arg, 3, 1); CK(!strcmp(g_wKey, "FogTint") && !strcmp(g_wVal, "White") && g_fogCol == FOGC_WORLD, "the kinds' tint: %s=%s", g_wKey, g_wVal);
+        Find(MFP_PICTURE, "Fog")->set(MO(MOG_FOG, 0), FTY_CUSTOM, 1), MfPageBuild(MFP_PICTURE);
+        for (i = 0; i < 4; ++i) { r = Find(MFP_PICTURE, kC[i]), w = r->why(r->arg); CK(!w, "%s with Custom: %s", kC[i], w); }
+        CK(c->count == FOGC_N && !strcmp(c->names[0], "World") && c->get(c->arg) == 0 && c->def == 0, "Custom: World first (%d, %s)", c->count, c->names[0]);
+        c->set(c->arg, FOGC_N - 1, 1); CK(!strcmp(g_wKey, "FogColour") && !strcmp(g_wVal, kFogColName[FOGC_N - 1]) && g_fogRow[2] == 3, "Custom's own colour: %s=%s", g_wKey, g_wVal);
+        InterlockedExchange(&g_fogCeil, 50), r = Find(MFP_PICTURE, "Fog Density"), r->set(r->arg, FOGW_LOW, 1);
+        CK(!g_fogCeil && FogRowGet(1) == FOGW_LOW, "Fog Density chosen anew: the kept ceiling goes");
+        Find(MFP_PICTURE, "Fog")->set(MO(MOG_FOG, 0), 2, 1), g_fogRow[2] = FTT_TYPE, g_fogCol = FOGC_WORLD, MfPageBuild(MFP_PICTURE);
+    }
     MfPageBuild(MFP_HUD);
     HudRowSet(HUDR_STYLE, 0, 1);
     r = Find(MFP_HUD, "HUD Size"); CK(r->why(r->arg) != NULL, "HUD Size with Stock");

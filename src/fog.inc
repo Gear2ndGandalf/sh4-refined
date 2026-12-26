@@ -34,7 +34,7 @@ static unsigned g_fogCutN;               // v3.84 CPLX: frames drawn in a cut-sc
 // v3.81 F2: Complex Fog's frame: the wind (dt), the camera's yaw / pitch and the horizon from the game's view matrix 0xF4E720 and
 // projection 0xF4E760 (flipY x proj; the same reads as Spirit Vision's depth fit, screenfx.inc). A fault: Complex off for the
 // session (logged once). No usable projection: a flat band (gs 0); the drift and parallax still run
-static void FogCplxFrame(FogCplxFrameT *cf, int n, int spec, float dt)
+static void FogCplxFrame(FogCplxFrameT *cf, int n, int spec, float dt, const float wind[2])  // v3.89 FA: + wind (FogLookT)
 {
     float V[16], P[16], yaw = 0.0f, pitch = 0.0f;
     int ys = 1, i, st, ax, pOk;
@@ -58,7 +58,11 @@ static void FogCplxFrame(FogCplxFrameT *cf, int n, int spec, float dt)
     }
     for (i = 0; i < n && i < FOG_SLICES_MAX; ++i)
         for (st = 0; st < 2; ++st) {
-            for (ax = 0; ax < 2; ++ax) g_fogWind[i][st][ax] = FogCplxWindStep(g_fogWind[i][st][ax], i, n, st, ax, spec, dt);
+            for (ax = 0; ax < 2; ++ax) {
+                float d = FogCplxWindStep(g_fogWind[i][st][ax], i, n, st, ax, spec, dt) - g_fogWind[i][st][ax];
+                d = d > 0.5f ? d - 1.0f : d < -0.5f ? d + 1.0f : d;  // v3.89 FA: (the step without the wrap)
+                g_fogWind[i][st][ax] = FogWrap01(g_fogWind[i][st][ax] + d * wind[ax]);
+            }
             FogCplxOffset(i, n, st, g_fogWind[i][st], yaw, pitch, ys, &cf->off[i][st][0], &cf->off[i][st][1]);
         }
 }
@@ -103,6 +107,7 @@ static int g_fogLampFault;               // v3.86 LT: a fault or a value that is
 static FogPlanT g_fogIrLamp;             // v3.86 LT: Infrared Vision's black falloff this frame (was FogFrame's own static) ...
 static LONG g_fogIrLampFrame = -1;       // ... and the g_fxFrame it was made in
 static float FogLampTNow(const float *pos);  // v3.86 LT: below (it reads this frame's curve)
+static float g_fogLampP = 2.0f;          // v3.89 FB: a lamp's glow x T ^ this (FogLampK's 2; a fog type's own: Black Fog swallows lamps)
 static FogGridCopyT g_fogGridCopy;       // the last copied cells (game thread only)
 static int g_fogGridHave;                // the copy holds a frame's cells
 static LONG g_fogGridStamp;              // ... of this frame
@@ -167,7 +172,7 @@ static void __cdecl hkFogGridLamp(const float *pos, float strength, const void *
     const float T = FogLampTNow(pos);
     PvvLamp(pos, strength, r, g, b);  // v3.86 PV2: kept for Preview Live in a pause's frame only
     if (T < 1.0f) {  // (exactly 1: the game's own call, untouched)
-        const float k = FogLampK(T);
+        const float k = g_fogLampP == 2.0f ? FogLampK(T) : powf(T, g_fogLampP);  // v3.89 FB
         r *= k, g *= k, b *= k;
     }
     ((void(__cdecl *)(const float *, float, const void *, float, float, float))(ULONG_PTR)0x4337D0)(pos, strength, u, r, g, b);
@@ -273,23 +278,22 @@ static void FogGridInstall(void)
     }
 }
 // v3.84 GRID: Scatter's lit fog for one frame: the vertex colours of the 17 x 12 grids (fog colour + the lamp term)
-typedef struct { unsigned rgb[FOG_GRID_ROWS][FOG_GRID_COLS]; } FogLitT;
+typedef struct { unsigned rgb[FOG_GRID_ROWS][FOG_GRID_COLS], base; int scat, spec; float k, cap; } FogLitT;  // v3.89 FA: + what it was made of; FB: k, cap: a fog type's own (0: by scat)
 static int g_fogLitWhyWas = -1;          // the last "Scatter not lit this frame" reason logged
 static unsigned g_fogLitN;               // frames drawn lamp-lit (the first is logged)
 static void FogLitBuild(FogLitT *lt, unsigned base, int scat, int spec)
 {
     int c, r;
+    lt->base = base, lt->scat = scat, lt->spec = spec;
     for (r = 0; r < FOG_GRID_ROWS; ++r)
         for (c = 0; c < FOG_GRID_COLS; ++c) {
             float L[3];
             FogLitSample(&g_fogGridCopy, c, r, L);
-            lt->rgb[r][c] = FogLitColour(base, L, scat, spec, 0);
+            lt->rgb[r][c] = lt->cap > 0.0f ? FogLitColourK(base, L, lt->k, lt->cap, spec) : FogLitColour(base, L, scat, spec, 0);  // v3.89 FB
         }
 }
 // slice at depth z as one 17 x 12 vertex-coloured grid (ONE draw call, as the flat quad; 352 triangles), alpha b8 everywhere
-// v3.84 MERGE: + g / wv (Ground Fog's frame, NULL: none; the slice's view depth): each vertex's alpha x the ground factor at its
-// height (fog_sim.h FogGroundVtxA), on the grid's 12 rows (Ground Fog's own Simple strip has FOG_GR_ROWS)
-static HRESULT FogLitGrid(void *dev, float w, float h, float z, unsigned char b8, const FogLitT *lt, const FogGroundT *g, float wv)
+static HRESULT FogLitGrid(void *dev, float w, float h, float z, unsigned char b8, const FogLitT *lt, int i)
 {
     static SpVtx q[(FOG_GRID_COLS - 1) * (FOG_GRID_ROWS - 1) * 6];  // (game thread only)
     static const int kC[6] = { 0, 1, 0, 1, 1, 0 }, kR[6] = { 0, 0, 1, 0, 1, 1 };
@@ -301,7 +305,7 @@ static HRESULT FogLitGrid(void *dev, float w, float h, float z, unsigned char b8
                 const float x = w * (float)cc / (float)(FOG_GRID_COLS - 1), y = h * (float)rr / (float)(FOG_GRID_ROWS - 1);
                 SpVtx *v = &q[n++];
                 v->x = x - 0.5f, v->y = y - 0.5f, v->z = z, v->rhw = 1.0f;
-                v->c = (DWORD)(g ? FogGroundVtxA(g, b8, wv, x, y) : b8) << 24 | (lt->rgb[rr][cc] & 0xFFFFFFu);
+                v->c = (DWORD)b8 << 24 | FogSrcRgb(lt->rgb[rr][cc], i, b8);  // v3.89 FA2: + its rounding offset
                 v->u = x / w, v->v = y / h;
             }
     return ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(n / 3), q, sizeof(SpVtx));
@@ -317,8 +321,7 @@ static HRESULT FogLitGrid(void *dev, float w, float h, float z, unsigned char b8
 // returns) and in FogFail; read only in the frame it was published in (g_fogCrvFrame = g_fxFrame, fogsprite_sim.h FogCrvLive).
 static FogCurveT g_fogCrv;
 static long g_fogCrvFrame = -1L;         // fix round 2: the g_fxFrame g_fogCrv was published in (-1 = FOG_CRV_NONE: none)
-static float g_fogAnc;                   // the curve's anchor depth (fog_sim.h FogAnchorStep; 0 = none yet: set to its target)
-static float g_fogCapE = -1.0f;          // fix round 1c: vCap's extra above the veil (FogCapStep; < 0 = none yet, reset with the anchor)
+static float g_fogAnc;                   // v3.89 FA: the depth the curve counts from (fog_sim.h FogWhereStep; 0 = none yet: at once)
 // v3.84.1 SHINE: what the fog leaves of a sprite drawn after it (fogsprite_sim.h; exactly 1 when no fog drew this frame).
 // FogSpriteFactor: Item Shine (items.inc SpEmit); FogSceneFactor: the scene pass's sprites round the player (Death Presence,
 // After Shock, Echo, Fade In's vortex); FogFrameViewW: a world point's view depth through the matrix DofPlayer built for the
@@ -328,8 +331,10 @@ static void FogCrvOff(void) { g_fogCrv.on = 0, g_fogCrvFrame = FOG_CRV_NONE; }  
 static void FogCrvPublish(const FogCurveT *c) { g_fogCrv = *c, g_fogCrvFrame = (long)g_fxFrame; }  // fix round 2: this frame's
 static int FogCrvLiveNow(void) { return FogCrvLive(g_fogCrv.on, g_fogCrvFrame, (long)g_fxFrame); }  // fix round 2
 static float FogFrameAlphaAt(float w) { return FogCrvLiveNow() ? FogCurveAt(&g_fogCrv, w) : 0.0f; }  // 0 when the fog did not draw this frame
-static float FogFrameTop(void) { return FogCrvLiveNow() ? g_fogCrv.top : 0.0f; }  // this frame's top x k (0 when no fog drew); for Item Shine
-static float FogSpriteFactor(float w) { return FogShineFactorA(FogFrameAlphaAt(w), FogFrameTop()); }
+static float FogFrameTop(void) { return FogCrvLiveNow() ? g_fogCrv.top : 0.0f; }  // this frame's top x k (0 when no fog drew); for Bloom's guard
+// v3.89 FA: every new fog's top is 1, so Item Shine's own mute goes by how much of a room it takes (fog_sim.h FogCurveCover)
+static float FogFrameCover(void) { return FogCrvLiveNow() ? FogCurveCover(&g_fogCrv) : 0.0f; }
+static float FogSpriteFactor(float w) { return FogShineFactorA(FogFrameAlphaAt(w), FogFrameCover()); }
 static float FogSceneFactor(float w) { return FogSceneFactorA(FogFrameAlphaAt(w)); }
 static float FogFrameViewW(const float p[3]) { return FogViewW(g_dofM, p); }
 // v3.86 LT: what this frame's fog leaves of a light grid lamp at world point pos (foglit_sim.h FogLampT, the continuous curve as Item
@@ -386,6 +391,102 @@ static float FogSinPitchNow(void)
     }
     return FogCamAngles(V, &yaw, &pitch, &ys) ? sinf(pitch) : 0.0f;
 }
+// v3.89 FA: whom the curve counts from this frame (fog_sim.h FogFromWho; FOGP_SELF: the camera stands at her eyes)
+static int FogWhoNow(int playerOk, float pw)
+{
+    float V[16], feet[3], d = -1.0f, eh = 0.0f;
+    const int shown = FogPlayerShown();
+    __try {
+        memcpy(V, (const void *)0xF4E720, sizeof V);
+        memcpy(feet, (const void *)0x10A0F60, sizeof feet);
+        FogEyeFrom(V, feet, &d, &eh);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        d = -1.0f;
+    }
+    return FogFromWho(playerOk, pw, shown, d, eh);
+}
+// v3.89 FA: how much fog the rows ask for (dof.inc, fxrows.inc): the one place; everything drawn, dimmed or shown in a preview uses it
+static FogWeightT FogWeightNow(void)
+{
+    FogWeightT w = FogWeightPick(FogRowGet(1));  // v3.89 FB: Fog Density; the ceiling of a light fog of v3.88 and earlier: only Custom's
+    if (FogRowGet(0) == FTY_CUSTOM) w.ceil = FogCeilFrom((int)g_fogCeil);
+    return w;
+}
+static float g_fogTyWind[2][2];          // v3.89 FB: how far the types' noise has drifted (in play; it stands in the pause)
+static float g_fogTyBreath;              // ... Rust Haze's breath
+static float g_fogTyLayer = 1.0f;        // ... how much of Low Mist's layer there is: 0 where no floor is known (then an even light mist)
+static float g_fogTyLayerWas = -1.0f;
+static FogFleckMoveT g_fogFleckMv;       // ... the flakes / embers
+// v3.89 FB: what the rows ask for: the Custom fog of the old rows or a fog type (fogtype_sim.h). stage: the world (FogWorldRgb); breath,
+// layer: a type's moving parts (a preview: 0.25, 1). The one place that decides it: play (FogFrame), the pages' preview and Bloom's guard
+static void FogLookNow(unsigned stage, int spec, float breath, float layer, FogLookT *l)
+{
+    const FogWeightT wt = FogWeightNow();
+    float k;
+    if (FogTyOn(FogRowGet(0))) FogLookType(FogRowGet(0), wt.level, (int)g_fogRow[2], stage, spec, breath, layer, l);
+    else FogLookCustom(&wt, FxrFogStyle() == FXR_STYLE_COMPLEX && !g_fogCplxOff, FogColour((int)g_fogCol, stage, spec, &k), (int)g_fogGround, FogRowGet(3), (int)g_fogWisps, l);
+}
+// v3.89 FB: the rows as one number, 0 .. 2^23 - 1 (Bloom's guard and the paused picture ask whether they changed)
+static int FogKeyNow(void)
+{
+    return FogRowGet(0) | FogRowGet(1) << 4 | FogRowGet(2) << 6 | FogRowGet(3) << 10 | (FxrFogStyle() == FXR_STYLE_COMPLEX && !g_fogCplxOff) << 12 |
+           ((int)g_fogGround & 3) << 13 | ((int)g_fogWisps & 3) << 15 | ((int)g_fogCeil / 25 & 3) << 17 | (int)g_fogCutscenes << 19;
+}
+static unsigned FogTyMean(const FogLookT *l) { return FogTyMix(l->nearRgb, l->farRgb, 0.5f); }
+static unsigned FogRgbNow(unsigned stage)  // the fog's colour under no special filter, half way in
+{
+    FogLookT l;
+    FogLookNow(stage, FOGX_NONE, 0.25f, 1.0f, &l);
+    return FogTyMean(&l);
+}
+// v3.89 FB: an item's shine: the floor's layer hides it too (Low Mist, Ground Fog), not only the distance
+static FogGroundT g_fogCrvGr;            // this frame's layer ...
+static float g_fogCrvGrAt[3];            // ... round her feet
+static LONG g_fogCrvGrFrame = -1;        // ... and its g_fxFrame
+static float FogItemFactor(const float p[3], float w)
+{
+    float a = FogFrameAlphaAt(w), k = FogSpriteFactor(w);
+    if (g_fogCrvGrFrame == g_fxFrame && a > 0.0f && g_fogCrvGr.fl.H > 1.0f) {
+        const float dx = p[0] - g_fogCrvGrAt[0], dz = p[2] - g_fogCrvGrAt[2];
+        const float tot = g_fogCrvGr.fl.at0 + (g_fogCrvGr.fl.far_ - g_fogCrvGr.fl.at0) * FogEaseT(sqrtf(dx * dx + dz * dz) / (g_fogCrvGr.fl.reachM * FOG_METRE));
+        k *= 1.0f - FogFloorHide(&g_fogCrvGr.fl, FogFloorNear(&g_fogCrvGr, tot, w), (g_fogCrvGr.floorY - p[1]) * g_fogCrvGr.up);
+    }
+    return k;
+}
+// v3.89 FA2: the wavering front (fog_sim.h FogWaveSetup) from the camera's matrices and her feet (0x10A0F60). gr: Ground Fog's frame (it
+// takes the waver too), NULL: g becomes a frame with no layer, only the screen's mapping. Returns what FogDraw bends its slices by (NULL:
+// unusable matrices: even slices). g_fogWave: the drift; it moves only in frames that draw, so it stands in the pause
+static float g_fogWave[3];
+static int g_fogWaveOff;                 // reading the matrices faulted: even slices for the session
+static FogGroundT *FogWaveFrame(FogGroundT *gr, FogGroundT *g, const FogLookT *lk, const FogCurveT *crv, int playerOk, float pw, int spec, float dt, const Viewport8 *vp)
+{
+    float V[16], P[16], feet[3];
+    FogWaveT wv;
+    if (g_fogWaveOff || vp->w < 16 || vp->h < 16) return gr;
+    __try {
+        memcpy(V, (const void *)0xF4E720, sizeof V);
+        memcpy(P, (const void *)0xF4E760, sizeof P);
+        memcpy(feet, (const void *)0x10A0F60, sizeof feet);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_fogWaveOff = 1;
+        Log("fog: the front stays even for this session: reading the camera's matrices / her position faulted");
+        return gr;
+    }
+    FogWaveStep(g_fogWave, lk->wind, spec, dt);
+    if (!FogWaveSetup(V, P, playerOk ? feet : NULL, crv, lk->weight.level, g_fogWave, &wv)) {
+        static volatile LONG s_q;
+        if (crv->on && LogQuota(&s_q, 5)) LogV("fog: the camera's matrices are not usable: an even front (frame %ld)", g_fxFrame);
+        return gr;
+    }
+    if (!gr) {
+        gr = g;  // (her floor's plane alone, for the layers' soft ends on it; not usable: the screen's mapping alone)
+        if (!playerOk || !FogGroundSetup(FOG_GR_LOW, V, P, feet, pw, 0, 0.0f, g)) FogGroundNone(g, P, wv.hx);
+        g->level = FOG_GR_OFF, g->fl = kFogFloor[FOG_GR_OFF];
+        g->vx = (float)vp->x, g->vy = (float)vp->y, g->vw = (float)vp->w, g->vh = (float)vp->h;
+    }
+    gr->wv = wv, gr->upK = lk->up, gr->upW = crv->b + crv->L + crv->wOff;  // v3.89 FB: + thicker overhead
+    return gr;
+}
 // a slice's stencil test (fog_sim.h FogSliceTest; v3.84.1 CORE: only FOGT_NONE / FOGT_HOLES are ever asked: no player code)
 static void FogSliceStencil(void *dev, int t)
 {
@@ -404,11 +505,11 @@ static void FogSliceStencil(void *dev, int t)
 static int g_fogGrVer = -1;              // her feet's screen check: -1 not seen yet, 1 passed, 0 failed
 static int g_fogGrWhyWas = -1;           // the last state logged
 static int g_fogGrOff;                   // reading the matrices / her position faulted: off for the session
-static int FogGroundFrame(FogGroundT *g, float pw, int playerOk, const float fig[2][2], int figOk, const Viewport8 *vp)
+static int FogGroundFrame(FogGroundT *g, const FogLookT *lk, float pw, int playerOk, const float fig[2][2], int figOk, const Viewport8 *vp)
 {
     float V[16], P[16], feet[3];
     int r, use;
-    if (g_fogGround <= FOG_GR_OFF || g_fogGround >= FOG_GR_N || g_fogGrOff || !playerOk || !(pw > 0.0f) || vp->w < 16 || vp->h < 16)
+    if (lk->ground <= FOG_GR_OFF || lk->ground >= FOG_GR_N || g_fogGrOff || !playerOk || !(pw > 0.0f) || vp->w < 16 || vp->h < 16)
         return 0;
     __try {
         memcpy(V, (const void *)0xF4E720, sizeof V);
@@ -419,68 +520,101 @@ static int FogGroundFrame(FogGroundT *g, float pw, int playerOk, const float fig
         Log("fog: Ground Fog off for this session: reading the camera's matrices / her position faulted (the fog draws as Ground Fog Off)");
         return 0;
     }
-    r = FogGroundSetup(g_fogGround, V, P, feet, pw, figOk, figOk ? (fig[0][1] - (float)vp->y) / (float)vp->h : 0.0f, g);
+    r = FogGroundSetup(lk->ground, V, P, feet, pw, figOk, figOk ? (fig[0][1] - (float)vp->y) / (float)vp->h : 0.0f, g);
     if (r == 2) g_fogGrVer = 1;
     else if (r == 3) g_fogGrVer = 0;
     use = r == 2 || (r == 1 && g_fogGrVer == 1);
-    if (use) g->vx = (float)vp->x, g->vy = (float)vp->y, g->vw = (float)vp->w, g->vh = (float)vp->h;
+    if (use) g->vx = (float)vp->x, g->vy = (float)vp->y, g->vw = (float)vp->w, g->vh = (float)vp->h, FogGroundFloor(g, &lk->floor);  // v3.89 FA
+    if (use) g_fogCrvGr = *g, memcpy(g_fogCrvGrAt, feet, sizeof feet), g_fogCrvGrFrame = g_fxFrame;  // v3.89 FB (FogItemFactor)
     if (r != g_fogGrWhyWas) {
         static const char *const kW[4] = { "off this frame: the camera's matrices do not match depth of field's view depth of her feet",
             "her feet are off screen (drawn if they matched before)", "drawn (the matrices match her feet's depth and place)",
             "off: the matrices put her feet elsewhere on the screen than depth of field does" };
         static volatile LONG s_q;
-        if (LogQuota(&s_q, 40)) LogV("fog: Ground Fog %s: %s%s", kFogGrName[g_fogGround], kW[r & 3], r == 1 && g_fogGrVer != 1 ? " (not yet: off)" : "");
+        if (LogQuota(&s_q, 40)) LogV("fog: Ground Fog %s: %s%s", kFogGrName[lk->ground], kW[r & 3], r == 1 && g_fogGrVer != 1 ? " (not yet: off)" : "");
         g_fogGrWhyWas = r;
     }
     return use;
 }
-// v3.84 CPLX: a Simple slice with Ground Fog: one strip of FOG_GR_ROWS rows at depth z (FVF 0x144 as DofQuadZ; ONE draw call),
-// each vertex's alpha = b8 x the ground factor at its height (fog_sim.h FogGroundVtxA); wv = the slice's view depth
-static HRESULT FogGroundQuad(void *dev, float w, float h, float z, unsigned char b8, DWORD rgb, const FogGroundT *g, float wv)
+// v3.89 FA: slice i of the fog bent over the floor (fog_sim.h FogSheetMake): the screen grid's rows from s->r0[i] down with each
+// vertex at its own depth, one flat quad above them (with Scatter: the grid's rows too, for the lamps' colours). ONE draw call, as
+// before. cf: the noise strips' two texture coordinate sets (FVF 0x444 under FogCplxStates); NULL: a flat colour (FVF 0x144)
+static HRESULT FogSheetDraw(void *dev, float h, const FogGroundT *g, const FogSheetT *s, int i, int n, float p22, float p32, unsigned char b8,
+                            unsigned rgb, unsigned lrgb[FOG_SH_R][FOG_SH_C], const FogCplxFrameT *cf)
 {
-    SpVtx q[2 * (FOG_GR_ROWS + 1)];
-    int r, e;
-    for (r = 0; r <= FOG_GR_ROWS; ++r) {
-        const float yf = (float)r / (float)FOG_GR_ROWS, y = yf * h;
-        for (e = 0; e < 2; ++e) {
-            SpVtx *v = &q[2 * r + e];
-            const float x = e ? w : 0.0f;
-            v->x = x - 0.5f, v->y = y - 0.5f, v->z = z, v->rhw = 1.0f;
-            v->c = (DWORD)FogGroundVtxA(g, b8, wv, x, y) << 24 | (rgb & 0xFFFFFFu);
-            v->u = x / w, v->v = yf;
-        }
+    static union { FxVtx4 n[(FOG_SH_R - 1) * (2 * FOG_SH_C + 2)]; SpVtx f[(FOG_SH_R - 1) * (2 * FOG_SH_C + 2)]; } q;  // (game thread only)
+    const float rep0 = cf ? FogCplxRep(i, n, 0) : 0.0f, rep1 = cf ? FogCplxRep(i, n, 1) : 0.0f;
+    const int top = lrgb ? 0 : s->r0[i];
+    const int so = FogSrcOff(i, b8);
+    const unsigned flat = FogSrcAdd(rgb, so);
+    int r, c, e, m = 0;
+    for (r = top ? -1 : 0; r < s->nr - 1; r = r < 0 ? top : r + 1) {
+        const int ra = r < 0 ? 0 : r, rb = r < 0 ? top : r + 1, step = r < 0 ? s->nc - 1 : 1;  // (r -1: the quad above the bent rows)
+        for (c = 0; c < s->nc; c += step)
+            for (e = 0; e < 2; ++e) {
+                const int rr = e ? rb : ra, twice = (!c && !e && m) || (c == s->nc - 1 && e);  // (the first and the last again: the joins)
+                const float x = g->vx + s->xf[c] * g->vw, y = g->vy + s->yf[rr] * g->vh, z = FogSliceZ(s->iw[i][rr][c], p22, p32);
+                const DWORD col = (DWORD)(int)((float)b8 * s->k[i][rr][c] + 0.5f) << 24 | (lrgb ? FogSrcAdd(lrgb[rr][c], so) : flat);
+                int k;
+                for (k = 0; k <= twice; ++k, ++m) {
+                    if (cf && cf->ty) {  // v3.89 FB: the noise fixed in the world: straight across the sheet, so with the true 1 / w
+                        const float iw = s->iw[i][rr][c], wv = 1.0f / iw, xr = (2.0f * s->xf[c] - 1.0f) / g->p0, yr = (1.0f - 2.0f * s->yf[rr]) / g->p5;
+                        FxVtx4 *const v = &q.n[m];
+                        int st, ax;
+                        v->x = x - 0.5f, v->y = y - 0.5f, v->z = z, v->rhw = iw, v->c = col;
+                        for (st = 0; st < 2; ++st)
+                            for (ax = 0; ax < 2; ++ax) v->t[st][ax] = cf->ty->o[st][ax] + wv * (xr * cf->ty->x[st][ax] + yr * cf->ty->y[st][ax] + cf->ty->z[st][ax]);
+                        v->t[2][0] = v->t[2][1] = v->t[3][0] = v->t[3][1] = 0.0f;
+                    } else if (cf) {
+                        FxVtx4 *const v = &q.n[m];
+                        v->x = x - 0.5f, v->y = y - 0.5f, v->z = z, v->rhw = 1.0f, v->c = col;
+                        v->t[0][0] = x / h * rep0 + cf->off[i][0][0], v->t[0][1] = y / h * rep0 + cf->off[i][0][1];
+                        v->t[1][0] = x / h * rep1 + cf->off[i][1][0], v->t[1][1] = y / h * rep1 + cf->off[i][1][1];
+                        v->t[2][0] = v->t[2][1] = v->t[3][0] = v->t[3][1] = 0.0f;
+                    } else {
+                        SpVtx *const v = &q.f[m];
+                        v->x = x - 0.5f, v->y = y - 0.5f, v->z = z, v->rhw = 1.0f, v->c = col, v->u = v->v = 0.0f;
+                    }
+                }
+            }
     }
-    return ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 5 /*TRIANGLESTRIP*/, 2 * FOG_GR_ROWS, q, sizeof(SpVtx));
+    return ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 5 /*TRIANGLESTRIP*/, (UINT)(m - 2), &q, cf ? sizeof(FxVtx4) : sizeof(SpVtx));
 }
-// v3.84 CPLX: a Complex slice with Ground Fog: dof.inc FogCplxStrip with FOG_GR_ROWS rows and the ground factor on each vertex
-static HRESULT FogCplxStripG(void *dev, float w, float h, float z, unsigned char b8, DWORD rgb, const FogCplxFrameT *cf, int i, int n,
-                             const FogGroundT *g, float wv)
+// v3.89 FA: Scatter's lit colour at each of the sheets' vertices (straight between the 17 x 12 points, as FogLitGrid's triangles)
+static void FogSheetLit(const FogLitT *lt, const FogGroundT *g, const FogSheetT *s, float w, float h, unsigned out[FOG_SH_R][FOG_SH_C])
 {
-    FxVtx4 q[2 * (FOG_GR_ROWS + 1)];
-    const float rep0 = FogCplxRep(i, n, 0), rep1 = FogCplxRep(i, n, 1);
-    int r, e;
-    for (r = 0; r <= FOG_GR_ROWS; ++r) {
-        const float yf = (float)r / (float)FOG_GR_ROWS, y = yf * h;
-        const unsigned char a = FogCplxVtxA(b8, FogCplxBand(yf, cf->yh, cf->gs));
-        for (e = 0; e < 2; ++e) {
-            FxVtx4 *v = &q[2 * r + e];
-            const float x = e ? w : 0.0f;
-            v->x = x - 0.5f, v->y = y - 0.5f, v->z = z, v->rhw = 1.0f;
-            v->c = (DWORD)FogGroundVtxA(g, a, wv, x, y) << 24 | (rgb & 0xFFFFFFu);
-            v->t[0][0] = x / h * rep0 + cf->off[i][0][0], v->t[0][1] = yf * rep0 + cf->off[i][0][1];
-            v->t[1][0] = x / h * rep1 + cf->off[i][1][0], v->t[1][1] = yf * rep1 + cf->off[i][1][1];
-            v->t[2][0] = v->t[2][1] = v->t[3][0] = v->t[3][1] = 0.0f;
+    int r, c, sh;
+    for (r = 0; r < s->nr; ++r)
+        for (c = 0; c < s->nc; ++c) {
+            const float x = FogSprSat((g->vx + s->xf[c] * g->vw) / w) * (float)(FOG_GRID_COLS - 1);
+            const float y = FogSprSat((g->vy + s->yf[r] * g->vh) / h) * (float)(FOG_GRID_ROWS - 1);
+            const int cx = x < (float)(FOG_GRID_COLS - 2) ? (int)x : FOG_GRID_COLS - 2, cy = y < (float)(FOG_GRID_ROWS - 2) ? (int)y : FOG_GRID_ROWS - 2;
+            const float fx = x - (float)cx, fy = y - (float)cy;
+            out[r][c] = 0;
+            for (sh = 0; sh <= 16; sh += 8) {
+                const float a = (float)(lt->rgb[cy][cx] >> sh & 255u), b = (float)(lt->rgb[cy][cx + 1] >> sh & 255u);
+                const float d = (float)(lt->rgb[cy + 1][cx] >> sh & 255u), e = (float)(lt->rgb[cy + 1][cx + 1] >> sh & 255u);
+                out[r][c] |= (unsigned)((a + (b - a) * fx) * (1.0f - fy) + (d + (e - d) * fx) * fy + 0.5f) << sh;
+            }
         }
-    }
-    return ((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 5 /*TRIANGLESTRIP*/, 2 * FOG_GR_ROWS, q, sizeof(FxVtx4));
+}
+// v3.89 FB: one slice's lit colours between the nearest slice's (a) and the farthest's (b), brighter by gain (a noisy slice of a fog type)
+static void FogSheetMix(const FogSheetT *s, unsigned a[FOG_SH_R][FOG_SH_C], unsigned b[FOG_SH_R][FOG_SH_C], float t, float gain, unsigned out[FOG_SH_R][FOG_SH_C])
+{
+    int r, c;
+    for (r = 0; r < s->nr; ++r)
+        for (c = 0; c < s->nc; ++c) {
+            const unsigned m = FogTyMix(a[r][c], b[r][c], t);
+            out[r][c] = gain == 1.0f ? m : FogTyScale(m, gain);
+        }
 }
 // v3.84 FIX1 (F4): a Complex slice with Scatter's lamp term: the noise strip laid on the light grid's 17 x 12 vertices (the
 // same form as FogLitGrid: ONE TRIANGLELIST DrawPrimitiveUP a slice, 352 triangles; FxVtx4 with the noise coordinates as
 // FogCplxStrip, under FogCplxStates' VS 0x444 / stages). Vertex colour = the lit colour of its grid point (FogLitBuild, sampled at
 // the vertex's own screen position: the vertices ARE the grid points), alpha = Complex's band (FogCplxBand on the grid's 11 bands
-// instead of the strip's FOG_CPLX_ROWS) x Ground Fog's factor when g is given (as FogCplxStripG)
+// instead of the strip's FOG_CPLX_ROWS)
 static HRESULT FogCplxLitGrid(void *dev, float w, float h, float z, unsigned char b8, const FogLitT *lt, const FogCplxFrameT *cf, int i,
-                              int n, const FogGroundT *g, float wv)
+                              int n)
 {
     static FxVtx4 q[(FOG_GRID_COLS - 1) * (FOG_GRID_ROWS - 1) * 6];  // (game thread only)
     static const int kC[6] = { 0, 1, 0, 1, 1, 0 }, kR[6] = { 0, 0, 1, 0, 1, 1 };
@@ -495,7 +629,7 @@ static HRESULT FogCplxLitGrid(void *dev, float w, float h, float z, unsigned cha
                 const unsigned char a = FogCplxVtxA(b8, FogCplxBand(yf, cf->yh, cf->gs));
                 FxVtx4 *v = &q[m++];
                 v->x = x - 0.5f, v->y = y - 0.5f, v->z = z, v->rhw = 1.0f;
-                v->c = (DWORD)(g ? FogGroundVtxA(g, a, wv, x, y) : a) << 24 | (lt->rgb[rr][cc] & 0xFFFFFFu);
+                v->c = (DWORD)a << 24 | FogSrcRgb(lt->rgb[rr][cc], i, a);  // v3.89 FA2: + its rounding offset
                 v->t[0][0] = x / h * rep0 + cf->off[i][0][0], v->t[0][1] = yf * rep0 + cf->off[i][0][1];
                 v->t[1][0] = x / h * rep1 + cf->off[i][1][0], v->t[1][1] = yf * rep1 + cf->off[i][1][1];
                 v->t[2][0] = v->t[2][1] = v->t[3][0] = v->t[3][1] = 0.0f;
@@ -518,16 +652,24 @@ static HRESULT FogCplxLitGrid(void *dev, float w, float h, float z, unsigned cha
 // grids (the same draw calls, the same stencil test per slice); Infrared Vision's lamp stays as it was (v3.84 FIX1 F4: Complex
 // strips with Scatter become FogCplxLitGrid: the strip on the same 17 x 12 lit vertices).
 // v3.81 F2's Scatter glow over depth of field's blur chain is gone from the fog (the chain stays depth of field's)
-// v3.84 CPLX: + gr (Ground Fog's frame, NULL: Off, or not usable this frame, or FogDebug): the fog's slices (not the lamp) become
-// strips of FOG_GR_ROWS rows, thicker near her floor (FogGroundQuad / FogCplxStripG; the same draw calls). NULL: exactly v3.83's draws
-// v3.84 MERGE: a lit slice with Ground Fog takes the ground factor on its 17 x 12 grid's vertices (12 rows, not FOG_GR_ROWS);
-// every slice keeps MASK's stencil test. + wsp: the wisps (fogwisp.inc FogWispDraw) drawn after the slices, BEFORE the field is
+// v3.89 FA: + gr (Ground Fog's frame, NULL: Off, or not usable this frame, or FogDebug): the fog's slices (not the lamp) are bent over
+// her floor (fog_sim.h FogSheetMake, FogSheetDraw; lit ones take Scatter's colours at the same vertices, FogSheetLit; one draw each).
+// The slices go from the farthest to the nearest: the opaque closing slice first, over the sky too.
+// v3.84 MERGE: every slice keeps MASK's stencil test. + wsp: the wisps (fogwisp.inc FogWispDraw) drawn after the slices, BEFORE the field is
 // cleared, so they can test her code (only when her mark went in this frame)
 // v3.84.1 CORE: her mask retired (no plN / mk / maskUsed): every slice tests only the hole mark (FogSliceTest with mask 0, exactly
 // the hole guard as before); the field is touched only when the hole mark goes in (as v3.83 / v3.84 with no mask)
-static int FogDraw(void *dev, const FogPlanT *pl, unsigned rgb, const FogLitT *lit, const FogPlanT *lamp, float holeW, float pw,
+// v3.89 FA: the slices are drawn FAR TO NEAR: the closing slice first (opaque in play: what is behind it is gone at once, with no
+// rounding left over), so a far thing's light never survives 35 thin layers of 8 bits. The closing slice is never noisy; a noise
+// slice draws with n8 (the noise's mean divided out). gr: the slices are bent over her floor (FogSheetDraw). lk: colours per slice.
+// A slice beyond the far plane is drawn (FogSliceZ: the sky). FogDebug keeps near to far (each pixel shows its farthest slice)
+static int FogDraw(void *dev, const FogPlanT *pl, const FogCurveT *crv, const FogLookT *lk, FogLitT *lit, const FogPlanT *lamp, float holeW, float pw,
                    const FogCplxFrameT *cf, const FogGroundT *gr, int wsp, int *quads, int *litQuads)
 {
+    static FogSheetT s_sh;  // (game thread only)
+    static unsigned s_shRgb[FOG_SH_R][FOG_SH_C], s_shFar[FOG_SH_R][FOG_SH_C], s_shMix[FOG_SH_R][FOG_SH_C];
+    const int ty = lk->type && gr && !g_fogDbg, two = ty && lit;  // v3.89 FB: a fog type: a colour and a brightness for every slice
+    int j, litNew = 1;
     FxSurfDesc8 d;
     float p22, p32, w, h, zh = 0.0f;
     int i, ok = 1, pass, holes = holeW < FOG_HOLE_ALL, st8 = 0, cur;
@@ -570,37 +712,53 @@ static int FogDraw(void *dev, const FogPlanT *pl, unsigned rgb, const FogLitT *l
     DofRs(dev, 27 /*ALPHABLENDENABLE*/, 1);
     DofRs(dev, 19 /*SRCBLEND*/, 5 /*SRCALPHA*/);
     DofRs(dev, 20 /*DESTBLEND*/, 6 /*INVSRCALPHA*/);
+    if (gr) FogSheetMake(crv, gr, pl, -gr->vx / gr->vw, -gr->vy / gr->vh, (w - gr->vx) / gr->vw, (h - gr->vy) / gr->vh, lit != NULL, &s_sh);
+    if (two) {  // v3.89 FB: the lamps' light on the nearest and on the farthest colour, once; each slice lies between
+        FogLitBuild(lit, lk->farRgb, lit->scat, lit->spec), FogSheetLit(lit, gr, &s_sh, w, h, s_shFar);
+        FogLitBuild(lit, lk->nearRgb, lit->scat, lit->spec), FogSheetLit(lit, gr, &s_sh, w, h, s_shRgb);
+    }
     cur = -1;  // each slice's stencil test (FogSliceTest: the holes only; read only: write mask 0, every op KEEP), set when it changes
     for (pass = 0; pass < 2 && ok; ++pass) {  // v3.81 F1: 0 the fog, 1 Infrared Vision's lamp (black)
         const FogPlanT *p = pass ? lamp : pl;
-        const DWORD col = pass ? FOG_IR_RGB : rgb & 0xFFFFFFu;
-        const int strips = !pass && cf;  // v3.81 F2: Complex Fog's noise strips (the lamp stays flat)
+        int strips = 0;  // v3.81 F2: Complex Fog's noise strips (the lamp and v3.89's closing slice stay flat): the stages are on
         if (!p) continue;
-        if (strips) FogCplxStates(dev, 1);
-        for (i = 0; i < p->n && ok; ++i) {
+        for (j = 0; j < p->n && ok; ++j) {
+            const DWORD col = pass ? FOG_IR_RGB : FogLookRgb(lk, i = g_fogDbg ? j : p->n - 1 - j, p->n);
+            const int noisy = !pass && cf && i >= p->nz0 && i < p->nz1;  // v3.89 FB: (Complex Fog: every slice but the closing one)
             float z;
             unsigned qrgb;
             unsigned char qb8;
-            FogDbgSlice(g_fogDbg, i, col, p->b8[i], &qrgb, &qb8);  // v3.84 DBG: FogDebug=1: the slice's own hue, a fixed alpha (off: unchanged)
-            if (!qb8 || !FogQuadZ(p->w[i], p22, p32, &z)) continue;  // (beyond the far plane or before the near one: none)
+            if (pass) i = j;
+            FogDbgSlice(g_fogDbg, i, col, noisy ? p->n8[i] : p->b8[i], &qrgb, &qb8);  // v3.84 DBG: FogDebug=1: the slice's own hue, a fixed alpha (off: unchanged)
+            if (!qb8) continue;
+            if (!pass) z = FogSliceZ(1.0f / p->w[i], p22, p32);  // v3.89 FA
+            else if (!FogQuadZ(p->w[i], p22, p32, &z)) continue;  // (beyond the far plane or before the near one: none)
+            if (noisy != strips) ty ? FogTyStates(dev, noisy) : FogCplxStates(dev, noisy), strips = noisy;
+            if (!pass && lit && !two && lit->base != col) FogLitBuild(lit, col, lit->scat, lit->spec), litNew = 1;
             {
                 const int t = FogSliceTest(p->w[i], 0, 0.0f, pw, holes, holeW);  // v3.84.1 CORE: mask 0 (FOGT_NONE / FOGT_HOLES)
                 if (t != cur) FogSliceStencil(dev, t), cur = t;
             }
-            if (strips && lit && !g_fogDbg)  // v3.84 FIX1 (F4): Complex + Scatter: the strip on the lit grid (+ Ground Fog)
-                ok = SUCCEEDED(FogCplxLitGrid(dev, w, h, z, qb8, lit, cf, i, p->n, gr, p->w[i])), ++*litQuads;
-            else if (strips)  // v3.81 F2 Complex (flat colour); v3.84 CPLX: + Ground Fog
-                ok = gr ? SUCCEEDED(FogCplxStripG(dev, w, h, z, qb8, qrgb, cf, i, p->n, gr, p->w[i]))
-                        : SUCCEEDED(FogCplxStrip(dev, w, h, z, qb8, qrgb, cf, i, p->n));
-            else if (!pass && lit && !g_fogDbg)  // v3.84 GRID: lit grid (+ v3.84 MERGE: the ground factor on its vertices)
-                ok = SUCCEEDED(FogLitGrid(dev, w, h, z, qb8, lit, gr, p->w[i])), ++*litQuads;
-            else if (!pass && gr)  // v3.84 CPLX: Ground Fog
-                ok = SUCCEEDED(FogGroundQuad(dev, w, h, z, qb8, qrgb, gr, p->w[i]));
+            if (!pass && ty) {  // v3.89 FB
+                const float gain = noisy ? cf->gain : 1.0f;
+                if (two) FogSheetMix(&s_sh, s_shRgb, s_shFar, p->n > 1 ? (float)i / (float)(p->n - 1) : 0.0f, gain, s_shMix);
+                ok = SUCCEEDED(FogSheetDraw(dev, h, gr, &s_sh, i, p->n, p22, p32, qb8, gain == 1.0f ? qrgb : FogTyScale(qrgb, gain), two ? s_shMix : NULL, noisy ? cf : NULL));
+                if (lit) ++*litQuads;
+            } else if (!pass && gr && !g_fogDbg && s_sh.r0[i] < s_sh.nr - 1) {  // v3.89 FA: Ground Fog, the wavering front
+                if (lit && litNew) FogSheetLit(lit, gr, &s_sh, w, h, s_shRgb), litNew = 0;
+                ok = SUCCEEDED(FogSheetDraw(dev, h, gr, &s_sh, i, p->n, p22, p32, qb8, qrgb, lit ? s_shRgb : NULL, noisy ? cf : NULL));
+                if (lit) ++*litQuads;
+            } else if (noisy && lit && !g_fogDbg)  // v3.84 FIX1 (F4): Complex + Scatter: the strip on the lit grid
+                ok = SUCCEEDED(FogCplxLitGrid(dev, w, h, z, qb8, lit, cf, i, p->n)), ++*litQuads;
+            else if (noisy)  // v3.81 F2 Complex (flat colour)
+                ok = SUCCEEDED(FogCplxStrip(dev, w, h, z, qb8, g_fogDbg ? qrgb : FogSrcRgb(qrgb, i, qb8), cf, i, p->n));
+            else if (!pass && lit && !g_fogDbg)  // v3.84 GRID: lit grid
+                ok = SUCCEEDED(FogLitGrid(dev, w, h, z, qb8, lit, i)), ++*litQuads;
             else
-                ok = SUCCEEDED(DofQuadZ(dev, w, h, z, (DWORD)qb8 << 24 | qrgb, -1e9f, 1e9f));
+                ok = SUCCEEDED(DofQuadZ(dev, w, h, z, (DWORD)qb8 << 24 | (pass || g_fogDbg ? qrgb : FogSrcRgb(qrgb, i, qb8)), -1e9f, 1e9f));
             ++*quads;
         }
-        if (strips) FogCplxStates(dev, 0);
+        if (strips) ty ? FogTyStates(dev, 0) : FogCplxStates(dev, 0);
     }
     if (ok && wsp) FogWispDraw(dev, w, h, pw);  // the wisps after the slices (own fault path; v3.84.1: x 1 - the curve at their depth)
     if (holes || st8) DofStDisarm(dev);  // v3.81 F1: our bits back to zero (a failed cleanup is logged there; DofCtxRestore tries again)
@@ -610,6 +768,7 @@ static int FogDraw(void *dev, const FogPlanT *pl, unsigned rgb, const FogLitT *l
 static void FogFrame(void *dev)
 {
     const int lv = FogRowGet(0);
+    const int ty = FogTyOn(lv);  // v3.89 FB: one of the seven kinds of fog (else Off or Custom, the old rows' fog)
     int phase, play, capture, roomDrawn, r302, gate, gpu, spec, quads = 0, gateLv, cplx, gphase;
     DWORD room;
     float dt, pw = 0.0f, fig[2][2], specK = 1.0f;
@@ -619,8 +778,8 @@ static void FogFrame(void *dev)
     g_pe.now.hook = 1, g_pe.now.k0 = g_fogK;  // v3.88 G: post.inc's pause check line
     FogCrvOff();  // v3.84.1 CORE: FogFrameAlphaAt = 0 unless this frame's slices are drawn (before any early return)
     spec = FogSpecNow();
-    cplx = FxrFogStyle() == FXR_STYLE_COMPLEX && !g_fogCplxOff;  // v3.81 F2: Fog Style
-    gateLv = FogGateLevel(lv, spec);  // v3.81 F1: Infrared Vision's lamp draws with the Fog row Off too
+    cplx = !ty && FxrFogStyle() == FXR_STYLE_COMPLEX && !g_fogCplxOff;  // v3.81 F2: Fog Style
+    gateLv = FogGateLevel(lv != FTY_OFF ? FOG_LOW : FOG_OFF, spec);  // v3.81 F1: Infrared Vision's lamp draws with the Fog row Off too
     if (g_fxOn && g_fx[FX_FILTER] == FXF_SKETCH && gateLv != FOG_OFF) {  // v3.83 FL (E2): no Refined fog under Memo Sketch (Simple
         static int s_skLogged;  // or Complex), as if the Fog row were Off: far edges exist for its edge passes to find (the fog
         if (!s_skLogged++)      // flattened everything past its start to one tone: no line); the Fog rows keep their values
@@ -651,7 +810,7 @@ static void FogFrame(void *dev)
     gpu = BgGpuLevel();
     gphase = FogCutPhase(g_fogCutscenes, phase);  // v3.84 CPLX: In Cutscenes On: a cut-scene (phase 1) is drawn as play
     gate = FogGateSpirit(FogGate(gateLv, play, gphase, roomDrawn, r302, g_dofProbeState, gpu >= BGG_OFF, g_fogFailed),
-                         spec == FOGX_SPIRIT && !cplx);  // v3.81 F2: Complex's layers draw under Spirit Vision (BUILD_PLAN 3)
+                         spec == FOGX_SPIRIT && !cplx && !ty);  // v3.81 F2: Complex's layers draw under Spirit Vision (BUILD_PLAN 3)
     if (gate == FOGG_SPIRIT && !g_fogSpiritSeen) {  // v3.80 E4b: once a session (as depth of field's DF359 line)
         g_fogSpiritSeen = 1;
         Log("fog: Spirit Vision draws: the fog keeps out of it (its edge pass would turn the fog's depth steps into lines; depth of "
@@ -699,33 +858,46 @@ static void FogFrame(void *dev)
     {
         static FogPlanT s_pl;  // (game thread only)
         static FogCurveT s_crv;  // v3.84.1 CORE: this frame's curve (fog_sim.h FogCurveMake)
+        static FogLookT s_look;  // v3.89 FA: what the fog is made of this frame (fog_sim.h; NOTES_FA.md: the contract)
         float holeW, wallW = 0.0f;
-        int shown;
+        int who;
         static FogLitT s_lit;  // v3.84 GRID: Scatter's lamp-lit vertex colours
         static FogCplxFrameT s_cf;  // v3.81 F2
         static FogGroundT s_gr;     // v3.84 CPLX
         const FogCplxFrameT *cf = NULL;
-        const FogLitT *lit = NULL;
+        FogLitT *lit = NULL;
         const FogGroundT *gr = NULL;
         int wsp;  // v3.84 MERGE: the wisps prepared this frame (drawn inside FogDraw)
         const FogPlanT *lamp = NULL;
+        static FogTyTexT s_tyTex;   // v3.89 FB: a type's noise, fixed in the world
         unsigned rgb;
-        int litQuads = 0, scat = FogRowGet(3), litWhy = 0, guard, closed;
-        const int nSl = FogSlicesN(lv, 0, gpu >= BGG_HALF);  // (v3.83's count: Infrared Vision's lamp plan)
-        rgb = FogColour(FogRowGet(2), room >> 16, spec, &specK);
-        if (cplx) specK = FogCplxSpecK(spec);  // v3.81 F2: the layers x the same FOGX k (Spirit Vision 0.35, its pale tint)
-        // v3.84.1 CORE + fix round 1 R1: one curve (fog_sim.h FogCurve*) on an ANCHOR depth = clamp(her depth, 450, 900) moving at
-        // most 60 units a second (FogAnchorStep; FOG_PW_FALLBACK when she is missing, hidden, first person, a cut-scene without
-        // her), her real span inserted as a plateau at her depth this frame when she is found and drawn
-        shown = playerOk && pw > 0.0f && FogPlayerShown();
-        if (!(g_fogAnc > 0.0f)) g_fogCapE = -1.0f;  // (fix round 1c: vCap starts on its target with the anchor)
-        g_fogAnc = FogAnchorStep(g_fogAnc, shown ? pw : FOG_PW_FALLBACK, dt);
-        FogCurveMakeA(cplx, lv, FogRowGet(1), g_fogAnc, shown ? pw : 0.0f, shown, FogSinPitchNow(), g_fogK * specK * FogCutK(g_fogCutT),
-                      &s_crv);  // (Fog Off under Infrared Vision: off)
-        // fix round 1c (the user's card "Fog grows with distance"): the cap on her from her real depth, its extra rate-limited
-        g_fogCapE = FogCapStep(g_fogCapE, s_crv.eT, dt);
-        FogCurveApplyCap(&s_crv, g_fogCapE);
-        FogCurvePlan(&s_crv, gpu >= BGG_HALF, &s_pl);
+        int litQuads = 0, scat, litWhy = 0, guard, closed, noisy = 0, layer = 0;
+        const int nSl = FogSlicesN(FOG_LOW, 0, gpu >= BGG_HALF);  // (v3.83's count: Infrared Vision's lamp plan)
+        if (ty) g_fogTyBreath = FogTyBreath(g_fogTyBreath, dt);  // v3.89 FB (only drawn frames come here: it stands in the pause)
+        FogLookNow(room >> 16, spec, g_fogTyBreath, g_fogTyLayer, &s_look);
+        if (s_look.ground && !g_fogDbg && FogGroundPhaseOk(phase))  // v3.84 CPLX  (v3.89 FB: before the curve: Low Mist asks whether it has a floor)
+            layer = FogGroundFrame(&s_gr, &s_look, playerOk ? pw : 0.0f, playerOk, fig, figOk, &vp);
+        if (ty && s_look.type == FTY_LOW) {
+            const float to = layer ? 1.0f : 0.0f, m = dt / FOG_EASE_S;
+            if (g_fogTyLayerWas < 0.0f || g_fogAnc == 0.0f) g_fogTyLayer = to;  // (the first frame, a camera cut: at once)
+            else g_fogTyLayer = to > g_fogTyLayer ? (g_fogTyLayer + m < to ? g_fogTyLayer + m : to) : g_fogTyLayer - m > to ? g_fogTyLayer - m : to;
+            g_fogTyLayerWas = to;
+            FogLookNow(room >> 16, spec, g_fogTyBreath, g_fogTyLayer, &s_look);
+        }
+        rgb = s_look.nearRgb;
+        StwFogNote(s_look.farRgb);  // v3.89 W: the dark ground outside a room takes the fog's colour (walls.inc)
+        specK = FogVisionK(spec, s_look.weight.level);  // v3.89 FB: by Density too (was FogColour's, FogCplxSpecK's one number)
+        g_fogLampP = s_look.lampP > 0.0f ? s_look.lampP : 2.0f;
+        scat = s_look.scatter;
+        // v3.89 FA: one curve (fog_sim.h FogCurveMakeW) from HER depth; nobody to count from (hidden, missing, a cut-scene without
+        // her): the stand-in depth, reached at 60 units a second from her last place; a camera at her eyes: from the camera
+        who = FogWhoNow(playerOk, pw);
+        g_fogAnc = FogWhereStep(g_fogAnc, who, pw, dt);
+        if (lv != FOG_OFF) FogCurveMakeW(&s_look.weight, g_fogAnc, who != FOGP_NONE, FogSinPitchNow(), g_fogK * specK * FogCutK(g_fogCutT), &s_crv);
+        else s_crv.on = 0;  // (Fog Off under Infrared Vision: its lamp alone)
+        if (ty && s_look.noise && s_crv.on && !g_fogDbg) DofDevCheck(dev), noisy = FogTyNoiseTex(dev, s_look.type, s_look.weight.level, spec);  // v3.89 FB (before any state is saved)
+        if (noisy) FogCurvePlanN(&s_crv, gpu >= BGG_HALF, g_fogTyLut.mean, FTY_FLAT_Y, FTY_NOISE_W, &s_pl);
+        else FogCurvePlan(&s_crv, gpu >= BGG_HALF, &s_pl);
         if (g_fogCutT > 0.0f && s_pl.n > 0) {  // v3.84 CPLX: In Cutscenes: no nearer than 600, nor than the scene's focus x 1.5
             // v3.84.1 CORE: the curve and its slices move out (a translation: FogCurveCutShift), the exported curve with them
             const int sceneOn = *(volatile int *)0x137FA1C != 0 && *(volatile int *)0x137FA10 != 0;  // (dof.inc DofFrame's reads)
@@ -734,7 +906,7 @@ static void FogFrame(void *dev)
             if (phase == 1 && !g_fogCutN++)
                 Log("fog: In Cutscenes: first cut-scene frame drawn: the fog from view depth %.0f (at least %.0f; the scene's focus %s %.0f), "
                     "top x %.2f (Fog %s)", s_crv.wOff, FogCutMinStart(sceneOn, sceneF), sceneOn ? "at" : "off, was", sceneF,
-                    FogCutK(g_fogCutT), kFogName[lv]);
+                    FogCutK(g_fogCutT), kFtyName[lv]);
         }
         if (spec == FOGX_IR && FogIrLampPlan(playerOk ? pw : 0.0f, g_fogK, nSl, &g_fogIrLamp)) lamp = &g_fogIrLamp, g_fogIrLampFrame = g_fxFrame;
         if (s_pl.n <= 0 && !lamp) return;
@@ -754,7 +926,7 @@ static void FogFrame(void *dev)
             if (g_dofHoleProbed) g_fogRoomMem->closed = closed, g_fogRoomMem->wallW = wallW;
             else wallW = g_fogRoomMem->wallW;
         }
-        holeW = FogHoleW(wallW, guard);
+        holeW = FogHoleW(wallW, guard, s_crv.on ? s_crv.pw : 0.0f);  // v3.89 FA: + her depth
         guard = guard || holeW < FOG_HOLE_ALL;  // (the line below: logged when the holes' rule changes)
         if (gate == FOGG_UNGUESS) holeW = g_fogHoleWas, guard = g_fogGuardWas;  // v3.88 G: no step while a wrong guess thins out
         g_fogHoleWas = holeW;
@@ -762,9 +934,9 @@ static void FogFrame(void *dev)
             static volatile LONG s_q;
             if (LogQuota(&s_q, 60))
                 LogV("fog: stage %lX room %lX: %s%.0f; the walls' depth fill is %s", room >> 16, room & 0xFFFF, !guard ?
-                     "no hole mark (no depth estimate; the no-depth pixels take every slice, as v3.83)" : holeW > 0.0f ?
+                     "no hole mark (no depth estimate; the no-depth pixels take every slice, as v3.83)" : wallW > 0.0f ?
                      "the no-depth pixels (open ceiling, sky) fog like the room's far wall at view depth " : "a closed room with no depth "
-                     "estimate: its no-depth walls are left unfogged (no Scatter) ", guard && holeW > 0.0f ? holeW : 0.0f,
+                     "estimate: its no-depth walls fog like a wall at view depth ", guard && holeW > 0.0f ? holeW : 0.0f,
                      (unsigned)g_dofHfWhy < DOFHF_N ? kDofHfWhy[g_dofHfWhy] : "?");
             g_fogGuardWas = guard;
         }
@@ -779,26 +951,28 @@ static void FogFrame(void *dev)
                         "hole guard %s (holes fog to w %.0f), Fog %s, Density %s, %s (%s), light grid hook %s (the grid is not dimmed in the debug view), "
                         "Scatter %s (no lamp term in the debug view), Ground Fog %s (no ground factor in the debug view), In Cutscenes %s "
                         "(cut-scene blend %.2f), Wisps %s (none in the debug view)",
-                        room >> 16, room & 0xFFFF, playerOk ? pw : 0.0f, s_crv.A,
+                        room >> 16, room & 0xFFFF, playerOk ? pw : 0.0f, g_fogAnc,
                         s_pl.n > 0 ? s_pl.w[0] : 0.0f, s_pl.n > 0 ? s_pl.w[s_pl.n - 1] : 0.0f, s_pl.n,
                         s_crv.veil, s_crv.top, s_crv.L, s_crv.F, s_crv.B, g_dofProbeState,
                         kDofProbeName[g_dofProbeVerdict], guard ? "on" : "off", holeW >= FOG_HOLE_ALL ? -1.0f : holeW,
-                        kFogName[lv], kFogDenName[FogRowGet(1)],
-                        cplx ? "Complex" : "Simple", kFogSpecName[spec], g_fogGridOn == 1 && !g_fogGridFault ? "on" : "off",
-                        kFogScatName[scat], kFogGrName[(unsigned)g_fogGround < FOG_GR_N ? g_fogGround : 0],
-                        g_fogCutscenes ? "On" : "Off", g_fogCutT, kWspName[(unsigned)g_fogWisps < WSP_N ? g_fogWisps : 0]);
+                        kFtyName[lv], kFogWName[s_look.weight.level],
+                        ty ? "its own look" : cplx ? "Complex" : "Simple", kFogSpecName[spec], g_fogGridOn == 1 && !g_fogGridFault ? "on" : "off",
+                        kFogScatName[scat], kFogGrName[s_look.ground],
+                        g_fogCutscenes ? "On" : "Off", g_fogCutT, kWspName[(unsigned)s_look.wisps < WSP_N ? s_look.wisps : 0]);
             }
         }
         if (cplx && s_pl.n > 0) DofDevCheck(dev);  // v3.81 F2: a new device forgets the old one's noise first (idempotent)
         if (cplx && s_pl.n > 0 && !g_fogDbg && FogNoiseTex(dev)) {  // v3.81 F2 (no noise texture on this device: Simple, logged once there)
-            FogCplxFrame(&s_cf, s_pl.n, spec, dt);
+            FogCplxFrame(&s_cf, s_pl.n, spec, dt, s_look.wind);
+            s_cf.ty = NULL;
             if (!g_fogCplxOff) cf = &s_cf;
         }
         // v3.84 GRID (the user: "Scattering should scatter the fog not the lights"): Scatter Low / High = the fog lit by the lamps
         // near it (foglit_sim.h), from the light grid's cells of the last frame; anything missing: flat fog (no glow, never an error)
         if (scat != FOGS_OFF) {
-            litWhy = FogLitWhy(g_fogDbg, FogLitK(scat, spec, 0), g_fogGridOn == 1 && !g_fogGridFault,  // v3.84 FIX1 F4: Complex lit too
+            litWhy = FogLitWhy(g_fogDbg, ty ? s_look.litK : FogLitK(scat, spec, 0), g_fogGridOn == 1 && !g_fogGridFault,  // v3.84 FIX1 F4: Complex lit too
                                FogLitFresh(g_fogGridHave, (unsigned)g_fogGridStamp, (unsigned)g_fxFrame), s_pl.n);
+            s_lit.k = ty ? s_look.litK : 0.0f, s_lit.cap = ty ? s_look.litCap : 0.0f;  // v3.89 FB
             if (!litWhy) FogLitBuild(&s_lit, rgb, scat, spec), lit = &s_lit;
             if (litWhy != g_fogLitWhyWas) {
                 static const char *const kW[7] = { "drawn (the fog glows round the lamps)", "the debug view (plain hues)",
@@ -809,14 +983,22 @@ static void FogFrame(void *dev)
                 g_fogLitWhyWas = litWhy;
             }
         }
-        if (s_pl.n > 0 && !g_fogDbg && FogGroundPhaseOk(phase) && FogGroundFrame(&s_gr, playerOk ? pw : 0.0f, playerOk, fig, figOk, &vp)) gr = &s_gr;  // v3.84 CPLX
-        wsp = FogWispPrep(dev, lv, FogRowGet(1), spec, rgb, g_fogK, playerOk ? pw : 0.0f, figOk ? fig : NULL, &vp, dt, phase);  // v3.84 WISP (FIX1 F1: none in a cut-scene)
+        if (s_pl.n > 0 && layer) gr = &s_gr;  // v3.84 CPLX
+        if (s_pl.n > 0 && !g_fogDbg) gr = FogWaveFrame(gr ? &s_gr : NULL, &s_gr, &s_look, &s_crv, playerOk, playerOk ? pw : 0.0f, spec, dt, &vp);  // v3.89 FA2
+        if (noisy && gr && gr->wv.on) {  // v3.89 FB: the banks: where the camera stands in them
+            FogTyWind(g_fogTyWind, s_look.type, spec, dt);
+            FogTyTexMake(&gr->wv, s_look.type, (const float (*)[2])g_fogTyWind, &s_tyTex);
+            s_cf.ty = &s_tyTex, s_cf.gain = g_fogTyLut.gain, cf = &s_cf;
+        } else if (!cplx) s_cf.ty = NULL;
+        if (ty) FogFleckStep(&g_fogFleckMv, s_look.type, dt);
+        wsp = FogWispPrep(dev, lv != FTY_OFF ? s_look.weight.level + 1 : 0, &s_look, spec, g_fogK, playerOk ? pw : 0.0f, figOk ? fig : NULL, &vp, gr, dt, phase);  // v3.84 WISP (FIX1 F1: none in a cut-scene)
+        if (ty && s_look.flecks && phase != 1 && !g_fogDbg && gpu < BGG_HALF && gr && gr->wv.on) wsp |= FogFleckPrep(dev, &s_look, gr, &g_fogFleckMv, g_fogK, spec);  // v3.89 FB: the GPU ladder drops them first
         // v3.84.1 CORE: the wisps (inside FogDraw) and the later sprites read it. Fix round 2 (Codex p2 P2-1): published BEFORE
         // FogDraw (the wisps need it) with this frame's stamp, cleared on every failure: a failed draw here, nothing drawn, or a
         // fault inside FogDraw (DofFrameC's handler -> FogFail -> FogCrvOff). The light grid (0x433F2E) never reads it: its dim is
         // armed below only after FogDraw drew (FogArmSet, cleared at the hook's entry by FogGridVisit)
         if (s_pl.n > 0) FogCrvPublish(&s_crv);
-        if (!FogDraw(dev, &s_pl, rgb, lit, lamp, holeW, playerOk ? pw : 0.0f, cf, gr, wsp, &quads, &litQuads)) {
+        if (!FogDraw(dev, &s_pl, &s_crv, &s_look, lit, lamp, holeW, playerOk ? pw : 0.0f, cf, gr, wsp, &quads, &litQuads)) {
             FogFail("a fog quad could not be drawn");  // (FogFail clears the curve: FogCrvOff)
             return;
         }
@@ -835,18 +1017,27 @@ static void FogFrame(void *dev)
         ++g_fogDrawnN, g_pe.now.fog = quads > 0;  // v3.88 G
         if (!g_fogFirst++) {
             const FogPlanT *lg = s_pl.n > 0 ? &s_pl : &g_fogIrLamp;  // v3.81 F1: Fog Off under Infrared Vision: the lamp's depths
-            Log("fog: first frame drawn (Fog %s, Density %s, Colour %s%s, %s%s): %d quad(s) from view depth %.0f to %.0f (her depth %.0f), "
-                "%.2f ms", kFogName[lv], kFogDenName[FogRowGet(1)], kFogColName[FogRowGet(2)],
-                FogRowGet(2) == FOGC_WORLD ? " (this world's tint)" : "", kFogSpecName[spec], lamp ? ", its lamp's black falloff" : "",
+            Log("fog: first frame drawn (weight %s, at most %.0f %%; Fog %s, Density %s, Colour %s%s, %s%s): %d quad(s) from view depth %.0f to %.0f (her depth %.0f), "
+                "%.2f ms", kFogWName[s_look.weight.level], 100.0f * s_look.weight.ceil, kFtyName[lv], kFogWName[s_look.weight.level], kFttName[FogRowGet(2)],
+                FogRowGet(2) == FTT_WORLD ? " (this world's tint)" : "", kFogSpecName[spec], lamp ? ", its lamp's black falloff" : "",
                 quads, lg->n > 0 ? lg->w[0] : 0.0f, lg->n > 0 ? lg->w[lg->n - 1] : 0.0f, pw,
                 g_dofQf.QuadPart ? (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)g_dofQf.QuadPart : 0.0);
         }
-        if (cf && !g_fogCplxN++)
+        if (cf && !cf->ty && !g_fogCplxN++)
             Log("fog: Complex Fog: first frame drawn: %d noise strip(s) of %d rows (the same draw calls as Simple), from view depth %.0f "
                 "to %.0f, %s (%s)", s_pl.n, FOG_CPLX_ROWS, s_pl.w[0], s_pl.w[s_pl.n - 1], s_cf.gs ? "thick below the horizon" :
                 "flat bands (no horizon)", kFogSpecName[spec]);
+        if (ty) {  // v3.89 FB: once a session for each kind
+            static unsigned s_said;
+            if (!(s_said >> lv & 1u)) {
+                s_said |= 1u << lv;
+                Log("fog: %s, Density %s: first frame drawn: %d layer(s), %s, colours %06X .. %06X, %d wisp(s), %d fleck(s)", kFtyName[lv], kFogWName[s_look.weight.level],
+                    quads, cf ? "banks fixed in the world" : s_look.noise ? "even (no banks: no noise texture or no usable camera)" : "even", s_look.nearRgb, s_look.farRgb,
+                    g_wspDrawn, g_fogFleckDrawn);
+            }
+        }
         if (lit && litQuads > 0 && !g_fogLitN++)
             Log("fog: Scatter %s: first lamp-lit frame: %d slice(s) as 17 x 12 grids from the light grid's cells (lamp term k %.2f, %s)",
-                kFogScatName[scat], litQuads, FogLitK(scat, spec, 0), kFogSpecName[spec]);
+                kFogScatName[scat], litQuads, ty ? s_look.litK : FogLitK(scat, spec, 0), kFogSpecName[spec]);
     }
 }

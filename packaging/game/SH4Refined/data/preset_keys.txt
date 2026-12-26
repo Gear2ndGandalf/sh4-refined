@@ -9,6 +9,7 @@
 [Camera] InvertY
 [Camera] MouseCamera
 [Camera] MouseSensitivity
+[Camera] SeeThrough
 [Camera] Side
 [Camera] TiltDown
 [Camera] TiltSpeed
@@ -212,12 +213,16 @@
 [ScreenEffects] Filter
 [ScreenEffects] FilterStrength
 [ScreenEffects] Fog
+[ScreenEffects] FogCeiling
 [ScreenEffects] FogColour
 [ScreenEffects] FogCutscenes
 [ScreenEffects] FogDensity
 [ScreenEffects] FogGround
 [ScreenEffects] FogScatter
 [ScreenEffects] FogStyle
+[ScreenEffects] FogTint
+[ScreenEffects] FogType
+[ScreenEffects] FogWeight
 [ScreenEffects] FogWisps
 [ScreenEffects] Grading
 [ScreenEffects] Lens

@@ -189,6 +189,13 @@ static void PsWaitAdd(char *list, size_t cap, const char *sect)
 // different = first the undo file's values back (PsUndoApply), then the active pack's settings.ini applied and recorded
 // (PsPackApply: the preset loader's rules: the key table, the skipped machine / folder / key-bind / save-bank / log keys).
 // An undo file with no Pack= line (a v3.73 preset's) records no pack: it is not undone; applying a pack replaces it.
+#include "fogpreset_sim.h"  // v3.89 FB
+static int PsFogCplxNow(void)  // [ScreenEffects] FogStyle as it stands in the ini
+{
+    char b[16];
+    GetPrivateProfileStringA("ScreenEffects", "FogStyle", "", b, sizeof b, g_iniPath);
+    return !_stricmp(b, "Complex");
+}
 static int PsUndoApply(const char *pack, const char *why)  // 1 = every value back (the file deleted); 0 = kept
 {
     char p[MAX_PATH], stem[PS_STEM_MAX + 1] = "", waits[400] = "";
@@ -200,6 +207,7 @@ static int PsUndoApply(const char *pack, const char *why)  // 1 = every value ba
         return 0;
     }
     PsUndoParse(g_psText, strlen(g_psText), &g_psPf, missing, &nm, stem, sizeof stem);
+    PsFogOld(&g_psPf, PsFogCplxNow());  // v3.89 FB: a record v3.88 or earlier wrote
     DtPresetPrepare();  // v3.78 V378-001: a waiting drop table edit is written before the undo values go back over it
     if (g_psPf.rarSeen && !PsRarClear()) {  // v3.80 G3: the record holds the player's whole old [DropRarity]
         ++nFail;
@@ -260,6 +268,7 @@ static int PsApplyCore(const char *set, const char *lab, const char *what, const
     ctx.stem = lab, ctx.n = 0;
     PsParse(g_psText, got, &g_psPf, PsOnSkip, &ctx);
     if (ctx.n > 16) Log("presets: \"%s\": %d more keys skipped", lab, ctx.n - 16);
+    if (PsFogOld(&g_psPf, PsFogCplxNow())) Log("presets: \"%s\": its fog rows are of v3.88 or earlier: read as today's Fog and Fog Density", lab);  // v3.89 FB
     for (i = 0; i < g_psPf.n; ++i) {
         const PkKey *k = &kPkKeys[g_psPf.e[i].pk];
         GetPrivateProfileStringA(k->sect, k->key, "\x01", g_psCurV[i], sizeof g_psCurV[i], g_iniPath);

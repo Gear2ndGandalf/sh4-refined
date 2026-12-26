@@ -4,6 +4,37 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.89.0 (new, not yet tested in game; the last tested version is v3.88.0)
+
+New, not yet tested in game: built and tested offline. It makes the fog new, and it opens walls that stand between the shoulder camera and you.
+
+**What changes by itself after an update**
+- **See Through Walls starts at Wide,** also for you. Off (Options > Controls > Camera > Steering) brings the old camera back.
+- **A fog you had becomes Custom,** with its old rows and the nearest of the new densities. It can look a little different: clearer near you, thicker farther away. A light fog stays light until you choose a Density. Fog Off stays Off.
+- All other settings keep their value.
+
+**Fog**
+- **Fog now has kinds:** Mist, Low Mist, Rolling Fog, Smog, Ash, Rust Haze and Black Fog, each with its own colour, movement and light.
+- **Density is a distance.** At Low, Medium, High and Ultra you see about 25, 10, 4 to 5, or 1 to 2 metres past your character.
+- **Colour** starts at By Type, the kind's own colour. Any other colour tints it.
+- **Complex Fog, Scatter, Wisps and Ground Fog** work with Custom only. With the other kinds they are grey.
+- **Nothing shines through thick fog any more.** Lamps, windows and far shadows are gone behind it, whatever colour filter, brightness or contrast you use.
+- **Ground Fog is repaired.** It lies on the floor, on stairs and slopes too, and High no longer thins the fog in the distance.
+- **You stay readable in thick fog,** also with a close camera.
+- **Night Vision, Night Mono, Thermal Vision and Spirit Vision** show the fog by its Density. They still see farther than you do without them.
+
+**See Through Walls** (Options > Controls > Camera > Steering, and the page Camera of the floating menu)
+- When a wall or a pillar stands between the shoulder camera and you, it opens in a soft oval, so that you stay visible. The camera no longer has to move right up to your back.
+- Choose Off, Small or Wide.
+- Doors, items, enemies and floors never open. Item Shine and enemy health bars keep working while the camera is behind a wall.
+
+**Known limits**
+- First person at Ultra: past about 2 metres the screen is one flat colour.
+- A camera high above you at Ultra: the floor beside you stays visible.
+- See Through Walls works with SH4 Refined's shoulder camera only. It does nothing with the game's own cameras, in cut-scenes, in Room 302, or while Playable Eileen's camera has the view.
+- Outdoors the sky could turn dark, or take the fog's colour, while the camera stands behind something solid. If you see that, set See Through Walls to Off.
+- Ultra is the most expensive Density. How much it costs in the game has not been measured.
+
 ## v3.88.0 (tested in game 2026-12-25)
 
 Built and tested offline, then played after the release: the repairs work. It repairs what the first test of v3.87.0 found, and adds samples to the floating menu. No value in your settings file is changed.

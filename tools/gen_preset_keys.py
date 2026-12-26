@@ -67,6 +67,11 @@ PLACEHOLDER = '...'  # a value label that stands for "the steps between", not a 
 # (v3.79 renamed Ammo Saver Normal -> Off and Grab Escape Stock -> Normal; v3.80 Toggle Vision reads the old On / 1 as Spirit Vision)
 KEEP_WORDS = {('gameplay', 'ammosaver'): ['Normal'], ('gameplay', 'grabbreaker'): ['Stock'], ('gameplay', 'spiritkey'): ['On', '1'],
               ('gameplay', 'cursemeter'): ['Companion', 'On']}  # v3.86 U6: Curse Meter is Off / Always / With Curse; both old names read as Always
+# v3.89 FB: keys no row stores any more, with the words they had: a preset, a pack or an undo record of an older version still brings them
+# (preset_sim.h PsFogOld turns the fog's two into today's keys, so neither is ever written); + the hidden FogCeiling those two can ask for
+LEGACY_KEYS = [('ScreenEffects', 'Fog', '|Off|Low|Medium|High|Ultra|Thick|'), ('ScreenEffects', 'FogDensity', '|Low|Medium|High|Very High|Closest|'),
+               ('ScreenEffects', 'FogCeiling', '|0|25|50|75|'),
+               ('ScreenEffects', 'FogColour', '|World|Grey|White|Black|Brown|Green|Blue|Red|')]  # (Custom's colour: the row Fog Colour names FogTint)
 # v3.80 L0: [DropRarity] <Item> (LAYOUT_380 3.4): one line per item, sparse; a weapon may also say Weapon (the By Share value)
 DROPRARITY_WORDS = '|Common|Uncommon|Rare|Legendary|Mythic|Weapon|'
 
@@ -263,6 +268,8 @@ def build():
     # v3.78 DT378: the 26 [DropTable] keys (no Options row yet: stage 3 adds the pages, whose rows then list the same keys)
     for key in drop_keys():
         table.setdefault(('droptable', key.lower()), {'sect': 'DropTable', 'key': key, 'rule': ('PKV_DROPROW', None, 0.0, 0.0), 'where': 'droptable_sim.h'})
+    for sect, key, words in LEGACY_KEYS:  # v3.89 FB
+        table.setdefault((sect.lower(), key.lower()), {'sect': sect, 'key': key, 'rule': ('PKV_ENUM', words, 0.0, 0.0), 'where': 'an older version'})
     return table, denied, forms
 
 
