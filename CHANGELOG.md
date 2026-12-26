@@ -4,9 +4,9 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
-## v3.90.0 (new, not yet tested in game; the last tested version is v3.88.0)
+## v3.90.0 (tested in game 2026-12-26)
 
-New, not yet tested in game: built and tested offline. It repairs what the first test of v3.89.0 found, repairs a crash of the original game, and tidies the HUD rows and the floating menu.
+Built and tested offline, then played on 2026-12-26: it works. One fault was found: Low Mist climbs the stairs with you; v3.91.0 repairs it. This version repairs what the first test of v3.89.0 found, repairs a crash of the original game, and tidies the HUD rows and the floating menu.
 
 **Fog**
 - **Low Mist is smooth.** The hard lines on walls, ceilings and beams are gone, and so is the cloud pattern that looked like a decal. The mist lies on the floor with a soft top edge. The air above it is clear at every Density, also at Ultra.
@@ -32,9 +32,9 @@ New, not yet tested in game: built and tested offline. It repairs what the first
 **What changes by itself after an update**
 - The words and the order of two HUD rows, the look of the floating menu, and the HUD under Red Remains, as above. All settings keep their value.
 
-## v3.89.0 (new, not yet tested in game; the last tested version is v3.88.0)
+## v3.89.0 (tested in game 2026-12-26, as a part of v3.90.0)
 
-New, not yet tested in game: built and tested offline. It makes the fog new, and it opens walls that stand between the shoulder camera and you.
+Built and tested offline, then played on 2026-12-26: it works. It makes the fog new, and it opens walls that stand between the shoulder camera and you.
 
 **What changes by itself after an update**
 - **See Through Walls starts at Wide,** also for you. Off (Options > Controls > Camera > Steering) brings the old camera back.

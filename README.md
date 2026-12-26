@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.90.0 (new, not yet tested in game; the last tested version is v3.88.0)**
+**Current version: v3.90.0 (tested in game 2026-12-26)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -58,7 +58,7 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 - Invisible Body no longer shows you for a moment. It hides Playable Eileen's own weapons too.
 - A crash of the original game is repaired: a Gum Head that was following the call of a monster that had just vanished could close the game.
 - Charge Ring reads Off, Charging, On, and Regen Effect reads Off, Healing, On. The floating menu always has the Flat look, and Red Remains no longer turns the HUD grey.
-- Not yet tested in game. The last tested version is v3.88.0.
+- Tested in game on 2026-12-26, after the release: it works. One known fault: Low Mist climbs the stairs with you; the next version repairs it.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).
