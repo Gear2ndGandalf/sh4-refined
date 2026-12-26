@@ -182,10 +182,29 @@ static void Focus(void)
     // the window by its title; the cross; an icon
     Start(); At(G.head.x + 40, G.head.y + 20); Do(B(ML), 16); T(U.grab == MFH_TITLE); At(G.head.x - 400, G.head.y + 20); Do(B(ML), 16); T(U.px < 0.5f); T(Do(0, 16) & MFE_PLACE); T(!U.grab);
     At(G.cross.x + 5, G.cross.y + 5); T(Do(B(ML), 16) & MFE_CLOSE); Do(0, 16); At(G.rail.x + 20, G.rail.y + (12 + 49 * 4 + 20) * G.u); T(Do(B(ML), 16) & MFE_PAGE); T(U.page == 4); Do(0, 16);
-    // the wheel over a value, over a label; the wheel button short and long
-    Start(); MfTrackBox(&G, 0, &b); At(b.x + 9, b.y + 9); I.wheel = 1; Do(0, 16); T(g_v[2] == 51); I.wheel = -1; Do(0, 16); T(g_v[2] == 50);
-    Do(B(MM), 16); Do(0, 100); T(U.focus == 2 && g_v[2] == 50); g_v[0] = 40, U.focus = 0, I.moved = 0; Do(B(MM), 16); Do(0, 100); T(g_v[0] == 100);
-    g_v[0] = 40; Do(B(MM), 16); Do(B(MM), 300); T(U.hide); Do(0, 16); T(!U.hide && g_v[0] == 40); Do(B(X), 16); T(U.hide); Do(B(X) | B(PR), 16); T(g_v[0] == 50 && U.hide); Do(0, 16); T(!U.hide);
+    // v3.88 M: the wheel turns a dial; over a bar, a switch, a choice, a line of a list or a label it changes nothing; pressing it does nothing
+    Start(); for (k = 0; k < (RN - 2) * 5; ++k) {
+        MfPickBox(&G, k / 5, &b); At(k % 5 ? b.x + (0.08f + 0.28f * (float)(k % 5 - 1)) * b.w : G.rows.x + 20, b.y + 0.5f * b.h);
+        I.wheel = k & 1 ? 1 : -1; Do(0, 16); I.wheel = k & 1 ? 1 : -1; Do(0, 300); T(g_v[2] == 50 && g_v[3] == 0 && g_v[4] == 1 && g_v[5] == 1 && g_v[0] == 100 && U.ask < 0);
+    }
+    for (k = 0; k < 9; ++k) T(!g_live[k] && !g_save[k]);
+    MfDialAt(&G, 0, 2, &cx, &cy, &r); At(cx, cy - 0.8f * r); I.wheel = 1; Do(0, 16); T(g_v[0] == 110); I.wheel = -1; Do(0, 16); I.wheel = -1; Do(0, 16); T(g_v[0] == 90 && !U.scroll); Do(0, 700); T(g_save[0] == 1);
+    U.focus = 0, I.moved = 0; for (k = 0; k < 2; ++k) { Do(B(MM), 16); Do(B(MM), k ? 600 : 50); T(!U.hide); Do(0, 100); T(g_v[0] == 90 && !U.hide); }
+    U.focus = 5; Tap(B(PR)); T(U.ask == 5); Do(B(MM), 16); Do(0, 16); T(U.ask == 5 && g_v[5] == 1); Tap(B(B));       // not even a question goes away
+    U.focus = 0, g_v[0] = 40; Tap(B(Y)); T(g_v[0] == 100); g_v[0] = 40; Do(B(X), 16); T(U.hide); Do(B(X) | B(PR), 16); T(g_v[0] == 50 && U.hide); Do(0, 16); T(!U.hide);
+    // a click on a choice's word goes on, wherever on it; only the left arrow steps back
+    Start(); MfPickBox(&G, 2, &b); for (k = 0; k < 8; ++k) { static const float kAt[8] = { 0.2f, 0.35f, 0.49f, 0.51f, 0.7f, 0.85f, 0.97f, 0.5f }; const float v = g_v[4]; At(b.x + kAt[k] * b.w, b.y + 0.5f * b.h); Do(B(ML), 16); Do(0, 16); T(g_v[4] == (float)(((int)v + 1) % 4)); }
+    for (k = 0; k < 4; ++k) { const float v = g_v[4]; At(b.x + (1 + 5 * (float)k) * G.u, b.y + 0.5f * b.h); Do(B(ML), 16); Do(0, 16); T(g_v[4] == (float)(((int)v + 3) % 4)); }
+    // a question by mouse: a click anywhere on its word is the yes (not within 300 ms), the left arrow asks about the word before
+    for (k = 0; k < 7; ++k) {
+        static const float kAt[7] = { 0.12f, 0.25f, 0.4f, 0.5f, 0.7f, 0.9f, 0.99f };
+        Start(); MfPickBox(&G, 3, &b); At(b.x + 0.9f * b.w, b.y + 0.5f * b.h); Do(B(ML), 16); T(U.ask == 5 && U.askTo == 2 && g_v[5] == 1); Do(0, 16);
+        At(b.x + kAt[k] * b.w, b.y + 0.5f * b.h); Do(B(ML), 16); T(U.ask == 5 && U.askTo == 2 && !g_save[5]); Do(0, 400); T(U.ask == 5);
+        Do(B(ML), 16); T(U.ask < 0 && g_v[5] == 2 && g_save[5] == 1); Do(0, 16); Do(B(ML), 16); T(U.ask == 5 && U.askTo == 3 && g_v[5] == 2); Do(0, 400);
+        At(b.x + (2 + 3 * (float)k) * G.u, b.y + 0.5f * b.h); Do(B(ML), 16); T(U.ask < 0 && g_v[5] == 2); Do(0, 400); Do(B(ML), 16); T(U.ask == 5 && U.askTo == 1 && g_v[5] == 2 && g_save[5] == 1); Do(0, 16);
+    }
+    // a dial's number: held for a while, a little off its middle: nothing; moved out to the ring it turns
+    Start(); MfDialAt(&G, 0, 2, &cx, &cy, &r); At(cx + 6, cy - 5); Do(B(ML), 16); for (k = 0; k < 20; ++k) { At(cx + 6 - 0.5f * (float)k, cy - 5); Do(B(ML), 16); T(g_v[0] == 100); } At(cx, cy - 0.9f * r); Do(B(ML), 16); T(g_v[0] == 150); Do(0, 16); T(g_save[0] == 1);
     // another window in front in the middle of a drag
     MfTrackBox(&G, 0, &b); At(b.x + 9, b.y + 9); Do(B(ML), 16); k = g_save[2]; MfUiDrop(&U, g_t); T(!U.grab && U.ask < 0 && g_save[2] == k + 1); Do(0, 16);
 }
@@ -232,7 +251,7 @@ static void Long(void)  // Travel: 212 rooms in 10 groups
 {
     static MfRow item, head;
     int i, big, s, c0 = 0, c1 = 0;
-    MfRep r = { 0 }; MfWheel w = { 0 };
+    MfRep r = { 0 };
     Start(); item = kRow[7], head = kRow[6];
     g_rp[0] = &kRow[4], g_kd[0] = MF_CHOICE;
     for (i = 1; i < 223; ++i) g_rp[i] = (i - 1) % 22 ? &item : &head, g_kd[i] = (i - 1) % 22 ? MF_ITEM : MF_HEAD;
@@ -245,13 +264,15 @@ static void Long(void)  // Travel: 212 rooms in 10 groups
     I.wheel = -5; At(G.rows.x + 20, G.rows.y + 30); s = U.scroll; Do(0, 16); T(U.scroll > s && MfCanFocus(&P, U.focus) && U.focus >= U.scroll && U.focus < U.scroll + G.vis);
     I.wheel = -999; At(5, 5); Do(0, 500); T(U.scroll == 223 - G.vis && U.focus >= U.scroll); I.wheel = 999; Do(0, 500); T(!U.scroll && U.focus < G.vis && MfCanFocus(&P, U.focus));
     At(G.bar.x + 1, G.bar.y + G.bar.h - 1); Do(B(ML), 16); T(U.grab == MFH_SCROLL); At(0, 9999); Do(B(ML), 16); T(U.scroll == 223 - G.vis); At(0, -9999); Do(B(ML), 16); T(!U.scroll); Do(0, 16); T(!U.grab);
+    // v3.88 M: the chosen row stays in the part shown while the bar is dragged; a line under a heading stays where it is when the list is built again
+    U.focus = 2, U.scroll = 0; At(G.bar.x + 1, G.bar.y + 1); Do(B(ML), 16); for (i = 0; i <= 40; ++i) { At(0, G.bar.y + G.bar.h * (float)i / 40.0f); Do(B(ML), 16); T(U.focus >= U.scroll && U.focus < U.scroll + G.vis && MfCanFocus(&P, U.focus)); } Do(0, 16); T(U.focus > 200);
+    U.focus = 24, U.scroll = 24; MfUiFit(&U, &P, &G); T(U.scroll == 24 && U.focus == 24); U.scroll = 40; MfUiFit(&U, &P, &G); T(U.scroll <= 24 && U.scroll + G.vis > 24);
     // the list grows shorter under the focus (another World)
     U.focus = 222; P.n = 30; MfUiFit(&U, &P, &G); T(U.focus == 29 && U.scroll == 30 - G.vis); P.n = 0; MfUiFit(&U, &P, &G); T(U.focus == -1); T(!Tap(B(A)) && !Tap(B(PD)) && !Tap(B(Y)) && !Tap(B(PR)));
     // repeats: 400 ms, then a step each `slow`; after 1.5 s the fast ones; a gap starts it anew
     T(MfRepStep(&r, 1, 1, 0, 80, 33, &big) == 1 && !MfRepStep(&r, 1, 0, 200, 80, 33, &big) && !MfRepStep(&r, 1, 0, 399, 80, 33, &big) && MfRepStep(&r, 1, 0, 400, 80, 33, &big) == 1 && !big && !MfRepStep(&r, 1, 0, 470, 80, 33, &big) && MfRepStep(&r, 1, 0, 480, 80, 33, &big));
     for (i = 490; i < 1700; i += 10) c0 += MfRepStep(&r, 1, 0, (unsigned)i, 80, 33, &big), c1 += big; T(c0 > 12 && c0 < 25 && c1 > 2 && c1 < 8);
     T(!MfRepStep(&r, 1, 0, 9000, 80, 33, &big) && !MfRepStep(&r, 1, 0, 9100, 80, 33, &big)); T(MfRepStep(&r, -1, 0, 9110, 80, 33, &big) == -1);
-    T(MfWheelMode(&w, 0, 0) == 1 && MfWheelMode(&w, 1, 300) == 1 && MfWheelMode(&w, 1, 600) == 1 && MfWheelMode(&w, 1, 1100) == 2);
 }
 static void Values(void)
 {

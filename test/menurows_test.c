@@ -42,6 +42,7 @@ static const char *f_why;
 static int f_copyNo, f_copies;
 static int McSaveCopyOnce(void) { ++f_copies; if (f_copyNo) { strcpy_s(f_said, sizeof f_said, "Refused"); return 0; } return 1; }
 static int MfOpen(void) { return 1; }
+static int MfEditPending(void) { return 0; }
 static int MfFocusPage(void) { return -1; }
 static void MfSay(const char *t) { strcpy_s(f_said, sizeof f_said, t); }
 static void MfCloseSoon(void) { ++f_close; }
@@ -80,7 +81,7 @@ static int IsCheat(int id) { int i; for (i = 0; i < (int)(sizeof kCheat / sizeof
 // ---- 1. every row of every page as data
 static void TestPages(void)
 {
-    static const char *const kPage[MFP_N] = { "Henry", "Items", "Enemies", "Camera", "Picture", "HUD", "Travel", "Eileen", "Settings" };
+    static const char *const kPage[MFP_N] = { "Player", "Items", "Enemies", "Camera", "Picture", "HUD", "Travel", "Eileen", "Settings" };
     int seen[MC_N] = { 0 };
     int p, i, j, k;
     for (p = 0; p < MFP_N; ++p) {
@@ -272,6 +273,34 @@ static void TestDefaults(void)
     printf("  %d normal values equal the ones of a new SH4Refined.ini\n", n);
 }
 // ---- 5. grey reasons, custom Side, actions, the angle
+// v3.88 M: "you", not "Henry": the player may be playing as Eileen. The width as GDI measures EB Garamond (third_party\\fonts), in menu units
+static float WordW(const char *s, float h)
+{
+    static HDC dc; static HFONT f; SIZE z;
+    if (!dc) {
+        AddFontResourceExA("..\\third_party\\fonts\\EBGaramond\\EBGaramond[wght].ttf", FR_PRIVATE, 0);
+        dc = CreateCompatibleDC(NULL), f = CreateFontA(-1000, 0, 0, 0, 400, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, "EB Garamond"), SelectObject(dc, f);
+        { char n[64] = ""; GetTextFaceA(dc, sizeof n, n); CK(!strcmp(n, "EB Garamond"), "the font is %s", n); }
+    }
+    return GetTextExtentPoint32A(dc, s, (int)strlen(s), &z) ? (float)z.cx * h / 1000.0f : 1e9f;
+}
+#define MF_ROWQ (402.0f - MF_LABEL - 24.0f)  // menu_sim.h, the row that asks: x1 - t.x - 24 u
+static void TestPlayer(void)
+{
+    const MfRow *r; int i, p; float w;
+    static const char *const kNote[] = { "You are busy now", "You are dying", "A scene has control", "A wall is in the way here" };
+    CK(!strcmp(kMfPage[MFP_HENRY], "Player") && (w = WordW("Player", 34.0f)) <= 200.0f && (w = WordW("Player", 18.0f)) <= 46.0f, "the page name: %s, %.0f", kMfPage[MFP_HENRY], w);
+    r = Find(MFP_HENRY, "Player Size"); CK(r && !strcmp(r->help, "Looks only. Normal in Room 302 and in cutscenes.") && (w = WordW(r->label, 22.0f)) <= 140.0f, "Player Size");
+    r = Find(MFP_HENRY, "Invisible Body"); CK(r && !strcmp(r->help, "You are not drawn. Enemies still find you.") && (w = WordW(r->help, 21.0f)) <= 402.0f, "Invisible");
+    r = Find(MFP_ENEMIES, "Ignore Player"); CK(r && (w = WordW(r->label, 24.0f)) <= 242.0f, "Ignore Player");
+    r = Find(MFP_SETTINGS, "Frame Rate"); CK(r && !strcmp(r->help, "More is smoother. Above 60 needs a fast PC.") && (w = WordW(r->help, 21.0f)) <= 402.0f, "Frame Rate");
+    CK((w = WordW("Normal? Confirm again", 24.0f)) <= MF_ROWQ, "the question beside the left arrow: %.0f u", w);
+    for (i = 0; i < 4; ++i) CK((w = WordW(kNote[i], 21.0f)) <= 402.0f, "%s: %.0f", kNote[i], w);
+    for (p = 0; p < MFP_N; ++p) for (i = 0; i < g_mrCount[p]; ++i) {  // (Voice Volume names two characters' voices)
+        r = &g_mrDef[g_mrFirst[p] + i];
+        CK(r->arg == MO_VOICE || !strstr(r->label, "Henry") && (!r->help || !strstr(r->help, "Henry")), "%s: %s", r->label, r->help ? r->help : "");
+    }
+}
 static void TestRest(void)
 {
     const MfRow *r;
@@ -488,7 +517,7 @@ int main(int argc, char **argv)
 #ifdef MCP_MAXLEN
     printf("unit M4\n"); TestM4();
 #endif
-    printf("rest\n"); TestRest();
+    printf("rest\n"); TestRest(); TestPlayer();
     printf("F7\n"); TestShotKey();
     for (k = 0; k < MR_DEFS; ++k) CK(g_mrDef[k].kind != MF_CHOICE || g_mrDef[k].names, "%s: no room for its words", g_mrDef[k].label);
     TestPages();  // and once more after everything was turned

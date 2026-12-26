@@ -9,7 +9,15 @@
 // DofCtxSave / DofCtxRestore (DofFrameC's handler: DofCtxRescue). It runs before DofFrame's early returns, so it works with
 // In Play Off, and it runs the room's depth probe itself when depth of field does not (shared verdict: flat or player-only
 // depth = no fog in this room, logged).
-static float g_fogK;                     // the eased strength 0..1 (fog_sim.h FogEase)
+static float g_fogK;                     // the eased strength 0..1 (fog_sim.h FogGateStep: its contract, v3.88 G)
+static FogGateMem g_fogGm = FOG_GATE_MEM0;  // v3.88 G: the last frame's gate ...
+static LONG g_fogGmFrame = -1;           // ... and its g_fxFrame
+#define FOG_GAP_N 30                     // v3.88 G: this many pictures without this hook: a load, a movie, the title (as "not in play")
+static FogRoomsT g_fogRooms;             // v3.88 G: what each room's depth probe said in this session ...
+static FogRoomT *g_fogRoomMem;           // ... this room's entry (NULL: its first visit, not answered yet)
+static int g_fogRoomSaid;                // ... this visit's answer is in it
+static float g_fogHoleWas = FOG_HOLE_ALL;  // v3.88 G: the hole depth of the last drawn frame (FOGG_UNGUESS keeps it)
+static float FogStrengthNow(void) { return g_fogK; }  // v3.88 G: post.inc's pause check line
 static LONGLONG g_fogLastT;
 static int g_fogFailed;                  // a fault or a failed draw: off for the session
 static int g_fogGateWas = -1;            // the last gate logged in this room
@@ -605,9 +613,10 @@ static void FogFrame(void *dev)
     int phase, play, capture, roomDrawn, r302, gate, gpu, spec, quads = 0, gateLv, cplx, gphase;
     DWORD room;
     float dt, pw = 0.0f, fig[2][2], specK = 1.0f;
-    int figOk = 0, playerOk = 0;
+    int figOk = 0, playerOk = 0, sketch = 0;
     Viewport8 vp;
     LARGE_INTEGER t0, t1;
+    g_pe.now.hook = 1, g_pe.now.k0 = g_fogK;  // v3.88 G: post.inc's pause check line
     FogCrvOff();  // v3.84.1 CORE: FogFrameAlphaAt = 0 unless this frame's slices are drawn (before any early return)
     spec = FogSpecNow();
     cplx = FxrFogStyle() == FXR_STYLE_COMPLEX && !g_fogCplxOff;  // v3.81 F2: Fog Style
@@ -616,11 +625,14 @@ static void FogFrame(void *dev)
         static int s_skLogged;  // or Complex), as if the Fog row were Off: far edges exist for its edge passes to find (the fog
         if (!s_skLogged++)      // flattened everything past its start to one tone: no line); the Fog rows keep their values
             Log("fog: Memo Sketch draws: no fog under it (its edge passes need the far walls' steps; the Fog rows keep their values)");
-        gateLv = FOG_OFF;
+        gateLv = FOG_OFF, sketch = 1;
     }
     g_fogWantsFill = 0;
+    if (g_fxFrame - g_fogGmFrame > FOG_GAP_N) FogGateNone(&g_fogGm, FOGG_NOTPLAY);  // v3.88 G: a load or a movie lay between
+    g_fogGmFrame = g_fxFrame;
     if (gateLv == FOG_OFF || g_fogFailed) {  // Off: nothing read, nothing drawn (depth of field exactly as v3.79)
         g_fogK = 0.0f, g_fogLastT = 0, g_fogCutT = 0.0f, g_fogAnc = 0.0f;
+        FogGateNone(&g_fogGm, sketch ? FOGG_SPIRIT : FOGG_OFF);  // v3.88 G (Memo Sketch switched off: the fog at once, as Spirit Vision)
         return;
     }
     phase = *(volatile int *)0xFD5C20, capture = *(volatile int *)0x12E3E2C == 1, play = FxGameplay();
@@ -632,7 +644,9 @@ static void FogFrame(void *dev)
     g_fogLastT = t0.QuadPart;
     if (play) {
         DofRoomTick(room);  // (idempotent: DofFrame's own call then finds the room already set)
-        if (room != g_fogRoom) g_fogRoom = room, g_fogElig = 0, g_fogGateWas = -1, g_fogRoomOff = 0, g_fogGuardWas = -1, g_fogAnc = 0.0f;
+        if (room != g_fogRoom) g_fogRoom = room, g_fogElig = 0, g_fogGateWas = -1, g_fogRoomOff = 0, g_fogGuardWas = -1, g_fogAnc = 0.0f,
+            g_fogGm.fresh = 1, g_fogRoomSaid = 0, g_fogRoomMem = FogRoomFind(&g_fogRooms, room);  // v3.88 G
+        if (g_dofProbeState && !g_fogRoomSaid) g_fogRoomSaid = 1, g_fogRoomMem = FogRoomSay(&g_fogRooms, room, g_dofProbeState);
     }
     gpu = BgGpuLevel();
     gphase = FogCutPhase(g_fogCutscenes, phase);  // v3.84 CPLX: In Cutscenes On: a cut-scene (phase 1) is drawn as play
@@ -643,11 +657,12 @@ static void FogFrame(void *dev)
         Log("fog: Spirit Vision draws: the fog keeps out of it (its edge pass would turn the fog's depth steps into lines; depth of "
             "field keeps out too; the Fog row says \"Not with Spirit Vision.\")");
     }
-    if (gate == FOGG_PROBEWAIT || gate == FOGG_ON || FogGateSoft(gate)) {
+    gate = FogGateGuess(&g_fogGm, gate, gpu < BGG_OFF && FogRoomGuess(&g_fogRooms, g_fogRoomMem), g_fogK);  // v3.88 G: PROBEWAIT -> ENTER, ROOMOFF -> UNGUESS
+    if (gate == FOGG_PROBEWAIT || FogGateDraws(gate)) {
         if (FAILED(((Viewport_t)VT(dev, FXV_GETVP))(dev, &vp)) || !FxOnBackBuffer(dev)) return;
         playerOk = DofPlayer(&vp, &pw, fig, &figOk);
     }
-    if (gate == FOGG_PROBEWAIT) {  // depth of field's probe only runs while its gate is on: with In Play Off the fog runs it
+    if (gate == FOGG_PROBEWAIT || gate == FOGG_ENTER) {  // depth of field's probe only runs while its gate is on: with In Play Off the fog runs it
         const int dofGate = DofGateSpirit(DofGateRows(DofPlayGet(), DofCutGet(), play, phase, roomDrawn, r302),
                                           DofSpiritNow(), g_dofSpiritKeep);
         ++g_fogElig;
@@ -657,12 +672,13 @@ static void FogFrame(void *dev)
             memcpy(figc, fig, sizeof figc);
             DofProbeStep(dev, room, pw, figc, figOk, &vp, "fog");
             gate = FogGateSpirit(FogGate(gateLv, play, gphase, roomDrawn, r302, g_dofProbeState, gpu >= BGG_OFF, g_fogFailed), 0);
+            gate = FogGateGuess(&g_fogGm, gate, gpu < BGG_OFF && FogRoomGuess(&g_fogRooms, g_fogRoomMem), g_fogK);  // v3.88 G
         }
     }
-    g_fogWantsFill = FogGateDraws(gate);  // v3.81 F1: DofFrame asks the next room draw for the walls' capture (one frame late)
-    if (gate != g_fogGateWas) {  // each change of reason once per room (verbose; the room-off one always)
+    g_fogWantsFill = FogGateWants(gate);  // v3.88 G (was FogGateDraws): 1 in the pause too  // v3.81 F1: DofFrame asks the next room draw for the walls' capture (one frame late)
+    if (gate != g_fogGateWas && !(gate == FOGG_ROOMOFF && g_fogGateWas == FOGG_UNGUESS)) {  // v3.88 G: UNGUESS said it  // each change of reason once per room (verbose; the room-off one always)
         static volatile LONG s_q, s_q2;
-        if (gate == FOGG_ROOMOFF) {
+        if (gate == FOGG_ROOMOFF || gate == FOGG_UNGUESS) {
             g_fogRoomOff = 1;
             if (LogQuota(&s_q2, 30))
                 Log("fog: stage %lX room %lX: off in this room: the depth probe found %s (flat or player-only depth; the Fog row "
@@ -672,9 +688,12 @@ static void FogFrame(void *dev)
         }
         g_fogGateWas = gate;
     }
-    g_fogK = FogEase(g_fogK, gate, dt);
-    g_fogCutT = FogCutEase(g_fogCutT, g_fogCutscenes && phase == 1 && gate == FOGG_ON, dt);  // v3.84 CPLX: the close-up rule blends in
-    if (!(g_fogK > 0.0f)) g_fogAnc = 0.0f;  // fix round 1 R1: the fog faded out: the anchor starts again on its target
+    // v3.88 G: the strength and the close-up rule's blend (held in the pause, in full in the first frame after it: the contract there)
+    FogGateStep(&g_fogGm, gate, g_fogCutscenes, phase, dt, &g_fogK, &g_fogCutT);
+    g_pe.now.gate = gate;
+    if (gate == FOGG_PAUSE && FogLitFresh(g_fogGridHave, (unsigned)g_fogGridStamp, (unsigned)g_fxFrame))
+        g_fogGridStamp = g_fxFrame;  // v3.88 G: the lamps stand too: Scatter's light is there in the first live frame (was one flat frame)
+    if (!(g_fogK > 0.0f) || g_fogGm.snap) g_fogAnc = 0.0f;  // (v3.88 G: + the camera cut)  // fix round 1 R1: the fog faded out: the anchor starts again on its target
     if (!FogFrameDraws(g_fogK, roomDrawn, g_dofProbeState, gpu >= BGG_OFF, gate)) return;  // (fix round 1 R4: fog_sim.h, tested)
     g_bgGpuDofStamp = g_bgFrameNo;  // (the GPU ladder's depth levels are useful while the fog draws)
     {
@@ -723,15 +742,22 @@ static void FogFrame(void *dev)
         // v3.81 F1 (NOTES_B 1, the One Truth room's hard line): the walls' depth fill BEFORE the slices (it ran only inside DofFrame,
         // after the fog, and not at all with depth of field Off). Strictly sequential: DofHfRun saves and puts back g_dofCtx itself,
         // then FogDraw saves its own. DofFrame skips its call this frame (g_dofHfDoneFrame)
-        if (g_dofHfDoneFrame != g_fxFrame) DofHfRun(dev, room, 0, 0, 1);  // v3.86 PV2: (pvlive.inc PvvBegin ran it already in a pause's frame)
+        if (g_dofHfDoneFrame != g_fxFrame && gate != FOGG_UNGUESS) DofHfRun(dev, room, 0, 0, 1);  // v3.86 PV2: (pvlive.inc PvvBegin ran it already in a pause's frame)
         g_dofHfDoneFrame = g_fxFrame;
         closed = g_dofHoleProbed ? DofHolesWhy(g_dofHoleHist, g_dofHoleProbed, g_dofHoles) == DOFH_WALL : DofHfKnownClosed((unsigned long)room);
+        if (!g_dofHoleProbed && g_fogRoomMem && g_fogRoomMem->st == 1) closed = closed || g_fogRoomMem->closed;  // v3.88 G: as the last visit found it
         guard = DofFogHoleGuard(closed, g_dofHfWhy, g_dofHfParts);
         // v3.84 MASK (INV_FX C, the user: looking up = "Same as level view"): the no-depth pixels fog like the room's far wall (the
         // probe's farthest real band, dof_sim.h DofHoleWallW), closed room or open air; no estimate: v3.81 / v3.83 as before
         if (g_dofHoleProbed) wallW = DofHoleWallW(g_dofHoleHist, g_dofHoleF, playerOk ? pw : 0.0f);
+        if (g_fogRoomMem && g_fogRoomMem->st == 1) {  // v3.88 G: this room's far wall for its first frames (FOGG_ENTER) next time
+            if (g_dofHoleProbed) g_fogRoomMem->closed = closed, g_fogRoomMem->wallW = wallW;
+            else wallW = g_fogRoomMem->wallW;
+        }
         holeW = FogHoleW(wallW, guard);
         guard = guard || holeW < FOG_HOLE_ALL;  // (the line below: logged when the holes' rule changes)
+        if (gate == FOGG_UNGUESS) holeW = g_fogHoleWas, guard = g_fogGuardWas;  // v3.88 G: no step while a wrong guess thins out
+        g_fogHoleWas = holeW;
         if (guard != g_fogGuardWas) {
             static volatile LONG s_q;
             if (LogQuota(&s_q, 60))
@@ -806,7 +832,7 @@ static void FogFrame(void *dev)
             if (g_fogGridOn == 1 && quads > 0 && !g_fogDbg) FogArmSet(&g_fogGridArm, (long)g_fxFrame);  // v3.84 FIX1 F5: never in FogDebug
         }
         QueryPerformanceCounter(&t1);
-        ++g_fogDrawnN;
+        ++g_fogDrawnN, g_pe.now.fog = quads > 0;  // v3.88 G
         if (!g_fogFirst++) {
             const FogPlanT *lg = s_pl.n > 0 ? &s_pl : &g_fogIrLamp;  // v3.81 F1: Fog Off under Infrared Vision: the lamp's depths
             Log("fog: first frame drawn (Fog %s, Density %s, Colour %s%s, %s%s): %d quad(s) from view depth %.0f to %.0f (her depth %.0f), "

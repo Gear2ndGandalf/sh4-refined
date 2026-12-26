@@ -118,6 +118,44 @@ static void SetPl(int act, int hit, int weapon, float next)
 static int g_stF[32], g_stN;  // v3.87 CR2: the story flags that are set
 static void StSet(int n) { g_stF[g_stN++] = n; }
 static int StFlag(int n) { int i; for (i = 0; i < g_stN; ++i) if (g_stF[i] == n) return 1; return 0; }
+// v3.88 T: every reason a guard of src\\<file> can give between two marks has words for the player. Returns how many it found
+static int Words(const char *file, const char *from, const char *to)
+{
+    static char s[90000];
+    FILE *f = fopen(file, "rb");
+    const size_t len = f ? fread(s, 1, sizeof s - 1, f) : 0;
+    char *p, *e, *q, line[64];
+    int n = 0;
+    if (f) fclose(f);
+    s[len] = 0;
+    p = strstr(s, from), e = p ? strstr(p, to) : NULL;
+    CK(p && e);
+    if (!p || !e) return 0;
+    *e = 0;
+    while ((p = strstr(p, "return ")) != NULL) {
+        char *const end = strchr(p, ';');
+        for (; (q = strchr(p, '"')) != NULL && end && q < end; p = e + 1) {  // (each text of the statement: a ? "x" : "y")
+            e = strchr(q + 1, '"');
+            if (!e) return n;
+            *e = 0;
+            if (McWordOf(q + 1) < 0) printf("no words for '%s'\n", q + 1);
+            CK(McWordOf(q + 1) >= 0);
+            McWhyLine(q + 1, 0, line, sizeof line), CK(strlen(line) <= 40);
+            ++n;
+        }
+        p = end ? end : p + 7;
+    }
+    return n;
+}
+static int FileIn(int half, int stage, int room, unsigned file)  // is a file in a list of the exe: room 0 = the stage's own list
+{
+    DWORD t = 0, l = 0, id = 0;
+    int k;
+    if (!Rd((half ? 0x62D548 : 0x62D514) + 4 * stage, (unsigned char *)&t, 4) || !t || !Rd(t + 4 * room, (unsigned char *)&l, 4) || !l) return 0;
+    for (k = 0; k < 400 && Rd(l + 4 * k, (unsigned char *)&id, 4) && id != 0xFFFFFFF; ++k)
+        if (id == (0xF000F000 | file)) return 1;
+    return 0;
+}
 int main(int argc, char **argv)
 {
     int i, j, k;
@@ -167,6 +205,50 @@ int main(int argc, char **argv)
         McqDone(&q, 0, 0);
         CK(!q.act);                                                                              // refused: the rest is dropped
         CK(McqPut(&q, 3, 7, -4, 2, 3, 0xFFFFFF00ul) && q.left == 1 && McqStep(&q, 0, 0, 2, 3, 0x100) == MCQ_WAIT);  // the clock wraps
+        McqDone(&q, 0, 0);
+        // v3.88 T: the pause: the clock stands; a reason that does not pass by itself: given up at once
+        CK(McqPut(&q, 3, 7, 1, 2, 3, 1000) && McqStep(&q, 0, 0, 2, 3, 4000) == MCQ_WAIT && McqStep(&q, 2, 1, 2, 3, 4016) == MCQ_WAIT && McqStep(&q, 2, 0, 2, 3, 90000) == MCQ_WAIT);
+        CK(McqStep(&q, 0, 0, 2, 3, 91999) == MCQ_WAIT && McqStep(&q, 0, 0, 2, 3, 92000) == MCQ_LATE);
+        CK(McqStep(&q, 0, -1, 2, 3, 90002) == MCQ_LATE && McqStep(&q, 2, -1, 2, 3, 90003) == MCQ_LATE);
+    }
+    {   // v3.88 T: the words
+        char b[64];
+        int n;
+        for (i = 0; i < MCW_N; ++i) {
+            McWhyLine(kMcWord[i].why, 0, b, sizeof b), CK(strlen(b) <= 40 && strlen(b) > 4);
+            McWhyLine(kMcWord[i].why, 1, b, sizeof b), CK(strlen(b) <= 40 && (!strncmp(b, "Not now: ", 9) || (kMcWord[i].kind & MCW_WHOLE)));
+            for (j = 0; j < i; ++j) CK(strcmp(kMcWord[i].why, kMcWord[j].why));
+        }
+        McWhyLine("not in plain gameplay (cutscene or overlay)", 1, b, sizeof b), CK(!strcmp(b, "Not now: a scene is running"));
+        McWhyLine("the belt is busy", 0, b, sizeof b), CK(!strcmp(b, "Waiting: the item bar is moving"));
+        McWhyLine("no such reason", 1, b, sizeof b), CK(!strcmp(b, "Not now: something else is going on"));
+        McWhyLine("Cynthia cannot go there", 1, b, sizeof b), CK(!strcmp(b, "Cynthia cannot go there"));
+        CK(McWhyEnds("Cynthia cannot go there") && McWhyEnds("another game is loading") && !McWhyEnds("You are busy now") && McWhyEnds("You are dying") && !McWhyEnds("no such reason") && !McWhyEnds(NULL));
+        n = Words("..\\src\\quicksave.inc", "static const char *QsGuardHard(int load, int inPause, int closing)", "static char g_qsPassWhat");
+        CK(n >= 20);
+        n = Words("..\\src\\quicksave.inc", "static const char *QsGuardPassing(void)", "return NULL;");
+        CK(n == 3);
+        n = Words("..\\src\\menucheat.inc", "static const char *McGiveWhy(int arg)\n", "static const char *McActWhy(int act, int arg)\n");
+        CK(n >= 10);
+        n = Words("..\\src\\menucheat.inc", "static const char *McReady(int act, int arg)\n", "\n}");
+        CK(n == 3);
+    }
+    {   // v3.88 T: the notice: after 0.7 s, it stands, it changes once a second at most
+        McNote n;
+        const char *p;
+        memset(&n, 0, sizeof n);
+        CK(!McNoteStep(&n, "A", 0, 5000) && !McNoteStep(&n, "A", 699, 5699));
+        p = McNoteStep(&n, "A", 700, 5700), CK(p && !strcmp(p, "A"));
+        CK(!McNoteStep(&n, "A", 716, 5716) && !McNoteStep(&n, "B", 732, 5732) && !McNoteStep(&n, "B", 1699, 6699));
+        p = McNoteStep(&n, "B", 1700, 6700), CK(p && !strcmp(p, "B"));
+        for (i = 6716, k = 0; i < 9700; i += 16) k += McNoteStep(&n, "B", i - 5000, i) != NULL;
+        CK(k == 2);  // said again each second: a notice lasts two
+    }
+    {   // v3.88 T: did the journey arrive
+        McTrip t = { 1, 3, 1, 2, 4, 1000 };
+        CK(McTripStep(&t, 2, 4, 1, 1016) == MCT_WAIT && McTripStep(&t, 3, 4, 1, 1500) == MCT_WAIT && McTripStep(&t, 3, 1, 0, 2000) == MCT_HERE && !t.on && McTripStep(&t, 3, 1, 0, 2016) == MCT_NONE);
+        t.on = 1; CK(McTripStep(&t, 2, 4, 0, 1016) == MCT_WAIT && McTripStep(&t, 2, 9, 0, 1500) == MCT_ELSEWHERE && !t.on);
+        t.on = 1; CK(McTripStep(&t, 2, 4, 1, 20999) == MCT_WAIT && McTripStep(&t, 2, 4, 1, 21000) == MCT_LATE && !t.on);
     }
     {   // places
         static const char *const bad[] = { "", "x", "2", "2,3,1,2,3", "2,3,1,2,3,0,9", "2,3,1,2,3,0x", "2,3,1,,3,0", "2,3,nan,2,3,0", "2,3,inf,2,3,0", "2,3,1e30,2,3,0", "2.5,3,1,2,3,0",
@@ -205,7 +287,9 @@ int main(int argc, char **argv)
         #define ST(st, rm, h) McStory(st, rm, h, StFlag)
         g_stN = 0;  // a new game: nothing seen
         CK(ST(1, 1, 0) == MCS_EARLY);
-        StSet(0x5DD);
+        StSet(0x5DD); StSet(0x5DE); StSet(0x5E0); StSet(0x5E1);  // v3.88 T: the opening nightmare and its film: he still sleeps (this check took 5DD for his waking)
+        CK(ST(1, 1, 0) == MCS_EARLY && McAsleep(1, StFlag) && !McAsleep(2, StFlag) && McWhyEnds("Not before Henry wakes up"));
+        StSet(0x5E2); CK(!McAsleep(1, StFlag));
         CK(ST(1, 1, 0) == MCS_READY && ST(1, 5, 0) == MCS_EARLY && ST(2, 1, 0) == MCS_EARLY && ST(6, 1, 0) == MCS_EARLY && ST(7, 1, 0) == MCS_EARLY && ST(11, 1, 0) == MCS_EARLY && ST(9, 1, 0) == MCS_READY);
         CK(ST(3, 21, 0) == MCS_LAST && ST(4, 39, 0) == MCS_LAST && ST(5, 15, 0) == MCS_LAST && ST(6, 20, 0) == MCS_LAST && ST(2, 24, 0) == MCS_EARLY);
         StSet(0x12D); StSet(0x152);  // in the Subway World, its placard found
@@ -248,6 +332,37 @@ int main(int argc, char **argv)
     if (argc < 2 || !LoadExe(argv[1])) {
         printf("FAIL: the clean exe could not be read\n");
         return 1;
+    }
+    {   // v3.88 T: Cynthia and Eileen: a room they may be taken to has their files in the exe's own lists (the world's or the room's)
+        static const unsigned her[] = { 0x05F, 0x060 }, eileen[] = { 0x058, 0x05A, 0x05B };
+        int st, rm, grey = 0;
+        g_stN = 0;
+        for (i = 0; i < N(kRm); ++i) {
+            st = kRm[i].stage, rm = kRm[i].room;
+            for (k = 0; k < 2; ++k) {
+                int all = 1;
+                for (j = 0; j < N(eileen); ++j) all &= FileIn(k, st, 0, eileen[j]) || FileIn(k, st, rm, eileen[j]);
+                CK(McEileenBlocks(1, st, k) == (st != 1 && !all));  // (Room 302 never makes her)
+            }
+            if (st != 2) { CK(!McCynthiaBlocks(1, 1, rm, st, rm, 0, StFlag)); continue; }
+            for (j = 0, k = 1; j < N(her); ++j) k &= FileIn(0, st, 0, her[j]) || FileIn(0, st, rm, her[j]);
+            CK(McCynthiaBlocks(1, 0, 0, 2, rm, 0, StFlag) == !k && McCynthiaBlocks(0, 1, 0, 2, rm, 0, StFlag) == !k && McCynthiaBlocks(2, 0, rm, 2, rm, 0, StFlag) == !k);
+            CK(!McCynthiaBlocks(0, 0, rm, 2, rm, 0, StFlag) && !McCynthiaBlocks(2, 0, rm + 1, 2, rm, 0, StFlag) && !McCynthiaBlocks(1, 1, rm, 2, rm, 1, StFlag));
+            grey += !k;
+        }
+        CK(grey == 13);
+        CK(McCynthiaBlocks(1, 0, 0, 2, 3, 0, StFlag));
+        StSet(0x130), CK(!McCynthiaBlocks(1, 0, 0, 2, 3, 0, StFlag));                        // the game ends her itself
+        StSet(0x14A), CK(McCynthiaBlocks(1, 0, 0, 2, 3, 0, StFlag));                         // her second time
+        StSet(0x14B), CK(!McCynthiaBlocks(1, 0, 0, 2, 3, 0, StFlag));
+        {   // the words of the game the guard reads: 0x4ED490 (she is made in a room), 0x44D840 (her record), 0x4ED1B0 (her task and its function)
+            unsigned char b[48];
+            DWORD v;
+            CK(Rd(0x4ED490, b, 40) && !memcmp(b + 5, "\x8B\x0D\xC8\x5B\xFD\x00", 6) && !memcmp(b + 20, "\x0F\xB6\x40\x2A", 4));
+            CK(Rd(0x44D840, b, 6) && b[0] == 0xB8 && (memcpy(&v, b + 1, 4), v + 0x2A == 0xFCE81A));
+            CK(Rd(0x4ED1B0, b, 48) && !memcmp(b, "\xA1\x50\x5A\xFD\x00", 5) && !memcmp(b + 17, "\x68\x00\xD0\x4E\x00", 5));
+            CK(Rd(0x514A90, b, 12) && !memcmp(b, "\x33\xC0\xA3\xA4\xEC\x08\x01\xA2\xA8\xEC\x08\x01", 12));  // the item bar shown again
+        }
     }
     {
         unsigned char *clean = malloc(g_size), *once = malloc(g_size);

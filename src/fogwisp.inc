@@ -59,8 +59,8 @@ static int FogWispPrepB(void *dev, int lv, int den, int spec, unsigned rgb, floa
         FogWispFail("reading the camera's matrices (012E3ED0 / 00F4E720) faulted");
         return 0;
     }
-    memset(pin, 0, sizeof *pin);
-    pin->dt = dt, pin->level = g_fogWisps, pin->fogLv = lv, pin->density = den, pin->roomFog = g_dofProbeState == 1, pin->spec = spec;
+    memset(pin, 0, sizeof *pin);  // (roomFog, v3.88 G: also in a room's first frames, before its probe answered: FOGG_ENTER)
+    pin->dt = dt, pin->level = g_fogWisps, pin->fogLv = lv, pin->density = den, pin->roomFog = g_dofProbeState != 2, pin->spec = spec;
     pin->dbg = g_fogDbg, pin->shed = BgGpuLevel() >= BGG_HALF, pin->k = k, pin->pw = pw;
     if (_finite(P[0] + P[5] + P[10] + P[14]) && fabsf(P[0]) > 1e-3f && fabsf(P[5]) > 1e-3f) {
         pin->tanX = 1.0f / fabsf(P[0]), pin->tanY = 1.0f / fabsf(P[5]);

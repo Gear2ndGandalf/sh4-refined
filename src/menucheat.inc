@@ -531,6 +531,7 @@ static void McSet(int id, float v, int save)
 }
 
 // ---------------------------------------------------------------- places
+static McQueue g_mcQ;  // the one waiting action
 static McPlace g_mcPlace[5], g_mcBack;
 static int g_mcPlaceOk[5], g_mcBackOk;
 static int McRoomFind(int stage, int room)
@@ -565,6 +566,10 @@ static int McPlaceSave(int i)
         McFaulted("Remember Place");
         return 0;
     }
+    if (g_mcQ.act == MQ_PLACE_GO && g_mcQ.arg == i) {  // v3.88: a journey that still waits was asked for the old place, not for this one
+        Log("menu: dropped: the journey to place %d: the place was kept anew", i + 1);
+        memset(&g_mcQ, 0, sizeof g_mcQ);
+    }
     g_mcPlace[i] = p, g_mcPlaceOk[i] = 1;
     McPlaceText(&p, b, sizeof b);
     sprintf_s(key, sizeof key, "Place%d", i + 1);
@@ -582,8 +587,13 @@ static const char *McPlaceName(int i)
 }
 
 // ---------------------------------------------------------------- actions
-static McQueue g_mcQ;
 static const char *g_mcQWhy;  // why the waiting action could not run at the last tick (log)
+static McNote g_mcNote;       // v3.88 T: what the screen says about it, the journey under way, the log's quota (lines a session at Log Detail Normal)
+static McTrip g_mcTrip;
+static LONG g_mcALog;
+static int g_mcWaitLines, g_mcBegun;
+static int McFlag(int n);
+#define MC_LOG(...) do { if (LogQuota(&g_mcALog, 300)) Log(__VA_ARGS__); } while (0)
 static int McBeltFull(void) { return ((int(__cdecl *)(void))0x4F57B0)() != 0; }  // read only; with the Toolbelt its own two-page answer
 static const char *McGiveWhy(int arg)
 {
@@ -603,10 +613,20 @@ static const char *McGiveWhy(int arg)
     return McStackRoom(freeSlot, g_invStOn, id >= 1 && id <= 0x0B && id != 8, have, ((int(__cdecl *)(int))0x4F5530)(id), (int)INV_ST_MAX) ? NULL
                                                                                                                                          : "Belt is full";
 }
+static int McCynthiaTask(void)  // v3.88 T: her own task runs (0x4ED000), or any task of hers once she has joined; not the figure that waits in 2:1
+{
+    const BYTE *const t = *(const BYTE *const volatile *)0xFD5A50;
+    return t && TaskSlotOk(t) && (*(const volatile DWORD *)(t + 0x404) == 0x4ED000 || MC_I(0xFD5BC8));
+}
+static int McSameRoom(int stage, int room) { return stage == MC_I(0xFD5A90) && room == MC_I(0xFD5A94); }  // v3.88 T: only a move, nobody is made anew
 static const char *McGoWhy(int stage, int room)
 {
+    const int second = ((int(__cdecl *)(void))0x4FC830)() != 0;
     if (McNeverRoom(stage, room) || McRoomFind(stage, room) < 0) return "This room cannot be entered";
-    return McEileenBlocks(MC_I(0xFD5BC4), stage, ((int(__cdecl *)(void))0x4FC830)() != 0) ? "Eileen cannot go there" : NULL;
+    if (McEileenBlocks(MC_I(0xFD5BC4), stage, second)) return "Eileen cannot go there";
+    if (McSameRoom(stage, room)) return NULL;
+    if (McAsleep(MC_I(0xFD5A90), McFlag)) return "Not before Henry wakes up";  // v3.88 T
+    return McCynthiaBlocks(MC_I(0xFD5BC8), McCynthiaTask(), MC_B(0xFCE81A), stage, room, second, McFlag) ? "Cynthia cannot go there" : NULL;  // v3.88 T
 }
 static const char *McActWhyC(int act, int arg)  // what does not pass by itself: the row is grey
 {
@@ -650,7 +670,8 @@ static const char *McActAsk(int act, int arg)
     if (act == MQ_TRAVEL && arg >= 0 && arg < MF_NROOM) stage = kMfRoom[arg].stage, room = kMfRoom[arg].room;
     else if (act == MQ_PLACE_GO && arg >= 0 && arg < 5 && g_mcPlaceOk[arg]) stage = g_mcPlace[arg].stage, room = g_mcPlace[arg].room;
     else if (act == MQ_BACK && g_mcBackOk) stage = g_mcBack.stage, room = g_mcBack.room;
-    else if (act != MQ_TRAVEL && act != MQ_PLACE_GO && act != MQ_BACK) return NULL;
+    else return NULL;  // v3.88 T: (no place, no journey: grey, and nothing to ask)
+    if (McSameRoom(stage, room)) return NULL;  // v3.88 T: a move inside the room does not ask (the user)
     story = McStory(stage, room, McFlag(0x46A), McFlag);
     return McAskWords(stage == 9 ? MCK_END : story == MCS_LAST ? MCK_LAST : story == MCS_EARLY ? MCK_EARLY : MCK_GO, McSaveThere());
 }
@@ -660,11 +681,39 @@ static int McHeal(void)
     if (McFin(d) && d > 0.0f) PcHeal(d);
     return 1;
 }
+// v3.88 T: the log's name of an action
+static const char *McName(int act, int arg)
+{
+    static char s[128];
+    const McPlace *p = NULL;
+    int stage = 0, room = 0, r;
+    if (act == MQ_GIVE && arg >= 0 && arg < MF_NITEM) { _snprintf_s(s, sizeof s, _TRUNCATE, "the item \"%s\"", kMfItem[arg].name); return s; }
+    if (act == MQ_TRAVEL && arg >= 0 && arg < MF_NROOM) stage = kMfRoom[arg].stage, room = kMfRoom[arg].room;
+    else if (act == MQ_PLACE_GO && arg >= 0 && arg < 5 && g_mcPlaceOk[arg]) p = &g_mcPlace[arg];
+    else if (act == MQ_BACK && g_mcBackOk) p = &g_mcBack;
+    else return act == MQ_CHEST ? "the Storage Chest" : act == MQ_HEAL ? "Heal Now" : act == MQ_BACK ? "the way back" : act == MQ_PLACE_GO ? "an empty place" : "an action";
+    if (p) stage = p->stage, room = p->room;
+    r = McRoomFind(stage, room);
+    _snprintf_s(s, sizeof s, _TRUNCATE, "the %s%s to %d:%d \"%s\"", p && McSameRoom(stage, room) ? "move" : "journey", act == MQ_BACK ? " back" : p ? " to a kept place," : "",
+                stage, room, r < 0 ? "?" : kMfRoom[r].name);
+    return s;
+}
+static void McDenied(int act, int arg, const char *why)  // v3.88 T: a press that is refused at once. why NULL = the row's own reason (menu.inc: a press on a grey row)
+{
+    const char *hard = NULL;
+    if (act < MQ_HEAL || act > MQ_BACK) return;
+    if (!why && (why = McActWhy(act, arg)) == NULL) return;
+    __try {
+        if (act != MQ_HEAL && !strcmp(why, "Not from here")) hard = QsGuardHard(1, 0, 1);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    MC_LOG("menu: refused at the click: %s: %s%s%s (in %d:%d)", McName(act, arg), why, hard ? ": " : "", hard ? hard : "", MC_I(0xFD5A90), MC_I(0xFD5A94));
+}
 static int McAct(int act, int arg, int amount)
 {
     const char *why = McActWhy(act, arg);
     if (act == MQ_NONE || why) {
-        if (why) MfSay(why);
+        if (why) MfSay(why), McDenied(act, arg, why);
         return 0;
     }
     if (act == MQ_HEAL) {
@@ -678,20 +727,23 @@ static int McAct(int act, int arg, int amount)
     if ((act == MQ_GIVE ? kMfItem[arg].ask : act != MQ_CHEST) && !McSaveCopyOnce()) return 0;  // v3.87 CR2: the copy exists before anything is queued
     if (!McqPut(&g_mcQ, act, arg, act == MQ_GIVE ? amount : 1, MC_I(0xFD5A90), MC_I(0xFD5A94), GetTickCount())) {
         MfSay("One thing at a time");
+        McDenied(act, arg, "another action waits");
         return 0;
     }
     g_mcQWhy = NULL;
+    memset(&g_mcNote, 0, sizeof g_mcNote), g_mcWaitLines = g_mcBegun = 0;  // v3.88 T
+    MC_LOG("menu: asked: %s x%d (in %d:%d); it runs when the menu has closed", McName(act, arg), g_mcQ.left, g_mcQ.stage, g_mcQ.room);
     return 1;
 }
 // every guard again, on the tick the action runs on (the menu is closed): NULL = now
 static const char *McReady(int act, int arg)
 {
     const char *why;
-    if ((why = McActWhyC(act, arg)) != NULL) return why;
     if ((why = QsGuardHard(1, 0, 0)) != NULL || (why = QsGuardPassing()) != NULL) return why;
+    if ((why = McActWhyC(act, arg)) != NULL) return why;  // v3.88 T: after the two above: they name the reason, this one only says "Not from here"
     if (!InvIdle() || InvPending()) return "the belt is busy";
     if (act == MQ_CHEST) return NULL;
-    if (!McHenryFree(MC_I(0x10A1134), MC_I(0x10A1140), MC_I(0x10A1148), MC_I(0x10A12D0), MC_I(0x10A1E84))) return "Henry is busy";
+    if (!McHenryFree(MC_I(0x10A1134), MC_I(0x10A1140), MC_I(0x10A1148), MC_I(0x10A12D0), MC_I(0x10A1E84))) return "You are busy now";
     if (act == MQ_GIVE) return NULL;
     if (MC_I(0xFD5C20) || MC_W(0xFD19A0) || MC_I(0xFD5AA0) || MC_I(0xFD5AA4) || MC_I(0xFD5BB0) || MC_I(0xFD5C3C) || MC_I(0x10A1C34) == 0x0A)
         return "a door or a scene is on";
@@ -710,6 +762,7 @@ static int McGive(int arg)
         MfSay("Belt is full");
         return 0;
     }
+    ((void(__cdecl *)(void))0x514A90)();  // v3.88 T: a hidden item bar shows itself (0x516D20 does it by itself): the player sees what came
     return 1;
 }
 static int McGo(int stage, int room, int door, const McPlace *at)  // at NULL = through the room's own entrance
@@ -718,7 +771,13 @@ static int McGo(int stage, int room, int door, const McPlace *at)  // at NULL = 
     const int here = MC_I(0xFD5A90), same = stage == here;
     McPlace back;
     const int backOk = McHerePlace(&back);
+    const char *why;
     if (!McSaveCopyOnce()) return 0;
+    if ((why = McGoWhy(stage, room)) != NULL) {  // v3.88 T: the last word stands right before the game is asked for the room
+        MfSay(why);
+        MC_LOG("menu: refused at the room change: %d:%d: %s", stage, room, why);
+        return 0;
+    }
     if (at) pos[0] = at->x, pos[1] = at->y, pos[2] = at->z, pos[3] = 1.0f;
     if (at && same && room == MC_I(0xFD5A94)) {  // the same room: only a move
         ((void(__cdecl *)(float *, int))0x52CDA0)(pos, 0);
@@ -742,7 +801,13 @@ static int McGo(int stage, int room, int door, const McPlace *at)  // at NULL = 
         }
     }
     if (backOk) g_mcBack = back, g_mcBackOk = 1;
-    LogV("menu: journey from %d:%d to %d:%d (%s)", back.stage, back.room, stage, room, at ? "a place" : "its entrance");
+    if (!McSameRoom(stage, room)) {  // v3.88 T: until it has arrived
+        g_mcTrip.on = 1, g_mcTrip.stage = stage, g_mcTrip.room = room, g_mcTrip.fromStage = here, g_mcTrip.fromRoom = MC_I(0xFD5A94);
+        g_mcTrip.t0 = GetTickCount();
+    }
+    if (McSameRoom(stage, room)) MC_LOG("menu: moved inside %d:%d", stage, room);
+    else MC_LOG("menu: journey from %d:%d to %d:%d (%s, door %02X; Eileen %d, Cynthia %d)", here, MC_I(0xFD5A94), stage, room, at ? "a place" : "its entrance", door & 0xFF,
+           MC_I(0xFD5BC4), MC_I(0xFD5BC8));
     return 1;
 }
 static int McRun(int act, int arg)
@@ -764,21 +829,62 @@ static int McRun(int act, int arg)
     }
     return 0;
 }
+static void McTripTick(void)  // v3.88 T: did the journey arrive
+{
+    const int stage = MC_I(0xFD5A90), room = MC_I(0xFD5A94);
+    const unsigned long now = GetTickCount();
+    const float sec = (float)(now - g_mcTrip.t0) * 0.001f;
+    switch (McTripStep(&g_mcTrip, stage, room, MC_I(0xFD5AA0) || MC_I(0xFD5AA4), now)) {
+    case MCT_HERE: MC_LOG("menu: arrived in %d:%d after %.1f s (Eileen %d, Cynthia %d)", stage, room, sec, MC_I(0xFD5BC4), MC_I(0xFD5BC8)); break;
+    case MCT_ELSEWHERE: MC_LOG("menu: the journey to %d:%d ended in %d:%d after %.1f s", g_mcTrip.stage, g_mcTrip.room, stage, room, sec); break;
+    case MCT_LATE: LogAnomaly("menu", "the journey to %d:%d has not arrived after %.0f s (in %d:%d, asked for %d:%d)", g_mcTrip.stage, g_mcTrip.room, sec, stage, room,
+                              MC_I(0xFD5AA0), MC_I(0xFD5AA4)); break;
+    }
+}
+static void McDropped(const char *why, float sec)  // v3.88 T: said once, and the words that decide it in the log
+{
+    char line[64];
+    McWhyLine(why, 1, line, sizeof line);
+    MfSay(line);
+    MC_LOG("menu: dropped: %s: %s, after %.1f s (bar %d / %d, toolbelt %ld / %ld, stacks %ld / %ld, Henry %d %d %d %d %d, phase %d, menu %d, door %d, scene %d, frozen %d, Cynthia %d, "
+           "flags 12E %d 130 %d 14A %d 14B %d)", McName(g_mcQ.act, g_mcQ.arg), why, sec, MC_I(0x108EC8C), MC_I(0x108EC98), g_invTbSet, g_invTbLive, g_invStSet, g_invStOn,
+           MC_I(0x10A1134), MC_I(0x10A1140), MC_I(0x10A1148), MC_I(0x10A12D0), MC_I(0x10A1E84), MC_I(0xFD5C20), MC_I(0x107BF54), MC_I(0xFD5C3C), MC_W(0xFD19A0), MC_I(0x10A1914),
+           MC_I(0xFD5BC8), McFlag(0x12E), McFlag(0x130), McFlag(0x14A), McFlag(0x14B));
+}
+static void McWaits(const char *why, unsigned long now)  // v3.88 T: the reason on the screen, and each new one in the log
+{
+    char line[64];
+    const char *say;
+    if (g_mcBegun && now - g_mcQ.since < 2000) return;  // (between two pieces of one gift the item bar moves: nothing to say)
+    if ((!g_mcQWhy || strcmp(why, g_mcQWhy)) && g_mcWaitLines++ < 6) MC_LOG("menu: waiting: %s: %s", McName(g_mcQ.act, g_mcQ.arg), why);
+    McWhyLine(why, 0, line, sizeof line);
+    if ((say = McNoteStep(&g_mcNote, line, now - g_mcQ.since, now)) != NULL) MfSay(say);
+}
 static void McQueueTick(void)
 {
-    int s;
-    if (!g_mcQ.act || g_mcFault) return;
+    int s, open;
+    if (g_mcFault) return;
     __try {
-        const int open = MfOpen();
-        g_mcQWhy = open ? "the menu is open" : McReady(g_mcQ.act, g_mcQ.arg);
-        s = McqStep(&g_mcQ, open, !g_mcQWhy, MC_I(0xFD5A90), MC_I(0xFD5A94), GetTickCount());
-        if (s == MCQ_RUN) {
-            const int ok = McRun(g_mcQ.act, g_mcQ.arg);
-            McqDone(&g_mcQ, ok, GetTickCount());
-        } else if (s == MCQ_LATE || s == MCQ_MOVED) {
-            if (LogQuota(&g_mcQLog, 20))
-                Log("menu: a waiting action (%d, %d) was dropped: %s", g_mcQ.act, g_mcQ.arg, s == MCQ_MOVED ? "another room" : g_mcQWhy ? g_mcQWhy : "?");
-            MfSay(g_mcQWhy && !strcmp(g_mcQWhy, "Belt is full") ? g_mcQWhy : kMcNow);
+        const unsigned long now = GetTickCount();
+        const char *why;
+        McTripTick();
+        if (!g_mcQ.act) return;
+        open = MfOpen() ? 1 : MC_I(0x107BF54) || MC_I(0x107BF58) ? 2 : 0;  // v3.88 T: 2 = the pause, the chest, a message: the clock stands
+        if (g_qsLoading || MC_I(0xFD5A74) || MC_I(0x1236D4C) != 6) why = "another game is loading";  // (nothing asked for in one game runs in the next)
+        else why = open == 1 ? "the menu is open" : open ? "a menu or overlay is open" : McReady(g_mcQ.act, g_mcQ.arg);
+        s = McqStep(&g_mcQ, open, !why ? 1 : McWhyEnds(why) ? -1 : 0, MC_I(0xFD5A90), MC_I(0xFD5A94), now);
+        if (s == MCQ_WAIT) {
+            if (!open) McWaits(why, now), g_mcQWhy = why;
+        } else if (s == MCQ_RUN) {
+            const int act = g_mcQ.act, arg = g_mcQ.arg, said = g_mcNote.up[0] != 0;
+            int ok;
+            if (!g_mcBegun++) MC_LOG("menu: started: %s, %.1f s after the menu had closed", McName(act, arg), (float)(now - g_mcQ.since) * 0.001f);
+            g_mcNote.up[0] = 0;
+            ok = McRun(act, arg);
+            if (ok && said) MfSay(act == MQ_GIVE ? "Here it is" : act == MQ_CHEST ? "The chest opens" : "On the way");  // (instead of "Waiting: ...")
+            McqDone(&g_mcQ, ok, now);
+        } else {
+            McDropped(s == MCQ_MOVED ? "another room" : why ? why : "?", (float)(now - g_mcQ.since) * 0.001f);
             memset(&g_mcQ, 0, sizeof g_mcQ);
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {

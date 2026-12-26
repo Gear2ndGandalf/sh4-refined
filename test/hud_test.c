@@ -76,6 +76,20 @@ static HbPeCurse g_curse = { 0, 2, 40.0f, 0 };
 static const volatile HbPeCurse *g_hbPe;
 static float g_hbPeTh[3] = { 0.35f, 0.50f, 1.0f };
 enum { HB_K_CURSE = 3 };
+// v3.88 P: the other samples of the Options pages (menupv.inc, menupv_opt.inc): what they read
+#include "../src/hbhud_sim.h"
+enum { HB_K_BARS = 4 };
+enum { HBX_OPAC, HBX_PLACE, HBX_N };
+static int g_hbx[HBX_N], g_cursor;
+static int HbxGet(int r) { return g_hbx[r]; }
+static int ActiveCursor(void) { return g_cursor; }
+static BYTE g_olSrc[LP_MAX][OL_ROWS];
+typedef struct { DWORD va; BYTE stock[32]; int len; const char *md5; } Site;
+static int SiteOk(const Site *s) { return !memcmp((void *)(ULONG_PTR)s->va, s->stock, s->len); }
+#define VT(d, i) ((*(void ***)(d))[i])
+static const HstFont *HstFontNow(void) { static const HstFont f; return &f; }
+static BYTE *g_gauge2;                          // the file with the game's gauge picture, NULL = not in memory
+static BYTE *__cdecl GaugeFile(DWORD id) { return id == 0xF004F1DF ? g_gauge2 : NULL; }
 static volatile LONG g_hb[8] = { 0, 0, 0, HB_CMV_ON };
 static const char *const kHbStageTag[4] = { "CLEAR", "HAUNTED", "CURSED", "POSSESSED" };
 static int g_peOn = -1, g_peMod, g_peYields;
@@ -102,6 +116,9 @@ static int g_mfAsked;
 static int MfLiveWhyNot(void) { ++g_mfAsked; return g_mfWhy; }  // (reads the game's lists: once an opening, not in every frame)
 #define GetModuleHandleA FakeModule
 #define GetProcAddress FakeProc
+#ifndef MENUPV_BASE
+#include "../src/menupv.inc"  // v3.88 P
+#endif
 #include "../src/hud.inc"
 #undef HplDraw
 
@@ -231,6 +248,48 @@ static void TestWord(void)
     g_shown = 0, DEV = NULL;
     CHECK(Frame() && g_gauge == 1, "no device: the stock gauge");
 }
+// v3.88 P: the samples that are not the health plus. A stand-in for the game's gauge picture lies in memory as its file does
+static int SampleN(int page, int row) { int d = g_draws; g_lpage = page, g_cursor = row, ++g_fxFrame, g_got.n = g_got.nseg = 0, HudSampleDraw(); return g_draws == d + 1 ? g_got.n : -1; }
+static int Users(void) { int i, n = 0; for (i = 0; i < g_got.nseg; ++i) n += g_got.seg[i].tex == HST_USER; return n; }
+static void TestSamples(void)
+{
+    static BYTE bank[0x400];
+    static const int kW[5] = { 640, 960, 1280, 1720, 2560 }, kH[5] = { 480, 720, 720, 720, 720 };
+    const LONG was[2] = { g_hb[HB_K_CURSE], g_hb[HB_K_BARS] };
+    int a, b, c, plus, i, k, t;
+    BYTE *const p = (BYTE *)0x5736D0;
+    DWORD o;
+    VirtualProtect(p, 16, PAGE_EXECUTE_READWRITE, &o), p[0] = 0xE9, *(int *)(p + 1) = (int)((BYTE *)GaugeFile - (p + 5));
+    {   // v3.88 MERGE: the read queue is empty (0x573370 is a jump to 0x569520)
+        BYTE *const q = (BYTE *)0x573370, *const r = (BYTE *)0x569520;
+        VirtualProtect(q, 16, PAGE_EXECUTE_READWRITE, &o), memcpy(q, "\xE9\xAB\x61\xFF\xFF", 5), VirtualProtect(r, 16, PAGE_EXECUTE_READWRITE, &o), memcpy(r, "\xB8\x01\x00\x00\x00\xC3", 6);
+    }
+    *(short *)bank = 1, *(DWORD *)(bank + 0x10) = 0x100, *(DWORD *)(bank + 0x14) = 0x180, *(WORD *)(bank + 0x100) = *(WORD *)(bank + 0x104) = 256, *(DWORD *)(bank + 0x18C) = 0x40, *(DWORD *)(bank + 0x1C0 + 0x1C) = 0x1234;
+    Fresh(1), g_olSrc[LP_HUD][6] = OLS_CURSE;
+    plus = SampleN(LP_HUD, 0);
+    g_hb[HB_K_CURSE] = HB_CMV_OFF, a = SampleN(LP_HUD, 6), g_hb[HB_K_CURSE] = HB_CMV_ON, b = SampleN(LP_HUD, 6), g_hb[HB_K_CURSE] = HB_CMV_WITH, c = SampleN(LP_HUD, 6);
+    CHECK(a > 0 && b > 0 && c > 0 && a != b && b != c && a != plus && b != plus, "Curse Meter chosen: a ring by its value (%d %d %d, plus %d)", a, b, c, plus);
+    CHECK(SampleN(LP_HUD, 5) > 0 && g_got.n != c, "the row above: the plus again");
+    g_hb[HB_K_BARS] = 0, a = SampleN(LP_HEALTHBARS, 0), g_hb[HB_K_BARS] = 1, b = SampleN(LP_HEALTHBARS, 0), g_hb[HB_K_BARS] = 2, c = SampleN(LP_HEALTHBARS, 1);
+    CHECK(a > 0 && a < b && b < c, "Health Bars: Off, Locked Target, All Near (%d %d %d)", a, b, c);
+    g_hst[HUDR_STYLE] = 0, g_gauge2 = bank;
+    CHECK(SampleN(LP_HUD, 0) > 0 && Users() >= 1, "Style Stock: the game's gauge"); CHECK(SampleN(LP_HUDCOL, 0) > 0 && Users() >= 1, "... on Colours");
+    CHECK(SampleN(LP_HUD, 6) > 0 && !Users(), "... and the ring on its row");
+    g_gauge2 = NULL; CHECK(SampleN(LP_HUD, 0) > 0 && !Users(), "without its picture: words");
+    g_hst[HUDR_STYLE] = 1;
+    // every shape and moment: whole, on the screen, above the description; with the page's fade
+    for (i = 0; i < 5; ++i) for (k = 0; k < 6; ++k) for (t = 0; t < 4; ++t) {
+        float lx = 1e9f, hx = -1e9f, hy = -1e9f; int q;
+        g_w = (float)kW[i], g_h = (float)kH[i], g_hb[HB_K_BARS] = k % 3, g_hb[HB_K_CURSE] = k % 3, g_hbx[HBX_PLACE] = t == 3 ? HBP_HUD : 0;
+        Sleep(2), SampleN(k < 3 ? LP_HEALTHBARS : LP_HUD, k < 3 ? 0 : 6);
+        for (q = 0; q < g_got.n; ++q) if (g_got.v[q].c) lx = min(lx, g_got.v[q].x), hx = max(hx, g_got.v[q].x), hy = max(hy, g_got.v[q].y);
+        CHECK(g_got.n > 20 && !g_got.lost && lx >= 0 && hx <= g_w && hy <= 350.0f / 448 * g_h, "%g x %g, case %d: %d vertices, %d lost, x %g..%g, down to %g", g_w, g_h, k, g_got.n, g_got.lost, lx, hx, hy * 448 / g_h);
+    }
+    g_w = 1920, g_h = 1080, g_hbx[HBX_PLACE] = 0;
+    b = g_draws, *(int *)0x12E3E2C = 1, SampleN(LP_HEALTHBARS, 0), *(int *)0x12E3E2C = 0, g_back = 0, SampleN(LP_HEALTHBARS, 0), g_back = 1, *(int *)0x137F98C = 0x80, SampleN(LP_HEALTHBARS, 0), *(int *)0x137F98C = 0;
+    CHECK(g_draws == b, "not in the frame a photo is taken in, off the screen, or on a black page");
+    g_hb[HB_K_CURSE] = was[0], g_hb[HB_K_BARS] = was[1], g_cursor = 0;
+}
 static void TestValues(void)
 {
     float h = 0.0f, hp;
@@ -265,12 +324,13 @@ static void TestValues(void)
     // the sample on its pages
     Fresh(1), g_lpage = LP_HUD, i = g_draws, ++g_fxFrame, HudSampleDraw();
     CHECK(g_draws == i + 1 && g_got.n > 0, "drawn on HUD");
-    for (g_lpage = 0; g_lpage < LP_MAX; ++g_lpage) if (g_lpage != LP_HUD && g_lpage != LP_HUDCOL) HudSampleDraw();
+    for (g_lpage = 0; g_lpage < LP_MAX; ++g_lpage) if (g_lpage != LP_HUD && g_lpage != LP_HUDCOL && g_lpage != LP_HEALTHBARS) HudSampleDraw();  // v3.88 P: Health Bars has one now
     CHECK(g_draws == i + 1, "on no other page");
     g_lpage = LP_HUDCOL, HudSampleDraw();
     CHECK(g_draws == i + 2, "drawn on HUD > Colours");
-    g_hst[HUDR_STYLE] = 0, HudSampleDraw(), g_hst[HUDR_STYLE] = 1, *(int *)0x137F98C = 0x80, HudSampleDraw(), *(int *)0x137F98C = 0, g_atlas = 0, HudSampleDraw();
-    CHECK(g_draws == i + 2, "not with Style Stock, a black page or no pictures");
+    TestSamples();                              // v3.88 P: Style Stock (no sample before), Curse Meter, Health Bars
+    g_lpage = LP_HUDCOL, i = g_draws - 2, *(int *)0x137F98C = 0x80, HudSampleDraw(), *(int *)0x137F98C = 0, g_atlas = 0, HudSampleDraw();
+    CHECK(g_draws == i + 2, "not on a black page or without pictures");
 }
 // v3.87 M2B: the floating menu over play. what: the words as the game and menulive.inc have them in that frame
 enum { M_PLAY, M_ASK, M_PHOTO, M_LIVE };        // play | the frame its photo is taken in | the photo is shown | the living picture (window B)

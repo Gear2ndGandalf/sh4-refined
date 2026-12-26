@@ -66,7 +66,8 @@ static int FogSlicesN(int level, int masked, int half)
 // v3.81 F1: with no player depth (she was not found this frame) the fog never begins nearer than this: Thick / Closest start at
 // 84, and the player guard (FOG_PLAYER_K) needs her depth. Every v3.80 start is above it (the nearest, Ultra / High, 311): unchanged
 #define FOG_START_NOPLAYER 240.0f
-#define FOG_EASE_S 0.5f       // the fade at phase changes (cut-scene in / out, pause), seconds
+#define FOG_EASE_S 0.5f       // the fade when a cut-scene begins and when a Fog row turns it on in play, seconds
+#define FOG_UNGUESS_S 0.25f   // v3.88 G: the fade when a new room's depth turns out to be flat (FOGG_UNGUESS)
 // the most the fog hides, per level (LAYOUT_380 3.9: about 25, 50, 75 and 90 %; v3.81 F1 Thick 96 %)
 static const float kFogMaxA[FOG_N] = { 0.0f, 0.25f, 0.50f, 0.75f, 0.90f, 0.96f };
 // per density: the view depth where the fog begins and the span (last slice / first slice). SH4's view units: her figure is
@@ -540,13 +541,17 @@ static void FogNoiseFill(unsigned seed, unsigned char *out, float *work)
 }
 
 // ---------------------------------------------------------------- the gate and the ease
-// FOGG_ON draws; the soft reasons (a cut-scene, the pause) fade the fog out over FOG_EASE_S; the hard ones drop it at once
+// FOGG_ON draws; the soft reason (a cut-scene) fades the fog out over FOG_EASE_S; the hard ones drop it at once
+// v3.88 G: + PAUSE (phase 2: a frozen picture that has the fog in it already: nothing is drawn, everything stands), ENTER (a room's
+// first frames, before its depth probe answered: drawn at once on the guess FogRoomGuess) and UNGUESS (that guess was wrong: the fog
+// thins out over FOG_UNGUESS_S). FogGateStep (the file's end) is the only place that changes the strength; its contract is there.
 enum { FOGG_ON, FOGG_OFF, FOGG_NOTPLAY, FOGG_PHASE, FOGG_VIEW, FOGG_R302, FOGG_PROBEWAIT, FOGG_ROOMOFF, FOGG_SHED, FOGG_FAILED,
-       FOGG_SPIRIT, FOGG_N };
-static const char *const kFogWhy[FOGG_N] = { "drawn", "Off", "not in play", "a cut-scene or the pause (eased out)",
+       FOGG_SPIRIT, FOGG_PAUSE, FOGG_ENTER, FOGG_UNGUESS, FOGG_N };
+static const char *const kFogWhy[FOGG_N] = { "drawn", "Off", "not in play", "a cut-scene (eased out)",
     "the room's geometry is not drawn (a peephole or a look-out)", "Room 302's first-person view (D12)",
     "the room's depth probe has not answered yet", "the depth probe turned it off in this room", "the GPU ladder shed it",
-    "off for this session", "Spirit Vision (no fog under it)" };
+    "off for this session", "Spirit Vision (no fog under it)", "a pause or a menu (its picture has the fog; the strength stands)",
+    "drawn from the room's first frame (its depth probe has not answered yet)", "the depth probe turned it off (thinning out)" };
 // probeState: dof.inc g_dofProbeState (0 pending, 1 on, 2 off in this room); gpuOff: the ladder reached BGG_OFF
 static int FogGate(int level, int gameplay, int phase, int roomDrawn, int room302, int probeState, int gpuOff, int failed)
 {
@@ -554,6 +559,7 @@ static int FogGate(int level, int gameplay, int phase, int roomDrawn, int room30
     if (failed) return FOGG_FAILED;
     if (!gameplay) return FOGG_NOTPLAY;
     if (room302) return FOGG_R302;
+    if (phase == 2) return FOGG_PAUSE;  // v3.88 G (was FOGG_PHASE: it faded out behind the frozen picture, and over it)
     if (phase != 0) return FOGG_PHASE;
     if (!roomDrawn) return FOGG_VIEW;
     if (probeState == 0) return FOGG_PROBEWAIT;
@@ -576,17 +582,24 @@ static int FogGateLevel(int level, int spec)
     return spec == FOGX_IR ? FOG_LOW : FOG_OFF;
 }
 // v3.81 F1: this gate draws (or eases out) the slices: the walls' depth fill must run before them (dof.inc FogFrame / DofFrame)
-static int FogGateDraws(int gate) { return gate == FOGG_ON || FogGateSoft(gate); }
+static int FogGateDraws(int gate) { return gate == FOGG_ON || gate == FOGG_ENTER || gate == FOGG_UNGUESS || FogGateSoft(gate); }  // v3.88 G: + ENTER, UNGUESS
+// v3.88 G: the walls' depth is wanted for the NEXT room draw: while the slices draw, and under every reason after which the fog
+// stands in full in the very next frame (FogStartsFull): without it that frame's no-depth walls would stay unfogged
+static int FogGateWants(int gate)
+{
+    return FogGateDraws(gate) || gate == FOGG_PAUSE || gate == FOGG_VIEW || gate == FOGG_SPIRIT || gate == FOGG_NOTPLAY;
+}
 // the eased strength: towards 1 while on, towards 0 at a soft reason (FOG_EASE_S for the whole way), 0 at once at a hard one.
 // dt is clamped (a long frame or a pause does not jump more than 0.1 s)
 static float FogEase(float k, int gate, float dt)
 {
     float step;
-    if (gate != FOGG_ON && !FogGateSoft(gate)) return 0.0f;
+    if (gate == FOGG_PAUSE) return k;  // v3.88 G: held
+    if (!FogGateDraws(gate)) return 0.0f;
     if (!(dt > 0.0f)) dt = 0.0f;
     if (dt > 0.1f) dt = 0.1f;
-    step = dt / FOG_EASE_S;
-    if (gate == FOGG_ON) k += step;
+    step = dt / (gate == FOGG_UNGUESS ? FOG_UNGUESS_S : FOG_EASE_S);
+    if (gate == FOGG_ON || gate == FOGG_ENTER) k += step;
     else k -= step;
     return k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k;
 }
@@ -1149,6 +1162,83 @@ static void FogCurveCutShift(FogCurveT *c, FogPlanT *p, float minStart, float t)
 // early return with it). k = the eased strength, gpuOff = the GPU ladder's off level. 1 = plan and draw this frame
 static int FogFrameDraws(float k, int roomDrawn, int probeState, int gpuOff, int gate)
 {
-    return k > 0.0f && roomDrawn && probeState == 1 && !gpuOff && FogGateDraws(gate);
+    const int want = gate == FOGG_ENTER ? 0 : gate == FOGG_UNGUESS ? 2 : 1;  // v3.88 G: the probe's state each gate draws with
+    return k > 0.0f && roomDrawn && probeState == want && !gpuOff && FogGateDraws(gate);
 }
+
+// ---------------------------------------------------------------- v3.88 G: the strength gate (the user: "fog at once", everywhere)
+// THE CONTRACT (fog.inc FogFrame calls FogGateStep once a frame, after the gate is known, before anything is planned or drawn):
+//  1. k (g_fogK, 0..1) is the only strength; the curve, the lamp plan, the wisps and the lamps' dim take it as a factor.
+//  2. FOGG_PAUSE: nothing is drawn and nothing moves (k, cutT, the anchor, the cap, the wind): the frozen picture has the fog.
+//  3. The first drawn frame after a pause, a cut-scene, a look-out, Spirit Vision, no play, or in a new room: k = 1 in that frame.
+//  4. Only a Fog row turned on in play, the GPU ladder and a room that was not guessed ease in (FOG_EASE_S).
+//  5. A cut-scene that begins still eases out (FOGG_PHASE), or its close-up rule cutT blends in (In Cutscenes On).
+//  6. m->snap = 1: the camera cut, or the fog starts from nothing: the caller starts its own eased values (anchor, cap) afresh.
+//  7. FOGG_ENTER draws as FOGG_ON but knows no hole depth yet; FOGG_UNGUESS keeps the last frame's hole depth while it thins out.
+// m: prev = the gate of the last frame, live = the last one that was not a pause, cut = that frame was a cut-scene's
+typedef struct { int prev, live, cut, fresh, snap; } FogGateMem;  // fresh: a new room, no frame of it handled yet
+#define FOG_GATE_MEM0 { FOGG_NOTPLAY, FOGG_NOTPLAY, 0, 0, 0 }
+// no fog is asked for (the row Off, Memo Sketch): why = FOGG_OFF (a row turned on in play eases in) or a reason that starts in full
+static void FogGateNone(FogGateMem *m, int why) { m->prev = m->live = why, m->cut = m->fresh = m->snap = 0; }
+static int FogStartsFull(int prev, int gate, int fresh)
+{
+    if ((gate != FOGG_ON && gate != FOGG_ENTER) || prev == FOGG_OFF) return 0;
+    return fresh || prev == FOGG_PAUSE || prev == FOGG_PHASE || prev == FOGG_VIEW || prev == FOGG_SPIRIT || prev == FOGG_NOTPLAY ||
+           prev == FOGG_R302;
+}
+// the waiting probe's gate on the guess; the "off in this room" gate while a wrong guess still thins out
+static int FogGateGuess(const FogGateMem *m, int gate, int guess, float k)
+{
+    if (gate == FOGG_PROBEWAIT && guess) return FOGG_ENTER;
+    if (gate == FOGG_ROOMOFF && k > 0.0f && (m->prev == FOGG_ENTER || m->prev == FOGG_UNGUESS)) return FOGG_UNGUESS;
+    return gate;
+}
+static void FogGateStep(FogGateMem *m, int gate, int cutOn, int phase, float dt, float *k, float *cutT)
+{
+    const int cutNow = cutOn && phase == 1 && (gate == FOGG_ON || gate == FOGG_ENTER);
+    m->snap = 0;
+    if (gate == FOGG_PAUSE) {
+        m->prev = gate;
+        return;
+    }
+    if (FogStartsFull(m->prev, gate, m->fresh)) {
+        const int same = m->prev == FOGG_PAUSE && !m->fresh && *k > 0.0f && (m->live == FOGG_ON || m->live == FOGG_ENTER);
+        *k = 1.0f;
+        if (!same) *cutT = cutNow ? 1.0f : 0.0f, m->snap = 1;  // (after a pause over the fog the close-up blend goes on where it stood)
+    } else {
+        *k = m->fresh && gate == FOGG_PHASE ? 0.0f : FogEase(*k, gate, dt);  // (a room that begins with a cut-scene: no rest of the last room's fog)
+    }
+    if (!m->snap) {
+        if (m->cut && phase == 0) *cutT = 0.0f, m->snap = 1;  // a cut-scene ended: the game puts its own camera back in this frame
+        else *cutT = FogCutEase(*cutT, cutNow, dt);
+    }
+    m->prev = m->live = gate, m->cut = phase == 1, m->fresh = 0;
+}
+// What each room's depth probe said in this session, so a room known to be flat never gets a guessed fog again, and a known room's
+// open walls (no depth) fog right from its first frame. A new room is guessed to have real depth (all but two rooms seen so far
+// have it), unless this session has only seen flat ones (a graphics backend without a readable depth).
+#define FOG_ROOMS_N 128
+typedef struct { unsigned long key; float wallW; int st, closed; } FogRoomT;  // st: 1 real depth, 2 flat / player only
+typedef struct { FogRoomT r[FOG_ROOMS_N]; int n, at; unsigned real, flat; } FogRoomsT;
+static FogRoomT *FogRoomFind(FogRoomsT *m, unsigned long key)
+{
+    int i;
+    for (i = 0; i < m->n; ++i)
+        if (m->r[i].key == key) return &m->r[i];
+    return 0;
+}
+static FogRoomT *FogRoomSay(FogRoomsT *m, unsigned long key, int probeState)  // the probe answered (1 / 2)
+{
+    FogRoomT *r = FogRoomFind(m, key);
+    if (!r) {  // (full: the oldest one goes)
+        r = &m->r[m->n < FOG_ROOMS_N ? m->n++ : m->at];
+        if (m->n == FOG_ROOMS_N) m->at = (int)(r - m->r + 1) % FOG_ROOMS_N;
+        r->key = key, r->wallW = 0.0f, r->closed = 0;
+    }
+    r->st = probeState;
+    if (probeState == 2) ++m->flat;
+    else ++m->real;
+    return r;
+}
+static int FogRoomGuess(const FogRoomsT *m, const FogRoomT *r) { return r ? r->st != 2 : m->real || !m->flat; }
 #endif

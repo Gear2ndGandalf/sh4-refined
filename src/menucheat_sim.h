@@ -8,6 +8,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include "wake_flags.h"  // v3.88 MERGE
 
 // ---------------------------------------------------------------- numbers
 static int McFin(float v) { return _finite(v) != 0; }
@@ -102,21 +103,26 @@ static void McPatchCall(McPatch *p, unsigned char op, unsigned long to)  // on[]
 }
 
 // ---------------------------------------------------------------- the queue (one action; it runs in play, after the menu has closed)
-typedef struct { int act, arg, left, stage, room; unsigned long since; } McQueue;
+typedef struct { int act, arg, left, stage, room; unsigned long since, last; } McQueue;  // v3.88 T: last = the step before
 enum { MCQ_IDLE, MCQ_WAIT, MCQ_RUN, MCQ_LATE, MCQ_MOVED };  // nothing | not yet | run it now | gave up after 5 s | another room: dropped
 #define MCQ_MS 5000ul
 static int McqPut(McQueue *q, int act, int arg, int amount, int stage, int room, unsigned long now)  // 0 = one is waiting already
 {
     if (q->act) return 0;
     q->act = act, q->arg = arg, q->left = amount < 1 ? 1 : amount > 99 ? 99 : amount;
-    q->stage = stage, q->room = room, q->since = now;
+    q->stage = stage, q->room = room, q->since = q->last = now;
     return 1;
 }
+// v3.88 T: open 1 = our menu (the 5 s count from its closing), 2 = the pause or another menu (the clock stands); ready -1 = it will not pass by itself: given up now
 static int McqStep(McQueue *q, int open, int ready, int stage, int room, unsigned long now)
 {
+    const unsigned long gap = now - q->last;
     if (!q->act) return MCQ_IDLE;
+    q->last = now;
     if (stage != q->stage || room != q->room) return MCQ_MOVED;
-    if (open) { q->since = now; return MCQ_WAIT; }  // the 5 s count from the closed menu
+    if (ready < 0) return MCQ_LATE;
+    if (open == 1) { q->since = now; return MCQ_WAIT; }  // the 5 s count from the closed menu
+    if (open) { q->since += gap; return MCQ_WAIT; }
     if (ready) return MCQ_RUN;
     return now - q->since >= MCQ_MS ? MCQ_LATE : MCQ_WAIT;
 }
@@ -124,6 +130,72 @@ static void McqDone(McQueue *q, int ok, unsigned long now)  // after MCQ_RUN: th
 {
     if (!ok || --q->left <= 0) memset(q, 0, sizeof *q);
     else q->since = now;
+}
+// v3.88 T: a guard's own words -> the player's (31 characters at most). MCW_END: it does not pass by itself, no 5 s for it; MCW_WHOLE: a sentence of its own
+enum { MCW_END = 1, MCW_WHOLE = 2 };
+static const struct { const char *why, *words; int kind; } kMcWord[] = {
+    { "a quick load is still running", "the game is loading", MCW_END }, { "not in the pause menu", "a menu is open", 0 }, { "a menu or overlay is open", "a menu is open", 0 },
+    { "not in plain gameplay (cutscene or overlay)", "a scene is running", 0 }, { "the game does not allow menus now (event, door, interaction)", "a scene or a door is busy", 0 },
+    { "a room change is pending", "the room is changing", 0 }, { "death, game over or ending", "the game is ending", MCW_END }, { "You are dying", "you are dying", MCW_END },
+    { "an interaction runs", "something is being used", 0 }, { "the player is frozen by an event", "a scene is running", 0 }, { "player input is off", "a scene is running", 0 },
+    { "the story does not allow saving here yet", "the story does not allow it yet", 0 }, { "the elevator is moving", "the elevator is moving", 0 },
+    { "the final rooms", "not in the final rooms", MCW_END }, { "the hole tunnel", "not in the hole", MCW_END }, { "the Wall Man fight", "not in this fight", MCW_END },
+    { "the Wall Men room", "not from this room", MCW_END }, { "A scene has control", "a scene is running", 0 }, { "Henry is busy (attack, hit, grab)", "stand still for a moment", 0 },
+    { "a Room 302 view runs", "step back from the view first", 0 }, { "the screen is fading", "the screen is fading", 0 }, { "a data file is loading", "the game is loading", 0 },
+    { "a message is showing", "a message is showing", 0 }, { "the belt is busy", "the item bar is moving", 0 }, { "You are busy now", "stand still for a moment", 0 },
+    { "a door or a scene is on", "a scene or a door is busy", 0 }, { "Not from here", "not from here", 0 }, { "Not right now", "another menu is busy", 0 },
+    { "another game is loading", "the game is loading", MCW_END }, { "another room", "the room has changed", MCW_END }, { "Not in a game", "not in a game", MCW_END },
+    { "Not here", "Not here", MCW_END | MCW_WHOLE }, { "Belt is full", "Belt is full", MCW_END | MCW_WHOLE }, { "Health is full", "Health is full", MCW_END | MCW_WHOLE },
+    { "Not in One Weapon Mode", "Not in One Weapon Mode", MCW_END | MCW_WHOLE }, { "Empty", "This place is empty", MCW_END | MCW_WHOLE }, { "You are here", "You are here", MCW_END | MCW_WHOLE },
+    { "No journey yet", "No journey yet", MCW_END | MCW_WHOLE }, { "This room cannot be entered", "This room cannot be entered", MCW_END | MCW_WHOLE },
+    { "Eileen cannot go there", "Eileen cannot go there", MCW_END | MCW_WHOLE }, { "Cynthia cannot go there", "Cynthia cannot go there", MCW_END | MCW_WHOLE },
+    { "Not before Henry wakes up", "Not before Henry wakes up", MCW_END | MCW_WHOLE },
+    { "Stopped after an error", "Stopped after an error", MCW_END | MCW_WHOLE } };
+#define MCW_N ((int)(sizeof kMcWord / sizeof kMcWord[0]))
+static int McWordOf(const char *why)  // -1 = a reason nobody gave words to
+{
+    int i;
+    for (i = 0; why && i < MCW_N; ++i)
+        if (!strcmp(kMcWord[i].why, why)) return i;
+    return -1;
+}
+static int McWhyEnds(const char *why) { const int i = McWordOf(why); return i >= 0 && (kMcWord[i].kind & MCW_END); }
+static void McWhyLine(const char *why, int dropped, char *out, size_t n)  // the notice, 40 characters at most
+{
+    const int i = McWordOf(why);
+    const char *const w = i < 0 ? "something else is going on" : kMcWord[i].words;
+    if (i >= 0 && (kMcWord[i].kind & MCW_WHOLE)) strncpy_s(out, n, w, _TRUNCATE);
+    else _snprintf_s(out, n, _TRUNCATE, "%s: %s", dropped ? "Not now" : "Waiting", w);
+}
+// v3.88 T: the notice while an action waits: from 0.7 s on; it stands as long as it waits (said again each second, a notice lasts 2 s) and changes once a second at most
+typedef struct { char up[64]; unsigned long at, told; } McNote;
+#define MCN_FIRST 700ul
+#define MCN_HOLD 1000ul
+static const char *McNoteStep(McNote *n, const char *line, unsigned long waited, unsigned long now)  // the words to say now, or NULL
+{
+    if (waited < MCN_FIRST) return NULL;
+    if (strcmp(n->up, line) && (!n->up[0] || now - n->at >= MCN_HOLD)) {
+        strncpy_s(n->up, sizeof n->up, line, _TRUNCATE);
+        n->at = n->told = now;
+        return n->up;
+    }
+    if (now - n->told < MCN_HOLD) return NULL;
+    n->told = now;
+    return n->up;
+}
+// v3.88 T: a journey under way, for the log
+typedef struct { int on, stage, room, fromStage, fromRoom; unsigned long t0; } McTrip;
+enum { MCT_NONE, MCT_WAIT, MCT_HERE, MCT_ELSEWHERE, MCT_LATE };
+#define MCT_MS 20000ul
+static int McTripStep(McTrip *t, int stage, int room, int pending, unsigned long now)  // pending: the game still changes the room
+{
+    int r = MCT_WAIT;
+    if (!t->on) return MCT_NONE;
+    if (!pending && stage == t->stage && room == t->room) r = MCT_HERE;
+    else if (!pending && (stage != t->fromStage || room != t->fromRoom)) r = MCT_ELSEWHERE;
+    else if (now - t->t0 >= MCT_MS) r = MCT_LATE;
+    if (r != MCT_WAIT) t->on = 0;
+    return r;
 }
 
 // ---------------------------------------------------------------- guards
@@ -138,10 +210,34 @@ static int McEileenBlocks(int party, int stage, int second)
     if (!party) return 0;
     return stage == 6 || (stage >= 2 && stage <= 5 && !second);
 }
+// v3.88 T: Cynthia's files (F05F, F060) are only in 11 room lists of the first Subway World (2). The game makes her anew in a room of that world when she is
+// with Henry (mode 1; leaving a room with her task running sets it) or when it is the room she stays in, and asks for no file: without them it crashes (0x43E775).
+// It ends her by itself first with story flag 0x14B, or 0x130 without 0x14A. No other world, and no second visit, makes her. Rooms 5 and 15 hold no
+// files either (the game leaves her at their doors, but only from inside that world): not proved for every road, so no.
+static int McCynthiaBlocks(int mode, int task, int herRoom, int stage, int room, int second, int (*set)(int))  // task: hers runs now; set(n) = story flag n
+{
+    static const unsigned char has[] = { 1, 2, 4, 7, 8, 9, 10, 16, 17, 18, 21 };
+    int i;
+    if (stage != 2 || second || (mode != 1 && !task && !(mode && herRoom == room))) return 0;
+    if (set(0x14B) || (set(0x130) && !set(0x14A))) return 0;
+    for (i = 0; i < (int)(sizeof has / sizeof *has); ++i)
+        if (has[i] == room) return 0;
+    return 1;
+}
 static int McNeverRoom(int stage, int room)
 {
     return stage < 1 || stage > 11 || stage == 10 || (stage == 1 && (room == 6 || room == 7)) || (stage == 2 && room == 6) ||
            (stage == 6 && room == 21) || (stage == 8 && room == 22) || (stage == 9 && room == 2);
+}
+// v3.88 T: the opening nightmare in Room 302 runs until Henry has woken up: flag 5E2, set by the scene in which he wakes (5DD is the nightmare's own
+// first scene, 5E0 and 5E1 its end and the film). A later flag means the same: a journey out of the nightmare (possible before v3.88) leaves 5E2 clear for
+// good in that save. In another world nobody dreams.
+static int McAsleep(int stage, int (*set)(int))
+{
+    int i;
+    for (i = 0; i < WAKE_FLAG_N; ++i)
+        if (set(kWakeFlag[i])) return 0;
+    return stage == 1;
 }
 // v3.87 CR2: is the story ready for a room? 0 yes, 1 the save has never been in that world in this half (or the room is only for the later visit),
 // 2 the world's last scene starts by itself on arrival and ends that world. The game itself checks nothing. set(n) = story flag n.
@@ -156,7 +252,7 @@ static int McStory(int stage, int room, int second, int (*set)(int))
     second = second != 0;
     for (i = 0; i < (int)(sizeof last / sizeof *last); ++i)
         if (last[i].stage == stage && last[i].room == room && !(last[i].half && second) && !set(last[i].done) && (stage != 2 || set(0x152))) return MCS_LAST;
-    if (stage == 1) return !set(0x5DD) || (room == 5 && !set(0x62A)) ? MCS_EARLY : MCS_READY;  // (0x5DD: Henry woke up, the first save is allowed)
+    if (stage == 1) return McAsleep(1, set) || (room == 5 && !set(0x62A)) ? MCS_EARLY : MCS_READY;  // v3.88 T: (was flag 5DD, which is not his waking)
     if (stage == 11) return !second || (room == 7 && !set(0x742)) ? MCS_EARLY : MCS_READY;
     if (stage < 2 || stage > 8) return MCS_READY;  // (9 has words of its own)
     for (i = 0; !second && i < (int)(sizeof later / sizeof *later); ++i)

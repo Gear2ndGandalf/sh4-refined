@@ -45,6 +45,9 @@ static HplState g_mhHpl;                        // the HUD page's sample (MhSamp
 static unsigned g_mhHplT;
 
 static int MfOpen(void) { return MfStOpen(&g_mhSt); }
+// v3.88 M: a step works at once but is written MF_SAVE_MS later (or on release). An ini poll in between found the file of the step before and put
+// that value back, and the save then kept it (points 2, 3 and 10). MfOpen: after a fault of the menu the polls must not wait for ever.
+static int MfEditPending(void) { return MfOpen() && (g_mhUi.edit.dirty || g_mhUi.grab == MFH_TRACK || g_mhUi.grab == MFH_DIAL); }
 static int MfFocusPage(void) { return MfOpen() ? g_mhUi.page : -1; }
 static void MfCloseSoon(void) { g_mhCloseSoon = 1; }
 static int MfKeyVk(void) { return g_mhOn ? g_mhVk : 0; }
@@ -225,6 +228,11 @@ static void MhTick(unsigned now)
 }
 static void MfTick(void)
 {
+    __try {
+        MfRowsTick();                          // v3.88 M: before all else: also after a fault of the menu (menurows.inc)
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        LogAnomaly("floating menu", "a setting that waited for the closing faulted (code %08lX): it is saved and holds from the next start", GetExceptionCode());
+    }
     if (!g_mhOn) return;                       // [Menu] Enabled=0: nothing at all
     __try {
         MhTick(GetTickCount());
@@ -232,7 +240,9 @@ static void MfTick(void)
         MhOff("its tick", GetExceptionCode());
     }
     McTick();                                  // every tick, also while the menu is open and after a fault of ours (menucheat.inc; own __try)
-    McQueueTick();                             // it waits by itself until the menu has gone
+    // v3.88 MERGE: the menu ends inside MhTick, MfRowsTick ran before it: a queued journey would go one tick before the settings that waited for the
+    // same closing, which then came into force during the room change. So the queue goes when nothing waits any more (open: its clock must run)
+    if (MfOpen() || !MfRowsWait()) McQueueTick();  // it waits by itself until the menu has gone
 }
 
 // ================================================================ the input
@@ -386,6 +396,10 @@ static void MhFrameC(void)
             if (!(ev & MFE_PAGE)) g_mhUi.ask = ask < g_mhPage.n ? ask : -1;
         }
         if (ev & MFE_PLACE) MhIniPut("PosX", (int)(g_mhUi.px * 1000.0f + 0.5f)), MhIniPut("PosY", (int)(g_mhUi.py * 1000.0f + 0.5f));
+        if ((ev & (MFE_S_DENY | MFE_ACT)) == MFE_S_DENY && g_mhUi.focus >= 0 && g_mhUi.focus < g_mhPage.n) {  // v3.88 T: a press on a grey action: the log says why
+            const MfRow *const r = g_mhPage.rows[g_mhUi.focus];
+            if (r->kind == MF_ACTION || r->kind == MF_ITEM) McDenied(r->arg >> 16, MrIdxOf(r->arg), NULL);
+        }
         if (ev & MFE_S_DENY) MhSound(0x9C44, now, 0);
         else if (ev & MFE_S_OK) MhSound(0x9C48, now, 0);
         else if (ev & (MFE_S_SET | MFE_S_MOVE)) MhSound(0x9C40, now, 1);
@@ -421,6 +435,7 @@ static void MhCaps(MfView *v)
     for (i = 0; i < MFK_N; ++i) v->cap[i] = g_mhIsPad ? kPadBtn[fam][kBtn[i]] : kKeyWord[i];
 }
 // v3.87 MERGE2A: the HUD page's sample: unit U3's plus in a box, with the rows as they stand now and a small loop of its own (MfSampleAt)
+#include "menupv_menu.inc"  // v3.88 P: the other samples: the chosen row's
 static void MhSample(HstBatch *b, const HstLook *l, float x0, float y0, float x1, float y1)
 {
     const unsigned now = GetTickCount(), gap = now - g_mhHplT;
@@ -429,12 +444,7 @@ static void MhSample(HstBatch *b, const HstLook *l, float x0, float y0, float x1
     HplTick t;
     HplIn in;
     float fsK = 1.0f;
-    if (HudRowGet(HUDR_STYLE) == HSS_STOCK) {  // (the menu itself wears Glass then: a plus here would promise one in play)
-        const float h = 0.22f * (y1 - y0);
-        const HstFont *const f = HstFontNow();
-        HstTextFit(b, l, f, 0.5f * (x0 + x1), 0.5f * (y0 + y1) - HstTextMid(f, h), h, HSL_CENTRE, "Stock: the game's own gauge", l->textDim, 1.0f, x1 - x0);
-        return;
-    }
+    if (MhPvSample(b, l, x0, y0, x1, y1)) return;  // v3.88 P: Curse Meter, the enemies' bars, Style Stock (no plus: the menu itself wears Glass then)
     HstVisionNow(&fsK);
     pick.style = l->style;                     // (the style on screen while a new one is baked)
     pick.colMain = HudRowGet(HUDR_COLOUR), pick.colLine = HudRowGet(HUDR_LINE), pick.colRing = HudRowGet(HUDR_RING);
@@ -452,6 +462,7 @@ static void MhSample(HstBatch *b, const HstLook *l, float x0, float y0, float x1
     HplTake(&in, &g_mhHpl);
     in.hid = *HudHiddenNow();
     HplSample(b, &look, x0, y0, x1, y1, &in);
+    PvwLabel(b, l, MPV_PLUS, x0, y0, x1, y1);  // v3.88 P
 }
 static void MhDraw(void)
 {
@@ -489,6 +500,7 @@ static void MhDraw(void)
     v.t = (float)((now - g_mhOpenT) % 3600000u) * 0.001f;
     MhCaps(&v);
     HstBegin(&b, g_mhVtx, MF_VTX, FxW(), FxH());
+    MhPvBeside(&b, &look, &g, v.t);            // v3.88 P: the HUD page's box when the window has no room for it
     MfPaint(&b, &look, HstFontNow(), &v);
     if (b.lost && !s_lost++) LogAnomaly("floating menu", "page %d: %d triangles did not fit (%d vertices, %d segments)", g_mhUi.page, b.lost, b.n, b.nseg);
     if (HstDraw(dev, &b, &look)) g_mhDrawT = now;

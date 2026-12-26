@@ -21,6 +21,33 @@ enum { MLA_PTR_BACK = 1, MLA_PTR_SET = 2, MLA_PHOTO = 4, MLA_LOST = 8 };  // wha
 #define ML_SUB_GO 8    // ... and is leaving (0x4F8E60 wrote it; the next tick's 0x4F9110 ends the phase)
 #define ML_ARM_MAX 4   // ticks the photo may take to go
 
+// ---------------------------------------------------------------- v3.88 M: the camera's rows: the view runs until it stands
+// It ran for one second, but the camera eases outwards for longer (Side 0 -> 150 stood at 84 %). Now: at least ML_CAM_MIN after the last change, on
+// until nothing moved for ML_CAM_STILL, at most ML_CAM_MAX. A length of time, not a step a frame: at 180 fps every step of an easing is small.
+#define ML_CAM_MIN 1000u
+#define ML_CAM_STILL 250u
+#define ML_CAM_MAX 20000u  // (only a hand-set ZoomOut or Smoothing of 0.01 takes that long)
+#define ML_CAM_EPS 0.1f    // the eye, in the game's units (188 are about a metre)
+#define ML_CAM_TURN 1e-4f  // the view's three axes
+typedef struct { int run; unsigned t0, moved; float m[16]; } MlCam;
+static void MlCamStart(MlCam *c, unsigned now) { c->run = 1, c->t0 = c->moved = now, c->m[15] = -1.0f; }  // (-1: no view seen yet)
+static int MlCamGo(MlCam *c, unsigned now)  // 1 = the rig runs in this frame too
+{
+    if (c->run && now - c->t0 >= ML_CAM_MIN && (now - c->moved >= ML_CAM_STILL || now - c->t0 >= ML_CAM_MAX)) c->run = 0;
+    return c->run;
+}
+static void MlCamSeen(MlCam *c, const float *m, unsigned now)  // the view this frame shows: rows right, down, forward, the eye
+{
+    int k, go = c->m[15] < 0.0f;
+    for (k = 0; k < 15 && !go; ++k) {
+        const float d = m[k] - c->m[k];
+        go = (k & 3) != 3 && !(d <= (k < 12 ? ML_CAM_TURN : ML_CAM_EPS) && d >= (k < 12 ? -ML_CAM_TURN : -ML_CAM_EPS));
+    }
+    if (!go) return;
+    for (k = 0; k < 15; ++k) c->m[k] = m[k];
+    c->m[15] = 1.0f, c->moved = now;
+}
+
 // ---------------------------------------------------------------- may it be used at all? (every opening asks)
 enum { MLW_OK, MLW_KEY, MLW_FAULT, MLW_INIT, MLW_TICK, MLW_DOF, MLW_HUD, MLW_PTR, MLW_PLAY, MLW_PAUSED, MLW_CODE, MLW_LOAD, MLW_MODE, MLW_HAUNT, MLW_N };
 static const char *const kMlWhy[MLW_N] = {

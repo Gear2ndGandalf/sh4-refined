@@ -47,6 +47,25 @@ static int g_mrWorld, g_mrPlace, g_mrAmount = 1;
 static int g_mrStageSeen = -1;         // the player's stage at the last look: another one = the list starts at that world again
 static int g_mrPendFps = -1, g_mrPendDif = -1, g_mrPendWeapon = -1;  // chosen, not applied yet: these act on save 1 only (a rate change, a write
                                                                       // into the save, one order to Eileen: she is "busy" from the first one on)
+// v3.88 M: rows that say "When you close the menu" but would act at once: the rate, and what the standing picture still draws by its setting (Off took
+// it away behind the menu). While the menu is open their choice is only shown and saved; MfRowsTick gives it to its owner when the menu has closed.
+static const int kMrWait[] = { MO_FPS, MO(MOG_GP, GP_DP), MO(MOG_GP, GP_ECHO), MO(MOG_GP, GP_ECHON), MO(MOG_GP, GP_AI), MO(MOG_PP, PPE_LENS) };
+#define MR_WAITS ((int)(sizeof kMrWait / sizeof kMrWait[0]))
+static int g_mrWait[MR_WAITS];         // the value that waits + 1; 0 = none
+static unsigned char g_mrWaitDue[MR_WAITS];  // ... and it is not in SH4Refined.ini yet
+static int MrWaitIdx(int o)
+{
+    int k;
+    for (k = 0; k < MR_WAITS; ++k)
+        if (kMrWait[k] == o) return k;
+    return -1;
+}
+static int MfRowsWait(void)
+{
+    int k, n = 0;
+    for (k = 0; k < MR_WAITS; ++k) n += g_mrWait[k] != 0;
+    return n;
+}
 static char g_mrSideTxt[32];           // [Camera] Side as typed in the ini when it is not one of the 13 words
 static int g_mrSideCustom;
 
@@ -319,8 +338,9 @@ static int MrHudValue(int r, int shown)
 // ---------------------------------------------------------------- the trio for the existing settings
 static float MrGet(int o)
 {
-    const int g = o >> 8, i = o & 0xFF;
+    const int g = o >> 8, i = o & 0xFF, w = MrWaitIdx(o);
     int v;
+    if (w >= 0 && g_mrWait[w]) return (float)(g_mrWait[w] - 1);  // v3.88 M
     switch (g) {
     case MOG_GP: return (float)(i == GP_REGEN && RgRowModeNow() != RGR_LEGACY ? g_rgLevel : i == GP_REGEN && g_gp[i] >= RG_LEVELS ? 0 : g_gp[i]);
     case MOG_PC: return (float)(i == PC_AMMO ? g_pcAmmo : i == PC_PACT ? g_pcPact : i == PC_GRAB ? g_pcGrab : i == PC_QC ? g_pcQc : g_pcSteal);
@@ -502,10 +522,19 @@ static void MrApply(int o, float fv, int save)  // the owner's setter; with save
     case MO_AMOUNT: g_mrAmount = v; return;
     }
 }
+static void MrWaitSet(int w, int v, int save)  // v3.88 M: the menu is open: noted (and saved), not in force
+{
+    const char *sect, *key, *t = NULL;
+    char b[32];
+    g_mrWait[w] = v + 1, g_mrWaitDue[w] = 1;
+    if (!save || !MrKey(kMrWait[w], &sect, &key) || (t = MrIniText(kMrWait[w], (float)v, b, sizeof b)) == NULL) return;
+    if (!g_iniFallback && WritePrivateProfileStringA(sect, key, t, g_iniPath)) g_mrWaitDue[w] = 0;
+    Log("floating menu: [%s] %s=%s %s, in force when the menu has closed", sect, key, t, g_mrWaitDue[w] ? "chosen (not saved yet)" : "saved");
+}
 static void MrSet(int o, float v, int save)
 {
-    const int fb = g_iniFallback;
-    const float was = MrGet(o);
+    const int fb = g_iniFallback, w = MrWaitIdx(o);
+    float was;
     const char *sect, *key, *t;
     char b[32];
     if (!(v > -1e6f && v < 1e6f)) return;  // (NaN too)
@@ -516,6 +545,14 @@ static void MrSet(int o, float v, int save)
     else if (o >> 8 != MOG_CAM && o >> 8 != MOG_HUD && o != MO_BRIGHT && o != MO_CONTRAST &&
              (MrIdx(v) < 0 || MrIdx(v) >= MrCount(o)))
         return;
+    if (w >= 0) {  // v3.88 M
+        if (MfOpen()) {
+            MrWaitSet(w, MrIdx(v), save);
+            return;
+        }
+        g_mrWait[w] = g_mrWaitDue[w] = 0;  // (the menu ended by another path: at once, by the owner's setter)
+    }
+    was = MrGet(o);
     __try {
         if (!save) g_iniFallback = 1;  // "write nothing": the setters' own path for a read-only SH4Refined.ini
         MrApply(o, v, save);
@@ -529,6 +566,20 @@ static void MrSet(int o, float v, int save)
         Log("floating menu: [%s] %s=%s applies now but could not be saved in SH4Refined.ini (error %lu)", sect, key, t, GetLastError());
     if (o == MO_OUTFIT && t) g_eoSaved = eo_outfit;
 }
+static void MfRowsTick(void)  // v3.88 M: the menu has closed and the world runs again: what waited is in force now
+{
+    int k;
+    if (!MfRowsWait() || MfOpen() || MfStands()) return;
+    for (k = 0; k < MR_WAITS; ++k) {
+        const int o = kMrWait[k], v = g_mrWait[k] - 1, due = g_mrWaitDue[k];
+        if (v < 0) continue;
+        g_mrWait[k] = g_mrWaitDue[k] = 0;
+        if (due) MrSet(o, (float)v, 1);        // (it could not be saved before: the owner's own way, with its own lines)
+        else if (MrIdx(MrGet(o)) == v) continue;  // back at what is in force
+        else if (o == MO_FPS) InterlockedExchange(&g_fpsSel, v), FpsUserChanged(kFps[v]);
+        else MrSet(o, (float)v, 0);            // (in the file already)
+    }
+}
 static const char *MrWhy(int o)  // NULL = usable, else the reason the Options row gives, shortened
 {
     const int g = o >> 8, i = o & 0xFF;
@@ -536,7 +587,7 @@ static const char *MrWhy(int o)  // NULL = usable, else the reason the Options r
     switch (g) {
     case MOG_GP:
         if (i == GP_REGEN) return RgRowModeNow() == RGR_PE ? "Playable Eileen heals her now." : NULL;
-        if (i == GP_ECHON && g_echoReady && !LkRuleOn(LKR_ECHO)) return MrShort(kLkReason[LKR_ECHO]);
+        if (i == GP_ECHON && g_echoReady && MrGet(MO(MOG_GP, GP_ECHO)) == 0.0f) return MrShort(kLkReason[LKR_ECHO]);
         ok = i == GP_MOVE ? g_moveOn : i == GP_MED ? g_medOn : i == GP_OHK ? g_ohkOn : i == GP_DP ? g_dpReady : i == GP_AI ? g_aiReady :
              i == GP_ECHO || i == GP_ECHON ? g_echoReady : i == GP_FOLLOW ? g_enmFollowReady : i == GP_DROP ? g_dropReady : 1;
         return ok ? NULL : MrShort(OLW_NA_GAME);
@@ -638,8 +689,8 @@ static MfRow g_mrDef[] = {
     MOC("Grab Escape", OLW_PLAYER_GRAB_ESCAPE_D, MFP_HENRY, MF_NOW, PCO(PC_GRAB)),
     MOC("No Clip", OLW_PLAYER_NO_CLIP_D, MFP_HENRY, MF_NOW, MO_NC),
     MOS("Ghost Teleport", OLW_POWERS_GHOST_TELEPORT_D, MFP_HENRY, MF_NOW, MO_GT),
-    MCR("Henry's Size", "His looks only. Normal in Room 302 and in cutscenes.", MFP_HENRY, MF_BAR, MF_NOW, MFR_CHEAT, 30, 300, 5, 25, 100, "%", MC_SIZE),
-    MCS("Invisible Body", "Henry is not drawn. Enemies still find him.", MFP_HENRY, MF_NOW, MFR_CHEAT, MC_INVISIBLE),
+    MCR("Player Size", "Looks only. Normal in Room 302 and in cutscenes.", MFP_HENRY, MF_BAR, MF_NOW, MFR_CHEAT, 30, 300, 5, 25, 100, "%", MC_SIZE),
+    MCS("Invisible Body", "You are not drawn. Enemies still find you.", MFP_HENRY, MF_NOW, MFR_CHEAT, MC_INVISIBLE),
     // Items: the settings, then the give list (MfPageBuild)
     MCR("Pistol Magazine", "Rounds in a magazine and in a box. A gun keeps its load.", MFP_ITEMS, MF_DIAL, MF_NOW, MFR_CHEAT, 1, 99, 1, 10, 10, NULL, MC_MAG_PISTOL),
     MCR("Revolver Load", "Rounds in the revolver and in a box. A gun keeps its load.", MFP_ITEMS, MF_DIAL, MF_NOW, MFR_CHEAT, 1, 99, 1, 10, 6, NULL, MC_MAG_REVOLVER),
@@ -660,7 +711,7 @@ static MfRow g_mrDef[] = {
     // Enemies (Health Bars and Bar Opacity are on the HUD page)
     MCR("Enemy Health", "How much enemies can take.", MFP_ENEMIES, MF_DIAL, MF_NEXTROOM, MFR_CHEAT, 10, 1000, 10, 100, 100, "%", MC_ENEMY_HP),
     MCS("Stand Still", "Enemies stop. You cannot hurt them meanwhile.", MFP_ENEMIES, MF_NOW, MFR_CHEAT, MC_STAND),
-    MCS("Ignore Henry", "Enemies do not notice you.", MFP_ENEMIES, MF_NOW, MFR_CHEAT, MC_IGNORE),
+    MCS("Ignore Player", "Enemies do not notice you.", MFP_ENEMIES, MF_NOW, MFR_CHEAT, MC_IGNORE),
     MOC("Door Chase", OLW_ENEMIES_DOOR_CHASE_D, MFP_ENEMIES, MF_NOW, GPO(GP_FOLLOW)),
     MOC("Pursuit", OLW_ENEMIES_PURSUIT_D, MFP_ENEMIES, MF_NOW, MO_PURSUIT),
     MOC("Death Presence", OLW_POWERS_DEATH_PRESENCE_D, MFP_ENEMIES, MF_ONCLOSE, GPO(GP_DP)),
@@ -735,7 +786,7 @@ static MfRow g_mrDef[] = {
     MOC("Her Weapon", "What Eileen holds. She takes it when she is free.", MFP_EILEEN, MF_ONCLOSE, MO_HERWEAPON),
     MOC("Her Outfit", "Default: the game decides. The Randomizer can overrule it.", MFP_EILEEN, MF_ONCLOSE, MO_OUTFIT),
     // Settings
-    MOC("Frame Rate", OLW_DISPLAY_FRAME_RATE_D, MFP_SETTINGS, MF_ONCLOSE, MO_FPS),
+    MOC("Frame Rate", "More is smoother. Above 60 needs a fast PC.", MFP_SETTINGS, MF_ONCLOSE, MO_FPS),
     { "Difficulty", OLW_COMBAT_DIFFICULTY_D, MFP_SETTINGS, MF_CHOICE, MF_NOW, MFR_ASK, 0, 0, 1, 1, MR_NO, NULL, MrGet, MrSet, MrWhy, MO_DIF, NULL, 0, 0, 0 },
     MOC("Subtitle Size", OLW_SUBTITLES_SIZE_D, MFP_SETTINGS, MF_NOW, MO(MOG_SUB, SUB_SIZE)),
     MOC("Subtitle Colour", "The colour of the subtitles.", MFP_SETTINGS, MF_NOW, MO(MOG_SUB, SUB_COLOUR)),
@@ -825,10 +876,16 @@ static void MrBuildRooms(void)
 static void MrPlaceTexts(void)  // the lines of Place, Go to Place and Go Back
 {
     const char *n = McPlaceName(g_mrPlace);
+    int i;
     if (n) sprintf_s(g_mrPlaceHelp, sizeof g_mrPlaceHelp, "Place %d: %.48s", g_mrPlace + 1, n);
     else sprintf_s(g_mrPlaceHelp, sizeof g_mrPlaceHelp, "Place %d is empty.", g_mrPlace + 1);
-    MrHelp(g_mrGoHelp, McActAsk(MQ_PLACE_GO, g_mrPlace), "Takes you to the chosen place. Save first.");
+    MrHelp(g_mrGoHelp, McActAsk(MQ_PLACE_GO, g_mrPlace), "Takes you to the chosen place in this room.");  // v3.88 T: (no question: this room, or an empty place, which is grey)
     MrHelp(g_mrBackHelp, McActAsk(MQ_BACK, 0), "Takes you back to where you were before the last journey.");
+    for (i = 0; i < g_mrCount[MFP_TRAVEL]; ++i) {  // v3.88 T: the two rows ask only when there is a question: a move inside the room does not
+        MfRow *const r = &g_mrDef[g_mrFirst[MFP_TRAVEL] + i];
+        const int a = r->arg >> 16;
+        if (r->kind == MF_ACTION && (a == MQ_PLACE_GO || a == MQ_BACK)) r->flags = (unsigned char)(McActAsk(a, MrIdxOf(r->arg)) ? MFR_QUEUED | MFR_ASK : MFR_QUEUED);
+    }
 }
 
 // ---------------------------------------------------------------- the contract
@@ -868,8 +925,9 @@ static void MfPageBuild(int page)
 {
     int i, v, d;
     if (page < 0 || page >= MFP_N) return;
-    g_mrPendFps = g_mrPendDif = g_mrPendWeapon = -1;  // a question that was answered with No leaves nothing behind
-    if (page == MFP_CAMERA) {        // a Side of the ini that is none of the words stays reachable while the page is open
+    // v3.88 M: every changed choice builds its page again: what is chosen but not saved yet (Frame Rate, Her Weapon, a Side beside Custom) stays then
+    if (!MfEditPending()) g_mrPendFps = g_mrPendDif = g_mrPendWeapon = -1;  // a question that was answered with No leaves nothing behind
+    if (page == MFP_CAMERA && !MfEditPending()) {        // a Side of the ini that is none of the words stays reachable while the page is open
         for (v = 0; v < kCamOptN[CAMR_SIDE] && g_camRaw[CAMK_SIDE] != kCamOptVal[CAMR_SIDE][v]; ++v) {}
         g_mrSideCustom = v == kCamOptN[CAMR_SIDE];
         if (g_mrSideCustom) strcpy_s(g_mrSideTxt, sizeof g_mrSideTxt, g_camTxt[CAMK_SIDE]);
@@ -890,6 +948,10 @@ static void MfPageBuild(int page)
         MfRow *const r = &g_mrDef[g_mrFirst[page] + i];
         if (r->get == MrGet && (r->arg == CAMO(CAMK_SIDE) || r->arg == MO_FPS)) {
             r->count = MrCount(r->arg);
+            r->hi = (float)(r->count - 1);
+        }
+        if (r->get == MrGet && r->arg == MO_NC) {  // v3.88 M: no Fly without the shoulder camera, as Options skips it (a Fly of the ini is still shown, and left)
+            r->count = CamOtsOn() || g_ncSet == 2 ? 3 : 2;
             r->hi = (float)(r->count - 1);
         }
         if (r->get == MrGet && (r->arg == MO_BRIGHT || r->arg == MO_CONTRAST)) r->def = (float)MrPicGame(r->arg == MO_BRIGHT);

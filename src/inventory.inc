@@ -16,7 +16,7 @@
 //
 // Switching (live): the rows set what the player wants; the change is made at the start of a game tick (QsTick,
 // 0x4EF982) while no inventory / chest / menu sub-mode is up and the item bar is idle (the table's own swap guards:
-// [0x107BF54] = [0x107BF58] = 0, [0x108EC8C] = [0x108EC98] = 0); until the dispatcher has run once (the title, or no
+// [0x107BF54] = [0x107BF58] = 0, [0x108EC8C] = 0 or 3 (v3.88 T: hidden), [0x108EC98] = 0); until the dispatcher has run once (the title, or no
 // dispatcher) the row applies it at once. Extended Toolbelt Off with items on page 2: the weapon in hand (and the
 // Saint Medallion in use, while there is room) goes to page 1, everything else into the Storage Chest (the user's
 // choice), then the stock bytes come back and the game's own chest sort / merge / recount 0x4F6610 runs. If the chest
@@ -254,10 +254,16 @@ static void InvStSwitch(int on)
     }
 }
 
+// v3.88 T: the item bar at rest: state 0 = shown, 3 = hidden (the game's option hides it 5 s after the last use; it stays there until it is woken, and
+// waking reads the pockets anew), nothing asked for
+static int InvBarRests(void)
+{
+    const int st = *(volatile const int *)0x108EC8C;
+    return (st == 0 || st == 3) && !*(volatile const int *)0x108EC98;
+}
 static int InvIdle(void)
 {
-    return !*(volatile const int *)0x107BF54 && !*(volatile const int *)0x107BF58 && !*(volatile const int *)0x108EC8C &&
-           !*(volatile const int *)0x108EC98;
+    return !*(volatile const int *)0x107BF54 && !*(volatile const int *)0x107BF58 && InvBarRests();
 }
 static int InvPending(void)
 {
@@ -417,7 +423,7 @@ static int InvInput(int which)
     if (v == 0 && !which && g_invTbSet && !InvOffAllowed()) v = -1;  // the move would not fit: refused here, with the buzzer
     if (v >= 0) InvSetLocked(which, v);
     GpUnlock();
-    if (v >= 0 && !g_invTickSeen && !*(volatile const int *)0x108EC8C && !*(volatile const int *)0x108EC98) InvReconcile();
+    if (v >= 0 && !g_invTickSeen && InvBarRests()) InvReconcile();  // v3.88 T
     return 0;
 }
 static int __cdecl InvTbIn(BYTE *cfg, int count) { (void)cfg; (void)count; return InvInput(0); }

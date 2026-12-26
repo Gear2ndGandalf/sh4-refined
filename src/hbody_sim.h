@@ -9,6 +9,7 @@
 #include <float.h>
 #include <stddef.h>
 #include <string.h>
+#include "wake_flags.h"  // v3.88 MERGE
 
 // ---------------------------------------------------------------- the contract
 #define HY_TABLE_MAGIC 0x42483352u  // 'R3HB' in memory
@@ -367,11 +368,12 @@ static int HyNearRestore(HyNear *n, float cur, float *to)
 // Events that end a built body, and what each may touch: the draw task only while it is still ours, the channel and the
 // model only while the bank they came from is still the one in play; release(3) (Room 302 left without its destroy: the
 // room teardown already freed the draw task, the world's player init owns the object) touches nothing.
-enum { HYE_DESTROY, HYE_RELEASE1, HYE_RELEASE2, HYE_RELEASE3, HYE_LOST, HYE_BANK, HYE_ROW_OFF, HYE_STAGE, HYE_FAULT, HYE_N };
+enum { HYE_DESTROY, HYE_RELEASE1, HYE_RELEASE2, HYE_RELEASE3, HYE_LOST, HYE_BANK, HYE_ROW_OFF, HYE_STAGE, HYE_FAULT, HYE_JOSEPH, HYE_N };
 static const char *const kHyEndName[HYE_N] = { "Room 302's player destroy", "release(1): the switch On in Room 302",
                                                "release(2): another bank of his in Room 302",
                                                "release(3): Room 302 left without its destroy", "lost (draw task, channel or body changed)",
-                                               "the bank changed", "the row turned Off", "not Room 302 any more", "a fault" };
+                                               "the bank changed", "the row turned Off", "not Room 302 any more", "a fault",
+                                               "the opening nightmare: the player is Joseph" };
 #define HYF_TASK 1u   // free the draw task (0x52B020)
 #define HYF_CHAN 2u   // free the animation channel (0x55B220)
 #define HYF_BODY 4u   // free the model's binding (0x55C2D0)
@@ -388,12 +390,33 @@ static unsigned HyEndPlan(int ev, int taskOurs, int chanOurs, int bodyOurs, int 
     if (bodyOurs && resident) f |= HYF_BODY;
     return f;
 }
+// ---- v3.88 J: the opening nightmare. The user (2026-12-25): no first-person body "ONLY in the opening nightmare Room 302
+// scene where the player is actually not either Henry or Eileen" (Joseph Schreiber). The mark is the version of the room the
+// game loaded (gGame.roomVariant 0xFD5AB0, written by RoomSetVariant 0x4F6FE0 at every room load, behind the black screen;
+// its tables 0x62FDF0 .. 0x62FEE0): in stage 1 the bedroom (room 2) is version 30 and the living room (room 1) version 26
+// only while no story flag of their lists is set, first of all 0x5E0 (set when the cut-scene that ends the nightmare has
+// played); no other row of the seven tables gives 26 or 30. After the film behind that cut-scene the game loads the bedroom
+// again (version 2), where Henry wakes up: the switch falls in that load. The other rooms are locked until 0x5E0.
+// The flag itself would switch in the living room, before the film: it is not the mark.
+// The safe side is a body: a version we do not know, no flags to read, or any flag of a later time (Henry woke up, the hole,
+// a world or the hospital done; the game sets none of them in the nightmare, a cheat's journey can leave 0x5E0 clear
+// behind it) means Henry.
+#define HY_VAR_NIGHT_LIVING 26
+#define HY_VAR_NIGHT_BED 30
+static int HyJoseph(int stage, int variant, const unsigned char *flags)  // flags: gStoryFlags 0x13D80A0 (0x140 bytes)
+{
+    int i;
+    if (stage != 1 || (variant != HY_VAR_NIGHT_LIVING && variant != HY_VAR_NIGHT_BED) || !flags) return 0;
+    for (i = 0; i < WAKE_FLAG_N; ++i)
+        if (flags[kWakeFlag[i] / 8] >> (kWakeFlag[i] & 7) & 1) return 0;
+    return 1;
+}
 // One Room 302 tick (afterUpdate): what to do with the body. A built body ends on a fault, the row Off or the host gone,
 // a changed bank (Playable Eileen's henryBank / bankSerial, or the resolver's body pointer) or a lost part (the draw task,
 // the channel or the model not ours any more), in that order; else it is posed. With none built, one is built when the
-// row is On and the host active. (A body ended this tick is built again on the next one, never in the same tick.)
+// row is On and the host active, but never in the opening nightmare (v3.88 J). (A body ended this tick is built again on the next one, never in the same tick.)
 enum { HYA_NONE, HYA_BUILD, HYA_POSE, HYA_END };
-typedef struct { int stage1, built, rowOn, hostActive, bankSame, live, fault; } HyTickIn;
+typedef struct { int stage1, built, rowOn, hostActive, bankSame, live, fault, joseph; } HyTickIn;  // v3.88 J: + joseph
 static int HyTickPlan(const HyTickIn *in, int *endEv)
 {
     *endEv = -1;
@@ -401,11 +424,12 @@ static int HyTickPlan(const HyTickIn *in, int *endEv)
     if (in->built) {
         if (in->fault) *endEv = HYE_FAULT;
         else if (!in->rowOn || !in->hostActive) *endEv = HYE_ROW_OFF;
+        else if (in->joseph) *endEv = HYE_JOSEPH;  // v3.88 J
         else if (!in->bankSame) *endEv = HYE_BANK;
         else if (!in->live) *endEv = HYE_LOST;
         return *endEv >= 0 ? HYA_END : HYA_POSE;
     }
-    return in->rowOn && in->hostActive && !in->fault ? HYA_BUILD : HYA_NONE;
+    return in->rowOn && in->hostActive && !in->fault && !in->joseph ? HYA_BUILD : HYA_NONE;
 }
 
 // ---------------------------------------------------------------- the head fold (PE FpCollapseHead's plain path)

@@ -19,6 +19,7 @@ typedef struct { int n0, n1; float ax, ay, s; int edge; BYTE first[0x14], last[0
 #define SUB_RANGES 8
 static SubRange g_subR[SUB_RANGES];
 static int g_subRN;
+static int g_subPlain;         // v3.88 P: the line being laid out stands still: no Effect (SubMenuSample)
 static DWORD g_subEsi;         // the glyph pass's entry pointer (esi = entry + 4) at D1 / D2 / D3 / D4
 
 static int SubStock(void)
@@ -401,7 +402,7 @@ static int SubLayoutEx(const BYTE *str, int x, int y, int ha, int va, float t, f
         q->ay = y * 1.0714286f;
         q->s = s;
         q->edge = g_sub[SUB_EDGE];
-        q->fx = p >= 0.0f ? SFX_NONE : (int)g_sub[SUB_EFFECT];
+        q->fx = p >= 0.0f || g_subPlain ? SFX_NONE : (int)g_sub[SUB_EFFECT];  // v3.88 P: + g_subPlain
         q->ex = SubExitMode();
         q->t = t;
         q->p = p;
@@ -415,6 +416,7 @@ static int SubLayoutEx(const BYTE *str, int x, int y, int ha, int va, float t, f
                  (n1 - n0) / SUB_TYPE_RATE);
         }
     }
+    if (g_subPlain) return r;  // v3.88 P
     if (g_sub[SUB_EFFECT] == SFX_EMBERS && p < 0.0f) SubEmbers(x, y, (int)(w * s), (int)(h * s), t, 14, 1.0f);
     if (g_sub[SUB_EFFECT] == SFX_BLOOD && p < 0.0f) SubDrips(x, y, (int)(w * s), t, s, 10);  // v3.21.0
     if (g_sub[SUB_EFFECT] == SFX_TYPE && p < 0.0f && !SubMovie()) SubCursor(t);               // v3.21.0
@@ -752,6 +754,56 @@ static void SubPreview(void)  // the row draw of the page's row 0 in the active 
     *(volatile DWORD *)0x1261C18 = c18;
 }
 
+// v3.88 P: the same line beside the floating menu while Subtitle Size or Subtitle Colour is chosen (menupv_menu.inc MhPvSubAt): laid out like a
+// real one, at its height, size, colour and edge, standing still. Two lines where one is too wide, one word where two are. It is in the
+// text queue of this pass only; no state of a real line is touched, and with one up (or a film) there is no sample.
+static BYTE g_subSampleTwo[64], g_subSampleHalf[32], g_subSampleWord[24];  // (Half: the wider of the two lines, to measure)
+static int MhPvSubAt(float *x, float *room);
+static void SubMenuSampleC(void)
+{
+    static int s_said = -1;
+    const DWORD c14 = *(volatile DWORD *)0x1261C14, c18 = *(volatile DWORD *)0x1261C18, c1c = *(volatile DWORD *)0x1261C1C;
+    const float s = kSubScale[g_sub[SUB_SIZE]];
+    float x, room;
+    int n;
+    if (!g_subOn || !MhPvSubAt(&x, &room)) { s_said = -1; return; }
+    n = SubMovie() || *(volatile int *)0x108CF60 != 0 ? 0 : LabelW(g_subSample) * s <= room ? 1 : LabelW(g_subSampleHalf) * s <= room ? 2 : 3;
+    if (n != s_said) LogV("subtitles: the menu's sample: %s", n == 0 ? "none, a real line is up" : n == 1 ? "one line" : n == 2 ? "two lines" : "one word (no room)"), s_said = n;
+    if (!n) return;
+    ((void(__cdecl *)(DWORD))0x556AE0)(0x80);
+    ((void(__cdecl *)(DWORD))0x556A90)(kSubRgb[g_sub[SUB_COLOUR]]);
+    g_subPlain = 1;
+    SubLayoutEx(n == 1 ? g_subSample : n == 2 ? g_subSampleTwo : g_subSampleWord, (int)floorf(x + 0.5f), 424, n == 2 ? 1 : 3, 2, 0.0f, -1.0f, 0);
+    g_subPlain = 0;
+    *(volatile DWORD *)0x1261C14 = c14;
+    *(volatile DWORD *)0x1261C18 = c18;
+    *(volatile DWORD *)0x1261C1C = c1c;
+}
+static void SubMenuSample(void)
+{
+    static int s_off;
+    if (s_off) return;
+    __try {
+        SubMenuSampleC();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        s_off = 1, g_subPlain = 0;
+        LogAnomaly("subtitles", "the menu's sample line faulted (code %08lX): no sample for the rest of the session", GetExceptionCode());
+    }
+}
+static void SubMenuTexts(void)
+{
+    BYTE tail[32];
+    size_t n = 0, m = 2;                       // (the second half without its own 00 80, as the test line below)
+    Encode(g_subSampleWord, sizeof g_subSampleWord, "Subtitle");
+    Encode(g_subSampleHalf, sizeof g_subSampleHalf, "Subtitles look");
+    Encode(g_subSampleTwo, sizeof g_subSampleTwo, "Subtitles look");
+    Encode(tail, sizeof tail, "like this.");
+    while (n + 1 < sizeof g_subSampleTwo && !(g_subSampleTwo[n] == 0xFF && g_subSampleTwo[n + 1] == 0xFF)) ++n;
+    if (n + 2 + sizeof tail > sizeof g_subSampleTwo) return;
+    g_subSampleTwo[n + 1] = 0xFD;              // FF FD = a new line
+    for (n += 2; m < sizeof tail; ++m, ++n) g_subSampleTwo[n] = tail[m];
+}
+
 // v3.20.0: every main-loop pass from the 0x4EFBFD hook (items.inc SparkleFrame): the pause-aware clock, and the exit
 // of a line the game ended in this tick (laid out in the previous pass, state 0 now), replayed from its copy
 static void SubExitFrame(void)
@@ -763,6 +815,7 @@ static void SubExitFrame(void)
     if (dt < 0.0 || dt > 0.1) dt = 0.1;
     if (phase != 2) g_subGame += dt;
     ++g_subFrame;
+    SubMenuSample();  // v3.88 P
     if (!g_subOn || !SubExitMode() || SubMovie()) { g_subExitOn = 0; return; }
     if (phase == 2) return;  // overlays: the exit waits (frozen clock), nothing drawn over their own text
     if (*(volatile int *)0x108CF60 != 0) { g_subExitOn = 0; g_subGone = 0; return; }  // a line is up
@@ -859,6 +912,7 @@ static void SubtitlesInstall(void)
     }
     g_subTest = GetPrivateProfileIntA("Subtitles", "Test", 0, g_iniPath) != 0;  // hidden, not in the default ini
     Encode(g_subSample, sizeof g_subSample, "Subtitles look like this.");
+    SubMenuTexts();  // v3.88 P
     Encode(g_subTestStr, sizeof g_subTestStr, "This is a test subtitle, two lines long,");
     {   // second line: replace the end marker with FF FD and append
         size_t len = 0;

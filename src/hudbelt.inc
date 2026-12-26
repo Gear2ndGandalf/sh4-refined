@@ -74,6 +74,7 @@ static void HbltGateRead(HbltGate *g)
     g->subKind = *(volatile int *)0x107BF54;
     g->subCb = *(volatile DWORD *)0x107BF5C;
     g->askCb = DcAskFrameAddr();
+    g->menuCb = MfCbAddr();                                 // v3.88 P
     g->msgState = *(volatile int *)0x108CE70;
 }
 static struct { int vision; float fsK; HstLook l; HbltRamp r[HBLR_N]; } g_hbltC;   // vision HBT_STOCK = nothing made yet

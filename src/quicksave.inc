@@ -167,7 +167,7 @@ static const char *QsGuardHard(int load, int inPause, int closing)
     if (*(volatile int *)0xFD5AA0 || *(volatile int *)0xFD5AA4) return "a room change is pending";
     if (*(volatile int *)0xFD5BB0 || *(volatile int *)0xFD5BB4 || *(volatile int *)0xFD5BB8) return "death, game over or ending";
     if (!(*(volatile float *)0x10A0F28 > 0.0f) || act == 0x64 || act == 0x65 || *(volatile int *)0x10A1C34 == 0x0A)
-        return "Henry is dying";
+        return "You are dying";
     if (*(volatile int *)0xFD5C28) return "an interaction runs";
     if (*(volatile int *)0x10A1914) return "the player is frozen by an event";
     if (!inPause && !closing && !*(volatile BYTE *)0x1079C30) return "player input is off";
@@ -180,7 +180,7 @@ static const char *QsGuardHard(int load, int inPause, int closing)
     // test: byte 05 refused every later room)
     if (stage == 0x0B && room == 7) return "the Wall Man fight";
     if (stage == 2 && room == 0x0D) return "the Wall Men room";
-    if (*(volatile int *)0x10A1138 || *(volatile int *)0x10A1E98) return "Henry is under scripted control";
+    if (*(volatile int *)0x10A1138 || *(volatile int *)0x10A1E98) return "A scene has control";
     if (!load && ((act != 0 && act != 1 && act != 2) || *(volatile int *)0x10A1140 || *(volatile int *)0x10A1148 ||
                   *(volatile int *)0x10A12D0 || *(volatile int *)0x10A1E84))
         return "Henry is busy (attack, hit, grab)";

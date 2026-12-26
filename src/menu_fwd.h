@@ -23,6 +23,9 @@ typedef struct MfRow {
 
 // ---- M1, menu.inc
 static int MfOpen(void);                       // from the accepted request to the tick after leaving
+static int MfRowsWait(void);                   // v3.88 M: a row that acts "when you close the menu" was changed: chosen and saved, not in force yet (menurows.inc)
+static void MfRowsTick(void);                  // v3.88 M: every tick: puts those in force once the menu has closed and the world runs
+static int MfEditPending(void);                // v3.88 M: the menu holds a change that is not in SH4Refined.ini yet: every ini poll waits for it
 static int MfFocusPage(void);                  // MFP_* of the open page, -1 = closed
 static void MfSay(const char *text);           // the notice in the bottom of the screen (as QsSay); works with the menu closed
 static void MfCloseSoon(void);                 // a queued row asks to close; the queue runs after leaving

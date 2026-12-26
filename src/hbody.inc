@@ -55,6 +55,8 @@ typedef int(__cdecl *HyFnIC)(const float *);
 #define HY_DRAWN ((const float *)(ULONG_PTR)0xFD5AC0)  // the drawn camera (gGame.drawCamera)
 #define HY_RENDER ((const float *)(ULONG_PTR)0x12E3E30)  // the render camera (DrawCameraSetWorldMatrix's copy)
 #define HY_STAGE (*(volatile const DWORD *)(ULONG_PTR)0xFD5A90)
+#define HY_VARIANT (*(volatile const int *)(ULONG_PTR)0xFD5AB0)  // v3.88 J: gGame.roomVariant, the loaded version of the room
+#define HY_FLAGS ((const unsigned char *)(ULONG_PTR)0x13D80A0)   // v3.88 J: gStoryFlags
 #define HY_KEY_BANK 0xF000F20Au  // henry01.bin (file 0x20A); entries 0xF0nnF20A
 #define HY_KEY_BODY 0xF0AAF20Au  // entry 170: the body model
 #define HY_KEY_TEX 0xF0ABF20Au   // 171: its textures
@@ -108,8 +110,9 @@ static struct {                            // the visit's counts (the visit line
     DWORD camAge[HY_PUSH_N + 1];           // v3.63 HB363: the drawn camera was the push 0 (newest) .. 3 back; [HY_PUSH_N] none of ours
     DWORD nearSets;                        // v3.63 HB363: DrawCameraSetNear calls of ours (a steady body: one at the show, one at the end)
 } g_hyV;
+static int g_hyJoseph, g_hyJosephSaid;     // v3.88 J: this tick is the opening nightmare (hbody_sim.h HyJoseph); the log said so
 static int g_hyWaitSaid;                   // the visit logged why no body was built
-static volatile LONG g_hyLogBuild, g_hyLogShow, g_hyLogEnd, g_hyLogFault, g_hyLogVisit, g_hyLogStage, g_hyLogRel;
+static volatile LONG g_hyLogBuild, g_hyLogShow, g_hyLogEnd, g_hyLogFault, g_hyLogVisit, g_hyLogStage, g_hyLogRel, g_hyLogJoseph;
 
 static int HyRowOn(void) { return g_hyIdx[HYK_BODY] == 1; }
 static int HyHostActive(void) { return g_hyHost == HY_HOST_PE || (g_hyHost == HY_HOST_NATIVE && g_hyNative); }
@@ -174,7 +177,7 @@ static void HyValuesStock(void)
 static void HyValuesNow(void)  // afterUpdate (game thread): the row's eye height, floor-relative; the game's bob
 {
     float y, s, m;
-    HyEyeValues(HyRowOn() && HyHostActive() && !g_hyFault, HyVal(HYK_EYE, g_hyIdx[HYK_EYE]), HyFloorY(), &y, &s, &m);
+    HyEyeValues(HyRowOn() && HyHostActive() && !g_hyFault && !g_hyJoseph, HyVal(HYK_EYE, g_hyIdx[HYK_EYE]), HyFloorY(), &y, &s, &m);
     SH4R_Room302Body.eyeY = y, SH4R_Room302Body.eyeSub = s, SH4R_Room302Body.bobMul = m;
 }
 
@@ -465,6 +468,23 @@ static void HyVisitLine(const char *why)
     memset(&g_hyV, 0, sizeof g_hyV);
     g_hyWaitSaid = 0;
 }
+// v3.88 J: the opening nightmare (the player is Joseph): no body, no eye values, no near plane; one line when it is held
+// back and one when it returns (a Room 302 of Henry's, or Room 302 left)
+static void HyJosephLook(int inRoom302)
+{
+    g_hyJoseph = inRoom302 && HyJoseph((int)HY_STAGE, HY_VARIANT, HY_FLAGS);
+    if (g_hyJoseph && !g_hyJosephSaid && HyRowOn() && HyHostActive() && !g_hyFault) {
+        g_hyJosephSaid = 1;
+        if (LogQuota(&g_hyLogJoseph, 40))
+            Log("henry's body: held back: the opening nightmare (Room 302 version %d): the player is Joseph, the game's own view stays", HY_VARIANT);
+    } else if (!g_hyJoseph && g_hyJosephSaid) {
+        g_hyJosephSaid = 0;
+        if (LogQuota(&g_hyLogJoseph, 40))
+            Log("henry's body: no longer held back: %s (stage %lu, version %d)", inRoom302 ? "the opening nightmare is over" : "Room 302 left",
+                HY_STAGE, HY_VARIANT);
+    }
+}
+// (v3.88 J: also asked for in the opening nightmare: the list is read once for the stage, and Henry wakes up in the same one)
 static void HyCoreStageList(int stage)  // 0x4F34A6: the stage's file list was requested (edi = stage)
 {
     if (stage != 1 || HY_STAGE != 1) return;
@@ -496,11 +516,13 @@ static void HyCoreAfterUpdate(void)  // 0x52E098: every Room 302 tick, after 0x5
     const int stage = (int)HY_STAGE;
     if (stage != 1) return;  // (stage 0x0A, the crawl, is left alone)
     if (!g_hyV.in) g_hyV.in = 1, g_hyV.t0 = GetTickCount();
+    HyJosephLook(1);  // v3.88 J
     {
         HyTickIn in;
         int ev, act;
         memset(&in, 0, sizeof in);
         in.stage1 = 1, in.built = g_hy.built, in.rowOn = HyRowOn(), in.hostActive = HyHostActive(), in.fault = g_hyFault;
+        in.joseph = g_hyJoseph;  // v3.88 J
         if (g_hy.built) in.bankSame = HyResident(), in.live = HyTaskOurs() && HyChanOurs() && HyBodyOurs();
         act = HyTickPlan(&in, &ev);
         HyValuesNow();
@@ -566,6 +588,7 @@ static void HyTick(void)
         if (HY_STAGE != 1) {
             if (g_hy.built) HyEnd(HYE_STAGE);
             if (g_hyV.in) HyVisitLine("not Room 302");
+            if (g_hyJosephSaid || g_hyJoseph) HyJosephLook(0);  // v3.88 J
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         if (LogQuota(&g_hyLogFault, 3)) LogAnomaly("room 302", "henry's body: the tick faulted");

@@ -87,6 +87,7 @@ pacediag.inc FpcPlay 2 asks MfLive: a living frame is paced as play (it runs at 
 pausepic.inc PicFrameEnd 1 pause frame end; photo state 1 only
 perfhud.inc PerfDrawC 1 pause frame end; photo state 1 only
 pickup.inc PkTick 1 pause tick
+post.inc PeFrameEnd 3 window v3.88 G: the pause check's log line only: the living picture counts as live frames there (wanted)
 post.inc PpPass 1 window v3.86 PV: only the pause picture drawn again (where 3) asks; a living frame is where 1, the eased strength as in play
 post.inc PpSceneGate 4 window the look as in play; the 4th read is unit M1's edit 9 (the menu's own overlay, behind MfOpen)
 post.inc PpLensFrame 1 asks MfStands: the room's lens seconds in the log

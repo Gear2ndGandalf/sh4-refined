@@ -955,7 +955,7 @@ static void GpIniPoll(void)
 {
     WIN32_FILE_ATTRIBUTE_DATA a;
     const DWORD now = GetTickCount();
-    if (g_iniFallback || now - g_gpIniCheck < 1000) return;
+    if (g_iniFallback || now - g_gpIniCheck < 1000 || MfEditPending() || (MfOpen() && MfRowsWait())) return;  // v3.88 M: not before the floating menu has saved its change; one that waits for the closing would come early
     g_gpIniCheck = now;
     if (!GetFileAttributesExA(g_iniPath, GetFileExInfoStandard, &a)) return;
     if (!CompareFileTime(&a.ftLastWriteTime, &g_gpIniTime)) return;

@@ -1208,6 +1208,7 @@ static void PpSkyLook(int where, PpBloomLook *out)
     }
 }
 
+static PeHist g_pe;  // v3.88 G: post_sim.h PeStep: what each of the last frames drew (fog.inc FogFrame fills the fog's part)
 // where: 0 the page preview, 1 the scene, 3 the paused scene redrawn. 1 = something was drawn.
 static int PpPass(int where)
 {
@@ -1290,6 +1291,7 @@ static int PpPass(int where)
         {
             const int drew = PpDraw(dev, doB, doG, &ln, &bl, doV ? &g_vgLook : NULL, vgDt, doD ? &dk : NULL);  // v3.66 WP366: + the guarded look; v3.80 E5: the lens' arguments; v3.81 E2: + the vision glow; E3: + Darkness
             if (g_vgMade) g_vgFrame = g_fxFrame, g_vgWhere = where;
+            if (where == 1 && drew) g_pe.now.bloom = doB, g_pe.now.grade = doG, g_pe.now.dark = doD;  // v3.88 G
             return drew;
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -1311,9 +1313,9 @@ static int PpSceneGate(void)  // gameplay, real-time cut-scenes (the page's Cut-
     // Filter since v3.60 (FxSceneGate); the HUD hook runs there with phase 0 / 1. Not FxEndScreen: its GameOverFilter
     // key is the Filter's (as TpClockTick). Play, the pause and cut-scenes are unchanged (step 1).
     if (FqEndScreen(*(volatile int *)0x1236D4C, *(volatile int *)0x1236D50, *(volatile int *)0x1236D54)) return 0;
-    if (phase == 0) return 1;
-    if (phase == 1) return !FxCutOff();
-    if (phase != 2 || *(volatile int *)0x12E3E2C == 2) return 0;  // a menu over the frozen copy: it has them already
+    // v3.88 G: was picture == 2 alone: the floating menu's photo frame (phase 2, picture 3) drew all four over a photo that has them
+    if (!PpSceneOn(phase, phase == 1 && FxCutOff(), ThCopyDrawnNow(*(volatile int *)0x12E3E2C, g_fxBackFrame, g_fxFrame), 1)) return 0;
+    if (phase != 2) return 1;
     if (MfOpen() && *(volatile int *)0x107BF54 == 1 && *(volatile DWORD *)0x107BF5C == MfCbAddr()) return 1;  // v3.86 M1: the floating menu
     return *(volatile int *)0x107BF54 == 1 && (*(volatile DWORD *)0x107BF5C == 0x50A5A0 ||
                                                *(volatile DWORD *)0x107BF5C == DcAskFrameAddr());  // v3.65 CH365E: + Discard Broken's box (discard.inc)
@@ -1340,6 +1342,7 @@ static void PpLensFrame(void)
     float target, d = -1.0f, u, v, k;
     int have;
     g_ppLensT = now;
+    if (LnHolds(FxGameplay(), phase)) return;  // v3.88 G: held in the pause (was: faded out behind it, and in again after it)
     have = play && LnGhostNow(&d);
     if (!have) d = -1.0f;
     target = LnTarget(play, have, d, g_ppLensAlways);
@@ -1379,7 +1382,7 @@ static void DkFrame(void)
     g_dkT = now;
     g_dkA = level == DK_OFF ? 0.0f : DkStep(g_dkA, target, dt);
 }
-static void PpScene(int capture)
+static void PpSceneB(int capture)
 {
     if (!g_ppOn) return;
     PpLensFrame();
@@ -1398,11 +1401,39 @@ static void PpScene(int capture)
         !PpSceneGate()) return;  // v3.81 E3: + Darkness (Off: g_dkA 0, the v3.80 test)
     BG_RUN(BGC_POST, PpPass(1));
 }
+// v3.88 G: the pause check. The user (2026-12-25): "a bright flash" when a pause opens; v3.87's code predicts a dark or pale dip there
+// (the fog a second time over the photo). One verbose line at each edge says what each frame round it drew.
+static float FogStrengthNow(void);  // fog.inc
+static void PeText(char *b, size_t n, const PeFrame *f)
+{
+    _snprintf_s(b, n, _TRUNCATE, "phase %d picture %d menu %d: fog %.2f -> %.2f %s (hides %.0f %%, gate %d), bloom %s, grading %s, darkness %s%s",
+                f->phase, f->picture, f->sub, f->k0, f->k1, !f->hook ? "its hook did not run" : f->fog ? "drawn" : "not drawn", f->top * 100.0f,
+                f->gate, f->bloom ? "drawn" : "no", f->grade ? "drawn" : "no", f->dark ? "drawn" : "no", f->redrawn ? ", the photo redrawn" : "");
+}
+static void PeFrameEnd(void)  // the end of the scene pass, every frame the HUD call runs in
+{
+    static volatile LONG s_q;
+    char a[3][200];
+    int i, edge;
+    g_pe.now.phase = *(volatile int *)0xFD5C20, g_pe.now.picture = *(volatile int *)0x12E3E2C, g_pe.now.sub = *(volatile int *)0x107BF54;
+    g_pe.now.k1 = FogStrengthNow(), g_pe.now.top = FogFrameTop();
+    edge = PeStep(&g_pe);
+    if (edge == PE_NONE || g_logLevel < 2 || !LogQuota(&s_q, 80)) return;
+    for (i = 0; i < 3; ++i) PeText(a[i], sizeof a[i], &g_pe.h[i]);
+    if (edge == PE_OPEN) LogV("pause check: opened. Last live frame: %s | the photo's: %s | first frozen: %s", a[2], a[1], a[0]);
+    else LogV("pause check: closed after %d frozen frame(s). Last frozen: %s | first live: %s", g_pe.frozen, a[1], a[0]);
+}
+static void PpScene(int capture)
+{
+    PpSceneB(capture);
+    PeFrameEnd();
+}
 // FxBackdropFrame: the settings changed during this pause (the frozen copy shows the old ones)
 static int PpCopyStale(void) { return g_ppOn && g_ppCopyKey >= 0 && g_ppCopyKey != PpKeyNow(); }
 static void PpPaused(void)  // FxBackdropFrame, over the clean pause picture it drew
 {
     static int s_logged;
+    g_pe.now.redrawn = 1;  // v3.88 G
     if (!g_ppOn) return;
     BG_RUN(BGC_POST, PpPass(3));
     if (PpCopyStale() && !s_logged++) Log("post effects: changed during a pause: the paused scene is shown with the new settings");

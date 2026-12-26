@@ -265,7 +265,7 @@ static int MfHit(const MfGeo *g, int nDial, int nRow, int scroll, const unsigned
         if (!MfIn(&b, x, y)) continue;
         *idx = nDial + scroll + i;
         if (kind[scroll + i] == MF_BAR) { MfTrackBox(g, i, &b); if (x >= b.x - 9 * g->u && x < b.x + b.w + 9 * g->u) return MFH_TRACK; }
-        if (kind[scroll + i] == MF_CHOICE) { MfPickBox(g, i, &b); if (x >= b.x) return x < b.x + 0.5f * b.w ? MFH_PREV : MFH_NEXT; }
+        if (kind[scroll + i] == MF_CHOICE) { MfPickBox(g, i, &b); if (x >= b.x - 12.0f * g->u) return x < b.x + 24.0f * g->u ? MFH_PREV : MFH_NEXT; }  // v3.88 M: back only on the left arrow (the word never starts before 24 u)
         return MFH_ROW;
     }
     return MFH_WINDOW;
@@ -346,15 +346,7 @@ static int MfRepStep(MfRep *h, int dir, int press, unsigned now, unsigned slow, 
     h->next = now - h->t0 + (*big ? fast : slow);  // from now: a slow frame never saves steps up
     return dir;
 }
-// ---- the wheel over a value changes it, elsewhere it scrolls; what a turn began as it stays until it paused (a list scrolls past bars unhurt)
-#define MF_WHEEL_MS 400u
-typedef struct { int mode; unsigned t; } MfWheel;  // 1 scroll, 2 value
-static int MfWheelMode(MfWheel *w, int onValue, unsigned now)
-{
-    if (!w->mode || now - w->t > MF_WHEEL_MS) w->mode = onValue ? 2 : 1;
-    w->t = now;
-    return w->mode;
-}
+// ---- the wheel: over a round dial it turns the dial, anywhere else it scrolls the page (v3.88 M: the user's rule; it never changes a row)
 static int MfWheelTurn(int *rest, int raw)  // DirectInput's counts (120 a notch) -> notches, up = +
 {
     int n;
@@ -368,15 +360,15 @@ typedef struct { const MfRow *const *rows; const unsigned char *kind; int n, nDi
 typedef struct { unsigned live, press; float mx, my; int moved, wheel, mouse; } MfInput;        // since the last step; mx, my in pixels; mouse = it is in use
 enum { MFE_CLOSE = 1, MFE_PAGE = 2, MFE_PLACE = 4, MFE_ACT = 8, MFE_LIST = 16, MFE_S_MOVE = 32, MFE_S_SET = 64, MFE_S_OK = 128, MFE_S_DENY = 256 };
 #define MF_ASK_MS 300u    // a double click does not answer its own question
-#define MF_MIDDLE_MS 250u // the wheel pressed longer = hide the window, shorter = back to normal
 typedef struct {
     int page, focus, scroll, act;         // act: the row MFE_ACT means
     int grab, grabRow;                    // MFH_TRACK, MFH_DIAL, MFH_TITLE, MFH_SCROLL while the button is down, 0 none
     float grabX, grabY, grabU;
+    int hub;                              // v3.88 M: the dial was pressed on its number and the pointer has not left it: no turn yet
     int ask, ask0; unsigned askT; float askTo;  // the row whose question is up (-1 none; ask0 = as this step began) and the value it is about
     MfEdit edit; MfRow er; float want, got;  // the change that is not in the file yet, with its own copy of the row (lists are rebuilt)
-    MfRep lr, ud; MfWheel wheel;
-    int hide, middle, middleUsed; unsigned middleT;
+    MfRep lr, ud;
+    int hide;
     int rail, cross;                      // the pointer is on this page icon / on the cross
     int keepFocus[MF_PAGES], keepScroll[MF_PAGES];
     float px, py;                         // the window's place
@@ -430,7 +422,14 @@ static void MfUiFit(MfUi *ui, const MfPage *p, const MfGeo *g)  // after a page 
         ui->focus = p->n > 0 ? MfFocusMove(p, from, from >= p->n ? -1 : 1, 1) : -1;
     }
     ui->ask = ui->ask0 = -1;
-    MfUiShow(ui, p, g);
+    ui->scroll = MfScrollFor(-1, ui->scroll, g->vis, p->n - p->nDial);  // v3.88 M: a row in sight stays under the pointer (its heading is not pulled in)
+    if (ui->focus - p->nDial < ui->scroll || ui->focus - p->nDial >= ui->scroll + g->vis) MfUiShow(ui, p, g);
+}
+static void MfUiKeep(MfUi *ui, const MfPage *p, const MfGeo *g)  // v3.88 M: the page was scrolled: the chosen row stays in the part shown (the dials always are)
+{
+    const int f = ui->focus - p->nDial, k = f < ui->scroll ? ui->scroll : f >= ui->scroll + g->vis ? ui->scroll + g->vis - 1 : f;
+    if (f < 0 || k == f) return;
+    ui->focus = MfCanFocus(p, p->nDial + k) ? p->nDial + k : MfFocusMove(p, p->nDial + k, f < ui->scroll ? 1 : -1, 0);
 }
 static float MfUiVal(const MfUi *ui, const MfRow *r, int row)  // the value to show and to step from: a change that a setter only takes with save counts already
 {
@@ -513,7 +512,7 @@ static void MfUiPage(MfUi *ui, int page, unsigned now)  // the host builds the p
 }
 static void MfUiDrop(MfUi *ui, unsigned now)  // another window in front, or the end: no drag, no question, no hidden window; what is changed is saved
 {
-    ui->grab = 0, ui->ask = ui->ask0 = -1, ui->hide = ui->middle = 0, ui->rail = -1, ui->cross = 0;
+    ui->grab = 0, ui->ask = ui->ask0 = -1, ui->hide = 0, ui->rail = -1, ui->cross = 0;
     memset(&ui->lr, 0, sizeof ui->lr), memset(&ui->ud, 0, sizeof ui->ud);
     MfUiFlush(ui, -2, 0, now);
 }
@@ -529,11 +528,14 @@ static int MfUiDrag(MfUi *ui, const MfGeo *g, const MfPage *p, const MfInput *in
         float y0, y1, way;
         MfThumb(g, n, ui->scroll, &y0, &y1), way = g->bar.h - (y1 - y0);
         if (way > 0.5f) ui->scroll = MfScrollFor(-1, (int)floorf(MfClamp((in->my - ui->grabY - g->bar.y) / way, 0, 1) * (float)(n - g->vis) + 0.5f), g->vis, n);
+        MfUiKeep(ui, p, g);  // v3.88 M: Enter must not act on a row out of sight
     } else if (row && ui->grab == MFH_TRACK) {
         MfTrackBox(g, 0, &b);  // (the row may have been scrolled: only x counts)
         return MfPutEvents(row, MfUiPut(ui, p, ui->grabRow, row->lo + HstBarAt(b.x, b.x + b.w, in->mx) * (row->hi - row->lo), 0, now), 0) & ~MFE_S_DENY;
     } else if (row && ui->grab == MFH_DIAL) {
         MfDialAt(g, ui->grabRow, p->nDial, &cx, &cy, &r);
+        if (ui->hub && (in->mx - cx) * (in->mx - cx) + (in->my - cy) * (in->my - cy) < 0.36f * r * r) return 0;  // v3.88 M: still on the number
+        ui->hub = 0;
         ui->grabU = HstDialAt(cx, cy, in->mx, in->my, ui->grabU);
         return MfPutEvents(row, MfUiPut(ui, p, ui->grabRow, row->lo + ui->grabU * (row->hi - row->lo), 0, now), 0) & ~MFE_S_DENY;
     }
@@ -560,15 +562,17 @@ static int MfUiPress(MfUi *ui, const MfGeo *g, const MfPage *p, const MfInput *i
         MfDialAt(g, idx, p->nDial, &cx, &cy, &r);
         if (!HstDialHit(cx, cy, r, in->mx, in->my)) return 0;
         if (MfRowWhy(p->rows[idx])) return MFE_S_DENY;
-        ui->grab = MFH_DIAL, ui->grabRow = idx, ui->grabU = MfFrac(MfUiVal(ui, p->rows[idx], idx), p->rows[idx]->lo, p->rows[idx]->hi);
+        ui->hub = 1, ui->grab = MFH_DIAL, ui->grabRow = idx, ui->grabU = MfFrac(MfUiVal(ui, p->rows[idx], idx), p->rows[idx]->lo, p->rows[idx]->hi);
         if ((in->mx - cx) * (in->mx - cx) + (in->my - cy) * (in->my - cy) < 0.36f * r * r) return 0;  // on the number: the turn starts from where it is
-        ui->grabU = -1.0f;
+        ui->hub = 0, ui->grabU = -1.0f;
         return MfUiDrag(ui, g, p, in, W, H, now);
     case MFH_TRACK:
         if (MfRowWhy(p->rows[idx])) return MFE_S_DENY;
         ui->grab = MFH_TRACK, ui->grabRow = idx;
         return MfUiDrag(ui, g, p, in, W, H, now);
-    case MFH_PREV: case MFH_NEXT: return MfUiStepRow(ui, p, idx, hit == MFH_NEXT ? 1 : -1, 0, 1, now);
+    case MFH_PREV: case MFH_NEXT:
+        if (hit == MFH_NEXT && ui->ask0 == idx) return MfUiOk(ui, p, idx, now);  // v3.88 M: a click on the question's word is the yes; the left arrow steps back
+        return MfUiStepRow(ui, p, idx, hit == MFH_NEXT ? 1 : -1, 0, 1, now);
     case MFH_ROW: if (!MfIsValue(p->kind[idx])) ev = MfUiOk(ui, p, idx, now); return ev;
     default: return 0;
     }
@@ -582,14 +586,8 @@ static int MfUiStep(MfUi *ui, const MfGeo *g, const MfPage *p, const MfInput *in
     const int focus0 = ui->focus, nRow = p->n - p->nDial;
     int ev = 0, idx = -1, h, d, s, big;
     ui->ask0 = ui->ask;
-    if (hit || in->press || in->wheel) ui->ask = -1;  // any input takes a question back; the row's own handler answers it or asks anew
-    if (in->press & MFB(MFI_MM)) ui->middle = 1, ui->middleUsed = 0, ui->middleT = now;
-    if (ui->middle && !(in->live & MFB(MFI_MM))) {
-        ui->middle = 0;
-        if (!ui->middleUsed && now - ui->middleT < MF_MIDDLE_MS && MfCanFocus(p, ui->focus)) ev |= MfUiReset(ui, p, ui->focus, now);
-    }
-    ui->hide = (act & MFA_HIDE) != 0 || (ui->middle && now - ui->middleT >= MF_MIDDLE_MS);
-    if (ui->hide) ui->middleUsed = ui->middle;
+    if (hit || (in->press & ~MFB(MFI_MM)) || in->wheel) ui->ask = -1;  // any input takes a question back; the row's own handler answers it or asks anew
+    ui->hide = (act & MFA_HIDE) != 0;  // (v3.88 M: a press of the wheel does nothing; it is easily made while scrolling)
     // ---- a drag keeps its control until the button is up, also outside the window
     if (ui->grab) {
         if (in->live & MFB(MFI_ML)) ev |= MfUiDrag(ui, g, p, in, W, H, now);
@@ -611,21 +609,16 @@ static int MfUiStep(MfUi *ui, const MfGeo *g, const MfPage *p, const MfInput *in
             if (ev & (MFE_CLOSE | MFE_PAGE)) return ev;
         } else if (in->moved && idx >= 0 && h != MFH_RAIL && MfCanFocus(p, idx)) ui->focus = idx;
         if (in->wheel) {
-            const int onValue = MfCanFocus(p, idx) && (h == MFH_DIAL || h == MFH_TRACK || h == MFH_PREV || h == MFH_NEXT);
-            if (MfWheelMode(&ui->wheel, onValue, now) == 2) {
-                if (onValue) ui->focus = idx, ev |= MfUiStepRow(ui, p, idx, in->wheel > 0 ? 1 : -1, 0, p->kind[idx] != MF_CHOICE, now);
-            } else if (nRow > g->vis) {
+            if (h == MFH_DIAL) ui->focus = idx, ev |= MfUiStepRow(ui, p, idx, in->wheel > 0 ? 1 : -1, 0, 1, now);  // v3.88 M: only the round dials turn with it
+            else if (nRow > g->vis) {
                 const int by = nRow > 6 * g->vis ? 3 : 1;
                 ui->scroll = MfScrollFor(-1, ui->scroll - by * in->wheel, g->vis, nRow);
                 MfHit(g, p->nDial, nRow, ui->scroll, p->kind + p->nDial, in->mx, in->my, &idx);
                 if (MfCanFocus(p, idx) && idx >= p->nDial) ui->focus = idx;
-                else if (ui->focus >= p->nDial) {  // the pointer is elsewhere: the chosen row stays in the part shown
-                    const int f = ui->focus - p->nDial, k = f < ui->scroll ? ui->scroll : f >= ui->scroll + g->vis ? ui->scroll + g->vis - 1 : f;
-                    ui->focus = MfCanFocus(p, p->nDial + k) ? p->nDial + k : MfFocusMove(p, p->nDial + k, f < ui->scroll ? 1 : -1, 0);
-                }
+                else MfUiKeep(ui, p, g);  // the pointer is elsewhere
             }
         }
-    } else if (ui->hide && in->wheel && MfCanFocus(p, ui->focus) && MfIsValue(p->kind[ui->focus])) ev |= MfUiStepRow(ui, p, ui->focus, in->wheel > 0 ? 1 : -1, 0, 1, now);
+    } else if (ui->hide && in->wheel && MfCanFocus(p, ui->focus) && p->kind[ui->focus] == MF_DIAL) ev |= MfUiStepRow(ui, p, ui->focus, in->wheel > 0 ? 1 : -1, 0, 1, now);
     // ---- keys and pad
     if (hit & MFA_CLOSE) {
         if (ui->ask0 < 0) return ev | MFE_CLOSE;
@@ -685,7 +678,7 @@ typedef struct {
     void (*sample)(HstBatch *b, const HstLook *l, float x0, float y0, float x1, float y1);  // the HUD page's picture; NULL = an empty frame
     float t;                                   // seconds, for the look's own movement
 } MfView;
-static const char *const kMfPage[MF_PAGES] = { "Henry", "Items", "Enemies", "Camera", "Picture", "HUD", "Travel", "Eileen", "Settings" };
+static const char *const kMfPage[MF_PAGES] = { "Player", "Items", "Enemies", "Camera", "Picture", "HUD", "Travel", "Eileen", "Settings" };
 static const char *const kMfWhen[4] = { "Works at once", "When you close the menu", "In the next room", "At the next start" };
 // The icons live in the look's picture sheet. While there is none (still baking, or too little memory for one: hudstyle.inc) plain lines and
 // short words take their place, so the window is complete without it.
@@ -709,7 +702,7 @@ static float MfFit(HstBatch *b, const HstLook *l, const HstFont *f, float x, flo
 static void MfRailIcon(HstBatch *b, const HstLook *l, const HstFont *f, int page, float cx, float cy, float u, unsigned rgb)
 {
     static const unsigned char kIcon[MF_PAGES] = { HSI_HEART, HSI_ITEMS, HSI_ENEMY, HSI_CAMERA, HSI_PICTURE, HSI_EYE, HSI_TRAVEL, HSI_FRIEND, HSI_SETTINGS };
-    static const char *const kWord[MF_PAGES] = { "Henry", "Items", "Foes", "View", "Pict.", "HUD", "Travel", "Eileen", "Setup" };
+    static const char *const kWord[MF_PAGES] = { "Player", "Items", "Foes", "View", "Pict.", "HUD", "Travel", "Eileen", "Setup" };
     if (l->cells) HstIcon(b, kIcon[page], cx, cy, 24.0f * u, HstC(l, rgb, 1.0f));
     else MfFit(b, l, f, cx, cy - HstTextMid(f, 18.0f * u), 18.0f * u, HSL_CENTRE, kWord[page], rgb, 1.0f, 46.0f * u);
 }
@@ -787,6 +780,13 @@ static void MfPaintRow(HstBatch *b, const HstLook *l, const HstFont *f, const Mf
         else if (r->kind == MF_SWITCH) strcpy_s(s, sizeof s, v->ui->askTo > 0.5f ? "On" : "Off");
         else MfValueText(r, v->ui->askTo, s, sizeof s);
         strcat_s(s, sizeof s, s[0] ? "? Confirm again" : "Sure? Confirm again");
+        if (r->kind == MF_CHOICE) {  // v3.88 M: its left arrow still works, so it is seen, in its place; the question stands right of it
+            MfPickBox(v->g, line, &t);
+            MfFit(b, l, f, bx.x + 4.0f * u, ty, th, HSL_LEFT, r->label, l->textDim, 1.0f, (MF_LABEL - 4.0f) * u);
+            HstArrow(b, l, t.x + 9.0f * u, cy, 15.0f * u, -1, fo, 0);
+            MfFit(b, l, f, 0.5f * (t.x + 24.0f * u + x1), ty, th, HSL_CENTRE, s, l->warn, 1.0f, x1 - t.x - 24.0f * u);
+            return;
+        }
         MfFit(b, l, f, bx.x + 0.5f * bx.w, ty, th, HSL_CENTRE, s, l->warn, 1.0f, bx.w - 20.0f * u);
         return;
     }

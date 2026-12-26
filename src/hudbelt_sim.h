@@ -69,6 +69,7 @@ typedef struct {
     int subKind;               // [0x107BF54]: 1 = the overlay belongs to a message script
     unsigned subCb;            // [0x107BF5C]: the overlay's callback
     unsigned askCb;            // Discard Broken's own box (DcAskFrameAddr)
+    unsigned menuCb;           // v3.88 P: the floating menu's (MfCbAddr)
     int msgState;              // [0x108CE70]: 4 .. 9 = the message shows a full picture (a memo): that is a page, not play
 } HbltGate;
 #define HBLT_MSG_CB 0x50A5A0u
@@ -80,6 +81,7 @@ static int HbltPhase(const HbltGate *g, int gate)
     if (g->phase == 0 || g->phase == 1) return HBLP_SCENE;
     if (g->phase != 2 || g->subKind != 1) return HBLP_NONE;
     if (g->askCb && g->subCb == g->askCb) return HBLP_PHOTO;
+    if (g->menuCb && g->subCb == g->menuCb) return HBLP_PHOTO;   // v3.88 P: the menu over the frozen picture: its subtitle sample has the vision's colours too
     return g->subCb == HBLT_MSG_CB && !(g->msgState >= 4 && g->msgState <= 9) ? HBLP_PHOTO : HBLP_NONE;
 }
 

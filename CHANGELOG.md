@@ -4,6 +4,46 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.88.0 (new, not yet tested in game; the last tested version is v3.87.0)
+
+New, not yet tested in game: built and tested offline. It repairs what the first test of v3.87.0 found, and adds samples to the floating menu. No value in your settings file is changed.
+
+**Three of the four known faults of v3.87.0 are repaired**
+- **Travel, Give and Storage Chest work while the item bar is hidden.** Before, they were dropped after five seconds unless you had just used the bar. So a journey you had chosen often did not start.
+- **A setting you change in the menu stays changed.** Before, quick clicks could jump back to an older value once a second.
+- **The fog no longer drops out for a moment** when a pause, the item ring, the map, Options or a message opens or closes. It is also there from the first picture after a cut-scene, a peephole or window view, a door, Quick Load and Load.
+- **Still open:** Ground Fog on High thins the fog in the distance. A later version works on it. Until then use Low or Off.
+
+**Floating menu**
+- **New mouse rules.** The wheel scrolls, and turns a value only over a round dial. A click on a choice goes to the next value; only its left arrow goes back. Pressing the wheel does nothing any more: Del, or Y on a pad, brings the normal value back.
+- Frame Rate can be changed again, and Her Weapon keeps your choice.
+- Frame Rate, Death Presence, Echo Doubles, Echo Count, After Shock and Otherworld Lens now really change when you close the menu, as their line says.
+- The camera view behind the menu moves all the way to the new setting. If a wall is in the way, the menu says so.
+- A click on "Confirm again" confirms the Difficulty; the left arrow goes back.
+- No Clip skips Fly while the shoulder camera is off, as Options does.
+- A click on the number in a dial no longer changes it, and the lists no longer move under the pointer.
+- The menu says "Player" and "you" instead of "Henry", since you may be playing as Eileen.
+
+**Travel**
+- When something has to wait, the screen says for what. If it cannot happen, it says why.
+- With Cynthia at your side, rooms of the Subway World she cannot enter are grey. Travelling there with her could crash the game.
+- In the opening nightmare in Room 302 you cannot travel until Henry has woken up.
+- Going to a kept place in the room you stand in no longer asks first.
+- An item you give yourself shows the item bar for a moment.
+
+**Samples**
+- The sample box on the page HUD follows the row you choose: the stages of Curse Meter, enemies with health bars, or the game's own gauge with HUD Style Stock. If the menu has no room for the box, it stands beside the menu.
+- While you choose Subtitle Size or Subtitle Colour, a sample line shows how subtitles will look.
+- Options has the same samples for Curse Meter, for the Stock gauge and on the page Health Bars.
+
+**Also repaired**
+- In the opening nightmare in Room 302 you no longer see Henry's body when you look down: the man you play there is not Henry. With Playable Eileen on, her body still shows there until her mod is updated.
+- Opening a menu no longer draws the fog twice. Opening the floating menu no longer doubles Bloom, Colour Grade, Otherworld Lens and Darkness for one frame.
+- Otherworld Lens keeps its strength through a pause.
+- Subtitles behind the menu keep the colours of Thermal Vision, Spirit Vision and the night visions.
+
+**Known limit.** On the first visit to a few rooms a veil of fog can show for about half a second while it thins out.
+
 ## v3.87.0 (tested in game 2026-12-25)
 
 Built and tested offline, then played after the release. Known faults from that test: a journey from the Travel page did not start at the beginning of the first Subway World; changing a row with the mouse can jump or fall back to the value before; Ground Fog High thins the fog in the distance; the fog is gone for a moment when the pause opens or closes. A later version works on them. It is v3.86.0 plus one new thing: the floating menu.

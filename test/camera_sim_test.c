@@ -1031,6 +1031,46 @@ static void TestPit(void)
     }
 }
 
+// v3.88 M: which setting a wall cuts short: CAMF_SIDE / CAMF_BOOM (the floating menu's notice). Room box: `side` to the right, `back` behind
+static int HeldAfter(float cSide, float cDist, float ceil, float side, float back, float side2, float back2, int hz, float ly, int *wall)
+{
+    CamCfg c;
+    CamState s;
+    Walls w;
+    float pos[3] = { 0.0f, 0.0f, 0.0f }, m[16];
+    int t, f = 0, first = 0;
+    Cfg(&c, 0);
+    c.side = cSide; c.dist = cDist; c.ceil = ceil;
+    memset(&s, 0, sizeof s);
+    w.n = 2;
+    w.p[0][0] = -1.0f; w.p[0][1] = 0.0f; w.p[0][2] = 0.0f; w.p[0][3] = side;
+    w.p[1][0] = 0.0f; w.p[1][1] = 0.0f; w.p[1][2] = 1.0f; w.p[1][3] = back;
+    for (t = 0; t < 3 * hz; ++t) CamFrameT(&s, &c, pos, 0.0f, 0.0f, ly, hz, 1u, 1, Rot, m, RayWalls, &w, &f);
+    w.p[0][3] = side2; w.p[1][3] = back2;
+    CamFrameT(&s, &c, pos, 0.0f, 0.0f, ly, hz, 1u, 1, Rot, m, RayWalls, &w, &first);  // the first frame after the walls moved
+    *wall = (first & CAMF_WALL) != 0;
+    return first & (CAMF_SIDE | CAMF_BOOM);
+}
+static void TestHeld(void)
+{
+    char msg[200];
+    int h, wall;
+    for (h = 0; h < 4; ++h) {
+        const int hz = kHz[h];
+        const int none = HeldAfter(100.0f, 700.0f, 0.0f, 5000.0f, 5000.0f, 5000.0f, 5000.0f, hz, 0.0f, &wall);
+        const int side = HeldAfter(150.0f, 700.0f, 0.0f, 120.0f, 5000.0f, 120.0f, 5000.0f, hz, 0.0f, &wall);
+        const int boom = HeldAfter(50.0f, 700.0f, 0.0f, 5000.0f, 400.0f, 5000.0f, 400.0f, hz, 0.0f, &wall);
+        const int both = HeldAfter(150.0f, 700.0f, 0.0f, 120.0f, 400.0f, 120.0f, 400.0f, hz, 0.0f, &wall);
+        int easing, ceil, wallC;
+        easing = HeldAfter(50.0f, 700.0f, 0.0f, 5000.0f, 300.0f, 5000.0f, 5000.0f, hz, 0.0f, &wall);  // the wall is gone, the view still comes out
+        ceil = HeldAfter(50.0f, 700.0f, 300.0f, 5000.0f, 5000.0f, 5000.0f, 5000.0f, hz, 1.0f, &wallC);
+        if (!wallC) ceil = HeldAfter(50.0f, 700.0f, 300.0f, 5000.0f, 5000.0f, 5000.0f, 5000.0f, hz, -1.0f, &wallC);
+        sprintf_s(msg, sizeof msg, "held at %3d Hz: free %d, beside %d, behind %d, both %d, easing out %d (CAMF_WALL %d), CeilingLimit %d (CAMF_WALL %d)", hz, none, side,
+                  boom, both, easing, wall, ceil, wallC);
+        Check(none == 0 && side == CAMF_SIDE && boom == CAMF_BOOM && both == (CAMF_SIDE | CAMF_BOOM) && easing == 0 && wall && ceil == 0 && wallC, msg);
+    }
+}
+
 int main(void)
 {
     TestLoadSame();
@@ -1041,6 +1081,7 @@ int main(void)
     TestSteps();
     TestOpenAir();  // v3.64 OC364
     TestPit();      // v3.77.1 PIT
+    TestHeld();     // v3.88 M
     printf("%s: %d passed, %d failed\n", g_fail ? "FAIL" : "ALL OK", g_ok, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -964,6 +964,41 @@ static void DkLookAt(int level, float a, DkLook *o)
     if (a > 1.0f) a = 1.0f;
     o->e = 1.0f - a * (1.0f - L->e), o->s = a * L->s, o->th = L->th, o->g = L->g, o->p = a * L->p;
 }
+
+// ---------------------------------------------------------------- v3.88 G: over a frozen picture nothing is drawn a second time
+// The scene pass (Bloom, Colour Grading, the lens, Darkness). phase: 0xFD5C20; cutOff: the Cut-scenes row is off; copyDrawn: the
+// frozen picture was drawn in this frame (thermal_sim.h ThCopyDrawnNow: picture 2, or 3 in the frame that drops it: the pause's last
+// frame and the floating menu's one photo frame; v3.43 .. v3.87 asked for 2 only); ours: an overlay that keeps the scene's look
+static int PpSceneOn(int phase, int cutOff, int copyDrawn, int ours)
+{
+    if (phase == 0) return 1;  // (also with the picture 3: the first live frame is a live frame)
+    if (phase == 1) return !cutOff;
+    return phase == 2 && !copyDrawn && ours;
+}
+// The Otherworld Lens stands in the pause, as Darkness (DkTarget -1): the ghost stands too, so its first live frame has it in full
+static int LnHolds(int gameplay, int phase) { return gameplay && phase == 2; }
+// The pause check (one verbose line at each edge): the last three frames as the scene pass saw them. PeStep takes the frame that
+// ended: PE_OPEN = the first frozen frame (h[0]; h[1] = the frame the photo was taken in, h[2] = the live one before), PE_CLOSE = the
+// first live frame (h[0]; h[1] = the last frozen one); n = the frozen frames in between
+typedef struct {
+    int phase, picture, sub;      // 0xFD5C20, 0x12E3E2C, 0x107BF54
+    int hook, gate, fog;          // the fog's hook ran, its gate (fog_sim.h FOGG_*), its slices were drawn
+    float k0, k1, top;            // its strength before and after the frame, what it hides of the farthest wall
+    int bloom, grade, dark, redrawn;  // drawn over the scene; the frozen picture was redrawn from the clean one (a row changed)
+} PeFrame;
+typedef struct { PeFrame now, h[3]; int n, frozen; } PeHist;
+enum { PE_NONE, PE_OPEN, PE_CLOSE };
+static int PeStep(PeHist *p)
+{
+    int r = PE_NONE;
+    p->h[2] = p->h[1], p->h[1] = p->h[0], p->h[0] = p->now;
+    memset(&p->now, 0, sizeof p->now);
+    if (p->n < 3) ++p->n;
+    if (p->n > 1 && p->h[0].phase == 2 && p->h[1].phase != 2) r = PE_OPEN, p->frozen = 0;
+    if (p->n > 1 && p->h[0].phase != 2 && p->h[1].phase == 2) r = PE_CLOSE;
+    if (p->h[0].phase == 2) ++p->frozen;
+    return r;
+}
 static const PsTok kPsPpDark[] = { PS_VER, PS_TEX(0),
     I_DP3, D_R(0), S_T(0), S_C(0),                 // L g / 4
     I_ADD, D_R(0) | D_X4 | D_SAT, S_R(0), S_C(1),  // ramp = sat(g (L - th))

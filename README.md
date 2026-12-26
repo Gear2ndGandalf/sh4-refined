@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.87.0 (tested in game 2026-12-25)**
+**Current version: v3.88.0 (new, not yet tested in game; the last tested version is v3.87.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,13 +52,13 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.87.0** adds the floating menu: a window over the paused game with nine pages of cheats and settings. Open it in play with F8, with Back held for half a second, or from Pause > Extra Menu > Floating Menu; it works with pad, keyboard and mouse. **No value in your settings file is changed, and every cheat starts at its normal value.**
+**v3.88.0** repairs the floating menu and the fog, and adds samples that show what a setting does. **No value in your settings file is changed.**
 
-- Behind the menu you see the game itself, standing still, and what you change shows at once.
-- New cheats for damage, speed, size, health, items and enemies. They are off again at the next start unless you turn on Keep Cheats.
-- Take any of 92 items as often as you like, travel to 212 rooms, and keep five places of your own.
-- Make a copy of your save folder before you use the cheats that change a save (journeys, story items, Difficulty, Eileen's values).
-- Tested in game on 2026-12-25, after the release. Known faults from that test: a journey from the Travel page did not start at the beginning of the first Subway World; changing a row with the mouse can jump or fall back to the value before; Ground Fog High thins the fog in the distance; the fog is gone for a moment when the pause opens or closes. A later version works on them.
+- Journeys, items and the Storage Chest in the menu also work while the item bar is hidden. If something has to wait, the screen says for what.
+- A setting you change in the menu stays changed, also with quick mouse clicks. The mouse wheel now scrolls, and turns only the round dials.
+- The fog stands in full from the first picture after a pause, a scene, a door or a load. Ground Fog on High still thins the fog in the distance.
+- Samples for the Curse Meter, enemy health bars, the game's own gauge and the subtitles.
+- Not yet tested in game. The last tested version is v3.87.0.
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

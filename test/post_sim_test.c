@@ -13,8 +13,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <float.h>  // (_finite: thermal_sim.h)
 #include "../src/post_sim.h"
 #include "px_model.h"  // v3.47 PX347
+#include "../src/thermal_sim.h"  // v3.88 G: ThCopyDrawnNow
 #include "../src/fog_sim.h"  // v3.86 BL: the fog colours, tops and the fade the bloom hold is tested against
 
 static int g_fail, g_n;
@@ -1103,8 +1105,53 @@ static void TestDarkness(void)
     }
 }
 
+// v3.88 G: the pause: no scene pass over a frozen picture, the lens and Darkness stand, the check line's edges
+static void TestPause(void)
+{
+    static const int kFps[4] = { 30, 60, 120, 180 };
+    int pic, back, ours, i, s;
+    for (ours = 0; ours < 2; ++ours)
+        for (pic = 0; pic < 4; ++pic)
+            for (back = 0; back < 2; ++back) {
+                const int copy = ThCopyDrawnNow(pic, back ? 9 : 8, 9);
+                CHECK(PpSceneOn(0, 1, copy, ours) && PpSceneOn(1, 0, copy, ours) && !PpSceneOn(1, 1, copy, ours), "play and cut-scenes: picture %d", pic);
+                CHECK(PpSceneOn(2, 0, copy, ours) == (ours && pic != 2 && !(pic == 3 && back)), "phase 2, picture %d, copy drawn %d, ours %d", pic, copy, ours);
+                CHECK(!PpSceneOn(3, 0, copy, ours), "no other phase");
+            }
+    CHECK(!PpSceneOn(2, 0, ThCopyDrawnNow(3, 9, 9), 1), "the floating menu's photo frame (phase 2, picture 3): no second Bloom, Grading, Lens, Darkness");
+    CHECK(PpSceneOn(0, 0, ThCopyDrawnNow(3, 9, 9), 0), "the first live frame (phase 0, picture 3): drawn");
+    CHECK(LnHolds(1, 2) && !LnHolds(1, 0) && !LnHolds(1, 1) && !LnHolds(0, 2), "the lens is held in the pause only");
+    for (s = 0; s < 4; ++s) {  // the lens at a near ghost and Darkness: the first live frame as the last one before the pause
+        const float dt = 1.0f / (float)kFps[s];
+        float ln = 1.0f, dk = 1.0f;
+        for (i = 0; i < 20 * kFps[s]; ++i) {
+            if (!LnHolds(1, 2)) ln = PpLensStep(ln, LnTarget(0, 0, -1.0f, 0), dt);
+            dk = DkStep(dk, DkTarget(DK_HIGH, 1, 2), dt);
+        }
+        ln = PpLensStep(ln, LnTarget(1, 1, 0.0f, 0), dt), dk = DkStep(dk, DkTarget(DK_HIGH, 1, 0), dt);
+        CHECK(ln == 1.0f && dk == 1.0f, "a pause of 20 s at %d fps: lens %.3f, darkness %.3f", kFps[s], ln, dk);
+    }
+    {   // the check line: live x 3, the photo's frame, frozen x 5, live: one opening, one closing; then the floating menu's single one
+        static const int kPh[14] = { 0, 0, 0, 0, 2, 2, 2, 2, 2, 0, 0, 2, 0, 0 };
+        PeHist h;
+        int open = 0, close = 0;
+        memset(&h, 0, sizeof h);
+        for (i = 0; i < 14; ++i) {
+            int e;
+            h.now.phase = kPh[i], h.now.sub = i;
+            e = PeStep(&h);
+            CHECK(h.h[0].sub == i && h.now.sub == 0, "the newest frame is h[0]");
+            open += e == PE_OPEN, close += e == PE_CLOSE;
+            CHECK((e == PE_OPEN) == (i == 4 || i == 11) && (e != PE_OPEN || (h.h[1].sub == i - 1 && h.h[2].sub == i - 2)), "opened at %d", i);
+            CHECK((e == PE_CLOSE) == (i == 9 || i == 12) && (e != PE_CLOSE || h.frozen == (i == 9 ? 5 : 1)), "closed at %d after %d", i, h.frozen);
+        }
+        CHECK(open == 2 && close == 2, "each edge once (%d, %d)", open, close);
+    }
+}
+
 int main(void)
 {
+    TestPause();  // v3.88 G
     TestDarkness();  // v3.81 E3
     TestVisionGlow();  // v3.81 E2
     TestSkyGuard();  // v3.66 WP366

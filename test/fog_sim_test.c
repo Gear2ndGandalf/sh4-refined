@@ -223,7 +223,7 @@ static void TestGate(void)
     CHECK(FogGate(FOG_OFF, 1, 0, 1, 0, 1, 0, 0) == FOGG_OFF, "Off");
     CHECK(FogGate(FOG_LOW, 1, 0, 1, 0, 1, 0, 0) == FOGG_ON, "on in play");
     CHECK(FogGate(FOG_LOW, 0, 0, 1, 0, 1, 0, 0) == FOGG_NOTPLAY, "not in play");
-    CHECK(FogGate(FOG_LOW, 1, 1, 1, 0, 1, 0, 0) == FOGG_PHASE && FogGate(FOG_LOW, 1, 2, 1, 0, 1, 0, 0) == FOGG_PHASE, "cut-scene / pause");
+    CHECK(FogGate(FOG_LOW, 1, 1, 1, 0, 1, 0, 0) == FOGG_PHASE && FogGate(FOG_LOW, 1, 2, 1, 0, 1, 0, 0) == FOGG_PAUSE, "cut-scene / pause (v3.88 G: a gate of its own)");
     CHECK(FogGate(FOG_LOW, 1, 0, 0, 0, 1, 0, 0) == FOGG_VIEW, "a look-out");
     CHECK(FogGate(FOG_LOW, 1, 0, 1, 1, 1, 0, 0) == FOGG_R302, "Room 302 (D12)");
     CHECK(FogGate(FOG_LOW, 1, 1, 1, 1, 1, 0, 0) == FOGG_R302, "Room 302 in a cut-scene too (play only)");
@@ -264,6 +264,234 @@ static void TestEase(void)
           "hard reasons drop at once");
     CHECK(FogEase(0.0f, FOGG_ON, 5.0f) <= 0.2f + 1e-6f, "a long frame jumps 0.1 s at most");
     CHECK(FogEase(0.5f, FOGG_ON, -1.0f) == 0.5f, "a negative dt holds");
+}
+// ---------------------------------------------------------------- v3.88 G: fog at once: the strength over every edge, frame by frame
+#define CKX(c, ...) (++g_n, (c) ? (void)0 : (++g_fail, printf("FAIL line %d: ", __LINE__), printf(__VA_ARGS__), (void)printf("\n")))  // (an expression)
+// One frame of fog.inc FogFrame's gate part, in its order, on the shipping functions; the cover is the drawn slices' (8 bit)
+typedef struct {
+    FogGateMem m;
+    FogRoomsT rooms;
+    FogRoomT *mem;
+    unsigned long room;
+    int said, elig, lv, den, cplx, cutOn, spirit, gpu;     // the rows and the filter
+    int flat;                                                // what this room's probe will say
+    int probe;                                               // 0 pending, 1 real, 2 flat
+    float k, cutT, dt;
+    int gate, drawn, wants, waited;                          // the frame's result
+} Fw;
+static void FwNew(Fw *f, int fps)
+{
+    const FogGateMem m0 = FOG_GATE_MEM0;
+    memset(f, 0, sizeof *f);
+    f->m = m0, f->dt = 1.0f / (float)fps, f->lv = FOG_THICK, f->den = FOGD_CLOSEST, f->cplx = 1, f->room = 0xFFFFFFFFul;
+}
+static float FwCover(const Fw *f, float w)
+{
+    static FogCurveT c;
+    static FogPlanT p;
+    float left = 1.0f;
+    int i;
+    if (!f->drawn) return 0.0f;
+    FogCurveMakeA(f->cplx, f->lv, f->den, 718.0f, 718.0f, 1, 0.26f, f->k * FogCutK(f->cutT), &c);
+    FogCurveApplyCap(&c, c.eT);
+    FogCurvePlan(&c, 0, &p);
+    for (i = 0; i < p.n; ++i)
+        if (p.w[i] <= w) left *= 1.0f - (float)p.b8[i] / 255.0f;
+    return 1.0f - left;
+}
+static float FwFrame(Fw *f, unsigned long room, int play, int phase, int roomDrawn)  // the cover at view depth 3000
+{
+    int gate;
+    f->drawn = f->wants = 0;
+    if (f->lv == FOG_OFF) {
+        f->k = f->cutT = 0.0f, f->gate = FOGG_OFF;
+        FogGateNone(&f->m, FOGG_OFF);
+        return 0.0f;
+    }
+    if (play && room != f->room) {
+        f->room = room, f->probe = 0, f->elig = 0, f->m.fresh = 1, f->said = 0, f->mem = FogRoomFind(&f->rooms, room);
+    }
+    if (play && f->probe && !f->said) f->said = 1, f->mem = FogRoomSay(&f->rooms, room, f->probe);
+    gate = FogGateSpirit(FogGate(f->lv, play, FogCutPhase(f->cutOn, phase), roomDrawn, 0, f->probe, f->gpu, 0), f->spirit && !f->cplx);
+    gate = FogGateGuess(&f->m, gate, !f->gpu && FogRoomGuess(&f->rooms, f->mem), f->k);
+    if (gate == FOGG_PROBEWAIT || gate == FOGG_ENTER) ++f->elig;
+    f->wants = FogGateWants(gate);
+    FogGateStep(&f->m, gate, f->cutOn, phase, f->dt, &f->k, &f->cutT);
+    f->gate = gate, f->drawn = FogFrameDraws(f->k, roomDrawn, f->probe, f->gpu, gate);
+    if (!f->probe && f->elig >= 10) f->probe = f->flat ? 2 : 1;  // (DOF_PROBE_AFTER; dof.inc DofFrame asks after the fog's frame)
+    return FwCover(f, 3000.0f);
+}
+static float FwPlay(Fw *f, int n)  // n frames of play in room 1
+{
+    float c = 0.0f;
+    while (n-- > 0) c = FwFrame(f, 1, 1, 0, 1);
+    return c;
+}
+static void TestAtOnce(void)
+{
+    static const int kFps[4] = { 30, 60, 120, 180 };
+    static const float kPause[4] = { 0.0f, 0.43f, 0.8f, 60.0f };
+    int s, v, i, n, st;
+    for (s = 0; s < 4; ++s)
+        for (st = 0; st < 2; ++st)
+            for (v = FOG_LOW; v < FOG_N; ++v) {
+                const int fps = kFps[s];
+                Fw f;
+                float full, c, prev;
+#define FW_SAY "(%d fps, %s, level %d: %.3f, full %.3f)", fps, st ? "Complex" : "Simple", v, c, full
+#define FW_NEW() do { FwNew(&f, fps); f.cplx = st, f.lv = v, f.den = v == FOG_THICK ? FOGD_CLOSEST : FOGD_MEDIUM; full = c = FwPlay(&f, 40); } while (0)
+                FW_NEW();
+                CKX(full > 0.1f && f.k == 1.0f && f.probe == 1 && f.gate == FOGG_ON, "steady play " FW_SAY);
+                // the pause: every length (one frame = the floating menu's photo frame), twice
+                for (i = 0; i < 8; ++i) {
+                    int over = 0, held = 1, want = 1;
+                    n = (int)(kPause[i & 3] * (float)fps) + 1;
+                    while (n-- > 0) {
+                        FwFrame(&f, 1, 1, 2, 1);
+                        over += f.drawn, held &= f.k == 1.0f, want &= f.wants;
+                    }
+                    CKX(!over, "a pause of %.2f s: nothing of the fog over the frozen picture (%d frames)", kPause[i & 3], over);
+                    CKX(held && want, "a pause of %.2f s: the strength stands, the walls' depth stays wanted", kPause[i & 3]);
+                    c = FwPlay(&f, 1);
+                    CKX(c == full, "the first live frame after a pause covers as the last one before " FW_SAY);
+                    c = FwPlay(&f, 1 + (i & 1));
+                    CKX(c == full, "... and the next ones " FW_SAY);
+                }
+                // a pause while a Fog row's soft change runs: held in it, full after it
+                FW_NEW();
+                f.lv = FOG_OFF, FwPlay(&f, 5), f.lv = v;
+                c = FwPlay(&f, 1);
+                CKX(f.k > 0.0f && f.k <= 1.0f / 30.0f / FOG_EASE_S + 1e-4f, "a Fog row turned on in play: soft (k %.3f)", f.k);
+                for (i = 1, prev = f.k; prev < 1.0f && i < 1000; ++i) FwPlay(&f, 1), CKX(f.k > prev, "... it rises"), prev = f.k;
+                CKX(Absf((float)i / (float)fps - FOG_EASE_S) < 0.04f, "... in %.2f s", (float)i / (float)fps);
+                f.lv = FOG_OFF, FwPlay(&f, 5), f.lv = v, FwPlay(&f, fps / 6);
+                prev = f.k, FwFrame(&f, 1, 1, 2, 1), FwFrame(&f, 1, 1, 2, 1);
+                CKX(prev > 0.1f && prev < 0.6f && f.k == prev && !f.drawn, "a pause inside it holds (%.3f)", prev);
+                c = FwPlay(&f, 1);
+                CKX(c == full, "... and the first live frame has the full fog " FW_SAY);
+                // the row turned on in the pause's Options
+                f.lv = FOG_OFF, FwPlay(&f, 3), FwFrame(&f, 1, 1, 2, 1), f.lv = v, FwFrame(&f, 1, 1, 2, 1);
+                CKX(!f.drawn, "turned on in the pause: nothing over the picture");
+                c = FwPlay(&f, 1);
+                CKX(c == full, "... full in the first live frame " FW_SAY);
+                // a cut-scene, In Cutscenes Off: eases out (as before), a pause in it holds, play starts with the full fog
+                FW_NEW();
+                for (i = 0; i < fps / 5; ++i) FwFrame(&f, 1, 1, 1, 1);
+                prev = f.k;
+                CKX(f.drawn && prev > 0.4f && prev < 0.75f, "a cut-scene's start eases out (%.3f)", prev);
+                for (i = 0; i < fps; ++i) FwFrame(&f, 1, 1, 2, 1), CKX(!f.drawn && f.k == prev, "a pause inside it holds");
+                FwFrame(&f, 1, 1, 1, 1);
+                CKX(f.k < prev && f.k > prev - 0.08f && f.wants, "... and goes on from there (%.3f)", f.k);
+                for (i = 0; i < fps; ++i) FwFrame(&f, 1, 1, 1, 1);
+                CKX(!f.drawn && f.k == 0.0f && f.wants, "... out; the walls' depth stays wanted");
+                c = FwPlay(&f, 1);
+                CKX(c == full && f.m.snap, "the first picture after a cut-scene has the full fog " FW_SAY);
+                // In Cutscenes On: the close-up rule blends in, is held in a pause, and is gone in the first picture of play
+                FW_NEW();
+                f.cutOn = 1;
+                for (i = 0; i < fps / 4; ++i) FwFrame(&f, 1, 1, 1, 1);
+                prev = f.cutT;
+                CKX(prev > 0.2f && prev < 0.6f && f.k == 1.0f && !f.m.snap, "the close-up rule blends in (%.3f)", prev);
+                for (i = 0; i < fps; ++i) FwFrame(&f, 1, 1, 2, 1), CKX(!f.drawn && f.cutT == prev, "... held in a pause");
+                FwFrame(&f, 1, 1, 1, 1);
+                CKX(f.cutT > prev && f.cutT < prev + 0.08f && !f.m.snap && f.k == 1.0f, "... and goes on (%.3f)", f.cutT);
+                c = FwPlay(&f, 1);
+                CKX(c == full && f.cutT == 0.0f && f.m.snap, "In Cutscenes On: play starts with the full fog " FW_SAY);
+                f.cutOn = 0;
+                for (i = 0; i < fps; ++i) FwFrame(&f, 1, 1, 1, 1);
+                f.cutOn = 1, FwFrame(&f, 1, 1, 2, 1), FwFrame(&f, 1, 1, 1, 1);
+                CKX(f.k == 1.0f && f.cutT == 1.0f && f.drawn, "In Cutscenes turned on in a paused cut-scene: at once, with its close-up rule");
+                // a peephole or a window view; Spirit Vision (Simple Fog: none under it; Complex draws on)
+                FW_NEW();
+                for (i = 0; i < fps; ++i) FwFrame(&f, 1, 1, 0, 0), CKX(!f.drawn && f.wants, "a look-out: no fog, the walls' depth wanted");
+                c = FwPlay(&f, 1);
+                CKX(c == full, "the first picture after a look-out has the full fog " FW_SAY);
+                f.spirit = 1;
+                for (i = 0; i < 9; ++i) FwPlay(&f, 1), CKX(f.drawn == st, "Spirit Vision: Simple none, Complex as ever");
+                FwFrame(&f, 1, 1, 2, 1), CKX(!f.drawn, "Spirit Vision in a pause");
+                FwPlay(&f, 2), CKX(f.drawn == st, "... and after it");
+                f.spirit = 0, c = FwPlay(&f, 1);
+                CKX(c == full, "Spirit Vision off: the full fog in that picture " FW_SAY);
+                // the GPU ladder still eases in
+                f.gpu = 1, FwPlay(&f, 3), CKX(!f.drawn && f.k == 0.0f, "the GPU ladder drops it");
+                f.gpu = 0, FwPlay(&f, 1), CKX(f.k < 0.1f, "... and it comes back softly");
+                // a new room: a first visit, a second one, a load (no play in between), a load into the same room
+                FW_NEW();
+                for (n = 2; n < 6; ++n) {
+                    int all = 1;
+                    if (n > 3) for (i = 0; i < 5; ++i) FwFrame(&f, 1, 0, 0, 1), CKX(!f.drawn && f.k == 0.0f, "no play: nothing");
+                    for (i = 0; i < 30; ++i) all &= FwFrame(&f, (unsigned long)(n == 5 ? 4 : n), 1, 0, 1) == full;
+                    CKX(all, "a new room: the full fog from its first picture on, before and after its probe " FW_SAY);
+                    CKX(FwPlay(&f, 1) == full && f.gate == FOGG_ENTER, "back in room 1: at once");
+                }
+                // a room entered in a cut-scene, In Cutscenes Off: nothing of the last room's fog fades in it
+                for (i = 0; i < 12; ++i) FwFrame(&f, 9, 1, 1, 1), CKX(!f.drawn, "a room that begins with a cut-scene");
+                c = FwFrame(&f, 9, 1, 0, 1);
+                CKX(c == full, "... play starts with the full fog " FW_SAY);
+            }
+}
+static void TestFlatRoom(void)  // a room whose depth is flat: a first visit only, at most the probe's wait and a quarter second
+{
+    static const int kFps[4] = { 30, 60, 120, 180 };
+    int s, i, n;
+    for (s = 0; s < 4; ++s) {
+        const int fps = kFps[s];
+        Fw f;
+        float prev = 2.0f, full, seen = 0.0f;
+        FwNew(&f, fps);
+        full = FwPlay(&f, 40);
+        f.flat = 1;
+        for (i = 0, n = 0; i < 2 * fps; ++i) {
+            const float c = FwFrame(&f, 7, 1, 0, 1), t = (float)(i + 1) / (float)fps, lit = t < 8.0f / 30.0f ? t * 30.0f / 8.0f : 1.0f;
+            if (c > 0.0f) ++n;
+            if (i < 10) CKX(c == full && f.gate == FOGG_ENTER, "flat: guessed for the probe's wait");
+            else CKX(c <= prev && prev - c < 0.45f, "flat: thins out without a jump (%d fps, frame %d: %.3f -> %.3f)", fps, i, prev, c);
+            if (c * lit > seen) seen = c * lit;
+            prev = c;
+        }
+        CKX(prev == 0.0f && f.gate == FOGG_ROOMOFF && !f.drawn, "flat: gone");
+        CKX(n <= 10 + (int)(FOG_UNGUESS_S * (float)fps + 1.0f), "flat: %d frames at %d fps", n, fps);
+        printf("a flat room's first visit at %d fps: fog in the first %d frames (%.2f s), at most %.0f %% of a wall seen through the game's fade-in\n",
+               fps, n, (float)n / (float)fps, seen * 100.0f);
+        f.flat = 0, FwPlay(&f, 20), f.flat = 1;
+        for (i = 0; i < 30; ++i) FwFrame(&f, 7, 1, 0, 1), CKX(!f.drawn, "flat: never again on a later visit");
+        f.flat = 0, FwPlay(&f, 20);
+        for (i = 0; i < 30; ++i) FwFrame(&f, 7, 1, 0, 1), CKX(f.k < 1.0f || i > 9, "flat before, real now: not guessed, eased in");
+        CKX(FwPlay(&f, 1) == full && FwFrame(&f, 7, 1, 0, 1) == full, "... and known as real from then on");
+        // a backend whose rooms are all flat: one wrong guess in the session, no more
+        FwNew(&f, fps), f.flat = 1;
+        for (i = 0; i < fps; ++i) FwFrame(&f, 1, 1, 0, 1);
+        for (n = 2; n < 9; ++n)
+            for (i = 0; i < 30; ++i) FwFrame(&f, (unsigned long)n, 1, 0, 1), CKX(!f.drawn, "all rooms flat: only the first is guessed (room %d)", n);
+        // a pause while a wrong guess thins out: gone after it
+        FwNew(&f, fps), f.flat = 1;
+        for (i = 0; i < 12; ++i) FwFrame(&f, 1, 1, 0, 1);
+        CKX(f.gate == FOGG_UNGUESS && f.drawn, "thinning out");
+        FwFrame(&f, 1, 1, 2, 1), CKX(!f.drawn, "a pause in it: nothing over the picture");
+        FwFrame(&f, 1, 1, 0, 1), CKX(!f.drawn && f.gate == FOGG_ROOMOFF, "... and none after it");
+    }
+    {   // the memory: more rooms than it holds
+        static FogRoomsT m;
+        for (i = 0; i < 3 * FOG_ROOMS_N; ++i) {
+            FogRoomT *r = FogRoomSay(&m, (unsigned long)i, i % 7 ? 1 : 2);
+            r->wallW = (float)i;
+            CKX(m.n <= FOG_ROOMS_N && FogRoomFind(&m, (unsigned long)i) == r && r->st == (i % 7 ? 1 : 2), "room %d kept", i);
+            if (i) CKX(FogRoomFind(&m, (unsigned long)i - 1) != 0, "... and the one before it");
+        }
+        CKX(!FogRoomFind(&m, 0) && FogRoomGuess(&m, NULL) && FogRoomGuess(&m, FogRoomFind(&m, 3 * FOG_ROOMS_N - 1)), "the oldest went");
+    }
+    {   // the reasons that never start in full, and what is drawn or wanted by gate
+        int g, p;
+        for (g = 0; g < FOGG_N; ++g) {
+            CKX(kFogWhy[g] && kFogWhy[g][0], "a reason word for gate %d", g);
+            CKX(!FogStartsFull(FOGG_OFF, g, 1) && !FogStartsFull(FOGG_SHED, g, 0) && !FogStartsFull(FOGG_PROBEWAIT, g, 0), "gate %d after Off, the ladder, a wait", g);
+            for (p = 0; p < FOGG_N; ++p) CKX(!FogStartsFull(p, g, 1) || g == FOGG_ON || g == FOGG_ENTER, "only a drawn gate starts");
+            CKX(!FogGateDraws(g) || FogGateWants(g), "drawn: wanted");
+        }
+        CKX(!FogGateDraws(FOGG_PAUSE) && FogGateWants(FOGG_PAUSE) && !FogGateWants(FOGG_OFF) && !FogGateWants(FOGG_R302) &&
+              !FogGateWants(FOGG_ROOMOFF) && !FogGateWants(FOGG_FAILED) && !FogGateWants(FOGG_SHED), "the pause draws nothing and keeps the walls' depth");
+        CKX(FogEase(0.37f, FOGG_PAUSE, 9.0f) == 0.37f, "the pause: the strength stands");
+    }
 }
 static void TestDepth(void)
 {
@@ -842,7 +1070,7 @@ static void TestCut(void)
           "v3.84 FIX1 F3: Ground Fog off in a cut-scene (phase 1) only");
     int i, n;
     CHECK(FogCutPhase(0, 1) == 1 && FogCutPhase(1, 1) == 0 && FogCutPhase(1, 2) == 2 && FogCutPhase(1, 0) == 0 && FogCutPhase(0, 2) == 2,
-          "On: a cut-scene reads as play; the pause still eases out; Off: as before");
+          "On: a cut-scene reads as play; the pause stays the pause (v3.88 G: held); Off: as before");
     CHECK(FogGate(FOG_MEDIUM, 1, FogCutPhase(0, 1), 1, 0, 1, 0, 0) == FOGG_PHASE, "Off (the default): today's eased-out cut-scene");
     CHECK(FogGate(FOG_MEDIUM, 1, FogCutPhase(1, 1), 1, 0, 1, 0, 0) == FOGG_ON, "On: drawn in a cut-scene");
     CHECK(FogGate(FOG_MEDIUM, 1, FogCutPhase(1, 1), 1, 1, 1, 0, 0) == FOGG_R302 && FogGate(FOG_MEDIUM, 1, FogCutPhase(1, 1), 0, 0, 1, 0, 0) == FOGG_VIEW &&
@@ -1297,6 +1525,8 @@ int main(void)
     TestColour();
     TestGate();
     TestEase();
+    TestAtOnce();    // v3.88 G
+    TestFlatRoom();  // v3.88 G
     TestDepth();
     TestBanding();
     TestScatter();

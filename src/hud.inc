@@ -295,6 +295,7 @@ static void HudFrameEnd(void)  // sh4windowmod.c FrameEndC, every frame from the
 // ---------------------------------------------------------------- the sample on Interface > HUD and HUD > Colours
 // Between the labels and the values, in the present style and colours: health falls in hits, comes back as a regeneration, a charge now
 // and then. No vision: the menus stay as they are.
+#include "menupv_opt.inc"  // v3.88 P: HudSamplePv: the samples of Curse Meter, Style Stock and the page Health Bars
 static void HudSampleC(void)
 {
     static LARGE_INTEGER s_clock;
@@ -310,8 +311,9 @@ static void HudSampleC(void)
     HplTick tick;
     HplIn in;
     HstLook look;
-    if ((page != LP_HUD && page != LP_HUDCOL) || !HudWorks() || HudRowGet(HUDR_STYLE) <= 0 || !dev || a256 <= 0) return;
+    if ((page != LP_HUD && page != LP_HUDCOL && page != LP_HEALTHBARS) || !HudWorks() || !dev || a256 <= 0) return;   // v3.88 P: + Health Bars; Style Stock has a sample too
     if (!(W >= 64.0f) || !(H >= 64.0f) || *(volatile int *)0x12E3E2C == 1 || !FxOnBackBuffer(dev)) return;
+    if (HudSamplePv(dev, page, a256)) return;      // v3.88 P
     dt = HudClock(&s_clock);
     if (g_fxFrame - s_frame > 2 || g_fxFrame < s_frame) memset(&s_st, 0, sizeof s_st), s_t = dt = 0.0f;  // the page was opened
     s_frame = g_fxFrame;

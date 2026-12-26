@@ -42,7 +42,7 @@ static int InFront(void) { return g_front; }
 static const char *QsGuardPassing(void) { return M(0x137F98C) ? "fading" : NULL; }
 static const char *SkNotLive(void) { return M(0xFD5C20) || M(0x107BF54) ? "menu" : NULL; }
 static void Encode(BYTE *o, size_t c, const char *s) { strcpy_s((char *)o, c, s); }
-static float FxW(void) { return 1280; } static float FxH(void) { return 720; }
+static float g_w = 1280, g_h = 720; static float FxW(void) { return g_w; } static float FxH(void) { return g_h; }  // v3.88 P: other pictures too
 static int FxOnBackBuffer(void *d) { (void)d; return 1; }
 enum { PADFAM_GENERIC, PADFAM_XBOX, PADFAM_PS, PADFAM_NINTENDO, PADFAM_N };
 static const char *const kPadBtn[PADFAM_N][12] = { { "0", "1", "2", "3", "4", "5" }, { "A", "B", "X", "Y", "LB", "RB" }, { "Cross" }, { "B" } };
@@ -66,7 +66,7 @@ static const HudHidden *HudHiddenNow(void) { static HudHidden h; HudHidDefault(&
 #include "../src/menu_sim.h"
 // ---- the other units, counted
 #ifdef MENU_HOST_REAL_LIVE   // v3.87 MERGE2A (build_menu_live_host_test.cmd): the real menulive.inc under the real menu.inc: the two units meet here only
-typedef struct { float dist; int on; } CamCfg; static CamCfg g_cam; static int g_camHooked = 1, g_camFault, g_dofOn = 1, g_spInstalled = 1, g_initFaulted, g_thGridHook, g_fogGridOn = -1;
+typedef struct { float dist, side; int on; } CamCfg; enum { CAMF_SIDE = 16, CAMF_BOOM = 32 }; static int g_camHeld; static float g_camMat[16]; static void CamHeldLog(int h) { (void)h; } static CamCfg g_cam; static int g_camHooked = 1, g_camFault, g_dofOn = 1, g_spInstalled = 1, g_initFaulted, g_thGridHook, g_fogGridOn = -1;
 static const float *g_camLastM; static float g_camLastFov; static int g_steps, g_worldN, g_faultStep, g_who;
 static int LogQuota(volatile LONG *q, LONG m) { return InterlockedIncrement(q) <= m; }
 static void CamFovC(float f) { (void)f; } static void SmoothRestore(void) {}
@@ -124,13 +124,18 @@ static float g_val[4]; static int g_saves, g_acts;
 static float VGet(int a) { return g_val[a]; } static void VSet(int a, float v, int s) { g_val[a] = v, g_saves += s; }
 static const MfRow kR[4] = { { "Dial", "h", 0, MF_DIAL, 0, 0, 0, 300, 10, 50, 100, "%", VGet, VSet, NULL, 0 }, { "Bar", "h", 0, MF_BAR, 0, 0, 1, 100, 1, 10, 0, NULL, VGet, VSet, NULL, 1 },
                              { "Go", "h", 0, MF_ACTION, 1, MFR_QUEUED, 0, 0, 0, 0, -1, NULL, NULL, NULL, NULL, 2 }, { "Switch", "h", 0, MF_SWITCH, 0, 0, 0, 1, 1, 1, 0, NULL, VGet, VSet, NULL, 3 } };
-static void MfRowsInit(void) {} static const MfRow *MfRowAt(int p, int i) { (void)p; if (g_boom == 1) { g_boom = 0; RaiseException(0xE0000001, 0, 0, NULL); } return &kR[i]; }
-static int MfRowCount(int p) { (void)p; return 4; } static void MfPageBuild(int p) { (void)p; } static int MfRowAct(const MfRow *r) { (void)r; ++g_acts; MfCloseSoon(); return 1; }
+static int g_pvRows; static const MfRow *PvRow(int i);  // v3.88 P
+static void MfRowsInit(void) {} static const MfRow *MfRowAt(int p, int i) { if (g_pvRows) return PvRow(i); (void)p; if (g_boom == 1) { g_boom = 0; RaiseException(0xE0000001, 0, 0, NULL); } return &kR[i]; }
+static int MfRowsWait(void) { return 0; } static void MfRowsTick(void) { } static int MfRowCount(int p) { (void)p; return 4; } static void MfPageBuild(int p) { (void)p; } static int MrIdxOf(int a) { return a & 0xFFFF; } static void McDenied(int a, int i, const char *w) { (void)a; (void)i; (void)w; } static int MfRowAct(const MfRow *r) { (void)r; ++g_acts; MfCloseSoon(); return 1; }
 static int g_lastN, g_peakN, g_lostN;
-static int FakeDraw(void *d, HstBatch *b, const HstLook *l) { (void)d, (void)l; g_lastN = b->n; if (b->n > g_peakN) g_peakN = b->n; g_lostN += b->lost; if (g_drawOk) ++g_draws; return g_drawOk; }
+static void PvSee(const HstBatch *b);  // v3.88 P
+static int FakeDraw(void *d, HstBatch *b, const HstLook *l) { (void)d, (void)l; PvSee(b); g_lastN = b->n; if (b->n > g_peakN) g_peakN = b->n; g_lostN += b->lost; if (g_drawOk) ++g_draws; return g_drawOk; }
 #define HstDraw FakeDraw
+#include "menupv_host.h"  // v3.88 P: the samples of the chosen row: rows, values, what a frame drew
 #include "../src/menu.inc"
 
+#define PVH_PART2
+#include "menupv_host.h"
 // ---------------------------------------------------------------- the stand-in for the game
 static int __cdecl G_May(void) { if (g_refuse || !M(0x107BF50) || M(0x107BF54) || M(0x107BF58)) return 0; M(0x107BF54) = -1, M(0x107BF58) = 1, M(0x107BF5C) = 0; *(BYTE *)0x1079C30 = 0; M(0x108000C) = 2; return 1; }
 static int __cdecl G_Cb(int f) { if (!M(0x107BF54) || g_deny) return 0; M(0x107BF5C) = f; return 1; }
@@ -188,6 +193,7 @@ static void Gone(int phase) { G_Reset(), M(0xFD5C20) = phase, M(0x12E3E2C) = 0, 
 static int Kept(void) { return !memcmp(g_was, (void *)0x62BC00, sizeof g_was) && !memcmp(g_wasDrop, (void *)0x55A160, sizeof g_wasDrop); }
 #endif
 static void F8(int ticks) { g_keyVk[VK_F8] = 1, Tick(ticks), g_keyVk[VK_F8] = 0, Tick(1); }
+static void PvHost(void);  // v3.88 P
 int main(void)
 {
     DWORD o; int i, k, l;
@@ -201,7 +207,8 @@ int main(void)
       g_enabled = 0, MfInstall(); T(!g_mhOn && !MfPauseRow()); F8(3); T(!MfOpen() && !g_mcTicks); g_enabled = 1;
       for (i = 0; i < 7; ++i) { *(BYTE *)(ULONG_PTR)s[i].va ^= 1, k = g_anom, MfInstall(); T(!g_mhOn && g_anom == k + 1); *(BYTE *)(ULONG_PTR)s[i].va ^= 1; }
       g_omReady = 0, MfInstall(); T(!g_mhOn); g_omReady = 1, g_skVk = VK_F8, MfInstall(); T(g_mhOn && !MfKeyVk()); g_skVk = 0, g_mhOn = 0, MfInstall(); T(g_mhOn && MfKeyVk() == VK_F8); }
-    Jump(0x4F8DD0, G_May), Jump(0x4F8E40, G_Cb), Jump(0x4F8E60, G_Leave), Jump(0x4F8B80, G_Reset), Jump(0x55A160, G_Photo), LiveSetup(), Jump(0x56E960, G_Sound), Jump(0x4F5070, G_Hud), Jump(0x56CC40, G_Beep);
+    memcpy((void *)0x573370, "\xE9\xAB\x61\xFF\xFF", 5), memcpy((void *)0x569520, "\xB8\x01\x00\x00\x00\xC3", 6);  // v3.88 MERGE: the read queue is empty
+    Jump(0x5736D0, G_PvBank), Jump(0x4F8DD0, G_May), Jump(0x4F8E40, G_Cb), Jump(0x4F8E60, G_Leave), Jump(0x4F8B80, G_Reset), Jump(0x55A160, G_Photo), LiveSetup(), Jump(0x56E960, G_Sound), Jump(0x4F5070, G_Hud), Jump(0x56CC40, G_Beep);
     // ---- F8: opens, the held key does nothing, let go and pressed again closes; play is as it was
     Fresh(); T(Play()); g_keyVk[VK_F8] = 1; Tick(1); T(MfOpen() && !Up()); Tick(3); T(Up() && g_live == g_liveLeft + 1); Tick(200); T(Up()); g_keyVk[VK_F8] = 0; Tick(5); T(Up() && !g_seenHeld);
     k = g_leaves; g_keyVk[VK_F8] = 1; Tick(1); T(g_leaves == k + 1 && g_live == g_liveLeft); T(MfOpen()); Tick(1); T(Play()); g_keyVk[VK_F8] = 0; Tick(6); T(Play() && g_seenHeld);
@@ -269,6 +276,7 @@ int main(void)
     }
     g_hudV[HUDR_STYLE] = 1;
     { float h, c; int r, seen = 0; for (i = 0; i < 1000; ++i) { MfSampleAt((float)i * 0.01f, &h, &c, &r); T(h >= 0.5f && h <= 0.85f && c >= 0 && c <= 1); seen |= (c == 1) | (r != 0) << 1; } T(seen == 3); }
+    PvHost();  // v3.88 P: menupv_host.h
 #ifdef MENU_HOST_REAL_LIVE
     // ---- both halves together: the world is drawn each frame; a device reset, a fault in the world's draw, the hidden key; each time play comes back whole
     Fresh(); k = g_worldN; F8(2); Tick(50); T(Up() && MfLive() && MfStands() && g_worldN > k + 40 && MfKeepRate());

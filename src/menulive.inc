@@ -46,8 +46,8 @@ static DWORD g_mfRoomKey, g_mfWhySaid;        // g_mfWhySaid: a bit per reason a
 static DWORD g_mfFaultCode;
 static void *g_mfFaultAt;
 static CamCfg g_mfCam;                        // the camera's settings as last shown
-static DWORD g_mfCamTo;
-static int g_mfCamRun;
+static MlCam g_mfCamRun;                      // v3.88 M: the view runs until it stands
+static int g_mfCamHeld;                       // v3.88 M: the CAMF_* a wall cut the last change short with (one log line when the view stands)
 static LONGLONG g_mfCost, g_mfCostMax;        // the world's draw in this opening (QueryPerformanceCounter units)
 static unsigned g_mfFrames;
 static volatile LONG g_mfQLive;
@@ -163,7 +163,7 @@ static int MfLiveEnter(void)
         g_mfL.state = ML_ARMED;
         g_mfRoomKey = MfRoomKey();
         g_mfThread = GetCurrentThreadId();
-        g_mfCam = g_cam, g_mfCamRun = 0;
+        g_mfCam = g_cam, g_mfCamRun.run = 0, g_mfCamHeld = 0;
         g_mfFrames = 0, g_mfCost = g_mfCostMax = 0;
         g_mfGlowSite = g_thGridHook && MlGlowSite((const volatile unsigned char *)ML_VA(0x4EFBDC), (const volatile unsigned char *)ML_VA(0x433F00),
                                                   (const volatile unsigned char *)ML_VA(0x4F8DB0), (DWORD)(ULONG_PTR)hkThGrid,
@@ -180,8 +180,16 @@ static int MfLiveEnter(void)
     }
     return 1;
 }
+static void MfCamHeldLog(void)  // v3.88 M: one line a change (or a drag): when the view stands, or the menu closes before
+{
+    static volatile LONG s_q;
+    if (!g_mfCamHeld) return;
+    if (LogQuota(&s_q, 60)) CamHeldLog(g_mfCamHeld);
+    g_mfCamHeld = 0;
+}
 static void MfLiveLeave(void)
 {
+    MfCamHeldLog();
     if (g_mfL.state == ML_OUT) return;
     MfDo(MlLeave(&g_mfL, *ML_PHASE, *ML_SUB), "closed");
 }
@@ -234,19 +242,30 @@ static void MfRepair(void)  // the first line of QsTick (0x4EF982, before the ga
 
 // ---------------------------------------------------------------- the camera's rows: the view follows while the world stands
 // The rig's last matrix goes through 0x4F7080 again (camera.inc CamFilter works the view out), step 4EF7C0 shows it in this
-// frame. For a second after a change (the camera eases), never in Room 302 or a scripted view.
+// frame. After a change until the view stands (menulive_sim.h MlCam; v3.88 M: it was one second), never in Room 302 or a scripted view.
+// v3.88 M: a new Side or Distance that a wall cuts short is said once a change; the row goes on showing the setting.
 static void MfCamRefresh(void)
 {
     const DWORD now = GetTickCount(), stage = *ML_STAGE;
-    if (memcmp(&g_mfCam, &g_cam, sizeof g_cam)) g_mfCam = g_cam, g_mfCamTo = now + 1000, g_mfCamRun = 1;
-    if (!g_mfCamRun) return;
-    if ((LONG)(now - g_mfCamTo) >= 0) {
-        g_mfCamRun = 0;
+    int asked = 0;
+    if (memcmp(&g_mfCam, &g_cam, sizeof g_cam)) {
+        asked = (g_mfCam.side != g_cam.side ? CAMF_SIDE : 0) | (g_mfCam.dist != g_cam.dist ? CAMF_BOOM : 0);
+        g_mfCam = g_cam, MlCamStart(&g_mfCamRun, now);
+    }
+    if (!g_mfCamRun.run) return;
+    if (!MlCamGo(&g_mfCamRun, now)) {
+        MfCamHeldLog();
         return;
     }
     if (!g_camHooked || g_camFault || g_camLastM != (const float *)0x10843B0 || stage == 1 || stage == 0x0A) return;
     if (g_camLastFov > 0.0f) CamFovC(g_camLastFov);
+    g_camHeld = 0;
     ML_RUN1(0x4F7080, 0x10843B0);
+    MlCamSeen(&g_mfCamRun, g_camMat, now);
+    if (asked) {
+        g_mfCamHeld = g_camHeld & asked;
+        if (g_mfCamHeld) MfSay("A wall is in the way here");
+    }
 }
 
 // ---------------------------------------------------------------- window A: the fourth step of our paused list

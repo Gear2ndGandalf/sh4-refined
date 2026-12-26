@@ -270,7 +270,7 @@ static void SpIniPoll(void)
     WIN32_FILE_ATTRIBUTE_DATA a;
     const DWORD now = GetTickCount();
     GpIniPoll();  // v3.25.0 (review REV-325-007)
-    if (g_iniFallback || now - g_spIniCheck < 1000) return;
+    if (g_iniFallback || now - g_spIniCheck < 1000 || MfEditPending()) return;  // v3.88 M
     g_spIniCheck = now;
     if (!GetFileAttributesExA(g_iniPath, GetFileExInfoStandard, &a)) return;
     if (!g_spIniTime.dwLowDateTime && !g_spIniTime.dwHighDateTime) {

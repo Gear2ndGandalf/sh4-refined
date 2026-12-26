@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
+#include <math.h>
 
 static int g_n, g_bad;
 static char g_ctx[200];
@@ -20,6 +21,10 @@ static CamCfg g_cam;
 static int g_camHooked = 1, g_camFault, g_dofOn = 1, g_qsTickOn = 1, g_spInstalled = 1, g_qsLoading, g_initFaulted, g_thGridHook = 1, g_fogGridOn = -1;
 static const float *g_camLastM = (const float *)0x10843B0;
 static float g_camLastFov = 0.7f;
+enum { CAMF_SIDE = 16, CAMF_BOOM = 32 };  // camera_sim.h (v3.88 M)
+static int g_camHeld, g_stubHeld, g_heldLog, g_says; static float g_camMat[16], g_camGoal, g_camEase; static char g_said[64];
+static void CamHeldLog(int h) { g_heldLog = g_heldLog * 100 + h; }
+static void MfSay(const char *t) { ++g_says; strcpy_s(g_said, sizeof g_said, t); }
 static char g_iniPath[8] = "none";
 static volatile int g_gateTick = 1;
 static int g_hauntCaves = 1, g_logVs;
@@ -55,12 +60,19 @@ static int PokeAt(DWORD a, const DWORD *p)
     *(DWORD *)ML_VA(a) = *p;
     return 1;
 }
+static double g_clk; static int g_clkOn;  // v3.88 M: a clock of the test's own, for the view that settles
+static DWORD TestTick(void) { return g_clkOn ? (DWORD)g_clk : GetTickCount(); }
+#define GetTickCount TestTick
 #define ML_RUN0(a) RunAt(a)
 #define ML_RUN1(a, x) RunAt1((a), (DWORD)(x))
 #define ML_POKE(a, p) PokeAt((a), (p))
 #define ML_GATE (&g_gateTick)
 #define ML_CAVES g_hauntCaves
 #include "..\src\menulive.inc"
+#include <float.h>                 // (_finite)
+#include "..\src\thermal_sim.h"  // v3.88 G: ThCopyDrawnNow ...
+#include "..\src\post_sim.h"     // ... PpSceneOn, LnHolds: the scene pass in each frame of the model
+#include "..\src\fog_sim.h"      // ... and the fog's gate and strength
 
 // ---------------------------------------------------------------- the game's side: one frame
 #define CB_OURS 0x71000000u
@@ -70,6 +82,23 @@ static int gFault, gFaultGlow, gNoOut, gTwiceIn, gForeignPhase, gCount[16], gCam
 static int gPicFade, gPicState, gPicSound, gSofaFade, gSofaState, gFpuLeft;  // the two hauntings that count in their draw callbacks
 static int gPic, gBlack, gWorldFrames, gPhotoFrames, gClock, gGlow, gLiveFrames, gStandsLast;
 enum { P_NONE, P_PHOTO, P_WORLD };
+// v3.88 G: the fog (fog.inc FogFrame at 0x4EFBCA, after window B opened) and the scene pass (0x4EFBFD, before it closes) as they see a frame
+static FogGateMem gFogM = FOG_GATE_MEM0;
+static float gFogK, gFogCut;
+static int gFogDrawn, gPostDrawn, gFogOverPhoto, gPostOverPhoto, gFogWorld, gFogThin, gPostWorld;
+static long gFrameNo, gBackFrame = -1;
+static void FogFrameHere(void)
+{
+    const int gate = FogGate(FOG_THICK, 1, *ML_PHASE, 1, 0, 1, 0, 0);
+    FogGateStep(&gFogM, gate, 0, *ML_PHASE, 1.0f / 60.0f, &gFogK, &gFogCut);
+    gFogDrawn = FogFrameDraws(gFogK, 1, 1, 0, gate);
+    CHECK(FogGateWants(gate));
+}
+static void PostFrameHere(void)
+{
+    gPostDrawn = PpSceneOn(*ML_PHASE, 0, ThCopyDrawnNow(*ML_PHOTO, gBackFrame, gFrameNo),
+                           *ML_SUB == 1 && g_stubOpen && *ML_CB == MfCbAddr());
+}
 static void SetPhase(int v) { *ML_PHASE = sPhase = v; }
 static void SetWorld(int v) { *ML_WORLD = sWorld = v; }
 static void SetSub(int v) { *ML_SUB = sSub = v; }
@@ -132,6 +161,7 @@ static void RunAt(DWORD a)
     CHECK(g_gateTick == 1);
     if (a == 0x4EF870) SetWorld(1);
 }
+static float gCamK = 1.0f;
 static void RunAt1(DWORD a, DWORD x)
 {
     if (a == 0x55A160) {
@@ -141,6 +171,7 @@ static void RunAt1(DWORD a, DWORD x)
     } else if (a == 0x4F7080) {
         CHECK(*ML_PHASE == 0 && x == 0x10843B0);
         ++gCam;
+        g_camEase += (g_camGoal - g_camEase) * gCamK, g_camMat[14] = g_camEase, g_camHeld = g_stubHeld;  // the rig eases towards what was asked
         if (gFault == 101) RaiseException(0xE0000001, 0, 0, NULL);
     } else CHECK(!"an unknown call");
 }
@@ -187,6 +218,8 @@ static void Frame(int reset)
     gPic = P_NONE;
     if (*ML_PHOTO == 1) *ML_PHOTO = 2;                           // 0x55AE20
     if (*ML_PHOTO == 2) gPic = P_PHOTO;
+    ++gFrameNo, gFogDrawn = gPostDrawn = 0;
+    if (gPic == P_PHOTO) gBackFrame = gFrameNo;                  // screenfx.inc FxBackdropFrame
     SetWorld(0);                                                 // 0x4EFB80 clears FD5C30..3F
     if (*ML_MODE == 6) {
         MfRepair();                                              // QsTick's first line
@@ -214,10 +247,14 @@ static void Frame(int reset)
         if (wantB) CHECK(*ML_PHASE == 0 && *ML_WORLD == 1 && MfStands() && MfLive());
         else CHECK(Truth());
         CHECK(*ML_SUB == sSub);
+        FogFrameHere();
         Glow();
         CHECK(*ML_SUB == sSub);                                  // the glow's word is back at once
         if (wantB) ++gLiveFrames;
         if (gForeignPhase) *ML_PHASE = 1, sPhase = 1, gForeignPhase = 0;
+        PostFrameHere();
+        if (gPic == P_PHOTO) gFogOverPhoto += gFogDrawn, gPostOverPhoto += gPostDrawn;
+        if (gPic == P_WORLD) gFogWorld += gFogDrawn, gFogThin += gFogK < 1.0f, gPostWorld += gPostDrawn;
         gStandsLast = MfStands();
         if (!gNoOut) {
             MfOverlaysOut();
@@ -257,6 +294,30 @@ static void Closed(void)
 }
 
 // ---------------------------------------------------------------- the tests
+// v3.88 G: opened and closed in every way: nothing over the photo, the full fog and one scene pass in every picture of the world
+static void TestOverPhoto(void)
+{
+    int living, late, n, round;
+    strcpy_s(g_ctx, sizeof g_ctx, "nothing twice over the photo");
+    for (living = 0; living < 2; ++living)
+        for (late = 0; late < 2; ++late)
+            for (n = 0; n < 40; n += 1 + n / 2) {
+                Fresh();
+                if (!living) g_hauntCaves = 0, *ML_STAGE = 1;  // (the photo kept)
+                gFogOverPhoto = gPostOverPhoto = gFogWorld = gFogThin = gPostWorld = gWorldFrames = gPhotoFrames = 0;
+                for (round = 0; round < 3; ++round) {
+                    Open();
+                    Frames(1 + n);
+                    gCloseLate = late, gClose = 1;
+                    Frames(4);
+                }
+                CHECK(gLiveSaid == living && gPhotoFrames >= 3 && gWorldFrames >= 6);
+                CHECK(gFogOverPhoto == 0);
+                CHECK(gPostOverPhoto == 0);
+                CHECK(gFogThin == 0 && gFogWorld == gWorldFrames && gPostWorld == gWorldFrames);
+                Closed();
+            }
+}
 static void TestExe(void)
 {
     unsigned step[ML_NDRAW];
@@ -613,9 +674,9 @@ static void TestWraps(void)  // Refined's own list entries, the camera, the writ
     g_cam.side += 2.0f;
     Frames(4);
     CHECK(gCam == 4 && g_camFov == 4);
-    *ML_STAGE = 2, g_mfCamTo = GetTickCount() - 1;
+    *ML_STAGE = 2, g_mfCamRun.t0 -= ML_CAM_MAX, g_mfCamRun.moved -= ML_CAM_MAX;
     Frames(2);
-    CHECK(gCam == 4 && !g_mfCamRun);
+    CHECK(gCam == 4 && !g_mfCamRun.run);
     g_camLastM = (const float *)0x1234, g_cam.side += 1.0f;  // a scripted view: never
     Frames(2);
     CHECK(gCam == 4);
@@ -625,6 +686,37 @@ static void TestWraps(void)  // Refined's own list entries, the camera, the writ
     Closed();
     CHECK(gBlack == 0);
     *(DWORD *)ML_VA(0x62BC94) = o7, *(DWORD *)ML_VA(0x62BC98) = o8, *(DWORD *)ML_VA(0x62BCB0) = o14;
+}
+// v3.88 M: the view settles completely at every rate (it stopped after 1 s, at 84 %), then the rig stands; a wall that cuts the change short is said once
+static void TestSettle(void)
+{
+    static const int kFps[4] = { 30, 60, 120, 180 };
+    int h, i, n;
+    for (h = 0; h < 4; ++h) {
+        Fresh();
+        sprintf_s(g_ctx, sizeof g_ctx, "the view settles at %d fps", kFps[h]);
+        g_clkOn = 1, g_clk = 5000000.0, gCamK = 1.0f - powf(0.94f, 30.0f / (float)kFps[h]);
+        g_says = g_heldLog = g_stubHeld = 0, g_camGoal = g_camEase = 100.0f;
+        Open(), Frames(3);
+        g_cam.dist += 200.0f, g_camGoal = 700.0f, gCam = 0;
+        for (i = 0; i < 6 * kFps[h]; ++i) g_clk += 1000.0 / kFps[h], Frames(1);
+        printf("  %3d fps: a change of 600 u stands at %.1f %% after %d frames of the rig\n", kFps[h], (g_camEase - 100.0f) / 6.0f, gCam);
+        CHECK(g_camEase > 100.0f + 0.995f * 600.0f && gCam < 6 * kFps[h] && !g_says && !g_heldLog);
+        n = gCam;
+        for (i = 0; i < kFps[h]; ++i) g_clk += 1000.0 / kFps[h], Frames(1);
+        CHECK(gCam == n);                                       // it stands: the rig is not run any more
+        // a wall beside: Side is cut short, Distance is not
+        g_stubHeld = CAMF_SIDE, g_cam.dist += 10.0f; g_clk += 16, Frames(1); CHECK(!g_says);
+        g_cam.side += 25.0f; g_clk += 16, Frames(1); CHECK(g_says == 1 && !strcmp(g_said, "A wall is in the way here"));
+        for (i = 0; i < 6 * kFps[h]; ++i) g_clk += 1000.0 / kFps[h], Frames(1);
+        CHECK(g_says == 1 && g_heldLog == CAMF_SIDE);           // one notice, one line, however long it stays held
+        g_heldLog = 0, g_stubHeld = CAMF_BOOM, g_cam.dist += 10.0f; g_clk += 16, Frames(1); CHECK(g_says == 2);
+        gClose = 1;
+        Frames(3);
+        Closed();
+        CHECK(g_heldLog == CAMF_BOOM);                          // closed before the view stood: the line is still written
+        g_stubHeld = 0, g_clkOn = 0, gCamK = 1.0f;
+    }
 }
 // v3.87 THREADS: the hauntings of Room 302 that count in their draw callbacks; without Refined's places there: the photo
 static void TestHaunts(void)
@@ -722,7 +814,7 @@ int main(int argc, char **argv)
         return 2;
     }
     TestExe();  // (first: it also writes our call into the block's copy of 0x4EFBDC, as the mod does)
-    TestGate(), TestWords(), TestClosed(), TestPlain(), TestFaults(), TestEvents(), TestWraps(), TestHaunts(), TestThread();
+    TestGate(), TestWords(), TestClosed(), TestPlain(), TestFaults(), TestEvents(), TestWraps(), TestSettle(), TestHaunts(), TestThread(), TestOverPhoto();
     printf("menulive_test: %d checks, %d bad\n", g_n, g_bad);
     return g_bad != 0;
 }

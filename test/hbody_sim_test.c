@@ -350,6 +350,162 @@ static void TestTickPlan(void)
     CHECK(HyTickPlan(&in, &ev) == HYA_END && ev == HYE_FAULT, "a fault ends a built body first");
 }
 
+// ---------------------------------------------------------------- v3.88 J: the opening nightmare (the player is Joseph)
+// The game's side, as numbers read from the exe (0x62FDF0 .. 0x62FEE0, RoomSetVariant 0x4F6FE0): the version of a room of
+// stage 1 is the first row whose story flag is set, else the closing row (flag 0).
+typedef struct { int id, flag; } JoRow;
+static const JoRow kJoRows[7][10] = {
+    { { 24, 0x8 }, { 8, 0x7 }, { 24, 0x6 }, { 29, 0x62C }, { 22, 0x622 }, { 20, 0x46A }, { 15, 0x2CE }, { 8, 0x5EF }, { 1, 0x5E0 }, { 26, 0 } },
+    { { 2, 0x7 }, { 16, 0x46A }, { 9, 0x2CE }, { 2, 0x5E0 }, { 30, 0 } },
+    { { 27, 0x46A }, { 25, 0x38F }, { 23, 0x2CE }, { 21, 0x20A }, { 17, 0x13B }, { 10, 0x5E9 }, { 3, 0 } },
+    { { 11, 0x497 }, { 4, 0x44D }, { 18, 0 } },
+    { { 12, 0x476 }, { 5, 0 } },
+    { { 19, 0x46A }, { 13, 0x2CE }, { 6, 0 } },
+    { { 14, 0x46A }, { 7, 0 } } };
+typedef struct { unsigned char flags[0x140]; int stage, room, variant; Life life; } JoGame;
+static int JoFlag(const JoGame *g, int f) { return g->flags[f / 8] >> (f & 7) & 1; }
+static void JoSet(JoGame *g, int f) { g->flags[f / 8] |= (unsigned char)(1 << (f & 7)); }
+static void JoLoadRoom(JoGame *g, int stage, int room)  // the player task destroyed, the files read, the version chosen
+{
+    int i = 0;
+    LifeEnd(&g->life);
+    g->stage = stage, g->room = room, g->variant = room;
+    if (stage == 1) {
+        while (kJoRows[room - 1][i].flag && !JoFlag(g, kJoRows[room - 1][i].flag)) ++i;
+        g->variant = kJoRows[room - 1][i].id;
+    } else if (stage == 10 && room == 1 && !JoFlag(g, 0x709)) {
+        g->variant = 12;
+    }
+}
+static int JoBody(JoGame *g)  // ten Room 302 ticks: a body stands at the end (and none was built and thrown away on the way)
+{
+    HyTickIn in;
+    const int bodies = g->life.bodies;
+    int t, ev;
+    memset(&in, 0, sizeof in);
+    in.stage1 = g->stage == 1, in.rowOn = in.hostActive = in.bankSame = in.live = 1;
+    for (t = 0; t < 10; ++t) {
+        in.joseph = HyJoseph(g->stage, g->variant, g->flags);
+        LifeTick(&g->life, &in, &ev);
+        if (ev >= 0) return -1;
+    }
+    return g->life.bodies - bodies > 1 ? -1 : g->life.built;
+}
+static void JoNewGame(JoGame *g)  // SessionResetAll: every story flag cleared (also a new game from clear data), stage 1 room 2
+{
+    memset(g->flags, 0, sizeof g->flags);
+    JoLoadRoom(g, 1, 2);
+}
+static void JoWakeUp(JoGame *g)  // the end of the nightmare, from the living room to Henry's bed
+{
+    CHECK(g->room == 1 && JoBody(g) == 0, "the nightmare's living room: no body");
+    JoSet(g, 0x5E0);  // the cut-scene has played; the living room still stands until the film ends
+    CHECK(JoBody(g) == 0, "flag 5E0 comes before the film: still no body (no pop in the living room)");
+    JoSet(g, 0x5E1);
+    CHECK(JoBody(g) == 0, "the film seen: still no body");
+    JoLoadRoom(g, 1, 2);
+    CHECK(g->variant == 2 && JoBody(g) == 1, "Henry's bedroom (version %d): his body, before he has woken up", g->variant);
+    JoSet(g, 0x5E2);
+    CHECK(JoBody(g) == 1, "... and after it");
+}
+static void TestJoseph(void)
+{
+    static const int kStory[] = { 0x5E9, 0x5EC, 0x5EE, 0x13B, 0x5EF, 0x20A, 0x2BD, 0x2CE, 0x38F, 0x44D, 0x46A, 0x51F, 0x622, 0x62C, 0x476, 0x497, 0x6, 0x7, 0x8 };
+    static const int kOdd[] = { 0, -1, 31, 99, 0x7FFFFFFF, (int)0x80000000, (int)0xCDCDCDCD };
+    unsigned char none[0x140], later[0x140];
+    static JoGame g, night, day;
+    int i, r;
+    memset(none, 0, sizeof none);
+    for (i = -2; i < 40; ++i)
+        CHECK(HyJoseph(1, i, none) == (i == 26 || i == 30), "version %d of Room 302", i);
+    for (i = 0; i < (int)(sizeof kOdd / sizeof kOdd[0]); ++i) CHECK(!HyJoseph(1, kOdd[i], none), "an unknown version (%d) is Henry's", kOdd[i]);
+    for (i = 0; i <= 12; ++i)
+        if (i != 1) CHECK(!HyJoseph(i, 26, none) && !HyJoseph(i, 30, none), "stage %d is never the nightmare", i);
+    CHECK(!HyJoseph(1, 26, NULL) && !HyJoseph(1, 30, NULL), "no flags to read: Henry's");
+    for (i = 0; i < WAKE_FLAG_N; ++i) {
+        memset(later, 0, sizeof later);
+        later[kWakeFlag[i] / 8] |= (unsigned char)(1 << (kWakeFlag[i] & 7));
+        CHECK(!HyJoseph(1, 26, later) && !HyJoseph(1, 30, later), "flag %X of a later time: Henry's, whatever the room is", kWakeFlag[i]);
+    }
+    memset(later, 0, sizeof later);
+    later[0x5DD / 8] |= 1 << (0x5DD & 7), later[0x5DE / 8] |= 1 << (0x5DE & 7), later[0x5DF / 8] |= 1 << (0x5DF & 7);
+    CHECK(HyJoseph(1, 30, later) && HyJoseph(1, 26, later), "the nightmare's own flags (5DD first scene, 5DE scream, 5DF stain) keep it");
+    // a whole game
+    JoNewGame(&g);
+    CHECK(g.variant == 30 && JoBody(&g) == 0, "a new game: the bedroom of the nightmare (version %d), no body from the first tick", g.variant);
+    JoSet(&g, 0x5DD), JoSet(&g, 0x5DE);
+    JoLoadRoom(&g, 1, 1);
+    CHECK(g.variant == 26, "the living room of the nightmare is version %d", g.variant);
+    night = g;
+    CHECK(g.life.bodies == 0, "no body was built in the nightmare");
+    JoWakeUp(&g);
+    day = g;
+    for (i = 0; i < (int)(sizeof kStory / sizeof kStory[0]); ++i) {
+        JoSet(&g, kStory[i]);
+        JoLoadRoom(&g, 2 + i % 6, 3);
+        for (r = 1; r <= 7; ++r) {
+            JoLoadRoom(&g, 1, r);
+            CHECK(JoBody(&g) == 1, "after flag %X, room %d (version %d): Henry's body", kStory[i], r, g.variant);
+        }
+    }
+    // loads: the flags of the save, then its room
+    memcpy(g.flags, night.flags, sizeof g.flags);
+    JoLoadRoom(&g, 1, 1);
+    CHECK(JoBody(&g) == 0, "a save of the nightmare loaded from the last act: no body");
+    memcpy(g.flags, day.flags, sizeof g.flags);
+    JoLoadRoom(&g, 1, 2);
+    CHECK(JoBody(&g) == 1, "a save of Henry's loaded from inside the nightmare: his body");
+    memcpy(g.flags, night.flags, sizeof g.flags);
+    JoLoadRoom(&g, 1, 1);
+    JoWakeUp(&g);  // the nightmare played on from the loaded save
+    JoNewGame(&g);
+    CHECK(JoBody(&g) == 0, "a new game after it (also New Game Plus): no body in the nightmare");
+    // a cheat's journey out of the nightmare that leaves 5E0 clear: the first world done, back in Room 302
+    JoSet(&g, 0x13B);
+    JoLoadRoom(&g, 1, 1);
+    CHECK(g.variant == 26 && JoBody(&g) == 1, "5E0 never set but a world done: Henry's body (the safe side)");
+    {   // the row and the events: a mark that begins under a built body ends it by its own name, a fault and the row first
+        HyTickIn in;
+        int ev;
+        memset(&in, 0, sizeof in);
+        in.stage1 = in.built = in.rowOn = in.hostActive = in.bankSame = in.live = in.joseph = 1;
+        CHECK(HyTickPlan(&in, &ev) == HYA_END && ev == HYE_JOSEPH, "a body standing when the nightmare begins is ended");
+        in.rowOn = 0;
+        CHECK(HyTickPlan(&in, &ev) == HYA_END && ev == HYE_ROW_OFF, "the row Off is said first");
+        in.built = 0;
+        CHECK(HyTickPlan(&in, &ev) == HYA_NONE, "row Off in the nightmare: nothing");
+    }
+}
+// v3.88 J: src\hbody.inc uses the mark at each place that shows something of the body
+static const char *JoFind(const char *from, const char *what, const char *before)
+{
+    const char *p = from ? strstr(from, what) : NULL, *e = from && before ? strstr(from, before) : NULL;
+    return p && (!before || (e && p < e)) ? p : NULL;
+}
+static void TestJosephWiring(void)
+{
+    static char src[262144];
+    FILE *f = NULL;
+    const char *p;
+    size_t n;
+    if (fopen_s(&f, "..\\src\\hbody.inc", "rb") || !f) {
+        CHECK(0, "src\\hbody.inc not found");
+        return;
+    }
+    n = fread(src, 1, sizeof src - 1, f);
+    fclose(f);
+    src[n] = 0;
+    p = JoFind(src, "static void HyCoreAfterUpdate(void)  //", NULL);
+    CHECK(p != NULL, "the Room 302 tick found");
+    CHECK(JoFind(p, "HyJosephLook(1)", "HyTickPlan(&in"), "the tick reads the mark before its plan");
+    CHECK(JoFind(p, "in.joseph = g_hyJoseph", "HyTickPlan(&in"), "... and gives it to the plan");
+    p = JoFind(src, "static void HyValuesNow(void)", NULL);
+    CHECK(JoFind(p, "!g_hyJoseph", "\n}"), "the eye height and the bob are the game's in the nightmare");
+    p = JoFind(src, "static void HyCoreStageList(int stage)  //", NULL);
+    CHECK(p && !JoFind(p, "g_hyJoseph", "\n}") && !JoFind(p, "HyJoseph(", "\n}"), "henry01 is still read with the nightmare's stage list (Henry wakes up in it)");
+    CHECK(JoFind(src, "gGame.roomVariant", NULL) && JoFind(src, "0xFD5AB0", NULL) && JoFind(src, "0x13D80A0", NULL), "the addresses of the mark");
+}
+
 static void TestFold(void)
 {
     static float m[128 * 16], r[128 * 16], ref[128 * 16];
@@ -483,6 +639,8 @@ int main(void)
     TestNear();
     TestEnds();
     TestTickPlan();
+    TestJoseph();
+    TestJosephWiring();
     TestFold();
     printf("%s: %d of %d checks passed\n", g_fail ? "FAILED" : "OK", g_n - g_fail, g_n);
     return g_fail ? 1 : 0;

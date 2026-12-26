@@ -66,6 +66,7 @@ static int FxSceneGate(void)                   // screenfx.inc's rule
 }
 static int g_mfLive;  // v3.87 M2B: menulive.inc: the floating menu's living picture is drawn in this frame
 static int MfLive(void) { return g_mfLive; }
+static DWORD MfCbAddr(void) { return 0x10005678; }  // v3.88 P: menu.inc
 static int TpPeOn(void) { return g_peOn; }
 static int g_owns = 15;  // v3.86 U4: hud.inc: who draws a piece (HudOwns)
 static int HudOwns(int bit) { return (g_owns & bit) != 0; }
@@ -381,12 +382,20 @@ static void GateTests(void)
                 if (!on || !k[i].want) OK(g_calls == calls, "%s: %d device calls of ours", k[i].name, g_calls - calls);
             }
     // v3.87 M2B: the floating menu is up (phase 2, its own callback): in the living picture a standing subtitle keeps the vision's colours; over
-    // the photo, as over every pause, it has the game's own; the menu never opens the HUD's gate
+    // the photo too (v3.88 P: the menu's subtitle sample stands there; before, the game's own colours); the menu never opens the HUD's gate
     for (i = 0; i < 3; ++i) for (f = FXF_THERMAL; f <= FXF_NVMONO; ++f) {
         DevReset(), g_dev.s.ps = 0;
         Scene(2, 1, 0x10005678, 0, 0, 0), *(int *)0x12E3E2C = i == 1 ? 2 : 0, g_mfLive = i != 1, g_hwIn = i == 2, g_gameplay = 1, g_ended = 0, g_fxCopyLook = -1, g_fx[FX_FILTER] = f;
         Batch(0xFFFFFFFF), DoFlush(0x559D8C, (void *)0x700000, NULL);
-        OK((g_atDraw.ps != 0) == (i != 1), "a subtitle under the floating menu, case %d, filter %d: shader %lX", i, f, g_atDraw.ps);
+        OK(g_atDraw.ps != 0, "a subtitle under the floating menu, case %d, filter %d: shader %lX", i, f, g_atDraw.ps);
+    }
+    // v3.88 P: over the photo only our own menu's overlay opens that gate, no other one, and no HUD
+    for (f = FXF_THERMAL; f <= FXF_NVMONO; ++f) {
+        DevReset(), g_dev.s.ps = 0, g_mfLive = 0, g_hwIn = 0, g_fx[FX_FILTER] = f;
+        Scene(2, 1, 0x10005679, 0, 0, 0), *(int *)0x12E3E2C = 2, Batch(0xFFFFFFFF), DoFlush(0x559D8C, (void *)0x700000, NULL);
+        OK(!g_atDraw.ps, "another overlay's text, filter %d", f);
+        Scene(2, 2, 0x10005678, 0, 0, 0), *(int *)0x12E3E2C = 2, Batch(0xFFFFFFFF), DoFlush(0x559D8C, (void *)0x700000, NULL);
+        OK(!g_atDraw.ps, "not in that sub-mode, filter %d", f);
     }
     g_mfLive = 0, g_hwIn = 0;
     // a filter without a look (Rust, Vivid), the looks off, a failed filter: stock, no call

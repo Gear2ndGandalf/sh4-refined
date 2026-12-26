@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.87.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.88.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,14 +18,14 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.87.0 dll except for its time stamps.
+>   v3.88.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
 `test/test_names.c`, 24 checks). Unchanged: winmm.dll, the `SH4WM_*` exports (Playable Eileen imports them), the
 process mutex `Local\SH4WindowMod.<pid>` and the `refined_mod` folder.
 
-**Current version: v3.87.0 (tested in game 2026-12-25).** The floating menu; see "Details for v3.87.0" below. v3.86.0, the HUD round, was released and tested on 2026-12-25 too; what it changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
+**Current version: v3.88.0 (new, not yet tested in game; the last tested version is v3.87.0).** Repairs to the floating menu and the fog, and samples in the menu; see "Details for v3.88.0" below. The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
 
 Runs the game in a real window and keeps it running when you switch away:
 
@@ -1643,12 +1643,61 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## Details for v3.88.0 (new, not yet tested in game; the last tested version is v3.87.0)
+
+Built and tested offline (unit tests, the build and drawn test pictures), not yet tested in game. v3.88.0 repairs what the first test of v3.87.0 found and adds samples to the floating menu. No key is added to the settings file or taken out of it, and no value in it changes.
+
+**The known faults of v3.87.0.** Three of the four are repaired here:
+- **Journeys that did not start.** Travel, Give, the Storage Chest and the other actions of the menu wait until you stand free. They also waited for the item bar to be in sight, and gave up after five seconds. So at the beginning of the first Subway World, and wherever the bar was hidden, nothing happened. A hidden bar no longer holds them back.
+- **Rows that jumped or fell back.** Once a second the mod reads the settings file. A value you had just changed with quick clicks was not in the file yet, so the older one came back. Now the menu's value stays, and it is the one that is saved. The mouse also has clearer rules, see below.
+- **The fog that was gone for a moment** when a pause opens or closes. It now stands in full from the first picture. More under "Fog and effects" below.
+- **Not repaired yet: Ground Fog on High** still thins the fog in the distance. A later version works on it. Until then use Low or Off if the distance has to stay hidden.
+
+**The mouse in the floating menu.**
+- **The wheel scrolls** the page or list. Only over a round dial it turns the dial. Pressing the wheel does nothing any more; Del (Y on a pad) brings the normal value back.
+- **A click on a choice goes to the next value.** Only its left arrow goes back. When Difficulty asks "Confirm again", a click on the question is the Yes and the left arrow steps back.
+- A click on the number inside a dial no longer turns it. The item and room lists stay where they are after a click, and the chosen row stays in sight while you drag the scroll bar.
+
+**Settings that did not hold in the menu.**
+- **Frame Rate** can be changed again, **Her Weapon** keeps your choice, and a value of your own for **Side** stays in the list while the page is open.
+- **Frame Rate, Death Presence, Echo Doubles, Echo Count, After Shock and Otherworld Lens** now do what their line says: they change when you close the menu. The choice is shown and saved at once.
+- **No Clip** skips Fly while the shoulder camera is off, as Options does.
+- **The camera view behind the menu** moves all the way to the new setting; before, it stopped a little short. If a wall cuts Side or Distance short, the menu says "A wall is in the way here" and keeps your setting. With the still picture (`[Menu] LivePicture=0`) this notice does not come.
+
+**Words.** The menu says "Player" and "you" instead of "Henry", because you may be playing as Eileen: the page Player, Player Size, Ignore Player. The keys in the settings file keep their names (`[Menu] HenrySize`, `[Menu] IgnoreHenry`).
+
+**Travel, Give and the chest.**
+- **The screen says what an action waits for,** for example "Waiting: a scene is running", and at the end why it did not happen, for example "Not now: a scene is running". An open pause does not use up the five seconds.
+- **With Cynthia at your side** the rooms of the Subway World that she cannot enter are grey: "Cynthia cannot go there". The game has no files for her in these rooms, and a journey there with her could crash it.
+- **In the opening nightmare in Room 302** you cannot travel yet: "Not before Henry wakes up".
+- A move to a kept place in the room you stand in no longer asks first. The save is still copied before it.
+- An item you give yourself shows the item bar for a moment.
+- A game that is loaded while an action waits drops the action.
+- A journey chosen together with a setting that waits for the menu to close starts after the setting is in force.
+
+**Samples.**
+- **The box on the page HUD** follows the row you choose. Curse Meter shows its stages, Health Bars and Bar Opacity show three figures with health bars, and HUD Style Stock shows the game's own gauge. Every other row shows the health plus.
+- If the window has no room for the box, for example at 125 % or in 4:3, it stands beside the window. Only when there is no room there either is it left out.
+- **While you choose Subtitle Size or Subtitle Colour** (page Settings) a sample line stands beside the menu. It is drawn as subtitles are, with your Edge and Box, but without an Effect.
+- **Options has the same samples:** Curse Meter on the page HUD, the Stock gauge on the pages HUD and Colours, and the three figures on the page Health Bars.
+
+**Fog and effects.**
+- The fog is there from the first picture after a pause, the item ring, the map, Options, a message, a cut-scene, a peephole or window view, Spirit Vision with Simple Fog, a door, Quick Load and Load.
+- On the first visit to a room whose distances the mod cannot read, a veil of fog can show for about half a second while it thins out. Later visits do not have it.
+- When a menu opens, the fog is no longer drawn a second time over the frozen picture. Opening the floating menu no longer doubles Bloom, Colour Grade, Otherworld Lens and Darkness for one frame.
+- Otherworld Lens keeps its strength through a pause.
+- Subtitles behind the menu keep the colours of Thermal Vision, Spirit Vision and the night visions, also when the menu stands over a still picture.
+
+**The opening nightmare.** In the nightmare in Room 302 at the start of a new game you no longer see Henry's body when you look down: the man you play there is not Henry. The body is there from the moment Henry wakes up, as before. With Playable Eileen on, her body still shows in that scene until her mod is updated.
+
+**In the log.** Lines that begin with `menu:` now name each action: asked, refused, waiting, started, dropped with the reason, arrived. `pause check:` (Log Detail Detailed) names what was drawn when a pause opened and closed. `henry's body: held back:` stands there once for the nightmare.
+
 ## Details for v3.87.0 (tested in game 2026-12-25)
 
-Built and tested offline (unit tests, the build and drawn test pictures), then played on 2026-12-25. Known faults from that test: a journey from the Travel page did not start at the beginning of the first Subway World; changing a row with the mouse can jump or fall back to the value before; Ground Fog High thins the fog in the distance; the fog is gone for a moment when the pause opens or closes. A later version works on them. v3.87.0 adds one thing: **the floating menu**, a window over the paused game with nine pages of cheats and settings. Everything of v3.86.0 is in it too.
+Built and tested offline (unit tests, the build and drawn test pictures), then played on 2026-12-25. Known faults from that test: a journey from the Travel page did not start at the beginning of the first Subway World; changing a row with the mouse can jump or fall back to the value before; Ground Fog High thins the fog in the distance; the fog is gone for a moment when the pause opens or closes. v3.88.0 repairs all but Ground Fog High. The controls, rows and help texts below are those of v3.88.0. v3.87.0 adds one thing: **the floating menu**, a window over the paused game with nine pages of cheats and settings. Everything of v3.86.0 is in it too.
 
 **Read this first.**
-- **The living picture has not run in the real game yet.** Behind the menu you see the game itself, standing still, not a photo. That is new and the riskiest part. If anything looks wrong, set `[Menu] LivePicture=0` in `SH4Refined.ini`: then a still picture stands behind the menu, and the menu does the same as before. `[Menu] Enabled=0` turns the menu off completely. Both need a restart of the game.
+- **The living picture.** Behind the menu you see the game itself, standing still, not a photo. It was new in v3.87.0 and has run in the game since. If anything looks wrong, set `[Menu] LivePicture=0` in `SH4Refined.ini`: then a still picture stands behind the menu, and the menu does the same as before. `[Menu] Enabled=0` turns the menu off completely. Both need a restart of the game.
 - **Make a copy of your save folder** (`save` in the game folder) before you use the cheats and journeys for the first time. What changes a save is listed under "Your save" below.
 - **At the first start nothing changes by itself.** Every cheat stands at its normal value, and no value in your settings file is changed. Only the new section `[Menu]` is added to it.
 
@@ -1666,17 +1715,18 @@ If F8 already has another use in your settings (Quick Save, Quick Load, the prev
 | What | Pad | Keyboard | Mouse |
 |---|---|---|---|
 | Choose a row | d-pad or movement stick, up / down | Up / Down | point at it |
-| Change a value | left / right | Left / Right | drag the dial or bar, click an arrow, turn the wheel on it |
+| Change a value | left / right | Left / Right | drag a dial or bar; turn the wheel over a round dial; click a choice (its left arrow goes back, anywhere else goes on) |
 | Select, switch, Yes | A | Enter | click |
-| Back to the normal value | Y | Del | press the wheel shortly |
+| Back to the normal value | Y | Del | - |
+| Scroll a page or list | - | - | turn the wheel, or drag the scroll bar |
 | Other page | LB / RB | Q / E | click an icon at the left |
-| Look past the window | hold X | hold H | hold the wheel button |
+| Look past the window | hold X | hold H | - |
 | Close, No | B or Back | Esc | right click |
 
-In the long lists of items, Left and Right jump to the next group. Drag the window by its title; its place is kept after a restart. A change is written to `SH4Refined.ini` when you let go, not while you drag. Some rows ask first: "Confirm again" means yes, any other press means no.
+In the long lists of items, Left and Right jump to the next group. Drag the window by its title; its place is kept after a restart. A change is written to `SH4Refined.ini` when you let go, not while you drag. Some rows ask first: "Confirm again" means yes, any other press means no; with the mouse a click on the question is the yes.
 
 **When a change works.** The bottom line of the window says it for the chosen row: "Works at once", "When you close the menu", "In the next room" or "At the next start".
-- **When you close the menu:** Item Stacks, Extended Toolbelt, Storage Chest, Death Presence, Fixed Cameras, Otherworld Lens, No Haunting Tint, Belt Colours, Examine Icon, Go to Place, Go Back, Her Weapon, Her Outfit, Frame Rate, Echo Doubles, Echo Count, After Shock. Also every item you take and every journey.
+- **When you close the menu:** Item Stacks, Extended Toolbelt, Storage Chest, Death Presence, Fixed Cameras, Otherworld Lens, No Haunting Tint, Belt Colours, Examine Icon, Go to Place, Go Back, Her Weapon, Her Outfit, Frame Rate, Echo Doubles, Echo Count, After Shock. Also every item you take and every journey. The choice itself is shown and saved at once.
 - **In the next room:** Enemy Health, She Follows, Random Enemies, Random Items, New Seed.
 - **At the next start:** Keep Cheats.
 
@@ -1687,9 +1737,9 @@ In the long lists of items, Left and Right jump to the next group. Drag the wind
 
 **The look.** The window follows HUD Style and the three HUD colours. With HUD Style Stock it is drawn in Glass. Thermal Vision, Spirit Vision, Night Vision and Night Mono give it colours that suit them. The size is chosen by the height of the picture: 125 % below 720 lines, else 100 %. `[Menu] Size` sets it to 100, 125 or 150.
 
-**The nine pages.** Henry, Items, Enemies, Camera, Picture, HUD, Travel, Eileen, Settings: 123 rows, 92 items and 212 rooms. The value in bold is the normal one, the one that the notch on a dial or bar shows and that Reset brings back. A row with "cheat" is one of the 23 new cheats and obeys Keep Cheats. **A row with a key of another section is an existing setting of SH4 Refined,** the same one as in Options: it is saved as always and stays after a restart. (Camera FOV and Smoothing have no row in Options; until now they were only in the settings file.)
+**The nine pages.** Player, Items, Enemies, Camera, Picture, HUD, Travel, Eileen, Settings: 123 rows, 92 items and 212 rooms. The value in bold is the normal one, the one that the notch on a dial or bar shows and that Reset brings back. A row with "cheat" is one of the 23 new cheats and obeys Keep Cheats. **A row with a key of another section is an existing setting of SH4 Refined,** the same one as in Options: it is saved as always and stays after a restart. (Camera FOV and Smoothing have no row in Options; until now they were only in the settings file.)
 
-*Henry*
+*Player*
 
 | Row | What it does | Values | Works | Key |
 |---|---|---|---|---|
@@ -1709,8 +1759,8 @@ In the long lists of items, Left and Right jump to the next group. Drag the wind
 | Grab Escape | Break free of grabs sooner. | **Normal**, Quick, Instant | at once | `[Gameplay] GrabBreaker` |
 | No Clip | Walk through walls, except in Room 302. | **Off**, On, Fly | at once | `[Gameplay] NoClip` |
 | Ghost Teleport | Run and Action together warp you. | **Off**, On | at once | `[Gameplay] GhostTeleport` |
-| Henry's Size | His looks only. Normal in Room 302 and in cutscenes. | 30 to 300 % in steps of 5, **100 %** | at once | `[Menu] HenrySize`, cheat |
-| Invisible Body | Henry is not drawn. Enemies still find him. | **Off**, On | at once | `[Menu] Invisible`, cheat |
+| Player Size | Looks only. Normal in Room 302 and in cutscenes. | 30 to 300 % in steps of 5, **100 %** | at once | `[Menu] HenrySize`, cheat |
+| Invisible Body | You are not drawn. Enemies still find you. | **Off**, On | at once | `[Menu] Invisible`, cheat |
 
 - **Full Health** above 100 never gets into a save: the game saves 100, and after a load the row's value comes back while it is on. Below 100 your health is lowered with it, also after a load.
 
@@ -1743,13 +1793,13 @@ Below these rows stands the list to take from, in six groups: Healing, Ammunitio
 |---|---|---|---|---|
 | Enemy Health | How much enemies can take. | 10 to 1000 % in steps of 10, **100 %** | next room | `[Menu] EnemyHealth`, cheat |
 | Stand Still | Enemies stop. You cannot hurt them meanwhile. | **Off**, On | at once | `[Menu] StandStill`, cheat |
-| Ignore Henry | Enemies do not notice you. | **Off**, On | at once | `[Menu] IgnoreHenry`, cheat |
+| Ignore Player | Enemies do not notice you. | **Off**, On | at once | `[Menu] IgnoreHenry`, cheat |
 | Door Chase | Who follows you through doors. | Off, Monsters, Victims, **Both** | at once | `[Gameplay] EnemyFollow` |
 | Pursuit | How long they keep chasing. | Relentless, **Normal**, Forgetful | at once | `[Gameplay] EnemyPursuit` |
 | Death Presence | A dark fog round you drains all life. | **Off**, Weak, Strong | on closing | `[Gameplay] DeathPresence` |
 | Reveal Method | How monsters and ghosts arrive. | Off, Fade In, **Portal** | at once | `[Gameplay] FadeIn` |
 
-- **Stand Still** and **Ignore Henry** are grey in a boss fight and pause while an enemy holds you. Ghosts of the story and enemies that are part of a place are not fooled by Ignore Henry.
+- **Stand Still** and **Ignore Player** are grey in a boss fight and pause while an enemy holds you. Ghosts of the story and enemies that are part of a place are not fooled by Ignore Player.
 
 *Camera*
 
@@ -1822,7 +1872,7 @@ Below these rows stands the list to take from, in six groups: Healing, Ammunitio
 | Curse Meter | A ring for Eileen's curse. | Off, **Always**, With Curse | at once | `[Gameplay] CurseMeter` |
 | Health Bars | Health bars for monsters. | **Off**, Target, All | at once | `[Gameplay] EnemyHealthBars` |
 
-- A moving sample of the plus stands at the top of this page and follows the rows. With the living picture the real plus follows them too. On a very small screen the sample is left out. With Stock the page says "Stock: the game's own gauge".
+- A box at the top of this page shows a sample of what the chosen row changes: the stages of Curse Meter, three figures with health bars for Health Bars and Bar Opacity, the game's own gauge with HUD Style Stock, and a moving health plus for every other row. If the window has no room for it, the box stands beside the window; if there is no room there either, it is left out. With the living picture the real plus follows the rows too.
 
 *Travel*
 
@@ -1830,8 +1880,8 @@ Below these rows stands the list to take from, in six groups: Healing, Ammunitio
 |---|---|---|---|---|
 | Place | Which of the five places the next two rows mean. | 1, 2, 3, 4, 5 | at once |  |
 | Remember Here | Keeps this spot as the chosen place. | (select it) | at once |  |
-| Go to Place | Brings you to the chosen place. Asks first. | (select it) | on closing |  |
-| Go Back | Brings you to where you were before the last journey. Asks first. | (select it) | on closing |  |
+| Go to Place | Brings you to the chosen place. Asks first, unless you are in its room. | (select it) | on closing |  |
+| Go Back | Brings you to where you were before the last journey. Asks first, unless you are in that room. | (select it) | on closing |  |
 | World | Whose rooms are listed below. | the ten worlds | at once |  |
 
 Below stand the rooms of the chosen world. See "Travel" below.
@@ -1852,7 +1902,7 @@ Below stand the rooms of the chosen world. See "Travel" below.
 
 | Row | What it does | Values | Works | Key |
 |---|---|---|---|---|
-| Frame Rate | Frames per second. Higher is smoother. | **30**, 60, 120, 180 | on closing | `[Window] FrameRate` |
+| Frame Rate | More is smoother. Above 60 needs a fast PC. | **30**, 60, 120, 180 | on closing | `[Window] FrameRate` |
 | Difficulty | Health and items now; enemies next room. | Easy, Normal, Hard | at once |  |
 | Subtitle Size | Text size; long lines are fitted. | Small, **Normal**, Large, Huge | at once | `[Subtitles] Size` |
 | Subtitle Colour | The colour of the subtitles. | **White**, Yellow, Cyan, Green, Red, Pink, Orange, Amber, Ice Blue | at once | `[Subtitles] Colour` |
@@ -1872,6 +1922,8 @@ Below stand the rooms of the chosen world. See "Travel" below.
 | New Seed | Mixes the random items and enemies anew. | (select it) | next room |  |
 | Keep Cheats | This menu's cheats stay on at the next start. | **Off**, On | next start | `[Menu] KeepCheats` |
 
+- While Subtitle Size or Subtitle Colour is chosen, a sample line stands beside the menu.
+
 **Give.** Choose How Many, then an item: the menu closes and you get it. Everything can be given again, as often as you like. "How Many" counts pickups: bullets come as boxes. If the belt is full, it stops and says "Belt is full". Your real one still lies in its room. A story item asks first, because it can open the way too early.
 
 These are left out of the list, and why:
@@ -1886,7 +1938,7 @@ These are left out of the list, and why:
 | Five leftovers without a name | The game's own text has no name for them. |
 | Memos | They are no belt items, only marks in the story. |
 
-**Travel.** 212 rooms in ten worlds. The list opens on the world you are in. Every journey asks first, because the story does not follow. **Remember Here** keeps the spot you stand on as one of five places (kept after a restart); **Go to Place** brings you there; **Go Back** brings you to where you were before the last journey (until you quit the game). A place cannot be kept while you fall, fly, go through a door or are held.
+**Travel.** 212 rooms in ten worlds. The list opens on the world you are in. Every journey asks first, because the story does not follow; only a move inside the room you stand in does not. **Remember Here** keeps the spot you stand on as one of five places (kept after a restart); **Go to Place** brings you there; **Go Back** brings you to where you were before the last journey (until you quit the game). A place cannot be kept while you fall, fly, go through a door or are held.
 
 The question depends on the room, also for Go to Place and Go Back:
 
@@ -1898,6 +1950,8 @@ The question depends on the room, also for Go to Place and Go Back:
 | "This plays a scene and leads to the story's end." | The room before the final fight. No journey leads back from there. |
 
 The first three end with "The save is copied." or, for a room that is not ready, "The save is copied first." Without a save file they end with "You have no save yet." The menu knows where your story has been, not which keys you hold, so any journey can leave a gap in the story.
+
+**When something has to wait.** A journey, an item, Heal Now and the Storage Chest start when the menu has closed and you stand free. If they have to wait, the screen says for what ("Waiting: a scene is running"). After five seconds they are dropped, and the screen says why ("Not now: a scene is running").
 
 **Keep Cheats** (page Settings, normally Off). Off: the 23 new cheats start at their normal values at every start of the game, whatever the settings file says. On: they come back as you left them. Brightness, Contrast and the five places always stay. The existing settings of SH4 Refined are not part of it: One-Hit Kill, for example, stays On until you turn it off.
 
@@ -1928,11 +1982,12 @@ No copy is made for other items, Health and Heal Now, although they are in your 
 | Bar Opacity | Health Bars are off | Needs Health Bars on. |
 | Echo Count | Echo Doubles are off | Needs Echo Doubles on. |
 | Shadow Edge, Shadow Darkness / Noise Strength | the game's Shadows / Film Grain are off | Needs Shadows on. / Needs Film Grain on. |
-| Henry's Size | you are in Room 302 | Not in Room 302 |
-| Stand Still, Ignore Henry | a boss fight | Not in a boss fight |
+| Player Size | you are in Room 302 | Not in Room 302 |
+| Stand Still, Ignore Player | a boss fight | Not in a boss fight |
 | Every weapon of the list | a One Weapon game | Not in One Weapon Mode. |
 | An item | no room on the belt | Belt is full |
 | A room | you stand in it; or Eileen is with you and the game has no Eileen there | You are here / Eileen cannot go there |
+| Rooms, Go to Place, Go Back | the opening nightmare in Room 302; or Cynthia is with you and the game has no Cynthia there | Not before Henry wakes up / Cynthia cannot go there |
 | Items, rooms and places | the final battle, the tunnel between the worlds, the Wall Man fight and its room, a moving elevator | Not here / Not from here |
 | Go to Place / Go Back | nothing is kept / no journey was made | Empty / No journey yet |
 | Heal Now | your health is full | Health is full |
@@ -1940,8 +1995,8 @@ No copy is made for other items, Health and Heal Now, although they are in your 
 
 A row can also be grey because another mod holds its place in the game ("Used by another mod") or after an error ("Stopped after an error"). Eileen goes along on a journey. With her you cannot go to Apartment World, nor to the Subway, Forest, Water Prison and Building Worlds as they are on the first visit: the game has no Eileen there.
 
-**With Playable Eileen beside it.** The menu works for Henry and for her: the page Henry is about the character you play.
-- **Henry's Size** and **Endless Candles** are grey as long as Playable Eileen is installed, also while she is Off: "Playable Eileen does this".
+**With Playable Eileen beside it.** The menu works for Henry and for her: the page Player is about the character you play.
+- **Player Size** and **Endless Candles** are grey as long as Playable Eileen is installed, also while she is Off: "Playable Eileen does this".
 - **Regeneration** is grey while her own regeneration heals her: "Playable Eileen heals her now."
 - **The camera rows** are grey if her plugin still runs its own camera: "Playable Eileen's camera menu has it."
 - Her hair, clothes and weapon have movement of their own. In the standing picture they may settle or tremble a little.
@@ -1963,7 +2018,7 @@ A row can also be grey because another mod holds its place in the game ("Used by
 | `[Menu] GameSpeed` | (absent) 100 | Game Speed: 25 to 200 (%). |
 | `[Menu] FullHealth` | (absent) 100 | Full Health: 50 to 500 (points; a save never holds more than 100). |
 | `[Menu] AttackSpeed` | (absent) 100 | Attack Speed: 25 to 250 (%). |
-| `[Menu] HenrySize` | (absent) 100 | Henry's Size: 30 to 300 (%). |
+| `[Menu] HenrySize` | (absent) 100 | Player Size: 30 to 300 (%). |
 | `[Menu] Invisible` | (absent) 0 | Invisible Body: 1 = on, 0 = off. |
 | `[Menu] PistolMagazine` | (absent) 0 | Pistol Magazine: 1 to 99 rounds; 0 = the game's own number. |
 | `[Menu] RevolverLoad` | (absent) 0 | Revolver Load: 1 to 99 rounds; 0 = the game's own number. |
@@ -1974,7 +2029,7 @@ A row can also be grey because another mod holds its place in the game ("Used by
 | `[Menu] NobodySteals` | (absent) 0 | Nobody Steals: 1 = on, 0 = off. |
 | `[Menu] EnemyHealth` | (absent) 100 | Enemy Health: 10 to 1000 (%). |
 | `[Menu] StandStill` | (absent) 0 | Stand Still: 1 = on, 0 = off. |
-| `[Menu] IgnoreHenry` | (absent) 0 | Ignore Henry: 1 = on, 0 = off. |
+| `[Menu] IgnoreHenry` | (absent) 0 | Ignore Player: 1 = on, 0 = off. |
 | `[Menu] NoRunZoom` | (absent) 0 | No Run Zoom: 1 = on, 0 = off. |
 | `[Menu] Brightness` | (absent) 0 | Brightness: 60 to 255; 0 = the game's own. Not a cheat: it always stays. |
 | `[Menu] Contrast` | (absent) 0 | Contrast: 40 to 255; 0 = the game's own. Not a cheat: it always stays. |
@@ -1986,7 +2041,6 @@ A row can also be grey because another mod holds its place in the game ("Used by
 | `[Menu] Place1` to `[Menu] Place5` | (absent) | The five places of the page Travel, written by Remember Here. |
 
 **Limits.**
-- Nothing here has been seen in the game yet. The look was judged on pictures drawn by our own tools.
 - After an error in the menu itself it closes, the game goes on, and the menu stays away until the next start ("The menu is off until you restart the game"). After an error in a cheat all new cheats go back to normal until the next start.
 - At the moment of opening, enemies' health bars can be missing for an instant.
 - Some rooms play a scene when you arrive by a journey. The question warns of those we found in the game's code; there may be more.
@@ -4172,6 +4226,8 @@ Health, Outline and Ring show each word in its own colour, and are grey with HUD
 
 v3.87.0: the pause menu's Extra Menu has one more row, Floating Menu, before Back. It has no switch here; `[Menu] Enabled=0` takes it away together with the menu.
 
+v3.88.0: samples in Options: Curse Meter on the page HUD, the game's own gauge with HUD Style Stock on the pages HUD and Colours, and three figures with health bars on the page Health Bars.
+
 #### Sound (top page 4)
 
 | Row | Values | ini / save | Was |
@@ -5853,8 +5909,9 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
 - v3.68.0 (2026-12-02, main rig, SH4 Refined Session 25; build notes in `staging/v368/MERGE_NOTES_368.md`; **not yet installed or tested in game**): the user's "allow all percentages to scroll by 0.1" and "allow users to easily add their own content". **Weight steps** the 89 weight rows step 0.1 % a tap (10 bp of effective share on whole tenths, the row's reference shares an extra stop, also when a 1 % / 5 % hold step would cross them); the hold by time: 0.1 % steps to 2.4 s, 1 % to 3.6 s, then 5 % (0 -> 100 % in 3.94 s), at most 250 tenths a frame; the grow loop 1000; 1 % a pad press when 0x5542A0 is not stock (the mouse 0.1 %). Stereo Width, Shadow Darkness and Life Steal unchanged. No ini or display change (v3.67 reads every value). **Grey reasons** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe." (plainer words). **Your own content** `SH4Refined\custom\` (loose files + packs, `load_order.txt`, `_` off, `pack.txt`) looked up before the stock Wide Art, `[Textures] Folder` and the fonts; Wide Art locked / fill / own centre (1x, 2x; the own centre also at 4:3 through the texture hooks, now also with `[Textures] Pack=0`), the stock sides under a picture replaced through `textures\` (sprites), the re-read at every Options exit, `[Custom] Enabled` (the Your Content row below) and hidden `Dump / MaxMB / StockSidesUnder / Folder`, the dump to `SH4Refined\custom_dump\`; the installer protects `custom\`, `custom_dump\`, `widescreen_dump\` (and, from the merge, `diag\`), makes `custom\`, ships `custom_example\`; no new exe byte. **Two Gameplay rows** Your Content (Off / On, `[Custom] Enabled`: every custom lookup off at once, the folder read again at the next frame) and Log Detail (Normal / Detailed / Every Step / Deep, `[Log] Level`, at once; `[Log] Keep` stays ini-only) after Blood Colour (Gameplay 11 rows; 38 pages, 291 rows; texts `MSG_V66 + 96 .. 105`); both keys in `kIniKeys`. No new exe site; exports unchanged.
-- v3.87.0 (2026-12-25; new, not yet tested in game; the last tested version is v3.85.0): **the floating menu** (`staging/v386in/NOTES_M*.md`, changelog `staging/v386in/CHANGELOG_387_FINAL.md`). A window over the paused game with nine pages (Henry, Items, Enemies, Camera, Picture, HUD, Travel, Eileen, Settings), 123 rows, 92 items to take and 212 rooms to go to; opened by F8, Back held for half a second or Pause > Extra Menu > Floating Menu; for pad, keyboard and mouse. Behind it the game's own picture lives while the world stands (never run in the real game yet; hidden `[Menu] LivePicture=0` = a still picture). 23 new cheats (damage, speed, size and full health, endless items, magazines, enemies that stand still or do not notice you, Eileen), all at their normal values, off again at the next start unless Keep Cheats is on; five remembered places; camera dials over the whole range of the ini with the Options range marked; the look follows the HUD. The save file is copied as `save\sh4_backup_<date>_<time>.sav` before a journey, a story item, Full Health above 100, a change of Difficulty or of Eileen's values, once for each state of the save; no copy = the step is refused. Journeys warn of rooms the story is not ready for and of a world's last scene. New section `[Menu]`; no other key or default changed.
-- v3.86.0 (2026-12-25; new, not yet tested in game; the last tested version is v3.85.0): the HUD round (`staging/v386in/NOTES_*.md`, changelog `staging/v386in/CHANGELOG_386_FINAL.md`). **New pages Interface > HUD and HUD > Colours** (ten keys in the new section `[HUD]`; Health Bars and Curse Meter moved there): a health plus with a charge ring in four styles for Henry and for Eileen; Playable Eileen's HUD settings are taken over once, read-only (in a new install too); an existing install without them keeps Stock, a new one gets Glass in Pink; today's Playable Eileen keeps her own curse ring, belt colours and hand. Belt Colours By Type, Examine Icon Hand, Curse Meter With Curse. The belt, icons, counts, prompts, subtitles and curse rings take the special filters' colours in play. **Fog:** far lamps fade into it lamp by lamp and Scatter works (the hook of v3.84.0 never went in), stun shocks and Spirit Vision's portals fade with it. **Bloom** holds back on pale fog, the World colour included. **Thermal Vision** ignores Darkness. **Previews:** Environment and Fog are plain, the Fog rows show on the shipped picture (new file `SH4Refined_preview_stock.depth`), a pause under Live keeps the scene from before its fog with its depth, so Fog and Depth of Field can change on it, and F7 keeps the depth too. The words Rare and Legendary have their right colours; `SH4WM_Patches` holds 2048 ranges.
+- v3.88.0 (2026-12-25; new, not yet tested in game; the last tested version is v3.87.0): repairs and samples (`staging/v388in/NOTES_*.md`, changelog `staging/v388in/CHANGELOG_388.md`). The menu's journeys, gifts and Storage Chest also work while the item bar is hidden and say what they wait for; rooms Cynthia cannot enter and all journeys in the opening nightmare are grey; a changed row stays changed (the ini polls wait for the menu); new mouse rules (the wheel scrolls and turns only the round dials, a click goes on, only the left arrow goes back, pressing the wheel does nothing); six rows really change when the menu closes; the page Henry is called Player. Samples for Curse Meter, Health Bars, the Stock gauge and the subtitles, also in Options. The fog stands in full from the first picture after a pause, a scene, a door or a load. No first-person body in the opening nightmare. No key or default changed. Open: Ground Fog High still thins the fog in the distance.
+- v3.87.0 (2026-12-25; tested in game 2026-12-25): **the floating menu** (`staging/v386in/NOTES_M*.md`, changelog `staging/v386in/CHANGELOG_387_FINAL.md`). A window over the paused game with nine pages (Henry, Items, Enemies, Camera, Picture, HUD, Travel, Eileen, Settings), 123 rows, 92 items to take and 212 rooms to go to; opened by F8, Back held for half a second or Pause > Extra Menu > Floating Menu; for pad, keyboard and mouse. Behind it the game's own picture lives while the world stands (never run in the real game yet; hidden `[Menu] LivePicture=0` = a still picture). 23 new cheats (damage, speed, size and full health, endless items, magazines, enemies that stand still or do not notice you, Eileen), all at their normal values, off again at the next start unless Keep Cheats is on; five remembered places; camera dials over the whole range of the ini with the Options range marked; the look follows the HUD. The save file is copied as `save\sh4_backup_<date>_<time>.sav` before a journey, a story item, Full Health above 100, a change of Difficulty or of Eileen's values, once for each state of the save; no copy = the step is refused. Journeys warn of rooms the story is not ready for and of a world's last scene. New section `[Menu]`; no other key or default changed.
+- v3.86.0 (2026-12-25; tested in game 2026-12-25, as part of v3.87.0): the HUD round (`staging/v386in/NOTES_*.md`, changelog `staging/v386in/CHANGELOG_386_FINAL.md`). **New pages Interface > HUD and HUD > Colours** (ten keys in the new section `[HUD]`; Health Bars and Curse Meter moved there): a health plus with a charge ring in four styles for Henry and for Eileen; Playable Eileen's HUD settings are taken over once, read-only (in a new install too); an existing install without them keeps Stock, a new one gets Glass in Pink; today's Playable Eileen keeps her own curse ring, belt colours and hand. Belt Colours By Type, Examine Icon Hand, Curse Meter With Curse. The belt, icons, counts, prompts, subtitles and curse rings take the special filters' colours in play. **Fog:** far lamps fade into it lamp by lamp and Scatter works (the hook of v3.84.0 never went in), stun shocks and Spirit Vision's portals fade with it. **Bloom** holds back on pale fog, the World colour included. **Thermal Vision** ignores Darkness. **Previews:** Environment and Fog are plain, the Fog rows show on the shipped picture (new file `SH4Refined_preview_stock.depth`), a pause under Live keeps the scene from before its fog with its depth, so Fog and Depth of Field can change on it, and F7 keeps the depth too. The words Rare and Legendary have their right colours; `SH4WM_Patches` holds 2048 ranges.
 - v3.85.0 (2026-12-21; the last tested version): the randomizer round (`staging/v385in/NOTES_*.md`, changelog `staging/v385in/CHANGELOG_385_FINAL.md`). **At the first start every number on the Chances pages is reset once to the new defaults, for every player (switches kept; the old ini is kept as `SH4Refined.ini.before_v3.85_reset`).** A per-item drop model (an item's chance = its class's chance x its part of the class; a moved or unobtainable item's chance goes to No Drop; one roll for the game and the graphs; drops for the same kill differ from v3.84), new default classes and shares (with no weapon owned, weapons about 5 % of the drops made, about one per 80 kills, fewer as you collect them), five rarity colours with a darker No Drop grey and a hint line, owned weapons dimmed on the graphs, ten presets (Vanilla, Generous, Casual, Classic, Scarce, Balanced, Hunted, Haunted, Brutal, Nightmare) and a twelve-line preset table, an old three-number `[DropTable]` row in a pack's `settings.ini` or an old preset text now reads Legendary and Mythic at that enemy's defaults.
 - v3.84.1 (2026-12-20; new, not yet tested in game; the last tested version is v3.83.0): the fog reworked again (`staging/v3841in/NOTES_CORE.md`, changelog `staging/v3841in/CHANGELOG_3841_FINAL.md`). No cut-out round the player (she carries a light haze, at most about a quarter at normal camera distance and about half with far cameras; the fog follows her distance slowly, no pumping), Echo doubles, After Shock and Death Presence fade into the fog, weaker graphics cards get 24 slices, the fog thickens smoothly behind the player at every setting with no clear ring (Density = how quickly), the lamp glow near the player is no longer darkened, item sparkles and Refined's other scene effects fade into the fog, Scatter no longer bleaches lit fog to white, Complex Fog drifts in two layers. No ini key is added or changed and no value is rewritten; the same settings draw a different picture. The game's own candle and torch flares are not changed.
 - v3.84.0 (2026-12-20; new, not yet tested in game; the last tested version is v3.83.0): the fog rework, built and tested offline only (`staging/v384/NOTES_MERGE.md`, changelog `staging/v384/CHANGELOG_384_FINAL.md`). Effects > Environment > Fog is one page (Fog, Density, Colour, Complex Fog, Scatter, Wisps, Ground Fog, In Cutscenes). The fog begins at the density's own distance and only the controlled character stays clear (a stencil mask); an open ceiling fogs like the far wall; Complex Fog adds density; Scatter Low / High light the fog from the game's light grid (new hook site 0x433F2E, `jmp 433C70` in the grid driver) and Scatter Off dims the game's lamp glow under the fog; near wisps; Ground Fog; fog in cut-scenes (default Off); the hidden key FogDebug. New ini keys FogWisps, FogGround (both Low) and FogCutscenes (Off); no existing value is rewritten. Second batch: the mouse holds a cycle arrow like a held pad direction (hidden `[Options] MouseHold`), Opacity's Right raises, HUD health bars keep their row, Mouse Camera (On) and Mouse Sensitivity (6), Seen in Visions (Shown), the randomizer menu (pie default, a second Fine Tune pie, Item Filter All / Can Drop / Can't Drop, bullets never grey, Sniffer / Tough Sniffer / Bottom) and the recalibrated rarity classes and drop chances (new keys MouseCamera, MouseSensitivity, ObscureReveal are added to an existing ini).

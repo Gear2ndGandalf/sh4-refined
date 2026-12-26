@@ -45,6 +45,7 @@ static char g_camTxt[CAMK_N][32];       // each key's text as in SH4Refined.ini
 static volatile LONG g_camOwner = CAM_OWN_NONE;
 static int g_camHooked, g_camFovOn, g_camZoneOn, g_camFault, g_camRechecked;
 static CamState g_camSt;
+static int g_camHeld;  // v3.88 M: CAMF_* of the last eye (menulive.inc MfCamRefresh: does a wall cut a new Side or Distance short?)
 static __declspec(align(16)) float g_camMat[16];   // matrices handed to game code are 16-byte aligned (movaps 0x402030)
 static __declspec(align(16)) float g_camSeg[8];    // 0x561CD0 segment: from x y z 1, to x y z 1
 static __declspec(align(16)) float g_camPlane[4];  // its plane out: nx ny nz d
@@ -428,8 +429,8 @@ static void CamWriteKey(int k, const char *text)
     CamApply("menu");
 }
 // v3.86 M3: the floating menu's rows. save 0 = live only (a dial being dragged): the file stays as it is, no line in the log; save 1 = the
-// key is written EVEN IF the text is unchanged (it is, after the last live step). The ini poll reads the file again only when the file
-// changed, so a live value stays until it is saved (CamReadIni).
+// key is written EVEN IF the text is unchanged (it is, after the last live step). The ini poll waits while the menu holds a live value
+// (v3.88 M: MfEditPending), so it stays until it is saved (CamReadIni).
 static void CamMenuKey(int k, const char *text, int save)
 {
     if (k < 0 || k >= CAMK_N) return;
@@ -673,6 +674,7 @@ static const float *CamFrame(const float *m, DWORD stage)
         CmBypass();  // v3.84 FIX2: the game's matrix shown this frame
         return m;
     }
+    g_camHeld = flags;  // v3.88 M
     {   // rate-limited notes for a tester: the wall zoom and the stair spring engaging
         const int wall = (flags & CAMF_WALL) != 0;
         if (wall != s_wall) {
@@ -725,6 +727,11 @@ static const float *CamFrame(const float *m, DWORD stage)
     InterlockedExchange(&g_camShownTick, (LONG)GetTickCount());
     g_cmPlayerCam = 1;  // v3.84 FIX2: the player camera's frame is shown: the mouse counts are live again from the next poll
     return g_camMat;
+}
+static void CamHeldLog(int held)  // v3.88 M: menulive.inc: a wall cuts the Side (CAMF_SIDE) or the Distance (CAMF_BOOM) chosen in the floating menu short
+{
+    if (held & CAMF_SIDE) Log("camera: a wall holds the side at %.0f of %.0f (chosen in the floating menu)", g_camSt.roomS, fabsf(g_cam.side));
+    if (held & CAMF_BOOM) Log("camera: a wall holds the eye at %.0f of %.0f from the shoulder (Distance %.0f, chosen in the floating menu)", g_camSt.roomB, g_camSt.wantB, g_cam.dist);
 }
 // Called at the entry of 0x4F7080 with the matrix to show next frame; returns the matrix to show instead.
 static const float *g_camLastM;  // v3.87 M2: the matrix of the last 0x4F7080 (menulive.inc MfCamRefresh: only the player rig's is shown again)
@@ -986,7 +993,7 @@ static FILETIME g_camIniTime, g_camPeTime;
 static void CamPoll(void)
 {
     WIN32_FILE_ATTRIBUTE_DATA a;
-    if (!g_iniFallback && GetFileAttributesExA(g_iniPath, GetFileExInfoStandard, &a) && CompareFileTime(&a.ftLastWriteTime, &g_camIniTime)) {
+    if (!g_iniFallback && !MfEditPending() && GetFileAttributesExA(g_iniPath, GetFileExInfoStandard, &a) && CompareFileTime(&a.ftLastWriteTime, &g_camIniTime)) {
         g_camIniTime = a.ftLastWriteTime;
         CamReadIni(0);
     }

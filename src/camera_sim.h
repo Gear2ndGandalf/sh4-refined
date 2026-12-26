@@ -43,6 +43,7 @@ typedef struct {
     int hOk;                   // height spring
     float hy, hv, hLast[3];
     unsigned hColl;
+    float roomS, roomB, wantB; // v3.88 M: how far the walls let the side and the boom go in this frame, and the boom's full length (the log)
 } CamState;
 
 // 1 = a plane was hit: seg = from x y z 1, to x y z 1; plane out = nx ny nz d (the game's 0x561CD0)
@@ -362,6 +363,8 @@ static int CamPitRule(CamRayFn q, void *qctx, const float *seg, int r, float *pl
 #define CAMF_FP 2     // first person (the eye closer than CAM_WALL_MIN to the shoulder point)
 #define CAMF_FIXED 4  // no wall zoom this frame (WallZoom off, Distance 0, or no room collision loaded)
 #define CAMF_CEIL 8   // v3.64 OC364: with CAMF_WALL: the CeilingLimit, not a wall, was the nearer limit (for the log)
+#define CAMF_SIDE 16  // v3.88 M: a wall beside the player holds the Side in (from its ray, so also while the view still eases outwards)
+#define CAMF_BOOM 32  // v3.88 M: a wall behind holds the Distance in (from its ray; CAMF_WALL also stands while the view eases outwards)
 // The eye. R / F = the camera's right and forward rows (0x4FEEF0: rows right, down, forward), pos = the player's
 // position, hy = CamHeight's height, coll = the room collision file (a change snaps), collLoaded = it is loaded.
 // 0 = the eye went non-finite: the caller shows the game's camera and the state restarts behind the player.
@@ -397,6 +400,8 @@ static int CamEye(CamState *s, const CamCfg *c, const float *R, const float *F, 
     sl = fabsf(c->side);
     res = sl;
     if (!(sl < 1.0f)) CamRay(P, Sd, sl, c->margin, ray, ctx, &res, &hit);
+    if (res < sl - 1.0f) *flags |= CAMF_SIDE;  // v3.88 M
+    s->roomS = res;
     if (s->wReset) {
         s->curS = res;
     } else {
@@ -417,6 +422,8 @@ static int CamEye(CamState *s, const CamCfg *c, const float *R, const float *F, 
         if (!(res < lim)) res = lim;
         if (!(hit < lim)) hit = lim;
     }
+    if (res < wl - 1.0f && !ceilHeld) *flags |= CAMF_BOOM;  // v3.88 M
+    s->roomB = res, s->wantB = wl;
     if (s->wReset) {
         s->curB = res;
     } else if (s->curB < res || !(c->zoomIn < 1.0f)) {  // growing (or zoom in at once)
