@@ -6,7 +6,7 @@ its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_RE
 
 ## v3.90.0 (tested in game 2026-12-26)
 
-Built and tested offline, then played on 2026-12-26: it works. One fault was found: Low Mist climbs the stairs with you; v3.91.0 repairs it. This version repairs what the first test of v3.89.0 found, repairs a crash of the original game, and tidies the HUD rows and the floating menu.
+Built and tested offline, then played on 2026-12-26: it works. Two faults were found: Low Mist climbs the stairs with you, and See Through Walls can make parts of a room flicker or draw a dark oval round you (until then set it to Off); v3.91.0 repairs both. This version repairs what the first test of v3.89.0 found, repairs a crash of the original game, and tidies the HUD rows and the floating menu.
 
 **Fog**
 - **Low Mist is smooth.** The hard lines on walls, ceilings and beams are gone, and so is the cloud pattern that looked like a decal. The mist lies on the floor with a soft top edge. The air above it is clear at every Density, also at Ultra.

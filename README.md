@@ -58,7 +58,7 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 - Invisible Body no longer shows you for a moment. It hides Playable Eileen's own weapons too.
 - A crash of the original game is repaired: a Gum Head that was following the call of a monster that had just vanished could close the game.
 - Charge Ring reads Off, Charging, On, and Regen Effect reads Off, Healing, On. The floating menu always has the Flat look, and Red Remains no longer turns the HUD grey.
-- Tested in game on 2026-12-26, after the release: it works. One known fault: Low Mist climbs the stairs with you; the next version repairs it.
+- Tested in game on 2026-12-26, after the release: it works. Two known faults, both repaired in the next version: Low Mist climbs the stairs with you, and See Through Walls can make parts of a room flicker or draw a dark oval round you (until then set it to Off: Options > Controls > Camera > Steering).
 <!-- whats-new:end -->
 
 Older versions are in the [changelog](CHANGELOG.md).

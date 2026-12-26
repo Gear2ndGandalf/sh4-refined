@@ -1645,7 +1645,7 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 
 ## Details for v3.90.0 (tested in game 2026-12-26)
 
-Built and tested offline (unit tests, the build and drawn test pictures), then played on 2026-12-26: it works. One fault was found: Low Mist climbs the stairs with you; v3.91.0 repairs it. v3.90.0 repairs what the first test of v3.89.0 found, repairs a crash of the original game, and tidies the HUD rows and the floating menu.
+Built and tested offline (unit tests, the build and drawn test pictures), then played on 2026-12-26: it works. Two faults were found: Low Mist climbs the stairs with you, and See Through Walls can make parts of a room flicker or draw a dark oval round you (until then set it to Off); v3.91.0 repairs both. v3.90.0 repairs what the first test of v3.89.0 found, repairs a crash of the original game, and tidies the HUD rows and the floating menu.
 
 **Fog**
 - **Low Mist is smooth.** The hard lines on walls, ceilings and beams are gone, and so is the cloud pattern that looked like a decal. The mist lies on the floor with a soft top edge. The air above it is clear at every Density, also at Ultra.
