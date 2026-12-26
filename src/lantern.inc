@@ -39,12 +39,16 @@ static const Site kLanUse[] = {  // what they stand on
     { 0x4249D0, { 0x8B, 0x44, 0x24, 0x04, 0xA3, 0x6C, 0xA8, 0xF2, 0x00, 0xC3 }, 10 } };           // the length
 static const Site kLanRay = { 0x561CD0, { 0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x83, 0xEC, 0x24, 0x53, 0x56, 0x57 }, 12 };  // the wall test
 static int g_lanRay = -1;
+static int g_lanBad, g_lanRayBad;             // v3.91.1: faults so far (one bad read is no reason to go out for the session)
+static volatile LONG g_lanBadQ;
+#define LAN_BAD_MAX 10
 
 // ---------------------------------------------------------------- the light
 static float LanFree(void *ctx, const float a[3], const float b[3])  // the share of the way that is free (the room's collision, as Item Shine asks it)
 {
     float u, v;
     const float *const n = g_lanPlane;
+    int hit;
     (void)ctx;
     if (g_lanRay < 0) {
         g_lanRay = SiteOk(&kLanRay);
@@ -52,7 +56,15 @@ static float LanFree(void *ctx, const float a[3], const float b[3])  // the shar
     }
     if (!g_lanRay || !*(volatile DWORD *)0x12F6D74 || !*(volatile DWORD *)0x12F6D78) return 1.0f;  // (no collision loaded)
     memcpy(g_lanSeg, a, 12), memcpy(g_lanSeg + 4, b, 12), g_lanSeg[3] = g_lanSeg[7] = 1.0f;
-    if (!((int(__cdecl *)(const float *, float *))0x561CD0)(g_lanSeg, g_lanPlane)) return 1.0f;
+    __try {  // v3.91.1: the walls of a room that is being read: the light stands free for this picture
+        if (!DrkRoomStands()) return 1.0f;
+        hit = ((int(__cdecl *)(const float *, float *))0x561CD0)(g_lanSeg, g_lanPlane);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (++g_lanRayBad >= LAN_BAD_MAX) g_lanRay = 0;
+        if (LogQuota(&g_lanBadQ, 20)) Log("lantern: a fault while the walls were asked (%d of %d): %s", g_lanRayBad, LAN_BAD_MAX, g_lanRay ? "not pulled back from walls in this picture" : "not pulled back from walls for this session");
+        return 1.0f;
+    }
+    if (!hit) return 1.0f;
     u = n[0] * a[0] + n[1] * a[1] + n[2] * a[2] + n[3], v = n[0] * b[0] + n[1] * b[1] + n[2] * b[2] + n[3];
     if ((u < 0.0f) == (v < 0.0f) || u == v) return 1.0f;
     return u / (u - v);
@@ -114,6 +126,10 @@ static void LanFrame(void)  // dark.inc: once a picture, only while the darkness
         g_lanIn.live = phase != 2;
         if (phase != 2) s_scene = phase == 1;
         g_lanIn.scene = s_scene, g_lanIn.flicker = (float)g_lanFlick / 100.0f;
+        if (!*(volatile int *)0xFD6C78) {  // v3.91.1: the next room is being read, or a look at another place: the flame stands still
+            if (!g_lan.have) return;
+            g_lanIn.live = 0;
+        }
         if (g_lanIn.live || !g_lan.have) LanLook(&g_lanIn);
         LanStep(&g_lan, &g_lanIn, LanFree, NULL, &o);
         if (!o.on) return;
@@ -126,7 +142,9 @@ static void LanFrame(void)  // dark.inc: once a picture, only while the darkness
                  g_lan.ahead, 100.0f * g_lan.k, o.r);
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        LanStop("while the lantern's place was worked out");
+        g_drkCarry.on = 0, g_lan.have = 0;  // v3.91.1: dark for this picture; the next one looks for her place anew
+        if (++g_lanBad >= LAN_BAD_MAX) LanStop("while the lantern's place was worked out, for the tenth time");
+        else if (LogQuota(&g_lanBadQ, 20)) Log("lantern: a fault while its place was worked out (%d of %d): not lit in this picture", g_lanBad, LAN_BAD_MAX);
     }
 }
 

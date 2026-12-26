@@ -36,7 +36,7 @@ static int MhPvKind(void)
 {
     const int a = MhPvArg();
     if (PvwOnBelt(MhPvRow())) return MPV_BELT;  // v3.91 LOOK
-    return PvwKind(a == MO(MOG_HB, HB_K_CURSE), a == MO(MOG_HB, HB_K_BARS) || a == MO_BAROP, HudRowGet(HUDR_STYLE) == HSS_STOCK);
+    return PvwKind(a == MO(MOG_HB, HB_K_CURSE), a == MO(MOG_HB, HB_K_BARS) || a == MO_BAROP || a == MO_BARPLACE /* v3.91.1 */, HudRowGet(HUDR_STYLE) == HSS_STOCK);
 }
 static int MhPvSample(HstBatch *b, const HstLook *l, float x0, float y0, float x1, float y1)  // 1 = drawn; 0 = MhSample's plus is the sample
 {

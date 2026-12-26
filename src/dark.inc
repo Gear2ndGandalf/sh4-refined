@@ -195,6 +195,17 @@ static int DrkViews(const BYTE *m, const DsHome *h)  // the parts of a room's mo
     }
     return n;
 }
+// v3.91.1: the room stands. While a door's next room loads (about 0.1 s) the room's number is the new one already, but the model and the collision
+// are still the old room's places, with the new files being read over them. The game stops drawing the room for just that time: [FD6C78] is 0 from
+// the door on and 1 right after 0x4F0910 has put the new files in place (RoomInitLoad 0x4F0AC0). Its collision file has to be a whole one too
+static int DrkRoomStands(void)
+{
+    const BYTE *const c = *(const BYTE *const volatile *)0x12F6D70;
+    if (!*(volatile int *)0xFD6C78) return 0;
+    if (!c) return 1;  // (a room without collision)
+    return *(const WORD *)c == 0xFF11 && *(volatile DWORD *)0x12F6D74 == (DWORD)(ULONG_PTR)c + *(const DWORD *)(c + 4) &&
+           *(volatile DWORD *)0x12F6D78 == (c[2] & 2 ? (DWORD)(ULONG_PTR)c + *(const DWORD *)(c + 8) : 0u);
+}
 static void DrkRoom(void)  // D4: a new room, its statistics (once)
 {
     const BYTE *const a = DrkModel(0), *const b = DrkModel(1);
@@ -283,7 +294,8 @@ static void DrkFrame(void)
         if (LogQuota(&g_drkQ, 10)) LogV("darkness: %s (phase %d, filter %d)", gate ? "drawn" : "lifted, the game's own light", *(volatile int *)0xFD5C20, PpFilterNow());
     }
     if (!gate || !DEV || !DrkShader(DEV)) return;
-    DrkRoom();
+    if (*(volatile int *)0xFD6C78) DrkRoom();
+    else if (!g_drkRoom.have) return;  // v3.91.1: (a room is being read; a look through a peephole keeps the numbers of the room she is in)
     DrkLamps();
     g_drkCarry.on = 0;
     LanFrame();

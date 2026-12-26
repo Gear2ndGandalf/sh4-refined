@@ -494,8 +494,7 @@ int main(int argc, char **argv)
     Shapes(&b, g_v, icon), Shapes(&b2, g_v2, icon);
     d->draws = 0;
     CHECK(HstDrawIn(d, &b, &look) == 1 && HstDrawIn(d, &b2, &look) == 1 && d->draws == 8, "HstDrawIn twice");
-    CHECK(d->s.rs[9] == 1 && d->s.rs[27] == 0 && !d->s.ps && !d->s.tex[0] && d->s.rs[52] == 0, "HstDrawIn leaves FxBase's states");
-    DvSetRs(d, 9, s0.s.rs[9]);  // (the caller's own state that FxSave does not keep)
+    CHECK(d->s.rs[9] == 2 && d->s.rs[27] == 0 && !d->s.ps && !d->s.tex[0] && d->s.rs[52] == 0, "HstDrawIn leaves FxBase's states");
     FxRestore(d, &sv);
     CHECK(Same(d, &s0), "after the caller's restore"); WhatDiffers(d, &s0);
     Shapes(&b, g_v, icon), Shapes(&b2, g_v2, icon);

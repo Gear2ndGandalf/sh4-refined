@@ -20,6 +20,7 @@ out = [
     cut('items_draw.inc', 'typedef HRESULT(STDMETHODCALLTYPE *SpCreateTex_t)', 'SPV_GETPS = 89 };'),
     cut('items_draw.inc', 'typedef struct { float x, y, z, rhw; DWORD c; float u, v; } SpVtx;', '\n'),
     cut('screenfx.inc', 'typedef struct { float x, y, z, rhw; DWORD c; float t[4][2]; } FxVtx4;', '\n'),
+    cut('screenfx.inc', 'static const DWORD kFxRs[] = {', '};\n') + cut('screenfx.inc', 'static const DWORD kFxRsSet[] = {', '};\n'),  # v3.91.1 SMG
     cut('dof.inc', 'static HRESULT DofQuadZ(', '\n}\n'),
     cut('dof.inc', 'typedef struct {\n    float yh;                            // the horizon', '} FogCplxFrameT;\n'),
     cut('dof.inc', 'static HRESULT FogCplxStrip(', '\n}\n'),

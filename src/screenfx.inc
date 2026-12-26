@@ -1162,9 +1162,11 @@ static int FxOnBackBuffer(void *dev)
 static const DWORD kFxRs[] = { 7 /*ZENABLE*/, 14 /*ZWRITEENABLE*/, 15 /*ALPHATESTENABLE*/, 19 /*SRCBLEND*/, 20 /*DESTBLEND*/,
                                22 /*CULLMODE*/, 23 /*ZFUNC*/, 27 /*ALPHABLENDENABLE*/, 28 /*FOGENABLE*/,
                                29 /*SPECULARENABLE*/, 52 /*STENCILENABLE*/, 137 /*LIGHTING*/, 168 /*COLORWRITEENABLE*/,
-                               171 /*BLENDOP*/, 128 /*WRAP0*/, 129, 130, 131 /*WRAP3*/ };
+                               171 /*BLENDOP*/, 128 /*WRAP0*/, 129, 130, 131 /*WRAP3*/, 9 /*SHADEMODE*/ };
 // COLORWRITEENABLE 7 (RGB): the back buffer's alpha is never written by our draws
-static const DWORD kFxRsSet[] = { 0, 0, 0, 2 /*ONE*/, 1 /*ZERO*/, 1 /*NONE*/, 8 /*ALWAYS*/, 0, 0, 0, 0, 0, 7, 1 /*ADD*/, 0, 0, 0, 0 };
+// v3.91.1 SMG: SHADEMODE Gouraud: the game's flat pictures (its PRIM bit 3 clear, 0x403870: the submachine gun's muzzle flash 0x445160) leave
+// the device flat, and Low Mist was then drawn in hard triangles for as long as she fired
+static const DWORD kFxRsSet[] = { 0, 0, 0, 2 /*ONE*/, 1 /*ZERO*/, 1 /*NONE*/, 8 /*ALWAYS*/, 0, 0, 0, 0, 0, 7, 1 /*ADD*/, 0, 0, 0, 0, 2 /*GOURAUD*/ };
 static const BYTE kFxTss[][2] = {
     { 0, 1 }, { 0, 2 }, { 0, 3 }, { 0, 4 }, { 0, 5 }, { 0, 6 }, { 0, 11 }, { 0, 13 }, { 0, 14 }, { 0, 16 }, { 0, 17 },
     { 0, 18 }, { 0, 24 },

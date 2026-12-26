@@ -128,7 +128,7 @@ static const MfRow kR[4] = { { "Dial", "h", 0, MF_DIAL, 0, 0, 0, 300, 10, 50, 10
                              { "Go", "h", 0, MF_ACTION, 1, MFR_QUEUED, 0, 0, 0, 0, -1, NULL, NULL, NULL, NULL, 2 }, { "Switch", "h", 0, MF_SWITCH, 0, 0, 0, 1, 1, 1, 0, NULL, VGet, VSet, NULL, 3 } };
 static int g_pvRows; static const MfRow *PvRow(int i);  // v3.88 P
 static void MfRowsInit(void) {} static const MfRow *MfRowAt(int p, int i) { if (g_pvRows) return PvRow(i); (void)p; if (g_boom == 1) { g_boom = 0; RaiseException(0xE0000001, 0, 0, NULL); } return &kR[i]; }
-static int MfRowsWait(void) { return 0; } static void MfRowsTick(void) { } static int MfRowCount(int p) { (void)p; return g_pvRows == 3 ? 8 : 4; } static void MfPageBuild(int p) { (void)p; } static int MrIdxOf(int a) { return a & 0xFFFF; } static void McDenied(int a, int i, const char *w) { (void)a; (void)i; (void)w; } static int MfRowAct(const MfRow *r) { (void)r; ++g_acts; MfCloseSoon(); return 1; }
+static int MfRowsWait(void) { return 0; } static void MfRowsTick(void) { } static int MfRowCount(int p) { (void)p; return g_pvRows == 3 ? 8 : g_pvRows == 1 ? 5 /* menupv_host.h PR_N */ : 4; } static void MfPageBuild(int p) { (void)p; } static int MrIdxOf(int a) { return a & 0xFFFF; } static void McDenied(int a, int i, const char *w) { (void)a; (void)i; (void)w; } static int MfRowAct(const MfRow *r) { (void)r; ++g_acts; MfCloseSoon(); return 1; }
 static int g_lastN, g_peakN, g_lostN;
 static void PvSee(const HstBatch *b);  // v3.88 P
 static HstVtx g_shot[MF_VTX]; static HstSeg g_shotSeg[HST_SEG_MAX]; static int g_shotN, g_shotSegN, g_shotStyle;  // v3.90 HUD: the last frame

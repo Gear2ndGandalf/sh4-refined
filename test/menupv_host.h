@@ -3,7 +3,7 @@
 // window. Part 2 (PVH_PART2) stands after it: the checks. With /DMENUPV_BASE it builds on the sources before v3.88 (to see it fail there).
 #ifndef PVH_PART2
 #define MO(g, i) ((g) << 8 | (i))              // (menurows.inc)
-enum { MOG_SUB = 6, MOG_HB = 8, MOG_HUD = 9 /* v3.91 LOOK */, MO_BAROP = MO(10, 8), MO_OTHER = 0x900 };
+enum { MOG_SUB = 6, MOG_HB = 8, MOG_HUD = 9 /* v3.91 LOOK */, MO_BAROP = MO(10, 8), MO_BARPLACE = MO(10, 11) /* v3.91.1 */, MO_OTHER = 0x900 };
 enum { SUB_SIZE, SUB_COLOUR, SUB_EDGE, SUB_BOX };  // (sh4windowmod.c)  // v3.91 ROWS: + Edge, Box
 enum { MO_SUBS = MO(10, 60) };                 // v3.91 ROWS (menurows.inc: the Subtitles switch)
 static BYTE g_pvCfg[0x24];                     // v3.91 ROWS (the game's options; byte 0x12 = subtitles)
@@ -28,7 +28,7 @@ static unsigned HudCursorRgb(int item) { return HudCurRgb(HudRowGet(item ? HUDR_
 #include "../src/menupv.inc"
 #endif
 static float PvGet(int a) { (void)a; return 0; } static void PvSet(int a, float v, int s) { (void)a, (void)v, (void)s; }
-enum { PR_BAROP, PR_OTHER, PR_CURSE, PR_BARS };
+enum { PR_BAROP, PR_OTHER, PR_CURSE, PR_BARS, PR_PLACE, PR_N };
 // v3.91 LOOK: the HUD's rows, by their HUDR_* number, as menurows.inc makes them
 static float MrGet(int a) { return (float)HudRowGet(a & 0xFF); }
 static const char *PvWhy(int a) { return HudSetWhy(a & 0xFF, HudRowGet(HUDR_STYLE), HudRowGet(HUDR_BELT)) ? "grey" : NULL; }
@@ -46,18 +46,19 @@ static const MfRow *PvHud(int i)
 static unsigned g_pvFind; static int g_pvFound;       // how many corners of the last frame have this very colour
 static const MfRow *PvRow(int i)
 {
-    static const MfRow k[4] = { { "Bar Opacity", "h", 0, MF_DIAL, 0, 0, 0, 100, 10, 50, 100, "%", PvGet, PvSet, NULL, MO_BAROP }, { "Other", "h", 0, MF_BAR, 0, 0, 0, 100, 1, 10, 0, NULL, PvGet, PvSet, NULL, MO_OTHER },
-        { "Curse Meter", "h", 0, MF_BAR, 0, 0, 0, 2, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO(MOG_HB, HB_K_CURSE) }, { "Health Bars", "h", 0, MF_BAR, 0, 0, 0, 2, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO(MOG_HB, HB_K_BARS) } };
+    static const MfRow k[PR_N] = { { "Bar Opacity", "h", 0, MF_DIAL, 0, 0, 0, 100, 10, 50, 100, "%", PvGet, PvSet, NULL, MO_BAROP }, { "Other", "h", 0, MF_BAR, 0, 0, 0, 100, 1, 10, 0, NULL, PvGet, PvSet, NULL, MO_OTHER },
+        { "Curse Meter", "h", 0, MF_BAR, 0, 0, 0, 2, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO(MOG_HB, HB_K_CURSE) }, { "Health Bars", "h", 0, MF_BAR, 0, 0, 0, 2, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO(MOG_HB, HB_K_BARS) },
+        { "Bar Place", "h", 0, MF_BAR, 0, 0, 0, 1, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO_BARPLACE } };
     static const MfRow sub[4] = { { "Dial", "h", 0, MF_DIAL, 0, 0, 0, 100, 10, 50, 100, "%", PvGet, PvSet, NULL, 1 }, { "Subtitle Edge", "h", 0, MF_BAR, 0, 0, 0, 3, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO(MOG_SUB, 2) },
         { "Subtitle Size", "h", 0, MF_BAR, 0, 0, 0, 3, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO(MOG_SUB, SUB_SIZE) }, { "Subtitle Colour", "h", 0, MF_BAR, 0, 0, 0, 8, 1, 1, 0, NULL, PvGet, PvSet, NULL, MO(MOG_SUB, SUB_COLOUR) } };
-    return g_pvRows == 3 ? PvHud(i) : g_pvRows == 2 ? &sub[i & 3] : &k[i & 3];
+    return g_pvRows == 3 ? PvHud(i) : g_pvRows == 2 ? &sub[i & 3] : &k[i % PR_N];
 }
 // what the last frame drew: in the window's sample box, beside the window; user pictures; anything off the screen
-static float g_pvWin[4], g_pvBox[4], g_pvWant[4]; static int g_pvIn, g_pvOut, g_pvUser, g_pvOff; static double g_pvAlpha;
+static float g_pvWin[4], g_pvBox[4], g_pvWant[4]; static int g_pvIn, g_pvOut, g_pvUser, g_pvOff, g_pvRight /* corners in the box's right fifth */; static double g_pvAlpha;
 static void PvSee(const HstBatch *b)
 {
     int i, s;
-    g_pvIn = g_pvOut = g_pvUser = g_pvOff = 0, g_pvAlpha = 0;
+    g_pvIn = g_pvOut = g_pvUser = g_pvOff = g_pvRight = 0, g_pvAlpha = 0;
     for (g_pvFound = i = 0; i < b->n; ++i) g_pvFound += b->v[i].c == g_pvFind;
     for (s = 0; s < b->nseg; ++s) g_pvUser += b->seg[s].tex == HST_USER;
     for (i = 0; i < b->n; ++i) {
@@ -65,7 +66,7 @@ static void PvSee(const HstBatch *b)
         if (!b->v[i].c) continue;              // (the outer, empty edge of a shadow)
         if (g_pvWant[3] > 0 && !(x >= g_pvWin[0] - 20 * g_h / 720 && x <= g_pvWin[2] + 20 * g_h / 720) && (x < g_pvWant[0] - 20 * g_h / 720 || x > g_pvWant[2] + 20 * g_h / 720 || y < g_pvWant[1] - 20 * g_h / 720 || y > g_pvWant[3] + q)) ++g_pvOff;  // (out of its own box)
         if (x < -1 || y < -1 || x > g_w + 1 || y > g_h + 1) ++g_pvOff;
-        if (g_pvBox[3] > 0 && x >= g_pvBox[0] && x <= g_pvBox[2] && y >= g_pvBox[1] && y <= g_pvBox[3]) ++g_pvIn, g_pvAlpha += b->v[i].c >> 24;
+        if (g_pvBox[3] > 0 && x >= g_pvBox[0] && x <= g_pvBox[2] && y >= g_pvBox[1] && y <= g_pvBox[3]) ++g_pvIn, g_pvRight += x > g_pvBox[0] + 0.8f * (g_pvBox[2] - g_pvBox[0]), g_pvAlpha += b->v[i].c >> 24;
         else if (x < g_pvWin[0] - 20 * g_h / 720 || x > g_pvWin[2] + 20 * g_h / 720) ++g_pvOut, g_pvAlpha += b->v[i].c >> 24;  // (the window's shadow stays nearer)
     }
 }
@@ -100,6 +101,8 @@ static void PvHost(void)
     g_hb[HB_K_CURSE] = HB_CMV_OFF, a = PvN(PR_CURSE), g_hb[HB_K_CURSE] = HB_CMV_ON, b = PvN(PR_CURSE), g_hb[HB_K_CURSE] = HB_CMV_WITH, c = PvN(PR_CURSE); T(a != b && b != c && a != c && a != plus && b != plus);
     g_hb[HB_K_BARS] = 0, a = PvN(PR_BARS), g_hb[HB_K_BARS] = 1, b = PvN(PR_BARS), g_hb[HB_K_BARS] = 2, c = PvN(PR_BARS); T(a > 0 && a < b && b < c && a != plus);
     k = PvN(PR_BAROP); T(k == c); al = g_pvAlpha, g_pvX[HBX_OPAC] = 9, PvAim(PR_BAROP); T(g_pvAlpha < al * 0.98); g_pvX[HBX_OPAC] = 0;
+    // v3.91.1: Bar Place shows the same three figures: the bars over them, or listed in the corner (the user: "have it show us a preview of Bar Place")
+    a = PvN(PR_PLACE); T(a == c && a != plus); g_pvX[HBX_PLACE] = HBP_HUD, b = PvN(PR_PLACE), k = PvN(PR_BARS); T(b > 0 && b == k && b != plus); PvAim(PR_PLACE), a = g_pvRight; g_pvX[HBX_PLACE] = 0, PvAim(PR_PLACE); T(a > g_pvRight + 20);
     // ---- Style Stock: the game's own picture for the other rows, v3.90 HUD (the user, 2026-12-25): with Playable Eileen On too; no picture: words
     g_hudV[HUDR_STYLE] = HSS_STOCK;
     memset(g_pvBank, 0, sizeof g_pvBank), *(short *)g_pvBank = 1, g_pvBank[4] = 0x40, g_pvBank[5] = 0x60, ((WORD *)g_pvBank)[0x20] = 256, ((WORD *)g_pvBank)[0x22] = 256, g_pvBank[(0x60 + 0x0C) / 4] = 0x20, g_pvBank[(0x80 + 0x1C) / 4] = 0x1234;
@@ -112,7 +115,7 @@ static void PvHost(void)
     k = g_draws; g_mhUi.hide = 1, PvAim(PR_CURSE); T(g_draws == k && !g_pvIn && !g_pvOut); g_mhUi.hide = 0;
     Pad(1, 1), Tick(1), Pad(1, 0), Tick(4); T(!MfOpen()); k = g_draws; MfDraw(); T(g_draws == k);
     // ---- every picture and size: the box is in the window or beside it, whole, on the screen, over nothing of the window; nothing is lost
-    for (i = 0; i < 8; ++i) for (z = 0; z < 3; ++z) for (k = 0; k < 4; ++k) {
+    for (i = 0; i < 8; ++i) for (z = 0; z < 3; ++z) for (k = 0; k < PR_N; ++k) {
         g_w = kS[i].w, g_h = kS[i].h, g_mhSize = kZ[z], g_lostN = 0; PvOpen(MFP_HUD, 1);
         PvAim(k); if (!(g_pvIn + g_pvOut > 20 && !g_pvOff && !g_lostN)) printf("  %gx%g at %d %%, row %d: in %d beside %d off %d lost %d\n", g_w, g_h, kZ[z], k, g_pvIn, g_pvOut, g_pvOff, g_lostN);
         T(g_pvIn + g_pvOut > 20); T(!g_pvOff && !g_lostN); T((g_pvBox[3] > 0) == (g_pvOut == 0)); beside += g_pvOut > 0;

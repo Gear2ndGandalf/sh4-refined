@@ -40,6 +40,7 @@ static int g_draws, g_badCover, g_firstA, g_nan;
 static float g_lastZ[64];
 static int g_mist;  // v3.90 FOG: Low Mist: a slice is not drawn where it is clear: at most once a pixel
 static double g_blend;  // v3.90 FOG: pixels blended
+static DWORD g_shadeIn;  // v3.91.1 SMG: the SHADEMODE the game's last draw left on the device (1 = flat: Eileen's muzzle flash), 0 = as created
 static float Smp(const unsigned char *g_noiseA, float u, float v)
 {
     const float x = u * FOG_NOISE_N - 0.5f, y = v * FOG_NOISE_N - 0.5f, fx = x - floorf(x), fy = y - floorf(y);
@@ -50,6 +51,7 @@ static void Tri(const BYTE *v0, const BYTE *v1, const BYTE *v2, int tex4)
 {
     const float *a = (const float *)v0, *b = (const float *)v1, *c = (const float *)v2;
     const double ar = (double)(b[0] - a[0]) * (c[1] - a[1]) - (double)(c[0] - a[0]) * (b[1] - a[1]);
+    const BYTE *const k0 = v0, *const k1 = g_rs[9] == 1 ? v0 : v1, *const k2 = g_rs[9] == 1 ? v0 : v2;  // v3.91.1 SMG: flat: the first corner's colour
     int x, y, x0, x1, y0, y1, k;
     if (ar == 0.0) return;
     x0 = (int)floorf(min(a[0], min(b[0], c[0]))), x1 = (int)ceilf(max(a[0], max(b[0], c[0])));
@@ -70,7 +72,7 @@ static void Tri(const BYTE *v0, const BYTE *v1, const BYTE *v2, int tex4)
         }
         ++g_blend;
 #define CH(p, sh) ((double)(((const DWORD *)(p))[4] >> (sh) & 255))
-        al = (CH(v0, 24) * s + CH(v1, 24) * u + CH(v2, 24) * v) / 255.0;
+        al = (CH(k0, 24) * s + CH(k1, 24) * u + CH(k2, 24) * v) / 255.0;
         sh = 1.0;
         if (tex4 && g_tex[0] && g_op[0] == 4) {  // v3.89 FB: with perspective (rhw); a type's brightness beside its alpha
             const double w = 1.0 / (a[3] * s + b[3] * u + c[3] * v);
@@ -80,7 +82,7 @@ static void Tri(const BYTE *v0, const BYTE *v1, const BYTE *v2, int tex4)
                 if (g_cop[k] == 4) sh *= Smp(g_noiseTC, tu, tv);
             }
         }
-        for (k = 0; k < 3; ++k) g_fb[y][x][k] = (int)(g_fb[y][x][k] * (1 - al) + (CH(v0, 8 * k) * s + CH(v1, 8 * k) * u + CH(v2, 8 * k) * v) * sh * al + 0.5);
+        for (k = 0; k < 3; ++k) g_fb[y][x][k] = (int)(g_fb[y][x][k] * (1 - al) + (CH(k0, 8 * k) * s + CH(k1, 8 * k) * u + CH(k2, 8 * k) * v) * sh * al + 0.5);
     }
 }
 static HRESULT STDMETHODCALLTYPE DDrawUP(void *d, DWORD type, UINT n, const void *q, UINT stride)
@@ -108,7 +110,7 @@ static HRESULT STDMETHODCALLTYPE DSetTSS(void *d, DWORD s, DWORD t, DWORD v) { (
 static void *g_vt[128], **g_dev = g_vt;
 static int LogQuota(volatile LONG *n, LONG m) { return InterlockedIncrement(n) <= m; }
 static void LogAnomaly(const char *t, const char *f, ...) { (void)t, (void)f; ++g_fail; printf("FAIL: an anomaly was logged\n"); }
-static int DofCtxSave(void *d, void *c, int x) { (void)d, (void)c, (void)x; return 1; }
+static int DofCtxSave(void *d, void *c, int x) { (void)d, (void)c, (void)x, g_rs[9] = g_shadeIn; return 1; }
 static void DofCtxRestore(void *d) { (void)d; memset(g_rs, 0, sizeof g_rs); }
 static float DofDepthAt(float w, float p22, float p32) { return w > 0.0f ? p22 + p32 / w : 0.0f; }
 #define DOF_HOLE_W 30000.0f
@@ -145,6 +147,8 @@ static void *Mem(DWORD a)
     return a == 0xF4E720 ? (void *)g_mV : a == 0xF4E760 ? (void *)g_mP : a == 0x10A0F60 ? (void *)g_mFeet : a == 0xFD5A90 ? (void *)&g_mStage : a == 0xFD5A94 ? (void *)&g_mRoom :
            a == 0x12F6D70 ? (void *)&g_mColl : a == 0xFD6C80 ? (void *)&g_mRoomN : (void *)&g_mPhase;
 }
+static int g_mStands = 1;  // v3.91.1: the room is read in and drawn (dark.inc)
+static int DrkRoomStands(void) { return g_mStands; }
 static void Log(const char *f, ...) { (void)f; ++g_fail; printf("FAIL: a fault was logged\n"); }
 static void LogV(const char *f, ...) { (void)f; }
 static float FogFrameAlphaAt(float w) { (void)w; return 0.5f; }
@@ -152,7 +156,12 @@ static float FogSpriteFactor(float w) { (void)w; return 1.0f; }
 #define QueryPerformanceCounter(t) ((t)->QuadPart = g_clock)
 #include "out/fogdraw_slice.h"
 #undef QueryPerformanceCounter
-static void DofFlatStates(void *d) { (void)d, g_vs = 0x144, g_tex[0] = g_tex[1] = NULL, g_op[0] = 2, g_op[1] = 1, g_cop[0] = 2, g_cop[1] = 1, g_rs[52] = 0; }
+static void DofFlatStates(void *d)  // v3.91.1 SMG: the render states of the shipped table (screenfx.inc FxBase)
+{
+    int i;
+    for (i = 0; i < (int)(sizeof kFxRs / sizeof kFxRs[0]); ++i) g_rs[kFxRs[i]] = kFxRsSet[i];
+    (void)d, g_vs = 0x144, g_tex[0] = g_tex[1] = NULL, g_op[0] = 2, g_op[1] = 1, g_cop[0] = 2, g_cop[1] = 1;
+}
 static void Cam(float pw, float tanY, float asp, float pitch, float eyeH, float V[16], float P[16], float feet[3])
 {
     const float s = sinf(pitch), c = cosf(pitch);
@@ -740,6 +749,55 @@ static void TestLowEye(float p22, float p32, int sheet)
     }
     g_mRoomN = 100;
 }
+// v3.91.1 SMG: the game's flat pictures (the submachine gun's muzzle flash 0x445160: PRIM 0x156, bit 3 clear) leave SHADEMODE flat on the device:
+// every kind of fog has to look the same as without them, not in hard triangles
+static void TestShade(float p22, float p32)
+{
+    static const float kEye[3] = { 330, 150, 80 };
+    static int was[H][W][3];
+    int ty, e, x, y, k;
+    g_stC.n = 0, CmQuad(&g_stC, -700, -1500, 700, 3000, 0, 0), g_mColl = (DWORD)(size_t)CmFile(&g_stC), g_stSkip = 0;
+    printf("after a flat picture of the game's, pixels of each fog that change:");
+    for (ty = 0; ty < FTY_N; ++ty) {
+        int n = 0, most = 0, fog = 0;
+        for (e = 0; e < 3; ++e) {
+            LeCam(kEye[e], 0), g_mRoomN = 0, LeTrace(1);
+            g_shadeIn = 2, StFrame(ty, FOGW_ULTRA, 0, 0, 0.0f, 1, p22, p32), memcpy(was, g_fb, sizeof was);
+            g_shadeIn = 1, StFrame(ty, FOGW_ULTRA, 0, 0, 0.0f, 1, p22, p32), g_mRoomN = 100;
+            for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) for (k = 0; k < 3; ++k) {
+                const int d = abs(g_fb[y][x][k] - was[y][x][k]);
+                n += d > 0, most = d > most ? d : most, fog += g_fb[y][x][k] != 0;
+            }
+        }
+        g_shadeIn = 0;
+        printf(" %d (%d)", n, most);
+        CHECK(fog > 1000, "type %d is drawn at all", ty);
+        CHECK(!n, "type %d: a flat picture before the fog changes %d values, by up to %d", ty, n, most);
+    }
+    printf("\n");
+}
+// v3.91.1: a door while the fog is drawn: the next room's file is there in part (its head is the final one, its polygons are not). Its floors are read
+// when it stands, and are then the same as without the door
+static void TestDoor(void)
+{
+#ifdef FOGFLOOR_SIM_H
+    static unsigned char file[sizeof g_stC.f];
+    static FflRoom want;
+    const float feet[3] = { 0, 0, 0 };
+    unsigned i;
+    StRoom(), g_mRoom = 5, g_mRoomN = 100, g_mStands = 1, g_dofQf.QuadPart = 1000000;
+    ++g_fxFrame, FogFloorStep(feet), want = g_fogFlr;
+    CHECK(want.ok && want.polys > 10, "the room's floors: %d", want.polys);
+    memcpy(file, g_stC.f, sizeof file);
+    g_mRoom = 6, g_mStands = 0;
+    for (i = 0; i < 40; ++i) ((unsigned *)g_stC.f)[16 + i * 16 + 1] = 0xCDCDCDCDu, *(float *)(g_stC.f + 64 + 64 * i + 20) = -3000.0f;  // (half read)
+    for (i = 0; i < 4; ++i) { ++g_fxFrame, FogFloorStep(feet); CHECK(!g_fogFlr.ok, "a room being read in: no floors taken from it"); }
+    memcpy(g_stC.f, file, sizeof file), g_mStands = 1;
+    ++g_fxFrame, FogFloorStep(feet);
+    CHECK(g_fogFlr.ok && g_fogFlr.polys == want.polys && !memcmp(&g_fogFlr, &want, sizeof want), "it stands: its own floors (%d of %d)", g_fogFlr.polys, want.polys);
+    g_mRoom = 1;
+#endif
+}
 int main(int argc, char **argv)
 {
     static float work[FOG_NOISE_N * FOG_NOISE_N], sw[H][W];
@@ -751,6 +809,7 @@ int main(int argc, char **argv)
     g_proj_[10] = p22, g_proj_[14] = p32;
     FogNoiseFill(FOG_NOISE_SEED, g_noiseA, work);
     for (i = 0; i < FOG_GRID_N; ++i) for (k = 0; k < 3; ++k) g_fogGridCopy.near_[i][k] = (unsigned char)((i * 7 + k * 40) % 90), g_fogGridCopy.far_[i][k] = (unsigned char)((i * 3) % 60);
+    if (argc > 2 && argv[2][0] == 'f') { TestShade(p22, p32), TestDoor(); printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }
     if (argc > 2) { TestLowEye(p22, p32, argv[2][0] == 's'); printf("%d checks, %d failed\n", g_n, g_fail); return g_fail != 0; }  // (out\fogdraw_test x p: this part alone; x s: + its pictures)
     TestFloorPicture(p22, p32);
     TestTypes(p22, p32);  // v3.89 FB
@@ -758,6 +817,8 @@ int main(int argc, char **argv)
     TestDarkFog(p22, p32);  // v3.91 GLOW
     (void)argv, TestStairs(p22, p32, argc == 2);  // v3.91 STAIRS
     TestLowEye(p22, p32, 0);  // v3.91 MIST
+    TestShade(p22, p32);  // v3.91.1 SMG
+    TestDoor();
 #ifdef FOG_WAVE_MID
     for (wave = 0; wave < 2; ++wave)
 #endif

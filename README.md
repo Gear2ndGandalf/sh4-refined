@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.91.0 (new, not yet tested in game; the last tested version is v3.90.0)**
+**Current version: v3.91.1 (new, not yet tested in game; the last tested version is v3.90.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,14 +52,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.91.0** brings a true Darkness with a Lantern, repairs See Through Walls and Low Mist, and adds a floating menu with 13 tabs and new cheats.
+**v3.91.1** repairs See Through Walls, the Lantern and the fog after the first play of v3.91.0.
 
-- Darkness is new: what no lamp, candle or window lights sinks towards black, people and items too. Its step Pitch Black takes away all the light of the rooms and the Bloom. If you had Darkness on, the picture will look different.
-- The Lantern gives you a small light at your side while Darkness is on, and it throws your shadow.
-- See Through Walls works like the one in the Cheat Table: no parts of a room vanish or flicker, and there is no dark oval.
-- Low Mist no longer follows you up and down stairs, and no longer goes flat when a low camera looks up.
-- The floating menu has a new layout with 13 tabs, a Menu Size row, and many settings that were only in Options.
-- New optional cheats, such as Safe Room 302, Hold to Fire, Enemy Size and Choose Ending, and new HUD looks and cursor colours.
+- See Through Walls opens only what really hides you, at once and completely. Far walls stay, so you no longer look out of the map.
+- The Lantern no longer stays dark after a door.
+- Low Mist keeps its soft look when Eileen fires her submachine gun.
+- The Bar Place row in the floating menu has a sample now.
 - Not yet tested in game. The last tested version is v3.90.0.
 <!-- whats-new:end -->
 

@@ -254,6 +254,52 @@ static void TestDraw(void)
     ShCompose(&g_dev, &pl, NULL, 0x3C204060, 640, 480, -1e9f, 1e9f, 15, 85, NULL), g_shLan.on = 0;
     CK(fabsf(g_psc[1][3] * ShCore(ShNormT(0x3C / 255.0f, ShNormC(0x3C / 255.0f))) - .75f) < 1e-4f && fabsf(g_psc[2][2] - .5f * 0x60 / 255.0f) < 1e-6f, "Soft: inside %f", g_psc[1][3]);
 }
+// v3.91.1 (the user, 2026-12-26: "upon entering the next room it ceased to work"): a door. The room's number changes at once; for about 0.1 s the
+// game does not draw the room ([FD6C78] 0), its collision is still the old file's place, and the new file is read over it. The game's own wall test
+// 0x561CD0 runs here, over a tree whose links lead nowhere
+static __declspec(align(16)) BYTE g_coll[0x200];
+static void Coll(DWORD link)  // a file with one tree: a plane beside her, both sides empty (link 0) or leading to link
+{
+    float *const n = (float *)(g_coll + 0x100);
+    memset(g_coll, 0, sizeof g_coll);
+    *(WORD *)g_coll = 0xFF11, g_coll[2] = 2, D(g_coll + 4) = 0x80, D(g_coll + 8) = 0x100;
+    n[0] = 1, n[3] = 1e6f, D(n + 4) = D(n + 5) = link;
+    D(0x12F6D70) = (DWORD)(ULONG_PTR)g_coll, D(0x12F6D74) = (DWORD)(ULONG_PTR)g_coll + 0x80, D(0x12F6D78) = (DWORD)(ULONG_PTR)g_coll + 0x100;
+}
+static int AtHer(void) { const float x = g_drkCarry.p[0] - F(0x10A0F60)[0], z = g_drkCarry.p[2] - F(0x10A0F60)[2]; return g_drkCarry.on && x * x + z * z < 70 * 70; }
+static void TestDoor(void)
+{
+    const float x0 = F(0x10A0F60)[0];
+    int i, lit = 0;
+    float d;
+    g_lanFault = 0, g_lanRay = -1, D(0xFD5A90) = 2, D(0xFD5A94) = 1, D(0xFD6C78) = 1, FxrSet(FXR_DARK, DS_HIGH, 1), FxrSet(FXR_LANT, LAN_LONG, 1), Coll(0), Lit(), Next(3);
+    CK(AtHer() && g_lanRay == 1 && !g_lanRayBad, "lit in the first room, the walls are asked");
+    D(0xFD5A94) = 2, D(0xFD6C78) = 0, Coll(0x36000000);  // through the door
+    for (i = 0; i < 6; ++i) Next(1), lit += g_drkCarry.on;
+    CK(lit == 6 && !g_lanFault && !g_lanBad && !g_lanRayBad, "while the next room is read the old walls are left alone (lit in %d of 6, faults %d %d)", lit, g_lanBad, g_lanRayBad);
+    CK(g_drkCarry.on && fabsf(g_drkCarry.p[0] - x0) < 70, "and the flame stands still");
+    F(0x10A0F60)[0] = x0 + 5000, Body(24), D(0xFD6C78) = 1, Coll(0), Next(1);
+    CK(AtHer() && !g_lanFault, "in the next room it is at her hip in the first picture (%.0f away)", g_drkCarry.p[0] - F(0x10A0F60)[0]);
+    *(WORD *)g_coll = 0, D(g_coll + 0x110) = D(g_coll + 0x114) = 0x36000000, Next(3);
+    CK(AtHer() && !g_lanRayBad, "a file that is no whole one is not asked either");
+    // a bad read all the same: never the end of the lantern
+    Coll(0x36000000), Next(1);
+    CK(AtHer() && g_lanRayBad == 1 && !g_lanFault, "a fault in the walls: lit, only not pulled back (%d)", g_lanRayBad);
+    Coll(0), Next(2);
+    CK(AtHer() && g_lanRayBad == 1 && g_lanRay == 1, "the next room's walls are asked again");
+    Coll(0x36000000), Next(LAN_BAD_MAX + 5);
+    CK(AtHer() && g_lanRayBad == LAN_BAD_MAX && !g_lanRay && !g_lanFault, "always: the walls are left out, the lantern burns (%d)", g_lanRayBad);
+    Coll(0), g_lanRay = -1, d = g_lan.on;
+    D(g_mod[0] + 0xC0) = 0xFFFF0000u, Next(1);
+    CK(!g_drkCarry.on && !g_lanFault && g_lanBad == 1, "her bones cannot be read: dark for that picture");
+    D(g_mod[0] + 0xC0) = (DWORD)(ULONG_PTR)g_mats, Next(1);
+    CK(AtHer() && g_lan.on >= d - 0.05f, "and lit again in the next, at full strength (%.2f)", g_lan.on);
+    D(0xFD6C78) = 0, g_lan.have = 0, D(g_mod[0] + 0xC0) = 0xFFFF0000u, Next(1);
+    CK(!g_drkCarry.on && g_lanBad == 1, "a game that is being loaded: nothing is read");
+    D(g_mod[0] + 0xC0) = (DWORD)(ULONG_PTR)g_mats, D(0xFD6C78) = 1, D(0x12F6D70) = D(0x12F6D74) = D(0x12F6D78) = 0, F(0x10A0F60)[0] = x0, Body(24), Next(1);
+    CK(AtHer(), "a room without walls to ask");
+    g_lanBad = g_lanRayBad = 0, g_lanRay = -1;
+}
 static void TestFault(void)
 {
     g_drkNow = kDsLook[DS_HIGH], g_drkF.n = 0, D(0xFD5A90) = 5, FxrSet(FXR_LANT, LAN_LONG, 1), Lit();
@@ -262,7 +308,8 @@ static void TestFault(void)
     CK(g_lanShOff && g_volLight == 0x12E5A80 && *F(0xF2A86C) == 2000, "a fault: the game's light and length, off for the session (%lX, %f)", g_volLight, *F(0xF2A86C));
     FxrSet(FXR_LANT, 0, 1); CK(StockSites() && !g_lanShIn, "and the bytes are back at the next change");
     FxrSet(FXR_LANT, 1, 1); CK(StockSites(), "for good");
-    g_lanFault = 0, Lit(), Next(1); CK(g_lanFault && !g_drkCarry.on && FxrGet(FXR_LANT) == 1, "the light itself: a fault puts it out, not the darkness");
+    g_lanFault = g_lanBad = 0, Lit(), Next(3); CK(!g_lanFault && !g_drkCarry.on, "the light itself: dark while her place cannot be read (%d)", g_lanBad);
+    Next(LAN_BAD_MAX); CK(g_lanFault && !g_drkCarry.on && FxrGet(FXR_LANT) == 1 && !g_drkFault, "ten times: out for the session, not the darkness");
 }
 static int LoadExe(void)
 {
@@ -320,10 +367,12 @@ int main(int argc, char **argv)
     D(0xFD5A90) = 5, D(0xFD5A94) = 1, F(0x10A0F60)[0] = 100, F(0x10A0F60)[1] = 0, F(0x10A0F60)[2] = 50, *F(0xF2A86C) = 2000;
     Body(24), NewModel(0, 100, 0, 50), D(P + 0x1B0) = (DWORD)(ULONG_PTR)g_mod[0];
     MfRowsInit();
+    D(0xFD6C78) = 1;  // the room is drawn
     TestRow();
     TestLight();
     TestShadow();
     TestDraw();
+    TestDoor();
     TestFault();
     printf("lantern_test: %d checks, %d failed\n", g_n, g_bad);
     return g_bad != 0;

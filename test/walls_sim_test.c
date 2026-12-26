@@ -6,7 +6,6 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include "../src/camera_sim.h"
-#include "walls_ref.h"
 static int bad, n;
 static void Chk(int ok, int line, const char *what, const char *f, ...)
 {
@@ -203,90 +202,6 @@ int main(void)
         T(!StwOpening(wall, chest, in, o), "an eye in the room looks for itself");
     }
 
-    // ---- how wide: the same time at every frame rate; sizes; a long or bad step
-    {
-        static const int fps[6] = { 30, 60, 90, 120, 144, 180 };
-        for (i = 0; i < 6; ++i) {
-            StwSize s = { 0, 0 };
-            RefSize r = { 0, 0 };
-            double worst = 0, w;
-            float last = 0;
-            for (k = 0; k < fps[i] * 3; ++k) {
-                const int b = k < fps[i] || (k > fps[i] * 2 && k < fps[i] * 2 + 20);
-                StwSizeStep(&s, b, 1.0f / fps[i]), w = RefWide(&r, STW_WIDE, b, 1.0 / fps[i]);
-                worst = fmax(worst, fabs(w - StwWideNow(STW_WIDE, &s)));
-                if (k == fps[i] / 3 - 1) last = s.open;
-            }
-            T(worst < 1e-3, "%d a second: %.5f from the rule", fps[i], worst);
-            T(fabsf(last - (1 - powf(0.8f, 10))) < 0.002f, "%d a second: %.3f open after a third of a second", fps[i], last);
-        }
-        {
-            StwSize s = { 1, 1 };
-            T(StwWideNow(STW_WIDE, &s) == 3.2f && StwWideNow(STW_SMALL, &s) == 1.6f, "3.2 and 1.6 times her width");
-            StwSizeStep(&s, 0, 0.03f), T(s.open == 1 && !s.thing, "a thing in the picture before keeps it open once more");
-            StwSizeStep(&s, 0, -1), T(s.open == 1, "a step back in time: nothing");
-            StwSizeStep(&s, 0, 60), T(s.open > 0.4f, "a long step counts for a tenth of a second");
-            s.open = 0.005f, StwSizeStep(&s, 0, 0.001f), T(s.open == 0, "it gets there");
-        }
-    }
-
-    // ---- the oval, the cut and the box test against the rule written once more; 4:3 to 32:9, both heights, walls and free views
-    {
-        static const float asp[5] = { 4 / 3.0f, 16 / 10.0f, 16 / 9.0f, 21 / 9.0f, 32 / 9.0f };
-        double worst = 0;
-        int views = 0, none = 0, walls = 0, sides = 0, parts = 0, ins = 0, things = 0, wrong = 0, wthing = 0, close = 0;
-        srand(11);
-        for (i = 0; i < 60000; ++i) {
-            const float feet[3] = { Rnd(-900, 900), Rnd(-400, 400), Rnd(-900, 900) }, high = i & 1 ? 330.0f : 318.0f, a = Rnd(0, 6.283f), dist = i % 9 ? Rnd(60, 900) : Rnd(0, 150);
-            const float eye[3] = { feet[0] + sinf(a) * dist, feet[1] - Rnd(20, i % 7 ? 460.0f : 900.0f), feet[2] + cosf(a) * dist }, wide = Rnd(1, 3.2f), b = Rnd(0, 6.283f), ny = Rnd(-0.6f, 0.6f);
-            const float at[3] = { feet[0] + Rnd(-120, 120), feet[1] - Rnd(100, 300), feet[2] + Rnd(-120, 120) }, wall[4] = { cosf(b) * 0.9f, ny, sinf(b) * 0.9f, Rnd(-500, 500) }, *const w = i % 3 ? wall : NULL;
-            float cam[16], m[16];
-            double inv[16];
-            StwView v;
-            RefView r;
-            int x, y;
-            LookAt(eye, at, 0.9f, asp[i % 5], cam, m);
-            memset(&v, 0, sizeof v), memset(&r, 0, sizeof r);
-            x = StwLookMake(m, eye, feet, high, wide, w, &v), y = RefMake(m, eye, feet, high, wide, w, &r);
-            if (i < 500) T(StwMatOk(m, cam) && StwInvert(m, inv), "the camera's matrix is known");
-            if (x != y) { ++none; continue; }
-            if (!x) continue;
-            ++views, walls += w && v.cut[0] != 0;
-            worst = fmax(worst, fmax(fmax(fabs(v.o.x - r.x), fabs(v.o.y - r.y)), fmax(fabs(v.o.rx - r.rx) / (1 + r.rx), fabs(v.o.ry - r.ry))));
-            {   // (a body wholly above or below the picture, or seen upside down from above, has no such oval)
-                float f[3], h[3];
-                if (StwPoint(m, feet[0], feet[1], feet[2], f) && StwPoint(m, feet[0], feet[1] - high, feet[2], h) && f[1] < 1.6f && h[1] > -1.6f && h[1] > f[1])
-                    T(v.o.y + v.o.ry <= 1.6001f && v.o.y - v.o.ry >= -1.6001f, "at most 1.6 up and down");
-            }
-            for (k = 0; k < 20; ++k) {
-                const double p[3] = { feet[0] + Rnd(-500, 500), feet[1] + Rnd(-500, 100), feet[2] + Rnd(-500, 500) }, d = RefNear(&r, p);
-                const float q[3] = { (float)p[0], (float)p[1], (float)p[2] };
-                float c[4];
-                StwXf(m, q, c);
-                if (fabs(d) > 0.5) sides += (d > 0) != (v.cut[0] * c[0] + v.cut[1] * c[1] + v.cut[2] * c[2] + v.cut[3] * c[3] > 0);
-            }
-            for (k = 0; k < 6; ++k) {
-                const float big = k < 3 ? 60.0f : 900.0f, t = Rnd(0, 1.2f), cx = feet[0] + (eye[0] - feet[0]) * t + Rnd(-150, 150), cy = feet[1] - Rnd(0, 330), cz = feet[2] + (eye[2] - feet[2]) * t + Rnd(-150, 150);
-                float box[8] = { cx - Rnd(0, big), cy - Rnd(0, big), cz - Rnd(0, big), 1, cx + Rnd(0, big), cy + Rnd(0, big), cz + Rnd(0, big), 1 };
-                int t1 = 0, t2 = 0, i1, i2;
-                double edge;
-                i1 = StwInWay(&v, m, box, &t1), i2 = RefPart(&r, m, box, box + 4, &t2, &edge);
-                ++parts, ins += i2, things += t2;
-                if (edge < 1e-3) { ++close; continue; }
-                wrong += i1 != i2, wthing += t1 != t2;
-            }
-        }
-        T(views > 40000 && none < 6 && walls > 20000, "%d views, %d with one side only, %d cut along a wall", views, none, walls);
-        T(worst < 5e-3, "the oval: at most %.5f of the picture from the rule's", worst);
-        T(!sides, "the cut: %d points on the other side", sides);
-        T(parts > 200000 && ins > 40000 && things > 3000 && !wrong && wthing <= 3, "%d boxes, %d in the way, %d things before her; %d and %d judged otherwise (%d close calls left out)", parts, ins, things, wrong, wthing, close);
-        {
-            StwView v = { 0 };
-            int t = 0;
-            v.wide = 1;
-            T(StwInWay(&v, NULL, NULL, &t) == 1 && !t, "a part without a box is always drawn in halves");
-        }
-    }
     // ---- a matrix that is something else
     {
         const float eye[3] = { 60, -330, -320 }, at[3] = { 40, -260, 0 };
@@ -300,11 +215,11 @@ int main(void)
         memset(m2, 0, sizeof m2);
         T(!StwMatOk(m2, cam) && !StwInvert(m2, inv), "zeros: refused");
     }
-    // ---- the pattern: each threshold once, as the rule's; the middle keeps a few dots
+    // ---- the pattern: each threshold once; all of a pixel's share opens every pixel, none of it none, half of it half
     {
-        int seen[256] = { 0 }, x, y, dup = 0, other = 0, stay = 0;
-        for (y = 0; y < 8; ++y) for (x = 0; x < 8; ++x) dup += seen[StwThreshold(x, y)]++, other += StwThreshold(x, y) != RefTile(x, y), stay += StwThreshold(x, y) + STW_SHARE < 255;
-        T(!dup && !other && stay == 5, "%d twice, %d not the rule's, %d of 64 stay in the middle", dup, other, stay);
+        int x, y, k, seen[256] = { 0 }, dup = 0, full = 0, none = 0, half = 0;
+        for (y = 0; y < 8; ++y) for (x = 0; x < 8; ++x) k = StwThreshold(x, y), dup += seen[k]++ != 0, full += 255 + k >= 255, none += 0 + k >= 255, half += 127 + k >= 255;
+        T(!dup && full == 64 && !none && half >= 30 && half <= 34 && seen[129], "%d twice; open: %d, %d, %d of 64", dup, full, none, half);
     }
     printf("walls_sim_test: %d checks, %d failed: %s\n", n, bad, bad ? "FAILED" : "PASSED");
     return bad != 0;

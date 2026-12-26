@@ -4,6 +4,24 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.91.1 (new, not yet tested in game; the last tested version is v3.90.0)
+
+New, not yet tested in game: built and tested offline. It repairs what the first play of v3.91.0 showed. No setting changes.
+
+**Repaired**
+- See Through Walls opens only what really hides you, and all of it: walls, objects, floors and ceilings between the camera and the place you are in. Slanted walls and objects no longer stay solid beside you.
+- Far walls stay, and so does every wall you see from the camera's side: you no longer look out of the map.
+- The opening comes at once, within about a tenth of a second. The fine dots are only at its rim.
+- The Lantern no longer stays dark for the rest of the session after a door. The Darkness of the rooms and the ground mist have the same guard.
+- Low Mist and the other fogs keep their soft look when Eileen fires her submachine gun.
+
+**Floating menu**
+- Bar Place (HUD) has a sample: the health bars over the figures, or listed in the corner.
+
+**Good to know**
+- For a moment after a door the walls stay whole, while the mod reads the new room.
+- In rooms under open sky, or open to nothing, you see that behind an opened wall, as you do from where you stand.
+
 ## v3.91.0 (new, not yet tested in game; the last tested version is v3.90.0)
 
 New, not yet tested in game: built and tested offline.

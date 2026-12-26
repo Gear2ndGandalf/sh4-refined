@@ -297,7 +297,7 @@ int main(void)
     T(M(g_data) == 0xFFFF0003, "Walter's model");
     *(int *)(g_data + 0x60) = 0, *(int *)(g_data + 0x44) = 0;  // no view cull, no face morph
     for (k = 0; k < 2; ++k) { BYTE *p = g_data + DsI(g_data + 0x24 + 8 * k); int j; for (j = DsI(g_data + 0x20 + 8 * k); j > 0; --j, p += DsI(p)) *(int *)(p + 0x14) = 0; }
-    M(0xFD5A90) = 5, M(0xFD5A94) = 1, M(0xFD5C20) = 0;
+    M(0xFD5A90) = 5, M(0xFD5A94) = 1, M(0xFD5C20) = 0, M(0xFD6C78) = 1;  // (the room is drawn)
     Place(&g_fig, 0, 0, 0);
     for (i = 0; i < 4; ++i) memcpy(before[i], (void *)(ULONG_PTR)kDrbCall[i].va, 6);
 

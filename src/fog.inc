@@ -547,10 +547,11 @@ static float FogItemFactor(const float p[3], float w)
 // v3.91 STAIRS: the floor the layer lies on (fogfloor_sim.h), one step a drawn frame for FogGroundFrame, FogWaveFrame and the kept pause
 // picture. The room's floors are read once a room from its collision file (0x12F6D70, set by 0x561A20), 1 to 2 ms
 #include "fogfloor_sim.h"
+static int DrkRoomStands(void);  // dark.inc
 static FflRoom g_fogFlr;
 static FflState g_fogFlrSt;
 static LONG g_fogFlrFrame = -1;          // the g_fxFrame of the last step
-static int g_fogFlrOff;                  // reading the collision faulted: her feet, calmly, for the session
+static int g_fogFlrOff, g_fogFlrBad;     // reading the collision faulted for the third time (v3.91.1): her feet, calmly, for the session
 static void FogFloorStep(const float feet[3])
 {
     static DWORD s_room, s_coll, s_sig[12];
@@ -560,13 +561,19 @@ static void FogFloorStep(const float feet[3])
     const int rf = *(volatile int *)0xFD6C80, phase = *(volatile int *)0xFD5C20;  // (frames in this room: it starts again at a door and a load)
     DWORD sig[12] = { 0 };
     LARGE_INTEGER t;
-    int cut, fades = g_fogFlrSt.fades;
+    int cut, stands = 0, fades = g_fogFlrSt.fades;
     float dt;
     if (g_fogFlrFrame == g_fxFrame) return;
     g_fogFlrFrame = g_fxFrame;
     QueryPerformanceCounter(&t);
     dt = s_t && g_dofQf.QuadPart ? (float)((double)(t.QuadPart - s_t) / (double)g_dofQf.QuadPart) : 1.0f, s_t = t.QuadPart;
-    if (coll && !g_fogFlrOff) {
+    __try {
+        stands = DrkRoomStands();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        stands = 0;
+    }
+    if (!stands) s_room = ~room, g_fogFlr.ok = 0;  // v3.91.1: the next room is being read in: its floors are read once it stands, not half of them
+    if (stands && coll && !g_fogFlrOff) {
         __try {
             memcpy(sig, (const void *)(size_t)coll, sizeof sig);  // (its head and the room's box: another file at the same address)
         } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -574,15 +581,15 @@ static void FogFloorStep(const float feet[3])
         }
     }
     cut = room != s_room || coll != s_coll || rf < s_rf || memcmp(sig, s_sig, sizeof sig);
-    if (cut) {
+    if (cut && stands) {
         static volatile LONG s_q;
         s_room = room, s_coll = coll, memcpy(s_sig, sig, sizeof sig), g_fogFlr.ok = 0;
         if (sig[0]) {
             __try {
                 FflBuild(&g_fogFlr, (const unsigned char *)(size_t)coll, 0);
             } __except (EXCEPTION_EXECUTE_HANDLER) {
-                g_fogFlr.ok = 0, g_fogFlrOff = 1;
-                Log("fog: the room's floors could not be read (a fault): the fog on the floor follows her feet for this session");
+                g_fogFlr.ok = 0, g_fogFlrOff = ++g_fogFlrBad >= 3;
+                Log("fog: the room's floors could not be read (a fault): the fog on the floor follows her feet %s", g_fogFlrOff ? "for this session" : "in this room");
             }
         }
         if (LogQuota(&s_q, 60)) {

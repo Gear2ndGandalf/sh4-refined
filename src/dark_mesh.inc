@@ -230,12 +230,15 @@ static void DrmFrame(void *dev)
     if (g_drmOff) return;
     __try {
         const BYTE *const coll = *(const BYTE *const volatile *)0x12F6D70;  // the room's collision file (set by 0x561A20)
+        if (!DrkRoomStands()) return;  // v3.91.1: the next room is being read
         if (g_drm.state != DRM_NONE && !DrmSame(dev, coll)) DrmDrop();
         if (g_drm.state != DRM_READY) DrmBuild(dev, coll);
         else if (g_drm.w) VirtualFree(g_drm.w, 0, MEM_RELEASE), g_drm.w = NULL;
         g_drm.use = g_drm.state == DRM_READY && g_drm.n && (g_drkNow.pitch > 0.0f || g_drkF.own || g_drkF.candles || DsCarryOk(&g_drkCarry));
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        DrmStop("a fault while they were made");
+        static int s_n;                // v3.91.1: one bad read costs a picture its finer floors, not the session: made anew in the next one
+        DrmDrop();
+        if (++s_n >= 10) DrmStop("the tenth fault while they were made");
     }
 }
 // our shader is set for this part: our buffers too, if it has a finer copy. frame: ebp of the game's drawer; lit: it is 0x4246D0

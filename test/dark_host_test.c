@@ -219,6 +219,7 @@ static BYTE *RoomFile(const char *name, BYTE **coll)
     }
     return FindModel(f, len, 0);
 }
+static void Coll(const BYTE *c) { M(0x12F6D70) = (DWORD)(ULONG_PTR)c, M(0x12F6D74) = (DWORD)(ULONG_PTR)c + *(const DWORD *)(c + 4), M(0x12F6D78) = c[2] & 2 ? (DWORD)(ULONG_PTR)c + *(const DWORD *)(c + 8) : 0; }  // as 0x561A20
 static void Quick(int n0) { int i; g_shade = 0; for (i = 0; n0 < 0 ? i < -n0 && g_drm.state != DRM_READY : i < n0 - 1; ++i) Picture(); g_shade = 1, Picture(); }  // pictures nobody looks at, then one
 static void Mesh(void)
 {
@@ -237,7 +238,7 @@ static void Mesh(void)
         M(0x12F6D70) = 0, M(0xFD6C5C) = (DWORD)(ULONG_PTR)g_room, M(0xFD5A90) = (DWORD)kR[r].stage, M(0xFD5A94) = 1, g_lit = kR[r].lit;
         for (i = 0; i < 2; ++i) { for (j = 0; j < 16; ++j) light[i][j] = .4f; M(0xF28EE0 + 4 * i) = (DWORD)(ULONG_PTR)light[i]; }
         M(0xF28EF0) = g_lit ? 2 : 0, M(0xED8610) = g_lit != 0;
-        M(0x12F6D70) = (DWORD)(ULONG_PTR)coll, Set("Off"); Quick(40);
+        Coll(coll), Set("Off"); Quick(40);
         made0 = g_bufN - g_released;
         T(g_drm.state == DRM_NONE && StockSite(), "Off: nothing is made");
         g_refN = g_calls, memcpy(g_ref, g_call, sizeof g_ref), g_refDraws = g_draws, memcpy(g_refDraw, g_draw, sizeof g_draw);
@@ -315,10 +316,26 @@ static void Mesh(void)
     for (k = wrong = 0; k < g_draws; ++k) wrong += g_draw[k].nv != g_refDraw[k].nv;
     T(g_drmOff && g_anoms == 1 && !wrong && !g_drkFault && g_drkF.ours == g_draws && g_bufN - g_released == n0, "a buffer refused in the draw: the game's own, off, said once (%d)", g_anoms);
     // a fault while it is made
-    g_drmOff = g_anoms = 0, M(0x12F6D70) = 0x10, Picture(), Picture();
-    T(g_drmOff && g_anoms == 1 && !g_drkFault && g_drkF.ours == g_draws, "a wrong pointer: caught, only the finer floors stop: %s", g_last);
+    g_drmOff = g_anoms = 0, M(0x12F6D70) = 0x10, Picture();
+    T(!g_drmOff && !g_anoms && !g_drm.use && !g_drkFault && g_drkF.ours == g_draws, "v3.91.1: a wrong pointer: caught, the game's own mesh, nothing is off yet");
+    Coll(coll), Quick(-400), Picture();
+    T(!g_drmOff && g_drm.n && g_drm.drawn == g_drm.n, "v3.91.1: and the finer floors are back with the right one");
+    // a door (v3.91.1): the number is the new room's, the old file is read over: nothing is looked at, nothing is thrown away until the room stands
+    {
+        BYTE keep[16];
+        DWORD old;
+        memcpy(keep, coll, 16), VirtualProtect(coll, 16, PAGE_READWRITE, &old);
+        M(0xFD6C78) = 0, M(0xFD5A94) = 3, memset(coll, 0xCD, 16);
+        for (i = 0; i < 5; ++i) DrkFrame();
+        T(!g_drmOff && !g_anoms && !g_drkFault && !g_drm.use && (g_drkRoom.room & 0xFFFF) != 3, "a room being read: its numbers are not taken (room %lX)", g_drkRoom.room);
+        memcpy(coll, keep, 16), M(0xFD6C78) = 1, Picture(), Quick(-400), Picture();
+        T((g_drkRoom.room & 0xFFFF) == 3 && !g_drmOff && g_drm.n && g_drm.drawn == g_drm.n, "it stands: its finer floors are made");
+        M(0xFD5A94) = 1, Picture(), Quick(-400), Picture();
+    }
+    for (M(0x12F6D70) = 0x10, i = 0; i < 12; ++i) Picture();
+    T(g_drmOff && g_anoms == 1 && !g_drkFault && g_drkF.ours == g_draws, "always: only the finer floors stop: %s", g_last);
     // foreign bytes behind our call
-    g_drmOff = g_anoms = 0, M(0x12F6D70) = (DWORD)(ULONG_PTR)coll, *(BYTE *)0x42469A ^= 1, Picture(), *(BYTE *)0x42469A ^= 1;
+    g_drmOff = g_anoms = 0, Coll(coll), *(BYTE *)0x42469A ^= 1, Picture(), *(BYTE *)0x42469A ^= 1;
     T(g_drmOff && g_anoms == 1 && !g_drkFault, "another mod in the drawer: %s", g_last), g_drmOff = 0;
     // every room of the game: made, how long, how much
     {
@@ -338,7 +355,7 @@ static void Mesh(void)
         do {
             BYTE *const m = RoomFile(fd.cFileName, &coll);
             if (!m || !coll) continue;
-            memset(&g_drkRoom, 0, sizeof g_drkRoom), g_drkRoom.model[0] = m, g_drkRoom.room = (DWORD)++rooms, M(0x12F6D70) = (DWORD)(ULONG_PTR)coll;
+            memset(&g_drkRoom, 0, sizeof g_drkRoom), g_drkRoom.model[0] = m, g_drkRoom.room = (DWORD)++rooms, Coll(coll);
             for (i = 0; i < 4000; ++i) {
                 double ms;
                 const int st = g_drm.state;
@@ -355,7 +372,7 @@ static void Mesh(void)
         T(rooms > 200 && !over, "at most 2 ms a picture (%g of %g pictures over it)", over, all);
         printf("  finer floors: %d rooms (%d need none), at most %d pictures, %d parts, %.2f MB; one picture at most %.2f ms (%s), %g of %g over 2 ms\n", rooms, left, pics, parts, bytes / 1048576.0, worst, wn, over, all);
     }
-    g_room = room0, g_door = door0, M(0x12F6D70) = 0, free(sOut);
+    g_room = room0, g_door = door0, M(0x12F6D70) = M(0x12F6D74) = M(0x12F6D78) = 0, free(sOut);
 }
 
 static LONG WINAPI Crash(EXCEPTION_POINTERS *e)  // (a crash of the test says where: an address of the game or of this exe, out\\dark_host_test.map)
@@ -404,7 +421,7 @@ int main(void)
         for (i = 0; (int)i < DsI(g_door + r + 0x24); ++i) *(DWORD *)(g_door + r + 0x28 + DsI(g_door + r + 0x78) + 24 * i + 12) = 0xFFC0C0C0;
         g_bone[2] = 1, g_bone[5] = 1, g_bone[8] = -1, g_bone[12] = 120, g_bone[13] = -10, g_bone[14] = 60, g_bone[15] = 0;
     }
-    M(0xFD6C5C) = (DWORD)(ULONG_PTR)g_room, M(0xFD5A90) = 5, M(0xFD5A94) = 1, M(0xFD5C20) = 0;
+    M(0xFD6C5C) = (DWORD)(ULONG_PTR)g_room, M(0xFD5A90) = 5, M(0xFD5A94) = 1, M(0xFD5C20) = 0, M(0xFD6C78) = 1;  // (the room is drawn)
     roomParts = (unsigned)(DsI(g_room + DsI(g_room + 8)) + (DsI(g_room + 0xC) ? DsI(g_room + DsI(g_room + 0xC)) : 0));
 
     // 1. Off: not one byte, and the picture to compare with

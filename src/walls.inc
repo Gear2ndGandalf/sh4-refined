@@ -8,13 +8,19 @@
 // They are in only while the row is Small or Wide, SH4 Refined's shoulder camera owns the view and it is on; else the game's bytes stand
 // there. Other bytes there (another mod, for example the cheat table) = nothing is patched, one log line, and the eye keeps the old rule.
 //
-// A picture: the first part drawn works out the oval and the cut (StwFrame). Every part that comes through the two calls (the room, doors, items,
-// furniture, story things; characters do not come this way) is asked by its box (StwInWay). One that reaches into the oval before the cut is
-// drawn by the game's own function twice:
-//   1. a fine pattern is marked over the oval in stencil bit 0x80;  2. the half beyond the cut (a user clip plane), as ever;
-//   3. the near half, without the marked pixels.  Then the mark is taken away and every state goes back.
-// No other pixel is ever written. (The Darkness's own hook sits inside the game's two functions, so it runs for both halves.)
+// v3.91.1 SEE: what opens is no longer all before one endless plane (things on its far side stayed solid, far walls on its near side went: the user's
+// Subway). Our copy of the room's triangles (StwWorld) is asked which surfaces hide the place she is in: walls_see.h.
+//
+// A picture: the first part drawn works out the opening (StwFrame): a grid of cells over her, and in each cell up to four planes, and one more over
+// her body: what lies before one of them goes. Cells with the same planes are one set. Every part that comes through the two calls (the room, doors, items, furniture, story things;
+// characters do not come this way) is asked by its box (SeeReach). One that reaches into a set before its planes is drawn by the game's own function
+// 1 + n times:
+//   1. the cells of the n sets are marked in stencil bit 0x80, in a fine pattern while they open and at the rim; the part goes on beside the marks;
+//   2. for each set: only its marks, and only what lies behind its planes (user clip planes). Then the mark is taken away and every state goes back.
+// No other pixel is ever written. (The Darkness's own hook sits inside the game's two functions, so it runs every time.)
 #include "walls_sim.h"
+#include "walls_see.h"
+static int DrkRoomStands(void);  // dark.inc
 
 static volatile LONG g_stwMode = STW_WIDE;  // the row
 static LONG g_stwSnapMode = STW_WIDE;       // as Options opened
@@ -29,28 +35,36 @@ static struct { float eye[3], back, wall, plane[4]; int ok; } g_stwCam[2];  // C
 static volatile LONG g_stwQ, g_stwRoomQ;
 
 #define STW_BIT 0x80u
-#define STW_VERTS (STW_CORNERS * 9)
+#define STW_VERTS (SEE_CELLS * 6)
+#define STW_SETS ((1 << SEE_PLANES) - 1)
 #define STW_MAT ((const float *)(ULONG_PTR)0xED8510)  // object -> clip of the list being drawn (a part's box is tested with it, as the game's own cull does)
 #define STW_CAMERA (*(const BYTE *const volatile *)(ULONG_PTR)0xED83D0)  // the camera the lists are drawn with: +0 its rows right, down, forward, eye; +240 world -> clip, y down
+#define STW_PARTMAT ((const float *)(ULONG_PTR)0xF28F00)  // the same for a part with a matrix number of its own (+18), set just before the call
 #define STW_PLACE ((const float *)(ULONG_PTR)0x10A1B70)  // where the player stands (gumguard.inc)
 #define STW_TALL_HENRY 330.0f   // standing, to the crown [inferred: his head bone stands at 292, hers at 280, and the crown about 38 above it]
 #define STW_TALL_EILEEN 318.0f
+typedef struct { int bits, at, n; float in[4]; } StwCellSet;  // the planes that hold in these cells, their corners in g_stwV, their place in the picture
 static struct {
-    LONG frame;                // g_fxFrame of the last picture worked out
-    int act, cuts;             // the opening exists in this picture; parts drawn in halves so far
+    LONG frame, on;            // g_fxFrame of the last picture worked out, and of the last one with a view
+    int act, view, cuts;       // something is open in this picture; the view is ours; parts drawn in pieces so far
     float m[16], feet[3], high, eye[3], chest[3];  // what the view was made from
+    double inv[16];            // clip space -> world
     float vp[4];
     int blocked, fromOk, eyeIn;  // a wall is nearer than the eye; the eye stands past it (StwOpening); it stands in the room's open space
     float wall[4];
     int look;
-    StwView v;
-} g_stwF = { -1 };
-static StwSize g_stwSize;
+    SeeView v;
+    float clip[SEE_PLANES][4];  // the planes in clip space
+    StwCellSet set[STW_SETS];
+    int sets;
+} g_stwF = { -1, -1 };
+static SeeCut g_stwCut;
+static struct { int n, set[STW_SETS], all[STW_SETS]; } g_stwPart;  // the part at hand: the sets that take something of it (all: nothing is left of it there)
+static int g_stwPlaneMax;        // clip planes of this device
 static __int64 g_stwT;           // QueryPerformanceCounter of the last picture worked out
 static void *g_stwTex, *g_stwDev;
 static int g_stwDevOk;           // 1 eight stencil bits and a clip plane, 0 not (said once)
 static SpVtx g_stwV[STW_VERTS];
-static int g_stwVN;
 static DWORD g_stwRoom = 0xFFFFFFFFu;
 static int g_stwRoomCut, g_stwRoomFrames;
 
@@ -170,6 +184,7 @@ static int StwSiteOurs(int k)
     return p[0] == 0xE8 && *(const DWORD *)(p + 1) == (DWORD)(ULONG_PTR)to - (kStwSite[k].va + 5);
 }
 static int StwSiteStock(int k) { return !memcmp((const void *)(ULONG_PTR)kStwSite[k].va, kStwSite[k].b, 5); }
+static void StwWorldDrop(void);
 // The calls in or out, by the settings now (every tick, and at once when the row changes). Off = the game's own bytes.
 static void StwApply(void)
 {
@@ -201,14 +216,15 @@ static void StwApply(void)
                 LogAnomaly("see through walls", "0042490E / 00424915 could not be written: the game's bytes are back, off for this session");
                 return;
             }
-        g_stwIn = 1, g_stwReady = 0, g_stwSize.open = 0.0f, g_stwSize.thing = 0;
+        g_stwIn = 1, g_stwReady = 0, SeeForget(&g_stwCut);
         LogV("see through walls: %s: 0042490E / 00424915 (the map parts' draw calls) are ours", kStwName[g_stwMode]);
         return;
     }
     for (k = 0; k < 2; ++k)
         if (StwSiteOurs(k)) Poke(kStwSite[k].va, kStwSite[k].b, 5);
         else LogAnomaly("see through walls", "%08lX is no longer ours: left as it is", kStwSite[k].va);
-    g_stwIn = g_stwReady = 0, g_stwF.act = 0, g_stwF.fromOk = 0;
+    g_stwIn = g_stwReady = 0, g_stwF.act = g_stwF.view = 0, g_stwF.fromOk = 0;
+    StwWorldDrop();
     LogV("see through walls: the game's own bytes are back at 0042490E / 00424915");
 }
 
@@ -243,17 +259,20 @@ static void StwRoomNote(DWORD room)
              g_stwRoom & 0xFFFF, g_stwRoomFrames, g_stwRoomCut);
     g_stwRoom = room, g_stwRoomCut = g_stwRoomFrames = 0;
 }
-static void StwTris(int hard);
 static int StwDevReady(void *dev);
+#include "walls_world.inc"
+static void StwCells(void);
 static void StwFrame(void *dev, const BYTE *cam, const float *m)  // m: world -> clip, y up
 {
     const float *const feet = STW_PLACE, *const eye = (const float *)(cam + 0x30);
     const int fresh = g_stwF.frame != g_fxFrame;
     const int blocked = g_stwCam[0].ok && StwBlocked(g_stwCam[0].back, g_stwCam[0].wall);
-    __int64 now, hz;
+    __int64 now = 0, hz = 0;
+    float dt = 0.0f, x, y, w;
     Viewport8 vp;
+    SeeView *const v = &g_stwF.v;
     int k;
-    g_stwF.frame = g_fxFrame, g_stwF.act = g_stwF.fromOk = 0;
+    g_stwF.frame = g_fxFrame, g_stwF.act = g_stwF.view = g_stwF.fromOk = 0;
     memcpy(g_stwF.m, m, sizeof g_stwF.m), memcpy(g_stwF.feet, feet, sizeof g_stwF.feet);
     if (fresh) g_stwF.cuts = 0;
     if (!StwShown(eye) || !_finite(feet[0] + feet[1] + feet[2])) return;  // a cut-scene, a fixed view, first person, Room 302, a peephole
@@ -265,15 +284,16 @@ static void StwFrame(void *dev, const BYTE *cam, const float *m)  // m: world ->
         return;
     }
     if (FAILED(((Viewport_t)VT(dev, VT_GETVP))(dev, &vp)) || vp.w < 16 || vp.h < 16) return;
-    if (!StwDevReady(dev)) return;
-    g_stwReady = 1;
+    if (!StwDevReady(dev) || !StwInvert(m, g_stwF.inv)) return;
     if (fresh) {
         StwRoomNote(*(volatile const DWORD *)0xFD5A90 << 16 | (*(volatile const DWORD *)0xFD5A94 & 0xFFFF));
         QueryPerformanceCounter((LARGE_INTEGER *)&now);  // (real time: it also moves while the game stands in the floating menu)
         QueryPerformanceFrequency((LARGE_INTEGER *)&hz);
-        StwSizeStep(&g_stwSize, blocked, hz > 0 ? (float)((double)(now - g_stwT) / (double)hz) : 0.0f);
+        dt = hz > 0 ? (float)((double)(now - g_stwT) / (double)hz) : 0.0f;
         g_stwT = now;
         if (blocked) ++g_stwRoomFrames;
+        if ((DWORD)(g_fxFrame - g_stwF.on) > 5u) SeeForget(&g_stwCut);  // the view was away
+        g_stwF.on = g_fxFrame;
     }
     g_stwF.vp[0] = (float)vp.x, g_stwF.vp[1] = (float)vp.y, g_stwF.vp[2] = (float)vp.w, g_stwF.vp[3] = (float)vp.h;
     g_stwF.high = TpPeOn() == 1 ? STW_TALL_EILEEN : STW_TALL_HENRY;
@@ -286,10 +306,23 @@ static void StwFrame(void *dev, const BYTE *cam, const float *m)  // m: world ->
         g_stwF.fromOk = StwOpening(g_stwF.wall, g_stwF.chest, eye, at);
         g_stwF.eyeIn = NwSolid(NULL, eye[0], eye[1], eye[2]) != 1;
     }
-    if (!StwLookMake(m, eye, feet, g_stwF.high, StwWideNow((int)g_stwMode, &g_stwSize), blocked ? g_stwF.wall : NULL, &g_stwF.v)) return;  // too near, or she is not before the eye
+    g_stwF.view = 1;
+    if (!StwWorldReady(fresh)) {  // the room's copy is being made (the first pictures after a door: nothing opens yet), or cannot be: the eye keeps in front of walls
+        if (g_stwWorld.state == STWW_NO || g_stwWorld.pictures > 60) g_stwReady = 0;
+        return;
+    }
+    g_stwReady = 1;
+    StwThings();
+    for (k = 0; k < 3; ++k) v->right[k] = ((const float *)cam)[k], v->down[k] = ((const float *)cam)[4 + k], v->fwd[k] = ((const float *)cam)[8 + k], v->eye[k] = eye[k], v->feet[k] = feet[k];
+    x = sqrtf(m[0] * m[0] + m[4] * m[4] + m[8] * m[8]), y = sqrtf(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]), w = sqrtf(m[3] * m[3] + m[7] * m[7] + m[11] * m[11]);
+    v->kx = x > 0.0f ? w / x : 0.0f, v->ky = y > 0.0f ? w / y : 0.0f, v->high = g_stwF.high;
+    if (!SeeAimAt(v, kStwWide[g_stwMode])) return;  // too near, or she is not before the eye
+    if (!SeeStep(&g_stwWorld.w, v, &g_stwCut, dt)) return;
+    for (k = 0; k < g_stwCut.np; ++k)
+        if (!StwClipPlane(g_stwF.inv, g_stwCut.cut[k], g_stwF.clip[k])) return;
     g_stwF.look = StwLook();
-    StwTris(g_stwF.look);
-    g_stwF.act = 1;
+    StwCells();
+    g_stwF.act = g_stwF.sets > 0;
 }
 
 // ---------------------------------------------------------------- the device
@@ -304,15 +337,15 @@ enum { STW_NRS = sizeof kStwRs / sizeof kStwRs[0], STW_NTSS = sizeof kStwTss / s
 enum { STWD_MARK, STWD_ERASE };
 #define STW_SETRS(d, s, v) (((SpSetRS_t)VT(d, SPV_SETRS))(d, s, v))
 #define STW_GETRS(d, s, v) (((SpGetRS_t)VT(d, SPV_GETRS))(d, s, v))
-// The oval's pattern into our stencil bit, or out of it. Every state touched is read first and put back. 0 = not drawn.
-static int StwDraw(void *dev, int what)
+// The cells' pattern into our stencil bit, or out of it. Every state touched is read first and put back. 0 = not drawn.
+static int StwDraw(void *dev, int what, int at, int count)  // the corners at .. at + count - 1 of g_stwV
 {
     const DWORD set[STW_NRS] = { 0, 0, 1, 1 /*NONE*/, 8 /*ALWAYS*/, 255, 7 /*GREATEREQUAL*/, 0, 0, 2 /*GOURAUD*/, 0, 0, 0,
                                 1, 1 /*KEEP*/, 1, what == STWD_MARK ? 3u /*REPLACE*/ : 2u /*ZERO*/, 8 /*ALWAYS*/, STW_BIT, 0xFF, STW_BIT };
     DWORD rs[STW_NRS], tss[STW_NTSS], vs = 0, ps = 0;
     void *oldTex = NULL, *oldVb = NULL;
     UINT stride = 0;
-    int i, ok;
+    int i, ok = 0;
     for (i = 0; i < STW_NRS; ++i)
         if (FAILED(STW_GETRS(dev, kStwRs[i], &rs[i]))) return 0;  // (nothing set yet)
     for (i = 0; i < STW_NTSS; ++i)
@@ -320,46 +353,73 @@ static int StwDraw(void *dev, int what)
     if (FAILED(((SpGetDW_t)VT(dev, SPV_GETVS))(dev, &vs)) || FAILED(((SpGetDW_t)VT(dev, SPV_GETPS))(dev, &ps))) return 0;
     if (FAILED(((SpGetTex_t)VT(dev, SPV_GETTEX))(dev, 0, &oldTex))) return 0;                     // AddRef'd
     if (FAILED(((SpGetStream_t)VT(dev, SPV_GETSTREAM))(dev, 0, &oldVb, &stride))) oldVb = NULL;  // AddRef'd
-    for (i = 0; i < STW_NRS; ++i) STW_SETRS(dev, kStwRs[i], set[i]);
-    for (i = 0; i < STW_NTSS; ++i) ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, kStwTss[i][0], kStwTss[i][1], kStwTss[i][2]);
-    ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
-    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);  // XYZRHW | DIFFUSE | TEX1
-    ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, g_stwTex);
-    ok = SUCCEEDED(((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(g_stwVN / 3), g_stwV, sizeof(SpVtx)));
-    ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, oldTex);
-    if (oldVb) {
-        ((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 0, oldVb, stride);
-        ((Release_t)VT(oldVb, VT_RELEASE))(oldVb);
+    __try {
+        for (i = 0; i < STW_NRS; ++i) STW_SETRS(dev, kStwRs[i], set[i]);
+        for (i = 0; i < STW_NTSS; ++i) ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, kStwTss[i][0], kStwTss[i][1], kStwTss[i][2]);
+        ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, 0);
+        ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, 0x144);  // XYZRHW | DIFFUSE | TEX1
+        ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, g_stwTex);
+        ok = SUCCEEDED(((SpDrawUP_t)VT(dev, SPV_DRAWUP))(dev, 4 /*TRIANGLELIST*/, (UINT)(count / 3), g_stwV + at, sizeof(SpVtx)));
+    } __finally {  // (also when the device faults in it: StwCut takes the fault, the game goes on with its own states)
+        ((SpSetTex_t)VT(dev, SPV_SETTEX))(dev, 0, oldTex);
+        if (oldVb) {
+            ((SpSetStream_t)VT(dev, SPV_SETSTREAM))(dev, 0, oldVb, stride);
+            ((Release_t)VT(oldVb, VT_RELEASE))(oldVb);
+        }
+        if (oldTex) ((Release_t)VT(oldTex, VT_RELEASE))(oldTex);
+        ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, vs);
+        ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, ps);
+        for (i = 0; i < STW_NTSS; ++i) ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, kStwTss[i][0], kStwTss[i][1], tss[i]);
+        for (i = STW_NRS - 1; i >= 0; --i) STW_SETRS(dev, kStwRs[i], rs[i]);
     }
-    if (oldTex) ((Release_t)VT(oldTex, VT_RELEASE))(oldTex);
-    ((SpSetDW_t)VT(dev, SPV_SETVS))(dev, vs);
-    ((SpSetDW_t)VT(dev, SPV_SETPS))(dev, ps);
-    for (i = 0; i < STW_NTSS; ++i) ((SpSetTSS_t)VT(dev, SPV_SETTSS))(dev, kStwTss[i][0], kStwTss[i][1], tss[i]);
-    for (i = STW_NRS - 1; i >= 0; --i) STW_SETRS(dev, kStwRs[i], rs[i]);
     return ok;
 }
-static void StwCorner(SpVtx *v, int i, float r, DWORD share)  // corner i of the oval at r of its radius
+static void StwCorner(SpVtx *v, int at, float share, const float *one)  // a point of the grid
 {
-    const float a = 6.2831853f * (float)(i % STW_CORNERS) / STW_CORNERS;
-    const float x = g_stwF.v.o.x + g_stwF.v.o.rx * r * sinf(a), y = g_stwF.v.o.y + g_stwF.v.o.ry * r * cosf(a);
+    float x, y, r;
+    SeeAtGrid(&g_stwF.v, at, &x, &y, &r);
     v->x = g_stwF.vp[0] + (0.5f + 0.5f * x) * g_stwF.vp[2], v->y = g_stwF.vp[1] + (0.5f - 0.5f * y) * g_stwF.vp[3], v->z = 0.0f, v->rhw = 1.0f;
-    v->c = share << 24;
-    v->u = (v->x + 0.5f) * 0.125f, v->v = (v->y + 0.5f) * 0.125f;  // one texel of the 8 x 8 tile a pixel
+    v->c = (DWORD)(255.0f * share + 0.5f) << 24;
+    v->u = one ? one[0] : (v->x + 0.5f) * 0.125f, v->v = one ? one[1] : (v->y + 0.5f) * 0.125f;  // one texel of the 8 x 8 tile a pixel
 }
-// the oval as triangles: the open middle, and round it the ring whose share falls to nothing (hard: all of it open, one clean rim)
-static void StwTris(int hard)
+// The open cells as triangles, set by set; whole ones side by side are one piece. In the looks that draw lines the same threshold holds for every
+// pixel (one texel of the tile): no dots, a clean rim at half the way.
+static void StwCells(void)
 {
-    const DWORD in = hard ? 255 : STW_SHARE;
-    const float r = hard ? 1.0f : STW_FULL;
-    SpVtx *v = g_stwV;
-    int i;
-    for (i = 0; i < STW_CORNERS; ++i) {
-        StwCorner(v++, i, 0.0f, in), StwCorner(v++, i, r, in), StwCorner(v++, i + 1, r, in);
-        if (hard) continue;
-        StwCorner(v++, i, r, in), StwCorner(v++, i, 1.0f, 0), StwCorner(v++, i + 1, r, in);
-        StwCorner(v++, i + 1, r, in), StwCorner(v++, i, 1.0f, 0), StwCorner(v++, i + 1, 1.0f, 0);
+    const int hard = g_stwF.look;
+    float s[SEE_N], one[2] = { 0.0f, 0.0f };
+    int i, k, x, y, bits, n = 0;
+    if (hard)
+        for (i = 0; i < 64; ++i)
+            if (StwThreshold(i & 7, i >> 3) == 129) one[0] = ((i & 7) + 0.5f) * 0.125f, one[1] = ((i >> 3) + 0.5f) * 0.125f;
+    for (i = 0; i < SEE_N; ++i) {
+        float a, b, r;
+        SeeAtGrid(&g_stwF.v, i, &a, &b, &r);
+        s[i] = g_stwCut.share[i] * SeeRim(r);
     }
-    g_stwVN = (int)(v - g_stwV);
+    g_stwF.sets = 0;
+    for (bits = 1; bits < 1 << g_stwCut.np; ++bits) {
+        StwCellSet *const o = &g_stwF.set[g_stwF.sets];
+        o->bits = bits, o->at = n, o->in[0] = o->in[1] = 9.0f, o->in[2] = o->in[3] = -9.0f;
+        for (y = 0; y < SEE_NY - 1; ++y)
+            for (x = 0; x < SEE_NX - 1; ++x) {
+                const int a = y * SEE_NX + x;
+                int e = a + 1;
+                if (g_stwCut.cell[y * (SEE_NX - 1) + x] != bits || !(s[a] + s[a + 1] + s[a + SEE_NX] + s[a + SEE_NX + 1] > 0.0f)) continue;
+                if (s[a] >= 1.0f && s[a + 1] >= 1.0f && s[a + SEE_NX] >= 1.0f && s[a + SEE_NX + 1] >= 1.0f)
+                    while (x + 2 < SEE_NX && g_stwCut.cell[y * (SEE_NX - 1) + x + 1] == bits && s[e + 1] >= 1.0f && s[e + 1 + SEE_NX] >= 1.0f) ++x, ++e;
+                {
+                    const int c[6] = { a, e, a + SEE_NX, e, e + SEE_NX, a + SEE_NX };
+                    for (k = 0; k < 6; ++k) StwCorner(&g_stwV[n++], c[k], s[c[k]], hard ? one : NULL);
+                }
+                {
+                    float p[2], q[2], r;
+                    SeeAtGrid(&g_stwF.v, a, &p[0], &p[1], &r), SeeAtGrid(&g_stwF.v, e + SEE_NX, &q[0], &q[1], &r);
+                    for (k = 0; k < 2; ++k) o->in[k] = p[k] < o->in[k] ? p[k] : o->in[k], o->in[2 + k] = q[k] > o->in[2 + k] ? q[k] : o->in[2 + k];
+                }
+            }
+        if (n > o->at) o->n = n - o->at, ++g_stwF.sets;
+    }
 }
 static void StwTexFree(void)  // the pattern of an older device (guarded as dof.inc DofFreeOld: forgotten if already gone)
 {
@@ -386,6 +446,8 @@ static int StwDevReady(void *dev)  // 1 = this device can do it
             g_stwDevOk = 0;
             StwDie("this graphics device has no clip planes");
         }
+        g_stwPlaneMax = caps[41] < SEE_PLANES ? (int)caps[41] : SEE_PLANES;  // (what it says beyond that is of no use to us)
+        g_stwCut.most = g_stwPlaneMax;
     }
     if (!g_stwDevOk) return 0;
     // (each picture that needs it: a Reset may change the format)
@@ -431,82 +493,128 @@ static int StwWants2(const BYTE *part)
     memcpy(m, cam + 0x240, sizeof m);
     for (k = 1; k < 16; k += 4) m[k] = -m[k];  // the drawer turns y over behind this
     if (g_stwF.frame != g_fxFrame || memcmp(g_stwF.m, m, sizeof m) || memcmp(g_stwF.feet, STW_PLACE, sizeof g_stwF.feet)) StwFrame(dev, cam, m);
-    if (!g_stwF.act || !StwInWay(&g_stwF.v, STW_MAT, box ? (const float *)(part + box) : NULL, &g_stwSize.thing)) return 0;
+    if (!g_stwF.view) return 0;
+    StwThingSeen(part);
+    if (!g_stwF.act) return 0;
+    for (g_stwPart.n = 0, k = 0; k < g_stwF.sets; ++k) {
+        const int in = SeeReach(box ? (const float *)(part + box) : NULL, STW_MAT, g_stwF.clip, g_stwF.set[k].bits, g_stwF.set[k].in);
+        if (in) g_stwPart.set[g_stwPart.n] = k, g_stwPart.all[g_stwPart.n++] = in == 2;
+    }
+    if (!g_stwPart.n) return 0;
     if (++g_stwF.cuts > g_stwRoomCut) g_stwRoomCut = g_stwF.cuts;
     return 1;
 }
-static int __cdecl StwWants(const BYTE *part)  // both stubs: 1 = this part is drawn in halves (StwCut), 0 = the game's own call goes on
+static int __cdecl StwWants(const BYTE *part)  // both stubs: 1 = this part is drawn in pieces (StwCut), 0 = the game's own call goes on
 {
     if (g_stwBusy || g_stwFault || g_dofHfGameHeld) return 0;  // (g_dofHfGameHeld: dof.inc draws the lists again for the walls' depth: whole)
     __try {
         return StwWants2(part);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        g_stwF.act = 0;
-        StwDie("a fault while working out what blocks the view");
+        static int s_n;
+        g_stwF.act = g_stwF.view = g_stwReady = 0;
+        StwWorldDrop();  // (a door's next room while it is read in: the copy is made again)
+        if (++s_n >= 10) StwDie("the tenth fault while working out what blocks the view");
+        else if (LogQuota(&g_stwQ, 10)) Log("see through walls: a fault while working out what blocks the view (%d of 10): this picture stays whole", s_n);
         return 0;
     }
 }
 static DWORD g_stwStKeep[8], g_stwPlanes;  // the game's stencil states at the part; which clip planes were on
-static float g_stwPlaneKeep[4];            // clip plane 0 as somebody left it (never set: zeros, which cut nothing)
-static int g_stwMarked, g_stwHeld;
-static int StwClip(void *dev, float sign)  // +1: what is nearer than the cut stays, -1: what is farther
+static float g_stwPlaneKeep[SEE_PLANES][4];  // the clip planes as somebody left them (never set: zeros, which cut nothing)
+static int g_stwHeld;
+static int g_stwMarkAt, g_stwMarkN;          // the corners whose cells are marked now
+static int StwMark(void *dev, int at, int n)  // these cells and no others are marked
 {
-    float p[4];
-    int k;
-    for (k = 0; k < 4; ++k) p[k] = sign * g_stwF.v.cut[k];
-    if (FAILED(((WartClipPlane_t)VT(dev, 48 /*SetClipPlane*/))(dev, 0, p))) {
-        StwFail("the device refused a clip plane");
-        return 0;
+    if (g_stwMarkN) {
+        if (g_stwMarkAt == at && g_stwMarkN == n) return 1;
+        if (!StwDraw(dev, STWD_ERASE, g_stwMarkAt, g_stwMarkN)) return 0;
+        g_stwMarkN = 0;
     }
-    STW_SETRS(dev, 152 /*CLIPPLANEENABLE*/, g_stwPlanes | 1);
+    if (n) {
+        g_stwMarkAt = at, g_stwMarkN = n;  // (first: half a mark is taken away, too)
+        if (!StwDraw(dev, STWD_MARK, at, n)) return 0;
+    }
     return 1;
 }
-static int StwBegin(void *dev)  // 1 = the pattern is marked and the far half may be drawn
+static void StwTest(void *dev, DWORD func)  // only where the mark is (3) or is not (6); nothing is written to the stencil
+{
+    const DWORD set[8] = { 1, 1 /*KEEP*/, 1, 1, func, STW_BIT, STW_BIT, 0 };
+    int i;
+    for (i = 0; i < 8; ++i) STW_SETRS(dev, kStwRs[STW_ST + i], set[i]);
+}
+static void StwBack(void *dev)  // the stencil states and clip planes as they were
 {
     int i;
-    g_stwMarked = g_stwHeld = 0;
+    for (i = 7; i >= 0; --i) STW_SETRS(dev, kStwRs[STW_ST + i], g_stwStKeep[i]);
+    STW_SETRS(dev, 152 /*CLIPPLANEENABLE*/, g_stwPlanes);
+}
+static int StwBegin(void *dev)  // 1 = the part may be drawn beside the marks
+{
+    const StwCellSet *const a = &g_stwF.set[g_stwPart.set[0]], *const b = &g_stwF.set[g_stwPart.set[g_stwPart.n - 1]];
+    int i;
+    g_stwHeld = g_stwMarkN = 0;
     for (i = 0; i < 8; ++i)
         if (FAILED(STW_GETRS(dev, kStwRs[STW_ST + i], &g_stwStKeep[i]))) return 0;
     if (FAILED(STW_GETRS(dev, 152, &g_stwPlanes))) return 0;
-    if (FAILED(((WartClipPlane_t)VT(dev, 49 /*GetClipPlane*/))(dev, 0, g_stwPlaneKeep))) {
-        if (g_stwPlanes & 1) return 0;  // somebody's plane that we could not put back: the part stays whole
-        memset(g_stwPlaneKeep, 0, sizeof g_stwPlaneKeep);
-    }
-    g_stwMarked = 1;
-    if (!StwDraw(dev, STWD_MARK)) {
+    for (i = 0; i < g_stwPlaneMax; ++i)
+        if (FAILED(((WartClipPlane_t)VT(dev, 49 /*GetClipPlane*/))(dev, (DWORD)i, g_stwPlaneKeep[i]))) {
+            if (g_stwPlanes >> i & 1) return 0;  // somebody's plane that we could not put back: the part stays whole
+            memset(g_stwPlaneKeep[i], 0, sizeof g_stwPlaneKeep[i]);
+        }
+    g_stwHeld = 1;
+    // (the sets between the first and the last that take nothing of this part: their cells are drawn like the others, whole)
+    if (!StwMark(dev, a->at, b->at + b->n - a->at)) {
         StwFail("the opening's mark could not be drawn");
         return 0;
     }
-    g_stwHeld = 1;
-    return StwClip(dev, -1.0f);
-}
-static int StwNear(void *dev)  // the near half: only where the pattern is not marked; nothing is written to the stencil
-{
-    static const DWORD kSet[8] = { 1, 1 /*KEEP*/, 1, 1, 6 /*NOTEQUAL*/, STW_BIT, STW_BIT, 0 };
-    int i;
-    if (!StwClip(dev, 1.0f)) return 0;
-    for (i = 0; i < 8; ++i) STW_SETRS(dev, kStwRs[STW_ST + i], kSet[i]);
+    StwTest(dev, 6 /*NOTEQUAL*/);
     return 1;
 }
-static void StwEnd(void *dev)  // every way out: the clip plane and the stencil states as they were, our bit gone
+static int StwPiece(void *dev, int i)  // set i of the picture: its marks alone, behind its planes (none if they take nothing of this part); 0 = nothing to draw
+{
+    const StwCellSet *const o = &g_stwF.set[i];
+    DWORD on = g_stwPlanes;
+    int k, j, at = 0, mine = 0;
+    for (j = 0; j < g_stwPart.n; ++j)
+        if (g_stwPart.set[j] == i) {
+            if (g_stwPart.all[j]) return 0;
+            mine = 1;
+        }
+    StwBack(dev);
+    if (!StwMark(dev, o->at, o->n)) {
+        StwFail("the opening's mark could not be drawn");
+        return -1;
+    }
+    for (k = 0; k < SEE_PLANES && mine; ++k) {
+        float p[4];
+        if (!(o->bits >> k & 1)) continue;
+        while (at < g_stwPlaneMax && g_stwPlanes >> at & 1) ++at;  // (a plane in use stays in use; more than there are free ones: the rest cuts nothing)
+        if (at >= g_stwPlaneMax) break;
+        for (j = 0; j < 4; ++j) p[j] = -g_stwF.clip[k][j];
+        if (FAILED(((WartClipPlane_t)VT(dev, 48 /*SetClipPlane*/))(dev, (DWORD)at, p))) {
+            StwFail("the device refused a clip plane");
+            return -1;
+        }
+        on |= 1u << at++;
+    }
+    STW_SETRS(dev, 152, on);
+    StwTest(dev, 3 /*EQUAL*/);
+    return 1;
+}
+static void StwEnd(void *dev)  // every way out: the clip planes and the stencil states as they were, our bit gone
 {
     int i;
-    if (g_stwHeld) {
-        g_stwHeld = 0;
-        for (i = 7; i >= 0; --i) STW_SETRS(dev, kStwRs[STW_ST + i], g_stwStKeep[i]);
-        STW_SETRS(dev, 152, g_stwPlanes);
-        ((WartClipPlane_t)VT(dev, 48))(dev, 0, g_stwPlaneKeep);
-    }
-    if (g_stwMarked) {
-        g_stwMarked = 0;
-        if (!StwDraw(dev, STWD_ERASE)) StwFail("the opening's mark could not be taken away");
-    }
+    if (!g_stwHeld) return;
+    g_stwHeld = 0;
+    StwBack(dev);
+    for (i = 0; i < g_stwPlaneMax; ++i) ((WartClipPlane_t)VT(dev, 48))(dev, (DWORD)i, g_stwPlaneKeep[i]);
+    if (!StwMark(dev, 0, 0)) StwFail("the opening's mark could not be taken away");
+    g_stwMarkN = 0;
 }
-// The part in its two halves. The game's own function always runs at least once and outside our __try: its own faults stay the game's.
+// The part in its pieces. The game's own function always runs at least once and outside our __try: its own faults stay the game's.
 static void __cdecl StwCut(int lit)
 {
     void *const dev = DEV;
-    int go = 0;
+    int go = 0, i;
     g_stwBusy = 1;
     g_stwFnNow = g_stwFn[lit != 0];
     __try {
@@ -516,19 +624,24 @@ static void __cdecl StwCut(int lit)
         go = 0;
         StwDie("a fault while marking the opening");
     }
-    StwCallPart();  // the far half (or, without a mark, all of it)
+    StwCallPart();  // beside the opening (or, without a mark, all of it)
     if (go) {
         static int s_said;
-        __try {
-            if (!StwNear(dev)) STW_SETRS(dev, 152, g_stwPlanes);  // no cut: the whole part once more
-        } __except (EXCEPTION_EXECUTE_HANDLER) {
-            StwDie("a fault while setting up the near half");
+        for (i = g_stwPart.set[0]; i <= g_stwPart.set[g_stwPart.n - 1] && go > 0; ++i) {
+            int now = -1;
+            __try {
+                now = StwPiece(dev, i);
+                if (now < 0) StwBack(dev);  // the rest could not be set up: the part whole, once
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                StwDie("a fault while setting up a piece");
+            }
+            if (now < 0) go = -1;
+            if (now) StwCallPart();
         }
-        StwCallPart();  // the near half
         if (!s_said && g_stwF.blocked) {
             s_said = 1;
-            Log("see through walls: first wall in the way (room %lu:%lX): the eye %.0f from the shoulder, the wall %.0f, the opening %.1f times her width",
-                g_stwRoom >> 16, g_stwRoom & 0xFFFF, g_stwCam[0].back, g_stwCam[0].wall, g_stwF.v.wide);
+            Log("see through walls: first wall in the way (room %lu:%lX): the eye %.0f from the shoulder, the wall %.0f; %d set(s) of cells, %d plane(s) (the device "
+                "has %d), %d line(s) asked", g_stwRoom >> 16, g_stwRoom & 0xFFFF, g_stwCam[0].back, g_stwCam[0].wall, g_stwF.sets, g_stwCut.np, g_stwPlaneMax, g_stwCut.rays);
         }
     }
     __try {

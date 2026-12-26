@@ -225,7 +225,7 @@ int main(int argc, char **argv)
         static const float scr[16] = { 420, 0, 0, 0, 0, 420, 0, 0, 0, 0, 1, 0, 2048, 2048, 100, 1 };
         memcpy(g_cam + 0x80, vp, 64), M(0x12E4160) = (DWORD)(ULONG_PTR)g_cam, memcpy(MF(0x12E40C0), scr, 64), M(0x12E415C) = 0;
     }
-    M(0xFD5A90) = 5, M(0xFD5A94) = 1, M(0xFD5C20) = 0;
+    M(0xFD5A90) = 5, M(0xFD5A94) = 1, M(0xFD5C20) = 0, M(0xFD6C78) = 1;  // (the room is drawn)
     ((void(__cdecl *)(float *))0x55BF50)(g_view);
 
     // 1. the stock drawing, to compare with
