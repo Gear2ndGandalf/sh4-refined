@@ -264,8 +264,11 @@ static void TestRows(void)
         for (i = 0; i < (p ? 4 : 6); ++i) {
             const int r = p ? kCol[i] : kHud[i], page = p ? LP_HUDCOL : LP_HUD;
             const DWORD *const rec = t[p] + 7 * i;
-            CHECK(HstRowAt(page, i) == r && (int)rec[4] == HudRowCount(r) && ((Fn0T)(ULONG_PTR)rec[1])() == HudRowGet(r), "page %d row %d is row %d", page, i, r);
-            for (v = 0; v < HudRowCount(r); ++v) CHECK(!strcmp((const char *)HudSetText((int)((const DWORD *)(ULONG_PTR)rec[3])[v]), HudRowWord(r, v)), "row %d value %d: its text", r, v);
+            CHECK(HstRowAt(page, i) == r && (int)rec[4] == HudRowCount(r) && ((Fn0T)(ULONG_PTR)rec[1])() == (r == HUDR_CHARGE ? 2 - HudRowGet(r) : HudRowGet(r)), "page %d row %d is row %d", page, i, r);
+            for (v = 0; v < HudRowCount(r); ++v) {  // v3.90 HUD (the user, 2026-12-25): Charge Ring reads Off, Charging, On and Regen Effect Off, Healing, On; the ini's words are as before
+                static const char *const kSay[2][3] = { { "Off", "Charging", "On" }, { "Off", "Healing", "On" } };
+                CHECK(!strcmp((const char *)HudSetText((int)((const DWORD *)(ULONG_PTR)rec[3])[v]), r == HUDR_CHARGE ? kSay[0][v] : r == HUDR_REGEN ? kSay[1][v] : HudRowWord(r, v)), "row %d value %d: its text", r, v);
+            }
             CHECK(HstLkGrey(page, i) == HudSetNeedsStyle(r), "row %d grey with Stock", r);
             CHECK(!strcmp((const char *)HudSetText(((Fn0T)(ULONG_PTR)rec[6])()), HudSetNeedsStyle(r) ? "Needs a HUD Style." : kLine[r]), "row %d: its line with Stock", r);
             g_step = 1, g_buzz = 0;
@@ -284,6 +287,14 @@ static void TestRows(void)
     HudRowSet(HUDR_STYLE, 1, 0), HudRowSet(HUDR_OPAC, 5, 0);
     g_step = 1, ((In2)(ULONG_PTR)t[0][7 * 2])(NULL, 0);
     CHECK(HudRowGet(HUDR_OPAC) == 4, "Right raises Opacity: 50 %% -> %s", HudRowWord(HUDR_OPAC, HudRowGet(HUDR_OPAC)));
+    {   // v3.90 HUD: Right goes Off, Charging, On (Regen Effect: Off, Healing, On) and saves the words the ini always had
+        static const char *const kIni[2][3] = { { "Off", "Charging", "Always" }, { "Off", "On", "Always" } };
+        static const int kRow[2] = { 3, 4 }, kOff[2] = { 2, 0 };
+        for (p = 0; p < 2; ++p) for (HudRowSet(kHud[kRow[p]], kOff[p], 0), v = 1; v < 4; ++v) {
+            g_step = 1, ((In2)(ULONG_PTR)t[0][7 * kRow[p]])(NULL, 0);
+            CHECK(((Fn0T)(ULONG_PTR)t[0][7 * kRow[p] + 1])() == v % 3 && !strcmp(Ini(kHudSetKey[kHud[kRow[p]]]), kIni[p][v % 3]), "row %d, %d steps right of Off: the ini says %s", kHud[kRow[p]], v, Ini(kHudSetKey[kHud[kRow[p]]]));
+        }
+    }
     HudRowSet(HUDR_COLOUR, 1, 0);
     CHECK(HstWordRgb(LP_HUDCOL, 0, &rgb) && rgb == GrTextBgr(0x9FF0FF) && !HstWordRgb(LP_HUDCOL, 3, &rgb) && !HstWordRgb(LP_HUD, 0, &rgb) && !HstWordRgb(LP_HUDCOL, 9, &rgb) &&
           !HstWordRgb(-1, 0, &rgb), "the colour word's colour: only the three colour rows");

@@ -394,6 +394,14 @@ int main(int argc, char **argv)
             Type(ty, 3, FTT_TYPE, FXF_SKETCH), Frame(1.0f);
             CHECK(g_draws == 0, "%s: none under Memo Sketch", kFtyName[ty]);
         }
+        for (ty = 0; ty < 4; ++ty) {  // v3.90 FOG: Low Mist is smooth in the previews too (the user: the cloud pattern looked like a decal): one plain pass, no banks; the air above it clear
+            static FogLookT s;
+            float mx = 0.0f;
+            Type(FTY_LOW, ty, FTT_TYPE, 0), Frame(1.0f), FogLookNow(g_pvf.in.stage, 0, 0.25f, 1.0f, &s);
+            CHECK(!s.noise && g_draws == 1, "Low Mist %s: one smooth pass (%d draws)", kFogWName[ty], g_draws);
+            for (x = 0; x < PVD_CODES; ++x) { const float a = FogCurveAt(&g_pvf.L.c, PvdCodeW(x)); if (a > mx) mx = a; }
+            CHECK(mx > 0.03f && mx < 0.20f, "Low Mist %s: the air above its layer hides %.3f at most", kFogWName[ty], mx);
+        }
         Type(FTY_MIST, 2, FTT_N - 1, 0), Frame(1.0f), m[8] = g_fb[100][100][0] - g_fb[100][100][2], Type(FTY_MIST, 2, FTT_TYPE, 0), Frame(1.0f);
         CHECK(fabsf(m[8] - (g_fb[100][100][0] - g_fb[100][100][2])) > 0.02f, "Fog Colour Red tints a kind of fog at once");
         TRelease(g_fogTyNoise), g_failTex = 1, g_fogTyNoise = NULL, g_fogTyKey = 0, Type(FTY_ROLL, 1, FTT_TYPE, 0), Frame(1.0f), g_failTex = 0;

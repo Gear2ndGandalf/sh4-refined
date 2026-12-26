@@ -55,9 +55,10 @@ static int EmOverlay(DWORD cb) { M(0x107BF54) = 1, M(0x107BF58) = 1, M(0x107BF5C
 #include "../src/hudstyle_sim.h"
 static int g_hstEnable = 1, g_hstOff;
 static void HstWant(int user, int on, int style) { (void)user, (void)on, (void)style; }
-static int HstCells(void *dev, HstPick *p) { (void)dev, (void)p; return 0; }
+static int g_cells, g_baked, g_vis;  // v3.90 HUD: the sheet is there, whose it still is (0 = the style asked for), the filter's look
+static int HstCells(void *dev, HstPick *p) { (void)dev; if (g_baked) p->style = g_baked; return g_cells; }
 static const HstFont *HstFontNow(void) { static const HstFont f; return &f; }
-static int HstVisionNow(float *fsK) { if (fsK) *fsK = 1.0f; return HBT_STOCK; }
+static int HstVisionNow(float *fsK) { if (fsK) *fsK = 1.0f; return g_vis; }
 #include "../src/hudset_sim.h"
 static int g_hudV[HUDR_N] = { 1, 0, 0, 0, 2, 0, 0, 1, 1, 1 };
 static int HudRowGet(int r) { return g_hudV[r]; }
@@ -129,7 +130,8 @@ static void MfRowsInit(void) {} static const MfRow *MfRowAt(int p, int i) { if (
 static int MfRowsWait(void) { return 0; } static void MfRowsTick(void) { } static int MfRowCount(int p) { (void)p; return 4; } static void MfPageBuild(int p) { (void)p; } static int MrIdxOf(int a) { return a & 0xFFFF; } static void McDenied(int a, int i, const char *w) { (void)a; (void)i; (void)w; } static int MfRowAct(const MfRow *r) { (void)r; ++g_acts; MfCloseSoon(); return 1; }
 static int g_lastN, g_peakN, g_lostN;
 static void PvSee(const HstBatch *b);  // v3.88 P
-static int FakeDraw(void *d, HstBatch *b, const HstLook *l) { (void)d, (void)l; PvSee(b); g_lastN = b->n; if (b->n > g_peakN) g_peakN = b->n; g_lostN += b->lost; if (g_drawOk) ++g_draws; return g_drawOk; }
+static HstVtx g_shot[MF_VTX]; static HstSeg g_shotSeg[HST_SEG_MAX]; static int g_shotN, g_shotSegN, g_shotStyle;  // v3.90 HUD: the last frame
+static int FakeDraw(void *d, HstBatch *b, const HstLook *l) { (void)d; g_shotN = b->n, g_shotSegN = b->nseg, g_shotStyle = l->style, memcpy(g_shot, b->v, b->n * sizeof *b->v), memcpy(g_shotSeg, b->seg, b->nseg * sizeof *b->seg); PvSee(b); g_lastN = b->n; if (b->n > g_peakN) g_peakN = b->n; g_lostN += b->lost; if (g_drawOk) ++g_draws; return g_drawOk; }
 #define HstDraw FakeDraw
 #include "menupv_host.h"  // v3.88 P: the samples of the chosen row: rows, values, what a frame drew
 #include "../src/menu.inc"
@@ -194,6 +196,57 @@ static int Kept(void) { return !memcmp(g_was, (void *)0x62BC00, sizeof g_was) &&
 #endif
 static void F8(int ticks) { g_keyVk[VK_F8] = 1, Tick(ticks), g_keyVk[VK_F8] = 0, Tick(1); }
 static void PvHost(void);  // v3.88 P
+// v3.90 HUD (the user, 2026-12-25): the window is Flat whatever HUD Style says; only the sample wears the HUD's style. One frame of the HUD page,
+// split into the window's own triangles and the sample's box
+static HstVtx g_own[2][MF_VTX], g_smp[2][MF_VTX]; static int g_ownN[2], g_smpN[2];
+static void Split(int o, int common)           // common = the window may use the sheet only where every style's sheet is the same
+{
+    MfGeo g; int i, k, s;
+    MhGeo(&g), g_ownN[o] = g_smpN[o] = 0; T(g.sample.h > 0);
+    for (s = 0; s < g_shotSegN; ++s) for (i = g_shotSeg[s].first; i < (s + 1 < g_shotSegN ? g_shotSeg[s + 1].first : g_shotN); i += 3) {
+        const HstVtx *v = g_shot + i; int in = 1;
+        for (k = 0; k < 3; ++k) in &= v[k].x > g.sample.x - 1 && v[k].x < g.sample.x + g.sample.w && v[k].y > g.sample.y - 1 && v[k].y < g.sample.y + g.sample.h;
+        if (in) { memcpy(g_smp[o] + g_smpN[o], v, 3 * sizeof *v), g_smpN[o] += 3; continue; }
+        memcpy(g_own[o] + g_ownN[o], v, 3 * sizeof *v), g_ownN[o] += 3;
+        if (common && g_shotSeg[s].tex == HST_ATLAS) for (k = 0; k < 3; ++k) {
+            const float x = v[k].u * 1024, y = v[k].v * 1024;
+            if (!((x >= 0 && x <= 32 && y >= 0 && y <= 32) || (x >= 480 && x <= 512 && y >= 0 && y <= 32) || (x >= 512 && x <= 1024 && y >= 512 && y <= 768) || (x >= 768 && x <= 1024 && y >= 768 && y <= 1024))) { T(!"a cell of one style's own"); return; }
+        }
+    }
+}
+static int Alike(const HstVtx *a, int n, const HstVtx *b, int m) { return n == m && n > 0 && !memcmp(a, b, n * sizeof *a); }
+static void FlatShot(int o, int style) { Fresh(); g_mhUi.page = MFP_HUD, g_hudV[HUDR_STYLE] = style; F8(2); Tick(4); T(Up() && MfFocusPage() == MFP_HUD); g_mhOpenT = g_now, g_mhHplT = 0; MfDraw(); Split(o, g_cells); }
+static void FlatWindow(void)
+{
+    static HstVtx v[MF_VTX]; static unsigned a[1024], b[1024];
+    static const int kVis[7] = { HBT_STOCK, HBT_THERMAL, HBT_SPIRIT, HBT_NV, HBT_MONO, HBT_IR, HBT_SKETCH };
+    HstBatch t; HstLook l; HstPick p; MfGeo g; int i, c, k, y, x, was = 0;
+    g_w = 1280, g_h = 720, g_mhSize = 100, g_pvRows = 0;
+    for (c = 0; c < 2; ++c) for (k = 0; k < 7; ++k) {
+        g_cells = c, g_vis = kVis[k], FlatShot(0, HSS_FLAT);
+        // the window's first triangles are the Flat panel's, in the HUD's colours and under this filter
+        p.style = HSS_FLAT, p.colMain = g_hudV[HUDR_COLOUR], p.colLine = g_hudV[HUDR_LINE], p.colRing = g_hudV[HUDR_RING], p.opacity = 1.0f, p.bright = HudHiddenNow()->bright;
+        HstLookMake(&l, &p, g_vis, 1.0f), l.cells = c, HstBegin(&t, v, MF_VTX, g_w, g_h), MhGeo(&g);
+        HstPanel(&t, &l, HSP_WINDOW, g.win.x, g.win.y, g.win.x + g.win.w, g.win.y + g.win.h, 0.0f); T(t.n > 0 && !memcmp(v, g_shot, t.n * sizeof *v));
+        for (i = 0; i < HSS_N; ++i) {
+            FlatShot(1, i); T(Alike(g_own[0], g_ownN[0], g_own[1], g_ownN[1]));
+            T(g_shotStyle == (i ? i : HSS_GLASS));                                // whose sheet the triangles need: HstDraw takes no other
+            if (c && i && i != HSS_FLAT) T(!Alike(g_smp[0], g_smpN[0], g_smp[1], g_smpN[1]));  // the sample keeps the HUD's own style (without a sheet plain shapes stand in)
+        }
+        if (k) T(!Alike(g_own[0], g_ownN[0], g_shot, was) && memcmp(&g_own[0][0], v, sizeof *v) == 0);
+        was = g_ownN[0];
+    }
+    // the filters give the window colours of its own; Health Colour gives it its accent; a new style still being made: the sheet's own style to HstDraw
+    g_cells = 1, g_vis = HBT_STOCK, FlatShot(0, HSS_GRUNGE);
+    for (k = 1; k < 7; ++k) { g_vis = kVis[k], FlatShot(1, HSS_GRUNGE); T(!Alike(g_own[0], g_ownN[0], g_own[1], g_ownN[1])); }
+    g_vis = HBT_STOCK, i = g_hudV[HUDR_COLOUR], g_hudV[HUDR_COLOUR] = i + 1, FlatShot(1, HSS_GRUNGE); T(!Alike(g_own[0], g_ownN[0], g_own[1], g_ownN[1])); g_hudV[HUDR_COLOUR] = i;
+    g_baked = HSS_GRUNGE, FlatShot(1, HSS_ABSTRACT); T(g_shotStyle == HSS_GRUNGE && Alike(g_own[0], g_ownN[0], g_own[1], g_ownN[1]) && Alike(g_smp[0], g_smpN[0], g_smp[1], g_smpN[1])); g_baked = 0;
+    // the white texel, the dot, the icons and the small letters are the same in every style's sheet
+    for (y = 0; y < 1024; y += y < 31 ? 1 : y < 512 ? 481 : 5) for (HstAtlasRow(HSS_GLASS, y, a), i = HSS_GLASS + 1; i < HSS_N; ++i) {
+        HstAtlasRow(i, y, b); x = y < 32 ? !memcmp(a, b, 32 * 4) && !memcmp(a + 480, b + 480, 32 * 4) : y < 768 ? !memcmp(a + 512, b + 512, 512 * 4) : !memcmp(a + 768, b + 768, 256 * 4); T(x);
+    }
+    g_cells = 0, g_hudV[HUDR_STYLE] = 1;
+}
 int main(void)
 {
     DWORD o; int i, k, l;
@@ -277,6 +330,7 @@ int main(void)
     g_hudV[HUDR_STYLE] = 1;
     { float h, c; int r, seen = 0; for (i = 0; i < 1000; ++i) { MfSampleAt((float)i * 0.01f, &h, &c, &r); T(h >= 0.5f && h <= 0.85f && c >= 0 && c <= 1); seen |= (c == 1) | (r != 0) << 1; } T(seen == 3); }
     PvHost();  // v3.88 P: menupv_host.h
+    FlatWindow();  // v3.90 HUD
 #ifdef MENU_HOST_REAL_LIVE
     // ---- both halves together: the world is drawn each frame; a device reset, a fault in the world's draw, the hidden key; each time play comes back whole
     Fresh(); k = g_worldN; F8(2); Tick(50); T(Up() && MfLive() && MfStands() && g_worldN > k + 40 && MfKeepRate());

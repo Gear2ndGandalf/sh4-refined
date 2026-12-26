@@ -718,6 +718,11 @@ V349RZMB = V333_END + """10:00:00.040 randomizer: [Randomizer] Monsters "Everywh
 10:00:05.001 randomizer: monsters: the hit-shape pool is the stock 100 ([Gameplay] HitPool): Monsters stay as placed (a new type may need more shapes than the room's own)
 10:00:06.000 ANOMALY: randomizer: monsters: stage 2 visit 1: the script at 00683AA0 is not the stock one (20 source placement(s) of 53): its monsters are left alone
 """
+# v3.90 GUM: Refined's own crash guard (no Playable Eileen): Gum Heads may be rolled, the guard's lines are no warnings
+V390GUM = V333_END + """10:00:00.040 gum head guard: in (0049B70A Refined's, 0045C3C0 Refined's): a Gum Head that follows the call of a monster that is gone no longer crashes the game; hidden [Fixes] GumHeadGuard=0 turns it off
+10:00:05.000 randomizer: monsters: Gum Heads may be rolled (Refined's crash guard of the Gum Head's group call: 0049B70A in, 0045C3C0 in)
+10:03:05.000 gum head guard: 0 call(s) without a caller, 1 position(s) of a monster that is gone (the player's instead): the stock game crashes there
+"""
 # v3.50 RM350: the Monsters in a save-based game (the game's own records adopted), All Worlds, the reasons, in the dll's formats
 RM350_TAIL = ("; the game's own records: %d adopted (%d made as another type); stock type kept: %d rolled it, %d by a stock record, %d "
               "recorded elsewhere, %d for another writer's record, %d with no target")
@@ -4462,6 +4467,9 @@ def main():
           'v3.49: an unknown Monsters value, scripts not the stock ones, no save filter, no Gum Heads, the stock hit pool (%r)' % (s.rzm,))
     check(not [v for v in s.warnings.values() if 'monsters' in v[3].lower() and 'Everywhere' not in v[3] and 'NOT in' not in v[3]],
           'v3.49: no other Monsters line lands in the warnings (%r)' % (list(s.warnings.values()),))
+    s, r = run(V390GUM)  # v3.90 GUM
+    check(s.rzm_gum == 'may be rolled' and not [v for v in s.warnings.values() if 'gum head' in v[3].lower()],
+          "v3.90 GUM: Refined's own Gum Head guard is read, its lines are no warnings (%r, %r)" % (s.rzm_gum, list(s.warnings.values())))
     s, r = run(V333_END)
     check(s.rzm is None and 'randomizer monsters:' not in r, 'v3.49: no Monsters lines, no summary line')
     s, r = run(V349RZM + '''10:09:10.000 randomizer: monsters: room 5:3: 2 record(s) of another type that Refined did not make (another writer): those placements stay as placed, the records are kept

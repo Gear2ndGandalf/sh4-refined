@@ -702,7 +702,7 @@
 #define OLW_FOG_FOG_V_SMOG                           "Smog"  /* Environment > Fog / Fog */
 #define OLW_FOG_FOG_VD_SMOG                          "Smog: dirty yellow air; lamps glow far into it."  /* Environment > Fog / Fog / Smog */
 #define OLW_FOG_FOG_V_ASH                            "Ash"  /* Environment > Fog / Fog */
-#define OLW_FOG_FOG_VD_ASH                           "Ash: dark smoke, and pale flakes falling."  /* Environment > Fog / Fog / Ash */
+#define OLW_FOG_FOG_VD_ASH                           "Ash: dark smoke, and a few dark flakes."  /* Environment > Fog / Fog / Ash */
 #define OLW_FOG_FOG_V_RUST_HAZE                      "Rust Haze"  /* Environment > Fog / Fog */
 #define OLW_FOG_FOG_VD_RUST_HAZE                     "Rust Haze: red smoke that breathes, and embers."  /* Environment > Fog / Fog / Rust Haze */
 #define OLW_FOG_FOG_V_BLACK_FOG                      "Black Fog"  /* Environment > Fog / Fog */
@@ -1264,20 +1264,20 @@
 #define OLW_HUD_OPACITY_V_10                         "10 %"  /* Interface > HUD / Opacity */
 #define OLW_HUD_CHARGE_RING_L                        "Charge Ring"  /* Interface > HUD / Charge Ring */
 #define OLW_HUD_CHARGE_RING_D                        "The ring for your charged attack."  /* Interface > HUD / Charge Ring */
-#define OLW_HUD_CHARGE_RING_V_ALWAYS                 "Always"  /* Interface > HUD / Charge Ring */
-#define OLW_HUD_CHARGE_RING_VD_ALWAYS                "Always: the ring is always there."  /* Interface > HUD / Charge Ring / Always */
-#define OLW_HUD_CHARGE_RING_V_CHARGING               "Charging"  /* Interface > HUD / Charge Ring */
-#define OLW_HUD_CHARGE_RING_VD_CHARGING              "Charging: only while you charge."  /* Interface > HUD / Charge Ring / Charging */
 #define OLW_HUD_CHARGE_RING_V_OFF                    "Off"  /* Interface > HUD / Charge Ring */
 #define OLW_HUD_CHARGE_RING_VD_OFF                   "Off: no ring."  /* Interface > HUD / Charge Ring / Off */
+#define OLW_HUD_CHARGE_RING_V_CHARGING               "Charging"  /* Interface > HUD / Charge Ring */
+#define OLW_HUD_CHARGE_RING_VD_CHARGING              "Charging: only while you charge."  /* Interface > HUD / Charge Ring / Charging */
+#define OLW_HUD_CHARGE_RING_V_ON                     "On"  /* Interface > HUD / Charge Ring */
+#define OLW_HUD_CHARGE_RING_VD_ON                    "On: the ring is always there."  /* Interface > HUD / Charge Ring / On */
 #define OLW_HUD_REGEN_EFFECT_L                       "Regen Effect"  /* Interface > HUD / Regen Effect */
 #define OLW_HUD_REGEN_EFFECT_D                       "A drip on the plus while you heal."  /* Interface > HUD / Regen Effect */
 #define OLW_HUD_REGEN_EFFECT_V_OFF                   "Off"  /* Interface > HUD / Regen Effect */
 #define OLW_HUD_REGEN_EFFECT_VD_OFF                  "Off: no drip."  /* Interface > HUD / Regen Effect / Off */
+#define OLW_HUD_REGEN_EFFECT_V_HEALING               "Healing"  /* Interface > HUD / Regen Effect */
+#define OLW_HUD_REGEN_EFFECT_VD_HEALING              "Healing: it drips while you heal."  /* Interface > HUD / Regen Effect / Healing */
 #define OLW_HUD_REGEN_EFFECT_V_ON                    "On"  /* Interface > HUD / Regen Effect */
-#define OLW_HUD_REGEN_EFFECT_VD_ON                   "On: it drips while you heal."  /* Interface > HUD / Regen Effect / On */
-#define OLW_HUD_REGEN_EFFECT_V_ALWAYS                "Always"  /* Interface > HUD / Regen Effect */
-#define OLW_HUD_REGEN_EFFECT_VD_ALWAYS               "Always: it never stops."  /* Interface > HUD / Regen Effect / Always */
+#define OLW_HUD_REGEN_EFFECT_VD_ON                   "On: it never stops."  /* Interface > HUD / Regen Effect / On */
 #define OLW_HUD_CURSE_METER_L                        "Curse Meter"  /* Interface > HUD / Curse Meter */
 #define OLW_HUD_CURSE_METER_D                        "A ring for Eileen's curse."  /* Interface > HUD / Curse Meter */
 #define OLW_HUD_CURSE_METER_V_OFF                    "Off"  /* Interface > HUD / Curse Meter */
@@ -2952,20 +2952,20 @@
     X('V', OLW_HUD_OPACITY_V_10, "OLW_HUD_OPACITY_V_10") \
     X('L', OLW_HUD_CHARGE_RING_L, "OLW_HUD_CHARGE_RING_L") \
     X('D', OLW_HUD_CHARGE_RING_D, "OLW_HUD_CHARGE_RING_D") \
-    X('V', OLW_HUD_CHARGE_RING_V_ALWAYS, "OLW_HUD_CHARGE_RING_V_ALWAYS") \
-    X('D', OLW_HUD_CHARGE_RING_VD_ALWAYS, "OLW_HUD_CHARGE_RING_VD_ALWAYS") \
-    X('V', OLW_HUD_CHARGE_RING_V_CHARGING, "OLW_HUD_CHARGE_RING_V_CHARGING") \
-    X('D', OLW_HUD_CHARGE_RING_VD_CHARGING, "OLW_HUD_CHARGE_RING_VD_CHARGING") \
     X('V', OLW_HUD_CHARGE_RING_V_OFF, "OLW_HUD_CHARGE_RING_V_OFF") \
     X('D', OLW_HUD_CHARGE_RING_VD_OFF, "OLW_HUD_CHARGE_RING_VD_OFF") \
+    X('V', OLW_HUD_CHARGE_RING_V_CHARGING, "OLW_HUD_CHARGE_RING_V_CHARGING") \
+    X('D', OLW_HUD_CHARGE_RING_VD_CHARGING, "OLW_HUD_CHARGE_RING_VD_CHARGING") \
+    X('V', OLW_HUD_CHARGE_RING_V_ON, "OLW_HUD_CHARGE_RING_V_ON") \
+    X('D', OLW_HUD_CHARGE_RING_VD_ON, "OLW_HUD_CHARGE_RING_VD_ON") \
     X('L', OLW_HUD_REGEN_EFFECT_L, "OLW_HUD_REGEN_EFFECT_L") \
     X('D', OLW_HUD_REGEN_EFFECT_D, "OLW_HUD_REGEN_EFFECT_D") \
     X('V', OLW_HUD_REGEN_EFFECT_V_OFF, "OLW_HUD_REGEN_EFFECT_V_OFF") \
     X('D', OLW_HUD_REGEN_EFFECT_VD_OFF, "OLW_HUD_REGEN_EFFECT_VD_OFF") \
+    X('V', OLW_HUD_REGEN_EFFECT_V_HEALING, "OLW_HUD_REGEN_EFFECT_V_HEALING") \
+    X('D', OLW_HUD_REGEN_EFFECT_VD_HEALING, "OLW_HUD_REGEN_EFFECT_VD_HEALING") \
     X('V', OLW_HUD_REGEN_EFFECT_V_ON, "OLW_HUD_REGEN_EFFECT_V_ON") \
     X('D', OLW_HUD_REGEN_EFFECT_VD_ON, "OLW_HUD_REGEN_EFFECT_VD_ON") \
-    X('V', OLW_HUD_REGEN_EFFECT_V_ALWAYS, "OLW_HUD_REGEN_EFFECT_V_ALWAYS") \
-    X('D', OLW_HUD_REGEN_EFFECT_VD_ALWAYS, "OLW_HUD_REGEN_EFFECT_VD_ALWAYS") \
     X('L', OLW_HUD_CURSE_METER_L, "OLW_HUD_CURSE_METER_L") \
     X('D', OLW_HUD_CURSE_METER_D, "OLW_HUD_CURSE_METER_D") \
     X('V', OLW_HUD_CURSE_METER_V_OFF, "OLW_HUD_CURSE_METER_V_OFF") \
@@ -3419,6 +3419,8 @@ enum {
     OLM_ENEMIES_REVEAL_METHOD,  /* Gameplay > Enemies > Reveal Method: [Gameplay] FadeIn */
     OLM_POWERS_ECHO_DOUBLES,  /* Gameplay > Powers > Echo Doubles: [Gameplay] Echo */
     OLM_HEALTHBARS_HEALTH_BARS,  /* HUD > Health Bars > Health Bars: [Gameplay] EnemyHealthBars (key and words kept) */
+    OLM_HUD_CHARGE_RING,  /* Interface > HUD > Charge Ring: [HUD] ChargeRing */
+    OLM_HUD_REGEN_EFFECT,  /* Interface > HUD > Regen Effect: [HUD] RegenEffect */
     OLM_DROPS_DROP_RATE,  /* Chances > Enemy Drops > Drop Rate: [Gameplay] SupplyDrops (key and words kept: Off / Very Rare / Rare / Normal / Abundant; v3.83: Very Rare is new, x0.25) */
     OLM_RARITY_RARITY,  /* Chances > Item Rarity > Rarity: [DropRarity] <Item> (new section; Common / Uncommon / Rare / Legendary / Mythic / Weapon; absent = the default) */
     OLM_ENEMYSPAWNS_GHOSTS_APPEAR,  /* Chances > Enemy Spawns > Ghosts Appear: [Randomizer] StoryGhosts */
@@ -4098,12 +4100,12 @@ typedef struct { int map; const char *ini, *show; } OlMapEntry;
     X("hud", "HUD Style", OLW_HUD_HUD_STYLE_D, OLW_HUD_HUD_STYLE_V_FLAT, OLW_HUD_HUD_STYLE_VD_FLAT) \
     X("hud", "Size", OLW_HUD_SIZE_D, OLW_HUD_SIZE_V_100, OLW_HUD_SIZE_VD_100) \
     X("hud", "Opacity", OLW_HUD_OPACITY_D, OLW_HUD_OPACITY_V_100, OLW_HUD_OPACITY_VD_100) \
-    X("hud", "Charge Ring", OLW_HUD_CHARGE_RING_D, OLW_HUD_CHARGE_RING_V_ALWAYS, OLW_HUD_CHARGE_RING_VD_ALWAYS) \
-    X("hud", "Charge Ring", OLW_HUD_CHARGE_RING_D, OLW_HUD_CHARGE_RING_V_CHARGING, OLW_HUD_CHARGE_RING_VD_CHARGING) \
     X("hud", "Charge Ring", OLW_HUD_CHARGE_RING_D, OLW_HUD_CHARGE_RING_V_OFF, OLW_HUD_CHARGE_RING_VD_OFF) \
+    X("hud", "Charge Ring", OLW_HUD_CHARGE_RING_D, OLW_HUD_CHARGE_RING_V_CHARGING, OLW_HUD_CHARGE_RING_VD_CHARGING) \
+    X("hud", "Charge Ring", OLW_HUD_CHARGE_RING_D, OLW_HUD_CHARGE_RING_V_ON, OLW_HUD_CHARGE_RING_VD_ON) \
     X("hud", "Regen Effect", OLW_HUD_REGEN_EFFECT_D, OLW_HUD_REGEN_EFFECT_V_OFF, OLW_HUD_REGEN_EFFECT_VD_OFF) \
+    X("hud", "Regen Effect", OLW_HUD_REGEN_EFFECT_D, OLW_HUD_REGEN_EFFECT_V_HEALING, OLW_HUD_REGEN_EFFECT_VD_HEALING) \
     X("hud", "Regen Effect", OLW_HUD_REGEN_EFFECT_D, OLW_HUD_REGEN_EFFECT_V_ON, OLW_HUD_REGEN_EFFECT_VD_ON) \
-    X("hud", "Regen Effect", OLW_HUD_REGEN_EFFECT_D, OLW_HUD_REGEN_EFFECT_V_ALWAYS, OLW_HUD_REGEN_EFFECT_VD_ALWAYS) \
     X("hud", "Curse Meter", OLW_HUD_CURSE_METER_D, OLW_HUD_CURSE_METER_V_OFF, OLW_HUD_CURSE_METER_VD_OFF) \
     X("hud", "Curse Meter", OLW_HUD_CURSE_METER_D, OLW_HUD_CURSE_METER_V_ALWAYS, OLW_HUD_CURSE_METER_VD_ALWAYS) \
     X("hud", "Curse Meter", OLW_HUD_CURSE_METER_D, OLW_HUD_CURSE_METER_V_WITH_CURSE, OLW_HUD_CURSE_METER_VD_WITH_CURSE) \
@@ -4352,6 +4354,9 @@ static const OlMapEntry kOlMap[] = {
     { OLM_POWERS_ECHO_DOUBLES, "Shadow Cast", "Cast" },
     { OLM_HEALTHBARS_HEALTH_BARS, "Locked Target", "Target" },
     { OLM_HEALTHBARS_HEALTH_BARS, "All Near", "All" },
+    { OLM_HUD_CHARGE_RING, "Always", "On" },
+    { OLM_HUD_REGEN_EFFECT, "On", "Healing" },
+    { OLM_HUD_REGEN_EFFECT, "Always", "On" },
     { OLM_DROPS_DROP_RATE, "Very Rare", "x0.25" },
     { OLM_DROPS_DROP_RATE, "Rare", "x0.5" },
     { OLM_DROPS_DROP_RATE, "Normal", "x1" },

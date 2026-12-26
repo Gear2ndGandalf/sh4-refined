@@ -850,7 +850,7 @@ SS_FN = re.compile(r"^randomizer: spawn site: ([0-9A-F]{8}) is not the game's co
 SS_SESS = re.compile(r'^randomizer: spawn site session: (Off|On): (\d+) room load\(s\) with monsters, (\d+) monster\(s\) at a new site, '
                      r'(\d+) kept, (\d+) record\(s\) moved; (\d+) floor map\(s\) \((\d+) cell\(s\), ([\d.]+) ms in all\), (\d+) room '
                      r"load\(s\) without a map; (\d+) ghost\(s\) at a site in the room's box(.*)$")
-RZM_GUM = re.compile(r"^randomizer: monsters: Gum Heads (may be rolled|are never rolled) \(Playable Eileen's crash guard of the Gum "
+RZM_GUM = re.compile(r"^randomizer: monsters: Gum Heads (may be rolled|are never rolled) \((?:Playable Eileen|Refined)'s crash guard of the Gum "
                      r"Head's group call: 0049B70A (in|not in), 0045C3C0 (in|not in)\)$")
 RZM_CT = re.compile(r"^randomizer: monsters: the cheat table's Enemy Randomizer \(entry 7700: 0052CAA9 / 0052CB2B\) is (on|off again): "
                     r"Refined's Monsters ")

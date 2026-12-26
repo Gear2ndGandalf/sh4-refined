@@ -1,8 +1,8 @@
 // hudbelt.inc: v3.86 U5: the game's own HUD pieces under the visions, the belt's colours, the examine hand.
 //
 // The scene filter runs before the HUD, so the game's belt, icons, counts, prompts and subtitles used to stand in their stock
-// colours over a thermal or phosphor picture. While Thermal Vision, Spirit Vision, Night Vision, Night Mono, Infrared Vision,
-// Memo Sketch or Red Remains is on the picture, those draws (and only those: the whitelist of hudbelt_sim.h, by the caller's
+// colours over a thermal or phosphor picture. While Thermal Vision, Spirit Vision, Night Vision, Night Mono, Infrared Vision
+// or Memo Sketch is on the picture (v3.90 HUD: not Red Remains), those draws (and only those: the whitelist of hudbelt_sim.h, by the caller's
 // return address and the game's phase) get a small pixel shader for the length of the game's own draw: the brightness of
 // texture x vertex colour on the vision's three colours. Pixel shader and constants are put back after each draw. No vision: the
 // draw takes the old path and the device is not asked anything.
@@ -51,7 +51,7 @@ static int HbltLookOfFilter(int f)                        // HbThemeLookNow's sw
     case FXF_NVMONO: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_MONO;
     case FXF_IRFILM: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_IR;
     case FXF_SKETCH: return g_fxPsFailed[kFxLook[f].tech] || !GvEdgesOk() ? HBT_STOCK : HBT_SKETCH;
-    case FXF_REDREM: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_MONO;
+    case FXF_REDREM: return HBT_STOCK;
     default: return HBT_STOCK;
     }
 }

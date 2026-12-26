@@ -3,6 +3,7 @@
 // Included by menu.inc. Everything is asked anew in every frame from the chosen row, so a sample is gone in the frame its row, its page, the
 // window (H) or the menu is.
 static void MhSample(HstBatch *b, const HstLook *l, float x0, float y0, float x1, float y1);  // menu.inc
+static void MhHudLook(const HstLook *l, float opacity, HstLook *o);  // v3.90 HUD: menu.inc
 static int MhPvArg(void)                       // the chosen row (menurows.inc's MO_*), -1 = none
 {
     const int f = g_mhUi.focus;
@@ -11,7 +12,7 @@ static int MhPvArg(void)                       // the chosen row (menurows.inc's
 static int MhPvKind(void)
 {
     const int a = MhPvArg();
-    return PvwKind(a == MO(MOG_HB, HB_K_CURSE), a == MO(MOG_HB, HB_K_BARS) || a == MO_BAROP, HudRowGet(HUDR_STYLE) == HSS_STOCK, PvwPeOn());
+    return PvwKind(a == MO(MOG_HB, HB_K_CURSE), a == MO(MOG_HB, HB_K_BARS) || a == MO_BAROP, HudRowGet(HUDR_STYLE) == HSS_STOCK);
 }
 static int MhPvSample(HstBatch *b, const HstLook *l, float x0, float y0, float x1, float y1)  // 1 = drawn; 0 = MhSample's plus is the sample
 {
@@ -19,13 +20,15 @@ static int MhPvSample(HstBatch *b, const HstLook *l, float x0, float y0, float x
     const int kind = MhPvKind();
     const float S = HwS();
     PvwSet s;
+    HstLook hud;
     int regen;
     if (kind == MPV_PLUS) return 0;
     PvwRead(&s, kind, DEV);
     HstVisionNow(&s.fsK);
     s.t = (float)(ms % 3600000u) * 0.001f;
     MfSampleAt((float)(ms % (unsigned)(MF_SAMPLE_S * 1000.0f)) * 0.001f, &s.hp, &s.charge, &regen);  // (the plus's own ten seconds)
-    PvwDraw(b, l, kind, &s, x0, y0, x1, y1, b->w / (512.0f * (S > 0.0f ? S : 1.0f)), b->h / 448.0f);
+    MhHudLook(l, 1.0f, &hud);                  // v3.90 HUD: the HUD's own style in the Flat window
+    PvwDraw(b, &hud, kind, &s, x0, y0, x1, y1, b->w / (512.0f * (S > 0.0f ? S : 1.0f)), b->h / 448.0f);
     PvwLabel(b, l, kind, x0, y0, x1, y1);
     return 1;
 }

@@ -39,9 +39,9 @@ static void PvSee(const HstBatch *b)
     g_pvIn = g_pvOut = g_pvUser = g_pvOff = 0, g_pvAlpha = 0;
     for (s = 0; s < b->nseg; ++s) g_pvUser += b->seg[s].tex == HST_USER;
     for (i = 0; i < b->n; ++i) {
-        const float x = b->v[i].x, y = b->v[i].y;
+        const float x = b->v[i].x, y = b->v[i].y, q = (b->v[i].c & 0xFFFFFF ? 20.0f : 30.0f) * g_h / 720;  // v3.90 HUD: a window's shadow falls 1.35 x 22 = 29.7 units down; Flat's square corner shows it at the screen's edge
         if (!b->v[i].c) continue;              // (the outer, empty edge of a shadow)
-        if (g_pvWant[3] > 0 && !(x >= g_pvWin[0] - 20 * g_h / 720 && x <= g_pvWin[2] + 20 * g_h / 720) && (x < g_pvWant[0] - 20 * g_h / 720 || x > g_pvWant[2] + 20 * g_h / 720 || y < g_pvWant[1] - 20 * g_h / 720 || y > g_pvWant[3] + 20 * g_h / 720)) ++g_pvOff;  // (out of its own box)
+        if (g_pvWant[3] > 0 && !(x >= g_pvWin[0] - 20 * g_h / 720 && x <= g_pvWin[2] + 20 * g_h / 720) && (x < g_pvWant[0] - 20 * g_h / 720 || x > g_pvWant[2] + 20 * g_h / 720 || y < g_pvWant[1] - 20 * g_h / 720 || y > g_pvWant[3] + q)) ++g_pvOff;  // (out of its own box)
         if (x < -1 || y < -1 || x > g_w + 1 || y > g_h + 1) ++g_pvOff;
         if (g_pvBox[3] > 0 && x >= g_pvBox[0] && x <= g_pvBox[2] && y >= g_pvBox[1] && y <= g_pvBox[3]) ++g_pvIn, g_pvAlpha += b->v[i].c >> 24;
         else if (x < g_pvWin[0] - 20 * g_h / 720 || x > g_pvWin[2] + 20 * g_h / 720) ++g_pvOut, g_pvAlpha += b->v[i].c >> 24;  // (the window's shadow stays nearer)
@@ -78,11 +78,11 @@ static void PvHost(void)
     g_hb[HB_K_CURSE] = HB_CMV_OFF, a = PvN(PR_CURSE), g_hb[HB_K_CURSE] = HB_CMV_ON, b = PvN(PR_CURSE), g_hb[HB_K_CURSE] = HB_CMV_WITH, c = PvN(PR_CURSE); T(a != b && b != c && a != c && a != plus && b != plus);
     g_hb[HB_K_BARS] = 0, a = PvN(PR_BARS), g_hb[HB_K_BARS] = 1, b = PvN(PR_BARS), g_hb[HB_K_BARS] = 2, c = PvN(PR_BARS); T(a > 0 && a < b && b < c && a != plus);
     k = PvN(PR_BAROP); T(k == c); al = g_pvAlpha, g_pvX[HBX_OPAC] = 9, PvAim(PR_BAROP); T(g_pvAlpha < al * 0.98); g_pvX[HBX_OPAC] = 0;
-    // ---- Style Stock: the game's own picture for the other rows; with Playable Eileen On, or no picture, words
+    // ---- Style Stock: the game's own picture for the other rows, v3.90 HUD (the user, 2026-12-25): with Playable Eileen On too; no picture: words
     g_hudV[HUDR_STYLE] = HSS_STOCK;
     memset(g_pvBank, 0, sizeof g_pvBank), *(short *)g_pvBank = 1, g_pvBank[4] = 0x40, g_pvBank[5] = 0x60, ((WORD *)g_pvBank)[0x20] = 256, ((WORD *)g_pvBank)[0x22] = 256, g_pvBank[(0x60 + 0x0C) / 4] = 0x20, g_pvBank[(0x80 + 0x1C) / 4] = 0x1234;
     a = PvN(PR_OTHER); T(g_pvUser >= 1 && a > 0); b = PvN(PR_CURSE); T(!g_pvUser && b > 0);
-    g_pvPe = HUDP_NEW; k = PvN(PR_OTHER); T(!g_pvUser && k > 0); g_pvPe = HUDP_OFF; PvAim(PR_OTHER); T(g_pvUser >= 1); g_pvPe = HUDP_NONE;
+    for (i = HUDP_NONE; i <= HUDP_NEW; ++i) { g_pvPe = i, k = PvN(PR_OTHER); T(g_pvUser >= 1 && k == a); } g_pvPe = HUDP_NONE;
     g_pvBank[(0x80 + 0x1C) / 4] = 0; c = PvN(PR_OTHER); T(!g_pvUser && c > 0 && !g_mhOff); g_pvBank[0] = 0; c = PvN(PR_OTHER); T(!g_pvUser && c > 0);  // (not made; not in memory)
     g_hudV[HUDR_STYLE] = 1;
     // ---- gone at once: another row, another page, H, the menu closed

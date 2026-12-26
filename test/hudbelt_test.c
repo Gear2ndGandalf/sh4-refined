@@ -377,9 +377,10 @@ static void GateTests(void)
                 before = g_dev.s, calls = g_calls;
                 if (k[i].spr) Sprite((void *)0x700000, 1, 0x80808080), OK(HbltSpriteDraw(g_spr, 2, k[i].site) == 7, "the sprite's answer");
                 else Batch(0xFFFFFFFF), DoFlush(k[i].site, (void *)0x700000, NULL);
-                OK((g_atDraw.ps != 0) == (on && k[i].want), "%s (filter %d): shader %lX", k[i].name, on ? f : 0, g_atDraw.ps);
+                OK((g_atDraw.ps != 0) == (on && f != FXF_REDREM && k[i].want), "%s (filter %d): shader %lX", k[i].name, on ? f : 0, g_atDraw.ps);
+                // (v3.90 HUD, the user, 2026-12-25: Red Remains is no special filter: the belt and texts keep the game's colours)
                 OK(!memcmp(&before, &g_dev.s, sizeof before), "%s: the states after are the states before", k[i].name);
-                if (!on || !k[i].want) OK(g_calls == calls, "%s: %d device calls of ours", k[i].name, g_calls - calls);
+                if (!on || f == FXF_REDREM || !k[i].want) OK(g_calls == calls, "%s: %d device calls of ours", k[i].name, g_calls - calls);
             }
     // v3.87 M2B: the floating menu is up (phase 2, its own callback): in the living picture a standing subtitle keeps the vision's colours; over
     // the photo too (v3.88 P: the menu's subtitle sample stands there; before, the game's own colours); the menu never opens the HUD's gate

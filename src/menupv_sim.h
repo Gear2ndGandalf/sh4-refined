@@ -4,13 +4,13 @@
 //   MPV_PLUS   Refined's health plus (menu.inc MhSample / hud.inc draw it themselves: they keep its state)
 //   MPV_STOCK  the game's own gauge, from the game's own picture (256 x 256): frame 200 x 48 at canvas 22, 22, fill 134 x 5 at 41, 44, the
 //              charge pie of radius 8 at 206, 47. The game's draw is not called: the menu has the HUD's visible word shut
-//   MPV_HERS   HUD Style Stock while Playable Eileen is On: her own HUD setting decides, so only words
+//              v3.90 HUD (the user, 2026-12-25): also while Playable Eileen is On (a preview only: in play her own HUD setting decides)
 //   MPV_CURSE  the curse meter's four stages side by side     MPV_BARS  three dark figures, dark to light behind them, with real bars
 // Nothing is kept between two calls. After hudplus_sim.h and hbdraw_sim.h (hudbars.inc). Tests: test\menupv_test.c.
 #ifndef MENUPV_SIM_H
 #define MENUPV_SIM_H
-enum { MPV_NONE, MPV_PLUS, MPV_STOCK, MPV_HERS, MPV_CURSE, MPV_BARS, MPV_N };
-static const char *const kPvwName[MPV_N] = { "none", "the health plus", "the game's gauge", "words (Playable Eileen's HUD)", "Curse Meter", "Health Bars" };
+enum { MPV_NONE, MPV_PLUS, MPV_STOCK, MPV_CURSE, MPV_BARS, MPV_N };
+static const char *const kPvwName[MPV_N] = { "none", "the health plus", "the game's gauge", "Curse Meter", "Health Bars" };
 typedef struct {
     int curse, bars, list;                     // Curse Meter (HB_CMV_*); Health Bars 0 Off, 1 Locked Target, 2 All Near; Placement HUD
     float opac;                                // Bar Opacity, 0.1 .. 1
@@ -20,7 +20,7 @@ typedef struct {
     float fsK, t;                              // Filter Strength's factor (HstVisionNow); seconds, for what moves by itself
 } PvwSet;
 // what the box shows for the chosen row: the two rows with samples of their own, else the health as HUD Style draws it
-static int PvwKind(int onCurse, int onBars, int stockStyle, int peOn) { return onCurse ? MPV_CURSE : onBars ? MPV_BARS : !stockStyle ? MPV_PLUS : peOn ? MPV_HERS : MPV_STOCK; }
+static int PvwKind(int onCurse, int onBars, int stockStyle) { return onCurse ? MPV_CURSE : onBars ? MPV_BARS : !stockStyle ? MPV_PLUS : MPV_STOCK; }
 
 static void PvwText(HstBatch *b, const HstLook *l, float x, float cy, float h, int align, const char *s, float maxW)
 {
@@ -196,7 +196,6 @@ static void PvwDraw(HstBatch *b, const HstLook *l, int kind, const PvwSet *s, fl
     if ((kind == MPV_CURSE || kind == MPV_BARS) && PvwUnit(x0, y0, x1, y1) < 0.9f) y0 += 17.0f * PvwUnit(x0, y0, x1, y1);  // (a small or narrow box: "Sample" stands over the picture, not on it)
     if (kind == MPV_CURSE) PvwCurse(b, l, s, x0, y0, x1, y1, sy);
     else if (kind == MPV_BARS) PvwBars(b, l, s, x0, y0, x1, y1);
-    else if (kind == MPV_HERS) PvwText(b, l, cx, cy, h, HSL_CENTRE, "Playable Eileen's own HUD", x1 - x0);
     else if (kind == MPV_STOCK && !s->gauge) PvwText(b, l, cx, cy, h, HSL_CENTRE, "Stock: the game's own gauge", x1 - x0);
     else if (kind == MPV_STOCK) {
         const float z = HplMin(1.0f, HplMin((x1 - x0) / (200.0f * sx), (y1 - y0) / (50.0f * sy)));

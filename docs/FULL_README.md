@@ -1,7 +1,7 @@
 # SH4 Refined (formerly SH4 Window Mod; winmm.dll) for Silent Hill 4: The Room (GOG)
 
 > **About this document.** This is SH4 Refined's complete feature, settings and development history file, as
-> kept while the mod was built (v3.89.0). The short overview is the repository's [README](../README.md); install
+> kept while the mod was built (v3.90.0). The short overview is the repository's [README](../README.md); install
 > steps are in [INSTALL.md](INSTALL.md). Some terms come from the development notes:
 > - "the user" is the mod's author and play tester; "main rig" / "laptop rig" are the author's two PCs;
 >   "Session N", "worker", "merge agent" and "Codex: n inspections" are AI-assisted development and review rounds
@@ -18,14 +18,14 @@
 >   and ship in this repository's `packaging\` folder (`renderer\d3d9.dll`, `renderer\dgVoodoo.conf`,
 >   `game\SH4Refined\dgVoodoo\`).
 > - md5 values in the history identify the author's builds; this source, built with Visual Studio 2022, gives the
->   v3.89.0 dll except for its time stamps.
+>   v3.90.0 dll except for its time stamps.
 
 Renamed 2026-11-04 (v2.1) at the user's request. v2.1.1 renames the files next to the game: SH4Refined.ini,
 SH4Refined.log (+ .prev.log); `src/file_names.inc` moves SH4WindowMod.ini / .log on the first start (tests:
 `test/test_names.c`, 24 checks). Unchanged: winmm.dll, the `SH4WM_*` exports (Playable Eileen imports them), the
 process mutex `Local\SH4WindowMod.<pid>` and the `refined_mod` folder.
 
-**Current version: v3.89.0 (new, not yet tested in game; the last tested version is v3.88.0).** Seven kinds of fog, and walls that open between the shoulder camera and you; see "Details for v3.89.0" below. The repairs and samples of v3.88.0 are in "Details for v3.88.0". The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
+**Current version: v3.90.0 (new, not yet tested in game; the last tested version is v3.88.0).** Repairs to the fog, Invisible Body and a Gum Head crash of the original game, and tidier HUD rows; see "Details for v3.90.0" below. The seven kinds of fog, and walls that open between the shoulder camera and you, are in "Details for v3.89.0". The repairs and samples of v3.88.0 are in "Details for v3.88.0". The floating menu itself is in "Details for v3.87.0"; what v3.86.0 changes at the first start is in "Details for v3.86.0". If you come from v3.84.1 or older, the one-time reset of the Chances numbers from v3.85.0 still happens at the first start (your old ini is kept; see "Details for v3.85.0").
 
 Runs the game in a real window and keeps it running when you switch away:
 
@@ -999,7 +999,7 @@ Runs the game in a real window and keeps it running when you switch away:
     game's own kill bit). Items work as before: a picked-up item stays picked up, whatever the reroll draws for its spot.
   - **Extra Enemies' copies are randomized too.** With Enemies Same World or All Worlds every copy of a randomized room's
     monster draws its own type by the same rules and seed (Same World: the world's types; All Worlds: any; never a Tremer,
-    which Enemy Copies does not copy; the victims' ghosts by the story rule; Gum Heads only with Playable Eileen's guard).
+    which Enemy Copies does not copy; the victims' ghosts by the story rule; Gum Heads only with a crash guard: Playable Eileen's, or since v3.90.0 Refined's own).
     Their files are loaded with the room; a type whose files do not fit leaves that copy its original's type. With Spawn
     Site On each copy stands at a site of its own. Copies of an enemy the Randomizer leaves alone (bosses, story and event
     enemies) are copies of their own type. A killed copy stays dead by the same Enemies Return rule, whatever it was drawn
@@ -1643,6 +1643,31 @@ From v3.66.0 SH4 Refined keeps its own files in one folder, `SH4Refined\` in the
 - Going back to v3.65 or older: they read the game folder's old `SH4Refined.ini` (from before the update; newer changes
   are not in it) and write their logs there.
 
+## Details for v3.90.0 (new, not yet tested in game; the last tested version is v3.88.0)
+
+Built and tested offline (unit tests, the build and drawn test pictures), not yet tested in game. v3.90.0 repairs what the first test of v3.89.0 found, repairs a crash of the original game, and tidies the HUD rows and the floating menu.
+
+**Fog**
+- **Low Mist is smooth.** The hard lines on walls, ceilings and beams are gone, and so is the cloud pattern that looked like a decal. The mist lies on the floor with a soft top edge. The air above it is clear at every Density, also at Ultra.
+- **Ash looks like ash.** A few thin, dark flakes tumble, drift sideways and sometimes rise in the smoke. The pale flakes that looked like snow are gone. High and Ultra have more flakes, and slightly larger ones.
+- The previews in Options and in the floating menu show both the same way.
+
+**Invisible Body**
+- It no longer shows you or your weapon for a moment after a weapon change, a door, a load, a change of the player's model or a pause in Room 302.
+- With Playable Eileen, it no longer makes her body start anew every few seconds.
+- It hides Playable Eileen's own weapons too (purse, SMG, night stick, riding crop, chain).
+- Switching it off gives everything back exactly as it was. Spirit Vision no longer leaves a soul fire where you became invisible. A shot still shows its muzzle flash.
+
+**Gum Heads**
+- A crash of the original game is repaired: a Gum Head that was following the call of a monster that had just vanished could close the game. If Playable Eileen's mod is loaded, its own repair is used.
+- The Randomizer can now place Gum Heads without Playable Eileen too. **A seed you know can therefore place other monsters than before** if you play without Playable Eileen. With Playable Eileen nothing changes. `[Fixes] GumHeadGuard=0` brings the old placing back, but the crash as well.
+
+**HUD and floating menu**
+- **Charge Ring** now reads Off, Charging, On, and **Regen Effect** reads Off, Healing, On. Your settings stay as they were, and so do the words in the settings file.
+- **The floating menu always has the Flat look,** whatever HUD Style you use. Its accent still follows Health Colour, and Thermal Vision, Spirit Vision, Night Vision and Night Mono still colour it. The samples inside it keep your HUD Style.
+- **Red Remains no longer turns the HUD, health bars, toolbelt and menus grey.**
+- With HUD Style Stock, the sample shows the game's own gauge with Playable Eileen switched on too. What you see in play has not changed.
+
 ## Details for v3.89.0 (new, not yet tested in game; the last tested version is v3.88.0)
 
 Built and tested offline (unit tests, the build and drawn test pictures), not yet tested in game. v3.89.0 makes the fog new and opens the walls that stand between the shoulder camera and you.
@@ -1659,10 +1684,10 @@ This happens once, at the first start. The old lines `Fog` and `FogDensity` stay
 |---|---|
 | Off | no fog (normal) |
 | Mist | a soft, even haze in the colour of the world you are in |
-| Low Mist | lies on the floor; the air above is clearer |
+| Low Mist | lies on the floor; the air above is clear (v3.90.0) |
 | Rolling Fog | thick banks drift past, with gaps |
 | Smog | dirty yellow air; lamps glow far into it |
-| Ash | dark smoke, and pale flakes falling |
+| Ash | dark smoke, and a few dark flakes adrift (v3.90.0; pale flakes before) |
 | Rust Haze | red smoke that breathes, and embers |
 | Black Fog | a darkness that swallows the lamps |
 | Custom | your own fog, made with Complex Fog, Scatter, Wisps and Ground Fog |
@@ -1676,7 +1701,7 @@ This happens once, at the first start. The old lines `Fog` and `FogDensity` stay
 | High | 4 to 5 metres |
 | Ultra | 1 to 2 metres |
 
-It is counted from your character, not from the camera. A gap in the banks shows a little more. With Low Mist the air above its layer stays clearer, also at Ultra.
+It is counted from your character, not from the camera. A gap in the banks shows a little more. With Low Mist the air above its layer stays clear, also at Ultra.
 
 **Colour** starts at By Type, the colour that belongs to the kind. Any other colour tints it. Custom has a colour of its own, without By Type.
 
@@ -1805,7 +1830,7 @@ In the long lists of items, Left and Right jump to the next group. Drag the wind
 - If the living picture cannot be used, or has an error, the menu shows a still picture instead by itself, and the log says why. Picture changes then show after you close the menu.
 - In Room 302 the menu always opens over a still picture if the settings file has `[Window] HauntRate=0` or `[Window] FrameMode=1`, or if another mod has changed the game's code for the hauntings. SH4 Refined cannot stop the hauntings there while they are drawn.
 
-**The look.** The window follows HUD Style and the three HUD colours. With HUD Style Stock it is drawn in Glass. Thermal Vision, Spirit Vision, Night Vision and Night Mono give it colours that suit them. The size is chosen by the height of the picture: 125 % below 720 lines, else 100 %. `[Menu] Size` sets it to 100, 125 or 150.
+**The look.** Since v3.90.0 the window always has the Flat look, and its accent follows Health Colour. Until v3.89.0 it followed HUD Style and the three HUD colours. Thermal Vision, Spirit Vision, Night Vision and Night Mono give it colours that suit them. The size is chosen by the height of the picture: 125 % below 720 lines, else 100 %. `[Menu] Size` sets it to 100, 125 or 150.
 
 **The nine pages.** Player, Items, Enemies, Camera, Picture, HUD, Travel, Eileen, Settings: 123 rows, 92 items and 212 rooms. The value in bold is the normal one, the one that the notch on a dial or bar shows and that Reset brings back. A row with "cheat" is one of the 23 new cheats and obeys Keep Cheats. **A row with a key of another section is an existing setting of SH4 Refined,** the same one as in Options: it is saved as always and stays after a restart. (Camera FOV and Smoothing have no row in Options; until now they were only in the settings file.)
 
@@ -1932,12 +1957,12 @@ Below these rows stands the list to take from, in six groups: Healing, Ammunitio
 | HUD Size | How big the health and the rings are. | 50 to 200 % in steps of 25, **100 %** | at once | `[HUD] Size` |
 | HUD Opacity | How solid the HUD is. | 10 to 100 % in steps of 10, **100 %** | at once | `[HUD] Opacity` |
 | Bar Opacity | How solid the enemies' health bars are. | 10 to 100 % in steps of 10, **100 %** | at once | `[Gameplay] HealthBarOpacity` |
-| HUD Style | The look of the HUD and of this menu. | Stock, **Glass**, Grunge, Abstract, Flat | at once | `[HUD] Style` |
+| HUD Style | The look of the HUD. | Stock, **Glass**, Grunge, Abstract, Flat | at once | `[HUD] Style` |
 | Health Colour | The colour of your health. | **Pink**, Cyan, Gold, Red, Green, Silver | at once | `[HUD] Colour` |
 | Outline Colour | The colour of the HUD's outline. | **Pink**, Cyan, Gold, Red, Green, Silver | at once | `[HUD] ColourLine` |
 | Ring Colour | The colour of the charge ring. | **Pink**, Cyan, Gold, Red, Green, Silver | at once | `[HUD] ColourRing` |
-| Charge Ring | When the ring for charged swings shows. | **Always**, Charging, Off | at once | `[HUD] ChargeRing` |
-| Regen Effect | A soft pulse while your health comes back. | Off, **On**, Always | at once | `[HUD] RegenEffect` |
+| Charge Ring | When the ring for charged swings shows. | Off, Charging, **On** | at once | `[HUD] ChargeRing` |
+| Regen Effect | A soft pulse while your health comes back. | Off, **Healing**, On | at once | `[HUD] RegenEffect` |
 | Belt Colours | The Toolbelt's frames by kind of item. | Stock, **By Type** | on closing | `[HUD] BeltColours` |
 | Examine Icon | What shows when you can look at something. | Eye, **Hand** | on closing | `[HUD] ExamineIcon` |
 | Curse Meter | A ring for Eileen's curse. | Off, **Always**, With Curse | at once | `[Gameplay] CurseMeter` |
@@ -2148,8 +2173,8 @@ Built and tested offline (unit tests, the build and drawn test pictures), not ye
 | Colours > | opens HUD > Colours | |
 | Size | 50 % to 200 % in steps of 25, **100 %** | `[HUD] Size` |
 | Opacity | **100 %** down to 10 % (Right raises it) | `[HUD] Opacity` |
-| Charge Ring | **Always**, Charging, Off | `[HUD] ChargeRing` |
-| Regen Effect | Off, **On**, Always | `[HUD] RegenEffect` |
+| Charge Ring | Off, Charging, **On** (v3.90.0; before: Always, Charging, Off) | `[HUD] ChargeRing` |
+| Regen Effect | Off, **Healing**, On (v3.90.0; before: Off, On, Always) | `[HUD] RegenEffect` |
 | Curse Meter | Off, **Always**, With Curse | `[Gameplay] CurseMeter` |
 | Examine Icon | Eye, **Hand** | `[HUD] ExamineIcon` |
 | Health Bars > | opens HUD > Health Bars (was Interface > Health Bars) | |
@@ -2164,13 +2189,13 @@ Built and tested offline (unit tests, the build and drawn test pictures), not ye
 | Belt Colours | Stock, **By Type** | `[HUD] BeltColours` |
 
 - With HUD Style Stock, seven rows are grey ("Needs a HUD Style."): Size, Opacity, Charge Ring, Regen Effect, Health, Outline and Ring. Curse Meter, Examine Icon, Belt Colours and Health Bars work without the plus.
-- Both pages show a moving sample of the plus in your present style and colours: it is hit, heals and charges. Size makes the sample smaller or larger, but not to its real size in play. The special filters do not colour it. With HUD Style Stock there is no sample.
+- Both pages show a moving sample of the plus in your present style and colours: it is hit, heals and charges. Size makes the sample smaller or larger, but not to its real size in play. The special filters do not colour it. With HUD Style Stock the sample is the game's own gauge (since v3.88.0; since v3.90.0 also with Playable Eileen switched on).
 - **Curse Meter > With Curse** shows companion Eileen's ring only while her curse is above zero.
 - **Belt Colours > By Type** makes the belt's cursor white on weapons and blue on items.
 - **Examine Icon > Hand** shows a hand instead of the eye in Room 302. It works for Henry and without Playable Eileen.
 - Hidden keys, ini only: `[HUD] X` and `Y` (24, 24: the place of the plus), `Brightness` (70), `Pulse` (1), `WeaponColour` (FFFFFF) and `ItemColour` (3C8CFF: the two belt colours), `CurseX`, `CurseY` and `CurseSize` (452, 42, 100: only for a player's curse ring that Refined draws; today's Playable Eileen draws hers herself, so they do nothing yet), `StyleModule` (1; 0 = the new HUD drawing is off and the game's gauge stays).
 
-**The HUD under the special filters.** Under Thermal Vision, Spirit Vision, Night Vision, Night Mono, Infrared Vision, Memo Sketch and Red Remains, the belt, item and weapon icons, counts, prompts, subtitles and curse rings now take the filter's colours, in play only. This also works with HUD Style Stock. Menus, the pause, movies and loading screens keep their normal colours. The plus has a look of its own under each of these filters, in the filter's colours and not in the ones you chose; only Red Remains shares the greys of Night Mono.
+**The HUD under the special filters.** Under Thermal Vision, Spirit Vision, Night Vision, Night Mono, Infrared Vision and Memo Sketch (until v3.89.0 also Red Remains), the belt, item and weapon icons, counts, prompts, subtitles and curse rings now take the filter's colours, in play only. This also works with HUD Style Stock. Menus, the pause, movies and loading screens keep their normal colours. The plus has a look of its own under each of these filters, in the filter's colours and not in the ones you chose. Red Remains, like Rust, leaves the HUD in its own colours (v3.90.0).
 
 **Fog and lamps.**
 - **Lamps far away now fade into the fog,** each at its own distance. Before, they shone through, most of all in Black fog. The dimming that v3.84.0 described never ran; now it does. A lamp near you stays clear.
@@ -4246,8 +4271,8 @@ Size, Opacity, Charge Ring and Regen Effect are grey with HUD Style Stock ("Need
 | Colours > | opens **HUD > Colours** | | |
 | Size | 50 %, 75 %, **100 %**, 125 %, 150 %, 175 %, 200 % | [HUD] Size | (Playable Eileen) |
 | Opacity | **100 %**, 90 % .. 10 % | [HUD] Opacity | (Playable Eileen; Right raises the value) |
-| Charge Ring | **Always**, Charging, Off | [HUD] ChargeRing | (Playable Eileen's Chain Ring; Off is new) |
-| Regen Effect | Off, **On**, Always | [HUD] RegenEffect | (Playable Eileen) |
+| Charge Ring | Off, Charging, **On** (v3.90.0; before: Always, Charging, Off) | [HUD] ChargeRing | (Playable Eileen's Chain Ring; Off is new) |
+| Regen Effect | Off, **Healing**, On (v3.90.0; before: Off, On, Always) | [HUD] RegenEffect | (Playable Eileen) |
 | Curse Meter | Off, **Always**, With Curse | [Gameplay] CurseMeter | Interface > Curse Meter (On is Always now; the ini's old `Companion` reads on) |
 | Examine Icon | Eye, **Hand** | [HUD] ExamineIcon | (Playable Eileen's Room 302 Icon) |
 | Health Bars > | opens **HUD > Health Bars** | | Interface > Health Bars |
@@ -5525,6 +5550,7 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[Gameplay] SpiritKeyPad` | (absent) 1 | v3.62.0, hidden: 1 = both strafe buttons together (within 150 ms) work as the key too; 0 = not (the cheat table's blink script also reads LB + RB). |
 | `[Gameplay] WanderWatch` | (absent) 1 | v3.62.0, hidden: the wander watch and its log lines (0: nothing read, nothing written). |
 | `[Gameplay] WanderUnstick` | (absent) 1 | v3.62.0, hidden: a stuck or circling wandering Gum Head picks a new goal (needs WanderWatch 1). |
+| `[Fixes] GumHeadGuard` | (absent) 1 | v3.90.0, hidden, read at start: 1 = the Gum Head crash guard (a Gum Head that follows the call of a monster that is gone no longer crashes the game; Playable Eileen's own guard goes first), and Gum Heads may be rolled by the Randomizer without Playable Eileen; 0 = as v3.89. |
 | `[Gameplay] WanderTrace` | (absent) 1 | v3.62.0, hidden: up to 2 wanderers a room traced every 0.5 s for 15 s (verbose log, 300 lines a session). |
 | `[Gameplay] FollowFace` | (absent) 1 | v3.62.0, hidden: a monster follower faces you as it comes through the door. |
 | `[Gameplay] PinnedCopiesStay` | (absent) 1 | v3.62.0, hidden: 1 = Sword-pinned ghost copies stay pinned (without their original in the room, across a world change, and a save's load through `save\SH4Refined_pins.dat`); 0 = v3.61 (no side file). |
@@ -5594,8 +5620,8 @@ v3.75.0: a value the game does not understand (a misspelt word, an empty value) 
 | `[HUD] ColourRing` | Pink | Options: Interface > HUD > Colours > Ring (v3.86.0). The same six. |
 | `[HUD] Size` | 100 % | Options: Interface > HUD > Size (v3.86.0). 50 % to 200 % in steps of 25; a plain number is read too, to the nearest step. |
 | `[HUD] Opacity` | 100 % | Options: Interface > HUD > Opacity (v3.86.0). 100 % down to 10 % in steps of 10; a plain number is read too. |
-| `[HUD] ChargeRing` | Always | Options: Interface > HUD > Charge Ring (v3.86.0). Always, Charging (only while you charge) or Off. |
-| `[HUD] RegenEffect` | On | Options: Interface > HUD > Regen Effect (v3.86.0). Off, On (a drip while you heal) or Always. |
+| `[HUD] ChargeRing` | Always | Options: Interface > HUD > Charge Ring (v3.86.0). Always (the row reads On), Charging (only while you charge) or Off. |
+| `[HUD] RegenEffect` | On | Options: Interface > HUD > Regen Effect (v3.86.0). Off, On (a drip while you heal; the row reads Healing) or Always (the row reads On). |
 | `[HUD] BeltColours` | By Type | Options: Interface > HUD > Colours > Belt Colours (v3.86.0). Stock (the game's own cursor colour) or By Type. An ini that lacks the key keeps Stock. |
 | `[HUD] ExamineIcon` | Hand | Options: Interface > HUD > Examine Icon (v3.86.0). Eye (the game's own) or Hand. An ini that lacks the key keeps Eye. |
 | `[HUD] X` / `Y` | (absent) 24 / 24 | v3.86.0, hidden: the place of the health plus, in units of 1/448 of the screen's height from the top left (Playable Eileen's units). |
@@ -5989,6 +6015,7 @@ import, coexistence with the plugin in both load orders); results in `test\resul
 - v3.66.0 (2026-12-02, main rig, SH4 Refined Session 24; round 2 of the v3.65 proposals, merged on v3.65.0, `staging/v365_next/merge366_tools/MERGE_NOTES.md`; **not yet installed or tested in game**). **Companions** companion Eileen can be pushed again at 60 / 120 / 180 fps (the shove threshold 0x448221 and the ramps x 30 / N; the gated push-apart carried over the frames; hidden CompanionShoveRate / CompanionPushCarry). **Cut-scenes** Cut-scene View Full Width; Room 302's window story looks without bars; the d_050 / d_055 peep lead-ins framed as cut-scenes; the memory flashes zoomed to the picture. **Water Prison, Quick Save, Bloom, Wide Art** the Water Prison peep keeps its round hole at wide shapes; Quick Save / Load no longer refused after a Yes / No message; Bloom no longer whitens bright skies; Wide Art reads DXT originals, see-through sides for cordmz / rinjin, pinned title / Options / Load arts, a hidden census dump. **Input and the Map** Button Config's changes work at once; the menu guard and repair (pad and keyboard); the Map's glyph prompts and the Scrap Book shortcut (Controls > Map Shortcut). **Files, log levels, About** the `SH4Refined\` folder (ini copied, logs / previews / mute marker moved, nothing deleted), `[Log] Level` 3 = decisions / 4 = samples, Gameplay > About with the QA testers, new-user defaults (Analog Movement On, Curse Meter On, EB Garamond).
 - v3.67.0 (2026-12-02, main rig, SH4 Refined Session 25; one sandbox build on v3.66.0, `staging/v367_weapons/BUILD_NOTES.md` (research `staging/v367_weapons/RESEARCH.md`, step 1 + the Steel Pipe guard + the grey reasons); **not yet installed or tested in game**): the user's "weapons are locked in the randomizer and supply drops". **Weapons** Richard's Revolver, the Rusty Axe, the Pickaxe of Despair and the Chainsaw drop (Supply Weights) and lie at any item spot the randomizer fills (Item Types); the Spade drops where its model is loaded: an always-on hook of the game's pickup-message lookup ItemGetPickupScript (0x4F4790; 50 bytes checked by length + MD5, each of the five stock bank-1 scripts checked; fail closed) answers only the five ids its table lacks. **Steel Pipe** never dropped or placed before Room 302's bathroom pipe (story flag 0x5EB). **Grey reasons** "No pickup text for it yet." (Pistol, Torch), "Its model loads in few rooms.", "Its model isn't loaded here.", "Not before Room 302's pipe.", "Not found in this world.", "No pickup script for it." (MSG_V65 + 30 / 31, no new id block). One new exe site (0x4F4790, 6 bytes); exports unchanged.
 - v3.68.0 (2026-12-02, main rig, SH4 Refined Session 25; build notes in `staging/v368/MERGE_NOTES_368.md`; **not yet installed or tested in game**): the user's "allow all percentages to scroll by 0.1" and "allow users to easily add their own content". **Weight steps** the 89 weight rows step 0.1 % a tap (10 bp of effective share on whole tenths, the row's reference shares an extra stop, also when a 1 % / 5 % hold step would cross them); the hold by time: 0.1 % steps to 2.4 s, 1 % to 3.6 s, then 5 % (0 -> 100 % in 3.94 s), at most 250 tenths a frame; the grow loop 1000; 1 % a pad press when 0x5542A0 is not stock (the mouse 0.1 %). Stereo Width, Shadow Darkness and Life Steal unchanged. No ini or display change (v3.67 reads every value). **Grey reasons** "No pickup message for it yet.", "Its model is in too few rooms.", "Not before the bathroom pipe." (plainer words). **Your own content** `SH4Refined\custom\` (loose files + packs, `load_order.txt`, `_` off, `pack.txt`) looked up before the stock Wide Art, `[Textures] Folder` and the fonts; Wide Art locked / fill / own centre (1x, 2x; the own centre also at 4:3 through the texture hooks, now also with `[Textures] Pack=0`), the stock sides under a picture replaced through `textures\` (sprites), the re-read at every Options exit, `[Custom] Enabled` (the Your Content row below) and hidden `Dump / MaxMB / StockSidesUnder / Folder`, the dump to `SH4Refined\custom_dump\`; the installer protects `custom\`, `custom_dump\`, `widescreen_dump\` (and, from the merge, `diag\`), makes `custom\`, ships `custom_example\`; no new exe byte. **Two Gameplay rows** Your Content (Off / On, `[Custom] Enabled`: every custom lookup off at once, the folder read again at the next frame) and Log Detail (Normal / Detailed / Every Step / Deep, `[Log] Level`, at once; `[Log] Keep` stays ini-only) after Blood Colour (Gameplay 11 rows; 38 pages, 291 rows; texts `MSG_V66 + 96 .. 105`); both keys in `kIniKeys`. No new exe site; exports unchanged.
+- v3.90.0 (2026-12-26; new, not yet tested in game; the last tested version is v3.88.0): repairs after the first test of v3.89.0, and small HUD wishes (`staging/v390in/NOTES_FOG.md`, `NOTES_BODY.md`, `NOTES_GUM.md`, `NOTES_HUD.md`, changelog `staging/v390in/CHANGELOG_390.md`). Low Mist without view-facing lines or a cloud pattern, clear above its layer; Ash with dark flakes. Invisible Body: the two bits of the model are taken at each actor's draw (0x52AEB5) and given back before the next step, the hidden body is still posed, and the game's companion weapon in the player's hand is hidden too. `[Fixes] GumHeadGuard` (hidden, 1): the poster lookup 0x49B70A and the position getter 0x45C3C0 are guarded, or left to Playable Eileen, decided at the first frame when she is loaded; the randomizer may then make Gum Heads. Charge Ring Off / Charging / On and Regen Effect Off / Healing / On (ini words unchanged), the floating menu always Flat, Red Remains themes nothing, the gauge as the Stock sample with Playable Eileen on.
 - v3.89.0 (2026-12-25; new, not yet tested in game; the last tested version is v3.88.0): the fog made new, see-through walls (`staging/v388in/NOTES_FA.md`, `NOTES_FB.md`, `NOTES_W.md`, changelog `staging/v389in/CHANGELOG_389.md`). Fog is a kind now (`[ScreenEffects] FogType`: Mist, Low Mist, Rolling Fog, Smog, Ash, Rust Haze, Black Fog, Custom), Density a distance (`FogWeight`: 95 % hidden about 25, 10, 4.5 or 1.5 m past the player), Colour By Type or a tint (`FogTint`); a closing layer lets no lamp through; Ground Fog lies on the floor and thins nothing; the four special visions follow the Density. The old Fog and FogDensity become Custom and the nearest Density once (hidden `FogCeiling` for a light fog). `[Camera] SeeThrough` (Off, Small, Wide; Wide for everybody): the shoulder camera may stand behind an upright wall, which opens round the player; Item Shine, enemy health bars and Thermal Vision's footprints test their sight from the opening.
 - v3.88.0 (2026-12-25; tested in game 2026-12-25): repairs and samples (`staging/v388in/NOTES_*.md`, changelog `staging/v388in/CHANGELOG_388.md`). The menu's journeys, gifts and Storage Chest also work while the item bar is hidden and say what they wait for; rooms Cynthia cannot enter and all journeys in the opening nightmare are grey; a changed row stays changed (the ini polls wait for the menu); new mouse rules (the wheel scrolls and turns only the round dials, a click goes on, only the left arrow goes back, pressing the wheel does nothing); six rows really change when the menu closes; the page Henry is called Player. Samples for Curse Meter, Health Bars, the Stock gauge and the subtitles, also in Options. The fog stands in full from the first picture after a pause, a scene, a door or a load. No first-person body in the opening nightmare. No key or default changed. Open there: Ground Fog High thinned the fog in the distance (v3.89.0 repairs it).
 - v3.87.0 (2026-12-25; tested in game 2026-12-25): **the floating menu** (`staging/v386in/NOTES_M*.md`, changelog `staging/v386in/CHANGELOG_387_FINAL.md`). A window over the paused game with nine pages (Henry, Items, Enemies, Camera, Picture, HUD, Travel, Eileen, Settings), 123 rows, 92 items to take and 212 rooms to go to; opened by F8, Back held for half a second or Pause > Extra Menu > Floating Menu; for pad, keyboard and mouse. Behind it the game's own picture lives while the world stands (never run in the real game yet; hidden `[Menu] LivePicture=0` = a still picture). 23 new cheats (damage, speed, size and full health, endless items, magazines, enemies that stand still or do not notice you, Eileen), all at their normal values, off again at the next start unless Keep Cheats is on; five remembered places; camera dials over the whole range of the ini with the Options range marked; the look follows the HUD. The save file is copied as `save\sh4_backup_<date>_<time>.sav` before a journey, a story item, Full Health above 100, a change of Difficulty or of Eileen's values, once for each state of the save; no copy = the step is refused. Journeys warn of rooms the story is not ready for and of a world's last scene. New section `[Menu]`; no other key or default changed.

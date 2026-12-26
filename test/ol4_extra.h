@@ -31,7 +31,7 @@ static const char *const kOl4Extra[] = {
     "90 %",
     "All Items: all 34 items.",
     "Ash",
-    "Ash: dark smoke, and pale flakes falling.",
+    "Ash: dark smoke, and a few dark flakes.",
     "Bars: one bar for each enemy.",
     "Bars: one bar for each item.",
     "Black Fog",

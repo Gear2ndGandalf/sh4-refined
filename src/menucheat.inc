@@ -5,6 +5,7 @@
 // * A fault in here turns every row back to neutral and the whole unit off for the session (McFaulted).
 // * The save folder is only ever written by McSaveCopyOnce (a new file, never over another).
 #include "menucheat_sim.h"
+#include "invbody_sim.h"  // v3.90 BODY: Invisible Body
 
 #ifndef MF_TABLES_DEFINED  // the two lists McAct's arg counts in (menurows.inc uses the same ones)
 #define MF_TABLES_DEFINED
@@ -247,21 +248,112 @@ static float McSpeedFactor(void)  // menus, scenes, loading and the front end al
 #include "menucheat_copy.inc"  // McSaveCopyOnce (test\menucheat_copy_test.c)
 
 // ---------------------------------------------------------------- values that are written again each tick
-static struct { BYTE *m; WORD clear; } g_mcInv[2];  // Invisible Body: the model, and which of the two bits it had clear
-static void McInvisible(int on)
+// v3.90 BODY: Invisible Body (invbody_sim.h: who writes the two bits, and when)
+static InvSlot g_mcInv[2];           // the body, the weapon in hand
+static int g_mcInvSeen, g_mcInvDry;  // McInvDraw has run in this session; ticks of play without it
+// Playable Eileen's own weapons (purse, SMG, night stick, riding crop, chain) are the game's object for the weapon of companion Eileen: a task (runs 0x4456C0,
+// ends with 0x443AC0) with the model first in its work block and its owner at +0xF0; the game hangs the model on the body at owner +0x18. The player's = that
+// is the player's body (a companion's own weapon stays). It is known by its own task at the draw, not by [0xFCE5B0]: a companion that is made clears
+// that pointer while the object is still drawn. Two: an old object beside the new one. Only read; nothing of Playable Eileen's own is asked
+static struct { const BYTE *task; InvSlot s; } g_mcInvW[2];
+static BYTE *McInvPeOf(const BYTE *task)  // the model of such a weapon in the player's hand, or NULL
+{
+    const BYTE *owner;
+    BYTE *m;
+    if (!task || !TaskSlotOk(task) || *(const DWORD *)(task + 0x404) != 0x4456C0 || *(const DWORD *)(task + 0x428) != 0x443AC0) return NULL;
+    m = *(BYTE *const *)(task + 0x408);
+    if (m < task || m + 0x140 > task + 0x400) return NULL;  // (its work block lies in the task itself)
+    owner = *(const BYTE *const *)(m + 0xF0);
+    return McPtr(owner) && McPtr(MC_BODY) && *(BYTE *const *)(owner + 0x18) == MC_BODY ? m : NULL;
+}
+static const InvSlot *McInvPeHold(const BYTE *task)  // hidden from here on; NULL = not one of these
+{
+    BYTE *const m = McInvPeOf(task);
+    int i;
+    if (!m) return NULL;
+    for (i = 0; i < 2 && g_mcInvW[i].task != task; ++i) {}
+    if (i == 2)
+        for (i = 0; i < 2 && McInvPeOf(g_mcInvW[i].task); ++i) {}  // (a free one, or its object is gone)
+    if (i == 2) return NULL;
+    g_mcInvW[i].task = task;
+    InvHold(&g_mcInvW[i].s, m);
+    return &g_mcInvW[i].s;
+}
+static void McInvisible(int on)      // 1 = hidden from here on, 0 = the bits we took go back (exactly those)
 {
     int i;
+    if (on) McInvPeHold((const BYTE *)MC_I(0xFCE5B0));
+    for (i = 0; i < 2 && !on; ++i) InvRelease(&g_mcInvW[i].s, McInvPeOf(g_mcInvW[i].task)), g_mcInvW[i].task = NULL;
     for (i = 0; i < 2; ++i) {
         BYTE *m = i ? MC_WEAP : MC_BODY;
         if (!McPtr(m)) m = NULL;
-        if (on && m) {
-            WORD *f = (WORD *)(m + 0xE4);
-            if (m != g_mcInv[i].m) g_mcInv[i].m = m, g_mcInv[i].clear = (WORD)(~*f & 6);
-            *f |= 6;  // 2 = no shadow, 4 = not drawn
-        } else {
-            if (m && m == g_mcInv[i].m) *(WORD *)(m + 0xE4) &= (WORD)~g_mcInv[i].clear;
-            g_mcInv[i].m = NULL;
+        if (on) InvHold(&g_mcInv[i], m);
+        else InvRelease(&g_mcInv[i], m);
+    }
+}
+// (a kept row needs no McApply first: g_mcPend is not asked, so the first picture after a load is right too)
+static int McInvOn(void) { return g_mcV[MC_INVISIBLE] != 0.0f && !g_mcFault && MC_I(0x1236D4C) == 6; }
+static int McInvHides(const BYTE *m)  // echo.inc, screenfx.inc
+{
+    return m && McInvOn() && (m == g_mcInv[0].m || m == g_mcInv[1].m || m == g_mcInvW[0].s.m || m == g_mcInvW[1].s.m);
+}
+static void McInvTick(void)          // McTick: right before the game's step
+{
+    if (!McInvOn()) return;
+    McInvisible(!InvLend(MC_I(0xFD5C20), g_mcInvSeen));
+    if (g_mcInvSeen || !McPlay() || !McInGame() || MC_I(0xFD5A90) == 1 || MC_I(0xFD5A90) == 0x0A) return;  // (Room 302, the crawl: maybe no actor)
+    if (++g_mcInvDry == 600)
+        LogAnomaly("menu", "Invisible Body: the actors' draw 0052AEB5 is not ours: hidden once a tick only (a new body or weapon may show for a moment)");
+}
+// A model that is not drawn gets no bones: only the draw (0x55C794) and the shadow (0x55C99F) build the matrices +0xC0. Playable Eileen's watchdog
+// reads them: "pose has not changed for 30 ticks", and it made her body anew every few seconds (each time a picture of her, her step cut off).
+// So a body we hide is posed as its draw would: by the call that stands at 0x55C794 (the game's, Refined's or Playable Eileen's; cdecl (skeleton, matrices))
+#ifndef MC_POSE_SITE
+#define MC_POSE_SITE ((const BYTE *)0x55C794)
+#endif
+static void McInvPose(BYTE *m)
+{
+    const BYTE *const at = MC_POSE_SITE;
+    void *const skel = *(void **)(m + 0xE0);
+    float *const mats = *(float **)(m + 0xC0);
+    if (*at != 0xE8) {
+        static LONG s_q;
+        if (LogQuota(&s_q, 1)) LogAnomaly("menu", "Invisible Body: 0055C794 is no call (another mod?): the hidden body is not posed");
+        return;
+    }
+    if (*(void **)(m + INV_FILE) && skel && mats) ((void(__cdecl *)(void *, float *))(at + 5 + *(const int *)(at + 1)))(skel, mats);
+}
+static void McInvDrop(void)  // after a fault in McInvDraw: what we took goes back, each slot by itself (what faulted may fault again)
+{
+    int i;
+    for (i = 0; i < 4; ++i) {
+        __try {
+            if (i < 2) {
+                BYTE *const m = i ? MC_WEAP : MC_BODY;
+                InvRelease(&g_mcInv[i], McPtr(m) ? m : NULL);
+            } else {
+                InvRelease(&g_mcInvW[i - 2].s, McInvPeOf(g_mcInvW[i - 2].task)), g_mcInvW[i - 2].task = NULL;
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
+    }
+}
+static void McInvDraw(const BYTE *task, BYTE *model)  // screenfx.inc ThermDrawFi (0x52AEB5): right before every actor's draw, so before the shadows and our redraws too
+{
+    const InvSlot *w;
+    int i;
+    if (!g_mcInvSeen) g_mcInvSeen = 1;
+    if (g_mcV[MC_INVISIBLE] == 0.0f || !McInvOn()) return;
+    __try {
+        McInvisible(1);
+        for (i = 0; i < 2; ++i)
+            if (model && model == g_mcInv[i].m && (g_mcInv[i].took & 4)) McInvPose(model);  // (hidden by us alone; the game hides it too: no pose, as stock)
+        w = McInvPeHold(task);
+        if (w && model == w->m && (w->took & 4)) McInvPose(model);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        McInvDrop();  // (the row is off from here on, so no tick would do it)
+        g_mcV[MC_INVISIBLE] = 0.0f;
+        if (LogQuota(&g_mcQLog, 20)) LogAnomaly("menu", "Invisible Body faulted at the draw: off");
     }
 }
 static struct { int on, was; } g_mcPic[2];  // Brightness, Contrast: ours is in; the word it replaced
@@ -981,7 +1073,7 @@ static void McTickC(void)
     } else {
         g_mcIgnore = 0;
     }
-    if (g_mcV[MC_INVISIBLE] != 0.0f && !g_mcPend[MC_INVISIBLE] && MC_I(0x1236D4C) == 6) McInvisible(1);
+    McInvTick();  // v3.90 BODY
     if (g_mcV[MC_BRIGHT] > 0.0f || g_mcV[MC_CONTRAST] > 0.0f || g_mcPic[0].on || g_mcPic[1].on) McPictures();
 }
 static void McTick(void)

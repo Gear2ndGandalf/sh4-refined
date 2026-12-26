@@ -331,7 +331,7 @@ static void FogCrvOff(void) { g_fogCrv.on = 0, g_fogCrvFrame = FOG_CRV_NONE; }  
 static void FogCrvPublish(const FogCurveT *c) { g_fogCrv = *c, g_fogCrvFrame = (long)g_fxFrame; }  // fix round 2: this frame's
 static int FogCrvLiveNow(void) { return FogCrvLive(g_fogCrv.on, g_fogCrvFrame, (long)g_fxFrame); }  // fix round 2
 static float FogFrameAlphaAt(float w) { return FogCrvLiveNow() ? FogCurveAt(&g_fogCrv, w) : 0.0f; }  // 0 when the fog did not draw this frame
-static float FogFrameTop(void) { return FogCrvLiveNow() ? g_fogCrv.top : 0.0f; }  // this frame's top x k (0 when no fog drew); for Bloom's guard
+static float FogFrameTop(void) { return FogCrvLiveNow() ? FogCurveCap(&g_fogCrv) : 0.0f; }  // this frame's top x k (0 when no fog drew); for Bloom's guard
 // v3.89 FA: every new fog's top is 1, so Item Shine's own mute goes by how much of a room it takes (fog_sim.h FogCurveCover)
 static float FogFrameCover(void) { return FogCrvLiveNow() ? FogCurveCover(&g_fogCrv) : 0.0f; }
 static float FogSpriteFactor(float w) { return FogShineFactorA(FogFrameAlphaAt(w), FogFrameCover()); }
@@ -544,17 +544,20 @@ static HRESULT FogSheetDraw(void *dev, float h, const FogGroundT *g, const FogSh
 {
     static union { FxVtx4 n[(FOG_SH_R - 1) * (2 * FOG_SH_C + 2)]; SpVtx f[(FOG_SH_R - 1) * (2 * FOG_SH_C + 2)]; } q;  // (game thread only)
     const float rep0 = cf ? FogCplxRep(i, n, 0) : 0.0f, rep1 = cf ? FogCplxRep(i, n, 1) : 0.0f;
-    const int top = lrgb ? 0 : s->r0[i];
+    const int top = lrgb && !s->mist ? 0 : s->r0[i];
     const int so = FogSrcOff(i, b8);
     const unsigned flat = FogSrcAdd(rgb, so);
     int r, c, e, m = 0;
-    for (r = top ? -1 : 0; r < s->nr - 1; r = r < 0 ? top : r + 1) {
+    for (r = s->mist ? top : top ? -1 : 0; r < s->nr - 1;  // (v3.90 FOG: Low Mist's slice begins at row top)
+         r = r < 0 ? top : r + 1) {
         const int ra = r < 0 ? 0 : r, rb = r < 0 ? top : r + 1, step = r < 0 ? s->nc - 1 : 1;  // (r -1: the quad above the bent rows)
         for (c = 0; c < s->nc; c += step)
             for (e = 0; e < 2; ++e) {
                 const int rr = e ? rb : ra, twice = (!c && !e && m) || (c == s->nc - 1 && e);  // (the first and the last again: the joins)
                 const float x = g->vx + s->xf[c] * g->vw, y = g->vy + s->yf[rr] * g->vh, z = FogSliceZ(s->iw[i][rr][c], p22, p32);
-                const DWORD col = (DWORD)(int)((float)b8 * s->k[i][rr][c] + 0.5f) << 24 | (lrgb ? FogSrcAdd(lrgb[rr][c], so) : flat);
+                const int al = (int)((s->mist ? 1.0f : (float)b8) * s->k[i][rr][c] + 0.5f);  // v3.90 FOG: Low Mist: each vertex its own alpha ...
+                const unsigned mc = s->mist ? FogSrcAdd(lrgb ? lrgb[rr][c] : rgb, FogSrcOff(i, (unsigned char)al)) : 0u;  // ... and its rounding offset
+                const DWORD col = (DWORD)al << 24 | (s->mist ? mc : lrgb ? FogSrcAdd(lrgb[rr][c], so) : flat);
                 int k;
                 for (k = 0; k <= twice; ++k, ++m) {
                     if (cf && cf->ty) {  // v3.89 FB: the noise fixed in the world: straight across the sheet, so with the true 1 / w
@@ -730,7 +733,7 @@ static int FogDraw(void *dev, const FogPlanT *pl, const FogCurveT *crv, const Fo
             unsigned char qb8;
             if (pass) i = j;
             FogDbgSlice(g_fogDbg, i, col, noisy ? p->n8[i] : p->b8[i], &qrgb, &qb8);  // v3.84 DBG: FogDebug=1: the slice's own hue, a fixed alpha (off: unchanged)
-            if (!qb8) continue;
+            if (ty && s_sh.mist ? !s_sh.amax[i] : !qb8) continue;  // v3.90 FOG: + Low Mist
             if (!pass) z = FogSliceZ(1.0f / p->w[i], p22, p32);  // v3.89 FA
             else if (!FogQuadZ(p->w[i], p22, p32, &z)) continue;  // (beyond the far plane or before the near one: none)
             if (noisy != strips) ty ? FogTyStates(dev, noisy) : FogCplxStates(dev, noisy), strips = noisy;

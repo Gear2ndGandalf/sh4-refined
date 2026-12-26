@@ -124,7 +124,7 @@ static const PkKey kPkKeys[PK_N] = {
     { "Gameplay", "SupplyDrops", PKV_ENUM, PK_LIVE, "|Off|Very Rare|Rare|Normal|Abundant|", 0, 0 },
     { "Gameplay", "Unbreakable", PKV_ENUM, PK_NEXT_START, "|Off|On|", 0, 0 },
     { "HUD", "BeltColours", PKV_ENUM, PK_LIVE, "|Stock|By Type|", 0, 0 },
-    { "HUD", "ChargeRing", PKV_ENUM, PK_LIVE, "|Always|Charging|Off|", 0, 0 },
+    { "HUD", "ChargeRing", PKV_ENUM, PK_LIVE, "|Off|Charging|Always|", 0, 0 },
     { "HUD", "Colour", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|", 0, 0 },
     { "HUD", "ColourLine", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|", 0, 0 },
     { "HUD", "ColourRing", PKV_ENUM, PK_LIVE, "|Pink|Cyan|Gold|Red|Green|Silver|", 0, 0 },

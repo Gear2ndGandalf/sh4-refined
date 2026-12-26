@@ -13,8 +13,8 @@
 //   This Room:  among the targets whose files are resident in this room now (EnmLoadedHere);
 //   This World: also among the targets this world places (both halves' scripts, any mode), their missing files loaded at this room
 //               load by Enemies Follow's loader (EnmEnsureFiles: 16 extra files a room, 30 MB of the arena kept free).
-// Targets: Whitestool, Hummer, Twin Victim (2 variants), Tremer, Sniffer Dog (2), and Gum Head (2) only while Playable
-// Eileen's crash guard of the Gum Head's group call is in (0x49B70A and 0x45C3C0 in its SH4PE_Patches; else out).
+// Targets: Whitestool, Hummer, Twin Victim (2 variants), Tremer, Sniffer Dog (2), and Gum Head (2) only while the crash
+// guard of the Gum Head's group call is in (0x49B70A and 0x45C3C0: Playable Eileen's or Refined's own, gumguard.inc; else out).  // v3.90 GUM
 // The placement's command-7 type word, its mode word (another type: spawn mode 0, upright, its variant) and, for a walker
 // at a Hummer's spot, its y (the floor under it, EnmSpotTest) are written before the runner and restored right after (the
 // patch stack, as the Items' words). Budgets: bones (the room never needs more than max(the pool's free part, the stock
@@ -53,7 +53,7 @@ static unsigned g_rmTypes;           // bit t: type t is placed by this stage's 
 static unsigned char g_rmCurT[2][RM_VMAX], g_rmCurV[2][RM_VMAX];  // the ledger: what each source was last made as here
                                                                   // (this world visit; type 0 = its stock type)
 static RmPatchStack g_rmStack;       // the words of each (nested) room-script run
-static int g_rmGum = -1;             // Gum Heads may be targets (Playable Eileen's guard; decided at the first room load)
+static int g_rmGum = -1;             // Gum Heads may be targets (the crash guard, hers or Refined's: gumguard.inc; -1 = not asked yet)
 static int g_rmCt = -1;              // the cheat table's Enemy Randomizer was on at the last room load (-1 = not seen)
 static int g_rmHitSaid, g_rmSaveSite, g_rmSaveIni = 1, g_rmFirstSaid;
 static unsigned g_rmSilent[RZ_STAGES];  // the types already logged as "not of this world" (per stage)
@@ -200,23 +200,26 @@ static int RmPeHook(DWORD va)  // a jmp into Playable Eileen's dsound.dll, liste
         if (L->item[i].va <= va && va < L->item[i].va + L->item[i].len) return 1;
     return 0;
 }
-// Gum Heads as targets: the stock game crashes at 0x45C3C4 when a Gum Head takes a group-call token whose poster is gone
-// (0x49B70A stores the poster looked up by id without a NULL test; KB "Gum Head null-partner crash"). Playable Eileen
-// v0.78+ guards both reads for every Gum Head (0x49B70A: no poster = the code's own "no token" path; 0x45C3C0: a NULL
-// actor's position = the player's): with both hooks in, Gum Heads are in; else out. Decided once (dsound.dll patches in
-// its DllMain, long before the first room load).
+// Gum Heads as targets: the stock game crashes at 0x45C3C4 when a Gum Head follows a group call whose caller is gone (KB
+// "Gum Head null-partner crash"). With both places guarded Gum Heads are in, else out: by Playable Eileen v0.78+ or, v3.90
+// GUM, by Refined itself (gumguard.inc). Kept once decided (by the first frame, long before the first room load).
+static int GgState(void);  // v3.90 GUM: gumguard.inc
+static int g_ggIn;         // v3.90 GUM: Refined's own hooks are in (gumguard.inc)
 static int RmGumGuard(void)
 {
     if (g_rmGum < 0) {
         int a = 0, b = 0;
+        const int in = GgState();  // v3.90 GUM
+        if (in < 0) return 0;      // v3.90 GUM: not decided yet (Playable Eileen may still patch): asked again
         __try {
             a = RmPeHook(0x49B70A), b = RmPeHook(0x45C3C0);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             a = b = 0;
         }
-        g_rmGum = a && b;
-        Log("randomizer: monsters: Gum Heads %s (Playable Eileen's crash guard of the Gum Head's group call: 0049B70A %s, "
-            "0045C3C0 %s)", g_rmGum ? "may be rolled" : "are never rolled", a ? "in" : "not in", b ? "in" : "not in");
+        g_rmGum = in;
+        Log("randomizer: monsters: Gum Heads %s (%s crash guard of the Gum Head's group call: 0049B70A %s, "
+            "0045C3C0 %s)", g_rmGum ? "may be rolled" : "are never rolled", g_ggIn ? "Refined's" : "Playable Eileen's",
+            a || g_ggIn ? "in" : "not in", b || g_ggIn ? "in" : "not in");  // v3.90 GUM: whose
     }
     return g_rmGum;
 }

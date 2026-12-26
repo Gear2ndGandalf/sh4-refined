@@ -38,6 +38,8 @@ static DWORD g_rs[256], g_vs, g_op[2], g_cop[2];
 static void *g_tex[2];
 static int g_draws, g_badCover, g_firstA, g_nan;
 static float g_lastZ[64];
+static int g_mist;  // v3.90 FOG: Low Mist: a slice is not drawn where it is clear: at most once a pixel
+static double g_blend;  // v3.90 FOG: pixels blended
 static float Smp(const unsigned char *g_noiseA, float u, float v)
 {
     const float x = u * FOG_NOISE_N - 0.5f, y = v * FOG_NOISE_N - 0.5f, fx = x - floorf(x), fy = y - floorf(y);
@@ -66,6 +68,7 @@ static void Tri(const BYTE *v0, const BYTE *v1, const BYTE *v2, int tex4)
             const DWORD st = g_hole[y][x] ? (DWORD)DOF_HF_M1_ << 4 : 0, m = g_rs[58];
             if (g_rs[56] == 6 ? (st & m) == (g_rs[57] & m) : (st & m) != (g_rs[57] & m)) continue;
         }
+        ++g_blend;
 #define CH(p, sh) ((double)(((const DWORD *)(p))[4] >> (sh) & 255))
         al = (CH(v0, 24) * s + CH(v1, 24) * u + CH(v2, 24) * v) / 255.0;
         sh = 1.0;
@@ -95,7 +98,7 @@ static HRESULT STDMETHODCALLTYPE DDrawUP(void *d, DWORD type, UINT n, const void
         const UINT o = type == 5 ? i : 3 * i;
         Tri(p + stride * o, p + stride * (o + 1), p + stride * (o + 2), stride == 52);
     }
-    for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) g_badCover += g_cover[y][x] != 1;
+    for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) g_badCover += g_mist ? g_cover[y][x] > 1 : g_cover[y][x] != 1;
     return 0;
 }
 static HRESULT STDMETHODCALLTYPE DSetRS(void *d, DWORD s, DWORD v) { (void)d, g_rs[s & 255] = v; return 0; }
@@ -251,11 +254,12 @@ static void TestTypes(float p22, float p32)
             if (w > 6000.0f) w = y < 12 ? 0.0f : 6000.0f;
             sw[y][x] = w, g_z[y][x] = w > 0.0f ? p22 + p32 / w : 0.0f, g_fb[y][x][0] = g_fb[y][x][1] = g_fb[y][x][2] = 0;
         }
-        g_draws = g_badCover = g_nan = 0;
+        g_draws = g_badCover = g_nan = 0, g_mist = ty == FTY_LOW;
         if (lit) FogLitBuild(&lt, lk.nearRgb, FOGS_LOW, FOGX_NONE), lt.k = lk.litK, lt.cap = lk.litCap;
         CHECK(FogDraw(&g_dev, &p, &c, &lk, lit ? &lt : NULL, NULL, FOG_HOLE_ALL, 668.0f, noise ? &cf : NULL, &g, 0, &quads, &lq), "drawn");
         CHECK(quads == p.n && g_draws == p.n && quads <= 36 && !g_badCover && !g_nan, "%s %d: one draw a layer (%d of %d), each pixel once (%d), inside the range (%d)", kFtyName[ty], den, g_draws, p.n, g_badCover, g_nan);
-        CHECK(g_firstA == p.b8[p.shut] && g_firstA == 255, "%s %d: the closing slice first and whole (%d)", kFtyName[ty], den, g_firstA);
+        g_mist = 0;
+        if (ty != FTY_LOW) CHECK(g_firstA == p.b8[p.shut] && g_firstA == 255, "%s %d: the closing slice first and whole (%d)", kFtyName[ty], den, g_firstA);
         CHECK(g_op[0] == 2 && g_op[1] == 1 && g_cop[0] == 2 && g_cop[1] == 1, "the stages put back (%lu %lu %lu %lu)", g_op[0], g_op[1], g_cop[0], g_cop[1]);
         if (lit) continue;
         for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) {
@@ -274,13 +278,103 @@ static void TestTypes(float p22, float p32)
         }
         for (i = 0; i < 3; ++i) {  // (the layers go from the near colour to the far one)
             const double cn = lk.nearRgb >> (16 - 8 * i) & 255u, cf_ = lk.farRgb >> (16 - 8 * i) & 255u, cs = col[i] / nc;
-            CHECK(cs < max(cn, cf_) * 1.1 + 4.0 && cs > min(cn, cf_) * 0.9 - 4.0, "%s %d: behind everything the fog's own colours (%.0f of %.0f, %.0f)", kFtyName[ty], den, cs, cn, cf_);
+            if (ty == FTY_LOW) CHECK(cs > 2.0 && cs < 0.17 * cn, "Low Mist %d: the sky behind it stays clear (%.0f of %.0f)", den, cs, cn);  // v3.90 FOG: (the user: no closing layer above it)
+            else CHECK(cs < max(cn, cf_) * 1.1 + 4.0 && cs > min(cn, cf_) * 0.9 - 4.0, "%s %d: behind everything the fog's own colours (%.0f of %.0f, %.0f)", kFtyName[ty], den, cs, cn, cf_);
         }
         if (n && ty != FTY_BLACK) CHECK(got / want > 0.72 && got / want < 1.30, "%s %d: as bright as its colours and its curve (%.2f)", kFtyName[ty], den, got / want);
         if (step > stepMax) stepMax = step;
         CHECK(step < 40.0, "%s %d: a hard edge of %.0f levels on the floor", kFtyName[ty], den, step);
     }
     printf("the kinds of fog: the largest step between two pixels beside each other on the floor: %.0f levels of 255\n", stepMax);
+}
+// v3.90 FOG: the user's "hard lines along walls and ceiling" and "2D decal overlay": a black room with walls beside the camera, a low ceiling, beams,
+// a post, a crate, White: what one layer's end on them is worth. A step = what the picture jumps from one pixel to the next on ONE surface beyond
+// what the fog's own numbers do there. Low Mist: at most 2 levels above its layer; inside it (over the lower part of a wall it goes from nothing to all of
+// White in 36 layers) no more than its own even share, 9; nothing on it but the smooth fog (no banks); no more is blended than v3.89 did at Ultra
+static void TestWalls(float p22, float p32)
+{
+    static const float kB[13][6] = { { -1e4f, -50, -1e4f, 1e4f, 0, 1e4f }, { -1e4f, 500, -1e4f, 1e4f, 600, 1e4f }, { -1e4f, -50, -1e4f, -270, 600, 1e4f }, { 900, -50, -1e4f, 1e4f, 600, 1e4f },
+        { -1e4f, -50, 2300, 1e4f, 600, 1e4f }, { -1e4f, 455, 330, 1e4f, 500, 375 }, { -1e4f, 455, 750, 1e4f, 500, 795 }, { -1e4f, 455, 1170, 1e4f, 500, 1215 }, { -1e4f, 455, 1590, 1e4f, 500, 1635 },
+        { -1e4f, 455, 2010, 1e4f, 500, 2055 }, { -270, 0, 900, -225, 500, 945 }, { -245, 0, 560, -90, 105, 700 }, { 560, 0, 1500, 720, 170, 1660 } };
+    static FogTyBaseT b;
+    static float work[FOG_NOISE_N * FOG_NOISE_N], sw[H][W], want[H][W], ht[H][W];
+    static unsigned char nb[FOG_NOISE_N * FOG_NOISE_N], srf[H][W];
+    int ty, den, x, y, i, k;
+    double blend[FOGW_N] = { 0 };
+    FogNoiseFill(FOG_NOISE_SEED, nb, work), FogTyBase(work, &b);
+    printf("steps on walls, ceiling and beams with White, levels of 255 (999 of 1000 places / the most; Low Mist: above its layer | in it | off the smooth fog):\n");
+    for (ty = FTY_MIST; ty < FTY_CUSTOM; ++ty) for (den = 0; den < FOGW_N; ++den) {
+        static const float kPh[3] = { 1, 2, 3 }, kW[2][2] = { { 0.2f, 0.1f }, { 0.7f, 0.4f } };
+        static FogCurveT c;
+        static FogPlanT p;
+        static FogGroundT g;
+        static FogCplxFrameT cf;
+        static FogTyLutT lut;
+        static FogTyTexT tt;
+        static int hist[2][4096];
+        FogLookT lk;
+        float V[16], P[16], feet[3], most[2] = { 0, 0 }, p999[2] = { 0, 0 }, H1;
+        int quads, lq, noise, n[2] = { 0, 0 }, far_ = 0;
+        double off = 0;
+        FogLookType(ty, den, FTT_TYPE + 3, 3, FOGX_NONE, 0.25f, 1.0f, &lk), noise = lk.noise;
+        CHECK(lk.nearRgb == 0xD8D8D8 || kFtyDeep[den] > 0 || ty != FTY_LOW, "White");
+        Cam(520.0f, 0.466f, (float)W / H, 0.12f, 360.0f, V, P, feet);
+        FogCurveMakeW(&lk.weight, 520.0f, 1, sinf(0.12f), 1.0f, &c);
+        if (noise) {
+            FogTyLut(b.hist, ty, den, FOGX_NONE, &lut);
+            for (i = 0; i < FOG_NOISE_N * FOG_NOISE_N; ++i) g_noiseTA[i] = lut.a[b.v[i]], g_noiseTC[i] = lut.c[b.v[i]];
+            FogCurvePlanN(&c, 0, lut.mean, FTY_FLAT_Y, FTY_NOISE_W, &p);
+        } else FogCurvePlan(&c, 0, &p);
+        FogGroundSetup(FOG_GR_LOW, V, P, feet, 520.0f, 0, 0, &g);
+        if (lk.ground) FogGroundFloor(&g, &lk.floor); else FogGroundFloor(&g, &kFogFloor[0]), g.level = 0;
+        g.vx = g.vy = 0, g.vw = W, g.vh = H, g.upK = lk.up, g.upW = c.b + c.L, H1 = g.fl.H;
+        FogWaveSetup(V, P, feet, &c, den, kPh, &g.wv), FogTyTexMake(&g.wv, ty, kW, &tt);
+        memset(&cf, 0, sizeof cf), cf.yh = 0.4f, cf.gs = 1, cf.ty = &tt, cf.gain = noise ? lut.gain : 1.0f;
+        for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) {
+            const float xf = (x + 0.5f) / W, yf = (y + 0.5f) / H, yr = (1 - 2 * yf) * 0.466f, e[3] = { 0, 360, 0 };
+            const float d[3] = { (2 * xf - 1) * 0.466f * W / H, yr * cosf(0.12f) - sinf(0.12f), yr * sinf(0.12f) + cosf(0.12f) };
+            float w = 1e9f;
+            FogRayT r;
+            for (i = 0; i < 13; ++i) {
+                float t0 = 1, t1 = 1e9f;
+                int ax = 0;
+                for (k = 0; k < 3; ++k) {
+                    const float u = (kB[i][k] - e[k]) / d[k], v = (kB[i][3 + k] - e[k]) / d[k];
+                    if (min(u, v) > t0) t0 = min(u, v), ax = k;
+                    t1 = min(t1, max(u, v));
+                }
+                if (t0 < t1 && t0 > 1 && t0 < w) w = t0, srf[y][x] = (unsigned char)(i * 3 + ax);
+            }
+            sw[y][x] = w, g_z[y][x] = p22 + p32 / w, g_fb[y][x][0] = g_fb[y][x][1] = g_fb[y][x][2] = 0;
+            FogRayMake(&g, xf, yf, &r), FogRayWave(&g, xf, yf, &r), want[y][x] = FogRayAt(&c, &g, &r, w) * (float)(lk.nearRgb & 255), ht[y][x] = r.h0 - r.m * w;
+        }
+        g_draws = g_badCover = g_nan = 0, g_blend = 0, g_mist = ty == FTY_LOW, memset(hist, 0, sizeof hist);
+        CHECK(FogDraw(&g_dev, &p, &c, &lk, NULL, NULL, FOG_HOLE_ALL, 520.0f, noise ? &cf : NULL, &g, 0, &quads, &lq) && quads <= 36 && !g_badCover && !g_nan, "%s %d: drawn (%d, %d, %d)", kFtyName[ty], den, quads, g_badCover, g_nan);
+        g_mist = 0;
+        for (y = 1; y < H; ++y) for (x = 1; x < W; ++x) {
+            const float e = g_fb[y][x][1] - want[y][x];
+            const int in = ty == FTY_LOW && ht[y][x] < H1 * 1.1f;
+            if (in && ht[y][x] > 5 && ht[y][x] < H1) off += fabsf(e), ++far_;
+            for (k = 0; k < 2; ++k) {
+                const int oy = y - k, ox = x - !k;
+                float s;
+                if (srf[oy][ox] != srf[y][x] || ht[y][x] < 5 || (in && ht[oy][ox] >= H1 * 1.1f)) continue;  // (one surface; not the floor)
+                s = fabsf(e - (g_fb[oy][ox][1] - want[oy][ox])), ++n[in], ++hist[in][min(4095, (int)(s * 16))];
+                if (s > most[in]) most[in] = s;
+            }
+        }
+        for (k = 0; k < 2; ++k) { int left = n[k] / 1000; for (i = 4095; i > 0 && (left -= hist[k][i]) >= 0; --i) ; p999[k] = (i + 1) / 16.0f; }
+        if (!den) printf("  %-12s", kFtyName[ty]);
+        printf(ty == FTY_LOW ? " %.1f / %.1f | %.1f / %.1f | %.1f ;" : " %.1f / %.1f ;", p999[0], most[0], p999[1], most[1], far_ ? off / far_ : 0.0);
+        if (den == FOGW_N - 1) printf("\n");
+        if (ty != FTY_LOW) continue;
+        CHECK(p999[0] <= 2.1f && most[0] <= 4.0f, "Low Mist, %s: a line of %.1f (most %.1f) levels on a wall, the ceiling or a beam", kFogWName[den], p999[0], most[0]);
+        CHECK(p999[1] <= 12.0f, "Low Mist, %s: a line of %.1f levels in its layer", kFogWName[den], p999[1]);
+        CHECK(off / far_ < 4.0, "Low Mist, %s: a pattern on the mist: %.1f levels off the smooth fog", kFogWName[den], off / far_);
+        CHECK(g_blend / (W * H) < 18.5, "Low Mist, %s: %.1f screens blended (v3.89 at Ultra: 19.0)", kFogWName[den], g_blend / (W * H));
+        blend[den] = g_blend / (W * H);
+    }
+    printf("  Low Mist: screens blended in this room: %.1f %.1f %.1f %.1f\n", blend[0], blend[1], blend[2], blend[3]);
 }
 int main(void)
 {
@@ -295,6 +389,7 @@ int main(void)
     for (i = 0; i < FOG_GRID_N; ++i) for (k = 0; k < 3; ++k) g_fogGridCopy.near_[i][k] = (unsigned char)((i * 7 + k * 40) % 90), g_fogGridCopy.far_[i][k] = (unsigned char)((i * 3) % 60);
     TestFloorPicture(p22, p32);
     TestTypes(p22, p32);  // v3.89 FB
+    TestWalls(p22, p32);  // v3.90 FOG
 #ifdef FOG_WAVE_MID
     for (wave = 0; wave < 2; ++wave)
 #endif

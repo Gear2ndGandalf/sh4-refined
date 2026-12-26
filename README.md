@@ -1,6 +1,6 @@
 # SH4 Refined
 
-**Current version: v3.89.0 (new, not yet tested in game; the last tested version is v3.88.0)**
+**Current version: v3.90.0 (new, not yet tested in game; the last tested version is v3.88.0)**
 
 <p align="center"><img src="docs/images/header.png" alt="SH4 Refined" width="100%"></p>
 
@@ -52,12 +52,12 @@ dgVoodoo2 renderer is optional and needs a Direct3D 11 graphics card.
 ## What's new
 
 <!-- whats-new:start -->
-**v3.89.0** makes the fog new and opens walls that stand between the shoulder camera and you. **After an update two things change by themselves:** See Through Walls starts at Wide (Off brings the old camera back), and a fog you had becomes Custom. Fog Off stays Off.
+**v3.90.0** repairs the fog, Invisible Body and a crash of the original game, and tidies the HUD rows. All your settings keep their value.
 
-- Seven kinds of fog: Mist, Low Mist, Rolling Fog, Smog, Ash, Rust Haze and Black Fog. Custom is the fog you make yourself.
-- Fog Density is a distance: you see about 25, 10, 4 to 5, or 1 to 2 metres past your character. No lamp shines through from behind it.
-- Ground Fog lies on the floor and no longer thins the fog in the distance.
-- See Through Walls: a wall or pillar in the way opens in a soft oval, and the camera no longer has to move right up to your back. It works with SH4 Refined's shoulder camera only.
+- Low Mist is smooth: no hard lines on walls and ceilings, and clear air above it. Ash has a few dark flakes that tumble and drift, instead of pale ones that looked like snow.
+- Invisible Body no longer shows you for a moment. It hides Playable Eileen's own weapons too.
+- A crash of the original game is repaired: a Gum Head that was following the call of a monster that had just vanished could close the game.
+- Charge Ring reads Off, Charging, On, and Regen Effect reads Off, Healing, On. The floating menu always has the Flat look, and Red Remains no longer turns the HUD grey.
 - Not yet tested in game. The last tested version is v3.88.0.
 <!-- whats-new:end -->
 

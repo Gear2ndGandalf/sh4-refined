@@ -3,7 +3,6 @@
 #include "hud_sim.h"
 #include "menupv_sim.h"
 static int HudOwns(int bit);                   // hud.inc
-static int HudPe(void);
 static int g_pvwOff;                           // a fault while the gauge's picture was looked for: words for the session
 
 // v3.88 MERGE: a file counts as "in memory" from the moment it is asked for, and it is read while the game runs on: during a load the bank can be
@@ -72,4 +71,3 @@ static void PvwRead(PvwSet *s, int kind, void *dev)  // hp, charge, fsK and t ar
     }
     if (kind == MPV_STOCK) s->gauge = PvwGauge(dev);
 }
-static int PvwPeOn(void) { const int pe = HudPe(); return pe == HUDP_OLD || pe == HUDP_NEW; }

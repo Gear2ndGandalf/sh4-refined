@@ -3165,7 +3165,9 @@ static int FiShadowC(const BYTE *task);             // v3.50 FI350: fadein.inc (
 static void FiSeenOnly(const BYTE *task);          // v3.59 FI359: fadein.inc (a ghost Thermal hides: its first sight noted)
 static int __cdecl ThermDrawFi(const BYTE *task, BYTE *model)
 {
-    int r = VlDraw(task, model);  // v3.81 L0: the lens veil (veil.inc; -1 = not handled)
+    int r;
+    McInvDraw(task, model);  // v3.90 BODY: Invisible Body: before every collector and every draw (menucheat.inc)
+    r = VlDraw(task, model);  // v3.81 L0: the lens veil (veil.inc; -1 = not handled)
     if (r >= 0) return r;
     r = ThermDrawC(task, model);
     if (r && FiDrawC(task, model)) {
@@ -3428,6 +3430,7 @@ static void GvCollect(const BYTE *task, BYTE *model)
     GvFrameBegin();
     if (!model) return;
     if (ThermClassify(task, 0, &kind, &type) != 2) {  // v3.17.0 S8: a living enemy (type 4, the hanging figure, skipped)
+        if (McInvHides(model)) return;  // v3.90 BODY: Invisible Body: no soul fire (v3.89: it stood where she had vanished)
         if (type == 0 && model == *(BYTE *const volatile *)(0x10A0F20 + 0x1B0)) type = SV_SOUL_PLAYER;  // v3.22.0 (item 7)
         if (type == 0 && task) {  // v3.24.0 (user items 2 / 3): living people have a soul too
             const BYTE *const eil = *(const BYTE *const volatile *)0xFCE6B4, *const cyn = *(const BYTE *const volatile *)0xFD5A50;

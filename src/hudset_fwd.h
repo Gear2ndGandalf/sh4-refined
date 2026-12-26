@@ -16,7 +16,8 @@ enum { HUDR_STYLE,    // 0 Stock 1 Glass 2 Grunge 3 Abstract 4 Flat            =
 static int HudRowGet(int r);
 static void HudRowSet(int r, int v, int save);   // clamps; save 0 = live only; save 1 writes the key even if the value is unchanged
 static int HudRowCount(int r);
-static const char *HudRowWord(int r, int v);     // the word on the row and in the ini
+static const char *HudRowWord(int r, int v);     // the word in the ini
+static const char *HudRowShown(int r, int v);    // v3.90 HUD: the word on the row (Charge Ring's Always is On; Regen Effect's On is Healing, its Always is On)
 // hidden keys, read once and after an ini change (names in hudset_sim.h): place, brightness, pulse, curse ring place and size, belt colours as hex
 typedef struct { float x, y, bright; int pulse; float curseX, curseY, curseSize; unsigned weaponRgb, itemRgb; int keysFound; } HudHidden;
 static const HudHidden *HudHiddenNow(void);      // keysFound 0 = SH4Refined.ini had no [HUD] key at start (U4 decides: import or Stock)

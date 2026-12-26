@@ -2123,7 +2123,7 @@ static int EchoPassOne(int i, int pass, int noWep)
     if (ok && d->wep && pass != EP_RIM && !noWep) {
         WORD *const fl = (WORD *)(d->wep + 0xE4);  // v3.31 ECHO331: a kept weapon her hand hides now: drawn for this call
         const WORD f0 = *fl;
-        *fl = (WORD)(f0 & ~4);
+        if (!McInvHides(d->wep)) *fl = (WORD)(f0 & ~4);  // v3.90 BODY: not while Invisible Body hides it
         ok = EchoDrawOne(d->wep, g_echoWep[i]);
         *fl = f0;
     }

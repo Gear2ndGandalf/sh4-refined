@@ -4,6 +4,34 @@ SH4 Refined's releases, newest first. Each version says whether it was play-test
 version is on the [Releases page](https://github.com/Gear2ndGandalf/sh4-refined/releases); every change in full, with
 its ini keys and limits, is in the history of [docs/FULL_README.md](docs/FULL_README.md#history).
 
+## v3.90.0 (new, not yet tested in game; the last tested version is v3.88.0)
+
+New, not yet tested in game: built and tested offline. It repairs what the first test of v3.89.0 found, repairs a crash of the original game, and tidies the HUD rows and the floating menu.
+
+**Fog**
+- **Low Mist is smooth.** The hard lines on walls, ceilings and beams are gone, and so is the cloud pattern that looked like a decal. The mist lies on the floor with a soft top edge. The air above it is clear at every Density, also at Ultra.
+- **Ash looks like ash.** A few thin, dark flakes tumble, drift sideways and sometimes rise in the smoke. The pale flakes that looked like snow are gone. High and Ultra have more flakes, and slightly larger ones.
+- The previews in Options and in the floating menu show both the same way.
+
+**Invisible Body**
+- It no longer shows you or your weapon for a moment after a weapon change, a door, a load, a change of the player's model or a pause in Room 302.
+- With Playable Eileen, it no longer makes her body start anew every few seconds.
+- It hides Playable Eileen's own weapons too (purse, SMG, night stick, riding crop, chain).
+- Switching it off gives everything back exactly as it was. Spirit Vision no longer leaves a soul fire where you became invisible. A shot still shows its muzzle flash.
+
+**Gum Heads**
+- A crash of the original game is repaired: a Gum Head that was following the call of a monster that had just vanished could close the game. If Playable Eileen's mod is loaded, its own repair is used.
+- The Randomizer can now place Gum Heads without Playable Eileen too. **A seed you know can therefore place other monsters than before** if you play without Playable Eileen. With Playable Eileen nothing changes. `[Fixes] GumHeadGuard=0` brings the old placing back, but the crash as well.
+
+**HUD and floating menu**
+- **Charge Ring** now reads Off, Charging, On, and **Regen Effect** reads Off, Healing, On. Your settings stay as they were, and so do the words in the settings file.
+- **The floating menu always has the Flat look,** whatever HUD Style you use. Its accent still follows Health Colour, and Thermal Vision, Spirit Vision, Night Vision and Night Mono still colour it. The samples inside it keep your HUD Style.
+- **Red Remains no longer turns the HUD, health bars, toolbelt and menus grey.**
+- With HUD Style Stock, the sample shows the game's own gauge with Playable Eileen switched on too. What you see in play has not changed.
+
+**What changes by itself after an update**
+- The words and the order of two HUD rows, the look of the floating menu, and the HUD under Red Remains, as above. All settings keep their value.
+
 ## v3.89.0 (new, not yet tested in game; the last tested version is v3.88.0)
 
 New, not yet tested in game: built and tested offline. It makes the fog new, and it opens walls that stand between the shoulder camera and you.

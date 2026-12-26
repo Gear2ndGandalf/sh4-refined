@@ -15,7 +15,7 @@ static int HudSamplePv(void *dev, int page, int a256)
     static int s_said;
     const float W = FxW(), H = FxH(), S = HwS(), sx = W / (512.0f * S), sy = H / 448.0f, cx = 0.5f * W + (HUD_SAMPLE_X - 256.0f) * sx, cy = HUD_SAMPLE_Y * sy;
     const int row = page == g_lpage ? ActiveCursor() : -1, onCurse = page == LP_HUD && (unsigned)row < OL_ROWS && g_olSrc[page][row] == OLS_CURSE;
-    const int kind = PvwKind(onCurse, page == LP_HEALTHBARS, HudRowGet(HUDR_STYLE) <= 0, PvwPeOn());
+    const int kind = PvwKind(onCurse, page == LP_HEALTHBARS, HudRowGet(HUDR_STYLE) <= 0);
     HstPick pick;
     HstLook look;
     PvwSet s;
@@ -55,8 +55,8 @@ static int HudSamplePv(void *dev, int page, int a256)
         PvwRing(&g_hudB, &look, &s, (int)(s_t * (float)n / HUD_SAMPLE_S) % n, cx, cy, 1.3f * sy);
     } else if (kind == MPV_STOCK && s.gauge) PvwStock(&g_hudB, &look, &s, cx, cy, 0.5f * sx, 0.5f * sy);
     else {
-        PvwText(&g_hudB, &look, cx, cy - 7.0f * sy, 13.0f * sy, HSL_CENTRE, kind == MPV_HERS ? "Playable Eileen's" : "Stock: the game's", 104.0f * sx);
-        PvwText(&g_hudB, &look, cx, cy + 7.0f * sy, 13.0f * sy, HSL_CENTRE, kind == MPV_HERS ? "own HUD" : "own gauge", 104.0f * sx);
+        PvwText(&g_hudB, &look, cx, cy - 7.0f * sy, 13.0f * sy, HSL_CENTRE, "Stock: the game's", 104.0f * sx);
+        PvwText(&g_hudB, &look, cx, cy + 7.0f * sy, 13.0f * sy, HSL_CENTRE, "own gauge", 104.0f * sx);
     }
     if (HstDraw(dev, &g_hudB, &look) && s_said != kind) s_said = kind, LogV("hud: the sample on the Options page shows %s", kPvwName[kind]);
     return 1;

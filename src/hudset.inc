@@ -19,6 +19,8 @@ static int g_hstHidUnsaved;
 static volatile LONG g_hstQSet, g_hstQErr;
 
 static int HudRowGet(int r) { return HudSetRowOk(r) ? HudSetClamp(r, (int)g_hst[r]) : 0; }
+// v3.90 HUD: the rows' words come from the plan (ol_words.h, made from layout_data.py), so Options and the floating menu show the same
+static const char *HudRowShown(int r, int v) { return OlShow(r == HUDR_CHARGE ? OLM_HUD_CHARGE_RING : r == HUDR_REGEN ? OLM_HUD_REGEN_EFFECT : -1, HudRowWord(r, v)); }
 static const HudHidden *HudHiddenNow(void) { return &g_hstHid[g_hstHidAt & (HST_HID_N - 1)]; }
 static void HstHidPublish(const HudHidden *h)  // under GpLock (or at the start)
 {
@@ -165,6 +167,8 @@ enum { HST_T_STYLE = 0, HST_T_COL = 5, HST_T_SIZE = 11, HST_T_OPAC = 18, HST_T_C
 typedef char HstTextsFit[HST_T_N <= 64 && HUDR_N == 10 ? 1 : -1];
 static const unsigned char kHstT0[HUDR_N] = { HST_T_STYLE, HST_T_COL, HST_T_COL, HST_T_COL, HST_T_SIZE, HST_T_OPAC, HST_T_CHARGE, HST_T_REGEN,
                                               HST_T_BELT, HST_T_EYE };
+// v3.90 HUD: a value's place in the row's list, in the plan's order (its own inverse). Opacity's list is 100 .. 10 there too: only its steps are turned
+static int HstPlace(int r, int v) { return r == HUDR_CHARGE ? HudSetTurn(r, v) : v; }
 static BYTE g_hstTxt[HST_T_N][56];
 static DWORD g_hstIds[HUDR_N][HUDSET_VMAX];
 static int g_hstTxtMade;
@@ -182,7 +186,7 @@ static void HstTextsMake(void)
     if (g_hstTxtMade) return;
     for (r = 0; r < HUDR_N; ++r) {
         for (v = 0; v < kHudSetCount[r]; ++v) {
-            Encode(g_hstTxt[kHstT0[r] + v], sizeof g_hstTxt[0], kHudSetWord[r][v]);
+            Encode(g_hstTxt[kHstT0[r] + v], sizeof g_hstTxt[0], HudRowShown(r, HstPlace(r, v)));  // v3.90 HUD: v = the place in the list
             g_hstIds[r][v] = (DWORD)(MSG_V66 + kHstT0[r] + v);
         }
         Encode(g_hstTxt[HST_T_LINE + r], sizeof g_hstTxt[0], kD[r]);
@@ -204,7 +208,7 @@ static int HstRowDesc(int r)  // the row's line: vlines.inc puts the plan's line
 }
 #define HST_ROWFN(n) \
     static int __cdecl HstIn##n(BYTE *c, int k) { (void)c; (void)k; return HstRowIn(n); } \
-    static int __cdecl HstGet##n(void) { return HudRowGet(n); } \
+    static int __cdecl HstGet##n(void) { return HstPlace(n, HudRowGet(n)); } \
     static int __cdecl HstDesc##n(void) { return HstRowDesc(n); }
 HST_ROWFN(0) HST_ROWFN(1) HST_ROWFN(2) HST_ROWFN(3) HST_ROWFN(4) HST_ROWFN(5) HST_ROWFN(6) HST_ROWFN(7) HST_ROWFN(8) HST_ROWFN(9)
 typedef int(__cdecl *HstInFn)(BYTE *, int);

@@ -222,6 +222,10 @@ static int PvdLookF(const PvdInfo *in, const FogLookT *lk, int noise, float nMea
     L->footX = in->flags & (PVD_F_NOPL | PVD_F_NOFIG) ? 0.5f : in->foot[0];
     L->ground = L->fog && !(in->flags & PVD_F_NOPL) && (layer || lk->up > 1.0f) &&  // v3.86 PV2: her feet off the picture: the camera alone (as play once it matched)
                 FogGroundSetup(layer ? lk->ground : FOG_GR_LOW, V, P, feet, in->pw, !(in->flags & PVD_F_NOFIG), in->foot[1], &L->g) == figNo;
+    if (!L->ground && L->fog && lk->weight.haze > 0.0f) {  // v3.90 FOG: Low Mist without a floor: play's even light mist
+        FogWeightT wt = lk->weight;
+        wt.haze = FOG_MIST_ALONE, PvdCurveW(in, &wt, L->c.cap, &L->c);
+    }
     if (L->ground) FogGroundFloor(&L->g, &lk->floor), L->g.upK = lk->up, L->g.upW = L->c.b + L->c.L;
     L->lamp = spec == FOGX_IR && FogIrLampPlan(in->flags & PVD_F_NOPL ? 0.0f : in->pw, 1.0f, FogSlicesN(FOG_LOW, 0, 0), &L->pl);
     return L->fog || L->lamp;
@@ -281,7 +285,7 @@ static unsigned char PvdGroundA(const PvdLookT *L, const FogGroundT *gr, float o
 static void PvdTyMap(const PvdLookT *L, const FogGroundT *g, const unsigned short *code, int w, int h, unsigned char *bits, int pitch)
 {
     unsigned char tab[256][4];
-    const float b = L->c.b + L->c.wOff, top = L->c.top;
+    const float b = L->c.b + L->c.wOff, top = FogCurveCap(&L->c);  // v3.90 FOG (was c.top: Low Mist's layer goes higher)
     float wa[PVD_CODES];
     int x, y, c;
     for (c = 0; c < 256; ++c) {

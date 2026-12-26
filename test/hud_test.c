@@ -274,6 +274,9 @@ static void TestSamples(void)
     CHECK(a > 0 && a < b && b < c, "Health Bars: Off, Locked Target, All Near (%d %d %d)", a, b, c);
     g_hst[HUDR_STYLE] = 0, g_gauge2 = bank;
     CHECK(SampleN(LP_HUD, 0) > 0 && Users() >= 1, "Style Stock: the game's gauge"); CHECK(SampleN(LP_HUDCOL, 0) > 0 && Users() >= 1, "... on Colours");
+    a = SampleN(LP_HUD, 0), g_peOn = 1;  // v3.90 HUD (the user, 2026-12-25): the same with Playable Eileen on, no words
+    CHECK(HudPe() == HUDP_OLD && SampleN(LP_HUD, 0) == a && Users() >= 1, "... and with Playable Eileen on (%d vertices, not %d)", g_got.n, a);
+    g_peOn = -1;
     CHECK(SampleN(LP_HUD, 6) > 0 && !Users(), "... and the ring on its row");
     g_gauge2 = NULL; CHECK(SampleN(LP_HUD, 0) > 0 && !Users(), "without its picture: words");
     g_hst[HUDR_STYLE] = 1;

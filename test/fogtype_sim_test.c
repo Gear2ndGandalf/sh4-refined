@@ -69,7 +69,12 @@ static float Stack(const FogNowT *n, float xf, float yf, const float *w, int nw,
     const float xr = (2 * xf - 1) / n->g.p0, yr = (1 - 2 * yf) / n->g.p5;
     FogRayT r;
     int i, j, s;
-    FogRayMake(&n->g, xf, yf, &r), FogRayWave(&n->g, xf, yf, &r), FogRayDepths(&n->c, &n->g, &r, &n->p, iw, k);
+    FogRayMake(&n->g, xf, yf, &r), FogRayWave(&n->g, xf, yf, &r);
+#ifdef FOG_MIST_N  // v3.90 FOG: Low Mist's slices: k = the alpha itself
+    if (n->p.nh > 0.0f) FogMistRay(&n->c, &n->g, &r, &n->p, iw, k);
+    else
+#endif
+    FogRayDepths(&n->c, &n->g, &r, &n->p, iw, k);
     for (j = 0; j < nw; ++j) {
         float keep = 1.0f;
         if (rgb) rgb[j][0] = rgb[j][1] = rgb[j][2] = 0;
@@ -77,6 +82,9 @@ static float Stack(const FogNowT *n, float xf, float yf, const float *w, int nw,
             const float wi = 1.0f / iw[i];
             const int noisy = n->lk.noise && i >= n->p.nz0 && i < n->p.nz1;
             float al = (float)(noisy ? n->p.n8[i] : n->p.b8[i]) * k[i] / 255.0f, sh = 1.0f;
+#ifdef FOG_MIST_N
+            if (n->p.nh > 0.0f) al = k[i] / 255.0f;
+#endif
             unsigned c = FogLookRgb(&n->lk, i, n->p.n);
             if (!(wi < w[j])) continue;
             if (noisy) {
@@ -126,7 +134,7 @@ static void TestDensity(void)
             for (j = 1; j < n; ++j) { float v = all[j]; int q = j; while (q && all[q - 1] > v) all[q] = all[q - 1], --q; all[q] = v; }
             printf(" | %.3f %.2f %.2f %.4f", s95 / n, s50 / n, all[n / 10], worst);
             CHECK(s95 / n > 0.938 && s95 / n < 0.992, "%s, %s: %.3f at its distance", kFtyName[type], kFogWName[level], s95 / n);
-            CHECK(worst >= 0.9999f, "%s, %s: something is left beyond the closing slice (%.4f)", kFtyName[type], kFogWName[level], worst);
+            CHECK(worst >= (type == FTY_LOW ? 0.95f : 0.9999f), "%s, %s: something is left beyond the closing slice (%.4f)", kFtyName[type], kFogWName[level], worst);  // v3.90 FOG: (Low Mist: rays down to the floor; it has no closing slice)
         }
         printf("\n");
     }
@@ -159,7 +167,7 @@ static void TestVisions(void)
             CHECK(f.p.n >= 1 && f.p.n <= 36, "%d layers", f.p.n);
             Stack(&f, 0.02f + 0.96f * Rnd(), 0.05f + 0.5f * Rnd(), &big, 1, &a, rgb), was += a;
             CHECK(a <= top + (f.lk.noise ? 0.27f : 0.012f), "%s, filter %d, density %d: %.3f of at most %.3f", kFtyName[ty], kS[s], l, a, top);
-            if (kS[s] == FOGX_NONE) CHECK(a > 0.9999f, "%s, density %d, %.2f:1: nothing shows behind the closing slice (%.4f)", kFtyName[ty], l, asp, a);
+            if (kS[s] == FOGX_NONE && ty != FTY_LOW) CHECK(a > 0.9999f, "%s, density %d, %.2f:1: nothing shows behind the closing slice (%.4f)", kFtyName[ty], l, asp, a);
             for (k = 0; k < 3; ++k) {
                 const float n_ = (float)(f.lk.nearRgb >> (16 - 8 * k) & 255u), f_ = (float)(f.lk.farRgb >> (16 - 8 * k) & 255u);
                 lo[k] = n_ < f_ ? n_ : f_, hi[k] = n_ < f_ ? f_ : n_;
@@ -167,7 +175,7 @@ static void TestVisions(void)
             }
         }
         CHECK(was / 40 < FogVisionK(kS[s], l) + 0.05, "%s, filter %d, density %d: not more than its share on average (%.3f)", kFtyName[ty], kS[s], l, was / 40);
-        CHECK(was / 40 > FogVisionK(kS[s], l) - (kFty[ty].lo < 1.0f ? 0.07 : 0.02), "%s, filter %d, density %d: all of its share far off (%.3f)", kFtyName[ty], kS[s], l, was / 40);
+        if (ty != FTY_LOW) CHECK(was / 40 > FogVisionK(kS[s], l) - (kFty[ty].lo < 1.0f ? 0.07 : 0.02), "%s, filter %d, density %d: all of its share far off (%.3f)", kFtyName[ty], kS[s], l, was / 40);
     }
     for (ty = FTY_MIST; ty < FTY_CUSTOM; ++ty) for (l = 0; l < 4; ++l) for (tint = 0; tint < FTT_N; ++tint) for (stage = 0; stage < 25; ++stage) for (s = 0; s < 5; ++s) {
         unsigned a, b;
@@ -216,12 +224,167 @@ static void TestLow(void)
         CHECK(Stack(&f, 0.5f, 0.5f - 0.5f * f.g.p5 * (((437.0f - 260) / w - f.g.d[2]) / f.g.d[1]), &w, 1, &a, NULL) < 0.12f, "%s: her chest reads through it (%.3f)", kFogWName[l], a);
     }
 }
+// ---- v3.90 FOG: Low Mist's air above the layer stays clear however far one sees (no closing slice), under every filter by its share; its
+// slices there are 2 / 255 each at most, so none is a line on a wall; those of the layer are even and stand in their order; no banks
+static void TestMist(void)
+{
+    static const int kS[5] = { FOGX_NONE, FOGX_NV, FOGX_THERMAL, FOGX_SPIRIT, FOGX_IR };
+    static const float kAsp[4] = { 4 / 3.0f, 16 / 9.0f, 21 / 9.0f, 32 / 9.0f };
+    int l, s, i, j, half, layer;
+    printf("Low Mist: the most its air above the layer hides, with no filter:");
+    for (l = 0; l < 4; ++l) for (s = 0; s < 5; ++s) for (layer = 0; layer < 2; ++layer) {
+        double most = 0;
+        for (i = 0; i < 60; ++i) {
+            CamT c;
+            static FogNowT f;
+            float a, big = 1e9f, yf = 0.02f + 0.2f * Rnd();
+            Cam(&c, 40000 * Rnd() - 20000, 40000 * Rnd() - 20000, 437, 0, 6.2831853f * Rnd(), 0.05f, 668, kAsp[i & 3]), Fog(&f, &c, FTY_LOW, l, 0, kS[s], 0, layer);
+            CHECK(!f.lk.noise, "Low Mist carries no banks");
+            Stack(&f, Rnd(), yf, &big, 1, &a, NULL);
+            if (a > most) most = a;
+        }
+        if (!s && layer) printf(" %.3f", most);
+        CHECK(most < 0.21 * FogVisionK(kS[s], l) && most > 0.04 * FogVisionK(kS[s], l), "%s, filter %d, layer %d: the air above hides %.3f", kFogWName[l], kS[s], layer, most);
+    }
+    printf("\n");
+#ifdef FOG_MIST_N
+    for (l = 0; l < 4; ++l) for (s = 0; s < 5; ++s) for (half = 0; half < 2; ++half) for (i = 0; i < 400; ++i) {
+        CamT c;
+        static FogNowT f;
+        FogRayT r;
+        float iw[FOG_SLICES_MAX], al[FOG_SLICES_MAX], keep = 1, want, wf, xf = Rnd(), yf = Rnd(), big = 0;
+        const float eye = 60 + 500 * Rnd();
+        Cam(&c, 40000 * Rnd() - 20000, 40000 * Rnd() - 20000, eye, 900 * Rnd() - 450, 6.2831853f * Rnd(), 0.5f * Rnd() - 0.1f, 300 + 600 * Rnd(), kAsp[i & 3]), Fog(&f, &c, FTY_LOW, l, 0, kS[s], 0, 1);
+        if (half) FogCurvePlan(&f.c, 1, &f.p);
+        CHECK(f.p.n == (half ? 24 : 36) && f.p.shut < 0, "%d slices", f.p.n);
+        FogRayMake(&f.g, xf, yf, &r), FogRayWave(&f.g, xf, yf, &r), FogMistRay(&f.c, &f.g, &r, &f.p, iw, al);
+        for (j = 0; j < f.p.n; ++j) {
+            CHECK(iw[j] > 0 && iw[j] <= 0.0501f && al[j] >= 0 && al[j] <= 255 && al[j] == floorf(al[j]), "a slice's place and strength (%g, %g)", iw[j], al[j]);
+            if (j && al[j] > 0) CHECK(1 / iw[j] > 0.80f / iw[j - 1] - 40, "in their order (%.0f after %.0f)", 1 / iw[j], 1 / iw[j - 1]);
+            if (al[j] > big) big = al[j];
+            keep *= 1 - al[j] / 255;
+        }
+        if (!(r.m > 1e-6f) || !(r.h0 > 0) || (r.h0 - f.g.fl.H) / r.m > FOG_MIST_W1) {
+            CHECK(big <= (half ? 3 : 2), "above the layer a slice of %.0f / 255", big);
+            want = f.c.top;
+        } else wf = r.h0 / r.m, want = FogRayAt(&f.c, &f.g, &r, wf);
+        CHECK(fabsf(1 - keep - want) < 0.012f, "all of them together: the fog on her floor, or the haze (%.3f, %.3f)", 1 - keep, want);
+    }
+#endif
+}
+#ifdef FTY_ASH_BOX  // v3.90 FOG: the flakes know the Density
+#define FleckAt FogFleckAt
+#else
+#define FleckAt(wv, p0, p5, type, level, mv, i, f) FogFleckAt(wv, p0, p5, type, mv, i, f)
+#endif
+// ---- v3.90 FOG (the user: "More at High and Ultra"): Ash at Low and Medium is the one the user saw (kWas: read from that state's code); at High
+// and Ultra about twice as many flakes near her, larger, of different sizes, and dark enough against the denser smoke under every filter
+static void TestAshDense(void)
+{
+    static const double kWas[7] = { 1756.000, 881.834, 875.789, 1256.966, 761.407, 748.311, 1670.419 };
+    static const float ph0[3] = { 0, 0, 0 };
+    static const int kS[5] = { FOGX_NONE, FOGX_NV, FOGX_SPIRIT, FOGX_THERMAL, FOGX_IR };
+    int l, i, q, s;
+    double size0 = 0;
+    for (l = 0; l < FOGW_N; ++l) {
+        FogFleckMoveT m = { 0 };
+        FogWaveT wv;
+        FogNowT f;
+        CamT c;
+        double sum[7] = { 0 }, size = 0, lo = 1, hi = 0, dark = 0;
+        int near_[2] = { 0, 0 }, big = 0;
+        Cam(&c, 500, -900, 437, 0, 0.7f, 0.12f, 560, 16 / 9.0f), Fog(&f, &c, FTY_ASH, l, 0, FOGX_NONE, 0, 1), FogWaveSetup(c.V, c.P, c.feet, &f.c, 1, ph0, &wv);
+        CHECK(f.lk.flecks == (l < 2 ? 150 : l == 2 ? 182 : 194), "%s: %d flakes", kFogWName[l], f.lk.flecks);
+        for (i = 0; i < 600; ++i) {
+            FogFleckStep(&m, FTY_ASH, 1 / 30.0f);
+            if (i % 20 == 19) for (q = 0; q < f.lk.flecks; ++q) {
+                FogFleckT e;
+                if (!FleckAt(&wv, c.P[0], c.P[5], FTY_ASH, l, &m, q, &e)) continue;
+                sum[0] += 1, sum[1] += e.x, sum[2] += e.y, sum[3] += 100 * e.r, sum[4] += e.a, sum[5] += e.tw + e.cs * e.sn, sum[6] += e.tone;
+                if (e.tone > dark) dark = e.tone;
+                if (e.w < 190 || e.w > 930 || fabsf(2 * e.x - 1) * e.w > 370 * fabsf(c.P[0])) continue;  // (near her: 560 before the camera)
+                ++near_[q >= 150], size += e.r, ++big;
+                if (e.r < lo) lo = e.r;
+                if (e.r > hi) hi = e.r;
+            }
+        }
+        size /= big;
+        printf("Ash, %s: %d flakes; near her %.1f a picture (%.1f of them added), mean half size %.2f of 100 of the height (%.2f .. %.2f)", kFogWName[l], f.lk.flecks, (near_[0] + near_[1]) / 30.0, near_[1] / 30.0, 100 * size, 100 * lo, 100 * hi);
+        if (l < 2) {
+            printf(" | %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f", sum[0], sum[1], sum[2], sum[3], sum[4], sum[5], sum[6]);
+            for (i = 0; i < 7; ++i) CHECK(fabs(sum[i] - kWas[i]) < 1e-3 * (1 + fabs(kWas[i])), "%s: the flakes the user saw (%d: %.3f, was %.3f)", kFogWName[l], i, sum[i], kWas[i]);
+            size0 = size;
+        } else {
+            const double more = (double)(near_[0] + near_[1]) / (near_[0] ? near_[0] : 1);
+            CHECK(more > 1.6 && more < 2.6, "%s: about twice as many near her (%.2f)", kFogWName[l], more);
+            CHECK(size > 1.08 * size0 && size < 1.6 * size0 && hi > 1.3 * lo, "%s: a little larger there, not all alike (%.4f, was %.4f)", kFogWName[l], size, size0);
+        }
+        printf("\n");
+        for (s = 0; s < 5; ++s) {
+            FogLookT k;
+            FogLookType(FTY_ASH, l, 0, 3, kS[s], 0, 1, &k);
+            CHECK(s < 3 ? k.flecks == f.lk.flecks : !k.flecks, "%s, filter %d: %d flakes", kFogWName[l], kS[s], k.flecks);
+            if (l > 1 && s < 3) CHECK(dark * FogTyLuma(FogTyFleckRgb(FTY_ASH, kS[s])) < (kS[s] == FOGX_SPIRIT ? 0.72f : 0.62f) * FogTyLuma(k.farRgb), "%s, filter %d: the palest flake is darker than the darkest smoke (%.0f, %.0f)", kFogWName[l], kS[s], dark * FogTyLuma(FogTyFleckRgb(FTY_ASH, kS[s])), FogTyLuma(k.farRgb));
+        }
+    }
+}
+// ---- v3.90 FOG: Ash is no snow: few flakes, all darker than the smoke at every density, thin, turning over, drifting sideways, some rising;
+// Rust Haze's embers as they were
+static void TestAsh(void)
+{
+    int l;
+    CHECK(kFty[FTY_ASH].fleckN <= 160, "few flakes (%d)", kFty[FTY_ASH].fleckN);
+    for (l = 0; l < 4; ++l) {
+        FogLookT k;
+        FogLookType(FTY_ASH, l, 0, 3, FOGX_NONE, 0, 1, &k);
+        CHECK(FogTyLuma(FogTyFleckRgb(FTY_ASH, FOGX_NONE)) < 0.7f * FogTyLuma(k.farRgb), "%s: a flake is darker than the smoke (%.0f, %.0f)", kFogWName[l], FogTyLuma(FogTyFleckRgb(FTY_ASH, FOGX_NONE)), FogTyLuma(k.farRgb));
+        FogLookType(FTY_ASH, l, 0, 3, FOGX_SPIRIT, 0, 1, &k);
+        CHECK(FogTyLuma(FogTyFleckRgb(FTY_ASH, FOGX_SPIRIT)) < 0.7f * FogTyLuma(k.farRgb), "Spirit Vision: darker than its fog too");
+    }
+#ifdef FTY_ASH_THIN
+    {
+        static const float ph0[3] = { 0, 0, 0 };
+        static float lo[FTY_FLECK_MAX], hi[FTY_FLECK_MAX], y0[FTY_FLECK_MAX], x0[FTY_FLECK_MAX];
+        static int seen[FTY_FLECK_MAX];
+        FogFleckMoveT m = { 0 };
+        FogWaveT wv;
+        FogNowT f;
+        CamT c;
+        int i, q, up = 0, down = 0, turn = 0, n = 0, faint = 0, clear = 0;
+        double side = 0;
+        Cam(&c, 500, -900, 437, 0, 0.0f, 0.0f, 668, 16 / 9.0f), Fog(&f, &c, FTY_ASH, 1, 0, FOGX_NONE, 0, 1), FogWaveSetup(c.V, c.P, c.feet, &f.c, 1, ph0, &wv);
+        for (i = 0; i < 90; ++i) {
+            FogFleckStep(&m, FTY_ASH, 1 / 30.0f);
+            for (q = 0; q < kFty[FTY_ASH].fleckN; ++q) {
+                FogFleckT e;
+                if (!FleckAt(&wv, c.P[0], c.P[5], FTY_ASH, 1, &m, q, &e)) { seen[q] = seen[q] == 90 ? 90 : 0; continue; }
+                CHECK(e.tw >= 0.19f && e.tw <= 0.76f && fabsf(e.cs * e.cs + e.sn * e.sn - 1) < 1e-4f && e.tone * FogTyLuma(kFty[FTY_ASH].fleckRgb) < 46, "a flake is thin, whole and dark (%.2f, %.2f)", e.tw, e.tone);
+                if (!seen[q]) lo[q] = hi[q] = e.tw, y0[q] = e.y * e.w, x0[q] = e.x * e.w;
+                if (e.tw < lo[q]) lo[q] = e.tw;
+                if (e.tw > hi[q]) hi[q] = e.tw;
+                if (++seen[q] == 90) ++n, turn += hi[q] > 1.6f * lo[q], up += e.y * e.w < y0[q] - 10, down += e.y * e.w > y0[q] + 10, side += fabsf(e.x * e.w - x0[q]);
+                faint += e.a < 0.4f, clear += e.a > 0.6f;
+            }
+        }
+        printf("Ash: of %d flakes seen for 3 seconds %d turned over, %d sank, %d rose, %.0f units sideways on average\n", n, turn, down, up, side / n * 2 / fabsf(c.P[0]));
+        CHECK(n > 15 && turn > n * 2 / 3 && down > up && up > 0 && faint > 0 && clear > 0, "they tumble, sink and rise (%d: %d, %d, %d)", n, turn, down, up);
+
+        for (q = 0; q < kFty[FTY_RUST].fleckN; ++q) {
+            FogFleckT e;
+            float x, y;
+            if (!FleckAt(&wv, c.P[0], c.P[5], FTY_RUST, 3, &m, q, &e)) continue;
+            FogFleckCorner(&e, 0.3f, 1, 0, &x, &y);
+            CHECK(e.tw == 1 && e.cs == 1 && e.sn == 0 && e.tone == 1 && x == 0.3f && y == -0.3f, "an ember is the small round spark it was");
+        }
+    }
+#endif
+}
 // ---- the same second at every rate; the flecks stay small, on the screen's inside and never jump while they show
 static void TestRates(void)
 {
     static const int kFps[5] = { 30, 60, 120, 144, 180 };
     float ref[8] = { 0 };
-    int k, i, ty, s;
+    int k, i, ty, s, lv;
     for (ty = FTY_MIST; ty < FTY_CUSTOM; ++ty) for (s = 0; s < 2; ++s) for (k = 0; k < 5; ++k) {
         float ph[2][2] = { { 0 } }, b = 0;
         FogFleckMoveT m = { 0 };
@@ -237,7 +400,7 @@ static void TestRates(void)
         }
     }
     CHECK(FogTyPulse(FTY_RUST, 0.25f) > 1.05f && FogTyPulse(FTY_RUST, 0.75f) >= 1.0f && FogTyPulse(FTY_MIST, 0.25f) == 1.0f, "only Rust Haze breathes, never thinner than its Density");
-    for (ty = FTY_ASH; ty <= FTY_RUST; ++ty) for (k = 0; k < 5; k += 4) {
+    for (ty = FTY_ASH; ty <= FTY_RUST; ++ty) for (lv = 1; lv < 4; lv += 2) for (k = 0; k < 5; k += 4) {  // v3.90 FOG: + Ultra
         static FogFleckT was[FTY_FLECK_MAX];
         static int on[FTY_FLECK_MAX];
         static const float ph0[3] = { 0, 0, 0 };
@@ -248,18 +411,18 @@ static void TestRates(void)
         int shown = 0, frames = 6 * kFps[k];
         float far_ = 0, big = 0;
         memset(on, 0, sizeof on);
-        Cam(&c, 500, -900, 437, 0, 0.7f, 0.2f, 668, 16 / 9.0f), Fog(&f, &c, ty, 1, 0, FOGX_NONE, 0, 1);
+        Cam(&c, 500, -900, 437, 0, 0.7f, 0.2f, 668, 16 / 9.0f), Fog(&f, &c, ty, lv, 0, FOGX_NONE, 0, 1);
         FogWaveSetup(c.V, c.P, c.feet, &f.c, 1, ph0, &wv);
         for (i = 0; i < frames; ++i) {
             int q;
             FogFleckStep(&m, ty, 1.0f / kFps[k]);
             for (q = 0; q < f.lk.flecks; ++q) {
                 FogFleckT e;
-                const int now = FogFleckAt(&wv, c.P[0], c.P[5], ty, &m, q, &e);
+                const int now = FleckAt(&wv, c.P[0], c.P[5], ty, lv, &m, q, &e);
                 if (now) {
                     const float px = (e.r > 0.0005f ? e.r : 0.0005f);
                     ++shown;
-                    CHECK(e.r > 0 && e.r <= FTY_FLECK_MAXR && e.a > 0 && e.a <= 1 && e.w >= FTY_FLECK_W0, "a fleck's size and strength (%.4f, %.2f, %.0f)", e.r, e.a, e.w);
+                    CHECK(e.r > 0 && e.r <= (ty == FTY_ASH && lv == 3 ? 0.0146f : FTY_FLECK_MAXR) && e.a > 0 && e.a <= 1 && e.w >= FTY_FLECK_W0, "a fleck's size and strength (%.4f, %.2f, %.0f)", e.r, e.a, e.w);
                     if (px > big) big = px;
                     if (on[q]) { const float d = hypotf((e.x - was[q].x) * c.asp, e.y - was[q].y) * kFps[k]; if (d > far_ && e.a > 0.1f && was[q].a > 0.1f) far_ = d; }
                     was[q] = e;
@@ -267,7 +430,7 @@ static void TestRates(void)
                 on[q] = now;
             }
         }
-        printf("%s at %d fps: %.0f of %d flecks on the screen, the largest %.1f pixels of 1080, the fastest %.2f of the height a second\n", kFtyName[ty], kFps[k], (float)shown / frames, f.lk.flecks, big * 2160, far_);
+        printf("%s, %s, at %d fps: %.0f of %d flecks on the screen, the largest %.1f pixels of 1080, the fastest %.2f of the height a second\n", kFtyName[ty], kFogWName[lv], kFps[k], (float)shown / frames, f.lk.flecks, big * 2160, far_);
         CHECK(shown / frames > 20 && far_ < 1.2f, "%s: some to see, none jumps (%.2f)", kFtyName[ty], far_);
     }
 }
@@ -367,7 +530,7 @@ int main(void)
         for (l = 0; l < 4; ++l) FogTyLut(g_base.hist, t, l, 0, &g_lut), printf("  %.3f %.3f", g_lut.mean, g_lut.gain);
         printf("\n");
     }
-    TestDensity(), TestNear(), TestVisions(), TestLow(), TestRates(), TestLift(), TestMigrate();
+    TestDensity(), TestNear(), TestVisions(), TestLow(), TestMist(), TestAsh(), TestAshDense(), TestRates(), TestLift(), TestMigrate();
     printf("fogtype_sim_test: %d checks, %d failed\n", g_n, g_fail);
     return g_fail != 0;
 }

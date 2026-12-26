@@ -29,7 +29,7 @@
 //        (the one at the reading brighter), the amplifier's scan lines on the screen rows, its grain, a slow refresh roll,
 //        Night Vision's phosphor bloom round the fill; Night Mono the same in white phosphor greys, no bloom.
 //   v3.81 V2 (the user, 2026-12-19: Infrared Vision and Memo Sketch "both strongly change the world view like Thermal and
-//   Spirit Vision"; Red Remains and Rust wear Night Mono's look, hudbars.inc HbThemeLookNow):
+//   Spirit Vision"; Red Remains and Rust are stock, hudbars.inc HbThemeLookNow):
 //   Infrared Vision: an infrared film viewer. A violet-black glass bezel ringed by a thin bright edge line, the fill white
 //        phosphor (victims a cool white, bosses a warm white) with a halation glow round it, a glowing bright edge at the
 //        reading that shimmers, thin dense scan lines, a faint refresh roll and film grain; white tick marks at the quarters.

@@ -2,7 +2,8 @@
 // ini keys, the words, the defaults, reading, clamping, stepping, the grey rule, the colour of a colour word and the hidden keys
 // (no game, no Windows calls; test\hudset_test.c). hudset_fwd.h is the frozen contract (rows HUDR_*); hudset.inc is the state.
 //
-// A row's word is what the menu shows AND what the ini holds. Reading a word: any letter case, a "; comment" after it is
+// A row's word is what the menu shows AND what the ini holds (v3.90 HUD: but for Charge Ring and Regen Effect, which show the plan's
+// words for the ini's: hudset.inc HudRowShown). Reading a word: any letter case, a "; comment" after it is
 // skipped (inival_sim.h); Size and Opacity also read a plain number (100, 100%) and round it to the nearest step.
 // Which value a row starts with:
 //   a new SH4Refined.ini               every key is written (kIniKeys): kHudSetNew
@@ -77,7 +78,8 @@ static int HudSetParse(int r, const char *s, int *ok)
 }
 
 // Opacity's list runs 100 % .. 10 %: Right must raise it, so a step runs on the turned index (its own inverse), as Health Bars > Opacity
-static int HudSetTurn(int r, int v) { return r == HUDR_OPAC ? kHudSetCount[HUDR_OPAC] - 1 - v : v; }
+// v3.90 HUD: so does Charge Ring's (Always, Charging, Off): the rows run Off, Charging, On (the values' numbers and the ini's words stay)
+static int HudSetTurn(int r, int v) { return r == HUDR_OPAC || r == HUDR_CHARGE ? kHudSetCount[r] - 1 - v : v; }
 
 // the rows that only act on Refined's own HUD: grey while HUD Style is Stock ("Needs a HUD Style.")
 static int HudSetNeedsStyle(int r)

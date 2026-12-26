@@ -299,14 +299,16 @@ static int PvFogFlecks(void *dev, const PvFogView *v, const FogLookT *lk, const 
         FogFleckT f;
         float r, vis;
         int b8;
-        if (!FogFleckAt(wv, p0, p5, lk->type, &s_mv, i, &f)) continue;
+        if (!FogFleckAt(wv, p0, p5, lk->type, lk->weight.level, &s_mv, i, &f)) continue;
         vis = PvdWispVis(f.w, PvdCodeW(PvdCodeAt(g_pvf.code, (int)g_pvf.w, (int)g_pvf.h, f.x, f.y)));
         b8 = (int)(WspSat(f.a * a * vis * (1.0f - FogCurveAt(&g_pvf.L.c, f.w))) * 255.0f + 0.5f);
         if (!b8) continue;
         f.x = PvfX(v, f.x), f.y = PvfY(v, f.y), r = f.r * v->h / (v->v1 - v->v0);
         for (m = 0; m < 6; ++m) {
             SpVtx *const o = &s_q[n++];
-            o->x = f.x + (kX[m] ? r : -r) - 0.5f, o->y = f.y + (kY[m] ? r : -r) - 0.5f, o->z = 0.0f, o->rhw = 1.0f, o->c = (DWORD)b8 << 24 | (rgb & 0xFFFFFFu);
+            float ox, oy;
+            FogFleckCorner(&f, r, kX[m], kY[m], &ox, &oy);  // v3.90 FOG: Ash's flakes turn
+            o->x = f.x + ox - 0.5f, o->y = f.y + oy - 0.5f, o->z = 0.0f, o->rhw = 1.0f, o->c = (DWORD)b8 << 24 | (f.tone == 1.0f ? rgb & 0xFFFFFFu : FogTyScale(rgb, f.tone));
             o->u = kX[m] ? 0.5f - 0.5f / 1024.0f : 0.25f + 0.5f / 1024.0f, o->v = kY[m] ? 1.0f - 0.5f / 512.0f : 0.5f + 0.5f / 512.0f;
         }
     }

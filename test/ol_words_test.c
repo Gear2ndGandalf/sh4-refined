@@ -24,6 +24,7 @@
 #include "../src/weights_sim.h"    // v3.65 RZ365A: WTW_* (the grey reasons' order), WT_ARG_N
 #include "../src/loglevel_sim.h"   // v3.68 C LD368: kLogLevelIni (the [Log] Level words Gameplay > Log Detail writes), LOG_ROW_N
 #include "../src/preview_sim.h"    // v3.77 ON377: kPvModeName (the [ScreenEffects] Preview words the code writes: Off / Stock / Live; the row shows Stock as On)
+#include "../src/hudset_sim.h"     // v3.90 HUD: kHudSetWord (the [HUD] ChargeRing and RegenEffect words)
 
 static int g_fail, g_n;
 #define CHECK(c, ...) do { ++g_n; if (!(c)) { ++g_fail; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -141,6 +142,8 @@ static const MapIni kMapIni[] = {
     { OLM_WIDESCREEN_MENUS, kWaRowIni, 3, "menuwide_sim.h kMwSidesIni ([Window] MenuSides: the row's WideArt / Black / FullWidth)" },  // v3.70.1 P3: Menus, + FullWidth  // v3.63 WA363  // v3.64 OL364
     { OLM_GAMEPLAY_LOG_DETAIL, kLogLevelIni, LOG_ROW_N, "loglevel_sim.h kLogLevelIni ([Log] Level 1 .. 4: Gameplay > Log Detail)" },  // v3.68 C LD368
     { OLM_SETUP_PREVIEW, kPvModeName, PVM_N, "preview_sim.h kPvModeName ([ScreenEffects] Preview: Off / Stock / Live; Stock shows as On)" },  // v3.77 ON377
+    { OLM_HUD_CHARGE_RING, kHudSetWord[HUDR_CHARGE], 3, "hudset_sim.h kHudSetWord ([HUD] ChargeRing: Always shows as On)" },  // v3.90 HUD
+    { OLM_HUD_REGEN_EFFECT, kHudSetWord[HUDR_REGEN], 3, "hudset_sim.h kHudSetWord ([HUD] RegenEffect: On shows as Healing, Always as On)" },
 };
 
 static void TestMaps(void)
@@ -190,6 +193,8 @@ static void TestMaps(void)
     for (m = 0; m < OLM_N; ++m) CHECK(covered[m], "map %d has no ini table in this test", m);
     CHECK(!strcmp(OlShow(OLM_POWERS_ECHO_DOUBLES, "Off"), "Off"), "a word outside the map shows as written");
     CHECK(!strcmp(OlShow(OLM_EFFECTS_FILTER, "night vision mono"), "Night Mono"), "the ini reads case-blind");
+    CHECK(!strcmp(OlShow(OLM_HUD_REGEN_EFFECT, "On"), "Healing") && !strcmp(OlShow(OLM_HUD_REGEN_EFFECT, "Always"), "On") && !strcmp(OlIni(OLM_HUD_REGEN_EFFECT, "On"), "Always") &&
+          !strcmp(OlIni(OLM_HUD_REGEN_EFFECT, "Healing"), "On") && !strcmp(OlShow(OLM_HUD_CHARGE_RING, "Always"), "On"), "v3.90 HUD: On is the ini's Always, Healing its On");
     CHECK(!strcmp(OlShow(-1, "Monsters + Victims"), "Monsters + Victims"), "map -1: no map");
     CHECK(OlShow(OLM_ENEMIES_DOOR_CHASE, NULL) == NULL, "NULL stays NULL");
     printf("maps: %d maps, %d entries\n", OLM_N, OL_MAP_N);

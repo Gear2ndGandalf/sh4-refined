@@ -342,6 +342,29 @@ static void TestRest(void)
     r = Find(MFP_HUD, "HUD Opacity"); r->set(r->arg, 60, 1); CK(HudRowGet(HUDR_OPAC) == 4 && !strcmp(g_wVal, "60 %"), "HUD Opacity 60 = %d, %s", HudRowGet(HUDR_OPAC), g_wVal);
     r->set(r->arg, r->get(r->arg) + r->step, 1); CK(r->get(r->arg) == 70 && !strcmp(g_wVal, "70 %"), "HUD Opacity: right raises it: %s", g_wVal);
     r = Find(MFP_HUD, "HUD Size"); r->set(r->arg, 100, 1); r->set(r->arg, r->get(r->arg) + r->step, 1); CK(!strcmp(g_wVal, "125 %"), "HUD Size: right raises it: %s", g_wVal);
+    {   // v3.90 HUD (the user, 2026-12-25): Off, Charging, On and Off, Healing, On, in this order; the ini keeps its words
+        static const char *const kSay[2][3] = { { "Off", "Charging", "On" }, { "Off", "Healing", "On" } }, *const kIni[2][3] = { { "Off", "Charging", "Always" }, { "Off", "On", "Always" } };
+        int q, v;
+        for (q = 0; q < 2; ++q) for (r = Find(MFP_HUD, q ? "Regen Effect" : "Charge Ring"), v = 0; v < 3; ++v) {
+            CK(r->count == 3 && !strcmp(r->names[v], kSay[q][v]), "%s, place %d: %s", r->label, v, r->names[v]);
+            r->set(r->arg, (float)((v + 1) % 3), 1), g_wVal[0] = 0, r->set(r->arg, (float)v, 1);
+            CK((int)r->get(r->arg) == v && !strcmp(g_wVal, kIni[q][v]), "%s, place %d: the ini says %s", r->label, v, g_wVal);
+        }
+        CK(HudRowGet(HUDR_CHARGE) == 0 && HudRowGet(HUDR_REGEN) == 2, "On is the ini's Always: %d %d", HudRowGet(HUDR_CHARGE), HudRowGet(HUDR_REGEN));
+        CK(!strcmp(Find(MFP_HUD, "HUD Style")->help, "The look of the HUD."), "HUD Style: %s", Find(MFP_HUD, "HUD Style")->help);  // (the window is Flat: menu_host_test)
+    }
+    {   // v3.90 HUD: the look of the bars, HUD, belt and menus under each filter: Red Remains and Rust have none
+        static const int kF[8][2] = { { FXF_THERMAL, HBT_THERMAL }, { FXF_GHOST, HBT_SPIRIT }, { FXF_NV, HBT_NV }, { FXF_NVMONO, HBT_MONO }, { FXF_IRFILM, HBT_IR }, { FXF_SKETCH, HBT_SKETCH }, { FXF_REDREM, HBT_STOCK }, { FXF_RUST, HBT_STOCK } };
+        const LONG fx = g_fxOn, ft = g_ftOn, m = *(int *)0x1236D4C, s = *(int *)0x1236D50, ph = *(int *)0xFD5C20; const LONG was = g_fx[FX_FILTER];
+        g_fxOn = g_ftOn = 1, *(int *)0x1236D4C = 6, *(int *)0x1236D50 = 2, *(int *)0xFD5C20 = 0;
+        CK(FxSceneGate(), "the scene pass draws in play");
+        for (i = 0; i < 8; ++i) {
+            g_fx[FX_FILTER] = kF[i][0];
+            CK(HbThemeLookNow() == kF[i][1], "filter %d: look %d, not %d", kF[i][0], HbThemeLookNow(), kF[i][1]);
+            CK(HbltLookOfFilter(kF[i][0]) == kF[i][1], "filter %d on the belt: look %d, not %d", kF[i][0], HbltLookOfFilter(kF[i][0]), kF[i][1]);
+        }
+        g_fxOn = fx, g_ftOn = ft, *(int *)0x1236D4C = m, *(int *)0x1236D50 = s, *(int *)0xFD5C20 = ph, g_fx[FX_FILTER] = was;
+    }
     CK(Find(MFP_HUD, "Curse Meter")->when == MF_NOW, "Curse Meter shows at once (menulive: hudbars.inc MfLive)");
     CK(!strcmp(Find(MFP_HUD, "Curse Meter")->names[0], kHbCmvShown[0]) && Find(MFP_HUD, "Curse Meter")->count == HB_CMV_N, "Curse Meter's words");
     // a Side of the ini that is none of the words

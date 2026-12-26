@@ -127,7 +127,7 @@ static int FogFleckPrep(void *dev, const FogLookT *lk, const FogGroundT *gr, con
         p22 = *(const volatile float *)(0x12E3ED0 + 4 * 10), p32 = *(const volatile float *)(0x12E3ED0 + 4 * 14);
         for (i = 0; i < lk->flecks && i < FTY_FLECK_MAX; ++i) {
             FogFleckT *const f = &g_fogFleck[g_fogFleckN];
-            if (!FogFleckAt(&gr->wv, gr->p0, gr->p5, lk->type, mv, i, f)) continue;
+            if (!FogFleckAt(&gr->wv, gr->p0, gr->p5, lk->type, lk->weight.level, mv, i, f)) continue;
             f->a *= k * (1.0f - FogFrameAlphaAt(f->w)), f->x = gr->vx + f->x * gr->vw, f->y = gr->vy + f->y * gr->vh, f->r *= gr->vh;
             if (f->a > 0.004f) ++g_fogFleckN;
         }
@@ -188,13 +188,15 @@ static void FogWispDraw(void *dev, float W, float H, float pw)
             for (i = 0; i < g_fogFleckN; ++i) {  // v3.89 FB: small soft discs (cell 5), after the wisps: they fall before them
                 static const int kX[6] = { 0, 1, 0, 1, 1, 0 }, kY[6] = { 0, 0, 1, 0, 1, 1 };
                 const FogFleckT *const f = &g_fogFleck[i];
-                const DWORD c = (DWORD)(WspSat(f->a) * 255.0f + 0.5f) << 24 | (g_fogFleckRgb & 0xFFFFFFu);
+                const DWORD c = (DWORD)(WspSat(f->a) * 255.0f + 0.5f) << 24 | (f->tone == 1.0f ? g_fogFleckRgb & 0xFFFFFFu : FogTyScale(g_fogFleckRgb, f->tone));  // v3.90 FOG: + tone
                 float z;
                 int m;
                 if (!FogQuadZ(f->w, p22, p32, &z)) continue;
                 for (m = 0; m < 6; ++m) {
                     SpVtx *const w = &v[n++];
-                    w->x = f->x + (kX[m] ? f->r : -f->r) - 0.5f, w->y = f->y + (kY[m] ? f->r : -f->r) - 0.5f, w->z = z, w->rhw = 1.0f, w->c = c;
+                    float ox, oy;
+                    FogFleckCorner(f, f->r, kX[m], kY[m], &ox, &oy);  // v3.90 FOG: Ash's flakes turn
+                    w->x = f->x + ox - 0.5f, w->y = f->y + oy - 0.5f, w->z = z, w->rhw = 1.0f, w->c = c;
                     w->u = kX[m] ? 0.5f - 0.5f / 1024.0f : 0.25f + 0.5f / 1024.0f, w->v = kY[m] ? 1.0f - 0.5f / 512.0f : 0.5f + 0.5f / 512.0f;
                 }
                 ++g_fogFleckDrawn;

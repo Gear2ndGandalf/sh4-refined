@@ -87,6 +87,7 @@ typedef struct {
     int shut;                    // v3.89 FA: the closing slice (-1: none)
     float start;                 // the first slice's depth (after the player guard)
     int nz0, nz1;                // v3.89 FB: slices nz0 .. nz1 - 1 carry the noise of a noise fog, the others are even (FogCurvePlanN)
+    float nh, q;                 // v3.90 FOG: Low Mist's plan (FogMistPlan): how many layers its thin haze takes, what one of them lets through; nh 0: not that plan
 } FogPlanT;
 
 // the smooth rise of the ramp, t in 0..1 -> 0..1 (smoothstep: a soft start and a soft top, so no band edge stands out)
@@ -1008,7 +1009,8 @@ static const float kFogWVeil[FOGW_N] = { 0.05f, 0.10f, 0.17f, 0.25f };  // the f
 // ---- end of the tuning table
 // The weight a fog asks for: level = FOGW_*; ceil = the most it hides (1; below 1 only a light fog of v3.87 and earlier that was kept,
 // FogWeightOld); thin = its optical depth x this (1; a fog type that is clear above its layer: less)
-typedef struct { int level; float ceil, thin; } FogWeightT;
+// v3.90 FOG: haze (0: none) = Low Mist: the most the air above the layer on her floor hides; the layer itself goes up to ceil
+typedef struct { int level; float ceil, thin, haze; } FogWeightT;
 // What Fog and Fog Density of v3.87 and earlier become (cplx: Fog Style Complex). By the nearest curve over the first 25 m behind her
 // (test\fogweight_sim_test.c TestOldRows). Low, Medium and High hid 25, 50, 75 % at most: they keep that in the hidden ceiling. Fog Off
 // gets the level its Density asks for and no ceiling: a fog turned on later is a new one
@@ -1023,14 +1025,14 @@ static FogWeightT FogWeightOld(int cplx, int level, int density)
     if (density < 0 || density >= FOGD_N) density = FOGD_DEF;
     w.level = level == FOG_ULTRA ? kUltra[cplx != 0][density] : level == FOG_THICK ? kThick[cplx != 0][density] : kLight[density];
     w.ceil = level == FOG_LOW ? 0.25f : level == FOG_MEDIUM ? 0.50f : level == FOG_HIGH ? 0.75f : 1.0f;
-    w.thin = 1.0f;
+    w.thin = 1.0f, w.haze = 0.0f;
     return w;
 }
 // the player changed Fog Density: the kept ceiling goes
 static FogWeightT FogWeightPick(int level)
 {
     FogWeightT w;
-    w.level = level < 0 ? 0 : level >= FOGW_N ? FOGW_N - 1 : level, w.ceil = w.thin = 1.0f;
+    w.level = level < 0 ? 0 : level >= FOGW_N ? FOGW_N - 1 : level, w.ceil = w.thin = 1.0f, w.haze = 0.0f;
     return w;
 }
 // the hidden ini value FogCeiling: a whole number of percent; anything but 25, 50 or 75: none (1)
@@ -1049,7 +1051,9 @@ typedef struct {
     float b;                     // the rise begins here
     float wFar, aFar;            // the closing slice's depth, and the curve just before it (FOG_SHUT x top)
     float wOff;                  // In Cutscenes: the whole curve moved out by this (FogCurveCutShift; 0 in play)
+    float cap;                   // v3.90 FOG: Low Mist: the most the layer on her floor hides (top is then only the haze's); 0: top
 } FogCurveT;
+static __forceinline float FogCurveCap(const FogCurveT *c) { return c->cap > 0.0f ? c->cap : c->top; }  // v3.90 FOG
 // the alpha at view depth w (the continuous curve; the drawn stack follows it within one step)
 static __forceinline float FogCurveAt(const FogCurveT *c, float w)
 {
@@ -1124,7 +1128,9 @@ static int FogCurveMakeW(const FogWeightT *wt, float pw, int pl, float sinPitch,
     c->b = c->pw + c->B > FOG_CRV_CLEAR ? c->pw + c->B : FOG_CRV_CLEAR;
     L = (c->pw + D - c->b) / logf((1.0f - v) / 0.05f);
     v = wt->thin >= 1.0f ? v : 1.0f - powf(1.0f - v, wt->thin), c->L = L / wt->thin;  // v3.89 FB: (above 1: thicker behind her, never on her)
-    c->top = (wt->ceil < 1.0f ? wt->ceil : 1.0f) * k, c->veil = v * c->top;
+    c->top = (wt->ceil < 1.0f ? wt->ceil : 1.0f) * k;
+    if (wt->haze > 0.0f) c->cap = c->top, c->top *= wt->haze < 1.0f ? wt->haze : 1.0f;  // v3.90 FOG
+    c->veil = v * c->top;
     c->wFar = c->b + c->L * logf((1.0f - v) / (1.0f - FOG_SHUT)), c->aFar = FOG_SHUT * c->top;
     c->on = 1;
     return 1;
@@ -1153,13 +1159,16 @@ static float FogCurveCover(const FogCurveT *c) { return c && c->on ? FogCurveAt(
 // (the first FOG_NZ_PAST slices behind her veil bend round in front of her low in the picture: a bank on one of them, up to 1 / mean times
 // as strong, was a hard line across her shins and the wall beside her)
 #define FOG_NZ_PAST 2.0f
+static int FogMistPlan(const FogCurveT *c, int half, FogPlanT *p);  // v3.90 FOG: below
 static int FogCurvePlanN(const FogCurveT *c, int half, float nMean, float flatY, float noiseW, FogPlanT *p)
 {
     int i, m, q;
     const float cap = half ? FOG_CRV_STEP_CAP_HALF : FOG_CRV_STEP_CAP;
     p->n = 0, p->shut = -1;
     p->start = 0.0f;
+    p->nh = 0.0f;
     if (!c || !c->on || !(c->aFar > 0.002f)) return 0;
+    if (c->cap > 0.0f) return FogMistPlan(c, half, p);  // v3.90 FOG
     m = half ? FOG_CRV_N_HALF : FOG_CRV_N;
     if (!half && (int)ceilf(c->aFar / FOG_CRV_STEP) > m) m = (int)ceilf(c->aFar / FOG_CRV_STEP);
     if (m > FOG_SLICES_MAX - 1) m = FOG_SLICES_MAX - 1;
@@ -1338,10 +1347,13 @@ typedef struct {
     int r0[FOG_SLICES_MAX];                               // slice i is an upright plane down to this row
     float iw[FOG_SLICES_MAX][FOG_SH_R][FOG_SH_C];         // 1 / view depth of slice i
     float k[FOG_SLICES_MAX][FOG_SH_R][FOG_SH_C];          // v3.89 FA2: its alpha x this (0 where it meets her floor, else 1)
+    int mist;                                             // v3.90 FOG: k is the alpha itself, 0 .. 255 (FogMistRay) ...
+    unsigned char amax[FOG_SLICES_MAX];                   // ... and this its largest on slice i (0: nothing to draw)
 } FogSheetT;
 static __forceinline float FogRayAt(const FogCurveT *c, const FogGroundT *g, const FogRayT *r, float w)
 {
-    return c->top - (c->top - FogCurveAt(c, FogWaveIn(g, c, r, w))) * (1.0f - FogRayHide(g, r, w));
+    const float top = FogCurveCap(c);  // v3.90 FOG (was c->top: the same for every fog but Low Mist)
+    return top - (top - FogCurveAt(c, FogWaveIn(g, c, r, w))) * (1.0f - FogRayHide(g, r, w));
 }
 // v3.89 FA2: where slice i lies on this ray before the front's waver (y: its alpha there), and its strength k.
 // 1. up to 0.42 of the way to its neighbours, by the ray's direction alone, each slice its own way: no even lines on a wall any more.
@@ -1396,11 +1408,94 @@ static void FogRayDepths(const FogCurveT *c, const FogGroundT *g, FogRayT *r, co
         iw[i] = 1.0f / (w > 1.0f ? w : 1.0f);
     }
 }
+// ---------------------------------------------------------------- v3.90 FOG: Low Mist
+// The user: "hard lines along walls and ceiling". v3.89 gave the clear air above the layer the whole curve, 0 to 99 % over ten metres and
+// more, so in a room it was a few slices of 3 to 4 % each, uneven by the banks (up to 7 %): with White 6 to 14 levels of 255 at once, a
+// line wherever a slice met a wall, the ceiling or a beam. The haze now ends at a small share (FogWeightT.haze) in steps of 2 / 255,
+// the smallest the picture can still show evenly (under 2 levels with White). No slice closes the view behind it: the air above IS clear.
+// All other slices go into the layer: each RAY shares them out between its way through the haze (as many as it has crossed there) and
+// its way from the layer's top to her floor (all that are left, in equal steps), so no step is larger than that ray needs. The alpha is each
+// vertex's own (whole 255ths; what is rounded off goes to the next slice), and every slice of the layer ends above her floor: no rings there.
+#define FOG_MIST_N FOG_SLICES_MAX    // slices (24 at the GPU ladder's half level, with steps of 3 / 255)
+#define FOG_MIST_N_HALF 24
+#define FOG_MIST_ALONE 0.19f         // FogWeightT.haze where there is no layer on her floor: an even light mist
+#define FOG_MIST_JIT 0.20f           // the slices' own small bends (FOG_JIT_A): less, or two of them would lie on each other: a double step
+#define FOG_MIST_W0 7500.0f          // a ray that enters the layer this far off (just under the horizon) finds less of it ...
+#define FOG_MIST_W1 30000.0f         // ... and from here on none: no edge at the horizon where nothing is behind it
+static int FogMistPlan(const FogCurveT *c, int half, FogPlanT *p)
+{
+    const int n = half ? FOG_MIST_N_HALF : FOG_MIST_N;
+    float keep = 1.0f;
+    int i;
+    p->q = 1.0f - (half ? 3.0f : 2.0f) / 255.0f;
+    p->nh = ceilf(logf(1.0f - (c->top / c->cap < 0.9f ? c->top / c->cap : 0.9f)) / logf(p->q) - 0.02f);
+    p->nh = p->nh < 1.0f ? 1.0f : p->nh > (float)n ? (float)n : p->nh;
+    for (i = 0; i < n; ++i) {  // (y, w, b8: the haze alone, where no sheet can be made; the layer's slices then draw nothing)
+        const float e = (float)i + 0.5f < p->nh ? (float)i + 0.5f : p->nh, a = (float)(i + 1) < p->nh ? (float)(i + 1) : p->nh;
+        const float all = 1.0f - powf(p->q, p->nh);
+        float want;
+        p->y[i] = c->top * (1.0f - powf(p->q, e)) / all, p->a[i] = c->top * (1.0f - powf(p->q, a)) / all;
+        p->w[i] = FogCurveInv(c, p->y[i] < c->aFar ? p->y[i] : c->aFar) + c->wOff;
+        want = (1.0f - (1.0f - p->a[i]) / keep) * 255.0f + 0.5f;
+        p->b8[i] = p->n8[i] = (unsigned char)(want > 0.0f ? want : 0.0f), p->b[i] = (float)p->b8[i] / 255.0f, keep *= 1.0f - p->b[i];
+        p->jc[i] = FOG_MIST_JIT * 0.7071f * cosf(2.4f * (float)i), p->js[i] = FOG_MIST_JIT * 0.7071f * sinf(2.4f * (float)i);
+    }
+    p->start = p->w[0], p->nz0 = p->nz1 = 0, p->shut = -1, p->n = n;
+    return 1;
+}
+// one ray: every slice's 1 / view depth and its alpha in 255ths. Slice i stands where j = i + 0.5 slices' share of the ray's fog is reached
+static void FogMistRay(const FogCurveT *c, const FogGroundT *g, FogRayT *r, const FogPlanT *p, float *iw, float *al)
+{
+    float tw[FOG_RAY_J + 1], ta[FOG_RAY_J + 1], tj = p->nh, a0 = c->top, a1 = c->top, keep = 1.0f;
+    const float all = 1.0f - powf(p->q, p->nh), h1 = r->h0 < g->fl.H ? r->h0 : g->fl.H, lq = 1.0f / logf(p->q);
+    float dy;
+    int i, j, in = 0;
+    if (r->m > 1e-6f && r->h0 > 0.0f && r->tot > 0.0f && (r->h0 - h1) / r->m < FOG_MIST_W1) {
+        r->tot *= 1.0f - FogEaseT(((r->h0 - h1) / r->m - FOG_MIST_W0) / (FOG_MIST_W1 - FOG_MIST_W0));
+        for (j = 0; j <= FOG_RAY_J; ++j) {
+            const float h = h1 * (1.0f - (float)j / (float)FOG_RAY_J);
+            tw[j] = (r->h0 - h) / r->m, ta[j] = FogRayAt(c, g, r, tw[j]);
+            if (j && ta[j] < ta[j - 1]) ta[j] = ta[j - 1];
+        }
+        in = 1, a0 = ta[0] < c->top ? ta[0] : c->top, a1 = ta[FOG_RAY_J] > a0 ? ta[FOG_RAY_J] : a0;
+        tj = logf(1.0f - a0 / c->top * all) * lq, tj = tj < 0.0f ? 0.0f : tj < p->nh ? tj : p->nh;
+    }
+    dy = in ? (a1 - a0) / ((float)p->n - tj) : 0.0f;
+    for (i = j = 0; i < p->n; ++i) {
+        const float f = r->j0 * p->jc[i] + r->j1 * p->js[i], e = (float)i + 0.5f + f, last = (float)(i + 1);
+        float a, y, w, b;
+        if (e <= tj) {  // in the haze (p->w[i]: its depth at j = i + 0.5)
+            const float x = e - 0.5f;
+            const int o = (int)x;
+            w = x < 0.0f ? c->wOff + (p->w[0] - c->wOff) * (1.0f + x) : o + 1 < p->n ? p->w[o] + (x - (float)o) * (p->w[o + 1] - p->w[o]) : p->w[p->n - 1];
+            w = FogWaveOut(g, c, r, w), w = in && w > tw[0] ? tw[0] : w;
+        } else if (!in) w = FOG_MIST_W1;
+        else {
+            y = a0 + dy * (e - tj);
+            while (j > 0 && ta[j - 1] >= y) --j;  // (two slices may change places)
+            while (j < FOG_RAY_J && ta[j] < y) ++j;
+            w = !j ? tw[0] : ta[j] > ta[j - 1] ? tw[j - 1] + (tw[j] - tw[j - 1]) * (y - ta[j - 1]) / (ta[j] - ta[j - 1]) : tw[j];
+        }
+        iw[i] = 1.0f / (w > 20.0f ? w : 20.0f);
+        if (last <= tj) {  // (all of it haze: as the plan has it)
+            al[i] = (float)p->b8[i], keep *= 1.0f - p->b[i];
+            continue;
+        }
+        if (!in) {  // (nothing after the haze)
+            al[i] = 0.0f;
+            continue;
+        }
+        a = a0 + dy * (last - tj);
+        b = (1.0f - (1.0f - a) / keep) * 255.0f + 0.5f, b = b > 0.0f ? (float)(int)b : 0.0f, b = b < 255.0f ? b : 255.0f;
+        al[i] = b, keep *= 1.0f - b * (1.0f / 255.0f);
+        if (keep < 1e-4f) keep = 1e-4f;
+    }
+}
 // the grid and every slice's depth on it; the area x0 .. x1, y0 .. y1 is given in fractions of the view; lit: rows above the layer too
 static void FogSheetMake(const FogCurveT *c, const FogGroundT *g, const FogPlanT *p, float x0, float y0, float x1, float y1, int lit,
                          FogSheetT *s)
 {
-    const float h0 = (g->floorY - g->c) * g->up, mIn = h0 > g->fl.H ? (h0 - g->fl.H) / (c->wFar + c->wOff) : 0.0f;
+    const float h0 = (g->floorY - g->c) * g->up, mIn = h0 > g->fl.H ? (h0 - g->fl.H) / (p->nh > 0.0f ? FOG_MIST_W1 : c->wFar + c->wOff) : 0.0f;  // v3.90 FOG: + Low Mist
     float hx = g->f[2] > 1.0f ? 0.5f + 0.5f * g->p0 * g->f[0] / g->f[2] : 0.5f, yt = y1;
     int i, r, q, up = g->wv.on ? FOG_SH_UP : lit ? 5 : 1;
     hx = !(hx > x0 + 0.1f * (x1 - x0)) ? x0 + 0.1f * (x1 - x0) : hx > x1 - 0.1f * (x1 - x0) ? x1 - 0.1f * (x1 - x0) : hx;
@@ -1422,6 +1517,7 @@ static void FogSheetMake(const FogCurveT *c, const FogGroundT *g, const FogPlanT
     if (yt >= y1 - 1e-4f) s->yf[s->nr++] = y1;
     else
         for (q = FOG_SH_R - s->nr, r = 0; r < q; ++r) s->yf[s->nr++] = r == q - 1 ? y1 : yt + (y1 - yt) * powf((float)r / (float)(q - 1), 1.3f);
+    s->mist = p->nh > 0.0f, memset(s->amax, 0, sizeof s->amax);  // v3.90 FOG
     for (i = 0; i < p->n; ++i) s->r0[i] = s->nr - 1;
     for (r = 0; r < s->nr; ++r)
         for (q = 0; q < s->nc; ++q) {
@@ -1429,10 +1525,13 @@ static void FogSheetMake(const FogCurveT *c, const FogGroundT *g, const FogPlanT
             FogRayT ray;
             FogRayMake(g, s->xf[q], s->yf[r], &ray);
             FogRayWave(g, s->xf[q], s->yf[r], &ray);  // v3.89 FA2
-            FogRayDepths(c, g, &ray, p, iw, k);
+            if (s->mist) FogMistRay(c, g, &ray, p, iw, k);  // v3.90 FOG
+            else FogRayDepths(c, g, &ray, p, iw, k);
             for (i = 0; i < p->n; ++i) {
+                if (s->mist && k[i] > (float)s->amax[i]) s->amax[i] = (unsigned char)k[i];
+                if (s->mist && k[i] > 0.0f && s->r0[i] > r) s->r0[i] = r > 0 ? r - 1 : 0;  // (nothing of this slice higher up: not drawn there)
                 s->iw[i][r][q] = iw[i], s->k[i][r][q] = k[i];
-                if ((k[i] != 1.0f || fabsf(iw[i] * p->w[i] - 1.0f) > 1e-4f) && r - 1 < s->r0[i]) s->r0[i] = r > 0 ? r - 1 : 0;
+                if (!s->mist && (k[i] != 1.0f || fabsf(iw[i] * p->w[i] - 1.0f) > 1e-4f) && r - 1 < s->r0[i]) s->r0[i] = r > 0 ? r - 1 : 0;
             }
         }
 }

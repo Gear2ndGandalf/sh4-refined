@@ -183,7 +183,7 @@ static const char *MrIniText(int o, float fv, char *b, size_t n)
         if (v >= kCamOptN[CAMR_SIDE]) return g_mrSideTxt;
         CamFmt(b, n, kCamOptVal[CAMR_SIDE][v]);
         return b;
-    case MOG_HUD: return HudRowWord(i, v);
+    case MOG_HUD: return HudRowWord(i, HudSetTurn(i, v));  // v3.90 HUD: v = the row's place (Charge Ring runs Off .. On)
     }
     switch (o) {
     case MO_NC: return kNcName[v];
@@ -279,7 +279,7 @@ static const char *MrWord(int o, int v)  // the word on the row: what the Option
     const int g = o >> 8, i = o & 0xFF;
     const char *w;
     if (v < 0 || v >= MrCount(o)) return "";
-    if (g == MOG_HUD) return HudRowWord(i, v);
+    if (g == MOG_HUD) return HudRowShown(i, HudSetTurn(i, v));  // v3.90 HUD: (the two dials show their number)
     if (g == MOG_PC) return kPcName[i][v];
     if (g == MOG_HB) return i == HB_K_BARS ? OlShow(OLM_HEALTHBARS_HEALTH_BARS, kHbShown[i][v]) : kHbCmvShown[v];
     if (o == MO(MOG_CAM, CAMK_SIDE)) return v < kCamOptN[CAMR_SIDE] ? kCamOptName[CAMR_SIDE][v] : "Custom";
@@ -331,11 +331,11 @@ static float MrDefault(int o)  // the normal value: the one Refined writes into 
 // Size and Opacity are dials in percent; Opacity's own list runs downwards, so it goes through U6's HudSetTurn: right raises both
 static float MrHudShown(int r, int v)
 {
-    return (float)(r == HUDR_SIZE ? 50 + 25 * HudSetTurn(r, v) : r == HUDR_OPAC ? 10 + 10 * HudSetTurn(r, v) : v);
+    return (float)(r == HUDR_SIZE ? 50 + 25 * HudSetTurn(r, v) : r == HUDR_OPAC ? 10 + 10 * HudSetTurn(r, v) : HudSetTurn(r, v));  // v3.90 HUD: Charge Ring too
 }
 static int MrHudValue(int r, int shown)
 {
-    return r == HUDR_SIZE ? HudSetTurn(r, HudSetClamp(r, (shown - 50 + 12) / 25)) : r == HUDR_OPAC ? HudSetTurn(r, HudSetClamp(r, (shown - 10 + 5) / 10)) : shown;
+    return r == HUDR_SIZE ? HudSetTurn(r, HudSetClamp(r, (shown - 50 + 12) / 25)) : r == HUDR_OPAC ? HudSetTurn(r, HudSetClamp(r, (shown - 10 + 5) / 10)) : HudSetTurn(r, HudSetClamp(r, shown));
 }
 
 // ---------------------------------------------------------------- the trio for the existing settings
@@ -771,7 +771,7 @@ static MfRow g_mrDef[] = {
     MOR("HUD Size", "How big the health and the rings are.", MFP_HUD, MF_DIAL, MF_NOW, 50, 200, 25, 25, "%", HUDO(HUDR_SIZE)),
     MOR("HUD Opacity", "How solid the HUD is.", MFP_HUD, MF_DIAL, MF_NOW, 10, 100, 10, 20, "%", HUDO(HUDR_OPAC)),
     MOR("Bar Opacity", "How solid the enemies' health bars are.", MFP_HUD, MF_DIAL, MF_NOW, 10, 100, 10, 20, "%", MO_BAROP),
-    MOC("HUD Style", "The look of the HUD and of this menu.", MFP_HUD, MF_NOW, HUDO(HUDR_STYLE)),
+    MOC("HUD Style", "The look of the HUD.", MFP_HUD, MF_NOW, HUDO(HUDR_STYLE)),
     MOC("Health Colour", "The colour of your health.", MFP_HUD, MF_NOW, HUDO(HUDR_COLOUR)),
     MOC("Outline Colour", "The colour of the HUD's outline.", MFP_HUD, MF_NOW, HUDO(HUDR_LINE)),
     MOC("Ring Colour", "The colour of the charge ring.", MFP_HUD, MF_NOW, HUDO(HUDR_RING)),

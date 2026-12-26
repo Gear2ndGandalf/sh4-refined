@@ -140,7 +140,7 @@ static void TestDraw(void)
     static const int kW[6] = { 640, 960, 1280, 1720, 2560, 5120 }, kH[6] = { 480, 720, 720, 720, 720, 1440 };
     float v[4], o[4]; int st[4], i, k, a, c, z, look, n;
     HstBatch b; HstLook l; HstPick p = { HSS_GLASS, HSC_RED, HSC_SILVER, HSC_SILVER, 1.0f, 0.7f }; PvwSet s;
-    CK(PvwKind(1, 0, 1, 1) == MPV_CURSE && PvwKind(0, 1, 1, 0) == MPV_BARS && PvwKind(0, 0, 1, 0) == MPV_STOCK && PvwKind(0, 0, 1, 1) == MPV_HERS && PvwKind(0, 0, 0, 1) == MPV_PLUS, "the kinds");
+    CK(PvwKind(1, 0, 1) == MPV_CURSE && PvwKind(0, 1, 1) == MPV_BARS && PvwKind(0, 0, 1) == MPV_STOCK && PvwKind(0, 0, 0) == MPV_PLUS, "the kinds");
     n = PvwStages(kTh[0], v, st); CK(n == 4 && v[0] == 0 && fabsf(v[1] - 0.3f) < 0.001f && fabsf(v[2] - 0.6f) < 0.001f && v[3] == 1 && st[3] == 3, "Eileen's four stages");
     n = PvwStages(kTh[1], v, st); CK(n == 4 && fabsf(v[1] - 0.4f) < 0.001f && v[2] > 0.5f && v[2] < 1 && v[3] == 1, "the player's");
     n = PvwStages(kTh[2], v, st); CK(n == 2 && st[1] == 3 && v[1] == 1, "marks at one place: %d", n);

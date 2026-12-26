@@ -32,10 +32,10 @@ typedef struct {
 static const FogTyT kFty[FTY_N] = {
     { 0 },
     /* Mist        */ { FTY_WORLD, FTY_WORLD, 1.00f, 0.00f, 1.00f, 3600.0f, 1.00f, 0, { 0, 0 }, 1.0f, 0.50f, 0.35f, 2.0f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0x808080, 0xD0D8E0 },
-    /* Low Mist    */ { 0x757B79, 0x757B79, 0.50f, 0.20f, 0.80f, 3400.0f, 0.80f, 0, { 26, 0 }, 1.0f, 0.45f, 0.30f, 2.0f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0x808080, 0xD0D8E0 },
+    /* Low Mist    */ { 0x757B79, 0x757B79, 1.00f, 0.00f, 1.00f, 3400.0f, 1.00f, 0, { 26, 0 }, 1.0f, 0.45f, 0.30f, 2.0f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0x808080, 0xD0D8E0 },
     /* Rolling Fog */ { 0x858B8E, 0x767C80, 0.10f, 0.24f, 0.68f, 5000.0f, 0.62f, 0, { 85, 6 }, 1.0f, 0.55f, 0.40f, 2.0f, 2, 1.20f, 1.30f, 1.12f, 0, 0, 0, 0, 0, 0.0f, 0x8C8C8C, 0xD8E0E8 },
     /* Smog        */ { 0x6A5A28, 0x4C3F1C, 0.60f, 0.10f, 0.90f, 5200.0f, 0.84f, 0, { 8, 0 }, 1.25f, 1.10f, 0.62f, 1.4f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0f, 0x707070, 0xC8D0D0 },
-    /* Ash         */ { 0x4E4A46, 0x2E2B29, 0.20f, 0.25f, 0.78f, 4000.0f, 0.50f, 1, { 14, 22 }, 1.35f, 0.25f, 0.22f, 2.4f, 1, 1.50f, 1.20f, 0.80f, 260, 3.3f, -70.0f, 0xCCC6BC, 0.70f, 0.0f, 0x606060, 0xB8C0C8 },
+    /* Ash         */ { 0x4E4A46, 0x2E2B29, 0.20f, 0.25f, 0.78f, 4000.0f, 0.50f, 1, { 14, 22 }, 1.35f, 0.25f, 0.22f, 2.4f, 1, 1.50f, 1.20f, 0.80f, 150, 6.6f, -20.0f, 0x141210, 0.95f, 0.0f, 0x606060, 0xB8C0C8 },
     /* Rust Haze   */ { 0x74301A, 0x1E0906, 0.18f, 0.25f, 0.78f, 3800.0f, 0.46f, 0, { 10, 12 }, 1.0f, 0.30f, 0.25f, 2.4f, 1, 1.50f, 1.20f, 0.75f, 110, 3.0f, 34.0f, 0xE07038, 0.90f, 0.06f, 0x505050, 0xB0A0A0 },
     /* Black Fog   */ { 0x060607, 0x030303, 0.35f, 0.20f, 0.80f, 4200.0f, 1.00f, 0, { 12, -6 }, 1.0f, 0.00f, 0.00f, 5.0f, 2, 1.60f, 1.20f, 1.00f, 0, 0, 0, 0, 0, 0.0f, 0x121212, 0x2C333F },
     { 0 },
@@ -46,13 +46,19 @@ static const float kFtyDeep[FOGW_N] = { 0.0f, 0.0f, 0.20f, 0.42f };
 // the optical depth x this, so that 95 % is hidden at Density's distance ON AVERAGE over banks and gaps (test\fogtype_sim_test.c measures
 // it); Low Mist: the clear air above its layer
 static const float kFtyThin[FTY_N][FOGW_N] = {
-    { 1, 1, 1, 1 }, { 1, 1, 1, 1 }, { 0.06f, 0.10f, 0.14f, 0.15f }, { 1.15f, 1.18f, 1.0f, 1.0f }, { 1, 1, 1, 1 },
+    { 1, 1, 1, 1 }, { 1, 1, 1, 1 }, { 0.50f, 0.40f, 0.35f, 0.30f }, { 1.15f, 1.18f, 1.0f, 1.0f }, { 1, 1, 1, 1 },
     { 1, 1, 1, 1 }, { 1.04f, 1.05f, 1.0f, 1.0f }, { 1, 1, 1, 1 }, { 1, 1, 1, 1 } };
-// Low Mist where no layer can be drawn (a cut-scene, no usable floor): an even light mist
-static const float kFtyNoLayer[FOGW_N] = { 0.45f, 0.45f, 0.50f, 0.55f };
+// v3.90 FOG: Low Mist: the most the clear air above its layer hides (fog_sim.h FogMistPlan: 8, 12, 16, 20 slices of 2 / 255), and where no
+// layer can be drawn (a cut-scene, no usable floor): an even light mist (27 slices)
+static const float kFtyHaze[FOGW_N] = { 0.060f, 0.089f, 0.117f, 0.144f };
 // the layer on her floor (fog_sim.h FogFloorT: hidden at her feet, hidden from reach metres on, reach, its height, in full up to lo)
 static const FogFloorT kFtyLow[FOGW_N] = {
-    { 0.25f, 0.965f, 24.0f, 95.0f, 20.0f }, { 0.30f, 0.965f, 9.6f, 140.0f, 40.0f }, { 0.36f, 0.965f, 4.3f, 200.0f, 70.0f }, { 0.42f, 0.965f, 1.45f, 290.0f, 130.0f } };
+    { 0.25f, 0.965f, 24.0f, 110.0f, 27.0f }, { 0.30f, 0.965f, 9.6f, 155.0f, 22.0f }, { 0.36f, 0.965f, 4.3f, 240.0f, 28.0f }, { 0.42f, 0.965f, 1.45f, 300.0f, 60.0f } };  // v3.90 FOG: a softer top
+// v3.90 FOG (the user: "More at High and Ultra"): Ash's own by Fog Density, Low and Medium as they were: that many flakes more in a small box round
+// her (FTY_ASH_BOX: about twice as many there), the largest a flake gets on the screen (half size in screen heights; it differs from flake
+// to flake), and how dark and clear they are against the dense smoke (0: as at Low)
+static const int kFtyAshNear[FOGW_N] = { 0, 0, 32, 44 };
+static const float kFtyAshMaxR[FOGW_N] = { 0.0f, 0.0f, 0.0135f, 0.0145f }, kFtyAshInk[FOGW_N] = { 0.0f, 0.0f, 0.7f, 1.0f };
 static const FogFloorT kFtyPool[2] = { { 0.0f, 0.22f, 8.0f, 300.0f, 40.0f }, { 0.0f, 0.28f, 5.0f, 240.0f, 40.0f } };  // Rolling Fog, Rust Haze: a little thicker low down
 #define FTY_FLAT_Y 0.82f             // slices past this share of the top are even: a gap in the banks closes softly before the closing slice
 #define FTY_NOISE_W 12000.0f         // ... and past this view depth (the noise would be finer than the screen)
@@ -113,7 +119,7 @@ static void FogLookType(int type, int level, int tint, unsigned stage, int spec,
     l->type = FogTyOn(type) ? type : FTY_MIST;
     l->weight = FogWeightPick(level), level = l->weight.level;
     l->weight.thin = kFtyThin[l->type][level] * FogTyPulse(l->type, breath);
-    if (l->type == FTY_LOW) l->weight.thin += (kFtyNoLayer[level] - l->weight.thin) * (1.0f - (layer < 0.0f ? 0.0f : layer > 1.0f ? 1.0f : layer));
+    if (l->type == FTY_LOW) l->weight.haze = kFtyHaze[level] + (FOG_MIST_ALONE - kFtyHaze[level]) * (1.0f - (layer < 0.0f ? 0.0f : layer > 1.0f ? 1.0f : layer));  // v3.90 FOG
     FogTyRgb(l->type, level, tint, stage, spec, &l->nearRgb, &l->farRgb);
     l->ground = l->type == FTY_LOW || l->type == FTY_ROLL || l->type == FTY_RUST ? FOG_GR_LOW : FOG_GR_OFF;
     l->floor = l->type == FTY_LOW ? kFtyLow[level] : l->ground ? kFtyPool[l->type == FTY_RUST] : kFogFloor[FOG_GR_OFF];
@@ -125,7 +131,7 @@ static void FogLookType(int type, int level, int tint, unsigned stage, int spec,
     else if (spec == FOGX_IR) l->litK *= 0.5f;
     l->scatter = l->litK > 0.0f ? FOGS_HIGH : FOGS_OFF;
     l->wisps = spec == FOGX_SPIRIT ? 0 : t->wisps;
-    l->flecks = spec == FOGX_THERMAL || spec == FOGX_IR ? 0 : t->fleckN;
+    l->flecks = spec == FOGX_THERMAL || spec == FOGX_IR ? 0 : t->fleckN + (t->fleckVy < 0.0f ? kFtyAshNear[level] : 0);  // v3.90 FOG: + near her
 }
 // ---------------------------------------------------------------- the noise's picture
 // One field (fog_sim.h FogNoiseFill's, 16 bits) is made once; a type at a density is a lookup table on it, so changing the row writes one
@@ -217,7 +223,19 @@ static void FogTyTexMake(const FogWaveT *wv, int type, const float ph[2][2], Fog
 #define FTY_FLECK_W1 330.0f
 #define FTY_FLECK_MAXR 0.009f        // at most this half size (screen heights)
 typedef struct { float fall, side, sway; } FogFleckMoveT;  // units (within the box), radians
-typedef struct { float x, y, w, r, a; } FogFleckT;         // screen place (0 .. 1), view depth, half size in screen heights, alpha
+typedef struct { float x, y, w, r, a, tw, cs, sn, tone; } FogFleckT;  // screen place (0 .. 1), view depth, half size in screen heights, alpha; v3.90 FOG: its width x this, how it lies (cos, sin), its brightness x this
+// v3.90 FOG (the user: "Ash looks like snow"; the choice: dark flakes only): Ash's flakes (a kind whose flecks fall: Vy < 0) are few, thin and
+// dark: each turns over (its width comes and goes), drifts sideways, flutters, and one in eight rises. Whole multiples of the three moving
+// numbers only: they wrap without a jump. Rust Haze's embers (Vy > 0) are as they were
+#define FTY_ASH_SIDE 2.6f            // how fast the flakes drift with the wind (embers: 0.8)
+static void FogFleckCorner(const FogFleckT *f, float r, int kx, int ky, float *x, float *y)  // a corner of its quad from its middle, pixels; r: its half size there
+{
+    const float w = f->tw < 1.0f && r * f->tw < 0.6f ? 0.6f : r * f->tw, h = kx ? w : -w, v = ky ? r : -r;  // (a turned flake: never thinner than a pixel)
+    *x = h * f->cs - v * f->sn, *y = h * f->sn + v * f->cs;
+}
+#define FTY_ASH_BOX (0.5f * FTY_BOX_X)  // the box of the flakes near her (a whole part of the great one: they wrap without a jump)
+#define FTY_ASH_THIN 0.20f           // a flake seen from its edge
+static const signed char kFtyAshFall[8] = { 1, 1, 0, 2, 1, -1, 1, 0 };  // falls, hangs in the air, falls faster, rises
 static unsigned FogFleckHash(unsigned a)
 {
     a ^= a >> 16, a *= 0x7FEB352Du, a ^= a >> 15, a *= 0x846CA68Bu, a ^= a >> 16;
@@ -227,7 +245,7 @@ static float FogFleckRnd(int i, int k) { return (float)(FogFleckHash((unsigned)i
 static float FogFleckMod(float v, float n) { return v - n * floorf(v / n); }
 static unsigned FogTyFleckRgb(int type, int spec)  // Spirit Vision: the type's pale colour, a little lighter
 {
-    return !FogTyOn(type) ? 0u : spec == FOGX_SPIRIT ? FogTyScale(kFty[type].spirit, 1.15f) : kFty[type].fleckRgb;
+    return !FogTyOn(type) ? 0u : spec == FOGX_SPIRIT ? FogTyScale(kFty[type].spirit, kFty[type].fleckVy < 0.0f ? 0.55f : 1.15f) : kFty[type].fleckRgb;  // v3.90 FOG: (Ash: darker than its fog there too)
 }
 static void FogFleckStep(FogFleckMoveT *m, int type, float dt)
 {
@@ -235,24 +253,40 @@ static void FogFleckStep(FogFleckMoveT *m, int type, float dt)
     if (!(dt > 0.0f)) dt = 0.0f;
     if (dt > 0.1f) dt = 0.1f;
     m->fall = FogFleckMod(m->fall + kFty[type].fleckVy * dt, FTY_BOX_Y);
-    m->side = FogFleckMod(m->side + 0.8f * kFty[type].wind[0] * dt, 5.0f * FTY_BOX_X);  // (5: 0.6 of it, the way along z, is a whole number of boxes too)
+    m->side = FogFleckMod(m->side + (kFty[type].fleckVy < 0.0f ? FTY_ASH_SIDE : 0.8f) * kFty[type].wind[0] * dt, 5.0f * FTY_BOX_X);  // (5: 0.6 of it, the way along z, is a whole number of boxes too)
     m->sway = FogFleckMod(m->sway + 0.9f * dt, 6.2831853f);
 }
 // fleck i: 1 = on the screen. wv: this frame's camera (fog_sim.h FogWaveT: the eye and the axes in metres of the world); p0, p5: FogGroundT's
-static int FogFleckAt(const FogWaveT *wv, float p0, float p5, int type, const FogFleckMoveT *mv, int i, FogFleckT *f)
+// level: FOGW_* (v3.90 FOG)
+static int FogFleckAt(const FogWaveT *wv, float p0, float p5, int type, int level, const FogFleckMoveT *mv, int i, FogFleckT *f)
 {
     const FogTyT *const t = &kFty[type];
+    const float ink = t->fleckVy < 0.0f ? kFtyAshInk[level] : 0.0f, bx = i < t->fleckN ? FTY_BOX_X : FTY_ASH_BOX;  // v3.90 FOG
+    float rm = FTY_FLECK_MAXR;
     const float ph = 6.2831853f * FogFleckRnd(i, 3), n = (float)(1 + i % 3), r = t->fleckR * (0.65f + 0.7f * FogFleckRnd(i, 4));
     const float len = sqrtf(wv->m[2][0] * wv->m[2][0] + wv->m[2][1] * wv->m[2][1] + wv->m[2][2] * wv->m[2][2]);
     float d[3], v[3], a, q;
     int k;
     if (!(len > 0.0f)) return 0;
-    d[0] = FTY_BOX_X * FogFleckRnd(i, 0) + mv->side + 26.0f * sinf(n * mv->sway + ph);
-    d[1] = FTY_BOX_Y * FogFleckRnd(i, 1) - mv->fall + 9.0f * sinf((float)(1 + i % 2) * mv->sway + 2.0f * ph);  // (world y grows downward: up is less)
-    d[2] = FTY_BOX_X * FogFleckRnd(i, 2) + 0.6f * mv->side + 26.0f * cosf(n * mv->sway + ph);
+    f->tw = f->cs = f->tone = 1.0f, f->sn = 0.0f;
+    if (t->fleckVy < 0.0f) {  // v3.90 FOG: Ash
+        const float ks = (float)(1 + (i % 5 == 0)), sw = 64.0f / n;
+        d[0] = FTY_BOX_X * FogFleckRnd(i, 0) + ks * mv->side + sw * sinf(n * mv->sway + ph);
+        d[1] = FTY_BOX_Y * FogFleckRnd(i, 1) - (float)kFtyAshFall[i & 7] * mv->fall + 20.0f * sinf((float)(1 + i % 2) * mv->sway + 2.0f * ph);
+        d[2] = FTY_BOX_X * FogFleckRnd(i, 2) + 0.6f * ks * mv->side + sw * cosf(n * mv->sway + ph);
+        a = (float)(1 + i % 4) * mv->sway + 9.0f * FogFleckRnd(i, 5);                              // it turns over ...
+        f->tw = FTY_ASH_THIN + (0.40f + 0.35f * FogFleckRnd(i, 6) - FTY_ASH_THIN) * fabsf(cosf(a));
+        a = 6.2831853f * FogFleckRnd(i, 7) + 0.8f * sinf((float)(1 + i % 3) * mv->sway + 5.0f * ph);  // ... and rocks
+        f->cs = cosf(a), f->sn = sinf(a), f->tone = 0.6f + (1.3f - 0.9f * ink) * FogFleckRnd(i, 8) * FogFleckRnd(i, 9);
+        if (kFtyAshMaxR[level] > 0.0f) rm = kFtyAshMaxR[level] * (0.65f + 0.35f * FogFleckRnd(i, 4));
+    } else {
+        d[0] = FTY_BOX_X * FogFleckRnd(i, 0) + mv->side + 26.0f * sinf(n * mv->sway + ph);
+        d[1] = FTY_BOX_Y * FogFleckRnd(i, 1) - mv->fall + 9.0f * sinf((float)(1 + i % 2) * mv->sway + 2.0f * ph);  // (world y grows downward: up is less)
+        d[2] = FTY_BOX_X * FogFleckRnd(i, 2) + 0.6f * mv->side + 26.0f * cosf(n * mv->sway + ph);
+    }
     a = 1.0f;
     for (k = 0; k < 3; ++k) {
-        const float box = k == 1 ? FTY_BOX_Y : FTY_BOX_X, c = wv->e[k] * FOG_METRE + wv->m[2][k] / len * FTY_BOX_AHEAD;
+        const float box = k == 1 ? FTY_BOX_Y : bx, c = wv->e[k] * FOG_METRE + wv->m[2][k] / len * FTY_BOX_AHEAD;
         d[k] = FogFleckMod(d[k] - c + 0.5f * box, box) - 0.5f * box;  // the place in the box round c
         a *= FogEaseT((0.5f * box - fabsf(d[k])) / (0.18f * box));
         d[k] += wv->m[2][k] / len * FTY_BOX_AHEAD;                   // from the eye
@@ -263,9 +297,10 @@ static int FogFleckAt(const FogWaveT *wv, float p0, float p5, int type, const Fo
     if (!(f->w > FTY_FLECK_W0)) return 0;
     f->x = 0.5f + 0.5f * p0 * v[0] / v[2], f->y = 0.5f - 0.5f * p5 * v[1] / v[2];
     q = 0.5f * fabsf(p5) * r / f->w;
-    f->r = q < FTY_FLECK_MAXR ? q : FTY_FLECK_MAXR;
+    f->r = q < rm ? q : rm;
     if (f->x < -0.02f || f->x > 1.02f || f->y < -0.02f || f->y > 1.02f) return 0;
     a *= FogEaseT((f->w - FTY_FLECK_W0) / (FTY_FLECK_W1 - FTY_FLECK_W0)) * t->fleckA;
+    if (t->fleckVy < 0.0f) a *= 0.40f + 0.35f * ink + (0.60f - 0.35f * ink) * FogFleckRnd(i, 10);  // v3.90 FOG: some can hardly be seen
     if (t->fleckVy > 0.0f) a *= 0.72f + 0.28f * sinf((float)(3 + i % 4) * mv->sway * 2.0f + 5.0f * ph);  // embers glow up and down
     f->a = a;
     return a > 0.004f;

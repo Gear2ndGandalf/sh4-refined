@@ -67,6 +67,8 @@ static void McLoad(void);                       // ini section [Menu]; Keep Chea
 static void McInstall(void);                    // Init: byte checks, ListPatch; no value applied yet
 static void McTick(void);                       // each play tick: values that must be written again
 static float McSpeedFactor(void);               // 1 = normal; ApplyRate reads it
+static void McInvDraw(const BYTE *task, BYTE *model);  // v3.90 BODY: Invisible Body, right before each actor is drawn (screenfx.inc)
+static int McInvHides(const BYTE *model);       // v3.90 BODY: this body / weapon is hidden by Invisible Body (echo.inc)
 
 // ---- M3, menurows.inc
 static void MfRowsInit(void);

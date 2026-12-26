@@ -43,6 +43,7 @@ static BYTE g_mhSayEnc[256];
 static HstVtx g_mhVtx[MF_VTX];
 static HplState g_mhHpl;                        // the HUD page's sample (MhSample)
 static unsigned g_mhHplT;
+static int g_mhPicStyle = HSS_GLASS;            // v3.90 HUD: the HUD's style on screen (its picture sheet's): the samples wear it, the window is Flat
 
 static int MfOpen(void) { return MfStOpen(&g_mhSt); }
 // v3.88 M: a step works at once but is written MF_SAVE_MS later (or on release). An ini poll in between found the file of the step before and put
@@ -434,23 +435,28 @@ static void MhCaps(MfView *v)
     int i;
     for (i = 0; i < MFK_N; ++i) v->cap[i] = g_mhIsPad ? kPadBtn[fam][kBtn[i]] : kKeyWord[i];
 }
+// v3.90 HUD: the HUD's own look for a sample: HUD Style and its colours, under the filter the window wears
+static void MhHudLook(const HstLook *l, float opacity, HstLook *o)
+{
+    HstPick pick;
+    float fsK = 1.0f;
+    HstVisionNow(&fsK);
+    pick.style = g_mhPicStyle;                 // (the style on screen while a new one is baked)
+    pick.colMain = HudRowGet(HUDR_COLOUR), pick.colLine = HudRowGet(HUDR_LINE), pick.colRing = HudRowGet(HUDR_RING);
+    pick.opacity = opacity, pick.bright = HudHiddenNow()->bright;
+    HstLookMake(o, &pick, l->vision, fsK);
+    o->cells = l->cells;
+}
 // v3.87 MERGE2A: the HUD page's sample: unit U3's plus in a box, with the rows as they stand now and a small loop of its own (MfSampleAt)
 #include "menupv_menu.inc"  // v3.88 P: the other samples: the chosen row's
 static void MhSample(HstBatch *b, const HstLook *l, float x0, float y0, float x1, float y1)
 {
     const unsigned now = GetTickCount(), gap = now - g_mhHplT;
-    HstPick pick;
     HstLook look;
     HplTick t;
     HplIn in;
-    float fsK = 1.0f;
-    if (MhPvSample(b, l, x0, y0, x1, y1)) return;  // v3.88 P: Curse Meter, the enemies' bars, Style Stock (no plus: the menu itself wears Glass then)
-    HstVisionNow(&fsK);
-    pick.style = l->style;                     // (the style on screen while a new one is baked)
-    pick.colMain = HudRowGet(HUDR_COLOUR), pick.colLine = HudRowGet(HUDR_LINE), pick.colRing = HudRowGet(HUDR_RING);
-    pick.opacity = HudOpacMul(HudRowGet(HUDR_OPAC)), pick.bright = HudHiddenNow()->bright;
-    HstLookMake(&look, &pick, l->vision, fsK);
-    look.cells = l->cells;
+    if (MhPvSample(b, l, x0, y0, x1, y1)) return;  // v3.88 P: Curse Meter, the enemies' bars, Style Stock (no plus)
+    MhHudLook(l, HudOpacMul(HudRowGet(HUDR_OPAC)), &look);  // v3.90 HUD: (the window's look has the Flat style)
     memset(&t, 0, sizeof t);
     if (gap > 1000) memset(&g_mhHpl, 0, sizeof g_mhHpl);  // (the page was not up: from the start)
     else t.dt = (float)(gap > 100 ? 100 : gap) * 0.001f;
@@ -484,12 +490,16 @@ static void MhDraw(void)
     HstWant(HSU_MENU, 1, pick.style);          // every frame from the title on: the pictures are baked and uploaded before the first opening
     memset(&look, 0, sizeof look);
     look.cells = HstCells(dev, &pick);         // (it may set the pick to the style that is still on screen)
+    g_mhPicStyle = pick.style;                 // v3.90 HUD
     if (g_mhSt.st != MFS_OPEN || !g_mhSt.started) return;
     if (g_mhUi.hide) { g_mhDrawT = now; return; }
     if (!FxOnBackBuffer(dev) || !MhGeo(&g)) return;
     vision = HstVisionNow(&fsK);
     {
         const int cells = look.cells;
+        // v3.90 HUD (the user, 2026-12-25): the window is Flat, whatever HUD Style says; its colours still follow the HUD's, and the special filters
+        // theme it. Flat needs no picture of its own: icons, dot and letters lie at one place in every style's sheet (hudstyle_sim.h HstAtlasPm)
+        pick.style = HSS_FLAT;
         HstLookMake(&look, &pick, vision, fsK);
         look.cells = cells;
     }
@@ -503,6 +513,7 @@ static void MhDraw(void)
     MhPvBeside(&b, &look, &g, v.t);            // v3.88 P: the HUD page's box when the window has no room for it
     MfPaint(&b, &look, HstFontNow(), &v);
     if (b.lost && !s_lost++) LogAnomaly("floating menu", "page %d: %d triangles did not fit (%d vertices, %d segments)", g_mhUi.page, b.lost, b.n, b.nseg);
+    look.style = g_mhPicStyle;                 // v3.90 HUD: whose sheet the triangles were made for: HstDraw takes no other style's
     if (HstDraw(dev, &b, &look)) g_mhDrawT = now;
 }
 static void MfDraw(void)

@@ -934,17 +934,16 @@ static int HbThemeLookNow(void)  // HBT_*: the look of the filter the scene pass
     case FXF_GHOST: return GvEdgesOk() ? HBT_SPIRIT : HBT_STOCK;
     case FXF_NV: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_NV;
     case FXF_NVMONO: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_MONO;
-    // v3.81 V2 (the user, 2026-12-19): Infrared Vision and Memo Sketch get their own looks; Red Remains and Rust wear Night
-    // Mono's. Keyed on this tree's filter ids (FXF_IRFILM: lane E's Infrared Vision, the same filter, its id unchanged).
+    // v3.81 V2 (the user, 2026-12-19): Infrared Vision and Memo Sketch get their own looks. Keyed on this tree's filter ids (FXF_IRFILM: lane E's Infrared Vision, the same filter, its id unchanged).
     case FXF_IRFILM: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_IR;
     case FXF_SKETCH: return g_fxPsFailed[kFxLook[f].tech] || !GvEdgesOk() ? HBT_STOCK : HBT_SKETCH;  // (MsPass needs the edge passes)
-    case FXF_REDREM: return g_fxPsFailed[kFxLook[f].tech] ? HBT_STOCK : HBT_MONO;
+    case FXF_REDREM: return HBT_STOCK;  // v3.90 HUD (the user, 2026-12-25): no special filter: nothing of ours is themed by it
     case FXF_RUST: return HBT_STOCK;  // v3.83 FL (E14, the user: "switch it back to using the standard health bar theme")
     default: return HBT_STOCK;
     }
 }
 // v3.81 V2: Item Shine's look (shtheme_sim.h; items.inc SpDrawThemed, before the filter): the bars' gate and filter, so
-// Infrared Vision -> SHT_IR, Memo Sketch -> SHT_SKETCH; every other look (Night Mono included, so Red Remains and Rust)
+// Infrared Vision -> SHT_IR, Memo Sketch -> SHT_SKETCH; every other look (Night Mono included; Red Remains and Rust are stock)
 // keeps v3.80's shine, which the filter paints
 static int ShThemeNow(void)
 {
@@ -978,7 +977,7 @@ static void HbThemeFrame(void)  // HbFrameC, before HbEnemies: the bars' look fo
             else
                 Log("hud bars: the enemy bars wear the stock look (Filter %s%s)", kFxName[FX_FILTER][f],
                     !g_ftOn ? "; FilterThemes=0" : f == FXF_THERMAL || f == FXF_GHOST || f == FXF_NV || f == FXF_NVMONO ||
-                    f == FXF_IRFILM || f == FXF_SKETCH || f == FXF_REDREM ?  // v3.81 V2; v3.83 FL: Rust's stock look is its own
+                    f == FXF_IRFILM || f == FXF_SKETCH ?  // v3.81 V2; v3.83 FL: Rust's stock look is its own; v3.90 HUD: Red Remains' too
                     "; its shaders are not available" : "");
         }
         g_hbTLook = look, g_hbTFs = fs;

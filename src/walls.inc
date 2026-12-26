@@ -627,7 +627,8 @@ static int StwWants2(const BYTE *part)
     if (g_stwPart[i].verdict == STWP_PLAIN || g_stwFault) return 0;
     if (g_stwF.cuts >= STW_CUT_MAX) {
         static volatile LONG s_q;
-        if (g_stwF.cuts++ == STW_CUT_MAX && LogQuota(&s_q, 5))
+        static DWORD s_room = 0xFFFFFFFFu;  // v3.90: once a room, not once a picture
+        if (g_stwF.cuts++ == STW_CUT_MAX && s_room != g_stwRoom && (s_room = g_stwRoom, LogQuota(&s_q, 5)))
             Log("see through walls: more than %d room parts to open in one picture (room %lu:%lX): the rest is drawn whole", STW_CUT_MAX, g_stwRoom >> 16, g_stwRoom & 0xFFFF);
         return 0;
     }
